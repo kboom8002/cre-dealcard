@@ -1,0 +1,12 @@
+variants 34 max 93
+1440 ok
+1280 ok
+1279 ok
+1093 ok
+1024 ok
+900 ok
+640 ok
+390 ok
+360 ok
+320 ok
+{"topic": 160, "use": 120, "monthlyPair": 20, "dailyHold": 20, "heldSample": 20}

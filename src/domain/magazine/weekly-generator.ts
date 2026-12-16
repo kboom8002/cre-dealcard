@@ -384,12 +384,13 @@ const fetchPulse = async (
 };
 
 const fetchNews = async (supabase: Db, now: Date, errors: string[], limit = 10): Promise<NewsItem[]> => {
+  const sinceIso = isoDaysAgo(now, NEWS_WINDOW_DAYS);
   const { data, error } = await supabase
     .from('external_news')
     .select('id, title, summary, source, url, sentiment, importance_score, topic, published_at, created_at')
-    .gte('created_at', isoDaysAgo(now, NEWS_WINDOW_DAYS))
+    .gte('published_at', sinceIso)
     .order('importance_score', { ascending: false })
-    .order('created_at', { ascending: false })
+    .order('published_at', { ascending: false, nullsFirst: false })
     .limit(limit);
   if (error) {
     errors.push(`external_news: ${error.message}`);

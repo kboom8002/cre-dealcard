@@ -311,6 +311,37 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
         evidence: spacedHangulMatch[0],
       });
     }
+    const mixedUnitRangeMatch = txt.match(/\d[\d,]*(?:\.\d+)?\s*~\s*\d[\d,]*(?:\.\d+)?\s*평\s*\(\d[\d,]*(?:\.\d+)?\s*㎡\)/);
+    if (mixedUnitRangeMatch) {
+      pushFinding('L0-IM-04', 'P0', `[${channel}] 블라인드 면적 구간 혼합/역전 단위('~N평 (M㎡)') 검출`, {
+        slideIndex,
+        evidence: mixedUnitRangeMatch[0],
+      });
+    }
+    for (const rm of txt.matchAll(/(?:^|[\s(])(\d[\d,]*(?:\.\d+)?)\s*~\s*(\d[\d,]*(?:\.\d+)?)\s*(평|㎡|만|억|%)/g)) {
+      const loVal = Number(rm[1].replace(/,/g, ''));
+      const hiVal = Number(rm[2].replace(/,/g, ''));
+      if (Number.isFinite(loVal) && Number.isFinite(hiVal) && loVal > hiVal) {
+        pushFinding('L0-IM-04', 'P0', `[${channel}] 구간 수치 역전(하한 ${loVal} > 상한 ${hiVal})`, {
+          slideIndex,
+          evidence: rm[0].trim(),
+        });
+      }
+    }
+    const dupContractMatch = txt.match(/체결\s+체결/);
+    if (dupContractMatch) {
+      pushFinding('L0-IM-03', 'P1', `[${channel}] 중복 어휘('체결 체결') 검출`, {
+        slideIndex,
+        evidence: dupContractMatch[0],
+      });
+    }
+    const nestedSqmParenMatch = txt.match(/\([^()]*\([^()]*㎡[^()]*\)[^()]*\)/);
+    if (nestedSqmParenMatch) {
+      pushFinding('L0-IM-03', 'P1', `[${channel}] 이중 중첩 괄호 면적 조판 검출`, {
+        slideIndex,
+        evidence: nestedSqmParenMatch[0],
+      });
+    }
   };
 
   pptxSlidesText.forEach((sTxt, idx) => checkCopyText(`pptx-s${idx + 1}`, sTxt, idx + 1));
@@ -336,16 +367,28 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
   if (priceNeedle && !htmlJoined.replace(/\s+/g, '').includes(priceNeedle)) {
     pushFinding('L0-IM-04', 'P0', `Vector HTML 전 슬라이드에 기준 매도희망가("${f.askingPriceLabel}") 누락`);
   }
-  const landInt = String(Math.floor(f.landAreaSqm));
-  if (f.landAreaSqm > 0 && !pptxJoined.includes(landInt)) {
-    pushFinding('L0-IM-04', 'P0', `PPTX에 대지면적("${landInt}㎡") 불일치/누락`);
-  }
-  if (f.landAreaSqm > 0 && !htmlJoined.includes(landInt)) {
-    pushFinding('L0-IM-04', 'P0', `Vector HTML에 대지면적("${landInt}㎡") 불일치/누락`);
-  }
-  const gfaInt = String(Math.floor(f.grossAreaSqm));
-  if (f.grossAreaSqm > 0 && !pptxJoined.includes(gfaInt)) {
-    pushFinding('L0-IM-04', 'P1', `PPTX에 연면적("${gfaInt}㎡") 누락`);
+  if (!f.isBlind) {
+    const landInt = String(Math.floor(f.landAreaSqm));
+    if (f.landAreaSqm > 0 && !pptxJoined.includes(landInt)) {
+      pushFinding('L0-IM-04', 'P0', `PPTX에 대지면적("${landInt}㎡") 불일치/누락`);
+    }
+    if (f.landAreaSqm > 0 && !htmlJoined.includes(landInt)) {
+      pushFinding('L0-IM-04', 'P0', `Vector HTML에 대지면적("${landInt}㎡") 불일치/누락`);
+    }
+    const gfaInt = String(Math.floor(f.grossAreaSqm));
+    if (f.grossAreaSqm > 0 && !pptxJoined.includes(gfaInt)) {
+      pushFinding('L0-IM-04', 'P1', `PPTX에 연면적("${gfaInt}㎡") 누락`);
+    }
+  } else {
+    if (f.landAreaSqm > 0 && !/(?:평대|~)/.test(pptxJoined)) {
+      pushFinding('L0-IM-07', 'P0', '블라인드 PPTX에 대지면적 구간화(재식별 방지) 누락');
+    }
+    if (f.landAreaSqm > 0 && !/(?:평대|~)/.test(htmlJoined)) {
+      pushFinding('L0-IM-07', 'P0', '블라인드 Vector HTML에 대지면적 구간화(재식별 방지) 누락');
+    }
+    if (/55%\s*\/\s*197\.9%|음식점\s*\d+\s*·\s*카페\s*\d+/.test(`${pptxJoined}\n${htmlJoined}`)) {
+      pushFinding('L0-IM-07', 'P0', '블라인드 산출물에 정밀 준식별자(건폐/용적 소수점 또는 업종별 점포수) 노출');
+    }
   }
   if (f.monthlyRentManwon && f.monthlyRentManwon > 0) {
     if (/연간\s*임대수입\s*0\s*만원/.test(pptxJoined) || /연간\s*임대수입\s*0\s*만원/.test(htmlJoined)) {

@@ -251,7 +251,19 @@ export function buildBasicLandSlideData(params: {
   let locationText = (rawJibun || roadAddress)
     .replace(/\s*\((?:\s*(?:산\s*)?\d+(?:-\d+)?\s*[,/·\s]*)+\)\s*$/, '')
     .trim();
-  if (parcelSummary.isMulti && parcelSummary.count > 1) {
+  const explicitParcelCount =
+    Number(
+      (ssot as Record<string, unknown> | undefined)?.parcel_count ??
+        (building as Record<string, unknown> | undefined)?.parcel_count ??
+        (body as Record<string, unknown> | undefined)?.parcel_count ??
+        (enrichment?.landUsePlan as Record<string, unknown> | undefined)?.parcelCount ??
+        0,
+    ) || 0;
+  const effectiveParcelCount = Math.max(
+    parcelSummary.isMulti ? parcelSummary.count : parcels.length,
+    explicitParcelCount,
+  );
+  if (effectiveParcelCount > 1) {
     const hasExplicitMultiLots = /\d+(?:-\d+)?\s*[,/]\s*(?:산\s*)?\d+/.test(locationText);
     if (
       locationText &&
@@ -259,7 +271,7 @@ export function buildBasicLandSlideData(params: {
       !locationText.includes('필지') &&
       !hasExplicitMultiLots
     ) {
-      locationText = `${locationText} 외 ${parcelSummary.count - 1}필지`;
+      locationText = `${locationText} 외 ${effectiveParcelCount - 1}필지`;
     }
   }
 
@@ -287,10 +299,8 @@ export function buildBasicLandSlideData(params: {
   let areaText = '';
   if (effectiveAreaSqm > 0) {
     const multiSuffix =
-      parcelSummary.isMulti && parcelSummary.count > 1
-        ? parcelSummary.totalAreaM2
-          ? ` · ${parcelSummary.count}필지 합계`
-          : ` (외 ${parcelSummary.count - 1}필지)`
+      effectiveParcelCount > 1
+        ? ` · ${effectiveParcelCount}필지 합계`
         : '';
     areaText = `${fmtNum(effectiveAreaSqm, 1)}㎡ (${formatPyeong(effectiveAreaSqm, 1)}평)${multiSuffix}`;
   }
@@ -1068,14 +1078,16 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     if (densitySpecs.bcrNow || densitySpecs.farNow) {
       if (densityH < 0.60) {
         // 컴팩트 1줄 모드 (토지이용계획 행이 길어졌을 때 겹침 없이 깔끔하게 1줄 배너로 표시)
-        const inlineParts = [
-          densitySpecs.bcrNow
-            ? `건폐율 ${fmtPct(densitySpecs.bcrNow)}${densitySpecs.bcrMax ? ` (법정 ${fmtPct(densitySpecs.bcrMax)})` : ''}`
-            : '',
-          densitySpecs.farNow
-            ? `용적률 ${fmtPct(densitySpecs.farNow)}${densitySpecs.farMax ? ` (법정 ${fmtPct(densitySpecs.farMax)})` : ''}`
-            : '',
-        ].filter(Boolean);
+        const inlineParts = d.blindDensityLabel
+          ? [String(d.blindDensityLabel)]
+          : [
+              densitySpecs.bcrNow
+                ? `건폐율 ${fmtPct(densitySpecs.bcrNow)}${densitySpecs.bcrMax ? ` (법정 ${fmtPct(densitySpecs.bcrMax)})` : ''}`
+                : '',
+              densitySpecs.farNow
+                ? `용적률 ${fmtPct(densitySpecs.farNow)}${densitySpecs.farMax ? ` (법정 ${fmtPct(densitySpecs.farMax)})` : ''}`
+                : '',
+            ].filter(Boolean);
         s.addText(`건축 밀도 현황  |  ${inlineParts.join('  ·  ')}`, {
           x: leftX + 0.16,
           y: densityY,
@@ -1131,6 +1143,21 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             max: densitySpecs.farMax,
           },
         ];
+        if (d.blindDensityLabel) {
+          s.addText(String(d.blindDensityLabel), {
+            x: leftX + 0.16,
+            y: densityY + 0.27,
+            w: leftW - 0.32,
+            h: 0.24,
+            fontFace: KR,
+            fontSize: isComfort ? 10.0 : 9.6,
+            bold: true,
+            color: C.ink,
+            valign: 'middle',
+            shrinkText: true,
+            margin: 0,
+          });
+        } else {
         metricItems.forEach((mItem, idx) => {
           const mx = leftX + 0.16 + idx * (halfW + 0.14);
           const my = densityY + 0.27;
@@ -1176,6 +1203,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             });
           }
         });
+        }
       }
     } else if (densitySpecs.bcrMax || densitySpecs.farMax) {
       const limParts = [
@@ -1264,8 +1292,10 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
 
   const imgSrc = d.zoningMapImage || d.cadastralImage || d.mapImageUrl || d.photoUrl;
   let imgPlaced = false;
+  let isSyntheticLandMap = false;
   if (imgSrc) {
     imgPlaced = await placeLandMapImage(s, imgSrc, rightX, mapY, rightW, mapH, nativeLotBadge);
+    isSyntheticLandMap = !d.enrichment?.cadastralMapImage && !d.body?.cadastralImage;
   }
   if (!imgPlaced) {
     const fbCoords =
@@ -1311,6 +1341,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
               mapH,
               nativeLotBadge,
             );
+            isSyntheticLandMap = true;
           }
         }
       } catch {
@@ -1330,6 +1361,28 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       align: 'center',
       valign: 'middle',
       margin: 0,
+    });
+  } else if (isSyntheticLandMap) {
+    s.addShape(input.pres.ShapeType.rect, {
+      x: rightX + 0.14,
+      y: mapY + 0.12,
+      w: 3.12,
+      h: 0.25,
+      fill: { color: edSpec.surfaceHex },
+      line: { color: C.line, width: 0.6 },
+    });
+    s.addText('위치 모식도 · 공적 지적도 원문은 실사 단계에서 확인', {
+      x: rightX + 0.20,
+      y: mapY + 0.13,
+      w: 3.00,
+      h: 0.23,
+      fontFace: KR,
+      fontSize: 8.0,
+      bold: true,
+      color: C.ink2,
+      valign: 'middle',
+      margin: 0,
+      shrinkText: true,
     });
   }
 
@@ -1355,11 +1408,22 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       }
       return `• ${z.zone}: ${pctStr}%`;
     });
+    const rawParcelsForBox = Array.isArray(d.body?.parcels) ? (d.body.parcels as any[]) : [];
+    const parcelBreakdown = rawParcelsForBox.length >= 2
+      ? `필지 구성: ${rawParcelsForBox.slice(0, 4).map((p: any) => {
+          const a = Number(p?.areaSqm ?? p?.areaM2 ?? 0);
+          const z = String(p?.zoning ?? '').replace(/지역$/, '');
+          return a > 0 ? `${Math.round(a)}㎡${z ? `(${z})` : ''}` : '';
+        }).filter(Boolean).join(' · ')}`
+      : '';
     const ratioSummary = resolvedShares
       .slice(0, 3)
       .map((z: ZoningShareItem) => `${z.zone} ${Number(z.sharePct).toFixed(1)}%`)
       .join(' / ');
-    const calloutLines = [...shareLines, `비율 구성: ${ratioSummary}`];
+    const calloutLines =
+      rawParcelsForBox.length >= 2 && parcelBreakdown
+        ? [...shareLines, parcelBreakdown]
+        : [...shareLines, `비율 구성: ${ratioSummary}`];
     const boxW = 4.10;
     const boxH = 0.24 + calloutLines.length * 0.20;
     const boxX = rightX + rightW - boxW - 0.14;

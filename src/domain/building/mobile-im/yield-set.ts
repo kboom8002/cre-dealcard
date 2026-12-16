@@ -580,7 +580,34 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
       : [];
   const leasableFloorList = floorLeasesList.filter((r) => r && !isNonLeasableLeaseRow(r));
   const floorSummary = summarizeRentRollContracts(leasableFloorList);
+  const finRentKrw = (numOrNull(fin.annualRentBil) ?? 0) * 1e8;
+  const ssotExplicitMonthlyRentKrw =
+    numOrNull(ssot.monthly_rent_total_krw) ??
+    (numOrNull(ssot.monthly_rent_total_manwon) != null
+      ? Number(ssot.monthly_rent_total_manwon) * 10_000
+      : null);
+  const explicitAggregateRentKrw =
+    finRentKrw > 0
+      ? finRentKrw
+      : numOrNull(ssot.annual_rent_krw) ??
+        (ssotExplicitMonthlyRentKrw != null ? ssotExplicitMonthlyRentKrw * 12 : 0);
+  const hasAnyRowAmountField = leasableFloorList.some(
+    (r) =>
+      r.deposit_manwon !== undefined ||
+      r.deposit !== undefined ||
+      r.depositManwon !== undefined ||
+      r.rent_manwon !== undefined ||
+      r.monthly_rent !== undefined ||
+      r.monthly_rent_manwon !== undefined ||
+      r.monthlyRentManwon !== undefined ||
+      r.deposit_input_state !== undefined ||
+      r.monthly_rent_input_state !== undefined ||
+      r.depositInputState !== undefined ||
+      r.monthlyRentInputState !== undefined,
+  );
+  const isAreaOnlyFloorListWithExplicitRent = explicitAggregateRentKrw > 0 && !hasAnyRowAmountField;
   const hasIncompleteLeaseAmounts =
+    !isAreaOnlyFloorListWithExplicitRent &&
     leasableFloorList.length > 0 &&
     floorSummary.activeLeaseContractCount > 0 &&
     !floorSummary.isYieldComputable;
@@ -594,12 +621,8 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
     numOrNull(fin.depositKrw) ??
     (ssotDepositManwon != null ? ssotDepositManwon * 10_000 : null) ??
     (leasedFloorDepositKrw > 0 ? leasedFloorDepositKrw : 0);
-  const finRentKrw = (numOrNull(fin.annualRentBil) ?? 0) * 1e8;
   const ssotMonthlyRentKrw =
-    numOrNull(ssot.monthly_rent_total_krw) ??
-    (numOrNull(ssot.monthly_rent_total_manwon) != null
-      ? Number(ssot.monthly_rent_total_manwon) * 10_000
-      : null) ??
+    ssotExplicitMonthlyRentKrw ??
     (leasedFloorMonthlyRentKrw > 0 ? leasedFloorMonthlyRentKrw : 0);
   const annualRentKrw =
     hasIncompleteLeaseAmounts
@@ -677,8 +700,11 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
     marketRent: b.rent_roll_meta && typeof b.rent_roll_meta === 'object' ? (b.rent_roll_meta as RentRollMarketRent) : null,
     postAcquisitionUnits: structuredUnits.length > 0 ? structuredUnits : null,
     expectedRentRoll: b.expected_rent_roll ?? b.expectedRentRoll ?? null,
-    isYieldComputable:
-      leasableFloorList.length > 0 ? floorSummary.isYieldComputable : undefined,
+    isYieldComputable: isAreaOnlyFloorListWithExplicitRent
+      ? true
+      : leasableFloorList.length > 0
+        ? floorSummary.isYieldComputable
+        : undefined,
     summaryYieldBasis: b.broker_extras?.summary_yield_basis ?? null,
   });
 }

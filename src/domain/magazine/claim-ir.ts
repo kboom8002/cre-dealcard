@@ -230,7 +230,7 @@ export function extractIssueClaimEnvelope(
   const summary = String(item.summary ?? "").trim();
   const combined = `${title} ${summary}`;
   const lic = normalizeLicense(item.licenseKind);
-  const srcId = toCodeToken(`SRC_${idx + 1}`, `SRC_${idx + 1}`);
+  const srcId = toCodeToken(String(item.id || `SRC_${idx + 1}`), `SRC_${idx + 1}`);
   const claims: ClaimIR[] = [];
   const lockedSummaryLines: string[] = [];
   const scopeGuardNotes: string[] = [];
@@ -333,8 +333,8 @@ export function extractIssueClaimEnvelope(
     );
   }
 
-  // 2) 국회예산정책처 2027~2031년 개정세법 세수 추계
-  if (/11조\s*7,?427억|117,?427억/.test(combined)) {
+  // 2) 국회예산정책처 2027~2031년 개정세법 세수 추계 (기관/세법 컨텍스트 필수)
+  if (/(?:국회예산정책처|개정세법|세수|종부세)/.test(combined) && /11조\s*7,?427억|117,?427억/.test(combined)) {
     claims.push({
       claimId: `I${idx + 1}_NABO_TOTAL`,
       evidence: { sourceId: srcId, revision: "V1", licenseKind: lic, evidenceKeys: ["TOTAL"] },
@@ -448,8 +448,8 @@ export function extractIssueClaimEnvelope(
     );
   }
 
-  // 4) 한국은행 기준금리 (11월 26일 +0.25%p → 연 3.25% / 7~11월 3차례 누적 0.75%p)
-  if (/기준금리/.test(combined) && /3\.25%/.test(combined)) {
+  // 4) 한국은행 기준금리 (11월 26일 +0.25%p → 연 3.25% / 7~11월 3차례 누적 0.75%p) — 한국은행 컨텍스트 필수
+  if (/(?:한국은행|한은|금통위|금융통화위원회)/.test(combined) && /기준금리/.test(combined) && /3\.25%/.test(combined)) {
     claims.push(
       {
         claimId: `I${idx + 1}_BOK_LEVEL`,
@@ -536,7 +536,7 @@ export function extractIssueClaimEnvelope(
   }
 
   // 5) 한국은행 ECOS 10월 신규 기업대출금리(잠정) 연 4.55% vs 10월 말 기준금리 연 3.00%
-  if (/기업대출금리/.test(combined) && /4\.55%/.test(combined)) {
+  if (/(?:한국은행|한은|ECOS|예금은행)/.test(combined) && /기업대출금리/.test(combined) && /4\.55%/.test(combined)) {
     claims.push({
       claimId: `I${idx + 1}_ECOS_CORP_OCT`,
       evidence: { sourceId: srcId, revision: "V1", licenseKind: lic, evidenceKeys: ["ECOS_OCT"] },
@@ -570,7 +570,7 @@ export function extractIssueClaimEnvelope(
   }
 
   // 6) 미 연준 기준금리 범위 (4.00~4.25%)
-  if (/4\.0(?:0)?\s*[~-]\s*4\.25%/.test(combined)) {
+  if (/(?:연준|Fed|FOMC|미국)/i.test(combined) && /4\.0(?:0)?\s*[~-]\s*4\.25%/.test(combined)) {
     claims.push({
       claimId: `I${idx + 1}_FED_RANGE`,
       evidence: { sourceId: srcId, revision: "V1", licenseKind: lic, evidenceKeys: ["FED_TARGET"] },

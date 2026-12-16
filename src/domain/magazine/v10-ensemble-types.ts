@@ -56,6 +56,7 @@ export interface V10IssueAtomRecord {
   claimIr: Record<string, unknown>;
   title: string;
   factLine: string;
+  factLineSha256?: string;
   actionVariants: V10ActionVariantMap;
   endingTags: V10EndingTagMap;
   qualityStatus: V10QualityStatus;
@@ -114,10 +115,10 @@ const REGION_KEY_TO_LABELS: Readonly<Record<V10EnsembleRegionKey, readonly strin
   gbd: ["강남·서초"],
   seongsu: ["성수·왕십리"],
   mapo: ["마포·홍대·합정"],
-  cbd: ["종로·중구·용산"],
+  cbd: ["종로·중구"],
   ybd: ["여의도·영등포·당산"],
   songpa: ["잠실·송파·강동"],
-  bundang: ["분당·판교·용인"],
+  bundang: ["분당·판교"],
   west_gyeonggi: ["부천·인천·경기서부"],
   seoul_all: ["강남·서초", "성수·왕십리", "여의도·영등포·당산"],
 };
@@ -158,15 +159,19 @@ export function normalizeV10EnsembleRegionKey(
   for (const raw of candidates) {
     const direct = STANDARD_CODE_TO_V10_REGION[raw.toLowerCase()];
     if (direct) return direct;
-    const matchedPreset = matchBrokerRegionPresetId(raw);
-    if (matchedPreset && STANDARD_CODE_TO_V10_REGION[matchedPreset]) {
-      return STANDARD_CODE_TO_V10_REGION[matchedPreset];
+    // '용산·한남·이태원' 및 '용인·수원'은 각각 cbd/bundang 프리셋으로 오매핑되지 않게 표준 권역 매퍼를 먼저 적용한다.
+    if (/(?:용인|수지|기흥|광교|수원)/.test(raw) && !/(?:분당|판교|성남)/.test(raw)) {
+      return "seoul_all";
     }
     const stdCodes = mapPreferredRegionsToStandardCodes([raw]);
     for (const code of stdCodes) {
       if (STANDARD_CODE_TO_V10_REGION[code]) {
         return STANDARD_CODE_TO_V10_REGION[code];
       }
+    }
+    const matchedPreset = matchBrokerRegionPresetId(raw);
+    if (matchedPreset && STANDARD_CODE_TO_V10_REGION[matchedPreset]) {
+      return STANDARD_CODE_TO_V10_REGION[matchedPreset];
     }
   }
 
@@ -188,9 +193,25 @@ export function normalizeV10Cadence(raw?: string | null): V10EnsembleCadence {
 export function resolvePeriodKeyForCadence(
   cadence: V10EnsembleCadence,
   nowDate: Date = new Date(),
+  explicitTargetYm?: string | null,
 ): string {
   const kstToday = todayKst(nowDate);
   if (cadence === "daily" || cadence === "special") return kstToday;
   if (cadence === "weekly") return isoWeekLabel(kstToday);
+  if (explicitTargetYm && /^\d{4}-\d{2}$/.test(explicitTargetYm)) {
+    return explicitTargetYm;
+  }
   return previousMonthKst(nowDate);
+}
+
+/**
+ * 자료 기준 기간(`periodKey`)과 실행 회차(`cycleId`: 예정 한국 날짜 기반)를 분리한다.
+ * 같은 월간 `2026-11` 자료라도 12월 1일·15일·28일 실행은 별도 cycleId로 구분된다.
+ */
+export function resolveCycleIdForCadence(
+  cadence: V10EnsembleCadence,
+  periodKey: string,
+  scheduledDateKst: string = todayKst(),
+): string {
+  return `${cadence}/${periodKey}/${scheduledDateKst}`;
 }

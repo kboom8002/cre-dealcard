@@ -37,6 +37,80 @@ export function calculateCost(model: string, inputTokens: number, outputTokens: 
   return inputTokens * pricing.input + outputTokens * pricing.output;
 }
 
+export interface BatchCostCallEntry {
+  requestId: string;
+  model: string;
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  isRetry?: boolean;
+  failedBilled?: boolean;
+}
+
+export interface BatchCostLedgerSummary {
+  pricingTableVersion: 'r22-internal-2026-12';
+  totalCalls: number;
+  dedupedCallIds: string[];
+  totalInputTokens: number | null;
+  totalOutputTokens: number | null;
+  totalCostUsd: number | null;
+  hasUnmeasuredCalls: boolean;
+  costPerActiveEditionUsd: number | null;
+}
+
+/**
+ * W20 비용 원장 집계:
+ * - 동일 requestId 재집계(이중 합산) 차단
+ * - 미측정 호출은 0이 아닌 null로 구분
+ * - 활성 호 0개일 때 호당 단가 null 반환
+ */
+export function computeBatchCostLedger(
+  calls: readonly BatchCostCallEntry[],
+  activeUniqueEditions: number,
+): BatchCostLedgerSummary {
+  const seen = new Set<string>();
+  let totalIn = 0;
+  let totalOut = 0;
+  let totalCost = 0;
+  let measuredCount = 0;
+  let hasUnmeasuredCalls = false;
+
+  for (const c of calls) {
+    if (!c.requestId || seen.has(c.requestId)) continue;
+    seen.add(c.requestId);
+    if (
+      typeof c.inputTokens !== 'number' ||
+      !Number.isFinite(c.inputTokens) ||
+      typeof c.outputTokens !== 'number' ||
+      !Number.isFinite(c.outputTokens)
+    ) {
+      hasUnmeasuredCalls = true;
+      continue;
+    }
+    const pricing = MODEL_PRICING[c.model] || MODEL_PRICING['gpt-4o-mini'];
+    const iTok = Math.max(0, c.inputTokens);
+    const oTok = Math.max(0, c.outputTokens);
+    totalIn += iTok;
+    totalOut += oTok;
+    totalCost += iTok * pricing.input + oTok * pricing.output;
+    measuredCount += 1;
+  }
+
+  const resolvedCost = measuredCount > 0 ? Number(totalCost.toFixed(6)) : null;
+  return {
+    pricingTableVersion: 'r22-internal-2026-12',
+    totalCalls: seen.size,
+    dedupedCallIds: Array.from(seen),
+    totalInputTokens: measuredCount > 0 ? totalIn : null,
+    totalOutputTokens: measuredCount > 0 ? totalOut : null,
+    totalCostUsd: resolvedCost,
+    hasUnmeasuredCalls,
+    costPerActiveEditionUsd:
+      resolvedCost !== null && activeUniqueEditions > 0
+        ? Number((resolvedCost / activeUniqueEditions).toFixed(6))
+        : null,
+  };
+}
+
 export function resolveSplitTokenCounts(usage: {
   tokens?: number;
   promptTokens?: number;

@@ -1,0 +1,20 @@
+Local tests with VITEST_USE_LIVE_ENV=0. No real delivery or paid generation.
+Checkout: d1681373e5a06bce15293164ee84c31107fa66e9
+node node_modules/vitest/vitest.mjs run src/tests/qa/v9-editorial-invariant-suite.test.ts src/tests/qa/v10-ensemble-batch-and-assembler.test.ts src/tests/qa/live-pipeline-v2-l0-linter.test.ts src/tests/unit/magazine/send-gate.test.ts src/tests/unit/magazine/broker-round2-wave3-monthly-rone.test.ts src/tests/workspace/newsletter-monthly-charts-and-cadence-audit.test.tsx src/tests/workspace/monthly-charts-and-inbox-tiers.test.tsx --no-cache --configLoader bundle --reporter=default --maxWorkers=3
+✓ src/tests/qa/v9-editorial-invariant-suite.test.ts (11 tests) 60ms
+✓ src/tests/qa/live-pipeline-v2-l0-linter.test.ts (18 tests) 218ms
+✓ src/tests/qa/v10-ensemble-batch-and-assembler.test.ts (8 tests) 42ms
+✓ src/tests/unit/magazine/send-gate.test.ts (24 tests) 32ms
+✓ src/tests/unit/magazine/broker-round2-wave3-monthly-rone.test.ts (4 tests) 65ms
+❯ src/tests/workspace/monthly-charts-and-inbox-tiers.test.tsx (3 tests | 1 failed) 1855ms
+❯ src/tests/workspace/newsletter-monthly-charts-and-cadence-audit.test.tsx (7 tests | 1 failed) 1868ms
+Test Files  2 failed | 5 passed (7)
+Tests  2 failed | 73 passed (75)
+Duration  14.46s (transform 9.30s, setup 132ms, import 17.07s, tests 4.14s, environment 7.24s)
+FAIL  src/tests/workspace/monthly-charts-and-inbox-tiers.test.tsx > Monthly Top-2 Option A + Per-Client Attribution + Free/Paid Inbox Tiers > [Track 1] Option A (molit_bok) uses median whole-building prices excluding 집합/해제, renders BOK yield reference, and isolates dail
+AssertionError: expected 3 to be greater than 3
+❯ src/tests/workspace/monthly-charts-and-inbox-tiers.test.tsx:373:46
+FAIL  src/tests/workspace/newsletter-monthly-charts-and-cadence-audit.test.tsx > 월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 주기별 구성 정합성 감사 > [T3] 일간·주간·월간 전환 시 주기별 기획 구성과 AI 초안 카드 문구가 정확히 분리된다
+AssertionError: expected [ <li …(6)>…(1)</li>, …(2) ] to have a length of 5 but got 3
+❯ src/tests/workspace/newsletter-monthly-charts-and-cadence-audit.test.tsx:194:60
+Vitest exit: 1

@@ -533,12 +533,17 @@ export function projectPublicDealCardDisplay(
   const area = resolvePublicDealCardArea(safe);
   const use = (safe.use || '').trim();
   const priceBand = (safe.priceBand || '').trim();
-  const headline = (safe.headline || '').trim();
+  const safeHeadline = (safe.headline || '').trim();
+  const headline = /\[내부\s*확인\]|privateReviewMemo/i.test(safeHeadline) ? '' : safeHeadline;
   const rawPts = Array.isArray(safe.points) ? safe.points : [];
+  const scrubPoint = (val: unknown) => {
+    const s = String(val ?? '').trim();
+    return /\[내부\s*확인\]|privateReviewMemo/i.test(s) ? '' : s;
+  };
   const points: [string, string, string] = [
-    String(rawPts[0] ?? '').trim(),
-    String(rawPts[1] ?? '').trim(),
-    String(rawPts[2] ?? '').trim(),
+    scrubPoint(rawPts[0]),
+    scrubPoint(rawPts[1]),
+    scrubPoint(rawPts[2]),
   ];
   return {
     region,

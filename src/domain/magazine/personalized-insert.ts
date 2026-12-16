@@ -12,6 +12,7 @@ import { callMagazineJson, zReaderText } from '@/lib/magazine/llm-guard';
 import { maskAddress } from '@/lib/magazine/pii';
 import { deriveRegionKeywords, normalizePulseRegion } from '@/lib/magazine/period-label';
 import { createModuleLogger } from '@/lib/logger';
+import { findNumbersNotInContext } from '@/lib/magazine/ai-comment-schema';
 import { runMagazineQualityGate } from './quality-gate';
 import {
   buildPurposeDocumentReplyPrompt,
@@ -213,8 +214,15 @@ JSON 으로만 반환: {"insight": "..."}`,
     if (!response.isMock) {
       const text = maskAddress(data.insight);
       const qg = runMagazineQualityGate(text, { facts: grounding });
-      if (qg.passed) insight = text;
-      else log.warn('[generatePersonalizedInsert] QG 불합격 — 인서트 생략', qg.issues.slice(0, 2));
+      const ungroundedNums = findNumbersNotInContext(text, grounding.join(' '));
+      if (qg.passed && ungroundedNums.length === 0) {
+        insight = text;
+      } else {
+        log.warn('[generatePersonalizedInsert] 근거 외 숫자 또는 QG 불합격 — 인서트 생략', {
+          ungroundedCount: ungroundedNums.length,
+          issues: qg.issues.slice(0, 2),
+        });
+      }
     }
   } catch (err) {
     log.warn('[generatePersonalizedInsert] 생성 실패 — 인서트 생략', err instanceof Error ? err.message : String(err));

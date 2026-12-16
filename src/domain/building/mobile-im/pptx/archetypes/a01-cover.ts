@@ -778,7 +778,7 @@ async function renderEditionBasicCover(
       fontFace: TITLE_KR, fontSize: 16.5, bold: true, color: C.ink, margin: 0,
     });
     if (hasSecondaryBlock) {
-      slide.addText(formatSecondaryBlock('  |  '), {
+      slide.addText(formatSecondaryBlock('  ·  '), {
         x: leftX, y: 5.66, w: leftW, h: 0.62,
         fontFace: KR, fontSize: 11.0, bold: true, color: C.body, margin: 0, shrinkText: true, lineSpacingMultiple: 1.25,
       });
@@ -836,14 +836,15 @@ async function renderEditionBasicCover(
 
     if (summaryItems.length > 0) {
       let sy = 3.55;
+      const ledgerW = Number((leftW * 0.78).toFixed(2));
       summaryItems.forEach((it) => {
-        slide.addShape('line', { x: mx, y: sy, w: leftW, h: 0, line: { color: C.line, width: 0.55 } });
+        slide.addShape('line', { x: mx, y: sy, w: ledgerW, h: 0, line: { color: C.line, width: 0.55 } });
         slide.addText(it.label, {
-          x: mx, y: sy + 0.06, w: leftW * 0.42, h: 0.34,
+          x: mx, y: sy + 0.06, w: ledgerW * 0.42, h: 0.34,
           fontFace: KR, fontSize: 10.0, bold: true, color: C.mute, valign: 'middle', margin: 0,
         });
         slide.addText(it.value, {
-          x: mx + leftW * 0.42, y: sy + 0.06, w: leftW * 0.58, h: 0.34,
+          x: mx + ledgerW * 0.42, y: sy + 0.06, w: ledgerW * 0.58, h: 0.34,
           fontFace: KR, fontSize: 12.5, bold: true, color: C.ink, align: 'right', valign: 'middle', margin: 0, shrinkText: true,
         });
         sy += 0.46;
@@ -972,16 +973,16 @@ async function renderEditionBasicCover(
     const mainFs = mainTitle.length > 22 ? 22 : mainTitle.length > 16 ? 26 : 29;
 
     slide.addText('TARGET ASSET MEMORANDUM', {
-      x: mx, y: 1.56, w: leftW, h: 0.22,
+      x: mx, y: 1.34, w: leftW, h: 0.22,
       fontFace: NUM, fontSize: 9.0, bold: true, color: C.brass, charSpacing: 1.6, margin: 0,
     });
     slide.addText(mainTitle, {
-      x: mx, y: 1.84, w: leftW, h: 1.20,
+      x: mx, y: 1.60, w: leftW, h: 0.94,
       fontFace: TITLE_KR, fontSize: mainFs, bold: true, color: C.ink, margin: 0, shrinkText: true, lineSpacingMultiple: 1.15,
     });
     if (parenMeta) {
       slide.addText(parenMeta, {
-        x: mx, y: 3.06, w: leftW, h: 0.34,
+        x: mx, y: 2.58, w: leftW, h: 0.34,
         fontFace: KR, fontSize: 14.0, bold: true, color: C.brass, margin: 0,
       });
     }
@@ -1012,7 +1013,7 @@ async function renderEditionBasicCover(
         ]),
       ];
       slide.addTable(tblRows as any, {
-        x: mx, y: 3.66, w: leftW, colW: [2.50, leftW - 2.50], rowH: 0.38,
+        x: mx, y: 3.16, w: leftW, colW: [2.50, leftW - 2.50], rowH: 0.38,
       });
     }
 

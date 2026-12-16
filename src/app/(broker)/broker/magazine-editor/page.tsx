@@ -26,6 +26,12 @@ import {
 import type { ToneAckSignature } from "@/domain/magazine/tone-signal-engine";
 import { TERMS } from "@/lib/ux/lexicon";
 import {
+  TrendIncomingBanner,
+  TrendOriginLinkButton,
+  useTrendIncomingApply,
+  type StoredTrendApplyPayload,
+} from "@/components/trends/TrendHandoffBridge";
+import {
   appendTargetSegmentToUrl,
   isUuidLike,
   mapMarketTempToToneStance,
@@ -156,6 +162,53 @@ function MagazineEditorWorkspace() {
   const [dealsExpanded, setDealsExpanded] = useState<boolean>(
     () => s.selectedDealIds.length > 0,
   );
+  const trendBridge = useTrendIncomingApply("magazine");
+  const [trendBeforeIssues, setTrendBeforeIssues] = useState<typeof s.unitIssues | null>(null);
+  const [trendAppliedDone, setTrendAppliedDone] = useState(false);
+
+  const handleApplyTrendToNewsletter = useCallback(
+    (payload: StoredTrendApplyPayload) => {
+      setTrendBeforeIssues(s.unitIssues);
+      const targetIdx = Math.min(
+        Math.max(0, s.activeIssueIndex ?? 0),
+        Math.max(0, s.unitIssues.length - 1),
+      );
+      const nextIssues =
+        s.unitIssues.length > 0
+          ? s.unitIssues.map((issue, idx) =>
+              idx === targetIdx
+                ? {
+                    ...issue,
+                    title: payload.appliedContent.title,
+                    brief: payload.appliedContent.body,
+                  }
+                : issue,
+            )
+          : [
+              {
+                id: `trend-${payload.analysisId}`,
+                title: payload.appliedContent.title,
+                brief: payload.appliedContent.body,
+                channel: "real_estate",
+                memoTone: "sky" as const,
+              },
+            ];
+      s.setUnitIssues(nextIssues);
+      s.persistLocalDraft({ unitIssues: nextIssues });
+      trendBridge.consumePending();
+      setTrendAppliedDone(true);
+    },
+    [s, trendBridge],
+  );
+
+  const handleUndoTrendNewsletter = useCallback(() => {
+    if (!trendBeforeIssues) return;
+    s.setUnitIssues(trendBeforeIssues);
+    s.persistLocalDraft({ unitIssues: trendBeforeIssues });
+    setTrendBeforeIssues(null);
+    setTrendAppliedDone(false);
+    trendBridge.clearUndoSnapshot();
+  }, [s, trendBeforeIssues, trendBridge]);
   useEffect(() => {
     if (s.selectedDealIds.length > 0 && isSectionEnabled("featured_deals")) {
       setDealsExpanded(true);
@@ -528,6 +581,16 @@ function MagazineEditorWorkspace() {
               </button>
             </div>
           </div>
+        )}
+
+        {(trendBridge.pendingApply || (trendAppliedDone && trendBridge.undoSnapshot)) && (
+          <TrendIncomingBanner
+            payload={(trendBridge.pendingApply ?? trendBridge.undoSnapshot)!}
+            appliedDone={trendAppliedDone}
+            onApply={handleApplyTrendToNewsletter}
+            onDismiss={trendBridge.dismissPending}
+            onUndo={trendBeforeIssues ? handleUndoTrendNewsletter : undefined}
+          />
         )}
 
         {s.activeStep === "title" && (
@@ -952,6 +1015,20 @@ function MagazineEditorWorkspace() {
 
   const editorHeaderActions = (
     <div className="flex flex-wrap items-center gap-1.5">
+      <TrendOriginLinkButton
+        sourceWorkspace="magazine"
+        label="이번 호 근거 보기"
+        draftId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
+        cadence={
+          s.cadence === "daily" || s.cadence === "weekly" || s.cadence === "monthly"
+            ? s.cadence
+            : "weekly"
+        }
+        stableSlotId={`issue_${s.activeIssueIndex ?? 0}`}
+        beforeText={s.unitIssues[s.activeIssueIndex ?? 0]?.brief ?? s.briefingBody}
+        regionKey={s.preferredRegions[0] ?? null}
+        returnPath="/broker/w/newsletter"
+      />
       <button
         type="button"
         data-testid="newsletter-draft-save-btn"

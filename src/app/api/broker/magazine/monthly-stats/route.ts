@@ -10,6 +10,10 @@ import {
 } from "@/lib/external/real-transaction-api";
 import { normalizeMonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
 import {
+  convertMacroSeriesToBokRates,
+  convertRentalSeriesRows,
+} from "@/domain/magazine/monthly-series-converters";
+import {
   buildDefaultMonthlyGraphicPair,
   hydrateMonthlyChartsFromDbRows,
   hydrateMonthlyChartsFromRpcRows,
@@ -114,19 +118,19 @@ export async function GET(request: NextRequest) {
           .select("district_name, sales_volume_index, footfall_index")
           .limit(30),
       ),
-      safeSupabaseRows<{ period_label: string; value: number }>(
+      safeSupabaseRows<{ series_code?: string; period_label: string; value: number }>(
         supabase
           .from("market_macro_series")
-          .select("period_label, value")
+          .select("series_code, period_label, value")
           .eq("provider", "bok_ecos")
           .eq("series_code", "BOK_CORP_LOAN_NEW")
           .order("period_label", { ascending: false })
           .limit(6),
       ),
-      safeSupabaseRows<{ period_label: string; value: number }>(
+      safeSupabaseRows<{ series_code?: string; period_label: string; value: number }>(
         supabase
           .from("market_macro_series")
-          .select("period_label, value")
+          .select("series_code, period_label, value")
           .eq("series_code", "BOK_BASE_RATE")
           .order("period_label", { ascending: false })
           .limit(18),
@@ -186,9 +190,7 @@ export async function GET(request: NextRequest) {
       txCompletenessStatus = txFailed ? "missing" : "confirmed_zero";
     }
 
-    const rentalRows = Array.isArray(rentalRes?.data)
-      ? (rentalRes.data as DbRentalTrendRow[])
-      : [];
+    const rentalRows = convertRentalSeriesRows(rentalRes?.data as readonly Record<string, unknown>[] | null);
 
     const rawComm = Array.isArray(commRes?.data)
       ? (commRes.data as DbCommercialDistrictRow[])
@@ -197,25 +199,13 @@ export async function GET(request: NextRequest) {
       keywords.some((kw) => String(r.district_name ?? "").includes(kw)),
     );
 
-    const dbBokRates = Array.isArray(macroRes?.data)
-      ? macroRes.data
-          .filter((r) => /^\d{4}-?\d{2}$/.test(String(r.period_label ?? "")) && Number.isFinite(Number(r.value)))
-          .map((r) => {
-            const digits = String(r.period_label).replace(/[^0-9]/g, "");
-            return {
-              ym: digits,
-              periodLabel: `${digits.slice(2, 4)}.${digits.slice(4, 6)}`,
-              corporateLoanRatePct: Number(r.value),
-            };
-          })
-          .reverse()
-      : [];
+    const { bokLoanRates: dbBokRates } = convertMacroSeriesToBokRates(
+      macroRes?.data?.map((r) => ({ ...r, series_code: r.series_code ?? "BOK_CORP_LOAN_NEW" })),
+    );
     const bokLoanRates = dbBokRates.length > 0 ? dbBokRates : Array.isArray(bokRes) ? bokRes : [];
-    const bokBaseRates: BokBaseRateHistoryPoint[] = Array.isArray(bokBaseRes?.data)
-      ? bokBaseRes.data
-          .filter((r) => r.period_label && Number.isFinite(Number(r.value)))
-          .map((r) => ({ ym: String(r.period_label), ratePct: Number(r.value) }))
-      : [];
+    const { bokBaseRates } = convertMacroSeriesToBokRates(
+      bokBaseRes?.data?.map((r) => ({ ...r, series_code: r.series_code ?? "BOK_BASE_RATE" })),
+    );
 
     const rawCharts = hasRpcLiveTx
       ? hydrateMonthlyChartsFromRpcRows({

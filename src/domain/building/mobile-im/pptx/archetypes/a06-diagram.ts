@@ -288,6 +288,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
   // D4: 중개인 제공 위치도(location_map) — 있으면 자동 생성 지도 대신 좌측 슬롯에 비율 보존 배치 (로딩 실패 시 기존 자동 지도로 폴백)
   let brokerMapDrawn = false;
+  let usedSyntheticDiagram = Boolean(macroTransitImg);
   const brokerMapUrl = typeof input.data?.brokerMapImage === 'string' ? input.data.brokerMapImage : '';
   if (brokerMapUrl) {
     const optBroker = await optimizeImageForPptx(brokerMapUrl, 1600, 85);
@@ -364,6 +365,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
             mentionTexts: Array.isArray(input.data?.mentionTexts) ? input.data.mentionTexts : null,
           },
         );
+        if (mapImg) usedSyntheticDiagram = true;
       } catch (err) {
         log.warn('[a06-diagram] generateStaticMapPlaceholder failed:', err);
       }
@@ -392,6 +394,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
             (/^(?:data:)?image\/(?:png|jpeg|jpg);base64,/i.test(transitResult.base64)
               ? { base64: transitResult.base64 }
               : null);
+          if (mapImg) usedSyntheticDiagram = true;
         }
       } catch (err) {
         log.warn('[a06-diagram] Auto-generation of macro transit diagram failed:', err);
@@ -580,12 +583,18 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
   // ── 우측 하단 요약 지면: 합의된 4단계 시장·입지 시그널 단추 ──
   if (hasFourSignalButtons && y <= 4.75) {
+    const unconfirmedGrades = locationGrades.filter((g) => String(g.grade || '').trim() === '확인 필요');
+    const confirmedGrades = unconfirmedGrades.length >= 2
+      ? locationGrades.filter((g) => String(g.grade || '').trim() !== '확인 필요')
+      : locationGrades;
+    const renderGrades = confirmedGrades.length > 0 ? confirmedGrades : locationGrades;
+    const rowsCount = Math.max(1, Math.ceil(renderGrades.length / 2));
     const gGapX = 0.16;
     const gGapY = 0.12;
     const cardW = (textW - gGapX) / 2;
     const maxBottomForSignals = left.source ? 6.02 : 6.28;
-    const availSignalH = Math.max(1.44, maxBottomForSignals - y);
-    const cardH = Math.min(0.80, Math.max(0.66, (availSignalH - gGapY) / 2));
+    const availSignalH = Math.max(rowsCount === 1 ? 0.72 : 1.44, maxBottomForSignals - y - 0.24);
+    const cardH = Math.min(0.80, Math.max(0.64, (availSignalH - gGapY * (rowsCount - 1)) / rowsCount));
 
     const signalStyles: Record<
       string,
@@ -619,7 +628,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     const dotFs = editionId === 'heritage_comfort' ? 9.6 : 8.8;
     const basisFs = editionId === 'heritage_comfort' ? 9.8 : 9.5;
 
-    locationGrades.forEach((item, idx) => {
+    renderGrades.forEach((item, idx) => {
       const colIdx = idx % 2;
       const rowIdx = Math.floor(idx / 2);
       const gx = textX + colIdx * (cardW + gGapX);
@@ -703,7 +712,34 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       );
     });
 
-    y += cardH * 2 + gGapY + 0.08;
+    y += cardH * rowsCount + gGapY * Math.max(0, rowsCount - 1) + 0.06;
+    const hasCriteriaGrade = renderGrades.some((g) => {
+      const gr = String(g.grade || '').trim();
+      return gr === '우수' || gr === '양호';
+    });
+    const footerNotes: string[] = [];
+    if (unconfirmedGrades.length >= 2) {
+      footerNotes.push(`※ ${unconfirmedGrades.map((g) => String(g.label || '').split(' · ')[0]).join('·')} 통계 미확보 — 실사 시 현장·개별공시지가 확인`);
+    }
+    if (hasCriteriaGrade) {
+      const ruleTokens: string[] = [];
+      const keys = new Set(renderGrades.map((g) => String(g.key || '').trim()));
+      if (keys.has('walk') || renderGrades.some((g) => String(g.label || '').includes('역세권'))) ruleTokens.push('역세권 도보 5분↓');
+      if (keys.has('transit') || renderGrades.some((g) => String(g.label || '').includes('도로'))) ruleTokens.push('도로 20m↑·4차선·각지 중 해당');
+      if (keys.has('commercial') || renderGrades.some((g) => String(g.label || '').includes('상권'))) ruleTokens.push('배후 상권 120곳↑');
+      if (keys.has('amenity') || renderGrades.some((g) => String(g.label || '').includes('지가'))) ruleTokens.push('공시지가 연 +4.0%↑');
+      if (ruleTokens.length > 0) {
+        footerNotes.push(`※ 자체 지표 기준(우수): ${ruleTokens.join(' · ')}`);
+      }
+    }
+    if (footerNotes.length > 0 && y <= 6.20) {
+      const noteBlockH = Math.min(0.46, footerNotes.length * (editionId === 'heritage_comfort' ? 0.22 : 0.19));
+      slide.addText(footerNotes.join('\n'), {
+        x: textX, y, w: textW, h: noteBlockH,
+        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 8.0, color: C.mute, margin: 0, valign: 'top', lineSpacingMultiple: 1.15, shrinkText: true,
+      });
+      y += noteBlockH + 0.04;
+    }
   } else if (right.callout && y < 5.75) {
     // Pro IM 등 비-4단계 시그널 슬라이드: 어절·숫자 토큰 중복률(>35%) 기반 동어 반복 완전 차단
     const c = right.callout;
@@ -745,9 +781,10 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     }
   }
 
+  const rawLocSource = String(left.source || '').trim();
   const locSourceOut =
-    Boolean(macroTransitImg) && !brokerMapDrawn
-      ? '※ 위치 개념도(축척 없음) · 거리·주변 시설 정보 기준'
+    (usedSyntheticDiagram || Boolean(macroTransitImg)) && !brokerMapDrawn && !/^※\s*비식별/.test(rawLocSource)
+      ? '※ 위치 개념도(자체 작성 · 축척 없음)'
       : left.source;
   if (locSourceOut && y <= 6.40) {
     const noteY = Math.max(y + 0.04, 6.12);

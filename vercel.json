@@ -169,7 +169,7 @@
       "schedule": "0 22 * * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=ensembles&regions=ybd,mapo,songpa,bundang",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=ensembles&regions=ybd,mapo,songpa,bundang,cbd",
       "schedule": "10 22 * * *"
     },
     {
@@ -177,7 +177,7 @@
       "schedule": "30 22 * * 0"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=ensembles&regions=gbd,seongsu,songpa,bundang",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=ensembles&regions=gbd,seongsu,songpa,bundang,cbd",
       "schedule": "40 22 * * 0"
     },
     {
@@ -185,7 +185,7 @@
       "schedule": "30 0 1,15,28 * *"
     },
     {
-      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=songpa,bundang,gbd,mapo",
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=songpa,bundang,gbd,mapo,cbd",
       "schedule": "40 0 1,15,28 * *"
     }
   ]

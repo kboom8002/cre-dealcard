@@ -1,0 +1,56 @@
+{
+  "contractVersion": "p1.tx.v1",
+  "synthetic": true,
+  "analysisId": "EX-TX-PARTIAL",
+  "revision": 1,
+  "asOf": "2026-12-02T08:00:00+09:00",
+  "reviewAfter": "2026-12-09T08:00:00+09:00",
+  "scope": {
+    "regionKey": "fixture_garam",
+    "codeSet": [
+      "00000"
+    ],
+    "label": "가람권 · 가상 자료",
+    "regionVersion": "example.v1",
+    "population": "whole_ge5",
+    "asset": "whole_building",
+    "dateBasis": "contract"
+  },
+  "sourceRefs": [
+    {
+      "id": "M1",
+      "upstreamId": "EX-LIST",
+      "version": "v1",
+      "knownAt": "2026-12-02T07:30:00+09:00",
+      "rights": "derived_allowed"
+    }
+  ],
+  "previous": {
+    "start": "2026-09-01",
+    "endExclusive": "2026-10-01",
+    "count": 10,
+    "totalKrw": 80000000000,
+    "largestKrw": 15000000000,
+    "completeness": "complete"
+  },
+  "current": {
+    "start": "2026-10-01",
+    "endExclusive": "2026-11-01",
+    "count": 9,
+    "totalKrw": 110000000000,
+    "largestKrw": 49000000000,
+    "completeness": "partial"
+  },
+  "result": {
+    "countDelta": null,
+    "totalDeltaKrw": null,
+    "totalDeltaBp": null,
+    "exLargestDeltaKrw": null
+  },
+  "state": "withheld",
+  "reasonCodes": [
+    "INCOMPLETE_WINDOW"
+  ],
+  "question": "거래액이 늘었는데 거래된 건물 수도 늘었나?",
+  "caveat": "거래 구성과 건수가 달라 이 자료만으로 같은 건물의 가격 변화를 추론할 수 없다."
+}

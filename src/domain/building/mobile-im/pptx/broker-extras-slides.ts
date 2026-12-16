@@ -455,13 +455,26 @@ export function buildBrokerCompsData(extras: BrokerExtras, opts: BrokerDataMapOp
     ...(hasNote ? ['비고'] : []),
   ];
 
+  const rawLandPy = posNum(opts.ssot?.land_area_sqm)
+    ? sqmToPyeong(posNum(opts.ssot?.land_area_sqm)!)
+    : posNum(opts.ssot?.land_area_pyeong);
+  const rawAskManwon =
+    posNum(opts.ssot?.asking_price_manwon) ?? posNum(opts.body?.asking_price_manwon);
+  const rawSubject =
+    rawAskManwon && rawLandPy && rawLandPy > 0
+      ? rawAskManwon / rawLandPy
+      : subject;
   const tableRows = comps.map(c => {
     const landPy = resolveCompLandPy(c);
     const gfaPy = resolveCompGfaPy(c);
     const stationTxt = resolveCompStationText(c);
+    const rawComp =
+      c.price_eok && c.price_eok > 0 && landPy && landPy > 0
+        ? (c.price_eok * 10_000) / landPy
+        : c.land_price_per_pyeong_manwon;
     const vsPct =
-      subject !== undefined && c.land_price_per_pyeong_manwon !== undefined && c.land_price_per_pyeong_manwon > 0
-        ? Math.round(((subject / c.land_price_per_pyeong_manwon) - 1) * 1000) / 10
+      rawSubject !== undefined && rawComp !== undefined && rawComp > 0
+        ? Math.round(((rawSubject / rawComp) - 1) * 1000) / 10
         : undefined;
     const noteParts = [c.as_of?.trim(), c.note?.trim()].filter(Boolean);
     return [
@@ -480,13 +493,13 @@ export function buildBrokerCompsData(extras: BrokerExtras, opts: BrokerDataMapOp
 
   const summaryCards: Array<{ label: string; value: string; sub: string }> = [];
   if (stats.transactionAvg !== undefined) {
-    summaryCards.push({ label: '실거래 평균', value: `${fmtNum(stats.transactionAvg, 0)}만원/평`, sub: `토지평당가 · ${stats.transactionCount}건` });
+    summaryCards.push({ label: '실거래 평균', value: `${fmtNum(stats.transactionAvg, 0)}만 원/평`, sub: `토지평당가 · ${stats.transactionCount}건` });
   }
   if (stats.listingAvg !== undefined) {
-    summaryCards.push({ label: '매물 평균', value: `${fmtNum(stats.listingAvg, 0)}만원/평`, sub: `토지평당가 · ${stats.listingCount}건` });
+    summaryCards.push({ label: '매물 평균', value: `${fmtNum(stats.listingAvg, 0)}만 원/평`, sub: `토지평당가 · ${stats.listingCount}건` });
   }
   if (stats.subject !== undefined) {
-    summaryCards.push({ label: '본건 환산', value: `${fmtNum(stats.subject, 0)}만원/평`, sub: '매매가 ÷ 대지평수 기준' });
+    summaryCards.push({ label: '본건 환산', value: `${fmtNum(stats.subject, 0)}만 원/평`, sub: '매매가 ÷ 대지평수 기준' });
   }
   if (stats.gapPct !== undefined && stats.gapBasis) {
     const absGap = Math.abs(stats.gapPct).toFixed(1);
@@ -506,7 +519,7 @@ export function buildBrokerCompsData(extras: BrokerExtras, opts: BrokerDataMapOp
   const gapFormula = stats.gapBasis === '매물 평균'
     ? '괴리율 = (본건 환산 − 매물 평균) ÷ 매물 평균'
     : COMPS_GAP_FORMULA;
-  const gapWithDirection = `${gapFormula} · 본건 대비(%) 음수일수록 비교사례 대비 본건 단가 저렴`;
+  const gapWithDirection = `${gapFormula} · 사례 대비 차이(%) = (본건−사례)÷사례 (음수일수록 본건 단가 저렴)`;
 
   return {
     title: '인근 시세 비교',

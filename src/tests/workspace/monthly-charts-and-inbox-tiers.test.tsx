@@ -370,8 +370,47 @@ describe("Monthly Top-2 Option A + Per-Client Attribution + Free/Paid Inbox Tier
 
     expect(hydrated[1].chartType).toBe("bok_loan_rate_cap_spread");
     expect(hydrated[1].sourceMode).toBe("public_db");
-    expect(hydrated[1].referenceLine?.value).toBeGreaterThan(3);
+    // 2026-10 공식 한국은행 기준금리는 연 3.00% (목표 수익률 4.5% 등과 구분된 동월 기준금리 계단선)
+    expect(hydrated[1].referenceLine?.value).toBe(3.0);
+    expect(hydrated[1].referenceLine?.label).toContain("동월 한은 기준금리");
+    expect(hydrated[1].highlightMetric.value).toContain("3.00%");
     expect(hydrated[1].buyerImplication).not.toMatch(/Cap Rate|스프레드|레버리지/);
+
+    // 16_DELTA §5: 명시적 기준금리 이력 비교 — (a) 월말 3.00% vs 이후 3.25% 인상, (b) 기준월 이력 누락 시 임의 3.25 창작 금지
+    const withSubsequentHike = hydrateMonthlyChartsFromDbRows({
+      regionKey: "gbd",
+      yearMonth: "2026-10",
+      includeConstructionCostChart: false,
+      transactions: [],
+      bokLoanRates: [
+        { ym: "202609", periodLabel: "26.09", corporateLoanRatePct: 4.32 },
+        { ym: "202610", periodLabel: "26.10", corporateLoanRatePct: 4.18 },
+      ],
+      bokBaseRates: [
+        { ym: "202609", ratePct: 3.0 },
+        { ym: "202610", ratePct: 3.0 },
+        { ym: "202611", ratePct: 3.25 },
+      ],
+    });
+    const hikeBok = withSubsequentHike.find((c) => c.chartType === "bok_loan_rate_cap_spread");
+    expect(hikeBok?.referenceLine?.value).toBe(3.0);
+    expect(hikeBok?.highlightMetric.deltaText).toContain("3.25%");
+    expect(hikeBok?.highlightMetric.deltaText).toContain("반영 전");
+
+    const withMissingBaseMonth = hydrateMonthlyChartsFromDbRows({
+      regionKey: "gbd",
+      yearMonth: "2026-10",
+      includeConstructionCostChart: false,
+      transactions: [],
+      bokLoanRates: [
+        { ym: "202609", periodLabel: "26.09", corporateLoanRatePct: 4.32 },
+        { ym: "202610", periodLabel: "26.10", corporateLoanRatePct: 4.18 },
+      ],
+      bokBaseRates: [{ ym: "202612", ratePct: 3.25 }], // 2026-09/10 이력 누락
+    });
+    const missingBok = withMissingBaseMonth.find((c) => c.chartType === "bok_loan_rate_cap_spread");
+    expect(missingBok?.referenceLine).toBeUndefined();
+    expect(missingBok?.series[1]?.displaySecondary).toContain("이력 없음");
 
     // Verify MagazineView cadence isolation
     const issues = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, { cadence: "monthly" });

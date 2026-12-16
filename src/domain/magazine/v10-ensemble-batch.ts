@@ -62,6 +62,8 @@ import {
 import type { NewsPoolItem, SpecificNewsChannelId } from "./news-channels";
 import type { AxiosUnitIssue, MonthlyRegionalChart } from "./types";
 import {
+  demoteStaleIssueAtoms,
+  loadAllVerifiedIssueAtomsForPeriod,
   loadVerifiedIssueAtoms,
   upsertV10IssueAtoms,
   upsertV10MasterEnsembles,
@@ -69,7 +71,18 @@ import {
   finishV10BatchRun,
 } from "./v10-ensemble-repository";
 import {
+  convertMacroSeriesToBokRates,
+  convertRentalSeriesRows,
+  type RawMacroSeriesRow,
+} from "./monthly-series-converters";
+import {
+  SEOUL_25_SIGUNGU_CODES,
+  fitAdviceToRemainingBudget,
+  sha256Hex,
+} from "./r22-contracts";
+import {
   normalizeV10EnsembleRegionKey,
+  resolveCycleIdForCadence,
   resolvePeriodKeyForCadence,
   toPreferredRegionLabelsForV10Key,
   type V10ActionVariantMap,
@@ -140,7 +153,43 @@ const slotRepairResponseSchema = z.object({
   text: z.string().min(4).max(220),
 });
 
-/** R4 핫픽스 반영: 결정론적 한국어 정서법·표현 안전 정제 */
+/**
+ * 사실문(factLine) 전용 정제: 맞춤법·띄어쓰기·조사·표기 표준화만 수행하며,
+ * 독자 역할 어휘 치환(재계약→승계 등)이나 사실 서술어→권유형 변환은 절대 적용하지 않는다.
+ */
+export function cleanV10FactOrthography(text: string): string {
+  let out = sanitizeReaderText(text)
+    .replace(/쿠시먼앤드웨이크필드\s*코리아/g, "쿠시먼앤드웨이크필드")
+    .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*통계에서/g, "$1 보도된 OECD 통계에서")
+    .replace(/OECD(?:가|는)\s*(\d{1,2}월\s*\d{1,2}일)\s*발표한\s*한국의/g, "$1 보도된 OECD 통계에서 한국의")
+    .replace(/한국부동산원\s+R-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+    .replace(/한국부동산원\s+(20\d\d년\s*[1-4]분기)\s+(오피스|중대형|상가)/g, "한국부동산원의 $1 $2")
+    .replace(/(?<!한국부동산원\s)\bR-ONE(?:의|\s*기준)?\s+((?:20\d\d년\s*)?[1-4]분기)/g, "한국부동산원의 $1")
+    .replace(/담보\s*비중·고정·변동\s*금리/g, "대출 가능 금액과 담보인정비율(LTV), 고정·변동 금리")
+    .replace(/담보\s*비중/g, "대출 가능 금액과 담보인정비율(LTV)")
+    .replace(/(?:대출\s*)?한도\s*\(\s*(?:LTV|대출\s*한도\s*비율)\s*\)/g, "대출 가능 금액과 담보인정비율(LTV)")
+    .replace(/\bLTV와(?=\s|[.,]|$)/g, "담보인정비율(LTV)과")
+    .replace(/대출\s*한도\s*비율와(?=\s|[.,]|$)/g, "대출 한도 비율과")
+    .replace(
+      /개정세법\s*전체(?:로)?\s*(?:2027~2031년\s*)?5년간?\s*세수(?:가)?\s*11조\s*7,?427억\s*원\s*순증,\s*(?:이\s*가운데\s*)?종부세\s*(약\s*)?10\.5조\s*원\s*증가를\s*추계했습니다\./g,
+      "개정세법 전체 세수가 5년간 11조 7,427억 원 순증하고, 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.",
+    )
+    .replace(/개정세법\s*전체로(?=\s)/g, "개정세법으로")
+    .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
+    .replace(/중대형상가/g, "중대형 상가")
+    .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
+    .replace(/현장서(?=\s)/g, "현장에서")
+    .replace(/,(?=[가-힣A-Za-z])/g, ", ")
+    .replace(/한국부동산원\s+(202\d년\s*[1-4]분기|[1-4]분기)\s+/g, "한국부동산원의 $1 ")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+  if (out && /(?:다|요|죠)$/.test(out)) {
+    out = `${out}.`;
+  }
+  return out;
+}
+
+/** R4 핫픽스 반영: 조언·제목·브리핑용 한국어 정서법·역할 표현 정제 */
 export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole): string {
   let out = sanitizeReaderText(text)
     .replace(/쿠시먼앤드웨이크필드\s*코리아/g, "쿠시먼앤드웨이크필드")
@@ -223,7 +272,7 @@ function sanitizeMonthlyChartsForReader(charts: readonly MonthlyRegionalChart[])
 
 function detectActionEndingTag(actionLine: string): string {
   const matched = V9_ACTION_ENDINGS.find((e) => e.detectRe.test(actionLine.trim()));
-  return matched?.id ?? "E1";
+  return matched?.id ?? "UNRECOGNIZED";
 }
 
 const ALL_MAJOR_REGION_LABELS = [
@@ -436,13 +485,9 @@ export async function buildVerifiedIssueAtomsBatch(
   const warnings: string[] = [];
   let tokensUsed = 0;
 
-  // 구버전 잔존 verified 원자 정리 (daily 내 culture_lifestyle 또는 신규 가치 게이트 탈락분 강등)
+  // 당기 잔존 비적격 verified 원자 정리 (다른 기간 원자는 절대 건드리지 않고 페이지 끝까지 확인 후 실제 반영 건수만 기록)
   try {
-    const existingVerified = await loadVerifiedIssueAtoms(supabase, {
-      cadence,
-      periodKey,
-      limit: 80,
-    });
+    const existingVerified = await loadAllVerifiedIssueAtomsForPeriod(supabase, cadence, periodKey);
     const staleIds = existingVerified
       .filter((a) => {
         if (cadence === "daily" && a.channel === "culture_lifestyle") return true;
@@ -454,11 +499,14 @@ export async function buildVerifiedIssueAtomsBatch(
       .map((a) => a.id)
       .filter(Boolean);
     if (staleIds.length > 0) {
-      await supabase
-        .from("newsletter_issue_atoms")
-        .update({ quality_status: "rejected" })
-        .in("id", staleIds);
-      warnings.push(`PURGED_STALE_ATOMS:${staleIds.length}`);
+      const purgeRes = await demoteStaleIssueAtoms(supabase, {
+        cadence,
+        periodKey,
+        ids: staleIds,
+      });
+      warnings.push(
+        `PURGED_STALE_ATOMS:target=${purgeRes.targetCount},purged=${purgeRes.purgedCount},failed=${purgeRes.failedCount}`,
+      );
     }
   } catch {
     // non-fatal cleanup
@@ -493,9 +541,17 @@ export async function buildVerifiedIssueAtomsBatch(
   const newsGatePassed = rightsSafe.filter(
     (item) => evaluateCreNewsworthiness(item, { cadence }).passed,
   );
-  const dossierPool = enrichPoolWithEventDossiers(
-    newsGatePassed.length > 0 ? newsGatePassed : rightsSafe,
-  );
+  // P02: 뉴스 가치 통과 0건일 때 rightsSafe 복귀 금지 — NO_ELIGIBLE_SOURCE로 보류한다.
+  if (newsGatePassed.length === 0) {
+    return {
+      periodKey,
+      atomsVerified: 0,
+      atomsRejected: 0,
+      tokensUsed: 0,
+      warnings: [...warnings, "NO_ELIGIBLE_SOURCE"],
+    };
+  }
+  const dossierPool = enrichPoolWithEventDossiers(newsGatePassed);
 
   const selected = pickBalancedAtomCandidates(dossierPool, maxAtoms, cadence);
   if (selected.length === 0) {
@@ -584,6 +640,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
       );
       chunkTokens += response.tokens;
 
+      const atomsById = new Map(data.atoms.map((a) => [a.id, a]));
       for (let k = 0; k < chunk.length; k += 1) {
         const srcItem = chunk[k];
         const itemChannel: SpecificNewsChannelId = ALL_CHANNELS.includes(
@@ -592,24 +649,28 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           ? (srcItem.channel as SpecificNewsChannelId)
           : "real_estate";
         const expectedId = String(srcItem.id || srcItem.eventClusterId || `atom-${i + k}`);
-        const gen =
-          data.atoms.find((a) => a.id === expectedId) ?? data.atoms[k];
-        if (!gen) continue;
+        // 순서 기반 임의 매칭 금지: ID가 정확히 일치할 때만 채택한다.
+        const gen = atomsById.get(expectedId);
+        if (!gen) {
+          chunkWarnings.push(`MISSING_OR_MISMATCHED_ATOM_ID:${expectedId}`);
+          continue;
+        }
 
-        let factLine = cleanV10Orthography(gen.factLine);
+        let factLine = cleanV10FactOrthography(gen.factLine);
         const licenseKind = srcItem.licenseKind ?? "publisher_link_only";
         if (
           licenseKind === "publisher_link_only" &&
           srcItem.summary &&
           findVerbatimCopyOverlap(srcItem.summary, factLine, 10) !== null
         ) {
-          factLine = cleanV10Orthography(
+          factLine = cleanV10FactOrthography(
             buildSafeFactAtomFallbackBrief(srcItem, "buyer").split(/(?<=[.!?])\s+/)[0] ||
               factLine,
           );
         }
+        const factLineSha256 = sha256Hex(factLine);
 
-        const title = cleanV10Orthography(gen.title).slice(0, 40);
+        const title = cleanV10Orthography(gen.title).slice(0, 44);
         const actionVariants: V10ActionVariantMap = {
           buyer: {
             positive: cleanV10Orthography(gen.actionVariants.buyer.positive, "buyer"),
@@ -672,6 +733,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           claimIr: { claims: claimEnvelopes[k].claims },
           title,
           factLine,
+          factLineSha256,
           actionVariants,
           endingTags,
           qualityStatus: validation.ok ? "verified" : "rejected",
@@ -766,10 +828,33 @@ async function loadMonthlyChartsForRegion(
   audienceRole: V10AudienceRole,
   targetYm: string,
 ): Promise<MonthlyRegionalChart[]> {
+  if (regionKey === "west_gyeonggi") {
+    return [];
+  }
   const labels = toPreferredRegionLabelsForV10Key(regionKey);
   const monthlyRegionKey =
-    regionKey === "seoul_all" ? "gbd" : mapPreferredRegionsToMonthlyKey(labels);
+    regionKey === "seoul_all" ? ("seoul_all" as never) : mapPreferredRegionsToMonthlyKey(labels);
 
+  const sigunguCodesByV10: Readonly<Record<Exclude<V10EnsembleRegionKey, "west_gyeonggi">, readonly string[]>> = {
+    gbd: ["11680", "11650"],
+    seongsu: ["11200"],
+    mapo: ["11440"],
+    cbd: ["11110", "11140"],
+    ybd: ["11560"],
+    songpa: ["11710"],
+    bundang: ["41135"],
+    seoul_all: SEOUL_25_SIGUNGU_CODES,
+  };
+  const districtNamesByV10: Readonly<Record<Exclude<V10EnsembleRegionKey, "west_gyeonggi">, readonly string[]>> = {
+    gbd: ["강남구", "서초구"],
+    seongsu: ["성동구"],
+    mapo: ["마포구"],
+    cbd: ["종로구", "중구"],
+    ybd: ["영등포구"],
+    songpa: ["송파구"],
+    bundang: ["분당구"],
+    seoul_all: [],
+  };
   const specKey =
     regionKey === "mapo"
       ? "mapo_yongsan"
@@ -777,26 +862,21 @@ async function loadMonthlyChartsForRegion(
         ? "songpa_gangdong"
         : regionKey === "bundang"
           ? "bundang_pangyo"
-          : regionKey === "west_gyeonggi"
-            ? "seoul_other"
-            : regionKey;
-  const spec =
-    specKey === "seoul_all"
-      ? null
-      : STANDARD_REGION_SPECS.find((s) => s.key === specKey) ?? null;
+          : regionKey;
 
   try {
     const [rpcRes, snapRes] = await Promise.all([
       supabase.rpc("get_monthly_regional_tx_stats", {
-        p_sigungu_codes: spec ? [...spec.sigunguCodes] : [],
-        p_district_keywords: spec ? [...spec.districtNames] : [],
+        p_sigungu_codes: [...sigunguCodesByV10[regionKey]],
+        p_district_keywords: [...districtNamesByV10[regionKey]],
         p_months: 6,
         p_anchor_ym: targetYm,
       }),
       supabase
         .from("monthly_market_snapshots")
-        .select("macro_series, rental_series")
-        .eq("region_key", specKey === "seoul_all" ? "seoul_all" : specKey)
+        .select("macro_series, rental_series, ym")
+        .eq("region_key", specKey)
+        .lte("ym", targetYm)
         .order("ym", { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -811,85 +891,105 @@ async function loadMonthlyChartsForRegion(
     } | null;
 
     if (rpcRows.length > 0) {
+      const convertedMacro = convertMacroSeriesToBokRates(
+        Array.isArray(snapObj?.macro_series) ? (snapObj.macro_series as RawMacroSeriesRow[]) : [],
+      );
+      const convertedRental = convertRentalSeriesRows(
+        Array.isArray(snapObj?.rental_series) ? (snapObj.rental_series as RawMacroSeriesRow[]) : [],
+      );
       const charts = hydrateMonthlyChartsFromRpcRows({
         regionKey: monthlyRegionKey,
         yearMonth: targetYm,
         audienceRole,
         includeConstructionCostChart: false,
         rpcRows,
-        bokLoanRates: Array.isArray(snapObj?.macro_series)
-          ? (snapObj.macro_series as never[])
-          : undefined,
-        rentalRows: Array.isArray(snapObj?.rental_series)
-          ? (snapObj.rental_series as never[])
-          : undefined,
+        bokLoanRates: convertedMacro.bokLoanRates.length > 0 ? convertedMacro.bokLoanRates : undefined,
+        bokBaseRates: convertedMacro.bokBaseRates.length > 0 ? convertedMacro.bokBaseRates : undefined,
+        rentalRows: convertedRental.length > 0 ? convertedRental : undefined,
       });
       return sanitizeMonthlyChartsForReader(charts);
     }
   } catch {
-    // fallback to default graphic pair
+    // fallback withheld
   }
 
-  return sanitizeMonthlyChartsForReader(
-    buildDefaultMonthlyGraphicPair(monthlyRegionKey, "molit_bok", audienceRole, {
-      includeConstructionCostChart: false,
-    }),
-  );
+  return [];
 }
 
 /**
  * Layer B 배치: 활성 브로커 권역 + `seoul_all`에 대해 6조합(`buyer|owner × positive|neutral|negative`)
- * 마스터 앙상블을 단일 Structured Output LLM 호출(권역당 1회)로 생성하고 `S0 = 0 && L0 P0 = 0`만 `verified` 적재한다.
+ * 마스터 앙상블을 단일 Structured Output LLM 호출(권역당 1회)로 생성하고 `S0 = 0 && S1 = 0 && L0 P0 = 0`만 `verified` 적재한다.
  */
 export async function buildMasterEnsemblesBatch(
   supabase: SupabaseClient,
   opts: {
     cadence: V10EnsembleCadence;
     periodKey?: string;
+    cycleId?: string;
+    phase?: "all" | "atoms" | "ensembles";
     regionKeys?: readonly V10EnsembleRegionKey[];
     batchRunId?: string | null;
   },
 ): Promise<{
   periodKey: string;
+  cycleId: string;
   ensemblesVerified: number;
   ensemblesRejected: number;
+  ensemblesSaved: number;
   tokensUsed: number;
   warnings: string[];
 }> {
   const cadence = opts.cadence;
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(cadence);
+  const cycleId = opts.cycleId ?? resolveCycleIdForCadence(cadence, periodKey);
   const warnings: string[] = [];
   let tokensUsed = 0;
 
-  let atoms = await loadVerifiedIssueAtoms(supabase, { cadence, periodKey, limit: 50 });
-  if (atoms.length === 0) {
-    atoms = await loadVerifiedIssueAtoms(supabase, { cadence, limit: 50 });
-  }
+  // P04: 기간 일치 전용 조회(strictPeriod=true) — 타 기간 원자로 절대 강등/대체하지 않는다.
+  const atoms = await loadVerifiedIssueAtoms(supabase, {
+    cadence,
+    periodKey,
+    limit: 50,
+    strictPeriod: true,
+  });
   if (atoms.length === 0) {
     return {
       periodKey,
+      cycleId,
       ensemblesVerified: 0,
       ensemblesRejected: 0,
+      ensemblesSaved: 0,
       tokensUsed: 0,
-      warnings: ["NO_VERIFIED_ATOMS_AVAILABLE"],
+      warnings: [opts.phase === "ensembles" ? "WAIT_ATOM_REVISION" : "NO_VERIFIED_ATOMS_AVAILABLE"],
     };
   }
 
   let targetRegions: V10EnsembleRegionKey[];
   if (opts.regionKeys && opts.regionKeys.length > 0) {
-    targetRegions = Array.from(new Set([...opts.regionKeys, "seoul_all"]));
+    targetRegions = Array.from(new Set(opts.regionKeys)).filter((rk) => {
+      if (rk === "west_gyeonggi") {
+        warnings.push("UNSUPPORTED_REGION:west_gyeonggi");
+        return false;
+      }
+      return true;
+    });
   } else {
     const active = await resolveActiveBrokerRegions(supabase, { minRegions: 3, maxRegions: 5 });
     targetRegions = Array.from(
       new Set([
         "seoul_all" as V10EnsembleRegionKey,
-        ...active.regions.map((r) => normalizeV10EnsembleRegionKey([r.presetId])),
+        ...active.regions
+          .map((r) => normalizeV10EnsembleRegionKey([r.presetId]))
+          .filter((rk) => rk !== "west_gyeonggi"),
       ]),
     );
   }
 
   const issueCount = cadence === "daily" ? 3 : cadence === "monthly" ? 4 : 4;
-  const targetYm = previousMonthKst();
+  const targetYm =
+    cadence === "monthly" && /^\d{4}-\d{2}$/.test(periodKey)
+      ? periodKey
+      : previousMonthKst();
   const toSave: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
 
   const processRegion = async (regionKey: V10EnsembleRegionKey) => {
@@ -1028,25 +1128,31 @@ export async function buildMasterEnsemblesBatch(
             briefingBullets[0] = `${monthlyRegionLead} ${briefingBullets[0]}`;
           }
 
-          // 이 조합에 맞는 기본 이슈 스냅샷 구성(호 내 종결어미 중복 0건 유지)
+          // 이 조합에 맞는 기본 이슈 스냅샷 구성: 사실문(factLine)은 불변 보존, 조언만 역할·예산 변환
           const usedEndings = new Set<string>();
           let unitIssuesSnapshot: AxiosUnitIssue[] = regionAtoms.map((a, idx) => {
             const rawAction = a.actionVariants[role][stance] || a.actionVariants.buyer.neutral;
-            const cleanFact = cleanV10Orthography(a.factLine, role);
+            const cleanFact = cleanV10FactOrthography(a.factLine);
             const cleanAction = applyVoicePresetDeterministically(
               cleanV10Orthography(rawAction, role),
               "calm_advisor",
               idx,
               usedEndings,
             );
-            const endingId = detectActionEndingTag(cleanAction);
+            const budgeted = fitAdviceToRemainingBudget({
+              factLine: cleanFact,
+              preferredAdvice: cleanAction,
+              fallbackAdvices: [cleanV10Orthography(rawAction, role)],
+              maxTotalChars: 96,
+            });
+            const endingId = detectActionEndingTag(budgeted.actionLine);
             usedEndings.add(endingId);
             return {
               id: a.id || `atom-${idx}`,
               channel: a.channel,
               memoTone: a.memoTone,
               title: a.title,
-              brief: `${cleanFact} ${cleanAction}`.trim(),
+              brief: budgeted.brief,
               sources: a.sources.map((s) => s.source).filter(Boolean),
               url: a.sources[0]?.url ?? undefined,
               publishedAtYmd: a.sourcePublishedAt?.slice(0, 10),
@@ -1054,7 +1160,7 @@ export async function buildMasterEnsemblesBatch(
             };
           });
 
-          // L0-NL-14 상투어('점검' <= 2, '관건' <= 1) 호 내 초과분 결정론적 치환
+          // L0-NL-14 상투어('점검' <= 2, '관건' <= 1) 호 내 초과분 결정론적 치환 (사실문은 변경하지 않고 조언/브리핑만 교체)
           const replaceExcessWord = (target: string, word: string, alt: string, remain: { count: number }): string => {
             if (remain.count <= 0) return target;
             return target.replace(new RegExp(word, "g"), () => {
@@ -1068,18 +1174,22 @@ export async function buildMasterEnsemblesBatch(
           const fullEditionCopy = [headline, ...briefingBullets, ...unitIssuesSnapshot.map((u) => `${u.title} ${u.brief}`)].join(" ");
           const jeomgeomExcess = { count: Math.max(0, (fullEditionCopy.match(/점검/g) ?? []).length - 2) };
           if (jeomgeomExcess.count > 0) {
-            unitIssuesSnapshot = unitIssuesSnapshot.map((u) => ({
-              ...u,
-              brief: replaceExcessWord(u.brief, "점검", "확인", jeomgeomExcess),
-            }));
+            unitIssuesSnapshot = unitIssuesSnapshot.map((u) => {
+              const sents = u.brief.split(/(?<=[.!?])\s+/u);
+              if (sents.length < 2) return u;
+              const nextAction = replaceExcessWord(sents.slice(1).join(" "), "점검", "확인", jeomgeomExcess);
+              return { ...u, brief: `${sents[0]} ${nextAction}`.trim() };
+            });
             briefingBullets = briefingBullets.map((b) => replaceExcessWord(b, "점검", "확인", jeomgeomExcess));
           }
           const gwanggeonExcess = { count: Math.max(0, (fullEditionCopy.match(/관건/g) ?? []).length - 1) };
           if (gwanggeonExcess.count > 0) {
-            unitIssuesSnapshot = unitIssuesSnapshot.map((u) => ({
-              ...u,
-              brief: replaceExcessWord(u.brief, "관건", "핵심", gwanggeonExcess),
-            }));
+            unitIssuesSnapshot = unitIssuesSnapshot.map((u) => {
+              const sents = u.brief.split(/(?<=[.!?])\s+/u);
+              if (sents.length < 2) return u;
+              const nextAction = replaceExcessWord(sents.slice(1).join(" "), "관건", "핵심", gwanggeonExcess);
+              return { ...u, brief: `${sents[0]} ${nextAction}`.trim() };
+            });
             briefingBullets = briefingBullets.map((b) => replaceExcessWord(b, "관건", "핵심", gwanggeonExcess));
           }
 
@@ -1092,7 +1202,7 @@ export async function buildMasterEnsemblesBatch(
           const monthlyDashboard =
             cadence === "monthly"
               ? (buildMonthlyDashboard({
-                  flowSummary: `${toPreferredRegionLabelsForV10Key(regionKey)[0]} ${targetYm} 월간 시장 점검 요약입니다.`,
+                  flowSummary: `${toPreferredRegionLabelsForV10Key(regionKey)[0]} ${targetYm} 월간 시장 핵심 요약입니다.`,
                   rowsByCategory: deriveDashboardRowsFromIssues({
                     issues: unitIssuesSnapshot.map((u) => ({
                       title: u.title,
@@ -1133,7 +1243,16 @@ export async function buildMasterEnsemblesBatch(
               defaultFontScale: "normal",
               yearMonthLabel: targetYm,
               issueDate: todayKst(),
-              monthlyRegion: "gbd",
+              monthlyRegion:
+                regionKey === "mapo"
+                  ? "mapo_yongsan"
+                  : regionKey === "songpa"
+                    ? "songpa_gangdong"
+                    : regionKey === "bundang"
+                      ? "bundang_pangyo"
+                      : regionKey === "seoul_all" || regionKey === "west_gyeonggi"
+                        ? "gbd"
+                        : (regionKey as "gbd" | "seongsu" | "cbd" | "ybd"),
               preferredRegions: toPreferredRegionLabelsForV10Key(regionKey),
               preferredChannels: unitIssuesSnapshot
                 .map((u) => u.channel)
@@ -1271,17 +1390,23 @@ export async function buildMasterEnsemblesBatch(
           }
 
           const l0P0Count = l0P0List.length;
-          const passed = sev.s0 === 0 && l0P0Count === 0;
+          const observedMonthlyChartsOk =
+            cadence !== "monthly" ||
+            (chartsForRole.length === 2 &&
+              chartsForRole.every((c) => !c.isPlaceholder && c.sourceMode === "public_db") &&
+              new Set(chartsForRole.map((c) => c.chartType)).size === 2);
+          const passed = sev.s0 === 0 && sev.s1 === 0 && l0P0Count === 0 && observedMonthlyChartsOk;
 
           if (!passed) {
             const s0Details = invViolations
-              .filter((v) => v.severity === "S0")
+              .filter((v) => v.severity === "S0" || v.severity === "S1")
               .map((v) => `${v.slotId}:${v.invariantId}:${v.message.slice(0, 48)}`);
             const p0Details = l0P0List.map(
               (v) => `${v.slotId}:${v.ruleId}:${v.message.slice(0, 48)}`,
             );
-            warnings.push(
-              `ENSEMBLE_REJECTED(${regionKey}/${comboKey}): S0=${sev.s0}, P0=${l0P0Count} [${[...s0Details, ...p0Details].slice(0, 4).join(" / ")}]`,
+            const chartNote = observedMonthlyChartsOk ? "" : " / CHART_PAIR_INCOMPLETE";
+            regionWarnings.push(
+              `ENSEMBLE_REJECTED(${regionKey}/${comboKey}): S0=${sev.s0}, S1=${sev.s1}, P0=${l0P0Count}${chartNote} [${[...s0Details, ...p0Details].slice(0, 4).join(" / ")}]`,
             );
           }
 
@@ -1337,10 +1462,13 @@ export async function buildMasterEnsemblesBatch(
 
   const ensemblesVerified = toSave.filter((e) => e.qualityStatus === "verified").length;
   const ensemblesRejected = toSave.length - ensemblesVerified;
+  const ensemblesSaved = saveRes.saved.length;
   return {
     periodKey,
+    cycleId,
     ensemblesVerified,
     ensemblesRejected,
+    ensemblesSaved,
     tokensUsed,
     warnings,
   };
@@ -1354,6 +1482,7 @@ export async function runV10EnsembleBatchPipeline(
   opts: {
     cadence: V10EnsembleCadence;
     periodKey?: string;
+    cycleId?: string;
     regionKeys?: readonly V10EnsembleRegionKey[];
     maxAtoms?: number;
     phase?: "all" | "atoms" | "ensembles";
@@ -1362,10 +1491,12 @@ export async function runV10EnsembleBatchPipeline(
   runId: string | null;
   cadence: V10EnsembleCadence;
   periodKey: string;
+  cycleId: string;
   atomsVerified: number;
   atomsRejected: number;
   ensemblesVerified: number;
   ensemblesRejected: number;
+  ensemblesSaved: number;
   totalTokens: number;
   durationMs: number;
   warnings: string[];
@@ -1373,6 +1504,7 @@ export async function runV10EnsembleBatchPipeline(
   const startedAt = Date.now();
   const phase = opts.phase ?? "all";
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(opts.cadence);
+  const cycleId = opts.cycleId ?? resolveCycleIdForCadence(opts.cadence, periodKey);
   const runId = await startV10BatchRun(supabase, opts.cadence, periodKey);
 
   try {
@@ -1394,14 +1526,18 @@ export async function runV10EnsembleBatchPipeline(
       phase === "atoms"
         ? {
             periodKey,
+            cycleId,
             ensemblesVerified: 0,
             ensemblesRejected: 0,
+            ensemblesSaved: 0,
             tokensUsed: 0,
             warnings: [] as string[],
           }
         : await buildMasterEnsemblesBatch(supabase, {
             cadence: opts.cadence,
             periodKey,
+            cycleId,
+            phase,
             regionKeys: opts.regionKeys,
             batchRunId: runId,
           });
@@ -1432,10 +1568,12 @@ export async function runV10EnsembleBatchPipeline(
       status: status === "failed" ? "error" : status === "partial" ? "warn" : "ok",
       metrics: {
         periodKey,
+        cycleId,
         atomsVerified: atomRes.atomsVerified,
         atomsRejected: atomRes.atomsRejected,
         ensemblesVerified: ensRes.ensemblesVerified,
         ensemblesRejected: ensRes.ensemblesRejected,
+        ensemblesSaved: ensRes.ensemblesSaved,
         totalTokens,
       },
       warnings: warnings.slice(0, 10),
@@ -1446,10 +1584,12 @@ export async function runV10EnsembleBatchPipeline(
       runId,
       cadence: opts.cadence,
       periodKey,
+      cycleId,
       atomsVerified: atomRes.atomsVerified,
       atomsRejected: atomRes.atomsRejected,
       ensemblesVerified: ensRes.ensemblesVerified,
       ensemblesRejected: ensRes.ensemblesRejected,
+      ensemblesSaved: ensRes.ensemblesSaved,
       totalTokens,
       durationMs,
       warnings,

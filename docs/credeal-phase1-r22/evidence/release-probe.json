@@ -1,0 +1,59 @@
+{
+  "claimTests": [
+    {
+      "title": "2019년 가상국 기준금리 연 3.25% 동결",
+      "claims": [
+        {
+          "subject": "KR_BASE_RATE",
+          "kind": "rate_level",
+          "asOf": "2026-11-26"
+        },
+        {
+          "subject": "KR_BASE_RATE",
+          "kind": "single_delta",
+          "asOf": "2026-11-26"
+        }
+      ]
+    },
+    {
+      "title": "가상기업 11조 7,427억 원 시설투자",
+      "claims": [
+        {
+          "subject": "AMENDMENT_NET",
+          "kind": "tax_estimate",
+          "asOf": [
+            "2027",
+            "2031"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "2028년 2월 기업대출금리 4.55%",
+      "claims": [
+        {
+          "subject": "KR_CORP_NEW_LOAN",
+          "kind": "rate_level",
+          "asOf": "2026-10"
+        }
+      ]
+    },
+    {
+      "title": "신규 지역의 가상 금리 결정 연 2.67%",
+      "claims": []
+    }
+  ],
+  "projectionTest": {
+    "topItemKeyRetained": false,
+    "nestedKeyRetained": true
+  },
+  "groundingTest": {
+    "independent": 1,
+    "withGeneratedCopy": 0
+  },
+  "rejectedCallsTest": {
+    "simulatedFailures": 3,
+    "averageScore": 5,
+    "verifiedFixes": 0
+  }
+}

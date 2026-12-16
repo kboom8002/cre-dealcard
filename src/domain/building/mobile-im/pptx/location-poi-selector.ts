@@ -382,7 +382,7 @@ export function parseStation(c: PoiCandidate): { base: string; line: string | nu
     base = m[1].trim();
     line = m[2].trim();
   } else {
-    base = raw.endsWith('역') ? raw : `${raw}역`;
+    base = (raw.endsWith('역') || /(?:역세권|비공개|NDA|공개\))/.test(raw)) ? raw : `${raw}역`;
   }
   if (!line && c.categoryName) {
     m = c.categoryName.match(/지하철,전철\s*>\s*(.+)$/);
@@ -869,7 +869,7 @@ function extractStationBaseAndLines(item: any): { baseName: string; lines: strin
     baseName = spaceMatch[1].trim();
     lines.push(...expandLineTokens(spaceMatch[2].trim()));
   } else {
-    if (!baseName.endsWith('역')) {
+    if (!baseName.endsWith('역') && !/(?:역세권|비공개|NDA|공개\))/.test(baseName)) {
       baseName = `${baseName}역`;
     }
   }
@@ -976,14 +976,16 @@ export function mergeSubwayLinesFromSpots(
     let formattedName = entry.baseName;
     if (lines.length >= 2 && lines.every((l) => /^\d+호선$/.test(l))) {
       formattedName = `${entry.baseName}(${lines.map((l) => l.replace(/호선$/, '')).join('·')}호선)`;
-    } else if (lines.length >= 1) {
+    } else if (lines.length >= 1 && !lines.every((l) => entry.baseName.includes(l))) {
       formattedName = `${entry.baseName}(${lines.join('·')})`;
     }
 
     const formattedLabel =
       distanceM > 0
         ? `${formattedName} 도보 ${walkMinutes}분 (약 ${distanceM}m)`
-        : formattedName;
+        : walkMinutes > 0
+          ? `${formattedName} 도보 ${walkMinutes}분 내외`
+          : formattedName;
 
     merged.push({
       baseName: entry.baseName,

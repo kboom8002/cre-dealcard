@@ -459,26 +459,34 @@ export async function hydrateEditionForOutboundEmail(
         const rawSeries = Array.isArray(c.series) ? c.series : [];
         const unitStr = typeof c.unit === 'string' ? c.unit.trim() : '';
         const series: Array<{ label: string; value: string; secondary?: string }> = [];
-        for (const pt of rawSeries.slice(0, 6)) {
+        for (const pt of rawSeries.slice(0, 13)) {
           if (!pt || typeof pt !== 'object') continue;
           const p = pt as Record<string, unknown>;
           const ptLabel = typeof p.label === 'string' ? p.label.trim() : '';
           if (!ptLabel) continue;
           const ptVal =
-            typeof p.formattedValue === 'string' && p.formattedValue.trim()
-              ? p.formattedValue.trim()
-              : typeof p.value === 'string' && p.value.trim()
-                ? p.value.trim()
-                : typeof p.value === 'number' && Number.isFinite(p.value)
-                  ? `${p.value.toLocaleString('ko-KR')}${unitStr ? (unitStr.startsWith('%') ? unitStr : ` ${unitStr}`) : ''}`
-                  : '';
+            typeof p.displayPrimary === 'string' && p.displayPrimary.trim()
+              ? p.displayPrimary.trim()
+              : typeof p.formattedValue === 'string' && p.formattedValue.trim()
+                ? p.formattedValue.trim()
+                : typeof p.value === 'string' && p.value.trim()
+                  ? p.value.trim()
+                  : typeof p.primaryValue === 'number' && Number.isFinite(p.primaryValue)
+                    ? `${p.primaryValue.toLocaleString('ko-KR')}${unitStr ? (unitStr.startsWith('%') ? unitStr : ` ${unitStr}`) : ''}`
+                    : typeof p.value === 'number' && Number.isFinite(p.value)
+                      ? `${p.value.toLocaleString('ko-KR')}${unitStr ? (unitStr.startsWith('%') ? unitStr : ` ${unitStr}`) : ''}`
+                      : '';
           if (!ptVal) continue;
           const ptSec =
-            typeof p.secondary === 'string' && p.secondary.trim()
-              ? p.secondary.trim()
-              : typeof p.secondaryLabel === 'string' && p.secondaryLabel.trim()
-                ? p.secondaryLabel.trim()
-                : undefined;
+            typeof p.displaySecondary === 'string' && p.displaySecondary.trim()
+              ? p.displaySecondary.trim()
+              : typeof p.secondary === 'string' && p.secondary.trim()
+                ? p.secondary.trim()
+                : typeof p.secondaryLabel === 'string' && p.secondaryLabel.trim()
+                  ? p.secondaryLabel.trim()
+                  : typeof p.secondaryValue === 'number' && Number.isFinite(p.secondaryValue)
+                    ? String(p.secondaryValue)
+                    : undefined;
           series.push({
             label: sanitizeOutboundProse(ptLabel),
             value: sanitizeOutboundProse(ptVal),

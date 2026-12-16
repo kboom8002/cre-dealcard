@@ -337,16 +337,15 @@ export async function runUnifiedNewsroomEdition(
     }),
   }));
   const strictPassed = scored.filter((s) => s.nw.passed).map((s) => s.item);
-  // 주기별 최소 채널 다양성(일간 2채널 · 주간/월간 4채널)을 보장하되 저신호 하드 거부(total < 45)는 차단
+  // 주기별 최소 채널 다양성(일간 2채널 · 주간/월간 4채널)을 보장하되 0건일 때 저신호 탈락(<58/68) 기사를 부활시키지 않음
   const minRequiredChannels = input.cadence === "daily" || input.cadence === "special" ? 2 : 4;
   const strictChannelCount = new Set(strictPassed.map((item) => item.channel ?? "real_estate")).size;
   let eligibleRawPool =
-    strictPassed.length >= minRequiredChannels && strictChannelCount >= minRequiredChannels
-      ? [...strictPassed]
-      : scored
-          .filter((s) => s.nw.total >= 45)
-          .sort((a, b) => b.nw.total - a.nw.total)
-          .map((s) => s.item);
+    strictPassed.length === 0
+      ? []
+      : strictPassed.length >= minRequiredChannels && strictChannelCount >= minRequiredChannels
+        ? [...strictPassed]
+        : [...strictPassed];
   // 주간/월간 5대 채널 풀세트 요청 시 culture_lifestyle(lavender) 결손 보강 (저신호 하드 거부 제외)
   if (
     input.cadence !== "daily" &&
@@ -617,10 +616,16 @@ export async function runUnifiedNewsroomEdition(
       tokens += critic1.tokensUsed;
       localCriticReport = critic1;
 
-      const urgentCriticFixes = critic1.verifiedFixes.filter(
-        (f) => f.severity === "S0" || f.severity === "S1" || (f.severity === "S2" && critic1.averageScore < 4.6),
-      );
-      if (urgentCriticFixes.length > 0) {
+      const urgentCriticFixes =
+        critic1.criticStatus === "CHECK_INCOMPLETE" || !critic1.completed
+          ? critic1.verifiedFixes
+          : critic1.verifiedFixes.filter(
+              (f) =>
+                f.severity === "S0" ||
+                f.severity === "S1" ||
+                (f.severity === "S2" && critic1.averageScore !== null && critic1.averageScore < 4.6),
+            );
+      if (urgentCriticFixes.length > 0 && critic1.completed) {
         const criticPatch = await applySlotFreezePinpointRepairs({
           draft: { headline, briefingBody, unitIssues },
           fixes: urgentCriticFixes,

@@ -1031,7 +1031,7 @@ export function shortenVacancyText(text: string, max = 18): string {
 
 export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[], body: Record<string, any>, building?: any): Record<string, any> {
     const heroCard = body?.heroCard ?? {};
-    const rawPosture = String(heroCard.posture || body?.posture || 'income');
+    const rawPosture = String(body?.posture || heroCard.posture || 'income');
     const posture =
       rawPosture === 'core_income' ? 'income'
       : rawPosture === 'owner_occupier' ? 'owner_occupied'

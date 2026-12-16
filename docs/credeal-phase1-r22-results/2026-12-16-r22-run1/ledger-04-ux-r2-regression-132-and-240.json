@@ -1,0 +1,39 @@
+{
+  "ledgerId": "ledger-04-ux-r2-regression-132-and-240",
+  "generatedAt": "2026-12-16T04:27:00.000Z",
+  "replay240": {
+    "effectiveTrials": 240,
+    "failures": 0,
+    "status": "PASS",
+    "suite": "src/tests/workspace/reaudit-r2-replay-240.test.tsx"
+  },
+  "vitestFilesSummary": {
+    "totalFiles": 13,
+    "passedFiles": 13,
+    "failedFiles": 0,
+    "totalTests": 74,
+    "passedTests": 74,
+    "failedTests": 0,
+    "stepAResolution": {
+      "command": "npx vitest run --maxWorkers=2 src/tests/im-simple/rent-roll-tsv-paste.test.ts src/tests/workspace/workspace-4screens-selection-and-ui-regression.test.tsx src/tests/workspace/reaudit-r2-cross-journeys.test.tsx",
+      "exitCode": 0,
+      "filesPassed": 3,
+      "testsPassed": 30,
+      "fixApplied": "Separated deposit KRW threshold (rawKrwThreshold: 10_000_000) in tsv-parser.ts & RentRollGrid.tsx so 300,000 manwon (30억 원) deposits are preserved while raw KRW 50,000,000 converts to 5,000; parallel mobile-im/** R2-X01 & R2-X02 verified green (8/8)"
+    },
+    "postEditTouchedFilesRerun": "workspace-shell.test.tsx + reaudit-r2-g01.test.tsx + reaudit-r2-g02-g03.test.tsx + 3 Step A suites => ALL PASS"
+  },
+  "explicitNonPassAndExcluded": [
+    {
+      "id": "R2-G08-04",
+      "status": "BLOCKED",
+      "reason": "운영 DB/외부 Kakao·SMTP 실시간 발송 차단 규칙에 따라 BLOCKED (docs/chatgpt-ux-results/2026-12-15-reaudit-r2-e2eca189 기준 계승)"
+    },
+    {
+      "id": "R2-H01..H04",
+      "status": "NOT_RUN",
+      "reason": "실제 현업 공인중개사 대면 UAT 4건 — 자동화 검증 범위 외 NOT_RUN"
+    }
+  ],
+  "untouchedPreExistingOrParallelFailures": []
+}

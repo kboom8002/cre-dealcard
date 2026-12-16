@@ -22,6 +22,7 @@ import {
 } from "@/lib/qa/v9-symmetric-invariants";
 import { mapPreferredRegionsToStandardCodes } from "@/domain/external/collector-regions";
 import type { MonthlyRegionalChart } from "./types";
+import { fitAdviceToRemainingBudget } from "./r22-contracts";
 import type { SpecificNewsChannelId } from "./news-channels";
 import type { AxiosUnitIssue } from "./types";
 import type {
@@ -38,7 +39,7 @@ interface VoiceEndingOption {
 
 const VOICE_ENDING_BANK: Readonly<Record<V10VoicePreset, readonly VoiceEndingOption[]>> = {
   calm_advisor: [
-    { endingId: "E4", phrase: "차분히 점검해 두셔야 합니다." },
+    { endingId: "E4", phrase: "차분히 확인해 두셔야 합니다." },
     { endingId: "E6", phrase: "미리 살펴보시는 편이 안전합니다." },
     { endingId: "E2", phrase: "계약 전에 따져 보실 때입니다." },
     { endingId: "E5", phrase: "사전에 확인해 보시면 좋겠습니다." },
@@ -60,17 +61,19 @@ const VOICE_ENDING_BANK: Readonly<Record<V10VoicePreset, readonly VoiceEndingOpt
   ],
 };
 
-const GENERIC_ACTION_TAILS_RE =
-  /(?:미리\s*)?(?:함께\s*)?(?:살펴\s*보|받아\s*보|챙겨\s*보|확인\s*해?\s*보|점검\s*해?\s*보|비교\s*해?\s*보|상의\s*해?\s*보|가늠\s*해?\s*보|파악\s*해?\s*보|검토\s*해?\s*보|정리\s*해?\s*보|따져\s*보|견줘\s*보|확인해|점검해|비교해|상의해|정리해|다듬어|마련해)?(?:해|하)?\s*(?:보시길\s*권합니다|시길\s*권합니다|보실\s*때입니다|실\s*때입니다|두셔야\s*합니다|셔야\s*합니다|보시면\s*좋겠습니다|시면\s*좋겠습니다|두시면\s*좋습니다|하시는\s*편이\s*(?:안전|정확|유리)합니다|시는\s*편이\s*(?:안전|정확|유리)합니다|해\s*두셔도\s*충분합니다|셔도\s*충분합니다|일이\s*먼저입니다|하시면\s*됩니다|시면\s*됩니다)\.?$/;
+// 반드시 동사 전체 어절(목적어·부사구 뒤 공백 경계 포함)만 안전하게 치환해 '검토차분히' 어절 접합을 원천 차단한다.
+const COMPLETE_CLAUSE_TAIL_RE =
+  /\s+(?:(?:함께|미리|사전에|차분히|먼저|다시|직접)\s+)*(?:살펴\s*보|받아\s*보|챙겨\s*보|걸어\s*보|알아\s*보|찾아\s*보|짚어\s*보|확인\s*해?\s*보|점검\s*해?\s*보|비교\s*해?\s*보|상의\s*해?\s*보|가늠\s*해?\s*보|파악\s*해?\s*보|검토\s*해?\s*보|정리\s*해?\s*보|따져\s*보|견줘\s*보|확인|점검|비교|상의|정리|검토|다듬|마련)(?:해|하|하는|어)?\s*(?:보시길\s*권합니다|시길\s*권합니다|보실\s*때입니다|실\s*때입니다|두셔야\s*합니다|셔야\s*합니다|보시면\s*좋겠습니다|시면\s*좋겠습니다|두시면\s*좋습니다|하시는\s*편이\s*(?:안전|정확|유리)합니다|시는\s*편이\s*(?:안전|정확|유리)합니다|해\s*두셔도\s*충분합니다|셔도\s*충분합니다|일이\s*먼저입니다|하시면\s*됩니다|시면\s*됩니다)\.?$/u;
 
 function detectEndingIdFromText(actionLine: string): string {
   const matched = V9_ACTION_ENDINGS.find((e) => e.detectRe.test(actionLine.trim()));
-  return matched?.id ?? "E1";
+  return matched?.id ?? "UNRECOGNIZED";
 }
 
 /**
  * `factLine`을 바이트 단위로 동결한 상태에서 `actionLine`의 종결 어조만 브로커 말투(`voicePreset`)에 맞춰 결정론 변환한다.
- * 호 안에서 종결어미(E1~E8)가 중복되지 않도록 `usedEndingIds`를 추적한다.
+ * - 단어 경계 전체 술부만 교체하여 어절 접합('검토차분히') 및 재적용 훼손을 차단한다.
+ * - 호 안에서 종결어미(E1~E8)가 4연속/중복되지 않도록 `usedEndingIds`를 추적한다.
  */
 export function applyVoicePresetDeterministically(
   rawActionLine: string,
@@ -81,20 +84,27 @@ export function applyVoicePresetDeterministically(
   const clean = String(rawActionLine ?? "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
 
+  const currentEndingId = detectEndingIdFromText(clean);
   const bank = VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor;
   let picked = bank[slotIndex % bank.length];
   if (usedEndingIds.has(picked.endingId)) {
     const unused = bank.find((b) => !usedEndingIds.has(b.endingId));
     if (unused) picked = unused;
   }
-  usedEndingIds.add(picked.endingId);
 
-  if (GENERIC_ACTION_TAILS_RE.test(clean)) {
-    const out = clean.replace(GENERIC_ACTION_TAILS_RE, picked.phrase).replace(/\s{2,}/g, " ").trim();
-    if (out.length >= 12) return out;
+  if (COMPLETE_CLAUSE_TAIL_RE.test(clean)) {
+    const stem = clean.replace(COMPLETE_CLAUSE_TAIL_RE, "").trim();
+    // 앞 어절이 완전한 조사(을/를/에/서/와/과/로/부터/까지/도/만/은/는)로 끝날 때만 완전 술부를 결합한다.
+    if (stem && /(?:[을를에서와과로도만은는]|부터|까지)$/.test(stem)) {
+      usedEndingIds.add(picked.endingId);
+      return `${stem} ${picked.phrase}`.replace(/\s{2,}/g, " ").trim();
+    }
   }
 
-  return `${clean.replace(/[.!?]+$/, "")}.`;
+  if (currentEndingId !== "UNRECOGNIZED") {
+    usedEndingIds.add(currentEndingId);
+  }
+  return /[다요죠][.!?]$/.test(clean) ? clean : `${clean.replace(/[.!?]+$/, "")}.`;
 }
 
 export interface BrokerDealBridgeInput {
@@ -287,15 +297,24 @@ export function assembleBrokerEditionFromEnsemble(
       idx,
       usedEndingIds,
     );
-    const styledAction = input.isXlarge
+    const compactedAction = input.isXlarge
       ? compactActionForXlarge(atom.factLine, rawStyledAction)
       : rawStyledAction;
+    const bankFallback = (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor).map(
+      (b) => `해당 조건을 ${b.phrase}`,
+    );
+    const budgeted = fitAdviceToRemainingBudget({
+      factLine: atom.factLine,
+      preferredAdvice: compactedAction,
+      fallbackAdvices: [baseAction, ...bankFallback],
+      maxTotalChars: 96,
+    });
     return {
       id: atom.id || `v10-atom-${idx}`,
       channel: atom.channel,
       memoTone: CHANNEL_FIXED_TONE[atom.channel] ?? atom.memoTone,
       title: atom.title,
-      brief: `${atom.factLine.trim()} ${styledAction.trim()}`.trim(),
+      brief: budgeted.brief,
       sources: atom.sources.map((s) => s.source).filter(Boolean),
       url: atom.sources[0]?.url ?? undefined,
       publishedAtYmd: atom.sourcePublishedAt?.slice(0, 10),
@@ -363,6 +382,7 @@ export function assembleBrokerEditionFromEnsemble(
       : "";
 
   const runS0Check = (issuesToCheck: readonly AxiosUnitIssue[]) => {
+    // 절대 생성된 이슈 본문을 groundingContext에 추가(자기참조 INV-01 무력화)하지 않는다.
     const snap: V9EditionSnapshot = {
       cadence: ensemble.cadence === "special" ? "daily" : ensemble.cadence,
       audienceRole: ensemble.audienceRole,
@@ -372,11 +392,7 @@ export function assembleBrokerEditionFromEnsemble(
       headline: ensemble.headline,
       briefingBody,
       unitIssues: [...issuesToCheck],
-      groundingContext: [
-        ensemble.groundingContext,
-        chartGrounding,
-        issuesToCheck.map((i) => i.brief).join("\n"),
-      ]
+      groundingContext: [ensemble.groundingContext, chartGrounding]
         .filter(Boolean)
         .join("\n"),
     };
@@ -442,7 +458,7 @@ export function assembleBrokerEditionFromEnsemble(
 
   return {
     headline: ensemble.headline,
-    alternativeHeadlines: ensemble.alternativeHeadlines.slice(0, 2),
+    alternativeHeadlines: (ensemble.alternativeHeadlines ?? []).slice(0, 2),
     briefingTitle: "",
     briefingBody,
     unitIssues,
@@ -480,6 +496,7 @@ export async function customizeSingleSlotWithSlotFreeze(params: {
   slotId: string;
   brokerInstruction: string;
   groundingContext: string;
+  isXlarge?: boolean;
 }): Promise<{ edition: V10AssembledEdition; tokensUsed: number; applied: boolean }> {
   const { assembled, slotId, brokerInstruction } = params;
   const mIssue = slotId.match(/^issues\[(\d+)\]\.(title|actionLine)$/);
@@ -546,7 +563,7 @@ export async function customizeSingleSlotWithSlotFreeze(params: {
     cadence: assembled.meta.cadence === "special" ? "daily" : assembled.meta.cadence,
     audienceRole: assembled.meta.audienceRole,
     toneStance: assembled.meta.toneStance,
-    isXlarge: false,
+    isXlarge: Boolean(params.isXlarge),
     headline: patched.headline,
     briefingBody: patched.briefingBody,
     unitIssues: patched.unitIssues,

@@ -100,6 +100,7 @@ export const aiDraftRequestSchema = z.object({
   editorialFormatPreset: z.enum(["axios_5card", "pb_advisory_6070"]).optional(),
   audienceRole: z.enum(["owner", "buyer"]).optional(),
   isLowSampleMonthlyTx: z.boolean().optional(),
+  isXlarge: z.boolean().optional(),
   selectedIssues: z
     .array(
       z.object({
@@ -255,6 +256,7 @@ export async function POST(req: NextRequest) {
           preferredRegions,
           preferredChannels,
           voicePreset: input.voicePreset ?? "calm_advisor",
+          isXlarge: input.isXlarge,
         });
         return NextResponse.json({
           ok: true,

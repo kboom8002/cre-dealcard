@@ -12,6 +12,7 @@ export type HelpWorkspaceKey =
   | "im"
   | "magazine"
   | "inbox"
+  | "trends"
   | "common";
 
 const WORKSPACE_TUTORIAL_TARGETS: Readonly<
@@ -44,6 +45,11 @@ const WORKSPACE_TUTORIAL_TARGETS: Readonly<
     moduleId: "module-08",
     sectionHash: "module-08",
     chapterLabel: "고객 소통 3단계 안내",
+  },
+  trends: {
+    moduleId: "module-09",
+    sectionHash: "module-09",
+    chapterLabel: "시장동향 분석 및 활용 안내",
   },
   common: {
     moduleId: "module-00",

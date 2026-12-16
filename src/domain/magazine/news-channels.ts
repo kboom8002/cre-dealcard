@@ -60,7 +60,7 @@ export function isArticleFreshForCadence(
   const maxDays = CADENCE_FRESHNESS_MAX_DAYS[cadence] ?? 35;
   const ageDays = (referenceNowMs - pubMs) / 86_400_000;
   // 미래 시각 오차(-2일) ~ 주기별 상한(+0.5일 타임존 여유)만 허용
-  return ageDays <= maxDays + 0.5;
+  return ageDays >= -2 && ageDays <= maxDays + 0.5;
 }
 
 /**

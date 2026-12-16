@@ -18,6 +18,11 @@ import {
   type UnconvertedMemoItem,
 } from "@/lib/deal-card/memo-pairing";
 import { TERMS } from "@/lib/ux/lexicon";
+import {
+  TrendIncomingBanner,
+  TrendOriginLinkButton,
+  useTrendIncomingApply,
+} from "@/components/trends/TrendHandoffBridge";
 import type { BuildingListItem } from "./dealcards-types";
 
 export interface DealCardEditorColumnProps {
@@ -182,6 +187,14 @@ export function DealCardEditorColumn({
     return () => window.clearTimeout(timer);
   }, [justRefilledTick]);
 
+  const {
+    pendingApply: pendingTrendApply,
+    consumePending: consumeTrendApply,
+    dismissPending: dismissTrendApply,
+  } = useTrendIncomingApply("dealcards");
+  const [privateReviewMemo, setPrivateReviewMemo] = useState<string>("");
+  const [prevPrivateReviewMemo, setPrevPrivateReviewMemo] = useState<string | null>(null);
+
   if (isTargetMissing) {
     return (
       <div
@@ -229,6 +242,55 @@ export function DealCardEditorColumn({
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2">
+        <span className="text-sm font-semibold text-[#475569]">
+          권역 거래·면적 기준 확인 (고객 비공개)
+        </span>
+        <TrendOriginLinkButton
+          sourceWorkspace="dealcards"
+          label="시장동향에서 확인"
+          draftId={editorTargetId}
+          returnPath="/broker/w/dealcards"
+          testId="dealcard-open-trends-btn"
+        />
+      </div>
+      {pendingTrendApply && (
+        <TrendIncomingBanner
+          payload={pendingTrendApply}
+          onDismiss={dismissTrendApply}
+          onApply={(p) => {
+            setPrevPrivateReviewMemo(privateReviewMemo);
+            setPrivateReviewMemo(p.appliedContent.body);
+            consumeTrendApply();
+          }}
+        />
+      )}
+      {privateReviewMemo && (
+        <div
+          data-testid="dealcard-private-trend-memo"
+          className="rounded-xl border border-[#CFBEF6] bg-[#F1EEFF]/60 p-3 space-y-1.5 text-sm text-[#19253B]"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-extrabold text-[#5032A9]">
+              내부 확인 메모 (고객 공개 티저 미포함)
+            </span>
+            {prevPrivateReviewMemo !== null && (
+              <button
+                type="button"
+                data-testid="dealcard-private-memo-undo-btn"
+                onClick={() => {
+                  setPrivateReviewMemo(prevPrivateReviewMemo);
+                  setPrevPrivateReviewMemo(null);
+                }}
+                className="min-h-[36px] text-xs font-bold text-[#5032A9] underline cursor-pointer"
+              >
+                이전 메모 복원
+              </button>
+            )}
+          </div>
+          <p className="leading-relaxed">{privateReviewMemo}</p>
+        </div>
+      )}
       {showInlineStatusStrip && (
         <div
           data-testid="dealcard-inline-status-strip"

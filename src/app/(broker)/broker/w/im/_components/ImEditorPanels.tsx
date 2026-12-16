@@ -14,6 +14,11 @@ import {
   type RentRollImportPayload,
 } from "@/components/broker/rent-roll-importer";
 import { TERMS } from "@/lib/ux/lexicon";
+import {
+  TrendIncomingBanner,
+  useTrendIncomingApply,
+  type StoredTrendApplyPayload,
+} from "@/components/trends/TrendHandoffBridge";
 import { m2ToPyeong } from "@/domain/building/im-core/facts/area";
 import {
   EditorSectionCard,
@@ -436,6 +441,26 @@ export function ImEditorPanels({
   const [isLocationSignalOpen, setIsLocationSignalOpen] = useState<boolean>(
     () => Object.keys(locationGrades || {}).length > 0
   );
+  const trendBridge = useTrendIncomingApply("im");
+  const [imMarketNote, setImMarketNote] = useState<string>("");
+  const [prevImMarketNote, setPrevImMarketNote] = useState<string | null>(null);
+  const [trendAppliedDone, setTrendAppliedDone] = useState(false);
+
+  const handleApplyTrendToIm = (payload: StoredTrendApplyPayload) => {
+    setPrevImMarketNote(imMarketNote);
+    const nextNote = `[${payload.appliedContent.title}] ${payload.appliedContent.body}`;
+    setImMarketNote(nextNote);
+    trendBridge.consumePending();
+    setTrendAppliedDone(true);
+  };
+
+  const handleUndoTrendIm = () => {
+    if (prevImMarketNote === null) return;
+    setImMarketNote(prevImMarketNote);
+    setPrevImMarketNote(null);
+    setTrendAppliedDone(false);
+    trendBridge.clearUndoSnapshot();
+  };
 
   const showSampleBanner = isSampleSeedImItem(
     currentItem ? { ...currentItem, address } : null
@@ -646,6 +671,46 @@ export function ImEditorPanels({
           >
             고객 공개 화면 보기 ↗
           </a>
+        </div>
+      )}
+
+      {(trendBridge.pendingApply || (trendAppliedDone && trendBridge.undoSnapshot)) && (
+        <TrendIncomingBanner
+          payload={(trendBridge.pendingApply ?? trendBridge.undoSnapshot)!}
+          appliedDone={trendAppliedDone}
+          onApply={handleApplyTrendToIm}
+          onDismiss={trendBridge.dismissPending}
+          onUndo={prevImMarketNote !== null ? handleUndoTrendIm : undefined}
+        />
+      )}
+
+      {imMarketNote && (
+        <div
+          data-testid="im-trend-market-note-card"
+          className="rounded-xl border border-[#CFBEF6] bg-[#F1EEFF]/60 p-3 space-y-1.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-[#5032A9]">
+              시장동향 근거 메모 (매매가·임대료·수익률과 분리)
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setPrevImMarketNote(imMarketNote);
+                setImMarketNote("");
+              }}
+              className="text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              비우기
+            </button>
+          </div>
+          <textarea
+            rows={2}
+            value={imMarketNote}
+            onChange={(e) => setImMarketNote(e.target.value)}
+            aria-label="시장동향 근거 메모"
+            className="w-full rounded-lg border border-[#D8CEFA] bg-white px-2.5 py-2 text-sm text-[#1D1D1F] focus:outline-none focus:ring-2 focus:ring-[#6841E3]"
+          />
         </div>
       )}
 

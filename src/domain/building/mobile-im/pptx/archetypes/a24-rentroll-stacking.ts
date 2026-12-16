@@ -902,7 +902,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const isOwnerOccupiedOnly = Boolean(data.isOwnerOccupiedOnly);
     const areaProj = projectBasicRentRollColumns(colSourceRows, areaUnit);
     const HEADERS = isOwnerOccupiedOnly
-      ? ['층', '점유 주체', `사용면적(${areaUnit === 'pyeong' ? '평' : '㎡'})`, '인도 조건']
+      ? ['층', '용도 (대장 기준)', '점유 주체', `사용면적(${areaUnit === 'pyeong' ? '평' : '㎡'})`, '인도 조건']
       : areaProj.headers;
 
     // 셀 문자열 확정 (숫자 열은 천 단위 구분 통일: 2490.3 → 2,490.3)
@@ -910,13 +910,44 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       isOwnerOccupiedOnly
         ? [
             normalizeMissing(String(row?.[0] ?? '')),
+            normalizeMissing(String(row?.[2] ?? '')) || '-',
             isSummaryRowOf(row) ? '전 층 매도인 자가사용' : '매도인 자가사용',
             formatNumericCell(normalizeMissing(String(row?.[3] ?? ''))),
             isSummaryRowOf(row) ? '인도 시기 협의' : '매수자 일정 협의',
           ]
         : areaProj.keep.map((ci, k) => {
             // D7(d): '미기재/미상/확인 필요/N/A' → '-' 를 맞춤(fit) 이전에 적용 (긴 플레이스홀더가 '미기…' 로 잘리는 문제 방지)
-            const text = normalizeMissing(String(row?.[ci] ?? '').replace(/\*\*/g, ''));
+            let text = normalizeMissing(String(row?.[ci] ?? '').replace(/\*\*/g, ''));
+            if (ci === 0 && !isSummaryRowOf(row)) {
+              const fm = text.match(/^\d+F\s*\((\d+~\d+층)\)$/);
+              if (fm) text = fm[1];
+            }
+            if (isSummaryRowOf(row)) {
+              const rawSummaryLbl = String(row?.[0] ?? '').trim();
+              if (ci === 2 && text === '-' && rawSummaryLbl === '소계' && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim()) {
+                return '다음 면 계속';
+              }
+              if (ci === 3 && typeof data.blindTotalAreaLabel === 'string' && data.blindTotalAreaLabel.trim()) {
+                return data.blindTotalAreaLabel.trim();
+              }
+              if (ci === 5 && typeof data.blindTotalDepositLabel === 'string' && data.blindTotalDepositLabel.trim()) {
+                return data.blindTotalDepositLabel.trim();
+              }
+              if (ci === 6 && typeof data.blindTotalRentLabel === 'string' && data.blindTotalRentLabel.trim()) {
+                return data.blindTotalRentLabel.trim();
+              }
+            }
+            if (!isSummaryRowOf(row) && isNonLeasableTableRow(row)) {
+              if (ci === 1) return '—';
+              if (ci === 2) {
+                const cleanUse = text.replace(/\s*\(비임대[^)]*\)/g, '').trim();
+                return `${cleanUse || '기계실·주차장'} (비임대)`;
+              }
+              if (ci === 3 || ci === 4) {
+                return text && text !== '-' ? `(${formatNumericCell(text)})` : '—';
+              }
+            }
+            if (data.isBlindAreaRounded && text.startsWith('약 ')) return text;
             return isNumericRentRollHeader(HEADERS[k]) ? formatNumericCell(text) : text;
           });
     const cellTexts: string[][] = displayRows.map((row: any[]) => formatProjectedRow(row));
@@ -942,10 +973,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     // 열폭: 내용 폭 기반 배분 (셀 줄바꿈 방지) — 합계 = tbW
     const colW = isOwnerOccupiedOnly
       ? [
-          Number((tbW * 0.24).toFixed(3)),
-          Number((tbW * 0.24).toFixed(3)),
+          Number((tbW * 0.16).toFixed(3)),
           Number((tbW * 0.22).toFixed(3)),
-          Number((tbW - Number((tbW * 0.24).toFixed(3)) * 2 - Number((tbW * 0.22).toFixed(3))).toFixed(3)),
+          Number((tbW * 0.22).toFixed(3)),
+          Number((tbW * 0.18).toFixed(3)),
+          Number((tbW - Number((tbW * 0.16).toFixed(3)) - Number((tbW * 0.22).toFixed(3)) * 2 - Number((tbW * 0.18).toFixed(3))).toFixed(3)),
         ]
       : computeRentRollColumnWidths(HEADERS, widthMeasureRows, tbW, headerFontSize, bodyFontSize);
 
@@ -979,16 +1011,19 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           align: 'center',
           fontFace: KR,
           margin: cellMargin,
-          ...(isSwiss
-            ? {
-                border: [
-                  { type: 'solid' as const, color: C.ink, pt: 1.0 },
-                  noSideBorder,
-                  { type: 'solid' as const, color: C.ink, pt: 1.0 },
-                  noSideBorder,
-                ],
-              }
-            : {}),
+          border: isSwiss
+            ? [
+                { type: 'solid' as const, color: C.ink, pt: 1.0 },
+                noSideBorder,
+                { type: 'solid' as const, color: C.ink, pt: 1.0 },
+                noSideBorder,
+              ]
+            : [
+                { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
+                noSideBorder,
+                { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
+                noSideBorder,
+              ],
         }
       };
     }));
@@ -1000,18 +1035,20 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       const isVacant = !isSummary && row.slice(0, 3).some((c: any) => String(c || '').includes('공실'));
       const isSelfUse = row.some((c: any) => /자가|자가사용/.test(String(c || '')));
 
+      const isNonLeasable = !isSummary && isNonLeasableTableRow(row);
+      const isSubtotalRow = isSummary && typeof data.summaryRowDisplayLabel === 'string' && String(row?.[0] ?? '').trim() === '소계';
       const fill = isDark
-        ? (isSummary ? '1E2D4A' : isVacant ? '2C1A1D' : isSelfUse ? '18243E' : i % 2 === 0 ? edSpec.tableOddRowBg : edSpec.tableEvenRowBg)
+        ? (isSubtotalRow ? '253657' : isSummary ? '1E2D4A' : isVacant ? '2C1A1D' : isSelfUse ? '18243E' : i % 2 === 0 ? edSpec.tableOddRowBg : edSpec.tableEvenRowBg)
         : isSwiss
-          ? (isSummary ? C.tint : isVacant ? 'FBEFE8' : C.bg)
+          ? (isSubtotalRow ? 'E2E8F0' : isSummary ? C.tint : isVacant ? 'FBEFE8' : C.bg)
           : isComfort
-            ? (isSummary ? C.tint : isVacant ? 'FBEFE8' : i % 2 === 0 ? edSpec.surfaceHex : edSpec.tableEvenRowBg)
-            : (isSummary ? C.tint : (isVacant ? 'FBEFE8' : (isSelfUse ? C.tint : (i % 2 === 0 ? C.bg : 'F3F6F7'))));
+            ? (isSubtotalRow ? 'EDE6D6' : isSummary ? C.tint : isVacant ? 'FBEFE8' : i % 2 === 0 ? edSpec.surfaceHex : edSpec.tableEvenRowBg)
+            : (isSubtotalRow ? 'E2E8F0' : isSummary ? C.tint : (isVacant ? 'FBEFE8' : (isSelfUse ? C.tint : (i % 2 === 0 ? C.bg : 'F4F7FA'))));
       const color = isDark
-        ? (isVacant ? 'FCA5A5' : isSummary ? C.brass : isSelfUse ? C.slate : C.body)
+        ? (isVacant ? 'FCA5A5' : isSummary ? C.brass : isNonLeasable ? '94A3B8' : isSelfUse ? C.slate : C.body)
         : isComfort
-          ? (isVacant ? C.red : C.ink)
-          : (isVacant ? 'B05A2E' : (isSummary ? C.ink : (isSelfUse ? C.slate : '2B2B2B')));
+          ? (isVacant ? C.red : isNonLeasable ? C.mute : C.ink)
+          : (isVacant ? 'B05A2E' : (isSummary ? C.ink : (isNonLeasable ? '64748B' : (isSelfUse ? C.slate : '2B2B2B'))));
       const bold = isSummary || isVacant;
 
       let matchedBaseline: string[] | undefined;
@@ -1056,25 +1093,12 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             fontSize: fitted.fontSize,
             bold,
             ...(isDiff ? { italic: true } : {}),
-            ...(isSwiss
-              ? {
-                  border: [
-                    { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : 0.55 },
-                    noSideBorder,
-                    { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : 0.55 },
-                    noSideBorder,
-                  ],
-                }
-              : isSummary
-                ? {
-                    border: [
-                      { type: 'solid' as const, color: C.ink, pt: 0.85 },
-                      { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
-                      { type: 'solid' as const, color: C.ink, pt: 0.6 },
-                      { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
-                    ],
-                  }
-                : {}),
+            border: [
+              { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : 0.55 },
+              noSideBorder,
+              { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : (isComfort ? 0.65 : 0.5) },
+              noSideBorder,
+            ],
             align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : (!isOwnerOccupiedOnly && (cIdx === 1 || HEADERS[cIdx] === RENTROLL_NOTE_HEADER) ? 'left' : 'center'),
             fontFace: KR,
             margin: cellMargin,
@@ -1086,7 +1110,6 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
 
     slide.addTable(tableData, {
       x: tbX, y: topY, w: tbW, h: totalRenderRows * rowH, colW,
-      ...(isSwiss ? {} : { border: { type: 'solid', color: C.line, pt: isComfort ? 0.75 : 0.5 } }),
       rowH,
       valign: 'middle',
       autoPage: false,
@@ -1169,6 +1192,41 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       slide.addText(`(전체 ${totalCount - 1}건 중 ${maxRowsToFit - 1}건 표시)`, {
         x: tbX, y: topY + totalRenderRows * rowH + 0.03, w: tbW, h: 0.18,
         fontSize: Math.max(bodyFontSize - 1, captionMinFs), color: C.mute, align: 'right', fontFace: KR, margin: 0
+      });
+    }
+    if (isOwnerOccupiedOnly && topY + totalRenderRows * rowH + 0.24 <= bottomLimit - 1.25) {
+      const ooY = topY + totalRenderRows * rowH + 0.24;
+      const ooH = Math.min(2.15, bottomLimit - ooY - 0.06);
+      slide.addShape('rect', {
+        x: tbX, y: ooY, w: tbW, h: ooH,
+        fill: { color: isDark ? edSpec.surfaceHex : C.tint },
+        line: { color: C.line, width: 0.7 },
+      });
+      slide.addShape('rect', {
+        x: tbX, y: ooY, w: tbW, h: 0.04,
+        fill: { color: C.brass },
+      });
+      slide.addText('사옥 입주 실사 확인 항목 (층별 · 설비 제원)', {
+        x: tbX + 0.18, y: ooY + 0.12, w: tbW - 0.36, h: 0.26,
+        fontFace: KR, fontSize: isComfort ? 11.2 : 10.5, bold: true, color: C.ink, margin: 0,
+      });
+      const ooItems: Array<[string, string]> = [
+        ['층별 전용·공용 면적', '건축물대장 층별 현황 대조 (실사 시 세부 면적표 제공)'],
+        ['기준층 천장고 · 바닥하중', '현장 실사 및 준공도면 열람 확인 (NDA 체결 후 제공)'],
+        ['수전 용량 · 냉난방 방식', '설비 점검 이력 및 EHP/중앙공조 운전 현황 실사 확인'],
+        ['승강기 · 주차 입출고 동선', typeof data.ownerSpecSummary === 'string' && data.ownerSpecSummary.trim() ? data.ownerSpecSummary.trim() : '실사용 동선 및 기계식·자주식 주차 제원 현장 확인'],
+      ];
+      const ooRowH = Math.max(0.28, (ooH - 0.50) / ooItems.length);
+      ooItems.forEach(([ok, ov], oi) => {
+        const ry = ooY + 0.42 + oi * ooRowH;
+        slide.addText(ok, {
+          x: tbX + 0.18, y: ry, w: tbW * 0.34, h: ooRowH,
+          fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, bold: true, color: C.slate, margin: 0, valign: 'middle',
+        });
+        slide.addText(ov, {
+          x: tbX + 0.18 + tbW * 0.36, y: ry, w: tbW * 0.62 - 0.18, h: ooRowH,
+          fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, color: C.body, margin: 0, valign: 'middle', shrinkText: true,
+        });
       });
     }
   }

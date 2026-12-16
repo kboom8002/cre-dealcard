@@ -1,0 +1,46 @@
+{
+  "ledgerId": "ledger-07-latency-cost-and-release-gate",
+  "generatedAt": "2026-12-16T04:27:00.000Z",
+  "latencyAndCost": {
+    "measuredAt": "2026-12-16T03:23:31.261Z",
+    "exactHitAssembly": {
+      "samples": 30,
+      "p50Ms": 0.841,
+      "p95Ms": 2.048,
+      "extraLlmCalls": 0
+    },
+    "batchCostBenchmark": {
+      "pricingTableVersion": "r22-internal-2026-12",
+      "luna800k200kUsd": 1.6,
+      "costPer48EditionsUsd": 0.033333,
+      "liveMeasuredSpendUsd": null
+    }
+  },
+  "buildAndTypecheck": {
+    "tscNoEmitExitCode": 0,
+    "isolatedBuildDir": ".next/r22-build",
+    "isolatedBuildExitCode": 0,
+    "staticPagesGenerated": 241
+  },
+  "nonMutationAudit": {
+    "prodDatabaseDdlMode": "STEP_B_ADDITIVE_ONLY_PENDING_EXECUTION",
+    "outboundCustomerMessagesSent": 0,
+    "vitestUseLiveEnv": "0",
+    "parallelWipImPptxVerifiedPass": true
+  },
+  "rollbackGuide": {
+    "dbMigration": "supabase/migrations/20261216000002_r22_shared_contracts_and_trends.sql (11개 신규 추가형 테이블 — 롤백 시 DROP TABLE IF EXISTS public.broker_trend_handoffs, public.broker_trend_bookmarks, public.newsletter_dispatch_bindings, public.newsletter_approved_revisions, public.newsletter_edition_evidence, public.newsletter_active_masters, public.newsletter_master_revisions, public.newsletter_issue_atom_revisions, public.trend_analysis_revisions, public.newsletter_event_revisions, public.newsletter_source_observations)",
+    "appRoutes": [
+      "/broker/w/trends 및 /api/broker/trends/** 는 신규 독립 라우트이며, 기존 4대 워크스페이스(newsletter/dealcards/im/inbox) 및 공개 Pulse 라우트를 수정하지 않고 추가됨",
+      "뉴스레터 계약 버전 p1.assembly.r2 는 하위 호환(구형/승인본 보존)을 유지하도록 분기됨"
+    ]
+  },
+  "releaseGate": {
+    "status": "STEP_A_UX_R2_13_OF_13_PASS",
+    "uxRefinementMeanExpertBefore": 4.7,
+    "uxRefinementMeanExpertAfter": 4.92,
+    "uxRefinementSimulatedPpgtAfter": 4.89,
+    "uxRefinementMajorDefectsAfter": 0,
+    "openUntouchedPreExistingBaselineFailures": []
+  }
+}

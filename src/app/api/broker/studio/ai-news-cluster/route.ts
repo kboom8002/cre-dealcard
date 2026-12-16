@@ -96,6 +96,7 @@ export const aiNewsClusterRequestSchema = z.object({
   dealTitles: z.array(z.string().trim().max(200)).max(20).optional(),
   toneStance: z.enum(["positive", "neutral", "negative"]).optional().default("positive"),
   audienceRole: z.enum(["owner", "buyer"]).optional(),
+  isXlarge: z.boolean().optional(),
   excludeEventClusterIds: z.array(z.string().trim().max(160)).max(30).optional(),
   articles: z.array(articleItemSchema).max(60).optional(),
 });
@@ -203,6 +204,7 @@ export async function POST(req: NextRequest) {
           atomPool: atoms,
           preferredRegions,
           preferredChannels,
+          isXlarge: parsed.data.isXlarge,
         });
         if (assembled.unitIssues.length > 0) {
           return NextResponse.json({

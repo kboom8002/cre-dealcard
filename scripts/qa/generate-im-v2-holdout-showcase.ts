@@ -167,7 +167,7 @@ function buildDeterministicThreeToneSamples(seed: ImV2HoldoutCaseSpec): Record<'
       `${b.address}에 위치한 ${b.asset_type} 자산(매매 희망가 ${eok}억 원)으로, 보증금 ${depEok}억 원 차감 매입가 ${netBuyEok}억 원 기준 현행 임대수익률 ${yieldPct.toFixed(2)}%(연 ${annEok}억 원)를 기록하고 있습니다.`,
     ),
     aggressive: sanitizeImCopyLexicon(
-      `${stLabel} 거리·${b.zoning} 자산으로, 전 ${activeLeases.length}개 호실(보증금 ${depEok}억 원·월 ${rentFmt}만 원) 현행 계약을 승계한 후 임대차 갱신 시 추가 임대료 조정을 검토할 수 있습니다.`,
+      `${stLabel} 거리·${b.zoning} 자산으로, ${activeLeases.length}개 호실 모두(보증금 ${depEok}억 원·월 ${rentFmt}만 원) 현행 계약을 승계한 후 임대차 갱신 시 상가건물 임대차보호법 적용 여부(환산보증금 기준)를 호실별로 확인한 뒤, 적용 범위 안에서 임대 조건 재협의를 검토할 수 있습니다.`,
     ),
   };
 }

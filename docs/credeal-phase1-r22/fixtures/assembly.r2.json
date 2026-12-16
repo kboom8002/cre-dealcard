@@ -1,0 +1,221 @@
+{
+  "version": "p1.assembly.r2",
+  "synthetic": true,
+  "cadence": "monthly",
+  "format": "standard",
+  "scope": {
+    "period": "2026-10",
+    "region": "fixture_garam",
+    "run": "EX-R2",
+    "policy": "fixture-v2"
+  },
+  "asOf": "2026-12-02T08:00:00+09:00",
+  "reviewAfter": "2026-12-09T08:00:00+09:00",
+  "headline": "가람권 거래액을 끌어올린 490억 원 빌딩",
+  "briefing": [
+    "10월 가람권 통건물 거래는 한 건 줄었습니다.",
+    "거래액은 오히려 300억 원 늘었습니다.",
+    "두 달의 가장 큰 거래를 한 건씩 빼고 비교했습니다."
+  ],
+  "cards": [
+    {
+      "id": "M1",
+      "event": "EVENT-M1",
+      "scope": {
+        "period": "2026-10",
+        "region": "fixture_garam",
+        "run": "EX-R2",
+        "policy": "fixture-v2"
+      },
+      "claimIds": [
+        "EX-M1"
+      ],
+      "sourceReady": true,
+      "rights": "allowed",
+      "bound": true,
+      "manualConflict": false,
+      "title": "10월 거래액의 약 45%를 차지한 490억 원 거래",
+      "brief": "가람권 거래액은 9월 800억 원에서 10월 1,100억 원으로 늘었습니다. 두 달의 최대 거래를 한 건씩 빼고 비교하면 10월이 40억 원 적습니다."
+    },
+    {
+      "id": "M2",
+      "event": "EVENT-M2",
+      "scope": {
+        "period": "2026-10",
+        "region": "fixture_garam",
+        "run": "EX-R2",
+        "policy": "fixture-v2"
+      },
+      "claimIds": [
+        "EX-M2"
+      ],
+      "sourceReady": true,
+      "rights": "allowed",
+      "bound": true,
+      "manualConflict": false,
+      "title": "기업이 새로 받은 대출의 금리 하락",
+      "brief": "전국 예금은행의 신규 기업대출금리가 9월 연 4.20%에서 10월 4.10%로 내렸습니다. 실제 대출을 갱신할 때는 은행이 제시한 금리와 비교해 보세요."
+    },
+    {
+      "id": "M3",
+      "event": "EVENT-M3",
+      "scope": {
+        "period": "2026-10",
+        "region": "fixture_garam",
+        "run": "EX-R2",
+        "policy": "fixture-v2"
+      },
+      "claimIds": [
+        "EX-M3"
+      ],
+      "sourceReady": true,
+      "rights": "allowed",
+      "bound": true,
+      "manualConflict": false,
+      "title": "월세 500만 원, 두 달을 면제해 준 계약",
+      "brief": "2년 중 22개월만 월세를 받으면 한 달 평균 약 458만 원입니다. 임대수익을 비교할 때는 월세를 받지 않는 기간도 포함하세요."
+    },
+    {
+      "id": "M4",
+      "event": "EVENT-M4",
+      "scope": {
+        "period": "2026-10",
+        "region": "fixture_garam",
+        "run": "EX-R2",
+        "policy": "fixture-v2"
+      },
+      "claimIds": [
+        "EX-M4"
+      ],
+      "sourceReady": true,
+      "rights": "allowed",
+      "bound": true,
+      "manualConflict": false,
+      "title": "시장 북문 식당가에 새로 생긴 여섯 곳",
+      "brief": "11월 북문 식당가에 문을 연 여섯 곳 중 네 곳은 기존 식당 자리를 이어받았습니다. 개업 건수만으로는 공실이 얼마나 줄었는지 알 수 없습니다."
+    }
+  ],
+  "charts": [
+    {
+      "id": "molit_tx_price_trend",
+      "kind": "tx",
+      "scope": {
+        "period": "2026-10",
+        "region": "fixture_garam",
+        "run": "EX-R2",
+        "policy": "fixture-v2"
+      },
+      "origin": "observed",
+      "definition": "FIXTURE_DISTRICT_GFA",
+      "points": [
+        {
+          "month": "2026-05",
+          "n": 7,
+          "primary": 8,
+          "secondary": 2220,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-06",
+          "n": 11,
+          "primary": 12,
+          "secondary": 2360,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-07",
+          "n": 6,
+          "primary": 7,
+          "secondary": 2300,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-08",
+          "n": 10,
+          "primary": 11,
+          "secondary": 2250,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-09",
+          "n": 9,
+          "primary": 10,
+          "secondary": 2400,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-10",
+          "n": 8,
+          "primary": 9,
+          "secondary": 2430,
+          "isProvisional": false
+        }
+      ]
+    },
+    {
+      "id": "bok_loan_rate_cap_spread",
+      "kind": "loan",
+      "scope": {
+        "period": "2026-10",
+        "region": "fixture_garam",
+        "run": "EX-R2",
+        "policy": "fixture-v2"
+      },
+      "origin": "observed",
+      "definition": "FIXTURE_NATIONAL_FIRM_NEW_EOM",
+      "points": [
+        {
+          "month": "2026-05",
+          "n": 0,
+          "primary": 4.3,
+          "secondary": 3,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-06",
+          "n": 0,
+          "primary": 4.28,
+          "secondary": 3,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-07",
+          "n": 0,
+          "primary": 4.24,
+          "secondary": 3,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-08",
+          "n": 0,
+          "primary": 4.26,
+          "secondary": 3,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-09",
+          "n": 0,
+          "primary": 4.2,
+          "secondary": 3,
+          "isProvisional": false
+        },
+        {
+          "month": "2026-10",
+          "n": 0,
+          "primary": 4.1,
+          "secondary": 3,
+          "isProvisional": false
+        }
+      ]
+    }
+  ],
+  "review": {
+    "required": 3,
+    "completed": 3,
+    "s0": 0,
+    "s1": 0
+  },
+  "audienceBound": true,
+  "approvalVersion": "ex-v2",
+  "draftVersion": "ex-v2"
+}

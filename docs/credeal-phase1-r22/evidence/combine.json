@@ -1,0 +1,90 @@
+{
+  "scope": "synthetic direct Layer C only; not publication",
+  "period": "W51-2026",
+  "rows": [
+    {
+      "id": "normal_fixture",
+      "cadence": "weekly",
+      "cards": 4,
+      "charts": 0,
+      "reportedS0": 0,
+      "fallback": false,
+      "over96": 4,
+      "emptyClaimInputs": 4,
+      "foreignPeriodSelected": 0,
+      "containsInjected": false
+    },
+    {
+      "id": "one_candidate",
+      "cadence": "weekly",
+      "cards": 1,
+      "charts": 0,
+      "reportedS0": 0,
+      "fallback": false,
+      "over96": 1,
+      "emptyClaimInputs": 1,
+      "foreignPeriodSelected": 0,
+      "containsInjected": false
+    },
+    {
+      "id": "two_candidates",
+      "cadence": "weekly",
+      "cards": 2,
+      "charts": 0,
+      "reportedS0": 0,
+      "fallback": false,
+      "over96": 2,
+      "emptyClaimInputs": 2,
+      "foreignPeriodSelected": 0,
+      "containsInjected": false
+    },
+    {
+      "id": "no_pool",
+      "cadence": "weekly",
+      "cards": 4,
+      "charts": 0,
+      "reportedS0": 0,
+      "fallback": true,
+      "over96": 4,
+      "emptyClaimInputs": 0,
+      "foreignPeriodSelected": 0,
+      "containsInjected": false
+    },
+    {
+      "id": "monthly_no_charts",
+      "cadence": "monthly",
+      "cards": 4,
+      "charts": 0,
+      "reportedS0": 0,
+      "fallback": false,
+      "over96": 4,
+      "emptyClaimInputs": 4,
+      "foreignPeriodSelected": 0,
+      "containsInjected": false
+    },
+    {
+      "id": "wrong_period",
+      "cadence": "weekly",
+      "cards": 4,
+      "charts": 0,
+      "reportedS0": 0,
+      "fallback": false,
+      "over96": 4,
+      "emptyClaimInputs": 4,
+      "foreignPeriodSelected": 4,
+      "containsInjected": false
+    },
+    {
+      "id": "unknown_pct",
+      "cadence": "weekly",
+      "cards": 4,
+      "charts": 0,
+      "reportedS0": 0,
+      "fallback": true,
+      "over96": 4,
+      "emptyClaimInputs": 4,
+      "foreignPeriodSelected": 0,
+      "containsInjected": false
+    }
+  ]
+}

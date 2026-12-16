@@ -185,15 +185,38 @@ describe("월간 상단 통계 그래픽 2선 복원 및 일간·주간·월간 
     expect(screen.getByTestId("magazine-quick-draft-card").textContent).toContain("이번 달");
     expect(screen.queryByTestId("preview-monthly-stats-section")).not.toBeNull();
 
-    // 일간(daily) 전환: AI 초안 카드가 '오늘'로 바뀌고, 빈 장문 브리핑 박스 없이 이슈 5선이 바로 상단에 표시됨
+    // 일간(daily) 전환: AI 초안 카드가 '오늘'로 바뀌고, 빈 장문 브리핑 박스 없이 일간 규정 최대 3장이 상단에 표시되며 문화·라이프스타일은 제외됨
     await act(async () => {
       fireEvent.click(screen.getByTestId("quickstart-cadence-daily"));
     });
     expect(screen.getByTestId("magazine-quick-draft-card").textContent).toContain("오늘");
     expect(screen.queryByTestId("preview-monthly-stats-section")).toBeNull();
-    expect(screen.getAllByTestId(/^preview-postit-card-/)).toHaveLength(5);
+    const dailyCards = screen.getAllByTestId(/^preview-postit-card-/);
+    expect(dailyCards).toHaveLength(3);
+    expect(dailyCards.some((el) => (el.textContent ?? "").includes("문화·라이프스타일"))).toBe(false);
     expect(screen.getByTestId("preview-axios-postit-section").textContent).not.toContain("일간 핵심 시장 이슈 5선");
     expect(screen.queryByTestId("preview-market-briefing-section")).toBeNull();
+
+    // 16_DELTA §5: 간편판 3장, 정규 기본 4장, 유효한 기존 5장 유지 검증
+    const simpleWeekly = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
+      cadence: "weekly",
+      formatMode: "simple",
+      allowCuratedFill: true,
+    });
+    expect(simpleWeekly).toHaveLength(3);
+    const standardDefaultWeekly = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
+      cadence: "weekly",
+      formatMode: "standard",
+      maxIssues: 4,
+      allowCuratedFill: true,
+    });
+    expect(standardDefaultWeekly).toHaveLength(4);
+    const preservedFiveWeekly = clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
+      cadence: "weekly",
+      formatMode: "standard",
+      allowCuratedFill: true,
+    });
+    expect(preservedFiveWeekly).toHaveLength(5);
   });
 
   it("[T4] 고객 공개 뷰어(MagazineView)에서 format='simple'(applySimplePreset) 저장본이더라도 월간은 상단 통계 그래픽 2개가 최상단에 오고, 일간은 이슈 5선이 최상단에 온다", () => {

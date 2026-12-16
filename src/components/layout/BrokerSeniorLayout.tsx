@@ -129,6 +129,9 @@ function resolveHelpWorkspace(pathname: string): HelpWorkspaceKey {
   if (pathname.startsWith("/broker/w/inbox") || pathname.startsWith("/broker/inbox")) {
     return "inbox";
   }
+  if (pathname.startsWith("/broker/w/trends")) {
+    return "trends";
+  }
   return "common";
 }
 

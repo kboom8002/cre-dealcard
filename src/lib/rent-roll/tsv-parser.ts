@@ -48,6 +48,7 @@ export interface RentRollRowItem {
 
 export function parseManwonCellInput(
   input: string | number | null | undefined,
+  options?: { rawKrwThreshold?: number },
 ): { manwon: number; inputState: RentAmountInputState; isSuspiciousUnitMistake: boolean } {
   if (input === null || input === undefined) {
     return { manwon: 0, inputState: 'missing', isSuspiciousUnitMistake: false };
@@ -56,7 +57,7 @@ export function parseManwonCellInput(
     if (!Number.isFinite(input) || input < 0) {
       return { manwon: 0, inputState: 'invalid', isSuspiciousUnitMistake: false };
     }
-    const parsed = parseManwonAmount(input);
+    const parsed = parseManwonAmount(input, options);
     return {
       manwon: parsed.manwon,
       inputState: 'entered',
@@ -71,7 +72,7 @@ export function parseManwonCellInput(
   if (/^0+(?:\.0+)?$/.test(stripped)) {
     return { manwon: 0, inputState: 'entered', isSuspiciousUnitMistake: false };
   }
-  const parsed = parseManwonAmount(trimmed);
+  const parsed = parseManwonAmount(trimmed, options);
   if (parsed.manwon > 0) {
     return {
       manwon: parsed.manwon,
@@ -102,17 +103,21 @@ export interface ParsedTsvResult {
  * - "5000" -> 5,000
  * - "50,000,000" (raw KRW) -> 5,000 (detected unit mistake)
  */
-export function parseManwonAmount(input: string | number | null | undefined): {
+export function parseManwonAmount(
+  input: string | number | null | undefined,
+  options?: { rawKrwThreshold?: number },
+): {
   manwon: number;
   isSuspiciousUnitMistake: boolean;
 } {
+  const rawKrwThreshold = options?.rawKrwThreshold ?? 250000;
   if (input === null || input === undefined || input === '') {
     return { manwon: 0, isSuspiciousUnitMistake: false };
   }
 
   if (typeof input === 'number') {
     if (isNaN(input)) return { manwon: 0, isSuspiciousUnitMistake: false };
-    if (input >= 250000) {
+    if (input >= rawKrwThreshold) {
       // e.g. 50,000,000 or 300,000 entered as raw KRW number
       return {
         manwon: Math.round((input / 10000) * 10) / 10,
@@ -186,7 +191,7 @@ export function parseManwonAmount(input: string | number | null | undefined): {
   // In Korea, standard CRE input expects manwon (e.g. 5000 for 5,000만원, 130000 for 13억).
   // If user copied raw KRW numbers >= 250,000 (e.g. 50,000,000 for deposit, 3,500,000 for rent, 300,000 for maint),
   // they entered in '원' rather than '만원'.
-  if (numVal >= 250000) {
+  if (numVal >= rawKrwThreshold) {
     return {
       manwon: Math.round((numVal / 10000) * 10) / 10,
       isSuspiciousUnitMistake: true,
@@ -491,7 +496,7 @@ export function parseTsvRentRoll(
       rawNote = '';
     }
 
-    const parsedDep = parseManwonCellInput(rawDeposit);
+    const parsedDep = parseManwonCellInput(rawDeposit, { rawKrwThreshold: 10_000_000 });
     const parsedRent = parseManwonCellInput(rawRent);
     const parsedMaint = parseManwonCellInput(rawMaintenance);
 

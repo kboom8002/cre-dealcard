@@ -343,19 +343,31 @@ export function lintNewsletterRecordV2(
     );
   }
 
-  // L0-NL-05: Cadence chart contract (Policy 2-A: 1..2 charts in monthly, no construction-cost chart on rental-buyer editions)
+  // L0-NL-05: Cadence chart contract (R2.2: exactly 2 distinct non-placeholder public_db charts in monthly, no construction-cost chart on rental-buyer editions)
   if (nl.cadence === "monthly") {
+    const distinctChartTypes = new Set(
+      nl.monthlyCharts.map((ch) => String(ch.chartType ?? ch.id ?? "").trim()).filter(Boolean),
+    );
     const validCharts =
-      nl.monthlyCharts.length >= 1 &&
-      nl.monthlyCharts.length <= 2 &&
+      nl.monthlyCharts.length === 2 &&
+      distinctChartTypes.size === 2 &&
       nl.monthlyCharts.every(
         (ch) =>
           Boolean(ch.authorityLabel || ch.subtitle) &&
           Array.isArray(ch.series) &&
-          ch.series.length >= 2,
+          ch.series.length >= 2 &&
+          (ch as { isPlaceholder?: boolean }).isPlaceholder !== true &&
+          ((ch as { sourceMode?: string }).sourceMode === undefined ||
+            (ch as { sourceMode?: string }).sourceMode === "public_db"),
       );
     if (!validCharts) {
-      push("L0-NL-05", "monthlyCharts", "P0", `${nl.monthlyCharts.length} charts`, "월간 뉴스레터 상단 통계 그래픽 요건(1~2개)을 충족하지 못했습니다.");
+      push(
+        "L0-NL-05",
+        "monthlyCharts",
+        "P0",
+        `${nl.monthlyCharts.length} charts (distinct=${distinctChartTypes.size})`,
+        "월간 뉴스레터는 서로 다른 2개의 실측(public_db·비플레이스홀더) 통계 그래픽을 모두 포함해야 합니다.",
+      );
     }
     const hasDevDealInNl = nl.selectedDeals.some((d) => {
       const dcRec = dealMap?.get(d.id);

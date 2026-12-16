@@ -1,0 +1,199 @@
+{
+  "base": "d1681373",
+  "scope": "isolated DOM; 25px per side; Malgun Gothic fallback sans-serif; synthetic, not production",
+  "chrome": "158.0.8127.108",
+  "rows": [
+    {
+      "scale": "reader",
+      "patch": false,
+      "width": 320,
+      "direction": "row",
+      "font": "21px",
+      "overlap": true,
+      "chartOverflow": true,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 10,
+        "no-change-threshold": 8,
+        "short": 6
+      }
+    },
+    {
+      "scale": "reader",
+      "patch": false,
+      "width": 360,
+      "direction": "row",
+      "font": "21px",
+      "overlap": true,
+      "chartOverflow": true,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 9,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    },
+    {
+      "scale": "reader",
+      "patch": false,
+      "width": 390,
+      "direction": "row",
+      "font": "21px",
+      "overlap": true,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 6,
+        "target-loss": 8,
+        "unchanged-long": 8,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    },
+    {
+      "scale": "reader",
+      "patch": true,
+      "width": 320,
+      "direction": "column",
+      "font": "21px",
+      "overlap": false,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 10,
+        "no-change-threshold": 8,
+        "short": 6
+      }
+    },
+    {
+      "scale": "reader",
+      "patch": true,
+      "width": 360,
+      "direction": "column",
+      "font": "21px",
+      "overlap": false,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 9,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    },
+    {
+      "scale": "reader",
+      "patch": true,
+      "width": 390,
+      "direction": "column",
+      "font": "21px",
+      "overlap": false,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 6,
+        "target-loss": 8,
+        "unchanged-long": 8,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    },
+    {
+      "scale": "font",
+      "patch": false,
+      "width": 320,
+      "direction": "row",
+      "font": "21px",
+      "overlap": true,
+      "chartOverflow": true,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 10,
+        "no-change-threshold": 8,
+        "short": 6
+      }
+    },
+    {
+      "scale": "font",
+      "patch": false,
+      "width": 360,
+      "direction": "row",
+      "font": "21px",
+      "overlap": true,
+      "chartOverflow": true,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 9,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    },
+    {
+      "scale": "font",
+      "patch": false,
+      "width": 390,
+      "direction": "row",
+      "font": "21px",
+      "overlap": true,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 6,
+        "target-loss": 8,
+        "unchanged-long": 8,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    },
+    {
+      "scale": "font",
+      "patch": true,
+      "width": 320,
+      "direction": "column",
+      "font": "21px",
+      "overlap": false,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 10,
+        "no-change-threshold": 8,
+        "short": 6
+      }
+    },
+    {
+      "scale": "font",
+      "patch": true,
+      "width": 360,
+      "direction": "column",
+      "font": "21px",
+      "overlap": false,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 7,
+        "target-loss": 9,
+        "unchanged-long": 9,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    },
+    {
+      "scale": "font",
+      "patch": true,
+      "width": 390,
+      "direction": "column",
+      "font": "21px",
+      "overlap": false,
+      "chartOverflow": false,
+      "lines": {
+        "removable": 6,
+        "target-loss": 8,
+        "unchanged-long": 8,
+        "no-change-threshold": 7,
+        "short": 6
+      }
+    }
+  ]
+}

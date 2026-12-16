@@ -5,9 +5,11 @@ import { isV10EnsembleBatchEnabled } from "@/lib/magazine/send-flags";
 import { runV10EnsembleBatchPipeline } from "@/domain/magazine/v10-ensemble-batch";
 import {
   normalizeV10Cadence,
+  resolveCycleIdForCadence,
   resolvePeriodKeyForCadence,
   type V10EnsembleRegionKey,
 } from "@/domain/magazine/v10-ensemble-types";
+import { todayKst } from "@/lib/magazine/kst";
 import { createModuleLogger } from "@/lib/logger";
 
 const log = createModuleLogger("cron-newsletter-ensemble-batch");
@@ -24,7 +26,6 @@ const ALLOWED_V10_REGION_KEYS = new Set<V10EnsembleRegionKey>([
   "ybd",
   "songpa",
   "bundang",
-  "west_gyeonggi",
   "seoul_all",
 ]);
 
@@ -42,26 +43,49 @@ export async function GET(request: NextRequest) {
 
   const cadence = normalizeV10Cadence(request.nextUrl.searchParams.get("cadence") ?? "daily");
   const phaseRaw = (request.nextUrl.searchParams.get("phase") ?? "all").trim().toLowerCase();
-  const phase: "all" | "atoms" | "ensembles" =
-    phaseRaw === "atoms" || phaseRaw === "ensembles" ? phaseRaw : "all";
+  if (phaseRaw !== "all" && phaseRaw !== "atoms" && phaseRaw !== "ensembles") {
+    return NextResponse.json(
+      { ok: false, error: "INVALID_PHASE", message: `지원하지 않는 phase입니다: ${phaseRaw}` },
+      { status: 400 },
+    );
+  }
+  const phase: "all" | "atoms" | "ensembles" = phaseRaw;
   const regionsParam = (request.nextUrl.searchParams.get("regions") ?? "").trim();
-  const regionKeys = regionsParam
-    ? regionsParam
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s): s is V10EnsembleRegionKey => ALLOWED_V10_REGION_KEYS.has(s as V10EnsembleRegionKey))
-    : undefined;
+  let regionKeys: V10EnsembleRegionKey[] | undefined;
+  if (request.nextUrl.searchParams.has("regions")) {
+    const rawList = regionsParam
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const invalidRegions = rawList.filter(
+      (s) => !ALLOWED_V10_REGION_KEYS.has(s as V10EnsembleRegionKey),
+    );
+    if (rawList.length === 0 || invalidRegions.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "UNSUPPORTED_OR_EMPTY_REGIONS",
+          invalidRegions,
+        },
+        { status: 422 },
+      );
+    }
+    regionKeys = Array.from(new Set(rawList)).sort() as V10EnsembleRegionKey[];
+  }
   const force = request.nextUrl.searchParams.get("force") === "1";
   const periodKey = resolvePeriodKeyForCadence(cadence);
+  const scheduledDateKst = (request.nextUrl.searchParams.get("scheduledDate") ?? todayKst()).trim();
+  const cycleId = resolveCycleIdForCadence(cadence, periodKey, scheduledDateKst);
   const supabase = createServiceClient();
 
   try {
     if (!force) {
-      const slotKey = `newsletter-ensemble-batch:${cadence}:${phase}:${regionsParam || "active"}`;
+      const normalizedRegionsSlug = regionKeys ? regionKeys.join(",") : "active";
+      const slotKey = `newsletter-ensemble-batch:${phase}:${normalizedRegionsSlug}`;
       const slot = await acquireCronIdempotencySlot(
         supabase,
         slotKey,
-        periodKey,
+        cycleId,
       );
       if (!slot.acquired) {
         return NextResponse.json({
@@ -70,6 +94,7 @@ export async function GET(request: NextRequest) {
           cadence,
           phase,
           periodKey,
+          cycleId,
         });
       }
     }
@@ -77,6 +102,7 @@ export async function GET(request: NextRequest) {
     const result = await runV10EnsembleBatchPipeline(supabase, {
       cadence,
       periodKey,
+      cycleId,
       phase,
       ...(regionKeys && regionKeys.length > 0 ? { regionKeys } : {}),
     });

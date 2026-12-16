@@ -1,0 +1,326 @@
+{
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "p1.assembly.r2"
+    },
+    "synthetic": {
+      "type": "boolean"
+    },
+    "cadence": {
+      "enum": [
+        "daily",
+        "weekly",
+        "monthly"
+      ]
+    },
+    "format": {
+      "enum": [
+        "standard",
+        "simple"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "string",
+          "minLength": 1
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "period",
+        "region",
+        "run",
+        "policy"
+      ],
+      "additionalProperties": false
+    },
+    "asOf": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewAfter": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "headline": {
+      "type": "string",
+      "minLength": 1
+    },
+    "briefing": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "claimIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 0
+          },
+          "event": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scope": {
+            "type": "object",
+            "properties": {
+              "period": {
+                "type": "string",
+                "minLength": 1
+              },
+              "region": {
+                "type": "string",
+                "minLength": 1
+              },
+              "run": {
+                "type": "string",
+                "minLength": 1
+              },
+              "policy": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "period",
+              "region",
+              "run",
+              "policy"
+            ],
+            "additionalProperties": false
+          },
+          "sourceReady": {
+            "type": "boolean"
+          },
+          "rights": {
+            "enum": [
+              "allowed",
+              "unknown",
+              "blocked"
+            ]
+          },
+          "bound": {
+            "type": "boolean"
+          },
+          "manualConflict": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "brief": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "claimIds",
+          "event",
+          "scope",
+          "sourceReady",
+          "rights",
+          "bound",
+          "manualConflict",
+          "title",
+          "brief"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0
+    },
+    "charts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "tx",
+              "loan",
+              "band",
+              "rental"
+            ]
+          },
+          "scope": {
+            "type": "object",
+            "properties": {
+              "period": {
+                "type": "string",
+                "minLength": 1
+              },
+              "region": {
+                "type": "string",
+                "minLength": 1
+              },
+              "run": {
+                "type": "string",
+                "minLength": 1
+              },
+              "policy": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "period",
+              "region",
+              "run",
+              "policy"
+            ],
+            "additionalProperties": false
+          },
+          "origin": {
+            "enum": [
+              "observed",
+              "reference"
+            ]
+          },
+          "definition": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                },
+                "n": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "primary": {
+                  "type": "number"
+                },
+                "secondary": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "isProvisional": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "month",
+                "n",
+                "primary",
+                "secondary",
+                "isProvisional"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "scope",
+          "origin",
+          "definition",
+          "points"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "s0": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "s1": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "required",
+        "completed",
+        "s0",
+        "s1"
+      ],
+      "additionalProperties": false
+    },
+    "audienceBound": {
+      "type": "boolean"
+    },
+    "approvalVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "draftVersion": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "version",
+    "synthetic",
+    "cadence",
+    "format",
+    "scope",
+    "asOf",
+    "reviewAfter",
+    "headline",
+    "briefing",
+    "cards",
+    "charts",
+    "review",
+    "audienceBound",
+    "approvalVersion",
+    "draftVersion"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CREDEAL 1단계 화면 조립 검증용 최소 계약"
+}

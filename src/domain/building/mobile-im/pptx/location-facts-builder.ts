@@ -114,13 +114,22 @@ export function computeLocationFourGrades(params: {
       : walkableStations.length >= 2
         ? `${walkableStations.length}개 역세권`
         : '',
-    roadSummaryShort ? roadSummaryShort.replace(/\(.*?\)/g, '') : '',
+    roadSummaryShort ? roadSummaryShort.replace(/\(([^)]+)\)/g, ' · $1').replace(/\s+·\s+/g, ' · ').trim() : '',
     arterialSummary ? arterialSummary.replace(/\s*진입\s*용이$/, '') : icSpotName || '',
   ].filter(Boolean);
   const transitBasis = transitParts.slice(0, 2).join(' · ') || '간선도로·버스 연계';
-  if ((lineCount >= 2 && (arterialSummary || icSpotName || roadSummaryShort)) || walkableStations.length >= 2) {
+  const roadSafe = String(roadSummaryShort || '');
+  const widthMatch = roadSafe.match(/(\d+(?:\.\d+)?)\s*m/i);
+  const roadWidthM = widthMatch ? Number(widthMatch[1]) : 0;
+  const hasHighGradeRoad =
+    roadWidthM >= 20 || /각지|양면|왕복\s*[4-9]차선|대로변/.test(roadSafe);
+  if (
+    (lineCount >= 2 && (arterialSummary || icSpotName || roadSummaryShort)) ||
+    walkableStations.length >= 2 ||
+    hasHighGradeRoad
+  ) {
     transitAuto = '우수';
-  } else if (primarySt || roadSummaryShort || arterialSummary) {
+  } else if (roadWidthM >= 12 || primarySt || roadSummaryShort || arterialSummary) {
     transitAuto = '양호';
   }
 
@@ -423,7 +432,8 @@ function selectMajorFacilityLabels(spots: any[]): string[] {
     const cn = String(s.categoryName || '');
     const cat = String(s.category || '').toLowerCase();
     const dist = Number(s.distanceM);
-    if (!name || !Number.isFinite(dist) || dist <= 15 || dist > 1500) return false;
+    const hasWalkFallback = dist === 0 && Number(s.walkMinutes) > 0;
+    if (!name || !Number.isFinite(dist) || (!hasWalkFallback && (dist <= 15 || dist > 1500))) return false;
     if (cat === 'subway' || /지하철,전철/.test(cn)) return false;
     if (cat === 'road' || /도로시설/.test(cn) || /(IC|JC|나들목|톨게이트)$/.test(name)) return false;
     if (
@@ -490,12 +500,16 @@ function selectMajorFacilityLabels(spots: any[]): string[] {
     if (seenFamily.has(familyKey)) continue;
     seenFamily.add(familyKey);
 
-    const dist = Math.round(Number(c.distanceM));
-    const walkMin = walkMinutesOf(dist);
+    const rawDist = Number(c.distanceM);
+    const dist = Number.isFinite(rawDist) ? Math.round(rawDist) : 0;
+    const explicitWalk = Number(c.walkMinutes ?? 0);
+    const walkMin = dist > 0 ? walkMinutesOf(dist) : Math.max(1, Math.round(explicitWalk));
     const label =
-      dist <= 1200
-        ? `${name} 도보 ${walkMin}분 (약 ${dist}m)`
-        : `${name} (약 ${(dist / 1000).toFixed(1)}km)`;
+      dist <= 0
+        ? (explicitWalk > 0 ? `${name} 도보 ${walkMin}분 내외` : name)
+        : dist <= 1200
+          ? `${name} 도보 ${walkMin}분 (약 ${dist}m)`
+          : `${name} (약 ${(dist / 1000).toFixed(1)}km)`;
     picked.push(label);
     if (picked.length >= 2) break;
   }
@@ -693,7 +707,7 @@ export function buildBasicLocationRightData(
         : '';
     const transferTag = p.lines.length >= 2 ? ' 환승 역세권' : ' 역세권';
     bulletLines.push(
-      `• 철도 교통망: ${p.formattedName} 도보 ${p.walkMinutes}분(${p.distanceM}m)${sec}${transferTag}`,
+      `• 철도 교통망: ${p.formattedName}${p.distanceM > 0 ? ` 도보 ${p.walkMinutes}분(${p.distanceM}m)` : p.walkMinutes > 0 ? ` 도보 ${p.walkMinutes}분 내외` : ''}${sec}${transferTag}`,
     );
   }
 

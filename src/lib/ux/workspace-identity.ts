@@ -9,11 +9,11 @@
  *  ④ 고객 소통  (파/블루 파스텔 #1D4ED8 / #DBEAFE)
  */
 
-export type WorkspaceServiceId = "magazine" | "dealcards" | "im" | "inbox";
+export type WorkspaceServiceId = "magazine" | "dealcards" | "im" | "inbox" | "trends";
 
 export interface WorkspaceIdentitySpec {
   id: WorkspaceServiceId;
-  order: 1 | 2 | 3 | 4;
+  order: 1 | 2 | 3 | 4 | 5;
   label: string;
   topbarLabel: string;
   icon: string;
@@ -34,6 +34,14 @@ export interface WorkspaceIdentitySpec {
 }
 
 export const WORKSPACE_IDENTITY_ORDER: readonly WorkspaceServiceId[] = [
+  "magazine",
+  "dealcards",
+  "im",
+  "inbox",
+  "trends",
+] as const;
+
+export const MOBILE_BOTTOM_NAV_SERVICE_IDS: readonly Exclude<WorkspaceServiceId, "trends">[] = [
   "magazine",
   "dealcards",
   "im",
@@ -142,5 +150,30 @@ export const WORKSPACE_IDENTITY: Readonly<
       "bg-[#DBEAFE] text-[#1E40AF] border border-[#93C5FD] shadow-2xs",
     doorBadgeHighlightClass:
       "bg-[#2563EB]/12 text-[#1E3A8A] border-[#2563EB]/26 hover:bg-[#2563EB]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
+  },
+  trends: {
+    id: "trends",
+    order: 5,
+    label: "시장동향",
+    topbarLabel: "📈 시장동향",
+    icon: "📈",
+    href: "/broker/w/trends",
+    accentHex: "#5D40BE",
+    softHex: "#F1EEFF",
+    borderHex: "#CFBEF6",
+    bgClass: "bg-[#5D40BE]",
+    softBgClass: "bg-[#F1EEFF]",
+    textClass: "text-[#5032A9]",
+    borderClass: "border-[#CFBEF6]",
+    activePillClass:
+      "bg-[#F1EEFF] text-[#5032A9] border border-[#CFBEF6] shadow-2xs",
+    bottomTabActiveClass:
+      "bg-[#5D40BE]/12 text-[#5D40BE] font-semibold",
+    bottomTabBarClass: "bg-[#5D40BE]",
+    doorGlowClass: "from-[#5D40BE]/[0.09] via-transparent to-transparent",
+    doorAccentBgClass:
+      "bg-[#F1EEFF] text-[#5032A9] border border-[#CFBEF6] shadow-2xs",
+    doorBadgeHighlightClass:
+      "bg-[#5D40BE]/12 text-[#5032A9] border-[#5D40BE]/26 hover:bg-[#5D40BE]/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]",
   },
 } as const;

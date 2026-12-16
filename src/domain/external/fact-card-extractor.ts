@@ -136,15 +136,37 @@ export function classifySourceTier(params: {
  * 제목의 핵심 어절 토큰을 정렬·해시해 결정론적 사건 클러스터 ID를 산출한다.
  * 동일 사건을 여러 언론사가 보도해도 상위 4개 핵심 토큰이 같으면 같은 클러스터로 수렴한다.
  */
-export function buildEventClusterId(title: string, publishedIso?: string | null): string {
+export function buildEventClusterId(
+  title: string,
+  publishedIso?: string | null,
+  options?: { stableStatKey?: string | null; observedPeriod?: string | null },
+): string {
+  if (options?.stableStatKey && options.stableStatKey.trim()) {
+    return `evt_${createHash("sha256").update(options.stableStatKey.trim()).digest("hex").slice(0, 14)}`;
+  }
   const tokens = Array.from(extractEventTokens(title)).sort().slice(0, 5);
-  const weekBucket = (() => {
-    const ms = publishedIso ? Date.parse(publishedIso) : NaN;
-    if (!Number.isFinite(ms)) return "w0";
-    // 7일 단위 버킷으로 먼 과거 동일 키워드 충돌 방지
-    return `w${Math.floor(ms / (7 * 86_400_000))}`;
-  })();
-  const basis = tokens.length >= 2 ? `${weekBucket}:${tokens.join("|")}` : `${weekBucket}:${title.trim().toLowerCase()}`;
+  // 관측 기간(2026년 3분기, 2026년 10월 등)이 명시되어 있거나 통계 제목이면 수집일 7일 버킷으로 ID가 바뀌지 않게 고정한다.
+  const periodAnchor =
+    options?.observedPeriod?.trim() ||
+    (() => {
+      const mQ = String(title ?? "").match(/(20\d{2})\s*년\s*([1-4])\s*분기/);
+      if (mQ) return `${mQ[1]}Q${mQ[2]}`;
+      const mM = String(title ?? "").match(/(20\d{2})\s*년\s*(\d{1,2})\s*월/);
+      if (mM) return `${mM[1]}-${mM[2].padStart(2, "0")}`;
+      if (/(?:공실률|임대동향|임대가격지수|기준금리|기업대출금리|R-ONE|ECOS|세수\s*추계|OECD)/.test(title)) {
+        return "stat_stable";
+      }
+      return null;
+    })();
+  const bucket =
+    periodAnchor ??
+    (() => {
+      const ms = publishedIso ? Date.parse(publishedIso) : NaN;
+      if (!Number.isFinite(ms)) return "w0";
+      // 7일 단위 버킷으로 먼 과거 동일 키워드 충돌 방지
+      return `w${Math.floor(ms / (7 * 86_400_000))}`;
+    })();
+  const basis = tokens.length >= 2 ? `${bucket}:${tokens.join("|")}` : `${bucket}:${title.trim().toLowerCase()}`;
   return `evt_${createHash("sha256").update(basis).digest("hex").slice(0, 14)}`;
 }
 

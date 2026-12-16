@@ -5,7 +5,10 @@ import { isMagazineSendDryRun, isMagazineSendEnabled, SEND_DISABLED_MESSAGE } fr
 import { isUuid } from '@/lib/magazine/slug';
 import { createModuleLogger } from '@/lib/logger';
 import { recordFunnelEvent } from '@/lib/observability/funnel-slo';
-import type { DistributeMagazineEditionInput } from './distribute-magazine';
+import {
+  verifyPostApprovalMonthlyCharts,
+  type DistributeMagazineEditionInput,
+} from './distribute-magazine';
 import {
   BATCH_429_BASE_DELAY_MS,
   BATCH_429_MAX_RETRIES,
@@ -122,6 +125,7 @@ interface QueuedPayload {
   kakaoTemplateId: string;
   targetSegment?: string;
   approvalPlanKey?: string;
+  approvalBindingDigest?: string;
   expectedEditionUpdatedAt?: string | null;
   batchId?: string;
   scheduleKey?: string;
@@ -231,6 +235,9 @@ export async function enqueueMagazineDispatch(
       kakaoTemplateId: KAKAO_TEMPLATE_WEEKLY_ISSUE,
       targetSegment: target,
       ...(edition.approvalPlanKey ? { approvalPlanKey: edition.approvalPlanKey } : {}),
+      ...(edition.approvalBindingDigest
+        ? { approvalBindingDigest: edition.approvalBindingDigest }
+        : {}),
       ...(edition.expectedEditionUpdatedAt
         ? { expectedEditionUpdatedAt: edition.expectedEditionUpdatedAt }
         : {}),
@@ -885,6 +892,7 @@ export async function processMagazineDispatchQueueBatch(
     if (row.edition_id && isUuid(row.edition_id)) {
       const strictReverify = Boolean(
         row.payload.approvalPlanKey ||
+          row.payload.approvalBindingDigest ||
           row.payload.expectedEditionUpdatedAt ||
           row.payload.requireReverify ||
           row.payload.scheduledForIso ||
@@ -893,6 +901,7 @@ export async function processMagazineDispatchQueueBatch(
       const verifyCacheKey = [
         row.edition_id,
         row.payload.approvalPlanKey ?? '',
+        row.payload.approvalBindingDigest ?? '',
         row.payload.expectedEditionUpdatedAt ?? '',
         row.payload.title ?? '',
         strictReverify ? '1' : '0',
@@ -902,7 +911,7 @@ export async function processMagazineDispatchQueueBatch(
         try {
           let edRes = await supabase
             .from('magazine_editions')
-            .select('id, status, title, content, updated_at')
+            .select('id, status, edition_type, title, content, updated_at')
             .eq('id', row.edition_id)
             .maybeSingle();
           if (
@@ -942,11 +951,25 @@ export async function processMagazineDispatchQueueBatch(
               : { ok: true };
           } else {
             const edRow = edRes.data as Record<string, unknown>;
+            const content =
+              edRow.content && typeof edRow.content === 'object' && !Array.isArray(edRow.content)
+                ? (edRow.content as Record<string, unknown>)
+                : null;
+            const monthlyGuard = verifyPostApprovalMonthlyCharts(
+              content,
+              (typeof edRow.edition_type === 'string' ? edRow.edition_type : row.payload.cadence) ?? null,
+            );
             if (typeof edRow.status === 'string' && edRow.status !== 'published') {
               edVerify = {
                 ok: false,
                 reason: 'EDITION_NOT_PUBLISHED',
                 error: `edition status=${edRow.status}`,
+              };
+            } else if (!monthlyGuard.ok) {
+              edVerify = {
+                ok: false,
+                reason: monthlyGuard.reason,
+                error: monthlyGuard.message,
               };
             } else if (
               row.payload.expectedEditionUpdatedAt &&
@@ -958,11 +981,18 @@ export async function processMagazineDispatchQueueBatch(
                 reason: 'APPROVAL_PLAN_STALE',
                 error: 'edition updated_at changed after approval',
               };
+            } else if (
+              row.payload.approvalBindingDigest &&
+              typeof content?.approvalBindingDigest === 'string' &&
+              content.approvalBindingDigest.trim() &&
+              content.approvalBindingDigest.trim() !== row.payload.approvalBindingDigest
+            ) {
+              edVerify = {
+                ok: false,
+                reason: 'APPROVAL_PLAN_STALE',
+                error: 'approvalBindingDigest mismatch at dispatch time',
+              };
             } else if (row.payload.approvalPlanKey) {
-              const content =
-                edRow.content && typeof edRow.content === 'object' && !Array.isArray(edRow.content)
-                  ? (edRow.content as Record<string, unknown>)
-                  : null;
               const serverPlanKey =
                 (typeof content?.approvalPlanKey === 'string' && content.approvalPlanKey.trim()) ||
                 (typeof content?.approval_plan_key === 'string' && content.approval_plan_key.trim()) ||

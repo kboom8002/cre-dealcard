@@ -201,6 +201,8 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
         router.push(doors.im.href);
       } else if (e.key === "4") {
         router.push(doors.inbox.href);
+      } else if (e.key === "5") {
+        router.push(data.trendHighlight?.href ?? WORKSPACE_IDENTITY.trends.href);
       }
     }
 
@@ -656,7 +658,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               aria-pressed={shortcutsEnabled}
               className="inline-flex items-center min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50/90 hover:bg-slate-100 text-sm font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {shortcutsEnabled ? "단축키 1~4" : "단축키 꺼짐"}
+              {shortcutsEnabled ? "단축키 1~5" : "단축키 꺼짐"}
             </button>
             <Link
               href={needsStatutorySetup ? "/broker/profile?focus=statutory" : "/broker/profile"}
@@ -691,7 +693,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
             {greetingTitle}
           </h1>
           <p className="hidden sm:block text-base text-[#334155]">
-            부동산뉴스·딜카드·제안서(IM)·고객 소통을 여기서 바로 시작하세요.
+            부동산뉴스·딜카드·제안서(IM)·고객 소통·시장동향을 여기서 바로 시작하세요.
           </p>
         </div>
       </header>
@@ -836,6 +838,47 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
             </div>
           );
         })}
+      </section>
+
+      {/* ── 3.5 Full-Width 5th Horizontal Row: 시장동향 (14_TRENDS_WORKSPACE.md §1, U01) ── */}
+      <section aria-label="시장동향 바로가기">
+        <Link
+          href={data.trendHighlight?.href ?? WORKSPACE_IDENTITY.trends.href}
+          data-testid="home-task-trends"
+          onKeyDown={(e) => {
+            if (e.key === " ") {
+              e.preventDefault();
+              router.push(data.trendHighlight?.href ?? WORKSPACE_IDENTITY.trends.href);
+            }
+          }}
+          className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl sm:rounded-3xl bg-white/95 hover:bg-[#FAF8FF] border border-[#CFBEF6] hover:border-[#5D40BE] px-4 py-3.5 sm:px-6 sm:py-4 shadow-[0_6px_18px_-8px_rgba(93,64,190,0.18)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5D40BE]"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <span
+              className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[#F1EEFF] text-[#5032A9] border border-[#CFBEF6] text-xl shrink-0"
+              aria-hidden="true"
+            >
+              {WORKSPACE_IDENTITY.trends.icon}
+            </span>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base sm:text-xl font-extrabold text-[#1D1D1F] group-hover:text-[#5D40BE] transition-colors">
+                  {WORKSPACE_IDENTITY.trends.label}
+                </h3>
+                <span className="inline-flex items-center rounded-full bg-[#F1EEFF] border border-[#CFBEF6] px-2.5 py-0.5 text-xs font-bold text-[#5032A9]">
+                  {data.trendHighlight?.periodLabel ?? "관심 지역"}
+                </span>
+              </div>
+              <p className="text-sm sm:text-base font-medium text-[#334155] break-keep leading-snug">
+                {data.trendHighlight?.headline ?? "관심 지역 동향 찾기"}
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-[#F1EEFF] border border-[#CFBEF6] px-4 py-2 text-sm sm:text-base font-extrabold text-[#5032A9] group-hover:bg-[#5D40BE] group-hover:text-white transition-colors shrink-0">
+            <span>동향 보기</span>
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </span>
+        </Link>
       </section>
 
       {/* ── 4. Quiet Secondary Queue (Deferred below 2x2 task grid so 4 doors stay in first viewport) ── */}

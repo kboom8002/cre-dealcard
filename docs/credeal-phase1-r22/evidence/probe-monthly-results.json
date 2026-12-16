@@ -1,0 +1,143 @@
+{
+  "fixture": "2025-06 synthetic 6x10 transactions; 2 synthetic loan rows; no real data",
+  "rawHydrator": {
+    "error": "Cannot read properties of undefined (reading 'toFixed')"
+  },
+  "batchRaw": {
+    "codes": [
+      "11680",
+      "11650"
+    ],
+    "snapKey": "gbd",
+    "charts": [
+      {
+        "type": "bok_loan_rate_cap_spread",
+        "region": "gbd",
+        "mode": "reference_benchmark",
+        "points": 4
+      }
+    ]
+  },
+  "adaptedControl": [
+    {
+      "type": "molit_tx_price_trend",
+      "region": "gbd",
+      "mode": "public_db",
+      "points": 6
+    },
+    {
+      "type": "bok_loan_rate_cap_spread",
+      "region": "gbd",
+      "mode": "public_db",
+      "points": 2
+    }
+  ],
+  "rateLabel": "한국은행 예금은행 기업대출금리(신규취급액, 연 %) 6개월 공식 추이 · 동월 기준금리 계단선 비교",
+  "dashboard10": {
+    "status": "지켜볼 것",
+    "summaryText": "마감월 통건물 실거래 표본이 없어 단월 시세를 산출하기 어렵습니다.",
+    "metricValue": "10건 · 연면적 평당가 중앙값 1,000만 원"
+  },
+  "mailProjection": {
+    "inputPoints": [
+      6,
+      2
+    ],
+    "outputPoints": [
+      0,
+      0
+    ]
+  },
+  "digest": {
+    "sourceProvisional": true,
+    "baseByMonth": {
+      "2025-06": 3,
+      "2025-07": 3.25
+    },
+    "lines": [
+      "[국토부 월간 마감 실거래 · gbd 2025-06] 통건물 10건 · 연면적 평당가 중앙값 1,000만 원",
+      "[한국은행 ECOS 기업대출금리 · 2025-06] 연 4.06% (기준금리 연 3.25%)"
+    ]
+  },
+  "regionControl": {
+    "gbd": {
+      "codes": [
+        "11680",
+        "11650"
+      ],
+      "snapKey": "gbd",
+      "returnedChartRegion": "gbd"
+    },
+    "cbd": {
+      "codes": [
+        "11110",
+        "11140"
+      ],
+      "snapKey": "cbd",
+      "returnedChartRegion": "mapo_yongsan"
+    },
+    "seongsu": {
+      "codes": [
+        "11200",
+        "11215"
+      ],
+      "snapKey": "seongsu",
+      "returnedChartRegion": "seongsu"
+    },
+    "seoul_all": {
+      "codes": [],
+      "snapKey": "seoul_all",
+      "returnedChartRegion": "gbd"
+    },
+    "west_gyeonggi": {
+      "codes": [
+        "11230",
+        "11260",
+        "11290",
+        "11305",
+        "11320",
+        "11350",
+        "11380",
+        "11410",
+        "11470",
+        "11500",
+        "11530",
+        "11545",
+        "11590",
+        "11620"
+      ],
+      "snapKey": "seoul_other",
+      "returnedChartRegion": "gbd"
+    },
+    "bundang": {
+      "codes": [
+        "41135"
+      ],
+      "snapKey": "bundang_pangyo",
+      "returnedChartRegion": "bundang_pangyo"
+    },
+    "mapo": {
+      "codes": [
+        "11440",
+        "11170"
+      ],
+      "snapKey": "mapo_yongsan",
+      "returnedChartRegion": "mapo_yongsan"
+    },
+    "ybd": {
+      "codes": [
+        "11560"
+      ],
+      "snapKey": "ybd",
+      "returnedChartRegion": "ybd"
+    },
+    "songpa": {
+      "codes": [
+        "11710",
+        "11740"
+      ],
+      "snapKey": "songpa_gangdong",
+      "returnedChartRegion": "songpa_gangdong"
+    }
+  }
+}

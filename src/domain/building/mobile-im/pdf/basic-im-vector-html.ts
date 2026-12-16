@@ -266,9 +266,10 @@ function decorateSlideWithEdition(
     const titleStr = opts?.slideTitle || '';
     const ribbonSuppress =
       opts?.dataKey === 'summary' ||
+      opts?.dataKey === 'building' ||
       opts?.dataKey === 'closing' ||
       String(opts?.dataKey || '').startsWith('gallery') ||
-      /현장\s*사진|현장\s*실사|문의|유의사항/i.test(titleStr);
+      /물건\s*개요|Property\s*Overview|현장\s*사진|현장\s*실사|문의|유의사항/i.test(titleStr);
     const ribbonBoxHtml = (() => {
       if (!(edSpec.headerGrammar === 'ic_deal_ribbon' && !ribbonSuppress && opts?.dealRibbonText)) return '';
       const rawRib = String(opts.dealRibbonText);
@@ -291,6 +292,9 @@ function decorateSlideWithEdition(
         return `<header class="sh">${pre}${kickerHtml}${post}</header>`;
       },
     );
+    if (edSpec.headerGrammar !== 'prime_kicker') {
+      out = out.replace(/CRE DEAL &nbsp;\|&nbsp;/g, 'CRE DEAL &nbsp;·&nbsp;');
+    }
     if (edSpec.headerGrammar === 'korean_chapter') {
       out = out.replace(
         /<span class="sf-pg">[\s\S]*?<\/span>/,
@@ -375,10 +379,11 @@ function renderCoverSlide(
       </div>`;
 
   const wmHtml = watermark ? `<div class="wm-overlay">${esc(watermark)}</div>` : '';
+  const docSep = editionId === 'institutional_standard' ? ' &nbsp;|&nbsp; ' : ' &nbsp;·&nbsp; ';
   const docNoHtml = deck.docno
-    ? `CRE DEAL &nbsp;|&nbsp; ${esc(deck.docno)}`
+    ? `CRE DEAL${docSep}${esc(deck.docno)}`
     : deck.input?.buildingId
-      ? `CRE DEAL &nbsp;|&nbsp; IM-${esc(String(deck.input.buildingId).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase())}`
+      ? `CRE DEAL${docSep}IM-${esc(String(deck.input.buildingId).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase())}`
       : 'CRE DEAL';
 
   if (editionId === 'heritage_comfort') {
@@ -409,14 +414,14 @@ function renderCoverSlide(
             }
             <div class="cover-bottom hc-bottom">
               <div class="cover-co hc-co">${esc(primaryBrand)}</div>
-              ${metaParts.length > 0 ? `<div class="cover-meta">${esc(metaParts.join('  |  '))}</div>` : ''}
+              ${metaParts.length > 0 ? `<div class="cover-meta">${esc(metaParts.join('  ·  '))}</div>` : ''}
               ${officeAddressLine ? `<div class="cover-office-addr">${esc(officeAddressLine)}</div>` : ''}
-              <div class="cover-docno">${docNoHtml}</div>
             </div>
           </div>
           ${rightMediaHtml}
         </div>
       </div>
+      <div class="cover-docno hc-outer-docno">${docNoHtml}</div>
     </section>`;
   }
 
@@ -691,10 +696,15 @@ function renderSummarySlide(
   const renderKpiCard = (pm: { label: string; val: string; unit: string; sub: string }, extraCls = '') => {
     const valStr = `${pm.val}${pm.unit ? ` ${pm.unit}` : ''}`.trim();
     const isAccent = /수익률|매매|희망가|Cap/i.test(pm.label);
-    const valStyle = '';
+    const isKoreanCompactSw =
+      editionId === 'swiss_minimal_modern' &&
+      /[가-힣]/.test(valStr) &&
+      valStr.length >= 5 &&
+      !/\d+(?:\.\d+)?(?:%|억)/.test(valStr);
+    const valCls = [isAccent ? 'accent' : '', isKoreanCompactSw ? 'kr-compact' : ''].filter(Boolean).join(' ');
     return `<div class="sum-kpi ${extraCls}" style="display:flex;flex-direction:column;justify-content:center;padding-bottom:12px;">
       <div class="sk-lbl">${esc(pm.label)}</div>
-      <div class="sk-val ${isAccent ? 'accent' : ''}"${valStyle}>${esc(valStr)}</div>
+      <div class="sk-val${valCls ? ` ${valCls}` : ''}">${esc(valStr)}</div>
       ${pm.sub ? `<div class="sk-sub">${esc(pm.sub)}</div>` : ''}
     </div>`;
   };
@@ -895,9 +905,13 @@ function renderBuildingOverviewSlide(slideNum: number, kicker: string, title: st
   const priceUnitVal = data.priceTable2?.value || '';
   const priceUnitLabel = data.priceTable2?.label || '평당 매매단가';
 
+  const devPlanRows: Array<[string, string]> = Array.isArray(data.devPlanRows)
+    ? data.devPlanRows.filter((r: any) => Array.isArray(r) && r.length >= 2 && r[0] && r[1])
+    : [];
+
   const leftHtml = `<div class="bldg-left">
     <div class="sec-sub-label">${esc(data.left?.sub || '건축물 개요 및 물리 스펙')}</div>
-    <table class="kv-clean">
+    <table class="kv-clean${devPlanRows.length > 0 ? ' compact' : ''}">
       <tbody>
         ${rows
           .slice(0, 12)
@@ -908,6 +922,21 @@ function renderBuildingOverviewSlide(slideNum: number, kicker: string, title: st
           .join('')}
       </tbody>
     </table>
+    ${
+      devPlanRows.length > 0
+        ? `<div style="margin-top:8px;background:var(--tint);border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:4px;padding:7px 11px;">
+            <div style="font-size:11px;font-weight:900;color:var(--brassInk);margin-bottom:4px;">개발 검토안 (중개인 제공 · 미검증)</div>
+            <table class="kv-clean compact" style="background:transparent;border:none;">
+              <tbody>
+                ${devPlanRows
+                  .slice(0, 4)
+                  .map(([dk, dv]) => `<tr><th style="background:transparent;width:128px;padding:4px 6px;">${esc(dk)}</th><td style="padding:4px 6px;">${esc(dv)}</td></tr>`)
+                  .join('')}
+              </tbody>
+            </table>
+          </div>`
+        : ''
+    }
   </div>`;
 
   const rightHtml = `<div class="bldg-right">
@@ -983,10 +1012,13 @@ function renderLocationSlide(slideNum: number, kicker: string, title: string, da
     return { cls: 'g-warn', dots: '●○○○' };
   };
 
+  const rawLocSrc = String(data.left?.source || '').trim();
   const locSourceText =
-    data.macroTransitImage && !data.brokerMapImage
-      ? '※ 위치 개념도(축척 없음) · 거리·주변 시설 정보 기준'
-      : String(data.left?.source || '').trim();
+    (data.macroTransitImage || data.isSyntheticMap) &&
+    !data.brokerMapImage &&
+    !/^※\s*비식별/.test(rawLocSrc)
+      ? '※ 위치 개념도(자체 작성 · 축척 없음)'
+      : rawLocSrc;
 
   const leftHtml = `<div class="loc-left">
     <div class="loc-map-box">
@@ -1024,11 +1056,27 @@ function renderLocationSlide(slideNum: number, kicker: string, title: string, da
           .join('')}
       </tbody>
     </table>
-    ${
-      grades.length > 0
-        ? `<div class="loc-grades-grid">
-            ${grades
-              .slice(0, 4)
+    ${(() => {
+      const unconfirmedGrades = grades.filter((g) => String(g.grade || '').trim() === '확인 필요');
+      const confirmedGrades = unconfirmedGrades.length >= 2
+        ? grades.filter((g) => String(g.grade || '').trim() !== '확인 필요')
+        : grades;
+      const renderGrades = (confirmedGrades.length > 0 ? confirmedGrades : grades).slice(0, 4);
+      if (renderGrades.length === 0) return '';
+      const hasCriteria = renderGrades.some((g) => g.grade === '우수' || g.grade === '양호');
+      const missingNote = unconfirmedGrades.length >= 2
+        ? `<div class="src-note" style="margin-top:2px;">※ ${esc(unconfirmedGrades.map((g) => String(g.label || '').split(' · ')[0]).join('·'))} 통계 미확보 — 실사 시 현장·개별공시지가 확인</div>`
+        : '';
+      const criteriaTokens: string[] = [];
+      if (renderGrades.some((g: any) => g.key === 'walk' || String(g.label || '').includes('역세권'))) criteriaTokens.push('역세권 도보 5분↓');
+      if (renderGrades.some((g: any) => g.key === 'transit' || String(g.label || '').includes('도로'))) criteriaTokens.push('도로 20m↑·4차선·각지 중 해당');
+      if (renderGrades.some((g: any) => g.key === 'commercial' || String(g.label || '').includes('상권'))) criteriaTokens.push('배후 상권 120곳↑');
+      if (renderGrades.some((g: any) => g.key === 'amenity' || String(g.label || '').includes('지가'))) criteriaTokens.push('공시지가 연 +4.0%↑');
+      const criteriaNote = hasCriteria && criteriaTokens.length > 0
+        ? `<div class="src-note" style="margin-top:2px;">※ 자체 지표 기준(우수): ${esc(criteriaTokens.join(' · '))}</div>`
+        : '';
+      return `<div class="loc-grades-grid">
+            ${renderGrades
               .map((g) => {
                 const m = gradeBadgeMeta(g.grade);
                 return `<div class="lg-card">
@@ -1040,9 +1088,8 @@ function renderLocationSlide(slideNum: number, kicker: string, title: string, da
                 </div>`;
               })
               .join('')}
-          </div>`
-        : ''
-    }
+          </div>${missingNote}${criteriaNote}`;
+    })()}
     ${locSourceText ? `<div class="src-note">${esc(locSourceText)}</div>` : ''}
   </div>`;
 
@@ -1105,7 +1152,7 @@ function renderLandSlide(slideNum: number, kicker: string, title: string, data: 
                     ? '공적장부 원문 대조 필요 (하단 중개인 확인 규제 참조)'
                     : confirm.source === 'vworld_api' || confirm.source === 'offline_snapshot'
                       ? '별도 지정 행위제한 없음 (공적장부 기준)'
-                      : '토지이용계획확인서 원문 실사 확인 필요'),
+                      : '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인'),
               )}
               ${
                 confirm.otherLawsExtraNote
@@ -1123,31 +1170,36 @@ function renderLandSlide(slideNum: number, kicker: string, title: string, data: 
       </table>
     </div>
     ${
-      bcrActual > 0 || farActual > 0
+      typeof data.blindDensityLabel === 'string' && data.blindDensityLabel.trim()
         ? `<div class="land-density">
-            <div class="sec-sub-label">건축 밀도 · 공법 한도 대비 현황</div>
-            <div class="density-bars">
-              ${
-                bcrActual > 0
-                  ? `<div class="db-row">
-                      <span class="db-lbl">건폐율</span>
-                      <div class="db-track"><div class="db-fill" style="width:${Math.min(100, Math.round(bcrActual))}%"></div></div>
-                      <span class="db-val">${bcrActual.toFixed(1)}%${bcrMax > 0 ? ` / ${bcrMax}%` : ''}</span>
-                    </div>`
-                  : ''
-              }
-              ${
-                farActual > 0
-                  ? `<div class="db-row">
-                      <span class="db-lbl">용적률</span>
-                      <div class="db-track"><div class="db-fill brass" style="width:${Math.min(100, Math.round((farActual / (farMax > 0 ? farMax : Math.max(farActual, 500))) * 100))}%"></div></div>
-                      <span class="db-val">${farActual.toFixed(1)}%${farMax > 0 ? ` / ${farMax}%` : ''}</span>
-                    </div>`
-                  : ''
-              }
-            </div>
+            <div class="sec-sub-label">건축 밀도 · 개략 안내</div>
+            <div class="density-bars"><div style="font-size:12px;font-weight:700;color:var(--ink2);">${esc(data.blindDensityLabel.trim())}</div></div>
           </div>`
-        : ''
+        : bcrActual > 0 || farActual > 0
+          ? `<div class="land-density">
+              <div class="sec-sub-label">건축 밀도 · 공법 한도 대비 현황</div>
+              <div class="density-bars">
+                ${
+                  bcrActual > 0
+                    ? `<div class="db-row">
+                        <span class="db-lbl">건폐율</span>
+                        <div class="db-track"><div class="db-fill" style="width:${Math.min(100, Math.round(bcrActual))}%"></div></div>
+                        <span class="db-val">${bcrActual.toFixed(1)}%${bcrMax > 0 ? ` / ${bcrMax}%` : ''}</span>
+                      </div>`
+                    : ''
+                }
+                ${
+                  farActual > 0
+                    ? `<div class="db-row">
+                        <span class="db-lbl">용적률</span>
+                        <div class="db-track"><div class="db-fill brass" style="width:${Math.min(100, Math.round((farActual / (farMax > 0 ? farMax : Math.max(farActual, 500))) * 100))}%"></div></div>
+                        <span class="db-val">${farActual.toFixed(1)}%${farMax > 0 ? ` / ${farMax}%` : ''}</span>
+                      </div>`
+                    : ''
+                }
+              </div>
+            </div>`
+          : ''
     }
     <div class="src-note">${esc(data.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부')}</div>
   </div>`;
@@ -1157,7 +1209,8 @@ function renderLandSlide(slideNum: number, kicker: string, title: string, data: 
       ${
         cadUri
           ? `<img src="${esc(cadUri)}" alt="다필지 지적도" />
-             <div class="cad-pin" style="left:${badgeLeftPct.toFixed(1)}%;top:${badgeTopPct.toFixed(1)}%;">본건</div>`
+             <div class="cad-pin" style="left:${badgeLeftPct.toFixed(1)}%;top:${badgeTopPct.toFixed(1)}%;">본건</div>
+             ${!data.enrichment?.cadastralMapImage && !data.body?.cadastralImage ? '<div style="position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.92);border:1px solid var(--line);border-radius:4px;padding:3px 8px;font-size:10.5px;font-weight:700;color:var(--ink2);">위치 모식도 · 공적 지적도 원문은 실사 단계에서 확인</div>' : ''}`
           : `<div class="photo-empty">※ 용도지역 개념도 (공적 지적도 원문 실사 확인 필요)</div>`
       }
     </div>
@@ -1219,8 +1272,8 @@ function renderRentRollSlide(slideNum: number, kicker: string, title: string, da
   let visibleColIndices: number[];
   let headers: string[];
   if (isOwnerOccupiedOnly) {
-    visibleColIndices = [0, 1, 3, 9];
-    headers = ['층', '점유 주체', `사용면적(${areaUnitInput === 'pyeong' ? '평' : '㎡'})`, '인도 조건'];
+    visibleColIndices = [0, 2, 1, 3, 9];
+    headers = ['층', '용도 (대장 기준)', '점유 주체', `사용면적(${areaUnitInput === 'pyeong' ? '평' : '㎡'})`, '인도 조건'];
   } else if (isBasicRentRollHeaderRow(rawHeaders)) {
     const proj = projectBasicRentRollColumns(colCheckRows, areaUnitInput);
     visibleColIndices = proj.keep;
@@ -1263,6 +1316,7 @@ function renderRentRollSlide(slideNum: number, kicker: string, title: string, da
   const sumRow: string[] = isOwnerOccupiedOnly
     ? [
         String(data.summaryRowLabel || '합계'),
+        '-',
         '전 층 매도인 자가사용',
         (() => {
           const sum = leasedSumRows.reduce((acc, r) => acc + (leaseColOrig >= 0 ? parseNum(r?.[leaseColOrig]) : 0), 0);
@@ -1272,7 +1326,10 @@ function renderRentRollSlide(slideNum: number, kicker: string, title: string, da
       ]
     : visibleColIndices.map((origCi, visIdx) => {
     const h = rawHeaders[origCi] || '';
-    if (visIdx === 0) return String(data.summaryRowLabel || '합계');
+    const baseLbl = String(data.summaryRowLabel || '합계');
+    if (visIdx === 0) {
+      return baseLbl;
+    }
     if (visIdx === 1) {
       if (String(data.summaryUnitCountLabel || '').trim()) {
         return String(data.summaryUnitCountLabel).trim();
@@ -1281,6 +1338,18 @@ function renderRentRollSlide(slideNum: number, kicker: string, title: string, da
         (r) => !/자가사용|비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' '))
       ).length;
       return `${leasableCnt || leasedSumRows.length}개 호실`;
+    }
+    if (baseLbl === '소계' && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim() && String(h || '') === '용도') {
+      return '다음 면 계속';
+    }
+    if (origCi === 3 && typeof data.blindTotalAreaLabel === 'string' && data.blindTotalAreaLabel.trim()) {
+      return data.blindTotalAreaLabel.trim();
+    }
+    if (/보증금/.test(String(h || '')) && typeof data.blindTotalDepositLabel === 'string' && data.blindTotalDepositLabel.trim()) {
+      return data.blindTotalDepositLabel.trim();
+    }
+    if (/월임대료|월세|임대료/.test(String(h || '')) && typeof data.blindTotalRentLabel === 'string' && data.blindTotalRentLabel.trim()) {
+      return data.blindTotalRentLabel.trim();
     }
     if (/만기|비고|용도|업종/.test(String(h || ''))) return '-';
     if (/면적|보증금|임대료|관리비|월합계|월세/.test(String(h || ''))) {
@@ -1358,22 +1427,38 @@ function renderRentRollSlide(slideNum: number, kicker: string, title: string, da
           .map((row, rIdx) => {
             const baseRow = isExpected ? matchBaseline(row, rIdx) : undefined;
             const isVacant = row.slice(0, 3).some((c) => String(c || '').includes('공실'));
+            const isNonLeasable = !isOwnerOccupiedOnly && isNonLeasableRentRollRowHtml(row);
             return `<tr class="${isVacant ? 'vacant-row' : ''}">
               ${visibleColIndices
                 .map((origCi, visIdx) => {
                   const h = headers[visIdx] || rawHeaders[origCi] || '';
-                  const cell = isOwnerOccupiedOnly
+                  let cell = isOwnerOccupiedOnly
                     ? visIdx === 1
-                      ? '매도인 자가사용'
-                      : visIdx === 3
-                        ? '매수자 일정 협의'
-                        : String(row?.[origCi] ?? '-')
+                      ? String(row?.[origCi] ?? '-') || '-'
+                      : visIdx === 2
+                        ? '매도인 자가사용'
+                        : visIdx === 4
+                          ? '매수자 일정 협의'
+                          : String(row?.[origCi] ?? '-')
                     : String(row?.[origCi] ?? '-');
+                  if (!isOwnerOccupiedOnly && origCi === 0) {
+                    const fm = cell.trim().match(/^\d+F\s*\((\d+~\d+층)\)$/);
+                    if (fm) cell = fm[1];
+                  }
+                  if (isNonLeasable) {
+                    if (origCi === 1) cell = '—';
+                    else if (origCi === 2) {
+                      const cleanUse = cell.replace(/\s*\(비임대[^)]*\)/g, '').trim();
+                      cell = `${cleanUse || '기계실·주차장'} (비임대)`;
+                    } else if (origCi === 3 || origCi === 4) {
+                      cell = cell && cell !== '-' ? `(${cell})` : '—';
+                    }
+                  }
                   const numCls = isNumericRentRollHeader(h) ? 'num' : (!isOwnerOccupiedOnly && (origCi === 1 || h === '비고')) ? 'left' : 'ctr';
                   const baseCell = baseRow ? String(baseRow[origCi] ?? '-') : cell;
                   const skipDashDiff = (origCi === 3 || origCi === 4 || origCi === 7) && (baseCell === '-' || cell === '-');
                   const changed = isExpected && baseRow && origCi >= 1 && origCi <= 8 && cell !== baseCell && !skipDashDiff;
-                  return `<td class="${numCls} ${changed ? 'diff-cell' : ''}">${esc(cell)}</td>`;
+                  return `<td class="${numCls}${isNonLeasable ? ' muted-cell' : ''}${changed ? ' diff-cell' : ''}">${esc(cell)}</td>`;
                 })
                 .join('')}
             </tr>`;
@@ -1381,7 +1466,7 @@ function renderRentRollSlide(slideNum: number, kicker: string, title: string, da
           .join('')}
       </tbody>
       <tfoot>
-        <tr class="rr-sum-row">
+        <tr class="rr-sum-row${String(sumRow[0] || '').includes('소계') ? ' is-subtotal' : ''}">
           ${sumRow
             .map((cell, visIdx) => {
               const h = headers[visIdx] || '';
@@ -1392,6 +1477,21 @@ function renderRentRollSlide(slideNum: number, kicker: string, title: string, da
         </tr>
       </tfoot>
     </table>
+    ${
+      isOwnerOccupiedOnly
+        ? `<div style="margin-top:8px;background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:4px;padding:12px 15px;">
+            <div style="font-size:12.5px;font-weight:900;color:var(--ink);margin-bottom:7px;">사옥 입주 실사 확인 항목 (층별 · 설비 제원)</div>
+            <table class="kv-clean compact">
+              <tbody>
+                <tr><th style="width:185px;">층별 전용·공용 면적</th><td>건축물대장 층별 현황 대조 (실사 시 세부 면적표 제공)</td></tr>
+                <tr><th style="width:185px;">기준층 천장고 · 바닥하중</th><td>현장 실사 및 준공도면 열람 확인 (NDA 체결 후 제공)</td></tr>
+                <tr><th style="width:185px;">수전 용량 · 냉난방 방식</th><td>설비 점검 이력 및 EHP/중앙공조 운전 현황 실사 확인</td></tr>
+                <tr><th style="width:185px;">승강기 · 주차 입출고 동선</th><td>${esc(typeof data.ownerSpecSummary === 'string' && data.ownerSpecSummary.trim() ? data.ownerSpecSummary.trim() : '실사용 동선 및 기계식·자주식 주차 제원 현장 확인')}</td></tr>
+              </tbody>
+            </table>
+          </div>`
+        : ''
+    }
     ${mergedFactsNote ? `<div class="src-note">${esc(mergedFactsNote)}</div>` : ''}`,
     { watermarkText: wm }
   );
@@ -1494,19 +1594,21 @@ function renderLandPriceHistorySvgChart(
     })
     .join('');
 
+  const firstYr = String(pts[0].year || '2022');
+  const lastYr = String(pts[pts.length - 1].year || '2026');
+  const yrSpan = Math.max(1, (Number(lastYr) - Number(firstYr)) || (pts.length - 1));
   const chartHeading = isBlind
-    ? `최근 ${pts.length}개년 개별공시지가 지수 추이 (${pts[0].year}=100)`
-    : `최근 ${pts.length}개년 개별공시지가 추이 (만 원/㎡)`;
+    ? `개별공시지가 지수 추이 (${firstYr}=100, ${firstYr}~${lastYr}년)`
+    : `개별공시지가 추이 (${firstYr}~${lastYr}, 만 원/㎡)`;
 
   return `<div class="rone-chart-card">
     <div class="rone-chart-title">${esc(chartHeading)}</div>
-    <svg viewBox="0 16 ${svgW} ${svgH - 22}" width="100%" height="208" style="display:block;overflow:visible;">
+    <svg viewBox="0 16 ${svgW} ${svgH - 22}" width="100%" height="196" style="display:block;overflow:visible;">
       <line x1="8" y1="${baseLineY}" x2="${svgW - 8}" y2="${baseLineY}" stroke="var(--line)" stroke-width="1.5" />
       ${barsSvg}
     </svg>
-    <div class="rone-chart-meta">
-      <span>연평균 변동률(CAGR) <strong>${cagrPct >= 0 ? '+' : ''}${cagrPct.toFixed(1)}%</strong> (${esc(pts[0].year)}~${esc(pts[pts.length - 1].year)})</span>
-      <span class="src">※ 출처: 국토교통부 공표 개별공시지가 기준</span>
+    <div class="rone-chart-meta" style="justify-content:flex-end;">
+      <span class="src">※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)</span>
     </div>
   </div>`;
 }
@@ -1535,13 +1637,12 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
     if (krw <= 0) return '0원';
     if (krw >= 100_000_000) {
       const eokVal = krw / 100_000_000;
-      const rounded2 = Math.round(eokVal * 100) / 100;
-      return `${rounded2.toLocaleString('ko-KR', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
+      return `${Number(eokVal.toFixed(1)).toLocaleString('ko-KR', {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
       })}억원`;
     }
-    return `${Math.round(krw / 10_000).toLocaleString('ko-KR')}만원`;
+    return `${Math.round(krw / 10_000).toLocaleString('ko-KR')}만 원`;
   };
 
   const netAsIs = askingPrice - totalDeposit;
@@ -1578,12 +1679,18 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
   const isAllVacantNoDeposit = annualRent <= 0 && totalDeposit <= 0 && !hasTrueStabilized;
   const showDualPptxParityCards = (hasRoneData || hasLphData) && !isInstitutionalPrimeOffice && !hasUnconfirmedFloors;
 
+  const vacantCountHtml = Number(data.vacantUnitCount ?? 0);
   const leftRows: Array<[string, string]> = isAllVacantNoDeposit
     ? [
-        ['연간 임대수입', '0원 (전 층 공실)'],
-        ['승계 보증금', '0원 (전 층 공실)'],
-        ['매각 희망가', fmtEok(askingPrice)],
-        ['매매 기준가', fmtEok(askingPrice)],
+        ['연간 임대수입', '0원'],
+        ['승계 보증금', '0원'],
+        ['매매 희망가', fmtEok(askingPrice)],
+        [
+          '임대 가능 규모',
+          gfaSqm > 0
+            ? `${Math.round(gfaSqm).toLocaleString('ko-KR')}㎡ (${vacantCountHtml > 0 ? `${vacantCountHtml}개 호실` : '전 층'})`
+            : '전 층',
+        ],
       ]
     : [
         [
@@ -1602,7 +1709,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
               : '승계 보증금',
           expDepKrw > 0 && expDepKrw !== totalDeposit ? `${fmtEok(totalDeposit)} → ${fmtEok(expDepKrw)}` : fmtEok(totalDeposit),
         ],
-        ['매각 희망가', fmtEok(askingPrice)],
+        ['매매 희망가', fmtEok(askingPrice)],
         [
           '보증금 차감 매입가 (매매가−보증금)',
           expDepKrw > 0 && netExp !== netAsIs ? `${fmtEok(netAsIs)} → ${fmtEok(netExp)}` : fmtEok(netAsIs),
@@ -1640,7 +1747,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
   const grossYieldOnAskPct =
     askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
   const primaryYieldLbl = isZeroIncome
-    ? '현행 임대수익률 (전 층 공실 · 임대수입 없음)'
+    ? '현행 임대수익률 (전 층 공실)'
     : hasUnconfirmedFloors
       ? '현행 임대수익률 (일부 층 임대차 실사 확인 전)'
       : isInstitutionalPrimeOffice
@@ -1648,33 +1755,51 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
         : capAsIs > 0
           ? '현행 임대수익률 (매매가−보증금 대비)'
           : '기대수익률 (임대 전환 가정)';
-  const primaryYieldVal = isZeroIncome
-    ? '0.00%'
-    : hasUnconfirmedFloors
-      ? '실사 후 확정'
-      : isInstitutionalPrimeOffice
-        ? `${grossYieldOnAskPct}%`
-        : `${(capAsIs > 0 ? capAsIs : capStab).toFixed(2)}%`;
+  const isGenuineVacantHtml =
+    isAllVacantNoDeposit &&
+    askingPrice > 0 &&
+    (vacantCountHtml > 0 || Number(data.vacancyPct ?? 0) >= 100);
+  const primaryYieldVal = isGenuineVacantHtml
+    ? '임대수입 없음'
+    : isZeroIncome
+      ? '0.00%'
+      : hasUnconfirmedFloors
+        ? '실사 후 확정'
+        : isInstitutionalPrimeOffice
+          ? `${grossYieldOnAskPct}%`
+          : `${(capAsIs > 0 ? capAsIs : capStab).toFixed(2)}%`;
 
   const netInvestSharePct =
     askingPrice > 0 ? ((netAsIs / askingPrice) * 100).toFixed(1) : '0.0';
   const depositSharePct =
     askingPrice > 0 ? ((totalDeposit / askingPrice) * 100).toFixed(1) : '0.0';
 
+  const blindGfaDispHtml = typeof data.blindGfaUnitLabel === 'string' && data.blindGfaUnitLabel.trim() ? data.blindGfaUnitLabel.trim() : '';
+  const blindGfaSubHtml = typeof data.blindGfaSubLabel === 'string' && data.blindGfaSubLabel.trim() ? data.blindGfaSubLabel.trim() : '';
+  const blindLandDispHtml = typeof data.blindLandUnitLabel === 'string' && data.blindLandUnitLabel.trim() ? data.blindLandUnitLabel.trim() : '';
+
   const leftStripHtml =
     askingPrice > 0 && (showDualPptxParityCards || isAllVacantNoDeposit)
       ? `<div class="yld-left-sub2">
-          <div class="yld-sub-box">
-            <span>보증금 차감 매입가 비중</span>
-            <b>${netInvestSharePct}%</b>
-            <small>보증금 비중 ${depositSharePct}%</small>
-          </div>
+          ${
+            isAllVacantNoDeposit
+              ? `<div class="yld-sub-box">
+                  <span>임대 가능 면적</span>
+                  <b>${gfaSqm > 0 ? `${formatPyeong(gfaSqm, 1)}평 (${Math.round(gfaSqm).toLocaleString('ko-KR')}㎡)` : '전 층 공실'}</b>
+                  <small>${vacantCountHtml > 0 ? `${vacantCountHtml}개 호실 · 전 층 공실` : '신규 임대 구성 가능'}</small>
+                </div>`
+              : `<div class="yld-sub-box">
+                  <span>보증금 차감 매입가 비중</span>
+                  <b>${netInvestSharePct}%</b>
+                  <small>보증금 비중 ${depositSharePct}%</small>
+                </div>`
+          }
           ${
             gfaPerPyMan > 0
               ? `<div class="yld-sub-box">
                   <span>연면적 평당 매매가</span>
-                  <b>${gfaPerPyMan >= 10000 ? `${(gfaPerPyMan / 10000).toFixed(2)}억/평 (${gfaPerPyMan.toLocaleString('ko-KR')}만)` : `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`}</b>
-                  <small>연면적 ${formatPyeong(gfaSqm, 1)}평 기준</small>
+                  <b>${blindGfaDispHtml || (gfaPerPyMan >= 10000 ? `${(gfaPerPyMan / 10000).toFixed(2)}억/평 (${gfaPerPyMan.toLocaleString('ko-KR')}만 원)` : `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`)}</b>
+                  <small>${esc(blindGfaSubHtml || `연면적 ${formatPyeong(gfaSqm, 1)}평 기준`)}</small>
                 </div>`
               : `<div class="yld-sub-box">
                   <span>임대 운용 구조</span>
@@ -1687,6 +1812,11 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
 
   const hasSubYieldKpi =
     hasUnconfirmedFloors || isInstitutionalPrimeOffice || (capStab > 0 && capAsIs > 0);
+  const heroCostSubHtml = !hasSubYieldKpi
+    ? isGenuineVacantHtml
+      ? '전 층 공실 · 현행 임대수입 없음 (승계 보증금 0원)'
+      : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)'
+    : '';
   const leftHtml = `<div class="yld-left">
     <div class="yld-hero-card">
       <div class="yh-row"${hasSubYieldKpi ? '' : ' style="align-items:center;"'}>
@@ -1697,11 +1827,11 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
                 <div class="yh-val">${primaryYieldVal}</div>
               </div>`
             : `<div class="yh-lbl" style="color:#FFFFFF;font-size:13px;">${primaryYieldLbl}</div>
-               <div class="yh-val" style="font-size:28px;margin-top:0;color:#E2B75B;">${primaryYieldVal}</div>`
+               <div class="yh-val" style="font-size:${isGenuineVacantHtml ? '20px' : '28px'};margin-top:0;color:#E2B75B;">${primaryYieldVal}</div>`
         }
         ${
           hasUnconfirmedFloors
-            ? `<div class="yh-sub-kpi"><span>확인된 ${confirmedFloorCount}개 층 월세</span><b>월 ${monthlyRentMan.toLocaleString('ko-KR')}만원</b></div>`
+            ? `<div class="yh-sub-kpi"><span>확인된 ${confirmedFloorCount}개 층 월세</span><b>월 ${monthlyRentMan.toLocaleString('ko-KR')}만 원</b></div>`
             : isInstitutionalPrimeOffice
               ? `<div class="yh-sub-kpi"><span>순영업소득(NOI) 수익률</span><b>CA 체결 후 실사 제시</b></div>`
               : capStab > 0 && capAsIs > 0
@@ -1709,7 +1839,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
                 : ''
         }
       </div>
-      ${data.stabilizedAssumption ? `<div class="yh-formula">◇ 산정 기준: ${esc(cleanAssumption)}</div>` : ''}
+      ${data.stabilizedAssumption ? `<div class="yh-formula">◇ 산정 기준: ${esc(cleanAssumption)}</div>` : heroCostSubHtml ? `<div class="yh-formula">${esc(heroCostSubHtml)}</div>` : ''}
     </div>
     <table class="kv-clean compact">
       <tbody>
@@ -1726,7 +1856,7 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
   const monthlyExpMan = expAnnualKrw > 0 ? Math.round(expAnnualKrw / 12 / 10_000) : monthlyAsIsMan;
 
   const vacantValuationCard = `<div class="rone-chart-card" style="flex:1;justify-content:space-between;gap:10px;padding:14px 16px;">
-    <div class="rone-chart-title">전 층 공실 자산 검토 지표 (임대 전환 전 현황)</div>
+    <div class="rone-chart-title">임대 구성 및 실사 확인 항목</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
       <div style="background:var(--tint);border:1px solid var(--line);border-left:3px solid var(--ink);border-radius:6px;padding:10px 12px;">
         <div style="font-size:11px;color:var(--mute);font-weight:700;">운용 상태</div>
@@ -1738,16 +1868,15 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
       </div>
     </div>
     <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:11px 13px;">
-      <div style="font-size:11.5px;font-weight:800;color:var(--ink2);margin-bottom:5px;">실사 단계 확인 필요 항목</div>
+      <div style="font-size:11.5px;font-weight:800;color:var(--ink2);margin-bottom:5px;">실사 확인 및 자료 제공 안내</div>
       <div style="font-size:12px;color:var(--body);line-height:1.5;">
-        · 인근 유사 연식·규모 오피스/근생 임대 시세(보증금·월세·관리비) 조사<br/>
-        · 전 층 신규 임차 유치 소요기간 및 공실 유지비(재산세·관리비) 산정<br/>
-        · 권역 지가변동률 실사 확인(개별공시지가 추이·인근 거래사례 대조)
+        · 개별공시지가 추이 및 인근 거래사례는 실사 단계에서 제공해 드립니다.<br/>
+        · 임대 개시 시점·무상임대(RF)·시설비(TI)·공실 유지비 실사 확인
       </div>
     </div>
     <div class="rone-chart-meta">
       <span>권역 지가변동률 · 실사 확인 항목 기준</span>
-      <span class="src">※ 전 층 공실 기준</span>
+      <span class="src">※ 보증금 0원 기준</span>
     </div>
   </div>`;
 
@@ -1857,9 +1986,9 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
 
   const netLandPerPyMan = landPy > 0 && netAsIs > 0 ? Math.round(netAsIs / 10_000 / landPy) : landPerPyMan;
   const kpiBoxesHtml = `<div class="yld-land-kpis">
-      <div class="yl-box${hasRoneData || hasLphData ? ' warm' : ''}">
+      <div class="yl-box neutral">
         <span>대지 평당 매매가</span>
-        <b>${landPerPyMan >= 10000 ? `${(landPerPyMan / 10000).toFixed(2)}억/평 (${landPerPyMan.toLocaleString('ko-KR')}만)` : landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-'}</b>
+        <b>${blindLandDispHtml || (landPerPyMan >= 10000 ? `${(landPerPyMan / 10000).toFixed(2)}억/평 (${landPerPyMan.toLocaleString('ko-KR')}만 원)` : landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-')}</b>
       </div>
       <div class="yl-box${hasRoneData || hasLphData ? ' warm' : ''}">
         <span>${isInstitutionalPrimeOffice ? '연면적 평당 매매가' : hasRoneData ? `${esc(roneSeries?.regionName || '권역')} 5년 연평균 지가변동` : hasLphData ? '개별공시지가 연평균 변동 (CAGR)' : '연면적 평당 매매가'}</span>
@@ -1881,15 +2010,19 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
 
   const rightHeaderTitle = hasRoneData
     ? `${roneSeries?.regionName || '권역'} 지가동향 및 토지 평당 매매가`
-    : `최근 ${lphPts.length || 5}개년 지가 추이 및 토지 평당 매매가`;
+    : `개별공시지가 추이(${lphPts[0]?.year || '2022'}~${lphPts[lphPts.length - 1]?.year || '2026'}) 및 토지 평당 매매가`;
   const rightBadgeText = hasRoneData ? '한국부동산원 R-ONE' : '공공 통계 기준';
 
   const useUnifiedRightCard = !isInstitutionalPrimeOffice && (hasRoneData || hasLphData);
   const netLandDisp = netLandPerPyMan >= 10000
-    ? `${(netLandPerPyMan / 10000).toFixed(2)}억/평 (${netLandPerPyMan.toLocaleString('ko-KR')}만)`
+    ? `${(netLandPerPyMan / 10000).toFixed(2)}억/평 (${netLandPerPyMan.toLocaleString('ko-KR')}만 원)`
     : netLandPerPyMan > 0
       ? `${netLandPerPyMan.toLocaleString('ko-KR')}만 원/평`
       : '-';
+
+  const askEokBandHtml = askingPrice > 0 ? `${(askingPrice / 1e8).toFixed(1)}억` : '-';
+  const depEokBandHtml = totalDeposit > 0 ? `${(totalDeposit / 1e8).toFixed(1)}억` : '0억';
+  const netEokBandHtml = netAsIs > 0 ? `${(netAsIs / 1e8).toFixed(1)}억 원` : '-';
 
   const bottomBandHtml =
     useUnifiedRightCard || isAllVacantNoDeposit
@@ -1898,28 +2031,36 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
             <div class="ybb-lbl">월간 현금흐름 · 임대 운용 핵심</div>
             <div class="ybb-val">${
               isAllVacantNoDeposit
-                ? '현재 전 층 공실 · 신규 임대 구성 대상'
+                ? '전 층 공실 (신규 임대 구성 대상)'
                 : deltaPct > 0.01
                   ? `전환 후 수익률 +${deltaPct.toFixed(2)}%p 개선 (${capAsIs.toFixed(2)}% → ${capStab.toFixed(2)}%)`
                   : `월 임대료 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 (현행 계약 기준)`
             }</div>
             <div class="ybb-sub">${
               isAllVacantNoDeposit
-                ? '신규 임대 검토: 층별 적정 임대료·임대 소요기간·무상임대·시설비 실사 확인 필요'
-                : esc(cleanAssumption)
+                ? '신규 임대 검토: 층별 적정 임대료·임대 소요기간·무상임대·시설비 검토'
+                : !(deltaPct > 0.01) && !data.stabilizedAssumption && annualRent > 0 && netAsIs > 0 && capAsIs > 0
+                  ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ 보증금 차감 매입가 ${(netAsIs / 1e8).toFixed(1)}억 원 = ${capAsIs.toFixed(2)}% (운영비·제세 차감 전)`
+                  : esc(cleanAssumption)
             }</div>
           </div>
           <div class="ybb-col">
-            <div class="ybb-lbl">토지 실투자가치 · 권역 시장성</div>
+            <div class="ybb-lbl">${isAllVacantNoDeposit ? '신규 임대 검토 핵심' : '초기 투입 자금 · 보증금 승계 구조'}</div>
             <div class="ybb-val">${
               isAllVacantNoDeposit
-                ? `매매 희망가 기준 토지 ${netLandDisp}`
-                : `보증금 차감 매입가 기준 토지 ${netLandDisp}`
+                ? '임대 개시 시점·공실 유지비 및 인근 임대 시세 비교'
+                : hasRoneData && gfaPerPyMan > 0
+                  ? `연면적 평당 ${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평 · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
+                  : `초기 지급액 ${netEokBandHtml} (매매가 ${askEokBandHtml} − 보증금 ${depEokBandHtml})`
             }</div>
             <div class="ybb-sub">${
               isAllVacantNoDeposit
-                ? '현행 공실 상태(승계 보증금 0원) 기준 단가 및 인근 거래·임대 시세 검토 권장'
-                : '보증금 승계 반영 실질 매입 단가 및 주변 거래사례 비교 검토 권장'
+                ? (askingPrice > 0
+                    ? `보증금 0원 기준 매매가 ${askEokBandHtml} 원 투입 · 기대 임대료 별도 산정`
+                    : '보증금 0원 기준 매매가 전액 투입 · 기대 임대료 별도 산정')
+                : hasRoneData
+                  ? '임대 현금흐름과 중장기 토지 자본가치 하방 경직성을 동시에 확보'
+                  : `※ 보증금 ${depEokBandHtml} 원은 향후 반환의무가 존속하는 승계 채무 (취득세·금융비용 별도)`
             }</div>
           </div>
         </div>`
@@ -1961,10 +2102,10 @@ function renderYieldSlide(slideNum: number, kicker: string, title: string, data:
       </div>`;
 
   const footNote = isAllVacantNoDeposit
-    ? '※ 현행 전 층 공실 기준(승계 보증금 0원). 임대수익률은 운영비 차감 전 기준입니다.'
+    ? '※ 현행 전 층 공실 기준(승계 보증금 0원)이며, 신규 임대 조건 및 운영비·제세공과금은 실사 후 별도 산정합니다.'
     : capStab > 0
       ? '※ 보증금 승계 가정. 임대수익률은 운영비 차감 전(제세공과금 포함) 기준, 기대수익률은 공실·자가사용 임대 전환 가정치입니다.'
-      : '※ 보증금 승계 가정. 임대수익률은 운영비·제세공과금 차감 전 기준입니다.';
+      : '※ 보증금 승계 가정. 임대수익률은 운영비 차감 전 기준입니다(제세공과금·금융비용 별도).';
 
   const effectiveKicker =
     !hasRoneData && !hasLphData && (!kicker || kicker === 'YIELD & VALUATION')
@@ -2010,7 +2151,7 @@ function renderGallerySlide(slideNum: number, kicker: string, title: string, dat
         </div>`
       : `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--surface);border:1px solid var(--line);border-top:3.5px solid var(--brass);border-radius:6px;padding:22px 26px;">
           <div>
-            <div style="font-size:12px;font-weight:800;color:var(--brassInk);letter-spacing:0.08em;margin-bottom:6px;">SITE INSPECTION CHECKLIST · 현장 실사 안내</div>
+            <div style="font-size:12px;font-weight:800;color:var(--brassInk);letter-spacing:0.08em;margin-bottom:6px;">${data.isBlind ? 'NON-DISCLOSURE INSPECTION · 4대 실사 점검 항목' : 'INSPECTION CHECKLIST · 4대 핵심 점검 항목'}</div>
             <div style="font-size:18px;font-weight:900;color:var(--ink);">${
               data.isBlind
                 ? '비공개 매각 원칙에 따라 현장 사진은 NDA 체결 후 별도 제공됩니다'
@@ -2020,9 +2161,9 @@ function renderGallerySlide(slideNum: number, kicker: string, title: string, dat
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;">
             <div style="background:var(--tint);border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:6px;padding:15px 17px;display:flex;flex-direction:column;justify-content:center;gap:6px;">
-              <div style="font-family:var(--font-num);font-size:12px;font-weight:900;color:var(--brassInk);">01 · 외관 · 파사드</div>
-              <div style="font-size:13.5px;font-weight:800;color:var(--ink);">전면 도로 접면 및 마감 컨디션</div>
-              <div style="font-size:12px;color:var(--body);line-height:1.45;">외관 파사드 마감재 보존 상태, 균열·누수 흔적 및 차량 진출입 동선 정밀 점검</div>
+              <div style="font-family:var(--font-num);font-size:12px;font-weight:900;color:var(--brassInk);">01 · 외벽 · 진입 동선</div>
+              <div style="font-size:13.5px;font-weight:800;color:var(--ink);">전면 도로 접면 및 외벽 마감 상태</div>
+              <div style="font-size:12px;color:var(--body);line-height:1.45;">외벽 마감재 보존 상태, 균열·누수 흔적 및 차량 진출입 동선 정밀 점검</div>
             </div>
             <div style="background:var(--tint);border:1px solid var(--line);border-left:4px solid var(--ink);border-radius:6px;padding:15px 17px;display:flex;flex-direction:column;justify-content:center;gap:6px;">
               <div style="font-family:var(--font-num);font-size:12px;font-weight:900;color:var(--ink);">02 · 승강기 · 기계설비</div>
@@ -2055,24 +2196,26 @@ function renderClosingSlide(slideNum: number, kicker: string, title: string, dat
   const isBlind = Boolean(data.isBlind);
   const isAllVacant = Boolean(data.isAllVacant);
   const step1Body = isBlind
-    ? '본 자료를 전달한 담당자(자료번호 기준)에게 관심 표명 및 NDA 요청'
+    ? '담당 중개사에게 자료번호를 알려 관심을 표명하고 NDA 체결을 신청합니다'
     : '담당 중개사에게 초기 관심 표명 및 상담 요청';
   const step2Body = isBlind
-    ? 'NDA 체결 후 전담 매각자문사 안내 및 비식별 상세 요약 제공'
+    ? '비밀유지계약 체결 후 소재지·임차인·공부 등 식별 정보와 세부 자료를 제공합니다'
     : posture === 'development'
-      ? 'NDA 체결 후 필지별 공부·규모 검토안·명도 현황 자료 제공'
+      ? '비밀유지계약 체결 후 필지별 공부·토지이용계획확인서·신축 검토안·명도 현황 자료를 제공합니다'
       : posture === 'owner_occupied'
-        ? 'NDA 체결 후 도면·시설 점검 이력·인도 일정 자료 제공'
+        ? '비밀유지계약 체결 후 층별 도면·설비 유지관리 이력·점유 인도 일정 자료를 제공합니다'
         : posture === 'operating'
-          ? 'NDA 체결 후 위탁운영계약서·월별 객실 매출 및 영업이익 명세 제공'
+          ? '비밀유지계약 체결 후 위탁운영계약서·최근 12개월 객실 실적·매출·비용 명세를 제공합니다'
           : isAllVacant
-            ? 'NDA 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료 제공'
-            : '비밀유지계약 후 상세 임대차·재무 자료 제공';
+            ? '비밀유지계약 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료를 제공합니다'
+            : '비밀유지계약 체결 후 상세 임대차 계약서·재무 자료를 제공합니다';
   const step3Body = isBlind
-    ? '현장 실사 후 의향서(LOI) 접수 시 세부 필지·소유권·임대차 원본 열람'
+    ? '실사 후 의향서(LOI) 접수 시 세부 계약서와 권리관계 원본을 열람합니다'
     : posture === 'development'
-      ? '필지 경계·접도·명도 현황 및 인허가 여건 확인 후 의향서(LOI) 제출'
-      : '건물 컨디션 및 설비 직접 확인 후 의향서(LOI) 제출';
+      ? '필지 경계·접도·명도 현황과 인허가 여건 확인 후 의향서(LOI)를 제출합니다'
+      : posture === 'owner_occupied'
+        ? '건물 상태·설비 사양과 인도 조건을 직접 확인한 뒤 의향서(LOI)를 제출합니다'
+        : '건물 상태와 주요 설비를 직접 확인한 뒤 의향서(LOI)를 제출합니다';
   const steps = [
     { no: '01', head: '관심 표명', body: step1Body },
     { no: '02', head: 'NDA 체결', body: step2Body },
@@ -2093,7 +2236,7 @@ function renderClosingSlide(slideNum: number, kicker: string, title: string, dat
           <div>
             <div class="cc-head" style="margin-bottom:5px;">비공개 매각 · 전담 자문 창구 안내</div>
             <div class="cp-name" style="font-size:17.5px;margin-bottom:4px;">NDA 체결 후 비식별 상세 요약 제공 · LOI 접수 후 공부·임대차 원본 열람</div>
-            <div class="cp-direct" style="font-size:12.5px;color:var(--body);font-weight:600;">본 자료를 전달해 드린 전담 매각자문 담당자에게 자료번호(${esc(docno || 'BLIND-IM')})로 회신해 주시면 NDA 체결 후 상세 요약 및 자문 창구를 안내해 드립니다.</div>
+            <div class="cp-direct" style="font-size:12.5px;color:var(--body);font-weight:600;">본 자료를 전달해 드린 전담 매각자문 담당자에게 자료번호(${esc(docno || 'BLIND-IM')})로 회신해 주시면 NDA 체결 후 상세 요약 및 자문 창구를 안내해 드립니다.${bc.ndaDeskGuide ? `<br/>${esc(String(bc.ndaDeskGuide))}` : ''}</div>
           </div>
         </div>`
       : `<div class="closing-contact-card">
@@ -2130,7 +2273,16 @@ function renderClosingSlide(slideNum: number, kicker: string, title: string, dat
     </div>
     ${contactBlock}
     <div class="closing-disclaimer">※ 면책 안내: ${esc(
-      data.disclaimer || '본 자료는 기준일 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.'
+      (() => {
+        const asOf = String(data.documentDate || '2026.12.01').trim();
+        const rawD = String(
+          data.disclaimer ||
+            '본 자료는 기준일 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.',
+        ).trim();
+        return rawD.includes('기준일') && !/\d{4}[.-]\d{2}[.-]\d{2}/.test(rawD)
+          ? rawD.replace('기준일', `기준일(${asOf})`)
+          : rawD;
+      })(),
     )}</div>
   </div>`;
 
@@ -2224,7 +2376,7 @@ function renderBrokerExtrasSlide(
     const numericHeaders = new Set(['토지면적(평)', '연면적(평)', '가격(억)', '토지평당가(만원)', '본건 대비']);
 
     const tableHtml = `<table class="rr-table">
-      <thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <thead><tr>${head.map((h) => `<th>${esc(h === '본건 대비' ? '사례 대비 차이' : h)}</th>`).join('')}</tr></thead>
       <tbody>${rows
         .map(
           (r) =>
@@ -2247,7 +2399,7 @@ function renderBrokerExtrasSlide(
             const cardBg = isNegGap ? 'background:#ECFDF5;' : '';
             const topColor = isNegGap ? 'border-top-color:#10B981;' : isGap ? 'border-top-color:var(--brass);' : '';
             const valStyle = isNegGap ? 'style="color:#0F766E;"' : '';
-            return `<div class="sum-kpi" style="${cardBg}${topColor}">
+            return `<div class="sum-kpi a26-comps-kpi" style="${cardBg}${topColor}">
               <div class="sk-lbl">${esc(c.label)}</div>
               <div class="sk-val ${isGap && !isNegGap ? 'accent' : ''}" ${valStyle}>${esc(c.value)}</div>
               ${c.sub ? `<div class="sk-sub">${esc(c.sub)}</div>` : ''}
@@ -2260,7 +2412,7 @@ function renderBrokerExtrasSlide(
       ? `<div class="a26-footnotes">${notes.map((n) => `<div>${esc(n)}</div>`).join('')}</div>`
       : '';
 
-    inner = `${tableHtml}${cardsHtml}${notesHtml}`;
+    inner = `${tableHtml}<div class="a26-bottom-group">${cardsHtml}${notesHtml}</div>`;
   } else if (mode === 'eviction') {
     showBrokerSourceChip = false;
     const basisLabel = String(data.basisLabel || '추정');
@@ -2286,8 +2438,9 @@ function renderBrokerExtrasSlide(
     return renderGenericFallbackSlide(slideNum, kicker, title, data, docno, wm);
   }
 
+  const rawTagText = String(data?.unverifiedTag || '중개인 제공 자료 · 미검증').replace(/^중개인 제공\s*·\s*미검증$/, '중개인 제공 자료 · 미검증');
   const sourceFooter = showBrokerSourceChip
-    ? `<div class="a26-source-footer"><span class="a26-src-badge">중개인입력</span><span>${esc(data?.unverifiedTag || '중개인 제공 · 미검증')}</span></div>`
+    ? `<div class="a26-source-footer"><span class="a26-src-badge">● ${esc(rawTagText)}</span></div>`
     : '';
 
   return renderSlideChrome(
@@ -2492,7 +2645,7 @@ html, body {
   .im-slide-page { margin: 0; }
 }
 .wm-overlay {
-  position: absolute; top: 14px; right: var(--page-pad-x); font-size: 11px; font-weight: 700;
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 700;
   color: rgba(148,163,184,0.45); pointer-events: none; z-index: 20;
 }
 .sh { border-bottom: 2px solid var(--brass); padding-bottom: 8px; margin-bottom: 14px; flex-shrink: 0; }
@@ -2521,21 +2674,28 @@ html, body {
 .im-slide-page[data-header-grammar="ic_deal_ribbon"] .sh { border-left: 5px solid var(--brass); padding-left: 12px; border-bottom: 1.5px solid var(--ink); margin-bottom: 10px; }
 
 .im-slide-page[data-summary-topology="hairline_strip_3col"] .sum-kpi-grid { grid-template-columns: repeat(3, 1fr); }
-.im-slide-page[data-summary-topology="hairline_strip_3col"] .sum-kpi { border: none; border-top: 2px solid var(--ink); border-radius: 0; background: transparent; padding: 12px 10px; }
+.im-slide-page[data-summary-topology="hairline_strip_3col"] .sum-kpi { position: relative; border: none; border-top: 1px solid #CBD5E1; border-bottom: 1px solid #CBD5E1; border-radius: 0; background: transparent; padding: 14px 10px 12px; }
+.im-slide-page[data-summary-topology="hairline_strip_3col"] .sum-kpi::before { content: ""; position: absolute; top: -1px; left: 0; width: 68px; height: 2.5px; background: var(--brass); }
+.im-slide-page[data-summary-topology="hairline_strip_3col"] .sk-val { font-size: 28px; }
+.im-slide-page[data-summary-topology="hairline_strip_3col"] .sk-val.kr-compact { font-size: 21px; }
 .im-slide-page[data-summary-topology="hero_2x2_ledger"] .sum-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.im-slide-page[data-summary-topology="hero_2x2_ledger"] .sum-kpi { border: 1.5px solid var(--line); border-top: 3px solid var(--brass); }
+.im-slide-page[data-summary-topology="hero_2x2_ledger"] .sum-kpi { border: 1.5px solid var(--line); border-top: 3.5px solid var(--brass); }
 .im-slide-page[data-summary-topology="rail_pullquote_split"] .sum-lead { font-family: var(--font-title); font-size: 16.5px; border-left: 5px solid var(--brass); }
 .im-slide-page[data-edition="swiss_minimal_modern"] .sk-val.accent { color: var(--ink); }
 .im-slide-page[data-edition="heritage_comfort"] .sum-lead,
-.im-slide-page[data-edition="swiss_minimal_modern"] .sum-lead { background: transparent; border-left: none; padding: 0; }
+.im-slide-page[data-edition="swiss_minimal_modern"] .sum-lead,
+.im-slide-page[data-edition="sovereign_dark_prestige"] .sum-lead { background: transparent; border-left: none; border: none; padding: 0; }
 .im-slide-page[data-edition="heritage_comfort"] .sk-val.accent { color: var(--ink); }
-.im-slide-page[data-edition="heritage_comfort"] .hc-pt-num { border-radius: 0; background: #1B2531; }
-.im-slide-page[data-edition="heritage_comfort"] .sum-pt-row:first-child .hc-pt-num { background: var(--brass); }
+.im-slide-page[data-edition="heritage_comfort"] .hc-pt-row { background: var(--surface); border: 1px solid var(--line); border-left: none; padding: 0; overflow: hidden; align-items: stretch; }
+.im-slide-page[data-edition="heritage_comfort"] .hc-pt-num { width: 52px; min-width: 52px; height: auto; align-self: stretch; border-radius: 0; background: #1B2531; font-size: 16px; color: #FAF7F0; }
+.im-slide-page[data-edition="heritage_comfort"] .hc-pt-row .pt-txt { padding: 13px 16px; }
+.im-slide-page[data-edition="heritage_comfort"] .sum-pt-row:first-child .hc-pt-num { background: #1B2531; }
 .sd-pt-row .pt-txt span { color: #E2E8F0; }
-.im-slide-page[data-summary-topology="dark_bento_asymmetric"] .sum-kpi { border-top: 3px solid var(--brass); border-radius: 8px; }
+.im-slide-page[data-summary-topology="dark_bento_asymmetric"] .sum-kpi { border-top: 1px solid var(--line); border-radius: 8px; }
 .sd-sub-2x2 .sk-val, .sd-sub-2x2 .sk-val.accent { color: #F8FAFC !important; }
 .im-slide-page[data-summary-topology="compact_1x6_matrix"] .sum-kpi-grid { gap: 8px; }
 .im-slide-page[data-summary-topology="compact_1x6_matrix"] .sum-kpi { padding: 10px 12px; }
+.im-slide-page[data-summary-topology="compact_1x6_matrix"] .sum-kpi:nth-child(-n+2) { border-top: 3.5px solid var(--brass); }
 
 /* Wave 2 Header Grammars & 6-Edition Summary Parity */
 .sh-swiss-row { display: flex; justify-content: space-between; align-items: center; width: 100%; }
@@ -2553,19 +2713,20 @@ html, body {
 .hc-pt-num { border-radius: 2px; width: 32px; height: 32px; font-family: var(--font-title); }
 
 .sw-points-3col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.sw-pt-col { border-left: 1px solid var(--line); padding-left: 16px; display: flex; flex-direction: column; gap: 6px; }
+.sw-pt-col { border-left: 1px solid #CBD5E1; padding-left: 16px; display: flex; flex-direction: column; gap: 6px; }
 .sw-pt-col:first-child { border-left: none; padding-left: 0; }
 .sw-pt-idx { font-family: var(--font-num); font-size: 20px; font-weight: 900; color: var(--brassInk); }
 .sw-pt-head { font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.35; }
 .sw-pt-tail { font-size: 12.5px; color: var(--body); line-height: 1.48; }
 
-.sd-bento-top { display: grid; grid-template-columns: 0.92fr 1.28fr; gap: 14px; }
-.sd-hero-kpi { background: #16213A; border: 1px solid var(--brass); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.sd-bento-top { display: grid; grid-template-columns: 0.92fr 1.28fr; gap: 14px; align-items: stretch; }
+.sd-hero-kpi { background: #16213A; border: 1px solid var(--brass); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; height: 100%; }
 .sd-hero-lbl { font-size: 12.5px; font-weight: 800; color: #E2B75B; }
 .sd-hero-val { font-family: var(--font-num); font-size: 32px; font-weight: 900; color: #F8FAFC; line-height: 1.12; }
 .sd-hero-sub { font-size: 12px; color: #CBD5E1; font-weight: 600; }
-.sd-hero-sixth { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: flex-start; align-items: baseline; gap: 6px; font-size: 13px; color: #34D399; font-weight: 800; }
-.sd-sub-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sd-hero-sixth { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: flex-start; align-items: baseline; gap: 6px; font-size: 13px; color: #CBD5E1; font-weight: 800; }
+.sd-hero-sixth b { color: #E2B75B; }
+.sd-sub-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; height: 100%; align-content: stretch; }
 .sd-sub-2x2 .sk-val { color: #F8FAFC; }
 .sd-pt-row { background: var(--surface); border-left-width: 1px; border-color: var(--line); }
 .sd-pt-num { background: #262012 !important; color: #E2B75B !important; border: 1px solid var(--brass); }
@@ -2580,13 +2741,14 @@ html, body {
 .em-roman-no { font-family: var(--font-title); font-size: 15px; font-weight: 900; color: var(--brassInk); min-width: 26px; }
 .em-roman-txt { font-size: 13.5px; line-height: 1.45; color: var(--ink); }
 .em-roman-txt span { color: var(--body); font-size: 12.5px; }
-.em-stage-2x3 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.em-stage-2x3 .sum-kpi { border-left: 4px solid var(--brass); }
+.em-stage-2x3 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.em-stage-2x3 .sum-kpi { border-left: 4px solid var(--brass); min-height: 112px; }
+.em-stage-2x3 .sum-kpi:first-child { background: #FBF6EC; border-color: var(--brass); }
 
 .ds-summary-mat { display: grid; grid-template-columns: 1.55fr 0.95fr; gap: 20px; flex: 1; min-height: 0; align-items: start; }
 .ds-mat-left .sum-pt-row { padding: 11px 14px; }
 .ds-mat-left .pt-txt { font-size: 14px; }
-.ds-mat-right .kv-clean th { width: 126px; }
+.ds-mat-right .kv-clean th { width: 112px; white-space: nowrap; }
 
 .im-slide-page[data-table-grammar="hairline_no_box"] .kv-clean th { background: transparent; border-right: none; }
 .im-slide-page[data-table-grammar="full_grid_ledger"] .kv-clean th,
@@ -2596,7 +2758,10 @@ html, body {
 .im-slide-page[data-table-grammar="ic_navy_financial"] .kv-clean td { padding: 7px 10px; font-size: 11.5px; }
 
 /* A26 Broker Extras */
-.a26-wrap { display: flex; flex-direction: column; gap: 11px; flex: 1; min-height: 0; }
+.a26-wrap { display: flex; flex-direction: column; gap: 15px; flex: 1; min-height: 0; }
+.a26-wrap .rr-table th, .a26-wrap .rr-table td { padding: 12px 8px; font-size: 12px; }
+.a26-bottom-group { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.a26-comps-kpi { padding: 12px 14px; }
 .a26-points-list { display: flex; flex-direction: column; gap: 10px; }
 .a26-closing-card { background: var(--tint); border: 1px solid var(--line); border-top: 3px solid var(--brass); border-radius: 6px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
 .a26-closing-body { font-size: 14px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; }
@@ -2655,7 +2820,8 @@ html, body {
 .abstract-sub { font-size: 15px; color: #CBD5E1; margin-top: 8px; }
 
 /* 6-Edition Cover Parity Styles */
-.cover-edition-heritage { background: var(--bg) !important; padding: 28px 34px !important; display: flex; }
+.cover-edition-heritage { background: var(--bg) !important; padding: 24px 36px 38px !important; display: flex; position: relative; }
+.hc-outer-docno { position: absolute; bottom: 10px; left: 48px; }
 .hc-inset-outer { border: 1.8px solid var(--brass); padding: 6px; width: 100%; height: 100%; display: flex; }
 .hc-inset-inner { border: 0.8px solid var(--line); padding: 28px 30px 34px; width: 100%; height: 100%; display: grid; grid-template-columns: 1.55fr 1fr; gap: 28px; align-items: stretch; }
 .hc-left { display: flex; flex-direction: column; justify-content: space-between; }
@@ -2663,8 +2829,8 @@ html, body {
 .hc-rule { width: 130px; height: 2px; background: var(--brass); margin-bottom: 20px; }
 .hc-title { font-size: 38px; line-height: 1.24; color: var(--ink); margin-bottom: 8px; }
 .hc-sub { font-size: 22px; color: var(--brassInk); margin-bottom: 24px; }
-.hc-kpi-box { display: grid; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--brass); margin-top: 10px; }
-.hc-kpi-cell { padding: 14px 16px; border-right: 1px solid var(--line); }
+.hc-kpi-box { display: grid; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--brass); margin-top: 10px; min-height: 118px; }
+.hc-kpi-cell { padding: 18px 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; justify-content: center; }
 .hc-kpi-cell:last-child { border-right: none; }
 .hc-kpi-cell span { display: block; font-size: 12px; font-weight: 700; color: var(--ink2); margin-bottom: 6px; }
 .hc-kpi-cell b { font-size: 17px; font-weight: 900; color: var(--ink); font-family: var(--font-num); }
@@ -2683,7 +2849,7 @@ html, body {
 .em-left { display: flex; flex-direction: column; justify-content: space-between; }
 .em-title { font-size: 36px; line-height: 1.22; margin-top: 12px; margin-bottom: 6px; }
 .em-sub { font-size: 18px; margin-bottom: 22px; }
-.em-ledger { border-bottom: 1px solid var(--line); }
+.em-ledger { border-bottom: 1px solid var(--line); width: 78%; }
 .em-ledger-row { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 10px 2px; }
 .em-ledger-row span { font-size: 12.5px; font-weight: 700; color: var(--mute); }
 .em-ledger-row b { font-size: 15px; font-weight: 900; color: var(--ink); font-family: var(--font-num); }
@@ -2723,11 +2889,11 @@ html, body {
 .ds-banner-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #E0F2FE; margin-bottom: 6px; }
 .ds-banner-brand { font-size: 18px; font-weight: 900; color: #FFFFFF; }
 .ds-accent-rule { height: 4px; background: var(--brass); width: 100%; flex-shrink: 0; }
-.ds-body { flex: 1; display: grid; grid-template-columns: 1.45fr 0.95fr; gap: 32px; padding: 28px 52px 30px; min-height: 0; }
+.ds-body { flex: 1; display: grid; grid-template-columns: 1.45fr 0.95fr; gap: 32px; padding: 20px 52px 24px; min-height: 0; }
 .ds-left { display: flex; flex-direction: column; justify-content: space-between; }
-.ds-eyebrow { font-family: var(--font-num); font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: var(--brassInk); margin-bottom: 8px; }
-.ds-title { font-size: 34px; line-height: 1.2; margin-bottom: 6px; }
-.ds-sub { font-size: 18px; margin-bottom: 18px; }
+.ds-eyebrow { font-family: var(--font-num); font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: var(--brassInk); margin-bottom: 6px; }
+.ds-title { font-size: 34px; line-height: 1.2; margin-bottom: 4px; }
+.ds-sub { font-size: 18px; margin-bottom: 12px; }
 .ds-tbl { width: 100%; border-collapse: collapse; margin-top: 6px; }
 .ds-tbl thead th { background: var(--ink); color: #FFFFFF; padding: 8px 12px; font-size: 12px; font-weight: 800; text-align: left; }
 .ds-tbl thead th:last-child { text-align: right; }
@@ -2844,20 +3010,23 @@ html, body {
 .rr-meta-bar { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--mute); font-weight: 700; margin-bottom: -4px; }
 .rr-table { width: 100%; border-collapse: collapse; background: var(--surface); font-size: 11.5px; border-bottom: 1.5px solid var(--ink); }
 .rr-table.dense { font-size: 11.5px; }
-.rr-table th { background: var(--thBg); color: var(--thFg); padding: 7px 6px; font-weight: 800; border: 1px solid var(--line); text-align: center; }
-.rr-table td { padding: 8px 6px; border: 1px solid var(--line); color: var(--ink); vertical-align: middle; }
-.rr-table.dense th, .rr-table.dense td { padding: 7.5px 6px; }
-.rr-table tbody tr:nth-child(even) { background: var(--trEven); }
+.rr-table th { background: var(--thBg); color: var(--thFg); padding: 7px 6px; font-weight: 800; border: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: center; }
+.rr-table td { padding: 8px 6px; border: none; border-bottom: 1px solid var(--line); color: var(--ink); vertical-align: middle; }
+.rr-table.dense th, .rr-table.dense td { padding: 10px 6px; font-size: 11.8px; }
+.rr-table tbody tr:nth-child(even) { background: ${isDark ? 'var(--trEven)' : '#F4F7FA'}; }
 .rr-table tbody tr.vacant-row { background: ${isDark ? '#2E2310' : '#FFF8EB'}; }
 .rr-table tbody tr.vacant-row td { color: ${isDark ? '#FDE68A' : '#78350F'}; }
 .rr-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .rr-table td.left { text-align: left; }
 .rr-table td.ctr { text-align: center; white-space: nowrap; }
+.rr-table td.muted-cell { color: #64748B; }
 .rr-table td.diff-cell { font-style: italic; font-weight: 800; background: ${isDark ? '#3B2A0F' : '#FEF3C7'}; color: ${isDark ? '#FDE68A' : '#78350F'}; }
 .rr-table tfoot .rr-sum-row td { background: var(--tint); font-weight: 900; border-top: 1.5px solid var(--ink); color: var(--ink); }
+.rr-table tfoot .rr-sum-row.is-subtotal td { background: ${isDark ? '#253657' : '#E2E8F0'}; font-weight: 900; }
 
 /* Yield */
-.yld-left, .yld-right { display: flex; flex-direction: column; gap: 10px; }
+.yld-left { display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.yld-right { display: flex; flex-direction: column; gap: 10px; }
 .yld-hero-card { background: ${isDark ? '#16213A' : '#0F172A'}; border: 1px solid ${isDark ? 'var(--line)' : '#0F172A'}; border-left: 5px solid var(--brass); border-radius: 6px; padding: 14px 17px; }
 .yh-row { display: flex; justify-content: space-between; align-items: flex-end; }
 .yh-lbl { font-size: 12px; font-weight: 800; color: #CBD5E1; }
@@ -2870,6 +3039,7 @@ html, body {
 .yl-box { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; }
 .yl-box span { display: block; font-size: 11px; font-weight: 700; color: var(--mute); margin-bottom: 2px; }
 .yl-box b { font-size: 16px; font-weight: 900; color: var(--ink); }
+.yl-box.neutral { background: ${isDark ? '#18243E' : '#F4F7FA'}; border-color: ${isDark ? 'var(--line)' : '#CBD5E1'}; }
 .yl-box.warm { background: #FBF6EC; border-color: #D4C89A; }
 .yl-box.warm b { color: var(--brassInk); }
 .rone-chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 11px 14px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
@@ -2882,14 +3052,14 @@ html, body {
 .yld-badge { font-style: normal; font-size: 10.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; white-space: nowrap; }
 .yld-badge.rone { background: #EFF6FF; color: #1E3A8A; border-color: #1E3A8A; }
 .yld-right-panel .rone-chart-card { border: none; padding: 4px 0 0; flex: 1; }
-.yld-left-sub2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+.yld-left-sub2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
 .yld-sub-box { background: var(--tint); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; }
 .yld-sub-box span { font-size: 11px; font-weight: 800; color: var(--ink2); }
 .yld-sub-box b { font-family: var(--font-num); font-size: 16px; font-weight: 900; color: var(--ink); }
 .yld-sub-box small { font-size: 11px; color: var(--mute); font-weight: 600; }
-.yld-bottom-band { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; background: var(--tint); border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: 6px; padding: 11px 16px; }
+.yld-bottom-band { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; background: var(--tint); border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: 6px; padding: 13px 16px; }
 .ybb-col:last-child { border-left: 1px solid var(--line); padding-left: 16px; }
-.ybb-lbl { font-size: 11px; font-weight: 900; color: var(--brassInk); margin-bottom: 3px; }
+.ybb-lbl { font-size: 11px; font-weight: 900; color: var(--ink2); margin-bottom: 3px; }
 .ybb-val { font-size: 14px; font-weight: 900; color: var(--ink); margin-bottom: 2px; }
 .ybb-sub { font-size: 11px; color: var(--body); }
 .yld-brief-box { background: var(--tint); border: 1px solid var(--line); border-left: 4px solid var(--ink); border-radius: 6px; padding: 10px 13px; }
@@ -2922,7 +3092,7 @@ html, body {
 .cp-name { font-size: 21px; font-weight: 900; color: var(--ink); margin: 3px 0 6px; }
 .cp-direct { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; font-weight: 800; color: var(--ink2); }
 .cp-note { font-size: 12px; color: var(--body); margin-top: 6px; }
-.closing-disclaimer { font-size: 11.5px; color: var(--mute); text-align: center; padding-top: 4px; }
+.closing-disclaimer { font-size: 12.5px; color: var(--body); font-weight: 600; text-align: center; padding-top: 4px; }
 
 /* Generic fallback */
 .gen-blocks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

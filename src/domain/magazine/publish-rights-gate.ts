@@ -93,6 +93,12 @@ const INTERNAL_ROOT_KEYS = [
   'raw_source_excerpts',
   'internalReviewNotes',
   'internal_review_notes',
+  'internalMemo',
+  'internal_memo',
+  'privateMemo',
+  'private_memo',
+  'privateReviewMemo',
+  'private_review_memo',
   'contractRef',
   'contract_ref',
   'editorUserId',
@@ -102,18 +108,70 @@ const INTERNAL_ROOT_KEYS = [
   'claimMap',
   'claim_map',
   'onsiteRecordPrivate',
+  'claimIrDebug',
+  'criticReport',
+  'auditTrail',
+  'promptDebug',
+  'promptTrace',
+  'rawInputs',
+  'rawExcerpt',
+  'rawArticleBody',
+  'sourceRawBody',
 ] as const;
 
 const INTERNAL_ITEM_KEYS = [
   'rawSourceExcerpt',
   'rawSourceExcerpts',
+  'rawExcerpt',
+  'rawArticleBody',
+  'sourceRawBody',
   'internalReviewNotes',
+  'internalMemo',
+  'internal_memo',
+  'privateMemo',
+  'private_memo',
+  'privateReviewMemo',
+  'private_review_memo',
   'contractRef',
   'reviewerId',
+  'reviewer_id',
   'rightsDecisions',
   'licenseKind',
   'editorUserId',
+  'claimIrDebug',
+  'criticReport',
+  'auditTrail',
+  'promptTrace',
+  'tokensUsed',
+  'costUsd',
 ] as const;
+
+const DEEP_STRIP_KEY_SET = new Set<string>([
+  ...INTERNAL_ROOT_KEYS,
+  ...INTERNAL_ITEM_KEYS,
+]);
+
+function isDisallowedPublicKey(key: string): boolean {
+  if (key.startsWith('_')) return true;
+  if (DEEP_STRIP_KEY_SET.has(key)) return true;
+  return /^(?:internal|private|reviewer|rawSource|rawArticle|rawExcerpt|rawRights|rawDecision|audit|prompt(?:Debug|Trace)|claimIrDebug)/i.test(
+    key,
+  );
+}
+
+function deepStripInternalKeys(value: unknown, depth = 0): unknown {
+  if (depth > 12) return value;
+  if (Array.isArray(value)) {
+    return value.map((el) => deepStripInternalKeys(el, depth + 1));
+  }
+  if (!isRecord(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (isDisallowedPublicKey(k)) continue;
+    out[k] = deepStripInternalKeys(v, depth + 1);
+  }
+  return out;
+}
 
 const UNVERIFIED_ONSITE_CLAIM_PATTERNS: readonly RegExp[] = [
   /직접\s*(?:만나|방문해|찾아가|다녀와|들어보니|확인한\s*결과)/,
@@ -483,6 +541,38 @@ export function evaluateUnifiedPublishGate(
     }
   }
 
+  // 4.8. R2.2 월간 실측 그래픽 2개(서로 다른 public_db·비플레이스홀더·>=2시점) 발행 게이트
+  const rawMonthlyCharts = Array.isArray(content.monthlyCharts)
+    ? content.monthlyCharts
+    : Array.isArray(content.monthly_charts)
+      ? content.monthly_charts
+      : null;
+  if (cadence === 'monthly' && !input.legacyCompatibilityOnly && rawMonthlyCharts !== null) {
+    const validObserved = rawMonthlyCharts.filter((c) => {
+      if (!isRecord(c)) return false;
+      if (c.isPlaceholder === true) return false;
+      const sourceMode = asStr(c.sourceMode);
+      if (sourceMode && sourceMode !== 'public_db') return false;
+      const hasAuthority = Boolean(asStr(c.authorityLabel) || asStr(c.subtitle));
+      const series = Array.isArray(c.series) ? c.series : [];
+      return hasAuthority && series.length >= 2;
+    });
+    const distinctChartTypes = new Set(
+      validObserved
+        .map((c) => (isRecord(c) ? asStr(c.chartType || c.id || c.title) : ''))
+        .filter(Boolean),
+    );
+    if (rawMonthlyCharts.length !== 2 || validObserved.length !== 2 || distinctChartTypes.size !== 2) {
+      hardBlocks.push(
+        `[CHART_PAIR_INCOMPLETE] 월간호 발행은 서로 다른 실측(public_db·비플레이스홀더) 통계 그래픽 2개가 필수입니다 (유효 실측 ${validObserved.length}/2개).`,
+      );
+      remediationHints.push({
+        fieldPath: 'monthlyCharts',
+        suggestion: '초안 저장은 유지됩니다. 두 개의 실측 지표가 모두 확보될 때까지 발행·발송을 보류하거나 다른 지표를 확인하세요.',
+      });
+    }
+  }
+
   // 5. WP-M4 톤 서명 검증 (V-66, V-67): 간격=2 또는 매물 동봉+긍정 톤일 때 tone.ack 필수
   const toneMeta = isRecord(content.tone)
     ? content.tone
@@ -546,24 +636,16 @@ export function evaluateUnifiedPublishGate(
 }
 
 function stripInternalKeysFromItem(item: unknown): unknown {
-  if (!isRecord(item)) return item;
-  const clone: Record<string, unknown> = { ...item };
-  for (const key of INTERNAL_ITEM_KEYS) {
-    delete clone[key];
-  }
-  return clone;
+  return deepStripInternalKeys(item, 0);
 }
 
 /**
- * M1.4 공개 JSON 화이트리스트 프로젝션 (T13):
+ * M1.4 공개 JSON 화이트리스트 프로젝션 (T13 / R2.2 P05):
  * 공개 행(magazine_issues), 공개 뷰어, 이메일 발송 payload 생성 시
- * 내부 권리 판정·원문 발췌·검수자 ID·내부 근거 맵을 완전히 제거한다.
+ * 내부 권리 판정·원문 발췌·검수자 ID·비공개 메모·_접두 키를 모든 중첩 깊이에서 재귀 제거한다.
  */
 export function projectPublicEditionContent<T extends Record<string, unknown>>(rawContent: T): T {
-  const out: Record<string, unknown> = { ...rawContent };
-  for (const key of INTERNAL_ROOT_KEYS) {
-    delete out[key];
-  }
+  const out = deepStripInternalKeys(rawContent, 0) as Record<string, unknown>;
 
   for (const arrKey of ['unitIssues', 'unit_issues', 'topNews', 'news_pool'] as const) {
     if (Array.isArray(out[arrKey])) {

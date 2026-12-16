@@ -43,11 +43,18 @@ export interface UnifiedSlotFix {
   fixInstruction: string;
 }
 
+export type CriticAxisName = "editorial" | "forensic" | "visual";
+
 export interface Local3CriticResult {
-  editorialScore: number;
-  forensicScore: number;
-  visualScore: number;
-  averageScore: number;
+  completed: boolean;
+  criticStatus: "completed" | "CHECK_INCOMPLETE";
+  readyForApproval: boolean;
+  completedCritics: CriticAxisName[];
+  failedCritics: CriticAxisName[];
+  editorialScore: number | null;
+  forensicScore: number | null;
+  visualScore: number | null;
+  averageScore: number | null;
   verifiedFixes: UnifiedSlotFix[];
   rejectedHallucinatedPins: number;
   tokensUsed: number;
@@ -368,37 +375,59 @@ export async function runLocal3PerspectiveCritic(params: {
     }
   };
 
+  const completedCritics: CriticAxisName[] = [];
+  const failedCritics: CriticAxisName[] = [];
+
   if (edRes.status === "fulfilled") {
+    completedCritics.push("editorial");
     tokensUsed += edRes.value.response.tokens;
     collectFixes(edRes.value.data.slotFixes, "editorial_critic", edFixes);
   } else {
+    failedCritics.push("editorial");
     log.warn("[v9-critic] editorial critic failed", {
       error: edRes.reason instanceof Error ? edRes.reason.message : String(edRes.reason),
     });
   }
   if (foRes.status === "fulfilled") {
+    completedCritics.push("forensic");
     tokensUsed += foRes.value.response.tokens;
     collectFixes(foRes.value.data.slotFixes, "forensic_critic", foFixes);
   } else {
+    failedCritics.push("forensic");
     log.warn("[v9-critic] forensic critic failed", {
       error: foRes.reason instanceof Error ? foRes.reason.message : String(foRes.reason),
     });
   }
   if (viRes.status === "fulfilled") {
+    completedCritics.push("visual");
     tokensUsed += viRes.value.response.tokens;
     collectFixes(viRes.value.data.slotFixes, "visual_critic", viFixes);
   } else {
+    failedCritics.push("visual");
     log.warn("[v9-critic] visual critic failed", {
       error: viRes.reason instanceof Error ? viRes.reason.message : String(viRes.reason),
     });
   }
 
-  const editorialScore = computeCriticScore(edFixes);
-  const forensicScore = computeCriticScore(foFixes);
-  const visualScore = computeCriticScore(viFixes);
-  const averageScore = Number(((editorialScore + forensicScore + visualScore) / 3).toFixed(2));
+  const editorialScore = failedCritics.includes("editorial") ? null : computeCriticScore(edFixes);
+  const forensicScore = failedCritics.includes("forensic") ? null : computeCriticScore(foFixes);
+  const visualScore = failedCritics.includes("visual") ? null : computeCriticScore(viFixes);
+  const allCompleted = failedCritics.length === 0;
+  // 필수 비평기 3종 중 하나라도 실패·타임아웃·스키마 오류면 평균 점수 null (만점 대체 절대 금지).
+  const averageScore =
+    allCompleted &&
+    editorialScore !== null &&
+    forensicScore !== null &&
+    visualScore !== null
+      ? Number(((editorialScore + forensicScore + visualScore) / 3).toFixed(2))
+      : null;
 
   return {
+    completed: allCompleted,
+    criticStatus: allCompleted ? "completed" : "CHECK_INCOMPLETE",
+    readyForApproval: allCompleted,
+    completedCritics,
+    failedCritics,
     editorialScore,
     forensicScore,
     visualScore,

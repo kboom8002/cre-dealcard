@@ -7,7 +7,11 @@ import { Check, Menu, RefreshCw, X } from "lucide-react";
 import { useSeniorHelp } from "@/components/help/SeniorHelpContext";
 import { WorkspaceBottomNav, DEFAULT_WORKSPACE_TABS } from "./WorkspaceBottomNav";
 import { SAVE_STATE_LABELS, formatRelativeKo, type HonestSaveState } from "@/lib/ux/lexicon";
-import { WORKSPACE_IDENTITY, type WorkspaceServiceId } from "@/lib/ux/workspace-identity";
+import {
+  WORKSPACE_IDENTITY,
+  WORKSPACE_IDENTITY_ORDER,
+  type WorkspaceServiceId,
+} from "@/lib/ux/workspace-identity";
 import { useMobileKeyboardSafeZone } from "@/lib/ux/use-mobile-keyboard-safe-zone";
 import {
   FontScaleToggle,
@@ -111,7 +115,7 @@ const MAX_PREVIEW_WIDTH = 600;
 
 export interface WorkspaceShellProps {
   /** Current active workspace category */
-  workspace: "dealcards" | "im" | "magazine" | "inbox" | "common";
+  workspace: "dealcards" | "im" | "magazine" | "inbox" | "trends" | "common";
   /** Header title for column 1 (default: '목록 선택') */
   listTitle?: string;
   /** Header title for column 2 (default: '내용 입력') */
@@ -149,12 +153,16 @@ export interface WorkspaceShellProps {
   editorHeaderActions?: React.ReactNode;
   /** Optional active building ID override */
   selectedBuildingId?: string | null;
+  /** Non-building selection sync key (e.g. trends analysisId+revision) */
+  selectedItemKey?: string | null;
   /** Human-readable label of the selection (announced to screen readers instead of internal IDs) */
   selectedLabel?: string;
   /** Callback when user changes selection */
   onBuildingSelect?: (buildingId: string) => void;
+  /** Callback when user changes non-building item selection */
+  onSelectItem?: (itemId: string) => void;
   /** Count badges on top/bottom nav (e.g. { inbox: 3 } = 처리할 자료 요청 3건) */
-  navBadges?: Partial<Record<"dealcards" | "im" | "magazine" | "inbox", number>>;
+  navBadges?: Partial<Record<"dealcards" | "im" | "magazine" | "inbox" | "trends", number>>;
   /** Mobile editor/preview switch labels (default: 채우기 / 미리보기) */
   mobileTabLabels?: { editor: string; preview: string };
   /** Label prefix for the <1280px preview drawer toggle button (default: "미리보기") */
@@ -174,11 +182,12 @@ export interface WorkspaceShellProps {
 }
 
 export const WS_TOPBAR_LINKS = [
-  { id: "home", label: "🏠 홈", href: "/broker" },
-  { id: "magazine", label: WORKSPACE_IDENTITY.magazine.topbarLabel, href: WORKSPACE_IDENTITY.magazine.href },
-  { id: "dealcards", label: WORKSPACE_IDENTITY.dealcards.topbarLabel, href: WORKSPACE_IDENTITY.dealcards.href },
-  { id: "im", label: WORKSPACE_IDENTITY.im.topbarLabel, href: WORKSPACE_IDENTITY.im.href },
-  { id: "inbox", label: WORKSPACE_IDENTITY.inbox.topbarLabel, href: WORKSPACE_IDENTITY.inbox.href },
+  { id: "home" as const, label: "🏠 홈", href: "/broker" },
+  ...WORKSPACE_IDENTITY_ORDER.map((id) => ({
+    id,
+    label: WORKSPACE_IDENTITY[id].topbarLabel,
+    href: WORKSPACE_IDENTITY[id].href,
+  })),
 ] as const;
 
 /**
@@ -203,6 +212,7 @@ const WORKSPACE_DEFAULT_EDITOR_TITLES: Record<
   dealcards: "딜카드 만들기",
   im: "제안서(IM) 만들기",
   inbox: "고객 응대",
+  trends: "시장 분석",
   common: "내용 입력",
 };
 
@@ -244,8 +254,10 @@ export function WorkspaceShell({
   previewTabSlot,
   editorHeaderActions,
   selectedBuildingId,
+  selectedItemKey,
   selectedLabel,
   onBuildingSelect,
+  onSelectItem,
   navBadges,
   mobileTabLabels = { editor: "입력", preview: "미리보기" },
   previewDrawerLabel = "미리보기",
@@ -505,14 +517,14 @@ export function WorkspaceShell({
     };
   }, [currentFontScale]);
 
-  const routeSyncKey = `${activeBuildingId ?? ""}|${queryMemoId ?? ""}|${rawQueryTab ?? ""}|${
+  const routeSyncKey = `${selectedItemKey ?? activeBuildingId ?? ""}|${queryMemoId ?? ""}|${rawQueryTab ?? ""}|${
     mobileStartOnList ? "1" : "0"
   }|${isEmptyCollection ? "empty" : "has"}`;
 
   const derivedMobileView: "list" | "editor" | "preview" = (() => {
     if (rawQueryTab === "list" && !hasSelectedFromList) return "list";
     if (rawQueryTab === "rentroll-deck") return "preview";
-    if (activeBuildingId || queryMemoId) {
+    if (activeBuildingId || queryMemoId || selectedItemKey) {
       if (mobileStartOnList && !rawQueryTab && !hasSelectedFromList) return "list";
       return queryTab === "preview" ? "preview" : "editor";
     }
@@ -1342,7 +1354,7 @@ export function WorkspaceShell({
         return;
       }
       const matchedItem = target.closest<HTMLElement>(
-        '[data-testid^="dealcard-item-"], [data-testid^="unconverted-memo-item-"], [data-testid^="im-item-"], [data-testid^="inbox-thread-"], [data-testid^="inbox-item-"], [data-testid="inbox-todo-card"], [data-testid^="issue-card-"], [data-testid^="mag-issue-"], [data-testid^="magazine-edition-item-"], [data-testid="workspace-new-dealcard-btn"], [data-testid="im-create-new-btn"], [data-testid="new-issue-btn"], [data-testid="new-newsletter-btn"]'
+        '[data-testid^="dealcard-item-"], [data-testid^="unconverted-memo-item-"], [data-testid^="im-item-"], [data-testid^="inbox-thread-"], [data-testid^="inbox-item-"], [data-testid^="trend-item-"], [data-testid="inbox-todo-card"], [data-testid^="issue-card-"], [data-testid^="mag-issue-"], [data-testid^="magazine-edition-item-"], [data-testid="workspace-new-dealcard-btn"], [data-testid="im-create-new-btn"], [data-testid="new-issue-btn"], [data-testid="new-newsletter-btn"]'
       );
       if (!matchedItem) return;
 
@@ -1386,6 +1398,7 @@ export function WorkspaceShell({
         "im-item-",
         "inbox-thread-",
         "inbox-item-",
+        "trend-item-",
         "issue-card-",
         "mag-issue-",
         "magazine-edition-item-",
@@ -1396,6 +1409,10 @@ export function WorkspaceShell({
           clickedItemId = testId.slice(prefix.length);
           break;
         }
+      }
+      if (testId.startsWith("trend-item-") && clickedItemId) {
+        onSelectItem?.(clickedItemId);
+        return;
       }
 
       const urlEntityId =
@@ -1670,6 +1687,8 @@ export function WorkspaceShell({
         <aside
           data-testid="workspace-col-list"
           data-col-width={isRailCollapsed ? 72 : listColWidth}
+          inert={isPreviewDrawerOpen || undefined}
+          aria-hidden={isPreviewDrawerOpen || undefined}
           className={`shrink-0 border-r border-[#CBD5E1] bg-white flex flex-col ${
             activeResizer ? "" : "transition-colors duration-200"
           } z-20 ${
@@ -1731,6 +1750,7 @@ export function WorkspaceShell({
         {/* ── Column 2: 채우기 ── */}
         <main
           data-testid="workspace-col-editor"
+          inert={isPreviewDrawerOpen || undefined}
           className={`flex-1 flex flex-col min-w-0 lg:min-w-[420px] bg-transparent overflow-hidden ${
             mobileView === "list"
               ? "hidden lg:flex"
@@ -1937,7 +1957,7 @@ export function WorkspaceShell({
           </div>
 
           {/* Primary action mirror when Column 3 is hidden (<1280px desktop, mobile editor) */}
-          {primaryActionSlot && !isCompactEditorLayout && (
+          {primaryActionSlot && !isCompactEditorLayout && !isPreviewDrawerOpen && (
             <div
               data-testid="workspace-primary-action-mirror"
               data-keyboard-open={isMobileKeyboardOpen ? "true" : "false"}

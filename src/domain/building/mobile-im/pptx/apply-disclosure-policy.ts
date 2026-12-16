@@ -394,7 +394,7 @@ export function applyImDisclosurePolicyToDeck(
   // ── 3. Location & Commute ──
   for (const locKey of ['location', 'commute']) {
     const loc = asRecord(dataMap[locKey]);
-    if (!loc) continue;
+    if (!loc || (loc as any)._blindAntiTriangulated) continue;
     if (policy.hideAddressDetail) {
       loc.isBlind = true;
     }
@@ -796,5 +796,514 @@ export function applyImDisclosurePolicyToDeck(
       deny,
       key,
     );
+  }
+
+  // ── 11. Blind Mode Anti-Triangulation Bracketization ──
+  const isBlindMode = Boolean(
+    (rawPolicy as Record<string, unknown> | null | undefined)?.isBlind ||
+      (rawPolicy as Record<string, unknown> | null | undefined)?.hideBuildingName ||
+      docBody?.is_blind ||
+      docBody?.blind,
+  );
+  if (isBlindMode) {
+    applyBlindAntiTriangulation(dataMap, docBody, building);
+  }
+}
+
+function bracketSqmRange(sqm: number, step = 10): string {
+  const lo = Math.max(step, Math.floor((sqm - step) / step) * step);
+  const hi = Math.max(lo + step, Math.ceil((sqm + 7) / step) * step);
+  return `${lo.toLocaleString('ko-KR')}~${hi.toLocaleString('ko-KR')}㎡`;
+}
+
+function bracketPyeongLabel(sqm: number): string {
+  const py = sqm * 0.3025;
+  if (py < 150) {
+    const band = Math.floor(py / 10) * 10;
+    return `약 ${band}평대`;
+  }
+  const lo = Math.floor(py / 10) * 10;
+  return `약 ${lo}~${lo + 10}평`;
+}
+
+function roundToNearestFive(n: number): number {
+  return Math.max(5, Math.round(n / 5) * 5);
+}
+
+function formatOutwardUnitRangePerPy(askManwon: number, minPy: number, maxPy: number): string {
+  if (!Number.isFinite(askManwon) || askManwon <= 0 || !Number.isFinite(minPy) || !Number.isFinite(maxPy) || minPy <= 0 || maxPy < minPy) {
+    return '-';
+  }
+  const rawLo = askManwon / maxPy;
+  const rawHi = askManwon / minPy;
+  if (rawLo >= 10_000) {
+    const lo = Math.floor((rawLo / 10_000) * 10) / 10;
+    const hi = Math.ceil((rawHi / 10_000) * 10) / 10;
+    return `약 ${lo.toFixed(1)}~${Math.max(lo, hi).toFixed(1)}억 원/평`;
+  }
+  const lo = Math.max(100, Math.floor(rawLo / 100) * 100);
+  const hi = Math.max(lo + 100, Math.ceil(rawHi / 100) * 100);
+  return `약 ${lo.toLocaleString('ko-KR')}~${hi.toLocaleString('ko-KR')}만 원/평`;
+}
+
+function bracketSqmBounds(sqm: number, step = 10): { lo: number; hi: number } {
+  const lo = Math.max(step, Math.floor((sqm - step) / step) * step);
+  const hi = Math.max(lo + step, Math.ceil((sqm + 7) / step) * step);
+  return { lo, hi };
+}
+
+function bracketPyeongBounds(sqm: number): { label: string; minPy: number; maxPy: number } {
+  const py = sqm * 0.3025;
+  if (py < 150) {
+    const band = Math.floor(py / 10) * 10;
+    const { lo: sqLo, hi: sqHi } = bracketSqmBounds(sqm);
+    return { label: `약 ${band}평대`, minPy: sqLo * 0.3025, maxPy: sqHi * 0.3025 };
+  }
+  const lo = Math.floor(py / 10) * 10;
+  return { label: `약 ${lo}~${lo + 10}평`, minPy: lo, maxPy: lo + 10 };
+}
+
+function extractFirstNumber(raw: string): number {
+  const m = String(raw || '').replace(/,/g, '').match(/(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) : 0;
+}
+
+function applyBlindAntiTriangulation(
+  dataMap: Record<string, unknown>,
+  docBody?: UnknownRecord | null,
+  building?: UnknownRecord | null,
+): void {
+  const blindSqmFromRows = (rows: unknown[]): { landSqm: number; gfaSqm: number } => {
+    let landSqm = 0;
+    let gfaSqm = 0;
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length < 2) continue;
+      const k = String(r[0] ?? '');
+      const v = String(r[1] ?? '');
+      if (v.includes('NDA 후') || v.includes('~')) continue;
+      if (k.includes('대지') && !landSqm) landSqm = extractFirstNumber(v);
+      if (k.includes('연면적') && !gfaSqm) gfaSqm = extractFirstNumber(v);
+    }
+    return { landSqm, gfaSqm };
+  };
+  const ssotMeta = asRecord(docBody?.ssot_summary) ?? {};
+  const bldgMeta = asRecord(building) ?? {};
+  const ssotLandSqm = Number(ssotMeta.land_area_sqm ?? ssotMeta.plat_area_sqm ?? bldgMeta.land_area_sqm ?? 0) || 0;
+  const ssotGfaSqm = Number(ssotMeta.total_gross_area_sqm ?? bldgMeta.total_area_sqm ?? 0) || 0;
+  const ssotBcr = Number(ssotMeta.bcr_pct ?? bldgMeta.bcr_pct ?? 0) || 0;
+  const ssotFar = Number(ssotMeta.far_pct ?? bldgMeta.far_pct ?? 0) || 0;
+
+  // 1) Cover
+  const cov = asRecord(dataMap['cover']);
+  if (cov && !(cov as any)._blindAntiTriangulated) {
+    if (typeof cov.title === 'string') {
+      cov.title = cov.title.replace(/근생\s*빌딩/g, '근린생활시설');
+    }
+    if (Array.isArray(cov.coverSummaryItems)) {
+      cov.coverSummaryItems = cov.coverSummaryItems.map((it) => {
+        const rec = asRecord(it);
+        if (!rec) return it;
+        const lbl = String(rec.label || '');
+        if (/대지|연면적/.test(lbl)) {
+          const nums = String(rec.value || '').replace(/,/g, '').match(/\d+(?:\.\d+)?/g) ?? [];
+          if (nums.length >= 2) {
+            return {
+              ...rec,
+              value: `${bracketPyeongLabel(Number(nums[0]))} / ${bracketPyeongLabel(Number(nums[1]))}`,
+            };
+          }
+        }
+        return rec;
+      });
+    }
+    (cov as any)._blindAntiTriangulated = true;
+  }
+
+  // 2) Building (Slide 03)
+  const bldg = asRecord(dataMap['building']);
+  const leftForInit = asRecord(bldg?.left);
+  const initExtracted = blindSqmFromRows(Array.isArray(leftForInit?.rows) ? (leftForInit.rows as KvRow[]) : []);
+  const knownLandSqm = ssotLandSqm || initExtracted.landSqm;
+  const knownGfaSqm = ssotGfaSqm || initExtracted.gfaSqm;
+  let knownBcrApprox = ssotBcr > 0 ? roundToNearestFive(ssotBcr) : 0;
+  let knownFarApprox = ssotFar > 0 ? Math.round(ssotFar / 10) * 10 : 0;
+  if (bldg) {
+    const left = asRecord(bldg.left);
+    const rows = Array.isArray(left?.rows) ? (left.rows as KvRow[]) : [];
+    if (left && rows.length > 0) {
+      left.sub = '※ 블라인드 구간 표기 · 정밀 공부 제원은 NDA 체결 후 제공';
+      left.rows = rows.map(([k, v]) => {
+        const key = String(k ?? '');
+        const val = String(v ?? '');
+        if (val.includes('~') || val.includes('평대')) {
+          return [k, val.replace(/\s*·\s*NDA 후 공개/g, '').trim()];
+        }
+        if (/대지면적/.test(key)) {
+          const sqm = knownLandSqm || extractFirstNumber(val);
+          return sqm > 0 ? [key, `${bracketPyeongLabel(sqm)} (${bracketSqmRange(sqm)})`] : [key, val];
+        }
+        if (/연면적/.test(key)) {
+          const sqm = knownGfaSqm || extractFirstNumber(val);
+          return sqm > 0 ? [key, `${bracketPyeongLabel(sqm)} (${bracketSqmRange(sqm)})`] : [key, val];
+        }
+        if (/건폐율.*용적률/.test(key)) {
+          const nums = val.replace(/,/g, '').match(/\d+(?:\.\d+)?/g) ?? [];
+          if (nums.length >= 2) {
+            const bcrApprox = roundToNearestFive(Number(nums[0]));
+            const farApprox = Math.round(Number(nums[1]) / 10) * 10;
+            knownBcrApprox = bcrApprox;
+            knownFarApprox = farApprox;
+            return [key, `약 ${bcrApprox}% / 약 ${farApprox}%`];
+          }
+          return [key, val];
+        }
+        if (/사용승인/.test(key)) {
+          const yrMatch = val.match(/(\d{4})/);
+          const yr = yrMatch ? Number(yrMatch[1]) : 0;
+          const age = yr > 1900 ? Math.max(0, 2026 - yr) : 0;
+          return yr > 0
+            ? [key, `${yr}년${age > 0 ? ` (건축 후 약 ${age}년)` : ''}`]
+            : [key, val];
+        }
+        if (/주차/.test(key)) {
+          const pMatch = val.match(/(\d+)\s*대/);
+          const park = pMatch ? Number(pMatch[1]) : 0;
+          const approx = park > 0 ? (park <= 10 ? 10 : Math.ceil(park / 5) * 5) : 0;
+          return approx > 0
+            ? [key, `${approx}대 내외 / 승강기 보유`]
+            : [key, '주차·승강기 보유'];
+        }
+        return [key, val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim() || val];
+      });
+    }
+    const p2 = asRecord(bldg.priceTable2);
+    const p1 = asRecord(bldg.priceTable);
+    const askMan = p1 ? extractFirstNumber(String(p1.value || '')) * 10_000 : 0;
+    if (p2 && askMan > 0 && knownLandSqm > 0) {
+      const landB = bracketPyeongBounds(knownLandSqm);
+      const landUnitDisp = formatOutwardUnitRangePerPy(askMan, landB.minPy, landB.maxPy);
+      if (knownGfaSqm > 0) {
+        const gfaB = bracketPyeongBounds(knownGfaSqm);
+        const gfaUnitDisp = formatOutwardUnitRangePerPy(askMan, gfaB.minPy, gfaB.maxPy);
+        p2.value = `토지 ${landUnitDisp} · 연면적 ${gfaUnitDisp} (개략)`;
+      } else {
+        p2.value = `${landUnitDisp} (개략)`;
+      }
+    }
+    (bldg as any)._blindAntiTriangulated = true;
+  }
+
+  // 3) Summary (Slide 02)
+  const rawLeaseArr = Array.isArray(docBody?.floor_leases)
+    ? docBody.floor_leases
+    : Array.isArray(docBody?.rent_roll)
+      ? docBody.rent_roll
+      : [];
+  const leasedCountBlind = rawLeaseArr.filter((item: any) => {
+    if (!item || typeof item !== 'object') return false;
+    if (item.is_vacant === true) return false;
+    const st = String(item.lease_state ?? item.tenant_name ?? '').trim();
+    return !/^(?:공실|비임대|기계실|주차장|공용부)$/.test(st);
+  }).length;
+  const sum = asRecord(dataMap['summary']);
+  if (sum) {
+    if (Array.isArray(sum.metrics)) {
+      sum.metrics = sum.metrics.map((m) => {
+        const rec = asRecord(m);
+        if (!rec) return m;
+        const lbl = String(rec.label || '');
+        const curVal = String(rec.value || '');
+        const curSub = String(rec.sub || '');
+        if (curVal.includes('~') || curVal.includes('평대')) {
+          return {
+            ...rec,
+            ...(curSub.includes('NDA 후') ? { sub: curSub.replace(/\s*·\s*NDA 후 공개/g, '').trim() } : {}),
+          };
+        }
+        if (/대지면적/.test(lbl)) {
+          const rawSqm = curVal.includes('㎡')
+            ? extractFirstNumber(curVal)
+            : curVal.includes('평')
+              ? extractFirstNumber(curVal) / 0.3025
+              : 0;
+          const sqm = knownLandSqm || rawSqm;
+          if (sqm > 0) {
+            return { ...rec, value: bracketPyeongLabel(sqm), sub: bracketSqmRange(sqm) };
+          }
+        }
+        if (/연면적/.test(lbl)) {
+          const rawSqm = curVal.includes('㎡')
+            ? extractFirstNumber(curVal)
+            : curVal.includes('평')
+              ? extractFirstNumber(curVal) / 0.3025
+              : 0;
+          const sqm = knownGfaSqm || rawSqm;
+          if (sqm > 0) {
+            return { ...rec, value: bracketPyeongLabel(sqm), sub: bracketSqmRange(sqm) };
+          }
+        }
+        if (/토지\s*평당/.test(lbl)) {
+          const askM = Array.isArray(sum.metrics)
+            ? (sum.metrics as UnknownRecord[]).find((x) => /매매|희망가/.test(String(x?.label || '')))
+            : null;
+          const askMan = askM ? extractFirstNumber(String(askM.value || '')) * 10_000 : 0;
+          if (askMan > 0 && knownLandSqm > 0) {
+            const landB = bracketPyeongBounds(knownLandSqm);
+            return { ...rec, value: formatOutwardUnitRangePerPy(askMan, landB.minPy, landB.maxPy), sub: '개략 단가 구간' };
+          }
+        }
+        return rec;
+      });
+    }
+    const scrubExactAreasInText = (txt: string): string => {
+      let out = txt;
+      if (knownLandSqm > 0) {
+        const lSqmRe = new RegExp(`(?:약\\s*)?${Math.round(knownLandSqm)}\\s*㎡`, 'g');
+        const lPyStr = (knownLandSqm * 0.3025).toFixed(1).replace('.', '\\.');
+        const lPyRe = new RegExp(`(?:약\\s*)?${lPyStr}\\s*평`, 'g');
+        const lCombined = `${bracketPyeongLabel(knownLandSqm)} (${bracketSqmRange(knownLandSqm)})`;
+        out = out
+          .replace(lSqmRe, lCombined)
+          .replace(lPyRe, bracketPyeongLabel(knownLandSqm));
+      }
+      if (knownGfaSqm > 0) {
+        const gSqmRe = new RegExp(`(?:약\\s*)?${Math.round(knownGfaSqm)}\\s*㎡`, 'g');
+        const gPyStr = (knownGfaSqm * 0.3025).toFixed(1).replace('.', '\\.');
+        const gPyRe = new RegExp(`(?:약\\s*)?${gPyStr}\\s*평`, 'g');
+        const gCombined = `${bracketPyeongLabel(knownGfaSqm)} (${bracketSqmRange(knownGfaSqm)})`;
+        out = out
+          .replace(gSqmRe, gCombined)
+          .replace(gPyRe, bracketPyeongLabel(knownGfaSqm));
+      }
+      return out.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '');
+    };
+    if (typeof sum.leadSentence === 'string') {
+      sum.leadSentence = scrubExactAreasInText(sum.leadSentence);
+    }
+    if (Array.isArray(sum.keyPoints)) {
+      const tenantScopeText =
+        leasedCountBlind > 0 && leasedCountBlind < 3
+          ? `${leasedCountBlind}개 호실이 임차 중인 임대수익형 자산으로, 임차인별 임대차 세부 내역 및 정밀 공부는 NDA 체결 후 제공합니다.`
+          : '다수 임차인 기반 임대수익형 자산으로, 정밀 공부·건축 제원·임대차 세부 내역은 NDA 체결 후 제공합니다.';
+      sum.keyPoints = sum.keyPoints.map((pt) => {
+        const s = String(pt ?? '');
+        if (/^건축\s*규모\s*[—·:-]/.test(s)) {
+          return `임대 운용 · NDA 안내 — ${tenantScopeText}`;
+        }
+        return scrubExactAreasInText(s);
+      });
+    }
+    (sum as any)._blindAntiTriangulated = true;
+  }
+
+  // 4) Location (Slide 04)
+  for (const locKey of ['location', 'commute']) {
+    const loc = asRecord(dataMap[locKey]);
+    if (!loc || (loc as any)._blindAntiTriangulated) continue;
+    const locLeft = asRecord(loc.left);
+    if (locLeft) {
+      locLeft.source = '※ 비식별 위치 개념도 · 실제 위치·정밀 자료는 NDA 체결 후 제공';
+    }
+    const locRight = asRecord(loc.right);
+    if (locRight) {
+      if (Array.isArray(locRight.rows)) {
+        locRight.rows = (locRight.rows as KvRow[]).map(([k, v]) => {
+          const key = String(k ?? '');
+          const val = String(v ?? '');
+          if (/배후|상권/.test(key)) {
+            const hhMatch = val.replace(/,/g, '').match(/아파트\s*(\d+)\s*세대/);
+            const totMatch = val.match(/총\s*(\d+)\s*곳/);
+            const hh = hhMatch ? Number(hhMatch[1]) : 0;
+            const tot = totMatch ? Number(totMatch[1]) : 0;
+            const parts: string[] = [];
+            if (hh > 0) {
+              const hhFloor = Math.max(500, Math.floor(hh / 500) * 500);
+              parts.push(`반경 1km 아파트 ${hhFloor.toLocaleString('ko-KR')}세대 이상`);
+            }
+            if (tot > 0) {
+              const totBand = Math.max(10, Math.floor(tot / 10) * 10);
+              parts.push(`반경 500m 상가 약 ${totBand}곳 내외`);
+            }
+            return [key, parts.length > 0 ? parts.join(' · ') : '배후 상권 세부 현황은 NDA 후 제공'];
+          }
+          if (/주요시설|랜드마크/.test(key)) {
+            const cleanName = val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').replace(/\s*도보\s*\d+분.*$/, '').trim() || '인근 주요 의료시설';
+            return [key, `${cleanName} 인접`];
+          }
+          return [key, val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim() || val];
+        });
+      }
+      if (Array.isArray(locRight.locationGrades)) {
+        locRight.locationGrades = (locRight.locationGrades as UnknownRecord[]).map((g) => {
+          if (!g || typeof g !== 'object') return g;
+          if (g.key === 'commercial') {
+            const b = String(g.basis || '');
+            const totMatch = b.match(/상가\s*(\d+)\s*곳/);
+            const hhMatch = b.replace(/,/g, '').match(/(\d+)\s*세대/);
+            const parts: string[] = [];
+            if (totMatch && Number(totMatch[1]) > 0) {
+              const totBand = Math.max(10, Math.floor(Number(totMatch[1]) / 10) * 10);
+              parts.push(`주변 상가 ${totBand}곳 내외`);
+            }
+            if (hhMatch && Number(hhMatch[1]) > 0) {
+              const hhFloor = Math.max(500, Math.floor(Number(hhMatch[1]) / 500) * 500);
+              parts.push(`${hhFloor.toLocaleString('ko-KR')}세대 이상`);
+            }
+            return { ...g, basis: parts.length > 0 ? parts.join(' · ') : '상권 현황 비공개' };
+          }
+          const basisClean = String(g.basis || '').replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim();
+          return basisClean && basisClean !== g.basis ? { ...g, basis: basisClean } : g;
+        });
+      }
+    }
+    (loc as any)._blindAntiTriangulated = true;
+  }
+
+  // 5) Land (Slide 05)
+  const land = asRecord(dataMap['land']);
+  if (land) {
+    if (Array.isArray(land.overviewRows)) {
+      land.overviewRows = (land.overviewRows as KvRow[]).map(([k, v]) => {
+        const key = String(k ?? '');
+        const val = String(v ?? '');
+        if (val.includes('~') || val.includes('평대')) return [k, v];
+        if (/면적/.test(key)) {
+          const sqm = knownLandSqm || extractFirstNumber(val);
+          return sqm > 0 ? [key, `${bracketSqmRange(sqm)} 구간 (${bracketPyeongLabel(sqm)} · 비식별)`] : [key, val];
+        }
+        return [k, v];
+      });
+    }
+    const fallbackBcr = Number(land.buildingCoverageRatio ?? 0);
+    const fallbackFar = Number(land.floorAreaRatio ?? 0);
+    const bcrFinal = knownBcrApprox > 0 ? knownBcrApprox : (fallbackBcr > 0 ? roundToNearestFive(fallbackBcr) : 0);
+    const farFinal = knownFarApprox > 0 ? knownFarApprox : (fallbackFar > 0 ? Math.round(fallbackFar / 10) * 10 : 0);
+    land.blindDensityLabel = bcrFinal > 0 && farFinal > 0
+      ? `약 ${bcrFinal}% / 약 ${farFinal}% (개략 구간 · 세부 공부 NDA 후 공개)`
+      : '개략 비식별 처리 (세부 공부 NDA 후 공개)';
+    if (land.brokerRegulationText) {
+      const curSrc = String(land.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부').trim();
+      if (!curSrc.includes('중개인 제공 항목 제외')) {
+        land.source = `${curSrc} (중개인 제공 항목 제외)`;
+      }
+    }
+    (land as any)._blindAntiTriangulated = true;
+  }
+
+  // 6) Rent Roll (Slide 06+)
+  for (const key of Object.keys(dataMap)) {
+    if (key !== 'rentRoll' && !key.startsWith('rentRoll_') && key !== 'expectedRentRoll') continue;
+    const sec = asRecord(dataMap[key]);
+    if (!sec || (sec as any)._blindAntiTriangulated) continue;
+    sec.isBlindAreaRounded = true;
+    const round10 = (v: unknown): string => {
+      const n = Number(String(v ?? '').replace(/,/g, '').replace(/[^0-9.]/g, ''));
+      if (!Number.isFinite(n) || n <= 0) return String(v ?? '-');
+      return `약 ${(Math.round(n / 10) * 10).toLocaleString('en-US')}`;
+    };
+    const firstTbl = Array.isArray(sec.tables) ? asRecord(sec.tables[0]) : null;
+    const hdrList: string[] = Array.isArray(sec.tableHead)
+      ? sec.tableHead.map((h) => String(h ?? ''))
+      : Array.isArray(firstTbl?.headers)
+        ? firstTbl.headers.map((h) => String(h ?? ''))
+        : [];
+    const areaColIndices = hdrList.length > 0
+      ? hdrList
+          .map((h, idx) => (/면적|㎡/.test(h) ? idx : -1))
+          .filter((idx) => idx >= 0)
+      : [3];
+    const effectiveAreaCols = areaColIndices.length > 0 ? areaColIndices : [3];
+    const primaryAreaIdx = effectiveAreaCols[0] ?? 3;
+    const depColIdx = hdrList.findIndex((h) => /보증금/.test(h));
+    const rentColIdx = hdrList.findIndex((h) => /월임대료|월세/.test(h));
+    const sourceRowsForSum = Array.isArray(sec.tableRows)
+      ? (sec.tableRows as unknown[]).filter((r): r is unknown[] => Array.isArray(r) && !/^(?:합계|총계|소계|Total|Summary)/.test(String(r[0] ?? '').trim()))
+      : [];
+    const dataRowCount = sourceRowsForSum.length;
+    const maskIndividualUnitsDeeply = dataRowCount > 0 && dataRowCount <= 2;
+    const rawTotalArea = knownGfaSqm > 0
+      ? knownGfaSqm
+      : sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[primaryAreaIdx] ?? '')), 0);
+    if (rawTotalArea > 0) {
+      sec.blindTotalAreaLabel = bracketSqmRange(rawTotalArea).replace(/㎡$/, '');
+    }
+    if (depColIdx >= 0) {
+      const sumDep = sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[depColIdx] ?? '')), 0);
+      if (sumDep > 0) sec.blindTotalDepositLabel = Math.round(sumDep).toLocaleString('en-US');
+    }
+    if (rentColIdx >= 0) {
+      const sumRent = sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[rentColIdx] ?? '')), 0);
+      if (sumRent > 0) sec.blindTotalRentLabel = Math.round(sumRent).toLocaleString('en-US');
+    }
+    const maskRowBlind = (r: unknown, rIdx: number): unknown => {
+      if (!Array.isArray(r) || r.length < 4) return r;
+      const copy = [...r];
+      const head = String(copy[0] ?? '').trim();
+      if (/^(?:합계|총계|소계|Total|Summary)/.test(head)) return copy;
+      if (maskIndividualUnitsDeeply) {
+        copy[0] = `임차 호실 ${rIdx + 1}`;
+        copy[1] = '상호 비공개';
+        if (copy.length >= 3 && String(copy[2] ?? '').trim() !== '-') {
+          copy[2] = '업종 비공개';
+        }
+        for (const colIdx of effectiveAreaCols) {
+          if (colIdx < copy.length) copy[colIdx] = '비공개';
+        }
+        if (depColIdx >= 0 && depColIdx < copy.length) copy[depColIdx] = '비공개';
+        if (rentColIdx >= 0 && rentColIdx < copy.length) copy[rentColIdx] = '비공개';
+      } else {
+        for (const colIdx of effectiveAreaCols) {
+          if (colIdx < copy.length && extractFirstNumber(String(copy[colIdx])) > 0) {
+            copy[colIdx] = round10(copy[colIdx]);
+          }
+        }
+      }
+      return copy;
+    };
+    if (Array.isArray(sec.tableRows)) {
+      sec.tableRows = sec.tableRows.map((r, idx) => maskRowBlind(r, idx));
+    }
+    if (Array.isArray(sec.tables)) {
+      sec.tables = sec.tables.map((t) => {
+        const rec = asRecord(t);
+        if (!rec || !Array.isArray(rec.rows)) return t;
+        return { ...rec, rows: rec.rows.map((r: unknown, idx: number) => maskRowBlind(r, idx)) };
+      });
+    }
+    const blindAreaNote = maskIndividualUnitsDeeply
+      ? '※ 블라인드 단계에서는 재식별 방지를 위해 호실별 층·업종·면적·임대료 세부 내역을 비공개 처리하고 합계(총보증금·총월세·연면적 구간)만 공개합니다.'
+      : '※ 블라인드 단계에서는 재식별 방지를 위해 면적을 10㎡ 단위로 반올림 표기하며, 정밀 면적은 NDA 후 제공합니다.';
+    sec.rentrollFactsNote = blindAreaNote;
+    (sec as any)._blindAntiTriangulated = true;
+  }
+
+  // 7) Yield (Slide 07)
+  const yld = asRecord(dataMap['yieldFormula']);
+  if (yld && !(yld as any)._blindAntiTriangulated) {
+    yld.isBlind = true;
+    const askWon = Number(yld.askingPrice ?? 0);
+    const askManwon = askWon > 0 ? askWon / 10_000 : 0;
+    const lSqm = knownLandSqm || Number(yld.landAreaSqm ?? 0);
+    const gSqm = knownGfaSqm || Number(yld.gfaSqm ?? yld.grossFloorAreaSqm ?? 0);
+    if (askManwon > 0 && lSqm > 0) {
+      const landB = bracketPyeongBounds(lSqm);
+      yld.blindLandUnitLabel = formatOutwardUnitRangePerPy(askManwon, landB.minPy, landB.maxPy);
+    }
+    if (askManwon > 0 && gSqm > 0) {
+      const gfaB = bracketPyeongBounds(gSqm);
+      yld.blindGfaUnitLabel = `${formatOutwardUnitRangePerPy(askManwon, gfaB.minPy, gfaB.maxPy)} (개략)`;
+      yld.blindGfaSubLabel = `연면적 ${gfaB.label} 기준`;
+    }
+    (yld as any)._blindAntiTriangulated = true;
+  }
+
+  // 8) Closing (Slide 09)
+  const closing = asRecord(dataMap['closing']);
+  if (closing && !(closing as any)._blindAntiTriangulated) {
+    const bc = asRecord(closing.brokerContact);
+    if (bc) {
+      bc.ndaDeskGuide = 'NDA 접수: 담당 중개사에게 자료번호 기준 회신';
+    }
+    (closing as any)._blindAntiTriangulated = true;
   }
 }

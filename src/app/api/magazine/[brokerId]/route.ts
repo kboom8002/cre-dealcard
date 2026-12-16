@@ -536,12 +536,13 @@ export async function POST(request: NextRequest, { params }: RouteCtx) {
       );
     }
 
-    const toSave: Record<string, unknown> = {
+    const toSaveRaw: Record<string, unknown> = {
       ...(parsedContent.data as unknown as Record<string, unknown>),
       brokerId: slug,
       issueDate,
       ...(correctionReason ? { correctionReason, correctedAt: nowIso } : {}),
     };
+    const toSave = projectPublicEditionContent(toSaveRaw);
     const { error: upErr } = await supabase
       .from('magazine_issues')
       .upsert({ broker_id: slug, issue_date: issueDate, content: toSave }, { onConflict: 'broker_id,issue_date' });

@@ -3,7 +3,11 @@ import { requireBrokerContext, assertOwnsRow, jsonError, notFoundResponse } from
 import { createServiceClient } from "@/lib/supabase/service";
 import { parseIssueDate, toKstDate, todayKst } from "@/lib/magazine/kst";
 import { checkRateLimit } from "@/lib/rate-limiter";
-import { distributeMagazine, type DistributeMagazineEditionInput } from "@/domain/magazine/distribute-magazine";
+import {
+  distributeMagazine,
+  verifyPostApprovalMonthlyCharts,
+  type DistributeMagazineEditionInput,
+} from "@/domain/magazine/distribute-magazine";
 import { computeNextKst0830Iso, enqueueMagazineDispatch } from "@/domain/magazine/distribute-queue";
 import { DISPATCH_LEDGER_TABLE, isMissingLedgerColumn } from "@/domain/magazine/send-gate";
 import { assertPublishable } from "@/lib/legal/publish-gate";
@@ -72,6 +76,10 @@ export async function POST(req: NextRequest) {
         : typeof body.expectedApprovalPlanKey === "string" && body.expectedApprovalPlanKey.trim()
           ? body.expectedApprovalPlanKey.trim()
           : undefined;
+    const approvalBindingDigest =
+      typeof body.approvalBindingDigest === "string" && body.approvalBindingDigest.trim()
+        ? body.approvalBindingDigest.trim()
+        : undefined;
     const expectedUpdatedAt =
       typeof body.expectedUpdatedAt === "string" && body.expectedUpdatedAt.trim()
         ? body.expectedUpdatedAt.trim()
@@ -216,13 +224,14 @@ export async function POST(req: NextRequest) {
       let row = await assertOwnsRow<{
         id: string;
         status: string;
+        edition_type?: string | null;
         title?: string | null;
         issue_date?: string | null;
         published_at?: string | null;
         updated_at?: string | null;
         content?: Record<string, unknown> | null;
       }>(supabase, "magazine_editions", editionId, ctx, {
-        select: "id, status, title, issue_date, published_at, updated_at, content",
+        select: "id, status, edition_type, title, issue_date, published_at, updated_at, content",
       });
       if (!row) {
         row = await assertOwnsRow<{
@@ -245,6 +254,29 @@ export async function POST(req: NextRequest) {
         row.content && typeof row.content === "object" && !Array.isArray(row.content)
           ? (row.content as Record<string, unknown>)
           : null;
+      const monthlyGuard = verifyPostApprovalMonthlyCharts(
+        rowContent,
+        typeof row.edition_type === "string"
+          ? row.edition_type
+          : typeof body.editionType === "string"
+            ? body.editionType
+            : null,
+      );
+      if (!monthlyGuard.ok) {
+        return jsonError(monthlyGuard.reason, monthlyGuard.message, 409);
+      }
+      if (
+        approvalBindingDigest &&
+        typeof rowContent?.approvalBindingDigest === "string" &&
+        rowContent.approvalBindingDigest.trim() &&
+        rowContent.approvalBindingDigest.trim() !== approvalBindingDigest
+      ) {
+        return jsonError(
+          "APPROVAL_PLAN_STALE",
+          "승인 결합 지문이 최신 원고·대상과 달라 발송을 중단했습니다.",
+          409,
+        );
+      }
       if (expectedUpdatedAt && editionUpdatedAt && editionUpdatedAt !== expectedUpdatedAt) {
         return jsonError(
           "EDITION_REVISION_CONFLICT",
@@ -333,6 +365,7 @@ export async function POST(req: NextRequest) {
       date: issueDate,
       target,
       ...(approvalPlanKey ? { approvalPlanKey } : {}),
+      ...(approvalBindingDigest ? { approvalBindingDigest } : {}),
       ...(expectedUpdatedAt || editionUpdatedAt
         ? { expectedEditionUpdatedAt: expectedUpdatedAt ?? editionUpdatedAt }
         : {}),

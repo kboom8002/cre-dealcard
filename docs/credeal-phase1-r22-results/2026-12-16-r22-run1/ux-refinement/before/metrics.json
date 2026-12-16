@@ -1,0 +1,428 @@
+{
+  "stage": "before",
+  "capturedAt": "2026-12-16T03:01:46.575Z",
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "captures": [
+    {
+      "name": "home-1920x1080-15px",
+      "route": "/broker",
+      "viewport": "1920x1080",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 19
+      }
+    },
+    {
+      "name": "home-1440x900-15px",
+      "route": "/broker",
+      "viewport": "1440x900",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 19
+      }
+    },
+    {
+      "name": "home-1280x720-21px",
+      "route": "/broker",
+      "viewport": "1280x720",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 14
+      }
+    },
+    {
+      "name": "home-390x844-15px",
+      "route": "/broker",
+      "viewport": "390x844",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 17
+      }
+    },
+    {
+      "name": "home-390x844-21px",
+      "route": "/broker",
+      "viewport": "390x844",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 15
+      }
+    },
+    {
+      "name": "home-360x800-21px",
+      "route": "/broker",
+      "viewport": "360x800",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 15
+      }
+    },
+    {
+      "name": "trends-1920x1080-15px",
+      "route": "/broker/w/trends",
+      "viewport": "1920x1080",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 5,
+        "smallTargets": [
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "전체",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "거래·가격",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "금리",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "임대·공급",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "지역 이슈",
+            "h": 38
+          }
+        ],
+        "visibleInteractiveCount": 51
+      }
+    },
+    {
+      "name": "trends-1440x900-15px",
+      "route": "/broker/w/trends",
+      "viewport": "1440x900",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 5,
+        "smallTargets": [
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "전체",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "거래·가격",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "금리",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "임대·공급",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "지역 이슈",
+            "h": 38
+          }
+        ],
+        "visibleInteractiveCount": 49
+      }
+    },
+    {
+      "name": "trends-1366x768-17px",
+      "route": "/broker/w/trends",
+      "viewport": "1366x768",
+      "fontScale": "normal",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 5,
+        "smallTargets": [
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "전체",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "거래·가격",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "금리",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "임대·공급",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "지역 이슈",
+            "h": 38
+          }
+        ],
+        "visibleInteractiveCount": 43
+      }
+    },
+    {
+      "name": "trends-1280x720-21px",
+      "route": "/broker/w/trends",
+      "viewport": "1280x720",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 21
+      }
+    },
+    {
+      "name": "trends-390x844-15px",
+      "route": "/broker/w/trends",
+      "viewport": "390x844",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 5,
+        "smallTargets": [
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "전체",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "거래·가격",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "금리",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "임대·공급",
+            "h": 38
+          },
+          {
+            "tag": "BUTTON",
+            "testId": "",
+            "text": "지역 이슈",
+            "h": 38
+          }
+        ],
+        "visibleInteractiveCount": 28
+      }
+    },
+    {
+      "name": "trends-390x844-21px",
+      "route": "/broker/w/trends",
+      "viewport": "390x844",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 23
+      }
+    },
+    {
+      "name": "trends-360x800-21px",
+      "route": "/broker/w/trends",
+      "viewport": "360x800",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 23
+      }
+    },
+    {
+      "name": "newsletter-1440x900-15px",
+      "route": "/broker/w/newsletter",
+      "viewport": "1440x900",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 30
+      }
+    },
+    {
+      "name": "newsletter-390x844-21px",
+      "route": "/broker/w/newsletter",
+      "viewport": "390x844",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 15
+      }
+    },
+    {
+      "name": "dealcards-1440x900-15px",
+      "route": "/broker/w/dealcards",
+      "viewport": "1440x900",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 21
+      }
+    },
+    {
+      "name": "dealcards-390x844-21px",
+      "route": "/broker/w/dealcards",
+      "viewport": "390x844",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 8
+      }
+    },
+    {
+      "name": "im-1440x900-15px",
+      "route": "/broker/w/im",
+      "viewport": "1440x900",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 46
+      }
+    },
+    {
+      "name": "im-390x844-21px",
+      "route": "/broker/w/im",
+      "viewport": "390x844",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 13
+      }
+    },
+    {
+      "name": "inbox-1440x900-15px",
+      "route": "/broker/w/inbox",
+      "viewport": "1440x900",
+      "fontScale": "compact",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 17
+      }
+    },
+    {
+      "name": "inbox-390x844-21px",
+      "route": "/broker/w/inbox",
+      "viewport": "390x844",
+      "fontScale": "xlarge",
+      "metrics": {
+        "htmlOverflowPx": 0,
+        "topbarOverlaps": 0,
+        "topbarWrappedCount": 0,
+        "smallTargetCount": 0,
+        "smallTargets": [],
+        "visibleInteractiveCount": 9
+      }
+    }
+  ]
+}

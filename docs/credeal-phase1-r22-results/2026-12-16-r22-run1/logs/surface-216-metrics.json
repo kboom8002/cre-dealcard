@@ -1,0 +1,2169 @@
+{
+  "totalConditions": 216,
+  "passedCount": 216,
+  "failedCount": 0,
+  "maxOverflowPx": 0,
+  "maxBriefLines21px": 3,
+  "conditions": [
+    {
+      "editionKey": "gbd__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "bundang__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "cbd__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__buyer__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__buyer__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__buyer__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__buyer__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__buyer__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__buyer__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__buyer__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__buyer__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__buyer__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__buyer__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__buyer__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__buyer__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__owner__positive",
+      "surface": "web_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__owner__positive",
+      "surface": "web_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__owner__positive",
+      "surface": "email_15",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__daily__owner__positive",
+      "surface": "email_21",
+      "cadence": "daily",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__owner__neutral",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__owner__neutral",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__owner__neutral",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__weekly__owner__neutral",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__negative",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__negative",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__negative",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__negative",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__positive",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__positive",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__positive",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "gbd__weekly__owner__positive",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__positive",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__positive",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__positive",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seongsu__weekly__owner__positive",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__positive",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__positive",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__positive",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "ybd__weekly__owner__positive",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__positive",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__positive",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__positive",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "mapo__weekly__owner__positive",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__positive",
+      "surface": "web_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__positive",
+      "surface": "web_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__positive",
+      "surface": "email_15",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "songpa__weekly__owner__positive",
+      "surface": "email_21",
+      "cadence": "weekly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__positive",
+      "surface": "web_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 2,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__positive",
+      "surface": "web_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 3,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__positive",
+      "surface": "email_15",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    },
+    {
+      "editionKey": "seoul_all__monthly__owner__positive",
+      "surface": "email_21",
+      "cadence": "monthly",
+      "overflowPx": 0,
+      "maxBriefLines": 0,
+      "overlapCount": 0,
+      "monthlyChartOk": true,
+      "passed": true
+    }
+  ]
+}

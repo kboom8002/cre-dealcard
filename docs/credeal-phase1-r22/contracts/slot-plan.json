@@ -1,0 +1,81 @@
+{
+  "status": "proposed_only",
+  "version": "r22.1",
+  "timeZone": "Asia/Seoul",
+  "explicitRegionsOnly": true,
+  "phaseTwoRequires": "committed atomRevision of same cadence, periodKey and cycleId",
+  "cadences": {
+    "daily": [
+      {
+        "phase": "all",
+        "kst": "07:00",
+        "days": "every day",
+        "regions": [
+          "gbd",
+          "seongsu",
+          "seoul_all"
+        ]
+      },
+      {
+        "phase": "ensembles",
+        "kst": "07:10",
+        "days": "every day",
+        "regions": [
+          "ybd",
+          "mapo",
+          "songpa",
+          "bundang",
+          "cbd"
+        ]
+      }
+    ],
+    "weekly": [
+      {
+        "phase": "all",
+        "kst": "07:30",
+        "days": "Mon",
+        "regions": [
+          "ybd",
+          "mapo",
+          "seoul_all"
+        ]
+      },
+      {
+        "phase": "ensembles",
+        "kst": "07:40",
+        "days": "Mon",
+        "regions": [
+          "gbd",
+          "seongsu",
+          "songpa",
+          "bundang",
+          "cbd"
+        ]
+      }
+    ],
+    "monthly": [
+      {
+        "phase": "all",
+        "kst": "09:30",
+        "days": "1,15,28",
+        "regions": [
+          "ybd",
+          "seongsu",
+          "seoul_all"
+        ]
+      },
+      {
+        "phase": "ensembles",
+        "kst": "09:40",
+        "days": "1,15,28",
+        "regions": [
+          "songpa",
+          "bundang",
+          "gbd",
+          "mapo",
+          "cbd"
+        ]
+      }
+    ]
+  }
+}

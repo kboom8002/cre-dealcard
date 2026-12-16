@@ -1,0 +1,228 @@
+{
+  "scope": "d1681373 offline diagnostic, not a release gate. GET uses an empty fake batch, persisted in-memory slots and fixed dates.",
+  "maxDuration": 300,
+  "slots": [
+    {
+      "cadence": "daily",
+      "phase": "all",
+      "utc": "0 22 * * *",
+      "kst": "07:00",
+      "dayOfMonthKst": "*",
+      "weekdayKst": "*",
+      "requested": [
+        "gbd",
+        "seongsu",
+        "seoul_all"
+      ],
+      "effective": [
+        "gbd",
+        "seongsu",
+        "seoul_all"
+      ]
+    },
+    {
+      "cadence": "daily",
+      "phase": "ensembles",
+      "utc": "10 22 * * *",
+      "kst": "07:10",
+      "dayOfMonthKst": "*",
+      "weekdayKst": "*",
+      "requested": [
+        "ybd",
+        "mapo",
+        "songpa",
+        "bundang"
+      ],
+      "effective": [
+        "ybd",
+        "mapo",
+        "songpa",
+        "bundang",
+        "seoul_all"
+      ]
+    },
+    {
+      "cadence": "weekly",
+      "phase": "all",
+      "utc": "30 22 * * 0",
+      "kst": "07:30",
+      "dayOfMonthKst": "*",
+      "weekdayKst": "1",
+      "requested": [
+        "ybd",
+        "mapo",
+        "seoul_all"
+      ],
+      "effective": [
+        "ybd",
+        "mapo",
+        "seoul_all"
+      ]
+    },
+    {
+      "cadence": "weekly",
+      "phase": "ensembles",
+      "utc": "40 22 * * 0",
+      "kst": "07:40",
+      "dayOfMonthKst": "*",
+      "weekdayKst": "1",
+      "requested": [
+        "gbd",
+        "seongsu",
+        "songpa",
+        "bundang"
+      ],
+      "effective": [
+        "gbd",
+        "seongsu",
+        "songpa",
+        "bundang",
+        "seoul_all"
+      ]
+    },
+    {
+      "cadence": "monthly",
+      "phase": "all",
+      "utc": "30 0 1,15,28 * *",
+      "kst": "09:30",
+      "dayOfMonthKst": "1,15,28",
+      "weekdayKst": "*",
+      "requested": [
+        "ybd",
+        "seongsu",
+        "seoul_all"
+      ],
+      "effective": [
+        "ybd",
+        "seongsu",
+        "seoul_all"
+      ]
+    },
+    {
+      "cadence": "monthly",
+      "phase": "ensembles",
+      "utc": "40 0 1,15,28 * *",
+      "kst": "09:40",
+      "dayOfMonthKst": "1,15,28",
+      "weekdayKst": "*",
+      "requested": [
+        "songpa",
+        "bundang",
+        "gbd",
+        "mapo"
+      ],
+      "effective": [
+        "songpa",
+        "bundang",
+        "gbd",
+        "mapo",
+        "seoul_all"
+      ]
+    }
+  ],
+  "byCadence": {
+    "daily": {
+      "plannedRegionCallsIfCovered": 8,
+      "distinctOutputKeys": 7,
+      "plannedVariants": 48,
+      "uniqueVariants": 42,
+      "repeated": [
+        "seoul_all"
+      ],
+      "majorLocalNotScheduled": [
+        "cbd"
+      ]
+    },
+    "weekly": {
+      "plannedRegionCallsIfCovered": 8,
+      "distinctOutputKeys": 7,
+      "plannedVariants": 48,
+      "uniqueVariants": 42,
+      "repeated": [
+        "seoul_all"
+      ],
+      "majorLocalNotScheduled": [
+        "cbd"
+      ]
+    },
+    "monthly": {
+      "plannedRegionCallsIfCovered": 8,
+      "distinctOutputKeys": 7,
+      "plannedVariants": 48,
+      "uniqueVariants": 42,
+      "repeated": [
+        "seoul_all"
+      ],
+      "majorLocalNotScheduled": [
+        "cbd"
+      ]
+    }
+  },
+  "monthSimulation": [
+    {
+      "day": 1,
+      "period": "2026-11",
+      "phase": "all",
+      "ok": true,
+      "outcome": "SYNTHETIC_EMPTY"
+    },
+    {
+      "day": 1,
+      "period": "2026-11",
+      "phase": "ensembles",
+      "ok": true,
+      "outcome": "SYNTHETIC_EMPTY"
+    },
+    {
+      "day": 15,
+      "period": "2026-11",
+      "phase": "all",
+      "ok": true,
+      "outcome": "DUPLICATE_SLOT"
+    },
+    {
+      "day": 15,
+      "period": "2026-11",
+      "phase": "ensembles",
+      "ok": true,
+      "outcome": "DUPLICATE_SLOT"
+    },
+    {
+      "day": 28,
+      "period": "2026-11",
+      "phase": "all",
+      "ok": true,
+      "outcome": "DUPLICATE_SLOT"
+    },
+    {
+      "day": 28,
+      "period": "2026-11",
+      "phase": "ensembles",
+      "ok": true,
+      "outcome": "DUPLICATE_SLOT"
+    }
+  ],
+  "atomLookup": {
+    "requested": "2026-11",
+    "actual": [
+      "2026-10"
+    ],
+    "limits": [
+      50,
+      1,
+      50
+    ]
+  },
+  "estimateOnly": {
+    "input": 8000,
+    "output": 2000,
+    "localLunaUSD": 0.016,
+    "localTerraUSD": 0.048,
+    "localTerraWith6000Input4000OutputUSD": 0.066
+  },
+  "staticTokenSites": {
+    "directOuterResponseWrites": 0,
+    "localRegionWrites": 2,
+    "mergeSites": 1
+  }
+}

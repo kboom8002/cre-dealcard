@@ -143,14 +143,14 @@ export async function buildWeeklyMarketDigest(
       : STANDARD_REGION_SPECS.find((s) => s.key === regionKey) ?? null;
 
   // 1) 7일간 뉴스 전수 조회 후 동일 사건 병합 + 완성도·권역·다중보도 순위화
-  //    published_at 우선 신선도 검증 + 경쟁사 PR / KOGL-4 배제 + DB coverage_count 보존
+  //    published_at(원기사 발표일) 우선 신선도 검증 — created_at(수집일)으로 오래된 기사를 속보로 오인하지 않는다.
   const windowStartMs = Date.parse(windowStartIso);
+  const fetchSince = `${addDays(asOfIsoDate, -14)}T00:00:00+09:00`;
   const rawNewsFullRes = await supabase
     .from("external_news")
     .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at, coverage_count, is_competitor_pr, license_kind, source_tier")
-    .gte("created_at", windowStartIso)
+    .or(`published_at.gte.${windowStartIso},and(published_at.is.null,created_at.gte.${fetchSince})`)
     .order("published_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
     .limit(400);
   let rawNews: Array<Record<string, any>> | null =
     rawNewsFullRes.data as Array<Record<string, any>> | null;
@@ -158,9 +158,8 @@ export async function buildWeeklyMarketDigest(
     const fallbackRes = await supabase
       .from("external_news")
       .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at")
-      .gte("created_at", windowStartIso)
+      .gte("published_at", windowStartIso)
       .order("published_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
       .limit(400);
     rawNews = fallbackRes.data as Array<Record<string, any>> | null;
   }
@@ -454,7 +453,7 @@ export async function buildMonthlyMarketSnapshot(
   const rawNewsFullRes = await supabase
     .from("external_news")
     .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at, coverage_count, is_competitor_pr, license_kind, source_tier")
-    .gte("created_at", thirtyFiveDaysAgo)
+    .gte("published_at", thirtyFiveDaysAgo)
     .order("importance_score", { ascending: false })
     .order("published_at", { ascending: false, nullsFirst: false })
     .limit(500);
@@ -464,7 +463,7 @@ export async function buildMonthlyMarketSnapshot(
     const fallbackRes = await supabase
       .from("external_news")
       .select("id, title, summary, content, source, url, topic, regions, importance_score, published_at, created_at")
-      .gte("created_at", thirtyFiveDaysAgo)
+      .gte("published_at", thirtyFiveDaysAgo)
       .order("importance_score", { ascending: false })
       .order("published_at", { ascending: false, nullsFirst: false })
       .limit(500);

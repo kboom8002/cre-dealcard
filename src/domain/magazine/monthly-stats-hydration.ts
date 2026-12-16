@@ -541,58 +541,70 @@ function normalizeYm6(raw: string): string {
 function resolveBokBaseRateForYm(
   ymOrPeriod: string,
   history?: readonly BokBaseRateHistoryPoint[],
-): number {
+): number | null {
   const key = normalizeYm6(ymOrPeriod);
-  if (key && Array.isArray(history) && history.length > 0) {
+  if (Array.isArray(history) && history.length > 0) {
+    if (!key) return null;
     const exact = history.find((h) => normalizeYm6(h.ym) === key);
     if (exact && Number.isFinite(exact.ratePct)) return exact.ratePct;
     const earlier = [...history]
       .map((h) => ({ k: normalizeYm6(h.ym), v: h.ratePct }))
       .filter((h) => h.k && h.k <= key && Number.isFinite(h.v))
       .sort((a, b) => b.k.localeCompare(a.k))[0];
-    if (earlier) return earlier.v;
+    return earlier ? earlier.v : null;
   }
   if (key && key in OFFICIAL_BOK_BASE_RATE_BY_YM) {
     return OFFICIAL_BOK_BASE_RATE_BY_YM[key];
   }
-  return 3.25;
+  return null;
 }
 
 function buildBokBuyerImplication(params: {
   primaryDistrict: string;
   loanRatePct: number;
-  sameMonthBaseRatePct: number;
-  latestPolicyRatePct: number;
+  sameMonthBaseRatePct: number | null;
+  latestPolicyRatePct: number | null;
   hasSubsequentPolicyHike: boolean;
   firstPeriodLabel?: string;
   firstLoanRatePct?: number;
   latestPeriodLabel?: string;
   audienceRole?: 'owner' | 'buyer';
 }): string {
-  const spreadPct = Math.round((params.loanRatePct - params.sameMonthBaseRatePct) * 100) / 100;
-  const spreadStr = spreadPct.toFixed(2);
+  const hasBase = params.sameMonthBaseRatePct !== null && Number.isFinite(params.sameMonthBaseRatePct);
+  const spreadPct = hasBase
+    ? Math.round((params.loanRatePct - (params.sameMonthBaseRatePct as number)) * 100) / 100
+    : null;
+  const spreadAbsStr = spreadPct !== null ? Math.abs(spreadPct).toFixed(2) : '';
   const hasTrend =
     typeof params.firstLoanRatePct === 'number' &&
     Boolean(params.firstPeriodLabel) &&
     Boolean(params.latestPeriodLabel);
-  const sixMonthDiff = hasTrend
+  const periodDiff = hasTrend
     ? Math.round((params.loanRatePct - params.firstLoanRatePct!) * 100) / 100
     : 0;
   const latestMonthNum = params.latestPeriodLabel?.match(/\.(\d{2})$/)?.[1]
     ? `${parseInt(params.latestPeriodLabel.match(/\.(\d{2})$/)![1], 10)}월`
     : '해당 월';
+  const compareClause = hasBase
+    ? spreadPct! > 0
+      ? `${latestMonthNum} 당시 한국은행 기준금리(연 ${(params.sameMonthBaseRatePct as number).toFixed(2)}%)보다 ${spreadAbsStr}%p 높았습니다.`
+      : spreadPct! < 0
+        ? `${latestMonthNum} 당시 한국은행 기준금리(연 ${(params.sameMonthBaseRatePct as number).toFixed(2)}%)보다 ${spreadAbsStr}%p 낮았습니다.`
+        : `${latestMonthNum} 당시 한국은행 기준금리(연 ${(params.sameMonthBaseRatePct as number).toFixed(2)}%)와 같았습니다.`
+    : `${latestMonthNum} 기준금리 이력이 확인되지 않아 동월 기준금리 격차는 산출하지 않았습니다.`;
   const trendLead = hasTrend
     ? `예금은행 신규 기업대출금리(잠정)가 ${params.firstPeriodLabel} 연 ${params.firstLoanRatePct!.toFixed(2)}%에서 ${params.latestPeriodLabel} 연 ${params.loanRatePct.toFixed(2)}%로 ${
-        sixMonthDiff > 0
-          ? `${sixMonthDiff.toFixed(2)}%p 올라`
-          : sixMonthDiff < 0
-            ? `${Math.abs(sixMonthDiff).toFixed(2)}%p 내려`
+        periodDiff > 0
+          ? `${periodDiff.toFixed(2)}%p 올라`
+          : periodDiff < 0
+            ? `${Math.abs(periodDiff).toFixed(2)}%p 내려`
             : '유지되며'
-      }, ${latestMonthNum} 당시 한국은행 기준금리(연 ${params.sameMonthBaseRatePct.toFixed(2)}%)보다 ${spreadStr}%p 높았습니다.`
-    : `예금은행 신규 기업대출금리(연 ${params.loanRatePct.toFixed(2)}%)가 동월 한국은행 기준금리(연 ${params.sameMonthBaseRatePct.toFixed(2)}%)보다 ${spreadStr}%p 높았습니다.`;
-  const subsequentNote = params.hasSubsequentPolicyHike
-    ? ` 11월 26일 인상된 기준금리(연 ${params.latestPolicyRatePct.toFixed(2)}%)는 아직 반영 전이므로`
-    : '';
+      }, ${compareClause}`
+    : `예금은행 신규 기업대출금리(연 ${params.loanRatePct.toFixed(2)}%)가 ${compareClause}`;
+  const subsequentNote =
+    params.hasSubsequentPolicyHike && params.latestPolicyRatePct !== null
+      ? ` 이후 인상된 기준금리(연 ${params.latestPolicyRatePct.toFixed(2)}%)는 해당 월 대출금리에 아직 반영 전이므로`
+      : '';
 
   if (params.audienceRole === 'owner') {
     return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 만기를 앞둔 건물주는 금융사별 차환 금리와 고정·변동 선택, 일부 상환 여부를 미리 점검해 보시길 권합니다.`;
@@ -646,15 +658,24 @@ function buildBokLoanRateChart(
   const meta = REGION_BENCHMARK_META[regionKey];
   const hasLiveRates = Array.isArray(rates) && rates.length >= 2;
   const singleLivePoint = Array.isArray(rates) && rates.length === 1 ? rates[0] : null;
-  const latestPolicyRatePct = (() => {
-    if (Array.isArray(bokBaseRates) && bokBaseRates.length > 0) {
-      const top = [...bokBaseRates]
+  const hasExplicitBaseRates = Array.isArray(bokBaseRates) && bokBaseRates.length > 0;
+  const latestPolicyPoint: { ym: string; ratePct: number } | null = (() => {
+    if (hasExplicitBaseRates) {
+      const top = [...bokBaseRates!]
         .filter((h) => Number.isFinite(h.ratePct))
         .sort((a, b) => normalizeYm6(b.ym).localeCompare(normalizeYm6(a.ym)))[0];
-      if (top) return top.ratePct;
+      return top ? { ym: normalizeYm6(top.ym), ratePct: top.ratePct } : null;
     }
-    return 3.25;
+    const officialTop = Object.entries(OFFICIAL_BOK_BASE_RATE_BY_YM).sort(([a], [b]) => b.localeCompare(a))[0];
+    return officialTop ? { ym: officialTop[0], ratePct: officialTop[1] } : null;
   })();
+  const latestPolicyRatePct: number | null = latestPolicyPoint?.ratePct ?? null;
+  const hikeDateLabel =
+    latestPolicyPoint?.ym === '202611' && latestPolicyPoint.ratePct === 3.25
+      ? '11.26'
+      : latestPolicyPoint?.ym
+        ? `${parseInt(latestPolicyPoint.ym.slice(4, 6), 10)}월`
+        : '이후';
 
   // bokLoanRates < 2 일 때 임의의 4개월 시계열(+0.15/+0.08) 창작 금지: 정적 시장 기준치 횡단면만 표시
   const liveSlice = hasLiveRates ? rates!.slice(-6) : [];
@@ -664,19 +685,23 @@ function buildBokLoanRateChart(
         return {
           label: pt.periodLabel,
           primaryValue: pt.corporateLoanRatePct,
-          secondaryValue: monthBase,
+          ...(monthBase !== null ? { secondaryValue: monthBase } : {}),
           displayPrimary: `연 ${pt.corporateLoanRatePct.toFixed(2)}%`,
-          displaySecondary: `기준 연 ${monthBase.toFixed(2)}%`,
+          displaySecondary: monthBase !== null ? `기준 연 ${monthBase.toFixed(2)}%` : '기준금리 이력 없음',
         };
       })
     : [
-        {
-          label: '기준금리',
-          primaryValue: latestPolicyRatePct,
-          secondaryValue: meta.capRatePct,
-          displayPrimary: `연 ${latestPolicyRatePct.toFixed(2)}%`,
-          displaySecondary: '공식·한은 11.26',
-        },
+        ...(latestPolicyRatePct !== null
+          ? [
+              {
+                label: '기준금리',
+                primaryValue: latestPolicyRatePct,
+                secondaryValue: meta.capRatePct,
+                displayPrimary: `연 ${latestPolicyRatePct.toFixed(2)}%`,
+                displaySecondary: '공식·한국은행',
+              },
+            ]
+          : []),
         {
           label: '가정 수익률(당사 예시)',
           primaryValue: meta.capRatePct,
@@ -706,18 +731,22 @@ function buildBokLoanRateChart(
     ? (series[series.length - 1]?.primaryValue ?? COMMERCIAL_MORTGAGE.interestRatePct)
     : (singleLivePoint?.corporateLoanRatePct ?? COMMERCIAL_MORTGAGE.interestRatePct);
   const latestLiveYm = hasLiveRates ? liveSlice[liveSlice.length - 1]?.ym || '' : '';
-  const sameMonthBaseRatePct = hasLiveRates
+  const sameMonthBaseRatePct: number | null = hasLiveRates
     ? resolveBokBaseRateForYm(latestLiveYm || series[series.length - 1]?.label || '', bokBaseRates)
     : latestPolicyRatePct;
-  const firstMonthBaseRatePct = hasLiveRates
-    ? (series[0]?.secondaryValue ?? sameMonthBaseRatePct)
+  const firstMonthBaseRatePct: number | null = hasLiveRates
+    ? (typeof series[0]?.secondaryValue === 'number' ? series[0].secondaryValue : sameMonthBaseRatePct)
     : latestPolicyRatePct;
   const hasSubsequentPolicyHike =
-    hasLiveRates && Math.round((latestPolicyRatePct - sameMonthBaseRatePct) * 100) > 0;
+    hasLiveRates &&
+    sameMonthBaseRatePct !== null &&
+    latestPolicyRatePct !== null &&
+    Math.round((latestPolicyRatePct - sameMonthBaseRatePct) * 100) > 0;
   const prevRate = hasLiveRates && series.length >= 2 ? series[series.length - 2] : null;
   const firstRatePt = hasLiveRates && series.length >= 2 ? series[0] : null;
   const momDiffPct = prevRate ? Math.round((latestRate - prevRate.primaryValue) * 100) / 100 : null;
-  const spreadOverSameMonthBasePct = Math.round((latestRate - sameMonthBaseRatePct) * 100) / 100;
+  const spreadOverSameMonthBasePct =
+    sameMonthBaseRatePct !== null ? Math.round((latestRate - sameMonthBaseRatePct) * 100) / 100 : null;
   const gapPct = Math.round((meta.capRatePct - latestRate) * 100) / 100;
   const rebOfficeRegion = regionKey === 'cbd' ? '도심' : meta.primaryDistrict;
 
@@ -730,9 +759,16 @@ function buildBokLoanRateChart(
       ? `전월(${prevRate.label}) 대비 ${momDiffPct >= 0 ? '+' : ''}${momDiffPct.toFixed(2)}%p`
       : '';
   const stepBaseDisplay =
-    firstMonthBaseRatePct !== sameMonthBaseRatePct
-      ? `연 ${firstMonthBaseRatePct.toFixed(2)}→${sameMonthBaseRatePct.toFixed(2)}%`
-      : `연 ${sameMonthBaseRatePct.toFixed(2)}%`;
+    sameMonthBaseRatePct === null
+      ? '기준금리 이력 없음'
+      : firstMonthBaseRatePct !== null && firstMonthBaseRatePct !== sameMonthBaseRatePct
+        ? `연 ${firstMonthBaseRatePct.toFixed(2)}→${sameMonthBaseRatePct.toFixed(2)}%`
+        : `연 ${sameMonthBaseRatePct.toFixed(2)}%`;
+  const spreadSignedText =
+    spreadOverSameMonthBasePct !== null
+      ? `동월 기준금리 대비 ${spreadOverSameMonthBasePct >= 0 ? '+' : ''}${spreadOverSameMonthBasePct.toFixed(2)}%p`
+      : '동월 기준금리 이력 없음';
+  const liveMonthCountLabel = `${series.length}개월 공식 추이`;
   return {
     id: `${regionKey}-bok_loan_rate_cap_spread`,
     regionKey,
@@ -742,11 +778,17 @@ function buildBokLoanRateChart(
       ? '기업 신규 대출금리(전국)와 동월 기준금리 추이'
       : `${rebOfficeRegion} 오피스 금리·수익률 비교 예시`,
     subtitle: hasLiveRates
-      ? '한국은행 예금은행 기업대출금리(신규취급액, 연 %) 6개월 공식 추이 · 동월 기준금리 계단선 비교'
+      ? `한국은행 예금은행 기업대출금리(신규취급액, 연 %) ${liveMonthCountLabel} · 동월 기준금리 계단선 비교`
       : '공식 한국은행 기준금리와 당사 참고 시뮬레이션(총임대료 기준 · 공실/운영비 미차감) 비교',
     authorityLabel: hasLiveRates
-      ? `한국은행 ECOS 예금은행 기업대출금리(${latestPeriodLabel} 잠정치) | 한은 기준금리(${latestPeriodLabel} 연 ${sameMonthBaseRatePct.toFixed(2)}%${hasSubsequentPolicyHike ? ` · 2026.11.26 연 ${latestPolicyRatePct.toFixed(2)}% 인상분 미반영` : ''})`
-      : '한국은행 기준금리 발표(2026.11.26) | 당사 참고 시뮬레이션(공식 통계 아님)',
+      ? `한국은행 ECOS 예금은행 기업대출금리(${latestPeriodLabel} 잠정치) | 한은 기준금리(${latestPeriodLabel} ${
+          sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
+        }${
+          hasSubsequentPolicyHike && latestPolicyRatePct !== null
+            ? ` · 이후 인상 연 ${latestPolicyRatePct.toFixed(2)}% 반영 전`
+            : ''
+        })`
+      : '한국은행 기준금리 공식 발표 | 당사 참고 시뮬레이션(공식 통계 아님)',
     asOf: hasLiveRates
       ? `${latestPeriodLabel}`
       : '시장 기준 참고치 기준',
@@ -757,21 +799,31 @@ function buildBokLoanRateChart(
         ? `기업대출금리(${latestPeriodLabel} 잠정) · ${latestMonthShort} 기준금리`
         : '당사 참고 예시 · 대출금리 vs 가정 수익률',
       value: hasLiveRates
-        ? `대출 연 ${latestRate.toFixed(2)}% · ${latestMonthShort} 기준금리 연 ${sameMonthBaseRatePct.toFixed(2)}%`
+        ? `대출 연 ${latestRate.toFixed(2)}% · ${latestMonthShort} 기준금리 ${
+            sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
+          }`
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
       deltaText: hasLiveRates
-        ? `${momText ? `${momText} · ` : ''}동월 기준금리 대비 +${spreadOverSameMonthBasePct.toFixed(2)}%p${hasSubsequentPolicyHike ? ` · 11.26 인상(연 ${latestPolicyRatePct.toFixed(2)}%) 반영 전` : ''}`
+        ? `${momText ? `${momText} · ` : ''}${spreadSignedText}${
+            hasSubsequentPolicyHike && latestPolicyRatePct !== null
+              ? ` · ${hikeDateLabel} 인상(연 ${latestPolicyRatePct.toFixed(2)}%) 반영 전`
+              : ''
+          }`
         : '당사 참고 가정 · 총임대료 기준(공실·운영비 미차감)',
       tone: hasLiveRates ? 'neutral' : gapPct >= 0 ? 'positive' : 'neutral',
     },
     series,
-    referenceLine: {
-      label: hasLiveRates
-        ? `동월 한은 기준금리 계단선 (${stepBaseDisplay})`
-        : '한국은행 기준금리 (공식 · 2026.11.26)',
-      value: sameMonthBaseRatePct,
-      displayValue: hasLiveRates ? stepBaseDisplay : `연 ${latestPolicyRatePct.toFixed(2)}%`,
-    },
+    ...(sameMonthBaseRatePct !== null
+      ? {
+          referenceLine: {
+            label: hasLiveRates
+              ? `동월 한은 기준금리 계단선 (${stepBaseDisplay})`
+              : '한국은행 기준금리 (공식)',
+            value: sameMonthBaseRatePct,
+            displayValue: hasLiveRates ? stepBaseDisplay : `연 ${(latestPolicyRatePct ?? sameMonthBaseRatePct).toFixed(2)}%`,
+          },
+        }
+      : {}),
     buyerImplication: buildBokBuyerImplication({
       primaryDistrict: meta.primaryDistrict,
       loanRatePct: latestRate,

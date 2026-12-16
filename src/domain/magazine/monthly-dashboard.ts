@@ -166,7 +166,7 @@ export function deriveDashboardRowsFromIssues(input: {
     const isRise = /\+\d+건/.test(delta);
     let summaryText: string;
     let status: MonthlyDashboardStatus;
-    if (closedCount === 0 || /0건|표본\s*없음/.test(val)) {
+    if (closedCount === 0 || /(?:^|\D)0건|표본\s*없음/.test(val)) {
       summaryText = '마감월 통건물 실거래 표본이 없어 단월 시세를 산출하기 어렵습니다.';
       status = '지켜볼 것';
     } else if (isLowSample) {

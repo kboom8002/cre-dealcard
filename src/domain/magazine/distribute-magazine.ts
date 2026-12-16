@@ -12,6 +12,7 @@ import { isMagazineSendDryRun, isMagazineSendEnabled, SEND_DISABLED_MESSAGE } fr
 import { todayKst } from '@/lib/magazine/kst';
 import { createModuleLogger } from '@/lib/logger';
 import { hashEmailForSuppression, loadSuppressedEmailHashesForBroker } from '@/lib/legal/email-suppression';
+import { sha256Hex } from '@/domain/magazine/r22-contracts';
 import type { MagazineDbClient } from './types';
 import { KAKAO_TEMPLATE_WEEKLY_ISSUE } from './templates/kakao-template-codes';
 import type { GateDeps } from './send-gate';
@@ -51,6 +52,73 @@ export interface DistributeMagazineEditionInput {
   batchId?: string;
   scheduleKey?: string;
   clientRequestId?: string;
+  /** R2.2 P08: 에디션·초안판·근거지문·템플릿·수신대상·채널·예약시각 결합 승인 지문 */
+  approvalBindingDigest?: string;
+  expectedDraftVersion?: number;
+}
+
+export function computeDispatchApprovalBindingDigest(params: {
+  editionId: string;
+  draftVersion?: number | string | null;
+  evidenceDigest?: string | null;
+  templateVersion?: string | null;
+  audienceHash?: string | null;
+  channel?: string | null;
+  scheduleAt?: string | null;
+}): string {
+  return sha256Hex(
+    JSON.stringify({
+      editionId: String(params.editionId ?? '').trim(),
+      draftVersion: params.draftVersion ?? 1,
+      evidenceDigest: String(params.evidenceDigest ?? '').trim(),
+      templateVersion: String(params.templateVersion ?? 'r22').trim(),
+      audienceHash: String(params.audienceHash ?? 'all').trim(),
+      channel: String(params.channel ?? 'all').trim(),
+      scheduleAt: String(params.scheduleAt ?? 'now').trim(),
+    }),
+  ).slice(0, 32);
+}
+
+export function verifyPostApprovalMonthlyCharts(
+  rowContent: Record<string, unknown> | null | undefined,
+  editionType?: string | null,
+): { ok: true } | { ok: false; reason: 'APPROVAL_PLAN_STALE'; message: string } {
+  const cadence = String(
+    editionType ?? rowContent?.edition_type ?? rowContent?.kind ?? rowContent?.cadence ?? '',
+  )
+    .trim()
+    .toLowerCase();
+  if (cadence !== 'monthly' || !rowContent) return { ok: true };
+  const rawCharts = Array.isArray(rowContent.monthlyCharts)
+    ? rowContent.monthlyCharts
+    : Array.isArray(rowContent.monthly_charts)
+      ? rowContent.monthly_charts
+      : null;
+  if (rawCharts === null) return { ok: true };
+  const valid = rawCharts.filter((c) => {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return false;
+    const rec = c as Record<string, unknown>;
+    if (rec.isPlaceholder === true) return false;
+    if (typeof rec.sourceMode === 'string' && rec.sourceMode !== 'public_db') return false;
+    const series = Array.isArray(rec.series) ? rec.series : [];
+    return series.length >= 2;
+  });
+  const distinct = new Set(
+    valid
+      .map((c) => {
+        const rec = c as Record<string, unknown>;
+        return String(rec.chartType ?? rec.id ?? rec.title ?? '').trim();
+      })
+      .filter(Boolean),
+  );
+  if (rawCharts.length !== 2 || valid.length !== 2 || distinct.size !== 2) {
+    return {
+      ok: false,
+      reason: 'APPROVAL_PLAN_STALE',
+      message: `월간 발송 직전 실측 통계 그래픽 2종 요건(${valid.length}/2)이 손상되어 발송을 중단했습니다.`,
+    };
+  }
+  return { ok: true };
 }
 
 export interface DistributeMagazineResult {
@@ -159,7 +227,7 @@ async function verifyEditionBeforeDispatch(
   try {
     let res = await supabase
       .from('magazine_editions')
-      .select('id, status, title, content, updated_at')
+      .select('id, status, edition_type, title, content, updated_at')
       .eq('id', edition.id)
       .maybeSingle();
 
@@ -212,11 +280,35 @@ async function verifyEditionBeforeDispatch(
       };
     }
 
-    if (edition.approvalPlanKey) {
-      const content =
-        row.content && typeof row.content === 'object' && !Array.isArray(row.content)
-          ? (row.content as Record<string, unknown>)
+    const rowContent =
+      row.content && typeof row.content === 'object' && !Array.isArray(row.content)
+        ? (row.content as Record<string, unknown>)
+        : null;
+
+    if (edition.approvalBindingDigest && rowContent) {
+      const serverBinding =
+        typeof rowContent.approvalBindingDigest === 'string' && rowContent.approvalBindingDigest.trim()
+          ? rowContent.approvalBindingDigest.trim()
           : null;
+      if (serverBinding && serverBinding !== edition.approvalBindingDigest) {
+        return {
+          ok: false,
+          reason: 'APPROVAL_PLAN_STALE',
+          message: '승인 결합 지문이 최신 원고·대상과 달라 발송을 중단했습니다.',
+        };
+      }
+    }
+
+    const monthlyCheck = verifyPostApprovalMonthlyCharts(
+      rowContent,
+      (typeof row.edition_type === 'string' ? row.edition_type : edition.editionType) ?? null,
+    );
+    if (!monthlyCheck.ok) {
+      return monthlyCheck;
+    }
+
+    if (edition.approvalPlanKey) {
+      const content = rowContent;
       const serverPlanKey =
         (typeof content?.approvalPlanKey === 'string' && content.approvalPlanKey.trim()) ||
         (typeof content?.approval_plan_key === 'string' && content.approval_plan_key.trim()) ||

@@ -1,0 +1,21 @@
+검증 기준 d322393a / 2026-12-16 KST / Node 24.13.0 / Vitest 4.1.5
+$env:VITEST_USE_LIVE_ENV="0";$env:NO_COLOR="1"; node node_modules/vitest/vitest.mjs run src/tests/qa/v9-editorial-invariant-suite.test.ts src/tests/qa/v10-ensemble-batch-and-assembler.test.ts src/tests/qa/live-pipeline-v2-l0-linter.test.ts src/tests/unit/magazine/send-gate.test.ts --no-cache --configLoader bundle --reporter=default
+
+RUN  v4.1.5 C:/Users/User/cre-dealcard
+
+ ✓ src/tests/unit/magazine/send-gate.test.ts (24 tests) 53ms
+ ✓ src/tests/qa/v9-editorial-invariant-suite.test.ts (11 tests) 95ms
+ ✓ src/tests/qa/live-pipeline-v2-l0-linter.test.ts (18 tests) 390ms
+ ✓ src/tests/qa/v10-ensemble-batch-and-assembler.test.ts (6 tests) 50ms
+
+ Test Files  4 passed (4)
+      Tests  59 passed (59)
+   Start at  05:25:58
+   Duration  4.81s (transform 5.10s, setup 210ms, import 10.46s, tests 588ms, environment 1ms)
+
+테스트용 DB 오류는 원장 누락 때 발송을 막는 모의 시험에 포함된다. 위 목록은 네 파일에 한정된다. 최초 configLoader runner는 __dirname 로딩 오류로 시험 전에 종료되어 bundle 방식으로 다시 실행했다.
+기존 설계서 예시의 편집 계약 함수 및 L0 검사
+D advisories: 0 lint: 0
+W advisories: 0 lint: 0
+M advisories: 0 lint: 0
+Copy and structural rules only. No live source verification, delivery or rendering.

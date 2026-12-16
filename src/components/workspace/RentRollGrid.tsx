@@ -2511,7 +2511,7 @@ export function RentRollGrid({
                             onChange={(e) => {
                               const raw = e.target.value;
                               setCellDraft({ key: `${rowKey}:depositManwon`, value: raw });
-                              const parsed = parseManwonCellInput(raw);
+                              const parsed = parseManwonCellInput(raw, { rawKrwThreshold: 10_000_000 });
                               handleUpdateRow(idx, {
                                 depositManwon: parsed.manwon,
                                 depositInputState: parsed.inputState,
@@ -2519,7 +2519,7 @@ export function RentRollGrid({
                             }}
                             onBlur={(e) => {
                               setCellDraft(null);
-                              const parsed = parseManwonCellInput(e.target.value);
+                              const parsed = parseManwonCellInput(e.target.value, { rawKrwThreshold: 10_000_000 });
                               handleUpdateRow(idx, {
                                 depositManwon: parsed.manwon,
                                 depositInputState: parsed.inputState,

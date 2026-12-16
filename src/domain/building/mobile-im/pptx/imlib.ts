@@ -775,11 +775,11 @@ export function resolveKoreanChapterLabel(numStr: string, rawKicker: string, cle
   else if (/물건\s*개요|건축물|자산\s*개요|Overview/i.test(t)) korSection = '건축물 및 매매 개요';
   else if (/입지|접근성|교통|Location/i.test(t)) korSection = '입지 및 교통 여건';
   else if (/토지|용도지역|지적|Land/i.test(t)) korSection = '토지 및 공법 현황';
-  else if (/점유|인도|Occupancy|Handover/i.test(t)) korSection = '층별 점유 및 인도 개요';
+  else if (/점유|인도|Occupancy|Handover/i.test(t)) korSection = '사옥 점유 및 인도 조건';
   else if (/임대차|렌트롤|스태킹|Rent\s*Roll/i.test(t)) korSection = '층별 임대차 현황';
   else if (/수익률|밸류에이션|재무|Yield/i.test(t)) korSection = '매매가 및 수익 구조';
   else if (/시세|거래\s*사례|실거래|Comparable/i.test(t)) korSection = '주변 시세 및 실거래 비교';
-  else if (/사진|전경|갤러리|Gallery/i.test(t)) korSection = '현장 실사 사진첩';
+  else if (/사진|전경|갤러리|Gallery/i.test(t)) korSection = '현장 사진';
   else if (/문의|유의사항|면책|Closing/i.test(t)) korSection = '담당 중개사무소 안내';
 
   return chPrefix ? `${chPrefix}  ·  ${korSection}` : korSection;
@@ -948,7 +948,7 @@ function renderNonStandardEditionHeader(
 
     case 'ic_deal_ribbon': {
       const ribbonText = THEME_META.dealRibbonText;
-      const suppressOnThisSlide = /요약|Executive\s*Summary|Summary|현장\s*사진|현장\s*실사|문의|유의사항|Gallery|Inspection|Closing/i.test(`${cleanKicker} ${cleanTitle}`);
+      const suppressOnThisSlide = /요약|Executive\s*Summary|Summary|물건\s*개요|Property\s*Overview|현장\s*사진|현장\s*실사|문의|유의사항|Gallery|Inspection|Closing/i.test(`${cleanKicker} ${cleanTitle}`);
       const hasRibbon = Boolean(ribbonText && !onDark && !suppressOnThisSlide);
       const ribbonW = hasRibbon ? 4.65 : 0;
       const availTitleW = hasRibbon ? cw - ribbonW - 0.22 : cw;
@@ -1890,6 +1890,10 @@ export function stat(
   // 에디션별 컨테이너 조형 분기 (No-Box 스위스 헤어라인 vs 프레스티지 원장 vs 다크 벤토 vs 표준 라운드 카드)
   if (editionId === 'swiss_minimal_modern' && !opt.onDark) {
     s.addShape('line', {
+      x, y, w, h: 0,
+      line: { color: lineCol, width: 0.55 },
+    });
+    s.addShape('line', {
       x, y, w: Math.min(w, 0.72), h: 0,
       line: { color: C.brass, width: 1.8 },
     });
@@ -1934,12 +1938,6 @@ export function stat(
       fill: { color: fill },
       line: { color: lineCol, width: edSpec.isDarkCanvas ? 0.7 : 0.5 },
     });
-    if (edSpec.isDarkCanvas) {
-      s.addShape('line', {
-        x: x + 0.14, y, w: Math.min(w - 0.28, 0.90), h: 0,
-        line: { color: C.brass, width: 1.5 },
-      });
-    }
   }
 
   const { mainValue: normalizedVal, mergedSub: normalizedSub } = splitStatValueAndSub(value, subText);

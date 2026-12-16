@@ -1,0 +1,187 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>시장동향 · CREDEAL  |  뉴스레터 연결 시안 R2.2</title>
+<style>
+*{box-sizing:border-box}html{font-size:16px;--accent:#5d40be;--ink:#19253b;--muted:#52617a;--line:#dbe2ec;--purple:#f1eeff;--paper:#f4f6fa;--green:#006d60;--rose:#9d2850;color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--paper)}
+body,h1,h2,h3,p,figure{margin:0}body{word-break:keep-all;overflow-wrap:anywhere;font-size:1rem;letter-spacing:-.025em;line-height:1.58}body{height:100vh;height:100dvh;display:flex;flex-direction:column}
+button,select{background:white;color:inherit;border:1px solid #cfd7e4;border-radius:10px;min-height:44px;padding:8px 13px;font:inherit;font-size:.94rem;font-weight:700;letter-spacing:inherit;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.42;max-width:100%}
+button:hover,select:hover{border-color:var(--accent);color:var(--accent)}:focus-visible{outline:3px solid #3266e8;outline-offset:2px}button:disabled{opacity:.56;cursor:not-allowed}button svg, .icon{width:1.22em;height:1.22em;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;flex-shrink:0;vertical-align:middle}b,strong{font-weight:750}
+header,.row,nav,.toolbar,.line{display:flex;gap:10px;align-items:center}header,.line,.toolbar{justify-content:space-between}.row,.line{flex-wrap:wrap}.stack{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}.fill{width:100%}.muted,small{color:var(--muted)}.s,small{font-size:.86rem}header{background:white;padding:9px 18px;border-bottom:1px solid var(--line);position:relative;z-index:1}header nav{gap:4px}header button,.plain{border-color:transparent;background:transparent;padding:8px 10px}.plain{min-width:44px}header nav button{font-size:.96rem}header .selected{background:var(--purple);border-color:#cfbef6;color:#5032a9}
+.brand{position:relative;font-size:1.1rem;font-weight:950;letter-spacing:-.055em;white-space:nowrap;margin-right:10px;gap:6px}.brand svg{width:24px;height:24px;color:var(--accent)}.pill{display:inline-flex;gap:5px;align-items:center;border-radius:6px;padding:3px 8px;font-size:.81rem;font-weight:750;background:var(--purple);color:#5134a4}.pill.ok{color:#096454;background:#e5f6f1}.pill.alert{background:#fff1da;color:#855008}.pill.demo{background:#fff3df;color:#804704}.mutedbg{background:#f0f3f8;color:#485970}.onlysmall,.onlytab,.mobile,.onlymobile{display:none}
+main{display:grid;grid-template-columns:310px minmax(0,1fr) 390px;gap:10px;min-height:0;flex:1}
+.col{min-width:0;min-height:0;display:flex;flex-direction:column;background:#f8f9fc}.left{border-right:1px solid var(--line)}.right{border-left:1px solid var(--line)}.center{background:var(--paper)}.toolbar{flex-shrink:0;background:white;padding:5px 17px;border-bottom:1px solid var(--line);min-height:56px;flex-wrap:wrap}.toolbar h2{font-size:1.06rem}.scroll{padding:16px;min-height:0;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#c8d1de transparent;overscroll-behavior:contain}.center .scroll{padding:20px clamp(12px,1.6vw,26px) 35px}.wrap{max-width:910px;margin:auto}.center .toolbar{border-inline:1px solid var(--line)}
+.seg{background:#e9edf4;display:flex;gap:3px;padding:4px;border-radius:11px;align-items:stretch}.seg button{border:1px solid transparent;flex:1;background:transparent;color:var(--muted);min-height:44px;padding:6px 8px;border-radius:8px}.seg button[aria-pressed=true]{background:white;border-color:#d8dfeb;color:var(--ink);box-shadow:0 1px 3px #0f172a0d}
+.left .scroll{padding:14px 12px}.listHead{font-size:.86rem;font-weight:bold;color:#505e75;padding:2px 4px}.list{display:grid;gap:8px}.item{border:1px solid var(--line);text-align:left;display:block;padding:13px 14px;background:white;border-radius:12px;font-size:1rem;line-height:1.54;width:100%}.item[aria-current=true]{background:#f3f0ff;border-color:#785dd7;box-shadow:inset 3px 0 #6745c5;color:#382580}.item b{display:block;margin-top:4px}.item .s{font-weight:600;color:#5d6981;font-size:.82rem}.item[aria-current=true] .s{color:#5a41b2}.item .star{color:#78539e}.item em{font-style:normal;color:#885613}
+.panel{background:white;border-radius:15px;border:1px solid var(--line);padding:clamp(16px,1.5vw,26px);box-shadow:0 2px 4px #17335403}.gap{margin-top:16px}h1{font-size:clamp(1.45rem,2vw,1.98rem);line-height:1.38;letter-spacing:-.055em;text-wrap:balance}h2{font-size:1.15rem;line-height:1.45}h3{font-size:1rem}p{line-height:1.72}h1+p{margin-top:9px}.figures{display:grid;grid-template-columns:1fr 1fr;padding:18px 0;border-block:1px solid var(--line);margin:19px 0;gap:12px}.stat{font-size:.94rem;color:var(--muted)}.stat:last-child{padding-left:16px;border-left:1px solid var(--line)}.stat strong{font-size:1.7rem;color:var(--ink);display:block;line-height:1.4;letter-spacing:-.04em}.stat small{font-weight:700}.pos{color:var(--green)}.neg{color:#405799}
+.graph{margin:22px 0 16px}.barrow{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:12px;align-items:center;margin:15px 0;font-size:.94rem;font-weight:700}.barrow strong{min-width:5.25em;text-align:right;white-space:nowrap}.track{height:35px;background:repeating-linear-gradient(90deg,#eff2f7 0,#eff2f7 1px,transparent 1px,transparent 25%);display:flex;border-radius:5px;overflow:hidden}.bar{background:#6950c9;display:flex;align-items:center;justify-content:center;color:white;font-variant-numeric:tabular-nums;font-size:.84rem}.bar.last{background:#aa96ee;color:#21114d}.bar.base{background:#c3cee9;color:#203655}.dot{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:6px}.hint{background:#f4f1ff;color:#352469;border-radius:11px;padding:14px 16px}.hint.warn{background:#fff6e6;color:#704515}.hint p{margin-top:4px}.details{width:100%;justify-content:space-between;padding:10px 0;background:none;border:0;text-align:left}.note{font-size:.91rem;line-height:1.68;color:#44516d}.foot{margin-top:auto;border-top:1px solid var(--line);padding:14px 16px;background:#fff}.primary{background:#5739b8;color:white;min-height:50px;border:1px solid #4f32a7;box-shadow:0 2px 3px #33227014}.primary:hover{background:#482d9f;color:white}.purple{color:var(--accent)}.preview{padding:20px 18px;border-radius:12px;border:1px solid var(--line);border-left:4px solid var(--tag,#057865);background:white}.preview h2{margin:12px 0 10px;letter-spacing:-.035em}.preview p{font-size:1.04rem;line-height:1.8}.rule{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}.check{display:flex;gap:9px;align-items:flex-start}.check svg{margin-top:4px;color:#067861}.aslink{color:var(--accent);border:0;font-weight:bold;padding:4px 0;background:none}.tight{gap:6px}.info{display:inline-flex;gap:8px;align-items:center}.slim{padding:14px 18px}.end{text-align:center;margin-top:6px;font-size:.82rem;color:var(--muted)}select{display:block;max-width:100%;padding-inline:10px 28px}dialog{padding:0;border:1px solid var(--line);border-radius:20px;width:min(570px,94vw);max-height:91dvh;color:var(--ink);box-shadow:0 20px 100px #18274438;overflow:auto}dialog::backdrop{background:#111e3960;backdrop-filter:blur(2px)}.dh{position:sticky;top:0;background:white;z-index:1;padding:10px 17px;border-bottom:1px solid var(--line)}.db{padding:18px 22px 24px}.doors{display:grid;grid-template-columns:1fr 1fr;gap:9px}.door{flex-direction:column;min-height:99px}.door svg{width:25px;height:25px}.saved{background:#e8f7f3;color:#075e51;border-radius:12px;padding:12px 16px}table{border-collapse:collapse;width:100%;font-size:.92rem}td,th{text-align:left;padding:9px 5px;border-bottom:1px solid var(--line)}th{color:#465575}.ghost{color:var(--muted);font-size:.91rem;background:#f1f4f9;padding:12px;border-radius:10px}.space{padding-left:8px}
+@media(min-width:1280px){body.fold main{grid-template-columns:72px minmax(0,1fr) 390px}body.fold .left .scroll,body.fold .left .toolbar h2,body.fold .left .sizeNote{display:none}body.fold .left .toolbar{padding:5px;justify-content:center}body.fold .left .rail{display:flex;align-items:center;justify-content:center;padding:13px}body.fold #collapse svg{transform:rotate(180deg)}}
+.rail{display:none}.rail button{writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.15em;padding:10px 7px}
+@media(max-width:1279px){main{grid-template-columns:310px minmax(0,1fr)}.onlytab{display:inline-flex}.right{display:none}body[data-view=use] .right{display:flex;position:fixed;inset:0 0 0 auto;z-index:9;width:410px;box-shadow:0 0 0 100vw #13234652,0 0 50px #1c29442e}header{padding-inline:10px}header .brand{display:none}header nav button{padding:7px}.desktop{display:none}.tabletbar{display:block}.center .toolbar{padding-inline:12px}}
+@media(max-width:1023px){main{display:block;position:relative}.col,.center,.right,.left,body[data-view=use] .right{display:none;position:static;height:100%;width:100%;box-shadow:none}body[data-view=list] .left,body[data-view=analysis] .center,body[data-view=use] .right{display:flex}.mobile{display:flex}.onlytab,.tabletbar,.hideMobile{display:none}.onlymobile{display:inline-flex}header{flex-wrap:wrap;padding:5px 12px;gap:4px}header nav{display:none}.toolbar{min-height:48px}.mobtabs{margin:4px 10px 6px}.foot{padding:9px 14px calc(9px + env(safe-area-inset-bottom))}.left .scroll,.right .scroll,.center .scroll{padding:10px 12px 22px}.panel{padding:16px}.barrow{gap:7px}.barrow strong{min-width:4.8em}.bar{font-size:.78rem}.figures{gap:7px}.stat strong{font-size:1.36rem}.stat:last-child{padding-left:10px}.toolbar{padding:5px 12px}.left,.right{border:none}.wrap,.right .scroll>div,.left .scroll>div{max-width:720px;margin:auto}.right .scroll>div{margin-bottom:10px}#font{font-size:.87rem}.brandname{font-weight:800}.graph{margin-top:14px}#homeMobile{padding:6px;min-width:44px}}
+@media(max-width:480px){.barrow{font-size:.85rem}.track i{font-size:0}.db{padding:15px}.preview{padding:14px}.stat strong{font-size:1.18rem}.panel{padding:14px}.brandname{font-size:.94rem}.mobile.demo{font-size:.76rem}header .row{gap:4px}#font{padding:6px 8px}.s,small{font-size:.86rem}.end{font-size:.8rem}.dot{width:9px;height:9px}.mobtabs button{padding:4px}.mobile.demo{padding:2px 4px}.track .bar{font-size:0}}
+@media(max-width:365px){.brandname{display:none}.barrow{gap:5px}.figures{grid-template-columns:1fr}.stat:last-child{padding:0;border:none}.stat strong{display:inline;margin-left:8px}.stat small{display:block}.seg button{font-size:.88rem}}
+
+@media(min-width:1024px){.mobtabs{display:none}}
+@media(min-width:1024px) and (max-width:1279px){header nav{flex-wrap:wrap}}
+.primary{background:#214fd0;border-color:#1d44bb;min-height:56px}
+.primary:hover{background:#153da9}
+figure .seg button{flex:auto}
+.track .bar{white-space:nowrap}
+@media(max-width:600px){.track .bar{font-size:0}}
+@media(min-width:1024px){.brandname{display:none}}
+@media(min-width:1024px) and (max-width:1100px){header{flex-wrap:wrap}header nav button{font-size:.87rem}}.track .bar{overflow:hidden}
+@media(max-width:1023px){.toolbar .plain{padding:6px}.desktop{display:none}}
+@media(max-height:550px){header{padding:1px 7px}.toolbar{min-height:44px;padding:0 10px}.foot{padding:4px 8px}.mobtabs{margin:2px 6px}.end{display:none}}
+.right .gap{margin-top:12px}.right .hint{padding:12px 14px}.right .hint .aslink{margin-top:5px}.right select{min-height:46px}
+@media(max-height:815px){.right .seg{padding:2px}.right .gap{margin-top:9px}.right .preview{padding-block:12px}}
+</style></head><body data-view="analysis">
+<header id="top"></header><div id="mobnav" class="mobile mobtabs seg" aria-label="화면 선택"></div>
+<main><aside class="left col" aria-label="관심 동향" id="left"></aside><section class="center col" id="center" aria-label="시장 분석"></section><aside id="right" class="right col" aria-label="업무에 활용"></aside></main>
+<dialog id="dialog" aria-labelledby="dt"></dialog>
+<div id="alert" role="status" style="position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden"></div>
+<script>
+
+const $=s=>document.querySelector(s)
+const paths={home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',news:'M5 3H21V19Q21 21 19 21H5Q3 21 3 19V8H6V18 M6 8V3M10 8H17M10 12H17M10 16H15',deal:'M3 5H21V19H3Z M3 10H21M7 14H10',im:'M3 3H21V17H3Z M8 21L12 17 16 21 M7 13V10 M12 13V7 M17 13V9',msg:'M21 11C21 5 17 3 12 3S3 6 3 11Q3 14 5 16L3 21 10 19Q21 20 21 11ZM8 11H8.1M12 11H12.1M16 11H16.1',trend:'M3 19H21M3 5V19M6 14L11 9 15 12 21 5M16 5H21V10',arrow:'M4 12H20 M14 6L20 12 14 18',left:'M15 5L8 12 15 19',down:'M5 8L12 15 19 8',star:'M12 3L14.8 8.7 21 9.5 16.5 14 17.6 20.5 12 17.4 6.4 20.5 7.5 14 3 9.5 9.2 8.7Z',close:'M5 5L19 19M5 19L19 5',check:'M4 12L10 18 20 6',book:'M4 4Q8 2 12 5Q16 2 20 4V20Q16 18 12 21Q8 18 4 20ZM12 5V21',back:'M8 5L3 10 8 15 M3 10H14Q21 10 21 16V19',clock:'M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M12 7V12L16 14',pin:'M12 22Q4 14 4 10A8 8 0 1 1 20 10Q20 14 12 22ZM15 10A3 3 0 1 1 9 10A3 3 0 1 1 15 10'}
+const ico=(i,c='currentColor')=>'<svg viewBox="0 0 24 24" aria-hidden="true" class="icon" style="color:'+c+'"><path d="'+paths[i]+'"/></svg>'
+const B=(a,t,c='',attr='')=>'<button type="button" data-a="'+a+'" class="'+c+'" '+attr+'>'+t+'</button>'
+const pick=(k,n,t)=>B(k+':'+n,t,'','aria-pressed="'+(S[k]==n)+'"')
+const jobs=['부동산뉴스','딜카드','제안서(IM)','고객 소통'],colors=['#b52250','#b84b09','#067857','#2357bf'],icons=['news','deal','im','msg']
+const S={cycle:1,paired:false,id:0,view:'analysis',role:0,job:0,adj:0,filter:0,area:0,big:false,fold:false,fav:new Set([1,3]),info:false,record:null}
+const fields=['동향','범위','제목','설명','자료','항목1','항목2','단위','결론','제목','사실','매수','보유','출처','확인','분류','선택']
+const data=[
+['거래 규모','가람권','거래액은 300억 원 늘고, 거래는 한 건 줄었습니다','10월 거래액의 45%를 490억 원짜리 건물 한 건이 차지했습니다.',[800,1100,150,490],'9월','10월','억 원','두 달의 가장 큰 거래를 한 건씩 제외하면 10월 거래액이 오히려 40억 원 적습니다. 거래가 전반적으로 늘었다고 보기는 어렵습니다.','가람권 거래액을 끌어올린 490억 원 빌딩','가람권 10월 거래액은 300억 원 늘었지만 거래는 10건에서 9건으로 줄었습니다.','매입 예산과 비슷한 거래를 따로 살펴보세요.','한 건의 고가 거래만 보고 매도 희망가를 높이기는 이릅니다.','가상 매매대장 · 9월 10건, 10월 9건','일반 통건물 · 30억~500억 원 · 두 달 모두 같은 기준','부동산·빌딩','거래액이 늘어난 이유'],
+['금리','전국','기업대출금리가 0.10%p 내렸습니다','같은 기간 기준금리는 연 3.00%를 유지했습니다.',[4.40,4.30],'9월','10월','%','10월 말 기준금리와의 격차는 1.30%p입니다. 전국 신규 기업대출 평균이므로 특정 빌딩의 담보대출 견적과 다를 수 있습니다.','기업대출금리 연 4.30%, 한 달 새 0.10%p 하락','10월 신규 기업대출금리는 전국 평균 연 4.30%입니다.','예상 이자 비용은 매입할 건물의 실제 대출 조건으로 계산하세요.','차환 전에는 현재 금리와 중도상환 비용을 함께 비교해 보세요.','가상 금융통계 · 전국 예금은행 기업 신규 대출','신규 취급액 가중평균 · 기준금리는 각 월 말','경제·금리','기업대출금리 0.10%p 하락'],
+['가격대','가람권','100억 원 미만 거래가 4건에서 5건으로 늘었습니다','같은 기간 전체 거래는 10건에서 9건으로 줄었습니다.',[4,5],'9월','10월','건','10월 30억 원 이상 100억 원 미만은 5건, 100억 원 이상 300억 원 미만은 3건, 나머지 1건은 490억 원입니다.','가람권 100억 원 미만 거래 5건','가람권 10월 통건물 거래 9건 중 5건이 30억 원 이상 100억 원 미만입니다.','예산과 비슷한 거래의 대지 면적도 살펴보세요.','매도 전 비슷한 규모와 용도의 거래부터 비교해 보세요.','가상 매매대장 · 9월 10건, 10월 9건','일반 통건물 · 30억~500억 원 · 관심 구간 상한 미포함','부동산·빌딩','100억 원 미만 거래 5건'],
+['임대시장','가람권','중대형 상가 공실률이 0.4%p 높아졌습니다','3분기 공실률은 8.6%로 2분기의 8.2%보다 높습니다.',[8.2,8.6],'2분기','3분기','%','중대형 상가만 조사했습니다. 소규모 상가와 오피스의 공실률은 이 자료에서 알 수 없습니다.','가람권 중대형 상가 3분기 공실률 8.6%','가람권 중대형 상가의 공실률은 전 분기보다 0.4%p 올랐습니다.','매수 전 해당 건물의 실제 공실 기간을 확인해 보세요.','재계약을 앞두셨다면 주변의 새 임대 조건을 확인해 보세요.','가상 임대조사 · 동일 조사 구역','중대형 상가 · 각 분기 28동 · 면적 기준','상권·트렌드','중대형 상가 공실률 상승'],
+['단위면적 가격','누리권','두 건만으로는 평당가 변화를 판단하기 어렵습니다','10월 신고분 중 연면적을 확인할 수 있는 거래는 2건입니다.',[6,2],'9월','10월','건','가격 통계 산출을 보류했습니다. 신고분 추가 반영 후 다시 확인하세요. 다른 권역의 값으로 채우지 않습니다.','평당가 산출 보류','','','','가상 매매대장 · 10월 신고 집계 중','일반 통건물 · 연면적 확인 3건 미만 · 잠정','부동산·빌딩','평당가 표본 2건'],
+['보도·이슈','가람권','상권 관련 보도는 18건, 서로 다른 사건은 5건입니다','같은 발표를 인용한 기사들을 한 사건으로 묶었습니다.',[18,5],'보도','사건','건','같은 매체군의 10월 보도를 집계했습니다. 보도 건수는 거래 건수와 별개입니다.','가람권 상권 보도 18건에 담긴 사건은 5건','가람권의 10월 상권 기사 18건을 같은 발표끼리 묶으면 사건은 5건입니다.','관심 지역의 사업이 어느 단계까지 진행됐는지 확인하세요.','임대 전략을 바꾸기 전에 실제 개점 여부를 확인하세요.','가상 기사 목록 · 10월 · 고정 매체군','동일 사업·발표일·사건 단계로 중복 제거','상권·트렌드','보도 18건을 사건별로 보니'],
+['권역 비교','가람권·누리권','9월 통건물 거래는 가람권 10건, 누리권 6건입니다','같은 가격 구간에서 두 지역을 비교했습니다.',[10,6],'가람권','누리권','건','거래 건수는 지역별 건물 재고에 영향을 받습니다. 건수가 더 많은 지역의 회전율이 더 높다고 단정할 수 없습니다.','9월 가람권 10건, 누리권 6건 거래','9월 30억~500억 원 통건물 거래는 가람권 10건, 누리권 6건입니다.','지역별 건물 수가 달라 이 수치로 매각 속도를 비교하기는 어렵습니다.','건수가 많아도 내 건물이 더 빨리 팔린다는 뜻은 아닙니다.','가상 매매대장 · 9월 · 경계 비중첩','일반 통건물 · 30억~500억 원 · 동일 기준월','부동산·빌딩','두 권역의 9월 거래 비교'],
+['정정 소식','누리권','8월 거래 한 건의 해제가 반영됐습니다','이전 집계 8건 중 해제된 1건이 제외됐습니다.',[8,7],'정정 전','정정 후','건','정정 전 자료를 쓴 초안은 다시 확인해야 합니다. 이미 발행한 원고와 이번 정정 내용을 구분해 둡니다.','누리권 8월 거래, 해제 반영해 7건으로 정정','누리권 8월 통건물 거래가 한 건 해제돼 집계가 8건에서 7건으로 바뀌었습니다.','비교 거래 목록에서 해제된 거래를 빼고 살펴보세요.','희망가의 근거로 삼은 거래가 유효한지 다시 확인하세요.','가상 신고 정정대장 · 8월 계약, 12월 2일 정정','일반 통건물 · 30억~500억 원 · 수정 2판','부동산·빌딩','8월 거래 한 건 해제 반영']]
+const cur=()=>data[S.id], hold=()=>S.id===4
+const channel=()=>({'부동산·빌딩':0,'경제·금리':1,'상권·트렌드':2}[cur()[15]])
+const origin=['가람권 매매대금 1,100억 원','대출 상담 전 살펴볼 기준금리','이번 달에 달라진 상권 소식','건물 증여 전 확인할 평가 기준','가을 주말을 위한 전시 안내']
+const fact=()=>S.id===0&&S.adj?'가람권 10월 거래액은 300억 원 늘었지만, 두 달의 최고가 거래를 한 건씩 빼면 40억 원 줄었습니다.':cur()[10]
+const title=()=>S.id===0&&S.adj?'최고가 거래를 빼면 달라지는 가람권 거래액':cur()[9]
+const action=()=>{
+ if(S.job===0&&S.cycle===2&&S.id===0)return S.role?'매도 전 비슷한 금액대의 거래도 확인해 보세요.':'예산대별로 계약이 몇 건인지 확인해 보세요.'
+ if(S.job===0&&S.cycle===0&&S.id===7)return S.role?'호가를 정할 때 이 거래는 빼세요.':'매입가 비교에서 이 거래는 빼세요.'
+ return cur()[11+S.role]
+}
+const text=()=>fact()+' '+action()
+function handoff(){
+ const tabs='<div class="seg gap" aria-label="발행 주기">'+['일간','주간','월간'].map((x,i)=>pick('cycle',i,x)).join('')+'</div>'
+ if(dailyWaiting())return tabs+'<div class="hint warn gap"><b>오늘 새로 확인된 내용이 없습니다</b><p class="note">지난 통계는 시장 분석에서 볼 수 있습니다. 일간에는 오늘 바뀐 사실이 있는 소식을 고르세요.</p></div>'
+ const lead=['새로 접수된 정정 · 12월 2일','이번 주 해설 · 5장 모두 사용 중','월간 결산 · 4장 중 한 장 교체'][S.cycle]
+ let extra=''
+ if(S.cycle===2) extra='<div class="gap hint '+(S.paired?'':'warn')+'"><b>'+(S.paired?'차트 2/2 · 초안 검토 가능':'차트 1/2 · 발행 보류')+'</b><p class="note">'+(S.paired?'거래·금리 차트를 확인한 예시입니다. 발행 전 검토가 필요합니다.':'실측 금리 차트만 있습니다. 기사는 초안에 담을 수 있습니다.')+'</p>'+B('pair',S.paired?'차트 누락 다시 보기':'거래 차트 추가 예시 보기','aslink')+'</div>'
+ return tabs+'<div class="note gap">'+lead+'</div>'+extra
+}
+const amount=v=>v.toLocaleString('ko-KR')
+const stamp=i=>i===3?'3분기':i===6?'9월':i===7?'8월 정정':'10월'
+const cycleName=()=>['일간','주간','월간'][S.cycle]
+const cardN=()=>[3,5,4][S.cycle]
+const dailyWaiting=()=>S.job===0&&S.cycle===0&&S.id!==7
+const note=()=>S.cycle===2&&!S.paired?'검증된 차트가 1개입니다. 발행 전 거래 차트를 확인해 주세요.':'직접 수정한 원고와 비교하고 같은 분야의 한 장만 바꿉니다.'
+const trigger=()=>[dailyWaiting()?'오늘 정정된 소식 보기':cycleName()+'호 한 장 교체 검토','딜카드 검토 메모 보기','제안서 참고 문구 검토','상담 답변 초안 검토'][S.job]
+const focusAt=s=>{const e=$(s);if(e)e.focus({preventScroll:true})}
+const notify=t=>{$('#alert').textContent=t}
+const opts=(a,v)=>a.map((x,i)=>'<option value="'+i+'" '+(v===i?'selected':'')+'>'+x+'</option>').join('')
+function topbar(){
+ $('#top').innerHTML='<nav aria-label="업무공간">'+B('home',ico('trend')+'CREDEAL','brand')+B('home',ico('home')+'홈')+jobs.map((j,i)=>B('areaJob:'+i,ico(icons[i],colors[i])+j)).join('')+B('trend',ico('trend')+'시장동향','selected','aria-current="page"')+'</nav><div class="mobile row">'+B('home',ico('home'),'plain','aria-label="홈" id="homeMobile"')+'<span class="brandname">시장동향</span></div><div class="row"><span class="pill demo">가상 시안</span>'+B('big',S.big?'기본 글씨':'큰글씨','','id="font" aria-pressed="'+S.big+'"')+'</div>'
+ $('#mobnav').innerHTML=['목록','분석','활용'].map((v,i)=>pick('view',['list','analysis','use'][i],v)).join('')
+ document.body.dataset.view=S.view
+}
+function left(){
+ const ids=data.map((x,i)=>i).filter(i=>(!S.area||curArea(i))&&(!S.filter||S.fav.has(i)))
+ $('#left').innerHTML='<div class="toolbar"><h2>관심 동향</h2>'+B('fold',ico('left'),'plain desktop','id="collapse" aria-label="목록 접기 또는 펼치기" aria-expanded="'+!S.fold+'"')+'</div><div class="rail">'+B('fold','목록 펼치기','plain')+'</div><div class="scroll"><div class="stack"><select id="area" aria-label="관심 지역">'+opts(['전체 관심 지역','가람권','누리권','전국 공통'],S.area)+'</select><div class="seg">'+pick('filter',0,'전체')+pick('filter',1,ico('star')+'저장한 동향')+'</div><div class="line listHead"><span>분석 주제 '+ids.length+'개</span><span>12월 2일 기준</span></div><div class="list">'+(ids.map(i=>B('id:'+i,'<span class="line s"><span>'+data[i][1]+' · '+stamp(i)+'</span><span>'+(i===4?'<em>잠정</em>':'')+(S.fav.has(i)?' ★':'')+'</span></span><b>'+data[i][16]+'</b>','item','aria-current="'+(i===S.id)+'"')).join('')||'<div class="panel note">이 범위에 저장한 동향이 없습니다.'+B('reset','전체 동향 보기','aslink')+'</div>')+'</div></div></div>'
+}
+const curArea=i=>data[i][1].includes(['','가람권','누리권','전국'][S.area])
+const visible=i=>(!S.area||curArea(i))&&(!S.filter||S.fav.has(i))
+const enabled=()=>visible(S.id)
+
+function chart(){
+ const d=cur(),first=!S.id,adj=first&&S.adj, a=d[4],val=i=>a[i]-(adj?a[i+2]:0),max=Math.max(a[0],a[1]), num=n=>S.id===1?n.toFixed(2):amount(n),unit=d[7]
+ const bars=[0,1].map(i=>{
+  const label=first&&!adj?a[i+2]:0,main=val(i)-label
+  return '<div class="barrow"><span>'+d[i+5]+'</span><div class="track"><span class="bar '+(!first&&!i?'base':'')+'" style="width:'+100*main/max+'%">'+(label?amount(main):'')+'</span>'+(label?'<span class="bar last" style="width:'+100*label/max+'%">'+amount(label)+'</span>':'')+'</div><strong>'+num(val(i))+unit+'</strong></div>'
+ }).join('')
+ return '<figure><div class="line"><h2>'+(first?'월별 거래액':S.id===4?'연면적 확인 건수':d[0]+' 비교')+'</h2>'+(first?'<div class="seg">'+pick('adj',0,'전체')+pick('adj',1,'최고가 1건 제외')+'</div>':'')+'</div><div class="graph">'+bars+'</div>'+(first&&!adj?'<div class="row s muted"><span><i class="dot" style="background:#6950c9"></i>나머지 거래액</span><span><i class="dot" style="background:#aa96ee"></i>최고가 거래 1건</span></div>':'')+'</figure>'
+}
+function center(){
+ const d=cur(),fav=S.fav.has(S.id), main=!S.id,
+ stat=(name,v,n,cl)=>'<div class="stat">'+name+'<strong>'+v+'</strong><small class="'+cl+'">'+n+'</small></div>'
+ const toolbar='<div class="toolbar"><h2>시장 분석</h2><div class="row tight">'+(enabled()?B('fav',ico('star')+(fav?'저장됨':'저장'),'plain '+(fav?'purple':''),'aria-pressed="'+fav+'"'):'')+B('view:use','업무에 활용 '+ico('arrow'),'onlytab')+'</div></div>'
+ const details='<div class="panel slim gap"><button class="details" data-a="info" aria-expanded="'+S.info+'"><span class="info">'+ico('book')+'출처와 계산 근거</span>'+ico('down')+'</button>'+(S.info?'<div class="note rule"><b>'+d[13]+'</b><p>'+d[14]+'</p>'+(main?'<table><thead><tr><th>월</th><th>전체</th><th>최고가</th><th>제외 후</th></tr></thead><tbody><tr><td>9월</td><td>800억</td><td>150억</td><td>650억</td></tr><tr><td>10월</td><td>1,100억</td><td>490억</td><td>610억</td></tr></tbody></table><p>총액 증감률은 (1,100 − 800) ÷ 800 = 37.5%입니다. 최고가를 각각 빼면 610 − 650 = −40억 원입니다.</p>':'')+'<p class="gap">시안 기준일 2026.12.02 · 가상 자료입니다. 실거래 판단이나 발행에 사용할 수 없습니다.</p></div>':'')+'</div>'
+ $('#center').innerHTML=toolbar+'<div class="scroll"><div class="wrap">'+(enabled()?'<article class="panel"><div class="line s muted"><span class="info">'+ico('pin')+d[1]+' · 2026년 '+stamp(S.id)+' · '+d[0]+'</span><span class="pill '+(hold()?'alert':'ok')+'">'+(hold()?'잠정 · 활용 보류':S.id===7?'정정 반영':'집계 완료')+'</span></div><h1 tabindex="-1" class="gap">'+d[2]+'</h1><p class="muted">'+d[3]+'</p>'+(main?'<div class="figures">'+stat('10월 거래액','1,100억 원','전월보다 37.5% 증가','pos')+stat('10월 거래 건수','9건','전월보다 1건 감소','neg')+'</div>':'<div class="rule"></div>')+chart()+'<div class="hint gap '+(hold()?'warn':'')+'"><h3>'+(main?(S.adj?'10월이 40억 원 적습니다':'최고가 거래를 빼면 어떨까요?'):hold()?'가격을 표시하지 않는 이유':'고객에게 설명할 때')+'</h3><p>'+(main&&S.adj?'9월은 800억 원에서 150억 원을 빼면 650억 원입니다. 10월은 1,100억 원에서 490억 원을 뺀 610억 원입니다.':d[8])+'</p></div><p class="s muted gap">'+d[14]+'</p></article>'+details:'<div class="panel">선택한 조건에 맞는 동향이 없습니다. '+B('reset','전체 동향 보기','aslink')+'</div>')+'</div></div><div class="foot onlymobile">'+B('view:use','업무에 활용 '+ico('arrow'),'primary fill')+'</div>'
+}
+const content=()=>[text(),'이 자료가 다루는 범위는 '+cur()[1]+'입니다. 고객용 딜카드에서 특정 주소나 임차인을 추정할 단서가 있는지 확인하세요. 권역 통계를 개별 매물의 수익 근거로 쓰지 않습니다.',fact()+' 해당 매물의 가격과 수익성은 현장 및 임대 자료로 별도 확인합니다.','문의하신 시장 상황을 전해 드립니다. '+text()][S.job]
+function right(){
+ const j=S.job,d=cur(),ok=enabled()&&!hold()
+ const target='<div class="stack tight"><label class="s muted" for="job">사용할 공간</label><select id="job" class="fill">'+opts(jobs,S.job)+'</select></div>'
+ const role=(!j||j===3)?'<div class="seg gap">'+pick('role',0,'매수자')+pick('role',1,'건물주')+'</div>':''
+ const preview='<div class="line gap"><h3>'+['고객이 읽을 카드','나만 보는 확인 사항','시장 참고 문안','상담 문구'][j]+'</h3><span class="s muted">'+[cycleName()+'호 · 한 장','내부 전용','제안서 · 별도 구역','답변 초안'][j]+'</span></div><div class="preview gap" style="--tag:'+(!j?['#078067','#2d68be','#7752bf'][channel()]:colors[j])+'"><span class="pill mutedbg">'+(j===1?'고객 비공개':d[15])+'</span><h2>'+(j===1?'블라인드 표기 확인':title())+'</h2><p>'+content()+'</p><div class="rule muted s">'+(j===0?Array.from(text().normalize('NFC')).length+'/96자 · ':'')+d[13]+'</div></div>'
+ let meta=[note(),'점검 메모만 남깁니다. 원본 매물과 고객용 카드는 그대로 유지합니다.','시장 자료와 개별 매물의 임대 수치가 섞이지 않게 구분합니다.','답변을 직접 검토한 뒤 사용하는 문안입니다. 고객에게 발송되지 않습니다.'][j]
+ $('#right').innerHTML='<div class="toolbar"><h2>업무에 활용</h2>'+B('view:analysis',ico('close'),'onlytab plain','aria-label="활용 닫기"')+'<span class="pill desktop">미리보기</span></div><div class="scroll"><div>'+target+(ok?((!j?handoff():'')+(dailyWaiting()?'':role+preview+'<div class="note gap check">'+ico('check')+'<span>'+meta+'</span></div>')):'<div class="hint warn gap"><b>적용할 수 없습니다</b><p>'+(hold()&&enabled()?'표본이 2건입니다. 신고 자료가 더 쌓인 뒤 확인하세요.':'관심 동향 목록에서 항목을 골라 주세요.')+'</p></div>')+(S.record?'<div class="saved gap s">시안에 반영됨 · '+jobs[S.record.j]+'<br><b>'+S.record.title+'</b><br>'+B('undo',ico('back')+'이전 상태로 복원','aslink')+'</div>':'')+'</div></div><div class="foot">'+B(ok?'review':'view:list',ok?trigger()+' '+ico('arrow'):'다른 동향 보기','primary fill')+'<div class="end">가상 자료 · 실제 저장 및 발송 없음</div></div>'
+}
+function paint(){
+ const pos=['left','center','right'].map(n=>$('#'+n+' .scroll')?.scrollTop||0)
+ topbar();left();center();right()
+ document.body.classList.toggle('fold',S.fold)
+ ;['left','center','right'].forEach((n,i)=>$('#'+n+' .scroll').scrollTop=pos[i])
+ const drawer=innerWidth>=1024&&innerWidth<1280&&S.view==='use'
+ ;['#left','#center','#top'].forEach(x=>$(x).inert=drawer)
+}
+function modal(caption,body){
+ const dialog=$('#dialog')
+ dialog.innerHTML='<div class="line dh"><h2 id="dt">'+caption+'</h2>'+B('close',ico('close'),'plain','aria-label="닫기"')+'</div><div class="db stack">'+body+'</div>'
+ if(!dialog.open)dialog.showModal()
+}
+function home(){
+ modal('홈 · 다섯 공간','<p class="note">관심 있는 업무를 누르면 시장동향과 연결되는 예를 볼 수 있습니다.</p><div class="doors">'+jobs.map((j,i)=>B('areaJob:'+i,ico(icons[i],colors[i])+j,'door')).join('')+'</div>'+B('reset','<span class="stack tight"><b>'+ico('trend')+' 시장동향</b><span class="s">가람권 거래액이 늘어난 이유는?</span></span>'+ico('arrow'),'fill hint line')+'<p class="s muted">가상 홈 · 기존 네 공간의 위치를 유지합니다.</p>')
+}
+function slotTitle(i){
+ for(let rec=S.record;rec;rec=rec.prev)if(rec.j===0&&rec.cycle===S.cycle&&rec.slot===i&&rec.role===S.role)return rec.title
+ return S.id===7&&i===0?'누리권 8월 통건물 거래 8건':origin[i]
+}
+function review(){
+ if(!enabled()||hold())return
+ if(dailyWaiting()){S.area=0;S.filter=0;go('id:7');return}
+ const i=channel(),j=S.job
+ const before=slotTitle(i)
+ modal(j?jobs[j]+' · 검토':cycleName()+'호 '+cardN()+'장 중 한 장 교체',(j?'':'<div class="s muted">같은 분야의 '+(i+1)+'번만 선택했습니다. 나머지 '+(cardN()-1)+'장은 유지합니다.</div><div class="ghost">기존 '+(i+1)+'번 · '+cur()[15]+'<br><b>'+before+'</b></div>')+'<div class="hint"><b>'+(j?'활용할 내용':'교체할 기사')+'</b><p>'+ (j===1?'':title()+'<br>')+content()+'</p></div>'+(!j?'<label class="check note"><input type="checkbox" id="ok" style="width:23px;height:23px;flex-shrink:0">직접 수정한 기존 문구를 확인했으며, 이 카드 한 장을 바꿉니다.</label>':'')+'<p class="note">검토용 예시입니다. 이 화면 안에서만 바뀌며 가장 최근 작업을 되돌릴 수 있습니다.</p><div class="line">'+B('close','취소')+B('apply',j?'예시 초안에 반영':'이 한 장만 교체','primary',!j?'disabled':'')+'</div>')
+}
+function go(action){
+ const [k,v]=action.split(':'),num=Number(v),dlg=$('#dialog')
+ if(k==='close'){dlg.close();return}
+ if(k==='home'){home();return}
+ if(k==='review'){review();return}
+ if(k==='areaJob'){modal(jobs[num]+'에서 시장동향 열기','<div class="pill">업무 연결 시안</div><p>'+['주간호를 작성하다가 자료의 출처를 확인합니다. 기존 원고의 편집 위치를 기억합니다.','딜카드의 공개 범위를 점검할 수 있도록 내부용 메모를 준비합니다.','고객에게 보여줄 시장 참고 문구를 확인합니다.','고객에게 시장 상황을 어떻게 설명할지 답변을 준비합니다.'][num]+'</p>'+B('jobGo:'+num,'시장동향에서 확인 '+ico('arrow'),'primary fill'));return}
+ if(k==='apply'){
+  if(!enabled()||hold()||dailyWaiting()||(!S.job&&!$('#ok')?.checked))return
+  S.record={cycle:S.cycle,title:S.job===1?'블라인드 표기 확인':title(),slot:channel(),role:S.role,j:S.job,prev:S.record}
+  dlg.close();right();modal('예시에 반영했습니다','<div class="saved"><b>'+jobs[S.job]+' · '+S.record.title+'</b><p>'+(S.job?'기존 원문과 별도로 검토용 내용을 준비했습니다.':'기존 '+cardN()+'장 중 '+(channel()+1)+'번만 교체했습니다. 표지와 브리핑은 그대로입니다.')+'</p></div>'+(!S.job?'<div class="note">'+note()+'</div><ol>'+origin.slice(0,cardN()).map((o,i)=>'<li style="margin:8px 0">'+(i===channel()?'<b class="purple">'+title()+'</b>':slotTitle(i))+'</li>').join('')+'</ol>':'')+'<div class="line">'+B('undo',ico('back')+'되돌리기')+B('close','확인','primary')+'</div>');return
+ }
+ if(dlg.open)dlg.close()
+ if(k==='undo'){S.record=S.record?.prev||null;right();notify('직전 상태로 복원했습니다.');focusAt('[data-a="review"]');return}
+ if(k==='big'){S.big=!S.big;if(innerWidth>=1280){S.fold=S.big;document.body.classList.toggle('fold',S.fold);$('#collapse').setAttribute('aria-expanded',String(!S.fold))}document.documentElement.style.fontSize=S.big?'21px':'16px';topbar();focusAt('#font');return}
+ if(k==='fold'){S.fold=!S.fold;document.body.classList.toggle('fold',S.fold);$('#collapse').setAttribute('aria-expanded',String(!S.fold));focusAt('#collapse');return}
+ if(k==='adj'||k==='info'){if(k==='adj'){S.adj=num;right()}else S.info=!S.info;let sc=$('#center .scroll').scrollTop;center();$('#center .scroll').scrollTop=sc;focusAt('[data-a="'+action+'"]');if(k==='info'&&S.info)$('#center .scroll').scrollTop=$('#center .scroll').scrollHeight;return}
+ if(k==='pair'){S.paired=!S.paired;right();focusAt('[data-a="pair"]');return}
+ if(k==='cycle'||k==='role'||k==='job'){S[k]=num;right();focusAt((k==='role'||k==='cycle')?'[data-a="'+action+'"]':'#job');return}
+ if(k==='view'||k==='trend'){S.view=v||'analysis';paint();if(S.view==='use')focusAt('#job');else if(S.view==='list')focusAt('#area');else if(innerWidth>=1024&&innerWidth<1280)focusAt('#center [data-a="view:use"]');else focusAt('h1');return}
+ if(k==='fav'){if(S.fav.has(S.id))S.fav.delete(S.id);else S.fav.add(S.id);notify(S.fav.has(S.id)?'저장한 동향에 추가했습니다.':'저장한 동향에서 뺐습니다.')}
+ if(k==='area'||k==='filter')S[k]=num
+ if(k==='reset'||k==='jobGo'){S.area=S.filter=0;if(k==='reset')S.id=0;else S.job=num;S.view=k==='reset'?'analysis':'use'}
+ if(k==='id'){S.id=num;S.view='analysis'}
+ if(!visible(S.id))S.id=Math.max(data.findIndex((d,i)=>visible(i)),0)
+ S.adj=0;S.info=false;paint()
+ $('#center .scroll').scrollTop=0;$('#right .scroll').scrollTop=0
+ if(k==='id'){focusAt('h1');notify(cur()[2])}
+ if(k==='area'){focusAt('#area');$('#left .scroll').scrollTop=0}
+ if(k==='filter'||k==='fav')focusAt('[data-a="'+action+'"]')
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t)go(t.dataset.a)})
+document.addEventListener('change',e=>{let t=e.target;if(t.id==='ok')$('[data-a="apply"]').disabled=!t.checked;else if(t.id==='job'||t.id==='area')go(t.id+':'+t.value)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#dialog').open&&S.view==='use')go('view:analysis')})
+let width=innerWidth;window.addEventListener('resize',()=>{if(width!==innerWidth){width=innerWidth;paint()}})
+paint()
+</script></body></html>

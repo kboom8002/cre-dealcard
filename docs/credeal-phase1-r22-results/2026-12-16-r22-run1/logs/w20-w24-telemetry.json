@@ -1,0 +1,15 @@
+{
+  "measuredAt": "2026-12-16T03:23:31.261Z",
+  "exactHitAssembly": {
+    "samples": 30,
+    "p50Ms": 0.841,
+    "p95Ms": 2.048,
+    "extraLlmCalls": 0
+  },
+  "batchCostBenchmark": {
+    "pricingTableVersion": "r22-internal-2026-12",
+    "luna800k200kUsd": 1.6,
+    "costPer48EditionsUsd": 0.033333,
+    "liveMeasuredSpendUsd": null
+  }
+}

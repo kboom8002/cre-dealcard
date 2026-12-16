@@ -88,17 +88,33 @@ export function normalizeFloorScaleDisplay(rawVal: string): string {
  */
 export function enrichBareSqmWithPyeong(text: string): string {
   if (!text || !text.includes('㎡')) return text;
-  return text.replace(/(\d[\d,]*(?:\.\d+)?)\s*㎡/g, (match, numStr, offset, fullStr) => {
-    const windowStart = Math.max(0, Number(offset) - 18);
-    const windowEnd = Math.min(fullStr.length, Number(offset) + match.length + 18);
-    const nearby = fullStr.slice(windowStart, windowEnd);
-    if (nearby.includes('평') || nearby.includes('/㎡') || nearby.includes('당')) {
-      return match;
-    }
-    const sqmVal = Number(String(numStr).replace(/,/g, ''));
-    if (!Number.isFinite(sqmVal) || sqmVal <= 0) return match;
-    return `${formatPyeong(sqmVal, 1)}평 (${numStr}㎡)`;
-  });
+  return text.replace(
+    /(?:(\d[\d,]*(?:\.\d+)?)\s*~\s*)?(\d[\d,]*(?:\.\d+)?)\s*㎡/g,
+    (match, loStr, hiStr, offset, fullStr) => {
+      const windowStart = Math.max(0, Number(offset) - 18);
+      const windowEnd = Math.min(fullStr.length, Number(offset) + match.length + 18);
+      const nearby = fullStr.slice(windowStart, windowEnd);
+      if (nearby.includes('평') || nearby.includes('/㎡') || nearby.includes('당')) {
+        return match;
+      }
+      if (loStr) {
+        const loVal = Number(String(loStr).replace(/,/g, ''));
+        const hiVal = Number(String(hiStr).replace(/,/g, ''));
+        if (!Number.isFinite(loVal) || !Number.isFinite(hiVal) || loVal <= 0 || hiVal <= 0) {
+          return match;
+        }
+        return `${formatPyeong(loVal, 1)}~${formatPyeong(hiVal, 1)}평 (${loStr}~${hiStr}㎡)`;
+      }
+      const sqmVal = Number(String(hiStr).replace(/,/g, ''));
+      if (!Number.isFinite(sqmVal) || sqmVal <= 0) return match;
+      const prevChar = Number(offset) > 0 ? fullStr[Number(offset) - 1] : '';
+      const nextChar = fullStr[Number(offset) + match.length] ?? '';
+      if (prevChar === '(' && nextChar === ')') {
+        return `${formatPyeong(sqmVal, 1)}평 · ${hiStr}㎡`;
+      }
+      return `${formatPyeong(sqmVal, 1)}평 (${hiStr}㎡)`;
+    },
+  );
 }
 
 export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
@@ -551,6 +567,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       preparedMetrics.slice(0, 6).forEach((pm, i) => {
         const r = Math.floor(i / sCols);
         const c = i % sCols;
+        const isKoreanHeavySw = /[가-힣]/.test(pm.normCardVal) && pm.normCardVal.length >= 5 && !/\d+(?:\.\d+)?(?:%|억)/.test(pm.normCardVal);
         L.stat(
           slide,
           mx + c * (sCardW + sGapX),
@@ -560,7 +577,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
           pm.normCardVal,
           pm.unit,
           pm.normCardSub,
-          { h: sCardH },
+          { h: sCardH, vs: isKoreanHeavySw ? 17.5 : 22.0 },
         );
       });
       const rowsUsed = Math.ceil(Math.min(6, preparedMetrics.length) / sCols);
@@ -575,7 +592,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         if (idx > 0) {
           slide.addShape('line', {
             x: vx - vGap / 2, y: vStartY, w: 0, h: vColH,
-            line: { color: C.line, width: 0.5 },
+            line: { color: 'CBD5E1', width: 0.85 },
           });
         }
         slide.addText(`0${idx + 1}`, {
@@ -672,7 +689,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         });
         slide.addShape('rect', {
           x: mx, y: ry, w: 0.56, h: pH,
-          fill: { color: idx === 0 ? C.brass : C.ink2 },
+          fill: { color: C.ink2 },
         });
         slide.addText(`${idx + 1}`, {
           x: mx, y: ry, w: 0.56, h: pH,
@@ -759,9 +776,9 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
 
       const mCols = 2;
       const mGapX = 0.20;
-      const mGapY = 0.18;
+      const mGapY = 0.16;
       const mCardW = (stageW - mGapX) / mCols;
-      const mCardH = 1.32;
+      const mCardH = 1.18;
       preparedMetrics.slice(0, 6).forEach((pm, i) => {
         const r = Math.floor(i / mCols);
         const c = i % mCols;
@@ -774,7 +791,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
           pm.normCardVal,
           pm.unit,
           pm.normCardSub,
-          { h: mCardH },
+          { h: mCardH, ...(i === 0 ? { fill: 'FBF6EC', lineCol: C.brass } : {}) },
         );
       });
       if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
@@ -811,10 +828,16 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
           x: mx + 0.22, y: startY + 1.38, w: heroW - 0.44, h: 0,
           line: { color: C.line, width: 0.6 },
         });
-        slide.addText(`${sixthMetric.cleanLabel}  ·  ${sixthMetric.normCardVal}`, {
-          x: mx + 0.22, y: startY + 1.50, w: heroW - 0.44, h: 0.42,
-          fontFace: KR, fontSize: 11.0, bold: true, color: C.green, shrinkText: true, margin: 0,
-        });
+        slide.addText(
+          [
+            { text: `${sixthMetric.cleanLabel} · `, options: { fontFace: KR, fontSize: 11.0, bold: true, color: 'CBD5E1' } },
+            { text: sixthMetric.normCardVal, options: { fontFace: KR, fontSize: 11.0, bold: true, color: 'E2B75B' } },
+          ],
+          {
+            x: mx + 0.22, y: startY + 1.50, w: heroW - 0.44, h: 0.42,
+            shrinkText: true, margin: 0,
+          },
+        );
       }
 
       preparedMetrics.slice(1, 5).forEach((pm, idx) => {
@@ -945,7 +968,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       L.rows(slide, rightMatX, ptStart, rightMatW, summaryLedgerRows, {
         rh: 0.44,
         fs: 10.0,
-        labRatio: 0.44,
+        labRatio: 0.36,
         openTableStyle: true,
       });
 

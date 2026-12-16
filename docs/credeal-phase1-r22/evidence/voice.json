@@ -1,0 +1,150 @@
+{
+  "sourceCommit": "d322393a",
+  "fixture": "sampleAtoms",
+  "observations": 72,
+  "changed": 72,
+  "hangeulBeforeReplacement": 21,
+  "cases": [
+    {
+      "role": "owner",
+      "tone": "positive",
+      "preset": "calm_advisor",
+      "joinedAtZeroBasedIndex": []
+    },
+    {
+      "role": "owner",
+      "tone": "positive",
+      "preset": "yield_focused",
+      "joinedAtZeroBasedIndex": []
+    },
+    {
+      "role": "owner",
+      "tone": "positive",
+      "preset": "field_broker",
+      "joinedAtZeroBasedIndex": []
+    },
+    {
+      "role": "owner",
+      "tone": "neutral",
+      "preset": "calm_advisor",
+      "joinedAtZeroBasedIndex": [
+        1,
+        2
+      ]
+    },
+    {
+      "role": "owner",
+      "tone": "neutral",
+      "preset": "yield_focused",
+      "joinedAtZeroBasedIndex": [
+        1,
+        2
+      ]
+    },
+    {
+      "role": "owner",
+      "tone": "neutral",
+      "preset": "field_broker",
+      "joinedAtZeroBasedIndex": [
+        1,
+        2
+      ]
+    },
+    {
+      "role": "owner",
+      "tone": "negative",
+      "preset": "calm_advisor",
+      "joinedAtZeroBasedIndex": []
+    },
+    {
+      "role": "owner",
+      "tone": "negative",
+      "preset": "yield_focused",
+      "joinedAtZeroBasedIndex": []
+    },
+    {
+      "role": "owner",
+      "tone": "negative",
+      "preset": "field_broker",
+      "joinedAtZeroBasedIndex": []
+    },
+    {
+      "role": "buyer",
+      "tone": "positive",
+      "preset": "calm_advisor",
+      "joinedAtZeroBasedIndex": [
+        1
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "positive",
+      "preset": "yield_focused",
+      "joinedAtZeroBasedIndex": [
+        1
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "positive",
+      "preset": "field_broker",
+      "joinedAtZeroBasedIndex": [
+        1
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "neutral",
+      "preset": "calm_advisor",
+      "joinedAtZeroBasedIndex": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "neutral",
+      "preset": "yield_focused",
+      "joinedAtZeroBasedIndex": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "neutral",
+      "preset": "field_broker",
+      "joinedAtZeroBasedIndex": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "negative",
+      "preset": "calm_advisor",
+      "joinedAtZeroBasedIndex": [
+        1
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "negative",
+      "preset": "yield_focused",
+      "joinedAtZeroBasedIndex": [
+        1
+      ]
+    },
+    {
+      "role": "buyer",
+      "tone": "negative",
+      "preset": "field_broker",
+      "joinedAtZeroBasedIndex": [
+        1
+      ]
+    }
+  ]
+}

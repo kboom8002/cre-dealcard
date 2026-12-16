@@ -1,0 +1,647 @@
+/**
+ * @file src/domain/magazine/r22-contracts.ts
+ * @description CREDEAL R2.2 공통 계약 — 원천·시각·권역·주기·편집·월간차트·승인·전달 단일 규격.
+ *
+ * - Unicode NFC 코드포인트 기반 정밀 글자 수 검증(절단/폰트축소 금지)
+ * - 일간 3장, 주간·월간 기본 4장(일반판 3~5장), 간편판 3장
+ * - 표지 길이: 일간 12~23자, 주간 12~30자, 월간 12~35자
+ * - 브리핑: 3줄 × 44자 이내, 카드 제목 44자 이내, 해설 96자 이내 완결 2문장(불변 사실문 + 예산 맞춤 조언)
+ * - 월간 전용 서로 다른 실측 그래픽 2개(참고치·단일지표·빈시계열 차단)
+ * - CycleId / PeriodKey 분리 및 7대 권역 + 서울 공통(48고유 조합/주기) 검증
+ */
+
+import { createHash } from "node:crypto";
+import type { AxiosUnitIssue, MonthlyRegionalChart } from "./types";
+
+export const R22_CONTRACT_VERSION = "p1.assembly.r2" as const;
+
+export type SourceUsagePurpose =
+  | "discovery"
+  | "store"
+  | "extract"
+  | "sendToModel"
+  | "quote"
+  | "derive"
+  | "display";
+
+export type EditionLifecycleStatus =
+  | "pre_generation"
+  | "draft"
+  | "checking"
+  | "needs_review"
+  | "ready_for_approval"
+  | "approved"
+  | "published";
+
+export type R22ReviewReasonCode =
+  | "UNBOUND_CLAIM"
+  | "CONTEXT_MISMATCH"
+  | "PARTIAL_SOURCE"
+  | "CHART_PAIR_INCOMPLETE"
+  | "ANCHOR_MISSING"
+  | "CHECK_INCOMPLETE"
+  | "REVISION_CONFLICT"
+  | "APPROVAL_STALE"
+  | "CARD_COUNT"
+  | "COPY_OVERFLOW"
+  | "RIGHTS_BLOCKED"
+  | "NO_ELIGIBLE_SOURCE"
+  | "CHANNEL_DUPLICATE"
+  | "BRIEFING_FORMAT";
+
+export interface R22ReviewReason {
+  code: R22ReviewReasonCode;
+  slotId?: string;
+  message: string;
+  required?: number;
+  available?: number;
+  actionHint?: string;
+}
+
+export interface UnifiedEditionReviewResult {
+  contractVersion: typeof R22_CONTRACT_VERSION;
+  status: EditionLifecycleStatus;
+  readyForApproval: boolean;
+  deliveryAllowed: boolean;
+  reasons: R22ReviewReason[];
+  draftVersion: number;
+  approvalVersion?: string | null;
+  evidenceDigest: string;
+  message: string;
+}
+
+export const R22_CANONICAL_8_REGIONS = [
+  "gbd",
+  "seongsu",
+  "ybd",
+  "mapo",
+  "songpa",
+  "bundang",
+  "cbd",
+  "seoul_all",
+] as const;
+
+export type R22CanonicalRegionKey = (typeof R22_CANONICAL_8_REGIONS)[number];
+
+export interface RegionScopeSpec {
+  interestRegionLabel: string;
+  regionKey: R22CanonicalRegionKey | "unsupported";
+  codeSet: readonly string[];
+  scopeLabel: string;
+  scopeVersion: string;
+  assetScope: "whole_building" | "retail" | "office" | "mixed" | "na";
+  population: "whole_ge5" | "whole_30_500";
+}
+
+export const SEOUL_25_SIGUNGU_CODES: readonly string[] = [
+  "11110", "11140", "11170", "11200", "11215",
+  "11230", "11260", "11290", "11305", "11320",
+  "11350", "11380", "11410", "11440", "11470",
+  "11500", "11530", "11545", "11560", "11590",
+  "11620", "11650", "11680", "11710", "11740",
+] as const;
+
+export const R22_REGION_SCOPE_MAP: Readonly<Record<R22CanonicalRegionKey, RegionScopeSpec>> = {
+  gbd: {
+    interestRegionLabel: "강남·서초",
+    regionKey: "gbd",
+    codeSet: ["11680", "11650"],
+    scopeLabel: "서울특별시 강남구·서초구",
+    scopeVersion: "r22.1-gbd",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+  seongsu: {
+    interestRegionLabel: "성수·서울숲",
+    regionKey: "seongsu",
+    codeSet: ["11200"],
+    scopeLabel: "서울특별시 성동구(성수·서울숲·왕십리)",
+    scopeVersion: "r22.1-seongsu",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+  ybd: {
+    interestRegionLabel: "여의도·영등포",
+    regionKey: "ybd",
+    codeSet: ["11560"],
+    scopeLabel: "서울특별시 영등포구(여의도·당산)",
+    scopeVersion: "r22.1-ybd",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+  mapo: {
+    interestRegionLabel: "마포·홍대",
+    regionKey: "mapo",
+    codeSet: ["11440"],
+    scopeLabel: "서울특별시 마포구(홍대·합정·서교)",
+    scopeVersion: "r22.1-mapo",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+  songpa: {
+    interestRegionLabel: "송파·잠실·문정",
+    regionKey: "songpa",
+    codeSet: ["11710"],
+    scopeLabel: "서울특별시 송파구(잠실·문정·풍납)",
+    scopeVersion: "r22.1-songpa",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+  bundang: {
+    interestRegionLabel: "분당·판교",
+    regionKey: "bundang",
+    codeSet: ["41135"],
+    scopeLabel: "경기도 성남시 분당구(분당·판교)",
+    scopeVersion: "r22.1-bundang",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+  cbd: {
+    interestRegionLabel: "종로·중구(도심)",
+    regionKey: "cbd",
+    codeSet: ["11110", "11140"],
+    scopeLabel: "서울특별시 종로구·중구",
+    scopeVersion: "r22.1-cbd",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+  seoul_all: {
+    interestRegionLabel: "서울 전체",
+    regionKey: "seoul_all",
+    codeSet: SEOUL_25_SIGUNGU_CODES,
+    scopeLabel: "서울특별시 25개 자치구 전체(분당구 41135 제외)",
+    scopeVersion: "r22.1-seoul25",
+    assetScope: "whole_building",
+    population: "whole_ge5",
+  },
+};
+
+/**
+ * Unicode NFC 정규화 후 코드포인트 단위 문자 수를 반환한다.
+ */
+export function countNfcCodepoints(text: string | null | undefined): number {
+  const clean = String(text ?? "").normalize("NFC").replace(/\r\n?/g, "\n").trim();
+  return Array.from(clean).length;
+}
+
+export function sha256Hex(text: string): string {
+  return createHash("sha256").update(String(text ?? "").normalize("NFC"), "utf8").digest("hex");
+}
+
+export function splitIntoCompleteSentences(text: string): string[] {
+  const clean = String(text ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  return clean
+    .split(/(?<=[.!?])\s+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * 96자 계약에 맞는 완결 2문장을 구성한다.
+ * - 사실문(`factLine`)은 바이트/문자 단위로 불변 보존한다(임의 절단 금지).
+ * - 남은 글자 예산(`96 - countNfcCodepoints(factLine) - 1`)에 맞는 조언 문장 후보를 선택한다.
+ */
+export function fitAdviceToRemainingBudget(params: {
+  factLine: string;
+  preferredAdvice: string;
+  fallbackAdvices?: readonly string[];
+  maxTotalChars?: number;
+}): {
+  ok: boolean;
+  factLine: string;
+  actionLine: string;
+  brief: string;
+  totalChars: number;
+  factChars: number;
+  remainingBudget: number;
+  overflowChars: number;
+} {
+  const maxTotal = params.maxTotalChars ?? 96;
+  const factLine = String(params.factLine ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
+  const factChars = countNfcCodepoints(factLine);
+  const remainingBudget = maxTotal - factChars - 1;
+  const candidates = [params.preferredAdvice, ...(params.fallbackAdvices ?? [])]
+    .map((c) => String(c ?? "").normalize("NFC").replace(/\s+/g, " ").trim())
+    .filter((c) => c.length > 0 && /[다요죠][.!?]$/u.test(c));
+
+  for (const cand of candidates) {
+    const candChars = countNfcCodepoints(cand);
+    if (candChars <= remainingBudget) {
+      const brief = `${factLine} ${cand}`.trim();
+      const totalChars = countNfcCodepoints(brief);
+      if (totalChars <= maxTotal) {
+        return {
+          ok: true,
+          factLine,
+          actionLine: cand,
+          brief,
+          totalChars,
+          factChars,
+          remainingBudget,
+          overflowChars: 0,
+        };
+      }
+    }
+  }
+
+  const fallbackAction = candidates[0] ?? String(params.preferredAdvice ?? "").normalize("NFC").trim();
+  const brief = fallbackAction ? `${factLine} ${fallbackAction}`.trim() : factLine;
+  const totalChars = countNfcCodepoints(brief);
+  return {
+    ok: false,
+    factLine,
+    actionLine: fallbackAction,
+    brief,
+    totalChars,
+    factChars,
+    remainingBudget,
+    overflowChars: Math.max(0, totalChars - maxTotal),
+  };
+}
+
+/**
+ * KST 예정 실행 시각과 자료 기준 기간으로 회차 식별자(`cycleId`)와 실행 슬롯 키를 생성한다.
+ * 같은 달 1·15·28일 실행이 동일 `periodKey`를 공유하더라도 서로 다른 `cycleId`로 구분된다.
+ */
+export function buildR22CyclePlanKey(params: {
+  cadence: "daily" | "weekly" | "monthly";
+  periodKey: string;
+  scheduledDateKst: string; // YYYY-MM-DD
+  phase: "all" | "ensembles";
+  regions: readonly string[];
+}): { cycleId: string; slotIdempotencyKey: string; sortedRegions: R22CanonicalRegionKey[] } {
+  const allowed = new Set<string>(R22_CANONICAL_8_REGIONS);
+  const cleaned = params.regions.map((r) => String(r).trim()).filter(Boolean);
+  if (cleaned.length === 0) {
+    throw new Error("EMPTY_EXPLICIT_REGIONS");
+  }
+  for (const r of cleaned) {
+    if (!allowed.has(r)) {
+      throw new Error(`UNSUPPORTED_REGION:${r}`);
+    }
+  }
+  if (params.phase !== "all" && params.phase !== "ensembles") {
+    throw new Error(`INVALID_PHASE:${String(params.phase)}`);
+  }
+  const sortedRegions = Array.from(new Set(cleaned)).sort() as R22CanonicalRegionKey[];
+  const cycleId = `${params.cadence}/${params.periodKey}/${params.scheduledDateKst}`;
+  const slotIdempotencyKey = JSON.stringify([cycleId, params.phase, sortedRegions]);
+  return { cycleId, slotIdempotencyKey, sortedRegions };
+}
+
+/**
+ * 발행 시점까지 변조되지 않은 사실문·근거·차트·승인 상태인지 단일 계약으로 판정한다.
+ */
+export interface R22EditionContractInput {
+  cadence: "daily" | "weekly" | "monthly" | "special";
+  format?: "standard" | "simple";
+  headline: string;
+  briefingLines: readonly string[];
+  unitIssues: ReadonlyArray<{
+    id?: string;
+    channel?: string;
+    memoTone?: string;
+    title: string;
+    brief: string;
+    source?: string;
+    sources?: readonly string[];
+    evidence?: string;
+    claimIds?: readonly string[];
+    factLine?: string;
+    lockedFactLineSha256?: string;
+    rights?: "allowed" | "unknown" | "blocked";
+    sourceReady?: boolean;
+    manualConflict?: boolean;
+    scopeMismatch?: boolean;
+  }>;
+  monthlyCharts?: readonly MonthlyRegionalChart[];
+  draftVersion?: number;
+  synthetic?: boolean;
+  isLegacyArchiveReadOnly?: boolean;
+  isXlarge?: boolean;
+  criticSummary?: {
+    requiredChecks: number;
+    completedChecks: number;
+    s0: number;
+    s1: number;
+    score?: number | null;
+  };
+  audienceBound?: boolean;
+  asOfIso?: string;
+  reviewAfterIso?: string;
+  expectedRegionKey?: string;
+  actualRegionKey?: string;
+  expectedPeriodKey?: string;
+  actualPeriodKey?: string;
+}
+
+const CHANNEL_TONE_SSOT: Readonly<Record<string, string>> = {
+  economy_finance: "amber",
+  real_estate: "sky",
+  commercial_trend: "mint",
+  culture_lifestyle: "lavender",
+  tax_wealth: "peach",
+};
+
+export function evaluateNewEditionApprovalContract(
+  input: R22EditionContractInput,
+): UnifiedEditionReviewResult {
+  const reasons: R22ReviewReason[] = [];
+  const format = input.format ?? "standard";
+  const effectiveCadence = input.cadence === "special" ? "daily" : input.cadence;
+  const maxCards = effectiveCadence === "daily" || format === "simple" ? 3 : 5;
+  const minCards = 3;
+
+  if (input.synthetic) {
+    reasons.push({
+      code: "UNBOUND_CLAIM",
+      message: "합성·예시 원고는 고객에게 발행할 수 없습니다.",
+    });
+  }
+
+  if (
+    input.expectedRegionKey &&
+    input.actualRegionKey &&
+    input.expectedRegionKey !== input.actualRegionKey
+  ) {
+    reasons.push({
+      code: "CONTEXT_MISMATCH",
+      message: `요청 권역(${input.expectedRegionKey})과 실제 근거 권역(${input.actualRegionKey})이 다릅니다.`,
+    });
+  }
+
+  if (
+    input.expectedPeriodKey &&
+    input.actualPeriodKey &&
+    input.expectedPeriodKey !== input.actualPeriodKey
+  ) {
+    reasons.push({
+      code: "CONTEXT_MISMATCH",
+      message: `요청 기간(${input.expectedPeriodKey})과 실제 자료 기간(${input.actualPeriodKey})이 다릅니다.`,
+    });
+  }
+
+  if (input.asOfIso && input.reviewAfterIso && input.reviewAfterIso <= input.asOfIso) {
+    reasons.push({
+      code: "APPROVAL_STALE",
+      message: "자료 재검토 기한이 경과해 최신 원천 확인이 필요합니다.",
+    });
+  }
+
+  // 1) 표지 길이
+  const hLen = countNfcCodepoints(input.headline);
+  const hMax = effectiveCadence === "daily" ? 23 : effectiveCadence === "weekly" ? 30 : 35;
+  if (hLen < 12 || hLen > hMax) {
+    reasons.push({
+      code: "COPY_OVERFLOW",
+      slotId: "headline",
+      message: `표지 제목은 12~${hMax}자여야 합니다 (현재 ${hLen}자).`,
+      required: hMax,
+      available: hLen,
+    });
+  }
+
+  // 2) 시장 브리핑 3줄 × 44자
+  if (input.briefingLines.length !== 3) {
+    reasons.push({
+      code: "BRIEFING_FORMAT",
+      slotId: "briefing",
+      message: `시장 브리핑은 정확히 3줄이어야 합니다 (현재 ${input.briefingLines.length}줄).`,
+      required: 3,
+      available: input.briefingLines.length,
+    });
+  }
+  input.briefingLines.forEach((rawLine, idx) => {
+    const clean = String(rawLine ?? "").replace(/^[•\-\s]+/, "").normalize("NFC").trim();
+    const len = countNfcCodepoints(clean);
+    if (!clean || len > 44 || !/[다요죠][.!?]$/u.test(clean)) {
+      reasons.push({
+        code: len > 44 ? "COPY_OVERFLOW" : "BRIEFING_FORMAT",
+        slotId: `briefing[${idx}]`,
+        message: `브리핑 ${idx + 1}번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 ${len}자).`,
+        required: 44,
+        available: len,
+      });
+    }
+  });
+
+  // 3) 카드 수 & 채널 & 개별 카드 규격
+  const cards = input.unitIssues;
+  if (cards.length < minCards || cards.length > maxCards) {
+    reasons.push({
+      code: "CARD_COUNT",
+      slotId: "unitIssues",
+      message: `${effectiveCadence}(${format}) 뉴스 카드는 ${minCards}~${maxCards}장이어야 합니다 (현재 ${cards.length}장).`,
+      required: minCards,
+      available: cards.length,
+    });
+  }
+
+  const seenChannels = new Set<string>();
+  cards.forEach((card, idx) => {
+    const slotId = card.id || `issue[${idx}]`;
+    const ch = card.channel ?? "";
+    if (ch) {
+      if (seenChannels.has(ch)) {
+        reasons.push({
+          code: "CHANNEL_DUPLICATE",
+          slotId,
+          message: `같은 호 안에서 채널(${ch})이 중복됐습니다.`,
+        });
+      }
+      seenChannels.add(ch);
+      if (effectiveCadence === "daily" && ch === "culture_lifestyle") {
+        reasons.push({
+          code: "CONTEXT_MISMATCH",
+          slotId,
+          message: "일간호에는 문화·생활 채널을 편성할 수 없습니다.",
+        });
+      }
+      if (card.memoTone && CHANNEL_TONE_SSOT[ch] && card.memoTone !== CHANNEL_TONE_SSOT[ch]) {
+        reasons.push({
+          code: "CONTEXT_MISMATCH",
+          slotId,
+          message: `채널(${ch}) 고정 파스텔 톤(${CHANNEL_TONE_SSOT[ch]})과 일치하지 않습니다.`,
+        });
+      }
+    }
+
+    const titleLen = countNfcCodepoints(card.title);
+    if (!card.title.trim() || titleLen > 44) {
+      reasons.push({
+        code: "COPY_OVERFLOW",
+        slotId: `${slotId}.title`,
+        message: `카드 제목은 44자 이내여야 합니다 (현재 ${titleLen}자).`,
+        required: 44,
+        available: titleLen,
+      });
+    }
+
+    const briefLen = countNfcCodepoints(card.brief);
+    const sentences = splitIntoCompleteSentences(card.brief);
+    if (briefLen > 96) {
+      reasons.push({
+        code: "COPY_OVERFLOW",
+        slotId: `${slotId}.brief`,
+        message: `해설이 ${briefLen - 96}자 깁니다 (최대 96자, 현재 ${briefLen}자). 사실은 두고 조언 문장을 줄여 주세요.`,
+        required: 96,
+        available: briefLen,
+        actionHint: "긴 문장을 96자 이내 2문장으로 교체",
+      });
+    }
+    if (sentences.length !== 2 || !/[다요죠][.!?]$/u.test(card.brief.trim())) {
+      reasons.push({
+        code: "COPY_OVERFLOW",
+        slotId: `${slotId}.brief`,
+        message: `해설은 사실문·조언문 2문장으로 완결돼야 합니다 (현재 ${sentences.length}문장).`,
+      });
+    }
+
+    if (card.lockedFactLineSha256) {
+      const actualFact = sentences[0] ?? card.factLine ?? "";
+      if (sha256Hex(actualFact) !== card.lockedFactLineSha256) {
+        reasons.push({
+          code: "UNBOUND_CLAIM",
+          slotId: `${slotId}.fact`,
+          message: "원천 검증된 사실문 바이트 지문이 변경되어 재검증이 필요합니다.",
+        });
+      }
+    }
+
+    if (card.rights === "blocked" || card.rights === "unknown") {
+      reasons.push({
+        code: "RIGHTS_BLOCKED",
+        slotId,
+        message: "원천 사용 권한이 확인되지 않은 기사는 발행할 수 없습니다.",
+      });
+    }
+    if (card.sourceReady === false) {
+      reasons.push({
+        code: "PARTIAL_SOURCE",
+        slotId,
+        message: "원천 근거 자료가 아직 준비되지 않았습니다.",
+      });
+    }
+    if (card.scopeMismatch) {
+      reasons.push({
+        code: "CONTEXT_MISMATCH",
+        slotId,
+        message: "카드 권역 또는 기간이 호 설정과 다릅니다.",
+      });
+    }
+    if (card.manualConflict) {
+      reasons.push({
+        code: "REVISION_CONFLICT",
+        slotId,
+        message: "직접 수정한 문구와 신규 분석 사이에 충돌이 있습니다.",
+      });
+    }
+  });
+
+  // 4) 월간 실측 그래픽 2개 엄격 검사 (일간·주간은 0개)
+  const charts = input.monthlyCharts ?? [];
+  if (effectiveCadence === "monthly") {
+    const validObserved = charts.filter(
+      (c) =>
+        c &&
+        !c.isPlaceholder &&
+        c.sourceMode === "public_db" &&
+        Boolean(c.authorityLabel && c.authorityLabel.trim()) &&
+        Array.isArray(c.series) &&
+        c.series.length >= 2 &&
+        c.series.every((pt) => Number.isFinite(pt.primaryValue)),
+    );
+    const distinctChartTypes = new Set(validObserved.map((c) => c.chartType));
+    if (charts.length !== 2 || validObserved.length !== 2 || distinctChartTypes.size !== 2) {
+      reasons.push({
+        code: "CHART_PAIR_INCOMPLETE",
+        slotId: "chart:pair",
+        message: `월간호는 서로 다른 검증된 실측 그래픽 2개가 필수입니다 (유효 실측 ${validObserved.length}/2개).`,
+        required: 2,
+        available: validObserved.length,
+        actionHint: "실측 두 지표를 다시 확인하거나 자료 도착 후 승인을 재개하세요.",
+      });
+    }
+  } else if (charts.length > 0) {
+    reasons.push({
+      code: "CHART_PAIR_INCOMPLETE",
+      slotId: "chart:cadence",
+      message: "일간·주간 뉴스레터에는 월간 통계 그래픽을 포함할 수 없습니다.",
+      required: 0,
+      available: charts.length,
+    });
+  }
+
+  // 5) 비평기·불변식 검사
+  if (input.criticSummary) {
+    const cs = input.criticSummary;
+    if (cs.completedChecks < cs.requiredChecks || cs.score === null) {
+      reasons.push({
+        code: "CHECK_INCOMPLETE",
+        slotId: "critic",
+        message: "필수 비평 검사가 완료되지 않아 승인할 수 없습니다.",
+        required: cs.requiredChecks,
+        available: cs.completedChecks,
+      });
+    }
+    if (cs.s0 > 0 || cs.s1 > 0) {
+      reasons.push({
+        code: "UNBOUND_CLAIM",
+        slotId: "invariants",
+        message: `미해결 필수 검증 결함이 남아 있습니다 (S0=${cs.s0}, S1=${cs.s1}).`,
+      });
+    }
+  }
+
+  if (input.audienceBound === false) {
+    reasons.push({
+      code: "APPROVAL_STALE",
+      slotId: "audience",
+      message: "승인 시점과 발송 대상 집합이 일치하지 않습니다.",
+    });
+  }
+
+  const evidenceDigest = sha256Hex(
+    JSON.stringify({
+      cadence: input.cadence,
+      format,
+      headline: input.headline,
+      briefingLines: input.briefingLines,
+      cards: cards.map((c) => ({
+        title: c.title,
+        brief: c.brief,
+        claimIds: c.claimIds ?? [],
+      })),
+      charts: charts.map((c) => ({
+        id: c.id,
+        chartType: c.chartType,
+        sourceMode: c.sourceMode,
+        points: c.series?.map((p) => [p.label, p.primaryValue, p.secondaryValue ?? null]) ?? [],
+      })),
+    }),
+  ).slice(0, 24);
+
+  const hasBlock = reasons.length > 0;
+  const status: EditionLifecycleStatus =
+    cards.length === 0
+      ? "pre_generation"
+      : hasBlock
+        ? reasons.some((r) => r.code === "CHECK_INCOMPLETE")
+          ? "checking"
+          : "needs_review"
+        : "ready_for_approval";
+
+  return {
+    contractVersion: R22_CONTRACT_VERSION,
+    status,
+    readyForApproval: !hasBlock,
+    deliveryAllowed: !hasBlock && !input.synthetic,
+    reasons,
+    draftVersion: input.draftVersion ?? 1,
+    evidenceDigest,
+    message: !hasBlock
+      ? "모든 근거·분량·차트 기준을 충족해 승인 및 발송이 가능합니다."
+      : reasons[0].message,
+  };
+}

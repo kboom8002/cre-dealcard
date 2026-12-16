@@ -1,0 +1,134 @@
+{
+  "scope": "Synthetic offline observation only. A stops immediately after selection, B selector only.",
+  "asOf": "2026-12-16T00:00:00Z",
+  "gate": {
+    "blocked": 5,
+    "expectedNoiseCases": 5,
+    "validAccepted": true,
+    "noPassingInput": {
+      "passed": 0,
+      "selected": [
+        "noise0"
+      ]
+    },
+    "mixedInput": {
+      "passed": 1,
+      "selected": [
+        "new"
+      ]
+    }
+  },
+  "stale": {
+    "requestedDay": "2026-12-16",
+    "onlyAvailableDay": "2026-12-15",
+    "available": 61,
+    "queryLimits": [
+      50,
+      1,
+      50
+    ],
+    "attemptedToReject": 50,
+    "actualWrites": 0,
+    "warningUnderSimulatedFailure": [
+      "PURGED_STALE_ATOMS:50"
+    ]
+  },
+  "cadence": {
+    "defaultMaxAtoms": 18,
+    "order": [
+      "daily",
+      "weekly",
+      "monthly"
+    ],
+    "weights": {
+      "sameDay": [
+        149,
+        94,
+        119
+      ],
+      "future": [
+        149,
+        94,
+        119
+      ],
+      "research": [
+        149,
+        174,
+        169
+      ],
+      "quarterly": [
+        190,
+        170,
+        175
+      ]
+    },
+    "publicCoverage": 2,
+    "publicGeneratedAsPublished": true
+  },
+  "areas": {
+    "location": {
+      "강남": {
+        "tag": "gbd",
+        "brokerPreset": "gbd"
+      },
+      "성수": {
+        "tag": "seongsu",
+        "brokerPreset": "seongsu"
+      },
+      "여의도": {
+        "tag": "ybd",
+        "brokerPreset": "ybd"
+      },
+      "마포": {
+        "tag": "mapo_yongsan",
+        "brokerPreset": "mapo"
+      },
+      "송파": {
+        "tag": "songpa_gangdong",
+        "brokerPreset": "songpa"
+      },
+      "분당": {
+        "tag": "bundang_pangyo",
+        "brokerPreset": "bundang"
+      },
+      "명동": {
+        "tag": "cbd",
+        "brokerPreset": "cbd"
+      },
+      "용산": {
+        "tag": "mapo_yongsan",
+        "brokerPreset": "cbd"
+      },
+      "미지권역": {
+        "tag": "all",
+        "brokerPreset": "seoul_all"
+      }
+    },
+    "storyCount": 9,
+    "flagWithoutRegionLabels": 0,
+    "sameStoriesChangedClusterAfterSevenDays": 9,
+    "storyRegions": [
+      "bundang_pangyo",
+      "cbd",
+      "gbd",
+      "mapo_yongsan",
+      "seongsu",
+      "songpa_gangdong",
+      "ybd"
+    ],
+    "gbdWithAlternative": [
+      "gbd"
+    ],
+    "gbdSparse": [
+      "other",
+      "cbdOnly"
+    ],
+    "anomalies": {
+      "missingApgujeongUsesGangnam": true,
+      "missingYeonnamUsesHongdae": true,
+      "missingYeongdeungpoHasDefault": true,
+      "seongsu13VsSeoul10SaysHalf": true,
+      "q1ToQ3SaysPreviousQuarter": true
+    }
+  }
+}

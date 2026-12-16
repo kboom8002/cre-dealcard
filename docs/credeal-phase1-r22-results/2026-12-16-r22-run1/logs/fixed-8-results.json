@@ -1,0 +1,74 @@
+[
+  {
+    "editionKey": "gbd__daily__buyer__neutral",
+    "regionKey": "gbd",
+    "cadence": "daily",
+    "cardCount": 3,
+    "monthlyChartsCount": 0,
+    "readyForApproval": true,
+    "evidenceDigest": "730abb358a6cc0e12b5dc7a2"
+  },
+  {
+    "editionKey": "seongsu__daily__owner__neutral",
+    "regionKey": "seongsu",
+    "cadence": "daily",
+    "cardCount": 3,
+    "monthlyChartsCount": 0,
+    "readyForApproval": true,
+    "evidenceDigest": "0614cc3f10eea1b3e50f7314"
+  },
+  {
+    "editionKey": "gbd__weekly__buyer__neutral",
+    "regionKey": "gbd",
+    "cadence": "weekly",
+    "cardCount": 4,
+    "monthlyChartsCount": 0,
+    "readyForApproval": true,
+    "evidenceDigest": "55660944b922648108cc5e48"
+  },
+  {
+    "editionKey": "seongsu__weekly__owner__neutral",
+    "regionKey": "seongsu",
+    "cadence": "weekly",
+    "cardCount": 4,
+    "monthlyChartsCount": 0,
+    "readyForApproval": true,
+    "evidenceDigest": "c62338598195f840c9055d16"
+  },
+  {
+    "editionKey": "ybd__weekly__buyer__positive",
+    "regionKey": "ybd",
+    "cadence": "weekly",
+    "cardCount": 4,
+    "monthlyChartsCount": 0,
+    "readyForApproval": true,
+    "evidenceDigest": "263635c400dd62ad31c059de"
+  },
+  {
+    "editionKey": "mapo__weekly__owner__negative",
+    "regionKey": "mapo",
+    "cadence": "weekly",
+    "cardCount": 4,
+    "monthlyChartsCount": 0,
+    "readyForApproval": true,
+    "evidenceDigest": "516fdcde79fc6c8b48a01b15"
+  },
+  {
+    "editionKey": "gbd__monthly__buyer__neutral",
+    "regionKey": "gbd",
+    "cadence": "monthly",
+    "cardCount": 4,
+    "monthlyChartsCount": 2,
+    "readyForApproval": true,
+    "evidenceDigest": "dbacb425e018dfdc4325c2c6"
+  },
+  {
+    "editionKey": "seongsu__monthly__owner__neutral",
+    "regionKey": "seongsu",
+    "cadence": "monthly",
+    "cardCount": 4,
+    "monthlyChartsCount": 2,
+    "readyForApproval": true,
+    "evidenceDigest": "c069c3e15aa51c6f1f9f54d7"
+  }
+]

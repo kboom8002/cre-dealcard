@@ -562,6 +562,7 @@ export async function requestV10AssembledEdition(params: {
   toneStance?: NewsletterToneStance;
   audienceRole?: "buyer" | "owner";
   voicePreset?: "calm_advisor" | "field_broker" | "yield_focused";
+  isXlarge?: boolean;
 }): Promise<{
   assembled: boolean;
   headline?: string;
@@ -579,6 +580,7 @@ export async function requestV10AssembledEdition(params: {
         toneStance: params.toneStance ?? "neutral",
         audienceRole: params.audienceRole ?? "buyer",
         voicePreset: params.voicePreset ?? "calm_advisor",
+        ...(params.isXlarge !== undefined ? { isXlarge: params.isXlarge } : {}),
       }),
     });
     const json = (await res.json().then(
@@ -619,6 +621,7 @@ export async function requestAiNewsClusterIssues(params: {
   toneStance?: NewsletterToneStance;
   audienceRole?: "buyer" | "owner";
   voicePreset?: "calm_advisor" | "field_broker" | "yield_focused";
+  isXlarge?: boolean;
 }): Promise<{ unitIssues: AxiosUnitIssue[]; isAi: boolean }> {
   const toneStance = params.toneStance ?? "neutral";
   const audienceRole = params.audienceRole ?? "buyer";
@@ -630,6 +633,7 @@ export async function requestAiNewsClusterIssues(params: {
     toneStance,
     audienceRole,
     voicePreset: params.voicePreset,
+    isXlarge: params.isXlarge,
   });
   if (v10Fast.assembled && v10Fast.unitIssues && v10Fast.unitIssues.length > 0) {
     return { unitIssues: v10Fast.unitIssues, isAi: true };
@@ -646,6 +650,7 @@ export async function requestAiNewsClusterIssues(params: {
         dealTitles: params.dealTitles,
         toneStance,
         audienceRole,
+        ...(params.isXlarge !== undefined ? { isXlarge: params.isXlarge } : {}),
         articles: params.newsPool.slice(0, 30),
       }),
     });

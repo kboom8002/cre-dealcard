@@ -98,19 +98,57 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       return true;
     });
 
+    const devPlanRows: Array<[string, string]> = Array.isArray(input.data.devPlanRows)
+      ? input.data.devPlanRows.filter((r: any) => Array.isArray(r) && r.length >= 2 && r[0] && r[1])
+      : [];
+
     if (rowEntries.length > 0) {
       const maxRows = editionId === 'heritage_comfort' ? 9 : 11;
       const curated = prioritizeSpecRows(rowEntries, maxRows);
       const rowHeight =
-        editionId === 'heritage_comfort'
-          ? (curated.length <= 7 ? 0.42 : 0.37)
-          : (rowEntries.length <= 6 ? 0.42 : rowEntries.length <= 9 ? 0.35 : 0.30);
-      const fontSize = scale.L4_SPEC_VALUE;
+        devPlanRows.length > 0
+          ? 0.285
+          : editionId === 'heritage_comfort'
+            ? (curated.length <= 7 ? 0.42 : 0.37)
+            : (rowEntries.length <= 6 ? 0.42 : rowEntries.length <= 9 ? 0.35 : 0.30);
+      const fontSize = devPlanRows.length > 0 ? Math.min(scale.L4_SPEC_VALUE, 10.5) : scale.L4_SPEC_VALUE;
       leftContentBottom = L.rows(slide, specX, 1.82, lw, curated, {
         rh: rowHeight,
         fs: fontSize,
         openTableStyle: true,
       });
+      if (devPlanRows.length > 0) {
+        const dpY = leftContentBottom + 0.08;
+        const dpRowH = 0.235;
+        const dpBoxH = 0.26 + devPlanRows.slice(0, 4).length * dpRowH + 0.06;
+        if (dpY + dpBoxH <= 5.42) {
+          slide.addShape('rect', {
+            x: specX, y: dpY, w: lw, h: dpBoxH,
+            fill: { color: edSpec.isDarkCanvas ? '18243E' : 'F8FAFC' },
+            line: { color: C.line, width: 0.65 },
+          });
+          slide.addShape('rect', {
+            x: specX, y: dpY, w: 0.05, h: dpBoxH,
+            fill: { color: C.brass },
+          });
+          slide.addText('개발 검토안 (중개인 제공 · 미검증)', {
+            x: specX + 0.14, y: dpY + 0.04, w: lw - 0.22, h: 0.20,
+            fontFace: KR, fontSize: 9.0, bold: true, color: C.brassD || C.brass, margin: 0, valign: 'middle',
+          });
+          devPlanRows.slice(0, 4).forEach(([dk, dv], di) => {
+            const ry = dpY + 0.25 + di * dpRowH;
+            slide.addText(dk, {
+              x: specX + 0.14, y: ry, w: lw * 0.34, h: dpRowH,
+              fontFace: KR, fontSize: 8.8, bold: true, color: C.mute, margin: 0, valign: 'middle', shrinkText: true,
+            });
+            slide.addText(dv, {
+              x: specX + 0.14 + lw * 0.35, y: ry, w: lw * 0.62 - 0.18, h: dpRowH,
+              fontFace: KR, fontSize: 9.0, bold: false, color: C.ink, margin: 0, valign: 'middle', shrinkText: true,
+            });
+          });
+          leftContentBottom = dpY + dpBoxH;
+        }
+      }
     } else {
       const fallbackTitle = `${input.data.title || left.sub || '세부 정보'} 요약`;
       L.callout(slide, specX, 1.80, lw, 1.8, 'info', fallbackTitle,
@@ -481,8 +519,7 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         const factBullets: string[] = [
           bcrV > 0 && farV > 0 ? `• 건축 밀도 현황: 건폐율 ${bcrV}% / 용적률 ${farV}%` : '',
           builtYr > 0 ? `• 사용승인연도: ${builtYr}년` : '',
-          '• 외관·실내 사진 및 세부 도면은 NDA 체결 후 별도 제공',
-          '• 세부 필지·소유권·임대차 원본은 의향서(LOI) 접수 후 열람',
+          '• 외관·실내 사진 및 세부 도면 비공개 (열람 절차는 문의 및 유의사항 참조)',
         ].filter(Boolean);
         L.callout(slide, rx, 1.80, rw, 2.3, 'info', '비공개 자산 제원 및 자료 안내', factBullets.join('\n'));
         L.callout(slide, rx, 4.35, rw, 2.35, 'info', '실사 및 추가 제공 자료 범위',

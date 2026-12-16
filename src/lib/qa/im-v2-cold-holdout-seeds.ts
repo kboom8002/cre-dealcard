@@ -165,6 +165,7 @@ function buildStandardEnrichment(
     distanceM: number;
     facilityName: string;
     facilityDistanceM?: number;
+    facilityWalkMinutes?: number;
     bcrMax?: number;
     farMax?: number;
     officialLimits?: boolean;
@@ -174,8 +175,8 @@ function buildStandardEnrichment(
     landPriceCagr?: number;
   },
 ): Partial<BasicImEnrichment> {
-  const facilityDist = opts.facilityDistanceM ?? (opts.distanceM + 170);
-  const facilityWalk = Math.max(1, Math.round(facilityDist / 80));
+  const facilityDist = opts.facilityDistanceM !== undefined ? opts.facilityDistanceM : (opts.distanceM + 170);
+  const facilityWalk = opts.facilityWalkMinutes ?? Math.max(1, Math.round(facilityDist / 80));
   const cagr = opts.landPriceCagr ?? 4.3;
   const basePx = 10_740_000;
   const factor = 1 + cagr / 100;
@@ -303,6 +304,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       tier: 'basic',
       asking_price_manwon: 1_850_000,
       ssot_summary: {
+        building_name: '청람대로 한빛코어빌딩',
         address: '샘플특별시 한빛구 청람대로 일대',
         area_signal: '샘플권역 업무중심지구',
         asking_price_manwon: 1_850_000,
@@ -310,6 +312,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         total_gross_area_sqm: 1410.0,
         zoning: '제3종일반주거지역',
         completion_year: 2019,
+        use_apr_day: '2019.06.15',
         floors_above: 6,
         floors_below: 1,
         bcr_pct: 48.2,
@@ -329,12 +332,17 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         askingPrice: '185억 원',
         posture: 'income',
       },
+      landUseConfirm: {
+        nationalLaw: '도시지역, 제3종일반주거지역, 도로(접함)',
+        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        article9_4: null,
+      },
       floor_leases: [
-        { floor: '지하 1층', tenant_name: '가람스크린골프', tenant_type: '운동시설', area_sqm: 290.0, exclusive_area_sqm: 225.0, deposit_manwon: 15000, rent_manwon: 850, lease_state: '임대중' },
-        { floor: '1층', tenant_name: '모닝스페셜티카페', tenant_type: '카페·근생', area_sqm: 210.0, exclusive_area_sqm: 170.0, deposit_manwon: 25000, rent_manwon: 1450, lease_state: '임대중' },
-        { floor: '2층', tenant_name: '청람내과의원', tenant_type: '병의원', area_sqm: 220.0, exclusive_area_sqm: 180.0, deposit_manwon: 18000, rent_manwon: 1100, lease_state: '임대중' },
-        { floor: '3~4층', tenant_name: '세움법무회계', tenant_type: '업무시설', area_sqm: 345.0, exclusive_area_sqm: 280.0, deposit_manwon: 20000, rent_manwon: 1200, lease_state: '임대중' },
-        { floor: '5~6층', tenant_name: '한빛데이터랩', tenant_type: '업무시설', area_sqm: 345.0, exclusive_area_sqm: 280.0, deposit_manwon: 12000, rent_manwon: 800, lease_state: '임대중' },
+        { floor: '지하 1층', tenant_name: '가람스크린골프', tenant_type: '운동시설', area_sqm: 290.0, exclusive_area_sqm: 225.0, deposit_manwon: 15000, rent_manwon: 850, lease_state: '임대중', contract_end: '2027.08' },
+        { floor: '1층', tenant_name: '모닝스페셜티카페', tenant_type: '카페·근생', area_sqm: 210.0, exclusive_area_sqm: 170.0, deposit_manwon: 25000, rent_manwon: 1450, lease_state: '임대중', contract_end: '2028.05' },
+        { floor: '2층', tenant_name: '청람내과의원', tenant_type: '병의원', area_sqm: 220.0, exclusive_area_sqm: 180.0, deposit_manwon: 18000, rent_manwon: 1100, lease_state: '임대중', contract_end: '2028.11' },
+        { floor: '3~4층', tenant_name: '세움법무회계', tenant_type: '업무시설', area_sqm: 345.0, exclusive_area_sqm: 280.0, deposit_manwon: 20000, rent_manwon: 1200, lease_state: '임대중', contract_end: '2029.03' },
+        { floor: '5~6층', tenant_name: '한빛데이터랩', tenant_type: '업무시설', area_sqm: 345.0, exclusive_area_sqm: 280.0, deposit_manwon: 12000, rent_manwon: 800, lease_state: '임대중', contract_end: '2027.12' },
       ],
       broker_extras: {
         investment_points: [
@@ -401,13 +409,15 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       tier: 'basic',
       asking_price_manwon: 1_600_000,
       ssot_summary: {
+        building_name: '미래밸리 청람엔지니어링사옥',
         address: '샘플특별시 한빛구 미래밸리 일대',
-        area_signal: '미래업무밸리',
+        area_signal: '미래밸리',
         asking_price_manwon: 1_600_000,
         land_area_sqm: 520.0,
         total_gross_area_sqm: 1650.0,
         zoning: '일반상업지역',
         completion_year: 2021,
+        use_apr_day: '2021.03.10',
         floors_above: 5,
         floors_below: 2,
         bcr_pct: 58.0,
@@ -423,8 +433,19 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         askingPrice: '160억 원',
         posture: 'owner_occupied',
       },
+      landUseConfirm: {
+        nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
+        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        article9_4: null,
+      },
       floor_leases: [
-        { floor: '지하 2층~지상 5층', tenant_name: '자가사용', area_sqm: 1650.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+        { floor: '지하 2층', tenant_name: '자가사용', use: '주차장·기계실', area_sqm: 205.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+        { floor: '지하 1층', tenant_name: '자가사용', use: '주차장·회의실', area_sqm: 205.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+        { floor: '1층', tenant_name: '자가사용', use: '로비·근린생활', area_sqm: 240.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+        { floor: '2층', tenant_name: '자가사용', use: '업무시설(사옥)', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+        { floor: '3층', tenant_name: '자가사용', use: '업무시설(사옥)', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+        { floor: '4층', tenant_name: '자가사용', use: '업무시설(사옥)', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
+        { floor: '5층', tenant_name: '자가사용', use: '업무시설(임원실)', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '자가사용', is_vacant: false },
       ],
     }),
   },
@@ -502,6 +523,8 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         use: 'office',
         targetScalePyeong: 780,
         maxFAR: 320,
+        far_basis: '사업성 검토 가정(조례 상한 가정 준주거 400%×60% + 제2종 200%×40% = 320% · 법정 허용치·합필·허용 용도 인허가 미확정)',
+        existing_occupancy: '기존 건물(1998년 준공) 임대차·명도 현황 NDA 후 확인',
       },
       ssot_summary: {
         building_name: '한솔역세권 3필지 개발 부지',
@@ -513,6 +536,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         parcel_count: 3,
         zoning: '준주거지역 · 제2종일반주거지역',
         completion_year: 1998,
+        use_apr_day: '1998.09.20',
         floors_above: 4,
         floors_below: 1,
         bcr_pct: 48.0,
@@ -525,6 +549,11 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       heroCard: {
         askingPrice: '220억 원',
         posture: 'development',
+      },
+      landUseConfirm: {
+        nationalLaw: '도시지역, 준주거지역 / 제2종일반주거지역, 도로(접함)',
+        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        article9_4: null,
       },
     }),
   },
@@ -551,8 +580,6 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       facilityName: '아트밸리광장',
       officialLimits: false,
       poiCounts: { restaurant: 128, cafe: 42, convenience: 15 },
-      aptHouseholds: 1180,
-      aptComplexes: 4,
       landPriceCagr: 4.0,
     }),
     buildingMeta: {
@@ -590,16 +617,20 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         occupancy_rate_pct: 82,
         revpar_krw: 110700,
         gop_margin_pct: 41,
+        annual_revenue_krw: 1_939_464_000,
+        annual_gop_krw: 795_180_240,
         operator_name: '다온호스피탈리티',
       },
       ssot_summary: {
+        building_name: '문화예술거리 다온부티크스테이',
         address: '샘플특별시 한빛구 문화예술거리 일대',
-        area_signal: '문화관광특구 인근',
+        area_signal: '문화예술거리 권역',
         asking_price_manwon: 1_480_000,
         land_area_sqm: 390.0,
         total_gross_area_sqm: 1520.0,
         zoning: '일반상업지역',
         completion_year: 2020,
+        use_apr_day: '2020.05.12',
         floors_above: 8,
         floors_below: 1,
         bcr_pct: 59.0,
@@ -608,12 +639,17 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         elevators: 1,
         station_name: '가상아트역',
         station_walk_min: 4,
-        road_condition: '문화관광특구 인접 전면 12m 도로',
+        road_condition: '문화예술거리 전면 12m 도로',
         as_of_date: '2026-12-01',
       },
       heroCard: {
         askingPrice: '148억 원',
         posture: 'operating',
+      },
+      landUseConfirm: {
+        nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
+        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        article9_4: null,
       },
     }),
   },
@@ -679,6 +715,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         tier: 'basic',
         asking_price_manwon: 2_650_000,
         ssot_summary: {
+          building_name: '중앙업무대로 미래센트럴타워',
           address: '샘플특별시 가람구 중앙업무대로 일대',
           area_signal: '가람비즈니스지구',
           asking_price_manwon: 2_650_000,
@@ -686,6 +723,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
           total_gross_area_sqm: 2640.0,
           zoning: '일반상업지역',
           completion_year: 2016,
+          use_apr_day: '2016.08.25',
           floors_above: 12,
           floors_below: 2,
           bcr_pct: 56.5,
@@ -705,13 +743,18 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
           askingPrice: '265억 원',
           posture: 'trading',
         },
+        landUseConfirm: {
+          nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
+          otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+          article9_4: null,
+        },
         floor_leases: leases,
         broker_extras: {
           investment_points: [
             '12층 규모 중대형 빌딩으로 다양한 업종의 8개 주요 임차인이 장기 임대 계약을 유지하고 있습니다.',
             '인근 동일 용도지역 거래 사례 대비 토지 평당가 수준이 합리적으로 형성되어 있습니다.',
           ],
-          closing_line: '상세 임대차계약서 사본 및 실사 일정 조율은 전담 자문팀으로 문의하시기 바랍니다.',
+          closing_line: '실사 일정 및 상세 자료 열람은 담당 중개사와 협의해 주시기 바랍니다.',
           market_comps: [
             {
               kind: 'transaction',
@@ -723,7 +766,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
               gfa_pyeong: 760.0,
               price_eok: 258,
               land_price_per_pyeong_manwon: 16329,
-              note: '최근 실거래 사례 (가상)',
+              note: '2026.08 실거래(가상)',
               selected: true,
               source: 'broker',
             },
@@ -737,7 +780,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
               gfa_pyeong: 790.0,
               price_eok: 274,
               land_price_per_pyeong_manwon: 16606,
-              note: '최근 실거래 사례 2 (가상)',
+              note: '2026.07 실거래(가상)',
               selected: true,
               source: 'broker',
             },
@@ -745,33 +788,33 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
               kind: 'transaction',
               location: '가람금융타운 남측 인접',
               road_side: '코너 15m',
-              station_name: '가람역',
+              station_name: '가상가람역',
               station_walk_min: 6,
               land_area_pyeong: 152.0,
               gfa_pyeong: 710.0,
               price_eok: 244,
               land_price_per_pyeong_manwon: 16053,
-              note: '최근 실거래 사례 3 (가상)',
+              note: '2026.06 실거래(가상)',
               selected: true,
               source: 'broker',
             },
             {
               kind: 'listing',
-              location: '가람역 북측 이면',
+              location: '가상가람역 북측 이면',
               road_side: '12m 이면',
-              station_name: '가람역',
+              station_name: '가상가람역',
               station_walk_min: 4,
               land_area_pyeong: 174.0,
               gfa_pyeong: 810.0,
               price_eok: 279,
               land_price_per_pyeong_manwon: 16034,
-              note: '인근 매각 호가 (가상)',
+              note: '2026.10 호가(가상)',
               selected: true,
               source: 'broker_listing',
             },
             {
               kind: 'listing',
-              location: '센트럴역 3번 출구 인근',
+              location: '가상센트럴역 3번 출구 인근',
               road_side: '15m 도로',
               station_name: '가상센트럴역',
               station_walk_min: 3,
@@ -779,7 +822,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
               gfa_pyeong: 840.0,
               price_eok: 295,
               land_price_per_pyeong_manwon: 16389,
-              note: '인근 매각 호가 2 (가상)',
+              note: '2026.11 호가(가상)',
               selected: true,
               source: 'broker_listing',
             },
@@ -815,11 +858,11 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
     }),
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[5],
-      name: '가상광역비즈니스센터',
+      name: '광역비즈니스센터',
       address: '가상광역시 해오름구 중심상업권역 일대',
       lat: 35.16,
       lng: 129.06,
-      asset_type: '업무·근생시설',
+      asset_type: '업무·근린생활시설',
       investment_posture: 'income',
       asking_price_manwon: 950_000,
       land_area_sqm: 410.0,
@@ -836,13 +879,14 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
     },
     brokerMeta: DEFAULT_BROKER,
     buildBody: () => ({
-      buildingName: '가상광역비즈니스센터',
+      buildingName: '광역비즈니스센터',
       address: '가상광역시 해오름구 중심상업권역 일대',
       posture: 'income',
       editorialEdition: 'sovereign_dark_prestige',
       tier: 'basic',
       asking_price_manwon: 950_000,
       ssot_summary: {
+        building_name: '광역비즈니스센터',
         address: '가상광역시 해오름구 중심상업권역 일대',
         area_signal: '해오름중심권역',
         asking_price_manwon: 950_000,
@@ -850,6 +894,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         total_gross_area_sqm: 1280.0,
         zoning: '준주거지역',
         completion_year: 2018,
+        use_apr_day: '2018.11.08',
         floors_above: 5,
         floors_below: 1,
         bcr_pct: 57.0,
@@ -869,11 +914,16 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         askingPrice: '95억 원',
         posture: 'income',
       },
+      landUseConfirm: {
+        nationalLaw: '도시지역, 준주거지역, 도로(접함)',
+        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        article9_4: null,
+      },
       floor_leases: [
         { floor: '지하 1층', tenant_name: '공실', area_sqm: 220.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
-        { floor: '1층', tenant_name: '공실', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
-        { floor: '2층', tenant_name: '공실', area_sqm: 250.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
-        { floor: '3~5층', tenant_name: '공실', area_sqm: 560.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
+        { floor: '1층', tenant_name: '공실', area_sqm: 220.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
+        { floor: '2층', tenant_name: '공실', area_sqm: 220.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
+        { floor: '3~5층', tenant_name: '공실', area_sqm: 620.0, deposit_manwon: 0, rent_manwon: 0, lease_state: '공실', is_vacant: true },
       ],
     }),
   },
@@ -898,12 +948,13 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
     },
     offlineEnrichment: buildStandardEnrichment('제2종일반주거지역', {
       includeRoneHistory: true,
-      stationName: '가상서원역',
+      stationName: '3호선 역세권',
       stationLine: '3호선',
       walkMinutes: 5,
-      distanceM: 380,
-      facilityName: '인근 의료시설 (NDA 후 세부 공개)',
-      facilityDistanceM: 520,
+      distanceM: 0,
+      facilityName: '인근 주요 의료시설',
+      facilityDistanceM: 0,
+      facilityWalkMinutes: 7,
       officialLimits: false,
       poiCounts: { restaurant: 64, cafe: 19, convenience: 8 },
       aptHouseholds: 1580,
@@ -955,9 +1006,9 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         far_pct: 197.9,
         parking_spaces: 9,
         elevators: 1,
-        station_name: '가상서원역',
+        station_name: '3호선 역세권',
         station_walk_min: 5,
-        road_condition: '전면 10m 보행자우선도로',
+        road_condition: '10m 내외 도로',
         monthly_rent_total_manwon: 3900,
         monthly_rent_total_krw: 39_000_000,
         total_deposit_manwon: 60000,
@@ -968,6 +1019,11 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         askingPrice: '132억 원',
         posture: 'income',
       },
+      landUseConfirm: {
+        nationalLaw: '도시지역, 제2종일반주거지역, 도로(접함)',
+        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 및 공적장부 원문 대조 필요 (하단 중개인 제공 규제 참조)',
+        article9_4: null,
+      },
       floor_leases: [
         { floor: '지하 1층~1층', tenant_name: '생활근생임차인', tenant_type: '근린생활시설', area_sqm: 413.0, deposit_manwon: 35000, rent_manwon: 2200, lease_state: '임대중' },
         { floor: '2~5층', tenant_name: '일반오피스임차인', tenant_type: '의원·업무', area_sqm: 500.0, deposit_manwon: 25000, rent_manwon: 1700, lease_state: '임대중' },
@@ -976,15 +1032,15 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         regulatory_notes: [
           {
             kind: 'district_plan',
-            title: '역세권 지구단위계획 구역(세부 명칭 NDA 후 공개)',
-            detail: '지자체 지구단위계획 지침 확인 필요 — 신축 시 가로활성화 용도 권장.',
-            basis: '지자체 지구단위계획 고시 (NDA 후 세부 공개)',
+            title: '지구단위계획구역 포함 가능성 (중개인 제공 · 공부 미대조)',
+            detail: '해당 구역 지정 여부 및 건축 제한 사항은 NDA 체결 후 관할기관 고시문 원문 확인 예정.',
+            basis: '중개인 제공 · 관할기관 고시문 대조 전',
           },
           {
             kind: 'other',
-            title: '차량 진출입 시간 조율 필요',
-            detail: '전면 보행자우선도로 구간으로 주간 화물·차량 진출입 시간 사전 협의 필요.',
-            basis: '전면 보행자우선도로 구간 (세부 고시 NDA 후 확인)',
+            title: '전면 도로 차량 진출입 여건 확인 예정',
+            detail: '주간 화물·차량 진출입 제한 및 협의 필요 여부는 관할기관 고시 및 실사 시 확인 예정.',
+            basis: '중개인 제공 · 공적장부 대조 전',
           },
         ],
       },
@@ -1067,6 +1123,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         tier: 'basic',
         asking_price_manwon: 2_650_000,
         ssot_summary: {
+          building_name: '프라임거리 가람프라임빌딩',
           address: '샘플특별시 가람구 프라임거리 일대',
           area_signal: '가람프라임권역',
           asking_price_manwon: 2_650_000,
@@ -1074,6 +1131,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
           total_gross_area_sqm: 2230.0,
           zoning: '일반상업지역',
           completion_year: 2022,
+          use_apr_day: '2022.04.18',
           floors_above: 12,
           floors_below: 2,
           bcr_pct: 58.2,
@@ -1092,6 +1150,11 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         heroCard: {
           askingPrice: '265억 원',
           posture: 'income',
+        },
+        landUseConfirm: {
+          nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
+          otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+          article9_4: null,
         },
         floor_leases: leases,
       };
@@ -1113,10 +1176,16 @@ export function buildSyntheticMobileImInput(
   body.editorialEdition = edition;
 
   if (!seed.isBlind && opts?.syntheticPhotosDataUris) {
-    body.photos_v2 = [
-      { url: opts.syntheticPhotosDataUris.exteriorDataUri, category: 'exterior', caption: `${seed.buildingMeta.name} 외관 (샘플 이미지)` },
-      { url: opts.syntheticPhotosDataUris.interiorDataUri, category: 'interior', caption: `${seed.buildingMeta.name} 기준층 내부 (샘플 이미지)` },
-    ];
+    body.photos_v2 =
+      seed.posture === 'development'
+        ? [
+            { url: opts.syntheticPhotosDataUris.exteriorDataUri, category: 'exterior', caption: '전면 20m 대로 접면 현황 (샘플 이미지)' },
+            { url: opts.syntheticPhotosDataUris.interiorDataUri, category: 'exterior', caption: '이면 6m 도로 및 필지 경계 전경 (샘플 이미지)' },
+          ]
+        : [
+            { url: opts.syntheticPhotosDataUris.exteriorDataUri, category: 'exterior', caption: `${seed.buildingMeta.name} 외관 (샘플 이미지)` },
+            { url: opts.syntheticPhotosDataUris.interiorDataUri, category: 'interior', caption: `${seed.buildingMeta.name} 기준층 내부 (샘플 이미지)` },
+          ];
   } else if (seed.isBlind) {
     body.photos_v2 = [];
   }

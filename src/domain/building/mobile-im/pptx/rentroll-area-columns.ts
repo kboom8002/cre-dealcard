@@ -74,7 +74,7 @@ export interface AreaColumnProjection {
 /**
  * 합계 행 라벨. 주의: JS 의 \b 는 ASCII 단어 경계라 합계처럼 한글로 끝나는 문자열 뒤에서는 절대 매치되지 않는다 → (?:\s|$) 로 판정.
  */
-export const RENTROLL_SUMMARY_CELL = /^(?:합계|계|총합|총액)(?:\s|$)/;
+export const RENTROLL_SUMMARY_CELL = /^(?:합계|소계|계|총합|총액)(?:\s|$)/;
 
 export function isRentRollSummaryRow(row: unknown[]): boolean {
   return row.some((c) => RENTROLL_SUMMARY_CELL.test(String(c ?? '').trim()));

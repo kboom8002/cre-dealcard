@@ -69,24 +69,26 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   const isBlindClosing = Boolean((input.data as any)?.isBlind);
   const isAllVacantClosing = Boolean((input.data as any)?.isAllVacant);
   const step1Desc = isBlindClosing
-    ? '본 자료를 전달한 담당자(자료번호 기준)에게 관심 표명 및 NDA 요청'
+    ? '담당 중개사에게 자료번호를 알려 관심을 표명하고 NDA 체결을 신청합니다'
     : '담당 중개사에게 초기 관심 표명 및 상담 요청';
   const step2Desc = isBlindClosing
-    ? 'NDA 체결 후 전담 매각자문사 안내 및 비식별 상세 요약 제공'
+    ? '비밀유지계약 체결 후 소재지·임차인·공부 등 식별 정보와 세부 자료를 제공합니다'
     : closingPosture === 'development'
-      ? 'NDA 체결 후 필지별 공부·규모 검토안·명도 현황 제공'
+      ? '비밀유지계약 체결 후 필지별 공부·토지이용계획확인서·신축 검토안·명도 현황 자료를 제공합니다'
       : closingPosture === 'owner_occupied'
-        ? 'NDA 체결 후 도면·시설 점검 이력·인도 일정 자료 제공'
+        ? '비밀유지계약 체결 후 층별 도면·설비 유지관리 이력·점유 인도 일정 자료를 제공합니다'
         : closingPosture === 'operating'
-          ? 'NDA 체결 후 위탁운영계약서·월별 객실 매출 및 영업이익 명세 제공'
+          ? '비밀유지계약 체결 후 위탁운영계약서·최근 12개월 객실 실적·매출·비용 명세를 제공합니다'
           : isAllVacantClosing
-            ? 'NDA 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료 제공'
-            : '비밀유지계약 후 상세 임대차·재무 자료 제공';
+            ? '비밀유지계약 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료를 제공합니다'
+            : '비밀유지계약 체결 후 상세 임대차 계약서·재무 자료를 제공합니다';
   const step3Desc = isBlindClosing
-    ? '현장 실사 후 의향서(LOI) 접수 시 세부 필지·소유권·임대차 원본 열람'
+    ? '실사 후 의향서(LOI) 접수 시 세부 계약서와 권리관계 원본을 열람합니다'
     : closingPosture === 'development'
-      ? '필지 경계·접도·명도 현황 및 인허가 여건 확인 후 의향서(LOI) 제출'
-      : '건물 컨디션 및 설비 직접 확인 후 의향서(LOI) 제출';
+      ? '필지 경계·접도·명도 현황과 인허가 여건 확인 후 의향서(LOI)를 제출합니다'
+      : closingPosture === 'owner_occupied'
+        ? '건물 상태·설비 사양과 인도 조건을 직접 확인한 뒤 의향서(LOI)를 제출합니다'
+        : '건물 상태와 주요 설비를 직접 확인한 뒤 의향서(LOI)를 제출합니다';
   const processSteps = [
     { num: '01', title: '관심 표명', desc: step1Desc },
     { num: '02', title: 'NDA 체결', desc: step2Desc },
@@ -254,10 +256,10 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
         fontFace: KR, fontSize: 14, bold: true, color: primaryFg, margin: 0,
       });
       slide.addText(
-        `본 매물은 매도인 요청에 따라 블라인드 모드로 운영됩니다. 본 자료를 전달해 드린 전담 매각자문 담당자에게 자료번호(${input.docno})로 회신해 주시면 NDA 체결 후 상세 요약 및 자문 창구를 안내해 드립니다.`,
+        `본 매물은 매도인 요청에 따라 블라인드 모드로 운영됩니다. 본 자료를 전달해 드린 전담 매각자문 담당자에게 자료번호(${input.docno})로 회신해 주시면 NDA 체결 후 상세 요약 및 자문 창구를 안내해 드립니다.${(rawBroker as Record<string, unknown>)?.ndaDeskGuide ? `\n${String((rawBroker as Record<string, unknown>).ndaDeskGuide)}` : ''}`,
         {
-          x: mx + 0.40, y: contactY + 0.82, w: cw - 0.70, h: 0.74,
-          fontFace: KR, fontSize: 11, color: muteFg, valign: 'top', lineSpacingMultiple: 1.32, margin: 0,
+          x: mx + 0.40, y: contactY + 0.80, w: cw - 0.70, h: 0.82,
+          fontFace: KR, fontSize: 10.8, color: bodyFg, valign: 'top', lineSpacingMultiple: 1.32, margin: 0,
         },
       );
       afterBrokerY = contactY + contactH + 0.18;
@@ -443,17 +445,18 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
   }
 
   if (isBasicClosing) {
-    // ── Basic IM: 하단 1줄 미세 면책 안내 (카드·제목 박스 제거, 법적 보호용 최소 표기) ──
+    // ── Basic IM: 하단 면책 안내 (기준일 명시 및 고대비 가독성 확보) ──
+    const rawAsOf = String((input.data as any)?.documentDate || '2026.12.01').trim();
     const singleLineDisclaimer =
-      '※ 면책 안내: 본 자료는 기준일 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.';
+      `※ 면책 안내: 본 자료는 기준일(${rawAsOf}) 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.`;
     slide.addText(singleLineDisclaimer, {
       x: mx,
-      y: 6.32,
+      y: 6.24,
       w: cw,
-      h: 0.38,
+      h: 0.48,
       fontFace: KR,
-      fontSize: isComfort ? 9.6 : 8,
-      color: muteFg,
+      fontSize: isComfort ? 10.2 : 9.5,
+      color: useLightClosing ? C.body : 'CBD5E1',
       align: 'left',
       valign: 'middle',
       lineSpacingMultiple: 1.18,
@@ -473,10 +476,14 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       Array.isArray(input.data?.badges) && input.data.badges.length > 0
         ? input.data.badges
         : defaultBadges;
-    const disclaimerText = String(
+    const rawAsOf = String((input.data as any)?.documentDate || '2026.12.01').trim();
+    const rawDisclaimer = String(
       input.data?.disclaimer ||
         '본 자료는 투자 권유가 아니며, 기재된 정보의 정확성을 보증하지 않습니다.'
     ).trim();
+    const disclaimerText = rawDisclaimer.includes('기준일') && !/\d{4}[.-]\d{2}[.-]\d{2}/.test(rawDisclaimer)
+      ? rawDisclaimer.replace('기준일', `기준일(${rawAsOf})`)
+      : rawDisclaimer;
 
     const legalStartY = Math.max(afterBrokerY, hasBrokerInfo ? 4.55 : 2.65);
     L.sub(slide, mx, legalStartY, cw, '데이터 출처 표기 및 법적 면책 고지', !useLightClosing);
@@ -526,8 +533,8 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       }
     });
 
-    const discY = Math.min(badgeY + badgeH + 0.16, 6.00);
-    const discH = Math.min(0.68, 6.70 - discY);
+    const discY = Math.min(badgeY + badgeH + 0.14, 5.96);
+    const discH = Math.min(0.72, 6.70 - discY);
     slide.addShape(isComfort || isSwiss ? 'rect' : 'roundRect', {
       x: mx,
       y: discY,
@@ -543,9 +550,10 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       w: cw - 0.40,
       h: discH - 0.12,
       fontFace: KR,
-      fontSize: isComfort ? 9.6 : 8.8,
-      color: bodyFg,
+      fontSize: isComfort ? 10.0 : 9.5,
+      color: primaryFg,
       valign: 'middle',
+      lineSpacingMultiple: 1.24,
       shrinkText: true,
       margin: 0,
     });

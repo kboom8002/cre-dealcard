@@ -96,6 +96,14 @@ export interface BrokerDoorConfig {
   shortcutNumber: number;
 }
 
+export interface BrokerHomeTrendHighlight {
+  headline: string;
+  periodLabel: string;
+  regionLabel: string;
+  href: string;
+  synthetic?: boolean;
+}
+
 export interface AggregatedBrokerHomeData {
   userId?: string;
   profile: {
@@ -110,6 +118,7 @@ export interface AggregatedBrokerHomeData {
   scheduledCallbacks?: BrokerHomeScheduledCallback[];
   health?: BrokerHomeHealthStatus;
   imTruncated?: boolean;
+  trendHighlight?: BrokerHomeTrendHighlight | null;
   doors: {
     dealcards: BrokerDoorConfig;
     im: BrokerDoorConfig;
@@ -1535,6 +1544,13 @@ export async function getAggregatedBrokerHomeData(
     pendingRequestPreview,
     scheduledCallbacks,
     imTruncated,
+    trendHighlight: {
+      headline: "강남·서초 10월 거래액과 최고가 제외 흐름을 바로 확인하세요",
+      periodLabel: "10월 기준",
+      regionLabel: "강남·서초",
+      href: "/broker/w/trends",
+      synthetic: true,
+    },
     health: {
       dealsOk: dealsQueryOk,
       imOk: imQueryOk,

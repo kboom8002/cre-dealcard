@@ -5,6 +5,12 @@ import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { copyText } from "@/lib/ux/clipboard";
 import { TERMS } from "@/lib/ux/lexicon";
+import {
+  TrendIncomingBanner,
+  TrendOriginLinkButton,
+  useTrendIncomingApply,
+  type StoredTrendApplyPayload,
+} from "@/components/trends/TrendHandoffBridge";
 import { formatHumanListTime } from "@/lib/workspace/list-date";
 import {
   EditorSectionCard,
@@ -334,6 +340,25 @@ export function InboxEditorColumn({
   const [localAssetKind, setLocalAssetKind] = React.useState<"im" | "dealcard" | "magazine">(
     outboundAssetKind
   );
+  const trendBridge = useTrendIncomingApply("inbox");
+  const [prevKakaoBrief, setPrevKakaoBrief] = React.useState<string | null>(null);
+  const [trendAppliedDone, setTrendAppliedDone] = React.useState(false);
+
+  const handleApplyTrendToInboxDraft = (payload: StoredTrendApplyPayload) => {
+    setPrevKakaoBrief(kakaoBrief);
+    const addition = `[${payload.appliedContent.title}] ${payload.appliedContent.body}`;
+    onKakaoBriefChange(kakaoBrief.trim() ? `${kakaoBrief.trim()}\n\n${addition}` : addition);
+    trendBridge.consumePending();
+    setTrendAppliedDone(true);
+  };
+
+  const handleUndoTrendInboxDraft = () => {
+    if (prevKakaoBrief === null) return;
+    onKakaoBriefChange(prevKakaoBrief);
+    setPrevKakaoBrief(null);
+    setTrendAppliedDone(false);
+    trendBridge.clearUndoSnapshot();
+  };
 
   React.useEffect(() => {
     if (
@@ -1245,18 +1270,27 @@ export function InboxEditorColumn({
             <FieldGroupWell
               label="2. 안내 메시지 작성 · 카톡 복사"
               headerAction={
-                onGenerateAiReply ? (
-                  <GenerativeActionButton
-                    testId="inbox-ai-reply-btn"
-                    busy={aiReplyLoading}
-                    busyLabel="AI 작성 중…"
-                    disabled={busyAction !== null}
-                    icon={<Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />}
-                    onClick={() => void onGenerateAiReply(activeThread)}
-                  >
-                    {aiReplyCount > 0 ? "AI 다시 쓰기" : "AI 답장 쓰기"}
-                  </GenerativeActionButton>
-                ) : undefined
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <TrendOriginLinkButton
+                    sourceWorkspace="inbox"
+                    label="시장동향 문구"
+                    draftId={activeThread.id}
+                    beforeText={kakaoBrief}
+                    returnPath="/broker/w/inbox"
+                  />
+                  {onGenerateAiReply ? (
+                    <GenerativeActionButton
+                      testId="inbox-ai-reply-btn"
+                      busy={aiReplyLoading}
+                      busyLabel="AI 작성 중…"
+                      disabled={busyAction !== null}
+                      icon={<Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />}
+                      onClick={() => void onGenerateAiReply(activeThread)}
+                    >
+                      {aiReplyCount > 0 ? "AI 다시 쓰기" : "AI 답장 쓰기"}
+                    </GenerativeActionButton>
+                  ) : null}
+                </div>
               }
             >
               <div className="space-y-3" data-testid="inbox-tab-panel-message">
@@ -1288,6 +1322,16 @@ export function InboxEditorColumn({
                     );
                   })}
                 </div>
+
+                {(trendBridge.pendingApply || (trendAppliedDone && trendBridge.undoSnapshot)) && (
+                  <TrendIncomingBanner
+                    payload={(trendBridge.pendingApply ?? trendBridge.undoSnapshot)!}
+                    appliedDone={trendAppliedDone}
+                    onApply={handleApplyTrendToInboxDraft}
+                    onDismiss={trendBridge.dismissPending}
+                    onUndo={prevKakaoBrief !== null ? handleUndoTrendInboxDraft : undefined}
+                  />
+                )}
 
                 {aiReplyError && (
                   <div

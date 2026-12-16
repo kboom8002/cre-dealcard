@@ -205,9 +205,50 @@ export async function upsertV10IssueAtoms(
 export async function upsertV10MasterEnsembles(
   supabase: SupabaseClient,
   ensembles: ReadonlyArray<Omit<V10MasterEnsembleRecord, "id">>,
-): Promise<{ saved: V10MasterEnsembleRecord[]; migrationPending?: boolean; error?: string }> {
-  if (ensembles.length === 0) return { saved: [] };
-  const payload = ensembles.map((e) => ({
+): Promise<{ saved: V10MasterEnsembleRecord[]; skippedProtected: number; migrationPending?: boolean; error?: string }> {
+  if (ensembles.length === 0) return { saved: [], skippedProtected: 0 };
+
+  // 기존 verified 마스터가 존재할 때 신규 'rejected' 결과가 기존 verified를 덮어쓰지 않도록 보호한다.
+  let filteredEnsembles = [...ensembles];
+  let skippedProtected = 0;
+  const rejectedOnes = filteredEnsembles.filter((e) => e.qualityStatus === "rejected");
+  if (rejectedOnes.length > 0) {
+    try {
+      const periods = Array.from(new Set(rejectedOnes.map((r) => r.periodKey)));
+      const cadences = Array.from(new Set(rejectedOnes.map((r) => r.cadence)));
+      const { data: existingVerified } = await supabase
+        .from("newsletter_master_ensembles")
+        .select("cadence, period_key, region_key, audience_role, tone_stance, quality_status")
+        .in("cadence", cadences)
+        .in("period_key", periods)
+        .eq("quality_status", "verified");
+      if (Array.isArray(existingVerified) && existingVerified.length > 0) {
+        const protectedKeys = new Set(
+          existingVerified.map((r: Record<string, unknown>) =>
+            `${r.cadence}|${r.period_key}|${r.region_key}|${r.audience_role}|${r.tone_stance}`,
+          ),
+        );
+        const nextList: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
+        for (const e of filteredEnsembles) {
+          const k = `${e.cadence}|${e.periodKey}|${e.regionKey}|${e.audienceRole}|${e.toneStance}`;
+          if (e.qualityStatus === "rejected" && protectedKeys.has(k)) {
+            skippedProtected += 1;
+            continue;
+          }
+          nextList.push(e);
+        }
+        filteredEnsembles = nextList;
+      }
+    } catch {
+      // ignore read guard failure on stripped mocks
+    }
+  }
+
+  if (filteredEnsembles.length === 0) {
+    return { saved: [], skippedProtected };
+  }
+
+  const payload = filteredEnsembles.map((e) => ({
     cadence: e.cadence,
     period_key: e.periodKey,
     region_key: e.regionKey,
@@ -237,20 +278,22 @@ export async function upsertV10MasterEnsembles(
 
   if (error) {
     if (isMissingRelationErr(error)) {
-      return { saved: [], migrationPending: true, error: error.message };
+      return { saved: [], skippedProtected, migrationPending: true, error: error.message };
     }
-    return { saved: [], error: error.message };
+    return { saved: [], skippedProtected, error: error.message };
   }
 
   return {
     saved: Array.isArray(data)
       ? data.map((r) => mapEnsembleRow(r as Record<string, unknown>))
       : [],
+    skippedProtected,
   };
 }
 
 /**
- * 최신 verified 마스터 앙상블 1건을 조회한다 (요청 regionKey 미존재 시 DB RPC가 seoul_all 폴백 보장).
+ * 최신 verified 마스터 앙상블 1건을 조회한다.
+ * strictScope/preferredPeriodKey 지정 시 해당 기간 일치 행만 반환하며 타 기간 자동 역류 금지.
  */
 export async function loadVerifiedMasterEnsemble(
   supabase: SupabaseClient,
@@ -260,8 +303,12 @@ export async function loadVerifiedMasterEnsemble(
     audienceRole: V10AudienceRole;
     toneStance: V10ToneStance;
     preferredPeriodKey?: string | null;
+    strictPeriod?: boolean;
+    strictRegion?: boolean;
   },
 ): Promise<V10MasterEnsembleRecord | null> {
+  const strictPeriod = params.strictPeriod ?? Boolean(params.preferredPeriodKey);
+  const targetRegions = params.strictRegion ? [params.regionKey] : [params.regionKey, "seoul_all"];
   try {
     const { data, error } = await supabase.rpc("get_verified_master_ensemble", {
       p_cadence: params.cadence,
@@ -273,16 +320,18 @@ export async function loadVerifiedMasterEnsemble(
 
     if (error) {
       if (isMissingRelationErr(error)) return null;
-      const fallback = await supabase
+      let q = supabase
         .from("newsletter_master_ensembles")
         .select("*")
         .eq("cadence", params.cadence)
-        .in("region_key", [params.regionKey, "seoul_all"])
+        .in("region_key", targetRegions)
         .eq("audience_role", params.audienceRole)
         .eq("tone_stance", params.toneStance)
-        .eq("quality_status", "verified")
-        .order("period_key", { ascending: false })
-        .limit(4);
+        .eq("quality_status", "verified");
+      if (strictPeriod && params.preferredPeriodKey) {
+        q = q.eq("period_key", params.preferredPeriodKey);
+      }
+      const fallback = await q.order("period_key", { ascending: false }).limit(4);
       if (fallback.error || !Array.isArray(fallback.data) || fallback.data.length === 0) {
         return null;
       }
@@ -293,15 +342,25 @@ export async function loadVerifiedMasterEnsemble(
     }
 
     const rows = Array.isArray(data) ? data : data ? [data] : [];
-    if (rows.length === 0) return null;
-    return mapEnsembleRow(rows[0] as Record<string, unknown>);
+    const mapped = rows.map((r) => mapEnsembleRow(r as Record<string, unknown>));
+    const filtered = mapped.filter((m) => {
+      if (strictPeriod && params.preferredPeriodKey && m.periodKey !== params.preferredPeriodKey) {
+        return false;
+      }
+      if (params.strictRegion && m.regionKey !== params.regionKey) {
+        return false;
+      }
+      return true;
+    });
+    return filtered[0] ?? null;
   } catch {
     return null;
   }
 }
 
 /**
- * 지정 주기의 verified 이슈 원자 풀을 조회한다 (지정 periodKey가 비어 있으면 해당 주기의 최신 verified periodKey 자동 조회).
+ * 지정 주기의 verified 이슈 원자 풀을 조회한다.
+ * strictPeriod=true(기본값: periodKey 명시 시)는 지정 기간의 원자만 반환하며 다른 기간 원자를 절대 대신 읽지 않는다.
  */
 export async function loadVerifiedIssueAtoms(
   supabase: SupabaseClient,
@@ -309,10 +368,13 @@ export async function loadVerifiedIssueAtoms(
     cadence: V10EnsembleCadence;
     periodKey?: string | null;
     limit?: number;
+    strictPeriod?: boolean;
   },
 ): Promise<V10IssueAtomRecord[]> {
+  const strictPeriod = params.strictPeriod ?? Boolean(params.periodKey);
   try {
-    const limit = Math.max(5, Math.min(params.limit ?? 30, 50));
+    const requestedLimit = params.limit ?? 30;
+    const limit = Math.max(1, Math.min(requestedLimit, 500));
     if (params.periodKey) {
       const { data, error } = await supabase
         .from("newsletter_issue_atoms")
@@ -322,10 +384,15 @@ export async function loadVerifiedIssueAtoms(
         .eq("quality_status", "verified")
         .order("source_published_at", { ascending: false, nullsFirst: false })
         .limit(limit);
-      if (!error && Array.isArray(data) && data.length > 0) {
-        return data.map((r) => mapAtomRow(r as Record<string, unknown>));
+      if (error) {
+        if (isMissingRelationErr(error)) return [];
+        if (strictPeriod) return [];
+      } else if (Array.isArray(data)) {
+        if (data.length > 0 || strictPeriod) {
+          return data.map((r) => mapAtomRow(r as Record<string, unknown>));
+        }
       }
-      if (error && isMissingRelationErr(error)) return [];
+      if (strictPeriod) return [];
     }
 
     const latestRes = await supabase
@@ -356,4 +423,71 @@ export async function loadVerifiedIssueAtoms(
   } catch {
     return [];
   }
+}
+
+/**
+ * 지정 기간의 모든 verified 원자를 끝까지 페이지네이션 조회한 뒤 조건부 강등 결과(대상·성공·실패 수)를 분리 반환한다 (W07).
+ */
+export async function loadAllVerifiedIssueAtomsForPeriod(
+  supabase: SupabaseClient,
+  cadence: V10EnsembleCadence,
+  periodKey: string,
+  pageSize = 50,
+): Promise<V10IssueAtomRecord[]> {
+  const out: V10IssueAtomRecord[] = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from("newsletter_issue_atoms")
+      .select("*")
+      .eq("cadence", cadence)
+      .eq("period_key", periodKey)
+      .eq("quality_status", "verified")
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error || !Array.isArray(data) || data.length === 0) break;
+    for (const r of data) {
+      out.push(mapAtomRow(r as Record<string, unknown>));
+    }
+    if (data.length < pageSize) break;
+    offset += pageSize;
+    if (offset >= 1000) break;
+  }
+  return out;
+}
+
+export async function demoteStaleIssueAtoms(
+  supabase: SupabaseClient,
+  params: {
+    cadence: V10EnsembleCadence;
+    periodKey: string;
+    ids: readonly string[];
+  },
+): Promise<{ targetCount: number; purgedCount: number; failedCount: number }> {
+  const ids = Array.from(new Set(params.ids.filter(Boolean)));
+  if (ids.length === 0) return { targetCount: 0, purgedCount: 0, failedCount: 0 };
+  let purgedCount = 0;
+  let failedCount = 0;
+  for (let i = 0; i < ids.length; i += 25) {
+    const chunk = ids.slice(i, i + 25);
+    try {
+      const { data, error } = await supabase
+        .from("newsletter_issue_atoms")
+        .update({ quality_status: "rejected", updated_at: new Date().toISOString() })
+        .eq("cadence", params.cadence)
+        .eq("period_key", params.periodKey)
+        .eq("quality_status", "verified")
+        .in("id", chunk)
+        .select("id");
+      if (error || !Array.isArray(data)) {
+        failedCount += chunk.length;
+      } else {
+        purgedCount += data.length;
+        failedCount += Math.max(0, chunk.length - data.length);
+      }
+    } catch {
+      failedCount += chunk.length;
+    }
+  }
+  return { targetCount: ids.length, purgedCount, failedCount };
 }

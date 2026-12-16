@@ -41,10 +41,14 @@ const CHIP_Y = 6.45;
 
 /** 출처 칩 + 미검증 태그 (모든 모드 공통 하단 표기) */
 function addSourceFooter(slide: Slide, data: Record<string, any>): void {
-  L.chip(slide, M, CHIP_Y, 'broker');
-  slide.addText(String(data.unverifiedTag || '중개인 제공 · 미검증'), {
-    x: M + 1.12, y: CHIP_Y, w: 4.0, h: 0.21,
-    fontFace: KR, fontSize: 9, color: C.mute2, valign: 'middle', margin: 0,
+  const tagText = String(data.unverifiedTag || '중개인 제공 자료 · 미검증').replace(/^중개인 제공\s*·\s*미검증$/, '중개인 제공 자료 · 미검증');
+  slide.addShape('roundRect', {
+    x: M, y: CHIP_Y, w: 2.35, h: 0.23, rectRadius: 0.04,
+    fill: { color: 'F1F5F9' }, line: { color: 'CBD5E1', width: 0.6 },
+  });
+  slide.addText(`● ${tagText}`, {
+    x: M + 0.08, y: CHIP_Y, w: 2.20, h: 0.23,
+    fontFace: KR, fontSize: 8.8, bold: true, color: C.ink2, valign: 'middle', margin: 0,
   });
 }
 
@@ -277,15 +281,15 @@ function computeCompsColumnLayout(head: readonly string[]): {
 } {
   const fixedSpecs: Record<string, { w: number; align: 'left' | 'center' | 'right'; flex?: number }> = {
     '구분': { w: 0.72, align: 'center' },
-    '소재지': { w: 1.94, align: 'left', flex: 1.5 },
-    '도로': { w: 1.18, align: 'center' },
-    '지하철': { w: 1.48, align: 'left', flex: 0.9 },
+    '소재지': { w: 1.84, align: 'left', flex: 1.3 },
+    '도로': { w: 1.12, align: 'center' },
+    '지하철': { w: 1.66, align: 'left', flex: 0.2 },
     '토지면적(평)': { w: 0.98, align: 'right' },
     '연면적(평)': { w: 0.96, align: 'right' },
     '가격(억)': { w: 0.96, align: 'right' },
     '토지평당가(만원)': { w: 1.48, align: 'right' },
     '본건 대비': { w: 1.00, align: 'right' },
-    '비고': { w: 2.14, align: 'left', flex: 1.9 },
+    '비고': { w: 2.08, align: 'left', flex: 1.8 },
   };
   const specs = head.map((h) => fixedSpecs[h] ?? { w: 1.20, align: 'left' as const, flex: 1 });
   const baseSum = specs.reduce((s, sp) => s + sp.w, 0);
@@ -315,19 +319,20 @@ function renderComps(slide: Slide, data: Record<string, any>): void {
   const notes: string[] = Array.isArray(data.footnotes) ? data.footnotes : [];
 
   const { colW, colAlign } = computeCompsColumnLayout(head);
-  const ch = 0.84;
-  const belowTableH = (cards.length > 0 ? ch + 0.24 : 0.12) + notes.length * 0.19;
-  const maxTableH = Math.max(1.40, BODY_BOTTOM - TOP - belowTableH);
+  const ch = 0.90;
+  const belowTableH = (cards.length > 0 ? ch + 0.26 : 0.12) + notes.length * 0.20;
+  const maxTableH = Math.max(1.50, BODY_BOTTOM - TOP - belowTableH - 0.14);
   const totalRows = Math.max(2, rows.length + 1);
-  const rh = Math.max(0.26, Math.min(0.40, maxTableH / totalRows));
-  const bfs = rh < 0.32 ? 8.5 : (head.length >= 7 ? 9 : 10);
-  const hfs = rh < 0.32 ? 9 : (head.length >= 7 ? 9.5 : 10);
+  const rh = Math.max(0.28, Math.min(0.48, maxTableH / totalRows));
+  const bfs = rh < 0.34 ? 9.0 : (head.length >= 7 ? 9.5 : 10.2);
+  const hfs = rh < 0.34 ? 9.2 : (head.length >= 7 ? 9.8 : 10.5);
 
-  const bottom = L.styledTable(slide, M, TOP, CW, head, rows, colW, {
+  const displayHead = head.map((h) => (h === '본건 대비' ? '사례 대비 차이' : h));
+  const bottom = L.styledTable(slide, M, TOP, CW, displayHead, rows, colW, {
     rh, bfs, hfs, autoPage: false, colAlign,
   });
 
-  let y = Math.min(bottom + 0.16, BODY_BOTTOM - belowTableH + 0.08);
+  let y = Math.max(bottom + 0.22, BODY_BOTTOM - belowTableH);
   if (cards.length > 0) {
     const gap = 0.18;
     const cwid = (CW - gap * (cards.length - 1)) / cards.length;

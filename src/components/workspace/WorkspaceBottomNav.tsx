@@ -4,10 +4,14 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { WORKSPACE_IDENTITY, type WorkspaceServiceId } from "@/lib/ux/workspace-identity";
+import {
+  MOBILE_BOTTOM_NAV_SERVICE_IDS,
+  WORKSPACE_IDENTITY,
+  type WorkspaceServiceId,
+} from "@/lib/ux/workspace-identity";
 
 export interface WorkspaceTabItem {
-  id: "home" | "dealcards" | "im" | "magazine" | "inbox" | "more";
+  id: "home" | "dealcards" | "im" | "magazine" | "inbox" | "trends" | "more";
   label: string;
   href: string;
   icon: string;
@@ -16,10 +20,12 @@ export interface WorkspaceTabItem {
 
 export const DEFAULT_WORKSPACE_TABS: WorkspaceTabItem[] = [
   { id: "home", label: "홈", href: "/broker", icon: "🏠" },
-  { id: "magazine", label: WORKSPACE_IDENTITY.magazine.label, href: WORKSPACE_IDENTITY.magazine.href, icon: WORKSPACE_IDENTITY.magazine.icon },
-  { id: "dealcards", label: WORKSPACE_IDENTITY.dealcards.label, href: WORKSPACE_IDENTITY.dealcards.href, icon: WORKSPACE_IDENTITY.dealcards.icon },
-  { id: "im", label: WORKSPACE_IDENTITY.im.label, href: WORKSPACE_IDENTITY.im.href, icon: WORKSPACE_IDENTITY.im.icon },
-  { id: "inbox", label: WORKSPACE_IDENTITY.inbox.label, href: WORKSPACE_IDENTITY.inbox.href, icon: WORKSPACE_IDENTITY.inbox.icon },
+  ...MOBILE_BOTTOM_NAV_SERVICE_IDS.map((id) => ({
+    id,
+    label: WORKSPACE_IDENTITY[id].label,
+    href: WORKSPACE_IDENTITY[id].href,
+    icon: WORKSPACE_IDENTITY[id].icon,
+  })),
 ];
 
 export interface WorkspaceBottomNavProps {

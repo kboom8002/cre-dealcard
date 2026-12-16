@@ -19,6 +19,7 @@ import {
 } from "@/domain/magazine/v10-ensemble-types";
 import { createModuleLogger } from "@/lib/logger";
 import { toApiError } from "@/lib/api-error";
+import { evaluateNewEditionApprovalContract } from "@/domain/magazine/r22-contracts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -159,10 +160,33 @@ export async function POST(req: NextRequest) {
         slotId: input.customSlotEdit.slotId,
         brokerInstruction: input.customSlotEdit.brokerInstruction,
         groundingContext: ensemble.groundingContext,
+        isXlarge: input.isXlarge,
       });
       assembled = slotRes.edition;
       customSlotApplied = slotRes.applied;
     }
+
+    const reviewResult = evaluateNewEditionApprovalContract({
+      cadence,
+      headline: assembled.headline,
+      briefingLines: assembled.briefingBody
+        .split(/\r?\n/)
+        .map((l) => l.replace(/^[•\-\s]+/, "").trim())
+        .filter(Boolean),
+      unitIssues: assembled.unitIssues.map((u) => ({
+        id: u.id,
+        channel: u.channel,
+        memoTone: u.memoTone,
+        title: u.title,
+        brief: u.brief,
+      })),
+      monthlyCharts: assembled.monthlyCharts,
+      isXlarge: input.isXlarge,
+      expectedRegionKey: regionKey,
+      actualRegionKey: ensemble.regionKey,
+      expectedPeriodKey: preferredPeriodKey,
+      actualPeriodKey: ensemble.periodKey,
+    });
 
     const totalLatencyMs = Math.max(1, Date.now() - startedAt);
     assembled.meta.latencyMs = totalLatencyMs;
@@ -183,6 +207,7 @@ export async function POST(req: NextRequest) {
       assembled: true,
       edition: assembled,
       customSlotApplied,
+      reviewResult,
     });
   } catch (err) {
     return toApiError(err);

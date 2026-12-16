@@ -75,7 +75,7 @@ async function main(): Promise<void> {
   fs.mkdirSync(promptsDir, { recursive: true });
   fs.mkdirSync(inboxDir, { recursive: true });
 
-  const evaluatedBuild = `cre-im-v2-w5-${resolveGitShortSha()}`;
+  const evaluatedBuild = `cre-im-v2-w8-${resolveGitShortSha()}`;
 
   // 1) Contact Sheet 1: Full Story Deck (`IM-LIVE-01` PPTX slides, 960x540 cells)
   const im01Pngs = listSlidePngs(path.join(rendersRoot, 'IM-LIVE-01'), 'pptx-s');
