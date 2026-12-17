@@ -726,7 +726,7 @@ function validateAtomAllVariants(params: {
       }
       const maxFactAllowed = /자체\s*집계\(\d{1,2}\/\d{1,2}~/.test(params.factLine)
         ? 75
-        : /11조|중대형\s*상가\s*평균/.test(params.factLine)
+        : /11조|중대형\s*(?:상가\s*)?평균/.test(params.factLine)
           ? 67
           : 62;
       if (countNfcCodepoints(params.factLine) > maxFactAllowed) {
@@ -821,7 +821,7 @@ export async function buildVerifiedIssueAtomsBatch(
         }
         const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
           ? 75
-          : /11조|중대형\s*상가\s*평균/.test(a.factLine)
+          : /11조|중대형\s*(?:상가\s*)?평균/.test(a.factLine)
             ? 67
             : 62;
         if (countNfcCodepoints(a.factLine) > maxFactAllowed) return true;
@@ -949,18 +949,30 @@ export async function buildVerifiedIssueAtomsBatch(
             return true;
           }
           if (cid.includes("pub-nabo-") && (pubKstYmd !== "2026-12-08" || !/국회예산정책처는/.test(a.factLine))) return true;
-          if (cid.includes("pub-oecd-") && pubKstYmd !== "2026-12-10") return true;
+          if (cid.includes("pub-oecd-") && (pubKstYmd !== "2026-12-10" || !/살펴두셔야/.test(JSON.stringify(a.actionVariants.owner)))) return true;
           if (cid.includes("pub-bok-daily-ktb3y") && /연\s*\d+\.\d+%/.test(a.title)) return true;
           if (
             cid.includes("pub-rone-retail-bbd") &&
             (/서울\s*중대형\s*상가\s*평균/.test(a.factLine) ||
-              !/중대형\s*상가\s*평균/.test(a.factLine) ||
+              /경기\s*중대형\s*상가\s*평균/.test(a.factLine) ||
+              !/경기\s*중대형\s*평균/.test(a.factLine) ||
               !/표본\s*상권/.test(JSON.stringify(a.actionVariants.owner)) ||
               /0\.60%/.test(a.title))
           ) {
             return true;
           }
-          if (cid.includes("pub-rone-retail-ys-sp") && (a.regions.includes("mapo_yongsan") || !/중대형\s*상가/.test(a.factLine))) {
+          if (
+            cid.includes("pub-rone-retail-ys-sp") &&
+            (a.regions.includes("mapo_yongsan") ||
+              !/중대형\s*상가/.test(a.factLine) ||
+              /서울\s*중대형\s*상가\s*평균/.test(a.factLine))
+          ) {
+            return true;
+          }
+          if (
+            cid.includes("pub-rone-retail-seongsu") &&
+            /서울\s*중대형\s*상가\s*평균/.test(a.factLine)
+          ) {
             return true;
           }
           if (cid.includes("pub-rone-retail-ybd") && (/4\.27%/.test(a.factLine) || /17\.45%·9\.90%/.test(a.factLine))) {
@@ -1374,12 +1386,12 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           deterministicActionOverrides = {
             buyer: {
               positive: "취득 명의와 향후 승계 평가 기준을 함께 살피실 때입니다.",
-              neutral: "장기 보유 시 취득 명의와 평가 기준을 세무사와 보시길 권합니다.",
+              neutral: "장기 보유 시 취득 명의와 평가 기준을 미리 살펴두셔야 합니다.",
               negative: "취득 명의별 향후 승계 세 부담을 살피는 편이 안전합니다.",
             },
             owner: {
               positive: "보유 빌딩 승계 분할과 감정평가 기준을 살피실 때입니다.",
-              neutral: "보유 빌딩 승계 방식과 감정평가 기준을 세무사와 보시길 권합니다.",
+              neutral: "보유 빌딩 승계 방식과 감정평가 기준을 미리 살펴두셔야 합니다.",
               negative: "보유 빌딩의 증여·상속 분할과 평가 기준을 살피는 편이 안전합니다.",
             },
           };
@@ -1387,17 +1399,17 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           const mGyeonggi = srcItem.summary.match(/분당역세권\s*중대형\s*상가\s*공실률은\s*(\d+\.\d+%).*?경기\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
           if (mGyeonggi) {
             deterministicTitleOverride = "분당역세권·경기 중대형 상가 공실 비교";
-            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 분당역세권 ${mGyeonggi[1]}, 경기 중대형 상가 평균 ${mGyeonggi[2]}입니다.`;
+            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 분당역세권 ${mGyeonggi[1]}, 경기 중대형 평균 ${mGyeonggi[2]}입니다.`;
             deterministicActionOverrides = {
               buyer: {
-                positive: "표본 상권임을 감안해 주변 실제 임대료를 비교해 보실 때입니다.",
-                neutral: "표본 상권 특성을 감안해 블록별 공실을 확인해 두셔야 합니다.",
-                negative: "역세권 표본 외 이면 블록의 공실 편차를 확인하셔야 합니다.",
+                positive: "표본 상권임을 감안해 실제 임대료를 보실 때입니다.",
+                neutral: "표본 상권 특성을 감안해 공실을 확인해 두셔야 합니다.",
+                negative: "역세권 표본 외 이면 공실 편차를 확인하셔야 합니다.",
               },
               owner: {
-                positive: "표본 상권임을 감안해 주변 시세와 조건을 맞추실 때입니다.",
-                neutral: "표본 상권 특성을 감안해 실질 임대료를 비교해 보시길 권합니다.",
-                negative: "역세권 표본과 건물 동선 차이를 감안해 조건을 살피셔야 합니다.",
+                positive: "표본 상권임을 감안해 임대 조건을 맞추실 때입니다.",
+                neutral: "표본 상권임을 감안해 실질 임대료를 보시길 권합니다.",
+                negative: "표본과 건물 동선 차이를 감안해 조건을 살피셔야 합니다.",
               },
             };
           }
@@ -1405,7 +1417,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           const mSp = srcItem.summary.match(/잠실·송파\s*(\d+\.\d+%).*?서울\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
           if (mSp) {
             deterministicTitleOverride = "잠실·송파 중대형 상가 공실 격차";
-            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 ${mSp[1]}, 서울 중대형 상가 평균 ${mSp[2]}입니다.`;
+            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 ${mSp[1]}, 서울 중대형 평균 ${mSp[2]}입니다.`;
           }
         } else if (srcIdStr.startsWith("pub-rone-retail-gbd-") && srcItem.summary) {
           const mGbd = srcItem.summary.match(/압구정\((\d+\.\d+%)\).*?청담\((\d+\.\d+%)\)/);
@@ -1417,7 +1429,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           const mSd = srcItem.summary.match(/성수\(뚝섬\)[^0-9]{0,18}(\d+\.\d+%).*?서울\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
           if (mSd) {
             deterministicTitleOverride = "성수(뚝섬)·서울 중대형 상가 공실 비교";
-            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) ${mSd[1]}, 서울 중대형 상가 평균 ${mSd[2]}입니다.`;
+            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) ${mSd[1]}, 서울 중대형 평균 ${mSd[2]}입니다.`;
           }
         } else if (srcIdStr.startsWith("pub-rone-retail-mapo-") && srcItem.summary) {
           const mMp = srcItem.summary.match(/망원역\s*\(?(\d+\.\d+%)\)?.*?홍대·합정\s*\(?(\d+\.\d+%)\)?/);
@@ -1537,7 +1549,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
         }
         const factBudget = isMolitRecentCard
           ? 75
-          : /11조|중대형\s*상가\s*평균/.test(factLine)
+          : /11조|중대형\s*(?:상가\s*)?평균/.test(factLine)
             ? 67
             : deterministicTitleOverride
               ? 60
@@ -1887,7 +1899,7 @@ export function selectRegionAtoms(
     }
     const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
       ? 75
-      : /11조|중대형\s*상가\s*평균/.test(a.factLine)
+      : /11조|중대형\s*(?:상가\s*)?평균/.test(a.factLine)
         ? 67
         : 62;
     if (countNfcCodepoints(a.factLine) > maxFactAllowed) return false;
@@ -2524,7 +2536,7 @@ export async function buildMasterEnsemblesBatch(
                     : "압구정 중대형 상가 공실 4.87% 양호";
               }
             }
-            if (/여의도\s*오피스\s*공실\s*1\.19%/.test(h) && /,\s*상가\s*부담$/.test(h)) {
+            if (/여의도\s*오피스\s*공실\s*1\.19%/.test(h) && (/,\s*상가\s*부담$/.test(h) || /,\s*상가와\s*격차$/.test(h))) {
               h =
                 stance === "negative" && /17\.45%/.test(roleGroundingContext)
                   ? "영등포역 중대형 상가 공실 17.45% 고공실"
