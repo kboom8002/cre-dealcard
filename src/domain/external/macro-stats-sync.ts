@@ -238,7 +238,9 @@ const RONE_OFFICE_REGION_MAP: ReadonlyArray<{ regionKey: string; clsId: string; 
 ];
 
 const RONE_RETAIL_REGION_MAP: ReadonlyArray<{ regionKey: string; clsId: string; label: string }> = [
+  { regionKey: "national", clsId: "500001", label: "전국" },
   { regionKey: "seoul", clsId: "500002", label: "서울 전체" },
+  { regionKey: "gyeonggi", clsId: "500010", label: "경기 전체" },
   { regionKey: "gbd", clsId: "510004", label: "서울 강남" },
   { regionKey: "gbd_gangnamdaero", clsId: "520013", label: "강남대로" },
   { regionKey: "gbd_teheran", clsId: "520025", label: "테헤란로" },
@@ -250,6 +252,7 @@ const RONE_RETAIL_REGION_MAP: ReadonlyArray<{ regionKey: string; clsId: string; 
   { regionKey: "cbd_myeongdong", clsId: "520007", label: "명동" },
   { regionKey: "cbd_euljiro", clsId: "520009", label: "을지로" },
   { regionKey: "ybd", clsId: "510005", label: "서울 영등포신촌" },
+  { regionKey: "ybd_dangsan", clsId: "520029", label: "당산역" },
   { regionKey: "ybd_yeongdeungpo", clsId: "520033", label: "영등포역" },
   { regionKey: "seongsu", clsId: "520044", label: "뚝섬(성수)" },
   { regionKey: "seongsu_wangsimni", clsId: "520058", label: "왕십리" },
@@ -262,6 +265,44 @@ const RONE_RETAIL_REGION_MAP: ReadonlyArray<{ regionKey: string; clsId: string; 
   { regionKey: "songpa_gangdong", clsId: "520061", label: "잠실·송파" },
   { regionKey: "gangdong_cheonho", clsId: "520064", label: "천호" },
   { regionKey: "bundang_pangyo", clsId: "520152", label: "분당역세권" },
+];
+
+/**
+ * 주의: R-ONE 소규모 상가 공실률(`T262053143683833`)은 중대형 상가(`T267693143622612`)와 하위 `CLS_ID` 번호 체계가 다르다
+ * (예: 중대형 `520033`=영등포역 17.45% vs 소규모 `520033`=경희대 4.27%, 소규모 영등포역은 `520028`=6.61%).
+ * 따라서 소규모 상가는 전용 `CLS_ID` + `CLS_FULLNM` 매핑으로 조회해 타 상권 수치 오귀속을 원천 차단한다.
+ */
+const RONE_SMALL_RETAIL_FULLNM_MAP: ReadonlyArray<{
+  regionKey: string;
+  fullNameSuffix: string;
+  label: string;
+}> = [
+  { regionKey: "national", fullNameSuffix: "전국", label: "전국" },
+  { regionKey: "seoul", fullNameSuffix: "서울", label: "서울 전체" },
+  { regionKey: "gyeonggi", fullNameSuffix: "경기", label: "경기 전체" },
+  { regionKey: "gbd", fullNameSuffix: "서울>강남", label: "서울 강남" },
+  { regionKey: "gbd_gangnamdaero", fullNameSuffix: "서울>강남>강남대로", label: "강남대로" },
+  { regionKey: "gbd_apgujeong", fullNameSuffix: "서울>강남>압구정", label: "압구정" },
+  { regionKey: "gbd_sinsa", fullNameSuffix: "서울>강남>신사역", label: "신사역" },
+  { regionKey: "gbd_dosan", fullNameSuffix: "서울>강남>도산대로", label: "도산대로" },
+  { regionKey: "gbd_cheongdam", fullNameSuffix: "서울>강남>청담", label: "청담" },
+  { regionKey: "cbd", fullNameSuffix: "서울>도심", label: "서울 도심" },
+  { regionKey: "cbd_myeongdong", fullNameSuffix: "서울>도심>명동", label: "명동" },
+  { regionKey: "cbd_euljiro", fullNameSuffix: "서울>도심>을지로", label: "을지로" },
+  { regionKey: "ybd", fullNameSuffix: "서울>영등포신촌", label: "서울 영등포신촌" },
+  { regionKey: "ybd_dangsan", fullNameSuffix: "서울>영등포신촌>당산역", label: "당산역" },
+  { regionKey: "ybd_yeongdeungpo", fullNameSuffix: "서울>영등포신촌>영등포역", label: "영등포역" },
+  { regionKey: "seongsu", fullNameSuffix: "서울>기타>뚝섬", label: "뚝섬(성수)" },
+  { regionKey: "seongsu_wangsimni", fullNameSuffix: "서울>기타>왕십리", label: "왕십리" },
+  { regionKey: "mapo_yongsan", fullNameSuffix: "서울>영등포신촌>홍대/합정", label: "홍대·합정" },
+  { regionKey: "mapo_mangwon", fullNameSuffix: "서울>영등포신촌>망원역", label: "망원역" },
+  { regionKey: "mapo_yeonnam", fullNameSuffix: "서울>영등포신촌>동교/연남", label: "동교·연남" },
+  { regionKey: "mapo_sinchon", fullNameSuffix: "서울>영등포신촌>신촌/이대", label: "신촌·이대" },
+  { regionKey: "yongsan_station", fullNameSuffix: "서울>기타>용산역", label: "용산역" },
+  { regionKey: "yongsan_itaewon", fullNameSuffix: "서울>기타>이태원", label: "이태원" },
+  { regionKey: "songpa_gangdong", fullNameSuffix: "서울>기타>잠실/송파", label: "잠실·송파" },
+  { regionKey: "gangdong_cheonho", fullNameSuffix: "서울>기타>천호", label: "천호" },
+  { regionKey: "bundang_pangyo", fullNameSuffix: "경기>분당역세권", label: "분당역세권" },
 ];
 
 function formatRoneQuarterLabel(wrttime: string): string {
@@ -388,8 +429,12 @@ async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
     });
   }
 
+  const smallRetailFullNameMap = new Map(
+    RONE_SMALL_RETAIL_FULLNM_MAP.map((r) => [r.fullNameSuffix, r]),
+  );
   for (const r of smallRetailVacRows) {
-    const spec = retailMap.get(String(r.CLS_ID ?? "").trim());
+    const fullNm = String(r.CLS_FULLNM ?? r.CLS_NM ?? "").trim();
+    const spec = smallRetailFullNameMap.get(fullNm);
     const val = Number(r.DTA_VAL);
     const qRaw = String(r.WRTTIME_IDTFR_ID ?? "").trim();
     if (!spec || !Number.isFinite(val) || !/^\d{6}$/.test(qRaw)) continue;

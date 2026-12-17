@@ -19,7 +19,10 @@ import {
 import { evaluateCreNewsworthiness } from "@/domain/magazine/newsworthiness-gate";
 import { extractStructuredFactAtoms } from "@/domain/magazine/fact-atoms";
 import { buildSafeFactAtomFallbackBrief } from "@/domain/magazine/newsroom-engine";
-import { buildPublicDataCreStories } from "@/domain/magazine/public-data-stories";
+import {
+  buildPublicDataCreStories,
+  buildRecentRegionalTxEventStories,
+} from "@/domain/magazine/public-data-stories";
 import { filterPoolForExternalLlmInput } from "@/domain/magazine/publish-rights-gate";
 import {
   R22_COPY_BUDGET,
@@ -471,7 +474,8 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
       includeAllMajorRegions: false,
     });
     const ybdOff = stories.find((s) => s.id.startsWith("pub-rone-office-ybd"));
-    expect(ybdOff?.publishedAt).toBe("2026-10-28T00:00:00+09:00");
+    // Rule 74 note: 한국부동산원(REB) 2026년 3분기 상업용부동산 임대동향 공식 보도일(2026-10-29, REB 보도자료 nttSn=118007) 반영
+    expect(ybdOff?.publishedAt).toBe("2026-10-29T11:00:00+09:00");
 
     const l0Check = lintNewsletterRecordV2({
       id: "l0-fresh-check",
@@ -576,7 +580,8 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
       includeAllMajorRegions: true,
     });
     const spStory = stories.find((s) => s.id.startsWith("pub-rone-retail-ys-sp"));
-    expect(spStory?.publishedAt).toBe("2026-10-28T00:00:00+09:00");
+    // Rule 74 note: 한국부동산원(REB) 2026년 3분기 상업용부동산 임대동향 공식 보도일(2026-10-29, REB 보도자료 nttSn=118007) 반영
+    expect(spStory?.publishedAt).toBe("2026-10-29T11:00:00+09:00");
     expect(spStory?.regions).toEqual(["songpa_gangdong"]);
 
     // multi-region 태그가 남아 있어도 잠실·송파 언급 원자는 mapo에서 격리됨
@@ -1024,5 +1029,159 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     expect(
       bbdCoverOverbroad.some((v) => v.slotId === "headline" && v.invariantId === "INV-07" && v.severity === "S0"),
     ).toBe(true);
+  });
+
+  it("v10.4 / R2.6: Round 4 프론티어 위원회 3모델 전수 지적(R-ONE 10/29·채권 월평균 11/30·정밀 45일 구간·풍납동 7건 중 6건·판교테크노밸리 표지·경기 상가 평균·보여줍니다 NBSP·쉼표 숫자 공백·무수치 브리핑·positive 기회 어조) 완전 폐쇄", async () => {
+    // 1) NBSP 가드: '보여줍니다.' 동사 어미 결합 및 숫자 앞 쉼표 띄어쓰기('4.55%,11월' -> '4.55%, 11월', '11조 7,427억' 보존)
+    const nbspShow = applyKoreanOrphanNbspGuard("한국은행 통계는 10월 기업대출금리 잠정 연 4.55%를 보여줍니다.");
+    expect(nbspShow.includes("\u00A0보여줍니다.")).toBe(true);
+
+    const commaFixed = compressBriefingBulletToBudget(
+      "10월 기업대출금리는 잠정 연 4.55%,11월 기준금리는 연 3.25%입니다.",
+      44,
+    );
+    expect(commaFixed).toContain("4.55%, 11월");
+    expect(countNfcCodepoints(commaFixed)).toBeLessThanOrEqual(44);
+    expect(cleanV10FactOrthography("5년간 세수 11조 7,427억 원 순증,11월 기준입니다.")).toContain(
+      "11조 7,427억 원 순증, 11월",
+    );
+
+    // 2) R-ONE 10/29 발표일, BOK 10월 대출 11/25, BOK 11월 국고채 월평균 11/30, 분당 경기 평균(11.97%), 송파 순수 권역 격리
+    const macroRows = [
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "seoul", period_label: "2026 Q3", value: 9.9, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "gyeonggi", period_label: "2026 Q3", value: 11.97, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "bundang_pangyo", period_label: "2026 Q3", value: 0.6, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "songpa_gangdong", period_label: "2026 Q3", value: 16.05, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "gangdong_cheonho", period_label: "2026 Q3", value: 9.49, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "yongsan_station", period_label: "2026 Q3", value: 11.2, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "ybd_dangsan", period_label: "2026 Q3", value: 7.92, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "ybd_yeongdeungpo", period_label: "2026 Q3", value: 17.45, unit: "%" },
+      { provider: "reb_rone", series_code: "RONE_SMALL_RETAIL_VACANCY", region_key: "ybd_yeongdeungpo", period_label: "2026 Q3", value: 6.61, unit: "%" },
+      { provider: "bok_ecos", series_code: "BOK_CORP_LOAN_NEW", region_key: "national", period_label: "202610", value: 4.55, unit: "%" },
+      { provider: "bok_ecos", series_code: "BOK_CORP_LOAN_NEW", region_key: "national", period_label: "202609", value: 4.49, unit: "%" },
+      { provider: "bok_ecos", series_code: "BOK_KTB_3Y", region_key: "national", period_label: "2026-11", value: 3.683, unit: "%" },
+      { provider: "bok_ecos", series_code: "BOK_KTB_3Y", region_key: "national", period_label: "2026-10", value: 3.861, unit: "%" },
+      { provider: "bok_ecos", series_code: "BOK_CORP_BOND_AA3Y", region_key: "national", period_label: "2026-11", value: 4.364, unit: "%" },
+      { provider: "bok_ecos", series_code: "BOK_CORP_BOND_AA3Y", region_key: "national", period_label: "2026-10", value: 4.549, unit: "%" },
+    ];
+    const mockSb = {
+      from: (table: string) => ({
+        select: () => ({
+          in: () => ({
+            order: () => ({
+              limit: async () => ({ data: table === "market_macro_series" ? macroRows : [], error: null }),
+            }),
+          }),
+          gte: () => ({
+            order: () => ({
+              limit: async () => ({ data: [], error: null }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+
+    const stories = await buildPublicDataCreStories(mockSb, {
+      preferredRegions: ["분당·판교", "송파·강동", "마포·용산", "여의도·영등포"],
+      cadence: "monthly",
+      includeAllMajorRegions: false,
+    });
+    const bbdStory = stories.find((s) => s.id.startsWith("pub-rone-retail-bbd"));
+    expect(bbdStory?.publishedAt).toBe("2026-10-29T11:00:00+09:00");
+    expect(bbdStory?.summary).toContain("경기 중대형 상가 평균(11.97%)");
+
+    const spStory = stories.find((s) => s.id.startsWith("pub-rone-retail-ys-sp"));
+    expect(spStory?.regions).toEqual(["songpa_gangdong"]);
+
+    const ybdStory = stories.find((s) => s.id.startsWith("pub-rone-retail-ybd"));
+    expect(ybdStory?.summary).toContain("당산역 7.92%");
+    expect(ybdStory?.summary).toContain("6.61%");
+
+    const loanStory = stories.find((s) => s.id.startsWith("pub-bok-curve-"));
+    expect(loanStory?.publishedAt).toBe("2026-11-25T11:00:00+09:00");
+
+    const bondStory = stories.find((s) => s.id.startsWith("pub-bok-bond-spread-"));
+    expect(bondStory?.publishedAt).toBe("2026-11-30T16:30:00+09:00");
+    expect(bondStory?.summary).toContain("월평균");
+
+    // 3) 국토부 실거래 정확히 45일([11/3~12/17] 45일 vs 직전 [9/19~11/2] 45일, 11/2 경계일이 직전 45일로 분리되는지 검증)
+    const txRows = [
+      { sigungu_code: "11200", transaction_date: "2026-11-23", transaction_price: 85_000, building_type: "일반", cdeal_type: "", share_dealing_type: "" },
+      { sigungu_code: "11200", transaction_date: "2026-11-03", transaction_price: 90_000, building_type: "일반", cdeal_type: "", share_dealing_type: "" },
+      { sigungu_code: "11200", transaction_date: "2026-11-02", transaction_price: 75_000, building_type: "일반", cdeal_type: "", share_dealing_type: "" },
+      { sigungu_code: "11200", transaction_date: "2026-09-19", transaction_price: 70_000, building_type: "일반", cdeal_type: "", share_dealing_type: "" },
+    ];
+    const txMockSb = {
+      from: () => ({
+        select: () => ({
+          gte: () => ({
+            order: () => ({
+              limit: async () => ({ data: txRows, error: null }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    const txStories = await buildRecentRegionalTxEventStories(txMockSb, {
+      asOfMs: Date.parse("2026-12-17T09:00:00+09:00"),
+    });
+    const seongsuTx = txStories.find((s) => s.regions?.includes("seongsu"));
+    expect(seongsuTx?.title).toBe("성동구 통건물 45일 계약 잠정 2건");
+    expect(seongsuTx?.summary).toContain("(11/3~12/17 계약 조회)");
+    expect(seongsuTx?.summary).toContain("잠정 2건(직전 45일[9/19~11/2] 2건, 최근 계약 11/23)");
+
+    // 4) 무수치 정책 안내 스텁 차단 및 positive 관점 기회형 CTA 보장
+    expect(
+      evaluateCreNewsworthiness({
+        id: "stub-policy-1",
+        title: "2026 종부세, 세율은 그대로인데 왜 늘었을까? 공시가격부터 납부 지원까지",
+        summary: "정책브리핑 세제·금융 공식 발표는 2026년 종부세가 세율 유지에도 늘어난 이유를 공시가격과 납부 지원 측면에서 설명했습니다.",
+        source: "대한민국 정책브리핑",
+        channel: "tax_wealth",
+        licenseKind: "gov_notice_fact",
+      }).passed,
+    ).toBe(false);
+
+    for (let i = 0; i < 4; i += 1) {
+      expect(buildShortDeterministicAdvice("buyer", "commercial_trend", i, "positive")).not.toContain("편이 안전합니다");
+      expect(buildShortDeterministicAdvice("owner", "commercial_trend", i, "positive")).not.toContain("편이 안전합니다");
+      expect(buildShortDeterministicAdvice("buyer", "tax_wealth", i, "positive")).toContain("관심 건물");
+    }
+
+    // 5) 표지 정규화 및 R4 대칭 불변식: '판교 오피스 4.10%' S0, '전체 6건 중 풍납동' S0, 무수치 브리핑 S1 차단
+    expect(compressHeadlineToBudget("청담 대비 압구정 상가 4.87% 공실", 23)).toBe(
+      "압구정 중대형 상가 공실 4.87%",
+    );
+    expect(compressHeadlineToBudget("판교 오피스 4.10%, 분당은 선별", 23)).toBe(
+      "판교테크노밸리 오피스 4.10%",
+    );
+
+    const r4Violations = checkV9SymmetricInvariants({
+      cadence: "weekly",
+      audienceRole: "owner",
+      toneStance: "negative",
+      preferredRegions: ["송파·강동"],
+      headline: "판교 오피스 4.10%, 분당은 선별",
+      briefingBody:
+        "• 한국부동산원의 2026년 3분기 잠실·송파 중대형 상가 공실은 컸습니다.\n• 한국은행 통계는 2026년 10월 기업의 신규 차입 비용을 보여줍니다.\n• 2024년 한국 총조세에서 상속·증여세가 차지한 비중은 2.4%입니다.",
+      unitIssues: [
+        {
+          id: "u-pungnap-bad",
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "풍납동 공동주택 계획 수정가결",
+          brief:
+            "서울시 도시·건축공동위는 12월 9일 전체 6건 중 풍납동 33층 공동주택안을 수정가결했습니다. 보유 건물 주변의 구역 고시를 확인해 두셔야 합니다.",
+          sources: ["매일일보"],
+        },
+      ],
+      groundingContext:
+        "판교테크노밸리 오피스 공실률 4.10%, 잠실·송파 중대형 상가 16.05%, 2024년 상속·증여세 2.4% OECD 38개국 중 1위",
+    });
+    expect(r4Violations.some((v) => v.slotId === "headline" && v.invariantId === "INV-07" && v.severity === "S0")).toBe(true);
+    expect(r4Violations.some((v) => v.slotId === "issues[0].factLine" && v.invariantId === "INV-01" && v.severity === "S0")).toBe(true);
+    expect(r4Violations.some((v) => v.slotId === "briefing[0]" && v.invariantId === "INV-15" && v.severity === "S1")).toBe(true);
+    expect(r4Violations.some((v) => v.slotId === "briefing[1]" && v.invariantId === "INV-15" && v.severity === "S1")).toBe(true);
+    expect(r4Violations.some((v) => v.slotId === "briefing[2]" && v.invariantId === "INV-07" && v.severity === "S1")).toBe(true);
   });
 });

@@ -399,6 +399,7 @@ export async function loadStratifiedExternalNewsPoolFromDb(
     try {
       const publicStories = await buildPublicDataCreStories(db as unknown as SupabaseClient, {
         preferredRegions: opts.preferredRegions,
+        includeAllMajorRegions: (opts.preferredRegions?.length ?? 0) >= 3,
         audienceRole: opts.audienceRole ?? 'buyer',
         cadence,
       });

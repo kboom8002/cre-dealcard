@@ -142,7 +142,11 @@ export function serializeMonthlyChartsForGrounding(
         ? c.series.map((p) => JSON.stringify(p)).join(" ")
         : "";
       const ref = c.referenceLine
-        ? `${c.referenceLine.label ?? ""}=${c.referenceLine.value}`
+        ? `${c.referenceLine.label ?? ""}${
+            c.referenceLine.displayValue && !(c.referenceLine.label ?? "").includes(c.referenceLine.displayValue)
+              ? `: ${c.referenceLine.displayValue}`
+              : ""
+          }`
         : "";
       return `[차트:${c.title}] ${c.subtitle ?? ""} ${c.highlightMetric?.label ?? ""}=${c.highlightMetric?.value ?? ""} (${c.highlightMetric?.deltaText ?? ""}) ${ref} ${pts}`;
     })

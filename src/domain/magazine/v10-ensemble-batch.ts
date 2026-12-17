@@ -237,9 +237,13 @@ export function cleanV10FactOrthography(text: string): string {
     .replace(/([다요죠])[.!?]*\s+입니다\.?$/u, "$1.")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
     .replace(/중대형상가/g, "중대형 상가")
+    .replace(/성수\s+뚝섬/g, "성수(뚝섬)")
     .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
     .replace(/현장서(?=\s)/g, "현장에서")
+    .replace(/(?<![0-9]),(?=[0-9])/g, ", ")
     .replace(/,(?=[가-힣A-Za-z])/g, ", ")
+    .replace(/(?:전체|총)\s*6건\s*(?:중|가운데)(?=[^.\n]{0,28}풍납동)/g, "전체 7건 심의 중")
+    .replace(/경기\s*상가\s*평균(?=(?:은|이|도|과|와|보다|을|를|\s|\()*(?:11\.97%|\(11\.97%\)))/g, "경기 중대형 상가 평균")
     .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
     .replace(/[ \t]+/g, " ")
     .trim();
@@ -299,9 +303,13 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/관심\s*건물의\s*입지별\s*사례/g, "인근 유사 입지 거래 사례")
     .replace(/,\s*말\s*기준금리/g, ", 월말 기준금리")
     .replace(/중대형상가/g, "중대형 상가")
+    .replace(/성수\s+뚝섬/g, "성수(뚝섬)")
     .replace(/11조7,427억\s*원/g, "11조 7,427억 원")
     .replace(/현장서(?=\s)/g, "현장에서")
+    .replace(/(?<![0-9]),(?=[0-9])/g, ", ")
     .replace(/,(?=[가-힣A-Za-z])/g, ", ")
+    .replace(/(?:전체|총)\s*6건\s*(?:중|가운데)(?=[^.\n]{0,28}풍납동)/g, "전체 7건 심의 중")
+    .replace(/경기\s*상가\s*평균(?=(?:은|이|도|과|와|보다|을|를|\s|\()*(?:11\.97%|\(11\.97%\)))/g, "경기 중대형 상가 평균")
     .replace(/(?:명동|종로|신당동|망우동|수서)\s+(관심|보유)\s*건물/g, "$1 건물")
     .replace(/가정\s*수익률|수익률\s*가정/g, "당사 예시 수익률")
     .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
@@ -634,7 +642,11 @@ function validateAtomAllVariants(params: {
         s0Count += 1;
         messages.push(`[${role}/${stance}/L0-NL-07] 말줄임표('…') 또는 불완전 thin-snippet 폴백 문장 검출`);
       }
-      const maxFactAllowed = /11조/.test(params.factLine) ? 66 : 62;
+      const maxFactAllowed = /자체\s*집계\(\d{1,2}\/\d{1,2}~/.test(params.factLine)
+        ? 75
+        : /11조/.test(params.factLine)
+          ? 66
+          : 62;
       if (countNfcCodepoints(params.factLine) > maxFactAllowed) {
         s0Count += 1;
         messages.push(
@@ -725,7 +737,11 @@ export async function buildVerifiedIssueAtomsBatch(
         ) {
           return true;
         }
-        const maxFactAllowed = /11조/.test(a.factLine) ? 66 : 62;
+        const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
+          ? 75
+          : /11조/.test(a.factLine)
+            ? 66
+            : 62;
         if (countNfcCodepoints(a.factLine) > maxFactAllowed) return true;
         if (
           a.sourcePublishedAt &&
@@ -831,26 +847,75 @@ export async function buildVerifiedIssueAtomsBatch(
         if (/(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/.test(JSON.stringify(a.actionVariants))) {
           return true;
         }
-        // v10.3.1 / R2.5: 공공통계 공식 발표일(KST) 불일치 재사용 원자·45일 조회구간 누락·26년 축약·서울 상가 평균('중대형' 생략) 전수 정화
+        // v10.4 / R2.6: 공공통계 공식 발표일(R-ONE 2026-10-29 · BOK 10월 대출 2026-11-25 · 채권 월평균 2026-11-30),
+        // 45일 정밀 구간(11/2 46일 오차 제거), 분당 경기 평균(11.97%) 비교, 풍납동 분모(7건 심의 중 6건), 무수치 정책 스텁 전수 정화
         if (a.licenseKind === "public_stat_open") {
           const cid = String(a.eventClusterId ?? "");
-          // Round 1 구형 공공통계 원자('evt_*', 생성 시각이 발표일로 오기된 레코드) 전수 정화
           if (cid.startsWith("evt_")) return true;
           const pubKstYmd =
             a.sourcePublishedAt && Number.isFinite(Date.parse(a.sourcePublishedAt))
               ? new Date(Date.parse(a.sourcePublishedAt) + 9 * 3_600_000).toISOString().slice(0, 10)
               : "";
           if (cid.includes("pub-rone-small-rent-ybd")) return true;
-          if (cid.includes("pub-rone-") && pubKstYmd !== "2026-10-28") return true;
-          if (cid.includes("pub-bok-curve-2026-10") && pubKstYmd !== "2026-11-25") return true;
-          if (cid.includes("pub-bok-base-rate-change-2026-11") && pubKstYmd !== "2026-11-26") return true;
-          if ((cid.includes("pub-bok-bond-spread-2026-11") || cid.includes("pub-bok-owner-longcurve-2026-11")) && pubKstYmd !== "2026-12-02") return true;
+          if (cid.includes("pub-rone-") && pubKstYmd !== "2026-10-29") return true;
+          if (/pub-bok-(?:curve|loan)[^a-z]*2026-?10/.test(cid) && pubKstYmd !== "2026-11-25") return true;
+          if (cid.includes("pub-bok-base-rate-change-2026-11") && (pubKstYmd !== "2026-11-26" || !/0\.25%p/.test(a.factLine))) return true;
+          if (
+            (cid.includes("pub-bok-bond-spread-2026-11") || cid.includes("pub-bok-owner-longcurve-2026-11")) &&
+            (pubKstYmd !== "2026-11-30" || !/월평균/.test(a.factLine))
+          ) {
+            return true;
+          }
           if (cid.includes("pub-nabo-") && pubKstYmd !== "2026-12-08") return true;
           if (cid.includes("pub-oecd-") && pubKstYmd !== "2026-12-10") return true;
+          if (cid.includes("pub-rone-retail-bbd") && (/서울\s*중대형\s*상가\s*평균/.test(a.factLine) || !/중대형\s*상가/.test(a.factLine))) {
+            return true;
+          }
+          if (cid.includes("pub-rone-retail-ys-sp") && (a.regions.includes("mapo_yongsan") || !/중대형\s*상가/.test(a.factLine))) {
+            return true;
+          }
+          if (cid.includes("pub-rone-retail-ybd") && (/4\.27%/.test(a.factLine) || /17\.45%·9\.90%/.test(a.factLine))) {
+            return true;
+          }
         }
         if (
           (a.eventClusterId ?? "").includes("molit-recent-") &&
-          (!/통건물/.test(a.factLine) || !/\d{1,2}\/\d{1,2}~\d{1,2}\/\d{1,2}/.test(a.factLine))
+          (!/5억/.test(a.factLine) ||
+            !/직전\s*45일/.test(a.factLine) ||
+            !/최근\s*\d{1,2}\/\d{1,2}/.test(a.factLine) ||
+            /11\/2~12\/17/.test(a.factLine) ||
+            /45일\s*신고|최근\s*계약\s*\d{1,2}월/.test(a.title))
+        ) {
+          return true;
+        }
+        if (/(?:전체|총)\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(a.factLine)) {
+          return true;
+        }
+        // 다중 권역 태그가 붙은 비공공통계 원자에 실제 본문과 무관한 권역 태그(예: 풍납동 단독 원자의 'gbd')가 남았으면 정화
+        if (a.regions.length >= 2 && a.licenseKind !== "public_stat_open") {
+          const atomText = `${a.title} ${a.factLine}`;
+          const matchedKeys = new Set<string>(
+            REGION_FOREIGN_ANCHOR_PATTERNS.filter((p) => p.re.test(atomText)).map((p) =>
+              p.key === "mapo"
+                ? "mapo_yongsan"
+                : p.key === "songpa"
+                  ? "songpa_gangdong"
+                  : p.key === "bundang"
+                    ? "bundang_pangyo"
+                    : p.key,
+            ),
+          );
+          if (matchedKeys.size > 0 && a.regions.some((r) => r !== "all" && !matchedKeys.has(r))) {
+            return true;
+          }
+        }
+        // 수치 없는 제목 반복형 안내 스텁 원자('정책브리핑은 ... 세액 증가 배경을 설명했습니다.') 정화
+        const strippedForMetric = a.factLine
+          .replace(/20\d{2}년/g, "")
+          .replace(/\d{1,2}(?:분기|월|일)/g, "");
+        if (
+          !/\d+(?:\.\d+)?(?:%|%p|bp|원|조|억|만|건|층|위|배|가구|㎡|평)/.test(strippedForMetric) &&
+          /(?:설명|안내|소개)했습니다\.?$/.test(a.factLine)
         ) {
           return true;
         }
@@ -1010,8 +1075,10 @@ export async function buildVerifiedIssueAtomsBatch(
    - OECD 조세·보유세 기사에서 보유세 비중 '3.5%'를 언급하면 반드시 '38개국 중 12위'를, 통계 기준연도('2024년')와 보도일을 구분해 쓰세요.
    - 판교테크노밸리·분당역세권·영등포역 등 세부 상권명은 원문 명칭 그대로 쓰고, 상권 격차 기사는 비교 대상 두 수치를 모두 factLine에 포함하세요('서울 중대형 상가 평균 9.90%'의 '중대형' 생략 금지).
    - 채권·금리·실거래 기사에서 원문에 '전월 대비 -0.18%p'나 '직전 45일 N건, 최근 계약일 M월 D일' 같은 증감·기간 비교가 있으면 반드시 factLine에 함께 보존하고, factLine에 증감·비교 수치가 없을 때는 title에 '하락'·'상승'·'확대' 같은 변화어를 쓰지 마세요(또한 title에 ', 참고값' 태그 부착 절대 금지).
-   - 국토부 실거래 공개자료 자체 집계 기사는 '국토부 집계로'라고 쓰지 말고 반드시 '국토부 공개자료 자체 집계 기준'으로 쓰세요.
-2. actionVariants.buyer.* 는 매수·사옥 검토자 관점('관심 건물·매입가·인수 대출·실사', '재계약'·'보유 건물'·'대환' 금지), actionVariants.owner.* 는 기존 건물주 관점('보유 건물·재계약·대환·보유세·매각 시점', '관심 건물'·'인수 대출'·'자기자본 비중' 금지)으로 작성하세요.
+   - 국토부 실거래 공개자료 자체 집계 기사는 '국토부 집계로'라고 쓰지 말고 반드시 '국토부 자료 자체 집계'로 쓰세요.
+   - 다수 안건 심의 기사에서 원문이 '6건 수정가결'만 밝혔을 때 이를 전체 심의 안건 분모('전체 6건 중')로 바꾸지 말고, 원문에 전체 심의 건수(예: '전체 7건 심의 중 6건 수정가결')가 있을 때만 전체 건수를 쓰세요.
+2. actionVariants.buyer.* 는 매수·사옥 검토자 관점('관심 건물·매입가·인수 대출·실사', '재계약'·'보유 건물'·'대환' 금지, 세제 카드는 반드시 '관심 건물 부속토지' 명시), actionVariants.owner.* 는 기존 건물주 관점('보유 건물·재계약·대환·보유세·매각 시점', '관심 건물'·'인수 대출'·'자기자본 비중' 금지)으로 작성하세요.
+   - positive 변주는 기회·임대차/매입 협상 여지·우량 임차 선점 관점으로 쓰고 방어적 종결('~편이 안전합니다.')을 피하세요. negative 변주는 리스크·완충 여력 점검 관점으로 쓰세요.
    - actionVariants에는 기사의 특정 지명('명동 관심 건물', '수서 보유 건물')을 넣지 말고 반드시 권역 중립 표현('관심 건물', '보유 건물', '해당 권역 건물')을 쓰세요.
    - 각 actionLine·shortActionLine은 완결 자문 경어체('~보시길 권합니다.', '~보실 때입니다.', '~두셔야 합니다.', '~편이 안전합니다.', '~보시면 좋겠습니다.') 1문장으로 끝내세요. 절대 설명체('참고합니다.', '확인합니다.'), '~하십시오.'·'~할 필요가 있습니다', '점검' 남발을 쓰지 마세요.
 3. 절대 원문에 없는 수치·법인 수식('코리아')·법령일('6월 1일 전')·공제액('80억 원')을 추가하지 말고, '담보 비중'·'대출 한도(LTV)' 대신 '대출 가능 금액과 담보인정비율(LTV)'을 사용하세요.
@@ -1095,15 +1162,53 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
         }
 
         let factLine = fixInv07AssetTypeInText(cleanV10FactOrthography(gen.factLine));
-        // MOLIT 45일 자체 집계 카드는 조회 구간·권역·통건물·잠정 건수·직전 45일 건수 5요소를 결정론적으로 고정해 압축 탈락을 원천 방지한다.
-        if (String(srcItem.id ?? "").startsWith("pub-molit-recent-") && srcItem.summary) {
-          const mWin = srcItem.summary.match(/\((\d{1,2}\/\d{1,2}~\d{1,2}\/\d{1,2})\s*조회\)/);
-          const mBody = srcItem.summary.match(/기준\s+(.+?)\s+5억\s*원\s*이상\s*일반\s*통건물\s*신고는\s*잠정\s*(\d+)건\(직전\s*45일\s*(\d+)건\)/);
+        let deterministicTitleOverride: string | null = null;
+        let isMolitRecentCard = false;
+        const srcIdStr = String(srcItem.id ?? "");
+
+        // 핵심 공공통계 카드는 모집단·지표명('중대형 상가 공실률', '월평균 금리', '5억+ 통건물', '직전 45일', '최근 계약일') 탈락을 결정론적으로 원천 방지한다.
+        if (srcIdStr.startsWith("pub-molit-recent-") && srcItem.summary) {
+          isMolitRecentCard = true;
+          const mWin = srcItem.summary.match(/\((\d{1,2}\/\d{1,2}~\d{1,2}\/\d{1,2})\s*계약\s*조회\)/);
+          const mBody = srcItem.summary.match(
+            /기준\s+(.+?)\s+5억\s*원\s*이상\s*일반\s*통건물\s*계약은\s*잠정\s*(\d+)건\(직전\s*45일(?:\[[^\]]+\])?\s*(\d+)건,\s*최근\s*계약\s*(\d{1,2}\/\d{1,2})\)/,
+          );
           if (mWin && mBody) {
-            const detMolit = `국토부 공개자료 자체 집계(${mWin[1]}) ${mBody[1]} 통건물은 잠정 ${mBody[2]}건(직전 ${mBody[3]}건)입니다.`;
-            if (countNfcCodepoints(detMolit) <= 60) {
+            deterministicTitleOverride = `${mBody[1]} 통건물 45일 계약 잠정 ${mBody[2]}건`;
+            const detMolit = `국토부 자료 자체 집계(${mWin[1]}) ${mBody[1]} 5억+ 통건물 계약 잠정 ${mBody[2]}건(직전 45일 ${mBody[3]}건·최근 ${mBody[4]})입니다.`;
+            if (countNfcCodepoints(detMolit) <= 75) {
               factLine = detMolit;
             }
+          }
+        } else if (srcIdStr === "pub-bok-base-rate-change-2026-11") {
+          deterministicTitleOverride = "기준금리 0.25%p 인상, 연 3.25%";
+          factLine = "한국은행은 11월 26일 기준금리를 연 3.00%에서 연 3.25%로 0.25%p 인상했습니다.";
+        } else if (srcIdStr === "pub-bok-bond-spread-2026-11") {
+          deterministicTitleOverride = "국고채 3년물 월평균 연 3.68% 하락";
+          factLine = "한국은행 집계 2026년 11월 국고채 3년물 월평균 금리는 연 3.68%(전월비 -0.18%p)입니다.";
+        } else if (srcIdStr.startsWith("pub-rone-retail-bbd-") && srcItem.summary?.includes("경기 중대형 상가 평균")) {
+          const mGyeonggi = srcItem.summary.match(/분당역세권\s*중대형\s*상가\s*공실률은\s*(\d+\.\d+%).*?경기\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
+          if (mGyeonggi) {
+            deterministicTitleOverride = `분당역세권 중대형 상가 공실 ${mGyeonggi[1]}`;
+            factLine = `한국부동산원 2026년 3분기 중대형 상가 공실률은 분당역세권 ${mGyeonggi[1]}, 경기 평균 ${mGyeonggi[2]}입니다.`;
+          }
+        } else if (srcIdStr.startsWith("pub-rone-retail-ys-sp-") && srcItem.summary) {
+          const mSp = srcItem.summary.match(/잠실·송파\s*(\d+\.\d+%).*?서울\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
+          if (mSp) {
+            deterministicTitleOverride = "잠실·송파 중대형 상가 공실 격차";
+            factLine = `2026년 3분기 중대형 상가 공실률은 잠실·송파 ${mSp[1]}, 서울 중대형 상가 평균 ${mSp[2]}입니다.`;
+          }
+        } else if (srcIdStr.startsWith("pub-rone-retail-gbd-") && srcItem.summary) {
+          const mGbd = srcItem.summary.match(/압구정\((\d+\.\d+%)\).*?청담\((\d+\.\d+%)\)/);
+          if (mGbd) {
+            deterministicTitleOverride = "압구정·청담 중대형 상가 공실 격차";
+            factLine = `한국부동산원 2026년 3분기 중대형 상가 공실률은 압구정 ${mGbd[1]}, 청담 ${mGbd[2]}입니다.`;
+          }
+        } else if (srcIdStr.startsWith("pub-rone-retail-ybd-") && srcItem.summary?.includes("당산역")) {
+          const mYbd = srcItem.summary.match(/당산역\s*(\d+\.\d+%),\s*영등포역\s*(\d+\.\d+%)/);
+          if (mYbd) {
+            deterministicTitleOverride = "영등포구 당산·영등포역 중대형 상가 공실";
+            factLine = `2026년 3분기 영등포구 중대형 상가 공실률은 당산역 ${mYbd[1]}, 영등포역 ${mYbd[2]}입니다.`;
           }
         }
         const licenseKind = srcItem.licenseKind ?? "publisher_link_only";
@@ -1119,18 +1224,20 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             ),
           );
         }
-        const factBudget = /11조/.test(factLine)
-          ? 64
-          : String(srcItem.id ?? "").startsWith("pub-molit-recent-")
-            ? 60
-            : 56;
+        const factBudget = isMolitRecentCard
+          ? 75
+          : /11조/.test(factLine)
+            ? 64
+            : deterministicTitleOverride
+              ? 60
+              : 56;
         if (countNfcCodepoints(factLine) > factBudget) {
           factLine = fixInv07AssetTypeInText(compressBriefingBulletToBudget(factLine, factBudget));
         }
         const factLineSha256 = sha256Hex(factLine);
 
         let title = compressHeadlineToBudget(
-          cleanV10Orthography(gen.title),
+          cleanV10Orthography(deterministicTitleOverride ?? gen.title),
           R22_COPY_BUDGET.cardTitleTargetMaxNfc,
         );
         if (
@@ -1168,7 +1275,22 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             }
           }
         }
-        const actionVariants: V10ActionVariantMap = {
+        const molitCompactAdvices: V10ActionVariantMap | null = isMolitRecentCard
+          ? {
+              buyer: {
+                positive: "미신고분을 감안해 시세를 보실 때입니다.",
+                neutral: "미신고분을 감안해 살펴보시길 권합니다.",
+                negative: "미신고분이 남아 단정은 피하셔야 합니다.",
+              },
+              owner: {
+                positive: "미신고분을 감안해 가치를 보실 때입니다.",
+                neutral: "미신고분을 감안해 살펴보시길 권합니다.",
+                negative: "미신고분이 남아 단정은 피하셔야 합니다.",
+              },
+            }
+          : null;
+
+        const actionVariants: V10ActionVariantMap = molitCompactAdvices ?? {
           buyer: {
             positive: cleanV10Orthography(gen.actionVariants.buyer.positive, "buyer"),
             neutral: cleanV10Orthography(gen.actionVariants.buyer.neutral, "buyer"),
@@ -1181,20 +1303,22 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           },
         };
 
-        const shortActionVariants = gen.shortActionVariants
-          ? {
-              buyer: {
-                positive: cleanV10Orthography(gen.shortActionVariants.buyer.positive, "buyer"),
-                neutral: cleanV10Orthography(gen.shortActionVariants.buyer.neutral, "buyer"),
-                negative: cleanV10Orthography(gen.shortActionVariants.buyer.negative, "buyer"),
-              },
-              owner: {
-                positive: cleanV10Orthography(gen.shortActionVariants.owner.positive, "owner"),
-                neutral: cleanV10Orthography(gen.shortActionVariants.owner.neutral, "owner"),
-                negative: cleanV10Orthography(gen.shortActionVariants.owner.negative, "owner"),
-              },
-            }
-          : undefined;
+        const shortActionVariants = molitCompactAdvices
+          ? molitCompactAdvices
+          : gen.shortActionVariants
+            ? {
+                buyer: {
+                  positive: cleanV10Orthography(gen.shortActionVariants.buyer.positive, "buyer"),
+                  neutral: cleanV10Orthography(gen.shortActionVariants.buyer.neutral, "buyer"),
+                  negative: cleanV10Orthography(gen.shortActionVariants.buyer.negative, "buyer"),
+                },
+                owner: {
+                  positive: cleanV10Orthography(gen.shortActionVariants.owner.positive, "owner"),
+                  neutral: cleanV10Orthography(gen.shortActionVariants.owner.neutral, "owner"),
+                  negative: cleanV10Orthography(gen.shortActionVariants.owner.negative, "owner"),
+                },
+              }
+            : undefined;
         const groundingContext = `${srcItem.title}\n${srcItem.summary ?? ""}\n${claimEnvelopes[k].lockedSummaryLines.join("\n")}`;
         const validation = validateAtomAllVariants({
           cadence,
@@ -1225,13 +1349,34 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           chunkWarnings.push(`ATOM_REJECTED(${expectedId}): ${validation.messages.join("; ")}`);
         }
 
+        const narrowedRegions = (() => {
+          const baseRegs =
+            Array.isArray(srcItem.regions) && srcItem.regions.length > 0 ? srcItem.regions : ["all"];
+          if (baseRegs.length < 2 || licenseKind === "public_stat_open") return baseRegs;
+          const atomText = `${title} ${factLine}`;
+          const matchedCanonical: string[] = REGION_FOREIGN_ANCHOR_PATTERNS.filter((p) => p.re.test(atomText)).map(
+            (p) =>
+              p.key === "mapo"
+                ? "mapo_yongsan"
+                : p.key === "songpa"
+                  ? "songpa_gangdong"
+                  : p.key === "bundang"
+                    ? "bundang_pangyo"
+                    : p.key,
+          );
+          if (matchedCanonical.length === 0) return baseRegs;
+          const matchedCanonicalSet = new Set<string>(matchedCanonical);
+          const filtered = baseRegs.filter((r) => matchedCanonicalSet.has(r));
+          return filtered.length > 0 ? Array.from(new Set(filtered)) : Array.from(matchedCanonicalSet);
+        })();
+
         chunkRecords.push({
           cadence,
           periodKey,
           eventClusterId: srcItem.eventClusterId || expectedId,
           channel: itemChannel,
           memoTone: CHANNEL_FIXED_TONE[itemChannel],
-          regions: Array.isArray(srcItem.regions) && srcItem.regions.length > 0 ? srcItem.regions : ["all"],
+          regions: narrowedRegions,
           licenseKind,
           sources: [
             {
@@ -1445,14 +1590,28 @@ export function selectRegionAtoms(
     ) {
       score += 60;
     }
-    // 주간호 및 건물주(owner) 호에서는 11월 26일 기준금리 인상(+0.25%p, 연 3.00%→3.25%)이 10월 잠정 대출금리보다 시의성·전달력이 높다.
+    const isMolitProvisional = (a.eventClusterId ?? "").includes("molit-recent-");
+    // 일간·주간호에서는 11월 26일 기준금리 인상(+0.25%p, 연 3.00%→연 3.25%)이 10월 잠정 대출금리보다 시의성·전달력이 훨씬 높다.
     if (
       isPublicStat &&
-      (cadence === "weekly" || audienceRole === "owner") &&
-      /기준금리[^.\n]{0,24}3\.25%/.test(`${a.title} ${a.factLine}`) &&
+      cadence !== "monthly" &&
+      /기준금리[^.\n]{0,28}3\.25%/.test(`${a.title} ${a.factLine}`) &&
       /0\.25%p|인상/.test(`${a.title} ${a.factLine}`)
     ) {
-      score += 95;
+      score += 140;
+    }
+    // 45일 잠정 실거래 집계가 신고기한(30일) 미도래로 인해 직전 대비 감소처럼 보이거나 1건 이내 미미한 변동일 때는 확정 R-ONE 오피스/신선 언론 기사보다 후순위로 둔다.
+    if (isMolitProvisional) {
+      const mCnts = a.factLine.match(/잠정\s*(\d+)건\(직전\s*45일\s*(\d+)건/);
+      if (mCnts) {
+        const curN = Number(mCnts[1]);
+        const prevN = Number(mCnts[2]);
+        if (curN < prevN || Math.abs(curN - prevN) <= 1) {
+          score -= 75;
+        }
+      } else {
+        score -= 40;
+      }
     }
     // 상속·증여세 2.4% 원자는 기준연도(2024년)·모집단(38개국)이 완비된 원자를 미비 원자보다 우선 선별한다.
     if (
@@ -1474,8 +1633,10 @@ export function selectRegionAtoms(
     ) {
       score -= 120;
     }
-    if (cadence === "daily" && ageDays <= 3) score += 80;
-    else if (cadence === "weekly" && ageDays <= 7) score += 60;
+    if (!isMolitProvisional) {
+      if (cadence === "daily" && ageDays <= 3) score += 80;
+      else if (cadence === "weekly" && ageDays <= 7) score += 60;
+    }
     return { atom: a, score };
   });
   scored.sort((a, b) => b.score - a.score);
@@ -1826,8 +1987,8 @@ export async function buildMasterEnsemblesBatch(
 [v10.2 Layer B 마스터 앙상블 6조합 생성 계약 — R2.2 단일 예산]
 1. 입력된 확정 이슈 원자(buyer_* 조합은 반드시 buyerIssues와 차트만, owner_* 조합은 반드시 ownerIssues와 차트만 근거 — 예: ownerIssues 전용 상속·증여세를 buyer_* 표지·브리핑에 절대 혼입 금지)로 6개 조합의 표지 headline과 브리핑 3줄(briefingBullets)을 작성합니다.
 2. 표지(headline)는 반드시 공백 포함 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형으로 작성하고, 단일 수치 나열 대신 선명한 비교·변화 훅과 자산유형('오피스'/'상가'/'통건물') + 핵심 수치 1~2개를 담으세요.${regionKey !== "seoul_all" ? ` 대상 권역(${monthlyRegionLead}) 이슈나 차트가 존재하면 표지와 브리핑[0]은 대상 권역 사실로 시작하고 타 권역 지명·지표를 절대 혼입하지 마세요.` : ""}
-   - [표지 금지 패턴] '강남·서초 압구정' 같은 광역+세부 지명 중복 금지('압구정·청담 상가 공실 격차'로 표기), 본문에 없는 '임대료 조정' 창작 금지, '성수 공실과 종부세'처럼 지역 지표와 전국 세제를 '와/과'로 결합 금지, 수치 없는 '거래와' 금지, negative 조합 표지에 저공실(<5%) 단독 배치나 금리 하락 전망 배치 금지.
-3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. 카드 순서([0] 권역 실거래·수급 → [1] 공실·상권 대비 또는 금리 → [2] 금리·세제, 단 표지 핵심 이슈는 [0]에 우선 배치)와 흐름을 맞추고, 상속·증여세 1위를 쓸 때는 반드시 '2024년 기준 OECD 38개국 중 1위'를 밝히세요.
+   - [표지 금지 패턴] '강남·서초 압구정' 같은 광역+세부 지명 중복 금지('압구정 중대형 상가 공실 4.87%'로 표기), 수치 없는 '청담 대비 ...'·'오피스 격차, ...'·', 영등포역 상가'·', 분당은 선별'·', 유지 부담' 금지, '4.87% 공실' 대신 자연스러운 한국어 어순 '공실 4.87%' 사용, 중대형 상가 공실률 표기 시 '중대형' 생략 금지, 판교테크노밸리 오피스 4.10%를 '판교 오피스'로 축약 금지('판교테크노밸리 오피스 공실 4.10%' 사용), 표지에 '잠정 N건'·'→' 화살표 배치 금지, negative 조합 표지에 저공실(<5%) 단독 배치나 금리 하락 전망 배치 금지.
+3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. 모든 브리핑 줄에는 반드시 연도·월·분기 외의 실제 통계·금액·건수·층수 수치가 최소 1개 이상 들어가야 합니다('신규 차입 비용을 보여줍니다'·'공실은 컸습니다'처럼 수치 없는 문장 절대 금지). 상속·증여세 2.4%를 쓸 때는 반드시 '2024년 한국 상속·증여세 비중은 2.4%로 OECD 38개국 중 1위입니다.'처럼 'OECD 38개국 중 1위'를 함께 밝히고, 45일 통건물 잠정 건수를 쓸 때는 반드시 '최근 45일'을 명시하세요.
 4. owner_* 조합에는 매수 권유('매입가'·'관심 건물'·'인수 대출'·'계약 전에')를 쓰지 말고 보유 자산 운영·임대차·대환·매각 시점 관점으로 작성하세요.
 5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '인수 금리'('인수 대출 금리' 사용), '예정처 개정세법'('예정처는 개정세법으로' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
 6. [수치 3회 반복 금지 & 무수치 빈 브리핑 금지] 같은 정밀 수치(%)가 표지 + 브리핑 + 이슈 카드 세 곳에 모두 등장하면 S1 결함으로 탈락합니다. 표지에 이미 들어간 % 수치는 브리핑에서 다시 쓰지 말고, 반드시 표지에 쓰지 않은 다른 이슈 카드의 구체 수치(예: 다른 자산군/비교 상권 공실률 %, 서울 평균 9.90%·5.38%, 통건물 잠정 거래건수, 기준금리 연 3.25%·기업대출금리 연 4.55%, 세수 10.5조 원·2.4%)를 담은 사실 문장으로 브리핑 3줄을 채우세요(절대 수치·비교대상 없이 '~공실률은 낮았습니다'·'저공실입니다'·'두 자릿수입니다'·'오피스 공실률은 상가보다 낮습니다'·'종부세 대상에서 제외됩니다' 같은 빈 문장을 쓰지 마세요).${monthlyBriefingContract}
@@ -1895,39 +2056,58 @@ export async function buildMasterEnsemblesBatch(
           const fixTrailingPctHeadline = (h: string): string => {
             const trimmed = h.trim();
             if (/\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(trimmed)) {
-              const pctCnt = (trimmed.match(/\d+(?:\.\d+)?%/g) ?? []).length;
+              const pctMatchesAll = trimmed.match(/\d+(?:\.\d+)?%/g) ?? [];
+              const pctCnt = pctMatchesAll.length;
+              const lastPctNum = pctCnt > 0 ? parseFloat(pctMatchesAll[pctMatchesAll.length - 1]) : NaN;
               const suffix =
                 pctCnt >= 2
                   ? " 격차"
-                  : /공실/.test(trimmed)
-                    ? stance === "negative"
-                      ? " 부담"
-                      : " 주목"
-                    : /\d+\.\d+%/.test(trimmed)
-                      ? " 공실"
-                      : stance === "negative"
-                        ? " 부담"
-                        : " 주의";
+                  : /금리/.test(trimmed)
+                    ? " 수준"
+                    : /공실/.test(trimmed)
+                      ? Number.isFinite(lastPctNum) && lastPctNum <= 5
+                        ? " 양호"
+                        : Number.isFinite(lastPctNum) && lastPctNum >= 9
+                          ? " 고공실"
+                          : stance === "negative"
+                            ? " 주의"
+                            : " 양호"
+                      : Number.isFinite(lastPctNum) && lastPctNum <= 5
+                        ? " 저공실"
+                        : " 고공실";
               if (countNfcCodepoints(`${trimmed}${suffix}`) <= coverMaxForCadence) {
                 return `${trimmed}${suffix}`;
               }
-              const compacted = trimmed
-                .replace(/\s*공실률?/g, "")
-                .replace(/중대형\s*상가/g, "상가")
-                .replace(/\s+vs\s+/g, "·")
-                .replace(/\s+/g, " ")
-                .trim();
-              const compactSuffix = /공실/.test(trimmed) && !/공실/.test(compacted) ? " 공실" : suffix;
-              if (countNfcCodepoints(`${compacted}${compactSuffix}`) <= coverMaxForCadence) {
-                return `${compacted}${compactSuffix}`;
+              if (pctCnt === 1 && /공실/.test(trimmed)) {
+                const compoundVacSuffix =
+                  Number.isFinite(lastPctNum) && lastPctNum <= 5 ? " 저공실" : " 고공실";
+                const withoutMidVac = trimmed.replace(/\s*공실률?/g, "").replace(/\s+/g, " ").trim();
+                if (countNfcCodepoints(`${withoutMidVac}${compoundVacSuffix}`) <= coverMaxForCadence) {
+                  return `${withoutMidVac}${compoundVacSuffix}`;
+                }
               }
-              const ultraCompact = compacted
-                .replace(/,\s*/g, "·")
-                .replace(/\s+대비\s+/g, "·")
-                .replace(/\s+(?:상가|오피스)/g, "")
-                .trim();
-              if (countNfcCodepoints(`${ultraCompact}${compactSuffix}`) <= coverMaxForCadence) {
-                return `${ultraCompact}${compactSuffix}`;
+              if (pctCnt >= 2) {
+                const vsToDot = trimmed
+                  .replace(/,\s*/g, "·")
+                  .replace(/\s+(?:vs|대비)\s+/g, "·")
+                  .replace(/\s*공실률?/g, " 공실")
+                  .replace(/\s+/g, " ")
+                  .trim();
+                if (countNfcCodepoints(`${vsToDot} 격차`) <= coverMaxForCadence) {
+                  return `${vsToDot} 격차`;
+                }
+                const firstNum = parseFloat(pctMatchesAll[0] ?? "");
+                if (
+                  /,\s*서울\s*(?:평균\s*)?\d+\.\d+%$/.test(trimmed) &&
+                  Number.isFinite(firstNum) &&
+                  Number.isFinite(lastPctNum)
+                ) {
+                  const dirWord = firstNum < lastPctNum ? "평균 하회" : "평균 상회";
+                  const replacedCmp = trimmed.replace(/,\s*서울\s*(?:평균\s*)?\d+\.\d+%$/, `, 서울 ${dirWord}`);
+                  if (countNfcCodepoints(replacedCmp) <= coverMaxForCadence) {
+                    return replacedCmp;
+                  }
+                }
               }
               return trimmed;
             }
@@ -1951,13 +2131,13 @@ export async function buildMasterEnsemblesBatch(
               }
             }
             const pctMatches = h.match(/\d+\.\d+%/g) ?? [];
-            if (pctMatches.length >= 2 && !/(?:공실|금리|수익률|비중|인상|인하|하락|상승)/.test(h)) {
+            if (pctMatches.length >= 1 && !/(?:공실|금리|수익률|비중|인상|인하|하락|상승)/.test(h)) {
               if (/(?:상가|오피스)/.test(h)) {
                 const withVacancy = h.replace(/(상가|오피스)(?!\s*공실)/, "$1 공실");
                 if (countNfcCodepoints(withVacancy) <= coverMaxForCadence) {
                   h = withVacancy;
                 } else {
-                  const trimmedTail = withVacancy.replace(/\s*(?:격차|비교|대비)$/u, "").trim();
+                  const trimmedTail = withVacancy.replace(/[,·]?\s*(?:격차|비교|대비|분당은\s*선별|임대\s*관리|선별\s*매입)$/u, "").trim();
                   if (
                     countNfcCodepoints(trimmedTail) <= coverMaxForCadence &&
                     !/\d+(?:\.\d+)?\s*(?:%p|%)$/.test(trimmedTail)
@@ -2008,22 +2188,33 @@ export async function buildMasterEnsemblesBatch(
           // 이 조합에 맞는 기본 이슈 스냅샷 구성: 사실문(factLine)은 불변 보존, 조언만 역할·짧은 변주·결정론적 폴백으로 96자 맞춤
           const usedEndings = new Set<string>();
           let unitIssuesSnapshot: AxiosUnitIssue[] = roleAtoms.map((a, idx) => {
+            const isMolitCard = (a.eventClusterId ?? "").includes("molit-recent-");
             const rawAction = a.actionVariants[role][stance] || a.actionVariants.buyer.neutral;
             const claimIrShort = (
               a.claimIr?.shortActionVariants as V10ActionVariantMap | undefined
             )?.[role]?.[stance];
             const cleanFact = fixInv07AssetTypeInText(cleanV10FactOrthography(a.factLine));
-            const cleanAction = applyVoicePresetDeterministically(
-              cleanV10Orthography(rawAction, role),
-              "calm_advisor",
-              idx,
-              usedEndings,
-            );
-            const fallbackShort = claimIrShort
-              ? cleanV10Orthography(claimIrShort, role)
-              : "";
+            const shouldSwapDefensiveOnPositive =
+              stance === "positive" &&
+              !isMolitCard &&
+              /편이\s*안전합니다|피하셔야\s*합니다/.test(rawAction);
+            const preferredBaseAction = shouldSwapDefensiveOnPositive
+              ? buildShortDeterministicAdvice(role, a.channel, idx, "positive")
+              : cleanV10Orthography(rawAction, role);
+            const cleanAction = isMolitCard
+              ? cleanV10Orthography(rawAction, role)
+              : applyVoicePresetDeterministically(
+                  preferredBaseAction,
+                  "calm_advisor",
+                  idx,
+                  usedEndings,
+                );
+            const fallbackShort =
+              claimIrShort && !(shouldSwapDefensiveOnPositive && /편이\s*안전합니다/.test(claimIrShort))
+                ? cleanV10Orthography(claimIrShort, role)
+                : "";
             const detShort = applyVoicePresetDeterministically(
-              buildShortDeterministicAdvice(role, a.channel, idx),
+              buildShortDeterministicAdvice(role, a.channel, idx, stance),
               "calm_advisor",
               idx + 1,
               new Set(usedEndings),
@@ -2034,7 +2225,7 @@ export async function buildMasterEnsemblesBatch(
               fallbackAdvices: [
                 fallbackShort,
                 detShort,
-                buildShortDeterministicAdvice(role, a.channel, idx + 2),
+                buildShortDeterministicAdvice(role, a.channel, idx + 2, stance),
                 cleanV10Orthography(rawAction, role),
               ].filter(Boolean),
               maxTotalChars: R22_COPY_BUDGET.cardBriefMaxNfc,

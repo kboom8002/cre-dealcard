@@ -68,6 +68,18 @@ function parseQuarterIndex(periodLabel: string): number | null {
   return year * 4 + q;
 }
 
+function deriveLastBusinessDayOfMonthIso(year: number, month1To12: number): string {
+  // 해당 월의 마지막 달력일부터 거꾸로 토(6)·일(0)을 건너뛰어 마지막 영업일 KST 장마감(16:30+09:00)을 반환한다.
+  const lastDay = new Date(Date.UTC(year, month1To12, 0)).getUTCDate();
+  let d = lastDay;
+  while (d > 1) {
+    const dow = new Date(Date.UTC(year, month1To12 - 1, d)).getUTCDay();
+    if (dow !== 0 && dow !== 6) break;
+    d -= 1;
+  }
+  return `${year}-${String(month1To12).padStart(2, "0")}-${String(d).padStart(2, "0")}T16:30:00+09:00`;
+}
+
 function deriveOfficialPeriodPublishedIso(
   periodLabel: string,
   releaseMode: "month_end" | "next_month_28" = "next_month_28",
@@ -76,21 +88,25 @@ function deriveOfficialPeriodPublishedIso(
   if (qMatch) {
     const y = Number(qMatch[1]);
     const q = Number(qMatch[2]);
+    // 한국부동산원(REB) 2026년 3분기 상업용부동산 임대동향 공식 보도자료 배포일: 2026-10-29 (nttSn=118007)
+    if (y === 2026 && q === 3) {
+      return "2026-10-29T11:00:00+09:00";
+    }
     const releaseYear = q === 4 ? y + 1 : y;
     const releaseMonth = q === 1 ? "04" : q === 2 ? "07" : q === 3 ? "10" : "01";
-    return `${releaseYear}-${releaseMonth}-28T00:00:00+09:00`;
+    return `${releaseYear}-${releaseMonth}-29T11:00:00+09:00`;
   }
   const mMatch = String(periodLabel ?? "").replace(/[^0-9]/g, "");
   if (mMatch.length === 6) {
     const y = Number(mMatch.slice(0, 4));
     const m = Number(mMatch.slice(4, 6));
+    if (releaseMode === "month_end") {
+      // 월평균 시장금리(721Y001)는 해당 월 마지막 영업일 종료 시점에 월평균이 확정된다(예: 2026-11 -> 2026-11-30)
+      return deriveLastBusinessDayOfMonthIso(y, m);
+    }
     const nextM = m === 12 ? 1 : m + 1;
     const nextY = m === 12 ? y + 1 : y;
-    if (releaseMode === "month_end") {
-      // 월평균 금리 등은 해당 월 마지막 영업일 종료 이후 익월 초(2일) 확정 공표 시각 사용
-      return `${nextY}-${String(nextM).padStart(2, "0")}-02T11:00:00+09:00`;
-    }
-    return `${nextY}-${String(nextM).padStart(2, "0")}-28T00:00:00+09:00`;
+    return `${nextY}-${String(nextM).padStart(2, "0")}-28T11:00:00+09:00`;
   }
   return "2026-01-02T11:00:00+09:00";
 }
@@ -243,13 +259,14 @@ export async function buildPublicDataCreStories(
           const gbdLeadLabel = apgujeong ? `압구정 ${fmtPct(apgujeong.value)}` : `강남대로 ${fmtPct(gangnamdaero.value)}`;
           pushStory({
             id: `pub-rone-retail-gbd-${seoulRetail.period_label}`,
-            title: `강남권 상가 공실 양극화, ${gbdLeadLabel} 대비 청담 ${fmtPct(cheongdam.value)}`,
-            summary: `한국부동산원 R-ONE ${qKo} 임대동향조사에서 서울 중대형 상가 평균 공실률은 ${fmtPct(seoulVal)}로 집계됐습니다. 강남권 안에서도 강남대로(${fmtPct(gangnamdaero.value)})${apgujeong ? `·압구정(${fmtPct(apgujeong.value)})` : ""}은 낮은 반면 청담(${fmtPct(cheongdam.value)})·신사역(${fmtPct(sinsa.value)})${dosan ? `·도산대로(${fmtPct(dosan.value)})` : ""}은 높아 세부 입지별 공실 격차가 뚜렷합니다.`,
+            title: `강남권 중대형 상가 공실 격차, ${gbdLeadLabel}·청담 ${fmtPct(cheongdam.value)}`,
+            summary: `한국부동산원 R-ONE ${qKo} 임대동향조사에서 서울 중대형 상가 평균 공실률은 ${fmtPct(seoulVal)}로 집계됐습니다. 강남권 중대형 상가 안에서도 강남대로(${fmtPct(gangnamdaero.value)})${apgujeong ? `·압구정(${fmtPct(apgujeong.value)})` : ""}은 낮은 반면 청담(${fmtPct(cheongdam.value)})·신사역(${fmtPct(sinsa.value)})${dosan ? `·도산대로(${fmtPct(dosan.value)})` : ""}은 높아 세부 입지별 공실 격차가 뚜렷합니다.`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",
             topic: "commercial_trend",
             sentiment: "bearish",
             importance: 10,
+            regions: ["gbd"],
           });
         }
       }
@@ -368,25 +385,22 @@ export async function buildPublicDataCreStories(
         }
       }
 
-      if (hasRegionOverlap(expanded, ["송파", "잠실", "문정", "강동", "천호", "용산", "한남", "이태원"])) {
+      if (hasRegionOverlap(expanded, ["송파", "잠실", "문정", "강동", "천호"])) {
         const jamsil = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "songpa_gangdong");
         const cheonho = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gangdong_cheonho");
-        const hasYongsan = !opts.includeAllMajorRegions && hasRegionOverlap(expanded, ["용산", "한남", "이태원"]);
-        const yongsan = hasYongsan ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_station") : null;
-        const itaewon = hasYongsan ? getLatestByKey(rows, "RONE_RETAIL_VACANCY", "yongsan_itaewon") : null;
-        if (jamsil && (yongsan || cheonho)) {
+        if (jamsil) {
           pushStory({
             id: `pub-rone-retail-ys-sp-${seoulRetail.period_label}`,
-            title: yongsan
-              ? `잠실·송파 중대형 상가 공실 ${fmtPct(jamsil.value)}·용산 ${fmtPct(yongsan.value)}, 서울 중대형 상가 평균 상회`
-              : `잠실·송파 중대형 상가 공실 ${fmtPct(jamsil.value)}, 강동 천호 ${fmtPct(cheonho!.value)}와 격차`,
-            summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 잠실·송파 ${fmtPct(jamsil.value)}${yongsan ? `, 용산역 ${fmtPct(yongsan.value)}` : ""}${itaewon ? `, 이태원 ${fmtPct(itaewon.value)}` : ""}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})을 웃돌았습니다.${cheonho ? ` 강동 천호는 ${fmtPct(cheonho.value)}로 서울 중대형 상가 평균과 비슷한 수준을 유지했습니다.` : ""}`,
+            title: cheonho
+              ? `잠실·송파 중대형 상가 공실 ${fmtPct(jamsil.value)}, 강동 천호 ${fmtPct(cheonho.value)}와 격차`
+              : `잠실·송파 중대형 상가 공실 ${fmtPct(jamsil.value)}, 서울 중대형 상가 평균(${fmtPct(seoulVal)}) 상회`,
+            summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 잠실·송파 ${fmtPct(jamsil.value)}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})을 웃돌았습니다.${cheonho ? ` 강동 천호 중대형 상가는 ${fmtPct(cheonho.value)}로 서울 중대형 상가 평균과 비슷한 수준을 유지했습니다.` : ""}`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",
             topic: "commercial_trend",
             sentiment: "bearish",
             importance: 10,
-            regions: yongsan ? ["songpa_gangdong", "mapo_yongsan"] : ["songpa_gangdong"],
+            regions: ["songpa_gangdong"],
           });
         }
       }
@@ -412,35 +426,41 @@ export async function buildPublicDataCreStories(
         }
       }
 
-      // 분당역세권(BBD) R-ONE 중대형 상가 공실 카드 (상권·트렌드 mint 채널 고정 · R-ONE 표본구역 '분당역세권' 및 '서울 중대형 상가 평균' 명시)
+      // 분당역세권(BBD) R-ONE 중대형 상가 공실 카드 (상권·트렌드 mint 채널 고정 · 경기 중대형 상가 평균 우선 비교, 미적재 모의 DB에서는 서울 평균 폴백)
       if (hasRegionOverlap(expanded, ["분당", "판교", "정자", "서현", "성남", "BBD"])) {
         const bbdRetPair = getLatestPairByKey(rows, "RONE_RETAIL_VACANCY", "bundang_pangyo");
+        const gyeonggiRet = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "gyeonggi");
         if (bbdRetPair) {
           const qoqTxt = formatQoqDelta(bbdRetPair[0], bbdRetPair[1]);
+          const benchLabel = gyeonggiRet ? "경기 중대형 상가 평균" : "서울 중대형 상가 평균";
+          const benchVal = gyeonggiRet ? Number(gyeonggiRet.value) : seoulVal;
           pushStory({
             id: `pub-rone-retail-bbd-${bbdRetPair[0].period_label}`,
-            title: `분당역세권 중대형 상가 공실 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}, 서울 중대형 상가 평균(${fmtPct(seoulVal)}) 하회`,
-            summary: `한국부동산원 R-ONE ${qKo} 조사에서 분당역세권 중대형 상가 공실률은 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})을 크게 밑돌았습니다. 역세권 직장인·배후 소비 수요가 뒷받침되는 상가의 임차 체력을 가늠할 지표입니다.`,
+            title: `분당역세권 중대형 상가 공실 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}, ${benchLabel}(${fmtPct(benchVal)}) 하회`,
+            summary: `한국부동산원 R-ONE ${qKo} 조사에서 분당역세권 중대형 상가 공실률은 ${fmtPct(bbdRetPair[0].value)}${qoqTxt ? ` ${qoqTxt}` : ""}로 ${benchLabel}(${fmtPct(benchVal)})을 크게 밑돌았습니다. 역세권 표본 상권 기준이므로 개별 건물 규모·동선별 편차도 함께 살필 지표입니다.`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",
             topic: "commercial_trend",
-            sentiment: Number(bbdRetPair[0].value) <= seoulVal ? "bullish" : "neutral",
+            sentiment: Number(bbdRetPair[0].value) <= benchVal ? "bullish" : "neutral",
             importance: 10,
             regions: ["bundang_pangyo"],
           });
         }
       }
 
-      // 영등포역(YBD 순수 표본구역 clsId=520033) 중대형·소규모 상가 공실 카드
-      // (주의: R-ONE region_key='ybd' 소규모 상가 clsId=510005는 서대문 '신촌'이 합산된 '서울 영등포신촌'이므로 절대 '영등포·여의도'로 표기하지 않고 순수 'ybd_yeongdeungpo(영등포역)'만 사용한다)
+      // 영등포구(YBD 순수 표본구역: 당산역 clsId=520029 · 영등포역 clsId=520033 / 소규모 영등포역 clsId=520028) 상가 공실 카드
+      // (주의: R-ONE 중대형 상가는 여의도 단독 표본 없이 같은 영등포구 내 당산역·영등포역을 조사하며, region_key='ybd' 합산값은 서대문 신촌이 섞인 '영등포신촌'이므로 절대 사용하지 않는다)
       if (hasRegionOverlap(expanded, ["여의도", "영등포", "YBD"])) {
         const ydpMedRet = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "ybd_yeongdeungpo");
+        const ydpDangsanRet = getLatestByKey(rows, "RONE_RETAIL_VACANCY", "ybd_dangsan");
         const ydpSmallRet = getLatestByKey(rows, "RONE_SMALL_RETAIL_VACANCY", "ybd_yeongdeungpo");
         if (ydpMedRet) {
           pushStory({
             id: `pub-rone-retail-ybd-${ydpMedRet.period_label}`,
-            title: `영등포역 중대형 상가 공실 ${fmtPct(ydpMedRet.value)}, 서울 중대형 상가 평균(${fmtPct(seoulVal)}) 상회`,
-            summary: `한국부동산원 R-ONE ${qKo} 조사에서 영등포역 중대형 상가 공실률은 ${fmtPct(ydpMedRet.value)}로 서울 중대형 상가 평균(${fmtPct(seoulVal)})을 웃돌았습니다.${ydpSmallRet ? ` 같은 분기 영등포역 소규모 상가 공실률은 ${fmtPct(ydpSmallRet.value)}로 집계돼 상가 규모별 공실 편차가 뚜렷합니다.` : ""}`,
+            title: ydpDangsanRet
+              ? `영등포구 중대형 상가 공실, 당산역 ${fmtPct(ydpDangsanRet.value)}·영등포역 ${fmtPct(ydpMedRet.value)}`
+              : `영등포역 중대형 상가 공실 ${fmtPct(ydpMedRet.value)}, 서울 중대형 상가 평균(${fmtPct(seoulVal)}) 상회`,
+            summary: `한국부동산원 R-ONE ${qKo} 중대형 상가 공실률은 영등포구 내${ydpDangsanRet ? ` 당산역 ${fmtPct(ydpDangsanRet.value)},` : ""} 영등포역 ${fmtPct(ydpMedRet.value)}로 서울 중대형 상가 평균(${fmtPct(seoulVal)}) 대비 상권별 편차가 컸습니다.${ydpSmallRet ? ` 같은 분기 영등포역 소규모 상가 공실률은 ${fmtPct(ydpSmallRet.value)}로 집계됐습니다.` : ""}`,
             source: "공공데이터 분석 · 한국부동산원 R-ONE",
             channel: "commercial_trend",
             topic: "commercial_trend",
@@ -540,9 +560,11 @@ export async function buildPublicDataCreStories(
         String(baseLatest.period_label).replace(/[^0-9]/g, "") === "202611"
           ? "2026-11-26T10:00:00+09:00"
           : deriveOfficialPeriodPublishedIso(baseLatest.period_label);
+      const baseHikeTitle = `한은 ${ymKo} 기준금리 ${diffPpStr} ${actionVerb}(연 ${baseLatest.value.toFixed(2)}%)`;
+      const baseHikeSummary = `한국은행 금융통화위원회는 ${ymKo} 26일 기준금리를 연 ${basePrev.value.toFixed(2)}%에서 연 ${baseLatest.value.toFixed(2)}%로 ${diffPpStr} ${actionVerb}했습니다. 상업용 빌딩 신규 담보대출과 만기 대환 금리 산정에 직접 반영됩니다.`;
       const factAtoms = extractStructuredFactAtoms({
-        title: `한은 ${ymKo} 기준금리 연 ${basePrev.value.toFixed(2)}%→${baseLatest.value.toFixed(2)}% (${diffPpStr} ${actionVerb})`,
-        summary: `한국은행 금융통화위원회는 ${ymKo} 기준금리를 연 ${basePrev.value.toFixed(2)}%에서 연 ${baseLatest.value.toFixed(2)}%로 ${diffPpStr} ${actionVerb}했습니다. 상업용 빌딩 신규 담보대출과 만기 대환 금리 산정에 직접 영향을 미치는 기준 변동입니다.`,
+        title: baseHikeTitle,
+        summary: baseHikeSummary,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",
         publishedAt: mpcDateIso,
@@ -554,8 +576,8 @@ export async function buildPublicDataCreStories(
         stories.push({
           id: `pub-bok-base-rate-change-${baseLatest.period_label}`,
           eventClusterId: `pubstat:pub-bok-base-rate-change-${baseLatest.period_label}`,
-          title: `한은 ${ymKo} 기준금리 연 ${basePrev.value.toFixed(2)}%→${baseLatest.value.toFixed(2)}% (${diffPpStr} ${actionVerb})`,
-          summary: `한국은행 금융통화위원회는 ${ymKo} 기준금리를 연 ${basePrev.value.toFixed(2)}%에서 연 ${baseLatest.value.toFixed(2)}%로 ${diffPpStr} ${actionVerb}했습니다. 상업용 빌딩 신규 담보대출과 만기 대환 금리 산정에 직접 반영됩니다.`,
+          title: baseHikeTitle,
+          summary: baseHikeSummary,
           source: "공공데이터 분석 · 한국은행 ECOS",
           publishedAt: mpcDateIso,
           channel: "economy_finance",
@@ -629,8 +651,8 @@ export async function buildPublicDataCreStories(
         id: `pub-bok-bond-spread-${ktb3Cur.period_label}`,
         observedPeriod: ktb3Cur.period_label,
         releaseMode: "month_end",
-        title: `국고채 3년 연 ${ktb3Cur.value.toFixed(2)}%·회사채 연 ${aa3Latest.value.toFixed(2)}%, ${bondHeadlineTail}`,
-        summary: `한국은행 ECOS 공식 시장금리 기준 ${ymKo} 국고채 3년물은 연 ${ktb3Cur.value.toFixed(2)}%(${ktb3DiffTxt})${ktb10Latest ? `, 국고채 10년물은 연 ${ktb10Latest.value.toFixed(2)}%` : ""}, 회사채(AA- 3년)는 연 ${aa3Latest.value.toFixed(2)}%${aa3DiffTxt}${cd91Latest ? `, CD(91일)는 연 ${cd91Latest.value.toFixed(2)}%` : ""}로 집계됐습니다. 채권금리 변동 폭과 절대 금리 수준이 상업용 빌딩 고정·혼합형 담보대출 가산금리에 반영됩니다.`,
+        title: `국고채 3년물 월평균 연 ${ktb3Cur.value.toFixed(2)}%, ${bondHeadlineTail}`,
+        summary: `한국은행 ECOS 공식 시장금리 기준 ${ymKo} 국고채 3년물 월평균 금리는 연 ${ktb3Cur.value.toFixed(2)}%(${ktb3DiffTxt})${ktb10Latest ? `, 국고채 10년물 월평균은 연 ${ktb10Latest.value.toFixed(2)}%` : ""}, 회사채(AA- 3년) 월평균은 연 ${aa3Latest.value.toFixed(2)}%${aa3DiffTxt}${cd91Latest ? `, CD(91일) 월평균은 연 ${cd91Latest.value.toFixed(2)}%` : ""}로 집계됐습니다. 11월 말 기준금리 인상(연 3.25%)에도 중장기 채권 월평균은 기대를 선반영해 고정·변동 담보대출 금리를 함께 비교할 시점입니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",
         topic: "rate",
@@ -645,8 +667,8 @@ export async function buildPublicDataCreStories(
         id: `pub-bok-owner-longcurve-${ktb5Latest.period_label}`,
         observedPeriod: ktb5Latest.period_label,
         releaseMode: "month_end",
-        title: `장기 국고채 5년 ${ktb5Latest.value.toFixed(2)}% · 10년 ${ktb10Latest.value.toFixed(2)}%, 대환 금리 기준선`,
-        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 국고채 5년물은 연 ${ktb5Latest.value.toFixed(2)}%, 10년물은 연 ${ktb10Latest.value.toFixed(2)}%, 단기 CD(91일)는 연 ${cd91Latest.value.toFixed(2)}%${baseLatest ? `, 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 집계됐습니다. 장기 채권금리와 단기 조달금리 격차는 빌딩 담보대출 만기 연장 시 고정·변동금리 선택의 핵심 기준입니다.`,
+        title: `국고채 5년 월평균 연 ${ktb5Latest.value.toFixed(2)}%·10년 연 ${ktb10Latest.value.toFixed(2)}%, 대환 기준선`,
+        summary: `한국은행 ECOS 공식 통계 기준 ${ymKo} 국고채 5년물 월평균 금리는 연 ${ktb5Latest.value.toFixed(2)}%, 10년물 월평균은 연 ${ktb10Latest.value.toFixed(2)}%, 단기 CD(91일) 월평균은 연 ${cd91Latest.value.toFixed(2)}%${baseLatest ? `, 월말 기준금리는 연 ${baseLatest.value.toFixed(2)}%` : ""}로 집계됐습니다. 장기 채권 월평균과 단기 기준금리 흐름을 함께 보며 만기 대환 시 고정·변동금리 조건을 비교할 기준입니다.`,
         source: "공공데이터 분석 · 한국은행 ECOS",
         channel: "economy_finance",
         topic: "rate",
@@ -661,7 +683,7 @@ export async function buildPublicDataCreStories(
       explicitPublishedIso: "2026-12-08T11:00:00+09:00",
       title: "개정세법 5년 세수 11.7조 순증 추계, 종부세 10.5조 증가 전망",
       summary:
-        "국회예산정책처(나보포커스 제187호)는 개정세법으로 2027~2031년 5년간 세수가 11조 7,427억 원 순증하고 주요 세목 중 종부세는 약 10.5조 원 증가할 것으로 추계했습니다. 비주거 빌딩은 부속토지(별도합산) 과세 영향을 미리 확인할 시점입니다.",
+        "국회예산정책처(나보포커스 제187호)는 개정세법으로 2027~2031년 5년간 세수가 11조 7,427억 원 순증하고 주택·토지 합산 종부세 세목은 약 10.5조 원 증가할 것으로 추계했습니다. 비주거 빌딩은 주택분과 별도로 부속토지(별도합산) 과세 대상을 구분해 확인할 시점입니다.",
       source: "공공데이터 분석 · 국회예산정책처",
       channel: "tax_wealth",
       topic: "tax",
@@ -710,16 +732,17 @@ const TX_REGION_BUCKETS: ReadonlyArray<{
 }> = [
   { regionKey: "gbd", label: "강남·서초", sigunguCodes: ["11680", "11650"] },
   { regionKey: "seongsu", label: "성동구", sigunguCodes: ["11200"] },
-  { regionKey: "ybd", label: "영등포·여의도", sigunguCodes: ["11560"] },
+  { regionKey: "ybd", label: "영등포구", sigunguCodes: ["11560"] },
   { regionKey: "mapo_yongsan", label: "마포·용산", sigunguCodes: ["11440", "11170"] },
   { regionKey: "songpa_gangdong", label: "송파·강동", sigunguCodes: ["11710", "11740"] },
-  { regionKey: "bundang_pangyo", label: "분당·판교", sigunguCodes: ["41135"] },
+  { regionKey: "bundang_pangyo", label: "분당구", sigunguCodes: ["41135"] },
   { regionKey: "cbd", label: "종로·중구", sigunguCodes: ["11110", "11140"] },
 ];
 
 /**
- * 최근 45일 국토부 `external_transactions` 통건물 신규 신고분을 권역별 사건 원자로 조립한다(EG-03).
- * 계약일+30일 신고기한을 고려해 항상 잠정 집계임을 명시하며, n<3이면 가격 추세를 단정하지 않는다.
+ * 최근 정확히 45일([T-44d, T] 양끝 포함 45일) 대 직전 45일([T-89d, T-45d] 양끝 포함 45일)
+ * 국토부 `external_transactions` 5억 원 이상 일반 통건물 계약분을 권역별 사건 원자로 조립한다(EG-03).
+ * 계약일+30일 신고기한 내 미신고 지연 편향이 있음을 명시하며, n<3이면 가격·추세를 단정하지 않는다.
  */
 export async function buildRecentRegionalTxEventStories(
   supabase: SupabaseClient,
@@ -727,12 +750,14 @@ export async function buildRecentRegionalTxEventStories(
 ): Promise<NewsPoolItem[]> {
   const asOfMs = opts.asOfMs ?? Date.now();
   const asOfYmd = new Date(asOfMs + 9 * 3_600_000).toISOString().slice(0, 10);
-  const cutoff45Iso = new Date(asOfMs - 45 * 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10);
-  const cutoff90Iso = new Date(asOfMs - 90 * 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10);
+  // 양끝 포함 정확히 45일: [T-44일, T] (45일) vs [T-89일, T-45일] (45일)
+  const recentStartIso = new Date(asOfMs - 44 * 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10);
+  const prevEndIso = new Date(asOfMs - 45 * 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10);
+  const prevStartIso = new Date(asOfMs - 89 * 86_400_000 + 9 * 3_600_000).toISOString().slice(0, 10);
   const { data, error } = await supabase
     .from("external_transactions")
     .select("sigungu_code, transaction_date, transaction_price, building_type, cdeal_type, share_dealing_type")
-    .gte("transaction_date", cutoff90Iso)
+    .gte("transaction_date", prevStartIso)
     .order("transaction_date", { ascending: false })
     .limit(1800);
 
@@ -752,7 +777,8 @@ export async function buildRecentRegionalTxEventStories(
     const d = Number(ymd.slice(8, 10));
     return m > 0 && d > 0 ? `${m}/${d}` : ymd;
   };
-  const windowLabel = `${fmtMd(cutoff45Iso)}~${fmtMd(asOfYmd)}`;
+  const windowLabel = `${fmtMd(recentStartIso)}~${fmtMd(asOfYmd)}`;
+  const prevWindowLabel = `${fmtMd(prevStartIso)}~${fmtMd(prevEndIso)}`;
 
   const out: NewsPoolItem[] = [];
   for (const bucket of TX_REGION_BUCKETS) {
@@ -761,20 +787,18 @@ export async function buildRecentRegionalTxEventStories(
     );
     const matched = bucketRows.filter((r) => {
       const dt = String(r.transaction_date ?? "").slice(0, 10);
-      return dt >= cutoff45Iso && dt <= asOfYmd;
+      return dt >= recentStartIso && dt <= asOfYmd;
     });
     if (matched.length === 0) continue;
     const prevMatched = bucketRows.filter((r) => {
       const dt = String(r.transaction_date ?? "").slice(0, 10);
-      return dt >= cutoff90Iso && dt < cutoff45Iso;
+      return dt >= prevStartIso && dt <= prevEndIso;
     });
     const latestDate = String(matched[0].transaction_date ?? "").slice(0, 10);
-    const latestKo = latestDate
-      ? `${Number(latestDate.slice(5, 7))}월 ${Number(latestDate.slice(8, 10))}일`
-      : "최근";
+    const latestMd = latestDate ? fmtMd(latestDate) : "최근";
     const pubIso = new Date(asOfMs).toISOString();
-    const title = `${bucket.label} 통건물 실거래, 45일 잠정 ${matched.length}건(직전 ${prevMatched.length}건)`;
-    const summary = `국토부 실거래 공개자료 자체 집계(${windowLabel} 조회) 기준 ${bucket.label} 5억 원 이상 일반 통건물 신고는 잠정 ${matched.length}건(직전 45일 ${prevMatched.length}건)이며 확인된 최근 계약일은 ${latestKo}입니다.${matched.length < 3 ? " 표본 3건 미만이라 대표 시세로 단정하지 않습니다." : " 신고기한(계약 후 30일) 내 잠정치이므로 인근 유사 사례와 함께 살필 시점입니다."}`;
+    const title = `${bucket.label} 통건물 45일 계약 잠정 ${matched.length}건`;
+    const summary = `국토부 실거래 공개자료 자체 집계(${windowLabel} 계약 조회) 기준 ${bucket.label} 5억 원 이상 일반 통건물 계약은 잠정 ${matched.length}건(직전 45일[${prevWindowLabel}] ${prevMatched.length}건, 최근 계약 ${latestMd})입니다. 계약 후 30일 신고기한 내 미신고분이 남아 단기 증감으로 단정할 수 없습니다.`;
     const factAtoms = extractStructuredFactAtoms({
       title,
       summary,

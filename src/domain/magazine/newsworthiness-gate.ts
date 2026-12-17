@@ -117,11 +117,28 @@ export function evaluateCreNewsworthiness(
     moneyImpact = Math.min(35, moneyImpact + 3);
   }
 
-  // 2) Fact Completeness (0..25)
-  const numericMatches = combined.match(/\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조|억|만\s*원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳)/g) ?? [];
+  // 2) Fact Completeness (0..25) — 구체 수치(%/금액/층/면적/건수/순위/배수) 없는 제목 반복형 안내 스텁 차단 (R4-3 정책브리핑 무수치 스텁 방어)
+  const numericMatches = combined.match(/\d[\d,.]*(?:\s*(?:~|-|∼)\s*\d[\d,.]*)?\s*(?:조|억|만\s*원|%p|%포인트|%|bp|㎡|평|층|가구|건|배|곳|위)/g) ?? [];
   const atomMetrics = item.factAtoms?.metrics?.length ?? 0;
   const hasStage = Boolean(item.factAtoms?.legalStage);
   const hasScope = (item.factAtoms?.scopeNotes?.length ?? 0) > 0;
+  if (
+    item.licenseKind !== "public_stat_open" &&
+    numericMatches.length === 0 &&
+    atomMetrics === 0 &&
+    !hasStage &&
+    (/(?:설명|안내|소개|발표|보도)했습니다\.?$/.test(summary) || summary.length < 75)
+  ) {
+    return {
+      total: 26,
+      moneyImpact: 10,
+      factCompleteness: 4,
+      audienceRegionFit: 6,
+      cadenceFreshness: 6,
+      passed: false,
+      rejectReason: "구체 수치·인허가 단계가 없는 제목 반복형 안내 스텁 차단",
+    };
+  }
   let factCompleteness = 6;
   if (numericMatches.length >= 2 || atomMetrics >= 2) factCompleteness = 23;
   else if (numericMatches.length >= 1 || atomMetrics >= 1 || hasStage) factCompleteness = 18;

@@ -212,6 +212,73 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'영등포구(여의도 포함) 통건물 10월 거래는 6건...'처럼 상위 집계 범위를 먼저 쓰십시오.",
       });
     }
+    // v10.4 R-ONE 4.10% 표본구역 정밀화 ('판교 오피스 4.10%' -> '판교테크노밸리 오피스 공실 4.10%') 및 풍납동 심의 안건 분모 오류('전체 6건 중') 차단
+    const pangyoOfficeOverbroad = t.match(/(?<!테크노밸리)판교(?:·?분당)?\s*오피스[^.\n]{0,16}4\.10%/);
+    if (pangyoOfficeOverbroad && /판교테크노밸리/.test(ctx)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S0",
+        exactQuote: pangyoOfficeOverbroad[0],
+        message: "한국부동산원 R-ONE 4.10%는 판교 전역이 아닌 '판교테크노밸리' 오피스 공실률입니다.",
+        fixInstruction: "'판교테크노밸리 오피스 공실 4.10% 양호'처럼 공식 표본 상권명 '판교테크노밸리'와 '공실'을 명시하십시오.",
+      });
+    }
+    if (/(?:전체|총)\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-01",
+        severity: "S0",
+        exactQuote: "전체 6건 중 풍납동",
+        message: "서울시 제21차 도시·건축공동위원회(12월 9일)는 전체 7건을 심의해 6건을 수정가결(1건 보류)했는데, 수정가결 건수(6건)를 전체 안건 분모로 오기했습니다.",
+        fixInstruction: "'전체 7건 심의 중 풍납동 최고 33층 공동주택안 등 6건을 수정가결했습니다.' 또는 '풍납동 최고 33층 공동주택 계획안 등 6건을 수정가결했습니다.'로 정정하십시오.",
+      });
+    }
+    const missingMedRetailScope = t.match(/(?:압구정|청담|잠실·?송파)\s*상가[^.\n]{0,14}(?:4\.87|26\.40|16\.05)%/);
+    if (missingMedRetailScope && /중대형\s*상가/.test(ctx)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S1",
+        exactQuote: missingMedRetailScope[0],
+        message: "한국부동산원 R-ONE 중대형 상가 공실률에서 '중대형' 모집단 한정어가 빠져 소규모·집합상가와 구분되지 않습니다.",
+        fixInstruction: "'압구정 중대형 상가 공실 4.87% 양호', '잠실·송파 중대형 상가 공실 16.05% 고공실'처럼 '중대형 상가'를 명시하십시오.",
+      });
+    }
+    if (
+      s.kind === "factLine" &&
+      ((/분당역세권\s*공실(?:률)?은\s*0\.60%/.test(t) && !/중대형\s*상가[^.\n]{0,18}0\.60%/.test(t)) ||
+        (/잠실·?송파\s*16\.05%/.test(t) && !/중대형\s*상가\s*공실(?:률)?[^.\n]{0,18}16\.05%/.test(t)))
+    ) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S1",
+        exactQuote: t.slice(0, 44),
+        message: "첫 절의 공실 수치 앞에 자산유형·지표명('중대형 상가 공실률')이 생략됐습니다.",
+        fixInstruction: "'2026년 3분기 중대형 상가 공실률은 분당역세권 0.60%, 경기 평균 11.97%입니다.'처럼 첫 절 앞에 '중대형 상가 공실률은'을 명시하십시오.",
+      });
+    }
+    if (s.kind === "factLine" && /국고채[^.\n]{0,18}3\.68%/.test(t) && /월평균/.test(ctx) && !/월평균/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S1",
+        exactQuote: t.slice(0, 44),
+        message: "한국은행 ECOS 월별 국고채 3년물(연 3.68%) 서술에 '월평균' 기준이 생략됐습니다.",
+        fixInstruction: "'한국은행 집계 2026년 11월 국고채 3년물 월평균 금리는 연 3.68%(전월비 -0.18%p)입니다.'로 '월평균'을 명시하십시오.",
+      });
+    }
+    if (/[가-힣]+·[가-힣]+\s+[^.\n]{2,18}은\s+\d+\.\d+%·\d+\.\d+%/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-15",
+        severity: "S1",
+        exactQuote: t.slice(0, 44),
+        message: "두 지역과 두 수치를 가운뎃점으로만 짝지어('A·B 공실은 X%·Y%') 가독성이 떨어집니다.",
+        fixInstruction: "'당산역 7.92%, 영등포역 17.45%입니다.'처럼 지역마다 수치를 바로 옆에 붙이십시오.",
+      });
+    }
     // v10.2 / v10.3 R-ONE 0.60% 표본구역 정밀화 ('분당 상가 0.60%'·'분당·판교 중대형 상가 0.60%' -> '분당역세권 중대형 상가 0.60%')
     const bbdRetailOverbroad = t.match(/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,16}0\.60%/);
     if (bbdRetailOverbroad) {
@@ -226,16 +293,32 @@ export function checkV9SymmetricInvariants(
     }
     if (
       s.kind === "briefing" &&
-      /상속·?증여세[^.\n]{0,22}2\.4%[^.\n]{0,14}1위/.test(t) &&
-      !/OECD/i.test(t)
+      /상속·?증여세[^.\n]{0,24}2\.4%/.test(t) &&
+      (!/OECD/i.test(t) || !/1위/.test(t))
     ) {
       push({
         slotId: s.slotId,
         invariantId: "INV-07",
         severity: "S1",
         exactQuote: t.slice(0, 40),
-        message: "상속·증여세 비중 1위 문장에 비교 모집단('OECD 38개국 중 1위')이 누락됐습니다.",
-        fixInstruction: "'2024년 기준 한국 상속·증여세 비중은 OECD 38개국 중 1위입니다.'처럼 'OECD' 모집단을 명시하십시오.",
+        message: "상속·증여세 비중(2.4%) 브리핑에 핵심 비교 맥락('OECD 38개국 중 1위')이 누락됐습니다.",
+        fixInstruction: "'2024년 한국 상속·증여세 비중은 2.4%로 OECD 38개국 중 1위입니다.'처럼 'OECD 38개국 중 1위'를 함께 명시하십시오.",
+      });
+    }
+    if (
+      s.kind === "briefing" &&
+      edition.cadence !== "monthly" &&
+      !/10월\s*잠정/.test(t) &&
+      /통건물[^.\n]{0,28}잠정\s*\d+건/.test(t) &&
+      !/45일|\d{1,2}\/\d{1,2}~/.test(t)
+    ) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-08",
+        severity: "S1",
+        exactQuote: t.slice(0, 42),
+        message: "브리핑의 통건물 잠정 거래건수에 조회 기간('최근 45일')이 빠져 수치의 의미를 판단할 수 없습니다.",
+        fixInstruction: "'최근 45일 성동구 5억 이상 통건물 계약은 자체 집계 잠정 5건입니다.'처럼 조회 기간('최근 45일')을 명시하십시오.",
       });
     }
     // INV-03 (S0): 높임 주어 '대표님께서는/건물주께서는/독자께서는/소유주께서는' + 비높임/무주어 서술어 불호응 차단
@@ -1211,7 +1294,7 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "모든 독자 문장은 반드시 정중한 격식체('~습니다.' / '~입니다.')로 종결하십시오.",
       });
     }
-    if (/,(?=[가-힣A-Za-z])/.test(t)) {
+    if (/,(?=[가-힣A-Za-z])|(?<![0-9]),(?=[0-9])/.test(t)) {
       push({
         slotId: s.slotId,
         invariantId: "INV-15",
@@ -1438,6 +1521,32 @@ export function checkV9SymmetricInvariants(
             "표지에 쓰지 않은 다른 카드의 구체 수치(예: '판교테크노밸리 오피스 공실률은 4.10%입니다.', '강남권 테헤란로 오피스 공실률은 3.90%입니다.', '서울 오피스 평균 5.38%보다 낮습니다.')로 34~42자 사실 문장을 쓰십시오.",
         });
       }
+      if (
+        ctx.length > 40 &&
+        (() => {
+          const strippedMetricCheck = t
+            .replace(/20\d{2}년/g, "")
+            .replace(/\d{1,2}(?:분기|월|일|년물)/g, "");
+          return (
+            !/\d+(?:\.\d+)?(?:%|%p|bp|원|조|억|만|건|층|위|배|가구|㎡|평|m)|절반/.test(
+              strippedMetricCheck,
+            ) ||
+            /공실(?:률)?(?:은|이)?\s*컸습니다|차입\s*비용을\s*보여줍니다|흐름을\s*보여줍니다|배경을\s*설명했습니다/.test(
+              t,
+            )
+          );
+        })()
+      ) {
+        push({
+          slotId: s.slotId,
+          invariantId: "INV-15",
+          severity: "S1",
+          exactQuote: t.slice(0, 42),
+          message: "브리핑 문장에 실제 통계·금액·건수 수치가 빠졌거나('차입 비용을 보여줍니다'/'공실은 컸습니다') 추상 서술만 남았습니다.",
+          fixInstruction:
+            "반드시 표지에 쓰지 않은 본문 이슈의 구체 수치(예: '11월 기준금리는 0.25%p 오른 연 3.25%입니다.', '청담 중대형 상가 공실률은 26.40%입니다.', '서울 중대형 상가 평균 공실률은 9.90%입니다.')를 담은 32~42자 사실 문장으로 쓰십시오.",
+        });
+      }
       if (/종부세\s*대상에서\s*제외됩니다/.test(t)) {
         push({
           slotId: s.slotId,
@@ -1517,16 +1626,47 @@ export function checkV9SymmetricInvariants(
       fixInstruction: "반드시 '판교 오피스 4.10%, 분당역세권 10.91%' 또는 '성수 공실 4.37%, 청담 26.40%'처럼 자산·지표 명사와 공식 상권명을 표지에 넣으십시오.",
     });
   } else if (
-    headlinePcts.length >= 2 &&
-    !/(?:공실|금리|수익률|비중|인상|인하|하락|상승)/.test(edition.headline)
+    headlinePcts.length >= 1 &&
+    !/(?:공실|저공실|고공실|금리|수익률|비중|인상|인하|하락|상승)/.test(edition.headline)
   ) {
     push({
       slotId: "headline",
       invariantId: "INV-16",
       severity: "S1",
       exactQuote: edition.headline,
-      message: "표지 제목에 % 수치 2개만 있고 무엇의 지표('공실'/'금리' 등)인지 지표 명사가 빠졌습니다.",
-      fixInstruction: "반드시 '공실' 또는 '금리' 지표 명사를 포함하십시오(예: '압구정 상가 공실 4.87%, 청담 26.40%').",
+      message: "표지 제목에 % 수치만 있고 무엇의 지표('공실'/'금리' 등)인지 지표 명사가 빠져 수익률·공실률이 혼동됩니다.",
+      fixInstruction: "반드시 '공실' 또는 '금리' 지표 명사를 포함하십시오(예: '판교테크노밸리 오피스 공실 4.10% 양호', '압구정 중대형 상가 공실 4.87% 양호').",
+    });
+  }
+  if (
+    /→|잠정\s*\d+건/.test(edition.headline) &&
+    ctx.length > 40 &&
+    /\d+\.\d+%/.test(ctx)
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "신고기한 내 미신고 지연이 있는 45일 잠정 거래건수나 화살표('→')를 표지 훅으로 사용해 뉴스 가치와 신뢰도가 떨어집니다.",
+      fixInstruction: "확정 공실률·금리·인허가 팩트를 표지에 배치하십시오(예: '성수(뚝섬) 중대형 상가 공실 4.37% 양호').",
+    });
+  }
+  if (
+    /\d+\.\d+%\s+공실(?:$|[,·\s])/.test(edition.headline) ||
+    /^[가-힣·()]+\s+대비\s+/.test(edition.headline) ||
+    /^(?:오피스|중대형\s*상가|상가)\s*격차,\s*/.test(edition.headline) ||
+    /,\s*(?:분당은\s*선별|유지\s*부담|대출\s*부담|조달\s*부담|[가-힣·()]+\s*(?:중대형\s*)?(?:상가|오피스|통건물))$/.test(
+      edition.headline.trim(),
+    )
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S1",
+      exactQuote: edition.headline,
+      message: "표지 어순이 어색하거나('4.87% 공실'), 상대 수치가 없는 '대비/격차,' 또는 서술어 없는 명사구(', 영등포역 상가'/'분당은 선별'/'유지 부담')로 끊겼습니다.",
+      fixInstruction: "'압구정 중대형 상가 공실 4.87% 양호', '논현·도산대로 오피스 공실 9.28% 고공실', '여의도 오피스 공실 1.19%, 서울 평균 하회'처럼 자연스러운 한국어 어순과 완결 비교로 쓰십시오.",
     });
   }
   if (/\d+\.\d+%\s+\d+\.\d+%/.test(edition.headline)) {

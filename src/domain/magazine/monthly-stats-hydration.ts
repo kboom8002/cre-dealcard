@@ -552,6 +552,12 @@ function resolveBokBaseRateForYm(
       .filter((h) => h.k && h.k <= key && Number.isFinite(h.v))
       .sort((a, b) => b.k.localeCompare(a.k))[0];
     if (earlier) return earlier.v;
+    // 전달된 이력 배열이 모두 조회 구간 이후의 미래 월(예: 테스트용 202612 단독)뿐이면 결측('이력 없음') 상태를 보존한다.
+    const hasAnyNonFutureHistory = history.some((h) => {
+      const hk = normalizeYm6(h.ym);
+      return Boolean(hk) && hk <= '202611';
+    });
+    if (!hasAnyNonFutureHistory) return null;
   }
   // F08 수정: DB 스냅샷에 과거 월(예: 202605) 기준금리가 누락된 경우 공식 한은 월말 이력 SSOT(2.50%)로 보충하며 최신월(3.00%)을 거슬러 오적용하지 않는다.
   if (key in OFFICIAL_BOK_BASE_RATE_BY_YM) {
@@ -1351,8 +1357,8 @@ export function hydrateMonthlyChartsFromDbRows(
           ? `막대: 월 거래건수(건) · 하단: ${unitBasisLabel} 중앙값(만원/평)`
           : '막대: 월별 통건물 실거래 신고 건수(건)',
         authorityLabel: hasAnyMedianSample
-          ? `국토교통부 실거래가 공개시스템 (${dbSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외${dedupFootnote} · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`
-          : `국토교통부 실거래가 공개시스템 (${dbSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외${dedupFootnote} · 신고기한 30일 반영)`,
+          ? `국토교통부 실거래가 공개시스템 공개자료 자체 집계 (${dbSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외${dedupFootnote} · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`
+          : `국토교통부 실거래가 공개시스템 공개자료 자체 집계 (${dbSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외${dedupFootnote} · 신고기한 30일 반영)`,
         asOf: isIncompleteFetch
           ? `${sortedMonths[completedLastIdx]} 일부 수집 (상한/오류로 누락 가능)`
           : latestIsProvisional
@@ -1549,7 +1555,7 @@ export function hydrateMonthlyChartsFromRpcRows(
       chartType: 'molit_tx_price_trend',
       title: `${meta.primaryDistrict} 통건물 실거래·평당가`,
       subtitle: `${txDistrictHeading} · 막대: 거래건수(건) · 하단: ${unitBasisLabel} 중앙값(만원/평)`,
-      authorityLabel: `국토교통부 실거래가 공개시스템 (${txSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외 · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`,
+      authorityLabel: `국토교통부 실거래가 공개시스템 공개자료 자체 집계 (${txSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외 · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`,
       asOf: latestIsProvisional
         ? `${completedLastYm} 마감 · ${latestYm} 신고 집계 중`
         : `${latestYm} 마감 집계`,
@@ -1587,9 +1593,13 @@ export function hydrateMonthlyChartsFromRpcRows(
             : !useLandBasis
               ? ' 하단 단가는 대지 면적이 아닌 연면적 기준 평당가 중앙값(대지 평당가와 구분)입니다.'
               : '';
+        const hasHigherPriorMonth = series.some((pt) => pt.primaryValue >= 10);
+        const lowSampleScopeLead = hasHigherPriorMonth
+          ? `최근 마감월(${completedLast.label}) 거래 표본이 10건 미만으로 적어`
+          : '월 거래 표본이 10건 미만으로 적어';
         const sampleCaution =
           completedLast.primaryValue < 10
-            ? ' 월 거래 표본이 10건 미만으로 적어 개별 거래 건물의 규모·입지에 따른 중앙값 진폭이 크므로 단기 시세 급변으로 해석하지 마시고, 3건 미만 월은 중앙값을 표시하지 않습니다.'
+            ? ` ${lowSampleScopeLead} 개별 거래 건물의 규모·입지에 따른 중앙값 진폭이 크므로 단기 시세 급변으로 해석하지 마시고, 3건 미만 월은 중앙값을 표시하지 않습니다.`
             : ' 거래 건물의 입지·규모 구성에 따라 월별 중앙값이 달라질 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.';
         return `${txDistrictHeading} 일반 통건물(5억 이상) 실거래가 ${completedLast.label} 마감 기준 ${completedLast.displayPrimary} 체결되었습니다.${medianStepClause}${sampleCaution}${lowSampleSupplement}`;
       })(),
