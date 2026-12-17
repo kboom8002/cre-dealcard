@@ -125,8 +125,8 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
         if (da.hasRentRoll === true) {
           sequence.push({
             archetype: 'A24',
-            kicker: 'RENT ROLL & HANDOVER',
-            title: '층별 임대차·명도 시점',
+            kicker: 'RENT ROLL & EXPIRY',
+            title: '층별 임대차 현황 및 계약 만기',
             dataKey: 'rentRoll',
           });
         }
@@ -171,7 +171,7 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
         sequence.push({
           archetype: 'A23',
           kicker: 'HQ COST COMPARE',
-          title: '자가 vs 임차 비용 비교',
+          title: '사옥 매입·임차 비용 비교',
           dataKey: 'hqCostCompare',
         });
       }

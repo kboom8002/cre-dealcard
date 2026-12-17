@@ -104,7 +104,7 @@ export function buildVacancySplitVm(params: {
         : `수선 ${fmtManwon(repairEst as number)}`
       : '증빙 고지서 확인 후 산정',
     rows: leftRows.slice(0, 4),
-    footnote: '※ 미입력 보유비·대출이자·취득세는 임의 합산하지 않습니다.',
+    footnote: '※ 관리비 고지서·대출 조건·취득세 내역 확인 후 보유 비용을 확정합니다.',
   };
 
   // 우측: 근거 시세(expectedRentRoll / targetRent / rentRollMeta)가 있을 때만 임대 재개 조건 수치형
@@ -189,9 +189,9 @@ export function buildVacancySplitVm(params: {
         { label: '공부상 연면적', value: gfaText },
         { label: '주차 · 승강기', value: `${parkText} / ${elevText}` },
         { label: '외관·간판·명칭 변경', value: '사용승인 및 관리규약 확인' },
-        { label: '인근 실거래 임대 호가', value: '중개사 별도 시세 자료 요청' },
+        { label: '인근 임대 시세 수준', value: '실사 단계에서 별도 시세 자료 요청' },
       ],
-      footnote: '※ 시세 임대료 미입력 상태이므로 추정 수익률·매각가를 생성하지 않습니다.',
+      footnote: '※ 기준 임대 시세 미확인 상태로, 추정 임대수익률은 별도 시세 검증 후 산정합니다.',
     };
   }
 

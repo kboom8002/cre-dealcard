@@ -171,16 +171,34 @@ export function renderYieldSlide(
 
   const v25HqCompare = data?.v25HqCostCompare as HqCostCompareVm | undefined;
   if (v25HqCompare) {
+    const checks = Array.isArray(v25HqCompare.checklistItems) ? v25HqCompare.checklistItems.slice(0, 4) : [];
+    const checklistHtml =
+      checks.length > 0
+        ? `<div class="v25-cmp-check-sec">
+            <div class="v25-cmp-check-head">매입 · 임차 비용 대조 실사 확인 항목 (조건 확정 시 재산정)</div>
+            <div class="v25-cmp-check-grid">
+              ${checks
+                .map(
+                  (c) => `<div class="v25-cmp-check-card">
+                    <span>${esc(c.label)}</span>
+                    <p>${esc(c.value)}</p>
+                  </div>`,
+                )
+                .join('')}
+            </div>
+          </div>`
+        : '';
+
     return renderSlideChrome(
       slideNum,
       kicker || 'HQ COST COMPARE',
-      title || '자가 vs 임차 비용 비교',
+      title || '사옥 매입·임차 비용 비교',
       docno,
       `<div class="v25-hq-compare">
         <div class="v25-vac-banner">
           <div class="v25-hq-headline">${esc(v25HqCompare.scopeLabel)}</div>
         </div>
-        <div class="v25-split-grid">
+        <div class="v25-split-grid compact">
           <div class="v25-split-card">
             <div class="v25-sc-title">${esc(v25HqCompare.leaseCard.title)}</div>
             <div class="v25-sc-val">${esc(v25HqCompare.leaseCard.annualRentLabel)}</div>
@@ -195,6 +213,7 @@ export function renderYieldSlide(
             <div class="v25-cmp-note">${esc(v25HqCompare.ownershipCard.noteLine)}</div>
           </div>
         </div>
+        ${checklistHtml}
         <div class="v25-legal-line">${esc(v25HqCompare.legalNotice)}</div>
       </div>`,
       { watermarkText: wm },
@@ -224,9 +243,10 @@ export function renderYieldSlide(
     if (krw <= 0) return '0원';
     if (krw >= 100_000_000) {
       const eokVal = krw / 100_000_000;
-      return `${Number(eokVal.toFixed(1)).toLocaleString('ko-KR', {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 1,
+      const frac = Math.round(eokVal * 100) % 10 === 0 ? 1 : 2;
+      return `${Number(eokVal.toFixed(frac)).toLocaleString('ko-KR', {
+        minimumFractionDigits: frac,
+        maximumFractionDigits: frac,
       })}억원`;
     }
     return `${Math.round(krw / 10_000).toLocaleString('ko-KR')}만 원`;

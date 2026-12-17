@@ -1201,7 +1201,6 @@ function applyV25HoldoutOverlay(seed: ImV2HoldoutCaseSpec, body: Record<string, 
       planned_far_pct: 320,
       bulk_sale_confirmed: true,
       eviction_responsibility: '매도인 잔금 전 명도 조건(세부 합의서 실사 확인)',
-      road_share_included_in_price: true,
     };
   } else if (seed.caseId === 'IM-LIVE-04') {
     nextBody.broker_extras = {

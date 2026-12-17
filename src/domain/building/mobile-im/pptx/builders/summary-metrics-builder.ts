@@ -3,6 +3,7 @@ import { normalizeBuildingRegister } from '@/lib/external/building-register-norm
 import { summarizeLeaseOccupancy, sumLeasedRentRoll } from '../../lease-vacancy';
 import { buildYieldSetFromBody } from '../../yield-set';
 import { resolveHotelOperating } from '../binder/broker-memo-facts';
+import { resolveBasicImLayoutProfile } from '../basic-im-layout-profile';
 
 export interface SummaryAutoStat {
   label: string;
@@ -30,6 +31,7 @@ export interface SummaryMetricsBuilderResult {
  */
 export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): SummaryMetricsBuilderResult {
   const { posture, body, building, enrichment, brokerCompsSummaryCards } = params;
+  const isV25 = resolveBasicImLayoutProfile(body) === 'v2.5';
   const ssot = (body?.ssot_summary ?? {}) as Record<string, any>;
   const bldg = (building ?? {}) as Record<string, any>;
   const normReg = normalizeBuildingRegister(enrichment?.buildingRegister);
@@ -194,22 +196,40 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
       });
     }
     if (Number(hotel.annual_gop_krw) > 0) {
-      autoStats.push({
-        label: '추정 영업이익',
-        value: `약 ${(Number(hotel.annual_gop_krw) / 1e8).toFixed(1)}억원`,
-        sub:
-          hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))
-            ? `영업이익률 ${hotel.gop_margin_pct}% 적용 (수수료 확인 필요)`
-            : '영업이익률 적용 기준',
-      });
+      if (isV25) {
+        const gopEok = Number(hotel.annual_gop_krw) / 1e8;
+        const gopStr = gopEok.toFixed(Math.abs(Math.round(gopEok * 100) % 10) > 0 ? 2 : 1);
+        autoStats.push({
+          label: '추정 영업총이익',
+          value: `약 ${gopStr}억 원`,
+          sub:
+            hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))
+              ? `영업총이익률 ${hotel.gop_margin_pct}% · 수수료·적립금 차감 전`
+              : '영업총이익률 적용 기준',
+        });
+      } else {
+        autoStats.push({
+          label: '추정 영업이익',
+          value: `약 ${(Number(hotel.annual_gop_krw) / 1e8).toFixed(1)}억원`,
+          sub:
+            hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))
+              ? `영업이익률 ${hotel.gop_margin_pct}% 적용 (수수료 확인 필요)`
+              : '영업이익률 적용 기준',
+        });
+      }
     } else if (hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))) {
-      autoStats.push({ label: '영업이익률', value: `${hotel.gop_margin_pct}%`, sub: '운영사 제시 기준' });
+      autoStats.push({
+        label: isV25 ? '영업총이익률' : '영업이익률',
+        value: `${hotel.gop_margin_pct}%`,
+        sub: isV25 ? '운영사 제시 기준 (미검증)' : '운영사 제시 기준',
+      });
     } else if (hotel.operator_name) {
       autoStats.push({ label: '운영사', value: String(hotel.operator_name) });
     }
     hasBrokerInput = true;
-    brokerProvenanceNote =
-      '※ 객실·수익 지표는 운영사 제공 최근 12개월 자료(미검증) 기준이며, 영업이익률(위탁수수료 차감 여부·산출 범위)은 실사 시 확인합니다.';
+    brokerProvenanceNote = isV25
+      ? '※ 객실·수익 지표는 운영사 제공 최근 12개월 자료(미검증) 기준이며, 영업총이익은 위탁수수료·비품교체적립금 차감 전 수치로 실사 확인이 필요합니다.'
+      : '※ 객실·수익 지표는 운영사 제공 최근 12개월 자료(미검증) 기준이며, 영업이익률(위탁수수료 차감 여부·산출 범위)은 실사 시 확인합니다.';
   }
 
   const askMan = Number(ssot.asking_price_manwon ?? body?.asking_price_manwon ?? 0);

@@ -312,7 +312,7 @@ export function renderBrokerExtrasSlide(
                 (it) => `<div class="v25-comp-row">
                   <div>
                     <div class="v25-comp-name">${esc(it.label)}</div>
-                    <div class="v25-comp-meta">${esc(it.dateText)} · ${esc(it.builtYearText)} · ${esc(it.landAreaText)}</div>
+                    <div class="v25-comp-meta">${esc([it.dateText, it.builtYearText, it.landAreaText].filter(Boolean).join(' · '))}</div>
                   </div>
                   <div class="v25-comp-price">${esc(it.unitPriceText)}</div>
                 </div>`,
@@ -338,7 +338,7 @@ export function renderBrokerExtrasSlide(
       <div class="v25-panel-card accent-top">
         <div class="v25-panel-head">비교 사례 (본건 대지 ${esc(vm.subjectUnitPriceLabel)})</div>
         ${vm.singleCompBadge ? `<div class="v25-single-badge">${esc(vm.singleCompBadge)}</div>` : ''}
-        ${renderCompList('실거래 사례 (등기·신고 기준)', vm.actualSales, '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)')}
+        ${renderCompList(vm.actualSalesHeading || '인근 거래 사례 (중개인 제공 · 미검증)', vm.actualSales, '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)')}
         ${renderCompList('인근 매각 호가 (제시 기준 · 미거래)', vm.askingListings, '인근 유사 매물 호가 사례 미입력')}
       </div>
       <div class="v25-panel-card tint">

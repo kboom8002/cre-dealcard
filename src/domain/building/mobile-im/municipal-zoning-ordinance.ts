@@ -488,7 +488,7 @@ export function evaluateNationalPlanningArticle84(params: {
       rule: 'article84_weighted_under_limit',
       minZoneAreaSqm: Math.round(minZoneAreaSqm * 10) / 10,
       limitThresholdSqm: limitSqm,
-      summary: `국토계획법 제84조(${limitSqm}㎡ 이하): 용도지역별 면적 가중평균 적용 검토 대상 (관할 조례·인허가 확인 필요)`,
+      summary: `국토계획법 제84조(최소 용도지역 면적 ${limitSqm}㎡ 이하): 단일 대지·합필 전제 시 건폐율·용적률 가중평균 적용 검토 (관할 조례·인허가 확인 필요)`,
     };
   }
 

@@ -28,6 +28,7 @@ export interface HqCostCompareVm {
     diffLine: string;
     noteLine: string;
   };
+  checklistItems: Array<{ label: string; value: string }>;
   legalNotice: string;
 }
 
@@ -45,6 +46,7 @@ function fmtKrw(krw: number): string {
 export function buildHqCostCompareVm(params: {
   askingPriceKrw: number;
   usableAreaSqm?: number | null;
+  areaScopeNote?: string | null;
   benchmarkRentPerPyManwon?: number | null;
   benchmarkMonthlyRentManwon?: number | null;
   benchmarkSource?: string | null;
@@ -56,17 +58,20 @@ export function buildHqCostCompareVm(params: {
   const explicitMonthlyMan = pos(params.benchmarkMonthlyRentManwon);
   const areaSqm = pos(params.usableAreaSqm) ?? 0;
   const areaPy = areaSqm > 0 ? sqmToPyeong(areaSqm) : 0;
+  const scopeTag = typeof params.areaScopeNote === 'string' && params.areaScopeNote.trim()
+    ? params.areaScopeNote.trim()
+    : '';
 
   let monthlyLeaseKrw = 0;
   let basisLine = '';
   if (explicitMonthlyMan != null) {
     monthlyLeaseKrw = Math.round(explicitMonthlyMan * 10_000);
     basisLine = areaPy > 0
-      ? `입력 월임대료 기준 (동일 비교 면적 ${areaPy.toFixed(1)}평)`
-      : '입력 월임대료 기준 (동일 사용 범위)';
+      ? `제시 월임대료 기준 (${scopeTag ? '지상 업무공간 ' : '비교 면적 '}${areaPy.toFixed(1)}평)`
+      : '제시 월임대료 기준 (동일 사용 범위)';
   } else if (perPyMan != null && areaPy > 0) {
     monthlyLeaseKrw = Math.round(perPyMan * areaPy * 10_000);
-    basisLine = `평당 월 ${perPyMan.toLocaleString('ko-KR')}만 원 × ${areaPy.toFixed(1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡)`;
+    basisLine = `평당 월 ${perPyMan.toLocaleString('ko-KR')}만 원 × ${scopeTag ? '지상 ' : ''}${areaPy.toFixed(1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡)`;
   } else {
     return null;
   }
@@ -105,11 +110,11 @@ export function buildHqCostCompareVm(params: {
   } else {
     ownershipCard = {
       mode: 'verification',
-      title: '자가 사옥 매입·보유 (금융·세무 조건 확정 후 비교)',
-      annualCostLabel: '대출이자·세무 조건 확인 후 산정',
+      title: '자가 사옥 매입·보유 (금융·세무 조건 협의 후 산정)',
+      annualCostLabel: '금융·세무 조건 협의 후 산정',
       askingPriceLabel: `매매가 ${askLabel}`,
-      diffLine: '보유 측 연 반복비 미입력 — 임의 금리·LTV 차액 미산출',
-      noteLine: '금융기관 대출 한도·금리, 재산세·유지관리비 확정 시 임차료와 직접 비교',
+      diffLine: '대출 한도·금리 확정 시 연 보유비용 직접 대조',
+      noteLine: '금융기관 대출 조건(한도·금리), 재산세·유지관리비 확정 후 외부 임차료와 대조합니다.',
     };
   }
 
@@ -117,20 +122,47 @@ export function buildHqCostCompareVm(params: {
 
   const legalNotice =
     mode === 'numeric'
-      ? '※ 자가 보유 반복비(이자·재산세·관리비)와 임차료 비교는 입력 기준이며 취득세·원금 상환 및 향후 자산가치 변동은 별도 검토합니다.'
-      : '※ 제시된 임차료는 비교 참고 기준이며 대출 한도·금리, 취득세·유지관리비 확인 후 자가 매입 총비용을 산정합니다.';
+      ? '※ 자가 보유 반복비(이자·재산세·관리비)와 임차료 비교는 확인 기준이며 취득세·원금 상환 및 자산가치 변동은 별도 검토합니다.'
+      : '※ 제시된 외부 임차료는 참고 기준이며 대출 조건·취득세·관리비 확인 후 자가 매입 총비용을 산정합니다.';
+
+  const checklistItems: Array<{ label: string; value: string }> = [
+    {
+      label: '취득세 · 세무 조건',
+      value: '취득세·법인 중과 제외 요건 및 건물분 부가세 별도 검토',
+    },
+    {
+      label: '금융 조달 · 이자율',
+      value: confirmedOwnershipKrw != null
+        ? '확인된 대출이자·재산세·관리비 합산 기준 반영'
+        : '금융기관 한도·금리 협의 후 연간 이자 부담 산정',
+    },
+    {
+      label: '비교 면적 · 호가 조건',
+      value: areaPy > 0
+        ? `${scopeTag ? '지상 업무공간 ' : ''}${areaPy.toFixed(1)}평 기준 · 인근 호가 전용률·관리비 확인`
+        : '인근 임차 사례의 전용률·관리비 포함 여부 실사 대조',
+    },
+    {
+      label: '초기 시설 · 장기 자산가치',
+      value: '인테리어(TI)·원상복구 비용 및 향후 지가 변동 별도 검토',
+    },
+  ];
 
   return {
     mode,
-    scopeLabel: areaPy > 0 ? `비교 기준 범위: ${areaPy.toFixed(1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡)` : '비교 기준 범위: 동일 사옥 전체',
+    scopeLabel:
+      areaPy > 0
+        ? `비교 기준 범위: ${scopeTag ? '지상 업무공간 ' : ''}${areaPy.toFixed(1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡${scopeTag ? ' · 지하 주차·기계실 제외' : ''})`
+        : '비교 기준 범위: 동일 사옥 업무공간 기준',
     leaseCard: {
-      title: '동일 공간 외부 임차 기준',
+      title: '동일 업무공간 외부 임차 기준',
       annualRentLabel: `연 ${fmtKrw(annualLeaseKrw)}`,
       monthlyRentLabel: `월 ${fmtKrw(monthlyLeaseKrw)} (관리비·보증금 기회비용 별도)`,
       basisLine,
       sourceLine: `출처: ${srcText}${asOfText}`,
     },
     ownershipCard,
+    checklistItems,
     legalNotice,
   };
 }

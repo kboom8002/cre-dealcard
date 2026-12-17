@@ -55,7 +55,7 @@ export function buildA30HotelOps(input: ArchetypeInput): ArchetypeOutput {
     });
     slide.addText(k.value, {
       x: kx + 0.12, y: 1.80, w: kpiW - 0.24, h: 0.36,
-      fontFace: NUM, fontSize: 12.2, bold: true,
+      fontFace: /[가-힣㎡]/.test(k.value) ? KR : NUM, fontSize: 12.2, bold: true,
       color: k.accent ? (isDark ? 'FBBF24' : C.brassD || C.brass) : C.ink,
       margin: 0, shrinkText: true,
     });

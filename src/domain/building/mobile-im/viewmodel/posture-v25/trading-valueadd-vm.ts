@@ -24,6 +24,7 @@ export interface TradingCompEntry {
 
 export interface TradingValueAddVm {
   mode: 'numeric' | 'verification';
+  actualSalesHeading: string;
   actualSales: TradingCompEntry[];
   askingListings: TradingCompEntry[];
   singleCompBadge: string | null;
@@ -50,8 +51,13 @@ function pos(v: unknown): number | null {
 
 function fmtPricePerPy(manPerPy: number | null): string {
   if (manPerPy == null || manPerPy <= 0) return '단가 확인 필요';
-  if (manPerPy >= 10_000) return `${(manPerPy / 10_000).toFixed(2)}억/평`;
-  return `${Math.round(manPerPy).toLocaleString('ko-KR')}만/평`;
+  const roundedMan = Math.round(manPerPy);
+  if (roundedMan >= 10_000) {
+    const eok = Math.floor(roundedMan / 10_000);
+    const remMan = roundedMan % 10_000;
+    return remMan > 0 ? `${eok}억 ${remMan.toLocaleString('ko-KR')}만/평` : `${eok}억 원/평`;
+  }
+  return `${roundedMan.toLocaleString('ko-KR')}만/평`;
 }
 
 export function buildTradingValueAddVm(params: {
@@ -86,6 +92,7 @@ export function buildTradingValueAddVm(params: {
   const seenKeys = new Set<string>();
   const actualSales: TradingCompEntry[] = [];
   const askingListings: TradingCompEntry[] = [];
+  let hasVerifiedActual = false;
 
   for (const c of rawComps) {
     const cancelFlag =
@@ -129,10 +136,16 @@ export function buildTradingValueAddVm(params: {
       kind: isAsking ? 'asking' : 'actual',
       label,
       dateText,
-      builtYearText: builtYr ? `${Math.round(builtYr)}년` : '연식 확인',
-      landAreaText: compLandSqm != null ? `${sqmToPyeong(compLandSqm).toFixed(1)}평` : compLandPy != null ? `${compLandPy.toFixed(1)}평` : '-',
+      builtYearText: builtYr ? `${Math.round(builtYr)}년` : '',
+      landAreaText:
+        compLandSqm != null
+          ? `대지 ${sqmToPyeong(compLandSqm).toFixed(1)}평`
+          : compLandPy != null
+            ? `대지 ${compLandPy.toFixed(1)}평`
+            : '',
       unitPriceText: fmtPricePerPy(unitPerPy),
     };
+    if (!isAsking && c.verified === true) hasVerifiedActual = true;
     if (entry.kind === 'asking') askingListings.push(entry);
     else actualSales.push(entry);
   }
@@ -163,10 +176,10 @@ export function buildTradingValueAddVm(params: {
   const builtYrNum = pos(params.builtYear);
   const seismicLabel =
     params.seismicConfirmed === true
-      ? '내진설계 반영 확인 (구조안전확인서 대조)'
+      ? '내진설계 반영됨 (구조안전확인서 대조)'
       : builtYrNum != null && builtYrNum < 1988
-        ? `${Math.round(builtYrNum)}년 준공 · 내진설계 의무화 이전 — 내진·구조보강 검토`
-        : '대수선·증축 전 내진설계 적용 여부 및 구조 안전 확인';
+        ? `${Math.round(builtYrNum)}년 준공 · 내진설계 의무화 이전 — 구조보강 검토 필요`
+        : '대수선·증축 전 내진설계 적용 여부 확인 필요';
 
   const valueAddRows: Array<{ label: string; value: string }> = [
     { label: '잔여 용적률 여지', value: residualFarLabel },
@@ -196,8 +209,13 @@ export function buildTradingValueAddVm(params: {
 
   const mode: 'numeric' | 'verification' = totalComps > 0 || rentComparison != null ? 'numeric' : 'verification';
 
+  const actualSalesHeading = hasVerifiedActual
+    ? '인근 실거래 사례 (등기·신고 확인)'
+    : '인근 거래 사례 (중개인 제공 · 미검증)';
+
   return {
     mode,
+    actualSalesHeading,
     actualSales: actualSales.slice(0, 3),
     askingListings: askingListings.slice(0, 3),
     singleCompBadge,

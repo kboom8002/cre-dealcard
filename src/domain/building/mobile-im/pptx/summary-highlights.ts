@@ -27,6 +27,7 @@ import { resolveDisplayAreas } from './binder/display-areas';
 import { buildYieldSetFromBody } from '../yield-set';
 import { sanitizeImCopyLexicon } from '../im-copy-lexicon-ssot';
 import { resolveHotelOperating } from './binder/broker-memo-facts';
+import { resolveBasicImLayoutProfile } from './basic-im-layout-profile';
 
 export interface SummaryLeaseFacts {
   /** 임대 대상 호실 수 (비임대 공용·설비 행 제외, 자가사용 포함) */
@@ -72,6 +73,7 @@ export interface SummaryUpsideFacts {
 }
 
 export interface SummaryFacts {
+  isV25?: boolean;
   posture?: string;
   assetType?: string;
   areaSignal?: string;
@@ -334,14 +336,24 @@ function pointHotelOperating(f: SummaryFacts): string | null {
   const h = f.hotelOperating;
   if (!h) return null;
   const revBil = h.annualRevenueKrw && h.annualRevenueKrw > 0 ? (h.annualRevenueKrw / 1e8).toFixed(1) : '';
-  const gopBil = h.annualGopKrw && h.annualGopKrw > 0 ? (h.annualGopKrw / 1e8).toFixed(1) : '';
+  const gopEokVal = h.annualGopKrw && h.annualGopKrw > 0 ? h.annualGopKrw / 1e8 : 0;
+  const gopBil = gopEokVal > 0
+    ? f.isV25
+      ? gopEokVal.toFixed(Math.abs(Math.round(gopEokVal * 100) % 10) > 0 ? 2 : 1)
+      : gopEokVal.toFixed(1)
+    : '';
   const opPrefix = h.operatorName ? `${h.operatorName}가 위탁 운영 중이며, ` : '';
   if (revBil && gopBil && h.gopMarginPct != null && Number.isFinite(h.gopMarginPct)) {
+    if (f.isV25) {
+      return `운영 실적 — ${opPrefix}제시 ADR·가동률 기준 365일 환산 연 객실 매출은 약 ${revBil}억 원(추정)이며, 제시 마진 ${h.gopMarginPct}% 적용 시 연간 추정 영업총이익은 약 ${gopBil}억 원(위탁수수료·비품교체적립금 차감 전)입니다.`;
+    }
     return `운영 실적 — ${opPrefix}제시 ADR·가동률 기준 365일 환산 연 객실 매출은 약 ${revBil}억 원(추정)입니다. 제시 영업이익률 ${h.gopMarginPct}%(수수료 차감 여부 실사 확인) 적용 시 영업이익은 약 ${gopBil}억 원으로 추산됩니다.`;
   }
   const parts: string[] = [];
   if (h.revparKrw && h.revparKrw > 0) parts.push(`RevPAR(가용객실당 매출) ${fmtInt(h.revparKrw)}원`);
-  if (h.gopMarginPct != null && Number.isFinite(h.gopMarginPct)) parts.push(`영업이익률 ${h.gopMarginPct}%`);
+  if (h.gopMarginPct != null && Number.isFinite(h.gopMarginPct)) {
+    parts.push(`${f.isV25 ? '영업총이익률' : '영업이익률'} ${h.gopMarginPct}%`);
+  }
   if (parts.length === 0) {
     if (h.totalRooms && h.totalRooms > 0) parts.push(`총 ${fmtInt(h.totalRooms)}실`);
     if (h.occPct != null && Number.isFinite(h.occPct)) parts.push(`가동률 ${h.occPct}%`);
@@ -1150,6 +1162,7 @@ export function extractSummaryFacts(input: ExtractFactsInput): SummaryFacts {
   );
 
   return {
+    isV25: resolveBasicImLayoutProfile(body) === 'v2.5',
     posture: input.posture,
     assetType: ssot.asset_type ?? bldg.asset_type ?? hero.assetType,
     areaSignal: bldg.area_signal ?? ssot.area_signal ?? hero.areaSignal,

@@ -76,8 +76,9 @@ export function buildIncomeRentrollPanelVm(params: {
   floorLeases: unknown;
   isBlind?: boolean;
   nowYear?: number;
+  allowMultiPageSummary?: boolean;
 }): IncomeRentrollPanelVm | null {
-  const { floorLeases, isBlind = false, nowYear = new Date().getFullYear() } = params;
+  const { floorLeases, isBlind = false, nowYear = new Date().getFullYear(), allowMultiPageSummary = false } = params;
   if (!Array.isArray(floorLeases) || floorLeases.length === 0) return null;
 
   const rawRows = floorLeases.filter((r): r is Record<string, any> => Boolean(r && typeof r === 'object'));
@@ -147,8 +148,27 @@ export function buildIncomeRentrollPanelVm(params: {
     });
   }
 
-  // 계약 1~5행 소규모 빌딩 전용 하단 패널
-  if (uniqueContracts.length === 0 || uniqueContracts.length > 5) return null;
+  // 계약 1~5행 소규모 빌딩 전용 하단 패널 (다중 페이지 전체 집계 허용 시 5행 초과도 허용)
+  if (uniqueContracts.length === 0 || (!allowMultiPageSummary && uniqueContracts.length > 5)) return null;
+
+  if (isBlind && uniqueContracts.length < 3) {
+    return {
+      mode: 'verification',
+      chartMode: 'verification',
+      chartTitle: '블라인드 임대차 상세 열람 안내',
+      activeContractCount: uniqueContracts.length,
+      concentrationHeadline: `유효 임대차 계약 ${uniqueContracts.length}건 유지 중`,
+      concentrationDetail: '개별 호실 업종·임대료 비중은 역산 방지를 위해 비공개 처리됩니다',
+      tenureLine: null,
+      recentActivityLine: null,
+      bars: [],
+      verificationChecklist: [
+        '호실별 임대차계약서·보증금·월임대료 명세는 비밀유지계약(NDA) 체결 후 제공합니다.',
+        '임차인 업종 구성 및 만기별 세부 일정은 현장 실사 단계에서 열람 가능합니다.',
+      ],
+      switchReasonNote: null,
+    };
+  }
 
   const totalRent = uniqueContracts.reduce((s, c) => s + c.monthlyRentManwon, 0);
   if (totalRent <= 0) {
@@ -237,6 +257,29 @@ export function buildIncomeRentrollPanelVm(params: {
   const isSingleYearDominant =
     knownMaturityRent > 0 && maxKnownYearRent / knownMaturityRent >= 0.8;
   const shouldSwitchToSector = knownMaturityRent <= 0 || isSingleYearDominant;
+
+  if (isBlind) {
+    const bucketHasSingleUnit =
+      shouldSwitchToSector || Array.from(yearBuckets.values()).some((b) => b.count < 2) || unknownMaturityCount === 1;
+    if (bucketHasSingleUnit) {
+      return {
+        mode: 'verification',
+        chartMode: 'verification',
+        chartTitle: '블라인드 임대차 상세 열람 안내',
+        activeContractCount: uniqueContracts.length,
+        concentrationHeadline,
+        concentrationDetail: '단일 계약 만기·업종 역산 방지를 위해 세부 분포 차트는 비공개 처리됩니다',
+        tenureLine,
+        recentActivityLine,
+        bars: [],
+        verificationChecklist: [
+          '호실별 임대차계약서·보증금·월임대료 명세는 비밀유지계약(NDA) 체결 후 제공합니다.',
+          '만기별 임대료 분포 및 업종 구성은 현장 실사 단계에서 열람 가능합니다.',
+        ],
+        switchReasonNote: null,
+      };
+    }
+  }
 
   if (shouldSwitchToSector) {
     const sectorMap = new Map<string, { amountManwon: number; count: number }>();

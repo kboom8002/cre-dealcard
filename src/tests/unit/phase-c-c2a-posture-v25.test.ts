@@ -104,7 +104,7 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
     });
     expect(concentratedVm?.chartMode).toBe('sector_bars');
 
-    // 3) Blind masking hides tenant names
+    // 3) Blind masking hides tenant names and cuts out 2-unit breakdown/shares
     const blindPanel = buildIncomeRentrollPanelVm({
       floorLeases: [
         { floor: '1F', tenant_name: '시크릿컴퍼니', use: '카페', monthly_rent_manwon: 1200, contract_end: '2027' },
@@ -112,8 +112,11 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
       ],
       isBlind: true,
     });
+    expect(blindPanel?.mode).toBe('verification');
+    expect(blindPanel?.bars.length).toBe(0);
     expect(JSON.stringify(blindPanel)).not.toContain('시크릿컴퍼니');
     expect(JSON.stringify(blindPanel)).not.toContain('비공개테넌트');
+    expect(JSON.stringify(blindPanel)).not.toContain('%');
 
     // 4) Dual-channel PPTX & PDF parity for rentroll panel
     const pres = new PptxGenJS();
@@ -249,15 +252,18 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
     await buildA23YieldFormula({
       pres,
       slideNum: 7,
-      data: { v25HqCostCompare: cmpVerif, title: '자가 vs 임차 비용 비교' },
+      data: { v25HqCostCompare: cmpVerif, title: '사옥 매입·임차 비용 비교' },
       docno: 'IM-C2A',
       grade: 'B',
       provenance: {},
     });
     const zip = await JSZip.loadAsync((await pres.write({ outputType: 'nodebuffer' })) as Buffer);
     const slideXml = await zip.file('ppt/slides/slide1.xml')!.async('string');
-    const html = renderYieldSlide(7, 'HQ COST COMPARE', '자가 vs 임차 비용 비교', { v25HqCostCompare: cmpVerif }, 'IM-C2A');
+    const html = renderYieldSlide(7, 'HQ COST COMPARE', '사옥 매입·임차 비용 비교', { v25HqCostCompare: cmpVerif }, 'IM-C2A');
     expect(slideXml).toContain('연 1.44억 원');
     expect(html).toContain('연 1.44억 원');
+    expect(cmpVerif?.checklistItems.length).toBe(4);
+    expect(slideXml).toContain('취득세 · 세무 조건');
+    expect(html).toContain('취득세 · 세무 조건');
   });
 });

@@ -536,7 +536,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   // to stay balanced (<30% bottom blank) while keeping >=10-row decks bit-for-bit identical.
   const hasV25IncomePanel = Boolean(data.v25IncomePanel) && !isOwnerOccupiedOnly;
   const maxRowH = hasV25IncomePanel
-    ? (totalRenderRows <= 6 ? 0.40 : 0.35)
+    ? (totalRenderRows <= 6 ? 0.38 : totalRenderRows <= 8 ? 0.34 : 0.27)
     : (totalRenderRows <= 9 ? 0.45 : 0.36);
   const rowH = hasTable ? Math.max(0.22, Math.min(maxRowH, tableBudgetH / totalRenderRows)) : 0.32;
   const bodyFontSize = isComfort
@@ -1411,7 +1411,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
               y: by,
               w: 1.06,
               h: barRowH,
-              fontFace: NUM,
+              fontFace: KR,
               fontSize: 8.6,
               bold: true,
               color: C.ink2,

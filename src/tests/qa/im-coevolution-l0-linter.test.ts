@@ -126,4 +126,27 @@ describe('IM Co-Evolution v2 Layer 0 Linter + Mutants', () => {
     expect(report.findings.some((f) => f.ruleId === 'L0-IM-03' && f.severity === 'P0')).toBe(true);
     expect(report.findings.some((f) => f.ruleId === 'L0-IM-04' && f.severity === 'P0')).toBe(true);
   });
+
+  it('catches Mutant I (blind 2-unit tenant share leak & Inter+Hangul font run) as P0', async () => {
+    const clean = await buildCleanSampleL0Input();
+    const mutatedHtml = clean.htmlText.replaceAll(
+      '투자설명서',
+      '투자설명서 합계 2개 호실 상위 1개 임차 비중 56.4% 업종별 임대료 구성 근린생활시설 56.4% (1건)',
+    );
+    const zip = new AdmZip(clean.pptxBuffer);
+    const s1Xml = zip.readAsText('ppt/slides/slide1.xml').replace(
+      /<\/p:spTree>/,
+      `<p:sp><p:txBody><a:p><a:r><a:rPr lang="ko-KR"><a:latin typeface="Inter"/><a:ea typeface="Inter"/></a:rPr><a:t>한글혼입텍스트</a:t></a:r></a:p></p:txBody></p:sp></p:spTree>`,
+    );
+    zip.updateFile('ppt/slides/slide1.xml', Buffer.from(s1Xml, 'utf8'));
+
+    const report = await lintImV2Case({
+      ...clean,
+      pptxBuffer: zip.toBuffer(),
+      htmlText: mutatedHtml,
+      expectedFacts: { ...clean.expectedFacts, isBlind: true },
+    });
+    expect(report.findings.some((f) => f.ruleId === 'L0-IM-07' && f.severity === 'P0')).toBe(true);
+    expect(report.findings.some((f) => f.ruleId === 'L0-IM-01' && f.severity === 'P0')).toBe(true);
+  });
 });

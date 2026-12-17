@@ -454,7 +454,7 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
 
   let cy = vm.singleCompBadge ? 2.10 : 1.92;
   const sections = [
-    { heading: '실거래 사례 (등기·신고 기준)', list: vm.actualSales, empty: '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)' },
+    { heading: vm.actualSalesHeading || '인근 거래 사례 (중개인 제공 · 미검증)', list: vm.actualSales, empty: '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)' },
     { heading: '인근 매각 호가 (제시 기준 · 미거래)', list: vm.askingListings, empty: '인근 유사 매물 호가 사례 미입력' },
   ];
   sections.forEach((sec) => {
@@ -483,7 +483,8 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
           x: M + 0.22, y: cy + 0.03, w: halfW * 0.55, h: 0.20,
           fontFace: KR, fontSize: 8.6, bold: true, color: C.ink, margin: 0, shrinkText: true,
         });
-        slide.addText(`${item.dateText} · ${item.builtYearText} · ${item.landAreaText}`, {
+        const metaLine = [item.dateText, item.builtYearText, item.landAreaText].filter(Boolean).join(' · ');
+        slide.addText(metaLine, {
           x: M + 0.22, y: cy + 0.22, w: halfW * 0.62, h: 0.18,
           fontFace: KR, fontSize: 7.8, color: C.mute, margin: 0, shrinkText: true,
         });

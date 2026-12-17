@@ -134,14 +134,26 @@ export function buildHqOccupancyVm(params: {
             ? `${sqmToPyeong(areaSqm).toFixed(1)}평 (${areaSqm.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}㎡)`
             : '-';
       const customPlan = str(r.hq_plan ?? r.usage_plan);
+      const isBasementOrUtility = /지하|^\s*B\d/i.test(floor) || /주차|기계|창고/.test(use);
+      const isRetailLobby = /1층|근린|리테일|로비|상가/.test(`${floor} ${use}`);
       const defaultPlan =
         cls.bucket === 'vacated' || cls.bucket === 'written_agreement'
-          ? '사옥 즉시 활용'
+          ? isRetailLobby
+            ? '로비·임대 병행 가능'
+            : '사옥 즉시 입주 활용'
           : cls.bucket === 'occupied_negotiating'
             ? /임대|임차/.test(cls.label)
-              ? '명도 후 전환'
-              : '잔금 일정 협의'
-            : '실사 후 확정';
+              ? '명도 협의 후 사옥 전환'
+              : isBasementOrUtility
+                ? /회의/.test(use)
+                  ? '부속 회의·주차 유지'
+                  : '주차·기계 설비 유지'
+                : isRetailLobby
+                  ? '사옥 로비·대외 공간'
+                  : /임원/.test(use)
+                    ? '경영진·임원실 활용'
+                    : '본사 업무공간 활용'
+            : '실사 후 활용 구분';
 
       sourceRows.push({
         floor,
@@ -177,6 +189,8 @@ export function buildHqOccupancyVm(params: {
   let vacatedCount = 0;
   let agreedCount = 0;
   let negotiatingCount = 0;
+  let ownerUseCount = 0;
+  let tenantOccupiedCount = 0;
   let unverifiedCount = 0;
 
   for (const r of sourceRows) {
@@ -188,6 +202,8 @@ export function buildHqOccupancyVm(params: {
       if (r.areaSqm != null) confirmedImmediateSqm += r.areaSqm;
     } else if (r.bucket === 'occupied_negotiating') {
       negotiatingCount += 1;
+      if (/매도인/.test(r.handoverLabel)) ownerUseCount += 1;
+      else tenantOccupiedCount += 1;
     } else {
       unverifiedCount += 1;
     }
@@ -216,7 +232,12 @@ export function buildHqOccupancyVm(params: {
   } else if (vacatedCount + agreedCount > 0) {
     bannerHeadline = `일부 층 즉시 사용 가능 (${vacatedCount + agreedCount}개 구획) · 잔여 층 인도 협의`;
   } else if (negotiatingCount > 0) {
-    bannerHeadline = '매도인 자가사용 또는 임차 점유 중 · 인도 일정 매매 특약 협의';
+    bannerHeadline =
+      ownerUseCount > 0 && tenantOccupiedCount === 0
+        ? '전 층 매도인 자가사용 중 · 잔금일 기준 명도 일정 협의'
+        : tenantOccupiedCount > 0 && ownerUseCount === 0
+          ? '기존 임차인 점유 중 · 잔금 전 명도·승계 조건 협의'
+          : '매도인 자가사용·임차 혼재 점유 중 · 인도 일정 매매 특약 협의';
   } else {
     bannerHeadline = '층별 점유·명도 조건 실사 확인 전 · 건축물대장 기준';
   }
@@ -237,8 +258,8 @@ export function buildHqOccupancyVm(params: {
       ? `즉시 사용 면적 · 전용률 ${exclusiveRatioPct}% (공부 기준)`
       : '즉시 사용 면적 (인도·합의 구획 합계)'
     : exclusiveRatioPct != null
-      ? `대장 전용률 ${exclusiveRatioPct}% · 전용면적 미확인 시 인원 추정 생략`
-      : '전용면적 미확인 시 전용률·수용인원 비표시';
+      ? `대장 전용률 ${exclusiveRatioPct}% · 층별 전용면적 실측 후 수용인원 산정`
+      : '층별 전용면적 확인 후 전용률·수용인원 산정';
 
   const selfP = Number(reg.selfParkingCount ?? 0) || 0;
   const mechP = Number(reg.mechanicalParkingCount ?? 0) || 0;
@@ -259,9 +280,17 @@ export function buildHqOccupancyVm(params: {
 
   const suitabilityChips: HqSuitabilityChip[] = [
     { label: '주차 (자주식·기계식)', value: parkingValue },
-    { label: '확인된 즉시 사용 면적', value: immediateUsableLabel },
     { label: '승강기', value: elev > 0 ? `${elev}대 운행` : '설치 여부 확인' },
     { label: '건물명·간판 표기', value: signageNote || '관리규약·인허가 확인 필요' },
+    {
+      label: '명도·인도 특약',
+      value:
+        vacatedCount + agreedCount > 0
+          ? '확인 구획 잔금 시 인도'
+          : ownerUseCount > 0 && tenantOccupiedCount === 0
+            ? '매매 특약으로 인도일 확정'
+            : '잔금일 기준 매매 특약 협의',
+    },
   ];
 
   const siteFlags: SiteRiskFlagItem[] = extractCommonSiteRiskFlags({

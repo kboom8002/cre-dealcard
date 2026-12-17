@@ -1,3 +1,4 @@
+import { sortRentRollTopDown } from '../../pptx/archetypes/a24-rentroll-stacking';
 import {
   isBasicRentRollHeaderRow,
   isNumericRentRollHeader,
@@ -36,7 +37,9 @@ export function renderRentRollSlide(
     : Array.isArray(data.tables?.[0]?.rows)
       ? data.tables[0].rows
       : [];
-  const dataRows = rawRows.filter((r) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()));
+  const dataRows = sortRentRollTopDown(
+    rawRows.filter((r) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim())),
+  );
   const baselineRows: any[][] = Array.isArray(data.baselineRows) ? data.baselineRows : [];
   const isExpected = /expected/i.test(String(kicker || '')) || /기대수익률|예상/.test(String(title || ''));
   const summarySourceRows: any[][] = Array.isArray(data.fullTableRowsForSummary)
@@ -197,7 +200,10 @@ export function renderRentRollSlide(
     );
   };
 
-  const isDense = dataRows.length > 10 || headers.length >= 10;
+  const v25Panel = !isOwnerOccupiedOnly && !isExpected
+    ? (data.v25IncomePanel as IncomeRentrollPanelVm | undefined)
+    : undefined;
+  const isDense = dataRows.length > 10 || headers.length >= 10 || (Boolean(v25Panel) && dataRows.length >= 6);
   const nonLeasableBreakdown = (() => {
     if (isOwnerOccupiedOnly && summarySourceRows.length > 0 && leaseColOrig >= 0) {
       const isBmtHtml = (r: any[]) => /지하|^\s*B\d/i.test(String(r?.[0] ?? ''));
@@ -217,9 +223,6 @@ export function renderRentRollSlide(
     .filter(Boolean)
     .join(' · ');
 
-  const v25Panel = !isOwnerOccupiedOnly && !isExpected
-    ? (data.v25IncomePanel as IncomeRentrollPanelVm | undefined)
-    : undefined;
   const v25PanelHtml = v25Panel
     ? `<div class="v25-rr-panel">
         <div class="v25-rr-left">

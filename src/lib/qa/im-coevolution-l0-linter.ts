@@ -317,6 +317,23 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
       }
     }
   }
+  // PPTX XML 내 Inter 폰트에 2자 이상 연속 한글 혼입 시 PowerPoint 명조 폴백 원인(P0) 차단
+  for (let i = 0; i < pptxSlidesText.length; i++) {
+    const slideEntry = zip.getEntry(`ppt/slides/slide${i + 1}.xml`);
+    if (!slideEntry) continue;
+    const xml = slideEntry.getData().toString('utf8');
+    for (const m of xml.matchAll(/<a:r>([\s\S]*?)<\/a:r>/g)) {
+      if (m[1].includes('typeface="Inter"')) {
+        const runText = m[1].replace(/<[^>]+>/g, '');
+        if (/[가-힣]{2,}/.test(runText)) {
+          pushFinding('L0-IM-01', 'P0', `PPTX Slide ${i + 1}: Inter 영문/숫자 폰트 런에 연속 한글("${runText.slice(0, 20)}") 혼입 — 명조 폴백 위험`, {
+            slideIndex: i + 1,
+            evidence: runText.slice(0, 60),
+          });
+        }
+      }
+    }
+  }
   if (input.pptxBuffer.length > 10_000 * 1024) {
     pushFinding('L0-IM-01', 'P0', `PPTX 파일 용량 상한 초과: ${(input.pptxBuffer.length / 1024).toFixed(0)}KB > 10,000KB`);
   } else if (input.pptxBuffer.length > 4_500 * 1024) {
@@ -674,6 +691,18 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
         { evidence: `${exactLandInt}㎡` },
       );
     }
+  }
+
+  if (
+    input.expectedFacts.isBlind &&
+    /합계\s*[12]개\s*호실/.test(`${pptxJoined}\n${htmlJoined}`) &&
+    /(?:상위\s*1개\s*임차\s*비중\s*\d|업종별\s*임대료\s*구성|\d+(?:\.\d+)?%\s*\(1건\))/.test(`${pptxJoined}\n${htmlJoined}`)
+  ) {
+    pushFinding(
+      'L0-IM-07',
+      'P0',
+      '블라인드 소수 호실(1~2건)에서 개별 호실 임대료 역산 가능한 비중·업종 차트 노출 (k-익명성 위반)',
+    );
   }
 
   const p0Count = findings.filter((x) => x.severity === 'P0').length;

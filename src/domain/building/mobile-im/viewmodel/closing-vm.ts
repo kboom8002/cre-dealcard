@@ -29,7 +29,7 @@ export function buildClosingStepsViewModel(opts: {
         : posture === 'operating'
           ? '비밀유지계약 체결 후 위탁운영계약서·최근 12개월 객실 실적·매출·비용 명세를 제공합니다'
           : isAllVacant
-            ? '비밀유지계약 체결 후 층별 도면·설비 점검 이력·인근 임대 시세 자료를 제공합니다'
+            ? '비밀유지계약 체결 후 층별 도면·설비 점검 이력·공실 유지관리 내역을 제공합니다'
             : '비밀유지계약 체결 후 상세 임대차 계약서·재무 자료를 제공합니다';
 
   const step3Desc = isBlind

@@ -60,7 +60,7 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
     });
     slide.addText(k.value, {
       x: kx + 0.12, y: 1.78, w: kpiW - 0.24, h: 0.36,
-      fontFace: NUM, fontSize: 12.2, bold: true,
+      fontFace: /[가-힣㎡]/.test(k.value) ? KR : NUM, fontSize: 12.2, bold: true,
       color: k.accent ? (isDark ? 'FBBF24' : C.brassD || C.brass) : C.ink,
       margin: 0, shrinkText: true,
     });
@@ -104,7 +104,7 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
           text: cell,
           options: {
             fill: { color: idx % 2 === 0 ? (edSpec.tableEvenRowBg || cardBg) : (edSpec.tableOddRowBg || C.tint) },
-            color: C.ink, fontSize: 8.6, fontFace: ci === 2 ? NUM : KR,
+            color: C.ink, fontSize: 8.6, fontFace: ci === 2 && !/[가-힣㎡]/.test(cell) ? NUM : KR,
             align: ci === 1 ? ('center' as const) : ('left' as const), valign: 'middle' as const,
             border: { type: 'solid' as const, color: C.line, pt: 0.5 },
           },

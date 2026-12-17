@@ -92,7 +92,7 @@ async function main(): Promise<void> {
   fs.mkdirSync(inboxDir, { recursive: true });
 
   const evaluatedBuild = isV25
-    ? `cre-im-v25-w12-${resolveGitShortSha()}`
+    ? `cre-im-v25-w13-${resolveGitShortSha()}`
     : `cre-im-v2-w10-${resolveGitShortSha()}`;
 
   const recByVariant = new Map<string, ImV2GeneratedCaseRecord>(
@@ -165,7 +165,7 @@ async function main(): Promise<void> {
       ['IM-LIVE-05', 'tradingValueAdd', 6],
       ['IM-LIVE-06', 'yieldFormula', 6],
       ['IM-LIVE-07', 'rentRoll', 5],
-      ['IM-LIVE-08__editorial_monograph', 'cover', 0],
+      ['IM-LIVE-08', 'rentRoll_1', 6],
       ['IM-LIVE-01', 'yieldFormula', 6],
     ];
     for (const [vk, dataKey, fallbackIdx] of v25Pairs) {

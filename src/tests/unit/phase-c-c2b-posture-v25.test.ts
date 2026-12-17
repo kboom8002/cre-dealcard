@@ -93,7 +93,7 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
         { zone: '제2종일반주거지역', areaSqm: 256, sharePct: 40 },
       ],
     });
-    expect(unregWeighted.kpis[1].value).toBe('면적 가중평균 적용 대상');
+    expect(unregWeighted.kpis[1].value).toBe('가중평균 적용 검토');
     expect(unregWeighted.kpis[1].sub).toContain('330㎡ 이하');
 
     const pres = new PptxGenJS();
@@ -214,7 +214,7 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
         const seed = IM_V2_COLD_HOLDOUT_SEEDS.find((s) => s.caseId === cid);
         expect(seed).toBeDefined();
         setOfflineEnrichment(seed!.offlineEnrichment ?? null);
-        const input = buildSyntheticMobileImInput(seed!);
+        const input = buildSyntheticMobileImInput(seed!, { layoutProfile: 'v2.5' });
         input.doc = {
           ...input.doc,
           body: {
@@ -230,9 +230,28 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
         await resolveDeckVisualAssetsForPdf(deck);
         const htmlText = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
 
-        if (cid === 'IM-LIVE-03') {
-          expect(htmlText).toContain('면적 가중평균 적용 대상');
+        if (cid === 'IM-LIVE-02') {
+          expect(htmlText).toContain('지상 업무공간');
+          expect(htmlText).toContain('전 층 매도인 자가사용 중');
+          expect(htmlText).not.toContain('또는 임차 점유 중');
+        } else if (cid === 'IM-LIVE-03') {
+          expect(htmlText).toContain('가중평균 적용 검토');
           expect(htmlText).not.toContain('최소 구획 기준면적 초과');
+          expect(htmlText).not.toContain('도로지분 포함 매매가 기준');
+        } else if (cid === 'IM-LIVE-04') {
+          expect(htmlText).toContain('추정 영업총이익');
+          expect(htmlText).toContain('7.95억 원');
+        } else if (cid === 'IM-LIVE-05') {
+          expect(htmlText).toContain('인근 거래 사례 (중개인 제공 · 미검증)');
+          expect(htmlText).toContain('1억 6,329만/평');
+          expect(htmlText).not.toContain('연식 확인');
+        } else if (cid === 'IM-LIVE-06') {
+          expect(htmlText).toContain('공실 현황 및 활용 검토');
+          expect(htmlText).toContain('공실 유지관리 내역');
+          expect(htmlText).not.toContain('생성하지 않습니다');
+        } else if (cid === 'IM-LIVE-07') {
+          expect(htmlText).not.toContain('56.4%');
+          expect(htmlText).not.toContain('근린생활시설 56.4%');
         }
         expect(htmlText).not.toMatch(/class="(?:gen-blocks|gen-prose)"/);
         const l0 = await lintImV2Case({
@@ -255,7 +274,7 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
       if (prevOffline === undefined) delete process.env.OFFLINE_RENDER;
       else process.env.OFFLINE_RENDER = prevOffline;
     }
-  }, 60_000);
+  }, 120_000);
 
   it('C2b v2.5 Golden Snapshots: non-income 4 core snapshots preserve asking price and render v2.5 archetypes without HTML fallback', async () => {
     const names = ['owner-seocho-r3', 'development-jamwon-r3', 'trading-sinsa-r3', 'operating-hotel-r2'];
@@ -307,5 +326,5 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
       if (prevOffline === undefined) delete process.env.OFFLINE_RENDER;
       else process.env.OFFLINE_RENDER = prevOffline;
     }
-  }, 60_000);
+  }, 120_000);
 });

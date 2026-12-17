@@ -127,7 +127,7 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       fbVm.eyebrow,
       {
         x: fbMx + 0.30, y: panelY + 0.22, w: fbCw - 0.60, h: 0.24,
-        fontFace: L.NUM, fontSize: 9.5, bold: true, color: C.brass, charSpacing: 1.4, margin: 0,
+        fontFace: KR, fontSize: 9.5, bold: true, color: C.brass, charSpacing: 1.4, margin: 0,
       },
     );
     slide.addText(

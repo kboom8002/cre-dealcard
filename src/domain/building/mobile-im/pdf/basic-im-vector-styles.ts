@@ -604,6 +604,14 @@ html, body {
 .v25-legal-line { font-size: 11px; font-weight: 600; color: ${isDark ? '#CBD5E1' : '#475569'}; margin-top: auto; }
 
 .v25-split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; flex: 1; min-height: 0; }
+.v25-split-grid.compact { flex: 0 0 auto; }
+.v25-split-grid.compact .v25-split-card { padding: 14px 18px; gap: 7px; }
+.v25-cmp-check-sec { display: flex; flex-direction: column; gap: 8px; }
+.v25-cmp-check-head { font-size: 12px; font-weight: 900; color: var(--ink2); }
+.v25-cmp-check-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.v25-cmp-check-card { background: var(--tint); border: 1px solid var(--line); border-top: 3px solid var(--brass); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; }
+.v25-cmp-check-card span { font-size: 11px; font-weight: 800; color: var(--brassInk); }
+.v25-cmp-check-card p { font-size: 11.2px; color: var(--body); line-height: 1.42; margin: 0; }
 .v25-split-card { background: var(--surface); border: 1px solid var(--line); border-top: 3.5px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
 .v25-split-card.accent { border-color: var(--brass); border-top-color: var(--brass); }
 .v25-sc-title { font-size: 14px; font-weight: 900; color: var(--ink); }

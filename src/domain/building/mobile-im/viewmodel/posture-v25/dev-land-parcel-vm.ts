@@ -120,11 +120,11 @@ export function buildDevLandParcelVm(params: {
   let ordinanceSub = '지자체 도시계획조례 및 지구단위계획 별도 확인';
   if (art84) {
     if (art84.rule === 'article84_weighted_under_limit' && art84.weightedBcrPct != null && art84.weightedFarPct != null) {
-      ordinanceVal = `${art84.weightedBcrPct}% / ${art84.weightedFarPct}% (가중)`;
-      ordinanceSub = `국토계획법 제84조 가중평균 · 인허가 확인 필요`;
+      ordinanceVal = `${art84.weightedBcrPct}% / ${art84.weightedFarPct}% (가중 검토)`;
+      ordinanceSub = `국토계획법 제84조 · 단일 대지·관할 조례 확인 필요`;
     } else if (art84.rule === 'article84_weighted_under_limit') {
-      ordinanceVal = '면적 가중평균 적용 대상';
-      ordinanceSub = `국토계획법 제84조(${art84.limitThresholdSqm}㎡ 이하) · 관할 조례·인허가 확인 필요`;
+      ordinanceVal = '가중평균 적용 검토';
+      ordinanceSub = `최소 구획 ${art84.limitThresholdSqm}㎡ 이하 · 단일 대지·관할 조례 확인 필요`;
     } else if (art84.rule === 'article84_green_separate') {
       ordinanceVal = '구역별 분리 적용 (녹지 특칙)';
       ordinanceSub = '녹지지역 혼재 · 단일 가중평균 미적용 (인허가 확인 필요)';
@@ -136,7 +136,7 @@ export function buildDevLandParcelVm(params: {
     ordinanceVal = `${singleOrdinance.bcrPct}% / ${singleOrdinance.farPct}%`;
     ordinanceSub = singleOrdinance.referenceLabel;
   }
-  const kpi2 = { label: '조례 기준 (건폐·용적률)', value: ordinanceVal, sub: ordinanceSub };
+  const kpi2 = { label: '검토 기준 (건폐·용적률)', value: ordinanceVal, sub: ordinanceSub };
 
   // KPI 3: 검토 규모 (명시 검토율 또는 가설계 시에만 산출)
   const plannedFar = pos(params.plannedFarPct);
@@ -161,9 +161,9 @@ export function buildDevLandParcelVm(params: {
   // KPI 4: 대지 평당가 (도로지분 포함/제외 명시)
   const unitPriceMan = landPy > 0 && params.askingPriceKrw > 0 ? Math.round(params.askingPriceKrw / 10_000 / landPy) : 0;
   const roadScopeSub =
-    params.roadShareIncludedInPrice === true
+    roadSqm > 0 && params.roadShareIncludedInPrice === true
       ? '도로지분 포함 매매가 기준'
-      : params.roadShareIncludedInPrice === false
+      : roadSqm > 0 && params.roadShareIncludedInPrice === false
         ? '도로지분 제외 대지 단가 기준'
         : roadSqm > 0
           ? '도로지분 대가 포함 여부 계약 전 확인'
@@ -233,7 +233,7 @@ export function buildDevLandParcelVm(params: {
       ? `※ 필지 합산(${Math.round(splitSumSqm).toLocaleString('ko-KR')}㎡)과 전체 대지면적(${Math.round(landSqm).toLocaleString('ko-KR')}㎡) 차이 ${Math.round(Math.abs(splitSumSqm - landSqm))}㎡ — 합필·도로지분 확인 필요`
       : null;
 
-  const bulkLabel = params.bulkSaleConfirmed ? '일괄 매각 조건 (확인됨)' : rawParcels.length >= 2 ? '일괄 매각·소유자 일치 여부 확인 필요' : null;
+  const bulkLabel = params.bulkSaleConfirmed ? '일괄 매각 조건 확인' : rawParcels.length >= 2 ? '일괄 매각·소유자 일치 여부 확인 필요' : null;
   const parcelHeaderNote = [rawParcels.length >= 2 ? `총 ${rawParcels.length}필지` : '', bulkLabel].filter(Boolean).join(' · ') || null;
 
   // 하단 우측: 명도 · 접면도로 · 인허가 리스크 체크리스트
@@ -275,9 +275,9 @@ export function buildDevLandParcelVm(params: {
   const mode: 'numeric' | 'verification' = hasPlannedScale ? 'numeric' : 'verification';
 
   const article84Summary = art84
-    ? `개발 규모 검토(국토계획법 제84조 · 기준 ${art84.limitThresholdSqm}㎡): ${
+    ? `건축규모 검토(최소 용도지역 ${art84.minZoneAreaSqm ?? art84.limitThresholdSqm}㎡ / 기준 ${art84.limitThresholdSqm}㎡): ${
         art84.rule === 'article84_weighted_under_limit'
-          ? '혼재 구역 가중평균 적용 대상 — 건축제한은 최대면적 용도지역 기준 적용'
+          ? `${rawParcels.length >= 2 ? `${rawParcels.length}필지를 ` : ''}하나의 대지로 인정받는 경우 면적 가중평균 적용 검토 (합필·대지 범위 및 관할 조례 확인 필요)`
           : art84.rule === 'article84_green_separate'
             ? '녹지지역 혼재로 각 구역별 건폐·용적률 분리 검토'
             : '최소 구획 기준 초과로 각 용도지역별 건폐·용적률 분리 검토'

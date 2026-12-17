@@ -751,6 +751,9 @@ export function resolveInstitutionalMicroKicker(rawKicker: string, cleanTitle: s
   if (/물건\s*개요|건축물\s*개요|자산\s*개요|Property\s*Overview|Building/i.test(t)) return 'PROPERTY OVERVIEW';
   if (/입지|접근성|교통|Location/i.test(t)) return 'LOCATION & ACCESSIBILITY';
   if (/토지|용도지역|지적|Land|Zoning/i.test(t)) return 'LAND & ZONING REGULATION';
+  if (/공실\s*현황|Vacancy\s*&\s*Occupancy/i.test(t)) return 'VACANCY & OCCUPANCY REVIEW';
+  if (/매수[·/]임차|매입[·/]임차|비용\s*비교|Ownership\s*vs/i.test(t)) return 'OWNERSHIP COST REVIEW';
+  if (/가격\s*근거|가치개선|Value-Add\s*&\s*Comps/i.test(t)) return 'VALUE-ADD & COMPS';
   if (/수익률|밸류에이션|재무|Yield|Valuation/i.test(t)) return 'YIELD & VALUATION';
   if (/실사|Inspection/i.test(t)) return `SITE INSPECTION${suffix}`;
   if (/사진|전경|갤러리|Gallery|Photo/i.test(t)) return `PROPERTY GALLERY${suffix}`;
@@ -777,6 +780,8 @@ export function resolveKoreanChapterLabel(numStr: string, rawKicker: string, cle
   else if (/토지|용도지역|지적|Land/i.test(t)) korSection = '토지 및 공법 현황';
   else if (/점유|인도|Occupancy|Handover/i.test(t)) korSection = '사옥 점유 및 인도 조건';
   else if (/임대차|렌트롤|스태킹|Rent\s*Roll/i.test(t)) korSection = '층별 임대차 현황';
+  else if (/공실\s*현황|Vacancy\s*&\s*Occupancy/i.test(t)) korSection = '공실 보유 및 활용 검토';
+  else if (/매수[·/]임차|매입[·/]임차|비용\s*비교|Ownership\s*vs/i.test(t)) korSection = '사옥 매입 및 임차 검토';
   else if (/수익률|밸류에이션|재무|Yield/i.test(t)) korSection = '매매가 및 수익 구조';
   else if (/시세|거래\s*사례|실거래|Comparable/i.test(t)) korSection = '주변 시세 및 실거래 비교';
   else if (/사진|전경|갤러리|Gallery/i.test(t)) korSection = '현장 사진';

@@ -2054,18 +2054,21 @@ export class MobileImPptxRenderer {
             };
 
         if (posture === 'income') {
+          const rrCount = sequenceInput.rentRollSlideCount ?? 1;
+          const lastRentRollKey = rrCount > 1 ? `rentRoll_${rrCount - 1}` : 'rentRoll';
+          const lastRentRollData = dataMap[lastRentRollKey] as any;
           if (
-            dataMap['rentRoll'] &&
-            (sequenceInput.rentRollSlideCount ?? 1) === 1 &&
-            !(Array.isArray((dataMap['rentRoll'] as any).brokerPostAcquisitionPlan) &&
-              (dataMap['rentRoll'] as any).brokerPostAcquisitionPlan.length > 0)
+            lastRentRollData &&
+            !(Array.isArray(lastRentRollData.brokerPostAcquisitionPlan) &&
+              lastRentRollData.brokerPostAcquisitionPlan.length > 0)
           ) {
             const panelVm = buildIncomeRentrollPanelVm({
               floorLeases: rawLeasesC2,
               isBlind: isBlindInputC2,
+              allowMultiPageSummary: rrCount > 1,
             });
             if (panelVm) {
-              (dataMap['rentRoll'] as any).v25IncomePanel = panelVm;
+              lastRentRollData.v25IncomePanel = panelVm;
             }
           }
           if (dataMap['yieldFormula'] && hasVerifiedFullVacancy(rawLeasesC2)) {
@@ -2084,6 +2087,9 @@ export class MobileImPptxRenderer {
             });
             if (vacSplitVm) {
               (dataMap['yieldFormula'] as any).v25VacancySplit = vacSplitVm;
+              (dataMap['yieldFormula'] as any).overrideHeaderTitle = true;
+              (dataMap['yieldFormula'] as any).kicker = 'VACANCY & OCCUPANCY REVIEW';
+              (dataMap['yieldFormula'] as any).title = '공실 현황 및 활용 검토';
             }
           }
         }
@@ -2106,9 +2112,26 @@ export class MobileImPptxRenderer {
             vm: hqVm,
           };
           if (sequenceInput.dataAvailability?.hasHqBenchmarkRent) {
+            const officeLeasesSqmC2 = Array.isArray(rawLeasesC2)
+              ? rawLeasesC2.reduce((sum: number, r: any) => {
+                  if (!r || typeof r !== 'object') return sum;
+                  const fl = String(r.floor ?? r.floor_label ?? '').trim();
+                  const useTxt = String(r.use ?? r.tenant_type ?? '').trim();
+                  if (/지하|^\s*B\d/i.test(fl)) return sum;
+                  if (/주차장|기계실|전기실|발전기실/i.test(useTxt)) return sum;
+                  const a = !r.area_sqm_is_proxy ? Number(r.area_sqm ?? r.areaSqm ?? r.exclusive_area_sqm ?? 0) : 0;
+                  return Number.isFinite(a) && a > 0 ? sum + a : sum;
+                }, 0)
+              : 0;
+            const cmpUsableSqmC2 = officeLeasesSqmC2 > 0 ? officeLeasesSqmC2 : (gfaSqmC2 || null);
+            const cmpScopeNoteC2 =
+              officeLeasesSqmC2 > 0 && gfaSqmC2 > officeLeasesSqmC2
+                ? '지상 업무공간 기준 · 지하 주차·기계실 제외'
+                : null;
             const cmpVm = buildHqCostCompareVm({
               askingPriceKrw: askKrwC2,
-              usableAreaSqm: gfaSqmC2 || null,
+              usableAreaSqm: cmpUsableSqmC2,
+              areaScopeNote: cmpScopeNoteC2,
               benchmarkRentPerPyManwon: brokerC2.hq_benchmark_rent_per_py_manwon ?? null,
               benchmarkMonthlyRentManwon: brokerC2.hq_benchmark_monthly_rent_manwon ?? null,
               benchmarkSource: brokerC2.hq_benchmark_source ?? null,
@@ -2118,7 +2141,7 @@ export class MobileImPptxRenderer {
             });
             if (cmpVm) {
               dataMap['hqCostCompare'] = {
-                title: '자가 vs 임차 비용 비교',
+                title: '사옥 매입·임차 비용 비교',
                 kicker: 'HQ COST COMPARE',
                 content: '',
                 tables: [],

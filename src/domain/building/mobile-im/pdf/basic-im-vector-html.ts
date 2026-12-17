@@ -68,7 +68,8 @@ export async function renderPreparedDeckToVectorHtml(
     const allowDataTitle =
       ['cover', 'closing', 'gallery', 'rentRoll'].includes(spec.dataKey) ||
       spec.dataKey.startsWith('rentRoll_') ||
-      spec.dataKey.startsWith('gallery_');
+      spec.dataKey.startsWith('gallery_') ||
+      Boolean(data?.overrideHeaderTitle);
     const title =
       allowDataTitle && data?.title
         ? String(data.title)
