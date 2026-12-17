@@ -2617,6 +2617,15 @@ export async function buildMasterEnsemblesBatch(
             if (mVague && Number.isFinite(firstPct)) {
               out = `${mVague[1]}${firstPct >= 9 ? " 고공실" : firstPct <= 5 ? " 양호" : " 보합"}`;
             }
+            const mDefTail = out.match(/^(.*\d+(?:\.\d+)?%),\s*(?:방어|대응|대비|관리|점검)$/u);
+            if (mDefTail && Number.isFinite(firstPct)) {
+              const defTag = firstPct >= 9 ? " 고공실" : firstPct <= 5 ? " 양호" : " 보합";
+              out = fits(`${mDefTail[1]}${defTag}`) ? `${mDefTail[1]}${defTag}` : `${mDefTail[1]} 주의`;
+            }
+            const mOfTail = out.match(/^(.*\d+(?:\.\d+)?%)의\s*(부담|주의|우려|리스크)$/u);
+            if (mOfTail) {
+              out = `${mOfTail[1]} ${mOfTail[2]}`;
+            }
             const mOps = out.match(/^(.*\d+(?:\.\d+)?%)(?:의)?\s*(?:운영|관리|선별|점검|판단)\s*(?:기준|포인트|관점)$/u);
             if (mOps) {
               const ybdHook =
@@ -2721,6 +2730,8 @@ export async function buildMasterEnsemblesBatch(
             } else if (/여의도\s*오피스\s*공실(?:률)?(?:은|이)?[^.\n]*상가[^.\n]*보다\s*낮/.test(next)) {
               next = "여의도 오피스 공실률은 1.19%로 서울 오피스 평균(5.38%)보다 낮습니다.";
             }
+            // 언론사가 주어가 된 금리 문장('이투데이의 12월 17일 국고채 ...')은 출처를 카드에 맡기고 사실 주어로 되돌린다.
+            next = next.replace(/^[가-힣A-Za-z0-9]{2,8}의\s+(?=\d{1,2}월\s*\d{1,2}일\s*(?:국고채|기준금리|회사채))/u, "");
             next = applyKoreanOrphanNbspGuard(next.replace(/공실은(?=\s+[가-힣0-9(])/g, "공실률은"));
             return countNfcCodepoints(next) <= R22_COPY_BUDGET.briefingMaxNfc
               ? next

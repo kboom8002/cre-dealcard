@@ -41,6 +41,8 @@ describe("CREDEAL v10.6 / R2.8: Round 6 프론티어 위원회 지적 폐쇄", (
     expect(coverViolations("당산역 중대형 상가 공실 7.92%의 운영 기준").length).toBeGreaterThan(0);
     expect(coverViolations("청담 중대형 상가 공실 26.40%, 권역 격차").length).toBeGreaterThan(0);
     expect(coverViolations("성수 중대형 상가 공실 4.37%, 서울과 격차").length).toBeGreaterThan(0);
+    expect(coverViolations("잠실·송파 중대형 상가 공실 16.05%, 방어").length).toBeGreaterThan(0);
+    expect(coverViolations("청담 중대형 상가 공실 26.40%의 부담").length).toBeGreaterThan(0);
     expect(coverViolations("여의도 오피스 공실 1.19%, 서울 평균 하회")).toHaveLength(0);
   });
 
