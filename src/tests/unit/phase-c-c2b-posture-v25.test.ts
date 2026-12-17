@@ -21,6 +21,8 @@ import {
   IM_V2_COLD_HOLDOUT_SEEDS,
 } from '@/lib/qa/im-v2-cold-holdout-seeds';
 import { lintImV2Case } from '@/lib/qa/im-coevolution-l0-linter';
+import { withLayoutProfile } from '@/domain/building/mobile-im/pptx/basic-im-layout-profile';
+import { V25_CASE_EXPECTATIONS } from '../fixtures/im-v25-case-expectations';
 import {
   buildRenderInput,
   hasSnapshot,
@@ -204,115 +206,70 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
     expect(html).toContain('운영 실적 미제출');
   });
 
-  it('C2b E2E: IM-LIVE-02..07 rendered under layoutProfile=v2.5 pass L0 P0=0 with zero generic HTML fallbacks', async () => {
-    const prevOffline = process.env.OFFLINE_RENDER;
-    process.env.OFFLINE_RENDER = '1';
+  describe('C2b E2E: IM-LIVE-02..07 (layoutProfile=v2.5) — 케이스별 기대값 · L0 P0=0 · HTML 폴백 0', () => {
     const renderer = new MobileImPptxRenderer();
-    const targetCaseIds = ['IM-LIVE-02', 'IM-LIVE-03', 'IM-LIVE-04', 'IM-LIVE-05', 'IM-LIVE-06', 'IM-LIVE-07'];
 
-    try {
-      for (const cid of targetCaseIds) {
-        const seed = IM_V2_COLD_HOLDOUT_SEEDS.find((s) => s.caseId === cid);
-        expect(seed).toBeDefined();
-        setOfflineEnrichment(seed!.offlineEnrichment ?? null);
-        const input = buildSyntheticMobileImInput(seed!, { layoutProfile: 'v2.5' });
-        input.doc = {
-          ...input.doc,
-          body: {
-            ...input.doc.body,
-            broker_extras: {
-              ...(input.doc.body?.broker_extras ?? {}),
-              layout_profile: 'v2.5',
-            },
-          },
-        };
-        const pptxOut = await renderer.render(input);
-        const deck = await renderer.prepareDeck(input);
-        await resolveDeckVisualAssetsForPdf(deck);
-        const htmlText = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
+    /** 누락/출현 목록을 한 번에 보여 주기 위해 개별 expect 대신 목록 비교를 사용한다 */
+    const missing = (haystack: string, needles: readonly string[]) => needles.filter((n) => !haystack.includes(n));
+    const present = (haystack: string, needles: readonly string[]) => needles.filter((n) => haystack.includes(n));
 
-        if (cid === 'IM-LIVE-02') {
-          expect(htmlText).toContain('지상 업무공간');
-          expect(htmlText).toContain('전 층 매도인 자가사용 중');
-          expect(htmlText).not.toContain('또는 임차 점유 중');
-        } else if (cid === 'IM-LIVE-03') {
-          expect(htmlText).toContain('가중평균 적용 검토');
-          expect(htmlText).toContain('지상(용적률 산입)');
-          expect(htmlText).toContain('지하 등 미산입');
-          expect(htmlText).toContain('약 780평');
-          expect(htmlText).not.toContain('최소 구획 기준면적 초과');
-          expect(htmlText).not.toContain('도로지분 포함 매매가 기준');
-        } else if (cid === 'IM-LIVE-04') {
-          expect(htmlText).toContain('추정 영업총이익');
-          expect(htmlText).toContain('7.95억 원');
-          expect(htmlText).toContain('시설·계약 현황');
-          expect(htmlText).toContain('가동률 82.0%, ADR 135,000원, RevPAR 110,700원');
-          expect(htmlText).toContain('공중위생관리법 제3조의2');
-          expect(htmlText).not.toContain('이며, 위탁운영계약은 잔여 3년이며,');
-          expect(htmlText).not.toContain('자산 규모 — 대지 118.0평');
-          expect(htmlText).not.toContain('협의 해지 조건 실사 확인) 조건');
-        } else if (cid === 'IM-LIVE-05') {
-          expect(htmlText).toContain('인근 거래 사례 (중개인 제공 · 미검증)');
-          expect(htmlText).toContain('1억 6,329만/평');
-          expect(htmlText).toContain('공실 임대 전환');
-          expect(htmlText).toContain('815㎡');
-          expect(htmlText).toContain('33.4%');
-          expect(htmlText).toContain('402.7%');
-          expect(htmlText).toContain('미검증 거래 3건 대비');
-          expect(htmlText).toContain('가치개선 여지');
-          expect(htmlText).toContain('계약 8개 호실 · 공실 2구간');
-          expect(htmlText).not.toContain('1,015㎡');
-          expect(htmlText).not.toContain('38.4%');
-          expect(htmlText).not.toContain('호실 기준 20.0%');
-          expect(htmlText).not.toContain('연식 확인');
-        } else if (cid === 'IM-LIVE-06') {
-          expect(htmlText).toContain('공실 현황 및 활용 검토');
-          expect(htmlText).toContain('공실 유지관리 내역');
-          expect(htmlText).toContain('출처: 가상 토지정보 예시');
-          expect(htmlText).not.toContain('출처: 토지이음(eum.go.kr) · V-World 공적장부');
-          expect(htmlText).not.toContain('호실 기준 100.0%');
-          expect(htmlText).not.toContain('생성하지 않습니다');
-          const pptxZip = await JSZip.loadAsync(pptxOut.buffer);
-          const pptxXmls = await Promise.all(
-            Object.keys(pptxZip.files)
-              .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
-              .map((f) => pptxZip.file(f)!.async('string')),
-          );
-          const pptxJoinedXml = pptxXmls.join('\n');
-          expect(pptxJoinedXml).toContain('출처: 가상 토지정보 예시');
-          expect(pptxJoinedXml).not.toContain('호실 기준 100.0%');
-        } else if (cid === 'IM-LIVE-07') {
-          expect(htmlText).toContain('NDA 체결 후 제공합니다(합계는 본 장에서 공개)');
-          expect(htmlText).toContain('3호선 역 도보 5분 이내 접근성과');
-          expect(htmlText).not.toContain('3호선 역세권 도보 5분 이내 접근성과');
-          expect(htmlText).not.toContain(') (중개인 제공 항목 제외)');
-          expect(htmlText).not.toContain('56.4%');
-          expect(htmlText).not.toContain('근린생활시설 56.4%');
-          expect(htmlText).not.toContain('102.9평');
-          expect(htmlText).not.toContain('276.2평');
+    it.each(Object.keys(V25_CASE_EXPECTATIONS))(
+      '%s',
+      async (cid) => {
+        const exp = V25_CASE_EXPECTATIONS[cid];
+        const prevOffline = process.env.OFFLINE_RENDER;
+        process.env.OFFLINE_RENDER = '1';
+        try {
+          const seed = IM_V2_COLD_HOLDOUT_SEEDS.find((x) => x.caseId === cid);
+          expect(seed).toBeDefined();
+          setOfflineEnrichment(seed!.offlineEnrichment ?? null);
+          const input = buildSyntheticMobileImInput(seed!, { layoutProfile: 'v2.5' });
+          input.doc = { ...input.doc, body: withLayoutProfile(input.doc.body ?? {}, 'v2.5') };
+          const pptxOut = await renderer.render(input);
+          const deck = await renderer.prepareDeck(input);
+          await resolveDeckVisualAssetsForPdf(deck);
+          const htmlText = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
+
+          expect(missing(htmlText, exp.facts), `${cid} 사실(수치) 누락`).toEqual([]);
+          expect(missing(htmlText, exp.copy), `${cid} 카피 누락 (의도된 카피 변경이면 fixtures/im-v25-case-expectations.ts 갱신)`).toEqual([]);
+          expect(present(htmlText, exp.forbidden), `${cid} 금지 문자열(회귀) 출현`).toEqual([]);
+
+          if (exp.pptx) {
+            const zip = await JSZip.loadAsync(pptxOut.buffer);
+            const xmls = await Promise.all(
+              Object.keys(zip.files)
+                .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
+                .map((f) => zip.file(f)!.async('string')),
+            );
+            const pptxXml = xmls.join('\n');
+            expect(missing(pptxXml, exp.pptx.contains ?? []), `${cid} PPTX 누락`).toEqual([]);
+            expect(present(pptxXml, exp.pptx.forbidden ?? []), `${cid} PPTX 금지 문자열 출현`).toEqual([]);
+          }
+
+          expect(htmlText).not.toMatch(/class="(?:gen-blocks|gen-prose)"/);
+          const l0 = await lintImV2Case({
+            caseId: seed!.caseId,
+            variantKey: `${seed!.caseId}__v25`,
+            posture: seed!.posture,
+            editorialEdition: seed!.editorialEdition,
+            pptxBuffer: pptxOut.buffer,
+            htmlText,
+            expectedFacts: seed!.expectedFacts,
+            blindRawBuildingName: seed!.blindRawBuildingName,
+          });
+          expect(
+            l0.p0Count,
+            `${cid} v2.5 L0 P0 findings: ${l0.findings.filter((f) => f.severity === 'P0').map((f) => f.message).join(' | ')}`,
+          ).toBe(0);
+        } finally {
+          setOfflineEnrichment(null);
+          if (prevOffline === undefined) delete process.env.OFFLINE_RENDER;
+          else process.env.OFFLINE_RENDER = prevOffline;
         }
-        expect(htmlText).not.toMatch(/class="(?:gen-blocks|gen-prose)"/);
-        const l0 = await lintImV2Case({
-          caseId: seed!.caseId,
-          variantKey: `${seed!.caseId}__v25`,
-          posture: seed!.posture,
-          editorialEdition: seed!.editorialEdition,
-          pptxBuffer: pptxOut.buffer,
-          htmlText,
-          expectedFacts: seed!.expectedFacts,
-          blindRawBuildingName: seed!.blindRawBuildingName,
-        });
-        expect(
-          l0.p0Count,
-          `${cid} v2.5 L0 P0 findings: ${l0.findings.filter((f) => f.severity === 'P0').map((f) => f.message).join(' | ')}`,
-        ).toBe(0);
-      }
-    } finally {
-      setOfflineEnrichment(null);
-      if (prevOffline === undefined) delete process.env.OFFLINE_RENDER;
-      else process.env.OFFLINE_RENDER = prevOffline;
-    }
-  }, 120_000);
+      },
+      60_000,
+    );
+  });
 
   it('C2b v2.5 Golden Snapshots: non-income 4 core snapshots preserve asking price and render v2.5 archetypes without HTML fallback', async () => {
     const names = ['owner-seocho-r3', 'development-jamwon-r3', 'trading-sinsa-r3', 'operating-hotel-r2'];
