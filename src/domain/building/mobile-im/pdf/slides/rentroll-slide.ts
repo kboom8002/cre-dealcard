@@ -11,6 +11,12 @@ import {
 } from '../../viewmodel';
 import type { IncomeRentrollPanelVm } from '../../viewmodel/posture-v25/income-rentroll-panel-vm';
 import { esc, renderSlideChrome } from './vector-shared';
+import {
+  buildOccupancyCaption,
+  filterRentrollFactsNote,
+  selectLeasableRentRollRows,
+  selectVacantRentRollRows,
+} from '../../viewmodel/rentroll-caption-vm';
 
 export function isNonLeasableRentRollRowHtml(row: unknown[]): boolean {
   const joined = row.slice(0, 3).map((x) => String(x || '')).join(' ');
@@ -165,32 +171,13 @@ export function renderRentRollSlide(
       : rawCommonNoteHtml;
   let topLeftNote = effectiveCommonNoteHtml ? `비고(공통): ${effectiveCommonNoteHtml}` : '';
   if (!topLeftNote && !isExpected && summarySourceRows.length > 0) {
-    const leasableRows = leasedSumRows.filter(
-      (r) => !/자가사용|비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
-    );
-    const vacantRows = leasableRows.filter((r) =>
-      r.slice(0, 3).some((c) => String(c || '').includes('공실')),
-    );
-    if (leasableRows.length > 0 && vacantRows.length > 0) {
-      const unitVacPct = Math.round((vacantRows.length / leasableRows.length) * 1000) / 10;
-      const totalA = leaseColOrig >= 0 ? leasableRows.reduce((s, r) => s + parseNum(r?.[leaseColOrig]), 0) : 0;
-      const vacA = leaseColOrig >= 0 ? vacantRows.reduce((s, r) => s + parseNum(r?.[leaseColOrig]), 0) : 0;
-      const areaVacPct = totalA > 0 ? Math.round((vacA / totalA) * 1000) / 10 : null;
-      const hasGroupedVacant = vacantRows.some((r) => /\d+\s*~\s*\d+\s*층/.test(String(r?.[0] ?? '')));
-      if (Boolean(data.isV25) && hasGroupedVacant) {
-        if (vacantRows.length === leasableRows.length && totalA > 0) {
-          topLeftNote = `임대 현황: 전 층 공실 · 표상 연면적 ${Math.round(totalA).toLocaleString('ko-KR')}㎡ (임대단위 구획 실사 확인)`;
-        } else if (areaVacPct !== null && totalA > 0) {
-          topLeftNote = `임대 현황: 공실률(면적 기준) ${areaVacPct.toFixed(1)}% · 공실 ${Math.round(vacA).toLocaleString('ko-KR')}㎡ / 임대가능 ${Math.round(totalA).toLocaleString('ko-KR')}㎡ (계약 ${leasableRows.length - vacantRows.length}개 호실)`;
-        }
-      }
-      if (!topLeftNote) {
-        topLeftNote =
-          areaVacPct !== null && Math.abs(areaVacPct - unitVacPct) >= 0.5
-            ? `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (면적 기준 ${areaVacPct.toFixed(1)}% · 호실 기준 ${unitVacPct.toFixed(1)}%)`
-            : `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (호실 기준 ${unitVacPct.toFixed(1)}%)`;
-      }
-    }
+    const leasableRows = selectLeasableRentRollRows(leasedSumRows);
+    topLeftNote = buildOccupancyCaption({
+      leasableRows,
+      vacantRows: selectVacantRentRollRows(leasableRows),
+      leaseAreaColIdx: leaseColOrig,
+      isV25: Boolean(data.isV25),
+    });
   }
 
   const areaUnitLabel = data.areaInputUnit === 'sqm' ? '㎡' : '평';
@@ -248,10 +235,7 @@ export function renderRentRollSlide(
     return '';
   })();
   const rawFactsNote = String(data.rentrollFactsNote || '').trim();
-  const filteredFactsNote =
-    v25Panel && v25Panel.mode === 'numeric' && v25Panel.bars.length > 0 && /^만기\s*분포\s*:/.test(rawFactsNote)
-      ? ''
-      : rawFactsNote;
+  const filteredFactsNote = filterRentrollFactsNote(rawFactsNote, v25Panel);
   const mergedFactsNote = [filteredFactsNote, nonLeasableBreakdown]
     .filter(Boolean)
     .join(' · ');
