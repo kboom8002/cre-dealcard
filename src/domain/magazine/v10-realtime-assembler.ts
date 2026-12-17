@@ -37,6 +37,14 @@ interface VoiceEndingOption {
   phrase: string;
 }
 
+const POSITIVE_CALM_ADVISOR_BANK: readonly VoiceEndingOption[] = [
+  { endingId: "E1", phrase: "적극 비교해 보시길 권합니다." },
+  { endingId: "E2", phrase: "선제적으로 검토해 보실 때입니다." },
+  { endingId: "E8", phrase: "미리 조율해 두시면 유리합니다." },
+  { endingId: "E5", phrase: "함께 살펴보시면 좋겠습니다." },
+  { endingId: "E4", phrase: "먼저 챙겨 두셔야 합니다." },
+];
+
 const VOICE_ENDING_BANK: Readonly<Record<V10VoicePreset, readonly VoiceEndingOption[]>> = {
   calm_advisor: [
     { endingId: "E4", phrase: "차분히 확인해 두셔야 합니다." },
@@ -80,12 +88,27 @@ export function applyVoicePresetDeterministically(
   voicePreset: V10VoicePreset,
   slotIndex: number,
   usedEndingIds: Set<string>,
+  stance?: "positive" | "neutral" | "negative",
 ): string {
   const clean = String(rawActionLine ?? "").replace(/\s+/g, " ").trim();
   if (!clean) return "";
 
   const currentEndingId = detectEndingIdFromText(clean);
-  const bank = VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor;
+  if (
+    stance === "positive" &&
+    voicePreset === "calm_advisor" &&
+    currentEndingId !== "UNRECOGNIZED" &&
+    !usedEndingIds.has(currentEndingId) &&
+    !/편이\s*안전합니다|피하셔야\s*합니다|차분히\s*확인해\s*두셔야/.test(clean)
+  ) {
+    usedEndingIds.add(currentEndingId);
+    return /[다요죠][.!?]$/.test(clean) ? clean : `${clean.replace(/[.!?]+$/, "")}.`;
+  }
+
+  const bank =
+    stance === "positive" && voicePreset === "calm_advisor"
+      ? POSITIVE_CALM_ADVISOR_BANK
+      : (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor);
   let picked = bank[slotIndex % bank.length];
   if (usedEndingIds.has(picked.endingId)) {
     const unused = bank.find((b) => !usedEndingIds.has(b.endingId));
@@ -300,6 +323,7 @@ export function assembleBrokerEditionFromEnsemble(
       voicePreset,
       idx,
       usedEndingIds,
+      ensemble.toneStance,
     );
     const compactedAction = input.isXlarge
       ? compactActionForXlarge(atom.factLine, rawStyledAction)
@@ -367,6 +391,7 @@ export function assembleBrokerEditionFromEnsemble(
         voicePreset,
         idx,
         usedEndingIds,
+        ensemble.toneStance,
       );
       const styledAction = input.isXlarge
         ? compactActionForXlarge(factLine, rawStyledAction)
@@ -420,6 +445,7 @@ export function assembleBrokerEditionFromEnsemble(
         voicePreset,
         idx,
         usedEndingIds,
+        ensemble.toneStance,
       );
       const styledAction = input.isXlarge
         ? compactActionForXlarge(factLine, rawStyledAction)
