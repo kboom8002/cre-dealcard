@@ -47,7 +47,7 @@ export function EditorSectionCard({
             {meta && <span className={WORKBENCH_V4.fieldHint}>{meta}</span>}
           </div>
           {headerAction && (
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               {headerAction}
             </div>
           )}
@@ -101,7 +101,7 @@ export function FieldGroupWell({
             {meta && <span className={WORKBENCH_V4.fieldHint}>{meta}</span>}
           </div>
           {headerAction && (
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               {headerAction}
             </div>
           )}

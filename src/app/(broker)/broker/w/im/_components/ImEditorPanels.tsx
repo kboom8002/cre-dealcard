@@ -178,9 +178,19 @@ export interface ImEditorPanelsProps {
   onSetDraggingPhotos: (dragging: boolean) => void;
   isCompressingPhotos: boolean;
   onFilesSelected: (files: File[], forcedCategory?: "exterior" | "interior") => void;
-  onUpdatePhotoMeta?: (idx: number, patch: { caption?: string; category?: "exterior" | "interior" }) => void;
+  onUpdatePhotoMeta?: (
+    idx: number,
+    patch: { caption?: string; category?: "exterior" | "interior" | "general" }
+  ) => void;
   onReorderPhoto?: (fromIdx: number, toIdx: number) => void;
   onRemovePhotoAtIndex: (entry: ImPhotoEntry, idx: number) => void;
+  onRetryPhotoAtIndex?: (entry: ImPhotoEntry, idx: number) => void;
+  onExcludePhotoAtIndex?: (entry: ImPhotoEntry, idx: number) => void;
+  photoDuplicateNotice?: string | null;
+  onDismissPhotoDuplicateNotice?: () => void;
+  lastDeletedPhotoUndo?: { entry: ImPhotoEntry; index: number } | null;
+  onUndoDeletePhoto?: () => void;
+  onDismissUndoDeletePhoto?: () => void;
   isGenerating: boolean;
   isShareLinkCopied?: boolean;
   generateButtonLabel: string;
@@ -325,6 +335,13 @@ export function ImEditorPanels({
   onUpdatePhotoMeta,
   onReorderPhoto,
   onRemovePhotoAtIndex,
+  onRetryPhotoAtIndex,
+  onExcludePhotoAtIndex,
+  photoDuplicateNotice = null,
+  onDismissPhotoDuplicateNotice,
+  lastDeletedPhotoUndo = null,
+  onUndoDeletePhoto,
+  onDismissUndoDeletePhoto,
   isGenerating,
   isShareLinkCopied = false,
   generateButtonLabel,
@@ -455,6 +472,56 @@ export function ImEditorPanels({
   const [dragPhotoIdx, setDragPhotoIdx] = useState<number | null>(null);
   const [expandedPhotoKey, setExpandedPhotoKey] = useState<string | null>(null);
   const [brokenThumbMap, setBrokenThumbMap] = useState<Record<string, boolean>>({});
+  const photoListContainerRef = useRef<HTMLDivElement | null>(null);
+  const pendingPhotoFocusRef = useRef<{
+    cardKey: string;
+    action: "up" | "down" | "hero";
+    fallbackIdx: number;
+  } | null>(null);
+  const photoOrderSignature = useMemo(
+    () => photoEntries.map((p, i) => p.id || `${p.name}-${i}`).join("|"),
+    [photoEntries]
+  );
+
+  useEffect(() => {
+    const pending = pendingPhotoFocusRef.current;
+    if (!pending) return;
+    pendingPhotoFocusRef.current = null;
+    const container = photoListContainerRef.current;
+    if (!container) return;
+    const matchedIdx = photoEntries.findIndex(
+      (p, i) => (p.id || `${p.name}-${i}`) === pending.cardKey
+    );
+    const targetIdx = matchedIdx >= 0 ? matchedIdx : pending.fallbackIdx;
+    if (targetIdx < 0 || targetIdx >= photoEntries.length) return;
+    const tryFocus = (selector: string): boolean => {
+      const btn = container.querySelector<HTMLButtonElement>(selector);
+      if (btn && !btn.disabled) {
+        btn.focus();
+        return document.activeElement === btn;
+      }
+      return false;
+    };
+    if (pending.action === "up") {
+      if (
+        !tryFocus(`[data-testid="im-photo-move-up-${targetIdx}"]`) &&
+        !tryFocus(`[data-testid="im-photo-move-down-${targetIdx}"]`)
+      ) {
+        tryFocus(`[data-testid="im-photo-edit-toggle-${targetIdx}"]`);
+      }
+    } else if (pending.action === "down") {
+      if (
+        !tryFocus(`[data-testid="im-photo-move-down-${targetIdx}"]`) &&
+        !tryFocus(`[data-testid="im-photo-move-up-${targetIdx}"]`)
+      ) {
+        tryFocus(`[data-testid="im-photo-edit-toggle-${targetIdx}"]`);
+      }
+    } else {
+      if (!tryFocus(`[data-testid="im-photo-move-down-${targetIdx}"]`)) {
+        tryFocus(`[data-testid="im-photo-edit-toggle-${targetIdx}"]`);
+      }
+    }
+  }, [photoOrderSignature, photoEntries]);
   const [isExpectedImportOpen, setIsExpectedImportOpen] = useState<boolean>(false);
   const [isLocationSignalOpen, setIsLocationSignalOpen] = useState<boolean>(
     () => Object.keys(locationGrades || {}).length > 0
@@ -3403,14 +3470,14 @@ export function ImEditorPanels({
       {/* ── TAB 4 PANEL: ④ 사진·지적도·발행 ── */}
       <div
         data-testid="im-tab-panel-media-publish"
-        className={activeEditorTab === "media_publish" ? "space-y-4 block" : "hidden"}
+        className={activeEditorTab === "media_publish" ? "space-y-4 block pb-8 md:pb-0" : "hidden"}
       >
         <EditorSectionCard
           title="건물 사진 첨부 · 발행"
           headerAction={activeEditorTab === "media_publish" ? selectedItemActionsNode : undefined}
-          bodyClassName="p-4 space-y-4"
+          bodyClassName="p-3 sm:p-4 space-y-3"
         >
-          {/* ONE crisp cool-slate dropzone box */}
+          {/* ONE crisp cool-slate dropzone box with unobstructed primary + 사진 추가 */}
           <div
             data-testid="im-photo-dropzone"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-photos")}
@@ -3471,14 +3538,14 @@ export function ImEditorPanels({
               }
             }}
             data-compressing={isCompressingPhotos ? "true" : "false"}
-            className={`p-4 rounded-lg border border-dashed space-y-3 transition-colors ${
+            className={`p-3 sm:p-4 rounded-lg border border-dashed space-y-2.5 transition-colors ${
               isDraggingPhotos
                 ? "bg-blue-50 border-[#1D4ED8]"
                 : "bg-[#F8FAFC] border-[#94A3B8]"
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="space-y-0.5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
+              <div className="space-y-0.5 min-w-0">
                 <p className="text-sm font-bold text-[#1D1D1F] break-keep">
                   사진을 끌어다 놓거나 붙여넣으세요 (Ctrl+V)
                 </p>
@@ -3504,9 +3571,9 @@ export function ImEditorPanels({
                 type="button"
                 data-testid="im-photo-select-btn"
                 onClick={() => fileInputRef.current?.click()}
-                className={WORKBENCH_V4.tier2Action}
+                className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-lg bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
               >
-                + 건물 사진 선택 (외부·내부 일괄)
+                + 사진 추가
               </button>
             </div>
 
@@ -3519,11 +3586,15 @@ export function ImEditorPanels({
               </div>
             )}
 
-            <div className="pt-2 border-t border-[#CBD5E1]/70 flex flex-wrap items-center justify-between gap-2 text-left">
-              <span className="text-sm font-semibold text-[#515154]">
-                유형 지정 추가:
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
+            <details
+              data-testid="im-photo-category-upload-disclosure"
+              className="pt-1.5 border-t border-[#CBD5E1]/70 text-left"
+            >
+              <summary className="min-h-[44px] flex items-center justify-between cursor-pointer text-sm font-semibold text-[#515154] select-none">
+                <span>유형 지정 추가 (외부·내부 바로 올리기)</span>
+                <span aria-hidden="true">▾</span>
+              </summary>
+              <div className="pt-2 flex flex-wrap items-center gap-2">
                 <div
                   data-testid="im-photo-dropzone-exterior"
                   tabIndex={0}
@@ -3635,8 +3706,56 @@ export function ImEditorPanels({
                   </button>
                 </div>
               </div>
-            </div>
+            </details>
           </div>
+
+          {photoDuplicateNotice && (
+            <div
+              data-testid="im-photo-duplicate-notice"
+              role="status"
+              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-[#1E3A8A] flex items-center justify-between gap-2"
+            >
+              <span>{photoDuplicateNotice}</span>
+              {onDismissPhotoDuplicateNotice && (
+                <button
+                  type="button"
+                  onClick={onDismissPhotoDuplicateNotice}
+                  className="min-h-[44px] px-2 text-sm font-bold text-[#1D4ED8] hover:underline shrink-0 cursor-pointer"
+                >
+                  닫기
+                </button>
+              )}
+            </div>
+          )}
+
+          {lastDeletedPhotoUndo && onUndoDeletePhoto && (
+            <div
+              data-testid="im-photo-undo-delete-banner"
+              role="status"
+              className="rounded-lg border border-slate-300 bg-[#F8FAFC] px-3 py-2 text-sm font-bold text-[#0F172A] flex items-center justify-between gap-2"
+            >
+              <span>사진을 삭제했어요</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="im-photo-undo-delete-btn"
+                  onClick={onUndoDeletePhoto}
+                  className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] text-white text-sm font-bold hover:bg-[#1E40AF] cursor-pointer"
+                >
+                  되돌리기
+                </button>
+                {onDismissUndoDeletePhoto && (
+                  <button
+                    type="button"
+                    onClick={onDismissUndoDeletePhoto}
+                    className="min-h-[44px] px-2 text-sm font-semibold text-[#475569] hover:text-[#0F172A] cursor-pointer"
+                  >
+                    닫기
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Photo gallery moved OUTSIDE the dashed dropzone */}
           {(photoEntries.length > 0 || photoNames.length > 0) && (() => {
@@ -3651,36 +3770,72 @@ export function ImEditorPanels({
                       category: idx === 0 ? "exterior" : "interior",
                     })
                   );
+            const isExteriorEntry = (p: ImPhotoEntry, idx: number) => {
+              const c = String(p.category || "").toLowerCase();
+              return c === "exterior" || c === "surrounding" || (!c && idx === 0);
+            };
+            const isGeneralEntry = (p: ImPhotoEntry) =>
+              String(p.category || "").toLowerCase() === "general";
+
             const firstTwelve = resolvedPhotos.slice(0, 12);
-            const extCount = firstTwelve.filter(
-              (p, i) => p.category === "exterior" || (!p.category && i === 0)
+            const extCount12 = firstTwelve.filter((p, i) => isExteriorEntry(p, i)).length;
+            const nonExtCount12 = firstTwelve.length - extCount12;
+            const pptSlideCount = extCount12 >= 2 && nonExtCount12 >= 2 ? 2 : 1;
+
+            const totalExtCount = resolvedPhotos.filter((p, i) => isExteriorEntry(p, i)).length;
+            const totalGeneralCount = resolvedPhotos.filter((p) => isGeneralEntry(p)).length;
+            const totalIntCount = resolvedPhotos.length - totalExtCount - totalGeneralCount;
+            const mobilePreviewShown = Math.min(4, resolvedPhotos.length);
+            const mobileOverflowCount = Math.max(0, resolvedPhotos.length - 4);
+            const pptxExcludedCount = Math.max(0, resolvedPhotos.length - 12);
+            const failedPhotosCount = resolvedPhotos.filter(
+              (p) => p.syncStatus === "failed_budget" || p.syncStatus === "failed_upload"
             ).length;
-            const intCount = firstTwelve.length - extCount;
-            const pptSlideCount =
-              (extCount >= 2 && intCount >= 2) || firstTwelve.length > 6 ? 2 : 1;
 
             return (
               <FieldGroupWell className="space-y-3">
+                {failedPhotosCount > 0 && (
+                  <div
+                    data-testid="im-photo-sync-warning-banner"
+                    role="alert"
+                    className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-extrabold text-[#991B1B]"
+                  >
+                    원고 저장됨 · 사진 {failedPhotosCount}장 미저장 (재시도 또는 제외 필요)
+                  </div>
+                )}
+
                 <div
                   data-testid="im-photo-slide-allocation-banner"
                   className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[#1D1D1F]"
                 >
                   <span>
-                    사진 {resolvedPhotos.length}장 (외부 {extCount} · 내부 {intCount} · PPT {pptSlideCount}면)
+                    총 {resolvedPhotos.length}장 (외부 {totalExtCount} · 내부 {totalIntCount}
+                    {totalGeneralCount > 0 ? ` · 미분류 ${totalGeneralCount}` : ""} · PPT {pptSlideCount}면)
                   </span>
-                  {resolvedPhotos.length > 12 && (
-                    <span className="text-sm font-semibold text-amber-900">
-                      PPT는 앞쪽 12장 반영
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#475569]">
+                    <span>
+                      {mobileOverflowCount > 0
+                        ? `미리보기 ${mobilePreviewShown}장 · +${mobileOverflowCount}장`
+                        : `미리보기 ${mobilePreviewShown}장`}
                     </span>
-                  )}
+                    <span>·</span>
+                    <span className={pptxExcludedCount > 0 ? "text-amber-900 font-bold" : ""}>
+                      {pptxExcludedCount > 0
+                        ? `PPTX 앞 12장 반영 · 제외 ${pptxExcludedCount}장`
+                        : `PPTX ${resolvedPhotos.length}장 반영`}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div ref={photoListContainerRef} className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {resolvedPhotos.map((entry, idx, arr) => {
                     const name = entry.name;
                     const thumbSrc = resolveRenderablePhotoSrc(entry);
-                    const isExt = entry.category === "exterior" || (!entry.category && idx === 0);
-                    const defaultCap = isExt
+                    const isGeneral = isGeneralEntry(entry);
+                    const isExt = !isGeneral && isExteriorEntry(entry, idx);
+                    const defaultCap = isGeneral
+                      ? "미분류 사진"
+                      : isExt
                       ? idx === 0
                         ? "전면 외관(대표)"
                         : `외관 전경 ${idx + 1}`
@@ -3705,6 +3860,19 @@ export function ImEditorPanels({
                     const cardKey = entry.id || `${name}-${idx}`;
                     const isCardExpanded = expandedPhotoKey === cardKey;
                     const datalistId = `im-photo-cap-list-${idx}`;
+                    const isFailed =
+                      entry.syncStatus === "failed_budget" || entry.syncStatus === "failed_upload";
+                    const isUploading = entry.syncStatus === "uploading";
+                    const syncBadgeLabel = isUploading
+                      ? "처리 중"
+                      : isFailed
+                      ? "미저장"
+                      : entry.syncStatus === "inline_only"
+                      ? "임시 포함"
+                      : entry.syncStatus === "saved" || entry.url
+                      ? "저장됨"
+                      : null;
+
                     return (
                       <div
                         key={cardKey}
@@ -3724,13 +3892,15 @@ export function ImEditorPanels({
                         }}
                         onDragEnd={() => setDragPhotoIdx(null)}
                         className={`p-2.5 rounded-md bg-white border space-y-2 transition ${
-                          dragPhotoIdx === idx
+                          isFailed
+                            ? "border-rose-300 bg-rose-50/30"
+                            : dragPhotoIdx === idx
                             ? "border-[#1D4ED8] ring-2 ring-[#1D4ED8]/20 opacity-75"
                             : "border-[#CBD5E1]"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2.5 min-w-0 flex-1">
                             {thumbSrc && !brokenThumbMap[`${cardKey}::${thumbSrc}`] ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
@@ -3765,20 +3935,47 @@ export function ImEditorPanels({
                                 사진
                               </div>
                             )}
-                            <div className="min-w-0 flex-1 space-y-0.5">
-                              <span
-                                className={`inline-block text-sm font-bold px-2 py-0.5 rounded whitespace-nowrap ${
-                                  isExt
-                                    ? "bg-blue-50 text-[#1D4ED8]"
-                                    : "bg-[#F1F5F9] text-[#334155]"
-                                }`}
-                              >
-                                {isExt ? "외부·전경" : "내부·층별"}
-                              </span>
-                              <div className="text-sm font-bold text-[#1D1D1F] truncate">
-                                {entry.caption?.trim() || defaultCap}
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1">
+                                {idx === 0 && (
+                                  <span
+                                    data-testid="im-photo-cover-badge"
+                                    className="inline-block text-sm font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 whitespace-nowrap"
+                                  >
+                                    01 · 표지로 사용 중
+                                  </span>
+                                )}
+                                <span
+                                  data-testid={`im-photo-category-badge-${idx}`}
+                                  className={`inline-block text-sm font-bold px-2 py-0.5 rounded whitespace-nowrap ${
+                                    isGeneral
+                                      ? "bg-amber-50 text-[#92400E] border border-amber-200"
+                                      : isExt
+                                      ? "bg-blue-50 text-[#1D4ED8]"
+                                      : "bg-[#F1F5F9] text-[#334155]"
+                                  }`}
+                                >
+                                  {isGeneral ? "미분류" : isExt ? "외부·전경" : "내부·층별"}
+                                </span>
+                                {syncBadgeLabel && (
+                                  <span
+                                    data-testid={`im-photo-sync-badge-${idx}`}
+                                    className={`inline-block text-sm font-bold px-2 py-0.5 rounded whitespace-nowrap ${
+                                      isFailed
+                                        ? "bg-rose-100 text-[#991B1B]"
+                                        : isUploading
+                                        ? "bg-slate-100 text-[#475569]"
+                                        : "bg-emerald-50 text-[#047857]"
+                                    }`}
+                                  >
+                                    {syncBadgeLabel}
+                                  </span>
+                                )}
                               </div>
-                              <div className="sr-only">{name}</div>
+                              <div className="text-sm font-bold text-[#1D1D1F] truncate">
+                                {entry.caption?.trim() || "고객용 캡션 미입력"}
+                              </div>
+                              <div className="sr-only">파일명(비공개): {name}</div>
                             </div>
                           </div>
                           <button
@@ -3794,67 +3991,140 @@ export function ImEditorPanels({
                           </button>
                         </div>
 
-                        {isCardExpanded && (
-                          <div className="pt-2 border-t border-[#E2E8F0] space-y-2">
-                            <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <div className="flex flex-wrap items-center gap-1">
-                                {onUpdatePhotoMeta && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      onUpdatePhotoMeta(idx, {
-                                        category: isExt ? "interior" : "exterior",
-                                      })
-                                    }
-                                    className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer"
-                                  >
-                                    {isExt ? "내부로 변경" : "외부로 변경"}
-                                  </button>
-                                )}
-                                {onReorderPhoto && (
-                                  <>
-                                    {idx > 0 && (
-                                      <button
-                                        type="button"
-                                        data-testid={`im-photo-make-hero-${idx}`}
-                                        onClick={() => {
-                                          onReorderPhoto(idx, 0);
-                                        }}
-                                        className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
-                                      >
-                                        ★ 1번 대표로
-                                      </button>
-                                    )}
-                                    <button
-                                      type="button"
-                                      disabled={idx === 0}
-                                      onClick={() => onReorderPhoto(idx, idx - 1)}
-                                      title="앞으로 이동"
-                                      className="min-h-[44px] min-w-[44px] px-2 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer"
-                                    >
-                                      ←
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={idx >= arr.length - 1}
-                                      onClick={() => onReorderPhoto(idx, idx + 1)}
-                                      title="뒤로 이동"
-                                      className="min-h-[44px] min-w-[44px] px-2 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer"
-                                    >
-                                      →
-                                    </button>
-                                  </>
-                                )}
-                              </div>
+                        {isFailed && (
+                          <div className="rounded-md border border-rose-200 bg-white px-2.5 py-2 space-y-1.5">
+                            <p className="text-sm font-semibold text-[#991B1B] break-keep">
+                              {entry.syncError || "사진을 저장하지 못했습니다."}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {onRetryPhotoAtIndex && (
+                                <button
+                                  type="button"
+                                  data-testid={`im-photo-retry-${idx}`}
+                                  onClick={() => onRetryPhotoAtIndex(entry, idx)}
+                                  className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] text-white text-sm font-bold hover:bg-[#1E40AF] cursor-pointer"
+                                >
+                                  재시도
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={() => onRemovePhotoAtIndex(entry, idx)}
-                                className="min-h-[44px] px-3 text-sm text-[#991B1B] font-bold hover:bg-rose-50 rounded-md cursor-pointer shrink-0"
-                                aria-label={`${entry.caption?.trim() || defaultCap} 삭제`}
+                                data-testid={`im-photo-exclude-${idx}`}
+                                onClick={() =>
+                                  onExcludePhotoAtIndex
+                                    ? onExcludePhotoAtIndex(entry, idx)
+                                    : onRemovePhotoAtIndex(entry, idx)
+                                }
+                                className="min-h-[44px] px-3 rounded-md border border-rose-300 bg-white text-[#991B1B] text-sm font-bold hover:bg-rose-50 cursor-pointer"
                               >
-                                삭제
+                                목록에서 제외
                               </button>
                             </div>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
+                          <div className="flex flex-wrap items-center gap-1">
+                            {onReorderPhoto && (
+                              <>
+                                {idx > 0 && (
+                                  <button
+                                    type="button"
+                                    data-testid={`im-photo-make-hero-${idx}`}
+                                    onClick={() => {
+                                      pendingPhotoFocusRef.current = {
+                                        cardKey,
+                                        action: "hero",
+                                        fallbackIdx: 0,
+                                      };
+                                      onReorderPhoto(idx, 0);
+                                    }}
+                                    className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
+                                  >
+                                    ★ 표지로 지정
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  data-testid={`im-photo-move-up-${idx}`}
+                                  disabled={idx === 0}
+                                  onClick={() => {
+                                    pendingPhotoFocusRef.current = {
+                                      cardKey,
+                                      action: "up",
+                                      fallbackIdx: Math.max(0, idx - 1),
+                                    };
+                                    onReorderPhoto(idx, idx - 1);
+                                  }}
+                                  aria-label={`${idx + 1}번 사진 위로 이동`}
+                                  className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                                >
+                                  위로
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`im-photo-move-down-${idx}`}
+                                  disabled={idx >= arr.length - 1}
+                                  onClick={() => {
+                                    pendingPhotoFocusRef.current = {
+                                      cardKey,
+                                      action: "down",
+                                      fallbackIdx: Math.min(arr.length - 1, idx + 1),
+                                    };
+                                    onReorderPhoto(idx, idx + 1);
+                                  }}
+                                  aria-label={`${idx + 1}번 사진 아래로 이동`}
+                                  className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                                >
+                                  아래로
+                                </button>
+                              </>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onRemovePhotoAtIndex(entry, idx)}
+                            className="min-h-[44px] px-3 text-sm text-[#991B1B] font-bold hover:bg-rose-50 rounded-md cursor-pointer shrink-0"
+                            aria-label={`${entry.caption?.trim() || defaultCap} 삭제`}
+                          >
+                            삭제
+                          </button>
+                        </div>
+
+                        {isCardExpanded && (
+                          <div className="pt-2 border-t border-[#E2E8F0] space-y-2">
+                            {onUpdatePhotoMeta && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  data-testid={`im-photo-set-ext-${idx}`}
+                                  onClick={() =>
+                                    onUpdatePhotoMeta(idx, { category: "exterior" })
+                                  }
+                                  className={`min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border cursor-pointer ${
+                                    isExt
+                                      ? "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
+                                      : "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
+                                  }`}
+                                >
+                                  외부·전경
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`im-photo-set-int-${idx}`}
+                                  onClick={() =>
+                                    onUpdatePhotoMeta(idx, { category: "interior" })
+                                  }
+                                  className={`min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border cursor-pointer ${
+                                    !isExt && !isGeneral
+                                      ? "bg-slate-100 border-[#334155] text-[#0F172A]"
+                                      : "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
+                                  }`}
+                                >
+                                  내부·층별
+                                </button>
+                              </div>
+                            )}
                             <input
                               type="text"
                               list={datalistId}

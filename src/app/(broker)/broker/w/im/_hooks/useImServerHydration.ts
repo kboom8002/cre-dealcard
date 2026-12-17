@@ -159,6 +159,11 @@ export function useImServerHydration({
   onLoadErrorRef.current = onLoadError;
   const onLoadSuccessRef = useRef(onLoadSuccess);
   onLoadSuccessRef.current = onLoadSuccess;
+  const applyItemToFormStateRef = useRef(applyItemToFormState);
+  applyItemToFormStateRef.current = applyItemToFormState;
+  const persistImItemsRef = useRef(persistImItems);
+  persistImItemsRef.current = persistImItems;
+  const hydratedProfileForUserRef = useRef<string | null>(null);
   const profileUidPromiseRef = useRef<Promise<string | null> | null>(null);
   const summaryHydratedRef = useRef(false);
   useEffect(() => {
@@ -176,6 +181,7 @@ export function useImServerHydration({
           purgeWorkspaceClientStorage();
           currentUserIdRef.current = null;
           hydratedUserIdRef.current = null;
+          hydratedProfileForUserRef.current = null;
           return null;
         }
         return res.ok ? res.json() : null;
@@ -188,6 +194,7 @@ export function useImServerHydration({
         const profileUid = normalizeWorkspaceUserId(
           p.id || p.user_id || p.broker?.user_id || p.broker?.id
         );
+        const profileKey = profileUid || "__anon__";
         if (
           syncGenerationRef &&
           summaryHydratedRef.current &&
@@ -198,6 +205,10 @@ export function useImServerHydration({
         ) {
           return currentUserIdRef.current;
         }
+        if (hydratedProfileForUserRef.current === profileKey) {
+          return profileUid;
+        }
+        hydratedProfileForUserRef.current = profileKey;
         let switchedByProfile = false;
         if (profileUid) {
           const syncRes = syncActiveBrokerSessionStorage(profileUid);
@@ -256,18 +267,34 @@ export function useImServerHydration({
             !rawSourceList.some((it) => it.id === initialFreshStarterItem.id)
               ? [initialFreshStarterItem, ...rawSourceList]
               : rawSourceList;
-          const next = sourceList.map((it) => ({
-            ...it,
-            ...(profileUid ? { ownerUserId: profileUid } : {}),
-            brokerName: cleanBrokerPlaceholder(it.brokerName) || pName,
-            brokerageName: cleanBrokerPlaceholder(it.brokerageName) || pCompany,
-            brokerPhone: cleanBrokerPlaceholder(it.brokerPhone) || pPhone,
-          }));
-          persistImItems(next, activeUid);
+          let anyChanged = switchedByProfile || sourceList !== prev;
+          const next = sourceList.map((it) => {
+            const nextOwner = profileUid || it.ownerUserId;
+            const nextName = cleanBrokerPlaceholder(it.brokerName) || pName;
+            const nextCompany = cleanBrokerPlaceholder(it.brokerageName) || pCompany;
+            const nextPhone = cleanBrokerPlaceholder(it.brokerPhone) || pPhone;
+            if (
+              it.ownerUserId !== nextOwner ||
+              it.brokerName !== nextName ||
+              it.brokerageName !== nextCompany ||
+              it.brokerPhone !== nextPhone
+            ) {
+              anyChanged = true;
+            }
+            return {
+              ...it,
+              ...(nextOwner ? { ownerUserId: nextOwner } : {}),
+              brokerName: nextName,
+              brokerageName: nextCompany,
+              brokerPhone: nextPhone,
+            };
+          });
+          if (!anyChanged) return prev;
+          persistImItemsRef.current(next, activeUid);
           if (switchedByProfile && next[0] && !userInteractedRef.current) {
             selectedIdRef.current = next[0].id;
             setSelectedId(next[0].id);
-            applyItemToFormState(next[0]);
+            applyItemToFormStateRef.current(next[0]);
           }
           return next;
         });
@@ -278,7 +305,7 @@ export function useImServerHydration({
         return null;
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persistImItems, applyItemToFormState]);
+  }, []);
 
   useEffect(() => {
     if (initialHydrationDoneRef.current) return;
@@ -939,5 +966,5 @@ export function useImServerHydration({
         }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildingIdParam, applyItemToFormState, persistImItems]);
+  }, [buildingIdParam]);
 }

@@ -896,31 +896,44 @@ export function ImPreviewPane({
                   : "외관 사진 및 지적도 자동 배치"}
               </p>
               {photoEntries.length > 0 && (
-                <div className="grid grid-cols-2 gap-1.5 pt-1">
-                  {photoEntries.slice(0, 4).map((pe, idx) => {
-                    const src = resolveRenderablePhotoSrc(pe);
-                    if (!src) return null;
-                    return (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        key={`${pe.name}-${idx}`}
-                        src={src}
-                        alt={pe.name}
-                        onError={(e) => {
-                          const fallback = resolveKnownTestAssetUrl(pe.name);
-                          if (
-                            fallback &&
-                            e.currentTarget.src !== window.location.origin + fallback
-                          ) {
-                            e.currentTarget.src = fallback;
-                          } else {
-                            e.currentTarget.style.display = "none";
-                          }
-                        }}
-                        className="w-full h-20 object-cover rounded-lg border border-slate-200"
-                      />
-                    );
-                  })}
+                <div className="space-y-1.5 pt-1">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {photoEntries.slice(0, 4).map((pe, idx) => {
+                      const src = resolveRenderablePhotoSrc(pe);
+                      if (!src) return null;
+                      return (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={`${pe.id || pe.name}-${idx}`}
+                          src={src}
+                          alt={pe.caption?.trim() || "현장 사진"}
+                          onError={(e) => {
+                            const fallback = resolveKnownTestAssetUrl(pe.name);
+                            if (
+                              fallback &&
+                              e.currentTarget.src !== window.location.origin + fallback
+                            ) {
+                              e.currentTarget.src = fallback;
+                            } else {
+                              e.currentTarget.style.display = "none";
+                            }
+                          }}
+                          className="w-full h-20 object-cover rounded-lg border border-slate-200"
+                        />
+                      );
+                    })}
+                  </div>
+                  {photoEntries.length > 4 && (
+                    <div
+                      data-testid="im-mobile-photos-overflow-indicator"
+                      className="text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2"
+                    >
+                      <span>총 {photoEntries.length}장 중 4장 미리보기</span>
+                      <span className="font-bold text-[#1D4ED8] shrink-0">
+                        +{photoEntries.length - 4}장 더보기
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </PreviewEditableUnit>

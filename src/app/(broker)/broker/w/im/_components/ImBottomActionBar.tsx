@@ -62,12 +62,12 @@ export function ImBottomActionBar({
     (previewLifecycle === "published_clean" || previewLifecycle === "published_dirty");
   const showMobileExportDisclosure =
     activeEditorTab === "media_publish" || previewTab === "pptx";
-  const defaultExportOpen = activeEditorTab === "media_publish";
+  const defaultExportOpen = false;
   const [exportOpen, setExportOpen] = React.useState<boolean>(defaultExportOpen);
 
   React.useEffect(() => {
-    setExportOpen(defaultExportOpen);
-  }, [defaultExportOpen]);
+    setExportOpen(false);
+  }, [activeEditorTab]);
 
   if (isBlocked) {
     return null;
@@ -96,7 +96,7 @@ export function ImBottomActionBar({
               : generateButtonLabel
           }
           onClick={onQuickGenerate}
-          className={`w-full min-h-[46px] md:min-h-[56px] px-3 md:px-4 py-2 rounded-md font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+          className={`w-full min-h-[56px] px-3 md:px-4 py-2 rounded-lg font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
             previewLifecycle === "published_clean" && !isGenerating && showPostGenerateCopyBtn
               ? "bg-white text-[#0F172A] border border-[#CBD5E1] hover:bg-[#F8FAFC]"
               : "text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
@@ -116,7 +116,7 @@ export function ImBottomActionBar({
                 ? "수정 내용을 고객 화면에 반영하려면 먼저 위 [변경사항 다시 올리기]를 눌러 주세요"
                 : undefined
             }
-            className={`w-full min-h-[46px] xl:min-h-[44px] px-3 py-2 rounded-md font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
+            className={`w-full min-h-[48px] px-3 py-2 rounded-lg font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
               isShareLinkCopied
                 ? "bg-[#047857] text-white border-[#047857]"
                 : previewLifecycle === "published_clean" && !isGenerating
@@ -168,7 +168,7 @@ export function ImBottomActionBar({
                 data-testid="im-pptx-edition-select"
                 value={selectedEdition}
                 onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
-                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded border border-[#CBD5E1] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
+                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded-md border border-[#CBD5E1] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
               >
                 {EDITORIAL_EDITION_IDS.map((edId) => (
                   <option key={edId} value={edId}>
@@ -197,7 +197,7 @@ export function ImBottomActionBar({
                 previewLifecycle === "pre_generation"
               }
               onClick={onDownloadPptx}
-              className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                 previewLifecycle === "pre_generation" ? "opacity-50" : ""
               }`}
             >
@@ -218,7 +218,7 @@ export function ImBottomActionBar({
                 !onDownloadPdf
               }
               onClick={onDownloadPdf}
-              className={`min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                 previewLifecycle === "pre_generation" ? "opacity-50" : ""
               }`}
             >
@@ -233,7 +233,7 @@ export function ImBottomActionBar({
               disabled={isProvisioningSheet}
               aria-busy={isProvisioningSheet}
               onClick={onOpenStudio}
-              className="min-h-[44px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-md font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
+              className="min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
             >
               <span>
                 {isProvisioningSheet ? "준비 중…" : "발표자료 꾸미기"}

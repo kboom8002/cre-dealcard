@@ -18,7 +18,7 @@
   --border: #e4e4e7;
   --control-border: #64748B;
   --ring: #2563eb;
-  --radius: 0.75rem;
+  --radius: 10px;
   --success: #22c55e;
   --warning: #f59e0b;
 
@@ -32,12 +32,12 @@
   --ws-panel: rgba(255, 255, 255, 0.72);
   --ws-card: rgba(255, 255, 255, 0.84);
   --ws-text: #1D1D1F;
-  --ws-text-2: #3A3A3C;
-  --ws-text-3: #515154;
-  --ws-control-border: rgba(15, 23, 42, 0.14);
+  --ws-text-2: #334155;
+  --ws-text-3: #475569;
+  --ws-control-border: #64748B;
   --ws-divider: rgba(15, 23, 42, 0.075);
-  --ws-focus-ring: #007AFF;
-  --ws-touch-min: 48px;
+  --ws-focus-ring: #1D4ED8;
+  --ws-touch-min: 53px;
   --ws-touch-primary: 56px;
   --ws-caption-min: 14px;
 
@@ -50,11 +50,13 @@
   --grade-b: #2563eb;
   --grade-c: #475569;
 
-  /* Spacing and Borders */
-  --radius-sm: 0.375rem;
-  --radius-md: 0.625rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.5rem;
+  /* Spacing and Borders — Fixed-px role-based radii (never inflate at 21px root) */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
 
   /* Elevation Shadows */
   --shadow-elevation-1: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
@@ -128,6 +130,8 @@
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+  --radius-3xl: var(--radius-3xl);
 
   /* Shadows mapping */
   --shadow-elevation-1: var(--shadow-elevation-1);
@@ -1035,7 +1039,7 @@
 .broker-paper-theme select:not([data-theme-lock="dark"] *):not([data-rr-cell]):not([data-v4-input="true"]) {
   background-color: #FFFFFF;
   color: #0F172A !important;
-  border: 1px solid #94A3B8;
+  border: 1px solid #64748B;
   font-size: max(16px, 1rem);
   font-weight: 600;
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
@@ -1045,12 +1049,12 @@
 .broker-paper-theme textarea:not([data-theme-lock="dark"] *):not([data-v4-input="true"]):hover,
 .broker-paper-theme select:not([data-theme-lock="dark"] *):not([data-rr-cell]):not([data-v4-input="true"]):hover {
   background-color: #FFFFFF;
-  border-color: #64748B;
+  border-color: #334155;
 }
 
 .broker-paper-theme input:not([data-theme-lock="dark"] *)::placeholder,
 .broker-paper-theme textarea:not([data-theme-lock="dark"] *)::placeholder {
-  color: #64748B;
+  color: #475569;
   font-weight: 400;
   opacity: 1;
 }
@@ -1532,7 +1536,7 @@ select {
 
 .ws-editor-unit-pulse {
   animation: ws-unit-pulse 1.5s cubic-bezier(0.16, 1, 0.3, 1) 1;
-  border-radius: 0.875rem;
+  border-radius: 10px;
 }
 
 /* 12. Reduced Motion Accessibility */

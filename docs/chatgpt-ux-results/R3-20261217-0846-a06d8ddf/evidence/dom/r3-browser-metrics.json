@@ -1,0 +1,125 @@
+{
+  "generatedAt": "2026-12-17T00:43:34.584Z",
+  "externalCustomerDispatchesSent": 0,
+  "surfaces": {
+    "home": {
+      "home390": {
+        "overflowPx": 0,
+        "doors": [
+          {
+            "testId": "home-task-magazine",
+            "top": 383,
+            "bottom": 493,
+            "height": 53,
+            "width": 152,
+            "radiusPx": 12
+          },
+          {
+            "testId": "home-task-dealcards",
+            "top": 383,
+            "bottom": 493,
+            "height": 53,
+            "width": 152,
+            "radiusPx": 12
+          },
+          {
+            "testId": "home-task-im",
+            "top": 501,
+            "bottom": 610,
+            "height": 53,
+            "width": 152,
+            "radiusPx": 12
+          },
+          {
+            "testId": "home-task-inbox",
+            "top": 501,
+            "bottom": 610,
+            "height": 53,
+            "width": 152,
+            "radiusPx": 12
+          }
+        ],
+        "lastDoorBottom": 610,
+        "foldRatioPct": 72.3,
+        "quickMemoH": 53,
+        "resumeLinkH": 56,
+        "resumeRadiusPx": 10,
+        "resumeScrollOverflowPx": 0,
+        "contrasts": {
+          "titleOnWhite": 16.83,
+          "resumeBtnTextOnBg": 6.46
+        }
+      },
+      "home360": {
+        "overflowPx": 0,
+        "resumeOverflowPx": 0
+      },
+      "screenshots": [
+        "evidence/visual/r3-home-390-21.png",
+        "evidence/visual/r3-home-360-21.png",
+        "evidence/visual/r3-home-1440-17.png"
+      ]
+    },
+    "rentRoll": {
+      "pcA01_500_A02_580_A05_950_undo_940": "verified",
+      "mobileRrStats": {
+        "overflowPx": 0,
+        "depositRadiusPx": 8,
+        "rentRadiusPx": 8,
+        "depositH": 54,
+        "rentH": 54,
+        "rentTopInCard": 1661
+      },
+      "screenshots": [
+        "evidence/visual/r3-im-rent-580-pc-1440.png",
+        "evidence/visual/r3-im-rent-mobile-390-21.png"
+      ]
+    },
+    "imPhoto": {
+      "photoEntryStats": {
+        "exportOpenByDefault": false,
+        "btnRect": {
+          "left": 49,
+          "top": 436,
+          "width": 292,
+          "height": 60
+        },
+        "fivePointHits": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "overflowPx": 0
+      },
+      "phantomPatchOnTabSwitch": 0,
+      "screenshots": [
+        "evidence/visual/r3-im-photo-390-21.png"
+      ]
+    },
+    "newsletterAndInbox": {
+      "newsStats": {
+        "candidateCount": 27,
+        "firstCardHeightPx": 263,
+        "titleFontPx": 22.3125,
+        "collapseRightPx": 281,
+        "viewportWidth": 390,
+        "overflowPx": 0
+      },
+      "inboxStats": {
+        "anonRowCount": 6,
+        "rawVisibleDomMatches": 6,
+        "firstRowTop": 674,
+        "viewportH": 844,
+        "todoCountText": "⚡ 오늘 할 일0",
+        "overflowPx": 0
+      },
+      "screenshots": [
+        "evidence/visual/r3-news-27-390-21.png",
+        "evidence/visual/r3-inbox-anon-390-21.png"
+      ]
+    }
+  },
+  "blockedOutboundDispatches": 0
+}

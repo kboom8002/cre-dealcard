@@ -19,6 +19,21 @@ export type RentRollStatus =
 
 export type RentAmountInputState = 'missing' | 'entered' | 'invalid';
 
+export type ManwonParseErrorKind =
+  | 'precision_confirmation_needed'
+  | 'unit_confirmation_needed'
+  | 'invalid_format';
+
+export interface ParseManwonCellResult {
+  manwon: number;
+  inputState: RentAmountInputState;
+  isSuspiciousUnitMistake: boolean;
+  errorKind?: ManwonParseErrorKind;
+  exactKrw?: number;
+  suggestedManwon?: number;
+  rawInput?: string;
+}
+
 export interface RentRollRowItem {
   id: string;
   floor: string;
@@ -38,6 +53,14 @@ export interface RentRollRowItem {
   maintenanceManwon: number;
   depositInputState?: RentAmountInputState;
   monthlyRentInputState?: RentAmountInputState;
+  maintenanceInputState?: RentAmountInputState;
+  depositRawInput?: string;
+  monthlyRentRawInput?: string;
+  maintenanceRawInput?: string;
+  depositParseError?: ManwonParseErrorKind;
+  monthlyRentParseError?: ManwonParseErrorKind;
+  maintenanceParseError?: ManwonParseErrorKind;
+  isProvisionalDuplicate?: boolean;
   leaseExpiry: string;
   normalizedExpiry?: string;
   isExpired?: boolean;
@@ -46,41 +69,166 @@ export interface RentRollRowItem {
   note?: string;
 }
 
+const BARE_UNITLESS_CONFIRM_THRESHOLD = 100_000;
+
+function parseKoreanCompoundManwon(compact: string): number | null {
+  if (!/[억천백만]/.test(compact)) return null;
+  const match = compact.match(
+    /^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)천)?(?:(\d+(?:\.\d+)?)백)?(?:(\d+(?:\.\d+)?))?(?:만원|만)?$/,
+  );
+  if (!match) return null;
+  const [, eokStr, cheonStr, baekStr, tailStr] = match;
+  if (!eokStr && !cheonStr && !baekStr && !tailStr) return null;
+  let total = 0;
+  if (eokStr) total += Number(eokStr) * 10000;
+  if (cheonStr) total += Number(cheonStr) * 1000;
+  if (baekStr) total += Number(baekStr) * 100;
+  if (tailStr) total += Number(tailStr);
+  if (!Number.isFinite(total) || total < 0) return null;
+  return Math.round(total * 10) / 10;
+}
+
 export function parseManwonCellInput(
   input: string | number | null | undefined,
-  options?: { rawKrwThreshold?: number },
-): { manwon: number; inputState: RentAmountInputState; isSuspiciousUnitMistake: boolean } {
+): ParseManwonCellResult {
   if (input === null || input === undefined) {
     return { manwon: 0, inputState: 'missing', isSuspiciousUnitMistake: false };
   }
   if (typeof input === 'number') {
     if (!Number.isFinite(input) || input < 0) {
-      return { manwon: 0, inputState: 'invalid', isSuspiciousUnitMistake: false };
+      return {
+        manwon: 0,
+        inputState: 'invalid',
+        isSuspiciousUnitMistake: false,
+        errorKind: 'invalid_format',
+        rawInput: String(input),
+      };
     }
-    const parsed = parseManwonAmount(input, options);
+    if (input === 0) {
+      return { manwon: 0, inputState: 'entered', isSuspiciousUnitMistake: false };
+    }
+    if (input < BARE_UNITLESS_CONFIRM_THRESHOLD) {
+      return {
+        manwon: Math.round(input * 10) / 10,
+        inputState: 'entered',
+        isSuspiciousUnitMistake: false,
+      };
+    }
     return {
-      manwon: parsed.manwon,
-      inputState: 'entered',
-      isSuspiciousUnitMistake: parsed.isSuspiciousUnitMistake,
+      manwon: 0,
+      inputState: 'invalid',
+      isSuspiciousUnitMistake: false,
+      errorKind: 'unit_confirmation_needed',
+      exactKrw: input,
+      suggestedManwon: Math.round((input / 10000) * 10) / 10,
+      rawInput: String(input),
     };
   }
+
   const trimmed = String(input).trim();
   if (!trimmed || trimmed === '-') {
     return { manwon: 0, inputState: 'missing', isSuspiciousUnitMistake: false };
   }
-  const stripped = trimmed.replace(/,/g, '').replace(/만\s*원?$|원$/g, '').trim();
-  if (/^0+(?:\.0+)?$/.test(stripped)) {
-    return { manwon: 0, inputState: 'entered', isSuspiciousUnitMistake: false };
-  }
-  const parsed = parseManwonAmount(trimmed, options);
-  if (parsed.manwon > 0) {
+
+  // Reject negatives, slashes/ranges, and whitespace-separated multiple numbers (e.g. "280/300", "-30", "280 300")
+  if (trimmed.startsWith('-') || /[/~]/.test(trimmed) || /\d\s+\d/.test(trimmed)) {
     return {
-      manwon: parsed.manwon,
-      inputState: 'entered',
-      isSuspiciousUnitMistake: parsed.isSuspiciousUnitMistake,
+      manwon: 0,
+      inputState: 'invalid',
+      isSuspiciousUnitMistake: false,
+      errorKind: 'invalid_format',
+      rawInput: trimmed,
     };
   }
-  return { manwon: 0, inputState: 'invalid', isSuspiciousUnitMistake: false };
+
+  const compact = trimmed.replace(/,/g, '').replace(/\s+/g, '');
+
+  // 1) Explicit trailing "원" without 만/억/천/백 -> exact integer KRW conversion regardless of threshold
+  if (!/[억천백만]/.test(compact)) {
+    const wonMatch = compact.match(/^(\d+(?:\.\d+)?)원$/);
+    if (wonMatch) {
+      const krw = Number(wonMatch[1]);
+      if (!Number.isFinite(krw) || krw < 0) {
+        return {
+          manwon: 0,
+          inputState: 'invalid',
+          isSuspiciousUnitMistake: false,
+          errorKind: 'invalid_format',
+          rawInput: trimmed,
+        };
+      }
+      if (krw === 0) {
+        return { manwon: 0, inputState: 'entered', isSuspiciousUnitMistake: false };
+      }
+      if (Number.isInteger(krw) && krw % 10000 === 0) {
+        return {
+          manwon: krw / 10000,
+          inputState: 'entered',
+          isSuspiciousUnitMistake: false,
+        };
+      }
+      return {
+        manwon: 0,
+        inputState: 'invalid',
+        isSuspiciousUnitMistake: false,
+        errorKind: 'precision_confirmation_needed',
+        exactKrw: krw,
+        suggestedManwon: Math.round(krw / 10000),
+        rawInput: trimmed,
+      };
+    }
+  }
+
+  // 2) Korean compound units (e.g. "1억2천500만원", "500만원", "500만", "1.5억")
+  const compoundVal = parseKoreanCompoundManwon(compact);
+  if (compoundVal !== null) {
+    return {
+      manwon: compoundVal,
+      inputState: 'entered',
+      isSuspiciousUnitMistake: false,
+    };
+  }
+
+  // 3) Bare integer/decimal without unit
+  if (/^\d+(?:\.\d+)?$/.test(compact)) {
+    const numVal = Number(compact);
+    if (!Number.isFinite(numVal) || numVal < 0) {
+      return {
+        manwon: 0,
+        inputState: 'invalid',
+        isSuspiciousUnitMistake: false,
+        errorKind: 'invalid_format',
+        rawInput: trimmed,
+      };
+    }
+    if (numVal === 0) {
+      return { manwon: 0, inputState: 'entered', isSuspiciousUnitMistake: false };
+    }
+    if (numVal < BARE_UNITLESS_CONFIRM_THRESHOLD) {
+      return {
+        manwon: Math.round(numVal * 10) / 10,
+        inputState: 'entered',
+        isSuspiciousUnitMistake: false,
+      };
+    }
+    return {
+      manwon: 0,
+      inputState: 'invalid',
+      isSuspiciousUnitMistake: false,
+      errorKind: 'unit_confirmation_needed',
+      exactKrw: numVal,
+      suggestedManwon: Math.round((numVal / 10000) * 10) / 10,
+      rawInput: trimmed,
+    };
+  }
+
+  return {
+    manwon: 0,
+    inputState: 'invalid',
+    isSuspiciousUnitMistake: false,
+    errorKind: 'invalid_format',
+    rawInput: trimmed,
+  };
 }
 
 export type ParsedTsvRentRollRow = RentRollRowItem;
@@ -111,94 +259,29 @@ export function parseManwonAmount(
   isSuspiciousUnitMistake: boolean;
 } {
   const rawKrwThreshold = options?.rawKrwThreshold ?? 250000;
-  if (input === null || input === undefined || input === '') {
-    return { manwon: 0, isSuspiciousUnitMistake: false };
+  const cell = parseManwonCellInput(input);
+  if (cell.inputState === 'entered') {
+    return { manwon: cell.manwon, isSuspiciousUnitMistake: false };
   }
-
-  if (typeof input === 'number') {
-    if (isNaN(input)) return { manwon: 0, isSuspiciousUnitMistake: false };
-    if (input >= rawKrwThreshold) {
-      // e.g. 50,000,000 or 300,000 entered as raw KRW number
+  if (cell.errorKind === 'unit_confirmation_needed' && cell.exactKrw !== undefined) {
+    if (cell.exactKrw >= rawKrwThreshold) {
       return {
-        manwon: Math.round((input / 10000) * 10) / 10,
+        manwon: Math.round((cell.exactKrw / 10000) * 10) / 10,
         isSuspiciousUnitMistake: true,
       };
     }
-    return { manwon: Math.round(input * 10) / 10, isSuspiciousUnitMistake: false };
-  }
-
-  const str = String(input).trim().replace(/,/g, '');
-  if (!str || str === '-' || str === '0') {
-    return { manwon: 0, isSuspiciousUnitMistake: false };
-  }
-
-  // Check Korean combined units like "1억 5000만", "1억 5000", "5천만", "1.5억", or "5000만"
-  if (/[억천만]/.test(str)) {
-    let total = 0;
-    let matched = false;
-    let rest = str;
-
-    const eokMatch = rest.match(/([\d.]+)\s*억/);
-    if (eokMatch) {
-      const eokVal = parseFloat(eokMatch[1]);
-      if (!isNaN(eokVal)) {
-        total += eokVal * 10000;
-        matched = true;
-      }
-      rest = rest.slice((eokMatch.index ?? 0) + eokMatch[0].length);
-    }
-
-    const cheonManMatch = rest.match(/([\d.]+)\s*천\s*만?/);
-    if (cheonManMatch) {
-      const cheonVal = parseFloat(cheonManMatch[1]);
-      if (!isNaN(cheonVal)) {
-        total += cheonVal * 1000;
-        matched = true;
-      }
-      rest = rest.slice((cheonManMatch.index ?? 0) + cheonManMatch[0].length);
-    }
-
-    const manMatch = rest.match(/([\d.]+)\s*만(?:원)?/);
-    if (manMatch) {
-      const manVal = parseFloat(manMatch[1]);
-      if (!isNaN(manVal)) {
-        total += manVal;
-        matched = true;
-      }
-      rest = rest.slice((manMatch.index ?? 0) + manMatch[0].length);
-    } else if (eokMatch) {
-      const trailingMatch = rest.match(/([\d.]+)/);
-      if (trailingMatch) {
-        const trailVal = parseFloat(trailingMatch[1]);
-        if (!isNaN(trailVal)) {
-          total += trailVal;
-        }
-      }
-    }
-
-    if (matched) {
-      return { manwon: Math.round(total * 10) / 10, isSuspiciousUnitMistake: false };
-    }
-  }
-
-  // Pure numeric string
-  const numVal = parseFloat(str);
-  if (isNaN(numVal)) {
-    return { manwon: 0, isSuspiciousUnitMistake: false };
-  }
-
-  // Unit mistake detection:
-  // In Korea, standard CRE input expects manwon (e.g. 5000 for 5,000만원, 130000 for 13억).
-  // If user copied raw KRW numbers >= 250,000 (e.g. 50,000,000 for deposit, 3,500,000 for rent, 300,000 for maint),
-  // they entered in '원' rather than '만원'.
-  if (numVal >= rawKrwThreshold) {
     return {
-      manwon: Math.round((numVal / 10000) * 10) / 10,
-      isSuspiciousUnitMistake: true,
+      manwon: Math.round(cell.exactKrw * 10) / 10,
+      isSuspiciousUnitMistake: false,
     };
   }
-
-  return { manwon: Math.round(numVal * 10) / 10, isSuspiciousUnitMistake: false };
+  if (cell.errorKind === 'precision_confirmation_needed' && cell.exactKrw !== undefined) {
+    return {
+      manwon: Math.round((cell.exactKrw / 10000) * 10) / 10,
+      isSuspiciousUnitMistake: false,
+    };
+  }
+  return { manwon: 0, isSuspiciousUnitMistake: false };
 }
 
 /**
@@ -266,7 +349,7 @@ function isSummaryRow(cells: string[]): boolean {
 export function parseTsvRentRoll(
   tsvText: string,
   startIdIndex: number = 1,
-  options?: { synthesizeVacant?: boolean }
+  options?: { synthesizeVacant?: boolean; requireUnitConfirmation?: boolean }
 ): ParsedTsvResult {
   const rawLines = tsvText
     .split(/\r?\n/)
@@ -496,9 +579,28 @@ export function parseTsvRentRoll(
       rawNote = '';
     }
 
-    const parsedDep = parseManwonCellInput(rawDeposit, { rawKrwThreshold: 10_000_000 });
-    const parsedRent = parseManwonCellInput(rawRent);
-    const parsedMaint = parseManwonCellInput(rawMaintenance);
+    const rawDepParsed = parseManwonCellInput(rawDeposit);
+    const rawRentParsed = parseManwonCellInput(rawRent);
+    const rawMaintParsed = parseManwonCellInput(rawMaintenance);
+
+    const resolveTsvCell = (cell: ParseManwonCellResult): ParseManwonCellResult => {
+      if (
+        !options?.requireUnitConfirmation &&
+        cell.errorKind === 'unit_confirmation_needed' &&
+        (cell.exactKrw ?? 0) >= 250_000
+      ) {
+        return {
+          manwon: Math.round(((cell.exactKrw ?? 0) / 10000) * 10) / 10,
+          inputState: 'entered',
+          isSuspiciousUnitMistake: true,
+        };
+      }
+      return cell;
+    };
+
+    const parsedDep = resolveTsvCell(rawDepParsed);
+    const parsedRent = resolveTsvCell(rawRentParsed);
+    const parsedMaint = resolveTsvCell(rawMaintParsed);
 
     // Status resolution (guard against notes like "공실 아님" or "공실 체크 금지")
     let status: RentRollStatus = 'unconfirmed';
@@ -646,17 +748,29 @@ export function parseTsvRentRoll(
       ...(Number.isFinite(areaPyVal) && areaPyVal > 0 ? { areaPyeong: areaPyVal } : {}),
       depositManwon: parsedDep.manwon,
       depositInputState: parsedDep.inputState,
+      ...(parsedDep.inputState === 'invalid'
+        ? { depositRawInput: parsedDep.rawInput ?? rawDeposit, depositParseError: parsedDep.errorKind }
+        : {}),
       monthlyRentManwon:
         (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
-        parsedRent.manwon === 0
+        parsedRent.manwon === 0 &&
+        parsedRent.inputState !== 'invalid'
           ? 0
           : parsedRent.manwon,
       monthlyRentInputState: parsedRent.inputState,
+      ...(parsedRent.inputState === 'invalid'
+        ? { monthlyRentRawInput: parsedRent.rawInput ?? rawRent, monthlyRentParseError: parsedRent.errorKind }
+        : {}),
       maintenanceManwon:
         (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
-        parsedMaint.manwon === 0
+        parsedMaint.manwon === 0 &&
+        parsedMaint.inputState !== 'invalid'
           ? 0
           : parsedMaint.manwon,
+      maintenanceInputState: parsedMaint.inputState,
+      ...(parsedMaint.inputState === 'invalid'
+        ? { maintenanceRawInput: parsedMaint.rawInput ?? rawMaintenance, maintenanceParseError: parsedMaint.errorKind }
+        : {}),
       leaseExpiry: rawExpiry,
       normalizedExpiry: expiryResult.normalized,
       isExpired: expiryResult.isExpired,

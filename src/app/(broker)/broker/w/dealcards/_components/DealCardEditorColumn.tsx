@@ -282,7 +282,7 @@ export function DealCardEditorColumn({
                   setPrivateReviewMemo(prevPrivateReviewMemo);
                   setPrevPrivateReviewMemo(null);
                 }}
-                className="min-h-[36px] text-xs font-bold text-[#5032A9] underline cursor-pointer"
+                className="min-h-[36px] text-sm font-bold text-[#5032A9] underline cursor-pointer"
               >
                 이전 메모 복원
               </button>

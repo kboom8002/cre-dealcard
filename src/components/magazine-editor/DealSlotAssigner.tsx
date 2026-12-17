@@ -37,6 +37,9 @@ export interface DealSlotAssignerProps {
   defaultExpanded?: boolean;
   expanded?: boolean;
   onToggleExpanded?: () => void;
+  isLoading?: boolean;
+  loadError?: string | null;
+  onRetryLoad?: () => void;
 }
 
 export const MAX_NEWSLETTER_FEATURED_DEALS = 6;
@@ -70,6 +73,9 @@ export function DealSlotAssigner({
   defaultExpanded = true,
   expanded,
   onToggleExpanded,
+  isLoading = false,
+  loadError = null,
+  onRetryLoad,
 }: DealSlotAssignerProps) {
   const [internalExpanded, setInternalExpanded] = React.useState<boolean>(
     () => defaultExpanded || selectedDealIds.length > 0,
@@ -130,12 +136,12 @@ export function DealSlotAssigner({
         </span>
       }
       headerAction={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
           <span
             data-testid="deal-slot-selected-count"
             className="rounded border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-sm font-bold text-slate-900 tabular-nums"
           >
-            선택됨 {selectedDealIds.length}건 (최대 {MAX_NEWSLETTER_FEATURED_DEALS}건) · {selectedDealIds.length}/{MAX_NEWSLETTER_FEATURED_DEALS}
+            선택 {selectedDealIds.length}/{MAX_NEWSLETTER_FEATURED_DEALS}
           </span>
           {deals.length > 0 && (
             <button
@@ -143,26 +149,59 @@ export function DealSlotAssigner({
               data-testid="toggle-deal-slot-assigner-btn"
               aria-expanded={isExpanded}
               onClick={handleToggleExpand}
-              className="min-h-[44px] rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
+              className="min-h-[44px] max-w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
             >
               {isExpanded ? "목록 접기 ▴" : "매물 선택 펼치기 ▾"}
             </button>
           )}
         </div>
       }
-      bodyClassName={isExpanded || deals.length === 0 ? "p-4 space-y-3" : "hidden"}
+      bodyClassName={isExpanded || deals.length === 0 ? "p-3 sm:p-4 space-y-2.5" : "hidden"}
     >
       {deals.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center space-y-1">
-          <p className="text-base font-bold text-[#1D1D1F]">
-            아직 등록된 매물이 없습니다
-          </p>
-          <p className="text-sm font-medium text-[#515154]">
-            매물 카드 작업공간에서 매물을 등록하면 이곳에서 바로 선택해 넣을 수 있습니다.
-          </p>
-        </div>
+        isLoading ? (
+          <div
+            data-testid="deal-slot-loading-state"
+            role="status"
+            className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center space-y-1"
+          >
+            <p className="text-base font-bold text-[#1D1D1F]">
+              등록된 매물을 불러오는 중...
+            </p>
+            <p className="text-sm font-medium text-[#475569]">
+              매물 목록이 확인되면 바로 선택해 넣을 수 있습니다.
+            </p>
+          </div>
+        ) : loadError ? (
+          <div
+            data-testid="deal-slot-error-state"
+            role="alert"
+            className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-center space-y-2"
+          >
+            <p className="text-base font-bold text-[#92400E] break-keep">{loadError}</p>
+            {onRetryLoad && (
+              <button
+                type="button"
+                data-testid="deal-slot-retry-load-btn"
+                onClick={onRetryLoad}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-amber-400 bg-white px-4 py-2 text-sm font-bold text-[#92400E] hover:bg-amber-100 cursor-pointer"
+              >
+                다시 불러오기
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center space-y-1">
+            <p className="text-base font-bold text-[#1D1D1F]">
+              아직 등록된 매물이 없습니다
+            </p>
+            <p className="text-sm font-medium text-[#475569]">
+              매물 카드 작업공간에서 매물을 등록하면 이곳에서 바로 선택해 넣을 수 있습니다.
+            </p>
+          </div>
+        )
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="space-y-2">
           {orderedDeals.map((deal) => {
             const isSelected = selectedDealIds.includes(deal.id);
             const isDisabledByCap = !isSelected && isAtMaxLimit;
@@ -187,12 +226,33 @@ export function DealSlotAssigner({
             const fallbackSeed = [cleanDisplayTitle, deal.address, displayPublicPrice, deal.yield]
               .filter((v) => v && v !== "-")
               .join(" · ");
+            const duplicateClueText =
+              deal.areaLabel || deal.address || `식별 ${shortIdClue}`;
+            const showAddressInSummary =
+              Boolean(deal.address) &&
+              (!isDuplicateTitle || duplicateClueText !== deal.address);
+            const showAreaInSummary =
+              Boolean(deal.areaLabel) &&
+              (!isDuplicateTitle || duplicateClueText !== deal.areaLabel);
+            const showShortIdInSummary =
+              isDuplicateTitle && duplicateClueText !== `식별 ${shortIdClue}`;
+            const summaryLine = [
+              showAddressInSummary ? deal.address : "",
+              showAreaInSummary ? deal.areaLabel : "",
+              `희망가 ${displayPublicPrice}`,
+              deal.yield && deal.yield !== "-"
+                ? `연 수익률 ${deal.yield}`
+                : deal.landPricePerPyeongLabel || "",
+              showShortIdInSummary ? `식별 ${shortIdClue}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
 
             return (
               <li
                 key={deal.id}
                 data-testid={`deal-slot-item-${deal.id}`}
-                className={`rounded-lg border p-3.5 transition-all space-y-2.5 ${
+                className={`rounded-lg border p-2.5 sm:p-3 transition-all space-y-2 ${
                   isSelected
                     ? WORKBENCH_V4.choiceActive
                     : isDisabledByCap
@@ -202,11 +262,11 @@ export function DealSlotAssigner({
               >
                 <label
                   htmlFor={`deal-checkbox-${deal.id}`}
-                  className={`flex min-h-[48px] w-full flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${
+                  className={`flex min-h-[48px] w-full flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${
                     isDisabledByCap ? "cursor-not-allowed" : "cursor-pointer"
                   }`}
                 >
-                  <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
+                  <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
                     <input
                       id={`deal-checkbox-${deal.id}`}
                       type="checkbox"
@@ -229,9 +289,9 @@ export function DealSlotAssigner({
                         }
                       }}
                       aria-label={checkboxAriaLabel}
-                      className="mt-1 h-5 w-5 shrink-0 rounded border-[#94A3B8] text-[#1D4ED8] focus:ring-[#1D4ED8] disabled:cursor-not-allowed sm:mt-0"
+                      className="mt-1 h-5 w-5 shrink-0 rounded border-[#64748B] text-[#1D4ED8] focus:ring-[#1D4ED8] disabled:cursor-not-allowed sm:mt-0"
                     />
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-[#F1F5F9] sm:h-12 sm:w-12">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#CBD5E1] bg-[#F1F5F9] sm:h-11 sm:w-11">
                       {deal.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -241,42 +301,34 @@ export function DealSlotAssigner({
                         />
                       ) : (
                         <Building2
-                          className="h-6 w-6 text-[#515154]"
+                          className="h-5 w-5 text-[#475569]"
                           aria-hidden="true"
                         />
                       )}
                     </div>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="break-keep text-[15px] font-bold text-slate-900">
+                        <p className="break-keep text-base font-bold leading-snug text-slate-900">
                           {cleanDisplayTitle}
                         </p>
                         {isDuplicateTitle && (
                           <span
                             data-testid={`deal-duplicate-clue-${deal.id}`}
-                            className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950"
+                            className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950 leading-tight"
                           >
-                            {deal.areaLabel || deal.address || `식별 ${shortIdClue}`}
+                            {duplicateClueText}
                           </span>
                         )}
                       </div>
-                      <p className="break-keep text-sm font-medium text-[#515154]">
-                        {deal.address}
-                        {deal.areaLabel ? ` · ${deal.areaLabel}` : ""}
-                        {` · 희망가 ${displayPublicPrice}`}
-                        {deal.yield && deal.yield !== "-"
-                          ? ` · 연 수익률 ${deal.yield}(실투자금 기준)`
-                          : deal.landPricePerPyeongLabel
-                            ? ` · ${deal.landPricePerPyeongLabel}`
-                            : ""}
-                        {isDuplicateTitle ? ` · 식별 ${shortIdClue}` : ""}
+                      <p className="break-keep text-sm font-medium leading-snug text-[#475569]">
+                        {summaryLine}
                       </p>
                     </div>
                   </div>
 
                   <span
                     aria-hidden="true"
-                    className={`self-start sm:self-center shrink-0 inline-flex min-h-[44px] items-center rounded-md border px-3 py-1.5 text-sm font-bold transition ${
+                    className={`self-end sm:self-center shrink-0 inline-flex min-h-[44px] items-center rounded-md border px-2.5 py-1 text-sm font-bold transition ${
                       isSelected
                         ? "border-[#1E293B] bg-[#1E293B] text-white"
                         : isDisabledByCap

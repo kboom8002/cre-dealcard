@@ -312,6 +312,13 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
             : "부동산뉴스 이어서 쓰기"
           : "이어서 쓰기"
     : "이어서 쓰기";
+  const resumeMobileCtaLabel = resumeItem
+    ? isPublishedResume
+      ? resumeKind === "magazine"
+        ? "공개한 뉴스 보기"
+        : "이어서 고치기"
+      : "이어서 쓰기"
+    : "이어서 쓰기";
   const showPendingRequestsBanner =
     doors.inbox.badge.count > 0 && doors.inbox.badge.href.includes("filter=todo");
   const primaryHeroKind: "pending_gate" | "callback_today" | "resume" | "quick_memo" =
@@ -425,8 +432,8 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
       data-resume-id={resumeItem.id}
       className={
         primaryHeroKind === "resume"
-          ? "relative ios-glass-card bg-white/95 backdrop-blur-2xl border-2 border-[#0055D4]/30 rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_12px_30px_-8px_rgba(15,23,42,0.10)] transition-all space-y-1.5 sm:space-y-2.5"
-          : "relative rounded-2xl border border-slate-200/90 bg-white/80 px-3 sm:px-4 py-2 sm:py-2.5 transition-all space-y-2"
+          ? "relative ios-glass-card bg-white/95 backdrop-blur-2xl border-2 border-[#1D4ED8]/35 rounded-xl p-2 sm:p-3.5 transition-colors space-y-1 sm:space-y-2"
+          : "relative rounded-xl border border-[#CBD5E1] bg-white px-3 sm:px-4 py-2 sm:py-2.5 transition-colors space-y-1.5"
       }
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
@@ -479,17 +486,18 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
           </div>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0">
           <Link
             href={resumeItem.href}
             data-testid="home-resume-primary-link"
             className={
               primaryHeroKind === "resume"
-                ? "inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 min-h-[53px] min-w-[53px] rounded-2xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-sm sm:text-base shadow-xs transition-all text-center whitespace-nowrap"
-                : "inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 px-3.5 py-2 min-h-[53px] min-w-[53px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0055D4] font-bold text-sm transition-all text-center whitespace-nowrap"
+                ? "inline-flex flex-1 sm:flex-initial flex-wrap items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 min-h-[56px] min-w-[53px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-sm sm:text-base shadow-xs transition-colors text-center break-keep"
+                : "inline-flex flex-1 sm:flex-initial flex-wrap items-center justify-center gap-1.5 px-3.5 py-2 min-h-[56px] min-w-[53px] rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0055D4] font-bold text-sm transition-colors text-center break-keep"
             }
           >
-            <span>{resumeCtaLabel}</span>
+            <span className="sm:hidden">{resumeMobileCtaLabel}</span>
+            <span className="hidden sm:inline">{resumeCtaLabel}</span>
             <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
           </Link>
           {dedupedRecentActivities.length > 1 && (
@@ -567,16 +575,16 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
       data-testid="home-quick-memo-card"
       className={
         primaryHeroKind === "quick_memo"
-          ? "flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-2xl sm:rounded-3xl border-2 border-[#EA580C]/35 bg-white px-3.5 sm:px-5 py-2.5 sm:py-3.5 shadow-sm"
-          : "flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/90 px-3 sm:px-4 py-1.5"
+          ? "flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border-2 border-[#EA580C]/35 bg-white px-3 sm:px-4 py-2 sm:py-3"
+          : "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 sm:px-4 py-1"
       }
     >
       <div className="min-w-0">
         <p
           className={
             primaryHeroKind === "quick_memo"
-              ? "text-base sm:text-lg font-extrabold text-[#1D1D1F] break-keep"
-              : "text-sm font-semibold text-[#334155] break-keep"
+              ? "text-base sm:text-lg font-extrabold text-[#1D1D1F] break-keep leading-snug"
+              : "text-sm font-semibold text-[#334155] break-keep leading-snug"
           }
         >
           {primaryHeroKind === "quick_memo" ? (
@@ -592,7 +600,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
       <Link
         href="/broker/w/dealcards?new=1"
         data-testid="home-quick-new-memo-btn"
-        className="inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-xl border border-[#EA580C]/45 bg-[#FFF7ED] hover:bg-[#FFEDD5] px-3 sm:px-4 py-1.5 text-sm font-extrabold text-[#9A3412] whitespace-nowrap shrink-0"
+        className="inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-lg border border-[#EA580C]/45 bg-[#FFF7ED] hover:bg-[#FFEDD5] px-3 sm:px-4 py-1.5 text-sm font-extrabold text-[#9A3412] whitespace-nowrap shrink-0"
       >
         <span>새 매물 메모 남기기</span>
         <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -616,11 +624,11 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
   ].filter((n): n is React.ReactElement => n !== null);
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-1 sm:py-2.5 lg:py-3.5 xl:py-5 space-y-1.5 sm:space-y-3 lg:space-y-3 xl:space-y-4">
+    <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-0.5 sm:py-2.5 lg:py-3.5 xl:py-4 space-y-1 sm:space-y-2.5 lg:space-y-3 xl:space-y-4">
       {/* ── 1. Institutional CRE Studio Header (Zero Horizontal Toolbar Overflow) ── */}
       <header
         data-testid="home-studio-header"
-        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-1 sm:gap-4 pb-1.5 sm:pb-2.5 border-b border-slate-900/[0.08]"
+        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-0.5 sm:gap-3 pb-0.5 sm:pb-2 border-b border-slate-900/[0.08]"
       >
         <div
           data-testid="home-header-toolbar"
@@ -733,7 +741,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
       <section
         data-testid="home-four-doors-grid"
         aria-label="네 가지 핵심 중개 업무"
-        className="grid grid-cols-2 gap-2 sm:gap-4"
+        className="grid grid-cols-2 gap-1.5 sm:gap-4"
       >
         {doorList.map((door) => {
           const showBadge = shouldShowHomeDoorBadge(door.config.badge);
@@ -746,26 +754,13 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                 if (target?.closest("a, button")) return;
                 router.push(door.config.href);
               }}
-              className="relative group cursor-pointer rounded-2xl sm:rounded-3xl ios-glass-card bg-white/95 backdrop-blur-2xl backdrop-saturate-[180%] border border-slate-900/[0.10] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_10px_28px_-8px_rgba(15,23,42,0.06)] hover:bg-white hover:border-[#0055D4]/35 hover:-translate-y-0.5 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_18px_38px_-8px_rgba(0,85,212,0.10)] transition-all duration-200 overflow-hidden flex flex-col justify-between p-2 sm:p-4 min-h-[84px] min-w-[53px] sm:min-h-[128px] lg:min-h-[148px]"
+              className="relative group cursor-pointer rounded-xl bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] hover:border-[#1D4ED8] transition-colors overflow-hidden flex flex-col justify-between px-2 py-1 sm:p-3.5 min-h-[68px] min-w-[53px] sm:min-h-[104px]"
             >
-              {/* Subtle Ambient Top Radial Glow */}
-              <div
-                aria-hidden="true"
-                className={`pointer-events-none absolute inset-x-0 top-0 h-14 sm:h-20 bg-gradient-to-b ${door.glowClass}`}
-              />
-
-              {/* Top Bar with Number Badge (Desktop), Vector Module Icon & Non-Zero Status Badge */}
-              <div className="relative z-20 flex items-center justify-between gap-1 sm:gap-3 mb-0.5 sm:mb-2 min-w-0 pointer-events-none">
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`hidden sm:flex w-8 h-8 rounded-xl items-center justify-center font-bold text-base ${door.accentBg}`}
-                  >
-                    {door.config.shortcutNumber}
-                  </span>
-                  <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-slate-900/[0.04] border border-slate-900/[0.06] flex items-center justify-center shrink-0">
-                    {renderDoorIcon(door.config.id)}
-                  </span>
-                </div>
+              {/* Top Bar with Single Workspace Icon Cue & Non-Zero Status Badge */}
+              <div className="relative z-20 flex items-center justify-between gap-1 sm:gap-3 mb-0 sm:mb-1.5 min-w-0 pointer-events-none">
+                <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-center shrink-0">
+                  {renderDoorIcon(door.config.id)}
+                </span>
 
                 {showBadge && (() => {
                   const isHighlightedInboxPill =
@@ -821,7 +816,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                       router.push(door.config.href);
                     }
                   }}
-                  className="flex flex-col justify-center min-h-[53px] min-w-[53px] group-hover:text-[#0055D4] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055D4] rounded-xl after:absolute after:inset-0 after:z-10 after:rounded-2xl sm:after:rounded-3xl after:content-['']"
+                  className="flex flex-col justify-center min-h-[53px] min-w-[53px] group-hover:text-[#0055D4] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055D4] rounded-lg after:absolute after:inset-0 after:z-10 after:rounded-xl after:content-['']"
                 >
                   <h3 className="text-base sm:text-2xl font-extrabold text-[#1D1D1F] group-hover:text-[#0055D4] transition-colors flex items-center justify-between gap-1 tracking-tight leading-tight">
                     <span className="break-keep">{door.config.title}</span>
@@ -851,7 +846,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
               router.push(data.trendHighlight?.href ?? WORKSPACE_IDENTITY.trends.href);
             }
           }}
-          className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-2xl sm:rounded-3xl bg-white/95 hover:bg-[#FAF8FF] border border-[#CFBEF6] hover:border-[#5D40BE] px-4 py-3.5 sm:px-6 sm:py-4 shadow-[0_6px_18px_-8px_rgba(93,64,190,0.18)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5D40BE]"
+          className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl bg-white hover:bg-[#FAF8FF] border border-[#CFBEF6] hover:border-[#5D40BE] px-4 py-3 sm:px-6 sm:py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5D40BE]"
         >
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <span
@@ -865,7 +860,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
                 <h3 className="text-base sm:text-xl font-extrabold text-[#1D1D1F] group-hover:text-[#5D40BE] transition-colors">
                   {WORKSPACE_IDENTITY.trends.label}
                 </h3>
-                <span className="inline-flex items-center rounded-full bg-[#F1EEFF] border border-[#CFBEF6] px-2.5 py-0.5 text-xs font-bold text-[#5032A9]">
+                <span className="inline-flex items-center rounded-full bg-[#F1EEFF] border border-[#CFBEF6] px-2.5 py-0.5 text-sm font-bold text-[#5032A9]">
                   {data.trendHighlight?.periodLabel ?? "관심 지역"}
                 </span>
               </div>

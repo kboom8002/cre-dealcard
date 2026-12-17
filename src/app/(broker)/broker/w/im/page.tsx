@@ -63,9 +63,11 @@ import {
   buildFallbackImHighlights,
   buildImPostitStyles,
   buildImSyncUnits,
+  buildPhotosPayloadDetailed,
   buildPhotosPayloadFromEntries,
   cleanBrokerPlaceholder,
   createBlankImItem,
+  getPhotoFileFingerprint,
   isHeicLikeFile,
   isRealUploadedPhotoUrl,
   isSafeInlineImageDataUrl,
@@ -77,6 +79,7 @@ import {
   reorderPhotoEntryList,
   resolveImCadastralImageUrl,
   sanitizePhotosForSync,
+  sanitizePhotosForSyncDetailed,
   sumRentRollMetric,
   type ImAxiosHighlight,
   type ImEditorTabKey,
@@ -169,6 +172,10 @@ function ImWorkspaceInner() {
   const tabParam = searchParams.get("tab");
   const editorTabParam = searchParams.get("editorTab");
   const previewParam = searchParams.get("preview");
+  const tabParamRef = useRef(tabParam);
+  tabParamRef.current = tabParam;
+  const editorTabParamRef = useRef(editorTabParam);
+  editorTabParamRef.current = editorTabParam;
   const [activeEditorTab, setActiveEditorTab] = useState<ImEditorTabKey>(() =>
     tabParam === "rentroll-deck" || editorTabParam === "rentroll" ? "rentroll" : "specs",
   );
@@ -217,6 +224,12 @@ function ImWorkspaceInner() {
   const [actionAlertCode, setActionAlertCode] = useState<string | null>(null);
   const [photoEntries, setPhotoEntries] = useState<ImPhotoEntry[]>([]);
   const latestPhotoEntriesRef = useRef<ImPhotoEntry[]>([]);
+  const photoFileByIdRef = useRef<Map<string, File>>(new Map());
+  const prevAppliedItemIdRef = useRef<string | null>(null);
+  const [photoDuplicateNotice, setPhotoDuplicateNotice] = useState<string | null>(null);
+  const [deletedPhotoUndoStack, setDeletedPhotoUndoStack] = useState<
+    Array<{ entry: ImPhotoEntry; index: number; targetId: string }>
+  >([]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pendingPhotoCompressionsRef = useRef<Set<Promise<any>>>(new Set());
   const [isCompressingPhotos, setIsCompressingPhotos] = useState(false);
@@ -649,13 +662,18 @@ function ImWorkspaceInner() {
         publishedAt: item.updatedAtIso || item.updatedAt,
       };
     }
+    if (prevAppliedItemIdRef.current !== item.id) {
+      prevAppliedItemIdRef.current = item.id;
+      setPhotoDuplicateNotice(null);
+      setDeletedPhotoUndoStack([]);
+    }
     setBottomSheetBuildingId(item.buildingId || "bld-01");
     if (skipNextResumeRestoreRef.current) {
       skipNextResumeRestoreRef.current = false;
       setRentRollSubTab("actual");
       setActiveRentRollRowId(null);
       setResumeNotice(null);
-    } else if (!tabParam && !editorTabParam) {
+    } else if (!tabParamRef.current && !editorTabParamRef.current) {
       const savedResume = readImResumeState(item.id);
       if (savedResume) {
         setActiveEditorTab(savedResume.editorTab);
@@ -681,7 +699,7 @@ function ImWorkspaceInner() {
         setResumeNotice(null);
       }
     }
-  }, [tabParam, editorTabParam]);
+  }, []);
 
   useImServerHydration({
     buildingIdParam,
@@ -1911,6 +1929,63 @@ function ImWorkspaceInner() {
     });
   };
 
+  const revokeBlobUrlSafe = (u?: string) => {
+    if (
+      u &&
+      u.startsWith("blob:") &&
+      typeof URL !== "undefined" &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
+      try {
+        URL.revokeObjectURL(u);
+      } catch {
+        // ignore revoke failures
+      }
+    }
+  };
+
+  const applyBudgetAndUploadStatuses = (entries: ImPhotoEntry[]): {
+    displayEntries: ImPhotoEntry[];
+    syncedEntries: ImPhotoEntry[];
+    failedCount: number;
+  } => {
+    const detailed = sanitizePhotosForSyncDetailed(entries);
+    const failedById = new Map<string, ImPhotoEntry>();
+    const failedByName = new Map<string, ImPhotoEntry>();
+    for (const fe of detailed.failedEntries) {
+      if (fe.id) failedById.set(fe.id, fe);
+      else failedByName.set(fe.name, fe);
+    }
+    const syncedById = new Map<string, ImPhotoEntry>();
+    for (const se of detailed.synced) {
+      if (se.id) syncedById.set(se.id, se);
+    }
+    const displayEntries = entries.map((pe) => {
+      const failedMatch = (pe.id && failedById.get(pe.id)) || failedByName.get(pe.name);
+      if (failedMatch) {
+        return {
+          ...pe,
+          syncStatus: failedMatch.syncStatus,
+          syncError: failedMatch.syncError,
+        };
+      }
+      const syncedMatch = pe.id ? syncedById.get(pe.id) : undefined;
+      if (syncedMatch) {
+        return {
+          ...pe,
+          syncStatus: syncedMatch.syncStatus,
+          syncError: null,
+        };
+      }
+      return pe;
+    });
+    return {
+      displayEntries,
+      syncedEntries: detailed.synced,
+      failedCount: detailed.failedEntries.length,
+    };
+  };
+
   const handlePhotoFilesSelected = (
     files: File[],
     forcedCategory?: "exterior" | "interior"
@@ -1919,7 +1994,39 @@ function ImWorkspaceInner() {
     const targetId = currentItem?.id || selectedIdRef.current;
     photosClearedIdsRef.current.delete(targetId);
     const baseEntries = latestPhotoEntriesRef.current;
-    const addedEntries = buildAddedPhotoEntries(files, baseEntries, forcedCategory);
+    const seenFingerprints = new Set<string>(
+      baseEntries
+        .map((p) => p.fingerprint)
+        .filter((fp): fp is string => Boolean(fp))
+    );
+    const uniqueFiles: File[] = [];
+    const duplicateNames: string[] = [];
+    for (const f of files) {
+      const fp = getPhotoFileFingerprint(f);
+      if (seenFingerprints.has(fp)) {
+        duplicateNames.push(f.name);
+        continue;
+      }
+      seenFingerprints.add(fp);
+      uniqueFiles.push(f);
+    }
+    if (duplicateNames.length > 0) {
+      setPhotoDuplicateNotice(
+        `이미 추가된 사진입니다 (${duplicateNames.slice(0, 2).join(", ")}${
+          duplicateNames.length > 2 ? ` 외 ${duplicateNames.length - 2}장` : ""
+        }) · 중복 추가를 건너뛰고 기존 사진을 유지했어요.`
+      );
+    } else {
+      setPhotoDuplicateNotice(null);
+    }
+    if (uniqueFiles.length === 0) return;
+
+    const addedEntries = buildAddedPhotoEntries(uniqueFiles, baseEntries, forcedCategory);
+    addedEntries.forEach((entry, idx) => {
+      if (entry.id && uniqueFiles[idx]) {
+        photoFileByIdRef.current.set(entry.id, uniqueFiles[idx]);
+      }
+    });
     const mergedEntries = [...baseEntries, ...addedEntries];
     const nextNames = mergedEntries.map((p) => p.name);
     latestPhotoEntriesRef.current = mergedEntries;
@@ -1937,8 +2044,8 @@ function ImWorkspaceInner() {
     const compressionPromise = (async () => {
       const resolvedList: UploadedPhotoBatchItem[] = [];
       const BATCH_SIZE = 3;
-      for (let bStart = 0; bStart < files.length; bStart += BATCH_SIZE) {
-        const slice = files.slice(bStart, bStart + BATCH_SIZE);
+      for (let bStart = 0; bStart < uniqueFiles.length; bStart += BATCH_SIZE) {
+        const slice = uniqueFiles.slice(bStart, bStart + BATCH_SIZE);
         const batchOut = await Promise.all(
           slice.map(async (f, localIdx) => {
             const idx = bStart + localIdx;
@@ -1952,20 +2059,18 @@ function ImWorkspaceInner() {
     })()
       .then((resolvedList) => {
         if (selectedIdRef.current === targetId) {
-          const { entries: next, failedNames } = applyUploadedPhotoBatchResult(
+          const { entries: batchNext } = applyUploadedPhotoBatchResult(
             latestPhotoEntriesRef.current,
             resolvedList
           );
-          latestPhotoEntriesRef.current = next;
-          setPhotoEntries(next);
-          const synced = sanitizePhotosForSync(next);
-          setPhotoNames(next.map((p) => p.name));
-          syncCurrentItemPatch({ photoNames: synced.map((p) => p.name), photos: synced }, targetId);
-          if (failedNames.length > 0) {
-            setActionAlert(
-              `사진 변환·업로드에 실패한 파일 ${failedNames.length}개(${failedNames.slice(0, 2).join(", ")})를 제외했습니다.`
-            );
-          }
+          const { displayEntries, syncedEntries } = applyBudgetAndUploadStatuses(batchNext);
+          latestPhotoEntriesRef.current = displayEntries;
+          setPhotoEntries(displayEntries);
+          setPhotoNames(displayEntries.map((p) => p.name));
+          syncCurrentItemPatch(
+            { photoNames: syncedEntries.map((p) => p.name), photos: syncedEntries },
+            targetId
+          );
         } else {
           setItems((prev) => {
             const next = prev.map((it) => {
@@ -1996,9 +2101,75 @@ function ImWorkspaceInner() {
     setIsCompressingPhotos(true);
   };
 
+  const handleRetryPhotoAtIndex = (entry: ImPhotoEntry, idx: number) => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const baseList =
+      latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
+    const targetEntry = (entry.id && baseList.find((p) => p.id === entry.id)) || baseList[idx];
+    if (!targetEntry) return;
+
+    let fileForRetry = targetEntry.id ? photoFileByIdRef.current.get(targetEntry.id) : undefined;
+    if (!fileForRetry && targetEntry.dataUrl && targetEntry.dataUrl.startsWith("data:")) {
+      try {
+        const [header, b64] = targetEntry.dataUrl.split(",");
+        const mimeMatch = header.match(/data:([^;]+)/i);
+        const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+        const binary = atob(b64 || "");
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        fileForRetry = new File([bytes], targetEntry.name, { type: mime });
+      } catch {
+        fileForRetry = undefined;
+      }
+    }
+    if (!fileForRetry) {
+      setActionAlert("원본 파일 정보가 없어 다시 선택해 추가해 주세요.");
+      return;
+    }
+
+    const markUploading = baseList.map((pe, i) =>
+      (targetEntry.id && pe.id === targetEntry.id) || (!targetEntry.id && i === idx)
+        ? { ...pe, syncStatus: "uploading" as const, syncError: null }
+        : pe
+    );
+    latestPhotoEntriesRef.current = markUploading;
+    setPhotoEntries(markUploading);
+
+    const buildingFolderHint = currentItem?.buildingId || targetId;
+    const retryPromise = processAndUploadPhotoFile(fileForRetry, buildingFolderHint)
+      .then((out) => {
+        if (selectedIdRef.current !== targetId) return;
+        const resolvedItem: UploadedPhotoBatchItem = {
+          id: targetEntry.id,
+          name: targetEntry.name,
+          ...out,
+        };
+        const { entries: batchNext } = applyUploadedPhotoBatchResult(
+          latestPhotoEntriesRef.current,
+          [resolvedItem]
+        );
+        const { displayEntries, syncedEntries } = applyBudgetAndUploadStatuses(batchNext);
+        latestPhotoEntriesRef.current = displayEntries;
+        setPhotoEntries(displayEntries);
+        setPhotoNames(displayEntries.map((p) => p.name));
+        syncCurrentItemPatch(
+          { photoNames: syncedEntries.map((p) => p.name), photos: syncedEntries },
+          targetId
+        );
+      })
+      .finally(() => {
+        pendingPhotoCompressionsRef.current.delete(retryPromise);
+        setIsCompressingPhotos(pendingPhotoCompressionsRef.current.size > 0);
+      });
+    pendingPhotoCompressionsRef.current.add(retryPromise);
+    setIsCompressingPhotos(true);
+  };
+
   const handleUpdatePhotoMeta = (
     idx: number,
-    patch: { caption?: string; category?: "exterior" | "interior" }
+    patch: { caption?: string; category?: "exterior" | "interior" | "general" }
   ) => {
     const targetId = currentItem?.id || selectedIdRef.current;
     const baseList =
@@ -2027,29 +2198,94 @@ function ImWorkspaceInner() {
     );
   };
 
-  const handleRemovePhotoAtIndex = (entry: ImPhotoEntry, idx: number) => {
+  const handleRemovePhotoAtIndex = (
+    entry: ImPhotoEntry,
+    idx: number,
+    options?: { skipUndo?: boolean }
+  ) => {
     const targetId = currentItem?.id || selectedIdRef.current;
-    const nextEntries =
-      photoEntries.length > 0
-        ? photoEntries.filter((pe, i) =>
-            entry.id && pe.id ? pe.id !== entry.id : i !== idx
-          )
-        : [];
-    const nextNames =
-      photoEntries.length > 0
-        ? nextEntries.map((pe) => pe.name)
-        : photoNames.filter((_, i) => i !== idx);
-    latestPhotoEntriesRef.current = nextEntries;
+    const baseList =
+      latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
+    if (baseList.length > 0) {
+      const removedIdx = entry.id
+        ? baseList.findIndex((pe) => pe.id === entry.id)
+        : idx;
+      const effectiveIdx = removedIdx >= 0 ? removedIdx : idx;
+      const removedEntry = baseList[effectiveIdx];
+      const nextEntries = baseList.filter((_, i) => i !== effectiveIdx);
+      const nextNames = nextEntries.map((pe) => pe.name);
+      if (removedEntry) {
+        revokeBlobUrlSafe(removedEntry.previewUrl);
+        revokeBlobUrlSafe(removedEntry.url);
+        if (!options?.skipUndo) {
+          setDeletedPhotoUndoStack((prev) => [
+            ...prev,
+            { entry: removedEntry, index: effectiveIdx, targetId },
+          ]);
+        }
+      }
+      latestPhotoEntriesRef.current = nextEntries;
+      setPhotoNames(nextNames);
+      setPhotoEntries(nextEntries);
+      const { syncedEntries } = applyBudgetAndUploadStatuses(nextEntries);
+      if (nextEntries.length === 0) {
+        photosClearedIdsRef.current.add(targetId);
+      }
+      syncCurrentItemPatch(
+        {
+          photoNames: nextNames,
+          photos: syncedEntries,
+        },
+        targetId
+      );
+      return;
+    }
+
+    const nextNames = photoNames.filter((_, i) => i !== idx);
+    latestPhotoEntriesRef.current = [];
     setPhotoNames(nextNames);
-    setPhotoEntries(nextEntries);
-    const sanitizedNext = sanitizePhotosForSync(nextEntries);
-    if (nextEntries.length === 0) {
+    setPhotoEntries([]);
+    if (nextNames.length === 0) {
       photosClearedIdsRef.current.add(targetId);
     }
+    syncCurrentItemPatch({ photoNames: nextNames, photos: [] }, targetId);
+  };
+
+  const handleUndoDeletePhoto = () => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const lastUndo = deletedPhotoUndoStack[deletedPhotoUndoStack.length - 1];
+    if (!lastUndo || lastUndo.targetId !== targetId) return;
+    setDeletedPhotoUndoStack((prev) => prev.slice(0, -1));
+    photosClearedIdsRef.current.delete(targetId);
+
+    const baseList =
+      latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
+    let restoredEntry = lastUndo.entry;
+    if (
+      restoredEntry.id &&
+      restoredEntry.previewUrl?.startsWith("blob:") &&
+      typeof URL !== "undefined" &&
+      typeof URL.createObjectURL === "function"
+    ) {
+      const storedFile = photoFileByIdRef.current.get(restoredEntry.id);
+      if (storedFile) {
+        restoredEntry = {
+          ...restoredEntry,
+          previewUrl: URL.createObjectURL(storedFile),
+        };
+      }
+    }
+    const insertIdx = Math.max(0, Math.min(lastUndo.index, baseList.length));
+    const nextEntries = [...baseList];
+    nextEntries.splice(insertIdx, 0, restoredEntry);
+    const { displayEntries, syncedEntries } = applyBudgetAndUploadStatuses(nextEntries);
+    latestPhotoEntriesRef.current = displayEntries;
+    setPhotoEntries(displayEntries);
+    setPhotoNames(displayEntries.map((p) => p.name));
     syncCurrentItemPatch(
       {
-        photoNames: nextNames,
-        photos: sanitizedNext,
+        photoNames: displayEntries.map((p) => p.name),
+        photos: syncedEntries,
       },
       targetId
     );
@@ -2235,7 +2471,38 @@ function ImWorkspaceInner() {
     return true;
   };
 
+  const guardUnsavedPhotosForPublishOrExport = (actionLabel: string): boolean => {
+    const entries =
+      latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
+    const uploadingCount = entries.filter((p) => p.syncStatus === "uploading").length;
+    if (uploadingCount > 0) {
+      setActiveEditorTab("media_publish");
+      setActionAlertCode("IM_PHOTOS_UPLOADING");
+      setActionAlert(
+        `업로드 중인 사진이 ${uploadingCount}장 남아 있어 ${actionLabel}을(를) 잠시 보류했어요. 완료된 뒤 다시 눌러 주세요.`
+      );
+      return false;
+    }
+    const payloadCheck = buildPhotosPayloadDetailed(entries);
+    const failedCount = entries.filter(
+      (p) => p.syncStatus === "failed_budget" || p.syncStatus === "failed_upload"
+    ).length;
+    const totalUnresolved = Math.max(failedCount, payloadCheck.dropped.length);
+    if (totalUnresolved > 0) {
+      setActiveEditorTab("media_publish");
+      setActionAlertCode("IM_PHOTOS_UNSAVED");
+      setActionAlert(
+        `미저장 사진이 ${totalUnresolved}장 있어 ${actionLabel}을(를) 보류했어요. 4단계에서 [재시도] 또는 [목록에서 제외] 후 진행해 주세요.`
+      );
+      return false;
+    }
+    return true;
+  };
+
   const guardStaleHighlightsForPublishOrExport = (actionLabel: string): boolean => {
+    if (!guardUnsavedPhotosForPublishOrExport(actionLabel)) {
+      return false;
+    }
     if (!guardIncompleteRentRollForPublishOrExport(actionLabel)) {
       return false;
     }
@@ -2404,11 +2671,18 @@ function ImWorkspaceInner() {
   const handleOpenStudio = async (e: React.MouseEvent<HTMLElement>) => {
     e.preventDefault();
     if (isProvisioningSheet || isTargetBlocked || !currentItem) return;
+    await waitForPendingPhotoCompressions();
     const existingBid = currentItem?.buildingId || "";
     const isPublishedDirty = Boolean(
       currentItem?.status === "published" &&
         (currentItem.isDirty || currentItem.hasUnpublishedEdits)
     );
+    if (
+      !(isPublishedDirty && exportEditionScope === "published") &&
+      !guardUnsavedPhotosForPublishOrExport("10면 슬라이드 편집")
+    ) {
+      return;
+    }
     const target =
       isPublishedDirty && exportEditionScope === "published" && UUID_REGEX.test(existingBid)
         ? { buildingId: existingBid, documentId: currentItem.documentId }
@@ -2465,6 +2739,7 @@ function ImWorkspaceInner() {
   const handleDownloadPptx = async (e?: React.MouseEvent<HTMLElement>) => {
     e?.preventDefault();
     if (isProvisioningSheet || isDownloadingPptx || isTargetBlocked || !currentItem) return;
+    await waitForPendingPhotoCompressions();
     const isPublishedDirty = Boolean(
       currentItem?.status === "published" &&
         (currentItem.isDirty || currentItem.hasUnpublishedEdits)
@@ -2549,6 +2824,7 @@ function ImWorkspaceInner() {
     ) {
       return;
     }
+    await waitForPendingPhotoCompressions();
     const isPublishedDirty = Boolean(
       currentItem?.status === "published" &&
         (currentItem.isDirty || currentItem.hasUnpublishedEdits)
@@ -2871,7 +3147,7 @@ function ImWorkspaceInner() {
           data?.buildingId &&
           originItem.buildingId !== data.buildingId
         ) {
-          await fetch("/api/broker/workspace/summary", {
+          void fetch("/api/broker/workspace/summary", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -4041,7 +4317,22 @@ function ImWorkspaceInner() {
             onFilesSelected={handlePhotoFilesSelected}
             onUpdatePhotoMeta={handleUpdatePhotoMeta}
             onReorderPhoto={handleReorderPhoto}
-            onRemovePhotoAtIndex={handleRemovePhotoAtIndex}
+            onRemovePhotoAtIndex={(entry, idx) => handleRemovePhotoAtIndex(entry, idx)}
+            onRetryPhotoAtIndex={handleRetryPhotoAtIndex}
+            onExcludePhotoAtIndex={(entry, idx) =>
+              handleRemovePhotoAtIndex(entry, idx, { skipUndo: true })
+            }
+            photoDuplicateNotice={photoDuplicateNotice}
+            onDismissPhotoDuplicateNotice={() => setPhotoDuplicateNotice(null)}
+            lastDeletedPhotoUndo={
+              deletedPhotoUndoStack.length > 0 &&
+              deletedPhotoUndoStack[deletedPhotoUndoStack.length - 1]?.targetId ===
+                (currentItem?.id || selectedId)
+                ? deletedPhotoUndoStack[deletedPhotoUndoStack.length - 1]
+                : null
+            }
+            onUndoDeletePhoto={handleUndoDeletePhoto}
+            onDismissUndoDeletePhoto={() => setDeletedPhotoUndoStack([])}
             isGenerating={isGenerating}
             isShareLinkCopied={isShareLinkCopied}
             generateButtonLabel={generateButtonLabel}
@@ -4182,13 +4473,33 @@ function ImWorkspaceInner() {
             />
           )
         }
-        saveState={
-          autosave.status === "idle" &&
-          currentItem &&
-          (currentItem.status === "published" || Boolean(activeImSavedTimestamp))
-            ? "saved"
-            : autosave.status
-        }
+        saveState={(() => {
+          const failedPhotosCount = photoEntries.filter(
+            (p) => p.syncStatus === "failed_budget" || p.syncStatus === "failed_upload"
+          ).length;
+          if (
+            autosave.status === "saving" ||
+            autosave.status === "error" ||
+            autosave.status === "conflict" ||
+            autosave.status === "offline"
+          ) {
+            return autosave.status;
+          }
+          if (failedPhotosCount > 0) {
+            return "error";
+          }
+          if (currentItem?.isDirty || autosave.dirty || isCompressingPhotos) {
+            return "dirty";
+          }
+          if (
+            autosave.status === "idle" &&
+            currentItem &&
+            (currentItem.status === "published" || Boolean(activeImSavedTimestamp))
+          ) {
+            return "saved";
+          }
+          return autosave.status;
+        })()}
         lastSavedAt={autosave.lastSavedAt ?? activeImSavedTimestamp}
         onRetrySave={() => {
           void autosave.flush();

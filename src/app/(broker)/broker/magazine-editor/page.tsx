@@ -822,7 +822,17 @@ function MagazineEditorWorkspace() {
             lastEditedIssueId={s.lastEditedIssueId}
             onRecordEditedIssueId={s.recordEditedIssueId}
             newsPool={s.newsPool} preferredRegions={s.preferredRegions} preferredChannels={s.preferredChannels}
-            deals={s.deals} selectedDeals={selectedDeals} selectedDealIds={s.selectedDealIds}
+            deals={s.deals}
+            dealsLoading={!s.isDealsCatalogLoaded}
+            dealsLoadError={
+              s.deals.length === 0 &&
+              s.statusBanner?.tone === "error" &&
+              s.statusBanner.message.includes("매물 목록")
+                ? s.statusBanner.message
+                : null
+            }
+            onRetryLoadDeals={() => void s.handleManualSync()}
+            selectedDeals={selectedDeals} selectedDealIds={s.selectedDealIds}
             onToggleDeal={curation.handleToggleDeal}
             onRequestReplaceDeal={(dealId) => {
               s.requestDealAddition([dealId], "manual");

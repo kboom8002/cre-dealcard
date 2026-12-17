@@ -1,7 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import type { RentRollRowItem, RentRollStatus } from "@/lib/rent-roll/tsv-parser";
+import type {
+  ManwonParseErrorKind,
+  ParseManwonCellResult,
+  RentRollRowItem,
+  RentRollStatus,
+} from "@/lib/rent-roll/tsv-parser";
 import {
   parseTsvRentRoll,
   parseManwonCellInput,
@@ -21,7 +26,6 @@ import {
   type MobileRentRollFocusRequest,
   formatAreaValueForDisplay,
   parseAreaCellValue,
-  parseManwonCellValue,
 } from "./MobileRentRollCards";
 import { mapTextParsedFloorLeasesToRentRollRows } from "@/lib/rent-roll/floor-lease-mapper";
 
@@ -113,6 +117,53 @@ interface PendingDeleteConfirmation {
   reason: "merged_anchor" | "last_row";
   affectedLabels: string[];
 }
+
+interface SingleColumnPasteDiffItem {
+  rowIndex: number;
+  rowId: string;
+  rowLabel: string;
+  rawLine: string;
+  status:
+    | "changed"
+    | "unchanged"
+    | "blank_kept"
+    | "unit_confirm"
+    | "precision_confirm"
+    | "invalid_skipped";
+  beforeLabel: string;
+  afterLabel: string;
+  parsed?: ParseManwonCellResult;
+  beforeNumeric?: number;
+  afterNumeric?: number;
+}
+
+type PendingPasteConfirmation =
+  | {
+      kind: "single_column";
+      docScopeKey: string;
+      colKey: string;
+      colLabel: string;
+      startRowIdx: number;
+      rowDiffs: SingleColumnPasteDiffItem[];
+      beforeSumManwon: number;
+      afterSumManwon: number;
+      unitConfirmCount: number;
+      precisionConfirmCount: number;
+      invalidCount: number;
+      proposedRows: RentRollRowItem[];
+    }
+  | {
+      kind: "multi_column";
+      docScopeKey: string;
+      rawClipboard: string;
+      pastedRows: RentRollRowItem[];
+      hasUnitConfirmNeeded: boolean;
+      hasInvalidCells: boolean;
+      beforeCount: number;
+      beforeRentSum: number;
+      pastedRentSum: number;
+      hasUnitMistakes: boolean;
+    };
 
 function buildDeleteContractSignature(
   row: Pick<RentRollRowItem, "contractGroup" | "parentContractId">,
@@ -342,9 +393,12 @@ export function RentRollGrid({
     useState<MobileRentRollFocusRequest | null>(null);
   const [internalActiveRowId, setInternalActiveRowId] = useState<string | null>(null);
   const [contextMenuRowIdx, setContextMenuRowIdx] = useState<number | null>(null);
+  const [pendingPasteConfirm, setPendingPasteConfirm] =
+    useState<PendingPasteConfirmation | null>(null);
   const prevNonVacantRef = useRef<Record<string, { use: string; tenantName?: string }>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const addFloorBtnRef = useRef<HTMLButtonElement>(null);
   const rowsRef = useRef<RentRollRowItem[]>(rows);
   rowsRef.current = rows;
   const docScopeKeyRef = useRef<string>(effectiveDocScopeKey);
@@ -394,6 +448,7 @@ export function RentRollGrid({
     setPasteNotice(null);
     setCellDraft(null);
     setContextMenuRowIdx(null);
+    setPendingPasteConfirm(null);
   }, [effectiveDocScopeKey]);
 
   useEffect(() => {
@@ -841,6 +896,7 @@ export function RentRollGrid({
       const cloned: RentRollRowItem = {
         ...source,
         id: `rr-dup-${Date.now()}-${rows.length}`,
+        isProvisionalDuplicate: true,
       };
       const next = [...rows];
       next.splice(index + 1, 0, cloned);
@@ -1083,28 +1139,299 @@ export function RentRollGrid({
   };
 
   // TSV Clipboard Paste Handler
-  const applyTsvText = useCallback(
+  const openMultiColumnPasteConfirmOrApply = useCallback(
     (clipboardData: string): boolean => {
       if (!clipboardData || (!clipboardData.includes("\t") && !clipboardData.includes("\n"))) {
         return false;
       }
-      const result = parseTsvRentRoll(clipboardData, rows.length + 1);
-      if (result.rows.length > 0) {
-        const sortedRows = [...result.rows].sort(
-          (a, b) => rankFloorTopDown(b.floor) - rankFloorTopDown(a.floor)
-        );
-        onChange(sortedRows);
-        setPasteNotice(
-          result.hasUnitMistakes
-            ? "⚠️ 엑셀 데이터 중 원 단위(예: 50,000,000)가 감지되어 만 원(5,000만 원)으로 자동 보정되었습니다."
-            : `✓ ${sortedRows.length}개 행이 최고층→지하순으로 반영되었습니다.`
-        );
-        setTimeout(() => setPasteNotice(null), 8000);
+      const hasMultiColDelimiter =
+        clipboardData.includes("\t") ||
+        clipboardData.includes("|") ||
+        clipboardData.includes(",");
+      if (!hasMultiColDelimiter) {
+        return false;
+      }
+      const result = parseTsvRentRoll(clipboardData, rowsRef.current.length + 1, {
+        requireUnitConfirmation: true,
+      });
+      if (result.rows.length === 0) {
+        return false;
+      }
+      const hasUnitConfirmNeeded = result.rows.some(
+        (r) =>
+          r.depositParseError === "unit_confirmation_needed" ||
+          r.monthlyRentParseError === "unit_confirmation_needed" ||
+          r.maintenanceParseError === "unit_confirmation_needed",
+      );
+      const hasInvalidCells = result.rows.some(
+        (r) =>
+          r.depositInputState === "invalid" ||
+          r.monthlyRentInputState === "invalid" ||
+          r.maintenanceInputState === "invalid",
+      );
+
+      if (rowsRef.current.length > 0 || hasUnitConfirmNeeded || hasInvalidCells) {
+        const beforeSummary = summarizeRentRollContracts(rowsRef.current);
+        const pastedSummary = summarizeRentRollContracts(result.rows);
+        setPendingPasteConfirm({
+          kind: "multi_column",
+          docScopeKey: docScopeKeyRef.current,
+          rawClipboard: clipboardData,
+          pastedRows: result.rows,
+          hasUnitConfirmNeeded,
+          hasInvalidCells,
+          beforeCount: rowsRef.current.length,
+          beforeRentSum: beforeSummary.totalMonthlyRentManwon,
+          pastedRentSum: pastedSummary.totalMonthlyRentManwon,
+          hasUnitMistakes: result.hasUnitMistakes,
+        });
         return true;
       }
-      return false;
+
+      const sortedRows = [...result.rows].sort(
+        (a, b) => rankFloorTopDown(b.floor) - rankFloorTopDown(a.floor),
+      );
+      commitRowsWithUndo(sortedRows);
+      setPasteNotice(
+        result.hasUnitMistakes
+          ? "⚠️ 엑셀 데이터 중 원 단위(예: 50,000,000)가 감지되어 만 원(5,000만 원)으로 자동 보정되었습니다."
+          : `✓ ${sortedRows.length}개 행이 최고층→지하순으로 반영되었습니다.`,
+      );
+      setTimeout(() => setPasteNotice(null), 8000);
+      return true;
     },
-    [onChange, rows.length]
+    [commitRowsWithUndo],
+  );
+
+  const openSingleColumnPasteConfirm = useCallback(
+    (clipboardData: string, targetRowIdx: number, colKey: string): boolean => {
+      const rawLines = clipboardData.split(/\r?\n/);
+      if (rawLines.length > 1 && rawLines[rawLines.length - 1] === "") {
+        rawLines.pop();
+      }
+      const colLines = rawLines.map((s) => s.trim());
+      if (colLines.length === 0) return false;
+
+      const isAmountCol =
+        colKey === "depositManwon" ||
+        colKey === "monthlyRentManwon" ||
+        colKey === "maintenanceManwon";
+      const isAreaCol = colKey === "areaSqm" || colKey === "exclusiveAreaSqm";
+      const isTextCol =
+        colKey === "tenantName" ||
+        colKey === "use" ||
+        colKey === "unit" ||
+        colKey === "leaseExpiry";
+
+      if (!isAmountCol && !isAreaCol && !isTextCol) {
+        return false;
+      }
+
+      const colLabelMap: Record<string, string> = {
+        depositManwon: "보증금(만)",
+        monthlyRentManwon: "월세(만)",
+        maintenanceManwon: "관리비(만)",
+        areaSqm: "면적",
+        exclusiveAreaSqm: "전용면적",
+        tenantName: "임차인",
+        use: "업종/용도",
+        unit: "호실",
+        leaseExpiry: "만기일",
+      };
+
+      const currentRows = rowsRef.current;
+      const proposedRows = currentRows.map((r) => ({ ...r }));
+      const rowDiffs: SingleColumnPasteDiffItem[] = [];
+      let unitConfirmCount = 0;
+      let precisionConfirmCount = 0;
+      let invalidCount = 0;
+
+      for (let offset = 0; offset < colLines.length; offset += 1) {
+        const idx = targetRowIdx + offset;
+        if (idx >= proposedRows.length) break;
+        const row = proposedRows[idx];
+        const rawLine = colLines[offset];
+        const rowLabel = formatKoreanRowDeleteLabel(row);
+
+        if (rawLine === "") {
+          const beforeVal = isAmountCol
+            ? String((row[colKey as keyof RentRollRowItem] as number | undefined) ?? 0)
+            : String(row[colKey as keyof RentRollRowItem] ?? "");
+          rowDiffs.push({
+            rowIndex: idx,
+            rowId: row.id,
+            rowLabel,
+            rawLine,
+            status: "blank_kept",
+            beforeLabel: beforeVal,
+            afterLabel: "기존 값 유지",
+          });
+          continue;
+        }
+
+        if (isAmountCol) {
+          const beforeNumeric = Number(
+            (row[colKey as keyof RentRollRowItem] as number | undefined) ?? 0,
+          );
+          const parsed = parseManwonCellInput(rawLine);
+
+          if (parsed.inputState === "entered") {
+            const stateField =
+              colKey === "depositManwon"
+                ? "depositInputState"
+                : colKey === "monthlyRentManwon"
+                  ? "monthlyRentInputState"
+                  : "maintenanceInputState";
+            const rawField =
+              colKey === "depositManwon"
+                ? "depositRawInput"
+                : colKey === "monthlyRentManwon"
+                  ? "monthlyRentRawInput"
+                  : "maintenanceRawInput";
+            const errField =
+              colKey === "depositManwon"
+                ? "depositParseError"
+                : colKey === "monthlyRentManwon"
+                  ? "monthlyRentParseError"
+                  : "maintenanceParseError";
+            proposedRows[idx] = {
+              ...row,
+              [colKey]: parsed.manwon,
+              [stateField]: "entered",
+              [rawField]: undefined,
+              [errField]: undefined,
+            };
+            rowDiffs.push({
+              rowIndex: idx,
+              rowId: row.id,
+              rowLabel,
+              rawLine,
+              status: parsed.manwon === beforeNumeric ? "unchanged" : "changed",
+              beforeLabel: String(beforeNumeric),
+              afterLabel: String(parsed.manwon),
+              parsed,
+              beforeNumeric,
+              afterNumeric: parsed.manwon,
+            });
+          } else if (parsed.errorKind === "unit_confirmation_needed") {
+            unitConfirmCount += 1;
+            rowDiffs.push({
+              rowIndex: idx,
+              rowId: row.id,
+              rowLabel,
+              rawLine,
+              status: "unit_confirm",
+              beforeLabel: String(beforeNumeric),
+              afterLabel: `확인 필요 (${rawLine} → 원 기준 ${parsed.suggestedManwon?.toLocaleString("ko-KR")}만 원?)`,
+              parsed,
+              beforeNumeric,
+            });
+          } else if (parsed.errorKind === "precision_confirmation_needed") {
+            precisionConfirmCount += 1;
+            rowDiffs.push({
+              rowIndex: idx,
+              rowId: row.id,
+              rowLabel,
+              rawLine,
+              status: "precision_confirm",
+              beforeLabel: String(beforeNumeric),
+              afterLabel: `반올림 확인 (${rawLine} → ${parsed.suggestedManwon?.toLocaleString("ko-KR")}만 원?)`,
+              parsed,
+              beforeNumeric,
+            });
+          } else {
+            invalidCount += 1;
+            rowDiffs.push({
+              rowIndex: idx,
+              rowId: row.id,
+              rowLabel,
+              rawLine,
+              status: "invalid_skipped",
+              beforeLabel: String(beforeNumeric),
+              afterLabel: `오류 ('${rawLine}') · 기존 값 유지`,
+              parsed,
+              beforeNumeric,
+            });
+          }
+        } else if (isAreaCol) {
+          const parsedArea = parseAreaCellValue(rawLine, effectiveAreaUnit);
+          const beforeStr = formatAreaValueForDisplay(
+            row[colKey as "areaSqm" | "exclusiveAreaSqm"],
+            effectiveAreaUnit,
+          );
+          if (parsedArea !== undefined) {
+            proposedRows[idx] = { ...row, [colKey]: parsedArea, areaPyeong: undefined };
+            rowDiffs.push({
+              rowIndex: idx,
+              rowId: row.id,
+              rowLabel,
+              rawLine,
+              status: "changed",
+              beforeLabel: beforeStr || "-",
+              afterLabel: formatAreaValueForDisplay(parsedArea, effectiveAreaUnit),
+            });
+          } else {
+            invalidCount += 1;
+            rowDiffs.push({
+              rowIndex: idx,
+              rowId: row.id,
+              rowLabel,
+              rawLine,
+              status: "invalid_skipped",
+              beforeLabel: beforeStr || "-",
+              afterLabel: `오류 ('${rawLine}') · 기존 값 유지`,
+            });
+          }
+        } else {
+          const beforeStr = String(row[colKey as keyof RentRollRowItem] ?? "");
+          if (colKey === "leaseExpiry") {
+            const expParsed = parseLeaseExpiryDate(rawLine);
+            proposedRows[idx] = {
+              ...row,
+              leaseExpiry: rawLine,
+              normalizedExpiry: expParsed.normalized,
+              isExpired: expParsed.isExpired,
+            };
+          } else {
+            proposedRows[idx] = { ...row, [colKey]: rawLine };
+          }
+          rowDiffs.push({
+            rowIndex: idx,
+            rowId: row.id,
+            rowLabel,
+            rawLine,
+            status: rawLine === beforeStr ? "unchanged" : "changed",
+            beforeLabel: beforeStr || "-",
+            afterLabel: rawLine,
+          });
+        }
+      }
+
+      const beforeSummary = summarizeRentRollContracts(currentRows);
+      const afterSummary = summarizeRentRollContracts(proposedRows);
+      const pickSum = (s: ReturnType<typeof summarizeRentRollContracts>): number => {
+        if (colKey === "depositManwon") return s.totalDepositManwon;
+        if (colKey === "maintenanceManwon") return s.totalMaintenanceManwon;
+        return s.totalMonthlyRentManwon;
+      };
+
+      setPendingPasteConfirm({
+        kind: "single_column",
+        docScopeKey: docScopeKeyRef.current,
+        colKey,
+        colLabel: colLabelMap[colKey] || colKey,
+        startRowIdx: targetRowIdx,
+        rowDiffs,
+        beforeSumManwon: pickSum(beforeSummary),
+        afterSumManwon: pickSum(afterSummary),
+        unitConfirmCount,
+        precisionConfirmCount,
+        invalidCount,
+        proposedRows,
+      });
+      return true;
+    },
+    [effectiveAreaUnit],
   );
 
   const handlePaste = (e: React.ClipboardEvent) => {
@@ -1112,62 +1439,38 @@ export function RentRollGrid({
     if (!clipboardData || (!clipboardData.includes("\t") && !clipboardData.includes("\n"))) {
       return;
     }
-    // 단일 열 세로 붙여넣기 (탭 없이 개행만 있고, 현재 선택된 셀이 층이 아닌 단일 컬럼일 때)
-    if (
-      !clipboardData.includes("\t") &&
-      activeCell &&
-      activeCell.colKey !== "floor"
-    ) {
-      const colLines = clipboardData
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
-      if (colLines.length >= 2) {
-        const key = activeCell.colKey;
-        const isNumericCol =
-          key === "depositManwon" ||
-          key === "monthlyRentManwon" ||
-          key === "maintenanceManwon" ||
-          key === "areaSqm" ||
-          key === "exclusiveAreaSqm";
-        if (isNumericCol || key === "tenantName" || key === "use" || key === "unit" || key === "leaseExpiry") {
-          e.preventDefault();
-          const nextRows = rows.map((r) => ({ ...r }));
-          for (let offset = 0; offset < colLines.length; offset++) {
-            const targetIdx = activeCell.rowIdx + offset;
-            if (targetIdx >= nextRows.length) break;
-            const rawVal = colLines[offset];
-            if (isNumericCol) {
-              const numVal = Number(rawVal.replace(/,/g, ""));
-              if (Number.isFinite(numVal) && numVal >= 0) {
-                if (key === "areaSqm" || key === "exclusiveAreaSqm") {
-                  const sqm = effectiveAreaUnit === "pyeong" ? Number((numVal * 3.305785).toFixed(2)) : numVal;
-                  (nextRows[targetIdx] as Record<string, unknown>)[key] = sqm;
-                } else {
-                  (nextRows[targetIdx] as Record<string, unknown>)[key] = numVal;
-                }
-              }
-            } else {
-              (nextRows[targetIdx] as Record<string, unknown>)[key] = rawVal;
-            }
-          }
-          commitRowsWithUndo(nextRows);
-          setCellDraft(null);
-          setPasteNotice(`✓ 선택한 열에 ${Math.min(colLines.length, nextRows.length - activeCell.rowIdx)}개 값을 채웠습니다.`);
-          setTimeout(() => setPasteNotice(null), 5000);
-          return;
-        }
+    e.preventDefault();
+    e.stopPropagation();
+    (e.nativeEvent as unknown as { __rrPasteHandled?: boolean }).__rrPasteHandled = true;
+
+    const hasMultiColDelimiter =
+      clipboardData.includes("\t") ||
+      clipboardData.includes("|") ||
+      clipboardData.includes(",");
+
+    // 단일 열 세로 붙여넣기 (탭/다열 구분자 없이 개행만 있고, 현재 선택된 셀이 층이 아닌 단일 컬럼일 때)
+    if (!hasMultiColDelimiter && activeCell && activeCell.colKey !== "floor") {
+      if (openSingleColumnPasteConfirm(clipboardData, activeCell.rowIdx, activeCell.colKey)) {
+        return;
       }
     }
-    e.preventDefault();
-    applyTsvText(clipboardData);
+
+    if (!hasMultiColDelimiter) {
+      setPasteNotice(
+        "💡 한 열의 숫자를 세로로 붙여넣으려면 보증금·월세 등 입력칸을 먼저 클릭한 뒤 붙여넣어 주세요.",
+      );
+      setTimeout(() => setPasteNotice(null), 6000);
+      return;
+    }
+
+    openMultiColumnPasteConfirmOrApply(clipboardData);
   };
 
   const handleClickPasteFromClipboard = async () => {
     try {
       if (navigator.clipboard && typeof navigator.clipboard.readText === "function") {
         const text = await navigator.clipboard.readText();
-        if (applyTsvText(text)) return;
+        if (openMultiColumnPasteConfirmOrApply(text)) return;
       }
     } catch {
       // Fallback if clipboard read permission denied
@@ -1250,10 +1553,30 @@ export function RentRollGrid({
     }
   };
 
-  // Global paste listener while RentRollGrid is visible on screen
+  // Global paste listener while RentRollGrid is visible on screen (single-owner guard)
   useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      return (
+        target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable
+      );
+    };
+
     const onWindowPaste = (e: ClipboardEvent) => {
-      if (!containerRef.current || containerRef.current.offsetParent === null) return;
+      if (
+        e.defaultPrevented ||
+        (e as unknown as { __rrPasteHandled?: boolean }).__rrPasteHandled ||
+        isEditableTarget(e.target)
+      ) {
+        return;
+      }
+      if (!containerRef.current || !document.body.contains(containerRef.current)) return;
+      if (containerRef.current.closest(".hidden") || containerRef.current.closest("[hidden]")) {
+        return;
+      }
       const activeEl = document.activeElement as HTMLElement | null;
       if (
         activeEl &&
@@ -1266,14 +1589,14 @@ export function RentRollGrid({
         return;
       }
       const text = e.clipboardData?.getData("text") || "";
-      if (text && (text.includes("\t") || text.includes("\n"))) {
+      if (text && (text.includes("\t") || text.includes("|") || text.includes(","))) {
         e.preventDefault();
-        applyTsvText(text);
+        openMultiColumnPasteConfirmOrApply(text);
       }
     };
     window.addEventListener("paste", onWindowPaste);
     return () => window.removeEventListener("paste", onWindowPaste);
-  }, [applyTsvText]);
+  }, [openMultiColumnPasteConfirmOrApply]);
 
   const scrollDesktopCellIntoSafeViewport = useCallback(
     (cellEl: HTMLInputElement, opts?: { includeHeader?: boolean; callScrollIntoView?: boolean }) => {
@@ -1464,14 +1787,35 @@ export function RentRollGrid({
   );
 
   useEffect(() => {
-    if (!activeCell) return;
+    if (!activeCell || contextMenuRowIdx !== null) return;
     const includeHeader = pendingHeaderJumpRef.current;
     pendingHeaderJumpRef.current = false;
     focusGridCell(activeCell.rowIdx, activeCell.colKey, {
       preventScroll: true,
       includeHeader,
     });
-  }, [activeCell, rows.length, focusGridCell]);
+  }, [activeCell, rows.length, contextMenuRowIdx, focusGridCell]);
+
+  // Close row <details> menu on Escape or outside click
+  useEffect(() => {
+    if (contextMenuRowIdx === null) return;
+    const onDocKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setContextMenuRowIdx(null);
+      }
+    };
+    const onDocPointerDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest("[data-rr-row-menu]")) return;
+      setContextMenuRowIdx(null);
+    };
+    window.addEventListener("keydown", onDocKeyDown);
+    window.addEventListener("mousedown", onDocPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onDocKeyDown);
+      window.removeEventListener("mousedown", onDocPointerDown);
+    };
+  }, [contextMenuRowIdx]);
 
   // Global Ctrl+Z / Cmd+Z handler across mobile (<640px) and desktop (>=640px), strictly scoped to visible RentRollGrid
   useEffect(() => {
@@ -1519,8 +1863,8 @@ export function RentRollGrid({
       e.preventDefault();
       if (rowIdx >= rows.length - 1) {
         if (e.key === "Enter") {
-          handleAddRow();
-          setActiveCell({ rowIdx: 0, colKey });
+          setActiveCell(null);
+          addFloorBtnRef.current?.focus();
         }
       } else {
         setActiveCell({ rowIdx: rowIdx + 1, colKey });
@@ -1557,8 +1901,9 @@ export function RentRollGrid({
     let yieldBlockReason: string | null = null;
 
     if (!summary.isYieldComputable) {
-      yieldBlockReason =
-        summary.activeLeaseContractCount === 0
+      yieldBlockReason = summary.hasInvalidAmount
+        ? "잘못된 금액 또는 확인 필요 입력 있음 · 수익률 계산 대기"
+        : summary.activeLeaseContractCount === 0
           ? "임대 계약 미입력 · 수익률 계산 대기"
           : summary.hasAnyMissingDeposit || summary.hasAnyMissingRent
             ? "임대 금액 미입력 · 수익률 계산 대기"
@@ -1610,6 +1955,8 @@ export function RentRollGrid({
       firstUnenteredRowIndex: summary.firstUnenteredOccupiedRowIndex,
       firstUnenteredRowId: summary.firstUnenteredOccupiedRowId,
       firstMissingFieldTarget: summary.firstMissingFieldTarget,
+      hasInvalidAmount: summary.hasInvalidAmount,
+      invalidAmountRowCount: summary.invalidAmountRowCount,
       basicFilledCount,
     };
   }, [rows, askingPriceManwon]);
@@ -1707,6 +2054,256 @@ export function RentRollGrid({
       ? pendingDeleteConfirm
       : null;
 
+  const activePendingPasteConfirm =
+    pendingPasteConfirm && pendingPasteConfirm.docScopeKey === effectiveDocScopeKey
+      ? pendingPasteConfirm
+      : null;
+
+  const latestUnconsumedEntry =
+    scopedUnconsumedEntries.length > 0
+      ? scopedUnconsumedEntries[scopedUnconsumedEntries.length - 1]
+      : null;
+
+  const applySingleColPasteWithMode = (
+    confirm: Extract<PendingPasteConfirmation, { kind: "single_column" }>,
+    resolutionMode: "valid_only" | "won" | "manwon" | "round",
+  ) => {
+    const nextRows = confirm.proposedRows.map((r) => ({ ...r }));
+    const colKey = confirm.colKey as "depositManwon" | "monthlyRentManwon" | "maintenanceManwon";
+    const stateField =
+      colKey === "depositManwon"
+        ? "depositInputState"
+        : colKey === "monthlyRentManwon"
+          ? "monthlyRentInputState"
+          : "maintenanceInputState";
+    const rawField =
+      colKey === "depositManwon"
+        ? "depositRawInput"
+        : colKey === "monthlyRentManwon"
+          ? "monthlyRentRawInput"
+          : "maintenanceRawInput";
+    const errField =
+      colKey === "depositManwon"
+        ? "depositParseError"
+        : colKey === "monthlyRentManwon"
+          ? "monthlyRentParseError"
+          : "maintenanceParseError";
+
+    for (const diff of confirm.rowDiffs) {
+      if (diff.status === "unit_confirm" && diff.parsed) {
+        if (resolutionMode === "won" && diff.parsed.suggestedManwon !== undefined) {
+          nextRows[diff.rowIndex] = {
+            ...nextRows[diff.rowIndex],
+            [colKey]: diff.parsed.suggestedManwon,
+            [stateField]: "entered",
+            [rawField]: undefined,
+            [errField]: undefined,
+          };
+        } else if (resolutionMode === "manwon" && diff.parsed.exactKrw !== undefined) {
+          nextRows[diff.rowIndex] = {
+            ...nextRows[diff.rowIndex],
+            [colKey]: diff.parsed.exactKrw,
+            [stateField]: "entered",
+            [rawField]: undefined,
+            [errField]: undefined,
+          };
+        }
+      } else if (
+        diff.status === "precision_confirm" &&
+        resolutionMode === "round" &&
+        diff.parsed?.suggestedManwon !== undefined
+      ) {
+        nextRows[diff.rowIndex] = {
+          ...nextRows[diff.rowIndex],
+          [colKey]: diff.parsed.suggestedManwon,
+          [stateField]: "entered",
+          [rawField]: undefined,
+          [errField]: undefined,
+        };
+      }
+    }
+
+    commitRowsWithUndo(nextRows);
+    setCellDraft(null);
+    setPendingPasteConfirm(null);
+    const appliedCount = confirm.rowDiffs.filter(
+      (d) => d.status === "changed" || d.status === "unchanged" || (resolutionMode !== "valid_only" && (d.status === "unit_confirm" || d.status === "precision_confirm")),
+    ).length;
+    setPasteNotice(
+      `✓ ${confirm.colLabel} 열에 ${appliedCount}개 값을 반영했습니다.${confirm.invalidCount > 0 ? ` (오류 ${confirm.invalidCount}건 기존 값 유지)` : ""}`,
+    );
+    setTimeout(() => setPasteNotice(null), 6000);
+  };
+
+  const applyMultiColPaste = (
+    confirm: Extract<PendingPasteConfirmation, { kind: "multi_column" }>,
+    mode: "append" | "replace",
+    convertUnitMistakesToWon: boolean,
+  ) => {
+    const baseRows = convertUnitMistakesToWon
+      ? parseTsvRentRoll(confirm.rawClipboard, rowsRef.current.length + 1, {
+          requireUnitConfirmation: false,
+        }).rows
+      : confirm.pastedRows;
+
+    const stamp = Date.now();
+    const preparedRows = baseRows.map((r, i) => ({
+      ...r,
+      id: `rr-paste-${stamp}-${i}`,
+    }));
+
+    if (mode === "append") {
+      commitRowsWithUndo([...rowsRef.current, ...preparedRows]);
+      setPasteNotice(`✓ 기존 표 뒤에 ${preparedRows.length}개 행을 추가했습니다.`);
+    } else {
+      const sorted = [...preparedRows].sort(
+        (a, b) => rankFloorTopDown(b.floor) - rankFloorTopDown(a.floor),
+      );
+      commitRowsWithUndo(sorted);
+      setPasteNotice(`✓ ${sorted.length}개 행으로 표를 교체했습니다.`);
+    }
+    setCellDraft(null);
+    setPendingPasteConfirm(null);
+    setTimeout(() => setPasteNotice(null), 6000);
+  };
+
+  const applyDesktopAmountCellInput = (
+    index: number,
+    field: "deposit" | "monthlyRent" | "maintenance",
+    raw: string,
+  ) => {
+    const parsed = parseManwonCellInput(raw);
+    if (field === "deposit") {
+      handleUpdateRow(index, {
+        depositManwon: parsed.manwon,
+        depositInputState: parsed.inputState,
+        depositRawInput: parsed.inputState === "invalid" ? raw : undefined,
+        depositParseError: parsed.inputState === "invalid" ? parsed.errorKind : undefined,
+      });
+    } else if (field === "monthlyRent") {
+      handleUpdateRow(index, {
+        monthlyRentManwon: parsed.manwon,
+        monthlyRentInputState: parsed.inputState,
+        monthlyRentRawInput: parsed.inputState === "invalid" ? raw : undefined,
+        monthlyRentParseError: parsed.inputState === "invalid" ? parsed.errorKind : undefined,
+      });
+    } else {
+      handleUpdateRow(index, {
+        maintenanceManwon: parsed.manwon,
+        maintenanceInputState: parsed.inputState,
+        maintenanceRawInput: parsed.inputState === "invalid" ? raw : undefined,
+        maintenanceParseError: parsed.inputState === "invalid" ? parsed.errorKind : undefined,
+      });
+    }
+  };
+
+  const confirmDesktopAmountResolution = (
+    index: number,
+    field: "deposit" | "monthlyRent" | "maintenance",
+    manwonValue: number | null,
+  ) => {
+    setCellDraft(null);
+    const nextState = manwonValue === null ? "missing" : "entered";
+    const val = manwonValue ?? 0;
+    if (field === "deposit") {
+      handleUpdateRow(index, {
+        depositManwon: val,
+        depositInputState: nextState,
+        depositRawInput: undefined,
+        depositParseError: undefined,
+      });
+    } else if (field === "monthlyRent") {
+      handleUpdateRow(index, {
+        monthlyRentManwon: val,
+        monthlyRentInputState: nextState,
+        monthlyRentRawInput: undefined,
+        monthlyRentParseError: undefined,
+      });
+    } else {
+      handleUpdateRow(index, {
+        maintenanceManwon: val,
+        maintenanceInputState: nextState,
+        maintenanceRawInput: undefined,
+        maintenanceParseError: undefined,
+      });
+    }
+  };
+
+  const renderDesktopInvalidResolution = (
+    index: number,
+    field: "deposit" | "monthlyRent" | "maintenance",
+    rawInput: string | undefined,
+    errorKind: ManwonParseErrorKind | undefined,
+  ) => {
+    const parsed = parseManwonCellInput(rawInput ?? "");
+    const effectiveError = errorKind ?? parsed.errorKind ?? "invalid_format";
+    if (effectiveError === "precision_confirmation_needed" && parsed.suggestedManwon !== undefined) {
+      return (
+        <div
+          data-testid={`rr-cell-error-${index}-${field}`}
+          className="mt-1 flex flex-wrap items-center justify-end gap-1 text-sm"
+        >
+          <button
+            type="button"
+            onClick={() => confirmDesktopAmountResolution(index, field, parsed.suggestedManwon!)}
+            className="rounded bg-[#1D4ED8] px-1.5 py-0.5 text-white font-bold cursor-pointer whitespace-nowrap"
+          >
+            반올림 적용 ({parsed.suggestedManwon.toLocaleString("ko-KR")}만 원)
+          </button>
+          <button
+            type="button"
+            onClick={() => confirmDesktopAmountResolution(index, field, null)}
+            className="rounded border border-[#CBD5E1] bg-white px-1.5 py-0.5 text-[#334155] font-semibold cursor-pointer"
+          >
+            지우기
+          </button>
+        </div>
+      );
+    }
+    if (
+      effectiveError === "unit_confirmation_needed" &&
+      parsed.exactKrw !== undefined &&
+      parsed.suggestedManwon !== undefined
+    ) {
+      return (
+        <div
+          data-testid={`rr-cell-error-${index}-${field}`}
+          className="mt-1 flex flex-wrap items-center justify-end gap-1 text-sm"
+        >
+          <button
+            type="button"
+            onClick={() => confirmDesktopAmountResolution(index, field, parsed.suggestedManwon!)}
+            className="rounded bg-[#1D4ED8] px-1.5 py-0.5 text-white font-bold cursor-pointer whitespace-nowrap"
+          >
+            원 기준 → {parsed.suggestedManwon.toLocaleString("ko-KR")}만 원
+          </button>
+          <button
+            type="button"
+            onClick={() => confirmDesktopAmountResolution(index, field, parsed.exactKrw!)}
+            className="rounded border border-[#CBD5E1] bg-white px-1.5 py-0.5 text-[#334155] font-semibold cursor-pointer whitespace-nowrap"
+          >
+            만 원 기준
+          </button>
+        </div>
+      );
+    }
+    return (
+      <div
+        data-testid={`rr-cell-error-${index}-${field}`}
+        className="mt-1 flex items-center justify-end gap-1 text-sm text-red-700 font-bold"
+      >
+        <span>형식 오류</span>
+        <button
+          type="button"
+          onClick={() => confirmDesktopAmountResolution(index, field, null)}
+          className="rounded border border-red-300 bg-white px-1.5 py-0.5 text-red-900 font-semibold cursor-pointer"
+        >
+          지우기
+        </button>
+      </div>
+    );
+  };
+
   const activeRow =
     (activeCell && rows[activeCell.rowIdx]) ||
     (effectiveActiveRowId ? rows.find((r) => r.id === effectiveActiveRowId) : null) ||
@@ -1716,10 +2313,185 @@ export function RentRollGrid({
 
   const sharedDeleteControlsNode =
     activePendingDeleteConfirm ||
+    activePendingPasteConfirm ||
     deleteGuardNotice ||
     latestBannerDeleteEntry ||
+    latestUnconsumedEntry?.kind === "table_snapshot" ||
     scopedDeleteEntries.length > 0 ? (
       <div className="space-y-2" data-testid="rentroll-delete-controls-region">
+        {activePendingPasteConfirm && (
+          <div
+            role="dialog"
+            aria-label="붙여넣기 적용 확인"
+            data-testid="rentroll-paste-confirm-dialog"
+            className="rounded-xl border-2 border-[#1D4ED8] bg-[#EFF6FF] p-3.5 text-sm text-[#0F172A] space-y-2.5"
+          >
+            {activePendingPasteConfirm.kind === "single_column" ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-extrabold text-[#1E3A8A]">
+                    {activePendingPasteConfirm.colLabel} 열 붙여넣기 확인 ({activePendingPasteConfirm.rowDiffs.length}행)
+                  </p>
+                  <span className="font-bold text-[#1D4ED8] tabular-nums">
+                    합계 변경:{" "}
+                    {formatKoreanCurrencyReadout(activePendingPasteConfirm.beforeSumManwon).replace(/^=\s*/, "")}{" "}
+                    →{" "}
+                    {formatKoreanCurrencyReadout(activePendingPasteConfirm.afterSumManwon).replace(/^=\s*/, "")}
+                  </span>
+                </div>
+                <ul className="max-h-40 overflow-y-auto rounded-lg border border-[#BFDBFE] bg-white divide-y divide-[#E2E8F0] px-2.5 py-1 text-sm">
+                  {activePendingPasteConfirm.rowDiffs.map((diff) => (
+                    <li
+                      key={`${diff.rowId}-${diff.rowIndex}`}
+                      className={`py-1 flex flex-wrap items-center justify-between gap-2 ${
+                        diff.status === "invalid_skipped" ||
+                        diff.status === "unit_confirm" ||
+                        diff.status === "precision_confirm"
+                          ? "text-red-800 font-bold"
+                          : "text-[#334155]"
+                      }`}
+                    >
+                      <span className="font-bold">{diff.rowLabel}</span>
+                      <span className="tabular-nums">
+                        {diff.beforeLabel} → {diff.afterLabel}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {(activePendingPasteConfirm.unitConfirmCount > 0 ||
+                  activePendingPasteConfirm.precisionConfirmCount > 0 ||
+                  activePendingPasteConfirm.invalidCount > 0) && (
+                  <p className="text-sm font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5">
+                    {activePendingPasteConfirm.unitConfirmCount > 0 &&
+                      `단위 확인 필요 ${activePendingPasteConfirm.unitConfirmCount}건 · `}
+                    {activePendingPasteConfirm.precisionConfirmCount > 0 &&
+                      `반올림 확인 필요 ${activePendingPasteConfirm.precisionConfirmCount}건 · `}
+                    {activePendingPasteConfirm.invalidCount > 0 &&
+                      `오류 ${activePendingPasteConfirm.invalidCount}건은 기존 값을 유지합니다.`}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    data-testid="rentroll-paste-confirm-cancel"
+                    onClick={() => setPendingPasteConfirm(null)}
+                    className="min-h-[44px] px-4 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+                  >
+                    취소
+                  </button>
+                  {activePendingPasteConfirm.unitConfirmCount > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="rentroll-paste-confirm-won"
+                        onClick={() =>
+                          applySingleColPasteWithMode(activePendingPasteConfirm, "won")
+                        }
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-bold cursor-pointer"
+                      >
+                        원 기준 일괄 적용
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="rentroll-paste-confirm-manwon"
+                        onClick={() =>
+                          applySingleColPasteWithMode(activePendingPasteConfirm, "manwon")
+                        }
+                        className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-[#1D4ED8] bg-white text-[#1D4ED8] text-sm font-bold cursor-pointer"
+                      >
+                        만 원 기준 일괄 적용
+                      </button>
+                    </>
+                  )}
+                  {activePendingPasteConfirm.precisionConfirmCount > 0 && (
+                    <button
+                      type="button"
+                      data-testid="rentroll-paste-confirm-round"
+                      onClick={() =>
+                        applySingleColPasteWithMode(activePendingPasteConfirm, "round")
+                      }
+                      className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-bold cursor-pointer"
+                    >
+                      반올림 일괄 적용
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="rentroll-paste-confirm-apply"
+                    onClick={() =>
+                      applySingleColPasteWithMode(activePendingPasteConfirm, "valid_only")
+                    }
+                    className="min-h-[44px] px-4 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold cursor-pointer"
+                  >
+                    적용하기
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-1">
+                  <p className="font-extrabold text-[#1E3A8A]">
+                    표 붙여넣기 확인 — 기존 {activePendingPasteConfirm.beforeCount}행 (월세{" "}
+                    {formatKoreanCurrencyReadout(activePendingPasteConfirm.beforeRentSum).replace(/^=\s*/, "")}) · 새 표{" "}
+                    {activePendingPasteConfirm.pastedRows.length}행 (월세{" "}
+                    {formatKoreanCurrencyReadout(activePendingPasteConfirm.pastedRentSum).replace(/^=\s*/, "")})
+                  </p>
+                  <ul className="max-h-36 overflow-y-auto rounded-lg border border-[#BFDBFE] bg-white divide-y divide-[#E2E8F0] px-2.5 py-1 text-sm">
+                    {activePendingPasteConfirm.pastedRows.map((r, i) => (
+                      <li key={`${r.id}-${i}`} className="py-1 flex justify-between gap-2">
+                        <span className="font-bold">
+                          {r.floor} {r.unit} {r.use}
+                        </span>
+                        <span className="tabular-nums">
+                          {r.depositManwon.toLocaleString("ko-KR")} /{" "}
+                          {r.monthlyRentManwon.toLocaleString("ko-KR")}만 원
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    data-testid="rentroll-paste-confirm-cancel"
+                    onClick={() => setPendingPasteConfirm(null)}
+                    className="min-h-[44px] px-4 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="rentroll-paste-confirm-append"
+                    onClick={() =>
+                      applyMultiColPaste(
+                        activePendingPasteConfirm,
+                        "append",
+                        activePendingPasteConfirm.hasUnitConfirmNeeded,
+                      )
+                    }
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-lg border border-[#1D4ED8] bg-white text-sm font-extrabold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer"
+                  >
+                    기존 행 뒤에 추가
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="rentroll-paste-confirm-replace"
+                    onClick={() =>
+                      applyMultiColPaste(
+                        activePendingPasteConfirm,
+                        "replace",
+                        activePendingPasteConfirm.hasUnitConfirmNeeded,
+                      )
+                    }
+                    className="min-h-[44px] px-4 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold cursor-pointer"
+                  >
+                    기존 표 교체
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
         {deleteGuardNotice && (
           <div
             role="alert"
@@ -1823,6 +2595,27 @@ export function RentRollGrid({
                 접기
               </button>
             </div>
+          </div>
+        )}
+
+        {latestUnconsumedEntry?.kind === "table_snapshot" && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="rentroll-general-undo-banner"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400 bg-amber-50 px-3.5 py-2 text-sm font-bold text-amber-950"
+          >
+            <span>방금 표를 변경했어요</span>
+            <button
+              type="button"
+              data-testid="rentroll-general-undo-btn"
+              onClick={() => {
+                handleUndoHistory();
+              }}
+              className="min-h-[44px] rounded-lg border border-amber-600 bg-white px-3.5 py-1.5 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
+            >
+              되돌리기
+            </button>
           </div>
         )}
 
@@ -2019,6 +2812,7 @@ export function RentRollGrid({
             {showAllColumns ? "간편 6열 보기" : "전체 열 보기"}
           </button>
           <button
+            ref={addFloorBtnRef}
             type="button"
             data-testid="rent-roll-add-floor-btn"
             onClick={handleAddRow}
@@ -2126,7 +2920,7 @@ export function RentRollGrid({
         ref={gridRef}
         role="grid"
         aria-label="층별 임대차 현황 입력표"
-        className="overflow-hidden rounded-lg border border-[#CBD5E1] bg-white"
+        className="overflow-visible rounded-lg border border-[#CBD5E1] bg-white"
       >
         <div data-testid="rent-roll-scroll-container" className="overflow-x-auto">
           <table className={`w-full ${showAllColumns ? "min-w-[1080px]" : "min-w-[680px]"} border-collapse text-sm`}>
@@ -2261,7 +3055,13 @@ export function RentRollGrid({
                       e.preventDefault();
                       setContextMenuRowIdx((prev) => (prev === idx ? null : idx));
                     }}
-                    onFocusCapture={() => {
+                    onFocusCapture={(e) => {
+                      if (
+                        e.target instanceof HTMLElement &&
+                        e.target.closest("[data-rr-row-menu]")
+                      ) {
+                        return;
+                      }
                       setActiveCell((prev) =>
                         prev?.rowIdx === idx ? prev : { rowIdx: idx, colKey: "floor" }
                       );
@@ -2324,6 +3124,18 @@ export function RentRollGrid({
                             통합:{row.contractGroup}
                           </div>
                         )}
+                        {row.isProvisionalDuplicate && (
+                          <button
+                            type="button"
+                            data-testid={`rentroll-confirm-duplicate-${idx}`}
+                            onClick={() =>
+                              handleUpdateRow(idx, { isProvisionalDuplicate: undefined })
+                            }
+                            className="mt-1 w-full rounded bg-amber-100 hover:bg-amber-200 border border-amber-400 px-1 py-0.5 text-sm font-extrabold text-amber-950 cursor-pointer leading-tight"
+                          >
+                            새 호실 번호 확인 후 합계에 반영
+                          </button>
+                        )}
                       </td>
                     )}
 
@@ -2346,6 +3158,18 @@ export function RentRollGrid({
                             : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#0F172A]"
                         }`}
                       />
+                      {!showAllColumns && row.isProvisionalDuplicate && (
+                        <button
+                          type="button"
+                          data-testid={`rentroll-confirm-duplicate-${idx}`}
+                          onClick={() =>
+                            handleUpdateRow(idx, { isProvisionalDuplicate: undefined })
+                          }
+                          className="mt-1 w-full rounded bg-amber-100 hover:bg-amber-200 border border-amber-400 px-1 py-0.5 text-sm font-extrabold text-amber-950 cursor-pointer leading-tight"
+                        >
+                          새 호실 번호 확인 후 합계에 반영
+                        </button>
+                      )}
                     </td>
 
                     {/* Use / Sector */}
@@ -2472,66 +3296,75 @@ export function RentRollGrid({
                       {(() => {
                         const depState = resolveRentRollRowAmountState(row, "deposit");
                         const depDisplay =
-                          depState === "entered" ? String(row.depositManwon ?? 0) : "";
+                          depState === "entered"
+                            ? String(row.depositManwon ?? 0)
+                            : depState === "invalid"
+                            ? row.depositRawInput ?? ""
+                            : "";
                         return (
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            aria-label={`${idx + 1}행 보증금`}
-                            data-rr-cell={`${idx}:depositManwon`}
-                            data-rr-row={idx}
-                            data-rr-col="depositManwon"
-                            data-rr-input-state={depState}
-                            disabled={isAmountExcluded}
-                            value={
-                              isAmountExcluded
-                                ? ""
-                                : cellDraft?.key === `${rowKey}:depositManwon`
-                                ? cellDraft.value
-                                : depDisplay
-                            }
-                            placeholder={
-                              isMergedContract
-                                ? "통합"
-                                : isFree
-                                ? "무상"
-                                : isUnconfirmed
-                                ? "미확인"
-                                : isVacant || isOwner
-                                ? "-"
-                                : "미입력"
-                            }
-                            onFocus={() => {
-                              setActiveCell({ rowIdx: idx, colKey: "depositManwon" });
-                              setCellDraft({
-                                key: `${rowKey}:depositManwon`,
-                                value: depDisplay,
-                              });
-                            }}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              setCellDraft({ key: `${rowKey}:depositManwon`, value: raw });
-                              const parsed = parseManwonCellInput(raw, { rawKrwThreshold: 10_000_000 });
-                              handleUpdateRow(idx, {
-                                depositManwon: parsed.manwon,
-                                depositInputState: parsed.inputState,
-                              });
-                            }}
-                            onBlur={(e) => {
-                              setCellDraft(null);
-                              const parsed = parseManwonCellInput(e.target.value, { rawKrwThreshold: 10_000_000 });
-                              handleUpdateRow(idx, {
-                                depositManwon: parsed.manwon,
-                                depositInputState: parsed.inputState,
-                              });
-                            }}
-                            onKeyDown={(e) => handleKeyDown(e, idx, "depositManwon")}
-                            className={`w-full min-h-[44px] h-11 rounded-md border border-transparent px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
-                              isAmountExcluded
-                                ? "bg-transparent text-[#94A3B8] cursor-not-allowed"
-                                : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#0F172A]"
-                            }`}
-                          />
+                          <div>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`${idx + 1}행 보증금`}
+                              aria-invalid={depState === "invalid" ? "true" : undefined}
+                              data-rr-cell={`${idx}:depositManwon`}
+                              data-rr-row={idx}
+                              data-rr-col="depositManwon"
+                              data-rr-input-state={depState}
+                              disabled={isAmountExcluded}
+                              value={
+                                isAmountExcluded
+                                  ? ""
+                                  : cellDraft?.key === `${rowKey}:depositManwon`
+                                  ? cellDraft.value
+                                  : depDisplay
+                              }
+                              placeholder={
+                                isMergedContract
+                                  ? "통합"
+                                  : isFree
+                                  ? "무상"
+                                  : isUnconfirmed
+                                  ? "미확인"
+                                  : isVacant || isOwner
+                                  ? "-"
+                                  : "미입력"
+                              }
+                              onFocus={() => {
+                                setActiveCell({ rowIdx: idx, colKey: "depositManwon" });
+                                setCellDraft({
+                                  key: `${rowKey}:depositManwon`,
+                                  value: depDisplay,
+                                });
+                              }}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                setCellDraft({ key: `${rowKey}:depositManwon`, value: raw });
+                                applyDesktopAmountCellInput(idx, "deposit", raw);
+                              }}
+                              onBlur={(e) => {
+                                setCellDraft(null);
+                                applyDesktopAmountCellInput(idx, "deposit", e.target.value);
+                              }}
+                              onKeyDown={(e) => handleKeyDown(e, idx, "depositManwon")}
+                              className={`w-full min-h-[44px] h-11 rounded-md border px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
+                                isAmountExcluded
+                                  ? "border-transparent bg-transparent text-[#94A3B8] cursor-not-allowed"
+                                  : depState === "invalid"
+                                  ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
+                                  : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#0F172A]"
+                              }`}
+                            />
+                            {!isAmountExcluded &&
+                              depState === "invalid" &&
+                              renderDesktopInvalidResolution(
+                                idx,
+                                "deposit",
+                                row.depositRawInput,
+                                row.depositParseError,
+                              )}
+                          </div>
                         );
                       })()}
                     </td>
@@ -2543,66 +3376,75 @@ export function RentRollGrid({
                           isVacant || isFree || isUnconfirmed || isMergedContract;
                         const rentState = resolveRentRollRowAmountState(row, "monthlyRent");
                         const rentDisplay =
-                          rentState === "entered" ? String(row.monthlyRentManwon ?? 0) : "";
+                          rentState === "entered"
+                            ? String(row.monthlyRentManwon ?? 0)
+                            : rentState === "invalid"
+                            ? row.monthlyRentRawInput ?? ""
+                            : "";
                         return (
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            aria-label={`${idx + 1}행 월세`}
-                            data-rr-cell={`${idx}:monthlyRentManwon`}
-                            data-rr-row={idx}
-                            data-rr-col="monthlyRentManwon"
-                            data-rr-input-state={rentState}
-                            disabled={rentDisabled}
-                            value={
-                              rentDisabled
-                                ? ""
-                                : cellDraft?.key === `${rowKey}:monthlyRentManwon`
-                                ? cellDraft.value
-                                : rentDisplay
-                            }
-                            placeholder={
-                              isMergedContract
-                                ? "통합"
-                                : isFree
-                                ? "무상"
-                                : isUnconfirmed
-                                ? "미확인"
-                                : isVacant
-                                ? "-"
-                                : "미입력"
-                            }
-                            onFocus={() => {
-                              setActiveCell({ rowIdx: idx, colKey: "monthlyRentManwon" });
-                              setCellDraft({
-                                key: `${rowKey}:monthlyRentManwon`,
-                                value: rentDisplay,
-                              });
-                            }}
-                            onChange={(e) => {
-                              const raw = e.target.value;
-                              setCellDraft({ key: `${rowKey}:monthlyRentManwon`, value: raw });
-                              const parsed = parseManwonCellInput(raw);
-                              handleUpdateRow(idx, {
-                                monthlyRentManwon: parsed.manwon,
-                                monthlyRentInputState: parsed.inputState,
-                              });
-                            }}
-                            onBlur={(e) => {
-                              setCellDraft(null);
-                              const parsed = parseManwonCellInput(e.target.value);
-                              handleUpdateRow(idx, {
-                                monthlyRentManwon: parsed.manwon,
-                                monthlyRentInputState: parsed.inputState,
-                              });
-                            }}
-                            onKeyDown={(e) => handleKeyDown(e, idx, "monthlyRentManwon")}
-                            className={`w-full min-h-[44px] h-11 rounded-md border border-transparent px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
-                              rentDisabled
-                                ? "bg-transparent text-[#94A3B8]"
-                                : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#1D4ED8]"
-                            }`}
-                          />
+                          <div>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`${idx + 1}행 월세`}
+                              aria-invalid={rentState === "invalid" ? "true" : undefined}
+                              data-rr-cell={`${idx}:monthlyRentManwon`}
+                              data-rr-row={idx}
+                              data-rr-col="monthlyRentManwon"
+                              data-rr-input-state={rentState}
+                              disabled={rentDisabled}
+                              value={
+                                rentDisabled
+                                  ? ""
+                                  : cellDraft?.key === `${rowKey}:monthlyRentManwon`
+                                  ? cellDraft.value
+                                  : rentDisplay
+                              }
+                              placeholder={
+                                isMergedContract
+                                  ? "통합"
+                                  : isFree
+                                  ? "무상"
+                                  : isUnconfirmed
+                                  ? "미확인"
+                                  : isVacant
+                                  ? "-"
+                                  : "미입력"
+                              }
+                              onFocus={() => {
+                                setActiveCell({ rowIdx: idx, colKey: "monthlyRentManwon" });
+                                setCellDraft({
+                                  key: `${rowKey}:monthlyRentManwon`,
+                                  value: rentDisplay,
+                                });
+                              }}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                setCellDraft({ key: `${rowKey}:monthlyRentManwon`, value: raw });
+                                applyDesktopAmountCellInput(idx, "monthlyRent", raw);
+                              }}
+                              onBlur={(e) => {
+                                setCellDraft(null);
+                                applyDesktopAmountCellInput(idx, "monthlyRent", e.target.value);
+                              }}
+                              onKeyDown={(e) => handleKeyDown(e, idx, "monthlyRentManwon")}
+                              className={`w-full min-h-[44px] h-11 rounded-md border px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
+                                rentDisabled
+                                  ? "border-transparent bg-transparent text-[#94A3B8]"
+                                  : rentState === "invalid"
+                                  ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
+                                  : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#1D4ED8]"
+                              }`}
+                            />
+                            {!rentDisabled &&
+                              rentState === "invalid" &&
+                              renderDesktopInvalidResolution(
+                                idx,
+                                "monthlyRent",
+                                row.monthlyRentRawInput,
+                                row.monthlyRentParseError,
+                              )}
+                          </div>
                         );
                       })()}
                     </td>
@@ -2610,49 +3452,70 @@ export function RentRollGrid({
                     {/* Maintenance Fee (만) */}
                     {showAllColumns && (
                       <td className="p-1 min-w-[82px] border-r border-[#E2E8F0]">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          aria-label={`${idx + 1}행 관리비`}
-                          data-rr-cell={`${idx}:maintenanceManwon`}
-                          data-rr-row={idx}
-                          data-rr-col="maintenanceManwon"
-                          disabled={isVacant || isUnconfirmed || isMergedContract}
-                          value={
-                            isVacant || isUnconfirmed || isMergedContract
-                              ? ""
-                              : cellDraft?.key === `${rowKey}:maintenanceManwon`
-                              ? cellDraft.value
-                              : row.maintenanceManwon || ""
-                          }
-                          placeholder={isVacant ? "-" : isUnconfirmed ? "미확인" : "미입력"}
-                          onFocus={() => {
-                            setActiveCell({ rowIdx: idx, colKey: "maintenanceManwon" });
-                            setCellDraft({
-                              key: `${rowKey}:maintenanceManwon`,
-                              value: row.maintenanceManwon ? String(row.maintenanceManwon) : "",
-                            });
-                          }}
-                          onChange={(e) => {
-                            const raw = e.target.value;
-                            setCellDraft({ key: `${rowKey}:maintenanceManwon`, value: raw });
-                            handleUpdateRow(idx, {
-                              maintenanceManwon: parseManwonCellValue(raw),
-                            });
-                          }}
-                          onBlur={(e) => {
-                            setCellDraft(null);
-                            handleUpdateRow(idx, {
-                              maintenanceManwon: parseManwonCellValue(e.target.value),
-                            });
-                          }}
-                          onKeyDown={(e) => handleKeyDown(e, idx, "maintenanceManwon")}
-                          className={`w-full h-9 rounded-md border border-transparent px-1 text-right font-semibold text-sm tabular-nums outline-none ${
-                            isVacant || isUnconfirmed || isMergedContract
-                              ? "bg-transparent text-[#94A3B8]"
-                              : "hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#334155]"
-                          }`}
-                        />
+                        {(() => {
+                          const maintDisabled = isVacant || isUnconfirmed || isMergedContract;
+                          const maintState = resolveRentRollRowAmountState(row, "maintenance");
+                          const maintDisplay =
+                            maintState === "invalid"
+                              ? row.maintenanceRawInput ?? ""
+                              : row.maintenanceManwon
+                              ? String(row.maintenanceManwon)
+                              : "";
+                          return (
+                            <div>
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                aria-label={`${idx + 1}행 관리비`}
+                                aria-invalid={maintState === "invalid" ? "true" : undefined}
+                                data-rr-cell={`${idx}:maintenanceManwon`}
+                                data-rr-row={idx}
+                                data-rr-col="maintenanceManwon"
+                                disabled={maintDisabled}
+                                value={
+                                  maintDisabled
+                                    ? ""
+                                    : cellDraft?.key === `${rowKey}:maintenanceManwon`
+                                    ? cellDraft.value
+                                    : maintDisplay
+                                }
+                                placeholder={isVacant ? "-" : isUnconfirmed ? "미확인" : "미입력"}
+                                onFocus={() => {
+                                  setActiveCell({ rowIdx: idx, colKey: "maintenanceManwon" });
+                                  setCellDraft({
+                                    key: `${rowKey}:maintenanceManwon`,
+                                    value: maintDisplay,
+                                  });
+                                }}
+                                onChange={(e) => {
+                                  const raw = e.target.value;
+                                  setCellDraft({ key: `${rowKey}:maintenanceManwon`, value: raw });
+                                  applyDesktopAmountCellInput(idx, "maintenance", raw);
+                                }}
+                                onBlur={(e) => {
+                                  setCellDraft(null);
+                                  applyDesktopAmountCellInput(idx, "maintenance", e.target.value);
+                                }}
+                                onKeyDown={(e) => handleKeyDown(e, idx, "maintenanceManwon")}
+                                className={`w-full h-9 rounded-md border px-1 text-right font-semibold text-sm tabular-nums outline-none ${
+                                  maintDisabled
+                                    ? "border-transparent bg-transparent text-[#94A3B8]"
+                                    : maintState === "invalid"
+                                    ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
+                                    : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#334155]"
+                                }`}
+                              />
+                              {!maintDisabled &&
+                                maintState === "invalid" &&
+                                renderDesktopInvalidResolution(
+                                  idx,
+                                  "maintenance",
+                                  row.maintenanceRawInput,
+                                  row.maintenanceParseError,
+                                )}
+                            </div>
+                          );
+                        })()}
                       </td>
                     )}
 
@@ -2706,7 +3569,8 @@ export function RentRollGrid({
                     {/* Excel-like Row Menu ([⋯] + right-click) */}
                     <td className="p-1 min-w-[92px] text-center whitespace-nowrap">
                       <details
-                        open={contextMenuRowIdx === idx ? true : undefined}
+                        open={contextMenuRowIdx === idx}
+                        data-rr-row-menu="true"
                         className="relative inline-block text-left"
                       >
                         <summary
@@ -2720,7 +3584,13 @@ export function RentRollGrid({
                         >
                           <span>⋯</span>
                         </summary>
-                        <div className="absolute right-0 top-full z-30 mt-1 flex flex-col gap-1 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md min-w-[168px]">
+                        <div
+                          className={`absolute right-0 ${
+                            idx === rows.length - 1 && rows.length > 1
+                              ? "bottom-full mb-1"
+                              : "top-full mt-1"
+                          } z-40 flex flex-col gap-1 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md min-w-[168px]`}
+                        >
                           <button
                             type="button"
                             data-testid={`rentroll-insert-above-${idx}`}

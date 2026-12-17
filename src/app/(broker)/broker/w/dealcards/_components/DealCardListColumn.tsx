@@ -486,14 +486,15 @@ export function DealCardListColumn({
   const isListFiltered = Boolean(
     searchQuery.trim() || originGroupFilter !== "all" || postureFilter !== "all"
   );
+  const totalCombinedCount = visibleCardCount + visibleMemoCount;
   const listBodyLabel = isRawEmpty
     ? undefined
     : isListFiltered
     ? visibleMemoCount > 0
-      ? `검색 결과 카드 ${visibleCardCount}건 · 메모 ${visibleMemoCount}건`
-      : `검색 결과 카드 ${visibleCardCount}건`
+      ? `검색 결과 딜카드 ${visibleCardCount}건 · 미변환 메모 ${visibleMemoCount}건 (총 ${totalCombinedCount}건)`
+      : `검색 결과 딜카드 ${visibleCardCount}건`
     : visibleMemoCount > 0
-    ? `딜카드 ${visibleCardCount}건 · 메모 ${visibleMemoCount}건`
+    ? `딜카드 ${visibleCardCount}건 · 미변환 메모 ${visibleMemoCount}건 (총 ${totalCombinedCount}건)`
     : `딜카드 ${visibleCardCount}건`;
 
   return (
@@ -532,7 +533,7 @@ export function DealCardListColumn({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="지역, 용도, 번지·원본 메모 검색..."
-                className="w-full min-h-[44px] pl-9 pr-3 rounded-md bg-white border border-[#94A3B8] text-base font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition-colors"
+                className="w-full min-h-[44px] pl-9 pr-3 rounded-md bg-white border border-[#64748B] hover:border-[#334155] text-base font-medium text-[#0F172A] placeholder:text-[#64748B] focus:outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 transition-colors"
               />
             </div>
 
@@ -687,7 +688,7 @@ export function DealCardListColumn({
             ) : !isHydrated ? (
               <p
                 data-testid="dealcard-loading-simple"
-                className="px-3 py-4 rounded-lg bg-slate-50 border border-slate-200 text-sm font-medium text-slate-500 text-center"
+                className="px-3 py-4 rounded-lg bg-slate-50 border border-slate-200 text-sm font-medium text-[#475569] text-center"
               >
                 매물 목록을 불러오는 중입니다…
               </p>

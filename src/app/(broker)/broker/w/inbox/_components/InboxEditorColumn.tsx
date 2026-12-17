@@ -420,7 +420,7 @@ export function InboxEditorColumn({
   const hasInquiryContext = Boolean(
     activeThread &&
       (showNonDupCleanMessage ||
-        activeThread.openCount > 0 ||
+        (!isAnon && activeThread.openCount > 0) ||
         (activeThread.focusedSections && activeThread.focusedSections.length > 0))
   );
   const unarchivedAllThreads = React.useMemo(
@@ -623,7 +623,7 @@ export function InboxEditorColumn({
             >
               <div className="w-full min-w-0 space-y-1">
                 <p className="text-sm font-bold text-amber-950 break-keep [overflow-wrap:anywhere]">
-                  {cleanBuildingLabel} · 익명 열람 {activeThread.openCount}회
+                  {cleanBuildingLabel}
                 </p>
                 <p className="text-sm font-semibold text-amber-900 break-keep [overflow-wrap:anywhere]">
                   익명 관심 매물 1건 · 같은 매물 열람 {activeThread.openCount}회
@@ -933,15 +933,13 @@ export function InboxEditorColumn({
                       {activeThread.cleanMessage.trim()}
                     </p>
                   )}
-                  {(activeThread.openCount > 0 ||
+                  {((!isAnon && activeThread.openCount > 0) ||
                     (activeThread.focusedSections &&
                       activeThread.focusedSections.length > 0)) && (
                     <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#334155]">
-                      {activeThread.openCount > 0 && (
+                      {!isAnon && activeThread.openCount > 0 && (
                         <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[#1D4ED8]">
-                          {isAnon
-                            ? `익명 열람 합계 ${activeThread.openCount}회`
-                            : `열람 ${activeThread.openCount}회`}
+                          열람 {activeThread.openCount}회
                         </span>
                       )}
                       {activeThread.focusedSections &&
@@ -1042,7 +1040,7 @@ export function InboxEditorColumn({
                       data-testid="reject-gate-btn"
                       disabled={Boolean(busyAction)}
                       onClick={() => onRejectRequest(activeThread)}
-                      className="inline-flex min-h-[48px] ml-auto items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#64748B] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[48px] ml-auto items-center justify-center rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer"
                     >
                       거절
                     </button>
@@ -1547,7 +1545,7 @@ export function InboxEditorColumn({
                 {!isEmailValid && (
                   <p
                     data-testid="inbox-email-disabled-hint"
-                    className="text-sm font-medium text-[#64748B]"
+                    className="text-sm font-medium text-[#475569]"
                   >
                     올바른 이메일 주소를 입력하면 이메일 발송 버튼이 활성화됩니다. (위 문구 복사는 바로 이용 가능합니다)
                   </p>

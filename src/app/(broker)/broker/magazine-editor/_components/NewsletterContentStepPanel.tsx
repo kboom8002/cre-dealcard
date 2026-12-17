@@ -90,6 +90,9 @@ export interface NewsletterContentStepPanelProps {
   preferredRegions: string[];
   preferredChannels: SpecificNewsChannelId[];
   deals: AssignableDealItem[];
+  dealsLoading?: boolean;
+  dealsLoadError?: string | null;
+  onRetryLoadDeals?: () => void;
   selectedDeals: AssignableDealItem[];
   selectedDealIds: string[];
   onToggleDeal: (dealId: string) => void;
@@ -153,6 +156,9 @@ export function NewsletterContentStepPanel({
   preferredRegions,
   preferredChannels,
   deals,
+  dealsLoading = false,
+  dealsLoadError = null,
+  onRetryLoadDeals,
   selectedDeals,
   selectedDealIds,
   onToggleDeal,
@@ -694,7 +700,7 @@ export function NewsletterContentStepPanel({
                   placeholder={
                     "예) • 역세권 임대수익형 빌딩 중심 실사용·안정 임대 매수 문의 지속\n예) • 담보대출 금리 안정세 속 우량 세입자 장기계약 건물 선호\n예) • 코너·가시성 우수 매물 우선 검토 및 임대 조건 사전 점검"
                   }
-                  className="w-full rounded-md border border-[#94A3B8] bg-white p-3.5 text-base font-medium leading-relaxed text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none resize-y"
+                  className="w-full rounded-md border border-[#64748B] hover:border-[#334155] bg-white p-3.5 text-base font-medium leading-relaxed text-[#1D1D1F] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none resize-y"
                 />
               </div>
             );
@@ -814,6 +820,9 @@ export function NewsletterContentStepPanel({
         )}
         <DealSlotAssigner
           deals={deals}
+          isLoading={dealsLoading}
+          loadError={dealsLoadError}
+          onRetryLoad={onRetryLoadDeals}
           selectedDealIds={selectedDealIds}
           onToggleDeal={onToggleDeal}
           onRequestReplaceDeal={onRequestReplaceDeal}
@@ -988,7 +997,7 @@ export function NewsletterContentStepPanel({
                                 highlightValue: e.target.value,
                               })
                             }
-                            className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white px-3.5 py-2 text-base font-bold text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
+                            className="w-full min-h-[48px] rounded-md border border-[#64748B] hover:border-[#334155] bg-white px-3.5 py-2 text-base font-bold text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
                           />
                         </div>
                         <div className="sm:col-span-2 space-y-1">
@@ -1009,7 +1018,7 @@ export function NewsletterContentStepPanel({
                                 buyerImplication: e.target.value,
                               })
                             }
-                            className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white px-3.5 py-2 text-base font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
+                            className="w-full min-h-[48px] rounded-md border border-[#64748B] hover:border-[#334155] bg-white px-3.5 py-2 text-base font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
                           />
                         </div>
                       </div>

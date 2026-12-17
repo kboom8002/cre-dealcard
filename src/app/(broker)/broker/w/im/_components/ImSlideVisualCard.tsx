@@ -623,17 +623,6 @@ export function ImSlideVisualCard({
           : `rounded-xl border shadow-sm ${borderRingClass}`
       }`}
     >
-      <span
-        data-testid={`im-slide-active-pill-${semanticId}`}
-        aria-hidden="true"
-        className={`pointer-events-none absolute right-2 top-10 z-20 inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold transition-opacity shadow-sm whitespace-nowrap ${
-          isSlideActive
-            ? "opacity-100 bg-[#0055D4] text-white border border-[#0040AA]"
-            : "opacity-0 group-hover/slide:opacity-100 group-focus-visible/slide:opacity-100 bg-white/95 text-[#0040DD] border border-[#007AFF]/45"
-        }`}
-      >
-        {isSlideActive ? `${displaySlideNo}면 편집 중` : `✎ ${displaySlideNo}면 수정`}
-      </span>
       <div
         data-theme-lock="dark"
         className="bg-[#0F172A] text-white px-3 py-1.5 flex items-center justify-between gap-2 shrink-0"
@@ -641,9 +630,22 @@ export function ImSlideVisualCard({
         <span className="text-sm font-extrabold text-[#93C5FD] truncate">
           {slide.no === "표지" ? "표지" : slide.title}
         </span>
-        <span className="text-sm text-slate-300 font-mono shrink-0">
-          {slidePageLabel}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            data-testid={`im-slide-active-pill-${semanticId}`}
+            aria-hidden="true"
+            className={`pointer-events-none items-center px-2 py-0.5 rounded-full text-sm font-bold transition-opacity whitespace-nowrap shrink-0 ${
+              isSlideActive
+                ? "inline-flex opacity-100 bg-[#0055D4] text-white border border-[#93C5FD]/50"
+                : "sr-only group-hover/slide:not-sr-only group-hover/slide:inline-flex group-focus-visible/slide:not-sr-only group-focus-visible/slide:inline-flex bg-white/95 text-[#0040DD] border border-[#007AFF]/45"
+            }`}
+          >
+            {isSlideActive ? `${displaySlideNo}면 편집 중` : `✎ ${displaySlideNo}면 수정`}
+          </span>
+          <span className="text-sm text-slate-300 font-mono shrink-0">
+            {slidePageLabel}
+          </span>
+        </div>
       </div>
 
       <div
@@ -773,7 +775,7 @@ export function ImSlideVisualCard({
                     <img
                       key={idx}
                       src={pSrc}
-                      alt={pe.name}
+                      alt={pe.caption?.trim() || "현장 사진"}
                       className="w-full h-10 object-cover rounded border border-slate-200"
                     />
                   ) : null;

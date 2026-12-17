@@ -64,6 +64,13 @@ export interface ImAxiosHighlight {
   staleAcknowledgement?: ImHighlightStaleAcknowledgement;
 }
 
+export type ImPhotoSyncStatus =
+  | "uploading"
+  | "saved"
+  | "inline_only"
+  | "failed_budget"
+  | "failed_upload";
+
 export interface ImPhotoEntry {
   id?: string;
   name: string;
@@ -72,6 +79,15 @@ export interface ImPhotoEntry {
   dataUrl?: string;
   category?: string;
   caption?: string;
+  syncStatus?: ImPhotoSyncStatus;
+  syncError?: string | null;
+  fingerprint?: string;
+}
+
+export function getPhotoFileFingerprint(
+  file: Pick<File, "name" | "size" | "lastModified">
+): string {
+  return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
 export interface ImListItem {
@@ -915,35 +931,63 @@ export function applyUploadedPhotoBatchResult(
   resolvedList: UploadedPhotoBatchItem[]
 ): { entries: ImPhotoEntry[]; failedNames: string[] } {
   const failedNames: string[] = [];
-  const entries = list
-    .map((pe) => {
-      const matched = resolvedList.find((r) =>
-        pe.id && r.id ? r.id === pe.id : r.name === pe.name
+  const entries = list.map((pe) => {
+    const matched = resolvedList.find((r) =>
+      pe.id && r.id ? r.id === pe.id : r.name === pe.name
+    );
+    if (!matched) return pe;
+    const existingHttpUrl =
+      pe.url && !pe.url.startsWith("data:") && !pe.url.startsWith("blob:")
+        ? isRealUploadedPhotoUrl(pe.url)
+          ? pe.url
+          : resolveKnownTestAssetUrl(pe.url) || pe.url
+        : undefined;
+    const knownAsset = resolveKnownTestAssetUrl(pe.name);
+    const persistentRemoteUrl = matched.remoteUrl || existingHttpUrl || knownAsset;
+    const validInlineDataUrl = isSafeInlineImageDataUrl(matched.dataUrl)
+      ? matched.dataUrl
+      : undefined;
+    const preferredPersistentUrl = persistentRemoteUrl || validInlineDataUrl;
+    if (!preferredPersistentUrl) {
+      failedNames.push(pe.name);
+      const isOverSingleLimit = Boolean(
+        matched.dataUrl &&
+          matched.dataUrl.startsWith("data:image/") &&
+          matched.dataUrl.length > MAX_SINGLE_INLINE_DATA_URL_CHARS
       );
-      if (!matched) return pe;
-      const existingHttpUrl =
-        pe.url && !pe.url.startsWith("data:") && !pe.url.startsWith("blob:")
-          ? isRealUploadedPhotoUrl(pe.url)
-            ? pe.url
-            : resolveKnownTestAssetUrl(pe.url) || pe.url
-          : undefined;
-      const knownAsset = resolveKnownTestAssetUrl(pe.name);
-      const preferredPersistentUrl =
-        matched.remoteUrl || existingHttpUrl || knownAsset || matched.dataUrl;
-      if (!preferredPersistentUrl) {
-        failedNames.push(pe.name);
-        return null;
-      }
-      const keepInlineDataUrl =
-        !matched.remoteUrl && !isRealUploadedPhotoUrl(existingHttpUrl);
       return {
         ...pe,
-        dataUrl: keepInlineDataUrl ? matched.dataUrl : undefined,
-        previewUrl: matched.remoteUrl || matched.dataUrl || pe.previewUrl,
-        url: preferredPersistentUrl,
+        syncStatus: (isOverSingleLimit ? "failed_budget" : "failed_upload") as ImPhotoSyncStatus,
+        syncError:
+          matched.errorMessage ||
+          (isOverSingleLimit
+            ? "단일 사진 인라인 용량 한도(350KB)를 초과해 서버 업로드가 필요합니다."
+            : "사진 변환 또는 서버 업로드에 실패했습니다."),
       } as ImPhotoEntry;
-    })
-    .filter((pe): pe is ImPhotoEntry => Boolean(pe));
+    }
+    if (
+      pe.previewUrl?.startsWith("blob:") &&
+      (matched.remoteUrl || validInlineDataUrl) &&
+      typeof URL !== "undefined" &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
+      try {
+        URL.revokeObjectURL(pe.previewUrl);
+      } catch {
+        // ignore revoke error in restricted environments
+      }
+    }
+    const keepInlineDataUrl =
+      !matched.remoteUrl && !isRealUploadedPhotoUrl(existingHttpUrl);
+    return {
+      ...pe,
+      dataUrl: keepInlineDataUrl ? validInlineDataUrl : undefined,
+      previewUrl: matched.remoteUrl || validInlineDataUrl || pe.previewUrl,
+      url: preferredPersistentUrl,
+      syncStatus: (persistentRemoteUrl ? "saved" : "inline_only") as ImPhotoSyncStatus,
+      syncError: null,
+    } as ImPhotoEntry;
+  });
   return { entries, failedNames };
 }
 
@@ -1081,23 +1125,72 @@ export function mapRentRollImportPayloadToRows(
     .sort((a, b) => rankFloorTopDown(b.floor) - rankFloorTopDown(a.floor));
 }
 
-export function sanitizePhotosForSync(entries: ImPhotoEntry[]): ImPhotoEntry[] {
+export interface PhotoSyncDropItem {
+  id?: string;
+  name: string;
+  reason: "failed_budget" | "failed_upload";
+  message: string;
+}
+
+export interface SanitizePhotosDetailedResult {
+  synced: ImPhotoEntry[];
+  dropped: PhotoSyncDropItem[];
+  failedEntries: ImPhotoEntry[];
+  totalInlineChars: number;
+  budgetLimit: number;
+}
+
+export interface BuildPhotosPayloadItem {
+  url: string;
+  name: string;
+  caption?: string;
+  category: string;
+  role?: "cover";
+  isHero: boolean;
+}
+
+export interface BuildPhotosPayloadDetailedResult {
+  payload: BuildPhotosPayloadItem[] | undefined;
+  synced: BuildPhotosPayloadItem[];
+  dropped: PhotoSyncDropItem[];
+  failedEntries: ImPhotoEntry[];
+  totalInlineChars: number;
+  budgetLimit: number;
+}
+
+export function sanitizePhotosForSyncDetailed(
+  entries: ImPhotoEntry[]
+): SanitizePhotosDetailedResult {
   let inlineBudgetUsed = 0;
-  return entries
-    .map((pe) => {
-      const directRealRemoteUrl =
-        pe.url && isRealUploadedPhotoUrl(pe.url) && !pe.url.startsWith("data:")
-          ? pe.url
-          : pe.previewUrl && isRealUploadedPhotoUrl(pe.previewUrl) && !pe.previewUrl.startsWith("data:")
+  const synced: ImPhotoEntry[] = [];
+  const dropped: PhotoSyncDropItem[] = [];
+  const failedEntries: ImPhotoEntry[] = [];
+
+  for (const pe of entries) {
+    if (pe.syncStatus === "failed_upload") {
+      const message = pe.syncError || "사진 변환 또는 서버 업로드에 실패했습니다.";
+      dropped.push({ id: pe.id, name: pe.name, reason: "failed_upload", message });
+      failedEntries.push({ ...pe, syncStatus: "failed_upload", syncError: message });
+      continue;
+    }
+
+    const directRealRemoteUrl =
+      pe.url && isRealUploadedPhotoUrl(pe.url) && !pe.url.startsWith("data:")
+        ? pe.url
+        : pe.previewUrl &&
+            isRealUploadedPhotoUrl(pe.previewUrl) &&
+            !pe.previewUrl.startsWith("data:")
           ? pe.previewUrl
           : undefined;
-      const nonDataPersistentUrl =
-        directRealRemoteUrl ||
-        (pe.url && !pe.url.startsWith("data:") && !pe.url.startsWith("blob:")
-          ? resolveKnownTestAssetUrl(pe.url) || pe.url
-          : undefined) ||
-        resolveKnownTestAssetUrl(pe.name);
-      const safeInlineDataUrl =
+    const nonDataPersistentUrl =
+      directRealRemoteUrl ||
+      (pe.url && !pe.url.startsWith("data:") && !pe.url.startsWith("blob:")
+        ? resolveKnownTestAssetUrl(pe.url) || pe.url
+        : undefined) ||
+      resolveKnownTestAssetUrl(pe.name);
+
+    if (nonDataPersistentUrl && isPersistablePhotoUrl(nonDataPersistentUrl)) {
+      const rawDataCandidate =
         !directRealRemoteUrl &&
         isSafeInlineImageDataUrl(pe.dataUrl) &&
         inlineBudgetUsed + pe.dataUrl.length <= MAX_TOTAL_INLINE_DATA_URL_CHARS
@@ -1107,78 +1200,198 @@ export function sanitizePhotosForSync(entries: ImPhotoEntry[]): ImPhotoEntry[] {
             inlineBudgetUsed + pe.url.length <= MAX_TOTAL_INLINE_DATA_URL_CHARS
           ? pe.url
           : undefined;
-      if (safeInlineDataUrl) {
-        inlineBudgetUsed += safeInlineDataUrl.length;
+      if (rawDataCandidate) {
+        inlineBudgetUsed += rawDataCandidate.length;
       }
-      const rawUrl = nonDataPersistentUrl || safeInlineDataUrl;
       const rawPreview =
         nonDataPersistentUrl ||
-        safeInlineDataUrl ||
+        rawDataCandidate ||
         (isPersistablePhotoUrl(pe.previewUrl)
           ? isRealUploadedPhotoUrl(pe.previewUrl)
             ? pe.previewUrl
             : resolveKnownTestAssetUrl(pe.previewUrl) || pe.previewUrl
           : undefined);
-      const safeUrl = isPersistablePhotoUrl(rawUrl)
-        ? rawUrl
-        : resolveKnownTestAssetUrl(pe.name);
       const safePreview =
         nonDataPersistentUrl ||
         (isPersistablePhotoUrl(rawPreview) && !rawPreview?.startsWith("data:"))
           ? rawPreview
           : undefined;
-      return {
+      synced.push({
         ...(pe.id ? { id: pe.id } : {}),
         name: pe.name,
-        ...(safeUrl ? { url: safeUrl } : {}),
-        ...(safePreview && safePreview !== safeUrl ? { previewUrl: safePreview } : {}),
-        ...(safeInlineDataUrl ? { dataUrl: safeInlineDataUrl } : {}),
+        url: nonDataPersistentUrl,
+        ...(safePreview && safePreview !== nonDataPersistentUrl
+          ? { previewUrl: safePreview }
+          : {}),
+        ...(rawDataCandidate ? { dataUrl: rawDataCandidate } : {}),
         category: pe.category,
         caption: pe.caption,
-      };
-    })
-    .filter((pe) => Boolean(pe.dataUrl || pe.url || pe.previewUrl));
+        ...(pe.fingerprint ? { fingerprint: pe.fingerprint } : {}),
+        ...(pe.syncStatus === "uploading"
+          ? { syncStatus: "uploading" as const }
+          : { syncStatus: "saved" as const }),
+      });
+      continue;
+    }
+
+    const rawDataCandidate =
+      (pe.dataUrl && pe.dataUrl.startsWith("data:") ? pe.dataUrl : undefined) ||
+      (pe.url && pe.url.startsWith("data:") ? pe.url : undefined) ||
+      (pe.previewUrl && pe.previewUrl.startsWith("data:") ? pe.previewUrl : undefined);
+
+    if (rawDataCandidate) {
+      const candidateStr: string = rawDataCandidate;
+      if (!isSafeInlineImageDataUrl(rawDataCandidate)) {
+        const isOverSingleLimit =
+          candidateStr.startsWith("data:image/") &&
+          candidateStr.length > MAX_SINGLE_INLINE_DATA_URL_CHARS;
+        const reason: "failed_budget" | "failed_upload" = isOverSingleLimit
+          ? "failed_budget"
+          : "failed_upload";
+        const message = isOverSingleLimit
+          ? "단일 사진 인라인 용량 한도(350KB)를 초과해 저장되지 않았습니다."
+          : "지원되지 않는 이미지 형식이거나 변환에 실패했습니다.";
+        dropped.push({ id: pe.id, name: pe.name, reason, message });
+        failedEntries.push({ ...pe, syncStatus: reason, syncError: message });
+        continue;
+      }
+      if (inlineBudgetUsed + rawDataCandidate.length > MAX_TOTAL_INLINE_DATA_URL_CHARS) {
+        const message =
+          "인라인 사진 저장 한도(1.6MB)를 초과해 저장되지 않았습니다. 재시도하거나 목록에서 제외해 주세요.";
+        dropped.push({ id: pe.id, name: pe.name, reason: "failed_budget", message });
+        failedEntries.push({ ...pe, syncStatus: "failed_budget", syncError: message });
+        continue;
+      }
+      inlineBudgetUsed += rawDataCandidate.length;
+      synced.push({
+        ...(pe.id ? { id: pe.id } : {}),
+        name: pe.name,
+        url: rawDataCandidate,
+        dataUrl: rawDataCandidate,
+        category: pe.category,
+        caption: pe.caption,
+        ...(pe.fingerprint ? { fingerprint: pe.fingerprint } : {}),
+        syncStatus:
+          pe.syncStatus === "uploading" ? ("uploading" as const) : ("inline_only" as const),
+      });
+      continue;
+    }
+
+    if (pe.syncStatus === "uploading") {
+      // Upload is still in progress (blob: preview only); omit from synced payload without marking failed yet.
+      continue;
+    }
+
+    const message = pe.syncError || "사진 파일이 저장 가능한 URL로 변환되지 않았습니다.";
+    dropped.push({ id: pe.id, name: pe.name, reason: "failed_upload", message });
+    failedEntries.push({ ...pe, syncStatus: "failed_upload", syncError: message });
+  }
+
+  return {
+    synced,
+    dropped,
+    failedEntries,
+    totalInlineChars: inlineBudgetUsed,
+    budgetLimit: MAX_TOTAL_INLINE_DATA_URL_CHARS,
+  };
+}
+
+export function sanitizePhotosForSync(entries: ImPhotoEntry[]): ImPhotoEntry[] {
+  return sanitizePhotosForSyncDetailed(entries).synced;
+}
+
+export function buildPhotosPayloadDetailed(
+  sourceEntries: ImPhotoEntry[]
+): BuildPhotosPayloadDetailedResult {
+  let inlineBudgetUsed = 0;
+  const synced: BuildPhotosPayloadItem[] = [];
+  const dropped: PhotoSyncDropItem[] = [];
+  const failedEntries: ImPhotoEntry[] = [];
+
+  sourceEntries.forEach((pe, idx) => {
+    if (pe.syncStatus === "failed_upload") {
+      const message = pe.syncError || "사진 변환 또는 서버 업로드에 실패했습니다.";
+      dropped.push({ id: pe.id, name: pe.name, reason: "failed_upload", message });
+      failedEntries.push({ ...pe, syncStatus: "failed_upload", syncError: message });
+      return;
+    }
+
+    const directRealRemoteUrl =
+      pe.url && isRealUploadedPhotoUrl(pe.url) && !pe.url.startsWith("data:")
+        ? pe.url
+        : pe.previewUrl &&
+            isRealUploadedPhotoUrl(pe.previewUrl) &&
+            !pe.previewUrl.startsWith("data:")
+          ? pe.previewUrl
+          : undefined;
+    const nonDataUrl =
+      directRealRemoteUrl ||
+      (pe.url && !pe.url.startsWith("data:") && !pe.url.startsWith("blob:")
+        ? resolveKnownTestAssetUrl(pe.url) || pe.url
+        : undefined);
+    const rawCandidate =
+      nonDataUrl ||
+      pe.dataUrl ||
+      (isPersistablePhotoUrl(pe.previewUrl) ? pe.previewUrl : undefined) ||
+      (isPersistablePhotoUrl(pe.url) ? pe.url : undefined) ||
+      resolveKnownTestAssetUrl(pe.name);
+
+    if (!isPersistablePhotoUrl(rawCandidate)) {
+      if (pe.syncStatus === "uploading") return;
+      const rawData =
+        (pe.dataUrl && pe.dataUrl.startsWith("data:") ? pe.dataUrl : undefined) ||
+        (pe.url && pe.url.startsWith("data:") ? pe.url : undefined);
+      const isOverSingleLimit = Boolean(
+        rawData &&
+          rawData.startsWith("data:image/") &&
+          rawData.length > MAX_SINGLE_INLINE_DATA_URL_CHARS
+      );
+      const reason: "failed_budget" | "failed_upload" = isOverSingleLimit
+        ? "failed_budget"
+        : "failed_upload";
+      const message =
+        pe.syncError ||
+        (isOverSingleLimit
+          ? "단일 사진 인라인 용량 한도(350KB)를 초과해 발행할 수 없습니다."
+          : "저장되지 않은 사진이 있습니다.");
+      dropped.push({ id: pe.id, name: pe.name, reason, message });
+      failedEntries.push({ ...pe, syncStatus: reason, syncError: message });
+      return;
+    }
+
+    if (rawCandidate.startsWith("data:")) {
+      if (inlineBudgetUsed + rawCandidate.length > MAX_TOTAL_INLINE_DATA_URL_CHARS) {
+        const message =
+          "인라인 사진 저장 한도(1.6MB)를 초과해 발행에 포함되지 않았습니다.";
+        dropped.push({ id: pe.id, name: pe.name, reason: "failed_budget", message });
+        failedEntries.push({ ...pe, syncStatus: "failed_budget", syncError: message });
+        return;
+      }
+      inlineBudgetUsed += rawCandidate.length;
+    }
+
+    synced.push({
+      url: rawCandidate,
+      name: pe.name,
+      caption: pe.caption,
+      category: pe.category || (idx === 0 ? "exterior" : "interior"),
+      role: idx === 0 ? "cover" : undefined,
+      isHero: idx === 0,
+    });
+  });
+
+  return {
+    payload: synced.length > 0 ? synced : undefined,
+    synced,
+    dropped,
+    failedEntries,
+    totalInlineChars: inlineBudgetUsed,
+    budgetLimit: MAX_TOTAL_INLINE_DATA_URL_CHARS,
+  };
 }
 
 export function buildPhotosPayloadFromEntries(sourceEntries: ImPhotoEntry[]) {
-  let inlineBudgetUsed = 0;
-  const valid = sourceEntries
-    .map((pe, idx) => {
-      const directRealRemoteUrl =
-        pe.url && isRealUploadedPhotoUrl(pe.url) && !pe.url.startsWith("data:")
-          ? pe.url
-          : pe.previewUrl && isRealUploadedPhotoUrl(pe.previewUrl) && !pe.previewUrl.startsWith("data:")
-          ? pe.previewUrl
-          : undefined;
-      const nonDataUrl =
-        directRealRemoteUrl ||
-        (pe.url && !pe.url.startsWith("data:") && !pe.url.startsWith("blob:")
-          ? resolveKnownTestAssetUrl(pe.url) || pe.url
-          : undefined);
-      const rawCandidate =
-        nonDataUrl ||
-        pe.dataUrl ||
-        (isPersistablePhotoUrl(pe.previewUrl) ? pe.previewUrl : undefined) ||
-        (isPersistablePhotoUrl(pe.url) ? pe.url : undefined) ||
-        resolveKnownTestAssetUrl(pe.name);
-      if (!isPersistablePhotoUrl(rawCandidate)) return null;
-      if (rawCandidate.startsWith("data:")) {
-        if (inlineBudgetUsed + rawCandidate.length > MAX_TOTAL_INLINE_DATA_URL_CHARS) {
-          return null;
-        }
-        inlineBudgetUsed += rawCandidate.length;
-      }
-      return {
-        url: rawCandidate,
-        name: pe.name,
-        caption: pe.caption,
-        category: pe.category || (idx === 0 ? "exterior" : "interior"),
-        role: idx === 0 ? "cover" : undefined,
-        isHero: idx === 0,
-      };
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  return valid.length > 0 ? valid : undefined;
+  return buildPhotosPayloadDetailed(sourceEntries).payload;
 }
 
 export function parseKrwInputToManwon(raw: string): number {
@@ -1380,24 +1593,35 @@ export function buildBasicImSlides(params: {
       };
       const extEntries = photoEntries.filter((p, idx) => isExtEntry(p, idx));
       const intEntries = photoEntries.filter((p, idx) => !isExtEntry(p, idx));
+      const extCaptions = extEntries
+        .map((p) => sanitizePhotoCaptionPrefix(p.caption || "").trim())
+        .filter(Boolean);
+      const intCaptions = intEntries
+        .map((p) => sanitizePhotoCaptionPrefix(p.caption || "").trim())
+        .filter(Boolean);
+      const allCaptions = photoEntries
+        .map((p) => sanitizePhotoCaptionPrefix(p.caption || "").trim())
+        .filter(Boolean);
       if (extEntries.length >= 2 && intEntries.length >= 2) {
         return [
           {
             id: "09",
             unitId: "im-unit-photos",
             title: "외부·전경 사진",
-            summary: `외부 사진 ${extEntries.length}장 (${extEntries
-              .map((p) => sanitizePhotoCaptionPrefix(p.caption || p.name) || p.name)
-              .join(", ")})`,
+            summary:
+              extCaptions.length > 0
+                ? `외부 사진 ${extEntries.length}장 (${extCaptions.join(", ")})`
+                : `외부 사진 ${extEntries.length}장`,
             metric: `${extEntries.length}개 파일`,
           },
           {
             id: "09-2",
             unitId: "im-unit-photos",
             title: "내부·층별 사진",
-            summary: `내부 사진 ${intEntries.length}장 (${intEntries
-              .map((p) => sanitizePhotoCaptionPrefix(p.caption || p.name) || p.name)
-              .join(", ")})`,
+            summary:
+              intCaptions.length > 0
+                ? `내부 사진 ${intEntries.length}장 (${intCaptions.join(", ")})`
+                : `내부 사진 ${intEntries.length}장`,
             metric: `${intEntries.length}개 파일`,
           },
         ];
@@ -1409,9 +1633,9 @@ export function buildBasicImSlides(params: {
           title: "현장 사진 및 지적도",
           summary:
             photoEntries.length > 0
-              ? `첨부 사진 ${photoEntries.length}장 (${photoEntries
-                  .map((p) => sanitizePhotoCaptionPrefix(p.caption || p.name) || p.name)
-                  .join(", ")})`
+              ? allCaptions.length > 0
+                ? `첨부 사진 ${photoEntries.length}장 (${allCaptions.join(", ")})`
+                : `첨부 사진 ${photoEntries.length}장`
               : "외관 사진 및 지적도",
           metric: `${photoEntries.length}개 파일`,
         },
@@ -1570,57 +1794,15 @@ export function buildFallbackImHighlights(params: {
 }
 
 
-const EXTERIOR_PRESET_CAPTIONS = [
-  "전면 외관(대표)",
-  "코너·측면 외관",
-  "주출입구",
-  "접면 도로·상권",
-  "주차장 외관",
-  "옥상·루프탑",
-] as const;
-
-const INTERIOR_PRESET_CAPTIONS = [
-  "1층 로비·출입구",
-  "승강기 홀",
-  "기준층 내부",
-  "1층 매장 내부",
-  "지층 매장 내부",
-  "공용부·화장실",
-] as const;
-
 export function buildAddedPhotoEntries(
   files: File[],
   baseEntries: ImPhotoEntry[],
   forcedCategory?: "exterior" | "interior"
 ): ImPhotoEntry[] {
   const baseOffset = baseEntries.length;
-  let extCounter = baseEntries.filter((p) => p.category === "exterior").length;
-  let intCounter = baseEntries.filter((p) => p.category !== "exterior").length;
   return files.map((f, idx) => {
     const inferred = inferPhotoCategoryFromFilename(f.name, baseOffset + idx);
     const resolvedCategory = forcedCategory || inferred.category;
-    const rawBaseName = sanitizePhotoCaptionPrefix(f.name)
-      .replace(/^(외관|내부|전경|실내)[_-\s]+(?=(외관|내부|전경|실내))/, "")
-      .trim();
-    const hasMeaningfulKoreanName =
-      /[가-힣]{2,}/.test(rawBaseName) &&
-      !/^(카톡|카카오톡|스크린샷|사진|이미지|캡처|화면)/.test(rawBaseName);
-    let resolvedCaption = hasMeaningfulKoreanName ? rawBaseName.slice(0, 24) : inferred.caption;
-    if (!hasMeaningfulKoreanName) {
-      if (forcedCategory === "exterior") {
-        extCounter += 1;
-        resolvedCaption =
-          EXTERIOR_PRESET_CAPTIONS[extCounter - 1] || `외관 전경 ${extCounter}`;
-      } else if (forcedCategory === "interior") {
-        intCounter += 1;
-        resolvedCaption =
-          INTERIOR_PRESET_CAPTIONS[intCounter - 1] || `내부 공간 ${intCounter}`;
-      }
-    } else if (forcedCategory === "exterior") {
-      extCounter += 1;
-    } else if (forcedCategory === "interior") {
-      intCounter += 1;
-    }
     const knownUrl = resolveKnownTestAssetUrl(f.name);
     const blobUrl =
       !isHeicLikeFile(f) &&
@@ -1633,8 +1815,12 @@ export function buildAddedPhotoEntries(
       name: f.name,
       ...(blobUrl ? {} : knownUrl ? { url: knownUrl } : {}),
       category: resolvedCategory,
-      caption: resolvedCaption,
+      // A08: never copy raw filename into customer-facing caption; keep empty until explicitly entered.
+      caption: "",
       previewUrl: blobUrl || knownUrl,
+      fingerprint: getPhotoFileFingerprint(f),
+      syncStatus: (!blobUrl && knownUrl ? "saved" : "uploading") as ImPhotoSyncStatus,
+      syncError: null,
     };
   });
 }

@@ -226,7 +226,7 @@ export function InboxListColumn({
     <>
       <p
         data-testid="inbox-purpose-subtitle"
-        className="text-sm font-semibold text-[#475569] break-keep"
+        className="text-sm font-semibold text-[#475569] leading-tight truncate"
       >
         오늘 연락할 고객과 보낼 자료를 처리하는 곳
       </p>
@@ -235,24 +235,24 @@ export function InboxListColumn({
       {scopeThreads.length > 0 && (
         <div
           data-testid="inbox-triage-summary"
-          className="grid grid-cols-3 gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1.5 text-center"
+          className="grid grid-cols-3 gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1 text-center"
         >
           <button
             type="button"
             onClick={() => onFilterChange("todo")}
-            className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0] hover:border-amber-300 hover:bg-amber-50/60 cursor-pointer"
+            className="min-h-[44px] rounded-md bg-white px-1.5 py-1 text-sm font-bold leading-tight text-[#0F172A] border border-[#E2E8F0] hover:border-amber-300 hover:bg-amber-50/60 cursor-pointer"
           >
             <span className="block text-sm font-semibold text-[#475569]">회신할 요청</span>
             <span className="block text-sm font-extrabold text-[#B45309]">{effectivePendingCount}건</span>
           </button>
-          <div className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0]">
+          <div className="min-h-[44px] rounded-md bg-white px-1.5 py-1 text-sm font-bold leading-tight text-[#0F172A] border border-[#E2E8F0]">
             <span className="block text-sm font-semibold text-[#475569]">오늘 다시 연락</span>
             <span className="block text-sm font-extrabold text-[#1D4ED8]">{dueCallbackCount}건</span>
           </div>
           <button
             type="button"
             onClick={() => onFilterChange("anonymous")}
-            className="min-h-[44px] rounded-md bg-white px-2 py-1.5 text-sm font-bold text-[#0F172A] border border-[#E2E8F0] hover:border-slate-400 cursor-pointer"
+            className="min-h-[44px] rounded-md bg-white px-1.5 py-1 text-sm font-bold leading-tight text-[#0F172A] border border-[#E2E8F0] hover:border-slate-400 cursor-pointer"
           >
             <span className="block text-sm font-semibold text-[#475569]">익명 매물 반응</span>
             <span className="block text-sm font-extrabold text-[#334155]">{anonymousCount}건</span>
@@ -451,7 +451,7 @@ export function InboxListColumn({
           type="button"
           onClick={onOpenNewClientModal}
           data-testid="open-new-client-modal-btn"
-          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-base font-bold text-[#334155] shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-1.5 text-base font-bold text-[#334155] shadow-2xs transition-colors hover:bg-slate-50 cursor-pointer whitespace-nowrap"
         >
           + 고객 등록
         </button>
@@ -462,7 +462,7 @@ export function InboxListColumn({
         role="tablist"
         aria-label="고객 소통함 분류"
         data-testid="inbox-filter-tabs"
-        className="ios-segmented-track flex flex-wrap gap-0.5 rounded-md border border-[#CBD5E1] bg-slate-100 p-[3px]"
+        className="ios-segmented-track grid grid-cols-3 gap-0.5 rounded-md border border-[#CBD5E1] bg-slate-100 p-[3px]"
       >
         {(
           [
@@ -485,7 +485,7 @@ export function InboxListColumn({
               aria-selected={isSelected}
               data-testid={`inbox-filter-chip-${flt.key}`}
               onClick={() => onFilterChange(flt.key)}
-              className={`min-h-[44px] flex-auto rounded px-2 py-1.5 text-sm font-bold leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
+              className={`min-h-[44px] rounded px-1.5 py-1 text-sm font-bold leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
                 isSelected
                   ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
                   : "bg-transparent text-[#475569] hover:text-[#0F172A]"
@@ -497,19 +497,16 @@ export function InboxListColumn({
         })}
       </div>
 
-      {/* 단위 분리 요약: 실명 등록 고객(명) vs 익명 열람(건/회) (UX-11 C11-1) */}
+      {/* 단위 분리 요약: 실명 등록 고객(명) vs 익명 열람(건) — 1줄 유지 */}
       <p
         data-testid="inbox-unit-separation-summary"
-        className="px-0.5 text-sm font-semibold text-[#475569] break-keep"
+        className="px-0.5 text-sm font-semibold text-[#475569] leading-tight truncate"
       >
         등록 고객 {registeredCount}명 · 익명 열람 {anonymousCount}건
-        {scopeSummary.anonymousViewCount > anonymousCount
-          ? ` (누적 ${scopeSummary.anonymousViewCount}회)`
-          : ""}
       </p>
 
-      {/* 오늘 할 일 우선 필터 칩 (V-I01) */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      {/* 오늘 할 일 우선 필터 칩 (V-I01) + 컴팩트 검색창 */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
         <button
           type="button"
           data-testid="inbox-filter-chip-action-queue"
@@ -517,7 +514,7 @@ export function InboxListColumn({
           onClick={() =>
             onFilterChange(activeFilter === "action_queue" ? "registered" : "action_queue")
           }
-          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
             activeFilter === "action_queue"
               ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
               : "border-[#BFDBFE] bg-blue-50/70 text-[#1E3A8A] hover:bg-blue-100/70"
@@ -533,6 +530,17 @@ export function InboxListColumn({
           >
             {actionQueueCount}
           </span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="inbox-mobile-controls-toggle"
+          aria-expanded={mobileExtraOpen}
+          onClick={() => setMobileExtraOpen((prev) => !prev)}
+          className="inline-flex lg:hidden min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-semibold text-[#334155] hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+        >
+          <span>필터·보기</span>
+          <span aria-hidden="true">{mobileExtraOpen ? "▲" : "▼"}</span>
         </button>
       </div>
 
@@ -551,11 +559,11 @@ export function InboxListColumn({
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder="이름, 회사명, 연락처, 매물 검색"
-          className="min-h-[44px] w-full rounded-md border border-[#94A3B8] bg-white pl-9 pr-3 py-1.5 text-base font-medium text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
+          className="min-h-[44px] w-full rounded-md border border-[#64748B] hover:border-[#334155] bg-white pl-9 pr-3 py-1 text-base font-medium text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
         />
       </div>
 
-      {/* 컴팩트 1행 컨트롤 바: 관심 높음 토글(1건 이상일 때만) + 표시 건수 + 모바일 필터·보기 토글 */}
+      {/* 컴팩트 1행 컨트롤 바: 관심 높음 토글(1건 이상일 때만) + 표시 건수 */}
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         {(hotCount > 0 || hotOnly) && (
           <button
@@ -563,7 +571,7 @@ export function InboxListColumn({
             data-testid="inbox-hot-only-chip"
             aria-pressed={hotOnly}
             onClick={() => onToggleHotOnly?.()}
-            className={`inline-flex min-h-[44px] items-center gap-1 rounded border px-3 py-1.5 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex min-h-[44px] items-center gap-1 rounded border px-3 py-1 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
               hotOnly
                 ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
                 : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
@@ -580,14 +588,6 @@ export function InboxListColumn({
           >
             표시 {filteredThreads.length}건
           </span>
-          {(Boolean(searchQuery.trim()) || hotOnly || activeFilter !== "all") && (
-            <span
-              data-testid="inbox-filtered-visible-count"
-              className="text-sm font-semibold text-[#334155] whitespace-nowrap"
-            >
-              현재 표시 {filteredThreads.length}건
-            </span>
-          )}
           {(loadingMoreClients || hasMoreClients) && (
             <span
               data-testid="inbox-scope-completeness-badge"
@@ -602,16 +602,6 @@ export function InboxListColumn({
           >
             연락 수단 확인됨 ({reachableContactCount})
           </span>
-          <button
-            type="button"
-            data-testid="inbox-mobile-controls-toggle"
-            aria-expanded={mobileExtraOpen}
-            onClick={() => setMobileExtraOpen((prev) => !prev)}
-            className="inline-flex lg:hidden min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm font-semibold text-[#334155] hover:bg-slate-50 cursor-pointer whitespace-nowrap"
-          >
-            <span>필터·보기</span>
-            <span aria-hidden="true">{mobileExtraOpen ? "▲" : "▼"}</span>
-          </button>
         </div>
       </div>
 
@@ -882,7 +872,9 @@ export function InboxListColumn({
                 ? [
                     item.pendingArchiveRetry
                       ? "고객 등록됨 · 원래 기록 정리 필요"
-                      : "고객 미확인 · 익명 열람",
+                      : statusBadge.text.includes("고객 미확인")
+                        ? ""
+                        : "고객 미확인 · 익명 열람",
                     disambiguator,
                   ].filter(Boolean)
                 : [
@@ -1041,7 +1033,7 @@ export function InboxListColumn({
                       {isAnon
                         ? item.pendingArchiveRetry
                           ? "고객 등록됨 · 원래 기록 정리 필요"
-                          : "고객 미확인 · 익명 열람"
+                          : "최근 열람 반응 (실명 확인 전)"
                         : item.id.startsWith("sub_") && isValidCallPhone(item.clientPhone)
                         ? `${formatPhoneKo(item.clientPhone)} · ${stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}`
                         : stripInternalTestPrefix(item.buildingTitle || "") || item.buildingTitle}
@@ -1087,17 +1079,21 @@ export function InboxListColumn({
                           </span>
                         ))}
                         {!isAnon && item.clientEmail?.trim() && (
-                          <span className="truncate text-sm text-[#64748B]">
+                          <span className="truncate text-sm text-[#475569]">
                             {item.clientEmail.trim()}
                           </span>
                         )}
                       </div>
                     )}
                     <div className="mt-1 flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">
-                      <p className="line-clamp-1 text-sm text-[#64748B]">
-                        {item.latestEvent}
+                      <p className="line-clamp-1 text-sm text-[#475569]">
+                        {isAnon &&
+                        item.openCount > 0 &&
+                        item.latestEvent?.includes(`${item.openCount}회`)
+                          ? "상세 자료 열람 기록"
+                          : item.latestEvent}
                       </p>
-                      <span className="shrink-0 text-sm tabular-nums text-[#64748B] whitespace-nowrap">
+                      <span className="shrink-0 text-sm tabular-nums text-[#475569] whitespace-nowrap">
                         {formatHumanListTime(item.lastActivityAt || item.updatedAt)}
                       </span>
                     </div>
