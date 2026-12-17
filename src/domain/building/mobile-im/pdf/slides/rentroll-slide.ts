@@ -257,7 +257,7 @@ export function renderRentRollSlide(
     .join(' · ');
 
   const v25PanelHtml = v25Panel
-    ? `<div class="v25-rr-panel${isV25Compact ? ' compact' : ''}">
+    ? `<div class="v25-rr-panel${isV25Compact ? ' compact' : dataRows.length <= 4 ? ' sparse' : ''}">
         <div class="v25-rr-left">
           <div class="v25-rr-kicker">${v25Panel.mode === 'verification' ? '임차 안정성 요약' : '임차 안정성 요약 · 월 임대료 집중도'}</div>
           <div class="v25-rr-headline">${esc(v25Panel.concentrationHeadline)}</div>

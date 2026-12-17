@@ -48,7 +48,7 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
     slide.addShape('rect', {
       x: kx, y: 1.48, w: kpiW, h: kpiH,
       fill: { color: cardBg },
-      line: { color: k.accent ? C.brass : C.line, width: k.accent ? 0.9 : 0.7 },
+      line: { color: k.accent ? C.brass : C.line, width: k.accent ? 1.0 : 0.7 },
     });
     slide.addShape('rect', {
       x: kx, y: 1.48, w: kpiW, h: 0.04,
@@ -141,7 +141,7 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
 
   const leftFootNotes = [vm.parcelSumMismatchNote, vm.article84Summary, vm.otherLawsNote].filter(Boolean) as string[];
   if (leftFootNotes.length > 0) {
-    const noteY = Math.min(splitY + 0.46 + pTblH, splitY + splitH - 0.92);
+    const noteY = Math.min(splitY + 0.48 + pTblH + 0.12, splitY + splitH - 0.92);
     slide.addText(leftFootNotes.join('\n'), {
       x: mx + 0.14, y: noteY, w: leftW - 0.28, h: Math.max(0.30, splitY + splitH - noteY - 0.08),
       fontFace: KR, fontSize: 8.2, color: C.body, margin: 0, valign: 'top', shrinkText: true,

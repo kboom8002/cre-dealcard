@@ -273,6 +273,7 @@ function buildStandardEnrichment(
         : {}),
     },
     landUsePlan: {
+      source: 'synthetic_sample',
       zoningDistrict: regionZone,
       ...(opts.officialLimits && opts.bcrMax && opts.farMax
         ? {
@@ -281,7 +282,7 @@ function buildStandardEnrichment(
             limitsSource: 'official' as const,
           }
         : {}),
-    },
+    } as any,
     landPriceHistory: opts.includeRoneHistory
       ? ({
           source: 'synthetic_sample',
@@ -541,12 +542,13 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         landPriceBasePerSqm: 12_850_000,
       }),
       landUsePlan: {
+        source: 'synthetic_sample',
         zoningDistrict: '준주거지역 / 제2종일반주거지역',
         zoningShares: [
           { zoneName: '준주거지역', areaSqm: 384.0, ratioPct: 60 },
           { zoneName: '제2종일반주거지역', areaSqm: 256.0, ratioPct: 40 },
         ],
-      },
+      } as any,
     },
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[2],
@@ -586,7 +588,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         use: 'office',
         targetScalePyeong: 780,
         maxFAR: 320,
-        far_basis: '사업성 가정(준주거 400%×60% + 2종 200%×40% · 인허가 미확정)',
+        far_basis: '조례 가정(준주거 400%·2종 200%, 법정 상한 500%/250% · 조례 미조회)',
         existing_occupancy: '기존 건물(1998년 준공) 임대차 현황 NDA 후 확인',
       },
       ssot_summary: {

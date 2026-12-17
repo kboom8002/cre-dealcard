@@ -1137,7 +1137,8 @@ function applyBlindAntiTriangulation(
         const hhNum = hhMatch ? Number(hhMatch[1]) : 0;
         const hhBand = hhNum >= 500 ? `반경 1km 아파트 ${Math.floor(hhNum / 500) * 500 >= 1000 ? `${Math.floor(hhNum / 500) * 500}` : Math.floor(hhNum / 500) * 500}세대 이상` : '';
         if (stName && stWalk > 0 && hhBand) {
-          return `역세권 · 배후 — ${stName} 도보 ${stWalk}분 이내 접근성과 ${hhBand.replace(/(\d{4})/, (m) => Number(m).toLocaleString('ko-KR'))} 배후 수요를 갖추고 있습니다.`;
+          const stDisplay = stName.replace(/\s*역세권$/, ' 역');
+          return `역세권 · 배후 — ${stDisplay} 도보 ${stWalk}분 이내 접근성과 ${hhBand.replace(/(\d{4})/, (m) => Number(m).toLocaleString('ko-KR'))} 배후 수요를 갖추고 있습니다.`;
         }
         return '역세권 · 수요 기반 — 대중교통 도보 접근성과 배후 주거·상업 수요를 기반으로 안정적 임차 운용이 가능합니다.';
       })();
@@ -1254,8 +1255,11 @@ function applyBlindAntiTriangulation(
       : '개략 비식별 처리';
     if (land.brokerRegulationText) {
       const curSrc = String(land.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부').trim();
-      if (!curSrc.includes('중개인 제공 항목 제외')) {
-        land.source = `${curSrc} (중개인 제공 항목 제외)`;
+      if (!curSrc.includes('중개인 제공 항목 제외') && !curSrc.includes('중개인 제기 규제 별도')) {
+        land.source =
+          curSrc.includes('조회 전') && curSrc.endsWith(')')
+            ? `${curSrc.slice(0, -1)} · 중개인 제기 규제 별도)`
+            : `${curSrc} (중개인 제공 항목 제외)`;
       }
     }
   }

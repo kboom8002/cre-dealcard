@@ -163,4 +163,25 @@ describe('IM Co-Evolution v2 Layer 0 Linter + Mutants', () => {
     });
     expect(report.findings.some((f) => f.ruleId === 'L0-IM-07' && f.severity === 'P0' && f.message.includes('102.9평'))).toBe(true);
   });
+
+  it('catches H-10 synthetic holdout citing live eum/V-World source without 조회 전 on v2.5, while allowing v2.0 or 조회 전', async () => {
+    const clean = await buildCleanSampleL0Input();
+    const pollutedHtml = clean.htmlText.replaceAll(
+      '투자설명서',
+      '투자설명서 출처: 토지이음(eum.go.kr) · V-World 공적장부',
+    );
+    const v25Flagged = await lintImV2Case({
+      ...clean,
+      layoutProfile: 'v2.5',
+      htmlText: pollutedHtml,
+    });
+    expect(v25Flagged.findings.some((f) => f.ruleId === 'L0-IM-04' && f.message.includes('H-10'))).toBe(true);
+
+    const v20Allowed = await lintImV2Case({
+      ...clean,
+      layoutProfile: 'v2.0',
+      htmlText: pollutedHtml,
+    });
+    expect(v20Allowed.findings.some((f) => f.message.includes('H-10'))).toBe(false);
+  });
 });

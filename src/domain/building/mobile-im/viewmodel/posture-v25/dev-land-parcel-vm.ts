@@ -66,6 +66,7 @@ export function buildDevLandParcelVm(params: {
   otherLawsText?: string | null;
   plannedFarPct?: number | null;
   plannedGfaSqm?: number | null;
+  targetTotalScalePyeong?: number | null;
   prelimDesignAttached?: boolean;
   bulkSaleConfirmed?: boolean | null;
   evictionResponsibility?: string | null;
@@ -146,15 +147,21 @@ export function buildDevLandParcelVm(params: {
   const explicitPlannedGfa = pos(params.plannedGfaSqm);
   const hasPlannedScale = Boolean((plannedFar != null && landSqm > 0) || (params.prelimDesignAttached && explicitPlannedGfa != null));
   const computedGfaSqm = explicitPlannedGfa ?? (plannedFar != null && landSqm > 0 ? (landSqm * plannedFar) / 100 : null);
+  const targetTotalPy = pos(params.targetTotalScalePyeong);
+  const computedGfaPy = computedGfaSqm != null ? sqmToPyeong(computedGfaSqm) : null;
+  const kpi3Sub =
+    targetTotalPy != null && computedGfaPy != null && targetTotalPy > computedGfaPy + 10
+      ? `지상 용적률 산입 기준 (지하 포함 검토 총 약 ${Math.round(targetTotalPy)}평 · 인허가 미확정)`
+      : art84 != null
+        ? '※ 가중평균 검토 가정치 — 인허가·일조·주차 확보에 따라 변동 (미확정)'
+        : '※ 인허가·일조사선·주차 확보에 따라 변동 (미확정)';
   const kpi3 = hasPlannedScale && computedGfaSqm != null
     ? {
         label: params.prelimDesignAttached ? '가설계 검토 연면적' : '검토 용적률 기준 규모',
         value: params.isBlind
           ? `약 ${Math.round(sqmToPyeong(computedGfaSqm))}평대 (미확정)`
           : `약 ${sqmToPyeong(computedGfaSqm).toFixed(0)}평 (용적률 ${plannedFar ? `${plannedFar}%` : '가설계'})`,
-        sub: art84 != null
-          ? '※ 가중평균 검토 가정치 — 인허가·일조·주차 확보에 따라 변동 (미확정)'
-          : '※ 인허가·일조사선·주차 확보에 따라 변동 (미확정)',
+        sub: kpi3Sub,
         accent: true,
       }
     : {

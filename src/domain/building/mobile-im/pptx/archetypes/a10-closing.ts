@@ -73,6 +73,7 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     posture: closingPosture,
     isBlind: isBlindClosing,
     isAllVacant: isAllVacantClosing,
+    isV25: Boolean((input.data as any)?.isV25),
   });
 
   const stepGap = 0.16;

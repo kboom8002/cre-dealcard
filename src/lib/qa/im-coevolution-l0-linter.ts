@@ -36,6 +36,7 @@ export interface ImL0Finding {
 export interface ImV2CaseInputForL0 {
   caseId: string;
   variantKey?: string;
+  layoutProfile?: 'v2.0' | 'v2.5';
   posture: string;
   editorialEdition: string;
   pptxBuffer: Buffer;
@@ -623,9 +624,29 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
     }
   });
 
-  // ── L0-IM-06b: Hygiene Rules (H-01~H-09) — 보완비율·반복문구·키커중복·동일슬라이드 중복·순수익률 ──
+  // ── L0-IM-06b: Hygiene Rules (H-01~H-10) — 보완비율·반복문구·키커중복·동일슬라이드 중복·순수익률·합성출처 ──
   findings.push(...findSlideHygieneFindings(labelId, 'pptx', pptxSlidesText));
   findings.push(...findSlideHygieneFindings(labelId, 'html', htmlSlidesText));
+
+  if (input.layoutProfile === 'v2.5' && input.caseId.startsWith('IM-LIVE-')) {
+    const checkSyntheticLandSource = (ch: string, slides: string[]) => {
+      slides.forEach((stxt, idx) => {
+        if (
+          stxt.includes('출처: 토지이음(eum.go.kr) · V-World 공적장부') &&
+          !/조회\s*전|가상/.test(stxt)
+        ) {
+          pushFinding(
+            'L0-IM-04',
+            'P1',
+            `[${ch}] 합성 홀드아웃 케이스에 실공적장부 출처 오표기(H-10)`,
+            { slideIndex: idx + 1, evidence: '출처: 토지이음(eum.go.kr) · V-World 공적장부' },
+          );
+        }
+      });
+    };
+    checkSyntheticLandSource('pptx', pptxSlidesText);
+    checkSyntheticLandSource('html', htmlSlidesText);
+  }
 
   // ── L0-IM-07: Blind Security & CC-05 Egress Guard ────────────────────────
   const egressTarget = [

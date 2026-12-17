@@ -78,7 +78,12 @@ export function renderClosingSlide(
   const posture = String(data.posture || '').trim();
   const isBlind = Boolean(data.isBlind);
   const isAllVacant = Boolean(data.isAllVacant);
-  const steps = buildClosingStepsViewModel({ posture, isBlind, isAllVacant }).map((s) => ({
+  const steps = buildClosingStepsViewModel({
+    posture,
+    isBlind,
+    isAllVacant,
+    isV25: Boolean(data.isV25),
+  }).map((s) => ({
     no: s.num,
     head: s.title,
     body: s.desc,

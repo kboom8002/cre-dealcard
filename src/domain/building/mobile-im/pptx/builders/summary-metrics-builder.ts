@@ -82,7 +82,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
         (posture === 'trading'
           ? isV25
             ? trMonthlyRent > 0 && trNetBuyManEarly > 0
-              ? `연 ${Number(((trMonthlyRent * 12) / 10_000).toFixed(3)).toLocaleString('ko-KR')}억 ÷ 실투입 ${Number((trNetBuyManEarly / 10_000).toFixed(1)).toLocaleString('ko-KR')}억 · 운영비 전`
+              ? `연 ${Number(((trMonthlyRent * 12) / 10_000).toFixed(3)).toLocaleString('ko-KR')}억 ÷ 실투입액 ${Number((trNetBuyManEarly / 10_000).toFixed(1)).toLocaleString('ko-KR')}억 · 운영비 차감 전`
               : trMonthlyRent > 0
                 ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 운영비 차감 전`
                 : '운영비 차감 전 · 보증금 승계'
@@ -160,7 +160,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
         sub:
           excludedPy > 0 && farAreaPy > 0
             ? isV25
-              ? `용적률 산정 약 ${Math.round(farAreaPy)}평 + 지하층 등 제외 약 ${Math.round(excludedPy)}평`
+              ? `지상(용적률 산입) 약 ${Math.round(farAreaPy)}평 + 지하 등 미산입 약 ${Math.round(excludedPy)}평`
               : `용적률 산정 약 ${Math.round(farAreaPy)}평 + 제외 약 ${Math.round(excludedPy)}평 (가정)`
             : '지하층 포함 검토안 (가정)',
       });
@@ -308,9 +308,9 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     };
     const trCompsStat: SummaryAutoStat | null = compsGapTr
       ? {
-          label: isV25 ? '인근 실거래 3건 대비' : '인근 실거래 대비',
+          label: isV25 ? '미검증 거래 3건 대비' : '인근 실거래 대비',
           value: isV25 ? compsGapTr.replace(/^-/, '−') : compsGapTr,
-          sub: isV25 ? '중개인 제공·미검증·개별 특성 미조정' : '중개인·실거래 3건 평균(미검증)',
+          sub: isV25 ? '중개인 제공 · 개별 특성 미조정' : '중개인·실거래 3건 평균(미검증)',
         }
       : null;
     const reorderedTr = [trAskStat, trLandUnitStat, trCompsStat, trLandAreaStat, trGfaStat, trYieldStat].filter(

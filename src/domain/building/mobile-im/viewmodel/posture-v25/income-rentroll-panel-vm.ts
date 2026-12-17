@@ -163,8 +163,8 @@ export function buildIncomeRentrollPanelVm(params: {
       recentActivityLine: null,
       bars: [],
       verificationChecklist: [
-        '계약서 사본·보증금·월세 내역은 현장 실사 및 NDA 이후 제공합니다.',
-        '만기별 재계약 일정과 업종 구성을 실사 단계에서 일괄 대조합니다.',
+        '호실별 보증금·월세 명세와 계약서 사본은 NDA 체결 후 제공합니다(합계는 본 장에서 공개).',
+        '만기별 재계약 일정과 업종 구성을 NDA 체결 후 현장 실사에서 일괄 대조합니다.',
       ],
       switchReasonNote: null,
     };

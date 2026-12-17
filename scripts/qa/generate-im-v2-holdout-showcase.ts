@@ -217,7 +217,7 @@ async function renderOneVariant(
     const body = seed.buildBody();
     const facts = extractSummaryFacts({
       posture: seed.posture,
-      body,
+      body: { ...body, layout_profile: layoutProfile },
       building: seed.buildingMeta,
       enrichment: seed.offlineEnrichment as any,
     });

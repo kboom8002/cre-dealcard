@@ -428,8 +428,19 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     }
   }
   const reconcileBarH = prominentReconcileNote ? 0.30 : 0;
+  const v25PanelEarly = !isOwnerOccupiedOnly
+    ? (data.v25IncomePanel as IncomeRentrollPanelVm | undefined)
+    : undefined;
   const rawFactsNote = typeof data.rentrollFactsNote === 'string' ? data.rentrollFactsNote.trim() : '';
-  const factsNote = [rawFactsNote, breakdownNote].filter(Boolean).join('  |  ');
+  const filteredRawFactsNote =
+    v25PanelEarly &&
+    v25PanelEarly.mode === 'numeric' &&
+    Array.isArray(v25PanelEarly.bars) &&
+    v25PanelEarly.bars.length > 0 &&
+    /^만기\s*분포\s*:/.test(rawFactsNote)
+      ? ''
+      : rawFactsNote;
+  const factsNote = [filteredRawFactsNote, breakdownNote].filter(Boolean).join('  |  ');
   const factsH = factsNote ? (isComfort ? 0.24 : 0.20) : 0;
   const bottomLimit = 6.62 - factsH - (!hasV25IncomePanelEarly ? reconcileBarH : 0) - (planBoxH > 0 ? planBoxH + 0.10 : 0); // SAFE_BOTTOM(6.75) 이내
   var spX = mx;
@@ -1214,7 +1225,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       );
       if (leasableRows.length > 0 && vacantRows.length > 0) {
         const unitVacPct = Math.round((vacantRows.length / leasableRows.length) * 1000) / 10;
-        const leaseAreaColIdx = HEADERS.findIndex((h) => /임대면적|면적/.test(String(h || '')));
+        const rawHeadList: string[] = Array.isArray(data.tableHead) ? data.tableHead : [];
+        const leaseAreaColIdx =
+          rawHeadList.length > 0
+            ? rawHeadList.findIndex((h) => /임대면적|면적/.test(String(h || '')))
+            : 3;
         const parseAreaNum = (cell: unknown): number => {
           const n = parseFloat(String(cell ?? '').replace(/[^0-9.]/g, ''));
           return Number.isFinite(n) && n > 0 ? n : 0;

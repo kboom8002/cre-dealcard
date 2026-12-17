@@ -102,19 +102,21 @@ export function buildHotelOpsVm(params: {
       sourceAndPeriod: adr != null ? `조사 기간: ${period}` : 'OTA·직판 정산서 확인',
     },
     {
-      label: '객실당 월평균 매출',
+      label: 'RevPAR (가용객실당 매출)',
       value:
-        monthlyRevPerRoomKrw != null
-          ? `월 ${Math.round(monthlyRevPerRoomKrw / 10_000).toLocaleString('ko-KR')}만 원`
-          : revpar != null
-            ? `RevPAR ${Math.round(revpar).toLocaleString('ko-KR')}원`
+        revpar != null
+          ? `${Math.round(revpar).toLocaleString('ko-KR')}원`
+          : monthlyRevPerRoomKrw != null
+            ? `월 ${Math.round(monthlyRevPerRoomKrw / 10_000).toLocaleString('ko-KR')}만 원`
             : '손익 자료 확인 후 산정',
       sourceAndPeriod:
         monthlyRevPerRoomKrw != null && revpar != null
-          ? `RevPAR ${Math.round(revpar).toLocaleString('ko-KR')}원 · 실적 기준 환산`
-          : monthlyRevPerRoomKrw != null || revpar != null
-            ? `실적 기준 · ${period}`
-            : '세무 신고·결산서 대조 필요',
+          ? `ADR × OCC · 객실당 월 환산 ${Math.round(monthlyRevPerRoomKrw / 10_000).toLocaleString('ko-KR')}만 원 (실적 기준)`
+          : revpar != null
+            ? `ADR × OCC · 실적 기준 (${period})`
+            : monthlyRevPerRoomKrw != null
+              ? `실적 기준 · ${period}`
+              : '세무 신고·결산서 대조 필요',
       accent: Boolean(monthlyRevPerRoomKrw != null || revpar != null),
     },
   ];
@@ -143,6 +145,7 @@ export function buildHotelOpsVm(params: {
     { label: '숙박 인허가 구분', value: str(params.licenseType ?? be.lodging_license_type) || '관광숙박·일반숙박·생숙 확인 필요' },
     { label: '객실 수·타입 구성', value: str(params.roomMixNote ?? be.room_mix_note) || (rooms ? `총 ${Math.round(rooms)}실 (타입별 내역 확인)` : '객실 구성표 확인 필요') },
     { label: '최종 리노베이션', value: renoYr ? `${Math.round(renoYr)}년 시공 (세부 범위 확인)` : '최종 개보수 이력 및 잔존 설비 점검' },
+    { label: '영업 신고 명의·승계', value: '공중위생관리법 제3조의2 지위승계 신고·명의 확인' },
   ];
 
   const governanceRows = [

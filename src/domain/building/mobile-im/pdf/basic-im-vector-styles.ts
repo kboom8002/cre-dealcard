@@ -573,6 +573,7 @@ html, body {
 
 /* Phase C Wave C2a — Basic IM v2.5 Posture Panels (WCAG >= 4.5:1 light/dark safe) */
 .v25-rr-panel { display: grid; grid-template-columns: 0.36fr 0.64fr; gap: 16px; margin-top: 10px; align-items: stretch; min-height: 156px; }
+.v25-rr-panel.sparse { min-height: 185px; }
 .v25-rr-panel.compact { margin-top: 6px; min-height: 118px; }
 .v25-rr-panel.compact .v25-rr-left, .v25-rr-panel.compact .v25-rr-right { padding: 9px 13px; gap: 4px; }
 .v25-rr-panel.compact .v25-rr-bars { gap: 5px; }
@@ -648,7 +649,8 @@ html, body {
 .v25-kpi-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .v25-kpi-card { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--line); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
 .v25-hotel-wrap .v25-kpi-card { min-height: 104px; justify-content: space-between; }
-.v25-hotel-wrap .v25-split-grid { flex: 0 0 auto; min-height: 256px; max-height: 280px; }
+.v25-hotel-wrap .v25-split-grid { flex: 0 0 auto; min-height: 274px; max-height: 300px; }
+.v25-hotel-wrap .v25-sc-table th, .v25-hotel-wrap .v25-sc-table td { padding: 7.5px 4px; }
 .v25-gop-note { font-size: 11.5px; font-weight: 700; color: var(--body); padding: 2px 2px 0; }
 .v25-kpi-card.accent { border-color: var(--brass); border-top-color: var(--brass); }
 .v25-kpi-card span { font-size: 11px; font-weight: 800; color: ${isDark ? '#CBD5E1' : '#475569'}; }

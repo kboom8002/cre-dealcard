@@ -101,8 +101,8 @@ export function buildVacancySplitVm(params: {
         { label: '비목 제외 안내', value: '대출이자·취득세 별도' },
       ]
     : [
-        { label: '월 관리비·공과금', value: '최근 3개월 고지서 기준 확인' },
-        { label: '잔여 정산·미납 확인', value: '퇴거 정산 및 체납 공과금 유무 대조' },
+        { label: '월 관리비·공과금', value: '최근 3개월 청구 내역 확인' },
+        { label: '체납·인계 정산', value: '퇴거 정산 및 미납 공과금 유무 대조' },
         { label: '원상복구·설비 수선', value: '냉난방·방수·기계설비 현장 점검' },
         { label: '세무·부가세 구분', value: '건물분 부가세·사업양도 요건 검토' },
       ];
@@ -110,14 +110,14 @@ export function buildVacancySplitVm(params: {
   const leftCard: VacancySplitVm['leftCard'] = {
     mode: hasExplicitCost ? 'numeric' : 'verification',
     title: '공실 보유·관리 확인',
-    heroLabel: hasExplicitCost ? '확인된 월 보유 고정비 (이자 별도)' : '월 공실 유지비·정산 체크',
+    heroLabel: hasExplicitCost ? '확인된 월 보유 고정비 (이자 별도)' : '월 공실 유지비 확인',
     heroValue: hasExplicitCost
       ? confirmedMonthlyTotal > 0
         ? `월 ${fmtManwon(confirmedMonthlyTotal)}`
         : `수선 ${fmtManwon(repairEst as number)}`
-      : '관리비 고지서·정산 내역 실사 확인',
+      : '관리비·공과금 고지서 실사 확인',
     rows: leftRows.slice(0, 4),
-    footnote: '※ 관리비 고지서·대출 조건·취득세 내역 확인 후 보유비용을 산정합니다.',
+    footnote: '※ 실사 자료와 대출·취득세 조건 확인 후 보유비용을 산정합니다.',
   };
 
   // 우측: 근거 시세(expectedRentRoll / targetRent / rentRollMeta)가 있을 때만 임대 재개 조건 수치형
@@ -197,11 +197,11 @@ export function buildVacancySplitVm(params: {
       mode: 'verification',
       title: '사옥·통임대 적합성 확인',
       heroLabel: '전 층 비어 있음 · 자가 사옥/통임대 검토',
-      heroValue: '잔금일 인도·즉시 입주 협의',
+      heroValue: '잔금일 인도 협의 (입주일 실사 확정)',
       rows: [
         { label: '공부상 연면적', value: gfaText },
         { label: '주차 · 승강기', value: `${parkText} / ${elevText}` },
-        { label: '외관·간판·명칭 변경', value: '옥외광고물 표시 허가(관할 구청) 및 건물 명칭 변경 절차 확인' },
+        { label: '외관·간판·명칭 변경', value: '간판 종류·규모에 따른 허가 또는 신고 대상 여부 및 건물 명칭 변경 절차 확인' },
         { label: '인근 임대 시세 수준', value: '실사 단계에서 별도 시세 자료 요청' },
       ],
       footnote: '※ 기준 임대 시세 미확인 상태로, 추정 임대수익률은 별도 시세 검증 후 산정합니다.',

@@ -50,7 +50,7 @@ import { buildYieldSetFromBody } from '../yield-set';
 import { resolveAreaInputUnit } from '../rentroll-meta';
 import { buildRentrollFactsNote } from './binder/rentroll-check-facts';
 import { buildProEvictionData } from './binder/pro-eviction';
-import { summarizeLeaseOccupancy, isNonLeasableLeaseRow } from '../lease-vacancy';
+import { summarizeLeaseOccupancy, isNonLeasableLeaseRow, resolveLeaseOccupancy } from '../lease-vacancy';
 import { addFallbackContent, resetFallbackTracker, parseInlineMarkdown } from './pptx-markdown-fallback';
 import { sqmToPyeong, formatPyeong } from '@/lib/utils/area-conversion';
 import { collectBrokerMentionTexts } from './utils/broker-mention-texts';
@@ -814,9 +814,18 @@ export class MobileImPptxRenderer {
             ]),
         ].filter(([, v]) => !isMissingSpecValue(v)) as [string, string][]; // 값이 없는 행 제거 ('-' / '확인 필요' 행은 출력하지 않음)
 
-        const bldgLeftSubDefault = /미조회/.test(String(input.doc.body?.landUseConfirm?.otherLaws ?? ''))
-          ? '건축물대장 기준 · 용도지역은 토지이용계획확인서 기준'
-          : '건축물대장·토지이용계획확인서 기준';
+        const isV25Bldg = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+        const isSyntheticBldg =
+          (((enrichment?.landUsePlan as any)?.source === 'synthetic_sample') ||
+            ((input.doc.body as any)?.enrichment?.landUsePlan?.source === 'synthetic_sample') ||
+            enrichment?.landPriceHistory?.source === 'synthetic_sample') &&
+          !enrichment?.buildingRegister;
+        const bldgLeftSubDefault =
+          isV25Bldg && isSyntheticBldg
+            ? '제공 자료 기준 (공적장부 원문 대조 전)'
+            : /미조회/.test(String(input.doc.body?.landUseConfirm?.otherLaws ?? ''))
+              ? '건축물대장 기준 · 용도지역은 토지이용계획확인서 기준'
+              : '건축물대장·토지이용계획확인서 기준';
         if (!dataMap['building']) {
           // LLM이 building 섹션을 생성하지 않은 경우: 전체 신규 생성
           dataMap['building'] = {
@@ -938,6 +947,9 @@ export class MobileImPptxRenderer {
             sub: bldgLeftSubDefault,
             rows: enrichedRows,
           };
+        }
+        if (isV25Bldg && isSyntheticBldg && dataMap['building']?.left) {
+          dataMap['building'].left.sub = bldgLeftSubDefault;
         }
       }
 
@@ -1319,10 +1331,24 @@ export class MobileImPptxRenderer {
       // 건물 개요 슬라이드에 외관 사진 우선 사용 (비사진 그래픽 제외 폴백용 후보 목록 포함)
       // 사진 0장일 때는 위성/지적 위치도를 자동 대체 이미지로 삽입
       if (dataMap['building']) {
-        (dataMap['building'] as any).isV25 = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+        const isV25BldgPhoto = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+        const isSyntheticBldgPhoto =
+          (((enrichment?.landUsePlan as any)?.source === 'synthetic_sample') ||
+            ((input.doc.body as any)?.enrichment?.landUsePlan?.source === 'synthetic_sample') ||
+            enrichment?.landPriceHistory?.source === 'synthetic_sample') &&
+          !enrichment?.buildingRegister;
+        (dataMap['building'] as any).isV25 = isV25BldgPhoto;
         if (exteriorPhoto) {
           dataMap['building'].photoUrl = exteriorPhoto.url;
           dataMap['building'].candidatePhotoUrls = realPhotos.map(p => p.url);
+          if (
+            isV25BldgPhoto &&
+            isSyntheticBldgPhoto &&
+            String(exteriorPhoto.url || '').startsWith('data:image/png;base64,') &&
+            !dataMap['building'].photoCaption
+          ) {
+            dataMap['building'].photoCaption = '외관 예시 이미지 (실사진 등록 전)';
+          }
         } else if (isBasicPreset) {
           const fallbackMapUrl =
             enrichment?.cadastralMapImage
@@ -1402,7 +1428,11 @@ export class MobileImPptxRenderer {
           const lphSrcLand =
             enrichment?.landPriceHistory?.source ??
             (input.doc.body as any)?.enrichment?.landPriceHistory?.source;
-          if (isV25Land && lphSrcLand === 'synthetic_sample' && !enrichment?.hasCadastralMap) {
+          const isSyntheticLand =
+            lphSrcLand === 'synthetic_sample' ||
+            (enrichment?.landUsePlan as any)?.source === 'synthetic_sample' ||
+            (input.doc.body as any)?.enrichment?.landUsePlan?.source === 'synthetic_sample';
+          if (isV25Land && isSyntheticLand && !enrichment?.hasCadastralMap) {
             (dataMap['land'] as any).source = '출처: 가상 토지정보 예시 (실제 토지이음·V-World 공부 조회 전)';
           }
         }
@@ -1475,6 +1505,30 @@ export class MobileImPptxRenderer {
               rrData.rentrollFactsNote = rrData.rentrollFactsNote
                 ? `${rrData.rentrollFactsNote} · 만기 분포: ${distSummary}`
                 : `만기 분포: ${distSummary}`;
+            }
+          }
+          if (isV25Rr && !rrData.summaryUnitCountLabel && Array.isArray(input.doc.body?.floor_leases)) {
+            const leasableRowsForLabel = (input.doc.body.floor_leases as any[]).filter(
+              (r) => r && !isNonLeasableLeaseRow(r),
+            );
+            const leasedCountLabel = leasableRowsForLabel.filter(
+              (r) => resolveLeaseOccupancy(r) === '임대중',
+            ).length;
+            const vacantRowsForLabel = leasableRowsForLabel.filter(
+              (r) => resolveLeaseOccupancy(r) === '공실',
+            );
+            const ownerCountLabel = leasableRowsForLabel.filter(
+              (r) => resolveLeaseOccupancy(r) === '자가사용',
+            ).length;
+            const hasGroupedVacantLabel = vacantRowsForLabel.some((r) =>
+              /\d+\s*~\s*\d+\s*층/.test(String(r?.floor ?? '')),
+            );
+            if (hasGroupedVacantLabel && vacantRowsForLabel.length > 0) {
+              if (leasedCountLabel > 0) {
+                rrData.summaryUnitCountLabel = `계약 ${leasedCountLabel}개 호실 · 공실 ${vacantRowsForLabel.length}구간`;
+              } else if (ownerCountLabel === 0) {
+                rrData.summaryUnitCountLabel = `전 층 공실 (${vacantRowsForLabel.length}개 구간)`;
+              }
             }
           }
           if (isBasicPreset && input.doc.body?.show_stacking_plan !== true) {
@@ -1667,6 +1721,7 @@ export class MobileImPptxRenderer {
       if (isBasicPreset) {
         dataMap['closing'].title = '문의 및 유의사항';
         (dataMap['closing'] as any).isBasicIm = true;
+        (dataMap['closing'] as any).isV25 = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
         const closingLeases = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
         const closingOcc = closingLeases.length > 0 ? summarizeLeaseOccupancy(closingLeases.filter(Boolean)) : null;
         const isAllVacantClosing = Boolean(
@@ -2234,6 +2289,7 @@ export class MobileImPptxRenderer {
             plannedGfaSqm:
               Number(brokerC2.planned_gfa_sqm ?? 0) ||
               (memoFactsC2.development.plannedGfaPyung ? memoFactsC2.development.plannedGfaPyung * 3.305785 : null),
+            targetTotalScalePyeong: Number(input.doc.body?.developmentSpec?.targetScalePyeong ?? 0) || null,
             prelimDesignAttached: Boolean(
               brokerC2.prelim_design_attached ||
                 postureMemoFlagsC2.prelimDesignAttached ||

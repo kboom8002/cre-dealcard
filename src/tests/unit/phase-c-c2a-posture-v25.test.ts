@@ -18,7 +18,11 @@ import { renderYieldSlide } from '@/domain/building/mobile-im/pdf/slides/yield-s
 import { buildA24RentrollStacking } from '@/domain/building/mobile-im/pptx/archetypes/a24-rentroll-stacking';
 import { renderRentRollSlide } from '@/domain/building/mobile-im/pdf/slides/rentroll-slide';
 import { formatPyeong } from '@/lib/utils/area-conversion';
-import { extractLeaseFacts } from '@/domain/building/mobile-im/pptx/summary-highlights';
+import {
+  buildSummaryHighlights,
+  extractLeaseFacts,
+  extractSummaryFacts,
+} from '@/domain/building/mobile-im/pptx/summary-highlights';
 import { MobileImPptxRenderer, resolveDeckVisualAssetsForPdf } from '@/domain/building/mobile-im/pptx/pptx-renderer';
 import { renderPreparedDeckToVectorHtml } from '@/domain/building/mobile-im/pdf/basic-im-vector-html';
 import { setOfflineEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
@@ -282,6 +286,15 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
     const leaseFacts08 = extractLeaseFacts(input08.doc.body?.floor_leases, input08.doc.body?.ssot_summary);
     expect(leaseFacts08?.expiryRangeLabel).toBe('2027~2029년 분산');
     expect(leaseFacts08?.nearTermSentence).toContain('2027.01 만기 2건(월 540만 원·전체의 9.2%)');
+    const sumFacts08 = extractSummaryFacts({
+      posture: seed08.posture,
+      body: { ...input08.doc.body, layoutProfile: 'v2.5' },
+      building: seed08.buildingMeta,
+      enrichment: seed08.offlineEnrichment as any,
+    });
+    const sumHi08 = buildSummaryHighlights(sumFacts08);
+    expect(sumHi08.points.some((p) => p.includes('임차 구성') && p.includes('최대 임차인 월임대료 비중') && p.includes('상위 2개사 합계'))).toBe(true);
+    expect(sumHi08.points.join('\n')).not.toContain('충격을 완화합니다');
 
     const vacVm = buildVacancySplitVm({
       floorLeases: [
@@ -298,9 +311,10 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
     });
     expect(vacVm).not.toBeNull();
     expect(vacVm?.bannerDetail).toContain('퇴거');
-    expect(vacVm?.leftCard.heroValue).toBe('관리비 고지서·정산 내역 실사 확인');
+    expect(vacVm?.leftCard.heroValue).toBe('관리비·공과금 고지서 실사 확인');
     expect(vacVm?.leftCard.rows.some((r) => r.value.includes('퇴거 정산'))).toBe(true);
-    expect(vacVm?.rightCard.heroValue).toBe('잔금일 인도·즉시 입주 협의');
+    expect(vacVm?.rightCard.heroValue).toBe('잔금일 인도 협의 (입주일 실사 확정)');
+    expect(vacVm?.rightCard.rows.some((r) => r.value.includes('허가 또는 신고 대상'))).toBe(true);
   });
 
   it('C2a-7 IM-LIVE-08 final rent-roll page renders A24 panel in both PPTX XML and Vector HTML across institutional_standard & heritage_comfort', async () => {

@@ -36,6 +36,7 @@ async function main(): Promise<void> {
     return {
       caseId: rec.caseId,
       variantKey: rec.variantKey,
+      layoutProfile: dataset.layoutProfile ?? (isV25 ? 'v2.5' : 'v2.0'),
       posture: rec.posture,
       editorialEdition: rec.editorialEdition,
       pptxBuffer: fs.readFileSync(pptxAbs),

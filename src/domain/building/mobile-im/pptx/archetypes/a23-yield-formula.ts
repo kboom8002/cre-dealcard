@@ -185,7 +185,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     cards.forEach(({ x, c, borderColor, topBar }) => {
       slide.addShape('rect', {
         x, y: 2.36, w: halfW, h: 3.88,
-        fill: { color: cardBg }, line: { color: borderColor, width: 0.8 },
+        fill: { color: cardBg }, line: { color: borderColor, width: borderColor === C.brass && isDarkEarly ? 1.4 : 0.8 },
       });
       slide.addShape('rect', {
         x, y: 2.36, w: halfW, h: 0.045, fill: { color: topBar },
@@ -252,7 +252,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       x: mxEarly, y: cardY, w: halfW, h: cardH,
       fill: { color: cardBg }, line: { color: C.line, width: 0.8 },
     });
-    slide.addShape('rect', { x: mxEarly, y: cardY, w: halfW, h: 0.045, fill: { color: C.slate } });
+    slide.addShape('rect', { x: mxEarly, y: cardY, w: halfW, h: 0.055, fill: { color: C.navy || C.ink || '1E293B' } });
     slide.addText(v25HqCompare.leaseCard.title, {
       x: mxEarly + 0.20, y: cardY + 0.14, w: halfW - 0.40, h: 0.26,
       fontFace: KR, fontSize: 11.0, bold: true, color: C.ink, margin: 0, shrinkText: true,
@@ -275,14 +275,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       x: rx, y: cardY, w: halfW, h: cardH,
       fill: { color: cardBg }, line: { color: C.brass, width: 0.85 },
     });
-    slide.addShape('rect', { x: rx, y: cardY, w: halfW, h: 0.045, fill: { color: C.brass } });
+    slide.addShape('rect', { x: rx, y: cardY, w: halfW, h: 0.055, fill: { color: C.brass } });
     slide.addText(v25HqCompare.ownershipCard.title, {
       x: rx + 0.20, y: cardY + 0.14, w: halfW - 0.40, h: 0.26,
       fontFace: KR, fontSize: 11.0, bold: true, color: C.ink, margin: 0, shrinkText: true,
     });
     slide.addText(v25HqCompare.ownershipCard.annualCostLabel, {
       x: rx + 0.20, y: cardY + 0.48, w: halfW - 0.40, h: 0.42,
-      fontFace: /[가-힣㎡]/.test(v25HqCompare.ownershipCard.annualCostLabel) ? KR : NUM, fontSize: v25HqCompare.ownershipCard.mode === 'numeric' ? 20.0 : 14.5, bold: true,
+      fontFace: /[가-힣㎡]/.test(v25HqCompare.ownershipCard.annualCostLabel) ? KR : NUM, fontSize: v25HqCompare.ownershipCard.mode === 'numeric' ? 20.0 : 13.5, bold: true,
       color: v25HqCompare.ownershipCard.mode === 'numeric' ? (isDarkEarly ? 'FBBF24' : C.brassD || C.brass) : C.ink,
       margin: 0, shrinkText: true,
     });

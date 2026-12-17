@@ -237,12 +237,18 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
           expect(htmlText).not.toContain('또는 임차 점유 중');
         } else if (cid === 'IM-LIVE-03') {
           expect(htmlText).toContain('가중평균 적용 검토');
+          expect(htmlText).toContain('지상(용적률 산입)');
+          expect(htmlText).toContain('지하 등 미산입');
+          expect(htmlText).toContain('약 780평');
           expect(htmlText).not.toContain('최소 구획 기준면적 초과');
           expect(htmlText).not.toContain('도로지분 포함 매매가 기준');
         } else if (cid === 'IM-LIVE-04') {
           expect(htmlText).toContain('추정 영업총이익');
           expect(htmlText).toContain('7.95억 원');
           expect(htmlText).toContain('시설·계약 현황');
+          expect(htmlText).toContain('가동률 82.0%, ADR 135,000원, RevPAR 110,700원');
+          expect(htmlText).toContain('공중위생관리법 제3조의2');
+          expect(htmlText).not.toContain('이며, 위탁운영계약은 잔여 3년이며,');
           expect(htmlText).not.toContain('자산 규모 — 대지 118.0평');
           expect(htmlText).not.toContain('협의 해지 조건 실사 확인) 조건');
         } else if (cid === 'IM-LIVE-05') {
@@ -252,7 +258,9 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
           expect(htmlText).toContain('815㎡');
           expect(htmlText).toContain('33.4%');
           expect(htmlText).toContain('402.7%');
-          expect(htmlText).toContain('인근 실거래 3건 대비');
+          expect(htmlText).toContain('미검증 거래 3건 대비');
+          expect(htmlText).toContain('가치개선 여지');
+          expect(htmlText).toContain('계약 8개 호실 · 공실 2구간');
           expect(htmlText).not.toContain('1,015㎡');
           expect(htmlText).not.toContain('38.4%');
           expect(htmlText).not.toContain('호실 기준 20.0%');
@@ -260,9 +268,24 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
         } else if (cid === 'IM-LIVE-06') {
           expect(htmlText).toContain('공실 현황 및 활용 검토');
           expect(htmlText).toContain('공실 유지관리 내역');
+          expect(htmlText).toContain('출처: 가상 토지정보 예시');
+          expect(htmlText).not.toContain('출처: 토지이음(eum.go.kr) · V-World 공적장부');
           expect(htmlText).not.toContain('호실 기준 100.0%');
           expect(htmlText).not.toContain('생성하지 않습니다');
+          const pptxZip = await JSZip.loadAsync(pptxOut.buffer);
+          const pptxXmls = await Promise.all(
+            Object.keys(pptxZip.files)
+              .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
+              .map((f) => pptxZip.file(f)!.async('string')),
+          );
+          const pptxJoinedXml = pptxXmls.join('\n');
+          expect(pptxJoinedXml).toContain('출처: 가상 토지정보 예시');
+          expect(pptxJoinedXml).not.toContain('호실 기준 100.0%');
         } else if (cid === 'IM-LIVE-07') {
+          expect(htmlText).toContain('NDA 체결 후 제공합니다(합계는 본 장에서 공개)');
+          expect(htmlText).toContain('3호선 역 도보 5분 이내 접근성과');
+          expect(htmlText).not.toContain('3호선 역세권 도보 5분 이내 접근성과');
+          expect(htmlText).not.toContain(') (중개인 제공 항목 제외)');
           expect(htmlText).not.toContain('56.4%');
           expect(htmlText).not.toContain('근린생활시설 56.4%');
           expect(htmlText).not.toContain('102.9평');
@@ -356,9 +379,10 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
     expect(cmp).not.toBeNull();
     expect(cmp?.leaseCard.annualRentLabel).toBe('연 5.40억 원');
     expect(cmp?.leaseCard.basisLine).toContain('연 4.36억 원');
-    expect(cmp?.ownershipCard.annualCostLabel).toBe('매매가 160억 원 · 환산 임차비율 3.38%');
-    expect(cmp?.ownershipCard.askingPriceLabel).toContain('금융·세무 조건 확정 후 산정');
-    expect(cmp?.ownershipCard.diffLine).toContain('원 단위로 비교합니다');
+    expect(cmp?.ownershipCard.annualCostLabel).toBe('연간 보유비용: 금융·세무 조건 확정 후 산정');
+    expect(cmp?.ownershipCard.askingPriceLabel).toContain('참고 임차료율 연 3.38%');
+    expect(cmp?.ownershipCard.askingPriceLabel).not.toContain('환산 임차비율');
+    expect(cmp?.ownershipCard.diffLine).toContain('차액을 비교합니다');
     expect(JSON.stringify(cmp)).toContain('1,000㎡');
     expect(JSON.stringify(cmp)).toContain('3.38%');
 
@@ -381,8 +405,11 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
       evictionResponsibility: '매도인 잔금 전 명도 조건(세부 합의서 실사 확인)',
       roadWidthMeters: 25,
       roadConditionText: '25m 대로변 및 6m 이면도로 코너',
+      plannedFarPct: 320,
+      targetTotalScalePyeong: 780,
     });
     expect(devVm.kpis[1].sub).toContain('최소 용도지역 부분');
+    expect(devVm.kpis[2].sub).toContain('약 780평');
     expect(devVm.article84Summary).toContain('제3종일반주거지역');
     expect(devVm.parcelTotalRow?.countLabel).toBe('합계 (3필지)');
     expect(devVm.checklistRows.find((r) => r.label.includes('접면도로'))?.value).toContain('25m 대로변');
@@ -418,8 +445,10 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
       opsSource: '운영사 제공 최근 12개월 실적(미검증)',
       opsPeriod: '2025.11~2026.10',
     });
+    expect(hotelVm.kpis[3].label).toContain('RevPAR');
     expect(hotelVm.kpis[3].sourceAndPeriod).toContain('실적 기준');
     expect(hotelVm.kpis[3].sourceAndPeriod).not.toContain('결산 환산');
+    expect(hotelVm.facilityRows.some((r) => r.value.includes('공중위생관리법 제3조의2'))).toBe(true);
     expect(hotelVm.gopNotice).toMatch(/마진 41\.0% 적용 추정 영업총이익/);
 
     const tradingVm = buildTradingValueAddVm({
