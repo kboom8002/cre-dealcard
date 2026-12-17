@@ -149,7 +149,10 @@ export function lintNewsletterRecordV2(
     const pubAt = u.publishedAt ?? matchedRaw?.publishedAt;
     const isOfficialPublicStat =
       String(matchedRaw?.id ?? u.id ?? "").startsWith("pub-") ||
-      /공공데이터\s*분석/.test(`${matchedRaw?.source ?? ""} ${(u.sources ?? []).join(" ")}`);
+      String(u.eventClusterId ?? "").startsWith("pubstat:") ||
+      /공공데이터\s*분석|한국부동산원\s*R-ONE|한국은행\s*(?:ECOS|경제통계시스템)|국회예산정책처(?:\s*나보포커스)?|OECD\s*세입통계|국토교통부\s*실거래가\s*공개시스템\s*공개자료\s*자체\s*집계/.test(
+        `${matchedRaw?.source ?? ""} ${(u.sources ?? []).join(" ")}`,
+      );
     const isFresh = (() => {
       if (!pubAt) return true;
       if (!isOfficialPublicStat) {

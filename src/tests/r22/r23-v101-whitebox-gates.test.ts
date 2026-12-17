@@ -1128,7 +1128,9 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     const seongsuTx = txStories.find((s) => s.regions?.includes("seongsu"));
     expect(seongsuTx?.title).toBe("성동구 통건물 45일 계약 잠정 2건");
     expect(seongsuTx?.summary).toContain("(11/3~12/17 계약 조회)");
-    expect(seongsuTx?.summary).toContain("잠정 2건(직전 45일[9/19~11/2] 2건, 최근 계약 11/23)");
+    // Rule 74 note: ChatGPT·Claude R5 감사 지적 반영 — '최근 11/23'·'최근 계약 11/23'을 '최근 계약일 11/23'으로 명확화하고 출처를 '국토교통부 실거래가 공개시스템 공개자료 자체 집계'로 표기
+    expect(seongsuTx?.summary).toContain("잠정 2건(직전 45일[9/19~11/2] 2건, 최근 계약일 11/23)");
+    expect(seongsuTx?.source).toBe("국토교통부 실거래가 공개시스템 공개자료 자체 집계");
 
     // 4) 무수치 정책 안내 스텁 차단 및 positive 관점 기회형 CTA 보장
     expect(
@@ -1183,5 +1185,122 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     expect(r4Violations.some((v) => v.slotId === "briefing[0]" && v.invariantId === "INV-15" && v.severity === "S1")).toBe(true);
     expect(r4Violations.some((v) => v.slotId === "briefing[1]" && v.invariantId === "INV-15" && v.severity === "S1")).toBe(true);
     expect(r4Violations.some((v) => v.slotId === "briefing[2]" && v.invariantId === "INV-07" && v.severity === "S1")).toBe(true);
+  });
+
+  it("v10.5 / R2.7: R5 3대 위원회 지적 전항목 — 일별 BOK 채권·자치구 폴백 정합·% 종결/매달린 꼬리 S0·동월 금리·차트 제목/AsOf 정밀 게이트", async () => {
+    // 1) sigungu_code 누락 행도 자치구명(강남구 역삼동)으로 포착해 월간 차트 RPC와 100% 동일한 건수를 반환하고 일별 BOK 국고채 시계열을 생성
+    const macroAndTxSb = {
+      from: (table: string) => ({
+        select: () => ({
+          in: () => ({
+            order: () => ({
+              limit: async () => ({
+                data:
+                  table === "market_macro_series"
+                    ? [
+                        { provider: "bok_ecos", series_code: "BOK_KTB_3Y_DAILY", region_key: "national", period_label: "2026-12-17", value: 3.51, unit: "%" },
+                        { provider: "bok_ecos", series_code: "BOK_KTB_3Y_DAILY", region_key: "national", period_label: "2026-12-10", value: 3.628, unit: "%" },
+                        { provider: "bok_ecos", series_code: "BOK_CD_91D_DAILY", region_key: "national", period_label: "2026-12-17", value: 3.42, unit: "%" },
+                        { provider: "bok_ecos", series_code: "BOK_BASE_RATE", region_key: "national", period_label: "2026-11", value: 3.25, unit: "%" },
+                      ]
+                    : [],
+                error: null,
+              }),
+            }),
+          }),
+          gte: () => ({
+            order: () => ({
+              limit: async () => ({
+                data:
+                  table === "external_transactions"
+                    ? [
+                        { sigungu_code: "11650", district: "서초구", address: "서초구 서초동", transaction_date: "2026-12-04", transaction_price: 11_900_000_000, building_type: "일반", cdeal_type: "", share_dealing_type: "" },
+                        { sigungu_code: null, district: "강남구", address: "강남구 역삼동 6**", transaction_date: "2026-11-26", transaction_price: 6_250_000_000, building_type: null, cdeal_type: null, share_dealing_type: null },
+                      ]
+                    : [],
+                error: null,
+              }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+
+    const dailyPubStories = await buildPublicDataCreStories(macroAndTxSb, {
+      preferredRegions: ["강남·서초"],
+      cadence: "daily",
+      asOfIso: "2026-12-17T18:00:00+09:00",
+    });
+    const ktbDaily = dailyPubStories.find((s) => s.id === "pub-bok-daily-ktb3y-2026-12-17");
+    expect(ktbDaily?.source).toBe("한국은행 경제통계시스템(ECOS)");
+    expect(ktbDaily?.title).toContain("3.510%");
+    expect(ktbDaily?.summary).toContain("3.628%");
+
+    const gbdTx = dailyPubStories.find((s) => s.id.startsWith("pub-molit-recent-gbd-"));
+    expect(gbdTx?.title).toBe("강남·서초 통건물 45일 계약 잠정 2건");
+    expect(gbdTx?.source).toBe("국토교통부 실거래가 공개시스템 공개자료 자체 집계");
+
+    // 2) 표지 정규화: '주목' 제거, '저공실 X%' 어순 교정, ', 상가 부담' 매달린 꼬리 제거
+    expect(compressHeadlineToBudget("압구정 중대형 상가 공실 4.87% 주목", 23)).toBe(
+      "압구정 중대형 상가 공실 4.87% 양호",
+    );
+    expect(compressHeadlineToBudget("여의도 오피스 공실 1.19%, 상가 부담", 26)).not.toContain("상가 부담");
+
+    // 3) 월간 차트: YBD 차트1 제목 '영등포구 통건물 실거래·평당가', 차트1·2 YYYY-MM AsOf 통일 및 11월 25일 공표·월말 기준 표기
+    const ybdMonthlyCharts = hydrateMonthlyChartsFromRpcRows({
+      regionKey: "ybd",
+      yearMonth: "2026-11",
+      audienceRole: "owner",
+      includeConstructionCostChart: false,
+      rpcRows: [
+        { ym: "2026-09", tx_count: 7, gfa_sample_count: 7, land_sample_count: 7, gfa_median_manwon: 3638, land_median_manwon: 8100 },
+        { ym: "2026-10", tx_count: 6, gfa_sample_count: 6, land_sample_count: 6, gfa_median_manwon: 2528, land_median_manwon: 7400 },
+        { ym: "2026-11", tx_count: 4, gfa_sample_count: 4, land_sample_count: 4, gfa_median_manwon: 2910, land_median_manwon: 7900 },
+      ],
+      bokLoanRates: [
+        { ym: "202609", periodLabel: "26.09", corporateLoanRatePct: 4.49 },
+        { ym: "202610", periodLabel: "26.10", corporateLoanRatePct: 4.55 },
+      ],
+      bokBaseRates: [
+        { ym: "202609", ratePct: 3.0 },
+        { ym: "202610", ratePct: 3.0 },
+        { ym: "202611", ratePct: 3.25 },
+      ],
+    });
+    expect(ybdMonthlyCharts[0]?.title).toBe("영등포구 통건물 실거래·평당가");
+    expect(ybdMonthlyCharts[0]?.asOf).toBe("2026-10 마감 (2026-11 잠정)");
+    expect(ybdMonthlyCharts[1]?.asOf).toBe("2026-10 잠정 (2026-11-25 공표)");
+    expect(ybdMonthlyCharts[1]?.authorityLabel).toContain("월말 기준금리");
+
+    // 4) 대칭 불변식: '%' 종결 표지 S0, ', 상가 부담' S0, 성수 표지 평균 단독 S0, '판교보다' S0, 월간 이월 금리 병치 S0
+    const r5Inv = checkV9SymmetricInvariants({
+      cadence: "monthly",
+      audienceRole: "owner",
+      toneStance: "neutral",
+      preferredRegions: ["여의도·영등포"],
+      headline: "여의도 오피스 공실 1.19%, 상가 부담",
+      briefingBody:
+        "• 영등포구 통건물 10월 거래는 6건입니다.\n• 10월 기업대출금리 잠정 연 4.55%, 11월 기준금리 연 3.25%입니다.\n• 여의도 오피스 공실률은 1.19%입니다.",
+      unitIssues: [
+        {
+          id: "u-ybd-1",
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "여의도·서울 오피스 공실률 비교",
+          brief:
+            "한국부동산원의 2026년 3분기 오피스 공실률은 여의도 1.19%, 서울 오피스 평균 5.38%입니다. 낮은 공실 여건을 반영해 재계약 임대 조건을 조율해 보실 때입니다.",
+          sources: ["한국부동산원 R-ONE"],
+        },
+      ],
+      groundingContext: "여의도 오피스 공실률 1.19%, 서울 오피스 평균 5.38%, 10월 기업대출금리 4.55%, 기준금리 3.25%",
+    });
+    expect(r5Inv.some((v) => v.slotId === "headline" && v.invariantId === "INV-16" && v.severity === "S0")).toBe(true);
+    expect(r5Inv.some((v) => v.slotId === "briefing[1]" && v.invariantId === "INV-07" && v.severity === "S0")).toBe(true);
+
+    // 5) negative 관점 단언: 부드러운 안심형 어미('충분합니다'/'좋겠습니다') 및 '부속토지 세후 수지' 오류 원천 배제
+    for (let i = 0; i < 4; i += 1) {
+      expect(buildShortDeterministicAdvice("buyer", "tax_wealth", i, "negative")).not.toMatch(/충분합니다|좋겠습니다|부속토지\s*세후\s*수지/);
+      expect(buildShortDeterministicAdvice("owner", "real_estate", i, "negative")).not.toMatch(/충분합니다|좋겠습니다/);
+    }
   });
 });

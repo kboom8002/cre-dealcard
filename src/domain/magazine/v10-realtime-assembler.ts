@@ -40,9 +40,17 @@ interface VoiceEndingOption {
 const POSITIVE_CALM_ADVISOR_BANK: readonly VoiceEndingOption[] = [
   { endingId: "E1", phrase: "적극 비교해 보시길 권합니다." },
   { endingId: "E2", phrase: "선제적으로 검토해 보실 때입니다." },
-  { endingId: "E8", phrase: "미리 조율해 두시면 유리합니다." },
+  { endingId: "E8", phrase: "조율해 두시면 유리합니다." },
   { endingId: "E5", phrase: "함께 살펴보시면 좋겠습니다." },
   { endingId: "E4", phrase: "먼저 챙겨 두셔야 합니다." },
+];
+
+const NEGATIVE_CALM_ADVISOR_BANK: readonly VoiceEndingOption[] = [
+  { endingId: "E4", phrase: "면밀히 확인해 두셔야 합니다." },
+  { endingId: "E6", phrase: "보수적으로 살피는 편이 안전합니다." },
+  { endingId: "E2", phrase: "보수적으로 따져 보실 때입니다." },
+  { endingId: "E1", phrase: "꼼꼼히 비교해 보시길 권합니다." },
+  { endingId: "E3", phrase: "완충 여력부터 살피는 일이 먼저입니다." },
 ];
 
 const VOICE_ENDING_BANK: Readonly<Record<V10VoicePreset, readonly VoiceEndingOption[]>> = {
@@ -71,7 +79,25 @@ const VOICE_ENDING_BANK: Readonly<Record<V10VoicePreset, readonly VoiceEndingOpt
 
 // 반드시 동사 전체 어절(목적어·부사구 뒤 공백 경계 포함)만 안전하게 치환해 '검토차분히' 어절 접합을 원천 차단한다.
 const COMPLETE_CLAUSE_TAIL_RE =
-  /\s+(?:(?:함께|미리|사전에|차분히|먼저|다시|직접)\s+)*(?:살펴\s*보|받아\s*보|챙겨\s*보|걸어\s*보|알아\s*보|찾아\s*보|짚어\s*보|확인\s*해?\s*보|점검\s*해?\s*보|비교\s*해?\s*보|상의\s*해?\s*보|가늠\s*해?\s*보|파악\s*해?\s*보|검토\s*해?\s*보|정리\s*해?\s*보|따져\s*보|견줘\s*보|확인|점검|비교|상의|정리|검토|다듬|마련)(?:해|하|하는|어)?\s*(?:보시길\s*권합니다|시길\s*권합니다|보실\s*때입니다|실\s*때입니다|두셔야\s*합니다|셔야\s*합니다|보시면\s*좋겠습니다|시면\s*좋겠습니다|두시면\s*좋습니다|하시는\s*편이\s*(?:안전|정확|유리)합니다|시는\s*편이\s*(?:안전|정확|유리)합니다|해\s*두셔도\s*충분합니다|셔도\s*충분합니다|일이\s*먼저입니다|하시면\s*됩니다|시면\s*됩니다)\.?$/u;
+  /\s+(?:(?:함께|미리|사전에|차분히|먼저|다시|직접|신중히|보수적으로|면밀히)\s+)*(?:살펴\s*보|받아\s*보|챙겨\s*보|걸어\s*보|알아\s*보|찾아\s*보|짚어\s*보|확인\s*해?\s*보|점검\s*해?\s*보|비교\s*해?\s*보|상의\s*해?\s*보|가늠\s*해?\s*보|파악\s*해?\s*보|검토\s*해?\s*보|정리\s*해?\s*보|따져\s*보|견줘\s*보|살펴|살피|확인|점검|비교|상의|정리|검토|다듬|마련)(?:해|하|하는|어)?\s*(?:보시길\s*권합니다|시길\s*권합니다|보실\s*때입니다|실\s*때입니다|두셔야\s*합니다|보셔야\s*합니다|셔야\s*합니다|보시면\s*좋겠습니다|시면\s*좋겠습니다|두시면\s*(?:좋|유리)합니다|하시는\s*편이\s*(?:안전|정확|유리)합니다|시는\s*편이\s*(?:안전|정확|유리)합니다|해\s*두셔도\s*충분합니다|셔도\s*충분합니다|일이\s*먼저입니다|하시면\s*됩니다|시면\s*됩니다)\.?$/u;
+
+function stripRedundantTimeAdverbs(text: string): string {
+  let out = text;
+  if (/앞서\s/.test(out)) {
+    out = out.replace(/\s+(?:사전에|미리)(?=\s)/g, "");
+  }
+  if ((out.match(/(?:미리|사전에)/g) ?? []).length >= 2) {
+    let seen = false;
+    out = out.replace(/(?:미리|사전에)\s+/g, (m) => {
+      if (!seen) {
+        seen = true;
+        return m;
+      }
+      return "";
+    });
+  }
+  return out.replace(/\s{2,}/g, " ").trim();
+}
 
 function detectEndingIdFromText(actionLine: string): string {
   const matched = V9_ACTION_ENDINGS.find((e) => e.detectRe.test(actionLine.trim()));
@@ -90,7 +116,7 @@ export function applyVoicePresetDeterministically(
   usedEndingIds: Set<string>,
   stance?: "positive" | "neutral" | "negative",
 ): string {
-  const clean = String(rawActionLine ?? "").replace(/\s+/g, " ").trim();
+  const clean = stripRedundantTimeAdverbs(String(rawActionLine ?? "").replace(/\s+/g, " ").trim());
   if (!clean) return "";
 
   const currentEndingId = detectEndingIdFromText(clean);
@@ -108,7 +134,9 @@ export function applyVoicePresetDeterministically(
   const bank =
     stance === "positive" && voicePreset === "calm_advisor"
       ? POSITIVE_CALM_ADVISOR_BANK
-      : (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor);
+      : stance === "negative" && voicePreset === "calm_advisor"
+        ? NEGATIVE_CALM_ADVISOR_BANK
+        : (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor);
   let picked = bank[slotIndex % bank.length];
   if (usedEndingIds.has(picked.endingId)) {
     const unused = bank.find((b) => !usedEndingIds.has(b.endingId));

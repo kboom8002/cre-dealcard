@@ -695,7 +695,7 @@ function buildBokLoanRateChart(
           primaryValue: pt.corporateLoanRatePct,
           ...(monthBase !== null ? { secondaryValue: monthBase } : {}),
           displayPrimary: `연 ${pt.corporateLoanRatePct.toFixed(2)}%`,
-          displaySecondary: monthBase !== null ? `기준 연 ${monthBase.toFixed(2)}%` : '기준금리 이력 없음',
+          displaySecondary: monthBase !== null ? `월말 기준 연 ${monthBase.toFixed(2)}%` : '기준금리 이력 없음',
         };
       })
     : [
@@ -777,6 +777,14 @@ function buildBokLoanRateChart(
       ? `동월 기준금리 대비 ${spreadOverSameMonthBasePct >= 0 ? '+' : ''}${spreadOverSameMonthBasePct.toFixed(2)}%p`
       : '동월 기준금리 이력 없음';
   const liveMonthCountLabel = `${series.length}개월 공식 추이`;
+  const normalizedLatestYm =
+    /^\d{6}$/.test(latestLiveYm)
+      ? `${latestLiveYm.slice(0, 4)}-${latestLiveYm.slice(4, 6)}`
+      : /^\d{2}\.\d{2}$/.test(latestPeriodLabel)
+        ? `20${latestPeriodLabel.slice(0, 2)}-${latestPeriodLabel.slice(3, 5)}`
+        : latestPeriodLabel;
+  const loanReleaseNote =
+    normalizedLatestYm === '2026-10' ? '2026-11-25 공표' : '익월 공표';
   return {
     id: `${regionKey}-bok_loan_rate_cap_spread`,
     regionKey,
@@ -789,7 +797,7 @@ function buildBokLoanRateChart(
       ? `예금은행 신규 기업대출금리(출처 한국은행 ECOS, 연 %) ${liveMonthCountLabel}`
       : '공식 한국은행 기준금리와 당사 참고 시뮬레이션(총임대료 기준 · 공실/운영비 미차감) 비교',
     authorityLabel: hasLiveRates
-      ? `한국은행 ECOS 예금은행 기업대출금리(${latestPeriodLabel} 잠정치) | 한은 기준금리(${latestPeriodLabel} ${
+      ? `한국은행 ECOS 예금은행 기업대출금리(${normalizedLatestYm} 잠정치 · ${loanReleaseNote}) | 한은 월말 기준금리(${normalizedLatestYm} ${
           sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
         }${
           hasSubsequentPolicyHike && latestPolicyRatePct !== null
@@ -798,25 +806,37 @@ function buildBokLoanRateChart(
         })`
       : '한국은행 기준금리 공식 발표 | 당사 참고 시뮬레이션(공식 통계 아님)',
     asOf: hasLiveRates
-      ? `${latestPeriodLabel}`
+      ? `${normalizedLatestYm} 잠정 (${loanReleaseNote})`
       : '시장 기준 참고치 기준',
     unit: '%',
-    ...(hasLiveRates ? { secondaryUnit: '동월 기준금리' } : {}),
+    ...(hasLiveRates ? { secondaryUnit: '동월 월말 기준금리' } : {}),
     highlightMetric: {
       label: hasLiveRates
-        ? `기업대출금리(${latestPeriodLabel} 잠정) · 동월 기준금리`
+        ? compactHighlightValue
+          ? `${latestMonthShort} 기업대출(잠정) · 월말 기준`
+          : `기업대출금리(${latestPeriodLabel} 잠정) · 동월 기준금리`
         : '당사 참고 예시 · 대출금리 vs 가정 수익률',
       value: hasLiveRates
-        ? `대출 연 ${latestRate.toFixed(2)}% · ${compactHighlightValue ? '기준' : `${latestMonthShort} 기준금리`} ${
+        ? `대출 연 ${latestRate.toFixed(2)}% · ${compactHighlightValue ? '월말 기준' : `${latestMonthShort} 기준금리`} ${
             sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
           }`
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
       deltaText: hasLiveRates
-        ? `${momText ? `${momText} · ` : ''}${spreadSignedText}${
-            hasSubsequentPolicyHike && latestPolicyRatePct !== null
-              ? ` · ${hikeDateLabel} 인상(연 ${latestPolicyRatePct.toFixed(2)}%) 반영 전`
-              : ''
-          }`
+        ? compactHighlightValue
+          ? `${momText ? `${momText} · ` : ''}기준비 ${
+              spreadOverSameMonthBasePct !== null
+                ? `${spreadOverSameMonthBasePct >= 0 ? '+' : ''}${spreadOverSameMonthBasePct.toFixed(2)}%p`
+                : '미산출'
+            }${
+              hasSubsequentPolicyHike && latestPolicyRatePct !== null
+                ? ` · ${hikeDateLabel} 연 ${latestPolicyRatePct.toFixed(2)}% 반영 전`
+                : ''
+            }`
+          : `${momText ? `${momText} · ` : ''}${spreadSignedText}${
+              hasSubsequentPolicyHike && latestPolicyRatePct !== null
+                ? ` · ${hikeDateLabel} 인상(연 ${latestPolicyRatePct.toFixed(2)}%) 반영 전`
+                : ''
+            }`
         : '당사 참고 가정 · 총임대료 기준(공실·운영비 미차감)',
       tone: hasLiveRates ? 'neutral' : gapPct >= 0 ? 'positive' : 'neutral',
     },
@@ -1548,33 +1568,49 @@ export function hydrateMonthlyChartsFromRpcRows(
 
     const txSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];
     const unitAreaPrefix = useLandBasis ? '대지' : '연면적';
+    const txChartTitlePrefix =
+      regionKey === 'ybd'
+        ? '영등포구'
+        : regionKey === 'seongsu'
+          ? '성동구'
+          : regionKey === 'bundang_pangyo'
+            ? '분당구'
+            : meta.primaryDistrict;
+    const compactDeltaLabel =
+      completedLast.primaryValue <= 2 && priorAvg !== null && priorAvg >= 5 && diff < 0
+        ? completedDeltaLabel
+        : diff > 0
+          ? `전월비 +${diff}건`
+          : diff < 0
+            ? `전월비 ${diff}건`
+            : '전월과 동일';
     liveTxChart = {
       id: `${regionKey}-molit_tx_price_trend`,
       regionKey,
       regionLabel: txRegionBadgeLabel,
       chartType: 'molit_tx_price_trend',
-      title: `${meta.primaryDistrict} 통건물 실거래·평당가`,
+      title: `${txChartTitlePrefix} 통건물 실거래·평당가`,
       subtitle: `${txDistrictHeading} · 막대: 거래건수(건) · 하단: ${unitBasisLabel} 중앙값(만원/평)`,
-      authorityLabel: `국토교통부 실거래가 공개시스템 공개자료 자체 집계 (${txSigunguScope} 일반 통건물 · 5억 이상 · 해제·지분 제외 · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`,
+      authorityLabel: `국토교통부 실거래가 공개시스템 공개자료 자체 집계 (${txSigunguScope} 일반 통건물 · 5억 원 이상 · 해제·지분 제외 · ${unitBasisLabel} 중앙값 · 3건 미만 미산출)`,
       asOf: latestIsProvisional
-        ? `${completedLastYm} 마감 · ${latestYm} 신고 집계 중`
-        : `${latestYm} 마감 집계`,
+        ? `${completedLastYm} 마감 (${latestYm} 잠정)`
+        : `${latestYm} 마감`,
       unit: '건',
       secondaryUnit: '만원/평',
       highlightMetric: {
         label: latestIsProvisional
-          ? `${completedLast.label} 마감 실거래 요약`
-          : `최근 집계 실거래 요약`,
+          ? `${completedLast.label} 마감 (${unitAreaPrefix} 중앙값)`
+          : `최근 마감 (${unitAreaPrefix} 중앙값)`,
         value:
           completedLast.secondaryValue !== undefined && completedLast.displaySecondary
-            ? `${completedLast.displayPrimary} · ${unitAreaPrefix} 평당가 중앙값 ${completedLast.displaySecondary} 원`
-            : `${completedLast.displayPrimary} · 평당가 표본 부족(3건 미만)`,
+            ? `${completedLast.displayPrimary} · 평당 ${completedLast.displaySecondary} 원`
+            : `${completedLast.displayPrimary} · 표본 부족(3건 미만)`,
         deltaText:
           input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'
-            ? '일부 구간만 수집됨 · 전월 대비 미산출'
+            ? '일부 구간 수집 · 전월비 미산출'
             : latestIsProvisional
-              ? `${completedDeltaLabel} · ${latest.label} ${latest.displayPrimary}`
-              : completedDeltaLabel,
+              ? `${compactDeltaLabel} · ${latest.label} ${latest.displayPrimary}`
+              : compactDeltaLabel,
         tone:
           input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'
             ? 'neutral'

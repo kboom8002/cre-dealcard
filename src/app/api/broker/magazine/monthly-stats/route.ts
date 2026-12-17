@@ -155,6 +155,11 @@ export async function GET(request: NextRequest) {
       Array.isArray(rpcMonthlyRows) &&
       rpcMonthlyRows.length > 0 &&
       rpcMonthlyRows.some((r) => Number(r.tx_count ?? 0) > 0);
+    if (hasRpcLiveTx && !pair.includes("molit_price_band_mix")) {
+      txCompletenessStatus = "complete";
+      txTotalCount = rpcMonthlyRows!.reduce((acc, r) => acc + Math.max(0, Number(r.tx_count ?? 0)), 0);
+      txPageLimitReached = false;
+    }
 
     // DB 적재가 아직 부족한 권역이면 국토부 실거래가 API 직접 조회로 보충 (통건물 필터링 · 연면적/대지면적 분리 유지)
     if (!hasRpcLiveTx && matchedTxs.length < 2) {

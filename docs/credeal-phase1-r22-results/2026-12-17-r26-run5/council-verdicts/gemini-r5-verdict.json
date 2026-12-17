@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "cre-live-r22-pilot-r5/1.0",
+  "provider": "gemini",
+  "auditedCommit": "de1b88a4",
+  "overallMeanScore": 4.75,
+  "passedGate": true,
+  "verdicts": [
+    {
+      "sampleId": "Sample-R5-1",
+      "cadence": "daily",
+      "segment": "gbd · buyer · positive",
+      "score": 4.9,
+      "verdict": "PASS",
+      "defectTier": "None",
+      "notes": "표지 22 NFC(<=23, '공실 4.87% 주목' 어순·비수치 종결), 브리핑 40/39/34 NFC 전 문장 구체 수치·NBSP=true로 390px(21px 시니어) 3줄 이내 안정 렌더링. 이슈 카드 3건 모두 제목 <=23 NFC, 본문 <=95 NFC 완결 2문장(7줄 이내)·타 권역 혼입 0건·0.25%p 표기 및 매수자 긍정 CTA 정합. Card 2의 45일 집계 괄호 병기 밀도만 차기 경량화 권장."
+    },
+    {
+      "sampleId": "Sample-R5-2",
+      "cadence": "daily",
+      "segment": "bundang · owner · positive",
+      "score": 4.7,
+      "verdict": "PASS",
+      "defectTier": "Tier_B",
+      "notes": "브리핑 33/43/36 NFC(NBSP=true, 경기 중대형 상가 11.97% 비교 정합) 및 카드 3건(판교테크노밸리 범위 명사 복원, 본문 93/95/80 NFC <=96, 21px 7줄 이내, 건물주 기회형 CTA) 우수. 단, 표지(22 NFC)가 '저공실 0.60%'로 끝나 '% 종결 회피 및 공실 0.60% 양호/저공실 어순' 규격 대비 경미한 카피 편차(Tier_B) 존재."
+    },
+    {
+      "sampleId": "Sample-R5-3",
+      "cadence": "weekly",
+      "segment": "seongsu · buyer · neutral",
+      "score": 4.6,
+      "verdict": "PASS",
+      "defectTier": "Tier_B",
+      "notes": "브리핑 36/38/41 NFC(11월 기준금리 연 3.25%·종부세 10.5조 원 수치 포함, NBSP=true) 및 카드 4건(본문 89~92 NFC, '관심 건물 부속토지' 매수자 세무 CTA, 타 권역 혼입 0건) 모두 390px/600px 레이아웃 안정. 단, 표지(25 NFC '성수 중대형 상가 저공실·서울 평균 9.90%')가 '%'로 끝나고 성수 실측치(4.37%)가 Card 1 전까지 생략되어 모바일 첫 화면 직관성이 소폭 저하됨(Tier_B)."
+    },
+    {
+      "sampleId": "Sample-R5-4",
+      "cadence": "weekly",
+      "segment": "songpa · owner · negative",
+      "score": 4.9,
+      "verdict": "PASS",
+      "defectTier": "None",
+      "notes": "표지 26 NFC(<=26, '공실 16.05% 고공실' 어순 준수), 브리핑 39/33/37 NFC(NBSP=true, 21px 3줄 이내), 카드 4건(84~94 NFC, 21px 7줄 이내) 모두 완결성 우수. 풍납동 도건위 '6건을 수정가결' 모수 왜곡 해소, 송파 전용 권역 태그 정합, OECD 38개국 중 1위(2.4%) 및 건물주 보수형 CTA 모두 390px 모바일·이메일에서 가독성 양호."
+    },
+    {
+      "sampleId": "Sample-R5-5",
+      "cadence": "monthly",
+      "segment": "gbd · buyer · negative",
+      "score": 4.7,
+      "verdict": "PASS",
+      "defectTier": "Tier_B",
+      "notes": "표지 23 NFC('공실 26.40% 고공실'), 브리핑 38/43/38 NFC('4.55%, 11월' 쉼표 띄어쓰기·NBSP=true), 카드 4건(91~95 NFC) 완벽 준수. 월간 public_db 실측 차트 2종(실거래·평당가, 기업대출·기준금리), 연면적 평당가 중앙값(대지 평당가 구분)·자체 집계 안내 및 26.05 기준금리 2.50% 계단선 정합 확인. 단, 차트 Highlight(72·112 NFC, '=' 기호·이중 괄호)가 390px 모바일·이메일에서 2줄을 초과(4~6줄 줄바꿈)하여 축약 권장(Tier_B)."
+    },
+    {
+      "sampleId": "Sample-R5-6",
+      "cadence": "monthly",
+      "segment": "ybd · owner · neutral",
+      "score": 4.7,
+      "verdict": "PASS",
+      "defectTier": "Tier_B",
+      "notes": "표지 23 NFC('여의도 오피스 공실 1.19%, 상가 부담'), 브리핑 37/43/37 NFC('4.55%, 11월' 띄어쓰기·NBSP=true), 카드 4건(당산역 7.92%·영등포역 17.45% 중대형 상가 동일 모집단 비교, 89~93 NFC) 가독성 우수. 월간 public_db 차트 2종의 10건 미만 저표본(10월 6건) 변동성 경고·연면적 평당가 구분·26.05 기준금리 2.50% 모두 정확하나, 차트 Highlight(70·112 NFC)의 390px 2줄 초과 줄바꿈은 경미한 개선 사항(Tier_B)."
+    }
+  ]
+}

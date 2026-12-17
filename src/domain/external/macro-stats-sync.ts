@@ -29,6 +29,7 @@ export interface MacroSeriesRow {
 export interface MacroSyncResult {
   bokBaseRateRows: number;
   bokLoanRateRows: number;
+  bokDailyBondRows?: number;
   roneCommercialRows: number;
   rentalTrendRefreshed: number;
   semasRows: number;
@@ -137,6 +138,61 @@ async function fetchBokMarketBondRates(months = 12): Promise<MacroSeriesRow[]> {
         }
       } catch {
         // 개별 채권 시계열 타임아웃 무시
+      }
+    }),
+  );
+  return out;
+}
+
+/**
+ * 한국은행 ECOS 시장금리(817Y002, 일별) — 국고채 3·10년물, 회사채 AA- 3년, CD 91일 일별 최종호가수익률 조회.
+ * 일간·주간 뉴스레터에 당일/금주 공식 시장금리 변동을 100% 저작권 프리(`public_stat_open`)로 공급한다.
+ */
+const ECOS_DAILY_BOND_ITEMS: ReadonlyArray<{ itemCode: string; seriesCode: string; label: string }> = [
+  { itemCode: "010200000", seriesCode: "BOK_KTB_3Y_DAILY", label: "국고채(3년) 일별" },
+  { itemCode: "010210000", seriesCode: "BOK_KTB_10Y_DAILY", label: "국고채(10년) 일별" },
+  { itemCode: "010300000", seriesCode: "BOK_CORP_BOND_AA3Y_DAILY", label: "회사채(3년, AA-) 일별" },
+  { itemCode: "010502000", seriesCode: "BOK_CD_91D_DAILY", label: "CD(91일) 일별" },
+];
+
+async function fetchBokDailyMarketBondRates(days = 21): Promise<MacroSeriesRow[]> {
+  const apiKey = (process.env.BOK_ECOS_API_KEY || process.env.ECOS_API_KEY || "").trim();
+  if (!apiKey) return [];
+
+  const nowKst = new Date(Date.now() + 9 * 3_600_000);
+  const startKst = new Date(Date.now() + 9 * 3_600_000 - Math.max(7, days) * 86_400_000);
+  const endYmd = nowKst.toISOString().slice(0, 10).replace(/-/g, "");
+  const startYmd = startKst.toISOString().slice(0, 10).replace(/-/g, "");
+
+  const out: MacroSeriesRow[] = [];
+  await Promise.all(
+    ECOS_DAILY_BOND_ITEMS.map(async (spec) => {
+      try {
+        const url = `https://ecos.bok.or.kr/api/StatisticSearch/${encodeURIComponent(apiKey)}/json/kr/1/40/817Y002/D/${startYmd}/${endYmd}/${spec.itemCode}`;
+        const res = await fetchWithRetry(url, { timeoutMs: 8000, maxRetries: 1 });
+        if (!res.ok) return;
+        const json = (await res.json().catch(() => null)) as {
+          StatisticSearch?: { row?: Array<{ TIME?: string; DATA_VALUE?: string }> };
+        } | null;
+        for (const r of json?.StatisticSearch?.row ?? []) {
+          const rawTime = String(r.TIME ?? "").trim();
+          const val = parseFloat(String(r.DATA_VALUE ?? ""));
+          if (!/^\d{8}$/.test(rawTime) || !Number.isFinite(val)) continue;
+          const periodLabel = `${rawTime.slice(0, 4)}-${rawTime.slice(4, 6)}-${rawTime.slice(6, 8)}`;
+          out.push({
+            provider: "bok_ecos",
+            series_code: spec.seriesCode,
+            region_key: "national",
+            period_type: "D",
+            period_label: periodLabel,
+            value: Number(val.toFixed(3)),
+            unit: "%",
+            is_provisional: false,
+            source_citation: `한국은행 ECOS ${spec.label} (817Y002 · ${periodLabel})`,
+          });
+        }
+      } catch {
+        // 일별 채권 시계열 타임아웃 무시
       }
     }),
   );
@@ -538,6 +594,9 @@ export async function syncMacroMarketSeries(
 
       const bondRows = await fetchBokMarketBondRates(12);
       rowsToUpsert.push(...bondRows);
+      const dailyBondRows = await fetchBokDailyMarketBondRates(21);
+      result.bokDailyBondRows = dailyBondRows.length;
+      rowsToUpsert.push(...dailyBondRows);
     } catch (err: unknown) {
       result.errors.push(`bok_ecos: ${err instanceof Error ? err.message : String(err)}`);
     }

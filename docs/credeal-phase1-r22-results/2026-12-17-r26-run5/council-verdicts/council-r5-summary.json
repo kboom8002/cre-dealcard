@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "cre-live-r22-pilot-r5-summary/1.0",
+  "auditedCommit": "de1b88a4",
+  "auditedAtKst": "2026-12-17T18:24:19+09:00",
+  "models": {
+    "gemini": {
+      "meanScore": 4.75,
+      "passedGate": true,
+      "tierACount": 0,
+      "failCount": 0
+    },
+    "chatgpt": {
+      "meanScore": 4.63,
+      "passedGate": true,
+      "tierACount": 0,
+      "failCount": 0
+    },
+    "claude": {
+      "meanScore": 3.73,
+      "passedGate": false,
+      "sendableTodayCount": 4,
+      "totalSamples": 6,
+      "failCount": 0
+    }
+  },
+  "overallThreeModelMean": 4.37,
+  "passedModelsCount": 2,
+  "passedReleaseGate": false,
+  "blockingModel": "claude"
+}

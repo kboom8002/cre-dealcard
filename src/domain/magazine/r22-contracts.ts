@@ -351,7 +351,13 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     .replace(/(\d+(?:\.\d+)?%)·(?=[가-힣])/g, "$1, ")
     .replace(/(\d+\.\d+%)\s+(\d+\.\d+%)/g, "$1·$2")
     .replace(/(중대형\s*상가|소규모\s*상가|상가|오피스)\s+(\d+(?:\.\d+)?%)\s*공실(?:률)?/g, "$1 공실 $2")
+    .replace(/(중대형\s*상가|소규모\s*상가|상가|오피스)\s+(저공실|고공실)\s+(\d+(?:\.\d+)?%)/g, "$1 공실 $3 $2")
     .replace(/([가-힣·()]{2,})\s+(\d+\.\d+%)\s+공실(?:률)?$/u, "$1 공실 $2")
+    .replace(/(\d+\.\d+%)\s*주목$/u, (_m, pctStr: string) => {
+      const num = parseFloat(pctStr);
+      if (Number.isFinite(num)) return num <= 5 ? `${pctStr} 양호` : num >= 9 ? `${pctStr} 고공실` : `${pctStr} 보합`;
+      return pctStr;
+    })
     .replace(/^([가-힣·()]+)\s+대비\s+(?=[가-힣])/u, (m, lhs: string) => (/\d/.test(lhs) ? m : ""))
     .replace(/^(?:오피스|중대형\s*상가|상가)\s*격차,\s*/u, "")
     .replace(/(\d+(?:\.\d+)?%)(?:와|과)\s*격차$/u, (_m, pctStr: string, offset, full: string) => {
@@ -368,7 +374,10 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
       if (Number.isFinite(num)) return num >= 9 ? " 고공실" : num <= 5 ? " 양호" : " 주의";
       return "";
     })
-    .replace(/,\s*(?:분당은\s*선별|유지\s*부담|대출\s*부담|조달\s*부담|[가-힣·()]+\s*(?:중대형\s*)?(?:상가|오피스|통건물))$/u, "")
+    .replace(
+      /,\s*(?:분당은\s*선별|유지\s*부담|대출\s*부담|조달\s*부담|(?:상가|오피스|금리|임대|세제)\s*(?:부담|주의|우려|강세|약세)|[가-힣·()]+\s*(?:중대형\s*)?(?:상가|오피스|통건물)(?:\s*(?:부담|주의))?)$/u,
+      "",
+    )
     .replace(/\s+/g, " ")
     .trim();
 
@@ -422,7 +431,10 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
   }
 
   const withoutDanglingCommaNoun = s
-    .replace(/,\s*(?:오피스|상가|통건물|공실|금리|세제|대출|거래|비교|분석)$/u, "")
+    .replace(
+      /,\s*(?:오피스|상가|통건물|공실|금리|세제|대출|거래|비교|분석|(?:상가|오피스|금리|임대|세제)\s*(?:부담|주의|우려|강세|약세))$/u,
+      "",
+    )
     .trim();
   if (
     withoutDanglingCommaNoun !== s &&
@@ -475,6 +487,7 @@ export function compressBriefingBulletToBudget(
       "예금은행의 $1",
     )
     .replace(/([다요죠])[.!?]*\s+입니다\.?$/u, "$1.")
+    .replace(/공실은(?=\s+[가-힣0-9(])/g, "공실률은")
     .replace(/([가-힣])해야/g, "$1해야")
     .replace(/\s+/g, " ")
     .trim();
@@ -526,13 +539,13 @@ export function compressBriefingBulletToBudget(
     (t) => t.replace(/의\s+([1-4]분기)\s+/g, " $1 "),
     (t) => t.replace(/예금은행\s+신규\s+/g, "신규 ").replace(/조사를\s+기준으로\s*/g, ""),
     (t) => t.replace(/상업용\s*빌딩\s*/g, "빌딩 ").replace(/전년\s*동기\s*대비/g, "전년비").replace(/전월\s*대비/g, "전월비").replace(/전분기\s*대비/g, "전분기비"),
-    (t) => t.replace(/\(신고기한 내 변동 가능\)/g, "").replace(/공실률은\s+/g, "공실은 "),
+    (t) => t.replace(/\(신고기한 내 변동 가능\)/g, ""),
     (t) => t.replace(/\s*(?:를|을)\s*(?:기록했습니다|보였습니다)\.?$/u, "입니다."),
     (t) => t.replace(/\s*(?:로|으로)\s*(?:집계|나타났|확인됐)습니다\.?$/u, "입니다."),
     (t) => t.replace(/수준을\s*유지했습니다\.?$/u, "수준입니다."),
     (t) => t.replace(/대비해\s+/g, "대비 ").replace(/기준으로\s+/g, "기준 "),
     (t) => t.replace(/보도에는\s+(.+)$/u, "보도에서 $1"),
-    (t) => t.replace(/임대동향조사에서\s*/g, "").replace(/공실률은\s+/g, "공실은 "),
+    (t) => t.replace(/임대동향조사에서\s*/g, ""),
     (t) => t.replace(/로\s*(?:올랐|상승했|인상됐)습니다\.?$/u, "입니다.").replace(/기준금리는\s+/g, "기준금리 "),
     (t) => t.replace(/\s*(?:으로|로)\s*(?:집계|조사)됐습니다\.?$/u, "입니다."),
     (t) => t.replace(/한국부동산원의?\s+/g, "").replace(/예금은행의?\s+/g, "은행 "),
@@ -597,11 +610,11 @@ const SHORT_ADVICE_BY_CHANNEL: Readonly<
       "순임대수입 대비 월 이자 기준을 세워 보시면 좋겠습니다.",
     ],
     tax_wealth: [
-      "관심 건물 부속토지 과세 기준을 확인해 두셔야 합니다.",
-      "관심 건물 부속토지 보유세를 세무사와 살피실 때입니다.",
-      "관심 건물 부속토지 공시지가를 비교해 보시길 권합니다.",
-      "관심 건물 부속토지 세 부담을 따지는 편이 안전합니다.",
-      "관심 건물 부속토지 세후 수지를 살펴보시면 좋겠습니다.",
+      "관심 건물 부속토지의 별도합산 과세 여부를 확인해 두셔야 합니다.",
+      "관심 건물 부속토지의 보유세 부담을 세무사와 살피실 때입니다.",
+      "부속토지 보유세를 반영한 건물 세후 수지를 비교해 보시길 권합니다.",
+      "관심 건물 부속토지의 보유세 부담을 따지는 편이 안전합니다.",
+      "관심 건물 부속토지의 공시지가 기준을 확인해 보시면 좋겠습니다.",
     ],
     culture_lifestyle: [
       "앵커 임차인 유입과 상권 파급력을 확인해 두셔야 합니다.",
@@ -634,7 +647,7 @@ const SHORT_ADVICE_BY_CHANNEL: Readonly<
       "순임대수입 대비 이자 추이를 점검해 보시면 좋겠습니다.",
     ],
     tax_wealth: [
-      "보유 건물 부속토지의 별도합산 세액을 확인해 두셔야 합니다.",
+      "보유 건물 부속토지의 별도합산 과세 여부를 확인해 두셔야 합니다.",
       "승계 일정과 보유 빌딩 평가 기준을 살피실 때입니다.",
       "보유세 부담과 증여·매각 시점을 비교해 보시길 권합니다.",
       "공시지가 변동에 따른 토지 보유세를 따지는 편이 안전합니다.",
@@ -722,8 +735,80 @@ const POSITIVE_SHORT_ADVICE_BY_CHANNEL: Readonly<
   },
 };
 
+const NEGATIVE_SHORT_ADVICE_BY_CHANNEL: Readonly<
+  Record<
+    "buyer" | "owner",
+    Readonly<Record<string, readonly string[]>>
+  >
+> = {
+  buyer: {
+    real_estate: [
+      "관심 건물의 공실 현황과 임대 조건을 면밀히 확인하셔야 합니다.",
+      "인근 실거래 단가와 매입가 적정성을 보수적으로 따지실 때입니다.",
+      "계약 전 임대차 내역과 명도 변수를 점검하는 편이 안전합니다.",
+      "현장 공실 기간과 관리비 부담을 먼저 비교해 보시길 권합니다.",
+    ],
+    commercial_trend: [
+      "관심 건물 1층 공실 기간과 렌트프리 부담을 확인하셔야 합니다.",
+      "상권별 임차 수요 편차를 감안해 임대료를 보수적으로 보실 때입니다.",
+      "입점 업종의 매출 체력과 만기 분산을 살피는 편이 안전합니다.",
+      "블록별 실질 임대료와 공실 추이를 직접 비교해 보시길 권합니다.",
+    ],
+    economy_finance: [
+      "금리 변동을 감안해 인수 대출 이자 완충력을 확인하셔야 합니다.",
+      "고정·변동 금리와 자기자본 비중을 보수적으로 따지실 때입니다.",
+      "잔금 전 은행별 대출 한도와 가산금리를 살피는 편이 안전합니다.",
+      "순임대수입 대비 월 이자 부담 한도를 계산해 보시길 권합니다.",
+    ],
+    tax_wealth: [
+      "관심 건물 토지의 별도합산 과세 여부를 먼저 확인하셔야 합니다.",
+      "부속토지 보유세를 반영한 건물 세후 수지를 따지실 때입니다.",
+      "공시지가 변동에 따른 보유세 부담을 살피는 편이 안전합니다.",
+      "취득 전 세무사와 토지 과세 구분을 점검해 보시길 권합니다.",
+    ],
+    culture_lifestyle: [
+      "집객 동선이 관심 건물 블록까지 이어지는지 확인하셔야 합니다.",
+      "개보수 원가와 임대료 회수 기간을 보수적으로 따지실 때입니다.",
+      "단기 유행 업종보다 장기 임차 안정성을 살피는 편이 안전합니다.",
+      "주변 상권 재편 일정과 공실 위험을 함께 비교해 보시길 권합니다.",
+    ],
+  },
+  owner: {
+    real_estate: [
+      "만기 임차인 갱신 일정과 공실 완충 여력을 확인하셔야 합니다.",
+      "인근 공급·정비 일정에 따른 상권 동선 변화를 따지실 때입니다.",
+      "임대차 만기 분산과 건물 유지비 부담을 살피는 편이 안전합니다.",
+      "재계약 조건과 대체 임차 수요를 미리 점검해 보시길 권합니다.",
+    ],
+    commercial_trend: [
+      "만기 임차인의 갱신 의향과 주변 실질 임대료를 확인하셔야 합니다.",
+      "공실 장기화를 막기 위한 임대 조건 조정 폭을 따지실 때입니다.",
+      "보유 건물 저층부 업종의 영업 지속성을 살피는 편이 안전합니다.",
+      "우량 임차인 유지를 위한 관리·임대 조건을 비교해 보시길 권합니다.",
+    ],
+    economy_finance: [
+      "기존 대출의 만기 대환 금리와 고정 비중을 확인하셔야 합니다.",
+      "이자 부담 상승에 대비해 상환·대환 일정을 따지실 때입니다.",
+      "만기 전 수수료와 은행별 가산금리 차이를 살피는 편이 안전합니다.",
+      "순임대수입 대비 이자 완충 여력을 점검해 보시길 권합니다.",
+    ],
+    tax_wealth: [
+      "승계 일정과 보유 빌딩 감정평가 기준을 세무사와 확인하셔야 합니다.",
+      "보유 건물 토지의 별도합산 과세와 보유세를 따지실 때입니다.",
+      "증여·상속 분할 시점별 세 부담을 보수적으로 살피는 편이 안전합니다.",
+      "공시지가 변동과 승계 재원 마련 방안을 점검해 보시길 권합니다.",
+    ],
+    culture_lifestyle: [
+      "상권 동선 변화에 따른 저층부 임차 이탈 위험을 확인하셔야 합니다.",
+      "시설 보수 비용 대비 임대 유지 효과를 보수적으로 따지실 때입니다.",
+      "체류형 업종 비중과 공실 방어력을 함께 살피는 편이 안전합니다.",
+      "주변 개발 기간 중 임차인 유지 방안을 점검해 보시길 권합니다.",
+    ],
+  },
+};
+
 /**
- * R2.2 96자 계약 준수 및 채널·관점(positive 기회 vs neutral/negative 방어) 정합을 보장하는 짧은 결정론적 자문 폴백 문장을 생성한다.
+ * R2.2 96자 계약 준수 및 채널·관점(positive 기회 / neutral 균형 / negative 보수 점검) 정합을 보장하는 짧은 결정론적 자문 폴백 문장을 생성한다.
  */
 export function buildShortDeterministicAdvice(
   role: "buyer" | "owner",
@@ -732,7 +817,11 @@ export function buildShortDeterministicAdvice(
   stance?: "positive" | "neutral" | "negative",
 ): string {
   const table =
-    stance === "positive" ? POSITIVE_SHORT_ADVICE_BY_CHANNEL : SHORT_ADVICE_BY_CHANNEL;
+    stance === "positive"
+      ? POSITIVE_SHORT_ADVICE_BY_CHANNEL
+      : stance === "negative"
+        ? NEGATIVE_SHORT_ADVICE_BY_CHANNEL
+        : SHORT_ADVICE_BY_CHANNEL;
   const byRole = table[role] ?? table.buyer;
   const list = byRole[channel] ?? byRole.real_estate;
   return list[Math.abs(endingIndex) % list.length];

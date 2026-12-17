@@ -1194,13 +1194,16 @@ function normalizeSingleIssueSourceName(raw: string): string {
   if (/^이데일리(?:\s|$|·)/.test(trimmed)) return '이데일리';
   if (/^파이낸셜뉴스(?:\s|$|·)/.test(trimmed)) return '파이낸셜뉴스';
   if (/^아시아경제(?:\s|$|·)/.test(trimmed)) return '아시아경제';
+  if (/공공데이터.*부동산원|R-ONE/i.test(trimmed)) return 'R-ONE 공식';
+  if (/공공데이터.*한국은행|ECOS/i.test(trimmed)) return '한은 ECOS';
+  if (/국회예산정책처|나보포커스/i.test(trimmed)) return '국회예산정책처';
+  if (/OECD\s*세입통계/i.test(trimmed)) return 'OECD 세입통계';
+  if (/자체\s*집계/i.test(trimmed) && /국토/i.test(trimmed)) return '국토부 자체 집계';
+  if (/공공데이터.*국토/i.test(trimmed)) return '국토부 공식';
   if (/^국토교통부|^국토부(?:\s|$)/.test(trimmed)) return '국토부';
   if (/^한국은행|^한은(?:\s|$)/.test(trimmed)) return '한국은행';
   if (/^국세청(?:\s|$)/.test(trimmed)) return '국세청';
   if (/^서울시(?:\s|$)/.test(trimmed)) return '서울시';
-  if (/공공데이터.*부동산원|R-ONE/i.test(trimmed)) return 'R-ONE 공식';
-  if (/공공데이터.*한국은행|ECOS/i.test(trimmed)) return '한은 ECOS';
-  if (/공공데이터.*국토/i.test(trimmed)) return '국토부 공식';
   if (/CRE\s*리서치/i.test(trimmed)) return 'CRE 리서치';
 
   const stripped = trimmed
