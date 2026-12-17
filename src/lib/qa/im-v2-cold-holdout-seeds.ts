@@ -156,6 +156,64 @@ function build18RowIncomeRentRoll() {
   });
 }
 
+function buildTradingValueAddRentRoll() {
+  const leased = [
+    { floor: '지하 1층', tenant_name: '블루스퀘어짐', tenant_type: '운동시설', area_sqm: 185.0, deposit_manwon: 4000, rent_manwon: 260, contract_end: '2028.05' },
+    { floor: '1층 A', tenant_name: '센트럴베이커리', tenant_type: '베이커리·카페', area_sqm: 75.0, deposit_manwon: 10000, rent_manwon: 620, contract_end: '2029.02' },
+    { floor: '1층 B', tenant_name: '올리브약국', tenant_type: '약국', area_sqm: 75.0, deposit_manwon: 10000, rent_manwon: 600, contract_end: '2028.08' },
+    { floor: '2층 A', tenant_name: '다원세무법인', tenant_type: '세무·회계', area_sqm: 90.0, deposit_manwon: 6000, rent_manwon: 360, contract_end: '2027.11' },
+    { floor: '2층 B', tenant_name: '유니온리서치', tenant_type: '리서치·컨설팅', area_sqm: 90.0, deposit_manwon: 5000, rent_manwon: 320, contract_end: '2028.03' },
+    { floor: '3층 A', tenant_name: '가람성형외과', tenant_type: '의원', area_sqm: 105.0, deposit_manwon: 7000, rent_manwon: 420, contract_end: '2029.06' },
+    { floor: '3층 B', tenant_name: '프리즘소프트', tenant_type: 'IT·소프트웨어', area_sqm: 95.0, deposit_manwon: 4000, rent_manwon: 240, contract_end: '2027.09' },
+    { floor: '4층', tenant_name: '에이펙스자산관리', tenant_type: '자산운용', area_sqm: 100.0, deposit_manwon: 4000, rent_manwon: 220, contract_end: '2028.10' },
+  ].map((r) => ({
+    ...r,
+    exclusive_area_sqm: Number((r.area_sqm * 0.78).toFixed(1)),
+    admin_fee_manwon: 35,
+    lease_state: '임대중',
+    is_vacant: false,
+  }));
+  const vacant = [
+    {
+      floor: '5~8층',
+      tenant_name: '공실',
+      tenant_type: '임대예정',
+      area_sqm: 820.0,
+      exclusive_area_sqm: 639.6,
+      deposit_manwon: 0,
+      rent_manwon: 0,
+      admin_fee_manwon: 0,
+      lease_state: '공실',
+      is_vacant: true,
+    },
+    {
+      floor: '9~12층',
+      tenant_name: '공실',
+      tenant_type: '임대예정',
+      area_sqm: 805.0,
+      exclusive_area_sqm: 627.9,
+      deposit_manwon: 0,
+      rent_manwon: 0,
+      admin_fee_manwon: 0,
+      lease_state: '공실',
+      is_vacant: true,
+    },
+  ];
+  const common = {
+    floor: '지하 2층',
+    tenant_name: '기계실·주차장',
+    tenant_type: '기계실',
+    use: '기계실',
+    area_sqm: 200.0,
+    exclusive_area_sqm: 0,
+    deposit_manwon: 0,
+    rent_manwon: 0,
+    lease_state: '공용부',
+    is_vacant: false,
+  };
+  return { leased, all: [...leased, ...vacant, common] };
+}
+
 function buildStandardEnrichment(
   regionZone: string,
   opts: {
@@ -711,9 +769,10 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
     },
     brokerMeta: DEFAULT_BROKER,
     buildBody: () => {
-      const leases = build18RowIncomeRentRoll().slice(0, 8);
-      const totalDep = leases.reduce((s, r) => s + r.deposit_manwon, 0);
-      const totalRent = leases.reduce((s, r) => s + r.rent_manwon, 0);
+      const rrTr = buildTradingValueAddRentRoll();
+      const leases = rrTr.all;
+      const totalDep = rrTr.leased.reduce((s, r) => s + r.deposit_manwon, 0);
+      const totalRent = rrTr.leased.reduce((s, r) => s + r.rent_manwon, 0);
       return {
         buildingName: '미래센트럴타워',
         address: '샘플특별시 가람구 중앙업무대로 일대',
@@ -771,6 +830,8 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
               station_walk_min: 5,
               land_area_pyeong: 158.0,
               gfa_pyeong: 760.0,
+              built_year: 2017,
+              far_pct: 395,
               price_eok: 258,
               land_price_per_pyeong_manwon: 16329,
               note: '2026.08 실거래(가상)',
@@ -785,6 +846,8 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
               station_walk_min: 4,
               land_area_pyeong: 165.0,
               gfa_pyeong: 790.0,
+              built_year: 2018,
+              far_pct: 410,
               price_eok: 274,
               land_price_per_pyeong_manwon: 16606,
               note: '2026.07 실거래(가상)',
@@ -799,6 +862,8 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
               station_walk_min: 6,
               land_area_pyeong: 152.0,
               gfa_pyeong: 710.0,
+              built_year: 2015,
+              far_pct: 385,
               price_eok: 244,
               land_price_per_pyeong_manwon: 16053,
               note: '2026.06 실거래(가상)',
@@ -1028,7 +1093,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         posture: 'income',
       },
       landUseConfirm: {
-        nationalLaw: '도시지역, 제2종일반주거지역, 도로(접함) (세부 지구단위계획 지정 여부는 NDA 후 공부 원문 확인)',
+        nationalLaw: '도시지역, 제2종일반주거지역, 도로(접함)',
         otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다 (하단 중개인 제공 규제 참조).',
         article9_4: null,
       },
@@ -1041,13 +1106,13 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
           {
             kind: 'district_plan',
             title: '지구단위계획구역 지정 여부 및 건축 제한',
-            detail: '관할기관 지정 여부 및 건축 제한 사항은 NDA 체결 후 고시문 원문으로 대조 확인합니다.',
+            detail: '관할 시·구 고시문 기준 지구단위계획 구역 지정 및 특별계획·건축제한 해당 여부를 실사 단계에서 대조합니다.',
             basis: '중개인 제공 · 관할 고시문 대조 전',
           },
           {
             kind: 'other',
             title: '전면 도로 이용 조건 및 관련 고시',
-            detail: '전면 도로 이용 조건 및 세부 고시 사항은 NDA 체결 후 공적장부 원문으로 확인합니다.',
+            detail: '전면 도로 가각전제·건축한계선 및 인접 대지 경계 관련 고시 여부를 실사 단계에서 공적장부로 확인합니다.',
             basis: '중개인 제공 · 공적장부 대조 전',
           },
         ],
@@ -1196,8 +1261,8 @@ function applyV25HoldoutOverlay(seed: ImV2HoldoutCaseSpec, body: Record<string, 
   } else if (seed.caseId === 'IM-LIVE-02') {
     nextBody.broker_extras = {
       ...nextBody.broker_extras,
-      hq_handover_note: '잔금일 기준 매도인 전 층 일괄 인도 협의 가능(세부 일정 특약 확정)',
-      hq_signage_note: '전면부 파사드 간판 및 건물 명칭 병기 가능 여부 매도인 협의',
+      hq_handover_note: '잔금일 기준 일괄 인도 협의(구체 일정은 매매계약 특약으로 확정)',
+      hq_signage_note: '전면 파사드 간판·건물명 병기 협의',
       hq_benchmark_rent_per_py_manwon: 12,
       hq_benchmark_source: '미래밸리 인근 중형 오피스 임대 호가(가상)',
       hq_benchmark_as_of: '2026.12',
@@ -1232,7 +1297,7 @@ function applyV25HoldoutOverlay(seed: ImV2HoldoutCaseSpec, body: Record<string, 
   } else if (seed.caseId === 'IM-LIVE-06') {
     nextBody.broker_extras = {
       ...nextBody.broker_extras,
-      vacancy_reason: '기존 사옥 임차인 퇴거 완료(전 층 공실)',
+      vacancy_reason: '기존 사옥 임차인 퇴거',
       vacancy_since: '2026.09',
     };
   }

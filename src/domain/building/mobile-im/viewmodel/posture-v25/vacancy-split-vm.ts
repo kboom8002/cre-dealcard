@@ -73,10 +73,14 @@ export function buildVacancySplitVm(params: {
     sinceMatch && asOfMatch
       ? (Number(asOfMatch[1]) - Number(sinceMatch[1])) * 12 + (Number(asOfMatch[2]) - Number(sinceMatch[2]))
       : null;
+  const reasonPart = vacancyReason
+    ? `공실 사유: ${vacancyReason}${vacancySince ? ` (${vacancySince})` : ''}`
+    : vacancySince
+      ? `공실 시점: ${vacancySince}`
+      : '';
   const bannerDetailParts = [
-    vacancyReason ? `공실 사유: ${vacancyReason}` : '',
-    vacancySince ? `공실 시점: ${vacancySince}` : '',
-    '승계 보증금 없음(잔여 정산 여부 실사 확인) · 기존 임차인 퇴거 완료',
+    reasonPart,
+    '승계 보증금 없음 (잔여 정산 여부 실사 확인)',
   ].filter(Boolean);
 
   // 좌측: 공실기 실지출 (명시 입력 시만 수치형)
@@ -110,14 +114,16 @@ export function buildVacancySplitVm(params: {
   const leftCard: VacancySplitVm['leftCard'] = {
     mode: hasExplicitCost ? 'numeric' : 'verification',
     title: '공실 보유·관리 확인',
-    heroLabel: hasExplicitCost ? '확인된 월 보유 고정비 (이자 별도)' : '공실기 비용·권리 체크',
+    heroLabel: hasExplicitCost ? '확인된 월 보유 고정비 (이자 별도)' : '공실 기간 비용·권리 체크',
     heroValue: hasExplicitCost
       ? confirmedMonthlyTotal > 0
         ? `월 ${fmtManwon(confirmedMonthlyTotal)}`
         : `수선 ${fmtManwon(repairEst as number)}`
-      : '증빙 고지서 확인 후 산정',
+      : elapsedMonths != null && elapsedMonths > 0
+        ? `공실 약 ${elapsedMonths}개월 · 승계 보증금 없음`
+        : '월 공실 관리비 산정 대기',
     rows: leftRows.slice(0, 4),
-    footnote: '※ 관리비 고지서·대출 조건·취득세 내역 확인 후 보유 비용을 확정합니다.',
+    footnote: '※ 관리비 고지서·대출 조건·취득세 내역 확인 후 보유비용을 산정합니다.',
   };
 
   // 우측: 근거 시세(expectedRentRoll / targetRent / rentRollMeta)가 있을 때만 임대 재개 조건 수치형

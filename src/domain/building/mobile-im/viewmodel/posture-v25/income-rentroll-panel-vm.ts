@@ -158,7 +158,7 @@ export function buildIncomeRentrollPanelVm(params: {
       chartTitle: '블라인드 임대차 상세 열람 안내',
       activeContractCount: uniqueContracts.length,
       concentrationHeadline: `유효 임대차 계약 ${uniqueContracts.length}건 유지 중`,
-      concentrationDetail: '개별 호실 업종·임대료 비중은 역산 방지를 위해 비공개 처리됩니다',
+      concentrationDetail: '비공개 매각 원칙에 따라 개별 호실 업종·임대료 비중은 비공개 처리됩니다',
       tenureLine: null,
       recentActivityLine: null,
       bars: [],
@@ -220,7 +220,7 @@ export function buildIncomeRentrollPanelVm(params: {
   const earliestMoveIn = moveInYears.length > 0 ? Math.min(...moveInYears) : null;
   const tenureLine =
     earliestMoveIn != null
-      ? `확인된 최초 입점: ${earliestMoveIn}년 (${Math.max(1, nowYear - earliestMoveIn + 1)}년차)`
+      ? `최장 임차: ${earliestMoveIn}년 입점(약 ${Math.max(1, nowYear - earliestMoveIn)}년 경과)`
       : null;
 
   const recentCount = uniqueContracts.filter((c) => c.hasRecentRenewal).length;

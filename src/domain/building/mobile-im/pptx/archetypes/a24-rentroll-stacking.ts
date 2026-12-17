@@ -344,14 +344,15 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   // ─── 공통 프레임 ───
   // 표와 스태킹 도식의 상단(헤더 행)·하단(합계 행)을 정렬한다.
   // Rule 65: 스태킹 플랜 ≤ 2.2", 렌트롤 표 ≥ 9.0"
-  const topY = isTableFocus ? 2.22 : 1.80;
+  const isOwnerOccupiedOnly = Boolean(data.isOwnerOccupiedOnly);
+  const hasV25IncomePanelEarly = Boolean(data.v25IncomePanel) && !isOwnerOccupiedOnly;
+  const topY = isTableFocus ? 2.22 : (hasV25IncomePanelEarly && tableRows.length >= 8 ? 1.64 : 1.80);
   // 중개인 입력 '매입 후 전략' (broker-extras-slides.applyBrokerRentRollPlan) — 있으면 하단에 박스 영역을 예약
   const brokerPlan: string[] = Array.isArray(data.brokerPostAcquisitionPlan)
     ? data.brokerPostAcquisitionPlan.map((s: any) => String(s ?? '').trim()).filter(Boolean).slice(0, 4)
     : [];
   const planBoxH = brokerPlan.length > 0 ? 0.34 + brokerPlan.length * 0.22 + 0.08 : 0;
   // v1.5 §9.1 각주: body.rentroll_checks 의 계산된 사실(V06·V07~V09)만 8pt 한 줄 — 있을 때만 하단 영역(SAFE_BOTTOM 이내)을 예약
-  const isOwnerOccupiedOnly = Boolean(data.isOwnerOccupiedOnly);
   const isNonLeasableTableRow = (r: any[]): boolean => {
     if (isOwnerOccupiedOnly) return false;
     const labelStr = [r?.[1], r?.[2]].map((c: any) => String(c ?? '')).join(' ');
@@ -388,21 +389,31 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       breakdownNote = `※ 지상층 사용면적 ${f2Pre(groundA)}${unitSymPre} + 지하층(주차·회의·기계실) ${f2Pre(basementA)}${unitSymPre} = 총 연면적 ${f2Pre(groundA + basementA)}${unitSymPre}`;
     }
   } else if (preNonLeasable.length > 0 && preSummaryRows.length > preNonLeasable.length) {
+    const isVacantTableRow = (r: any[]): boolean =>
+      !isOwnerOccupiedOnly && !isNonLeasableTableRow(r) && r.slice(0, 3).some((c: any) => String(c ?? '').includes('공실'));
     const nonLeaseA = preNonLeasable.reduce((acc, r) => {
       const a = numCell(r[3]);
       return Number.isFinite(a) ? acc + a : acc;
     }, 0);
+    const vacantA = preSummaryRows
+      .filter((r: any) => Array.isArray(r) && isVacantTableRow(r))
+      .reduce((acc, r) => {
+        const a = numCell(r[3]);
+        return Number.isFinite(a) ? acc + a : acc;
+      }, 0);
     const leasedA = preSummaryRows
-      .filter((r: any) => Array.isArray(r) && !isNonLeasableTableRow(r))
+      .filter((r: any) => Array.isArray(r) && !isNonLeasableTableRow(r) && !isVacantTableRow(r))
       .reduce((acc, r) => {
         const a = numCell(r[3]);
         return Number.isFinite(a) ? acc + a : acc;
       }, 0);
     if (nonLeaseA > 0 && leasedA > 0) {
       if (data.isV25) {
-        prominentReconcileNote = `면적 대조: 계약 임대 ${f2Pre(leasedA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + nonLeaseA)}${unitSymPre}`;
+        prominentReconcileNote = vacantA > 0
+          ? `면적 대조: 계약 임대 ${f2Pre(leasedA)}${unitSymPre} + 공실 ${f2Pre(vacantA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + vacantA + nonLeaseA)}${unitSymPre}`
+          : `면적 대조: 계약 임대 ${f2Pre(leasedA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + nonLeaseA)}${unitSymPre}`;
       } else {
-        breakdownNote = `※ 계약 임대면적 합계 ${f2Pre(leasedA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + nonLeaseA)}${unitSymPre}`;
+        breakdownNote = `※ 계약 임대면적 합계 ${f2Pre(leasedA + vacantA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + vacantA + nonLeaseA)}${unitSymPre}`;
       }
     }
   } else if (data.isV25 && !isOwnerOccupiedOnly && !data.isBlind && String(data.summaryRowLabel || '') !== '본 면 소계' && unitSymPre === '㎡' && preSummaryRows.length > 0 && Number(data.grossFloorAreaSqm) > 0) {
@@ -420,7 +431,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   const rawFactsNote = typeof data.rentrollFactsNote === 'string' ? data.rentrollFactsNote.trim() : '';
   const factsNote = [rawFactsNote, breakdownNote].filter(Boolean).join('  |  ');
   const factsH = factsNote ? (isComfort ? 0.24 : 0.20) : 0;
-  const bottomLimit = 6.62 - factsH - reconcileBarH - (planBoxH > 0 ? planBoxH + 0.10 : 0); // SAFE_BOTTOM(6.75) 이내
+  const bottomLimit = 6.62 - factsH - (!hasV25IncomePanelEarly ? reconcileBarH : 0) - (planBoxH > 0 ? planBoxH + 0.10 : 0); // SAFE_BOTTOM(6.75) 이내
   var spX = mx;
   const hideStackingPlan = Boolean(data.hideStackingPlan) || isTableFocus || isComfort;
   const spW = hideStackingPlan ? 0 : 2.20;
@@ -552,7 +563,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   // to stay balanced (<30% bottom blank) while keeping >=10-row decks bit-for-bit identical.
   const hasV25IncomePanel = Boolean(data.v25IncomePanel) && !isOwnerOccupiedOnly;
   const maxRowH = hasV25IncomePanel
-    ? (totalRenderRows <= 6 ? 0.38 : totalRenderRows <= 8 ? 0.34 : 0.27)
+    ? (totalRenderRows <= 4 ? 0.42 : totalRenderRows <= 6 ? 0.38 : totalRenderRows <= 8 ? 0.34 : 0.255)
     : (totalRenderRows <= 9 ? 0.45 : 0.36);
   const rowH = hasTable ? Math.max(0.22, Math.min(maxRowH, tableBudgetH / totalRenderRows)) : 0.32;
   const bodyFontSize = isComfort
@@ -1304,11 +1315,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     }
     const v25Panel = data.v25IncomePanel as IncomeRentrollPanelVm | undefined;
     if (!isOwnerOccupiedOnly && !isExpectedSlide && v25Panel) {
-      const pY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.38 : 0.18);
+      const pY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.36 : 0.18);
       const availH = bottomLimit - pY;
-      if (availH >= 1.35) {
+      if (availH >= 1.25) {
         const isVerificationCompact = v25Panel.mode === 'verification' || v25Panel.bars.length === 0;
-        const panelH = Math.min(isVerificationCompact ? 1.62 : 2.15, availH - 0.04);
+        const panelH = Math.min(isVerificationCompact ? (totalRenderRows <= 4 ? 1.88 : 1.68) : 2.15, availH - 0.04);
         const leftW = Number((tbW * 0.36).toFixed(2));
         const gapP = 0.22;
         const rightX = tbX + leftW + gapP;

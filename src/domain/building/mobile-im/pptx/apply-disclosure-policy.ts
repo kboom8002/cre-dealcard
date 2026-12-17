@@ -1346,8 +1346,8 @@ function applyBlindAntiTriangulation(
       if (sumRent > 0) sec.blindTotalRentLabel = Math.round(sumRent).toLocaleString('en-US');
     }
     const blindAreaNote = maskIndividualUnitsDeeply
-      ? `※ 블라인드 단계에서는 재식별 방지를 위해 호실별 층·업종·계약면적을 비공개 처리하고 총보증금·총월세 합계만 공개합니다${gfaBandStr ? `(건물 연면적 구간 ${gfaBandStr})` : ''}. 세부 명세는 NDA 체결 후 제공합니다.`
-      : '※ 블라인드 단계에서는 재식별 방지를 위해 면적을 10㎡ 단위로 반올림 표기하며, 정밀 면적은 NDA 후 제공합니다.';
+      ? '※ 블라인드 단계에서는 비공개 매각 원칙에 따라 호실별 층·업종·계약면적을 비공개 처리하고 총보증금·총월세 합계만 공개합니다. 세부 명세는 NDA 체결 후 제공합니다.'
+      : '※ 블라인드 단계에서는 비공개 매각 원칙에 따라 면적을 10㎡ 단위로 반올림 표기하며, 정밀 면적은 NDA 후 제공합니다.';
     sec.rentrollFactsNote = blindAreaNote;
     antiTriangulatedSections.add(sec);
   }

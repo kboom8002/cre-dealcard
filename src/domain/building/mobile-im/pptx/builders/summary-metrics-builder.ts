@@ -64,7 +64,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     .reduce((s: number, r: any) => s + (Number(r.area_sqm) || 0), 0);
   const trPartialPct =
     posture === 'trading' && gfaNumForTr > 0 && trActiveSqm > 0 && trActiveSqm < gfaNumForTr * 0.85
-      ? Math.round((trActiveSqm / gfaNumForTr) * 100)
+      ? Math.round((trActiveSqm / gfaNumForTr) * 1000) / 10
       : 0;
 
   if (asIsPct != null && asIsPct > 0) {
@@ -74,13 +74,19 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
       sub:
         stabilizedSub ??
         (posture === 'trading'
-          ? trMonthlyRent > 0 && trPartialPct > 0
-            ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 면적임대 ${trPartialPct}% · 운영비 차감 전 · 미검증`
-            : trMonthlyRent > 0
-              ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 운영비 차감 전 · 미검증`
-              : trPartialPct > 0
-                ? `면적임대 약 ${trPartialPct}% 기준 · 운영비 차감 전 · 미검증`
-                : '운영비 차감 전 · 중개인·미검증'
+          ? isV25
+            ? trMonthlyRent > 0 && trPartialPct > 0
+              ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 연면적 ${trPartialPct.toFixed(1)}% 기준`
+              : trMonthlyRent > 0
+                ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 운영비 차감 전`
+                : '운영비 차감 전 · 보증금 승계'
+            : trMonthlyRent > 0 && trPartialPct > 0
+              ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 면적임대 ${Math.round(trPartialPct)}% · 운영비 차감 전 · 미검증`
+              : trMonthlyRent > 0
+                ? `월 ${trMonthlyRent.toLocaleString('ko-KR')}만 · 운영비 차감 전 · 미검증`
+                : trPartialPct > 0
+                  ? `면적임대 약 ${Math.round(trPartialPct)}% 기준 · 운영비 차감 전 · 미검증`
+                  : '운영비 차감 전 · 중개인·미검증'
           : '운영비 차감 전 · 보증금 승계'),
     });
   } else if (autoYs.stabilized && autoYs.stabilized.kind !== 'reserve_excluded' && autoYs.stabilized.value > 0) {
@@ -179,9 +185,12 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
       });
     }
     if (hotel.occupancy_rate_pct != null && Number.isFinite(Number(hotel.occupancy_rate_pct))) {
+      const occDisp = isV25
+        ? `${Number(hotel.occupancy_rate_pct).toFixed(1)}%`
+        : `${hotel.occupancy_rate_pct}%`;
       autoStats.push({
         label: 'OCC (가동률)',
-        value: `${hotel.occupancy_rate_pct}%`,
+        value: occDisp,
         sub:
           Number(hotel.revpar_krw) > 0
             ? `RevPAR ${Number(hotel.revpar_krw).toLocaleString('ko-KR')}원 (ADR × OCC)`
@@ -204,7 +213,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
           value: `약 ${gopStr}억 원`,
           sub:
             hotel.gop_margin_pct != null && Number.isFinite(Number(hotel.gop_margin_pct))
-              ? `영업총이익률 ${hotel.gop_margin_pct}% · 수수료·적립금 차감 전`
+              ? `영업총이익률 ${Number(hotel.gop_margin_pct).toFixed(1)}% · 수수료·적립금 차감 전`
               : '영업총이익률 적용 기준',
         });
       } else {
@@ -291,9 +300,9 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     };
     const trCompsStat: SummaryAutoStat | null = compsGapTr
       ? {
-          label: '인근 실거래 대비',
+          label: isV25 ? '중개인 거래 3건 대비' : '인근 실거래 대비',
           value: compsGapTr,
-          sub: '중개인·실거래 3건 평균(미검증)',
+          sub: isV25 ? '개별 특성 미조정 · 미검증' : '중개인·실거래 3건 평균(미검증)',
         }
       : null;
     const reorderedTr = [trAskStat, trLandUnitStat, trCompsStat, trLandAreaStat, trGfaStat, trYieldStat].filter(
@@ -316,10 +325,18 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     if (filteredVac.length < 5 && bldg.built_year && !filteredVac.some((s) => s.label === '준공연도')) {
       filteredVac.push({ label: '준공연도', value: `${bldg.built_year}년` });
     }
-    filteredVac.push({
-      label: '임대 현황',
-      value: `전 층 공실 · ${formatPyeong(gfaNum, 1)}평(${Math.round(gfaNum).toLocaleString('ko-KR')}㎡)`,
-    });
+    if (isV25) {
+      const vacSince = String(body?.broker_extras?.vacancy_since ?? '').trim();
+      filteredVac.push({
+        label: '임대 · 승계 현황',
+        value: vacSince ? `공실 개시 ${vacSince} · 보증금 없음` : '임차인 없음 · 승계 보증금 없음',
+      });
+    } else {
+      filteredVac.push({
+        label: '임대 현황',
+        value: `전 층 공실 · ${formatPyeong(gfaNum, 1)}평(${Math.round(gfaNum).toLocaleString('ko-KR')}㎡)`,
+      });
+    }
     autoStats.splice(0, autoStats.length, ...filteredVac);
   }
 

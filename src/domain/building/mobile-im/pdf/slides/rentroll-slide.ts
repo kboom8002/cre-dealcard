@@ -203,11 +203,18 @@ export function renderRentRollSlide(
   const v25Panel = !isOwnerOccupiedOnly && !isExpected
     ? (data.v25IncomePanel as IncomeRentrollPanelVm | undefined)
     : undefined;
-  const isDense = dataRows.length > 10 || headers.length >= 10 || (Boolean(v25Panel) && dataRows.length >= 6);
+  const isV25Compact = Boolean(v25Panel) && dataRows.length >= 6;
+  const isDense = !isV25Compact && (dataRows.length > 10 || headers.length >= 10);
   const prominentReconcileHtml = (() => {
     if (!data.isV25 || isOwnerOccupiedOnly || isExpected || data.isBlind || String(data.summaryRowLabel || '') === '본 면 소계') return '';
     if (nonLeasableAreaTotal > 0.05 && leasedAreaTotal > 0.05) {
       const f2h = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const vacRowsSub = leasedSumRows.filter((r) => r.slice(0, 3).some((c) => String(c || '').includes('공실')));
+      const vacantAreaSub = leaseColOrig >= 0 ? vacRowsSub.reduce((acc, r) => acc + parseNum(r?.[leaseColOrig]), 0) : 0;
+      const activeLeasedSub = leasedAreaTotal - vacantAreaSub;
+      if (vacantAreaSub > 0.05 && activeLeasedSub > 0.05) {
+        return `<div class="v25-rr-reconcile">면적 대조: 계약 임대 ${f2h(activeLeasedSub)}${areaUnitLabel} + 공실 ${f2h(vacantAreaSub)}${areaUnitLabel} + 비임대 공용·설비 ${f2h(nonLeasableAreaTotal)}${areaUnitLabel} = 총 연면적 ${f2h(leasedAreaTotal + nonLeasableAreaTotal)}${areaUnitLabel}</div>`;
+      }
       return `<div class="v25-rr-reconcile">면적 대조: 계약 임대 ${f2h(leasedAreaTotal)}${areaUnitLabel} + 비임대 공용·설비 ${f2h(nonLeasableAreaTotal)}${areaUnitLabel} = 총 연면적 ${f2h(leasedAreaTotal + nonLeasableAreaTotal)}${areaUnitLabel}</div>`;
     }
     const totalGfaHtml = Number(data.grossFloorAreaSqm ?? 0);
@@ -230,12 +237,17 @@ export function renderRentRollSlide(
     }
     return '';
   })();
-  const mergedFactsNote = [String(data.rentrollFactsNote || '').trim(), nonLeasableBreakdown]
+  const rawFactsNote = String(data.rentrollFactsNote || '').trim();
+  const filteredFactsNote =
+    v25Panel && v25Panel.mode === 'numeric' && v25Panel.bars.length > 0 && /^만기\s*분포\s*:/.test(rawFactsNote)
+      ? ''
+      : rawFactsNote;
+  const mergedFactsNote = [filteredFactsNote, nonLeasableBreakdown]
     .filter(Boolean)
     .join(' · ');
 
   const v25PanelHtml = v25Panel
-    ? `<div class="v25-rr-panel">
+    ? `<div class="v25-rr-panel${isV25Compact ? ' compact' : ''}">
         <div class="v25-rr-left">
           <div class="v25-rr-kicker">${v25Panel.mode === 'verification' ? '임차 안정성 요약' : '임차 안정성 요약 · 월 임대료 집중도'}</div>
           <div class="v25-rr-headline">${esc(v25Panel.concentrationHeadline)}</div>
@@ -275,7 +287,7 @@ export function renderRentRollSlide(
       <span class="rr-note">${esc(topLeftNote)}</span>
       <span class="rr-unit">${esc(unitCap)}</span>
     </div>
-    <table class="rr-table ${isDense ? 'dense' : ''}">
+    <table class="rr-table ${isV25Compact ? 'v25-compact' : isDense ? 'dense' : ''}">
       <thead>
         <tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
       </thead>

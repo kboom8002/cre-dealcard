@@ -19,6 +19,9 @@ import { buildA24RentrollStacking } from '@/domain/building/mobile-im/pptx/arche
 import { renderRentRollSlide } from '@/domain/building/mobile-im/pdf/slides/rentroll-slide';
 import { formatPyeong } from '@/lib/utils/area-conversion';
 import { extractLeaseFacts } from '@/domain/building/mobile-im/pptx/summary-highlights';
+import { MobileImPptxRenderer, resolveDeckVisualAssetsForPdf } from '@/domain/building/mobile-im/pptx/pptx-renderer';
+import { renderPreparedDeckToVectorHtml } from '@/domain/building/mobile-im/pdf/basic-im-vector-html';
+import { setOfflineEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
 import { buildSyntheticMobileImInput, IM_V2_COLD_HOLDOUT_SEEDS } from '@/lib/qa/im-v2-cold-holdout-seeds';
 
 describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A28)/자가vs임차 비교', () => {
@@ -277,7 +280,8 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
     const seed08 = IM_V2_COLD_HOLDOUT_SEEDS.find((s) => s.caseId === 'IM-LIVE-08')!;
     const input08 = buildSyntheticMobileImInput(seed08, { layoutProfile: 'v2.5' });
     const leaseFacts08 = extractLeaseFacts(input08.doc.body?.floor_leases, input08.doc.body?.ssot_summary);
-    expect(leaseFacts08?.expiryRangeLabel).toContain('2027.01 만기 2건(월 540만 원·전체의 9.2%)');
+    expect(leaseFacts08?.expiryRangeLabel).toBe('2027~2029년 분산');
+    expect(leaseFacts08?.nearTermSentence).toContain('2027.01 만기 2건(월 540만 원·전체의 9.2%)');
 
     const vacVm = buildVacancySplitVm({
       floorLeases: [
@@ -288,13 +292,55 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
       grossFloorAreaSqm: 1280,
       asOfDate: '2026-12-01',
       brokerExtras: {
-        vacancy_reason: '기존 사옥 임차인 계약 만료 퇴거 완료',
+        vacancy_reason: '기존 사옥 임차인 계약 만료 퇴거',
         vacancy_since: '2026.06',
       },
     });
     expect(vacVm).not.toBeNull();
-    expect(vacVm?.bannerDetail).toContain('퇴거 완료');
+    expect(vacVm?.bannerDetail).toContain('퇴거');
+    expect(vacVm?.leftCard.heroValue).toBe('공실 약 6개월 · 승계 보증금 없음');
     expect(vacVm?.leftCard.rows[0].value).toContain('2026.06~ (약 6개월 경과)');
     expect(vacVm?.rightCard.heroValue).toBe('잔금일 인도·즉시 입주 협의');
   });
+
+  it('C2a-7 IM-LIVE-08 final rent-roll page renders A24 panel in both PPTX XML and Vector HTML across institutional_standard & heritage_comfort', async () => {
+    const prevOffline = process.env.OFFLINE_RENDER;
+    process.env.OFFLINE_RENDER = '1';
+    const seed08 = IM_V2_COLD_HOLDOUT_SEEDS.find((s) => s.caseId === 'IM-LIVE-08')!;
+    const renderer = new MobileImPptxRenderer();
+
+    try {
+      setOfflineEnrichment(seed08.offlineEnrichment ?? null);
+      for (const edition of ['institutional_standard', 'heritage_comfort'] as const) {
+        const input = buildSyntheticMobileImInput(seed08, { layoutProfile: 'v2.5' });
+        input.doc = {
+          ...input.doc,
+          body: {
+            ...input.doc.body,
+            editorialEdition: edition,
+            broker_extras: {
+              ...(input.doc.body?.broker_extras ?? {}),
+              layout_profile: 'v2.5',
+            },
+          },
+        };
+        const pptxOut = await renderer.render(input);
+        const zip = await JSZip.loadAsync(pptxOut.buffer);
+        const slideFiles = Object.keys(zip.files).filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f));
+        const slideXmls = await Promise.all(slideFiles.map((f) => zip.file(f)!.async('string')));
+        const a24Slides = slideXmls.filter((xml) => xml.includes('임차 안정성 요약') && xml.includes('29.5%'));
+        expect(a24Slides.length).toBeGreaterThanOrEqual(1);
+
+        const deck = await renderer.prepareDeck(input);
+        await resolveDeckVisualAssetsForPdf(deck);
+        const htmlText = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
+        expect(htmlText).toContain('임차 안정성 요약');
+        expect(htmlText).toContain('29.5%');
+      }
+    } finally {
+      setOfflineEnrichment(null);
+      if (prevOffline === undefined) delete process.env.OFFLINE_RENDER;
+      else process.env.OFFLINE_RENDER = prevOffline;
+    }
+  }, 60_000);
 });

@@ -287,12 +287,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       margin: 0, shrinkText: true,
     });
     slide.addText(`${v25HqCompare.ownershipCard.askingPriceLabel} · ${v25HqCompare.ownershipCard.diffLine}`, {
-      x: rx + 0.20, y: cardY + 0.96, w: halfW - 0.40, h: 0.30,
-      fontFace: KR, fontSize: 9.2, bold: true, color: C.body, margin: 0, shrinkText: true,
+      x: rx + 0.20, y: cardY + 0.94, w: halfW - 0.40, h: 0.42,
+      fontFace: KR, fontSize: 8.8, bold: true, color: C.body, margin: 0, valign: 'top', shrinkText: true,
     });
     slide.addText(v25HqCompare.ownershipCard.noteLine, {
-      x: rx + 0.20, y: cardY + 1.32, w: halfW - 0.40, h: 0.94,
-      fontFace: KR, fontSize: 8.8, color: C.mute, margin: 0, valign: 'top', shrinkText: true,
+      x: rx + 0.20, y: cardY + 1.40, w: halfW - 0.40, h: 0.86,
+      fontFace: KR, fontSize: 8.6, color: C.mute, margin: 0, valign: 'top', shrinkText: true,
     });
 
     const checks = Array.isArray(v25HqCompare.checklistItems) ? v25HqCompare.checklistItems.slice(0, 4) : [];

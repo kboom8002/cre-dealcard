@@ -245,7 +245,7 @@ export function buildHqOccupancyVm(params: {
   } else if (negotiatingCount > 0) {
     bannerHeadline =
       ownerUseCount > 0 && tenantOccupiedCount === 0
-        ? '전 층 매도인 자가사용 중 · 잔금일 기준 인도 일정 협의'
+        ? '전 층 매도인 자가사용 중'
         : tenantOccupiedCount > 0 && ownerUseCount === 0
           ? '기존 임차인 점유 중 · 잔금 전 명도·승계 조건 협의'
           : '매도인 자가사용·임차 혼재 점유 중 · 인도 일정 매매 특약 협의';
@@ -301,19 +301,26 @@ export function buildHqOccupancyVm(params: {
   const elev = Number(reg.elevatorCount ?? 0) || 0;
   const signageNote = str(be.hq_signage_note ?? be.hq_signage_allowed);
 
+  const parkingChip =
+    selfP === 0 && mechP === 0 && totalP > 0
+      ? { label: '주차 현황', value: `총 ${totalP}대 (자주식·기계식 확인)` }
+      : { label: '주차 (자주식·기계식)', value: parkingValue };
+  const handoverChip =
+    ownerUseCount > 0 && tenantOccupiedCount === 0 && vacatedCount + agreedCount === 0
+      ? { label: '원상복구·집기 협의', value: '잔존 시설·인도 범위 계약 전 확인' }
+      : {
+          label: ownerUseCount > 0 && tenantOccupiedCount === 0 ? '인도 특약' : '명도·인도 특약',
+          value:
+            vacatedCount + agreedCount > 0
+              ? '확인 구획 잔금 시 인도'
+              : '잔금일 기준 매매 특약 협의',
+        };
+
   const suitabilityChips: HqSuitabilityChip[] = [
-    { label: '주차 (자주식·기계식)', value: parkingValue },
+    parkingChip,
     { label: '승강기', value: elev > 0 ? `${elev}대 운행` : '설치 여부 확인' },
     { label: '건물명·간판 표기', value: signageNote || '옥외광고물 허가·명칭 변경 확인' },
-    {
-      label: ownerUseCount > 0 && tenantOccupiedCount === 0 ? '인도 특약' : '명도·인도 특약',
-      value:
-        vacatedCount + agreedCount > 0
-          ? '확인 구획 잔금 시 인도'
-          : ownerUseCount > 0 && tenantOccupiedCount === 0
-            ? '매매 특약으로 인도일 확정'
-            : '잔금일 기준 매매 특약 협의',
-    },
+    handoverChip,
   ];
 
   const siteFlags: SiteRiskFlagItem[] = extractCommonSiteRiskFlags({

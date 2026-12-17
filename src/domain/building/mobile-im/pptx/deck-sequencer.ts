@@ -171,7 +171,7 @@ function buildBasicDeckSequence(input: DeckSequenceInput): SlideSpec[] {
         sequence.push({
           archetype: 'A23',
           kicker: 'HQ COST COMPARE',
-          title: '사옥 임차 기준비용 및 매입 손익분기',
+          title: '사옥 매입 검토를 위한 임차 기준비용',
           dataKey: 'hqCostCompare',
         });
       }

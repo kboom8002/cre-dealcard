@@ -266,7 +266,7 @@ async function main(): Promise<void> {
       const comRes = spawnSync(
         'powershell',
         ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', comScript, '-BatchJson', batchJsonPath],
-        { encoding: 'utf8', timeout: 600_000 },
+        { encoding: 'utf8', timeout: 1_200_000 },
       );
       if (comRes.status !== 0) {
         console.warn(`⚠️ PowerPoint COM 실패 — LibreOffice 폴백 전환:\n${comRes.stderr || comRes.stdout}`);

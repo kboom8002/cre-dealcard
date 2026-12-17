@@ -92,7 +92,7 @@ async function main(): Promise<void> {
   fs.mkdirSync(inboxDir, { recursive: true });
 
   const evaluatedBuild = isV25
-    ? `cre-im-v25-w14-${resolveGitShortSha()}`
+    ? `cre-im-v25-w15-${resolveGitShortSha()}`
     : `cre-im-v2-w10-${resolveGitShortSha()}`;
 
   const recByVariant = new Map<string, ImV2GeneratedCaseRecord>(

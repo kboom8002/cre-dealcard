@@ -79,6 +79,7 @@ export function buildTradingValueAddVm(params: {
   targetRentPerPyManwon?: number | null;
   expectedMonthlyRentManwon?: number | null;
   grossFloorAreaSqm?: number | null;
+  vacantAreaSqm?: number | null;
   isBlind?: boolean;
 }): TradingValueAddVm {
   const landSqm = pos(params.landAreaSqm) ?? 0;
@@ -196,11 +197,17 @@ export function buildTradingValueAddVm(params: {
         ? `${Math.round(builtYrNum)}년 준공 · 내진설계 의무화 이전 — 구조보강 검토 필요`
         : '대수선·증축 전 내진설계 적용 여부 확인 필요';
 
+  const vacSqmVal = pos(params.vacantAreaSqm);
   const valueAddRows: Array<{ label: string; value: string }> = [
     { label: '잔여 용적률 여지', value: residualFarLabel },
     { label: '명도 가능 시점', value: str(params.evictionNote) || '임대차 만기 및 명도 협의 조건 실사 확인' },
     { label: '내진·구조 안전', value: seismicLabel },
-    { label: '용도변경 주차 기준', value: '근생↔업무·의료 등 용도변경 시 부설주차장 추가 확보 여부 확인' },
+    vacSqmVal != null
+      ? {
+          label: '공실 임대 전환 · 주차',
+          value: `미임대 ${Math.round(vacSqmVal).toLocaleString('ko-KR')}㎡(${formatPyeong(vacSqmVal, 1)}평) 신규 임차 유치·용도변경 주차 기준 확인`,
+        }
+      : { label: '용도변경 주차 기준', value: '근생↔업무·의료 등 용도변경 시 부설주차장 추가 확보 여부 확인' },
   ];
 
   // 목표 임대료 입력 시에만 현행 vs 목표 비교 노출

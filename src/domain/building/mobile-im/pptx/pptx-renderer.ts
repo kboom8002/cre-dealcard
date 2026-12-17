@@ -2171,8 +2171,9 @@ export class MobileImPptxRenderer {
             });
             if (cmpVm) {
               dataMap['hqCostCompare'] = {
-                title: '사옥 임차 기준비용 및 매입 손익분기',
+                title: cmpVm.mode === 'numeric' ? '사옥 매입·임차 비용 비교' : '사옥 매입 검토를 위한 임차 기준비용',
                 kicker: 'HQ COST COMPARE',
+                overrideHeaderTitle: true,
                 content: '',
                 tables: [],
                 metrics: {},
@@ -2286,6 +2287,14 @@ export class MobileImPptxRenderer {
                 ) || null
               : null,
             grossFloorAreaSqm: gfaSqmC2 || null,
+            vacantAreaSqm: Array.isArray(rawLeasesC2)
+              ? rawLeasesC2.reduce((sum: number, r: any) => {
+                  if (!r || isNonLeasableLeaseRow(r)) return sum;
+                  const isVac = Boolean(r.is_vacant) || String(r.lease_state ?? '').trim() === '공실' || String(r.tenant_name ?? '').trim() === '공실';
+                  const a = Number(r.area_sqm ?? r.areaSqm ?? 0);
+                  return isVac && Number.isFinite(a) && a > 0 ? sum + a : sum;
+                }, 0) || null
+              : null,
             isBlind: isBlindInputC2,
           });
           dataMap['tradingValueAdd'] = {

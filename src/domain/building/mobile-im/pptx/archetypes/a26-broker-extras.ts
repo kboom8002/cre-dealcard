@@ -513,7 +513,10 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
           x: M + 0.22, y: cy + 0.02, w: halfW - 0.44, h: 0.20,
           fontFace: KR, fontSize: 8.2, bold: true, color: isDark ? 'FBBF24' : (C.brassD || C.brass), margin: 0, valign: 'middle', shrinkText: true,
         });
-        cy += 0.30;
+        slide.addShape('line', {
+          x: M + 0.16, y: cy + 0.27, w: halfW - 0.32, h: 0, line: { color: C.brass, width: 1.0 },
+        });
+        cy += 0.33;
       } else {
         cy += 0.08;
       }

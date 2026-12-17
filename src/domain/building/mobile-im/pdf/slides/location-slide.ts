@@ -146,7 +146,7 @@ export function renderLocationSlide(
       if (renderGrades.some((g: any) => g.key === 'commercial' || String(g.label || '').includes('상권'))) criteriaTokens.push('배후 상권 120곳 이상');
       if (renderGrades.some((g: any) => g.key === 'amenity' || String(g.label || '').includes('지가'))) criteriaTokens.push('공시지가 연 +4.0% 이상');
       const criteriaNote = hasCriteria && criteriaTokens.length > 0
-        ? `<div class="src-note" style="margin-top:2px;">※ 자체 지표 기준(우수): ${esc(criteriaTokens.join(' · '))}</div>`
+        ? `<div class="src-note" style="margin-top:2px;">※ 자체 평가 기준(우수): ${esc(criteriaTokens.join(' · '))}</div>`
         : '';
       return `<div class="loc-grades-grid">
             ${renderGrades

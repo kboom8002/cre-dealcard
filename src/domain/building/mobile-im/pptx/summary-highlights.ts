@@ -41,6 +41,7 @@ export interface SummaryLeaseFacts {
   monthlyRentManwon?: number;
   depositManwon?: number;
   expiryRangeLabel?: string;
+  nearTermSentence?: string;
   /** 바텀시트 합계 ↔ 렌트롤 합계 불일치 시 경고 (렌더 warnings 용) */
   reconcileWarning?: string;
 }
@@ -96,6 +97,7 @@ export interface SummaryFacts {
   lease?: SummaryLeaseFacts;
   landPriceCagrPct?: number;
   landPriceYears?: number;
+  isSyntheticLandPrice?: boolean;
   tenantQuality?: SummaryTenantQualityFacts;
   priceVsComps?: SummaryPriceVsCompsFacts;
   upside?: SummaryUpsideFacts;
@@ -350,7 +352,8 @@ function pointHotelOperating(f: SummaryFacts): string | null {
   if (revBil && gopBil && h.gopMarginPct != null && Number.isFinite(h.gopMarginPct)) {
     if (f.isV25) {
       const intro = h.operatorName ? `${h.operatorName}가 위탁 운영 중입니다. ` : '';
-      return `운영 실적 — ${intro}운영사 제공 ADR·가동률을 365일로 환산한 연 객실 매출은 약 ${revBil}억 원, 제시 마진 ${h.gopMarginPct}% 적용 시 추정 영업총이익은 약 ${gopBil}억 원입니다(위탁수수료·비품교체적립금 차감 전).`;
+      const marginDisp = Number(h.gopMarginPct).toFixed(1);
+      return `운영 실적 — ${intro}운영사 제공 ADR·가동률을 365일로 환산한 연 객실 매출은 약 ${revBil}억 원, 제시 마진 ${marginDisp}% 적용 시 추정 영업총이익은 약 ${gopBil}억 원입니다.`;
     }
     return `운영 실적 — ${opPrefix}제시 ADR·가동률 기준 365일 환산 연 객실 매출은 약 ${revBil}억 원(추정)입니다. 제시 영업이익률 ${h.gopMarginPct}%(수수료 차감 여부 실사 확인) 적용 시 영업이익은 약 ${gopBil}억 원으로 추산됩니다.`;
   }
@@ -372,19 +375,20 @@ function pointHotelOperating(f: SummaryFacts): string | null {
 function pointHotelStructure(f: SummaryFacts): string | null {
   const h = f.hotelOperating;
   if (!h) return null;
-  const parts = [
-    h.contractRemainingNote ? `위탁계약 ${h.contractRemainingNote}` : '',
-    h.lastRenovationYear ? `${Math.round(h.lastRenovationYear)}년 리노베이션` : '',
-    h.roomMixNote ? `객실 구성 ${h.roomMixNote}` : h.totalRooms ? `총 ${fmtInt(h.totalRooms)}객실` : '',
-  ].filter(Boolean);
-  if (parts.length === 0) return null;
-  return `운영·시설 구조 — ${parts.join(' · ')} 조건으로, 매각 시 승계·해지 및 시설 유지보수 범위를 계약서 원문으로 확인합니다.`;
+  if (!h.lastRenovationYear && !h.roomMixNote && !h.contractRemainingNote && !h.totalRooms) return null;
+  const renoPart = h.lastRenovationYear ? `${Math.round(h.lastRenovationYear)}년 리노베이션을 마친 ` : '';
+  const roomPart = h.totalRooms ? `총 ${fmtInt(h.totalRooms)}실` : '';
+  const mixPart = h.roomMixNote ? `(${h.roomMixNote})` : '';
+  const contractPart = h.contractRemainingNote
+    ? `위탁운영계약 ${h.contractRemainingNote} 조건`
+    : '위탁운영 구조';
+  return `시설·계약 현황 — ${renoPart}${roomPart}${mixPart} 숙박시설이며, ${contractPart}입니다(세부 해지·승계 조건 실사 확인).`;
 }
 
 function pointAllVacantSuitability(f: SummaryFacts): string | null {
   const l = f.lease;
   if (!l || l.totalUnits <= 0 || l.leasedUnits > 0 || (l.ownerUseUnits ?? 0) > 0) return null;
-  return '즉시 인도·활용 — 전 층 공실로 잔금 후 즉시 입주·통임대가 가능하며, 자가 사옥 전환 또는 신규 임차 유치를 바로 협의할 수 있습니다.';
+  return '즉시 활용·전환 — 승계 임차인이 없어 잔금일 인도를 조건으로 자가 사옥 전환 또는 통임대 유치를 협의할 수 있습니다(인도·설비 조건 실사 확인).';
 }
 
 function pointLease(f: SummaryFacts): string | null {
@@ -414,16 +418,17 @@ function pointLease(f: SummaryFacts): string | null {
   if (l.leasedUnits <= 0) {
     return `임대 현황 — ${withRoParticle(occ)}, 인계 조건에 따라 입주·임대 구조를 설계할 수 있습니다.`;
   }
+  const nearTermTail = f.isV25 && l.nearTermSentence ? ` ${l.nearTermSentence}` : '';
   if (rent && dep) {
-    return `임대 현황 — ${occ}이며, 보증금 합계 ${dep}·월 임대료 합계 ${rent}입니다.`;
+    return `임대 현황 — ${occ}이며, 보증금 합계 ${dep}·월 임대료 합계 ${rent}입니다.${nearTermTail}`;
   }
   if (rent) {
-    return `임대 현황 — ${occ}이며, 월 임대료 합계 ${rent}입니다.`;
+    return `임대 현황 — ${occ}이며, 월 임대료 합계 ${rent}입니다.${nearTermTail}`;
   }
   if (dep) {
-    return `임대 현황 — ${occ}, 임대보증금 ${dep}이 예치되어 있습니다.`;
+    return `임대 현황 — ${occ}, 임대보증금 ${dep}이 예치되어 있습니다.${nearTermTail}`;
   }
-  return `임대 현황 — ${occ} 상태입니다.`;
+  return `임대 현황 — ${occ} 상태입니다.${nearTermTail}`;
 }
 
 function pointLand(f: SummaryFacts): string | null {
@@ -432,7 +437,11 @@ function pointLand(f: SummaryFacts): string | null {
   if (!land && cagr == null) return null;
   const parcel = f.parcelCount && f.parcelCount > 1 ? `${f.parcelCount}필지 통합 ` : '';
   const zone = f.zoning ? `${f.zoning} ` : '';
-  const landPart = land ? `${zone}${parcel}대지 ${fmtArea1(land)}㎡` : '';
+  const landPart = land
+    ? f.isV25
+      ? `${zone}${parcel}대지 ${fmtArea1(land)}㎡(${formatPyeong(land, 1)}평)`
+      : `${zone}${parcel}대지 ${fmtArea1(land)}㎡`
+    : '';
   if (cagr != null && cagr > 0) {
     const cagrStr = cagr.toFixed(1);
     const yrs =
@@ -443,9 +452,13 @@ function pointLand(f: SummaryFacts): string | null {
       f.posture === 'development' && f.parcelCount && f.parcelCount > 1
         ? `${f.parcelCount}필지 면적 가중평균 기준 `
         : '';
+    const landPriceClause =
+      f.isV25 && f.isSyntheticLandPrice
+        ? `${parcelCagrPrefix}예시 공시지가는 ${yrs}연평균 ${cagrStr}% 상승 추이입니다(가상 시뮬레이션).`
+        : `${parcelCagrPrefix}개별공시지가는 ${yrs}연평균 ${cagrStr}% 상승했습니다.`;
     return landPart
-      ? `토지 현황 — ${landPart}이며, ${parcelCagrPrefix}개별공시지가는 ${yrs}연평균 ${cagrStr}% 상승했습니다.`
-      : `토지 현황 — ${parcelCagrPrefix}개별공시지가는 ${yrs}연평균 ${cagrStr}% 상승했습니다.`;
+      ? `토지 현황 — ${landPart}이며, ${landPriceClause}`
+      : `토지 현황 — ${landPriceClause}`;
   }
   if (!landPart) return null;
   const { bcrPct: bcr, farPct: far } = f;
@@ -493,10 +506,11 @@ function pointDevPlan(f: SummaryFacts): string | null {
     : '';
   if (!scalePy && !maxFar) return null;
   const verb = f.isV25 ? '계획할 수 있습니다.' : '검토할 수 있습니다.';
+  const farQual = f.isV25 ? '(인허가 미확정)' : '(사업성 가정·인허가 미확정)';
   const firstClause = maxFar && scalePy
-    ? `${maxFar}(사업성 가정·인허가 미확정) 적용 시 ${scalePy} 규모의 신축을 ${verb}`
+    ? `${maxFar}${farQual} 적용 시 ${scalePy} 규모의 신축을 ${verb}`
     : maxFar
-      ? `${maxFar}(사업성 가정·인허가 미확정) 기준의 신축 개발을 ${verb}`
+      ? `${maxFar}${farQual} 기준의 신축 개발을 ${verb}`
       : `${scalePy} 규모의 신축을 ${verb}`;
   const secondClause = f.parcelCount && f.parcelCount > 1
     ? '필지 합필과 허용 용도·명도 조건은 인허가 및 실사에서 확인합니다.'
@@ -528,7 +542,10 @@ export function buildLeadSentence(f: SummaryFacts, includeStationInLead = false)
         const parcelPrefix = f.parcelCount && f.parcelCount > 1 ? `${f.parcelCount}필지 ` : '';
         return `${parcelPrefix}통합 개발 검토 부지 (현황 ${baseUse})`;
       }
-      case 'operating': return `운영형 ${at}`;
+      case 'operating': {
+        const cleanOpAt = f.isV25 ? (at.replace(/\s*\(숙박업\s*신고\)/g, '').trim() || '숙박시설') : at;
+        return `운영형 ${cleanOpAt}`;
+      }
       case 'trading': return at;
       default:
         if (f.lease && f.lease.totalUnits > 0 && f.lease.leasedUnits === 0 && (f.lease.ownerUseUnits ?? 0) === 0) {
@@ -817,7 +834,7 @@ export function extractLeaseFacts(leases: unknown, ssot?: Record<string, any>): 
     .map((s) => s.match(/^(20\d{2})[.\-/]?(\d{2})?/))
     .filter((m): m is RegExpMatchArray => Boolean(m));
   const expYears = Array.from(new Set(expDates.map((m) => m[1]))).sort();
-  let nearTermNote = '';
+  let nearTermSentence = '';
   const asOfMatch = String(ssot?.as_of_date ?? '').trim().match(/^(20\d{2})[.\-/](\d{2})/);
   if (asOfMatch && incomeRows.length > 0) {
     const asOfMonths = Number(asOfMatch[1]) * 12 + Number(asOfMatch[2]);
@@ -839,14 +856,14 @@ export function extractLeaseFacts(leases: unknown, ssot?: Record<string, any>): 
       const earliestRent = ymRents.get(earliestYm) ?? 0;
       if (earliestRent > 0 && sumRent > 0) {
         const sharePct = ((earliestRent / sumRent) * 100).toFixed(1);
-        nearTermNote = ` · ${earliestYm} 만기 ${earliestCnt}건(월 ${Math.round(earliestRent).toLocaleString('ko-KR')}만 원·전체의 ${sharePct}%) 포함`;
+        nearTermSentence = `다만 ${earliestYm} 만기 ${earliestCnt}건(월 ${Math.round(earliestRent).toLocaleString('ko-KR')}만 원·전체의 ${sharePct}%)이 기준일 후 곧 도래합니다.`;
       } else {
-        nearTermNote = ` · ${earliestYm} 만기 ${earliestCnt}건 포함`;
+        nearTermSentence = `다만 ${earliestYm} 만기 ${earliestCnt}건이 기준일 후 곧 도래합니다.`;
       }
     }
   }
   const expiryRangeLabel = expYears.length >= 2
-    ? `${expYears[0]}~${expYears[expYears.length - 1]}년 분산${nearTermNote}`
+    ? `${expYears[0]}~${expYears[expYears.length - 1]}년 분산`
     : undefined;
   return {
     totalUnits: occ.total,
@@ -856,6 +873,7 @@ export function extractLeaseFacts(leases: unknown, ssot?: Record<string, any>): 
     monthlyRentManwon,
     depositManwon,
     ...(expiryRangeLabel ? { expiryRangeLabel } : {}),
+    ...(nearTermSentence ? { nearTermSentence } : {}),
     ...(reconcileWarning ? { reconcileWarning } : {}),
   };
 }
@@ -1245,6 +1263,7 @@ export function extractSummaryFacts(input: ExtractFactsInput): SummaryFacts {
     lease,
     landPriceCagrPct: num(lph?.cagrPct),
     landPriceYears: Array.isArray(lph?.history) && lph.history.length >= 2 ? lph.history.length - 1 : undefined,
+    isSyntheticLandPrice: lph?.source === 'synthetic_sample',
     ...(hasHotelData && hotelResolved
       ? {
           hotelOperating: {

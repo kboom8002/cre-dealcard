@@ -242,9 +242,12 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
         } else if (cid === 'IM-LIVE-04') {
           expect(htmlText).toContain('추정 영업총이익');
           expect(htmlText).toContain('7.95억 원');
+          expect(htmlText).toContain('시설·계약 현황');
+          expect(htmlText).not.toContain('자산 규모 — 대지 118.0평');
         } else if (cid === 'IM-LIVE-05') {
           expect(htmlText).toContain('인근 거래 사례 (중개인 제공 · 미검증)');
           expect(htmlText).toContain('1억 6,329만/평');
+          expect(htmlText).toContain('공실 임대 전환');
           expect(htmlText).not.toContain('연식 확인');
         } else if (cid === 'IM-LIVE-06') {
           expect(htmlText).toContain('공실 현황 및 활용 검토');
@@ -342,7 +345,9 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
     expect(cmp).not.toBeNull();
     expect(cmp?.leaseCard.annualRentLabel).toBe('연 5.40억 원');
     expect(cmp?.leaseCard.basisLine).toContain('연 4.36억 원');
-    expect(cmp?.ownershipCard.askingPriceLabel).toBe('매매가 160억 원');
+    expect(cmp?.ownershipCard.annualCostLabel).toBe('매매가 160억 원 · 연 임차비율 3.38%');
+    expect(cmp?.ownershipCard.askingPriceLabel).toContain('연간 보유비용 산정 대기');
+    expect(cmp?.ownershipCard.diffLine).toContain('3.38% 미만일 때 매입 측 연간 비용이 낮습니다');
     expect(JSON.stringify(cmp)).toContain('1,000㎡');
     expect(JSON.stringify(cmp)).toContain('3.38%');
 
@@ -361,6 +366,8 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
         { jibun: '10-3', jimok: '대', areaSqm: 160, zoning: '제2종일반주거지역(7층)' },
       ],
       bulkSaleConfirmed: true,
+      existingOccupancyNote: '기존 건물 임차 중',
+      evictionResponsibility: '매도인 잔금 전 명도 조건(세부 합의서 실사 확인)',
       roadWidthMeters: 25,
       roadConditionText: '25m 대로변 및 6m 이면도로 코너',
     });
@@ -368,6 +375,25 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
     expect(devVm.article84Summary).toContain('제3종일반주거지역');
     expect(devVm.parcelTotalRow?.countLabel).toBe('합계 (3필지)');
     expect(devVm.checklistRows.find((r) => r.label.includes('접면도로'))?.value).toContain('25m 대로변');
+    expect(JSON.stringify(devVm)).not.toContain('((');
+    const sunChecklist = devVm.checklistRows.find((r) => r.label.includes('일조사선'))?.value ?? '';
+    expect(sunChecklist).toContain('건축법 제61조');
+    expect(sunChecklist).toContain('건축법 제54조');
+
+    const seed05 = IM_V2_COLD_HOLDOUT_SEEDS.find((s) => s.caseId === 'IM-LIVE-05')!;
+    const seed08 = IM_V2_COLD_HOLDOUT_SEEDS.find((s) => s.caseId === 'IM-LIVE-08')!;
+    const names05 = new Set(
+      (seed05.buildBody().floor_leases ?? [])
+        .filter((r: any) => r.lease_state === '임대중')
+        .map((r: any) => String(r.tenant_name ?? '').trim()),
+    );
+    const names08 = new Set(
+      (seed08.buildBody().floor_leases ?? [])
+        .filter((r: any) => r.lease_state === '임대중')
+        .map((r: any) => String(r.tenant_name ?? '').trim()),
+    );
+    const tenantOverlap = [...names05].filter((n) => names08.has(n));
+    expect(tenantOverlap).toEqual([]);
 
     const hotelVm = buildHotelOpsVm({
       askingPriceKrw: 14_800_000_000,

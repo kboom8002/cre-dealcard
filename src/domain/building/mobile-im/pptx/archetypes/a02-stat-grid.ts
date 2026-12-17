@@ -371,7 +371,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
 
   const SPEC_TERMS = /^(대지면적|연면적|건축규모|용적률|건폐율|지상|지하|총\s*층수|주차|승강기|엘리베이터)\s*[:：]/;
   const INTERNAL_MONOLOGUE = /(내적|사료됨|판단됨|실사\s*점검|정밀\s*진단|공부\s*확인|권리관계\s*정밀|검토(\s*필요)?$|안정적\s*수요\s*검토|의견으로는|자료입니다|수준의\s*가격대)/;
-  const VERIFIABLE_ANCHOR = /(역|도보|호선|도로|접면|대로|%|Cap|억|만\s*원?|월세|임대수익|실투자금|평당|평|㎡|공실|만실|사옥|임대료|임차|업종|분산|우량|호실|수익률|지분|공시지가|용적률|준공|준공업|상업지역|주거지역|권역|리모델링|코너|랜드마크|실전검증|수동편집)/i;
+  const VERIFIABLE_ANCHOR = /(역|도보|호선|도로|접면|대로|%|Cap|억|만\s*원?|월세|임대수익|실투자금|평당|평|㎡|공실|만실|사옥|임대료|임차|업종|분산|우량|호실|수익률|지분|공시지가|용적률|준공|준공업|상업지역|주거지역|권역|리모델링|코너|랜드마크|실전검증|수동편집|객실|리노베이션|위탁|숙박)/i;
   const hasExplicitBrokerAxiosPoints = Boolean((input.data as any).hasExplicitBrokerAxiosPoints);
   const filteredKP = keyPoints
     .filter((pt) => {

@@ -729,7 +729,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       if (keys.has('commercial') || renderGrades.some((g) => String(g.label || '').includes('상권'))) ruleTokens.push('배후 상권 120곳 이상');
       if (keys.has('amenity') || renderGrades.some((g) => String(g.label || '').includes('지가'))) ruleTokens.push('공시지가 연 +4.0% 이상');
       if (ruleTokens.length > 0) {
-        footerNotes.push(`※ 자체 지표 기준(우수): ${ruleTokens.join(' · ')}`);
+        footerNotes.push(`※ 자체 평가 기준(우수): ${ruleTokens.join(' · ')}`);
       }
     }
     if (typeof input.data.lodgingDemandNote === 'string' && input.data.lodgingDemandNote.trim()) {
@@ -739,7 +739,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       const noteBlockH = Math.min(0.46, footerNotes.length * (editionId === 'heritage_comfort' ? 0.22 : 0.19));
       slide.addText(footerNotes.join('\n'), {
         x: textX, y, w: textW, h: noteBlockH,
-        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 8.0, color: C.mute, margin: 0, valign: 'top', lineSpacingMultiple: 1.15, shrinkText: true,
+        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 8.4, color: C.body, margin: 0, valign: 'top', lineSpacingMultiple: 1.15, shrinkText: true,
       });
       y += noteBlockH + 0.04;
     }

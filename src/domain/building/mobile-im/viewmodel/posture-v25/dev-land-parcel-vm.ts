@@ -152,7 +152,9 @@ export function buildDevLandParcelVm(params: {
         value: params.isBlind
           ? `약 ${Math.round(sqmToPyeong(computedGfaSqm))}평대 (미확정)`
           : `약 ${sqmToPyeong(computedGfaSqm).toFixed(0)}평 (용적률 ${plannedFar ? `${plannedFar}%` : '가설계'})`,
-        sub: '※ 인허가·일조사선·주차 확보에 따라 변동 (미확정)',
+        sub: art84 != null
+          ? '※ 가중평균 검토 가정치 — 인허가·일조·주차 확보에 따라 변동 (미확정)'
+          : '※ 인허가·일조사선·주차 확보에 따라 변동 (미확정)',
         accent: true,
       }
     : {
@@ -254,14 +256,20 @@ export function buildDevLandParcelVm(params: {
   const bulkLabel = params.bulkSaleConfirmed ? '일괄 매각 조건 확인' : rawParcels.length >= 2 ? '일괄 매각·소유자 일치 여부 확인 필요' : null;
   const parcelHeaderNote = [rawParcels.length >= 2 ? `총 ${rawParcels.length}필지` : '', bulkLabel].filter(Boolean).join(' · ') || null;
 
+  const domZone =
+    shares.length > 0
+      ? [...shares].sort((a, b) => (pos(b.areaSqm) ?? b.sharePct) - (pos(a.areaSqm) ?? a.sharePct))[0]?.zone
+      : null;
+
   // 하단 우측: 명도 · 접면도로 · 인허가 리스크 체크리스트
   const occNote = str(params.existingOccupancyNote);
+  const evictionOwner = str(params.evictionResponsibility) || '매매 특약 협의';
   const evictionText = params.handoverAgreementConfirmed
     ? '명도 합의 완료 (서면 특약·이행 일정 대조)'
     : occNote
-      ? `${occNote} · 명도 주체(${str(params.evictionResponsibility) || '매매 특약 협의'})·일정 확인`
+      ? `${occNote} · 명도 조건: ${evictionOwner} 및 일정 확인`
       : (pos(params.existingTenantCount) ?? 0) > 0
-        ? `임차 ${params.existingTenantCount}개 호실 · 갱신요구권·명도 주체(${str(params.evictionResponsibility) || '매매 특약 협의'}) 확인`
+        ? `임차 ${params.existingTenantCount}개 호실 · 갱신요구권·명도 조건(${evictionOwner}) 확인`
         : str(params.evictionResponsibility) || '기존 건물 점유·임차인 명도 책임 주체 확인 필요';
 
   const roadCond = str(params.roadConditionText);
@@ -293,15 +301,17 @@ export function buildDevLandParcelVm(params: {
           ? '지구단위계획구역 해당 — 용도·높이·건폐·용적 완화/제한 확인'
           : '토지이음·지자체 지구단위계획 지정 여부 인허가 확인',
     },
-    { label: '일조사선·석면·철거', value: '북측 인접대지 일조권 사선 및 기존 건물 석면·지장물 확인' },
+    {
+      label: '일조사선·석면·철거',
+      value:
+        shares.length >= 2 && domZone
+          ? `일조 사선(건축법 제61조): 합필 시 대지 과반 용도지역(${domZone}) 기준 적용 여부(건축법 제54조) 및 석면·지장물 확인`
+          : '북측 인접대지 일조권 사선(건축법 제61조) 및 기존 건물 석면·지장물 확인',
+    },
   ];
 
   const mode: 'numeric' | 'verification' = hasPlannedScale ? 'numeric' : 'verification';
 
-  const domZone =
-    shares.length > 0
-      ? [...shares].sort((a, b) => (pos(b.areaSqm) ?? b.sharePct) - (pos(a.areaSqm) ?? a.sharePct))[0]?.zone
-      : null;
   const article84Summary = art84
     ? `건축규모 검토(최소 용도지역 ${art84.minZoneAreaSqm ?? art84.limitThresholdSqm}㎡ / 기준 ${art84.limitThresholdSqm}㎡): ${
         art84.rule === 'article84_weighted_under_limit'
