@@ -1,0 +1,562 @@
+{
+  "commitSha": "60fdb64e",
+  "executedAtIso": "2026-12-17T15:04:49.575Z",
+  "periodByCadence": {
+    "daily": "2026-12-17",
+    "weekly": "W51-2026",
+    "monthly": "2026-11"
+  },
+  "outboundCustomerMessagesSent": 0,
+  "newsHygiene": {
+    "totalRows": 516,
+    "macroSeriesRows": 314
+  },
+  "trendAnalysisRevisionsCount": 64,
+  "overallRound6Summary": {
+    "totalGeneratedAll": 150,
+    "totalVerifiedReportedAll": 126,
+    "uniqueCombosEvaluated": 144,
+    "uniqueCombosVerified": 122,
+    "overallVerifiedRatePct": 84.7,
+    "maxShardElapsedMs": 257430,
+    "totalTokensAll": 473262
+  },
+  "contractAudit": {
+    "verifiedRowsCount": 122,
+    "maxHeadlineDaily": 23,
+    "maxHeadlineWeeklyMonthly": 26,
+    "maxBriefingNfc": 44,
+    "maxCardBriefNfc": 96,
+    "overBudgetBriefings": 0,
+    "overBudgetCards": 0,
+    "offRegionLeaks": 0,
+    "invS0Hits": 0,
+    "invS1Hits": 0,
+    "threeTimesNumberRepeats": 0,
+    "nbspBriefingLines": 366,
+    "totalBriefingLines": 366
+  },
+  "shardRuns": [
+    {
+      "shardId": "ATOMS-V105-DAILY",
+      "phase": "atoms",
+      "cadence": "daily",
+      "periodKey": "2026-12-17",
+      "cycleId": "daily/2026-12-17/r27-v105-atoms",
+      "regionKeys": [],
+      "clientElapsedMs": 46893,
+      "result": {
+        "runId": "8c8f5299-b81a-4013-af23-a72a30c15b57",
+        "cadence": "daily",
+        "periodKey": "2026-12-17",
+        "cycleId": "daily/2026-12-17/r27-v105-atoms",
+        "atomsVerified": 27,
+        "atomsRejected": 3,
+        "ensemblesVerified": 0,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 0,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 11456,
+        "durationMs": 46490,
+        "warnings": [
+          "PURGED_STALE_ATOMS:target=1,purged=1,failed=0",
+          "THIN_LINK_CARD_SKIPPED:f01cba29-b1cc-451a-9913-1489a7c9432c",
+          "THIN_LINK_CARD_SKIPPED:eda53eee-5cac-4656-86ff-da229dbfd068",
+          "ATOM_REJECTED(ca196c2f-f329-4d6a-af71-7bb51c3e3b9e): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "ATOM_REJECTED(59428249-03d9-4221-89bd-33c7197b93ec): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "ATOM_REJECTED(c8054e02-6123-435c-ba60-1db844fdeebd): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "REUSED_VERIFIED_ATOMS:26"
+        ]
+      }
+    },
+    {
+      "shardId": "ATOMS-V105-WEEKLY",
+      "phase": "atoms",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r27-v105-atoms",
+      "regionKeys": [],
+      "clientElapsedMs": 46351,
+      "result": {
+        "runId": "2fc1a014-5310-4bf1-9f64-d729e562e90d",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r27-v105-atoms",
+        "atomsVerified": 30,
+        "atomsRejected": 1,
+        "ensemblesVerified": 0,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 0,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 5994,
+        "durationMs": 45515,
+        "warnings": [
+          "PURGED_STALE_ATOMS:target=1,purged=1,failed=0",
+          "THIN_LINK_CARD_SKIPPED:eda53eee-5cac-4656-86ff-da229dbfd068",
+          "ATOM_REJECTED(ba6cf1e4-e7a0-4b6b-aeca-a7ebc67d10a5): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "REUSED_VERIFIED_ATOMS:29"
+        ]
+      }
+    },
+    {
+      "shardId": "ATOMS-V105-MONTHLY",
+      "phase": "atoms",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r27-v105-atoms",
+      "regionKeys": [],
+      "clientElapsedMs": 60450,
+      "result": {
+        "runId": "6110ab97-df37-48c1-8737-42f7ed780387",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r27-v105-atoms",
+        "atomsVerified": 27,
+        "atomsRejected": 3,
+        "ensemblesVerified": 0,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 0,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 13977,
+        "durationMs": 60048,
+        "warnings": [
+          "PURGED_STALE_ATOMS:target=3,purged=3,failed=0",
+          "THIN_LINK_CARD_SKIPPED:eda53eee-5cac-4656-86ff-da229dbfd068",
+          "THIN_LINK_CARD_SKIPPED:f01cba29-b1cc-451a-9913-1489a7c9432c",
+          "ATOM_REJECTED(1b0e9709-9904-41f6-8acf-cd73d90a1900): NON_CRE_OR_ZERO_METRIC_NOISE",
+          "ATOM_REJECTED(c8054e02-6123-435c-ba60-1db844fdeebd): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "ATOM_REJECTED(ba6cf1e4-e7a0-4b6b-aeca-a7ebc67d10a5): NON_CRE_OR_ZERO_METRIC_NOISE; L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "REUSED_VERIFIED_ATOMS:24"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-gbd-seongsu",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-17",
+      "cycleId": "daily/2026-12-17/r27-v1051-gbd-seongsu",
+      "regionKeys": [
+        "gbd",
+        "seongsu"
+      ],
+      "clientElapsedMs": 113702,
+      "result": {
+        "runId": "6b6957d7-62b0-4900-b841-6e8895553dcc",
+        "cadence": "daily",
+        "periodKey": "2026-12-17",
+        "cycleId": "daily/2026-12-17/r27-v1051-gbd-seongsu",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 10,
+        "ensemblesRejected": 2,
+        "ensemblesSaved": 10,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 45368,
+        "durationMs": 113109,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seongsu/buyer_negative): S0=1, S1=0, P0=0, R22=0 [headline:INV-10:negative(리스크 방어) 호 표지에 양호한 저공실 수치(<5%)만 단독 배치해 취]",
+          "ENSEMBLE_REJECTED(seongsu/owner_negative): S0=1, S1=0, P0=0, R22=0 [headline:INV-10:negative(리스크 방어) 호 표지에 양호한 저공실 수치(<5%)만 단독 배치해 취]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=10,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-seoul_all-ybd",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-17",
+      "cycleId": "daily/2026-12-17/r27-v1051-seoul_all-ybd",
+      "regionKeys": [
+        "seoul_all",
+        "ybd"
+      ],
+      "clientElapsedMs": 159710,
+      "result": {
+        "runId": "e1629b82-9fb1-41c3-8e92-b316a6e2f86a",
+        "cadence": "daily",
+        "periodKey": "2026-12-17",
+        "cycleId": "daily/2026-12-17/r27-v1051-seoul_all-ybd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 10,
+        "ensemblesRejected": 2,
+        "ensemblesSaved": 10,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 57642,
+        "durationMs": 159373,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seoul_all/owner_neutral): S0=0, S1=1, P0=0, R22=0 [briefing[1]:INV-15:브리핑 2번 줄이 브리핑 1번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_REJECTED(seoul_all/owner_negative): S0=0, S1=1, P0=0, R22=0 [briefing[1]:INV-15:브리핑 2번 줄이 브리핑 1번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=10,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-mapo-songpa",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-17",
+      "cycleId": "daily/2026-12-17/r27-v1051-mapo-songpa",
+      "regionKeys": [
+        "mapo",
+        "songpa"
+      ],
+      "clientElapsedMs": 122065,
+      "result": {
+        "runId": "9a147620-750b-42ec-ab90-fb280ddab137",
+        "cadence": "daily",
+        "periodKey": "2026-12-17",
+        "cycleId": "daily/2026-12-17/r27-v1051-mapo-songpa",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 6,
+        "ensemblesRejected": 6,
+        "ensemblesSaved": 6,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 32975,
+        "durationMs": 121751,
+        "warnings": [
+          "ENSEMBLE_REJECTED(songpa/buyer_positive): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/buyer_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/buyer_negative): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/owner_positive): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/owner_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/owner_negative): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=6,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-bundang-cbd",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-17",
+      "cycleId": "daily/2026-12-17/r27-v1051-bundang-cbd",
+      "regionKeys": [
+        "bundang",
+        "cbd"
+      ],
+      "clientElapsedMs": 160787,
+      "result": {
+        "runId": "76e7f940-59bf-47ec-9ac2-cbfe0c784dc5",
+        "cadence": "daily",
+        "periodKey": "2026-12-17",
+        "cycleId": "daily/2026-12-17/r27-v1051-bundang-cbd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 10,
+        "ensemblesRejected": 2,
+        "ensemblesSaved": 10,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 23754,
+        "durationMs": 160457,
+        "warnings": [
+          "ENSEMBLE_REJECTED(bundang/buyer_negative): S0=1, S1=1, P0=0, R22=1 [headline:INV-15:표지 제목이 24자로 상한(23자)을 초과했습니다. / headline:INV-16:표지 제목이 수치('%' 또는 '%p')로 끝나 서술·판단어가 절단된 미완성 헤드라인입 / headline:COPY_OVERFLOW:표지 제목은 12~23자여야 합니다 (현재 24자).]",
+          "ENSEMBLE_REJECTED(bundang/owner_negative): S0=1, S1=0, P0=0, R22=0 [headline:INV-10:negative(리스크 방어) 호 표지에 양호한 저공실 수치(<5%)만 단독 배치해 취]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=10,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-seoul_all-ybd",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r27-v1051-seoul_all-ybd",
+      "regionKeys": [
+        "seoul_all",
+        "ybd"
+      ],
+      "clientElapsedMs": 69342,
+      "result": {
+        "runId": "05b3b2fc-0577-4871-863a-2bef8e212951",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r27-v1051-seoul_all-ybd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 12,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 12,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 13445,
+        "durationMs": 69015,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=12,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-gbd-seongsu",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r27-v1051-gbd-seongsu",
+      "regionKeys": [
+        "gbd",
+        "seongsu"
+      ],
+      "clientElapsedMs": 123539,
+      "result": {
+        "runId": "c26d8f0d-bde9-48b6-aca1-1c097a6833a8",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r27-v1051-gbd-seongsu",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 10,
+        "ensemblesRejected": 2,
+        "ensemblesSaved": 10,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 28736,
+        "durationMs": 123198,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seongsu/buyer_negative): S0=1, S1=0, P0=0, R22=0 [headline:INV-10:negative(리스크 방어) 호 표지에 양호한 저공실 수치(<5%)만 단독 배치해 취]",
+          "ENSEMBLE_REJECTED(seongsu/owner_negative): S0=1, S1=0, P0=0, R22=0 [headline:INV-10:negative(리스크 방어) 호 표지에 양호한 저공실 수치(<5%)만 단독 배치해 취]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=10,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-bundang-cbd",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r27-v1051-bundang-cbd",
+      "regionKeys": [
+        "bundang",
+        "cbd"
+      ],
+      "clientElapsedMs": 144702,
+      "result": {
+        "runId": "78171c9b-ef06-4d4f-9397-7edae5ce5987",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r27-v1051-bundang-cbd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 10,
+        "ensemblesRejected": 2,
+        "ensemblesSaved": 10,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 28516,
+        "durationMs": 144382,
+        "warnings": [
+          "ENSEMBLE_REJECTED(cbd/buyer_negative): S0=1, S1=0, P0=0, R22=0 [headline:INV-16:신고기한 내 미신고 지연이 있는 45일 잠정 거래건수('잠정' 생략 포함)나 화살표(']",
+          "ENSEMBLE_REJECTED(cbd/owner_negative): S0=1, S1=0, P0=0, R22=0 [headline:INV-16:신고기한 내 미신고 지연이 있는 45일 잠정 거래건수('잠정' 생략 포함)나 화살표(']",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=10,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-mapo-songpa",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r27-v1051-mapo-songpa",
+      "regionKeys": [
+        "mapo",
+        "songpa"
+      ],
+      "clientElapsedMs": 164500,
+      "result": {
+        "runId": "644a825e-6328-4046-88b7-a2c1aeff7ca9",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r27-v1051-mapo-songpa",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 12,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 12,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 19681,
+        "durationMs": 164172,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=12,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-gbd-seongsu",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r27-v1051-gbd-seongsu",
+      "regionKeys": [
+        "gbd",
+        "seongsu"
+      ],
+      "clientElapsedMs": 141337,
+      "result": {
+        "runId": "4fa26529-9412-4eae-b32e-05262265b3fc",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r27-v1051-gbd-seongsu",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 9,
+        "ensemblesRejected": 3,
+        "ensemblesSaved": 9,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 46050,
+        "durationMs": 140728,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seongsu/buyer_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_REJECTED(seongsu/owner_positive): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_REJECTED(seongsu/owner_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=9,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-seoul_all-ybd",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r27-v1051-seoul_all-ybd",
+      "regionKeys": [
+        "seoul_all",
+        "ybd"
+      ],
+      "clientElapsedMs": 167377,
+      "result": {
+        "runId": "49dfb43e-457b-4cf7-949a-29bc187328b8",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r27-v1051-seoul_all-ybd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 11,
+        "ensemblesRejected": 1,
+        "ensemblesSaved": 11,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 34181,
+        "durationMs": 167060,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seoul_all/buyer_neutral): S0=0, S1=0, P0=1, R22=0 [briefing[2]:L0-NL-12:브리핑 3번 줄이 이슈 4번 1문장과 중복됩니다(Jaccard=0.82). 서로 다른 ]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=11,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-mapo-songpa",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r27-v1051-mapo-songpa",
+      "regionKeys": [
+        "mapo",
+        "songpa"
+      ],
+      "clientElapsedMs": 163710,
+      "result": {
+        "runId": "38d42fe1-22d8-42a8-891f-903e99a69351",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r27-v1051-mapo-songpa",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 11,
+        "ensemblesRejected": 1,
+        "ensemblesSaved": 11,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 48565,
+        "durationMs": 163113,
+        "warnings": [
+          "ENSEMBLE_REJECTED(mapo/buyer_neutral): S0=0, S1=0, P0=1, R22=0 [briefing[2]:L0-NL-12:브리핑 3번 줄이 이슈 2번 1문장과 중복됩니다(Jaccard=0.90). 서로 다른 ]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=11,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-bundang-cbd",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r27-v1051-bundang-cbd",
+      "regionKeys": [
+        "bundang",
+        "cbd"
+      ],
+      "clientElapsedMs": 257430,
+      "result": {
+        "runId": "86522402-14e6-4de4-986f-229f90c3b2d5",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r27-v1051-bundang-cbd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 9,
+        "ensemblesRejected": 3,
+        "ensemblesSaved": 9,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 55272,
+        "durationMs": 256831,
+        "warnings": [
+          "ENSEMBLE_REJECTED(bundang/buyer_negative): S0=1, S1=0, P0=0, R22=0 [briefing[2]:INV-07:'분당역세권 공실'에 자산유형('중대형 상가' 또는 '오피스')이 빠져 모집단이 불명확]",
+          "ENSEMBLE_REJECTED(bundang/owner_positive): S0=1, S1=0, P0=0, R22=0 [briefing[2]:INV-07:한국부동산원 R-ONE 4.10%는 판교 전역이 아닌 '판교테크노밸리' 오피스 공실률입]",
+          "ENSEMBLE_REJECTED(cbd/owner_negative): S0=1, S1=0, P0=1, R22=0 [briefing[2]:INV-15:월간 표지가 '공실' 지표인데 브리핑 3줄에 공실 설명이 0건이라 표지와 브리핑이 단절 / briefingBody:L0-NL-08:월간 표지가 '공실' 지표인데 바로 아래 브리핑 3줄에 공실 설명이 0건이라 표지와 브]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=9,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-TOPUP1-bundang",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-17",
+      "cycleId": "daily/2026-12-17/r27-v1051-topup1-bundang",
+      "regionKeys": [
+        "bundang"
+      ],
+      "clientElapsedMs": 79232,
+      "result": {
+        "runId": "c19f8e4d-ff81-42ea-aadb-adb7694b8d82",
+        "cadence": "daily",
+        "periodKey": "2026-12-17",
+        "cycleId": "daily/2026-12-17/r27-v1051-topup1-bundang",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 6,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 6,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 7650,
+        "durationMs": 78891,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=6,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-TOPUP1-seongsu",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r27-v1051-topup1-seongsu",
+      "regionKeys": [
+        "seongsu"
+      ],
+      "clientElapsedMs": 196990,
+      "result": {
+        "runId": "4763189f-6433-47a1-866d-f6117da466e1",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r27-v1051-topup1-seongsu",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 0,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 0,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 0,
+        "durationMs": 196345,
+        "warnings": [
+          "ENSEMBLE_REGION_seongsu_ERROR: AI 생성 실패: All LLM providers [openai] failed to respond. Last error: Request was aborted."
+        ]
+      }
+    }
+  ]
+}
