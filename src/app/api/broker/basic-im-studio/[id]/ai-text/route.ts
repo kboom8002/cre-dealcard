@@ -33,6 +33,12 @@ import {
   buildImCopyLexiconPromptGuard,
   sanitizeImCopyLexicon,
 } from '@/domain/building/mobile-im/im-copy-lexicon-ssot';
+import {
+  auditStudioAiCopyL0,
+  buildStudioAiL0PromptGuard,
+  enforceStudioAiCopyL0,
+  type StudioAiL0GuardContext,
+} from '@/domain/building/mobile-im/studio-ai-l0-guard';
 import { createModuleLogger } from '@/lib/logger';
 import {
   buildAiUnavailable503Response,
@@ -109,6 +115,40 @@ function pickStr(v: unknown, fallback = ''): string {
   return fallback;
 }
 
+type StudioAiL0ResponseMeta = {
+  ok: boolean;
+  p0Count: number;
+  p1Count: number;
+  autoRepaired: string[];
+};
+
+function resolveStudioGuardContext(
+  posture: string,
+  dataKey: string,
+  fieldKey: string,
+  tone: ToneOption,
+  overrides: Record<string, unknown>,
+  buildingContext: Record<string, unknown>,
+  buildingName: string,
+): StudioAiL0GuardContext {
+  const occStr = pickStr(overrides.occupancyRate);
+  const vacSigStr = pickStr(overrides.vacancySignal);
+  const isAllVacant =
+    Boolean(overrides.isAllVacant || buildingContext.isAllVacant) ||
+    /전\s*층\s*공실|공실\s*100%|공실률\s*100%|임대율\s*0%/i.test(`${vacSigStr} ${occStr}`) ||
+    /^0(?:\.0+)?%?$/.test(occStr);
+  const isBlind = Boolean(overrides.isBlind || buildingContext.isBlind);
+  return {
+    posture,
+    dataKey,
+    fieldKey,
+    tone,
+    isBlind,
+    isAllVacant,
+    rawBuildingName: buildingName,
+  };
+}
+
 function buildDeterministicRefinement(
   dataKey: string,
   fieldKey: string,
@@ -117,8 +157,10 @@ function buildDeterministicRefinement(
   overrides: Record<string, unknown>,
   buildingName: string,
   tenantPoolSource: ReadonlyArray<unknown>,
-): string {
-  const addr = pickStr(overrides.address, buildingName);
+  guardCtx: StudioAiL0GuardContext,
+): { text: string; l0Guard: StudioAiL0ResponseMeta } {
+  const displayName = guardCtx.isBlind ? '대상 자산' : buildingName;
+  const addr = pickStr(overrides.address, displayName);
   const ask = pickStr(overrides.askingPrice);
   const yieldBase = pickStr(overrides.grossYield) || pickStr(overrides.capRateBase);
   const yieldStab = pickStr(overrides.stabilizedYield) || pickStr(overrides.capRateStabilized);
@@ -127,8 +169,8 @@ function buildDeterministicRefinement(
   const landArea = pickStr(overrides.landArea);
   const grossArea = pickStr(overrides.grossArea);
 
-  const finalize = (draft: string) =>
-    sanitizeImCopyLexicon(
+  const finalize = (draft: string): { text: string; l0Guard: StudioAiL0ResponseMeta } => {
+    const cleaned = sanitizeImCopyLexicon(
       sanitizeRefinedText(
         polishImCopyWithLexiconSync(draft, {
           tenantPoolSource,
@@ -136,6 +178,17 @@ function buildDeterministicRefinement(
         }),
       ),
     );
+    const enforced = enforceStudioAiCopyL0(cleaned, guardCtx);
+    return {
+      text: enforced.text,
+      l0Guard: {
+        ok: enforced.audit.ok,
+        p0Count: enforced.audit.p0Count,
+        p1Count: enforced.audit.p1Count,
+        autoRepaired: enforced.autoRepaired,
+      },
+    };
+  };
 
   if (fieldKey === 'investmentPoint2') {
     const floors = pickStr(overrides.floors);
@@ -162,6 +215,16 @@ function buildDeterministicRefinement(
     : '';
 
   if (fieldKey === 'investmentPoint3') {
+    if (guardCtx.posture === 'owner_occupied') {
+      return finalize(
+        `${ask ? `매매 희망가 ${ask} 기준 ` : ''}자가 사옥 입주 및 공간 재구성 검토가 가능한 자산으로, 명도·인도 조건과 설비 현황은 매매 계약 특약으로 확정합니다.`,
+      );
+    }
+    if (guardCtx.isAllVacant) {
+      return finalize(
+        `전 층 공실 상태로 잔금 후 즉시 인도 및 신규 임차 구성(또는 사옥 전환)을 검토할 수 있으며, 공실 유지관리비는 증빙 고지서 확인 후 산정합니다.`,
+      );
+    }
     const vacancySignal = pickStr(overrides.vacancySignal);
     if (tone === 'conservative') {
       return finalize(
@@ -179,6 +242,16 @@ function buildDeterministicRefinement(
   }
 
   if (dataKey === 'highlights' || fieldKey === 'leadSentence' || fieldKey === 'keyInvestmentPoint') {
+    if (guardCtx.posture === 'owner_occupied') {
+      return finalize(
+        `${addr} 소재 사옥형 빌딩으로, ${zoning}${landArea ? ` · 대지 ${landArea}` : ''}${grossArea ? ` · 연면적 ${grossArea}` : ''} 규모의 단독 사옥 활용과 명도·인도 일정 협의를 검토할 수 있습니다.`,
+      );
+    }
+    if (guardCtx.isAllVacant) {
+      return finalize(
+        `${addr} 소재 전 층 공실 자산으로, ${zoning}${grossArea ? ` · 연면적 ${grossArea}` : ''} 규모 공간을 잔금 후 즉시 인도받아 사옥 또는 신규 통임대로 활용할 수 있습니다.`,
+      );
+    }
     if (tone === 'conservative') {
       return finalize(
         `${addr} 소재 근린생활·업무시설 자산으로, 공적장부 기준 ${zoning}${landArea ? ` · 대지 ${landArea}` : ''}${grossArea ? ` · 연면적 ${grossArea}` : ''} 제원을 갖추고 있습니다.${yieldBaseQual ? ` 현행 임대차 계약 기준 연 수익률은 ${yieldBaseQual}입니다.` : ''}`,
@@ -243,6 +316,16 @@ function buildDeterministicRefinement(
   }
 
   if (dataKey === 'rentroll' || fieldKey === 'turnaroundStrategy' || fieldKey === 'rentrollNotes') {
+    if (guardCtx.posture === 'owner_occupied') {
+      return finalize(
+        `층별 점유·명도 조건은 매매 계약 특약 및 현장 실사 일정에 맞춰 협의하며, 층별 전용면적·설비 사양 확인 후 최종 사옥 배치 계획을 확정합니다.`,
+      );
+    }
+    if (guardCtx.isAllVacant) {
+      return finalize(
+        `현재 전 층 공실 상태로 잔금 후 즉시 명도·전용 사용 협의를 진행할 수 있으며, 신규 임대 전환 조건은 인근 실사 시세 자료 확인 후 수립합니다.`,
+      );
+    }
     if (tone === 'conservative') {
       return finalize(
         `현행 임대차 계약 조건(보증금 ${pickStr(overrides.depositTotal, '-')}, 월임대료 ${pickStr(overrides.monthlyRentTotal, '-')})을 기준으로 작성되었으며, 만기 도래 호실의 재계약 조건에 따라 수익률이 변동될 수 있습니다.`,
@@ -259,21 +342,34 @@ function buildDeterministicRefinement(
   }
 
   if (dataKey === 'yield' || fieldKey === 'stabilizedAssumption' || fieldKey === 'yieldNotes') {
+    if (guardCtx.posture === 'owner_occupied') {
+      return finalize(
+        `${ask ? `매매 희망가 ${ask}` : '매매가'} 기준 사옥 매입 조건과 인근 업무공간 외부 임차 시세를 비교 검토하며, 금융 조건·취득세 확인 후 자가 보유 비용을 대조합니다.`,
+      );
+    }
+    if (guardCtx.isAllVacant) {
+      return finalize(
+        `전 층 공실 상태이므로 임대수입 0원 기준 보유 고정비와 사옥·통임대 활용 조건을 우선 점검하며, 기대수익률은 인근 실사 시세 검증 후 산정합니다.`,
+      );
+    }
     const totalDep = pickStr(overrides.totalDeposit);
     const annRent = pickStr(overrides.annualRent);
     const pricePerPy = pickStr(overrides.pricePerPyeong);
+    const yieldComparePhrase = yieldBaseQual
+      ? `자본환원율(Cap Rate) ${yieldBaseQual}`
+      : '실투자금 대비 수익률(운영비 차감 전)';
     if (tone === 'conservative') {
       return finalize(
-        `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? `, 총 보증금 ${totalDep}` : ''}${annRent ? `, 연 임대수입 ${annRent}` : ''} 기준 ${yieldBase ? `현행 Cap Rate ${yieldBase}` : '실투자금 대비 수익률'}${pricePerPy ? ` (평당 ${pricePerPy})` : ''}로 산정되었으며, 최근 개별공시지가 추이 및 공적장부 제원을 바탕으로 보수적 하방 안정성을 검토하였습니다.`,
+        `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? `, 총 보증금 ${totalDep}` : ''}${annRent ? `, 연 임대수입 ${annRent}` : ''} 기준 ${yieldComparePhrase}${pricePerPy ? ` (평당 ${pricePerPy})` : ''}로 산정되었으며, 최근 개별공시지가 추이 및 공적장부 제원을 바탕으로 보수적 하방 안정성을 검토하였습니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${pricePerPy ? `토지 평당가 ${pricePerPy} 수준의 가격 경쟁력과 ` : ''}${ask ? `매매가 ${ask} 대비 ` : ''}공시지가의 우상향 추이가 하방 경직성을 지지하며, 공실 해소 및 주변 시세 수준 재계약 시 ${yieldBase ? `현행 ${yieldBase}에서 ` : ''}${yieldStab ? `안정화 수익률 ${yieldStab}` : '목표 수익률'}까지 수익률 개선 여력이 기대됩니다.`,
+        `${pricePerPy ? `토지 평당가 ${pricePerPy} 수준의 가격 경쟁력과 ` : ''}${ask ? `매매가 ${ask} 대비 ` : ''}공시지가의 우상향 추이가 하방 경직성을 지지하며, 공실 해소 및 주변 시세 수준 재계약 시 ${yieldBaseQual ? `현행 ${yieldBaseQual}에서 ` : ''}${yieldStab ? `안정화 수익률 ${yieldStab}(운영비 차감 전)` : '목표 수익률'}까지 수익률 개선 여력이 기대됩니다.`,
       );
     }
     return finalize(
-      `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? ` (보증금 ${totalDep} 차감 실투자금 기준)` : ''}${annRent ? ` · 연 임대수입 ${annRent}` : ''} 대비 ${yieldBase ? `현행 수익률 ${yieldBase}` : '안정적 현금흐름'}${yieldStab ? ` 및 안정화 기대수익률 ${yieldStab}` : ''}를 확보할 수 있으며, 공시지가 추세를 감안할 때 임대수익과 중장기 지가 보존을 동시에 기대할 수 있습니다.`,
+      `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? ` (보증금 ${totalDep} 차감 실투자금 기준)` : ''}${annRent ? ` · 연 임대수입 ${annRent}` : ''} 대비 ${yieldBaseQual ? `현행 수익률 ${yieldBaseQual}` : '안정적 현금흐름'}${yieldStab ? ` 및 안정화 기대수익률 ${yieldStab}` : ''}를 확보할 수 있으며, 공시지가 추세를 감안할 때 임대수익과 중장기 지가 보존을 동시에 기대할 수 있습니다.`,
     );
   }
 
@@ -281,37 +377,37 @@ function buildDeterministicRefinement(
     const targetPy = pickStr(overrides.targetLandPricePerPy) || pickStr(overrides.pricePerPyeong);
     if (tone === 'conservative') {
       return finalize(
-        `국토교통부 실거래가 공개시스템 및 ${addr} 인근 ${zoning} 내 유사 거래사례를 기준으로 작성되었으며,${targetPy ? ` 본건 토지 평당가(${targetPy})와` : ''} 개별 필지의 도로 접면·용적률 조건 차이를 감안한 비교 검토가 필요합니다.`,
+        `${addr} 인근 ${zoning} 내 확인 가능한 비교 사례를 기준으로 작성되었으며,${targetPy ? ` 본건 토지 평당가(${targetPy})와` : ''} 개별 필지의 도로 접면·용적률·연식 조건 차이를 감안한 실사 대조가 필요합니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${addr} 핵심 권역 내 동일 ${zoning} 실거래 사례 대비${targetPy ? ` 본건 토지 평당가(${targetPy})는` : ''} 합리적인 가격 메리트를 보유하고 있어, 매입 시 하방 안전마진 확보 및 향후 매각(Exit) 시 자본차익 여력이 기대됩니다.`,
+        `${addr} 핵심 권역 내 동일 ${zoning} 인근 비교 사례(실사 대조 필요) 대비${targetPy ? ` 본건 토지 평당가(${targetPy})는` : ''} 합리적인 가격 메리트를 보유하고 있어, 매입 시 하방 안전마진 확보 여력이 기대됩니다.`,
       );
     }
     return finalize(
-      `${addr} 일대 ${zoning} 내 최근 매매 실거래 및 시장 호가 사례를 종합할 때,${targetPy ? ` 본건 토지 평당가(${targetPy})는` : ' 본건 매매 조건은'} 입지 및 건물 제원 대비 합리적인 가격 경쟁력을 갖춘 것으로 판단됩니다.`,
+      `${addr} 일대 ${zoning} 내 최근 매매 비교 사례 및 시장 호가(미검증)를 종합할 때,${targetPy ? ` 본건 토지 평당가(${targetPy})는` : ' 본건 매매 조건은'} 입지 및 건물 제원 대비 균형 잡힌 가격 경쟁력을 갖춘 것으로 판단됩니다.`,
     );
   }
 
   if (dataKey === 'closing' || fieldKey === 'closingLine') {
     if (tone === 'conservative') {
       return finalize(
-        `${buildingName} 관련 상세 공부 서류 열람 및 현장 실사 일정 조율은 아래 담당 중개법인에 문의해 주시기 바랍니다.`,
+        `${displayName} 관련 상세 공부 서류 열람 및 현장 실사 일정 조율은 아래 담당 중개법인에 문의해 주시기 바랍니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `검증된 입지와 운영 수익성 개선 잠재력을 갖춘 ${buildingName}의 우선 매수 검토 및 투자의향서(LOI) 제출 관련 사항은 전담 자문팀으로 문의해 주시기 바랍니다.`,
+        `입지와 운영 개선 여력을 갖춘 ${displayName}의 매수 검토 및 투자의향서(LOI) 제출 관련 사항은 전담 자문팀으로 문의해 주시기 바랍니다.`,
       );
     }
     return finalize(
-      `${buildingName} 매입 검토, 상세 임대차 내역 확인 및 현장 실사 예약은 아래 담당 중개법인에 문의해 주시면 신속히 안내해 드리겠습니다.`,
+      `${displayName} 매입 검토, 상세 공부 내역 확인 및 현장 실사 예약은 아래 담당 중개법인에 문의해 주시면 신속히 안내해 드리겠습니다.`,
     );
   }
 
   if (!currentText.trim()) {
-    return finalize(`${buildingName} (${addr}) 핵심 투자 검토 사항 — 공적장부 및 현장 실사 기반 요약`);
+    return finalize(`${displayName} (${addr}) 핵심 투자 검토 사항 — 공적장부 및 현장 실사 기반 요약`);
   }
   if (tone === 'conservative') {
     return finalize(`${currentText.trim()} (공적장부 및 현행 계약 기준 확인)`);
@@ -331,7 +427,8 @@ async function tryRefineWithSotaLlm(params: {
   buildingContext: Record<string, unknown>;
   buildingName: string;
   tenantPoolSource: ReadonlyArray<unknown>;
-}): Promise<string | null> {
+  guardCtx: StudioAiL0GuardContext;
+}): Promise<{ text: string; l0Guard: StudioAiL0ResponseMeta } | null> {
   const {
     dataKey,
     fieldKey,
@@ -341,6 +438,7 @@ async function tryRefineWithSotaLlm(params: {
     buildingContext,
     buildingName,
     tenantPoolSource,
+    guardCtx,
   } = params;
 
   const canonicalPosture = mapWorkspacePostureToCanonical(
@@ -408,6 +506,7 @@ async function tryRefineWithSotaLlm(params: {
     `2. [암산·날조 금지]: 제공된 [본건 SSOT 제원]과 [중개인 현재 초안]에 없는 숫자(수익률 %, 금액, 평수, 거리, 연도)나 유명 프랜차이즈 상호(스타벅스, 올리브영 등)는 절대 창작하지 마세요.`,
     `3. [표준 CRE 금융 어휘 & 암묵적 페르소나]: '60대 자산가', '은퇴 부부', '법인 대표 맞춤' 등 노골적 독자 지칭을 금지하고, '세입자'→'임차인', '올수리'→'전면 리모델링', '수익 극대화/확실한 수익'→'수익성 제고/예상 현금흐름' 등 표준 CRE 용어를 사용하세요.`,
     buildImCopyLexiconPromptGuard(),
+    buildStudioAiL0PromptGuard(guardCtx),
     `4. ${formatInstruction}`,
     refBlock.postureOverlay ? `\n[포스처 지침]\n${refBlock.postureOverlay}` : '',
     refBlock.fewShotBlock
@@ -455,7 +554,7 @@ async function tryRefineWithSotaLlm(params: {
       { allowMock: false },
     );
 
-    if ((llmResult as { isMock?: boolean }).isMock) return null;
+    if (!llmResult || (llmResult as { isMock?: boolean }).isMock) return null;
     const rawContent = typeof llmResult.content === 'string' ? llmResult.content.trim() : '';
     if (!rawContent) {
       repairFeedback = '[자가 교정 지시] 직전 응답이 비어 있었습니다. { "refinedText": "..." } JSON을 반환하세요.';
@@ -482,8 +581,12 @@ async function tryRefineWithSotaLlm(params: {
       maxChars: isBulletCallout ? 240 : 220,
     });
     const lexAudit = auditImCopyLexicon(candidate);
+    const hasBlockingLex =
+      lexAudit.hits.some((h) => h.category !== 'jargon') ||
+      !auditImCopyLexicon(sanitizeImCopyLexicon(candidate)).ok;
+    const l0Audit = auditStudioAiCopyL0(candidate, guardCtx);
 
-    if ((val.ok && lexAudit.ok) || attempt === 2) {
+    if ((val.ok && !hasBlockingLex && l0Audit.p0Count === 0) || attempt === 2) {
       const polished = sanitizeImCopyLexicon(
         sanitizeRefinedText(
           await polishImCopyWithLexicon(candidate, {
@@ -493,15 +596,30 @@ async function tryRefineWithSotaLlm(params: {
         ),
       );
       if (!polished) return null;
-      // 2차 시도 후에도 미근거 숫자가 남아 있으면(평→㎡ 자동 변환 제외) 안전하게 결정론적 폴백으로 이관
-      const strippedSqmPolished = polished.replace(/\(약\s*[\d,.]+\s*㎡\)/g, '');
+      const enforced = enforceStudioAiCopyL0(polished, guardCtx);
+      // 2차 시도 후에도 미근거 숫자 또는 L0 P0 위반이 남아 있으면 안전하게 결정론적 폴백으로 이관
+      const strippedSqmPolished = enforced.text.replace(/\(약\s*[\d,.]+\s*㎡\)/g, '');
       if (findNumbersNotInContext(strippedSqmPolished, numberAllowlistContext).length > 0) {
         return null;
       }
-      return polished;
+      if (enforced.audit.p0Count > 0) {
+        log.warn('[studio/ai-text] L0 P0 위반 잔존 — 결정론적 가드 폴백 전환', {
+          violations: enforced.audit.violations.filter((v) => v.severity === 'P0').map((v) => v.code),
+        });
+        return null;
+      }
+      return {
+        text: enforced.text,
+        l0Guard: {
+          ok: enforced.audit.ok,
+          p0Count: enforced.audit.p0Count,
+          p1Count: enforced.audit.p1Count,
+          autoRepaired: enforced.autoRepaired,
+        },
+      };
     }
 
-    repairFeedback = buildImRepairFeedback({
+    const baseFeedback = buildImRepairFeedback({
       ungroundedNumbers: val.ungroundedNumbers,
       fabricatedBrands: val.fabricatedBrands,
       forbiddenHits: [
@@ -510,6 +628,8 @@ async function tryRefineWithSotaLlm(params: {
       ],
       lengthNote: val.exceedsLength ? '공백 포함 180자 이내로 간결하게 압축하세요.' : undefined,
     });
+    const l0Hints = l0Audit.violations.map((v) => `[${v.code}] ${v.repairHint}`).join('\n');
+    repairFeedback = [baseFeedback, l0Hints].filter(Boolean).join('\n');
   }
 
   return null;
@@ -594,7 +714,22 @@ export async function POST(
       { tenant_name: JSON.stringify(buildingContext) },
     ];
 
-    const deterministicText = buildDeterministicRefinement(
+    const canonicalPosture = mapWorkspacePostureToCanonical(
+      pickStr(overrides.posture) ||
+        pickStr(buildingContext.posture) ||
+        pickStr(buildingContext.investmentPosture),
+    );
+    const guardCtx = resolveStudioGuardContext(
+      canonicalPosture,
+      dataKey,
+      fieldKey,
+      tone,
+      overrides,
+      buildingContext,
+      buildingName,
+    );
+
+    const deterministicResult = buildDeterministicRefinement(
       dataKey,
       fieldKey,
       currentText,
@@ -602,6 +737,7 @@ export async function POST(
       overrides,
       buildingName,
       tenantPoolSource,
+      guardCtx,
     );
 
     if (!isTestBypass && !isDeterministicLLMMode()) {
@@ -622,14 +758,16 @@ export async function POST(
           buildingContext,
           buildingName,
           tenantPoolSource,
+          guardCtx,
         });
         if (llmRefined) {
           return NextResponse.json({
             ok: true,
-            refinedText: llmRefined,
+            refinedText: llmRefined.text,
             tone,
             fieldKey,
             source: 'llm',
+            l0Guard: llmRefined.l0Guard,
           });
         }
       } catch (llmErr: unknown) {
@@ -643,10 +781,11 @@ export async function POST(
 
     return NextResponse.json({
       ok: true,
-      refinedText: deterministicText,
+      refinedText: deterministicResult.text,
       tone,
       fieldKey,
       source: 'deterministic_fallback',
+      l0Guard: deterministicResult.l0Guard,
     });
   } catch (err: unknown) {
     if (isLLMMockNotAllowedError(err)) {

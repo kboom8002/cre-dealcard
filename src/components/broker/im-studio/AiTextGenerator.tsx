@@ -17,6 +17,13 @@ const TONE_OPTIONS = [
   { id: 'aggressive' as const, label: '적극 · 밸류애드 강조', badge: '가치개선 강조' },
 ];
 
+interface L0GuardMeta {
+  ok: boolean;
+  p0Count: number;
+  p1Count: number;
+  autoRepaired: string[];
+}
+
 export function AiTextGenerator({
   projectId,
   slideId,
@@ -29,6 +36,7 @@ export function AiTextGenerator({
   const [loading, setLoading] = useState(false);
   const [selectedTone, setSelectedTone] = useState<'conservative' | 'balanced' | 'aggressive'>('balanced');
   const [suggestion, setSuggestion] = useState<string | null>(null);
+  const [l0Guard, setL0Guard] = useState<L0GuardMeta | null>(null);
 
   const handleGenerate = async (tone: 'conservative' | 'balanced' | 'aggressive') => {
     setSelectedTone(tone);
@@ -48,6 +56,7 @@ export function AiTextGenerator({
       const data = await res.json();
       if (data?.ok && data.refinedText) {
         setSuggestion(data.refinedText);
+        setL0Guard(data.l0Guard ?? null);
       }
     } catch {
       // Fallback
@@ -75,14 +84,24 @@ export function AiTextGenerator({
   return (
     <div className="mt-1.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#BFDBFE] space-y-2.5 text-[#0F172A]">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-extrabold text-[#1E3A8A]">
-          ✨ 실데이터 기반 AI 문구 다듬기
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-extrabold text-[#1E3A8A]">
+            ✨ 실데이터 기반 AI 문구 다듬기
+          </span>
+          {l0Guard && l0Guard.p0Count === 0 && (
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]">
+              {l0Guard.autoRepaired.length > 0
+                ? `L0 자동 보정 ${l0Guard.autoRepaired.length}건`
+                : 'L0 품질 가드 통과'}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={() => {
             setIsOpen(false);
             setSuggestion(null);
+            setL0Guard(null);
           }}
           className="min-h-[44px] px-2.5 text-sm font-bold text-[#64748B] hover:text-[#0F172A] cursor-pointer"
         >

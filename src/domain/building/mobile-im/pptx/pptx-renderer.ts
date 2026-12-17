@@ -2395,16 +2395,30 @@ export class MobileImPptxRenderer {
     }
   }
 
+  async renderPreparedDeck(prepared: PreparedSlideDeck): Promise<MobileImPptxOutput> {
+    const releaseSlot = await acquirePptxRenderSlot();
+    try {
+      resetFallbackTracker();
+      return await this._renderFromPrepared(prepared);
+    } finally {
+      releaseSlot();
+    }
+  }
+
   async _renderInternal(input: MobileImPptxInput): Promise<MobileImPptxOutput> {
+    resetFallbackTracker();
+    const prepared = await this.prepareDeck(input);
+    return this._renderFromPrepared(prepared);
+  }
+
+  private async _renderFromPrepared(prepared: PreparedSlideDeck): Promise<MobileImPptxOutput> {
     if (process.env.DEPRECATE_LEGACY_WRITES === 'true') {
       throw new Error(
         'LEGACY_PPTX_RENDERER_DEPRECATED: 구형 MobileImPptxRenderer.render()는 폐기되었습니다. ' +
         'PPTX Studio API(/api/broker/pptx-studio/projects)를 통해 독립 프로젝트를 생성하십시오.'
       );
     }
-    resetFallbackTracker();
 
-    const prepared = await this.prepareDeck(input);
     const {
       sequence,
       dataMap,
@@ -2413,10 +2427,10 @@ export class MobileImPptxRenderer {
       isBasicPreset,
       watermarkText,
       blockedWarning,
-      warnings,
       dealRibbonText,
     } = prepared;
-    input = prepared.input;
+    const warnings = [...prepared.warnings];
+    const input = prepared.input;
 
     const pres = new PptxGenJS();
     pres.layout = 'LAYOUT_WIDE';

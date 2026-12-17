@@ -48,6 +48,7 @@ export interface ImV2GeneratedCaseRecord {
   pptxSizeBytes: number;
   pptxSlideCount: number;
   htmlSlideCount: number;
+  htmlSha256?: string;
   slideDataKeys?: string[];
   embeddedFontFamilies: string[];
   pptxSlideTexts: string[];
@@ -176,6 +177,7 @@ function buildDeterministicThreeToneSamples(seed: ImV2HoldoutCaseSpec): Record<'
 }
 
 async function renderOneVariant(
+  renderer: MobileImPptxRenderer,
   seed: ImV2HoldoutCaseSpec,
   variantKey: string,
   edition: EditorialEditionId,
@@ -193,10 +195,8 @@ async function renderOneVariant(
     layoutProfile,
   });
 
-  const renderer = new MobileImPptxRenderer();
-  const pptxOut = await renderer.render(input);
-
   const deck = await renderer.prepareDeck(input);
+  const pptxOut = await renderer.renderPreparedDeck(deck);
   await resolveDeckVisualAssetsForPdf(deck);
   const html = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
   const slideDataKeys = deck.sequence.map((s) => s.dataKey);
@@ -207,6 +207,7 @@ async function renderOneVariant(
   fs.writeFileSync(htmlPath, html, 'utf8');
 
   const pptxSha256 = crypto.createHash('sha256').update(pptxOut.buffer).digest('hex');
+  const htmlSha256 = crypto.createHash('sha256').update(html, 'utf8').digest('hex');
   const pptxSlideTexts = extractSlideTexts(pptxOut.buffer);
   const htmlInfo = extractHtmlSlidesInfo(html);
   const embeddedFontFamilies = extractEmbeddedPptxFontFamilies(pptxOut.buffer);
@@ -253,6 +254,7 @@ async function renderOneVariant(
     pptxPath: path.relative(process.cwd(), pptxPath).replace(/\\/g, '/'),
     htmlPath: path.relative(process.cwd(), htmlPath).replace(/\\/g, '/'),
     pptxSha256,
+    htmlSha256,
     pptxSizeBytes: pptxOut.fileSizeBytes,
     pptxSlideCount: pptxOut.slideCount,
     htmlSlideCount: htmlInfo.slideTexts.length,
@@ -283,8 +285,10 @@ async function main(): Promise<void> {
     fs.mkdirSync(d, { recursive: true });
   }
 
+  const startedAt = Date.now();
   await installOfflineGuard();
   const photos = await createSyntheticArchPhotos();
+  const renderer = new MobileImPptxRenderer();
 
   const cases: ImV2GeneratedCaseRecord[] = [];
   const editionVariants: ImV2GeneratedCaseRecord[] = [];
@@ -292,6 +296,7 @@ async function main(): Promise<void> {
   for (const seed of IM_V2_COLD_HOLDOUT_SEEDS) {
     console.log(`[IM-${isV25 ? 'V25' : 'V2'} Generate] ${seed.caseId} (${seed.posture} / ${seed.editorialEdition})...`);
     const rec = await renderOneVariant(
+      renderer,
       seed,
       seed.caseId,
       seed.editorialEdition,
@@ -309,7 +314,7 @@ async function main(): Promise<void> {
     if (seed.showcaseAllSixEditions) {
       for (const ed of ALL_EDITORIAL_EDITIONS) {
         const vKey = `${seed.caseId}__${ed}`;
-        const vRec = await renderOneVariant(seed, vKey, ed, editionsPptxDir, editionsHtmlDir, photos, false, layoutProfile);
+        const vRec = await renderOneVariant(renderer, seed, vKey, ed, editionsPptxDir, editionsHtmlDir, photos, false, layoutProfile);
         editionVariants.push(vRec);
       }
       console.log(`  -> 6 Editorial Edition variants rendered for ${seed.caseId}`);
@@ -327,7 +332,8 @@ async function main(): Promise<void> {
 
   const outJson = path.join(baseDir, 'im-v2-dataset.json');
   fs.writeFileSync(outJson, JSON.stringify(dataset, null, 2), 'utf8');
-  console.log(`\n✅ Saved ${outJson} (${cases.length} cases + ${editionVariants.length} edition variants)`);
+  const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+  console.log(`\n✅ Saved ${outJson} (${cases.length} cases + ${editionVariants.length} edition variants, elapsed=${elapsedSec}s)`);
 }
 
 main().catch((err) => {

@@ -29,11 +29,11 @@ if ($BatchJson -ne "" -and (Test-Path $BatchJson)) {
 
 $wasAlreadyRunning = [bool](Get-Process POWERPNT -ErrorAction SilentlyContinue)
 $ppt = $null
+$pdfJobs = @()
 try {
   $ppt = New-Object -ComObject PowerPoint.Application
   $ppt.DisplayAlerts = 1
 
-  $results = @()
   foreach ($job in $jobs) {
     if (-not (Test-Path $job.pptxPath)) {
       throw "Missing PPTX file: $($job.pptxPath)"
@@ -61,36 +61,13 @@ try {
       throw "PowerPoint COM SaveAs PDF failed for $($job.pptxPath)"
     }
 
-    $pyTmp = Join-Path $job.outDir "_pdf_to_png.py"
-    @'
-import fitz, os, sys
-doc = fitz.open(sys.argv[1])
-out_dir = sys.argv[2]
-target_w = int(sys.argv[3])
-for i, page in enumerate(doc):
-    rect = page.rect
-    zoom = target_w / max(rect.width, 1.0)
-    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
-    pix.save(os.path.join(out_dir, f"pptx-s{i+1:02d}.png"))
-print(len(doc))
-'@ | Set-Content -Path $pyTmp -Encoding UTF8
-    $pyOut = & python $pyTmp $pdfTmp $job.outDir $Width
-    Remove-Item -Force $pyTmp -ErrorAction SilentlyContinue
-    $renderedCount = ($pyOut | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0) {
-      throw "PyMuPDF PNG render failed for $pdfTmp"
-    }
-    Remove-Item -Force $pdfTmp -ErrorAction SilentlyContinue
-
-    $results += [PSCustomObject]@{
+    $pdfJobs += [PSCustomObject]@{
       pptxPath   = $job.pptxPath
       outDir     = $job.outDir
+      pdfPath    = $pdfTmp
       slideCount = $slideCount
-      pngCount   = [int]$renderedCount
     }
   }
-
-  $results | ConvertTo-Json -Depth 4
 } finally {
   if ($null -ne $ppt) {
     $openCount = 0
@@ -102,4 +79,62 @@ print(len(doc))
   }
   [GC]::Collect()
   [GC]::WaitForPendingFinalizers()
+}
+
+# Single Python process + ThreadPoolExecutor rasterization across all PDFs in the batch
+$batchDir = if ($pdfJobs.Count -gt 0) { Split-Path -Parent $pdfJobs[0].outDir } else { $env:TEMP }
+$pdfManifestTmp = Join-Path $batchDir "_com_pdf_raster_jobs.json"
+$pyTmp = Join-Path $batchDir "_pdf_to_png_batch.py"
+
+try {
+  $pdfJobsJson = ConvertTo-Json -InputObject @($pdfJobs) -Depth 4
+  [System.IO.File]::WriteAllText($pdfManifestTmp, $pdfJobsJson, [System.Text.UTF8Encoding]::new($false))
+  @'
+import concurrent.futures, fitz, json, os, sys
+
+jobs_path = sys.argv[1]
+target_w = int(sys.argv[2])
+with open(jobs_path, "r", encoding="utf-8") as f:
+    jobs = json.load(f)
+
+def render_job(job):
+    pdf_path = job["pdfPath"]
+    out_dir = job["outDir"]
+    doc = fitz.open(pdf_path)
+    png_count = len(doc)
+    for i, page in enumerate(doc):
+        rect = page.rect
+        zoom = target_w / max(rect.width, 1.0)
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+        pix.save(os.path.join(out_dir, f"pptx-s{i+1:02d}.png"))
+    doc.close()
+    try:
+        os.remove(pdf_path)
+    except OSError:
+        pass
+    return {
+        "pptxPath": job["pptxPath"],
+        "outDir": out_dir,
+        "slideCount": int(job["slideCount"]),
+        "pngCount": int(png_count),
+    }
+
+max_workers = min(4, max(1, len(jobs)))
+with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+    results = list(pool.map(render_job, jobs))
+
+print(json.dumps(results, ensure_ascii=False))
+'@ | Set-Content -Path $pyTmp -Encoding UTF8
+
+  $pyOut = & python $pyTmp $pdfManifestTmp $Width
+  if ($LASTEXITCODE -ne 0) {
+    throw "PyMuPDF batch PNG render failed for $pdfManifestTmp"
+  }
+  ($pyOut | Out-String).Trim()
+} finally {
+  Remove-Item -Force $pyTmp -ErrorAction SilentlyContinue
+  Remove-Item -Force $pdfManifestTmp -ErrorAction SilentlyContinue
+  foreach ($pj in $pdfJobs) {
+    if (Test-Path $pj.pdfPath) { Remove-Item -Force $pj.pdfPath -ErrorAction SilentlyContinue }
+  }
 }
