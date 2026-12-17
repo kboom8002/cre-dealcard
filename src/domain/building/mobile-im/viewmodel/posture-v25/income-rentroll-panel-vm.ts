@@ -198,14 +198,15 @@ export function buildIncomeRentrollPanelVm(params: {
     concentrationHeadline = isBlind ? '단독 임차인 100.0%' : `단독 임차 (${truncateSingleLineLabel(sortedByRent[0].tenantLabel, 14)}) 100%`;
     concentrationDetail = '단일 임차인 전액 부담 구조 · 재계약·명도 조건 집중 점검';
   } else if (sortedByRent.length >= 3) {
+    const top2SecondPct = Math.round((sortedByRent[1].monthlyRentManwon / totalRent) * 1000) / 10;
     const top2Rent = sortedByRent[0].monthlyRentManwon + sortedByRent[1].monthlyRentManwon;
     const top2Pct = Math.round((top2Rent / totalRent) * 1000) / 10;
     concentrationHeadline = isBlind
       ? `상위 2개 임차 비중 ${top2Pct.toFixed(1)}%`
-      : `상위 1·2위 비중 ${top1Pct.toFixed(1)}% / 합산 ${top2Pct.toFixed(1)}%`;
+      : `최대 임차인 ${top1Pct.toFixed(1)}% · 상위 2개사 합계 ${top2Pct.toFixed(1)}%`;
     concentrationDetail = isBlind
       ? `유효 계약 ${uniqueContracts.length}건 기준 (최상위 1건 ${top1Pct.toFixed(1)}%)`
-      : `${truncateSingleLineLabel(sortedByRent[0].tenantLabel, 12)} (${top1Pct.toFixed(1)}%) · ${truncateSingleLineLabel(sortedByRent[1].tenantLabel, 12)}`;
+      : `1위 ${truncateSingleLineLabel(sortedByRent[0].tenantLabel, 11)}(${top1Pct.toFixed(1)}%) · 2위 ${truncateSingleLineLabel(sortedByRent[1].tenantLabel, 11)}(${top2SecondPct.toFixed(1)}%)`;
   } else {
     concentrationHeadline = isBlind
       ? `상위 1개 임차 비중 ${top1Pct.toFixed(1)}%`

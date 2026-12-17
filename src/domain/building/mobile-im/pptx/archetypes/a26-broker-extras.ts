@@ -454,13 +454,23 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
 
   let cy = vm.singleCompBadge ? 2.10 : 1.92;
   const sections = [
-    { heading: vm.actualSalesHeading || '인근 거래 사례 (중개인 제공 · 미검증)', list: vm.actualSales, empty: '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)' },
-    { heading: '인근 매각 호가 (제시 기준 · 미거래)', list: vm.askingListings, empty: '인근 유사 매물 호가 사례 미입력' },
+    {
+      kind: 'actual' as const,
+      heading: vm.actualSalesHeading || '인근 거래 사례 (중개인 제공 · 미검증)',
+      list: vm.actualSales,
+      empty: '인근 확인된 실거래 사례 없음 (국토부 실거래가 별도 확인)',
+    },
+    {
+      kind: 'asking' as const,
+      heading: vm.askingListingsHeading || '인근 매각 호가 (제시 기준 · 미거래 · 평균 산정 제외)',
+      list: vm.askingListings,
+      empty: '인근 유사 매물 호가 사례 미입력',
+    },
   ];
   sections.forEach((sec) => {
     slide.addText(sec.heading, {
       x: M + 0.16, y: cy, w: halfW - 0.32, h: 0.22,
-      fontFace: KR, fontSize: 8.8, bold: true, color: C.mute, margin: 0,
+      fontFace: KR, fontSize: 8.8, bold: true, color: sec.kind === 'asking' ? (isDark ? 'FBBF24' : (C.brassD || C.brass)) : C.mute, margin: 0,
     });
     cy += 0.24;
     if (sec.list.length === 0) {
@@ -483,7 +493,7 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
           x: M + 0.22, y: cy + 0.03, w: halfW * 0.55, h: 0.20,
           fontFace: KR, fontSize: 8.6, bold: true, color: C.ink, margin: 0, shrinkText: true,
         });
-        const metaLine = [item.dateText, item.builtYearText, item.landAreaText].filter(Boolean).join(' · ');
+        const metaLine = [item.dateText, item.farAndYearText || item.builtYearText, item.landAreaText].filter(Boolean).join(' · ');
         slide.addText(metaLine, {
           x: M + 0.22, y: cy + 0.22, w: halfW * 0.62, h: 0.18,
           fontFace: KR, fontSize: 7.8, color: C.mute, margin: 0, shrinkText: true,
@@ -494,7 +504,19 @@ function renderValueAdd(slide: Slide, data: Record<string, any>): void {
         });
         cy += 0.49;
       });
-      cy += 0.08;
+      if (sec.kind === 'actual' && vm.actualSalesAvgLabel) {
+        slide.addShape('rect', {
+          x: M + 0.16, y: cy, w: halfW - 0.32, h: 0.24,
+          fill: { color: softBg }, line: { color: C.line, width: 0.5 },
+        });
+        slide.addText(vm.actualSalesAvgLabel, {
+          x: M + 0.22, y: cy + 0.02, w: halfW - 0.44, h: 0.20,
+          fontFace: KR, fontSize: 8.2, bold: true, color: isDark ? 'FBBF24' : (C.brassD || C.brass), margin: 0, valign: 'middle', shrinkText: true,
+        });
+        cy += 0.30;
+      } else {
+        cy += 0.08;
+      }
     }
   });
 

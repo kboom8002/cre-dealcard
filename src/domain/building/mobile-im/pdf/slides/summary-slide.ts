@@ -214,7 +214,7 @@ export function renderSummarySlide(
     const pullQuote = lead || keyPoints[0] || '핵심 상업·업무 권역 소재 우량 자산';
     const numerals = ['I.', 'II.', 'III.'];
     const railHtml = `<div class="em-rail">
-      <div class="em-note-kicker">EDITORIAL NOTE</div>
+      <div class="em-note-kicker">투자 요약 메모</div>
       <div class="em-pullquote">${esc(pullQuote)}</div>
       <div class="em-rail-rule"></div>
       <div class="em-roman-list">

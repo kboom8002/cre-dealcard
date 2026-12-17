@@ -17,13 +17,17 @@ export function pyeongToSqm(pyeong: number): number {
 }
 
 export function formatPyeong(sqm: number, fractionDigits: number = 1): string {
-  const val = sqm * PYEONG_RATIO;
+  if (!Number.isFinite(sqm)) return (0).toFixed(fractionDigits);
+  const factor = 10 ** fractionDigits;
+  // Use exact decimal ratio 0.3025 = 121/400 so IEEE-754 float error (e.g. 980*0.3025 = 296.4499999...) rounds half-up consistently
+  const exactScaled = (sqm * 121 * factor) / 400;
+  const val = Math.round(exactScaled + Math.sign(exactScaled) * 1e-9) / factor;
   if (!Number.isFinite(val) || Math.abs(val) < 1000 || Math.abs(val) >= 1e15) {
     return val.toFixed(fractionDigits);
   }
   const fixedStr = val.toFixed(fractionDigits);
-  const [intPart, decPart] = fixedStr.split(".");
-  const formattedInt = Number(intPart).toLocaleString("ko-KR");
+  const [intPart, decPart] = fixedStr.split('.');
+  const formattedInt = Number(intPart).toLocaleString('ko-KR');
   return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
 }
 

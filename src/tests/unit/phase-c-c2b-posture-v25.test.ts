@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import PptxGenJS from 'pptxgenjs';
 import JSZip from 'jszip';
 import { parseV25PostureMemoFlags } from '@/domain/building/mobile-im/pptx/binder/broker-memo-facts';
+import { buildHqCostCompareVm } from '@/domain/building/mobile-im/viewmodel/posture-v25/hq-cost-compare-vm';
 import { buildDevLandParcelVm } from '@/domain/building/mobile-im/viewmodel/posture-v25/dev-land-parcel-vm';
 import { buildTradingValueAddVm } from '@/domain/building/mobile-im/viewmodel/posture-v25/trading-valueadd-vm';
 import { buildHotelOpsVm } from '@/domain/building/mobile-im/viewmodel/posture-v25/hotel-ops-vm';
@@ -327,4 +328,77 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
       else process.env.OFFLINE_RENDER = prevOffline;
     }
   }, 120_000);
+
+  it('C2b-5 R13 posture refinements: HQ 1,000sqm break-even, Dev Art.84 dominant zone & road width, Hotel 실적, Trading 3-comp avg', () => {
+    const cmp = buildHqCostCompareVm({
+      askingPriceKrw: 16_000_000_000,
+      usableAreaSqm: 1240,
+      officeOnlyAreaSqm: 1000,
+      areaScopeNote: '지상 업무공간 기준 · 지하 주차·기계실 제외',
+      benchmarkRentPerPyManwon: 12,
+      benchmarkSource: '인근 시세 참고',
+      benchmarkAsOf: '2026.12',
+    });
+    expect(cmp).not.toBeNull();
+    expect(cmp?.leaseCard.annualRentLabel).toBe('연 5.40억 원');
+    expect(cmp?.leaseCard.basisLine).toContain('연 4.36억 원');
+    expect(cmp?.ownershipCard.askingPriceLabel).toBe('매매가 160억 원');
+    expect(JSON.stringify(cmp)).toContain('1,000㎡');
+    expect(JSON.stringify(cmp)).toContain('3.38%');
+
+    const devVm = buildDevLandParcelVm({
+      landAreaSqm: 640,
+      askingPriceKrw: 21_500_000_000,
+      address: '신도시 청람동 10-1',
+      zoningDistrict: '제3종일반주거지역',
+      zoningShares: [
+        { zone: '제3종일반주거지역', areaSqm: 384, sharePct: 60 },
+        { zone: '제2종일반주거지역(7층)', areaSqm: 256, sharePct: 40 },
+      ],
+      parcels: [
+        { jibun: '10-1', jimok: '대', areaSqm: 240, zoning: '제3종일반주거지역' },
+        { jibun: '10-2', jimok: '대', areaSqm: 240, zoning: '제3종일반주거지역/제2종' },
+        { jibun: '10-3', jimok: '대', areaSqm: 160, zoning: '제2종일반주거지역(7층)' },
+      ],
+      bulkSaleConfirmed: true,
+      roadWidthMeters: 25,
+      roadConditionText: '25m 대로변 및 6m 이면도로 코너',
+    });
+    expect(devVm.kpis[1].sub).toContain('최소 용도지역 부분');
+    expect(devVm.article84Summary).toContain('제3종일반주거지역');
+    expect(devVm.parcelTotalRow?.countLabel).toBe('합계 (3필지)');
+    expect(devVm.checklistRows.find((r) => r.label.includes('접면도로'))?.value).toContain('25m 대로변');
+
+    const hotelVm = buildHotelOpsVm({
+      askingPriceKrw: 14_800_000_000,
+      totalRooms: 48,
+      occPct: 82,
+      adrKrw: 135_000,
+      annualRevenueKrw: 1_940_000_000,
+      annualGopKrw: 795_000_000,
+      gopMarginPct: 41,
+      gopDefinitionConfirmed: true,
+      opsSource: '운영사 제공 최근 12개월 실적(미검증)',
+      opsPeriod: '2025.11~2026.10',
+    });
+    expect(hotelVm.kpis[3].sourceAndPeriod).toContain('실적 기준');
+    expect(hotelVm.kpis[3].sourceAndPeriod).not.toContain('결산 환산');
+    expect(hotelVm.gopNotice).toMatch(/마진 41\.0% 적용 추정 영업총이익/);
+
+    const tradingVm = buildTradingValueAddVm({
+      askingPriceKrw: 24_000_000_000,
+      landAreaSqm: 485.95,
+      builtYear: 1996,
+      seismicConfirmed: true,
+      comparables: [
+        { address: '사례 A', dealDate: '2026.07', builtYear: 2018, farPct: 240, landAreaSqm: 420, landUnitPriceManwon: 15000 },
+        { address: '사례 B', dealDate: '2026.05', builtYear: 2016, farPct: 235, landAreaSqm: 500, landUnitPriceManwon: 16200 },
+        { address: '사례 C', dealDate: '2026.03', builtYear: 2019, farPct: 250, landAreaSqm: 460, landUnitPriceManwon: 15600 },
+        { address: '호가 D', kind: 'asking', dealDate: '2026.11', landAreaSqm: 480, landUnitPriceManwon: 18000 },
+      ],
+    });
+    expect(tradingVm.valueAddRows.find((r) => r.label.includes('내진'))?.value).toContain('원문 대조 예정');
+    expect(tradingVm.actualSalesAvgLabel).toBe('거래 3건 평균 1억 5,600만/평');
+    expect(tradingVm.askingListingsHeading).toContain('평균 산정 제외');
+  });
 });

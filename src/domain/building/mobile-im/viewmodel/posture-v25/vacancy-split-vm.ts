@@ -9,7 +9,7 @@
  */
 
 import { hasVerifiedFullVacancy, POSTURE_LEGAL_ONE_LINERS } from './fact-guards';
-import { sqmToPyeong } from '@/lib/utils/area-conversion';
+import { formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
 
 export interface VacancySplitRow {
   label: string;
@@ -59,16 +59,24 @@ export function buildVacancySplitVm(params: {
   rentRollMeta?: Record<string, any> | null;
   parkingSummary?: string | null;
   elevatorCount?: number | null;
+  asOfDate?: string | null;
 }): VacancySplitVm | null {
   if (!hasVerifiedFullVacancy(params.floorLeases)) return null;
 
   const be = params.brokerExtras ?? {};
   const vacancyReason = typeof be.vacancy_reason === 'string' && be.vacancy_reason.trim() ? be.vacancy_reason.trim() : '';
   const vacancySince = typeof be.vacancy_since === 'string' && be.vacancy_since.trim() ? be.vacancy_since.trim() : '';
+  const sinceMatch = vacancySince.match(/(\d{4})[.\-/](\d{1,2})/);
+  const asOfRaw = typeof params.asOfDate === 'string' && params.asOfDate.trim() ? params.asOfDate.trim() : '2026-12-01';
+  const asOfMatch = asOfRaw.match(/(\d{4})[.\-/](\d{1,2})/);
+  const elapsedMonths =
+    sinceMatch && asOfMatch
+      ? (Number(asOfMatch[1]) - Number(sinceMatch[1])) * 12 + (Number(asOfMatch[2]) - Number(sinceMatch[2]))
+      : null;
   const bannerDetailParts = [
     vacancyReason ? `공실 사유: ${vacancyReason}` : '',
     vacancySince ? `공실 시점: ${vacancySince}` : '',
-    '승계 보증금 0원 · 매도인 공실 명도 조건 확인',
+    '승계 보증금 없음(잔여 정산 여부 실사 확인) · 기존 임차인 퇴거 완료',
   ].filter(Boolean);
 
   // 좌측: 공실기 실지출 (명시 입력 시만 수치형)
@@ -88,7 +96,12 @@ export function buildVacancySplitVm(params: {
         { label: '비목 제외 안내', value: '대출이자·취득세 별도' },
       ]
     : [
-        { label: '공실 사유·개시 시점', value: vacancyReason || vacancySince || '매도인 확인 필요' },
+        {
+          label: '공실 경과·개시 시점',
+          value: vacancySince
+            ? `${vacancySince}~${elapsedMonths != null && elapsedMonths > 0 ? ` (약 ${elapsedMonths}개월 경과)` : ''}`
+            : '매도인 확인 필요',
+        },
         { label: '월 관리비·공과금', value: '최근 3개월 고지서 확인' },
         { label: '원상복구·설비 수선', value: '냉난방·방수 현장 점검' },
         { label: '세무·부가세 구분', value: '건물분 부가세·사업양도 검토' },
@@ -174,7 +187,7 @@ export function buildVacancySplitVm(params: {
   } else {
     const gfaText =
       params.grossFloorAreaSqm && params.grossFloorAreaSqm > 0
-        ? `${sqmToPyeong(params.grossFloorAreaSqm).toFixed(1)}평 (${Math.round(params.grossFloorAreaSqm).toLocaleString('ko-KR')}㎡)`
+        ? `${formatPyeong(params.grossFloorAreaSqm, 1)}평 (${Math.round(params.grossFloorAreaSqm).toLocaleString('ko-KR')}㎡)`
         : '건축물대장 면적 확인';
     const parkText = params.parkingSummary && params.parkingSummary.trim()
       ? params.parkingSummary.trim()
@@ -184,11 +197,11 @@ export function buildVacancySplitVm(params: {
       mode: 'verification',
       title: '사옥·통임대 적합성 확인',
       heroLabel: '전 층 비어 있음 · 자가 사옥/통임대 검토',
-      heroValue: '즉시 명도·전용 사용 협의',
+      heroValue: '잔금일 인도·즉시 입주 협의',
       rows: [
         { label: '공부상 연면적', value: gfaText },
         { label: '주차 · 승강기', value: `${parkText} / ${elevText}` },
-        { label: '외관·간판·명칭 변경', value: '사용승인 및 관리규약 확인' },
+        { label: '외관·간판·명칭 변경', value: '옥외광고물 표시 허가(관할 구청) 및 건물 명칭 변경 절차 확인' },
         { label: '인근 임대 시세 수준', value: '실사 단계에서 별도 시세 자료 요청' },
       ],
       footnote: '※ 기준 임대 시세 미확인 상태로, 추정 임대수익률은 별도 시세 검증 후 산정합니다.',

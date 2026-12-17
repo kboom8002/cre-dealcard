@@ -97,7 +97,7 @@ export function buildA28HqOccupancy(input: ArchetypeInput): ArchetypeOutput {
     fill: { color: cardBg },
     line: { color: C.brass, width: 0.85 },
   });
-  slide.addText('확인된 즉시 사용 면적', {
+  slide.addText(vm.usableCardTitle || '입주 가능 면적', {
     x: rightX + 0.14,
     y: topY + 0.08,
     w: rightCardW - 0.28,

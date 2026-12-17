@@ -8,7 +8,7 @@
  * - 10년 NPV, 임의 LTV, 임의 금리 가정은 절대 생성하지 않는다.
  */
 
-import { sqmToPyeong } from '@/lib/utils/area-conversion';
+import { formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
 
 export interface HqCostCompareVm {
   mode: 'numeric' | 'verification';
@@ -39,13 +39,17 @@ function pos(v: unknown): number | null {
 
 function fmtKrw(krw: number): string {
   const man = Math.round(krw / 10_000);
-  if (Math.abs(man) >= 10_000) return `${(man / 10_000).toFixed(2)}억 원`;
+  if (Math.abs(man) >= 10_000) {
+    if (man % 10_000 === 0) return `${(man / 10_000).toLocaleString('ko-KR')}억 원`;
+    return `${(man / 10_000).toFixed(2)}억 원`;
+  }
   return `${man.toLocaleString('ko-KR')}만 원`;
 }
 
 export function buildHqCostCompareVm(params: {
   askingPriceKrw: number;
   usableAreaSqm?: number | null;
+  officeOnlyAreaSqm?: number | null;
   areaScopeNote?: string | null;
   benchmarkRentPerPyManwon?: number | null;
   benchmarkMonthlyRentManwon?: number | null;
@@ -58,6 +62,10 @@ export function buildHqCostCompareVm(params: {
   const explicitMonthlyMan = pos(params.benchmarkMonthlyRentManwon);
   const areaSqm = pos(params.usableAreaSqm) ?? 0;
   const areaPy = areaSqm > 0 ? sqmToPyeong(areaSqm) : 0;
+  const officeOnlySqm = pos(params.officeOnlyAreaSqm);
+  const hasOfficeBreakdown =
+    officeOnlySqm != null && areaSqm > officeOnlySqm + 1;
+  const officeOnlyPy = hasOfficeBreakdown ? sqmToPyeong(officeOnlySqm) : 0;
   const scopeTag = typeof params.areaScopeNote === 'string' && params.areaScopeNote.trim()
     ? params.areaScopeNote.trim()
     : '';
@@ -67,11 +75,16 @@ export function buildHqCostCompareVm(params: {
   if (explicitMonthlyMan != null) {
     monthlyLeaseKrw = Math.round(explicitMonthlyMan * 10_000);
     basisLine = areaPy > 0
-      ? `제시 월임대료 기준 (${scopeTag ? '지상 업무공간 ' : '비교 면적 '}${areaPy.toFixed(1)}평)`
+      ? `제시 월임대료 기준 (${scopeTag ? '지상 전체 ' : '비교 면적 '}${formatPyeong(areaSqm, 1)}평)`
       : '제시 월임대료 기준 (동일 사용 범위)';
   } else if (perPyMan != null && areaPy > 0) {
     monthlyLeaseKrw = Math.round(perPyMan * areaPy * 10_000);
-    basisLine = `평당 월 ${perPyMan.toLocaleString('ko-KR')}만 원 × ${scopeTag ? '지상 ' : ''}${areaPy.toFixed(1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡)`;
+    if (hasOfficeBreakdown) {
+      const officeAnnualKrw = Math.round(perPyMan * officeOnlyPy * 10_000) * 12;
+      basisLine = `지상 전체 ${formatPyeong(areaSqm, 1)}평 동일 단가(평당 월 ${perPyMan.toLocaleString('ko-KR')}만 원) 참고액 · 업무 2~5층(${Math.round(officeOnlySqm).toLocaleString('ko-KR')}㎡)만 적용 시 연 ${fmtKrw(officeAnnualKrw)}`;
+    } else {
+      basisLine = `평당 월 ${perPyMan.toLocaleString('ko-KR')}만 원 × ${scopeTag ? '지상 ' : ''}${formatPyeong(areaSqm, 1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡)`;
+    }
   } else {
     return null;
   }
@@ -108,13 +121,19 @@ export function buildHqCostCompareVm(params: {
           : '입력된 대출이자·재산세·관리비 합산 기준 (취득세·원금 상환 제외)',
     };
   } else {
+    const breakEvenPctStr =
+      params.askingPriceKrw > 0 && annualLeaseKrw > 0
+        ? ((annualLeaseKrw / params.askingPriceKrw) * 100).toFixed(2)
+        : null;
     ownershipCard = {
       mode: 'verification',
-      title: '자가 사옥 매입·보유 (금융·세무 조건 협의 후 산정)',
-      annualCostLabel: '금융·세무 조건 협의 후 산정',
+      title: '자가 사옥 매입·보유',
+      annualCostLabel: '산정 대기',
       askingPriceLabel: `매매가 ${askLabel}`,
-      diffLine: '대출 한도·금리 확정 시 연 보유비용 직접 대조',
-      noteLine: '금융기관 대출 조건(한도·금리), 재산세·유지관리비 확정 후 외부 임차료와 대조합니다.',
+      diffLine: breakEvenPctStr
+        ? `연 임차 참고액 ÷ 매매가 = 연 ${breakEvenPctStr}% (보유비용률 미만 시 매입 유리)`
+        : '대출 한도·금리 확정 시 연 보유비용 대조',
+      noteLine: '대출금액·금리·재산세·유지관리비 확정 후 차액과 절감률을 산출합니다(미확인 전 임의 계산 차단).',
     };
   }
 
@@ -139,7 +158,9 @@ export function buildHqCostCompareVm(params: {
     {
       label: '비교 면적 · 호가 조건',
       value: areaPy > 0
-        ? `${scopeTag ? '지상 업무공간 ' : ''}${areaPy.toFixed(1)}평 기준 · 인근 호가 전용률·관리비 확인`
+        ? hasOfficeBreakdown
+          ? `업무 ${Math.round(officeOnlySqm!).toLocaleString('ko-KR')}㎡ + 1층 ${Math.round(areaSqm - officeOnlySqm!).toLocaleString('ko-KR')}㎡ 분리 · 호가 전용률 확인`
+          : `${scopeTag ? '지상 업무공간 ' : ''}${formatPyeong(areaSqm, 1)}평 기준 · 인근 호가 전용률·관리비 확인`
         : '인근 임차 사례의 전용률·관리비 포함 여부 실사 대조',
     },
     {
@@ -152,10 +173,12 @@ export function buildHqCostCompareVm(params: {
     mode,
     scopeLabel:
       areaPy > 0
-        ? `비교 기준 범위: ${scopeTag ? '지상 업무공간 ' : ''}${areaPy.toFixed(1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡${scopeTag ? ' · 지하 주차·기계실 제외' : ''})`
+        ? hasOfficeBreakdown
+          ? `비교 기준: 지상 전체 ${formatPyeong(areaSqm, 1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡ = 지상 업무공간 ${Math.round(officeOnlySqm!).toLocaleString('ko-KR')}㎡ + 1층 로비·근생 ${Math.round(areaSqm - officeOnlySqm!).toLocaleString('ko-KR')}㎡ · 지하 제외)`
+          : `비교 기준 범위: ${scopeTag ? '지상 업무공간 ' : ''}${formatPyeong(areaSqm, 1)}평 (${Math.round(areaSqm).toLocaleString('ko-KR')}㎡${scopeTag ? ' · 지하 주차·기계실 제외' : ''})`
         : '비교 기준 범위: 동일 사옥 업무공간 기준',
     leaseCard: {
-      title: '동일 업무공간 외부 임차 기준',
+      title: hasOfficeBreakdown ? '지상 전체 면적 동일 단가 참고 임차료' : '동일 업무공간 외부 임차 기준',
       annualRentLabel: `연 ${fmtKrw(annualLeaseKrw)}`,
       monthlyRentLabel: `월 ${fmtKrw(monthlyLeaseKrw)} (관리비·보증금 기회비용 별도)`,
       basisLine,

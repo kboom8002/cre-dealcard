@@ -13,9 +13,14 @@ export interface YieldSharedLabelsVm {
 export function buildYieldSharedLabels(opts: {
   hasRoneSeries: boolean;
   isFullyVacant: boolean;
+  isSyntheticSample?: boolean;
 }): YieldSharedLabelsVm {
   return {
-    rightBadgeText: opts.hasRoneSeries ? '한국부동산원 R-ONE' : '공시지가: 공공통계',
+    rightBadgeText: opts.hasRoneSeries
+      ? '한국부동산원 R-ONE'
+      : opts.isSyntheticSample
+        ? '공시지가: 예시(가상)'
+        : '공시지가: 공공통계',
     askingLandUnitLabel: '대지 평당 매매가 (희망가)',
     bottomLeftTitle: opts.isFullyVacant ? '공실 보유비용 · 신규 임대 검토' : '월간 현금흐름 · 임대 운용 핵심',
     bottomRightTitle: opts.isFullyVacant ? '신규 임대 검토 핵심' : '초기 투입 자금 · 보증금 승계 구조',

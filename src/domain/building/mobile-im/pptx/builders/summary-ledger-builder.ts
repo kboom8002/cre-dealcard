@@ -1,6 +1,7 @@
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
 import { summarizeLeaseOccupancy, sumLeasedRentRoll } from '../../lease-vacancy';
 import { buildYieldSetFromBody } from '../../yield-set';
+import { resolveBasicImLayoutProfile } from '../basic-im-layout-profile';
 
 export interface SummaryLedgerBuilderParams {
   posture: string;
@@ -17,6 +18,7 @@ export function buildSummaryComplementaryLedgerRows(
   params: SummaryLedgerBuilderParams,
 ): Array<[string, string]> {
   const { posture, body, building, brokerCompsSummaryCards } = params;
+  const isV25 = resolveBasicImLayoutProfile(body) === 'v2.5';
   const ssotL = (body?.ssot_summary ?? {}) as Record<string, any>;
   const bldgL = (building ?? {}) as Record<string, any>;
   const askL = Number(ssotL.asking_price_manwon ?? bldgL.asking_price_manwon ?? body?.asking_price_manwon ?? 0);
@@ -30,7 +32,7 @@ export function buildSummaryComplementaryLedgerRows(
     if (askL > 0 && depManComp > 0 && askL > depManComp) {
       const eqManComp = askL - depManComp;
       compRows.push([
-        '보증금 차감 매입가',
+        isV25 ? '보증금 승계 후 실투입액' : '보증금 차감 매입가',
         eqManComp >= 10_000
           ? `${Number((eqManComp / 10_000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 원`
           : `${eqManComp.toLocaleString('ko-KR')}만 원`,

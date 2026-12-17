@@ -7,6 +7,7 @@ export interface CoverRibbonBuilderParams {
   complementaryLedgerRows?: Array<[string, string]> | null;
   fallbackLandSqm?: number;
   fallbackGfaSqm?: number;
+  isV25?: boolean;
 }
 
 export interface CoverRibbonBuilderResult {
@@ -43,7 +44,7 @@ export function buildEditionRibbonAndCoverSummary(params: CoverRibbonBuilderPara
   const gfaDisp =
     findStatVal(/연면적/) || (fallbackGfaSqm > 0 ? `${Number(fallbackGfaSqm.toFixed(1)).toLocaleString('ko-KR')}㎡` : '');
   const yieldDisp = findStatVal(/수익률|Cap\s*Rate/i);
-  const eqDisp = findStatVal(/보증금\s*차감|실투자금/);
+  const eqDisp = findStatVal(/보증금\s*(?:차감|승계)|실투입액|실투자금/);
   const compLedger: Array<[string, string]> = Array.isArray(complementaryLedgerRows) ? complementaryLedgerRows : [];
   const rawLandPyUnit =
     findStatVal(/토지\s*평당/) || compLedger.find(([k]) => /토지\s*평당/.test(String(k || '')))?.[1] || '';
@@ -95,7 +96,9 @@ export function buildEditionRibbonAndCoverSummary(params: CoverRibbonBuilderPara
         : [];
   const coverSummaryItems = [
     ...(askDisp ? [{ label: '매매 희망가', value: fmtCoverMoney(String(askDisp)) }] : []),
-    ...(showCoverEq && posture !== 'trading' ? [{ label: '보증금 차감 매입가', value: coverEqDisp }] : []),
+    ...(showCoverEq && posture !== 'trading'
+      ? [{ label: params.isV25 ? '보증금 승계 후 실투입액' : '보증금 차감 매입가', value: coverEqDisp }]
+      : []),
     ...(landDisp || coverGfaDisp
       ? [{ label: coverAreaLabel, value: [landDisp, coverGfaDisp].filter(Boolean).join(' / ') }]
       : []),

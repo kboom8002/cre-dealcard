@@ -63,7 +63,7 @@ export function renderHqOccupancySlide(
         <div class="v25-hq-subline">${esc(vm.bannerSubline)}</div>
       </div>
       <div class="v25-hq-usable-card">
-        <span>확인된 즉시 사용 면적</span>
+        <span>${esc(vm.usableCardTitle || '입주 가능 면적')}</span>
         <b class="${vm.mode === 'numeric' ? 'accent' : ''}">${esc(vm.immediateUsableLabel)}</b>
         <small>${esc(vm.immediateUsableSub)}</small>
       </div>

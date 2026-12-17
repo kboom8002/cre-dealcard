@@ -65,7 +65,7 @@ export function renderHotelOpsSlide(
         </table>
       </div>
     </div>
-    <div class="v25-flag-strip">${esc(vm.gopNotice)}</div>
+    <div class="v25-gop-note">${esc(vm.gopNotice)}</div>
     <div class="v25-legal-line">${esc(vm.legalNotice)}</div>
   </div>`;
 

@@ -22,7 +22,7 @@ export interface ZoningShareItem {
 }
 import { POSTURE_LEGAL_ONE_LINERS } from './fact-guards';
 import { normalizeV25FloorTableRows, type V25FloorRowLike } from './layout-spec';
-import { sqmToPyeong } from '@/lib/utils/area-conversion';
+import { formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
 
 export interface DevParcelRow extends V25FloorRowLike {
   jibun: string;
@@ -36,6 +36,7 @@ export interface DevLandParcelVm {
   kpis: Array<{ label: string; value: string; sub: string; accent?: boolean }>;
   parcels: DevParcelRow[];
   parcelHeaderNote: string | null;
+  parcelTotalRow?: { countLabel: string; areaDisplay: string; zoningSummary: string } | null;
   parcelSumMismatchNote: string | null;
   article84Summary: string | null;
   otherLawsNote: string | null;
@@ -69,6 +70,8 @@ export function buildDevLandParcelVm(params: {
   bulkSaleConfirmed?: boolean | null;
   evictionResponsibility?: string | null;
   roadWidthMeters?: number | null;
+  roadConditionText?: string | null;
+  existingOccupancyNote?: string | null;
   existingTenantCount?: number | null;
   handoverAgreementConfirmed?: boolean;
   isBlind?: boolean;
@@ -110,9 +113,9 @@ export function buildDevLandParcelVm(params: {
       params.isBlind && landSqm > 0
         ? `약 ${Math.round(landPy)}평대`
         : landSqm > 0
-          ? `${landPy.toFixed(1)}평 (${Math.round(landSqm).toLocaleString('ko-KR')}㎡)`
+          ? `${formatPyeong(landSqm, 1)}평 (${Math.round(landSqm).toLocaleString('ko-KR')}㎡)`
           : '공부 면적 확인 필요',
-    sub: roadSqm > 0 ? `도로지분 약 ${sqmToPyeong(roadSqm).toFixed(1)}평 별도 확인` : '토지대장·등기 면적 대조 기준',
+    sub: roadSqm > 0 ? `도로지분 약 ${formatPyeong(roadSqm, 1)}평 별도 확인` : '토지대장·등기 면적 대조 기준',
   };
 
   // KPI 2: 조례 기준 (참고·인허가 확인 필요)
@@ -124,13 +127,13 @@ export function buildDevLandParcelVm(params: {
       ordinanceSub = `국토계획법 제84조 · 단일 대지·관할 조례 확인 필요`;
     } else if (art84.rule === 'article84_weighted_under_limit') {
       ordinanceVal = '가중평균 적용 검토';
-      ordinanceSub = `최소 구획 ${art84.limitThresholdSqm}㎡ 이하 · 단일 대지·관할 조례 확인 필요`;
+      ordinanceSub = `최소 용도지역 부분 ${art84.limitThresholdSqm}㎡ 이하 · 단일 대지·관할 조례 확인 필요`;
     } else if (art84.rule === 'article84_green_separate') {
       ordinanceVal = '구역별 분리 적용 (녹지 특칙)';
       ordinanceSub = '녹지지역 혼재 · 단일 가중평균 미적용 (인허가 확인 필요)';
     } else {
       ordinanceVal = '구역별 분리 적용 (한도 초과)';
-      ordinanceSub = '최소 구획 기준면적 초과 · 구역별 별도 적용 (인허가 확인 필요)';
+      ordinanceSub = '최소 용도지역 부분 기준면적 초과 · 구역별 별도 적용 (인허가 확인 필요)';
     }
   } else if (singleOrdinance) {
     ordinanceVal = `${singleOrdinance.bcrPct}% / ${singleOrdinance.farPct}%`;
@@ -194,7 +197,7 @@ export function buildDevLandParcelVm(params: {
         ? `약 ${Math.round(aSqm / 10) * 10}㎡`
         : '-'
       : aSqm != null
-        ? `${sqmToPyeong(aSqm).toFixed(1)}평 (${Math.round(aSqm).toLocaleString('ko-KR')}㎡)`
+        ? `${formatPyeong(aSqm, 1)}평 (${Math.round(aSqm).toLocaleString('ko-KR')}㎡)`
         : '-';
     return {
       floor: jibun,
@@ -221,13 +224,28 @@ export function buildDevLandParcelVm(params: {
         status: s.zone,
         zoning: s.zone,
         areaSqm: calcSqm,
-        areaDisplay: calcSqm != null ? `${sqmToPyeong(calcSqm).toFixed(1)}평 (${Math.round(calcSqm).toLocaleString('ko-KR')}㎡)` : `${s.sharePct}%`,
+        areaDisplay: calcSqm != null ? `${formatPyeong(calcSqm, 1)}평 (${Math.round(calcSqm).toLocaleString('ko-KR')}㎡)` : `${s.sharePct}%`,
       });
     });
   }
 
   const parcels = normalizeV25FloorTableRows(mappedRows, 5);
   const splitSumSqm = rawParcels.reduce((acc, p) => acc + (pos(p.areaSqm ?? p.area_sqm ?? p.lndpclAr) ?? 0), 0);
+  const totalParcelSqm =
+    splitSumSqm > 0
+      ? splitSumSqm
+      : mappedRows.reduce((acc, r) => acc + (pos(r.areaSqm) ?? 0), 0);
+  const parcelTotalRow =
+    !params.isBlind && mappedRows.length >= 2 && totalParcelSqm > 0
+      ? {
+          countLabel: `합계 (${mappedRows.length}${rawParcels.length >= 2 ? '필지' : '구획'})`,
+          areaDisplay: `${formatPyeong(totalParcelSqm, 1)}평 (${Math.round(totalParcelSqm).toLocaleString('ko-KR')}㎡)`,
+          zoningSummary:
+            shares.length >= 2
+              ? shares.map((s) => `${s.zone.replace(/지역$/, '')} ${s.sharePct}%`).join(' / ')
+              : str(params.zoningDistrict) || '복수 필지 확인',
+        }
+      : null;
   const parcelSumMismatchNote =
     rawParcels.length >= 2 && landSqm > 0 && splitSumSqm > 0 && Math.abs(splitSumSqm - landSqm) > 2
       ? `※ 필지 합산(${Math.round(splitSumSqm).toLocaleString('ko-KR')}㎡)과 전체 대지면적(${Math.round(landSqm).toLocaleString('ko-KR')}㎡) 차이 ${Math.round(Math.abs(splitSumSqm - landSqm))}㎡ — 합필·도로지분 확인 필요`
@@ -237,19 +255,25 @@ export function buildDevLandParcelVm(params: {
   const parcelHeaderNote = [rawParcels.length >= 2 ? `총 ${rawParcels.length}필지` : '', bulkLabel].filter(Boolean).join(' · ') || null;
 
   // 하단 우측: 명도 · 접면도로 · 인허가 리스크 체크리스트
+  const occNote = str(params.existingOccupancyNote);
   const evictionText = params.handoverAgreementConfirmed
     ? '명도 합의 완료 (서면 특약·이행 일정 대조)'
-    : (pos(params.existingTenantCount) ?? 0) > 0
-      ? `임차 ${params.existingTenantCount}개 호실 · 갱신요구권·명도 주체(${str(params.evictionResponsibility) || '매매 특약 협의'}) 확인`
-      : str(params.evictionResponsibility) || '기존 건물 점유·임차인 명도 책임 주체 확인 필요';
+    : occNote
+      ? `${occNote} · 명도 주체(${str(params.evictionResponsibility) || '매매 특약 협의'})·일정 확인`
+      : (pos(params.existingTenantCount) ?? 0) > 0
+        ? `임차 ${params.existingTenantCount}개 호실 · 갱신요구권·명도 주체(${str(params.evictionResponsibility) || '매매 특약 협의'}) 확인`
+        : str(params.evictionResponsibility) || '기존 건물 점유·임차인 명도 책임 주체 확인 필요';
 
+  const roadCond = str(params.roadConditionText);
   const roadW = pos(params.roadWidthMeters);
   const roadSetbackText =
     roadW != null
       ? roadW < 4
-        ? `접면 ${roadW}m (<4m) — 건축선 후퇴 면적 발생 여부 측량 확인`
-        : `접면 ${roadW}m — 가각전제 및 막다른 도로 해당 여부 확인`
-      : '접면도로 폭원(4m 미만 건축선 후퇴 여부) 실사 확인';
+        ? `${roadCond ? `${roadCond} · ` : ''}접면 ${roadW}m (<4m) — 건축선 후퇴 면적 발생 여부 측량 확인`
+        : `${roadCond || `접면 ${roadW}m`} — 건축선·가각전제 및 지구단위계획 건축한계선 확인`
+      : roadCond
+        ? `${roadCond} — 접면도로 폭원(4m 미만 건축선 후퇴 여부) 실사 확인`
+        : '접면도로 폭원(4m 미만 건축선 후퇴 여부) 실사 확인';
 
   const rawOtherLaws = str(params.otherLawsText);
   const permitHit = /토지거래허가/.test(rawOtherLaws);
@@ -274,25 +298,39 @@ export function buildDevLandParcelVm(params: {
 
   const mode: 'numeric' | 'verification' = hasPlannedScale ? 'numeric' : 'verification';
 
+  const domZone =
+    shares.length > 0
+      ? [...shares].sort((a, b) => (pos(b.areaSqm) ?? b.sharePct) - (pos(a.areaSqm) ?? a.sharePct))[0]?.zone
+      : null;
   const article84Summary = art84
     ? `건축규모 검토(최소 용도지역 ${art84.minZoneAreaSqm ?? art84.limitThresholdSqm}㎡ / 기준 ${art84.limitThresholdSqm}㎡): ${
         art84.rule === 'article84_weighted_under_limit'
-          ? `${rawParcels.length >= 2 ? `${rawParcels.length}필지를 ` : ''}하나의 대지로 인정받는 경우 면적 가중평균 적용 검토 (합필·대지 범위 및 관할 조례 확인 필요)`
+          ? `${rawParcels.length >= 2 ? `${rawParcels.length}필지를 ` : ''}하나의 대지로 인정받는 경우 면적 가중평균 적용 검토${
+              domZone
+                ? ` (그 밖의 건축제한은 최대면적 용도지역(${domZone}) 기준 · 합필·관할 조례 확인 필요)`
+                : ' (합필·대지 범위 및 관할 조례 확인 필요)'
+            }`
           : art84.rule === 'article84_green_separate'
             ? '녹지지역 혼재로 각 구역별 건폐·용적률 분리 검토'
-            : '최소 구획 기준 초과로 각 용도지역별 건폐·용적률 분리 검토'
+            : '최소 용도지역 부분 기준면적 초과로 각 용도지역별 건폐·용적률 분리 검토'
       }`
     : null;
+
+  const legalNotice =
+    mode === 'numeric' && !singleOrdinance && !(art84 && art84.weightedFarPct != null)
+      ? '※ 사업성 검토용 가정치(관할 조례·인허가 조건 미확인)이며 접도·일조·지구단위계획·임차 명도 조건은 별도 검토 대상입니다.'
+      : POSTURE_LEGAL_ONE_LINERS.development[mode];
 
   return {
     mode,
     kpis: [kpi1, kpi2, kpi3, kpi4],
     parcels,
     parcelHeaderNote,
+    parcelTotalRow,
     parcelSumMismatchNote,
     article84Summary,
     otherLawsNote,
     checklistRows,
-    legalNotice: POSTURE_LEGAL_ONE_LINERS.development[mode],
+    legalNotice,
   };
 }

@@ -111,9 +111,9 @@ export function buildHotelOpsVm(params: {
             : '손익 자료 확인 후 산정',
       sourceAndPeriod:
         monthlyRevPerRoomKrw != null && revpar != null
-          ? `RevPAR ${Math.round(revpar).toLocaleString('ko-KR')}원 · 결산 환산`
+          ? `RevPAR ${Math.round(revpar).toLocaleString('ko-KR')}원 · 실적 기준 환산`
           : monthlyRevPerRoomKrw != null || revpar != null
-            ? `결산 기준 · ${period}`
+            ? `실적 기준 · ${period}`
             : '세무 신고·결산서 대조 필요',
       accent: Boolean(monthlyRevPerRoomKrw != null || revpar != null),
     },
@@ -124,7 +124,9 @@ export function buildHotelOpsVm(params: {
   const gopMargin = pos(params.gopMarginPct);
   const gopNotice =
     gopConf && (gopVal != null || gopMargin != null)
-      ? `운영사 제시 영업총이익(위탁수수료·비품교체적립금 차감 전 · 미검증): ${gopVal != null ? `연 ${(gopVal / 1e8).toFixed(2)}억 원` : ''}${gopMargin != null ? ` · 마진 ${gopMargin.toFixed(1)}%` : ''}`
+      ? gopMargin != null
+        ? `운영사 제시 마진 ${gopMargin.toFixed(1)}% 적용 추정 영업총이익(위탁수수료·비품교체적립금 차감 전 · 미검증): ${gopVal != null ? `연 ${(gopVal / 1e8).toFixed(2)}억 원` : ''}`
+        : `운영사 제시 추정 영업총이익(위탁수수료·비품교체적립금 차감 전 · 미검증): ${gopVal != null ? `연 ${(gopVal / 1e8).toFixed(2)}억 원` : ''}`
       : '영업총이익은 위탁수수료·비품교체적립금 공제 범위 확인 전까지 소유주 순수입과 분리 검토합니다.';
 
   const verificationRequests = hasOpsActuals

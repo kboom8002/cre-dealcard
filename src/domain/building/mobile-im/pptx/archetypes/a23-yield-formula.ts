@@ -166,7 +166,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       fill: { color: softBg }, line: { color: C.line, width: 0.7 },
     });
     slide.addShape('rect', {
-      x: mxEarly, y: 1.48, w: 0.06, h: 0.72, fill: { color: C.brass },
+      x: mxEarly, y: 1.48, w: 0.08, h: 0.72, fill: { color: C.brass },
     });
     slide.addText(v25VacSplit.bannerHeadline, {
       x: mxEarly + 0.16, y: 1.54, w: cwEarly - 0.30, h: 0.28,
@@ -219,14 +219,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         });
       });
       slide.addText(c.footnote, {
-        x: x + 0.18, y: 5.90, w: halfW - 0.36, h: 0.24,
-        fontFace: KR, fontSize: 8.2, color: C.mute, margin: 0, shrinkText: true,
+        x: x + 0.18, y: 5.88, w: halfW - 0.36, h: 0.26,
+        fontFace: KR, fontSize: 9.0, color: isDarkEarly ? 'E2E8F0' : C.mute, margin: 0, shrinkText: true,
       });
     });
 
     slide.addText(v25VacSplit.legalNotice, {
-      x: mxEarly, y: 6.38, w: cwEarly, h: 0.24,
-      fontFace: KR, fontSize: 8.2, color: C.mute, margin: 0, shrinkText: true,
+      x: mxEarly, y: 6.36, w: cwEarly, h: 0.26,
+      fontFace: KR, fontSize: 9.0, color: isDarkEarly ? 'E2E8F0' : C.mute, margin: 0, shrinkText: true,
     });
     if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
     L.foot(slide, input.slideNum, input.docno);
@@ -370,12 +370,13 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (v === 0 && hasExplicitUserNoi) return '0원';
     if (v >= 100_000_000) {
       const eokRounded = Math.round((v / 100_000_000) * 100) / 100;
+      const isWholeEok = Math.abs(eokRounded - Math.round(eokRounded)) < 1e-6;
       return `${eokRounded.toLocaleString('ko-KR', {
-        minimumFractionDigits: 1,
-        maximumFractionDigits: 2,
-      })}억원`;
+        minimumFractionDigits: isWholeEok ? 0 : 1,
+        maximumFractionDigits: isWholeEok ? 0 : 2,
+      })}억 원`;
     }
-    return `${Math.round(v / 10000).toLocaleString()}만원`;
+    return `${Math.round(v / 10000).toLocaleString()}만 원`;
   };
 
   // ── 0으로 나누기 방어 ──
@@ -463,6 +464,10 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const vacantCountInit = Number(d.vacantUnitCount ?? 0);
   const isNoIncomeNoDepositInit = annualRent <= 0 && totalDeposit <= 0 && !hasTrueStabilized;
   const zeroStr = '0원';
+  const isV25Deck = Boolean(d.isV25);
+  const netInvestRowLabel = isV25Deck
+    ? '보증금 승계 후 실투입액 (매매가−보증금)'
+    : '보증금 차감 매입가 (매매가−보증금)';
   const kpiRows: Array<[string, string, boolean]> = planSummary
     ? [
         ['연간 임대수입 (현행 → 기대)', `${fmtManwon(annualRent)} → ${fmtManwon(planSummary.newAnnualRentKrw)}`, false],
@@ -477,7 +482,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         ['승계 보증금', totalDeposit <= 0 && isNoIncomeNoDepositInit ? zeroStr : fmtManwon(totalDeposit)],
         ['매매 희망가', fmtManwon(askingPrice)],
         [
-          isNoIncomeNoDepositInit ? '임대 가능 규모' : '보증금 차감 매입가 (매매가−보증금)',
+          isNoIncomeNoDepositInit ? '임대 가능 규모' : netInvestRowLabel,
           isNoIncomeNoDepositInit
             ? (grossFloorAreaSqm > 0
                 ? `${Math.round(grossFloorAreaSqm).toLocaleString('ko-KR')}㎡ (${vacantCountInit > 0 ? `${vacantCountInit}개 호실` : '전 층'})`
@@ -777,11 +782,17 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
             value: grossFloorAreaSqm > 0 ? `${formatPyeong(grossFloorAreaSqm, 1)}평 (${Math.round(grossFloorAreaSqm).toLocaleString('ko-KR')}㎡)` : '전체 미임대',
             sub: vacantCountInit > 0 ? `${vacantCountInit}개 호실 · 즉시 입주 가능` : '신규 임대 구성 가능',
           }
-        : {
-            label: '승계 보증금',
-            value: totalDeposit > 0 ? depEokStr : '0원 (승계 없음)',
-            sub: totalDeposit > 0 ? `차감 매입가 ${netEokStr}` : '매매가 전액 기준',
-          },
+        : askingPrice > 0 && annualRent > 0
+          ? {
+              label: '매매가 대비 단순 수익률',
+              value: `연 ${((annualRent / askingPrice) * 100).toFixed(2)}%`,
+              sub: '보증금 미차감 · 운영비 차감 전',
+            }
+          : {
+              label: '승계 보증금',
+              value: totalDeposit > 0 ? depEokStr : '0원 (승계 없음)',
+              sub: totalDeposit > 0 ? `${isV25Deck ? '실투입액' : '차감 매입가'} ${netEokStr}` : '매매가 전액 기준',
+            },
       gfaPerPyWon > 0
         ? {
             label: '연면적 평당 매매가',
@@ -914,7 +925,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       line: { color: roneBadgeColor, width: 0.55 },
       rectRadius: 0.04,
     });
-    const rightCardLabels = buildYieldSharedLabels({ hasRoneSeries, isFullyVacant: false });
+    const isSyntheticLph = Boolean(d.isSyntheticSample) || String((d.landPriceHistory as any)?.source ?? '') === 'synthetic_sample';
+    const rightCardLabels = buildYieldSharedLabels({
+      hasRoneSeries,
+      isFullyVacant: false,
+      isSyntheticSample: isSyntheticLph,
+    });
     slide.addText(rightCardLabels.rightBadgeText, {
       x: rightX + rightW - 1.68, y: chartY + 0.11, w: 1.48, h: isComfort ? 0.25 : 0.22,
       color: roneBadgeColor, fontFace: KR, fontSize: isComfort ? 9.6 : 8.0, bold: true,
@@ -1019,6 +1035,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         : `개별공시지가 추이 (${firstYrStr}~${lastYrStr}, 만 원/㎡)`;
       const lphSrc = String((d.landPriceHistory as any)?.source ?? '');
       const lphIsOfficial = lphSrc === 'vworld_official' || lphSrc === 'data_go_kr_official';
+      const lphIsSynthetic = lphSrc === 'synthetic_sample';
       renderVerticalLandPriceChart(slide, {
         x: innerX,
         y: verticalChartY,
@@ -1028,7 +1045,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         title: chartTitle,
         sourceText: lphIsOfficial
           ? '※ 출처: 국토교통부 개별공시지가 (PNU 실측)'
-          : '※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)',
+          : lphIsSynthetic
+            ? '※ 출처: 가상 시뮬레이션 공시지가 추이 예시 (실측 시 PNU 조회)'
+            : '※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)',
       });
     }
   }
@@ -1104,8 +1123,8 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           ? '잔여 공실 호실 신규 임대 완료 시 추가 현금흐름·수익률 상승 여력 보유'
           : monthlyRentMan > 0
             ? (netInvestment > 0 && annualRent > 0 && numCapRate > 0
-                ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ 보증금 차감 매입가 ${(netInvestment / 1e8).toFixed(1)}억 원 = ${numCapRate.toFixed(2)}% · 운영비·제세 차감 전`
-                : '승계 보증금 차감 매입가 기준 현행 임대수익 구조')
+                ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ ${isV25Deck ? '실투입액' : '보증금 차감 매입가'} ${(netInvestment / 1e8).toFixed(1)}억 원 = ${numCapRate.toFixed(2)}% · 운영비·제세 차감 전`
+                : `${isV25Deck ? '보증금 승계 후 실투입액' : '승계 보증금 차감 매입가'} 기준 현행 임대수익 구조`)
             : isFullyVacant
               ? leftBandLabels.vacantCashSub
               : '현 임대차 승계 및 실사 확인 후 운용 계획 검토';
@@ -1140,7 +1159,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       const posCount = bandLast5.filter((p) => p.ratePct > 0).length;
       const unitCompare =
         netLandPyeongPrice > 0
-          ? `보증금 차감 토지 ${fmtPyeongPrice(netLandPyeongPrice)}`
+          ? `${isV25Deck ? '보증금 승계 토지' : '보증금 차감 토지'} ${fmtPyeongPrice(netLandPyeongPrice)}`
           : gfaPyeongPrice > 0
             ? `연면적 평당 ${fmtPyeongPrice(gfaPyeongPrice)}`
             : '권역 핵심 상업·업무 입지';

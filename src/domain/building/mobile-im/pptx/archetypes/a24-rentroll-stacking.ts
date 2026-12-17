@@ -367,6 +367,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   const preSummaryRows: any[][] = Array.isArray(data.fullTableRowsForSummary) ? data.fullTableRowsForSummary : tableRows;
   const preNonLeasable = preSummaryRows.filter((r: any) => Array.isArray(r) && isNonLeasableTableRow(r));
   let breakdownNote = '';
+  let prominentReconcileNote = '';
   const unitSymPre = data.areaInputUnit === 'pyeong' ? '평' : '㎡';
   const f2Pre = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (isOwnerOccupiedOnly && preSummaryRows.length > 0) {
@@ -398,13 +399,28 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         return Number.isFinite(a) ? acc + a : acc;
       }, 0);
     if (nonLeaseA > 0 && leasedA > 0) {
-      breakdownNote = `※ 계약 임대면적 합계 ${f2Pre(leasedA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + nonLeaseA)}${unitSymPre}`;
+      if (data.isV25) {
+        prominentReconcileNote = `면적 대조: 계약 임대 ${f2Pre(leasedA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + nonLeaseA)}${unitSymPre}`;
+      } else {
+        breakdownNote = `※ 계약 임대면적 합계 ${f2Pre(leasedA)}${unitSymPre} + 비임대 공용·설비 ${f2Pre(nonLeaseA)}${unitSymPre} = 총 연면적 ${f2Pre(leasedA + nonLeaseA)}${unitSymPre}`;
+      }
+    }
+  } else if (data.isV25 && !isOwnerOccupiedOnly && !data.isBlind && String(data.summaryRowLabel || '') !== '본 면 소계' && unitSymPre === '㎡' && preSummaryRows.length > 0 && Number(data.grossFloorAreaSqm) > 0) {
+    const leasedOnlyA = preSummaryRows.reduce((acc, r) => {
+      const a = numCell(r?.[3]);
+      return Number.isFinite(a) ? acc + a : acc;
+    }, 0);
+    const totalGfaPre = Number(data.grossFloorAreaSqm);
+    if (leasedOnlyA > 0 && totalGfaPre > leasedOnlyA + 15) {
+      const unlistedDiff = totalGfaPre - leasedOnlyA;
+      prominentReconcileNote = `면적 대조: 계약 임대 ${f2Pre(leasedOnlyA)}㎡ + 미임대·공용·설비(미구분) ${f2Pre(unlistedDiff)}㎡ = 총 연면적 ${f2Pre(totalGfaPre)}㎡`;
     }
   }
+  const reconcileBarH = prominentReconcileNote ? 0.30 : 0;
   const rawFactsNote = typeof data.rentrollFactsNote === 'string' ? data.rentrollFactsNote.trim() : '';
   const factsNote = [rawFactsNote, breakdownNote].filter(Boolean).join('  |  ');
   const factsH = factsNote ? (isComfort ? 0.24 : 0.20) : 0;
-  const bottomLimit = 6.62 - factsH - (planBoxH > 0 ? planBoxH + 0.10 : 0); // SAFE_BOTTOM(6.75) 이내
+  const bottomLimit = 6.62 - factsH - reconcileBarH - (planBoxH > 0 ? planBoxH + 0.10 : 0); // SAFE_BOTTOM(6.75) 이내
   var spX = mx;
   const hideStackingPlan = Boolean(data.hideStackingPlan) || isTableFocus || isComfort;
   const spW = hideStackingPlan ? 0 : 2.20;
@@ -488,7 +504,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       const effectiveNonLeasable =
         sliceNonLeasable > 0
           ? sliceNonLeasable
-          : data.summaryRowLabel === '소계'
+          : /(?:본\s*면\s*)?소계/.test(String(data.summaryRowLabel || ''))
             ? 0
             : (Number(data.nonLeasableRowCount) > 0 && Number(data.nonLeasableRowCount) < summaryRowsSource.length
               ? Number(data.nonLeasableRowCount)
@@ -955,7 +971,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             }
             if (isSummaryRowOf(row)) {
               const rawSummaryLbl = String(row?.[0] ?? '').trim();
-              if (ci === 2 && text === '-' && rawSummaryLbl === '소계' && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim()) {
+              if (ci === 2 && text === '-' && /(?:본\s*면\s*)?소계/.test(rawSummaryLbl) && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim()) {
                 return '다음 면 계속';
               }
               if (ci === 3 && typeof data.blindTotalAreaLabel === 'string' && data.blindTotalAreaLabel.trim()) {
@@ -1067,7 +1083,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       const isSelfUse = row.some((c: any) => /자가|자가사용/.test(String(c || '')));
 
       const isNonLeasable = !isSummary && isNonLeasableTableRow(row);
-      const isSubtotalRow = isSummary && typeof data.summaryRowDisplayLabel === 'string' && String(row?.[0] ?? '').trim() === '소계';
+      const isSubtotalRow = isSummary && typeof data.summaryRowDisplayLabel === 'string' && /(?:본\s*면\s*)?소계/.test(String(row?.[0] ?? '').trim());
       const fill = isDark
         ? (isSubtotalRow ? '253657' : isSummary ? '1E2D4A' : isVacant ? '2C1A1D' : isSelfUse ? '18243E' : i % 2 === 0 ? edSpec.tableOddRowBg : edSpec.tableEvenRowBg)
         : isSwiss
@@ -1227,6 +1243,30 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         fontSize: Math.max(bodyFontSize - 1, captionMinFs), color: C.mute, align: 'right', fontFace: KR, margin: 0
       });
     }
+    if (prominentReconcileNote) {
+      const recY = topY + totalRenderRows * rowH + 0.06;
+      slide.addShape('rect', {
+        x: tbX,
+        y: recY,
+        w: tbW,
+        h: 0.25,
+        fill: { color: isDark ? '18243E' : C.tint },
+        line: { color: C.line, width: 0.5 },
+      });
+      slide.addText(prominentReconcileNote, {
+        x: tbX + 0.12,
+        y: recY + 0.02,
+        w: tbW - 0.24,
+        h: 0.21,
+        fontFace: KR,
+        fontSize: isComfort ? 9.6 : 8.6,
+        bold: true,
+        color: C.ink,
+        valign: 'middle',
+        shrinkText: true,
+        margin: 0,
+      });
+    }
     if (isOwnerOccupiedOnly && topY + totalRenderRows * rowH + 0.24 <= bottomLimit - 1.25) {
       const ooY = topY + totalRenderRows * rowH + 0.24;
       const ooH = Math.min(2.15, bottomLimit - ooY - 0.06);
@@ -1264,10 +1304,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     }
     const v25Panel = data.v25IncomePanel as IncomeRentrollPanelVm | undefined;
     if (!isOwnerOccupiedOnly && !isExpectedSlide && v25Panel) {
-      const pY = topY + totalRenderRows * rowH + 0.18;
+      const pY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.38 : 0.18);
       const availH = bottomLimit - pY;
       if (availH >= 1.35) {
-        const panelH = Math.min(2.15, availH - 0.04);
+        const isVerificationCompact = v25Panel.mode === 'verification' || v25Panel.bars.length === 0;
+        const panelH = Math.min(isVerificationCompact ? 1.62 : 2.15, availH - 0.04);
         const leftW = Number((tbW * 0.36).toFixed(2));
         const gapP = 0.22;
         const rightX = tbX + leftW + gapP;
@@ -1289,7 +1330,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           h: 0.04,
           fill: { color: C.brass },
         });
-        slide.addText('임차 안정성 요약', {
+        slide.addText(v25Panel.mode === 'verification' ? '임차 안정성 요약' : '임차 안정성 요약 · 월 임대료 집중도', {
           x: tbX + 0.14,
           y: pY + 0.10,
           w: leftW - 0.28,

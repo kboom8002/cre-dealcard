@@ -689,6 +689,7 @@ export class MobileImPptxRenderer {
             buildingName: ssotCover.building_name ?? input.doc.body?.building_name ?? input.building?.building_name ?? enrichment?.buildingRegister?.bldNm,
             mainPurpose: posture === 'development' ? devPurpose : (normalizedCoverAssetType || ssotCover.main_purpose || enrichment?.buildingRegister?.mainPurpose),
             askingPriceManwon: Number(ssotCover.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0) || undefined,
+            institutionalCoverStyle: resolveBasicImLayoutProfile(input.doc.body) === 'v2.5',
           });
           if (formattedTitle) {
             dataMap['cover'].title = formattedTitle;
@@ -1435,6 +1436,16 @@ export class MobileImPptxRenderer {
         // v1.5 §9.1 — 면적 표기 단위(G9)와 계산된 사실 각주(V06·V07~V09). 값이 없으면 키 자체를 달지 않는다
         if (dataMap['rentRoll']) {
           const rrData = dataMap['rentRoll'] as any;
+          const isV25Rr = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+          rrData.isV25 = isV25Rr;
+          const gfaForRr = Number(
+            input.doc.body?.ssot_summary?.total_gross_area_sqm ||
+              regTotArea ||
+              input.doc.body?.heroCard?.totalGrossAreaSqm ||
+              input.building?.total_area_sqm ||
+              0,
+          );
+          if (isV25Rr && Number.isFinite(gfaForRr) && gfaForRr > 0) rrData.grossFloorAreaSqm = gfaForRr;
           if (!rrData.areaInputUnit) rrData.areaInputUnit = resolveAreaInputUnit(input.doc.body?.rent_roll_meta);
           const factsNote = buildRentrollFactsNote(input.doc.body?.rentroll_checks);
           if (factsNote) rrData.rentrollFactsNote = factsNote;
@@ -1760,6 +1771,10 @@ export class MobileImPptxRenderer {
           vacantUnitCount: occForYield?.vacant ?? 0,
           capRateAsIs,
           capRateStabilized,
+          isV25: isBasicForced && sequenceInput.layoutProfile === 'v2.5',
+          isSyntheticSample: Boolean(
+            (enrichment?.landPriceHistory?.source ?? (input.doc.body as any)?.enrichment?.landPriceHistory?.source) === 'synthetic_sample',
+          ),
           // D10: 목표임대료 계산이 실제로 뒷받침할 때만 캡션 존재 (공실충당 기준(참고)에는 캡션 없음)
           stabilizedAssumption: yieldSet.stabilized?.caption ?? undefined,
           yieldSet,
@@ -1960,6 +1975,7 @@ export class MobileImPptxRenderer {
           complementaryLedgerRows: (dataMap['summary'] as any)?.complementaryLedgerRows,
           fallbackLandSqm: Number(input.doc.body?.ssot_summary?.land_area_sqm ?? input.building?.land_area_sqm ?? 0),
           fallbackGfaSqm: Number(input.doc.body?.ssot_summary?.total_gross_area_sqm ?? input.building?.total_area_sqm ?? 0),
+          isV25: resolveBasicImLayoutProfile(input.doc.body) === 'v2.5',
         });
         if (ribbonRes.ribbonText) {
           computedRibbonText = ribbonRes.ribbonText;
@@ -2012,6 +2028,7 @@ export class MobileImPptxRenderer {
             baseRentRoll: dataMap['rentRoll'] as Record<string, any>,
             floorLeases: fls,
             rentRollSlideCount: sequenceInput.rentRollSlideCount ?? 2,
+            isV25: isBasicForced && sequenceInput.layoutProfile === 'v2.5',
           });
           if (paged) {
             dataMap['rentRoll'] = paged.paginatedPrimary as any;
@@ -2084,6 +2101,7 @@ export class MobileImPptxRenderer {
                 ? `총 ${regC2.parkingCount}대`
                 : null,
               elevatorCount: regC2.elevatorCount ?? null,
+              asOfDate: String(ssotC2.as_of_date ?? ''),
             });
             if (vacSplitVm) {
               (dataMap['yieldFormula'] as any).v25VacancySplit = vacSplitVm;
@@ -2118,7 +2136,18 @@ export class MobileImPptxRenderer {
                   const fl = String(r.floor ?? r.floor_label ?? '').trim();
                   const useTxt = String(r.use ?? r.tenant_type ?? '').trim();
                   if (/지하|^\s*B\d/i.test(fl)) return sum;
-                  if (/주차장|기계실|전기실|발전기실/i.test(useTxt)) return sum;
+                  if (/주차장|기계실|전기실|발전기실/.test(useTxt)) return sum;
+                  const a = !r.area_sqm_is_proxy ? Number(r.area_sqm ?? r.areaSqm ?? r.exclusive_area_sqm ?? 0) : 0;
+                  return Number.isFinite(a) && a > 0 ? sum + a : sum;
+                }, 0)
+              : 0;
+            const pureOfficeSqmC2 = Array.isArray(rawLeasesC2)
+              ? rawLeasesC2.reduce((sum: number, r: any) => {
+                  if (!r || typeof r !== 'object') return sum;
+                  const fl = String(r.floor ?? r.floor_label ?? '').trim();
+                  const useTxt = String(r.use ?? r.tenant_type ?? '').trim();
+                  if (/지하|^\s*B\d/i.test(fl)) return sum;
+                  if (/주차장|기계실|전기실|발전기실|로비|근린생활|근생|상가|리테일/.test(useTxt)) return sum;
                   const a = !r.area_sqm_is_proxy ? Number(r.area_sqm ?? r.areaSqm ?? r.exclusive_area_sqm ?? 0) : 0;
                   return Number.isFinite(a) && a > 0 ? sum + a : sum;
                 }, 0)
@@ -2131,6 +2160,7 @@ export class MobileImPptxRenderer {
             const cmpVm = buildHqCostCompareVm({
               askingPriceKrw: askKrwC2,
               usableAreaSqm: cmpUsableSqmC2,
+              officeOnlyAreaSqm: pureOfficeSqmC2 > 0 && pureOfficeSqmC2 < officeLeasesSqmC2 ? pureOfficeSqmC2 : null,
               areaScopeNote: cmpScopeNoteC2,
               benchmarkRentPerPyManwon: brokerC2.hq_benchmark_rent_per_py_manwon ?? null,
               benchmarkMonthlyRentManwon: brokerC2.hq_benchmark_monthly_rent_manwon ?? null,
@@ -2141,7 +2171,7 @@ export class MobileImPptxRenderer {
             });
             if (cmpVm) {
               dataMap['hqCostCompare'] = {
-                title: '사옥 매입·임차 비용 비교',
+                title: '사옥 임차 기준비용 및 매입 손익분기',
                 kicker: 'HQ COST COMPARE',
                 content: '',
                 tables: [],
@@ -2201,7 +2231,16 @@ export class MobileImPptxRenderer {
             ),
             bulkSaleConfirmed: Boolean(brokerC2.bulk_sale_confirmed || postureMemoFlagsC2.bulkSaleConfirmed),
             evictionResponsibility: brokerC2.eviction_responsibility ?? null,
-            roadWidthMeters: Number(enrichment?.landUsePlan?.roadWidthMeters ?? brokerC2.road_width_m ?? 0) || null,
+            roadWidthMeters: (() => {
+              const directW = Number(enrichment?.landUsePlan?.roadWidthMeters ?? brokerC2.road_width_m ?? 0);
+              if (Number.isFinite(directW) && directW > 0) return directW;
+              const matches = Array.from(String(ssotC2.road_condition ?? '').matchAll(/(\d+(?:\.\d+)?)\s*m/gi))
+                .map((m) => Number(m[1]))
+                .filter((n) => Number.isFinite(n) && n > 0);
+              return matches.length > 0 ? Math.min(...matches) : null;
+            })(),
+            roadConditionText: String(ssotC2.road_condition ?? ''),
+            existingOccupancyNote: String(input.doc.body?.developmentSpec?.existing_occupancy ?? ''),
             existingTenantCount: Array.isArray(rawLeasesC2)
               ? rawLeasesC2.filter((r: any) => r && !r.is_vacant && !isNonLeasableLeaseRow(r)).length
               : null,

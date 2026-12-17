@@ -43,8 +43,8 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     const val = Number(ssot.asking_price_manwon);
     const formatted =
       val >= 10000
-        ? `${Number((val / 10000).toFixed(val % 10000 === 0 ? 0 : 1)).toLocaleString('ko-KR', { maximumFractionDigits: val % 10000 === 0 ? 0 : 1 })}억원`
-        : `${val.toLocaleString()}만원`;
+        ? `${Number((val / 10000).toFixed(val % 10000 === 0 ? 0 : 1)).toLocaleString('ko-KR', { maximumFractionDigits: val % 10000 === 0 ? 0 : 1 })}${isV25 ? '억 원' : '억원'}`
+        : `${val.toLocaleString()}${isV25 ? '만 원' : '만원'}`;
     autoStats.push({ label: '매매 희망가', value: formatted });
   }
 
@@ -191,7 +191,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     if (Number(hotel.annual_revenue_krw) > 0) {
       autoStats.push({
         label: '연 객실 매출 (추정)',
-        value: `약 ${(Number(hotel.annual_revenue_krw) / 1e8).toFixed(1)}억원`,
+        value: `약 ${(Number(hotel.annual_revenue_krw) / 1e8).toFixed(1)}${isV25 ? '억 원' : '억원'}`,
         sub: '365일 객실 매출 환산 기준',
       });
     }
@@ -237,11 +237,11 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
   if (posture !== 'owner_occupied' && Number.isFinite(askMan) && askMan > 0 && depMan > 0 && askMan > depMan) {
     const eqMan = askMan - depMan;
     autoStats.push({
-      label: '보증금 차감 매입가',
+      label: isV25 ? '보증금 승계 후 실투입액' : '보증금 차감 매입가',
       value:
         eqMan >= 10000
-          ? `${Number((eqMan / 10000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억원`
-          : `${eqMan.toLocaleString()}만원`,
+          ? `${Number((eqMan / 10000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}${isV25 ? '억 원' : '억원'}`
+          : `${eqMan.toLocaleString()}${isV25 ? '만 원' : '만원'}`,
     });
   }
 

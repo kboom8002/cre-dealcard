@@ -42,7 +42,7 @@ export function renderLandSlide(
             ? '공적장부 원문 대조 필요 (하단 중개인 확인 규제 참조)'
             : confirm.source === 'vworld_api' || confirm.source === 'offline_snapshot'
               ? '별도 지정 행위제한 없음 (공적장부 기준)'
-              : '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+              : '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
         );
 
   const ordRefLabel =

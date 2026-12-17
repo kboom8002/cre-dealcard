@@ -737,9 +737,9 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         line: { color: C.line, width: 0.6 },
       });
 
-      slide.addText('EDITORIAL NOTE', {
+      slide.addText('투자 요약 메모', {
         x: mx, y: topContentY, w: railW, h: 0.22,
-        fontFace: NUM, fontSize: 9.0, bold: true, color: C.brass, charSpacing: 1.6, margin: 0,
+        fontFace: L.TITLE_KR, fontSize: 9.2, bold: true, color: C.brass, margin: 0,
       });
       const pullQuote = leadSentence || keyPoints[0] || '핵심 상업·업무 권역 소재 우량 자산';
       slide.addText(pullQuote, {

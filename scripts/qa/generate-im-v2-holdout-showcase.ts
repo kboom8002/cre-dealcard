@@ -171,7 +171,7 @@ function buildDeterministicThreeToneSamples(seed: ImV2HoldoutCaseSpec): Record<'
       `${b.address}에 위치한 ${b.asset_type} 자산(매매 희망가 ${eok}억 원)으로, 보증금 ${depEok}억 원 차감 매입가 ${netBuyEok}억 원 기준 현행 임대수익률은 ${yieldPct.toFixed(2)}%(연 임대료 ${annEok}억 원 · 운영비 차감 전)입니다.`,
     ),
     aggressive: sanitizeImCopyLexicon(
-      `${stLabel} 거리·${b.zoning} 자산으로, ${activeLeases.length}개 호실(보증금 ${depEok}억 원·월 ${rentFmt}만 원) 현행 계약을 승계하며 갱신 시 주변 시세 기준 차임 협의를 검토할 수 있습니다(환산보증금 초과 호실은 5% 증액 상한 비적용·계약갱신요구권·대항력 별도 법률 검토).`,
+      `${stLabel} 거리·${b.zoning} 자산으로, ${activeLeases.length}개 호실(보증금 ${depEok}억 원·월 ${rentFmt}만 원) 현행 계약을 승계하며 갱신 시 주변 시세 기준 차임 협의를 검토할 수 있습니다(환산보증금 초과 시 차임 증액 5% 상한은 비적용이나, 계약갱신요구권(최초 계약일부터 10년)·대항력은 적용되므로 별도 법률 검토 필요).`,
     ),
   };
 }

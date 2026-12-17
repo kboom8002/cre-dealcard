@@ -38,7 +38,13 @@ export function buildClosingStepsViewModel(opts: {
       ? '필지 경계·접도·명도 현황과 인허가 여건 확인 후 의향서(LOI)를 제출합니다'
       : posture === 'owner_occupied'
         ? '건물 상태·설비 사양과 인도 조건을 직접 확인한 뒤 의향서(LOI)를 제출합니다'
-        : '건물 상태와 주요 설비를 직접 확인한 뒤 의향서(LOI)를 제출합니다';
+        : posture === 'operating'
+          ? '객실·공용설비 상태와 운영 현황을 현장 점검한 뒤 의향서(LOI)를 제출합니다'
+          : posture === 'trading'
+            ? '건물 물리 상태와 리모델링·명도 여건을 현장 확인한 뒤 의향서(LOI)를 제출합니다'
+            : isAllVacant
+              ? '전 층 공실 상태와 주요 설비를 현장 확인한 뒤 의향서(LOI)를 제출합니다'
+              : '건물 상태와 주요 설비를 직접 확인한 뒤 의향서(LOI)를 제출합니다';
 
   return [
     { num: '01', title: '관심 표명', desc: step1Desc },

@@ -1118,7 +1118,7 @@ function applyBlindAntiTriangulation(
           const dl = bracketYearDecadeLabel(Number(yStr));
           return dl ? `${dl} 준공` : _m;
         })
-        .replace(/지하\s*\d+층[·/]?\s*지상\s*(\d+)층(?:\s*규모의)?/g, (_m, aStr) => `지상 ${aStr}층 내외`)
+        .replace(/지하\s*\d+층[·/]?\s*지상\s*(\d+)층(?:\s*규모의)?/g, (_m, aStr) => `지상 ${aStr}층 내외${/규모의/.test(_m) ? ' 규모의' : ''}`)
         .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '');
     };
     if (typeof sum.leadSentence === 'string') {
@@ -1294,20 +1294,13 @@ function applyBlindAntiTriangulation(
     const rawTotalArea = knownGfaSqm > 0
       ? knownGfaSqm
       : sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[primaryAreaIdx] ?? '')), 0);
-    if (rawTotalArea > 0) {
-      sec.blindTotalAreaLabel = bracketSqmRange(rawTotalArea).replace(/㎡$/, '');
-    }
-    if (depColIdx >= 0) {
-      const sumDep = sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[depColIdx] ?? '')), 0);
-      if (sumDep > 0) sec.blindTotalDepositLabel = Math.round(sumDep).toLocaleString('en-US');
-    }
-    if (rentColIdx >= 0) {
-      const sumRent = sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[rentColIdx] ?? '')), 0);
-      if (sumRent > 0) sec.blindTotalRentLabel = Math.round(sumRent).toLocaleString('en-US');
-    }
+    const gfaBandStr = rawTotalArea > 0 ? bracketSqmRange(rawTotalArea) : '';
     if (maskIndividualUnitsDeeply) {
       sec.summaryUnitCountLabel = `${dataRowCount}개 호실`;
-      sec.blindAreaColumnHeader = '연면적 구간(㎡)';
+      sec.blindAreaColumnHeader = '계약면적(㎡)';
+      sec.blindTotalAreaLabel = '비공개';
+    } else if (rawTotalArea > 0) {
+      sec.blindTotalAreaLabel = bracketSqmRange(rawTotalArea).replace(/㎡$/, '');
     }
     const maskRowBlind = (r: unknown, rIdx: number): unknown => {
       if (!Array.isArray(r) || r.length < 4) return r;
@@ -1344,8 +1337,16 @@ function applyBlindAntiTriangulation(
         return { ...rec, rows: rec.rows.map((r: unknown, idx: number) => maskRowBlind(r, idx)) };
       });
     }
+    if (depColIdx >= 0 && !sec.blindTotalDepositLabel) {
+      const sumDep = sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[depColIdx] ?? '')), 0);
+      if (sumDep > 0) sec.blindTotalDepositLabel = Math.round(sumDep).toLocaleString('en-US');
+    }
+    if (rentColIdx >= 0 && !sec.blindTotalRentLabel) {
+      const sumRent = sourceRowsForSum.reduce((s: number, r) => s + extractFirstNumber(String(r[rentColIdx] ?? '')), 0);
+      if (sumRent > 0) sec.blindTotalRentLabel = Math.round(sumRent).toLocaleString('en-US');
+    }
     const blindAreaNote = maskIndividualUnitsDeeply
-      ? '※ 블라인드 단계에서는 재식별 방지를 위해 호실별 층·업종·면적·임대료 세부 내역을 비공개 처리하고 합계(총보증금·총월세·연면적 구간)만 공개합니다.'
+      ? `※ 블라인드 단계에서는 재식별 방지를 위해 호실별 층·업종·계약면적을 비공개 처리하고 총보증금·총월세 합계만 공개합니다${gfaBandStr ? `(건물 연면적 구간 ${gfaBandStr})` : ''}. 세부 명세는 NDA 체결 후 제공합니다.`
       : '※ 블라인드 단계에서는 재식별 방지를 위해 면적을 10㎡ 단위로 반올림 표기하며, 정밀 면적은 NDA 후 제공합니다.';
     sec.rentrollFactsNote = blindAreaNote;
     antiTriangulatedSections.add(sec);

@@ -40,6 +40,16 @@ export function renderDevParcelSlide(
     )
     .join('');
 
+  const totalRowHtml =
+    vm.parcels.length > 0 && vm.parcelTotalRow
+      ? `<tr class="rr-total">
+          <td><b>${esc(vm.parcelTotalRow.countLabel)}</b></td>
+          <td class="ctr">-</td>
+          <td class="num"><b>${esc(vm.parcelTotalRow.areaDisplay)}</b></td>
+          <td><b>${esc(vm.parcelTotalRow.zoningSummary)}</b></td>
+        </tr>`
+      : '';
+
   const parcelRowsHtml =
     vm.parcels.length > 0
       ? vm.parcels
@@ -52,7 +62,7 @@ export function renderDevParcelSlide(
               <td>${esc(p.zoning)}</td>
             </tr>`,
           )
-          .join('')
+          .join('') + totalRowHtml
       : `<tr><td colspan="4" class="ctr">필지별 상세는 토지이용계획확인원 및 지적도 기준 확인</td></tr>`;
 
   const leftFootNotes = [vm.parcelSumMismatchNote, vm.article84Summary, vm.otherLawsNote].filter(Boolean) as string[];

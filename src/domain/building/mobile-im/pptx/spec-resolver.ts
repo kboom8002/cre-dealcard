@@ -35,6 +35,8 @@ export interface OverviewSpecs {
   useAprYear?: number;
   /** 건축 후 경과 연수 */
   useAprAge?: number;
+  /** 월 단위 정확한 경과 표기 (`경과 N년 M개월`) */
+  useAprAgeLabel?: string;
   floorsAbove?: number;
   floorsBelow?: number;
   mainPurpose?: string;
@@ -93,17 +95,27 @@ function firstStr(...vals: unknown[]): string | undefined {
   return undefined;
 }
 
-/** 사용승인일 `YYYYMMDD` | `YYYY-MM-DD` | `YYYY` → { display, year } */
-function parseUseAprDay(raw: unknown): { display: string; year: number } | undefined {
+/** 사용승인일 `YYYYMMDD` | `YYYY-MM-DD` | `YYYY` → { display, year, month?, day? } */
+function parseUseAprDay(raw: unknown): { display: string; year: number; month?: number; day?: number } | undefined {
   const s = raw == null ? '' : String(raw).trim();
   if (!s) return undefined;
   const digits = s.replace(/[^0-9]/g, '');
   if (digits.length >= 8) {
     const y = parseInt(digits.slice(0, 4), 10);
+    const mNum = parseInt(digits.slice(4, 6), 10);
+    const dNum = parseInt(digits.slice(6, 8), 10);
     const m = digits.slice(4, 6);
     const d = digits.slice(6, 8);
-    if (y > 1800 && Number(m) >= 1 && Number(m) <= 12) {
-      return { display: `${digits.slice(0, 4)}.${m}.${d}`, year: y };
+    if (y > 1800 && mNum >= 1 && mNum <= 12) {
+      return { display: `${digits.slice(0, 4)}.${m}.${d}`, year: y, month: mNum, day: dNum };
+    }
+  }
+  const ymMatch = s.match(/^(1[89]\d{2}|2[01]\d{2})[.\-/년\s]+(\d{1,2})/);
+  if (ymMatch) {
+    const y = parseInt(ymMatch[1], 10);
+    const mNum = parseInt(ymMatch[2], 10);
+    if (mNum >= 1 && mNum <= 12) {
+      return { display: `${y}.${String(mNum).padStart(2, '0')}`, year: y, month: mNum };
     }
   }
   if (digits.length >= 4) {
@@ -180,8 +192,29 @@ export function resolveOverviewSpecs(
     .find(Boolean);
   const aprFromMemo = aprFromSources ? undefined : parseUseAprDay(memo.completionYear);
   const aprRaw = aprFromSources ?? aprFromMemo;
-  const nowYear = fallback.nowYear ?? new Date().getFullYear();
-  const useAprAge = aprRaw && nowYear >= aprRaw.year ? nowYear - aprRaw.year : undefined;
+  const refParsed = parseUseAprDay(s.as_of_date);
+  const nowDate = new Date();
+  const refYear = fallback.nowYear ?? refParsed?.year ?? nowDate.getFullYear();
+  const refMonth = refParsed?.month ?? (fallback.nowYear ? 12 : nowDate.getMonth() + 1);
+  const refDay = refParsed?.day ?? nowDate.getDate();
+  let useAprAge = aprRaw && refYear >= aprRaw.year ? refYear - aprRaw.year : undefined;
+  let useAprAgeLabel: string | undefined;
+  if (aprRaw && aprRaw.month != null && refYear >= aprRaw.year) {
+    let totalMonths = (refYear - aprRaw.year) * 12 + (refMonth - aprRaw.month);
+    if (aprRaw.day != null && refDay < aprRaw.day) totalMonths -= 1;
+    if (totalMonths >= 0) {
+      const yrs = Math.floor(totalMonths / 12);
+      const mos = totalMonths % 12;
+      useAprAge = yrs;
+      useAprAgeLabel = yrs > 0 && mos > 0
+        ? `경과 ${yrs}년 ${mos}개월`
+        : yrs > 0
+          ? `경과 ${yrs}년`
+          : `경과 ${mos}개월`;
+    }
+  } else if (useAprAge !== undefined) {
+    useAprAgeLabel = `경과 약 ${useAprAge}년`;
+  }
 
   // ── 층수 ──
   const floorsAboveSrc = firstPos(nbr.floorsAbove, s.floors_above, h.floorsAbove, bldg.floors_above, phys.floorsAbove);
@@ -203,6 +236,7 @@ export function resolveOverviewSpecs(
     useAprDay: aprRaw?.display,
     useAprYear: aprRaw?.year,
     useAprAge,
+    useAprAgeLabel,
     floorsAbove,
     floorsBelow,
     mainPurpose: firstStr(nbr.mainPurpose, s.main_purpose, h.mainPurpose, bldg.main_purpose),
@@ -244,7 +278,11 @@ export function buildOverviewSpecRows(specs: OverviewSpecs): [string, string][] 
   }
 
   if (specs.useAprDay) {
-    const aprVal = specs.useAprAge !== undefined ? `${specs.useAprDay} (건축 후 약 ${specs.useAprAge}년)` : specs.useAprDay;
+    const aprVal = specs.useAprAgeLabel
+      ? `${specs.useAprDay} (${specs.useAprAgeLabel})`
+      : specs.useAprAge !== undefined
+        ? `${specs.useAprDay} (경과 약 ${specs.useAprAge}년)`
+        : specs.useAprDay;
     rows.push(['사용승인일', specs.memoSourced?.useApr ? `${aprVal} · ${BROKER_STATED_TAG}` : aprVal]);
   }
 

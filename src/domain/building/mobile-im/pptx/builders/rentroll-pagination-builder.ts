@@ -5,6 +5,7 @@ export interface RentRollPaginationParams {
   baseRentRoll: Record<string, any>;
   floorLeases: any[];
   rentRollSlideCount: number;
+  isV25?: boolean;
 }
 
 export interface RentRollPaginationResult {
@@ -17,7 +18,10 @@ export interface RentRollPaginationResult {
  * `rentRoll` + `rentRoll_1..N` 슬라이드 데이터를 생성한다. 1면에 수용 가능하면 null 반환.
  */
 export function paginateRentRollSlides(params: RentRollPaginationParams): RentRollPaginationResult | null {
-  const { baseRentRoll: baseRr, floorLeases, rentRollSlideCount: rrSlideCnt } = params;
+  const { baseRentRoll: baseRr, floorLeases, rentRollSlideCount: rrSlideCnt, isV25 = false } = params;
+  const subLbl = isV25 ? '본 면 소계' : '소계';
+  const subDispLbl = isV25 ? '본 면 소계 (다음 면 계속)' : '소계 (다음 면 계속)';
+  const totLbl = isV25 ? '전체 합계' : '합계';
   if (!Array.isArray(baseRr.tableRows)) return null;
 
   const allRrRows = sortRentRollTopDown(
@@ -50,8 +54,8 @@ export function paginateRentRollSlides(params: RentRollPaginationParams): RentRo
     tables: [{ headers: baseRr.tableHead ?? [], rows: p1Rows }],
     fullTableRowsForStacking: allRrRows,
     fullTableRowsForColumns: allRrRows,
-    summaryRowLabel: '소계',
-    summaryRowDisplayLabel: '소계 (다음 면 계속)',
+    summaryRowLabel: subLbl,
+    summaryRowDisplayLabel: subDispLbl,
     brokerPostAcquisitionPlan: undefined,
     ...(baseRr.expiryDistributionNote
       ? {
@@ -84,7 +88,8 @@ export function paginateRentRollSlides(params: RentRollPaginationParams): RentRo
         commonNote: undefined,
         fullTableRowsForColumns: allRrRows,
         fullTableRowsForSummary: isLastPage ? allRrRows : undefined,
-        summaryRowLabel: isLastPage ? '합계' : '소계',
+        summaryRowLabel: isLastPage ? totLbl : subLbl,
+        summaryRowDisplayLabel: isLastPage ? undefined : subDispLbl,
         brokerPostAcquisitionPlan: isLastPage ? savedPlan : undefined,
         brokerPostAcquisitionTitle: isLastPage ? savedPlanTitle : undefined,
       },

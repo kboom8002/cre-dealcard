@@ -132,7 +132,7 @@ export function renderRentRollSlide(
           ).length;
           return `${leasableCnt || leasedSumRows.length}개 호실`;
         }
-        if (baseLbl === '소계' && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim() && String(h || '') === '용도') {
+        if (/(?:본\s*면\s*)?소계/.test(baseLbl) && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim() && String(h || '') === '용도') {
           return '다음 면 계속';
         }
         if (origCi === 3 && typeof data.blindTotalAreaLabel === 'string' && data.blindTotalAreaLabel.trim()) {
@@ -204,6 +204,19 @@ export function renderRentRollSlide(
     ? (data.v25IncomePanel as IncomeRentrollPanelVm | undefined)
     : undefined;
   const isDense = dataRows.length > 10 || headers.length >= 10 || (Boolean(v25Panel) && dataRows.length >= 6);
+  const prominentReconcileHtml = (() => {
+    if (!data.isV25 || isOwnerOccupiedOnly || isExpected || data.isBlind || String(data.summaryRowLabel || '') === '본 면 소계') return '';
+    if (nonLeasableAreaTotal > 0.05 && leasedAreaTotal > 0.05) {
+      const f2h = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `<div class="v25-rr-reconcile">면적 대조: 계약 임대 ${f2h(leasedAreaTotal)}${areaUnitLabel} + 비임대 공용·설비 ${f2h(nonLeasableAreaTotal)}${areaUnitLabel} = 총 연면적 ${f2h(leasedAreaTotal + nonLeasableAreaTotal)}${areaUnitLabel}</div>`;
+    }
+    const totalGfaHtml = Number(data.grossFloorAreaSqm ?? 0);
+    if (nonLeasableAreaTotal <= 0.05 && leasedAreaTotal > 0.05 && areaUnitLabel === '㎡' && totalGfaHtml > leasedAreaTotal + 15) {
+      const f2h = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return `<div class="v25-rr-reconcile">면적 대조: 계약 임대 ${f2h(leasedAreaTotal)}㎡ + 미임대·공용·설비(미구분) ${f2h(totalGfaHtml - leasedAreaTotal)}㎡ = 총 연면적 ${f2h(totalGfaHtml)}㎡</div>`;
+    }
+    return '';
+  })();
   const nonLeasableBreakdown = (() => {
     if (isOwnerOccupiedOnly && summarySourceRows.length > 0 && leaseColOrig >= 0) {
       const isBmtHtml = (r: any[]) => /지하|^\s*B\d/i.test(String(r?.[0] ?? ''));
@@ -215,9 +228,7 @@ export function renderRentRollSlide(
       }
       return '';
     }
-    return nonLeasableAreaTotal > 0.05 && leasedAreaTotal > 0.05
-      ? `임대가능 면적 합계 ${leasedAreaTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${areaUnitLabel} (비임대 공용·기계실 ${nonLeasableAreaTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${areaUnitLabel} 별도, 전체 ${(leasedAreaTotal + nonLeasableAreaTotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${areaUnitLabel})`
-      : '';
+    return '';
   })();
   const mergedFactsNote = [String(data.rentrollFactsNote || '').trim(), nonLeasableBreakdown]
     .filter(Boolean)
@@ -226,7 +237,7 @@ export function renderRentRollSlide(
   const v25PanelHtml = v25Panel
     ? `<div class="v25-rr-panel">
         <div class="v25-rr-left">
-          <div class="v25-rr-kicker">임차 안정성 요약</div>
+          <div class="v25-rr-kicker">${v25Panel.mode === 'verification' ? '임차 안정성 요약' : '임차 안정성 요약 · 월 임대료 집중도'}</div>
           <div class="v25-rr-headline">${esc(v25Panel.concentrationHeadline)}</div>
           <div class="v25-rr-detail">${esc(v25Panel.concentrationDetail)}</div>
           ${v25Panel.tenureLine ? `<div class="v25-rr-meta">${esc(v25Panel.tenureLine)}</div>` : ''}
@@ -323,6 +334,7 @@ export function renderRentRollSlide(
         </tr>
       </tfoot>
     </table>
+    ${prominentReconcileHtml}
     ${v25PanelHtml}
     ${
       isOwnerOccupiedOnly

@@ -90,6 +90,19 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
 
   const pRows = vm.parcels.slice(0, 5);
   const tblHeaders = ['지번/구획', '지목', '면적', '용도지역'];
+  const hasTotal = Boolean(pRows.length > 0 && vm.parcelTotalRow);
+  const totalRowCells = vm.parcelTotalRow
+    ? [vm.parcelTotalRow.countLabel, '-', vm.parcelTotalRow.areaDisplay, vm.parcelTotalRow.zoningSummary].map((cell, ci) => ({
+        text: cell,
+        options: {
+          fill: { color: isDark ? '1F2E4D' : C.tint },
+          color: C.ink, fontSize: 8.4, bold: true,
+          fontFace: ci === 2 && !/[가-힣㎡]/.test(cell) ? NUM : KR,
+          align: ci === 1 ? ('center' as const) : ('left' as const), valign: 'middle' as const,
+          border: { type: 'solid' as const, color: C.line, pt: 0.6 },
+        },
+      }))
+    : [];
   const tblData: any[][] = [
     tblHeaders.map((h) => ({
       text: h,
@@ -113,13 +126,16 @@ export function buildA29DevParcel(input: ArchetypeInput): ArchetypeOutput {
           text: '필지별 상세는 토지이용계획확인원 및 지적도 기준 확인',
           options: { colspan: 4, fill: { color: softBg }, color: C.body, fontSize: 8.8, fontFace: KR, align: 'center' as const },
         }]]),
+    ...(hasTotal ? [totalRowCells] : []),
   ];
 
-  const pTblH = 0.30 + Math.max(1, pRows.length) * 0.34;
+  const dataRowsCount = Math.max(1, pRows.length) + (hasTotal ? 1 : 0);
+  const dataRowH = hasTotal ? 0.30 : 0.34;
+  const pTblH = 0.30 + dataRowsCount * dataRowH;
   slide.addTable(tblData, {
     x: mx + 0.14, y: splitY + 0.40, w: leftW - 0.28, h: pTblH,
     colW: [leftW * 0.24, leftW * 0.13, leftW * 0.27, leftW * 0.36 - 0.28],
-    rowH: [0.30, ...Array(Math.max(1, pRows.length)).fill(0.34)],
+    rowH: [0.30, ...Array(dataRowsCount).fill(dataRowH)],
     valign: 'middle', autoPage: false,
   });
 

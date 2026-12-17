@@ -174,12 +174,13 @@ function buildStandardEnrichment(
     aptHouseholds?: number;
     aptComplexes?: number;
     landPriceCagr?: number;
+    landPriceBasePerSqm?: number;
   },
 ): Partial<BasicImEnrichment> {
   const facilityDist = opts.facilityDistanceM !== undefined ? opts.facilityDistanceM : (opts.distanceM + 170);
   const facilityWalk = opts.facilityWalkMinutes ?? Math.max(1, Math.round(facilityDist / 80));
   const cagr = opts.landPriceCagr ?? 4.3;
-  const basePx = 10_740_000;
+  const basePx = opts.landPriceBasePerSqm ?? 10_740_000;
   const factor = 1 + cagr / 100;
   return {
     hasCadastralMap: false,
@@ -225,6 +226,7 @@ function buildStandardEnrichment(
     },
     landPriceHistory: opts.includeRoneHistory
       ? ({
+          source: 'synthetic_sample',
           cagrPct: cagr,
           history: [0, 1, 2, 3, 4].map((i) => ({
             year: String(2022 + i),
@@ -335,7 +337,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       },
       landUseConfirm: {
         nationalLaw: '도시지역, 제3종일반주거지역, 도로(접함)',
-        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
         article9_4: null,
       },
       floor_leases: [
@@ -379,6 +381,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       aptHouseholds: 1420,
       aptComplexes: 4,
       landPriceCagr: 4.1,
+      landPriceBasePerSqm: 14_200_000,
     }),
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[1],
@@ -436,7 +439,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       },
       landUseConfirm: {
         nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
-        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
         article9_4: null,
       },
       floor_leases: [
@@ -477,6 +480,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         aptHouseholds: 2100,
         aptComplexes: 6,
         landPriceCagr: 4.5,
+        landPriceBasePerSqm: 12_850_000,
       }),
       landUsePlan: {
         zoningDistrict: '준주거지역 / 제2종일반주거지역',
@@ -553,7 +557,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       },
       landUseConfirm: {
         nationalLaw: '도시지역, 준주거지역 / 제2종일반주거지역, 도로(접함)',
-        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
         article9_4: null,
       },
     }),
@@ -582,6 +586,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       officialLimits: false,
       poiCounts: { restaurant: 128, cafe: 42, convenience: 15 },
       landPriceCagr: 4.0,
+      landPriceBasePerSqm: 15_600_000,
     }),
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[3],
@@ -649,7 +654,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       },
       landUseConfirm: {
         nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
-        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
         article9_4: null,
       },
     }),
@@ -681,6 +686,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       aptHouseholds: 2650,
       aptComplexes: 7,
       landPriceCagr: 4.4,
+      landPriceBasePerSqm: 18_400_000,
     }),
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[4],
@@ -746,7 +752,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         },
         landUseConfirm: {
           nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
-          otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+          otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
           article9_4: null,
         },
         floor_leases: leases,
@@ -917,7 +923,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       },
       landUseConfirm: {
         nationalLaw: '도시지역, 준주거지역, 도로(접함)',
-        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+        otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
         article9_4: null,
       },
       floor_leases: [
@@ -961,6 +967,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       aptHouseholds: 1580,
       aptComplexes: 4,
       landPriceCagr: 3.8,
+      landPriceBasePerSqm: 9_850_000,
     }),
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[6],
@@ -1022,7 +1029,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       },
       landUseConfirm: {
         nationalLaw: '도시지역, 제2종일반주거지역, 도로(접함) (세부 지구단위계획 지정 여부는 NDA 후 공부 원문 확인)',
-        otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 및 공적장부 원문 대조 필요 (하단 중개인 제공 규제 참조)',
+        otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다 (하단 중개인 제공 규제 참조).',
         article9_4: null,
       },
       floor_leases: [
@@ -1033,14 +1040,14 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         regulatory_notes: [
           {
             kind: 'district_plan',
-            title: '지구단위계획구역 세부 규제 확인 예정 (중개인 제공 · 고시문 대조 전)',
-            detail: '해당 구역 지정 여부 및 건축 제한 사항은 NDA 체결 후 관할기관 고시문 원문 확인 예정.',
-            basis: '중개인 제공 · 관할기관 고시문 대조 전',
+            title: '지구단위계획구역 지정 여부 및 건축 제한',
+            detail: '관할기관 지정 여부 및 건축 제한 사항은 NDA 체결 후 고시문 원문으로 대조 확인합니다.',
+            basis: '중개인 제공 · 관할 고시문 대조 전',
           },
           {
             kind: 'other',
-            title: '전면 도로 이용 조건 확인 예정',
-            detail: '전면 도로 이용 조건 및 관할기관 고시 사항은 NDA 체결 후 원문 확인 예정.',
+            title: '전면 도로 이용 조건 및 관련 고시',
+            detail: '전면 도로 이용 조건 및 세부 고시 사항은 NDA 체결 후 공적장부 원문으로 확인합니다.',
             basis: '중개인 제공 · 공적장부 대조 전',
           },
         ],
@@ -1076,6 +1083,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
       aptHouseholds: 2940,
       aptComplexes: 8,
       landPriceCagr: 4.6,
+      landPriceBasePerSqm: 17_900_000,
     }),
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[0],
@@ -1154,7 +1162,7 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         },
         landUseConfirm: {
           nationalLaw: '도시지역, 일반상업지역, 도로(접함)',
-          otherLaws: '다른 법령 지정 여부는 본 자료에서 미조회 — 실사 시 토지이용계획확인서 원문 확인',
+          otherLaws: '국토계획법 외 다른 법령상 지역·지구 지정사항은 실사 단계에서 토지이용계획확인서 원문으로 확인합니다.',
           article9_4: null,
         },
         floor_leases: leases,
@@ -1209,7 +1217,7 @@ function applyV25HoldoutOverlay(seed: ImV2HoldoutCaseSpec, body: Record<string, 
       operating_structure: '위탁',
       management_contract_remaining: '잔여 3년(협의 해지 조건 실사 확인)',
       ffe_employment_note: '집기·비품(FF&E) 일괄 승계 및 직원 승계 조건 실사 확인',
-      hotel_ops_source: '운영사 제출 최근 12개월 결산(가상)',
+      hotel_ops_source: '운영사 제공 최근 12개월 실적(가상 · 미검증)',
       hotel_ops_period: '2025.12~2026.11',
       gop_definition_confirmed: true,
       room_mix_note: '스탠다드 32실 · 디럭스 12실 · 스위트 4실',
@@ -1218,13 +1226,13 @@ function applyV25HoldoutOverlay(seed: ImV2HoldoutCaseSpec, body: Record<string, 
   } else if (seed.caseId === 'IM-LIVE-05') {
     nextBody.broker_extras = {
       ...nextBody.broker_extras,
-      eviction_note: '주요 임차인 잔여 만기 2027~2029년 분산 · 갱신 시 명도 협의 검토',
+      eviction_note: '임차인별 최초 계약일 기준 계약갱신요구권(10년) 잔여 기간 확인 필요 — 만기(2027~2029) 도래만으로 명도 시점 확정 불가',
       seismic_confirmed: true,
     };
   } else if (seed.caseId === 'IM-LIVE-06') {
     nextBody.broker_extras = {
       ...nextBody.broker_extras,
-      vacancy_reason: '기존 사옥 임차인 이전 완료에 따른 전 층 명도',
+      vacancy_reason: '기존 사옥 임차인 퇴거 완료(전 층 공실)',
       vacancy_since: '2026.09',
     };
   }

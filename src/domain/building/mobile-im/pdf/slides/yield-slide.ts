@@ -111,9 +111,12 @@ export function renderLandPriceHistorySvgChart(
     : `개별공시지가 추이 (${firstYr}~${lastYr}, 만 원/㎡)`;
 
   const isOfficialLph = priceSource === 'vworld_official' || priceSource === 'data_go_kr_official';
+  const isSyntheticLph = priceSource === 'synthetic_sample';
   const lphSourceLine = isOfficialLph
     ? '※ 출처: 국토교통부 개별공시지가 (PNU 실측)'
-    : '※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)';
+    : isSyntheticLph
+      ? '※ 출처: 가상 시뮬레이션 공시지가 추이 예시 (실측 시 PNU 조회)'
+      : '※ 출처: 국토교통부 공표 개별공시지가 기준 (참고 자료)';
 
   return `<div class="rone-chart-card">
     <div class="rone-chart-title">${esc(chartHeading)}</div>
@@ -239,15 +242,20 @@ export function renderYieldSlide(
   const landSqm = Number(data.landAreaSqm ?? 0) || 0;
   const gfaSqm = Number(data.grossFloorAreaSqm ?? 0) || 0;
 
+  const isV25Yield = Boolean(data?.isV25);
+  const netInvestLabel = isV25Yield
+    ? '보증금 승계 후 실투입액 (매매가−보증금)'
+    : '보증금 차감 매입가 (매매가−보증금)';
   const fmtEok = (krw: number) => {
     if (krw <= 0) return '0원';
     if (krw >= 100_000_000) {
       const eokVal = krw / 100_000_000;
-      const frac = Math.round(eokVal * 100) % 10 === 0 ? 1 : 2;
+      const isWholeEok = Math.abs(eokVal - Math.round(eokVal)) < 1e-6;
+      const frac = isWholeEok ? 0 : Math.round(eokVal * 100) % 10 === 0 ? 1 : 2;
       return `${Number(eokVal.toFixed(frac)).toLocaleString('ko-KR', {
         minimumFractionDigits: frac,
         maximumFractionDigits: frac,
-      })}억원`;
+      })}억 원`;
     }
     return `${Math.round(krw / 10_000).toLocaleString('ko-KR')}만 원`;
   };
@@ -318,7 +326,7 @@ export function renderYieldSlide(
         ],
         ['매매 희망가', fmtEok(askingPrice)],
         [
-          '보증금 차감 매입가 (매매가−보증금)',
+          netInvestLabel,
           expDepKrw > 0 && netExp !== netAsIs ? `${fmtEok(netAsIs)} → ${fmtEok(netExp)}` : fmtEok(netAsIs),
         ],
       ];
@@ -396,9 +404,9 @@ export function renderYieldSlide(
                   <small>${vacantCountHtml > 0 ? `${vacantCountHtml}개 호실 · 즉시 입주 가능` : '신규 임차 구성 가능'}</small>
                 </div>`
               : `<div class="yld-sub-box">
-                  <span>승계 보증금</span>
-                  <b>${totalDeposit > 0 ? fmtEok(totalDeposit) : '0원 (승계 없음)'}</b>
-                  <small>${totalDeposit > 0 ? `차감 매입가 ${fmtEok(netAsIs)}` : '매매가 전액 기준'}</small>
+                  <span>매매가 대비 단순 수익률</span>
+                  <b>${askingPrice > 0 && annualRent > 0 ? `연 ${((annualRent / askingPrice) * 100).toFixed(2)}%` : '-'}</b>
+                  <small>보증금 미차감 · 운영비 차감 전</small>
                 </div>`
           }
           ${
@@ -594,6 +602,7 @@ export function renderYieldSlide(
   const yieldLabels = buildYieldSharedLabels({
     hasRoneSeries: hasRoneData,
     isFullyVacant: isAllVacantNoDeposit,
+    isSyntheticSample: Boolean(data.isSyntheticSample) || data.landPriceHistory?.source === 'synthetic_sample',
   });
   const netLandPerPyMan = landPy > 0 && netAsIs > 0 ? Math.round(netAsIs / 10_000 / landPy) : landPerPyMan;
   const kpiBoxesHtml = `<div class="yld-land-kpis">
@@ -651,7 +660,7 @@ export function renderYieldSlide(
               isAllVacantNoDeposit
                 ? esc(yieldLabels.vacantCashSub)
                 : !(deltaPct > 0.01) && !data.stabilizedAssumption && annualRent > 0 && netAsIs > 0 && capAsIs > 0
-                  ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ 보증금 차감 매입가 ${(netAsIs / 1e8).toFixed(1)}억 원 = ${capAsIs.toFixed(2)}% (운영비·제세 차감 전)`
+                  ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ ${isV25Yield ? '실투입액' : '보증금 차감 매입가'} ${(netAsIs / 1e8).toFixed(1)}억 원 = ${capAsIs.toFixed(2)}% (운영비·제세 차감 전)`
                   : esc(cleanAssumption)
             }</div>
           </div>
@@ -661,7 +670,7 @@ export function renderYieldSlide(
               isAllVacantNoDeposit
                 ? esc(yieldLabels.vacantFallbackHeadline)
                 : hasRoneData && netLandPerPyMan > 0
-                  ? `보증금 차감 토지 ${netLandDisp} · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
+                  ? `${isV25Yield ? '보증금 승계 토지' : '보증금 차감 토지'} ${netLandDisp} · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
                   : `초기 지급액 ${netEokBandHtml} (매매가 ${askEokBandHtml} − 보증금 ${depEokBandHtml})`
             }</div>
             <div class="ybb-sub">${

@@ -11,13 +11,14 @@
 
 import { POSTURE_LEGAL_ONE_LINERS } from './fact-guards';
 import { lookupMunicipalZoningOrdinance } from '../../municipal-zoning-ordinance';
-import { sqmToPyeong } from '@/lib/utils/area-conversion';
+import { formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
 
 export interface TradingCompEntry {
   kind: 'actual' | 'asking';
   label: string;
   dateText: string;
   builtYearText: string;
+  farAndYearText: string;
   landAreaText: string;
   unitPriceText: string;
 }
@@ -25,6 +26,8 @@ export interface TradingCompEntry {
 export interface TradingValueAddVm {
   mode: 'numeric' | 'verification';
   actualSalesHeading: string;
+  askingListingsHeading: string;
+  actualSalesAvgLabel: string | null;
   actualSales: TradingCompEntry[];
   askingListings: TradingCompEntry[];
   singleCompBadge: string | null;
@@ -91,6 +94,7 @@ export function buildTradingValueAddVm(params: {
 
   const seenKeys = new Set<string>();
   const actualSales: TradingCompEntry[] = [];
+  const actualUnitValues: number[] = [];
   const askingListings: TradingCompEntry[] = [];
   let hasVerifiedActual = false;
 
@@ -132,22 +136,33 @@ export function buildTradingValueAddVm(params: {
       rawKind.includes('호가') ||
       c.isAsking === true;
 
+    const farPctVal = pos(c.farPct ?? c.far_pct ?? c.vlRat);
+    const farAndYearText =
+      [farPctVal ? `용적률 ${Math.round(farPctVal)}%` : '', builtYr ? `${Math.round(builtYr)}년` : '']
+        .filter(Boolean)
+        .join(' · ') || '용적률·연식 미확보';
+
     const entry: TradingCompEntry = {
       kind: isAsking ? 'asking' : 'actual',
       label,
       dateText,
       builtYearText: builtYr ? `${Math.round(builtYr)}년` : '',
+      farAndYearText,
       landAreaText:
         compLandSqm != null
-          ? `대지 ${sqmToPyeong(compLandSqm).toFixed(1)}평`
+          ? `대지 ${formatPyeong(compLandSqm, 1)}평`
           : compLandPy != null
             ? `대지 ${compLandPy.toFixed(1)}평`
             : '',
       unitPriceText: fmtPricePerPy(unitPerPy),
     };
     if (!isAsking && c.verified === true) hasVerifiedActual = true;
-    if (entry.kind === 'asking') askingListings.push(entry);
-    else actualSales.push(entry);
+    if (entry.kind === 'asking') {
+      askingListings.push(entry);
+    } else {
+      actualSales.push(entry);
+      if (unitPerPy != null && unitPerPy > 0) actualUnitValues.push(unitPerPy);
+    }
   }
 
   const totalComps = actualSales.length + askingListings.length;
@@ -176,7 +191,7 @@ export function buildTradingValueAddVm(params: {
   const builtYrNum = pos(params.builtYear);
   const seismicLabel =
     params.seismicConfirmed === true
-      ? '내진설계 반영됨 (구조안전확인서 대조)'
+      ? '내진설계 적용 여부 (건축물대장 기재 · 구조안전확인서 원문 대조 예정)'
       : builtYrNum != null && builtYrNum < 1988
         ? `${Math.round(builtYrNum)}년 준공 · 내진설계 의무화 이전 — 구조보강 검토 필요`
         : '대수선·증축 전 내진설계 적용 여부 확인 필요';
@@ -213,9 +228,21 @@ export function buildTradingValueAddVm(params: {
     ? '인근 실거래 사례 (등기·신고 확인)'
     : '인근 거래 사례 (중개인 제공 · 미검증)';
 
+  const avgActualMan =
+    actualUnitValues.length >= 2
+      ? Math.round(actualUnitValues.reduce((sum, v) => sum + v, 0) / actualUnitValues.length)
+      : null;
+  const actualSalesAvgLabel =
+    actualSales.length >= 2 && avgActualMan != null
+      ? `거래 ${actualSales.length}건 평균 ${fmtPricePerPy(avgActualMan)}`
+      : null;
+  const askingListingsHeading = '인근 매각 호가 (제시 기준 · 미거래 · 평균 산정 제외)';
+
   return {
     mode,
     actualSalesHeading,
+    askingListingsHeading,
+    actualSalesAvgLabel,
     actualSales: actualSales.slice(0, 3),
     askingListings: askingListings.slice(0, 3),
     singleCompBadge,

@@ -28,7 +28,7 @@ describe('IM v2 ViewModel SSOT', () => {
     expect(devSteps[2].desc).toContain('필지 경계');
 
     const vacantSteps = buildClosingStepsViewModel({ posture: 'income', isBlind: false, isAllVacant: true });
-    expect(vacantSteps[1].desc).toContain('인근 임대 시세');
+    expect(vacantSteps[1].desc).toContain('공실 유지관리 내역');
   });
 
   it('buildGalleryFallbackViewModel swaps blind headline and provides 4 checklist cards', () => {

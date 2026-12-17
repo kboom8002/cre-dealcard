@@ -724,10 +724,10 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     if (hasCriteriaGrade) {
       const ruleTokens: string[] = [];
       const keys = new Set(renderGrades.map((g) => String(g.key || '').trim()));
-      if (keys.has('walk') || renderGrades.some((g) => String(g.label || '').includes('역세권'))) ruleTokens.push('역세권 도보 5분↓');
-      if (keys.has('transit') || renderGrades.some((g) => String(g.label || '').includes('도로'))) ruleTokens.push('도로 20m↑·4차선·각지 중 해당');
-      if (keys.has('commercial') || renderGrades.some((g) => String(g.label || '').includes('상권'))) ruleTokens.push('배후 상권 120곳↑');
-      if (keys.has('amenity') || renderGrades.some((g) => String(g.label || '').includes('지가'))) ruleTokens.push('공시지가 연 +4.0%↑');
+      if (keys.has('walk') || renderGrades.some((g) => String(g.label || '').includes('역세권'))) ruleTokens.push('역세권 도보 5분 이내');
+      if (keys.has('transit') || renderGrades.some((g) => String(g.label || '').includes('도로'))) ruleTokens.push('도로 20m 이상·4차선·각지 중 해당');
+      if (keys.has('commercial') || renderGrades.some((g) => String(g.label || '').includes('상권'))) ruleTokens.push('배후 상권 120곳 이상');
+      if (keys.has('amenity') || renderGrades.some((g) => String(g.label || '').includes('지가'))) ruleTokens.push('공시지가 연 +4.0% 이상');
       if (ruleTokens.length > 0) {
         footerNotes.push(`※ 자체 지표 기준(우수): ${ruleTokens.join(' · ')}`);
       }

@@ -17,6 +17,9 @@ import { buildA23YieldFormula } from '@/domain/building/mobile-im/pptx/archetype
 import { renderYieldSlide } from '@/domain/building/mobile-im/pdf/slides/yield-slide';
 import { buildA24RentrollStacking } from '@/domain/building/mobile-im/pptx/archetypes/a24-rentroll-stacking';
 import { renderRentRollSlide } from '@/domain/building/mobile-im/pdf/slides/rentroll-slide';
+import { formatPyeong } from '@/lib/utils/area-conversion';
+import { extractLeaseFacts } from '@/domain/building/mobile-im/pptx/summary-highlights';
+import { buildSyntheticMobileImInput, IM_V2_COLD_HOLDOUT_SEEDS } from '@/lib/qa/im-v2-cold-holdout-seeds';
 
 describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A28)/자가vs임차 비교', () => {
   it('I-1 / I-2: preserves v2.0 5-posture sequences and keeps income v2.5 at 9 slides', () => {
@@ -265,5 +268,33 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
     expect(cmpVerif?.checklistItems.length).toBe(4);
     expect(slideXml).toContain('취득세 · 세무 조건');
     expect(html).toContain('취득세 · 세무 조건');
+  });
+
+  it('C2a-6 R13 rounding, IM-LIVE-08 near-term share, and IM-LIVE-06 vacancy elapsed months', () => {
+    expect(formatPyeong(980, 1)).toBe('296.5');
+    expect(formatPyeong(500, 1)).toBe('151.3');
+
+    const seed08 = IM_V2_COLD_HOLDOUT_SEEDS.find((s) => s.caseId === 'IM-LIVE-08')!;
+    const input08 = buildSyntheticMobileImInput(seed08, { layoutProfile: 'v2.5' });
+    const leaseFacts08 = extractLeaseFacts(input08.doc.body?.floor_leases, input08.doc.body?.ssot_summary);
+    expect(leaseFacts08?.expiryRangeLabel).toContain('2027.01 만기 2건(월 540만 원·전체의 9.2%)');
+
+    const vacVm = buildVacancySplitVm({
+      floorLeases: [
+        { floor: '1층', lease_state: '공실', area_sqm: 220 },
+        { floor: '2층', lease_state: '공실', area_sqm: 220 },
+      ],
+      askingPriceKrw: 10_800_000_000,
+      grossFloorAreaSqm: 1280,
+      asOfDate: '2026-12-01',
+      brokerExtras: {
+        vacancy_reason: '기존 사옥 임차인 계약 만료 퇴거 완료',
+        vacancy_since: '2026.06',
+      },
+    });
+    expect(vacVm).not.toBeNull();
+    expect(vacVm?.bannerDetail).toContain('퇴거 완료');
+    expect(vacVm?.leftCard.rows[0].value).toContain('2026.06~ (약 6개월 경과)');
+    expect(vacVm?.rightCard.heroValue).toBe('잔금일 인도·즉시 입주 협의');
   });
 });
