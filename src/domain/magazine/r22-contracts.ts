@@ -367,7 +367,7 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
       if (Number.isFinite(num)) return num <= 5 ? `${pctStr} 양호` : `${pctStr} 집계`;
       return `${pctStr} 집계`;
     })
-    .replace(/,\s*(?:격차|주의|부담|양호|선별|입지별|권역별|상권별|업종별)$/u, (_m, offset, full: string) => {
+    .replace(/(?:,\s*(?:격차|주의|부담|양호|선별|입지별|권역별|상권별|업종별|세\s*부담)|(?:와|과)\s*(?:운영|관리|선별))$/u, (_m, offset, full: string) => {
       const pcts = full.slice(0, offset).match(/\d+(?:\.\d+)?%/g) ?? [];
       if (pcts.length >= 2) return " 격차";
       const num = pcts.length === 1 ? parseFloat(pcts[0] ?? "") : NaN;

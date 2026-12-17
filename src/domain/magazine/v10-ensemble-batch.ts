@@ -671,7 +671,10 @@ function validateAtomAllVariants(params: {
   if (
     /단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|한국춤|춤\s*페스티벌|춤\s*축제|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|리츠\s*민원|(?<![1-4])분기까지\s*\d+건/.test(
       `${params.title} ${params.factLine}`,
-    )
+    ) ||
+    (params.channel === "economy_finance" &&
+      /오피스[^.\n]{0,16}거래/.test(`${params.title} ${params.factLine}`) &&
+      !/기준금리|국고채|회사채|대출금리/.test(`${params.title} ${params.factLine}`))
   ) {
     s0Count += 1;
     messages.push("NON_CRE_OR_ZERO_METRIC_NOISE");
@@ -979,7 +982,10 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (
-          /2030년\s*서울\s*오피스\s*공실/.test(a.title) &&
+          (/2030년\s*서울\s*오피스\s*공실/.test(a.title) ||
+            (a.licenseKind !== "public_stat_open" &&
+              /서울\s*오피스/.test(`${a.title} ${a.factLine}`) &&
+              !/분당|판교/.test(`${a.title} ${a.factLine}`))) &&
           a.regions.includes("bundang_pangyo")
         ) {
           return true;
@@ -1401,7 +1407,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 압구정 ${mGbd[1]}, 청담 ${mGbd[2]}입니다.`;
           }
         } else if (srcIdStr.startsWith("pub-rone-retail-seongsu-") && srcItem.summary) {
-          const mSd = srcItem.summary.match(/성수\(뚝섬\)(?:\s*공실률은|\s*)\(?(\d+\.\d+%)\)?.*?서울\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
+          const mSd = srcItem.summary.match(/성수\(뚝섬\)[^0-9]{0,18}(\d+\.\d+%).*?서울\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
           if (mSd) {
             deterministicTitleOverride = "성수(뚝섬)·서울 중대형 상가 공실 비교";
             factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) ${mSd[1]}, 서울 중대형 상가 평균 ${mSd[2]}입니다.`;
@@ -1650,8 +1656,17 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
         const narrowedRegions = (() => {
           const baseRegs =
             Array.isArray(srcItem.regions) && srcItem.regions.length > 0 ? srcItem.regions : ["all"];
-          if (baseRegs.length < 2 || licenseKind === "public_stat_open") return baseRegs;
           const atomText = `${title} ${factLine}`;
+          if (
+            licenseKind !== "public_stat_open" &&
+            baseRegs.includes("bundang_pangyo") &&
+            /서울\s*오피스/.test(atomText) &&
+            !/분당|판교/.test(atomText)
+          ) {
+            const withoutBbd = baseRegs.filter((r) => r !== "bundang_pangyo");
+            return withoutBbd.length > 0 ? withoutBbd : ["seoul_all"];
+          }
+          if (baseRegs.length < 2 || licenseKind === "public_stat_open") return baseRegs;
           const matchedCanonical: string[] = REGION_FOREIGN_ANCHOR_PATTERNS.filter((p) => p.re.test(atomText)).map(
             (p) =>
               p.key === "mapo"
@@ -1839,7 +1854,22 @@ export function selectRegionAtoms(
     ) {
       return false;
     }
-    if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법|지표가\s*불명확|…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원/.test(`${a.title} ${a.factLine}`)) return false;
+    if (/국고채[^.\n]{0,18}최종\s*금리|(?:^|\s)예정처\s+개정세법|지표가\s*불명확|…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원|리츠\s*민원|(?<![1-4])분기까지\s*\d+건/.test(`${a.title} ${a.factLine}`)) return false;
+    if (
+      a.channel === "economy_finance" &&
+      /오피스[^.\n]{0,16}거래/.test(`${a.title} ${a.factLine}`) &&
+      !/기준금리|국고채|회사채|대출금리/.test(`${a.title} ${a.factLine}`)
+    ) {
+      return false;
+    }
+    if (
+      regionKey === "bundang" &&
+      a.licenseKind !== "public_stat_open" &&
+      /서울\s*오피스/.test(`${a.title} ${a.factLine}`) &&
+      !/분당|판교/.test(`${a.title} ${a.factLine}`)
+    ) {
+      return false;
+    }
     if (audienceRole === "buyer" && /차환/.test(`${a.title} ${a.factLine}`)) return false;
     if (
       /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
@@ -1850,8 +1880,8 @@ export function selectRegionAtoms(
     }
     const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
       ? 75
-      : /11조/.test(a.factLine)
-        ? 66
+      : /11조|중대형\s*상가\s*평균/.test(a.factLine)
+        ? 67
         : 62;
     if (countNfcCodepoints(a.factLine) > maxFactAllowed) return false;
     if (
@@ -3278,6 +3308,19 @@ export async function buildMasterEnsemblesBatch(
                 }
               }
               const repairedHeadline = normalizeEnsembleHeadline(repaired.headline);
+              if (
+                cadence !== "monthly" &&
+                /압구정[^.\n]{0,14}4\.87%/.test(repairedHeadline) &&
+                candidateBullets.some((b) => /청담[^.\n]{0,16}26\.40%/.test(b) && !/압구정/.test(b))
+              ) {
+                for (let bi = 0; bi < candidateBullets.length; bi += 1) {
+                  if (/청담[^.\n]{0,16}26\.40%/.test(candidateBullets[bi] ?? "") && !/압구정/.test(candidateBullets[bi] ?? "")) {
+                    candidateBullets[bi] = applyKoreanOrphanNbspGuard(
+                      "압구정 중대형 상가 공실률은 청담(26.40%)보다 21.53%p 낮습니다.",
+                    );
+                  }
+                }
+              }
               if (cadence === "monthly" && res.fix.slotId !== "briefing[2]") {
                 if (
                   regionKey === "gbd" &&
