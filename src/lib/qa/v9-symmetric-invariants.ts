@@ -1740,7 +1740,7 @@ export function checkV9SymmetricInvariants(
     });
   }
   if (
-    /저공실·|고공실·|\d+\.\d+%\s*주목$|,\s*(?:(?:상가|오피스|금리|임대|세제|공실)\s*(?:부담|주의|우려|강세|약세))$/.test(
+    /저공실·|고공실·|\d+\.\d+%\s*주목$|,\s*(?:선별|입지별|권역별|상권별|업종별|(?:상가|오피스|금리|임대|세제|공실)\s*(?:부담|주의|우려|강세|약세))$/.test(
       edition.headline.trim(),
     )
   ) {
@@ -1749,8 +1749,8 @@ export function checkV9SymmetricInvariants(
       invariantId: "INV-16",
       severity: "S0",
       exactQuote: edition.headline,
-      message: "표지에 '저공실·서울 평균' 비문, 의미 없는 '주목' 꼬리, 또는 주어가 생략된 ', 상가 부담' 매달린 꼬리가 쓰여 오독을 유발합니다.",
-      fixInstruction: "'성수 중대형 상가 공실 4.37%, 서울 하회', '압구정 중대형 상가 공실 4.87% 양호', '여의도 오피스 공실 1.19%, 서울 평균 하회'로 명확히 쓰십시오.",
+      message: "표지에 '저공실·서울 평균' 비문, 의미 없는 '주목' 꼬리, 또는 절단된 ', 선별'/', 입지별'/', 상가 부담' 꼬리가 쓰여 오독을 유발합니다.",
+      fixInstruction: "'성수 중대형 상가 공실 4.37%, 서울 하회', '압구정 중대형 상가 공실 4.87% 양호', '당산역 중대형 상가 공실 7.92% 집계'로 명확히 완결하십시오.",
     });
   }
   if (
@@ -1770,17 +1770,18 @@ export function checkV9SymmetricInvariants(
     });
   }
   if (
-    /→|잠정\s*\d+건/.test(edition.headline) &&
+    (/→|잠정\s*\d+건/.test(edition.headline) ||
+      (edition.cadence !== "monthly" && /통건물\s*(?:계약|거래|신고)\s*\d+건/.test(edition.headline))) &&
     ctx.length > 40 &&
     /\d+\.\d+%/.test(ctx)
   ) {
     push({
       slotId: "headline",
       invariantId: "INV-16",
-      severity: "S1",
+      severity: edition.cadence !== "monthly" ? "S0" : "S1",
       exactQuote: edition.headline,
-      message: "신고기한 내 미신고 지연이 있는 45일 잠정 거래건수나 화살표('→')를 표지 훅으로 사용해 뉴스 가치와 신뢰도가 떨어집니다.",
-      fixInstruction: "확정 공실률·금리·인허가 팩트를 표지에 배치하십시오(예: '성수(뚝섬) 중대형 상가 공실 4.37% 양호').",
+      message: "신고기한 내 미신고 지연이 있는 45일 잠정 거래건수('잠정' 생략 포함)나 화살표('→')를 표지 훅으로 사용해 확정 통계로 오독됩니다.",
+      fixInstruction: "확정 공실률·금리·인허가 팩트를 표지에 배치하십시오(예: '성수 중대형 상가 공실 4.37%, 서울 하회').",
     });
   }
   if (

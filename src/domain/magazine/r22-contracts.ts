@@ -367,11 +367,11 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
       if (Number.isFinite(num)) return num <= 5 ? `${pctStr} 양호` : `${pctStr} 집계`;
       return `${pctStr} 집계`;
     })
-    .replace(/,\s*(?:격차|주의|부담|양호)$/u, (_m, offset, full: string) => {
+    .replace(/,\s*(?:격차|주의|부담|양호|선별|입지별|권역별|상권별|업종별)$/u, (_m, offset, full: string) => {
       const pcts = full.slice(0, offset).match(/\d+(?:\.\d+)?%/g) ?? [];
       if (pcts.length >= 2) return " 격차";
       const num = pcts.length === 1 ? parseFloat(pcts[0] ?? "") : NaN;
-      if (Number.isFinite(num)) return num >= 9 ? " 고공실" : num <= 5 ? " 양호" : " 주의";
+      if (Number.isFinite(num)) return num <= 5 ? " 양호" : " 집계";
       return "";
     })
     .replace(
@@ -476,7 +476,8 @@ export function compressBriefingBulletToBudget(
     .replace(/([가-힣])해보시길/g, "$1해 보시길")
     .replace(/(?<![0-9'])26년\s*([1-4]분기|(?:1[0-2]|[1-9])월)/g, "2026년 $1")
     .replace(/^예정처\s+(?!(?:는|가|의|에)(?:\s|$))/u, "예정처는 ")
-    .replace(/^국토(?:교통)?부\s+(?!(?:는|가|의|에|에서|공개자료|실거래)(?:\s|$|[가-힣]{0,2}(?:\s|$)))/u, "국토부에 따르면 ")
+    .replace(/^국토(?:교통)?부의\s+(?=[가-힣·()]+\s*(?:5억|통건물))/u, "국토부 집계 ")
+    .replace(/^국토(?:교통)?부\s+(?!(?:는|가|의|에|에서|집계|공개자료|실거래)(?:\s|$|[가-힣]{0,2}(?:\s|$)))/u, "국토부에 따르면 ")
     .replace(/기업대출(?=\s*(?:\(잠정\)|잠정)\s*(?:연\s*)?\d)/g, "기업대출금리")
     .replace(/(11월(?:\s*26일)?\s*(?:한은\s*)?)?기준금리(?:는|가|를)?\s*(?:연\s*)?3\.25%\s*인상/g, "$1기준금리 0.25%p 인상(연 3.25%)")
     .replace(/11월\s*(?:연\s*)?3\.25%\s*인상/g, "11월 기준금리 0.25%p 인상(연 3.25%)")

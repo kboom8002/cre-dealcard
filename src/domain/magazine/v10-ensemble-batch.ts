@@ -217,6 +217,7 @@ export function cleanV10FactOrthography(text: string): string {
       /((?:기업대출(?:금리)?|기준금리|국고채\s*\d+년물|회사채[^%\n]{0,10})(?:\(잠정\)|\s+잠정)?[은는이가]?\s*)(?!연\s)(\d+\.\d+%)(?!p|포인트)/g,
       "$1연 $2",
     )
+    .replace(/국토(?:교통)?부의\s+(?=[가-힣·()]+\s*(?:5억|통건물))/g, "국토부 집계 ")
     .replace(/국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)/g, "국토부 공개자료 자체 집계 기준")
     .replace(/^국토(?:교통)?부\s+(?=(?:20\d{2}년|\d{1,2}분기|\d{1,2}월|최근|상반기|하반기|기준))/u, "국토부에 따르면 ")
     .replace(
@@ -296,6 +297,7 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
       /((?:기업대출(?:금리)?|기준금리|국고채\s*\d+년물|회사채[^%\n]{0,10})(?:\(잠정\)|\s+잠정)?[은는이가]?\s*)(?!연\s)(\d+\.\d+%)(?!p|포인트)/g,
       "$1연 $2",
     )
+    .replace(/국토(?:교통)?부의\s+(?=[가-힣·()]+\s*(?:5억|통건물))/g, "국토부 집계 ")
     .replace(/국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)/g, "국토부 공개자료 자체 집계 기준")
     .replace(/^국토(?:교통)?부\s+(?=(?:20\d{2}년|\d{1,2}분기|\d{1,2}월|최근|상반기|하반기|기준))/u, "국토부에 따르면 ")
     .replace(
@@ -527,10 +529,21 @@ function pickBalancedAtomCandidates(
         return Array.isArray(item.regions) && item.regions.includes(reg);
       });
       pushReserved(chRegCand);
+      // 45일 실거래(molit-recent)가 real_estate 1순위로 예약된 권역은 R-ONE 오피스/권역 공실 카드(예: 판교테크노밸리 4.10%)도 함께 예약
+      if (targetCh === "real_estate" && String(chRegCand?.id ?? "").startsWith("pub-molit-recent-")) {
+        const secondReCand = rankedPool.find((item) => {
+          if (item.channel !== "real_estate") return false;
+          if (String(item.id ?? "").startsWith("pub-molit-recent-")) return false;
+          const key = String(item.eventClusterId || item.id || item.title);
+          if (usedIds.has(key)) return false;
+          return Array.isArray(item.regions) && item.regions.includes(reg);
+        });
+        pushReserved(secondReCand);
+      }
     }
   }
 
-  // Step A.2.5: 희소 권역(songpa·bundang 등)도 3~4개 서로 다른 채널이 확보되도록 핵심 순수 거시(당일 국고채 + 기준금리 인상 + 대출/채권 + 세제 + 서울 부동산) 우선 예약
+  // Step A.2.5: 희소 권역(songpa·bundang·seongsu 등)도 3~4개 서로 다른 채널이 확보되도록 핵심 순수 거시(당일 국고채 + 기준금리 인상 + 대출/채권 + 세제 + 서울 부동산) 우선 예약
   const bokDailyKtbCand = rankedPool.find(
     (item) =>
       item.channel === "economy_finance" &&
@@ -546,7 +559,7 @@ function pickBalancedAtomCandidates(
       String(item.id ?? "").startsWith("pub-bok-base-rate-change-") &&
       !usedIds.has(String(item.eventClusterId || item.id || item.title)),
   );
-  if (bokHikeCand && cadence !== "monthly") {
+  if (bokHikeCand) {
     pushReserved(bokHikeCand);
   }
   const naboTaxCand = rankedPool.find(
@@ -783,7 +796,7 @@ export async function buildVerifiedIssueAtomsBatch(
 }> {
   const cadence = opts.cadence;
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(cadence);
-  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 28, 32));
+  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 32, 36));
   const warnings: string[] = [];
   let tokensUsed = 0;
 
@@ -877,7 +890,7 @@ export async function buildVerifiedIssueAtomsBatch(
         ) {
           return true;
         }
-        if (/서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|리츠\s*민원|(?<![1-4])분기까지\s*\d+건|서울\s*상가\s*평균\s*9\.90%|(?<![0-9,])735가구|4\.37·9\.90%|서울\s*9\.90%\s+신촌|(?:봤|왔|갔|냈|됐|했|났|졌|썼|뒀)다(?=[.!?]|\s|$)/.test(`${a.title} ${a.factLine}`)) {
+        if (/서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|리츠\s*민원|(?<![1-4])분기까지\s*\d+건|서울\s*상가\s*평균\s*9\.90%|성수\(뚝섬\)\s*공실률은|(?<![0-9,])735가구|4\.37·9\.90%|서울\s*9\.90%\s+신촌|(?:봤|왔|갔|냈|됐|했|났|졌|썼|뒀)다(?=[.!?]|\s|$)/.test(`${a.title} ${a.factLine}`)) {
           return true;
         }
         if (/상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) && (!/2024년/.test(a.factLine) || !/38개국/.test(a.factLine))) {
@@ -961,7 +974,7 @@ export async function buildVerifiedIssueAtomsBatch(
         }
         if (
           /풍납동[^.\n]{0,28}33층/.test(a.factLine) &&
-          /계획구역|고시/.test(JSON.stringify(a.actionVariants.owner))
+          /계획구역|고시|변화와\s*향후\s*배후/.test(JSON.stringify(a.actionVariants.owner))
         ) {
           return true;
         }
@@ -975,7 +988,6 @@ export async function buildVerifiedIssueAtomsBatch(
           (a.eventClusterId ?? "").includes("molit-recent-") &&
           (!/5억\s*원\s*이상/.test(a.factLine) ||
             !/직전\s*45일/.test(a.factLine) ||
-            !/최근\s*계약일\s*\d{1,2}\/\d{1,2}/.test(a.factLine) ||
             /11\/2~12\/17/.test(a.factLine) ||
             /45일\s*신고|최근\s*계약\s*\d{1,2}월/.test(a.title))
         ) {
@@ -1491,9 +1503,9 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
               negative: "정비 기간 중 공사 동선 변화와 인근 상권 공실을 먼저 확인하셔야 합니다.",
             },
             owner: {
-              positive: "배후 세대 확충에 맞춰 보유 건물 저층부 업종 고도화를 검토하실 때입니다.",
-              neutral: "정비 일정에 따른 배후 세대 유입과 상권 동선 변화를 살펴보시길 권합니다.",
-              negative: "정비 기간 상권 동선 변화와 향후 배후 세대 유입을 함께 따지실 때입니다.",
+              positive: "배후 세대 확충에 맞춰 보유 건물 저층부 업종을 살피실 때입니다.",
+              neutral: "정비 일정에 따른 배후 세대 유입과 동선 변화를 살펴보시길 권합니다.",
+              negative: "정비 기간 상권 동선과 배후 세대 유입을 함께 따지실 때입니다.",
             },
           };
         }
@@ -2449,6 +2461,29 @@ export async function buildMasterEnsemblesBatch(
             if (/저공실·서울\s*평균\s*9\.90%/.test(h) && /성수/.test(h) && /4\.37%/.test(roleGroundingContext)) {
               h = "성수 중대형 상가 공실 4.37%, 서울 하회";
             }
+            if (
+              cadence !== "monthly" &&
+              /통건물\s*(?:계약|거래|신고|45일)\s*(?:잠정\s*)?\d+건/.test(h)
+            ) {
+              if (regionKey === "seongsu" && /4\.37%/.test(roleGroundingContext)) {
+                h =
+                  stance === "negative" && /8\.39%/.test(roleGroundingContext)
+                    ? "성수 공실 4.37%·홍대·합정 8.39% 격차"
+                    : coverMaxForCadence >= 25
+                      ? "성수 중대형 상가 공실 4.37%, 서울 하회"
+                      : "성수 중대형 상가 4.37% 저공실";
+              } else if (regionKey === "bundang" && /4\.10%/.test(roleGroundingContext)) {
+                h =
+                  stance === "negative" && /10\.91%/.test(roleGroundingContext)
+                    ? "판교 4.10%·분당역세권 10.91% 공실"
+                    : "판교테크노밸리 오피스 공실 4.10% 양호";
+              } else if (regionKey === "gbd" && /4\.87%/.test(roleGroundingContext)) {
+                h =
+                  stance === "negative" && /26\.40%/.test(roleGroundingContext)
+                    ? "청담 중대형 상가 공실 26.40% 부담"
+                    : "압구정 중대형 상가 공실 4.87% 양호";
+              }
+            }
             if (/여의도\s*오피스\s*공실\s*1\.19%/.test(h) && /,\s*상가\s*부담$/.test(h)) {
               h =
                 stance === "negative" && /17\.45%/.test(roleGroundingContext)
@@ -2523,7 +2558,11 @@ export async function buildMasterEnsemblesBatch(
             if (
               mKtbCtx &&
               /3년물/.test(next) &&
-              (!/국고채\s*3년물/.test(next) || !next.includes(mKtbCtx[2]) || /보다\s*\d{1,2}일\s*(?:낮|높)/.test(next))
+              (!/국고채\s*3년물/.test(next) ||
+                !next.includes(mKtbCtx[2]) ||
+                /한국은행의\s*[^.\n]*국고채/.test(next) ||
+                !/내렸|하락|낮|올랐|상승|높|보합/.test(next) ||
+                /보다\s*\d{1,2}일\s*(?:낮|높)/.test(next))
             ) {
               const ktbTail =
                 mKtbCtx[4] === "올랐"
@@ -2537,12 +2576,20 @@ export async function buildMasterEnsemblesBatch(
             } else if (
               regionKey === "bundang" &&
               /서울\s*오피스/.test(next) &&
-              !/분당|판교/.test(next) &&
-              /4\.10%/.test(roleGroundingContext)
+              !/분당|판교/.test(next)
             ) {
-              next = /4\.10%/.test(combo.headline)
-                ? "판교테크노밸리 오피스 공실률은 서울 평균(5.38%)을 1.28%p 밑돕니다."
-                : "판교테크노밸리 오피스 공실률은 4.10%(서울 평균 5.38%)입니다.";
+              if (/4\.10%/.test(roleGroundingContext)) {
+                next = /4\.10%/.test(combo.headline)
+                  ? "판교테크노밸리 오피스 공실률은 서울 평균(5.38%)을 1.28%p 밑돕니다."
+                  : "판교테크노밸리 오피스 공실률은 4.10%(서울 평균 5.38%)입니다.";
+              } else {
+                const mBbdTx = roleGroundingContext.match(/분당구\s+5억\s*원\s*이상\s*통건물은\s*잠정\s*(\d+)건/);
+                if (mBbdTx) {
+                  next = `국토부 집계 최근 45일 분당구 5억 원 이상 통건물 계약은 잠정 ${mBbdTx[1]}건입니다.`;
+                } else if (/0\.60%/.test(roleGroundingContext)) {
+                  next = "분당역세권 중대형 상가 공실률은 경기(11.97%)를 크게 밑돕니다.";
+                }
+              }
             } else if (/판교보다/.test(next) && /10\.91%/.test(next) && /4\.10%/.test(roleGroundingContext)) {
               next = "오피스 공실률은 판교테크노밸리 4.10%, 분당역세권 10.91%입니다.";
             } else if (/11월[^.\n]{0,16}기준금리[^.\n]{0,16}3\.25%/.test(next) && !/인상|상향|올랐|올렸|0\.25%p/.test(next)) {
@@ -2835,8 +2882,10 @@ export async function buildMasterEnsemblesBatch(
             );
             const candidateFallbacks = [
               detShort,
+              buildShortDeterministicAdvice(role, a.channel, idx + 1, stance),
               buildShortDeterministicAdvice(role, a.channel, idx + 2, stance),
               buildShortDeterministicAdvice(role, a.channel, idx + 3, stance),
+              buildShortDeterministicAdvice(role, a.channel, idx + 4, stance),
               fallbackShort,
               cleanV10Orthography(rawAction, role),
             ].filter(Boolean);
@@ -2852,7 +2901,10 @@ export async function buildMasterEnsemblesBatch(
             const budgeted = fitAdviceToRemainingBudget({
               factLine: cleanFact,
               preferredAdvice: effectivePreferredAdvice,
-              fallbackAdvices: [...unusedCandidateFallbacks, ...candidateFallbacks],
+              fallbackAdvices:
+                unusedCandidateFallbacks.length > 0
+                  ? unusedCandidateFallbacks
+                  : candidateFallbacks,
               maxTotalChars: R22_COPY_BUDGET.cardBriefMaxNfc,
             });
             const endingId = detectActionEndingTag(budgeted.actionLine);
