@@ -14,7 +14,7 @@
  */
 import type { InvestmentPosture } from '@/domain/ontology';
 import type { DeckSequenceInput } from '../deck-sequencer';
-import type { MobileImPptxInput } from '../pptx-renderer';
+import type { MobileImPptxInput } from '../pptx-renderer-types';
 import type { resolveDualLineAddress } from '../address-display';
 import { readBrokerExtras } from '../broker-extras-slides';
 import { resolveOverviewSpecs } from '../spec-resolver';

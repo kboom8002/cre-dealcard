@@ -57,6 +57,10 @@ const stages = [
           name: 'IM v2.5 Characterization Baseline (W0)',
           cmd: 'node scripts/qa/im-characterization-baseline.mjs --profile v25 --check',
         },
+        {
+          name: 'IM Pro-Deck prepareDeck Characterization (W4 S0)',
+          cmd: 'npx vitest run src/tests/unit/prepare-deck-pro-characterization.test.ts',
+        },
       ]
     : []),
   {

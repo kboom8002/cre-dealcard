@@ -1,0 +1,34 @@
+{
+  "IM-LIVE-01/v2.0": {
+    "slides": 36,
+    "deckHash": "41d315ad5b807ec357c4bc782e771439caccaac334470b14888db56905173334"
+  },
+  "IM-LIVE-01/v2.5": {
+    "slides": 36,
+    "deckHash": "509bb0c6749a8a8b2ad8b7e060a4c955481d688cf7aa9365230efd94fd58482e"
+  },
+  "IM-LIVE-03/v2.0": {
+    "slides": 36,
+    "deckHash": "e8fb51394c87a63ea2ff070aa0eacfe2c4b452893d9a0c3ed8707682d571c331"
+  },
+  "IM-LIVE-03/v2.5": {
+    "slides": 36,
+    "deckHash": "38ba3da035c5cf33e073aa3b22de1bcb2142ce05e50cc10b9340b1f91fb17261"
+  },
+  "IM-LIVE-04/v2.0": {
+    "slides": 36,
+    "deckHash": "51c13399e656f48d1abe474b61f64bcf741823fb0673749435b1fca5b9645a61"
+  },
+  "IM-LIVE-04/v2.5": {
+    "slides": 36,
+    "deckHash": "6e79b5806e2df093712adc9de7a43f1604fe4829e2b6602a2b9422687b5c2cd3"
+  },
+  "IM-LIVE-06/v2.0": {
+    "slides": 36,
+    "deckHash": "58aa03caa39125f16ebe56614b039ba47cbae94ef7d6c9f2b1e23a88d54470c8"
+  },
+  "IM-LIVE-06/v2.5": {
+    "slides": 36,
+    "deckHash": "83ac4c22b9c5717ea728868a7a113e0b62cc542488132dd9582ff2d2c2098a0a"
+  }
+}
