@@ -253,7 +253,7 @@ export function cleanV10FactOrthography(text: string): string {
     .replace(/(?:전체|총)\s*6건\s*(?:중|가운데)(?=[^.\n]{0,28}풍납동)/g, "전체 7건 심의 중")
     .replace(/경기\s*상가\s*평균(?=(?:은|이|도|과|와|보다|을|를|\s|\()*(?:11\.97%|\(11\.97%\)))/g, "경기 중대형 상가 평균")
     .replace(/공실은(?=\s+[가-힣0-9(])/g, "공실률은")
-    .replace(/(\d+\.\d+%)·(?=(?:분당역세권|판교테크노밸리|영등포역|당산역|청담|압구정|논현|테헤란로|홍대|망원|서울|경기)\s)/g, "$1, ")
+    .replace(/(\d+\.\d+%)·(?=(?:분당역세권|판교테크노밸리|영등포역|당산역|청담|압구정|논현|테헤란로|홍대|망원|잠실|송파|성수|여의도|서울|경기))/g, "$1, ")
     .replace(/^OECD\s*통계\s+(?=20\d{2}년)/u, "OECD 통계로 본 ")
     .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
     .replace(/[ \t]+/g, " ")
@@ -328,7 +328,7 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     .replace(/(?:전체|총)\s*6건\s*(?:중|가운데)(?=[^.\n]{0,28}풍납동)/g, "전체 7건 심의 중")
     .replace(/경기\s*상가\s*평균(?=(?:은|이|도|과|와|보다|을|를|\s|\()*(?:11\.97%|\(11\.97%\)))/g, "경기 중대형 상가 평균")
     .replace(/공실은(?=\s+[가-힣0-9(])/g, "공실률은")
-    .replace(/(\d+\.\d+%)·(?=(?:분당역세권|판교테크노밸리|영등포역|당산역|청담|압구정|논현|테헤란로|홍대|망원|서울|경기)\s)/g, "$1, ")
+    .replace(/(\d+\.\d+%)·(?=(?:분당역세권|판교테크노밸리|영등포역|당산역|청담|압구정|논현|테헤란로|홍대|망원|잠실|송파|성수|여의도|서울|경기))/g, "$1, ")
     .replace(/(?:명동|종로|신당동|망우동|수서)\s+(관심|보유)\s*건물/g, "$1 건물")
     .replace(/가정\s*수익률|수익률\s*가정/g, "당사 예시 수익률")
     .replace(/한국부동산원\s+((?:(?:20)?\d\d년\s*)?[1-4]분기)\s+(?!조사|집계|발표|임대동향|통계)/g, "한국부동산원의 $1 ")
@@ -987,7 +987,7 @@ export async function buildVerifiedIssueAtomsBatch(
           return true;
         }
         if (
-          /5억\+|\d+\.\d+%·분당역세권|^OECD\s*통계\s+2024년|부속토지\s*세후\s*수지|시세를\s*보실\s*때입니다/.test(
+          /5억\+|\d+\.\d+%·(?:분당역세권|논현)|^OECD\s*통계\s+2024년|부속토지\s*세후\s*수지|시세를\s*보실\s*때입니다/.test(
             `${a.title} ${a.factLine} ${JSON.stringify(a.actionVariants)}`,
           )
         ) {
@@ -2515,7 +2515,7 @@ export async function buildMasterEnsemblesBatch(
             }
             if (
               cadence !== "monthly" &&
-              /통건물\s*(?:계약|거래|신고|45일)\s*(?:잠정\s*)?\d+건/.test(h)
+              /통건물[^.\n]{0,22}\d+건/.test(h)
             ) {
               if (regionKey === "seongsu" && /4\.37%/.test(roleGroundingContext)) {
                 h =
@@ -2524,6 +2524,11 @@ export async function buildMasterEnsemblesBatch(
                     : coverMaxForCadence >= 25
                       ? "성수 중대형 상가 공실 4.37%, 서울 하회"
                       : "성수 중대형 상가 4.37% 저공실";
+              } else if (regionKey === "songpa" && /16\.05%/.test(roleGroundingContext)) {
+                h =
+                  coverMaxForCadence >= 25
+                    ? "잠실·송파 중대형 상가 공실 16.05% 주의"
+                    : "잠실·송파 중대형 상가 16.05% 고공실";
               } else if (regionKey === "bundang" && /4\.10%/.test(roleGroundingContext)) {
                 h =
                   stance === "negative" && /10\.91%/.test(roleGroundingContext)
@@ -2536,7 +2541,10 @@ export async function buildMasterEnsemblesBatch(
                     : "압구정 중대형 상가 공실 4.87% 양호";
               }
             }
-            if (/여의도\s*오피스\s*공실\s*1\.19%/.test(h) && (/,\s*상가\s*부담$/.test(h) || /,\s*상가와\s*격차$/.test(h))) {
+            if (
+              /여의도\s*오피스\s*공실\s*1\.19%/.test(h) &&
+              /,\s*상가(?:\s*(?:부담|관리|주의|변수|점검)|와\s*격차)$/.test(h)
+            ) {
               h =
                 stance === "negative" && /17\.45%/.test(roleGroundingContext)
                   ? "영등포역 중대형 상가 공실 17.45% 고공실"
@@ -2849,12 +2857,10 @@ export async function buildMasterEnsemblesBatch(
             } else if (
               regionKey === "ybd" &&
               /1\.19%/.test(headline) &&
-              (/1\.19%/.test(briefingBullets[2] ?? "") || !/공실/.test(briefingBullets[2] ?? "")) &&
-              /7\.92%/.test(roleGroundingContext) &&
-              /17\.45%/.test(roleGroundingContext)
+              /5\.38%/.test(roleGroundingContext)
             ) {
               briefingBullets[2] = applyKoreanOrphanNbspGuard(
-                "영등포구 중대형 상가 공실률은 당산역 7.92%, 영등포역 17.45%입니다.",
+                "여의도 오피스 공실률은 서울 오피스 평균(5.38%)을 크게 밑돕니다.",
               );
             }
             if (
@@ -2908,7 +2914,9 @@ export async function buildMasterEnsemblesBatch(
             const isSituationSpecificLockedAtom =
               /풍납동[^.\n]{0,28}33층/.test(a.factLine) ||
               (a.eventClusterId ?? "").includes("pub-rone-office-ybd") ||
-              (a.eventClusterId ?? "").includes("pub-rone-retail-bbd");
+              (a.eventClusterId ?? "").includes("pub-rone-retail-bbd") ||
+              (a.eventClusterId ?? "").includes("pub-nabo-tax-revision") ||
+              (a.eventClusterId ?? "").includes("pub-oecd-inheritance-tax");
             let cleanAction =
               isMolitCard ||
               (isSituationSpecificLockedAtom && !usedEndings.has(detectActionEndingTag(preferredBaseAction)))
@@ -2917,7 +2925,7 @@ export async function buildMasterEnsemblesBatch(
                     preferredBaseAction,
                     "calm_advisor",
                     idx,
-                    usedEndings,
+                    new Set(usedEndings),
                     stance,
                   );
             if (!isMolitCard && usedEndings.has(detectActionEndingTag(cleanAction))) {
@@ -2926,7 +2934,7 @@ export async function buildMasterEnsemblesBatch(
                   cleanAction,
                   "calm_advisor",
                   idx + shift,
-                  usedEndings,
+                  new Set(usedEndings),
                   stance,
                 );
                 if (!usedEndings.has(detectActionEndingTag(rotated))) {
@@ -3434,6 +3442,55 @@ export async function buildMasterEnsemblesBatch(
               );
             }
             if (
+              cadence !== "monthly" &&
+              regionKey === "seongsu" &&
+              /성수[^.\n]{0,16}4\.37%/.test(headline) &&
+              /9\.90%/.test(roleGroundingContext)
+            ) {
+              const idxSeongsuPass = briefingBullets.findIndex((b) => /성수|9\.90%/.test(b));
+              if (idxSeongsuPass >= 0) {
+                briefingBullets[idxSeongsuPass] = applyKoreanOrphanNbspGuard(
+                  "성수 중대형 상가 공실률은 서울 평균(9.90%)의 절반 이하입니다.",
+                );
+              }
+            }
+            if (
+              cadence !== "monthly" &&
+              regionKey === "songpa" &&
+              /잠실·?송파[^.\n]{0,16}16\.05%/.test(headline) &&
+              /9\.90%/.test(roleGroundingContext)
+            ) {
+              const idxSongpaPass = briefingBullets.findIndex((b) => /잠실|9\.90%|16\.05%/.test(b));
+              if (idxSongpaPass >= 0) {
+                briefingBullets[idxSongpaPass] = applyKoreanOrphanNbspGuard(
+                  "잠실·송파 중대형 상가 공실률은 서울 평균(9.90%)을 6.15%p 웃돕니다.",
+                );
+              }
+            }
+            if (
+              cadence !== "monthly" &&
+              regionKey === "bundang" &&
+              /0\.60%/.test(headline) &&
+              /11\.97%/.test(roleGroundingContext)
+            ) {
+              const idxBbdPass = briefingBullets.findIndex((b) => /분당역세권|0\.60%|11\.97%/.test(b));
+              if (idxBbdPass >= 0) {
+                briefingBullets[idxBbdPass] = applyKoreanOrphanNbspGuard(
+                  "분당역세권 중대형 상가 공실률은 경기 평균(11.97%)을 크게 밑돕니다.",
+                );
+              }
+            }
+            const mKtbPass = roleGroundingContext.match(
+              /(\d{1,2}월\s*\d{1,2}일)\s*국고채\s*3년물\s*금리는\s*연\s*(\d+\.\d+%)\s*로\s*([^(\n]+?\(연\s*\d+\.\d+%\))\s*보다\s*(내렸습니다|올랐습니다)/,
+            );
+            if (mKtbPass && headline.includes(mKtbPass[2])) {
+              briefingBullets = briefingBullets.map((b) =>
+                /국고채\s*3년물/.test(b) && b.includes(mKtbPass[2])
+                  ? applyKoreanOrphanNbspGuard(`${mKtbPass[1]} 국고채 3년물 금리는 ${mKtbPass[3]}보다 ${mKtbPass[4]}.`)
+                  : b,
+              );
+            }
+            if (
               cadence === "monthly" &&
               regionKey === "ybd" &&
               /7\.92%/.test(headline) &&
@@ -3441,6 +3498,15 @@ export async function buildMasterEnsemblesBatch(
             ) {
               briefingBullets[2] = applyKoreanOrphanNbspGuard(
                 "3분기 영등포역 중대형 상가 공실률은 17.45%로 당산역보다 높습니다.",
+              );
+            } else if (
+              cadence === "monthly" &&
+              regionKey === "ybd" &&
+              /1\.19%/.test(headline) &&
+              /5\.38%/.test(roleGroundingContext)
+            ) {
+              briefingBullets[2] = applyKoreanOrphanNbspGuard(
+                "여의도 오피스 공실률은 서울 오피스 평균(5.38%)을 크게 밑돕니다.",
               );
             }
             briefingBullets = briefingBullets.map((b) => applyKoreanOrphanNbspGuard(b));

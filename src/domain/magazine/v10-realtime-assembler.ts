@@ -50,7 +50,7 @@ const NEGATIVE_CALM_ADVISOR_BANK: readonly VoiceEndingOption[] = [
   { endingId: "E6", phrase: "보수적으로 살피는 편이 안전합니다." },
   { endingId: "E2", phrase: "보수적으로 따져 보실 때입니다." },
   { endingId: "E1", phrase: "꼼꼼히 비교해 보시길 권합니다." },
-  { endingId: "E3", phrase: "완충 여력부터 살피는 일이 먼저입니다." },
+  { endingId: "E3", phrase: "살피는 일이 먼저입니다." },
 ];
 
 const VOICE_ENDING_BANK: Readonly<Record<V10VoicePreset, readonly VoiceEndingOption[]>> = {
