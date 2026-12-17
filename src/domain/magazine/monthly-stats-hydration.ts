@@ -594,9 +594,8 @@ function buildBokBuyerImplication(params: {
   const periodDiff = hasTrend
     ? Math.round((params.loanRatePct - params.firstLoanRatePct!) * 100) / 100
     : 0;
-  const latestMonthNum = params.latestPeriodLabel?.match(/\.(\d{2})$/)?.[1]
-    ? `${parseInt(params.latestPeriodLabel.match(/\.(\d{2})$/)![1], 10)}월`
-    : '해당 월';
+  const mLabelNum = params.latestPeriodLabel?.match(/\.(\d{2})$/)?.[1] ?? params.latestPeriodLabel?.match(/^(\d{1,2})월$/)?.[1];
+  const latestMonthNum = mLabelNum ? `${parseInt(mLabelNum, 10)}월` : '해당 월';
   const compareClause = hasBase
     ? spreadPct! > 0
       ? `${latestMonthNum} 당시 한국은행 기준금리(연 ${(params.sameMonthBaseRatePct as number).toFixed(2)}%)보다 ${spreadAbsStr}%p 높았습니다.`
@@ -619,7 +618,7 @@ function buildBokBuyerImplication(params: {
       : '';
 
   if (params.audienceRole === 'owner') {
-    return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 대출 만기 전 금융사별 대환 금리와 고정·변동 비중, 일부 상환 여부를 미리 비교해 보시길 권합니다.`;
+    return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 대출 만기에 앞서 금융사별 대환 금리와 고정·변동 비중, 일부 상환 여부를 비교해 보시길 권합니다.`;
   }
   return `${trendLead}${subsequentNote ? `${subsequentNote},` : ''} 매입 검토 시 운영비를 뺀 순임대수입으로 대출 이자를 감당할 수 있는지 실제 대출 견적으로 확인해 보시길 권합니다.`;
 }
@@ -695,8 +694,10 @@ function buildBokLoanRateChart(
   const series: MonthlyChartSeriesPoint[] = hasLiveRates
     ? liveSlice.map((pt) => {
         const monthBase = resolveBokBaseRateForYm(pt.ym || pt.periodLabel, bokBaseRates);
-        return {
-          label: pt.periodLabel,
+        const mPeriod = pt.periodLabel.match(/^\d{2}\.(\d{2})$/)?.[1] ?? pt.periodLabel.match(/^(\d{1,2})월$/)?.[1];
+      const unifiedLabel = mPeriod ? `${parseInt(mPeriod, 10)}월` : toKoMonthLabel(pt.periodLabel);
+      return {
+          label: unifiedLabel,
           primaryValue: pt.corporateLoanRatePct,
           ...(monthBase !== null ? { secondaryValue: monthBase } : {}),
           displayPrimary: `연 ${pt.corporateLoanRatePct.toFixed(2)}%`,
@@ -764,9 +765,8 @@ function buildBokLoanRateChart(
   const rebOfficeRegion = regionKey === 'cbd' ? '도심' : meta.primaryDistrict;
 
   const latestPeriodLabel = hasLiveRates ? series[series.length - 1].label : '';
-  const latestMonthShort = latestPeriodLabel.match(/\.(\d{2})$/)?.[1]
-    ? `${parseInt(latestPeriodLabel.match(/\.(\d{2})$/)![1], 10)}월`
-    : '동월';
+  const mLatestShort = latestPeriodLabel.match(/\.(\d{2})$/)?.[1] ?? latestPeriodLabel.match(/^(\d{1,2})월$/)?.[1];
+  const latestMonthShort = mLatestShort ? `${parseInt(mLatestShort, 10)}월` : '동월';
   const momText =
     momDiffPct !== null && prevRate
       ? `전월비 ${momDiffPct >= 0 ? '+' : ''}${momDiffPct.toFixed(2)}%p`
@@ -799,10 +799,10 @@ function buildBokLoanRateChart(
       ? '기업대출금리·동월 기준금리 추이'
       : `${rebOfficeRegion} 오피스 금리·수익률 비교 예시`,
     subtitle: hasLiveRates
-      ? `예금은행 신규 기업대출금리(출처 한국은행 ECOS, 연 %) ${liveMonthCountLabel}`
+      ? `예금은행 신규 기업대출금리(한국은행 경제통계시스템(ECOS), 연 %) ${liveMonthCountLabel}`
       : '공식 한국은행 기준금리와 당사 참고 시뮬레이션(총임대료 기준 · 공실/운영비 미차감) 비교',
     authorityLabel: hasLiveRates
-      ? `한국은행 ECOS 예금은행 기업대출금리(${normalizedLatestYm} 잠정치 · ${loanReleaseNote}) | 한은 월말 기준금리(${normalizedLatestYm} ${
+      ? `한국은행 경제통계시스템(ECOS) 예금은행 기업대출금리(${normalizedLatestYm} 잠정치 · ${loanReleaseNote}) | 한국은행 월말 기준금리(${normalizedLatestYm} ${
           sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
         }${
           hasSubsequentPolicyHike && latestPolicyRatePct !== null
@@ -822,7 +822,7 @@ function buildBokLoanRateChart(
           : `기업대출금리(${latestPeriodLabel} 잠정) · 동월 기준금리`
         : '당사 참고 예시 · 대출금리 vs 가정 수익률',
       value: hasLiveRates
-        ? `대출 연 ${latestRate.toFixed(2)}% · ${compactHighlightValue ? '월말 기준금리' : `${latestMonthShort} 기준금리`} ${
+        ? `대출 연 ${latestRate.toFixed(2)}% · ${compactHighlightValue ? '기준' : `${latestMonthShort} 기준금리`} ${
             sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
           }`
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
@@ -834,7 +834,7 @@ function buildBokLoanRateChart(
                 : '미산출'
             }${
               hasSubsequentPolicyHike && latestPolicyRatePct !== null
-                ? ` · ${hikeDateLabel} 연 ${latestPolicyRatePct.toFixed(2)}% 반영 전`
+                ? ` (${hikeDateLabel} 연 ${latestPolicyRatePct.toFixed(2)}% 반영 전)`
                 : ''
             }`
           : `${momText ? `${momText} · ` : ''}${spreadSignedText}${
@@ -1604,8 +1604,8 @@ export function hydrateMonthlyChartsFromRpcRows(
       secondaryUnit: '만원/평',
       highlightMetric: {
         label: latestIsProvisional
-          ? `${completedLast.label} 마감 (${unitAreaPrefix} 중앙값)`
-          : `최근 마감 (${unitAreaPrefix} 중앙값)`,
+          ? `${completedLast.label} 마감 (${unitAreaPrefix} 평당가 중앙값)`
+          : `최근 마감 (${unitAreaPrefix} 평당가 중앙값)`,
         value:
           completedLast.secondaryValue !== undefined && completedLast.displaySecondary
             ? `${completedLast.displayPrimary} · 평당 ${completedLast.displaySecondary} 원`

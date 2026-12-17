@@ -819,7 +819,7 @@ export async function buildRecentRegionalTxEventStories(
     )
     .gte("transaction_date", prevStartIso)
     .order("transaction_date", { ascending: false })
-    .limit(1800);
+    .limit(5000);
 
   if (error || !Array.isArray(data) || data.length === 0) return [];
 

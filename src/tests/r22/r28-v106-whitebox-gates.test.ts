@@ -4,6 +4,7 @@ import {
   compressHeadlineToBudget,
   countNfcCodepoints,
 } from "@/domain/magazine/r22-contracts";
+import { hydrateMonthlyChartsFromRpcRows } from "@/domain/magazine/monthly-stats-hydration";
 import { applyVoicePresetDeterministically } from "@/domain/magazine/v10-realtime-assembler";
 import { checkV9SymmetricInvariants } from "@/lib/qa/v9-symmetric-invariants";
 
@@ -43,6 +44,8 @@ describe("CREDEAL v10.6 / R2.8: Round 6 프론티어 위원회 지적 폐쇄", (
     expect(coverViolations("성수 중대형 상가 공실 4.37%, 서울과 격차").length).toBeGreaterThan(0);
     expect(coverViolations("잠실·송파 중대형 상가 공실 16.05%, 방어").length).toBeGreaterThan(0);
     expect(coverViolations("청담 중대형 상가 공실 26.40%의 부담").length).toBeGreaterThan(0);
+    expect(coverViolations("여의도 오피스 공실 1.19%, 입지별 운영").length).toBeGreaterThan(0);
+    expect(coverViolations("강남 오피스 공실 3.90%와 9.28% 부담").length).toBeGreaterThan(0);
     expect(coverViolations("여의도 오피스 공실 1.19%, 서울 평균 하회")).toHaveLength(0);
   });
 
@@ -80,6 +83,44 @@ describe("CREDEAL v10.6 / R2.8: Round 6 프론티어 위원회 지적 폐쇄", (
         "positive",
       );
       expect(out).not.toMatch(/조율해 두시면/);
+    }
+  });
+
+  it("v10.6.2: 월간 차트 평당가/ECOS/월 표기 통일 및 이자 절감 여지 문구 정합을 검증한다", () => {
+    const charts = hydrateMonthlyChartsFromRpcRows({
+      regionKey: "ybd",
+      yearMonth: "2026-11",
+      audienceRole: "owner",
+      includeConstructionCostChart: false,
+      rpcRows: [
+        { ym: "2026-09", tx_count: 7, gfa_sample_count: 7, land_sample_count: 7, gfa_median_manwon: 3638, land_median_manwon: 8100 },
+        { ym: "2026-10", tx_count: 6, gfa_sample_count: 6, land_sample_count: 6, gfa_median_manwon: 2528, land_median_manwon: 7400 },
+        { ym: "2026-11", tx_count: 4, gfa_sample_count: 4, land_sample_count: 4, gfa_median_manwon: 2165, land_median_manwon: 7900 },
+      ],
+      bokLoanRates: [
+        { ym: "202605", periodLabel: "26.05", corporateLoanRatePct: 4.13 },
+        { ym: "202609", periodLabel: "26.09", corporateLoanRatePct: 4.49 },
+        { ym: "202610", periodLabel: "26.10", corporateLoanRatePct: 4.55 },
+      ],
+      bokBaseRates: [
+        { ym: "202605", ratePct: 2.5 },
+        { ym: "202609", ratePct: 3.0 },
+        { ym: "202610", ratePct: 3.0 },
+        { ym: "202611", ratePct: 3.25 },
+      ],
+    });
+    expect(charts[0]?.highlightMetric?.label).toContain("연면적 평당가 중앙값");
+    expect(charts[1]?.subtitle).toContain("한국은행 경제통계시스템(ECOS)");
+    expect(charts[1]?.authorityLabel).toContain("한국은행 경제통계시스템(ECOS)");
+    expect(charts[1]?.series?.every((pt) => /^\d{1,2}월$/.test(pt.label))).toBe(true);
+    expect(charts[1]?.highlightMetric?.label).not.toContain("월말 기준");
+    expect(charts[1]?.highlightMetric?.value).not.toContain("월말 기준");
+    expect(charts[1]?.highlightMetric?.deltaText).not.toContain("기준비");
+    expect(charts[1]?.buyerImplication).not.toMatch(/만기 전[^.\n]{0,40}미리/);
+    expect(charts[1]?.buyerImplication).not.toMatch(/26\.\d{2}/);
+
+    for (let i = 0; i < 5; i += 1) {
+      expect(buildShortDeterministicAdvice("owner", "economy_finance", i, "positive")).not.toContain("이자 절감을 보시길");
     }
   });
 });

@@ -822,7 +822,8 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
       ],
     });
     const bokBuyerChart = buyerCharts.find((c) => c.chartType === "bok_loan_rate_cap_spread")!;
-    expect(bokBuyerChart.subtitle).toContain("출처 한국은행 ECOS");
+    // Rule 74 note (v10.6.2 / R2.8): ChatGPT R6-6 권고('차트 2의 축약 출처를 한국은행 경제통계시스템(ECOS)으로 통일') 반영으로 키를 정식 기관명으로 갱신
+    expect(bokBuyerChart.subtitle).toContain("한국은행 경제통계시스템(ECOS)");
     expect(bokBuyerChart.highlightMetric?.value).not.toContain("10월 기준금리");
     expect(bokBuyerChart.buyerImplication).toContain("운영비를 뺀 순임대수입으로 대출 이자를");
 
