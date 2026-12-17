@@ -11,6 +11,7 @@ import {
   sanitizeTextWithDisclosurePolicy,
   type DisclosureDenyTokens,
 } from '../export-leak-scanner';
+import { formatPyeong } from '@/lib/utils/area-conversion';
 
 type UnknownRecord = Record<string, unknown>;
 type KvRow = [unknown, unknown];
@@ -1095,25 +1096,24 @@ function applyBlindAntiTriangulation(
     }
     const scrubExactAreasInText = (txt: string): string => {
       let out = txt;
-      if (knownLandSqm > 0) {
-        const lSqmRe = new RegExp(`(?:약\\s*)?${Math.round(knownLandSqm)}\\s*㎡`, 'g');
-        const lPyStr = (knownLandSqm * 0.3025).toFixed(1).replace('.', '\\.');
-        const lPyRe = new RegExp(`(?:약\\s*)?${lPyStr}\\s*평`, 'g');
-        const lCombined = `${bracketPyeongLabel(knownLandSqm)} (${bracketSqmRange(knownLandSqm)})`;
-        out = out
-          .replace(lSqmRe, lCombined)
-          .replace(lPyRe, bracketPyeongLabel(knownLandSqm));
-      }
-      if (knownGfaSqm > 0) {
-        const gSqmRe = new RegExp(`(?:약\\s*)?${Math.round(knownGfaSqm)}\\s*㎡`, 'g');
-        const gPyStr = (knownGfaSqm * 0.3025).toFixed(1).replace('.', '\\.');
-        const gPyRe = new RegExp(`(?:약\\s*)?${gPyStr}\\s*평`, 'g');
-        const gCombined = `${bracketPyeongLabel(knownGfaSqm)} (${bracketSqmRange(knownGfaSqm)})`;
-        out = out
-          .replace(gSqmRe, gCombined)
-          .replace(gPyRe, bracketPyeongLabel(knownGfaSqm));
-      }
+      const scrubKind = (sqmVal: number) => {
+        const sqmInt = Math.round(sqmVal);
+        const combinedSqmRe = new RegExp(`(?:약\\s*)?${sqmInt}(?:\\.0+)?\\s*㎡\\s*(?:\\([^)]*평\\))?`, 'g');
+        const combinedBracket = `${bracketPyeongLabel(sqmVal)} (${bracketSqmRange(sqmVal)})`;
+        out = out.replace(combinedSqmRe, combinedBracket);
+        const pyVariants = Array.from(new Set([
+          formatPyeong(sqmVal, 1),
+          (sqmVal * 0.3025).toFixed(1),
+        ]));
+        for (const pyStr of pyVariants) {
+          const pyRe = new RegExp(`(?:\\(|약\\s*)?${pyStr.replace('.', '\\.')}\\s*평\\)?`, 'g');
+          out = out.replace(pyRe, (m) => (m.startsWith('(') ? '' : bracketPyeongLabel(sqmVal)));
+        }
+      };
+      if (knownLandSqm > 0) scrubKind(knownLandSqm);
+      if (knownGfaSqm > 0) scrubKind(knownGfaSqm);
       return out
+        .replace(/(\([^)]*~[^)]*㎡\))\s*\(\d+(?:\.\d+)?\s*평\)/g, '$1')
         .replace(/(\d{4})년\s*준공/g, (_m, yStr) => {
           const dl = bracketYearDecadeLabel(Number(yStr));
           return dl ? `${dl} 준공` : _m;

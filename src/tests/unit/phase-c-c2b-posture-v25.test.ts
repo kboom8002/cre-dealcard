@@ -244,18 +244,29 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
           expect(htmlText).toContain('7.95억 원');
           expect(htmlText).toContain('시설·계약 현황');
           expect(htmlText).not.toContain('자산 규모 — 대지 118.0평');
+          expect(htmlText).not.toContain('협의 해지 조건 실사 확인) 조건');
         } else if (cid === 'IM-LIVE-05') {
           expect(htmlText).toContain('인근 거래 사례 (중개인 제공 · 미검증)');
           expect(htmlText).toContain('1억 6,329만/평');
           expect(htmlText).toContain('공실 임대 전환');
+          expect(htmlText).toContain('815㎡');
+          expect(htmlText).toContain('33.4%');
+          expect(htmlText).toContain('402.7%');
+          expect(htmlText).toContain('인근 실거래 3건 대비');
+          expect(htmlText).not.toContain('1,015㎡');
+          expect(htmlText).not.toContain('38.4%');
+          expect(htmlText).not.toContain('호실 기준 20.0%');
           expect(htmlText).not.toContain('연식 확인');
         } else if (cid === 'IM-LIVE-06') {
           expect(htmlText).toContain('공실 현황 및 활용 검토');
           expect(htmlText).toContain('공실 유지관리 내역');
+          expect(htmlText).not.toContain('호실 기준 100.0%');
           expect(htmlText).not.toContain('생성하지 않습니다');
         } else if (cid === 'IM-LIVE-07') {
           expect(htmlText).not.toContain('56.4%');
           expect(htmlText).not.toContain('근린생활시설 56.4%');
+          expect(htmlText).not.toContain('102.9평');
+          expect(htmlText).not.toContain('276.2평');
         }
         expect(htmlText).not.toMatch(/class="(?:gen-blocks|gen-prose)"/);
         const l0 = await lintImV2Case({
@@ -345,9 +356,9 @@ describe('Phase C Wave C2b — 개발(A29)·밸류업(A26)·운영(A30) v2.5 심
     expect(cmp).not.toBeNull();
     expect(cmp?.leaseCard.annualRentLabel).toBe('연 5.40억 원');
     expect(cmp?.leaseCard.basisLine).toContain('연 4.36억 원');
-    expect(cmp?.ownershipCard.annualCostLabel).toBe('매매가 160억 원 · 연 임차비율 3.38%');
-    expect(cmp?.ownershipCard.askingPriceLabel).toContain('연간 보유비용 산정 대기');
-    expect(cmp?.ownershipCard.diffLine).toContain('3.38% 미만일 때 매입 측 연간 비용이 낮습니다');
+    expect(cmp?.ownershipCard.annualCostLabel).toBe('매매가 160억 원 · 환산 임차비율 3.38%');
+    expect(cmp?.ownershipCard.askingPriceLabel).toContain('금융·세무 조건 확정 후 산정');
+    expect(cmp?.ownershipCard.diffLine).toContain('원 단위로 비교합니다');
     expect(JSON.stringify(cmp)).toContain('1,000㎡');
     expect(JSON.stringify(cmp)).toContain('3.38%');
 

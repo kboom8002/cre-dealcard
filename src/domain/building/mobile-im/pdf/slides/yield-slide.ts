@@ -63,6 +63,7 @@ export function renderLandPriceHistorySvgChart(
   cagrPct: number,
   isBlind = false,
   priceSource?: string,
+  isV25 = false,
 ): string {
   const sliced = points.slice(-5);
   const firstRaw = Number(sliced[0]?.pricePerSqm ?? 0) || 0;
@@ -73,7 +74,7 @@ export function renderLandPriceHistorySvgChart(
     return {
       year: String(p.year),
       value: idxVal,
-      label: isBlind && firstRaw > 0 ? idxVal.toFixed(1) : `${manPerSqm.toLocaleString('ko-KR')}만`,
+      label: isBlind && firstRaw > 0 ? idxVal.toFixed(1) : isV25 ? manPerSqm.toLocaleString('ko-KR') : `${manPerSqm.toLocaleString('ko-KR')}만`,
     };
   });
   if (pts.length === 0) return '';
@@ -124,7 +125,7 @@ export function renderLandPriceHistorySvgChart(
       <line x1="8" y1="${baseLineY}" x2="${svgW - 8}" y2="${baseLineY}" stroke="var(--line)" stroke-width="1.5" />
       ${barsSvg}
     </svg>
-    <div class="rone-chart-meta" style="justify-content:flex-end;">
+    <div class="rone-chart-meta" style="justify-content:${isV25 ? 'flex-start' : 'flex-end'};">
       <span class="src">${lphSourceLine}</span>
     </div>
   </div>`;
@@ -693,7 +694,7 @@ export function renderYieldSlide(
           <em class="yld-badge ${hasRoneData ? 'rone' : ''}">${esc(rightBadgeText)}</em>
         </div>
         ${kpiBoxesHtml}
-        ${hasRoneData ? renderRoneSvgChart(ronePts, roneSeries?.regionName || '권역', roneStats) : renderLandPriceHistorySvgChart(lphPts, lphCagrPct, Boolean(data.isBlind), data.landPriceHistory?.source)}
+        ${hasRoneData ? renderRoneSvgChart(ronePts, roneSeries?.regionName || '권역', roneStats) : renderLandPriceHistorySvgChart(lphPts, lphCagrPct, Boolean(data.isBlind), data.landPriceHistory?.source, isV25Yield)}
       </div>`
     : `<div class="yld-right">
         ${kpiBoxesHtml}

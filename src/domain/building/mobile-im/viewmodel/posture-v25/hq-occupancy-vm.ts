@@ -330,7 +330,6 @@ export function buildHqOccupancyVm(params: {
   });
 
   const taxAndRiskFlags: string[] = [
-    '세무 확인: 법인 취득세 중과 제외 요건 및 건물분 부가세 별도 검토 필요',
     ...siteFlags
       .filter((f) => f.key === 'violation' || f.key === 'mixed_residential')
       .map((f) => `${f.label}: ${f.detail}`),

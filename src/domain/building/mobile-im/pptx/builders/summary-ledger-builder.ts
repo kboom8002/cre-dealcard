@@ -1,5 +1,5 @@
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
-import { summarizeLeaseOccupancy, sumLeasedRentRoll } from '../../lease-vacancy';
+import { isNonLeasableLeaseRow, resolveLeaseOccupancy, summarizeLeaseOccupancy, sumLeasedRentRoll } from '../../lease-vacancy';
 import { buildYieldSetFromBody } from '../../yield-set';
 import { resolveBasicImLayoutProfile } from '../basic-im-layout-profile';
 
@@ -56,17 +56,23 @@ export function buildSummaryComplementaryLedgerRows(
     }
     const leaseArrTr = Array.isArray(body?.floor_leases) ? body.floor_leases : [];
     if (leaseArrTr.length > 0) {
-      const activeTrRows = leaseArrTr.filter((r: any) => r && !r.is_vacant && String(r.lease_state ?? '') !== '공실');
+      const activeTrRows = leaseArrTr.filter((r: any) => r && !isNonLeasableLeaseRow(r) && resolveLeaseOccupancy(r) === '임대중');
       const occTr = summarizeLeaseOccupancy(leaseArrTr.filter(Boolean));
       if (occTr.leased > 0) {
         const summed = sumLeasedRentRoll(leaseArrTr.filter(Boolean));
         const leasedSqmTr = activeTrRows.reduce((s: number, r: any) => s + (Number(r.area_sqm) || 0), 0);
+        const leasableSqmTr = leaseArrTr
+          .filter((r: any) => r && !isNonLeasableLeaseRow(r))
+          .reduce((s: number, r: any) => s + (Number(r.area_sqm) || 0), 0);
+        const occPctTr = leasableSqmTr > 0 ? (leasedSqmTr / leasableSqmTr) * 100 : 0;
         const partialPctTr = gfaL > 0 && leasedSqmTr > 0 && leasedSqmTr < gfaL * 0.85
           ? Math.round((leasedSqmTr / gfaL) * 100)
           : 0;
-        const leaseScopeStr = partialPctTr > 0
-          ? `(임대 ${Math.round(leasedSqmTr).toLocaleString('ko-KR')}㎡·${partialPctTr}%)`
-          : '';
+        const leaseScopeStr = isV25 && leasableSqmTr > 0 && leasedSqmTr < leasableSqmTr * 0.99
+          ? `(임대 ${Math.round(leasedSqmTr).toLocaleString('ko-KR')}㎡ · 임대율 ${occPctTr.toFixed(1)}%)`
+          : partialPctTr > 0
+            ? `(임대 ${Math.round(leasedSqmTr).toLocaleString('ko-KR')}㎡·${partialPctTr}%)`
+            : '';
         const depEokStr = summed.depositManwon >= 10000
           ? `${Number((summed.depositManwon / 10000).toFixed(2)).toLocaleString('ko-KR')}억 원`
           : `${summed.depositManwon.toLocaleString('ko-KR')}만 원`;

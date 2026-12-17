@@ -92,6 +92,7 @@ export function buildVacancySplitVm(params: {
     monthlyHolding ?? ((monthlyMgmt ?? 0) + (annualPropTax != null ? Math.round(annualPropTax / 12) : 0));
   const hasExplicitCost = confirmedMonthlyTotal > 0 || repairEst != null;
 
+  // 4) 좌측 카드: 공실기 실지출(명시 입력 시만 수치형)
   const leftRows: VacancySplitRow[] = hasExplicitCost
     ? [
         ...(monthlyMgmt != null ? [{ label: '월 고정 관리비 (확인분)', value: fmtManwon(monthlyMgmt) }] : []),
@@ -100,28 +101,21 @@ export function buildVacancySplitVm(params: {
         { label: '비목 제외 안내', value: '대출이자·취득세 별도' },
       ]
     : [
-        {
-          label: '공실 경과·개시 시점',
-          value: vacancySince
-            ? `${vacancySince}~${elapsedMonths != null && elapsedMonths > 0 ? ` (약 ${elapsedMonths}개월 경과)` : ''}`
-            : '매도인 확인 필요',
-        },
-        { label: '월 관리비·공과금', value: '최근 3개월 고지서 확인' },
-        { label: '원상복구·설비 수선', value: '냉난방·방수 현장 점검' },
-        { label: '세무·부가세 구분', value: '건물분 부가세·사업양도 검토' },
+        { label: '월 관리비·공과금', value: '최근 3개월 고지서 기준 확인' },
+        { label: '잔여 정산·미납 확인', value: '퇴거 정산 및 체납 공과금 유무 대조' },
+        { label: '원상복구·설비 수선', value: '냉난방·방수·기계설비 현장 점검' },
+        { label: '세무·부가세 구분', value: '건물분 부가세·사업양도 요건 검토' },
       ];
 
   const leftCard: VacancySplitVm['leftCard'] = {
     mode: hasExplicitCost ? 'numeric' : 'verification',
     title: '공실 보유·관리 확인',
-    heroLabel: hasExplicitCost ? '확인된 월 보유 고정비 (이자 별도)' : '공실 기간 비용·권리 체크',
+    heroLabel: hasExplicitCost ? '확인된 월 보유 고정비 (이자 별도)' : '월 공실 유지비·정산 체크',
     heroValue: hasExplicitCost
       ? confirmedMonthlyTotal > 0
         ? `월 ${fmtManwon(confirmedMonthlyTotal)}`
         : `수선 ${fmtManwon(repairEst as number)}`
-      : elapsedMonths != null && elapsedMonths > 0
-        ? `공실 약 ${elapsedMonths}개월 · 승계 보증금 없음`
-        : '월 공실 관리비 산정 대기',
+      : '관리비 고지서·정산 내역 실사 확인',
     rows: leftRows.slice(0, 4),
     footnote: '※ 관리비 고지서·대출 조건·취득세 내역 확인 후 보유비용을 산정합니다.',
   };

@@ -267,7 +267,9 @@ export function buildDevLandParcelVm(params: {
   const evictionText = params.handoverAgreementConfirmed
     ? '명도 합의 완료 (서면 특약·이행 일정 대조)'
     : occNote
-      ? `${occNote} · 명도 조건: ${evictionOwner} 및 일정 확인`
+      ? /명도/.test(evictionOwner)
+        ? `${occNote} · ${evictionOwner.replace(/\s*\([^)]*\)/g, '')} (세부 합의서·일정 실사 확인)`
+        : `${occNote} · 명도 주체(${evictionOwner}) 및 일정 확인`
       : (pos(params.existingTenantCount) ?? 0) > 0
         ? `임차 ${params.existingTenantCount}개 호실 · 갱신요구권·명도 조건(${evictionOwner}) 확인`
         : str(params.evictionResponsibility) || '기존 건물 점유·임차인 명도 책임 주체 확인 필요';
@@ -286,7 +288,11 @@ export function buildDevLandParcelVm(params: {
   const rawOtherLaws = str(params.otherLawsText);
   const permitHit = /토지거래허가/.test(rawOtherLaws);
   const districtHit = /지구단위/.test(rawOtherLaws);
-  const otherLawsNote = rawOtherLaws && !/미조회/.test(rawOtherLaws)
+  const isGenericOtherLaws =
+    !rawOtherLaws ||
+    /미조회/.test(rawOtherLaws) ||
+    /국토계획법\s*외\s*다른\s*법령상\s*지역·지구\s*지정사항은\s*실사\s*단계에서/.test(rawOtherLaws);
+  const otherLawsNote = !isGenericOtherLaws
     ? `토지이용규제: ${rawOtherLaws.slice(0, 88)}`
     : null;
 

@@ -130,6 +130,8 @@ html, body {
 .im-slide-page[data-summary-topology="hero_2x2_ledger"] .sum-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .im-slide-page[data-summary-topology="hero_2x2_ledger"] .sum-kpi { border: none; border-bottom: 1px solid var(--line); border-top: 3.5px solid var(--brass); border-radius: 2px; }
 .im-slide-page[data-summary-topology="rail_pullquote_split"] .sum-lead { font-family: var(--font-title); font-size: 16.5px; border-left: 5px solid var(--brass); }
+.im-slide-page[data-edition="heritage_comfort"] .sh-title,
+.im-slide-page[data-edition="editorial_monograph"] .sh-title { font-size: calc(var(--l1-title) + 2px); font-weight: 700; }
 .im-slide-page[data-edition="swiss_minimal_modern"] .sk-val.accent { color: var(--ink); }
 .im-slide-page[data-edition="heritage_comfort"] .sum-lead,
 .im-slide-page[data-edition="swiss_minimal_modern"] .sum-lead,
@@ -616,6 +618,9 @@ html, body {
 .v25-split-grid.compact .v25-split-card { padding: 14px 18px; gap: 7px; }
 .v25-hq-compare .v25-split-grid.compact .v25-split-card { min-height: 220px; padding: 16px 20px; gap: 9px; }
 .v25-vac-split .v25-split-grid { flex: 0 0 auto; min-height: 360px; max-height: 382px; }
+.v25-vac-split .v25-split-card { justify-content: space-between; }
+.v25-vac-split .v25-split-card.accent { border: 1.2px solid var(--brass); }
+.v25-vac-split .v25-sc-table th, .v25-vac-split .v25-sc-table td { padding: 11px 4px; }
 .v25-cmp-check-sec { display: flex; flex-direction: column; gap: 8px; }
 .v25-cmp-check-head { font-size: 12px; font-weight: 900; color: var(--ink2); }
 .v25-cmp-check-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
@@ -675,7 +680,7 @@ html, body {
 .v25-comp-meta { font-size: 10.8px; color: ${isDark ? '#CBD5E1' : '#475569'}; }
 .v25-comp-price { font-family: var(--font-num); font-size: 12px; font-weight: 900; color: var(--ink); white-space: nowrap; }
 .v25-comp-empty { font-size: 11.2px; color: var(--body); background: var(--tint); border: 1px dashed var(--line); border-radius: 5px; padding: 8px 10px; }
-.a26-wrap .v25-split-grid { flex: 0 0 auto; min-height: 416px; max-height: 440px; }
+.a26-wrap .v25-split-grid { flex: 0 0 auto; min-height: 448px; max-height: 468px; }
 .v25-rent-cmp { margin-top: auto; background: var(--surface); border: 1px solid var(--brass); border-radius: 6px; padding: 9px 12px; display: flex; flex-direction: column; gap: 4px; }
 .v25-rent-cmp-val { font-size: 13px; font-weight: 900; color: var(--brassInk); }`;
 }

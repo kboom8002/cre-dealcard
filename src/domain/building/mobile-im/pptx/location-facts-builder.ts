@@ -28,6 +28,7 @@ export interface BuildBasicLocationRightParams {
   locationFacts?: any;
   landPriceHistory?: {
     cagrPct?: number | null;
+    source?: string | null;
     history?: Array<{ year?: string; pricePerSqm?: number }>;
   } | null;
   apartmentHouseholds?: {
@@ -68,6 +69,7 @@ export function computeLocationFourGrades(params: {
   sigunguCode?: string | null;
   landPriceHistory?: {
     cagrPct?: number | null;
+    source?: string | null;
     history?: Array<{ year?: string; pricePerSqm?: number }>;
   } | null;
   manualOverrides?: Partial<Record<LocationGradeKey, LocationGradeLevel>> | null;
@@ -176,11 +178,16 @@ export function computeLocationFourGrades(params: {
     const ptsCount = Array.isArray(landPriceHistory?.history) ? landPriceHistory!.history!.length : 0;
     const spanYrs = ptsCount >= 2 ? Math.max(1, ptsCount - 1) : 0;
     const yrs = spanYrs > 0 ? `${spanYrs}년 ` : '';
-    marketBasis = `개별공시지가 ${yrs}연 ${cagrVal >= 0 ? '+' : ''}${cagrVal.toFixed(1)}%`;
-    if (cagrVal >= 4.0) marketAuto = '우수';
-    else if (cagrVal >= 2.0) marketAuto = '양호';
-    else if (cagrVal >= 0) marketAuto = '보통';
-    else marketAuto = '보완 필요';
+    if (landPriceHistory?.source === 'synthetic_sample') {
+      marketBasis = `공시지가 예시 ${yrs}연 ${cagrVal >= 0 ? '+' : ''}${cagrVal.toFixed(1)}% (가상 · 조회 전)`;
+      marketAuto = '확인 필요';
+    } else {
+      marketBasis = `개별공시지가 ${yrs}연 ${cagrVal >= 0 ? '+' : ''}${cagrVal.toFixed(1)}%`;
+      if (cagrVal >= 4.0) marketAuto = '우수';
+      else if (cagrVal >= 2.0) marketAuto = '양호';
+      else if (cagrVal >= 0) marketAuto = '보통';
+      else marketAuto = '보완 필요';
+    }
   } else {
     marketBasis = '권역 지가 통계 미확보 (실사 확인)';
     marketAuto = '확인 필요';

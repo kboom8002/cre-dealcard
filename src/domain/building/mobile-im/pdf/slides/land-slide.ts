@@ -88,7 +88,7 @@ export function renderLandSlide(
           </tr>
           ${
             data.brokerRegulationText
-              ? `<tr><th>중개인 제공 규제 사항 (공적장부 대조 전)</th><td>${esc(String(data.brokerRegulationText))}</td></tr>`
+              ? `<tr><th>${data.isV25 ? '실사 확인 대상 규제 항목 (중개인 제기 · 공부 대조 전)' : '중개인 제공 규제 사항 (공적장부 대조 전)'}</th><td>${esc(String(data.brokerRegulationText))}</td></tr>`
               : ''
           }
         </tbody>

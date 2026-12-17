@@ -781,7 +781,7 @@ export function resolveKoreanChapterLabel(numStr: string, rawKicker: string, cle
   else if (/점유|인도|Occupancy|Handover/i.test(t)) korSection = '사옥 점유 및 인도 조건';
   else if (/임대차|렌트롤|스태킹|Rent\s*Roll/i.test(t)) korSection = '층별 임대차 현황';
   else if (/공실\s*현황|Vacancy\s*&\s*Occupancy/i.test(t)) korSection = '공실 보유 및 활용 검토';
-  else if (/매수[·/]임차|매입[·/]임차|비용\s*비교|Ownership\s*vs/i.test(t)) korSection = '사옥 매입 및 임차 검토';
+  else if (/매수[·/]임차|매입[·/]임차|비용\s*비교|임차\s*기준비용|사옥\s*매입\s*검토|Ownership\s*vs/i.test(t)) korSection = '자가 매입 · 임차 비용 비교';
   else if (/수익률|밸류에이션|재무|Yield/i.test(t)) korSection = '매매가 및 수익 구조';
   else if (/시세|거래\s*사례|실거래|Comparable/i.test(t)) korSection = '주변 시세 및 실거래 비교';
   else if (/사진|전경|갤러리|Gallery/i.test(t)) korSection = '현장 사진';

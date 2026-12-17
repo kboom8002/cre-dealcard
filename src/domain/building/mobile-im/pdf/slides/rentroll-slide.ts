@@ -176,10 +176,20 @@ export function renderRentRollSlide(
       const totalA = leaseColOrig >= 0 ? leasableRows.reduce((s, r) => s + parseNum(r?.[leaseColOrig]), 0) : 0;
       const vacA = leaseColOrig >= 0 ? vacantRows.reduce((s, r) => s + parseNum(r?.[leaseColOrig]), 0) : 0;
       const areaVacPct = totalA > 0 ? Math.round((vacA / totalA) * 1000) / 10 : null;
-      topLeftNote =
-        areaVacPct !== null && Math.abs(areaVacPct - unitVacPct) >= 0.5
-          ? `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (면적 기준 ${areaVacPct.toFixed(1)}% · 호실 기준 ${unitVacPct.toFixed(1)}%)`
-          : `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (호실 기준 ${unitVacPct.toFixed(1)}%)`;
+      const hasGroupedVacant = vacantRows.some((r) => /\d+\s*~\s*\d+\s*층/.test(String(r?.[0] ?? '')));
+      if (Boolean(data.isV25) && hasGroupedVacant) {
+        if (vacantRows.length === leasableRows.length && totalA > 0) {
+          topLeftNote = `임대 현황: 전 층 공실 · 표상 연면적 ${Math.round(totalA).toLocaleString('ko-KR')}㎡ (임대단위 구획 실사 확인)`;
+        } else if (areaVacPct !== null && totalA > 0) {
+          topLeftNote = `임대 현황: 공실률(면적 기준) ${areaVacPct.toFixed(1)}% · 공실 ${Math.round(vacA).toLocaleString('ko-KR')}㎡ / 임대가능 ${Math.round(totalA).toLocaleString('ko-KR')}㎡ (계약 ${leasableRows.length - vacantRows.length}개 호실)`;
+        }
+      }
+      if (!topLeftNote) {
+        topLeftNote =
+          areaVacPct !== null && Math.abs(areaVacPct - unitVacPct) >= 0.5
+            ? `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (면적 기준 ${areaVacPct.toFixed(1)}% · 호실 기준 ${unitVacPct.toFixed(1)}%)`
+            : `임대 현황: 임대가능 ${leasableRows.length}개 호실 중 공실 ${vacantRows.length}건 (호실 기준 ${unitVacPct.toFixed(1)}%)`;
+      }
     }
   }
 

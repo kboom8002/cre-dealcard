@@ -56,7 +56,7 @@ export function renderBuildingOverviewSlide(
           ? `<img src="${esc(photoUri)}" alt="${esc(data.photoCaption || '대상 자산 외관')}" />`
           : `<div class="photo-empty">현장 외관 이미지</div>`
       }
-      <div class="photo-cap">${esc(data.photoCaption || '대상 자산 외관 및 도로 접면 현황')}</div>
+      <div class="photo-cap">${esc(data.photoCaption || (data.isV25 ? '대상 자산 외관 현황' : '대상 자산 외관 및 도로 접면 현황'))}</div>
     </div>
     ${
       priceMain || priceUnitVal

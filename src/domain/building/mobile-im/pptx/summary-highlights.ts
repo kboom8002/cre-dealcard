@@ -107,6 +107,7 @@ export interface SummaryFacts {
   devTargetScalePyeong?: number;
   devMaxFarPct?: number;
   devUse?: string;
+  isBlind?: boolean;
   hotelOperating?: {
     totalRooms?: number;
     adrKrw?: number;
@@ -351,9 +352,9 @@ function pointHotelOperating(f: SummaryFacts): string | null {
   const opPrefix = h.operatorName ? `${h.operatorName}가 위탁 운영 중이며, ` : '';
   if (revBil && gopBil && h.gopMarginPct != null && Number.isFinite(h.gopMarginPct)) {
     if (f.isV25) {
-      const intro = h.operatorName ? `${h.operatorName}가 위탁 운영 중입니다. ` : '';
-      const marginDisp = Number(h.gopMarginPct).toFixed(1);
-      return `운영 실적 — ${intro}운영사 제공 ADR·가동률을 365일로 환산한 연 객실 매출은 약 ${revBil}억 원, 제시 마진 ${marginDisp}% 적용 시 추정 영업총이익은 약 ${gopBil}억 원입니다.`;
+      const renoPrefix = h.lastRenovationYear ? `${Math.round(h.lastRenovationYear)}년 리노베이션 이후 ` : '';
+      const opPhrase = h.operatorName ? `${h.operatorName}가 위탁 운영하는 ` : '위탁운영 구조의 ';
+      return `운영 실적 — ${renoPrefix}최근 12개월 운영 실적을 확보한 ${opPhrase}숙박시설입니다(운영사 제공 · 미검증).`;
     }
     return `운영 실적 — ${opPrefix}제시 ADR·가동률 기준 365일 환산 연 객실 매출은 약 ${revBil}억 원(추정)입니다. 제시 영업이익률 ${h.gopMarginPct}%(수수료 차감 여부 실사 확인) 적용 시 영업이익은 약 ${gopBil}억 원으로 추산됩니다.`;
   }
@@ -379,10 +380,26 @@ function pointHotelStructure(f: SummaryFacts): string | null {
   const renoPart = h.lastRenovationYear ? `${Math.round(h.lastRenovationYear)}년 리노베이션을 마친 ` : '';
   const roomPart = h.totalRooms ? `총 ${fmtInt(h.totalRooms)}실` : '';
   const mixPart = h.roomMixNote ? `(${h.roomMixNote})` : '';
+  if (f.isV25) {
+    const cleanRemaining = h.contractRemainingNote
+      ? h.contractRemainingNote.replace(/\s*\([^)]*실사\s*확인[^)]*\)/g, '').trim()
+      : '';
+    const contractClause = cleanRemaining
+      ? `위탁운영계약은 ${cleanRemaining}이며, 협의 해지·승계 세부 조건은 실사에서 확인합니다.`
+      : '위탁운영계약 해지·승계 세부 조건은 실사에서 확인합니다.';
+    return `시설·계약 현황 — ${renoPart}${roomPart}${mixPart} 규모의 자산이며, ${contractClause}`;
+  }
   const contractPart = h.contractRemainingNote
     ? `위탁운영계약 ${h.contractRemainingNote} 조건`
     : '위탁운영 구조';
   return `시설·계약 현황 — ${renoPart}${roomPart}${mixPart} 숙박시설이며, ${contractPart}입니다(세부 해지·승계 조건 실사 확인).`;
+}
+
+function pointLeaseDiversification(f: SummaryFacts): string | null {
+  if (!f.isV25 || f.isBlind) return null;
+  const l = f.lease;
+  if (!l || l.totalUnits < 8 || l.leasedUnits <= 0 || !l.expiryRangeLabel) return null;
+  return `만기 분산 — ${l.expiryRangeLabel} 구조로 재계약 시기가 고르게 배치되어 특정 연도 일시 공실 충격을 완화합니다.`;
 }
 
 function pointAllVacantSuitability(f: SummaryFacts): string | null {
@@ -438,7 +455,7 @@ function pointLand(f: SummaryFacts): string | null {
   const parcel = f.parcelCount && f.parcelCount > 1 ? `${f.parcelCount}필지 통합 ` : '';
   const zone = f.zoning ? `${f.zoning} ` : '';
   const landPart = land
-    ? f.isV25
+    ? f.isV25 && !f.isBlind
       ? `${zone}${parcel}대지 ${fmtArea1(land)}㎡(${formatPyeong(land, 1)}평)`
       : `${zone}${parcel}대지 ${fmtArea1(land)}㎡`
     : '';
@@ -463,6 +480,9 @@ function pointLand(f: SummaryFacts): string | null {
   if (!landPart) return null;
   const { bcrPct: bcr, farPct: far } = f;
   if (bcr && bcr > 0 && far && far > 0) {
+    if (f.isV25 && !f.isBlind) {
+      return `토지 여건 — ${landPart}에 현황 건폐율 ${fmtArea1(bcr)}% · 용적률 ${fmtArea1(far)}% 건물이 소재하며, 관할 조례 상한 대비 증축·리모델링 여지는 실사에서 확인합니다.`;
+    }
     return `토지 여건 — ${landPart}에 건축물대장 기준 현황 건폐율 ${fmtArea1(bcr)}% · 용적률 ${fmtArea1(far)}% 건물이 들어서 있습니다.`;
   }
   return `토지 여건 — ${landPart} 규모로 공급되는 자산입니다.`;
@@ -564,7 +584,9 @@ export function buildLeadSentence(f: SummaryFacts, includeStationInLead = false)
     const parcelTag = f.parcelCount && f.parcelCount > 1 ? `${f.parcelCount}필지 ` : '';
     if (!devWhere && !existingDetail) return '';
     const existingSentence = existingDetail
-      ? ` 현재는 ${existingDetail} ${devBaseUse}이 있습니다.`
+      ? f.isV25
+        ? ` 현재 부지에는 ${yr ? `${yr}된 ` : ''}${fl ? `${fl} ` : ''}${devBaseUse}${f.gfaSqm && f.gfaSqm > 0 ? `(연면적 ${Math.round(f.gfaSqm).toLocaleString('ko-KR')}㎡)` : ''}이 있으며, 신축 시 철거 대상입니다.`
+        : ` 현재는 ${existingDetail} ${devBaseUse}이 있습니다.`
       : '';
     return `${devWhere}${parcelTag}통합 개발 부지입니다.${existingSentence}`.replace(/\s+/g, ' ').trim();
   }
@@ -707,7 +729,7 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
     const pvcText = pointPriceVsComps(facts);
     if (pvcText) {
       pushUnique(pvcText, Boolean(facts.priceVsComps?.hasBrokerComps), candidateLead);
-    } else {
+    } else if (!pushUnique(pointLeaseDiversification(facts), false, candidateLead)) {
       pushUnique(pointLand(facts), false, candidateLead);
     }
 
@@ -758,7 +780,8 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
         (facts.lease.ownerUseUnits ?? 0) === 0,
     );
     switch (facts.posture) {
-      case 'owner_occupied': return [pointLocation, pointSpace, pointLand, pointFar];
+      case 'owner_occupied':
+        return facts.isV25 ? [pointSpace, pointLocation, pointLand, pointFar] : [pointLocation, pointSpace, pointLand, pointFar];
       case 'development': return [pointDevPlan, pointLocation, pointLand, pointFar, pointBuildingScale, pointLease];
       case 'operating':
         return facts.isV25
@@ -769,7 +792,7 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
         if (facts.isV25) {
           return isAllVacantIncome
             ? [pointAllVacantSuitability, pointLocation, pointLand, pointFar]
-            : [pointLease, pointLocation, pointLand, pointFar, pointBuildingScale];
+            : [pointLease, pointLocation, pointLeaseDiversification, pointLand, pointFar, pointBuildingScale];
         }
         return [pointLocation, pointLease, pointLand, pointFar, pointBuildingScale];
     }
@@ -1235,6 +1258,7 @@ export function extractSummaryFacts(input: ExtractFactsInput): SummaryFacts {
 
   return {
     isV25: resolveBasicImLayoutProfile(body) === 'v2.5',
+    isBlind: Boolean(body.blind || body.is_blind),
     posture: input.posture,
     assetType: ssot.asset_type ?? bldg.asset_type ?? hero.assetType,
     areaSignal: bldg.area_signal ?? ssot.area_signal ?? hero.areaSignal,

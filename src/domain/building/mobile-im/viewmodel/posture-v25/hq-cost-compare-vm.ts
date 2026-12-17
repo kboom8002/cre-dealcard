@@ -128,11 +128,11 @@ export function buildHqCostCompareVm(params: {
     ownershipCard = {
       mode: 'verification',
       title: '자가 사옥 매입·보유',
-      annualCostLabel: breakEvenPctStr ? `매매가 ${askLabel} · 연 임차비율 ${breakEvenPctStr}%` : `매매가 ${askLabel}`,
-      askingPriceLabel: '연간 보유비용 산정 대기 (금융·세무 조건 확정 전)',
+      annualCostLabel: breakEvenPctStr ? `매매가 ${askLabel} · 환산 임차비율 ${breakEvenPctStr}%` : `매매가 ${askLabel}`,
+      askingPriceLabel: '연간 보유비용: 금융·세무 조건 확정 후 산정',
       diffLine: breakEvenPctStr
-        ? `연간 총보유비용률(이자·재산세·유지비·자기자본 기회비용 ÷ 매매가)이 ${breakEvenPctStr}% 미만일 때 매입 측 연간 비용이 낮습니다`
-        : '금융·세무 조건 확정 후 연간 보유비용을 임차료와 대조합니다',
+        ? `참고 임차료는 매매가의 연 ${breakEvenPctStr}% 수준이며, 매입·임차 비용 우열은 세부 조건 확인 후 원 단위로 비교합니다`
+        : '금융·세무 조건 확정 후 연간 보유비용을 임차료와 원 단위로 비교합니다',
       noteLine: '대출 조건·재산세·유지관리비 확정 후 연간 보유비용과 임차 대비 차액을 산출합니다.',
     };
   }

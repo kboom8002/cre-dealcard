@@ -141,7 +141,7 @@ export function buildA28HqOccupancy(input: ArchetypeInput): ArchetypeOutput {
     cw * 0.24,
     cw * 0.24,
   ];
-  const headers = ['층·호', '대장 용도', '면적', '현 점유·인도 근거', '활용 계획'];
+  const headers = ['층·호', '대장 용도', '면적', '점유·인도 협의 상태', '활용 계획'];
   const headerCellOpts = (text: string) => ({
     text,
     options: {

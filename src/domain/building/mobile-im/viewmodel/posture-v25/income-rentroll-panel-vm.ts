@@ -158,13 +158,13 @@ export function buildIncomeRentrollPanelVm(params: {
       chartTitle: '블라인드 임대차 상세 열람 안내',
       activeContractCount: uniqueContracts.length,
       concentrationHeadline: `유효 임대차 계약 ${uniqueContracts.length}건 유지 중`,
-      concentrationDetail: '비공개 매각 원칙에 따라 개별 호실 업종·임대료 비중은 비공개 처리됩니다',
+      concentrationDetail: '호실별 업종·임대료 명세는 NDA 체결 후 열람합니다',
       tenureLine: null,
       recentActivityLine: null,
       bars: [],
       verificationChecklist: [
-        '호실별 임대차계약서·보증금·월임대료 명세는 비밀유지계약(NDA) 체결 후 제공합니다.',
-        '임차인 업종 구성 및 만기별 세부 일정은 현장 실사 단계에서 열람 가능합니다.',
+        '계약서 사본·보증금·월세 내역은 현장 실사 및 NDA 이후 제공합니다.',
+        '만기별 재계약 일정과 업종 구성을 실사 단계에서 일괄 대조합니다.',
       ],
       switchReasonNote: null,
     };

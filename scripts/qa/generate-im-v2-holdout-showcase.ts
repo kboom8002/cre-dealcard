@@ -168,7 +168,7 @@ function buildDeterministicThreeToneSamples(seed: ImV2HoldoutCaseSpec): Record<'
       `${b.address} 소재 ${b.asset_type} 자산으로, 토지이용계획확인서상 ${b.zoning}이며 건축물대장 기준 대지 ${landFmt}㎡ · 연면적 ${gfaFmt}㎡입니다.`,
     ),
     balanced: sanitizeImCopyLexicon(
-      `${b.address}에 위치한 ${b.asset_type} 자산(매매 희망가 ${eok}억 원)으로, 보증금 ${depEok}억 원 차감 매입가 ${netBuyEok}억 원 기준 현행 임대수익률은 ${yieldPct.toFixed(2)}%(연 임대료 ${annEok}억 원 · 운영비 차감 전)입니다.`,
+      `${b.address}에 위치한 ${b.asset_type} 자산(매매 희망가 ${eok}억 원)으로, 보증금 승계 후 실투입액 ${netBuyEok}억 원 기준 현행 임대수익률은 ${yieldPct.toFixed(2)}%(연 임대료 ${annEok}억 원 · 운영비 차감 전)입니다.`,
     ),
     aggressive: sanitizeImCopyLexicon(
       `${stLabel} 거리·${b.zoning} 자산으로, ${activeLeases.length}개 호실(보증금 ${depEok}억 원·월 ${rentFmt}만 원) 현행 계약을 승계하며 갱신 시 주변 시세 기준 차임 협의를 검토할 수 있습니다(환산보증금 초과 시 차임 증액 5% 상한은 비적용이나, 계약갱신요구권(최초 계약일부터 10년)·대항력은 적용되므로 별도 법률 검토 필요).`,

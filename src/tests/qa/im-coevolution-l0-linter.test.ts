@@ -149,4 +149,18 @@ describe('IM Co-Evolution v2 Layer 0 Linter + Mutants', () => {
     expect(report.findings.some((f) => f.ruleId === 'L0-IM-07' && f.severity === 'P0')).toBe(true);
     expect(report.findings.some((f) => f.ruleId === 'L0-IM-01' && f.severity === 'P0')).toBe(true);
   });
+
+  it('catches Mutant J (blind precise pyeong 102.9평 leak without bracket range) as P0', async () => {
+    const clean = await buildCleanSampleL0Input();
+    const mutatedHtml = clean.htmlText.replaceAll(
+      '투자설명서',
+      '투자설명서 대지 약 100~106평 (330~350㎡)(102.9평)',
+    );
+    const report = await lintImV2Case({
+      ...clean,
+      htmlText: mutatedHtml,
+      expectedFacts: { ...clean.expectedFacts, landAreaSqm: 340, isBlind: true },
+    });
+    expect(report.findings.some((f) => f.ruleId === 'L0-IM-07' && f.severity === 'P0' && f.message.includes('102.9평'))).toBe(true);
+  });
 });

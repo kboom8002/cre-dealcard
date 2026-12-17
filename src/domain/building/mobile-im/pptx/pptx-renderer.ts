@@ -1319,6 +1319,7 @@ export class MobileImPptxRenderer {
       // 건물 개요 슬라이드에 외관 사진 우선 사용 (비사진 그래픽 제외 폴백용 후보 목록 포함)
       // 사진 0장일 때는 위성/지적 위치도를 자동 대체 이미지로 삽입
       if (dataMap['building']) {
+        (dataMap['building'] as any).isV25 = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
         if (exteriorPhoto) {
           dataMap['building'].photoUrl = exteriorPhoto.url;
           dataMap['building'].candidatePhotoUrls = realPhotos.map(p => p.url);
@@ -1396,6 +1397,14 @@ export class MobileImPptxRenderer {
             body: input.doc.body ?? {},
             cadastralImg,
           }) as any;
+          const isV25Land = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+          (dataMap['land'] as any).isV25 = isV25Land;
+          const lphSrcLand =
+            enrichment?.landPriceHistory?.source ??
+            (input.doc.body as any)?.enrichment?.landPriceHistory?.source;
+          if (isV25Land && lphSrcLand === 'synthetic_sample' && !enrichment?.hasCadastralMap) {
+            (dataMap['land'] as any).source = '출처: 가상 토지정보 예시 (실제 토지이음·V-World 공부 조회 전)';
+          }
         }
         // 면적 행 표기 정밀도 통일: 평→㎡ 환산 잔여 소수(3,842.644㎡)는 소수 1자리로 (표시 전용, 값 불변)
         normalizeAreaRowsPrecision(dataMap, {

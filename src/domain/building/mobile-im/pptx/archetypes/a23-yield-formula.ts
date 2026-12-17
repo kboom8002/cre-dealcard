@@ -1016,6 +1016,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       });
     } else if (hasLandHistory) {
       const isBlindChart = Boolean(d.isBlind);
+      const isV25Bar = Boolean(d.isV25);
       const firstPx = Number(landHistoryPoints[0]?.pricePerSqm ?? 0) || 0;
       const vPoints = landHistoryPoints.map((item: { year: string; pricePerSqm: number }) => {
         const idxVal = isBlindChart && firstPx > 0 ? (item.pricePerSqm / firstPx) * 100 : item.pricePerSqm;
@@ -1024,7 +1025,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           value: idxVal,
           formattedLabel: isBlindChart && firstPx > 0
             ? idxVal.toFixed(1)
-            : `${Math.round(item.pricePerSqm / 10_000).toLocaleString()}만`,
+            : isV25Bar
+              ? Math.round(item.pricePerSqm / 10_000).toLocaleString()
+              : `${Math.round(item.pricePerSqm / 10_000).toLocaleString()}만`,
         };
       });
       const firstYrStr = String(vPoints[0]?.year || '2022');

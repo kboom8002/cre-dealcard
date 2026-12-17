@@ -74,7 +74,7 @@ export function renderHqOccupancySlide(
           <th style="width:11%;">층·호</th>
           <th style="width:20%;">대장 용도</th>
           <th style="width:21%;">면적</th>
-          <th style="width:24%;">현 점유·인도 근거</th>
+          <th style="width:24%;">점유·인도 협의 상태</th>
           <th style="width:24%;">활용 계획</th>
         </tr>
       </thead>

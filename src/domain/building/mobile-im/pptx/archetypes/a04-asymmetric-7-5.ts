@@ -407,7 +407,9 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       typeof input.data.photoCaption === 'string' && input.data.photoCaption.trim()
         ? input.data.photoCaption.trim()
         : THEME_META.presetId === 'credeal_basic'
-          ? '대상 자산 외관 및 도로 접면 현황'
+          ? input.data?.isV25
+            ? '대상 자산 외관 현황'
+            : '대상 자산 외관 및 도로 접면 현황'
           : '';
     if (effectivePhotoCaption) {
       const capFs = editionId === 'heritage_comfort' ? 9.8 : 8.5;

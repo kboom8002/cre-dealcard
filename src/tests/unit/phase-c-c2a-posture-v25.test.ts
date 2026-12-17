@@ -298,8 +298,8 @@ describe('Phase C Wave C2a — v2.0 동결 · v2.5 공실/임대패널/사옥(A2
     });
     expect(vacVm).not.toBeNull();
     expect(vacVm?.bannerDetail).toContain('퇴거');
-    expect(vacVm?.leftCard.heroValue).toBe('공실 약 6개월 · 승계 보증금 없음');
-    expect(vacVm?.leftCard.rows[0].value).toContain('2026.06~ (약 6개월 경과)');
+    expect(vacVm?.leftCard.heroValue).toBe('관리비 고지서·정산 내역 실사 확인');
+    expect(vacVm?.leftCard.rows.some((r) => r.value.includes('퇴거 정산'))).toBe(true);
     expect(vacVm?.rightCard.heroValue).toBe('잔금일 인도·즉시 입주 협의');
   });
 

@@ -9,6 +9,7 @@ import { validateEditorialHierarchyAndTautology } from '@/domain/building/mobile
 import { auditImCopyLexicon } from '@/domain/building/mobile-im/im-copy-lexicon-ssot';
 import { checkOutputInvariants, errorsOf } from '@/domain/building/mobile-im/quality/output-invariants';
 import { extractPrivateBrokerMemoTokens, type PrivateBrokerMemo } from '@/domain/building/mobile-im/broker-extras';
+import { formatPyeong } from '@/lib/utils/area-conversion';
 import { auditEgressText } from './frontier-council/egress-guard';
 import type { ImV2ExpectedFacts } from './im-v2-cold-holdout-seeds';
 
@@ -690,6 +691,27 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
         `블라인드 매물 단일 대지면적 원값(${exactLandInt}㎡)이 구간화되지 않고 노출됨`,
         { evidence: `${exactLandInt}㎡` },
       );
+    }
+    const blindAreaChecks: Array<{ kind: string; sqm: number }> = [
+      { kind: '대지면적', sqm: input.expectedFacts.landAreaSqm },
+      ...(input.expectedFacts.grossAreaSqm > 0 ? [{ kind: '연면적', sqm: input.expectedFacts.grossAreaSqm }] : []),
+    ];
+    for (const item of blindAreaChecks) {
+      const pyVariants = Array.from(new Set([
+        formatPyeong(item.sqm, 1),
+        (item.sqm * 0.3025).toFixed(1),
+      ]));
+      for (const pyStr of pyVariants) {
+        const exactPyRe = new RegExp(`(?<![~\\d])${pyStr.replace('.', '\\.')}\\s*평`);
+        if (exactPyRe.test(pptxJoined) || exactPyRe.test(htmlJoined)) {
+          pushFinding(
+            'L0-IM-07',
+            'P0',
+            `블라인드 매물 정밀 ${item.kind} 환산 평수(${pyStr}평)가 비식별 구간화 없이 노출됨`,
+            { evidence: `${pyStr}평` },
+          );
+        }
+      }
     }
   }
 
