@@ -21,6 +21,7 @@ dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 import { MobileImPptxRenderer, resolveDeckVisualAssetsForPdf } from '@/domain/building/mobile-im/pptx/pptx-renderer';
 import { renderPreparedDeckToVectorHtml } from '@/domain/building/mobile-im/pdf/basic-im-vector-html';
 import { setOfflineEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
+import { withLayoutProfile } from '@/domain/building/mobile-im/pptx/basic-im-layout-profile';
 import type { EditorialEditionId } from '@/domain/building/mobile-im/pptx/pptx-theme';
 import { auditImCopyLexicon, sanitizeImCopyLexicon } from '@/domain/building/mobile-im/im-copy-lexicon-ssot';
 import { buildSummaryHighlights, extractSummaryFacts } from '@/domain/building/mobile-im/pptx/summary-highlights';
@@ -217,7 +218,7 @@ async function renderOneVariant(
     const body = seed.buildBody();
     const facts = extractSummaryFacts({
       posture: seed.posture,
-      body: { ...body, layout_profile: layoutProfile },
+      body: withLayoutProfile(body, layoutProfile),
       building: seed.buildingMeta,
       enrichment: seed.offlineEnrichment as any,
     });

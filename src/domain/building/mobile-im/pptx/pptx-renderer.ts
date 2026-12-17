@@ -23,6 +23,7 @@ import { SLIDE_ARCHETYPE_REGISTRY, type ArchetypeInput } from './archetypes';
 import { buildDeckSequence, buildProDeckSequence, type DeckSequenceInput, type SlideSpec, type IncomeArchetype } from './deck-sequencer';
 import { BASIC_IM_EXCLUSION, BASIC_IM_ALLOWED } from './basic-im-contract';
 import {
+  buildImLayoutContext,
   resolveBasicImLayoutProfile,
   resolveEffectiveEditorialEdition,
 } from './basic-im-layout-profile';
@@ -559,6 +560,7 @@ export class MobileImPptxRenderer {
 
       // Basic IM preset이면 모든 포스처에서 Basic 시퀀스 강제 (trading/owner_occupied 포함)
       const isBasicForced = theme.presetId === 'credeal_basic';
+      const layoutCtx = buildImLayoutContext(layoutProfile, isBasicForced);
       const isProDeck = !isBasicForced && (input.isPro || input.proMode || input.preset === 'credeal_pro' || (input.releaseTier as string) === 'pro');
       if (isBasicForced) {
         sequenceInput.isPro = false;
@@ -695,7 +697,7 @@ export class MobileImPptxRenderer {
             buildingName: ssotCover.building_name ?? input.doc.body?.building_name ?? input.building?.building_name ?? enrichment?.buildingRegister?.bldNm,
             mainPurpose: posture === 'development' ? devPurpose : (normalizedCoverAssetType || ssotCover.main_purpose || enrichment?.buildingRegister?.mainPurpose),
             askingPriceManwon: Number(ssotCover.asking_price_manwon ?? input.doc.body?.asking_price_manwon ?? 0) || undefined,
-            institutionalCoverStyle: resolveBasicImLayoutProfile(input.doc.body) === 'v2.5',
+            institutionalCoverStyle: layoutCtx.layoutProfile === 'v2.5',
           });
           if (formattedTitle) {
             dataMap['cover'].title = formattedTitle;
@@ -820,7 +822,7 @@ export class MobileImPptxRenderer {
             ]),
         ].filter(([, v]) => !isMissingSpecValue(v)) as [string, string][]; // 값이 없는 행 제거 ('-' / '확인 필요' 행은 출력하지 않음)
 
-        const isV25Bldg = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+        const isV25Bldg = layoutCtx.isV25;
         const isSyntheticBldg = resolveDataProvenance(enrichment, input.doc.body).isSyntheticBuildingOverview;
         const bldgLeftSubDefault =
           isV25Bldg && isSyntheticBldg
@@ -1333,7 +1335,7 @@ export class MobileImPptxRenderer {
       // 건물 개요 슬라이드에 외관 사진 우선 사용 (비사진 그래픽 제외 폴백용 후보 목록 포함)
       // 사진 0장일 때는 위성/지적 위치도를 자동 대체 이미지로 삽입
       if (dataMap['building']) {
-        const isV25BldgPhoto = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+        const isV25BldgPhoto = layoutCtx.isV25;
         const isSyntheticBldgPhoto = resolveDataProvenance(enrichment, input.doc.body).isSyntheticBuildingOverview;
         (dataMap['building'] as any).isV25 = isV25BldgPhoto;
         if (exteriorPhoto) {
@@ -1421,7 +1423,7 @@ export class MobileImPptxRenderer {
             body: input.doc.body ?? {},
             cadastralImg,
           }) as any;
-          const isV25Land = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+          const isV25Land = layoutCtx.isV25;
           (dataMap['land'] as any).isV25 = isV25Land;
           const isSyntheticLand = resolveDataProvenance(enrichment, input.doc.body).isSyntheticLandSource;
           if (isV25Land && isSyntheticLand && !enrichment?.hasCadastralMap) {
@@ -1467,7 +1469,7 @@ export class MobileImPptxRenderer {
         // v1.5 §9.1 — 면적 표기 단위(G9)와 계산된 사실 각주(V06·V07~V09). 값이 없으면 키 자체를 달지 않는다
         if (dataMap['rentRoll']) {
           const rrData = dataMap['rentRoll'] as any;
-          const isV25Rr = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+          const isV25Rr = layoutCtx.isV25;
           rrData.isV25 = isV25Rr;
           const gfaForRr = Number(
             input.doc.body?.ssot_summary?.total_gross_area_sqm ||
@@ -1713,7 +1715,7 @@ export class MobileImPptxRenderer {
       if (isBasicPreset) {
         dataMap['closing'].title = '문의 및 유의사항';
         (dataMap['closing'] as any).isBasicIm = true;
-        (dataMap['closing'] as any).isV25 = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
+        (dataMap['closing'] as any).isV25 = layoutCtx.isV25;
         const closingLeases = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
         const closingOcc = closingLeases.length > 0 ? summarizeLeaseOccupancy(closingLeases.filter(Boolean)) : null;
         const isAllVacantClosing = Boolean(
@@ -1827,7 +1829,7 @@ export class MobileImPptxRenderer {
           vacantUnitCount: occForYield?.vacant ?? 0,
           capRateAsIs,
           capRateStabilized,
-          isV25: isBasicForced && sequenceInput.layoutProfile === 'v2.5',
+          isV25: layoutCtx.isV25,
           isSyntheticSample: resolveDataProvenance(enrichment, input.doc.body).isSyntheticLandPrice,
           // D10: 목표임대료 계산이 실제로 뒷받침할 때만 캡션 존재 (공실충당 기준(참고)에는 캡션 없음)
           stabilizedAssumption: yieldSet.stabilized?.caption ?? undefined,
@@ -2029,7 +2031,7 @@ export class MobileImPptxRenderer {
           complementaryLedgerRows: (dataMap['summary'] as any)?.complementaryLedgerRows,
           fallbackLandSqm: Number(input.doc.body?.ssot_summary?.land_area_sqm ?? input.building?.land_area_sqm ?? 0),
           fallbackGfaSqm: Number(input.doc.body?.ssot_summary?.total_gross_area_sqm ?? input.building?.total_area_sqm ?? 0),
-          isV25: resolveBasicImLayoutProfile(input.doc.body) === 'v2.5',
+          isV25: layoutCtx.layoutProfile === 'v2.5',
         });
         if (ribbonRes.ribbonText) {
           computedRibbonText = ribbonRes.ribbonText;
@@ -2082,7 +2084,7 @@ export class MobileImPptxRenderer {
             baseRentRoll: dataMap['rentRoll'] as Record<string, any>,
             floorLeases: fls,
             rentRollSlideCount: sequenceInput.rentRollSlideCount ?? 2,
-            isV25: isBasicForced && sequenceInput.layoutProfile === 'v2.5',
+            isV25: layoutCtx.isV25,
           });
           if (paged) {
             dataMap['rentRoll'] = paged.paginatedPrimary as any;
@@ -2094,7 +2096,7 @@ export class MobileImPptxRenderer {
       }
 
       // Wave C2a: layoutProfile === 'v2.5' 전용 포스처 심화 ViewModel 바인딩 (v2.0 덱에는 미부착)
-      if (isBasicForced && sequenceInput.layoutProfile === 'v2.5') {
+      if (layoutCtx.isV25) {
         const ssotC2 = input.doc.body?.ssot_summary ?? {};
         const brokerC2 = (readBrokerExtras(input.doc.body) ?? {}) as Record<string, any>;
         const rawLeasesC2 = input.doc.body?.floor_leases ?? input.doc.body?.rent_roll;

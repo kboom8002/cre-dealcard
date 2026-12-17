@@ -11,6 +11,45 @@ import { isEditorialEditionId, type EditorialEditionId } from './pptx-theme';
 
 export type BasicImLayoutProfile = 'v2.0' | 'v2.5';
 
+/** 임의 입력을 프로파일로 정규화한다. 'v2.0'/'v2.5' 가 아니면 undefined. */
+export function normalizeLayoutProfile(raw: unknown): BasicImLayoutProfile | undefined {
+  const val = String(raw ?? '').trim();
+  return val === 'v2.5' || val === 'v2.0' ? val : undefined;
+}
+
+/**
+ * 렌더 한 번 동안 고정되는 레이아웃 컨텍스트 (W3).
+ * `isV25` 불리언을 여기저기 다시 계산하지 않고 한 번 만든 값을 전달한다.
+ * `isV25` 는 Basic 프리셋에서만 참이다 (Pro 덱은 v2.5 포스처 심화 대상이 아님).
+ */
+export interface ImLayoutContext {
+  readonly layoutProfile: BasicImLayoutProfile;
+  readonly isV25: boolean;
+}
+
+export function buildImLayoutContext(
+  layoutProfile: BasicImLayoutProfile | undefined,
+  isBasicPreset: boolean,
+): ImLayoutContext {
+  const profile: BasicImLayoutProfile = layoutProfile ?? 'v2.0';
+  return { layoutProfile: profile, isV25: isBasicPreset && profile === 'v2.5' };
+}
+
+/**
+ * body 에 프로파일을 명시한 사본을 돌려준다. 정식 위치는 `broker_extras.layout_profile`.
+ * 호출부가 키 이름(`layoutProfile` vs `layout_profile`)을 직접 쓰다 오타로 프로파일이 무시되는
+ * 사고(R17 번들 SSOT 불일치)를 막기 위해, 쓰기는 이 함수로만 한다.
+ */
+export function withLayoutProfile<T extends Record<string, any>>(
+  body: T,
+  profile: BasicImLayoutProfile,
+): T & { broker_extras: Record<string, any> & { layout_profile: BasicImLayoutProfile } } {
+  return {
+    ...body,
+    broker_extras: { ...(body?.broker_extras ?? {}), layout_profile: profile },
+  };
+}
+
 export type CanonicalBasicImPosture =
   | 'income'
   | 'owner_occupied'
@@ -53,9 +92,8 @@ export function resolveBasicImLayoutProfile(
     docBody?.layout_profile,
   ];
   for (const raw of candidates) {
-    const val = String(raw ?? '').trim();
-    if (val === 'v2.5') return 'v2.5';
-    if (val === 'v2.0') return 'v2.0';
+    const profile = normalizeLayoutProfile(raw);
+    if (profile) return profile;
   }
   return 'v2.0';
 }
