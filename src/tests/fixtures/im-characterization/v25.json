@@ -1,0 +1,278 @@
+{
+  "schemaVersion": "cre-im-characterization/1.0",
+  "profile": "v25",
+  "variantCount": 14,
+  "variants": {
+    "IM-LIVE-01": {
+      "pptxSha256": "ff9e9c3208aad0bc147853ab7ae8c98696e3e1d84831626d115950d6486f9afe",
+      "htmlSha256": "18ad519217379354a3a5d95fc7f8cab59c83fd64cf8eaf82e21772d9243c4b27",
+      "pptxTextSha256": "861964e0adfda89613f12b6444abff52949e00de0174ecac437d7906a8a4dcc2",
+      "htmlTextSha256": "2ccc838785f87047ed72f64aa1f157f187ec5e0e9086789ef350e2b638df0667",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 9,
+      "htmlSlideCount": 9
+    },
+    "IM-LIVE-02": {
+      "pptxSha256": "4b3b6e5c355212b31bcd305a82aded40ba7df5d328bef5f96297656d4c8a041d",
+      "htmlSha256": "6dbee7a1cd3b44593b899478a801fa2eb0ea84cb61ed7a30f346e4a0ed256a4d",
+      "pptxTextSha256": "e04cef638393845e46a0fa309e64cd55e225b2e8dfd4942d513ee1eb45486e85",
+      "htmlTextSha256": "0797b33e2516c8db3eb0216cfcf4283aafc78c01cfda992c089d53e51b02db5c",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "hqOccupancy",
+        "hqCostCompare",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 9,
+      "htmlSlideCount": 9
+    },
+    "IM-LIVE-03": {
+      "pptxSha256": "667d2aaae3abf8d4e21cade7825dfa7d1fec7bc8f402489115a682ec75af8413",
+      "htmlSha256": "52defa5d22cdf4615f52c1cb47e6c664d9271d248fc335a63ea1865719f7ca26",
+      "pptxTextSha256": "91e3392446f71a0a4e4dbe56cab4be941b576e7d67daa7d8149f3e07a1338374",
+      "htmlTextSha256": "9d67be8e6f0329a6a9f945b2642361c4128e29ea75e6ce26e95d232ecd9471ba",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "devParcel",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 8,
+      "htmlSlideCount": 8
+    },
+    "IM-LIVE-04": {
+      "pptxSha256": "39bd2e647d18b6360c9ca146e123837288f2de5599e8d5cdd9648c48ace2c7b0",
+      "htmlSha256": "056085979fe25784b05336c03f8e2c6ae3139528046331dade0d6c50c22fdb72",
+      "pptxTextSha256": "1cd777bf55ccd7d512030d325fccb47236eaa6367210dcaef772c56b449a28f4",
+      "htmlTextSha256": "c856b9332a5324c9c5faaf4115e78115d194feb6cb6d8a007c029feb1efef3dd",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "hotelOps",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 8,
+      "htmlSlideCount": 8
+    },
+    "IM-LIVE-05": {
+      "pptxSha256": "415a93a370d42afddc02a820a901f05a21e7e929516bb690519182d85ab68f5e",
+      "htmlSha256": "12e4771cf36faf538da06154efcf271ffffdeefa8bbbdb0aec36c3737e5a7ca8",
+      "pptxTextSha256": "b2800a61ef0fdc10110d5ea4f75467392a403e126ca41604ff69f23fa1d0b595",
+      "htmlTextSha256": "360bf427bc3d3f2cef4c3040f3de5d5a5d82051219197a2f54ea13cef1ed695e",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "tradingValueAdd",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 9,
+      "htmlSlideCount": 9
+    },
+    "IM-LIVE-06": {
+      "pptxSha256": "66aea001481dd10311b17ecd9f4ca4b095be3f2e3d3d1b1e8ca6964e62a20de4",
+      "htmlSha256": "e4a43f13c9f591acc39dc8787ebed10f6019ba8499bde799a5868155744b5a60",
+      "pptxTextSha256": "ca19c20fa025583512f338f9f96eee75174f06447dff73d1c48a5f4b02721cc8",
+      "htmlTextSha256": "1c4b3fb6713cb5fff6bb036bc2a6ea80c8542b222077c23ae3838a2be502cebf",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 9,
+      "htmlSlideCount": 9
+    },
+    "IM-LIVE-07": {
+      "pptxSha256": "93710503e456af4c27f31eac00d7cf5d4f1040e1bbfb4d46c6011450bd192f8c",
+      "htmlSha256": "817a3fef4a9a4313dc813fd70e0e9e4473f8095c7d664b5d75a4d46cce1bfcb3",
+      "pptxTextSha256": "65ff83295e2d6bbaf6d98e76ac586ba044c7804a9ef27f73a13d6dac9b9784f4",
+      "htmlTextSha256": "b1f69aed0c5e538a924a9ad6ca937899d05a10526849a30800e5a455e532b105",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "yieldFormula",
+        "gallery",
+        "closing"
+      ],
+      "pptxSlideCount": 9,
+      "htmlSlideCount": 9
+    },
+    "IM-LIVE-08": {
+      "pptxSha256": "cdf375ef3f641a252c387c988f13efaee35469c2afc4619c1f820a02d56f2471",
+      "htmlSha256": "de8980efa68772a9f6ecc32f9c3f49e94c286081a52046efdad76b2824c2780f",
+      "pptxTextSha256": "455e910cf599901e7de77d52ba147aaf83e13fa95b3a9b5644cf0d15cfab066f",
+      "htmlTextSha256": "7d9ff28d64f7f01706e7270be2f15be06e024c7add25a28039d15744addfd5b9",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "rentRoll_1",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 10,
+      "htmlSlideCount": 10
+    },
+    "IM-LIVE-08__deal_sheet_compact": {
+      "pptxSha256": "2fd6a38a273cb62825f57f116abb2e350de7e86e46f7b0c81611c413977e469f",
+      "htmlSha256": "983ae071d2cba0acf6620bd42adf3933695aad2e5e8e4741cf112805712b6c56",
+      "pptxTextSha256": "6b13d41b64bb25610e5319586640c0cc0450a78545aa114a54ed3249dd51ec4d",
+      "htmlTextSha256": "e5a6148fad5439866107523bc3f682c84a48e733476b404a800a4bda04a14f9e",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "rentRoll_1",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 10,
+      "htmlSlideCount": 10
+    },
+    "IM-LIVE-08__editorial_monograph": {
+      "pptxSha256": "421acf1c030b0f82517392bb48f38ca2a67e0ee3b79b47763f8620c51f91851b",
+      "htmlSha256": "1a3aa737f783eabeb5cb38e4544c4cd5abf8deadff16f63e4108b372b2b40571",
+      "pptxTextSha256": "337e7fc0955b53fa2c9490d327d4217b90621e5b785f72ce8bc2e01e9e147fb0",
+      "htmlTextSha256": "b392c57db8a05bf0df0d3de9a4512a107bcecc11fb06c9417348d0dce9425b75",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "rentRoll_1",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 10,
+      "htmlSlideCount": 10
+    },
+    "IM-LIVE-08__heritage_comfort": {
+      "pptxSha256": "4cb1d72ababc917bfee0c001c23198faa452b99b70e4fd0951f94cc6cb895817",
+      "htmlSha256": "3bb99afe6fedc1a4df481a28338d7d1d3f82c0b5475015ee211d552e1401a1dc",
+      "pptxTextSha256": "9ccdb5217a7a8308116f32ae092603d7f1367d116d1a35ad6a2955f46418df3c",
+      "htmlTextSha256": "0ef94774780f407906814d080c8ddd2f674d243d5e3dbcde2c6e9a53406dc7c3",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "rentRoll_1",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 10,
+      "htmlSlideCount": 10
+    },
+    "IM-LIVE-08__institutional_standard": {
+      "pptxSha256": "cdf375ef3f641a252c387c988f13efaee35469c2afc4619c1f820a02d56f2471",
+      "htmlSha256": "de8980efa68772a9f6ecc32f9c3f49e94c286081a52046efdad76b2824c2780f",
+      "pptxTextSha256": "455e910cf599901e7de77d52ba147aaf83e13fa95b3a9b5644cf0d15cfab066f",
+      "htmlTextSha256": "7d9ff28d64f7f01706e7270be2f15be06e024c7add25a28039d15744addfd5b9",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "rentRoll_1",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 10,
+      "htmlSlideCount": 10
+    },
+    "IM-LIVE-08__sovereign_dark_prestige": {
+      "pptxSha256": "8be4dd453e8301804e559a1b97b6fe8c257dbebd39b8515722eb8c6af87cdcf0",
+      "htmlSha256": "0c657692ccf727b78d7cca725751639234faa47672cb524981961d7198be8e35",
+      "pptxTextSha256": "c9bca8e0b507eaa4babb9c17791edff5cf001ee90a9b3d43782dd4fbbfbc9717",
+      "htmlTextSha256": "fe193ea9b30db1cf14fc16fed88eb7b7f321e0ca6e01e3ee8017a6769097821a",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "rentRoll_1",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 10,
+      "htmlSlideCount": 10
+    },
+    "IM-LIVE-08__swiss_minimal_modern": {
+      "pptxSha256": "dcb4f0c7db343f3a9c795af3fa5dd130340e0ba0170dabf0314007554291c959",
+      "htmlSha256": "7004a99044a85819ba82028f3e38235e255b3c95931ea847e29092dc2c3c6c05",
+      "pptxTextSha256": "8167d20a81ee5989a444b2abadaf3af2e07e6e6f5ff5d78531544404df03609d",
+      "htmlTextSha256": "a0a7ef8481de549561468f8f34f332cf26af99d2da5993f90a1356b107000247",
+      "slideDataKeys": [
+        "cover",
+        "summary",
+        "building",
+        "location",
+        "land",
+        "rentRoll",
+        "rentRoll_1",
+        "yieldFormula",
+        "gallery_0",
+        "closing"
+      ],
+      "pptxSlideCount": 10,
+      "htmlSlideCount": 10
+    }
+  }
+}
