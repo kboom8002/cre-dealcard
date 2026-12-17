@@ -1302,5 +1302,21 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
       expect(buildShortDeterministicAdvice("buyer", "tax_wealth", i, "negative")).not.toMatch(/충분합니다|좋겠습니다|부속토지\s*세후\s*수지/);
       expect(buildShortDeterministicAdvice("owner", "real_estate", i, "negative")).not.toMatch(/충분합니다|좋겠습니다/);
     }
+
+    // 6) v10.5.1 R6 자체 검수 단언: 27자 표지 자동 압축(<=26자), 단일 수치 '% 격차'->'% 집계', '중대형 상가' 문장 내 '서울 평균' 보존
+    const pangyo27 = compressHeadlineToBudget("판교테크노밸리 오피스 공실 4.10%, 선별 매입", 26);
+    expect(pangyo27).toBe("판교테크노밸리 오피스 공실 4.10% 양호");
+    expect(countNfcCodepoints(pangyo27)).toBeLessThanOrEqual(23);
+
+    const ydpSingleGap = compressHeadlineToBudget("영등포역 중대형 상가 공실 17.45% 격차", 26);
+    expect(ydpSingleGap).toBe("영등포역 중대형 상가 공실 17.45% 집계");
+
+    const preservedMidRetail = cleanV10FactOrthography(
+      fixInv07AssetTypeInText(
+        "한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 16.05%, 서울 평균 9.90%입니다.",
+      ),
+    );
+    expect(preservedMidRetail).not.toContain("서울 상가 평균");
+    expect(preservedMidRetail).toContain("서울 중대형 상가 평균 9.90%");
   });
 });

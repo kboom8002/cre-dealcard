@@ -1593,14 +1593,18 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'분당역세권 중대형 상가 공실 0.60%' 또는 '분당역세권 오피스 공실 10.91%'로 자산유형을 명시하십시오.",
       });
     }
-    if (s.kind === "headline" && /(\d+(?:\.\d+)?%)(?:와|과)\s*격차$/u.test(t) && (t.match(/\d+(?:\.\d+)?%/g) ?? []).length === 1) {
+    if (
+      s.kind === "headline" &&
+      /(\d+(?:\.\d+)?%)(?:(?:\s*(?:와|과))?\s*격차)$/u.test(t) &&
+      (t.match(/\d+(?:\.\d+)?%/g) ?? []).length === 1
+    ) {
       push({
         slotId: "headline",
         invariantId: "INV-16",
-        severity: "S1",
+        severity: "S0",
         exactQuote: t,
-        message: "표지에 단일 수치만 적고 비교 대상 없이 '~와 격차'로 끝내 의미가 불완전합니다.",
-        fixInstruction: "비교할 두 상권 수치를 함께 적거나('당산 7.92%·영등포역 17.45% 격차') 단일 지표 평가('영등포역 중대형 상가 공실 17.45% 고공실')로 완결하십시오.",
+        message: "표지에 단일 수준 수치(%) 하나만 적고 비교 대상 없이 '격차'로 끝내 해당 수치가 격차(%p)인 것처럼 오독됩니다.",
+        fixInstruction: "비교할 두 상권 수치를 함께 적거나('당산 7.92%·영등포역 17.45% 격차') 단일 지표 표기('영등포역 중대형 상가 공실 17.45% 집계')로 완결하십시오.",
       });
     }
     if (s.kind === "briefing") {
@@ -1658,8 +1662,8 @@ export function checkV9SymmetricInvariants(
         });
       }
     }
-    // 표지 제목 길이 상한 (15px <= 26자, 21px <= 26자 — '판교 오피스 4.10%, 분당역세권 10.91%' 2줄 대칭 허용)
-    const coverLimit = isXlarge ? 26 : edition.cadence === "monthly" ? 28 : 26;
+    // 표지 제목 길이 상한 (R2.2 단일 규격: 일간 <= 23자, 주간·월간 <= 26자)
+    const coverLimit = edition.cadence === "daily" ? 23 : 26;
     if (s.kind === "headline" && Array.from(t).length > coverLimit) {
       push({
         slotId: "headline",

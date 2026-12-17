@@ -656,7 +656,7 @@ function validateAtomAllVariants(params: {
   }
 
   if (
-    /단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|한국춤|춤\s*페스티벌|춤\s*축제|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)/.test(
+    /단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|한국춤|춤\s*페스티벌|춤\s*축제|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|리츠\s*민원|(?<![1-4])분기까지\s*\d+건/.test(
       `${params.title} ${params.factLine}`,
     )
   ) {
@@ -710,8 +710,8 @@ function validateAtomAllVariants(params: {
       }
       const maxFactAllowed = /자체\s*집계\(\d{1,2}\/\d{1,2}~/.test(params.factLine)
         ? 75
-        : /11조/.test(params.factLine)
-          ? 66
+        : /11조|중대형\s*상가\s*평균/.test(params.factLine)
+          ? 67
           : 62;
       if (countNfcCodepoints(params.factLine) > maxFactAllowed) {
         s0Count += 1;
@@ -805,8 +805,8 @@ export async function buildVerifiedIssueAtomsBatch(
         }
         const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
           ? 75
-          : /11조/.test(a.factLine)
-            ? 66
+          : /11조|중대형\s*상가\s*평균/.test(a.factLine)
+            ? 67
             : 62;
         if (countNfcCodepoints(a.factLine) > maxFactAllowed) return true;
         if (
@@ -877,7 +877,7 @@ export async function buildVerifiedIssueAtomsBatch(
         ) {
           return true;
         }
-        if (/서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|(?<![0-9,])735가구|4\.37·9\.90%|서울\s*9\.90%\s+신촌|(?:봤|왔|갔|냈|됐|했|났|졌|썼|뒀)다(?=[.!?]|\s|$)/.test(`${a.title} ${a.factLine}`)) {
+        if (/서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|리츠\s*민원|(?<![1-4])분기까지\s*\d+건|서울\s*상가\s*평균\s*9\.90%|(?<![0-9,])735가구|4\.37·9\.90%|서울\s*9\.90%\s+신촌|(?:봤|왔|갔|냈|됐|했|났|졌|썼|뒀)다(?=[.!?]|\s|$)/.test(`${a.title} ${a.factLine}`)) {
           return true;
         }
         if (/상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) && (!/2024년/.test(a.factLine) || !/38개국/.test(a.factLine))) {
@@ -934,6 +934,7 @@ export async function buildVerifiedIssueAtomsBatch(
           }
           if (cid.includes("pub-nabo-") && (pubKstYmd !== "2026-12-08" || !/국회예산정책처는/.test(a.factLine))) return true;
           if (cid.includes("pub-oecd-") && pubKstYmd !== "2026-12-10") return true;
+          if (cid.includes("pub-bok-daily-ktb3y") && /연\s*\d+\.\d+%/.test(a.title)) return true;
           if (cid.includes("pub-rone-retail-bbd") && (/서울\s*중대형\s*상가\s*평균/.test(a.factLine) || !/중대형\s*상가/.test(a.factLine) || /0\.60%/.test(a.title))) {
             return true;
           }
@@ -944,8 +945,11 @@ export async function buildVerifiedIssueAtomsBatch(
             return true;
           }
         }
-        // 공식 나보포커스 제187호 원자가 존재하므로 동일 수치(11조 7,427억) 언론 재인용 중복 원자 제거
-        if (a.licenseKind !== "public_stat_open" && /11조\s*7,?427억/.test(a.factLine)) {
+        // 공식 나보포커스 제187호·OECD 세입통계 원자가 존재하므로 동일 수치 언론 재인용 중복 원자 제거
+        if (
+          a.licenseKind !== "public_stat_open" &&
+          /11조\s*7,?427억|상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine)
+        ) {
           return true;
         }
         if (
@@ -1092,8 +1096,13 @@ export async function buildVerifiedIssueAtomsBatch(
     (item) => evaluateCreNewsworthiness(item, { cadence }).passed,
   );
   const freshGatePassed = newsGatePassed.filter((item) => {
-    if (item.licenseKind !== "public_stat_open" && /11조\s*7,?427억/.test(`${item.title} ${item.summary ?? ""}`)) {
-      return false; // 나보포커스 제187호 공식 원자와 출처 중복 차단
+    if (
+      item.licenseKind !== "public_stat_open" &&
+      /11조\s*7,?427억|상속·?증여세[^.\n]{0,24}2\.4%|리츠\s*민원/.test(
+        `${item.title} ${item.summary ?? ""}`,
+      )
+    ) {
+      return false; // 공식 나보포커스·OECD 원자 중복 및 소매 리츠 민원 잡음 차단
     }
     return (
       item.licenseKind === "public_stat_open" ||
@@ -1269,7 +1278,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           );
           if (mWin && mBody) {
             deterministicTitleOverride = `${mBody[1]} 통건물 45일 계약 잠정 ${mBody[2]}건`;
-            const detMolit = `${mWin[1]} 자체 집계 ${mBody[1]} 5억 원 이상 통건물은 잠정 ${mBody[2]}건(직전 45일 ${mBody[3]}건, 최근 계약일 ${mBody[4]})입니다.`;
+            const detMolit = `국토부 자체 집계(${mWin[1]}) ${mBody[1]} 5억 원 이상 통건물은 잠정 ${mBody[2]}건(직전 45일 ${mBody[3]}건)입니다.`;
             if (countNfcCodepoints(detMolit) <= 75) {
               factLine = detMolit;
             }
@@ -1282,18 +1291,19 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             const curNum = parseFloat(mKtb[2]);
             const prevNum = parseFloat(mKtb[4]);
             const dirLabel = curNum < prevNum ? "주간 하락" : curNum > prevNum ? "주간 상승" : "보합권";
-            deterministicTitleOverride = `국고채 3년물 연 ${mKtb[2]}, ${dirLabel}`;
-            factLine = `한국은행 집계 ${mKtb[1]} 국고채 3년물 금리는 연 ${mKtb[2]}(${mKtb[3]} 연 ${mKtb[4]})입니다.`;
+            const dirVerb = curNum < prevNum ? "내렸습니다" : curNum > prevNum ? "올랐습니다" : "유지됐습니다";
+            deterministicTitleOverride = `국고채 3년물 금리 ${dirLabel}`;
+            factLine = `한국은행 집계 ${mKtb[1]} 국고채 3년물 금리는 연 ${mKtb[2]}로 ${mKtb[3]}(연 ${mKtb[4]})보다 ${dirVerb}.`;
             deterministicActionOverrides = {
               buyer: {
                 positive: "고정·변동 인수 대출 금리를 유리하게 비교해 보실 때입니다.",
-                neutral: "잔금 전 은행별 고정·변동 인수 대출 금리를 비교해 보시길 권합니다.",
-                negative: "금리 변동성을 감안해 인수 대출 이자 완충력을 확인하셔야 합니다.",
+                neutral: "은행별 고정·변동 인수 대출 금리를 비교해 보시길 권합니다.",
+                negative: "금리 변동성을 감안해 인수 대출 이자 한도를 살피셔야 합니다.",
               },
               owner: {
-                positive: "은행별 고정·변동 대환 금리 조건을 적극 비교해 보실 때입니다.",
-                neutral: "기존 대출 만기 일정과 고정·변동 대환 금리를 비교해 보시길 권합니다.",
-                negative: "금리 변동에 대비해 만기 대환 조건과 고정 비중을 확인하셔야 합니다.",
+                positive: "은행별 고정·변동 대환 금리 조건을 비교해 보실 때입니다.",
+                neutral: "만기 대출의 고정·변동 대환 금리를 비교해 보시길 권합니다.",
+                negative: "만기 도래 대출의 대환 조건과 고정 비중을 살피셔야 합니다.",
               },
             };
           }
@@ -1352,7 +1362,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           const mGyeonggi = srcItem.summary.match(/분당역세권\s*중대형\s*상가\s*공실률은\s*(\d+\.\d+%).*?경기\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
           if (mGyeonggi) {
             deterministicTitleOverride = "분당역세권·경기 중대형 상가 공실 비교";
-            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 분당역세권 ${mGyeonggi[1]}, 경기 평균 ${mGyeonggi[2]}입니다.`;
+            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 분당역세권 ${mGyeonggi[1]}, 경기 중대형 상가 평균 ${mGyeonggi[2]}입니다.`;
             deterministicActionOverrides = {
               buyer: {
                 positive: "표본 상권임을 감안해 블록별 실제 임대 시세를 비교해 보시길 권합니다.",
@@ -1370,7 +1380,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           const mSp = srcItem.summary.match(/잠실·송파\s*(\d+\.\d+%).*?서울\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
           if (mSp) {
             deterministicTitleOverride = "잠실·송파 중대형 상가 공실 격차";
-            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 ${mSp[1]}, 서울 평균 ${mSp[2]}입니다.`;
+            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 ${mSp[1]}, 서울 중대형 상가 평균 ${mSp[2]}입니다.`;
           }
         } else if (srcIdStr.startsWith("pub-rone-retail-gbd-") && srcItem.summary) {
           const mGbd = srcItem.summary.match(/압구정\((\d+\.\d+%)\).*?청담\((\d+\.\d+%)\)/);
@@ -1382,7 +1392,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           const mSd = srcItem.summary.match(/성수\(뚝섬\)(?:\s*공실률은|\s*)\(?(\d+\.\d+%)\)?.*?서울\s*중대형\s*상가\s*평균\((\d+\.\d+%)\)/);
           if (mSd) {
             deterministicTitleOverride = "성수(뚝섬)·서울 중대형 상가 공실 비교";
-            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) ${mSd[1]}, 서울 평균 ${mSd[2]}입니다.`;
+            factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) ${mSd[1]}, 서울 중대형 상가 평균 ${mSd[2]}입니다.`;
           }
         } else if (srcIdStr.startsWith("pub-rone-retail-mapo-") && srcItem.summary) {
           const mMp = srcItem.summary.match(/망원역\s*\(?(\d+\.\d+%)\)?.*?홍대·합정\s*\(?(\d+\.\d+%)\)?/);
@@ -1502,8 +1512,8 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
         }
         const factBudget = isMolitRecentCard
           ? 75
-          : /11조/.test(factLine)
-            ? 64
+          : /11조|중대형\s*상가\s*평균/.test(factLine)
+            ? 67
             : deterministicTitleOverride
               ? 60
               : 56;
@@ -2449,7 +2459,19 @@ export async function buildMasterEnsemblesBatch(
               h = "잠실·송파 중대형 상가 공실 16.05% 주의";
             }
             h = compressHeadlineToBudget(h, coverMaxForCadence);
+            if (
+              /(\d+(?:\.\d+)?%)(?:(?:\s*(?:와|과))?\s*격차)$/u.test(h) &&
+              (h.match(/\d+(?:\.\d+)?%/g) ?? []).length === 1
+            ) {
+              h = h.replace(
+                /(\d+(?:\.\d+)?%)(?:(?:\s*(?:와|과))?\s*격차)$/u,
+                stance === "negative" ? "$1 주의" : stance === "positive" ? "$1 양호" : "$1 집계",
+              );
+            }
             h = fixTrailingPctHeadline(h);
+            if (countNfcCodepoints(h) > coverMaxForCadence) {
+              h = compressHeadlineToBudget(h, coverMaxForCadence);
+            }
             if (/\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(h.trim())) {
               // 압축 후에도 '%'로 끝나는 경우(예: 23자 상한으로 꼬리가 잘린 '분당역세권 중대형 상가 저공실 0.60%' 또는 '성수 중대형 상가 저공실·서울 평균 9.90%') 완결 명사로 강제 마감
               if (/분당역세권/.test(h) && /0\.60%/.test(h)) {
@@ -2495,15 +2517,39 @@ export async function buildMasterEnsemblesBatch(
               }
             }
             next = applyKoreanOrphanNbspGuard(next);
-            if (/상속·?증여세/.test(next) && (/2\.4%/.test(next) || /38개국/.test(next)) && (!/2\.4%/.test(next) || !/38개국/.test(next) || !/OECD/.test(next))) {
+            const mKtbCtx = roleGroundingContext.match(
+              /(\d{1,2}월\s*\d{1,2}일)\s*국고채\s*3년물\s*금리는\s*연\s*(\d+\.\d+%)(?:로\s*[^.\n]{0,20}연\s*(\d+\.\d+%)[^.\n]{0,10}(내렸|올랐|유지))?/,
+            );
+            if (
+              mKtbCtx &&
+              /3년물/.test(next) &&
+              (!/국고채\s*3년물/.test(next) || !next.includes(mKtbCtx[2]) || /보다\s*\d{1,2}일\s*(?:낮|높)/.test(next))
+            ) {
+              const ktbTail =
+                mKtbCtx[4] === "올랐"
+                  ? "전주보다 올랐습니다."
+                  : mKtbCtx[4] === "유지"
+                    ? "보합세입니다."
+                    : "전주보다 내렸습니다.";
+              next = `${mKtbCtx[1]} 국고채 3년물 금리는 연 ${mKtbCtx[2]}로 ${ktbTail}`;
+            } else if (/상속·?증여세/.test(next) && (/2\.4%/.test(next) || /38개국/.test(next)) && (!/2\.4%/.test(next) || !/38개국/.test(next) || !/OECD/.test(next))) {
               next = "2024년 한국 상속·증여세 비중은 2.4%로 OECD 38개국 중 1위입니다.";
+            } else if (
+              regionKey === "bundang" &&
+              /서울\s*오피스/.test(next) &&
+              !/분당|판교/.test(next) &&
+              /4\.10%/.test(roleGroundingContext)
+            ) {
+              next = /4\.10%/.test(combo.headline)
+                ? "판교테크노밸리 오피스 공실률은 서울 평균(5.38%)을 1.28%p 밑돕니다."
+                : "판교테크노밸리 오피스 공실률은 4.10%(서울 평균 5.38%)입니다.";
             } else if (/판교보다/.test(next) && /10\.91%/.test(next) && /4\.10%/.test(roleGroundingContext)) {
               next = "오피스 공실률은 판교테크노밸리 4.10%, 분당역세권 10.91%입니다.";
             } else if (/11월[^.\n]{0,16}기준금리[^.\n]{0,16}3\.25%/.test(next) && !/인상|상향|올랐|올렸|0\.25%p/.test(next)) {
               next = "한국은행은 11월 기준금리를 연 3.25%로 0.25%p 인상했습니다.";
             } else if (/경기\s*중대형\s*상가[^.\n]{0,16}11\.97%/.test(next) && !/분당역세권/.test(next) && /0\.60%/.test(roleGroundingContext)) {
               next = /0\.60%/.test(combo.headline)
-                ? "분당역세권 중대형 상가 공실률은 경기 평균(11.97%)을 크게 밑돕니다."
+                ? "분당역세권 중대형 상가 공실률은 경기(11.97%)를 크게 밑돕니다."
                 : "분당역세권 중대형 상가 공실률 0.60%, 경기 평균 11.97%입니다.";
             } else if (
               /서울\s*중대형\s*상가\s*(?:평균\s*)?공실(?:률)?(?:은|이)?\s*(?:평균\s*)?9\.90%/.test(next) &&
@@ -2511,12 +2557,12 @@ export async function buildMasterEnsemblesBatch(
             ) {
               if (/16\.05%/.test(roleGroundingContext)) {
                 next = /16\.05%/.test(combo.headline)
-                  ? "잠실·송파 중대형 상가 공실률은 서울 평균(9.90%)을 6.15%p 웃돕니다."
+                  ? "잠실·송파 중대형 상가 공실률은 서울(9.90%)을 6.15%p 웃돕니다."
                   : "잠실·송파 중대형 상가 공실률 16.05%, 서울 평균 9.90%입니다.";
               } else if (/4\.37%/.test(roleGroundingContext)) {
                 next = /4\.37%/.test(combo.headline)
-                  ? "성수(뚝섬) 중대형 상가 공실률은 서울 평균(9.90%)의 절반 이하입니다."
-                  : "성수(뚝섬) 중대형 상가 공실률 4.37%, 서울 평균 9.90%입니다.";
+                  ? "성수 중대형 상가 공실률은 서울 평균(9.90%)의 절반 이하입니다."
+                  : "성수 중대형 상가 공실률은 4.37%(서울 평균 9.90%)입니다.";
               }
             } else if (/서울\s*오피스\s*평균보다\s*낮은\s*1\.19%/.test(next) && !/5\.38%/.test(next)) {
               next = "여의도 오피스 공실률은 1.19%로 서울 평균(5.38%)보다 낮습니다.";
@@ -2545,6 +2591,70 @@ export async function buildMasterEnsemblesBatch(
                 ? applyKoreanOrphanNbspGuard("압구정 중대형 상가 공실률은 청담(26.40%)보다 21.53%p 낮습니다.")
                 : b,
             );
+          }
+          if (
+            cadence !== "monthly" &&
+            regionKey === "seongsu" &&
+            /성수[^.\n]{0,16}4\.37%/.test(headline) &&
+            /9\.90%/.test(roleGroundingContext)
+          ) {
+            const seongsuBridge = applyKoreanOrphanNbspGuard(
+              "성수 중대형 상가 공실률은 서울 평균(9.90%)의 절반 이하입니다.",
+            );
+            const idxSeongsu = briefingBullets.findIndex((b) => /성수|9\.90%/.test(b));
+            if (idxSeongsu >= 0) {
+              briefingBullets[idxSeongsu] = seongsuBridge;
+            } else if (briefingBullets.length === 3) {
+              briefingBullets = [seongsuBridge, briefingBullets[0], briefingBullets[1]];
+            }
+          }
+          if (
+            cadence !== "monthly" &&
+            regionKey === "songpa" &&
+            /잠실·?송파[^.\n]{0,16}16\.05%/.test(headline) &&
+            /9\.90%/.test(roleGroundingContext)
+          ) {
+            const songpaBridge = applyKoreanOrphanNbspGuard(
+              "잠실·송파 중대형 상가 공실률은 서울(9.90%)을 6.15%p 웃돕니다.",
+            );
+            const idxSongpaVac = briefingBullets.findIndex((b) => /잠실|9\.90%|16\.05%/.test(b));
+            if (idxSongpaVac >= 0) {
+              briefingBullets[idxSongpaVac] = songpaBridge;
+            } else if (briefingBullets.length === 3) {
+              briefingBullets = [songpaBridge, briefingBullets[0], briefingBullets[1]];
+            }
+          }
+          if (
+            cadence !== "monthly" &&
+            regionKey === "bundang" &&
+            /판교테크노밸리[^.\n]{0,16}4\.10%/.test(headline) &&
+            /5\.38%/.test(roleGroundingContext)
+          ) {
+            const pangyoBridge = applyKoreanOrphanNbspGuard(
+              "판교테크노밸리 오피스 공실률은 서울 평균(5.38%)을 1.28%p 밑돕니다.",
+            );
+            const idxPangyo = briefingBullets.findIndex((b) => /판교|5\.38%|4\.10%/.test(b));
+            if (idxPangyo >= 0) {
+              briefingBullets[idxPangyo] = pangyoBridge;
+            } else if (briefingBullets.length === 3) {
+              briefingBullets = [pangyoBridge, briefingBullets[0], briefingBullets[1]];
+            }
+          }
+          if (
+            cadence !== "monthly" &&
+            regionKey === "bundang" &&
+            /분당역세권[^.\n]{0,16}0\.60%/.test(headline) &&
+            /11\.97%/.test(roleGroundingContext)
+          ) {
+            const bbdBridge = applyKoreanOrphanNbspGuard(
+              "분당역세권 중대형 상가 공실률은 경기(11.97%)를 크게 밑돕니다.",
+            );
+            const idxBbd = briefingBullets.findIndex((b) => /분당역세권|11\.97%|0\.60%/.test(b));
+            if (idxBbd >= 0) {
+              briefingBullets[idxBbd] = bbdBridge;
+            } else if (briefingBullets.length === 3) {
+              briefingBullets = [bbdBridge, briefingBullets[0], briefingBullets[1]];
+            }
           }
           if (
             cadence !== "monthly" &&
@@ -2605,6 +2715,14 @@ export async function buildMasterEnsemblesBatch(
             if (
               regionKey === "gbd" &&
               /26\.40%/.test(headline) &&
+              /4\.87%/.test(roleGroundingContext)
+            ) {
+              briefingBullets[2] = applyKoreanOrphanNbspGuard(
+                "3분기 압구정 중대형 상가 공실률은 4.87%로 청담보다 낮습니다.",
+              );
+            } else if (
+              regionKey === "gbd" &&
+              /26\.40%/.test(headline) &&
               /26\.40%/.test(briefingBullets[2] ?? "") &&
               /3\.90%/.test(roleGroundingContext) &&
               /9\.28%/.test(roleGroundingContext)
@@ -2615,6 +2733,14 @@ export async function buildMasterEnsemblesBatch(
             }
             if (
               regionKey === "ybd" &&
+              /17\.45%/.test(headline) &&
+              /7\.92%/.test(roleGroundingContext)
+            ) {
+              briefingBullets[2] = applyKoreanOrphanNbspGuard(
+                "3분기 당산역 중대형 상가 공실률은 7.92%로 영등포역보다 낮습니다.",
+              );
+            } else if (
+              regionKey === "ybd" &&
               /1\.19%/.test(headline) &&
               (/1\.19%/.test(briefingBullets[2] ?? "") || !/공실/.test(briefingBullets[2] ?? "")) &&
               /7\.92%/.test(roleGroundingContext) &&
@@ -2622,6 +2748,17 @@ export async function buildMasterEnsemblesBatch(
             ) {
               briefingBullets[2] = applyKoreanOrphanNbspGuard(
                 "영등포구 중대형 상가 공실률은 당산역 7.92%, 영등포역 17.45%입니다.",
+              );
+            }
+            if (
+              regionKey === "mapo" &&
+              /1\.25%/.test(roleGroundingContext) &&
+              /8\.39%/.test(roleGroundingContext)
+            ) {
+              briefingBullets[2] = applyKoreanOrphanNbspGuard(
+                /8\.39%/.test(headline)
+                  ? "3분기 망원역 중대형 상가 공실률은 1.25%로 홍대·합정보다 낮습니다."
+                  : "3분기 홍대·합정 중대형 상가 공실률은 8.39%(망원역 1.25%)입니다.",
               );
             }
           }
@@ -2647,7 +2784,7 @@ export async function buildMasterEnsemblesBatch(
             const claimIrShort = (
               a.claimIr?.shortActionVariants as V10ActionVariantMap | undefined
             )?.[role]?.[stance];
-            const cleanFact = fixInv07AssetTypeInText(cleanV10FactOrthography(a.factLine));
+            const cleanFact = cleanV10FactOrthography(fixInv07AssetTypeInText(a.factLine));
             const shouldSwapDefensiveOnPositive =
               stance === "positive" &&
               !isMolitCard &&
@@ -2661,7 +2798,7 @@ export async function buildMasterEnsemblesBatch(
               : shouldSwapSoftOnNegative
                 ? buildShortDeterministicAdvice(role, a.channel, idx, "negative")
                 : cleanV10Orthography(rawAction, role);
-            const cleanAction = isMolitCard
+            let cleanAction = isMolitCard
               ? cleanV10Orthography(rawAction, role)
               : applyVoicePresetDeterministically(
                   preferredBaseAction,
@@ -2670,6 +2807,21 @@ export async function buildMasterEnsemblesBatch(
                   usedEndings,
                   stance,
                 );
+            if (!isMolitCard && usedEndings.has(detectActionEndingTag(cleanAction))) {
+              for (let shift = 1; shift <= 5; shift += 1) {
+                const rotated = applyVoicePresetDeterministically(
+                  cleanAction,
+                  "calm_advisor",
+                  idx + shift,
+                  usedEndings,
+                  stance,
+                );
+                if (!usedEndings.has(detectActionEndingTag(rotated))) {
+                  cleanAction = rotated;
+                  break;
+                }
+              }
+            }
             const fallbackShort =
               claimIrShort && !(shouldSwapDefensiveOnPositive && /편이\s*안전합니다/.test(claimIrShort))
                 ? cleanV10Orthography(claimIrShort, role)
@@ -2691,9 +2843,15 @@ export async function buildMasterEnsemblesBatch(
             const unusedCandidateFallbacks = candidateFallbacks.filter(
               (fb) => !usedEndings.has(detectActionEndingTag(fb)),
             );
+            const effectivePreferredAdvice =
+              !isMolitCard &&
+              usedEndings.has(detectActionEndingTag(cleanAction)) &&
+              unusedCandidateFallbacks.length > 0
+                ? unusedCandidateFallbacks[0]
+                : cleanAction;
             const budgeted = fitAdviceToRemainingBudget({
               factLine: cleanFact,
-              preferredAdvice: cleanAction,
+              preferredAdvice: effectivePreferredAdvice,
               fallbackAdvices: [...unusedCandidateFallbacks, ...candidateFallbacks],
               maxTotalChars: R22_COPY_BUDGET.cardBriefMaxNfc,
             });
@@ -3068,6 +3226,25 @@ export async function buildMasterEnsemblesBatch(
                 }
               }
               const repairedHeadline = normalizeEnsembleHeadline(repaired.headline);
+              if (cadence === "monthly" && res.fix.slotId !== "briefing[2]") {
+                if (
+                  regionKey === "gbd" &&
+                  /26\.40%/.test(repairedHeadline) &&
+                  /4\.87%/.test(roleGroundingContext)
+                ) {
+                  candidateBullets[2] = applyKoreanOrphanNbspGuard(
+                    "3분기 압구정 중대형 상가 공실률은 4.87%로 청담보다 낮습니다.",
+                  );
+                } else if (
+                  regionKey === "ybd" &&
+                  /17\.45%/.test(repairedHeadline) &&
+                  /7\.92%/.test(roleGroundingContext)
+                ) {
+                  candidateBullets[2] = applyKoreanOrphanNbspGuard(
+                    "3분기 당산역 중대형 상가 공실률은 7.92%로 영등포역보다 낮습니다.",
+                  );
+                }
+              }
               const candInv = checkV9SymmetricInvariants(
                 makeSnapshot(repairedHeadline, candidateBullets),
               );

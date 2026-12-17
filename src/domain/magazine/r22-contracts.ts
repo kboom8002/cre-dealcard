@@ -360,12 +360,12 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     })
     .replace(/^([가-힣·()]+)\s+대비\s+(?=[가-힣])/u, (m, lhs: string) => (/\d/.test(lhs) ? m : ""))
     .replace(/^(?:오피스|중대형\s*상가|상가)\s*격차,\s*/u, "")
-    .replace(/(\d+(?:\.\d+)?%)(?:와|과)\s*격차$/u, (_m, pctStr: string, offset, full: string) => {
+    .replace(/(\d+(?:\.\d+)?%)(?:(?:\s*(?:와|과))?\s*격차)$/u, (_m, pctStr: string, offset, full: string) => {
       const pcts = full.slice(0, offset + pctStr.length).match(/\d+(?:\.\d+)?%/g) ?? [];
       if (pcts.length >= 2) return `${pctStr} 격차`;
       const num = parseFloat(pctStr);
-      if (Number.isFinite(num)) return num >= 9 ? `${pctStr} 고공실` : num <= 5 ? `${pctStr} 양호` : `${pctStr} 보합`;
-      return pctStr;
+      if (Number.isFinite(num)) return num <= 5 ? `${pctStr} 양호` : `${pctStr} 집계`;
+      return `${pctStr} 집계`;
     })
     .replace(/,\s*(?:격차|주의|부담|양호)$/u, (_m, offset, full: string) => {
       const pcts = full.slice(0, offset).match(/\d+(?:\.\d+)?%/g) ?? [];
@@ -418,14 +418,20 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     if (lastCommaIdx > 0) {
       const prefix = s.slice(0, lastCommaIdx).trim();
       const totalPcts = (s.match(/\d+(?:\.\d+)?%/g) ?? []).length;
-      const prefixPcts = (prefix.match(/\d+(?:\.\d+)?%/g) ?? []).length;
+      const prefixPcts = prefix.match(/\d+(?:\.\d+)?%/g) ?? [];
       if (
         countNfcCodepoints(prefix) >= R22_COPY_BUDGET.coverMinNfc &&
         countNfcCodepoints(prefix) <= maxNfc &&
         !/\d+(?:\.\d+)?\s*(?:%p|%)$/.test(prefix) &&
-        (totalPcts === 0 || prefixPcts >= 1)
+        (totalPcts === 0 || prefixPcts.length >= 1)
       ) {
         s = prefix;
+      } else if (/\d+(?:\.\d+)?%$/.test(prefix) && prefixPcts.length === 1) {
+        const pNum = parseFloat(prefixPcts[0] ?? "");
+        const shortTail = Number.isFinite(pNum) && pNum <= 5 ? " 양호" : Number.isFinite(pNum) && pNum >= 9 ? " 주의" : " 집계";
+        if (countNfcCodepoints(`${prefix}${shortTail}`) <= maxNfc) {
+          s = `${prefix}${shortTail}`;
+        }
       }
     }
   }
