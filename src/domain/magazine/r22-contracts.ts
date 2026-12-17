@@ -354,6 +354,13 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     .replace(/([가-힣·()]{2,})\s+(\d+\.\d+%)\s+공실(?:률)?$/u, "$1 공실 $2")
     .replace(/^([가-힣·()]+)\s+대비\s+(?=[가-힣])/u, (m, lhs: string) => (/\d/.test(lhs) ? m : ""))
     .replace(/^(?:오피스|중대형\s*상가|상가)\s*격차,\s*/u, "")
+    .replace(/(\d+(?:\.\d+)?%)(?:와|과)\s*격차$/u, (_m, pctStr: string, offset, full: string) => {
+      const pcts = full.slice(0, offset + pctStr.length).match(/\d+(?:\.\d+)?%/g) ?? [];
+      if (pcts.length >= 2) return `${pctStr} 격차`;
+      const num = parseFloat(pctStr);
+      if (Number.isFinite(num)) return num >= 9 ? `${pctStr} 고공실` : num <= 5 ? `${pctStr} 양호` : `${pctStr} 보합`;
+      return pctStr;
+    })
     .replace(/,\s*(?:격차|주의|부담|양호)$/u, (_m, offset, full: string) => {
       const pcts = full.slice(0, offset).match(/\d+(?:\.\d+)?%/g) ?? [];
       if (pcts.length >= 2) return " 격차";

@@ -1562,6 +1562,38 @@ export function checkV9SymmetricInvariants(
             "동일 자산유형 평균(예: '여의도 오피스 공실률은 1.19%로 서울 오피스 평균(5.38%)보다 낮습니다.' 또는 '영등포역 중대형 상가 공실률은 17.45%로 당산역(7.92%)보다 높습니다.')과 비교하십시오.",
         });
       }
+      if (/(?:봤|왔|갔|냈|됐|했|났|졌|썼|뒀)다(?=[.!?]|\s|$)/.test(t)) {
+        push({
+          slotId: s.slotId,
+          invariantId: "INV-03",
+          severity: "S0",
+          exactQuote: t.slice(0, 44),
+          message: "경어체('~습니다/~입니다') 지면에 평서 반말 종결어미('~봤다./~했다.')가 혼입됐습니다.",
+          fixInstruction: "모든 문장을 정중한 경어체('~봤습니다./~추계했습니다.')로 통일하십시오.",
+        });
+      }
+    }
+    if ((s.kind === "headline" || s.kind === "briefing") && /분당역세권\s*공실/.test(t) && !/오피스|중대형\s*상가/.test(t)) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-07",
+        severity: "S0",
+        exactQuote: t.slice(0, 44),
+        message: "'분당역세권 공실'에 자산유형('중대형 상가' 또는 '오피스')이 빠져 모집단이 불명확합니다.",
+        fixInstruction: "'분당역세권 중대형 상가 공실 0.60%' 또는 '분당역세권 오피스 공실 10.91%'로 자산유형을 명시하십시오.",
+      });
+    }
+    if (s.kind === "headline" && /(\d+(?:\.\d+)?%)(?:와|과)\s*격차$/u.test(t) && (t.match(/\d+(?:\.\d+)?%/g) ?? []).length === 1) {
+      push({
+        slotId: "headline",
+        invariantId: "INV-16",
+        severity: "S1",
+        exactQuote: t,
+        message: "표지에 단일 수치만 적고 비교 대상 없이 '~와 격차'로 끝내 의미가 불완전합니다.",
+        fixInstruction: "비교할 두 상권 수치를 함께 적거나('당산 7.92%·영등포역 17.45% 격차') 단일 지표 평가('영등포역 중대형 상가 공실 17.45% 고공실')로 완결하십시오.",
+      });
+    }
+    if (s.kind === "briefing") {
       if (/종부세\s*대상에서\s*제외됩니다/.test(t)) {
         push({
           slotId: s.slotId,
