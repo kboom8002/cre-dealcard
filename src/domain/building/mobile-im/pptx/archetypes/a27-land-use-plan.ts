@@ -20,6 +20,7 @@ import {
   type LandUseRegulationSummary,
 } from '@/lib/external/land-use-api';
 import { resolveDisplayAreas } from '../binder/display-areas';
+import { LIVE_LAND_SOURCE_LABEL } from '../binder/data-provenance';
 import { parseBrokerParcels, summarizeParcels, type BrokerParcel } from '../../parcel-input';
 import { readBrokerExtras } from '../broker-extras-slides';
 import { REGULATORY_KIND_LABELS } from '../../broker-extras';
@@ -600,7 +601,7 @@ export function buildBasicLandSlideData(params: {
     cadastralImage: resolvedMapImg,
     zoningMapImage: resolvedMapImg,
     mapImageUrl: resolvedMapImg,
-    source: '출처: 토지이음(eum.go.kr) · V-World 공적장부',
+    source: LIVE_LAND_SOURCE_LABEL,
   };
 }
 
@@ -1329,7 +1330,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
   // ─────────────────────────────────────────────────────────────
   // 좌측 최하단: 출처 주석 (우측 범례 하단 y=6.36과 정합)
   // ─────────────────────────────────────────────────────────────
-  const sourceText = String(d.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부');
+  const sourceText = String(d.source || LIVE_LAND_SOURCE_LABEL);
   s.addText(sourceText, {
     x: leftX,
     y: 6.13,

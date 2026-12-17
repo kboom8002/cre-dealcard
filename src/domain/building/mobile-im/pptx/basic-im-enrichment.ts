@@ -27,6 +27,8 @@ export interface EnrichmentResult {
   /** 토지이용계획 (F-07) */
   landUsePlan?: (Partial<LandUsePlanData> & {
     zoningShares?: Array<{ zoneName: string; areaSqm?: number; ratioPct: number }>;
+    /** 데이터 출처 표식 ('synthetic_sample' = QA 합성 예시). 판정은 binder/data-provenance.ts 에서만 수행한다. */
+    source?: string;
   }) | null;
   /** 토지이용계획확인원 법령별 지역·지구 지정 현황 (V-World getLandUseAttr) */
   landUseRegulations?: LandUseRegulationSummary | null;

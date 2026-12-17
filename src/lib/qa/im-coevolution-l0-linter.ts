@@ -10,6 +10,7 @@ import { auditImCopyLexicon } from '@/domain/building/mobile-im/im-copy-lexicon-
 import { checkOutputInvariants, errorsOf } from '@/domain/building/mobile-im/quality/output-invariants';
 import { extractPrivateBrokerMemoTokens, type PrivateBrokerMemo } from '@/domain/building/mobile-im/broker-extras';
 import { formatPyeong } from '@/lib/utils/area-conversion';
+import { LIVE_LAND_SOURCE_LABEL } from '@/domain/building/mobile-im/pptx/binder/data-provenance';
 import { auditEgressText } from './frontier-council/egress-guard';
 import type { ImV2ExpectedFacts } from './im-v2-cold-holdout-seeds';
 
@@ -632,14 +633,14 @@ export async function lintImV2Case(input: ImV2CaseInputForL0): Promise<ImV2L0Cas
     const checkSyntheticLandSource = (ch: string, slides: string[]) => {
       slides.forEach((stxt, idx) => {
         if (
-          stxt.includes('출처: 토지이음(eum.go.kr) · V-World 공적장부') &&
+          stxt.includes(LIVE_LAND_SOURCE_LABEL) &&
           !/조회\s*전|가상/.test(stxt)
         ) {
           pushFinding(
             'L0-IM-04',
             'P1',
             `[${ch}] 합성 홀드아웃 케이스에 실공적장부 출처 오표기(H-10)`,
-            { slideIndex: idx + 1, evidence: '출처: 토지이음(eum.go.kr) · V-World 공적장부' },
+            { slideIndex: idx + 1, evidence: LIVE_LAND_SOURCE_LABEL },
           );
         }
       });

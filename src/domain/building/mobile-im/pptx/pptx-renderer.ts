@@ -86,6 +86,12 @@ import { splitFloorAndUnit } from '../floor-unit-resolver';
 import { parseStationName, formatStationLabel } from './binder/station-name';
 import { sortRentRollTopDown } from './archetypes/a24-rentroll-stacking';
 import {
+  resolveDataProvenance,
+  SYNTHETIC_BUILDING_SUB_LABEL,
+  SYNTHETIC_LAND_SOURCE_LABEL,
+  SYNTHETIC_PHOTO_CAPTION,
+} from './binder/data-provenance';
+import {
   IM_DISCLOSURE_POLICY_IMPL_VERSION,
   extractExplicitImDisclosurePolicyFromBody,
   resolveImDisclosurePolicy,
@@ -815,14 +821,10 @@ export class MobileImPptxRenderer {
         ].filter(([, v]) => !isMissingSpecValue(v)) as [string, string][]; // 값이 없는 행 제거 ('-' / '확인 필요' 행은 출력하지 않음)
 
         const isV25Bldg = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
-        const isSyntheticBldg =
-          (((enrichment?.landUsePlan as any)?.source === 'synthetic_sample') ||
-            ((input.doc.body as any)?.enrichment?.landUsePlan?.source === 'synthetic_sample') ||
-            enrichment?.landPriceHistory?.source === 'synthetic_sample') &&
-          !enrichment?.buildingRegister;
+        const isSyntheticBldg = resolveDataProvenance(enrichment, input.doc.body).isSyntheticBuildingOverview;
         const bldgLeftSubDefault =
           isV25Bldg && isSyntheticBldg
-            ? '제공 자료 기준 (공적장부 원문 대조 전)'
+            ? SYNTHETIC_BUILDING_SUB_LABEL
             : /미조회/.test(String(input.doc.body?.landUseConfirm?.otherLaws ?? ''))
               ? '건축물대장 기준 · 용도지역은 토지이용계획확인서 기준'
               : '건축물대장·토지이용계획확인서 기준';
@@ -1332,11 +1334,7 @@ export class MobileImPptxRenderer {
       // 사진 0장일 때는 위성/지적 위치도를 자동 대체 이미지로 삽입
       if (dataMap['building']) {
         const isV25BldgPhoto = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
-        const isSyntheticBldgPhoto =
-          (((enrichment?.landUsePlan as any)?.source === 'synthetic_sample') ||
-            ((input.doc.body as any)?.enrichment?.landUsePlan?.source === 'synthetic_sample') ||
-            enrichment?.landPriceHistory?.source === 'synthetic_sample') &&
-          !enrichment?.buildingRegister;
+        const isSyntheticBldgPhoto = resolveDataProvenance(enrichment, input.doc.body).isSyntheticBuildingOverview;
         (dataMap['building'] as any).isV25 = isV25BldgPhoto;
         if (exteriorPhoto) {
           dataMap['building'].photoUrl = exteriorPhoto.url;
@@ -1347,7 +1345,7 @@ export class MobileImPptxRenderer {
             String(exteriorPhoto.url || '').startsWith('data:image/png;base64,') &&
             !dataMap['building'].photoCaption
           ) {
-            dataMap['building'].photoCaption = '외관 예시 이미지 (실사진 등록 전)';
+            dataMap['building'].photoCaption = SYNTHETIC_PHOTO_CAPTION;
           }
         } else if (isBasicPreset) {
           const fallbackMapUrl =
@@ -1425,15 +1423,9 @@ export class MobileImPptxRenderer {
           }) as any;
           const isV25Land = isBasicForced && sequenceInput.layoutProfile === 'v2.5';
           (dataMap['land'] as any).isV25 = isV25Land;
-          const lphSrcLand =
-            enrichment?.landPriceHistory?.source ??
-            (input.doc.body as any)?.enrichment?.landPriceHistory?.source;
-          const isSyntheticLand =
-            lphSrcLand === 'synthetic_sample' ||
-            (enrichment?.landUsePlan as any)?.source === 'synthetic_sample' ||
-            (input.doc.body as any)?.enrichment?.landUsePlan?.source === 'synthetic_sample';
+          const isSyntheticLand = resolveDataProvenance(enrichment, input.doc.body).isSyntheticLandSource;
           if (isV25Land && isSyntheticLand && !enrichment?.hasCadastralMap) {
-            (dataMap['land'] as any).source = '출처: 가상 토지정보 예시 (실제 토지이음·V-World 공부 조회 전)';
+            (dataMap['land'] as any).source = SYNTHETIC_LAND_SOURCE_LABEL;
           }
         }
         // 면적 행 표기 정밀도 통일: 평→㎡ 환산 잔여 소수(3,842.644㎡)는 소수 1자리로 (표시 전용, 값 불변)
@@ -1836,9 +1828,7 @@ export class MobileImPptxRenderer {
           capRateAsIs,
           capRateStabilized,
           isV25: isBasicForced && sequenceInput.layoutProfile === 'v2.5',
-          isSyntheticSample: Boolean(
-            (enrichment?.landPriceHistory?.source ?? (input.doc.body as any)?.enrichment?.landPriceHistory?.source) === 'synthetic_sample',
-          ),
+          isSyntheticSample: resolveDataProvenance(enrichment, input.doc.body).isSyntheticLandPrice,
           // D10: 목표임대료 계산이 실제로 뒷받침할 때만 캡션 존재 (공실충당 기준(참고)에는 캡션 없음)
           stabilizedAssumption: yieldSet.stabilized?.caption ?? undefined,
           yieldSet,

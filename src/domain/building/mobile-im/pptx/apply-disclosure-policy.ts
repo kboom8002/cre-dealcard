@@ -12,6 +12,7 @@ import {
   type DisclosureDenyTokens,
 } from '../export-leak-scanner';
 import { formatPyeong } from '@/lib/utils/area-conversion';
+import { LIVE_LAND_SOURCE_LABEL } from './binder/data-provenance';
 
 type UnknownRecord = Record<string, unknown>;
 type KvRow = [unknown, unknown];
@@ -1254,7 +1255,7 @@ function applyBlindAntiTriangulation(
       ? `약 ${bcrFinal}% / 약 ${farFinal}% (개략 구간)`
       : '개략 비식별 처리';
     if (land.brokerRegulationText) {
-      const curSrc = String(land.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부').trim();
+      const curSrc = String(land.source || LIVE_LAND_SOURCE_LABEL).trim();
       if (!curSrc.includes('중개인 제공 항목 제외') && !curSrc.includes('중개인 제기 규제 별도')) {
         land.source =
           curSrc.includes('조회 전') && curSrc.endsWith(')')

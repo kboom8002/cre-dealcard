@@ -1,6 +1,7 @@
 import { triageLandUseRegulations } from '@/lib/external/land-use-api';
 import { formatPyeong } from '@/lib/utils/area-conversion';
 import { esc, hex, renderSlideChrome } from './vector-shared';
+import { LIVE_LAND_SOURCE_LABEL } from '../../pptx/binder/data-provenance';
 
 export function renderLandSlide(
   slideNum: number,
@@ -132,7 +133,7 @@ export function renderLandSlide(
               </div>`
             : ''
     }
-    <div class="src-note">${esc(data.source || '출처: 토지이음(eum.go.kr) · V-World 공적장부')}</div>
+    <div class="src-note">${esc(data.source || LIVE_LAND_SOURCE_LABEL)}</div>
   </div>`;
 
   const calloutHtml =

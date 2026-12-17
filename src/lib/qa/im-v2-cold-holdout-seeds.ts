@@ -16,6 +16,7 @@ import {
 } from '@/domain/building/mobile-im/pptx/pptx-theme';
 import type { BasicImEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
 import { DEMO_SYNTHETIC_UUIDS } from './frontier-council/vocab';
+import { SYNTHETIC_SOURCE } from '@/domain/building/mobile-im/pptx/binder/data-provenance';
 
 export interface ImV2ExpectedFacts {
   askingPriceManwon: number;
@@ -273,7 +274,7 @@ function buildStandardEnrichment(
         : {}),
     },
     landUsePlan: {
-      source: 'synthetic_sample',
+      source: SYNTHETIC_SOURCE,
       zoningDistrict: regionZone,
       ...(opts.officialLimits && opts.bcrMax && opts.farMax
         ? {
@@ -282,7 +283,7 @@ function buildStandardEnrichment(
             limitsSource: 'official' as const,
           }
         : {}),
-    } as any,
+    },
     landPriceHistory: opts.includeRoneHistory
       ? ({
           source: 'synthetic_sample',
@@ -542,13 +543,13 @@ export const IM_V2_COLD_HOLDOUT_SEEDS: readonly ImV2HoldoutCaseSpec[] = [
         landPriceBasePerSqm: 12_850_000,
       }),
       landUsePlan: {
-        source: 'synthetic_sample',
+        source: SYNTHETIC_SOURCE,
         zoningDistrict: '준주거지역 / 제2종일반주거지역',
         zoningShares: [
           { zoneName: '준주거지역', areaSqm: 384.0, ratioPct: 60 },
           { zoneName: '제2종일반주거지역', areaSqm: 256.0, ratioPct: 40 },
         ],
-      } as any,
+      },
     },
     buildingMeta: {
       id: DEMO_SYNTHETIC_UUIDS[2],
