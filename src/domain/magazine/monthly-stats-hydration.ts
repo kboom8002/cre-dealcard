@@ -566,6 +566,11 @@ function resolveBokBaseRateForYm(
   return null;
 }
 
+function toKoMonthLabel(label?: string): string {
+  const m = String(label ?? '').match(/^\d{2}\.(\d{2})$/);
+  return m ? `${parseInt(m[1], 10)}월` : String(label ?? '');
+}
+
 function buildBokBuyerImplication(params: {
   primaryDistrict: string;
   loanRatePct: number;
@@ -600,7 +605,7 @@ function buildBokBuyerImplication(params: {
         : `${latestMonthNum} 당시 한국은행 기준금리(연 ${(params.sameMonthBaseRatePct as number).toFixed(2)}%)와 같았습니다.`
     : `${latestMonthNum} 기준금리 이력이 확인되지 않아 동월 기준금리 격차는 산출하지 않았습니다.`;
   const trendLead = hasTrend
-    ? `예금은행 신규 기업대출금리(잠정)가 ${params.firstPeriodLabel} 연 ${params.firstLoanRatePct!.toFixed(2)}%에서 ${params.latestPeriodLabel} 연 ${params.loanRatePct.toFixed(2)}%로 ${
+    ? `예금은행 신규 기업대출금리(잠정)가 ${toKoMonthLabel(params.firstPeriodLabel)} 연 ${params.firstLoanRatePct!.toFixed(2)}%에서 ${toKoMonthLabel(params.latestPeriodLabel)} 연 ${params.loanRatePct.toFixed(2)}%로 ${
         periodDiff > 0
           ? `${periodDiff.toFixed(2)}%p 올라`
           : periodDiff < 0
@@ -813,17 +818,17 @@ function buildBokLoanRateChart(
     highlightMetric: {
       label: hasLiveRates
         ? compactHighlightValue
-          ? `${latestMonthShort} 기업대출(잠정) · 월말 기준`
+          ? `${latestMonthShort} 기업대출(잠정) · 기준금리`
           : `기업대출금리(${latestPeriodLabel} 잠정) · 동월 기준금리`
         : '당사 참고 예시 · 대출금리 vs 가정 수익률',
       value: hasLiveRates
-        ? `대출 연 ${latestRate.toFixed(2)}% · ${compactHighlightValue ? '월말 기준' : `${latestMonthShort} 기준금리`} ${
+        ? `대출 연 ${latestRate.toFixed(2)}% · ${compactHighlightValue ? '월말 기준금리' : `${latestMonthShort} 기준금리`} ${
             sameMonthBaseRatePct !== null ? `연 ${sameMonthBaseRatePct.toFixed(2)}%` : '이력 없음'
           }`
         : `대출 연 ${latestRate.toFixed(2)}% vs 가정 연 ${meta.capRatePct.toFixed(2)}% (${gapPct >= 0 ? `가정 수익률이 ${Math.abs(gapPct).toFixed(2)}%p 높음` : `대출금리가 ${Math.abs(gapPct).toFixed(2)}%p 높음`})`,
       deltaText: hasLiveRates
         ? compactHighlightValue
-          ? `${momText ? `${momText} · ` : ''}기준비 ${
+          ? `${momText ? `${momText} · ` : ''}금리차 ${
               spreadOverSameMonthBasePct !== null
                 ? `${spreadOverSameMonthBasePct >= 0 ? '+' : ''}${spreadOverSameMonthBasePct.toFixed(2)}%p`
                 : '미산출'

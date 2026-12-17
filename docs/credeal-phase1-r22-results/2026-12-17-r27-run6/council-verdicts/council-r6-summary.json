@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "cre-live-r22-pilot-r6/council-summary-condensed",
+  "note": "Condensed archive (scores, verdicts, key defects) of the three Round 6 verdicts; not verbatim. Evaluated commit 60fdb64e (v10.5.6).",
+  "evaluatedCommit": "60fdb64e",
+  "models": {
+    "gemini": { "overallMeanScore": 4.8, "passedGate": true, "samples": { "R6-1": 4.9, "R6-2": 4.9, "R6-3": 4.8, "R6-4": 4.8, "R6-5": 4.7, "R6-6": 4.7 }, "tierB": ["R6-5/R6-6 chart2 highlight '월말 기준' duplicated (98c, may exceed 4 lines at 21px)", "chart period label '6월' (chart1) vs '26.05' (chart2)"] },
+    "chatgpt": { "overallMeanScore": 4.53, "tierA": 0, "fail": 0, "passedGate": true, "samples": { "R6-1": 4.3, "R6-2": 4.8, "R6-3": 4.2, "R6-4": 4.8, "R6-5": 4.4, "R6-6": 4.7 }, "revise": ["R6-1 card1 applies area stat to '관심 건물'; '국토부 자체 집계' ambiguous about aggregator", "R6-3 '국토부 잠정' vs '자체 집계' ambiguity; 추계 기간 2027~2031 명시 권고", "R6-5 45일 집계 1,800행 조회 제한/월간 RPC 금액 필터 동일성 미확인; 카드3 '부속토지 과세' → 별도합산 구체화", "R6-5/6 chart1 '연면적 중앙값' → '연면적 평당가 중앙값', chart2 출처 'ECOS' 통일"] },
+    "claude": { "meanScore": 3.67, "passedGate": false, "sendableToday": "5/6", "samples": { "R6-1": 3.75, "R6-2": 3.38, "R6-3": 3.75, "R6-4": 4.0, "R6-5": 4.0, "R6-6": 3.13 }, "blockers": ["R6-6 cover '당산역 중대형 상가 공실 7.92%의 운영 기준' meaningless noun phrase; stronger hook is 여의도 오피스 1.19%"], "fixesRequested": ["R6-2 '감정평가 기준을 조율해 두시면 유리합니다' compliance risk", "R6-2 '표본 상권임을 감안해 임대 조건을 맞추실 때' logic break", "R6-2 briefing[1] '크게 밑돕니다' lacks own number/gap", "R6-3 cover '서울과 격차' has no direction", "R6-4 cover '16.05% 집계' empty tail; card4 '세원' wording", "R6-5/6 briefing[2] '동월 기준' ambiguous; chart2 '26.05' misread as number; '기준비' coined word; '월말 기준' duplicated", "R6-6 briefing[1] 소표본 6건 without caveat", "R6-1 CTA '유리하게 비교' overstated for 0.045%p move"], "structuralNotMitigated": ["daily editions lead with 10/29 quarterly stats (news freshness)", "bundang daily has 0 same-day regional items", "R6-1 45-day provisional count looks like a -38% drop due to reporting lag"] }
+  },
+  "threeModelMean": 4.33
+}

@@ -364,14 +364,14 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
       const pcts = full.slice(0, offset + pctStr.length).match(/\d+(?:\.\d+)?%/g) ?? [];
       if (pcts.length >= 2) return `${pctStr} 격차`;
       const num = parseFloat(pctStr);
-      if (Number.isFinite(num)) return num <= 5 ? `${pctStr} 양호` : `${pctStr} 집계`;
-      return `${pctStr} 집계`;
+      if (Number.isFinite(num)) return num <= 5 ? `${pctStr} 양호` : num >= 9 ? `${pctStr} 고공실` : `${pctStr} 보합`;
+      return `${pctStr} 보합`;
     })
     .replace(/(?:,\s*(?:격차|주의|부담|양호|선별|입지별|권역별|상권별|업종별|세\s*부담)|(?:와|과)\s*(?:운영|관리|선별))$/u, (_m, offset, full: string) => {
       const pcts = full.slice(0, offset).match(/\d+(?:\.\d+)?%/g) ?? [];
       if (pcts.length >= 2) return " 격차";
       const num = pcts.length === 1 ? parseFloat(pcts[0] ?? "") : NaN;
-      if (Number.isFinite(num)) return num <= 5 ? " 양호" : " 집계";
+      if (Number.isFinite(num)) return num <= 5 ? " 양호" : num >= 9 ? " 고공실" : " 보합";
       return "";
     })
     .replace(
@@ -821,7 +821,7 @@ const NEGATIVE_SHORT_ADVICE_BY_CHANNEL: Readonly<
       "세무사와 보유·승계 과세 기준을 확인하셔야 합니다.",
       "보유·승계 구분과 세 부담을 따지실 때입니다.",
       "세무사와 보유·승계 기준을 살피는 편이 안전합니다.",
-      "공시지가와 보유·승계 세원을 점검해 보시길 권합니다.",
+      "공시지가와 보유·승계 세 부담을 점검해 보시길 권합니다.",
       "보유·승계 과세 기준과 세액 확인이 먼저입니다.",
     ],
     culture_lifestyle: [

@@ -40,7 +40,7 @@ interface VoiceEndingOption {
 const POSITIVE_CALM_ADVISOR_BANK: readonly VoiceEndingOption[] = [
   { endingId: "E1", phrase: "적극 비교해 보시길 권합니다." },
   { endingId: "E2", phrase: "선제적으로 검토해 보실 때입니다." },
-  { endingId: "E8", phrase: "조율해 두시면 유리합니다." },
+  { endingId: "E8", phrase: "정리해 두시면 유리합니다." },
   { endingId: "E5", phrase: "함께 살펴보시면 좋겠습니다." },
   { endingId: "E4", phrase: "먼저 챙겨 두셔야 합니다." },
 ];

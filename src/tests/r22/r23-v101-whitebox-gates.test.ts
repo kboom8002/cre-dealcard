@@ -1308,8 +1308,10 @@ describe("CREDEAL v10.1 / R2.3 Whitebox Regression Gates (F02–F11, EG-01–EG-
     expect(pangyo27).toBe("판교테크노밸리 오피스 공실 4.10% 양호");
     expect(countNfcCodepoints(pangyo27)).toBeLessThanOrEqual(23);
 
+    // Rule 74 note (v10.6 / R2.8): Round 6 Claude가 단일 수치 꼬리 '% 집계'를 방향 없는 빈 꼬리로 지적했다.
+    // 17.45%는 공실률 9% 이상이므로 사실에 맞는 판단어 '고공실'로 키를 갱신한다(<=5% 양호, 5~9% 보합). 제품 결함을 키 완화로 통과시킨 것이 아님.
     const ydpSingleGap = compressHeadlineToBudget("영등포역 중대형 상가 공실 17.45% 격차", 26);
-    expect(ydpSingleGap).toBe("영등포역 중대형 상가 공실 17.45% 집계");
+    expect(ydpSingleGap).toBe("영등포역 중대형 상가 공실 17.45% 고공실");
 
     const preservedMidRetail = cleanV10FactOrthography(
       fixInv07AssetTypeInText(
