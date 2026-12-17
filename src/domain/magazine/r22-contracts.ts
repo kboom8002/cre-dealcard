@@ -556,7 +556,7 @@ export function applyKoreanOrphanNbspGuard(text: string): string {
   return String(text ?? "")
     .normalize("NFC")
     .replace(
-      /\s+([^\s\u00A0]{0,10}(?:[가-힣]{1,6}니다|[가-힣]{1,5}(?:세요|까요|어요|아요|지요|네요)|달\s*새)[.!?]?)$/u,
+      /\s+([^\s\u00A0]{0,16}(?:[가-힣]{1,6}니다|[가-힣]{1,5}(?:세요|까요|어요|아요|지요|네요)|달\s*새)[.!?]?)$/u,
       "\u00A0$1",
     );
 }

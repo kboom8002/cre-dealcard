@@ -532,6 +532,24 @@ function pickBalancedAtomCandidates(
   if (bokHikeCand && cadence !== "monthly") {
     pushReserved(bokHikeCand);
   }
+  const naboTaxCand = rankedPool.find(
+    (item) =>
+      item.channel === "tax_wealth" &&
+      String(item.id ?? "").startsWith("pub-nabo-tax-revision-") &&
+      !usedIds.has(String(item.eventClusterId || item.id || item.title)),
+  );
+  if (naboTaxCand) {
+    pushReserved(naboTaxCand);
+  }
+  const oecdInhCand = rankedPool.find(
+    (item) =>
+      item.channel === "tax_wealth" &&
+      String(item.id ?? "").startsWith("pub-oecd-inheritance-tax-") &&
+      !usedIds.has(String(item.eventClusterId || item.id || item.title)),
+  );
+  if (oecdInhCand) {
+    pushReserved(oecdInhCand);
+  }
   const macroReservationChannels: readonly SpecificNewsChannelId[] = [
     "economy_finance",
     "tax_wealth",
@@ -621,7 +639,7 @@ function validateAtomAllVariants(params: {
   }
 
   if (
-    /단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|한국춤|춤\s*페스티벌|춤\s*축제|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)/.test(
+    /단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|한국춤|춤\s*페스티벌|춤\s*축제|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)/.test(
       `${params.title} ${params.factLine}`,
     )
   ) {
@@ -842,7 +860,7 @@ export async function buildVerifiedIssueAtomsBatch(
         ) {
           return true;
         }
-        if (/서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|(?<![0-9,])735가구|4\.37·9\.90%|서울\s*9\.90%\s+신촌/.test(`${a.title} ${a.factLine}`)) {
+        if (/서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|(?<![0-9,])735가구|4\.37·9\.90%|서울\s*9\.90%\s+신촌/.test(`${a.title} ${a.factLine}`)) {
           return true;
         }
         if (/상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) && (!/2024년/.test(a.factLine) || !/38개국/.test(a.factLine))) {
@@ -1220,10 +1238,10 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
         } else if (srcIdStr === "pub-bok-curve-202610" || srcIdStr === "pub-bok-curve-2026-10") {
           deterministicTitleOverride = "10월 신규 기업대출금리 잠정 연 4.55%";
           factLine = "한국은행 2026년 10월 예금은행 신규 기업대출금리는 잠정 연 4.55%(전월비 +0.06%p)입니다.";
-        } else if (srcIdStr === "pub-nabo-tax-revision-2026-12") {
+        } else if (srcIdStr.startsWith("pub-nabo-tax-revision-")) {
           deterministicTitleOverride = "개정세법 5년 세수·종부세 추계";
           factLine = "예정처는 개정세법으로 5년간 세수 11조 7,427억 원 순증, 종부세 약 10.5조 원 증가를 추계했습니다.";
-        } else if (srcIdStr === "pub-oecd-inheritance-tax-2026-12") {
+        } else if (srcIdStr.startsWith("pub-oecd-inheritance-tax-")) {
           deterministicTitleOverride = "한국 상속·증여세 비중 OECD 1위";
           factLine = "OECD 통계상 2024년 한국 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위입니다.";
         } else if (srcIdStr.startsWith("pub-rone-retail-bbd-") && srcItem.summary?.includes("경기 중대형 상가 평균")) {
@@ -1541,7 +1559,7 @@ const REGION_FOREIGN_ANCHOR_PATTERNS: ReadonlyArray<{
 ];
 
 const NON_TARGET_OUTER_SEOUL_GU_RE =
-  /금천구|서서울미술관|구로구|관악구|노원구|도봉구|강북구|은평구/;
+  /금천구|서서울미술관|구로구|관악구|노원구|도봉구|강북구|은평구|광주\s*상권|광주시|광주광역시|부산|대구|대전|울산|세종시|전남|전북|충남|충북|경남|경북|강원|제주/;
 
 /**
  * 권역 하드 격리(`INV-REG-01`) + 세그먼트 적합성(`EG-08`) 기반 이슈 원자 선별기.
@@ -1604,7 +1622,7 @@ export function selectRegionAtoms(
     }
     if ((a.eventClusterId ?? "").includes("pub-rone-small-rent-ybd")) return false;
     if (/(?:영등포·?여의도|여의도·?영등포)\s*소규모\s*상가[^.\n]{0,18}8\.06%/.test(`${a.title} ${a.factLine}`)) return false;
-    if (/리츠\s*공시[·와\s]*자산\s*위치|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|(?<![0-9,])735가구/.test(`${a.title} ${a.factLine}`)) return false;
+    if (/리츠\s*공시[·와\s]*자산\s*위치|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원\s*집|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|(?<![0-9,])735가구/.test(`${a.title} ${a.factLine}`)) return false;
     if (
       a.licenseKind !== "public_stat_open" &&
       a.sources.some((s) => /^(?:경제·업계\s*보도|업계\s*보도|언론\s*보도)$/.test(String(s.source ?? "").trim()))
@@ -1620,7 +1638,11 @@ export function selectRegionAtoms(
     ) {
       return false;
     }
-    const maxFactAllowed = /11조/.test(a.factLine) ? 66 : 62;
+    const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
+      ? 75
+      : /11조/.test(a.factLine)
+        ? 66
+        : 62;
     if (countNfcCodepoints(a.factLine) > maxFactAllowed) return false;
     if (
       a.licenseKind !== "public_stat_open" &&
@@ -2192,8 +2214,10 @@ export async function buildMasterEnsemblesBatch(
               .replace(/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가(?=\s*(?:공실\s*)?0\.60%)/g, "분당역세권 중대형 상가")
               .replace(/(\d+\.\d+%)\s*선별$/u, role === "owner" ? "$1, 임대 관리" : "$1, 선별 매입")
               .replace(/,\s*(?:운영\s*주목|통건물\s*여건\s*점검|여건\s*점검)$/u, "");
-            if (/분당역세권\s*상가/.test(h) && /0\.60%/.test(h)) {
-              const expandedBbd = h.replace(/분당역세권\s*상가/, "분당역세권 중대형 상가");
+            if (/분당역세권\s*(?:상가|공실)/.test(h) && (/0\.60%/.test(h) || /11\.97%/.test(h))) {
+              const expandedBbd = h
+                .replace(/분당역세권\s*상가/, "분당역세권 중대형 상가")
+                .replace(/분당역세권\s*공실/, "분당역세권 중대형 상가 공실");
               if (countNfcCodepoints(expandedBbd) <= coverMaxForCadence) {
                 h = expandedBbd;
               } else {
@@ -2238,6 +2262,8 @@ export async function buildMasterEnsemblesBatch(
               next = "2024년 한국 상속·증여세 비중은 2.4%로 OECD 38개국 중 1위입니다.";
             } else if (/서울\s*오피스\s*평균보다\s*낮은\s*1\.19%/.test(next) && !/5\.38%/.test(next)) {
               next = "여의도 오피스 공실률은 1.19%로 서울 평균(5.38%)보다 낮습니다.";
+            } else if (/여의도\s*오피스\s*공실(?:률)?(?:은|이)?[^.\n]*상가[^.\n]*보다\s*낮/.test(next)) {
+              next = "여의도 오피스 공실률은 1.19%로 서울 오피스 평균(5.38%)보다 낮습니다.";
             }
             return countNfcCodepoints(next) <= R22_COPY_BUDGET.briefingMaxNfc
               ? next
@@ -2298,15 +2324,20 @@ export async function buildMasterEnsemblesBatch(
               new Set(usedEndings),
               stance,
             );
+            const candidateFallbacks = [
+              detShort,
+              buildShortDeterministicAdvice(role, a.channel, idx + 2, stance),
+              buildShortDeterministicAdvice(role, a.channel, idx + 3, stance),
+              fallbackShort,
+              cleanV10Orthography(rawAction, role),
+            ].filter(Boolean);
+            const unusedCandidateFallbacks = candidateFallbacks.filter(
+              (fb) => !usedEndings.has(detectActionEndingTag(fb)),
+            );
             const budgeted = fitAdviceToRemainingBudget({
               factLine: cleanFact,
               preferredAdvice: cleanAction,
-              fallbackAdvices: [
-                fallbackShort,
-                detShort,
-                buildShortDeterministicAdvice(role, a.channel, idx + 2, stance),
-                cleanV10Orthography(rawAction, role),
-              ].filter(Boolean),
+              fallbackAdvices: [...unusedCandidateFallbacks, ...candidateFallbacks],
               maxTotalChars: R22_COPY_BUDGET.cardBriefMaxNfc,
             });
             const endingId = detectActionEndingTag(budgeted.actionLine);

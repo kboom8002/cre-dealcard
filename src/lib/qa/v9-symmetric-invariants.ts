@@ -1547,6 +1547,21 @@ export function checkV9SymmetricInvariants(
             "반드시 표지에 쓰지 않은 본문 이슈의 구체 수치(예: '11월 기준금리는 0.25%p 오른 연 3.25%입니다.', '청담 중대형 상가 공실률은 26.40%입니다.', '서울 중대형 상가 평균 공실률은 9.90%입니다.')를 담은 32~42자 사실 문장으로 쓰십시오.",
         });
       }
+      if (
+        /오피스\s*공실(?:률)?(?:은|이)?[^.\n]{0,30}상가(?:의|\s*공실(?:률)?|\s*평균)?\s*(?:\(?\d+\.\d+%\)?)?보다\s*(?:낮|높)|상가\s*공실(?:률)?(?:은|이)?[^.\n]{0,30}오피스(?:의|\s*공실(?:률)?|\s*평균)?\s*(?:\(?\d+\.\d+%\)?)?보다\s*(?:낮|높)/.test(
+          t,
+        )
+      ) {
+        push({
+          slotId: s.slotId,
+          invariantId: "INV-07",
+          severity: "S0",
+          exactQuote: t.slice(0, 44),
+          message: "오피스 공실률과 상가 공실률을 서로 다른 모집단·자산유형 간 직접 우열 비교('~보다 낮습니다/높습니다')했습니다.",
+          fixInstruction:
+            "동일 자산유형 평균(예: '여의도 오피스 공실률은 1.19%로 서울 오피스 평균(5.38%)보다 낮습니다.' 또는 '영등포역 중대형 상가 공실률은 17.45%로 당산역(7.92%)보다 높습니다.')과 비교하십시오.",
+        });
+      }
       if (/종부세\s*대상에서\s*제외됩니다/.test(t)) {
         push({
           slotId: s.slotId,
@@ -1597,7 +1612,8 @@ export function checkV9SymmetricInvariants(
       const union = tokA.size + tokB.size - inter;
       const jaccard = union > 0 ? inter / union : 0;
       const sameBokEvent =
-        /한국은행/.test(a) && /한국은행/.test(b) && /11월\s*26일|기준금리/.test(a) && /11월\s*26일|기준금리/.test(b);
+        (/기준금리/.test(a) && /기준금리/.test(b)) ||
+        (/한국은행/.test(a) && /한국은행/.test(b) && /11월\s*26일|기준금리/.test(a) && /11월\s*26일|기준금리/.test(b));
       if (jaccard >= 0.45 || sameBokEvent) {
         push({
           slotId: `briefing[${j}]`,
