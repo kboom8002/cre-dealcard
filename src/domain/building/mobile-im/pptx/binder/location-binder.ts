@@ -5,7 +5,7 @@
 import { readBrokerExtras } from '../broker-extras-slides';
 import { collectBrokerMentionTexts } from '../utils/broker-mention-texts';
 import { buildBasicLocationRightData } from '../location-facts-builder';
-import { parseStationName, formatStationLabel } from '../binder/station-name';
+import { parseStationName, formatStationLabel } from './station-name';
 import type { DeckBuildContext } from './deck-build-context';
 import { createModuleLogger } from '@/lib/logger';
 
@@ -15,7 +15,7 @@ const log = createModuleLogger('pptx-renderer');
 export async function bindLocationSections(
   ctx: DeckBuildContext,
 ): Promise<void> {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, posture, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
   // ── 2-1. V-World / 공공 API 구조화 데이터 직접 바인딩 ──
   if (Object.keys(enrichment).length > 0) {
     const { bindFromExternalData } = await import('../data-binder');

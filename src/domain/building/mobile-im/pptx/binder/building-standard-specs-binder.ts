@@ -3,18 +3,17 @@
  * W4: prepareDeck 에서 원문 그대로 이동(로직 변경 없음). 호출 순서는 pptx-renderer.ts 의 prepareDeck 이 보장한다.
  */
 import { subjectLandPricePerPyeongManwon } from '../broker-extras-slides';
-import { KR } from '../imlib';
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
-import { resolveBrokerMemoFacts, resolveHotelOperating } from '../binder/broker-memo-facts';
-import { resolveDisplayAreas } from '../binder/display-areas';
-import { verifiedLegalLimitsFromSsot } from '../binder/legal-limits';
+import { resolveBrokerMemoFacts, resolveHotelOperating } from './broker-memo-facts';
+import { resolveDisplayAreas } from './display-areas';
+import { verifiedLegalLimitsFromSsot } from './legal-limits';
 import type { DeckBuildContext } from './deck-build-context';
 
 /** B7-b 포스처별 표준 제원 보강 + 매각가 표 */
 export function bindBuildingStandardSpecsAndPrice(
   ctx: DeckBuildContext,
 ): void {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, posture, enrichment, dataMap } = ctx;
   if (dataMap['building']) {
     const ssotBldg = input.doc.body?.ssot_summary ?? {};
     

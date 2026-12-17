@@ -8,19 +8,15 @@
 import PptxGenJS from 'pptxgenjs';
 import { createHash } from 'crypto';
 import {
-  getPptxTheme,
   getPptxThemeAsync,
   applyBasicSkin,
   applyEditorialEdition,
-  isEditorialEditionId,
   DEFAULT_PPTX_PRESET,
-  type EditorialEditionId,
   type PptxThemeTokens,
-  type ThemePresetDbReader,
 } from './pptx-theme';
 import { applyBasicBrand } from './brand-skin';
 import { SLIDE_ARCHETYPE_REGISTRY, type ArchetypeInput } from './archetypes';
-import { buildDeckSequence, buildProDeckSequence, type DeckSequenceInput, type SlideSpec, type IncomeArchetype } from './deck-sequencer';
+import { buildDeckSequence, buildProDeckSequence, type DeckSequenceInput, type SlideSpec } from './deck-sequencer';
 import { BASIC_IM_EXCLUSION, BASIC_IM_ALLOWED } from './basic-im-contract';
 import {
   buildImLayoutContext,
@@ -29,56 +25,25 @@ import {
 } from './basic-im-layout-profile';
 import { bindSectionData } from './data-binder';
 import { validateTextBudgets } from './text-budget';
-import type { ProvenanceKind } from './imlib';
 import type { InvestmentPosture } from '@/domain/ontology';
 import { resolvePhotos } from '../photo-url-transformer';
-import { planGallerySlides, GALLERY_EXCLUDE_CATEGORIES, type GallerySlideSpec } from './gallery-planner';
+import { planGallerySlides } from './gallery-planner';
 import {
   BROKER_IMAGE_CATEGORIES,
-  applyBrokerLocation,
-  applyBrokerRentRollPlan,
-  buildBrokerExtrasDataMap,
   deriveBrokerAvailability,
-  extractBrokerImages,
   readBrokerExtras,
-  subjectLandPricePerPyeongManwon,
 } from './broker-extras-slides';
 
-import { M, CW, KR, NUM, C, setActiveTheme, withThemeIsolation, setDealRibbonText } from './imlib';
+import { withThemeIsolation, setDealRibbonText } from './imlib';
 import { validateLayout } from './layout-validator';
 import { validateYield, type Yield } from './yield-object';
-import { buildYieldSetFromBody } from '../yield-set';
-import { resolveAreaInputUnit } from '../rentroll-meta';
-import { buildRentrollFactsNote } from './binder/rentroll-check-facts';
 import { buildProEvictionData } from './binder/pro-eviction';
-import { summarizeLeaseOccupancy, isNonLeasableLeaseRow, resolveLeaseOccupancy } from '../lease-vacancy';
 import { addFallbackContent, resetFallbackTracker, parseInlineMarkdown } from './pptx-markdown-fallback';
-import { sqmToPyeong, formatPyeong } from '@/lib/utils/area-conversion';
-import { collectBrokerMentionTexts } from './utils/broker-mention-texts';
-import { resolvePhysicalSpecs } from '../resolve-physical-specs';
-import { summarizeParcels, withParcelCountSuffix } from '../parcel-input';
-import { resolveBrokerMemoFacts, resolveHotelOperating } from './binder/broker-memo-facts';
-import { buildSummaryHighlights, extractSummaryFacts, isBoilerplateHighlight } from './summary-highlights';
-import { resolveOverviewSpecs, buildOverviewSpecRows, isMissingSpecValue } from './spec-resolver';
-import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from './binder/broker-memo-facts';
-import { normalizeAreaRowsPrecision } from './binder/area-precision';
-import { resolveDisplayAreas, isRegisterTrustworthy } from './binder/display-areas';
-import { extractCommonSiteRiskFlags } from '../viewmodel/posture-v25/fact-guards';
-import { verifiedLegalLimitsFromSsot } from './binder/legal-limits';
+import { brokerMemoTextOf } from './binder/broker-memo-facts';
 import { resolveDualLineAddress } from './address-display';
-import { buildBasicLocationRightData } from './location-facts-builder';
-import { buildBasicLandSlideData } from './archetypes/a27-land-use-plan';
-import { buildSummaryComplementaryLedgerRows } from './builders/summary-ledger-builder';
 import { sanitizeCoverTitleText, formatBasicCoverTitle } from './builders/cover-title-builder';
-import { buildSummaryAutoMetrics } from './builders/summary-metrics-builder';
-import { buildEditionRibbonAndCoverSummary } from './builders/cover-ribbon-builder';
-import { paginateRentRollSlides } from './builders/rentroll-pagination-builder';
-import { getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
-import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
 import { applyStudioThemeOverrides, applyStudioSlideOverrides } from './studio-overrides-applier';
 import { splitFloorAndUnit } from '../floor-unit-resolver';
-import { parseStationName, formatStationLabel } from './binder/station-name';
-import { sortRentRollTopDown } from './archetypes/a24-rentroll-stacking';
 import { bindV25PostureViewModels } from './binder/v25-posture-binder';
 import type { DeckBuildContext } from './binder/deck-build-context';
 import { bindEditionRibbonAndRentRollFinish, applyDeckDisclosurePolicy } from './binder/finalize-deck-binder';
@@ -89,18 +54,10 @@ import { bindLocationSections } from './binder/location-binder';
 import { bindYieldFormulaSection, bindSummarySection } from './binder/yield-summary-binder';
 import { bindClosingSection, bindGallerySections } from './binder/closing-gallery-binder';
 import {
-  resolveDataProvenance,
-  SYNTHETIC_BUILDING_SUB_LABEL,
-  SYNTHETIC_LAND_SOURCE_LABEL,
-  SYNTHETIC_PHOTO_CAPTION,
-} from './binder/data-provenance';
-import {
   IM_DISCLOSURE_POLICY_IMPL_VERSION,
   extractExplicitImDisclosurePolicyFromBody,
   resolveImDisclosurePolicy,
-  type ImDisclosurePolicy,
 } from '../disclosure-policy';
-import { applyImDisclosurePolicyToDeck } from './apply-disclosure-policy';
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('pptx-renderer');
@@ -638,6 +595,7 @@ export class MobileImPptxRenderer {
         (dataMap['cover'] as any).representativeName = input.broker?.representative_name ?? '';
       }
 
+      // ORDER-SENSITIVE: building → location → buildingPhoto/cadastralImg → brokerExtras/land/rentRoll → closing/gallery → yield → summary → studio/ribbon/rentRollFinish → v2.5 posture → disclosure
       // B7-a Basic 물건 개요 11대 제원 구성·병합 (W4: binder/building-overview-binder)
       bindBuildingOverviewBasicSpecs(buildCtx);
 
@@ -676,8 +634,6 @@ export class MobileImPptxRenderer {
       }
 
       // ── 3. 아키타입별 슬라이드 생성 (Cover=무번호, 본문=01..N) ──
-      const slides: any[] = [];
-      let bodyPageNum = 0;
       const wmPhone =
         input.watermark?.phoneLast4 && input.watermark.phoneLast4 !== '0000'
           ? input.watermark.phoneLast4

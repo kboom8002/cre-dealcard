@@ -2,14 +2,12 @@
  * 수익률(yieldFormula)·요약(summary) 섹션 데이터 바인더
  * W4: prepareDeck 에서 원문 그대로 이동(로직 변경 없음). 호출 순서는 pptx-renderer.ts 의 prepareDeck 이 보장한다.
  */
-import { C } from '../imlib';
-import { type Yield } from '../yield-object';
 import { buildYieldSetFromBody } from '../../yield-set';
 import { summarizeLeaseOccupancy } from '../../lease-vacancy';
 import { summarizeParcels } from '../../parcel-input';
-import { resolveDisplayAreas } from '../binder/display-areas';
+import { resolveDisplayAreas } from './display-areas';
 import { getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
-import { resolveDataProvenance } from '../binder/data-provenance';
+import { resolveDataProvenance } from './data-provenance';
 import { buildSummaryHighlights, extractSummaryFacts, isBoilerplateHighlight } from '../summary-highlights';
 import { buildSummaryComplementaryLedgerRows } from '../builders/summary-ledger-builder';
 import { buildSummaryAutoMetrics } from '../builders/summary-metrics-builder';
@@ -19,7 +17,7 @@ import type { DeckBuildContext } from './deck-build-context';
 export function bindYieldFormulaSection(
   ctx: DeckBuildContext,
 ): void {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, theme, layoutCtx, enrichment, dualAddrForDeck, dataMap } = ctx;
   // Basic IM 전용: 투자수익률 산식 슬라이드 데이터 바인딩 (basic-im-guide.md §3.3)
   if (theme.presetId === 'credeal_basic') {
     // --- SSoT 우선 참조 (Phase 2-c) ---
@@ -130,7 +128,7 @@ export function bindYieldFormulaSection(
 export function bindSummarySection(
   ctx: DeckBuildContext,
 ): void {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, theme, posture, isBasicPreset, enrichment, dataMap, warnings } = ctx;
   // heroCard 데이터를 summary에 매핑
   const heroCard = input.doc.body?.heroCard ?? {};
   if (!dataMap['summary']) {

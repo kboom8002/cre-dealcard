@@ -2,16 +2,15 @@
  * 건물 사진·토지 콜아웃·지적도(B9) 및 중개인 제공 정보·토지·렌트롤(B10) 바인더
  * W4: prepareDeck 에서 원문 그대로 이동(로직 변경 없음). 호출 순서는 pptx-renderer.ts 의 prepareDeck 이 보장한다.
  */
-import { M } from '../imlib';
-import { resolveDataProvenance, SYNTHETIC_PHOTO_CAPTION, SYNTHETIC_LAND_SOURCE_LABEL } from '../binder/data-provenance';
+import { resolveDataProvenance, SYNTHETIC_PHOTO_CAPTION, SYNTHETIC_LAND_SOURCE_LABEL } from './data-provenance';
 import { applyBrokerLocation, applyBrokerRentRollPlan, buildBrokerExtrasDataMap, extractBrokerImages, readBrokerExtras } from '../broker-extras-slides';
 import { buildYieldSetFromBody } from '../../yield-set';
 import { resolveAreaInputUnit } from '../../rentroll-meta';
-import { buildRentrollFactsNote } from '../binder/rentroll-check-facts';
+import { buildRentrollFactsNote } from './rentroll-check-facts';
 import { summarizeLeaseOccupancy, isNonLeasableLeaseRow, resolveLeaseOccupancy } from '../../lease-vacancy';
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
-import { normalizeAreaRowsPrecision } from '../binder/area-precision';
-import { resolveDisplayAreas, isRegisterTrustworthy } from '../binder/display-areas';
+import { normalizeAreaRowsPrecision } from './area-precision';
+import { resolveDisplayAreas, isRegisterTrustworthy } from './display-areas';
 import { buildBasicLandSlideData } from '../archetypes/a27-land-use-plan';
 import { sortRentRollTopDown } from '../archetypes/a24-rentroll-stacking';
 import type { DeckSequenceInput } from '../deck-sequencer';
@@ -23,7 +22,7 @@ export function bindBuildingPhotoLandCalloutCadastral(
   exteriorPhoto: { url: string } | null | undefined,
   realPhotos: Array<{ url: string }>,
 ): any {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, layoutCtx, isBasicPreset, enrichment, dataMap } = ctx;
   // 건물 개요 슬라이드에 외관 사진 우선 사용 (비사진 그래픽 제외 폴백용 후보 목록 포함)
   // 사진 0장일 때는 위성/지적 위치도를 자동 대체 이미지로 삽입
   if (dataMap['building']) {
@@ -89,7 +88,7 @@ export function bindBrokerExtrasLandAndRentRoll(
   cadastralImg: any,
   sequenceInput: DeckSequenceInput,
 ): void {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, posture, layoutCtx, isBasicPreset, enrichment, dataMap, warnings } = ctx;
   // ── D4/D8/R6: 중개인 제공 정보 + 토지이용계획확인원 양식 바인딩 (Basic IM 전용) ──
   if (isBasicPreset) {
     const brokerExtras = readBrokerExtras(input.doc.body);

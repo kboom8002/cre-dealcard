@@ -3,8 +3,8 @@
  * W4: prepareDeck 에서 원문 그대로 이동(로직 변경 없음). 호출 순서는 pptx-renderer.ts 의 prepareDeck 이 보장한다.
  */
 import { setDealRibbonText } from '../imlib';
-import { normalizeAreaRowsPrecision } from '../binder/area-precision';
-import { isRegisterTrustworthy } from '../binder/display-areas';
+import { normalizeAreaRowsPrecision } from './area-precision';
+import { isRegisterTrustworthy } from './display-areas';
 import { buildEditionRibbonAndCoverSummary } from '../builders/cover-ribbon-builder';
 import { paginateRentRollSlides } from '../builders/rentroll-pagination-builder';
 import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
@@ -19,7 +19,7 @@ export function bindEditionRibbonAndRentRollFinish(
   ctx: DeckBuildContext,
   sequenceInput: DeckSequenceInput,
 ): string | undefined {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dataMap } = ctx;
   let computedRibbonText: string | undefined;
   if (theme.editorialEdition && theme.editorialEdition !== 'institutional_standard') {
     const ribbonRes = buildEditionRibbonAndCoverSummary({
@@ -103,7 +103,7 @@ export function applyDeckDisclosurePolicy(
   deckDisclosurePolicy: ImDisclosurePolicy | null | undefined,
   computedRibbonText: string | undefined,
 ): string | undefined {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, dataMap } = ctx;
   if (deckDisclosurePolicy) {
     const isBlindInput = Boolean(
       (input.disclosurePolicy as any)?.isBlind || input.doc.body?.is_blind || input.doc.body?.blind,

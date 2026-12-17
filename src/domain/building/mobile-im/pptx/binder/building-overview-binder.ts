@@ -6,9 +6,9 @@ import { formatPyeong } from '@/lib/utils/area-conversion';
 import { resolvePhysicalSpecs } from '../../resolve-physical-specs';
 import { withParcelCountSuffix } from '../../parcel-input';
 import { resolveOverviewSpecs, buildOverviewSpecRows, isMissingSpecValue } from '../spec-resolver';
-import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from '../binder/broker-memo-facts';
+import { brokerMemoTextOf, parseBuildingSpecMemoFacts } from './broker-memo-facts';
 import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
-import { resolveDataProvenance, SYNTHETIC_BUILDING_SUB_LABEL } from '../binder/data-provenance';
+import { resolveDataProvenance, SYNTHETIC_BUILDING_SUB_LABEL } from './data-provenance';
 import { extractCommonSiteRiskFlags } from '../../viewmodel/posture-v25/fact-guards';
 import type { DeckBuildContext } from './deck-build-context';
 
@@ -16,7 +16,7 @@ import type { DeckBuildContext } from './deck-build-context';
 export function bindBuildingOverviewBasicSpecs(
   ctx: DeckBuildContext,
 ): void {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap } = ctx;
   // ── Basic IM 물건 개요 (building) 슬라이드 데이터 보강 ──
   // D07: LLM이 building 섹션을 생성하더라도 스펙이 불완전할 수 있으므로
   // enrichment/SSoT/건축물대장에서 11대 제원을 항상 구성하고 누락분을 병합

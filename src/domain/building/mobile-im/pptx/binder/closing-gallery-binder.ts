@@ -14,7 +14,7 @@ export function bindClosingSection(
   companyName: string,
   docno: string,
 ): void {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, posture, layoutCtx, isBasicPreset, dataMap } = ctx;
   // 면책 조항과 provenance 배지 설명은 법적 고정 텍스트 (§10, §18)
   // 사용자 입력이 있으면 우선 적용, 없으면 기본값 사용
   const disclaimerText = input.doc.body?.disclaimer
@@ -87,7 +87,7 @@ export function bindGallerySections(
   ctx: DeckBuildContext,
   gallerySpecs: GallerySlideSpec[],
 ): void {
-  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  const { input, dataMap } = ctx;
   // ── 갤러리 데이터 (v0.6.0: 동적 멀티 슬라이드 바인딩) ──
   if (gallerySpecs.length > 0) {
     gallerySpecs.forEach((spec) => {
