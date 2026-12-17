@@ -661,7 +661,7 @@ export function NewsletterContentStepPanel({
                       }`}
                     >
                       {lineCount === 0
-                        ? `0/${MARKET_BRIEFING_MAX_LINES}줄 · 비어 있음 (회색 글은 예시)`
+                        ? `0/${MARKET_BRIEFING_MAX_LINES}줄`
                         : `${lineCount}/${MARKET_BRIEFING_MAX_LINES}줄 · 최대 ${maxLineChars}/${MARKET_BRIEFING_LINE_MAX_CHARS}자`}
                     </span>
                     {briefingBody.length > 0 && (
@@ -1038,7 +1038,7 @@ export function NewsletterContentStepPanel({
           className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
         >
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          <span>이전: 1. 제목</span>
+          <span>이전: 제목</span>
         </button>
         <button
           type="button"
@@ -1046,7 +1046,7 @@ export function NewsletterContentStepPanel({
           onClick={onNextToSend}
           className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
         >
-          <span>다음 단계 (3단계 발행·발송)</span>
+          <span>다음: 보내기</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>

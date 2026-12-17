@@ -185,6 +185,7 @@ export function NewsletterSendStepPanel({
   const [useShortUrl, setUseShortUrl] = useState(true);
   const [vipCopied, setVipCopied] = useState(false);
   const [vipCopyError, setVipCopyError] = useState(false);
+  const [isVipPackOpen, setIsVipPackOpen] = useState(false);
   const [missingWebPublishHandlerError, setMissingWebPublishHandlerError] = useState<string | null>(
     null,
   );
@@ -561,11 +562,8 @@ export function NewsletterSendStepPanel({
       >
         <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#1D1D1F]">
-            2. 전달 방식 선택 (카톡 전달 · 이메일 발송)
+            2. 보내는 방법
           </h3>
-          <span className="text-sm font-medium text-[#515154]">
-            원하는 경로 한 가지를 바로 실행하세요
-          </span>
         </div>
 
         <div className="p-4 space-y-4">
@@ -578,9 +576,6 @@ export function NewsletterSendStepPanel({
               <p className="text-base font-extrabold text-[#1D1D1F]">
                 ① 카톡으로 직접 전달
               </p>
-              <span className="text-sm font-semibold text-[#515154]">
-                공개 링크를 만들고 인사말과 함께 바로 복사
-              </span>
             </div>
             <div className={`grid grid-cols-1 ${onCopyKakaoGreeting ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-2.5`}>
               <button
@@ -631,6 +626,159 @@ export function NewsletterSendStepPanel({
                 </span>
               </button>
             </div>
+
+            <div className="pt-2 border-t border-amber-200/70">
+              <button
+                type="button"
+                data-testid="toggle-vip-kakao-pack-btn"
+                aria-expanded={isVipPackOpen}
+                onClick={() => setIsVipPackOpen((prev) => !prev)}
+                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-bold text-[#334155] hover:bg-amber-100/60 cursor-pointer"
+              >
+                <span>{isVipPackOpen ? "호칭·인사말 접기 ▴" : "호칭·인사말 문구 바꾸기 ▾"}</span>
+              </button>
+
+              <div
+                data-testid="vip-kakao-quick-pack"
+                aria-label="VIP 단골 1:1 카톡 바로 전달"
+                className={
+                  isVipPackOpen
+                    ? "mt-2 rounded-lg border border-amber-300/80 bg-white p-3.5 space-y-3 text-[#1D1D1F]"
+                    : "hidden"
+                }
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-extrabold text-[#1D1D1F]">
+                    호칭 맞춤 인사말 (복붙 팩)
+                  </p>
+                  {derivedShortUrl && (
+                    <button
+                      type="button"
+                      data-testid="vip-short-url-toggle"
+                      aria-pressed={useShortUrl}
+                      onClick={() => setUseShortUrl((prev) => !prev)}
+                      className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
+                        useShortUrl
+                          ? "border-[#1E293B] bg-[#1E293B] text-white"
+                          : "border-[#CBD5E1] bg-white text-[#334155]"
+                      }`}
+                    >
+                      {useShortUrl ? "단축 링크(/m/) 사용 중" : "전체 주소 사용 중"}
+                    </button>
+                  )}
+                </div>
+
+                <div role="radiogroup" aria-label="고객 호칭 선택" className="flex flex-wrap gap-2">
+                  {KAKAO_HONORIFIC_OPTIONS.map((opt) => {
+                    const active = honorificPreset === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        data-testid={`vip-honorific-chip-${opt.id}`}
+                        onClick={() => setHonorificPreset(opt.id)}
+                        className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-sm font-bold transition cursor-pointer ${
+                          active
+                            ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
+                            : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <pre
+                  data-testid="vip-kakao-preview-text"
+                  className="whitespace-pre-wrap break-words rounded-md border border-amber-200 bg-[#FFFDF5] p-3 font-sans text-sm font-medium leading-relaxed text-[#1D1D1F]"
+                >
+                  {vipGreetingText}
+                </pre>
+
+                {!hasReadyEditionUrl && (
+                  <div
+                    data-testid="vip-publish-required-notice"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+                  >
+                    <span className="font-bold">
+                      {resolvedOriginState === "conflict_or_error"
+                        ? "저장 충돌 또는 오류가 있어 먼저 비교·해결이 필요합니다."
+                        : isDirty
+                          ? "수정 사항이 아직 웹 공개본에 반영되지 않았습니다. 기존 공개본 링크만 복사하거나 수정본을 공개하세요."
+                          : "아직 웹에 공개되지 않아 실제 링크가 없습니다. 인사말만 복사하거나 먼저 웹에 공개하세요."}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="vip-publish-now-btn"
+                      disabled={sending}
+                      onClick={() =>
+                        resolvedOriginState === "conflict_or_error" && onOpenConflictCompare
+                          ? onOpenConflictCompare()
+                          : onPublishWebOnly
+                            ? onPublishWebOnly()
+                            : onCopyLink()
+                      }
+                      className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                    >
+                      {resolvedOriginState === "conflict_or_error"
+                        ? "서버 원고와 내 원고 비교"
+                        : isDirty
+                          ? "수정한 내용 검토 후 공개"
+                          : "웹에 공개하기"}
+                    </button>
+                  </div>
+                )}
+
+                {vipCopyError && (
+                  <div
+                    data-testid="vip-manual-copy-notice"
+                    role="alert"
+                    className="space-y-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"
+                  >
+                    <p className="font-bold">
+                      자동 복사에 실패했습니다. 아래 인사말 상자를 길게 눌러 직접 복사해 주세요.
+                    </p>
+                    <textarea
+                      readOnly
+                      rows={4}
+                      value={vipGreetingText}
+                      onFocus={(e) => e.currentTarget.select()}
+                      aria-label="직접 복사용 VIP 인사말"
+                      className="w-full rounded-md border border-rose-300 bg-white p-2 text-sm font-medium text-slate-900"
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="vip-kakao-copy-btn"
+                  disabled={!hasExistingPublishedUrl}
+                  onClick={handleCopyVipGreeting}
+                  className="w-full min-h-[48px] rounded-md bg-[#FEE500] hover:bg-[#F7DE00] border border-[#EAB308]/50 px-4 py-2.5 text-base font-extrabold text-[#191919] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {vipCopied ? (
+                    <>
+                      <Check className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                      <span>복사 완료! 카톡 대화창에 붙여넣기 하세요</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-5 w-5" aria-hidden="true" />
+                      <span>
+                        {resolvedOriginState === "published_dirty" && hasExistingPublishedUrl
+                          ? "기존 공개본 인사말 + 링크 복사"
+                          : hasReadyEditionUrl
+                            ? "호칭 맞춤 인사말 + 링크 한 번에 복사"
+                            : "웹에 공개한 뒤 인사말 + 링크 복사 가능"}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* ② 구독자 이메일 발송 · 웹 링크 발행 카드 */}
@@ -642,9 +790,6 @@ export function NewsletterSendStepPanel({
               <p className="text-base font-extrabold text-[#1D1D1F]">
                 ② 구독자 이메일 발송 · 웹 링크 발행
               </p>
-              <span className="text-sm font-semibold text-[#515154]">
-                지금 보내기 · 오전 08:30 예약 · 웹만 공개
-              </span>
             </div>
             <div
               role="radiogroup"
@@ -888,149 +1033,6 @@ export function NewsletterSendStepPanel({
               </button>
             )}
           </div>
-
-          {/* WP-P0-4: 시니어 중개사 전용 VIP 단골 1:1 카톡 복붙·공유 팩 */}
-          <div
-            data-testid="vip-kakao-quick-pack"
-            aria-label="VIP 단골 1:1 카톡 바로 전달"
-            className="rounded-lg border border-amber-300/80 bg-[#FFFDF5] p-3.5 space-y-3 text-[#1D1D1F]"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-extrabold text-[#1D1D1F]">
-                  VIP 단골 1:1 카톡 바로 전달 (복붙 팩)
-                </p>
-                <p className="text-sm font-medium text-[#515154]">
-                  자동 발송이 꺼져 있거나 등록 구독자가 없어도 호칭 맞춤 인사말을 바로 복사해 보낼 수 있습니다.
-                </p>
-              </div>
-              {derivedShortUrl && (
-                <button
-                  type="button"
-                  data-testid="vip-short-url-toggle"
-                  aria-pressed={useShortUrl}
-                  onClick={() => setUseShortUrl((prev) => !prev)}
-                  className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
-                    useShortUrl
-                      ? "border-[#1E293B] bg-[#1E293B] text-white"
-                      : "border-[#CBD5E1] bg-white text-[#334155]"
-                  }`}
-                >
-                  {useShortUrl ? "단축 링크(/m/) 사용 중" : "전체 주소 사용 중"}
-                </button>
-              )}
-            </div>
-
-            <div role="radiogroup" aria-label="고객 호칭 선택" className="flex flex-wrap gap-2">
-              {KAKAO_HONORIFIC_OPTIONS.map((opt) => {
-                const active = honorificPreset === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    data-testid={`vip-honorific-chip-${opt.id}`}
-                    onClick={() => setHonorificPreset(opt.id)}
-                    className={`min-h-[44px] rounded-full border px-3.5 py-1.5 text-sm font-bold transition cursor-pointer ${
-                      active
-                        ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
-                        : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <pre
-              data-testid="vip-kakao-preview-text"
-              className="whitespace-pre-wrap break-words rounded-md border border-amber-200 bg-white p-3 font-sans text-sm font-medium leading-relaxed text-[#1D1D1F]"
-            >
-              {vipGreetingText}
-            </pre>
-
-            {!hasReadyEditionUrl && (
-              <div
-                data-testid="vip-publish-required-notice"
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
-              >
-                <span className="font-bold">
-                  {resolvedOriginState === "conflict_or_error"
-                    ? "저장 충돌 또는 오류가 있어 먼저 비교·해결이 필요합니다."
-                    : isDirty
-                      ? "수정 사항이 아직 웹 공개본에 반영되지 않았습니다. 기존 공개본 링크만 복사하거나 수정본을 공개하세요."
-                      : "아직 웹에 공개되지 않아 실제 링크가 없습니다. 인사말만 복사하거나 먼저 웹에 공개하세요."}
-                </span>
-                <button
-                  type="button"
-                  data-testid="vip-publish-now-btn"
-                  disabled={sending}
-                  onClick={() =>
-                    resolvedOriginState === "conflict_or_error" && onOpenConflictCompare
-                      ? onOpenConflictCompare()
-                      : onPublishWebOnly
-                        ? onPublishWebOnly()
-                        : onCopyLink()
-                  }
-                  className="inline-flex min-h-[44px] items-center rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
-                >
-                  {resolvedOriginState === "conflict_or_error"
-                    ? "서버 원고와 내 원고 비교"
-                    : isDirty
-                      ? "수정한 내용 검토 후 공개"
-                      : "웹에 공개하기"}
-                </button>
-              </div>
-            )}
-
-            {vipCopyError && (
-              <div
-                data-testid="vip-manual-copy-notice"
-                role="alert"
-                className="space-y-2 rounded-md border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"
-              >
-                <p className="font-bold">
-                  자동 복사에 실패했습니다. 아래 인사말 상자를 길게 눌러 직접 복사해 주세요.
-                </p>
-                <textarea
-                  readOnly
-                  rows={4}
-                  value={vipGreetingText}
-                  onFocus={(e) => e.currentTarget.select()}
-                  aria-label="직접 복사용 VIP 인사말"
-                  className="w-full rounded-md border border-rose-300 bg-white p-2 text-sm font-medium text-slate-900"
-                />
-              </div>
-            )}
-
-            <button
-              type="button"
-              data-testid="vip-kakao-copy-btn"
-              disabled={!hasExistingPublishedUrl}
-              onClick={handleCopyVipGreeting}
-              className="w-full min-h-[48px] rounded-md bg-[#FEE500] hover:bg-[#F7DE00] border border-[#EAB308]/50 px-4 py-2.5 text-base font-extrabold text-[#191919] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {vipCopied ? (
-                <>
-                  <Check className="h-5 w-5 text-emerald-700" aria-hidden="true" />
-                  <span>복사 완료! 카톡 대화창에 붙여넣기 하세요</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-5 w-5" aria-hidden="true" />
-                  <span>
-                    {resolvedOriginState === "published_dirty" && hasExistingPublishedUrl
-                      ? "기존 공개본 인사말 + 링크 복사"
-                      : hasReadyEditionUrl
-                        ? "호칭 맞춤 인사말 + 링크 한 번에 복사"
-                        : "웹에 공개한 뒤 인사말 + 링크 복사 가능"}
-                  </span>
-                </>
-              )}
-            </button>
-          </div>
         </div>
       </section>
 
@@ -1135,7 +1137,7 @@ export function NewsletterSendStepPanel({
               className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-4 py-2.5 text-base font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
             >
               <History className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-              <span>4. 발송·수신확인 내역 보기 →</span>
+              <span>발송 기록 보기 →</span>
             </button>
           </div>
 

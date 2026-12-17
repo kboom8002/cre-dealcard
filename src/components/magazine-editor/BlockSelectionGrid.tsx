@@ -79,11 +79,6 @@ export function BlockSelectionGrid({
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-slate-600 hidden sm:inline">
-            {isEnabled("featured_deals")
-              ? "켜진 코너만 보입니다 · 추천 매물 포함 시 (광고)·수신거부 자동 표기"
-              : "켜진 코너만 고객 화면에 보입니다"}
-          </span>
           <button
             type="button"
             data-testid="toggle-block-selection-grid-btn"
@@ -91,12 +86,17 @@ export function BlockSelectionGrid({
             onClick={() => setIsExpanded((prev) => !prev)}
             className="min-h-[44px] rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800 hover:bg-slate-50 cursor-pointer"
           >
-            {isExpanded ? "코너 설정 접기 ▴" : "코너 설정 펼치기 ▾"}
+            {isExpanded ? "접기 ▴" : "코너 켜기·끄기 ▾"}
           </button>
         </div>
       </div>
 
       <div className={isExpanded ? "space-y-2.5" : "hidden"}>
+        <p className="text-sm font-medium text-slate-600">
+          {isEnabled("featured_deals")
+            ? "켜진 코너만 보입니다 · 추천 매물 포함 시 (광고)·수신거부 자동 표기"
+            : "켜진 코너만 고객 화면에 보입니다"}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
         {visibleBlocks.map((block) => {
           const enabled = isEnabled(block.id);

@@ -151,6 +151,7 @@ export function NewsletterTitleStepPanel({
   isStaleDraft = false,
 }: NewsletterTitleStepPanelProps) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isSubjectFitOpen, setIsSubjectFitOpen] = useState(false);
 
   const cadenceMeta = deriveCadenceIssueMeta(cadence, {
     year: issueYear,
@@ -466,46 +467,80 @@ export function NewsletterTitleStepPanel({
           hideMoodCard
           aiAlternativeHeadlines={aiAlternativeHeadlines}
         />
-        <div
-          data-testid="mobile-subject-fit-gauge"
-          className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm space-y-1.5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              {serialBadge && (
-                <span className="shrink-0 rounded-md bg-slate-800 px-2 py-0.5 text-sm font-extrabold text-amber-300">
-                  {serialBadge.trim()}
-                </span>
-              )}
-              <span className="truncate font-semibold text-slate-700">
-                이메일 첫 줄(28자): <span className="text-slate-900">{mobileGauge.previewText}</span>
-              </span>
+        {(() => {
+          const hasSubjectFitWarning = !mobileGauge.fitsFirstLine || !kakaoGauge.fitsFirstLine;
+          const showSubjectFitDetails = isSubjectFitOpen || hasSubjectFitWarning;
+          const maxLen = Math.max(mobileGauge.length, kakaoGauge.length);
+          return (
+            <div
+              data-testid="mobile-subject-fit-gauge"
+              className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm space-y-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  {serialBadge && (
+                    <span className="shrink-0 rounded-md bg-slate-800 px-2 py-0.5 text-sm font-extrabold text-amber-300">
+                      {serialBadge.trim()}
+                    </span>
+                  )}
+                  <span className="font-semibold text-slate-700">이메일·알림톡 첫 줄</span>
+                  <span
+                    className={`font-bold ${
+                      hasSubjectFitWarning ? "text-[#B45309]" : "text-[#047857]"
+                    }`}
+                  >
+                    {hasSubjectFitWarning ? `주의 · 줄바꿈 (${maxLen}/28자)` : `적정 (${maxLen}/28자)`}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="toggle-subject-fit-btn"
+                  aria-expanded={showSubjectFitDetails}
+                  onClick={() => setIsSubjectFitOpen((prev) => !prev)}
+                  className="min-h-[36px] rounded-md px-2 py-1 text-sm font-bold text-[#334155] hover:bg-slate-200/70 cursor-pointer shrink-0"
+                >
+                  {showSubjectFitDetails ? "접기 ▴" : "미리보기 ▾"}
+                </button>
+              </div>
+              <div
+                className={
+                  showSubjectFitDetails
+                    ? "space-y-1.5 border-t border-slate-200/80 pt-1.5"
+                    : "hidden"
+                }
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="truncate font-semibold text-slate-700">
+                    이메일 첫 줄(28자): <span className="text-slate-900">{mobileGauge.previewText}</span>
+                  </span>
+                  <span
+                    className={`shrink-0 text-sm font-bold ${
+                      mobileGauge.fitsFirstLine ? "text-[#047857]" : "text-[#B45309]"
+                    }`}
+                  >
+                    {mobileGauge.fitsFirstLine
+                      ? `적정 (${mobileGauge.length}/28자)`
+                      : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-1.5">
+                  <span className="truncate font-semibold text-slate-700">
+                    알림톡 첫 줄(28자): <span className="text-slate-900">{kakaoGauge.previewText}</span>
+                  </span>
+                  <span
+                    className={`shrink-0 text-sm font-bold ${
+                      kakaoGauge.fitsFirstLine ? "text-[#047857]" : "text-[#B45309]"
+                    }`}
+                  >
+                    {kakaoGauge.fitsFirstLine
+                      ? `적정 (${kakaoGauge.length}/28자)`
+                      : `주의 · 줄바꿈 (${kakaoGauge.length}/28자)`}
+                  </span>
+                </div>
+              </div>
             </div>
-            <span
-              className={`shrink-0 text-sm font-bold ${
-                mobileGauge.fitsFirstLine ? "text-[#047857]" : "text-[#B45309]"
-              }`}
-            >
-              {mobileGauge.fitsFirstLine
-                ? `적정 (${mobileGauge.length}/28자)`
-                : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-1.5">
-            <span className="truncate font-semibold text-slate-700">
-              알림톡 첫 줄(28자): <span className="text-slate-900">{kakaoGauge.previewText}</span>
-            </span>
-            <span
-              className={`shrink-0 text-sm font-bold ${
-                kakaoGauge.fitsFirstLine ? "text-[#047857]" : "text-[#B45309]"
-              }`}
-            >
-              {kakaoGauge.fitsFirstLine
-                ? `적정 (${kakaoGauge.length}/28자)`
-                : `주의 · 줄바꿈 (${kakaoGauge.length}/28자)`}
-            </span>
-          </div>
-        </div>
+          );
+        })()}
       </div>
 
       <div className="flex justify-end">

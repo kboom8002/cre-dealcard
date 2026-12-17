@@ -281,7 +281,7 @@ export function AxiosIssuesEditorPanel({
                 {cadenceLabel} 핵심 이슈 브리핑
               </h2>
               <span className="rounded bg-[#F1F5F9] border border-[#CBD5E1] px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap">
-                {issues.length > 0 ? `${issues.length}선 (${issues.length}건)` : "미작성"}
+                {issues.length > 0 ? `${issues.length}건` : "미작성"}
               </span>
               {issues.length > 0 && (
                 <span

@@ -255,8 +255,8 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
         onApplyDraft={vi.fn()}
       />
     );
-    expect(cardHtml).toContain("지역·말투 바꾸기");
-    expect(cardHtml).toContain("실행 후 바로 되돌릴 수 있어요");
+    expect(cardHtml).toContain("말투·중점 주제 설정");
+    expect(cardHtml).toContain("표지 제목");
     expect(cardHtml).not.toContain("말투 고르기 (담백·신뢰형)");
     expect(cardHtml).toContain("bg-white");
 

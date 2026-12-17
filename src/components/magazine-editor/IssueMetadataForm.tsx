@@ -213,14 +213,16 @@ export function IssueMetadataForm({
           <FileText className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
           <span>표지 제목</span>
         </label>
-        <span
-          data-testid="auto-issue-badge"
-          className="rounded border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]"
-        >
-          {cadence === "monthly"
-            ? `${autoMeta.yearMonthLabel} · 제${autoMeta.issueNumber}호`
-            : `${cadenceMeta.yearMonthLabel} · ${cadenceMeta.rangeLabel}`}
-        </span>
+        {!hideScheduleCard && (
+          <span
+            data-testid="auto-issue-badge"
+            className="rounded border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]"
+          >
+            {cadence === "monthly"
+              ? `${autoMeta.yearMonthLabel} · 제${autoMeta.issueNumber}호`
+              : `${cadenceMeta.yearMonthLabel} · ${cadenceMeta.rangeLabel}`}
+          </span>
+        )}
       </div>
 
       <div className="p-4 space-y-3.5">

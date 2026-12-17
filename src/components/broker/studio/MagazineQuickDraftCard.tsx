@@ -345,39 +345,35 @@ export function MagazineQuickDraftCard({
     }
   };
 
-  const cadenceShortTag =
+  const headingLabel =
     cadence === "daily"
-      ? "일간"
+      ? "AI 오늘 초안 쓰기 (일간)"
       : cadence === "weekly"
-        ? "주간"
-        : cadence === "monthly"
-          ? "월간"
-          : "";
+        ? "AI 이번 주 초안 쓰기 (주간)"
+        : "AI 이번 달 초안 쓰기 (월간)";
 
   return (
     <section
       data-testid="magazine-quick-draft-card"
       aria-label="AI로 뉴스레터 초안 쓰기"
-      className="rounded-[10px] border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
+      className="rounded-xl border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
     >
-      <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-0.5 min-w-0 flex-1">
+      <div className="p-4 space-y-3">
+        <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
             <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
-              {cadence === "daily"
-                ? "AI로 오늘 일간 초안 쓰기"
-                : cadence === "weekly"
-                  ? "AI로 이번 주 주간 초안 쓰기"
-                  : "AI로 이번 달 월간 초안 쓰기"}
+              {headingLabel}
             </h3>
           </div>
           <p className="text-sm font-medium text-[#515154] break-keep">
-            {monthLabel.trim() ? `${monthLabel.trim()} 기준 · ` : ""}내 권역·매물에 맞춰 제목과 브리핑을 채워요 · 실행 후 바로 되돌릴 수 있어요
+            {onApplyFullEdition
+              ? "표지 제목·시장 브리핑·핵심 이슈를 한 번에 채웁니다."
+              : "표지 제목과 시장 브리핑 초안을 채웁니다."}
           </p>
         </div>
 
-        <div className="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           {onApplyFullEdition && (
             <button
               type="button"
@@ -385,17 +381,17 @@ export function MagazineQuickDraftCard({
               onClick={handleAiFullEdition}
               disabled={isBusy}
               aria-busy={fullEditionLoading}
-              className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
             >
               {fullEditionLoading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>전체 원고 쓰는 중…</span>
+                  <span>전체 초안 쓰는 중…</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
-                  <span>이슈까지 한 번에 쓰기</span>
+                  <span>전체 초안 쓰기</span>
                 </>
               )}
             </button>
@@ -406,7 +402,7 @@ export function MagazineQuickDraftCard({
             onClick={handleAiDraft}
             disabled={isBusy}
             aria-busy={loading}
-            className={`w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-4 py-2 text-sm font-bold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+            className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
               isStaleDraft || onApplyFullEdition
                 ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
                 : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
@@ -415,19 +411,21 @@ export function MagazineQuickDraftCard({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>AI가 쓰는 중…</span>
+                <span>{onApplyFullEdition ? "제목·브리핑 쓰는 중…" : "AI가 쓰는 중…"}</span>
               </>
+            ) : onApplyFullEdition ? (
+              <span>제목·브리핑만 다시 쓰기</span>
             ) : (
               <>
                 <Sparkles className="h-4 w-4 opacity-90" aria-hidden="true" />
-                <span>AI로 초안 쓰기{cadenceShortTag ? ` (${cadenceShortTag})` : ""}</span>
+                <span>AI로 초안 쓰기</span>
               </>
             )}
           </button>
         </div>
       </div>
 
-      <div className="px-4 py-2.5 space-y-2.5">
+      <div className="border-t border-[#E2E8F0] bg-[#F8FAFC]/70 px-4 py-2 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -437,7 +435,7 @@ export function MagazineQuickDraftCard({
             className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-transparent bg-transparent hover:bg-slate-100 px-2 py-1 text-sm font-semibold text-[#64748B] transition cursor-pointer whitespace-nowrap"
           >
             <span>
-              지역·말투 바꾸기
+              말투·중점 주제 설정
               {effectiveRegion.trim() ? ` · ${effectiveRegion.trim()}` : ""}
             </span>
             <span aria-hidden="true">{isToneOpen ? "▴" : "▾"}</span>
@@ -460,7 +458,7 @@ export function MagazineQuickDraftCard({
                 value={effectiveRegion}
                 onChange={(e) => handleRegionChange(e.target.value)}
                 placeholder="예: 강남·서초 역세권 사옥형 빌딩"
-                className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                className="w-full min-h-[48px] rounded-md border border-[#64748B] hover:border-[#334155] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
               />
               {effectiveRegion.length > 0 && (
                 <button
