@@ -1,0 +1,127 @@
+/**
+ * 클로징(closing)·갤러리(gallery) 섹션 데이터 바인더
+ * W4: prepareDeck 에서 원문 그대로 이동(로직 변경 없음). 호출 순서는 pptx-renderer.ts 의 prepareDeck 이 보장한다.
+ */
+import { readBrokerExtras } from '../broker-extras-slides';
+import { summarizeLeaseOccupancy } from '../../lease-vacancy';
+import { GALLERY_EXCLUDE_CATEGORIES } from '../gallery-planner';
+import type { GallerySlideSpec } from '../gallery-planner';
+import type { DeckBuildContext } from './deck-build-context';
+
+/** B11 클로징 슬라이드 데이터 */
+export function bindClosingSection(
+  ctx: DeckBuildContext,
+  companyName: string,
+  docno: string,
+): void {
+  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  // 면책 조항과 provenance 배지 설명은 법적 고정 텍스트 (§10, §18)
+  // 사용자 입력이 있으면 우선 적용, 없으면 기본값 사용
+  const disclaimerText = input.doc.body?.disclaimer
+    ?? input.doc.body?.closingDisclaimer
+    ?? '본 자료는 투자 권유가 아니며, 기재된 정보의 정확성을 보증하지 않습니다.';
+
+  dataMap['closing'] = {
+    title: input.doc.body?.closingTitle ?? '표기 기준 및 면책',
+    content: '',
+    tables: [],
+    metrics: {},
+    posture,
+    isBlind: Boolean(input.doc.body?.is_blind || input.doc.body?.blind),
+    disclaimer: disclaimerText,
+    footerText: [companyName, docno].filter(Boolean).join(' · '),
+    logoUrl: input.logoUrl,
+    badges: input.doc.body?.provenanceBadges ?? [
+      // §10 provenance 배지 — 법적 고정 라벨
+      { label: '✓ 공부확인', description: '등기부·대장 등 공적 장부 직접 확인', score: '1.00' },
+      { label: '★ 전문가검증', description: '세무사·감정평가사 등 전문가 확인', score: '0.95' },
+      { label: '▲ 매도인고지', description: '매도인이 구두 또는 서면으로 고지', score: '0.65' },
+      { label: '● 중개인입력', description: '중개인 현장 조사 및 경험 기반 입력', score: '0.60' },
+      { label: '◇ AI추정·가정', description: '시나리오 분석 및 AI 모델 추정', score: '0.30' },
+    ],
+  };
+
+  // 실제 DB 값만 사용 — 부재 필드는 '' → A10이 해당 행 생략 (Rule 34/37: 더미 플레이스홀더 금지)
+  if (input.broker) {
+    dataMap['closing'].brokerContact = {
+      name: input.broker?.display_name?.trim() || '',
+      representativeName: input.broker?.representative_name?.trim() || '',
+      phone: input.broker?.phone?.trim() || '',
+      email: input.broker?.email?.trim() || '',
+      company: input.broker?.company_name?.trim() || '',
+      registrationNo: input.broker?.registration_no?.trim() || '',
+      officeAddress: input.broker?.office_address?.trim() || '',
+    };
+  }
+
+  // Basic IM: 클로징 타이틀 및 브로커 연락처 (basic-im-guide §2 #9) + D2: closing_line 보존
+  if (isBasicPreset) {
+    dataMap['closing'].title = '문의 및 유의사항';
+    (dataMap['closing'] as any).isBasicIm = true;
+    (dataMap['closing'] as any).isV25 = layoutCtx.isV25;
+    const closingLeases = Array.isArray(input.doc.body?.floor_leases) ? input.doc.body.floor_leases : [];
+    const closingOcc = closingLeases.length > 0 ? summarizeLeaseOccupancy(closingLeases.filter(Boolean)) : null;
+    const isAllVacantClosing = Boolean(
+      closingOcc &&
+      closingOcc.leased === 0 &&
+      closingOcc.vacant > 0 &&
+      Number(input.doc.body?.ssot_summary?.monthly_rent_total_manwon ?? 0) === 0,
+    );
+    (dataMap['closing'] as any).isAllVacant = isAllVacantClosing;
+    (dataMap['closing'] as any).closingLine = readBrokerExtras(input.doc.body)?.closing_line ?? '';
+    // 실제 DB 값만 사용 — 부재 필드는 '' → A10이 해당 행 생략 (Rule 34/37: 더미 플레이스홀더 금지)
+    dataMap['closing'].brokerContact = {
+      name: input.broker?.display_name?.trim() || '',
+      representativeName: input.broker?.representative_name?.trim() || '',
+      phone: input.broker?.phone?.trim() || '',
+      email: input.broker?.email?.trim() || '',
+      company: input.broker?.company_name?.trim() || '',
+      registrationNo: input.broker?.registration_no?.trim() || '',
+      officeAddress: input.broker?.office_address?.trim() || '',
+    };
+  }
+}
+
+/** B12 갤러리 슬라이드 데이터 */
+export function bindGallerySections(
+  ctx: DeckBuildContext,
+  gallerySpecs: GallerySlideSpec[],
+): void {
+  const { input, theme, posture, layoutCtx, isBasicPreset, enrichment, dualAddrForDeck, dataMap, warnings } = ctx;
+  // ── 갤러리 데이터 (v0.6.0: 동적 멀티 슬라이드 바인딩) ──
+  if (gallerySpecs.length > 0) {
+    gallerySpecs.forEach((spec) => {
+      dataMap[spec.dataKey] = {
+        kicker: spec.kicker,
+        title: spec.title,
+        content: '',
+        tables: [],
+        metrics: {},
+        photos: spec.photos,
+        photoUrls: spec.photos.map(p => p.url),
+        layout: spec.layout,
+        group: spec.group,
+      };
+    });
+  }
+
+  // 레거시 키 fallback (단일 gallery 호출 대응, 비표준 .wdp 필터링)
+  const rawPhotoUrls = input.doc.body?.photo_urls ?? [];
+  const rawPhotos = input.doc.body?.photos ?? [];
+  const photoUrls = rawPhotoUrls.filter((u: string) => typeof u === 'string' && !u.toLowerCase().endsWith('.wdp'));
+  const photos = rawPhotos.filter((p: any) => typeof p?.url === 'string' && !p.url.toLowerCase().endsWith('.wdp')
+    && p.excluded !== true
+    && !GALLERY_EXCLUDE_CATEGORIES.has(String(p.category || p.type || '').toLowerCase()));
+  const galUrls = (gallerySpecs[0]?.photos.map(p => p.url) || (rawPhotos.length > 0 ? photos.map((p: any) => p.url) : photoUrls)).filter((u: string) => !u?.toLowerCase().endsWith('.wdp'));
+  const galPhotos = (gallerySpecs[0]?.photos || photos).filter((p: any) => !p?.url?.toLowerCase().endsWith('.wdp'));
+  dataMap['gallery'] = {
+    title: (galPhotos.length === 0 && galUrls.length === 0) ? '현장 실사 안내' : (gallerySpecs[0]?.title || '현장 사진'),
+    kicker: (galPhotos.length === 0 && galUrls.length === 0) ? 'SITE INSPECTION' : (gallerySpecs[0]?.kicker || 'GALLERY'),
+    content: '',
+    tables: [],
+    metrics: {},
+    photoUrls: galUrls,
+    photos: galPhotos,
+    layout: gallerySpecs[0]?.layout,
+  };
+}
