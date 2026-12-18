@@ -234,7 +234,7 @@ export function checkV9SymmetricInvariants(
         fixInstruction: "'오피스 공실률은 판교테크노밸리 4.10%, 분당역세권 10.91%입니다.'처럼 공식 상권명과 양쪽 수치를 명시하십시오.",
       });
     }
-    if (/(?:전체|총)\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(t)) {
+    if (/(?:^|[\s,(])(?:전체|총)?\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(t)) {
       push({
         slotId: s.slotId,
         invariantId: "INV-01",
@@ -1751,6 +1751,19 @@ export function checkV9SymmetricInvariants(
       exactQuote: edition.headline,
       message: "표지에 '저공실·서울 평균' 비문, 의미 없는 '주목' 꼬리, 절단된 ', 선별'/', 입지별'/', 상가 부담' 꼬리, 또는 방향 없는 '%의 운영 기준'·'권역 격차'·'서울과 격차' 꼬리가 쓰여 오독을 유발합니다.",
       fixInstruction: "'성수 중대형 상가 공실 4.37%, 서울 하회', '압구정 중대형 상가 공실 4.87% 양호', '여의도 오피스 공실 1.19%, 서울 평균 하회'처럼 방향(하회·상회·양호·고공실)이 있는 판단어로 완결하십시오.",
+    });
+  }
+  if (
+    (/공실[^.\n]{0,14}\d+\.\d+%\s*보합$/.test(edition.headline.trim()) && !/전분기|보합/.test(ctx)) ||
+    /성수(?!동1가)[^.\n]{0,16}1억\s*5,?975만|1억5975만원/.test(edition.headline.trim())
+  ) {
+    push({
+      slotId: "headline",
+      invariantId: "INV-16",
+      severity: "S0",
+      exactQuote: edition.headline,
+      message: "단일 분기 스냅샷에 시계열 추세어('보합')를 붙였거나 '성수동1가' 한정어·금액 띄어쓰기가 누락된 표지입니다.",
+      fixInstruction: "'당산역 중대형 상가 7.92%, 영등포역 하회' 또는 '성수 중대형 상가 공실 4.37%, 서울 하회'처럼 원문 근거와 일치하는 표지를 쓰십시오.",
     });
   }
   if (

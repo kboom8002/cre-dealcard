@@ -11,6 +11,7 @@ import { ensureFactAtomsOnPool } from "@/domain/magazine/newsroom-engine";
 import { hydrateMonthlyChartsFromRpcRows } from "@/domain/magazine/monthly-stats-hydration";
 import { applyVoicePresetDeterministically } from "@/domain/magazine/v10-realtime-assembler";
 import { checkV9SymmetricInvariants } from "@/lib/qa/v9-symmetric-invariants";
+import { lintNewsletterRecordV2 } from "@/lib/qa/live-pipeline-v2-linter";
 
 function coverViolations(headline: string) {
   return checkV9SymmetricInvariants({
@@ -236,5 +237,127 @@ describe("CREDEAL v10.6 / R2.8: Round 6 프론티어 위원회 지적 폐쇄", (
         routeAsLinkCard: false,
       });
     }
+  });
+
+  it("v10.6.4: 강남업무권역 4,152만 원 최고 L0-NL-09 해소 및 6건 중 풍납동·당산역 보합·성수1억5975 S0 차단", () => {
+    const l0 = lintNewsletterRecordV2({
+      id: "v1064-gbd-title-check",
+      category: "newsletter",
+      title: "gbd daily",
+      subtitle: "",
+      auditFocus: "",
+      cadence: "daily",
+      toneStance: "positive",
+      voicePreset: "calm_advisor",
+      audienceRole: "buyer",
+      defaultFontScale: "normal",
+      issueDate: "2026-12-18",
+      preferredRegions: ["강남·서초"],
+      preferredChannels: ["real_estate"],
+      brokerName: "빌딩파트너",
+      brokerOffice: "빌딩파트너중개",
+      brokerPhone: "02-0000-0000",
+      rawCandidateArticles: [],
+      monthlyCharts: [],
+      headline: "압구정 중대형 상가 공실 4.87% 양호",
+      briefingBody: "• 한국은행 ECOS 기준 12월 17일 국고채 3년물 금리는 연 3.510%입니다.",
+      unitIssues: [
+        {
+          id: "gbd-1",
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "강남업무권역 3.3㎡당 4,152만 원 최고",
+          brief:
+            "올해 1~3분기 오피스 평균 거래가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다. 관심 건물 단가와 권역 거래 시세를 비교해 보실 때입니다.",
+          sources: ["아주경제"],
+        },
+      ],
+      selectedDeals: [],
+      dealComments: {},
+      clusterUsedFallback: false,
+      oracles: [],
+    });
+    expect(
+      l0.filter((v) => v.ruleId === "L0-NL-09" && v.slotId === "issue[0].title" && v.severity === "P0"),
+    ).toHaveLength(0);
+
+    const songpaDenomInvs = checkV9SymmetricInvariants({
+      cadence: "weekly",
+      audienceRole: "owner",
+      toneStance: "negative",
+      preferredRegions: ["송파·강동"],
+      headline: "송파 중대형 상가 공실 16.05%, 서울 상회",
+      briefingBody: [
+        "• 서울시는 6건 중 풍납동 최고 33층 공동주택안을 9일 수정가결했습니다.",
+        "• 12월 17일 국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.",
+        "• 2024년 총조세 대비 상속·증여세 2.4%는 OECD 38개국 1위입니다.",
+      ].join("\n"),
+      unitIssues: [
+        {
+          id: "sp-1",
+          title: "송파 풍납동 최고 33층 공동주택 수정가결",
+          brief:
+            "서울시는 12월 9일 심의에서 풍납동 최고 33층 공동주택 계획안 등 6건을 수정가결했습니다. 임대차 만기 분산과 유지비 부담을 살피는 편이 안전합니다.",
+          channel: "real_estate",
+          memoTone: "sky",
+        },
+      ],
+      groundingContext:
+        "사실: 서울시는 12월 9일 심의에서 풍납동 최고 33층 공동주택 계획안 등 6건을 수정가결했습니다.",
+    } as never);
+    expect(
+      songpaDenomInvs.some((v) => v.invariantId === "INV-01" && v.severity === "S0"),
+    ).toBe(true);
+
+    const invHeadlineOnly = (h: string, region: "ybd" | "seongsu" = "ybd") =>
+      checkV9SymmetricInvariants({
+        cadence: region === "ybd" ? "monthly" : "weekly",
+        audienceRole: region === "ybd" ? "owner" : "buyer",
+        toneStance: "neutral",
+        preferredRegions: [region === "ybd" ? "여의도·영등포" : "성수·서울숲"],
+        headline: h,
+        briefingBody:
+          region === "ybd"
+            ? [
+                "• 영등포구 5억 원 이상 통건물 10월 거래는 소표본 6건(전월 7건)입니다.",
+                "• 10월 기업대출금리는 잠정 연 4.55%(동월 기준금리 연 3.00%)입니다.",
+                "• 3분기 영등포역 중대형 상가 공실률은 17.45%로 당산역보다 높습니다.",
+              ].join("\n")
+            : [
+                "• 한국부동산원의 2026년 3분기 성수 중대형 상가 공실률은 4.37%입니다.",
+                "• 12월 17일 국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.",
+                "• 예정처는 2027~2031년 종부세 약 10.5조 원 순증을 추계했습니다.",
+              ].join("\n"),
+        unitIssues: [
+          region === "ybd"
+            ? {
+                id: "chk-0",
+                title: "영등포구 당산·영등포역 중대형 상가 공실",
+                brief:
+                  "한국부동산원의 2026년 3분기 중대형 상가 공실률은 당산역 7.92%, 영등포역 17.45%입니다. 유지비와 임대 조건 조정 폭을 따져 보시길 권합니다.",
+                channel: "commercial_trend",
+                memoTone: "mint",
+              }
+            : {
+                id: "chk-0",
+                title: "성수(뚝섬)·서울 중대형 상가 공실 비교",
+                brief:
+                  "한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%, 서울 중대형 평균 9.90%입니다. 임차 조건과 렌트프리 관행을 비교해 보시길 권합니다.",
+                channel: "commercial_trend",
+                memoTone: "mint",
+              },
+        ],
+        groundingContext:
+          region === "ybd"
+            ? "사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 당산역 7.92%, 영등포역 17.45%입니다."
+            : "사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%, 서울 중대형 평균 9.90%입니다.",
+      } as never).filter(
+        (v) => v.slotId === "headline" && v.invariantId === "INV-16" && v.severity === "S0",
+      );
+
+    expect(invHeadlineOnly("당산역 중대형 상가 공실 7.92% 보합", "ybd").length).toBeGreaterThan(0);
+    expect(invHeadlineOnly("성수 상가·업무 대지 평당 1억5975만원 변수", "seongsu").length).toBeGreaterThan(0);
+    expect(invHeadlineOnly("당산역 중대형 상가 7.92%, 영등포역 하회", "ybd")).toHaveLength(0);
+    expect(invHeadlineOnly("성수 중대형 상가 공실 4.37%, 서울 하회", "seongsu")).toHaveLength(0);
   });
 });

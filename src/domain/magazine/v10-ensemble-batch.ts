@@ -1024,12 +1024,13 @@ export async function buildVerifiedIssueAtomsBatch(
         ) {
           return true;
         }
-        if (/2030년[^.\n]{0,16}공실률\s*12%/.test(`${a.title} ${a.factLine}`)) {
+        if (/2030년[^.\n]{0,16}공실률(?:이|은|을)?\s*12%/.test(`${a.title} ${a.factLine}`)) {
           return true;
         }
         if (
           (/1167억|성수동1가/.test(`${a.title} ${a.factLine}`) && /성수동1가/.test(a.factLine) && !/디비리츠/.test(a.factLine)) ||
           (/16조/.test(`${a.title} ${a.factLine}`) && !/4,152만/.test(a.factLine)) ||
+          /4,152만\s*원$/.test(a.title) ||
           (a.regions.includes("bundang_pangyo") && /15조\s*9,?000억/.test(a.factLine) && !/한국경제/.test(a.factLine))
         ) {
           return true;
@@ -1549,7 +1550,7 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           /4,?152\s*만/.test(matchHay) &&
           /3,?227\s*만/.test(matchHay)
         ) {
-          deterministicTitleOverride = "강남업무권역 3.3㎡당 4,152만 원";
+          deterministicTitleOverride = "강남업무권역 3.3㎡당 4,152만 원 최고";
           factLine = "올해 1~3분기 오피스 평균 거래가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다.";
           deterministicActionOverrides = {
             buyer: {
@@ -2543,6 +2544,20 @@ export async function buildMasterEnsemblesBatch(
               .replace(/분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가(?=\s*(?:공실\s*)?0\.60%)/g, "분당역세권 중대형 상가")
               .replace(/(\d+\.\d+%)\s*선별$/u, role === "owner" ? "$1, 임대 관리" : "$1, 선별 매입")
               .replace(/,\s*(?:운영\s*주목|통건물\s*여건\s*점검|여건\s*점검)$/u, "");
+            if (/당산역[^.\n]{0,16}7\.92%\s*보합$/.test(h) && !/전분기|보합/.test(roleGroundingContext)) {
+              h = "당산역 중대형 상가 7.92%, 영등포역 하회";
+            } else if (/공실[^.\n]{0,14}\d+\.\d+%\s*보합$/.test(h) && !/전분기|보합/.test(roleGroundingContext)) {
+              const mSinglePct = h.match(/(\d+\.\d+)%/);
+              const singlePctVal = mSinglePct ? parseFloat(mSinglePct[1]) : NaN;
+              h = h.replace(/보합$/, Number.isFinite(singlePctVal) && singlePctVal <= 5 ? "양호" : "수준");
+            }
+            if (
+              (/성수(?!동1가)[^.\n]{0,16}1억\s*5,?975만|1억5975만원/.test(h)) &&
+              /4\.37%/.test(roleGroundingContext) &&
+              stance !== "negative"
+            ) {
+              h = "성수 중대형 상가 공실 4.37%, 서울 하회";
+            }
             if (/분당역세권\s*(?:상가|공실)/.test(h) && (/0\.60%/.test(h) || /11\.97%/.test(h))) {
               const expandedBbd = h
                 .replace(/분당역세권\s*상가/, "분당역세권 중대형 상가")
@@ -2829,6 +2844,9 @@ export async function buildMasterEnsemblesBatch(
               .replace(/^[가-힣A-Za-z0-9]{2,8}의\s+(?=\d{1,2}월\s*\d{1,2}일\s*(?:국고채|기준금리|회사채))/u, "")
               .replace(/국고채\s*10년\s*금리는\s*연\s*3\.25%[^.\n]*\.?/, "국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.")
               .replace(/국토부\s*(?:집계\s*)?잠정/g, "당사 집계 잠정");
+            if (/(?:^|[\s,(])(?:전체|총)?\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(next)) {
+              next = "풍납동 최고 33층 안건 등 6건을 서울시가 12월 9일 수정가결했습니다.";
+            }
             next = applyKoreanOrphanNbspGuard(next.replace(/공실은(?=\s+[가-힣0-9(])/g, "공실률은"));
             return countNfcCodepoints(next) <= R22_COPY_BUDGET.briefingMaxNfc
               ? next
@@ -3068,6 +3086,7 @@ export async function buildMasterEnsemblesBatch(
                 : cleanV10Orthography(rawAction, role);
             const isSituationSpecificLockedAtom =
               /풍납동[^.\n]{0,28}33층/.test(a.factLine) ||
+              /디비리츠|강남업무권역|15조\s*9,?000억/.test(a.factLine) ||
               (a.eventClusterId ?? "").includes("pub-rone-office-ybd") ||
               (a.eventClusterId ?? "").includes("pub-rone-retail-bbd") ||
               (a.eventClusterId ?? "").includes("pub-nabo-tax-revision") ||
