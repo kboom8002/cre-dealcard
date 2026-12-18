@@ -17,6 +17,20 @@ import {
   runUnifiedNewsroomEdition,
 } from "@/domain/magazine/newsroom-engine";
 import { todayKst } from "@/lib/magazine/kst";
+import { isV10EnsembleAssembleEnabled } from "@/lib/magazine/send-flags";
+import {
+  listVerifiedEnsembleCombos,
+  loadVerifiedIssueAtoms,
+  loadVerifiedMasterEnsemble,
+} from "@/domain/magazine/v10-ensemble-repository";
+import { rankAlternativeEnsembleCombos } from "@/domain/magazine/v10-alternative-combos";
+import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
+import {
+  normalizeV10Cadence,
+  normalizeV10EnsembleRegionKey,
+  resolvePeriodKeyForCadence,
+} from "@/domain/magazine/v10-ensemble-types";
+import { evaluateNewEditionApprovalContract } from "@/domain/magazine/r22-contracts";
 import { createModuleLogger } from "@/lib/logger";
 import { toApiError } from "@/lib/api-error";
 
@@ -91,20 +105,6 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
-    const excludeEventClusterIds = Array.from(
-      new Set([...(input.excludeEventClusterIds ?? []), ...recentClusters]),
-    );
-
-    const sourcePool = await loadStratifiedExternalNewsPool({
-      cadence: input.cadence,
-      preferredRegions,
-      preferredChannels,
-      excludeEventClusterIds,
-      includePublicDataStories: true,
-      audienceRole: input.audienceRole,
-      limit: 60,
-    });
-
     const effectiveToneStance =
       input.toneStance ??
       (styleProfile?.preferredToneStance === "positive" ||
@@ -119,6 +119,109 @@ export async function POST(req: NextRequest) {
       styleProfile?.preferredVoicePreset === "yield_focused"
         ? styleProfile.preferredVoicePreset
         : "calm_advisor");
+
+    // v10 Layer C: 사전 검증('verified') 공용 마스터 앙상블 우선 조합 (LLM 0회, <1초)
+    if (isV10EnsembleAssembleEnabled()) {
+      const v10Cadence = normalizeV10Cadence(input.cadence);
+      const regionKey = normalizeV10EnsembleRegionKey(preferredRegions);
+      const preferredPeriodKey = resolvePeriodKeyForCadence(v10Cadence);
+      const ensemble = await loadVerifiedMasterEnsemble(supabase, {
+        cadence: v10Cadence,
+        regionKey,
+        audienceRole: input.audienceRole,
+        toneStance: effectiveToneStance,
+        preferredPeriodKey,
+        strictPeriod: true,
+        strictRegion: true,
+      });
+      if (!ensemble) {
+        const available = await listVerifiedEnsembleCombos(supabase, {
+          cadence: v10Cadence,
+          regionKey,
+          periodKey: preferredPeriodKey,
+        });
+        const alternatives = rankAlternativeEnsembleCombos(
+          { audienceRole: input.audienceRole, toneStance: effectiveToneStance },
+          available,
+        );
+        return NextResponse.json({
+          ok: true,
+          assembled: false,
+          reason: "NO_VERIFIED_ENSEMBLE",
+          regionKey,
+          cadence: v10Cadence,
+          periodKey: preferredPeriodKey,
+          requested: { audienceRole: input.audienceRole, toneStance: effectiveToneStance },
+          alternatives,
+        });
+      }
+      const atomPool = await loadVerifiedIssueAtoms(supabase, {
+        cadence: v10Cadence,
+        periodKey: ensemble.periodKey,
+        limit: 30,
+      });
+      const assembled = assembleBrokerEditionFromEnsemble({
+        ensemble,
+        atomPool,
+        preferredRegions,
+        preferredChannels,
+        voicePreset: effectiveVoicePreset,
+        isXlarge: input.isXlarge,
+      });
+      const reviewResult = evaluateNewEditionApprovalContract({
+        cadence: v10Cadence,
+        headline: assembled.headline,
+        briefingLines: assembled.briefingBody
+          .split(/\r?\n/)
+          .map((l) => l.replace(/^[•\-\s]+/, "").trim())
+          .filter(Boolean),
+        unitIssues: assembled.unitIssues.map((u) => ({
+          id: u.id,
+          channel: u.channel,
+          memoTone: u.memoTone,
+          title: u.title,
+          brief: u.brief,
+        })),
+        monthlyCharts: assembled.monthlyCharts,
+        isXlarge: input.isXlarge,
+        expectedRegionKey: regionKey,
+        actualRegionKey: ensemble.regionKey,
+        expectedPeriodKey: preferredPeriodKey,
+        actualPeriodKey: ensemble.periodKey,
+      });
+      return NextResponse.json({
+        ok: true,
+        assembled: true,
+        headline: assembled.headline,
+        alternativeHeadlines: assembled.alternativeHeadlines,
+        briefingBody: assembled.briefingBody,
+        unitIssues: assembled.unitIssues,
+        monthlyCharts: assembled.monthlyCharts,
+        l0P0Count: 0,
+        l0ViolationCount: 0,
+        verbatimCleanedCount: 0,
+        usedHolisticDesk: false,
+        model: "v10-master-ensemble",
+        tokens: 0,
+        isMock: false,
+        v10Meta: assembled.meta,
+        reviewResult,
+      });
+    }
+
+    const excludeEventClusterIds = Array.from(
+      new Set([...(input.excludeEventClusterIds ?? []), ...recentClusters]),
+    );
+
+    const sourcePool = await loadStratifiedExternalNewsPool({
+      cadence: input.cadence,
+      preferredRegions,
+      preferredChannels,
+      excludeEventClusterIds,
+      includePublicDataStories: true,
+      audienceRole: input.audienceRole,
+      limit: 60,
+    });
 
     const styleGuidelines =
       styleProfile?.avoidPhrases && styleProfile.avoidPhrases.length > 0

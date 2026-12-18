@@ -94,6 +94,10 @@ export interface UseNewsletterCurationAndChartsParams {
   setNewsPool: React.Dispatch<React.SetStateAction<NewsPoolItem[]>>;
   unitIssues: AxiosUnitIssue[];
   setUnitIssues: React.Dispatch<React.SetStateAction<AxiosUnitIssue[]>>;
+  setHeadline?: React.Dispatch<React.SetStateAction<string>>;
+  setAiAlternativeHeadlines?: React.Dispatch<React.SetStateAction<string[]>>;
+  setBriefingBody?: React.Dispatch<React.SetStateAction<string>>;
+  setBriefingTitle?: React.Dispatch<React.SetStateAction<string>>;
   previousIssuesSnapshot: AxiosUnitIssue[] | null;
   setPreviousIssuesSnapshot: React.Dispatch<React.SetStateAction<AxiosUnitIssue[] | null>>;
   savingPrefs: boolean;
@@ -143,6 +147,10 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     setNewsPool,
     unitIssues,
     setUnitIssues,
+    setHeadline,
+    setAiAlternativeHeadlines,
+    setBriefingBody,
+    setBriefingTitle,
     previousIssuesSnapshot,
     setPreviousIssuesSnapshot,
     savingPrefs,
@@ -542,6 +550,10 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
         const {
           unitIssues: nextIssues,
           isAi,
+          headline: assembledHeadline,
+          alternativeHeadlines: assembledAltHeadlines,
+          briefingBody: assembledBriefingBody,
+          monthlyCharts: assembledMonthlyCharts,
           blockedReason,
           alternatives,
         } = await requestAiNewsClusterIssues({
@@ -601,8 +613,29 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
 
         if (currentIssues.length > 0) setPreviousIssuesSnapshot(currentIssues);
         setUnitIssues(nextIssues);
+        const draftPatch: Record<string, unknown> = {
+          unitIssues: nextIssues,
+          toneStance: activeTone,
+        };
+        if (typeof assembledHeadline === "string" && assembledHeadline.trim() && setHeadline) {
+          setHeadline(assembledHeadline);
+          draftPatch.headline = assembledHeadline;
+        }
+        if (Array.isArray(assembledAltHeadlines) && setAiAlternativeHeadlines) {
+          setAiAlternativeHeadlines(assembledAltHeadlines);
+        }
+        if (typeof assembledBriefingBody === "string" && assembledBriefingBody.trim() && setBriefingBody) {
+          setBriefingBody(assembledBriefingBody);
+          if (setBriefingTitle) setBriefingTitle("");
+          draftPatch.briefingBody = assembledBriefingBody;
+          draftPatch.briefingTitle = "";
+        }
+        if (cadence === "monthly" && Array.isArray(assembledMonthlyCharts) && assembledMonthlyCharts.length > 0) {
+          setMonthlyCharts(assembledMonthlyCharts);
+          draftPatch.monthlyCharts = assembledMonthlyCharts;
+        }
         setPrefsPendingRecluster(false);
-        persistLocalDraft({ unitIssues: nextIssues, toneStance: activeTone });
+        persistLocalDraft(draftPatch);
         setStatusBanner({
           tone: "success",
           message: isAi
@@ -619,6 +652,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       }
     },
     [
+      audienceRole,
       cadence,
       deals,
       isAiClustering,
@@ -628,7 +662,12 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       preferredChannels,
       preferredRegions,
       selectedDealIds,
+      setAiAlternativeHeadlines,
+      setBriefingBody,
+      setBriefingTitle,
+      setHeadline,
       setIsAiClustering,
+      setMonthlyCharts,
       setPreviousIssuesSnapshot,
       setStatusBanner,
       setUnitIssues,

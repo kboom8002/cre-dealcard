@@ -10,7 +10,11 @@ import {
   type NewsletterToneStance,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
-import type { AxiosUnitIssue } from "@/domain/magazine/types";
+import type { AxiosUnitIssue, MonthlyRegionalChart } from "@/domain/magazine/types";
+import {
+  buildAlternativeComboNotice,
+  type V10AlternativeCombo,
+} from "@/domain/magazine/v10-alternative-combos";
 
 function useSafeShowUndoToast(): (input: UndoToastInput) => void {
   try {
@@ -34,6 +38,7 @@ export interface MagazineDraftSnapshot {
 
 export interface FullEditionDraftSnapshot extends MagazineDraftSnapshot {
   unitIssues: AxiosUnitIssue[];
+  monthlyCharts?: MonthlyRegionalChart[];
   l0P0Count?: number;
   usedHolisticDesk?: boolean;
 }
@@ -204,9 +209,31 @@ export function MagazineQuickDraftCard({
       });
 
       const json = (await res.json().catch(() => null)) as
-        | { ok: true; result: AiDraftResult; warnings?: string[] }
+        | {
+            ok: true;
+            assembled?: boolean;
+            reason?: string;
+            alternatives?: V10AlternativeCombo[];
+            result: AiDraftResult | null;
+            warnings?: string[];
+          }
         | { ok: false; error?: { code?: string; message?: string } }
         | null;
+
+      if (res.ok && json && json.ok && json.reason === "NO_VERIFIED_ENSEMBLE") {
+        const msg = buildAlternativeComboNotice({
+          regionLabel: effectiveRegion.trim() || preferredRegions[0] || "선택 권역",
+          cadenceLabel: cadence === "daily" ? "일간호" : cadence === "monthly" ? "월간호" : "주간호",
+          requested: {
+            audienceRole: audienceRole ?? "buyer",
+            toneStance: effectiveToneStance,
+          },
+          alternatives: Array.isArray(json.alternatives) ? json.alternatives : [],
+        });
+        setErrorMessage(msg);
+        editorToast.error(msg);
+        return;
+      }
 
       if (!res.ok || !json || !json.ok || !json.result) {
         const msg =
@@ -286,14 +313,35 @@ export function MagazineQuickDraftCard({
 
       const json = (await res.json().catch(() => null)) as
         | {
+            ok?: boolean;
+            assembled?: boolean;
+            reason?: string;
+            alternatives?: V10AlternativeCombo[];
             headline?: string;
+            alternativeHeadlines?: string[];
             briefingBody?: string;
             unitIssues?: AxiosUnitIssue[];
+            monthlyCharts?: MonthlyRegionalChart[];
             l0P0Count?: number;
             usedHolisticDesk?: boolean;
             error?: string | { message?: string };
           }
         | null;
+
+      if (res.ok && json?.reason === "NO_VERIFIED_ENSEMBLE") {
+        const msg = buildAlternativeComboNotice({
+          regionLabel: effectiveRegion.trim() || preferredRegions[0] || "선택 권역",
+          cadenceLabel: cadence === "daily" ? "일간호" : cadence === "monthly" ? "월간호" : "주간호",
+          requested: {
+            audienceRole: audienceRole ?? "buyer",
+            toneStance: effectiveToneStance,
+          },
+          alternatives: Array.isArray(json.alternatives) ? json.alternatives : [],
+        });
+        setErrorMessage(msg);
+        editorToast.error(msg);
+        return;
+      }
 
       if (
         !res.ok ||
@@ -319,7 +367,11 @@ export function MagazineQuickDraftCard({
         summary: "",
         briefingTitle: "",
         briefingBody: typeof json.briefingBody === "string" ? json.briefingBody : "",
+        alternativeHeadlines: Array.isArray(json.alternativeHeadlines)
+          ? json.alternativeHeadlines
+          : undefined,
         unitIssues: json.unitIssues,
+        monthlyCharts: Array.isArray(json.monthlyCharts) ? json.monthlyCharts : undefined,
         l0P0Count: json.l0P0Count,
         usedHolisticDesk: json.usedHolisticDesk,
       };
@@ -372,6 +424,28 @@ export function MagazineQuickDraftCard({
               : "표지 제목과 시장 브리핑 초안을 채웁니다."}
           </p>
         </div>
+
+        {(isStaleDraft ||
+          (Boolean(onApplyFullEdition) &&
+            currentUnitIssues.length > 0 &&
+            (!currentDraft.briefingBody.trim() || currentUnitIssues.length < 3))) &&
+          onApplyFullEdition && (
+            <div
+              data-testid="quick-draft-stale-notice"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950"
+            >
+              <span>이전/미완성 초안이 열려 있습니다. 최신 검증본으로 한 번에 새로 채울 수 있어요.</span>
+              <button
+                type="button"
+                data-testid="refresh-stale-draft-v10-btn"
+                disabled={isBusy}
+                onClick={handleAiFullEdition}
+                className="min-h-[44px] rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 cursor-pointer shrink-0"
+              >
+                오늘자 최신 검증 초안으로 채우기
+              </button>
+            </div>
+          )}
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           {onApplyFullEdition && (

@@ -46,6 +46,7 @@ export type InvariantId =
   | "INV-14"
   | "INV-15"
   | "INV-16"
+  | "INV-17"
   | "INV-REG-01";
 
 export interface SymmetricInvariantViolation {
@@ -63,6 +64,7 @@ export interface V9EditionSnapshot {
   toneStance: V9ToneStance;
   isXlarge?: boolean;
   isLowSampleMonthlyTx?: boolean;
+  hasFreshDailyLead?: boolean;
   preferredRegions?: readonly string[];
   headline: string;
   briefingBody: string;
@@ -2668,6 +2670,36 @@ export function checkV9SymmetricInvariants(
           fixInstruction: `'${cap.label}' 대신 다른 자연스러운 동사·종결어미로 바꾸십시오.`,
         });
       }
+    }
+  }
+
+  // INV-17: 일간호 주기 분리 & 표지 훅 가드 (72시간 신선 사건이 있을 때 분기 R-ONE 공실률 단독 표지 차단)
+  if (edition.cadence === "daily") {
+    if (
+      edition.hasFreshDailyLead === true &&
+      /(?:3분기|R-ONE|공실(?:\s*률)?\s*\d+\.\d+%)/.test(edition.headline) &&
+      !/국고채|기준금리|대출금리|수정가결|심의|평당|통건물|거래\s*\d|매각|인수|착공|용적률|세수|종부세/.test(
+        edition.headline,
+      )
+    ) {
+      push({
+        slotId: "headline",
+        invariantId: "INV-17",
+        severity: "S1",
+        exactQuote: edition.headline,
+        message: "72시간 이내 신선 사건이 있는데도 일간호 표지를 분기 공실률 단독 지표로 채웠습니다.",
+        fixInstruction: "당일~72시간 내 실거래·개발 심의·언론 매각·일별 국고채 금리 변화를 표지 훅으로 쓰십시오.",
+      });
+    }
+    if (/\s(?:양호|주목|집계)$/.test(edition.headline.trim())) {
+      push({
+        slotId: "headline",
+        invariantId: "INV-17",
+        severity: edition.hasFreshDailyLead === true ? "S1" : "S2",
+        exactQuote: edition.headline,
+        message: "일간호 표지가 맥없는 꼬리('양호'·'주목'·'집계')로 끝나 훅이 약합니다.",
+        fixInstruction: "비교 수치·방향·사건 결과('서울 1위', '서울 하회', '수정가결', '주간 하락')로 끝맺으십시오.",
+      });
     }
   }
 

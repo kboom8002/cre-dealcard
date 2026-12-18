@@ -1,8 +1,8 @@
 {
   "project": "CRE-DealCard newsletter",
   "stage": "G0 오프라인 원장",
-  "runId": "g0-2026-12-18T04-22-58-863Z",
-  "build": "e62901ac",
+  "runId": "g0-2026-12-18T05-31-20-014Z",
+  "build": "37ac01c0",
   "issueDate": "2026-12-18",
   "frozenSource": {
     "path": "docs/credeal-phase1-r22-results/2026-12-18-r28-run7/live-pilot/live-samples.json",

@@ -100,6 +100,8 @@ function MagazineEditorWorkspace() {
     preferredChannels: s.preferredChannels, setPreferredChannels: s.setPreferredChannels,
     setRegionFocus: s.setRegionFocus, newsPool: s.newsPool, setNewsPool: s.setNewsPool,
     unitIssues: s.unitIssues, setUnitIssues: s.setUnitIssues,
+    setHeadline: s.setHeadline, setAiAlternativeHeadlines: s.setAiAlternativeHeadlines,
+    setBriefingBody: s.setBriefingBody, setBriefingTitle: s.setBriefingTitle,
     previousIssuesSnapshot: s.previousIssuesSnapshot, setPreviousIssuesSnapshot: s.setPreviousIssuesSnapshot,
     savingPrefs: s.savingPrefs, setSavingPrefs: s.setSavingPrefs,
     isAiClustering: s.isAiClustering, setIsAiClustering: s.setIsAiClustering,
@@ -480,25 +482,15 @@ function MagazineEditorWorkspace() {
                     <span className="break-keep">
                       ⚠ 이전 날짜 시황 초안이에요 (바꾼 뒤 되돌리기 가능)
                     </span>
-                    {s.activeStep !== "content" ? (
-                      <button
-                        type="button"
-                        onClick={() => s.handleSelectStep("content")}
-                        className="inline-flex min-h-[44px] items-center rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        2단계 내용에서 시황 바꾸기 →
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        data-testid="step-tab-content-stale-refresh-btn"
-                        disabled={s.isAiClustering}
-                        onClick={() => void curation.handleAiClusterIssues()}
-                        className="inline-flex min-h-[44px] items-center rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
-                      >
-                        {s.isAiClustering ? "바꾸는 중…" : "이번 주 시황으로 바꾸기"}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      data-testid="step-tab-content-stale-refresh-btn"
+                      disabled={s.isAiClustering}
+                      onClick={() => void curation.handleAiClusterIssues()}
+                      className="inline-flex min-h-[44px] items-center rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                    >
+                      {s.isAiClustering ? "바꾸는 중…" : "오늘자 최신 검증 초안으로 채우기"}
+                    </button>
                   </div>
                 )}
               </>
@@ -733,17 +725,25 @@ function MagazineEditorWorkspace() {
               const nextBriefing = formatMarketBriefingThreeBullets(next.briefingBody);
               s.setPreviousIssuesSnapshot(s.unitIssues);
               s.setHeadline(nextHeadline);
-              s.setAiAlternativeHeadlines([]);
+              s.setAiAlternativeHeadlines(
+                Array.isArray(next.alternativeHeadlines) ? next.alternativeHeadlines : [],
+              );
               s.setSummary("");
               s.setBriefingTitle("");
               s.setBriefingBody(nextBriefing);
               s.setUnitIssues(next.unitIssues);
+              if (s.cadence === "monthly" && Array.isArray(next.monthlyCharts) && next.monthlyCharts.length > 0) {
+                s.setMonthlyCharts(next.monthlyCharts);
+              }
               s.persistLocalDraft({
                 headline: nextHeadline,
                 summary: "",
                 briefingTitle: "",
                 briefingBody: nextBriefing,
                 unitIssues: next.unitIssues,
+                ...(s.cadence === "monthly" && Array.isArray(next.monthlyCharts) && next.monthlyCharts.length > 0
+                  ? { monthlyCharts: next.monthlyCharts }
+                  : {}),
               });
             }}
             onNotifyEditorFocus={sync.notifyEditorFocus}

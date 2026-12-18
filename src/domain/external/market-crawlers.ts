@@ -265,10 +265,10 @@ export function selectBalancedTopNews(
     "culture_lifestyle",
   ];
   const minQuota: Record<SpecificNewsChannelId, number> = {
-    real_estate: Math.max(7, Math.round(effectiveMax * 0.28)),
-    economy_finance: Math.max(4, Math.round(effectiveMax * 0.20)),
-    tax_wealth: Math.max(4, Math.round(effectiveMax * 0.17)),
-    commercial_trend: Math.max(4, Math.round(effectiveMax * 0.18)),
+    real_estate: Math.max(7, Math.round(effectiveMax * 0.26)),
+    economy_finance: Math.max(4, Math.round(effectiveMax * 0.18)),
+    tax_wealth: Math.max(5, Math.round(effectiveMax * 0.20)),
+    commercial_trend: Math.max(5, Math.round(effectiveMax * 0.20)),
     culture_lifestyle: Math.max(2, Math.round(effectiveMax * 0.08)),
   };
 
@@ -587,13 +587,14 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
     }),
   );
 
-  // Phase 1-B: Google News 한국어 정밀 RSS (5대 채널 각 2쿼리 + 정부/리서치 공식 3쿼리 = 13쿼리)
+  // Phase 1-B: Google News 한국어 정밀 RSS (공공·리서치 + 5대 채널 최대 4쿼리 + 권역 특화 + 72시간 고속 트랙)
   const googleTargets: Array<{
     query: string;
     channel: SpecificNewsChannelId;
     topic: string;
     score: number;
     fallbackSource: string;
+    windowDays?: number;
   }> = [
     ...OFFICIAL_GOV_GOOGLE_QUERIES.map((q) => ({
       query: q.query,
@@ -601,14 +602,16 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
       topic: q.topic,
       score: q.score,
       fallbackSource: q.label,
+      windowDays: 21,
     })),
     ...(Object.keys(CHANNEL_SEARCH_QUERIES) as SpecificNewsChannelId[]).flatMap((ch) =>
-      CHANNEL_SEARCH_QUERIES[ch].slice(0, 2).map((q) => ({
+      CHANNEL_SEARCH_QUERIES[ch].slice(0, 4).map((q) => ({
         query: q.query,
         channel: ch,
         topic: q.topic,
         score: q.score,
         fallbackSource: "구글뉴스",
+        windowDays: 21,
       })),
     ),
     ...STANDARD_REGION_SPECS.slice(0, 7).map((spec) => ({
@@ -617,12 +620,40 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
       topic: spec.key === "seongsu" || spec.key === "mapo_yongsan" ? "commercial_trend" : "transaction",
       score: 9,
       fallbackSource: `${spec.label} 시황`,
+      windowDays: 21,
+    })),
+    // 72시간 일간 신선 트랙 (`when:3d`) — 당일~3일 내 빌딩 매각·심의·세제·상권 기사가 21일 검색에 밀리지 않도록 병행
+    ...OFFICIAL_GOV_GOOGLE_QUERIES.slice(0, 5).map((q) => ({
+      query: q.query,
+      channel: q.channel,
+      topic: q.topic,
+      score: Math.min(10, q.score + 1),
+      fallbackSource: q.label,
+      windowDays: 3,
+    })),
+    ...(["real_estate", "tax_wealth", "commercial_trend"] as const).flatMap((ch) =>
+      CHANNEL_SEARCH_QUERIES[ch].slice(0, 2).map((q) => ({
+        query: q.query,
+        channel: ch,
+        topic: q.topic,
+        score: Math.min(10, q.score + 1),
+        fallbackSource: "구글뉴스",
+        windowDays: 3,
+      })),
+    ),
+    ...STANDARD_REGION_SPECS.slice(0, 7).map((spec) => ({
+      query: spec.newsSearchQuery,
+      channel: "real_estate" as SpecificNewsChannelId,
+      topic: "transaction",
+      score: 10,
+      fallbackSource: `${spec.label} 속보`,
+      windowDays: 3,
     })),
   ];
 
   await Promise.allSettled(
     googleTargets.map(async (target) => {
-      const items = await fetchGoogleNewsRssQuery(target.query, 4);
+      const items = await fetchGoogleNewsRssQuery(target.query, 4, target.windowDays ?? 21);
       for (const item of items) {
         const parts = item.title.split(/\s+-\s+/);
         // 저작권 방화벽: 구글뉴스 제목 끝 언론사 표기가 없을 때 정부·공공 쿼리 라벨을 그대로 source에 주입하면

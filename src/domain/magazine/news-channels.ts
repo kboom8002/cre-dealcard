@@ -819,6 +819,27 @@ export const OFFICIAL_GOV_GOOGLE_QUERIES: readonly {
     topic: "market_trend",
     score: 9,
   },
+  {
+    label: "서울시 도시건축공동위원회·건축위원회 심의",
+    query: "서울시 (도시건축공동위원회 OR 건축위원회) (수정가결 OR 조건부가결 OR 지구단위계획 OR 업무복합)",
+    channel: "real_estate",
+    topic: "policy",
+    score: 9,
+  },
+  {
+    label: "국세청 비주거용 감정평가·세무 판례",
+    query: "(국세청 OR 조세심판원 OR 대법원) (꼬마빌딩 OR 상업용부동산 OR 비주거용) (감정평가 OR 증여세 OR 양도세 OR 취득세)",
+    channel: "tax_wealth",
+    topic: "tax",
+    score: 9,
+  },
+  {
+    label: "상권 임대료·공실·우량 임차 트렌드",
+    query: "(성수 OR 강남 OR 여의도 OR 마포 OR 판교 OR 송파) (상가 공실 OR 임대료 OR 오피스 임대 OR 플래그십 OR 사옥)",
+    channel: "commercial_trend",
+    topic: "commercial_trend",
+    score: 9,
+  },
 ] as const;
 
 /**
@@ -829,6 +850,8 @@ export const CHANNEL_SEARCH_QUERIES: Readonly<Record<SpecificNewsChannelId, read
     { query: "꼬마빌딩 매매 실거래", topic: "transaction", score: 9 },
     { query: "상업용부동산 오피스 임대 공실", topic: "rental", score: 8 },
     { query: "서울 역세권 지구단위계획 개발", topic: "development", score: 8 },
+    { query: "(강남 OR 서초 OR 여의도 OR 마포 OR 성수) 빌딩 매각 인수 사옥", topic: "transaction", score: 9 },
+    { query: "(송파 OR 분당 OR 판교 OR 종로 OR 중구) 오피스 빌딩 개발 매매", topic: "development", score: 9 },
   ],
   economy_finance: [
     { query: "한국은행 기준금리 상업용부동산 대출", topic: "finance", score: 9 },
@@ -838,7 +861,8 @@ export const CHANNEL_SEARCH_QUERIES: Readonly<Record<SpecificNewsChannelId, read
   tax_wealth: [
     { query: "꼬마빌딩 상업용부동산 증여 상속세 감정평가", topic: "tax", score: 9 },
     { query: "상업용빌딩 양도소득세 장기보유특별공제", topic: "wealth", score: 8 },
-    { query: "부동산 가족법인 빌딩 매입 세무", topic: "inheritance", score: 8 },
+    { query: "상가임대차보호법 환산보증금 임대료 증액", topic: "tax", score: 8 },
+    { query: "빌딩 보유세 종부세 별도합산 법인 매입", topic: "wealth", score: 9 },
   ],
   culture_lifestyle: [
     { query: "미술품 경매 전시회 아트테크", topic: "art", score: 8 },
@@ -848,7 +872,8 @@ export const CHANNEL_SEARCH_QUERIES: Readonly<Record<SpecificNewsChannelId, read
   commercial_trend: [
     { query: "성수 한남 강남 상권 팝업스토어 리테일", topic: "commercial_trend", score: 8 },
     { query: "꼬마빌딩 우량 임차인 병의원 프랜차이즈 입점", topic: "retail", score: 8 },
-    { query: "F&B 카페 베이커리 공간 트렌드", topic: "fnb", score: 7 },
+    { query: "서울 오피스 공실률 렌트프리 임차인", topic: "commercial_trend", score: 9 },
+    { query: "강남 성수 홍대 메디컬 빌딩 상권", topic: "commercial_trend", score: 8 },
   ],
 };
 

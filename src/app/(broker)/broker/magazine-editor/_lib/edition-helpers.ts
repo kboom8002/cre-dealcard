@@ -567,8 +567,10 @@ export async function requestV10AssembledEdition(params: {
 }): Promise<{
   assembled: boolean;
   headline?: string;
+  alternativeHeadlines?: string[];
   briefingBody?: string;
   unitIssues?: AxiosUnitIssue[];
+  monthlyCharts?: MonthlyRegionalChart[];
   reason?: string;
   alternatives?: V10AlternativeCombo[];
 }> {
@@ -596,16 +598,24 @@ export async function requestV10AssembledEdition(params: {
       alternatives?: V10AlternativeCombo[];
       edition?: {
         headline?: string;
+        alternativeHeadlines?: string[];
         briefingBody?: string;
         unitIssues?: AxiosUnitIssue[];
+        monthlyCharts?: MonthlyRegionalChart[];
       };
     } | null;
     if (res.ok && json?.ok && json.assembled && json.edition?.unitIssues?.length) {
       return {
         assembled: true,
         headline: json.edition.headline,
+        alternativeHeadlines: Array.isArray(json.edition.alternativeHeadlines)
+          ? json.edition.alternativeHeadlines
+          : undefined,
         briefingBody: json.edition.briefingBody,
         unitIssues: json.edition.unitIssues,
+        monthlyCharts: Array.isArray(json.edition.monthlyCharts)
+          ? json.edition.monthlyCharts
+          : undefined,
       };
     }
     if (res.ok && json?.ok && json.assembled === false && json.reason === "NO_VERIFIED_ENSEMBLE") {
@@ -637,6 +647,10 @@ export async function requestAiNewsClusterIssues(params: {
 }): Promise<{
   unitIssues: AxiosUnitIssue[];
   isAi: boolean;
+  headline?: string;
+  alternativeHeadlines?: string[];
+  briefingBody?: string;
+  monthlyCharts?: MonthlyRegionalChart[];
   /** 미검증 조합 정책(옵션 3): 검증본이 없어 원고를 바꾸지 않았을 때 설정된다. */
   blockedReason?: "NO_VERIFIED_ENSEMBLE";
   alternatives?: V10AlternativeCombo[];
@@ -654,7 +668,14 @@ export async function requestAiNewsClusterIssues(params: {
     isXlarge: params.isXlarge,
   });
   if (v10Fast.assembled && v10Fast.unitIssues && v10Fast.unitIssues.length > 0) {
-    return { unitIssues: v10Fast.unitIssues, isAi: true };
+    return {
+      unitIssues: v10Fast.unitIssues,
+      isAi: true,
+      ...(v10Fast.headline ? { headline: v10Fast.headline } : {}),
+      ...(v10Fast.alternativeHeadlines ? { alternativeHeadlines: v10Fast.alternativeHeadlines } : {}),
+      ...(v10Fast.briefingBody ? { briefingBody: v10Fast.briefingBody } : {}),
+      ...(v10Fast.monthlyCharts?.length ? { monthlyCharts: v10Fast.monthlyCharts } : {}),
+    };
   }
   // 검증 파이프라인이 켜져 있는데 요청 조합만 검증본이 없으면, 미검증 실시간 생성·규칙 클러스터로 대체하지 않고
   // 같은 권역·같은 기간에 검증된 다른 관점 조합을 제안한다.

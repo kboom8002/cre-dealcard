@@ -40,9 +40,11 @@ import {
 import { toApiError } from "@/lib/api-error";
 import { isV10EnsembleAssembleEnabled } from "@/lib/magazine/send-flags";
 import {
+  listVerifiedEnsembleCombos,
   loadVerifiedIssueAtoms,
   loadVerifiedMasterEnsemble,
 } from "@/domain/magazine/v10-ensemble-repository";
+import { rankAlternativeEnsembleCombos } from "@/domain/magazine/v10-alternative-combos";
 import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
 import {
   normalizeV10Cadence,
@@ -227,53 +229,81 @@ export async function POST(req: NextRequest) {
   ]);
   const preferredChannels = normalizePreferredChannels(input.preferredChannels);
 
-  // v10 Layer C: 사전 검증('verified') 공용 앙상블이 있으면 LLM 호출 0회 (<1초)로 즉시 반환
-  if (
-    isV10EnsembleAssembleEnabled() &&
-    !input.attemptSeed &&
-    !input.currentHeadline
-  ) {
-    try {
-      const v10Cadence = normalizeV10Cadence(effectiveCadence);
-      const v10RegionKey = normalizeV10EnsembleRegionKey(preferredRegions, input.regionFocus);
-      const sb = createServiceClient();
-      const ensemble = await loadVerifiedMasterEnsemble(sb, {
+  // v10 Layer C: 사전 검증('verified') 공용 앙상블이 있으면 기존 제목 유무·재시도 여부와 무관하게 LLM 호출 0회(<1초)로 즉시 반환
+  if (isV10EnsembleAssembleEnabled()) {
+    const v10Cadence = normalizeV10Cadence(effectiveCadence);
+    const v10RegionKey = normalizeV10EnsembleRegionKey(preferredRegions, input.regionFocus);
+    const preferredPeriodKey = resolvePeriodKeyForCadence(v10Cadence);
+    const audienceRole = input.audienceRole ?? "buyer";
+    const toneStance = input.toneStance ?? "positive";
+    const sb = createServiceClient();
+    const ensemble = await loadVerifiedMasterEnsemble(sb, {
+      cadence: v10Cadence,
+      regionKey: v10RegionKey,
+      audienceRole,
+      toneStance,
+      preferredPeriodKey,
+      strictPeriod: true,
+      strictRegion: true,
+    });
+    if (!ensemble) {
+      const available = await listVerifiedEnsembleCombos(sb, {
         cadence: v10Cadence,
         regionKey: v10RegionKey,
-        audienceRole: input.audienceRole ?? "buyer",
-        toneStance: input.toneStance ?? "positive",
-        preferredPeriodKey: resolvePeriodKeyForCadence(v10Cadence),
+        periodKey: preferredPeriodKey,
       });
-      if (ensemble) {
-        const atoms = await loadVerifiedIssueAtoms(sb, {
-          cadence: v10Cadence,
-          periodKey: ensemble.periodKey,
-          limit: 30,
-        });
-        const assembled = assembleBrokerEditionFromEnsemble({
-          ensemble,
-          atomPool: atoms,
-          preferredRegions,
-          preferredChannels,
-          voicePreset: input.voicePreset ?? "calm_advisor",
-          isXlarge: input.isXlarge,
-        });
-        return NextResponse.json({
-          ok: true,
-          result: {
-            headline: clampText(assembled.headline, 45, "title"),
-            alternativeHeadlines: assembled.alternativeHeadlines.slice(0, 2),
-            summary: "",
-            briefingTitle: "",
-            briefingBody: assembled.briefingBody,
-          },
-          warnings: [],
-          envelope: { v10EnsembleMeta: assembled.meta },
-        });
-      }
-    } catch {
-      // v10 미가용 시 기존 온디맨드 TF8 경로로 무중단 폴백
+      const alternatives = rankAlternativeEnsembleCombos(
+        { audienceRole, toneStance },
+        available,
+      );
+      return NextResponse.json({
+        ok: true,
+        assembled: false,
+        reason: "NO_VERIFIED_ENSEMBLE",
+        regionKey: v10RegionKey,
+        cadence: v10Cadence,
+        periodKey: preferredPeriodKey,
+        requested: { audienceRole, toneStance },
+        alternatives,
+        result: null,
+      });
     }
+    const atoms = await loadVerifiedIssueAtoms(sb, {
+      cadence: v10Cadence,
+      periodKey: ensemble.periodKey,
+      limit: 30,
+    });
+    const assembled = assembleBrokerEditionFromEnsemble({
+      ensemble,
+      atomPool: atoms,
+      preferredRegions,
+      preferredChannels,
+      voicePreset: input.voicePreset ?? "calm_advisor",
+      isXlarge: input.isXlarge,
+    });
+    const headlinePool = Array.from(
+      new Set(
+        [assembled.headline, ...assembled.alternativeHeadlines]
+          .map((h) => h.trim())
+          .filter(Boolean),
+      ),
+    );
+    const seed = Math.max(0, Number(input.attemptSeed ?? 0));
+    const chosenHeadline = headlinePool[seed % Math.max(1, headlinePool.length)] ?? assembled.headline;
+    const restHeadlines = headlinePool.filter((h) => h !== chosenHeadline).slice(0, 2);
+    return NextResponse.json({
+      ok: true,
+      assembled: true,
+      result: {
+        headline: clampText(chosenHeadline, 45, "title"),
+        alternativeHeadlines: restHeadlines.map((h) => clampText(h, 45, "title")),
+        summary: "",
+        briefingTitle: "",
+        briefingBody: assembled.briefingBody,
+      },
+      warnings: [],
+      envelope: { v10EnsembleMeta: assembled.meta },
+    });
   }
 
   // 주기별 영속 롤업(`weekly_market_digests` / `monthly_market_snapshots`) 근거 자동 소비
