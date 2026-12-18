@@ -10,7 +10,10 @@ import {
   MessageSquareMore,
   Newspaper,
   Presentation,
+  Bell,
+  Phone,
   SlidersHorizontal,
+  TrendingUp,
   UserCog,
 } from "lucide-react";
 import type {
@@ -440,7 +443,8 @@ export function BrokerHome4Doors({
       }`}
     >
       <span className="min-w-0 truncate sm:whitespace-normal sm:break-keep">
-        🔔 <span className="hidden sm:inline">상세</span>자료 요청 {doors.inbox.badge.count}건
+        <Bell className="inline w-4 h-4 mr-1 align-[-2px]" aria-hidden="true" />
+        <span className="hidden sm:inline">상세</span>자료 요청 {doors.inbox.badge.count}건
         <span className="hidden sm:inline"> · 승인 대기</span>
         {pendingRequestPreview?.clientName || pendingRequestPreview?.buildingTitle ? (
           <span className="hidden sm:inline">
@@ -473,7 +477,8 @@ export function BrokerHome4Doors({
         }
       >
         <p className="text-sm font-extrabold text-[#1E3A8A]">
-          📞 오늘 다시 연락 ({scheduledCallbacks.length}건)
+          <Phone className="inline w-4 h-4 mr-1 align-[-2px]" aria-hidden="true" />
+          오늘 다시 연락 ({scheduledCallbacks.length}건)
         </p>
         <ul className="space-y-1.5">
           {scheduledCallbacks.map((cb) => (
@@ -656,7 +661,7 @@ export function BrokerHome4Doors({
       data-testid="home-quick-memo-card"
       className={
         primaryHeroKind === "quick_memo"
-          ? "flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[#EA580C]/45 bg-white px-3 sm:px-4 py-2 sm:py-3"
+          ? "flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[#1D4ED8]/40 bg-white px-3 sm:px-3.5 py-2 sm:py-4"
           : primaryHeroKind === "resume"
             ? "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-0.5 sm:border-0 sm:rounded-none sm:px-3.5 sm:py-2"
             : "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-2.5 sm:px-4 py-0.5 sm:py-1"
@@ -683,7 +688,11 @@ export function BrokerHome4Doors({
       <Link
         href="/broker/w/dealcards?new=1"
         data-testid="home-quick-new-memo-btn"
-        className="inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-[10px] border border-[#EA580C]/45 bg-[#FFF7ED] hover:bg-[#FFEDD5] px-2.5 sm:px-4 py-1 text-sm font-extrabold text-[#9A3412] whitespace-nowrap shrink-0"
+        className={
+          primaryHeroKind === "quick_memo"
+            ? "inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-3 sm:px-4 py-1.5 text-sm sm:text-base font-bold text-white whitespace-nowrap shrink-0"
+            : "inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 px-2.5 sm:px-4 py-1 text-sm font-bold text-[#1D1D1F] whitespace-nowrap shrink-0"
+        }
       >
         <span>매물 메모 쓰기</span>
         <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1002,30 +1011,35 @@ export function BrokerHome4Doors({
               router.push(data.trendHighlight?.href ?? WORKSPACE_IDENTITY.trends.href);
             }
           }}
-          className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl bg-white hover:bg-[#FAF8FF] border border-[#CFBEF6] hover:border-[#5D40BE] px-4 py-3 sm:px-6 sm:py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5D40BE]"
+          className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#1E40AF] px-4 py-3 sm:px-3.5 sm:py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055D4]"
         >
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <span
-              className="flex items-center justify-center w-11 h-11 rounded-[10px] bg-[#F1EEFF] text-[#5032A9] text-xl shrink-0"
+              className="flex items-center justify-center w-11 h-11 rounded-[10px] bg-[#F1EEFF] text-[#5032A9] shrink-0"
               aria-hidden="true"
             >
-              {WORKSPACE_IDENTITY.trends.icon}
+              <TrendingUp className="w-6 h-6" strokeWidth={2.2} aria-hidden="true" />
             </span>
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base sm:text-xl font-extrabold text-[#1D1D1F] group-hover:text-[#5D40BE] transition-colors">
+                <h3 className="text-base sm:text-xl font-extrabold text-[#1D1D1F] group-hover:text-[#0055D4] transition-colors">
                   {WORKSPACE_IDENTITY.trends.label}
                 </h3>
-                <span className="inline-flex items-center rounded-[6px] bg-[#F1EEFF] px-2.5 py-0.5 text-sm font-bold text-[#5032A9]">
-                  {data.trendHighlight?.periodLabel ?? "관심 지역"}
-                </span>
+                {trendSummary ? (
+                  <span
+                    data-testid="home-trends-period"
+                    className="inline-flex items-center rounded-[6px] bg-[#F1EEFF] px-2.5 py-0.5 text-sm font-bold text-[#5032A9]"
+                  >
+                    {trendSummary.periodLabel}
+                  </span>
+                ) : null}
               </div>
               <p className="text-sm sm:text-base font-medium text-[#334155] break-keep leading-snug">
-                {data.trendHighlight?.headline ?? "관심 지역 동향 찾기"}
+                {trendSummary?.headline ?? "관심 지역 동향 찾기"}
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-[10px] bg-[#F1EEFF] border border-[#CFBEF6] px-4 py-2 text-sm sm:text-base font-extrabold text-[#5032A9] group-hover:bg-[#5D40BE] group-hover:text-white transition-colors shrink-0">
+          <span className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-[10px] bg-white border border-[#64748B] px-4 py-2 text-sm font-bold text-[#1D1D1F] group-hover:border-[#1E40AF] group-hover:text-[#1E40AF] transition-colors shrink-0">
             <span>동향 보기</span>
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
           </span>
