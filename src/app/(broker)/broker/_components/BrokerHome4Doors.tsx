@@ -11,7 +11,6 @@ import {
   Newspaper,
   Presentation,
   SlidersHorizontal,
-  Sparkles,
   UserCog,
 } from "lucide-react";
 import type {
@@ -119,6 +118,34 @@ export function splitDoorBadgeResponsivePrefix(label: string): {
     return { desktopOnlyPrefix: reqMatch[1], coreLabel: reqMatch[2] };
   }
   return { desktopOnlyPrefix: "", coreLabel: trimmed };
+}
+
+/** R5H-05: 640px 미만 문 카드에 보이는 한 줄 설명. 360px·21px에서 잘리지 않도록 8자 이내. */
+export const HOME_DOOR_MINI_SUBTITLE: Readonly<
+  Record<"magazine" | "dealcards" | "im" | "inbox", string>
+> = {
+  magazine: "고객 뉴스 쓰기",
+  dealcards: "매물 카드 보내기",
+  im: "제안서 만들기",
+  inbox: "요청 확인하기",
+};
+
+/** R5H-09: 이어서 하기 문서 종류 → 업무 공간 정체성 ID. */
+export function resolveResumeIdentityId(
+  kind: HomeMaterialKind,
+): "magazine" | "dealcards" | "im" {
+  return kind === "dealcard" ? "dealcards" : kind;
+}
+
+/** R5H-08: 합성(synthetic)이거나 문장·기간이 빠진 요약은 화면에 내보내지 않는다. */
+export function resolveHomeTrendSummary(
+  trend: AggregatedBrokerHomeData["trendHighlight"],
+): { headline: string; periodLabel: string } | null {
+  if (!trend || trend.synthetic) return null;
+  const headline = (trend.headline || "").trim();
+  const periodLabel = (trend.periodLabel || "").trim();
+  if (!headline || !periodLabel) return null;
+  return { headline, periodLabel };
 }
 
 /** True when a 1~4 keydown must NOT trigger door navigation. */
@@ -310,6 +337,8 @@ export function BrokerHome4Doors({
     : null;
   const resumeKindLabel = resumeKind ? formatHomeMaterialKindLabel(resumeKind) : "";
   const resumeFactualStatus = resumeItem ? formatHomeFactualStatus(resumeItem) : "";
+  const resumeIdentityId = resolveResumeIdentityId(resumeKind ?? "dealcard");
+  const trendSummary = resolveHomeTrendSummary(data.trendHighlight);
   const isPublishedResume = resumeItem?.statusText === "발행됨";
   const resumeCtaLabel = resumeItem
     ? resumeKind === "im"
@@ -471,14 +500,19 @@ export function BrokerHome4Doors({
       data-resume-id={resumeItem.id}
       className={
         primaryHeroKind === "resume"
-          ? "relative bg-white border border-[#1D4ED8]/40 rounded-xl px-2.5 py-1.5 sm:p-3.5 transition-colors space-y-1 sm:space-y-2"
+          ? "relative bg-white border border-[#1D4ED8]/40 rounded-xl px-2.5 py-1.5 sm:border-0 sm:rounded-none sm:px-3.5 sm:py-4 transition-colors space-y-1 sm:space-y-2"
           : "relative rounded-xl border border-[#CBD5E1] bg-white px-3 sm:px-4 py-2 sm:py-2.5 transition-colors space-y-1.5"
       }
     >
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <span className="hidden sm:flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[10px] bg-[#1D1D1F] text-white shrink-0">
-            <Sparkles className="w-5 h-5 text-[#FFAA00]" aria-hidden="true" />
+          <span
+            data-testid="home-resume-identity-chip"
+            className={`hidden sm:flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[10px] shrink-0 ${
+              WORKSPACE_IDENTITY[resumeIdentityId].softBgClass
+            }`}
+          >
+            {renderDoorIcon(resumeIdentityId)}
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap leading-tight">
@@ -505,16 +539,24 @@ export function BrokerHome4Doors({
                 {resumeItem.timeAgo}
               </span>
             </div>
-            <h2 className="text-sm sm:text-lg font-bold text-[#1D1D1F] leading-tight truncate sm:whitespace-normal sm:break-keep mt-0.5">
+            <h2 className="text-sm sm:text-2xl font-bold text-[#1D1D1F] leading-tight truncate sm:whitespace-normal sm:break-keep mt-0.5">
               <span
                 data-testid="home-resume-kind-prefix"
-                className="font-extrabold text-[#0055D4]"
+                className="font-extrabold text-[#1E40AF]"
               >
                 {resumeKindLabel} ·{" "}
               </span>
               <span>
                 {resumeItem.title}
-                {resumeItem.disambiguator ? ` · ${resumeItem.disambiguator}` : ""}
+                {resumeItem.disambiguator ? (
+                  <span
+                    data-testid="home-resume-disambiguator"
+                    className="sm:block sm:mt-1 sm:text-base sm:font-medium sm:text-[#334155]"
+                  >
+                    <span className="sm:hidden"> · </span>
+                    {resumeItem.disambiguator}
+                  </span>
+                ) : null}
               </span>
             </h2>
             {isPublishedResume && resumeKind === "im" && (
@@ -615,7 +657,9 @@ export function BrokerHome4Doors({
       className={
         primaryHeroKind === "quick_memo"
           ? "flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[#EA580C]/45 bg-white px-3 sm:px-4 py-2 sm:py-3"
-          : "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-2.5 sm:px-4 py-0.5 sm:py-1"
+          : primaryHeroKind === "resume"
+            ? "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-0.5 sm:border-0 sm:rounded-none sm:px-3.5 sm:py-2"
+            : "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-2.5 sm:px-4 py-0.5 sm:py-1"
       }
     >
       <div className="min-w-0">
@@ -696,7 +740,7 @@ export function BrokerHome4Doors({
       {/* ── 1. Institutional CRE Studio Header (Zero Horizontal Toolbar Overflow) ── */}
       <header
         data-testid="home-studio-header"
-        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-0.5 sm:gap-3 pb-0.5 sm:pb-2 border-b border-[#CBD5E1]"
+        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-0.5 sm:gap-3 pb-0.5 sm:pb-2 border-b border-[#CBD5E1]"
       >
         <div
           data-testid="home-header-toolbar"
@@ -735,14 +779,14 @@ export function BrokerHome4Doors({
               data-testid="home-shortcuts-toggle-btn"
               onClick={handleToggleShortcuts}
               aria-pressed={shortcutsEnabled}
-              className="inline-flex items-center min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-[10px] border border-[#CBD5E1] bg-slate-50/90 hover:bg-slate-100 text-sm font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-[10px] border border-[#CBD5E1] bg-transparent hover:bg-slate-100 text-sm font-medium text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {shortcutsEnabled ? "단축키 1~5" : "단축키 꺼짐"}
             </button>
             <Link
               href={needsStatutorySetup ? "/broker/profile?focus=statutory" : "/broker/profile"}
               data-testid="home-profile-settings-btn"
-              className="inline-flex justify-center items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[44px] sm:min-h-[48px] rounded-[10px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#1D1D1F] font-semibold text-sm sm:text-base transition-colors whitespace-nowrap text-center"
+              className="inline-flex justify-center items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[44px] rounded-[10px] bg-transparent hover:bg-slate-100 border border-[#CBD5E1] text-[#1D1D1F] font-medium text-sm transition-colors whitespace-nowrap text-center"
             >
               <UserCog className="w-4 h-4 text-[#0055D4] shrink-0" aria-hidden="true" />
               <span>
@@ -830,7 +874,15 @@ export function BrokerHome4Doors({
       )}
 
       {/* ── 2. First Action Priority (1순위) + Private Quick Memo Entry (Zero Duplicate) ── */}
-      <div className="space-y-1 sm:space-y-2">
+      <div
+        data-testid="home-now-group"
+        data-grouped={primaryHeroKind === "resume" ? "true" : undefined}
+        className={
+          primaryHeroKind === "resume"
+            ? "space-y-1 sm:space-y-0 sm:rounded-xl sm:border sm:border-[#CBD5E1] sm:bg-white sm:divide-y sm:divide-slate-200 sm:overflow-hidden"
+            : "space-y-1 sm:space-y-2"
+        }
+      >
         <div data-testid="home-primary-hero" data-hero-kind={primaryHeroKind}>
           {primaryHeroNode}
         </div>
@@ -922,7 +974,7 @@ export function BrokerHome4Doors({
                   }}
                   className="flex flex-col justify-center min-h-[53px] min-w-[53px] group-hover:text-[#0055D4] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055D4] rounded-lg after:absolute after:inset-0 after:z-10 after:rounded-xl after:content-['']"
                 >
-                  <h3 className="text-base sm:text-2xl font-extrabold text-[#1D1D1F] group-hover:text-[#0055D4] transition-colors flex items-center justify-between gap-1 tracking-tight leading-tight">
+                  <h3 className="text-base sm:text-xl font-extrabold text-[#1D1D1F] group-hover:text-[#0055D4] transition-colors flex items-center justify-between gap-1 tracking-tight leading-tight">
                     <span className="break-keep">{door.config.title}</span>
                     <ArrowRight
                       className="w-4 h-4 sm:w-5 sm:h-5 text-[#334155] group-hover:text-[#0055D4] group-hover:translate-x-1 transition-all shrink-0"
