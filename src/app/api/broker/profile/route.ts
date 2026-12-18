@@ -20,6 +20,7 @@ import {
   computeBrokerStatutoryCompleteness,
   validateBrokerStatutoryFields,
 } from '@/lib/legal/broker-statutory-disclosure';
+import { syncDraftEditionsBrokerProfileNonBlocking } from '@/lib/magazine/sync-draft-broker-profile';
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('route');
@@ -485,6 +486,25 @@ export async function PUT(req: NextRequest) {
         }
       }
     }
+
+    // 2.5 미발행 초안(draft/needs_review/ready_for_approval)의 content.broker 비차단 동기화 (published 불변 유지)
+    const syncBrokerKeys = Array.from(
+      new Set(
+        [user!.id, currentSlug, nextSlug]
+          .filter((v): v is string => typeof v === 'string' && v.trim().length > 0),
+      ),
+    );
+    await syncDraftEditionsBrokerProfileNonBlocking(supabase, syncBrokerKeys, {
+      name: parsed.data.display_name,
+      company: parsed.data.company,
+      phone: parsed.data.phone,
+      officeAddress: parsed.data.office_address,
+      officeRegNumber: parsed.data.office_reg_number,
+      representativeName: parsed.data.representative_name,
+      avatarUrl: parsed.data.avatar_url ?? undefined,
+      photoUrl: parsed.data.avatar_url ?? undefined,
+      tagline: parsed.data.tagline,
+    });
 
     // 3. 매거진 설정 → magazine_settings upsert (테이블/컬럼 미존재 시 폴백하여 500 방지)
     const hasEditorMode =

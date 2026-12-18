@@ -165,6 +165,16 @@ export interface StatusBannerState {
   missingLabels?: string[];
 }
 
+export function getMissingBrokerProfileFields(
+  brokerOffice?: string | null,
+  brokerPhone?: string | null,
+): Array<"상호명" | "연락처"> {
+  const missing: Array<"상호명" | "연락처"> = [];
+  if (!String(brokerOffice ?? "").trim()) missing.push("상호명");
+  if (!String(brokerPhone ?? "").trim()) missing.push("연락처");
+  return missing;
+}
+
 /**
  * API 에러 응답(특히 422 STATUTORY_DISCLOSURE_INCOMPLETE)에서 사용자 안내 배너 상태를 생성한다.
  */
@@ -849,6 +859,9 @@ export function mapBuildingRowsToAssignableDeals(
           : typeof b.hasIm === "boolean"
             ? b.hasIm
             : undefined;
+      const isPendingMagazineDeal = Boolean(
+        b.is_pending_magazine_deal ?? b.isPendingMagazineDeal,
+      );
       const yieldNum =
         typeof b.cap_rate === "number"
           ? b.cap_rate
@@ -904,6 +917,7 @@ export function mapBuildingRowsToAssignableDeals(
         ...(landSqm !== undefined ? { landAreaM2: landSqm } : {}),
         ...(areaLabel ? { areaLabel } : {}),
         ...(hasIm !== undefined ? { hasIm } : {}),
+        ...(isPendingMagazineDeal ? { isPendingMagazineDeal: true } : {}),
         yield: effectiveYieldStr,
         photoUrl:
           typeof b.photo_url === "string" && b.photo_url.trim() ? b.photo_url : null,
@@ -971,6 +985,9 @@ export function mapBuildingRowsToAssignableDeals(
             : secondary.yield,
         photoUrl: primary.photoUrl || secondary.photoUrl,
         hasIm: Boolean(primary.hasIm || secondary.hasIm),
+        ...(primary.isPendingMagazineDeal || secondary.isPendingMagazineDeal
+          ? { isPendingMagazineDeal: true }
+          : {}),
         buildingId: primary.buildingId || secondary.id,
       };
       for (const k of keys) indexByKey.set(k, existingIdx);

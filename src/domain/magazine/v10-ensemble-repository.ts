@@ -31,6 +31,17 @@ function isMissingRelationErr(err: { code?: string; message?: string } | null | 
 }
 
 function mapAtomRow(row: Record<string, unknown>): V10IssueAtomRecord {
+  const invariantSummary =
+    row.invariant_summary && typeof row.invariant_summary === "object"
+      ? (row.invariant_summary as Record<string, unknown>)
+      : {};
+  const shaFromCol =
+    typeof row.fact_line_sha256 === "string" ? row.fact_line_sha256.trim() : "";
+  const shaFromSummary =
+    typeof invariantSummary.factLineSha256 === "string"
+      ? invariantSummary.factLineSha256.trim()
+      : "";
+  const factLineSha256 = shaFromCol || shaFromSummary || undefined;
   return {
     id: String(row.id ?? ""),
     cadence: String(row.cadence ?? "weekly") as V10EnsembleCadence,
@@ -47,6 +58,7 @@ function mapAtomRow(row: Record<string, unknown>): V10IssueAtomRecord {
         : {},
     title: String(row.title ?? ""),
     factLine: String(row.fact_line ?? ""),
+    ...(factLineSha256 ? { factLineSha256 } : {}),
     actionVariants: (row.action_variants && typeof row.action_variants === "object"
       ? row.action_variants
       : {
@@ -57,10 +69,7 @@ function mapAtomRow(row: Record<string, unknown>): V10IssueAtomRecord {
       ? row.ending_tags
       : {}) as V10EndingTagMap,
     qualityStatus: String(row.quality_status ?? "draft") as V10QualityStatus,
-    invariantSummary:
-      row.invariant_summary && typeof row.invariant_summary === "object"
-        ? (row.invariant_summary as Record<string, unknown>)
-        : {},
+    invariantSummary,
     sourcePublishedAt:
       typeof row.source_published_at === "string" ? row.source_published_at : null,
   };

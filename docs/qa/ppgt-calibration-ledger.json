@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "ppgt-phase2-ledger/1.0",
+  "generatedAt": "2026-12-18T11:49:17.999Z",
+  "brokerScope": [
+    "gyoseok-18c8ba"
+  ],
+  "overallStatus": "provisional",
+  "effectiveSampleSizeNEff": 0,
+  "observationCount": 0,
+  "personas": [
+    {
+      "personaId": "CRE-PRO-01",
+      "displayName": "50대 한국 상업용 부동산 중개인 (작성자)",
+      "status": "provisional",
+      "populationShare": null,
+      "populationShareMetadata": null,
+      "priorMeanMuS": 4.18,
+      "priorPrecisionTauS": 12,
+      "empiricalMeanMuD": null,
+      "empiricalPrecisionTauD": 0,
+      "calibratedMeanMuCal": 4.18,
+      "effectiveSampleSizeNEff": 0,
+      "observedCount": 0
+    },
+    {
+      "personaId": "CRE-BUY-01",
+      "displayName": "50대 빌딩 매수자 (뉴스레터 독자)",
+      "status": "provisional",
+      "populationShare": null,
+      "populationShareMetadata": null,
+      "priorMeanMuS": 4.22,
+      "priorPrecisionTauS": 12,
+      "empiricalMeanMuD": null,
+      "empiricalPrecisionTauD": 0,
+      "calibratedMeanMuCal": 4.22,
+      "effectiveSampleSizeNEff": 0,
+      "observedCount": 0
+    },
+    {
+      "personaId": "CRE-JRN-01",
+      "displayName": "상업용 부동산 전문기자 (팩트·논리 검증)",
+      "status": "provisional",
+      "populationShare": null,
+      "populationShareMetadata": null,
+      "priorMeanMuS": 4.28,
+      "priorPrecisionTauS": 15,
+      "empiricalMeanMuD": null,
+      "empiricalPrecisionTauD": 0,
+      "calibratedMeanMuCal": 4.28,
+      "effectiveSampleSizeNEff": 0,
+      "observedCount": 0
+    }
+  ],
+  "prioritizedBacklog": [
+    {
+      "backlogId": "BL-STYLE-MEMORY",
+      "title": "브로커 회피 문구·직전 클러스터 중복 억제(v10 LLM=0)",
+      "axis": "C2_artifact_shareability",
+      "affectedPersonaIds": [
+        "CRE-PRO-01",
+        "CRE-BUY-01"
+      ],
+      "pScore": 1.9155,
+      "tier": "P1_near_term",
+      "anyFloorRisk": false
+    },
+    {
+      "backlogId": "BL-PENDING-DEALS",
+      "title": "IM 대기 매물 원클릭 추천 슬롯 연동",
+      "axis": "U1_first10s_clarity",
+      "affectedPersonaIds": [
+        "CRE-PRO-01",
+        "CRE-BUY-01"
+      ],
+      "pScore": 1.659,
+      "tier": "P1_near_term",
+      "anyFloorRisk": false
+    },
+    {
+      "backlogId": "BL-MULTI-REGION",
+      "title": "2순위 선호 권역(예: 종로·중구) 주간·월간 혼합 편성",
+      "axis": "C3_safe_domain_fit",
+      "affectedPersonaIds": [
+        "CRE-PRO-01",
+        "CRE-BUY-01"
+      ],
+      "pScore": 1.593,
+      "tier": "P2_experiment",
+      "anyFloorRisk": false
+    },
+    {
+      "backlogId": "BL-MONTHLY-C1-C8",
+      "title": "월간 대시보드 C1~C8 미분류 충전 및 평당가 기준 명시",
+      "axis": "C1_provenance_honesty",
+      "affectedPersonaIds": [
+        "CRE-JRN-01",
+        "CRE-BUY-01"
+      ],
+      "pScore": 0.996,
+      "tier": "P2_experiment",
+      "anyFloorRisk": false
+    }
+  ]
+}

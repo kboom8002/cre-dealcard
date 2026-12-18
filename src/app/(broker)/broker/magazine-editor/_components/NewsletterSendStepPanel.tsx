@@ -31,7 +31,10 @@ import {
 } from "@/lib/magazine/kakao-greeting";
 import { copyText } from "@/lib/ux/clipboard";
 import type { DistributeOutcomeCardData } from "./distribute-result-helper";
-import type { NewsletterStepKey } from "./magazine-workspace-types";
+import {
+  getMissingBrokerProfileFields,
+  type NewsletterStepKey,
+} from "./magazine-workspace-types";
 import {
   resolveNewsletterSendDecision,
   type NewsletterPublishOriginState,
@@ -401,6 +404,8 @@ export function NewsletterSendStepPanel({
     onKakaoShare();
   };
 
+  const missingProfileFields = getMissingBrokerProfileFields(brokerOffice, brokerPhone);
+
   return (
     <div
       id="newsletter-panel-send"
@@ -409,6 +414,29 @@ export function NewsletterSendStepPanel({
       data-origin-state={resolvedOriginState}
       className="space-y-5 pb-6"
     >
+      {missingProfileFields.length > 0 && (
+        <section
+          data-testid="send-step-incomplete-profile-warning"
+          role="alert"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="space-y-1">
+            <p className="text-base font-extrabold">
+              프로필 미완성 ({missingProfileFields.join("·")} 누락)
+            </p>
+            <p className="text-sm font-medium text-amber-900">
+              상호명과 연락처가 비어 있으면 법정 중개사 표시 및 하단 명함 신뢰도가 떨어질 수 있습니다. 초안 편집은 가능하며, 발송·공개 전 프로필을 먼저 채워 주세요.
+            </p>
+          </div>
+          <a
+            href="/broker/profile"
+            data-testid="send-step-complete-profile-link"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-amber-400 bg-white px-4 py-2 text-sm font-extrabold text-amber-950 hover:bg-amber-100"
+          >
+            프로필 설정으로 이동
+          </a>
+        </section>
+      )}
       {resolvedOriginState === "conflict_or_error" && (
         <section
           data-testid="send-step-conflict-notice"

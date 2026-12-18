@@ -122,7 +122,8 @@ export function buildMonthlyDashboard(input: {
 }
 
 /**
- * 분류된 실기사(C1~C8)와 월간 차트·세무 주제에서 내부 코드 없이 전 분류 점검표 행을 자동 도출한다.
+ * 분류된 실기사(C1~C8)와 월간 차트·중립 verified 원자 풀·세무 주제에서 내부 코드 없이 전 분류 점검표 행을 자동 도출한다.
+ * - `poolAtoms`는 선택된 4개 카드 외 해당 월·권역의 중립 `factLine`만 보조 입력으로 사용하므로 톤 불변식(V-61)을 100% 보존한다.
  */
 export function deriveDashboardRowsFromIssues(input: {
   issues: readonly {
@@ -138,6 +139,11 @@ export function deriveDashboardRowsFromIssues(input: {
     title?: string;
     highlightMetric?: { value?: string; deltaText?: string };
     sourceMode?: string;
+  }[];
+  poolAtoms?: readonly {
+    title?: string;
+    factLine?: string;
+    channel?: string;
   }[];
   taxClinicSummary?: string;
 }): Partial<
@@ -262,5 +268,158 @@ export function deriveDashboardRowsFromIssues(input: {
     };
   }
 
+  // 차트 기반 C2·C3·C5·C7 보조 충전 (이슈 카드가 커버하지 못한 분류 보강, 톤 불변)
+  for (const chart of input.monthlyCharts ?? []) {
+    const cType = String(chart.chartType ?? '');
+    const metricVal = String(chart.highlightMetric?.value ?? '').trim();
+    const deltaText = String(chart.highlightMetric?.deltaText ?? '').trim();
+    if (!metricVal || /준비\s*중/.test(metricVal)) continue;
+
+    if (!rows.C5 && (cType === 'bok_loan_rate_cap_spread' || cType === 'bok_total_new_loan_rate')) {
+      const hasRise = /\+|인상|상승/.test(deltaText);
+      const hasDrop = /-|인하|하락/.test(deltaText);
+      rows.C5 = {
+        status: hasRise ? '부담 커짐' : hasDrop ? '부담 줄어듦' : '지켜볼 것',
+        summaryText: `${chart.title ? `${chart.title}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''} 기준 조달 여건을 점검하십시오.`.slice(0, 90),
+        metricValue: metricVal,
+      };
+    } else if (!rows.C2 && (cType === 'reb_vacancy_cap_spread' || cType === 'vacancy_cap_spread' || cType === 'reb_core3_trend')) {
+      rows.C2 = {
+        status: '지켜볼 것',
+        summaryText: `${chart.title ? `${chart.title}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''}`.slice(0, 90),
+        metricValue: metricVal,
+      };
+    } else if (!rows.C3 && (cType === 'kosis_commercial_vitality' || cType === 'commercial_vitality')) {
+      rows.C3 = {
+        status: '지켜볼 것',
+        summaryText: `${chart.title ? `${chart.title}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''}`.slice(0, 90),
+        metricValue: metricVal,
+      };
+    } else if (!rows.C7 && (cType === 'reference_cost_financing' || cType === 'construction_cost')) {
+      rows.C7 = {
+        status: '지켜볼 것',
+        summaryText: `${chart.title ? `${chart.title}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''}`.slice(0, 90),
+        metricValue: metricVal,
+      };
+    }
+  }
+
+  // 중립 verified 풀 원자 기반 C1~C8 빈 분류 추가 충전 (tone/role 무관 사실문만 사용하여 V-61 보존)
+  for (const atom of input.poolAtoms ?? []) {
+    const titleHead = String(atom.title ?? '').trim();
+    const factLine = String(atom.factLine ?? '').trim();
+    const combined = `${titleHead} ${factLine}`.trim();
+    if (!combined) continue;
+
+    let code = classifyEventCategory(combined);
+    if (
+      code === 'C1' &&
+      (atom.channel === 'economy_finance' ||
+        /국고채|회사채|금통위|기준금리|대출금리/.test(combined))
+    ) {
+      code = 'C5';
+    } else if (
+      code === 'C1' &&
+      /상속|증여|종부세|취득세|양도세|세법/.test(combined)
+    ) {
+      code = 'C8';
+    } else if (
+      code === 'C1' &&
+      /공사비|신축비|리모델링|대수선|건축비/.test(combined)
+    ) {
+      code = 'C7';
+    } else if (
+      code === 'C1' &&
+      /수정가결|조건부\s*가결|정비계획|도시·?건축/.test(combined)
+    ) {
+      code = 'C4';
+    }
+    if (code === 'culture_lifestyle' || rows[code]) continue;
+
+    const cleanRaw = (factLine || titleHead)
+      .replace(/\b[A-Z]{4,}\d{2}\b/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const cleanSummary =
+      cleanRaw.length <= 90
+        ? cleanRaw
+        : (() => {
+            const cut = cleanRaw.slice(0, 90);
+            const sp = cut.lastIndexOf(' ');
+            return sp >= 50 ? cut.slice(0, sp).trim() : cut.trim();
+          })();
+    if (!cleanSummary) continue;
+    rows[code] = {
+      status: '지켜볼 것',
+      summaryText: cleanSummary,
+    };
+  }
+
   return rows;
+}
+
+/**
+ * 월간 대시보드 하단 출처 목록(`sourceRefs`)을 차트·원자에서 중복 없이 추출한다.
+ */
+export function extractDashboardSourceRefs(input: {
+  monthlyCharts?: readonly { authorityLabel?: string }[];
+  poolAtoms?: readonly { sources?: readonly { source?: string; publishedAt?: string | null }[] }[];
+  issues?: readonly { sources?: readonly string[] }[];
+}): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const pushRef = (raw: string | undefined | null) => {
+    const clean = String(raw ?? '').replace(/\s+/g, ' ').trim();
+    if (!clean || clean.length < 2 || seen.has(clean)) return;
+    seen.add(clean);
+    out.push(clean);
+  };
+  for (const c of input.monthlyCharts ?? []) {
+    if (c.authorityLabel) {
+      const head = c.authorityLabel.split('(')[0]?.trim();
+      pushRef(head);
+    }
+  }
+  for (const a of input.poolAtoms ?? []) {
+    for (const s of a.sources ?? []) {
+      pushRef(s?.source);
+    }
+  }
+  for (const u of input.issues ?? []) {
+    for (const s of u.sources ?? []) {
+      pushRef(s);
+    }
+  }
+  return out.slice(0, 6);
+}
+
+/**
+ * 월간 기준 공식 발표·신고 일정(`upcomingSchedule`)을 V-32(confirmed vs expected '(예상)') 규칙에 맞춰 생성한다.
+ * 미확인 세부 일자를 임의 생성하지 않는다.
+ */
+export function buildMonthlyUpcomingSchedule(targetYm: string): MonthlyUpcomingScheduleItem[] {
+  const cleanYm = /^\d{4}-\d{2}$/.test(targetYm) ? targetYm : '기준월';
+  return [
+    {
+      id: `molit-reporting-${cleanYm}`,
+      title: '실거래 계약 후 30일 이내 신고분 순차 반영',
+      dateYmd: `${cleanYm} 마감 후 30일`,
+      certainty: 'confirmed',
+      org: '국토교통부',
+    },
+    {
+      id: `bok-mpc-next`,
+      title: '한국은행 금융통화위원회 기준금리 결정',
+      dateYmd: '차기 정례 일정',
+      certainty: 'expected',
+      org: '한국은행',
+    },
+    {
+      id: `reb-rone-next`,
+      title: '상업용부동산 임대동향(공실·임대지수) 공표',
+      dateYmd: '분기 말 익월',
+      certainty: 'expected',
+      org: '한국부동산원',
+    },
+  ];
 }

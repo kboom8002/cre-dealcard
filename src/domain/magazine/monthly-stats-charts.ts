@@ -124,9 +124,9 @@ export const MONTHLY_CHART_TYPE_META: Readonly<
 > = {
   molit_tx_price_trend: {
     chartType: 'molit_tx_price_trend',
-    shortTitle: '국토부 실거래량 · 평당 매매가 추이',
+    shortTitle: '국토부 실거래량 · 연면적 평당가 추이',
     authority: '국토교통부 실거래가 공개시스템 (상업·업무용)',
-    buyerReason: '매수세 유입 속도(거래건수)와 진입 가격 수준(평당 매매가)을 한눈에 비교합니다.',
+    buyerReason: '매수세 유입 속도(거래건수)와 진입 가격 수준(연면적 평당가)을 한눈에 비교합니다.',
   },
   reb_vacancy_cap_spread: {
     chartType: 'reb_vacancy_cap_spread',
@@ -224,8 +224,8 @@ function buildPlaceholderChartBase(params: {
 function createRegionPlaceholderDataset(regionShortLabel: string): RegionChartDataset {
   return {
     txPriceTrend: buildPlaceholderChartBase({
-      title: `${regionShortLabel} 상업·업무용 빌딩 월간 거래량 및 평균 평당가`,
-      subtitle: '매매 신고 기준 · 거래건수(건) 및 대지 평균 평당가(만원/평)',
+      title: `${regionShortLabel} 상업·업무용 빌딩 월간 거래량 및 연면적 평당가`,
+      subtitle: '매매 신고 기준 · 거래건수(건) 및 연면적 평당가 중앙값(만원/평)',
       authorityLabel: '국토교통부 실거래가 공개시스템 (통계 준비 중)',
       unit: '건',
       secondaryUnit: '만원/평',

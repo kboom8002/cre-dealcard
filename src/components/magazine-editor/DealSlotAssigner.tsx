@@ -22,6 +22,7 @@ export interface AssignableDealItem {
   priceBand?: string;
   areaLabel?: string;
   hasIm?: boolean;
+  isPendingMagazineDeal?: boolean;
   isLandDev?: boolean;
   landPricePerPyeongLabel?: string;
   /** 중개사 전용 관리명 — 브로커 선택 화면 배지 전용(공개 DTO 직렬화 제외) */
@@ -326,6 +327,14 @@ export function DealSlotAssigner({
                             className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950 leading-tight"
                           >
                             {duplicateClueText}
+                          </span>
+                        )}
+                        {deal.isPendingMagazineDeal && (
+                          <span
+                            data-testid={`deal-im-pending-badge-${deal.id}`}
+                            className="rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-sm font-bold text-[#3730A3] leading-tight"
+                          >
+                            IM 대기
                           </span>
                         )}
                         {brokerMgmtName && (

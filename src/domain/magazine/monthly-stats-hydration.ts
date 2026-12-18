@@ -1641,7 +1641,7 @@ export function hydrateMonthlyChartsFromRpcRows(
           : `최근 마감 (${unitAreaPrefix} 평당가 중앙값)`,
         value:
           completedLast.secondaryValue !== undefined && completedLast.displaySecondary
-            ? `${completedLast.displayPrimary} · 평당 ${completedLast.displaySecondary} 원`
+            ? `${completedLast.displayPrimary} · ${unitAreaPrefix} 평당 ${completedLast.displaySecondary} 원`
             : `${completedLast.displayPrimary} · 표본 부족(3건 미만)`,
         deltaText:
           input.txCompletenessStatus === 'partial' || input.txCompletenessStatus === 'missing'

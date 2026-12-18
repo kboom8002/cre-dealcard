@@ -12,6 +12,7 @@
  */
 import { createServiceClient } from "@/lib/supabase/service";
 import type { HeroCardData } from "@/domain/building/mobile-im/types";
+import type { BrokerDealBridgeInput } from "./v10-realtime-assembler";
 import { resolveDealCoverPhoto } from "./deal-adapter";
 
 export * from "./deal-adapter";
@@ -135,5 +136,104 @@ export async function extractAndAppendDealSnippet(opts: {
     }
   } catch (err) {
     log.error("[im-to-magazine-bridge] Failed to call RPC:", err);
+  }
+}
+
+function toPositiveFiniteNumber(v: unknown): number | undefined {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(/,/g, "").trim()) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
+/**
+ * `broker_profiles.pending_magazine_deals` JSONB 배열을
+ * `assembleBrokerEditionFromEnsemble` 및 `finalizeNewsletterDealCommentSSOT` 입력용 `BrokerDealBridgeInput[]`로 정규화한다.
+ * - 원천 스니펫에 없는 주차/지하/신용등급 사실은 절대 생성하지 않는다.
+ */
+export function mapPendingDealsToBridgeInputs(
+  pendingDeals: unknown,
+  maxDeals = 2,
+): BrokerDealBridgeInput[] {
+  if (!Array.isArray(pendingDeals) || pendingDeals.length === 0 || maxDeals <= 0) {
+    return [];
+  }
+  const out: BrokerDealBridgeInput[] = [];
+  const seen = new Set<string>();
+  for (let i = pendingDeals.length - 1; i >= 0; i -= 1) {
+    const raw = pendingDeals[i];
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    const rec = raw as Record<string, unknown>;
+    const id = String(rec.buildingId ?? rec.building_id ?? rec.id ?? "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+
+    const region = String(
+      rec.region ?? rec.area_signal ?? rec.areaSignal ?? rec.address ?? "",
+    ).trim();
+    const address = String(rec.address ?? rec.region ?? rec.area_signal ?? "").trim();
+    const assetType = String(rec.assetType ?? rec.asset_type ?? "").trim();
+    const priceBand = String(rec.priceBand ?? rec.price_band ?? rec.price ?? "").trim();
+    const blindName = String(
+      rec.blindName ?? rec.title ?? rec.building_name ?? ([region, assetType].filter(Boolean).join(" · ") || "추천 매물"),
+    ).trim();
+    const investmentPoint = String(rec.investmentPoint ?? rec.investment_point ?? rec.comment ?? "").trim();
+    const gfaPyung = toPositiveFiniteNumber(
+      rec.gfaPyung ?? rec.gross_floor_area_pyeong ?? rec.gfa_pyung,
+    );
+    const posture = String(rec.posture ?? rec.investment_posture ?? "").toLowerCase();
+    const isDevSite =
+      typeof rec.isDevSite === "boolean"
+        ? rec.isDevSite
+        : posture === "land_dev" || posture === "development" || /(?:신축부지|개발부지|토지)/.test(`${blindName} ${assetType}`);
+    const hasSelfParking =
+      typeof rec.hasSelfParking === "boolean"
+        ? rec.hasSelfParking
+        : /자주식/.test(`${blindName} ${investmentPoint}`)
+          ? true
+          : undefined;
+    const rawSummaryParts = [blindName, priceBand, investmentPoint].filter(Boolean);
+    const comment = rawSummaryParts.join(" · ");
+    const sourceContext = [region, address, assetType, priceBand, blindName, investmentPoint]
+      .filter(Boolean)
+      .join(" | ");
+
+    out.push({
+      id,
+      title: blindName,
+      region: region || undefined,
+      address: address || undefined,
+      ...(gfaPyung !== undefined ? { gfaPyung } : {}),
+      ...(isDevSite ? { isDevSite: true } : {}),
+      ...(hasSelfParking !== undefined ? { hasSelfParking } : {}),
+      ...(comment ? { comment } : {}),
+      ...(sourceContext ? { sourceContext } : {}),
+    });
+    if (out.length >= maxDeals) break;
+  }
+  return out;
+}
+
+/**
+ * DB `broker_profiles.pending_magazine_deals` 를 조회해 브릿지 입력으로 변환한다.
+ * `audienceRole === 'owner'` 인 경우 건물주 무매물 불변식을 보장하기 위해 항상 빈 배열을 반환한다.
+ */
+export async function loadPendingBridgeDealsForBroker(
+  supabase: { from: (table: string) => unknown },
+  opts: { userId?: string | null; audienceRole: "buyer" | "owner" | "all"; maxDeals?: number },
+): Promise<BrokerDealBridgeInput[]> {
+  if (opts.audienceRole === "owner" || !opts.userId) return [];
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const res = await (supabase as any)
+      .from("broker_profiles")
+      .select("pending_magazine_deals")
+      .eq("user_id", opts.userId)
+      .maybeSingle();
+    if (res?.error) return [];
+    return mapPendingDealsToBridgeInputs(
+      res?.data?.pending_magazine_deals,
+      opts.maxDeals ?? 2,
+    );
+  } catch {
+    return [];
   }
 }

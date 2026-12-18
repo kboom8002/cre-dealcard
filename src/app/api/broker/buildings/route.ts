@@ -1038,6 +1038,7 @@ export async function GET(request: NextRequest) {
       photo_url: photoUrl,
       has_im: true,
       has_dealcard: true,
+      is_pending_magazine_deal: true,
       status: "published",
       updated_at: typeof pd.updated_at === "string" ? pd.updated_at : null,
     });

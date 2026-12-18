@@ -28,6 +28,7 @@ import { verifyLinkedImAreaForPublish } from "@/lib/deal-card/area-band-reconcil
 import type { Card4Data } from "@/lib/deal-card/card4-schema";
 import { getWorkspaceItemByAnyId, type WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
 import { getQuickImRecord } from "@/lib/im-lite/quick-generate-store";
+import { mergeLiveBrokerIntoEditionContent } from "@/lib/magazine/sync-draft-broker-profile";
 
 const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
 
@@ -632,8 +633,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       typeof edition.published_at === "string" && edition.published_at
         ? edition.published_at
         : nowIso;
+    const contentWithStatutoryBroker =
+      mergeLiveBrokerIntoEditionContent("draft", normalized.content as Record<string, unknown>, {
+        name: broker.displayName ?? ctx.displayName,
+        company: statutoryGate.statutory.company || broker.company,
+        phone: statutoryGate.statutory.phone || phone,
+        officeAddress: statutoryGate.statutory.officeAddress,
+        officeRegNumber: statutoryGate.statutory.officeRegNumber,
+        representativeName: statutoryGate.statutory.representativeName,
+        photoUrl: broker.photoUrl,
+        tagline: broker.tagline,
+      }) ?? (normalized.content as Record<string, unknown>);
+
     const content: Record<string, unknown> = {
-      ...normalized.content,
+      ...contentWithStatutoryBroker,
       id: edition.id,
       ...(edition.edition_type ? { edition_type: edition.edition_type } : {}),
       ...(edition.edition_label ? { edition_label: edition.edition_label } : {}),

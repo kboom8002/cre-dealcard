@@ -22,6 +22,10 @@ import {
 import { createModuleLogger } from "@/lib/logger";
 import { toApiError } from "@/lib/api-error";
 import { evaluateNewEditionApprovalContract } from "@/domain/magazine/r22-contracts";
+import { loadPendingBridgeDealsForBroker } from "@/domain/magazine/im-to-magazine-bridge";
+import { finalizeNewsletterDealCommentSSOT } from "@/domain/magazine/deal-bridge-composer";
+import { loadBrokerStyleProfile } from "@/domain/magazine/broker-style-memory";
+import { loadBrokerRecentEventClusterIds } from "@/domain/magazine/newsroom-engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,6 +63,7 @@ export const assembleEditionRequestSchema = z.object({
     )
     .max(5)
     .optional(),
+  autoAttachPendingDeals: z.boolean().optional().default(false),
   customSlotEdit: z
     .object({
       slotId: z.string().trim().max(64),
@@ -154,11 +159,58 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const atomPool = await loadVerifiedIssueAtoms(supabase, {
-      cadence,
-      periodKey: ensemble.periodKey,
-      limit: 30,
-    });
+    const secondaryRegionKey =
+      preferredRegions.length >= 2 && cadence !== "daily"
+        ? normalizeV10EnsembleRegionKey(preferredRegions.slice(1))
+        : null;
+    const shouldLoadSecondary =
+      Boolean(
+        secondaryRegionKey &&
+          secondaryRegionKey !== regionKey &&
+          secondaryRegionKey !== "west_gyeonggi",
+      );
+
+    const [atomPool, secondaryEnsemble, pendingDeals, styleProfile, recentEventClusterIds] = await Promise.all([
+      loadVerifiedIssueAtoms(supabase, {
+        cadence,
+        periodKey: ensemble.periodKey,
+        limit: 60,
+        strictPeriod: true,
+      }),
+      shouldLoadSecondary && secondaryRegionKey
+        ? loadVerifiedMasterEnsemble(supabase, {
+            cadence,
+            regionKey: secondaryRegionKey,
+            audienceRole: input.audienceRole,
+            toneStance: input.toneStance,
+            preferredPeriodKey: ensemble.periodKey,
+            strictPeriod: true,
+            strictRegion: true,
+          }).catch(() => null)
+        : Promise.resolve(null),
+      input.audienceRole !== "owner" && (!input.deals || input.deals.length === 0)
+        ? loadPendingBridgeDealsForBroker(supabase, {
+            userId: auth.user?.id ?? null,
+            audienceRole: input.audienceRole,
+            maxDeals: 2,
+          })
+        : Promise.resolve([]),
+      auth.user?.id
+        ? loadBrokerStyleProfile(supabase, auth.user.id).catch(() => null)
+        : Promise.resolve(null),
+      auth.user?.id
+        ? loadBrokerRecentEventClusterIds(supabase, [auth.user.id], 3).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const effectiveDeals =
+      input.audienceRole === "owner"
+        ? []
+        : input.deals && input.deals.length > 0
+          ? input.deals
+          : input.autoAttachPendingDeals
+            ? pendingDeals
+            : [];
 
     let assembled = assembleBrokerEditionFromEnsemble({
       ensemble,
@@ -166,9 +218,33 @@ export async function POST(req: NextRequest) {
       preferredRegions,
       preferredChannels,
       voicePreset: input.voicePreset,
-      deals: input.deals,
+      deals: effectiveDeals,
       isXlarge: input.isXlarge,
+      secondaryGroundingContext: secondaryEnsemble?.groundingContext,
+      secondaryUnitIssuesSnapshot: secondaryEnsemble?.unitIssuesSnapshot,
+      styleProfile,
+      recentEventClusterIds,
     });
+
+    const suggestedDeals =
+      input.audienceRole === "owner"
+        ? []
+        : pendingDeals.map((d) => ({
+            ...d,
+            suggestedComment: finalizeNewsletterDealCommentSSOT(
+              String(d.comment ?? "").trim() || `${d.region ?? d.address ?? "서울 주요권역"} ${d.title ?? "빌딩"}입니다.`,
+              {
+                region: d.region ?? d.address ?? undefined,
+                gfaPyung: d.gfaPyung ?? undefined,
+                isCaGatedPrimeAsset: d.isCaGatedPrimeAsset,
+                isDevSite: d.isDevSite,
+                hasSelfParking: d.hasSelfParking,
+                hasCreditEvidence: d.hasCreditEvidence,
+                audienceRole: input.audienceRole,
+                sourceContext: d.sourceContext ?? undefined,
+              },
+            ),
+          }));
 
     let customSlotApplied = false;
     if (input.customSlotEdit) {
@@ -223,6 +299,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       assembled: true,
       edition: assembled,
+      suggestedDeals,
       customSlotApplied,
       reviewResult,
     });

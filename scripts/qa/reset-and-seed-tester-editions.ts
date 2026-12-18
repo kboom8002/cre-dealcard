@@ -16,7 +16,10 @@ import {
   loadVerifiedMasterEnsemble,
 } from "@/domain/magazine/v10-ensemble-repository";
 import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
-import type { V10EnsembleRegionKey } from "@/domain/magazine/v10-ensemble-types";
+import {
+  normalizeV10EnsembleRegionKey,
+  type V10EnsembleRegionKey,
+} from "@/domain/magazine/v10-ensemble-types";
 
 interface TesterAccountSpec {
   label: string;
@@ -147,9 +150,9 @@ async function main() {
   }
 
   const atomPoolByCadence = {
-    daily: await loadVerifiedIssueAtoms(supabase, { cadence: "daily", periodKey: "2026-12-18", limit: 36, strictPeriod: true }),
-    weekly: await loadVerifiedIssueAtoms(supabase, { cadence: "weekly", periodKey: "W51-2026", limit: 36, strictPeriod: true }),
-    monthly: await loadVerifiedIssueAtoms(supabase, { cadence: "monthly", periodKey: "2026-11", limit: 36, strictPeriod: true }),
+    daily: await loadVerifiedIssueAtoms(supabase, { cadence: "daily", periodKey: "2026-12-18", limit: 60, strictPeriod: true }),
+    weekly: await loadVerifiedIssueAtoms(supabase, { cadence: "weekly", periodKey: "W51-2026", limit: 60, strictPeriod: true }),
+    monthly: await loadVerifiedIssueAtoms(supabase, { cadence: "monthly", periodKey: "2026-11", limit: 60, strictPeriod: true }),
   };
 
   const preferredChannels = [
@@ -175,12 +178,33 @@ async function main() {
         throw new Error(`Missing verified ensemble for ${acc.slug} ${ed.cadence}/${ed.ensemblePeriodKey}/${acc.regionKey}`);
       }
 
+      const secondaryRegionKey =
+        acc.preferredRegions.length >= 2 && ed.cadence !== "daily"
+          ? normalizeV10EnsembleRegionKey(acc.preferredRegions.slice(1))
+          : null;
+      const secondaryEnsemble =
+        secondaryRegionKey &&
+        secondaryRegionKey !== acc.regionKey &&
+        secondaryRegionKey !== "west_gyeonggi"
+          ? await loadVerifiedMasterEnsemble(supabase, {
+              cadence: ed.cadence,
+              regionKey: secondaryRegionKey,
+              audienceRole: "buyer",
+              toneStance: "positive",
+              preferredPeriodKey: ed.ensemblePeriodKey,
+              strictPeriod: true,
+              strictRegion: true,
+            }).catch(() => null)
+          : null;
+
       const assembled = assembleBrokerEditionFromEnsemble({
         ensemble,
         atomPool: atomPoolByCadence[ed.cadence],
         preferredRegions: acc.preferredRegions,
         preferredChannels: [...preferredChannels],
         voicePreset: "calm_advisor",
+        secondaryGroundingContext: secondaryEnsemble?.groundingContext,
+        secondaryUnitIssuesSnapshot: secondaryEnsemble?.unitIssuesSnapshot,
       });
       if (assembled.meta.s0Violations > 0) {
         throw new Error(

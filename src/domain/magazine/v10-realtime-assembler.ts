@@ -21,6 +21,7 @@ import {
   type V9EditionSnapshot,
 } from "@/lib/qa/v9-symmetric-invariants";
 import { mapPreferredRegionsToStandardCodes } from "@/domain/external/collector-regions";
+import type { BrokerStyleProfile } from "./broker-style-memory";
 import type { MonthlyRegionalChart } from "./types";
 import { fitAdviceToRemainingBudget } from "./r22-contracts";
 import type { SpecificNewsChannelId } from "./news-channels";
@@ -104,10 +105,103 @@ function detectEndingIdFromText(actionLine: string): string {
   return matched?.id ?? "UNRECOGNIZED";
 }
 
+function containsAvoidPhrase(text: string, avoidPhrases?: readonly string[]): boolean {
+  if (!avoidPhrases || avoidPhrases.length === 0) return false;
+  const normalized = text.replace(/\s+/g, " ").trim().toLowerCase();
+  return avoidPhrases.some((raw) => {
+    const clean = String(raw ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+    return clean.length >= 2 && normalized.includes(clean);
+  });
+}
+
+function buildChannelSafeActionFallbacks(
+  role: "buyer" | "owner",
+  channel: SpecificNewsChannelId | undefined,
+  stance: "positive" | "neutral" | "negative",
+  slotIndex: number,
+): string[] {
+  const isOwner = role === "owner";
+  const bankByChannel: Record<string, readonly string[]> = {
+    real_estate: isOwner
+      ? [
+          "보유 건물의 층별 임대 조건과 공실 현황을 비교해 보시길 권합니다.",
+          "인근 거래 사례와 호가 흐름을 맞춰 두실 때입니다.",
+          "만기 도래 임차인의 재계약 조건을 미리 가늠해 두셔야 합니다.",
+        ]
+      : [
+          "매물의 실제 임대 현황과 주변 공실 격차를 견줘 보시길 권합니다.",
+          "같은 권역 유사 면적 사례의 단가 범위를 먼저 비교해 보실 때입니다.",
+          "임대수익과 공실 위험 조건을 차분히 대조해 두셔야 합니다.",
+        ],
+    economy_finance: isOwner
+      ? [
+          "기존 담보 대출의 만기 및 금리 조건을 먼저 살피는 편이 안전합니다.",
+          "이자 비용 변화에 따른 보유 현금흐름을 계산해 보실 때입니다.",
+          "변동·고정 금리 조건을 금융기관별로 비교해 두셔야 합니다.",
+        ]
+      : [
+          "인수 대출 금리와 조달 가능 규모를 금융기관별로 견줘 보시길 권합니다.",
+          "금리 변동 폭에 따른 순수익 여유분을 먼저 계산해 보실 때입니다.",
+          "고정·변동 조건의 상환 부담 차이를 미리 대조해 두셔야 합니다.",
+        ],
+    tax_wealth: isOwner
+      ? [
+          "보유 자산의 부속토지 과세 구분과 절세 일정을 세무사와 상의해 보십시오.",
+          "증여·상속 및 양도 시점별 세 부담 차이를 먼저 정리해 두실 때입니다.",
+          "재산세·종부세 과세 대상 여부를 가늠해 두셔야 합니다.",
+        ]
+      : [
+          "취득 후 보유 단계의 토지 합산 과세 여부를 세무사와 상의해 보십시오.",
+          "법인·개인 명의별 취득 및 보유 세 부담 차이를 비교해 보실 때입니다.",
+          "예상 세목과 자금 계획 반영 여부를 미리 정리해 두셔야 합니다.",
+        ],
+    commercial_trend: isOwner
+      ? [
+          "상권 유동 수요 변화에 맞춰 업종 구성과 임대 조건을 다듬어 보십시오.",
+          "주변 상권 집객 흐름에 맞는 임차 유치 방안을 정리해 두실 때입니다.",
+          "배후 수요 강점에 따른 적정 임대료 수준을 가늠해 두셔야 합니다.",
+        ]
+      : [
+          "임차 업종별 매출 회복력과 배후 유동 수요를 현장에서 견줘 보십시오.",
+          "유동인구 동선에 따른 1층과 상층부 임대 수요를 비교해 보실 때입니다.",
+          "상권 경쟁력 지속 여부를 현장 실사로 확인해 두셔야 합니다.",
+        ],
+    urban_plan: isOwner
+      ? [
+          "고시 조건과 용적률 변경 일정이 보유 자산에 미치는 영향을 살펴보십시오.",
+          "정비·개발 사업의 인허가 단계와 착공 여건을 구분해 보실 때입니다.",
+          "인근 개발 완료 시점과 임차 수요 변화를 함께 가늠해 두셔야 합니다.",
+        ]
+      : [
+          "계획 변경 조건부 가결 사항의 실제 인허가 일정을 먼저 살펴보십시오.",
+          "정비 구역 지정과 실착공 시점의 시차를 자금 일정에 맞춰 보실 때입니다.",
+          "기반시설 부담 조건과 허용 용적률을 공고문으로 확인해 두셔야 합니다.",
+        ],
+  };
+  const fallbackDefault = isOwner
+    ? [
+        "보유 건물의 임대 조건과 운영 수지를 함께 비교해 보시길 권합니다.",
+        "자산 가치 유지를 위한 수선·재계약 일정을 정리해 두실 때입니다.",
+      ]
+    : [
+        "대상 물건의 입지와 수익 조건을 보수적으로 비교해 보시길 권합니다.",
+        "인수 조건과 임대 안정성을 현장에서 먼저 대조해 두셔야 합니다.",
+      ];
+  const baseList = bankByChannel[channel ?? "real_estate"] ?? fallbackDefault;
+  const shifted = baseList.map((_, i) => baseList[(slotIndex + i) % baseList.length]);
+  if (stance === "negative") {
+    return shifted.map((s) =>
+      s.replace(/비교해 보시길 권합니다\.$/, "보수적으로 살피는 편이 안전합니다."),
+    );
+  }
+  return shifted;
+}
+
 /**
  * `factLine`을 바이트 단위로 동결한 상태에서 `actionLine`의 종결 어조만 브로커 말투(`voicePreset`)에 맞춰 결정론 변환한다.
  * - 단어 경계 전체 술부만 교체하여 어절 접합('검토차분히') 및 재적용 훼손을 차단한다.
  * - 호 안에서 종결어미(E1~E8)가 4연속/중복되지 않도록 `usedEndingIds`를 추적한다.
+ * - `avoidPhrases`가 주어지면 회피 문구가 포함된 어미를 건너뛴다.
  */
 export function applyVoicePresetDeterministically(
   rawActionLine: string,
@@ -115,12 +209,15 @@ export function applyVoicePresetDeterministically(
   slotIndex: number,
   usedEndingIds: Set<string>,
   stance?: "positive" | "neutral" | "negative",
+  avoidPhrases?: readonly string[],
 ): string {
   const clean = stripRedundantTimeAdverbs(String(rawActionLine ?? "").replace(/\s+/g, " ").trim());
   if (!clean) return "";
 
+  const hasAvoidInClean = containsAvoidPhrase(clean, avoidPhrases);
   const currentEndingId = detectEndingIdFromText(clean);
   if (
+    !hasAvoidInClean &&
     stance === "positive" &&
     voicePreset === "calm_advisor" &&
     currentEndingId !== "UNRECOGNIZED" &&
@@ -131,12 +228,17 @@ export function applyVoicePresetDeterministically(
     return /[다요죠][.!?]$/.test(clean) ? clean : `${clean.replace(/[.!?]+$/, "")}.`;
   }
 
-  const bank =
+  const rawBank =
     stance === "positive" && voicePreset === "calm_advisor"
       ? POSITIVE_CALM_ADVISOR_BANK
       : stance === "negative" && voicePreset === "calm_advisor"
         ? NEGATIVE_CALM_ADVISOR_BANK
         : (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor);
+  const filteredBank =
+    avoidPhrases && avoidPhrases.length > 0
+      ? rawBank.filter((b) => !containsAvoidPhrase(b.phrase, avoidPhrases))
+      : rawBank;
+  const bank = filteredBank.length > 0 ? filteredBank : rawBank;
   let picked = bank[slotIndex % bank.length];
   if (usedEndingIds.has(picked.endingId)) {
     const unused = bank.find((b) => !usedEndingIds.has(b.endingId));
@@ -181,6 +283,14 @@ export interface AssembleEditionInput {
   deals?: readonly BrokerDealBridgeInput[];
   isXlarge?: boolean;
   maxIssues?: number;
+  /** 2순위 선호 권역(weekly/monthly 혼합 편성 시)의 검증 완료 마스터 앙상블 근거 원문 */
+  secondaryGroundingContext?: string;
+  /** 2순위 선호 권역의 검증 완료 마스터 앙상블 스냅샷 카드(폴백 경로 혼합 편성용) */
+  secondaryUnitIssuesSnapshot?: readonly AxiosUnitIssue[];
+  /** BYOD 브로커 개인 문체 메모리 (avoidPhrases / recentHeadlines 반영, LLM=0) */
+  styleProfile?: BrokerStyleProfile | null;
+  /** 직전 발행 호에서 이미 다룬 사건 클러스터 ID (비앵커 슬롯 중복 억제) */
+  recentEventClusterIds?: readonly string[];
 }
 
 export function serializeMonthlyChartsForGrounding(
@@ -240,18 +350,55 @@ function splitIssueFactAction(brief: string): { factLine: string; actionLine: st
   };
 }
 
+function expandRegionCodeAliases(stdCode: string): readonly string[] {
+  switch (stdCode) {
+    case "mapo_yongsan":
+    case "mapo":
+      return ["mapo_yongsan", "mapo"];
+    case "songpa_gangdong":
+    case "songpa":
+      return ["songpa_gangdong", "songpa", "gangdong"];
+    case "bundang_pangyo":
+    case "bundang":
+      return ["bundang_pangyo", "bundang", "pangyo"];
+    default:
+      return [stdCode];
+  }
+}
+
+function atomMatchesStdRegion(atom: V10IssueAtomRecord, stdCode: string): boolean {
+  if (!stdCode) return false;
+  const aliases = expandRegionCodeAliases(stdCode);
+  return atom.regions.some((r) => aliases.includes(String(r).toLowerCase()));
+}
+
+function hasVerifiedSecondaryAtomGrounding(
+  atom: V10IssueAtomRecord,
+  secondaryGroundingContext?: string,
+): boolean {
+  if (secondaryGroundingContext && secondaryGroundingContext.trim().length > 0) {
+    return true;
+  }
+  const hasSha = Boolean(atom.factLineSha256 && atom.factLineSha256.trim().length > 0);
+  const claims = (atom.claimIr as { claims?: unknown } | undefined)?.claims;
+  return hasSha && Array.isArray(claims) && claims.length > 0;
+}
+
 function scoreAtomForBroker(
   atom: V10IssueAtomRecord,
   targetStdRegions: readonly string[],
   preferredChannels: readonly SpecificNewsChannelId[],
   isFirstAnchor: boolean,
+  recentClusterSet?: ReadonlySet<string>,
 ): number {
   let score = isFirstAnchor ? 10_000 : 0;
-  if (
-    targetStdRegions.length > 0 &&
-    atom.regions.some((r) => targetStdRegions.includes(r))
-  ) {
-    score += 300;
+  if (targetStdRegions.length > 0) {
+    const primaryStd = targetStdRegions[0];
+    if (atomMatchesStdRegion(atom, primaryStd)) {
+      score += 360;
+    } else if (atom.regions.some((r) => targetStdRegions.some((t) => atomMatchesStdRegion({ ...atom, regions: [r] }, t)))) {
+      score += 300;
+    }
   }
   const chIdx = preferredChannels.indexOf(atom.channel);
   if (chIdx >= 0) {
@@ -259,6 +406,9 @@ function scoreAtomForBroker(
   }
   if (atom.licenseKind === "public_stat_open" || atom.licenseKind === "gov_notice_fact") {
     score += 40;
+  }
+  if (!isFirstAnchor && recentClusterSet?.has(atom.eventClusterId)) {
+    score -= 180;
   }
   return score;
 }
@@ -315,6 +465,11 @@ export function assembleBrokerEditionFromEnsemble(
     anchorAtomIds.add(ensemble.defaultAtomIds[0]);
   }
 
+  const avoidPhrases = input.styleProfile?.avoidPhrases ?? [];
+  const recentClusterSet = new Set(
+    (input.recentEventClusterIds ?? []).map((id) => String(id).trim()).filter(Boolean),
+  );
+
   const rankedAtoms = [...input.atomPool]
     .filter(
       (a) =>
@@ -327,12 +482,14 @@ export function assembleBrokerEditionFromEnsemble(
         stdRegions,
         preferredChannels,
         anchorAtomIds.has(a.id),
+        recentClusterSet,
       );
       const sb = scoreAtomForBroker(
         b,
         stdRegions,
         preferredChannels,
         anchorAtomIds.has(b.id),
+        recentClusterSet,
       );
       return sb - sa;
     });
@@ -352,25 +509,50 @@ export function assembleBrokerEditionFromEnsemble(
       idx,
       usedEndingIds,
       ensemble.toneStance,
+      avoidPhrases,
     );
     const compactedAction = input.isXlarge
       ? compactActionForXlarge(atom.factLine, rawStyledAction)
       : rawStyledAction;
-    const bankFallback = (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor).map(
-      (b) => `해당 조건을 ${b.phrase}`,
+    const channelFallbacks = buildChannelSafeActionFallbacks(
+      ensemble.audienceRole,
+      atom.channel,
+      ensemble.toneStance,
+      idx,
+    ).map((line) =>
+      applyVoicePresetDeterministically(
+        line,
+        voicePreset,
+        idx,
+        new Set(usedEndingIds),
+        ensemble.toneStance,
+        avoidPhrases,
+      ),
     );
+    const bankFallback = (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor)
+      .filter((b) => !containsAvoidPhrase(b.phrase, avoidPhrases))
+      .map((b) => `해당 조건을 ${b.phrase}`);
+    const candidatePool = [compactedAction, ...channelFallbacks, baseAction, ...bankFallback];
+    const cleanCandidates = candidatePool.filter(
+      (c) => Boolean(c) && !containsAvoidPhrase(c, avoidPhrases),
+    );
+    const orderedCandidates = cleanCandidates.length > 0 ? cleanCandidates : candidatePool;
+    const preferredAdvice = orderedCandidates[0] ?? compactedAction;
     const budgeted = fitAdviceToRemainingBudget({
       factLine: atom.factLine,
-      preferredAdvice: compactedAction,
-      fallbackAdvices: [baseAction, ...bankFallback],
+      preferredAdvice,
+      fallbackAdvices: orderedCandidates.slice(1),
       maxTotalChars: 96,
     });
+    const finalBrief = budgeted.brief.startsWith(atom.factLine)
+      ? budgeted.brief
+      : `${atom.factLine} ${budgeted.actionLine}`.trim();
     return {
       id: atom.id || `v10-atom-${idx}`,
       channel: atom.channel,
       memoTone: CHANNEL_FIXED_TONE[atom.channel] ?? atom.memoTone,
       title: atom.title,
-      brief: budgeted.brief,
+      brief: finalBrief,
       sources: atom.sources.map((s) => s.source).filter(Boolean),
       url: atom.sources[0]?.url ?? undefined,
       publishedAtYmd: atom.sourcePublishedAt
@@ -385,6 +567,7 @@ export function assembleBrokerEditionFromEnsemble(
   };
 
   let unitIssues: AxiosUnitIssue[] = [];
+  let blendedSecondaryAtoms: V10IssueAtomRecord[] = [];
   if (rankedAtoms.length > 0) {
     const usedChannels = new Set<SpecificNewsChannelId>();
     const usedClusterIds = new Set<string>();
@@ -398,6 +581,69 @@ export function assembleBrokerEditionFromEnsemble(
       usedChannels.add(atom.channel);
       usedClusterIds.add(atom.eventClusterId);
       selectedAtoms.push(atom);
+    }
+
+    // 다중 권역 혼합 편성(weekly/monthly, preferredRegions >= 2):
+    // 1번(표지 앵커) 슬롯은 1순위 권역에 고정하고, 비앵커 마지막 슬롯 1건만 2순위 권역 verified 원자로 배정한다.
+    if (
+      ensemble.cadence !== "daily" &&
+      stdRegions.length >= 2 &&
+      selectedAtoms.length >= 2
+    ) {
+      const primaryStd = stdRegions[0];
+      const secondaryStd = stdRegions[1];
+      const alreadyHasSecondary = selectedAtoms.some(
+        (a, idx) =>
+          idx > 0 &&
+          atomMatchesStdRegion(a, secondaryStd) &&
+          !atomMatchesStdRegion(a, primaryStd),
+      );
+      if (!alreadyHasSecondary) {
+        const selectedIds = new Set(selectedAtoms.map((a) => a.id));
+        const secondaryCandidates = rankedAtoms.filter(
+          (a) =>
+            !selectedIds.has(a.id) &&
+            !anchorAtomIds.has(a.id) &&
+            atomMatchesStdRegion(a, secondaryStd) &&
+            !atomMatchesStdRegion(a, primaryStd) &&
+            !usedClusterIds.has(a.eventClusterId) &&
+            hasVerifiedSecondaryAtomGrounding(a, input.secondaryGroundingContext),
+        );
+        if (secondaryCandidates.length > 0) {
+          // 기존 슬롯 중 마지막 비앵커 슬롯(또는 채널이 겹치지 않는 비앵커 슬롯)과 교체
+          const swapTarget = secondaryCandidates.find((cand) => {
+            if (!usedChannels.has(cand.channel)) return true;
+            return selectedAtoms.some(
+              (cur, idx) => idx > 0 && !anchorAtomIds.has(cur.id) && cur.channel === cand.channel,
+            );
+          });
+          if (swapTarget) {
+            let replaceIdx = selectedAtoms.findIndex(
+              (cur, idx) => idx > 0 && !anchorAtomIds.has(cur.id) && cur.channel === swapTarget.channel,
+            );
+            if (replaceIdx < 0) {
+              for (let i = selectedAtoms.length - 1; i >= 1; i -= 1) {
+                if (!anchorAtomIds.has(selectedAtoms[i].id)) {
+                  replaceIdx = i;
+                  break;
+                }
+              }
+            }
+            if (replaceIdx >= 1) {
+              selectedAtoms[replaceIdx] = swapTarget;
+              blendedSecondaryAtoms = [swapTarget];
+            }
+          }
+        }
+      } else {
+        blendedSecondaryAtoms = selectedAtoms.filter(
+          (a, idx) =>
+            idx > 0 &&
+            atomMatchesStdRegion(a, secondaryStd) &&
+            !atomMatchesStdRegion(a, primaryStd) &&
+            hasVerifiedSecondaryAtomGrounding(a, input.secondaryGroundingContext),
+        );
+      }
     }
 
     unitIssues = selectedAtoms.map((atom, idx) =>
@@ -459,7 +705,28 @@ export function assembleBrokerEditionFromEnsemble(
       ? serializeMonthlyChartsForGrounding(ensemble.monthlyCharts)
       : "";
 
-  const runS0Check = (issuesToCheck: readonly AxiosUnitIssue[]) => {
+  const secondaryVerifiedGrounding = [
+    input.secondaryGroundingContext ?? "",
+    ...blendedSecondaryAtoms
+      .filter(
+        (a) =>
+          Boolean(a.factLineSha256 && a.factLineSha256.trim().length > 0) &&
+          Array.isArray((a.claimIr as { claims?: unknown } | undefined)?.claims) &&
+          ((a.claimIr as { claims?: unknown[] }).claims?.length ?? 0) > 0,
+      )
+      .map(
+        (a) =>
+          `[2순위권역검증:${a.id}] ${a.title}\n사실: ${a.factLine}\n지역:${a.regions.join(",")}`,
+      ),
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const runS0Check = (
+    issuesToCheck: readonly AxiosUnitIssue[],
+    includeSecondaryGrounding = true,
+    headlineCandidate: string = ensemble.headline,
+  ) => {
     // 절대 생성된 이슈 본문을 groundingContext에 추가(자기참조 INV-01 무력화)하지 않는다.
     const snap: V9EditionSnapshot = {
       cadence: ensemble.cadence === "special" ? "daily" : ensemble.cadence,
@@ -467,24 +734,45 @@ export function assembleBrokerEditionFromEnsemble(
       toneStance: ensemble.toneStance,
       isXlarge: Boolean(input.isXlarge),
       preferredRegions: input.preferredRegions,
-      headline: ensemble.headline,
+      headline: headlineCandidate,
       briefingBody,
       unitIssues: [...issuesToCheck],
-      groundingContext: [ensemble.groundingContext, chartGrounding]
+      groundingContext: [
+        ensemble.groundingContext,
+        chartGrounding,
+        includeSecondaryGrounding ? secondaryVerifiedGrounding : "",
+      ]
         .filter(Boolean)
         .join("\n"),
     };
     return summarizeInvariantSeverity(checkV9SymmetricInvariants(snap)).s0;
   };
 
-  let s0Count = runS0Check(unitIssues);
+  let effectiveHeadline = ensemble.headline;
+  const recentHeadlinesSet = new Set(
+    (input.styleProfile?.recentHeadlines ?? []).map((h) => h.trim()).filter(Boolean),
+  );
+  if (
+    recentHeadlinesSet.has(effectiveHeadline.trim()) &&
+    Array.isArray(ensemble.alternativeHeadlines) &&
+    ensemble.alternativeHeadlines.length > 0
+  ) {
+    const freshAlt = ensemble.alternativeHeadlines.find(
+      (alt) => alt.trim().length > 0 && !recentHeadlinesSet.has(alt.trim()),
+    );
+    if (freshAlt && runS0Check(unitIssues, true, freshAlt) === 0) {
+      effectiveHeadline = freshAlt;
+    }
+  }
+
+  let s0Count = runS0Check(unitIssues, true, effectiveHeadline);
   if (s0Count > 0 && !fallbackToDefaultIssues && filteredSnapshot.length > 0) {
     fallbackToDefaultIssues = true;
     const usedEndingIds = new Set<string>();
     unitIssues = filteredSnapshot
       .slice(0, desiredCount)
       .map((u, idx) => styleSnapshotIssueWithBudget(u, idx, usedEndingIds));
-    s0Count = runS0Check(unitIssues);
+    s0Count = runS0Check(unitIssues, false, effectiveHeadline);
     if (s0Count > 0) {
       unitIssues = filteredSnapshot.slice(0, desiredCount).map((u) => {
         const { factLine, actionLine } = splitIssueFactAction(u.brief);
@@ -499,7 +787,64 @@ export function assembleBrokerEditionFromEnsemble(
           brief: xlargeAction ? `${factLine} ${xlargeAction}`.trim() : u.brief,
         };
       });
-      s0Count = runS0Check(unitIssues);
+      s0Count = runS0Check(unitIssues, false, effectiveHeadline);
+    }
+  }
+
+  // 폴백 후에도 다중 권역(weekly/monthly, preferredRegions >= 2)이고 2순위 검증 스냅샷 카드가 주어지면,
+  // S0=0 및 채널 비중복을 유지하는 비앵커 슬롯 1건만 2순위 권역 검증 카드로 안전 혼합한다.
+  if (
+    s0Count === 0 &&
+    ensemble.cadence !== "daily" &&
+    stdRegions.length >= 2 &&
+    input.secondaryGroundingContext &&
+    Array.isArray(input.secondaryUnitIssuesSnapshot) &&
+    input.secondaryUnitIssuesSnapshot.length > 0 &&
+    unitIssues.length >= 2
+  ) {
+    const primaryStd = stdRegions[0];
+    const secondaryStd = stdRegions[1];
+    const existingIds = new Set(unitIssues.map((u) => u.id));
+    const alreadyBlended = unitIssues.some((u, idx) => {
+      if (idx === 0) return false;
+      const matched = atomById.get(u.id);
+      return Boolean(
+        matched &&
+          atomMatchesStdRegion(matched, secondaryStd) &&
+          !atomMatchesStdRegion(matched, primaryStd),
+      );
+    });
+    if (!alreadyBlended) {
+      const candidates = input.secondaryUnitIssuesSnapshot.filter((secCard) => {
+        if (existingIds.has(secCard.id)) return false;
+        const matched = atomById.get(secCard.id);
+        if (matched) {
+          return (
+            atomMatchesStdRegion(matched, secondaryStd) &&
+            !atomMatchesStdRegion(matched, primaryStd)
+          );
+        }
+        return true;
+      });
+      outer: for (const cand of candidates) {
+        const candStyled = styleSnapshotIssueWithBudget(
+          cand,
+          unitIssues.length - 1,
+          new Set<string>(),
+        );
+        for (let rIdx = unitIssues.length - 1; rIdx >= 1; rIdx -= 1) {
+          const cur = unitIssues[rIdx];
+          if (anchorAtomIds.has(cur.id)) continue;
+          const swapped = [...unitIssues];
+          swapped[rIdx] = candStyled;
+          const chs = swapped.map((u) => u.channel);
+          if (new Set(chs).size !== chs.length) continue;
+          if (runS0Check(swapped, true, effectiveHeadline) === 0) {
+            unitIssues = swapped;
+            break outer;
+          }
+        }
+      }
     }
   }
 
@@ -519,7 +864,7 @@ export function assembleBrokerEditionFromEnsemble(
   }
 
   return {
-    headline: ensemble.headline,
+    headline: effectiveHeadline,
     alternativeHeadlines: (ensemble.alternativeHeadlines ?? []).slice(0, 2),
     briefingTitle: "",
     briefingBody,

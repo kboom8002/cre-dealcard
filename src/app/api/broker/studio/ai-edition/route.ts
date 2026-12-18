@@ -33,6 +33,8 @@ import {
 import { evaluateNewEditionApprovalContract } from "@/domain/magazine/r22-contracts";
 import { createModuleLogger } from "@/lib/logger";
 import { toApiError } from "@/lib/api-error";
+import { loadPendingBridgeDealsForBroker } from "@/domain/magazine/im-to-magazine-bridge";
+import { finalizeNewsletterDealCommentSSOT } from "@/domain/magazine/deal-bridge-composer";
 
 export const maxDuration = 120;
 
@@ -155,11 +157,41 @@ export async function POST(req: NextRequest) {
           alternatives,
         });
       }
-      const atomPool = await loadVerifiedIssueAtoms(supabase, {
-        cadence: v10Cadence,
-        periodKey: ensemble.periodKey,
-        limit: 30,
-      });
+      const secondaryRegionKey =
+        preferredRegions.length >= 2 && v10Cadence !== "daily"
+          ? normalizeV10EnsembleRegionKey(preferredRegions.slice(1))
+          : null;
+      const shouldLoadSecondary = Boolean(
+        secondaryRegionKey &&
+          secondaryRegionKey !== regionKey &&
+          secondaryRegionKey !== "west_gyeonggi",
+      );
+      const [atomPool, secondaryEnsemble, pendingDeals] = await Promise.all([
+        loadVerifiedIssueAtoms(supabase, {
+          cadence: v10Cadence,
+          periodKey: ensemble.periodKey,
+          limit: 60,
+          strictPeriod: true,
+        }),
+        shouldLoadSecondary && secondaryRegionKey
+          ? loadVerifiedMasterEnsemble(supabase, {
+              cadence: v10Cadence,
+              regionKey: secondaryRegionKey,
+              audienceRole: input.audienceRole,
+              toneStance: effectiveToneStance,
+              preferredPeriodKey: ensemble.periodKey,
+              strictPeriod: true,
+              strictRegion: true,
+            }).catch(() => null)
+          : Promise.resolve(null),
+        input.audienceRole !== "owner"
+          ? loadPendingBridgeDealsForBroker(supabase, {
+              userId: auth.user.id,
+              audienceRole: input.audienceRole,
+              maxDeals: 2,
+            })
+          : Promise.resolve([]),
+      ]);
       const assembled = assembleBrokerEditionFromEnsemble({
         ensemble,
         atomPool,
@@ -167,7 +199,32 @@ export async function POST(req: NextRequest) {
         preferredChannels,
         voicePreset: effectiveVoicePreset,
         isXlarge: input.isXlarge,
+        secondaryGroundingContext: secondaryEnsemble?.groundingContext,
+        secondaryUnitIssuesSnapshot: secondaryEnsemble?.unitIssuesSnapshot,
+        styleProfile,
+        recentEventClusterIds: Array.from(
+          new Set([...(input.excludeEventClusterIds ?? []), ...recentClusters]),
+        ),
       });
+      const suggestedDeals =
+        input.audienceRole === "owner"
+          ? []
+          : pendingDeals.map((d) => ({
+              ...d,
+              suggestedComment: finalizeNewsletterDealCommentSSOT(
+                String(d.comment ?? "").trim() || `${d.region ?? d.address ?? "서울 주요권역"} ${d.title ?? "빌딩"}입니다.`,
+                {
+                  region: d.region ?? d.address ?? undefined,
+                  gfaPyung: d.gfaPyung ?? undefined,
+                  isCaGatedPrimeAsset: d.isCaGatedPrimeAsset,
+                  isDevSite: d.isDevSite,
+                  hasSelfParking: d.hasSelfParking,
+                  hasCreditEvidence: d.hasCreditEvidence,
+                  audienceRole: input.audienceRole,
+                  sourceContext: d.sourceContext ?? undefined,
+                },
+              ),
+            }));
       const reviewResult = evaluateNewEditionApprovalContract({
         cadence: v10Cadence,
         headline: assembled.headline,
@@ -197,6 +254,7 @@ export async function POST(req: NextRequest) {
         briefingBody: assembled.briefingBody,
         unitIssues: assembled.unitIssues,
         monthlyCharts: assembled.monthlyCharts,
+        suggestedDeals,
         l0P0Count: 0,
         l0ViolationCount: 0,
         verbatimCleanedCount: 0,

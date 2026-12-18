@@ -66,7 +66,9 @@ import {
 } from "./monthly-stats-hydration";
 import {
   buildMonthlyDashboard,
+  buildMonthlyUpcomingSchedule,
   deriveDashboardRowsFromIssues,
+  extractDashboardSourceRefs,
 } from "./monthly-dashboard";
 import {
   isArticleFreshForCadence,
@@ -3373,17 +3375,31 @@ export async function buildMasterEnsemblesBatch(
           const persistedGroundingContext = [roleGroundingContext, roleChartGrounding || chartFacts]
             .filter(Boolean)
             .join("\n");
+          // V-61 톤 불변식 보장: stance별로 변하는 actionLine 대신 중립 verified 사실문과 권역 적격 풀만 사용
+          const neutralMonthlyPool =
+            cadence === "monthly"
+              ? selectRegionAtoms(atoms, regionKey, 16, cadence, undefined, dailyRefMs)
+              : [];
           const monthlyDashboard =
             cadence === "monthly"
               ? (buildMonthlyDashboard({
                   flowSummary: `${toPreferredRegionLabelsForV10Key(regionKey)[0]} ${targetYm} 월간 시장 핵심 요약입니다.`,
                   rowsByCategory: deriveDashboardRowsFromIssues({
-                    issues: unitIssuesSnapshot.map((u) => ({
-                      title: u.title,
-                      brief: u.brief,
-                      primaryCategory: u.channel,
+                    issues: regionAtomsUnion.map((a) => ({
+                      title: cleanV10Orthography(a.title, "buyer"),
+                      brief: cleanV10FactOrthography(fixInv07AssetTypeInText(a.factLine)),
                     })),
-                    monthlyCharts: chartsForRole,
+                    monthlyCharts: monthlyChartsBuyer,
+                    poolAtoms: neutralMonthlyPool.map((a) => ({
+                      title: a.title,
+                      factLine: cleanV10FactOrthography(fixInv07AssetTypeInText(a.factLine)),
+                      channel: a.channel,
+                    })),
+                  }),
+                  upcomingSchedule: buildMonthlyUpcomingSchedule(targetYm),
+                  sourceRefs: extractDashboardSourceRefs({
+                    monthlyCharts: monthlyChartsBuyer,
+                    poolAtoms: [...regionAtomsUnion, ...neutralMonthlyPool],
                   }),
                 }) as unknown as Record<string, unknown>)
               : null;

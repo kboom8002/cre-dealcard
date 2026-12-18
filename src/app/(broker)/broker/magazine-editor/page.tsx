@@ -756,6 +756,7 @@ function MagazineEditorWorkspace() {
           <NewsletterContentStepPanel
             cadence={s.cadence}
             toneStance={s.toneStance}
+            targetSegment={s.targetSegment}
             yearMonthLabel={s.autoMeta.yearMonthLabel}
             regionFocus={s.regionFocus}
             headline={s.headline}

@@ -45,11 +45,13 @@ import { classifyEventCategory } from "@/domain/magazine/event-taxonomy-c1-c8";
 import { findEditionCrossSurfaceDivergences } from "@/lib/magazine/issue-reconcile";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
 import type { HonestSaveState } from "@/lib/ux/lexicon";
+import type { NewsletterTargetSegment } from "@/components/broker/studio/SendListSummaryBar";
 import type { PendingAiClusterDiff } from "../_hooks/useNewsletterCurationAndCharts";
 
 export interface NewsletterContentStepPanelProps {
   cadence: NewsletterCadence;
   toneStance?: NewsletterToneStance;
+  targetSegment?: NewsletterTargetSegment;
   yearMonthLabel: string;
   regionFocus: string;
   headline: string;
@@ -119,6 +121,7 @@ export interface NewsletterContentStepPanelProps {
 export function NewsletterContentStepPanel({
   cadence,
   toneStance = "neutral",
+  targetSegment = "all",
   yearMonthLabel,
   regionFocus,
   headline,
@@ -818,6 +821,46 @@ export function NewsletterContentStepPanel({
             이번 호에서 추천 매물 코너가 꺼져 있습니다. 상단 코너 구성에서 켜기 전에는 독자 화면에 노출되지 않습니다.
           </div>
         )}
+        {isSectionEnabled("featured_deals") &&
+          targetSegment !== "seller" &&
+          selectedDealIds.length === 0 &&
+          (() => {
+            const pendingBridgeDeals = deals
+              .filter((d) => d.isPendingMagazineDeal)
+              .slice(0, 2);
+            if (pendingBridgeDeals.length === 0) return null;
+            return (
+              <div
+                data-testid="pending-deals-bridge-callout"
+                className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-3 text-sm text-[#1E1B4B] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+              >
+                <div className="space-y-0.5">
+                  <p className="font-bold">
+                    IM에서 보낸 대기 매물 {pendingBridgeDeals.length}건이 있어요
+                  </p>
+                  <p className="text-xs font-medium text-[#3730A3]">
+                    원클릭으로 이번 호 추천 매물 슬롯에 바로 첨부할 수 있습니다.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {pendingBridgeDeals.map((pd) => (
+                    <button
+                      key={pd.id}
+                      type="button"
+                      data-testid={`pending-deal-quick-attach-${pd.id}`}
+                      onClick={() => {
+                        setDealsExpanded(true);
+                        onToggleDeal(pd.id);
+                      }}
+                      className="inline-flex min-h-[38px] items-center rounded-md border border-indigo-400 bg-white px-3 py-1.5 text-xs font-bold text-[#3730A3] hover:bg-indigo-100 cursor-pointer"
+                    >
+                      + {pd.title} 첨부
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         <DealSlotAssigner
           deals={deals}
           isLoading={dealsLoading}

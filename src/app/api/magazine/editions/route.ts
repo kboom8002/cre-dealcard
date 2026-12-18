@@ -21,6 +21,7 @@ import { loadBrokerNewsletterPreferences } from "@/app/api/broker/magazine/prefe
 import { getInboxState } from "@/lib/im-lite/quick-generate-store";
 import { hashEmailForSuppression } from "@/lib/legal/email-suppression";
 import { enforceBrokerAiQuota } from "@/lib/ai-quota-guard";
+import { mergeLiveBrokerIntoEditionContent } from "@/lib/magazine/sync-draft-broker-profile";
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('route');
@@ -180,14 +181,25 @@ export async function GET(request: NextRequest) {
       Promise.resolve(
         supabase
           .from("profiles")
-          .select("display_name, company, phone")
+          .select("display_name, company, phone, photo_url, tagline")
           .eq("id", ctx.userId)
           .maybeSingle()
-      ).catch(() => ({ data: null })),
+      )
+        .then(async (res) => {
+          if (res?.error && ((res.error as { code?: string }).code === "42703" || (res.error as { code?: string }).code === "PGRST204")) {
+            return supabase
+              .from("profiles")
+              .select("display_name, company, phone")
+              .eq("id", ctx.userId)
+              .maybeSingle();
+          }
+          return res;
+        })
+        .catch(() => ({ data: null })),
       Promise.resolve(
         supabase
           .from("broker_profiles")
-          .select("user_id, slug, name, card_name, office_reg_number, office_address")
+          .select("user_id, slug, name, card_name, office_reg_number, office_address, representative_name, avatar_url")
           .eq("user_id", ctx.userId)
           .maybeSingle()
       )
@@ -215,6 +227,8 @@ export async function GET(request: NextRequest) {
       display_name?: string | null;
       office_reg_number?: string | null;
       office_address?: string | null;
+      representative_name?: string | null;
+      avatar_url?: string | null;
     } | null;
     const brokerSlug = ctx.slug || brokerProfileRow?.slug?.trim() || "";
 
@@ -726,6 +740,8 @@ export async function GET(request: NextRequest) {
       display_name?: string | null;
       company?: string | null;
       phone?: string | null;
+      photo_url?: string | null;
+      tagline?: string | null;
     } | null;
 
     const brokerName =
@@ -742,9 +758,42 @@ export async function GET(request: NextRequest) {
     const brokerPhone = sanitizeBrokerPhone(prof?.phone || brokerProfileRow?.phone || "");
     const brokerRegNumber = brokerProfileRow?.office_reg_number?.trim() || "";
     const brokerOfficeAddress = brokerProfileRow?.office_address?.trim() || "";
+    const liveBrokerSnapshot = {
+      name: brokerName || undefined,
+      company: brokerOffice || undefined,
+      phone: brokerPhone || undefined,
+      officeAddress: brokerOfficeAddress || undefined,
+      officeRegNumber: brokerRegNumber || undefined,
+      representativeName: brokerProfileRow?.representative_name?.trim() || undefined,
+      photoUrl: prof?.photo_url?.trim() || brokerProfileRow?.avatar_url?.trim() || undefined,
+      avatarUrl: brokerProfileRow?.avatar_url?.trim() || prof?.photo_url?.trim() || undefined,
+      tagline: prof?.tagline?.trim() || undefined,
+    };
+
+    const syncedSelfEditions = (data ?? []).map((row) => {
+      if (!row || typeof row !== "object") return row;
+      const rec = row as Record<string, unknown>;
+      const statusStr = typeof rec.status === "string" ? rec.status : "draft";
+      if (
+        statusStr === "published" ||
+        !rec.content ||
+        typeof rec.content !== "object" ||
+        Array.isArray(rec.content)
+      ) {
+        return row;
+      }
+      return {
+        ...rec,
+        content: mergeLiveBrokerIntoEditionContent(
+          statusStr,
+          rec.content as Record<string, unknown>,
+          liveBrokerSnapshot,
+        ),
+      };
+    });
 
     return NextResponse.json({
-      editions: data ?? [],
+      editions: syncedSelfEditions,
       total: count ?? 0,
       brokerId: ctx.userId,
       brokerSlug,
