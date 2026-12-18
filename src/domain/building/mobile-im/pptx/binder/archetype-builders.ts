@@ -14,6 +14,7 @@ import { SectionData, ParsedTable, DATA_KEY_ARCHETYPE, normalizeStationName, fin
 import { sqmToPyeong, pyeongToSqm, extractAreaPyeong } from "@/lib/utils/area-conversion";
 import { isVacantLeaseRow, isOwnerUseLeaseRow, isNonLeasableLeaseRow, sumLeasedRentRoll } from "../../lease-vacancy";
 import { resolveBrokerMemoFacts, resolveHotelOperating, BROKER_STATED_TAG } from "./broker-memo-facts";
+import { resolveBasicImLayoutProfile } from "../basic-im-layout-profile";
 import { resolveDisplayAreas } from "./display-areas";
 import { verifiedLegalLimits } from "./legal-limits";
 import { formatLeaseAreaCompact, areaUnitFromHeader } from "./lease-area-format";
@@ -1358,12 +1359,13 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     if (occ > 0) metrics.push({ label: 'OCC (객실 가동률)', value: `${occ}%`, sub: `${BROKER_STATED_TAG} · 평균 객실 가동률` });
     const revpar = Number(hotel.revpar_krw) || Number(heroCard.revpar) || 0;
     if (revpar > 0) metrics.push({ label: 'RevPAR (가용객실당 매출)', value: won(revpar), sub: 'ADR × 객실 가동률' });
+    const isV25Operating = resolveBasicImLayoutProfile(body) === 'v2.5';
     const gopMargin = Number(hotel.gop_margin_pct) || Number(heroCard.gopMarginPct) || 0;
-    if (gopMargin > 0) metrics.push({ label: 'GOP 영업총이익률', value: `${gopMargin}%`, sub: `${BROKER_STATED_TAG} · 영업이익률(실사 확인)` });
+    if (gopMargin > 0) metrics.push({ label: isV25Operating ? '영업총이익률' : 'GOP 영업총이익률', value: `${gopMargin}%`, sub: `${BROKER_STATED_TAG} · 영업이익률(실사 확인)` });
     const annualGopBil = Number(hotel.annual_gop_krw) > 0
       ? Math.round(Number(hotel.annual_gop_krw) / 1e7) / 10
       : (Number(heroCard.noiBaseBil) || 0);
-    if (annualGopBil > 0) metrics.push({ label: '연간 실질 GOP', value: `약 ${annualGopBil}억 원` });
+    if (annualGopBil > 0) metrics.push({ label: isV25Operating ? '연간 영업총이익' : '연간 실질 GOP', value: `약 ${annualGopBil}억 원` });
     if (hotel.operator_name) {
       const modelLabel: Record<string, string> = { management_contract: '위탁운영', direct: '직영', lease: '임대운영' };
       metrics.push({ label: '운영사', value: String(hotel.operator_name), sub: modelLabel[String(hotel.operating_model)] || BROKER_STATED_TAG });

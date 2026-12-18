@@ -115,8 +115,8 @@ export function renderSummarySlide(
     const askM = prepared.find((m) => /매매|희망가|매각/.test(m.label));
     const eqM = prepared.find((m) => /실투자금|보증금\s*차감/.test(m.label));
     const yldM = prepared.find((m) => /수익률|Cap/i.test(m.label));
-    const landM = prepared.find((m) => /대지/.test(m.label));
-    const gfaM = prepared.find((m) => /연면적/.test(m.label));
+    const landM = prepared.find((m) => /대지/.test(m.label) && !/평당|단가/.test(m.label));
+    const gfaM = prepared.find((m) => /연면적/.test(m.label) && !/평당|단가/.test(m.label));
     const areaCombined =
       landM && gfaM
         ? {

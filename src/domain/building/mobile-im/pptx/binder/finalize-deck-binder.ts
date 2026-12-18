@@ -106,15 +106,21 @@ export function applyDeckDisclosurePolicy(
   const { input, dataMap } = ctx;
   if (deckDisclosurePolicy) {
     const isBlindInput = Boolean(
-      (input.disclosurePolicy as any)?.isBlind || input.doc.body?.is_blind || input.doc.body?.blind,
+      (input.disclosurePolicy as any)?.isBlind ||
+        (input.disclosurePolicy as any)?.hideBuildingName ||
+        input.doc.body?.is_blind ||
+        input.doc.body?.blind,
     );
     if (isBlindInput) {
       if (dataMap['gallery']) (dataMap['gallery'] as any).isBlind = true;
       if (dataMap['yieldFormula']) (dataMap['yieldFormula'] as any).isBlind = true;
     }
+    const effectivePolicy = isBlindInput
+      ? ({ ...deckDisclosurePolicy, isBlind: true } as any)
+      : deckDisclosurePolicy;
     applyImDisclosurePolicyToDeck(
       dataMap as Record<string, unknown>,
-      deckDisclosurePolicy,
+      effectivePolicy,
       input.doc.body as Record<string, unknown> | undefined,
       input.building as Record<string, unknown> | undefined,
       input.broker as Record<string, unknown> | undefined,

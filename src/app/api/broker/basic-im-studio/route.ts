@@ -5,6 +5,10 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { assertStudioDealOwner } from '@/lib/authz/studio-owner';
 import { getWorkspaceItemByAnyId } from '@/lib/workspace/workspace-repository';
 import { isUuid } from '@/lib/im-lite/quick-generate-store';
+import {
+  normalizeLayoutProfile,
+  withLayoutProfile,
+} from '@/domain/building/mobile-im/pptx/basic-im-layout-profile';
 
 const SAFE_DEAL_ID_RE = /^[A-Za-z0-9_.-]{1,128}$/;
 
@@ -22,6 +26,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const rawBuildingId = body?.buildingId;
     const preset = body?.preset;
+    const reqLayoutProfile = normalizeLayoutProfile(body?.layoutProfile ?? body?.layout_profile);
     if (!rawBuildingId || typeof rawBuildingId !== 'string') {
       return NextResponse.json({ ok: false, error: 'buildingId is required' }, { status: 400 });
     }
@@ -213,11 +218,14 @@ export async function POST(req: NextRequest) {
     if (preset && typeof preset === 'string') {
       docBody = { ...docBody, preset };
     }
+    if (reqLayoutProfile) {
+      docBody = withLayoutProfile(docBody, reqLayoutProfile);
+    }
 
     // Check for existing project and enrich it with latest docBody
     const existing = await studioService.findProjectByDealId(cleanBuildingId, ownerScopeId);
     if (existing && existing.themeId === 'credeal_basic') {
-      const enriched = await studioService.enrichProjectFromDocBody(
+      let enriched = await studioService.enrichProjectFromDocBody(
         existing,
         docBody,
         buildingName,
@@ -225,9 +233,17 @@ export async function POST(req: NextRequest) {
         persistedOwnerId
       );
       if (preset && typeof preset === 'string' && preset !== enriched.visualPreset) {
-        await studioService.updateProjectTheme(
+        enriched = await studioService.updateProjectTheme(
           enriched.id,
           { visualPreset: preset },
+          undefined,
+          persistedOwnerId
+        );
+      }
+      if (reqLayoutProfile && reqLayoutProfile !== enriched.layoutProfile) {
+        enriched = await studioService.updateProjectTheme(
+          enriched.id,
+          { layoutProfile: reqLayoutProfile },
           undefined,
           persistedOwnerId
         );

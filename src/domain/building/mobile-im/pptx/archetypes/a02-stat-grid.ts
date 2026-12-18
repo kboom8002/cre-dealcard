@@ -624,8 +624,8 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       const askM = preparedMetrics.find((m) => /매매|희망가|매각/.test(m.cleanLabel));
       const eqM = preparedMetrics.find((m) => /실투자금/.test(m.cleanLabel));
       const yldM = preparedMetrics.find((m) => /수익률|Cap/i.test(m.cleanLabel));
-      const landM = preparedMetrics.find((m) => /대지/.test(m.cleanLabel));
-      const gfaM = preparedMetrics.find((m) => /연면적/.test(m.cleanLabel));
+      const landM = preparedMetrics.find((m) => /대지/.test(m.cleanLabel) && !/평당|단가/.test(m.cleanLabel));
+      const gfaM = preparedMetrics.find((m) => /연면적/.test(m.cleanLabel) && !/평당|단가/.test(m.cleanLabel));
       const splitPySqm = (m: (typeof preparedMetrics)[number]) => {
         const match = m.normCardVal.match(/^(.+?평)\s*\(([^()]+㎡)\)$/);
         return {

@@ -327,7 +327,14 @@ export class MobileImPptxRenderer {
       const isMultiParcelDeck =
         (Array.isArray(multiPnus) && multiPnus.filter(Boolean).length > 1) ||
         /,|\s외\s*\d*\s*필지/.test(candidateAddrForParcel);
-      if (coords?.lat && coords?.lng && (!enrichment.cadastralMapImage || !enrichment.landPriceHistory || !enrichment.landUseRegulations || isMultiParcelDeck)) {
+      if (
+        coords?.lat &&
+        coords?.lng &&
+        (!enrichment.cadastralMapImage ||
+          !enrichment.landPriceHistory ||
+          !enrichment.landUseRegulations ||
+          (isMultiParcelDeck && !enrichment.landUseByParcel?.length))
+      ) {
         try {
           const { enrichForBasicIm } = await import('./basic-im-enrichment');
           const pnu = input.doc.body?.ssot_summary?.pnu

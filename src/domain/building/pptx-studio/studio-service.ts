@@ -15,6 +15,7 @@ import {
   isEditorialEditionId,
   type EditorialEditionId,
 } from '../mobile-im/pptx/pptx-theme';
+import { normalizeLayoutProfile } from '../mobile-im/pptx/basic-im-layout-profile';
 
 const STUDIO_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isStudioUuid = (val: unknown): val is string =>
@@ -641,12 +642,11 @@ export class PptxStudioService {
       : isEditorialEditionId(docBody?.editorialEdition)
         ? docBody.editorialEdition
         : undefined;
-    const rawLayoutProfile =
+    const initialLayoutProfile = normalizeLayoutProfile(
       docBody?.broker_extras?.layout_profile ??
-      docBody?.basic_im_layout_profile ??
-      docBody?.layout_profile;
-    const initialLayoutProfile: 'v2.0' | 'v2.5' | undefined =
-      rawLayoutProfile === 'v2.5' || rawLayoutProfile === 'v2.0' ? rawLayoutProfile : undefined;
+        docBody?.basic_im_layout_profile ??
+        docBody?.layout_profile,
+    );
 
     const project: PptxProject = {
       id: projectId,
@@ -781,6 +781,15 @@ export class PptxStudioService {
       }
     }
 
+    const syncedLayoutProfile = normalizeLayoutProfile(
+      docBody?.broker_extras?.layout_profile ??
+        docBody?.basic_im_layout_profile ??
+        docBody?.layout_profile,
+    );
+    if (!project.layoutProfile && syncedLayoutProfile) {
+      project.layoutProfile = syncedLayoutProfile;
+    }
+
     project.buildingContext = {
       ...(project.buildingContext ?? {}),
       ...docBody,
@@ -790,13 +799,23 @@ export class PptxStudioService {
       financials: docBody?.financials ?? project.buildingContext?.financials ?? {},
       floor_leases: docBody?.floor_leases ?? docBody?.rentRoll ?? docBody?.rent_roll ?? project.buildingContext?.floor_leases ?? [],
       manual_comps: docBody?.manual_comps ?? docBody?.broker_extras?.market_comps ?? project.buildingContext?.manual_comps ?? [],
-      broker_extras: docBody?.broker_extras ?? project.buildingContext?.broker_extras ?? {},
+      broker_extras: {
+        ...(project.buildingContext?.broker_extras && typeof project.buildingContext.broker_extras === 'object'
+          ? project.buildingContext.broker_extras
+          : {}),
+        ...(docBody?.broker_extras && typeof docBody.broker_extras === 'object'
+          ? docBody.broker_extras
+          : {}),
+        ...(project.layoutProfile ? { layout_profile: project.layoutProfile } : {}),
+      },
       photos: docBody?.photos_v2 ?? docBody?.photos ?? docBody?.buildingPhotos ?? project.buildingContext?.photos ?? [],
       enrichment: {
         ...(project.buildingContext?.enrichment ?? {}),
         ...(docBody?.enrichment ?? {}),
         locationPoi: docBody?.enrichment?.locationPoi ?? project.buildingContext?.enrichment?.locationPoi ?? null,
         landUsePlan: docBody?.enrichment?.landUsePlan ?? project.buildingContext?.enrichment?.landUsePlan ?? null,
+        landUseRegulations: docBody?.enrichment?.landUseRegulations ?? project.buildingContext?.enrichment?.landUseRegulations ?? null,
+        landmarkPool: docBody?.enrichment?.landmarkPool ?? project.buildingContext?.enrichment?.landmarkPool ?? null,
         buildingRegister: docBody?.enrichment?.buildingRegister ?? project.buildingContext?.enrichment?.buildingRegister ?? null,
         landPriceHistory: docBody?.enrichment?.landPriceHistory ?? project.buildingContext?.enrichment?.landPriceHistory ?? null,
         cadastralMapImage: typeof docBody?.enrichment?.cadastralMapImage === 'object'
@@ -809,14 +828,6 @@ export class PptxStudioService {
       },
       broker: brokerInfo ?? project.buildingContext?.broker ?? null,
     };
-
-    const syncedLayoutProfile =
-      docBody?.broker_extras?.layout_profile ??
-      docBody?.basic_im_layout_profile ??
-      docBody?.layout_profile;
-    if (!project.layoutProfile && (syncedLayoutProfile === 'v2.0' || syncedLayoutProfile === 'v2.5')) {
-      project.layoutProfile = syncedLayoutProfile;
-    }
 
     if (!project.headerFooter) {
       project.headerFooter = {
