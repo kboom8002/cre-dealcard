@@ -967,7 +967,11 @@ export async function buildVerifiedIssueAtomsBatch(
           }
           if (
             cid.includes("pub-bok-daily-ktb3y") &&
-            (/연\s*\d+\.\d+%/.test(a.title) || !/ECOS\s*기준/.test(a.factLine) || !/전주\s*말/.test(a.factLine))
+            (/연\s*\d+\.\d+%/.test(a.title) ||
+              !/ECOS\s*기준/.test(a.factLine) ||
+              !/전주\s*말/.test(a.factLine) ||
+              countNfcCodepoints(a.factLine) > 65 ||
+              /\(\d+일\s*연\s*\d/.test(a.factLine))
           ) {
             return true;
           }
@@ -1025,7 +1029,8 @@ export async function buildVerifiedIssueAtomsBatch(
         }
         if (
           (/1167억|성수동1가/.test(`${a.title} ${a.factLine}`) && /성수동1가/.test(a.factLine) && !/디비리츠/.test(a.factLine)) ||
-          (/16조/.test(`${a.title} ${a.factLine}`) && !/4,152만/.test(a.factLine))
+          (/16조/.test(`${a.title} ${a.factLine}`) && !/4,152만/.test(a.factLine)) ||
+          (a.regions.includes("bundang_pangyo") && /15조\s*9,?000억/.test(a.factLine) && !/한국경제/.test(a.factLine))
         ) {
           return true;
         }
@@ -1155,6 +1160,14 @@ export async function buildVerifiedIssueAtomsBatch(
     ...allRegionPubStories.filter((s) => !seenPoolIds.has(String(s.id || s.title))),
   ];
   const withAtoms = ensureFactAtomsOnPool(combinedRawPool);
+  const rawSummaryByItemKey = new Map<string, string>();
+  for (const rawItem of withAtoms) {
+    const k1 = String(rawItem.id || "");
+    const k2 = String(rawItem.eventClusterId || "");
+    const rawSum = String(rawItem.summary ?? "");
+    if (k1 && rawSum) rawSummaryByItemKey.set(k1, rawSum);
+    if (k2 && rawSum) rawSummaryByItemKey.set(k2, rawSum);
+  }
   const rightsSafe = filterPoolForExternalLlmInput(
     withAtoms as unknown as Array<Record<string, unknown>>,
   ) as unknown as NewsPoolItem[];
@@ -1217,7 +1230,10 @@ export async function buildVerifiedIssueAtomsBatch(
       reusedCount += 1;
       continue;
     }
-    const integrity = validateClaimTupleIntegrity(item);
+    const rawSummary = rawSummaryByItemKey.get(expectedId) || rawSummaryByItemKey.get(clusterId);
+    const integrity = validateClaimTupleIntegrity(
+      rawSummary ? { ...item, summary: rawSummary } : item,
+    );
     if (!integrity.valid) {
       warnings.push(`THIN_SNIPPET_DROPPED:${expectedId}`);
       continue;
@@ -1329,6 +1345,12 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           continue;
         }
 
+        const rawSrcSummary =
+          rawSummaryByItemKey.get(expectedId) ||
+          rawSummaryByItemKey.get(String(srcItem.eventClusterId ?? "")) ||
+          "";
+        const matchHay = `${srcItem.title} ${srcItem.summary ?? ""} ${rawSrcSummary}`;
+
         let factLine = fixInv07AssetTypeInText(cleanV10FactOrthography(gen.factLine));
         let deterministicTitleOverride: string | null = null;
         let isMolitRecentCard = false;
@@ -1359,17 +1381,17 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             const dirLabel = curNum < prevNum ? "주간 하락" : curNum > prevNum ? "주간 상승" : "보합권";
             const dirVerb = curNum < prevNum ? "내렸습니다" : curNum > prevNum ? "올랐습니다" : "유지됐습니다";
             deterministicTitleOverride = `국고채 3년물 금리 ${dirLabel}`;
-            factLine = `한국은행 ECOS 기준 ${mKtb[1]} 국고채 3년물은 연 ${mKtb[2]}로 전주 말(${mKtb[3]} 연 ${mKtb[4]})보다 ${dirVerb}.`;
+            factLine = `한국은행 ECOS 기준 ${mKtb[1]} 국고채 3년물은 연 ${mKtb[2]}로 전주 말(${mKtb[3]} ${mKtb[4]})보다 ${dirVerb}.`;
             deterministicActionOverrides = {
               buyer: {
-                positive: "고정·변동 인수 대출 금리를 비교해 보실 때입니다.",
+                positive: "고정·변동 인수 대출 금리를 비교하실 때입니다.",
                 neutral: "은행별 고정·변동 인수 금리를 보시길 권합니다.",
-                negative: "금리 변동에 맞춰 대출 이자 한도를 살피셔야 합니다.",
+                negative: "금리 변동에 맞춰 이자 한도를 살피셔야 합니다.",
               },
               owner: {
-                positive: "은행별 고정·변동 대환 금리를 비교해 보실 때입니다.",
-                neutral: "만기 대출의 고정·변동 대환 금리를 보시길 권합니다.",
-                negative: "만기 도래 대출 대환과 고정 비중을 살피셔야 합니다.",
+                positive: "고정·변동 대환 우대 금리를 비교하실 때입니다.",
+                neutral: "만기 대출의 고정·변동 대환을 보시길 권합니다.",
+                negative: "만기 대출 대환과 고정 비중을 살피셔야 합니다.",
               },
             };
           }
@@ -1503,13 +1525,13 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             factLine = `한국부동산원의 2026년 3분기 중대형 상가 공실률은 당산역 ${mYbd[1]}, 영등포역 ${mYbd[2]}입니다.`;
           }
         } else if (
-          srcItem.summary &&
-          /서울·분당\s*오피스/.test(srcItem.summary) &&
-          /15조\s*9,?000억/.test(srcItem.summary) &&
-          /49%/.test(srcItem.summary)
+          /서울·분당/.test(matchHay) &&
+          /오피스/.test(matchHay) &&
+          /15조\s*9,?000\s*억/.test(matchHay) &&
+          /49%/.test(matchHay)
         ) {
           deterministicTitleOverride = "내년 서울·분당 오피스 거래 15.9조 전망";
-          factLine = "내년 서울·분당 오피스 예상 거래액은 15조 9,000억 원이며 펀드 만기 물량이 49%입니다.";
+          factLine = "한국경제 보도 내년 서울·분당 오피스 예상 거래액은 15조 9,000억 원(펀드 만기 49%)입니다.";
           deterministicActionOverrides = {
             buyer: {
               positive: "펀드 만기 출회 일정에 맞춰 우량 빌딩을 선별하실 때입니다.",
@@ -1523,50 +1545,47 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             },
           };
         } else if (
-          srcItem.summary &&
-          /강남업무권역/.test(srcItem.summary) &&
-          /4,?152만/.test(srcItem.summary) &&
-          /3,?227만/.test(srcItem.summary)
+          /강남업무권역/.test(matchHay) &&
+          /4,?152\s*만/.test(matchHay) &&
+          /3,?227\s*만/.test(matchHay)
         ) {
-          deterministicTitleOverride = "강남업무권역 오피스 평당 4,152만 원 최고";
-          factLine = "1~3분기 오피스 평균 매매가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다.";
+          deterministicTitleOverride = "강남업무권역 3.3㎡당 4,152만 원";
+          factLine = "올해 1~3분기 오피스 평균 거래가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다.";
           deterministicActionOverrides = {
             buyer: {
-              positive: "사옥 유동화 매물과 최근 실거래 단가를 비교해 보실 때입니다.",
+              positive: "관심 건물 단가와 권역 거래 시세를 비교해 보실 때입니다.",
               neutral: "관심 건물의 연면적 단가와 권역 시세를 비교해 보시길 권합니다.",
-              negative: "고점 단가 부담에 대비해 실질 수익률을 보수적으로 따지셔야 합니다.",
+              negative: "고점 단가 부담에 대비해 실질 수익률을 따지셔야 합니다.",
             },
             owner: {
-              positive: "권역 시세 흐름에 맞춰 보유 자산 가치와 임대료를 보실 때입니다.",
-              neutral: "최근 권역 거래 단가와 보유 빌딩 가치를 비교해 보시길 권합니다.",
-              negative: "매물 증가 가능성에 대비해 매각·보유 전략을 살피셔야 합니다.",
+              positive: "권역 시세 흐름에 맞춰 자산 가치와 임대료를 보실 때입니다.",
+              neutral: "최근 권역 단가와 보유 빌딩 가치를 비교해 보시길 권합니다.",
+              negative: "매물 증가에 대비해 매각·보유 전략을 살피셔야 합니다.",
             },
           };
         } else if (
-          srcItem.summary &&
-          /디비리츠/.test(srcItem.summary) &&
-          /성수동1가/.test(srcItem.summary) &&
-          /1억\s*5,?975만/.test(srcItem.summary)
+          /디비리츠/.test(matchHay) &&
+          /성수동1가/.test(matchHay) &&
+          /1억\s*5,?975\s*만/.test(matchHay)
         ) {
-          deterministicTitleOverride = "성수동1가 빌딩 대지 평당 1억 5,975만 원";
-          factLine = "디비리츠 집계 최근 1년 성수동1가 상업·업무용 매매가 중앙값은 대지 평당 1억 5,975만 원입니다.";
+          deterministicTitleOverride = "성수동1가 상업·업무용 대지 평당가";
+          factLine = "디비리츠 집계 최근 1년 성수동1가 상업·업무용 매매가 중앙값은 대지 3.3㎡당 1억 5,975만 원입니다.";
           deterministicActionOverrides = {
             buyer: {
-              positive: "대지·연면적 단가를 구분해 입지별 매입가를 비교하실 때입니다.",
-              neutral: "대지·연면적 단가를 구분해 인근 거래와 비교해 보시길 권합니다.",
-              negative: "대지 단가 급등에 대비해 실질 임대수익률부터 확인하셔야 합니다.",
+              positive: "대지·연면적 단가를 구분해 입지별 매입가를 보실 때입니다.",
+              neutral: "대지·연면적 단가를 구분해 인근 거래와 비교하실 때입니다.",
+              negative: "대지 단가 급등에 대비해 실질 수익률부터 확인하셔야 합니다.",
             },
             owner: {
-              positive: "최근 1년 거래 중앙값과 보유 건물의 입지 가치를 비교하실 때입니다.",
-              neutral: "대지 기준 시세와 보유 건물 임대 수익을 비교해 보시길 권합니다.",
-              negative: "고가 사례만 보고 매도 기대치를 높이지 않도록 살피셔야 합니다.",
+              positive: "최근 1년 중앙값과 보유 건물 입지 가치를 비교하실 때입니다.",
+              neutral: "대지 시세와 보유 건물 임대 수익을 비교해 보시길 권합니다.",
+              negative: "고가 사례만 보고 매도 기대를 높이지 않도록 살피셔야 합니다.",
             },
           };
         } else if (
-          srcItem.summary &&
-          /풍납동/.test(srcItem.summary) &&
-          /33층/.test(srcItem.summary) &&
-          /6건/.test(srcItem.summary)
+          /풍납동/.test(matchHay) &&
+          /33층/.test(matchHay) &&
+          /6건/.test(matchHay)
         ) {
           deterministicTitleOverride = "송파 풍납동 최고 33층 공동주택 수정가결";
           factLine = "서울시는 12월 9일 심의에서 풍납동 최고 33층 공동주택 계획안 등 6건을 수정가결했습니다.";
@@ -1586,8 +1605,8 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
         const licenseKind = srcItem.licenseKind ?? "publisher_link_only";
         if (
           licenseKind === "publisher_link_only" &&
-          srcItem.summary &&
-          findVerbatimCopyOverlap(srcItem.summary, factLine, 10) !== null
+          (rawSrcSummary || srcItem.summary) &&
+          findVerbatimCopyOverlap(rawSrcSummary || srcItem.summary || "", factLine, 10) !== null
         ) {
           factLine = fixInv07AssetTypeInText(
             cleanV10FactOrthography(

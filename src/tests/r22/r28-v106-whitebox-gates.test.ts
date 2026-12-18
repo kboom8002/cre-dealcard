@@ -3,7 +3,11 @@ import {
   buildShortDeterministicAdvice,
   compressHeadlineToBudget,
   countNfcCodepoints,
+  fitAdviceToRemainingBudget,
 } from "@/domain/magazine/r22-contracts";
+import { findVerbatimCopyOverlap } from "@/domain/magazine/fact-atoms";
+import { validateClaimTupleIntegrity } from "@/domain/external/fact-card-extractor";
+import { ensureFactAtomsOnPool } from "@/domain/magazine/newsroom-engine";
 import { hydrateMonthlyChartsFromRpcRows } from "@/domain/magazine/monthly-stats-hydration";
 import { applyVoicePresetDeterministically } from "@/domain/magazine/v10-realtime-assembler";
 import { checkV9SymmetricInvariants } from "@/lib/qa/v9-symmetric-invariants";
@@ -121,6 +125,116 @@ describe("CREDEAL v10.6 / R2.8: Round 6 프론티어 위원회 지적 폐쇄", (
 
     for (let i = 0; i < 5; i += 1) {
       expect(buildShortDeterministicAdvice("owner", "economy_finance", i, "positive")).not.toContain("이자 절감을 보시길");
+    }
+  });
+
+  it("v10.6.3: 국고채 3년물 owner_positive 97자 초과 차단 및 신선 지역 CRE 보도 3종 무결성·저작권 정합", () => {
+    const ktbFact = "한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다.";
+    expect(countNfcCodepoints(ktbFact)).toBeLessThanOrEqual(65);
+    const ktbActions = [
+      "고정·변동 인수 대출 금리를 비교하실 때입니다.",
+      "은행별 고정·변동 인수 금리를 보시길 권합니다.",
+      "금리 변동에 맞춰 이자 한도를 살피셔야 합니다.",
+      "고정·변동 대환 우대 금리를 비교하실 때입니다.",
+      "만기 대출의 고정·변동 대환을 보시길 권합니다.",
+      "만기 대출 대환과 고정 비중을 살피셔야 합니다.",
+    ];
+    for (const act of ktbActions) {
+      const fitted = fitAdviceToRemainingBudget({
+        factLine: ktbFact,
+        preferredAdvice: act,
+        fallbackAdvices: [buildShortDeterministicAdvice("owner", "economy_finance", 0, "positive")],
+        maxTotalChars: 96,
+      });
+      expect(fitted.ok).toBe(true);
+      expect(fitted.totalChars).toBeLessThanOrEqual(96);
+    }
+    const ownerPosBudget = fitAdviceToRemainingBudget({
+      factLine: "한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 연 3.555%)보다 내렸습니다.",
+      preferredAdvice: "너무 길어서 96자를 초과하는 임시 조언 문장을 넣어 폴백이 동작하는지 검증합니다.",
+      fallbackAdvices: [
+        buildShortDeterministicAdvice("owner", "economy_finance", 0, "positive"),
+        buildShortDeterministicAdvice("owner", "economy_finance", 1, "positive"),
+      ],
+      maxTotalChars: 96,
+    });
+    expect(ownerPosBudget.ok).toBe(true);
+    expect(ownerPosBudget.totalChars).toBeLessThanOrEqual(96);
+
+    const pressCases = [
+      {
+        rawSummary:
+          "매매시장에선 고금리 기조에도 대형 거래가 이어질 전망이다. 내년 서울·분당 오피스의 확인 및 잠재 매물을 기준으로 추산한 예상 거래액은 15조9000억원이다. 매각 추진 배경으로는 펀드 만기(49%)와 기업의 사옥 유동화가 꼽힌다.",
+        factLine: "한국경제 보도 내년 서울·분당 오피스 예상 거래액은 15조 9,000억 원(펀드 만기 49%)입니다.",
+        actions: [
+          "펀드 만기 출회 일정에 맞춰 우량 빌딩을 선별하실 때입니다.",
+          "만기 출회 매물의 입지와 수익률을 비교해 보시길 권합니다.",
+          "대형 매물 공급 증가에 따른 가격 조정을 확인하셔야 합니다.",
+          "만기 매물 출회 일정에 맞춰 자산 제고안을 보실 때입니다.",
+          "대형 매물 출회 일정과 보유 건물 경쟁력을 보시길 권합니다.",
+          "경쟁 매물 공급에 대비해 임차인 유지 조건을 확인하셔야 합니다.",
+        ],
+      },
+      {
+        rawSummary:
+          "서울 오피스 거래가격도 상승세를 이어갔다. 올해 1~3분기 서울 오피스 평균 거래가격은 3.3㎡당 3227만원으로 지난해보다 6.6% 상승했다. 강남업무권역은 4152만원으로 주요 업무권역 가운데 가장 높았다.",
+        factLine: "올해 1~3분기 오피스 평균 거래가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다.",
+        actions: [
+          "관심 건물 단가와 권역 거래 시세를 비교해 보실 때입니다.",
+          "관심 건물의 연면적 단가와 권역 시세를 비교해 보시길 권합니다.",
+          "고점 단가 부담에 대비해 실질 수익률을 따지셔야 합니다.",
+          "권역 시세 흐름에 맞춰 자산 가치와 임대료를 보실 때입니다.",
+          "최근 권역 단가와 보유 빌딩 가치를 비교해 보시길 권합니다.",
+          "매물 증가에 대비해 매각·보유 전략을 살피셔야 합니다.",
+        ],
+      },
+      {
+        rawSummary:
+          "성수동 빌딩값은 강남권 주요 지역과 달리 상승세를 보이고 있다. 부동산 데이터 기업 디비리츠에 따르면 최근 1년간 성수동1가의 상업·업무용 건물 매매가격은 대지면적 기준 3.3㎡당 1억5975만원(중앙값)으로 직전 기간 대비 상승했다.",
+        factLine: "디비리츠 집계 최근 1년 성수동1가 상업·업무용 매매가 중앙값은 대지 3.3㎡당 1억 5,975만 원입니다.",
+        actions: [
+          "대지·연면적 단가를 구분해 입지별 매입가를 보실 때입니다.",
+          "대지·연면적 단가를 구분해 인근 거래와 비교하실 때입니다.",
+          "대지 단가 급등에 대비해 실질 수익률부터 확인하셔야 합니다.",
+          "최근 1년 중앙값과 보유 건물 입지 가치를 비교하실 때입니다.",
+          "대지 시세와 보유 건물 임대 수익을 비교해 보시길 권합니다.",
+          "고가 사례만 보고 매도 기대를 높이지 않도록 살피셔야 합니다.",
+        ],
+      },
+    ];
+    for (const pc of pressCases) {
+      expect(countNfcCodepoints(pc.factLine)).toBeLessThanOrEqual(60);
+      expect(findVerbatimCopyOverlap(pc.rawSummary, pc.factLine, 10)).toBeNull();
+      for (const act of pc.actions) {
+        expect(countNfcCodepoints(`${pc.factLine} ${act}`)).toBeLessThanOrEqual(96);
+      }
+    }
+
+    const withAtoms = ensureFactAtomsOnPool([
+      {
+        id: "f01cba29",
+        title: "내년 오피스 매물 16조원 육박…10건 중 4건은 사옥 유동화",
+        summary: pressCases[1].rawSummary,
+        source: "아주경제",
+        channel: "real_estate",
+        regions: ["gbd"],
+        licenseKind: "publisher_link_only",
+      },
+      {
+        id: "eda53eee",
+        title: "성수동 1167억원 건물주 이승엽..국민타자의 홈런 투자비법",
+        summary: pressCases[2].rawSummary,
+        source: "땅집고",
+        channel: "real_estate",
+        regions: ["seongsu"],
+        licenseKind: "publisher_link_only",
+      },
+    ]);
+    for (const item of withAtoms) {
+      expect(validateClaimTupleIntegrity(item)).toEqual({
+        valid: true,
+        routeAsLinkCard: false,
+      });
     }
   });
 });
