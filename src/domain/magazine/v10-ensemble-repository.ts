@@ -498,18 +498,66 @@ export async function demoteStaleIssueAtoms(
     cadence: V10EnsembleCadence;
     periodKey: string;
     ids: readonly string[];
+    reasonsById?: Record<string, string>;
   },
 ): Promise<{ targetCount: number; purgedCount: number; failedCount: number }> {
   const ids = Array.from(new Set(params.ids.filter(Boolean)));
   if (ids.length === 0) return { targetCount: 0, purgedCount: 0, failedCount: 0 };
   let purgedCount = 0;
   let failedCount = 0;
+  const nowIso = new Date().toISOString();
+  const reasonsById = params.reasonsById ?? {};
+  const hasExplicitReasons = Object.keys(reasonsById).length > 0;
+
+  if (hasExplicitReasons) {
+    const groups = new Map<string, string[]>();
+    for (const id of ids) {
+      const reason = reasonsById[id] || "STALE_PURGE";
+      const list = groups.get(reason) ?? [];
+      list.push(id);
+      groups.set(reason, list);
+    }
+    for (const [reason, groupIds] of groups.entries()) {
+      for (let i = 0; i < groupIds.length; i += 25) {
+        const chunk = groupIds.slice(i, i + 25);
+        try {
+          const { data, error } = await supabase
+            .from("newsletter_issue_atoms")
+            .update({
+              quality_status: "rejected",
+              invariant_summary: {
+                s0Count: 0,
+                s1Count: 0,
+                staleDemoted: true,
+                messages: [reason],
+              },
+              updated_at: nowIso,
+            })
+            .eq("cadence", params.cadence)
+            .eq("period_key", params.periodKey)
+            .eq("quality_status", "verified")
+            .in("id", chunk)
+            .select("id");
+          if (error || !Array.isArray(data)) {
+            failedCount += chunk.length;
+          } else {
+            purgedCount += data.length;
+            failedCount += Math.max(0, chunk.length - data.length);
+          }
+        } catch {
+          failedCount += chunk.length;
+        }
+      }
+    }
+    return { targetCount: ids.length, purgedCount, failedCount };
+  }
+
   for (let i = 0; i < ids.length; i += 25) {
     const chunk = ids.slice(i, i + 25);
     try {
       const { data, error } = await supabase
         .from("newsletter_issue_atoms")
-        .update({ quality_status: "rejected", updated_at: new Date().toISOString() })
+        .update({ quality_status: "rejected", updated_at: nowIso })
         .eq("cadence", params.cadence)
         .eq("period_key", params.periodKey)
         .eq("quality_status", "verified")

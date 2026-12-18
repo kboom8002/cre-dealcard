@@ -1244,10 +1244,13 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
   try {
     const host = new URL(rawUrl.trim()).hostname.toLowerCase();
     if (host.includes("hankyung.com")) return "한국경제";
+    if (host.includes("mk.co.kr") && host.includes("mbn")) return "매일경제TV";
     if (host.includes("mk.co.kr")) return "매일경제";
+    if (host.includes("mbn.co.kr")) return "매일경제TV";
     if (host.includes("sedaily.com")) return "서울경제";
     if (host.includes("chosun.com")) return "조선비즈";
     if (host.includes("joongang.co.kr")) return "중앙일보";
+    if (host.includes("joongangenews.com")) return "중앙이코노미뉴스";
     if (host.includes("donga.com")) return "동아일보";
     if (host.includes("yna.co.kr") || host.includes("yonhapnews")) return "연합뉴스";
     if (host.includes("heraldcorp.com")) return "헤럴드경제";
@@ -1255,6 +1258,7 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
     if (host.includes("edaily.co.kr")) return "이데일리";
     if (host.includes("fnnews.com")) return "파이낸셜뉴스";
     if (host.includes("asiae.co.kr")) return "아시아경제";
+    if (host.includes("asiatoday.co.kr")) return "아시아투데이";
     if (host.includes("newdaily.co.kr")) return "뉴데일리";
     if (host.includes("thedailyeconomy.kr")) return "더데일리이코노미";
     if (host.includes("bizwatch.co.kr")) return "비즈워치";
@@ -1268,6 +1272,7 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
     if (host.includes("newsis.com")) return "뉴시스";
     if (host.includes("news1.kr")) return "뉴스1";
     if (host.includes("joseilbo.com")) return "조세일보";
+    if (host.includes("sejungilbo.com")) return "세정일보";
     if (host.includes("moneys.co.kr")) return "머니S";
     if (host.includes("etoday.co.kr")) return "이투데이";
     if (host.includes("ajunews.com")) return "아주경제";
@@ -1278,11 +1283,36 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
     if (host.includes("kmib.co.kr")) return "국민일보";
     if (host.includes("segye.com")) return "세계일보";
     if (host.includes("munhwa.com")) return "문화일보";
+    if (host.includes("seoul.co.kr")) return "서울신문";
     if (host.includes("einfomax.co.kr")) return "연합인포맥스";
     if (host.includes("dnews.co.kr") || host.includes("cnews.co.kr")) return "대한경제";
     if (host.includes("dealsite.co.kr")) return "딜사이트";
+    if (host.includes("dealsitetv.com")) return "딜사이트경제TV";
     if (host.includes("thebell.co.kr")) return "더벨";
     if (host.includes("investchosun.com")) return "인베스트조선";
+    if (host.includes("dailian.co.kr")) return "데일리안";
+    if (host.includes("ebn.co.kr")) return "EBN";
+    if (host.includes("hansbiz.co.kr")) return "한스경제";
+    if (host.includes("businesskorea.co.kr")) return "비즈니스코리아";
+    if (host.includes("kukinews.com")) return "쿠키뉴스";
+    if (host.includes("nocutnews.co.kr")) return "노컷뉴스";
+    if (host.includes("financialpost.co.kr")) return "파이낸셜포스트";
+    if (host.includes("straightnews.co.kr")) return "스트레이트뉴스";
+    if (host.includes("dailypop.kr")) return "데일리팝";
+    if (host.includes("pinpointnews.co.kr")) return "핀포인트뉴스";
+    if (host.includes("polinews.co.kr")) return "폴리뉴스";
+    if (host.includes("cbci.co.kr")) return "CBC뉴스";
+    if (host.includes("pointdaily.co.kr")) return "포인트데일리";
+    if (host.includes("pointe.co.kr")) return "포인트경제";
+    if (host.includes("sateconomy.co.kr")) return "토요경제";
+    if (host.includes("industrynews.co.kr")) return "인더스트리뉴스";
+    if (host.includes("etnews.com")) return "전자신문";
+    if (host.includes("bloter.net")) return "블로터";
+    if (host.includes("ceoscoredaily.com")) return "CEO스코어데일리";
+    if (host.includes("ziksir.com")) return "직썰";
+    if (host.includes("daejonilbo.com")) return "대전일보";
+    if (host.includes("busan.com")) return "부산일보";
+    if (host.includes("kwangju.co.kr")) return "광주일보";
     if (host.includes("sbs.co.kr")) return "SBS Biz";
     if (host.includes("kbs.co.kr")) return "KBS";
     if (host.includes("mbc.co.kr")) return "MBC";
@@ -1344,6 +1374,41 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
     }
   } catch {
     // ignore malformed URL
+  }
+  return "";
+}
+
+/**
+ * URL 호스트 추론이 실패한 경우 본문/요약의 바이라인·자료 표기에서 실제 출처를 복원한다.
+ */
+export function inferPublisherFromTextByline(text?: string | null): string {
+  const hay = String(text ?? "").trim();
+  if (!hay) return "";
+  if (/매일경제TV/.test(hay)) return "매일경제TV";
+  if (/한국경제TV/.test(hay)) return "한국경제TV";
+  if (/SBS\s*Biz/i.test(hay)) return "SBS Biz";
+  if (/\(자료=한국은행\s*ECOS/.test(hay)) return "한국은행 ECOS";
+  if (/\(자료=한국부동산원/.test(hay)) return "한국부동산원";
+  if (/^\[?(?:도쿄|서울|뉴욕|세종)?=?연합뉴스\]?|\(서울=연합뉴스\)/.test(hay)) return "연합뉴스";
+  if (/^\[?뉴시스\]?|\(서울=뉴시스\)/.test(hay)) return "뉴시스";
+  if (/^\[?뉴스1\]?|\(서울=뉴스1\)/.test(hay)) return "뉴스1";
+  const bylinePatterns: ReadonlyArray<[RegExp, string]> = [
+    [/한국경제/, "한국경제"],
+    [/매일경제/, "매일경제"],
+    [/서울경제/, "서울경제"],
+    [/파이낸셜뉴스/, "파이낸셜뉴스"],
+    [/아시아경제/, "아시아경제"],
+    [/머니투데이/, "머니투데이"],
+    [/이데일리/, "이데일리"],
+    [/조선비즈/, "조선비즈"],
+    [/헤럴드경제/, "헤럴드경제"],
+    [/알스퀘어/, "알스퀘어"],
+    [/CBRE/, "CBRE 코리아"],
+    [/쿠시먼앤드웨이크필드/, "Cushman & Wakefield"],
+    [/부동산플래닛/, "부동산플래닛"],
+  ];
+  for (const [re, label] of bylinePatterns) {
+    if (re.test(hay)) return label;
   }
   return "";
 }

@@ -12,6 +12,8 @@
 import { createHash } from "node:crypto";
 import {
   extractEventTokens,
+  inferPublisherFromTextByline,
+  inferPublisherFromUrl,
   resolveNewsChannel,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
@@ -78,17 +80,37 @@ const TRUNCATED_TITLE_RE = /(?:\.\.\.|…|⋯)\s*$/;
 const NUMERIC_FACT_RE =
   /(\d{1,3}(?:,\d{3})*(?:\.\d+)?)\s*(조\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*억\s*원?|억\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*만\s*원?|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|년|개월)/g;
 
+const GENERIC_PRESS_SOURCE_RE = /^(?:네이버뉴스|구글뉴스|경제·업계\s*보도|업계\s*보도|언론\s*보도|뉴스)$/;
+const FEED_SOURCE_ALIASES: Readonly<Record<string, string>> = {
+  SedailyRE: "서울경제",
+  "Hankyung RE": "한국경제",
+  "한국은행 공식 보도자료": "한국은행",
+  "서울시 도시계획 공식": "서울시",
+  "서울시 정비사업 정보몽땅": "서울시",
+  "정책브리핑 세제·금융 공식": "대한민국 정책브리핑",
+  "국토부 공공·보도자료": "국토교통부",
+};
+
 /** 실제 URL/제목의 서브브랜드 매체를 정확히 정규화하고 RSS 섹션 접미어('매일경제 경제', '아시아경제 부동산' 등)를 매체명으로 통일한다. */
 export function normalizePublisherSource(params: {
   source?: string | null;
   url?: string | null;
   title?: string | null;
+  summary?: string | null;
 }): string {
-  const src = String(params.source ?? "").trim();
+  const rawSrc = String(params.source ?? "").trim();
   const url = String(params.url ?? "").toLowerCase();
   const title = String(params.title ?? "");
   if (url.includes("realty.chosun.com") || /땅집고/.test(title)) {
     return "땅집고";
+  }
+  let src = FEED_SOURCE_ALIASES[rawSrc] ?? rawSrc;
+  if (!src || GENERIC_PRESS_SOURCE_RE.test(src)) {
+    const recovered =
+      inferPublisherFromUrl(params.url) ||
+      inferPublisherFromTextByline(params.summary) ||
+      inferPublisherFromTextByline(params.title);
+    if (recovered) src = recovered;
   }
   if (!src) return "업계 보도";
   if (/^공공데이터/.test(src)) return src;

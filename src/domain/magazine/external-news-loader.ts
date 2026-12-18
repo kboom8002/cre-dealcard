@@ -83,7 +83,7 @@ function cleanRowSummary(rawSummary: string): string {
   );
 }
 
-function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | null {
+export function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | null {
   const title =
     typeof row.title === 'string' ? row.title.replace(/^\[BigKinds\]\s*/i, '').trim() : '';
   if (!title || isTruncatedHeadline(title)) return null;
@@ -116,14 +116,17 @@ function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolItem | nu
   }
 
   const rawSource = typeof row.source === 'string' ? row.source.trim() : '';
-  const rawResolvedSource =
-    !rawSource || /네이버뉴스/i.test(rawSource)
-      ? inferPublisherFromUrl(rawUrl) || rawSource || undefined
-      : rawSource;
+  const isAnonSource =
+    !rawSource ||
+    /^(?:네이버뉴스|구글뉴스|경제·업계\s*보도|업계\s*보도|언론\s*보도|뉴스)$/i.test(rawSource);
+  const rawResolvedSource = isAnonSource
+    ? inferPublisherFromUrl(rawUrl) || rawSource || undefined
+    : rawSource;
   const resolvedSource = normalizePublisherSource({
     source: rawResolvedSource,
     url: rawUrl,
     title,
+    summary: cleanSummary,
   });
 
   const publishedAt =

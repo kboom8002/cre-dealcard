@@ -30,6 +30,7 @@ import {
   evaluateArticleFactCard,
   isCleanCreResearchReport,
   isTruncatedHeadline,
+  normalizePublisherSource,
   type ClusterSourceEntry,
 } from "./fact-card-extractor";
 import { crawlYoutubeTrends } from "./youtube-crawler";
@@ -50,6 +51,88 @@ const BIGKINDS_KEYWORDS = [
 ];
 
 // ─── RSS XML 파싱 헬퍼 ──────────────────────────────────────────────────────────
+/** KOGL-1 공식 보도자료 HTML 본문에서 제목 복붙·내비게이션을 제거하고 수치·의결 핵심 1~2문단을 추출한다. */
+export function extractOfficialLeadFromHtml(html: string, title: string): string {
+  const raw = String(html ?? "");
+  if (!raw) return "";
+  const stripped = raw
+    .replace(/<(script|style|noscript|nav|header|footer|aside)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, "\n");
+  const decoded = decodeEntities(stripped)
+    .replace(/\r/g, "\n")
+    .replace(/[ \t]+/g, " ");
+  const cleanTitle = String(title ?? "").replace(/\s+/g, " ").trim();
+  const candidates = decoded
+    .split(/\n+|(?<=[.!?])\s+/)
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter((s) => {
+      if (s.length < 22 || s.length > 260) return false;
+      if (!/[가-힣]/.test(s)) return false;
+      if (/copyright|무단\s*전재|개인정보|전체메뉴|본문\s*바로가기|로그인|공유하기|첨부파일|담당부서/i.test(s)) {
+        return false;
+      }
+      if (cleanTitle && (s === cleanTitle || (s.startsWith(cleanTitle) && s.length < cleanTitle.length + 20))) {
+        return false;
+      }
+      return true;
+    });
+
+  const numericSentences = candidates.filter((s) =>
+    /\d+(?:\.\d+)?(?:%|%p|억|조|만|건|층|위|㎡|평)|수정가결|조건부\s*가결|고시|시행|개정|인상|인하|공표/.test(
+      s,
+    ),
+  );
+  const chosen = (numericSentences.length > 0 ? numericSentences : candidates).slice(0, 2);
+  return chosen.join(" ").slice(0, 450).trim();
+}
+
+const OFFICIAL_KOGL1_DOMAIN_RE =
+  /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|nabo\.go\.kr|scourt\.go\.kr)(?:\/|$)/i;
+
+async function resolveOfficialNoticeDescription(
+  item: RssItem,
+  feedName: string,
+  cleanTitle: string,
+  isGoogleWrappedOfficial: boolean,
+): Promise<string> {
+  const rawDesc = String(item.description ?? "").replace(/\s+/g, " ").trim();
+  const remainderAfterTitle = rawDesc.replace(cleanTitle, "").trim();
+  const descHasSubstance =
+    rawDesc.length >= 40 &&
+    remainderAfterTitle.length >= 20 &&
+    /\d|가결|고시|공표|개정|인상|인하|공급|거래/.test(remainderAfterTitle);
+
+  if (descHasSubstance) {
+    return rawDesc.slice(0, 480);
+  }
+
+  const targetUrl = item.link;
+  if (
+    safeHttpUrl(targetUrl) &&
+    OFFICIAL_KOGL1_DOMAIN_RE.test(targetUrl) &&
+    !/news\.google\.com/i.test(targetUrl)
+  ) {
+    try {
+      const res = await fetch(targetUrl, {
+        headers: { "User-Agent": "CREDealCard-Bot/1.0" },
+        signal: AbortSignal.timeout(3500),
+      });
+      if (res.ok) {
+        const html = await res.text();
+        const lead = extractOfficialLeadFromHtml(html, cleanTitle);
+        if (lead.length >= 28) return lead;
+      }
+    } catch {
+      // fall through cleanly
+    }
+  }
+
+  if (rawDesc.length >= 40 && !isGoogleWrappedOfficial) {
+    return rawDesc.slice(0, 480);
+  }
+  return `${feedName} 공식 발표: ${cleanTitle}`;
+}
+
 /** `<tag ...>inner</tag>` 의 inner 원문. 없으면 ''. (개행 포함 매칭) */
 function innerTag(block: string, tag: string): string {
   const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i"));
@@ -560,10 +643,9 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
             );
           if (!officialDomainOk) continue;
 
-          const effectiveDesc =
-            isGoogleWrappedOfficial
-              ? `${feed.name} 공식 발표: ${cleanTitle}`
-              : item.description;
+          const effectiveDesc = isGoogleWrappedOfficial || feed.isOfficialPublic
+            ? await resolveOfficialNoticeDescription(item, feed.name, cleanTitle, isGoogleWrappedOfficial)
+            : item.description;
 
           if (!hasStrongCreOrChannelSignal({ title: cleanTitle, summary: effectiveDesc })) {
             continue;
@@ -573,7 +655,12 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
             ...item,
             title: cleanTitle,
             description: effectiveDesc,
-            feedSource: feed.name,
+            feedSource: normalizePublisherSource({
+              source: feed.name,
+              url: item.sourceUrl || item.link,
+              title: cleanTitle,
+              summary: effectiveDesc,
+            }),
             defaultTopic: feed.defaultTopic,
             defaultChannel: feed.channel,
             topicPrior: feed.baseScore,
@@ -680,11 +767,17 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         ) {
           continue;
         }
+        const normalizedPress = normalizePublisherSource({
+          source: press,
+          url: domainCheckUrl,
+          title: cleanTitle,
+          summary: item.description,
+        });
         pushCandidate({
           title: cleanTitle,
           link: item.link,
           description: item.description || cleanTitle,
-          feedSource: press,
+          feedSource: normalizedPress,
           pubDate: item.pubDate,
           defaultTopic: target.topic,
           defaultChannel: target.channel,
@@ -736,11 +829,17 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         if (!item.link) return null;
         const publishedAt = item.publishedAt ?? null;
         const title = item.feedSource === "BigKinds" ? `[BigKinds] ${item.title}` : item.title;
+        const canonicalSource = normalizePublisherSource({
+          source: item.feedSource,
+          url: item.link,
+          title,
+          summary: item.description,
+        });
         const preFactCard = evaluateArticleFactCard({
           title,
           summary: item.description,
           content: item.description,
-          source: item.feedSource,
+          source: canonicalSource,
           url: item.link,
           topic: item.topic,
           channel: item.channel,
@@ -758,7 +857,7 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
           title,
           summary,
           content: item.description,
-          source: item.feedSource,
+          source: canonicalSource,
           url: item.link,
           topic: item.topic,
           channel: item.channel,
@@ -771,15 +870,16 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         const clusterSources: ClusterSourceEntry[] = (
           item.clusterSources && item.clusterSources.length > 0
             ? item.clusterSources
-            : [{ source: item.feedSource, url: item.link, publishedAt }]
+            : [{ source: canonicalSource, url: item.link, publishedAt }]
         ).map((s) => ({
           ...s,
+          source: normalizePublisherSource({ source: s.source, url: s.url, title }),
           licenseKind: s.licenseKind ?? factCard.licenseKind,
         }));
         const base = {
           url: item.link,
           title,
-          source: item.feedSource,
+          source: canonicalSource,
           summary,
           content: item.description.slice(0, 500),
           sentiment: item.sentiment,

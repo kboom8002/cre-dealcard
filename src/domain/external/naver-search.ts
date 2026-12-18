@@ -4,13 +4,14 @@ import { getModel } from "@/ai/model-selector";
 import {
   areArticlesSameEvent,
   hasStrongCreOrChannelSignal,
+  inferPublisherFromTextByline,
   inferPublisherFromUrl,
   isArticleFreshForCadence,
   isCreRelevantArticle,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
 import { detectStandardRegions } from "./collector-regions";
-import { isTruncatedHeadline } from "./fact-card-extractor";
+import { isTruncatedHeadline, normalizePublisherSource } from "./fact-card-extractor";
 import { decodeEntities, stripTags, safeHttpUrl } from "@/lib/magazine/escape";
 import { todayKst } from "@/lib/magazine/kst";
 
@@ -316,7 +317,16 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
         const parsedTime = typeof item.pubDate === "string" ? Date.parse(item.pubDate) : NaN;
         const publishedAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : undefined;
         if (publishedAt && !isArticleFreshForCadence(publishedAt, "monthly")) continue;
-        const resolvedPublisher = inferPublisherFromUrl(newsUrl) || "경제·업계 보도";
+        const resolvedPublisher = normalizePublisherSource({
+          source:
+            inferPublisherFromUrl(newsUrl) ||
+            inferPublisherFromUrl(item.link) ||
+            inferPublisherFromTextByline(desc) ||
+            "경제·업계 보도",
+          url: newsUrl,
+          title,
+          summary: desc,
+        });
 
         const existingIdx = collected.findIndex((prev) => areArticlesSameEvent(prev.title, title));
         if (existingIdx >= 0) {
@@ -421,7 +431,12 @@ export async function crawlNaverCRENews(supabase: SupabaseClient): Promise<any[]
     newsMap.set(item.link, {
       url: item.link,
       title: item.title,
-      source: item.feedSource || inferPublisherFromUrl(item.link) || "경제·업계 보도",
+      source: normalizePublisherSource({
+        source: item.feedSource || inferPublisherFromUrl(item.link) || "경제·업계 보도",
+        url: item.link,
+        title: item.title,
+        summary: item.description,
+      }),
       summary,
       content: item.description,
       sentiment,

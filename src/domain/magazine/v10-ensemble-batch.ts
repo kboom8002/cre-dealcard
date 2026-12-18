@@ -483,7 +483,7 @@ const CANONICAL_POOL_REGIONS = [
   "bundang_pangyo",
 ] as const;
 
-function pickBalancedAtomCandidates(
+export function pickBalancedAtomCandidates(
   pool: readonly NewsPoolItem[],
   maxAtoms: number,
   cadence: V10EnsembleCadence,
@@ -545,6 +545,24 @@ function pickBalancedAtomCandidates(
         });
         pushReserved(secondReCand);
       }
+    }
+  }
+
+  // Step A.2.6: 일간·주간 화제성 CRE 대형 딜·상권·자금 뉴스 2건 우선 예약 (공공통계 편중 방지)
+  if (cadence !== "monthly") {
+    const HOT_CRE_PRESS_RE =
+      /1조|천억|백억|매각|인수|리츠|경매|공매|감정평가|일본은행|연준|IFC|복합개발|사옥|동서울터미널|홈플러스/i;
+    const hotPressCands = rankedPool
+      .filter((item) => {
+        if (cadence === "daily" && item.channel === "culture_lifestyle") return false;
+        if (item.licenseKind === "public_stat_open") return false;
+        const key = String(item.eventClusterId || item.id || item.title);
+        if (usedIds.has(key)) return false;
+        return HOT_CRE_PRESS_RE.test(`${item.title} ${item.summary ?? ""}`);
+      })
+      .sort((a, b) => (b.coverageCount ?? 1) - (a.coverageCount ?? 1));
+    for (const hotCand of hotPressCands.slice(0, 2)) {
+      pushReserved(hotCand);
     }
   }
 
@@ -649,7 +667,7 @@ function pickBalancedAtomCandidates(
   return selected;
 }
 
-function validateAtomAllVariants(params: {
+export function validateAtomAllVariants(params: {
   cadence: V10EnsembleCadence;
   title: string;
   factLine: string;
@@ -732,8 +750,8 @@ function validateAtomAllVariants(params: {
       const maxFactAllowed = /당사\s*집계\(\d{1,2}\/\d{1,2}~|자체\s*집계\(\d{1,2}\/\d{1,2}~/.test(params.factLine)
         ? 75
         : /11조|중대형\s*(?:상가\s*)?평균|ECOS\s*기준/.test(params.factLine)
-          ? 67
-          : 62;
+          ? 70
+          : 68;
       if (countNfcCodepoints(params.factLine) > maxFactAllowed) {
         s0Count += 1;
         messages.push(
@@ -804,323 +822,330 @@ export async function buildVerifiedIssueAtomsBatch(
 }> {
   const cadence = opts.cadence;
   const periodKey = opts.periodKey ?? resolvePeriodKeyForCadence(cadence);
-  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 32, 36));
+  const maxAtoms = Math.max(6, Math.min(opts.maxAtoms ?? 36, 40));
   const warnings: string[] = [];
   let tokensUsed = 0;
 
-  // 당기 잔존 비적격 verified 원자 정리 (다른 기간 원자는 절대 건드리지 않고 페이지 끝까지 확인 후 실제 반영 건수만 기록)
+  // 당기 잔존 비적격 verified 원자 정리 (다른 기간 원자는 절대 건드리지 않고 사유를 기록해 블랙박스 폐기를 차단)
   const effectiveCadence = cadence === "special" ? "daily" : cadence;
   const survivingClusterIds = new Set<string>();
   try {
     const existingVerified = await loadAllVerifiedIssueAtomsForPeriod(supabase, cadence, periodKey);
-    const staleIds = existingVerified
-      .filter((a) => {
-        if (cadence === "daily" && a.channel === "culture_lifestyle") return true;
+    const getStaleReason = (a: V10IssueAtomRecord): string | null => {
+      if (cadence === "daily" && a.channel === "culture_lifestyle") {
+        return "STALE_DAILY_CULTURE_EXCLUDED";
+      }
+      if (
+        !evaluateCreNewsworthiness(
+          { title: a.title, summary: a.factLine, channel: a.channel },
+          { cadence: effectiveCadence },
+        ).passed
+      ) {
+        return "STALE_LOW_NEWSWORTHINESS";
+      }
+      const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
+        ? 75
+        : /11조|중대형\s*(?:상가\s*)?평균|ECOS\s*기준/.test(a.factLine)
+          ? 70
+          : 68;
+      if (countNfcCodepoints(a.factLine) > maxFactAllowed) {
+        return `STALE_FACT_OVERFLOW(${countNfcCodepoints(a.factLine)}>${maxFactAllowed})`;
+      }
+      if (
+        a.sourcePublishedAt &&
+        (a.sourcePublishedAt.startsWith("2025-12-31") ||
+          a.sourcePublishedAt.startsWith("2026-01-01"))
+      ) {
+        return "STALE_LEGACY_NEWYEAR_DATE";
+      }
+      if (
+        (a.eventClusterId ?? "").includes("pub-rone-retail-ys-sp") &&
+        a.regions.includes("mapo_yongsan")
+      ) {
+        return "STALE_REGION_MISMATCH_YS_SP";
+      }
+      if (
+        a.licenseKind !== "public_stat_open" &&
+        a.sourcePublishedAt &&
+        !isArticleFreshForCadence(a.sourcePublishedAt, effectiveCadence)
+      ) {
+        return "STALE_EXPIRED_FRESHNESS";
+      }
+      if (
+        /서울\s*평균(?:은|이|도|\s)*\(?\s*(?:5\.38|9\.90)%/.test(a.factLine) &&
+        !/서울\s*(?:오피스|중대형\s*상가|소규모\s*상가|상가)\s*평균/.test(a.factLine)
+      ) {
+        return "STALE_AMBIGUOUS_SEOUL_AVG";
+      }
+      if (/,\s*서울\s+(?:9\.90|5\.38)%|\d+(?:\.\d+)?(?:%|%p|원|건|배|위)다\.$/.test(a.factLine)) {
+        return "STALE_ORTHOGRAPHY_ENDING";
+      }
+      if (/지표가\s*불명확|내용이\s*불명확|OECD\s+에서/.test(a.factLine)) {
+        return "STALE_VAGUE_METRIC_PHRASE";
+      }
+      if (/차환/.test(`${a.title} ${a.factLine}`)) {
+        return "STALE_FORBIDDEN_TERM_CHAHWAN";
+      }
+      if (
+        /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
+          a.factLine,
+        )
+      ) {
+        return "STALE_ASSET_TYPE_AVG_MISMATCH";
+      }
+      if (/분당·?판교[^.\n]{0,16}4\.10%/.test(a.factLine) && !/판교테크노밸리/.test(a.factLine)) {
+        return "STALE_SAMPLE_SCOPE_PANGYO";
+      }
+      if (/분당·?판교\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(a.factLine)) {
+        return "STALE_SAMPLE_SCOPE_BUNDANG";
+      }
+      if (
+        /국고채[^.\n]{0,18}최종\s*금리|(?:연합뉴스|뉴시스|뉴스1|매일경제|한국경제|서울경제|아시아경제)의\s+[^.\n]{0,24}(?:예상치|전망치)/.test(
+          `${a.title} ${a.factLine}`,
+        )
+      ) {
+        return "STALE_UNVERIFIED_FORECAST";
+      }
+      if (
+        /(?:충격|부실|손실)(?:이|을|은)?\s*(?:약\s*)?\d+(?:\.\d+)?\s*배/.test(a.factLine) &&
+        !/(?:대비|보다|축소액|모의실험)/.test(a.factLine)
+      ) {
+        return "STALE_UNANCHORED_MULTIPLIER";
+      }
+      if (
+        /(?:^|\s)예정처\s+개정세법|국토(?:교통)?부\s*(?:집계상|자료상|자료\s*자체\s*집계상)|잠정\s*\d+건으로\s*참고값입니다|참고값|3\.25%\s*인상|…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원/.test(
+          `${a.title} ${a.factLine}`,
+        )
+      ) {
+        return "STALE_LEGACY_TYPO_OR_STUB";
+      }
+      if (/\[채권마감\]|국고채\s*10년(?:물)?\s*(?:금리|수익률)[^.\n]{0,14}3\.25%|이투데이[^.\n]{0,30}국고채\s*10년|자이C&A|엘지유플러스가\s*28%|7년\s*묵은\s*강남\s*땅|가업승계\s*(?:지원|교육)|차세대\s*CEO\s*과정|3기\s*모집|나주·내포|대전\s*원도심|세종\s*22\.8%|서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|리츠\s*민원|(?<![1-4])분기까지\s*\d+건|^은\s+올해|서울\s*상가\s*평균\s*9\.90%|성수\(뚝섬\)\s*공실률은|(?<![0-9,])735가구|4\.37%?·9\.90%|서울\s*9\.90%\s+신촌|(?:봤|왔|갔|냈|됐|했|났|졌|썼|뒀)다(?=[.!?]|\s|$)/.test(`${a.title} ${a.factLine}`)) {
+        return "STALE_DENYLIST_NOISE_OR_GRAMMAR";
+      }
+      if (/상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) && (!/2024년/.test(a.factLine) || !/38개국/.test(a.factLine))) {
+        return "STALE_OECD_CONTEXT_MISSING";
+      }
+      if (/(?<!재)계약\s*전에/.test(JSON.stringify(a.actionVariants.owner))) {
+        return "STALE_OWNER_BUYER_LEXICON_LEAK";
+      }
+      if (
+        a.sources.some((s) =>
+          /\s+(?:부동산|경제(?:·금융)?|금융|문화(?:·라이프|·아르떼)?|정책(?:·경제)?)$/.test(
+            String(s.source ?? ""),
+          ),
+        )
+      ) {
+        return "STALE_SECTION_SUFFIX_SOURCE";
+      }
+      if (
+        a.regions.length >= 2 &&
+        a.licenseKind !== "public_stat_open" &&
+        /논현동|역삼동|삼성동|서초동|반포동/.test(`${a.title} ${a.factLine}`) &&
+        a.regions.includes("bundang_pangyo")
+      ) {
+        return "STALE_GBD_BUNDANG_CROSS_TAG";
+      }
+      if (
+        a.channel === "economy_finance" &&
+        /오피스[^.\n]{0,16}거래/.test(`${a.title} ${a.factLine}`) &&
+        !/기준금리|국고채|회사채|대출금리/.test(`${a.title} ${a.factLine}`)
+      ) {
+        return "STALE_FINANCE_MISCLASSIFIED_TX";
+      }
+      if (/(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/.test(JSON.stringify(a.actionVariants))) {
+        return "STALE_HONORIFIC_SUBJECT";
+      }
+      if (a.licenseKind === "public_stat_open") {
+        const cid = String(a.eventClusterId ?? "");
+        if (cid.startsWith("evt_")) return "STALE_STAT_EVT_PREFIX";
+        if (a.sources.some((s) => /공공데이터\s*분석/.test(String(s.source ?? "")))) return "STALE_STAT_GENERIC_SOURCE";
+        const pubKstYmd =
+          a.sourcePublishedAt && Number.isFinite(Date.parse(a.sourcePublishedAt))
+            ? new Date(Date.parse(a.sourcePublishedAt) + 9 * 3_600_000).toISOString().slice(0, 10)
+            : "";
+        if (cid.includes("pub-rone-small-rent-ybd")) return "STALE_RONE_SMALL_YBD_RETIRED";
+        if (cid.includes("pub-rone-") && pubKstYmd !== "2026-10-29") return "STALE_RONE_PUB_DATE";
+        if (/pub-bok-(?:curve|loan)[^a-z]*2026-?10/.test(cid) && pubKstYmd !== "2026-11-25") return "STALE_BOK_LOAN_DATE";
+        if (cid.includes("pub-bok-base-rate-change-2026-11") && (pubKstYmd !== "2026-11-26" || !/0\.25%p/.test(a.factLine))) return "STALE_BOK_BASE_DATE";
         if (
-          !evaluateCreNewsworthiness(
-            { title: a.title, summary: a.factLine, channel: a.channel },
-            { cadence: effectiveCadence },
-          ).passed
+          (cid.includes("pub-bok-bond-spread-2026-11") || cid.includes("pub-bok-owner-longcurve-2026-11")) &&
+          (pubKstYmd !== "2026-11-30" || !/월평균/.test(a.factLine))
         ) {
-          return true;
-        }
-        const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
-          ? 75
-          : /11조|중대형\s*(?:상가\s*)?평균|ECOS\s*기준/.test(a.factLine)
-            ? 67
-            : 62;
-        if (countNfcCodepoints(a.factLine) > maxFactAllowed) return true;
-        if (
-          a.sourcePublishedAt &&
-          (a.sourcePublishedAt.startsWith("2025-12-31") ||
-            a.sourcePublishedAt.startsWith("2026-01-01"))
-        ) {
-          return true;
-        }
-        if (
-          (a.eventClusterId ?? "").includes("pub-rone-retail-ys-sp") &&
-          a.regions.includes("mapo_yongsan")
-        ) {
-          return true;
-        }
-        if (
-          a.licenseKind !== "public_stat_open" &&
-          a.sourcePublishedAt &&
-          !isArticleFreshForCadence(a.sourcePublishedAt, effectiveCadence)
-        ) {
-          return true;
-        }
-        if (
-          /서울\s*평균(?:은|이|도|\s)*\(?\s*(?:5\.38|9\.90)%/.test(a.factLine) &&
-          !/서울\s*(?:오피스|중대형\s*상가|소규모\s*상가|상가)\s*평균/.test(a.factLine)
-        ) {
-          return true;
-        }
-        if (/,\s*서울\s+(?:9\.90|5\.38)%|\d+(?:\.\d+)?(?:%|%p|원|건|배|위)다\.$/.test(a.factLine)) {
-          return true;
-        }
-        if (/지표가\s*불명확|내용이\s*불명확|OECD\s+에서/.test(a.factLine)) {
-          return true;
-        }
-        if (/차환/.test(`${a.title} ${a.factLine}`)) {
-          return true;
-        }
-        if (
-          /서울\s*오피스\s*평균[^.\n]{0,14}9\.90%|서울\s*(?:중대형\s*|소규모\s*)?상가\s*평균[^.\n]{0,14}5\.38%/.test(
-            a.factLine,
-          )
-        ) {
-          return true;
-        }
-        if (/분당·?판교[^.\n]{0,16}4\.10%/.test(a.factLine) && !/판교테크노밸리/.test(a.factLine)) {
-          return true;
-        }
-        if (/분당·?판교\s*(?:중대형\s*)?상가[^.\n]{0,14}0\.60%/.test(a.factLine)) {
-          return true;
-        }
-        if (
-          /국고채[^.\n]{0,18}최종\s*금리|(?:연합뉴스|뉴시스|뉴스1|매일경제|한국경제|서울경제|아시아경제)의\s+[^.\n]{0,24}(?:예상치|전망치)/.test(
-            `${a.title} ${a.factLine}`,
-          )
-        ) {
-          return true;
-        }
-        if (
-          /(?:충격|부실|손실)(?:이|을|은)?\s*(?:약\s*)?\d+(?:\.\d+)?\s*배/.test(a.factLine) &&
-          !/(?:대비|보다|축소액|모의실험)/.test(a.factLine)
-        ) {
-          return true;
-        }
-        if (
-          /(?:^|\s)예정처\s+개정세법|국토(?:교통)?부\s*(?:집계상|자료상|자료\s*자체\s*집계상)|잠정\s*\d+건으로\s*참고값입니다|참고값|3\.25%\s*인상|…|\.{2,}|수치가\s*확인됐습니다|\d+\s+조원/.test(
-            `${a.title} ${a.factLine}`,
-          )
-        ) {
-          return true;
-        }
-        if (/\[채권마감\]|국고채\s*10년(?:물)?\s*(?:금리|수익률)[^.\n]{0,14}3\.25%|이투데이[^.\n]{0,30}국고채\s*10년|자이C&A|엘지유플러스가\s*28%|7년\s*묵은\s*강남\s*땅|가업승계\s*(?:지원|교육)|차세대\s*CEO\s*과정|3기\s*모집|나주·내포|대전\s*원도심|세종\s*22\.8%|서서울미술관|풍경채|서울\s*건축문화대상|한국춤|춤\s*페스티벌|보행도시\s*국제컨퍼런스|도시공간정책\s*국제컨퍼런스|단독주택\s*보유세|개포동[^.\n]{0,18}단독\s*보유세|압구정[^.\n]{0,20}60억\s*원|주택\s*가격\s*사례|광주\s*상권|외국인\s*소비\s*동향을\s*보도|강남은\s*미용,\s*한남은\s*쇼핑|세율\s*유지에도\s*늘어난\s*(?:배경|이유)|리츠\s*민원|(?<![1-4])분기까지\s*\d+건|^은\s+올해|서울\s*상가\s*평균\s*9\.90%|성수\(뚝섬\)\s*공실률은|(?<![0-9,])735가구|4\.37%?·9\.90%|서울\s*9\.90%\s+신촌|(?:봤|왔|갔|냈|됐|했|났|졌|썼|뒀)다(?=[.!?]|\s|$)/.test(`${a.title} ${a.factLine}`)) {
-          return true;
-        }
-        if (/상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine) && (!/2024년/.test(a.factLine) || !/38개국/.test(a.factLine))) {
-          return true;
-        }
-        if (/(?<!재)계약\s*전에/.test(JSON.stringify(a.actionVariants.owner))) {
-          return true;
-        }
-        if (
-          a.sources.some((s) =>
-            /\s+(?:부동산|경제(?:·금융)?|금융|문화(?:·라이프|·아르떼)?|정책(?:·경제)?)$/.test(
-              String(s.source ?? ""),
-            ),
-          )
-        ) {
-          return true;
-        }
-        if (
-          a.regions.length >= 2 &&
-          a.licenseKind !== "public_stat_open" &&
-          /논현동|역삼동|삼성동|서초동|반포동/.test(`${a.title} ${a.factLine}`) &&
-          a.regions.includes("bundang_pangyo")
-        ) {
-          return true;
-        }
-        if (
-          a.channel === "economy_finance" &&
-          /오피스[^.\n]{0,16}거래/.test(`${a.title} ${a.factLine}`) &&
-          !/기준금리|국고채|회사채|대출금리/.test(`${a.title} ${a.factLine}`)
-        ) {
-          return true;
-        }
-        if (/(?:독자|대표|건물주|소유주|매수자)(?:님)?(?:은|는|께서는)\s+/.test(JSON.stringify(a.actionVariants))) {
-          return true;
-        }
-        // v10.4 / v10.5 R2.7: 공식 기관 원명 출처, 5억 원 이상·최근 계약일·나보포커스 187호·정서법('공실률은', 'OECD 통계로 본') 일관 정화
-        if (a.licenseKind === "public_stat_open") {
-          const cid = String(a.eventClusterId ?? "");
-          if (cid.startsWith("evt_")) return true;
-          if (a.sources.some((s) => /공공데이터\s*분석/.test(String(s.source ?? "")))) return true;
-          const pubKstYmd =
-            a.sourcePublishedAt && Number.isFinite(Date.parse(a.sourcePublishedAt))
-              ? new Date(Date.parse(a.sourcePublishedAt) + 9 * 3_600_000).toISOString().slice(0, 10)
-              : "";
-          if (cid.includes("pub-rone-small-rent-ybd")) return true;
-          if (cid.includes("pub-rone-") && pubKstYmd !== "2026-10-29") return true;
-          if (/pub-bok-(?:curve|loan)[^a-z]*2026-?10/.test(cid) && pubKstYmd !== "2026-11-25") return true;
-          if (cid.includes("pub-bok-base-rate-change-2026-11") && (pubKstYmd !== "2026-11-26" || !/0\.25%p/.test(a.factLine))) return true;
-          if (
-            (cid.includes("pub-bok-bond-spread-2026-11") || cid.includes("pub-bok-owner-longcurve-2026-11")) &&
-            (pubKstYmd !== "2026-11-30" || !/월평균/.test(a.factLine))
-          ) {
-            return true;
-          }
-          if (
-            cid.includes("pub-nabo-") &&
-            (pubKstYmd !== "2026-12-08" ||
-              !/국회예산정책처는/.test(a.factLine) ||
-              !/2027~2031년/.test(a.factLine) ||
-              !/주택\s*등\s*종부세/.test(a.factLine))
-          ) {
-            return true;
-          }
-          if (
-            cid.includes("pub-oecd-") &&
-            (pubKstYmd !== "2026-12-10" || !/감정평가\s*과세/.test(JSON.stringify(a.actionVariants.owner)))
-          ) {
-            return true;
-          }
-          if (
-            cid.includes("pub-bok-daily-ktb3y") &&
-            (/연\s*\d+\.\d+%/.test(a.title) ||
-              !/ECOS\s*기준/.test(a.factLine) ||
-              !/전주\s*말/.test(a.factLine) ||
-              countNfcCodepoints(a.factLine) > 65 ||
-              /\(\d+일\s*연\s*\d/.test(a.factLine))
-          ) {
-            return true;
-          }
-          if (
-            cid.includes("pub-rone-retail-bbd") &&
-            (/서울\s*중대형\s*상가\s*평균/.test(a.factLine) ||
-              /경기\s*중대형\s*상가\s*평균/.test(a.factLine) ||
-              !/경기\s*중대형\s*평균/.test(a.factLine) ||
-              !/표본\s*(?:상권|조사)/.test(JSON.stringify(a.actionVariants.owner)) ||
-              /0\.60%/.test(a.title))
-          ) {
-            return true;
-          }
-          if (
-            cid.includes("pub-rone-retail-ys-sp") &&
-            (a.regions.includes("mapo_yongsan") ||
-              !/중대형\s*상가/.test(a.factLine) ||
-              /서울\s*중대형\s*상가\s*평균/.test(a.factLine))
-          ) {
-            return true;
-          }
-          if (
-            cid.includes("pub-rone-retail-seongsu") &&
-            /서울\s*중대형\s*상가\s*평균/.test(a.factLine)
-          ) {
-            return true;
-          }
-          if (cid.includes("pub-rone-retail-ybd") && (/4\.27%/.test(a.factLine) || /17\.45%·9\.90%/.test(a.factLine))) {
-            return true;
-          }
-        }
-        // 공식 나보포커스 제187호·OECD 세입통계 원자가 존재하므로 동일 수치 언론 재인용 중복 원자 제거
-        if (
-          a.licenseKind !== "public_stat_open" &&
-          /11조\s*7,?427억|상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine)
-        ) {
-          return true;
+          return "STALE_BOK_MONTHLY_DATE";
         }
         if (
-          /5억\+|\d+\.\d+%·(?:분당역세권|논현)|^OECD\s*통계\s+2024년|부속토지\s*세후\s*수지|시세를\s*보실\s*때입니다/.test(
-            `${a.title} ${a.factLine} ${JSON.stringify(a.actionVariants)}`,
-          )
+          cid.includes("pub-nabo-") &&
+          (pubKstYmd !== "2026-12-08" ||
+            !/국회예산정책처는/.test(a.factLine) ||
+            !/2027~2031년/.test(a.factLine) ||
+            !/주택\s*등\s*종부세/.test(a.factLine))
         ) {
-          return true;
+          return "STALE_NABO_SCOPE_MISSING";
         }
         if (
-          /풍납동[^.\n]{0,28}33층/.test(a.factLine) &&
-          (!/매출\s*공백/.test(a.actionVariants.owner.negative) ||
-            !/배후\s*세대/.test(JSON.stringify(a.actionVariants.owner)))
+          cid.includes("pub-oecd-") &&
+          (pubKstYmd !== "2026-12-10" || !/감정평가\s*과세/.test(JSON.stringify(a.actionVariants.owner)))
         ) {
-          return true;
-        }
-        if (/2030년[^.\n]{0,16}공실률(?:이|은|을)?\s*12%/.test(`${a.title} ${a.factLine}`)) {
-          return true;
+          return "STALE_OECD_DATE_OR_ACTION";
         }
         if (
-          (/1167억|성수동1가/.test(`${a.title} ${a.factLine}`) && /성수동1가/.test(a.factLine) && !/디비리츠/.test(a.factLine)) ||
-          (/16조/.test(`${a.title} ${a.factLine}`) && !/4,152만/.test(a.factLine)) ||
-          /4,152만\s*원$/.test(a.title) ||
-          (a.regions.includes("bundang_pangyo") && /15조\s*9,?000억/.test(a.factLine) && !/한국경제/.test(a.factLine))
+          cid.includes("pub-bok-daily-ktb3y") &&
+          (/연\s*\d+\.\d+%/.test(a.title) ||
+            !/ECOS\s*기준/.test(a.factLine) ||
+            !/전주\s*말/.test(a.factLine) ||
+            countNfcCodepoints(a.factLine) > 65 ||
+            /\(\d+일\s*연\s*\d/.test(a.factLine))
         ) {
-          return true;
+          return "STALE_KTB3Y_FORMAT";
         }
         if (
-          a.licenseKind !== "public_stat_open" &&
-          /서울\s*오피스/.test(`${a.title} ${a.factLine}`) &&
-          !/분당|판교/.test(`${a.title} ${a.factLine}`) &&
-          a.regions.includes("bundang_pangyo")
+          cid.includes("pub-rone-retail-bbd") &&
+          (/서울\s*중대형\s*상가\s*평균/.test(a.factLine) ||
+            /경기\s*중대형\s*상가\s*평균/.test(a.factLine) ||
+            !/경기\s*중대형\s*평균/.test(a.factLine) ||
+            !/표본\s*(?:상권|조사)/.test(JSON.stringify(a.actionVariants.owner)) ||
+            /0\.60%/.test(a.title))
         ) {
-          return true;
+          return "STALE_RONE_BBD_SCOPE";
         }
         if (
-          (a.eventClusterId ?? "").includes("molit-recent-") &&
-          (!/5억\s*원\s*이상/.test(a.factLine) ||
-            !/당사\s*집계/.test(a.factLine) ||
-            !/최근\s*계약일/.test(a.factLine) ||
-            /11\/2~12\/17/.test(a.factLine) ||
-            /45일\s*신고|최근\s*계약\s*\d{1,2}월/.test(a.title))
+          cid.includes("pub-rone-retail-ys-sp") &&
+          (a.regions.includes("mapo_yongsan") ||
+            !/중대형\s*상가/.test(a.factLine) ||
+            /서울\s*중대형\s*상가\s*평균/.test(a.factLine))
         ) {
-          return true;
-        }
-        if (/(?:전체|총)\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(a.factLine)) {
-          return true;
-        }
-        // 다중 권역 태그가 붙은 비공공통계 원자에 실제 본문과 무관한 권역 태그(예: 풍납동 단독 원자의 'gbd')가 남았으면 정화
-        if (a.regions.length >= 2 && a.licenseKind !== "public_stat_open") {
-          const atomText = `${a.title} ${a.factLine}`;
-          const matchedKeys = new Set<string>(
-            REGION_FOREIGN_ANCHOR_PATTERNS.filter((p) => p.re.test(atomText)).map((p) =>
-              p.key === "mapo"
-                ? "mapo_yongsan"
-                : p.key === "songpa"
-                  ? "songpa_gangdong"
-                  : p.key === "bundang"
-                    ? "bundang_pangyo"
-                    : p.key,
-            ),
-          );
-          if (matchedKeys.size > 0 && a.regions.some((r) => r !== "all" && !matchedKeys.has(r))) {
-            return true;
-          }
-        }
-        // 수치 없는 제목 반복형 안내 스텁 원자('정책브리핑은 ... 세액 증가 배경을 설명했습니다.') 정화
-        const strippedForMetric = a.factLine
-          .replace(/20\d{2}년/g, "")
-          .replace(/\d{1,2}(?:분기|월|일)/g, "");
-        if (
-          !/\d+(?:\.\d+)?(?:%|%p|bp|원|조|억|만|건|층|위|배|가구|㎡|평)/.test(strippedForMetric) &&
-          /(?:설명|안내|소개)했습니다\.?$/.test(a.factLine)
-        ) {
-          return true;
+          return "STALE_RONE_YSSP_SCOPE";
         }
         if (
-          /(?<![0-9'])26년\s*[1-4]분기|([1-4]분기)\s*공실(?:률)?은\s*(?:잠실|성수|분당역세권|영등포역|압구정|청담)/.test(
-            a.factLine,
-          )
+          cid.includes("pub-rone-retail-seongsu") &&
+          /서울\s*중대형\s*상가\s*평균/.test(a.factLine)
         ) {
-          return true;
+          return "STALE_RONE_SEONGSU_SCOPE";
         }
-        if (
-          /(?:영등포·?여의도|여의도·?영등포)\s*소규모\s*상가[^.\n]{0,18}8\.06%|분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,16}0\.60%|서울\s*상가\s*평균[^.\n]{0,14}9\.90%|국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)|리츠\s*공시[·와\s]*자산\s*위치/.test(
-            `${a.title} ${a.factLine}`,
-          )
-        ) {
-          return true;
+        if (cid.includes("pub-rone-retail-ybd") && (/4\.27%/.test(a.factLine) || /17\.45%·9\.90%/.test(a.factLine))) {
+          return "STALE_RONE_YBD_SCOPE";
         }
-        if (
-          a.licenseKind !== "public_stat_open" &&
-          a.sources.some((s) =>
-            /^(?:경제·업계\s*보도|업계\s*보도|언론\s*보도)$/.test(String(s.source ?? "").trim()),
-          )
-        ) {
-          return true;
+      }
+      if (
+        a.licenseKind !== "public_stat_open" &&
+        /11조\s*7,?427억|상속·?증여세[^.\n]{0,24}2\.4%/.test(a.factLine)
+      ) {
+        return "STALE_DUPLICATE_TAX_PRESS";
+      }
+      if (
+        /5억\+|\d+\.\d+%·(?:분당역세권|논현)|^OECD\s*통계\s+2024년|부속토지\s*세후\s*수지|시세를\s*보실\s*때입니다/.test(
+          `${a.title} ${a.factLine} ${JSON.stringify(a.actionVariants)}`,
+        )
+      ) {
+        return "STALE_LEGACY_ABBREV_OR_TERM";
+      }
+      if (
+        /풍납동[^.\n]{0,28}33층/.test(a.factLine) &&
+        (!/매출\s*공백/.test(a.actionVariants.owner.negative) ||
+          !/배후\s*세대/.test(JSON.stringify(a.actionVariants.owner)))
+      ) {
+        return "STALE_PUNGNAP_OWNER_ANGLE";
+      }
+      if (/2030년[^.\n]{0,16}공실률(?:이|은|을)?\s*12%/.test(`${a.title} ${a.factLine}`)) {
+        return "STALE_UNVERIFIED_2030_12PCT";
+      }
+      if (
+        (/1167억|성수동1가/.test(`${a.title} ${a.factLine}`) && /성수동1가/.test(a.factLine) && !/디비리츠/.test(a.factLine)) ||
+        (/16조/.test(`${a.title} ${a.factLine}`) && !/4,152만/.test(a.factLine)) ||
+        /4,152만\s*원$/.test(a.title) ||
+        (a.regions.includes("bundang_pangyo") && /15조\s*9,?000억/.test(a.factLine) && !/한국경제/.test(a.factLine))
+      ) {
+        return "STALE_MISATTRIBUTED_FIGURE";
+      }
+      if (
+        a.licenseKind !== "public_stat_open" &&
+        /서울\s*오피스/.test(`${a.title} ${a.factLine}`) &&
+        !/분당|판교/.test(`${a.title} ${a.factLine}`) &&
+        a.regions.includes("bundang_pangyo")
+      ) {
+        return "STALE_SEOUL_OFFICE_IN_BBD";
+      }
+      if (
+        (a.eventClusterId ?? "").includes("molit-recent-") &&
+        (!/5억\s*원\s*이상/.test(a.factLine) ||
+          !/당사\s*집계/.test(a.factLine) ||
+          !/최근\s*계약일/.test(a.factLine) ||
+          /11\/2~12\/17/.test(a.factLine) ||
+          /45일\s*신고|최근\s*계약\s*\d{1,2}월/.test(a.title))
+      ) {
+        return "STALE_MOLIT_CONTRACT";
+      }
+      if (/(?:전체|총)\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(a.factLine)) {
+        return "STALE_PUNGNAP_DENOMINATOR";
+      }
+      if (a.regions.length >= 2 && a.licenseKind !== "public_stat_open") {
+        const atomText = `${a.title} ${a.factLine}`;
+        const matchedKeys = new Set<string>(
+          REGION_FOREIGN_ANCHOR_PATTERNS.filter((p) => p.re.test(atomText)).map((p) =>
+            p.key === "mapo"
+              ? "mapo_yongsan"
+              : p.key === "songpa"
+                ? "songpa_gangdong"
+                : p.key === "bundang"
+                  ? "bundang_pangyo"
+                  : p.key,
+          ),
+        );
+        if (matchedKeys.size > 0 && a.regions.some((r) => r !== "all" && !matchedKeys.has(r))) {
+          return "STALE_MULTI_REGION_LEAK";
         }
-        if (
-          /(?:금리\s*(?:하락|상승|급등|급락)|자산규모\s*(?:확대|증가|축소|감소))/.test(a.title) &&
-          !/전월|전년|전분기|대비|[+-]?\d+(?:\.\d+)?%p|\d+(?:\.\d+)?bp|에서\s*연?\s*\d|올라|내려|상승|하락|인상|인하|증가|감소|확대|축소|돌파|넘어/.test(
-            a.factLine,
-          )
-        ) {
-          return true;
-        }
-        return false;
-      })
-      .map((a) => a.id)
-      .filter(Boolean);
+      }
+      const strippedForMetric = a.factLine
+        .replace(/20\d{2}년/g, "")
+        .replace(/\d{1,2}(?:분기|월|일)/g, "");
+      if (
+        !/\d+(?:\.\d+)?(?:%|%p|bp|원|조|억|만|건|층|위|배|가구|㎡|평)/.test(strippedForMetric) &&
+        /(?:설명|안내|소개)했습니다\.?$/.test(a.factLine)
+      ) {
+        return "STALE_NO_METRIC_STUB";
+      }
+      if (
+        /(?<![0-9'])26년\s*[1-4]분기|([1-4]분기)\s*공실(?:률)?은\s*(?:잠실|성수|분당역세권|영등포역|압구정|청담)/.test(
+          a.factLine,
+        )
+      ) {
+        return "STALE_YEAR_OR_TYPE_PREFIX";
+      }
+      if (
+        /(?:영등포·?여의도|여의도·?영등포)\s*소규모\s*상가[^.\n]{0,18}8\.06%|분당(?!역세권)(?:·?판교)?\s*(?:중대형\s*)?상가[^.\n]{0,16}0\.60%|서울\s*상가\s*평균[^.\n]{0,14}9\.90%|국토(?:교통)?부\s*(?:집계로|자료\s*집계상|집계상|자료상)|리츠\s*공시[·와\s]*자산\s*위치/.test(
+          `${a.title} ${a.factLine}`,
+        )
+      ) {
+        return "STALE_RONE_NOMENCLATURE";
+      }
+      if (
+        a.licenseKind !== "public_stat_open" &&
+        a.sources.some((s) =>
+          /^(?:경제·업계\s*보도|업계\s*보도|언론\s*보도)$/.test(String(s.source ?? "").trim()),
+        )
+      ) {
+        return "STALE_ANON_SOURCE";
+      }
+      if (
+        /(?:금리\s*(?:하락|상승|급등|급락)|자산규모\s*(?:확대|증가|축소|감소))/.test(a.title) &&
+        !/전월|전년|전분기|대비|[+-]?\d+(?:\.\d+)?%p|\d+(?:\.\d+)?bp|에서\s*연?\s*\d|올라|내려|상승|하락|인상|인하|증가|감소|확대|축소|돌파|넘어/.test(
+          a.factLine,
+        )
+      ) {
+        return "STALE_DELTA_TITLE_WITHOUT_CHANGE";
+      }
+      return null;
+    };
+
+    const staleReasonById: Record<string, string> = {};
+    const staleIds: string[] = [];
+    for (const a of existingVerified) {
+      const reason = getStaleReason(a);
+      if (reason && a.id) {
+        staleIds.push(a.id);
+        staleReasonById[a.id] = reason;
+      }
+    }
     const staleIdSet = new Set(staleIds);
     for (const a of existingVerified) {
       if (!staleIdSet.has(a.id) && a.eventClusterId) {
@@ -1132,6 +1157,7 @@ export async function buildVerifiedIssueAtomsBatch(
         cadence,
         periodKey,
         ids: staleIds,
+        reasonsById: staleReasonById,
       });
       warnings.push(
         `PURGED_STALE_ATOMS:target=${purgeRes.targetCount},purged=${purgeRes.purgedCount},failed=${purgeRes.failedCount}`,
@@ -1172,9 +1198,19 @@ export async function buildVerifiedIssueAtomsBatch(
     if (k1 && rawSum) rawSummaryByItemKey.set(k1, rawSum);
     if (k2 && rawSum) rawSummaryByItemKey.set(k2, rawSum);
   }
-  const rightsSafe = filterPoolForExternalLlmInput(
+  const rightsSafeRaw = filterPoolForExternalLlmInput(
     withAtoms as unknown as Array<Record<string, unknown>>,
   ) as unknown as NewsPoolItem[];
+  // 게이트 평가 전에 URL/바이라인에서 익명 출처('경제·업계 보도')·섹션 접미어를 정규화해 정상 기사 입구 탈락을 방지한다.
+  const rightsSafe = rightsSafeRaw.map((item) => ({
+    ...item,
+    source: normalizePublisherSource({
+      source: item.source,
+      url: item.url,
+      title: item.title,
+      summary: rawSummaryByItemKey.get(String(item.id || "")) || item.summary,
+    }),
+  }));
   const newsGatePassed = rightsSafe.filter(
     (item) => evaluateCreNewsworthiness(item, { cadence }).passed,
   );
@@ -1235,8 +1271,12 @@ export async function buildVerifiedIssueAtomsBatch(
       continue;
     }
     const rawSummary = rawSummaryByItemKey.get(expectedId) || rawSummaryByItemKey.get(clusterId);
+    const dossierText = typeof (item as { dossierMemo?: unknown }).dossierMemo === "string"
+      ? String((item as { dossierMemo?: string }).dossierMemo)
+      : "";
+    const integritySummary = [rawSummary, dossierText].filter(Boolean).join("\n");
     const integrity = validateClaimTupleIntegrity(
-      rawSummary ? { ...item, summary: rawSummary } : item,
+      integritySummary ? { ...item, summary: integritySummary } : item,
     );
     if (!integrity.valid) {
       warnings.push(`THIN_SNIPPET_DROPPED:${expectedId}`);
@@ -1258,7 +1298,7 @@ export async function buildVerifiedIssueAtomsBatch(
   const systemPrompt = `${V9_POSITIVE_STYLEBOOK}
 
 [v10 Layer A 원자 생성 계약 — R2.2 단일 예산]
-1. 각 입력 기사 id에 대해 title(${R22_COPY_BUDGET.cardTitleTargetMaxNfc}자 이하 체언형·사건형 경제지 제목: 반드시 주체+사건결과/변화 임팩트를 담고 '동향 점검'·'양호'·'주목'·'집계' 같은 밋밋한 꼬리 금지), 불변 factLine(기관·시점·원문 수치 포함 완결 1문장, 반드시 공백 포함 ${R22_COPY_BUDGET.cardFactTargetMinNfc}~${R22_COPY_BUDGET.cardFactTargetMaxNfc}자 이내 / 절대 58자 초과 금지), 그리고 독자×관점 6종 actionVariants(${R22_COPY_BUDGET.cardActionTargetMinNfc}~${R22_COPY_BUDGET.cardActionTargetMaxNfc}자) + 짧은 변주 shortActionVariants(${R22_COPY_BUDGET.cardShortActionTargetMinNfc}~${R22_COPY_BUDGET.cardShortActionTargetMaxNfc}자)를 반환합니다(factLine+actionLine 합계 <= ${R22_COPY_BUDGET.cardBriefMaxNfc}자).
+1. 각 입력 기사 id에 대해 title(${R22_COPY_BUDGET.cardTitleTargetMaxNfc}자 이하 체언형·사건형 경제지 제목: 반드시 주체+사건결과/변화 임팩트를 담고 '동향 점검'·'양호'·'주목'·'집계' 같은 밋밋한 꼬리 금지), 불변 factLine(기관·시점·원문 수치 포함 완결 1문장, 반드시 공백 포함 ${R22_COPY_BUDGET.cardFactTargetMinNfc}~${R22_COPY_BUDGET.cardFactTargetMaxNfc}자 목표 / 최대 64자 · 절대 68자 초과 금지), 그리고 독자×관점 6종 actionVariants(${R22_COPY_BUDGET.cardActionTargetMinNfc}~${R22_COPY_BUDGET.cardActionTargetMaxNfc}자) + 짧은 변주 shortActionVariants(${R22_COPY_BUDGET.cardShortActionTargetMinNfc}~${R22_COPY_BUDGET.cardShortActionTargetMaxNfc}자)를 반환합니다(factLine+actionLine 합계 <= ${R22_COPY_BUDGET.cardBriefMaxNfc}자).
    - 개정세법 기사는 factLine에 '5년간 세수 11조 7,427억 원 순증'과 '종부세 약 10.5조 원 증가'를 함께 쓰고('개정세법 전체로' 대신 '개정세법으로' 사용), title에 '전망/추계'를 포함하세요. CBRE 등 리서치 기사는 원문에 명시된 상권명·집계기간·핵심 수치(%)를 그대로 유지하세요.
    - OECD 조세·보유세 기사에서 보유세 비중 '3.5%'를 언급하면 반드시 '38개국 중 12위'를, 통계 기준연도('2024년')와 보도일을 구분해 쓰세요.
    - 판교테크노밸리·분당역세권·영등포역 등 세부 상권명은 원문 명칭 그대로 쓰고, 상권 격차 기사는 비교 대상 두 수치를 모두 factLine에 포함하세요('서울 중대형 상가 평균 9.90%'의 '중대형' 생략 금지).
@@ -1314,6 +1354,10 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
       licenseKind: item.licenseKind || "publisher_link_only",
       title: item.title,
       factSummary: sanitizeReaderText(item.summary || "").slice(0, 280),
+      ...(typeof (item as { dossierMemo?: unknown }).dossierMemo === "string" &&
+      (item as { dossierMemo: string }).dossierMemo
+        ? { dossierMemo: (item as { dossierMemo: string }).dossierMemo.slice(0, 320) }
+        : {}),
       lockedClaims: claimEnvelopes[idx].lockedSummaryLines,
       scopeNotes: claimEnvelopes[idx].scopeGuardNotes,
     }));
@@ -1714,7 +1758,16 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
                 },
               }
             : undefined;
-        const groundingContext = `${srcItem.title}\n${srcItem.summary ?? ""}\n${claimEnvelopes[k].lockedSummaryLines.join("\n")}`;
+        const groundingContext = [
+          srcItem.title,
+          srcItem.summary ?? "",
+          typeof (srcItem as { dossierMemo?: unknown }).dossierMemo === "string"
+            ? String((srcItem as { dossierMemo?: string }).dossierMemo)
+            : "",
+          claimEnvelopes[k].lockedSummaryLines.join("\n"),
+        ]
+          .filter(Boolean)
+          .join("\n");
         const validation = validateAtomAllVariants({
           cadence,
           title,
