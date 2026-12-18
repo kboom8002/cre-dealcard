@@ -2539,7 +2539,7 @@ export async function buildMasterEnsemblesBatch(
 3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. 모든 브리핑 줄에는 반드시 연도·월·분기 외의 실제 통계·금액·건수·층수 수치가 최소 1개 이상 들어가야 합니다('신규 차입 비용을 보여줍니다'·'공실은 컸습니다'처럼 수치 없는 문장 절대 금지). 상속·증여세 2.4%를 쓸 때는 반드시 '2024년 한국 상속·증여세 비중은 2.4%로 OECD 38개국 중 1위입니다.'처럼 'OECD 38개국 중 1위'를 함께 밝히고, 45일 통건물 잠정 건수를 쓸 때는 반드시 '최근 45일'을 명시하세요.
 4. owner_* 조합에는 매수 권유('매입가'·'관심 건물'·'인수 대출'·'계약 전에')를 쓰지 말고 보유 자산 운영·임대차·대환·매각 시점 관점으로 작성하세요.
 5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '인수 금리'('인수 대출 금리' 사용), '예정처 개정세법'('예정처는 개정세법으로' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
-6. [수치 3회 반복 금지 & 무수치 빈 브리핑 금지] 같은 정밀 수치(%)가 표지 + 브리핑 + 이슈 카드 세 곳에 모두 등장하면 S1 결함으로 탈락합니다. 표지에 이미 들어간 % 수치는 브리핑에서 다시 쓰지 말고, 반드시 표지에 쓰지 않은 다른 이슈 카드의 구체 수치(예: 다른 자산군/비교 상권 공실률 %, 서울 평균 9.90%·5.38%, 통건물 잠정 거래건수, 기준금리 연 3.25%·기업대출금리 연 4.55%, 세수 10.5조 원·2.4%)를 담은 사실 문장으로 브리핑 3줄을 채우세요(절대 수치·비교대상 없이 '~공실률은 낮았습니다'·'저공실입니다'·'두 자릿수입니다'·'오피스 공실률은 상가보다 낮습니다'·'종부세 대상에서 제외됩니다' 같은 빈 문장을 쓰지 마세요).${monthlyBriefingContract}
+6. [수치 3회 반복 금지 & 무수치 빈 브리핑 금지] 같은 정밀 수치(%, 만 원·억 원 단위 금액)가 표지 + 브리핑 + 이슈 카드 세 곳에 모두 등장하면 S1/S2 결함으로 탈락합니다. 표지에 이미 들어간 % 수치나 핵심 금액(예: 4,152만 원)은 브리핑에서 다시 쓰지 말고, 반드시 표지에 쓰지 않은 비교 기준 수치(예: 서울 평균 3,227만 원·9.90%·5.38%, 다른 자산군/비교 상권 공실률 %, 통건물 잠정 거래건수, 기준금리 연 3.25%·기업대출금리 연 4.55%, 세수 10.5조 원·2.4%)를 담은 사실 문장으로 브리핑 3줄을 채우세요(절대 수치·비교대상 없이 '~공실률은 낮았습니다'·'저공실입니다'·'두 자릿수입니다'·'오피스 공실률은 상가보다 낮습니다'·'종부세 대상에서 제외됩니다' 같은 빈 문장을 쓰지 마세요).${monthlyBriefingContract}
 
 [필수 JSON 출력 스키마 — 반드시 아래 6개 키를 모두 포함]
 {
@@ -3644,19 +3644,29 @@ export async function buildMasterEnsemblesBatch(
                 fixChunk.map(async (fix) => {
                   try {
                     const otherSlotsPctCounts = new Map<string, number>();
+                    const extractPctAndPriceKeys = (txt: string): string[] => {
+                      const pcts = txt.match(/\d+\.\d+%/g) ?? [];
+                      const prices =
+                        txt.match(
+                          /\d[\d,]*(?:\.\d+)?\s*(?:만\s*원|억\s*원|조\s*원)(?!\s*(?:이상|미만|이하))/g,
+                        ) ?? [];
+                      return Array.from(
+                        new Set([...pcts, ...prices.map((p) => p.replace(/\s+/g, " ").trim())]),
+                      );
+                    };
                     if (fix.slotId !== "headline") {
-                      for (const m of new Set(headline.match(/\d+\.\d+%/g) ?? [])) {
+                      for (const m of extractPctAndPriceKeys(headline)) {
                         otherSlotsPctCounts.set(m, (otherSlotsPctCounts.get(m) ?? 0) + 1);
                       }
                     }
                     briefingBullets.forEach((b, bIdx) => {
                       if (`briefing[${bIdx}]` === fix.slotId) return;
-                      for (const m of new Set(b.match(/\d+\.\d+%/g) ?? [])) {
+                      for (const m of extractPctAndPriceKeys(b)) {
                         otherSlotsPctCounts.set(m, (otherSlotsPctCounts.get(m) ?? 0) + 1);
                       }
                     });
                     for (const u of unitIssuesSnapshot) {
-                      for (const m of new Set(`${u.title} ${u.brief}`.match(/\d+\.\d+%/g) ?? [])) {
+                      for (const m of extractPctAndPriceKeys(`${u.title} ${u.brief}`)) {
                         otherSlotsPctCounts.set(m, (otherSlotsPctCounts.get(m) ?? 0) + 1);
                       }
                     }

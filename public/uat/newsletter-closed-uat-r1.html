@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CREDeal 부동산 뉴스레터 1차 Closed UAT 피드백</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --navy: #0f172a;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0 0 56px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      word-break: keep-all;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 16px 14px 40px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      border-radius: var(--radius);
+      padding: 22px 20px;
+      margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      line-height: 1.32;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      font-size: 15px;
+      color: #e2e8f0;
+    }
+    .safety-banner {
+      margin-top: 12px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #d1fae5;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .card-title {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .card-sub {
+      margin: 0 0 14px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .mission-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+    .mission-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 14.5px;
+    }
+    .mission-num {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 700;
+      text-decoration: none;
+      background: var(--navy);
+      color: #ffffff;
+    }
+    .btn-link.secondary {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid #bfdbfe;
+    }
+    label.field-label {
+      display: block;
+      font-size: 14.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .chip-btn {
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .chip-btn.active {
+      background: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    @media (max-width: 480px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    input[type="text"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      font-size: 16px;
+      font-family: inherit;
+      color: var(--ink);
+      background: #ffffff;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+    textarea {
+      min-height: 82px;
+      resize: vertical;
+    }
+    .rating-group {
+      border-top: 1px solid #e2e8f0;
+      padding: 12px 0;
+    }
+    .rating-group:first-of-type {
+      border-top: none;
+      padding-top: 0;
+    }
+    .rating-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .rating-name {
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+    .rating-hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .score-pills {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .score-btn {
+      min-height: 46px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 2px;
+      transition: all 0.12s ease;
+    }
+    .score-btn span.lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .score-btn.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .score-btn.selected span.lbl {
+      color: #dbeafe;
+    }
+    .readiness-grid {
+      display: grid;
+      gap: 8px;
+    }
+    .radio-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 10px 12px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 600;
+      background: #ffffff;
+    }
+    .radio-card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: #1e3a8a;
+    }
+    .radio-card input { width: 18px; height: 18px; margin: 0; }
+    .submit-btn {
+      width: 100%;
+      min-height: 54px;
+      border: none;
+      border-radius: 14px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(29, 78, 216, 0.25);
+    }
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .status-box {
+      display: none;
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 14px;
+      font-size: 15px;
+    }
+    .status-box.ok {
+      display: block;
+      background: var(--ok-soft);
+      border: 1.5px solid #6ee7b7;
+      color: #064e3b;
+    }
+    .status-box.err {
+      display: block;
+      background: var(--warn-soft);
+      border: 1.5px solid #fcd34d;
+      color: #78350f;
+    }
+    .copy-btn {
+      margin-top: 10px;
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #047857;
+      background: #ffffff;
+      color: #047857;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .live-mean {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="hero-badge">CREDeal 1차 Closed UAT · 소요 약 10분</div>
+      <h1>부동산 뉴스레터 현장 검수 설문</h1>
+      <p>실제 중개 현장에서 바로 쓸 수 있는 수준인지, 가감 없이 점수(5점 만점)와 개선 의견을 들려주세요.</p>
+      <div class="safety-banner">
+        안심 안내: UAT 기간 중 외부 고객에게 자동 발송되지 않습니다(실발송 0건). 편하게 눌러보고 수정해 보세요.
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">테스트 순서 (10분 코스)</h2>
+      <p class="card-sub">아래 4단계만 순서대로 살펴보신 뒤, 하단 점수표를 채워 제출해 주세요.</p>
+      <ol class="mission-list">
+        <li class="mission-item">
+          <span class="mission-num">1</span>
+          <div><strong>작업실 열기</strong> — 로그인 후 <b>오늘자 일간·주간·월간 초안 3종</b>을 먼저 열어보세요. (2순위 선호권역 혼합·실제 프로필·IM 매물 연결 포함)</div>
+        </li>
+        <li class="mission-item">
+          <span class="mission-num">2</span>
+          <div><strong>기사·차트 읽기</strong> — 표지 훅, 브리핑 3줄, 이슈 카드 문체와 월간 차트 2종·전 분류 점검표가 자연스러운지 보세요.</div>
+        </li>
+        <li class="mission-item">
+          <span class="mission-num">3</span>
+          <div><strong>직접 1건 만들기 &amp; 매물 연결</strong> — 스튜디오에서 권역/어조를 골라 새 초안을 만들고, 매물 1건 코멘트를 수정해 보세요.</div>
+        </li>
+        <li class="mission-item">
+          <span class="mission-num">4</span>
+          <div><strong>미리보기·테스트 발송</strong> — 웹(모바일)/이메일 미리보기로 어색한 줄바꿈이나 정보가 없는지 확인해 주세요.</div>
+        </li>
+      </ol>
+      <div class="cta-row">
+        <a class="btn-link" href="https://www.credeal.net/broker/w/newsletter" target="_blank" rel="noopener noreferrer">
+          뉴스레터 작업실 바로 열기
+        </a>
+        <a class="btn-link secondary" href="https://www.credeal.net/broker/profile" target="_blank" rel="noopener noreferrer">
+          내 명함/프로필 확인
+        </a>
+      </div>
+    </section>
+
+    <form id="uatForm" novalidate>
+      <section class="card">
+        <h2 class="card-title">1. 테스터 정보</h2>
+        <p class="card-sub">누가 어떤 기기로 확인하셨는지 선택해 주세요.</p>
+
+        <div class="preset-row" aria-label="빠른 선택">
+          <button type="button" class="chip-btn" data-preset-name="서교석" data-preset-slug="gyoseok-18c8ba" data-preset-role="broker_author">서교석 중개인</button>
+          <button type="button" class="chip-btn" data-preset-name="이상덕" data-preset-slug="yaky99-ba89ab" data-preset-role="buyer_reader">이상덕 테스터</button>
+          <button type="button" class="chip-btn" data-preset-name="이상은" data-preset-slug="demo" data-preset-role="broker_author">이상은</button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="testerName">성함</label>
+            <input id="testerName" type="text" placeholder="예: 서교석" required />
+          </div>
+          <div>
+            <label class="field-label" for="testerRole">검수 관점</label>
+            <select id="testerRole">
+              <option value="broker_author">현업 중개인 (작성·발송자)</option>
+              <option value="buyer_reader">빌딩 매수자·자산가 (독자)</option>
+              <option value="owner_reader">보유 건물주 (독자)</option>
+              <option value="other">기타 검수자</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="device">주로 본 기기</label>
+            <select id="device">
+              <option value="mobile">스마트폰 (모바일 웹/카톡)</option>
+              <option value="pc">PC 데스크톱</option>
+              <option value="both">스마트폰 + PC 둘 다</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="durationMin">테스트 소요 시간 (분)</label>
+            <input id="durationMin" type="number" min="1" max="180" value="10" />
+          </div>
+        </div>
+        <input id="brokerSlug" type="hidden" value="gyoseok-18c8ba" />
+      </section>
+
+      <section class="card">
+        <div class="rating-header">
+          <h2 class="card-title">2. 호수별 완성도 점수 (5점 만점)</h2>
+          <span id="cadenceMeanBadge" class="live-mean">평균 -</span>
+        </div>
+        <p class="card-sub">1점(배포 불가) · 3점(손보면 발송 가능) · 4점(현업 UAT 적합) · 5점(바로 실고객 발송)</p>
+
+        <div class="rating-group" data-score-key="dailyScore">
+          <div class="rating-header"><span class="rating-name">일간 데스크 브리프 (오늘 뉴스)</span></div>
+          <div class="rating-hint">최신 기사·금리·공실 연결과 1분 내 훑어보는 흐름이 괜찮았나요?</div>
+          <div class="score-pills" data-target="dailyScore"></div>
+        </div>
+
+        <div class="rating-group" data-score-key="weeklyScore">
+          <div class="rating-header"><span class="rating-name">주간 자산관리 레터 (선호 권역 혼합)</span></div>
+          <div class="rating-hint">1순위+2순위 권역(예: 강남·서초+종로·중구) 이슈 균형과 4채널 구성이 적절했나요?</div>
+          <div class="score-pills" data-target="weeklyScore"></div>
+        </div>
+
+        <div class="rating-group" data-score-key="monthlyScore">
+          <div class="rating-header"><span class="rating-name">월간 리포트 (차트 2종 + 8대 점검표)</span></div>
+          <div class="rating-hint">실거래·금리 그래프와 8대 분류 점검표가 고객 브리핑 자료로 쓸 만한가요?</div>
+          <div class="score-pills" data-target="monthlyScore"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="rating-header">
+          <h2 class="card-title">3. 세부 항목 5축 평가 (5점 만점)</h2>
+          <span id="axisMeanBadge" class="live-mean">평균 -</span>
+        </div>
+        <p class="card-sub">느끼신 그대로 눌러주시면 다음 라운드 개선 우선순위에 바로 반영됩니다.</p>
+
+        <div class="rating-group" data-score-key="newsValue">
+          <div class="rating-header"><span class="rating-name">① 뉴스 가치 · 시의성</span></div>
+          <div class="rating-hint">고객에게 보내기 아깝지 않은 실제 시장 뉴스인가요?</div>
+          <div class="score-pills" data-target="newsValue"></div>
+        </div>
+
+        <div class="rating-group" data-score-key="factTrust">
+          <div class="rating-header"><span class="rating-name">② 팩트 · 권역 적합성 · 법적 안전성</span></div>
+          <div class="rating-hint">숫자·출처가 믿을 만하고, 내 담당 권역·매물 조건과 어긋나지 않았나요?</div>
+          <div class="score-pills" data-target="factTrust"></div>
+        </div>
+
+        <div class="rating-group" data-score-key="copyTone">
+          <div class="rating-header"><span class="rating-name">③ 제목 훅 · 현업 중개인 문체</span></div>
+          <div class="rating-hint">한국 언론/VIP 리포트처럼 자연스럽고, 말끝·단어가 어색하지 않았나요?</div>
+          <div class="score-pills" data-target="copyTone"></div>
+        </div>
+
+        <div class="rating-group" data-score-key="workflowEase">
+          <div class="rating-header"><span class="rating-name">④ 스튜디오 편집 · 매물 연결 편의성</span></div>
+          <div class="rating-hint">초안 확인, 문구 수정, 내 매물 붙이기까지 막히는 버튼이 없었나요?</div>
+          <div class="score-pills" data-target="workflowEase"></div>
+        </div>
+
+        <div class="rating-group" data-score-key="mobileReadability">
+          <div class="rating-header"><span class="rating-name">⑤ 스마트폰 가독성 · 차트·카드 디자인</span></div>
+          <div class="rating-hint">폰 화면에서 글씨 크기, 줄바꿈, 표/차트, 추천 매물 카드가 읽기 편했나요?</div>
+          <div class="score-pills" data-target="mobileReadability"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title">4. 종합 발송 의향 &amp; 현장 의견</h2>
+        <p class="card-sub">지금 상태 그대로 고객에게 보낸다면 어떤 느낌인가요?</p>
+
+        <div class="readiness-grid" id="readinessGroup">
+          <label class="radio-card">
+            <input type="radio" name="sendReadiness" value="ready_now" />
+            <span>A. 지금 그대로 고객에게 보내도 되겠습니다</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="sendReadiness" value="minor_edit" checked />
+            <span>B. 제목·멘트 1~2줄만 다듬으면 바로 발송 가능합니다</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="sendReadiness" value="needs_rework" />
+            <span>C. 내용·구성 보완이 더 필요합니다</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="sendReadiness" value="not_ready" />
+            <span>D. 아직 고객에게 보내기 어렵습니다</span>
+          </label>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <label class="field-label" for="goodPoints">가장 좋았던 점 (실무에 도움 된 부분)</label>
+          <textarea id="goodPoints" placeholder="예: 월간 차트 2개랑 내 매물 연결 흐름이 깔끔했습니다."></textarea>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <label class="field-label" for="awkwardPoints">아쉬웠거나 어색했던 점 (문구 · 숫자 · 버튼 위치 등)</label>
+          <textarea id="awkwardPoints" placeholder="예: 어떤 화면/어떤 문장이 어색했는지 적어주시면 바로 고치겠습니다."></textarea>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <label class="field-label" for="wantedFeatures">현업에서 꼭 더 있었으면 하는 기능</label>
+          <textarea id="wantedFeatures" placeholder="예: 특정 구/동 추가, PDF 다운로드, 카톡 발송 문구 등"></textarea>
+        </div>
+      </section>
+
+      <button id="submitBtn" class="submit-btn" type="submit">검수 피드백 저장하기</button>
+      <div id="statusBox" class="status-box" role="status" aria-live="polite"></div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = "credeal_newsletter_closed_uat_r1_draft";
+      var SCORE_KEYS = [
+        "dailyScore",
+        "weeklyScore",
+        "monthlyScore",
+        "newsValue",
+        "factTrust",
+        "copyTone",
+        "workflowEase",
+        "mobileReadability"
+      ];
+      var LABELS = { 1: "부족", 2: "미흡", 3: "보통", 4: "우수", 5: "최고" };
+      var state = {
+        dailyScore: 0,
+        weeklyScore: 0,
+        monthlyScore: 0,
+        newsValue: 0,
+        factTrust: 0,
+        copyTone: 0,
+        workflowEase: 0,
+        mobileReadability: 0
+      };
+
+      var els = {
+        testerName: document.getElementById("testerName"),
+        testerRole: document.getElementById("testerRole"),
+        device: document.getElementById("device"),
+        durationMin: document.getElementById("durationMin"),
+        brokerSlug: document.getElementById("brokerSlug"),
+        goodPoints: document.getElementById("goodPoints"),
+        awkwardPoints: document.getElementById("awkwardPoints"),
+        wantedFeatures: document.getElementById("wantedFeatures"),
+        submitBtn: document.getElementById("submitBtn"),
+        statusBox: document.getElementById("statusBox"),
+        cadenceMeanBadge: document.getElementById("cadenceMeanBadge"),
+        axisMeanBadge: document.getElementById("axisMeanBadge")
+      };
+
+      function getSelectedReadiness() {
+        var checked = document.querySelector('input[name="sendReadiness"]:checked');
+        return checked ? checked.value : "minor_edit";
+      }
+
+      function setSelectedReadiness(val) {
+        var radios = document.querySelectorAll('input[name="sendReadiness"]');
+        radios.forEach(function (r) {
+          r.checked = r.value === val;
+          if (r.parentElement) {
+            r.parentElement.classList.toggle("selected", r.checked);
+          }
+        });
+      }
+
+      function saveDraft() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              state: state,
+              testerName: els.testerName.value,
+              testerRole: els.testerRole.value,
+              device: els.device.value,
+              durationMin: els.durationMin.value,
+              brokerSlug: els.brokerSlug.value,
+              sendReadiness: getSelectedReadiness(),
+              goodPoints: els.goodPoints.value,
+              awkwardPoints: els.awkwardPoints.value,
+              wantedFeatures: els.wantedFeatures.value
+            })
+          );
+        } catch (e) {}
+      }
+
+      function renderScoreButtons() {
+        SCORE_KEYS.forEach(function (key) {
+          var host = document.querySelector('.score-pills[data-target="' + key + '"]');
+          if (!host) return;
+          host.innerHTML = "";
+          for (var n = 1; n <= 5; n++) {
+            (function (val) {
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "score-btn" + (state[key] === val ? " selected" : "");
+              btn.innerHTML = "<span>" + val + '</span><span class="lbl">' + LABELS[val] + "</span>";
+              btn.addEventListener("click", function () {
+                state[key] = val;
+                renderScoreButtons();
+                updateMeans();
+                saveDraft();
+              });
+              host.appendChild(btn);
+            })(n);
+          }
+        });
+      }
+
+      function calcMean(keys) {
+        var vals = keys.map(function (k) { return state[k]; }).filter(function (v) { return v > 0; });
+        if (!vals.length) return null;
+        var sum = vals.reduce(function (a, b) { return a + b; }, 0);
+        return Math.round((sum / vals.length) * 100) / 100;
+      }
+
+      function updateMeans() {
+        var cm = calcMean(["dailyScore", "weeklyScore", "monthlyScore"]);
+        var am = calcMean(["newsValue", "factTrust", "copyTone", "workflowEase", "mobileReadability"]);
+        els.cadenceMeanBadge.textContent = cm ? "평균 " + cm.toFixed(2) + " / 5.0" : "평균 -";
+        els.axisMeanBadge.textContent = am ? "평균 " + am.toFixed(2) + " / 5.0" : "평균 -";
+      }
+
+      function initFromUrlAndStorage() {
+        try {
+          var savedRaw = localStorage.getItem(STORAGE_KEY);
+          if (savedRaw) {
+            var saved = JSON.parse(savedRaw);
+            if (saved && saved.state) {
+              SCORE_KEYS.forEach(function (k) {
+                if (typeof saved.state[k] === "number") state[k] = saved.state[k];
+              });
+            }
+            if (saved.testerName) els.testerName.value = saved.testerName;
+            if (saved.testerRole) els.testerRole.value = saved.testerRole;
+            if (saved.device) els.device.value = saved.device;
+            if (saved.durationMin) els.durationMin.value = saved.durationMin;
+            if (saved.brokerSlug) els.brokerSlug.value = saved.brokerSlug;
+            if (saved.sendReadiness) setSelectedReadiness(saved.sendReadiness);
+            if (saved.goodPoints) els.goodPoints.value = saved.goodPoints;
+            if (saved.awkwardPoints) els.awkwardPoints.value = saved.awkwardPoints;
+            if (saved.wantedFeatures) els.wantedFeatures.value = saved.wantedFeatures;
+          }
+        } catch (e) {}
+
+        var params = new URLSearchParams(window.location.search);
+        var qName = params.get("name");
+        var qSlug = params.get("slug");
+        var qRole = params.get("role");
+        if (qName) els.testerName.value = qName;
+        if (qSlug) els.brokerSlug.value = qSlug;
+        if (qRole) els.testerRole.value = qRole;
+        if (!els.testerName.value) els.testerName.value = "서교석";
+
+        document.querySelectorAll(".chip-btn").forEach(function (chip) {
+          chip.classList.toggle("active", chip.getAttribute("data-preset-name") === els.testerName.value.trim());
+          chip.addEventListener("click", function () {
+            els.testerName.value = chip.getAttribute("data-preset-name") || "";
+            els.brokerSlug.value = chip.getAttribute("data-preset-slug") || "gyoseok-18c8ba";
+            els.testerRole.value = chip.getAttribute("data-preset-role") || "broker_author";
+            document.querySelectorAll(".chip-btn").forEach(function (c) {
+              c.classList.toggle("active", c === chip);
+            });
+            saveDraft();
+          });
+        });
+
+        document.querySelectorAll('input[name="sendReadiness"]').forEach(function (r) {
+          r.addEventListener("change", function () {
+            setSelectedReadiness(r.value);
+            saveDraft();
+          });
+        });
+        setSelectedReadiness(getSelectedReadiness());
+
+        [
+          els.testerName,
+          els.testerRole,
+          els.device,
+          els.durationMin,
+          els.goodPoints,
+          els.awkwardPoints,
+          els.wantedFeatures
+        ].forEach(function (el) {
+          el.addEventListener("input", saveDraft);
+          el.addEventListener("change", saveDraft);
+        });
+
+        renderScoreButtons();
+        updateMeans();
+      }
+
+      function buildKakaoSummaryText(payload) {
+        return [
+          "[CREDeal 뉴스레터 1차 Closed UAT 결과]",
+          "- 테스터: " + payload.testerName + " (" + payload.testerRole + " / " + payload.device + ")",
+          "- 호수별(일/주/월): " + payload.dailyScore + " / " + payload.weeklyScore + " / " + payload.monthlyScore,
+          "- 5축 평균: " + payload.overallMean + " / 5.0",
+          "- 발송의향: " + payload.sendReadiness,
+          payload.goodPoints ? "- 좋았던 점: " + payload.goodPoints : "",
+          payload.awkwardPoints ? "- 아쉬운 점: " + payload.awkwardPoints : "",
+          payload.wantedFeatures ? "- 추가 요청: " + payload.wantedFeatures : ""
+        ].filter(Boolean).join("\n");
+      }
+
+      document.getElementById("uatForm").addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        var missing = SCORE_KEYS.filter(function (k) { return !state[k] || state[k] < 1; });
+        if (!els.testerName.value.trim()) {
+          els.statusBox.className = "status-box err";
+          els.statusBox.textContent = "성함을 입력해 주세요.";
+          els.testerName.focus();
+          return;
+        }
+        if (missing.length > 0) {
+          els.statusBox.className = "status-box err";
+          els.statusBox.textContent = "호수별·세부 항목 8개 점수를 모두 선택해 주세요. (미선택 " + missing.length + "개)";
+          return;
+        }
+
+        var overallMean = calcMean(SCORE_KEYS) || 0;
+        var answers = {
+          surveyType: "newsletter_closed_uat_r1",
+          uatRound: "closed-uat-r1",
+          brokerSlug: els.brokerSlug.value.trim() || "gyoseok-18c8ba",
+          testerName: els.testerName.value.trim(),
+          testerRole: els.testerRole.value,
+          device: els.device.value,
+          durationMin: Math.max(1, Number(els.durationMin.value || 10)),
+          dailyScore: state.dailyScore,
+          weeklyScore: state.weeklyScore,
+          monthlyScore: state.monthlyScore,
+          overallMean: overallMean,
+          axisScores: {
+            U1_first10s_clarity: state.workflowEase,
+            U2_visual_ergonomics: state.mobileReadability,
+            C1_provenance_honesty: state.factTrust,
+            C2_artifact_shareability: state.copyTone,
+            C3_safe_domain_fit: state.newsValue
+          },
+          sendReadiness: getSelectedReadiness(),
+          goodPoints: els.goodPoints.value.trim().slice(0, 950),
+          awkwardPoints: els.awkwardPoints.value.trim().slice(0, 950),
+          wantedFeatures: els.wantedFeatures.value.trim().slice(0, 950),
+          submittedAt: new Date().toISOString()
+        };
+
+        els.submitBtn.disabled = true;
+        els.submitBtn.textContent = "저장 중입니다...";
+        try {
+          var res = await fetch("/api/public/surveys", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ stepIndex: 91, answers: answers })
+          });
+          var json = await res.json().catch(function () { return {}; });
+          if (!res.ok || !json.success) {
+            throw new Error(json.error || "서버 저장 응답 오류(" + res.status + ")");
+          }
+          var recId = (json.data && json.data.id) ? String(json.data.id).slice(0, 8) : "완료";
+          var summaryText = buildKakaoSummaryText(answers);
+          els.statusBox.className = "status-box ok";
+          els.statusBox.innerHTML =
+            "<strong>피드백이 정상 저장되었습니다 (접수번호: " + recId + ")</strong><br/>" +
+            "종합 평균 <b>" + overallMean.toFixed(2) + " / 5.0</b> · 귀한 검수 의견 감사합니다.<br/>" +
+            '<button type="button" id="copySummaryBtn" class="copy-btn">카톡 전달용 요약 복사하기</button>';
+          var copyBtn = document.getElementById("copySummaryBtn");
+          if (copyBtn) {
+            copyBtn.addEventListener("click", async function () {
+              try {
+                await navigator.clipboard.writeText(summaryText);
+                copyBtn.textContent = "복사 완료! 카톡에 붙여넣으세요";
+              } catch (err) {
+                copyBtn.textContent = "직접 복사해 주세요";
+              }
+            });
+          }
+          try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        } catch (err) {
+          var fallbackSummary = buildKakaoSummaryText(answers);
+          els.statusBox.className = "status-box err";
+          els.statusBox.innerHTML =
+            "일시적 네트워크 오류로 서버 저장에 실패했습니다 (" + (err && err.message ? err.message : "오류") + "). 아래 버튼으로 복사해 카톡으로 보내주세요.<br/>" +
+            '<button type="button" id="copyFallbackBtn" class="copy-btn">입력 내용 복사하기</button>';
+          var fbBtn = document.getElementById("copyFallbackBtn");
+          if (fbBtn) {
+            fbBtn.addEventListener("click", async function () {
+              try {
+                await navigator.clipboard.writeText(fallbackSummary);
+                fbBtn.textContent = "복사 완료!";
+              } catch (e) {}
+            });
+          }
+        } finally {
+          els.submitBtn.disabled = false;
+          els.submitBtn.textContent = "검수 피드백 저장하기";
+        }
+      });
+
+      initFromUrlAndStorage();
+    })();
+  </script>
+</body>
+</html>

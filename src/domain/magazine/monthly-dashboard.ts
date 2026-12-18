@@ -330,9 +330,14 @@ export function deriveDashboardRowsFromIssues(input: {
       code = 'C7';
     } else if (
       code === 'C1' &&
-      /수정가결|조건부\s*가결|정비계획|도시·?건축/.test(combined)
+      /수정가결|조건부\s*가결|정비계획|도시·?건축|복합오피스\s*추진|업무복합|개발안|재개발|재건축|지구단위/.test(combined)
     ) {
       code = 'C4';
+    } else if (
+      code === 'C1' &&
+      /매출|유동\s*인구|관광\s*수요|임차\s*수요|공제회.*이탈|방문객/.test(combined)
+    ) {
+      code = 'C3';
     }
     if (code === 'culture_lifestyle' || rows[code]) continue;
 

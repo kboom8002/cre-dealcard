@@ -2579,12 +2579,24 @@ export function checkV9SymmetricInvariants(
 
   // ── INV-15 (S2): 호 전체 수치 3회+ 과반복 · 자문 종결어미 중복 · 어간 상한 ──
   const pctCounter = new Map<string, string[]>();
+  const currencyCounter = new Map<string, { label: string; slots: string[] }>();
   for (const s of slots) {
     const matches = s.text.match(/\d+\.\d+%/g) ?? [];
     for (const num of new Set(matches)) {
       const list = pctCounter.get(num) ?? [];
       list.push(s.slotId);
       pctCounter.set(num, list);
+    }
+    const priceMatches =
+      s.text.match(/\d[\d,]*(?:\.\d+)?\s*(?:만\s*원|억\s*원|조\s*원)(?!\s*(?:이상|미만|이하))/g) ?? [];
+    const seenPriceKeys = new Set<string>();
+    for (const rawPrice of priceMatches) {
+      const normKey = rawPrice.replace(/\s+/g, "");
+      if (!normKey || seenPriceKeys.has(normKey)) continue;
+      seenPriceKeys.add(normKey);
+      const entry = currencyCounter.get(normKey) ?? { label: rawPrice.trim(), slots: [] };
+      entry.slots.push(s.slotId);
+      currencyCounter.set(normKey, entry);
     }
   }
   for (const [num, slotList] of pctCounter.entries()) {
@@ -2603,6 +2615,26 @@ export function checkV9SymmetricInvariants(
         exactQuote: num,
         message: `동일 수치('${num}')가 한 호에서 ${slotList.length}회(${slotList.join(", ")}) 반복됐습니다.`,
         fixInstruction: `이 슬롯에서 '${num}' 수치 직접 반복을 빼고 비교 대상 수치·격차(%p/배수)·방향으로 풀어서 서술하십시오.`,
+      });
+    }
+  }
+  for (const [, entry] of currencyCounter.entries()) {
+    const slotList = entry.slots;
+    if (slotList.length >= 3) {
+      const briefingTargets = slotList.filter((id) => id.startsWith("briefing["));
+      const targetSlot =
+        briefingTargets.length > 0
+          ? briefingTargets[briefingTargets.length - 1]
+          : slotList.includes("headline")
+            ? "headline"
+            : slotList[slotList.length - 1];
+      push({
+        slotId: targetSlot,
+        invariantId: "INV-15",
+        severity: "S2",
+        exactQuote: entry.label,
+        message: `동일 금액('${entry.label}')이 한 호에서 ${slotList.length}회(${slotList.join(", ")}) 반복됐습니다.`,
+        fixInstruction: `이 슬롯에서 '${entry.label}' 직접 반복을 빼고 서울 평균 등 비교 기준 금액이나 격차로 풀어서 서술하십시오.`,
       });
     }
   }

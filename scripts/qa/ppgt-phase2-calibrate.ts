@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
+  mapClosedUatSurveyRowToObservations,
   runPpgtPhase2Calibration,
   type UatObservationRecord,
 } from "@/domain/qa/ppgt-phase2-calibrator";
@@ -98,6 +99,23 @@ async function pullReadOnlyDbObservations(brokerSlug: string): Promise<UatObserv
       sampleWeight: 0.75,
       observedAt: typeof ar.created_at === "string" ? ar.created_at : new Date().toISOString(),
     });
+  }
+
+  // Closed UAT 피드백 HTML(POST /api/public/surveys, step_index=91) 결과 반영 (읽기 전용)
+  const { data: surveyRows } = await supabase
+    .from("poc_surveys")
+    .select("id, step_index, answers, completed_at")
+    .eq("step_index", 91)
+    .order("completed_at", { ascending: false })
+    .limit(100);
+
+  for (const sr of (surveyRows ?? []) as Array<Record<string, unknown>>) {
+    const mapped = mapClosedUatSurveyRowToObservations(sr, brokerSlug);
+    for (const obs of mapped) {
+      if (!obs.brokerSlug || obs.brokerSlug === brokerSlug) {
+        observations.push(obs);
+      }
+    }
   }
 
   return observations;

@@ -409,3 +409,80 @@ export function runPpgtPhase2Calibration(params: {
     prioritizedBacklog: computePScoreBacklog(defectCandidates, priorPersonas),
   };
 }
+
+/**
+ * Closed UAT 피드백 HTML(`POST /api/public/surveys`, step_index=91)에서 저장된
+ * `poc_surveys` 행을 PPGT Phase 2 관측 레코드(`UatObservationRecord[]`)로 변환한다.
+ */
+export function mapClosedUatSurveyRowToObservations(
+  row: Record<string, unknown>,
+  fallbackBrokerSlug = "gyoseok-18c8ba",
+): UatObservationRecord[] {
+  if (!row || typeof row !== "object") return [];
+  const stepIndex = Number(row.step_index ?? row.stepIndex ?? 0);
+  const ans = (row.answers && typeof row.answers === "object"
+    ? row.answers
+    : {}) as Record<string, unknown>;
+  if (stepIndex !== 91 && ans.surveyType !== "newsletter_closed_uat_r1") {
+    return [];
+  }
+
+  const brokerSlug = String(ans.brokerSlug ?? fallbackBrokerSlug).trim() || fallbackBrokerSlug;
+  const role = String(ans.testerRole ?? "broker_author").trim();
+  const isReaderRole = role === "buyer_reader" || role === "owner_reader";
+  const observedAt =
+    typeof ans.submittedAt === "string" && ans.submittedAt
+      ? ans.submittedAt
+      : typeof row.completed_at === "string" && row.completed_at
+        ? row.completed_at
+        : typeof row.created_at === "string" && row.created_at
+          ? row.created_at
+          : new Date().toISOString();
+
+  const rawAxes = (ans.axisScores && typeof ans.axisScores === "object"
+    ? ans.axisScores
+    : {}) as Record<string, unknown>;
+  const axisFeedback: Partial<Record<PpgtStandardAxis, number>> = {};
+  for (const key of [
+    "U1_first10s_clarity",
+    "U2_visual_ergonomics",
+    "U3_flow_resilience",
+    "C1_provenance_honesty",
+    "C2_artifact_shareability",
+    "C3_safe_domain_fit",
+  ] as const) {
+    const val = Number(rawAxes[key]);
+    if (Number.isFinite(val) && val >= 1 && val <= 5) {
+      axisFeedback[key] = val;
+    }
+  }
+
+  const recId = String(row.id ?? "survey");
+  const cadencePairs: Array<{ cadence: "daily" | "weekly" | "monthly"; score: number }> = [];
+  for (const [cadence, field] of [
+    ["daily", "dailyScore"],
+    ["weekly", "weeklyScore"],
+    ["monthly", "monthlyScore"],
+  ] as const) {
+    const s = Number(ans[field]);
+    if (Number.isFinite(s) && s >= 1 && s <= 5) {
+      cadencePairs.push({ cadence, score: s });
+    }
+  }
+
+  if (cadencePairs.length === 0) {
+    const overall = Number(ans.overallMean);
+    if (!Number.isFinite(overall) || overall < 1 || overall > 5) return [];
+    cadencePairs.push({ cadence: "weekly", score: overall });
+  }
+
+  return cadencePairs.map(({ cadence, score }) => ({
+    observationId: `uat-survey-${recId}-${cadence}`,
+    brokerSlug,
+    cadence,
+    ...(isReaderRole ? { readerRating1To5: score } : { brokerRating1To5: score }),
+    ...(Object.keys(axisFeedback).length > 0 ? { axisFeedback } : {}),
+    sampleWeight: 1.25,
+    observedAt,
+  }));
+}

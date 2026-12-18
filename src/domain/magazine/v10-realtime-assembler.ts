@@ -23,7 +23,16 @@ import {
 import { mapPreferredRegionsToStandardCodes } from "@/domain/external/collector-regions";
 import type { BrokerStyleProfile } from "./broker-style-memory";
 import type { MonthlyRegionalChart } from "./types";
-import { fitAdviceToRemainingBudget } from "./r22-contracts";
+import {
+  applyKoreanOrphanNbspGuard,
+  countNfcCodepoints,
+  fitAdviceToRemainingBudget,
+} from "./r22-contracts";
+import {
+  deriveDashboardRowsFromIssues,
+  extractDashboardSourceRefs,
+  type MonthlyDashboardRow,
+} from "./monthly-dashboard";
 import type { SpecificNewsChannelId } from "./news-channels";
 import type { AxiosUnitIssue } from "./types";
 import type {
@@ -350,6 +359,244 @@ function splitIssueFactAction(brief: string): { factLine: string; actionLine: st
   };
 }
 
+function buildCompactBriefingLineFromIssueFact(rawFact: string): string {
+  const clean = String(rawFact ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  let out = clean
+    .replace(/^한국부동산원의\s*2026년\s*/, "")
+    .replace(/^한국부동산원의\s*/, "")
+    .replace(/^2026년\s*(?=[1-4]분기)/, "");
+  if (/중대형\s*상가/.test(out)) {
+    out = out.replace(/(서울|경기)\s+중대형\s+상가\s+평균/g, "$1 평균");
+  }
+  if (countNfcCodepoints(out) > 44) {
+    out = out.replace(/^올해\s+/, "");
+  }
+  if (countNfcCodepoints(out) > 44) {
+    out = out.replace(/^매일경제는\s*|^한국경제는\s*|^매일일보는\s*|^뉴시스는\s*|^아시아경제는\s*|^뉴스1은\s*|^파이낸셜뉴스는\s*/, "");
+  }
+  return applyKoreanOrphanNbspGuard(out);
+}
+
+const CRE_SUBDISTRICT_TOKENS_RE =
+  /압구정|청담|테헤란로|논현|도산대로|서초|성수|뚝섬|여의도|영등포역|당산역|마포|망원역|홍대|합정|서촌|명동|도심|종로|중구|잠실|송파|강동|분당역세권|판교테크노밸리/g;
+
+function extractDistinctiveIssueTokens(title: string, brief: string): {
+  nums: string[];
+  places: string[];
+} {
+  const hay = `${title} ${brief}`;
+  const pcts = hay.match(/\d+\.\d+%/g) ?? [];
+  const prices =
+    hay.match(/\d[\d,]*(?:\.\d+)?\s*(?:만\s*원|억\s*원|조\s*원)(?!\s*(?:이상|미만|이하))/g) ?? [];
+  const places = hay.match(CRE_SUBDISTRICT_TOKENS_RE) ?? [];
+  return {
+    nums: Array.from(new Set([...pcts, ...prices.map((p) => p.replace(/\s+/g, " ").trim())])),
+    places: Array.from(new Set(places)),
+  };
+}
+
+export function syncBriefingBulletsWithSecondaryBlend(params: {
+  bullets: readonly string[];
+  replaced?: { title: string; brief: string } | null;
+  blended?: { title: string; brief: string } | null;
+  isMonthly: boolean;
+}): string[] {
+  const { bullets, replaced, blended, isMonthly } = params;
+  if (!replaced || !blended || bullets.length === 0) return [...bullets];
+  const repTokens = extractDistinctiveIssueTokens(replaced.title, replaced.brief);
+  const blTokens = extractDistinctiveIssueTokens(blended.title, blended.brief);
+  const blNormNums = new Set(blTokens.nums.map((n) => n.replace(/\s+/g, "")));
+  const blPlaces = new Set(blTokens.places);
+
+  const replacedOnlyNums = repTokens.nums.filter((n) => !blNormNums.has(n.replace(/\s+/g, "")));
+  const replacedOnlyPlaces = repTokens.places.filter((p) => !blPlaces.has(p));
+  if (replacedOnlyNums.length === 0 && replacedOnlyPlaces.length === 0) {
+    return [...bullets];
+  }
+
+  const blendedFact = splitIssueFactAction(blended.brief).factLine || blended.brief;
+  const compactBullet = buildCompactBriefingLineFromIssueFact(blendedFact);
+  if (!compactBullet || countNfcCodepoints(compactBullet) < 12 || countNfcCodepoints(compactBullet) > 44) {
+    return [...bullets];
+  }
+
+  const protectedPrefix = isMonthly ? 2 : 0;
+  let replacedAny = false;
+  return bullets.map((rawLine, idx) => {
+    if (replacedAny || idx < protectedPrefix) return rawLine;
+    const plain = rawLine.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+    const hitsNum = replacedOnlyNums.some((n) =>
+      plain.replace(/\s+/g, "").includes(n.replace(/\s+/g, "")),
+    );
+    const hitsPlace = replacedOnlyPlaces.some((p) => plain.includes(p));
+    if (!hitsNum && !hitsPlace) return rawLine;
+    replacedAny = true;
+    return compactBullet;
+  });
+}
+
+export function dedupeTripleRepeatedHeadlinePriceInBriefing(params: {
+  headline: string;
+  bullets: readonly string[];
+  unitIssues: readonly AxiosUnitIssue[];
+  isMonthly: boolean;
+}): string[] {
+  const { headline, bullets, unitIssues, isMonthly } = params;
+  const priceRe = /\d[\d,]*(?:\.\d+)?\s*(?:만\s*원|억\s*원|조\s*원)(?!\s*(?:이상|미만|이하))/g;
+  const headlinePrices = Array.from(new Set(headline.match(priceRe) ?? []));
+  if (headlinePrices.length === 0) return [...bullets];
+
+  const out = [...bullets];
+  const startIdx = isMonthly ? 2 : 0;
+  for (const hPrice of headlinePrices) {
+    const normPrice = hPrice.replace(/\s+/g, "");
+    const matchingBulletIdx = out.findIndex(
+      (b, idx) => idx >= startIdx && b.replace(/\s+/g, "").includes(normPrice),
+    );
+    if (matchingBulletIdx < 0) continue;
+
+    const matchingIssue = unitIssues.find((u) =>
+      `${u.title} ${u.brief}`.replace(/\s+/g, "").includes(normPrice),
+    );
+    if (!matchingIssue) continue;
+
+    const factLine = splitIssueFactAction(matchingIssue.brief).factLine || matchingIssue.brief;
+    const parenMatch = factLine.match(
+      /\((서울|전국|경기|수도권)\s+(\d[\d,]*(?:\.\d+)?\s*(?:만\s*원|억\s*원|조\s*원))\)/,
+    );
+    let candidate = "";
+    if (parenMatch) {
+      const compScope = parenMatch[1];
+      const compPrice = parenMatch[2].replace(/\s+/g, " ").trim();
+      const periodMatch = factLine.match(/(\d~\d분기|\d{1,2}분기|\d{1,2}월)/);
+      const periodPart = periodMatch ? `${periodMatch[1]} ` : "";
+      if (/오피스\s*평균\s*거래가/.test(factLine) && /3\.3㎡당/.test(factLine)) {
+        candidate = `${periodPart}${compScope} 오피스 평균 거래가는 3.3㎡당 ${compPrice}입니다.`;
+      } else if (/평당가|3\.3㎡당/.test(factLine)) {
+        candidate = `${periodPart}${compScope} 3.3㎡당 평균 거래가는 ${compPrice}입니다.`;
+      } else {
+        candidate = `${periodPart}${compScope} 평균 거래가는 ${compPrice}입니다.`;
+      }
+      candidate = applyKoreanOrphanNbspGuard(candidate.replace(/\s+/g, " ").trim());
+    }
+
+    if (!candidate || countNfcCodepoints(candidate) > 44 || candidate.replace(/\s+/g, "").includes(normPrice)) {
+      // Fallback: pick another verified issue fact not yet mentioned in briefing bullets
+      for (const altIssue of unitIssues) {
+        if (altIssue.id === matchingIssue.id) continue;
+        const altFact = buildCompactBriefingLineFromIssueFact(
+          splitIssueFactAction(altIssue.brief).factLine || altIssue.brief,
+        );
+        if (
+          altFact &&
+          countNfcCodepoints(altFact) >= 12 &&
+          countNfcCodepoints(altFact) <= 44 &&
+          !altFact.replace(/\s+/g, "").includes(normPrice)
+        ) {
+          candidate = altFact;
+          break;
+        }
+      }
+    }
+
+    if (
+      candidate &&
+      countNfcCodepoints(candidate) >= 12 &&
+      countNfcCodepoints(candidate) <= 44 &&
+      !candidate.replace(/\s+/g, "").includes(normPrice)
+    ) {
+      out[matchingBulletIdx] = candidate;
+    }
+  }
+  return out;
+}
+
+export function syncMonthlyDashboardWithAssembledEdition(params: {
+  baseDashboard: Record<string, unknown> | null;
+  cadence: string;
+  unitIssues: readonly AxiosUnitIssue[];
+  atomPool: readonly V10IssueAtomRecord[];
+  stdRegions: readonly string[];
+  swap?: {
+    replaced: { title: string; brief?: string };
+    blended: { title: string; brief?: string; sources?: string[] };
+  } | null;
+}): Record<string, unknown> | null {
+  const { baseDashboard, cadence, unitIssues, atomPool, stdRegions, swap } = params;
+  if (cadence !== "monthly" || !baseDashboard || typeof baseDashboard !== "object") {
+    return baseDashboard;
+  }
+
+  const rawRows = Array.isArray((baseDashboard as { checklistRows?: unknown }).checklistRows)
+    ? ((baseDashboard as { checklistRows: MonthlyDashboardRow[] }).checklistRows ?? [])
+    : [];
+  if (rawRows.length === 0) return baseDashboard;
+
+  let nextRows: MonthlyDashboardRow[] = rawRows.map((r) => ({ ...r }));
+
+  if (swap?.replaced?.title && swap?.blended?.title) {
+    const repTitle = swap.replaced.title.trim();
+    const repHead = repTitle.slice(0, 10);
+    nextRows = nextRows.map((row) => {
+      if (
+        row.status !== "소식 없음" &&
+        (row.summaryText === repTitle ||
+          (repHead.length >= 6 && row.summaryText.includes(repHead)))
+      ) {
+        return {
+          ...row,
+          summaryText: swap.blended.title.trim().slice(0, 90),
+        };
+      }
+      return row;
+    });
+  }
+
+  // V-61 톤 불변식 100% 보존: 선택된 이슈의 actionLine이 아닌 검증된 중립 factLine 풀만 사용
+  const regionEligibleNeutralPool = atomPool.filter(
+    (a) =>
+      a.qualityStatus === "verified" &&
+      (a.regions.includes("all") ||
+        stdRegions.some((code) => atomMatchesStdRegion(a, code))),
+  );
+  const neutralPoolRows = deriveDashboardRowsFromIssues({
+    issues: [],
+    poolAtoms: regionEligibleNeutralPool.map((a) => ({
+      title: a.title,
+      factLine: a.factLine,
+      channel: a.channel,
+    })),
+  });
+
+  nextRows = nextRows.map((row) => {
+    if (row.status !== "소식 없음") return row;
+    const supp = neutralPoolRows[row.categoryCode];
+    if (!supp) return row;
+    return {
+      ...row,
+      status: supp.status,
+      summaryText: supp.summaryText,
+      ...(supp.metricValue ? { metricValue: supp.metricValue } : {}),
+    };
+  });
+
+  const existingRefs = Array.isArray((baseDashboard as { sourceRefs?: unknown }).sourceRefs)
+    ? ((baseDashboard as { sourceRefs: string[] }).sourceRefs ?? [])
+    : [];
+  const mergedRefs = extractDashboardSourceRefs({
+    monthlyCharts: existingRefs.map((s) => ({ authorityLabel: s })),
+    issues: unitIssues.map((u) => ({ sources: u.sources })),
+    poolAtoms: regionEligibleNeutralPool,
+  });
+
+  return {
+    ...baseDashboard,
+    checklistRows: nextRows,
+    sourceRefs: mergedRefs.length > 0 ? mergedRefs : existingRefs,
+  };
+}
+
 function expandRegionCodeAliases(stdCode: string): readonly string[] {
   switch (stdCode) {
     case "mapo_yongsan":
@@ -568,6 +815,10 @@ export function assembleBrokerEditionFromEnsemble(
 
   let unitIssues: AxiosUnitIssue[] = [];
   let blendedSecondaryAtoms: V10IssueAtomRecord[] = [];
+  let secondarySwapPair: {
+    replaced: { id: string; title: string; brief: string };
+    blended: { id: string; title: string; brief: string; sources?: string[] };
+  } | null = null;
   if (rankedAtoms.length > 0) {
     const usedChannels = new Set<SpecificNewsChannelId>();
     const usedClusterIds = new Set<string>();
@@ -630,8 +881,22 @@ export function assembleBrokerEditionFromEnsemble(
               }
             }
             if (replaceIdx >= 1) {
+              const prevAtom = selectedAtoms[replaceIdx];
               selectedAtoms[replaceIdx] = swapTarget;
               blendedSecondaryAtoms = [swapTarget];
+              secondarySwapPair = {
+                replaced: {
+                  id: prevAtom.id,
+                  title: prevAtom.title,
+                  brief: prevAtom.factLine,
+                },
+                blended: {
+                  id: swapTarget.id,
+                  title: swapTarget.title,
+                  brief: swapTarget.factLine,
+                  sources: swapTarget.sources.map((s) => s.source).filter(Boolean),
+                },
+              };
             }
           }
         }
@@ -643,6 +908,27 @@ export function assembleBrokerEditionFromEnsemble(
             !atomMatchesStdRegion(a, primaryStd) &&
             hasVerifiedSecondaryAtomGrounding(a, input.secondaryGroundingContext),
         );
+        if (blendedSecondaryAtoms.length > 0) {
+          const blended = blendedSecondaryAtoms[0];
+          const replacedDefault = ensemble.unitIssuesSnapshot.find(
+            (u) => u.channel === blended.channel && u.id !== blended.id,
+          );
+          if (replacedDefault) {
+            secondarySwapPair = {
+              replaced: {
+                id: replacedDefault.id,
+                title: replacedDefault.title,
+                brief: replacedDefault.brief,
+              },
+              blended: {
+                id: blended.id,
+                title: blended.title,
+                brief: blended.factLine,
+                sources: blended.sources.map((s) => s.source).filter(Boolean),
+              },
+            };
+          }
+        }
       }
     }
 
@@ -695,10 +981,12 @@ export function assembleBrokerEditionFromEnsemble(
       .map((u, idx) => styleSnapshotIssueWithBudget(u, idx, usedEndingIds));
   }
 
-  const briefingBody = ensemble.briefingBullets
+  let briefingBullets = ensemble.briefingBullets
     .slice(0, 3)
-    .map((b) => `• ${b.replace(/^[•\-\s]+/, "").trim()}`)
-    .join("\n");
+    .map((b) => b.replace(/^[•\-\s]+/, "").trim());
+  const formatBriefingBullets = (lines: readonly string[]): string =>
+    lines.map((b) => `• ${b.replace(/^[•\-\s]+/, "").trim()}`).join("\n");
+  let briefingBody = formatBriefingBullets(briefingBullets);
 
   const chartGrounding =
     ensemble.cadence === "monthly"
@@ -726,6 +1014,7 @@ export function assembleBrokerEditionFromEnsemble(
     issuesToCheck: readonly AxiosUnitIssue[],
     includeSecondaryGrounding = true,
     headlineCandidate: string = ensemble.headline,
+    briefingOverride?: string,
   ) => {
     // 절대 생성된 이슈 본문을 groundingContext에 추가(자기참조 INV-01 무력화)하지 않는다.
     const snap: V9EditionSnapshot = {
@@ -735,7 +1024,7 @@ export function assembleBrokerEditionFromEnsemble(
       isXlarge: Boolean(input.isXlarge),
       preferredRegions: input.preferredRegions,
       headline: headlineCandidate,
-      briefingBody,
+      briefingBody: briefingOverride ?? briefingBody,
       unitIssues: [...issuesToCheck],
       groundingContext: [
         ensemble.groundingContext,
@@ -841,12 +1130,70 @@ export function assembleBrokerEditionFromEnsemble(
           if (new Set(chs).size !== chs.length) continue;
           if (runS0Check(swapped, true, effectiveHeadline) === 0) {
             unitIssues = swapped;
+            secondarySwapPair = {
+              replaced: {
+                id: cur.id,
+                title: cur.title,
+                brief: cur.brief,
+              },
+              blended: {
+                id: candStyled.id,
+                title: candStyled.title,
+                brief: candStyled.brief,
+                sources: candStyled.sources,
+              },
+            };
             break outer;
           }
         }
       }
     }
   }
+
+  // 후처리 1: 2순위 권역 블렌딩으로 교체된 이슈가 있으면 상단 브리핑도 동일 권역/이슈로 동기화 (S0=0 & <=44 NFC 보장)
+  if (secondarySwapPair) {
+    const syncedBullets = syncBriefingBulletsWithSecondaryBlend({
+      bullets: briefingBullets,
+      replaced: secondarySwapPair.replaced,
+      blended: secondarySwapPair.blended,
+      isMonthly: ensemble.cadence === "monthly",
+    });
+    const candidateBody = formatBriefingBullets(syncedBullets);
+    if (
+      candidateBody !== briefingBody &&
+      runS0Check(unitIssues, true, effectiveHeadline, candidateBody) === 0
+    ) {
+      briefingBullets = syncedBullets;
+      briefingBody = candidateBody;
+      s0Count = 0;
+    }
+  }
+
+  // 후처리 2: 표지 + 브리핑 + 이슈 3중 금액 반복(예: 4,152만 원) 억제 (비교 기준 수치로 전환, S0=0 보장)
+  const dedupedBullets = dedupeTripleRepeatedHeadlinePriceInBriefing({
+    headline: effectiveHeadline,
+    bullets: briefingBullets,
+    unitIssues,
+    isMonthly: ensemble.cadence === "monthly",
+  });
+  const dedupedBody = formatBriefingBullets(dedupedBullets);
+  if (
+    dedupedBody !== briefingBody &&
+    runS0Check(unitIssues, true, effectiveHeadline, dedupedBody) === 0
+  ) {
+    briefingBullets = dedupedBullets;
+    briefingBody = dedupedBody;
+    s0Count = 0;
+  }
+
+  const syncedMonthlyDashboard = syncMonthlyDashboardWithAssembledEdition({
+    baseDashboard: ensemble.cadence === "monthly" ? ensemble.monthlyDashboard : null,
+    cadence: ensemble.cadence,
+    unitIssues,
+    atomPool: input.atomPool,
+    stdRegions,
+    swap: secondarySwapPair,
+  });
 
   const dealComments: Record<string, string> = {};
   for (const deal of (input.deals ?? []).slice(0, 3)) {
@@ -871,7 +1218,7 @@ export function assembleBrokerEditionFromEnsemble(
     unitIssues,
     dealComments,
     monthlyCharts: ensemble.cadence === "monthly" ? (ensemble.monthlyCharts ?? []) : [],
-    monthlyDashboard: ensemble.cadence === "monthly" ? ensemble.monthlyDashboard : null,
+    monthlyDashboard: syncedMonthlyDashboard,
     meta: {
       assembledFromEnsemble: true,
       ensembleId: ensemble.id,

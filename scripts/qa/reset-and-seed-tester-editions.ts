@@ -16,10 +16,13 @@ import {
   loadVerifiedMasterEnsemble,
 } from "@/domain/magazine/v10-ensemble-repository";
 import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
+import { mapPendingDealsToBridgeInputs } from "@/domain/magazine/im-to-magazine-bridge";
 import {
   normalizeV10EnsembleRegionKey,
   type V10EnsembleRegionKey,
 } from "@/domain/magazine/v10-ensemble-types";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface TesterAccountSpec {
   label: string;
@@ -102,7 +105,7 @@ async function main() {
       .in("id", allUserIds),
     supabase
       .from("broker_profiles")
-      .select("user_id, slug, name, representative_name, photo_url, avatar_url, specialty_regions, specialty_assets")
+      .select("user_id, slug, name, representative_name, photo_url, avatar_url, specialty_regions, specialty_assets, pending_magazine_deals")
       .in("slug", allSlugs),
     supabase
       .from("deals")
@@ -164,6 +167,13 @@ async function main() {
   const nowIso = new Date().toISOString();
 
   for (const acc of TESTER_ACCOUNTS) {
+    const profRow = profById.get(acc.userId);
+    const bpRow = bpBySlug.get(acc.slug);
+    const rawPendingDeals = Array.isArray(bpRow?.pending_magazine_deals)
+      ? (bpRow.pending_magazine_deals as Array<Record<string, unknown>>)
+      : [];
+    const bridgeDeals = mapPendingDealsToBridgeInputs(rawPendingDeals, 2);
+
     for (const ed of EDITIONS_SPEC) {
       const ensemble = await loadVerifiedMasterEnsemble(supabase, {
         cadence: ed.cadence,
@@ -203,6 +213,7 @@ async function main() {
         preferredRegions: acc.preferredRegions,
         preferredChannels: [...preferredChannels],
         voicePreset: "calm_advisor",
+        deals: bridgeDeals,
         secondaryGroundingContext: secondaryEnsemble?.groundingContext,
         secondaryUnitIssuesSnapshot: secondaryEnsemble?.unitIssuesSnapshot,
       });
@@ -248,16 +259,57 @@ async function main() {
         );
       }
 
+      const rawDealById = new Map<string, Record<string, unknown>>();
+      for (const r of rawPendingDeals) {
+        const bid = String(r?.buildingId ?? r?.building_id ?? r?.id ?? "").trim();
+        if (bid) rawDealById.set(bid, r);
+      }
+      const dealHighlights = bridgeDeals.map((bd) => {
+        const rawRec = rawDealById.get(bd.id) ?? {};
+        const blindParts = String(rawRec.blindName ?? bd.title ?? "")
+          .split("·")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const areaSignal =
+          String(rawRec.area_signal ?? rawRec.areaSignal ?? "").trim() ||
+          blindParts[0] ||
+          bd.region ||
+          "주요 권역";
+        const assetType = String(rawRec.assetType ?? rawRec.asset_type ?? "").trim() || blindParts[1] || "상업용 빌딩";
+        const priceBand = String(rawRec.priceBand ?? rawRec.price_band ?? rawRec.price ?? "").trim() || "가격 협의";
+        const photoUrl = typeof rawRec.photoUrl === "string" && rawRec.photoUrl.trim() ? rawRec.photoUrl.trim() : null;
+        const imUrl = typeof rawRec.imUrl === "string" && rawRec.imUrl.trim() ? rawRec.imUrl.trim() : `/im-lite/${encodeURIComponent(bd.id)}`;
+        const composedComment = assembled.dealComments[bd.id] || bd.comment || String(rawRec.investmentPoint ?? "");
+        return {
+          id: bd.id,
+          title: bd.title || `${areaSignal} · ${assetType}`,
+          areaSignal,
+          region: areaSignal,
+          assetType,
+          asset_type: assetType,
+          priceBand,
+          price: priceBand,
+          photoUrl,
+          imUrl,
+          hasIm: true,
+          headline: composedComment,
+          investmentPoint: composedComment,
+          brokerComment: composedComment,
+        };
+      });
+      const featuredDealIds = dealHighlights
+        .map((d) => d.id)
+        .filter((id) => UUID_REGEX.test(id));
+      const hasFeaturedDeals = dealHighlights.length > 0;
+
       const sections = [
         { id: "ai_briefing", enabled: true },
         { id: "field_note", enabled: true },
         { id: "news_curation", enabled: true },
         { id: "market_data", enabled: ed.cadence === "monthly" },
-        { id: "featured_deals", enabled: false },
+        { id: "featured_deals", enabled: hasFeaturedDeals },
       ];
 
-      const profRow = profById.get(acc.userId);
-      const bpRow = bpBySlug.get(acc.slug);
       const realName =
         String(profRow?.display_name ?? bpRow?.representative_name ?? bpRow?.name ?? acc.displayName).trim() ||
         acc.displayName;
@@ -273,6 +325,7 @@ async function main() {
         ? (bpRow.specialty_assets as unknown[]).map((v) => String(v ?? "").trim()).filter(Boolean)
         : [];
       const dbDealsCount = dealCountByUid.get(acc.userId) ?? 0;
+      const visibleDealsCount = Math.max(dbDealsCount, dealHighlights.length);
 
       const contentPayload: Record<string, unknown> = {
         schemaVersion: 1,
@@ -296,8 +349,8 @@ async function main() {
           tagline: realTagline,
           specialtyRegions: acc.preferredRegions,
           specialtyAssets: dbAssets.length > 0 ? dbAssets : ["근생 빌딩", "중소형 오피스"],
-          totalDeals: dbDealsCount,
-          activeDeals: dbDealsCount,
+          totalDeals: visibleDealsCount,
+          activeDeals: visibleDealsCount,
         },
         market_temp: "적극 매수",
         tone_stance: "positive",
@@ -308,7 +361,8 @@ async function main() {
         theme_title: "",
         theme_body_md: "",
         theme_asset_types: [],
-        featured_deal_ids: [],
+        featured_deal_ids: featuredDealIds,
+        ...(hasFeaturedDeals ? { dealHighlights } : {}),
         theme_color: "#6366f1",
         unitIssues: assembled.unitIssues,
         ...(ed.cadence === "monthly" && assembled.monthlyCharts.length > 0
@@ -319,7 +373,9 @@ async function main() {
             }
           : {}),
         sections,
-        section_order: ["ai_briefing", "field_note", "market_data", "news_curation"],
+        section_order: hasFeaturedDeals
+          ? ["ai_briefing", "field_note", "market_data", "news_curation", "featured_deals"]
+          : ["ai_briefing", "field_note", "market_data", "news_curation"],
         target_segment: "all",
         v10Meta: assembled.meta,
         generation: {
@@ -358,7 +414,7 @@ async function main() {
         market_temp: "적극 매수",
         cover_keywords: [],
         theme_color: "#6366f1",
-        featured_deal_ids: [],
+        featured_deal_ids: featuredDealIds,
         target_segments: ["all"],
         content: contentPayload,
       });
