@@ -2064,7 +2064,7 @@ export function checkV9SymmetricInvariants(
 
   // ── INV-REG-01 (S0): 권역 하드 격리 및 이종 자산 표지 병치 차단 ──
   const reqRegions = edition.preferredRegions ?? [];
-  if (reqRegions.length > 0 && !reqRegions.some((r) => /서울\s*전체|seoul_all|all/i.test(r))) {
+  if (reqRegions.length > 0 && !reqRegions.some((r) => /서울\s*(?:전체|공통|전역)|seoul_all|all/i.test(r))) {
     const reqHay = reqRegions.join(" ");
     const allowedForeignChecks: ReadonlyArray<{
       key: string;

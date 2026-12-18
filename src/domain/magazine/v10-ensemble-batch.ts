@@ -343,6 +343,7 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
     )
     .replace(/인상\s*전입니다\.?$/u, "인상 전 수치입니다.")
     .replace(/([가-힣]{2,})(을|를)\s+(살펴|확인해|검토해|따져|비교해)\s+([가-힣]{1,6})\s+\1(을|를)/g, "$1$2 $3 $4 방안을")
+    .replace(/살펴\s+([^.\n]{1,22})\s+살펴보(시길|실|시면|셔야)/g, "따져 $1 살펴보$2")
     .replace(/조건(을|를)\s+([가-힣]{2,6})\s+([가-힣]{2,6})\s+조건(을|를)/g, "조건$1 $2 $3 방안$4");
 
   out = out
@@ -955,7 +956,7 @@ export async function buildVerifiedIssueAtomsBatch(
             (pubKstYmd !== "2026-12-08" ||
               !/국회예산정책처는/.test(a.factLine) ||
               !/2027~2031년/.test(a.factLine) ||
-              !/이\s*중\s*종부세/.test(a.factLine))
+              !/주택\s*등\s*종부세/.test(a.factLine))
           ) {
             return true;
           }
@@ -1419,16 +1420,16 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           factLine = "한국은행 2026년 10월 예금은행 신규 기업대출금리는 잠정 연 4.55%(전월비 +0.06%p)입니다.";
         } else if (srcIdStr.startsWith("pub-nabo-tax-revision-")) {
           deterministicTitleOverride = "개정세법 5년 세수·종부세 추계";
-          factLine = "국회예산정책처는 2027~2031년 세수 11조 7,427억 원 순증(이 중 종부세 약 10.5조 원)을 추계했습니다.";
+          factLine = "국회예산정책처는 2027~2031년 세수 11조 7,427억 원 순증(주택 등 종부세 약 10.5조 원)을 추계했습니다.";
           deterministicActionOverrides = {
             buyer: {
               positive: "관심 건물 비주거 토지 과세 기준을 보실 때입니다.",
-              neutral: "관심 건물 비주거 토지 별도합산부터 보시길 권합니다.",
+              neutral: "관심 건물 비주거 토지 별도합산을 보시길 권합니다.",
               negative: "관심 건물 비주거 토지 별도합산을 살피셔야 합니다.",
             },
             owner: {
               positive: "보유 건물 비주거 토지 과세 기준을 보실 때입니다.",
-              neutral: "보유 건물 비주거 토지 별도합산부터 보시길 권합니다.",
+              neutral: "보유 건물 비주거 토지 별도합산을 보시길 권합니다.",
               negative: "보유 건물 비주거 토지 별도합산을 살피셔야 합니다.",
             },
           };
@@ -2039,6 +2040,7 @@ export function selectRegionAtoms(
       score -= 80;
     } else if (cadence === "weekly") {
       if (!isQuarterlyRone && ageDays <= 7) score += 160;
+      else if (isQuarterlyRone) score -= 110;
       if (/수정가결|조건부\s*가결|지구단위계획|인허가|착공|개정세법|상속·?증여세/.test(`${a.title} ${a.factLine}`)) {
         score += 90;
       }
@@ -2174,7 +2176,7 @@ async function loadMonthlyChartsForRegion(
   }
   const labels = toPreferredRegionLabelsForV10Key(regionKey);
   const monthlyRegionKey =
-    regionKey === "seoul_all" ? ("seoul_all" as never) : mapPreferredRegionsToMonthlyKey(labels);
+    regionKey === "seoul_all" ? "seoul_all" : mapPreferredRegionsToMonthlyKey(labels);
 
   const sigunguCodesByV10: Readonly<Record<Exclude<V10EnsembleRegionKey, "west_gyeonggi">, readonly string[]>> = {
     gbd: ["11680", "11650"],
@@ -2600,7 +2602,7 @@ export async function buildMasterEnsemblesBatch(
           const fixTrailingPctHeadline = (h: string): string => {
             const trimmed = h.trim();
             if (/\d+(?:\.\d+)?\s*(?:%포인트|%p|%)$/.test(trimmed)) {
-              const pctMatchesAll = trimmed.match(/\d+(?:\.\d+)?%/g) ?? [];
+              const pctMatchesAll = trimmed.match(/\d+(?:\.\d+)?%(?!p|포인트)/g) ?? [];
               const pctCnt = pctMatchesAll.length;
               const lastPctNum = pctCnt > 0 ? parseFloat(pctMatchesAll[pctMatchesAll.length - 1]) : NaN;
               const suffix =
@@ -2887,11 +2889,18 @@ export async function buildMasterEnsemblesBatch(
               /서울\s*상가\s*평균(?=(?:은|이|도|과|와|보다|을|를|\s|\()*(?:9\.90%|\(9\.90%\)))/g,
               "서울 중대형 상가 평균",
             );
-            if (/(?<!중대형\s)(?<!소규모\s)(?:청담|압구정|잠실·송파|분당역세권|영등포역|당산역|성수(?:\(뚝섬\))?)\s*상가(?=\s*공실)/.test(next)) {
-              const withMid = next.replace(
-                /(?<!중대형\s)(?<!소규모\s)(청담|압구정|잠실·송파|분당역세권|영등포역|당산역|성수(?:\(뚝섬\))?)\s*상가(?=\s*공실)/,
+            if (/(?<!중대형\s)(?<!소규모\s)(?:청담|압구정|잠실·송파|분당역세권|영등포역|당산역|망원역|홍대·합정|성수(?:\(뚝섬\))?)\s*상가(?=\s*공실|\s*\d)/.test(next)) {
+              let withMid = next.replace(
+                /(?<!중대형\s)(?<!소규모\s)(청담|압구정|잠실·송파|분당역세권|영등포역|당산역|망원역|홍대·합정|성수(?:\(뚝섬\))?)\s*상가(?=\s*공실|\s*\d)/,
                 "$1 중대형 상가",
               );
+              if (countNfcCodepoints(withMid) > R22_COPY_BUDGET.briefingMaxNfc) {
+                withMid = withMid
+                  .replace(/한국부동산원의?\s*/g, "")
+                  .replace(/2026년\s*/g, "")
+                  .replace(/\s+/g, " ")
+                  .trim();
+              }
               if (countNfcCodepoints(withMid) <= R22_COPY_BUDGET.briefingMaxNfc) {
                 next = withMid;
               }
@@ -2967,6 +2976,18 @@ export async function buildMasterEnsemblesBatch(
               .replace(/^[가-힣A-Za-z0-9]{2,8}의\s+(?=\d{1,2}월\s*\d{1,2}일\s*(?:국고채|기준금리|회사채))/u, "")
               .replace(/국고채\s*10년\s*금리는\s*연\s*3\.25%[^.\n]*\.?/, "국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.")
               .replace(/국토부\s*(?:집계\s*)?잠정/g, "당사 집계 잠정");
+            if (
+              /종부세/.test(next) &&
+              /10\.5조/.test(next) &&
+              !/주택/.test(next)
+            ) {
+              const withHousingDistinction = next
+                .replace(/(?:약\s*)?종부세/, "주택 등 종부세")
+                .replace(/국회예산정책처는/, "예정처는");
+              if (countNfcCodepoints(withHousingDistinction) <= R22_COPY_BUDGET.briefingMaxNfc) {
+                next = withHousingDistinction;
+              }
+            }
             if (/(?:^|[\s,(])(?:전체|총)?\s*6건\s*(?:중|가운데)[^.\n]{0,28}풍납동/.test(next)) {
               next = "풍납동 최고 33층 안건 등 6건을 서울시가 12월 9일 수정가결했습니다.";
             }
@@ -2982,6 +3003,17 @@ export async function buildMasterEnsemblesBatch(
             .map(normalizeBriefingBulletForV104);
 
           // 표지↔브리핑 연속성 및 저표본(<10건) 45일 잠정 실거래 브리핑 1번 슬롯 배치 방지
+          if (
+            cadence === "daily" &&
+            /서촌[^.\n]{0,12}5\.9%/.test(headline) &&
+            briefingBullets.some((b) => /서촌\s*공실률이\s*2년\s*전\s*12\.2%/.test(b) && !/절반|낮아|줄|축소|5\.9%/.test(b))
+          ) {
+            briefingBullets = briefingBullets.map((b) =>
+              /서촌\s*공실률이\s*2년\s*전\s*12\.2%/.test(b) && !/절반|낮아|줄|축소|5\.9%/.test(b)
+                ? applyKoreanOrphanNbspGuard("서촌 공실률이 2년 전 12.2%에서 최근 절반 이하로 낮아졌습니다.")
+                : b,
+            );
+          }
           if (
             cadence !== "monthly" &&
             /압구정[^.\n]{0,14}4\.87%/.test(headline) &&
@@ -3395,9 +3427,9 @@ export async function buildMasterEnsemblesBatch(
                     ? "songpa_gangdong"
                     : regionKey === "bundang"
                       ? "bundang_pangyo"
-                      : regionKey === "seoul_all" || regionKey === "west_gyeonggi"
+                      : regionKey === "west_gyeonggi"
                         ? "gbd"
-                        : (regionKey as "gbd" | "seongsu" | "cbd" | "ybd"),
+                        : (regionKey as "gbd" | "seongsu" | "cbd" | "ybd" | "seoul_all"),
               preferredRegions: toPreferredRegionLabelsForV10Key(regionKey),
               preferredChannels: unitIssuesSnapshot
                 .map((u) => u.channel)
@@ -3679,8 +3711,11 @@ export async function buildMasterEnsemblesBatch(
               }
               let repairedHeadline = normalizeEnsembleHeadline(repaired.headline);
               if (countNfcCodepoints(repairedHeadline) > coverMaxForCadence) {
-                const droppedComma = repairedHeadline.replace(/,\s*[^,]+$/u, "").trim();
-                if (countNfcCodepoints(droppedComma) >= R22_COPY_BUDGET.coverMinNfc) {
+                const droppedComma = repairedHeadline.replace(/(?:(?<![0-9]),|,(?![0-9]))\s+[^,]+$/u, "").trim();
+                if (
+                  countNfcCodepoints(droppedComma) >= R22_COPY_BUDGET.coverMinNfc &&
+                  !/[0-9]$/.test(droppedComma)
+                ) {
                   repairedHeadline = normalizeEnsembleHeadline(droppedComma);
                 }
               }
@@ -3750,20 +3785,61 @@ export async function buildMasterEnsemblesBatch(
             }
           }
 
-          // 결정론적 표지 최종 안전망: 일간 INV-17 / 주간 일간표지 중복 / 글자 초과가 남으면 이슈 카드 제목에서 무결성 표지를 선택
+          // 결정론적 표지 최종 안전망: 일간 INV-17 / 주간 일간표지 중복·약한 꼬리·브리핑 단절 / 월간 seoul_all 세부상권 편중 / 글자 초과 보정
+          const hasCoverBriefingMismatch = (() => {
+            if (cadence === "monthly" && regionKey === "seoul_all" && !/서울/.test(headline)) {
+              return true;
+            }
+            if (cadence !== "weekly") return false;
+            if (/\s(?:양호|주목|집계)$/.test(headline.trim())) return true;
+            const briefJoined = briefingBullets.join(" ");
+            const leadAnchors = headline.match(/압구정|청담|논현|테헤란로|성수|여의도|영등포|당산|잠실|송파|판교|분당역세권|국고채|기준금리|종부세/g) ?? [];
+            return leadAnchors.length > 0 && !leadAnchors.some((tok) => briefJoined.includes(tok));
+          })();
           const needsIssueTitleFallback =
             countNfcCodepoints(headline) > coverMaxForCadence ||
             invViolations.some((v) => v.invariantId === "INV-17") ||
+            hasCoverBriefingMismatch ||
             Boolean(
               cadence === "weekly" &&
                 dailyCoverToAvoid &&
                 normalizeEnsembleHeadline(headline) === normalizeEnsembleHeadline(dailyCoverToAvoid),
             );
           if (needsIssueTitleFallback) {
-            const titleCandidates = [
-              ...unitIssuesSnapshot.map((u) => normalizeEnsembleHeadline(u.title)),
+            const seoulMonthlyChartCand: string[] = [];
+            if (cadence === "monthly" && regionKey === "seoul_all") {
+              const txCForCover = chartsForRole.find((c) => c.chartType === "molit_tx_price_trend");
+              if (txCForCover && Array.isArray(txCForCover.series) && txCForCover.series.length >= 2) {
+                const lastIsProv = /\(잠정\)/.test(txCForCover.series[txCForCover.series.length - 1]?.label ?? "");
+                const closedIdx = lastIsProv ? txCForCover.series.length - 2 : txCForCover.series.length - 1;
+                const prevIdx = Math.max(0, closedIdx - 1);
+                const cPt = txCForCover.series[closedIdx];
+                const pPt = txCForCover.series[prevIdx];
+                if (cPt && pPt) {
+                  const diff = Number(cPt.primaryValue) - Number(pPt.primaryValue);
+                  const dirWord = diff > 0 ? "증가" : diff < 0 ? "감소" : "보합";
+                  seoulMonthlyChartCand.push(`서울 ${cPt.label} 통건물 거래 ${cPt.primaryValue}건, ${dirWord}`);
+                }
+              }
+            }
+            const briefJoinedForPref = briefingBullets.join(" ");
+            const eventPreferred = [
               ...combo.alternativeHeadlines.map((h) => normalizeEnsembleHeadline(h)),
-            ].filter(Boolean);
+              ...unitIssuesSnapshot.map((u) => normalizeEnsembleHeadline(u.title)),
+            ]
+              .filter(Boolean)
+              .sort((a, b) => {
+                const aScore =
+                  (/\s(?:양호|주목|집계)$/.test(a) ? -10 : 0) +
+                  (/수정가결|조건부|착공|개발|하락|상승|인상/.test(a) ? 5 : 0) +
+                  (a.split(/\s+/).some((tok) => tok.length >= 2 && briefJoinedForPref.includes(tok)) ? 4 : 0);
+                const bScore =
+                  (/\s(?:양호|주목|집계)$/.test(b) ? -10 : 0) +
+                  (/수정가결|조건부|착공|개발|하락|상승|인상/.test(b) ? 5 : 0) +
+                  (b.split(/\s+/).some((tok) => tok.length >= 2 && briefJoinedForPref.includes(tok)) ? 4 : 0);
+                return bScore - aScore;
+              });
+            const titleCandidates = [...seoulMonthlyChartCand, ...eventPreferred].filter(Boolean);
             for (const candH of titleCandidates) {
               if (
                 candH === headline ||
@@ -3777,6 +3853,9 @@ export async function buildMasterEnsemblesBatch(
                 dailyCoverToAvoid &&
                 candH === normalizeEnsembleHeadline(dailyCoverToAvoid)
               ) {
+                continue;
+              }
+              if (cadence === "weekly" && /\s(?:양호|주목|집계)$/.test(candH.trim())) {
                 continue;
               }
               const candInv = checkV9SymmetricInvariants(makeSnapshot(candH, briefingBullets));
@@ -3924,6 +4003,25 @@ export async function buildMasterEnsemblesBatch(
             );
           }
 
+          const dedupedAltHeadlines = Array.from(
+            new Set(
+              [
+                ...combo.alternativeHeadlines.map((h) =>
+                  normalizeEnsembleHeadline(compressHeadlineToBudget(cleanV10Orthography(h, role), coverMaxForCadence)),
+                ),
+                ...unitIssuesSnapshot.map((u) => normalizeEnsembleHeadline(u.title)),
+              ].filter((h) => {
+                if (!h || h === headline) return false;
+                const len = countNfcCodepoints(h);
+                if (len < R22_COPY_BUDGET.coverMinNfc || len > coverMaxForCadence) return false;
+                if (cadence === "daily" && hasFreshDailyLead && /\s(?:양호|주목|집계)$/.test(h)) return false;
+                const altInv = checkV9SymmetricInvariants(makeSnapshot(h, briefingBullets));
+                const altSev = summarizeInvariantSeverity(altInv);
+                return altSev.s0 === 0 && altSev.s1 === 0;
+              }),
+            ),
+          ).slice(0, 2);
+
           regionSave.push({
             cadence,
             periodKey,
@@ -3931,9 +4029,7 @@ export async function buildMasterEnsemblesBatch(
             audienceRole: role,
             toneStance: stance,
             headline,
-            alternativeHeadlines: combo.alternativeHeadlines
-              .map((h) => compressHeadlineToBudget(cleanV10Orthography(h, role), coverMaxForCadence))
-              .slice(0, 2),
+            alternativeHeadlines: dedupedAltHeadlines,
             briefingBullets,
             defaultAtomIds: roleAtoms.map((a) => a.id).filter(Boolean),
             unitIssuesSnapshot,

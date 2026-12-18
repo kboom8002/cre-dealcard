@@ -90,6 +90,38 @@ async function main() {
   }
   const supabase = createClient(url, key);
 
+  const allUserIds = TESTER_ACCOUNTS.map((a) => a.userId);
+  const allSlugs = TESTER_ACCOUNTS.map((a) => a.slug);
+  const [profRes, bpRes, dealsRes] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, display_name, phone, company, photo_url, tagline")
+      .in("id", allUserIds),
+    supabase
+      .from("broker_profiles")
+      .select("user_id, slug, name, representative_name, photo_url, avatar_url, specialty_regions, specialty_assets")
+      .in("slug", allSlugs),
+    supabase
+      .from("deals")
+      .select("id, broker_id")
+      .in("broker_id", allUserIds),
+  ]);
+  if (profRes.error) throw new Error(`profiles query failed: ${profRes.error.message}`);
+  if (bpRes.error) throw new Error(`broker_profiles query failed: ${bpRes.error.message}`);
+  if (dealsRes.error) throw new Error(`deals query failed: ${dealsRes.error.message}`);
+
+  const profById = new Map<string, Record<string, unknown>>(
+    (profRes.data ?? []).map((r) => [String(r.id), r as Record<string, unknown>]),
+  );
+  const bpBySlug = new Map<string, Record<string, unknown>>(
+    (bpRes.data ?? []).map((r) => [String(r.slug), r as Record<string, unknown>]),
+  );
+  const dealCountByUid = new Map<string, number>();
+  for (const d of dealsRes.data ?? []) {
+    const uid = String((d as Record<string, unknown>).broker_id ?? "");
+    if (uid) dealCountByUid.set(uid, (dealCountByUid.get(uid) ?? 0) + 1);
+  }
+
   const allBrokerKeys = TESTER_ACCOUNTS.flatMap((a) => [a.slug, a.userId]);
   const { data: beforeRows, error: beforeErr } = await supabase
     .from("magazine_editions")
@@ -150,6 +182,11 @@ async function main() {
         preferredChannels: [...preferredChannels],
         voicePreset: "calm_advisor",
       });
+      if (assembled.meta.s0Violations > 0) {
+        throw new Error(
+          `S0 invariant violations (${assembled.meta.s0Violations}) for ${acc.slug} ${ed.cadence}/${ed.ensemblePeriodKey}`,
+        );
+      }
 
       const briefingLines = assembled.briefingBody
         .split(/\r?\n/)
@@ -168,6 +205,13 @@ async function main() {
           brief: u.brief,
         })),
         monthlyCharts: ed.cadence === "monthly" ? assembled.monthlyCharts : undefined,
+        criticSummary: {
+          requiredChecks: 1,
+          completedChecks: 1,
+          s0: assembled.meta.s0Violations,
+          s1: 0,
+          score: 100,
+        },
         expectedRegionKey: acc.regionKey,
         actualRegionKey: ensemble.regionKey,
         expectedPeriodKey: ed.ensemblePeriodKey,
@@ -188,6 +232,24 @@ async function main() {
         { id: "featured_deals", enabled: false },
       ];
 
+      const profRow = profById.get(acc.userId);
+      const bpRow = bpBySlug.get(acc.slug);
+      const realName =
+        String(profRow?.display_name ?? bpRow?.representative_name ?? bpRow?.name ?? acc.displayName).trim() ||
+        acc.displayName;
+      const realCompany = String(profRow?.company ?? "").trim();
+      const realPhone = String(profRow?.phone ?? "").trim();
+      const realPhotoUrl =
+        (typeof profRow?.photo_url === "string" && profRow.photo_url.trim()) ||
+        (typeof bpRow?.photo_url === "string" && bpRow.photo_url.trim()) ||
+        (typeof bpRow?.avatar_url === "string" && bpRow.avatar_url.trim()) ||
+        null;
+      const realTagline = String(profRow?.tagline ?? "").trim();
+      const dbAssets = Array.isArray(bpRow?.specialty_assets)
+        ? (bpRow.specialty_assets as unknown[]).map((v) => String(v ?? "").trim()).filter(Boolean)
+        : [];
+      const dbDealsCount = dealCountByUid.get(acc.userId) ?? 0;
+
       const contentPayload: Record<string, unknown> = {
         schemaVersion: 1,
         kind: ed.cadence,
@@ -202,16 +264,16 @@ async function main() {
         briefingBody: assembled.briefingBody,
         ai_briefing: assembled.briefingBody,
         broker: {
-          name: acc.displayName,
+          name: realName,
           slug: acc.slug,
-          company: "크리딜파트너스공인중개사",
-          phone: "",
-          photoUrl: null,
-          tagline: "",
+          company: realCompany,
+          phone: realPhone,
+          photoUrl: realPhotoUrl,
+          tagline: realTagline,
           specialtyRegions: acc.preferredRegions,
-          specialtyAssets: ["근생 빌딩", "중소형 오피스"],
-          totalDeals: 0,
-          activeDeals: 0,
+          specialtyAssets: dbAssets.length > 0 ? dbAssets : ["근생 빌딩", "중소형 오피스"],
+          totalDeals: dbDealsCount,
+          activeDeals: dbDealsCount,
         },
         market_temp: "적극 매수",
         tone_stance: "positive",

@@ -89,6 +89,13 @@ export const REGION_SIGUNGU_CODES: Readonly<Record<MonthlyRegionKey, readonly st
   cbd: ['11110', '11140'],
   songpa_gangdong: ['11710', '11740'],
   bundang_pangyo: ['41135'],
+  seoul_all: [
+    '11110', '11140', '11170', '11200', '11215',
+    '11230', '11260', '11290', '11305', '11320',
+    '11350', '11380', '11410', '11440', '11470',
+    '11500', '11530', '11545', '11560', '11590',
+    '11620', '11650', '11680', '11710', '11740',
+  ],
 };
 
 const REGION_SIGUNGU_SCOPE_LABEL: Readonly<Record<MonthlyRegionKey, string>> = {
@@ -99,6 +106,7 @@ const REGION_SIGUNGU_SCOPE_LABEL: Readonly<Record<MonthlyRegionKey, string>> = {
   cbd: '종로구(11110)·중구(11140)',
   songpa_gangdong: '송파구(11710)·강동구(11740)',
   bundang_pangyo: '성남시 분당구(41135)',
+  seoul_all: '서울특별시 25개 자치구 전체(분당구 제외)',
 };
 
 const ALL_PAIR_MAP: Readonly<Record<MonthlyChartPairId, readonly [MonthlyChartType, MonthlyChartType]>> = {
@@ -129,6 +137,7 @@ export const REGION_DISTRICT_KEYWORDS: Readonly<Record<MonthlyRegionKey, readonl
   cbd: ['종로구', '중구', '을지로', '광화문', '명동'],
   songpa_gangdong: ['송파구', '강동구', '잠실', '문정', '석촌', '천호', '고덕'],
   bundang_pangyo: ['분당구', '분당', '판교', '정자', '서현', '수내', '삼평'],
+  seoul_all: ['서울특별시', '서울시'],
 };
 
 const REGION_BENCHMARK_META: Readonly<
@@ -212,6 +221,16 @@ const REGION_BENCHMARK_META: Readonly<
       '판교·정자 업무권역은 주차 대수와 전용률 경쟁력이 임차 조건을 좌우하므로 초기 개보수·조달 비용을 함께 점검하세요.',
     vitalityImplication:
       '주중 직장인 배후와 주말 가족 단위 소비가 결합된 역세권 상권은 우량 프랜차이즈·메디컬 임차 유지력이 높습니다.',
+  },
+  seoul_all: {
+    primaryDistrict: '서울 전체',
+    capRatePct: CAP_RATE_BENCHMARK.영등포구 ?? 4.3,
+    yieldImplication:
+      '서울 전역은 핵심 업무권역(GBD·CBD·YBD)과 성장 상권(성수·마포) 간 공실률과 수익률 편차가 커 권역별 선별 기준이 중요합니다.',
+    costImplication:
+      '서울 전 권역 통건물 검토 시 차입 금리와 구조별 공사비 단가를 권역 기대수익률과 대조해 보수적으로 산정하세요.',
+    vitalityImplication:
+      '서울 상권은 도심·강남·성수·홍대 등 권역별로 임차 수요와 공실 회복 속도가 뚜렷하게 갈립니다.',
   },
 };
 
@@ -1355,13 +1374,19 @@ export function hydrateMonthlyChartsFromDbRows(
               : `전월(${completedPrev.label})과 동일`;
       const hasAnyMedianSample = series.some((pt) => pt.secondaryValue !== undefined);
       const dbRegionBadgeLabel =
-        regionKey === 'ybd' ? '영등포·여의도 권역' : stripRegionAbbrev(preset.label);
+        regionKey === 'ybd'
+          ? '영등포·여의도 권역'
+          : regionKey === 'seoul_all'
+            ? '서울 전체 권역'
+            : stripRegionAbbrev(preset.label);
       const dbDistrictHeading =
         regionKey === 'ybd'
           ? '영등포구(여의도 포함)'
           : regionKey === 'seongsu'
             ? '성동구 전체(성수동 포함)'
-            : meta.primaryDistrict;
+            : regionKey === 'seoul_all'
+              ? '서울 전체'
+              : meta.primaryDistrict;
       const dbSigunguScope = REGION_SIGUNGU_SCOPE_LABEL[regionKey];
       const dedupFootnote = dedupRemovedCount > 0 ? ' · 60일 내 동일물건 재신고 중복 제거' : '';
       const deltaWithRolling =
@@ -1556,13 +1581,19 @@ export function hydrateMonthlyChartsFromRpcRows(
             ? `전월(${completedPrev.label}) 대비 ${diff}건`
             : `전월(${completedPrev.label})과 동일`;
     const txRegionBadgeLabel =
-      regionKey === 'ybd' ? '영등포·여의도 권역' : stripRegionAbbrev(preset.label);
+      regionKey === 'ybd'
+        ? '영등포·여의도 권역'
+        : regionKey === 'seoul_all'
+          ? '서울 전체 권역'
+          : stripRegionAbbrev(preset.label);
     const txDistrictHeading =
       regionKey === 'ybd'
         ? '영등포구(여의도 포함)'
         : regionKey === 'seongsu'
           ? '성동구 전체(성수동 포함)'
-          : meta.primaryDistrict;
+          : regionKey === 'seoul_all'
+            ? '서울 전체'
+            : meta.primaryDistrict;
     // 저표본(<3건) 마감월 보강 (S-D4): 최근 3개 마감월 누적 거래건수만 정직하게 병기 (중앙값의 중앙값 근사 금지)
     const rolling3mWindow = series.slice(Math.max(0, completedLastIdx - 2), completedLastIdx + 1);
     const rolling3mCount = rolling3mWindow.reduce((sum, pt) => sum + Math.max(0, pt.primaryValue), 0);
@@ -1580,7 +1611,9 @@ export function hydrateMonthlyChartsFromRpcRows(
           ? '성동구'
           : regionKey === 'bundang_pangyo'
             ? '분당구'
-            : meta.primaryDistrict;
+            : regionKey === 'seoul_all'
+              ? '서울 전체'
+              : meta.primaryDistrict;
     const compactDeltaLabel =
       completedLast.primaryValue <= 2 && priorAvg !== null && priorAvg >= 5 && diff < 0
         ? completedDeltaLabel

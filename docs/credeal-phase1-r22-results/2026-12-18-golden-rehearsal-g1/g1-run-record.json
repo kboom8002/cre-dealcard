@@ -1,8 +1,8 @@
 {
   "project": "CRE-DealCard newsletter",
   "stage": "G1 스테이징 DB 조립 · 옵션3 · 승인 계약 (모의/실수신함 대기 항목은 HOLD)",
-  "runId": "g1-2026-12-18T05-31-29-251Z",
-  "build": "37ac01c0",
+  "runId": "g1-2026-12-18T06-26-01-580Z",
+  "build": "3868e3a9",
   "periods": {
     "daily": "2026-12-18",
     "weekly": "W51-2026",
@@ -72,9 +72,9 @@
   },
   "g1bAssemblyBenchmark": {
     "iterations": 100,
-    "p50Ms": 1.347,
-    "p95Ms": 2.541,
-    "maxMs": 26.905,
+    "p50Ms": 1.356,
+    "p95Ms": 4.844,
+    "maxMs": 44.959,
     "maxLlmCalls": 0,
     "approvalPassCount": 8,
     "sampleCount": 8

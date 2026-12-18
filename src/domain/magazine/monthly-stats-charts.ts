@@ -20,7 +20,8 @@ export type MonthlyRegionKey =
   | 'mapo_yongsan'
   | 'cbd'
   | 'songpa_gangdong'
-  | 'bundang_pangyo';
+  | 'bundang_pangyo'
+  | 'seoul_all';
 
 export type MonthlyChartType =
   | 'molit_tx_price_trend'
@@ -100,6 +101,13 @@ export const MONTHLY_REGION_PRESETS: readonly MonthlyRegionPreset[] = [
     shortLabel: '분당·판교',
     districts: '성남시 분당구 판교·정자·서현·수내·백현',
     buyerFocus: 'IT·테크 사옥 배후 수요 및 경기 남부 프라임 업무권역 수익성 중심',
+  },
+  {
+    key: 'seoul_all',
+    label: '서울 전체 권역',
+    shortLabel: '서울 전체',
+    districts: '서울특별시 25개 자치구 전체(분당구 제외)',
+    buyerFocus: '서울 전역 권역별 실거래량·평당가·조달금리 흐름 비교 중심',
   },
 ] as const;
 
@@ -277,11 +285,22 @@ const REGION_DATASETS: Readonly<Record<MonthlyRegionKey, RegionChartDataset>> = 
   cbd: createRegionPlaceholderDataset('종로·중구(CBD)'),
   songpa_gangdong: createRegionPlaceholderDataset('송파·강동'),
   bundang_pangyo: createRegionPlaceholderDataset('분당·판교'),
+  seoul_all: createRegionPlaceholderDataset('서울 전체'),
 };
 
 export function normalizeMonthlyRegionKey(raw: unknown): MonthlyRegionKey {
   if (typeof raw !== 'string') return 'gbd';
   const v = raw.trim().toLowerCase();
+  if (
+    v === 'seoul_all' ||
+    v === 'seoul' ||
+    v === 'all' ||
+    v.includes('서울 전체') ||
+    v.includes('서울 공통') ||
+    v.includes('서울특별시 25개')
+  ) {
+    return 'seoul_all';
+  }
   if (v === 'seongsu' || v.includes('성수') || v.includes('광진') || v.includes('성동')) return 'seongsu';
   if (v === 'ybd' || v.includes('여의도') || v.includes('영등포')) return 'ybd';
   if (

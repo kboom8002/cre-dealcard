@@ -389,12 +389,13 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
     (t) => t.replace(/상업용\s*빌딩/g, "빌딩").replace(/오피스빌딩/g, "오피스"),
     (t) => t.replace(/전년\s*동기\s*대비/g, "전년비").replace(/전월\s*대비/g, "전월비"),
     (t) => t.replace(/통건물\s*실거래\s*/g, "통건물 "),
+    (t) => t.replace(/3\.3㎡당/g, "평당"),
     (t) => t.replace(/서울\s*(?:오피스|중대형\s*상가|상가)\s*평균/g, "서울 평균"),
     (t) => t.replace(/경기\s*(?:중대형\s*상가|상가)\s*평균/g, "경기 평균"),
     (t) => t.replace(/기준금리\s*인상/g, "금리 인상").replace(/금리\s*부담\s*확대/g, "금리 부담"),
     (t) => t.replace(/공실\s*격차\s*확대/g, "공실 격차").replace(/대형\s*거래\s*집중/g, "대형 거래"),
     (t) => t.replace(/매입·?보유\s*전략/g, "전략").replace(/임대차·?자금\s*전략/g, "전략").replace(/선별\s*접근\s*필요/g, "선별 접근"),
-    (t) => t.replace(/,\s*/g, ", ").replace(/\s+대비\s+/g, " vs "),
+    (t) => t.replace(/(?<![0-9]),\s*|,(?![0-9])\s*/g, ", ").replace(/\s+대비\s+/g, " vs "),
     (t) => t.replace(/\s*vs\s*절반/g, " 절반").replace(/,\s*서울 평균 절반/g, ", 절반").replace(/,\s*서울 절반/g, ", 절반"),
     (t) => {
       const stripped = t.replace(/\s*(?:격차|부담|현황|추이|전망)\s*$/u, "").trim();
@@ -423,6 +424,7 @@ export function compressHeadlineToBudget(headline: string, maxNfc: number): stri
         countNfcCodepoints(prefix) >= R22_COPY_BUDGET.coverMinNfc &&
         countNfcCodepoints(prefix) <= maxNfc &&
         !/\d+(?:\.\d+)?\s*(?:%p|%)$/.test(prefix) &&
+        !/[0-9]$/.test(prefix) &&
         (totalPcts === 0 || prefixPcts.length >= 1)
       ) {
         s = prefix;
@@ -1156,6 +1158,30 @@ export function evaluateNewEditionApprovalContract(
         available: validObserved.length,
         actionHint: "실측 두 지표를 다시 확인하거나 자료 도착 후 승인을 재개하세요.",
       });
+    }
+    if (input.expectedRegionKey) {
+      const canonicalChartScope = (rk: string): string => {
+        const v = rk.trim().toLowerCase();
+        if (v === "mapo" || v === "mapo_yongsan") return "mapo_yongsan";
+        if (v === "songpa" || v === "songpa_gangdong") return "songpa_gangdong";
+        if (v === "bundang" || v === "bundang_pangyo") return "bundang_pangyo";
+        return v;
+      };
+      const expectedMonthlyKey = canonicalChartScope(String(input.expectedRegionKey));
+      for (const c of charts) {
+        if (
+          c.chartType === "molit_tx_price_trend" &&
+          typeof c.regionKey === "string" &&
+          c.regionKey.trim() &&
+          canonicalChartScope(c.regionKey) !== expectedMonthlyKey
+        ) {
+          reasons.push({
+            code: "CONTEXT_MISMATCH",
+            slotId: "chart:region",
+            message: `월간 실거래 차트의 권역(${c.regionKey})이 요청 권역(${expectedMonthlyKey})과 다릅니다.`,
+          });
+        }
+      }
     }
   } else if (charts.length > 0) {
     reasons.push({

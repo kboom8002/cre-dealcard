@@ -51,7 +51,15 @@ import { POST as aiEditionPost } from "@/app/api/broker/studio/ai-edition/route"
 import { POST as aiDraftPost } from "@/app/api/broker/studio/ai-draft/route";
 import { requestAiNewsClusterIssues } from "@/app/(broker)/broker/magazine-editor/_lib/edition-helpers";
 import { checkV9SymmetricInvariants } from "@/lib/qa/v9-symmetric-invariants";
-import { selectRegionAtoms } from "@/domain/magazine/v10-ensemble-batch";
+import {
+  cleanV10Orthography,
+  selectRegionAtoms,
+} from "@/domain/magazine/v10-ensemble-batch";
+import { hydrateMonthlyChartsFromRpcRows } from "@/domain/magazine/monthly-stats-hydration";
+import {
+  compressHeadlineToBudget,
+  evaluateNewEditionApprovalContract,
+} from "@/domain/magazine/r22-contracts";
 import {
   CHANNEL_SEARCH_QUERIES,
   OFFICIAL_GOV_GOOGLE_QUERIES,
@@ -368,5 +376,112 @@ describe("R30: 1단계 스튜디오 UI↔v10 연결 + 2단계 주기 분리·원
     expect(CHANNEL_SEARCH_QUERIES.real_estate.length).toBeGreaterThanOrEqual(5);
     expect(CHANNEL_SEARCH_QUERIES.tax_wealth.length).toBeGreaterThanOrEqual(4);
     expect(CHANNEL_SEARCH_QUERIES.commercial_trend.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("P0-1: hydrateMonthlyChartsFromRpcRows('seoul_all')은 강남·서초로 폴백하지 않고 서울 전체 25개구 차트를 생성하며, 승인 계약은 차트 권역 불일치를 차단한다", () => {
+    const rpcRows = [
+      { ym: "2026-09", tx_count: 139, gfa_sample_count: 120, land_sample_count: 139, gfa_median_manwon: 3559, land_median_manwon: 6100 },
+      { ym: "2026-10", tx_count: 123, gfa_sample_count: 110, land_sample_count: 123, gfa_median_manwon: 3959, land_median_manwon: 6400 },
+    ];
+    const charts = hydrateMonthlyChartsFromRpcRows({
+      regionKey: "seoul_all",
+      yearMonth: "2026-10",
+      audienceRole: "buyer",
+      rpcRows,
+      bokLoanRates: [
+        { ym: "2026-09", periodLabel: "26.09", corporateLoanRatePct: 4.49, spreadPct: 1.49, capRateRefPct: 3.0 },
+        { ym: "2026-10", periodLabel: "26.10", corporateLoanRatePct: 4.55, spreadPct: 1.55, capRateRefPct: 3.0 },
+      ],
+      bokBaseRates: [
+        { ym: "2026-09", baseRatePct: 3.0 },
+        { ym: "2026-10", baseRatePct: 3.0 },
+      ],
+    });
+    expect(charts).toHaveLength(2);
+    expect(charts[0]?.id).toBe("seoul_all-molit_tx_price_trend");
+    expect(charts[0]?.regionKey).toBe("seoul_all");
+    expect(charts[0]?.title).toContain("서울 전체");
+    expect(charts[0]?.authorityLabel).toContain("서울특별시 25개 자치구 전체");
+    expect(charts[0]?.buyerImplication).toContain("서울 전체");
+    expect(charts[0]?.buyerImplication).not.toContain("강남·서초");
+
+    const mismatchedCharts = [{ ...charts[0]!, regionKey: "gbd" as const }, charts[1]!];
+    const validIssues = [
+      { id: "i1", channel: "real_estate", memoTone: "sky", title: "서울 10월 거래", brief: "국토부 집계 10월 서울 통건물은 123건입니다. 시세를 비교하실 때입니다." },
+      { id: "i2", channel: "economy_finance", memoTone: "amber", title: "기준금리 인상", brief: "한국은행은 기준금리를 연 3.25%로 인상했습니다. 조건을 보실 때입니다." },
+      { id: "i3", channel: "commercial_trend", memoTone: "mint", title: "망원 상가 공실", brief: "한국부동산원 3분기 망원역 중대형 상가 공실률은 1.25%입니다. 동선을 보실 때입니다." },
+      { id: "i4", channel: "tax_wealth", memoTone: "peach", title: "세수 추계", brief: "국회예산정책처는 5년 세수 11조 7,427억 원 순증을 추계했습니다. 명의를 보실 때입니다." },
+    ];
+    const blocked = evaluateNewEditionApprovalContract({
+      cadence: "monthly",
+      headline: "서울 10월 통건물 거래 123건, 감소",
+      briefingLines: [
+        "서울 5억 원 이상 통건물 10월 거래는 123건입니다.",
+        "10월 기업대출금리는 잠정 연 4.55%입니다.",
+        "3분기 망원역 중대형 상가 공실률은 1.25%입니다.",
+      ],
+      unitIssues: validIssues,
+      monthlyCharts: mismatchedCharts,
+      expectedRegionKey: "seoul_all",
+      actualRegionKey: "seoul_all",
+    });
+    expect(blocked.readyForApproval).toBe(false);
+    expect(blocked.reasons.some((r) => r.code === "CONTEXT_MISMATCH")).toBe(true);
+
+    const passed = evaluateNewEditionApprovalContract({
+      cadence: "monthly",
+      headline: "서울 10월 통건물 거래 123건, 감소",
+      briefingLines: [
+        "서울 5억 원 이상 통건물 10월 거래는 123건입니다.",
+        "10월 기업대출금리는 잠정 연 4.55%입니다.",
+        "3분기 망원역 중대형 상가 공실률은 1.25%입니다.",
+      ],
+      unitIssues: validIssues,
+      monthlyCharts: charts,
+      expectedRegionKey: "seoul_all",
+      actualRegionKey: "seoul_all",
+    });
+    expect(passed.readyForApproval).toBe(true);
+  });
+
+  it("P0-RCA/P1: INV-REG-01은 '서울 공통' 브로커에서 서울 권역을 허용하고, cleanV10Orthography는 '살펴...살펴보시길' 중복을 교정한다", () => {
+    const violations = checkV9SymmetricInvariants({
+      cadence: "monthly",
+      audienceRole: "buyer",
+      toneStance: "positive",
+      preferredRegions: ["서울 공통"],
+      headline: "서울 10월 통건물 거래 123건, 감소",
+      briefingBody:
+        "• 서울 5억 원 이상 통건물 10월 거래는 123건(전월 139건)입니다.\n• 10월 기업대출금리는 잠정 연 4.55%(동월 기준금리 연 3.00%)입니다.\n• 중대형 상가 공실률은 망원역 1.25%로 홍대·합정보다 낮습니다.",
+      unitIssues: [
+        {
+          id: "u1",
+          channel: "commercial_trend",
+          memoTone: "mint",
+          title: "망원·홍대 중대형 상가 공실 격차",
+          brief: "한국부동산원의 2026년 3분기 중대형 상가 공실률은 망원역 1.25%, 홍대·합정 8.39%입니다. 우량 업종을 보실 때입니다.",
+        },
+        {
+          id: "u2",
+          channel: "real_estate",
+          memoTone: "sky",
+          title: "강남 오피스 상권별 공실 격차",
+          brief: "한국부동산원의 2026년 3분기 오피스 공실률은 테헤란로 3.90%, 논현·도산대로 9.28%입니다. 임차 수요를 보시길 권합니다.",
+        },
+      ],
+      groundingContext: "서울 123건 139건 4.55% 3.00% 망원역 1.25% 홍대·합정 8.39% 테헤란로 3.90% 논현·도산대로 9.28%",
+    }).filter((v) => v.invariantId === "INV-REG-01");
+    expect(violations).toHaveLength(0);
+
+    const fixedVerb = cleanV10Orthography(
+      "관심 건물의 공실을 살펴 매입가 협상 여지를 살펴보시길 권합니다.",
+      "buyer",
+    );
+    expect(fixedVerb).toBe("관심 건물의 공실을 따져 매입가 협상 여지를 살펴보시길 권합니다.");
+
+    const compressed = compressHeadlineToBudget("강남업무권역 3.3㎡당 4,152만 원 최고", 23);
+    expect(compressed).toContain("4,152만 원");
+    expect(compressed).not.toMatch(/3\.3㎡당\s*4$/);
+    expect(Array.from(compressed.normalize("NFC")).length).toBeLessThanOrEqual(23);
   });
 });
