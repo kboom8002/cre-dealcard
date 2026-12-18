@@ -28,6 +28,7 @@ import type {
   MonthlySeriesCompletenessStatus,
 } from "@/domain/magazine/types";
 import type { NewsletterCadence } from "@/lib/magazine/newsletter-cadence";
+import { buildAlternativeComboNotice } from "@/domain/magazine/v10-alternative-combos";
 import type { StatusBannerState } from "../_components/magazine-workspace-types";
 import {
   applyMonthlyChartFieldPatch,
@@ -538,7 +539,12 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
         .map((d) => `${d.title} ${d.address}`);
 
       try {
-        const { unitIssues: nextIssues, isAi } = await requestAiNewsClusterIssues({
+        const {
+          unitIssues: nextIssues,
+          isAi,
+          blockedReason,
+          alternatives,
+        } = await requestAiNewsClusterIssues({
           cadence,
           preferredRegions: activeRegions,
           preferredChannels: activeChannels,
@@ -548,6 +554,21 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           audienceRole,
         });
         if (controller.signal.aborted || isStaleContext(snap)) return;
+
+        if (blockedReason === "NO_VERIFIED_ENSEMBLE") {
+          // 미검증 조합 정책(옵션 3): 원고를 바꾸지 않고 검증된 다른 관점 조합을 안내한다.
+          setPrefsPendingRecluster(false);
+          setStatusBanner({
+            tone: "warning",
+            message: buildAlternativeComboNotice({
+              regionLabel: activeRegions[0] ?? "선택 권역",
+              cadenceLabel: cadence === "daily" ? "일간호" : cadence === "monthly" ? "월간호" : "주간호",
+              requested: { audienceRole, toneStance: activeTone },
+              alternatives: alternatives ?? [],
+            }),
+          });
+          return;
+        }
 
         const toneLabel = TONE_STANCE_META[activeTone].label;
         const currentIssues = latestUnitIssuesRef.current;

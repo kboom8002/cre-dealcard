@@ -1,0 +1,125 @@
+{
+  "project": "CRE-DealCard newsletter",
+  "stage": "G1 스테이징 DB 조립 · 옵션3 · 승인 계약 (모의/실수신함 대기 항목은 HOLD)",
+  "runId": "g1-2026-12-18T04-23-09-714Z",
+  "build": "e62901ac",
+  "periods": {
+    "daily": "2026-12-18",
+    "weekly": "W51-2026",
+    "monthly": "2026-11"
+  },
+  "outboundCustomerMessagesSent": 0,
+  "overall": "HOLD",
+  "holdReasons": [
+    "실제 시험 수신함(Gmail·네이버·Outlook·iOS) 도착·예약·취소·수신거부 실측 (1차 Closed UAT 스테이징 권한 필요)",
+    "중개인 1인 + 테스터 1인 무힌트 과업 실측 (G2/1차 Closed UAT)"
+  ],
+  "g1aCoverage": {
+    "wave1Verified": 90,
+    "wave1Total": 90,
+    "wave1RatePct": 100,
+    "wave1CheckPass": true,
+    "byRegion": {
+      "gbd": {
+        "daily": 6,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 18
+      },
+      "bundang": {
+        "daily": 6,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 18
+      },
+      "mapo": {
+        "daily": 6,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 18
+      },
+      "ybd": {
+        "daily": 6,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 18
+      },
+      "seoul_all": {
+        "daily": 6,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 18
+      },
+      "songpa": {
+        "daily": 4,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 16
+      },
+      "seongsu": {
+        "daily": 6,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 18
+      },
+      "cbd": {
+        "daily": 5,
+        "weekly": 6,
+        "monthly": 6,
+        "total": 17
+      }
+    }
+  },
+  "g1bAssemblyBenchmark": {
+    "iterations": 100,
+    "p50Ms": 1.073,
+    "p95Ms": 3.626,
+    "maxMs": 41.965,
+    "maxLlmCalls": 0,
+    "approvalPassCount": 8,
+    "sampleCount": 8
+  },
+  "g1cOption3Policy": {
+    "allValid": true,
+    "cases": [
+      {
+        "requested": "daily/songpa/owner/positive@2026-12-18",
+        "strictEnsembleNull": true,
+        "availableSameRegionSamePeriodCount": 4,
+        "suggestedAlternatives": [
+          "건물주 · 중립",
+          "매수자 · 긍정",
+          "매수자 · 중립"
+        ],
+        "valid": true
+      },
+      {
+        "requested": "daily/songpa/owner/negative@2026-12-18",
+        "strictEnsembleNull": true,
+        "availableSameRegionSamePeriodCount": 4,
+        "suggestedAlternatives": [
+          "건물주 · 중립",
+          "매수자 · 보수",
+          "매수자 · 중립"
+        ],
+        "valid": true
+      },
+      {
+        "requested": "daily/cbd/owner/negative@2026-12-18",
+        "strictEnsembleNull": true,
+        "availableSameRegionSamePeriodCount": 5,
+        "suggestedAlternatives": [
+          "건물주 · 중립",
+          "건물주 · 긍정",
+          "매수자 · 보수"
+        ],
+        "valid": true
+      }
+    ]
+  },
+  "g1dMismatchBlocks": {
+    "regionMismatchBlocked": true,
+    "periodMismatchBlocked": true,
+    "pass": true
+  }
+}

@@ -20,6 +20,7 @@ import type {
   MarketTemperature,
   MonthlyRegionalChart,
 } from "@/domain/magazine/types";
+import type { V10AlternativeCombo } from "@/domain/magazine/v10-alternative-combos";
 import { todayKst } from "@/lib/magazine/kst";
 import {
   deriveCadenceIssueMeta,
@@ -568,6 +569,8 @@ export async function requestV10AssembledEdition(params: {
   headline?: string;
   briefingBody?: string;
   unitIssues?: AxiosUnitIssue[];
+  reason?: string;
+  alternatives?: V10AlternativeCombo[];
 }> {
   try {
     const res = await fetch("/api/broker/studio/assemble-edition", {
@@ -589,6 +592,8 @@ export async function requestV10AssembledEdition(params: {
     )) as {
       ok?: boolean;
       assembled?: boolean;
+      reason?: string;
+      alternatives?: V10AlternativeCombo[];
       edition?: {
         headline?: string;
         briefingBody?: string;
@@ -601,6 +606,13 @@ export async function requestV10AssembledEdition(params: {
         headline: json.edition.headline,
         briefingBody: json.edition.briefingBody,
         unitIssues: json.edition.unitIssues,
+      };
+    }
+    if (res.ok && json?.ok && json.assembled === false && json.reason === "NO_VERIFIED_ENSEMBLE") {
+      return {
+        assembled: false,
+        reason: json.reason,
+        alternatives: Array.isArray(json.alternatives) ? json.alternatives : [],
       };
     }
   } catch {
@@ -622,7 +634,13 @@ export async function requestAiNewsClusterIssues(params: {
   audienceRole?: "buyer" | "owner";
   voicePreset?: "calm_advisor" | "field_broker" | "yield_focused";
   isXlarge?: boolean;
-}): Promise<{ unitIssues: AxiosUnitIssue[]; isAi: boolean }> {
+}): Promise<{
+  unitIssues: AxiosUnitIssue[];
+  isAi: boolean;
+  /** 미검증 조합 정책(옵션 3): 검증본이 없어 원고를 바꾸지 않았을 때 설정된다. */
+  blockedReason?: "NO_VERIFIED_ENSEMBLE";
+  alternatives?: V10AlternativeCombo[];
+}> {
   const toneStance = params.toneStance ?? "neutral";
   const audienceRole = params.audienceRole ?? "buyer";
 
@@ -637,6 +655,16 @@ export async function requestAiNewsClusterIssues(params: {
   });
   if (v10Fast.assembled && v10Fast.unitIssues && v10Fast.unitIssues.length > 0) {
     return { unitIssues: v10Fast.unitIssues, isAi: true };
+  }
+  // 검증 파이프라인이 켜져 있는데 요청 조합만 검증본이 없으면, 미검증 실시간 생성·규칙 클러스터로 대체하지 않고
+  // 같은 권역·같은 기간에 검증된 다른 관점 조합을 제안한다.
+  if (v10Fast.reason === "NO_VERIFIED_ENSEMBLE") {
+    return {
+      unitIssues: [],
+      isAi: false,
+      blockedReason: "NO_VERIFIED_ENSEMBLE",
+      alternatives: v10Fast.alternatives ?? [],
+    };
   }
 
   try {

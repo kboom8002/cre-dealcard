@@ -5,9 +5,11 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { isV10EnsembleAssembleEnabled } from "@/lib/magazine/send-flags";
 import { normalizePreferredChannels, normalizePreferredRegions } from "@/domain/magazine/broker-preferences";
 import {
+  listVerifiedEnsembleCombos,
   loadVerifiedIssueAtoms,
   loadVerifiedMasterEnsemble,
 } from "@/domain/magazine/v10-ensemble-repository";
+import { rankAlternativeEnsembleCombos } from "@/domain/magazine/v10-alternative-combos";
 import {
   assembleBrokerEditionFromEnsemble,
   customizeSingleSlotWithSlotFreeze,
@@ -125,15 +127,30 @@ export async function POST(req: NextRequest) {
       audienceRole: input.audienceRole,
       toneStance: input.toneStance,
       preferredPeriodKey,
+      strictPeriod: true,
+      // 미검증 조합 정책(옵션 3): 다른 권역(서울 공통 포함)·다른 기간 검증본으로 채우지 않는다.
+      strictRegion: true,
     });
 
     if (!ensemble) {
+      const available = await listVerifiedEnsembleCombos(supabase, {
+        cadence,
+        regionKey,
+        periodKey: preferredPeriodKey,
+      });
+      const alternatives = rankAlternativeEnsembleCombos(
+        { audienceRole: input.audienceRole, toneStance: input.toneStance },
+        available,
+      );
       return NextResponse.json({
         ok: true,
         assembled: false,
         reason: "NO_VERIFIED_ENSEMBLE",
         regionKey,
         cadence,
+        periodKey: preferredPeriodKey,
+        requested: { audienceRole: input.audienceRole, toneStance: input.toneStance },
+        alternatives,
       });
     }
 

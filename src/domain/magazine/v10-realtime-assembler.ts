@@ -408,30 +408,45 @@ export function assembleBrokerEditionFromEnsemble(
   const filteredSnapshot = ensemble.unitIssuesSnapshot.filter(
     (u) => ensemble.cadence !== "daily" || u.channel !== "culture_lifestyle",
   );
-  let fallbackToDefaultIssues = false;
-  if (unitIssues.length === 0) {
-    fallbackToDefaultIssues = true;
-    const usedEndingIds = new Set<string>();
-    unitIssues = filteredSnapshot.slice(0, desiredCount).map((u, idx) => {
-      const { factLine, actionLine } = splitIssueFactAction(u.brief);
-      const rawStyledAction = applyVoicePresetDeterministically(
-        actionLine,
-        voicePreset,
-        idx,
-        usedEndingIds,
-        ensemble.toneStance,
-      );
-      const styledAction = input.isXlarge
-        ? compactActionForXlarge(factLine, rawStyledAction)
-        : rawStyledAction;
-      return {
+  const styleSnapshotIssueWithBudget = (
+    u: AxiosUnitIssue,
+    idx: number,
+    usedEndingIds: Set<string>,
+  ): AxiosUnitIssue => {
+    const { factLine, actionLine } = splitIssueFactAction(u.brief);
+    const rawStyledAction = applyVoicePresetDeterministically(
+      actionLine,
+      voicePreset,
+      idx,
+      usedEndingIds,
+      ensemble.toneStance,
+    );
+    const xlargeAction = compactActionForXlarge(factLine, rawStyledAction);
+    const styledAction = input.isXlarge ? xlargeAction : rawStyledAction;
+    const bankFallback = (VOICE_ENDING_BANK[voicePreset] ?? VOICE_ENDING_BANK.calm_advisor).map(
+      (b) => `해당 조건을 ${b.phrase}`,
+    );
+    const budgeted = fitAdviceToRemainingBudget({
+      factLine,
+      preferredAdvice: styledAction,
+      fallbackAdvices: [xlargeAction, actionLine, ...bankFallback],
+      maxTotalChars: 96,
+    });
+    return {
       ...u,
       memoTone:
         (u.channel && CHANNEL_FIXED_TONE[u.channel as SpecificNewsChannelId]) ||
         u.memoTone,
-      brief: styledAction ? `${factLine} ${styledAction}`.trim() : u.brief,
+      brief: budgeted.ok && budgeted.brief ? budgeted.brief : u.brief,
     };
-    });
+  };
+  let fallbackToDefaultIssues = false;
+  if (unitIssues.length === 0) {
+    fallbackToDefaultIssues = true;
+    const usedEndingIds = new Set<string>();
+    unitIssues = filteredSnapshot
+      .slice(0, desiredCount)
+      .map((u, idx) => styleSnapshotIssueWithBudget(u, idx, usedEndingIds));
   }
 
   const briefingBody = ensemble.briefingBullets
@@ -466,26 +481,9 @@ export function assembleBrokerEditionFromEnsemble(
   if (s0Count > 0 && !fallbackToDefaultIssues && filteredSnapshot.length > 0) {
     fallbackToDefaultIssues = true;
     const usedEndingIds = new Set<string>();
-    unitIssues = filteredSnapshot.slice(0, desiredCount).map((u, idx) => {
-      const { factLine, actionLine } = splitIssueFactAction(u.brief);
-      const rawStyledAction = applyVoicePresetDeterministically(
-        actionLine,
-        voicePreset,
-        idx,
-        usedEndingIds,
-        ensemble.toneStance,
-      );
-      const styledAction = input.isXlarge
-        ? compactActionForXlarge(factLine, rawStyledAction)
-        : rawStyledAction;
-      return {
-      ...u,
-      memoTone:
-        (u.channel && CHANNEL_FIXED_TONE[u.channel as SpecificNewsChannelId]) ||
-        u.memoTone,
-      brief: styledAction ? `${factLine} ${styledAction}`.trim() : u.brief,
-    };
-    });
+    unitIssues = filteredSnapshot
+      .slice(0, desiredCount)
+      .map((u, idx) => styleSnapshotIssueWithBudget(u, idx, usedEndingIds));
     s0Count = runS0Check(unitIssues);
     if (s0Count > 0) {
       unitIssues = filteredSnapshot.slice(0, desiredCount).map((u) => {

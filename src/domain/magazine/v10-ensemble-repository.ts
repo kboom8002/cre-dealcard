@@ -518,3 +518,41 @@ export async function demoteStaleIssueAtoms(
   }
   return { targetCount: ids.length, purgedCount, failedCount };
 }
+
+/**
+ * 미검증 조합 정책(옵션 3)용: 같은 주기·권역·기간에 검증된 역할×관점 조합 목록을 반환한다.
+ * 다른 권역(서울 공통 포함)·다른 기간 행은 절대 포함하지 않는다. 조회 실패 시 빈 배열.
+ */
+export async function listVerifiedEnsembleCombos(
+  supabase: SupabaseClient,
+  params: {
+    cadence: V10EnsembleCadence;
+    regionKey: V10EnsembleRegionKey;
+    periodKey: string;
+  },
+): Promise<Array<{ audienceRole: V10AudienceRole; toneStance: V10ToneStance }>> {
+  try {
+    const { data, error } = await supabase
+      .from("newsletter_master_ensembles")
+      .select("audience_role, tone_stance")
+      .eq("cadence", params.cadence)
+      .eq("region_key", params.regionKey)
+      .eq("period_key", params.periodKey)
+      .eq("quality_status", "verified");
+    if (error || !Array.isArray(data)) return [];
+    const seen = new Set<string>();
+    const out: Array<{ audienceRole: V10AudienceRole; toneStance: V10ToneStance }> = [];
+    for (const row of data as Array<Record<string, unknown>>) {
+      const role = String(row.audience_role ?? "");
+      const tone = String(row.tone_stance ?? "");
+      if ((role !== "buyer" && role !== "owner") || !["positive", "neutral", "negative"].includes(tone)) continue;
+      const key = `${role}_${tone}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ audienceRole: role as V10AudienceRole, toneStance: tone as V10ToneStance });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}

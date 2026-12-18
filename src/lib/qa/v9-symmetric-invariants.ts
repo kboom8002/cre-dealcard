@@ -370,7 +370,15 @@ export function checkV9SymmetricInvariants(
       const joTokens = t.match(/\d+(?:\.\d+)?조(?:\s*\d[\d,]*억)?/g) ?? [];
       for (const jo of new Set(joTokens)) {
         const joCompact = jo.replace(/[\s,]/g, "");
-        if (!ctxCompact.includes(joCompact)) {
+        // 단위 별칭: '15.9조'는 원천의 '15조 9,000억(원)'·'15조9천억'과 같은 금액이다(소수 조 단위 → 조+억 단위).
+        const decimalJo = joCompact.match(/^(\d+)\.(\d{1,4})조$/);
+        const aliasCompacts = decimalJo
+          ? [
+              `${decimalJo[1]}조${decimalJo[2].padEnd(4, "0").replace(/^0+(?=\d)/, "")}억`,
+              ...(decimalJo[2].length === 1 ? [`${decimalJo[1]}조${decimalJo[2]}천억`] : []),
+            ]
+          : [];
+        if (!ctxCompact.includes(joCompact) && !aliasCompacts.some((a) => ctxCompact.includes(a))) {
           push({
             slotId: s.slotId,
             invariantId: "INV-01",
@@ -380,6 +388,33 @@ export function checkV9SymmetricInvariants(
             fixInstruction: `허용 Fact에 명시된 수치만 사용하고 원문에 없는 금액('${jo}')은 삭제하십시오.`,
           });
         }
+      }
+      // G0 리허설(GR-01-F2) 면역: '4,152만 원'·'1억 5,975만 원' 같은 만원·억원 금액도 근거에 같은 값이 있어야 한다.
+      const manTokens = t.match(/(?<![\d,.])\d+억\s*\d[\d,]*만\s*원?|(?<![\d,.억]\s?)\d{1,3}(?:,\d{3})+만\s*원?|(?<![\d,.억]\s?)\d{4,}만\s*원?/g) ?? [];
+      for (const man of new Set(manTokens)) {
+        const manCompact = man.replace(/[\s,]/g, "").replace(/원$/, "");
+        if (!ctxCompact.includes(manCompact)) {
+          push({
+            slotId: s.slotId,
+            invariantId: "INV-01",
+            severity: "S0",
+            exactQuote: man,
+            message: `원천 근거에 없는 미검증 금액('${man.trim()}')을 출력했습니다.`,
+            fixInstruction: `허용 Fact에 명시된 금액만 사용하고 원문에 없는 금액('${man.trim()}')은 삭제하십시오.`,
+          });
+        }
+      }
+      // G0 리허설(GR-03-F2) 면역: 원천의 복합 금액('1억5975만원')을 '1억 원, 5975만 원'처럼 두 금액으로 쪼개지 않는다.
+      const splitCurrency = t.match(/(\d+)억\s*원\s*[,·]\s*(\d[\d,]*)만\s*원/);
+      if (splitCurrency && ctxCompact.includes(`${splitCurrency[1]}억${splitCurrency[2].replace(/,/g, "")}만`)) {
+        push({
+          slotId: s.slotId,
+          invariantId: "INV-01",
+          severity: "S0",
+          exactQuote: splitCurrency[0],
+          message: "원천의 단일 복합 금액을 두 개의 금액으로 쪼개 의미를 바꿨습니다.",
+          fixInstruction: `'${splitCurrency[1]}억 ${splitCurrency[2]}만 원'처럼 하나의 금액으로 쓰십시오.`,
+        });
       }
     }
     if (/4\.0(?:0)?\s*[~-]\s*4\.25%/.test(ctx)) {
@@ -1244,6 +1279,20 @@ export function checkV9SymmetricInvariants(
           fixInstruction: "보유 건물·임대차 만기·재계약·대환·보유세·매각 시점 등 건물주 관점으로 교체하십시오.",
         });
       }
+    }
+    if (
+      s.kind === "actionLine" &&
+      edition.toneStance === "negative" &&
+      /(?:충분합니다|좋겠습니다|유리합니다)[.!?]?$/.test(t)
+    ) {
+      push({
+        slotId: s.slotId,
+        invariantId: "INV-10",
+        severity: "S1",
+        exactQuote: t.slice(-18),
+        message: "보수·리스크 점검(negative) 호 카드 자문이 안심·완화형 어미('충분합니다/좋겠습니다/유리합니다')로 끝났습니다.",
+        fixInstruction: "'~확인하셔야 합니다.', '~살피시는 편이 안전합니다.'처럼 리스크 점검형 종결로 바꾸십시오.",
+      });
     }
     if (s.kind === "headline" && edition.toneStance === "negative") {
       // 양호 단일 수치(<5%, 예: 4.87%/4.37%/4.10%)만 노출 — 대비 취약 수치(≥8% 또는 리스크 대비어) 없으면 위반

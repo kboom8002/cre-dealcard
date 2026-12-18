@@ -1,0 +1,606 @@
+[
+  {
+    "caseId": "GR-01",
+    "cadence": "daily",
+    "regionKey": "gbd",
+    "audienceRole": "buyer",
+    "toneStance": "positive",
+    "periodKey": "2026-12-18",
+    "headline": "압구정 중대형 상가 공실 4.87% 양호",
+    "briefing": [
+      "강남 오피스의 올해 1~3분기 거래가는 3.3㎡당 평균 4,152만 원입니다.",
+      "12월 17일 국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.",
+      "압구정 중대형 상가 공실률은 청담(26.40%)보다 21.53%p 낮습니다."
+    ],
+    "cards": [
+      {
+        "channel": "real_estate",
+        "memoTone": "sky",
+        "title": "강남업무권역 3.3㎡당 4,152만 원 최고",
+        "brief": "올해 1~3분기 오피스 평균 거래가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다. 관심 건물 단가와 권역 거래 시세를 비교해 보실 때입니다.",
+        "sources": [
+          "아주경제"
+        ],
+        "publishedAtYmd": "2026-12-16"
+      },
+      {
+        "channel": "economy_finance",
+        "memoTone": "amber",
+        "title": "국고채 3년물 금리 주간 하락",
+        "brief": "한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다. 유리한 대출 조건으로 매입 구조를 짜 보시길 권합니다.",
+        "sources": [
+          "한국은행 경제통계시스템(ECOS)"
+        ],
+        "publishedAtYmd": "2026-12-17"
+      },
+      {
+        "channel": "commercial_trend",
+        "memoTone": "mint",
+        "title": "압구정·청담 중대형 상가 공실 격차",
+        "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 압구정 4.87%, 청담 26.40%입니다. 우량 업종 동선 위주로 관심 건물을 추리셔야 합니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      }
+    ],
+    "monthlyCharts": [],
+    "groundingContext": "[이슈#1 (real_estate)] 강남업무권역 3.3㎡당 4,152만 원 최고\n사실: 올해 1~3분기 오피스 평균 거래가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다.\n지역:gbd\n\n[이슈#2 (economy_finance)] 국고채 3년물 금리 주간 하락\n사실: 한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다.\n지역:all\n\n[이슈#3 (commercial_trend)] 압구정·청담 중대형 상가 공실 격차\n사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 압구정 4.87%, 청담 26.40%입니다.\n지역:gbd"
+  },
+  {
+    "caseId": "GR-02",
+    "cadence": "daily",
+    "regionKey": "bundang",
+    "audienceRole": "owner",
+    "toneStance": "positive",
+    "periodKey": "2026-12-18",
+    "headline": "분당역세권 중대형 상가 0.60% 저공실",
+    "briefing": [
+      "분당역세권 중대형 상가 공실률은 경기 평균보다 11.37%p 낮습니다.",
+      "12월 17일 국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.",
+      "2026년 3분기 판교테크노밸리 오피스 공실률은 4.10%입니다."
+    ],
+    "cards": [
+      {
+        "channel": "economy_finance",
+        "memoTone": "amber",
+        "title": "국고채 3년물 금리 주간 하락",
+        "brief": "한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다. 고정·변동 대환 우대 금리를 비교하실 때입니다.",
+        "sources": [
+          "한국은행 경제통계시스템(ECOS)"
+        ],
+        "publishedAtYmd": "2026-12-17"
+      },
+      {
+        "channel": "commercial_trend",
+        "memoTone": "mint",
+        "title": "분당역세권·경기 중대형 상가 공실 비교",
+        "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 분당역세권 0.60%, 경기 중대형 평균 11.97%입니다. 표본 조사치라 주변 공실부터 적극 비교해 보시길 권합니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      },
+      {
+        "channel": "real_estate",
+        "memoTone": "sky",
+        "title": "판교테크노밸리·분당역세권 오피스 공실",
+        "brief": "한국부동산원의 2026년 3분기 오피스 공실률은 판교테크노밸리 4.10%, 분당역세권 10.91%입니다. 우량 임차인 장기 유치 조건을 다듬어 두셔야 합니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      }
+    ],
+    "monthlyCharts": [],
+    "groundingContext": "[이슈#1 (economy_finance)] 국고채 3년물 금리 주간 하락\n사실: 한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다.\n지역:all\n\n[이슈#2 (commercial_trend)] 분당역세권·경기 중대형 상가 공실 비교\n사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 분당역세권 0.60%, 경기 중대형 평균 11.97%입니다.\n지역:bundang_pangyo\n\n[이슈#3 (real_estate)] 판교테크노밸리·분당역세권 오피스 공실\n사실: 한국부동산원의 2026년 3분기 오피스 공실률은 판교테크노밸리 4.10%, 분당역세권 10.91%입니다.\n지역:bundang_pangyo"
+  },
+  {
+    "caseId": "GR-03",
+    "cadence": "weekly",
+    "regionKey": "seongsu",
+    "audienceRole": "buyer",
+    "toneStance": "neutral",
+    "periodKey": "W51-2026",
+    "headline": "성수 중대형 상가 공실 4.37%, 대지값 부담",
+    "briefing": [
+      "성수 중대형 상가 공실률은 서울 평균(9.90%)의 절반 이하입니다.",
+      "12월 17일 국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.",
+      "예정처는 2027~2031년 종부세 순증을 약 10.5조 원으로 추계했습니다."
+    ],
+    "cards": [
+      {
+        "channel": "real_estate",
+        "memoTone": "sky",
+        "title": "성수동1가 상업·업무용 대지 평당가",
+        "brief": "디비리츠 집계 최근 1년 성수동1가 상업·업무용 매매가 중앙값은 대지 3.3㎡당 1억 5,975만 원입니다. 대지·연면적 단가를 구분해 인근 거래와 비교하실 때입니다.",
+        "sources": [
+          "땅집고"
+        ],
+        "publishedAtYmd": "2026-12-16"
+      },
+      {
+        "channel": "economy_finance",
+        "memoTone": "amber",
+        "title": "국고채 3년물 금리 주간 하락",
+        "brief": "한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다. 은행별 고정·변동 인수 대출 금리를 보시길 권합니다.",
+        "sources": [
+          "한국은행 경제통계시스템(ECOS)"
+        ],
+        "publishedAtYmd": "2026-12-17"
+      },
+      {
+        "channel": "commercial_trend",
+        "memoTone": "mint",
+        "title": "성수(뚝섬)·서울 중대형 상가 공실 비교",
+        "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%, 서울 중대형 평균 9.90%입니다. 입점 업종 매출 체력과 만기를 살피는 편이 안전합니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      },
+      {
+        "channel": "tax_wealth",
+        "memoTone": "peach",
+        "title": "개정세법 5년 세수·종부세 추계",
+        "brief": "국회예산정책처는 2027~2031년 세수 11조 7,427억 원 순증(이 중 종부세 약 10.5조 원)을 추계했습니다. 관심 건물 부속토지 보유세를 살피시면 좋겠습니다.",
+        "sources": [
+          "국회예산정책처 나보포커스 제187호"
+        ],
+        "publishedAtYmd": "2026-12-08"
+      }
+    ],
+    "monthlyCharts": [],
+    "groundingContext": "[이슈#1 (real_estate)] 성수동1가 상업·업무용 대지 평당가\n사실: 디비리츠 집계 최근 1년 성수동1가 상업·업무용 매매가 중앙값은 대지 3.3㎡당 1억 5,975만 원입니다.\n지역:seongsu\n\n[이슈#2 (economy_finance)] 국고채 3년물 금리 주간 하락\n사실: 한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다.\n지역:all\n\n[이슈#3 (commercial_trend)] 성수(뚝섬)·서울 중대형 상가 공실 비교\n사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 성수(뚝섬) 4.37%, 서울 중대형 평균 9.90%입니다.\n지역:seongsu\n\n[이슈#4 (tax_wealth)] 개정세법 5년 세수·종부세 추계\n사실: 국회예산정책처는 2027~2031년 세수 11조 7,427억 원 순증(이 중 종부세 약 10.5조 원)을 추계했습니다.\n지역:all"
+  },
+  {
+    "caseId": "GR-04",
+    "cadence": "weekly",
+    "regionKey": "songpa",
+    "audienceRole": "owner",
+    "toneStance": "negative",
+    "periodKey": "W51-2026",
+    "headline": "송파 최고 33층 계획과 상가 공실 부담",
+    "briefing": [
+      "2026년 3분기 잠실·송파 중대형 상가 공실률은 16.05%입니다.",
+      "12월 17일 국고채 3년물 금리는 연 3.510%로 전주 말보다 내렸습니다.",
+      "2024년 총조세 대비 상속·증여세 2.4%는 OECD 38개국 1위입니다."
+    ],
+    "cards": [
+      {
+        "channel": "economy_finance",
+        "memoTone": "amber",
+        "title": "국고채 3년물 금리 주간 하락",
+        "brief": "한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다. 이자 부담에 대비해 상환·대환 일정을 따지실 때입니다.",
+        "sources": [
+          "한국은행 경제통계시스템(ECOS)"
+        ],
+        "publishedAtYmd": "2026-12-17"
+      },
+      {
+        "channel": "real_estate",
+        "memoTone": "sky",
+        "title": "송파 풍납동 최고 33층 공동주택 수정가결",
+        "brief": "서울시는 12월 9일 심의에서 풍납동 최고 33층 공동주택 계획안 등 6건을 수정가결했습니다. 임대차 만기 분산과 유지비 부담을 살피는 편이 안전합니다.",
+        "sources": [
+          "매일일보"
+        ],
+        "publishedAtYmd": "2026-12-10"
+      },
+      {
+        "channel": "commercial_trend",
+        "memoTone": "mint",
+        "title": "잠실·송파 중대형 상가 공실 격차",
+        "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 16.05%, 서울 중대형 평균 9.90%입니다. 임차인 유지를 위한 관리·임대 조건을 보시길 권합니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      },
+      {
+        "channel": "tax_wealth",
+        "memoTone": "peach",
+        "title": "한국 상속·증여세 비중 OECD 1위",
+        "brief": "OECD 통계로 본 2024년 한국 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위입니다. 빌딩 상속 시 감정평가 과세 부담을 보수적으로 살피셔야 합니다.",
+        "sources": [
+          "OECD 세입통계(Revenue Statistics 2026)"
+        ],
+        "publishedAtYmd": "2026-12-10"
+      }
+    ],
+    "monthlyCharts": [],
+    "groundingContext": "[이슈#1 (economy_finance)] 국고채 3년물 금리 주간 하락\n사실: 한국은행 ECOS 기준 12월 17일 국고채 3년물은 연 3.510%로 전주 말(11일 3.555%)보다 내렸습니다.\n지역:all\n\n[이슈#2 (real_estate)] 송파 풍납동 최고 33층 공동주택 수정가결\n사실: 서울시는 12월 9일 심의에서 풍납동 최고 33층 공동주택 계획안 등 6건을 수정가결했습니다.\n지역:songpa_gangdong\n\n[이슈#3 (commercial_trend)] 잠실·송파 중대형 상가 공실 격차\n사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 잠실·송파 16.05%, 서울 중대형 평균 9.90%입니다.\n지역:songpa_gangdong\n\n[이슈#4 (tax_wealth)] 한국 상속·증여세 비중 OECD 1위\n사실: OECD 통계로 본 2024년 한국 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위입니다.\n지역:all"
+  },
+  {
+    "caseId": "GR-05",
+    "cadence": "monthly",
+    "regionKey": "gbd",
+    "audienceRole": "buyer",
+    "toneStance": "negative",
+    "periodKey": "2026-11",
+    "headline": "청담 중대형 상가 공실 26.40% 압구정 상회",
+    "briefing": [
+      "강남·서초 5억 원 이상 통건물 10월 거래는 23건(전월 19건)입니다.",
+      "10월 기업대출금리는 잠정 연 4.55%(동월 기준금리 연 3.00%)입니다.",
+      "청담 중대형 상가 공실률은 압구정(4.87%)의 5.4배입니다."
+    ],
+    "cards": [
+      {
+        "channel": "economy_finance",
+        "memoTone": "amber",
+        "title": "기준금리 0.25%p 인상, 연 3.25%",
+        "brief": "한국은행은 11월 26일 기준금리를 연 3.00%에서 연 3.25%로 0.25%p 인상했습니다. 금리 인상분을 반영해 인수 대출 이자 완충력을 면밀히 확인해 두셔야 합니다.",
+        "sources": [
+          "한국은행 경제통계시스템(ECOS)"
+        ],
+        "publishedAtYmd": "2026-11-26"
+      },
+      {
+        "channel": "commercial_trend",
+        "memoTone": "mint",
+        "title": "압구정·청담 중대형 상가 공실 격차",
+        "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 압구정 4.87%, 청담 26.40%입니다. 상권별 수요 편차를 감안해 임대료를 따지실 때입니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      },
+      {
+        "channel": "real_estate",
+        "memoTone": "sky",
+        "title": "강남 오피스 상권별 공실 격차",
+        "brief": "한국부동산원의 2026년 3분기 오피스 공실률은 테헤란로 3.90%, 논현·도산대로 9.28%입니다. 임대차 내역과 명도 변수를 살피는 편이 안전합니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      },
+      {
+        "channel": "tax_wealth",
+        "memoTone": "peach",
+        "title": "개정세법 5년 세수·종부세 추계",
+        "brief": "국회예산정책처는 2027~2031년 세수 11조 7,427억 원 순증(이 중 종부세 약 10.5조 원)을 추계했습니다. 세무사와 부속토지 보유세를 살피는 일이 먼저입니다.",
+        "sources": [
+          "국회예산정책처 나보포커스 제187호"
+        ],
+        "publishedAtYmd": "2026-12-08"
+      }
+    ],
+    "monthlyCharts": [
+      {
+        "id": "gbd-molit_tx_price_trend",
+        "asOf": "2026-10 마감 (2026-11 잠정)",
+        "unit": "건",
+        "title": "강남·서초 통건물 실거래·평당가",
+        "series": [
+          {
+            "label": "6월",
+            "primaryValue": 25,
+            "displayPrimary": "25건",
+            "secondaryValue": 4454,
+            "displaySecondary": "4,454만"
+          },
+          {
+            "label": "7월",
+            "primaryValue": 18,
+            "displayPrimary": "18건",
+            "secondaryValue": 5156,
+            "displaySecondary": "5,156만"
+          },
+          {
+            "label": "8월",
+            "primaryValue": 26,
+            "displayPrimary": "26건",
+            "secondaryValue": 4822,
+            "displaySecondary": "4,822만"
+          },
+          {
+            "label": "9월",
+            "primaryValue": 19,
+            "displayPrimary": "19건",
+            "secondaryValue": 4364,
+            "displaySecondary": "4,364만"
+          },
+          {
+            "label": "10월",
+            "primaryValue": 23,
+            "displayPrimary": "23건",
+            "secondaryValue": 5210,
+            "displaySecondary": "5,210만"
+          },
+          {
+            "label": "11월(잠정)",
+            "primaryValue": 18,
+            "displayPrimary": "18건",
+            "secondaryValue": 4979,
+            "displaySecondary": "4,979만"
+          }
+        ],
+        "subtitle": "강남·서초 · 막대: 거래건수(건) · 하단: 연면적 평당가 중앙값(만원/평)",
+        "chartType": "molit_tx_price_trend",
+        "regionKey": "gbd",
+        "sourceMode": "public_db",
+        "regionLabel": "강남·서초 권역",
+        "isPlaceholder": false,
+        "isProvisional": true,
+        "secondaryUnit": "만원/평",
+        "authorityLabel": "국토교통부 실거래가 공개시스템 공개자료 자체 집계 (강남구·서초구 일반 통건물 · 5억 원 이상 · 해제·지분 제외 · 연면적 평당가 중앙값 · 3건 미만 미산출)",
+        "highlightMetric": {
+          "tone": "positive",
+          "label": "10월 마감 (연면적 평당가 중앙값)",
+          "value": "23건 · 평당 5,210만 원",
+          "deltaText": "전월비 +4건 · 11월(잠정) 18건"
+        },
+        "buyerImplication": "강남·서초 일반 통건물(5억 이상) 실거래가 10월 마감 기준 23건 체결되었습니다. 연면적 평당가 중앙값(대지 평당가와 구분)은 9월 4,364만 원에서 10월 5,210만 원으로 집계됐습니다. 거래 건물의 입지·규모 구성에 따라 월별 중앙값이 달라질 수 있으며, 3건 미만 월은 중앙값을 표시하지 않습니다.",
+        "completenessStatus": "complete"
+      },
+      {
+        "id": "gbd-bok_loan_rate_cap_spread",
+        "asOf": "2026-10 잠정 (2026-11-25 공표)",
+        "unit": "%",
+        "title": "기업대출금리·동월 기준금리 추이",
+        "series": [
+          {
+            "label": "5월",
+            "primaryValue": 4.13,
+            "displayPrimary": "연 4.13%",
+            "secondaryValue": 2.5,
+            "displaySecondary": "월말 기준 연 2.50%"
+          },
+          {
+            "label": "6월",
+            "primaryValue": 4.27,
+            "displayPrimary": "연 4.27%",
+            "secondaryValue": 2.5,
+            "displaySecondary": "월말 기준 연 2.50%"
+          },
+          {
+            "label": "7월",
+            "primaryValue": 4.2,
+            "displayPrimary": "연 4.20%",
+            "secondaryValue": 2.75,
+            "displaySecondary": "월말 기준 연 2.75%"
+          },
+          {
+            "label": "8월",
+            "primaryValue": 4.3,
+            "displayPrimary": "연 4.30%",
+            "secondaryValue": 3,
+            "displaySecondary": "월말 기준 연 3.00%"
+          },
+          {
+            "label": "9월",
+            "primaryValue": 4.49,
+            "displayPrimary": "연 4.49%",
+            "secondaryValue": 3,
+            "displaySecondary": "월말 기준 연 3.00%"
+          },
+          {
+            "label": "10월",
+            "primaryValue": 4.55,
+            "displayPrimary": "연 4.55%",
+            "secondaryValue": 3,
+            "displaySecondary": "월말 기준 연 3.00%"
+          }
+        ],
+        "subtitle": "예금은행 신규 기업대출금리(한국은행 경제통계시스템(ECOS), 연 %) 6개월 공식 추이",
+        "chartType": "bok_loan_rate_cap_spread",
+        "regionKey": "gbd",
+        "sourceMode": "public_db",
+        "regionLabel": "한국은행 공식 금리",
+        "isPlaceholder": false,
+        "referenceLine": {
+          "label": "동월 한은 기준금리 계단선 (연 2.50→3.00%)",
+          "value": 3,
+          "displayValue": "연 2.50→3.00%"
+        },
+        "secondaryUnit": "동월 월말 기준금리",
+        "authorityLabel": "한국은행 경제통계시스템(ECOS) 예금은행 기업대출금리(2026-10 잠정치 · 2026-11-25 공표) | 한국은행 월말 기준금리(2026-10 연 3.00% · 이후 인상 연 3.25% 반영 전)",
+        "highlightMetric": {
+          "tone": "neutral",
+          "label": "10월 기업대출(잠정) · 기준금리",
+          "value": "대출 연 4.55% · 기준 연 3.00%",
+          "deltaText": "전월비 +0.06%p · 금리차 +1.55%p (11.26 연 3.25% 반영 전)"
+        },
+        "buyerImplication": "예금은행 신규 기업대출금리(잠정)가 5월 연 4.13%에서 10월 연 4.55%로 0.42%p 올라, 10월 당시 한국은행 기준금리(연 3.00%)보다 1.55%p 높았습니다. 이후 인상된 기준금리(연 3.25%)는 해당 월 대출금리에 아직 반영 전이므로, 매입 검토 시 운영비를 뺀 순임대수입으로 대출 이자를 감당할 수 있는지 실제 대출 견적으로 확인해 보시길 권합니다."
+      }
+    ],
+    "groundingContext": "[이슈#1 (economy_finance)] 기준금리 0.25%p 인상, 연 3.25%\n사실: 한국은행은 11월 26일 기준금리를 연 3.00%에서 연 3.25%로 0.25%p 인상했습니다.\n지역:all\n\n[이슈#2 (commercial_trend)] 압구정·청담 중대형 상가 공실 격차\n사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 압구정 4.87%, 청담 26.40%입니다.\n지역:gbd\n\n[이슈#3 (real_estate)] 강남 오피스 상권별 공실 격차\n사실: 한국부동산원의 2026년 3분기 오피스 공실률은 테헤란로 3.90%, 논현·도산대로 9.28%입니다.\n지역:gbd\n\n[이슈#4 (tax_wealth)] 개정세법 5년 세수·종부세 추계\n사실: 국회예산정책처는 2027~2031년 세수 11조 7,427억 원 순증(이 중 종부세 약 10.5조 원)을 추계했습니다.\n지역:all\n[차트:강남·서초 통건물 실거래·평당가] 강남·서초 · 막대: 거래건수(건) · 하단: 연면적 평당가 중앙값(만원/평) 10월 마감 (연면적 평당가 중앙값)=23건 · 평당 5,210만 원 (전월비 +4건 · 11월(잠정) 18건)  {\"label\":\"6월\",\"primaryValue\":25,\"secondaryValue\":4454,\"displayPrimary\":\"25건\",\"displaySecondary\":\"4,454만\"} {\"label\":\"7월\",\"primaryValue\":18,\"secondaryValue\":5156,\"displayPrimary\":\"18건\",\"displaySecondary\":\"5,156만\"} {\"label\":\"8월\",\"primaryValue\":26,\"secondaryValue\":4822,\"displayPrimary\":\"26건\",\"displaySecondary\":\"4,822만\"} {\"label\":\"9월\",\"primaryValue\":19,\"secondaryValue\":4364,\"displayPrimary\":\"19건\",\"displaySecondary\":\"4,364만\"} {\"label\":\"10월\",\"primaryValue\":23,\"secondaryValue\":5210,\"displayPrimary\":\"23건\",\"displaySecondary\":\"5,210만\"} {\"label\":\"11월(잠정)\",\"primaryValue\":18,\"secondaryValue\":4979,\"displayPrimary\":\"18건\",\"displaySecondary\":\"4,979만\"}\n[차트:기업대출금리·동월 기준금리 추이] 예금은행 신규 기업대출금리(한국은행 경제통계시스템(ECOS), 연 %) 6개월 공식 추이 10월 기업대출(잠정) · 기준금리=대출 연 4.55% · 기준 연 3.00% (전월비 +0.06%p · 금리차 +1.55%p (11.26 연 3.25% 반영 전)) 동월 한은 기준금리 계단선 (연 2.50→3.00%) {\"label\":\"5월\",\"primaryValue\":4.13,\"secondaryValue\":2.5,\"displayPrimary\":\"연 4.13%\",\"displaySecondary\":\"월말 기준 연 2.50%\"} {\"label\":\"6월\",\"primaryValue\":4.27,\"secondaryValue\":2.5,\"displayPrimary\":\"연 4.27%\",\"displaySecondary\":\"월말 기준 연 2.50%\"} {\"label\":\"7월\",\"primaryValue\":4.2,\"secondaryValue\":2.75,\"displayPrimary\":\"연 4.20%\",\"displaySecondary\":\"월말 기준 연 2.75%\"} {\"label\":\"8월\",\"primaryValue\":4.3,\"secondaryValue\":3,\"displayPrimary\":\"연 4.30%\",\"displaySecondary\":\"월말 기준 연 3.00%\"} {\"label\":\"9월\",\"primaryValue\":4.49,\"secondaryValue\":3,\"displayPrimary\":\"연 4.49%\",\"displaySecondary\":\"월말 기준 연 3.00%\"} {\"label\":\"10월\",\"primaryValue\":4.55,\"secondaryValue\":3,\"displayPrimary\":\"연 4.55%\",\"displaySecondary\":\"월말 기준 연 3.00%\"}"
+  },
+  {
+    "caseId": "GR-06",
+    "cadence": "monthly",
+    "regionKey": "ybd",
+    "audienceRole": "owner",
+    "toneStance": "neutral",
+    "periodKey": "2026-11",
+    "headline": "영등포구 통건물 6건, 전월보다 1건 감소",
+    "briefing": [
+      "영등포구 5억 원 이상 통건물 10월 거래는 소표본 6건(전월 7건)입니다.",
+      "10월 기업대출금리는 잠정 연 4.55%(동월 기준금리 연 3.00%)입니다.",
+      "영등포역 중대형 상가 공실률은 17.45%로 당산역보다 높습니다."
+    ],
+    "cards": [
+      {
+        "channel": "economy_finance",
+        "memoTone": "amber",
+        "title": "기준금리 0.25%p 인상, 연 3.25%",
+        "brief": "한국은행은 11월 26일 기준금리를 연 3.00%에서 연 3.25%로 0.25%p 인상했습니다. 만기 도래 대출의 고정·변동 대환 조건을 차분히 확인해 두셔야 합니다.",
+        "sources": [
+          "한국은행 경제통계시스템(ECOS)"
+        ],
+        "publishedAtYmd": "2026-11-26"
+      },
+      {
+        "channel": "commercial_trend",
+        "memoTone": "mint",
+        "title": "영등포구 당산·영등포역 중대형 상가 공실",
+        "brief": "한국부동산원의 2026년 3분기 중대형 상가 공실률은 당산역 7.92%, 영등포역 17.45%입니다. 우량 업종 유치 조건과 공실 손익을 미리 따져 보실 때입니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      },
+      {
+        "channel": "real_estate",
+        "memoTone": "sky",
+        "title": "여의도·서울 오피스 공실률 비교",
+        "brief": "한국부동산원의 2026년 3분기 오피스 공실률은 여의도 1.19%, 서울 오피스 평균 5.38%입니다. 인근 실거래 단가와 자산 가치를 사전에 확인해 보시면 좋겠습니다.",
+        "sources": [
+          "한국부동산원 R-ONE"
+        ],
+        "publishedAtYmd": "2026-10-29"
+      },
+      {
+        "channel": "tax_wealth",
+        "memoTone": "peach",
+        "title": "한국 상속·증여세 비중 OECD 1위",
+        "brief": "OECD 통계로 본 2024년 한국 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위입니다. 보유·승계 과세 기준을 살피는 편이 안전합니다.",
+        "sources": [
+          "OECD 세입통계(Revenue Statistics 2026)"
+        ],
+        "publishedAtYmd": "2026-12-10"
+      }
+    ],
+    "monthlyCharts": [
+      {
+        "id": "ybd-molit_tx_price_trend",
+        "asOf": "2026-10 마감 (2026-11 잠정)",
+        "unit": "건",
+        "title": "영등포구 통건물 실거래·평당가",
+        "series": [
+          {
+            "label": "6월",
+            "primaryValue": 10,
+            "displayPrimary": "10건",
+            "secondaryValue": 5141,
+            "displaySecondary": "5,141만"
+          },
+          {
+            "label": "7월",
+            "primaryValue": 12,
+            "displayPrimary": "12건",
+            "secondaryValue": 7200,
+            "displaySecondary": "7,200만"
+          },
+          {
+            "label": "8월",
+            "primaryValue": 6,
+            "displayPrimary": "6건",
+            "secondaryValue": 3106,
+            "displaySecondary": "3,106만"
+          },
+          {
+            "label": "9월",
+            "primaryValue": 7,
+            "displayPrimary": "7건",
+            "secondaryValue": 3638,
+            "displaySecondary": "3,638만"
+          },
+          {
+            "label": "10월",
+            "primaryValue": 6,
+            "displayPrimary": "6건",
+            "secondaryValue": 2528,
+            "displaySecondary": "2,528만"
+          },
+          {
+            "label": "11월(잠정)",
+            "primaryValue": 4,
+            "displayPrimary": "4건",
+            "secondaryValue": 2165,
+            "displaySecondary": "2,165만"
+          }
+        ],
+        "subtitle": "영등포구(여의도 포함) · 막대: 거래건수(건) · 하단: 연면적 평당가 중앙값(만원/평)",
+        "chartType": "molit_tx_price_trend",
+        "regionKey": "ybd",
+        "sourceMode": "public_db",
+        "regionLabel": "영등포·여의도 권역",
+        "isPlaceholder": false,
+        "isProvisional": true,
+        "secondaryUnit": "만원/평",
+        "authorityLabel": "국토교통부 실거래가 공개시스템 공개자료 자체 집계 (영등포구 일반 통건물 · 5억 원 이상 · 해제·지분 제외 · 연면적 평당가 중앙값 · 3건 미만 미산출)",
+        "highlightMetric": {
+          "tone": "neutral",
+          "label": "10월 마감 (연면적 평당가 중앙값)",
+          "value": "6건 · 평당 2,528만 원",
+          "deltaText": "전월비 -1건 · 11월(잠정) 4건"
+        },
+        "buyerImplication": "영등포구(여의도 포함) 일반 통건물(5억 이상) 실거래가 10월 마감 기준 6건 체결되었습니다. 연면적 평당가 중앙값(대지 평당가와 구분)은 9월 3,638만 원에서 10월 2,528만 원으로 집계됐습니다. 최근 마감월(10월) 거래 표본이 10건 미만으로 적어 개별 거래 건물의 규모·입지에 따른 중앙값 진폭이 크므로 단기 시세 급변으로 해석하지 마시고, 3건 미만 월은 중앙값을 표시하지 않습니다.",
+        "completenessStatus": "complete"
+      },
+      {
+        "id": "ybd-bok_loan_rate_cap_spread",
+        "asOf": "2026-10 잠정 (2026-11-25 공표)",
+        "unit": "%",
+        "title": "기업대출금리·동월 기준금리 추이",
+        "series": [
+          {
+            "label": "5월",
+            "primaryValue": 4.13,
+            "displayPrimary": "연 4.13%",
+            "secondaryValue": 2.5,
+            "displaySecondary": "월말 기준 연 2.50%"
+          },
+          {
+            "label": "6월",
+            "primaryValue": 4.27,
+            "displayPrimary": "연 4.27%",
+            "secondaryValue": 2.5,
+            "displaySecondary": "월말 기준 연 2.50%"
+          },
+          {
+            "label": "7월",
+            "primaryValue": 4.2,
+            "displayPrimary": "연 4.20%",
+            "secondaryValue": 2.75,
+            "displaySecondary": "월말 기준 연 2.75%"
+          },
+          {
+            "label": "8월",
+            "primaryValue": 4.3,
+            "displayPrimary": "연 4.30%",
+            "secondaryValue": 3,
+            "displaySecondary": "월말 기준 연 3.00%"
+          },
+          {
+            "label": "9월",
+            "primaryValue": 4.49,
+            "displayPrimary": "연 4.49%",
+            "secondaryValue": 3,
+            "displaySecondary": "월말 기준 연 3.00%"
+          },
+          {
+            "label": "10월",
+            "primaryValue": 4.55,
+            "displayPrimary": "연 4.55%",
+            "secondaryValue": 3,
+            "displaySecondary": "월말 기준 연 3.00%"
+          }
+        ],
+        "subtitle": "예금은행 신규 기업대출금리(한국은행 경제통계시스템(ECOS), 연 %) 6개월 공식 추이",
+        "chartType": "bok_loan_rate_cap_spread",
+        "regionKey": "ybd",
+        "sourceMode": "public_db",
+        "regionLabel": "한국은행 공식 금리",
+        "isPlaceholder": false,
+        "referenceLine": {
+          "label": "동월 한은 기준금리 계단선 (연 2.50→3.00%)",
+          "value": 3,
+          "displayValue": "연 2.50→3.00%"
+        },
+        "secondaryUnit": "동월 월말 기준금리",
+        "authorityLabel": "한국은행 경제통계시스템(ECOS) 예금은행 기업대출금리(2026-10 잠정치 · 2026-11-25 공표) | 한국은행 월말 기준금리(2026-10 연 3.00% · 이후 인상 연 3.25% 반영 전)",
+        "highlightMetric": {
+          "tone": "neutral",
+          "label": "10월 기업대출(잠정) · 기준금리",
+          "value": "대출 연 4.55% · 기준 연 3.00%",
+          "deltaText": "전월비 +0.06%p · 금리차 +1.55%p (11.26 연 3.25% 반영 전)"
+        },
+        "buyerImplication": "예금은행 신규 기업대출금리(잠정)가 5월 연 4.13%에서 10월 연 4.55%로 0.42%p 올라, 10월 당시 한국은행 기준금리(연 3.00%)보다 1.55%p 높았습니다. 이후 인상된 기준금리(연 3.25%)는 해당 월 대출금리에 아직 반영 전이므로, 대출 만기에 앞서 금융사별 대환 금리와 고정·변동 비중, 일부 상환 여부를 비교해 보시길 권합니다."
+      }
+    ],
+    "groundingContext": "[이슈#1 (economy_finance)] 기준금리 0.25%p 인상, 연 3.25%\n사실: 한국은행은 11월 26일 기준금리를 연 3.00%에서 연 3.25%로 0.25%p 인상했습니다.\n지역:all\n\n[이슈#2 (commercial_trend)] 영등포구 당산·영등포역 중대형 상가 공실\n사실: 한국부동산원의 2026년 3분기 중대형 상가 공실률은 당산역 7.92%, 영등포역 17.45%입니다.\n지역:ybd\n\n[이슈#3 (real_estate)] 여의도·서울 오피스 공실률 비교\n사실: 한국부동산원의 2026년 3분기 오피스 공실률은 여의도 1.19%, 서울 오피스 평균 5.38%입니다.\n지역:ybd\n\n[이슈#4 (tax_wealth)] 한국 상속·증여세 비중 OECD 1위\n사실: OECD 통계로 본 2024년 한국 총조세 대비 상속·증여세 비중은 2.4%로 38개국 중 1위입니다.\n지역:all\n[차트:영등포구 통건물 실거래·평당가] 영등포구(여의도 포함) · 막대: 거래건수(건) · 하단: 연면적 평당가 중앙값(만원/평) 10월 마감 (연면적 평당가 중앙값)=6건 · 평당 2,528만 원 (전월비 -1건 · 11월(잠정) 4건)  {\"label\":\"6월\",\"primaryValue\":10,\"secondaryValue\":5141,\"displayPrimary\":\"10건\",\"displaySecondary\":\"5,141만\"} {\"label\":\"7월\",\"primaryValue\":12,\"secondaryValue\":7200,\"displayPrimary\":\"12건\",\"displaySecondary\":\"7,200만\"} {\"label\":\"8월\",\"primaryValue\":6,\"secondaryValue\":3106,\"displayPrimary\":\"6건\",\"displaySecondary\":\"3,106만\"} {\"label\":\"9월\",\"primaryValue\":7,\"secondaryValue\":3638,\"displayPrimary\":\"7건\",\"displaySecondary\":\"3,638만\"} {\"label\":\"10월\",\"primaryValue\":6,\"secondaryValue\":2528,\"displayPrimary\":\"6건\",\"displaySecondary\":\"2,528만\"} {\"label\":\"11월(잠정)\",\"primaryValue\":4,\"secondaryValue\":2165,\"displayPrimary\":\"4건\",\"displaySecondary\":\"2,165만\"}\n[차트:기업대출금리·동월 기준금리 추이] 예금은행 신규 기업대출금리(한국은행 경제통계시스템(ECOS), 연 %) 6개월 공식 추이 10월 기업대출(잠정) · 기준금리=대출 연 4.55% · 기준 연 3.00% (전월비 +0.06%p · 금리차 +1.55%p (11.26 연 3.25% 반영 전)) 동월 한은 기준금리 계단선 (연 2.50→3.00%) {\"label\":\"5월\",\"primaryValue\":4.13,\"secondaryValue\":2.5,\"displayPrimary\":\"연 4.13%\",\"displaySecondary\":\"월말 기준 연 2.50%\"} {\"label\":\"6월\",\"primaryValue\":4.27,\"secondaryValue\":2.5,\"displayPrimary\":\"연 4.27%\",\"displaySecondary\":\"월말 기준 연 2.50%\"} {\"label\":\"7월\",\"primaryValue\":4.2,\"secondaryValue\":2.75,\"displayPrimary\":\"연 4.20%\",\"displaySecondary\":\"월말 기준 연 2.75%\"} {\"label\":\"8월\",\"primaryValue\":4.3,\"secondaryValue\":3,\"displayPrimary\":\"연 4.30%\",\"displaySecondary\":\"월말 기준 연 3.00%\"} {\"label\":\"9월\",\"primaryValue\":4.49,\"secondaryValue\":3,\"displayPrimary\":\"연 4.49%\",\"displaySecondary\":\"월말 기준 연 3.00%\"} {\"label\":\"10월\",\"primaryValue\":4.55,\"secondaryValue\":3,\"displayPrimary\":\"연 4.55%\",\"displaySecondary\":\"월말 기준 연 3.00%\"}"
+  }
+]

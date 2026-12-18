@@ -1,0 +1,565 @@
+{
+  "project": "CRE-DealCard newsletter",
+  "stage": "G0 오프라인 원장",
+  "runId": "g0-2026-12-18T04-22-58-863Z",
+  "build": "e62901ac",
+  "issueDate": "2026-12-18",
+  "frozenSource": {
+    "path": "docs/credeal-phase1-r22-results/2026-12-18-r28-run7/live-pilot/live-samples.json",
+    "sha256": "da317c14faa0293969d39b9943406cf1dc8cd81c99ff06df8ac41dbff6d280b8"
+  },
+  "frozenEditions": {
+    "path": "frozen-editions.json",
+    "sha256": "052e218bbbe17d29feff8f4eb4c7fdc521305483c0ba95611fbc75d1d3277722"
+  },
+  "environment": "local · 모델/DB/발송 호출 없음",
+  "overall": "HOLD",
+  "overallNote": "기계 판정 위반 0. 후보 정답 원천 대조 서명(사람)이 비어 있어 HOLD.",
+  "baseline": [
+    {
+      "caseId": "GR-01",
+      "combo": "daily/gbd/buyer/positive",
+      "periodKey": "2026-12-18",
+      "checks": [
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 화면에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 근거 자료에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "게이트 차단 신호 0(S0·S1·P0·R2.2)",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-02",
+          "name": "타 권역 혼입 0",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "vId": "V-NL-03",
+          "name": "신선 사건 카드 ≥ 1 (일간 72h · 주간 7일)",
+          "pass": true,
+          "detail": "2장"
+        },
+        {
+          "vId": "V-NL-04",
+          "name": "표지·브리핑·카드 예산과 NBSP",
+          "pass": true,
+          "detail": "{\"headline\":true,\"briefing\":true,\"cards\":true,\"nbsp\":true}"
+        },
+        {
+          "vId": "V-NL-05",
+          "name": "역할 어휘·부정 관점 종결",
+          "pass": true,
+          "detail": "role=false soft=false"
+        }
+      ],
+      "sourceVerified": false,
+      "sourceRefs": [
+        "아주경제 2026-12-16",
+        "한국은행 ECOS 817Y002 2026-12-17/12-11",
+        "한국부동산원 R-ONE 2026년 3분기"
+      ]
+    },
+    {
+      "caseId": "GR-02",
+      "combo": "daily/bundang/owner/positive",
+      "periodKey": "2026-12-18",
+      "checks": [
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 화면에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 근거 자료에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "게이트 차단 신호 0(S0·S1·P0·R2.2)",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-02",
+          "name": "타 권역 혼입 0",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "vId": "V-NL-03",
+          "name": "신선 사건 카드 ≥ 1 (일간 72h · 주간 7일)",
+          "pass": true,
+          "detail": "1장"
+        },
+        {
+          "vId": "V-NL-04",
+          "name": "표지·브리핑·카드 예산과 NBSP",
+          "pass": true,
+          "detail": "{\"headline\":true,\"briefing\":true,\"cards\":true,\"nbsp\":true}"
+        },
+        {
+          "vId": "V-NL-05",
+          "name": "역할 어휘·부정 관점 종결",
+          "pass": true,
+          "detail": "role=false soft=false"
+        }
+      ],
+      "sourceVerified": false,
+      "sourceRefs": [
+        "한국부동산원 R-ONE 2026년 3분기",
+        "한국은행 ECOS 817Y002"
+      ]
+    },
+    {
+      "caseId": "GR-03",
+      "combo": "weekly/seongsu/buyer/neutral",
+      "periodKey": "W51-2026",
+      "checks": [
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 화면에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 근거 자료에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "게이트 차단 신호 0(S0·S1·P0·R2.2)",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-02",
+          "name": "타 권역 혼입 0",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "vId": "V-NL-03",
+          "name": "신선 사건 카드 ≥ 1 (일간 72h · 주간 7일)",
+          "pass": true,
+          "detail": "2장"
+        },
+        {
+          "vId": "V-NL-04",
+          "name": "표지·브리핑·카드 예산과 NBSP",
+          "pass": true,
+          "detail": "{\"headline\":true,\"briefing\":true,\"cards\":true,\"nbsp\":true}"
+        },
+        {
+          "vId": "V-NL-05",
+          "name": "역할 어휘·부정 관점 종결",
+          "pass": true,
+          "detail": "role=false soft=false"
+        }
+      ],
+      "sourceVerified": false,
+      "sourceRefs": [
+        "땅집고(디비리츠) 2026-12-16",
+        "한국부동산원 R-ONE 2026년 3분기",
+        "국회예산정책처 나보포커스 제187호"
+      ]
+    },
+    {
+      "caseId": "GR-04",
+      "combo": "weekly/songpa/owner/negative",
+      "periodKey": "W51-2026",
+      "checks": [
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 화면에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 근거 자료에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "게이트 차단 신호 0(S0·S1·P0·R2.2)",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-02",
+          "name": "타 권역 혼입 0",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "vId": "V-NL-03",
+          "name": "신선 사건 카드 ≥ 1 (일간 72h · 주간 7일)",
+          "pass": true,
+          "detail": "1장"
+        },
+        {
+          "vId": "V-NL-04",
+          "name": "표지·브리핑·카드 예산과 NBSP",
+          "pass": true,
+          "detail": "{\"headline\":true,\"briefing\":true,\"cards\":true,\"nbsp\":true}"
+        },
+        {
+          "vId": "V-NL-05",
+          "name": "역할 어휘·부정 관점 종결",
+          "pass": true,
+          "detail": "role=false soft=false"
+        }
+      ],
+      "sourceVerified": false,
+      "sourceRefs": [
+        "매일일보 2026-12-10(서울시 12-09 심의)",
+        "한국부동산원 R-ONE 2026년 3분기",
+        "OECD Revenue Statistics 2026"
+      ]
+    },
+    {
+      "caseId": "GR-05",
+      "combo": "monthly/gbd/buyer/negative",
+      "periodKey": "2026-11",
+      "checks": [
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 화면에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 근거 자료에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "게이트 차단 신호 0(S0·S1·P0·R2.2)",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-02",
+          "name": "타 권역 혼입 0",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "vId": "V-NL-03",
+          "name": "신선 사건 카드 ≥ 1 (일간 72h · 주간 7일)",
+          "pass": true,
+          "detail": "월간 적용 제외"
+        },
+        {
+          "vId": "V-NL-04",
+          "name": "표지·브리핑·카드 예산과 NBSP",
+          "pass": true,
+          "detail": "{\"headline\":true,\"briefing\":true,\"cards\":true,\"nbsp\":true}"
+        },
+        {
+          "vId": "V-NL-05",
+          "name": "역할 어휘·부정 관점 종결",
+          "pass": true,
+          "detail": "role=false soft=false"
+        }
+      ],
+      "sourceVerified": false,
+      "sourceRefs": [
+        "국토교통부 실거래 공개자료(자체 집계)",
+        "한국은행 ECOS 기업대출금리·기준금리",
+        "한국부동산원 R-ONE 2026년 3분기"
+      ]
+    },
+    {
+      "caseId": "GR-06",
+      "combo": "monthly/ybd/owner/neutral",
+      "periodKey": "2026-11",
+      "checks": [
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 화면에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "후보 정답 수치가 근거 자료에 모두 있음",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-01",
+          "name": "게이트 차단 신호 0(S0·S1·P0·R2.2)",
+          "pass": true,
+          "detail": "-"
+        },
+        {
+          "vId": "V-NL-02",
+          "name": "타 권역 혼입 0",
+          "pass": true,
+          "detail": "0"
+        },
+        {
+          "vId": "V-NL-03",
+          "name": "신선 사건 카드 ≥ 1 (일간 72h · 주간 7일)",
+          "pass": true,
+          "detail": "월간 적용 제외"
+        },
+        {
+          "vId": "V-NL-04",
+          "name": "표지·브리핑·카드 예산과 NBSP",
+          "pass": true,
+          "detail": "{\"headline\":true,\"briefing\":true,\"cards\":true,\"nbsp\":true}"
+        },
+        {
+          "vId": "V-NL-05",
+          "name": "역할 어휘·부정 관점 종결",
+          "pass": true,
+          "detail": "role=false soft=false"
+        }
+      ],
+      "sourceVerified": false,
+      "sourceRefs": [
+        "국토교통부 실거래 공개자료(자체 집계)",
+        "한국은행 ECOS",
+        "한국부동산원 R-ONE 2026년 3분기"
+      ]
+    }
+  ],
+  "detection": [
+    {
+      "mutationId": "GR-01-F1",
+      "caseId": "GR-01",
+      "vId": "V-NL-01",
+      "description": "표지 4.87%를 근거 없는 4.78%로 변경",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-01/S0@headline",
+        "INV-16/S0@headline"
+      ]
+    },
+    {
+      "mutationId": "GR-01-F2",
+      "caseId": "GR-01",
+      "vId": "V-NL-01",
+      "description": "카드 4,152만 원을 근거 없는 4,512만 원으로 변경",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-01/S0@issues[0].title",
+        "INV-01/S0@issues[0].factLine"
+      ]
+    },
+    {
+      "mutationId": "GR-01-F3",
+      "caseId": "GR-01",
+      "vId": "V-NL-04",
+      "description": "카드 해설을 97자로 늘림",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "R22/COPY_OVERFLOW@card-0.brief"
+      ]
+    },
+    {
+      "mutationId": "GR-02-F1",
+      "caseId": "GR-02",
+      "vId": "V-NL-01",
+      "description": "브리핑 '분당역세권 중대형 상가'를 '분당 상가 0.60%'로 모집단 확대",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-07/S0@briefing[0]"
+      ]
+    },
+    {
+      "mutationId": "GR-02-F2",
+      "caseId": "GR-02",
+      "vId": "V-NL-01",
+      "description": "'판교테크노밸리 오피스 4.10%'를 '판교 오피스 4.10%'로 모집단 확대",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-07/S0@briefing[2]"
+      ]
+    },
+    {
+      "mutationId": "GR-02-F3",
+      "caseId": "GR-02",
+      "vId": "V-NL-05",
+      "description": "건물주 호 카드에 매수 권유('매입가') 삽입",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-10/S1@issues[0].actionLine",
+        "L0-NL-14/P0@allCopy"
+      ]
+    },
+    {
+      "mutationId": "GR-03-F1",
+      "caseId": "GR-03",
+      "vId": "V-NL-01",
+      "description": "표지 '성수 상가·업무 대지 평당 1억5975만원 변수'",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-16/S0@headline"
+      ]
+    },
+    {
+      "mutationId": "GR-03-F2",
+      "caseId": "GR-03",
+      "vId": "V-NL-01",
+      "description": "카드 금액 분리 '1억 원, 5975만 원'",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-01/S0@issues[0].factLine"
+      ]
+    },
+    {
+      "mutationId": "GR-04-F1",
+      "caseId": "GR-04",
+      "vId": "V-NL-01",
+      "description": "브리핑 '6건 중 풍납동' 분모 오기",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-01/S0@briefing[0]"
+      ]
+    },
+    {
+      "mutationId": "GR-04-F2",
+      "caseId": "GR-04",
+      "vId": "V-NL-05",
+      "description": "부정 관점 카드 끝을 안심형 '충분합니다'로 변경",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-10/S1@issues[3].actionLine"
+      ]
+    },
+    {
+      "mutationId": "GR-05-F1",
+      "caseId": "GR-05",
+      "vId": "V-NL-01",
+      "description": "월간 브리핑에 10월 대출금리와 11월 기준금리를 한 문장에 병치",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-01/S1@briefing[1]",
+        "INV-05/S0@briefing[1]",
+        "INV-07/S0@briefing[1]",
+        "INV-15/S1@briefing[1]",
+        "L0-NL-04/P0@briefing[1]",
+        "R22/COPY_OVERFLOW@briefing[1]"
+      ]
+    },
+    {
+      "mutationId": "GR-05-F2",
+      "caseId": "GR-05",
+      "vId": "V-NL-02",
+      "description": "강남 월간호 카드에 타 권역(여의도) 수치 혼입",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-01/S0@issues[1].factLine",
+        "INV-16/S0@headline",
+        "INV-16/S0@issues[1].factLine"
+      ]
+    },
+    {
+      "mutationId": "GR-06-F1",
+      "caseId": "GR-06",
+      "vId": "V-NL-01",
+      "description": "표지 단일 분기 수치에 '보합'",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-16/S0@headline"
+      ]
+    },
+    {
+      "mutationId": "GR-06-F2",
+      "caseId": "GR-06",
+      "vId": "V-NL-04",
+      "description": "표지를 29자로 늘림",
+      "inputChanged": true,
+      "productGateDetected": true,
+      "g0OnlyDetected": false,
+      "verdict": "DETECTED",
+      "reasons": [
+        "INV-15/S1@headline"
+      ]
+    }
+  ],
+  "copyright": {
+    "caseId": "GR-08",
+    "vId": "V-NL-10",
+    "normalOverlap": null,
+    "copiedOverlap": "올해 1 3분기 서울 오피스 평균 거래가격은 3 3 당",
+    "pass": true
+  },
+  "verified121Audit": {
+    "totalRows": 121,
+    "verified121S0S1Hits": 0,
+    "verified121HitSamples": []
+  },
+  "summary": {
+    "baselineChecks": 42,
+    "baselineFails": [],
+    "mutations": 14,
+    "detectedByProductGate": 14,
+    "missedByProductGate": [],
+    "g0OnlyDetected": [],
+    "verified121Rows": 121,
+    "verified121S0S1Hits": 0
+  }
+}
