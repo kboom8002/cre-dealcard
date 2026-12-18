@@ -672,7 +672,7 @@ export function BrokerHome4Doors({
           className={
             primaryHeroKind === "quick_memo"
               ? "text-base sm:text-lg font-extrabold text-[#1D1D1F] break-keep leading-snug"
-              : "text-sm font-semibold text-[#334155] break-keep leading-snug"
+              : "text-sm sm:text-base font-semibold sm:font-medium text-[#334155] break-keep leading-snug"
           }
         >
           {primaryHeroKind === "quick_memo" ? (
@@ -680,7 +680,7 @@ export function BrokerHome4Doors({
           ) : (
             <>
               <span className="sm:hidden whitespace-nowrap">비공개 메모</span>
-              <span className="hidden sm:inline">비공개 매물 메모 바로 보관</span>
+              <span className="hidden sm:inline">매도인 전화를 받았다면 비공개 메모부터 남기세요</span>
             </>
           )}
         </p>
@@ -904,6 +904,17 @@ export function BrokerHome4Doors({
         aria-label="네 가지 핵심 중개 업무"
         className="grid grid-cols-2 gap-1.5 sm:gap-4"
       >
+        <h2
+          id="home-doors-heading"
+          data-testid="home-doors-heading"
+          className={
+            homeViewState === "empty"
+              ? "sr-only sm:not-sr-only sm:col-span-2 sm:text-base sm:font-bold sm:text-[#334155]"
+              : "sr-only"
+          }
+        >
+          무엇을 할까요?
+        </h2>
         {doorList.map((door) => {
           const showBadge =
             shouldShowHomeDoorBadge(door.config.badge) &&
@@ -950,7 +961,11 @@ export function BrokerHome4Doors({
                               ? `부동산뉴스 ${door.config.badge.count}건 목록 보기`
                               : door.config.id === "dealcards" && door.config.badge.count > 0
                                 ? `딜카드 ${door.config.badge.count}건 보기`
-                                : undefined
+                                : door.config.id === "im" && door.config.badge.count > 0
+                                  ? `제안서(IM) ${door.config.badge.count}건 보기`
+                                  : door.config.id === "inbox" && door.config.badge.count > 0
+                                    ? `고객 소통 · ${door.config.badge.label} 확인하기`
+                                    : undefined
                       }
                     >
                       <span className="truncate">
@@ -959,11 +974,9 @@ export function BrokerHome4Doors({
                         ) : null}
                         <span>{coreLabel}</span>
                       </span>
-                      {isHighlightedInboxPill ? (
-                        <span className="hidden sm:inline text-sm opacity-80" aria-hidden="true">
-                          ›
-                        </span>
-                      ) : null}
+                      <span className="hidden sm:inline text-sm opacity-80" aria-hidden="true">
+                        ›
+                      </span>
                     </Link>
                   );
                 })()}
@@ -992,6 +1005,12 @@ export function BrokerHome4Doors({
                   </h3>
                   <p className="hidden sm:block text-base text-[#334155] font-medium mt-1 leading-snug">
                     {door.config.subtitle}
+                  </p>
+                  <p
+                    data-testid={`home-door-mini-${door.config.id}`}
+                    className="sm:hidden text-sm text-[#334155] font-medium leading-tight truncate"
+                  >
+                    {HOME_DOOR_MINI_SUBTITLE[door.config.id]}
                   </p>
                 </Link>
               </div>
@@ -1045,6 +1064,31 @@ export function BrokerHome4Doors({
           </span>
         </Link>
       </section>
+
+      {/* ── 3.6 첫 사용 안내 (R5H-06): 문서·요청이 하나도 없는 계정에서만. 다섯 업무(문 4개 + 시장동향) 아래에 둔다 ── */}
+      {homeViewState === "empty" && (
+        <div
+          data-testid="home-first-run-guide"
+          className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[#CBD5E1] bg-white px-3 sm:px-3.5 py-2 sm:py-3"
+        >
+          <div className="min-w-0">
+            <p className="text-base sm:text-lg font-bold text-[#1D1D1F] break-keep leading-snug">
+              처음이세요?
+            </p>
+            <p className="text-sm sm:text-base font-medium text-[#334155] break-keep leading-snug">
+              다섯 가지 업무가 어떻게 이어지는지 먼저 살펴보세요.
+            </p>
+          </div>
+          <Link
+            href="/broker/tutorial#module-01"
+            data-testid="home-first-run-guide-link"
+            className="inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 px-3 sm:px-4 py-1 text-sm font-bold text-[#1D1D1F] whitespace-nowrap shrink-0"
+          >
+            <span>전체 흐름 살펴보기</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
+      )}
 
       {/* ── 4. Quiet Secondary Queue (Deferred below 2x2 task grid so 4 doors stay in first viewport) ── */}
       {deferredSecondaryNodes.length > 0 && (

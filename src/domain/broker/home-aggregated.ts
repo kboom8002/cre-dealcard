@@ -1513,7 +1513,7 @@ export async function getAggregatedBrokerHomeData(
     magazine: {
       id: "magazine",
       title: "부동산뉴스",
-      subtitle: "일간·주간·월간 부동산뉴스",
+      subtitle: "매일·매주·매달 고객에게 보낼 뉴스를 써요",
       href: "/broker/w/newsletter",
       icon: "📰",
       badge: {
@@ -1532,7 +1532,7 @@ export async function getAggregatedBrokerHomeData(
     dealcards: {
       id: "dealcards",
       title: "딜카드",
-      subtitle: "매물 메모 보관 · 카톡 블라인드 카드",
+      subtitle: "매물을 적고, 주소를 가린 카드로 보내요",
       href: "/broker/w/dealcards",
       icon: "📄",
       badge: {
@@ -1551,7 +1551,7 @@ export async function getAggregatedBrokerHomeData(
     im: {
       id: "im",
       title: "제안서(IM)",
-      subtitle: "임대표·수익률 포함 제안서(PDF·PPTX)",
+      subtitle: "임대료와 수익률을 담은 제안서를 만들어요",
       href: "/broker/w/im",
       icon: "📊",
       badge: {
@@ -1572,7 +1572,7 @@ export async function getAggregatedBrokerHomeData(
     inbox: {
       id: "inbox",
       title: "고객 소통",
-      subtitle: "내 자료 본 고객 · 자료 요청",
+      subtitle: "누가 자료를 봤는지, 요청이 왔는지 확인해요",
       href: "/broker/w/inbox",
       icon: "💬",
       badge: {
