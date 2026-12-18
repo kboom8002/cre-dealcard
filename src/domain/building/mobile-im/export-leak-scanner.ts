@@ -1036,6 +1036,188 @@ function extractRawPdfMetadataText(buffer: Buffer): string {
   return fragments.join(' ').replace(/\s+/g, ' ').trim();
 }
 
+function ensurePdfJsNodeGlobals(): void {
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.DOMMatrix === 'undefined') {
+    g.DOMMatrix = class DOMMatrixPolyfill {
+      a = 1;
+      b = 0;
+      c = 0;
+      d = 1;
+      e = 0;
+      f = 0;
+      is2D = true;
+      isIdentity = true;
+      constructor(init?: number[] | string) {
+        if (Array.isArray(init) && init.length >= 6) {
+          [this.a, this.b, this.c, this.d, this.e, this.f] = init;
+        }
+      }
+      multiply() {
+        return new (g.DOMMatrix as new () => object)();
+      }
+      translate() {
+        return new (g.DOMMatrix as new () => object)();
+      }
+      scale() {
+        return new (g.DOMMatrix as new () => object)();
+      }
+      transformPoint(pt?: { x?: number; y?: number }) {
+        const x = Number(pt?.x ?? 0);
+        const y = Number(pt?.y ?? 0);
+        return {
+          x: this.a * x + this.c * y + this.e,
+          y: this.b * x + this.d * y + this.f,
+          z: 0,
+          w: 1,
+        };
+      }
+    };
+  }
+}
+
+async function resolvePdfJsWorkerSrcUrl(): Promise<string | null> {
+  try {
+    const [{ existsSync }, pathMod, { pathToFileURL }, { createRequire }] = await Promise.all([
+      import('node:fs'),
+      import('node:path'),
+      import('node:url'),
+      import('node:module'),
+    ]);
+    const candidates: string[] = [
+      pathMod.join(process.cwd(), 'node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs'),
+      pathMod.join(process.cwd(), 'node_modules/pdf-parse/dist/worker/esm/pdf.worker.mjs'),
+    ];
+    try {
+      const req = createRequire(pathMod.join(process.cwd(), 'package.json'));
+      candidates.unshift(req.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs'));
+    } catch {
+      // ignore resolve failure
+    }
+    for (const candidate of candidates) {
+      if (candidate && existsSync(candidate)) {
+        return pathToFileURL(candidate).href;
+      }
+    }
+  } catch {
+    // ignore fs/module unavailable
+  }
+  return null;
+}
+
+async function extractPdfPagesText(
+  buf: Buffer,
+): Promise<{ extractedPages: string[]; pageCount: number }> {
+  ensurePdfJsNodeGlobals();
+  const workerUrl = await resolvePdfJsWorkerSrcUrl();
+  let tier1Err: unknown = null;
+
+  try {
+    const pdfMod = (await import('pdf-parse')) as {
+      PDFParse?: (new (opts: { data: Uint8Array; verbosity?: number }) => {
+        getText: () => Promise<{
+          text?: string;
+          total?: number;
+          pages?: Array<{ text?: string; num?: number }>;
+        }>;
+        destroy?: () => Promise<void>;
+      }) & { setWorker?: (workerSrc?: string) => string };
+      default?: (buf: Buffer) => Promise<{ text?: string; numpages?: number }>;
+    };
+
+    if (typeof pdfMod.PDFParse === 'function') {
+      if (workerUrl && typeof pdfMod.PDFParse.setWorker === 'function') {
+        pdfMod.PDFParse.setWorker(workerUrl);
+      }
+      const parser = new pdfMod.PDFParse({ data: new Uint8Array(buf), verbosity: 0 });
+      try {
+        const res = await parser.getText();
+        if (Array.isArray(res?.pages) && res.pages.length > 0) {
+          return {
+            extractedPages: res.pages.map((p) => String(p?.text ?? '')),
+            pageCount: Number(res?.total ?? res.pages.length) || res.pages.length,
+          };
+        }
+        const stripped = String(res?.text ?? '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gm, '');
+        const splitPages = stripped.split('\f');
+        return {
+          extractedPages: splitPages,
+          pageCount: Number(res?.total ?? 0) || splitPages.filter((p) => p.trim().length > 0).length,
+        };
+      } finally {
+        await parser.destroy?.().catch(() => {});
+      }
+    }
+
+    if (typeof pdfMod.default === 'function') {
+      const res = await pdfMod.default(buf);
+      const rawText = String(res?.text ?? '');
+      const splitPages = rawText.split('\f');
+      return {
+        extractedPages: splitPages,
+        pageCount: Number(res?.numpages ?? 0) || splitPages.filter((p) => p.trim().length > 0).length,
+      };
+    }
+    throw new Error('PDF_PARSER_UNAVAILABLE');
+  } catch (err) {
+    tier1Err = err;
+  }
+
+  // Tier 2: direct pdfjs-dist legacy extraction with explicit workerSrc or workerless parameters
+  let tier2Err: unknown = null;
+  try {
+    const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as {
+      GlobalWorkerOptions?: { workerSrc?: string };
+      getDocument: (params: Record<string, unknown>) => {
+        promise: Promise<{
+          numPages: number;
+          getPage: (n: number) => Promise<{
+            getTextContent: () => Promise<{ items: Array<{ str?: string }> }>;
+            cleanup?: () => void;
+          }>;
+          destroy?: () => Promise<void>;
+        }>;
+      };
+    };
+    if (workerUrl && pdfjs.GlobalWorkerOptions) {
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    }
+    const task = pdfjs.getDocument({
+      data: new Uint8Array(buf),
+      verbosity: 0,
+      disableWorker: true,
+      isEvalSupported: false,
+      useWorkerFetch: false,
+    });
+    const doc = await task.promise;
+    try {
+      const extractedPages: string[] = [];
+      for (let i = 1; i <= doc.numPages; i++) {
+        const page = await doc.getPage(i);
+        try {
+          const content = await page.getTextContent();
+          const line = (content.items || [])
+            .map((it) => (typeof it?.str === 'string' ? it.str : ''))
+            .join(' ');
+          extractedPages.push(line);
+        } finally {
+          page.cleanup?.();
+        }
+      }
+      return { extractedPages, pageCount: doc.numPages };
+    } finally {
+      await doc.destroy?.().catch(() => {});
+    }
+  } catch (err) {
+    tier2Err = err;
+  }
+
+  const m1 = tier1Err instanceof Error ? tier1Err.message : String(tier1Err ?? '');
+  const m2 = tier2Err instanceof Error ? tier2Err.message : String(tier2Err ?? '');
+  console.error('[export-leak-scanner] PDF text extraction failed:', { tier1: m1, tier2: m2 });
+  throw new Error(m2 || m1 || 'PDF_EXTRACT_ERROR');
+}
+
 export async function scanPdfBufferForLeaks(
   buffer: Buffer | Uint8Array | null | undefined,
   deny: DisclosureDenyTokens,
@@ -1070,41 +1252,9 @@ export async function scanPdfBufferForLeaks(
   let pageCount = 0;
 
   try {
-    const pdfMod = (await import('pdf-parse')) as {
-      PDFParse?: new (opts: { data: Uint8Array }) => {
-        getText: () => Promise<{
-          text?: string;
-          total?: number;
-          pages?: Array<{ text?: string; num?: number }>;
-        }>;
-        destroy?: () => Promise<void>;
-      };
-      default?: (buf: Buffer) => Promise<{ text?: string; numpages?: number }>;
-    };
-
-    if (typeof pdfMod.PDFParse === 'function') {
-      const parser = new pdfMod.PDFParse({ data: new Uint8Array(buf) });
-      try {
-        const res = await parser.getText();
-        if (Array.isArray(res?.pages) && res.pages.length > 0) {
-          extractedPages = res.pages.map((p) => String(p?.text ?? ''));
-          pageCount = Number(res?.total ?? res.pages.length) || res.pages.length;
-        } else {
-          const stripped = String(res?.text ?? '').replace(/^\s*--\s*\d+\s+of\s+\d+\s*--\s*$/gm, '');
-          extractedPages = stripped.split('\f');
-          pageCount = Number(res?.total ?? 0) || extractedPages.filter((p) => p.trim().length > 0).length;
-        }
-      } finally {
-        await parser.destroy?.().catch(() => {});
-      }
-    } else if (typeof pdfMod.default === 'function') {
-      const res = await pdfMod.default(buf);
-      const rawText = String(res?.text ?? '');
-      extractedPages = rawText.split('\f');
-      pageCount = Number(res?.numpages ?? 0) || extractedPages.filter((p) => p.trim().length > 0).length;
-    } else {
-      throw new Error('PDF_PARSER_UNAVAILABLE');
-    }
+    const extracted = await extractPdfPagesText(buf);
+    extractedPages = extracted.extractedPages;
+    pageCount = extracted.pageCount;
   } catch (err) {
     return {
       ok: false,

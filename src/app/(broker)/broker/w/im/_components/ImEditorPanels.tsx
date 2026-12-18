@@ -1276,6 +1276,52 @@ export function ImEditorPanels({
                   );
                 })}
               </div>
+              <div
+                className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2"
+                role="group"
+                aria-label="특수 목적 매물 유형"
+              >
+                {(
+                  [
+                    {
+                      id: "trading",
+                      norm: "trading",
+                      title: "단기매매 · 밸류애드",
+                      desc: "리모델링 · 시세차익 · 비교사례",
+                    },
+                    {
+                      id: "operating",
+                      norm: "operating",
+                      title: "운영형 · 숙박",
+                      desc: "호텔 · 숙박 · 객실·운영실적",
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const active = normalizedPosture === opt.norm;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onChangePosture(opt.id)}
+                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer ${
+                        active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
+                      }`}
+                    >
+                      <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
+                        {opt.title}
+                      </div>
+                      <div
+                        className={`text-sm mt-0.5 break-keep ${
+                          active ? "text-[#1E40AF] font-semibold" : "text-[#515154]"
+                        }`}
+                      >
+                        {opt.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </FieldGroupWell>
           </div>
 

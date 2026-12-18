@@ -238,6 +238,11 @@ export function buildAuthoritativeImFactSheet(
   // 단위 오기(예: 매매가 '77만원') 등으로 비정상 수익률(>25%)이 계산된 경우 AI 팩트시트 주입 차단
   const grossYieldPct = rawGrossYieldPct > 0 && rawGrossYieldPct <= 25 ? rawGrossYieldPct : 0;
   const netYieldPct = rawNetYieldPct > 0 && rawNetYieldPct <= 25 ? rawNetYieldPct : 0;
+  const rawNoiCapRatePct =
+    askingPriceManwon > 0 && annualRentManwon > 0
+      ? Math.round((((annualRentManwon * 0.95) / askingPriceManwon) * 100) * 100) / 100
+      : 0;
+  const noiCapRatePct = rawNoiCapRatePct > 0 && rawNoiCapRatePct <= 25 ? rawNoiCapRatePct : 0;
 
   const landPricePerPyeongManwon =
     askingPriceManwon > 0 && landAreaPyeong > 0
@@ -350,12 +355,18 @@ export function buildAuthoritativeImFactSheet(
       `- 보증금 차감 실투자금(레버리지 전): ${netInvestmentEokText} (${netInvestmentManwon.toLocaleString()}만원)`,
     );
   }
-  if (netYieldPct > 0 || grossYieldPct > 0) {
-    lines.push(
-      `- 사전 계산 수익률: 보증금 차감 연 수익률 ${netYieldPct.toFixed(2)}%${
-        grossYieldPct > 0 ? ` / 총매매가 대비 연 수익률(Cap Rate) ${grossYieldPct.toFixed(2)}%` : ''
-      }`,
-    );
+  if (netYieldPct > 0 || grossYieldPct > 0 || noiCapRatePct > 0) {
+    const parts: string[] = [];
+    if (netYieldPct > 0) {
+      parts.push(`보증금 차감 연 수익률 ${netYieldPct.toFixed(2)}%`);
+    }
+    if (grossYieldPct > 0) {
+      parts.push(`총매매가 기준 연 임대수익률(운영비 차감 전) ${grossYieldPct.toFixed(2)}%`);
+    }
+    if (noiCapRatePct > 0) {
+      parts.push(`추정 순수익률(NOI, 운영비 5% 차감) ${noiCapRatePct.toFixed(2)}%`);
+    }
+    lines.push(`- 사전 계산 수익률: ${parts.join(' / ')}`);
   }
   if (landPricePerPyeongManwon > 0) {
     lines.push(
@@ -421,6 +432,8 @@ export function buildAuthoritativeImFactSheet(
     Number(grossYieldPct.toFixed(1)),
     netYieldPct,
     Number(netYieldPct.toFixed(1)),
+    noiCapRatePct,
+    Number(noiCapRatePct.toFixed(1)),
     landPricePerPyeongManwon,
     Math.round((landPricePerPyeongManwon / 10_000) * 100) / 100,
     gfaPricePerPyeongManwon,

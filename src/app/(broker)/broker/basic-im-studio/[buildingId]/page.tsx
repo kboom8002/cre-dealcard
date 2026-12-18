@@ -569,15 +569,30 @@ function BasicImStudioInner({
       const prev = layoutProfile;
       setLayoutProfile(next);
       try {
-        const res = await fetch(`/api/broker/basic-im-studio/${project.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'theme',
-            themePatch: { layoutProfile: next },
-          }),
-        });
-        const data = await res.json().catch(() => null);
+        const targetId = projectRef.current?.id || project.id;
+        const sendPatch = async (lockVer?: number) => {
+          const res = await fetch(`/api/broker/basic-im-studio/${targetId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'theme',
+              themePatch: { layoutProfile: next },
+              ...(lockVer != null ? { lockVersion: lockVer } : {}),
+            }),
+          });
+          const data = await res.json().catch(() => null);
+          return { res, data };
+        };
+        let { res, data } = await sendPatch(projectRef.current?.lockVersion);
+        if (res.status === 409) {
+          const latestRes = await fetch(`/api/broker/basic-im-studio/${targetId}`);
+          const latestJson = await latestRes.json().catch(() => null);
+          const refreshedLock = latestJson?.project?.lockVersion;
+          if (latestRes.ok && latestJson?.project) {
+            setProject(latestJson.project);
+            ({ res, data } = await sendPatch(refreshedLock));
+          }
+        }
         if (res.ok && data?.ok && data.project) {
           setProject(data.project);
           toast.success(
@@ -1255,34 +1270,68 @@ export default function BasicImStudioPage({
   const [project, setProject] = useState<PptxProject | null>(null);
 
   const projectId = project?.id;
-  const projectLockVersion = project?.lockVersion;
+  const lockVersionRef = useRef<number | undefined>(project?.lockVersion);
+  const themeQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  const setProjectAndSyncLock = useCallback<React.Dispatch<React.SetStateAction<PptxProject | null>>>(
+    (action) => {
+      setProject((prev) => {
+        const next = typeof action === 'function' ? action(prev) : action;
+        if (next?.lockVersion != null) {
+          lockVersionRef.current = next.lockVersion;
+        }
+        return next;
+      });
+    },
+    []
+  );
 
   const handleThemePersist = useCallback(
-    async (patch: Record<string, unknown>) => {
-      try {
-        const targetId = projectId || buildingId;
-        const res = await fetch(`/api/broker/basic-im-studio/${targetId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'theme',
-            themePatch: patch,
-            lockVersion: projectLockVersion,
-          }),
-        });
-        if (res.ok) {
-          const json = await res.json().catch(() => null);
-          if (json?.project?.lockVersion != null) {
-            setProject((prev) =>
+    (patch: Record<string, unknown>) => {
+      const task = themeQueueRef.current.then(async () => {
+        try {
+          const targetId = projectId || buildingId;
+          const sendThemePatch = async (lockVer?: number) => {
+            const res = await fetch(`/api/broker/basic-im-studio/${targetId}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'theme',
+                themePatch: patch,
+                ...(lockVer != null ? { lockVersion: lockVer } : {}),
+              }),
+            });
+            const json = await res.json().catch(() => null);
+            return { res, json };
+          };
+
+          let { res, json } = await sendThemePatch(lockVersionRef.current);
+          if (res.status === 409) {
+            const latestRes = await fetch(`/api/broker/basic-im-studio/${targetId}`);
+            const latestJson = await latestRes.json().catch(() => null);
+            const latestVer = latestJson?.project?.lockVersion;
+            if (latestRes.ok && latestJson?.project) {
+              lockVersionRef.current = latestVer;
+              setProjectAndSyncLock((prev) =>
+                prev ? { ...prev, lockVersion: latestVer } : latestJson.project
+              );
+              ({ res, json } = await sendThemePatch(latestVer));
+            }
+          }
+          if (res.ok && json?.project?.lockVersion != null) {
+            lockVersionRef.current = json.project.lockVersion;
+            setProjectAndSyncLock((prev) =>
               prev ? { ...prev, lockVersion: json.project.lockVersion } : json.project
             );
           }
+        } catch {
+          // Non-blocking theme persistence
         }
-      } catch {
-        // Non-blocking theme persistence
-      }
+      });
+      themeQueueRef.current = task.catch(() => {});
+      return task;
     },
-    [projectId, projectLockVersion, buildingId, setProject]
+    [projectId, buildingId, setProjectAndSyncLock]
   );
 
   return (
@@ -1297,7 +1346,7 @@ export default function BasicImStudioPage({
         initialEditionParam={initialEditionParam}
         initialLayoutProfileParam={initialLayoutProfileParam}
         project={project}
-        setProject={setProject}
+        setProject={setProjectAndSyncLock}
       />
     </ThemeProvider>
   );

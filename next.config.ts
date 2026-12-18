@@ -98,7 +98,7 @@ const nextConfig: NextConfig = {
     optimizeCss: true,
     optimizePackageImports: ["lucide-react", "motion", "recharts", "date-fns"],
   },
-  serverExternalPackages: ['sharp', 'pdf-parse', 'heic-convert', 'heic-decode', 'libheif-js', '@sparticuz/chromium', 'puppeteer-core'],
+  serverExternalPackages: ['sharp', 'pdf-parse', 'pdfjs-dist', 'heic-convert', 'heic-decode', 'libheif-js', '@sparticuz/chromium', 'puppeteer-core'],
   outputFileTracingExcludes: {
     "*": [
       "./docs/**",
@@ -125,9 +125,9 @@ const nextConfig: NextConfig = {
     "/api/magazine/**": ["./public/fonts/**"],
     "/api/public/qa-sample-kit": ["./public/test-images/**", "./public/CREDEAL_rentroll_template_v1.5.xlsx"],
     "/api/public/im-lite/**": ["./public/fonts/**"],
-    "/api/public/im-lite/*/pdf": ["./node_modules/@sparticuz/chromium/bin/**", "./public/fonts/**"],
+    "/api/public/im-lite/*/pdf": ["./node_modules/@sparticuz/chromium/bin/**", "./node_modules/pdfjs-dist/legacy/build/**", "./public/fonts/**"],
     "/api/public/im-pro/**": ["./public/fonts/**"],
-    "/api/broker/basic-im-studio/**": ["./public/fonts/**"],
+    "/api/broker/basic-im-studio/**": ["./node_modules/@sparticuz/chromium/bin/**", "./node_modules/pdfjs-dist/legacy/build/**", "./public/fonts/**"],
     "/api/broker/pptx-studio/**": ["./public/fonts/**"],
     "/api/**": ["./credeal/ssot/**"],
   },

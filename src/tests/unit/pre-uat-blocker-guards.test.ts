@@ -6,8 +6,12 @@ import {
   buildDisclosureDenyTokens,
   sanitizeTextWithDisclosurePolicy,
   scanHtmlForLeaks,
+  scanPdfBufferForLeaks,
   scanPptxBufferForLeaks,
 } from '@/domain/building/mobile-im/export-leak-scanner';
+import { buildAuthoritativeImFactSheet } from '@/domain/building/mobile-im/workspace-ai-enhancer';
+import { detectStaleHighlightNumbers } from '@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers';
+import { resolveImTargetCandidates } from '@/app/(broker)/broker/w/im/_hooks/useImServerHydration';
 import { setOfflineEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
 import { buildEditionRibbonAndCoverSummary } from '@/domain/building/mobile-im/pptx/builders/cover-ribbon-builder';
 import { MobileImPptxRenderer } from '@/domain/building/mobile-im/pptx/pptx-renderer';
@@ -183,5 +187,126 @@ describe('Pre-UAT Blocker Guards', () => {
     expect(areaItem).toBeDefined();
     expect(areaItem?.value).toBe('596㎡ / 2,104.9㎡');
     expect(areaItem?.value).not.toContain('원/평');
+  });
+
+  it('Hotfix: detectStaleHighlightNumbers는 복합 억+만원 금액(242억 2,680만원)과 총매매가/NOI 수익률 구분을 오탐하지 않는다', () => {
+    const facts = {
+      askingPriceManwon: 2_422_680, // 242억 2,680만원
+      totalDepositManwon: 90_000,
+      totalRentManwon: 3_500,
+      calculatedYield: 1.80,
+      capRatePct: 1.65,
+    };
+
+    const compoundPriceCheck = detectStaleHighlightNumbers(
+      {
+        headline: '신축 개발 잠재 자산',
+        brief: '총매도 희망가 242억 2,680만원 기준, 총매매가 기준 연 임대수익률 1.73% 및 추정 순수익률(NOI) 1.65% 분석',
+      },
+      facts,
+    );
+    expect(compoundPriceCheck.items).toEqual([]);
+    expect(compoundPriceCheck.unresolvedStale).toBe(false);
+
+    const stalePriceCheck = detectStaleHighlightNumbers(
+      {
+        headline: '매각가 변동',
+        brief: '희망 매매가 210억 원 기준 분석',
+      },
+      facts,
+    );
+    expect(stalePriceCheck.unresolvedStale).toBe(true);
+    expect(stalePriceCheck.staleTokens).toContain('210억');
+  });
+
+  it('Hotfix: buildAuthoritativeImFactSheet는 총매매가 기준 임대수익률을 Cap Rate로 오표기하지 않고 NOI 순수익률과 분리한다', () => {
+    const sheet = buildAuthoritativeImFactSheet({
+      title: '양평동 빌딩',
+      address: '서울특별시 영등포구 양평동4가 117',
+      posture: 'income',
+      askingPriceManwon: 2_500_000,
+      totalDepositManwon: 53_700,
+      totalRentManwon: 5_141,
+      landAreaSqm: 518.7,
+      gfaSqm: 2490.88,
+    });
+    expect(sheet.factSheetPromptBlock).toContain('총매매가 기준 연 임대수익률(운영비 차감 전) 2.47%');
+    expect(sheet.factSheetPromptBlock).toContain('추정 순수익률(NOI, 운영비 5% 차감) 2.34%');
+    expect(sheet.factSheetPromptBlock).not.toContain('2.47% (Cap Rate)');
+    expect(sheet.numberAllowlistContext).toContain('2.34');
+  });
+
+  it('Hotfix: resolveImTargetCandidates는 documentId 및 draftDocumentId로도 대상 IM을 정확히 매칭한다', () => {
+    const items: any[] = [
+      {
+        id: 'doc-pub-1',
+        buildingId: 'bld-1',
+        documentId: 'doc-pub-1',
+        draftDocumentId: 'doc-draft-1',
+        title: '테스트 빌딩',
+      },
+      {
+        id: 'bld-2',
+        buildingId: 'bld-2',
+        documentId: 'im-lite-uuid-2',
+        draftDocumentId: 'im-draft-uuid-2',
+        title: '신사동 빌딩',
+      },
+    ];
+    expect(resolveImTargetCandidates(items, 'im-lite-uuid-2').match?.buildingId).toBe('bld-2');
+    expect(resolveImTargetCandidates(items, null, 'im-draft-uuid-2').match?.buildingId).toBe('bld-2');
+  });
+
+  it('Hotfix: scanPdfBufferForLeaks는 DOMMatrix 미정의 서버리스 환경에서도 PDF 텍스트를 추출해 블라인드 누출·통과를 정확히 판정한다', async () => {
+    const buildMinimalPdfBuffer = (asciiText: string): Buffer => {
+      const escaped = asciiText.replace(/([()\\])/g, '\\$1');
+      const streamBody = `BT /F1 12 Tf 72 720 Td (${escaped}) Tj ET`;
+      const objs = [
+        '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n',
+        '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+        `5 0 obj\n<< /Length ${Buffer.byteLength(streamBody, 'ascii')} >>\nstream\n${streamBody}\nendstream\nendobj\n`,
+      ];
+      let pdf = '%PDF-1.4\n';
+      const offsets: number[] = [];
+      for (const obj of objs) {
+        offsets.push(Buffer.byteLength(pdf, 'ascii'));
+        pdf += obj;
+      }
+      const xrefOffset = Buffer.byteLength(pdf, 'ascii');
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+      for (const off of offsets) {
+        pdf += `${String(off).padStart(10, '0')} 00000 n \n`;
+      }
+      pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+      return Buffer.from(pdf, 'ascii');
+    };
+
+    const g = globalThis as Record<string, unknown>;
+    const prevDomMatrix = g.DOMMatrix;
+    delete g.DOMMatrix;
+    try {
+      const cleanBuf = buildMinimalPdfBuffer('CRE DealCard Basic IM Income Asset 250');
+      const openPolicy = { hideAddressDetail: false, hideTenantNames: false };
+      const emptyDeny = buildDisclosureDenyTokens({ policy: openPolicy });
+      const cleanRes = await scanPdfBufferForLeaks(cleanBuf, emptyDeny, openPolicy);
+      expect(cleanRes.ok, JSON.stringify(cleanRes)).toBe(true);
+
+      const blindPolicy = { hideAddressDetail: true, hideTenantNames: true };
+      const leakDeny = buildDisclosureDenyTokens({
+        docBody: { ssot_summary: { address: 'Yeongdeungpo-gu Dangsan-dong 11-47' } },
+        extra: { tenantNameTokens: ['SECRET_TENANT_99'] },
+        policy: blindPolicy,
+      });
+      const dirtyBuf = buildMinimalPdfBuffer('Confidential Lease: SECRET_TENANT_99');
+      const dirtyRes = await scanPdfBufferForLeaks(dirtyBuf, leakDeny, blindPolicy);
+      expect(dirtyRes.ok).toBe(false);
+      expect(dirtyRes.errorCode).toBe('EXPORT_LEAK_DETECTED');
+    } finally {
+      if (prevDomMatrix !== undefined) {
+        g.DOMMatrix = prevDomMatrix;
+      }
+    }
   });
 });

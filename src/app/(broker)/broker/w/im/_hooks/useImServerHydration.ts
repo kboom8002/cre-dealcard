@@ -69,13 +69,21 @@ export function resolveImTargetCandidates(
   if (!queryId && !exactImId) return { match: undefined, ambiguous: [] };
   if (exactImId) {
     const exact = list.find(
-      (i) => i.id === exactImId || (i.canonicalId && i.canonicalId === exactImId)
+      (i) =>
+        i.id === exactImId ||
+        (i.canonicalId && i.canonicalId === exactImId) ||
+        i.documentId === exactImId ||
+        i.draftDocumentId === exactImId
     );
     if (exact) return { match: exact, ambiguous: [] };
   }
   if (queryId) {
     const directIdMatch = list.find(
-      (i) => i.id === queryId || (i.canonicalId && i.canonicalId === queryId)
+      (i) =>
+        i.id === queryId ||
+        (i.canonicalId && i.canonicalId === queryId) ||
+        i.documentId === queryId ||
+        i.draftDocumentId === queryId
     );
     if (directIdMatch) return { match: directIdMatch, ambiguous: [] };
 

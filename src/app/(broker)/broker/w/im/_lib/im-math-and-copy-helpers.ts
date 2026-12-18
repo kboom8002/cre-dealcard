@@ -323,6 +323,20 @@ function scanFieldStaleItems(
     }
 
     if (NOI_CAP_CONTEXT_RE.test(fullClause)) {
+      const grossAskingYield =
+        facts.askingPriceManwon > 0 && facts.totalRentManwon > 0
+          ? ((facts.totalRentManwon * 12) / facts.askingPriceManwon) * 100
+          : 0;
+      const isGrossTotalPriceLabel =
+        /(?:총\s*매매가\s*(?:대비|기준)|운영비\s*차감\s*전)/.test(clausePrefix) &&
+        !/(?:순수익률|noi|운영비\s*5%|cap\s*rate)/i.test(clausePrefix);
+      if (
+        isGrossTotalPriceLabel &&
+        grossAskingYield > 0 &&
+        Math.abs(grossAskingYield - val) <= 0.05
+      ) {
+        continue;
+      }
       const capRate = facts.capRatePct ?? 0;
       if (capRate > 0 && Math.abs(capRate - val) > 0.03) {
         const expectedDisplay = `${capRate.toFixed(2)}%`;
@@ -430,19 +444,20 @@ function scanFieldStaleItems(
     }
   }
 
-  // 3) Asking price mentions in 억
+  // 3) Asking price mentions in 억 (including compound `242억 2,680만원`)
   if (facts.askingPriceManwon > 0) {
     const liveEok = facts.askingPriceManwon / 10000;
     const priceRegex =
-      /((?:매매가|매각가|희망가|매매\s*희망가|매각\s*희망가)\s*(?:약\s*)?)(\d+(?:\.\d+)?)\s*억/g;
+      /((?:매매가|매각가|희망가|매매\s*희망가|매각\s*희망가)\s*(?:약\s*)?)(\d+(?:\.\d+)?)\s*억(?:\s*([\d,]+(?:\.\d+)?)\s*만(?:\s*원)?)?/g;
     while ((m = priceRegex.exec(text)) !== null) {
       const prefixStr = m[1];
-      const numStr = m[2];
-      const numVal = Number(numStr);
+      const eokPart = Number(m[2]);
+      const manPart = m[3] ? Number(m[3].replace(/,/g, "")) : 0;
+      const numVal = eokPart + (Number.isFinite(manPart) ? manPart / 10000 : 0);
       const numStart = m.index + prefixStr.length;
-      const numEnd = numStart + numStr.length + 1; // includes '억'
-      const token = `${numStr}억`;
-      const { fullClause } = extractLocalClause(text, m.index, m.index + m[0].length);
+      const numEnd = m.index + m[0].length;
+      const token = text.slice(numStart, numEnd).trim();
+      const { fullClause } = extractLocalClause(text, m.index, numEnd);
       if (HISTORICAL_CLAUSE_RE.test(fullClause)) continue;
       if (Number.isFinite(numVal) && numVal > 0 && Math.abs(numVal - liveEok) >= 0.05) {
         const eokStr = Number(liveEok.toFixed(2)).toString();
