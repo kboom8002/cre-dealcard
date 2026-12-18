@@ -94,6 +94,45 @@ export function resolveImTargetCandidates(
   return { match: undefined, ambiguous: [] };
 }
 
+/**
+ * Registers every pre-transition and target ID so in-flight URL updates (`router.replace`)
+ * never briefly mark a newly published/provisioned IM as missing while `searchParams` catches up.
+ */
+export function registerSelfUrlTransitionIds(
+  inFlight: Set<string>,
+  ids: Array<string | null | undefined>,
+): void {
+  for (const raw of ids) {
+    const clean = typeof raw === "string" ? raw.trim() : "";
+    if (clean) inFlight.add(clean);
+  }
+}
+
+export function evaluateSearchParamsSelfTransition(args: {
+  queryId: string;
+  exactImId: string | null;
+  pendingUrlId: string | null;
+  lastAppliedId: string | null;
+  inFlightIds: ReadonlySet<string>;
+}): "arrived" | "in_flight" | "sync" {
+  const { queryId, exactImId, pendingUrlId, lastAppliedId, inFlightIds } = args;
+  if (
+    queryId === pendingUrlId ||
+    (Boolean(exactImId) && exactImId === pendingUrlId)
+  ) {
+    return "arrived";
+  }
+  const effectiveMatchToken = exactImId || queryId;
+  if (
+    effectiveMatchToken === lastAppliedId ||
+    (pendingUrlId !== null &&
+      (inFlightIds.has(effectiveMatchToken) || inFlightIds.has(queryId)))
+  ) {
+    return "in_flight";
+  }
+  return "sync";
+}
+
 export interface UseImServerHydrationOptions {
   buildingIdParam: string | null;
   exactImIdParam?: string | null;

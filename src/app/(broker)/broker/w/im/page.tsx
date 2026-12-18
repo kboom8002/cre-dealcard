@@ -103,7 +103,12 @@ import {
 import { TrendOriginLinkButton } from "@/components/trends/TrendHandoffBridge";
 import { IM_R4_STEP_PRIMARY } from "./_lib/r4-flags";
 import { ImWorkspaceModals } from "./_components/ImWorkspaceModals";
-import { useImServerHydration, resolveImTargetCandidates } from "./_hooks/useImServerHydration";
+import {
+  useImServerHydration,
+  resolveImTargetCandidates,
+  registerSelfUrlTransitionIds,
+  evaluateSearchParamsSelfTransition,
+} from "./_hooks/useImServerHydration";
 import {
   applyImItemPatchToList,
   buildImAiPointsRequestBody,
@@ -1084,20 +1089,22 @@ function ImWorkspaceInner() {
     if (!queryId) return;
     if (awaitingExplicitSelection || summaryLoadError) return;
     const effectiveMatchToken = exactImId || queryId;
-    if (
-      queryId === pendingUrlBuildingIdRef.current ||
-      (exactImId && exactImId === pendingUrlBuildingIdRef.current)
-    ) {
+    const transitionState = evaluateSearchParamsSelfTransition({
+      queryId,
+      exactImId,
+      pendingUrlId: pendingUrlBuildingIdRef.current,
+      lastAppliedId: lastAppliedQueryIdRef.current,
+      inFlightIds: inFlightSelfUrlIdsRef.current,
+    });
+    if (transitionState === "arrived") {
       lastAppliedQueryIdRef.current = effectiveMatchToken;
       pendingUrlBuildingIdRef.current = null;
       inFlightSelfUrlIdsRef.current.clear();
+      setMissingTargetBuildingId((prev) => (prev === null ? prev : null));
+      setAmbiguousTargetCandidates((prev) => (prev.length === 0 ? prev : []));
       return;
     }
-    if (
-      effectiveMatchToken === lastAppliedQueryIdRef.current ||
-      (pendingUrlBuildingIdRef.current !== null &&
-        inFlightSelfUrlIdsRef.current.has(effectiveMatchToken))
-    ) {
+    if (transitionState === "in_flight") {
       return;
     }
     const { match, ambiguous } = resolveImTargetCandidates(items, queryId, exactImId);
@@ -2790,6 +2797,26 @@ function ImWorkspaceInner() {
               ...(cleanProvisionTitle ? { title: cleanProvisionTitle } : {}),
             }
           : undefined;
+        if (
+          selectedIdRef.current === targetId &&
+          originItem?.buildingId &&
+          originItem.buildingId !== targetBid &&
+          typeof window !== "undefined"
+        ) {
+          registerSelfUrlTransitionIds(inFlightSelfUrlIdsRef.current, [
+            searchParams.get("buildingId"),
+            searchParams.get("id"),
+            originItem.buildingId,
+            originItem.id,
+            targetId,
+            targetBid,
+            targetDocId,
+          ]);
+          lastAppliedQueryIdRef.current = targetBid;
+          pendingUrlBuildingIdRef.current = targetBid;
+          setMissingTargetBuildingId((prev) => (prev === null ? prev : null));
+          replaceBuildingQueryUrl(targetBid, true);
+        }
         syncCurrentItemPatch(provisionPatch, targetId);
         lastPublishGraceUntilRef.current = Date.now() + 4000;
         autosave.markClean(stripVolatileAutosaveFields(nextCleanItem));
@@ -3279,6 +3306,23 @@ function ImWorkspaceInner() {
         if (nextBaseline && (nextResolvedId || targetId)) {
           publishedBaselineByIdRef.current[nextResolvedId || targetId] = nextBaseline;
         }
+        const isCurrentTarget = selectedIdRef.current === targetId;
+        const nextUrlBldId =
+          String(data?.buildingId || "").trim() || originItem?.buildingId;
+        if (isCurrentTarget && typeof window !== "undefined" && nextUrlBldId) {
+          registerSelfUrlTransitionIds(inFlightSelfUrlIdsRef.current, [
+            searchParams.get("buildingId"),
+            searchParams.get("id"),
+            originItem?.buildingId,
+            originItem?.id,
+            targetId,
+            nextResolvedId,
+            nextUrlBldId,
+          ]);
+          lastAppliedQueryIdRef.current = nextUrlBldId;
+          pendingUrlBuildingIdRef.current = nextUrlBldId;
+          setMissingTargetBuildingId((prev) => (prev === null ? prev : null));
+        }
         setItems((prev) => {
           const nextItems = prev.map((it) =>
             it.id === targetId
@@ -3343,7 +3387,7 @@ function ImWorkspaceInner() {
             }),
           }).catch(() => {});
         }
-        if (selectedIdRef.current === targetId) {
+        if (isCurrentTarget) {
           if (!cleanReqTitle) {
             setImTitle(resolvedTitle);
           }
@@ -3354,12 +3398,7 @@ function ImWorkspaceInner() {
           if (data?.buildingId) {
             setBottomSheetBuildingId(data.buildingId);
           }
-          const nextUrlBldId =
-            String(data?.buildingId || "").trim() || originItem?.buildingId;
           if (typeof window !== "undefined" && nextUrlBldId) {
-            inFlightSelfUrlIdsRef.current.add(nextUrlBldId);
-            lastAppliedQueryIdRef.current = nextUrlBldId;
-            pendingUrlBuildingIdRef.current = nextUrlBldId;
             replaceBuildingQueryUrl(nextUrlBldId, true);
           }
           lastPublishGraceUntilRef.current = Date.now() + 4000;

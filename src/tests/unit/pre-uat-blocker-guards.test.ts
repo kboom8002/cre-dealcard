@@ -11,7 +11,11 @@ import {
 } from '@/domain/building/mobile-im/export-leak-scanner';
 import { buildAuthoritativeImFactSheet } from '@/domain/building/mobile-im/workspace-ai-enhancer';
 import { detectStaleHighlightNumbers } from '@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers';
-import { resolveImTargetCandidates } from '@/app/(broker)/broker/w/im/_hooks/useImServerHydration';
+import {
+  resolveImTargetCandidates,
+  registerSelfUrlTransitionIds,
+  evaluateSearchParamsSelfTransition,
+} from '@/app/(broker)/broker/w/im/_hooks/useImServerHydration';
 import { setOfflineEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
 import { buildEditionRibbonAndCoverSummary } from '@/domain/building/mobile-im/pptx/builders/cover-ribbon-builder';
 import { MobileImPptxRenderer } from '@/domain/building/mobile-im/pptx/pptx-renderer';
@@ -308,5 +312,50 @@ describe('Pre-UAT Blocker Guards', () => {
         g.DOMMatrix = prevDomMatrix;
       }
     }
+  });
+
+  it('Hotfix: bld-fresh-* 신규 IM 발행 직후 router.replace 반영 전까지 missingTargetBuildingId 잠금이 걸리지 않는다', () => {
+    const inFlight = new Set<string>();
+    const oldFreshBid = 'bld-fresh-a4aa2e9d-ee92-483e-8aef-46d9cf9c33bd';
+    const newRealBid = '77777777-8888-4999-aaaa-bbbbbbbbbbbb';
+
+    registerSelfUrlTransitionIds(inFlight, [
+      oldFreshBid,
+      newRealBid,
+      'doc-999',
+      null,
+      undefined,
+    ]);
+
+    // Case 1: searchParams still lags on bld-fresh-* while router.replace -> newRealBid is pending
+    const stateBeforeReplace = evaluateSearchParamsSelfTransition({
+      queryId: oldFreshBid,
+      exactImId: null,
+      pendingUrlId: newRealBid,
+      lastAppliedId: newRealBid,
+      inFlightIds: inFlight,
+    });
+    expect(stateBeforeReplace).toBe('in_flight');
+
+    // Case 2: router.replace arrives with newRealBid
+    const stateAfterReplace = evaluateSearchParamsSelfTransition({
+      queryId: newRealBid,
+      exactImId: null,
+      pendingUrlId: newRealBid,
+      lastAppliedId: newRealBid,
+      inFlightIds: inFlight,
+    });
+    expect(stateAfterReplace).toBe('arrived');
+
+    // Case 3: external navigation after transition settled
+    inFlight.clear();
+    const stateExternal = evaluateSearchParamsSelfTransition({
+      queryId: 'some-other-id',
+      exactImId: null,
+      pendingUrlId: null,
+      lastAppliedId: newRealBid,
+      inFlightIds: inFlight,
+    });
+    expect(stateExternal).toBe('sync');
   });
 });
