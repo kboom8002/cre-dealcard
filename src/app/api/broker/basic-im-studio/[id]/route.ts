@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireBroker, type AuthGuardResult } from '@/lib/auth-guard';
 import { assertStudioDealOwner } from '@/lib/authz/studio-owner';
 import { studioService } from '@/domain/building/pptx-studio/studio-service';
+import { extractImDisclosurePolicyFromBody } from '@/domain/building/mobile-im/disclosure-policy';
 import {
   extractSafeEditedFieldKeys,
   recordStudioTelemetryEvent,
@@ -192,8 +193,13 @@ export async function PATCH(
     const ctx = (updated.buildingContext || {}) as Record<string, any>;
     const rawPosture =
       ctx.investment_posture ?? ctx.investmentPosture ?? ctx.posture ?? ctx.ssot_summary?.investment_posture;
+    const resolvedDisclosure = extractImDisclosurePolicyFromBody(ctx);
     const isBlind = Boolean(
-      ctx.is_blind || ctx.isBlind || ctx.disclosure_policy?.mode === 'blind'
+      ctx.is_blind ||
+        ctx.isBlind ||
+        ctx.disclosure_policy?.mode === 'blind' ||
+        resolvedDisclosure.hideAddressDetail ||
+        resolvedDisclosure.hideTenantNames
     );
 
     recordStudioTelemetryEvent({

@@ -428,8 +428,9 @@ describe('Pre-UAT Blocker Guards', () => {
       path.join(process.cwd(), 'src/app/(broker)/broker/basic-im-studio/[buildingId]/page.tsx'),
       'utf8',
     );
-    expect(studioSrc).toContain('disclosurePolicy.hideAddressDetail === true');
-    expect(studioSrc).toContain('disclosurePolicy.hideTenantNames === true');
+    expect(studioSrc).toContain('extractImDisclosurePolicyFromBody');
+    expect(studioSrc).toContain('resolvedDisclosure?.hideAddressDetail');
+    expect(studioSrc).toContain('resolvedDisclosure?.hideTenantNames');
 
     const wImSrc = fs.readFileSync(
       path.join(process.cwd(), 'src/app/(broker)/broker/w/im/page.tsx'),
@@ -460,7 +461,7 @@ describe('Pre-UAT Blocker Guards', () => {
     );
     expect(studioSrc).toContain('persistProjectPatch');
     expect(studioSrc).toMatch(/const handleToggleLayoutProfile[\s\S]{0,900}onPersistProjectPatch\(\{ layoutProfile: next \}\)/);
-    expect(studioSrc).toContain("nextUrl.searchParams.set('layoutProfile', next)");
+    expect(studioSrc).toContain("nextUrl.searchParams.set('layoutProfile', lp)");
     expect(studioSrc).toContain('waitForPendingThemePatches');
   });
 

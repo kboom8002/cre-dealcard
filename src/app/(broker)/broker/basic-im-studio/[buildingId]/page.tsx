@@ -20,6 +20,7 @@ import {
   getEditorialEditionSpec,
   type EditorialEditionId,
 } from '@/domain/building/mobile-im/pptx/pptx-theme';
+import { extractImDisclosurePolicyFromBody } from '@/domain/building/mobile-im/disclosure-policy';
 
 function parseEditorialEditionParam(value?: string | null): EditorialEditionId | undefined {
   if (!value) return undefined;
@@ -449,6 +450,7 @@ function BasicImStudioInner({
   const ctxObj = asRecord(project?.buildingContext);
   const ssotSummary = asRecord(ctxObj.ssot_summary);
   const disclosurePolicy = asRecord(ctxObj.disclosure_policy ?? ctxObj.disclosurePolicy);
+  const resolvedDisclosure = project ? extractImDisclosurePolicyFromBody(ctxObj) : null;
   const rawPosture =
     ctxObj.investment_posture ??
     ctxObj.investmentPosture ??
@@ -462,8 +464,8 @@ function BasicImStudioInner({
     ctxObj.is_blind ||
       ctxObj.isBlind ||
       disclosurePolicy.mode === 'blind' ||
-      disclosurePolicy.hideAddressDetail === true ||
-      disclosurePolicy.hideTenantNames === true
+      resolvedDisclosure?.hideAddressDetail ||
+      resolvedDisclosure?.hideTenantNames
   );
   const activeEmbeddedFonts = getEditionEmbeddedFonts(editorialEdition);
   const activeEditionLabel = getEditorialEditionSpec(editorialEdition).label;
@@ -594,19 +596,22 @@ function BasicImStudioInner({
     async (next: 'v2.0' | 'v2.5') => {
       if (!project || next === layoutProfile) return;
       const prev = layoutProfile;
+      const syncLayoutProfileUrl = (lp: 'v2.0' | 'v2.5') => {
+        if (typeof window === 'undefined') return;
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('layoutProfile', lp);
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+        );
+      };
       setLayoutProfile(next);
+      syncLayoutProfileUrl(next);
       try {
         const updatedProject = await onPersistProjectPatch({ layoutProfile: next });
         if (updatedProject) {
-          if (typeof window !== 'undefined') {
-            const nextUrl = new URL(window.location.href);
-            nextUrl.searchParams.set('layoutProfile', next);
-            window.history.replaceState(
-              window.history.state,
-              '',
-              `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
-            );
-          }
+          syncLayoutProfileUrl(next);
           toast.success(
             next === 'v2.5'
               ? '매물 유형 맞춤 구성으로 전환되었습니다.'
@@ -623,10 +628,12 @@ function BasicImStudioInner({
           }
         } else {
           setLayoutProfile(prev);
+          syncLayoutProfileUrl(prev);
           toast.error('프로파일 변경 저장에 실패했습니다.');
         }
       } catch {
         setLayoutProfile(prev);
+        syncLayoutProfileUrl(prev);
         toast.error('프로파일 변경 저장 중 네트워크 오류가 발생했습니다.');
       }
     },
