@@ -203,12 +203,14 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
   latestUnitIssuesRef.current = unitIssues;
   const liveRefreshAbortRef = useRef<AbortController | null>(null);
   const aiClusterAbortRef = useRef<AbortController | null>(null);
+  const userChangedMonthlyTargetRef = useRef(false);
 
   useEffect(() => {
     liveRefreshAbortRef.current?.abort();
     liveRefreshAbortRef.current = null;
     aiClusterAbortRef.current?.abort();
     aiClusterAbortRef.current = null;
+    userChangedMonthlyTargetRef.current = false;
     setPendingAiClusterDiff(null);
     setCandidateIssues([]);
     setMonthlyStatsError(null);
@@ -315,9 +317,21 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
               }
               return effectiveStatus ? { ...c, completenessStatus: effectiveStatus } : c;
             });
-            setMonthlyCharts((prev) =>
-              prev.some((c) => c.sourceMode === "broker_custom") ? prev : enriched,
-            );
+            setMonthlyCharts((prev) => {
+              if (prev.some((c) => c.sourceMode === "broker_custom")) return prev;
+              const hasLockedPublicDbPair =
+                !userChangedMonthlyTargetRef.current &&
+                prev.length >= 2 &&
+                prev.every(
+                  (c) =>
+                    c.sourceMode === "public_db" &&
+                    c.isPlaceholder !== true &&
+                    Array.isArray(c.series) &&
+                    c.series.length > 0,
+                );
+              if (hasLockedPublicDbPair) return prev;
+              return enriched;
+            });
           }
         }
       });
@@ -337,6 +351,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
 
   const handleChangeMonthlyRegion = useCallback(
     (nextRegion: MonthlyRegionKey) => {
+      userChangedMonthlyTargetRef.current = true;
       const nextCharts = buildDefaultMonthlyGraphicPair(nextRegion, monthlyPairId);
       setMonthlyRegion(nextRegion);
       setMonthlyLiveDbAvailable(false);
@@ -352,6 +367,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
 
   const handleChangeMonthlyPair = useCallback(
     (nextPair: MonthlyChartPairId) => {
+      userChangedMonthlyTargetRef.current = true;
       const nextCharts = buildDefaultMonthlyGraphicPair(monthlyRegion, nextPair);
       setMonthlyPairId(nextPair);
       setMonthlyCharts(nextCharts);

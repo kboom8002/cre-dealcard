@@ -188,6 +188,39 @@ export function normalizeNewsletterDealAreaLabel(rawArea?: string | null): strin
 }
 
 /**
+ * IM-Lite 원문 투자포인트에 남아 있는 마크다운 기호(`> 💡`), 비공개 플레이스홀더(`[건물명 비공개]`),
+ * 장문 불릿 덤프(`3대 핵심 투자 포인트`, `권역 시세 벤치마킹`)를 뉴스레터 독자 문장으로 정제한다.
+ */
+export function sanitizePendingDealText(raw: string): string {
+  let s = String(raw ?? "").normalize("NFC");
+  if (!s.trim()) return "";
+
+  const sectionDumpIdx = s.search(/(?:3대\s*핵심\s*투자\s*포인트|권역\s*시세\s*벤치마킹)/);
+  if (sectionDumpIdx >= 0) {
+    s = s.slice(0, sectionDumpIdx);
+  }
+  const firstBulletIdx = s.search(/\s[•●]\s+(?:원금|안정적|가치\s*상승)/);
+  if (firstBulletIdx >= 0) {
+    s = s.slice(0, firstBulletIdx);
+  }
+
+  s = s
+    .replace(/^>+\s*/gm, "")
+    .replace(/[💡🔥✅📌🏢📊⚡📍]+/gu, " ")
+    .replace(/종합\s*가치\s*제안\s*[:：]\s*/g, "")
+    .replace(/([가-힣0-9]+권역)\s*소재\s*\[(?:건물명\s*)?비공개\]/g, "$1 빌딩")
+    .replace(/\[(?:건물명\s*)?비공개\]/g, "")
+    .replace(/\s*[-—]+\s*$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (s && /—\s*$/.test(s)) {
+    s = s.replace(/—\s*$/, "").trim();
+  }
+  return s;
+}
+
+/**
  * 뉴스레터 추천 매물 코멘트 최종 SSOT 정제기 (`DealBridge SSOT`):
  * - 딜카드와 100% 동일한 복합 금액 밴딩('1억 1,500만원대' → '1억원대'), 구/권역 격상 역명 마스킹,
  *   이중 도로폭 마스킹('12m·8m' → '양면 도로'), 미검증 '우량'/'자주식' 제거, 건물주(owner) 어조 정렬을 강제한다.
@@ -213,8 +246,19 @@ export function finalizeNewsletterDealCommentSSOT(
   const dongToken =
     effectiveRegion.match(/([가-힣0-9]{1,8}(?:동(?:\d+가)?|\d+가))$/)?.[1] || '';
 
+  const preCleaned = sanitizePendingDealText(String(rawComment ?? ''))
+    .replace(/^([^·]+·[^·]+·\s*[\d,]+억(?:\s*원|대)?)\s*·\s*(.+)$/u, (_m, head: string, body: string) => {
+      const headTokens = head
+        .split(/[·\s]+/)
+        .map((t) => t.replace(/(?:원대|원|대)$/g, '').trim())
+        .filter((t) => t.length >= 2);
+      const bodyNorm = body.replace(/\s+/g, '');
+      const overlap = headTokens.filter((t) => bodyNorm.includes(t.replace(/\s+/g, ''))).length;
+      return overlap >= Math.min(2, headTokens.length) ? body.trim() : `${head} · ${body.trim()}`;
+    });
+
   let out = rewriteDealCardBlindPlaceholders(
-    cleanBlindPoints([humanizeBuyerCopy(String(rawComment ?? '')).replace(/\s+/g, ' ').trim()])[0] || '',
+    cleanBlindPoints([humanizeBuyerCopy(preCleaned).replace(/\s+/g, ' ').trim()])[0] || '',
   );
 
   if (!opts.hasSelfParking) {

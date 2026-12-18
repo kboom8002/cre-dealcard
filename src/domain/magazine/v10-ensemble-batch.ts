@@ -72,6 +72,7 @@ import {
 } from "./monthly-dashboard";
 import {
   isArticleFreshForCadence,
+  resolveNewsChannel,
   type NewsPoolItem,
   type SpecificNewsChannelId,
 } from "./news-channels";
@@ -211,7 +212,7 @@ export function cleanV10FactOrthography(text: string): string {
       "개정세법 전체 세수가 5년간 11조 7,427억 원 순증하고, 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.",
     )
     .replace(/개정세법\s*전체로(?=\s)/g, "개정세법으로")
-    .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
+    .replace(/(?<![가-힣])예정처(?=(?:는|가|의|\s))/g, "예산정책처")
     .replace(/OECD\s+에서/g, "OECD 통계에서")
     .replace(/(11월(?:\s*26일)?\s*(?:한은\s*)?)?기준금리(?:는|가|를)?\s*(?:연\s*)?3\.25%\s*인상/g, "$1기준금리 0.25%p 인상(연 3.25%)")
     .replace(/11월\s*(?:연\s*)?3\.25%\s*인상/g, "11월 기준금리 0.25%p 인상(연 3.25%)")
@@ -291,7 +292,7 @@ export function cleanV10Orthography(text: string, audienceRole?: V10AudienceRole
       "개정세법 전체 세수가 5년간 11조 7,427억 원 순증하고, 종부세는 약 10.5조 원 증가할 것으로 추계했습니다.",
     )
     .replace(/개정세법\s*전체로(?=\s)/g, "개정세법으로")
-    .replace(/^예정처\s+(?!(?:는|가|의|에)\b)/u, "예정처는 ")
+    .replace(/(?<![가-힣])예정처(?=(?:는|가|의|\s))/g, "예산정책처")
     .replace(/OECD\s+에서/g, "OECD 통계에서")
     .replace(/(11월(?:\s*26일)?\s*(?:한은\s*)?)?기준금리(?:는|가|를)?\s*(?:연\s*)?3\.25%\s*인상/g, "$1기준금리 0.25%p 인상(연 3.25%)")
     .replace(/11월\s*(?:연\s*)?3\.25%\s*인상/g, "11월 기준금리 0.25%p 인상(연 3.25%)")
@@ -548,8 +549,8 @@ export function pickBalancedAtomCandidates(
     }
   }
 
-  // Step A.2.6: 일간·주간 화제성 CRE 대형 딜·상권·자금 뉴스 2건 우선 예약 (공공통계 편중 방지)
-  if (cadence !== "monthly") {
+  // Step A.2.6: 일간·주간·월간 화제성 CRE 대형 딜·상권·자금 뉴스 2건 우선 예약 (공공통계 편중 방지)
+  {
     const HOT_CRE_PRESS_RE =
       /1조|천억|백억|매각|인수|리츠|경매|공매|감정평가|일본은행|연준|IFC|복합개발|사옥|동서울터미널|홈플러스/i;
     const hotPressCands = rankedPool
@@ -1201,16 +1202,26 @@ export async function buildVerifiedIssueAtomsBatch(
   const rightsSafeRaw = filterPoolForExternalLlmInput(
     withAtoms as unknown as Array<Record<string, unknown>>,
   ) as unknown as NewsPoolItem[];
-  // 게이트 평가 전에 URL/바이라인에서 익명 출처('경제·업계 보도')·섹션 접미어를 정규화해 정상 기사 입구 탈락을 방지한다.
-  const rightsSafe = rightsSafeRaw.map((item) => ({
-    ...item,
-    source: normalizePublisherSource({
+  // 게이트 평가 전에 URL/바이라인에서 익명 출처('경제·업계 보도')·섹션 접미어 및 상권/세제 본래 채널을 재정규화한다.
+  const rightsSafe = rightsSafeRaw.map((item) => {
+    const resolvedSource = normalizePublisherSource({
       source: item.source,
       url: item.url,
       title: item.title,
       summary: rawSummaryByItemKey.get(String(item.id || "")) || item.summary,
-    }),
-  }));
+    });
+    return {
+      ...item,
+      source: resolvedSource,
+      channel: resolveNewsChannel({
+        channel: item.channel,
+        topic: item.topic,
+        title: item.title,
+        summary: rawSummaryByItemKey.get(String(item.id || "")) || item.summary,
+        source: resolvedSource,
+      }),
+    };
+  });
   const newsGatePassed = rightsSafe.filter(
     (item) => evaluateCreNewsworthiness(item, { cadence }).passed,
   );
@@ -1299,7 +1310,8 @@ export async function buildVerifiedIssueAtomsBatch(
 
 [v10 Layer A 원자 생성 계약 — R2.2 단일 예산]
 1. 각 입력 기사 id에 대해 title(${R22_COPY_BUDGET.cardTitleTargetMaxNfc}자 이하 체언형·사건형 경제지 제목: 반드시 주체+사건결과/변화 임팩트를 담고 '동향 점검'·'양호'·'주목'·'집계' 같은 밋밋한 꼬리 금지), 불변 factLine(기관·시점·원문 수치 포함 완결 1문장, 반드시 공백 포함 ${R22_COPY_BUDGET.cardFactTargetMinNfc}~${R22_COPY_BUDGET.cardFactTargetMaxNfc}자 목표 / 최대 64자 · 절대 68자 초과 금지), 그리고 독자×관점 6종 actionVariants(${R22_COPY_BUDGET.cardActionTargetMinNfc}~${R22_COPY_BUDGET.cardActionTargetMaxNfc}자) + 짧은 변주 shortActionVariants(${R22_COPY_BUDGET.cardShortActionTargetMinNfc}~${R22_COPY_BUDGET.cardShortActionTargetMaxNfc}자)를 반환합니다(factLine+actionLine 합계 <= ${R22_COPY_BUDGET.cardBriefMaxNfc}자).
-   - 개정세법 기사는 factLine에 '5년간 세수 11조 7,427억 원 순증'과 '종부세 약 10.5조 원 증가'를 함께 쓰고('개정세법 전체로' 대신 '개정세법으로' 사용), title에 '전망/추계'를 포함하세요. CBRE 등 리서치 기사는 원문에 명시된 상권명·집계기간·핵심 수치(%)를 그대로 유지하세요.
+   - 언론 기사(publisher_link_only)의 factLine은 단순 통계 중계가 아니라 경제지 뉴스 리드처럼 '누가·무슨 거래/사건·규모/변화(dossierMemo 우선 활용)'를 구체적으로 서술하세요(단, 원문에 없는 해석·추측 수치 추가 금지).
+   - 개정세법 기사는 factLine에 '5년간 세수 11조 7,427억 원 순증'과 '종부세 약 10.5조 원 증가'를 함께 쓰고('개정세법 전체로' 대신 '개정세법으로', 약칭 '예정처' 금지 → '국회예산정책처' 사용), title에 '전망/추계'를 포함하세요. CBRE 등 리서치 기사는 원문에 명시된 상권명·집계기간·핵심 수치(%)를 그대로 유지하세요.
    - OECD 조세·보유세 기사에서 보유세 비중 '3.5%'를 언급하면 반드시 '38개국 중 12위'를, 통계 기준연도('2024년')와 보도일을 구분해 쓰세요.
    - 판교테크노밸리·분당역세권·영등포역 등 세부 상권명은 원문 명칭 그대로 쓰고, 상권 격차 기사는 비교 대상 두 수치를 모두 factLine에 포함하세요('서울 중대형 상가 평균 9.90%'의 '중대형' 생략 금지).
    - 채권·금리·실거래 기사에서 원문에 '전월 대비 -0.18%p'나 '직전 45일 N건, 최근 계약일 M월 D일' 같은 증감·기간 비교가 있으면 반드시 factLine에 함께 보존하고, factLine에 증감·비교 수치가 없을 때는 title에 '하락'·'상승'·'확대' 같은 변화어를 쓰지 마세요(또한 title에 ', 참고값' 태그 부착 절대 금지).
@@ -1308,7 +1320,7 @@ export async function buildVerifiedIssueAtomsBatch(
 2. actionVariants.buyer.* 는 매수·사옥 검토자 관점('관심 건물·매입가·인수 대출·실사', '재계약'·'보유 건물'·'대환' 금지, 세제 카드는 반드시 '관심 건물 부속토지' 명시), actionVariants.owner.* 는 기존 건물주 관점('보유 건물·재계약·대환·보유세·매각 시점', '관심 건물'·'인수 대출'·'자기자본 비중' 금지)으로 작성하세요.
    - positive 변주는 기회·임대차/매입 협상 여지·우량 임차 선점 관점으로 쓰고 방어적 종결('~편이 안전합니다.')을 피하세요. negative 변주는 리스크·완충 여력 점검 관점으로 쓰세요.
    - actionVariants에는 기사의 특정 지명('명동 관심 건물', '수서 보유 건물')을 넣지 말고 반드시 권역 중립 표현('관심 건물', '보유 건물', '해당 권역 건물')을 쓰세요.
-   - 각 actionLine·shortActionLine은 추상적 '살펴보시길 권합니다' 반복 대신 독자가 이번 주 바로 실행할 구체 비교·행동 1가지(예: '두 곳 이상 은행의 고정·변동 금리를 비교하실 때입니다.')로 끝나는 완결 경어체 1문장('~하실 때입니다.', '~비교해 보시길 권합니다.', '~챙겨 두셔야 합니다.', '~편이 안전합니다.', '~보시면 좋겠습니다.')으로 작성하세요. 절대 설명체('참고합니다.', '확인합니다.'), '~하십시오.'·'~할 필요가 있습니다', '점검' 남발을 쓰지 마세요.
+   - 각 actionLine·shortActionLine은 기계적인 반복 어미('살펴보시길 권합니다.', '보실 때입니다.', '보시면 좋겠습니다.', '추리셔야 합니다.', '점검해 보시길 권합니다.')를 피하고, 기사의 사건·수치가 실제 건물 가격·임대료·조달 조건에 주는 구체적 의미 1가지를 자연스러운 경어체 1문장('~기준이 됩니다.', '~열렸습니다.', '~달라집니다.', '~우선 따져야 합니다.', '~비교해야 합니다.', '~맞춰야 합니다.')으로 작성하세요. 설명체('참고합니다.', '확인합니다.'), '~하십시오.'·'~할 필요가 있습니다', '점검' 남발을 쓰지 마세요.
 3. 절대 원문에 없는 수치·법인 수식('코리아')·법령일('6월 1일 전')·공제액('80억 원')을 추가하지 말고, '담보 비중'·'대출 한도(LTV)' 대신 '대출 가능 금액과 담보인정비율(LTV)'을 사용하세요.
 
 ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
@@ -1432,14 +1444,14 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
             factLine = `한국은행 ECOS 기준 ${mKtb[1]} 국고채 3년물은 연 ${mKtb[2]}로 전주 말(${mKtb[3]} ${mKtb[4]})보다 ${dirVerb}.`;
             deterministicActionOverrides = {
               buyer: {
-                positive: "고정·변동 인수 대출 금리를 비교하실 때입니다.",
-                neutral: "은행별 고정·변동 인수 금리를 보시길 권합니다.",
-                negative: "금리 변동에 맞춰 이자 한도를 살피셔야 합니다.",
+                positive: "고정·변동 인수 대출 견적을 함께 견줘볼 조건입니다.",
+                neutral: "은행별 고정·변동 인수 대출 금리 차이를 견줘봐야 합니다.",
+                negative: "금리 변동 폭을 반영해 인수 대출 이자 한도를 맞춰야 합니다.",
               },
               owner: {
-                positive: "고정·변동 대환 우대 금리를 비교하실 때입니다.",
-                neutral: "만기 대출의 고정·변동 대환을 보시길 권합니다.",
-                negative: "만기 대출 대환과 고정 비중을 살피셔야 합니다.",
+                positive: "고정·변동 대환 우대 금리를 은행별로 갈아탈 여지입니다.",
+                neutral: "만기 대출의 고정·변동 대환 금리 차이를 견줘봐야 합니다.",
+                negative: "만기 도래 대출의 대환 비중과 이자 한도를 맞춰야 합니다.",
               },
             };
           }
@@ -1448,14 +1460,14 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           factLine = "한국은행은 11월 26일 기준금리를 연 3.00%에서 연 3.25%로 0.25%p 인상했습니다.";
           deterministicActionOverrides = {
             buyer: {
-              positive: "은행별 우대 조건을 비교해 인수 대출 금리를 맞추실 때입니다.",
-              neutral: "잔금 전 은행별 인수 대출 금리와 한도를 비교해 보시길 권합니다.",
-              negative: "금리 인상분을 반영해 인수 대출 이자 완충력을 확인하셔야 합니다.",
+              positive: "은행별 우대 금리를 비교해 인수 대출 조건을 맞출 시점입니다.",
+              neutral: "잔금 전 은행별 인수 대출 금리와 한도 변화를 견줘봐야 합니다.",
+              negative: "금리 인상 폭을 반영해 인수 대출 이자 여력을 따져야 합니다.",
             },
             owner: {
-              positive: "만기 일정에 맞춰 은행별 대환 우대 금리를 비교해 보실 때입니다.",
-              neutral: "만기 도래 대출의 고정·변동 대환 조건을 비교해 보시길 권합니다.",
-              negative: "기준금리 인상에 따른 기존 대출 대환 조건을 확인하셔야 합니다.",
+              positive: "만기 일정에 맞춰 은행별 대환 우대 조건을 견줘볼 기회입니다.",
+              neutral: "만기 도래 대출의 고정·변동 대환 조건 차이를 견줘봐야 합니다.",
+              negative: "기준금리 인상 뒤 대환 이자 증가 폭을 먼저 계산해야 합니다.",
             },
           };
         } else if (srcIdStr === "pub-bok-bond-spread-2026-11") {
@@ -1601,14 +1613,14 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           factLine = "올해 1~3분기 오피스 평균 거래가는 강남업무권역 3.3㎡당 4,152만 원(서울 3,227만 원)입니다.";
           deterministicActionOverrides = {
             buyer: {
-              positive: "관심 건물 단가와 권역 거래 시세를 비교해 보실 때입니다.",
-              neutral: "관심 건물의 연면적 단가와 권역 시세를 비교해 보시길 권합니다.",
-              negative: "고점 단가 부담에 대비해 실질 수익률을 따지셔야 합니다.",
+              positive: "관심 건물 단가와 권역 거래 시세 차이를 견줄 기준입니다.",
+              neutral: "관심 건물의 연면적 단가가 권역 시세에 맞는지 따져야 합니다.",
+              negative: "고점 단가 부담만큼 실질 임대 수익률을 엄격히 따져야 합니다.",
             },
             owner: {
-              positive: "권역 시세 흐름에 맞춰 자산 가치와 임대료를 보실 때입니다.",
-              neutral: "최근 권역 단가와 보유 빌딩 가치를 비교해 보시길 권합니다.",
-              negative: "매물 증가에 대비해 매각·보유 전략을 살피셔야 합니다.",
+              positive: "권역 최고 시세를 근거로 보유 빌딩 임대가를 가늠할 기준입니다.",
+              neutral: "최근 권역 거래 단가와 보유 빌딩 시세 간격을 견줘봐야 합니다.",
+              negative: "거래 단가 양극화에 맞춰 매각·보유 전략을 다시 짜야 합니다.",
             },
           };
         } else if (
@@ -1667,9 +1679,11 @@ ${V9_CRE_TAX_LEASE_FACTSHEET_SSOT}
           ? 75
           : /11조|중대형\s*(?:상가\s*)?평균|ECOS\s*기준/.test(factLine)
             ? 67
-            : deterministicTitleOverride
-              ? 60
-              : 56;
+            : licenseKind !== "public_stat_open" && !deterministicTitleOverride
+              ? 64
+              : deterministicTitleOverride
+                ? 60
+                : 56;
         if (countNfcCodepoints(factLine) > factBudget) {
           factLine = fixInv07AssetTypeInText(compressBriefingBulletToBudget(factLine, factBudget));
         }
@@ -1968,6 +1982,7 @@ export function selectRegionAtoms(
   cadence: V10EnsembleCadence,
   audienceRole?: V10AudienceRole,
   referenceNowMs?: number,
+  excludeEventClusterIds?: ReadonlySet<string>,
 ): V10IssueAtomRecord[] {
   const allowedTags =
     regionKey !== "seoul_all" && regionKey !== "west_gyeonggi"
@@ -1998,7 +2013,9 @@ export function selectRegionAtoms(
     if (regs.some((r) => allowedTags.includes(r))) {
       if (regs.length >= 2 && a.licenseKind !== "public_stat_open") {
         const ownPat = REGION_FOREIGN_ANCHOR_PATTERNS.find((p) => p.key === regionKey);
-        if (ownPat && !ownPat.re.test(text)) return false;
+        const hasGbdCompoundAnchor =
+          regionKey === "gbd" && /강남(?=[·\s,]|상권|빌딩|오피스|의료)/.test(text);
+        if (ownPat && !ownPat.re.test(text) && !hasGbdCompoundAnchor) return false;
       }
       return true;
     }
@@ -2052,9 +2069,11 @@ export function selectRegionAtoms(
     }
     const maxFactAllowed = (a.eventClusterId ?? "").includes("molit-recent-")
       ? 75
-      : /11조|중대형\s*(?:상가\s*)?평균|ECOS\s*기준/.test(a.factLine)
-        ? 67
-        : 62;
+      : a.licenseKind !== "public_stat_open"
+        ? 68
+        : /11조|중대형\s*(?:상가\s*)?평균|ECOS\s*기준/.test(a.factLine)
+          ? 67
+          : 62;
     if (countNfcCodepoints(a.factLine) > maxFactAllowed) return false;
     if (
       a.licenseKind !== "public_stat_open" &&
@@ -2084,6 +2103,19 @@ export function selectRegionAtoms(
     const pubMs = Date.parse(a.sourcePublishedAt ?? "");
     const ageDays = Number.isFinite(pubMs) ? (refMs - pubMs) / 86_400_000 : 99;
     let score = regionMatch ? 340 : 40;
+    if (excludeEventClusterIds?.has(String(a.eventClusterId ?? ""))) {
+      score -= 260;
+    }
+    const isAnonSource = a.sources.some((s) => /경제·업계\s*보도/.test(String(s.source ?? "")));
+    if (!isPublicStat && !isAnonSource) {
+      if (cadence === "daily" || cadence === "special") {
+        score += regionMatch ? (ageDays <= 5 ? 240 : 120) : ageDays <= 5 ? 180 : 60;
+      } else if (cadence === "weekly") {
+        score += ageDays <= 10 ? 170 : 80;
+      } else if (cadence === "monthly") {
+        score += ageDays <= 30 ? 140 : 60;
+      }
+    }
     if (!isPublicStat && regionMatch && cadence !== "monthly" && ageDays <= (cadence === "daily" ? 7 : 14)) {
       score += 150;
     } else if (isPublicStat) {
@@ -2092,7 +2124,7 @@ export function selectRegionAtoms(
     if ((cadence === "daily" || cadence === "special") && isFreshDaily) {
       score += regionMatch ? 320 : 220;
     } else if ((cadence === "daily" || cadence === "special") && isQuarterlyRone) {
-      score -= 80;
+      score -= 140;
     } else if (cadence === "weekly") {
       if (!isQuarterlyRone && ageDays <= 7) score += 160;
       else if (isQuarterlyRone) score -= 110;
@@ -2100,7 +2132,7 @@ export function selectRegionAtoms(
         score += 90;
       }
     } else if (cadence === "monthly") {
-      if (/개정세법|기준금리|국고채|수정가결/.test(`${a.title} ${a.factLine}`)) score += 70;
+      if (/개정세법|기준금리|국고채|수정가결|매입|거래액|가격지수/.test(`${a.title} ${a.factLine}`)) score += 70;
     }
     if (
       isPublicStat &&
@@ -2112,15 +2144,15 @@ export function selectRegionAtoms(
     }
     const isMolitProvisional = (a.eventClusterId ?? "").includes("molit-recent-");
     const isDailyBokKtb = (a.eventClusterId ?? "").includes("pub-bok-daily-ktb3y-");
-    // 일간·주간호에서는 당일/금주 한국은행 ECOS 일별 국고채 3년물 마감 시계열(817Y002)을 우선 선별해 오태깅 채권 단신을 압도한다.
+    // 일간·주간호에서는 한국은행 ECOS 일별 국고채 3년물에 적정 가점만 부여해 지역/화제 CRE 언론 기사가 우선되도록 한다.
     if (isPublicStat && cadence !== "monthly" && isDailyBokKtb) {
-      score += 400;
+      score += 150;
     } else if (
       isPublicStat &&
       /기준금리[^\n]{0,36}3\.25%/.test(`${a.title} ${a.factLine}`) &&
       /0\.25%p|인상/.test(`${a.title} ${a.factLine}`)
     ) {
-      score += cadence === "monthly" ? 400 : 140;
+      score += cadence === "monthly" ? 320 : 120;
     }
     // 45일 잠정 실거래 집계가 신고기한(30일) 미도래로 인해 직전 대비 감소처럼 보이거나 소표본(<10건)·일간호일 때는 신선 지역 언론 기사보다 후순위로 둔다.
     if (isMolitProvisional) {
@@ -2155,7 +2187,7 @@ export function selectRegionAtoms(
     ) {
       score -= 120;
     }
-    if (!isMolitProvisional) {
+    if (!isPublicStat && !isMolitProvisional) {
       if (cadence === "daily" && ageDays <= 3) score += 80;
       else if (cadence === "weekly" && ageDays <= 7) score += 60;
     }
@@ -2166,10 +2198,15 @@ export function selectRegionAtoms(
   const chosen: V10IssueAtomRecord[] = [];
   const chosenIds = new Set<string>();
   const usedChannels = new Set<SpecificNewsChannelId>();
-  const hasNonPublicStatOption =
-    cadence !== "monthly" && scored.some((s) => s.atom.licenseKind !== "public_stat_open");
-  const maxPublicStatCards = hasNonPublicStatOption ? Math.max(1, count - 1) : count;
-  const maxQuarterlyRoneDaily = cadence === "daily" || cadence === "special" ? 1 : count;
+  const hasNonPublicStatOption = scored.some(
+    (s) => s.atom.licenseKind !== "public_stat_open",
+  );
+  const maxPublicStatCards = hasNonPublicStatOption
+    ? cadence === "monthly" || cadence === "weekly"
+      ? Math.max(1, count - 2)
+      : Math.max(1, count - 2)
+    : count;
+  const maxQuarterlyRoneDaily = cadence === "daily" || cadence === "special" ? 0 : 1;
   let publicStatChosen = 0;
   let quarterlyRoneChosen = 0;
 
@@ -2400,20 +2437,39 @@ export async function buildMasterEnsemblesBatch(
       ? Date.parse(`${periodKey}T12:00:00+09:00`)
       : Date.now();
   const dailyCoverAnchorsByRegion = new Map<string, string>();
-  if (cadence === "weekly") {
+  const excludeClusterIdsByRegion = new Map<string, Set<string>>();
+  if (cadence === "weekly" || cadence === "monthly") {
     try {
-      const dailyPeriodKey = resolvePeriodKeyForCadence("daily");
-      const { data: dailyHeads } = await supabase
-        .from("newsletter_master_ensembles")
-        .select("region_key, headline")
-        .eq("cadence", "daily")
-        .eq("period_key", dailyPeriodKey)
-        .eq("quality_status", "verified");
-      for (const row of (dailyHeads ?? []) as Array<Record<string, unknown>>) {
-        const rk = String(row.region_key ?? "");
-        const hd = String(row.headline ?? "").trim();
-        if (rk && hd && !dailyCoverAnchorsByRegion.has(rk)) {
-          dailyCoverAnchorsByRegion.set(rk, hd);
+      const priorPeriods: Array<{ cadence: "daily" | "weekly"; periodKey: string }> = [
+        { cadence: "daily", periodKey: resolvePeriodKeyForCadence("daily") },
+        ...(cadence === "monthly"
+          ? [{ cadence: "weekly" as const, periodKey: resolvePeriodKeyForCadence("weekly") }]
+          : []),
+      ];
+      for (const prior of priorPeriods) {
+        const { data: priorRows } = await supabase
+          .from("newsletter_master_ensembles")
+          .select("region_key, headline, unit_issues_snapshot")
+          .eq("cadence", prior.cadence)
+          .eq("period_key", prior.periodKey)
+          .eq("quality_status", "verified");
+        for (const row of (priorRows ?? []) as Array<Record<string, unknown>>) {
+          const rk = String(row.region_key ?? "");
+          const hd = String(row.headline ?? "").trim();
+          if (prior.cadence === "daily" && rk && hd && !dailyCoverAnchorsByRegion.has(rk)) {
+            dailyCoverAnchorsByRegion.set(rk, hd);
+          }
+          if (rk && Array.isArray(row.unit_issues_snapshot)) {
+            let bucket = excludeClusterIdsByRegion.get(rk);
+            if (!bucket) {
+              bucket = new Set<string>();
+              excludeClusterIdsByRegion.set(rk, bucket);
+            }
+            for (const u of row.unit_issues_snapshot as Array<Record<string, unknown>>) {
+              const ecid = String(u?.eventClusterId ?? "").trim();
+              if (ecid) bucket.add(ecid);
+            }
+          }
         }
       }
     } catch {
@@ -2430,6 +2486,7 @@ export async function buildMasterEnsemblesBatch(
     const regionSave: Array<Omit<V10MasterEnsembleRecord, "id">> = [];
     const regionWarnings: string[] = [];
     let regionTokens = 0;
+    const regionExcludeClusters = excludeClusterIdsByRegion.get(regionKey);
 
     const regionAtomsBuyer = selectRegionAtoms(
       atoms,
@@ -2438,6 +2495,7 @@ export async function buildMasterEnsemblesBatch(
       cadence,
       "buyer",
       dailyRefMs,
+      regionExcludeClusters,
     );
     const regionAtomsOwner = selectRegionAtoms(
       atoms,
@@ -2446,6 +2504,7 @@ export async function buildMasterEnsemblesBatch(
       cadence,
       "owner",
       dailyRefMs,
+      regionExcludeClusters,
     );
     const unionMap = new Map<string, V10IssueAtomRecord>();
     for (const a of [...regionAtomsBuyer, ...regionAtomsOwner]) {
@@ -2565,9 +2624,11 @@ export async function buildMasterEnsemblesBatch(
           : regionKey === "bundang"
             ? "분당구(판교 포함)"
             : monthlyRegionLead;
+    const closedMonthNum =
+      monthlyChartsBuyer[0]?.highlightMetric?.label?.match(/(\d{1,2})월\s*마감/)?.[1] ?? "10";
     const monthlyBriefingContract =
       cadence === "monthly"
-        ? `\n7. [월간호 브리핑·표지 엄격 계약] briefingBullets[0]은 반드시 '${monthlyTxScopeLead} 5억 원 이상 통건물 10월 거래는 N건(전월 M건)입니다.'처럼 차트 집계 범위('5억 원 이상')와 10월 마감 거래건수·전월 비교를 정확히 밝히며, 절대 '여의도 통건물 거래는 영등포 포함'처럼 상위·하위 범위를 뒤집지 마세요. [1]은 '10월 기업대출금리는 잠정 연 4.55%(동월 기준금리 연 3.00%)입니다.'처럼 반드시 차트 2와 같은 10월 동월 기준으로 '기업대출금리'와 '연' 단위를 붙여 제시하고(절대 10월 대출금리와 11월 기준금리를 한 줄에 병치하지 마세요), [2]는 자산유형(오피스 vs 중대형 상가)과 공식 비교 기준 수치(예: '3분기 오피스 공실률은 테헤란로 3.90%, 논현·도산대로 9.28%입니다.')를 명시한 권역 공실 격차 또는 핵심 세제 팩트를 쓰되, 표지에 이미 쓴 % 수치를 그대로 반복하지 마세요('이번 주'·'이달 안에' 절대 금지).\n   - 표지에 쓰는 모든 % 수치는 반드시 buyerIssues/ownerIssues 카드 factLine에 직접 등장하는 수치만 쓰세요. 절대 표지를 '%'로 끝내거나 ', 상가 부담' 같은 매달린 꼬리를 붙이지 마세요.\n   - 표지에 평당가 금액을 쓸 때는 반드시 '평당가 중앙값'을 명시하고 '↑'/'↓' 화살표와 '기록' 어미를 절대 쓰지 마세요.`
+        ? `\n7. [월간호 브리핑·표지 엄격 계약] briefingBullets[0]은 반드시 '${monthlyTxScopeLead} 5억 원 이상 통건물 ${closedMonthNum}월 거래는 N건(전월 M건)입니다.'처럼 차트 마감월(${closedMonthNum}월)과 집계 범위('5억 원 이상')·전월 비교를 정확히 밝히며, 절대 '여의도 통건물 거래는 영등포 포함'처럼 상위·하위 범위를 뒤집지 마세요. [1]은 '10월 기업대출금리는 잠정 연 4.55%(동월 기준금리 연 3.00%)입니다.'처럼 반드시 차트 2와 같은 10월 동월 기준으로 '기업대출금리'와 '연' 단위를 붙여 제시하고(절대 10월 대출금리와 11월 기준금리를 한 줄에 병치하지 마세요), [2]는 이달 핵심 언론 이슈·세제·권역 공실 격차를 쓰되, 표지에 이미 쓴 % 수치를 그대로 반복하지 마세요('이번 주'·'이달 안에'·'예정처' 절대 금지).\n   - 표지에 쓰는 모든 %·건수 수치는 반드시 차트 마감월(${closedMonthNum}월) 또는 buyerIssues/ownerIssues 카드 factLine과 정확히 일치해야 하며, 절대 표지를 '%'로 끝내거나 ', 상가 부담' 같은 매달린 꼬리를 붙이지 마세요.\n   - 표지에 평당가 금액을 쓸 때는 반드시 '평당가 중앙값'을 명시하고 '↑'/'↓' 화살표와 '기록' 어미를 절대 쓰지 마세요.`
         : "";
 
     const hasFreshBuyerDailyLead =
@@ -2587,11 +2648,12 @@ export async function buildMasterEnsemblesBatch(
 
 [v10.2 Layer B 마스터 앙상블 6조합 생성 계약 — R2.2 단일 예산]
 1. 입력된 확정 이슈 원자(buyer_* 조합은 반드시 buyerIssues와 차트만, owner_* 조합은 반드시 ownerIssues와 차트만 근거 — 예: ownerIssues 전용 상속·증여세를 buyer_* 표지·브리핑에 절대 혼입 금지)로 6개 조합의 표지 headline과 브리핑 3줄(briefingBullets)을 작성합니다.
-2. 표지(headline)는 반드시 공백 포함 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형으로 작성하며, ① 대비/격차('강남 오피스 평당 4,152만 원, 서울 1위'), ② 사건/변화('논현동 20층 업무복합 수정가결', '국고채 3년물 연 3.51% 하락'), ③ 실무 시그널('강남 통건물 10월 23건, 거래 반등') 3대 공식 중 하나로 선명한 훅을 만드세요.${regionKey !== "seoul_all" ? ` 대상 권역(${monthlyRegionLead}) 이슈나 차트가 존재하면 표지와 브리핑[0]은 대상 권역 사실로 시작하고 타 권역 지명·지표를 절대 혼입하지 마세요.` : ""}
+2. 표지(headline)는 반드시 공백 포함 ${R22_COPY_BUDGET.coverMinNfc}~${coverMaxForCadence}자 체언형으로 작성하며, ① 대비/격차('강남 오피스 평당 4,152만 원, 서울 1위'), ② 사건/변화('논현동 20층 업무복합 수정가결', '이마트 1조 원대 부동산 매입'), ③ 실무 시그널('강남 통건물 ${closedMonthNum}월 거래 반등') 3대 공식 중 하나로 선명한 훅을 만드세요.${regionKey !== "seoul_all" ? ` 대상 권역(${monthlyRegionLead}) 이슈나 차트가 존재하면 표지와 브리핑[0]은 대상 권역 사실로 시작하고 타 권역 지명·지표를 절대 혼입하지 마세요.` : ""}
+   - [표지-브리핑 맥락 일치 계약] briefingBullets[0]은 반드시 표지(headline)와 같은 핵심 사건·시장 축으로 이어서 보완 기준 수치(예: 표지가 강남 4,152만 원이면 브리핑[0]은 같은 오피스 거래의 서울 평균 3,227만 원 또는 비교 맥락)를 제시하세요. 표지와 전혀 다른 사건으로 첫 줄을 시작하지 마세요.
    - [표지 금지 패턴] '강남·서초 압구정' 같은 광역+세부 지명 중복 금지('압구정 중대형 상가 공실 4.87%'로 표기), 수치 없는 '청담 대비 ...'·'오피스 격차, ...'·', 영등포역 상가'·', 분당은 선별'·', 유지 부담' 금지, 맥없는 꼬리('~양호', '~주목', '~집계', '~선별 기회', '~점검 필요') 금지, '4.87% 공실' 대신 자연스러운 한국어 어순 '공실 4.87%' 사용, 중대형 상가 공실률 표기 시 '중대형' 생략 금지, 판교테크노밸리 오피스 4.10%를 '판교 오피스'로 축약 금지('판교테크노밸리 오피스 공실 4.10%' 사용), 표지에 '잠정 N건'·'→' 화살표 배치 금지, negative 조합 표지에 저공실(<5%) 단독 배치나 금리 하락 전망 배치 금지.${cadenceLeadContract}
 3. briefingBullets는 정확히 3줄 완결 경어체(~습니다/~입니다)로 작성하며, 반드시 각 줄 공백 포함 ${R22_COPY_BUDGET.briefingTargetMinNfc}~${R22_COPY_BUDGET.briefingTargetMaxNfc}자(절대 상한 ${R22_COPY_BUDGET.briefingMaxNfc}자 초과 금지)로 압축하세요. 모든 브리핑 줄에는 반드시 연도·월·분기 외의 실제 통계·금액·건수·층수 수치가 최소 1개 이상 들어가야 합니다('신규 차입 비용을 보여줍니다'·'공실은 컸습니다'처럼 수치 없는 문장 절대 금지). 상속·증여세 2.4%를 쓸 때는 반드시 '2024년 한국 상속·증여세 비중은 2.4%로 OECD 38개국 중 1위입니다.'처럼 'OECD 38개국 중 1위'를 함께 밝히고, 45일 통건물 잠정 건수를 쓸 때는 반드시 '최근 45일'을 명시하세요.
 4. owner_* 조합에는 매수 권유('매입가'·'관심 건물'·'인수 대출'·'계약 전에')를 쓰지 말고 보유 자산 운영·임대차·대환·매각 시점 관점으로 작성하세요.
-5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '인수 금리'('인수 대출 금리' 사용), '예정처 개정세법'('예정처는 개정세법으로' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
+5. '대출 한도(LTV)', '담보 비중', '차환'('대환' 사용), '인수 금리'('인수 대출 금리' 사용), '예정처'('예산정책처' 또는 '국회예산정책처' 사용), '코리아' 임의 법인 수식, '가정 수익률'('당사 예시 수익률' 사용), '~할 필요가 있습니다/~볼 수 있습니다' 공허 어미를 쓰지 마세요.
 6. [수치 3회 반복 금지 & 무수치 빈 브리핑 금지] 같은 정밀 수치(%, 만 원·억 원 단위 금액)가 표지 + 브리핑 + 이슈 카드 세 곳에 모두 등장하면 S1/S2 결함으로 탈락합니다. 표지에 이미 들어간 % 수치나 핵심 금액(예: 4,152만 원)은 브리핑에서 다시 쓰지 말고, 반드시 표지에 쓰지 않은 비교 기준 수치(예: 서울 평균 3,227만 원·9.90%·5.38%, 다른 자산군/비교 상권 공실률 %, 통건물 잠정 거래건수, 기준금리 연 3.25%·기업대출금리 연 4.55%, 세수 10.5조 원·2.4%)를 담은 사실 문장으로 브리핑 3줄을 채우세요(절대 수치·비교대상 없이 '~공실률은 낮았습니다'·'저공실입니다'·'두 자릿수입니다'·'오피스 공실률은 상가보다 낮습니다'·'종부세 대상에서 제외됩니다' 같은 빈 문장을 쓰지 마세요).${monthlyBriefingContract}
 
 [필수 JSON 출력 스키마 — 반드시 아래 6개 키를 모두 포함]

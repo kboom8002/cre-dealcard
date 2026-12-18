@@ -1763,7 +1763,7 @@ export interface Tf8BriefingPolishPromptInput {
 }
 
 /**
- * 1~3줄 거친 중개인 메모 → 일반 매수자·건물주 눈높이의 3줄 명사형 개조식(줄당 44자 이내) 순수 시장 브리핑 윤문 프롬프트
+ * 1~3줄 거친 중개인 메모 → 일반 매수자·건물주 눈높이의 3줄 완결 경어체(줄당 44자 이내) 순수 시장 브리핑 윤문 프롬프트
  */
 export function buildTf8BriefingPolishPrompt(
   input: Tf8BriefingPolishPromptInput,
@@ -1791,27 +1791,27 @@ export function buildTf8BriefingPolishPrompt(
   const spec: TaskFlow8PromptSpec = {
     slotKey: "magazine_briefing_polish_tf8",
     version: "3.0",
-    task: `중개사가 적은 짧은 메모를 바탕으로, 건물 매수자·건물주가 3초 만에 훑어보기 편한 ${cad.label} 3줄 명사형 개조식 시장 브리핑(각 줄 '• ' 시작 · 줄당 44자 이내 · 항목별 줄바꿈)으로 간결하게 다듬습니다.`,
+    task: `중개사가 적은 짧은 메모를 바탕으로, 건물 매수자·건물주가 3초 만에 훑어보기 편한 ${cad.label} 3줄 완결 경어체 시장 브리핑(각 줄 '• ' 시작 · 줄당 44자 이내 · 마침표 포함)으로 간결하게 다듬습니다.`,
     audience:
-      "모바일로 소식지를 받아보는 빌딩 매수자·건물주. 한눈에 들어오는 쉬운 우리말과 명사형 종결('~지속', '~선호', '~점검 권장' 등)의 깔끔한 3줄 뷸렛 개조식을 선호합니다.",
+      "모바일로 소식지를 받아보는 빌딩 매수자·건물주. 전보체 단편('~지속', '~권장')보다 주어·조사와 출처·수치를 갖춘 깔끔한 완결 경어체 3줄('~입니다.', '~했습니다.')을 선호합니다.",
     warnings: [
       ...COMMON_COPY_WARNINGS,
       "[70s-Buyer-Plain-Korean] '스프레드', '레버리지', '자기자본수익률', '밸류애드', '리파이낸싱' 등 어려운 금융·영문 전문용어를 쉬운 일상 우리말로 풀어쓰십시오.",
-      "[Strict-3-Bullet-44-Char-Noun-Ending] 반드시 줄바꿈(\\n) 기준 정확히 3줄 개조식 뷸렛 목록으로만 출력하십시오. 각 줄은 '• '로 시작하고(앞에 '현장 분위기 :' 같은 라벨 금지), 서술형('~합니다/~입니다/~다') 대신 명사형('~지속', '~선호', '~완화', '~점검 권장' 등, 마침표 없음)으로 끝내며, 줄당 본문 길이는 44자 이내로 작성하십시오. 단, 줄 끝만 명사형으로 맺고 문장 중간의 조사('~을/를 위한', '~이/가 검증된')와 수치 앞 단위('평당', '감정가 대비', '연')는 생략하지 마십시오. '■ 소제목', 하이픈(-), 마크다운 강조(**), '감정평가 세금' 같은 어색한 축약어를 절대 넣지 마십시오.",
+      "[Strict-3-Bullet-44-Char-Polite] 반드시 줄바꿈(\\n) 기준 정확히 3줄 뷸렛 목록으로만 출력하십시오. 각 줄은 '• '로 시작하고(앞에 '현장 분위기 :' 같은 라벨 금지), 주어·조사를 갖춘 완결 경어체('~입니다.', '~했습니다.', '~올랐습니다.' 등 마침표 포함)로 끝내며, 줄당 본문 길이는 44자 이내로 작성하십시오. 입력에 있는 실제 수치·기관·지역만 유지하고 '매수 문의 회복 지속', '선별 권장' 같은 출처 없는 추상·전보체 채우기 문구를 쓰지 마십시오. '■ 소제목', 하이픈(-), 마크다운 강조(**), '감정평가 세금' 같은 어색한 축약어를 절대 넣지 마십시오.",
       `[Tone-Temperature-Framing] 현재 설정된 거래 온도는 [${stance.label}] 입니다. ${stance.briefingRule}`,
       `[Cadence-Consistency] ${cad.label} 뉴스레터이므로 '${cad.period}' 흐름에 자연스럽게 맞추십시오.`,
     ],
     outputContract:
-      "소제목·따옴표·마크다운·앞 라벨 없이 '• 첫째 줄 명사형 요약\\n• 둘째 줄 명사형 요약\\n• 셋째 줄 명사형 요약' 형식의 3줄 개조식(줄당 44자 이내)만 출력.",
-    situation: `${cad.label} 뉴스레터 상단 '시장 브리핑' 영역에 들어가는 중개인 3줄 개조식 브리핑입니다.`,
+      "소제목·따옴표·마크다운·앞 라벨 없이 '• 첫째 줄 완결 문장.\\n• 둘째 줄 완결 문장.\\n• 셋째 줄 완결 문장.' 형식의 3줄 브리핑(줄당 44자 이내)만 출력.",
+    situation: `${cad.label} 뉴스레터 상단 '시장 브리핑' 영역에 들어가는 중개인 3줄 완결 브리핑입니다.`,
     knowledge: factBookContext || "상업용 빌딩 시장의 전반적인 매수·임대 흐름",
     logicChain: [
       "중개사 초안의 핵심 뜻(입지, 금리 분위기, 매수·세입자 흐름, 체크포인트)과 입력된 숫자만 그대로 추출합니다.",
-      "줄바꿈(\\n)으로 나눈 정확히 3줄 '• 명사형 개조식'(줄당 본문 44자 이내, 마침표·앞 라벨 없음)으로 정리합니다.",
-      "줄 수(3줄), 줄당 글자 수(<=44자), 명사형 종결, 미출처 숫자 0건, 소제목/마크다운 0건을 검증한 뒤 본문만 출력합니다.",
+      "줄바꿈(\\n)으로 나눈 정확히 3줄 '• 완결 경어체 문장.'(줄당 본문 44자 이내, 마침표 포함·앞 라벨 없음)으로 정리합니다.",
+      "줄 수(3줄), 줄당 글자 수(<=44자), 주어·조사 완결성, 미출처 숫자 0건, 소제목/마크다운 0건을 검증한 뒤 본문만 출력합니다.",
     ],
     fallbackRepair:
-      "M11 핀포인트 윤문 교정: 미출처 숫자 제거 후 formatMarketBriefingThreeBullets(text, 44)로 3줄·줄당 44자 이내 명사형 개조식을 보장합니다.",
+      "M11 핀포인트 윤문 교정: 미출처 숫자 제거 후 formatMarketBriefingThreeBullets(text, 44)로 3줄·줄당 44자 이내 완결 브리핑을 보장합니다.",
   };
 
   const { systemPrompt, userPrompt } = renderTf8Prompt(spec);
@@ -1819,7 +1819,7 @@ export function buildTf8BriefingPolishPrompt(
 }
 
 /**
- * M11 핀포인트 3줄·44자 명사형 개조식 시장 브리핑 윤문 교정기
+ * M11 핀포인트 3줄·44자 완결 경어체 시장 브리핑 윤문 교정기
  */
 export function repairBriefingPolishOutputBlock(
   rawText: string,
@@ -1856,7 +1856,7 @@ export function repairBriefingPolishOutputBlock(
   const envelope = createSuccessEnvelope<MarketBriefingPolishOutput>(output, {
     warnings,
     protected_fields_detected: detected,
-    boundary_note: "AI가 3줄·줄당 44자 이내 명사형 개조식으로 다듬은 시장 브리핑입니다.",
+    boundary_note: "AI가 3줄·줄당 44자 이내 완결 경어체로 다듬은 시장 브리핑입니다.",
     confidence: "memo_based_inference",
     source_refs: [{ type: "memo", label: "broker-market-briefing" }],
   });

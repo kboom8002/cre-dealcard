@@ -13,9 +13,11 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import type { HeroCardData } from "@/domain/building/mobile-im/types";
 import type { BrokerDealBridgeInput } from "./v10-realtime-assembler";
+import { sanitizePendingDealText } from "./deal-bridge-composer";
 import { resolveDealCoverPhoto } from "./deal-adapter";
 
 export * from "./deal-adapter";
+export { sanitizePendingDealText };
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('im-to-magazine-bridge');
@@ -144,6 +146,54 @@ function toPositiveFiniteNumber(v: unknown): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
+const NON_REGION_ASSET_LABELS = new Set([
+  "근생빌딩",
+  "오피스빌딩",
+  "꼬마빌딩",
+  "상업용 빌딩",
+  "기타",
+  "제1종근린생활시설",
+  "제2종근린생활시설",
+  "근린생활시설",
+  "업무시설",
+  "미공개 매물",
+  "추천 매물",
+]);
+
+function extractCleanDealRegion(params: {
+  explicitRegion?: string;
+  explicitAddress?: string;
+  blindName?: string;
+  cleanedPoint?: string;
+  assetType?: string;
+}): string {
+  const isBadRegion = (v: string): boolean =>
+    !v ||
+    NON_REGION_ASSET_LABELS.has(v) ||
+    (Boolean(params.assetType) && v === params.assetType);
+
+  if (params.explicitRegion && !isBadRegion(params.explicitRegion)) {
+    return params.explicitRegion;
+  }
+  if (params.explicitAddress && !isBadRegion(params.explicitAddress)) {
+    return params.explicitAddress;
+  }
+  if (params.blindName) {
+    const left = params.blindName.split("·")[0]?.trim() ?? "";
+    if (left && !isBadRegion(left)) {
+      return left;
+    }
+  }
+  const text = params.cleanedPoint ?? "";
+  const m = text.match(
+    /([가-힣]{2,6}구\s+[가-힣0-9]{1,6}동(?:\d+가)?|[가-힣]{2,6}권역|[가-힣]{2,5}역(?=\s|$))/,
+  );
+  if (m && !isBadRegion(m[1])) {
+    return m[1].trim();
+  }
+  return "";
+}
+
 /**
  * `broker_profiles.pending_magazine_deals` JSONB 배열을
  * `assembleBrokerEditionFromEnsemble` 및 `finalizeNewsletterDealCommentSSOT` 입력용 `BrokerDealBridgeInput[]`로 정규화한다.
@@ -166,16 +216,28 @@ export function mapPendingDealsToBridgeInputs(
     if (!id || seen.has(id)) continue;
     seen.add(id);
 
-    const region = String(
-      rec.region ?? rec.area_signal ?? rec.areaSignal ?? rec.address ?? "",
-    ).trim();
-    const address = String(rec.address ?? rec.region ?? rec.area_signal ?? "").trim();
     const assetType = String(rec.assetType ?? rec.asset_type ?? "").trim();
     const priceBand = String(rec.priceBand ?? rec.price_band ?? rec.price ?? "").trim();
-    const blindName = String(
-      rec.blindName ?? rec.title ?? rec.building_name ?? ([region, assetType].filter(Boolean).join(" · ") || "추천 매물"),
-    ).trim();
-    const investmentPoint = String(rec.investmentPoint ?? rec.investment_point ?? rec.comment ?? "").trim();
+    const rawPoint = String(rec.investmentPoint ?? rec.investment_point ?? rec.comment ?? "").trim();
+    const investmentPoint = sanitizePendingDealText(rawPoint);
+
+    const rawRegion = String(rec.region ?? rec.area_signal ?? rec.areaSignal ?? "").trim();
+    const rawAddress = String(rec.address ?? "").trim();
+    const rawBlindName = String(rec.blindName ?? rec.title ?? rec.building_name ?? "").trim();
+
+    const region = extractCleanDealRegion({
+      explicitRegion: rawRegion,
+      explicitAddress: rawAddress,
+      blindName: rawBlindName,
+      cleanedPoint: investmentPoint,
+      assetType,
+    });
+    const address = rawAddress && !NON_REGION_ASSET_LABELS.has(rawAddress) ? rawAddress : region;
+    const blindName =
+      rawBlindName && !NON_REGION_ASSET_LABELS.has(rawBlindName)
+        ? rawBlindName
+        : [region, assetType].filter(Boolean).join(" · ") || "추천 매물";
+
     const gfaPyung = toPositiveFiniteNumber(
       rec.gfaPyung ?? rec.gross_floor_area_pyeong ?? rec.gfa_pyung,
     );
@@ -190,8 +252,35 @@ export function mapPendingDealsToBridgeInputs(
         : /자주식/.test(`${blindName} ${investmentPoint}`)
           ? true
           : undefined;
-    const rawSummaryParts = [blindName, priceBand, investmentPoint].filter(Boolean);
-    const comment = rawSummaryParts.join(" · ");
+
+    const pointNorm = investmentPoint.replace(/[·\s—\-()]/g, "");
+    const priceCore = priceBand.replace(/(?:원대|원|대|\s)/g, "");
+    const blindAlreadyCovered =
+      Boolean(investmentPoint) &&
+      ((blindName && pointNorm.includes(blindName.replace(/[·\s—\-()]/g, ""))) ||
+        (Boolean(region) &&
+          Boolean(assetType) &&
+          pointNorm.includes(region.replace(/\s+/g, "")) &&
+          pointNorm.includes(assetType.replace(/\s+/g, ""))));
+    const priceAlreadyCovered = Boolean(priceCore) && pointNorm.includes(priceCore);
+
+    let comment = "";
+    if (investmentPoint) {
+      if (blindAlreadyCovered && priceAlreadyCovered) {
+        comment = investmentPoint;
+      } else if (blindAlreadyCovered) {
+        comment = priceBand ? `${investmentPoint} (${priceBand})` : investmentPoint;
+      } else {
+        const prefixParts = [
+          blindName,
+          !priceAlreadyCovered ? priceBand : "",
+        ].filter(Boolean);
+        comment = [...prefixParts, investmentPoint].join(" · ");
+      }
+    } else {
+      comment = [blindName, priceBand].filter(Boolean).join(" · ");
+    }
+
     const sourceContext = [region, address, assetType, priceBand, blindName, investmentPoint]
       .filter(Boolean)
       .join(" | ");

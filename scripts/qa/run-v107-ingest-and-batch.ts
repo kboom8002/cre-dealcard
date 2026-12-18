@@ -22,35 +22,58 @@ async function main() {
   }
   const supabase = createClient(url, key);
 
-  console.log("=== [1/4] crawlCreNews 실행 ===");
-  const crawled = await crawlCreNews(supabase);
-  const byCh: Record<string, number> = {};
-  let fresh72h = 0;
-  const nowMs = Date.now();
-  for (const item of crawled) {
-    const ch = String(item.channel || "unknown");
-    byCh[ch] = (byCh[ch] || 0) + 1;
-    const pMs = Date.parse(String(item.published_at || item.publishedAt || ""));
-    if (Number.isFinite(pMs) && (nowMs - pMs) / 86_400_000 <= 3.5) {
-      fresh72h += 1;
+  const onlyDailyEns = process.argv.includes("--only-daily-ens");
+  if (!onlyDailyEns) {
+    console.log("=== [1/4] crawlCreNews 실행 ===");
+    const crawled = await crawlCreNews(supabase);
+    const byCh: Record<string, number> = {};
+    let fresh72h = 0;
+    const nowMs = Date.now();
+    for (const item of crawled) {
+      const ch = String(item.channel || "unknown");
+      byCh[ch] = (byCh[ch] || 0) + 1;
+      const pMs = Date.parse(String(item.published_at || item.publishedAt || ""));
+      if (Number.isFinite(pMs) && (nowMs - pMs) / 86_400_000 <= 3.5) {
+        fresh72h += 1;
+      }
     }
+    console.log("CRAWL_RESULT:", JSON.stringify({ total: crawled.length, fresh72h, byChannel: byCh }));
   }
-  console.log("CRAWL_RESULT:", JSON.stringify({ total: crawled.length, fresh72h, byChannel: byCh }));
 
   const targets: ReadonlyArray<{ cadence: "daily" | "weekly" | "monthly"; periodKey: string }> = [
-    { cadence: "daily", periodKey: "2026-12-18" },
+    { cadence: "daily", periodKey: "2026-12-19" },
     { cadence: "weekly", periodKey: "W51-2026" },
     { cadence: "monthly", periodKey: "2026-11" },
   ];
 
   for (const t of targets) {
-    console.log(`\n=== [BATCH] ${t.cadence} (${t.periodKey}) Wave 1 (phase=all) ===`);
+    if (onlyDailyEns && t.cadence !== "daily") continue;
+    if (!onlyDailyEns) {
+      console.log(`\n=== [BATCH] ${t.cadence} (${t.periodKey}) Atoms (phase=atoms) ===`);
+      const rAtoms = await runV10EnsembleBatchPipeline(supabase, {
+        cadence: t.cadence,
+        periodKey: t.periodKey,
+        cycleId: `${t.cadence}/${t.periodKey}/v107-atoms-${Date.now()}`,
+        regionKeys: WAVE1,
+        phase: "atoms",
+        force: true,
+      });
+      console.log("ATOMS_RES:", JSON.stringify({
+        atomsVerified: rAtoms.atomsVerified,
+        atomsRejected: rAtoms.atomsRejected,
+        tokens: rAtoms.totalTokens,
+        durationMs: rAtoms.durationMs,
+        warnings: rAtoms.warnings.slice(0, 8),
+      }));
+    }
+
+    console.log(`\n=== [BATCH] ${t.cadence} (${t.periodKey}) Wave 1 (phase=ensembles) ===`);
     const r1 = await runV10EnsembleBatchPipeline(supabase, {
       cadence: t.cadence,
       periodKey: t.periodKey,
       cycleId: `${t.cadence}/${t.periodKey}/v107-w1-${Date.now()}`,
       regionKeys: WAVE1,
-      phase: "all",
+      phase: "ensembles",
       force: true,
     });
     console.log("W1_RES:", JSON.stringify({
@@ -63,6 +86,7 @@ async function main() {
       warnings: r1.warnings.slice(0, 8),
     }));
 
+    if (onlyDailyEns) continue;
     console.log(`=== [BATCH] ${t.cadence} (${t.periodKey}) Wave 2 (phase=ensembles) ===`);
     const r2 = await runV10EnsembleBatchPipeline(supabase, {
       cadence: t.cadence,
@@ -107,6 +131,7 @@ async function main() {
   const wave1Verified = WAVE1.reduce((acc, rk) => acc + coverage[rk], 0);
   const totalVerified = Object.values(coverage).reduce((acc, n) => acc + n, 0);
   console.log("COVERAGE_SUMMARY:", JSON.stringify({ wave1Verified, wave1Total: 90, totalVerified, totalCombos: 144, byRegion: coverage }));
+  process.exit(0);
 }
 
 main().catch((err) => {

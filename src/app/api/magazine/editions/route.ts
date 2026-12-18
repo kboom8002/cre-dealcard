@@ -22,6 +22,7 @@ import { getInboxState } from "@/lib/im-lite/quick-generate-store";
 import { hashEmailForSuppression } from "@/lib/legal/email-suppression";
 import { enforceBrokerAiQuota } from "@/lib/ai-quota-guard";
 import { mergeLiveBrokerIntoEditionContent } from "@/lib/magazine/sync-draft-broker-profile";
+import { mergePreservedDraftContent } from "@/lib/magazine/edition-save";
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('route');
@@ -1042,14 +1043,25 @@ export async function PATCH(request: NextRequest) {
     const supabase = createServiceClient();
 
     // 소유권 확인 — 타 브로커/없음 모두 404
-    const existing = await assertOwnsRow<{ id: string; status: string | null }>(
+    const existing = await assertOwnsRow<{ id: string; status: string | null; content: unknown }>(
       supabase,
       "magazine_editions",
       id,
       ctx,
-      { select: "id, status" },
+      { select: "id, status, content" },
     );
     if (!existing) return notFoundResponse();
+
+    if (
+      updates.content &&
+      typeof updates.content === "object" &&
+      !Array.isArray(updates.content)
+    ) {
+      updates.content = mergePreservedDraftContent(
+        existing.content,
+        updates.content as Record<string, unknown>,
+      );
+    }
 
     // 상태 전이 검증: 발행본은 PATCH로 draft 복귀 불가 (정정 발행은 Wave 2)
     if (existing.status === "published" && updates.status !== undefined && updates.status !== "published") {

@@ -1461,6 +1461,26 @@ export function resolveNewsChannel(item: {
     return "real_estate";
   }
 
+  // R35: DB에 기본값 real_estate로 적재된 상권·리테일 소비 트렌드·세제 기사는 본래 채널(commercial_trend/tax_wealth)로 재정규화한다
+  if (rawChannel === "real_estate") {
+    const titleStr = item.title ?? "";
+    const isOfficeOrBuildingDeal =
+      /(?:오피스\s*(?:빌딩|거래|공실|매각|개발|투자|단가)|통건물|수정가결|조건부\s*가결|지구단위계획|복합단지|계열사\s*부동산|매입|매각|수수료|공제회|꼬마빌딩\s*가격)/.test(
+        titleStr,
+      );
+    if (
+      !isOfficeOrBuildingDeal &&
+      /(?:상권|팝업|플래그십|리테일|외국인\s*(?:소비|매출|비중)|집객력|골목상권|일반상가|서촌\s*공실|명동\s*(?:저공실|관광|상권)|신촌·이대|강남·한남|강남\s*뷰티·한남)/.test(
+        titleStr,
+      )
+    ) {
+      return "commercial_trend";
+    }
+    if (/(?:종부세|종합부동산세|상속세|증여세|양도세|세제\s*개편|감정평가.*과세)/.test(titleStr)) {
+      return "tax_wealth";
+    }
+  }
+
   if (
     rawChannel === "real_estate" ||
     rawChannel === "economy_finance" ||

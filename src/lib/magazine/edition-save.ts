@@ -815,3 +815,50 @@ export function buildNewsletterZeroContentByodDiff(
     anyEdited: editedFields.length > 0,
   };
 }
+
+const PRESERVED_SERVER_CONTENT_KEYS = [
+  'v10Meta',
+  'monthlyDashboard',
+  'dealHighlights',
+  'broker',
+  'generation',
+  'alternativeHeadlines',
+  'kind',
+  'weekLabel',
+  'audience_role',
+  'schemaVersion',
+  'format',
+] as const;
+
+/**
+ * 초안 자동저장(PATCH) 시 클라이언트가 생략한 서버 조립 메타·대시보드·매물·ai_briefing 섹션을 보존한다.
+ */
+export function mergePreservedDraftContent(
+  existingContent: unknown,
+  incomingContent: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!isRecord(existingContent)) return { ...incomingContent };
+  const merged: Record<string, unknown> = { ...incomingContent };
+
+  for (const key of PRESERVED_SERVER_CONTENT_KEYS) {
+    if (merged[key] === undefined && existingContent[key] !== undefined) {
+      merged[key] = existingContent[key];
+    }
+  }
+
+  if (Array.isArray(merged.sections) && Array.isArray(existingContent.sections)) {
+    const incomingIds = new Set(
+      merged.sections
+        .filter(isRecord)
+        .map((s) => (typeof s.id === 'string' ? s.id : '')),
+    );
+    const prevAiBriefing = existingContent.sections.find(
+      (s): s is Record<string, unknown> => isRecord(s) && s.id === 'ai_briefing',
+    );
+    if (!incomingIds.has('ai_briefing') && prevAiBriefing && prevAiBriefing.enabled === true) {
+      merged.sections = [{ id: 'ai_briefing', enabled: true }, ...merged.sections];
+    }
+  }
+
+  return merged;
+}

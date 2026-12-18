@@ -105,14 +105,14 @@ describe("요구사항 1: 제목 프리셋 + 5줄(500자) 순수 브리핑 + AI 
     expect(clamped).not.toMatch(/…|\.\.\./);
   });
 
-  it("buildTf8BriefingPolishPrompt 및 repairBriefingPolishOutputBlock은 3줄·44자 명사형 개조식 윤문을 강제하고 미출처 숫자를 차단한다", () => {
+  it("buildTf8BriefingPolishPrompt 및 repairBriefingPolishOutputBlock은 3줄·44자 완결 경어체 윤문을 강제하고 미출처 숫자를 차단한다", () => {
     const prompt = buildTf8BriefingPolishPrompt({
       draftText: "요즘 성수동 코너 빌딩 찾는 분이 늘었고 대출 이자 부담도 조금 덜해진 분위기",
       cadence: "weekly",
       regionFocus: "성수·강남",
     });
     expect(prompt.spec.slotKey).toBe("magazine_briefing_polish_tf8");
-    expect(prompt.systemPrompt).toContain("[Strict-3-Bullet-44-Char-Noun-Ending]");
+    expect(prompt.systemPrompt).toContain("[Strict-3-Bullet-44-Char-Polite]");
     expect(prompt.systemPrompt).toContain("[70s-Buyer-Plain-Korean]");
 
     const repaired = repairBriefingPolishOutputBlock(

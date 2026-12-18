@@ -83,7 +83,7 @@ const EDITIONS_SPEC: ReadonlyArray<{
   editionLabel: string;
   ensemblePeriodKey: string;
 }> = [
-  { cadence: "daily", editionLabel: "2026-12-18", ensemblePeriodKey: "2026-12-18" },
+  { cadence: "daily", editionLabel: "2026-12-19", ensemblePeriodKey: "2026-12-19" },
   { cadence: "weekly", editionLabel: "W51-2026", ensemblePeriodKey: "W51-2026" },
   { cadence: "monthly", editionLabel: "2026-12", ensemblePeriodKey: "2026-11" },
 ];
@@ -129,31 +129,54 @@ async function main() {
   }
 
   const allBrokerKeys = TESTER_ACCOUNTS.flatMap((a) => [a.slug, a.userId]);
-  const { data: beforeRows, error: beforeErr } = await supabase
-    .from("magazine_editions")
-    .select("id, broker_id, edition_type, edition_label")
-    .in("broker_id", allBrokerKeys);
-  if (beforeErr) throw new Error(`Before query failed: ${beforeErr.message}`);
-  console.log("BEFORE_DELETE_COUNT:", (beforeRows ?? []).length);
+  const [beforeEdRes, beforeIssRes] = await Promise.all([
+    supabase
+      .from("magazine_editions")
+      .select("id, broker_id, edition_type, edition_label")
+      .in("broker_id", allBrokerKeys),
+    supabase
+      .from("magazine_issues")
+      .select("id, broker_id, issue_date")
+      .in("broker_id", allBrokerKeys),
+  ]);
+  if (beforeEdRes.error) throw new Error(`Before editions query failed: ${beforeEdRes.error.message}`);
+  if (beforeIssRes.error) throw new Error(`Before issues query failed: ${beforeIssRes.error.message}`);
+  console.log("BEFORE_DELETE_COUNT:", (beforeEdRes.data ?? []).length);
+  console.log("BEFORE_ISSUES_DELETE_COUNT:", (beforeIssRes.data ?? []).length);
 
-  const { error: delErr } = await supabase
-    .from("magazine_editions")
-    .delete()
-    .in("broker_id", allBrokerKeys);
-  if (delErr) throw new Error(`Delete failed: ${delErr.message}`);
+  const [delEdRes, delIssRes] = await Promise.all([
+    supabase
+      .from("magazine_editions")
+      .delete()
+      .in("broker_id", allBrokerKeys),
+    supabase
+      .from("magazine_issues")
+      .delete()
+      .in("broker_id", allBrokerKeys),
+  ]);
+  if (delEdRes.error) throw new Error(`Delete editions failed: ${delEdRes.error.message}`);
+  if (delIssRes.error) throw new Error(`Delete issues failed: ${delIssRes.error.message}`);
 
-  const { data: afterDelRows, error: afterDelErr } = await supabase
-    .from("magazine_editions")
-    .select("id")
-    .in("broker_id", allBrokerKeys);
-  if (afterDelErr) throw new Error(`Verify delete failed: ${afterDelErr.message}`);
-  console.log("AFTER_DELETE_COUNT:", (afterDelRows ?? []).length);
-  if ((afterDelRows ?? []).length !== 0) {
+  const [afterEdRes, afterIssRes] = await Promise.all([
+    supabase
+      .from("magazine_editions")
+      .select("id")
+      .in("broker_id", allBrokerKeys),
+    supabase
+      .from("magazine_issues")
+      .select("id")
+      .in("broker_id", allBrokerKeys),
+  ]);
+  if (afterEdRes.error) throw new Error(`Verify editions delete failed: ${afterEdRes.error.message}`);
+  if (afterIssRes.error) throw new Error(`Verify issues delete failed: ${afterIssRes.error.message}`);
+  console.log("AFTER_DELETE_COUNT:", (afterEdRes.data ?? []).length);
+  console.log("AFTER_ISSUES_DELETE_COUNT:", (afterIssRes.data ?? []).length);
+  if ((afterEdRes.data ?? []).length !== 0 || (afterIssRes.data ?? []).length !== 0) {
     throw new Error("Expected 0 rows after cleanup");
   }
 
   const atomPoolByCadence = {
-    daily: await loadVerifiedIssueAtoms(supabase, { cadence: "daily", periodKey: "2026-12-18", limit: 60, strictPeriod: true }),
+    daily: await loadVerifiedIssueAtoms(supabase, { cadence: "daily", periodKey: "2026-12-19", limit: 60, strictPeriod: true }),
     weekly: await loadVerifiedIssueAtoms(supabase, { cadence: "weekly", periodKey: "W51-2026", limit: 60, strictPeriod: true }),
     monthly: await loadVerifiedIssueAtoms(supabase, { cadence: "monthly", periodKey: "2026-11", limit: 60, strictPeriod: true }),
   };
@@ -270,12 +293,19 @@ async function main() {
           .split("·")
           .map((s) => s.trim())
           .filter(Boolean);
-        const areaSignal =
-          String(rawRec.area_signal ?? rawRec.areaSignal ?? "").trim() ||
-          blindParts[0] ||
-          bd.region ||
-          "주요 권역";
         const assetType = String(rawRec.assetType ?? rawRec.asset_type ?? "").trim() || blindParts[1] || "상업용 빌딩";
+        const firstPart = blindParts[0] ?? "";
+        const cleanFirstPart =
+          firstPart &&
+          firstPart !== assetType &&
+          !/^(?:근생빌딩|오피스빌딩|꼬마빌딩|기타|제[12]종근린생활시설|근린생활시설|업무시설)$/.test(firstPart)
+            ? firstPart
+            : "";
+        const areaSignal =
+          bd.region ||
+          String(rawRec.area_signal ?? rawRec.areaSignal ?? "").trim() ||
+          cleanFirstPart ||
+          "서울 주요 권역";
         const priceBand = String(rawRec.priceBand ?? rawRec.price_band ?? rawRec.price ?? "").trim() || "가격 협의";
         const photoUrl = typeof rawRec.photoUrl === "string" && rawRec.photoUrl.trim() ? rawRec.photoUrl.trim() : null;
         const imUrl = typeof rawRec.imUrl === "string" && rawRec.imUrl.trim() ? rawRec.imUrl.trim() : `/im-lite/${encodeURIComponent(bd.id)}`;
@@ -331,7 +361,7 @@ async function main() {
         schemaVersion: 1,
         kind: ed.cadence,
         format: "simple",
-        issueDate: "2026-12-18",
+        issueDate: "2026-12-19",
         weekLabel: ed.editionLabel,
         headline: assembled.headline,
         alternativeHeadlines: assembled.alternativeHeadlines,
@@ -452,6 +482,7 @@ async function main() {
     );
   }
   console.log("OUTBOUND_CUSTOMER_MESSAGES_SENT: 0");
+  process.exit(0);
 }
 
 main().catch((err) => {
