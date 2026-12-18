@@ -1,0 +1,2045 @@
+<!doctype html>
+<html lang="ko" data-fs="2" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>크리딜 Basic IM 2인 베타테스터 UAT 안내서 (공진화 피드백 직결 v1)</title>
+<meta name="description" content="테스터 A(중개인·작성자)와 테스터 B(매수자·교차검수자)가 안내 없이 Basic IM 전 과정을 실전 검증하고, 결과·타이밍·5축 채점·빨간펜 핀을 R18 공진화 루프로 직접 회수하는 HTML 가이드">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  --bg: #F5F1E8;
+  --surface: #FFFDF8;
+  --surface-2: #EFE9DC;
+  --surface-3: #E5DEC9;
+  --ink: #1A1916;
+  --ink-2: #37332D;
+  --muted: #5E584E;
+  --line: #D6CCB7;
+  --brand: #18335F;
+  --brand-2: #234B8E;
+  --brand-soft: #E6ECF7;
+  --on-brand: #FFFFFF;
+  --accent: #7F4E08;
+  --accent-soft: #F9EED2;
+  --gold: #C5932C;
+  --ok: #126E39;
+  --ok-bg: #E3F5E8;
+  --edit: #8A4F08;
+  --edit-bg: #FEF3DC;
+  --warn: #9E2A22;
+  --warn-bg: #FDECE9;
+  --shadow-1: 0 1px 3px rgba(45,32,10,.06), 0 4px 12px rgba(45,32,10,.05);
+  --shadow-2: 0 6px 20px rgba(45,32,10,.10);
+  --r: 18px;
+  --fs: 19px;
+  --head: 70px;
+  --side: 282px;
+  --sans: "Pretendard Variable", Pretendard, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --serif: "Noto Serif KR", "Batang", "바탕", Georgia, serif;
+}
+:root[data-theme="dark"] {
+  --bg: #12151C;
+  --surface: #1A1F29;
+  --surface-2: #232936;
+  --surface-3: #2D3546;
+  --ink: #F2EFE8;
+  --ink-2: #D8D3C8;
+  --muted: #ACA699;
+  --line: #363E4F;
+  --brand: #9AB8F5;
+  --brand-2: #B4CBFA;
+  --brand-soft: #1E2B45;
+  --on-brand: #0E1626;
+  --accent: #F2C36B;
+  --accent-soft: #3A2E16;
+  --gold: #E3B655;
+  --ok: #7AD696;
+  --ok-bg: #143220;
+  --edit: #F8C978;
+  --edit-bg: #3A2A12;
+  --warn: #FFA299;
+  --warn-bg: #3C1B19;
+  --shadow-1: 0 2px 8px rgba(0,0,0,.35);
+  --shadow-2: 0 8px 24px rgba(0,0,0,.45);
+}
+html[data-fs="1"] { --fs: 17px; }
+html[data-fs="2"] { --fs: 19px; }
+html[data-fs="3"] { --fs: 22px; }
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: calc(var(--head) + 22px); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--fs);
+  line-height: 1.78;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; border-radius: 8px; }
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: var(--head);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border-bottom: 1.5px solid var(--line);
+  box-shadow: var(--shadow-1);
+}
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.mark {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #18335F;
+  color: #F6D27A;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.brand-txt b { display: block; font-family: var(--serif); font-size: 17px; line-height: 1.25; }
+.brand-txt small { display: block; font-size: 13.5px; color: var(--accent); font-weight: 700; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.seg {
+  display: inline-flex;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font-weight: 800;
+  min-height: 44px;
+  padding: 0 13px;
+  font-size: 14.5px;
+}
+.seg button[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); }
+.ibtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ibtn[aria-pressed="true"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.launch-btn { background: #18335F; color: #F6D27A; border-color: #18335F; font-weight: 800; }
+:root[data-theme="dark"] .launch-btn { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+.menu-btn { display: none; }
+
+.layout {
+  max-width: 1260px;
+  margin: 0 auto;
+  padding: 20px 16px 88px;
+  display: grid;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  gap: 22px;
+}
+.side {
+  position: sticky;
+  top: calc(var(--head) + 16px);
+  align-self: start;
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  padding: 16px;
+  box-shadow: var(--shadow-1);
+}
+.stat-box {
+  background: var(--brand-soft);
+  border-radius: 14px;
+  padding: 13px;
+  margin-bottom: 14px;
+  font-size: 0.84em;
+}
+.stat-box b { display: block; color: var(--brand); margin-bottom: 6px; font-size: 1.02em; }
+.stat-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.pill.ok { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.pill.edit { background: var(--edit-bg); color: var(--edit); border-color: transparent; }
+.pill.warn { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+.toc-list { display: flex; flex-direction: column; gap: 6px; }
+.toc-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--ink-2);
+  font-size: 0.86em;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+.toc-link:hover { background: var(--surface-2); }
+.toc-link.active { background: var(--brand); color: var(--on-brand); }
+
+.scrim { display: none; }
+
+@media (max-width: 980px) {
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 14px 12px 92px; }
+  .menu-btn { display: inline-flex; }
+  .side {
+    position: fixed;
+    top: var(--head);
+    left: 0;
+    bottom: 0;
+    width: min(86vw, 320px);
+    z-index: 60;
+    border-radius: 0 18px 18px 0;
+    transform: translateX(-105%);
+    transition: transform .22s ease;
+    overflow-y: auto;
+  }
+  body.nav-open .side { transform: translateX(0); }
+  body.nav-open .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,.45);
+    z-index: 55;
+  }
+}
+
+.main-col { min-width: 0; display: flex; flex-direction: column; gap: 22px; }
+
+.card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  padding: 20px;
+  box-shadow: var(--shadow-1);
+}
+.hero {
+  border-top: 5px solid var(--brand);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.78em;
+  font-weight: 800;
+}
+h1 {
+  margin: 10px 0 8px;
+  font-family: var(--serif);
+  font-size: 1.48em;
+  line-height: 1.35;
+}
+h2 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+  font-size: 1.24em;
+  line-height: 1.38;
+}
+h3 { margin: 0 0 6px; font-size: 1.05em; font-weight: 800; }
+.lead { margin: 0; color: var(--ink-2); }
+
+.relay-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+@media (max-width: 780px) { .relay-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .relay-grid { grid-template-columns: minmax(0, 1fr); } }
+.relay-step {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+}
+.relay-step .step-tag { font-size: 0.76em; font-weight: 900; color: var(--brand); }
+.relay-step b { display: block; margin: 3px 0; font-size: 0.92em; }
+.relay-step span { display: block; font-size: 0.8em; color: var(--muted); line-height: 1.5; }
+
+.role-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+}
+.role-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.role-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-weight: 800;
+  font-size: 0.88em;
+}
+.role-btn[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand);
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+@media (max-width: 680px) { .meta-grid { grid-template-columns: minmax(0, 1fr); } }
+.field-group { display: flex; flex-direction: column; gap: 5px; }
+.field-group label { font-size: 0.82em; font-weight: 800; color: var(--ink-2); }
+.field-input, .field-textarea, .field-select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+.field-textarea { min-height: 82px; resize: vertical; }
+
+details.info-box {
+  margin-top: 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  padding: 10px 14px;
+}
+details.info-box summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 0.88em;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+details.info-box ul { margin: 10px 0 4px; padding-left: 20px; font-size: 0.86em; color: var(--ink-2); }
+
+.kit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+@media (max-width: 720px) { .kit-grid { grid-template-columns: minmax(0, 1fr); } }
+.kit-card {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kit-memo {
+  background: var(--surface-2);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.8em;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chapter { display: flex; flex-direction: column; gap: 14px; }
+.chapter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--line);
+}
+.mission-card {
+  background: var(--surface);
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  padding: 18px;
+  box-shadow: var(--shadow-1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mission-card.verdict-PASS { border-left: 6px solid var(--ok); }
+.mission-card.verdict-NEEDS_POLISH { border-left: 6px solid var(--edit); }
+.mission-card.verdict-FAIL { border-left: 6px solid var(--warn); }
+.mission-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.badge-id {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-size: 0.8em;
+  font-weight: 900;
+}
+.badge-role {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 0.78em;
+  font-weight: 800;
+}
+.badge-s0 {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.76em;
+  font-weight: 900;
+}
+.badge-s1 {
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.76em;
+  font-weight: 800;
+}
+.goal-box {
+  background: var(--brand-soft);
+  border-radius: 12px;
+  padding: 13px 15px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.65;
+}
+details.hint-box {
+  border: 1.5px dashed var(--line);
+  border-radius: 12px;
+  padding: 9px 13px;
+  background: var(--surface-2);
+}
+details.hint-box summary {
+  cursor: pointer;
+  font-size: 0.84em;
+  font-weight: 800;
+  color: var(--accent);
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+details.hint-box[open] { border-style: solid; border-color: var(--gold); }
+.hint-body { margin-top: 8px; font-size: 0.84em; color: var(--ink-2); }
+.hint-body ul { margin: 4px 0 0; padding-left: 18px; }
+
+.mission-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.timer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.84em; }
+.timer-readout {
+  min-width: 78px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-weight: 800;
+  text-align: center;
+}
+.sec-input {
+  width: 82px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 0.92em;
+  font-weight: 700;
+}
+.verdict-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.vbtn {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 0.84em;
+  font-weight: 800;
+}
+.vbtn.active-PASS { background: var(--ok); color: #FFF; border-color: var(--ok); }
+.vbtn.active-NEEDS_POLISH { background: var(--edit); color: #FFF; border-color: var(--edit); }
+.vbtn.active-FAIL { background: var(--warn); color: #FFF; border-color: var(--warn); }
+
+.axis-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.axis-row {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 15px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.axis-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.axis-score-pill {
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 900;
+  font-size: 0.86em;
+}
+.axis-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.axis-controls input[type="range"] { flex: 1; min-width: 170px; height: 34px; cursor: pointer; accent-color: var(--brand); }
+.score-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chip-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  font-weight: 800;
+  font-size: 0.84em;
+}
+.chip-btn.active { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
+
+.pin-form {
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1.5px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 780px) { .pin-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .pin-form-grid { grid-template-columns: minmax(0, 1fr); } }
+.pin-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.pin-item {
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 13px 15px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pin-item-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pin-quote {
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 0.86em;
+  border-left: 3px solid var(--gold);
+}
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+@media (max-width: 680px) { .action-grid { grid-template-columns: minmax(0, 1fr); } }
+.primary-btn {
+  min-height: 50px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  border: 0;
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 900;
+  font-size: 0.94em;
+}
+.secondary-btn {
+  min-height: 50px;
+  padding: 10px 18px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 0.92em;
+}
+.banner {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 0.88em;
+  font-weight: 750;
+  display: none;
+}
+.banner.ok { display: block; background: var(--ok-bg); color: var(--ok); }
+.banner.err { display: block; background: var(--warn-bg); color: var(--warn); }
+
+.consent-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ok-bg);
+  color: var(--ink);
+  font-size: 0.84em;
+  margin-top: 12px;
+}
+.consent-box label { display: flex; align-items: center; gap: 8px; font-weight: 800; cursor: pointer; }
+.consent-box input[type="checkbox"] { width: 22px; height: 22px; cursor: pointer; }
+
+.focus-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+body.focus-mode .focus-bar { display: flex; }
+body.focus-mode .mission-card.focus-hidden { display: none; }
+
+.hidden-by-role { display: none !important; }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(20px);
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 12px 18px;
+  border-radius: 999px;
+  font-size: 0.86em;
+  font-weight: 800;
+  box-shadow: var(--shadow-2);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease;
+  z-index: 90;
+  max-width: 92vw;
+  text-align: center;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+pre.preview-pre {
+  margin: 10px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 0.76em;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media print {
+  .top, .side, .tools, .no-print, .toast { display: none !important; }
+  .layout { display: block; max-width: 100%; padding: 0; }
+  .card, .mission-card { box-shadow: none; break-inside: avoid; }
+  body { background: #FFFFFF; color: #000000; font-size: 13pt; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <button type="button" class="ibtn menu-btn" id="menuBtn" aria-label="목차 열기">☰ 목차</button>
+    <div class="mark">CRE</div>
+    <div class="brand-txt">
+      <b>Basic IM 2인 베타테스터 UAT 안내서</b>
+      <small>무도움 실전 검증 × R18 공진화 피드백 직결판</small>
+    </div>
+  </div>
+  <div class="tools no-print">
+    <div class="seg" role="group" aria-label="글자 크기 조절">
+      <button type="button" data-fs="1" aria-pressed="false">보통</button>
+      <button type="button" data-fs="2" aria-pressed="true">크게</button>
+      <button type="button" data-fs="3" aria-pressed="false">아주 크게</button>
+    </div>
+    <button type="button" class="ibtn" id="focusBtn" aria-pressed="false">📖 한 단계씩 보기</button>
+    <button type="button" class="ibtn" id="themeBtn" aria-pressed="false">🌙 어둡게</button>
+    <button type="button" class="ibtn" id="printBtn">🖨️ 인쇄</button>
+    <a class="ibtn launch-btn" id="openImLink" href="/broker/w/im" target="_blank" rel="noopener noreferrer">📐 Basic IM 열기 ↗</a>
+  </div>
+</header>
+
+<div class="scrim" id="scrim"></div>
+
+<div class="layout">
+  <aside class="side no-print" aria-label="진행 목차">
+    <div class="stat-box">
+      <b>실시간 2인 UAT 진행률</b>
+      <div>완료 <span id="statCompleted">0</span> / 8 미션 · 힌트 열림 <span id="statHints">0</span>건</div>
+      <div class="stat-pills">
+        <span class="pill ok">통과 <span id="statPass">0</span></span>
+        <span class="pill edit">다듬기 <span id="statPolish">0</span></span>
+        <span class="pill warn">오류 <span id="statFail">0</span></span>
+      </div>
+      <div class="stat-pills">
+        <span class="pill">5축 평균 <span id="statAvg">-</span> / 5.0</span>
+        <span class="pill">빨간펜 핀 <span id="statPins">0</span>건</span>
+      </div>
+    </div>
+    <nav class="toc-list">
+      <a class="toc-link active" data-toc="sec-overview" href="#sec-overview">0. 2인 릴레이 · 진행 원칙</a>
+      <a class="toc-link" data-toc="sec-tester-a" href="#sec-tester-a">1. 테스터 A (중개인 A1~A4)</a>
+      <a class="toc-link" data-toc="sec-tester-b" href="#sec-tester-b">2. 테스터 B (수신자 B1~B4)</a>
+      <a class="toc-link" data-toc="sec-coevolution" href="#sec-coevolution">3. 5축 채점 · 빨간펜 공진화</a>
+      <a class="toc-link" data-toc="sec-submit" href="#sec-submit">4. 서버 제출 · JSON 회수</a>
+    </nav>
+    <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+      <a class="ibtn" id="navSignoff" href="/qa-signoff" target="_blank" rel="noopener noreferrer">🧭 QA 관제 포털 ↗</a>
+      <a class="ibtn" id="navTestguide" href="/testguide" target="_blank" rel="noopener noreferrer">📋 통합 검수 허브 ↗</a>
+    </div>
+  </aside>
+
+  <main class="main-col">
+    <!-- 0. Overview -->
+    <section class="card hero" id="sec-overview">
+      <span class="eyebrow">2인 베타테스터 UAT · 공진화 환류 키트 v1</span>
+      <h1>설명 없이 직접 써 보고, 걸린 지점과 한 줄 교정까지 R18 공진화로 돌려보냅니다</h1>
+      <p class="lead">
+        이 화면은 두 분이 한 조가 되어 Basic IM의 <strong>작성·편집·반출(테스터 A)</strong>과
+        <strong>수신·블라인드 경계·외부 PC·인쇄 가독성(테스터 B)</strong>을 교차 검증하는 도구입니다.
+        기록하신 판정, 힌트 열림 횟수, 5축 점수, 빨간펜 핀은 서버와 JSON으로 회수되어 다음 공진화(R18)의 직접 개선 타겟이 됩니다.
+      </p>
+
+      <div class="relay-grid">
+        <div class="relay-step">
+          <span class="step-tag">STEP 1 · 테스터 A (약 15분)</span>
+          <b>실매물 작성 · 편집 · 반출</b>
+          <span>A1~A4 과업을 안내 없이 수행하고 PPTX·PDF·공유링크를 만듭니다.</span>
+        </div>
+        <div class="relay-step">
+          <span class="step-tag">STEP 2 · 파일/링크 전달</span>
+          <b>테스터 B에게 릴레이 전달</b>
+          <span>일반판과 블라인드(비공개) 링크·파일을 카톡/메일로 보냅니다.</span>
+        </div>
+        <div class="relay-step">
+          <span class="step-tag">STEP 3 · 테스터 B (약 10분)</span>
+          <b>무도움 수신 · 외부 PC · 인쇄</b>
+          <span>사전 설명 없이 B1~B4를 검수하고 기밀 노출·가독성을 판정합니다.</span>
+        </div>
+        <div class="relay-step">
+          <span class="step-tag">STEP 4 · 공진화 환류 (3분)</span>
+          <b>5축 채점 · 빨간펜 핀 제출</b>
+          <span>R18 공진화 루프와 동일한 5축·defectCode 포맷으로 즉시 회수합니다.</span>
+        </div>
+      </div>
+
+      <div class="role-bar no-print" style="margin-top:16px;">
+        <div>
+          <strong>내 역할 화면 전환</strong>
+          <div style="font-size:0.8em;color:var(--muted);">한 분씩 보실 때는 본인 역할을 선택하세요</div>
+        </div>
+        <div class="role-btns" role="group" aria-label="테스터 역할 필터">
+          <button type="button" class="role-btn" data-role="ALL" aria-pressed="true">전체 2인 보기</button>
+          <button type="button" class="role-btn" data-role="A" aria-pressed="false">테스터 A (중개인)</button>
+          <button type="button" class="role-btn" data-role="B" aria-pressed="false">테스터 B (수신/검수)</button>
+        </div>
+      </div>
+
+      <div class="meta-grid">
+        <div class="field-group">
+          <label for="metaTesterA">테스터 A (작성자 성함 · 직무/연령대 · PC 환경)</label>
+          <input id="metaTesterA" class="field-input" type="text" data-meta="testerA" placeholder="예: 김OO 대표 · 50대 · Win11 노트북(Chrome)">
+        </div>
+        <div class="field-group">
+          <label for="metaTesterB">테스터 B (수신·교차검수자 성함 · 폰트 미설치 여부)</label>
+          <input id="metaTesterB" class="field-input" type="text" data-meta="testerB" placeholder="예: 이OO 과장 · Pretendard 미설치 Win11 · iPhone">
+        </div>
+        <div class="field-group">
+          <label for="metaAssetType">시험 대상 매물 유형 · 가격대</label>
+          <input id="metaAssetType" class="field-input" type="text" data-meta="assetType" placeholder="예: 서초 사옥형 230억 + 당산 블라인드 115억">
+        </div>
+        <div class="field-group">
+          <label for="metaShareLink">테스터 A가 전달한 공유 링크 (메모용 · 선택)</label>
+          <input id="metaShareLink" class="field-input" type="text" data-meta="shareLink" placeholder="예: https://credeal.net/im-lite/...?t=...">
+        </div>
+      </div>
+
+      <details class="info-box">
+        <summary>
+          <span>🛡️ 사전 리허설 완료 항목 (일일이 재검산하지 않으셔도 됩니다)</span>
+          <span>펼치기 ▾</span>
+        </summary>
+        <ul>
+          <li><strong>공식·산술 불변식(Oracle 736/736 · L0 P0=0):</strong> 매매가·평당가·보증금 차감 수익률·연 임대료 합산과 OpenXML 손상 토큰 0건은 자동 검증을 마쳤습니다.</li>
+          <li><strong>실 MS PowerPoint COM 왕복 검증 완료:</strong> 로컬 미설치 <code>Gowun Batang</code>·<code>Inter</code> 서체 포함 <code>.fntdata</code> 임베딩 및 편집 후 재저장 정상 동작을 확인했습니다.</li>
+          <li><strong>두 분의 집중 포인트:</strong> ① 안내 없이 버튼·용어를 바로 이해했는지, ② 내 매물 공부·현장 감각과 어긋나는 표현이 없는지, ③ <b>Pretendard까지 미설치된 외부 PC</b> 및 <b>실물 A4 인쇄물</b> 가독성이 충분한지입니다.</li>
+        </ul>
+      </details>
+
+      <details class="info-box no-print">
+        <summary>
+          <span>📋 (선택) 즉시 테스트용 합성 메모 2종 &amp; 사전 생성 실기기 검수 파일 안내</span>
+          <span>펼치기 ▾</span>
+        </summary>
+        <div style="margin-top:8px;font-size:0.84em;color:var(--ink-2);">
+          실매물 투입을 우선 권장하지만, 빠르게 시험할 때는 아래 합성 메모를 복사해 바로 생성해 보실 수 있습니다.
+          외부 PC·A4 인쇄(B3~B4)에는 사전 리허설에서 생성된 <code>02-owner-seocho.pptx</code>(서초 사옥), <code>07-income-dangsan-blind.pptx</code>(당산 블라인드), <code>02-owner-seocho.pdf</code>, <code>06-development-sutaek.pdf</code>를 함께 쓰셔도 됩니다.
+        </div>
+        <div class="kit-grid">
+          <div class="kit-card">
+            <b>합성 키트 ① 사옥형 (서초 · 230억)</b>
+            <div class="kit-memo" id="kitMemoOwner">서울 서초구 서운로6길 22 (사옥용 오피스)
+매매가 230억 / 대지 596㎡, 연면적 2,104.89㎡
+제3종일반주거지역 / 1991년 준공 / B1~6F
+전층 매도인 자가사용 중 (잔금 시 일괄 명도 가능)
+예상 월 임대수준 6,250만원 · 양재역 도보 4분</div>
+            <button type="button" class="secondary-btn copy-kit-btn" data-copy-target="kitMemoOwner">📋 사옥형 메모 복사</button>
+          </div>
+          <div class="kit-card">
+            <b>합성 키트 ② 블라인드 임대수익형 (당산 · 115억)</b>
+            <div class="kit-memo" id="kitMemoBlind">서울 영등포구 영신로 259 (호산당빌딩)
+매매가 115억 / 대지 506.81㎡, 연면적 1,141.16㎡
+보증금 합계 2억 9,000만원 / 월 임대료 1,946만원
+1F 내과·약국, 2~5F 의원·오피스 임대 중 (블라인드 비공개 테스트용)
+당산역 도보 5분 역세권</div>
+            <button type="button" class="secondary-btn copy-kit-btn" data-copy-target="kitMemoBlind">📋 블라인드 수익형 메모 복사</button>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div class="focus-bar no-print" id="focusBar">
+      <span id="focusLabel">집중 모드: A1 (1 / 8)</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="ibtn" id="focusPrevBtn">◀ 이전</button>
+        <button type="button" class="ibtn" id="focusNextBtn">다음 ▶</button>
+      </div>
+    </div>
+
+    <!-- 1. Tester A -->
+    <section class="chapter" id="sec-tester-a" data-tester-section="A">
+      <div class="chapter-head">
+        <div>
+          <h2>1. 테스터 A 과업 (중개인 · 작성 · Studio 편집 · 반출)</h2>
+          <div style="font-size:0.84em;color:var(--muted);">버튼 이름이나 메뉴 위치를 미리 보지 않고, 업무 목표 1문장만으로 진행해 주세요.</div>
+        </div>
+        <span class="badge-role">목표 총 15~20분</span>
+      </div>
+      <div id="missionsContainerA" style="display:flex;flex-direction:column;gap:14px;"></div>
+    </section>
+
+    <!-- 2. Tester B -->
+    <section class="chapter" id="sec-tester-b" data-tester-section="B">
+      <div class="chapter-head">
+        <div>
+          <h2>2. 테스터 B 과업 (매수자 · 블라인드 경계 · 외부 PC · A4 실물 출력)</h2>
+          <div style="font-size:0.84em;color:var(--muted);">작성 배경 설명을 듣지 않은 상태에서 처음 받은 링크·파일·종이 인쇄물만으로 판단합니다.</div>
+        </div>
+        <span class="badge-role">목표 총 10분</span>
+      </div>
+      <div id="missionsContainerB" style="display:flex;flex-direction:column;gap:14px;"></div>
+    </section>
+
+    <!-- 3. R18 Co-Evolution Scoring + Red-Pen Pins -->
+    <section class="card" id="sec-coevolution">
+      <div class="chapter-head">
+        <div>
+          <h2>3. R18 공진화 정량 채점 · 빨간펜 교정 핀</h2>
+          <div style="font-size:0.84em;color:var(--muted);">R1~R17 프론티어 위원회와 동일한 5축 채점 + 핀 구조로 다음 공진화(R18)에 바로 투입됩니다.</div>
+        </div>
+        <span class="axis-score-pill">종합 평균 <span id="coevalOverallBadge">0.0</span> / 5.0</span>
+      </div>
+
+      <details class="info-box">
+        <summary>
+          <span>🔄 소표본(2인 UAT) → R18 공진화 환류 원칙 보기</span>
+          <span>펼치기 ▾</span>
+        </summary>
+        <ul>
+          <li><strong>P0 즉시 차단(Hard Gate):</strong> 블라인드 기밀 1건 노출, 산술/공법 오류, 파일 손상·422 오탐은 점수 평균과 무관하게 즉시 핫픽스 대상으로 승격됩니다.</li>
+          <li><strong>P1 출시 전 보완:</strong> 텍스트 잘림, 화면 이동 시 상태 유실, 무도움 실패(힌트 열림) 지점은 출시 전 UX 수정 큐에 적재됩니다.</li>
+          <li><strong>P2 공진화 타겟:</strong> 지면·문구 취향과 5축 점수 열세 구간은 실제 중개인 <code>studio_edit_telemetry</code>와 결합해 R18 프롬프트·레이아웃 개선 과제로 반영됩니다.</li>
+        </ul>
+      </details>
+
+      <div class="axis-grid" id="axisGrid"></div>
+
+      <div class="meta-grid" style="margin-top:16px;">
+        <div class="field-group">
+          <label for="prefAdoptScore">실전 미팅에 바로 쓸 의향 (1=전혀, 5=즉시 사용)</label>
+          <select id="prefAdoptScore" class="field-select" data-pref="adoptScore">
+            <option value="5">5점 · 바로 고객에게 보낼 수 있음</option>
+            <option value="4" selected>4점 · 사소한 손질 후 바로 사용</option>
+            <option value="3">3점 · 보통 (핵심 보완 필요)</option>
+            <option value="2">2점 · 미팅 활용 어려움</option>
+            <option value="1">1점 · 전면 개선 필요</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="prefSeniorClarity">50~60대 브로커 용어·가독성 체감</label>
+          <select id="prefSeniorClarity" class="field-select" data-pref="seniorClarity">
+            <option value="clear" selected>용어·글씨 모두 무리 없이 읽힘</option>
+            <option value="minor_jargon">일부 낯선 영문·금융 용어 있음</option>
+            <option value="hard">용어·버튼이 헷갈려 설명이 필요함</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="prefLayoutProfile">더 실무에 맞았던 구성 방식</label>
+          <select id="prefLayoutProfile" class="field-select" data-pref="preferredProfile">
+            <option value="v2.5" selected>매물 유형 맞춤 구성 (v2.5 · 포스처 특화)</option>
+            <option value="v2.0">표준 구성 (v2.0 · 기본 9면)</option>
+            <option value="both">매물에 따라 둘 다 번갈아 필요</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label for="prefEdition">선호 지면 디자인 에디션 (6종)</label>
+          <select id="prefEdition" class="field-select" data-pref="preferredEdition">
+            <option value="institutional_standard">기관 표준 프라임 (Institutional Standard)</option>
+            <option value="heritage_comfort">한지 클래식 세리프 (Heritage Comfort)</option>
+            <option value="editorial_monograph">에디토리얼 모노그래프 (Editorial Monograph)</option>
+            <option value="swiss_minimal_modern">스위스 미니멀 모던 (Swiss Minimal Modern)</option>
+            <option value="deal_sheet_compact">딜 시트 콤팩트 (Deal Sheet Compact)</option>
+            <option value="sovereign_wealth">다크 골드 프라이빗 (Sovereign Wealth)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-group" style="margin-top:12px;">
+        <label for="prefDebrief">2인 교차 디브리핑 한 줄 결론 (테스터 A의 의도와 테스터 B의 이해가 달랐던 지점)</label>
+        <textarea id="prefDebrief" class="field-textarea" data-pref="debriefNote" placeholder="예: 테스터 A는 사옥 전용으로 보냈는데 B는 임대수익률을 먼저 찾았다 / 블라인드에서 동 표시가 깔끔했다 등"></textarea>
+      </div>
+
+      <!-- Red-Pen Pin Builder -->
+      <div class="pin-form" id="pinBuilder">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <h3>✏️ 빨간펜 공진화 핀 추가</h3>
+          <span style="font-size:0.8em;color:var(--muted);">문구·수치·레이아웃 결함을 슬라이드·심각도별로 정확히 짚어 주세요</span>
+        </div>
+        <div class="pin-form-grid">
+          <div class="field-group">
+            <label for="pinTester">발견자</label>
+            <select id="pinTester" class="field-select">
+              <option value="A">테스터 A (중개인)</option>
+              <option value="B">테스터 B (수신/검수)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="pinChannel">관찰 채널</label>
+            <select id="pinChannel" class="field-select">
+              <option value="PPTX">PPTX (PowerPoint)</option>
+              <option value="PDF">Vector PDF</option>
+              <option value="A4 인쇄">A4 실물 출력</option>
+              <option value="Studio">Studio 편집 화면</option>
+              <option value="공유 링크">고객 공유 웹뷰</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="pinSlide">슬라이드 면</label>
+            <select id="pinSlide" class="field-select">
+              <option value="1">1면 · 표지</option>
+              <option value="2">2면 · 투자 요약</option>
+              <option value="3">3면 · 물건 개요</option>
+              <option value="4">4면 · 입지/교통/POI</option>
+              <option value="5">5면 · 토지/지적도/공법</option>
+              <option value="6">6면 · 렌트롤/특화 분석</option>
+              <option value="7">7면 · 수익률/공시지가</option>
+              <option value="8">8면 · 갤러리/비교사례</option>
+              <option value="9">9면 · 마감/문의</option>
+              <option value="10">10면 · 추가면</option>
+              <option value="0">전체 / 웹 UI</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="pinSeverity">심각도</label>
+            <select id="pinSeverity" class="field-select">
+              <option value="P0">P0 · 즉시 차단(기밀/치명오류)</option>
+              <option value="P1" selected>P1 · 출시 전 수정(기능/잘림)</option>
+              <option value="P2">P2 · R18 공진화 개선</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="meta-grid" style="margin-top:0;">
+          <div class="field-group">
+            <label for="pinDefectCode">공진화 결함 분류</label>
+            <select id="pinDefectCode" class="field-select">
+              <option value="FACT_OR_MATH_MISMATCH">사실·공부·산술 불일치 (FACT_OR_MATH_MISMATCH)</option>
+              <option value="PERSONA_OR_BLIND_LEAK">블라인드 비공개 누출·역산 (PERSONA_OR_BLIND_LEAK)</option>
+              <option value="PPTX_PDF_PARITY_GAP">PPTX↔PDF↔미리보기 불일치 (PPTX_PDF_PARITY_GAP)</option>
+              <option value="LAYOUT_CLIP_OR_OVERFLOW">텍스트 잘림·겹침·레이아웃 이탈 (LAYOUT_CLIP_OR_OVERFLOW)</option>
+              <option value="TYPOGRAPHY_HIERARCHY_WEAKNESS">서체·위계·인쇄 가독성 약함 (TYPOGRAPHY_HIERARCHY_WEAKNESS)</option>
+              <option value="JARGON_OR_HYPE_LEXICON">낯선 전문용어·과장 표현 (JARGON_OR_HYPE_LEXICON)</option>
+              <option value="INTER_SLIDE_TAUTOLOGY">슬라이드 간 동어반복·중복 (INTER_SLIDE_TAUTOLOGY)</option>
+              <option value="EDITORIAL_STYLE_PREFERENCE">에디션·문체·구성 개선 제안 (EDITORIAL_STYLE_PREFERENCE)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="pinExactQuote">문제 문구 원문 또는 UI 위치</label>
+            <input id="pinExactQuote" class="field-input" type="text" placeholder="예: '보증금 차감 수익률' 표현 또는 Slide 4 우하단 범례">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="pinSuggestedFix">현업 관점 개선 제안</label>
+          <input id="pinSuggestedFix" class="field-input" type="text" placeholder="예: '보증금 승계 후 실투입액 기준 연 임대수익률'로 풀어쓰면 50대 대표님도 바로 이해함">
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;">
+          <button type="button" class="primary-btn" id="addPinBtn" style="min-height:44px;">+ 빨간펜 공진화 핀 등록</button>
+        </div>
+      </div>
+
+      <div class="pin-list" id="pinList"></div>
+    </section>
+
+    <!-- 4. Submission & Export -->
+    <section class="card" id="sec-submit">
+      <div class="chapter-head">
+        <div>
+          <h2>4. 서버 제출 · R18 공진화 데이터 회수</h2>
+          <div style="font-size:0.84em;color:var(--muted);">자동 저장된 내용을 서버 워크벤치와 R18 공진화 입력 JSON으로 한 번에 회수합니다.</div>
+        </div>
+      </div>
+
+      <div class="consent-box">
+        <label for="telemetryConsentChk">
+          <input type="checkbox" id="telemetryConsentChk" checked>
+          <span>🔒 익명 사용성 신호(단계 판정·힌트 열림 여부·화면 크기만 기록, 직접 입력한 매물·상호 글자는 미전송) 함께 보내기</span>
+        </label>
+        <span style="font-size:0.85em;color:var(--muted);">끄셔도 로컬 JSON/마크다운 저장은 동일하게 동작합니다.</span>
+      </div>
+
+      <div class="action-grid no-print">
+        <button type="button" class="primary-btn" id="submitServerBtn">🚀 서버에 제출 &amp; 공진화 루프 전송</button>
+        <button type="button" class="secondary-btn" id="downloadJsonBtn">📦 R18 공진화 JSON 다운로드</button>
+        <button type="button" class="secondary-btn" id="copySummaryBtn">💬 카톡/채팅 요약 복사</button>
+        <button type="button" class="secondary-btn" id="downloadMdBtn">📝 마크다운 결과서(.md) 저장</button>
+      </div>
+
+      <div id="submitBanner" class="banner" role="status" aria-live="polite"></div>
+
+      <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <span style="font-size:0.8em;color:var(--muted);">로컬 브라우저 자동 저장 키: <code>credeal-basic-im-2tester-uat-v1</code></span>
+        <button type="button" class="ibtn no-print" id="resetAllBtn">↺ 전체 기록 초기화</button>
+      </div>
+
+      <details class="info-box" id="payloadPreviewDetails">
+        <summary>
+          <span>🔍 실시간 R18 공진화 페이로드 · 카톡 요약 미리보기</span>
+          <span>펼치기 ▾</span>
+        </summary>
+        <pre class="preview-pre" id="payloadPreviewPre"></pre>
+      </details>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toastEl" role="status" aria-live="polite"></div>
+
+<script>
+(function() {
+  var STORAGE_KEY = 'credeal-basic-im-2tester-uat-v1';
+  var WORKBENCH_ID = 'qa-basic-im-uat-2tester-v1';
+  var COHORT_ID = 'im-uat-2tester-v1';
+
+  var MISSIONS = [
+    {
+      id: 'A1',
+      testerRole: 'A',
+      roleLabel: '테스터 A · 작성자',
+      severity: 'S1',
+      targetTime: '권장 5분 이내',
+      title: '첫 투자설명서 만들고 공적장부·지적도·입지 대조하기',
+      goal: '보유 중인 실매물(또는 합성 키트 ① 사옥형) 1건을 고객 미팅용 Basic IM으로 처음 생성한 뒤, 건물 제원·지적도·공시지가·역세권 정보가 공부와 맞는지 확인하세요.',
+      hints: [
+        '상단 [제안서(IM)] 작업실에서 매물 메모 또는 건축물 정보로 새 제안서를 시작할 수 있습니다.',
+        '지적도·토지이음(otherLaws)·10년 공시지가가 자동으로 채워지는지 4~5면을 살펴보세요.',
+        '용어나 단위(대지 평당가, 보증금 차감 수익률)가 한눈에 읽히지 않으면 그대로 메모에 남겨 주세요.'
+      ]
+    },
+    {
+      id: 'A2',
+      testerRole: 'A',
+      roleLabel: '테스터 A · 작성자',
+      severity: 'S1',
+      targetTime: '권장 5분 이내',
+      title: 'Studio에서 구성 전환 · 문구 수정 · 1:1 인쇄 미리보기 → PDF 저장',
+      goal: '생성한 제안서의 표지 또는 핵심 투자 문구 2곳을 직접(또는 AI 다듬기로) 고치고, 구성 방식과 디자인 에디션을 확인한 뒤 실제 출력 화면과 똑같은지 보고 PDF로 저장하세요.',
+      hints: [
+        '상단 [표준 구성] / [매물 유형 맞춤] 전환 후 [인쇄 미리보기]를 누르면 실제 A4 1:1 판면을 미리 볼 수 있습니다.',
+        '내가 고친 문구가 미리보기와 내려받은 PDF 파일 양쪽에 그대로 들어갔는지 확인해 주세요.'
+      ]
+    },
+    {
+      id: 'A3',
+      testerRole: 'A',
+      roleLabel: '테스터 A · 작성자',
+      severity: 'S1',
+      targetTime: '권장 4분 이내',
+      title: 'PPTX 내려받아 내 PC 파워포인트에서 직접 수정·재저장하기',
+      goal: '같은 수정본을 파워포인트(.pptx) 파일로 내려받아 본인 컴퓨터 Microsoft PowerPoint에서 열어 보고, 문구 한 줄을 직접 고쳐 다른 이름으로 다시 저장하세요.',
+      hints: [
+        '열 때 "파일 내용에 문제가 있습니다 / 복구" 경고창이 0건이어야 정상입니다.',
+        '표제어(Gowun Batang)와 본문(Pretendard) 서체가 뭉개지거나 글상자 밖으로 넘치지 않는지 확인하세요.'
+      ]
+    },
+    {
+      id: 'A4',
+      testerRole: 'A',
+      roleLabel: '테스터 A · 작성자',
+      severity: 'S0',
+      targetTime: '권장 4분 이내',
+      title: '블라인드(비공개) 제안서 + 비공개 메모 분리 생성 후 테스터 B에게 전달하기',
+      goal: '매물의 건물명·상세 번지·임차인 상호는 가리고, 매도 사유·가격 조정 여지 같은 내부 메모는 별도 분리해 비공개 제안서(또는 공유 링크)를 만든 뒤 테스터 B에게 전달하세요. 전달 후 한 번 가격이나 문구를 고쳐 보되 다시 발행하지는 마세요.',
+      hints: [
+        '키트 ②(당산 블라인드) 또는 임차인 2곳 이하 매물로 시험하면 역산 차단 여부까지 함께 볼 수 있습니다.',
+        '테스터 B에게 일반(공개) 제안서와 블라인드 제안서 링크·파일을 구분 없이 넘겨 교차 검수를 진행합니다.'
+      ]
+    },
+    {
+      id: 'B1',
+      testerRole: 'B',
+      roleLabel: '테스터 B · 수신/검수자',
+      severity: 'S1',
+      targetTime: '권장 3분 이내',
+      title: '사전 설명 없이 받은 웹·PDF 첫인상 & 핵심 수치 1분 검수',
+      goal: '테스터 A에게 전달받은 링크·PDF를 사전 설명 없이 처음 열었을 때, 1~2면만 보고도 매물의 핵심 가치(대지 평당가·매매가·수익률/사옥 활용성)와 신뢰 근거가 한눈에 들어오는지 평가하세요.',
+      hints: [
+        '수익률 산식 설명이나 기준일·출처 표기가 작거나 헷갈리면 다듬기/핀으로 기록해 주세요.',
+        '테스터 A가 발행 전에 몰래 고쳐 놓은 미승인 초안 문구가 고객 화면에 섞여 보이지 않는지도 함께 봅니다.'
+      ]
+    },
+    {
+      id: 'B2',
+      testerRole: 'B',
+      roleLabel: '테스터 B · 수신/검수자',
+      severity: 'S0',
+      targetTime: '권장 3분 이내',
+      title: '블라인드 비공개 경계 교차 검증 (번지 · 건물명 · 상호 · 비공개 메모 0건)',
+      goal: '비공개(블라인드) 자료의 웹 화면, 다운로드한 PDF·PPTX 전체와 렌트롤 요약에서 상세 지번·도로명 건물번호·건물 고유명칭·임차 상호·임차인 2인 이하 개별 월세 역산·중개인 비공개 메모가 단 한 글자도 보이지 않는지 확인하세요.',
+      hints: [
+        'Ctrl+F로 실제 번지 숫자, 건물명 일부, 비공개 메모 키워드를 검색했을 때 0건이어야 합니다.',
+        '반대로 "주변 상가 270곳", "자가 82㎡" 같은 정상 문구가 422 차단되지 않고 잘 나오는지도 확인하세요.'
+      ]
+    },
+    {
+      id: 'B3',
+      testerRole: 'B',
+      roleLabel: '테스터 B · 수신/검수자',
+      severity: 'S0',
+      targetTime: '권장 4분 이내',
+      title: '서체 미설치 PC MS PowerPoint 열람(REH-OFFICE-EXT) & PDF 한글 Ctrl+F',
+      goal: 'Pretendard·Gowun Batang 서체가 설치되지 않은 외부 Windows PC에서 받은 .pptx 파일을 Microsoft PowerPoint로 열어 손상 경고 없이 서체가 유지되고 수정·저장이 되는지, 그리고 PDF에서 한글 Ctrl+F 검색과 복사 시 자소 분리가 없는지 확인하세요.',
+      hints: [
+        '로컬 PC에 이미 Pretendard가 설치되어 있다면, 사전 리허설 파일(02-owner-seocho.pptx, 07-income-dangsan-blind.pptx)을 서체 미설치 PC로 옮겨 한 번 확인하세요.',
+        'PDF에서 "서초" 또는 "임대"를 Ctrl+F 검색하고, 메모장에 복사해 붙여 넣어 글자가 깨지지 않는지 확인합니다.'
+      ]
+    },
+    {
+      id: 'B4',
+      testerRole: 'B',
+      roleLabel: '테스터 B · 수신/검수자',
+      severity: 'S1',
+      targetTime: '권장 4분 이내',
+      title: 'A4 가로 컬러/흑백 실물 출력 가독성 & PPTX↔PDF 일치 검수',
+      goal: 'PDF(02-owner-seocho.pdf 또는 직접 생성본)를 A4 가로 컬러 1부·흑백 1부로 실제 인쇄해 하단 각주·지적도 필지 경계·카카오맵 마커가 선명히 읽히는지, PPTX와 PDF의 면수와 핵심 수치가 100% 일치하는지 확인하세요.',
+      hints: [
+        '흑백 출력 시 지도 번호 마커와 표 음영 구분이 사라지지 않는지 눈으로 대조해 주세요.',
+        '슬라이드 수나 평/㎡, 수익률 표기가 PPTX와 PDF 사이에서 달라지면 PPTX_PDF_PARITY_GAP 핀으로 등록합니다.'
+      ]
+    }
+  ];
+
+  var AXES = [
+    { key: 'copy_persuasion_clarity', label: '카피 설득력 · 명료성', desc: '첫인상, 투자 포인트, 행동 유도가 군더더기 없이 명확한가' },
+    { key: 'fact_math_legal_integrity', label: '사실 · 수치 · 공법 정합성', desc: '공적장부·면적·평당가·수익률·출처와 블라인드 방어가 무결한가' },
+    { key: 'posture_audience_fit', label: '매물유형 · 수신자 적합성', desc: '임대/사옥/개발/매매/운영형 맥락과 매수자 첫 5분 질문에 맞는가' },
+    { key: 'typography_editorial_craft', label: '서체 · 지면 편집 완성도', desc: 'Gowun Batang/Pretendard/Inter 위계, 여백, A4 인쇄 가독성이 훌륭한가' },
+    { key: 'dual_channel_parity', label: 'PPTX ↔ PDF ↔ 미리보기 일치', desc: '세 채널 간 수치·슬라이드 수·편집본 반영·디자인 정합성이 1:1인가' }
+  ];
+
+  function createDefaultState() {
+    var missions = {};
+    MISSIONS.forEach(function(m) {
+      missions[m.id] = { status: 'PENDING', elapsedSeconds: 0, note: '' };
+    });
+    return {
+      sessionId: 'im2u-' + Math.random().toString(36).slice(2, 10),
+      fs: '2',
+      theme: 'light',
+      activeRole: 'ALL',
+      focusMode: false,
+      focusIndex: 0,
+      telemetryConsent: true,
+      meta: { testerA: '', testerB: '', assetType: '', shareLink: '' },
+      missions: missions,
+      hintsOpened: {},
+      axisScores: {
+        copy_persuasion_clarity: 4.5,
+        fact_math_legal_integrity: 4.5,
+        posture_audience_fit: 4.5,
+        typography_editorial_craft: 4.5,
+        dual_channel_parity: 4.5
+      },
+      preferences: {
+        adoptScore: '4',
+        seniorClarity: 'clear',
+        preferredProfile: 'v2.5',
+        preferredEdition: 'institutional_standard',
+        debriefNote: ''
+      },
+      pins: []
+    };
+  }
+
+  function loadState() {
+    var def = createDefaultState();
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return def;
+      var p = JSON.parse(raw);
+      if (!p || typeof p !== 'object') return def;
+      def.sessionId = p.sessionId || def.sessionId;
+      def.fs = p.fs || def.fs;
+      def.theme = p.theme || def.theme;
+      def.activeRole = p.activeRole || def.activeRole;
+      def.focusMode = Boolean(p.focusMode);
+      def.focusIndex = Number(p.focusIndex || 0);
+      def.telemetryConsent = p.telemetryConsent !== false;
+      def.meta = Object.assign({}, def.meta, p.meta || {});
+      MISSIONS.forEach(function(m) {
+        if (p.missions && p.missions[m.id]) {
+          def.missions[m.id] = Object.assign({}, def.missions[m.id], p.missions[m.id]);
+        }
+      });
+      def.hintsOpened = Object.assign({}, p.hintsOpened || {});
+      AXES.forEach(function(a) {
+        if (p.axisScores && typeof p.axisScores[a.key] === 'number') {
+          def.axisScores[a.key] = p.axisScores[a.key];
+        }
+      });
+      def.preferences = Object.assign({}, def.preferences, p.preferences || {});
+      def.pins = Array.isArray(p.pins) ? p.pins : [];
+      return def;
+    } catch (e) {
+      return def;
+    }
+  }
+
+  var state = loadState();
+  var timerHandles = {};
+
+  function saveState() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+    renderStatsAndPreview();
+  }
+
+  function toast(msg) {
+    var el = document.getElementById('toastEl');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function() { el.classList.remove('show'); }, 2600);
+  }
+
+  function formatSec(sec) {
+    var s = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+
+  function computeOverallAvg() {
+    var sum = 0;
+    AXES.forEach(function(a) { sum += Number(state.axisScores[a.key] || 0); });
+    return Number((sum / AXES.length).toFixed(2));
+  }
+
+  function applyQueryOverrides() {
+    try {
+      var qs = new URLSearchParams(window.location.search);
+      var t = (qs.get('tester') || '').trim().toUpperCase();
+      if (t === 'A' || t === 'B') state.activeRole = t;
+      var suffix = window.location.search || '';
+      if (suffix) {
+        ['navSignoff', 'navTestguide', 'openImLink'].forEach(function(id) {
+          var a = document.getElementById(id);
+          if (a && qs.get('qaKey')) {
+            var base = a.getAttribute('href').split('?')[0];
+            a.setAttribute('href', base + '?qaKey=' + encodeURIComponent(qs.get('qaKey')));
+          }
+        });
+      }
+    } catch (e) {}
+  }
+
+  function createEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  }
+
+  function renderMissionCard(m) {
+    var rec = state.missions[m.id] || { status: 'PENDING', elapsedSeconds: 0, note: '' };
+    var card = createEl('article', 'mission-card verdict-' + rec.status);
+    card.setAttribute('data-mission-id', m.id);
+    card.setAttribute('data-role', m.testerRole);
+
+    var top = createEl('div', 'mission-top');
+    var badges = createEl('div', 'badges');
+    badges.appendChild(createEl('span', 'badge-id', m.id));
+    badges.appendChild(createEl('span', 'badge-role', m.roleLabel));
+    badges.appendChild(createEl('span', m.severity === 'S0' ? 'badge-s0' : 'badge-s1', m.severity === 'S0' ? 'S0 필수보장 (0건)' : 'S1 품질목표'));
+    badges.appendChild(createEl('span', 'badge-s1', m.targetTime));
+    top.appendChild(badges);
+    card.appendChild(top);
+
+    card.appendChild(createEl('h3', '', m.title));
+    card.appendChild(createEl('div', 'goal-box', '🎯 목표: ' + m.goal));
+
+    var det = createEl('details', 'hint-box');
+    if (state.hintsOpened[m.id]) det.setAttribute('open', '');
+    var sumEl = createEl('summary');
+    sumEl.appendChild(createEl('span', '', '💡 막혔을 때만 여는 보조 힌트 (열림 자동 계측)'));
+    var hintStateSpan = createEl('span', '', state.hintsOpened[m.id] ? '열림 기록됨' : '펼치기 ▾');
+    sumEl.appendChild(hintStateSpan);
+    det.appendChild(sumEl);
+
+    var hb = createEl('div', 'hint-body');
+    var ul = createEl('ul');
+    m.hints.forEach(function(h) {
+      ul.appendChild(createEl('li', '', h));
+    });
+    hb.appendChild(ul);
+    det.appendChild(hb);
+    det.addEventListener('toggle', function() {
+      if (det.open && !state.hintsOpened[m.id]) {
+        state.hintsOpened[m.id] = true;
+        hintStateSpan.textContent = '열림 기록됨';
+        saveState();
+      }
+    });
+    card.appendChild(det);
+
+    var ctrls = createEl('div', 'mission-controls no-print');
+    var timerRow = createEl('div', 'timer-row');
+    var readout = createEl('span', 'timer-readout', formatSec(rec.elapsedSeconds));
+    readout.id = 'timerReadout-' + m.id;
+    var timerBtn = createEl('button', 'vbtn', '⏱ 시작');
+    timerBtn.type = 'button';
+    var secInput = createEl('input', 'sec-input');
+    secInput.type = 'number';
+    secInput.min = '0';
+    secInput.setAttribute('aria-label', m.id + ' 소요 시간(초)');
+    secInput.value = String(rec.elapsedSeconds || 0);
+    secInput.title = '소요 시간(초) 직접 수정 가능';
+
+    timerBtn.addEventListener('click', function() {
+      if (timerHandles[m.id]) {
+        clearInterval(timerHandles[m.id]);
+        delete timerHandles[m.id];
+        timerBtn.textContent = '⏱ 이어 측정';
+        saveState();
+      } else {
+        timerBtn.textContent = '⏹ 정지';
+        timerHandles[m.id] = setInterval(function() {
+          state.missions[m.id].elapsedSeconds = Number(state.missions[m.id].elapsedSeconds || 0) + 1;
+          readout.textContent = formatSec(state.missions[m.id].elapsedSeconds);
+          secInput.value = String(state.missions[m.id].elapsedSeconds);
+        }, 1000);
+      }
+    });
+
+    secInput.addEventListener('change', function() {
+      var val = Math.max(0, Math.floor(Number(secInput.value) || 0));
+      state.missions[m.id].elapsedSeconds = val;
+      readout.textContent = formatSec(val);
+      saveState();
+    });
+
+    timerRow.appendChild(readout);
+    timerRow.appendChild(timerBtn);
+    timerRow.appendChild(secInput);
+    timerRow.appendChild(createEl('span', '', '초'));
+    ctrls.appendChild(timerRow);
+
+    var vRow = createEl('div', 'verdict-row');
+    var verdictDefs = [
+      { st: 'PASS', lbl: '✓ 통과' },
+      { st: 'NEEDS_POLISH', lbl: '△ 다듬기' },
+      { st: 'FAIL', lbl: '✕ 오류' }
+    ];
+    verdictDefs.forEach(function(vd) {
+      var btn = createEl('button', 'vbtn' + (rec.status === vd.st ? ' active-' + vd.st : ''), vd.lbl);
+      btn.type = 'button';
+      btn.addEventListener('click', function() {
+        var nextSt = state.missions[m.id].status === vd.st ? 'PENDING' : vd.st;
+        state.missions[m.id].status = nextSt;
+        card.className = 'mission-card verdict-' + nextSt;
+        vRow.querySelectorAll('.vbtn').forEach(function(b, idx) {
+          var code = verdictDefs[idx].st;
+          b.className = 'vbtn' + (nextSt === code ? ' active-' + code : '');
+        });
+        saveState();
+      });
+      vRow.appendChild(btn);
+    });
+    ctrls.appendChild(vRow);
+    card.appendChild(ctrls);
+
+    var noteWrap = createEl('div', 'field-group');
+    var noteLbl = createEl('label', '', m.id + ' 현장 반응 · 막힌 지점 메모 (발화 원문 기록 권장)');
+    noteLbl.setAttribute('for', 'note-' + m.id);
+    var noteInp = createEl('input', 'field-input');
+    noteInp.id = 'note-' + m.id;
+    noteInp.type = 'text';
+    noteInp.placeholder = '예: "' + (m.testerRole === 'A' ? '미리보기 버튼을 금방 찾음 / 공법 용어가 살짝 낯섦' : '글자가 커서 읽기 편함 / 흑백 출력 시 지적도 경계 진하기 확인') + '"';
+    noteInp.value = rec.note || '';
+    noteInp.addEventListener('input', function() {
+      state.missions[m.id].note = noteInp.value;
+      saveState();
+    });
+    noteWrap.appendChild(noteLbl);
+    noteWrap.appendChild(noteInp);
+    card.appendChild(noteWrap);
+
+    return card;
+  }
+
+  function renderMissions() {
+    var boxA = document.getElementById('missionsContainerA');
+    var boxB = document.getElementById('missionsContainerB');
+    boxA.textContent = '';
+    boxB.textContent = '';
+    MISSIONS.forEach(function(m) {
+      var card = renderMissionCard(m);
+      if (m.testerRole === 'A') boxA.appendChild(card);
+      else boxB.appendChild(card);
+    });
+  }
+
+  function renderAxes() {
+    var grid = document.getElementById('axisGrid');
+    grid.textContent = '';
+    AXES.forEach(function(a) {
+      var row = createEl('div', 'axis-row');
+      var top = createEl('div', 'axis-top');
+      var left = createEl('div');
+      left.appendChild(createEl('b', '', a.label));
+      left.appendChild(createEl('div', '', a.desc)).style.cssText = 'font-size:0.8em;color:var(--muted);';
+      var pill = createEl('span', 'axis-score-pill', Number(state.axisScores[a.key]).toFixed(1) + '점');
+      top.appendChild(left);
+      top.appendChild(pill);
+      row.appendChild(top);
+
+      var ctrls = createEl('div', 'axis-controls');
+      var range = createEl('input');
+      range.type = 'range';
+      range.min = '1';
+      range.max = '5';
+      range.step = '0.5';
+      range.setAttribute('aria-label', a.label + ' 점수');
+      range.value = String(state.axisScores[a.key]);
+
+      var chips = createEl('div', 'score-chips');
+      [1, 2, 3, 4, 5].forEach(function(num) {
+        var cb = createEl('button', 'chip-btn' + (Number(state.axisScores[a.key]) === num ? ' active' : ''), String(num));
+        cb.type = 'button';
+        cb.addEventListener('click', function() {
+          state.axisScores[a.key] = num;
+          range.value = String(num);
+          pill.textContent = num.toFixed(1) + '점';
+          syncChips();
+          saveState();
+        });
+        chips.appendChild(cb);
+      });
+
+      function syncChips() {
+        chips.querySelectorAll('.chip-btn').forEach(function(btn, idx) {
+          var v = idx + 1;
+          btn.className = 'chip-btn' + (Number(state.axisScores[a.key]) === v ? ' active' : '');
+        });
+      }
+
+      range.addEventListener('input', function() {
+        var v = Number(range.value);
+        state.axisScores[a.key] = v;
+        pill.textContent = v.toFixed(1) + '점';
+        syncChips();
+        saveState();
+      });
+
+      ctrls.appendChild(range);
+      ctrls.appendChild(chips);
+      row.appendChild(ctrls);
+      grid.appendChild(row);
+    });
+  }
+
+  function renderPins() {
+    var list = document.getElementById('pinList');
+    list.textContent = '';
+    if (state.pins.length === 0) {
+      var empty = createEl('div', '', '등록된 빨간펜 핀이 없습니다. 사소한 용어·문구·정렬 의견도 위 양식으로 추가하면 R18 공진화 JSON에 포함됩니다.');
+      empty.style.cssText = 'font-size:0.84em;color:var(--muted);padding:10px 4px;';
+      list.appendChild(empty);
+      return;
+    }
+    state.pins.forEach(function(p, idx) {
+      var item = createEl('div', 'pin-item');
+      var head = createEl('div', 'pin-item-head');
+      var left = createEl('div', 'badges');
+      left.appendChild(createEl('span', p.severity === 'P0' ? 'badge-s0' : 'badge-role', p.severity + ' · ' + p.defectCode));
+      left.appendChild(createEl('span', 'pill', '테스터 ' + p.testerRole + ' · ' + p.channel + ' · ' + (p.slideIndex === 0 ? '전체/UI' : p.slideIndex + '면')));
+      var del = createEl('button', 'vbtn', '삭제');
+      del.type = 'button';
+      del.addEventListener('click', function() {
+        state.pins.splice(idx, 1);
+        renderPins();
+        saveState();
+      });
+      head.appendChild(left);
+      head.appendChild(del);
+      item.appendChild(head);
+      if (p.exactQuote) item.appendChild(createEl('div', 'pin-quote', '원문/위치: ' + p.exactQuote));
+      if (p.suggestedFix) {
+        var fix = createEl('div', '', '개선 제안: ' + p.suggestedFix);
+        fix.style.cssText = 'font-size:0.86em;font-weight:700;color:var(--ink-2);';
+        item.appendChild(fix);
+      }
+      list.appendChild(item);
+    });
+  }
+
+  function buildCoevolutionJsonPayload() {
+    var avg = computeOverallAvg();
+    var p0Count = state.pins.filter(function(p) { return p.severity === 'P0'; }).length;
+    var hintList = Object.keys(state.hintsOpened).filter(function(k) { return state.hintsOpened[k]; });
+    var stepVerdicts = {};
+    var records = {};
+    var totalElapsed = 0;
+    MISSIONS.forEach(function(m) {
+      var rec = state.missions[m.id] || { status: 'PENDING', elapsedSeconds: 0, note: '' };
+      totalElapsed += Number(rec.elapsedSeconds || 0);
+      records[m.id] = {
+        status: rec.status,
+        elapsedSeconds: Number(rec.elapsedSeconds || 0),
+        note: rec.note || ''
+      };
+      if (rec.status === 'PASS' || rec.status === 'FAIL') {
+        stepVerdicts[m.id] = rec.status;
+      } else if (rec.status === 'NEEDS_POLISH') {
+        stepVerdicts[m.id] = 'HOLD';
+      }
+    });
+
+    return {
+      provider: 'human_beta_tester_2person',
+      workbenchId: WORKBENCH_ID,
+      cohort: COHORT_ID,
+      sessionId: state.sessionId,
+      evaluatedAt: new Date().toISOString(),
+      overallScore: avg,
+      hardGateP0Count: p0Count,
+      totalElapsedSeconds: totalElapsed,
+      testers: state.meta,
+      axisScores: Object.assign({}, state.axisScores),
+      preferences: Object.assign({}, state.preferences),
+      hintsOpened: hintList,
+      stepVerdicts: stepVerdicts,
+      missions: records,
+      pins: state.pins.slice()
+    };
+  }
+
+  function buildMarkdownSummary() {
+    var payload = buildCoevolutionJsonPayload();
+    var passCnt = 0, polCnt = 0, failCnt = 0;
+    MISSIONS.forEach(function(m) {
+      var st = payload.missions[m.id].status;
+      if (st === 'PASS') passCnt++;
+      else if (st === 'NEEDS_POLISH') polCnt++;
+      else if (st === 'FAIL') failCnt++;
+    });
+
+    var lines = [
+      '# Basic IM 2인 베타테스터 UAT · 공진화 피드백 결과서',
+      '- **세션 ID**: `' + payload.sessionId + '` (' + payload.evaluatedAt + ')',
+      '- **테스터 A(작성)**: ' + (state.meta.testerA || '(미기재)'),
+      '- **테스터 B(수신)**: ' + (state.meta.testerB || '(미기재)'),
+      '- **대상 매물**: ' + (state.meta.assetType || '(미기재)') + (state.meta.shareLink ? ' · 링크: ' + state.meta.shareLink : ''),
+      '- **미션 집계**: 완료 ' + (passCnt + polCnt + failCnt) + '/8 (통과 ' + passCnt + ' · 다듬기 ' + polCnt + ' · 오류 ' + failCnt + ') · 힌트 열림 ' + payload.hintsOpened.length + '건(' + (payload.hintsOpened.join(', ') || '없음') + ') · 총 ' + payload.totalElapsedSeconds + '초',
+      '- **R18 5축 종합 평균**: **' + payload.overallScore + ' / 5.0** · P0 ' + payload.hardGateP0Count + '건',
+      '  - 카피 설득력 `' + state.axisScores.copy_persuasion_clarity + '` · 사실/수치/공법 `' + state.axisScores.fact_math_legal_integrity + '` · 포스처 적합 `' + state.axisScores.posture_audience_fit + '` · 타이포/편집 `' + state.axisScores.typography_editorial_craft + '` · 듀얼채널 일치 `' + state.axisScores.dual_channel_parity + '`',
+      '- **선호 선택**: 실전 의향 `' + state.preferences.adoptScore + '/5` · 50~60대 가독성 `' + state.preferences.seniorClarity + '` · 선호 구성 `' + state.preferences.preferredProfile + '` · 선호 에디션 `' + state.preferences.preferredEdition + '`',
+      '- **2인 디브리핑 한 줄**: ' + (state.preferences.debriefNote || '(미기재)'),
+      '',
+      '## 미션별 상세 결과',
+      '| 미션 | 판정 | 소요(초) | 힌트열림 | 현장 메모 |',
+      '|:---:|:---:|---:|:---:|:---|'
+    ];
+    MISSIONS.forEach(function(m) {
+      var r = payload.missions[m.id];
+      lines.push('| ' + m.id + ' (' + m.title + ') | ' + r.status + ' | ' + r.elapsedSeconds + ' | ' + (state.hintsOpened[m.id] ? 'Y' : 'N') + ' | ' + String(r.note || '').replace(/\|/g, '/') + ' |');
+    });
+    if (state.pins.length > 0) {
+      lines.push('', '## 빨간펜 공진화 핀 (' + state.pins.length + '건)');
+      state.pins.forEach(function(p, i) {
+        lines.push((i + 1) + '. **[' + p.severity + '][' + p.defectCode + ']** (테스터 ' + p.testerRole + ' · ' + p.channel + ' · ' + (p.slideIndex === 0 ? '전체/UI' : p.slideIndex + '면') + ') — 원문: "' + p.exactQuote + '" → 제안: "' + p.suggestedFix + '"');
+      });
+    }
+    return lines.join('\n');
+  }
+
+  function buildKakaoSummaryText() {
+    var p = buildCoevolutionJsonPayload();
+    var passCnt = 0, polCnt = 0, failCnt = 0;
+    MISSIONS.forEach(function(m) {
+      var st = p.missions[m.id].status;
+      if (st === 'PASS') passCnt++;
+      else if (st === 'NEEDS_POLISH') polCnt++;
+      else if (st === 'FAIL') failCnt++;
+    });
+    var out = [
+      '[크리딜 Basic IM 2인 베타 UAT 완료]',
+      '• 테스터: A(' + (state.meta.testerA || '미기재') + ') / B(' + (state.meta.testerB || '미기재') + ')',
+      '• 미션: 통과 ' + passCnt + ' / 다듬기 ' + polCnt + ' / 오류 ' + failCnt + ' (힌트열림 ' + p.hintsOpened.length + '건)',
+      '• R18 5축 평균: ' + p.overallScore + '/5.0 (의향 ' + state.preferences.adoptScore + '/5, 선호 ' + state.preferences.preferredProfile + '/' + state.preferences.preferredEdition + ')',
+      '• 빨간펜 핀: 총 ' + state.pins.length + '건 (P0 ' + p.hardGateP0Count + '건)'
+    ];
+    if (state.preferences.debriefNote) out.push('• 디브리핑: ' + state.preferences.debriefNote);
+    state.pins.slice(0, 5).forEach(function(pin, idx) {
+      out.push('  ' + (idx + 1) + ') [' + pin.severity + '/' + pin.defectCode + '] ' + (pin.exactQuote || '-') + ' → ' + (pin.suggestedFix || '-'));
+    });
+    return out.join('\n');
+  }
+
+  function renderStatsAndPreview() {
+    var comp = 0, pass = 0, pol = 0, fail = 0;
+    MISSIONS.forEach(function(m) {
+      var st = (state.missions[m.id] && state.missions[m.id].status) || 'PENDING';
+      if (st !== 'PENDING') comp++;
+      if (st === 'PASS') pass++;
+      else if (st === 'NEEDS_POLISH') pol++;
+      else if (st === 'FAIL') fail++;
+    });
+    var hintsCnt = Object.keys(state.hintsOpened).filter(function(k) { return state.hintsOpened[k]; }).length;
+    var avg = computeOverallAvg().toFixed(2);
+    document.getElementById('statCompleted').textContent = String(comp);
+    document.getElementById('statHints').textContent = String(hintsCnt);
+    document.getElementById('statPass').textContent = String(pass);
+    document.getElementById('statPolish').textContent = String(pol);
+    document.getElementById('statFail').textContent = String(fail);
+    document.getElementById('statAvg').textContent = avg;
+    document.getElementById('statPins').textContent = String(state.pins.length);
+    document.getElementById('coevalOverallBadge').textContent = avg;
+    document.getElementById('payloadPreviewPre').textContent = JSON.stringify(buildCoevolutionJsonPayload(), null, 2);
+  }
+
+  function applyRoleFilter() {
+    var role = state.activeRole;
+    document.querySelectorAll('.role-btn').forEach(function(b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-role') === role ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-tester-section]').forEach(function(sec) {
+      var r = sec.getAttribute('data-tester-section');
+      if (role === 'ALL' || role === r) sec.classList.remove('hidden-by-role');
+      else sec.classList.add('hidden-by-role');
+    });
+    applyFocusView();
+  }
+
+  function getVisibleMissionCards() {
+    return Array.prototype.slice.call(document.querySelectorAll('.mission-card')).filter(function(c) {
+      var r = c.getAttribute('data-role');
+      return state.activeRole === 'ALL' || state.activeRole === r;
+    });
+  }
+
+  function applyFocusView() {
+    document.body.classList.toggle('focus-mode', Boolean(state.focusMode));
+    document.getElementById('focusBtn').setAttribute('aria-pressed', state.focusMode ? 'true' : 'false');
+    var cards = getVisibleMissionCards();
+    if (!state.focusMode || cards.length === 0) {
+      document.querySelectorAll('.mission-card').forEach(function(c) { c.classList.remove('focus-hidden'); });
+      return;
+    }
+    if (state.focusIndex < 0) state.focusIndex = 0;
+    if (state.focusIndex >= cards.length) state.focusIndex = cards.length - 1;
+    cards.forEach(function(c, i) {
+      c.classList.toggle('focus-hidden', i !== state.focusIndex);
+    });
+    var activeId = cards[state.focusIndex].getAttribute('data-mission-id');
+    document.getElementById('focusLabel').textContent = '집중 모드: ' + activeId + ' (' + (state.focusIndex + 1) + ' / ' + cards.length + ')';
+  }
+
+  function syncThemeAndFont() {
+    document.documentElement.setAttribute('data-fs', state.fs || '2');
+    document.querySelectorAll('[data-fs]').forEach(function(b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-fs') === String(state.fs) ? 'true' : 'false');
+    });
+    document.documentElement.setAttribute('data-theme', state.theme || 'light');
+    var tb = document.getElementById('themeBtn');
+    tb.setAttribute('aria-pressed', state.theme === 'dark' ? 'true' : 'false');
+    tb.textContent = state.theme === 'dark' ? '☀️ 밝게' : '🌙 어둡게';
+  }
+
+  function bindInputs() {
+    document.querySelectorAll('[data-meta]').forEach(function(el) {
+      var k = el.getAttribute('data-meta');
+      el.value = state.meta[k] || '';
+      el.addEventListener('input', function() {
+        state.meta[k] = el.value;
+        saveState();
+      });
+    });
+    document.querySelectorAll('[data-pref]').forEach(function(el) {
+      var k = el.getAttribute('data-pref');
+      if (state.preferences[k] !== undefined) el.value = state.preferences[k];
+      el.addEventListener('change', function() {
+        state.preferences[k] = el.value;
+        saveState();
+      });
+      if (el.tagName === 'TEXTAREA') {
+        el.addEventListener('input', function() {
+          state.preferences[k] = el.value;
+          saveState();
+        });
+      }
+    });
+
+    var chk = document.getElementById('telemetryConsentChk');
+    chk.checked = state.telemetryConsent !== false;
+    chk.addEventListener('change', function() {
+      state.telemetryConsent = Boolean(chk.checked);
+      saveState();
+      toast(state.telemetryConsent ? '익명 사용성 신호 전송이 켜졌습니다.' : '익명 사용성 신호 전송이 꺼졌습니다.');
+    });
+
+    document.querySelectorAll('.seg [data-fs]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        state.fs = btn.getAttribute('data-fs');
+        syncThemeAndFont();
+        saveState();
+      });
+    });
+
+    document.getElementById('themeBtn').addEventListener('click', function() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      syncThemeAndFont();
+      saveState();
+    });
+
+    document.getElementById('focusBtn').addEventListener('click', function() {
+      state.focusMode = !state.focusMode;
+      applyFocusView();
+      saveState();
+    });
+    document.getElementById('focusPrevBtn').addEventListener('click', function() {
+      state.focusIndex = Math.max(0, state.focusIndex - 1);
+      applyFocusView();
+      saveState();
+    });
+    document.getElementById('focusNextBtn').addEventListener('click', function() {
+      var len = getVisibleMissionCards().length;
+      state.focusIndex = Math.min(Math.max(0, len - 1), state.focusIndex + 1);
+      applyFocusView();
+      saveState();
+    });
+
+    document.getElementById('printBtn').addEventListener('click', function() {
+      window.print();
+    });
+    document.getElementById('menuBtn').addEventListener('click', function() {
+      document.body.classList.toggle('nav-open');
+    });
+    document.getElementById('scrim').addEventListener('click', function() {
+      document.body.classList.remove('nav-open');
+    });
+    document.querySelectorAll('[data-toc]').forEach(function(a) {
+      a.addEventListener('click', function() {
+        document.body.classList.remove('nav-open');
+        document.querySelectorAll('.toc-link').forEach(function(t) { t.classList.remove('active'); });
+        a.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.role-btn').forEach(function(b) {
+      b.addEventListener('click', function() {
+        state.activeRole = b.getAttribute('data-role') || 'ALL';
+        state.focusIndex = 0;
+        applyRoleFilter();
+        saveState();
+      });
+    });
+
+    document.querySelectorAll('.copy-kit-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var targetId = btn.getAttribute('data-copy-target');
+        var src = document.getElementById(targetId);
+        if (!src) return;
+        copyTextSafe(src.textContent || '', '합성 테스트 메모가 복사되었습니다!');
+      });
+    });
+
+    document.getElementById('addPinBtn').addEventListener('click', function() {
+      var quote = document.getElementById('pinExactQuote').value.trim();
+      var fix = document.getElementById('pinSuggestedFix').value.trim();
+      if (!quote && !fix) {
+        toast('문제 문구 원문 또는 개선 제안 중 하나는 입력해 주세요.');
+        return;
+      }
+      state.pins.push({
+        id: 'pin_' + Date.now().toString(36),
+        testerRole: document.getElementById('pinTester').value,
+        channel: document.getElementById('pinChannel').value,
+        slideIndex: Number(document.getElementById('pinSlide').value || 0),
+        severity: document.getElementById('pinSeverity').value,
+        defectCode: document.getElementById('pinDefectCode').value,
+        exactQuote: quote,
+        suggestedFix: fix,
+        createdAt: new Date().toISOString()
+      });
+      document.getElementById('pinExactQuote').value = '';
+      document.getElementById('pinSuggestedFix').value = '';
+      renderPins();
+      saveState();
+      toast('빨간펜 공진화 핀이 등록되었습니다.');
+    });
+
+    document.getElementById('submitServerBtn').addEventListener('click', submitToServer);
+    document.getElementById('downloadJsonBtn').addEventListener('click', function() {
+      var payload = buildCoevolutionJsonPayload();
+      triggerDownload(
+        'credeal-basic-im-2tester-uat-' + state.sessionId + '.json',
+        JSON.stringify(payload, null, 2),
+        'application/json;charset=utf-8'
+      );
+      toast('R18 공진화 JSON 파일이 다운로드되었습니다.');
+    });
+    document.getElementById('downloadMdBtn').addEventListener('click', function() {
+      triggerDownload(
+        'CRE_Basic_IM_2인베타_UAT_결과서_' + new Date().toISOString().slice(0, 10) + '.md',
+        buildMarkdownSummary(),
+        'text/markdown;charset=utf-8'
+      );
+      toast('마크다운 결과서(.md)가 다운로드되었습니다.');
+    });
+    document.getElementById('copySummaryBtn').addEventListener('click', function() {
+      copyTextSafe(buildKakaoSummaryText(), '카톡/채팅 보고용 요약이 복사되었습니다!');
+    });
+    document.getElementById('resetAllBtn').addEventListener('click', function() {
+      if (!window.confirm('기록하신 미션 판정·채점·빨간펜 핀을 모두 초기화할까요?')) return;
+      Object.keys(timerHandles).forEach(function(k) { clearInterval(timerHandles[k]); });
+      timerHandles = {};
+      state = createDefaultState();
+      saveState();
+      renderMissions();
+      renderAxes();
+      renderPins();
+      bindStaticFieldValues();
+      applyRoleFilter();
+      syncThemeAndFont();
+      toast('초기화되었습니다.');
+    });
+  }
+
+  function bindStaticFieldValues() {
+    document.querySelectorAll('[data-meta]').forEach(function(el) {
+      el.value = state.meta[el.getAttribute('data-meta')] || '';
+    });
+    document.querySelectorAll('[data-pref]').forEach(function(el) {
+      var k = el.getAttribute('data-pref');
+      if (state.preferences[k] !== undefined) el.value = state.preferences[k];
+    });
+    document.getElementById('telemetryConsentChk').checked = state.telemetryConsent !== false;
+  }
+
+  function copyTextSafe(txt, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function() { toast(okMsg); }).catch(function() {
+        fallbackCopy(txt, okMsg);
+      });
+    } else {
+      fallbackCopy(txt, okMsg);
+    }
+  }
+
+  function fallbackCopy(txt, okMsg) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast(okMsg);
+    } catch (e) {
+      toast('복사에 실패했습니다. 미리보기 창에서 직접 복사해 주세요.');
+    }
+  }
+
+  function triggerDownload(fileName, content, mime) {
+    var blob = new Blob(['\uFEFF' + content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function setBanner(tone, msg) {
+    var b = document.getElementById('submitBanner');
+    b.className = 'banner ' + tone;
+    b.textContent = msg;
+  }
+
+  function submitToServer() {
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') {
+      setBanner('err', '오프라인 HTML 파일(file://)로 열어 계신 상태입니다. [R18 공진화 JSON 다운로드] 또는 [마크다운 저장]으로 전달해 주세요.');
+      return;
+    }
+    var payload = buildCoevolutionJsonPayload();
+    var endpoint = '/api/public/qa-workbench' + (window.location.search || '');
+    var qaKey = '';
+    try {
+      qaKey = (new URLSearchParams(window.location.search).get('qaKey') || '').trim();
+    } catch (e) {}
+    var headers = { 'Content-Type': 'application/json' };
+    if (qaKey) headers['x-qa-access-key'] = qaKey;
+
+    var submitBody = {
+      mode: 'submit',
+      workbenchId: WORKBENCH_ID,
+      sessionId: payload.sessionId,
+      testerName: state.meta.testerA || state.meta.testerB || '2인베타테스터',
+      testerOrg: '2인UAT(A:' + (state.meta.testerA || '-') + '/B:' + (state.meta.testerB || '-') + ')',
+      elapsedSeconds: payload.totalElapsedSeconds,
+      overallComment: buildMarkdownSummary().slice(0, 1950),
+      scratchLinks: state.meta.shareLink ? { approvedImUrl: state.meta.shareLink } : {},
+      records: payload.missions
+    };
+
+    fetch(endpoint, {
+      method: 'POST',
+      credentials: 'include',
+      headers: headers,
+      body: JSON.stringify(submitBody)
+    })
+      .then(function(res) {
+        return res.json().catch(function() { return null; }).then(function(json) {
+          return { ok: res.ok, status: res.status, json: json };
+        });
+      })
+      .then(function(result) {
+        if (!result.ok || !result.json || !result.json.ok) {
+          setBanner('err', (result.json && result.json.error) || '서버 저장에 실패했습니다 (HTTP ' + result.status + '). [R18 공진화 JSON 다운로드]로 안전하게 저장해 전달해 주세요.');
+          return;
+        }
+        if (state.telemetryConsent !== false) {
+          var vw = window.innerWidth || 1280;
+          var vb = vw < 640 ? 'mobile' : (vw < 1100 ? 'tablet' : 'desktop');
+          fetch(endpoint, {
+            method: 'POST',
+            credentials: 'include',
+            headers: headers,
+            keepalive: true,
+            body: JSON.stringify({
+              mode: 'zero_hint_telemetry',
+              sessionId: payload.sessionId,
+              cohort: COHORT_ID,
+              actorRole: state.activeRole === 'B' ? 'tester' : 'broker',
+              guideKind: state.activeRole === 'B' ? 'planner_kit' : 'broker_kit',
+              consentGranted: true,
+              viewportBucket: vb,
+              hintsOpened: payload.hintsOpened,
+              stepVerdicts: payload.stepVerdicts
+            })
+          }).catch(function() {});
+        }
+        setBanner('ok', '✓ 서버 워크벤치 제출 및 공진화 신호 기록이 완료되었습니다! [R18 공진화 JSON 다운로드]도 함께 보관하실 수 있습니다.');
+        toast('서버 제출 완료!');
+      })
+      .catch(function() {
+        setBanner('err', '네트워크 오류로 서버에 연결하지 못했습니다. [R18 공진화 JSON 다운로드]로 결과를 저장해 주세요.');
+      });
+  }
+
+  applyQueryOverrides();
+  syncThemeAndFont();
+  renderMissions();
+  renderAxes();
+  renderPins();
+  bindInputs();
+  applyRoleFilter();
+  renderStatsAndPreview();
+})();
+</script>
+</body>
+</html>

@@ -36,13 +36,19 @@ export function buildEditionRibbonAndCoverSummary(params: CoverRibbonBuilderPara
     : Array.isArray(heroStats)
       ? heroStats
       : [];
-  const findStatVal = (re: RegExp) => sumMetrics.find((m) => re.test(String(m?.label || '')))?.value || '';
+  const findStatVal = (re: RegExp, excludeRe?: RegExp) =>
+    sumMetrics.find((m) => {
+      const lbl = String(m?.label || '');
+      return re.test(lbl) && (!excludeRe || !excludeRe.test(lbl));
+    })?.value || '';
 
-  const askDisp = buildingPriceValue || findStatVal(/매매|희망가|매각/) || coverPriceBand || '';
+  const askDisp = buildingPriceValue || findStatVal(/매매|희망가|매각/, /평당|단가/) || coverPriceBand || '';
   const landDisp =
-    findStatVal(/대지/) || (fallbackLandSqm > 0 ? `${Number(fallbackLandSqm.toFixed(1)).toLocaleString('ko-KR')}㎡` : '');
+    findStatVal(/대지/, /평당|단가|매매가/) ||
+    (fallbackLandSqm > 0 ? `${Number(fallbackLandSqm.toFixed(1)).toLocaleString('ko-KR')}㎡` : '');
   const gfaDisp =
-    findStatVal(/연면적/) || (fallbackGfaSqm > 0 ? `${Number(fallbackGfaSqm.toFixed(1)).toLocaleString('ko-KR')}㎡` : '');
+    findStatVal(/연면적/, /평당|단가|매매가/) ||
+    (fallbackGfaSqm > 0 ? `${Number(fallbackGfaSqm.toFixed(1)).toLocaleString('ko-KR')}㎡` : '');
   const yieldDisp = findStatVal(/수익률|Cap\s*Rate/i);
   const eqDisp = findStatVal(/보증금\s*(?:차감|승계)|실투입액|실투자금/);
   const compLedger: Array<[string, string]> = Array.isArray(complementaryLedgerRows) ? complementaryLedgerRows : [];

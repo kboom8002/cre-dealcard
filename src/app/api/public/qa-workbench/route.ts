@@ -105,6 +105,14 @@ import {
   QA_BETA_V4_WORKBENCH_ID,
 } from "@/lib/testguide/beta-v4-post-coevolution-data";
 import {
+  BASIC_IM_UAT_2TESTER_CHECK_ITEMS,
+  QA_BASIC_IM_UAT_2TESTER_WORKBENCH_ID,
+} from "@/lib/testguide/basic-im-uat-2tester-data";
+import {
+  QA_UX_R4_UAT_2TESTER_WORKBENCH_ID,
+  UX_R4_UAT_2TESTER_CHECK_ITEMS,
+} from "@/lib/testguide/ux-r4-uat-2tester-data";
+import {
   LIVE_14CASE_CASE_IDS,
   QA_LIVE_14CASE_SHOWCASE_WORKBENCH_ID,
 } from "@/lib/qa/live-14case-showcase-types";
@@ -673,6 +681,16 @@ function computeWorkbenchSummary(rawRecords: unknown, workbenchId = "") {
         }))
       : workbenchId === QA_BETA_V4_WORKBENCH_ID
       ? BETA_V4_ALL_CHECK_ITEMS.map((s) => ({
+          key: s.id,
+          severity: s.severityOnFail,
+        }))
+      : workbenchId === QA_BASIC_IM_UAT_2TESTER_WORKBENCH_ID
+      ? BASIC_IM_UAT_2TESTER_CHECK_ITEMS.map((s) => ({
+          key: s.id,
+          severity: s.severityOnFail,
+        }))
+      : workbenchId === QA_UX_R4_UAT_2TESTER_WORKBENCH_ID
+      ? UX_R4_UAT_2TESTER_CHECK_ITEMS.map((s) => ({
           key: s.id,
           severity: s.severityOnFail,
         }))

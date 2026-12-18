@@ -114,6 +114,22 @@ export async function GET(
         fileName: '05-newsletter-production-review-spa.html',
         downloadName: '크리딜_부동산뉴스_실화면_8종_검수보드.html',
       },
+      'basic-im-uat': {
+        fileName: '06-basic-im-2tester-uat-guide-v1.html',
+        downloadName: '크리딜_Basic_IM_2인베타_UAT가이드_공진화피드백.html',
+      },
+      'im-uat': {
+        fileName: '06-basic-im-2tester-uat-guide-v1.html',
+        downloadName: '크리딜_Basic_IM_2인베타_UAT가이드_공진화피드백.html',
+      },
+      'ux-r4-uat': {
+        fileName: '07-ux-r4-2tester-uat-guide-v1.html',
+        downloadName: '크리딜_UIUX_R4_2인베타_UAT가이드_공진화피드백.html',
+      },
+      'ux-uat': {
+        fileName: '07-ux-r4-2tester-uat-guide-v1.html',
+        downloadName: '크리딜_UIUX_R4_2인베타_UAT가이드_공진화피드백.html',
+      },
     };
     const matchedKit = kitMap[kitId];
     if (!matchedKit) {

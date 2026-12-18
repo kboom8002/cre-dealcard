@@ -439,6 +439,19 @@ export function applyImDisclosurePolicyToDeck(
       if (Array.isArray(locRight.rows)) {
         locRight.rows = maskKvRows(locRight.rows);
       }
+      if (Array.isArray(locRight.locationGrades)) {
+        locRight.locationGrades = (locRight.locationGrades as UnknownRecord[]).map((g) => {
+          if (!g || typeof g !== 'object') return g;
+          return {
+            ...g,
+            ...(typeof g.label === 'string' ? { label: maskProse(g.label) } : {}),
+            ...(typeof g.basis === 'string' ? { basis: maskProse(g.basis) } : {}),
+          };
+        });
+      }
+      if (typeof locRight.locationGradesNote === 'string') {
+        locRight.locationGradesNote = maskProse(locRight.locationGradesNote);
+      }
     }
   }
 

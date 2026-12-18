@@ -1207,6 +1207,24 @@ export default function QaSignoffHubPage() {
             >
               슈도 골든 검수표 v4.0 ↗
             </Link>
+            <a
+              href={appendQaParamsToHref("/api/public/testguide-assets/kits/basic-im-uat")}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="open-basic-im-uat-kit-btn"
+              className="min-h-[44px] inline-flex items-center px-3.5 rounded-xl bg-amber-700 hover:bg-amber-800 border border-amber-700 text-[15px] font-extrabold text-white whitespace-nowrap"
+            >
+              📗 Basic IM 2인 UAT 가이드 ↗
+            </a>
+            <a
+              href={appendQaParamsToHref("/api/public/testguide-assets/kits/ux-r4-uat")}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="open-ux-r4-uat-kit-btn"
+              className="min-h-[44px] inline-flex items-center px-3.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 border border-indigo-700 text-[15px] font-extrabold text-white whitespace-nowrap"
+            >
+              🧭 UI/UX R4 2인 UAT 가이드 ↗
+            </a>
           </nav>
         </div>
       </header>

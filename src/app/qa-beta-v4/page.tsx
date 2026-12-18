@@ -317,6 +317,32 @@ export default function QaBetaV4Page() {
             <span className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[#B91C1C] tabular-nums">
               오류 {summary.fail}
             </span>
+            <a
+              href={
+                qaKey
+                  ? `/api/public/testguide-assets/kits/basic-im-uat?qaKey=${encodeURIComponent(qaKey)}`
+                  : '/api/public/testguide-assets/kits/basic-im-uat'
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="beta-v4-open-basic-im-uat-kit"
+              className="min-h-[44px] inline-flex items-center rounded-lg bg-[#18335F] px-3 py-1.5 text-sm font-extrabold text-[#F6D27A] hover:bg-[#234B8E]"
+            >
+              📗 Basic IM 2인 UAT HTML 가이드 ↗
+            </a>
+            <a
+              href={
+                qaKey
+                  ? `/api/public/testguide-assets/kits/ux-r4-uat?qaKey=${encodeURIComponent(qaKey)}`
+                  : '/api/public/testguide-assets/kits/ux-r4-uat'
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="beta-v4-open-ux-r4-uat-kit"
+              className="min-h-[44px] inline-flex items-center rounded-lg bg-[#18335F] px-3 py-1.5 text-sm font-extrabold text-[#93C5FD] hover:bg-[#234B8E]"
+            >
+              🧭 UI/UX R4 2인 UAT 가이드 ↗
+            </a>
           </div>
         </div>
       </header>

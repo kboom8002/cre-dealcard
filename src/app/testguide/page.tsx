@@ -870,6 +870,24 @@ export default function TestGuidePage() {
                   >
                     📙 대표중개사용 실전 체험 안내서 열기 ↗
                   </a>
+                  <a
+                    href={`/api/public/testguide-assets/kits/basic-im-uat${qaQuerySuffix}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="open-basic-im-uat-html-kit"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-sm font-extrabold inline-flex items-center gap-1.5 shadow-xs transition"
+                  >
+                    📗 Basic IM 2인 UAT 가이드 (공진화) ↗
+                  </a>
+                  <a
+                    href={`/api/public/testguide-assets/kits/ux-r4-uat${qaQuerySuffix}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="open-ux-r4-uat-html-kit"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-sm font-extrabold inline-flex items-center gap-1.5 shadow-xs transition"
+                  >
+                    🧭 UI/UX R4 2인 UAT 가이드 (기획자·중개인) ↗
+                  </a>
                 </div>
               </div>
 

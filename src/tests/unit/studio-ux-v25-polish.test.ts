@@ -330,7 +330,6 @@ describe('Basic IM Studio UX 2순위 (폰트 리포트 · 1:1 인쇄/PDF 정합 
   });
 
   it('비공개(블라인드) Studio 1:1 인쇄 미리보기 요청 시 상세 지번은 마스킹되고 200 OK 및 isBlind 텔레메트리가 기록된다', async () => {
-    setOfflineEnrichment(null);
     const dealId = `studio-blind-html-${Date.now()}`;
     const blindBody = withLayoutProfile(
       {
