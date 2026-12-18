@@ -1,0 +1,502 @@
+{
+  "commitSha": "964b77d9",
+  "executedAtIso": "2026-12-18T01:18:17.688Z",
+  "periodByCadence": {
+    "daily": "2026-12-18",
+    "weekly": "W51-2026",
+    "monthly": "2026-11"
+  },
+  "outboundCustomerMessagesSent": 0,
+  "newsHygiene": {
+    "totalRows": 535,
+    "macroSeriesRows": 314
+  },
+  "trendAnalysisRevisionsCount": 64,
+  "overallRound7Summary": {
+    "totalGeneratedAll": 144,
+    "totalVerifiedReportedAll": 121,
+    "uniqueCombosEvaluated": 144,
+    "uniqueCombosVerified": 121,
+    "overallVerifiedRatePct": 84,
+    "maxShardElapsedMs": 214334,
+    "totalTokensAll": 464293
+  },
+  "contractAudit": {
+    "verifiedRowsCount": 121,
+    "maxHeadlineDaily": 22,
+    "maxHeadlineWeeklyMonthly": 26,
+    "maxBriefingNfc": 44,
+    "maxCardBriefNfc": 96,
+    "overBudgetBriefings": 0,
+    "overBudgetCards": 0,
+    "offRegionLeaks": 0,
+    "invS0Hits": 0,
+    "invS1Hits": 0,
+    "threeTimesNumberRepeats": 2,
+    "nbspBriefingLines": 363,
+    "totalBriefingLines": 363
+  },
+  "shardRuns": [
+    {
+      "shardId": "ATOMS-V105-DAILY",
+      "phase": "atoms",
+      "cadence": "daily",
+      "periodKey": "2026-12-18",
+      "cycleId": "daily/2026-12-18/r28-v106-atoms",
+      "regionKeys": [],
+      "clientElapsedMs": 36889,
+      "result": {
+        "runId": "32b8892a-62f5-43b6-897d-cfe3d2afc65b",
+        "cadence": "daily",
+        "periodKey": "2026-12-18",
+        "cycleId": "daily/2026-12-18/r28-v106-atoms",
+        "atomsVerified": 29,
+        "atomsRejected": 3,
+        "ensemblesVerified": 0,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 0,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 12326,
+        "durationMs": 36446,
+        "warnings": [
+          "PURGED_STALE_ATOMS:target=4,purged=4,failed=0",
+          "ATOM_REJECTED(e877a162-ba25-411f-b97a-11cf6d63f1d4): [buyer/positive/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [buyer/neutral/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [buyer/negative/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/positive/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/neutral/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/negative/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.",
+          "ATOM_REJECTED(ac1dee14-1d7d-49c2-8b50-21378386146e): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "ATOM_REJECTED(59428249-03d9-4221-89bd-33c7197b93ec): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "REUSED_VERIFIED_ATOMS:26"
+        ]
+      }
+    },
+    {
+      "shardId": "ATOMS-V105-WEEKLY",
+      "phase": "atoms",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r28-v106-atoms",
+      "regionKeys": [],
+      "clientElapsedMs": 56917,
+      "result": {
+        "runId": "9ec01854-72c6-4241-a2a6-20e17f5df510",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r28-v106-atoms",
+        "atomsVerified": 29,
+        "atomsRejected": 3,
+        "ensemblesVerified": 0,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 0,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 12364,
+        "durationMs": 56233,
+        "warnings": [
+          "PURGED_STALE_ATOMS:target=3,purged=3,failed=0",
+          "ATOM_REJECTED(36d48e47-9877-4006-8a88-f47cffebc7f0): NON_CRE_OR_ZERO_METRIC_NOISE",
+          "ATOM_REJECTED(ba6cf1e4-e7a0-4b6b-aeca-a7ebc67d10a5): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "ATOM_REJECTED(e877a162-ba25-411f-b97a-11cf6d63f1d4): [buyer/positive/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [buyer/neutral/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [buyer/negative/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/positive/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/neutral/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/negative/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.",
+          "REUSED_VERIFIED_ATOMS:27"
+        ]
+      }
+    },
+    {
+      "shardId": "ATOMS-V105-MONTHLY",
+      "phase": "atoms",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r28-v106-atoms",
+      "regionKeys": [],
+      "clientElapsedMs": 50939,
+      "result": {
+        "runId": "d7dc812e-043a-4ae5-84b5-98c1bc372fa5",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r28-v106-atoms",
+        "atomsVerified": 29,
+        "atomsRejected": 3,
+        "ensemblesVerified": 0,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 0,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 13303,
+        "durationMs": 50219,
+        "warnings": [
+          "PURGED_STALE_ATOMS:target=4,purged=4,failed=0",
+          "ATOM_REJECTED(e877a162-ba25-411f-b97a-11cf6d63f1d4): [buyer/positive/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [buyer/neutral/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [buyer/negative/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/positive/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/neutral/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.; [owner/negative/INV-01] 원천 근거에 없는 미검증 금액('15.9조')을 사전지식으로 보완·창작했습니다.",
+          "ATOM_REJECTED(ba6cf1e4-e7a0-4b6b-aeca-a7ebc67d10a5): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "ATOM_REJECTED(f6a2d07b-bb67-402b-86ab-62c5283f75f7): L0-NL-14: factLine에 구체 통계·금액·건수·인허가 단계가 없어 시황 가치가 없습니다.",
+          "REUSED_VERIFIED_ATOMS:26"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-seoul_all-ybd",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-18",
+      "cycleId": "daily/2026-12-18/r28-v106-seoul_all-ybd",
+      "regionKeys": [
+        "seoul_all",
+        "ybd"
+      ],
+      "clientElapsedMs": 95827,
+      "result": {
+        "runId": "e1a93534-1a77-4129-8ca1-61cf9d599e68",
+        "cadence": "daily",
+        "periodKey": "2026-12-18",
+        "cycleId": "daily/2026-12-18/r28-v106-seoul_all-ybd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 12,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 12,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 29869,
+        "durationMs": 95476,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=12,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-gbd-seongsu",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-18",
+      "cycleId": "daily/2026-12-18/r28-v106-gbd-seongsu",
+      "regionKeys": [
+        "gbd",
+        "seongsu"
+      ],
+      "clientElapsedMs": 214334,
+      "result": {
+        "runId": "22828a00-e45e-431f-bf16-0c3e124911eb",
+        "cadence": "daily",
+        "periodKey": "2026-12-18",
+        "cycleId": "daily/2026-12-18/r28-v106-gbd-seongsu",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 8,
+        "ensemblesRejected": 4,
+        "ensemblesSaved": 8,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 41394,
+        "durationMs": 214010,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seongsu/buyer_positive): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_REJECTED(seongsu/buyer_neutral): S0=0, S1=1, P0=0, R22=0 [briefing[2]:INV-15:브리핑 3번 줄이 브리핑 1번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_REJECTED(seongsu/owner_positive): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_REJECTED(seongsu/owner_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=8,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-mapo-songpa",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-18",
+      "cycleId": "daily/2026-12-18/r28-v106-mapo-songpa",
+      "regionKeys": [
+        "mapo",
+        "songpa"
+      ],
+      "clientElapsedMs": 70627,
+      "result": {
+        "runId": "ed9fe9aa-91d7-4e26-8c0a-14f7c6849d28",
+        "cadence": "daily",
+        "periodKey": "2026-12-18",
+        "cycleId": "daily/2026-12-18/r28-v106-mapo-songpa",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 6,
+        "ensemblesRejected": 6,
+        "ensemblesSaved": 8,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 29779,
+        "durationMs": 70293,
+        "warnings": [
+          "ENSEMBLE_REJECTED(songpa/buyer_positive): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 56자).]",
+          "ENSEMBLE_REJECTED(songpa/buyer_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/buyer_negative): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/owner_positive): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/owner_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_REJECTED(songpa/owner_negative): S0=0, S1=0, P0=0, R22=1 [briefing[0]:COPY_OVERFLOW:브리핑 1번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 51자).]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=6,rejectedLogged=2"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-bundang-cbd",
+      "phase": "ensembles",
+      "cadence": "daily",
+      "periodKey": "2026-12-18",
+      "cycleId": "daily/2026-12-18/r28-v106-bundang-cbd",
+      "regionKeys": [
+        "bundang",
+        "cbd"
+      ],
+      "clientElapsedMs": 96686,
+      "result": {
+        "runId": "bb29263e-cefd-44c3-939e-5989a4dec09e",
+        "cadence": "daily",
+        "periodKey": "2026-12-18",
+        "cycleId": "daily/2026-12-18/r28-v106-bundang-cbd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 6,
+        "ensemblesRejected": 6,
+        "ensemblesSaved": 7,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 44728,
+        "durationMs": 96060,
+        "warnings": [
+          "ENSEMBLE_REJECTED(cbd/buyer_positive): S0=0, S1=1, P0=0, R22=0 [briefing[2]:INV-15:브리핑 3번 줄이 브리핑 2번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_REJECTED(cbd/buyer_neutral): S0=0, S1=1, P0=0, R22=0 [briefing[2]:INV-15:브리핑 3번 줄이 브리핑 2번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_REJECTED(cbd/buyer_negative): S0=0, S1=1, P0=0, R22=0 [briefing[2]:INV-15:브리핑 3번 줄이 브리핑 2번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_REJECTED(cbd/owner_positive): S0=0, S1=1, P0=0, R22=0 [briefing[2]:INV-15:브리핑 3번 줄이 브리핑 2번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_REJECTED(cbd/owner_neutral): S0=0, S1=1, P0=0, R22=0 [briefing[2]:INV-15:브리핑 3번 줄이 브리핑 1번 줄과 동일 사건을 중복 서술했습니다.]",
+          "ENSEMBLE_REJECTED(cbd/owner_negative): S0=0, S1=1, P0=1, R22=0 [briefing[2]:INV-15:브리핑 문장에 실제 통계·금액·건수 수치가 빠졌거나('차입 비용을 보여줍니다'/'공실은 / allCopy:L0-NL-14:무생물 주어에 인간 행위를 부여한 주술 호응 오류('건물은 안주하지/후보지는 얹지/대출]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=6,rejectedLogged=1"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-seoul_all-ybd",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r28-v106-seoul_all-ybd",
+      "regionKeys": [
+        "seoul_all",
+        "ybd"
+      ],
+      "clientElapsedMs": 77842,
+      "result": {
+        "runId": "631ea781-a97e-4f63-ac02-87a8442b2af3",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r28-v106-seoul_all-ybd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 11,
+        "ensemblesRejected": 1,
+        "ensemblesSaved": 11,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 18569,
+        "durationMs": 77229,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seoul_all/buyer_negative): S0=0, S1=1, P0=0, R22=1 [headline:INV-15:표지 제목이 32자로 상한(26자)을 초과했습니다. / headline:COPY_OVERFLOW:표지 제목은 12~30자여야 합니다 (현재 32자).]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=11,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-gbd-seongsu",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r28-v106-gbd-seongsu",
+      "regionKeys": [
+        "gbd",
+        "seongsu"
+      ],
+      "clientElapsedMs": 85093,
+      "result": {
+        "runId": "4b1e602e-86da-483d-9371-9fb066983173",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r28-v106-gbd-seongsu",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 12,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 12,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 34580,
+        "durationMs": 84740,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=12,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-bundang-cbd",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r28-v106-bundang-cbd",
+      "regionKeys": [
+        "bundang",
+        "cbd"
+      ],
+      "clientElapsedMs": 54465,
+      "result": {
+        "runId": "db17be50-9880-4380-98a4-185bd85d85ad",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r28-v106-bundang-cbd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 12,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 12,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 22294,
+        "durationMs": 54092,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=12,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-mapo-songpa",
+      "phase": "ensembles",
+      "cadence": "weekly",
+      "periodKey": "W51-2026",
+      "cycleId": "weekly/W51-2026/r28-v106-mapo-songpa",
+      "regionKeys": [
+        "mapo",
+        "songpa"
+      ],
+      "clientElapsedMs": 61841,
+      "result": {
+        "runId": "7ada9dc2-4767-408b-95b5-fd730623a175",
+        "cadence": "weekly",
+        "periodKey": "W51-2026",
+        "cycleId": "weekly/W51-2026/r28-v106-mapo-songpa",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 12,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 12,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 18100,
+        "durationMs": 61496,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=12,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-seoul_all-ybd",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r28-v106-seoul_all-ybd",
+      "regionKeys": [
+        "seoul_all",
+        "ybd"
+      ],
+      "clientElapsedMs": 70022,
+      "result": {
+        "runId": "0b134b7a-7e40-4570-9b94-29c8afe8a13e",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r28-v106-seoul_all-ybd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 11,
+        "ensemblesRejected": 1,
+        "ensemblesSaved": 11,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 42367,
+        "durationMs": 69532,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seoul_all/owner_neutral): S0=0, S1=0, P0=1, R22=0 [briefing[2]:L0-NL-12:브리핑 3번 줄이 이슈 4번 1문장과 중복됩니다(Jaccard=0.82). 서로 다른 ]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=11,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-gbd-seongsu",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r28-v106-gbd-seongsu",
+      "regionKeys": [
+        "gbd",
+        "seongsu"
+      ],
+      "clientElapsedMs": 95649,
+      "result": {
+        "runId": "62afb8e8-2ef4-4b9b-87e2-18a52f5190c0",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r28-v106-gbd-seongsu",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 9,
+        "ensemblesRejected": 3,
+        "ensemblesSaved": 9,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 54303,
+        "durationMs": 95311,
+        "warnings": [
+          "ENSEMBLE_REJECTED(seongsu/buyer_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_REJECTED(seongsu/owner_positive): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_REJECTED(seongsu/owner_neutral): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 45자).]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=9,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-bundang-cbd",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r28-v106-bundang-cbd",
+      "regionKeys": [
+        "bundang",
+        "cbd"
+      ],
+      "clientElapsedMs": 97053,
+      "result": {
+        "runId": "2295288e-d4ce-40bb-96a3-ee06f0af1ea2",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r28-v106-bundang-cbd",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 10,
+        "ensemblesRejected": 2,
+        "ensemblesSaved": 10,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 57824,
+        "durationMs": 96647,
+        "warnings": [
+          "ENSEMBLE_REJECTED(cbd/buyer_negative): S0=0, S1=0, P0=0, R22=1 [briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 46자).]",
+          "ENSEMBLE_REJECTED(cbd/owner_positive): S0=0, S1=0, P0=1, R22=1 [briefing[2]:L0-NL-12:브리핑 3번 줄이 이슈 2번 1문장과 중복됩니다(Jaccard=0.92). 서로 다른  / briefing[2]:COPY_OVERFLOW:브리핑 3번 줄은 44자 이내의 완결 문장이어야 합니다 (현재 49자).]",
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=10,rejectedLogged=0"
+        ]
+      }
+    },
+    {
+      "shardId": "V1051-mapo-songpa",
+      "phase": "ensembles",
+      "cadence": "monthly",
+      "periodKey": "2026-11",
+      "cycleId": "monthly/2026-11/r28-v106-mapo-songpa",
+      "regionKeys": [
+        "mapo",
+        "songpa"
+      ],
+      "clientElapsedMs": 97564,
+      "result": {
+        "runId": "57ac23ab-25f5-4128-980d-b10a3b4a274f",
+        "cadence": "monthly",
+        "periodKey": "2026-11",
+        "cycleId": "monthly/2026-11/r28-v106-mapo-songpa",
+        "atomsVerified": 0,
+        "atomsRejected": 0,
+        "ensemblesVerified": 12,
+        "ensemblesRejected": 0,
+        "ensemblesSaved": 12,
+        "trendRevisionsPersisted": 0,
+        "totalTokens": 32493,
+        "durationMs": 97214,
+        "warnings": [
+          "ENSEMBLE_PERSIST_SUMMARY:verifiedSaved=12,rejectedLogged=0"
+        ]
+      }
+    }
+  ]
+}
