@@ -953,8 +953,11 @@ export class MobileImPptxRenderer {
         (input.doc as any)?.updated_at ??
         (input.doc as any)?.created_at ??
         '2026-01-01T00:00:00.000Z';
-      const { canonicalizePptxZipTimestamps } = await import('./deterministic-zip');
-      const buffer = await canonicalizePptxZipTimestamps(rawBuffer, canonicalZipIso);
+      const { canonicalizePptxZipWithReport } = await import('./deterministic-zip');
+      const { buffer, fontEmbedResult } = await canonicalizePptxZipWithReport(
+        rawBuffer,
+        canonicalZipIso
+      );
 
       // ── 6. 셀프 검증 (D35 §4: 렌더 후 산출물 자체 파싱 → 게이트 검증) ──
       let auditReport: MobileImPptxOutput['auditReport'];
@@ -1020,6 +1023,7 @@ export class MobileImPptxRenderer {
         fileSizeBytes: buffer.length,
         generatedAt: new Date().toISOString(),
         warnings,
+        ...(fontEmbedResult ? { fontEmbed: fontEmbedResult } : {}),
         auditReport,
       };
     } catch (error) {

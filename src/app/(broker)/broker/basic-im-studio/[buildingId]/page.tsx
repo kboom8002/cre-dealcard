@@ -6,9 +6,17 @@ import { toast } from 'sonner';
 import { SlideNavigator } from './components/SlideNavigator';
 import { SlideEditor, type RightPanelTab } from './components/SlideEditor';
 import { SlidePreview } from './components/SlidePreview';
+import { StudioPrintPreviewModal } from './components/StudioPrintPreviewModal';
+import { getEditionEmbeddedFonts } from '@/components/broker/im-studio/PresetGallery';
 import { ThemeProvider, useTheme } from '@/contexts/ThemeContext';
 import { useStudioHistory, useUndoRedoShortcuts } from '@/stores/studio-edit-store';
 import type { PptxProject, PptxSlide } from '@/domain/building/pptx-studio/studio-service';
+import {
+  normalizePostureForLayoutProfile,
+  resolveV25DefaultEditorialEdition,
+} from '@/domain/building/mobile-im/pptx/basic-im-layout-profile';
+import { getEditorialEditionSpec } from '@/domain/building/mobile-im/pptx/pptx-theme';
+import { IM_POSTURE_LABELS } from '@/lib/ux/lexicon';
 import { QuickRemedyPopover } from '@/components/help/QuickRemedyPopover';
 import { SeniorTermTooltip } from '@/components/help/SeniorTermTooltip';
 
@@ -16,12 +24,14 @@ function BasicImStudioInner({
   buildingId,
   initialPresetParam,
   initialEditionParam,
+  initialLayoutProfileParam,
   project,
   setProject,
 }: {
   buildingId: string;
   initialPresetParam?: string | null;
   initialEditionParam?: string | null;
+  initialLayoutProfileParam?: string | null;
   project: PptxProject | null;
   setProject: React.Dispatch<React.SetStateAction<PptxProject | null>>;
 }) {
@@ -50,6 +60,12 @@ function BasicImStudioInner({
   const [showQualityPopover, setShowQualityPopover] = useState(false);
   const [showShortcutHelp, setShowShortcutHelp] = useState(false);
   const [layoutProfile, setLayoutProfile] = useState<'v2.0' | 'v2.5'>('v2.0');
+  const [showPrintPreview, setShowPrintPreview] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewSlideCount, setPreviewSlideCount] = useState<number | null>(null);
+  const [previewFonts, setPreviewFonts] = useState<string[]>([]);
 
   const {
     slides,
@@ -87,12 +103,17 @@ function BasicImStudioInner({
     let cancelled = false;
     (async () => {
       try {
+        const normalizedInitialLp =
+          initialLayoutProfileParam === 'v2.5' || initialLayoutProfileParam === 'v2.0'
+            ? initialLayoutProfileParam
+            : undefined;
         const res = await fetch('/api/broker/basic-im-studio', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             buildingId,
             preset: initialPresetParam || undefined,
+            ...(normalizedInitialLp ? { layoutProfile: normalizedInitialLp } : {}),
           }),
         });
         const data = await res.json();
@@ -128,7 +149,7 @@ function BasicImStudioInner({
     return () => {
       cancelled = true;
     };
-  }, [buildingId, initialPresetParam, hydrateSlides, hydrateFromProject]);
+  }, [buildingId, initialPresetParam, initialEditionParam, initialLayoutProfileParam, hydrateSlides, hydrateFromProject, setEditorialEdition, setProject]);
 
   const currentSlide: PptxSlide | undefined = slides[selectedIndex] || slides[0];
 
@@ -387,6 +408,35 @@ function BasicImStudioInner({
     }
   }, [project, currentSlide, hydrateSlides]);
 
+  const ctxAny = (project?.buildingContext || {}) as Record<string, any>;
+  const rawPosture =
+    ctxAny.investment_posture ??
+    ctxAny.investmentPosture ??
+    ctxAny.posture ??
+    ctxAny.ssot_summary?.investment_posture ??
+    'income';
+  const canonicalPosture = normalizePostureForLayoutProfile(String(rawPosture));
+  const postureLabel = IM_POSTURE_LABELS[canonicalPosture] || '임대수익';
+  const recommendedEdition = resolveV25DefaultEditorialEdition(canonicalPosture);
+  const isBlindMode = Boolean(
+    ctxAny.is_blind || ctxAny.isBlind || ctxAny.disclosure_policy?.mode === 'blind'
+  );
+  const activeEmbeddedFonts = getEditionEmbeddedFonts(editorialEdition);
+  const activeEditionLabel = getEditorialEditionSpec(editorialEdition).label;
+
+  const buildDownloadQueryParams = useCallback(() => {
+    const qs = new URLSearchParams({
+      editorialEdition,
+      layoutProfile,
+      visualPreset: presetId,
+      coverStyle,
+      layoutStyle,
+    });
+    if (brandAccent) qs.set('brandAccent', brandAccent);
+    if (headerFooterConfig) qs.set('headerFooter', JSON.stringify(headerFooterConfig));
+    return qs;
+  }, [editorialEdition, layoutProfile, presetId, coverStyle, layoutStyle, brandAccent, headerFooterConfig]);
+
   // Download edited PPTX binary
   const handleDownload = useCallback(async () => {
     if (!project) return;
@@ -395,21 +445,14 @@ function BasicImStudioInner({
       if (dirtySlideIds.size > 0) {
         await flushAllDirtySlides();
       }
-      const qs = new URLSearchParams({
-        editorialEdition,
-        layoutProfile,
-        visualPreset: presetId,
-        coverStyle,
-        layoutStyle,
-      });
-      if (brandAccent) qs.set('brandAccent', brandAccent);
-      if (headerFooterConfig) qs.set('headerFooter', JSON.stringify(headerFooterConfig));
+      const qs = buildDownloadQueryParams();
 
       const res = await fetch(`/api/broker/basic-im-studio/${project.id}/download?${qs.toString()}`);
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'PPTX 생성에 실패했습니다.');
+        throw new Error(errData.error || errData.reason || 'PPTX 생성에 실패했습니다.');
       }
+      const embeddedFontsHeader = decodeURIComponent(res.headers.get('X-Embedded-Fonts') || '').trim();
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -417,13 +460,17 @@ function BasicImStudioInner({
       a.download = `${project.title || 'Basic_IM'}_편집본.pptx`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success('📥 편집 내용과 지면 에디션이 반영된 PPTX 다운로드가 완료되었습니다!');
+      toast.success(
+        embeddedFontsHeader
+          ? `📥 편집 내용·지면 에디션이 반영된 PPTX 다운로드 완료! (내장 서체: ${embeddedFontsHeader})`
+          : '📥 편집 내용과 지면 에디션이 반영된 PPTX 다운로드가 완료되었습니다!'
+      );
     } catch (err: any) {
       toast.error(err.message || '다운로드 중 오류가 발생했습니다.');
     } finally {
       setDownloading(false);
     }
-  }, [project, dirtySlideIds.size, flushAllDirtySlides, editorialEdition, presetId, coverStyle, layoutStyle, brandAccent, headerFooterConfig]);
+  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams]);
 
   const handleDownloadPdf = useCallback(async () => {
     if (!project) return;
@@ -432,25 +479,67 @@ function BasicImStudioInner({
       if (dirtySlideIds.size > 0) {
         await flushAllDirtySlides();
       }
-      const { exportSlidesToLandscapePdf } = await import('@/lib/im-lite/slides-pdf-exporter');
-      const result = await exportSlidesToLandscapePdf({
-        buildingId,
-        docId: project.id,
-        filename: project.title || 'Basic_IM',
-        editorialEdition,
-        layoutProfile,
-      });
-      if (result.ok) {
-        toast.success(`📄 16:9 가로형 PDF (${result.pageCount}면) 다운로드가 완료되었습니다!`);
+      const qs = buildDownloadQueryParams();
+      qs.set('format', 'pdf');
+
+      const res = await fetch(`/api/broker/basic-im-studio/${project.id}/download?${qs.toString()}`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const fallbackMsg =
+          res.status === 422
+            ? errData.error || errData.reason || '비공개 정책 검증에 의해 PDF 내보내기가 차단되었습니다.'
+            : errData.error || 'PDF 변환에 실패했습니다. [인쇄 미리보기]에서 바로 인쇄/PDF 저장을 이용해 주세요.';
+        throw new Error(fallbackMsg);
       }
+      const slideCountHeader = Number(res.headers.get('X-Slide-Count') || '0') || slidesRef.current.filter(s => !s.hidden).length;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${project.title || 'Basic_IM'}_편집본.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success(`📄 편집 내용이 반영된 16:9 PDF (${slideCountHeader}면) 다운로드가 완료되었습니다!`);
     } catch (err: any) {
       toast.error(err?.message || 'PDF 저장 중 오류가 발생했습니다.');
     } finally {
       setDownloadingPdf(false);
     }
-    },
-    [project, buildingId, dirtySlideIds.size, flushAllDirtySlides, editorialEdition, layoutProfile]
-  );
+  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams]);
+
+  const handleOpenPrintPreview = useCallback(async () => {
+    if (!project) return;
+    setShowPrintPreview(true);
+    setPreviewLoading(true);
+    setPreviewError(null);
+    try {
+      if (dirtySlideIds.size > 0) {
+        await flushAllDirtySlides();
+      }
+      const qs = buildDownloadQueryParams();
+      qs.set('format', 'html');
+
+      const res = await fetch(`/api/broker/basic-im-studio/${project.id}/download?${qs.toString()}`);
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || errData.reason || '인쇄 미리보기를 불러오지 못했습니다.');
+      }
+      const html = await res.text();
+      const countRaw = Number(res.headers.get('X-Slide-Count') || '0');
+      const fontsRaw = decodeURIComponent(res.headers.get('X-Embedded-Fonts') || '').trim();
+      setPreviewHtml(html);
+      setPreviewSlideCount(Number.isFinite(countRaw) && countRaw > 0 ? countRaw : null);
+      setPreviewFonts(
+        fontsRaw
+          ? fontsRaw.split(',').map(s => s.trim()).filter(Boolean)
+          : getEditionEmbeddedFonts(editorialEdition)
+      );
+    } catch (err: any) {
+      setPreviewError(err?.message || '1:1 인쇄 미리보기를 불러오는 중 오류가 발생했습니다.');
+    } finally {
+      setPreviewLoading(false);
+    }
+  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams, editorialEdition]);
 
   const handleToggleLayoutProfile = useCallback(
     async (next: 'v2.0' | 'v2.5') => {
@@ -471,9 +560,18 @@ function BasicImStudioInner({
           setProject(data.project);
           toast.success(
             next === 'v2.5'
-              ? 'v2.5 포스처 심화 프로파일이 적용되었습니다.'
-              : 'v2.0 표준 프로파일로 전환되었습니다.'
+              ? '매물 유형 맞춤 구성으로 전환되었습니다.'
+              : '표준 구성으로 전환되었습니다.'
           );
+          if (next === 'v2.5' && recommendedEdition !== editorialEdition) {
+            const recSpec = getEditorialEditionSpec(recommendedEdition);
+            toast.info(`${postureLabel} 추천 지면 디자인(${recSpec.label})을 적용할까요?`, {
+              action: {
+                label: '추천 적용',
+                onClick: () => setEditorialEdition(recommendedEdition),
+              },
+            });
+          }
         } else {
           setLayoutProfile(prev);
           toast.error(data?.error || '프로파일 변경 저장에 실패했습니다.');
@@ -483,7 +581,7 @@ function BasicImStudioInner({
         toast.error('프로파일 변경 저장 중 네트워크 오류가 발생했습니다.');
       }
     },
-    [project, layoutProfile, setProject]
+    [project, layoutProfile, setProject, recommendedEdition, editorialEdition, postureLabel, setEditorialEdition]
   );
 
   // Keyboard shortcuts: Ctrl+S (save), Alt+ArrowUp/Down/Left/Right (slide nav), ? (shortcut help), Escape (exit fullscreen / close modal & popover)
@@ -506,6 +604,11 @@ function BasicImStudioInner({
         return;
       }
       if (e.key === 'Escape') {
+        if (showPrintPreview) {
+          e.preventDefault();
+          setShowPrintPreview(false);
+          return;
+        }
         if (showShortcutHelp) {
           e.preventDefault();
           setShowShortcutHelp(false);
@@ -562,6 +665,7 @@ function BasicImStudioInner({
     flushAllDirtySlides,
     handleSaveSlide,
     isFullscreen,
+    showPrintPreview,
     showQualityPopover,
     showShortcutHelp,
     slides.length,
@@ -701,13 +805,13 @@ function BasicImStudioInner({
               <div
                 data-testid="studio-layout-profile-toggle"
                 role="group"
-                aria-label="스튜디오 레이아웃 프로파일"
+                aria-label="문서 구성 방식"
                 className="inline-flex items-center rounded-full border border-[#CBD5E1] bg-[#F8FAFC] p-0.5"
               >
                 {(
                   [
-                    { id: 'v2.0', label: 'v2.0 표준' },
-                    { id: 'v2.5', label: 'v2.5 심화' },
+                    { id: 'v2.0', label: '표준 구성' },
+                    { id: 'v2.5', label: '매물 유형 맞춤' },
                   ] as const
                 ).map(opt => {
                   const active = layoutProfile === opt.id;
@@ -728,6 +832,32 @@ function BasicImStudioInner({
                   );
                 })}
               </div>
+              <span
+                data-testid="studio-posture-badge"
+                className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]"
+              >
+                🏷️ {postureLabel}
+              </span>
+              {isBlindMode && (
+                <span
+                  data-testid="studio-blind-badge"
+                  className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]"
+                >
+                  🔒 비공개
+                </span>
+              )}
+              <button
+                type="button"
+                data-testid="studio-font-embed-badge"
+                onClick={() => {
+                  setRightTab('theme');
+                  setMobileStudioPane('inspector');
+                }}
+                className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition-colors cursor-pointer"
+                title="PPTX 및 PDF에 무료 서체가 자동 내장됩니다. 클릭하여 서체·에디션 변경"
+              >
+                🔤 {activeEmbeddedFonts.join(' · ')} 내장
+              </button>
             </div>
           </div>
         </div>
@@ -847,6 +977,17 @@ function BasicImStudioInner({
               💾 변경사항 전체 저장 ({dirtySlideIds.size}면)
             </button>
           )}
+
+          <button
+            type="button"
+            data-testid="studio-print-preview-btn"
+            onClick={() => void handleOpenPrintPreview()}
+            disabled={downloadingPdf || downloading}
+            className="min-h-[44px] px-3.5 py-2 bg-white hover:bg-[#F8FAFC] text-[#0F172A] border border-[#CBD5E1] rounded-xl text-sm font-black transition-all disabled:opacity-50 shadow-sm flex items-center gap-1.5 cursor-pointer"
+            title="편집 내용·지면 에디션·내장 서체가 반영된 실제 출력 1:1 미리보기"
+          >
+            <span>🖨️ 인쇄 미리보기</span>
+          </button>
 
           <button
             type="button"
@@ -974,6 +1115,8 @@ function BasicImStudioInner({
             onSave={() => handleSaveSlide(currentSlide)}
             onResetSlide={handleResetSlide}
             saving={saving}
+            recommendedEdition={recommendedEdition}
+            postureLabel={postureLabel}
           />
         </div>
       </div>
@@ -1049,6 +1192,20 @@ function BasicImStudioInner({
           />
         </div>
       )}
+
+      <StudioPrintPreviewModal
+        open={showPrintPreview}
+        loading={previewLoading}
+        error={previewError}
+        html={previewHtml}
+        slideCount={previewSlideCount}
+        embeddedFonts={previewFonts}
+        editionLabel={activeEditionLabel}
+        onClose={() => setShowPrintPreview(false)}
+        onRetry={() => void handleOpenPrintPreview()}
+        onDownloadPdf={() => void handleDownloadPdf()}
+        downloadingPdf={downloadingPdf}
+      />
     </div>
   );
 }
@@ -1062,6 +1219,7 @@ export default function BasicImStudioPage({
   const searchParams = useSearchParams();
   const initialPresetParam = searchParams.get('preset');
   const initialEditionParam = searchParams.get('edition') || searchParams.get('editorialEdition');
+  const initialLayoutProfileParam = searchParams.get('layoutProfile') || searchParams.get('layout_profile');
   const [project, setProject] = useState<PptxProject | null>(null);
 
   const handleThemePersist = useCallback(
@@ -1102,6 +1260,7 @@ export default function BasicImStudioPage({
         buildingId={buildingId}
         initialPresetParam={initialPresetParam}
         initialEditionParam={initialEditionParam}
+        initialLayoutProfileParam={initialLayoutProfileParam}
         project={project}
         setProject={setProject}
       />

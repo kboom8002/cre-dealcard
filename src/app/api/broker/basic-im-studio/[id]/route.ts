@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireBroker, type AuthGuardResult } from '@/lib/auth-guard';
 import { assertStudioDealOwner } from '@/lib/authz/studio-owner';
 import { studioService } from '@/domain/building/pptx-studio/studio-service';
+import {
+  extractSafeEditedFieldKeys,
+  recordStudioTelemetryEvent,
+  type StudioTelemetryAction,
+} from '@/domain/building/pptx-studio/studio-telemetry';
 
 export async function GET(
   req: NextRequest,
@@ -45,8 +50,10 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startedAt = Date.now();
+  const isTestBypass = Boolean(process.env.NODE_ENV === 'test' && req.headers.get('x-test-bypass'));
   let studioGuard: AuthGuardResult | null = null;
-  if (!(process.env.NODE_ENV === 'test' && req.headers.get('x-test-bypass'))) {
+  if (!isTestBypass) {
     const guard = await requireBroker(req);
     if (guard.error) return guard.error;
     studioGuard = guard;
@@ -86,6 +93,12 @@ export async function PATCH(
     // P0-SEC: 프로젝트 소유권 = dealId(매물/원본 문서) 소유권. 소유자·admin 만 접근.
     const denied = await assertStudioDealOwner(studioGuard, project.dealId);
     if (denied) return denied;
+
+    const prevSlide = slideId
+      ? project.slides.find((s) => s.id === slideId)
+      : typeof slideIndex === 'number'
+      ? project.slides.find((s) => s.slideIndex === slideIndex)
+      : undefined;
 
     let updated = project;
 
@@ -156,6 +169,46 @@ export async function PATCH(
         ownerId
       );
     }
+
+    const actionToTelemetry: Record<string, StudioTelemetryAction> = {
+      reorder: 'slide_reorder',
+      toggle: 'slide_toggle',
+      layout: 'slide_layout',
+      theme: 'theme_update',
+      reset: 'slide_reset',
+      override: 'slide_override',
+    };
+    const telemetryAction: StudioTelemetryAction = actionToTelemetry[action] || 'slide_override';
+    const editedFieldKeys =
+      telemetryAction === 'slide_override'
+        ? extractSafeEditedFieldKeys(overrides, prevSlide?.slideOverrides)
+        : telemetryAction === 'theme_update'
+        ? extractSafeEditedFieldKeys(themePatch)
+        : telemetryAction === 'slide_layout'
+        ? ['layoutType']
+        : telemetryAction === 'slide_toggle'
+        ? ['hidden']
+        : [];
+    const ctx = (updated.buildingContext || {}) as Record<string, any>;
+    const rawPosture =
+      ctx.investment_posture ?? ctx.investmentPosture ?? ctx.posture ?? ctx.ssot_summary?.investment_posture;
+    const isBlind = Boolean(
+      ctx.is_blind || ctx.isBlind || ctx.disclosure_policy?.mode === 'blind'
+    );
+
+    recordStudioTelemetryEvent({
+      action: telemetryAction,
+      dealId: updated.dealId,
+      projectId: updated.id,
+      dataKey: prevSlide?.dataKey,
+      editedFieldKeys,
+      layoutProfile: updated.layoutProfile || 'v2.0',
+      editorialEdition: updated.editorialEdition || 'institutional_standard',
+      posture: typeof rawPosture === 'string' ? rawPosture : undefined,
+      isBlind,
+      latencyMs: Date.now() - startedAt,
+      skipDbPersist: isTestBypass,
+    });
 
     return NextResponse.json({ ok: true, project: updated });
   } catch (err: any) {

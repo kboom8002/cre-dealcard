@@ -14,6 +14,7 @@ import { HeaderFooterEditor } from '@/components/broker/im-studio/HeaderFooterEd
 import { ArchetypeSelector } from '@/components/broker/im-studio/ArchetypeSelector';
 import { AiTextGenerator } from '@/components/broker/im-studio/AiTextGenerator';
 import { GalleryCurator, type StudioPhotoItem } from '@/components/broker/im-studio/GalleryCurator';
+import type { EditorialEditionId } from '@/domain/building/mobile-im/pptx/pptx-theme';
 
 const MAX_STUDIO_IMAGE_BYTES = 5 * 1024 * 1024;
 const ALLOWED_STUDIO_IMAGE_MIMES = new Set([
@@ -36,6 +37,8 @@ interface SlideEditorProps {
   onSave: () => void;
   onResetSlide: () => void;
   saving: boolean;
+  recommendedEdition?: EditorialEditionId;
+  postureLabel?: string;
 }
 
 interface FieldSpec {
@@ -172,6 +175,8 @@ export function SlideEditor({
   onSave,
   onResetSlide,
   saving,
+  recommendedEdition,
+  postureLabel,
 }: SlideEditorProps) {
   const dataKey = slide.dataKey || 'overview';
   const overrides = (slide.slideOverrides || {}) as Record<string, any>;
@@ -425,7 +430,7 @@ export function SlideEditor({
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {activeTab === 'theme' ? (
-          <PresetGallery />
+          <PresetGallery recommendedEdition={recommendedEdition} postureLabel={postureLabel} />
         ) : activeTab === 'branding' ? (
           <HeaderFooterEditor />
         ) : (

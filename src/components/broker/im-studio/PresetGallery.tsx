@@ -6,10 +6,25 @@ import { deriveBrandSkin, contrastRatio } from '@/domain/building/mobile-im/pptx
 import {
   EDITORIAL_EDITION_IDS,
   EDITORIAL_EDITION_SPECS,
+  getEditorialEditionSpec,
   type EditorialEditionId,
   type EditorialEditionSpec,
   type PptxThemeTokens,
 } from '@/domain/building/mobile-im/pptx/pptx-theme';
+
+export function getEditionEmbeddedFonts(edId?: EditorialEditionId): string[] {
+  const spec = getEditorialEditionSpec(edId);
+  const tp = spec.themePatch;
+  return Array.from(
+    new Set(
+      [
+        tp.titleFont || 'Pretendard',
+        tp.bodyFont || 'Pretendard',
+        tp.numFont || 'Inter',
+      ].filter((f): f is string => Boolean(f && f.trim()))
+    )
+  );
+}
 
 const COVER_STYLE_OPTIONS: Array<{
   id: PptxThemeTokens['coverStyle'];
@@ -134,11 +149,14 @@ function PresetMiniPreview({ preset, isSelected }: { preset: StudioPresetOption;
 function EditionMiniWireframe({
   spec,
   isSelected,
+  isRecommended,
 }: {
   spec: EditorialEditionSpec;
   isSelected: boolean;
+  isRecommended?: boolean;
 }) {
   const tp = spec.themePatch;
+  const fonts = getEditionEmbeddedFonts(spec.id);
   const bgHex = `#${tp.bg || 'FFFFFF'}`;
   const surfaceHex = `#${spec.surfaceHex || 'FFFFFF'}`;
   const inkHex = `#${tp.ink || '142238'}`;
@@ -151,7 +169,9 @@ function EditionMiniWireframe({
       className={`group relative rounded-xl border-2 p-3 text-left transition-all cursor-pointer ${
         isSelected
           ? 'border-[#1D4ED8] bg-[#EFF6FF] shadow-md ring-2 ring-[#1D4ED8]/20'
-          : 'border-[#CBD5E1] bg-white hover:border-[#64748B] hover:shadow-sm'
+          : isRecommended
+            ? 'border-[#B45309]/60 bg-[#FFFBEB]/60 hover:border-[#B45309] hover:shadow-sm'
+            : 'border-[#CBD5E1] bg-white hover:border-[#64748B] hover:shadow-sm'
       }`}
     >
       {/* 16:9 True Editorial Layout Wireframe */}
@@ -167,7 +187,10 @@ function EditionMiniWireframe({
               className="text-[10px] font-extrabold tracking-tight"
               style={{
                 color: inkHex,
-                fontFamily: tp.titleFont === '바탕' ? 'Georgia, serif' : 'sans-serif',
+                fontFamily:
+                  tp.titleFont === '바탕' || tp.titleFont === 'Gowun Batang'
+                    ? 'Georgia, serif'
+                    : 'sans-serif',
               }}
             >
               {spec.id === 'heritage_comfort' ? '제1장 · 핵심 요약' : spec.englishSubLabel}
@@ -300,6 +323,10 @@ function EditionMiniWireframe({
           <span className="shrink-0 px-1.5 py-0.5 text-xs font-extrabold rounded bg-[#1D4ED8] text-white">
             적용됨
           </span>
+        ) : isRecommended ? (
+          <span className="shrink-0 px-1.5 py-0.5 text-xs font-extrabold rounded bg-[#FEF3C7] text-[#92400E] border border-[#F59E0B]/40">
+            ★ 매물 추천
+          </span>
         ) : (
           <span className="shrink-0 px-1.5 py-0.5 text-xs font-bold rounded bg-[#F1F5F9] text-[#334155]">
             {spec.badgeSummary.split(' · ')[0]}
@@ -309,11 +336,20 @@ function EditionMiniWireframe({
       <p className="text-xs text-[#475569] line-clamp-2 font-medium break-keep leading-snug">
         {spec.brokerGuidance}
       </p>
+      <div className="mt-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-bold text-[#334155]">
+        <span>🔤 {fonts.join(' · ')} 내장</span>
+      </div>
     </div>
   );
 }
 
-export function PresetGallery() {
+export function PresetGallery({
+  recommendedEdition,
+  postureLabel,
+}: {
+  recommendedEdition?: EditorialEditionId;
+  postureLabel?: string;
+} = {}) {
   const {
     presetId,
     editorialEdition,
@@ -353,6 +389,9 @@ export function PresetGallery() {
     setTimeout(() => setSaveMessage(null), 3500);
   };
 
+  const activeFonts = getEditionEmbeddedFonts(editorialEdition);
+  const recommendedSpec = recommendedEdition ? EDITORIAL_EDITION_SPECS[recommendedEdition] : null;
+
   return (
     <div className="space-y-6 text-[#0F172A]">
       {/* 0. SOTA 6종 지면 편집 디자인 + 레이아웃 에디션 */}
@@ -364,6 +403,36 @@ export function PresetGallery() {
           <p className="text-sm text-[#475569] mt-0.5">
             매수자 성향(A4 인쇄 브리핑 · 미니멀 건축 · 다크 피칭 · 투자심의)에 맞춰 여백·서체·그리드·표 문법 전체를 전환합니다.
           </p>
+        </div>
+        <div
+          data-testid="studio-embedded-font-banner"
+          className="mb-3 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3 text-xs text-[#065F46] space-y-2"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="font-extrabold">
+                🔤 현재 내장 서체: {activeFonts.join(' · ')}
+              </div>
+              <p className="mt-0.5 font-medium text-[#047857] leading-relaxed">
+                다운로드한 PPTX·PDF에 무료 서체가 자동 내장되어 다른 PC나 출력 환경에서도 글꼴이 유지됩니다.
+              </p>
+            </div>
+          </div>
+          {recommendedEdition && recommendedSpec && recommendedEdition !== editorialEdition && (
+            <div className="pt-2 border-t border-[#A7F3D0] flex items-center justify-between gap-2">
+              <span className="font-bold text-[#92400E] break-keep">
+                ★ {postureLabel ? `이 매물(${postureLabel}) ` : '매물 유형 '}추천: {recommendedSpec.label}
+              </span>
+              <button
+                type="button"
+                data-testid="studio-apply-recommended-edition-btn"
+                onClick={() => setEditorialEdition(recommendedEdition)}
+                className="min-h-[36px] shrink-0 px-2.5 py-1 rounded-lg bg-[#047857] hover:bg-[#065F46] text-white text-xs font-extrabold cursor-pointer"
+              >
+                추천 적용
+              </button>
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2.5">
           {EDITORIAL_EDITION_IDS.map((edId: EditorialEditionId) => {
@@ -378,7 +447,11 @@ export function PresetGallery() {
                 aria-pressed={active}
                 className="min-h-[44px] w-full text-left block cursor-pointer"
               >
-                <EditionMiniWireframe spec={spec} isSelected={active} />
+                <EditionMiniWireframe
+                  spec={spec}
+                  isSelected={active}
+                  isRecommended={recommendedEdition === edId}
+                />
               </button>
             );
           })}

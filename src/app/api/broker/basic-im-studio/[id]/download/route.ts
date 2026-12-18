@@ -5,10 +5,14 @@ import {
   studioService,
   buildBasicImSlideDefaults,
 } from '@/domain/building/pptx-studio/studio-service';
+import { recordStudioTelemetryEvent } from '@/domain/building/pptx-studio/studio-telemetry';
 import { resolveOrSynthesizeQuickImRecord } from '@/lib/im-lite/quick-generate-store';
 import { createServiceClient } from '@/lib/supabase/service';
 import type { ReleaseTier } from '@/domain/building/im-core/release-tier';
-import { isEditorialEditionId } from '@/domain/building/mobile-im/pptx/pptx-theme';
+import {
+  getEditorialEditionSpec,
+  isEditorialEditionId,
+} from '@/domain/building/mobile-im/pptx/pptx-theme';
 import {
   extractImDisclosurePolicyFromBody,
   maskImAddressToDong,
@@ -18,6 +22,8 @@ import {
   buildDisclosureDenyTokens,
   buildExportLeakBlockedPayload,
   sanitizeTextWithDisclosurePolicy,
+  scanHtmlForLeaks,
+  scanPdfBufferForLeaks,
   scanPptxBufferForLeaks,
 } from '@/domain/building/mobile-im/export-leak-scanner';
 
@@ -26,12 +32,51 @@ export const maxDuration = 300;
 const isUuid = (v: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
+function escHtml(s: string): string {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function injectStudioPrintPreviewToolbar(
+  html: string,
+  info: { slideCount: number; editionLabel: string; fontFamilies: string[] },
+): string {
+  const fontText =
+    info.fontFamilies.length > 0 ? info.fontFamilies.join(' · ') : 'Pretendard';
+  const barCss = `<style id="studio-print-preview-style">
+.studio-print-bar{position:sticky;top:0;z-index:9999;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:#0F172A;color:#F8FAFC;font-family:'Pretendard','Noto Sans KR',sans-serif;font-size:13px;border-bottom:1px solid #334155;box-shadow:0 4px 12px rgba(15,23,42,.28)}
+.studio-print-bar-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.studio-print-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:#1E293B;color:#E2E8F0;font-weight:700;font-size:12px;border:1px solid #334155}
+.studio-print-btn{appearance:none;border:0;border-radius:8px;padding:8px 14px;background:#2563EB;color:#FFFFFF;font-weight:800;font-size:13px;cursor:pointer}
+.studio-print-btn:hover{background:#1D4ED8}
+@media print{.studio-print-bar{display:none!important}}
+</style>`;
+  const barHtml = `<div class="studio-print-bar" role="region" aria-label="인쇄 미리보기 도구 막대">
+  <div class="studio-print-bar-meta">
+    <strong>실제 출력 1:1 미리보기</strong>
+    <span class="studio-print-badge">${info.slideCount}면</span>
+    <span class="studio-print-badge">${escHtml(info.editionLabel)}</span>
+    <span class="studio-print-badge">내장 서체: ${escHtml(fontText)}</span>
+  </div>
+  <button type="button" class="studio-print-btn" onclick="window.print()">인쇄 / PDF 저장</button>
+</div>`;
+
+  let out = html.includes('</head>') ? html.replace('</head>', `${barCss}</head>`) : `${barCss}${html}`;
+  out = out.includes('<body>') ? out.replace('<body>', `<body>\n${barHtml}`) : `${barHtml}${out}`;
+  return out;
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startedAt = Date.now();
+  const isTestBypass = Boolean(process.env.NODE_ENV === 'test' && req.headers.get('x-test-bypass'));
   let studioGuard: AuthGuardResult | null = null;
-  if (!(process.env.NODE_ENV === 'test' && req.headers.get('x-test-bypass'))) {
+  if (!isTestBypass) {
     const guard = await requireBroker(req);
     if (guard.error) return guard.error;
     studioGuard = guard;
@@ -39,6 +84,15 @@ export async function GET(
 
   const { id } = await params;
   const searchParams = req.nextUrl.searchParams;
+  const rawFormat = (searchParams.get('format') || 'pptx').trim().toLowerCase();
+  if (rawFormat !== 'pptx' && rawFormat !== 'pdf' && rawFormat !== 'html') {
+    return NextResponse.json(
+      { ok: false, error: 'Unsupported format. Expected pptx, pdf, or html.' },
+      { status: 400 }
+    );
+  }
+  const exportFormat = rawFormat as 'pptx' | 'pdf' | 'html';
+  const autoprint = searchParams.get('autoprint') === '1';
   const queryEditorialEdition =
     searchParams.get('editorialEdition') || searchParams.get('edition') || undefined;
   const rawQueryLayoutProfile =
@@ -428,8 +482,18 @@ export async function GET(
       'Basic IM';
 
     const sanitizedBody = stripPrivateBrokerMemoFromBody(fullBody);
+    const isBlindExport = Boolean(
+      fullBody.is_blind ||
+        fullBody.isBlind ||
+        fullBody.blind ||
+        fullBody.disclosure_policy?.mode === 'blind'
+    );
+    const effectiveProfileLabel = effectiveLayoutProfile || 'v2.0';
+    const effectiveEditionLabel = effectiveEditorialEdition || 'institutional_standard';
+    const exposedHeaders =
+      'X-Slide-Count, X-File-Size, X-Warnings, X-Audit-Violations, X-Embedded-Fonts, X-Embedded-Font-Count, X-Layout-Profile, X-Editorial-Edition, X-Pdf-Engine';
 
-    const result = await renderer.render({
+    const pptxInput = {
       buildingId: project.dealId,
       docId: doc?.id || project.id,
       revisionKey: String((doc as any)?.updated_at || (project as any).updatedAt || fullBody.approved_at || ''),
@@ -456,7 +520,178 @@ export async function GET(
       broker: effectiveBroker,
       provenance: baseBody.provenance ?? {},
       supabase,
-    });
+    };
+
+    const safeTitle = (coverTitle || 'Basic_IM').replace(/[^a-zA-Z0-9\u3131-\u318E\u3200-\u321E\uAC00-\uD7A3]/g, '_');
+
+    if (exportFormat === 'html' || exportFormat === 'pdf') {
+      const [{ resolveDeckVisualAssetsForPdf }, { renderPreparedDeckToVectorHtml }] =
+        await Promise.all([
+          import('@/domain/building/mobile-im/pptx/pptx-renderer'),
+          import('@/domain/building/mobile-im/pdf/basic-im-vector-html'),
+        ]);
+
+      const deck = await renderer.prepareDeck(pptxInput);
+      await resolveDeckVisualAssetsForPdf(deck);
+
+      const vectorHtml = await renderPreparedDeckToVectorHtml(deck, {
+        embedFonts: true,
+        autoprint: exportFormat === 'html' && autoprint,
+      });
+
+      const canaryHits = vectorHtml.match(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi);
+      if (canaryHits && canaryHits.length > 0) {
+        recordStudioTelemetryEvent({
+          action: exportFormat === 'html' ? 'export_print_preview' : 'export_pdf',
+          dealId: project.dealId,
+          projectId: project.id,
+          channel: exportFormat === 'html' ? 'html_preview' : 'pdf',
+          layoutProfile: effectiveProfileLabel,
+          editorialEdition: effectiveEditionLabel,
+          posture,
+          isBlind: isBlindExport,
+          latencyMs: Date.now() - startedAt,
+          outcome: 'failed',
+          errorCode: 'EXPORT_LEAK_DETECTED',
+          skipDbPersist: isTestBypass,
+        });
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: '수정 필요',
+            code: 'EXPORT_LEAK_DETECTED',
+            errorCode: 'EXPORT_LEAK_DETECTED',
+            markers: Array.from(new Set(canaryHits.map((m) => m.toUpperCase()))),
+            error: '비공개 식별 표식이 포함된 내보내기는 차단되었습니다.',
+          },
+          { status: 422 }
+        );
+      }
+
+      const htmlScan = scanHtmlForLeaks(vectorHtml, disclosureDenyTokens, disclosurePolicy);
+      if (!htmlScan.ok) {
+        recordStudioTelemetryEvent({
+          action: exportFormat === 'html' ? 'export_print_preview' : 'export_pdf',
+          dealId: project.dealId,
+          projectId: project.id,
+          channel: exportFormat === 'html' ? 'html_preview' : 'pdf',
+          layoutProfile: effectiveProfileLabel,
+          editorialEdition: effectiveEditionLabel,
+          posture,
+          isBlind: isBlindExport,
+          latencyMs: Date.now() - startedAt,
+          outcome: 'failed',
+          errorCode: htmlScan.errorCode,
+          skipDbPersist: isTestBypass,
+        });
+        return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
+      }
+
+      const slideCount = (vectorHtml.match(/<section class="im-slide-page/g) || []).length;
+      const edSpec = getEditorialEditionSpec(deck.editorialEdition);
+      const fontFamilies = Array.from(
+        new Set(
+          [
+            deck.theme.titleFont || edSpec.themePatch.titleFont || 'Pretendard',
+            deck.theme.bodyFont || edSpec.themePatch.bodyFont || 'Pretendard',
+            deck.theme.numFont || edSpec.themePatch.numFont || 'Inter',
+          ].filter(Boolean)
+        )
+      );
+
+      if (exportFormat === 'html') {
+        const previewHtml = injectStudioPrintPreviewToolbar(vectorHtml, {
+          slideCount,
+          editionLabel: edSpec.label,
+          fontFamilies,
+        });
+        recordStudioTelemetryEvent({
+          action: 'export_print_preview',
+          dealId: project.dealId,
+          projectId: project.id,
+          channel: 'html_preview',
+          slideCount,
+          embeddedFontCount: fontFamilies.length,
+          layoutProfile: effectiveProfileLabel,
+          editorialEdition: effectiveEditionLabel,
+          posture,
+          isBlind: isBlindExport,
+          latencyMs: Date.now() - startedAt,
+          skipDbPersist: isTestBypass,
+        });
+        return new NextResponse(previewHtml, {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+            'X-Robots-Tag': 'noindex, nofollow',
+            'X-Slide-Count': String(slideCount),
+            'X-Embedded-Fonts': encodeURIComponent(fontFamilies.join(', ')),
+            'X-Embedded-Font-Count': String(fontFamilies.length),
+            'X-Layout-Profile': effectiveProfileLabel,
+            'X-Editorial-Edition': effectiveEditionLabel,
+            'Access-Control-Expose-Headers': exposedHeaders,
+          },
+        });
+      }
+
+      const { renderHtmlToVectorPdf } = await import('@/lib/pdf/chromium-pdf-renderer');
+      const pdfBuffer = await renderHtmlToVectorPdf(vectorHtml);
+      const pdfScan = await scanPdfBufferForLeaks(pdfBuffer, disclosureDenyTokens, disclosurePolicy);
+      if (!pdfScan.ok) {
+        recordStudioTelemetryEvent({
+          action: 'export_pdf',
+          dealId: project.dealId,
+          projectId: project.id,
+          channel: 'pdf',
+          slideCount,
+          layoutProfile: effectiveProfileLabel,
+          editorialEdition: effectiveEditionLabel,
+          posture,
+          isBlind: isBlindExport,
+          latencyMs: Date.now() - startedAt,
+          outcome: 'failed',
+          errorCode: pdfScan.errorCode,
+          skipDbPersist: isTestBypass,
+        });
+        return NextResponse.json(buildExportLeakBlockedPayload(pdfScan), { status: 422 });
+      }
+
+      recordStudioTelemetryEvent({
+        action: 'export_pdf',
+        dealId: project.dealId,
+        projectId: project.id,
+        channel: 'pdf',
+        slideCount,
+        embeddedFontCount: fontFamilies.length,
+        layoutProfile: effectiveProfileLabel,
+        editorialEdition: effectiveEditionLabel,
+        posture,
+        isBlind: isBlindExport,
+        latencyMs: Date.now() - startedAt,
+        skipDbPersist: isTestBypass,
+      });
+
+      return new NextResponse(new Uint8Array(pdfBuffer), {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeTitle + '_basic_im.pdf')}`,
+          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'X-Slide-Count': String(slideCount),
+          'X-File-Size': String(pdfBuffer.length),
+          'X-Pdf-Engine': 'chromium-vector',
+          'X-Embedded-Fonts': encodeURIComponent(fontFamilies.join(', ')),
+          'X-Embedded-Font-Count': String(fontFamilies.length),
+          'X-Layout-Profile': effectiveProfileLabel,
+          'X-Editorial-Edition': effectiveEditionLabel,
+          'Access-Control-Expose-Headers': exposedHeaders,
+        },
+      });
+    }
+
+    const result = await renderer.render(pptxInput);
 
     const leakScan = await scanPptxBufferForLeaks(
       result.buffer,
@@ -472,10 +707,40 @@ export async function GET(
           location: h.location,
         })),
       });
+      recordStudioTelemetryEvent({
+        action: 'export_pptx',
+        dealId: project.dealId,
+        projectId: project.id,
+        channel: 'pptx',
+        layoutProfile: effectiveProfileLabel,
+        editorialEdition: effectiveEditionLabel,
+        posture,
+        isBlind: isBlindExport,
+        latencyMs: Date.now() - startedAt,
+        outcome: 'failed',
+        errorCode: leakScan.errorCode,
+        skipDbPersist: isTestBypass,
+      });
       return NextResponse.json(buildExportLeakBlockedPayload(leakScan), { status: 422 });
     }
 
-    const safeTitle = (coverTitle || 'Basic_IM').replace(/[^a-zA-Z0-9\u3131-\u318E\u3200-\u321E\uAC00-\uD7A3]/g, '_');
+    const embeddedFamilies = result.fontEmbed?.embeddedFamilies ?? [];
+    const embeddedFontCount = result.fontEmbed?.embeddedFiles?.length ?? 0;
+
+    recordStudioTelemetryEvent({
+      action: 'export_pptx',
+      dealId: project.dealId,
+      projectId: project.id,
+      channel: 'pptx',
+      slideCount: result.slideCount,
+      embeddedFontCount,
+      layoutProfile: effectiveProfileLabel,
+      editorialEdition: effectiveEditionLabel,
+      posture,
+      isBlind: isBlindExport,
+      latencyMs: Date.now() - startedAt,
+      skipDbPersist: isTestBypass,
+    });
 
     return new NextResponse(new Uint8Array(result.buffer), {
       status: 200,
@@ -488,6 +753,11 @@ export async function GET(
         'X-File-Size': String(result.fileSizeBytes),
         'X-Warnings': encodeURIComponent(JSON.stringify((result.warnings || []).slice(0, 10))),
         'X-Audit-Violations': String(result.auditReport?.totalViolations ?? 0),
+        'X-Embedded-Fonts': encodeURIComponent(embeddedFamilies.join(', ')),
+        'X-Embedded-Font-Count': String(embeddedFontCount),
+        'X-Layout-Profile': effectiveProfileLabel,
+        'X-Editorial-Edition': effectiveEditionLabel,
+        'Access-Control-Expose-Headers': exposedHeaders,
       },
     });
   } catch (err: any) {

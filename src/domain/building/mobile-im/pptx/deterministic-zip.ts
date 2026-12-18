@@ -1,5 +1,10 @@
 import JSZip from 'jszip';
-import { embedFontsInPptxZip } from './font-embedder';
+import { embedFontsInPptxZip, type FontEmbedResult } from './font-embedder';
+
+export interface CanonicalPptxZipResult {
+  buffer: Buffer;
+  fontEmbedResult: FontEmbedResult | null;
+}
 
 const DEFAULT_CANONICAL_ISO = '2026-01-01T00:00:00.000Z';
 
@@ -18,19 +23,19 @@ function resolveCanonicalDate(isoCandidate?: unknown): { date: Date; iso: string
 }
 
 /**
- * Canonicalizes OpenXML (.pptx) ZIP archive timestamps and entry ordering so
- * two renders of the same approved IM snapshot produce bit-for-bit identical
- * SHA-256 file bytes regardless of wall-clock execution time.
+ * Canonicalizes OpenXML (.pptx) ZIP archive timestamps and entry ordering while
+ * returning the native font-embedding report alongside the deterministic buffer.
  */
-export async function canonicalizePptxZipTimestamps(
+export async function canonicalizePptxZipWithReport(
   rawBuffer: Buffer,
   fixedIsoTimestamp?: unknown,
   options?: { embedFonts?: boolean; forceFontFamilies?: readonly string[] }
-): Promise<Buffer> {
+): Promise<CanonicalPptxZipResult> {
   const { date: fixedDate, iso: fixedIso } = resolveCanonicalDate(fixedIsoTimestamp);
   const loaded = await JSZip.loadAsync(rawBuffer);
+  let fontEmbedResult: FontEmbedResult | null = null;
   if (options?.embedFonts !== false) {
-    await embedFontsInPptxZip(loaded, {
+    fontEmbedResult = await embedFontsInPptxZip(loaded, {
       enabled: true,
       forceFamilies: options?.forceFontFamilies,
     });
@@ -70,10 +75,26 @@ export async function canonicalizePptxZipTimestamps(
     }
   }
 
-  return cleanZip.generateAsync({
+  const buffer = await cleanZip.generateAsync({
     type: 'nodebuffer',
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
     platform: 'DOS',
   });
+
+  return { buffer, fontEmbedResult };
+}
+
+/**
+ * Canonicalizes OpenXML (.pptx) ZIP archive timestamps and entry ordering so
+ * two renders of the same approved IM snapshot produce bit-for-bit identical
+ * SHA-256 file bytes regardless of wall-clock execution time.
+ */
+export async function canonicalizePptxZipTimestamps(
+  rawBuffer: Buffer,
+  fixedIsoTimestamp?: unknown,
+  options?: { embedFonts?: boolean; forceFontFamilies?: readonly string[] }
+): Promise<Buffer> {
+  const { buffer } = await canonicalizePptxZipWithReport(rawBuffer, fixedIsoTimestamp, options);
+  return buffer;
 }

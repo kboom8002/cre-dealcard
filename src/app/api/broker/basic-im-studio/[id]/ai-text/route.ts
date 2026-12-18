@@ -17,6 +17,7 @@ import { requireBroker, type AuthGuardResult } from '@/lib/auth-guard';
 import { assertStudioDealOwner } from '@/lib/authz/studio-owner';
 import { findNumbersNotInContext } from '@/lib/magazine/ai-comment-schema';
 import { studioService } from '@/domain/building/pptx-studio/studio-service';
+import { recordStudioTelemetryEvent } from '@/domain/building/pptx-studio/studio-telemetry';
 import type { MobileIMSectionType } from '@/domain/building/mobile-im/types';
 import {
   askingPriceManwonToGoldenBand,
@@ -639,6 +640,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const startedAt = Date.now();
   const isTestBypass = Boolean(
     process.env.NODE_ENV === 'test' && req.headers.get('x-test-bypass'),
   );
@@ -761,6 +763,22 @@ export async function POST(
           guardCtx,
         });
         if (llmRefined) {
+          recordStudioTelemetryEvent({
+            action: 'ai_text_refine',
+            dealId: project?.dealId || id,
+            projectId: project?.id,
+            dataKey,
+            editedFieldKeys: [fieldKey],
+            aiTone: tone,
+            aiSource: 'llm',
+            l0AutoRepairedCount: llmRefined.l0Guard.autoRepaired.length,
+            posture: canonicalPosture,
+            isBlind: guardCtx.isBlind,
+            layoutProfile: project?.layoutProfile || 'v2.0',
+            editorialEdition: project?.editorialEdition || 'institutional_standard',
+            latencyMs: Date.now() - startedAt,
+            skipDbPersist: isTestBypass,
+          });
           return NextResponse.json({
             ok: true,
             refinedText: llmRefined.text,
@@ -778,6 +796,23 @@ export async function POST(
         }
       }
     }
+
+    recordStudioTelemetryEvent({
+      action: 'ai_text_refine',
+      dealId: project?.dealId || id,
+      projectId: project?.id,
+      dataKey,
+      editedFieldKeys: [fieldKey],
+      aiTone: tone,
+      aiSource: 'deterministic_fallback',
+      l0AutoRepairedCount: deterministicResult.l0Guard.autoRepaired.length,
+      posture: canonicalPosture,
+      isBlind: guardCtx.isBlind,
+      layoutProfile: project?.layoutProfile || 'v2.0',
+      editorialEdition: project?.editorialEdition || 'institutional_standard',
+      latencyMs: Date.now() - startedAt,
+      skipDbPersist: isTestBypass,
+    });
 
     return NextResponse.json({
       ok: true,

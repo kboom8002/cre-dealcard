@@ -7,6 +7,7 @@ import type { SlideSpec, IncomeArchetype } from './deck-sequencer';
 import type { ProvenanceKind } from './imlib';
 import type { EditorialEditionId, PptxThemeTokens, ThemePresetDbReader } from './pptx-theme';
 import type { ImDisclosurePolicy } from '../disclosure-policy';
+import type { FontEmbedResult } from './font-embedder';
 
 export interface MobileImPptxInput {
   buildingId: string;
@@ -98,6 +99,7 @@ export interface MobileImPptxOutput {
   fileSizeBytes: number;
   generatedAt: string;
   warnings: string[];
+  fontEmbed?: FontEmbedResult;
   /** D35 §4: 셀프 검증 감사 리포트 — 렌더 후 파서로 산출물 자체 검증 */
   auditReport?: {
     layoutViolations: string[];
