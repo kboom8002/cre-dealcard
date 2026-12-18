@@ -151,6 +151,18 @@ export function resolveHomeTrendSummary(
   return { headline, periodLabel };
 }
 
+/** R5H-13: 넓은 화면 최근 작업 패널에 보일 항목. 이어서 하기 문서(같은 href)는 빼고 최대 limit건. */
+export function selectOtherRecentActivities(
+  activities: readonly BrokerHomeResumeItem[],
+  resumeItem: Pick<BrokerHomeResumeItem, "href"> | null,
+  limit = 6,
+): BrokerHomeResumeItem[] {
+  const resumeHref = (resumeItem?.href || "").trim();
+  return activities
+    .filter((act) => !resumeHref || (act.href || "").trim() !== resumeHref)
+    .slice(0, limit);
+}
+
 /** True when a 1~4 keydown must NOT trigger door navigation. */
 export function shouldIgnoreDoorShortcut(
   e: KeyboardEvent,
@@ -342,6 +354,7 @@ export function BrokerHome4Doors({
   const resumeFactualStatus = resumeItem ? formatHomeFactualStatus(resumeItem) : "";
   const resumeIdentityId = resolveResumeIdentityId(resumeKind ?? "dealcard");
   const trendSummary = resolveHomeTrendSummary(data.trendHighlight);
+  const otherRecentActivities = selectOtherRecentActivities(dedupedRecentActivities, resumeItem);
   const isPublishedResume = resumeItem?.statusText === "발행됨";
   const resumeCtaLabel = resumeItem
     ? resumeKind === "im"
@@ -592,7 +605,7 @@ export function BrokerHome4Doors({
               data-testid="home-recent-activities-toggle"
               onClick={() => setShowRecentList((prev) => !prev)}
               aria-expanded={showRecentList}
-              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1.5 rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#1D1D1F] cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1.5 rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#1D1D1F] cursor-pointer whitespace-nowrap shrink-0 lg:hidden"
             >
               {showRecentList ? (
                 "최근 접기"
@@ -612,7 +625,7 @@ export function BrokerHome4Doors({
       {showRecentList && dedupedRecentActivities.length > 1 && (
         <ul
           data-testid="home-recent-activities-list"
-          className="border-t border-slate-200 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2"
+          className="border-t border-slate-200 pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 lg:hidden"
         >
           {dedupedRecentActivities.map((act) => {
             const actKind = resolveHomeMaterialKind(act);
@@ -1097,6 +1110,59 @@ export function BrokerHome4Doors({
             <React.Fragment key={i}>{node}</React.Fragment>
           ))}
         </div>
+      )}
+
+      {/* ── 4.5 넓은 화면 최근 작업 (R5H-13): 1024px 이상에서 펼쳐 둔다. 좁은 화면은 기존 토글을 쓴다 ── */}
+      {otherRecentActivities.length > 0 && (
+        <section
+          data-testid="home-recent-panel"
+          aria-labelledby="home-recent-panel-heading"
+          className="hidden lg:block rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-3 space-y-2"
+        >
+          <h2
+            id="home-recent-panel-heading"
+            className="text-base font-bold text-[#334155]"
+          >
+            다른 최근 작업 {otherRecentActivities.length}건
+          </h2>
+          <ul className="grid grid-cols-2 gap-2">
+            {otherRecentActivities.map((act) => {
+              const actKind = resolveHomeMaterialKind(act);
+              const actIdentityId = resolveResumeIdentityId(actKind);
+              return (
+                <li key={`panel-${actKind}-${act.id}-${act.href}`}>
+                  <Link
+                    href={act.href}
+                    data-testid={`home-recent-panel-item-${actKind}-${act.id}`}
+                    className="flex items-center gap-2.5 min-h-[53px] rounded-[10px] border border-slate-200 bg-white hover:bg-[#F8FAFC] hover:border-[#1E40AF] px-3 py-2 text-sm text-[#1D1D1F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055D4]"
+                  >
+                    <span
+                      className={`flex items-center justify-center w-8 h-8 rounded-lg shrink-0 ${
+                        WORKSPACE_IDENTITY[actIdentityId].softBgClass
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {renderDoorIcon(actIdentityId)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold break-keep">
+                        {formatHomeMaterialKindLabel(actKind)} · {act.title}
+                        {act.disambiguator
+                          ? ` · ${act.disambiguator}`
+                          : act.editionLabel && act.editionLabel !== act.title
+                            ? ` · ${act.editionLabel}`
+                            : ""}
+                      </span>
+                      <span className="block text-[#334155]">
+                        {formatHomeFactualStatus(act)} · {act.timeAgo}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
 
       {/* ── 5. 첫 시작 60초 법정 5항목 설정 (기본 접힘 요약 · 필요 시 펼침) ── */}
