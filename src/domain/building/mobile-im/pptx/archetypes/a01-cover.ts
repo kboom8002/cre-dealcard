@@ -836,16 +836,18 @@ async function renderEditionBasicCover(
 
     if (summaryItems.length > 0) {
       let sy = 3.55;
-      const ledgerW = Number((leftW * 0.78).toFixed(2));
+      const ledgerW = Number((leftW * 0.92).toFixed(2));
       summaryItems.forEach((it) => {
+        const valText = String(it.value || '');
+        const valFs = valText.length > 26 ? 10.5 : valText.length > 20 ? 11.5 : 12.5;
         slide.addShape('line', { x: mx, y: sy, w: ledgerW, h: 0, line: { color: C.line, width: 0.55 } });
         slide.addText(it.label, {
-          x: mx, y: sy + 0.06, w: ledgerW * 0.42, h: 0.34,
+          x: mx, y: sy + 0.06, w: ledgerW * 0.34, h: 0.34,
           fontFace: KR, fontSize: 10.0, bold: true, color: C.mute, valign: 'middle', margin: 0,
         });
-        slide.addText(it.value, {
-          x: mx + ledgerW * 0.42, y: sy + 0.06, w: ledgerW * 0.58, h: 0.34,
-          fontFace: KR, fontSize: 12.5, bold: true, color: C.ink, align: 'right', valign: 'middle', margin: 0, shrinkText: true,
+        slide.addText(valText, {
+          x: mx + ledgerW * 0.34, y: sy + 0.06, w: ledgerW * 0.66, h: 0.34,
+          fontFace: KR, fontSize: valFs, bold: true, color: C.ink, align: 'right', valign: 'middle', margin: 0, shrinkText: true,
         });
         sy += 0.46;
       });

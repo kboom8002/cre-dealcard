@@ -135,6 +135,7 @@ import {
   getRentRollRowDepositManwon,
   getRentRollRowMonthlyRentManwon,
   resolveEffectiveRentRollStatus,
+  shouldEnforceRentRollYieldCompleteness,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
@@ -2625,6 +2626,9 @@ function ImWorkspaceInner() {
   };
 
   const guardIncompleteRentRollForPublishOrExport = (actionLabel: string): boolean => {
+    if (!shouldEnforceRentRollYieldCompleteness(investmentPosture)) {
+      return true;
+    }
     if (
       actualContractSummary.activeLeaseContractCount > 0 &&
       !actualContractSummary.isYieldComputable
@@ -2845,6 +2849,23 @@ function ImWorkspaceInner() {
           setActionAlertCode("STATUTORY_DISCLOSURE_INCOMPLETE");
           setActionAlert(
             `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}`
+          );
+        }
+        return null;
+      }
+      if (
+        res.status === 422 &&
+        (data?.code === "AREA_BAND_MISMATCH" ||
+          data?.code === "AREA_VERIFICATION_PENDING" ||
+          data?.code === "IM_RENTROLL_AMOUNTS_INCOMPLETE")
+      ) {
+        if (selectedIdRef.current === targetId) {
+          setActionAlertCode(data.code);
+          setActionAlert(
+            data?.error ||
+              (data.code === "AREA_BAND_MISMATCH"
+                ? "연결된 딜카드와 연면적 구간이 달라 최신 설정(블라인드 포함)이 저장되지 않았습니다. 딜카드 면적을 맞추거나 새 IM으로 작성한 뒤 다시 시도해 주세요."
+                : `${actionLabel} 준비 중 입력값 확인이 필요합니다.`)
           );
         }
         return null;
@@ -3436,6 +3457,21 @@ function ImWorkspaceInner() {
           setActionAlertCode("STATUTORY_DISCLOSURE_INCOMPLETE");
           setActionAlert(
             `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}${preserveHint}`
+          );
+        } else if (
+          res.status === 422 &&
+          (data?.code === "AREA_BAND_MISMATCH" ||
+            data?.code === "AREA_VERIFICATION_PENDING" ||
+            data?.code === "IM_RENTROLL_AMOUNTS_INCOMPLETE")
+        ) {
+          setActionAlertCode(data.code);
+          setActionAlert(
+            `${
+              data?.error ||
+              (data.code === "AREA_BAND_MISMATCH"
+                ? "연결된 딜카드와 연면적 구간이 달라 발행할 수 없습니다. 딜카드 면적을 맞추거나 새 IM으로 작성해 주세요."
+                : "입력 내용을 확인한 뒤 다시 발행해 주세요.")
+            }${preserveHint}`
           );
         } else {
           setActionAlertCode(null);
@@ -4975,6 +5011,8 @@ function ImWorkspaceInner() {
         previewTab={previewTab}
         onChangePreviewTab={setPreviewTab}
         onCloseFullscreen={() => setFullscreenModalUrl(null)}
+        onCopyShareLink={() => void handleCopyImShareLink()}
+        isShareLinkCopied={isShareLinkCopied}
         basicImSlides={basicImSlides}
         renderSlideCard={renderSlideVisualCard}
       />

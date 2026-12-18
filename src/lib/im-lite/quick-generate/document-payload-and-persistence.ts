@@ -34,6 +34,7 @@ import {
   getRentRollRowDepositManwon,
   getRentRollRowMonthlyRentManwon,
   resolveEffectiveRentRollStatus,
+  shouldEnforceRentRollYieldCompleteness,
   summarizeRentRollContracts,
 } from '@/lib/rent-roll/summarize-contracts';
 
@@ -93,7 +94,21 @@ export async function evaluateQuickGeneratePublishGate(params: {
   let statutoryReady = false;
   let sharedServiceSupabase: any = null;
 
-  if (explicitPublishRequested && !preservePublished) {
+  const effectivePostureForGate = String(
+    body.investmentPosture ??
+      body.investment_posture ??
+      body.posture ??
+      (fullDocBody as any)?.investment_posture ??
+      (fullDocBody as any)?.investmentPosture ??
+      (fullDocBody as any)?.ssot_summary?.investment_posture ??
+      '',
+  ).trim();
+
+  if (
+    explicitPublishRequested &&
+    !preservePublished &&
+    shouldEnforceRentRollYieldCompleteness(effectivePostureForGate)
+  ) {
     const rawRentRollCheck = Array.isArray((fullDocBody as any)?.rent_roll)
       ? (fullDocBody as any).rent_roll
       : Array.isArray(body.rentRoll)

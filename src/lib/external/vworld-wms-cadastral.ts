@@ -60,6 +60,29 @@ const MERC_ORIGIN = 20037508.34;
 
 interface Bbox3857 { minX: number; minY: number; maxX: number; maxY: number }
 
+const VWORLD_MAINTENANCE_COOLDOWN_MS = 60_000;
+let vworldMaintenanceUntilMs = 0;
+
+export function isVWorldMaintenanceHtml(contentType: string, bodyText: string): boolean {
+  const ct = String(contentType || '').toLowerCase();
+  if (!ct.includes('text/html') && !/^\s*<!doctype\s+html/i.test(bodyText || '')) {
+    return false;
+  }
+  return /브이월드|V-world|서비스\s*중단|점검/i.test(bodyText || '');
+}
+
+export function isVWorldMaintenanceActive(): boolean {
+  return Date.now() < vworldMaintenanceUntilMs;
+}
+
+export function resetVWorldMaintenanceStateForTest(): void {
+  vworldMaintenanceUntilMs = 0;
+}
+
+function markVWorldMaintenance(): void {
+  vworldMaintenanceUntilMs = Date.now() + VWORLD_MAINTENANCE_COOLDOWN_MS;
+}
+
 /**
  * G-08: V-World Data API로 대상 PNU의 필지 폴리곤(GeoJSON)을 가져옵니다.
  * 실패 시 null 반환 (graceful fallback).
@@ -68,6 +91,7 @@ async function fetchParcelPolygon(
   pnu: string,
   apiKey: string,
 ): Promise<Array<[number, number][]> | null> {
+  if (isVWorldMaintenanceActive()) return null;
   try {
     const primaryDomain = getVWorldDomain();
     const altDomain = primaryDomain.startsWith('www.')
@@ -98,6 +122,16 @@ async function fetchParcelPolygon(
           signal: AbortSignal.timeout(6_000),
         });
         lastStatus = res.status;
+        const ct = res.headers.get('content-type') || '';
+        if (ct.toLowerCase().includes('text/html')) {
+          const html = await res.text().catch(() => '');
+          if (isVWorldMaintenanceHtml(ct, html)) {
+            markVWorldMaintenance();
+            log.warn('[vworld-wfs] 브이월드 점검 응답 감지 — 60초 쿨다운 활성화');
+            return null;
+          }
+          continue;
+        }
         if (!res.ok) continue;
         const json = await res.json().catch(() => null);
         const found = json?.response?.result?.featureCollection?.features;
@@ -188,6 +222,7 @@ export async function fetchParcelPolygonByBox(
   radiusM = 20,
   expectedPnu?: string,
 ): Promise<{ rings: Array<[number, number][]>; resolvedPnu: string | null } | null> {
+  if (isVWorldMaintenanceActive()) return null;
   try {
     const dLat = radiusM / 111320;
     const dLng = radiusM / (111320 * Math.cos((lat * Math.PI) / 180));
@@ -217,7 +252,18 @@ export async function fetchParcelPolygonByBox(
           headers: { Referer: cand.referer },
           signal: AbortSignal.timeout(6_000),
         }).catch(() => null);
-        if (!res || !res.ok) continue;
+        if (!res) continue;
+        const ct = res.headers.get('content-type') || '';
+        if (ct.toLowerCase().includes('text/html')) {
+          const html = await res.text().catch(() => '');
+          if (isVWorldMaintenanceHtml(ct, html)) {
+            markVWorldMaintenance();
+            log.warn('[vworld-wfs] 브이월드 점검 응답 감지(BOX) — 60초 쿨다운 활성화');
+            return null;
+          }
+          continue;
+        }
+        if (!res.ok) continue;
         const json = await res.json().catch(() => null);
         const found = json?.response?.result?.featureCollection?.features;
         if (Array.isArray(found) && found.length > 0) {
@@ -547,6 +593,10 @@ export async function fetchCadastralMapImage(
   targetPnu?: string,
   additionalPnus?: string[],
 ): Promise<CadastralMapResult | null> {
+  if (isVWorldMaintenanceActive()) {
+    log.warn('[vworld-wms] 브이월드 점검 쿨다운 중 — 지적도 요청 생략');
+    return null;
+  }
   const apiKey = getVWorldApiKey();
   if (!apiKey) {
     log.warn('[vworld-wms] VWORLD_API_KEY 미설정 — 지적도 생략');
@@ -619,6 +669,12 @@ export async function fetchCadastralMapImage(
         center.x = initialCentroid.x;
         center.y = initialCentroid.y;
       }
+    }
+
+    // If WFS polygon lookup just detected V-World maintenance, abort before dispatching WMS fetches
+    if (isVWorldMaintenanceActive()) {
+      log.warn('[vworld-wms] 브이월드 점검 상태 감지 — WMS 요청 중단');
+      return null;
     }
 
     // ── 뷰포트 산출: 1순위 필지 맞춤 (합집합 ≥15% 점유, 전 필지 여백 내 포함, 중앙 정렬) ──
@@ -713,24 +769,44 @@ export async function fetchCadastralMapImage(
     ]);
 
     let wmsAttempt = firstAttempt;
+    let firstAttemptErrText: string | null = null;
+    if (wmsAttempt && (!wmsAttempt.res.ok || !wmsAttempt.contentType.includes('image'))) {
+      firstAttemptErrText = await wmsAttempt.res.text().catch(() => '');
+      if (isVWorldMaintenanceHtml(wmsAttempt.contentType, firstAttemptErrText)) {
+        markVWorldMaintenance();
+        log.warn('[vworld-wms] 브이월드 점검 응답 감지 — 60초 쿨다운 활성화');
+        return null;
+      }
+    }
     if (!wmsAttempt || !wmsAttempt.res.ok || !wmsAttempt.contentType.includes('image')) {
       wmsAttempt = await fetchWmsOnce(candidateAuths[1].domain, candidateAuths[1].referer).catch(
         () => wmsAttempt,
       );
+      if (wmsAttempt !== firstAttempt) {
+        firstAttemptErrText = null;
+      }
     }
 
     if (!wmsAttempt || !wmsAttempt.res.ok) {
-      const text = wmsAttempt ? await wmsAttempt.res.text().catch(() => '') : 'network_error';
+      const text =
+        firstAttemptErrText ??
+        (wmsAttempt ? await wmsAttempt.res.text().catch(() => '') : 'network_error');
+      if (wmsAttempt && isVWorldMaintenanceHtml(wmsAttempt.contentType, text)) {
+        markVWorldMaintenance();
+      }
       log.warn(
-        { text, url: wmsAttempt?.url },
+        { text: text.slice(0, 240), url: wmsAttempt?.url },
         `[vworld-wms] WMS 응답 오류 (${wmsAttempt?.res.status ?? 'ERR'}):`,
       );
       return null;
     }
 
     if (!wmsAttempt.contentType.includes('image')) {
-      const text = await wmsAttempt.res.text().catch(() => '');
-      log.warn({ text, url: wmsAttempt.url }, '[vworld-wms] WMS 에러 응답:');
+      const text = firstAttemptErrText ?? (await wmsAttempt.res.text().catch(() => ''));
+      if (isVWorldMaintenanceHtml(wmsAttempt.contentType, text)) {
+        markVWorldMaintenance();
+      }
+      log.warn({ text: text.slice(0, 240), url: wmsAttempt.url }, '[vworld-wms] WMS 에러 응답:');
       return null;
     }
 

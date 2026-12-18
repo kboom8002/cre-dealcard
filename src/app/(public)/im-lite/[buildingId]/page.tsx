@@ -185,6 +185,9 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
             <p className="text-base text-stone-600 leading-relaxed break-keep">
               상세 투자설명서(IM)는 비공개 매물 보호를 위해 승인된 공유 링크를 통해서만 열람됩니다. 매물 요약 딜카드에서 열람을 요청해 주세요.
             </p>
+            <p className="text-xs text-stone-500 leading-relaxed break-keep">
+              중개인이 직접 열람 테스트 중이라면 작업공간의 [제안서(IM) 링크 복사] 버튼으로 발급된 전용 링크(?token=)로 열어 주세요.
+            </p>
             <div className="pt-1">
               <a
                 href={`/dc/${buildingId}`}

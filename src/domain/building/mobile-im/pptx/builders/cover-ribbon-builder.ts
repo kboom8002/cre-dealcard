@@ -100,14 +100,28 @@ export function buildEditionRibbonAndCoverSummary(params: CoverRibbonBuilderPara
       : yieldDisp && yieldDisp !== '-'
         ? [{ label: '현행 임대수익률', value: yieldDisp }]
         : [];
+  const formatCoverAreaPair = (land: string, gfa: string): string => {
+    const normalizePyeongParens = (s: string): string =>
+      s.replace(/\((\d[\d,]*\.\d{2,})평\)/g, (_m, numStr: string) => {
+        const n = Number(numStr.replace(/,/g, ''));
+        if (!Number.isFinite(n)) return _m;
+        const oneDec = Number(n.toFixed(1));
+        return `(${Number.isInteger(oneDec) ? oneDec.toLocaleString('ko-KR') : oneDec.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}평)`;
+      });
+    const parts = [land, gfa].filter(Boolean).map(normalizePyeongParens);
+    const joined = parts.join(' / ');
+    if (joined.length > 24 && /\([^)]*평\)/.test(joined)) {
+      return joined.replace(/㎡\s+\(/g, '㎡(');
+    }
+    return joined;
+  };
+  const coverAreaVal = formatCoverAreaPair(landDisp, coverGfaDisp);
   const coverSummaryItems = [
     ...(askDisp ? [{ label: '매매 희망가', value: fmtCoverMoney(String(askDisp)) }] : []),
     ...(showCoverEq && posture !== 'trading'
       ? [{ label: params.isV25 ? '보증금 승계 후 실투입액' : '보증금 차감 매입가', value: coverEqDisp }]
       : []),
-    ...(landDisp || coverGfaDisp
-      ? [{ label: coverAreaLabel, value: [landDisp, coverGfaDisp].filter(Boolean).join(' / ') }]
-      : []),
+    ...(coverAreaVal ? [{ label: coverAreaLabel, value: coverAreaVal }] : []),
     ...trCoverThird,
   ].slice(0, 3);
 

@@ -142,7 +142,11 @@ export function renderCoverSlide(
             ${
               summaryItems.length > 0
                 ? `<div class="em-ledger">${summaryItems
-                    .map((it) => `<div class="em-ledger-row"><span>${esc(it.label)}</span><b>${esc(it.value)}</b></div>`)
+                    .map((it) => {
+                      const valStr = String(it.value || '');
+                      const sizeAttr = valStr.length > 26 ? ' style="font-size:12.5px"' : valStr.length > 20 ? ' style="font-size:13.5px"' : '';
+                      return `<div class="em-ledger-row"><span>${esc(it.label)}</span><b${sizeAttr}>${esc(valStr)}</b></div>`;
+                    })
                     .join('')}</div>`
                 : ''
             }

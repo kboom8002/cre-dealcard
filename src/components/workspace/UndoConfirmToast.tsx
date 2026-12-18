@@ -180,17 +180,17 @@ function UndoToastOverlay({
 
   const positionClass =
     toast.variant === "destructive" || toast.variant === "warning"
-      ? "top-16 lg:top-auto lg:bottom-6"
-      : "bottom-24 lg:bottom-6";
+      ? "top-16 left-1/2 -translate-x-1/2 lg:top-16 lg:bottom-auto lg:left-auto lg:right-6 lg:translate-x-0"
+      : "bottom-24 left-1/2 -translate-x-1/2 lg:top-16 lg:bottom-auto lg:left-auto lg:right-6 lg:translate-x-0";
 
   return (
     <div
       role="alert"
       data-testid="undo-confirm-toast"
-      className={`fixed z-50 ${positionClass} left-1/2 -translate-x-1/2 max-w-lg w-[calc(100%-2rem)] px-2`}
+      className={`fixed z-50 pointer-events-none ${positionClass} max-w-lg w-[calc(100%-2rem)] px-2`}
     >
       <div
-        className={`bg-white text-[#0F172A] border border-slate-300 shadow-xl rounded-xl p-4 flex items-center justify-between gap-3 ${borderVariantClass}`}
+        className={`pointer-events-auto bg-white text-[#0F172A] border border-slate-300 shadow-xl rounded-xl p-4 flex items-center justify-between gap-3 ${borderVariantClass}`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="text-xl shrink-0" aria-hidden="true">

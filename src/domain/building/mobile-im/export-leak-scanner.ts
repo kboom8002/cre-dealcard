@@ -217,7 +217,7 @@ function extractAddressDetailFragments(
   )) {
     const roadName = m[1];
     out.add(`${roadName} ${m[2]}`);
-    if (!hasAnyDongInProperty && !GENERIC_ROAD_WORDS.has(roadName)) {
+    if (roadName.length >= 3 && !GENERIC_ROAD_WORDS.has(roadName)) {
       out.add(roadName);
     }
   }
@@ -464,6 +464,12 @@ export function buildDisclosureDenyTokens(params: {
   }
 
   if (policy.hideTenantNames) {
+    const isGenericTenantOrFloorToken = (tok: string): boolean =>
+      !tok ||
+      tok.length < 2 ||
+      GENERIC_TENANT_NAMES.has(tok) ||
+      /^(?:지하|지상|전층|복층|옥탑|임차인|상호\s*비공개|B?\d+(?:[~-]\d+)?층?)$/i.test(tok);
+
     const leaseArrays = [
       ...(Array.isArray(body.floor_leases) ? body.floor_leases : []),
       ...(Array.isArray(body.rent_roll) ? body.rent_roll : []),
@@ -482,6 +488,41 @@ export function buildDisclosureDenyTokens(params: {
         !(rawUse && rawName === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
       ) {
         tenantNameSet.add(rawName);
+        const coreName = rawName.replace(/\s*\([^)]*\)\s*/g, '').trim();
+        if (
+          !isGenericTenantOrFloorToken(coreName) &&
+          !(rawUse && coreName === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
+        ) {
+          tenantNameSet.add(coreName);
+        }
+      }
+
+      const rawGroup = String(rec.contract_group ?? rec.contractGroup ?? '').trim();
+      if (rawGroup) {
+        const coreGroup = rawGroup
+          .replace(/(?:\s*(?:통합\s*계약|통합\s*임대|일괄\s*계약|일괄\s*임대|통합|그룹|계약))+$/g, '')
+          .trim();
+        if (
+          !isGenericTenantOrFloorToken(coreGroup) &&
+          !(rawUse && coreGroup === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
+        ) {
+          tenantNameSet.add(coreGroup);
+        }
+      }
+
+      const rawNote = String(rec.note ?? rec.memo ?? rec.remarks ?? '').trim();
+      if (rawNote) {
+        for (const m of rawNote.matchAll(
+          /(?:^|[\s·,(])([가-힣A-Za-z0-9&]{2,20})\s+(?:통합\s*(?:계약|임대)|일괄\s*(?:계약|임대))/g,
+        )) {
+          const cand = String(m[1] ?? '').trim();
+          if (
+            !isGenericTenantOrFloorToken(cand) &&
+            !(rawUse && cand === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
+          ) {
+            tenantNameSet.add(cand);
+          }
+        }
       }
     }
   }
@@ -566,10 +607,13 @@ export function sanitizeTextWithDisclosurePolicy(
           '인접 도로',
         );
       }
-      return next.replace(
-        new RegExp(`(?<![가-힣A-Za-z0-9])${roadEsc}(?![가-힣A-Za-z0-9])`, 'g'),
-        '',
-      );
+      return next
+        .replace(
+          new RegExp(`(?<![가-힣A-Za-z0-9])${roadEsc}(?![가-힣A-Za-z0-9])`, 'g'),
+          '',
+        )
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
     };
 
     if (kind === 'address') {

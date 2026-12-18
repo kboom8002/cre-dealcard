@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useMemo, useCallback, useEffect } from 'react';
+import React, { createContext, useContext, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   PPTX_PRESET_TEMPLATES,
   PRIME_TEMPLATE_ALIASES,
@@ -156,6 +156,8 @@ export function ThemeProvider({
   const [layoutStyle, setLayoutStyleState] = useState<PptxThemeTokens['layoutStyle']>('classic');
   const [headerFooterConfig, setHeaderFooterState] = useState<HeaderFooterConfig>(DEFAULT_HEADER_FOOTER);
   const [customPresets, setCustomPresets] = useState<StudioPresetOption[]>([]);
+  const onThemeChangeRef = useRef(onThemeChange);
+  onThemeChangeRef.current = onThemeChange;
 
   // Load user's saved custom presets from /api/broker/pptx-preset if available
   useEffect(() => {
@@ -251,9 +253,9 @@ export function ThemeProvider({
     (nextEdition: EditorialEditionId) => {
       const resolved = resolveEditorialEditionId(nextEdition);
       setEditorialEditionState(resolved);
-      onThemeChange?.({ editorialEdition: resolved });
+      onThemeChangeRef.current?.({ editorialEdition: resolved });
     },
-    [onThemeChange]
+    []
   );
 
   const setPreset = useCallback(
@@ -265,38 +267,38 @@ export function ThemeProvider({
       const nextLayout = match?.tokens.layoutStyle ?? 'classic';
       setCoverStyleState(nextCover);
       setLayoutStyleState(nextLayout);
-      onThemeChange?.({
+      onThemeChangeRef.current?.({
         visualPreset: nextId,
         brandAccent: '',
         coverStyle: nextCover,
         layoutStyle: nextLayout,
       });
     },
-    [presets, onThemeChange]
+    [presets]
   );
 
   const setBrandAccent = useCallback(
     (hex: string) => {
       setBrandAccentState(hex);
-      onThemeChange?.({ brandAccent: hex });
+      onThemeChangeRef.current?.({ brandAccent: hex });
     },
-    [onThemeChange]
+    []
   );
 
   const setCoverStyle = useCallback(
     (style: PptxThemeTokens['coverStyle']) => {
       setCoverStyleState(style);
-      onThemeChange?.({ coverStyle: style });
+      onThemeChangeRef.current?.({ coverStyle: style });
     },
-    [onThemeChange]
+    []
   );
 
   const setLayoutStyle = useCallback(
     (style: PptxThemeTokens['layoutStyle']) => {
       setLayoutStyleState(style);
-      onThemeChange?.({ layoutStyle: style });
+      onThemeChangeRef.current?.({ layoutStyle: style });
     },
-    [onThemeChange]
+    []
   );
 
   const setHeaderFooterConfig = useCallback(
@@ -305,9 +307,9 @@ export function ThemeProvider({
         const next = { ...prev, ...patch };
         return next;
       });
-      onThemeChange?.({ headerFooter: patch });
+      onThemeChangeRef.current?.({ headerFooter: patch });
     },
-    [onThemeChange]
+    []
   );
 
   const hydrateFromProject = useCallback(

@@ -304,10 +304,10 @@ html, body {
 .em-left { display: flex; flex-direction: column; justify-content: space-between; }
 .em-title { font-size: 36px; line-height: 1.22; margin-top: 12px; margin-bottom: 6px; }
 .em-sub { font-size: 18px; margin-bottom: 22px; }
-.em-ledger { border-bottom: 1px solid var(--line); width: 78%; }
-.em-ledger-row { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding: 10px 2px; }
-.em-ledger-row span { font-size: 12.5px; font-weight: 700; color: var(--mute); }
-.em-ledger-row b { font-size: 15px; font-weight: 900; color: var(--ink); font-family: var(--font-num); }
+.em-ledger { border-bottom: 1px solid var(--line); width: 92%; }
+.em-ledger-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 10px 2px; }
+.em-ledger-row span { font-size: 12.5px; font-weight: 700; color: var(--mute); white-space: nowrap; flex-shrink: 0; }
+.em-ledger-row b { font-size: 14px; font-weight: 900; color: var(--ink); font-family: var(--font-num); white-space: nowrap; text-align: right; }
 .em-media { border: 1px solid var(--line); background: var(--tint); overflow: hidden; display: flex; }
 .em-media img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
 

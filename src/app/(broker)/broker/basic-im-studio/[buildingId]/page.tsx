@@ -42,6 +42,8 @@ function BasicImStudioInner({
   initialLayoutProfileParam,
   project,
   setProject,
+  onPersistProjectPatch,
+  waitForPendingThemePatches,
 }: {
   buildingId: string;
   initialPresetParam?: string | null;
@@ -49,6 +51,8 @@ function BasicImStudioInner({
   initialLayoutProfileParam?: string | null;
   project: PptxProject | null;
   setProject: React.Dispatch<React.SetStateAction<PptxProject | null>>;
+  onPersistProjectPatch: (patch: Record<string, unknown>) => Promise<PptxProject | null>;
+  waitForPendingThemePatches: () => Promise<void>;
 }) {
   const router = useRouter();
   const {
@@ -97,10 +101,23 @@ function BasicImStudioInner({
   const slidesRef = useRef<PptxSlide[]>(slides);
   const dirtySlideIdsRef = useRef<Set<string>>(dirtySlideIds);
   const projectRef = useRef<PptxProject | null>(project);
+  const hydrateSlidesRef = useRef(hydrateSlides);
+  const hydrateFromProjectRef = useRef(hydrateFromProject);
+  const setEditorialEditionRef = useRef(setEditorialEdition);
+  const setProjectRef = useRef(setProject);
+  const initialParamsRef = useRef({
+    preset: initialPresetParam,
+    edition: initialEditionParam,
+    layoutProfile: initialLayoutProfileParam,
+  });
   useLayoutEffect(() => {
     slidesRef.current = slides;
     dirtySlideIdsRef.current = dirtySlideIds;
     projectRef.current = project;
+    hydrateSlidesRef.current = hydrateSlides;
+    hydrateFromProjectRef.current = hydrateFromProject;
+    setEditorialEditionRef.current = setEditorialEdition;
+    setProjectRef.current = setProject;
   });
 
   useUndoRedoShortcuts({
@@ -115,45 +132,48 @@ function BasicImStudioInner({
     enabled: !loading,
   });
 
-  // Initialize or load existing Basic IM Studio project
+  // Initialize or load existing Basic IM Studio project (once per buildingId)
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        const initPreset = initialParamsRef.current.preset;
+        const initEdition = initialParamsRef.current.edition;
+        const initLpParam = initialParamsRef.current.layoutProfile;
         const normalizedInitialLp =
-          initialLayoutProfileParam === 'v2.5' || initialLayoutProfileParam === 'v2.0'
-            ? initialLayoutProfileParam
+          initLpParam === 'v2.5' || initLpParam === 'v2.0'
+            ? initLpParam
             : undefined;
         const res = await fetch('/api/broker/basic-im-studio', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             buildingId,
-            preset: initialPresetParam || undefined,
+            preset: initPreset || undefined,
             ...(normalizedInitialLp ? { layoutProfile: normalizedInitialLp } : {}),
           }),
         });
         const data = await res.json();
         if (!cancelled && data.ok && data.project) {
           const proj: PptxProject = data.project;
-          setProject(proj);
+          setProjectRef.current(proj);
           const initialLp =
             proj.layoutProfile ??
             proj.buildingContext?.broker_extras?.layout_profile ??
             'v2.0';
           setLayoutProfile(initialLp === 'v2.5' ? 'v2.5' : 'v2.0');
-          const parsedEditionParam = parseEditorialEditionParam(initialEditionParam);
-          hydrateSlides(proj.slides || []);
-          hydrateFromProject({
+          const parsedEditionParam = parseEditorialEditionParam(initEdition);
+          hydrateSlidesRef.current(proj.slides || []);
+          hydrateFromProjectRef.current({
             editorialEdition: parsedEditionParam || proj.editorialEdition,
-            visualPreset: initialPresetParam || proj.visualPreset || 'credeal_basic',
+            visualPreset: initPreset || proj.visualPreset || 'credeal_basic',
             brandAccent: proj.brandAccent,
             coverStyle: proj.coverStyle,
             layoutStyle: proj.layoutStyle,
             headerFooter: proj.headerFooter,
           });
           if (parsedEditionParam && parsedEditionParam !== proj.editorialEdition) {
-            setEditorialEdition(parsedEditionParam);
+            setEditorialEditionRef.current(parsedEditionParam);
           }
         } else if (!cancelled) {
           toast.error(data.error || 'Basic IM 스튜디오 로드에 실패했습니다.');
@@ -167,7 +187,7 @@ function BasicImStudioInner({
     return () => {
       cancelled = true;
     };
-  }, [buildingId, initialPresetParam, initialEditionParam, initialLayoutProfileParam, hydrateSlides, hydrateFromProject, setEditorialEdition, setProject]);
+  }, [buildingId]);
 
   const currentSlide: PptxSlide | undefined = slides[selectedIndex] || slides[0];
 
@@ -428,7 +448,7 @@ function BasicImStudioInner({
 
   const ctxObj = asRecord(project?.buildingContext);
   const ssotSummary = asRecord(ctxObj.ssot_summary);
-  const disclosurePolicy = asRecord(ctxObj.disclosure_policy);
+  const disclosurePolicy = asRecord(ctxObj.disclosure_policy ?? ctxObj.disclosurePolicy);
   const rawPosture =
     ctxObj.investment_posture ??
     ctxObj.investmentPosture ??
@@ -439,7 +459,11 @@ function BasicImStudioInner({
   const postureLabel = IM_POSTURE_LABELS[canonicalPosture] || '임대수익';
   const recommendedEdition = resolveV25DefaultEditorialEdition(canonicalPosture);
   const isBlindMode = Boolean(
-    ctxObj.is_blind || ctxObj.isBlind || disclosurePolicy.mode === 'blind'
+    ctxObj.is_blind ||
+      ctxObj.isBlind ||
+      disclosurePolicy.mode === 'blind' ||
+      disclosurePolicy.hideAddressDetail === true ||
+      disclosurePolicy.hideTenantNames === true
   );
   const activeEmbeddedFonts = getEditionEmbeddedFonts(editorialEdition);
   const activeEditionLabel = getEditorialEditionSpec(editorialEdition).label;
@@ -462,6 +486,7 @@ function BasicImStudioInner({
     if (!project) return;
     setDownloading(true);
     try {
+      await waitForPendingThemePatches();
       if (dirtySlideIds.size > 0) {
         await flushAllDirtySlides();
       }
@@ -490,12 +515,13 @@ function BasicImStudioInner({
     } finally {
       setDownloading(false);
     }
-  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams]);
+  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams, waitForPendingThemePatches]);
 
   const handleDownloadPdf = useCallback(async () => {
     if (!project) return;
     setDownloadingPdf(true);
     try {
+      await waitForPendingThemePatches();
       if (dirtySlideIds.size > 0) {
         await flushAllDirtySlides();
       }
@@ -525,7 +551,7 @@ function BasicImStudioInner({
     } finally {
       setDownloadingPdf(false);
     }
-  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams]);
+  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams, waitForPendingThemePatches]);
 
   const handleOpenPrintPreview = useCallback(async () => {
     if (!project) return;
@@ -533,6 +559,7 @@ function BasicImStudioInner({
     setPreviewLoading(true);
     setPreviewError(null);
     try {
+      await waitForPendingThemePatches();
       if (dirtySlideIds.size > 0) {
         await flushAllDirtySlides();
       }
@@ -561,7 +588,7 @@ function BasicImStudioInner({
     } finally {
       setPreviewLoading(false);
     }
-  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams, editorialEdition]);
+  }, [project, dirtySlideIds.size, flushAllDirtySlides, buildDownloadQueryParams, editorialEdition, waitForPendingThemePatches]);
 
   const handleToggleLayoutProfile = useCallback(
     async (next: 'v2.0' | 'v2.5') => {
@@ -569,32 +596,17 @@ function BasicImStudioInner({
       const prev = layoutProfile;
       setLayoutProfile(next);
       try {
-        const targetId = projectRef.current?.id || project.id;
-        const sendPatch = async (lockVer?: number) => {
-          const res = await fetch(`/api/broker/basic-im-studio/${targetId}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'theme',
-              themePatch: { layoutProfile: next },
-              ...(lockVer != null ? { lockVersion: lockVer } : {}),
-            }),
-          });
-          const data = await res.json().catch(() => null);
-          return { res, data };
-        };
-        let { res, data } = await sendPatch(projectRef.current?.lockVersion);
-        if (res.status === 409) {
-          const latestRes = await fetch(`/api/broker/basic-im-studio/${targetId}`);
-          const latestJson = await latestRes.json().catch(() => null);
-          const refreshedLock = latestJson?.project?.lockVersion;
-          if (latestRes.ok && latestJson?.project) {
-            setProject(latestJson.project);
-            ({ res, data } = await sendPatch(refreshedLock));
+        const updatedProject = await onPersistProjectPatch({ layoutProfile: next });
+        if (updatedProject) {
+          if (typeof window !== 'undefined') {
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set('layoutProfile', next);
+            window.history.replaceState(
+              window.history.state,
+              '',
+              `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`,
+            );
           }
-        }
-        if (res.ok && data?.ok && data.project) {
-          setProject(data.project);
           toast.success(
             next === 'v2.5'
               ? '매물 유형 맞춤 구성으로 전환되었습니다.'
@@ -611,14 +623,14 @@ function BasicImStudioInner({
           }
         } else {
           setLayoutProfile(prev);
-          toast.error(data?.error || '프로파일 변경 저장에 실패했습니다.');
+          toast.error('프로파일 변경 저장에 실패했습니다.');
         }
       } catch {
         setLayoutProfile(prev);
         toast.error('프로파일 변경 저장 중 네트워크 오류가 발생했습니다.');
       }
     },
-    [project, layoutProfile, setProject, recommendedEdition, editorialEdition, postureLabel, setEditorialEdition]
+    [project, layoutProfile, onPersistProjectPatch, recommendedEdition, editorialEdition, postureLabel, setEditorialEdition]
   );
 
   // Keyboard shortcuts: Ctrl+S (save), Alt+ArrowUp/Down/Left/Right (slide nav), ? (shortcut help), Escape (exit fullscreen / close modal & popover)
@@ -1269,7 +1281,7 @@ export default function BasicImStudioPage({
   const initialLayoutProfileParam = searchParams.get('layoutProfile') || searchParams.get('layout_profile');
   const [project, setProject] = useState<PptxProject | null>(null);
 
-  const projectId = project?.id;
+  const projectIdRef = useRef<string | undefined>(project?.id);
   const lockVersionRef = useRef<number | undefined>(project?.lockVersion);
   const themeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
@@ -1277,6 +1289,9 @@ export default function BasicImStudioPage({
     (action) => {
       setProject((prev) => {
         const next = typeof action === 'function' ? action(prev) : action;
+        if (next?.id) {
+          projectIdRef.current = next.id;
+        }
         if (next?.lockVersion != null) {
           lockVersionRef.current = next.lockVersion;
         }
@@ -1286,11 +1301,11 @@ export default function BasicImStudioPage({
     []
   );
 
-  const handleThemePersist = useCallback(
-    (patch: Record<string, unknown>) => {
-      const task = themeQueueRef.current.then(async () => {
+  const persistProjectPatch = useCallback(
+    (patch: Record<string, unknown>): Promise<PptxProject | null> => {
+      const task = themeQueueRef.current.then(async (): Promise<PptxProject | null> => {
         try {
-          const targetId = projectId || buildingId;
+          const targetId = projectIdRef.current || buildingId;
           const sendThemePatch = async (lockVer?: number) => {
             const res = await fetch(`/api/broker/basic-im-studio/${targetId}`, {
               method: 'PATCH',
@@ -1318,21 +1333,43 @@ export default function BasicImStudioPage({
               ({ res, json } = await sendThemePatch(latestVer));
             }
           }
-          if (res.ok && json?.project?.lockVersion != null) {
-            lockVersionRef.current = json.project.lockVersion;
+          if (res.ok && json?.project) {
+            if (json.project.lockVersion != null) {
+              lockVersionRef.current = json.project.lockVersion;
+            }
             setProjectAndSyncLock((prev) =>
-              prev ? { ...prev, lockVersion: json.project.lockVersion } : json.project
+              prev
+                ? {
+                    ...prev,
+                    ...json.project,
+                    slides: prev.slides,
+                  }
+                : json.project
             );
+            return json.project as PptxProject;
           }
         } catch {
           // Non-blocking theme persistence
         }
+        return null;
       });
-      themeQueueRef.current = task.catch(() => {});
+      themeQueueRef.current = task.then(
+        () => undefined,
+        () => undefined
+      );
       return task;
     },
-    [projectId, buildingId, setProjectAndSyncLock]
+    [buildingId, setProjectAndSyncLock]
   );
+
+  const handleThemePersist = useCallback(
+    (patch: Record<string, unknown>) => {
+      void persistProjectPatch(patch);
+    },
+    [persistProjectPatch]
+  );
+
+  const waitForPendingThemePatches = useCallback(() => themeQueueRef.current, []);
 
   return (
     <ThemeProvider
@@ -1347,6 +1384,8 @@ export default function BasicImStudioPage({
         initialLayoutProfileParam={initialLayoutProfileParam}
         project={project}
         setProject={setProjectAndSyncLock}
+        onPersistProjectPatch={persistProjectPatch}
+        waitForPendingThemePatches={waitForPendingThemePatches}
       />
     </ThemeProvider>
   );

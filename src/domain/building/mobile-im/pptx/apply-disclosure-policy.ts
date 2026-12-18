@@ -149,6 +149,28 @@ function maskKnownTenantNamesInText(
   return out;
 }
 
+function maskIntegratedContractNoteInBlind(
+  raw: string,
+  policy: ImDisclosurePolicy,
+): string {
+  if (!raw || !policy.hideTenantNames) return raw;
+  return raw.replace(
+    /([가-힣A-Za-z0-9&().-]{2,20})\s+(통합\s*(?:계약|임대)|일괄\s*(?:계약|임대))/g,
+    (match, candidate: string, contractKind: string) => {
+      const cleaned = candidate.trim();
+      const compactKind = contractKind.replace(/\s+/g, '');
+      if (
+        !cleaned ||
+        GENERIC_TENANT_OR_USE_TERMS.has(cleaned) ||
+        /^(?:지하|지상|전층|복층|옥탑|임차인|비공개|B?\d+(?:[~-]\d+)?층?)$/i.test(cleaned)
+      ) {
+        return match;
+      }
+      return `${compactKind}(상호 비공개)`;
+    },
+  );
+}
+
 function maskRentRollRowArray(
   row: GenericRow,
   headers: readonly string[] | undefined,
@@ -159,7 +181,12 @@ function maskRentRollRowArray(
   const firstCell = String(row[0] ?? '').trim();
   if (/^(?:합계|총계|소계|Total|Summary)$/i.test(firstCell)) {
     return row.map((c) =>
-      typeof c === 'string' ? sanitizeTextWithDisclosurePolicy(c, 'prose', policy, deny) : c,
+      typeof c === 'string'
+        ? maskIntegratedContractNoteInBlind(
+            sanitizeTextWithDisclosurePolicy(c, 'prose', policy, deny),
+            policy,
+          )
+        : c,
     );
   }
   const next = [...row];
@@ -185,7 +212,12 @@ function maskRentRollRowArray(
     }
   }
   return next.map((c) =>
-    typeof c === 'string' ? sanitizeTextWithDisclosurePolicy(c, 'prose', policy, deny) : c,
+    typeof c === 'string'
+      ? maskIntegratedContractNoteInBlind(
+          sanitizeTextWithDisclosurePolicy(c, 'prose', policy, deny),
+          policy,
+        )
+      : c,
   );
 }
 
@@ -407,6 +439,18 @@ export function applyImDisclosurePolicyToDeck(
     }
     if (loc.areaSignal) {
       loc.areaSignal = maskAddressTextInString(String(loc.areaSignal), policy, rawAddresses, deny);
+    }
+    if (typeof loc.sub === 'string') {
+      loc.sub = maskProse(loc.sub);
+    }
+    if (typeof loc.callout === 'string') {
+      loc.callout = maskProse(loc.callout);
+    }
+    if (typeof loc.locationCallout === 'string') {
+      loc.locationCallout = maskProse(loc.locationCallout);
+    }
+    if (Array.isArray(loc.rows)) {
+      loc.rows = maskKvRows(loc.rows);
     }
     if (Array.isArray(loc.mentionTexts)) {
       loc.mentionTexts = loc.mentionTexts.map((t) => maskProse(String(t ?? '')));
@@ -764,10 +808,16 @@ export function applyImDisclosurePolicyToDeck(
       sec.brokerPostAcquisitionTitle = maskProse(sec.brokerPostAcquisitionTitle);
     }
     if (typeof sec.rentrollFactsNote === 'string') {
-      sec.rentrollFactsNote = maskProse(sec.rentrollFactsNote);
+      sec.rentrollFactsNote = maskIntegratedContractNoteInBlind(
+        maskProse(sec.rentrollFactsNote),
+        policy,
+      );
     }
     if (typeof sec.commonNote === 'string') {
-      sec.commonNote = maskProse(sec.commonNote);
+      sec.commonNote = maskIntegratedContractNoteInBlind(
+        maskProse(sec.commonNote),
+        policy,
+      );
     }
     const v25Panel = asRecord(sec.v25IncomePanel);
     if (v25Panel) {

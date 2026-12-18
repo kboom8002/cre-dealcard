@@ -486,7 +486,9 @@ export async function GET(
       fullBody.is_blind ||
         fullBody.isBlind ||
         fullBody.blind ||
-        fullBody.disclosure_policy?.mode === 'blind'
+        fullBody.disclosure_policy?.mode === 'blind' ||
+        disclosurePolicy.hideAddressDetail ||
+        disclosurePolicy.hideTenantNames
     );
     const effectiveProfileLabel = effectiveLayoutProfile || 'v2.0';
     const effectiveEditionLabel = effectiveEditorialEdition || 'institutional_standard';

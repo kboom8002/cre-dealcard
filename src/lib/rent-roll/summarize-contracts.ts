@@ -760,3 +760,23 @@ export function summarizeRentRollContracts(
     firstMissingFieldTarget,
   };
 }
+
+const NON_INCOME_RENTROLL_YIELD_POSTURES = new Set([
+  'owner_occupied',
+  'owner_occupier',
+  'development',
+  'operating',
+  'trading',
+]);
+
+/**
+ * 확정 임대료 기반 수익률 계산(보증금·월세 완결성 검사)이 필수인 포스처인지 판정한다.
+ * 사옥형·개발형·운영형·트레이딩형은 현행 임대차 금액이 비어 있어도 IM 발행을 허용한다.
+ */
+export function shouldEnforceRentRollYieldCompleteness(posture?: string | null): boolean {
+  const normalized = String(posture ?? '')
+    .trim()
+    .toLowerCase();
+  if (!normalized) return true;
+  return !NON_INCOME_RENTROLL_YIELD_POSTURES.has(normalized);
+}

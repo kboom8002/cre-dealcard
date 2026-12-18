@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 interface AiTextGeneratorProps {
   projectId: string;
@@ -37,10 +37,20 @@ export function AiTextGenerator({
   const [selectedTone, setSelectedTone] = useState<'conservative' | 'balanced' | 'aggressive'>('balanced');
   const [suggestion, setSuggestion] = useState<string | null>(null);
   const [l0Guard, setL0Guard] = useState<L0GuardMeta | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setIsOpen(false);
+    setLoading(false);
+    setSuggestion(null);
+    setL0Guard(null);
+    setErrorMsg(null);
+  }, [slideId, fieldKey]);
 
   const handleGenerate = async (tone: 'conservative' | 'balanced' | 'aggressive') => {
     setSelectedTone(tone);
     setLoading(true);
+    setErrorMsg(null);
     try {
       const res = await fetch(`/api/broker/basic-im-studio/${projectId}/ai-text`, {
         method: 'POST',
@@ -53,13 +63,22 @@ export function AiTextGenerator({
           tone,
         }),
       });
-      const data = await res.json();
-      if (data?.ok && data.refinedText) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && data.refinedText) {
         setSuggestion(data.refinedText);
         setL0Guard(data.l0Guard ?? null);
+      } else {
+        setSuggestion(null);
+        setL0Guard(null);
+        setErrorMsg(
+          (typeof data?.error === 'string' && data.error.trim()) ||
+            'AI 문구 제안을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+        );
       }
     } catch {
-      // Fallback
+      setSuggestion(null);
+      setL0Guard(null);
+      setErrorMsg('네트워크 오류로 AI 문구 제안을 불러오지 못했습니다. 다시 시도해 주세요.');
     } finally {
       setLoading(false);
     }
@@ -102,6 +121,7 @@ export function AiTextGenerator({
             setIsOpen(false);
             setSuggestion(null);
             setL0Guard(null);
+            setErrorMsg(null);
           }}
           className="min-h-[44px] px-2.5 text-sm font-bold text-[#64748B] hover:text-[#0F172A] cursor-pointer"
         >
@@ -135,6 +155,20 @@ export function AiTextGenerator({
       {loading ? (
         <div className="py-3 text-center text-sm font-bold text-[#475569] animate-pulse">
           ⏳ 건물 제원·수익률 데이터를 반영해 문구를 다듬는 중...
+        </div>
+      ) : errorMsg ? (
+        <div
+          data-testid="studio-ai-error-box"
+          className="p-2.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] text-sm text-[#991B1B] flex items-center justify-between gap-2"
+        >
+          <span className="font-semibold">{errorMsg}</span>
+          <button
+            type="button"
+            onClick={() => handleGenerate(selectedTone)}
+            className="min-h-[44px] px-3 py-1.5 text-sm font-bold text-[#991B1B] bg-white hover:bg-[#FEE2E2] border border-[#FCA5A5] rounded-lg shrink-0 cursor-pointer"
+          >
+            ↻ 다시 시도
+          </button>
         </div>
       ) : suggestion ? (
         <div className="space-y-2">

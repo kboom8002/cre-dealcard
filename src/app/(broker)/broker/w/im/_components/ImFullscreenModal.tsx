@@ -9,6 +9,8 @@ export interface ImFullscreenModalProps {
   previewTab: "mobile" | "pptx";
   onChangePreviewTab: (tab: "mobile" | "pptx") => void;
   onClose: () => void;
+  onCopyShareLink?: () => void;
+  isShareLinkCopied?: boolean;
   basicImSlides: BasicImSlideSummary[];
   renderSlideCard: (slide: BasicImSlideSummary) => React.ReactNode;
 }
@@ -19,6 +21,8 @@ export function ImFullscreenModal({
   previewTab,
   onChangePreviewTab,
   onClose,
+  onCopyShareLink,
+  isShareLinkCopied,
   basicImSlides,
   renderSlideCard,
 }: ImFullscreenModalProps) {
@@ -118,11 +122,26 @@ export function ImFullscreenModal({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {onCopyShareLink && (
+              <button
+                type="button"
+                data-testid="im-fullscreen-copy-share-link-btn"
+                onClick={onCopyShareLink}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-xl text-sm font-extrabold border transition-colors cursor-pointer ${
+                  isShareLinkCopied
+                    ? "bg-[#047857] text-white border-[#047857]"
+                    : "bg-white hover:bg-slate-50 text-[#0F172A] border-[#64748B]"
+                }`}
+              >
+                {isShareLinkCopied ? "고객 링크 복사됨" : "고객 공유 링크 복사"}
+              </button>
+            )}
             <a
               href={fullscreenModalUrl}
               target="_blank"
               rel="noopener noreferrer"
               data-testid="im-fullscreen-open-newtab-link"
+              title="로그인된 중개인 본인 미리보기용입니다. 고객 전달에는 왼쪽 [고객 공유 링크 복사] 버튼을 사용해 주세요."
               className="min-h-[44px] px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] border border-blue-200 text-sm font-extrabold flex items-center gap-1"
             >
               <span>새 탭에서 열기 ↗</span>
@@ -140,12 +159,20 @@ export function ImFullscreenModal({
         </div>
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {previewTab === "mobile" ? (
-            <iframe
-              src={fullscreenModalUrl}
-              title="모바일 IM 전체화면 미리보기"
-              data-testid="im-fullscreen-iframe"
-              className="w-full h-full min-h-[560px] rounded-2xl border border-slate-300 bg-white shadow-sm"
-            />
+            <div className="h-full flex flex-col gap-2">
+              <div
+                data-testid="im-fullscreen-share-hint"
+                className="px-3.5 py-2 rounded-xl bg-blue-50/90 border border-blue-200 text-xs sm:text-sm font-semibold text-[#1E3A8A]"
+              >
+                본인 확인용 미리보기입니다 · 고객 전달·비로그인 열람 시 상단 [고객 공유 링크 복사]로 발급되는 전용 링크(?token=)를 사용해 주세요.
+              </div>
+              <iframe
+                src={fullscreenModalUrl}
+                title="모바일 IM 전체화면 미리보기"
+                data-testid="im-fullscreen-iframe"
+                className="w-full flex-1 min-h-[540px] rounded-2xl border border-slate-300 bg-white shadow-sm"
+              />
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-5xl mx-auto">
               {basicImSlides.map((slide) => (

@@ -35,6 +35,8 @@ export interface ImWorkspaceModalsProps {
   previewTab: "mobile" | "pptx";
   onChangePreviewTab: (tab: "mobile" | "pptx") => void;
   onCloseFullscreen: () => void;
+  onCopyShareLink?: () => void;
+  isShareLinkCopied?: boolean;
   basicImSlides: BasicImSlideSummary[];
   renderSlideCard: (slide: BasicImSlideSummary) => React.ReactNode;
 }
@@ -56,6 +58,8 @@ export function ImWorkspaceModals({
   previewTab,
   onChangePreviewTab,
   onCloseFullscreen,
+  onCopyShareLink,
+  isShareLinkCopied,
   basicImSlides,
   renderSlideCard,
 }: ImWorkspaceModalsProps) {
@@ -106,6 +110,8 @@ export function ImWorkspaceModals({
         previewTab={previewTab}
         onChangePreviewTab={onChangePreviewTab}
         onClose={onCloseFullscreen}
+        onCopyShareLink={onCopyShareLink}
+        isShareLinkCopied={isShareLinkCopied}
         basicImSlides={basicImSlides}
         renderSlideCard={renderSlideCard}
       />

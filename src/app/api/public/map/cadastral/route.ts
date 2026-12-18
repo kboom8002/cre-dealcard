@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchCadastralMapImage } from '@/lib/external/vworld-wms-cadastral';
+import { fetchCadastralMapImage, isVWorldMaintenanceActive } from '@/lib/external/vworld-wms-cadastral';
 import {
   getVWorldApiKey,
   getVWorldDomain,
@@ -175,10 +175,15 @@ export async function GET(request: NextRequest) {
     );
 
     if (!result) {
-      return NextResponse.json(
-        { ok: false, error: 'V-World 지적도를 불러올 수 없습니다.' },
-        { status: 404 },
-      );
+      return new NextResponse(null, {
+        status: 204,
+        headers: {
+          'Cache-Control': 'no-store',
+          'X-Cadastral-Status': isVWorldMaintenanceActive()
+            ? 'vworld-maintenance'
+            : 'vworld-unavailable',
+        },
+      });
     }
 
     const pngBuffer = Buffer.isBuffer(result.buffer)
@@ -188,10 +193,13 @@ export async function GET(request: NextRequest) {
         : null;
 
     if (!pngBuffer || pngBuffer.length === 0) {
-      return NextResponse.json(
-        { ok: false, error: '지적도 이미지 생성에 실패했습니다.' },
-        { status: 404 },
-      );
+      return new NextResponse(null, {
+        status: 204,
+        headers: {
+          'Cache-Control': 'no-store',
+          'X-Cadastral-Status': 'empty-image',
+        },
+      });
     }
 
     return new NextResponse(new Uint8Array(pngBuffer), {

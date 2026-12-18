@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { NextRequest } from 'next/server';
+import { describe, expect, it, vi } from 'vitest';
+import { GET as getCadastralMapRoute } from '@/app/api/public/map/cadastral/route';
 import { maskImAddressInProse } from '@/domain/building/mobile-im/disclosure-policy';
 import {
   buildDisclosureDenyTokens,
@@ -9,6 +11,14 @@ import {
   scanPdfBufferForLeaks,
   scanPptxBufferForLeaks,
 } from '@/domain/building/mobile-im/export-leak-scanner';
+import { applyImDisclosurePolicyToDeck } from '@/domain/building/mobile-im/pptx/apply-disclosure-policy';
+import {
+  fetchParcelPolygonByBox,
+  isVWorldMaintenanceActive,
+  isVWorldMaintenanceHtml,
+  resetVWorldMaintenanceStateForTest,
+} from '@/lib/external/vworld-wms-cadastral';
+import { shouldEnforceRentRollYieldCompleteness } from '@/lib/rent-roll/summarize-contracts';
 import { buildAuthoritativeImFactSheet } from '@/domain/building/mobile-im/workspace-ai-enhancer';
 import { detectStaleHighlightNumbers } from '@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers';
 import {
@@ -357,5 +367,168 @@ describe('Pre-UAT Blocker Guards', () => {
       inFlightIds: inFlight,
     });
     expect(stateExternal).toBe('sync');
+  });
+
+  it('[F6 · P1] 동+도로명 혼재 블라인드 매물에서 도로명 단독 표현(영신로)과 통합계약 비고(로뎀나무내과 통합계약)가 완전 마스킹된다', () => {
+    const policy = { hideAddressDetail: true, hideTenantNames: true };
+    const docBody = {
+      disclosure_policy: policy,
+      ssot_summary: {
+        address: '서울특별시 영등포구 당산동5가 11-47',
+        road_address: '서울특별시 영등포구 영신로 259',
+      },
+      floor_leases: [
+        {
+          floor: '1층',
+          tenant_name: '상호 비공개',
+          use: '병원/의원',
+          contract_group: '로뎀나무내과 통합계약',
+          note: '로뎀나무내과 통합계약',
+        },
+      ],
+    };
+    const deny = buildDisclosureDenyTokens({
+      docBody,
+      building: {
+        address: '서울특별시 영등포구 당산동5가 11-47',
+        road_address: '서울특별시 영등포구 영신로 259',
+      },
+      policy,
+    });
+    expect(deny.addressDetailTokens).toContain('영신로');
+    expect(deny.tenantNameTokens).toContain('로뎀나무내과');
+
+    const dataMap: Record<string, unknown> = {
+      location: {
+        title: '입지 정보',
+        locationCallout: '영등포 영신로 입지 우수',
+        rows: [['접면도로', '영신로(대로변) 접면']],
+      },
+      rentRoll: {
+        tableHead: ['층', '임차인', '용도', '임대면적', '전용면적', '보증금', '월임대료', '관리비', '월합계', '만기일', '비고'],
+        tableRows: [['1층', '로뎀나무내과', '병원/의원', '120', '100', '5,000', '350', '-', '350', '2027-12', '로뎀나무내과 통합계약']],
+        commonNote: '로뎀나무내과 통합계약',
+      },
+    };
+    applyImDisclosurePolicyToDeck(dataMap, policy, docBody);
+    const loc = dataMap.location as Record<string, any>;
+    const rr = dataMap.rentRoll as Record<string, any>;
+    expect(loc.locationCallout).not.toContain('영신로');
+    expect(loc.rows[0][1]).not.toContain('영신로');
+    expect(rr.commonNote).not.toContain('로뎀나무내과');
+    expect(rr.tableRows[0][10]).not.toContain('로뎀나무내과');
+
+    const html = `<div>${loc.locationCallout} | ${loc.rows[0][1]} | ${rr.commonNote}</div>`;
+    const scan = scanHtmlForLeaks(html, deny, policy);
+    expect(scan.ok, JSON.stringify(scan.hits)).toBe(true);
+  });
+
+  it('[F6 · P1] Studio는 hideAddressDetail/hideTenantNames로 블라인드 배지를 판정하고 w/im은 422 AREA_BAND_MISMATCH 시 기존 매물로 폴백하지 않는다', () => {
+    const studioSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(broker)/broker/basic-im-studio/[buildingId]/page.tsx'),
+      'utf8',
+    );
+    expect(studioSrc).toContain('disclosurePolicy.hideAddressDetail === true');
+    expect(studioSrc).toContain('disclosurePolicy.hideTenantNames === true');
+
+    const wImSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(broker)/broker/w/im/page.tsx'),
+      'utf8',
+    );
+    const ensureStart = wImSrc.indexOf('const ensureProvisionedImTarget = async');
+    const ensureEnd = wImSrc.indexOf('const handleOpenStudio = async');
+    expect(ensureStart).toBeGreaterThan(-1);
+    expect(ensureEnd).toBeGreaterThan(ensureStart);
+    const block = wImSrc.slice(ensureStart, ensureEnd);
+    const mismatchIdx = block.indexOf('data?.code === "AREA_BAND_MISMATCH"');
+    const existingBidIdx = block.indexOf('if (UUID_REGEX.test(existingBid))', mismatchIdx);
+    expect(mismatchIdx).toBeGreaterThan(-1);
+    expect(existingBidIdx).toBeGreaterThan(mismatchIdx);
+  });
+
+  it('[F4 · P1] ThemeContext는 onThemeChangeRef로 콜백 참조를 고정하고 Studio v2.5 토글은 단일 직렬 큐와 URL 동기화를 사용한다', () => {
+    const themeCtxSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/contexts/ThemeContext.tsx'),
+      'utf8',
+    );
+    expect(themeCtxSrc).toContain('const onThemeChangeRef = useRef(onThemeChange)');
+    expect(themeCtxSrc).toContain('onThemeChangeRef.current?.');
+
+    const studioSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(broker)/broker/basic-im-studio/[buildingId]/page.tsx'),
+      'utf8',
+    );
+    expect(studioSrc).toContain('persistProjectPatch');
+    expect(studioSrc).toMatch(/const handleToggleLayoutProfile[\s\S]{0,900}onPersistProjectPatch\(\{ layoutProfile: next \}\)/);
+    expect(studioSrc).toContain("nextUrl.searchParams.set('layoutProfile', next)");
+    expect(studioSrc).toContain('waitForPendingThemePatches');
+  });
+
+  it('[F2/F5 · P1] V-World HTML 점검 응답 감지 시 60초 쿨다운이 작동하고 /api/public/map/cadastral은 404 대신 204를 반환한다', async () => {
+    resetVWorldMaintenanceStateForTest();
+    expect(isVWorldMaintenanceActive()).toBe(false);
+    expect(
+      isVWorldMaintenanceHtml(
+        'text/html; charset=utf-8',
+        '<!DOCTYPE HTML><html><title>브이월드</title><body>브이월드 서비스 중단안내</body></html>',
+      ),
+    ).toBe(true);
+
+    const prevKey = process.env.VWORLD_API_KEY;
+    process.env.VWORLD_API_KEY = 'dummy-vworld-key-for-test';
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(
+        '<!DOCTYPE HTML><html><title>브이월드</title><body>브이월드 서비스 중단안내</body></html>',
+        { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      const boxRes = await fetchParcelPolygonByBox(37.53767, 126.89472, 'dummy-vworld-key-for-test');
+      expect(boxRes).toBeNull();
+      expect(isVWorldMaintenanceActive()).toBe(true);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      const req = new NextRequest(
+        'http://localhost/api/public/map/cadastral?pnu=1156012800101170000&lat=37.53767&lng=126.89472',
+        { headers: { referer: 'http://localhost/broker/w/im' } },
+      );
+      const apiRes = await getCadastralMapRoute(req);
+      expect(apiRes.status).toBe(204);
+      expect(apiRes.headers.get('X-Cadastral-Status')).toBe('vworld-maintenance');
+      expect(apiRes.headers.get('Cache-Control')).toBe('no-store');
+    } finally {
+      vi.unstubAllGlobals();
+      resetVWorldMaintenanceStateForTest();
+      if (prevKey === undefined) delete process.env.VWORLD_API_KEY;
+      else process.env.VWORLD_API_KEY = prevKey;
+    }
+  });
+
+  it('[F1/P2] shouldEnforceRentRollYieldCompleteness는 비임대 포스처에서 미입력 렌트롤 발행을 허용한다', () => {
+    expect(shouldEnforceRentRollYieldCompleteness('owner_occupied')).toBe(false);
+    expect(shouldEnforceRentRollYieldCompleteness('owner_occupier')).toBe(false);
+    expect(shouldEnforceRentRollYieldCompleteness('development')).toBe(false);
+    expect(shouldEnforceRentRollYieldCompleteness('operating')).toBe(false);
+    expect(shouldEnforceRentRollYieldCompleteness('trading')).toBe(false);
+    expect(shouldEnforceRentRollYieldCompleteness('income')).toBe(true);
+    expect(shouldEnforceRentRollYieldCompleteness('value_add')).toBe(true);
+    expect(shouldEnforceRentRollYieldCompleteness('')).toBe(true);
+    expect(shouldEnforceRentRollYieldCompleteness(undefined)).toBe(true);
+  });
+
+  it('[F2/P2] buildEditionRibbonAndCoverSummary는 괄호 평수 소수 둘째자리를 정리해 표지 고아 괄호 줄바꿈을 방지한다', () => {
+    const res = buildEditionRibbonAndCoverSummary({
+      posture: 'operating',
+      isV25: true,
+      buildingPriceValue: '85억 원',
+      metrics: [
+        { label: '매매 희망가', value: '85억 원' },
+        { label: '대지', value: '102.5㎡ (31.01평)' },
+        { label: '연면적', value: '231.4㎡ (70.00평)' },
+      ],
+    });
+    const areaItem = res.coverSummaryItems?.find((it) => it.label === '대지 · 연면적');
+    expect(areaItem?.value).toBe('102.5㎡(31평) / 231.4㎡(70평)');
   });
 });
