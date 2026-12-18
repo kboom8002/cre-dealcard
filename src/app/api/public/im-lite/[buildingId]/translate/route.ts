@@ -227,6 +227,9 @@ export async function POST(
       docLookup = docLookup.eq('owner_id', wsGuard.ownerId);
     }
     const { data: dbDocRaw, error: docErr } = await docLookup.maybeSingle();
+    if (docErr && (docErr as { code?: string }).code !== 'PGRST116' && !isPreCutoverSchemaError(docErr)) {
+      return buildGovernanceUnavailableResponse();
+    }
     const dbDoc =
       dbDocRaw &&
       (!wsGuard.ownerId || !dbDocRaw.owner_id || String(dbDocRaw.owner_id) === String(wsGuard.ownerId))
@@ -286,6 +289,23 @@ export async function POST(
 
     if ((doc as any).document_type === 'blind_teaser') {
       return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+    }
+
+    const serializedTranslateContent = JSON.stringify(content || {});
+    const translateCanaryHits = serializedTranslateContent.match(
+      /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi
+    );
+    if (translateCanaryHits && translateCanaryHits.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          code: 'EXPORT_LEAK_DETECTED',
+          markers: Array.from(new Set(translateCanaryHits.map((m) => m.toUpperCase()))),
+          error: '비공개 식별 표식이 포함된 문서는 번역할 수 없습니다.',
+        },
+        { status: 422 }
+      );
     }
 
     // 3. Redact hidden, locked, and Pro-only sections BEFORE checking cache, returning 'ko', or sending to OpenAI

@@ -10,7 +10,6 @@
  */
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import {
   DEAL_CARD_POINT_AXIS_LABELS,
   reclusterDealCardPointsAsAxios,
@@ -40,7 +39,6 @@ import {
   repairDealCardLine,
 } from '@/lib/deal-card/copy-limits';
 import {
-  countVerifiedStrengthSignals,
   extractAddressQueryFromMemo,
   extractMemoStructuredFacts,
 } from '@/lib/deal-card/memo-pairing';
@@ -140,6 +138,9 @@ export interface Card4ConfirmCardProps {
   memoText?: string;
   /** 보강용으로 입력한 지번을 중개인 비공개 메모에만 안전하게 병합 (고객 공개 카드에는 절대 비노출) */
   onPrivateAddressSave?: (addressQuery: string) => void;
+  /** 단일 진실 공급원(SSOT) 비공개 지번 값 및 변경 콜백 */
+  exactAddress?: string;
+  onExactAddressChange?: (nextAddress: string) => void;
   onChange: (updated: Card4Data) => void;
   /** 비동기 제목 생성 완료 시 대상 매물의 최신 스냅샷 기준으로 headline만 원자 갱신 */
   onHeadlineOnlyChange?: (headline: string) => void;
@@ -250,6 +251,8 @@ export function Card4ConfirmCard({
   card4,
   memoText,
   onPrivateAddressSave,
+  exactAddress,
+  onExactAddressChange,
   onChange,
   onHeadlineOnlyChange,
   onOpenPreSend,
@@ -264,8 +267,7 @@ export function Card4ConfirmCard({
   const [aiPointsBusy, setAiPointsBusy] = useState(false);
   const [aiFeedback, setAiFeedback] = useState<string | null>(null);
   const [focusedPointIdx, setFocusedPointIdx] = useState<0 | 1 | 2 | null>(null);
-  const [privateAddressInput, setPrivateAddressInput] = useState('');
-  const [showAddressInputManual, setShowAddressInputManual] = useState(false);
+  const [localExactAddress, setLocalExactAddress] = useState('');
   const [showAllStrengthTags, setShowAllStrengthTags] = useState(false);
   const [publicSourceBadges, setPublicSourceBadges] = useState<string[]>([]);
   const [recentChanges, setRecentChanges] = useState<Card4RecentChangeEntry[]>([]);
@@ -332,17 +334,15 @@ export function Card4ConfirmCard({
     () => extractAddressQueryFromMemo(memoText || ''),
     [memoText],
   );
-  const verifiedMemoSignalCount = useMemo(
-    () => countVerifiedStrengthSignals(memoFacts),
-    [memoFacts],
-  );
-  const shouldPromptAddressBar = Boolean(
-    showAddressInputManual ||
-      (!detectedMemoAddress &&
-        publicSourceBadges.length === 0 &&
-        verifiedMemoSignalCount < 2 &&
-        hasCardContent),
-  );
+  const resolvedExactAddress =
+    exactAddress !== undefined ? exactAddress : localExactAddress;
+  const handleExactAddressInput = (nextAddress: string) => {
+    if (onExactAddressChange) {
+      onExactAddressChange(nextAddress);
+    } else {
+      setLocalExactAddress(nextAddress);
+    }
+  };
 
   const recordChangeAndToast = (opts: {
     label: string;
@@ -811,9 +811,16 @@ export function Card4ConfirmCard({
     };
     const effectivePrivateAddress =
       (typeof explicitAddressQuery === 'string' && explicitAddressQuery.trim()) ||
-      privateAddressInput.trim() ||
+      resolvedExactAddress.trim() ||
       detectedMemoAddress ||
       '';
+    if (
+      effectivePrivateAddress &&
+      onExactAddressChange &&
+      effectivePrivateAddress !== (exactAddress || '').trim()
+    ) {
+      onExactAddressChange(effectivePrivateAddress);
+    }
     if (effectivePrivateAddress && onPrivateAddressSave && effectivePrivateAddress !== detectedMemoAddress) {
       onPrivateAddressSave(effectivePrivateAddress);
     }
@@ -880,7 +887,6 @@ export function Card4ConfirmCard({
           | undefined;
         if (isMountedRef.current && Array.isArray(enrichedMeta?.sourceBadges) && enrichedMeta.sourceBadges.length > 0) {
           setPublicSourceBadges(enrichedMeta.sourceBadges);
-          setShowAddressInputManual(false);
         }
         const latest = card4Ref.current;
         const hasExistingPoints = latest.points.some((p) => Boolean((p || '').trim()));
@@ -1230,10 +1236,10 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[54px] px-3.5 py-2.5 rounded-md text-left transition cursor-pointer ${
+                  className={`min-h-[54px] px-3.5 py-2.5 rounded-[8px] text-left transition cursor-pointer ${
                     active
-                      ? 'border-2 border-[#1D4ED8] bg-white text-[#0F172A] shadow-2xs'
-                      : 'border border-[#CBD5E1] bg-white text-[#475569] hover:border-[#94A3B8]'
+                      ? 'border-2 border-[#1D4ED8] bg-white text-[#0F172A]'
+                      : 'border border-[#64748B] bg-white text-[#475569] hover:border-[#334155]'
                   }`}
                 >
                   <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
@@ -1659,82 +1665,69 @@ export function Card4ConfirmCard({
         testId="card4-section-detail-points"
         title={`${TERMS.pointsSectionTitle} (각 ${DEAL_CARD_LINE_MAX}자 이내)`}
         headerAction={
-          <div className="flex flex-wrap items-center gap-2">
-            {!shouldPromptAddressBar && (
-              <button
-                type="button"
-                data-testid="card4-toggle-address-enrich-btn"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => setShowAddressInputManual((prev) => !prev)}
-                className={WORKBENCH_V4.tier3Utility}
-              >
-                지번으로 공공데이터 장점 보강
-              </button>
-            )}
-            <GenerativeActionButton
-              testId="card4-ai-recluster-btn"
-              variant="secondary"
-              busy={aiPointsBusy}
-              busyLabel={TERMS.aiWriting}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => void handleAiRecluster()}
-            >
-              {backupPointCandidates.length > 0 ? 'AI 장점 다시 추천' : 'AI로 6개 추천'}
-            </GenerativeActionButton>
-          </div>
+          <GenerativeActionButton
+            testId="card4-ai-recluster-btn"
+            variant="secondary"
+            busy={aiPointsBusy}
+            busyLabel={TERMS.aiWriting}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => void handleAiRecluster()}
+          >
+            {backupPointCandidates.length > 0 ? 'AI 장점 다시 추천' : 'AI로 6개 추천'}
+          </GenerativeActionButton>
         }
         bodyClassName="space-y-3.5"
       >
-        {publicSourceBadges.length > 0 && (
-          <div
-            data-testid="card4-public-source-badges"
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-sm font-semibold text-emerald-950"
-          >
-            <span>
-              ✓ 공공데이터 검증 반영됨 ({publicSourceBadges.join(' · ')}) · 원문 지번은 고객 카드에서 숨겼어요
-            </span>
-          </div>
-        )}
-
-        {shouldPromptAddressBar && (
-          <div
-            data-testid="dealcard-address-enrich-bar"
-            className="rounded-lg border border-sky-200 bg-sky-50/70 p-3 space-y-2"
-          >
-            <div className="space-y-0.5">
-              <p className="text-sm font-bold text-[#0F172A] break-keep">
-                입력한 번지·지번은 고객 카드에서 자동으로 가려요 · 제목·장점에 번지가 들어가면 보내기 전 자동 점검해요
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <input
-                type="text"
-                data-testid="dealcard-address-enrich-input"
-                value={privateAddressInput}
-                onChange={(e) => setPrivateAddressInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && privateAddressInput.trim() && !aiPointsBusy) {
-                    e.preventDefault();
-                    void handleAiRecluster(privateAddressInput);
-                  }
-                }}
-                placeholder="예: 강남구 역삼동 735-12 또는 테헤란로 152 (나만 보는 비공개)"
-                className={`flex-1 ${WORKBENCH_V4.inputWell}`}
-              />
-              <GenerativeActionButton
-                testId="dealcard-address-enrich-btn"
-                variant="secondary"
-                disabled={!privateAddressInput.trim()}
-                busy={aiPointsBusy}
-                busyLabel="공공데이터 조회 중…"
-                onClick={() => void handleAiRecluster(privateAddressInput)}
+        <FieldGroupWell
+          label="정확한 지번 (고객 비공개 · IM·공공자료 자동 연동)"
+          htmlFor="dealcard-exact-address-input"
+          testId="dealcard-address-enrich-bar"
+          meta={
+            publicSourceBadges.length > 0 ? (
+              <span
+                data-testid="card4-public-source-badges"
+                className="font-semibold text-emerald-900"
               >
-                공공자료로 장점 찾기
-              </GenerativeActionButton>
-            </div>
+                ✓ 공공자료 반영 ({publicSourceBadges.join(' · ')})
+              </span>
+            ) : undefined
+          }
+        >
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input
+              id="dealcard-exact-address-input"
+              type="text"
+              data-testid="dealcard-exact-address-input"
+              data-v4-input="true"
+              aria-label="정확한 지번 (고객 비공개 · IM 자동 연동)"
+              value={resolvedExactAddress}
+              onChange={(e) => handleExactAddressInput(e.target.value)}
+              onKeyDown={(e) => {
+                const query = resolvedExactAddress.trim() || detectedMemoAddress || '';
+                if (e.key === 'Enter' && query && !aiPointsBusy) {
+                  e.preventDefault();
+                  void handleAiRecluster(query);
+                }
+              }}
+              placeholder={
+                detectedMemoAddress
+                  ? `메모 감지: ${detectedMemoAddress} (직접 수정 가능 · 비공개)`
+                  : '예: 서울 강남구 역삼동 823-33 (고객 공개 화면에는 절대 노출되지 않습니다)'
+              }
+              className={`flex-1 ${WORKBENCH_V4.inputWell}`}
+            />
+            <GenerativeActionButton
+              testId="dealcard-address-enrich-btn"
+              variant="secondary"
+              disabled={!resolvedExactAddress.trim() && !detectedMemoAddress}
+              busy={aiPointsBusy}
+              busyLabel="공공데이터 조회 중…"
+              onClick={() => void handleAiRecluster(resolvedExactAddress.trim() || detectedMemoAddress || undefined)}
+            >
+              공공자료로 장점 찾기
+            </GenerativeActionButton>
           </div>
-        )}
+        </FieldGroupWell>
         {numericSpinWarnings.length > 0 && (
           <div
             data-testid="card4-numeric-spin-advisory"
@@ -1862,24 +1855,19 @@ export function Card4ConfirmCard({
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      data-testid={`card4-point-provenance-${idx}`}
-                      className={`inline-flex items-center rounded border px-2 py-0.5 text-sm font-semibold ${provBadge.className}`}
-                    >
-                      {provBadge.label}
-                    </span>
-                    <span className="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-sm font-medium text-[#475569]">
-                      받는 화면에 노출
-                    </span>
-                  </div>
+                  <span
+                    data-testid={`card4-point-provenance-${idx}`}
+                    className={`inline-flex items-center rounded-[4px] border px-2 py-0.5 text-sm font-semibold ${provBadge.className}`}
+                  >
+                    {provBadge.label}
+                  </span>
                   {onPreviewPoint && (
                     <button
                       type="button"
                       data-testid={`card4-point-preview-btn-${idx}`}
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => onPreviewPoint(idx)}
-                      className="min-h-[44px] px-2.5 py-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#1D4ED8] cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-1 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-semibold text-[#1D4ED8] cursor-pointer"
                     >
                       받는 화면에서 확인
                     </button>
@@ -2143,7 +2131,7 @@ export function Card4ConfirmCard({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={onOpenPreSend}
                 disabled={!validation.isValid || headerFieldViolations.length > 0}
-                className="min-h-[48px] px-6 py-2.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
+                className="min-h-[56px] px-6 py-2.5 rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer"
               >
                 <span>{TERMS.sendKakao}</span>
               </button>

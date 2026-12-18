@@ -269,7 +269,7 @@ export function NewsletterTitleStepPanel({
                       issueNumber: Math.max(1, (y - 2024) * 12 + issueMonth),
                     });
                   }}
-                  className="w-full min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F]"
+                  className="w-full min-h-[44px] rounded-md border border-[#64748B] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F]"
                 >
                   {[2025, 2026, 2027].map((y) => (
                     <option key={y} value={y}>
@@ -299,7 +299,7 @@ export function NewsletterTitleStepPanel({
                       issueNumber: Math.max(1, (issueYear - 2024) * 12 + m),
                     });
                   }}
-                  className="w-full min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F]"
+                  className="w-full min-h-[44px] rounded-md border border-[#64748B] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F]"
                 >
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
                     <option key={m} value={m}>
@@ -325,7 +325,7 @@ export function NewsletterTitleStepPanel({
                 type="date"
                 value={issueDateStr}
                 onChange={(e) => onChangeIssueDate(e.target.value)}
-                className="w-full min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F]"
+                className="w-full min-h-[44px] rounded-md border border-[#64748B] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F]"
               />
             </div>
           )}
@@ -497,7 +497,7 @@ export function NewsletterTitleStepPanel({
                   data-testid="toggle-subject-fit-btn"
                   aria-expanded={showSubjectFitDetails}
                   onClick={() => setIsSubjectFitOpen((prev) => !prev)}
-                  className="min-h-[36px] rounded-md px-2 py-1 text-sm font-bold text-[#334155] hover:bg-slate-200/70 cursor-pointer shrink-0"
+                  className="min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-200/70 cursor-pointer shrink-0"
                 >
                   {showSubjectFitDetails ? "접기 ▴" : "미리보기 ▾"}
                 </button>
@@ -505,12 +505,12 @@ export function NewsletterTitleStepPanel({
               <div
                 className={
                   showSubjectFitDetails
-                    ? "space-y-1.5 border-t border-slate-200/80 pt-1.5"
+                    ? "space-y-2 border-t border-slate-200/80 pt-2"
                     : "hidden"
                 }
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="truncate font-semibold text-slate-700">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <span className="min-w-0 break-words font-semibold text-slate-700">
                     이메일 첫 줄(28자): <span className="text-slate-900">{mobileGauge.previewText}</span>
                   </span>
                   <span
@@ -523,8 +523,8 @@ export function NewsletterTitleStepPanel({
                       : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-1.5">
-                  <span className="truncate font-semibold text-slate-700">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-t border-slate-200/80 pt-2">
+                  <span className="min-w-0 break-words font-semibold text-slate-700">
                     알림톡 첫 줄(28자): <span className="text-slate-900">{kakaoGauge.previewText}</span>
                   </span>
                   <span

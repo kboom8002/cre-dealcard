@@ -338,6 +338,12 @@ test.describe("G-UX-01, G-UX-02 & G-UX-05: Multi-Scale Workspace Physics & Kakao
     for (const ws of WORKSPACES) {
       await page.goto(ws.path, { waitUntil: "domcontentloaded" });
       await expect(page.getByTestId("workspace-shell")).toBeVisible({ timeout: 30_000 });
+      if (ws.key === "inbox") {
+        await page
+          .getByTestId("inbox-loading-state")
+          .waitFor({ state: "hidden", timeout: 15_000 })
+          .catch(() => {});
+      }
       await page.waitForTimeout(450);
 
       for (const vp of VIEWPORTS) {

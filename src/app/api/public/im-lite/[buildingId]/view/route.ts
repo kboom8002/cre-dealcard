@@ -76,9 +76,15 @@ export async function POST(
       rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
         ? (rawBody as Record<string, any>)
         : {};
-    sectionViewed = typeof body?.section_viewed === 'string' ? body.section_viewed : undefined;
+    sectionViewed =
+      typeof body?.section_viewed === 'string'
+        ? body.section_viewed.replace(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi, '').trim()
+        : undefined;
     dwellSeconds = typeof body?.dwell_seconds === 'number' ? body.dwell_seconds : undefined;
-    blindName = typeof body?.blind_name === 'string' ? body.blind_name : undefined;
+    blindName =
+      typeof body?.blind_name === 'string'
+        ? body.blind_name.replace(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi, '').trim()
+        : undefined;
     const rawTok = body?.share_token ?? body?.shareToken ?? body?.token;
     shareTokenInput = typeof rawTok === 'string' ? rawTok.trim() : undefined;
   } catch {

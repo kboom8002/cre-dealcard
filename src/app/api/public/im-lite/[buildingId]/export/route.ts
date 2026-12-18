@@ -1230,6 +1230,24 @@ export async function GET(
     policy: exportPolicy,
   });
 
+  const serializedExportDoc = JSON.stringify({ title: doc.title, body: content });
+  const exportRawCanaryHits = serializedExportDoc.match(
+    /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi,
+  );
+  if (exportRawCanaryHits && exportRawCanaryHits.length > 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        gateOutcome: '수정 필요',
+        code: 'EXPORT_LEAK_DETECTED',
+        errorCode: 'EXPORT_LEAK_DETECTED',
+        markers: Array.from(new Set(exportRawCanaryHits.map((m) => m.toUpperCase()))),
+        error: '비공개 식별 표식이 포함된 내보내기는 차단되었습니다.',
+      },
+      { status: 422 },
+    );
+  }
+
   let html: string | null = null;
   if (formatParam === 'slides') {
     const { resolveImLiteRenderRequest } = await import('@/lib/im-lite/resolve-im-pptx-input');
@@ -1285,6 +1303,21 @@ export async function GET(
   const htmlScan = scanHtmlForLeaks(html, exportDenyTokens, exportPolicy);
   if (!htmlScan.ok) {
     return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
+  }
+
+  const canaryMatches = html.match(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi);
+  if (canaryMatches && canaryMatches.length > 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        gateOutcome: '수정 필요',
+        code: 'EXPORT_LEAK_DETECTED',
+        errorCode: 'EXPORT_LEAK_DETECTED',
+        markers: Array.from(new Set(canaryMatches.map((m) => m.toUpperCase()))),
+        error: '비공개 식별 표식이 포함된 내보내기는 차단되었습니다.',
+      },
+      { status: 422 },
+    );
   }
 
   return new NextResponse(html, {

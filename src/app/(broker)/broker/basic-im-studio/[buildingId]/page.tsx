@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useRef, use } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useCallback, useRef, use } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { SlideNavigator } from './components/SlideNavigator';
@@ -15,7 +15,22 @@ import {
   normalizePostureForLayoutProfile,
   resolveV25DefaultEditorialEdition,
 } from '@/domain/building/mobile-im/pptx/basic-im-layout-profile';
-import { getEditorialEditionSpec } from '@/domain/building/mobile-im/pptx/pptx-theme';
+import {
+  EDITORIAL_EDITION_IDS,
+  getEditorialEditionSpec,
+  type EditorialEditionId,
+} from '@/domain/building/mobile-im/pptx/pptx-theme';
+
+function parseEditorialEditionParam(value?: string | null): EditorialEditionId | undefined {
+  if (!value) return undefined;
+  return (EDITORIAL_EDITION_IDS as readonly string[]).includes(value)
+    ? (value as EditorialEditionId)
+    : undefined;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+}
 import { IM_POSTURE_LABELS } from '@/lib/ux/lexicon';
 import { QuickRemedyPopover } from '@/components/help/QuickRemedyPopover';
 import { SeniorTermTooltip } from '@/components/help/SeniorTermTooltip';
@@ -80,11 +95,13 @@ function BasicImStudioInner({
   } = useStudioHistory([]);
 
   const slidesRef = useRef<PptxSlide[]>(slides);
-  slidesRef.current = slides;
   const dirtySlideIdsRef = useRef<Set<string>>(dirtySlideIds);
-  dirtySlideIdsRef.current = dirtySlideIds;
   const projectRef = useRef<PptxProject | null>(project);
-  projectRef.current = project;
+  useLayoutEffect(() => {
+    slidesRef.current = slides;
+    dirtySlideIdsRef.current = dirtySlideIds;
+    projectRef.current = project;
+  });
 
   useUndoRedoShortcuts({
     onUndo: () => {
@@ -125,17 +142,18 @@ function BasicImStudioInner({
             proj.buildingContext?.broker_extras?.layout_profile ??
             'v2.0';
           setLayoutProfile(initialLp === 'v2.5' ? 'v2.5' : 'v2.0');
+          const parsedEditionParam = parseEditorialEditionParam(initialEditionParam);
           hydrateSlides(proj.slides || []);
           hydrateFromProject({
-            editorialEdition: (initialEditionParam as any) || proj.editorialEdition,
+            editorialEdition: parsedEditionParam || proj.editorialEdition,
             visualPreset: initialPresetParam || proj.visualPreset || 'credeal_basic',
             brandAccent: proj.brandAccent,
             coverStyle: proj.coverStyle,
             layoutStyle: proj.layoutStyle,
             headerFooter: proj.headerFooter,
           });
-          if (initialEditionParam && initialEditionParam !== proj.editorialEdition) {
-            setEditorialEdition(initialEditionParam as any);
+          if (parsedEditionParam && parsedEditionParam !== proj.editorialEdition) {
+            setEditorialEdition(parsedEditionParam);
           }
         } else if (!cancelled) {
           toast.error(data.error || 'Basic IM 스튜디오 로드에 실패했습니다.');
@@ -408,18 +426,20 @@ function BasicImStudioInner({
     }
   }, [project, currentSlide, hydrateSlides]);
 
-  const ctxAny = (project?.buildingContext || {}) as Record<string, any>;
+  const ctxObj = asRecord(project?.buildingContext);
+  const ssotSummary = asRecord(ctxObj.ssot_summary);
+  const disclosurePolicy = asRecord(ctxObj.disclosure_policy);
   const rawPosture =
-    ctxAny.investment_posture ??
-    ctxAny.investmentPosture ??
-    ctxAny.posture ??
-    ctxAny.ssot_summary?.investment_posture ??
+    ctxObj.investment_posture ??
+    ctxObj.investmentPosture ??
+    ctxObj.posture ??
+    ssotSummary.investment_posture ??
     'income';
   const canonicalPosture = normalizePostureForLayoutProfile(String(rawPosture));
   const postureLabel = IM_POSTURE_LABELS[canonicalPosture] || '임대수익';
   const recommendedEdition = resolveV25DefaultEditorialEdition(canonicalPosture);
   const isBlindMode = Boolean(
-    ctxAny.is_blind || ctxAny.isBlind || ctxAny.disclosure_policy?.mode === 'blind'
+    ctxObj.is_blind || ctxObj.isBlind || disclosurePolicy.mode === 'blind'
   );
   const activeEmbeddedFonts = getEditionEmbeddedFonts(editorialEdition);
   const activeEditionLabel = getEditorialEditionSpec(editorialEdition).label;
@@ -465,8 +485,8 @@ function BasicImStudioInner({
           ? `📥 편집 내용·지면 에디션이 반영된 PPTX 다운로드 완료! (내장 서체: ${embeddedFontsHeader})`
           : '📥 편집 내용과 지면 에디션이 반영된 PPTX 다운로드가 완료되었습니다!'
       );
-    } catch (err: any) {
-      toast.error(err.message || '다운로드 중 오류가 발생했습니다.');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '다운로드 중 오류가 발생했습니다.');
     } finally {
       setDownloading(false);
     }
@@ -500,8 +520,8 @@ function BasicImStudioInner({
       a.click();
       URL.revokeObjectURL(url);
       toast.success(`📄 편집 내용이 반영된 16:9 PDF (${slideCountHeader}면) 다운로드가 완료되었습니다!`);
-    } catch (err: any) {
-      toast.error(err?.message || 'PDF 저장 중 오류가 발생했습니다.');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'PDF 저장 중 오류가 발생했습니다.');
     } finally {
       setDownloadingPdf(false);
     }
@@ -534,8 +554,10 @@ function BasicImStudioInner({
           ? fontsRaw.split(',').map(s => s.trim()).filter(Boolean)
           : getEditionEmbeddedFonts(editorialEdition)
       );
-    } catch (err: any) {
-      setPreviewError(err?.message || '1:1 인쇄 미리보기를 불러오는 중 오류가 발생했습니다.');
+    } catch (err: unknown) {
+      setPreviewError(
+        err instanceof Error ? err.message : '1:1 인쇄 미리보기를 불러오는 중 오류가 발생했습니다.'
+      );
     } finally {
       setPreviewLoading(false);
     }
@@ -715,12 +737,12 @@ function BasicImStudioInner({
   const rentrollIdx = findSlideIndexByKey(['rentroll', 'rentRoll'], 5);
   const galleryIdx = findSlideIndexByKey(['gallery'], 8);
 
-  const covOv = (slides[coverIdx]?.slideOverrides || {}) as Record<string, any>;
-  const ovOv = (slides[overviewIdx]?.slideOverrides || {}) as Record<string, any>;
-  const locOv = (slides[locationIdx]?.slideOverrides || {}) as Record<string, any>;
-  const landOv = (slides[landIdx]?.slideOverrides || {}) as Record<string, any>;
-  const rrOv = (slides[rentrollIdx]?.slideOverrides || {}) as Record<string, any>;
-  const galOv = (slides[galleryIdx]?.slideOverrides || {}) as Record<string, any>;
+  const covOv = asRecord(slides[coverIdx]?.slideOverrides);
+  const ovOv = asRecord(slides[overviewIdx]?.slideOverrides);
+  const locOv = asRecord(slides[locationIdx]?.slideOverrides);
+  const landOv = asRecord(slides[landIdx]?.slideOverrides);
+  const rrOv = asRecord(slides[rentrollIdx]?.slideOverrides);
+  const galOv = asRecord(slides[galleryIdx]?.slideOverrides);
 
   const qualityChecks = [
     {
@@ -757,9 +779,15 @@ function BasicImStudioInner({
       label: '현장 실사 사진',
       passed: Boolean(
         (Array.isArray(galOv.photos) &&
-          galOv.photos.some((p: any) =>
-            typeof p === 'string' ? Boolean(p) : p?.included !== false && p?.excluded !== true && Boolean(p?.url)
-          )) ||
+          galOv.photos.some((p: unknown) => {
+            if (typeof p === 'string') return Boolean(p);
+            const photoObj = asRecord(p);
+            return (
+              photoObj.included !== false &&
+              photoObj.excluded !== true &&
+              Boolean(photoObj.url)
+            );
+          })) ||
           (Array.isArray(project.buildingContext?.photos_v2) && project.buildingContext.photos_v2.length > 0) ||
           (Array.isArray(project.buildingContext?.photos) && project.buildingContext.photos.length > 0)
       ),
@@ -821,9 +849,9 @@ function BasicImStudioInner({
                       type="button"
                       aria-pressed={active}
                       onClick={() => void handleToggleLayoutProfile(opt.id)}
-                      className={`min-h-[44px] px-2.5 py-1 rounded-full text-xs font-extrabold transition-colors cursor-pointer ${
+                      className={`min-h-[44px] px-2.5 py-1 rounded-full text-sm font-extrabold transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[#1D4ED8] text-white'
+                          ? 'bg-[#1E40AF] text-white'
                           : 'text-[#334155] hover:bg-[#E2E8F0]'
                       }`}
                     >
@@ -834,14 +862,14 @@ function BasicImStudioInner({
               </div>
               <span
                 data-testid="studio-posture-badge"
-                className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]"
+                className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-sm font-extrabold bg-[#EFF6FF] text-[#1E40AF] border border-[#BFDBFE]"
               >
                 🏷️ {postureLabel}
               </span>
               {isBlindMode && (
                 <span
                   data-testid="studio-blind-badge"
-                  className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]"
+                  className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-sm font-extrabold bg-[#FEF3C7] text-[#92400E] border border-[#FCD34D]"
                 >
                   🔒 비공개
                 </span>
@@ -853,7 +881,7 @@ function BasicImStudioInner({
                   setRightTab('theme');
                   setMobileStudioPane('inspector');
                 }}
-                className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-xs font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition-colors cursor-pointer"
+                className="inline-flex items-center min-h-[36px] px-2.5 py-1 rounded-full text-sm font-extrabold bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] hover:bg-[#D1FAE5] transition-colors cursor-pointer"
                 title="PPTX 및 PDF에 무료 서체가 자동 내장됩니다. 클릭하여 서체·에디션 변경"
               >
                 🔤 {activeEmbeddedFonts.join(' · ')} 내장
@@ -1125,15 +1153,19 @@ function BasicImStudioInner({
       {showShortcutHelp && (
         <div
           data-testid="studio-shortcut-help-modal"
-          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          onClick={() => setShowShortcutHelp(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
         >
+          <button
+            type="button"
+            aria-label="단축키 도움말 닫기"
+            onClick={() => setShowShortcutHelp(false)}
+            className="fixed inset-0 bg-black/60 border-0 p-0 cursor-default"
+          />
           <div
             role="dialog"
             aria-modal="true"
             aria-label="단축키 도움말"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-[#CBD5E1] bg-white text-[#0F172A] shadow-2xl p-5 space-y-4"
+            className="relative z-10 w-full max-w-md rounded-2xl border border-[#CBD5E1] bg-white text-[#0F172A] shadow-2xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
               <h2 className="text-base font-black text-[#0F172A]">⌨️ 슬라이드 편집 단축키 도움말</h2>
@@ -1222,17 +1254,20 @@ export default function BasicImStudioPage({
   const initialLayoutProfileParam = searchParams.get('layoutProfile') || searchParams.get('layout_profile');
   const [project, setProject] = useState<PptxProject | null>(null);
 
+  const projectId = project?.id;
+  const projectLockVersion = project?.lockVersion;
+
   const handleThemePersist = useCallback(
-    async (patch: Record<string, any>) => {
+    async (patch: Record<string, unknown>) => {
       try {
-        const targetId = project?.id || buildingId;
+        const targetId = projectId || buildingId;
         const res = await fetch(`/api/broker/basic-im-studio/${targetId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'theme',
             themePatch: patch,
-            lockVersion: project?.lockVersion,
+            lockVersion: projectLockVersion,
           }),
         });
         if (res.ok) {
@@ -1247,13 +1282,13 @@ export default function BasicImStudioPage({
         // Non-blocking theme persistence
       }
     },
-    [project?.id, project?.lockVersion, buildingId]
+    [projectId, projectLockVersion, buildingId, setProject]
   );
 
   return (
     <ThemeProvider
       initialPresetId={initialPresetParam || 'credeal_basic'}
-      initialEditorialEdition={(initialEditionParam as any) || 'institutional_standard'}
+      initialEditorialEdition={parseEditorialEditionParam(initialEditionParam) || 'institutional_standard'}
       onThemeChange={handleThemePersist}
     >
       <BasicImStudioInner

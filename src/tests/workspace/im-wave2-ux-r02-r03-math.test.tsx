@@ -859,7 +859,7 @@ describe("Wave 2 Track B: IM UX-01..UX-17 & R02/R03/77억 Math", () => {
     act(() => {
       nextToRentRollBtn.click();
     });
-    expect(onChangeTab).toHaveBeenCalledWith("rentroll");
+    expect(onChangeTab).toHaveBeenCalledWith("rentroll", "next");
 
     // IM-13: click photo 1 edit -> make hero -> reorders ONLY, zero category overwrite
     const editPhoto1Btn = container.querySelector(
@@ -911,8 +911,9 @@ describe("Wave 2 Track B: IM UX-01..UX-17 & R02/R03/77억 Math", () => {
     );
     expect(gridHtml).toContain('placeholder="미입력"');
     expect(gridHtml).toContain("상태 확인 2/2호실");
-    expect(gridHtml).toContain("집계 계약 1건");
-    expect(gridHtml).toContain("임대 금액 미입력 0호실");
+    expect(gridHtml).toContain("계산에 포함된 계약 1건");
+    expect(gridHtml).not.toContain("임대 금액 미입력");
+    expect(gridHtml).not.toContain("보증금·월세 모두 미입력");
     expect(gridHtml).not.toContain("계약 확인");
     expect(gridHtml).toContain("통합:GRP-A");
 

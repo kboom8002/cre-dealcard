@@ -36,10 +36,12 @@ const FIXTURES_PATH = path.resolve(
 );
 const FIXTURES = JSON.parse(fs.readFileSync(FIXTURES_PATH, "utf-8"));
 
-const EVIDENCE_ROOT = path.resolve(
-  __dirname,
-  "../docs/chatgpt-ux-results/2026-12-15-reaudit-r2-e2eca189/evidence",
-);
+const EVIDENCE_ROOT = (process.env.R2_OUT_DIR || "").trim()
+  ? path.resolve(process.cwd(), process.env.R2_OUT_DIR!.trim(), "evidence")
+  : path.resolve(
+      __dirname,
+      "../docs/chatgpt-ux-results/2026-12-15-reaudit-r2-e2eca189/evidence",
+    );
 const VISUAL_DIR = path.join(EVIDENCE_ROOT, "visual");
 const ARTIFACTS_DIR = path.join(EVIDENCE_ROOT, "artifacts");
 const VISUAL_METRICS_PATH = path.join(VISUAL_DIR, "r2-visual-metrics.json");

@@ -79,6 +79,7 @@ export interface ImPhotoEntry {
   dataUrl?: string;
   category?: string;
   caption?: string;
+  isCover?: boolean;
   syncStatus?: ImPhotoSyncStatus;
   syncError?: string | null;
   fingerprint?: string;
@@ -1226,6 +1227,7 @@ export function sanitizePhotosForSyncDetailed(
         ...(rawDataCandidate ? { dataUrl: rawDataCandidate } : {}),
         category: pe.category,
         caption: pe.caption,
+        ...(pe.isCover ? { isCover: true } : {}),
         ...(pe.fingerprint ? { fingerprint: pe.fingerprint } : {}),
         ...(pe.syncStatus === "uploading"
           ? { syncStatus: "uploading" as const }
@@ -1270,6 +1272,7 @@ export function sanitizePhotosForSyncDetailed(
         dataUrl: rawDataCandidate,
         category: pe.category,
         caption: pe.caption,
+        ...(pe.isCover ? { isCover: true } : {}),
         ...(pe.fingerprint ? { fingerprint: pe.fingerprint } : {}),
         syncStatus:
           pe.syncStatus === "uploading" ? ("uploading" as const) : ("inline_only" as const),
@@ -1307,6 +1310,9 @@ export function buildPhotosPayloadDetailed(
   const synced: BuildPhotosPayloadItem[] = [];
   const dropped: PhotoSyncDropItem[] = [];
   const failedEntries: ImPhotoEntry[] = [];
+
+  const explicitCoverSourceIdx = sourceEntries.findIndex((p) => p.isCover === true);
+  let syncedExplicitCoverIdx = -1;
 
   sourceEntries.forEach((pe, idx) => {
     if (pe.syncStatus === "failed_upload") {
@@ -1370,15 +1376,27 @@ export function buildPhotosPayloadDetailed(
       inlineBudgetUsed += rawCandidate.length;
     }
 
+    if (idx === explicitCoverSourceIdx) {
+      syncedExplicitCoverIdx = synced.length;
+    }
     synced.push({
       url: rawCandidate,
       name: pe.name,
       caption: pe.caption,
-      category: pe.category || (idx === 0 ? "exterior" : "interior"),
-      role: idx === 0 ? "cover" : undefined,
-      isHero: idx === 0,
+      category: pe.category || (idx === 0 ? "exterior" : "general"),
+      role: undefined,
+      isHero: false,
     });
   });
+
+  if (synced.length > 0) {
+    const resolvedHeroIdx = syncedExplicitCoverIdx >= 0 ? syncedExplicitCoverIdx : 0;
+    synced[resolvedHeroIdx] = {
+      ...synced[resolvedHeroIdx],
+      role: "cover",
+      isHero: true,
+    };
+  }
 
   return {
     payload: synced.length > 0 ? synced : undefined,
@@ -1510,7 +1528,9 @@ export function buildBasicImSlides(params: {
       title: "요약",
       summary:
         axiosHighlights[0]?.headline ||
-        `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`,
+        (askingPriceManwon > 0
+          ? `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`
+          : "희망 매매가 미입력"),
       metric: yieldMetricText,
     },
     {
@@ -1580,11 +1600,18 @@ export function buildBasicImSlides(params: {
             unitId: "im-unit-comps",
             title: "인근 실거래 비교",
             summary: `${address.split(" ").slice(1, 3).join(" ") || "인근"} 실거래 ${compCount}건 비교`,
-            metric: `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`,
+            metric:
+              askingPriceManwon > 0
+                ? `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`
+                : "희망 매매가 미입력",
           },
         ]
       : []),
     ...(() => {
+      const isUnclassifiedEntry = (pe: ImPhotoEntry) => {
+        const cat = String(pe.category || "").toLowerCase().trim();
+        return cat === "general" || cat === "unclassified" || cat === "";
+      };
       const isExtEntry = (pe: ImPhotoEntry, idx: number) => {
         const cat = String(pe.category || "").toLowerCase();
         if (cat === "exterior" || cat === "surrounding") return true;
@@ -1592,7 +1619,9 @@ export function buildBasicImSlides(params: {
         return false;
       };
       const extEntries = photoEntries.filter((p, idx) => isExtEntry(p, idx));
-      const intEntries = photoEntries.filter((p, idx) => !isExtEntry(p, idx));
+      const intEntries = photoEntries.filter(
+        (p, idx) => !isExtEntry(p, idx) && !isUnclassifiedEntry(p)
+      );
       const extCaptions = extEntries
         .map((p) => sanitizePhotoCaptionPrefix(p.caption || "").trim())
         .filter(Boolean);
@@ -1660,7 +1689,11 @@ export function buildBasicImSlides(params: {
     unitId: "im-unit-cover",
     title: "표지",
     summary: `${cleanCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
-    metric: `${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")} (${postureKoreanLabel})`,
+    metric: `${
+      askingPriceManwon > 0
+        ? formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")
+        : "가격 미입력"
+    } (${postureKoreanLabel})`,
   };
 
   return [

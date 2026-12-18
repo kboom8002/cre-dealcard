@@ -33,6 +33,78 @@ function isSchemaColumnErr(err: { code?: string; message?: string } | null | und
   return /does not exist|schema cache/i.test(String(err.message || ''));
 }
 
+const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
+
+function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 6 || value === null || value === undefined) return;
+  if (typeof value === 'string') {
+    const matches = value.match(CANARY_TOKEN_RE);
+    if (matches) {
+      for (const m of matches) out.add(m.toUpperCase());
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
+        continue;
+      }
+      collectCanaryTokens(v, out, depth + 1);
+    }
+  }
+}
+
+function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
+  for (const src of sources) {
+    if (!src || typeof src !== 'object') continue;
+    if (src.photoUploadFailed === true || src.uploadFailed === true) {
+      return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 삭제하거나 다시 올려 주세요.';
+    }
+    if (typeof src.photoUrl === 'string' && /^(?:blob:|data:)/i.test(src.photoUrl.trim())) {
+      return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+    }
+    for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
+      const list = src[key];
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (typeof item === 'string') {
+          if (/^(?:blob:|data:)/i.test(item.trim())) {
+            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+          }
+          continue;
+        }
+        if (item && typeof item === 'object') {
+          const rec = item as Record<string, unknown>;
+          const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
+          if (
+            rec.uploadFailed === true ||
+            rec.failed === true ||
+            st === 'failed' ||
+            st === 'error' ||
+            st === 'uploading' ||
+            st === 'pending'
+          ) {
+            return '사진 업로드에 실패했거나 진행 중인 항목이 있습니다. 확인 후 다시 시도해 주세요.';
+          }
+          const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
+          if (/^(?:blob:|data:)/i.test(url)) {
+            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function buildEditTargetPath(dealId: string, unit: string): string {
+  return `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=${encodeURIComponent(unit)}`;
+}
+
 async function fetchVerifiedBrokerSnapshotProfile(
   supabase: ReturnType<typeof createServiceClient> | null,
   userId: string,
@@ -277,6 +349,9 @@ export async function POST(
         hasBuildingRow = true;
         try {
           wsItem = await getWorkspaceItemByAnyId(supabase, targetBuildingId, 'dealcard');
+          if (wsItem?.buildingId && targetBuildingId === dealcardId) {
+            targetBuildingId = wsItem.buildingId;
+          }
         } catch {
           wsItem = null;
         }
@@ -412,10 +487,62 @@ export async function POST(
       return NextResponse.json(
         {
           ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-profile'),
           code: gate.code,
           error: gate.message,
           missingFields: gate.missingFields,
           missingLabels: gate.missingLabels,
+        },
+        { status: 422 }
+      );
+    }
+
+    // R4-05: Block failed/unfinalized photos before any write
+    const failedPhotoReason = findFailedPhotoReason([
+      reqBody as Record<string, unknown> | null,
+      wsItem?.draftPayload as Record<string, unknown> | null,
+      wsExistingCard4 as Record<string, unknown> | null,
+      existingTeaserBody as Record<string, unknown> | null,
+    ]);
+    if (failedPhotoReason) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-photos'),
+          code: 'PHOTO_UPLOAD_FAILED',
+          error: failedPhotoReason,
+        },
+        { status: 422 }
+      );
+    }
+
+    // R4-05: Block synthetic/private canary markers across copy, link metadata, and photo captions/EXIF
+    const canarySet = new Set<string>();
+    collectCanaryTokens(wsExistingCard4, canarySet);
+    collectCanaryTokens(
+      {
+        ogTitle: reqBody?.ogTitle,
+        ogDescription: reqBody?.ogDescription,
+        kakaoText: reqBody?.kakaoText,
+        shareText: reqBody?.shareText,
+        title: reqBody?.title,
+        caption: reqBody?.caption,
+        photos: reqBody?.photos ?? (wsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
+      },
+      canarySet
+    );
+    if (canarySet.size > 0) {
+      const markers = Array.from(canarySet);
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-points'),
+          code: 'BLIND_VIOLATION',
+          markers,
+          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 공개할 수 없습니다. 문구·사진 설명을 확인해 주세요.`,
         },
         { status: 422 }
       );
@@ -432,6 +559,11 @@ export async function POST(
       return NextResponse.json(
         {
           ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(
+            dealcardId,
+            contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
+          ),
           code: contentGate.code,
           error: contentGate.error,
           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
@@ -440,22 +572,25 @@ export async function POST(
       );
     }
 
-    if (wsItem) {
+    if (wsItem || existingTeaserBody?.card4) {
       const serverDraftCard4 = (
-        (wsItem.draftPayload as Record<string, unknown> | null)?.card4 ??
-        (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4
+        (wsItem?.draftPayload as Record<string, unknown> | null)?.card4 ??
+        (wsItem?.publishedSnapshot as Record<string, unknown> | null)?.card4 ??
+        (existingTeaserBody?.card4 as Record<string, unknown> | undefined)
       ) as Partial<Card4Data> | undefined;
       const revCheck = checkPublishRevisionConflict({
         expectedVersion: reqBody?.expectedVersion,
         expectedCard4Hash: reqBody?.expectedCard4Hash ?? reqBody?.card4Hash,
-        currentVersion: wsItem.version,
+        currentVersion: wsItem?.version ?? serverDraftCard4?.card4_version,
         currentCard4: serverDraftCard4 ?? null,
-        currentDocHash: wsItem.docHash,
+        currentDocHash: wsItem?.docHash,
       });
       if (revCheck.conflict) {
         return NextResponse.json(
           {
             ok: false,
+            gateOutcome: '판 충돌',
+            editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-headline'),
             code: 'VERSION_CONFLICT',
             conflict: true,
             ...(typeof revCheck.currentVersion === 'number'
@@ -483,6 +618,8 @@ export async function POST(
       return NextResponse.json(
         {
           ok: false,
+          gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
+          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-area'),
           code: areaGate.code,
           error: areaGate.error,
           areaResult: areaGate.areaResult,
@@ -497,6 +634,126 @@ export async function POST(
       user!.id,
       gate.statutory
     );
+
+    if (supabase && typeof supabase.from === 'function') {
+      try {
+        // Never spread wsItem.draftPayload directly into publishedSnapshot (memoText/personas/PII stay private)
+        const existingSanitizedSnap =
+          wsItem?.publishedSnapshot && typeof wsItem.publishedSnapshot === 'object'
+            ? buildSanitizedDealCardPublicSnapshot(wsItem.publishedSnapshot) ?? {}
+            : {};
+        const rawSnapshotPayload: Record<string, unknown> = {
+          ...existingSanitizedSnap,
+          ...(wsExistingCard4 ? { card4: wsExistingCard4 } : {}),
+          ...(verifiedBrokerProfile ? { brokerProfile: verifiedBrokerProfile } : {}),
+        };
+        const snapshotPayload = buildSanitizedDealCardPublicSnapshot(rawSnapshotPayload) ?? {};
+
+        const { hasUnpublishedEdits: _omitUnpub, ...cleanDraftBase } = (
+          wsItem?.draftPayload && typeof wsItem.draftPayload === 'object' ? wsItem.draftPayload : {}
+        ) as Record<string, unknown>;
+        const cleanedDraftPayload: Record<string, unknown> = {
+          ...cleanDraftBase,
+          ...(wsExistingCard4 ? { card4: wsExistingCard4 } : {}),
+        };
+
+        const targetWorkspaceLookupId = wsItem?.id || targetBuildingId;
+        const stateRes = await updateWorkspaceItemState(supabase, {
+          id: targetWorkspaceLookupId,
+          userId: user!.id,
+          isAdmin: guard.role === 'admin',
+          kind: 'dealcard',
+          status: 'sent',
+          publishedSnapshot: snapshotPayload,
+        });
+
+        if (wsItem && (!stateRes.item || !stateRes.tableAvailable)) {
+          return NextResponse.json(
+            {
+              ok: false,
+              gateOutcome: '재확인 대기',
+              error: '발행 상태 저장에 실패했습니다.',
+              code: 'DB_WRITE_FAILED',
+            },
+            { status: 500 }
+          );
+        }
+
+        // DealCard P1-2: Clear draftPayload.hasUnpublishedEdits and sync title/price_band on re-publish
+        if (wsItem && stateRes.item && 'hasUnpublishedEdits' in (wsItem.draftPayload || {})) {
+          await supabase
+            .from('workspace_items')
+            .update({
+              draft_payload: cleanedDraftPayload,
+              ...(wsExistingCard4?.headline ? { title: String(wsExistingCard4.headline) } : {}),
+              ...(requestedPriceBand ? { price_band: requestedPriceBand } : {}),
+              updated_at: publishedAt,
+            })
+            .eq('id', wsItem.id);
+        }
+
+        if (!stateRes.item && wsExistingCard4) {
+          const upsertRes = await upsertWorkspaceItem(supabase, {
+            legacyId: isUuid(targetBuildingId) ? null : targetBuildingId,
+            buildingId: isUuid(targetBuildingId) ? targetBuildingId : null,
+            ownerId: user!.id,
+            isAdmin: guard.role === 'admin',
+            kind: 'dealcard',
+            status: 'sent',
+            title:
+              wsExistingTitle ||
+              String(wsExistingCard4.headline || `${wsExistingCard4.region || ''} ${wsExistingCard4.use || ''}`).trim() ||
+              '블라인드 딜카드',
+            address: wsExistingAddress || (wsExistingCard4.region ? String(wsExistingCard4.region) : undefined),
+            priceBand: requestedPriceBand || (wsExistingCard4.priceBand ? String(wsExistingCard4.priceBand) : null),
+            draftPayload: cleanedDraftPayload,
+            publishedSnapshot: snapshotPayload,
+          });
+          if (!upsertRes.item && !hasBuildingRow && !hasQuickRec) {
+            return NextResponse.json(
+              {
+                ok: false,
+                gateOutcome: '재확인 대기',
+                error: '발행 상태 저장에 실패했습니다.',
+                code: 'DB_WRITE_FAILED',
+              },
+              { status: 500 }
+            );
+          }
+        }
+      } catch (err) {
+        if (err instanceof WorkspaceRepositoryError) {
+          return NextResponse.json(
+            {
+              ok: false,
+              gateOutcome: err.status === 409 ? '판 충돌' : '재확인 대기',
+              error: err.message,
+              code: err.code,
+            },
+            { status: err.status }
+          );
+        }
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: '재확인 대기',
+            error: '발행 상태 저장 중 오류가 발생했습니다.',
+            code: 'DB_WRITE_FAILED',
+          },
+          { status: 500 }
+        );
+      }
+    } else if (!hasQuickRec) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '재확인 대기',
+          error: '데이터베이스 연결을 확인할 수 없습니다.',
+          code: 'DB_UNAVAILABLE',
+        },
+        { status: 500 }
+      );
+    }
 
     if (hasBuildingRow && isUuid(targetBuildingId) && supabase && typeof supabase.from === 'function') {
       const teaserDocPatch: Record<string, unknown> = {
@@ -544,123 +801,13 @@ export async function POST(
         return NextResponse.json(
           {
             ok: false,
+            gateOutcome: '재확인 대기',
             error: '발행 상태 저장에 실패했습니다.',
             code: 'DB_WRITE_FAILED',
           },
           { status: 500 }
         );
       }
-    }
-
-    if (supabase && typeof supabase.from === 'function') {
-      try {
-        // Never spread wsItem.draftPayload directly into publishedSnapshot (memoText/personas/PII stay private)
-        const existingSanitizedSnap =
-          wsItem?.publishedSnapshot && typeof wsItem.publishedSnapshot === 'object'
-            ? buildSanitizedDealCardPublicSnapshot(wsItem.publishedSnapshot) ?? {}
-            : {};
-        const rawSnapshotPayload: Record<string, unknown> = {
-          ...existingSanitizedSnap,
-          ...(wsExistingCard4 ? { card4: wsExistingCard4 } : {}),
-          ...(verifiedBrokerProfile ? { brokerProfile: verifiedBrokerProfile } : {}),
-        };
-        const snapshotPayload = buildSanitizedDealCardPublicSnapshot(rawSnapshotPayload) ?? {};
-
-        const { hasUnpublishedEdits: _omitUnpub, ...cleanDraftBase } = (
-          wsItem?.draftPayload && typeof wsItem.draftPayload === 'object' ? wsItem.draftPayload : {}
-        ) as Record<string, unknown>;
-        const cleanedDraftPayload: Record<string, unknown> = {
-          ...cleanDraftBase,
-          ...(wsExistingCard4 ? { card4: wsExistingCard4 } : {}),
-        };
-
-        const targetWorkspaceLookupId = wsItem?.id || targetBuildingId;
-        const stateRes = await updateWorkspaceItemState(supabase, {
-          id: targetWorkspaceLookupId,
-          userId: user!.id,
-          isAdmin: guard.role === 'admin',
-          kind: 'dealcard',
-          status: 'sent',
-          publishedSnapshot: snapshotPayload,
-        });
-
-        if (wsItem && (!stateRes.item || !stateRes.tableAvailable)) {
-          return NextResponse.json(
-            {
-              ok: false,
-              error: '발행 상태 저장에 실패했습니다.',
-              code: 'DB_WRITE_FAILED',
-            },
-            { status: 500 }
-          );
-        }
-
-        // DealCard P1-2: Clear draftPayload.hasUnpublishedEdits and sync title/price_band on re-publish
-        if (wsItem && stateRes.item && 'hasUnpublishedEdits' in (wsItem.draftPayload || {})) {
-          await supabase
-            .from('workspace_items')
-            .update({
-              draft_payload: cleanedDraftPayload,
-              ...(wsExistingCard4?.headline ? { title: String(wsExistingCard4.headline) } : {}),
-              ...(requestedPriceBand ? { price_band: requestedPriceBand } : {}),
-              updated_at: publishedAt,
-            })
-            .eq('id', wsItem.id);
-        }
-
-        if (!stateRes.item && wsExistingCard4) {
-          const upsertRes = await upsertWorkspaceItem(supabase, {
-            legacyId: isUuid(targetBuildingId) ? null : targetBuildingId,
-            buildingId: isUuid(targetBuildingId) ? targetBuildingId : null,
-            ownerId: user!.id,
-            isAdmin: guard.role === 'admin',
-            kind: 'dealcard',
-            status: 'sent',
-            title:
-              wsExistingTitle ||
-              String(wsExistingCard4.headline || `${wsExistingCard4.region || ''} ${wsExistingCard4.use || ''}`).trim() ||
-              '블라인드 딜카드',
-            address: wsExistingAddress || (wsExistingCard4.region ? String(wsExistingCard4.region) : undefined),
-            priceBand: requestedPriceBand || (wsExistingCard4.priceBand ? String(wsExistingCard4.priceBand) : null),
-            draftPayload: cleanedDraftPayload,
-            publishedSnapshot: snapshotPayload,
-          });
-          if (!upsertRes.item && !hasBuildingRow && !hasQuickRec) {
-            return NextResponse.json(
-              {
-                ok: false,
-                error: '발행 상태 저장에 실패했습니다.',
-                code: 'DB_WRITE_FAILED',
-              },
-              { status: 500 }
-            );
-          }
-        }
-      } catch (err) {
-        if (err instanceof WorkspaceRepositoryError) {
-          return NextResponse.json(
-            { ok: false, error: err.message, code: err.code },
-            { status: err.status }
-          );
-        }
-        return NextResponse.json(
-          {
-            ok: false,
-            error: '발행 상태 저장 중 오류가 발생했습니다.',
-            code: 'DB_WRITE_FAILED',
-          },
-          { status: 500 }
-        );
-      }
-    } else if (!hasQuickRec) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: '데이터베이스 연결을 확인할 수 없습니다.',
-          code: 'DB_UNAVAILABLE',
-        },
-        { status: 500 }
-      );
     }
 
     markDealCardSent(targetBuildingId);
@@ -697,6 +844,7 @@ export async function POST(
 
     return NextResponse.json({
       ok: true,
+      gateOutcome: '허용',
       dealcardId: targetBuildingId,
       status: 'PUBLISHED',
       publicUrl: `/dc/${targetBuildingId}`,

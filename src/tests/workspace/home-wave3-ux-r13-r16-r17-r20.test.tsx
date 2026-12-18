@@ -172,7 +172,7 @@ describe("Wave 3: Home Hub, Landing, Shortcut Guards, R13/R16/R17/R20", () => {
     expect(resumeBar?.textContent).not.toContain("보낸 딜카드");
 
     // Quick memo entry point is present for immediate mobile/phone capture
-    expect(container.textContent).toContain("새 매물 메모 남기기");
+    expect(container.textContent).toContain("매물 메모 쓰기");
 
     // Dismiss statutory setup & verify persistence across fresh remount
     const dismissBtn = container.querySelector(

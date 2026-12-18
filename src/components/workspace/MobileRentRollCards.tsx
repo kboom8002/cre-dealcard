@@ -11,8 +11,9 @@ import {
   parseManwonCellInput,
 } from "@/lib/rent-roll/tsv-parser";
 import {
+  formatCanonicalRentRollAmountReadout,
+  resolveCanonicalRentRollAmountState,
   resolveEffectiveRentRollStatus,
-  resolveRentRollRowAmountState,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import { parseLeaseExpiryDate } from "@/lib/rent-roll/date-parser";
@@ -68,6 +69,7 @@ export interface MobileRentRollCardsProps {
   focusRequest?: MobileRentRollFocusRequest | null;
   undoBannerSlot?: React.ReactNode;
   areaDisplayUnit?: "sqm" | "pyeong";
+  analysisMode?: "actual" | "expected";
   className?: string;
 }
 
@@ -81,35 +83,43 @@ export function MobileRentRollCards({
   focusRequest = null,
   undoBannerSlot,
   areaDisplayUnit = "sqm",
+  analysisMode = "actual",
   className = "",
 }: MobileRentRollCardsProps) {
+  const isExpectedMode = analysisMode === "expected";
   const [activeFloorIndex, setActiveFloorIndex] = useState<number>(0);
   const [cellDraft, setCellDraft] = useState<{ key: string; value: string } | null>(null);
   const [isCountHelpOpen, setIsCountHelpOpen] = useState<boolean>(false);
   const [showExtraStatuses, setShowExtraStatuses] = useState<boolean>(false);
+  const [showSecondaryFields, setShowSecondaryFields] = useState<boolean>(false);
   const [focusTick, setFocusTick] = useState<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const prevNonVacantRef = useRef<Record<string, { use: string; tenantName?: string }>>({});
-  const lastHandledNonceRef = useRef<number | null>(null);
-  const pendingDomFocusRef = useRef<{
+  const lastFocusedNonceRef = useRef<number | null>(null);
+  const [lastHandledNonce, setLastHandledNonce] = useState<number | null>(null);
+  const [pendingDomFocus, setPendingDomFocus] = useState<{
+    nonce: number;
     rowIdx: number;
     rowId: string | null;
     target: "card" | "deposit" | "monthlyRent";
   } | null>(null);
 
-  const safeFloorIndex = rows.length > 0 ? Math.min(activeFloorIndex, rows.length - 1) : 0;
-
-  useEffect(() => {
-    if (!activeRowId) return;
-    const idx = rows.findIndex((r) => r.id === activeRowId);
-    if (idx >= 0 && idx !== safeFloorIndex) {
-      setActiveFloorIndex(idx);
+  const activeRowSyncKey = activeRowId
+    ? `${activeRowId}:${rows.findIndex((r) => r.id === activeRowId)}`
+    : "";
+  const [prevActiveRowSyncKey, setPrevActiveRowSyncKey] = useState<string>(activeRowSyncKey);
+  if (prevActiveRowSyncKey !== activeRowSyncKey) {
+    setPrevActiveRowSyncKey(activeRowSyncKey);
+    if (activeRowId) {
+      const idx = rows.findIndex((r) => r.id === activeRowId);
+      if (idx >= 0) {
+        setActiveFloorIndex(idx);
+      }
     }
-  }, [activeRowId, rows, safeFloorIndex]);
+  }
 
-  useEffect(() => {
-    if (!focusRequest || focusRequest.nonce === lastHandledNonceRef.current) return;
-    lastHandledNonceRef.current = focusRequest.nonce;
+  if (focusRequest && focusRequest.nonce !== lastHandledNonce) {
+    setLastHandledNonce(focusRequest.nonce);
     const byIdIdx = focusRequest.rowId
       ? rows.findIndex((r) => r.id === focusRequest.rowId)
       : -1;
@@ -124,25 +134,28 @@ export function MobileRentRollCards({
     if (resolvedIdx >= 0) {
       setCellDraft(null);
       setActiveFloorIndex(resolvedIdx);
-      pendingDomFocusRef.current = {
+      setPendingDomFocus({
+        nonce: focusRequest.nonce,
         rowIdx: resolvedIdx,
         rowId: rows[resolvedIdx]?.id ?? null,
         target: focusRequest.target,
-      };
+      });
       setFocusTick((t) => t + 1);
     }
-  }, [focusRequest, rows]);
+  }
+
+  const safeFloorIndex = rows.length > 0 ? Math.min(activeFloorIndex, rows.length - 1) : 0;
 
   useEffect(() => {
-    const pending = pendingDomFocusRef.current;
-    if (!pending || !containerRef.current) return;
+    const pending = pendingDomFocus;
+    if (!pending || lastFocusedNonceRef.current === pending.nonce || !containerRef.current) return;
     const targetIdx = pending.rowId
       ? rows.findIndex((r) => r.id === pending.rowId)
       : pending.rowIdx;
     const effectiveIdx = targetIdx >= 0 ? targetIdx : pending.rowIdx;
     if (effectiveIdx !== safeFloorIndex) return;
 
-    pendingDomFocusRef.current = null;
+    lastFocusedNonceRef.current = pending.nonce;
     if (pending.target === "deposit" || pending.target === "monthlyRent") {
       const inputSelector =
         pending.target === "monthlyRent"
@@ -164,7 +177,7 @@ export function MobileRentRollCards({
       tabBtn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       tabBtn.focus();
     }
-  }, [safeFloorIndex, rows, focusTick]);
+  }, [safeFloorIndex, rows, focusTick, pendingDomFocus]);
 
   const handleUpdateRow = (index: number, patch: Partial<RentRollRowItem>) => {
     if (index < 0 || index >= rows.length) return;
@@ -244,11 +257,12 @@ export function MobileRentRollCards({
     if (targetRow?.id) {
       onActiveRowChange?.(targetRow.id);
     }
-    pendingDomFocusRef.current = {
+    setPendingDomFocus({
+      nonce: -(focusTick + 1),
       rowIdx: targetIdx,
       rowId: targetRow?.id ?? null,
       target: "deposit",
-    };
+    });
     setFocusTick((t) => t + 1);
   };
   const handleJumpToFirstMissingField = () => {
@@ -260,11 +274,12 @@ export function MobileRentRollCards({
     if (targetRow?.id) {
       onActiveRowChange?.(targetRow.id);
     }
-    pendingDomFocusRef.current = {
+    setPendingDomFocus({
+      nonce: -(focusTick + 1),
       rowIdx: target.rowIndex,
       rowId: targetRow?.id ?? null,
       target: target.field === "monthlyRentManwon" ? "monthlyRent" : "deposit",
-    };
+    });
     setFocusTick((t) => t + 1);
   };
 
@@ -351,14 +366,14 @@ export function MobileRentRollCards({
             <button
               type="button"
               onClick={() => confirmAmountResolution(index, field, parsed.suggestedManwon!)}
-              className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#1D4ED8] text-white font-bold cursor-pointer"
+              className="min-h-[44px] px-3 py-1 rounded-[8px] bg-[#1D4ED8] text-white font-bold cursor-pointer"
             >
               반올림 적용 ({parsed.suggestedManwon.toLocaleString("ko-KR")}만 원)
             </button>
             <button
               type="button"
               onClick={() => confirmAmountResolution(index, field, null)}
-              className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white text-[#334155] font-semibold cursor-pointer"
+              className="min-h-[44px] px-3 py-1 rounded-[8px] border border-[#64748B] bg-white text-[#334155] font-semibold cursor-pointer"
             >
               지우기
             </button>
@@ -381,14 +396,14 @@ export function MobileRentRollCards({
             <button
               type="button"
               onClick={() => confirmAmountResolution(index, field, parsed.suggestedManwon!)}
-              className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#1D4ED8] text-white font-bold cursor-pointer"
+              className="min-h-[44px] px-3 py-1 rounded-[8px] bg-[#1D4ED8] text-white font-bold cursor-pointer"
             >
               원 기준 → {parsed.suggestedManwon.toLocaleString("ko-KR")}만 원
             </button>
             <button
               type="button"
               onClick={() => confirmAmountResolution(index, field, parsed.exactKrw!)}
-              className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white text-[#334155] font-bold cursor-pointer"
+              className="min-h-[44px] px-3 py-1 rounded-[8px] border border-[#64748B] bg-white text-[#334155] font-bold cursor-pointer"
             >
               만 원 기준
             </button>
@@ -405,7 +420,7 @@ export function MobileRentRollCards({
         <button
           type="button"
           onClick={() => confirmAmountResolution(index, field, null)}
-          className="min-h-[36px] px-2.5 py-1 rounded-lg border border-red-300 bg-white text-red-900 font-bold cursor-pointer"
+          className="min-h-[44px] px-3 py-1 rounded-[8px] border border-red-300 bg-white text-red-900 font-bold cursor-pointer"
         >
           지우기
         </button>
@@ -419,6 +434,7 @@ export function MobileRentRollCards({
       : undefined;
   const firstMissingUnitLabel =
     firstMissingRow?.unit?.trim() || firstMissingRow?.floor?.trim() || "호실";
+  const firstMissingFieldType = contractSummary.firstMissingFieldTarget?.field ?? "monthlyRentManwon";
 
   const basicFilledCount = rows.filter((r) =>
     Boolean(r.floor?.trim() && (r.unit?.trim() || r.use?.trim()))
@@ -428,13 +444,17 @@ export function MobileRentRollCards({
   const currentStatus = currentFloor ? resolveEffectiveRentRollStatus(currentFloor) : "unconfirmed";
   const isCurrentVacant = currentStatus === "vacant";
   const isCurrentOwner = currentStatus === "owner";
-  const isCurrentUnconfirmed = currentStatus === "unconfirmed";
-  const isCurrentFree = currentStatus === "free";
-  const isCurrentMerged = currentStatus === "merged_contract";
-  const isDepositDisabled =
-    isCurrentVacant || isCurrentOwner || isCurrentUnconfirmed || isCurrentFree || isCurrentMerged;
-  const isRentDisabled =
-    isCurrentVacant || isCurrentUnconfirmed || isCurrentFree || isCurrentMerged;
+  const depCanonState = currentFloor
+    ? resolveCanonicalRentRollAmountState(currentFloor, "deposit")
+    : "inactive";
+  const rentCanonState = currentFloor
+    ? resolveCanonicalRentRollAmountState(currentFloor, "monthlyRent")
+    : "inactive";
+  const maintCanonState = currentFloor
+    ? resolveCanonicalRentRollAmountState(currentFloor, "maintenance")
+    : "inactive";
+  const isDepositDisabled = depCanonState === "inactive";
+  const isRentDisabled = rentCanonState === "inactive";
 
   const getStatusShortLabel = (st: RentRollStatus) => {
     switch (st) {
@@ -453,6 +473,23 @@ export function MobileRentRollCards({
     }
   };
 
+  const getStatusHeaderLabel = (st: RentRollStatus) => {
+    switch (st) {
+      case "vacant":
+        return "공실";
+      case "owner":
+        return "자가사용";
+      case "unconfirmed":
+        return "미확인";
+      case "free":
+        return "무상 임대";
+      case "merged_contract":
+        return "통합계약";
+      default:
+        return "임대 중";
+    }
+  };
+
   return (
     <div
       ref={containerRef}
@@ -468,18 +505,28 @@ export function MobileRentRollCards({
         className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-sm space-y-2"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-[#0F172A]">
-          <span>
-            기본 정보 {basicFilledCount}/{contractSummary.totalUnitCount}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              기본 정보 {basicFilledCount}/{contractSummary.totalUnitCount}
+            </span>
+            {isExpectedMode && (
+              <span
+                data-testid="mobile-rent-roll-expected-badge"
+                className="rounded-md border border-amber-400 bg-amber-50 px-2 py-0.5 text-sm font-extrabold text-amber-950"
+              >
+                예상 임대료 분석
+              </span>
+            )}
+          </div>
           <button
             type="button"
             data-testid="mobile-rent-roll-count-help-btn"
             aria-expanded={isCountHelpOpen}
             aria-controls="mobile-rent-roll-count-help-panel"
             onClick={() => setIsCountHelpOpen((prev) => !prev)}
-            className="min-h-[44px] px-3 py-1 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] cursor-pointer"
+            className="min-h-[48px] px-3 py-1 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] cursor-pointer"
           >
-            어떻게 셌나요?
+            계산 기준
           </button>
         </div>
 
@@ -496,46 +543,44 @@ export function MobileRentRollCards({
             ·
           </span>
           <span data-testid="mobile-rent-roll-aggregated-contracts">
-            집계 계약 {contractSummary.confirmedContractCount}건
-          </span>
-          <span aria-hidden="true" className="text-[#94A3B8]">
-            ·
+            계산에 포함된 계약 {contractSummary.confirmedContractCount}건
           </span>
           {contractSummary.unenteredOccupiedCount > 0 ? (
-            <button
-              type="button"
-              data-testid="mobile-rent-roll-unentered-jump-btn"
-              onClick={handleJumpToFirstUnentered}
-              className="min-h-[44px] px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
-            >
-              <span>임대 금액 미입력 {contractSummary.unenteredOccupiedCount}호실</span>
-              <span aria-hidden="true">→</span>
-            </button>
+            <>
+              <span aria-hidden="true" className="text-[#94A3B8]">
+                ·
+              </span>
+              <button
+                type="button"
+                data-testid="mobile-rent-roll-unentered-jump-btn"
+                onClick={handleJumpToFirstUnentered}
+                className="min-h-[54px] px-3 py-1.5 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
+              >
+                <span>보증금·월세 모두 미입력 {contractSummary.unenteredOccupiedCount}호실</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </>
           ) : contractSummary.missingDepositContractCount > 0 ||
             contractSummary.missingRentContractCount > 0 ? (
             <>
-              <span data-testid="mobile-rent-roll-unentered-zero" className="sr-only">
-                임대 금액 미입력 0호실
+              <span aria-hidden="true" className="text-[#94A3B8]">
+                ·
               </span>
               <button
                 type="button"
                 data-testid="mobile-rent-roll-missing-field-jump-btn"
                 onClick={handleJumpToFirstMissingField}
-                className="min-h-[44px] px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
+                className="min-h-[54px] px-3 py-1.5 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
               >
                 <span>
-                  {contractSummary.missingRentContractCount > 0
-                    ? `월세 미입력 ${contractSummary.missingRentContractCount}건 · ${firstMissingUnitLabel} 채우기`
-                    : `보증금 미입력 ${contractSummary.missingDepositContractCount}건 · ${firstMissingUnitLabel} 채우기`}
+                  {firstMissingFieldType === "monthlyRentManwon"
+                    ? `${firstMissingUnitLabel} 월세 입력하기`
+                    : `${firstMissingUnitLabel} 보증금 입력하기`}
                 </span>
                 <span aria-hidden="true">→</span>
               </button>
             </>
-          ) : (
-            <span data-testid="mobile-rent-roll-unentered-zero" className="text-[#475569]">
-              임대 금액 미입력 0호실
-            </span>
-          )}
+          ) : null}
           {contractSummary.invalidAmountRowCount > 0 && (
             <span
               data-testid="mobile-rent-roll-invalid-warning"
@@ -558,15 +603,15 @@ export function MobileRentRollCards({
               <strong className="text-[#0F172A]">상태 확인 호실:</strong> &lsquo;미확인&rsquo;을 제외한 전체 호실 수입니다 (임대중·공실·자가·무상·통합계약 포함).
             </p>
             <p>
-              <strong className="text-[#0F172A]">집계 계약 건수:</strong> 금액(보증금 또는 월세)이 입력된 임대 호실과 자가·무상 호실 수입니다 (통합계약 묶음은 1건으로 합산하며 임대료도 1회만 더함, 공실·미확인·금액 미입력 임대호실 제외).
+              <strong className="text-[#0F172A]">계산에 포함된 계약:</strong> 금액(보증금 또는 월세)이 입력된 임대 호실과 자가·무상 호실 수입니다 (통합계약 묶음은 1건으로 합산하며 임대료도 1회만 더함, 공실·미확인·보증금·월세 모두 미입력 호실 제외).
             </p>
             <p>
-              <strong className="text-[#0F172A]">임대 금액 미입력:</strong> &lsquo;임대중&rsquo; 상태이나 보증금·월세가 모두 비어 있는 호실 수입니다. 누르면 첫 미입력 호실의 보증금 입력칸으로 이동합니다.
+              <strong className="text-[#0F172A]">보증금·월세 모두 미입력:</strong> &lsquo;임대중&rsquo; 상태이나 보증금·월세가 모두 비어 있는 호실 수입니다. 누르면 첫 미입력 호실의 보증금 입력칸으로 이동합니다.
             </p>
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0] text-sm font-bold text-[#334155]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0] text-sm font-bold text-[#334155] tabular-nums">
           <span
             data-testid="mobile-rent-roll-total-deposit"
             data-deposit-manwon={contractSummary.totalDepositManwon}
@@ -575,12 +620,12 @@ export function MobileRentRollCards({
             contractSummary.confirmedDepositContractCount === 0
               ? "보증금 미입력 · 계산 대기"
               : contractSummary.hasAnyMissingDeposit
-                ? `확인된 보증금 ${
+                ? `보증금 ${
                     formatKoreanCurrencyReadout(contractSummary.totalDepositManwon).replace(
                       /^=\s*/,
                       "",
                     ) || "0원"
-                  } (${contractSummary.confirmedDepositContractCount}/${contractSummary.activeLeaseContractCount}건)`
+                  } · ${contractSummary.activeLeaseContractCount}건 중 ${contractSummary.confirmedDepositContractCount}건 확인`
                 : `총 보증금 ${
                     formatKoreanCurrencyReadout(contractSummary.totalDepositManwon).replace(
                       /^=\s*/,
@@ -597,13 +642,13 @@ export function MobileRentRollCards({
             contractSummary.confirmedRentContractCount === 0
               ? "월세 미입력 · 수익률 계산 대기"
               : contractSummary.hasAnyMissingRent
-                ? `확인된 월세 ${
+                ? `월세 ${
                     formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(
                       /^=\s*/,
                       "",
                     ) || "0원"
-                  } (${contractSummary.confirmedRentContractCount}/${contractSummary.activeLeaseContractCount}건 · 전체 수익률 대기)`
-                : `확인분 월합계 ${
+                  } · ${contractSummary.activeLeaseContractCount}건 중 ${contractSummary.confirmedRentContractCount}건 확인`
+                : `입력한 월세 합계 ${
                     formatKoreanCurrencyReadout(contractSummary.totalMonthlyRentManwon).replace(
                       /^=\s*/,
                       "",
@@ -633,7 +678,7 @@ export function MobileRentRollCards({
                   setActiveFloorIndex(idx);
                   if (row.id) onActiveRowChange?.(row.id);
                 }}
-                className={`min-h-[48px] px-3.5 py-2 rounded-lg text-base font-bold border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                className={`min-h-[54px] px-3.5 py-2 rounded-lg text-base font-bold border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   isActive
                     ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
                     : isVacant
@@ -658,8 +703,9 @@ export function MobileRentRollCards({
           {onAddFloor && (
             <button
               type="button"
+              data-testid="mobile-rr-add-unit-btn"
               onClick={onAddFloor}
-              className="min-h-[48px] px-3 py-2 rounded-lg text-base font-semibold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] cursor-pointer whitespace-nowrap"
+              className="min-h-[54px] px-3.5 py-2 rounded-lg text-base font-semibold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] hover:bg-[#DBEAFE] cursor-pointer whitespace-nowrap"
             >
               + 호실 추가
             </button>
@@ -672,17 +718,17 @@ export function MobileRentRollCards({
           data-testid="mobile-rr-empty-state"
           className="rounded-xl border border-[#CBD5E1] bg-white p-5 text-center space-y-3"
         >
-          <p className="text-base font-bold text-[#334155]">등록된 호실이 없습니다.</p>
           {onAddFloor && (
             <button
               type="button"
               data-testid="mobile-rr-empty-add-btn"
               onClick={onAddFloor}
-              className="min-h-[48px] px-4 py-2 rounded-lg text-base font-bold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="w-full min-h-[56px] px-4 py-2.5 rounded-[10px] text-base font-bold bg-[#1E40AF] text-white hover:bg-[#1E3A8A] cursor-pointer"
             >
-              + 호실 추가
+              + 첫 호실 추가
             </button>
           )}
+          <p className="text-base font-bold text-[#334155]">등록된 호실이 없습니다.</p>
         </div>
       )}
 
@@ -691,14 +737,19 @@ export function MobileRentRollCards({
         <div
           data-testid="mobile-rr-active-card"
           data-rr-row-id={currentFloor.id || undefined}
-          className="bg-white rounded-xl border-2 border-[#CBD5E1] p-4 shadow-sm space-y-4"
+          className="bg-white rounded-xl border border-[#CBD5E1] p-4 space-y-4"
         >
-          <div className="flex items-center justify-between pb-2.5 border-b border-[#E2E8F0]">
-            <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0]">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xl font-extrabold text-[#0F172A]">
-                {currentFloor.floor} {currentFloor.unit?.trim() || "호실"} 입력
+                {currentFloor.floor} {currentFloor.unit?.trim() || "호실"} · {getStatusHeaderLabel(currentStatus)}
               </span>
-              <span className="text-sm text-[#475569]">
+              {isExpectedMode && (
+                <span className="rounded-md border border-amber-400 bg-amber-50 px-2 py-0.5 text-sm font-extrabold text-amber-950">
+                  예상
+                </span>
+              )}
+              <span className="text-sm text-[#475569] tabular-nums">
                 ({safeFloorIndex + 1} / {rows.length})
               </span>
             </div>
@@ -708,7 +759,7 @@ export function MobileRentRollCards({
                 type="button"
                 data-testid="mobile-rr-delete-row-btn"
                 onClick={() => handleDeleteRow(safeFloorIndex)}
-                className="text-sm font-semibold text-[#991B1B] hover:underline cursor-pointer min-h-[44px] px-3 rounded-lg flex items-center"
+                className="text-sm font-semibold text-[#991B1B] hover:underline cursor-pointer min-h-[48px] px-3 rounded-lg flex items-center"
               >
                 삭제
               </button>
@@ -726,40 +777,14 @@ export function MobileRentRollCards({
                 onClick={() =>
                   handleUpdateRow(safeFloorIndex, { isProvisionalDuplicate: undefined })
                 }
-                className="min-h-[44px] px-3 py-1 rounded-lg bg-[#1D4ED8] text-white font-bold cursor-pointer"
+                className="min-h-[48px] px-3 py-1 rounded-lg bg-[#1D4ED8] text-white font-bold cursor-pointer"
               >
                 새 호실 번호 확인 후 합계에 반영
               </button>
             </div>
           )}
 
-          {/* Top Priority 1: Floor & Unit */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-semibold text-[#334155] mb-1">
-                층 표기
-              </label>
-              <input
-                type="text"
-                value={currentFloor.floor}
-                onChange={(e) => handleUpdateRow(safeFloorIndex, { floor: e.target.value })}
-                className="w-full min-h-[54px] px-3 text-[max(16px,1rem)] rounded-md border border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-[#334155] mb-1">
-                호수/위치
-              </label>
-              <input
-                type="text"
-                value={currentFloor.unit}
-                onChange={(e) => handleUpdateRow(safeFloorIndex, { unit: e.target.value })}
-                className="w-full min-h-[54px] px-3 text-[max(16px,1rem)] rounded-md border border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Top Priority 2: Deposit & Monthly Rent side-by-side within first mobile screen */}
+          {/* Top Priority 1: Deposit & Monthly Rent side-by-side within first mobile screen */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <div className="flex items-center justify-between mb-1">
@@ -771,61 +796,78 @@ export function MobileRentRollCards({
                 </label>
               </div>
               {(() => {
-                const depState = resolveRentRollRowAmountState(currentFloor, "deposit");
                 const depDisplay =
-                  depState === "entered"
+                  depCanonState === "value" || depCanonState === "explicitZero"
                     ? String(currentFloor.depositManwon ?? 0)
-                    : depState === "invalid"
+                    : depCanonState === "invalid"
                     ? currentFloor.depositRawInput ?? ""
                     : "";
+                const depReadout = formatCanonicalRentRollAmountReadout(currentFloor, "deposit");
                 return (
                   <>
-                    <input
-                      id={`mobile-rr-deposit-${currentRowKey}`}
-                      type="text"
-                      inputMode="decimal"
-                      data-testid="mobile-rr-deposit-input"
-                      data-rr-input-state={depState}
-                      aria-invalid={depState === "invalid" ? "true" : undefined}
-                      disabled={isDepositDisabled}
-                      value={
-                        isDepositDisabled
-                          ? ""
-                          : cellDraft?.key === `${currentRowKey}:deposit`
-                          ? cellDraft.value
-                          : depDisplay
-                      }
-                      placeholder={isDepositDisabled ? "-" : "미입력 (0 포함)"}
-                      onFocus={() =>
-                        setCellDraft({
-                          key: `${currentRowKey}:deposit`,
-                          value: depDisplay,
-                        })
-                      }
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setCellDraft({ key: `${currentRowKey}:deposit`, value: raw });
-                        applyAmountCellInput(safeFloorIndex, "deposit", raw);
-                      }}
-                      onBlur={(e) => {
-                        setCellDraft(null);
-                        applyAmountCellInput(safeFloorIndex, "deposit", e.target.value);
-                      }}
-                      className={`w-full min-h-[54px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-md border outline-none ${
-                        isDepositDisabled
-                          ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed"
-                          : depState === "invalid"
-                          ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600 focus:ring-2 focus:ring-red-200"
-                          : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id={`mobile-rr-deposit-${currentRowKey}`}
+                        type="text"
+                        inputMode="decimal"
+                        data-testid="mobile-rr-deposit-input"
+                        data-rr-input-state={
+                          depCanonState === "value" || depCanonState === "explicitZero"
+                            ? "entered"
+                            : depCanonState === "inactive"
+                            ? "missing"
+                            : depCanonState
+                        }
+                        data-rr-canonical-state={depCanonState}
+                        aria-invalid={depCanonState === "invalid" ? "true" : undefined}
+                        disabled={isDepositDisabled}
+                        value={
+                          isDepositDisabled
+                            ? ""
+                            : cellDraft?.key === `${currentRowKey}:deposit`
+                            ? cellDraft.value
+                            : depDisplay
+                        }
+                        placeholder={isDepositDisabled ? "-" : "미입력 (0 포함)"}
+                        onFocus={() =>
+                          setCellDraft({
+                            key: `${currentRowKey}:deposit`,
+                            value: depDisplay,
+                          })
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setCellDraft({ key: `${currentRowKey}:deposit`, value: raw });
+                          applyAmountCellInput(safeFloorIndex, "deposit", raw);
+                        }}
+                        onBlur={(e) => {
+                          setCellDraft(null);
+                          applyAmountCellInput(safeFloorIndex, "deposit", e.target.value);
+                        }}
+                        className={`w-full min-w-0 min-h-[54px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-md border outline-none ${
+                          isDepositDisabled
+                            ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed"
+                            : depCanonState === "invalid"
+                            ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600 focus:ring-2 focus:ring-red-200"
+                            : "border-[#64748B] text-[#0F172A] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
+                        }`}
+                      />
+                      <span className="text-sm font-bold text-[#334155] shrink-0">만 원</span>
+                    </div>
+                    <div
+                      data-testid="mobile-rr-deposit-readout"
+                      className={`mt-1 text-sm font-bold text-right tabular-nums ${
+                        depReadout.state === "invalid"
+                          ? "text-red-800"
+                          : depReadout.state === "missing" || depReadout.state === "inactive"
+                          ? "text-[#475569]"
+                          : "text-[#0F172A]"
                       }`}
-                    />
-                    <div className="mt-1 text-sm font-bold text-[#1D4ED8] text-right">
-                      {formatKoreanCurrencyReadout(
-                        isDepositDisabled || depState === "invalid" ? 0 : currentFloor.depositManwon,
-                      )}
+                    >
+                      {depReadout.text}
                     </div>
                     {!isDepositDisabled &&
-                      depState === "invalid" &&
+                      depCanonState === "invalid" &&
                       renderInvalidAmountResolution(
                         safeFloorIndex,
                         "deposit",
@@ -847,69 +889,82 @@ export function MobileRentRollCards({
                 </label>
               </div>
               {(() => {
-                const rentState = resolveRentRollRowAmountState(currentFloor, "monthlyRent");
                 const rentDisplay =
-                  rentState === "entered"
+                  rentCanonState === "value" || rentCanonState === "explicitZero"
                     ? String(currentFloor.monthlyRentManwon ?? 0)
-                    : rentState === "invalid"
+                    : rentCanonState === "invalid"
                     ? currentFloor.monthlyRentRawInput ?? ""
                     : "";
+                const rentReadout = formatCanonicalRentRollAmountReadout(currentFloor, "monthlyRent");
                 return (
                   <>
-                    <input
-                      id={`mobile-rr-rent-${currentRowKey}`}
-                      type="text"
-                      inputMode="decimal"
-                      data-testid="mobile-rr-rent-input"
-                      data-rr-input-state={rentState}
-                      aria-invalid={rentState === "invalid" ? "true" : undefined}
-                      disabled={isRentDisabled}
-                      value={
-                        isRentDisabled
-                          ? ""
-                          : cellDraft?.key === `${currentRowKey}:rent`
-                          ? cellDraft.value
-                          : rentDisplay
-                      }
-                      placeholder={
-                        isCurrentUnconfirmed
-                          ? "미확인"
-                          : isCurrentMerged
-                          ? "통합"
-                          : "미입력 (0 포함)"
-                      }
-                      onFocus={() =>
-                        setCellDraft({
-                          key: `${currentRowKey}:rent`,
-                          value: rentDisplay,
-                        })
-                      }
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setCellDraft({ key: `${currentRowKey}:rent`, value: raw });
-                        applyAmountCellInput(safeFloorIndex, "monthlyRent", raw);
-                      }}
-                      onBlur={(e) => {
-                        setCellDraft(null);
-                        applyAmountCellInput(safeFloorIndex, "monthlyRent", e.target.value);
-                      }}
-                      className={`w-full min-h-[54px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-md border outline-none ${
-                        isRentDisabled
-                          ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
-                          : rentState === "invalid"
-                          ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600 focus:ring-2 focus:ring-red-200"
-                          : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        id={`mobile-rr-rent-${currentRowKey}`}
+                        type="text"
+                        inputMode="decimal"
+                        data-testid="mobile-rr-rent-input"
+                        data-rr-input-state={
+                          rentCanonState === "value" || rentCanonState === "explicitZero"
+                            ? "entered"
+                            : rentCanonState === "inactive"
+                            ? "missing"
+                            : rentCanonState
+                        }
+                        data-rr-canonical-state={rentCanonState}
+                        aria-invalid={rentCanonState === "invalid" ? "true" : undefined}
+                        disabled={isRentDisabled}
+                        value={
+                          isRentDisabled
+                            ? ""
+                            : cellDraft?.key === `${currentRowKey}:rent`
+                            ? cellDraft.value
+                            : rentDisplay
+                        }
+                        placeholder={
+                          rentCanonState === "inactive"
+                            ? getStatusShortLabel(currentStatus)
+                            : "미입력 (0 포함)"
+                        }
+                        onFocus={() =>
+                          setCellDraft({
+                            key: `${currentRowKey}:rent`,
+                            value: rentDisplay,
+                          })
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setCellDraft({ key: `${currentRowKey}:rent`, value: raw });
+                          applyAmountCellInput(safeFloorIndex, "monthlyRent", raw);
+                        }}
+                        onBlur={(e) => {
+                          setCellDraft(null);
+                          applyAmountCellInput(safeFloorIndex, "monthlyRent", e.target.value);
+                        }}
+                        className={`w-full min-w-0 min-h-[54px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-md border outline-none ${
+                          isRentDisabled
+                            ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1] cursor-not-allowed"
+                            : rentCanonState === "invalid"
+                            ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600 focus:ring-2 focus:ring-red-200"
+                            : "border-[#64748B] text-[#0F172A] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
+                        }`}
+                      />
+                      <span className="text-sm font-bold text-[#334155] shrink-0">만 원</span>
+                    </div>
+                    <div
+                      data-testid="mobile-rr-rent-readout"
+                      className={`mt-1 text-sm font-bold text-right tabular-nums ${
+                        rentReadout.state === "invalid"
+                          ? "text-red-800"
+                          : rentReadout.state === "missing" || rentReadout.state === "inactive"
+                          ? "text-[#475569]"
+                          : "text-[#0F172A]"
                       }`}
-                    />
-                    <div className="mt-1 text-sm font-bold text-[#1D4ED8] text-right">
-                      {formatKoreanCurrencyReadout(
-                        isRentDisabled || rentState === "invalid"
-                          ? 0
-                          : currentFloor.monthlyRentManwon,
-                      )}
+                    >
+                      {rentReadout.text}
                     </div>
                     {!isRentDisabled &&
-                      rentState === "invalid" &&
+                      rentCanonState === "invalid" &&
                       renderInvalidAmountResolution(
                         safeFloorIndex,
                         "monthlyRent",
@@ -926,20 +981,27 @@ export function MobileRentRollCards({
             {/* Status selector: 3 primary chips + collapsible secondary statuses */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <label className="text-sm font-bold text-[#0F172A]">
+                <span
+                  id={`mobile-rr-status-label-${currentRowKey}`}
+                  className="text-sm font-bold text-[#0F172A]"
+                >
                   임대 현황 (상태)
-                </label>
+                </span>
                 <button
                   type="button"
                   data-testid="mobile-rr-extra-status-toggle"
                   aria-expanded={showExtraStatuses}
                   onClick={() => setShowExtraStatuses((prev) => !prev)}
-                  className="min-h-[44px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                  className="min-h-[48px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
                 >
                   {showExtraStatuses ? "기타 상태 접기 ▴" : "기타 상태 펼치기 ▾"}
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div
+                role="group"
+                aria-labelledby={`mobile-rr-status-label-${currentRowKey}`}
+                className="grid grid-cols-3 gap-2"
+              >
                 {(["occupied", "unconfirmed", "vacant"] as const).map((st) => {
                   const label = getStatusShortLabel(st);
                   const isSelected = currentStatus === st;
@@ -948,7 +1010,7 @@ export function MobileRentRollCards({
                       key={st}
                       type="button"
                       onClick={() => handleStatusChange(safeFloorIndex, st)}
-                      className={`min-h-[48px] py-2 px-2 rounded-lg text-base font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                      className={`min-h-[54px] py-2 px-2 rounded-lg text-base font-bold border transition-all cursor-pointer whitespace-nowrap ${
                         isSelected
                           ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
                           : "bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:bg-white"
@@ -1100,152 +1162,239 @@ export function MobileRentRollCards({
               />
             </div>
 
-            {/* Maintenance Fee */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-sm font-semibold text-[#334155]">
-                  월 관리비 (만 원)
-                </label>
-                <span className="text-sm font-bold text-[#1D4ED8]">
-                  {formatKoreanCurrencyReadout(
-                    currentFloor.status === "vacant" || currentFloor.maintenanceInputState === "invalid"
-                      ? 0
-                      : currentFloor.maintenanceManwon,
-                  )}
+            {/* Secondary optional fields (Maintenance Fee & Lease Expiry) collapsed for clean 390px card density */}
+            <div className="pt-1">
+              <button
+                type="button"
+                data-testid="mobile-rr-secondary-fields-toggle"
+                aria-expanded={showSecondaryFields}
+                onClick={() => setShowSecondaryFields((prev) => !prev)}
+                className="w-full min-h-[48px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-[#F8FAFC] hover:bg-slate-100 text-sm font-bold text-[#334155] flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span>
+                  층·호실 · 관리비 · 만기일 입력
+                  {(currentFloor.maintenanceManwon > 0 || currentFloor.leaseExpiry?.trim() || currentFloor.isExpired || currentFloor.maintenanceInputState === "invalid")
+                    ? " (입력됨)"
+                    : " (선택)"}
                 </span>
-              </div>
-              {(() => {
-                const maintState = resolveRentRollRowAmountState(currentFloor, "maintenance");
-                const maintDisplay =
-                  maintState === "invalid"
-                    ? currentFloor.maintenanceRawInput ?? ""
-                    : currentFloor.maintenanceManwon
-                    ? String(currentFloor.maintenanceManwon)
-                    : "";
-                const isMaintDisabled = currentFloor.status === "vacant";
-                return (
-                  <>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      aria-invalid={maintState === "invalid" ? "true" : undefined}
-                      disabled={isMaintDisabled}
-                      value={
-                        isMaintDisabled
-                          ? ""
-                          : cellDraft?.key === `${currentRowKey}:maint`
-                          ? cellDraft.value
-                          : maintDisplay
-                      }
-                      placeholder="0"
-                      onFocus={() =>
-                        setCellDraft({
-                          key: `${currentRowKey}:maint`,
-                          value: maintDisplay,
-                        })
-                      }
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setCellDraft({ key: `${currentRowKey}:maint`, value: raw });
-                        applyAmountCellInput(safeFloorIndex, "maintenance", raw);
-                      }}
-                      onBlur={(e) => {
-                        setCellDraft(null);
-                        applyAmountCellInput(safeFloorIndex, "maintenance", e.target.value);
-                      }}
-                      className={`w-full min-h-[54px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-md border outline-none ${
-                        isMaintDisabled
-                          ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
-                          : maintState === "invalid"
-                          ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600 focus:ring-2 focus:ring-red-200"
-                          : "border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
-                      }`}
-                    />
-                    {!isMaintDisabled &&
-                      maintState === "invalid" &&
-                      renderInvalidAmountResolution(
-                        safeFloorIndex,
-                        "maintenance",
-                        currentFloor.maintenanceRawInput,
-                        currentFloor.maintenanceParseError,
-                      )}
-                  </>
-                );
-              })()}
+                <span aria-hidden="true">{showSecondaryFields ? "▴" : "▾"}</span>
+              </button>
             </div>
 
-            {/* Lease Expiry */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-sm font-semibold text-[#334155]">
-                  계약 만기일
-                </label>
-                {currentFloor.isExpired && (
-                  <span className="text-sm font-bold text-[#991B1B]">
-                    ⚠️ 만기 지남, 연장 확인
-                  </span>
+            <div
+              data-testid="mobile-rr-secondary-fields-panel"
+              className={
+                showSecondaryFields ||
+                currentFloor.isProvisionalDuplicate ||
+                currentFloor.maintenanceInputState === "invalid" ||
+                currentFloor.isExpired
+                  ? "space-y-3 pt-1"
+                  : "hidden"
+              }
+            >
+              {/* Floor & Unit (editable inside collapsed details to keep Deposit & Rent leading above the fold) */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor={`mobile-rr-floor-${currentRowKey}`}
+                    className="block text-sm font-semibold text-[#334155] mb-1"
+                  >
+                    층 표기
+                  </label>
+                  <input
+                    id={`mobile-rr-floor-${currentRowKey}`}
+                    type="text"
+                    value={currentFloor.floor}
+                    onChange={(e) => handleUpdateRow(safeFloorIndex, { floor: e.target.value })}
+                    className="w-full min-h-[54px] px-3 text-[max(16px,1rem)] rounded-md border border-[#64748B] text-[#0F172A] focus:border-[#1E40AF] focus:ring-2 focus:ring-[#1E40AF]/20 outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor={`mobile-rr-unit-${currentRowKey}`}
+                    className="block text-sm font-semibold text-[#334155] mb-1"
+                  >
+                    호수/위치
+                  </label>
+                  <input
+                    id={`mobile-rr-unit-${currentRowKey}`}
+                    type="text"
+                    value={currentFloor.unit}
+                    onChange={(e) => handleUpdateRow(safeFloorIndex, { unit: e.target.value })}
+                    className="w-full min-h-[54px] px-3 text-[max(16px,1rem)] rounded-md border border-[#64748B] text-[#0F172A] focus:border-[#1E40AF] focus:ring-2 focus:ring-[#1E40AF]/20 outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Maintenance Fee */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor={`mobile-rr-maint-${currentRowKey}`}
+                    className="text-sm font-semibold text-[#334155]"
+                  >
+                    월 관리비 (만 원)
+                  </label>
+                  {(() => {
+                    const maintReadout = formatCanonicalRentRollAmountReadout(
+                      currentFloor,
+                      "maintenance",
+                    );
+                    return (
+                      <span
+                        className={`text-sm font-bold tabular-nums ${
+                          maintReadout.state === "invalid"
+                            ? "text-red-800"
+                            : maintReadout.state === "missing" || maintReadout.state === "inactive"
+                            ? "text-[#475569]"
+                            : "text-[#0F172A]"
+                        }`}
+                      >
+                        {maintReadout.text}
+                      </span>
+                    );
+                  })()}
+                </div>
+                {(() => {
+                  const maintDisplay =
+                    maintCanonState === "invalid"
+                      ? currentFloor.maintenanceRawInput ?? ""
+                      : maintCanonState === "value" || maintCanonState === "explicitZero"
+                      ? String(currentFloor.maintenanceManwon ?? 0)
+                      : "";
+                  const isMaintDisabled = maintCanonState === "inactive";
+                  return (
+                    <>
+                      <input
+                        id={`mobile-rr-maint-${currentRowKey}`}
+                        type="text"
+                        inputMode="decimal"
+                        aria-invalid={maintCanonState === "invalid" ? "true" : undefined}
+                        disabled={isMaintDisabled}
+                        value={
+                          isMaintDisabled
+                            ? ""
+                            : cellDraft?.key === `${currentRowKey}:maint`
+                            ? cellDraft.value
+                            : maintDisplay
+                        }
+                        placeholder="미입력"
+                        onFocus={() =>
+                          setCellDraft({
+                            key: `${currentRowKey}:maint`,
+                            value: maintDisplay,
+                          })
+                        }
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          setCellDraft({ key: `${currentRowKey}:maint`, value: raw });
+                          applyAmountCellInput(safeFloorIndex, "maintenance", raw);
+                        }}
+                        onBlur={(e) => {
+                          setCellDraft(null);
+                          applyAmountCellInput(safeFloorIndex, "maintenance", e.target.value);
+                        }}
+                        className={`w-full min-h-[54px] px-3 text-[max(16px,1.125rem)] font-semibold text-right tabular-nums rounded-md border outline-none ${
+                          isMaintDisabled
+                            ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
+                            : maintCanonState === "invalid"
+                            ? "border-red-500 bg-red-50/40 text-red-900 focus:border-red-600 focus:ring-2 focus:ring-red-200"
+                            : "border-[#64748B] text-[#0F172A] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20"
+                        }`}
+                      />
+                      {!isMaintDisabled &&
+                        maintCanonState === "invalid" &&
+                        renderInvalidAmountResolution(
+                          safeFloorIndex,
+                          "maintenance",
+                          currentFloor.maintenanceRawInput,
+                          currentFloor.maintenanceParseError,
+                        )}
+                    </>
+                  );
+                })()}
+              </div>
+
+              {/* Lease Expiry */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor={`mobile-rr-expiry-${currentRowKey}`}
+                    className="text-sm font-semibold text-[#334155]"
+                  >
+                    계약 만기일
+                  </label>
+                  {currentFloor.isExpired && (
+                    <span className="text-sm font-bold text-[#991B1B]">
+                      ⚠️ 만기 지남, 연장 확인
+                    </span>
+                  )}
+                </div>
+                <input
+                  id={`mobile-rr-expiry-${currentRowKey}`}
+                  type="text"
+                  disabled={currentFloor.status === "vacant"}
+                  value={currentFloor.leaseExpiry}
+                  placeholder="예: 2027.05, 27년 5월, 만기 2년"
+                  onChange={(e) => handleExpiryChange(safeFloorIndex, e.target.value)}
+                  className={`w-full min-h-[54px] px-3 text-[max(16px,1rem)] rounded-md border outline-none ${
+                    currentFloor.status === "vacant"
+                      ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
+                      : currentFloor.isExpired
+                      ? "bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]"
+                      : "border-[#64748B] focus:border-[#1D4ED8]"
+                  }`}
+                />
+                {currentFloor.normalizedExpiry && !currentFloor.isExpired && (
+                  <p className="text-sm text-[#475569] mt-1">
+                    정규화: {currentFloor.normalizedExpiry}
+                  </p>
                 )}
               </div>
-              <input
-                type="text"
-                disabled={currentFloor.status === "vacant"}
-                value={currentFloor.leaseExpiry}
-                placeholder="예: 2027.05, 27년 5월, 만기 2년"
-                onChange={(e) => handleExpiryChange(safeFloorIndex, e.target.value)}
-                className={`w-full min-h-[54px] px-3 text-[max(16px,1rem)] rounded-md border outline-none ${
-                  currentFloor.status === "vacant"
-                    ? "bg-[#F1F5F9] text-[#94A3B8] border-[#CBD5E1]"
-                    : currentFloor.isExpired
-                    ? "bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]"
-                    : "border-[#64748B] focus:border-[#1D4ED8]"
-                }`}
-              />
-              {currentFloor.normalizedExpiry && !currentFloor.isExpired && (
-                <p className="text-sm text-[#475569] mt-1">
-                  정규화: {currentFloor.normalizedExpiry}
-                </p>
-              )}
             </div>
           </div>
 
-          {/* Next / Prev Buttons */}
-          <div className="flex items-center justify-between pt-2">
+          {/* Next / Prev Unit Navigation (always separated from + 호실 추가) */}
+          <div className="flex items-center justify-between gap-2 pt-2">
             <button
               type="button"
+              data-testid="mobile-rr-prev-unit-btn"
               disabled={safeFloorIndex === 0}
               onClick={() => {
                 setCellDraft(null);
-                setActiveFloorIndex(Math.max(0, safeFloorIndex - 1));
+                const nextIdx = Math.max(0, safeFloorIndex - 1);
+                setActiveFloorIndex(nextIdx);
+                const nextId = rows[nextIdx]?.id;
+                if (nextId) onActiveRowChange?.(nextId);
               }}
-              className={`min-h-[48px] px-4 py-2 rounded-lg text-base font-semibold cursor-pointer ${
+              className={`min-h-[54px] px-3 py-2 rounded-lg text-[15px] font-semibold border whitespace-nowrap shrink-0 ${
                 safeFloorIndex === 0
-                  ? "text-[#94A3B8] cursor-not-allowed"
-                  : "text-[#334155] hover:bg-[#F3F2EE]"
+                  ? "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1] cursor-not-allowed"
+                  : "text-[#0F172A] bg-white border-[#CBD5E1] hover:bg-[#F3F2EE] cursor-pointer"
               }`}
             >
-              ‹ 이전 층
+              ‹ 이전 호실
             </button>
 
-            {safeFloorIndex < rows.length - 1 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setCellDraft(null);
-                  setActiveFloorIndex(Math.min(rows.length - 1, safeFloorIndex + 1));
-                }}
-                className="min-h-[48px] px-5 py-2.5 rounded-lg text-base font-bold bg-[#1D4ED8] text-white hover:bg-[#1E40AF] cursor-pointer shadow-sm"
-              >
-                다음 층 ›
-              </button>
-            ) : onAddFloor ? (
-              <button
-                type="button"
-                onClick={onAddFloor}
-                className="min-h-[48px] px-5 py-2.5 rounded-lg text-base font-bold bg-[#065F46] text-white hover:bg-[#047857] cursor-pointer shadow-sm"
-              >
-                + 호실 추가
-              </button>
-            ) : null}
+            <button
+              type="button"
+              data-testid="mobile-rr-next-unit-btn"
+              disabled={safeFloorIndex >= rows.length - 1}
+              onClick={() => {
+                setCellDraft(null);
+                const nextIdx = Math.min(rows.length - 1, safeFloorIndex + 1);
+                setActiveFloorIndex(nextIdx);
+                const nextId = rows[nextIdx]?.id;
+                if (nextId) onActiveRowChange?.(nextId);
+              }}
+              className={`min-h-[54px] px-3 py-2 rounded-[10px] text-[15px] font-bold border whitespace-nowrap shrink-0 ${
+                safeFloorIndex >= rows.length - 1
+                  ? "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1] cursor-not-allowed"
+                  : "border-[#1E40AF] bg-white text-[#1E40AF] hover:bg-blue-50 cursor-pointer"
+              }`}
+            >
+              다음 호실 ›
+            </button>
           </div>
         </div>
       )}

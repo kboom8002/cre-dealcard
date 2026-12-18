@@ -1,0 +1,2644 @@
+﻿diff --git a/src/app/(broker)/broker/w/im/_components/ImBottomActionBar.tsx b/src/app/(broker)/broker/w/im/_components/ImBottomActionBar.tsx
+index 9eb09794..42df420c 100644
+--- a/src/app/(broker)/broker/w/im/_components/ImBottomActionBar.tsx
++++ b/src/app/(broker)/broker/w/im/_components/ImBottomActionBar.tsx
+@@ -98,7 +98,7 @@ export function ImBottomActionBar({
+           onClick={onQuickGenerate}
+           className={`w-full min-h-[56px] px-3 md:px-4 py-2 rounded-lg font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+             previewLifecycle === "published_clean" && !isGenerating && showPostGenerateCopyBtn
+-              ? "bg-white text-[#0F172A] border border-[#CBD5E1] hover:bg-[#F8FAFC]"
++              ? "bg-white text-[#0F172A] border border-[#64748B] hover:bg-[#F8FAFC]"
+               : "text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
+           }`}
+         >
+@@ -121,7 +121,7 @@ export function ImBottomActionBar({
+                 ? "bg-[#047857] text-white border-[#047857]"
+                 : previewLifecycle === "published_clean" && !isGenerating
+                   ? "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]"
+-                  : "bg-white text-[#1D1D1F] border-[#CBD5E1] hover:bg-[#F8FAFC]"
++                  : "bg-white text-[#1D1D1F] border-[#64748B] hover:bg-[#F8FAFC]"
+             }`}
+           >
+             <span>
+@@ -168,7 +168,7 @@ export function ImBottomActionBar({
+                 data-testid="im-pptx-edition-select"
+                 value={selectedEdition}
+                 onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
+-                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded-md border border-[#CBD5E1] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
++                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded-md border border-[#64748B] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
+               >
+                 {EDITORIAL_EDITION_IDS.map((edId) => (
+                   <option key={edId} value={edId}>
+@@ -183,7 +183,7 @@ export function ImBottomActionBar({
+             data-testid="im-secondary-actions-row"
+             className={`${
+               showMobileExportDisclosure || exportOpen ? "grid" : "hidden xl:grid"
+-            } grid-cols-3 gap-1.5`}
++            } grid-cols-2 gap-1.5`}
+           >
+             <button
+               type="button"
+@@ -197,7 +197,7 @@ export function ImBottomActionBar({
+                 previewLifecycle === "pre_generation"
+               }
+               onClick={onDownloadPptx}
+-              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
++              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#64748B] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                 previewLifecycle === "pre_generation" ? "opacity-50" : ""
+               }`}
+             >
+@@ -218,7 +218,7 @@ export function ImBottomActionBar({
+                 !onDownloadPdf
+               }
+               onClick={onDownloadPdf}
+-              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
++              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#64748B] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                 previewLifecycle === "pre_generation" ? "opacity-50" : ""
+               }`}
+             >
+@@ -226,20 +226,20 @@ export function ImBottomActionBar({
+                 {isDownloadingPdf ? "PDF 중…" : "PDF 저장"}
+               </span>
+             </button>
+-
+-            <button
+-              type="button"
+-              data-testid="im-open-studio-btn"
+-              disabled={isProvisioningSheet}
+-              aria-busy={isProvisioningSheet}
+-              onClick={onOpenStudio}
+-              className="min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
+-            >
+-              <span>
+-                {isProvisioningSheet ? "준비 중…" : "발표자료 꾸미기"}
+-              </span>
+-            </button>
+           </div>
++
++          <button
++            type="button"
++            data-testid="im-open-studio-btn"
++            disabled={isProvisioningSheet}
++            aria-busy={isProvisioningSheet}
++            onClick={onOpenStudio}
++            className="w-full min-h-[44px] px-3 py-1.5 bg-white text-[#475569] hover:text-[#1D1D1F] border border-[#64748B] rounded-[8px] font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F1F5F9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
++          >
++            <span>
++              {isProvisioningSheet ? "준비 중…" : "발표자료 디자인 세부 편집"}
++            </span>
++          </button>
+         </div>
+       </details>
+     </div>
+diff --git a/src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx b/src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx
+index fbb6ae70..5950073f 100644
+--- a/src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx
++++ b/src/app/(broker)/broker/w/im/_components/ImEditorPanels.tsx
+@@ -81,11 +81,19 @@ export interface ImEditorPanelsProps {
+   currentItem: ImListItem | undefined;
+   selectedId: string;
+   activeEditorTab: ImEditorTabKey;
+-  onChangeEditorTab: (tab: ImEditorTabKey) => void;
++  onChangeEditorTab: (
++    tab: ImEditorTabKey,
++    reason?: "direct" | "next" | "error-jump"
++  ) => void;
++  useStreamlinedMobileChrome?: boolean;
+   selectedItemActionsNode?: React.ReactNode;
+   isProvisioningSheet: boolean;
+   onOpenBottomSheet: () => void;
+   isDownloadingPptx: boolean;
++  isDownloadingPdf?: boolean;
++  onDownloadPptx?: (e: React.MouseEvent<HTMLElement>) => void;
++  onDownloadPdf?: (e: React.MouseEvent<HTMLElement>) => void;
++  onOpenStudio?: (e: React.MouseEvent<HTMLElement>) => void;
+   actionAlert: string | null;
+   actionAlertCode?: string | null;
+   onClearActionAlert: () => void;
+@@ -183,6 +191,7 @@ export interface ImEditorPanelsProps {
+     patch: { caption?: string; category?: "exterior" | "interior" | "general" }
+   ) => void;
+   onReorderPhoto?: (fromIdx: number, toIdx: number) => void;
++  onSelectCoverPhoto?: (idx: number) => void;
+   onRemovePhotoAtIndex: (entry: ImPhotoEntry, idx: number) => void;
+   onRetryPhotoAtIndex?: (entry: ImPhotoEntry, idx: number) => void;
+   onExcludePhotoAtIndex?: (entry: ImPhotoEntry, idx: number) => void;
+@@ -247,10 +256,15 @@ export function ImEditorPanels({
+   selectedId,
+   activeEditorTab,
+   onChangeEditorTab,
++  useStreamlinedMobileChrome = false,
+   selectedItemActionsNode,
+   isProvisioningSheet,
+   onOpenBottomSheet,
+   isDownloadingPptx,
++  isDownloadingPdf = false,
++  onDownloadPptx,
++  onDownloadPdf,
++  onOpenStudio,
+   actionAlert,
+   actionAlertCode,
+   onClearActionAlert,
+@@ -334,6 +348,7 @@ export function ImEditorPanels({
+   onFilesSelected,
+   onUpdatePhotoMeta,
+   onReorderPhoto,
++  onSelectCoverPhoto,
+   onRemovePhotoAtIndex,
+   onRetryPhotoAtIndex,
+   onExcludePhotoAtIndex,
+@@ -385,8 +400,25 @@ export function ImEditorPanels({
+   onChangePrivateBrokerMemo,
+ }: ImEditorPanelsProps) {
+   const fileInputRef = useRef<HTMLInputElement>(null);
++  const cameraInputRef = useRef<HTMLInputElement>(null);
+   const exteriorFileInputRef = useRef<HTMLInputElement>(null);
+   const interiorFileInputRef = useRef<HTMLInputElement>(null);
++  const [showMobileCameraCapture, setShowMobileCameraCapture] = useState(false);
++  useEffect(() => {
++    if (typeof window === "undefined") return;
++    const syncCam = () => {
++      const isMobileView = window.innerWidth < 1024;
++      const hasTouch =
++        typeof navigator !== "undefined" && (navigator.maxTouchPoints ?? 0) > 0;
++      const supportsCapture =
++        typeof HTMLInputElement !== "undefined" &&
++        ("capture" in HTMLInputElement.prototype || isMobileView);
++      setShowMobileCameraCapture((isMobileView || hasTouch) && supportsCapture);
++    };
++    syncCam();
++    window.addEventListener("resize", syncCam);
++    return () => window.removeEventListener("resize", syncCam);
++  }, []);
+   const [internalRentRollSubTab, setInternalRentRollSubTab] = useState<"actual" | "expected">("actual");
+   const rentRollSubTab = controlledRentRollSubTab ?? internalRentRollSubTab;
+   const setRentRollSubTab = (next: "actual" | "expected") => {
+@@ -400,6 +432,7 @@ export function ImEditorPanels({
+     Record<string, ImAxiosHighlight[]>
+   >({});
+   const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
++  const [isDisclosureOpen, setIsDisclosureOpen] = useState<boolean>(false);
+   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
+   const [isAddSubLotOpen, setIsAddSubLotOpen] = useState<boolean>(false);
+   const [subLotDraft, setSubLotDraft] = useState<string>("");
+@@ -692,7 +725,12 @@ export function ImEditorPanels({
+   };
+ 
+   return (
+-    <div className="space-y-4 w-full pb-28 xl:pb-6" data-testid="im-editor-slot">
++    <div
++      className={`space-y-4 w-full ${
++        useStreamlinedMobileChrome ? "pb-6" : "pb-28 xl:pb-6"
++      } [&_input]:scroll-mb-28 [&_textarea]:scroll-mb-28 [&_select]:scroll-mb-28 [&_input]:scroll-mt-16 [&_textarea]:scroll-mt-16 [&_select]:scroll-mt-16`}
++      data-testid="im-editor-slot"
++    >
+       <button
+         type="button"
+         data-testid="im-open-bottom-sheet-btn"
+@@ -788,7 +826,7 @@ export function ImEditorPanels({
+           className="rounded-xl border border-[#CFBEF6] bg-[#F1EEFF]/60 p-3 space-y-1.5"
+         >
+           <div className="flex items-center justify-between gap-2">
+-            <span className="text-xs font-extrabold text-[#5032A9]">
++            <span className="text-sm font-extrabold text-[#5032A9]">
+               시장동향 근거 메모 (매매가·임대료·수익률과 분리)
+             </span>
+             <button
+@@ -797,7 +835,7 @@ export function ImEditorPanels({
+                 setPrevImMarketNote(imMarketNote);
+                 setImMarketNote("");
+               }}
+-              className="text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
++              className="min-h-[44px] inline-flex items-center px-2 text-sm font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+             >
+               비우기
+             </button>
+@@ -819,9 +857,11 @@ export function ImEditorPanels({
+         activeKey={activeEditorTab}
+         onSelect={(key) => {
+           onClearActionAlert();
+-          onChangeEditorTab(key as ImEditorTabKey);
++          onChangeEditorTab(key as ImEditorTabKey, "direct");
+         }}
+-        className="sticky top-0 z-20 bg-[#F1F5F9]/95 backdrop-blur-sm py-1.5 -mx-1 px-1"
++        className={`${
++          useStreamlinedMobileChrome ? "hidden lg:flex" : ""
++        } sticky top-0 z-20 bg-[#F1F5F9]/95 backdrop-blur-sm py-1.5 -mx-1 px-1`}
+         tabs={[
+           {
+             key: "specs",
+@@ -893,7 +933,16 @@ export function ImEditorPanels({
+ 
+         {/* 카드 1: 건물 주소 적기 */}
+         <EditorSectionCard
+-          title="건물 주소 적기"
++          title={
++            <span
++              tabIndex={-1}
++              data-editor-step-heading="true"
++              data-testid="im-step-heading-specs"
++              className="focus:outline-none"
++            >
++              건물 주소 적기
++            </span>
++          }
+           meta={
+             <span className="text-sm font-medium text-[#64748B]">
+               {resolvedDisclosure.hideAddressDetail
+@@ -1104,12 +1153,23 @@ export function ImEditorPanels({
+           {onChangeDisclosurePolicy && (
+             <div
+               data-testid="im-disclosure-policy-controls"
+-              className="pt-2 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm"
++              className="pt-2 border-t border-[#E2E8F0] space-y-2 text-sm"
+             >
+-              <span className="font-bold text-[#334155]">
+-                고객 공개 범위 ({formatImDisclosureScopeLabel(resolvedDisclosure)})
+-              </span>
+-              <div className="flex flex-wrap items-center gap-1.5">
++              <button
++                type="button"
++                data-testid="im-disclosure-policy-toggle"
++                aria-expanded={isDisclosureOpen}
++                onClick={() => setIsDisclosureOpen((prev) => !prev)}
++                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1.5 text-left cursor-pointer"
++              >
++                <span className="font-bold text-[#334155]">
++                  고객 공개 범위 ({formatImDisclosureScopeLabel(resolvedDisclosure)})
++                </span>
++                <span className="text-sm font-semibold text-[#475569] shrink-0">
++                  {isDisclosureOpen ? "접기 ▴" : "설정 ▾"}
++                </span>
++              </button>
++              <div className={isDisclosureOpen ? "flex flex-wrap items-center gap-1.5" : "hidden"}>
+                 <button
+                   type="button"
+                   data-testid="im-disclosure-addr-toggle"
+@@ -1120,9 +1180,9 @@ export function ImEditorPanels({
+                       hideAddressDetail: !resolvedDisclosure.hideAddressDetail,
+                     })
+                   }
+-                  className={`min-h-[44px] px-2.5 py-1 rounded-md border text-sm font-bold cursor-pointer transition ${
++                  className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
+                     resolvedDisclosure.hideAddressDetail
+-                      ? "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
++                      ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
+                       : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
+                   }`}
+                 >
+@@ -1138,9 +1198,9 @@ export function ImEditorPanels({
+                       hideTenantNames: !resolvedDisclosure.hideTenantNames,
+                     })
+                   }
+-                  className={`min-h-[44px] px-2.5 py-1 rounded-md border text-sm font-bold cursor-pointer transition ${
++                  className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
+                     resolvedDisclosure.hideTenantNames
+-                      ? "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
++                      ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
+                       : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
+                   }`}
+                 >
+@@ -1151,7 +1211,7 @@ export function ImEditorPanels({
+           )}
+         </EditorSectionCard>
+ 
+-        {/* 카드 2: 매물 유형 — 주소 조회 직후 세일즈 포스처 확정 */}
++        {/* 카드 2: 매물 유형 — 주소 조회 직후 제안서 초점 확정 */}
+         <EditorSectionCard
+           title={TERMS.postureSectionTitle}
+           meta={`· 제안서 초점 (건축물대장 용도: ${mainPurpose || zoning || "미조회"})`}
+@@ -1225,31 +1285,31 @@ export function ImEditorPanels({
+               <div className="flex flex-wrap items-center justify-between gap-2">
+                 <div>
+                   <div className="text-sm font-bold text-[#1E293B]">
+-                    PPTX · PDF 지면 구성 프로파일
++                    발표자료(PPTX · PDF) 지면 구성
+                   </div>
+                   <div className="text-sm text-[#475569] break-keep">
+                     {layoutProfile === "v2.5"
+                       ? normalizedPosture === "owner_occupied"
+-                        ? "v2.5 심화: 사옥 점유·인도 및 공간 활용(A28) + 헤리티지 에디션 기본 적용"
++                        ? "매물 유형 맞춤 구성: 사옥 점유·인도 및 공간 활용 + 헤리티지 스타일 기본 적용"
+                         : normalizedPosture === "development"
+-                          ? "v2.5 심화: 개발 규모·필지·명도(A29) + 스위스 모던 에디션 기본 적용"
++                          ? "매물 유형 맞춤 구성: 개발 규모·필지·명도 안내 + 스위스 모던 스타일 기본 적용"
+                           : normalizedPosture === "trading"
+-                            ? "v2.5 심화: 가격 근거·밸류업 실사(A26) 통합 + 딜시트 에디션 기본 적용"
++                            ? "매물 유형 맞춤 구성: 매각 가격 근거·가치 제고 검토 통합 + 딜시트 스타일 기본 적용"
+                             : normalizedPosture === "operating"
+-                              ? "v2.5 심화: 운영 실적·구조(A30) + 모노그래프 에디션 기본 적용"
+-                              : "v2.5 심화: 9면 구성 유지 · 하단 임대 안정성/전층 공실 좌우 비교 활성화"
+-                      : "v2.0 표준: 기존 합의된 Basic IM 표준 구성 그대로 생성"}
++                              ? "매물 유형 맞춤 구성: 운영 실적·구조 안내 + 모노그래프 스타일 기본 적용"
++                              : "매물 유형 맞춤 구성: 9면 구성 유지 · 임대 안정성 및 공실 비교 반영"
++                      : "표준 구성: 기본 제안서 표준 면 구성으로 생성"}
+                   </div>
+                 </div>
+                 <div
+-                  className="inline-flex rounded-md border border-[#CBD5E1] bg-white p-0.5 shrink-0"
++                  className="inline-flex rounded-[8px] border border-[#64748B] bg-white p-0.5 shrink-0"
+                   role="group"
+-                  aria-label="지면 구성 프로파일"
++                  aria-label="지면 구성 선택"
+                 >
+                   {(
+                     [
+-                      { id: "v2.0", label: "v2.0 표준 구성" },
+-                      { id: "v2.5", label: "v2.5 포스처 심화" },
++                      { id: "v2.0", label: "표준 구성" },
++                      { id: "v2.5", label: "매물 유형 맞춤 구성" },
+                     ] as const
+                   ).map((opt) => {
+                     const active = layoutProfile === opt.id;
+@@ -1291,7 +1351,7 @@ export function ImEditorPanels({
+                 className="text-base font-extrabold text-[#1D4ED8] tabular-nums"
+                 data-testid="im-price-readout"
+               >
+-                {formatKoreanCurrencyReadout(askingPriceManwon)}
++                {askingPriceManwon > 0 ? formatKoreanCurrencyReadout(askingPriceManwon) : "아직 입력하지 않음"}
+               </span>
+               {askingPriceManwon > 0 && Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
+                 <span className="rounded bg-[#E2E8F0] px-2 py-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">
+@@ -1328,7 +1388,7 @@ export function ImEditorPanels({
+                       onSplitPriceChange(Number(e.target.value), priceManwonRemainder)
+                     }
+                     placeholder="예: 77"
+-                    className="w-full min-h-[48px] px-3.5 text-lg font-bold tabular-nums rounded-md bg-white border border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
++                    className="w-full min-h-[48px] px-3.5 text-lg font-bold tabular-nums rounded-md bg-white border border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
+                   />
+                   <span className="text-sm font-bold text-[#1D1D1F] shrink-0">억 원</span>
+                 </div>
+@@ -1367,8 +1427,8 @@ export function ImEditorPanels({
+                     placeholder={priceEokPart > 0 ? "0" : "0"}
+                     className={`w-full min-h-[48px] px-3.5 text-lg font-bold tabular-nums rounded-md bg-white border focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none ${
+                       priceEokPart > 0 && priceManwonRemainder === 0
+-                        ? "border-[#94A3B8] text-[#1D1D1F] placeholder:text-[#515154] placeholder:font-semibold"
+-                        : "border-[#94A3B8] text-[#1D1D1F]"
++                        ? "border-[#64748B] text-[#1D1D1F] placeholder:text-[#515154] placeholder:font-semibold"
++                        : "border-[#64748B] text-[#1D1D1F]"
+                     }`}
+                   />
+                   <span className="text-sm font-bold text-[#1D1D1F] shrink-0">만 원</span>
+@@ -1443,7 +1503,7 @@ export function ImEditorPanels({
+                     onBlur={onWonBlur}
+                     onChange={(e) => onWonPriceChange(e.target.value)}
+                     placeholder="예: 7,700,000,000"
+-                    className="w-full min-h-[44px] px-3 text-sm font-bold tabular-nums rounded-md border border-[#94A3B8] bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
++                    className="w-full min-h-[44px] px-3 text-sm font-bold tabular-nums rounded-md border border-[#64748B] bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
+                   />
+                   <span className="text-sm font-bold text-[#334155] shrink-0">원</span>
+                 </div>
+@@ -1682,7 +1742,7 @@ export function ImEditorPanels({
+               className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-bold text-[#1E293B] cursor-pointer"
+             >
+               <span>
+-                포스처 심화 선택 입력 (선택 · 입력 항목만 수치형 반영)
++                매물 유형별 추가 입력 (선택 · 입력 항목만 제안서에 반영)
+               </span>
+               <span className="text-sm font-semibold text-[#475569]">
+                 {isV25InputsOpen ? "접기 ▴" : "펼치기 ▾"}
+@@ -2041,7 +2101,7 @@ export function ImEditorPanels({
+             data-testid="im-next-to-rentroll-btn"
+             onClick={() => {
+               onClearActionAlert();
+-              onChangeEditorTab("rentroll");
++              onChangeEditorTab("rentroll", "next");
+             }}
+             className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
+           >
+@@ -2056,7 +2116,16 @@ export function ImEditorPanels({
+         className={activeEditorTab === "rentroll" ? "space-y-4 block" : "hidden"}
+       >
+         <EditorSectionCard
+-          title="층별 임대차 현황"
++          title={
++            <span
++              tabIndex={-1}
++              data-editor-step-heading="true"
++              data-testid="im-step-heading-rentroll"
++              className="focus:outline-none"
++            >
++              층별 임대차 현황
++            </span>
++          }
+           headerAction={activeEditorTab === "rentroll" ? selectedItemActionsNode : undefined}
+           bodyClassName="p-4 space-y-3.5"
+         >
+@@ -2241,6 +2310,8 @@ export function ImEditorPanels({
+                   activeRowId={activeRentRollRowId}
+                   onActiveRowChange={onActiveRentRollRowChange}
+                   disableAutoScaffold={!address?.trim() && (!buildingFloors || buildingFloors.length === 0)}
++                  defaultCompactColumns={true}
++                  compactIntakeToolbar={true}
+                   areaDisplayUnit={areaDisplayUnit}
+                   onChangeAreaDisplayUnit={onChangeAreaDisplayUnit}
+                   onOpenUnifiedIntake={() => {
+@@ -2383,6 +2454,8 @@ export function ImEditorPanels({
+                 activeRowId={activeRentRollRowId}
+                 onActiveRowChange={onActiveRentRollRowChange}
+                 disableAutoScaffold={true}
++                defaultCompactColumns={true}
++                compactIntakeToolbar={true}
+                 extraToolbarAction={
+                   onExpectedExcelRentRollImport ? (
+                     <button
+@@ -2595,7 +2668,7 @@ export function ImEditorPanels({
+                             );
+                             onChangeCompRows?.(next);
+                           }}
+-                          className="col-span-2 sm:col-span-4 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white font-semibold"
++                          className="col-span-2 sm:col-span-4 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white font-semibold"
+                         />
+                         <input
+                           type="text"
+@@ -2608,7 +2681,7 @@ export function ImEditorPanels({
+                             );
+                             onChangeCompRows?.(next);
+                           }}
+-                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white text-right font-bold"
++                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-bold"
+                         />
+                         <input
+                           type="text"
+@@ -2623,7 +2696,7 @@ export function ImEditorPanels({
+                             );
+                             onChangeCompRows?.(next);
+                           }}
+-                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white text-right font-semibold"
++                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-semibold"
+                         />
+                         <input
+                           type="text"
+@@ -2636,7 +2709,7 @@ export function ImEditorPanels({
+                             );
+                             onChangeCompRows?.(next);
+                           }}
+-                          className="col-span-2 sm:col-span-3 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white"
++                          className="col-span-2 sm:col-span-3 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white"
+                         />
+                         <button
+                           type="button"
+@@ -2662,7 +2735,7 @@ export function ImEditorPanels({
+               data-testid="im-next-to-axios-btn"
+               onClick={() => {
+                 onClearActionAlert();
+-                onChangeEditorTab("axios_brief");
++                onChangeEditorTab("axios_brief", "next");
+                 setExpectedEmptyStepNotice(!hasExpectedData);
+               }}
+               className="min-h-[48px] px-5 py-2.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-base font-bold transition cursor-pointer"
+@@ -2679,7 +2752,16 @@ export function ImEditorPanels({
+         className={activeEditorTab === "axios_brief" ? "space-y-4 block" : "hidden"}
+       >
+         <EditorSectionCard
+-          title="핵심 장점 3가지 · 담당 중개사 안내"
++          title={
++            <span
++              tabIndex={-1}
++              data-editor-step-heading="true"
++              data-testid="im-step-heading-axios_brief"
++              className="focus:outline-none"
++            >
++              핵심 장점 3가지 · 담당 중개사 안내
++            </span>
++          }
+           headerAction={
+             <div className="flex flex-wrap items-center gap-1.5">
+               {activeEditorTab === "axios_brief" && selectedItemActionsNode}
+@@ -2995,7 +3077,7 @@ export function ImEditorPanels({
+                                 }
+                               }}
+                               placeholder="예: 2026.11 이전 공개본 기준"
+-                              className="min-w-[200px] flex-1 min-h-[44px] px-3 rounded-md border border-[#94A3B8] text-sm font-semibold text-[#0F172A]"
++                              className="min-w-[200px] flex-1 min-h-[44px] px-3 rounded-md border border-[#64748B] text-sm font-semibold text-[#0F172A]"
+                             />
+                             <button
+                               type="button"
+@@ -3457,7 +3539,7 @@ export function ImEditorPanels({
+               data-testid="im-next-to-media-btn"
+               onClick={() => {
+                 onClearActionAlert();
+-                onChangeEditorTab("media_publish");
++                onChangeEditorTab("media_publish", "next");
+               }}
+               className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
+             >
+@@ -3473,11 +3555,20 @@ export function ImEditorPanels({
+         className={activeEditorTab === "media_publish" ? "space-y-4 block pb-8 md:pb-0" : "hidden"}
+       >
+         <EditorSectionCard
+-          title="건물 사진 첨부 · 발행"
++          title={
++            <span
++              tabIndex={-1}
++              data-editor-step-heading="true"
++              data-testid="im-step-heading-media_publish"
++              className="focus:outline-none"
++            >
++              건물 사진 첨부 · 발행
++            </span>
++          }
+           headerAction={activeEditorTab === "media_publish" ? selectedItemActionsNode : undefined}
+           bodyClassName="p-3 sm:p-4 space-y-3"
+         >
+-          {/* ONE crisp cool-slate dropzone box with unobstructed primary + 사진 추가 */}
++          {/* ONE crisp cool-slate dropzone box with primary photo add button at the VERY TOP before guidance */}
+           <div
+             data-testid="im-photo-dropzone"
+             onFocusCapture={() => onNotifyEditorFocus("im-unit-photos")}
+@@ -3541,18 +3632,10 @@ export function ImEditorPanels({
+             className={`p-3 sm:p-4 rounded-lg border border-dashed space-y-2.5 transition-colors ${
+               isDraggingPhotos
+                 ? "bg-blue-50 border-[#1D4ED8]"
+-                : "bg-[#F8FAFC] border-[#94A3B8]"
++                : "bg-[#F8FAFC] border-[#64748B]"
+             }`}
+           >
+-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
+-              <div className="space-y-0.5 min-w-0">
+-                <p className="text-sm font-bold text-[#1D1D1F] break-keep">
+-                  사진을 끌어다 놓거나 붙여넣으세요 (Ctrl+V)
+-                </p>
+-                <p className="text-sm font-medium text-[#515154] break-keep">
+-                  0장일 때는 위성·지적 위치도가 자동 삽입됩니다
+-                </p>
+-              </div>
++            <div className="space-y-2.5 min-w-0">
+               <input
+                 ref={fileInputRef}
+                 type="file"
+@@ -3570,11 +3653,49 @@ export function ImEditorPanels({
+               <button
+                 type="button"
+                 data-testid="im-photo-select-btn"
++                aria-label="사진 선택 (+ 사진 추가)"
+                 onClick={() => fileInputRef.current?.click()}
+-                className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-lg bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
++                className="w-full min-h-[53px] px-4 py-2.5 rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-base font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+               >
+                 + 사진 추가
+               </button>
++
++              {showMobileCameraCapture && (
++                <>
++                  <input
++                    ref={cameraInputRef}
++                    type="file"
++                    accept="image/*"
++                    capture="environment"
++                    data-testid="im-photo-camera-input"
++                    className="hidden"
++                    onChange={(e) => {
++                      const files = Array.from(e.target.files || []);
++                      if (files.length > 0) {
++                        onFilesSelected(files);
++                      }
++                      e.target.value = "";
++                    }}
++                  />
++                  <button
++                    type="button"
++                    data-testid="im-photo-camera-btn"
++                    onClick={() => cameraInputRef.current?.click()}
++                    className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 text-[#0F172A] text-sm font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
++                  >
++                    사진 찍기
++                  </button>
++                </>
++              )}
++
++              <div className="space-y-0.5 min-w-0 pt-0.5">
++                <p className="hidden sm:block text-sm font-bold text-[#1D1D1F] break-keep">
++                  사진을 끌어다 놓거나 붙여넣으세요 (Ctrl+V)
++                </p>
++                <p className="text-sm font-medium text-[#515154] break-keep">
++                  0장일 때는 위성·지적 위치도가 자동 삽입됩니다
++                </p>
++              </div>
+             </div>
+ 
+             {pasteNotice && (
+@@ -3770,20 +3891,30 @@ export function ImEditorPanels({
+                       category: idx === 0 ? "exterior" : "interior",
+                     })
+                   );
+-            const isExteriorEntry = (p: ImPhotoEntry, idx: number) => {
+-              const c = String(p.category || "").toLowerCase();
+-              return c === "exterior" || c === "surrounding" || (!c && idx === 0);
++            const isUnclassifiedEntry = (p: ImPhotoEntry) => {
++              const c = String(p.category || "").toLowerCase().trim();
++              return c === "general" || c === "unclassified" || c === "";
+             };
+-            const isGeneralEntry = (p: ImPhotoEntry) =>
+-              String(p.category || "").toLowerCase() === "general";
++            const isExteriorEntry = (p: ImPhotoEntry) => {
++              const c = String(p.category || "").toLowerCase().trim();
++              return c === "exterior" || c === "surrounding";
++            };
++            const explicitCoverIdx = resolvedPhotos.findIndex((p) => p.isCover === true);
++            const coverIdx = explicitCoverIdx >= 0 ? explicitCoverIdx : 0;
+ 
+             const firstTwelve = resolvedPhotos.slice(0, 12);
+-            const extCount12 = firstTwelve.filter((p, i) => isExteriorEntry(p, i)).length;
++            const extCount12 = firstTwelve.filter(
++              (p) => !isUnclassifiedEntry(p) && isExteriorEntry(p),
++            ).length;
+             const nonExtCount12 = firstTwelve.length - extCount12;
+             const pptSlideCount = extCount12 >= 2 && nonExtCount12 >= 2 ? 2 : 1;
+ 
+-            const totalExtCount = resolvedPhotos.filter((p, i) => isExteriorEntry(p, i)).length;
+-            const totalGeneralCount = resolvedPhotos.filter((p) => isGeneralEntry(p)).length;
++            const totalGeneralCount = resolvedPhotos.filter((p) =>
++              isUnclassifiedEntry(p),
++            ).length;
++            const totalExtCount = resolvedPhotos.filter(
++              (p) => !isUnclassifiedEntry(p) && isExteriorEntry(p),
++            ).length;
+             const totalIntCount = resolvedPhotos.length - totalExtCount - totalGeneralCount;
+             const mobilePreviewShown = Math.min(4, resolvedPhotos.length);
+             const mobileOverflowCount = Math.max(0, resolvedPhotos.length - 4);
+@@ -3800,7 +3931,8 @@ export function ImEditorPanels({
+                     role="alert"
+                     className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-extrabold text-[#991B1B]"
+                   >
+-                    원고 저장됨 · 사진 {failedPhotosCount}장 미저장 (재시도 또는 제외 필요)
++                    원고 저장됨 · 사진 {failedPhotosCount}장 미저장 ({resolvedPhotos.length}장 중{" "}
++                    {failedPhotosCount}장을 저장하지 못했습니다. 재시도 또는 제외 필요)
+                   </div>
+                 )}
+ 
+@@ -3814,9 +3946,10 @@ export function ImEditorPanels({
+                   </span>
+                   <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#475569]">
+                     <span>
++                      총 {resolvedPhotos.length}장 중 {mobilePreviewShown}장 미리보기
+                       {mobileOverflowCount > 0
+-                        ? `미리보기 ${mobilePreviewShown}장 · +${mobileOverflowCount}장`
+-                        : `미리보기 ${mobilePreviewShown}장`}
++                        ? ` (미리보기 ${mobilePreviewShown}장 · +${mobileOverflowCount}장)`
++                        : ""}
+                     </span>
+                     <span>·</span>
+                     <span className={pptxExcludedCount > 0 ? "text-amber-900 font-bold" : ""}>
+@@ -3831,12 +3964,13 @@ export function ImEditorPanels({
+                   {resolvedPhotos.map((entry, idx, arr) => {
+                     const name = entry.name;
+                     const thumbSrc = resolveRenderablePhotoSrc(entry);
+-                    const isGeneral = isGeneralEntry(entry);
+-                    const isExt = !isGeneral && isExteriorEntry(entry, idx);
++                    const isGeneral = isUnclassifiedEntry(entry);
++                    const isExt = !isGeneral && isExteriorEntry(entry);
++                    const isCover = idx === coverIdx;
+                     const defaultCap = isGeneral
+                       ? "미분류 사진"
+                       : isExt
+-                      ? idx === 0
++                      ? isCover
+                         ? "전면 외관(대표)"
+                         : `외관 전경 ${idx + 1}`
+                       : `내부 공간 ${idx + 1}`;
+@@ -3937,12 +4071,12 @@ export function ImEditorPanels({
+                             )}
+                             <div className="min-w-0 flex-1 space-y-1">
+                               <div className="flex flex-wrap items-center gap-1">
+-                                {idx === 0 && (
++                                {isCover && (
+                                   <span
+                                     data-testid="im-photo-cover-badge"
+                                     className="inline-block text-sm font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 whitespace-nowrap"
+                                   >
+-                                    01 · 표지로 사용 중
++                                    {String(idx + 1).padStart(2, "0")} · 표지로 사용 중
+                                   </span>
+                                 )}
+                                 <span
+@@ -4025,9 +4159,9 @@ export function ImEditorPanels({
+ 
+                         <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
+                           <div className="flex flex-wrap items-center gap-1">
+-                            {onReorderPhoto && (
++                            {(onReorderPhoto || onSelectCoverPhoto) && (
+                               <>
+-                                {idx > 0 && (
++                                {!isCover && (
+                                   <button
+                                     type="button"
+                                     data-testid={`im-photo-make-hero-${idx}`}
+@@ -4037,47 +4171,55 @@ export function ImEditorPanels({
+                                         action: "hero",
+                                         fallbackIdx: 0,
+                                       };
+-                                      onReorderPhoto(idx, 0);
++                                      if (onSelectCoverPhoto) {
++                                        onSelectCoverPhoto(idx);
++                                      } else {
++                                        onReorderPhoto?.(idx, 0);
++                                      }
+                                     }}
+                                     className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
+                                   >
+                                     ★ 표지로 지정
+                                   </button>
+                                 )}
+-                                <button
+-                                  type="button"
+-                                  data-testid={`im-photo-move-up-${idx}`}
+-                                  disabled={idx === 0}
+-                                  onClick={() => {
+-                                    pendingPhotoFocusRef.current = {
+-                                      cardKey,
+-                                      action: "up",
+-                                      fallbackIdx: Math.max(0, idx - 1),
+-                                    };
+-                                    onReorderPhoto(idx, idx - 1);
+-                                  }}
+-                                  aria-label={`${idx + 1}번 사진 위로 이동`}
+-                                  className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
+-                                >
+-                                  위로
+-                                </button>
+-                                <button
+-                                  type="button"
+-                                  data-testid={`im-photo-move-down-${idx}`}
+-                                  disabled={idx >= arr.length - 1}
+-                                  onClick={() => {
+-                                    pendingPhotoFocusRef.current = {
+-                                      cardKey,
+-                                      action: "down",
+-                                      fallbackIdx: Math.min(arr.length - 1, idx + 1),
+-                                    };
+-                                    onReorderPhoto(idx, idx + 1);
+-                                  }}
+-                                  aria-label={`${idx + 1}번 사진 아래로 이동`}
+-                                  className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
+-                                >
+-                                  아래로
+-                                </button>
++                                {onReorderPhoto && (
++                                  <>
++                                    <button
++                                      type="button"
++                                      data-testid={`im-photo-move-up-${idx}`}
++                                      disabled={idx === 0}
++                                      onClick={() => {
++                                        pendingPhotoFocusRef.current = {
++                                          cardKey,
++                                          action: "up",
++                                          fallbackIdx: Math.max(0, idx - 1),
++                                        };
++                                        onReorderPhoto(idx, idx - 1);
++                                      }}
++                                      aria-label={`${idx + 1}번 사진 위로 이동`}
++                                      className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
++                                    >
++                                      위로
++                                    </button>
++                                    <button
++                                      type="button"
++                                      data-testid={`im-photo-move-down-${idx}`}
++                                      disabled={idx >= arr.length - 1}
++                                      onClick={() => {
++                                        pendingPhotoFocusRef.current = {
++                                          cardKey,
++                                          action: "down",
++                                          fallbackIdx: Math.min(arr.length - 1, idx + 1),
++                                        };
++                                        onReorderPhoto(idx, idx + 1);
++                                      }}
++                                      aria-label={`${idx + 1}번 사진 아래로 이동`}
++                                      className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
++                                    >
++                                      아래로
++                                    </button>
++                                  </>
++                                )}
+                               </>
+                             )}
+                           </div>
+@@ -4136,7 +4278,7 @@ export function ImEditorPanels({
+                               onChange={(e) =>
+                                 onUpdatePhotoMeta?.(idx, { caption: e.target.value })
+                               }
+-                              className="w-full min-h-[44px] px-3 py-1 rounded-md border border-[#94A3B8] bg-white text-sm font-semibold text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
++                              className="w-full min-h-[44px] px-3 py-1 rounded-md border border-[#64748B] bg-white text-sm font-semibold text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
+                             />
+                             <datalist id={datalistId}>
+                               {captionChips.map((chipText) => (
+@@ -4162,7 +4304,7 @@ export function ImEditorPanels({
+               <h3 className="text-base font-extrabold text-[#0F172A]">
+                 발행 전 최종 검토 · 판본 비교
+               </h3>
+-              <span className="rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
++              <span className="rounded-[8px] border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
+                 {currentItem?.status === "published"
+                   ? currentItem.hasUnpublishedEdits || currentItem.isDirty
+                     ? "수정 초안 미반영 상태"
+@@ -4193,7 +4335,7 @@ export function ImEditorPanels({
+                         if (onFocusHighlightCard) {
+                           onFocusHighlightCard(targetIdx);
+                         } else {
+-                          onChangeEditorTab("axios_brief");
++                          onChangeEditorTab("axios_brief", "error-jump");
+                           onNotifyEditorFocus(`im-unit-highlight-${targetIdx}`);
+                         }
+                       }}
+@@ -4268,6 +4410,78 @@ export function ImEditorPanels({
+                   </div>
+                 </div>
+               )}
++
++            <div className="pt-2 border-t border-[#CBD5E1] space-y-2">
++              <button
++                type="button"
++                data-testid="im-step4-quick-generate-btn"
++                disabled={isGenerating}
++                aria-busy={isGenerating}
++                onClick={onQuickGenerate}
++                className="w-full min-h-[53px] px-4 py-2.5 rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-base font-bold transition-colors cursor-pointer disabled:opacity-50"
++              >
++                {generateButtonLabel}
++              </button>
++              {onCopyShareLink && (
++                <button
++                  type="button"
++                  data-testid="im-step4-copy-share-link-btn"
++                  disabled={isProvisioningSheet || isGenerating}
++                  onClick={onCopyShareLink}
++                  className="w-full min-h-[48px] px-3 py-2 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer"
++                >
++                  {isShareLinkCopied ? "링크 복사됨" : "제안서(IM) 링크 복사"}
++                </button>
++              )}
++              {(onDownloadPptx || onDownloadPdf || onOpenStudio) && (
++                <details
++                  data-testid="im-step4-export-disclosure"
++                  className="rounded-[8px] border border-[#CBD5E1] bg-white"
++                >
++                  <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1.5 text-sm font-bold text-[#334155] select-none hover:bg-slate-50">
++                    <span>PPTX · PDF 발표자료 받기</span>
++                    <span aria-hidden="true">▾</span>
++                  </summary>
++                  <div className="px-3 pb-3 pt-1.5 space-y-2">
++                    <div className="grid grid-cols-2 gap-2">
++                      {onDownloadPptx && (
++                        <button
++                          type="button"
++                          data-testid="im-step4-download-pptx-btn"
++                          disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
++                          onClick={onDownloadPptx}
++                          className="min-h-[48px] px-3 py-2 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
++                        >
++                          {isDownloadingPptx ? "PPTX 중…" : "PPTX 받기"}
++                        </button>
++                      )}
++                      {onDownloadPdf && (
++                        <button
++                          type="button"
++                          data-testid="im-step4-download-pdf-btn"
++                          disabled={isProvisioningSheet || isDownloadingPdf || isDownloadingPptx}
++                          onClick={onDownloadPdf}
++                          className="min-h-[48px] px-3 py-2 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
++                        >
++                          {isDownloadingPdf ? "PDF 중…" : "PDF 저장"}
++                        </button>
++                      )}
++                    </div>
++                    {onOpenStudio && (
++                      <button
++                        type="button"
++                        data-testid="im-step4-open-studio-btn"
++                        disabled={isProvisioningSheet}
++                        onClick={onOpenStudio}
++                        className="w-full min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-sm font-semibold text-[#334155] cursor-pointer disabled:opacity-50"
++                      >
++                        발표자료 디자인 세부 편집
++                      </button>
++                    )}
++                  </div>
++                </details>
++              )}
++            </div>
+           </div>
+         </EditorSectionCard>
+       </div>
+diff --git a/src/app/(broker)/broker/w/im/_components/ImListSidebar.tsx b/src/app/(broker)/broker/w/im/_components/ImListSidebar.tsx
+index ac805cef..5edc6dd4 100644
+--- a/src/app/(broker)/broker/w/im/_components/ImListSidebar.tsx
++++ b/src/app/(broker)/broker/w/im/_components/ImListSidebar.tsx
+@@ -140,7 +140,7 @@ export function ImListSidebar({
+             type="button"
+             data-testid="im-create-new-btn"
+             onClick={onCreateNew}
+-            className="w-full min-h-[44px] px-4 py-2 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#CBD5E1] rounded-md font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
++            className="w-full min-h-[44px] px-4 py-2 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#64748B] rounded-[8px] font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+           >
+             <span>+ 새 제안서(IM) 만들기</span>
+           </button>
+@@ -164,13 +164,25 @@ export function ImListSidebar({
+                 value={searchQuery}
+                 onChange={(e) => onSearchChange(e.target.value)}
+                 placeholder="매물 이름 또는 주소로 찾기..."
+-                className="w-full min-h-[44px] pl-9 pr-3 py-1.5 bg-white text-base font-medium text-[#0F172A] placeholder:text-[#94A3B8] rounded-md border border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
++                className="w-full min-h-[44px] pl-9 pr-3 py-1.5 bg-white text-base font-medium text-[#0F172A] placeholder:text-[#64748B] rounded-[8px] border border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
+               />
+             </div>
+ 
+             <ListToolbar
+               viewMode={viewMode}
+               onViewModeChange={onViewModeChange}
++              extra={
++                onRetryLoad && !loadError ? (
++                  <button
++                    type="button"
++                    data-testid="im-manual-sync-btn"
++                    onClick={onRetryLoad}
++                    className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer whitespace-nowrap"
++                  >
++                    {isSyncing ? "다시 확인하기" : "목록 새로고침"}
++                  </button>
++                ) : undefined
++              }
+               activeFilters={
+                 activeImPostureTab
+                   ? [
+@@ -217,18 +229,6 @@ export function ImListSidebar({
+                 </div>
+               }
+             />
+-            {onRetryLoad && !loadError && (
+-              <div className="flex justify-end">
+-                <button
+-                  type="button"
+-                  data-testid="im-manual-sync-btn"
+-                  onClick={onRetryLoad}
+-                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer"
+-                >
+-                  {isSyncing ? "다시 확인하기" : "목록 새로고침"}
+-                </button>
+-              </div>
+-            )}
+           </div>
+         </>
+       }
+diff --git a/src/app/(broker)/broker/w/im/_components/ImPreviewPane.tsx b/src/app/(broker)/broker/w/im/_components/ImPreviewPane.tsx
+index 5a402d7c..7cc9a8e6 100644
+--- a/src/app/(broker)/broker/w/im/_components/ImPreviewPane.tsx
++++ b/src/app/(broker)/broker/w/im/_components/ImPreviewPane.tsx
+@@ -6,6 +6,7 @@ import { hasExistingRentRollData } from "@/components/workspace/RentRollGrid";
+ import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
+ import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
+ import {
++  resolveCanonicalRentRollAmountState,
+   resolveEffectiveRentRollStatus,
+   summarizeRentRollContracts,
+ } from "@/lib/rent-roll/summarize-contracts";
+@@ -73,7 +74,7 @@ export function ImPreviewTabSwitcher({
+         data-testid="im-preview-tab-mobile"
+         aria-selected={previewTab === "mobile"}
+         onClick={() => onChangePreviewTab("mobile")}
+-        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
++        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[8px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+           previewTab === "mobile"
+             ? "ios-segmented-pill bg-white text-[#0055D4]"
+             : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+@@ -88,7 +89,7 @@ export function ImPreviewTabSwitcher({
+         title="발표자료 슬라이드 미리보기 및 PPTX 다운로드"
+         aria-selected={previewTab === "pptx"}
+         onClick={() => onChangePreviewTab("pptx")}
+-        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
++        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[8px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+           previewTab === "pptx"
+             ? "ios-segmented-pill bg-white text-[#0055D4]"
+             : "text-[#3A3A3C] hover:text-[#1D1D1F]"
+@@ -263,6 +264,8 @@ export function ImPreviewPane({
+       <span>큰 화면 ↗</span>
+     </a>
+   );
++  const explicitCoverIdx = photoEntries.findIndex((p) => p.isCover === true);
++  const resolvedCoverPhoto = photoEntries[explicitCoverIdx >= 0 ? explicitCoverIdx : 0];
+   const isCompactLiveDraft = previewLifecycle === "live_draft";
+ 
+   return (
+@@ -271,14 +274,14 @@ export function ImPreviewPane({
+         className={
+           isCompactLiveDraft || previewTab === "pptx"
+             ? "sr-only"
+-            : "sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1"
++            : "sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1 [&_button[data-testid='preview-causality-resync-btn']]:!bg-white [&_button[data-testid='preview-causality-resync-btn']]:!text-[#92400E] [&_button[data-testid='preview-causality-resync-btn']]:!border [&_button[data-testid='preview-causality-resync-btn']]:!border-[#64748B] [&_button[data-testid='preview-causality-resync-btn']]:hover:!bg-[#F8FAFC] [&_button[data-testid='preview-causality-resync-btn']]:!font-semibold [&_button[data-testid='preview-causality-resync-btn']]:!rounded-[8px]"
+         }
+       >
+         <PreviewCausalityBar
+           lifecycle={previewLifecycle}
+           compactLiveDraft
+           onResyncPublished={onQuickGenerate}
+-          resyncButtonLabel="고친 내용 고객 화면에 공개하기"
++          resyncButtonLabel="고친 내용 고객 화면에 반영"
+           isSyncing={isGenerating}
+           publishedTitle={publishedTitle}
+           draftTitle={draftTitle}
+@@ -372,7 +375,7 @@ export function ImPreviewPane({
+       ) : previewTab === "mobile" ? (
+         <div
+           data-testid="im-mobile-preview-frame"
+-          className="bg-[#F8FAFC] rounded-[20px] border-2 border-[#334155] p-3 pt-4 shadow-md flex flex-col"
++          className="bg-[#F8FAFC] rounded-[16px] border-2 border-[#334155] p-3 pt-4 shadow-md flex flex-col"
+         >
+           <div data-testid="im-mobile-preview-scroll" className="space-y-4">
+             {/* Section Cover */}
+@@ -391,13 +394,13 @@ export function ImPreviewPane({
+                   표지 · {postureKoreanLabel}
+                 </span>
+               </div>
+-              {photoEntries[0] && resolveRenderablePhotoSrc(photoEntries[0]) && (
++              {resolvedCoverPhoto && resolveRenderablePhotoSrc(resolvedCoverPhoto) && (
+                 // eslint-disable-next-line @next/next/no-img-element
+                 <img
+-                  src={resolveRenderablePhotoSrc(photoEntries[0])}
++                  src={resolveRenderablePhotoSrc(resolvedCoverPhoto)}
+                   alt="표지 대표 사진"
+                   onError={(e) => {
+-                    const fallback = resolveKnownTestAssetUrl(photoEntries[0]?.name);
++                    const fallback = resolveKnownTestAssetUrl(resolvedCoverPhoto?.name);
+                     if (
+                       fallback &&
+                       e.currentTarget.src !== window.location.origin + fallback
+@@ -572,7 +575,7 @@ export function ImPreviewPane({
+                           backgroundColor: meta.pillBg,
+                           color: meta.pillText,
+                         }}
+-                        className="text-sm font-extrabold px-2 py-0.5 rounded-full shrink-0"
++                        className="text-sm font-extrabold px-2 py-0.5 rounded-[4px] shrink-0"
+                       >
+                         {sig.grade}
+                       </span>
+@@ -608,7 +611,7 @@ export function ImPreviewPane({
+                 {Array.isArray(parcels) && parcels.length > 1 && (
+                   <span
+                     data-testid="im-preview-multi-parcel-badge"
+-                    className="text-sm font-semibold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded-full"
++                    className="text-sm font-semibold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded-[4px]"
+                   >
+                     총 {parcels.length}필지
+                   </span>
+@@ -666,7 +669,7 @@ export function ImPreviewPane({
+                 </span>
+                 <span className="text-sm font-bold text-[#065F46]">
+                   {contractSummary.unconfirmedUnitCount > 0
+-                    ? `계약 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
++                    ? `상태 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
+                     : `총 ${rentRoll.length}개 호실`}
+                 </span>
+               </div>
+@@ -705,7 +708,24 @@ export function ImPreviewPane({
+                                 ? "통합계약"
+                                 : rowSt === "free"
+                                   ? "무상"
+-                                  : `${(r.depositManwon ?? 0).toLocaleString()} / ${(r.monthlyRentManwon ?? 0).toLocaleString()}`}
++                                  : (() => {
++                                      const depSt = resolveCanonicalRentRollAmountState(r, "deposit");
++                                      const rentSt = resolveCanonicalRentRollAmountState(r, "monthlyRent");
++                                      if (depSt === "missing" && rentSt === "missing") return "미입력";
++                                      const depTxt =
++                                        depSt === "value" || depSt === "explicitZero"
++                                          ? (r.depositManwon ?? 0).toLocaleString()
++                                          : depSt === "invalid"
++                                            ? "확인 필요"
++                                            : "미입력";
++                                      const rentTxt =
++                                        rentSt === "value" || rentSt === "explicitZero"
++                                          ? (r.monthlyRentManwon ?? 0).toLocaleString()
++                                          : rentSt === "invalid"
++                                            ? "확인 필요"
++                                            : "미입력";
++                                      return `${depTxt} / ${rentTxt}`;
++                                    })()}
+                           </td>
+                         </tr>
+                       );
+@@ -923,15 +943,19 @@ export function ImPreviewPane({
+                       );
+                     })}
+                   </div>
+-                  {photoEntries.length > 4 && (
++                  {photoEntries.length > 0 && (
+                     <div
+                       data-testid="im-mobile-photos-overflow-indicator"
+                       className="text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2"
+                     >
+-                      <span>총 {photoEntries.length}장 중 4장 미리보기</span>
+-                      <span className="font-bold text-[#1D4ED8] shrink-0">
+-                        +{photoEntries.length - 4}장 더보기
++                      <span>
++                        총 {photoEntries.length}장 중 {Math.min(4, photoEntries.length)}장 미리보기
+                       </span>
++                      {photoEntries.length > 4 && (
++                        <span className="font-bold text-[#1D4ED8] shrink-0">
++                          +{photoEntries.length - 4}장 더보기
++                        </span>
++                      )}
+                     </div>
+                   )}
+                 </div>
+diff --git a/src/app/(broker)/broker/w/im/_components/im-workspace-types.ts b/src/app/(broker)/broker/w/im/_components/im-workspace-types.ts
+index 0a3378df..34ed2b06 100644
+--- a/src/app/(broker)/broker/w/im/_components/im-workspace-types.ts
++++ b/src/app/(broker)/broker/w/im/_components/im-workspace-types.ts
+@@ -79,6 +79,7 @@ export interface ImPhotoEntry {
+   dataUrl?: string;
+   category?: string;
+   caption?: string;
++  isCover?: boolean;
+   syncStatus?: ImPhotoSyncStatus;
+   syncError?: string | null;
+   fingerprint?: string;
+@@ -1226,6 +1227,7 @@ export function sanitizePhotosForSyncDetailed(
+         ...(rawDataCandidate ? { dataUrl: rawDataCandidate } : {}),
+         category: pe.category,
+         caption: pe.caption,
++        ...(pe.isCover ? { isCover: true } : {}),
+         ...(pe.fingerprint ? { fingerprint: pe.fingerprint } : {}),
+         ...(pe.syncStatus === "uploading"
+           ? { syncStatus: "uploading" as const }
+@@ -1270,6 +1272,7 @@ export function sanitizePhotosForSyncDetailed(
+         dataUrl: rawDataCandidate,
+         category: pe.category,
+         caption: pe.caption,
++        ...(pe.isCover ? { isCover: true } : {}),
+         ...(pe.fingerprint ? { fingerprint: pe.fingerprint } : {}),
+         syncStatus:
+           pe.syncStatus === "uploading" ? ("uploading" as const) : ("inline_only" as const),
+@@ -1308,6 +1311,9 @@ export function buildPhotosPayloadDetailed(
+   const dropped: PhotoSyncDropItem[] = [];
+   const failedEntries: ImPhotoEntry[] = [];
+ 
++  const explicitCoverSourceIdx = sourceEntries.findIndex((p) => p.isCover === true);
++  let syncedExplicitCoverIdx = -1;
++
+   sourceEntries.forEach((pe, idx) => {
+     if (pe.syncStatus === "failed_upload") {
+       const message = pe.syncError || "사진 변환 또는 서버 업로드에 실패했습니다.";
+@@ -1370,16 +1376,28 @@ export function buildPhotosPayloadDetailed(
+       inlineBudgetUsed += rawCandidate.length;
+     }
+ 
++    if (idx === explicitCoverSourceIdx) {
++      syncedExplicitCoverIdx = synced.length;
++    }
+     synced.push({
+       url: rawCandidate,
+       name: pe.name,
+       caption: pe.caption,
+-      category: pe.category || (idx === 0 ? "exterior" : "interior"),
+-      role: idx === 0 ? "cover" : undefined,
+-      isHero: idx === 0,
++      category: pe.category || (idx === 0 ? "exterior" : "general"),
++      role: undefined,
++      isHero: false,
+     });
+   });
+ 
++  if (synced.length > 0) {
++    const resolvedHeroIdx = syncedExplicitCoverIdx >= 0 ? syncedExplicitCoverIdx : 0;
++    synced[resolvedHeroIdx] = {
++      ...synced[resolvedHeroIdx],
++      role: "cover",
++      isHero: true,
++    };
++  }
++
+   return {
+     payload: synced.length > 0 ? synced : undefined,
+     synced,
+@@ -1510,7 +1528,9 @@ export function buildBasicImSlides(params: {
+       title: "요약",
+       summary:
+         axiosHighlights[0]?.headline ||
+-        `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`,
++        (askingPriceManwon > 0
++          ? `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`
++          : "희망 매매가 미입력"),
+       metric: yieldMetricText,
+     },
+     {
+@@ -1580,11 +1600,18 @@ export function buildBasicImSlides(params: {
+             unitId: "im-unit-comps",
+             title: "인근 실거래 비교",
+             summary: `${address.split(" ").slice(1, 3).join(" ") || "인근"} 실거래 ${compCount}건 비교`,
+-            metric: `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`,
++            metric:
++              askingPriceManwon > 0
++                ? `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`
++                : "희망 매매가 미입력",
+           },
+         ]
+       : []),
+     ...(() => {
++      const isUnclassifiedEntry = (pe: ImPhotoEntry) => {
++        const cat = String(pe.category || "").toLowerCase().trim();
++        return cat === "general" || cat === "unclassified" || cat === "";
++      };
+       const isExtEntry = (pe: ImPhotoEntry, idx: number) => {
+         const cat = String(pe.category || "").toLowerCase();
+         if (cat === "exterior" || cat === "surrounding") return true;
+@@ -1592,7 +1619,9 @@ export function buildBasicImSlides(params: {
+         return false;
+       };
+       const extEntries = photoEntries.filter((p, idx) => isExtEntry(p, idx));
+-      const intEntries = photoEntries.filter((p, idx) => !isExtEntry(p, idx));
++      const intEntries = photoEntries.filter(
++        (p, idx) => !isExtEntry(p, idx) && !isUnclassifiedEntry(p)
++      );
+       const extCaptions = extEntries
+         .map((p) => sanitizePhotoCaptionPrefix(p.caption || "").trim())
+         .filter(Boolean);
+@@ -1660,7 +1689,11 @@ export function buildBasicImSlides(params: {
+     unitId: "im-unit-cover",
+     title: "표지",
+     summary: `${cleanCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
+-    metric: `${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")} (${postureKoreanLabel})`,
++    metric: `${
++      askingPriceManwon > 0
++        ? formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")
++        : "가격 미입력"
++    } (${postureKoreanLabel})`,
+   };
+ 
+   return [
+diff --git a/src/app/(broker)/broker/w/im/page.tsx b/src/app/(broker)/broker/w/im/page.tsx
+index 6b660185..f0b12df0 100644
+--- a/src/app/(broker)/broker/w/im/page.tsx
++++ b/src/app/(broker)/broker/w/im/page.tsx
+@@ -30,7 +30,10 @@ import {
+   parseBrokerExtras,
+   type BrokerExtrasFormState,
+ } from "@/domain/building/mobile-im/broker-extras";
+-import { useWorkspaceAutosave } from "@/lib/hooks/useWorkspaceAutosave";
++import {
++  resolveWorkspaceAutosaveBadge,
++  useWorkspaceAutosave,
++} from "@/lib/hooks/useWorkspaceAutosave";
+ import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
+ import { copyTextFromPromise } from "@/lib/ux/clipboard";
+ import { useListViewMode } from "@/components/workspace/list/useListViewMode";
+@@ -97,6 +100,8 @@ import {
+   ImEditorHeaderActions,
+   buildDuplicatedImItem,
+ } from "./_components/ImEditorHeaderActions";
++import { TrendOriginLinkButton } from "@/components/trends/TrendHandoffBridge";
++import { IM_R4_STEP_PRIMARY } from "./_lib/r4-flags";
+ import { ImWorkspaceModals } from "./_components/ImWorkspaceModals";
+ import { useImServerHydration, resolveImTargetCandidates } from "./_hooks/useImServerHydration";
+ import {
+@@ -179,6 +184,32 @@ function ImWorkspaceInner() {
+   const [activeEditorTab, setActiveEditorTab] = useState<ImEditorTabKey>(() =>
+     tabParam === "rentroll-deck" || editorTabParam === "rentroll" ? "rentroll" : "specs",
+   );
++  const activeEditorTabRef = useRef<ImEditorTabKey>(activeEditorTab);
++  activeEditorTabRef.current = activeEditorTab;
++  type ImNavReason = "direct" | "next" | "review-return" | "error-jump" | "preview-return";
++  const [navReason, setNavReason] = useState<ImNavReason>("direct");
++  const [navSeq, setNavSeq] = useState<number>(0);
++  const pendingErrorJumpRef = useRef<boolean>(false);
++  const editorScrollContainerRef = useRef<HTMLDivElement | null>(null);
++  const previewReturnSnapshotRef = useRef<{
++    docId: string;
++    step: ImEditorTabKey;
++    subTab: "actual" | "expected";
++    scrollTop: number;
++    scrollRatio: number;
++    anchorTestId?: string | null;
++    anchorOffsetTop?: number;
++    focusId?: string | null;
++    focusTestId?: string | null;
++  } | null>(null);
++  const navigateToStep = useCallback((nextTab: ImEditorTabKey, reason: ImNavReason) => {
++    setNavReason(reason);
++    if ((reason === "direct" || reason === "next") && nextTab !== activeEditorTabRef.current) {
++      previewReturnSnapshotRef.current = null;
++      setNavSeq((s) => s + 1);
++    }
++    setActiveEditorTab(nextTab);
++  }, []);
+   const [activeSlideFilter, setActiveSlideFilter] = useState<string>("all");
+   const [missingTargetBuildingId, setMissingTargetBuildingId] = useState<string | null>(null);
+   const [ambiguousTargetCandidates, setAmbiguousTargetCandidates] = useState<ImListItem[]>([]);
+@@ -239,6 +270,8 @@ function ImWorkspaceInner() {
+   const [isPriceCalcOpen, setIsPriceCalcOpen] = useState(false);
+   const [isRentRollImportOpen, setIsRentRollImportOpen] = useState(false);
+   const [rentRollSubTab, setRentRollSubTab] = useState<"actual" | "expected">("actual");
++  const rentRollSubTabRef = useRef<"actual" | "expected">(rentRollSubTab);
++  rentRollSubTabRef.current = rentRollSubTab;
+   const [activeRentRollRowId, setActiveRentRollRowId] = useState<string | null>(null);
+   const [pendingLedgerFloorMerge, setPendingLedgerFloorMerge] = useState<{
+     mergedRows: RentRollRowItem[];
+@@ -385,6 +418,10 @@ function ImWorkspaceInner() {
+       );
+ 
+       selectedIdRef.current = resolvedId;
++      if (resolvedId !== selectedId) {
++        previewReturnSnapshotRef.current = null;
++        setNavReason("direct");
++      }
+       setSelectedId(resolvedId);
+ 
+       const currentQueryId = searchParams.get("buildingId") || searchParams.get("id");
+@@ -905,6 +942,8 @@ function ImWorkspaceInner() {
+   const autosave = useWorkspaceAutosave<
+     ReturnType<typeof stripVolatileAutosaveFields> | undefined
+   >({
++    accountId: currentUserIdRef.current,
++    docKind: "im",
+     id: selectedId || null,
+     ready: isHydrated,
+     enabled:
+@@ -916,6 +955,8 @@ function ImWorkspaceInner() {
+       !isDownloadingPdf &&
+       !isDownloadingPptx,
+     data: autosaveData,
++    normalizeSnapshot: (d) => stripVolatileAutosaveFields(d as ImListItem | undefined),
++    hasUserEdit: userInteractedRef.current,
+     debounceMs: 900,
+     onSave: async ({ data: draftItem, keepalive }) => {
+       if (!draftItem) return;
+@@ -1012,8 +1053,13 @@ function ImWorkspaceInner() {
+     },
+   });
+ 
+-  const syncCurrentItemPatch = (patch: Partial<ImListItem>, explicitTargetId?: string) => {
+-    if (!explicitTargetId || explicitTargetId === selectedIdRef.current) {
++  const syncCurrentItemPatch = (
++    patch: Partial<ImListItem>,
++    explicitTargetId?: string,
++    opts?: { markDirty?: boolean }
++  ) => {
++    const shouldMarkDirty = opts?.markDirty ?? true;
++    if (shouldMarkDirty && (!explicitTargetId || explicitTargetId === selectedIdRef.current)) {
+       userInteractedRef.current = true;
+     }
+     setItems((prev) => {
+@@ -1023,6 +1069,7 @@ function ImWorkspaceInner() {
+         targetId,
+         patch,
+         ownerUserId: currentUserIdRef.current,
++        markDirty: shouldMarkDirty,
+       });
+       persistImItems(next);
+       return next;
+@@ -1093,12 +1140,116 @@ function ImWorkspaceInner() {
+   ]);
+ 
+   useEffect(() => {
++    previewReturnSnapshotRef.current = null;
+     if (currentItem) {
+       applyItemToFormState(currentItem);
+     }
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [currentItem?.id, applyItemToFormState]);
+ 
++  const handleBeforeEnterPreview = useCallback(() => {
++    if (typeof document === "undefined") return;
++    const scroller = editorScrollContainerRef.current;
++    const scrollTop = scroller?.scrollTop ?? 0;
++    const maxScroll = Math.max(1, (scroller?.scrollHeight ?? 0) - (scroller?.clientHeight ?? 0));
++    const scrollRatio = Math.min(1, Math.max(0, scrollTop / maxScroll));
++
++    let anchorTestId: string | null = null;
++    let anchorOffsetTop = 0;
++    if (scroller) {
++      const scrollerTop = scroller.getBoundingClientRect().top;
++      const candidates = Array.from(
++        scroller.querySelectorAll<HTMLElement>("[data-testid]")
++      );
++      for (const el of candidates) {
++        if (el.closest(".hidden, [hidden], [aria-hidden='true']")) continue;
++        const rect = el.getBoundingClientRect();
++        if (rect.height <= 0) continue;
++        if (rect.bottom >= scrollerTop) {
++          anchorTestId = el.getAttribute("data-testid");
++          anchorOffsetTop = rect.top - scrollerTop;
++          break;
++        }
++      }
++    }
++
++    const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
++    const inEditor = Boolean(activeEl && scroller?.contains(activeEl));
++    previewReturnSnapshotRef.current = {
++      docId: selectedIdRef.current,
++      step: activeEditorTabRef.current,
++      subTab: rentRollSubTabRef.current,
++      scrollTop,
++      scrollRatio,
++      anchorTestId,
++      anchorOffsetTop,
++      focusId: inEditor ? activeEl?.id || null : null,
++      focusTestId: inEditor ? activeEl?.getAttribute("data-testid") || null : null,
++    };
++  }, []);
++
++  const handleReturnFromPreview = useCallback(() => {
++    const snap = previewReturnSnapshotRef.current;
++    previewReturnSnapshotRef.current = null;
++    if (!snap) return;
++    if (
++      snap.docId !== selectedIdRef.current ||
++      snap.step !== activeEditorTabRef.current ||
++      snap.subTab !== rentRollSubTabRef.current
++    ) {
++      return;
++    }
++    setNavReason("preview-return");
++    if (typeof window === "undefined") return;
++    const restore = () => {
++      const scroller = editorScrollContainerRef.current;
++      if (scroller) {
++        let restored = false;
++        if (snap.anchorTestId) {
++          const anchorEl = scroller.querySelector<HTMLElement>(
++            `[data-testid="${snap.anchorTestId}"]`
++          );
++          if (anchorEl && !anchorEl.closest(".hidden, [hidden], [aria-hidden='true']")) {
++            const scrollerRect = scroller.getBoundingClientRect();
++            const anchorRect = anchorEl.getBoundingClientRect();
++            if (anchorRect.height > 0 && scrollerRect.height > 0) {
++              const delta = anchorRect.top - scrollerRect.top - (snap.anchorOffsetTop ?? 0);
++              scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
++              restored = true;
++            }
++          }
++        }
++        if (!restored) {
++          const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
++          scroller.scrollTop =
++            snap.scrollTop > 0
++              ? Math.min(maxScroll || snap.scrollTop, snap.scrollTop)
++              : Math.round(snap.scrollRatio * maxScroll);
++        }
++      }
++      if (typeof document !== "undefined") {
++        const focusEl =
++          (snap.focusId ? document.getElementById(snap.focusId) : null) ||
++          (snap.focusTestId
++            ? document.querySelector<HTMLElement>(`[data-testid="${snap.focusTestId}"]`)
++            : null);
++        if (
++          focusEl &&
++          focusEl.isConnected &&
++          !focusEl.closest(".hidden, [hidden], [aria-hidden='true']") &&
++          typeof focusEl.focus === "function"
++        ) {
++          focusEl.focus({ preventScroll: true });
++        }
++      }
++    };
++    if (typeof window.requestAnimationFrame === "function") {
++      window.requestAnimationFrame(restore);
++    } else {
++      restore();
++    }
++  }, []);
++
+   const matchesImPostureTab = useCallback(
+     (item: ImListItem, tab: ImPostureFilterKey) => {
+       const normP = normalizePostureForSelector(item.investmentPosture);
+@@ -1388,7 +1539,11 @@ function ImWorkspaceInner() {
+         nextMatches.length > 0 &&
+         !nextMatches.some((it) => it.id === (currentItem?.id || selectedIdRef.current))
+       ) {
+-        selectImItem(nextMatches[0].id, { listSnapshot: itemsRef.current });
++        const preserveListTab = tabParamRef.current === "list";
++        selectImItem(nextMatches[0].id, {
++          listSnapshot: itemsRef.current,
++          syncUrl: !preserveListTab,
++        });
+         applyItemToFormState(nextMatches[0]);
+       }
+     },
+@@ -2198,6 +2353,28 @@ function ImWorkspaceInner() {
+     );
+   };
+ 
++  const handleSelectCoverPhoto = (coverTargetIdx: number) => {
++    const targetId = currentItem?.id || selectedIdRef.current;
++    const baseList =
++      latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
++    if (coverTargetIdx < 0 || coverTargetIdx >= baseList.length) return;
++    const marked = baseList.map((pe, i) => ({
++      ...pe,
++      isCover: i === coverTargetIdx,
++    }));
++    const reordered =
++      coverTargetIdx === 0
++        ? marked
++        : [marked[coverTargetIdx], ...marked.filter((_, i) => i !== coverTargetIdx)];
++    latestPhotoEntriesRef.current = reordered;
++    setPhotoEntries(reordered);
++    setPhotoNames(reordered.map((pe) => pe.name));
++    syncCurrentItemPatch(
++      { photoNames: reordered.map((pe) => pe.name), photos: sanitizePhotosForSync(reordered) },
++      targetId
++    );
++  };
++
+   const handleRemovePhotoAtIndex = (
+     entry: ImPhotoEntry,
+     idx: number,
+@@ -2449,7 +2626,7 @@ function ImWorkspaceInner() {
+         actualContractSummary.missingRentContractCount,
+         actualContractSummary.missingDepositContractCount,
+       );
+-      setActiveEditorTab("rentroll");
++      navigateToStep("rentroll", "error-jump");
+       setActionAlertCode("IM_RENTROLL_AMOUNTS_INCOMPLETE");
+       setActionAlert(
+         `임대료를 확인할 호실이 ${missingCount}개 남아 있어 확정 수익률이 포함된 ${actionLabel}을(를) 보류했어요. 비공개 초안 저장은 계속 가능하며, 첫 빈칸을 채우면 바로 진행됩니다.`
+@@ -2461,7 +2638,7 @@ function ImWorkspaceInner() {
+       askingPriceManwon > 0 &&
+       askingPriceManwon <= totalDepositManwon
+     ) {
+-      setActiveEditorTab("rentroll");
++      navigateToStep("rentroll", "error-jump");
+       setActionAlertCode("IM_NET_INVESTMENT_INVALID");
+       setActionAlert(
+         `희망 매매가(${askingPriceManwon.toLocaleString()}만 원)가 보증금 합계(${totalDepositManwon.toLocaleString()}만 원) 이하여서 실투자금 분모를 계산할 수 없어요. 확인 후 ${actionLabel}을(를) 진행해 주세요.`
+@@ -2476,7 +2653,7 @@ function ImWorkspaceInner() {
+       latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
+     const uploadingCount = entries.filter((p) => p.syncStatus === "uploading").length;
+     if (uploadingCount > 0) {
+-      setActiveEditorTab("media_publish");
++      navigateToStep("media_publish", "error-jump");
+       setActionAlertCode("IM_PHOTOS_UPLOADING");
+       setActionAlert(
+         `업로드 중인 사진이 ${uploadingCount}장 남아 있어 ${actionLabel}을(를) 잠시 보류했어요. 완료된 뒤 다시 눌러 주세요.`
+@@ -2489,7 +2666,7 @@ function ImWorkspaceInner() {
+     ).length;
+     const totalUnresolved = Math.max(failedCount, payloadCheck.dropped.length);
+     if (totalUnresolved > 0) {
+-      setActiveEditorTab("media_publish");
++      navigateToStep("media_publish", "error-jump");
+       setActionAlertCode("IM_PHOTOS_UNSAVED");
+       setActionAlert(
+         `미저장 사진이 ${totalUnresolved}장 있어 ${actionLabel}을(를) 보류했어요. 4단계에서 [재시도] 또는 [목록에서 제외] 후 진행해 주세요.`
+@@ -2508,7 +2685,8 @@ function ImWorkspaceInner() {
+     }
+     if (unresolvedStaleHighlights.length === 0) return true;
+     const firstBad = unresolvedStaleHighlights[0];
+-    setActiveEditorTab("axios_brief");
++    pendingErrorJumpRef.current = true;
++    navigateToStep("axios_brief", "error-jump");
+     setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
+     setActionAlert(
+       `핵심 장점 카드 ${firstBad.idx + 1}번의 수치(${firstBad.res.staleTokens[0] || firstBad.res.items[0]?.targetLabel || "이전 기준"})가 최신 입력·임대현황과 다릅니다. 카드를 최신 수치로 반영하거나 '과거 기준으로 표시'로 기준을 밝힌 뒤 ${actionLabel}을(를) 진행해 주세요.`
+@@ -2538,7 +2716,7 @@ function ImWorkspaceInner() {
+       if (UUID_REGEX.test(existingBid)) {
+         return { buildingId: existingBid, documentId: existingDocId };
+       }
+-      setActiveEditorTab("specs");
++      navigateToStep("specs", "error-jump");
+       setActionAlert(`${actionLabel} 기능을 쓰려면 주소와 희망 매매가를 먼저 입력해 주세요.`);
+       return null;
+     }
+@@ -2620,7 +2798,8 @@ function ImWorkspaceInner() {
+       if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
+         if (selectedIdRef.current === targetId) {
+           const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
+-          setActiveEditorTab("axios_brief");
++          pendingErrorJumpRef.current = true;
++          navigateToStep("axios_brief", "error-jump");
+           setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
+           setActionAlert(
+             data?.error ||
+@@ -3004,12 +3183,12 @@ function ImWorkspaceInner() {
+     setActionAlert(null);
+     setActionAlertCode(null);
+     if (!address.trim()) {
+-      setActiveEditorTab("specs");
++      navigateToStep("specs", "error-jump");
+       setActionAlert("건물 주소를 입력하면 바로 IM을 만들 수 있어요.");
+       return;
+     }
+     if (!askingPriceManwon || askingPriceManwon <= 0) {
+-      setActiveEditorTab("specs");
++      navigateToStep("specs", "error-jump");
+       setActionAlert("희망 매매가를 입력하면 바로 IM을 만들 수 있어요.");
+       return;
+     }
+@@ -3193,7 +3372,8 @@ function ImWorkspaceInner() {
+             : "";
+         if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
+           const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
+-          setActiveEditorTab("axios_brief");
++          pendingErrorJumpRef.current = true;
++          navigateToStep("axios_brief", "error-jump");
+           setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
+           setActionAlert(
+             `${data?.error || "핵심 장점 카드에 최신 임대·매가와 다른 구버전 수치가 남아 있어 발행할 수 없습니다."}${preserveHint}`
+@@ -3604,8 +3784,10 @@ function ImWorkspaceInner() {
+   const sync = useEditorPreviewSync({
+     units: imSyncUnits,
+     onSelectTab: (tab) => {
++      const reason = pendingErrorJumpRef.current ? "error-jump" : "review-return";
++      pendingErrorJumpRef.current = false;
+       setActionAlert(null);
+-      setActiveEditorTab(tab);
++      navigateToStep(tab, reason);
+     },
+   });
+ 
+@@ -3793,6 +3975,188 @@ function ImWorkspaceInner() {
+           tabParam === "editor" ||
+           tabParam === "rentroll-deck"
+         }
++        editorScrollResetKey={`${selectedId}:${activeEditorTab}:${navSeq}`}
++        suppressEditorScrollReset={
++          navReason === "error-jump" ||
++          navReason === "review-return" ||
++          navReason === "preview-return"
++        }
++        editorScrollContainerRef={editorScrollContainerRef}
++        onBeforeEnterPreview={handleBeforeEnterPreview}
++        onReturnFromPreview={handleReturnFromPreview}
++        compactStepNav={
++          isTargetBlocked || !currentItem
++            ? undefined
++            : {
++                steps: [
++                  {
++                    key: "specs",
++                    shortLabel: "1.기본정보",
++                    label: "1. 기본정보·매가",
++                    done: Boolean(address.trim() && askingPriceManwon > 0),
++                  },
++                  {
++                    key: "rentroll",
++                    shortLabel: "2.임대현황",
++                    label: "2. 임대 현황(렌트롤)",
++                    done: rentRoll.some((r) =>
++                      Boolean(
++                        r.tenantName?.trim() ||
++                          getRentRollRowDepositManwon(r) > 0 ||
++                          getRentRollRowMonthlyRentManwon(r) > 0
++                      )
++                    ),
++                  },
++                  {
++                    key: "axios_brief",
++                    shortLabel: "3.핵심장점",
++                    label: "3. 핵심 장점(3가지)",
++                    done: axiosHighlights.some((h) =>
++                      Boolean(h.headline?.trim() || h.brief?.trim())
++                    ),
++                  },
++                  {
++                    key: "media_publish",
++                    shortLabel: "4.사진·완성",
++                    label: "4. 사진 · 완성 확인",
++                    done: photoEntries.length > 0,
++                  },
++                ],
++                activeKey: activeEditorTab,
++                onSelectStep: (key) => {
++                  navigateToStep(key as ImEditorTabKey, "direct");
++                },
++              }
++        }
++        compactOverflowActions={
++          isTargetBlocked || !currentItem ? undefined : (
++            <div className="space-y-1.5" data-testid="im-compact-overflow-actions">
++              <div className="px-2 py-1 rounded-md bg-slate-50 border border-[#CBD5E1]">
++                <p className="text-sm font-extrabold text-[#0F172A] break-words">
++                  {imTitle?.trim() && imTitle.trim() !== "새 IM"
++                    ? imTitle.trim()
++                    : currentItem.title || "새 IM"}
++                </p>
++              </div>
++              <div className="flex flex-col gap-1.5">
++                <TrendOriginLinkButton
++                  sourceWorkspace="im"
++                  label="시장동향 근거"
++                  draftId={currentItem.id}
++                  returnPath={`/broker/w/im?buildingId=${encodeURIComponent(currentItem.buildingId)}`}
++                />
++                <button
++                  type="button"
++                  data-testid="im-overflow-duplicate-btn"
++                  data-close-overflow-menu="true"
++                  onClick={(e) => handleDuplicateIm(currentItem, e)}
++                  className="w-full min-h-[44px] px-3 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-left text-sm font-bold text-[#0F172A] cursor-pointer"
++                >
++                  이 제안서 복제
++                </button>
++                <button
++                  type="button"
++                  data-testid="im-overflow-delete-btn"
++                  data-close-overflow-menu="true"
++                  onClick={(e) => handleDeleteIm(currentItem, e)}
++                  className="w-full min-h-[44px] px-3 py-2 rounded-md border border-rose-300 bg-rose-50 hover:bg-rose-100 text-left text-sm font-bold text-rose-900 cursor-pointer"
++                >
++                  이 제안서 삭제
++                </button>
++                <button
++                  type="button"
++                  data-testid="im-overflow-quick-generate-btn"
++                  data-close-overflow-menu="true"
++                  disabled={isGenerating}
++                  onClick={() => void handleQuickGenerate()}
++                  className="w-full min-h-[44px] px-3 py-2 rounded-md bg-[#1E40AF] hover:bg-[#1E3A8A] text-left text-sm font-bold text-white cursor-pointer disabled:opacity-50"
++                >
++                  {generateButtonLabel}
++                </button>
++                <div className="grid grid-cols-2 gap-1.5">
++                  <button
++                    type="button"
++                    data-testid="im-overflow-download-pptx-btn"
++                    data-close-overflow-menu="true"
++                    disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
++                    onClick={handleDownloadPptx}
++                    className="min-h-[44px] px-2.5 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
++                  >
++                    {isDownloadingPptx ? "PPTX 중…" : "PPTX 받기"}
++                  </button>
++                  <button
++                    type="button"
++                    data-testid="im-overflow-download-pdf-btn"
++                    data-close-overflow-menu="true"
++                    disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
++                    onClick={handleDownloadPdf}
++                    className="min-h-[44px] px-2.5 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
++                  >
++                    {isDownloadingPdf ? "PDF 중…" : "PDF 받기"}
++                  </button>
++                </div>
++                <button
++                  type="button"
++                  data-testid="im-overflow-open-studio-btn"
++                  data-close-overflow-menu="true"
++                  disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
++                  onClick={handleOpenStudio}
++                  className="w-full min-h-[44px] px-3 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-left text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
++                >
++                  10면 슬라이드 편집 (Studio)
++                </button>
++              </div>
++            </div>
++          )
++        }
++        mobileEditorPrimaryActionSlot={
++          isTargetBlocked || !IM_R4_STEP_PRIMARY
++            ? undefined
++            : (() => {
++                const nextConfig: Record<
++                  ImEditorTabKey,
++                  { label: string; onClick: () => void }
++                > = {
++                  specs: {
++                    label: "임대현황 입력하기",
++                    onClick: () => navigateToStep("rentroll", "next"),
++                  },
++                  rentroll: {
++                    label: "핵심 장점 작성하기",
++                    onClick: () => navigateToStep("axios_brief", "next"),
++                  },
++                  axios_brief: {
++                    label: "사진 넣기",
++                    onClick: () => navigateToStep("media_publish", "next"),
++                  },
++                  media_publish: {
++                    label: "제안서 확인하기",
++                    onClick: () => {
++                      const reviewCard = document.querySelector<HTMLElement>(
++                        '[data-testid="im-step4-publish-review-card"]'
++                      );
++                      reviewCard?.scrollIntoView({ behavior: "smooth", block: "start" });
++                      const focusTarget =
++                        document.querySelector<HTMLElement>(
++                          '[data-testid="im-step4-quick-generate-btn"]'
++                        ) || reviewCard;
++                      focusTarget?.focus({ preventScroll: true });
++                    },
++                  },
++                };
++                const cfg = nextConfig[activeEditorTab] ?? nextConfig.specs;
++                return (
++                  <button
++                    type="button"
++                    data-testid="im-mobile-step-primary-btn"
++                    onClick={cfg.onClick}
++                    className="w-full min-h-[53px] px-[14px] py-[10px] rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap truncate"
++                  >
++                    {cfg.label}
++                  </button>
++                );
++              })()
++        }
+         editorTitle={(() => {
+           if (isTargetLoading) return "제안서 찾는 중";
+           if (isTargetLoadError) return "제안서 목록을 불러오지 못했습니다";
+@@ -3916,7 +4280,7 @@ function ImWorkspaceInner() {
+                     <span className="text-sm font-bold text-[#0F172A] truncate">
+                       {cand.title || "새 IM"} ({IM_POSTURE_LABELS[cand.investmentPosture || ""] || cand.investmentPosture || "수익형"})
+                     </span>
+-                    <span className="text-xs font-mono text-[#475569] shrink-0">
++                    <span className="text-sm font-mono text-[#475569] shrink-0">
+                       {cand.id}
+                     </span>
+                   </button>
+@@ -3994,10 +4358,15 @@ function ImWorkspaceInner() {
+             currentItem={currentItem}
+             selectedId={selectedId}
+             activeEditorTab={activeEditorTab}
+-            onChangeEditorTab={setActiveEditorTab}
++            onChangeEditorTab={(tab, reason = "direct") => navigateToStep(tab, reason)}
++            useStreamlinedMobileChrome
+             isProvisioningSheet={isProvisioningSheet}
+             onOpenBottomSheet={handleOpenBottomSheet}
+             isDownloadingPptx={isDownloadingPptx}
++            isDownloadingPdf={isDownloadingPdf}
++            onDownloadPptx={handleDownloadPptx}
++            onDownloadPdf={handleDownloadPdf}
++            onOpenStudio={handleOpenStudio}
+             actionAlert={actionAlert}
+             actionAlertCode={actionAlertCode}
+             onClearActionAlert={() => {
+@@ -4225,9 +4594,22 @@ function ImWorkspaceInner() {
+             }}
+             rentRoll={rentRoll}
+             onChangeRentRoll={(nextRows) => {
++              const isPreInteractionScaffold =
++                !userInteractedRef.current &&
++                latestRentRollRef.current.length === 0 &&
++                nextRows.every(
++                  (r) =>
++                    r.id.startsWith("scaffold-") &&
++                    !r.depositManwon &&
++                    !r.monthlyRentManwon
++                );
+               latestRentRollRef.current = nextRows;
+               setRentRoll(nextRows);
+-              syncCurrentItemPatch({ rentRoll: nextRows });
++              syncCurrentItemPatch(
++                { rentRoll: nextRows },
++                undefined,
++                { markDirty: !isPreInteractionScaffold }
++              );
+             }}
+             expectedRentRoll={expectedRentRoll}
+             onChangeExpectedRentRoll={(nextRows) => {
+@@ -4260,7 +4642,7 @@ function ImWorkspaceInner() {
+             onDismissLedgerFloorMerge={() => setPendingLedgerFloorMerge(null)}
+             areaDisplayUnit={areaDisplayUnit}
+             onChangeAreaDisplayUnit={handleAreaDisplayUnitChange}
+-            onRequestAddressLookupFromRentRoll={() => setActiveEditorTab("specs")}
++            onRequestAddressLookupFromRentRoll={() => navigateToStep("specs", "direct")}
+             compRows={brokerExtrasForm.compRows || []}
+             onChangeCompRows={(nextCompRows) => {
+               const nextForm = { ...brokerExtrasForm, compRows: nextCompRows };
+@@ -4317,6 +4699,7 @@ function ImWorkspaceInner() {
+             onFilesSelected={handlePhotoFilesSelected}
+             onUpdatePhotoMeta={handleUpdatePhotoMeta}
+             onReorderPhoto={handleReorderPhoto}
++            onSelectCoverPhoto={handleSelectCoverPhoto}
+             onRemovePhotoAtIndex={(entry, idx) => handleRemovePhotoAtIndex(entry, idx)}
+             onRetryPhotoAtIndex={handleRetryPhotoAtIndex}
+             onExcludePhotoAtIndex={(entry, idx) =>
+@@ -4491,16 +4874,28 @@ function ImWorkspaceInner() {
+           if (currentItem?.isDirty || autosave.dirty || isCompressingPhotos) {
+             return "dirty";
+           }
+-          if (
+-            autosave.status === "idle" &&
+-            currentItem &&
+-            (currentItem.status === "published" || Boolean(activeImSavedTimestamp))
+-          ) {
++          if (autosave.isConfirmedSaved && autosave.status === "saved") {
+             return "saved";
+           }
+-          return autosave.status;
++          return "idle";
++        })()}
++        saveStatus={(() => {
++          const badge = resolveWorkspaceAutosaveBadge({
++            status: autosave.status,
++            dirty: Boolean(currentItem?.isDirty || autosave.dirty || isCompressingPhotos),
++            isConfirmedSaved: autosave.isConfirmedSaved,
++            lastSavedAt: autosave.lastSavedAt,
++            hasUnpublishedEdits: Boolean(currentItem?.hasUnpublishedEdits),
++            hasLocalDraftOnly: Boolean(
++              currentItem &&
++                !currentItem.canonicalId &&
++                !currentItem.documentId &&
++                currentItem.id.startsWith("im-doc-fresh-")
++            ),
++          });
++          return badge.label || undefined;
+         })()}
+-        lastSavedAt={autosave.lastSavedAt ?? activeImSavedTimestamp}
++        lastSavedAt={autosave.isConfirmedSaved ? autosave.lastSavedAt : null}
+         onRetrySave={() => {
+           void autosave.flush();
+         }}
+diff --git a/src/components/workspace/WorkspaceShell.tsx b/src/components/workspace/WorkspaceShell.tsx
+index a0696dc0..ffa5fdd8 100644
+--- a/src/components/workspace/WorkspaceShell.tsx
++++ b/src/components/workspace/WorkspaceShell.tsx
+@@ -1,6 +1,6 @@
+ "use client";
+ 
+-import React, { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
++import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useSyncExternalStore } from "react";
+ import Link from "next/link";
+ import { usePathname, useRouter, useSearchParams } from "next/navigation";
+ import { Check, Menu, RefreshCw, X } from "lucide-react";
+@@ -177,10 +177,36 @@ export interface WorkspaceShellProps {
+   allowFocusExpand?: boolean;
+   /** Suppress passive '저장됨 ✓' / '자동 저장' header pill when editorHeaderActions provides its own unified save button; error & conflict alerts still render */
+   hidePassiveSaveStatusPill?: boolean;
++  /** R4-01: Key that resets editorScrollRef.scrollTop = 0 and focuses active step heading when changed */
++  editorScrollResetKey?: string;
++  /** R4-01: When true, suppresses scroll reset for error-jump / review-return / preview-return */
++  suppressEditorScrollReset?: boolean;
++  /** R4-01/R4-15: Optional external ref to observe/restore editor scroll container */
++  editorScrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
++  /** R4-06/R4-10: Streamlined mobile editor primary CTA slot (renders in slim bottom bar <1024px) */
++  mobileEditorPrimaryActionSlot?: React.ReactNode;
++  /** R4-06: Streamlined mobile step switcher metadata for compact IM topbar */
++  compactStepNav?: {
++    steps: ReadonlyArray<{
++      key: string;
++      shortLabel: string;
++      label: string;
++      done?: boolean;
++    }>;
++    activeKey: string;
++    onSelectStep: (key: string) => void;
++  };
++  /** R4-06: Actions rendered inside compact overflow ('더보기') menu */
++  compactOverflowActions?: React.ReactNode;
++  /** R4-15: Lifecycle hooks for preview <-> editor restoration */
++  onBeforeEnterPreview?: () => void;
++  onReturnFromPreview?: () => void;
+   /** Children fallback if editorSlot is omitted */
+   children?: React.ReactNode;
+ }
+ 
++const useSafeLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
++
+ export const WS_TOPBAR_LINKS = [
+   { id: "home" as const, label: "🏠 홈", href: "/broker" },
+   ...WORKSPACE_IDENTITY_ORDER.map((id) => ({
+@@ -266,6 +292,14 @@ export function WorkspaceShell({
+   isEmptyCollection = false,
+   allowFocusExpand = false,
+   hidePassiveSaveStatusPill = false,
++  editorScrollResetKey,
++  suppressEditorScrollReset = false,
++  editorScrollContainerRef,
++  mobileEditorPrimaryActionSlot,
++  compactStepNav,
++  compactOverflowActions,
++  onBeforeEnterPreview,
++  onReturnFromPreview,
+   children,
+ }: WorkspaceShellProps) {
+   const router = useRouter();
+@@ -373,7 +407,18 @@ export function WorkspaceShell({
+     compact: boolean;
+   } | null>(null);
+   const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false);
++  const [isStepSwitcherOpen, setIsStepSwitcherOpen] = useState(false);
++  const stepSwitcherBtnRef = useRef<HTMLButtonElement | null>(null);
+   const editorScrollRef = useRef<HTMLDivElement | null>(null);
++  const setEditorScrollNode = useCallback(
++    (node: HTMLDivElement | null) => {
++      editorScrollRef.current = node;
++      if (editorScrollContainerRef) {
++        editorScrollContainerRef.current = node;
++      }
++    },
++    [editorScrollContainerRef],
++  );
+   const previewScrollRef = useRef<HTMLDivElement | null>(null);
+   const listHeadingRef = useRef<HTMLHeadingElement | null>(null);
+   const editorHeadingRef = useRef<HTMLHeadingElement | null>(null);
+@@ -479,11 +524,18 @@ export function WorkspaceShell({
+     getFontScaleServerSnapshot,
+   );
+   const [isRailCollapsed, setIsRailCollapsed] = useState(
+-    () => Boolean(defaultRailCollapsed) || currentFontScale === "xlarge",
++    () =>
++      rawQueryTab === "list"
++        ? false
++        : Boolean(defaultRailCollapsed) || currentFontScale === "xlarge",
+   );
+   useEffect(() => {
++    if (rawQueryTab === "list") {
++      setIsRailCollapsed(false);
++      return;
++    }
+     setIsRailCollapsed(Boolean(defaultRailCollapsed) || currentFontScale === "xlarge");
+-  }, [defaultRailCollapsed, currentFontScale]);
++  }, [defaultRailCollapsed, currentFontScale, rawQueryTab]);
+   const [isListDrawerOpen, setIsListDrawerOpen] = useState(false);
+   const [isPreviewDrawerOpen, setIsPreviewDrawerOpen] = useState(false);
+   const [hasSelectedFromList, setHasSelectedFromList] = useState(false);
+@@ -491,9 +543,36 @@ export function WorkspaceShell({
+     key: string;
+     view: "list" | "editor" | "preview";
+   } | null>(null);
++  const prevRawQueryTabRef = useRef<string | null>(null);
+   const [eventAnnouncement, setEventAnnouncement] = useState("");
+   const isMobileKeyboardOpen = mobileKeyboardSafeZone.isKeyboardOpen;
+ 
++  // R4-08: When tab=list is active or entered, enforce list on mobile, expand list + focus heading on PC
++  useEffect(() => {
++    const prevTab = prevRawQueryTabRef.current;
++    prevRawQueryTabRef.current = rawQueryTab;
++    if (rawQueryTab !== "list") return;
++    if (prevTab !== "list") {
++      suppressListQueryRef.current = false;
++      setHasSelectedFromList(false);
++      setMobileOverride(null);
++      setIsRailCollapsed(false);
++    }
++    if (typeof window !== "undefined" && window.innerWidth >= 1024) {
++      const focusHeading = () => {
++        const heading = listHeadingRef.current;
++        if (heading && heading.isConnected && !heading.closest("[hidden], [aria-hidden='true']")) {
++          heading.focus({ preventScroll: true });
++        }
++      };
++      if (typeof window.requestAnimationFrame === "function") {
++        const rafId = window.requestAnimationFrame(focusHeading);
++        return () => window.cancelAnimationFrame(rafId);
++      }
++      focusHeading();
++    }
++  }, [rawQueryTab, viewportMetrics.width]);
++
+   // Measure visible viewport + detect low-height compact editor threshold (<160px remaining body) (W07)
+   useEffect(() => {
+     if (typeof window === "undefined") return;
+@@ -538,9 +617,17 @@ export function WorkspaceShell({
+   })();
+ 
+   const mobileView: "list" | "editor" | "preview" =
+-    mobileOverride && mobileOverride.key === routeSyncKey
+-      ? mobileOverride.view
+-      : derivedMobileView;
++    rawQueryTab === "list" && !hasSelectedFromList
++      ? "list"
++      : mobileOverride && mobileOverride.key === routeSyncKey
++        ? mobileOverride.view
++        : derivedMobileView;
++
++  const isStreamlinedImMobile =
++    workspace === "im" &&
++    Boolean(compactStepNav) &&
++    viewportMetrics.width < 1024 &&
++    mobileView === "editor";
+ 
+   const estimatedRemainingBodyHeight =
+     viewportMetrics.height - 56 - (saveState === "conflict" ? 132 : 84) - (primaryActionSlot ? 124 : 0);
+@@ -549,6 +636,49 @@ export function WorkspaceShell({
+     (isMobileKeyboardOpen ||
+       (viewportMetrics.height > 0 && estimatedRemainingBodyHeight < 160));
+ 
++  // R4-01: Reset editor scrollTop to 0 and focus active step heading without opening soft keyboard
++  const prevScrollResetKeyRef = useRef<string | undefined>(editorScrollResetKey);
++  useSafeLayoutEffect(() => {
++    if (editorScrollResetKey === undefined) return;
++    if (prevScrollResetKeyRef.current === editorScrollResetKey) return;
++    prevScrollResetKeyRef.current = editorScrollResetKey;
++    if (suppressEditorScrollReset) return;
++
++    if (editorScrollRef.current) {
++      editorScrollRef.current.scrollTop = 0;
++    }
++    if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") {
++      return;
++    }
++    const rafId = window.requestAnimationFrame(() => {
++      if (editorScrollRef.current) {
++        editorScrollRef.current.scrollTop = 0;
++      }
++      const scroller = editorScrollRef.current;
++      if (!scroller) return;
++      const isVisibleHeading = (el: HTMLElement | null): el is HTMLElement => {
++        if (!el || !el.isConnected) return false;
++        if (el.closest(".hidden, [hidden], [aria-hidden='true']")) return false;
++        return true;
++      };
++      const stepHeading =
++        Array.from(scroller.querySelectorAll<HTMLElement>('[data-editor-step-heading="true"]')).find(
++          isVisibleHeading,
++        ) ||
++        Array.from(
++          scroller.querySelectorAll<HTMLElement>('h1[tabindex="-1"], h2[tabindex="-1"], h3[tabindex="-1"]'),
++        ).find(isVisibleHeading) ||
++        (isVisibleHeading(editorHeadingRef.current) ? editorHeadingRef.current : null);
++      if (stepHeading) {
++        if (!stepHeading.hasAttribute("tabindex")) {
++          stepHeading.setAttribute("tabindex", "-1");
++        }
++        stepHeading.focus({ preventScroll: true });
++      }
++    });
++    return () => window.cancelAnimationFrame(rafId);
++  }, [editorScrollResetKey, suppressEditorScrollReset]);
++
+   // Topbar progressive overflow collapse across 1093x768-xlarge & 375x400-xlarge (W07)
+   useEffect(() => {
+     if (typeof window === "undefined") return;
+@@ -896,6 +1026,25 @@ export function WorkspaceShell({
+     };
+   }, [isTopbarMenuOpen, closeTopbarMenu, releaseTopbarMenuLocks]);
+ 
++  useEffect(() => {
++    if (!isStepSwitcherOpen) return;
++    const onKey = (e: KeyboardEvent) => {
++      if (e.key === "Escape") {
++        e.preventDefault();
++        setIsStepSwitcherOpen(false);
++        stepSwitcherBtnRef.current?.focus({ preventScroll: true });
++      }
++    };
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  }, [isStepSwitcherOpen]);
++
++  useEffect(() => {
++    if (!isStreamlinedImMobile && isStepSwitcherOpen) {
++      setIsStepSwitcherOpen(false);
++    }
++  }, [isStreamlinedImMobile, isStepSwitcherOpen]);
++
+   useEffect(() => {
+     if (topbarCollapseTier === 0 && isTopbarMenuOpen) {
+       closeTopbarMenu({ restoreFocus: false });
+@@ -952,6 +1101,9 @@ export function WorkspaceShell({
+ 
+   const openPreviewDrawer = useCallback(
+     (opts?: { triggerEl?: HTMLElement | null; focusSelector?: string }) => {
++      if (typeof window !== "undefined" && window.innerWidth >= 1024 && !isPreviewDrawerOpen) {
++        onBeforeEnterPreview?.();
++      }
+       if (typeof document !== "undefined") {
+         const candidateTrigger =
+           opts?.triggerEl ??
+@@ -980,12 +1132,16 @@ export function WorkspaceShell({
+         }
+       }
+     },
+-    [],
++    [isPreviewDrawerOpen, onBeforeEnterPreview],
+   );
+ 
+   const closePreviewDrawer = useCallback(
+     (opts?: { restoreFocus?: boolean }) => {
++      const wasOpen = isPreviewDrawerOpen;
+       setIsPreviewDrawerOpen(false);
++      if (wasOpen && opts?.restoreFocus !== false) {
++        onReturnFromPreview?.();
++      }
+       if (opts?.restoreFocus === false || typeof window === "undefined") return;
+       const restore = () => {
+         const trigger = drawerTriggerRef.current;
+@@ -1012,7 +1168,7 @@ export function WorkspaceShell({
+         setTimeout(restore, 0);
+       }
+     },
+-    [],
++    [isPreviewDrawerOpen, onReturnFromPreview],
+   );
+ 
+   const handleToggleWideEditor = useCallback(() => {
+@@ -1276,7 +1432,12 @@ export function WorkspaceShell({
+ 
+   // Synchronize tab into query string (WP-P2-06)
+   const handleSelectTab = useCallback(
+-    (tab: "editor" | "preview") => {
++    (tab: "editor" | "preview", opts?: { skipReturnHook?: boolean }) => {
++      if (tab === "preview" && mobileView !== "preview") {
++        onBeforeEnterPreview?.();
++      } else if (tab === "editor" && mobileView === "preview" && !opts?.skipReturnHook) {
++        onReturnFromPreview?.();
++      }
+       const baseSearch =
+         typeof window !== "undefined" && window.location.search
+           ? window.location.search
+@@ -1293,7 +1454,7 @@ export function WorkspaceShell({
+         setIsPreviewDrawerOpen(false);
+       }
+     },
+-    [searchParams, pathname, router, routeSyncKey]
++    [mobileView, onBeforeEnterPreview, onReturnFromPreview, searchParams, pathname, router, routeSyncKey]
+   );
+ 
+   // Sync mobile preview tab & lg overlay drawer when children dispatch workspace:open-preview / workspace:focus-editor
+@@ -1320,7 +1481,7 @@ export function WorkspaceShell({
+         return;
+       }
+       if (typeof window !== "undefined" && window.innerWidth < 1024) {
+-        handleSelectTab("editor");
++        handleSelectTab("editor", { skipReturnHook: Boolean(detail?.unitId) });
+       }
+       closePreviewDrawer({ restoreFocus: false });
+     };
+@@ -1454,7 +1615,7 @@ export function WorkspaceShell({
+       setIsPreviewDrawerOpen(false);
+       if (mobileView !== "editor" || searchParams.get("tab") === "preview") {
+         suppressListQueryRef.current = true;
+-        handleSelectTab("editor");
++        handleSelectTab("editor", { skipReturnHook: Boolean(detail?.unitId) });
+       }
+       if (detail?.label) {
+         setEventAnnouncement(`${detail.label} 편집으로 이동`);
+@@ -1517,14 +1678,118 @@ export function WorkspaceShell({
+           {ariaAnnouncement || (activeBuildingId && !selectedLabel ? `선택된 매물: ${activeBuildingId}` : "")}
+         </div>
+ 
+-        {/* ── Fixed 56px Topbar ── */}
++        {/* ── Fixed Topbar (Streamlined 52px single-row on compact IM mobile editor) ── */}
+         <header
+           ref={topbarRef}
+           data-testid="workspace-topbar"
+           data-collapse-tier={topbarCollapseTier}
+-          className="h-14 shrink-0 bg-white border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)] relative"
++          data-streamlined-mobile={isStreamlinedImMobile ? "true" : "false"}
++          className={
++            isStreamlinedImMobile
++              ? "h-[52px] min-h-[52px] shrink-0 bg-white border-b border-[#CBD5E1] px-[8px] flex items-center justify-between gap-[4px] z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)] relative"
++              : "h-14 shrink-0 bg-white border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)] relative"
++          }
+         >
+-          {topbarCollapseTier === 2 ? (
++          {isStreamlinedImMobile && compactStepNav ? (
++            (() => {
++              const stepIdx = Math.max(
++                0,
++                compactStepNav.steps.findIndex((s) => s.key === compactStepNav.activeKey),
++              );
++              const activeStep = compactStepNav.steps[stepIdx] ?? compactStepNav.steps[0];
++              const compactSaveText =
++                saveState === "error"
++                  ? "미저장"
++                  : saveState === "conflict"
++                    ? "충돌"
++                    : saveState === "offline"
++                      ? "오프라인"
++                      : saveState === "saving"
++                        ? "저장 중"
++                        : saveState === "dirty"
++                          ? "수정됨"
++                          : saveState === "saved"
++                            ? "저장됨 ✓"
++                            : "자동저장";
++              return (
++                <div className="flex items-center justify-between gap-[4px] w-full min-w-0">
++                  {!isEmptyCollection && (
++                    <button
++                      type="button"
++                      data-testid="workspace-mobile-back-to-list-btn"
++                      aria-label="보유 제안서 목록으로 돌아가기"
++                      onClick={() => {
++                        setIsStepSwitcherOpen(false);
++                        suppressListQueryRef.current = false;
++                        setHasSelectedFromList(false);
++                        setMobileOverride({ key: routeSyncKey, view: "list" });
++                        const baseSearch =
++                          typeof window !== "undefined" && window.location.search
++                            ? window.location.search
++                            : searchParams.toString();
++                        const params = new URLSearchParams(baseSearch);
++                        if (params.has("buildingId")) {
++                          params.delete("id");
++                        }
++                        params.set("tab", "list");
++                        router.replace(`${pathname}?${params.toString()}`);
++                      }}
++                      className="min-h-[44px] px-[8px] rounded-[8px] border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[14px] font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
++                    >
++                      목록
++                    </button>
++                  )}
++
++                  <button
++                    ref={stepSwitcherBtnRef}
++                    type="button"
++                    data-testid="im-compact-step-switcher-btn"
++                    aria-haspopup="menu"
++                    aria-expanded={isStepSwitcherOpen}
++                    aria-controls="im-compact-step-switcher-menu"
++                    aria-label={`${selectedLabel || "제안서"} · ${activeStep?.shortLabel ?? ""} ${stepIdx + 1}/${compactStepNav.steps.length}단계 전환`}
++                    onClick={() => {
++                      setIsTopbarMenuOpen(false);
++                      setIsStepSwitcherOpen((prev) => !prev);
++                    }}
++                    className="min-h-[44px] px-[8px] rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-[14px] font-extrabold text-[#0F172A] min-w-0 truncate flex items-center justify-center gap-[4px] cursor-pointer"
++                  >
++                    <span className="truncate">
++                      {activeStep?.shortLabel ?? ""} {stepIdx + 1}/{compactStepNav.steps.length}
++                    </span>
++                    <span aria-hidden="true">{isStepSwitcherOpen ? "▴" : "▾"}</span>
++                  </button>
++
++                  <div
++                    data-testid="workspace-save-status"
++                    data-save-state={saveState}
++                    role="status"
++                    aria-live="polite"
++                    className={`min-h-[32px] px-[6px] py-[4px] rounded-[6px] border text-[14px] font-bold whitespace-nowrap shrink-0 flex items-center ${saveTone}`}
++                  >
++                    <span>{compactSaveText}</span>
++                  </div>
++
++                  <button
++                    ref={topbarOverflowMenuBtnRef}
++                    type="button"
++                    data-testid="workspace-topbar-menu-btn"
++                    aria-haspopup="menu"
++                    aria-expanded={isTopbarMenuOpen}
++                    aria-controls="workspace-topbar-overflow-menu"
++                    onClick={() => {
++                      setIsStepSwitcherOpen(false);
++                      handleTopbarMenuBtnClick();
++                    }}
++                    onKeyDown={handleTopbarMenuBtnKeyDown}
++                    className="min-h-[44px] min-w-[44px] px-[8px] rounded-[8px] border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[14px] font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center justify-center"
++                  >
++                    더보기
++                  </button>
++                </div>
++              );
++            })()
++          ) : topbarCollapseTier === 2 ? (
+             <div className="flex items-center justify-between gap-2 w-full min-w-0">
+               <Link
+                 href={WORKSPACE_IDENTITY[workspace === "common" ? "dealcards" : workspace]?.href || "/broker"}
+@@ -1759,14 +2024,16 @@ export function WorkspaceShell({
+               : "flex"
+           }`}
+         >
+-          {/* Editor Header — aligned on the exact same max-w-4xl horizontal axis as Editor Body */}
++          {/* Editor Header — hidden on streamlined IM mobile editor (merged into single 52px topbar) */}
+           <div
+             data-compact-editor={isCompactEditorLayout ? "true" : "false"}
+-            className="min-h-[48px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 flex items-center shrink-0 bg-white relative z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
++            className={`${
++              isStreamlinedImMobile ? "hidden lg:flex" : "flex"
++            } min-h-[48px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 items-center shrink-0 bg-white relative z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]`}
+           >
+             <div className={`w-full ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0`}>
+               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+-                {!isEmptyCollection && (
++                {!isEmptyCollection && !isStreamlinedImMobile && (
+                   <button
+                     type="button"
+                     data-testid="workspace-mobile-back-to-list-btn"
+@@ -1800,7 +2067,7 @@ export function WorkspaceShell({
+               </div>
+ 
+               <div className="flex flex-wrap items-center gap-2 min-w-0">
+-                {hidePassiveSaveStatusPill &&
++                {isStreamlinedImMobile ? null : hidePassiveSaveStatusPill &&
+                 saveState !== "error" &&
+                 saveState !== "conflict" ? null : renderedSaveStatus ? (
+                   <div
+@@ -1888,7 +2155,7 @@ export function WorkspaceShell({
+                   </span>
+                 </button>
+ 
+-                {mobileView === "editor" && (
++                {mobileView === "editor" && !isStreamlinedImMobile && (
+                   <div className="lg:hidden flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] shrink-0">
+                     <button
+                       ref={mobileEditorTabBtnRef}
+@@ -1916,27 +2183,69 @@ export function WorkspaceShell({
+           </div>
+ 
+           {/* Editor Body (dedicated scroll area below fixed top bar so sticky step tabs never overlap header) */}
+-          <div ref={editorScrollRef} data-testid="workspace-editor-scroll" className="flex-1 min-h-0 overflow-y-auto">
+-            <div className={`p-3 sm:p-5 ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto pb-8 space-y-3`}>
+-              {isCompactEditorLayout && (saveState === "conflict" || saveState === "error") && (
+-                <div
+-                  role="alert"
+-                  data-testid="workspace-compact-save-alert"
+-                  className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-sm font-bold text-rose-950"
+-                >
+-                  {renderedSaveStatus}
+-                </div>
+-              )}
++          <div
++            ref={setEditorScrollNode}
++            data-testid="workspace-editor-scroll"
++            className="flex-1 min-h-0 overflow-y-auto scroll-pb-24"
++          >
++            <div
++              className={`${
++                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "p-3 sm:p-5 pb-8 space-y-3"
++              } ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto`}
++            >
++              {(isCompactEditorLayout || isStreamlinedImMobile) &&
++                (saveState === "conflict" || saveState === "error") && (
++                  <div
++                    role="alert"
++                    data-testid="workspace-compact-save-alert"
++                    className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-sm font-bold text-rose-950"
++                  >
++                    {renderedSaveStatus}
++                  </div>
++                )}
+               {editorSlot || children}
+-              {isCompactEditorLayout && primaryActionSlot && (
+-                <div
+-                  data-testid="workspace-compact-inline-primary-action"
+-                  className="pt-3 border-t border-[#CBD5E1] flex flex-col gap-2"
+-                >
++            </div>
++          </div>
++
++          {/* Primary action mirror when Column 3 is hidden (<1280px desktop, mobile editor) — flex sibling */}
++          {(primaryActionSlot || mobileEditorPrimaryActionSlot) && !isPreviewDrawerOpen && (
++            <div
++              data-testid="workspace-primary-action-mirror"
++              data-keyboard-open={isMobileKeyboardOpen ? "true" : "false"}
++              className={`${
++                isMobileKeyboardOpen ? "hidden xl:hidden" : "xl:hidden"
++              } flex-none shrink-0 z-20 border-t border-[#CBD5E1] bg-white ${
++                isStreamlinedImMobile
++                  ? "p-[8px] pb-[max(8px,env(safe-area-inset-bottom))]"
++                  : "p-3"
++              }`}
++            >
++              {isStreamlinedImMobile ? (
++                <div className="flex items-center gap-[8px] w-full">
++                  {previewSlot && (
++                    <button
++                      type="button"
++                      data-testid="mobile-tab-preview"
++                      aria-pressed={false}
++                      onClick={(e) => {
++                        drawerTriggerRef.current = e.currentTarget;
++                        handleSelectTab("preview");
++                      }}
++                      className="min-h-[53px] px-[12px] py-[8px] rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 text-[15px] font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
++                    >
++                      고객 화면 보기
++                    </button>
++                  )}
++                  <div className="flex-1 min-w-0">
++                    {mobileEditorPrimaryActionSlot ?? primaryActionSlot}
++                  </div>
++                </div>
++              ) : (
++                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                   {previewSlot && (
+                     <button
+                       type="button"
+-                      data-testid="workspace-compact-preview-btn"
++                      data-testid="workspace-mirror-preview-btn"
+                       onClick={(e) => {
+                         if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                           drawerTriggerRef.current = e.currentTarget;
+@@ -1945,47 +2254,15 @@ export function WorkspaceShell({
+                           openPreviewDrawer({ triggerEl: e.currentTarget });
+                         }
+                       }}
+-                      className="lg:hidden min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer"
++                      className="lg:hidden min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
+                     >
+                       {mobileTabLabels.preview} 탭으로 →
+                     </button>
+                   )}
+-                  <div className="w-full min-w-0">{primaryActionSlot}</div>
++                  <div className="flex-1 min-w-0">{primaryActionSlot}</div>
+                 </div>
+               )}
+             </div>
+-          </div>
+-
+-          {/* Primary action mirror when Column 3 is hidden (<1280px desktop, mobile editor) */}
+-          {primaryActionSlot && !isCompactEditorLayout && !isPreviewDrawerOpen && (
+-            <div
+-              data-testid="workspace-primary-action-mirror"
+-              data-keyboard-open={isMobileKeyboardOpen ? "true" : "false"}
+-              className={`${
+-                isMobileKeyboardOpen ? "hidden xl:hidden" : "xl:hidden"
+-              } shrink-0 z-20 p-3 border-t border-[#CBD5E1] bg-white`}
+-            >
+-              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+-                {previewSlot && (
+-                  <button
+-                    type="button"
+-                    data-testid="workspace-mirror-preview-btn"
+-                    onClick={(e) => {
+-                      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+-                        drawerTriggerRef.current = e.currentTarget;
+-                        handleSelectTab("preview");
+-                      } else {
+-                        openPreviewDrawer({ triggerEl: e.currentTarget });
+-                      }
+-                    }}
+-                    className="lg:hidden min-h-[44px] px-3 rounded-lg border border-[#CBD5E1] bg-slate-50 hover:bg-slate-100 text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer"
+-                  >
+-                    {mobileTabLabels.preview} 탭으로 →
+-                  </button>
+-                )}
+-                <div className="flex-1 min-w-0">{primaryActionSlot}</div>
+-              </div>
+-            </div>
+           )}
+         </main>
+ 
+@@ -2125,10 +2402,69 @@ export function WorkspaceShell({
+           <WorkspaceBottomNav
+             tabs={bottomTabs}
+             activeTabId={workspace}
+-            hideOnDetail={mobileView !== "list"}
++            hideOnDetail={mobileView !== "list" || isStreamlinedImMobile}
+           />
+         </div>
+ 
++        {/* ── Compact Step Switcher Layer (Streamlined IM mobile editor) ── */}
++        {isStreamlinedImMobile && isStepSwitcherOpen && compactStepNav && (
++          <div
++            data-testid="im-compact-step-switcher-layer"
++            className="fixed inset-0 z-[80]"
++          >
++            <div
++              data-testid="im-compact-step-switcher-backdrop"
++              aria-hidden="true"
++              onClick={() => {
++                setIsStepSwitcherOpen(false);
++                stepSwitcherBtnRef.current?.focus({ preventScroll: true });
++              }}
++              className="fixed inset-0 z-[80] bg-slate-900/20 backdrop-blur-[1px]"
++            />
++            <div
++              id="im-compact-step-switcher-menu"
++              role="menu"
++              data-testid="im-compact-step-switcher-menu"
++              aria-label="작성 단계 이동"
++              className="fixed left-2 right-2 top-[56px] z-[81] max-w-md mx-auto rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl space-y-1.5"
++            >
++              {selectedLabel && (
++                <div className="px-2.5 py-1.5 border-b border-[#CBD5E1] text-sm font-extrabold text-[#0F172A] break-keep">
++                  {selectedLabel}
++                </div>
++              )}
++              <div className="space-y-1">
++                {compactStepNav.steps.map((step) => {
++                  const active = step.key === compactStepNav.activeKey;
++                  return (
++                    <button
++                      key={step.key}
++                      type="button"
++                      role="menuitem"
++                      data-testid={`im-compact-step-option-${step.key}`}
++                      aria-current={active ? "step" : undefined}
++                      onClick={() => {
++                        setIsStepSwitcherOpen(false);
++                        compactStepNav.onSelectStep(step.key);
++                      }}
++                      className={`w-full min-h-[48px] px-3 py-2 rounded-[10px] text-left text-[15px] font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors ${
++                        active
++                          ? "bg-[#EFF6FF] border border-[#1E40AF] text-[#1E40AF]"
++                          : "border border-transparent text-[#0F172A] hover:bg-slate-100"
++                      }`}
++                    >
++                      <span>{step.label}</span>
++                      <span className="text-sm font-bold shrink-0">
++                        {active ? "현재 단계" : step.done ? "✓ 완료" : ""}
++                      </span>
++                    </button>
++                  );
++                })}
++              </div>
++            </div>
++          </div>
++        )}
++
+         {/* ── Top-Level Overflow Menu Layer (UX-01: outside <header> z-30 stacking context) ── */}
+         {isTopbarMenuOpen && (
+           <div
+@@ -2225,6 +2561,20 @@ export function WorkspaceShell({
+                   );
+                 })}
+               </div>
++              {compactOverflowActions && (
++                <div
++                  data-testid="workspace-overflow-extra-actions"
++                  className="border-t border-slate-200 pt-2 space-y-1.5"
++                  onClickCapture={(e) => {
++                    const target = e.target as HTMLElement | null;
++                    if (target?.closest('[data-close-overflow-menu="true"]')) {
++                      closeTopbarMenu({ restoreFocus: false });
++                    }
++                  }}
++                >
++                  {compactOverflowActions}
++                </div>
++              )}
+               <div className="border-t border-slate-200 pt-2 flex flex-wrap items-center gap-1.5">
+                 <MobileFontScaleButton />
+                 <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />

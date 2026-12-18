@@ -468,6 +468,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const [lastIssuedUrl, setLastIssuedUrl] = useState<{ threadId: string; url: string } | null>(null);
 
   const [currentBrokerId, setCurrentBrokerId] = useState<string>("");
+  const activeBrokerUidRef = useRef<string>("");
+  const listFetchSeqRef = useRef<number>(0);
   const [clientOffset, setClientOffset] = useState<number>(0);
   const [hasMoreClients, setHasMoreClients] = useState<boolean>(false);
   const [totalClientsCount, setTotalClientsCount] = useState<number | null>(null);
@@ -738,6 +740,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       append?: boolean;
       includeArchivedOverride?: boolean;
     }) => {
+      const reqSeq = ++listFetchSeqRef.current;
       try {
         const reqOffset = typeof opts?.offset === "number" && opts.offset > 0 ? Math.trunc(opts.offset) : 0;
         const incArchived =
@@ -749,9 +752,16 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             incArchived ? "&includeArchived=1" : ""
           }`
         );
+        if (reqSeq !== listFetchSeqRef.current) {
+          return;
+        }
         if (res.status === 401 || res.status === 403) {
           setLoadError(null);
           purgeInboxLocalStorage();
+          activeBrokerUidRef.current = "";
+          threadDraftsRef.current = {};
+          setPendingDeleteClient(null);
+          setEditingClientOpen(false);
           setCurrentBrokerId("");
           setThreads([]);
           setSelectedId("");
@@ -763,6 +773,9 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           return;
         }
         const data = await res.json().catch(() => null);
+        if (reqSeq !== listFetchSeqRef.current) {
+          return;
+        }
         if (!data) {
           setLoadError("고객 소통함 응답을 처리하지 못했습니다. 다시 시도해 주세요.");
           return;
@@ -784,9 +797,22 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           extractWorkspaceResponseUserId(data) ||
           (typeof data.viewerBrokerId === "string" && data.viewerBrokerId.trim()) ||
           "";
+        const accountSwitched = Boolean(
+          activeBrokerUidRef.current &&
+            resolvedUid &&
+            activeBrokerUidRef.current !== resolvedUid
+        );
         if (resolvedUid) {
           syncActiveBrokerSessionStorage(resolvedUid);
+          activeBrokerUidRef.current = resolvedUid;
           setCurrentBrokerId(resolvedUid);
+        }
+        if (accountSwitched) {
+          threadDraftsRef.current = {};
+          setPendingDeleteClient(null);
+          setEditingClientOpen(false);
+          setInlineActionError(null);
+          setGlobalInlineError(null);
         }
 
         if (
@@ -808,7 +834,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           const initLen = initialThreadsLenRef.current;
           setThreads((prev) => {
             if (serverThreads.length === 0) {
-              if (opts?.append || (prev.length > 0 && initLen > 0)) {
+              if (!accountSwitched && (opts?.append || (prev.length > 0 && initLen > 0))) {
                 return prev;
               }
               if (resolvedUid) {
@@ -818,7 +844,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             }
 
             const baseList =
-              opts?.append || (initLen > 0 && !opts?.switchToAllOnImport)
+              !accountSwitched && (opts?.append || (initLen > 0 && !opts?.switchToAllOnImport))
                 ? [...prev, ...serverThreads]
                 : serverThreads;
             const byId = new Map<string, InboxThreadItem>();
@@ -864,6 +890,20 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               setSelectedId((curr) => {
                 if (awaitingExplicitSelectionRef.current && !opts?.switchToAllOnImport) {
                   return "";
+                }
+                const deferredTarget = pendingUrlThreadTargetRef.current;
+                if (deferredTarget) {
+                  const urlPool = activeBldId
+                    ? grouped.filter(
+                        (t) => Boolean(t.buildingId) && t.buildingId.trim() === activeBldId
+                      )
+                    : grouped;
+                  const urlMatch = urlPool.find((t) =>
+                    matchesThreadQueryAlias(t, deferredTarget)
+                  );
+                  if (urlMatch) {
+                    return urlMatch.id;
+                  }
                 }
                 if (activeBldId) {
                   const summary = summarizeBuildingInboxScope(grouped, {
@@ -921,9 +961,13 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           });
         }
       } catch {
-        setLoadError("서버에 연결할 수 없어 고객 소통함을 불러오지 못했습니다. 다시 시도해 주세요.");
+        if (reqSeq === listFetchSeqRef.current) {
+          setLoadError("서버에 연결할 수 없어 고객 소통함을 불러오지 못했습니다. 다시 시도해 주세요.");
+        }
       } finally {
-        setInitialLoading(false);
+        if (reqSeq === listFetchSeqRef.current) {
+          setInitialLoading(false);
+        }
       }
     },
     [purgeInboxLocalStorage, includeArchived]
@@ -1057,6 +1101,35 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       void refreshInboxFromServer();
     });
   }, [refreshInboxFromServer]);
+
+  // Save & restore Column 1 list scroll position per broker/filter across returns (R4-20)
+  useEffect(() => {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const listCol = document.querySelector<HTMLElement>('[data-testid="workspace-col-list"]');
+    if (!listCol) return;
+    const scrollKey = `credeal-inbox-list-scroll-v1:${currentBrokerId || "anon"}:${activeFilter}`;
+    if (!initialLoading && threads.length > 0) {
+      try {
+        const savedTop = Number(window.sessionStorage.getItem(scrollKey) || "0");
+        if (Number.isFinite(savedTop) && savedTop > 0) {
+          listCol.scrollTop = savedTop;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    const onScroll = () => {
+      try {
+        window.sessionStorage.setItem(scrollKey, String(listCol.scrollTop));
+      } catch {
+        // ignore storage errors
+      }
+    };
+    listCol.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      listCol.removeEventListener("scroll", onScroll);
+    };
+  }, [activeFilter, currentBrokerId, initialLoading, threads.length]);
 
   // Close client registration / edit modals on Escape key (IB-26)
   useEffect(() => {
@@ -3919,6 +3992,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             totalClientsCount={totalClientsCount}
             onLoadMoreClients={handleLoadMoreClients}
             loadError={loadError}
+            initialLoading={initialLoading}
             onRetryLoad={() => {
               void refreshInboxFromServer();
             }}
@@ -4010,6 +4084,21 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             onCloseAlimtalkUpgradeSheet={() => setShowAlimtalkUpgradeSheet(false)}
             onConfirmLockLink={handleConfirmLockLink}
             onUnlockLink={handleUnlockLink}
+            confirmLockOpen={confirmLockOpen}
+            lockEntireBuilding={lockEntireBuilding}
+            correctionNoticeOpen={correctionNoticeOpen}
+            correctionNoticeText={correctionNoticeText}
+            onOpenConfirmLock={() => setConfirmLockOpen(true)}
+            onCancelConfirmLock={() => {
+              setConfirmLockOpen(false);
+              setLockEntireBuilding(false);
+            }}
+            onLockEntireBuildingChange={setLockEntireBuilding}
+            onOpenCorrectionNotice={() => setCorrectionNoticeOpen(true)}
+            onCancelCorrectionNotice={() => setCorrectionNoticeOpen(false)}
+            onCorrectionNoticeTextChange={setCorrectionNoticeText}
+            onPublishCorrectionNotice={() => handlePublishCorrectionNotice()}
+            onClearCorrectionNotice={() => handleClearCorrectionNotice()}
             onCopyClientEmail={handleCopyClientEmail}
             onGenerateAiReply={handleGenerateAiReply}
             onConvertAnonToClient={handleConvertAnonToClient}

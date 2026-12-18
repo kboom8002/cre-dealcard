@@ -16,7 +16,6 @@ import {
   generateAiOgHeadline,
   type Card4Data,
 } from '@/lib/deal-card/card4-schema';
-import { findExactAskingPriceLeakages } from '@/lib/deal-card/blind-guard';
 import {
   evaluateDealCardReadiness,
   projectPublicDealCardDisplay,
@@ -78,7 +77,7 @@ export interface PreSendConfirmationSheetProps {
   expectedRevision?: PreSendExpectedRevision | number | null;
 }
 
-const SYNTHETIC_PRIVATE_MARKER_RE = /\bTEST-PRIVATE-[A-Z0-9-]+\b/g;
+const SYNTHETIC_PRIVATE_MARKER_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
 
 function detectSyntheticPrivateMarkerViolations(card4: Card4Data): BlindViolation[] {
   const pts = Array.isArray(card4.points)
@@ -201,9 +200,6 @@ export function PreSendConfirmationSheet({
       ),
   );
   const sensitiveWarnings = [...blindResult.violations, ...syntheticViolations];
-  const hasAskingPriceLeakageInCopy = [...card4.points, card4.headline || ''].some(
-    (txt) => findExactAskingPriceLeakages(txt).length > 0,
-  );
 
   // Open/close transition lifecycle ONLY: reset scrollTop=0 & focus top heading on false -> true;
   // restore opener focus ONLY on true -> false (never on mid-open re-renders or copy state updates).
@@ -219,6 +215,7 @@ export function PreSendConfirmationSheet({
           : previousFocusRef.current;
 
       const focusInitial = (onlyIfFocusUnmoved: boolean) => {
+        if (onlyIfFocusUnmoved && skipRestoreFocusRef.current) return;
         if (dialogRef.current) {
           dialogRef.current.scrollTop = 0;
         }
@@ -437,6 +434,7 @@ export function PreSendConfirmationSheet({
   const effectiveAreaResult = imReconciliation?.areaResult ?? fallbackAreaReconciliation;
   const hasImAreaConflict = Boolean(
     effectiveAreaResult?.hasMismatch ||
+      imReconciliation?.blocked ||
       (imReconciliation?.hasMismatch &&
         imReconciliation.reasons.some((r) => /면적|연면적|대지|토지/.test(r))) ||
       publishError?.code === 'AREA_BAND_MISMATCH',
@@ -627,7 +625,7 @@ export function PreSendConfirmationSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
       role="dialog"
       aria-modal="true"
       aria-labelledby="presend-modal-title"
@@ -644,7 +642,7 @@ export function PreSendConfirmationSheet({
       />
       <div
         ref={dialogRef}
-        className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-3xl border border-slate-300 shadow-2xl"
+        className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-[16px] border border-[#64748B]"
       >
         {/* Sticky Header: Title + Target Region/Use + Blind Scope + Close Button */}
         <div
@@ -697,24 +695,26 @@ export function PreSendConfirmationSheet({
           {/* Top Status & Critical Guard Banners (immediately visible above fold at 390x844 @ 21px & 375x400) */}
           <div
             data-testid="presend-publish-status-banner"
-            className={`rounded-lg border px-3.5 py-2.5 text-sm font-bold break-keep ${
+            className={`rounded-[10px] border px-3.5 py-2 text-sm font-bold break-keep ${
               effectivePublishedSummary.isPublished
                 ? effectivePublishedSummary.hasUnpublishedEdits
                   ? 'border-amber-300 bg-amber-50 text-amber-950'
                   : 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
-                : 'border-slate-200 bg-slate-50 text-slate-800'
+                : 'border-[#64748B] bg-slate-50 text-slate-800'
             }`}
           >
             {effectivePublishedSummary.isPublished ? (
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <span>
-                  현재 고객에게 보이는 판
+                  현재 고객에게 보이는 판 · 고객 공개 중
                   {typeof effectivePublishedSummary.version === 'number'
                     ? ` (v${effectivePublishedSummary.version})`
                     : ''}
-                  {effectivePublishedSummary.hasUnpublishedEdits
+                  {hasAreaBlock
+                    ? ' · 수정본 면적 확인 필요'
+                    : effectivePublishedSummary.hasUnpublishedEdits
                     ? ' · 수정 중인 초안 반영 전'
-                    : ' · 공개 중'}
+                    : ' · 최신 판 반영'}
                 </span>
                 {effectivePublishedSummary.publishedAt && (
                   <span className="text-sm font-semibold opacity-80">
@@ -722,80 +722,90 @@ export function PreSendConfirmationSheet({
                   </span>
                 )}
               </div>
+            ) : isAreaVerificationPending ? (
+              <span>확인 중 (연결된 기본 IM 면적 확인 대기)</span>
+            ) : hasImAreaConflict ||
+              missingRequired.length > 0 ||
+              sensitiveWarnings.length > 0 ||
+              readiness.priceConflicts.length > 0 ||
+              !readiness.priceBandValid ? (
+              <span>
+                {missingRequired.length > 0 && !hasImAreaConflict && sensitiveWarnings.length === 0
+                  ? '작성 중 (필수 항목 입력 필요)'
+                  : '▲ 면적 확인 필요'}
+              </span>
+            ) : isAllValid ? (
+              <span>보낼 준비 완료 (아직 고객에게 공개되지 않았어요)</span>
             ) : (
-              <span>아직 고객에게 공개되지 않았어요 (초안 검수 중)</span>
+              <span>작성 중 (저장 후 공개 준비 완료)</span>
             )}
-            {effectivePublishedSummary.isPublished &&
-              (effectivePublishedSummary.area || effectivePublishedSummary.priceBand) && (
-                <p className="mt-1 text-sm font-semibold opacity-90">
-                  {[effectivePublishedSummary.area, effectivePublishedSummary.priceBand]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              )}
           </div>
 
-          {hasAreaBlock && (
-            <div
-              role="alert"
-              data-testid="presend-im-area-conflict-alert"
-              className="p-4 rounded-lg border-2 border-red-400 bg-red-50 text-red-950 space-y-2.5"
-            >
-              <div className="space-y-1">
-                <p className="text-base font-extrabold text-red-950 break-keep">
-                  ⚠ 면적이 서로 달라요. 카드와 제안서를 확인해 주세요.
-                </p>
-                <p className="text-sm font-semibold text-red-900 break-keep">
-                  불일치가 사라질 때까지 고객용 공개와 복사를 보류합니다.
-                </p>
-                {brokerAreaComparisonReadout && (
-                  <p
-                    data-testid="presend-im-area-broker-readout"
-                    className="rounded-lg border border-red-200 bg-white/90 px-3 py-2 text-sm font-bold text-red-950 break-keep"
-                  >
-                    중개사 확인용: {brokerAreaComparisonReadout}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                data-testid="presend-jump-im-area-btn"
-                onClick={() => {
-                  jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
-                }}
-                className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-base font-extrabold transition cursor-pointer"
-              >
-                면적 확인하기
-              </button>
-            </div>
-          )}
-
-          {isStaleRevision && !publishError && (
-            <div
-              role="alert"
-              data-testid="presend-stale-revision-alert"
-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 text-sm font-bold break-keep"
-            >
-              ⚠ 다른 창에서 매물 내용이 갱신되어 이전 판은 바로 발행하지 않았습니다. 최신 판을 불러온 뒤 다시 확인해 주세요.
-            </div>
-          )}
-
-          {publishError && (
-            <div
-              role="alert"
-              data-testid="presend-publish-error"
-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 space-y-2.5"
-            >
-              <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
-              {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
-                <Link
-                  href="/broker/profile"
-                  data-testid="presend-profile-link"
-                  onClick={handleClose}
-                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
+          {(hasAreaBlock || (isStaleRevision && !publishError) || publishError) && (
+            <div className="space-y-2">
+              {hasAreaBlock && (
+                <div
+                  role="alert"
+                  data-testid="presend-im-area-conflict-alert"
+                  className="p-3.5 rounded-[10px] border-2 border-red-400 bg-red-50 text-red-950 space-y-2.5"
                 >
-                  중개사 프로필 완성하기 →
-                </Link>
+                  <div className="space-y-1">
+                    <p className="text-base font-extrabold text-red-950 break-keep">
+                      ⚠ 면적이 서로 달라요. 카드와 제안서를 확인해 주세요.
+                    </p>
+                    <p className="text-sm font-semibold text-red-900 break-keep">
+                      불일치가 사라질 때까지 고객용 공개와 복사를 보류합니다.
+                    </p>
+                    {brokerAreaComparisonReadout && (
+                      <p
+                        data-testid="presend-im-area-broker-readout"
+                        className="rounded-[8px] border border-red-200 bg-white px-3 py-2 text-sm font-bold text-red-950 break-keep"
+                      >
+                        중개사 확인용: {brokerAreaComparisonReadout}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="presend-jump-im-area-btn"
+                    onClick={() => {
+                      jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
+                    }}
+                    className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-base font-extrabold transition cursor-pointer"
+                  >
+                    면적 확인하기
+                  </button>
+                </div>
+              )}
+
+              {isStaleRevision && !publishError && (
+                <div
+                  role="alert"
+                  data-testid="presend-stale-revision-alert"
+                  className="p-3.5 rounded-[10px] border border-red-300 bg-red-50 text-red-900 text-sm font-bold break-keep"
+                >
+                  ⚠ 다른 창에서 매물 내용이 갱신되어 이전 판은 바로 발행하지 않았습니다. 최신 판을 불러온 뒤 다시 확인해 주세요.
+                </div>
+              )}
+
+              {publishError && (
+                <div
+                  role="alert"
+                  data-testid="presend-publish-error"
+                  className="p-3.5 rounded-[10px] border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+                >
+                  <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
+                  {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
+                    <Link
+                      href="/broker/profile"
+                      data-testid="presend-profile-link"
+                      onClick={handleClose}
+                      className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
+                    >
+                      중개사 프로필 완성하기 →
+                    </Link>
+                  )}
+                </div>
               )}
             </div>
           )}
@@ -898,201 +908,225 @@ export function PreSendConfirmationSheet({
             </div>
           </div>
 
-          {/* Validation / Save Alerts (only shown when something needs attention) */}
+          {/* Consolidated Pre-Send Check Summary (replaces multi-card alert stacking) */}
+          {(() => {
+            const hasPriceConflict = readiness.priceConflicts.length > 0;
+            const hasBlindViolation = sensitiveWarnings.length > 0 || !blindResult.isValid;
+            const hasPriceBandError = !readiness.priceBandValid;
+            const hasSaveFailed = saveStepState === 'failed';
+            const showAreaAdvisory = missingRequired.length === 0 && !readiness.hasArea;
+            const blockerCount =
+              (missingRequired.length > 0 ? 1 : 0) +
+              (hasPriceConflict ? 1 : 0) +
+              (hasBlindViolation ? 1 : 0) +
+              (hasPriceBandError ? 1 : 0) +
+              (hasSaveFailed ? 1 : 0);
 
-          {missingRequired.length > 0 && (
-            <div
-              role="alert"
-              className="p-4 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
-            >
-              <span>⚠ {missingRequired.join(', ')} 항목을 먼저 입력해 주세요.</span>
-              {onJumpToField && (
-                <button
-                  type="button"
-                  data-testid="presend-jump-missing-btn"
-                  onClick={() => {
-                    const firstMissing = missingRequired[0];
-                    const unitId =
-                      firstMissing === TERMS.regionLabel
-                        ? 'dc-unit-region'
-                        : firstMissing === TERMS.useLabel
-                        ? 'dc-unit-use'
-                        : 'dc-unit-price';
-                    jumpToEditorUnit(unitId, firstMissing);
-                  }}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-bold cursor-pointer shrink-0"
-                >
-                  입력칸으로 이동
-                </button>
-              )}
-            </div>
-          )}
+            if (blockerCount === 0 && !showAreaAdvisory) return null;
 
-          {missingRequired.length === 0 && !readiness.hasArea && (
-            <div
-              role="status"
-              data-testid="presend-area-advisory"
-              className="p-3.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
-            >
-              <span>참고: 면적은 선택 입력입니다. 비워 두면 받는 화면에서 면적 칸이 생략됩니다.</span>
-              <button
-                type="button"
-                data-testid="presend-jump-area-btn"
-                onClick={() => {
-                  jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
-                }}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-sm font-bold transition cursor-pointer shrink-0"
+            return (
+              <div
+                data-testid="presend-check-summary"
+                className={`rounded-[10px] border p-3.5 space-y-2.5 ${
+                  blockerCount > 0
+                    ? 'border-red-300 bg-red-50/80 text-red-950'
+                    : 'border-amber-300 bg-amber-50 text-amber-950'
+                }`}
               >
-                돌아가 면적 채우기
-              </button>
-            </div>
-          )}
-
-          {readiness.priceConflicts.length > 0 && (
-            <div
-              role="alert"
-              data-testid="presend-price-conflict-alert"
-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 space-y-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <p className="text-base font-bold">
-                  ⚠ 공개 가격과 문구 안의 호가가 서로 다릅니다
-                </p>
-                {onJumpToField && (
-                  <button
-                    type="button"
-                    data-testid="presend-jump-price-conflict-btn"
-                    onClick={() => {
-                      const firstConflict = readiness.priceConflicts[0];
-                      const unitId =
-                        typeof firstConflict?.pointIndex === 'number'
-                          ? `dc-unit-point-${firstConflict.pointIndex}`
-                          : 'dc-unit-headline';
-                      jumpToEditorUnit(unitId, firstConflict?.fieldLabel || '호가를 맞출 문구');
-                    }}
-                    className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
-                  >
-                    해당 칸으로 이동
-                  </button>
+                {blockerCount > 0 && (
+                  <p className="text-sm font-extrabold text-red-950">
+                    보내기 전 확인 항목 {blockerCount}건
+                  </p>
                 )}
-              </div>
-              <ul className="space-y-1">
-                {readiness.priceConflicts.map((c, idx) => (
-                  <li key={idx} className="text-sm text-red-800 font-medium break-keep">
-                    • {c.reason}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
 
-          {(sensitiveWarnings.length > 0 || !blindResult.isValid) && (
-            <div
-              role="alert"
-              data-testid="presend-blind-alert"
-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 space-y-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <p className="text-base font-bold">
-                  ⚠ 건물 위치 또는 호가가 드러날 수 있는 표현을 고쳐 주세요
-                </p>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {hasAskingPriceLeakageInCopy && onAutoMask && (
-                    <button
-                      type="button"
-                      data-testid="presend-fix-asking-price-btn"
-                      onClick={onAutoMask}
-                      className="min-h-[44px] px-3 py-2 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-extrabold transition cursor-pointer"
+                <div className="divide-y divide-red-200/70 space-y-2.5">
+                  {missingRequired.length > 0 && (
+                    <div
+                      role="alert"
+                      className="pt-2 first:pt-0 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
                     >
-                      가격 구간으로 맞추기
-                    </button>
+                      <span>⚠ {missingRequired.join(', ')} 항목을 먼저 입력해 주세요.</span>
+                      {onJumpToField && (
+                        <button
+                          type="button"
+                          data-testid="presend-jump-missing-btn"
+                          onClick={() => {
+                            const firstMissing = missingRequired[0];
+                            const unitId =
+                              firstMissing === TERMS.regionLabel
+                                ? 'dc-unit-region'
+                                : firstMissing === TERMS.useLabel
+                                ? 'dc-unit-use'
+                                : 'dc-unit-price';
+                            jumpToEditorUnit(unitId, firstMissing);
+                          }}
+                          className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-slate-900 font-bold cursor-pointer shrink-0"
+                        >
+                          입력칸으로 이동
+                        </button>
+                      )}
+                    </div>
                   )}
-                  {onAutoMask && (
-                    <button
-                      type="button"
-                      data-testid="presend-auto-mask-btn"
-                      onClick={onAutoMask}
-                      className="min-h-[48px] px-3.5 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer"
+
+                  {showAreaAdvisory && (
+                    <div
+                      role="status"
+                      data-testid="presend-area-advisory"
+                      className="pt-2 first:pt-0 text-sm font-semibold text-amber-950 flex flex-wrap items-center justify-between gap-2"
                     >
-                      민감정보 자동으로 가리기
-                    </button>
+                      <span>참고: 면적은 선택 입력입니다. 비워 두면 받는 화면에서 면적 칸이 생략됩니다.</span>
+                      <button
+                        type="button"
+                        data-testid="presend-jump-area-btn"
+                        onClick={() => {
+                          jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
+                        }}
+                        className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-amber-100 text-amber-950 text-sm font-bold transition cursor-pointer shrink-0"
+                      >
+                        돌아가 면적 채우기
+                      </button>
+                    </div>
                   )}
-                  {onJumpToField && (
-                    <button
-                      type="button"
-                      data-testid="presend-jump-blind-btn"
-                      onClick={() => {
-                        const unitId = resolveBlindViolationUnitId(
-                          sensitiveWarnings[0]?.pointIndex,
-                        );
-                        jumpToEditorUnit(unitId, '문구 수정');
-                      }}
-                      className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+
+                  {hasPriceConflict && (
+                    <div
+                      role="alert"
+                      data-testid="presend-price-conflict-alert"
+                      className="pt-2 first:pt-0 space-y-1.5"
                     >
-                      해당 칸으로 이동
-                    </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-red-950">
+                          ⚠ 공개 가격과 문구 안의 호가가 서로 다릅니다
+                        </p>
+                        {onJumpToField && (
+                          <button
+                            type="button"
+                            data-testid="presend-jump-price-conflict-btn"
+                            onClick={() => {
+                              const firstConflict = readiness.priceConflicts[0];
+                              const unitId =
+                                typeof firstConflict?.pointIndex === 'number'
+                                  ? `dc-unit-point-${firstConflict.pointIndex}`
+                                  : 'dc-unit-headline';
+                              jumpToEditorUnit(unitId, firstConflict?.fieldLabel || '호가를 맞출 문구');
+                            }}
+                            className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+                          >
+                            해당 칸으로 이동
+                          </button>
+                        )}
+                      </div>
+                      <ul className="space-y-0.5">
+                        {readiness.priceConflicts.map((c, idx) => (
+                          <li key={idx} className="text-sm text-red-800 font-medium break-keep">
+                            • {c.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {hasBlindViolation && (
+                    <div
+                      role="alert"
+                      data-testid="presend-blind-alert"
+                      className="pt-2 first:pt-0 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-sm font-bold text-red-950">
+                          ⚠ 건물 위치 또는 호가가 드러날 수 있는 표현을 고쳐 주세요
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {onAutoMask && (
+                            <button
+                              type="button"
+                              data-testid="presend-auto-mask-btn"
+                              onClick={onAutoMask}
+                              className="min-h-[48px] px-3.5 py-2 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer"
+                            >
+                              민감정보 자동으로 가리기
+                            </button>
+                          )}
+                          {onJumpToField && (
+                            <button
+                              type="button"
+                              data-testid="presend-jump-blind-btn"
+                              onClick={() => {
+                                const unitId = resolveBlindViolationUnitId(
+                                  sensitiveWarnings[0]?.pointIndex,
+                                );
+                                jumpToEditorUnit(unitId, '문구 수정');
+                              }}
+                              className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+                            >
+                              해당 칸으로 이동
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <ul className="space-y-0.5">
+                        {sensitiveWarnings.map((v, i) => (
+                          <li key={i} className="text-sm text-red-800 font-medium break-keep">
+                            • {v.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {hasPriceBandError && (
+                    <div
+                      role="alert"
+                      data-testid="presend-priceband-alert"
+                      className="pt-2 first:pt-0 flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-bold text-red-950">⚠ 블라인드 가격 구간을 확인해 주세요</p>
+                        <p className="text-sm text-red-800 font-medium">
+                          {readiness.priceBandReason || '정확한 매매가를 직접 노출하지 않고 5% 이상 구간으로 입력해 주세요.'}
+                        </p>
+                      </div>
+                      {onJumpToField && (
+                        <button
+                          type="button"
+                          data-testid="presend-jump-priceband-btn"
+                          onClick={() => {
+                            jumpToEditorUnit('dc-unit-price', TERMS.priceLabel);
+                          }}
+                          className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer shrink-0"
+                        >
+                          가격 구간으로 맞추기
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {hasSaveFailed && (
+                    <div
+                      role="alert"
+                      className="pt-2 first:pt-0 flex items-center justify-between gap-3"
+                    >
+                      <span className="text-sm font-bold text-red-900">
+                        ⚠ 저장이 완료되지 않았어요.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleRetrySave}
+                        className="min-h-[48px] px-4 py-2 rounded-[8px] bg-red-700 text-white text-sm font-bold hover:bg-red-800 transition cursor-pointer"
+                      >
+                        다시 저장
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
-              <ul className="space-y-1">
-                {sensitiveWarnings.map((v, i) => (
-                  <li key={i} className="text-sm text-red-800 font-medium break-keep">
-                    • {v.reason}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {!readiness.priceBandValid && (
-            <div
-              role="alert"
-              data-testid="presend-priceband-alert"
-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 flex flex-wrap items-center justify-between gap-2.5"
-            >
-              <div className="space-y-1">
-                <p className="text-base font-bold">⚠ 블라인드 가격 구간을 확인해 주세요</p>
-                <p className="text-sm text-red-800 font-medium">
-                  {readiness.priceBandReason || '정확한 매매가를 직접 노출하지 않고 5% 이상 구간으로 입력해 주세요.'}
-                </p>
-              </div>
-              {onJumpToField && (
-                <button
-                  type="button"
-                  data-testid="presend-jump-priceband-btn"
-                  onClick={() => {
-                    jumpToEditorUnit('dc-unit-price', TERMS.priceLabel);
-                  }}
-                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer shrink-0"
-                >
-                  가격 구간으로 맞추기
-                </button>
-              )}
-            </div>
-          )}
+            );
+          })()}
 
           {saveStepState === 'flushing' && (
             <p className="text-sm font-semibold text-slate-600" role="status">
               변경 내용을 저장하고 있어요…
             </p>
-          )}
-
-          {saveStepState === 'failed' && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-lg border border-red-300 bg-red-50 flex items-center justify-between gap-3"
-            >
-              <span className="text-sm font-bold text-red-900">
-                ⚠ 저장이 완료되지 않았어요.
-              </span>
-              <button
-                type="button"
-                onClick={handleRetrySave}
-                className="min-h-[48px] px-4 py-2 rounded-lg bg-red-700 text-white text-sm font-bold hover:bg-red-800 transition"
-              >
-                다시 저장
-              </button>
-            </div>
           )}
 
           {actionFeedback && (
@@ -1178,7 +1212,7 @@ export function PreSendConfirmationSheet({
               data-testid="presend-kakao-btn"
               onClick={handleKakaoSend}
               disabled={!isAllValid || isSubmitting}
-              className="w-full min-h-[56px] px-5 py-3 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black shadow-sm transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
+              className="w-full min-h-[56px] px-5 py-3 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
             >
               <span>
                 {isSubmitting
@@ -1188,7 +1222,7 @@ export function PreSendConfirmationSheet({
                   : '공개 링크 만들고 카톡 열기'}
               </span>
               {effectivePublishedSummary.isPublished && (
-                <span className="rounded bg-slate-900/10 px-1.5 py-0.5 text-sm font-bold">
+                <span className="rounded-[4px] bg-slate-900/10 px-1.5 py-0.5 text-sm font-bold">
                   현재 공개본 v{publishedVersion}
                 </span>
               )}
@@ -1200,7 +1234,7 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-copy-summary-btn"
                 onClick={handleCopySummary}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-[#64748B] bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>
                   {isPublished ? '요약문+링크 다시 복사' : '공개 링크 만들고 요약+링크 복사'}
@@ -1215,7 +1249,7 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-copy-btn"
                 onClick={handleCopy}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-[#64748B] hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>{isPublished ? '링크 다시 복사' : '공개 링크 만들고 링크 복사'}</span>
                 {effectivePublishedSummary.isPublished && (

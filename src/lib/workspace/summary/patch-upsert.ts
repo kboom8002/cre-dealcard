@@ -40,12 +40,19 @@ import type { PatchContext } from "./patch-lifecycle";
 import { handlePatchWorkspaceImUpsert } from "./patch-upsert-im";
 
 function normalizeDisclosurePolicyValue(policy?: Card4Data["disclosurePolicy"] | null) {
+  const rec = (policy || {}) as Record<string, unknown>;
   return {
     regionLevel: policy?.regionLevel === "gu" ? "gu" : "dong",
     areaMode:
       policy?.areaMode === "band" || policy?.areaMode === "hidden"
         ? policy.areaMode
         : "exact",
+    ...(typeof rec.hideAddressDetail === "boolean"
+      ? { hideAddressDetail: rec.hideAddressDetail }
+      : {}),
+    ...(typeof rec.hideTenantNames === "boolean"
+      ? { hideTenantNames: rec.hideTenantNames }
+      : {}),
   };
 }
 
@@ -73,7 +80,9 @@ function areCanonicalDraftStatesEqual(params: {
   const nextPolicy = normalizeDisclosurePolicyValue(outCard4.disclosurePolicy);
   if (
     prevPolicy.regionLevel !== nextPolicy.regionLevel ||
-    prevPolicy.areaMode !== nextPolicy.areaMode
+    prevPolicy.areaMode !== nextPolicy.areaMode ||
+    prevPolicy.hideAddressDetail !== nextPolicy.hideAddressDetail ||
+    prevPolicy.hideTenantNames !== nextPolicy.hideTenantNames
   ) {
     return false;
   }
@@ -431,9 +440,11 @@ export async function handlePatchWorkspaceUpsert(
     }
   }
 
+  const isDuplicateAction = ctx.action === "duplicate" || body?.isDuplicate === true;
   if (
     existingWs &&
     !isExplicitPublish &&
+    !isDuplicateAction &&
     areCanonicalDraftStatesEqual({
       existingWs,
       outCard4,
@@ -474,6 +485,7 @@ export async function handlePatchWorkspaceUpsert(
         : {}),
       version: existingWs.version,
       updatedAt: existingWs.updatedAt,
+      updated_at: existingWs.updatedAt,
       hasUnpublishedEdits: Boolean(existingDraft.hasUnpublishedEdits),
       hash: existingWs.docHash || existingCard4.card4_hash || incomingSigHash,
     });

@@ -140,7 +140,7 @@ export function DealCardPreviewColumn({
         }}
         className={
           lifecycle === "published_dirty"
-            ? "sticky -top-3 z-20 -mx-3 -mt-3 bg-[#F5F5F7] px-3 pt-2.5 pb-2 shadow-[0_6px_12px_-8px_rgba(15,23,42,0.18)]"
+            ? "sticky -top-3 z-20 -mx-3 -mt-3 bg-[#F5F5F7] px-3 pt-2.5 pb-2 border-b border-[#CBD5E1]"
             : lifecycle === "live_draft"
             ? "sr-only"
             : ""
@@ -278,7 +278,7 @@ export function DealCardPreviewColumn({
       {lifecycle === "published_clean" && normalizedDealId && (
         <div
           data-testid="dealcard-cross-door-handoff"
-          className="rounded-2xl border border-slate-200/90 bg-white/90 p-3.5 space-y-2.5"
+          className="rounded-[12px] border border-[#CBD5E1] bg-white p-3.5 space-y-2.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-extrabold text-[#1D1D1F]">
@@ -286,7 +286,7 @@ export function DealCardPreviewColumn({
             </p>
             <span
               data-testid="dealcard-published-clean-badge"
-              className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-extrabold text-emerald-900"
+              className="inline-flex items-center rounded-[4px] border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-extrabold text-emerald-900"
             >
               {TERMS.statusPublished} · 링크 공개 중
             </span>
@@ -295,9 +295,9 @@ export function DealCardPreviewColumn({
             <Link
               href={`/broker/w/newsletter?addDealId=${encodeURIComponent(normalizedDealId)}`}
               data-testid="dealcard-handoff-newsletter-link"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
             >
-              📰 이번 호 부동산뉴스 초안에 담기 →
+              이번 호 부동산뉴스 초안에 담기 →
             </Link>
             {(() => {
               const resolvedImHref =
@@ -306,10 +306,10 @@ export function DealCardPreviewColumn({
                 imTargetStatus ?? (linkedImSummary ? "linked" : "none");
               const handoffImLabel =
                 resolvedImStatus === "linked"
-                  ? "📊 연결된 제안서(IM) 열기 →"
+                  ? "연결된 제안서(IM) 열기 →"
                   : resolvedImStatus === "ambiguous"
-                  ? "📊 제안서(IM) 버전 선택 →"
-                  : "📊 이 매물로 제안서(IM) 만들기 →";
+                  ? "제안서(IM) 버전 선택 →"
+                  : "제안서(IM) 만들기 →";
               return (
                 <Link
                   href={resolvedImHref}
@@ -322,7 +322,7 @@ export function DealCardPreviewColumn({
                     e.preventDefault();
                     onOpenImTarget(resolvedImHref);
                   }}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white/90 px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
                 >
                   {handoffImLabel}
                 </Link>

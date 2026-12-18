@@ -71,6 +71,68 @@ export const maxDuration = 120;
 const MAX_IDEMPOTENCY_CACHE_SIZE = 200;
 const IDEMPOTENCY_CACHE = new Map<string, any>();
 
+const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
+
+function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 6 || value === null || value === undefined) return;
+  if (typeof value === 'string') {
+    const matches = value.match(CANARY_TOKEN_RE);
+    if (matches) {
+      for (const m of matches) out.add(m.toUpperCase());
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
+        continue;
+      }
+      collectCanaryTokens(v, out, depth + 1);
+    }
+  }
+}
+
+function findQuickGeneratePhotoFailure(rawBody: Record<string, unknown>): string | null {
+  if (rawBody.photoUploadFailed === true || rawBody.uploadFailed === true) {
+    return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 제거하거나 다시 올려 주세요.';
+  }
+  for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
+    const list = rawBody[key];
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (typeof item === 'string') {
+        if (/^blob:/i.test(item.trim())) {
+          return '임시 사진(blob:) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+        }
+        continue;
+      }
+      if (item && typeof item === 'object') {
+        const rec = item as Record<string, unknown>;
+        const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
+        if (
+          rec.uploadFailed === true ||
+          rec.failed === true ||
+          st === 'failed' ||
+          st === 'error' ||
+          st === 'uploading' ||
+          st === 'pending'
+        ) {
+          return '사진 업로드에 실패했거나 완료되지 않은 항목이 있습니다.';
+        }
+        const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
+        if (/^blob:/i.test(url)) {
+          return '임시 사진(blob:) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export async function POST(req: NextRequest) {
   const auth = await requireBroker(req);
   if (auth.error) return auth.error;
@@ -237,22 +299,28 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (resolvedExistingBuildingId && shouldPersistDb && !preResolvedDealCardWs) {
+  let linkedDealCardLookupFailed = false;
+  const explicitLinkedTargetId = resolvedExistingBuildingId || requestedBuildingId || legacyBuildingId;
+  if (explicitLinkedTargetId && !preResolvedDealCardWs) {
     try {
       if (!preLookupSupabase) {
         const { createServiceClient } = await import('@/lib/supabase/service');
         preLookupSupabase = createServiceClient();
       }
-      if (preLookupSupabase) {
+      if (preLookupSupabase && typeof preLookupSupabase.from === 'function') {
         const ownerScope = isAdmin ? undefined : existingOwnerId || userId;
-        preResolvedDealCardWs =
-          (await getWorkspaceItemByAnyId(preLookupSupabase, resolvedExistingBuildingId, 'dealcard', ownerScope).catch(() => null)) ||
-          (legacyBuildingId
-            ? await getWorkspaceItemByAnyId(preLookupSupabase, legacyBuildingId, 'dealcard', ownerScope).catch(() => null)
-            : null);
+        try {
+          preResolvedDealCardWs =
+            (await getWorkspaceItemByAnyId(preLookupSupabase, explicitLinkedTargetId, 'dealcard', ownerScope)) ||
+            (legacyBuildingId && legacyBuildingId !== explicitLinkedTargetId
+              ? await getWorkspaceItemByAnyId(preLookupSupabase, legacyBuildingId, 'dealcard', ownerScope)
+              : null);
+        } catch {
+          linkedDealCardLookupFailed = true;
+        }
       }
     } catch {
-      // Non-blocking DealCard pre-read
+      linkedDealCardLookupFailed = true;
     }
   }
 
@@ -564,6 +632,116 @@ export async function POST(req: NextRequest) {
   });
 
   const persistedOwnerId = existingOwnerId || userId;
+
+  // R4-05: Pre-flight fail-closed gates on explicit publish BEFORE statutory/rentroll gates
+  // or any memory/DB write, ensuring clear '수정 필요' / '재확인 대기' outcomes.
+  const explicitPublishPreCheck =
+    body.preservePublishedSnapshot !== true &&
+    (body.publishStatus === 'published' || body.status === 'published');
+  if (explicitPublishPreCheck) {
+    const prePhotoFailReason = findQuickGeneratePhotoFailure(body as Record<string, unknown>);
+    if (prePhotoFailReason) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=photos`,
+          code: 'PHOTO_UPLOAD_FAILED',
+          error: prePhotoFailReason,
+        },
+        { status: 422 },
+      );
+    }
+
+    const preCanarySet = new Set<string>();
+    collectCanaryTokens(
+      {
+        title: body.title,
+        heroTitle: body.heroTitle,
+        closingLine: body.closingLine,
+        points: body.points,
+        photos: body.photos,
+        sections: fullDocBody.sections,
+        card4,
+      },
+      preCanarySet,
+    );
+    if (preCanarySet.size > 0) {
+      const markers = Array.from(preCanarySet);
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=copy`,
+          code: 'BLIND_VIOLATION',
+          markers,
+          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 공개 발행할 수 없습니다.`,
+        },
+        { status: 422 },
+      );
+    }
+
+    if (linkedDealCardLookupFailed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '재확인 대기',
+          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(buildingId)}?focus=dc-unit-area`,
+          code: 'LINKED_DEALCARD_LOOKUP_FAILED',
+          error: '연결된 딜카드 확인에 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+        },
+        { status: 503 },
+      );
+    }
+
+    if (preResolvedDealCardWs) {
+      const preLinkedCard4 =
+        ((preResolvedDealCardWs.draftPayload as Record<string, unknown> | null)?.card4 as
+          | Partial<Card4Data>
+          | undefined) ??
+        ((preResolvedDealCardWs.publishedSnapshot as Record<string, unknown> | null)?.card4 as
+          | Partial<Card4Data>
+          | undefined);
+      if (preLinkedCard4) {
+        const preLinkedReconcile = reconcileAreaAgainstLinkedIm(
+          preLinkedCard4 as Card4Data,
+          {
+            buildingId,
+            ownerId: persistedOwnerId,
+            hasVerifiedBuildingId: true,
+            gfaSqm: effectiveGfaSqm,
+            landAreaSqm: effectiveLandSqm,
+          },
+          {
+            cardBuildingId: preResolvedDealCardWs.buildingId || buildingId,
+            cardOwnerId: preResolvedDealCardWs.ownerId,
+            imOwnerId: persistedOwnerId,
+            imBuildingIdVerified: true,
+            imTargetStatus: 'linked',
+          },
+        );
+        if (preLinkedReconcile.blocked || preLinkedReconcile.verificationPending) {
+          return NextResponse.json(
+            {
+              ok: false,
+              gateOutcome: preLinkedReconcile.verificationPending ? '재확인 대기' : '수정 필요',
+              editTargetPath: `/broker/w/dealcards/${encodeURIComponent(preResolvedDealCardWs.id)}?focus=dc-unit-area`,
+              code: preLinkedReconcile.verificationPending
+                ? 'AREA_VERIFICATION_PENDING'
+                : 'AREA_BAND_MISMATCH',
+              error:
+                preLinkedReconcile.brokerComparisonLabel ||
+                preLinkedReconcile.reason ||
+                '연결된 딜카드와 IM 면적이 일치하지 않아 공개할 수 없습니다.',
+              areaResult: preLinkedReconcile,
+            },
+            { status: 422 },
+          );
+        }
+      }
+    }
+  }
+
   const gateRes = await evaluateQuickGeneratePublishGate({
     body,
     authUserId: auth.user?.id,
@@ -640,6 +818,99 @@ export async function POST(req: NextRequest) {
       imTargetStatus: 'linked',
     },
   );
+
+  // R4-05: When explicit publish is requested, enforce fail-closed photo, canary,
+  // linked-dealcard lookup, and area reconciliation gates BEFORE mutating memory or DB.
+  if (effectiveStatus === 'published') {
+    const photoFailReason = findQuickGeneratePhotoFailure(body as Record<string, unknown>);
+    if (photoFailReason) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=photos`,
+          code: 'PHOTO_UPLOAD_FAILED',
+          error: photoFailReason,
+        },
+        { status: 422 },
+      );
+    }
+
+    const canarySet = new Set<string>();
+    collectCanaryTokens(card4ForPublic, canarySet);
+    collectCanaryTokens(
+      {
+        title: body.title,
+        heroTitle: body.heroTitle,
+        closingLine: body.closingLine,
+        points: body.points,
+        photos: body.photos,
+        sections: fullDocBody.sections,
+      },
+      canarySet,
+    );
+    if (canarySet.size > 0) {
+      const markers = Array.from(canarySet);
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=copy`,
+          code: 'BLIND_VIOLATION',
+          markers,
+          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 공개 발행할 수 없습니다.`,
+        },
+        { status: 422 },
+      );
+    }
+
+    if (linkedDealCardLookupFailed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '재확인 대기',
+          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(buildingId)}?focus=dc-unit-area`,
+          code: 'LINKED_DEALCARD_LOOKUP_FAILED',
+          error: '연결된 딜카드 확인에 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+        },
+        { status: 503 },
+      );
+    }
+
+    if (preResolvedDealCardWs) {
+      if (companionAreaReconcile.blocked || companionAreaReconcile.verificationPending) {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: companionAreaReconcile.verificationPending ? '재확인 대기' : '수정 필요',
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(preResolvedDealCardWs.id)}?focus=dc-unit-area`,
+            code: companionAreaReconcile.verificationPending
+              ? 'AREA_VERIFICATION_PENDING'
+              : 'AREA_BAND_MISMATCH',
+            error:
+              companionAreaReconcile.brokerComparisonLabel ||
+              companionAreaReconcile.reason ||
+              '연결된 딜카드와 IM 면적이 일치하지 않아 공개할 수 없습니다.',
+            areaResult: companionAreaReconcile,
+          },
+          { status: 422 },
+        );
+      }
+      if (!dealCardContentGate.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: '수정 필요',
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(preResolvedDealCardWs.id)}?focus=dc-unit-points`,
+            code: dealCardContentGate.code,
+            error: dealCardContentGate.error,
+          },
+          { status: dealCardContentGate.status },
+        );
+      }
+    }
+  }
+
   const canPublishCompanionDealCard =
     effectiveStatus === 'published' &&
     statutoryReady &&
@@ -647,45 +918,6 @@ export async function POST(req: NextRequest) {
     !companionAreaReconcile.blocked &&
     !companionAreaReconcile.verificationPending;
   fullDocBody.card4 = card4ForPublic;
-
-  saveQuickImRecord(
-    buildQuickImRecordPayload({
-      buildingId,
-      documentId,
-      persistedOwnerId,
-      cleanAddress,
-      resolvedTitle,
-      priceNum,
-      posture,
-      resolvedPnu,
-      resolvedCoords,
-      effectiveOfficialLandPriceWonSqm,
-      resolvedParcels,
-      effectiveFloorsAbove,
-      effectiveFloorsBelow,
-      card4ForPublic,
-      basicImDoc,
-      safeRentRollWithAreas,
-      resolvedRentRollMeta,
-      resolvedExpectedRentRollMeta,
-      effectiveGfaSqm,
-      effectiveLandSqm,
-      effectiveZoning,
-      effectiveCompletionDate,
-      handoverNote,
-      bcrPct,
-      farPct,
-      parkingSpaces,
-      elevators,
-      closingLine,
-      mainPurposeInput: body.mainPurpose,
-      resolvedDisplayNameVal,
-      brokerOfficeObj,
-      dbBrokerProfile,
-      fullDocBody,
-      nowIso,
-    }),
-  );
 
   const completenessScore =
     (cleanAddress ? 15 : 0) +
@@ -839,8 +1071,48 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  saveQuickImRecord(
+    buildQuickImRecordPayload({
+      buildingId,
+      documentId,
+      persistedOwnerId,
+      cleanAddress,
+      resolvedTitle,
+      priceNum,
+      posture,
+      resolvedPnu,
+      resolvedCoords,
+      effectiveOfficialLandPriceWonSqm,
+      resolvedParcels,
+      effectiveFloorsAbove,
+      effectiveFloorsBelow,
+      card4ForPublic,
+      basicImDoc,
+      safeRentRollWithAreas,
+      resolvedRentRollMeta,
+      resolvedExpectedRentRollMeta,
+      effectiveGfaSqm,
+      effectiveLandSqm,
+      effectiveZoning,
+      effectiveCompletionDate,
+      handoverNote,
+      bcrPct,
+      farPct,
+      parkingSpaces,
+      elevators,
+      closingLine,
+      mainPurposeInput: body.mainPurpose,
+      resolvedDisplayNameVal,
+      brokerOfficeObj,
+      dbBrokerProfile,
+      fullDocBody,
+      nowIso,
+    }),
+  );
+
   const responsePayload = {
     success: true,
+    gateOutcome: '허용' as const,
     buildingId,
     documentId,
     docHash: basicImDoc.docHash,

@@ -15,10 +15,12 @@ import {
   type DisclosureDenyTokens,
 } from "@/domain/building/mobile-im/export-leak-scanner";
 
-const ARTIFACTS_DIR = path.resolve(
-  process.cwd(),
-  "docs/chatgpt-ux-results/2026-12-15-reaudit-r2-e2eca189/evidence/artifacts",
-);
+const ARTIFACTS_DIR = (process.env.R2_OUT_DIR || "").trim()
+  ? path.resolve(process.cwd(), process.env.R2_OUT_DIR!.trim(), "evidence", "artifacts")
+  : path.resolve(
+      process.cwd(),
+      "docs/chatgpt-ux-results/2026-12-15-reaudit-r2-e2eca189/evidence/artifacts",
+    );
 
 describe("CRE DealCard R2 — Real Chromium PDF Binary Leak Audit", () => {
   it("scans d-A-published-940.pdf and d-A-draft-950.pdf with scanPdfBufferForLeaks (0 leaks, distinct SHA-256)", async () => {

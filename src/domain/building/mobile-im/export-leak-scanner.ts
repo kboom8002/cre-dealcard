@@ -125,13 +125,14 @@ const GENERIC_ROAD_WORDS = new Set([
   '이면도로',
 ]);
 
-const TEST_PRIVATE_CANARY_RE = /\bTEST-PRIVATE-[A-Za-z0-9_-]+/gi;
+const TEST_PRIVATE_CANARY_RE =
+  /\b(?:TEST-PRIVATE-[A-Za-z0-9_-]+|QA-(?:PRIVATE|SECRET|HIDDEN|EXIF)-[A-Za-z0-9_-]+)/gi;
 const PHONE_IN_MEMO_RE = /(?:\+?82[- ]?)?0\d{1,2}[-.\s]\d{3,4}[-.\s]\d{4}/g;
 
 const NON_ADMIN_MYEON_OR_GA =
-  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래)가(?![가-힣A-Za-z0-9]))';
+  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래|상|자|단|호)가(?![가-힣A-Za-z0-9]))';
 const NON_UNIT_AFTER_NUM =
-  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대))';
+  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대|곳|개소|건|실|명|세대|필지))';
 const NON_ROAD_COMMON_SUFFIX =
   '(?!(?:[0-9]+차로|왕복[0-9]*차로|일방통행로|진입로|보행로|산책로|출입로|이면도로)(?![가-힣A-Za-z0-9]))';
 
@@ -293,20 +294,34 @@ export function buildDisclosureDenyTokens(params: {
     body.privateMemo,
     body.internal_memo,
     body.internalMemo,
+    body.management_name,
+    body.managementName,
+    body.internal_name,
+    body.internalName,
+    body.internal_title,
+    body.internalTitle,
     ssot.private_memo,
     ssot.privateMemo,
     ssot.internal_memo,
     ssot.internalMemo,
+    ssot.management_name,
+    ssot.managementName,
     extras.private_memo,
     extras.privateMemo,
     building.private_memo,
     building.privateMemo,
+    building.management_name,
+    building.managementName,
+    building.internal_name,
+    building.internalName,
   ];
   for (const val of rawMemoValues) {
     if (typeof val !== 'string') continue;
     const trimmed = val.trim();
-    if (!trimmed) continue;
-    privateMemoSet.add(trimmed);
+    if (trimmed.length < 3) continue;
+    if (!allowedBrokerSet.has(trimmed)) {
+      privateMemoSet.add(trimmed);
+    }
     for (const part of trimmed.split(/[·\n|;/]+/)) {
       const p = part.trim();
       if (p.length >= 4 && !allowedBrokerSet.has(p)) {
@@ -542,12 +557,30 @@ export function sanitizeTextWithDisclosurePolicy(
   out = out.replace(TEST_PRIVATE_CANARY_RE, '');
 
   if (policy.hideAddressDetail) {
+    const stripBareRoadTok = (src: string, tok: string, preferRoadLabel: boolean): string => {
+      const roadEsc = escapeRegExp(tok);
+      let next = src;
+      if (preferRoadLabel) {
+        next = next.replace(
+          new RegExp(`(?<![가-힣A-Za-z0-9])${roadEsc}(?=(?:\\s*\\([^)]*\\))?\\s*접면)`, 'g'),
+          '인접 도로',
+        );
+      }
+      return next.replace(
+        new RegExp(`(?<![가-힣A-Za-z0-9])${roadEsc}(?![가-힣A-Za-z0-9])`, 'g'),
+        '',
+      );
+    };
+
     if (kind === 'address') {
       if (deny?.addressDetailTokens?.length) {
         for (const tok of deny.addressDetailTokens) {
-          if (tok.length >= 4 && out.includes(tok)) {
+          const isBareRoadTok = tok.length >= 3 && /(?:로|길)$/.test(tok) && !/\s/.test(tok);
+          if ((tok.length >= 4 || isBareRoadTok) && out.includes(tok) && !tok.includes('__CRE_BROKER_SAFE_')) {
             const maskedTok = maskImAddressToDong(tok, policy);
-            if (maskedTok !== tok && !tok.includes('__CRE_BROKER_SAFE_')) {
+            if (isBareRoadTok && maskedTok === tok) {
+              out = stripBareRoadTok(out, tok, false);
+            } else if (maskedTok !== tok) {
               if (/^\d+(?:-\d+)?$/.test(tok)) {
                 out = out.replace(
                   new RegExp(`(?<![0-9.-])${escapeRegExp(tok)}(?![0-9.-])`, 'g'),
@@ -573,7 +606,8 @@ export function sanitizeTextWithDisclosurePolicy(
     } else {
       if (deny?.addressDetailTokens?.length) {
         for (const tok of deny.addressDetailTokens) {
-          if (tok.length >= 4 && out.includes(tok)) {
+          const isBareRoadTok = tok.length >= 3 && /(?:로|길)$/.test(tok) && !/\s/.test(tok);
+          if ((tok.length >= 4 || isBareRoadTok) && out.includes(tok) && !tok.includes('__CRE_BROKER_SAFE_')) {
             if (/^\d+(?:-\d+)?$/.test(tok)) {
               out = out.replace(
                 new RegExp(`(?<![0-9.-])${escapeRegExp(tok)}(?![0-9.-])`, 'g'),
@@ -581,9 +615,13 @@ export function sanitizeTextWithDisclosurePolicy(
               );
             } else {
               const maskedTok = maskImAddressToDong(tok, policy);
-              const rep =
-                maskedTok === tok || maskedTok === '상세 위치 비공개' ? '' : maskedTok;
-              out = out.split(tok).join(rep);
+              if (isBareRoadTok && maskedTok === tok) {
+                out = stripBareRoadTok(out, tok, true);
+              } else {
+                const rep =
+                  maskedTok === tok || maskedTok === '상세 위치 비공개' ? '' : maskedTok;
+                out = out.split(tok).join(rep);
+              }
             }
           }
         }

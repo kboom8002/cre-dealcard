@@ -308,9 +308,7 @@ export function NewsletterPrimaryActionButton({
   onOpenConflictCompare,
 }: NewsletterPrimaryActionButtonProps) {
   const [missingHandlerError, setMissingHandlerError] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (onPublishWebOnly) setMissingHandlerError(null);
-  }, [onPublishWebOnly]);
+  const effectiveMissingHandlerError = onPublishWebOnly ? null : missingHandlerError;
 
   const effectiveSendMode: SendDeliveryMode = sendDecision
     ? sendDecision.selectedRadioMode === "web_only"
@@ -364,6 +362,9 @@ export function NewsletterPrimaryActionButton({
 
   const isConflictOrError =
     originState === "conflict_or_error" || saveState === "conflict";
+  const isPrimaryDisabled = Boolean(
+    sending || saveState === "saving" || (!isConflictOrError && isSendActionBlocked),
+  );
 
   const primaryButton = (
     <button
@@ -383,9 +384,13 @@ export function NewsletterPrimaryActionButton({
                 ? onSelectSendStep
                 : handleModeDispatch
       }
-      disabled={sending || saveState === "saving" || (!isConflictOrError && isSendActionBlocked)}
+      disabled={isPrimaryDisabled}
       aria-busy={sending || saveState === "saving"}
-      className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-[#1D4ED8] hover:bg-[#1E40AF]"
+      className={`w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold transition ${
+        isPrimaryDisabled
+          ? "bg-[#E2E8F0] text-[#334155] border border-[#94A3B8] cursor-not-allowed"
+          : "bg-[#1E40AF] hover:bg-[#1E3A8A] text-white cursor-pointer"
+      }`}
     >
       {sending ||
       (isPublished && previewLifecycle === "published_dirty" && saveState === "saving") ? (
@@ -478,20 +483,20 @@ export function NewsletterPrimaryActionButton({
     isSendActionBlocked && !missingCoverTitle && !isCheckingOrQueryError;
   const showMissingTitleHint = missingCoverTitle && activeStep !== "send";
 
-  if (!showSecondaryWebOnly && !showMissingTitleHint && !missingHandlerError) {
+  if (!showSecondaryWebOnly && !showMissingTitleHint && !effectiveMissingHandlerError) {
     return primaryButton;
   }
 
   return (
     <div className="space-y-1.5">
       {primaryButton}
-      {missingHandlerError && (
+      {effectiveMissingHandlerError && (
         <p
           role="alert"
           data-testid="web-publish-handler-missing-error"
           className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900"
         >
-          {missingHandlerError}
+          {effectiveMissingHandlerError}
         </p>
       )}
       {showSecondaryWebOnly && (

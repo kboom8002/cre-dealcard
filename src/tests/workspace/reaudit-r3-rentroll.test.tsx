@@ -489,11 +489,11 @@ describe("CRE DealCard R3 — RentRoll P0 Units, Paste & UX (A01–A06, A10–A1
     expect(screen.getByTestId("mobile-rr-floor-tab-M1").textContent).toContain("1F 101호");
     expect(screen.getByTestId("mobile-rr-floor-tab-M2").textContent).toContain("1F 102호");
 
-    // Partial-missing: sr-only unentered-zero + visible "월세 미입력 1건 · 201호 채우기" + clicking focuses rent input on 201호
-    expect(screen.getByTestId("mobile-rent-roll-unentered-zero").className).toContain("sr-only");
+    // Partial-missing: eliminates contradictory "0호실" banner, shows "201호 월세 입력하기", and clicking focuses rent input on 201호
+    expect(screen.queryByTestId("mobile-rent-roll-unentered-zero")).toBeNull();
+    expect(screen.queryByTestId("mobile-rent-roll-unentered-jump-btn")).toBeNull();
     const partialJumpBtn = screen.getByTestId("mobile-rent-roll-missing-field-jump-btn");
-    expect(partialJumpBtn.textContent).toContain("월세 미입력 1건");
-    expect(partialJumpBtn.textContent).toContain("201호 채우기");
+    expect(partialJumpBtn.textContent).toContain("201호 월세 입력하기");
     fireEvent.click(partialJumpBtn);
     expect(screen.getByTestId("mobile-rr-active-card").getAttribute("data-rr-row-id")).toBe("M3");
     expect(document.activeElement).toBe(screen.getByTestId("mobile-rr-rent-input"));
@@ -526,10 +526,10 @@ describe("CRE DealCard R3 — RentRoll P0 Units, Paste & UX (A01–A06, A10–A1
     expect(rentInput.className).toContain("min-h-[54px]");
     expect(statusToggleBtn.className).toContain("rounded-lg");
 
-    // Empty state: ONE "+ 호실 추가" button (no duplicate "+ 층 추가" tab button)
+    // Empty state: ONE "+ 첫 호실 추가" button (no duplicate "+ 층 추가" tab button)
     rerender(<MobileRentRollCards rows={[]} onChange={vi.fn()} onAddFloor={vi.fn()} />);
     const emptyState = screen.getByTestId("mobile-rr-empty-state");
-    expect(emptyState.textContent).toContain("+ 호실 추가");
+    expect(emptyState.textContent).toContain("+ 첫 호실 추가");
     const addButtons = screen.getAllByRole("button", { name: /호실 추가|층 추가/ });
     expect(addButtons).toHaveLength(1);
   });

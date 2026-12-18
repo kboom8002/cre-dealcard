@@ -462,32 +462,45 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const planSummary = ysStab?.kind === 'broker_plan' ? ysStab.planSummary : undefined;
   const grossFloorAreaSqm = Number(d.grossFloorAreaSqm ?? d.ssot?.total_gross_area_sqm ?? 0);
   const vacantCountInit = Number(d.vacantUnitCount ?? 0);
+  const isAskingPriceMissing = askingPrice <= 0;
+  const hasUnconfirmedRent = Boolean(d.hasUnconfirmedRent) && Number(d.missingRentCount ?? 0) > 0;
+  const missingRentCount = Number(d.missingRentCount ?? 0) || 0;
+  const confirmedAnnualRentKrw = Number(d.confirmedAnnualRentKrw ?? 0) || 0;
   const isNoIncomeNoDepositInit = annualRent <= 0 && totalDeposit <= 0 && !hasTrueStabilized;
   const zeroStr = '0원';
   const isV25Deck = Boolean(d.isV25);
   const netInvestRowLabel = isV25Deck
     ? '보증금 승계 후 실투입액 (매매가−보증금)'
     : '보증금 차감 매입가 (매매가−보증금)';
+  const annualRentKpiValue = hasUnconfirmedRent
+    ? confirmedAnnualRentKrw > 0
+      ? `${fmtManwon(confirmedAnnualRentKrw)} (미입력 ${missingRentCount}건 제외)`
+      : '임대료 미입력'
+    : annualRent <= 0 && isNoIncomeNoDepositInit
+      ? zeroStr
+      : fmtManwon(annualRent);
+  const askingPriceKpiValue = isAskingPriceMissing ? '협의(미정)' : fmtManwon(askingPrice);
+  const netInvestKpiValue = isAskingPriceMissing ? '매매가 확인 후 산출' : fmtManwon(netInvestment);
   const kpiRows: Array<[string, string, boolean]> = planSummary
     ? [
-        ['연간 임대수입 (현행 → 기대)', `${fmtManwon(annualRent)} → ${fmtManwon(planSummary.newAnnualRentKrw)}`, false],
+        ['연간 임대수입 (현행 → 기대)', `${annualRentKpiValue} → ${fmtManwon(planSummary.newAnnualRentKrw)}`, false],
         ...(userNoiBaseKrw > 0 ? ([['연간 순영업소득', fmtManwon(userNoiBaseKrw), false]] as Array<[string, string, boolean]>) : []),
         ['임대보증금 총액 (현행 → 기대)', `${fmtManwon(totalDeposit)} → ${fmtManwon(planSummary.newDepositKrw)}`, false],
-        ['매매 희망가', fmtManwon(askingPrice), false],
-        ['실투자금 (매매가−보증금)', `${fmtManwon(netInvestment)} → ${fmtManwon(planSummary.newNetPurchaseKrw)}`, true],
+        ['매매 희망가', askingPriceKpiValue, false],
+        ['실투자금 (매매가−보증금)', isAskingPriceMissing ? '매매가 확인 후 산출' : `${fmtManwon(netInvestment)} → ${fmtManwon(planSummary.newNetPurchaseKrw)}`, true],
       ]
     : [
-        ['연간 임대수입', annualRent <= 0 && isNoIncomeNoDepositInit ? zeroStr : fmtManwon(annualRent)],
+        ['연간 임대수입', annualRentKpiValue],
         ...(userNoiBaseKrw > 0 ? ([['연간 순영업소득', fmtManwon(userNoiBaseKrw), false]] as Array<[string, string, boolean]>) : []),
         ['승계 보증금', totalDeposit <= 0 && isNoIncomeNoDepositInit ? zeroStr : fmtManwon(totalDeposit)],
-        ['매매 희망가', fmtManwon(askingPrice)],
+        ['매매 희망가', askingPriceKpiValue],
         [
           isNoIncomeNoDepositInit ? '임대 가능 규모' : netInvestRowLabel,
           isNoIncomeNoDepositInit
             ? (grossFloorAreaSqm > 0
                 ? `${Math.round(grossFloorAreaSqm).toLocaleString('ko-KR')}㎡ (${vacantCountInit > 0 ? `${vacantCountInit}개 호실` : '전 층'})`
                 : '전 층')
-            : fmtManwon(netInvestment),
+            : netInvestKpiValue,
           true,
         ],
       ].map((r) => (r.length === 2 ? [r[0], r[1], false] as [string, string, boolean] : r as [string, string, boolean]));
@@ -657,24 +670,40 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       isNoIncomeNoDepositInit &&
       askingPrice > 0 &&
       (vacantCountInit > 0 || Number(d.vacancyPct ?? 0) >= 100);
-    slide.addText(
-      isGenuineVacantNoIncome ? '현행 임대수익률 (전 층 공실)' : YIELD_LABELS.grossNetOfDeposit,
-      {
-        x: yLabelX, y: yRowY, w: yLabelW, h: primaryRowH,
-        color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 11.0 : 10.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
-      },
-    );
-    slide.addText(isGenuineVacantNoIncome ? '임대수입 없음' : fmtFixed(numCapRate, 2, '%'), {
+    const heroLabelText = isAskingPriceMissing
+      ? '현행 임대수익률 (매매가 미정)'
+      : hasUnconfirmedRent
+        ? '현행 임대수익률 (미입력 호실 포함)'
+        : isGenuineVacantNoIncome
+          ? '현행 임대수익률 (전 층 공실)'
+          : YIELD_LABELS.grossNetOfDeposit;
+    const isTextHeroVal = isAskingPriceMissing || hasUnconfirmedRent || isGenuineVacantNoIncome;
+    const heroValText = isAskingPriceMissing
+      ? '매매가 미정'
+      : hasUnconfirmedRent
+        ? '확인 후 산출'
+        : isGenuineVacantNoIncome
+          ? '임대수입 없음'
+          : fmtFixed(numCapRate, 2, '%');
+    slide.addText(heroLabelText, {
+      x: yLabelX, y: yRowY, w: yLabelW, h: primaryRowH,
+      color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 11.0 : 10.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+    });
+    slide.addText(heroValText, {
       x: yValX, y: yRowY, w: yValW, h: primaryRowH,
-      color: heroGoldOnDark, fontFace: isGenuineVacantNoIncome ? KR : NUM, fontSize: isGenuineVacantNoIncome ? 17 : 24, bold: true,
+      color: heroGoldOnDark, fontFace: isTextHeroVal ? KR : NUM, fontSize: isTextHeroVal ? 17 : 24, bold: true,
       align: 'right', valign: 'middle', shrinkText: true, margin: 0,
     });
     yRowY += primaryRowH;
 
     if (heroCostSubH > 0) {
-      const heroCostSubText = isGenuineVacantNoIncome
-        ? '현행 임대수입 없음 · 승계 보증금 0원'
-        : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)';
+      const heroCostSubText = isAskingPriceMissing
+        ? '매매 희망가 확정 시 수익률 산출'
+        : hasUnconfirmedRent
+          ? '미입력 호실 임대료 확인 후 확정'
+          : isGenuineVacantNoIncome
+            ? '현행 임대수입 없음 · 승계 보증금 0원'
+            : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)';
       slide.addText(heroCostSubText, {
         x: yLabelX, y: yRowY, w: boxW - 0.34, h: heroCostSubH,
         color: 'CBD5E1', fontFace: KR, fontSize: isComfort ? 9.5 : 8.5, valign: 'middle', shrinkText: true, margin: 0,
@@ -805,11 +834,20 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
               value: `${grmMultiple.toFixed(1)}배`,
               sub: '연간 임대수입 대비',
             }
-          : {
-              label: '임대 운용 구조',
-              value: '신규 임차 구성 가능',
-              sub: '즉시 입주 · 리포지셔닝',
-            },
+          : hasUnconfirmedRent || Number(d.leasedUnitCount ?? 0) > 0
+            ? {
+                label: '임대 운용 구조',
+                value: '현행 임대차 확인 중',
+                sub:
+                  confirmedAnnualRentKrw > 0
+                    ? `확인 월세 연 ${fmtManwon(confirmedAnnualRentKrw)}`
+                    : '미확인 호실 임대료 보완 필요',
+              }
+            : {
+                label: '임대 운용 구조',
+                value: '신규 임차 구성 가능',
+                sub: '즉시 입주 · 리포지셔닝',
+              },
     ];
 
     leftStripCells.forEach((sc, idx) => {
@@ -950,7 +988,13 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     const kpiStripCells: Array<{ label: string; value: string; accent: boolean }> = [
       {
         label: rightCardLabels.askingLandUnitLabel,
-        value: blindLandDisp || (askingPerLandPyeong > 0 ? fmtPyeongPrice(askingPerLandPyeong) : '대지면적 확인 중'),
+        value:
+          blindLandDisp ||
+          (askingPerLandPyeong > 0
+            ? fmtPyeongPrice(askingPerLandPyeong)
+            : isAskingPriceMissing
+              ? '-'
+              : '대지면적 확인 중'),
         accent: false,
       },
       hasRoneSeries && roneSeries && last5Stats
@@ -1185,7 +1229,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       const netEokBand = netInvestment > 0 ? `${(netInvestment / 1e8).toFixed(1)}억 원` : '-';
       const fallbackHeadline = isNoIncomeNoDeposit
         ? rightBandLabels.vacantFallbackHeadline
-        : `초기 지급액 ${netEokBand} (매매가 ${askEokBand} − 보증금 ${depEokBand})`;
+        : isAskingPriceMissing
+          ? `매매 희망가 협의(미정) · 승계 보증금 ${depEokBand} 원`
+          : `초기 지급액 ${netEokBand} (매매가 ${askEokBand} − 보증금 ${depEokBand})`;
       const fallbackSub = isNoIncomeNoDeposit
         ? (askingPrice > 0
             ? `보증금 0원 기준 매매가 ${askEokBand} 원 투입 · 기대 임대료 별도 산정`

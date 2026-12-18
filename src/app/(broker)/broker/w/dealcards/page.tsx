@@ -4878,6 +4878,7 @@ function DealCardsWorkspaceInner() {
       resolvedActiveId={resolvedActiveId}
       selectedMemoOnly={selectedMemoOnly}
       syncedServerIds={syncedServerIds}
+      ownerUserId={currentUserIdRef.current}
       isSingleUntouchedStarter={isSingleUntouchedStarter}
       isHydrated={isHydrated}
       loadError={summaryLoadError}

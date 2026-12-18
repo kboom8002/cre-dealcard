@@ -47,12 +47,12 @@ describe("CREDEAL v4 Precision Workbench Guard", () => {
     expect(rentRoll).not.toMatch(/\bbg-purple-/);
   });
 
-  it("Column 3 primary CTAs preserve #1D4ED8 without #B45309 dirty override", () => {
+  it("Column 3 primary CTAs preserve #1E40AF without #B45309 dirty override", () => {
     const imBottom = readRel("src/app/(broker)/broker/w/im/_components/ImBottomActionBar.tsx");
     const nlSlot = readRel("src/app/(broker)/broker/magazine-editor/_components/NewsletterPreviewSlot.tsx");
-    expect(imBottom).toContain("bg-[#1D4ED8]");
+    expect(imBottom).toContain("bg-[#1E40AF]");
     expect(imBottom).not.toContain("#B45309");
-    expect(nlSlot).toContain("bg-[#1D4ED8]");
+    expect(nlSlot).toContain("bg-[#1E40AF]");
     expect(nlSlot).not.toContain("#B45309");
   });
 

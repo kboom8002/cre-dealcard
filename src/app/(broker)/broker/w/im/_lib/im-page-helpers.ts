@@ -19,15 +19,141 @@ import {
   type ImPhotoEntry,
 } from "../_components/im-workspace-types";
 
+const VOLATILE_IM_AUTOSAVE_KEYS = new Set([
+  "isDirty",
+  "versionLabel",
+  "publishedBaseline",
+  "derivedPreview",
+  "previewState",
+  "previewLifecycle",
+  "basicImSlides",
+  "liveNumericFacts",
+  "fieldDiffs",
+  "scrollY",
+  "scrollTop",
+  "scrollLeft",
+  "scrollPosition",
+  "activeTab",
+  "activeEditorTab",
+  "previewTab",
+  "activeSlideFilter",
+  "rentRollSubTab",
+  "activeRentRollRowId",
+  "selectedRowId",
+  "selectedUnitId",
+  "selection",
+  "uiState",
+  "uploadProgress",
+  "syncProgress",
+  "isCompressingPhotos",
+  "isDraggingPhotos",
+  "isLookingUpAddress",
+  "lastSavedAt",
+  "lastViewedAt",
+  "viewedAt",
+  "fetchedAt",
+  "displayTimestamp",
+  "savedAtLabel",
+  "timeAgo",
+]);
+
+function isVolatileImKey(key: string): boolean {
+  return (
+    /^updatedAt/i.test(key) ||
+    /^updated_at/i.test(key) ||
+    VOLATILE_IM_AUTOSAVE_KEYS.has(key)
+  );
+}
+
+function isBlobUrl(val: unknown): boolean {
+  return typeof val === "string" && val.trim().toLowerCase().startsWith("blob:");
+}
+
+function normalizePhotoEntryForAutosave(entry: ImPhotoEntry): ImPhotoEntry {
+  const raw = entry as ImPhotoEntry & Record<string, unknown>;
+  const persistentUrl =
+    typeof raw.url === "string" && raw.url.trim() && !isBlobUrl(raw.url)
+      ? raw.url
+      : undefined;
+  const persistentDataUrl =
+    typeof raw.dataUrl === "string" && raw.dataUrl.trim() && !isBlobUrl(raw.dataUrl)
+      ? raw.dataUrl
+      : undefined;
+  const persistentPreviewUrl =
+    !persistentUrl &&
+    typeof raw.previewUrl === "string" &&
+    raw.previewUrl.trim() &&
+    !isBlobUrl(raw.previewUrl)
+      ? raw.previewUrl
+      : undefined;
+
+  return {
+    ...(raw.id !== undefined ? { id: raw.id } : {}),
+    name: raw.name,
+    ...(persistentUrl !== undefined ? { url: persistentUrl } : {}),
+    ...(persistentPreviewUrl !== undefined ? { previewUrl: persistentPreviewUrl } : {}),
+    ...(persistentDataUrl !== undefined ? { dataUrl: persistentDataUrl } : {}),
+    ...(raw.category !== undefined ? { category: raw.category } : {}),
+    ...(raw.caption !== undefined ? { caption: raw.caption } : {}),
+    ...(raw.fingerprint !== undefined ? { fingerprint: raw.fingerprint } : {}),
+    ...(raw.isHero !== undefined ? { isHero: raw.isHero } : {}),
+    ...(raw.isCover !== undefined ? { isCover: raw.isCover } : {}),
+    ...(raw.role !== undefined ? { role: raw.role } : {}),
+    ...(raw.order !== undefined ? { order: raw.order } : {}),
+  } as ImPhotoEntry;
+}
+
+function normalizeRentRollRowForAutosave(row: RentRollRowItem): RentRollRowItem {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row as unknown as Record<string, unknown>)) {
+    if (
+      isVolatileImKey(k) ||
+      k === "isSelected" ||
+      k === "isEditing" ||
+      k === "focused" ||
+      k === "lastEditedAt"
+    ) {
+      continue;
+    }
+    // Preserve explicit null vs explicit 0 vs undefined without coercing
+    out[k] = v;
+  }
+  return out as unknown as RentRollRowItem;
+}
+
 export function stripVolatileAutosaveFields(
   item: ImListItem | undefined
 ): Omit<ImListItem, "updatedAt" | "updatedAtIso" | "isDirty"> | undefined {
   if (!item) return undefined;
-  const { updatedAt: _u1, updatedAtIso: _u2, isDirty: _d, ...rest } = item;
-  void _u1;
-  void _u2;
-  void _d;
-  return rest;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(item as unknown as Record<string, unknown>)) {
+    if (isVolatileImKey(k)) continue;
+    if (k === "photos" && Array.isArray(v)) {
+      out.photos = v.map((p) => normalizePhotoEntryForAutosave(p as ImPhotoEntry));
+      continue;
+    }
+    if ((k === "rentRoll" || k === "expectedRentRoll") && Array.isArray(v)) {
+      out[k] = v.map((r) => normalizeRentRollRowForAutosave(r as RentRollRowItem));
+      continue;
+    }
+    if (k === "fieldSources" && v && typeof v === "object" && !Array.isArray(v)) {
+      const normalizedSources: Record<string, unknown> = {};
+      for (const [sk, sv] of Object.entries(v as Record<string, unknown>)) {
+        if (sv && typeof sv === "object" && !Array.isArray(sv)) {
+          const { fetchedAt: _f, updatedAt: _u, ...restSrc } = sv as Record<string, unknown>;
+          void _f;
+          void _u;
+          normalizedSources[sk] = restSrc;
+        } else {
+          normalizedSources[sk] = sv;
+        }
+      }
+      out.fieldSources = normalizedSources;
+      continue;
+    }
+    out[k] = v;
+  }
+  return out as Omit<ImListItem, "updatedAt" | "updatedAtIso" | "isDirty">;
 }
 
 export function mintUniqueFreshImIds(): {
@@ -241,8 +367,10 @@ export function applyImItemPatchToList(params: {
   targetId: string;
   patch: Partial<ImListItem>;
   ownerUserId: string | null;
+  markDirty?: boolean;
 }): ImListItem[] {
-  const { prev, targetId, patch, ownerUserId } = params;
+  const { prev, targetId, patch, ownerUserId, markDirty } = params;
+  const shouldMarkDirty = markDirty ?? patch.isDirty ?? true;
   return prev.map((it) => {
     if (it.id !== targetId) return it;
     const nextPrice = patch.askingPriceManwon ?? it.askingPriceManwon ?? 0;
@@ -281,7 +409,7 @@ export function applyImItemPatchToList(params: {
     const nextHasUnpublishedEdits =
       patch.hasUnpublishedEdits !== undefined
         ? patch.hasUnpublishedEdits
-        : it.status === "published"
+        : shouldMarkDirty && it.status === "published"
           ? true
           : it.hasUnpublishedEdits;
     const nowIso = new Date().toISOString();
@@ -290,9 +418,15 @@ export function applyImItemPatchToList(params: {
       ...patch,
       ...(ownerUserId ? { ownerUserId } : {}),
       grossYieldPct: nextYield,
-      updatedAt: nowIso,
-      updatedAtIso: nowIso,
-      isDirty: patch.isDirty ?? true,
+      ...(shouldMarkDirty
+        ? {
+            updatedAt: nowIso,
+            updatedAtIso: nowIso,
+            isDirty: true,
+          }
+        : {
+            isDirty: patch.isDirty ?? it.isDirty ?? false,
+          }),
       ...(nextHasUnpublishedEdits !== undefined
         ? { hasUnpublishedEdits: nextHasUnpublishedEdits }
         : {}),

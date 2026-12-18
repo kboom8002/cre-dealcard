@@ -541,10 +541,21 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         ? v.toLocaleString('en-US', { minimumFractionDigits: areaDec, maximumFractionDigits: 2 })
         : formatLeaseAreaValue(v, { decimals: areaDec });
 
+      const totalLeasableCnt = Math.max(0, summaryRowsSource.length - effectiveNonLeasable);
+      const occupiedSummaryRows = summaryRowsSource.filter(
+        (r: unknown[]) =>
+          !isNonLeasableTableRow(r) &&
+          !/공실|자가사용|비임대|기계실|설비실/.test(r.map((x: unknown) => String(x || '')).join(' ')),
+      );
+      const confirmedSummaryRentCnt = occupiedSummaryRows.filter((r: unknown[]) => !isNaN(num(r[6]))).length;
+      const computedUnitCountLabel =
+        occupiedSummaryRows.length > 0 && confirmedSummaryRentCnt < occupiedSummaryRows.length
+          ? `${totalLeasableCnt}개 호실 (${confirmedSummaryRentCnt}/${occupiedSummaryRows.length} 확인)`
+          : `${totalLeasableCnt}개 호실`;
+
       rawRows.push([
         data.summaryRowLabel || '합계',
-        String(data.summaryUnitCountLabel || '').trim() ||
-          `${Math.max(0, summaryRowsSource.length - effectiveNonLeasable)}개 호실`,
+        String(data.summaryUnitCountLabel || '').trim() || computedUnitCountLabel,
         '-',
         sums.area > 0 ? fmtTotalArea(totalArea) : '-',
         sums.exc > 0 ? formatLeaseAreaValue(sums.exc, { decimals: areaDec }) : '-',

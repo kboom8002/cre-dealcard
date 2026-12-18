@@ -205,8 +205,20 @@ export function parseManwonCellInput(
       return { manwon: 0, inputState: 'entered', isSuspiciousUnitMistake: false };
     }
     if (numVal < BARE_UNITLESS_CONFIRM_THRESHOLD) {
+      const rounded = Math.round(numVal * 10) / 10;
+      if (rounded !== numVal) {
+        return {
+          manwon: 0,
+          inputState: 'invalid',
+          isSuspiciousUnitMistake: false,
+          errorKind: 'precision_confirmation_needed',
+          exactKrw: Math.round(numVal * 10000),
+          suggestedManwon: rounded,
+          rawInput: trimmed,
+        };
+      }
       return {
-        manwon: Math.round(numVal * 10) / 10,
+        manwon: rounded,
         inputState: 'entered',
         isSuspiciousUnitMistake: false,
       };

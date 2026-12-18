@@ -31,6 +31,71 @@ import {
   markDealCardSent,
 } from '@/lib/im-lite/quick-generate-store';
 
+const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
+
+function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 6 || value === null || value === undefined) return;
+  if (typeof value === 'string') {
+    const matches = value.match(CANARY_TOKEN_RE);
+    if (matches) {
+      for (const m of matches) out.add(m.toUpperCase());
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
+        continue;
+      }
+      collectCanaryTokens(v, out, depth + 1);
+    }
+  }
+}
+
+function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
+  for (const src of sources) {
+    if (!src || typeof src !== 'object') continue;
+    if (src.photoUploadFailed === true || src.uploadFailed === true) {
+      return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 삭제하거나 다시 올려 주세요.';
+    }
+    for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
+      const list = src[key];
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (typeof item === 'string') {
+          if (/^(?:blob:|data:)/i.test(item.trim())) {
+            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+          }
+          continue;
+        }
+        if (item && typeof item === 'object') {
+          const rec = item as Record<string, unknown>;
+          const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
+          if (
+            rec.uploadFailed === true ||
+            rec.failed === true ||
+            st === 'failed' ||
+            st === 'error' ||
+            st === 'uploading' ||
+            st === 'pending'
+          ) {
+            return '사진 업로드에 실패했거나 진행 중인 항목이 있습니다. 확인 후 다시 시도해 주세요.';
+          }
+          const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
+          if (/^(?:blob:|data:)/i.test(url)) {
+            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -295,21 +360,24 @@ export async function POST(
       }
     }
 
-    // WP-7.3C P1-5: resolve the exact snapshot that will be published, then run the
-    // same content gate as summary mark_sent (blind points + headline + pointBriefs,
-    // placeholder copy, price band of the stored card4) on it.
+    // WP-7.3C P1-5: resolve the exact snapshot that will be published, ALWAYS preferring
+    // the latest draft / request card4 ahead of stale publishedSnapshot.card4 so edits
+    // cannot bypass area/blind/canary validation by inheriting an older v1 snapshot.
     const existingSanitizedSnap =
       wsItem?.publishedSnapshot && typeof wsItem.publishedSnapshot === 'object'
         ? buildSanitizedDealCardPublicSnapshot(wsItem.publishedSnapshot)
         : null;
+    const bodyCard4 = body?.card4 && typeof body.card4 === 'object' ? (body.card4 as Record<string, unknown>) : null;
     const draftCard4 = (wsItem?.draftPayload as Record<string, unknown> | undefined)?.card4;
     const rawSnapshot: Record<string, unknown> | null =
-      existingSanitizedSnap && Object.keys(existingSanitizedSnap).length > 0
-        ? existingSanitizedSnap
+      bodyCard4
+        ? { card4: bodyCard4 }
+        : draftCard4 && typeof draftCard4 === 'object'
+        ? { card4: draftCard4 }
         : teaserDocBody?.card4
         ? { card4: teaserDocBody.card4 }
-        : draftCard4
-        ? { card4: draftCard4 }
+        : existingSanitizedSnap && Object.keys(existingSanitizedSnap).length > 0
+        ? existingSanitizedSnap
         : (wsItem?.draftPayload as Record<string, unknown> | undefined) || null;
     const snapshotCard4 =
       rawSnapshot?.card4 && typeof rawSnapshot.card4 === 'object'
@@ -317,6 +385,59 @@ export async function POST(
         : resolvedQuickRec?.card4
         ? (resolvedQuickRec.card4 as unknown as Record<string, unknown>)
         : null;
+
+    // R4-05: Block failed/unfinalized photos before any write
+    const failedPhotoReason = findFailedPhotoReason([
+      body as Record<string, unknown> | null,
+      wsItem?.draftPayload as Record<string, unknown> | null,
+      snapshotCard4,
+      teaserDocBody,
+    ]);
+    if (failedPhotoReason) {
+      return NextResponse.json(
+        {
+          ok: false,
+          success: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-photos`,
+          code: 'PHOTO_UPLOAD_FAILED',
+          error: failedPhotoReason,
+        },
+        { status: 422 }
+      );
+    }
+
+    // R4-05: Block synthetic/private canary tokens across copy, link metadata, and photo captions
+    const canarySet = new Set<string>();
+    collectCanaryTokens(snapshotCard4, canarySet);
+    collectCanaryTokens(
+      {
+        title,
+        photoUrl,
+        ogTitle: body?.ogTitle,
+        ogDescription: body?.ogDescription,
+        kakaoText: body?.kakaoText,
+        shareText: body?.shareText,
+        photos: body?.photos ?? (wsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
+      },
+      canarySet
+    );
+    if (canarySet.size > 0) {
+      const markers = Array.from(canarySet);
+      return NextResponse.json(
+        {
+          ok: false,
+          success: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-points`,
+          code: 'BLIND_VIOLATION',
+          markers,
+          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
+        },
+        { status: 422 }
+      );
+    }
+
     const contentGate = evaluateDealCardPublishContent(
       snapshotCard4 as Parameters<typeof evaluateDealCardPublishContent>[0],
       { extraPriceBands: [requestedPriceBand] }
@@ -326,6 +447,10 @@ export async function POST(
         {
           ok: false,
           success: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=${
+            contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
+          }`,
           code: contentGate.code,
           error: contentGate.error,
           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
@@ -334,23 +459,26 @@ export async function POST(
       );
     }
 
-    if (wsItem) {
+    if (wsItem || teaserDocBody?.card4) {
       const serverDraftCard4 = (
-        (wsItem.draftPayload as Record<string, unknown> | null)?.card4 ??
-        (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4
+        (wsItem?.draftPayload as Record<string, unknown> | null)?.card4 ??
+        (wsItem?.publishedSnapshot as Record<string, unknown> | null)?.card4 ??
+        (teaserDocBody?.card4 as Record<string, unknown> | undefined)
       ) as Partial<Card4Data> | undefined;
       const revCheck = checkPublishRevisionConflict({
         expectedVersion: body?.expectedVersion,
         expectedCard4Hash: body?.expectedCard4Hash ?? body?.card4Hash,
-        currentVersion: wsItem.version,
+        currentVersion: wsItem?.version ?? serverDraftCard4?.card4_version,
         currentCard4: serverDraftCard4 ?? null,
-        currentDocHash: wsItem.docHash,
+        currentDocHash: wsItem?.docHash,
       });
       if (revCheck.conflict) {
         return NextResponse.json(
           {
             ok: false,
             success: false,
+            gateOutcome: '판 충돌',
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-headline`,
             code: 'VERSION_CONFLICT',
             conflict: true,
             ...(typeof revCheck.currentVersion === 'number'
@@ -379,6 +507,8 @@ export async function POST(
         {
           ok: false,
           success: false,
+          gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
+          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-area`,
           code: areaGate.code,
           error: areaGate.error,
           areaResult: areaGate.areaResult,
@@ -428,29 +558,6 @@ export async function POST(
     if (supabase && typeof supabase.from === 'function') {
       const nowIso = new Date().toISOString();
       try {
-        if (isUuid(resolvedBuildingId)) {
-          await Promise.allSettled([
-            supabase
-              .from('document_objects')
-              .update({
-                status: 'published',
-                visibility: 'public_blind',
-                updated_at: nowIso,
-              })
-              .eq('building_id', resolvedBuildingId)
-              .eq('document_type', 'blind_teaser'),
-            supabase
-              .from('building_signal_cards')
-              .update({
-                status: 'shared_external',
-                visibility: 'public_blind',
-                updated_at: nowIso,
-              })
-              .eq('building_id', resolvedBuildingId),
-            syncLegacyBuildingPublishedStatus(supabase, resolvedBuildingId, nowIso),
-          ]);
-        }
-
         const sanitizedSnapshot = rawSnapshot
           ? buildSanitizedDealCardPublicSnapshot({
               ...rawSnapshot,
@@ -482,7 +589,13 @@ export async function POST(
         } catch (err) {
           if (err instanceof WorkspaceRepositoryError) {
             return NextResponse.json(
-              { ok: false, success: false, code: err.code, error: err.message },
+              {
+                ok: false,
+                success: false,
+                gateOutcome: err.status === 409 ? '판 충돌' : '재확인 대기',
+                code: err.code,
+                error: err.message,
+              },
               { status: err.status }
             );
           }
@@ -499,6 +612,30 @@ export async function POST(
             },
             { status: 404 }
           );
+        }
+
+        if (isUuid(resolvedBuildingId)) {
+          await Promise.allSettled([
+            supabase
+              .from('document_objects')
+              .update({
+                status: 'published',
+                visibility: 'public_blind',
+                updated_at: nowIso,
+                ...(snapshotCard4 ? { body: { ...(teaserDocBody || {}), card4: snapshotCard4 } } : {}),
+              })
+              .eq('building_id', resolvedBuildingId)
+              .eq('document_type', 'blind_teaser'),
+            supabase
+              .from('building_signal_cards')
+              .update({
+                status: 'shared_external',
+                visibility: 'public_blind',
+                updated_at: nowIso,
+              })
+              .eq('building_id', resolvedBuildingId),
+            syncLegacyBuildingPublishedStatus(supabase, resolvedBuildingId, nowIso),
+          ]);
         }
 
         await supabase.from('activity_events').insert({
@@ -553,6 +690,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
+      gateOutcome: '허용',
       buildingId: resolvedBuildingId,
       safetyResult,
       transition

@@ -1,0 +1,452 @@
+{
+  "generatedAt": "2026-12-18T02:29:52.493Z",
+  "photoCounts": {
+    "count_0": {
+      "requestedPhotos": 0,
+      "orderedKeys": [],
+      "placement": {
+        "slideCount": 9,
+        "mediaCount": 1,
+        "placedUniqueCount": 1,
+        "perSlide": [
+          {
+            "slide": "slide1",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide2",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide3",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide4",
+            "imageTargets": [
+              "image-4-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide5",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide6",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide7",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide8",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide9",
+            "imageTargets": []
+          }
+        ],
+        "slide1CoverTargets": []
+      },
+      "pptxBytes": 1104802,
+      "pptxSha256": "3076a0ed64cd23214ff63319142117992e4fa95bb880427e9502485c66051677",
+      "scanPptxOk": true,
+      "scanHtmlOk": true
+    },
+    "count_1": {
+      "requestedPhotos": 1,
+      "orderedKeys": [
+        "P01"
+      ],
+      "placement": {
+        "slideCount": 9,
+        "mediaCount": 4,
+        "placedUniqueCount": 4,
+        "perSlide": [
+          {
+            "slide": "slide1",
+            "imageTargets": [
+              "image-1-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide2",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide3",
+            "imageTargets": [
+              "image-3-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide4",
+            "imageTargets": [
+              "image-4-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide5",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide6",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide7",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide8",
+            "imageTargets": [
+              "image-8-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide9",
+            "imageTargets": []
+          }
+        ],
+        "slide1CoverTargets": [
+          "image-1-1.jpeg"
+        ]
+      },
+      "pptxBytes": 1130286,
+      "pptxSha256": "4ab5ba938b22858135bc82f095642949cb84ebe6a6d738c8fc8df84c653fff59",
+      "scanPptxOk": true,
+      "scanHtmlOk": true
+    },
+    "count_7": {
+      "requestedPhotos": 7,
+      "orderedKeys": [
+        "P02",
+        "P01",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07"
+      ],
+      "placement": {
+        "slideCount": 10,
+        "mediaCount": 10,
+        "placedUniqueCount": 10,
+        "perSlide": [
+          {
+            "slide": "slide1",
+            "imageTargets": [
+              "image-1-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide2",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide3",
+            "imageTargets": [
+              "image-3-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide4",
+            "imageTargets": [
+              "image-4-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide5",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide6",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide7",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide8",
+            "imageTargets": [
+              "image-8-1.jpeg",
+              "image-8-2.jpeg"
+            ]
+          },
+          {
+            "slide": "slide9",
+            "imageTargets": [
+              "image-9-1.jpeg",
+              "image-9-2.jpeg",
+              "image-9-3.jpeg",
+              "image-9-4.jpeg",
+              "image-9-5.jpeg"
+            ]
+          },
+          {
+            "slide": "slide10",
+            "imageTargets": []
+          }
+        ],
+        "slide1CoverTargets": [
+          "image-1-1.jpeg"
+        ]
+      },
+      "pptxBytes": 1190615,
+      "pptxSha256": "100575744cfd6e564c94c2f6cb7fdbe28b675c7f1877310e8a694fd177c59f1b",
+      "scanPptxOk": true,
+      "scanHtmlOk": true
+    },
+    "count_15": {
+      "requestedPhotos": 15,
+      "orderedKeys": [
+        "P02",
+        "P01",
+        "P03",
+        "P04",
+        "P05",
+        "P06",
+        "P07",
+        "P08",
+        "P09",
+        "P10",
+        "P11",
+        "P12",
+        "P13",
+        "P14",
+        "P15"
+      ],
+      "placement": {
+        "slideCount": 10,
+        "mediaCount": 15,
+        "placedUniqueCount": 15,
+        "perSlide": [
+          {
+            "slide": "slide1",
+            "imageTargets": [
+              "image-1-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide2",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide3",
+            "imageTargets": [
+              "image-3-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide4",
+            "imageTargets": [
+              "image-4-1.jpeg"
+            ]
+          },
+          {
+            "slide": "slide5",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide6",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide7",
+            "imageTargets": []
+          },
+          {
+            "slide": "slide8",
+            "imageTargets": [
+              "image-8-1.jpeg",
+              "image-8-2.jpeg",
+              "image-8-3.jpeg",
+              "image-8-4.jpeg",
+              "image-8-5.jpeg",
+              "image-8-6.jpeg"
+            ]
+          },
+          {
+            "slide": "slide9",
+            "imageTargets": [
+              "image-9-1.jpeg",
+              "image-9-2.jpeg",
+              "image-9-3.jpeg",
+              "image-9-4.jpeg",
+              "image-9-5.jpeg",
+              "image-9-6.jpeg"
+            ]
+          },
+          {
+            "slide": "slide10",
+            "imageTargets": []
+          }
+        ],
+        "slide1CoverTargets": [
+          "image-1-1.jpeg"
+        ]
+      },
+      "pptxBytes": 1234027,
+      "pptxSha256": "54f784798a941a9bb9b387312c934c73196014c5b6e79e21268548a5d1881583",
+      "scanPptxOk": true,
+      "scanHtmlOk": true
+    }
+  },
+  "t10AmountsAndNullAskingPrice": {
+    "missing201ConfirmedMonthlyMan": 650,
+    "explicitZeroConfirmedMonthlyMan": 560,
+    "missingNullPriceShowsZeroWon": false,
+    "htmlPartialRentLabelPresent": true,
+    "pptxPartialRentLabelPresent": true,
+    "missingSlide7NoFalseVacancyCopy": true,
+    "missingSlide7NoFalseLandAreaCopy": true,
+    "htmlNullAskingLabel": "협의(미정)",
+    "pptxNullAskingLabel": "협의(미정)"
+  },
+  "pdfTargetsForPlaywright": [
+    {
+      "id": "r4-t17-7photos",
+      "htmlFile": "r4-t17-7photos.html",
+      "pdfFile": "r4-t17-7photos.pdf",
+      "pngFile": "r4-t17-7photos-slide1.png",
+      "denyTokens": {
+        "addressDetailTokens": [
+          "서울시 마포구 동교동 123-45 QA-SECRET-LOT",
+          "서울시 마포구 동교로 123 QA-PRIVATE-A",
+          "서울시 마포구 동교동 QA-SECRET-LOT",
+          "QA-HIDDEN-MEMO",
+          "QA-SECRET-LOT",
+          "QA-PRIVATE-A",
+          "QA-EXIF-ONLY",
+          "동교동 123-45",
+          "동교로 123",
+          "123-45"
+        ],
+        "buildingNameTokens": [
+          "가상역 도보권 빌딩"
+        ],
+        "tenantNameTokens": [
+          "QA-SECRET-TENANT",
+          "가상임차인B",
+          "가상임차인C"
+        ],
+        "ownerPhoneTokens": [
+          "QA-SECRET-PHONE"
+        ],
+        "privateMemoTokens": [
+          "QA-SECRET-TENANT_QA-SECRET-LOT_P01",
+          "QA-SECRET-TENANT",
+          "QA-SECRET-PHONE",
+          "QA-HIDDEN-MEMO",
+          "QA-SECRET-LOT",
+          "QA-PRIVATE-A"
+        ],
+        "allowedBrokerTokens": [
+          "[SIMULATED] 가상중개법인",
+          "서울특별시 마포구 양화로 100",
+          "11440-2026-00001",
+          "02-000-0000",
+          "김시험"
+        ]
+      }
+    },
+    {
+      "id": "r4-t10-missing",
+      "htmlFile": "r4-t10-missing.html",
+      "pdfFile": "r4-t10-missing.pdf",
+      "pngFile": "r4-t10-missing-slide1.png",
+      "denyTokens": {
+        "addressDetailTokens": [
+          "서울시 마포구 동교동 123-45 QA-SECRET-LOT",
+          "서울시 마포구 동교로 123 QA-PRIVATE-A",
+          "서울시 마포구 동교동 QA-SECRET-LOT",
+          "QA-HIDDEN-MEMO",
+          "QA-SECRET-LOT",
+          "QA-PRIVATE-A",
+          "QA-EXIF-ONLY",
+          "동교동 123-45",
+          "동교로 123",
+          "123-45"
+        ],
+        "buildingNameTokens": [
+          "가상역 도보권 빌딩"
+        ],
+        "tenantNameTokens": [
+          "QA-SECRET-TENANT",
+          "가상임차인B",
+          "가상임차인C"
+        ],
+        "ownerPhoneTokens": [
+          "QA-SECRET-PHONE"
+        ],
+        "privateMemoTokens": [
+          "QA-SECRET-TENANT_QA-SECRET-LOT_P01",
+          "QA-SECRET-TENANT",
+          "QA-SECRET-PHONE",
+          "QA-HIDDEN-MEMO",
+          "QA-SECRET-LOT",
+          "QA-PRIVATE-A"
+        ],
+        "allowedBrokerTokens": [
+          "[SIMULATED] 가상중개법인",
+          "서울특별시 마포구 양화로 100",
+          "11440-2026-00001",
+          "02-000-0000",
+          "김시험"
+        ]
+      }
+    },
+    {
+      "id": "r4-t10-zero",
+      "htmlFile": "r4-t10-zero.html",
+      "pdfFile": "r4-t10-zero.pdf",
+      "pngFile": "r4-t10-zero-slide1.png",
+      "denyTokens": {
+        "addressDetailTokens": [
+          "서울시 마포구 동교동 123-45 QA-SECRET-LOT",
+          "서울시 마포구 동교로 123 QA-PRIVATE-A",
+          "서울시 마포구 동교동 QA-SECRET-LOT",
+          "QA-HIDDEN-MEMO",
+          "QA-SECRET-LOT",
+          "QA-PRIVATE-A",
+          "QA-EXIF-ONLY",
+          "동교동 123-45",
+          "동교로 123",
+          "123-45"
+        ],
+        "buildingNameTokens": [
+          "가상역 도보권 빌딩"
+        ],
+        "tenantNameTokens": [
+          "QA-SECRET-TENANT",
+          "가상임차인B",
+          "가상임차인C"
+        ],
+        "ownerPhoneTokens": [
+          "QA-SECRET-PHONE"
+        ],
+        "privateMemoTokens": [
+          "QA-SECRET-TENANT_QA-SECRET-LOT_P01",
+          "QA-SECRET-TENANT",
+          "QA-SECRET-PHONE",
+          "QA-HIDDEN-MEMO",
+          "QA-SECRET-LOT",
+          "QA-PRIVATE-A"
+        ],
+        "allowedBrokerTokens": [
+          "[SIMULATED] 가상중개법인",
+          "서울특별시 마포구 양화로 100",
+          "11440-2026-00001",
+          "02-000-0000",
+          "김시험"
+        ]
+      }
+    }
+  ],
+  "notes": [
+    "Offline pixel OCR verification via Windows.Media.Ocr (ko + en-US) executed post-render against slide PNGs and r4-ocr-negative-control.png."
+  ]
+}

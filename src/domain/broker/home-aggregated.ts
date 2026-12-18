@@ -24,6 +24,7 @@ import {
   selectTodayScheduledCallbacksKst,
   type CallbackActivityRow,
 } from "@/domain/inbox/callback-schedule";
+import { countActiveDealcardsAndMemos } from "@/lib/broker/dealcard-count";
 
 export interface BrokerHomeStatutoryStatus {
   isComplete: boolean;
@@ -151,12 +152,20 @@ interface DbBuildingRow {
 
 interface MergedBuildingRow {
   id: string;
+  canonicalId?: string;
+  buildingId?: string | null;
+  legacyId?: string | null;
+  aliases?: string[];
+  ownerId?: string;
   address?: string;
   name: string;
   area_signal: string;
   created_at?: string | null;
   updated_at?: string | null;
+  content_updated_at?: string | null;
   status: string;
+  hasUnpublishedEdits?: boolean;
+  isSample?: boolean;
   kind?: "dealcard" | "im";
 }
 
@@ -166,6 +175,8 @@ interface HomeImCandidateRow extends CanonicalImCandidate {
   name: string;
   address?: string;
   area_signal: string;
+  contentUpdatedAt?: string | null;
+  hasUnpublishedEdits?: boolean;
 }
 
 type LooseQuery = {
@@ -648,14 +659,26 @@ export async function getAggregatedBrokerHomeData(
       if (aliases.some((a) => deletedBuildingIds.has(a))) {
         continue;
       }
+      const payload = (item.draftPayload || {}) as Record<string, unknown>;
+      const contentUpdatedAt =
+        typeof payload.contentUpdatedAt === "string" && payload.contentUpdatedAt.trim()
+          ? payload.contentUpdatedAt.trim()
+          : item.updatedAt;
       const row: MergedBuildingRow = {
         id: canonicalKey,
+        canonicalId: item.id,
+        buildingId: item.buildingId,
+        legacyId: item.legacyId,
+        aliases,
+        ownerId: item.ownerId,
         address: item.address || undefined,
         name: item.title || item.address || "작업 중인 딜카드",
         area_signal: item.address || item.title || "서울 핵심 권역",
         created_at: item.createdAt,
         updated_at: item.updatedAt,
+        content_updated_at: contentUpdatedAt,
         status: item.status,
+        hasUnpublishedEdits: Boolean(payload.hasUnpublishedEdits),
         kind: item.kind,
       };
       if (!canonicalDealMap.has(canonicalKey)) {
@@ -695,6 +718,12 @@ export async function getAggregatedBrokerHomeData(
         imObj.title || item.title || imObj.address || item.address || "작업 중인 IM",
       ).trim();
       const resolvedAddr = String(imObj.address || item.address || "").trim();
+      const contentUpdatedAt =
+        typeof payload.contentUpdatedAt === "string" && payload.contentUpdatedAt.trim()
+          ? payload.contentUpdatedAt.trim()
+          : typeof imObj.contentUpdatedAt === "string" && imObj.contentUpdatedAt.trim()
+          ? imObj.contentUpdatedAt.trim()
+          : item.updatedAt;
       wsImCandidates.push({
         id: preferredDocId,
         canonicalId: item.id,
@@ -706,6 +735,8 @@ export async function getAggregatedBrokerHomeData(
         area_signal: resolvedAddr || resolvedName || "서울 핵심 권역",
         status: item.status === "published" || item.status === "sent" ? "published" : "draft",
         updatedAt: item.updatedAt,
+        contentUpdatedAt,
+        hasUnpublishedEdits: Boolean(payload.hasUnpublishedEdits ?? imObj.hasUnpublishedEdits),
         createdAt: item.createdAt,
         ownerId: userId,
         source: "workspace_item",
@@ -733,6 +764,7 @@ export async function getAggregatedBrokerHomeData(
       const use = String(b.asset_type || "근린생활시설").trim();
       return {
         id: String(b.id),
+        ownerId: b.owner_id ?? undefined,
         address: String(assetIdentity.address || region),
         name: String(assetIdentity.building_name || `${region} ${use}`.trim()),
         area_signal: region,
@@ -752,6 +784,7 @@ export async function getAggregatedBrokerHomeData(
     : [];
   const quickOwned: MergedBuildingRow[] = quickOwnedRaw.map((r) => ({
     id: r.buildingId,
+    ownerId: (r as { ownerId?: string }).ownerId ?? userId,
     address: r.address,
     name: r.buildingName || `${r.card4.region} ${r.card4.use}`.trim(),
     area_signal: r.card4.region,
@@ -810,24 +843,32 @@ export async function getAggregatedBrokerHomeData(
     }
   }
 
-  const activeDealcards = Array.from(mergedBuildingMap.values())
-    .filter((b) => {
-      if (SAMPLE_SEED_LEGACY_SET.has(b.id)) return false;
-      if (deletedBuildingIds.has(b.id)) return false;
-      if (allowMem && isDealCardDeleted(b.id) && !restoredOrActiveBuildingIds.has(b.id)) {
-        return false;
+  const combinedDeletedCardIds = new Set(deletedBuildingIds);
+  if (allowMem) {
+    for (const b of mergedBuildingMap.values()) {
+      if (isDealCardDeleted(b.id) && !restoredOrActiveBuildingIds.has(b.id)) {
+        combinedDeletedCardIds.add(b.id);
       }
-      return true;
-    })
-    .sort((a, b) => {
-      const tDiff =
-        new Date(b.updated_at || b.created_at || 0).getTime() -
-        new Date(a.updated_at || a.created_at || 0).getTime();
-      if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
-      return String(b.id || "").localeCompare(String(a.id || ""));
-    });
+    }
+  }
+  const dealcardCounts = countActiveDealcardsAndMemos(
+    Array.from(mergedBuildingMap.values()),
+    [],
+    {
+      ownerId: userId,
+      deletedCardIds: combinedDeletedCardIds,
+      restoredCardIds: restoredOrActiveBuildingIds,
+    },
+  );
+  const activeDealcards = [...dealcardCounts.cards].sort((a, b) => {
+    const tDiff =
+      new Date(b.content_updated_at || b.updated_at || b.created_at || 0).getTime() -
+      new Date(a.content_updated_at || a.updated_at || a.created_at || 0).getTime();
+    if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
+    return String(a.id || "").localeCompare(String(b.id || ""));
+  });
 
-  const totalBuildings = activeDealcards.length;
+  const totalBuildings = dealcardCounts.cardIds.length;
 
   const dealsQueryOk = !buildingsRes?.error || wsRes.tableAvailable !== false;
   let imQueryOk = !buildingsRes?.error && wsRes.tableAvailable !== false;
@@ -1123,12 +1164,12 @@ export async function getAggregatedBrokerHomeData(
   }> = [];
 
   for (const d of activeDealcards) {
-    if (!isPublishedOrDoneStatus(d.status)) {
+    if (!isPublishedOrDoneStatus(d.status) || d.hasUnpublishedEdits) {
       draftCandidates.push({
         id: d.id,
         title: d.name || d.address || d.area_signal || "작업 중인 딜카드",
         editionLabel: d.address || null,
-        updated_at: d.updated_at,
+        updated_at: d.content_updated_at || d.updated_at,
         created_at: d.created_at,
         href: `/broker/w/dealcards?buildingId=${encodeURIComponent(d.id)}&tab=editor`,
         kind: "dealcard",
@@ -1137,12 +1178,12 @@ export async function getAggregatedBrokerHomeData(
     }
   }
   for (const imRep of canonicalImRepresentatives) {
-    if (!isPublishedOrDoneStatus(imRep.status)) {
+    if (!isPublishedOrDoneStatus(imRep.status) || imRep.hasUnpublishedEdits) {
       draftCandidates.push({
         id: imRep.id,
         title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
         editionLabel: imRep.address || null,
-        updated_at: imRep.updatedAt,
+        updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
         created_at: imRep.createdAt,
         href: buildHomeImHref(imRep, { isDraft: true }),
         kind: "im",
@@ -1163,11 +1204,20 @@ export async function getAggregatedBrokerHomeData(
     });
   }
 
-  draftCandidates.sort(
-    (a, b) =>
+  const compareResumeCandidates = (
+    a: { kind: string; id: string; updated_at?: string | null; created_at?: string | null },
+    b: { kind: string; id: string; updated_at?: string | null; created_at?: string | null },
+  ) => {
+    const tDiff =
       new Date(b.updated_at || b.created_at || 0).getTime() -
-      new Date(a.updated_at || a.created_at || 0).getTime(),
-  );
+      new Date(a.updated_at || a.created_at || 0).getTime();
+    if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
+    const kindDiff = String(a.kind).localeCompare(String(b.kind));
+    if (kindDiff !== 0) return kindDiff;
+    return String(a.id).localeCompare(String(b.id));
+  };
+
+  draftCandidates.sort(compareResumeCandidates);
 
   const latestDraftCandidate = draftCandidates[0] || null;
 
@@ -1189,7 +1239,7 @@ export async function getAggregatedBrokerHomeData(
       id: bld.id,
       title: bld.name || bld.address || bld.area_signal || "작업 중인 매물",
       editionLabel: bld.address || null,
-      updated_at: bld.updated_at,
+      updated_at: bld.content_updated_at || bld.updated_at,
       created_at: bld.created_at,
       href: isPub
         ? `/broker/w/dealcards?buildingId=${encodeURIComponent(bld.id)}`
@@ -1205,7 +1255,7 @@ export async function getAggregatedBrokerHomeData(
       id: imRep.id,
       title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
       editionLabel: imRep.address || null,
-      updated_at: imRep.updatedAt,
+      updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
       created_at: imRep.createdAt,
       href: buildHomeImHref(imRep, { isDraft: !isPub }),
       statusText: imRep.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
@@ -1226,11 +1276,7 @@ export async function getAggregatedBrokerHomeData(
       kind: "magazine",
     });
   }
-  recentPublishedCandidates.sort(
-    (a, b) =>
-      new Date(b.updated_at || b.created_at || 0).getTime() -
-      new Date(a.updated_at || a.created_at || 0).getTime(),
-  );
+  recentPublishedCandidates.sort(compareResumeCandidates);
 
   const latestRecentCandidate = recentPublishedCandidates[0] || null;
 
@@ -1295,7 +1341,12 @@ export async function getAggregatedBrokerHomeData(
       ts: new Date(pc.updated_at || pc.created_at || 0).getTime() || 0,
     });
   }
-  combinedRecentEntries.sort((a, b) => b.ts - a.ts);
+  combinedRecentEntries.sort((a, b) => {
+    if (b.ts !== a.ts) return b.ts - a.ts;
+    const kindDiff = String(a.item.kind || "").localeCompare(String(b.item.kind || ""));
+    if (kindDiff !== 0) return kindDiff;
+    return String(a.item.id).localeCompare(String(b.item.id));
+  });
 
   const seenActivityKeys = new Set<string>();
   const seenActivityHrefs = new Set<string>();
@@ -1472,7 +1523,7 @@ export async function getAggregatedBrokerHomeData(
           : magazineCount > 0
             ? `보유 ${magazineCount}건`
             : "0건",
-        href: "/broker/w/newsletter",
+        href: "/broker/w/newsletter?tab=list",
         highlight: magazineQueryOk && magazineCount > 0,
         isError: !magazineQueryOk,
       },

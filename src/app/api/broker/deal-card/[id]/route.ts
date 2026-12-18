@@ -49,6 +49,78 @@ const PROD_SEED_BLOCK_IDS = new Set(['bld-01', 'bld-02', 'bld-03']);
 
 const log = createModuleLogger('route');
 
+const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
+
+function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 6 || value === null || value === undefined) return;
+  if (typeof value === 'string') {
+    const matches = value.match(CANARY_TOKEN_RE);
+    if (matches) {
+      for (const m of matches) out.add(m.toUpperCase());
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
+    return;
+  }
+  if (typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
+        continue;
+      }
+      collectCanaryTokens(v, out, depth + 1);
+    }
+  }
+}
+
+function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
+  for (const src of sources) {
+    if (!src || typeof src !== 'object') continue;
+    if (src.photoUploadFailed === true || src.uploadFailed === true) {
+      return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 삭제하거나 다시 올려 주세요.';
+    }
+    if (typeof src.photoUrl === 'string' && /^(?:blob:|data:)/i.test(src.photoUrl.trim())) {
+      return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+    }
+    for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
+      const list = src[key];
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (typeof item === 'string') {
+          if (/^(?:blob:|data:)/i.test(item.trim())) {
+            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+          }
+          continue;
+        }
+        if (item && typeof item === 'object') {
+          const rec = item as Record<string, unknown>;
+          const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
+          if (
+            rec.uploadFailed === true ||
+            rec.failed === true ||
+            st === 'failed' ||
+            st === 'error' ||
+            st === 'uploading' ||
+            st === 'pending'
+          ) {
+            return '사진 업로드에 실패했거나 진행 중인 항목이 있습니다. 확인 후 다시 시도해 주세요.';
+          }
+          const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
+          if (/^(?:blob:|data:)/i.test(url)) {
+            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function buildEditTargetPath(dealId: string, unit: string): string {
+  return `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=${encodeURIComponent(unit)}`;
+}
+
 const UpdateSchema = z.object({
   title: z.string().optional(),
   shortSummary: z.string().optional(),
@@ -123,6 +195,10 @@ const UpdateSchema = z.object({
   expectedCard4Hash: z.string().optional(),
   card4Hash: z.string().optional(),
   status: z.enum(['draft', 'published', 'sent']).optional(),
+  photoUploadFailed: z.boolean().optional(),
+  shareText: z.string().optional(),
+  photos: z.array(z.unknown()).optional(),
+  photo_urls: z.array(z.unknown()).optional(),
 });
 
 async function resolveTargetBuildingId(
@@ -643,18 +719,20 @@ async function persistStandaloneWorkspaceCard4(params: {
   } | null = null;
 
   if (isPublishing) {
-    if (wsItem) {
+    if (wsItem || existingQuick?.card4) {
       const revCheck = checkPublishRevisionConflict({
         expectedVersion: updateData.expectedVersion,
         expectedCard4Hash: updateData.expectedCard4Hash ?? updateData.card4Hash,
-        currentVersion: wsItem.version,
-        currentCard4: wsCard4 ?? null,
-        currentDocHash: wsItem.docHash,
+        currentVersion: wsItem?.version ?? wsCard4?.card4_version ?? existingQuick?.card4?.card4_version,
+        currentCard4: (wsCard4 ?? existingQuick?.card4 ?? null) as Partial<Card4Data> | null,
+        currentDocHash: wsItem?.docHash,
       });
       if (revCheck.conflict) {
         return NextResponse.json(
           {
             ok: false,
+            gateOutcome: '판 충돌',
+            editTargetPath: buildEditTargetPath(id, 'dc-unit-headline'),
             code: 'VERSION_CONFLICT',
             conflict: true,
             ...(typeof revCheck.currentVersion === 'number'
@@ -668,6 +746,50 @@ async function persistStandaloneWorkspaceCard4(params: {
         );
       }
     }
+    const failedPhotoReason = findFailedPhotoReason([
+      updateData as unknown as Record<string, unknown>,
+      wsItem?.draftPayload as Record<string, unknown> | null,
+      nextCard4 as unknown as Record<string, unknown>,
+    ]);
+    if (failedPhotoReason) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(id, 'dc-unit-photos'),
+          code: 'PHOTO_UPLOAD_FAILED',
+          error: failedPhotoReason,
+        },
+        { status: 422 }
+      );
+    }
+    const canarySet = new Set<string>();
+    collectCanaryTokens(nextCard4, canarySet);
+    collectCanaryTokens(
+      {
+        title: updateData.title,
+        ogTitle: updateData.ogTitle,
+        ogDescription: updateData.ogDescription,
+        kakaoText: updateData.kakaoText,
+        shareText: updateData.shareText,
+        photos: updateData.photos ?? (wsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
+      },
+      canarySet
+    );
+    if (canarySet.size > 0) {
+      const markers = Array.from(canarySet);
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(id, 'dc-unit-points'),
+          code: 'BLIND_VIOLATION',
+          markers,
+          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
+        },
+        { status: 422 }
+      );
+    }
     // WP-7.3C P1-5/P2: same content gate as summary mark_sent, applied to the exact
     // card4 that becomes the published snapshot (blocks placeholder fallback copy).
     const contentGate = evaluateDealCardPublishContent(nextCard4);
@@ -675,6 +797,11 @@ async function persistStandaloneWorkspaceCard4(params: {
       return NextResponse.json(
         {
           ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(
+            id,
+            contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
+          ),
           code: contentGate.code,
           error: contentGate.error,
           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
@@ -695,6 +822,8 @@ async function persistStandaloneWorkspaceCard4(params: {
       return NextResponse.json(
         {
           ok: false,
+          gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
+          editTargetPath: buildEditTargetPath(id, 'dc-unit-area'),
           code: areaGate.code,
           error: areaGate.error,
           areaResult: areaGate.areaResult,
@@ -711,6 +840,8 @@ async function persistStandaloneWorkspaceCard4(params: {
       return NextResponse.json(
         {
           ok: false,
+          gateOutcome: '수정 필요',
+          editTargetPath: buildEditTargetPath(id, 'dc-unit-profile'),
           code: gate.code,
           error: gate.message,
           missingFields: gate.missingFields,
@@ -819,6 +950,7 @@ async function persistStandaloneWorkspaceCard4(params: {
   return NextResponse.json({
     ok: true,
     success: true,
+    ...(isPublishing ? { gateOutcome: '허용' } : {}),
     body: { card4: nextCard4 },
     card4: nextCard4,
     version: nextVersion,
@@ -1102,6 +1234,8 @@ export async function PATCH(
           return NextResponse.json(
             {
               ok: false,
+              gateOutcome: '판 충돌',
+              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-headline'),
               code: 'VERSION_CONFLICT',
               conflict: true,
               ...(typeof revCheck.currentVersion === 'number'
@@ -1115,6 +1249,50 @@ export async function PATCH(
           );
         }
       }
+      const failedPhotoReason = findFailedPhotoReason([
+        updateData as unknown as Record<string, unknown>,
+        existingWsItem?.draftPayload as Record<string, unknown> | null,
+        updateData.card4 as unknown as Record<string, unknown> | null,
+      ]);
+      if (failedPhotoReason) {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: '수정 필요',
+            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-photos'),
+            code: 'PHOTO_UPLOAD_FAILED',
+            error: failedPhotoReason,
+          },
+          { status: 422 }
+        );
+      }
+      const canarySet = new Set<string>();
+      collectCanaryTokens(updateData.card4, canarySet);
+      collectCanaryTokens(
+        {
+          title: updateData.title,
+          ogTitle: updateData.ogTitle,
+          ogDescription: updateData.ogDescription,
+          kakaoText: updateData.kakaoText,
+          shareText: updateData.shareText,
+          photos: updateData.photos ?? (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
+        },
+        canarySet
+      );
+      if (canarySet.size > 0) {
+        const markers = Array.from(canarySet);
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: '수정 필요',
+            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-points'),
+            code: 'BLIND_VIOLATION',
+            markers,
+            error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
+          },
+          { status: 422 }
+        );
+      }
       const candidateBand =
         updateData.card4?.priceBand ?? updateData.ssotUpdate?.price_band ?? existingWsItem?.priceBand;
       if (candidateBand && String(candidateBand).trim().length > 0) {
@@ -1123,6 +1301,8 @@ export async function PATCH(
           return NextResponse.json(
             {
               ok: false,
+              gateOutcome: '수정 필요',
+              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-price'),
               code: 'BLIND_PRICE_BAND_INVALID',
               error: bandCheck.reason || '블라인드 가격 구간 형식을 확인해 주세요.',
             },
@@ -1139,6 +1319,11 @@ export async function PATCH(
           return NextResponse.json(
             {
               ok: false,
+              gateOutcome: '수정 필요',
+              editTargetPath: buildEditTargetPath(
+                targetBuildingId,
+                contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
+              ),
               code: contentGate.code,
               error: contentGate.error,
               ...(contentGate.violations ? { violations: contentGate.violations } : {}),
@@ -1161,6 +1346,8 @@ export async function PATCH(
           return NextResponse.json(
             {
               ok: false,
+              gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
+              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-area'),
               code: areaGate.code,
               error: areaGate.error,
               areaResult: areaGate.areaResult,
@@ -1501,11 +1688,59 @@ export async function PATCH(
     // WP-7.3C P2: when explicitly publishing, the synced card4 becomes the
     // public snapshot — never let placeholder fallback copy / blind violations through.
     if (isPublishingUuid) {
+      if (!existingWsItem && typeof prevCard4?.card4_version === 'number') {
+        const revCheck = checkPublishRevisionConflict({
+          expectedVersion: updateData.expectedVersion,
+          expectedCard4Hash: updateData.expectedCard4Hash ?? updateData.card4Hash,
+          currentVersion: prevCard4.card4_version,
+          currentCard4: prevCard4,
+          currentDocHash: prevCard4.card4_hash,
+        });
+        if (revCheck.conflict) {
+          return NextResponse.json(
+            {
+              ok: false,
+              gateOutcome: '판 충돌',
+              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-headline'),
+              code: 'VERSION_CONFLICT',
+              conflict: true,
+              ...(typeof revCheck.currentVersion === 'number'
+                ? { currentVersion: revCheck.currentVersion }
+                : {}),
+              error:
+                revCheck.reason ||
+                '다른 화면에서 먼저 수정되어 이전 검수본을 발행할 수 없습니다. 최신 판을 다시 확인해 주세요.',
+            },
+            { status: 409 }
+          );
+        }
+      }
+      const canarySet = new Set<string>();
+      collectCanaryTokens(syncedCard4Candidate, canarySet);
+      if (canarySet.size > 0) {
+        const markers = Array.from(canarySet);
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: '수정 필요',
+            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-points'),
+            code: 'BLIND_VIOLATION',
+            markers,
+            error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
+          },
+          { status: 422 }
+        );
+      }
       const contentGate = evaluateDealCardPublishContent(syncedCard4Candidate);
       if (!contentGate.ok) {
         return NextResponse.json(
           {
             ok: false,
+            gateOutcome: '수정 필요',
+            editTargetPath: buildEditTargetPath(
+              targetBuildingId,
+              contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
+            ),
             code: contentGate.code,
             error: contentGate.error,
             ...(contentGate.violations ? { violations: contentGate.violations } : {}),
@@ -1526,6 +1761,8 @@ export async function PATCH(
         return NextResponse.json(
           {
             ok: false,
+            gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
+            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-area'),
             code: areaGate.code,
             error: areaGate.error,
             areaResult: areaGate.areaResult,

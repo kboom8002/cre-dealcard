@@ -6,6 +6,7 @@ import { hasExistingRentRollData } from "@/components/workspace/RentRollGrid";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
 import {
+  resolveCanonicalRentRollAmountState,
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
@@ -73,7 +74,7 @@ export function ImPreviewTabSwitcher({
         data-testid="im-preview-tab-mobile"
         aria-selected={previewTab === "mobile"}
         onClick={() => onChangePreviewTab("mobile")}
-        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[8px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
           previewTab === "mobile"
             ? "ios-segmented-pill bg-white text-[#0055D4]"
             : "text-[#3A3A3C] hover:text-[#1D1D1F]"
@@ -88,7 +89,7 @@ export function ImPreviewTabSwitcher({
         title="발표자료 슬라이드 미리보기 및 PPTX 다운로드"
         aria-selected={previewTab === "pptx"}
         onClick={() => onChangePreviewTab("pptx")}
-        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[9px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+        className={`min-h-[44px] px-2.5 py-1 text-sm font-semibold rounded-[8px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
           previewTab === "pptx"
             ? "ios-segmented-pill bg-white text-[#0055D4]"
             : "text-[#3A3A3C] hover:text-[#1D1D1F]"
@@ -263,6 +264,8 @@ export function ImPreviewPane({
       <span>큰 화면 ↗</span>
     </a>
   );
+  const explicitCoverIdx = photoEntries.findIndex((p) => p.isCover === true);
+  const resolvedCoverPhoto = photoEntries[explicitCoverIdx >= 0 ? explicitCoverIdx : 0];
   const isCompactLiveDraft = previewLifecycle === "live_draft";
 
   return (
@@ -271,14 +274,14 @@ export function ImPreviewPane({
         className={
           isCompactLiveDraft || previewTab === "pptx"
             ? "sr-only"
-            : "sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1"
+            : "sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1 [&_button[data-testid='preview-causality-resync-btn']]:!bg-white [&_button[data-testid='preview-causality-resync-btn']]:!text-[#92400E] [&_button[data-testid='preview-causality-resync-btn']]:!border [&_button[data-testid='preview-causality-resync-btn']]:!border-[#64748B] [&_button[data-testid='preview-causality-resync-btn']]:hover:!bg-[#F8FAFC] [&_button[data-testid='preview-causality-resync-btn']]:!font-semibold [&_button[data-testid='preview-causality-resync-btn']]:!rounded-[8px]"
         }
       >
         <PreviewCausalityBar
           lifecycle={previewLifecycle}
           compactLiveDraft
           onResyncPublished={onQuickGenerate}
-          resyncButtonLabel="고친 내용 고객 화면에 공개하기"
+          resyncButtonLabel="고친 내용 고객 화면에 반영"
           isSyncing={isGenerating}
           publishedTitle={publishedTitle}
           draftTitle={draftTitle}
@@ -372,7 +375,7 @@ export function ImPreviewPane({
       ) : previewTab === "mobile" ? (
         <div
           data-testid="im-mobile-preview-frame"
-          className="bg-[#F8FAFC] rounded-[20px] border-2 border-[#334155] p-3 pt-4 shadow-md flex flex-col"
+          className="bg-[#F8FAFC] rounded-[16px] border-2 border-[#334155] p-3 pt-4 shadow-md flex flex-col"
         >
           <div data-testid="im-mobile-preview-scroll" className="space-y-4">
             {/* Section Cover */}
@@ -391,13 +394,13 @@ export function ImPreviewPane({
                   표지 · {postureKoreanLabel}
                 </span>
               </div>
-              {photoEntries[0] && resolveRenderablePhotoSrc(photoEntries[0]) && (
+              {resolvedCoverPhoto && resolveRenderablePhotoSrc(resolvedCoverPhoto) && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={resolveRenderablePhotoSrc(photoEntries[0])}
+                  src={resolveRenderablePhotoSrc(resolvedCoverPhoto)}
                   alt="표지 대표 사진"
                   onError={(e) => {
-                    const fallback = resolveKnownTestAssetUrl(photoEntries[0]?.name);
+                    const fallback = resolveKnownTestAssetUrl(resolvedCoverPhoto?.name);
                     if (
                       fallback &&
                       e.currentTarget.src !== window.location.origin + fallback
@@ -572,7 +575,7 @@ export function ImPreviewPane({
                           backgroundColor: meta.pillBg,
                           color: meta.pillText,
                         }}
-                        className="text-sm font-extrabold px-2 py-0.5 rounded-full shrink-0"
+                        className="text-sm font-extrabold px-2 py-0.5 rounded-[4px] shrink-0"
                       >
                         {sig.grade}
                       </span>
@@ -608,7 +611,7 @@ export function ImPreviewPane({
                 {Array.isArray(parcels) && parcels.length > 1 && (
                   <span
                     data-testid="im-preview-multi-parcel-badge"
-                    className="text-sm font-semibold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded-full"
+                    className="text-sm font-semibold text-[#1D4ED8] bg-[#EFF6FF] border border-[#BFDBFE] px-2 py-0.5 rounded-[4px]"
                   >
                     총 {parcels.length}필지
                   </span>
@@ -666,7 +669,7 @@ export function ImPreviewPane({
                 </span>
                 <span className="text-sm font-bold text-[#065F46]">
                   {contractSummary.unconfirmedUnitCount > 0
-                    ? `계약 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
+                    ? `상태 확인 ${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount}호실 (미확인 ${contractSummary.unconfirmedUnitCount}호실)`
                     : `총 ${rentRoll.length}개 호실`}
                 </span>
               </div>
@@ -705,7 +708,24 @@ export function ImPreviewPane({
                                 ? "통합계약"
                                 : rowSt === "free"
                                   ? "무상"
-                                  : `${(r.depositManwon ?? 0).toLocaleString()} / ${(r.monthlyRentManwon ?? 0).toLocaleString()}`}
+                                  : (() => {
+                                      const depSt = resolveCanonicalRentRollAmountState(r, "deposit");
+                                      const rentSt = resolveCanonicalRentRollAmountState(r, "monthlyRent");
+                                      if (depSt === "missing" && rentSt === "missing") return "미입력";
+                                      const depTxt =
+                                        depSt === "value" || depSt === "explicitZero"
+                                          ? (r.depositManwon ?? 0).toLocaleString()
+                                          : depSt === "invalid"
+                                            ? "확인 필요"
+                                            : "미입력";
+                                      const rentTxt =
+                                        rentSt === "value" || rentSt === "explicitZero"
+                                          ? (r.monthlyRentManwon ?? 0).toLocaleString()
+                                          : rentSt === "invalid"
+                                            ? "확인 필요"
+                                            : "미입력";
+                                      return `${depTxt} / ${rentTxt}`;
+                                    })()}
                           </td>
                         </tr>
                       );
@@ -923,15 +943,19 @@ export function ImPreviewPane({
                       );
                     })}
                   </div>
-                  {photoEntries.length > 4 && (
+                  {photoEntries.length > 0 && (
                     <div
                       data-testid="im-mobile-photos-overflow-indicator"
                       className="text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2"
                     >
-                      <span>총 {photoEntries.length}장 중 4장 미리보기</span>
-                      <span className="font-bold text-[#1D4ED8] shrink-0">
-                        +{photoEntries.length - 4}장 더보기
+                      <span>
+                        총 {photoEntries.length}장 중 {Math.min(4, photoEntries.length)}장 미리보기
                       </span>
+                      {photoEntries.length > 4 && (
+                        <span className="font-bold text-[#1D4ED8] shrink-0">
+                          +{photoEntries.length - 4}장 더보기
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

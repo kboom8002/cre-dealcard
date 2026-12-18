@@ -14,12 +14,23 @@ export type WorkspaceAutosaveStatus =
 export interface UseWorkspaceAutosaveOptions<T> {
   /** Identifier of the entity/draft being saved */
   id: string | null;
+  /** Optional account ID to isolate baselines across account switches */
+  accountId?: string | null;
+  /** Optional document kind (e.g. 'im' | 'dealcard') to isolate baselines across doc kinds */
+  docKind?: string;
   /** Whether the workspace is ready (initial data loaded) */
   ready?: boolean;
   /** Whether autosave is currently enabled */
   enabled?: boolean;
   /** Current payload data to be saved */
   data: T;
+  /** Optional semantic snapshot normalizer for dirty/baseline comparison */
+  normalizeSnapshot?: (data: T) => unknown;
+  /**
+   * When explicitly false, data updates are treated as async hydration/enrichment
+   * and update the canonical baseline ONLY (never marking dirty or triggering PATCH).
+   */
+  hasUserEdit?: boolean;
   /** Concurrency control: expected version number or updatedAt string */
   expectedVersion?: number | string | null;
   /** Debounce delay in ms (defaults to 1200ms) */
@@ -43,16 +54,83 @@ export interface UseWorkspaceAutosaveOptions<T> {
 
 export const MAX_KEEPALIVE_BYTES = 56_000;
 
+export interface WorkspaceAutosaveBadgeInfo {
+  kind: 'saved_confirmed' | 'local_cached' | 'save_failed' | 'published_diff' | 'saving' | 'conflict' | 'idle';
+  label: string;
+}
+
+export function formatAutosaveClockTime(date: Date | string | number | null | undefined): string {
+  if (!date) return '';
+  const d = date instanceof Date ? date : new Date(date);
+  if (!Number.isFinite(d.getTime())) return '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+/**
+ * Formats honest save badge state:
+ * - '저장됨 · {시각}' ONLY when server confirmation exists for the current document & revision
+ * - '저장 실패 · 다시 시도' on error
+ * - '공개본과 다름' when published doc has un-republished draft changes
+ * - '기기에 보관 중' when local/offline/unconfirmed changes exist
+ */
+export function resolveWorkspaceAutosaveBadge(params: {
+  status: WorkspaceAutosaveStatus;
+  dirty: boolean;
+  isConfirmedSaved: boolean;
+  lastSavedAt: Date | null;
+  hasUnpublishedEdits?: boolean;
+  hasLocalDraftOnly?: boolean;
+}): WorkspaceAutosaveBadgeInfo {
+  const {
+    status,
+    dirty,
+    isConfirmedSaved,
+    lastSavedAt,
+    hasUnpublishedEdits = false,
+    hasLocalDraftOnly = false,
+  } = params;
+
+  if (status === 'conflict') {
+    return { kind: 'conflict', label: '다른 곳에서 고쳤어요' };
+  }
+  if (status === 'error') {
+    return { kind: 'save_failed', label: '저장 실패 · 다시 시도' };
+  }
+  if (status === 'saving') {
+    return { kind: 'saving', label: '저장 중…' };
+  }
+  if (status === 'offline' || dirty || hasLocalDraftOnly) {
+    return { kind: 'local_cached', label: '기기에 보관 중' };
+  }
+  if (isConfirmedSaved && status === 'saved' && lastSavedAt) {
+    const timeStr = formatAutosaveClockTime(lastSavedAt);
+    return {
+      kind: 'saved_confirmed',
+      label: timeStr ? `저장됨 · ${timeStr}` : '저장됨',
+    };
+  }
+  if (hasUnpublishedEdits) {
+    return { kind: 'published_diff', label: '공개본과 다름' };
+  }
+  return { kind: 'idle', label: '' };
+}
+
 export interface UseWorkspaceAutosaveResult<T = unknown> {
   status: WorkspaceAutosaveStatus;
   lastSavedAt: Date | null;
   error: Error | null;
   dirty: boolean;
   isOnline: boolean;
+  /** True ONLY when server confirmed save for the current document scope & latest revision */
+  isConfirmedSaved: boolean;
   /** Immediately flushes pending changes */
   flush: () => Promise<boolean>;
   /** Manually marks current (or supplied) state as clean */
   markClean(overrideCleanData?: T): void;
+  /** Updates canonical baseline without marking dirty, triggering PATCH, or showing 'saved' */
+  syncBaseline: (overrideBaselineData?: T) => void;
   /** Marks target (or active) key dirty again and un-cancels it (e.g., after Undo Delete) */
   markDirty: (targetKey?: string) => void;
   /** Cancels pending/queued/auto-flush saves for target (or active) key (e.g., on Delete) */
@@ -68,14 +146,30 @@ interface FailedSaveEntry<T> {
   isConflict: boolean;
 }
 
+function buildAutosaveScopeKey(
+  id: string | null,
+  accountId?: string | null,
+  docKind?: string
+): string | null {
+  if (!id) return null;
+  if (accountId === undefined && docKind === undefined) {
+    return id;
+  }
+  return `${accountId ?? 'anon'}:${docKind ?? 'doc'}:${id}`;
+}
+
 export function useWorkspaceAutosave<T>(
   options: UseWorkspaceAutosaveOptions<T>
 ): UseWorkspaceAutosaveResult<T> {
   const {
     id,
+    accountId,
+    docKind,
     ready = true,
     enabled = true,
     data,
+    normalizeSnapshot,
+    hasUserEdit,
     expectedVersion = null,
     debounceMs = 1200,
     intervalMs = 30000,
@@ -85,8 +179,11 @@ export function useWorkspaceAutosave<T>(
     onError,
   } = options;
 
+  const scopeKey = buildAutosaveScopeKey(id, accountId, docKind);
+
   const [status, setStatus] = useState<WorkspaceAutosaveStatus>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [isConfirmedSaved, setIsConfirmedSaved] = useState<boolean>(false);
   const [error, setError] = useState<Error | null>(null);
   const [isOnline, setIsOnline] = useState<boolean>(() => {
     if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
@@ -98,16 +195,20 @@ export function useWorkspaceAutosave<T>(
   // Latest references to prevent stale closures in async/timers
   const dataRef = useRef<T>(data);
   const idRef = useRef<string | null>(id);
-  const activeKeyRef = useRef<string | null>(id);
+  const activeKeyRef = useRef<string | null>(scopeKey);
   const readyRef = useRef<boolean>(ready);
   const enabledRef = useRef<boolean>(enabled);
+  const hasUserEditRef = useRef<boolean | undefined>(hasUserEdit);
+  const normalizeSnapshotRef = useRef(normalizeSnapshot);
   const debounceMsRef = useRef<number>(debounceMs);
   const keepaliveOnUnloadRef = useRef<boolean>(keepaliveOnUnload);
   const expectedVersionRef = useRef<number | string | null>(expectedVersion);
+  const expectedVersionPropRef = useRef<number | string | null>(expectedVersion);
   const onSaveRef = useRef(onSave);
   const onConflictRef = useRef(onConflict);
   const onErrorRef = useRef(onError);
 
+  const rawIdByScopeRef = useRef<Map<string, string>>(new Map());
   const lastSavedJsonRef = useRef<string | null>(null);
   const lastSavedJsonByKeyRef = useRef<Map<string, string>>(new Map());
   const lastSavedAtByKeyRef = useRef<Map<string, Date>>(new Map());
@@ -115,7 +216,13 @@ export function useWorkspaceAutosave<T>(
   const failedSavesByKeyRef = useRef<Map<string, FailedSaveEntry<T>>>(new Map());
   const cancelledKeysRef = useRef<Set<string>>(new Set());
 
-  const prevIdRef = useRef<string | null>(id);
+  const revisionByKeyRef = useRef<Map<string, number>>(new Map());
+  const lastObservedJsonByKeyRef = useRef<Map<string, string>>(new Map());
+  const confirmedRevisionByKeyRef = useRef<Map<string, number>>(new Map());
+  const saveSeqRef = useRef<number>(0);
+  const lastAppliedSeqByKeyRef = useRef<Map<string, number>>(new Map());
+
+  const prevIdRef = useRef<string | null>(scopeKey);
   const latestDataByIdRef = useRef<Map<string, T>>(new Map());
   const pendingSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const pendingTimerKeyRef = useRef<string | null>(null);
@@ -125,31 +232,50 @@ export function useWorkspaceAutosave<T>(
     key: string;
     json: string;
     version: number | string | null;
+    revision: number;
+    seq: number;
   } | null>(null);
   const isMountedRef = useRef<boolean>(true);
 
-  // Synchronously track active key & latest data during render so <900ms unmount / item switch never loses edits
-  activeKeyRef.current = id;
+  const serializeSnapshot = useCallback((value: T): string => {
+    const normalized = normalizeSnapshotRef.current
+      ? normalizeSnapshotRef.current(value)
+      : value;
+    return JSON.stringify(normalized);
+  }, []);
+
+  // Synchronously track active scope key & latest data during render
+  normalizeSnapshotRef.current = normalizeSnapshot;
+  hasUserEditRef.current = hasUserEdit;
+  activeKeyRef.current = scopeKey;
   idRef.current = id;
+  expectedVersionPropRef.current = expectedVersion;
   dataRef.current = data;
   readyRef.current = ready;
   enabledRef.current = enabled;
   keepaliveOnUnloadRef.current = keepaliveOnUnload;
   onSaveRef.current = onSave;
-  if (id && !cancelledKeysRef.current.has(id)) {
-    latestDataByIdRef.current.set(id, data);
+  if (scopeKey && id) {
+    rawIdByScopeRef.current.set(scopeKey, id);
+    if (!cancelledKeysRef.current.has(scopeKey)) {
+      latestDataByIdRef.current.set(scopeKey, data);
+    }
   }
 
   // Keep refs up to date
   useEffect(() => {
     dataRef.current = data;
     idRef.current = id;
-    activeKeyRef.current = id;
-    if (id && !cancelledKeysRef.current.has(id)) {
-      latestDataByIdRef.current.set(id, data);
-    }
-    if (id) {
-      expectedVersionByKeyRef.current.set(id, expectedVersion);
+  expectedVersionPropRef.current = expectedVersion;
+    activeKeyRef.current = scopeKey;
+    hasUserEditRef.current = hasUserEdit;
+    normalizeSnapshotRef.current = normalizeSnapshot;
+    if (scopeKey && id) {
+      rawIdByScopeRef.current.set(scopeKey, id);
+      if (!cancelledKeysRef.current.has(scopeKey)) {
+        latestDataByIdRef.current.set(scopeKey, data);
+      }
+      expectedVersionByKeyRef.current.set(scopeKey, expectedVersion);
     }
     readyRef.current = ready;
     enabledRef.current = enabled;
@@ -161,31 +287,45 @@ export function useWorkspaceAutosave<T>(
     onErrorRef.current = onError;
   });
 
-  const currentJson = JSON.stringify(data);
-  const hasFailedCurrentKey = Boolean(id && failedSavesByKeyRef.current.has(id));
+  const currentJson = serializeSnapshot(data);
+  const resolveScopeKeyArg = useCallback((targetKey?: string | null): string | null => {
+    if (!targetKey) return activeKeyRef.current;
+    if (rawIdByScopeRef.current.has(targetKey)) return targetKey;
+    for (const [k, rawId] of rawIdByScopeRef.current.entries()) {
+      if (rawId === targetKey && k === activeKeyRef.current) return k;
+    }
+    for (const [k, rawId] of rawIdByScopeRef.current.entries()) {
+      if (rawId === targetKey) return k;
+    }
+    return targetKey;
+  }, []);
+
+  const hasFailedCurrentKey = Boolean(scopeKey && failedSavesByKeyRef.current.has(scopeKey));
+  const baselineMatchesCurrent =
+    lastSavedJsonRef.current === null || lastSavedJsonRef.current === currentJson;
   const isDirty =
-    (lastSavedJsonRef.current !== null && lastSavedJsonRef.current !== currentJson) ||
-    hasFailedCurrentKey;
+    (hasUserEdit !== false && !baselineMatchesCurrent) || hasFailedCurrentKey;
 
   // Execute the actual save
   const executeSave = useCallback(
     async (
       ignoreConflict: boolean = false,
-      overrideId?: string | null,
+      overrideKey?: string | null,
       overrideData?: T,
       overrideExpectedVersion?: number | string | null,
       keepalive: boolean = false
     ): Promise<boolean> => {
-      const flushedKey = overrideId ?? activeKeyRef.current;
+      const flushedKey = resolveScopeKeyArg(overrideKey) ?? activeKeyRef.current;
       if (!flushedKey || !readyRef.current || !enabledRef.current) {
         return false;
       }
+      const rawDocId = rawIdByScopeRef.current.get(flushedKey) ?? flushedKey;
       if (cancelledKeysRef.current.has(flushedKey)) {
         return false;
       }
 
       const isBackgroundKeySave =
-        overrideId !== undefined && overrideId !== activeKeyRef.current;
+        overrideKey !== undefined && flushedKey !== activeKeyRef.current;
 
       // Check offline status
       const currentlyOnline =
@@ -196,6 +336,7 @@ export function useWorkspaceAutosave<T>(
       if (!currentlyOnline) {
         if (isMountedRef.current && activeKeyRef.current === flushedKey) {
           setStatus('offline');
+          setIsConfirmedSaved(false);
         }
         return false;
       }
@@ -206,14 +347,14 @@ export function useWorkspaceAutosave<T>(
           ? overrideData
           : activeKeyRef.current === flushedKey
           ? lastSavedJsonRef.current !== null &&
-            lastSavedJsonRef.current === JSON.stringify(dataRef.current) &&
+            lastSavedJsonRef.current === serializeSnapshot(dataRef.current) &&
             storedFailedBeforeLock
             ? storedFailedBeforeLock.data
             : dataRef.current
           : latestDataByIdRef.current.get(flushedKey) ??
             storedFailedBeforeLock?.data ??
             dataRef.current;
-      const candidateJsonBeforeLock = JSON.stringify(candidateDataBeforeLock);
+      const candidateJsonBeforeLock = serializeSnapshot(candidateDataBeforeLock);
       const candidateVersionBeforeLock = ignoreConflict
         ? null
         : overrideExpectedVersion !== undefined
@@ -236,7 +377,7 @@ export function useWorkspaceAutosave<T>(
               : activeKeyRef.current === flushedKey
               ? dataRef.current
               : latestDataByIdRef.current.get(flushedKey) ?? dataRef.current;
-          const latestAfterAwaitJson = JSON.stringify(latestAfterAwaitData);
+          const latestAfterAwaitJson = serializeSnapshot(latestAfterAwaitData);
           const sameAsInFlight = Boolean(
             prevInFlightMeta &&
               prevInFlightMeta.key === flushedKey &&
@@ -258,7 +399,7 @@ export function useWorkspaceAutosave<T>(
             activeKeyRef.current === flushedKey &&
             !failedSavesByKeyRef.current.has(flushedKey) &&
             lastSavedJsonRef.current !== null &&
-            lastSavedJsonRef.current === JSON.stringify(dataRef.current)
+            lastSavedJsonRef.current === serializeSnapshot(dataRef.current)
           ) {
             return true;
           }
@@ -284,17 +425,31 @@ export function useWorkspaceAutosave<T>(
           ? overrideData
           : activeKeyRef.current === flushedKey
           ? lastSavedJsonRef.current !== null &&
-            lastSavedJsonRef.current === JSON.stringify(dataRef.current) &&
+            lastSavedJsonRef.current === serializeSnapshot(dataRef.current) &&
             storedFailed
             ? storedFailed.data
             : dataRef.current
           : latestDataByIdRef.current.get(flushedKey) ?? storedFailed?.data ?? dataRef.current;
 
-      const jsonToSave = JSON.stringify(payloadData);
+      const normalizedJsonToSave = serializeSnapshot(payloadData);
+      const baselineForFlushed =
+        activeKeyRef.current === flushedKey
+          ? lastSavedJsonRef.current
+          : lastSavedJsonByKeyRef.current.get(flushedKey) ?? null;
+      if (
+        !ignoreConflict &&
+        !storedFailed &&
+        baselineForFlushed !== null &&
+        baselineForFlushed === normalizedJsonToSave
+      ) {
+        return true;
+      }
+
+      const rawPayloadJson = JSON.stringify(payloadData);
       const payloadBytes =
         typeof TextEncoder !== 'undefined'
-          ? new TextEncoder().encode(jsonToSave).length
-          : jsonToSave.length * 2;
+          ? new TextEncoder().encode(rawPayloadJson).length
+          : rawPayloadJson.length * 2;
       const allowKeepalive = keepalive && payloadBytes <= MAX_KEEPALIVE_BYTES;
       const versionToSend = ignoreConflict
         ? null
@@ -304,15 +459,19 @@ export function useWorkspaceAutosave<T>(
         ? expectedVersionRef.current
         : expectedVersionByKeyRef.current.get(flushedKey) ?? null;
 
+      const saveSeq = ++saveSeqRef.current;
+      const saveRevision = revisionByKeyRef.current.get(flushedKey) ?? 0;
+
       const saveOperation = (async (): Promise<boolean> => {
         if (isMountedRef.current && activeKeyRef.current === flushedKey) {
           setStatus('saving');
           setError(null);
+          setIsConfirmedSaved(false);
         }
 
         try {
           const res = await onSaveRef.current({
-            id: flushedKey,
+            id: rawDocId,
             data: payloadData,
             expectedVersion: versionToSend,
             ...(allowKeepalive ? { keepalive: true } : {}),
@@ -322,42 +481,67 @@ export function useWorkspaceAutosave<T>(
             return false;
           }
 
+          // Guard against out-of-order stale acks for the same scope
+          const lastAppliedSeq = lastAppliedSeqByKeyRef.current.get(flushedKey) ?? 0;
+          if (saveSeq < lastAppliedSeq) {
+            return true;
+          }
+          lastAppliedSeqByKeyRef.current.set(flushedKey, saveSeq);
+
           const resolvedSavedJson =
             res && typeof res === 'object' && 'savedData' in res && res.savedData !== undefined
-              ? JSON.stringify(res.savedData)
-              : jsonToSave;
+              ? serializeSnapshot(res.savedData)
+              : normalizedJsonToSave;
           const savedAtNow = new Date();
 
           failedSavesByKeyRef.current.delete(flushedKey);
           lastSavedJsonByKeyRef.current.set(flushedKey, resolvedSavedJson);
-          lastSavedAtByKeyRef.current.set(flushedKey, savedAtNow);
           if (res?.version !== undefined && res.version !== null) {
             expectedVersionByKeyRef.current.set(flushedKey, res.version);
           }
+
+          const latestRevForKey = revisionByKeyRef.current.get(flushedKey) ?? 0;
+          const latestDataForKey =
+            activeKeyRef.current === flushedKey
+              ? dataRef.current
+              : latestDataByIdRef.current.get(flushedKey) ?? payloadData;
+          const latestNormalizedJsonForKey = serializeSnapshot(latestDataForKey);
+          const ackConfirmsLatest =
+            latestRevForKey === saveRevision &&
+            resolvedSavedJson === latestNormalizedJsonForKey;
+
+          if (ackConfirmsLatest) {
+            confirmedRevisionByKeyRef.current.set(flushedKey, saveRevision);
+            lastSavedAtByKeyRef.current.set(flushedKey, savedAtNow);
+          }
+
           if (activeKeyRef.current === flushedKey) {
             lastSavedJsonRef.current = resolvedSavedJson;
           }
 
           if (!isMountedRef.current) return true;
 
-          // Only update visible UI status if flushedKey is STILL the currently selected item!
+          // Only update visible UI status if flushedKey is STILL the currently active scope!
           if (activeKeyRef.current === flushedKey) {
-            const activeCurrentJson = JSON.stringify(dataRef.current);
+            const activeCurrentJson = serializeSnapshot(dataRef.current);
             if (
               pendingSaveTimerRef.current &&
               pendingTimerKeyRef.current === flushedKey &&
-              lastSavedJsonRef.current === activeCurrentJson
+              ackConfirmsLatest
             ) {
               clearTimeout(pendingSaveTimerRef.current);
               pendingSaveTimerRef.current = null;
               pendingTimerKeyRef.current = null;
             }
-            if (res?.version !== undefined && res.version !== null) {
+            if (ackConfirmsLatest && res?.version !== undefined && res.version !== null) {
               expectedVersionRef.current = res.version;
+            } else if (!ackConfirmsLatest) {
+              expectedVersionRef.current = expectedVersionPropRef.current;
             }
-            setLastSavedAt(savedAtNow);
-            setError(null);
-            if (lastSavedJsonRef.current !== activeCurrentJson) {
+            if (!ackConfirmsLatest || lastSavedJsonRef.current !== activeCurrentJson) {
+              // Edit B happened while write A was in flight -> NEVER clear B's dirty indicator!
+              setIsConfirmedSaved(false);
+              setError(null);
               setStatus('dirty');
               if (
                 readyRef.current &&
@@ -373,6 +557,9 @@ export function useWorkspaceAutosave<T>(
                 }, debounceMsRef.current);
               }
             } else {
+              setLastSavedAt(savedAtNow);
+              setIsConfirmedSaved(true);
+              setError(null);
               setStatus('saved');
             }
           }
@@ -399,6 +586,7 @@ export function useWorkspaceAutosave<T>(
 
           // Prevent cross-item contamination: only update status/error if flushedKey is still active!
           if (activeKeyRef.current === flushedKey) {
+            setIsConfirmedSaved(false);
             if (is409) {
               setStatus('conflict');
               const serverVersion = (err as { serverVersion?: number | string })?.serverVersion;
@@ -411,20 +599,24 @@ export function useWorkspaceAutosave<T>(
           }
           return false;
         } finally {
-          inFlightPromiseRef.current = null;
-          inFlightMetaRef.current = null;
+          if (inFlightMetaRef.current?.seq === saveSeq) {
+            inFlightPromiseRef.current = null;
+            inFlightMetaRef.current = null;
+          }
         }
       })();
 
       inFlightMetaRef.current = {
         key: flushedKey,
-        json: jsonToSave,
+        json: normalizedJsonToSave,
         version: versionToSend,
+        revision: saveRevision,
+        seq: saveSeq,
       };
       inFlightPromiseRef.current = saveOperation;
       return saveOperation;
     },
-    []
+    [resolveScopeKeyArg, serializeSnapshot]
   );
 
   // Flush unsaved dirty payload with keepalive on <debounceMs unmount, pagehide, or hidden tab
@@ -440,6 +632,7 @@ export function useWorkspaceAutosave<T>(
     if (!key || !readyRef.current || !enabledRef.current) return;
     if (cancelledKeysRef.current.has(key)) return;
     if (failedSavesByKeyRef.current.get(key)?.isConflict) return;
+    if (hasUserEditRef.current === false) return;
 
     const latestData =
       key === activeKeyRef.current
@@ -449,7 +642,7 @@ export function useWorkspaceAutosave<T>(
       key === activeKeyRef.current
         ? lastSavedJsonRef.current
         : lastSavedJsonByKeyRef.current.get(key) ?? null;
-    const latestJson = JSON.stringify(latestData);
+    const latestJson = serializeSnapshot(latestData);
 
     if (
       baselineJson !== null &&
@@ -471,7 +664,7 @@ export function useWorkspaceAutosave<T>(
       }
       void executeSave(false, key, latestData, ver, true);
     }
-  }, [executeSave]);
+  }, [executeSave, serializeSnapshot]);
 
   // Track mounted status + <900ms unmount flush + pagehide / visibilitychange flush
   useEffect(() => {
@@ -519,69 +712,116 @@ export function useWorkspaceAutosave<T>(
     return executeSave(false);
   }, [executeSave]);
 
-  // Mark clean (e.g. after initial fetch or authoritative server provision)
-  const markClean = useCallback((overrideCleanData?: T) => {
-    if (pendingSaveTimerRef.current) {
-      clearTimeout(pendingSaveTimerRef.current);
-      pendingSaveTimerRef.current = null;
-      pendingTimerKeyRef.current = null;
-    }
-    const cleanTarget = overrideCleanData !== undefined ? overrideCleanData : dataRef.current;
-    if (overrideCleanData !== undefined) {
-      dataRef.current = overrideCleanData;
-    }
-    const cleanJson = JSON.stringify(cleanTarget);
-    lastSavedJsonRef.current = cleanJson;
-    if (activeKeyRef.current) {
-      failedSavesByKeyRef.current.delete(activeKeyRef.current);
-      lastSavedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
-      if (overrideCleanData !== undefined) {
-        latestDataByIdRef.current.set(activeKeyRef.current, overrideCleanData);
-      }
-    }
-    if (isMountedRef.current) {
-      setStatus('saved');
-      setError(null);
-    }
-  }, []);
-
-  // Cancel pending/queued/auto-flush save for targetKey (or active key if omitted)
-  const cancelPending = useCallback((targetKey?: string) => {
-    const keyToCancel = targetKey ?? activeKeyRef.current;
-    if (keyToCancel) {
-      cancelledKeysRef.current.add(keyToCancel);
-      failedSavesByKeyRef.current.delete(keyToCancel);
-      latestDataByIdRef.current.delete(keyToCancel);
-    }
-    if (!targetKey || targetKey === pendingTimerKeyRef.current || targetKey === activeKeyRef.current) {
+  // Update canonical baseline without marking dirty, triggering PATCH, or showing 'saved'
+  const syncBaseline = useCallback(
+    (overrideBaselineData?: T) => {
       if (pendingSaveTimerRef.current) {
         clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;
         pendingTimerKeyRef.current = null;
       }
-    }
-    if (!targetKey || targetKey === activeKeyRef.current) {
-      lastSavedJsonRef.current = JSON.stringify(dataRef.current);
+      const target = overrideBaselineData !== undefined ? overrideBaselineData : dataRef.current;
+      if (overrideBaselineData !== undefined) {
+        dataRef.current = overrideBaselineData;
+      }
+      const cleanJson = serializeSnapshot(target);
+      lastSavedJsonRef.current = cleanJson;
+      if (activeKeyRef.current) {
+        failedSavesByKeyRef.current.delete(activeKeyRef.current);
+        lastSavedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
+        lastObservedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
+        if (overrideBaselineData !== undefined) {
+          latestDataByIdRef.current.set(activeKeyRef.current, overrideBaselineData);
+        }
+      }
       if (isMountedRef.current) {
-        setStatus('idle');
+        setError(null);
+        setStatus((prev) => (prev === 'dirty' || prev === 'error' ? 'idle' : prev));
+      }
+    },
+    [serializeSnapshot]
+  );
+
+  // Mark clean (e.g. after initial fetch or authoritative server provision)
+  const markClean = useCallback(
+    (overrideCleanData?: T) => {
+      if (pendingSaveTimerRef.current) {
+        clearTimeout(pendingSaveTimerRef.current);
+        pendingSaveTimerRef.current = null;
+        pendingTimerKeyRef.current = null;
+      }
+      const cleanTarget = overrideCleanData !== undefined ? overrideCleanData : dataRef.current;
+      if (overrideCleanData !== undefined) {
+        dataRef.current = overrideCleanData;
+      }
+      const cleanJson = serializeSnapshot(cleanTarget);
+      lastSavedJsonRef.current = cleanJson;
+      if (activeKeyRef.current) {
+        const rev = revisionByKeyRef.current.get(activeKeyRef.current) ?? 0;
+        confirmedRevisionByKeyRef.current.set(activeKeyRef.current, rev);
+        failedSavesByKeyRef.current.delete(activeKeyRef.current);
+        lastSavedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
+        lastObservedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
+        if (overrideCleanData !== undefined) {
+          latestDataByIdRef.current.set(activeKeyRef.current, overrideCleanData);
+        }
+      }
+      if (isMountedRef.current) {
+        setIsConfirmedSaved(true);
+        setStatus('saved');
         setError(null);
       }
-    }
-  }, []);
+    },
+    [serializeSnapshot]
+  );
+
+  // Cancel pending/queued/auto-flush save for targetKey (or active key if omitted)
+  const cancelPending = useCallback(
+    (targetKey?: string) => {
+      const keyToCancel = resolveScopeKeyArg(targetKey);
+      if (keyToCancel) {
+        cancelledKeysRef.current.add(keyToCancel);
+        failedSavesByKeyRef.current.delete(keyToCancel);
+        latestDataByIdRef.current.delete(keyToCancel);
+      }
+      if (
+        !keyToCancel ||
+        keyToCancel === pendingTimerKeyRef.current ||
+        keyToCancel === activeKeyRef.current
+      ) {
+        if (pendingSaveTimerRef.current) {
+          clearTimeout(pendingSaveTimerRef.current);
+          pendingSaveTimerRef.current = null;
+          pendingTimerKeyRef.current = null;
+        }
+      }
+      if (!keyToCancel || keyToCancel === activeKeyRef.current) {
+        lastSavedJsonRef.current = serializeSnapshot(dataRef.current);
+        if (isMountedRef.current) {
+          setIsConfirmedSaved(false);
+          setStatus('idle');
+          setError(null);
+        }
+      }
+    },
+    [resolveScopeKeyArg, serializeSnapshot]
+  );
 
   // Re-enable saving and mark dirty for targetKey (e.g. after Undo Delete)
   const markDirty = useCallback(
     (targetKey?: string) => {
-      const keyToMark = targetKey ?? activeKeyRef.current;
+      const keyToMark = resolveScopeKeyArg(targetKey);
       if (keyToMark) {
         cancelledKeysRef.current.delete(keyToMark);
+        revisionByKeyRef.current.set(keyToMark, (revisionByKeyRef.current.get(keyToMark) ?? 0) + 1);
       }
-      if (!targetKey || targetKey === activeKeyRef.current) {
+      if (!keyToMark || keyToMark === activeKeyRef.current) {
         if (activeKeyRef.current) {
           latestDataByIdRef.current.set(activeKeyRef.current, dataRef.current);
         }
         lastSavedJsonRef.current = '';
         if (isMountedRef.current) {
+          setIsConfirmedSaved(false);
           setStatus('dirty');
           setError(null);
         }
@@ -601,7 +841,7 @@ export function useWorkspaceAutosave<T>(
         }
       }
     },
-    [executeSave]
+    [executeSave, resolveScopeKeyArg]
   );
 
   // Overwrite conflict
@@ -619,8 +859,9 @@ export function useWorkspaceAutosave<T>(
       }
       // If there was an unsaved change queued while offline, flush immediately
       if (
+        hasUserEditRef.current !== false &&
         lastSavedJsonRef.current !== null &&
-        lastSavedJsonRef.current !== JSON.stringify(dataRef.current)
+        lastSavedJsonRef.current !== serializeSnapshot(dataRef.current)
       ) {
         void executeSave(false);
       } else if (status === 'offline') {
@@ -630,6 +871,7 @@ export function useWorkspaceAutosave<T>(
 
     const handleOffline = () => {
       setIsOnline(false);
+      setIsConfirmedSaved(false);
       setStatus('offline');
     };
 
@@ -641,21 +883,22 @@ export function useWorkspaceAutosave<T>(
         window.removeEventListener('offline', handleOffline);
       };
     }
-  }, [executeSave, status]);
+  }, [executeSave, serializeSnapshot, status]);
 
   // Initialize baseline snapshot once ready
   useEffect(() => {
     if (ready && lastSavedJsonRef.current === null) {
       lastSavedJsonRef.current = currentJson;
-      if (id) {
-        lastSavedJsonByKeyRef.current.set(id, currentJson);
+      if (scopeKey) {
+        lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
+        lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
       }
     }
-  }, [ready, currentJson, id]);
+  }, [ready, currentJson, scopeKey]);
 
   // Debounce effect on data change
   useEffect(() => {
-    if (!ready || !enabled || !id) {
+    if (!ready || !enabled || !scopeKey) {
       if (pendingSaveTimerRef.current) {
         clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;
@@ -663,48 +906,93 @@ export function useWorkspaceAutosave<T>(
       }
       return;
     }
-    if (prevIdRef.current !== id) {
-      const prevId = prevIdRef.current;
+    if (prevIdRef.current !== scopeKey) {
+      const prevScopeKey = prevIdRef.current;
       if (pendingSaveTimerRef.current) {
         clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;
         pendingTimerKeyRef.current = null;
         if (
-          prevId &&
-          !cancelledKeysRef.current.has(prevId) &&
-          latestDataByIdRef.current.has(prevId)
+          prevScopeKey &&
+          !cancelledKeysRef.current.has(prevScopeKey) &&
+          latestDataByIdRef.current.has(prevScopeKey)
         ) {
-          const prevData = latestDataByIdRef.current.get(prevId)!;
-          const prevVer = expectedVersionByKeyRef.current.get(prevId) ?? null;
-          void executeSave(false, prevId, prevData, prevVer);
+          const prevData = latestDataByIdRef.current.get(prevScopeKey)!;
+          const prevBaseline = lastSavedJsonByKeyRef.current.get(prevScopeKey) ?? null;
+          const prevLatestJson = serializeSnapshot(prevData);
+          if (prevBaseline === null || prevBaseline !== prevLatestJson) {
+            const prevVer = expectedVersionByKeyRef.current.get(prevScopeKey) ?? null;
+            void executeSave(false, prevScopeKey, prevData, prevVer);
+          }
         }
       }
-      prevIdRef.current = id;
-      const existingFailed = failedSavesByKeyRef.current.get(id);
+      prevIdRef.current = scopeKey;
+      const existingFailed = failedSavesByKeyRef.current.get(scopeKey);
       if (existingFailed) {
-        lastSavedJsonRef.current = lastSavedJsonByKeyRef.current.get(id) ?? currentJson;
-        setLastSavedAt(lastSavedAtByKeyRef.current.get(id) ?? null);
+        lastSavedJsonRef.current = lastSavedJsonByKeyRef.current.get(scopeKey) ?? currentJson;
+        setLastSavedAt(lastSavedAtByKeyRef.current.get(scopeKey) ?? null);
+        setIsConfirmedSaved(false);
         setError(existingFailed.isConflict ? null : existingFailed.error);
         setStatus(existingFailed.isConflict ? 'conflict' : 'error');
       } else {
-        lastSavedJsonRef.current = currentJson;
-        lastSavedJsonByKeyRef.current.set(id, currentJson);
-        setLastSavedAt(lastSavedAtByKeyRef.current.get(id) ?? null);
+        const knownSavedAt = lastSavedAtByKeyRef.current.get(scopeKey) ?? null;
+        const knownBaseline = lastSavedJsonByKeyRef.current.get(scopeKey);
+        if (hasUserEdit === false || knownBaseline === undefined) {
+          lastSavedJsonRef.current = currentJson;
+          lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
+        } else {
+          lastSavedJsonRef.current = knownBaseline;
+        }
+        lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
+        const currentRev = revisionByKeyRef.current.get(scopeKey) ?? 0;
+        const confirmedRev = confirmedRevisionByKeyRef.current.get(scopeKey);
+        const isSavedClean =
+          Boolean(knownSavedAt) &&
+          confirmedRev === currentRev &&
+          lastSavedJsonRef.current === currentJson;
+        setLastSavedAt(isSavedClean ? knownSavedAt : null);
+        setIsConfirmedSaved(isSavedClean);
         setError(null);
         setStatus('idle');
       }
       return;
     }
+
     if (lastSavedJsonRef.current === null) {
       lastSavedJsonRef.current = currentJson;
-      lastSavedJsonByKeyRef.current.set(id, currentJson);
+      lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
+      lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
       return;
+    }
+
+    // Async hydration/enrichment prior to real user edit updates canonical baseline ONLY
+    if (hasUserEdit === false) {
+      if (pendingSaveTimerRef.current) {
+        clearTimeout(pendingSaveTimerRef.current);
+        pendingSaveTimerRef.current = null;
+        pendingTimerKeyRef.current = null;
+      }
+      if (!failedSavesByKeyRef.current.has(scopeKey)) {
+        lastSavedJsonRef.current = currentJson;
+        lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
+        lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
+      }
+      return;
+    }
+
+    const prevObserved = lastObservedJsonByKeyRef.current.get(scopeKey);
+    if (prevObserved !== currentJson) {
+      lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
+      revisionByKeyRef.current.set(
+        scopeKey,
+        (revisionByKeyRef.current.get(scopeKey) ?? 0) + 1
+      );
     }
 
     const hasInFlightPayloadMismatch = Boolean(
       inFlightPromiseRef.current &&
         inFlightMetaRef.current &&
-        inFlightMetaRef.current.key === id &&
+        inFlightMetaRef.current.key === scopeKey &&
         inFlightMetaRef.current.json !== currentJson
     );
 
@@ -714,12 +1002,25 @@ export function useWorkspaceAutosave<T>(
         pendingSaveTimerRef.current = null;
         pendingTimerKeyRef.current = null;
       }
+      // If user reverted edit back to baseline before debounce fired, clear dirty state cleanly
+      if (!failedSavesByKeyRef.current.has(scopeKey)) {
+        const currentRev = revisionByKeyRef.current.get(scopeKey) ?? 0;
+        const confirmedRev = confirmedRevisionByKeyRef.current.get(scopeKey);
+        const hasConfirmed =
+          Boolean(lastSavedAtByKeyRef.current.get(scopeKey)) &&
+          confirmedRev === currentRev;
+        setIsConfirmedSaved(hasConfirmed);
+        setStatus((prev) =>
+          prev === 'dirty' ? (hasConfirmed ? 'saved' : 'idle') : prev
+        );
+      }
       return;
     }
 
     // Data has genuinely changed on the active key -> lift any prior cancellation (e.g., after Undo Delete)
-    cancelledKeysRef.current.delete(id);
-    latestDataByIdRef.current.set(id, dataRef.current);
+    cancelledKeysRef.current.delete(scopeKey);
+    latestDataByIdRef.current.set(scopeKey, dataRef.current);
+    setIsConfirmedSaved(false);
 
     const currentlyOnline =
       typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
@@ -739,14 +1040,14 @@ export function useWorkspaceAutosave<T>(
       pendingTimerKeyRef.current = null;
     }
 
-    const scheduledKey = id;
+    const scheduledKey = scopeKey;
     pendingTimerKeyRef.current = scheduledKey;
     pendingSaveTimerRef.current = setTimeout(() => {
       pendingSaveTimerRef.current = null;
       pendingTimerKeyRef.current = null;
       void executeSave(false, scheduledKey);
     }, debounceMs);
-  }, [currentJson, ready, enabled, id, debounceMs, executeSave]);
+  }, [currentJson, ready, enabled, scopeKey, hasUserEdit, debounceMs, executeSave, serializeSnapshot]);
 
   // 30s Periodic save fallback if dirty or self-healing retry after transient error
   useEffect(() => {
@@ -755,10 +1056,11 @@ export function useWorkspaceAutosave<T>(
     intervalTimerRef.current = setInterval(() => {
       const currentKey = activeKeyRef.current;
       if (!currentKey || cancelledKeysRef.current.has(currentKey)) return;
+      if (hasUserEditRef.current === false) return;
       const failedEntry = failedSavesByKeyRef.current.get(currentKey);
       const hasUnsavedDiff =
         lastSavedJsonRef.current !== null &&
-        lastSavedJsonRef.current !== JSON.stringify(dataRef.current);
+        lastSavedJsonRef.current !== serializeSnapshot(dataRef.current);
       const hasRecoverableFailure = Boolean(failedEntry && !failedEntry.isConflict);
       if ((hasUnsavedDiff || hasRecoverableFailure) && !inFlightPromiseRef.current) {
         void executeSave(false, currentKey);
@@ -771,7 +1073,7 @@ export function useWorkspaceAutosave<T>(
         intervalTimerRef.current = null;
       }
     };
-  }, [ready, enabled, intervalMs, executeSave]);
+  }, [ready, enabled, intervalMs, executeSave, serializeSnapshot]);
 
   return {
     status,
@@ -779,8 +1081,10 @@ export function useWorkspaceAutosave<T>(
     error,
     dirty: isDirty,
     isOnline,
+    isConfirmedSaved,
     flush,
     markClean,
+    syncBaseline,
     markDirty,
     cancelPending,
     resolveConflictByOverwriting,

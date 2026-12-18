@@ -81,11 +81,19 @@ export interface ImEditorPanelsProps {
   currentItem: ImListItem | undefined;
   selectedId: string;
   activeEditorTab: ImEditorTabKey;
-  onChangeEditorTab: (tab: ImEditorTabKey) => void;
+  onChangeEditorTab: (
+    tab: ImEditorTabKey,
+    reason?: "direct" | "next" | "error-jump"
+  ) => void;
+  useStreamlinedMobileChrome?: boolean;
   selectedItemActionsNode?: React.ReactNode;
   isProvisioningSheet: boolean;
   onOpenBottomSheet: () => void;
   isDownloadingPptx: boolean;
+  isDownloadingPdf?: boolean;
+  onDownloadPptx?: (e: React.MouseEvent<HTMLElement>) => void;
+  onDownloadPdf?: (e: React.MouseEvent<HTMLElement>) => void;
+  onOpenStudio?: (e: React.MouseEvent<HTMLElement>) => void;
   actionAlert: string | null;
   actionAlertCode?: string | null;
   onClearActionAlert: () => void;
@@ -183,6 +191,7 @@ export interface ImEditorPanelsProps {
     patch: { caption?: string; category?: "exterior" | "interior" | "general" }
   ) => void;
   onReorderPhoto?: (fromIdx: number, toIdx: number) => void;
+  onSelectCoverPhoto?: (idx: number) => void;
   onRemovePhotoAtIndex: (entry: ImPhotoEntry, idx: number) => void;
   onRetryPhotoAtIndex?: (entry: ImPhotoEntry, idx: number) => void;
   onExcludePhotoAtIndex?: (entry: ImPhotoEntry, idx: number) => void;
@@ -247,10 +256,15 @@ export function ImEditorPanels({
   selectedId,
   activeEditorTab,
   onChangeEditorTab,
+  useStreamlinedMobileChrome = false,
   selectedItemActionsNode,
   isProvisioningSheet,
   onOpenBottomSheet,
   isDownloadingPptx,
+  isDownloadingPdf = false,
+  onDownloadPptx,
+  onDownloadPdf,
+  onOpenStudio,
   actionAlert,
   actionAlertCode,
   onClearActionAlert,
@@ -334,6 +348,7 @@ export function ImEditorPanels({
   onFilesSelected,
   onUpdatePhotoMeta,
   onReorderPhoto,
+  onSelectCoverPhoto,
   onRemovePhotoAtIndex,
   onRetryPhotoAtIndex,
   onExcludePhotoAtIndex,
@@ -385,8 +400,25 @@ export function ImEditorPanels({
   onChangePrivateBrokerMemo,
 }: ImEditorPanelsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const exteriorFileInputRef = useRef<HTMLInputElement>(null);
   const interiorFileInputRef = useRef<HTMLInputElement>(null);
+  const [showMobileCameraCapture, setShowMobileCameraCapture] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncCam = () => {
+      const isMobileView = window.innerWidth < 1024;
+      const hasTouch =
+        typeof navigator !== "undefined" && (navigator.maxTouchPoints ?? 0) > 0;
+      const supportsCapture =
+        typeof HTMLInputElement !== "undefined" &&
+        ("capture" in HTMLInputElement.prototype || isMobileView);
+      setShowMobileCameraCapture((isMobileView || hasTouch) && supportsCapture);
+    };
+    syncCam();
+    window.addEventListener("resize", syncCam);
+    return () => window.removeEventListener("resize", syncCam);
+  }, []);
   const [internalRentRollSubTab, setInternalRentRollSubTab] = useState<"actual" | "expected">("actual");
   const rentRollSubTab = controlledRentRollSubTab ?? internalRentRollSubTab;
   const setRentRollSubTab = (next: "actual" | "expected") => {
@@ -400,6 +432,7 @@ export function ImEditorPanels({
     Record<string, ImAxiosHighlight[]>
   >({});
   const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
+  const [isDisclosureOpen, setIsDisclosureOpen] = useState<boolean>(false);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [isAddSubLotOpen, setIsAddSubLotOpen] = useState<boolean>(false);
   const [subLotDraft, setSubLotDraft] = useState<string>("");
@@ -473,7 +506,9 @@ export function ImEditorPanels({
   const [expandedPhotoKey, setExpandedPhotoKey] = useState<string | null>(null);
   const [brokenThumbMap, setBrokenThumbMap] = useState<Record<string, boolean>>({});
   const photoListContainerRef = useRef<HTMLDivElement | null>(null);
-  const pendingPhotoFocusRef = useRef<{
+  const handledPhotoFocusNonceRef = useRef<number | null>(null);
+  const [pendingPhotoFocus, setPendingPhotoFocus] = useState<{
+    nonce: number;
     cardKey: string;
     action: "up" | "down" | "hero";
     fallbackIdx: number;
@@ -484,9 +519,9 @@ export function ImEditorPanels({
   );
 
   useEffect(() => {
-    const pending = pendingPhotoFocusRef.current;
-    if (!pending) return;
-    pendingPhotoFocusRef.current = null;
+    const pending = pendingPhotoFocus;
+    if (!pending || handledPhotoFocusNonceRef.current === pending.nonce) return;
+    handledPhotoFocusNonceRef.current = pending.nonce;
     const container = photoListContainerRef.current;
     if (!container) return;
     const matchedIdx = photoEntries.findIndex(
@@ -521,7 +556,7 @@ export function ImEditorPanels({
         tryFocus(`[data-testid="im-photo-edit-toggle-${targetIdx}"]`);
       }
     }
-  }, [photoOrderSignature, photoEntries]);
+  }, [photoOrderSignature, photoEntries, pendingPhotoFocus]);
   const [isExpectedImportOpen, setIsExpectedImportOpen] = useState<boolean>(false);
   const [isLocationSignalOpen, setIsLocationSignalOpen] = useState<boolean>(
     () => Object.keys(locationGrades || {}).length > 0
@@ -692,7 +727,12 @@ export function ImEditorPanels({
   };
 
   return (
-    <div className="space-y-4 w-full pb-28 xl:pb-6" data-testid="im-editor-slot">
+    <div
+      className={`space-y-4 w-full ${
+        useStreamlinedMobileChrome ? "pb-6" : "pb-28 xl:pb-6"
+      } [&_input]:scroll-mb-28 [&_textarea]:scroll-mb-28 [&_select]:scroll-mb-28 [&_input]:scroll-mt-16 [&_textarea]:scroll-mt-16 [&_select]:scroll-mt-16`}
+      data-testid="im-editor-slot"
+    >
       <button
         type="button"
         data-testid="im-open-bottom-sheet-btn"
@@ -788,7 +828,7 @@ export function ImEditorPanels({
           className="rounded-xl border border-[#CFBEF6] bg-[#F1EEFF]/60 p-3 space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-extrabold text-[#5032A9]">
+            <span className="text-sm font-extrabold text-[#5032A9]">
               시장동향 근거 메모 (매매가·임대료·수익률과 분리)
             </span>
             <button
@@ -797,7 +837,7 @@ export function ImEditorPanels({
                 setPrevImMarketNote(imMarketNote);
                 setImMarketNote("");
               }}
-              className="text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+              className="min-h-[44px] inline-flex items-center px-2 text-sm font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
             >
               비우기
             </button>
@@ -819,9 +859,11 @@ export function ImEditorPanels({
         activeKey={activeEditorTab}
         onSelect={(key) => {
           onClearActionAlert();
-          onChangeEditorTab(key as ImEditorTabKey);
+          onChangeEditorTab(key as ImEditorTabKey, "direct");
         }}
-        className="sticky top-0 z-20 bg-[#F1F5F9]/95 backdrop-blur-sm py-1.5 -mx-1 px-1"
+        className={`${
+          useStreamlinedMobileChrome ? "hidden lg:flex" : ""
+        } sticky top-0 z-20 bg-[#F1F5F9]/95 backdrop-blur-sm py-1.5 -mx-1 px-1`}
         tabs={[
           {
             key: "specs",
@@ -893,7 +935,16 @@ export function ImEditorPanels({
 
         {/* 카드 1: 건물 주소 적기 */}
         <EditorSectionCard
-          title="건물 주소 적기"
+          title={
+            <span
+              tabIndex={-1}
+              data-editor-step-heading="true"
+              data-testid="im-step-heading-specs"
+              className="focus:outline-none"
+            >
+              건물 주소 적기
+            </span>
+          }
           meta={
             <span className="text-sm font-medium text-[#64748B]">
               {resolvedDisclosure.hideAddressDetail
@@ -1104,12 +1155,23 @@ export function ImEditorPanels({
           {onChangeDisclosurePolicy && (
             <div
               data-testid="im-disclosure-policy-controls"
-              className="pt-2 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm"
+              className="pt-2 border-t border-[#E2E8F0] space-y-2 text-sm"
             >
-              <span className="font-bold text-[#334155]">
-                고객 공개 범위 ({formatImDisclosureScopeLabel(resolvedDisclosure)})
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="im-disclosure-policy-toggle"
+                aria-expanded={isDisclosureOpen}
+                onClick={() => setIsDisclosureOpen((prev) => !prev)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1.5 text-left cursor-pointer"
+              >
+                <span className="font-bold text-[#334155]">
+                  고객 공개 범위 ({formatImDisclosureScopeLabel(resolvedDisclosure)})
+                </span>
+                <span className="text-sm font-semibold text-[#475569] shrink-0">
+                  {isDisclosureOpen ? "접기 ▴" : "설정 ▾"}
+                </span>
+              </button>
+              <div className={isDisclosureOpen ? "flex flex-wrap items-center gap-1.5" : "hidden"}>
                 <button
                   type="button"
                   data-testid="im-disclosure-addr-toggle"
@@ -1120,9 +1182,9 @@ export function ImEditorPanels({
                       hideAddressDetail: !resolvedDisclosure.hideAddressDetail,
                     })
                   }
-                  className={`min-h-[44px] px-2.5 py-1 rounded-md border text-sm font-bold cursor-pointer transition ${
+                  className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
                     resolvedDisclosure.hideAddressDetail
-                      ? "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
+                      ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
                       : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
                   }`}
                 >
@@ -1138,9 +1200,9 @@ export function ImEditorPanels({
                       hideTenantNames: !resolvedDisclosure.hideTenantNames,
                     })
                   }
-                  className={`min-h-[44px] px-2.5 py-1 rounded-md border text-sm font-bold cursor-pointer transition ${
+                  className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
                     resolvedDisclosure.hideTenantNames
-                      ? "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
+                      ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
                       : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
                   }`}
                 >
@@ -1151,7 +1213,7 @@ export function ImEditorPanels({
           )}
         </EditorSectionCard>
 
-        {/* 카드 2: 매물 유형 — 주소 조회 직후 세일즈 포스처 확정 */}
+        {/* 카드 2: 매물 유형 — 주소 조회 직후 제안서 초점 확정 */}
         <EditorSectionCard
           title={TERMS.postureSectionTitle}
           meta={`· 제안서 초점 (건축물대장 용도: ${mainPurpose || zoning || "미조회"})`}
@@ -1225,31 +1287,31 @@ export function ImEditorPanels({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-[#1E293B]">
-                    PPTX · PDF 지면 구성 프로파일
+                    발표자료(PPTX · PDF) 지면 구성
                   </div>
                   <div className="text-sm text-[#475569] break-keep">
                     {layoutProfile === "v2.5"
                       ? normalizedPosture === "owner_occupied"
-                        ? "v2.5 심화: 사옥 점유·인도 및 공간 활용(A28) + 헤리티지 에디션 기본 적용"
+                        ? "매물 유형 맞춤 구성: 사옥 점유·인도 및 공간 활용 + 헤리티지 스타일 기본 적용"
                         : normalizedPosture === "development"
-                          ? "v2.5 심화: 개발 규모·필지·명도(A29) + 스위스 모던 에디션 기본 적용"
+                          ? "매물 유형 맞춤 구성: 개발 규모·필지·명도 안내 + 스위스 모던 스타일 기본 적용"
                           : normalizedPosture === "trading"
-                            ? "v2.5 심화: 가격 근거·밸류업 실사(A26) 통합 + 딜시트 에디션 기본 적용"
+                            ? "매물 유형 맞춤 구성: 매각 가격 근거·가치 제고 검토 통합 + 딜시트 스타일 기본 적용"
                             : normalizedPosture === "operating"
-                              ? "v2.5 심화: 운영 실적·구조(A30) + 모노그래프 에디션 기본 적용"
-                              : "v2.5 심화: 9면 구성 유지 · 하단 임대 안정성/전층 공실 좌우 비교 활성화"
-                      : "v2.0 표준: 기존 합의된 Basic IM 표준 구성 그대로 생성"}
+                              ? "매물 유형 맞춤 구성: 운영 실적·구조 안내 + 모노그래프 스타일 기본 적용"
+                              : "매물 유형 맞춤 구성: 9면 구성 유지 · 임대 안정성 및 공실 비교 반영"
+                      : "표준 구성: 기본 제안서 표준 면 구성으로 생성"}
                   </div>
                 </div>
                 <div
-                  className="inline-flex rounded-md border border-[#CBD5E1] bg-white p-0.5 shrink-0"
+                  className="inline-flex rounded-[8px] border border-[#64748B] bg-white p-0.5 shrink-0"
                   role="group"
-                  aria-label="지면 구성 프로파일"
+                  aria-label="지면 구성 선택"
                 >
                   {(
                     [
-                      { id: "v2.0", label: "v2.0 표준 구성" },
-                      { id: "v2.5", label: "v2.5 포스처 심화" },
+                      { id: "v2.0", label: "표준 구성" },
+                      { id: "v2.5", label: "매물 유형 맞춤 구성" },
                     ] as const
                   ).map((opt) => {
                     const active = layoutProfile === opt.id;
@@ -1291,7 +1353,7 @@ export function ImEditorPanels({
                 className="text-base font-extrabold text-[#1D4ED8] tabular-nums"
                 data-testid="im-price-readout"
               >
-                {formatKoreanCurrencyReadout(askingPriceManwon)}
+                {askingPriceManwon > 0 ? formatKoreanCurrencyReadout(askingPriceManwon) : "아직 입력하지 않음"}
               </span>
               {askingPriceManwon > 0 && Number(String(landAreaSqm || "").replace(/,/g, "")) > 0 && (
                 <span className="rounded bg-[#E2E8F0] px-2 py-0.5 text-sm font-bold text-[#1D1D1F] tabular-nums">
@@ -1328,7 +1390,7 @@ export function ImEditorPanels({
                       onSplitPriceChange(Number(e.target.value), priceManwonRemainder)
                     }
                     placeholder="예: 77"
-                    className="w-full min-h-[48px] px-3.5 text-lg font-bold tabular-nums rounded-md bg-white border border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
+                    className="w-full min-h-[48px] px-3.5 text-lg font-bold tabular-nums rounded-md bg-white border border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
                   />
                   <span className="text-sm font-bold text-[#1D1D1F] shrink-0">억 원</span>
                 </div>
@@ -1367,8 +1429,8 @@ export function ImEditorPanels({
                     placeholder={priceEokPart > 0 ? "0" : "0"}
                     className={`w-full min-h-[48px] px-3.5 text-lg font-bold tabular-nums rounded-md bg-white border focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none ${
                       priceEokPart > 0 && priceManwonRemainder === 0
-                        ? "border-[#94A3B8] text-[#1D1D1F] placeholder:text-[#515154] placeholder:font-semibold"
-                        : "border-[#94A3B8] text-[#1D1D1F]"
+                        ? "border-[#64748B] text-[#1D1D1F] placeholder:text-[#515154] placeholder:font-semibold"
+                        : "border-[#64748B] text-[#1D1D1F]"
                     }`}
                   />
                   <span className="text-sm font-bold text-[#1D1D1F] shrink-0">만 원</span>
@@ -1443,7 +1505,7 @@ export function ImEditorPanels({
                     onBlur={onWonBlur}
                     onChange={(e) => onWonPriceChange(e.target.value)}
                     placeholder="예: 7,700,000,000"
-                    className="w-full min-h-[44px] px-3 text-sm font-bold tabular-nums rounded-md border border-[#94A3B8] bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
+                    className="w-full min-h-[44px] px-3 text-sm font-bold tabular-nums rounded-md border border-[#64748B] bg-white focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 outline-none"
                   />
                   <span className="text-sm font-bold text-[#334155] shrink-0">원</span>
                 </div>
@@ -1682,7 +1744,7 @@ export function ImEditorPanels({
               className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-sm font-bold text-[#1E293B] cursor-pointer"
             >
               <span>
-                포스처 심화 선택 입력 (선택 · 입력 항목만 수치형 반영)
+                매물 유형별 추가 입력 (선택 · 입력 항목만 제안서에 반영)
               </span>
               <span className="text-sm font-semibold text-[#475569]">
                 {isV25InputsOpen ? "접기 ▴" : "펼치기 ▾"}
@@ -1693,8 +1755,9 @@ export function ImEditorPanels({
                 {normalizedPosture === "income" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>공실 사유 (공실 시)</label>
+                      <label htmlFor="im-v25-vacancy-reason" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>공실 사유 (공실 시)</label>
                       <input
+                        id="im-v25-vacancy-reason"
                         type="text"
                         value={String(v25Fields.vacancy_reason ?? "")}
                         onChange={(e) =>
@@ -1705,8 +1768,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>공실 시작 시점</label>
+                      <label htmlFor="im-v25-vacancy-since" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>공실 시작 시점</label>
                       <input
+                        id="im-v25-vacancy-since"
                         type="text"
                         value={String(v25Fields.vacancy_since ?? "")}
                         onChange={(e) =>
@@ -1717,8 +1781,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>월 공실 고정관리비 (원)</label>
+                      <label htmlFor="im-v25-monthly-mgmt-fee" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>월 공실 고정관리비 (원)</label>
                       <input
+                        id="im-v25-monthly-mgmt-fee"
                         type="number"
                         min="0"
                         value={String(v25Fields.monthly_mgmt_fee_krw ?? "")}
@@ -1731,8 +1796,9 @@ export function ImEditorPanels({
                     </div>
                     {onChangeTargetRent && (
                       <div>
-                        <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>목표 평당 월 임대료 (만원/평)</label>
+                        <label htmlFor="im-v25-income-target-rent" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>목표 평당 월 임대료 (만원/평)</label>
                         <input
+                          id="im-v25-income-target-rent"
                           type="number"
                           min="0"
                           step="0.1"
@@ -1749,8 +1815,9 @@ export function ImEditorPanels({
                 {normalizedPosture === "owner_occupied" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>인도·명도 협의 조건</label>
+                      <label htmlFor="im-v25-hq-handover-note" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>인도·명도 협의 조건</label>
                       <input
+                        id="im-v25-hq-handover-note"
                         type="text"
                         value={String(v25Fields.hq_handover_note ?? "")}
                         onChange={(e) =>
@@ -1761,8 +1828,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>간판·건물명 표기 가능 여부</label>
+                      <label htmlFor="im-v25-hq-signage-note" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>간판·건물명 표기 가능 여부</label>
                       <input
+                        id="im-v25-hq-signage-note"
                         type="text"
                         value={String(v25Fields.hq_signage_note ?? "")}
                         onChange={(e) =>
@@ -1773,10 +1841,11 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>
+                      <label htmlFor="im-v25-hq-benchmark-rent" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>
                         인근 기준 임차료 (만원/평) · 입력 시 자가vs임차 비교 면 생성
                       </label>
                       <input
+                        id="im-v25-hq-benchmark-rent"
                         type="number"
                         min="0"
                         step="0.1"
@@ -1792,8 +1861,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>비교 임차료 출처·기준</label>
+                      <label htmlFor="im-v25-hq-benchmark-source" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>비교 임차료 출처·기준</label>
                       <input
+                        id="im-v25-hq-benchmark-source"
                         type="text"
                         value={String(v25Fields.hq_benchmark_source ?? "")}
                         onChange={(e) =>
@@ -1809,8 +1879,9 @@ export function ImEditorPanels({
                 {normalizedPosture === "development" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>검토 용적률 (%)</label>
+                      <label htmlFor="im-v25-planned-far" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>검토 용적률 (%)</label>
                       <input
+                        id="im-v25-planned-far"
                         type="number"
                         min="0"
                         step="0.1"
@@ -1823,8 +1894,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>명도 책임 주체</label>
+                      <label htmlFor="im-v25-eviction-responsibility" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>명도 책임 주체</label>
                       <input
+                        id="im-v25-eviction-responsibility"
                         type="text"
                         value={String(v25Fields.eviction_responsibility ?? "")}
                         onChange={(e) =>
@@ -1835,8 +1907,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>도로지분 면적 (㎡)</label>
+                      <label htmlFor="im-v25-road-share-sqm" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>도로지분 면적 (㎡)</label>
                       <input
+                        id="im-v25-road-share-sqm"
                         type="number"
                         min="0"
                         step="0.01"
@@ -1882,8 +1955,9 @@ export function ImEditorPanels({
                 {normalizedPosture === "trading" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>명도 가능 시점·조건</label>
+                      <label htmlFor="im-v25-eviction-note" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>명도 가능 시점·조건</label>
                       <input
+                        id="im-v25-eviction-note"
                         type="text"
                         value={String(v25Fields.eviction_note ?? "")}
                         onChange={(e) =>
@@ -1895,8 +1969,9 @@ export function ImEditorPanels({
                     </div>
                     {onChangeTargetRent && (
                       <div>
-                        <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>목표 평당 월 임대료 (만원/평)</label>
+                        <label htmlFor="im-v25-trading-target-rent" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>목표 평당 월 임대료 (만원/평)</label>
                         <input
+                          id="im-v25-trading-target-rent"
                           type="number"
                           min="0"
                           step="0.1"
@@ -1928,8 +2003,9 @@ export function ImEditorPanels({
                 {normalizedPosture === "operating" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>숙박 인허가 종류</label>
+                      <label htmlFor="im-v25-lodging-license" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>숙박 인허가 종류</label>
                       <input
+                        id="im-v25-lodging-license"
                         type="text"
                         value={String(v25Fields.lodging_license_type ?? "")}
                         onChange={(e) =>
@@ -1940,8 +2016,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>운영 구조</label>
+                      <label htmlFor="im-v25-operating-structure" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>운영 구조</label>
                       <select
+                        id="im-v25-operating-structure"
                         value={String(v25Fields.operating_structure ?? "")}
                         onChange={(e) =>
                           onChangeV25Fields({ ...v25Fields, operating_structure: e.target.value })
@@ -1955,8 +2032,9 @@ export function ImEditorPanels({
                       </select>
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>위탁·임대 계약 잔여기간</label>
+                      <label htmlFor="im-v25-management-contract" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>위탁·임대 계약 잔여기간</label>
                       <input
+                        id="im-v25-management-contract"
                         type="text"
                         value={String(v25Fields.management_contract_remaining ?? "")}
                         onChange={(e) =>
@@ -1970,8 +2048,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>FF&amp;E · 고용 승계 메모</label>
+                      <label htmlFor="im-v25-ffe-employment" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>FF&amp;E · 고용 승계 메모</label>
                       <input
+                        id="im-v25-ffe-employment"
                         type="text"
                         value={String(v25Fields.ffe_employment_note ?? "")}
                         onChange={(e) =>
@@ -1982,8 +2061,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>운영 실적 증빙 출처</label>
+                      <label htmlFor="im-v25-hotel-ops-source" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>운영 실적 증빙 출처</label>
                       <input
+                        id="im-v25-hotel-ops-source"
                         type="text"
                         value={String(v25Fields.hotel_ops_source ?? "")}
                         onChange={(e) =>
@@ -1994,8 +2074,9 @@ export function ImEditorPanels({
                       />
                     </div>
                     <div>
-                      <label className={`${WORKBENCH_V4.fieldLabel} mb-1`}>실적 산정 기간</label>
+                      <label htmlFor="im-v25-hotel-ops-period" className={`${WORKBENCH_V4.fieldLabel} mb-1`}>실적 산정 기간</label>
                       <input
+                        id="im-v25-hotel-ops-period"
                         type="text"
                         value={String(v25Fields.hotel_ops_period ?? "")}
                         onChange={(e) =>
@@ -2041,7 +2122,7 @@ export function ImEditorPanels({
             data-testid="im-next-to-rentroll-btn"
             onClick={() => {
               onClearActionAlert();
-              onChangeEditorTab("rentroll");
+              onChangeEditorTab("rentroll", "next");
             }}
             className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
           >
@@ -2056,7 +2137,16 @@ export function ImEditorPanels({
         className={activeEditorTab === "rentroll" ? "space-y-4 block" : "hidden"}
       >
         <EditorSectionCard
-          title="층별 임대차 현황"
+          title={
+            <span
+              tabIndex={-1}
+              data-editor-step-heading="true"
+              data-testid="im-step-heading-rentroll"
+              className="focus:outline-none"
+            >
+              층별 임대차 현황
+            </span>
+          }
           headerAction={activeEditorTab === "rentroll" ? selectedItemActionsNode : undefined}
           bodyClassName="p-4 space-y-3.5"
         >
@@ -2241,6 +2331,8 @@ export function ImEditorPanels({
                   activeRowId={activeRentRollRowId}
                   onActiveRowChange={onActiveRentRollRowChange}
                   disableAutoScaffold={!address?.trim() && (!buildingFloors || buildingFloors.length === 0)}
+                  defaultCompactColumns={true}
+                  compactIntakeToolbar={true}
                   areaDisplayUnit={areaDisplayUnit}
                   onChangeAreaDisplayUnit={onChangeAreaDisplayUnit}
                   onOpenUnifiedIntake={() => {
@@ -2383,6 +2475,8 @@ export function ImEditorPanels({
                 activeRowId={activeRentRollRowId}
                 onActiveRowChange={onActiveRentRollRowChange}
                 disableAutoScaffold={true}
+                defaultCompactColumns={true}
+                compactIntakeToolbar={true}
                 extraToolbarAction={
                   onExpectedExcelRentRollImport ? (
                     <button
@@ -2595,7 +2689,7 @@ export function ImEditorPanels({
                             );
                             onChangeCompRows?.(next);
                           }}
-                          className="col-span-2 sm:col-span-4 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white font-semibold"
+                          className="col-span-2 sm:col-span-4 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white font-semibold"
                         />
                         <input
                           type="text"
@@ -2608,7 +2702,7 @@ export function ImEditorPanels({
                             );
                             onChangeCompRows?.(next);
                           }}
-                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white text-right font-bold"
+                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-bold"
                         />
                         <input
                           type="text"
@@ -2623,7 +2717,7 @@ export function ImEditorPanels({
                             );
                             onChangeCompRows?.(next);
                           }}
-                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white text-right font-semibold"
+                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-semibold"
                         />
                         <input
                           type="text"
@@ -2636,7 +2730,7 @@ export function ImEditorPanels({
                             );
                             onChangeCompRows?.(next);
                           }}
-                          className="col-span-2 sm:col-span-3 min-h-[44px] px-2.5 rounded-md border border-[#94A3B8] bg-white"
+                          className="col-span-2 sm:col-span-3 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white"
                         />
                         <button
                           type="button"
@@ -2656,13 +2750,17 @@ export function ImEditorPanels({
             )}
           </div>
 
-          <div className="pt-2 border-t border-[#E2E8F0] flex justify-end">
+          <div
+            className={`pt-2 border-t border-[#E2E8F0] justify-end ${
+              useStreamlinedMobileChrome ? "hidden lg:flex" : "flex"
+            }`}
+          >
             <button
               type="button"
               data-testid="im-next-to-axios-btn"
               onClick={() => {
                 onClearActionAlert();
-                onChangeEditorTab("axios_brief");
+                onChangeEditorTab("axios_brief", "next");
                 setExpectedEmptyStepNotice(!hasExpectedData);
               }}
               className="min-h-[48px] px-5 py-2.5 rounded-md bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F172A] text-base font-bold transition cursor-pointer"
@@ -2679,7 +2777,16 @@ export function ImEditorPanels({
         className={activeEditorTab === "axios_brief" ? "space-y-4 block" : "hidden"}
       >
         <EditorSectionCard
-          title="핵심 장점 3가지 · 담당 중개사 안내"
+          title={
+            <span
+              tabIndex={-1}
+              data-editor-step-heading="true"
+              data-testid="im-step-heading-axios_brief"
+              className="focus:outline-none"
+            >
+              핵심 장점 3가지 · 담당 중개사 안내
+            </span>
+          }
           headerAction={
             <div className="flex flex-wrap items-center gap-1.5">
               {activeEditorTab === "axios_brief" && selectedItemActionsNode}
@@ -2995,7 +3102,7 @@ export function ImEditorPanels({
                                 }
                               }}
                               placeholder="예: 2026.11 이전 공개본 기준"
-                              className="min-w-[200px] flex-1 min-h-[44px] px-3 rounded-md border border-[#94A3B8] text-sm font-semibold text-[#0F172A]"
+                              className="min-w-[200px] flex-1 min-h-[44px] px-3 rounded-md border border-[#64748B] text-sm font-semibold text-[#0F172A]"
                             />
                             <button
                               type="button"
@@ -3451,13 +3558,17 @@ export function ImEditorPanels({
             </div>
           )}
 
-          <div className="pt-2 border-t border-[#E2E8F0] flex justify-end">
+          <div
+            className={`pt-2 border-t border-[#E2E8F0] justify-end ${
+              useStreamlinedMobileChrome ? "hidden lg:flex" : "flex"
+            }`}
+          >
             <button
               type="button"
               data-testid="im-next-to-media-btn"
               onClick={() => {
                 onClearActionAlert();
-                onChangeEditorTab("media_publish");
+                onChangeEditorTab("media_publish", "next");
               }}
               className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
             >
@@ -3473,11 +3584,20 @@ export function ImEditorPanels({
         className={activeEditorTab === "media_publish" ? "space-y-4 block pb-8 md:pb-0" : "hidden"}
       >
         <EditorSectionCard
-          title="건물 사진 첨부 · 발행"
+          title={
+            <span
+              tabIndex={-1}
+              data-editor-step-heading="true"
+              data-testid="im-step-heading-media_publish"
+              className="focus:outline-none"
+            >
+              건물 사진 첨부 · 발행
+            </span>
+          }
           headerAction={activeEditorTab === "media_publish" ? selectedItemActionsNode : undefined}
           bodyClassName="p-3 sm:p-4 space-y-3"
         >
-          {/* ONE crisp cool-slate dropzone box with unobstructed primary + 사진 추가 */}
+          {/* ONE crisp cool-slate dropzone box with primary photo add button at the VERY TOP before guidance */}
           <div
             data-testid="im-photo-dropzone"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-photos")}
@@ -3541,18 +3661,10 @@ export function ImEditorPanels({
             className={`p-3 sm:p-4 rounded-lg border border-dashed space-y-2.5 transition-colors ${
               isDraggingPhotos
                 ? "bg-blue-50 border-[#1D4ED8]"
-                : "bg-[#F8FAFC] border-[#94A3B8]"
+                : "bg-[#F8FAFC] border-[#64748B]"
             }`}
           >
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0">
-              <div className="space-y-0.5 min-w-0">
-                <p className="text-sm font-bold text-[#1D1D1F] break-keep">
-                  사진을 끌어다 놓거나 붙여넣으세요 (Ctrl+V)
-                </p>
-                <p className="text-sm font-medium text-[#515154] break-keep">
-                  0장일 때는 위성·지적 위치도가 자동 삽입됩니다
-                </p>
-              </div>
+            <div className="space-y-2.5 min-w-0">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -3570,11 +3682,49 @@ export function ImEditorPanels({
               <button
                 type="button"
                 data-testid="im-photo-select-btn"
+                aria-label="사진 선택 (+ 사진 추가)"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-lg bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                className="w-full min-h-[53px] px-4 py-2.5 rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-base font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
               >
                 + 사진 추가
               </button>
+
+              {showMobileCameraCapture && (
+                <>
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    data-testid="im-photo-camera-input"
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length > 0) {
+                        onFilesSelected(files);
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    data-testid="im-photo-camera-btn"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 text-[#0F172A] text-sm font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    사진 찍기
+                  </button>
+                </>
+              )}
+
+              <div className="space-y-0.5 min-w-0 pt-0.5">
+                <p className="hidden sm:block text-sm font-bold text-[#1D1D1F] break-keep">
+                  사진을 끌어다 놓거나 붙여넣으세요 (Ctrl+V)
+                </p>
+                <p className="text-sm font-medium text-[#515154] break-keep">
+                  0장일 때는 위성·지적 위치도가 자동 삽입됩니다
+                </p>
+              </div>
             </div>
 
             {pasteNotice && (
@@ -3597,7 +3747,6 @@ export function ImEditorPanels({
               <div className="pt-2 flex flex-wrap items-center gap-2">
                 <div
                   data-testid="im-photo-dropzone-exterior"
-                  tabIndex={0}
                   onDragOver={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -3770,20 +3919,30 @@ export function ImEditorPanels({
                       category: idx === 0 ? "exterior" : "interior",
                     })
                   );
-            const isExteriorEntry = (p: ImPhotoEntry, idx: number) => {
-              const c = String(p.category || "").toLowerCase();
-              return c === "exterior" || c === "surrounding" || (!c && idx === 0);
+            const isUnclassifiedEntry = (p: ImPhotoEntry) => {
+              const c = String(p.category || "").toLowerCase().trim();
+              return c === "general" || c === "unclassified" || c === "";
             };
-            const isGeneralEntry = (p: ImPhotoEntry) =>
-              String(p.category || "").toLowerCase() === "general";
+            const isExteriorEntry = (p: ImPhotoEntry) => {
+              const c = String(p.category || "").toLowerCase().trim();
+              return c === "exterior" || c === "surrounding";
+            };
+            const explicitCoverIdx = resolvedPhotos.findIndex((p) => p.isCover === true);
+            const coverIdx = explicitCoverIdx >= 0 ? explicitCoverIdx : 0;
 
             const firstTwelve = resolvedPhotos.slice(0, 12);
-            const extCount12 = firstTwelve.filter((p, i) => isExteriorEntry(p, i)).length;
+            const extCount12 = firstTwelve.filter(
+              (p) => !isUnclassifiedEntry(p) && isExteriorEntry(p),
+            ).length;
             const nonExtCount12 = firstTwelve.length - extCount12;
             const pptSlideCount = extCount12 >= 2 && nonExtCount12 >= 2 ? 2 : 1;
 
-            const totalExtCount = resolvedPhotos.filter((p, i) => isExteriorEntry(p, i)).length;
-            const totalGeneralCount = resolvedPhotos.filter((p) => isGeneralEntry(p)).length;
+            const totalGeneralCount = resolvedPhotos.filter((p) =>
+              isUnclassifiedEntry(p),
+            ).length;
+            const totalExtCount = resolvedPhotos.filter(
+              (p) => !isUnclassifiedEntry(p) && isExteriorEntry(p),
+            ).length;
             const totalIntCount = resolvedPhotos.length - totalExtCount - totalGeneralCount;
             const mobilePreviewShown = Math.min(4, resolvedPhotos.length);
             const mobileOverflowCount = Math.max(0, resolvedPhotos.length - 4);
@@ -3800,7 +3959,8 @@ export function ImEditorPanels({
                     role="alert"
                     className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-extrabold text-[#991B1B]"
                   >
-                    원고 저장됨 · 사진 {failedPhotosCount}장 미저장 (재시도 또는 제외 필요)
+                    원고 저장됨 · 사진 {failedPhotosCount}장 미저장 ({resolvedPhotos.length}장 중{" "}
+                    {failedPhotosCount}장을 저장하지 못했습니다. 재시도 또는 제외 필요)
                   </div>
                 )}
 
@@ -3814,9 +3974,10 @@ export function ImEditorPanels({
                   </span>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[#475569]">
                     <span>
+                      총 {resolvedPhotos.length}장 중 {mobilePreviewShown}장 미리보기
                       {mobileOverflowCount > 0
-                        ? `미리보기 ${mobilePreviewShown}장 · +${mobileOverflowCount}장`
-                        : `미리보기 ${mobilePreviewShown}장`}
+                        ? ` (미리보기 ${mobilePreviewShown}장 · +${mobileOverflowCount}장)`
+                        : ""}
                     </span>
                     <span>·</span>
                     <span className={pptxExcludedCount > 0 ? "text-amber-900 font-bold" : ""}>
@@ -3831,12 +3992,13 @@ export function ImEditorPanels({
                   {resolvedPhotos.map((entry, idx, arr) => {
                     const name = entry.name;
                     const thumbSrc = resolveRenderablePhotoSrc(entry);
-                    const isGeneral = isGeneralEntry(entry);
-                    const isExt = !isGeneral && isExteriorEntry(entry, idx);
+                    const isGeneral = isUnclassifiedEntry(entry);
+                    const isExt = !isGeneral && isExteriorEntry(entry);
+                    const isCover = idx === coverIdx;
                     const defaultCap = isGeneral
                       ? "미분류 사진"
                       : isExt
-                      ? idx === 0
+                      ? isCover
                         ? "전면 외관(대표)"
                         : `외관 전경 ${idx + 1}`
                       : `내부 공간 ${idx + 1}`;
@@ -3937,12 +4099,12 @@ export function ImEditorPanels({
                             )}
                             <div className="min-w-0 flex-1 space-y-1">
                               <div className="flex flex-wrap items-center gap-1">
-                                {idx === 0 && (
+                                {isCover && (
                                   <span
                                     data-testid="im-photo-cover-badge"
                                     className="inline-block text-sm font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 whitespace-nowrap"
                                   >
-                                    01 · 표지로 사용 중
+                                    {String(idx + 1).padStart(2, "0")} · 표지로 사용 중
                                   </span>
                                 )}
                                 <span
@@ -4025,59 +4187,70 @@ export function ImEditorPanels({
 
                         <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
                           <div className="flex flex-wrap items-center gap-1">
-                            {onReorderPhoto && (
+                            {(onReorderPhoto || onSelectCoverPhoto) && (
                               <>
-                                {idx > 0 && (
+                                {!isCover && (
                                   <button
                                     type="button"
                                     data-testid={`im-photo-make-hero-${idx}`}
                                     onClick={() => {
-                                      pendingPhotoFocusRef.current = {
+                                      setPendingPhotoFocus((prev) => ({
+                                        nonce: (prev?.nonce ?? 0) + 1,
                                         cardKey,
                                         action: "hero",
                                         fallbackIdx: 0,
-                                      };
-                                      onReorderPhoto(idx, 0);
+                                      }));
+                                      if (onSelectCoverPhoto) {
+                                        onSelectCoverPhoto(idx);
+                                      } else {
+                                        onReorderPhoto?.(idx, 0);
+                                      }
                                     }}
                                     className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
                                   >
                                     ★ 표지로 지정
                                   </button>
                                 )}
-                                <button
-                                  type="button"
-                                  data-testid={`im-photo-move-up-${idx}`}
-                                  disabled={idx === 0}
-                                  onClick={() => {
-                                    pendingPhotoFocusRef.current = {
-                                      cardKey,
-                                      action: "up",
-                                      fallbackIdx: Math.max(0, idx - 1),
-                                    };
-                                    onReorderPhoto(idx, idx - 1);
-                                  }}
-                                  aria-label={`${idx + 1}번 사진 위로 이동`}
-                                  className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
-                                >
-                                  위로
-                                </button>
-                                <button
-                                  type="button"
-                                  data-testid={`im-photo-move-down-${idx}`}
-                                  disabled={idx >= arr.length - 1}
-                                  onClick={() => {
-                                    pendingPhotoFocusRef.current = {
-                                      cardKey,
-                                      action: "down",
-                                      fallbackIdx: Math.min(arr.length - 1, idx + 1),
-                                    };
-                                    onReorderPhoto(idx, idx + 1);
-                                  }}
-                                  aria-label={`${idx + 1}번 사진 아래로 이동`}
-                                  className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
-                                >
-                                  아래로
-                                </button>
+                                {onReorderPhoto && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      data-testid={`im-photo-move-up-${idx}`}
+                                      disabled={idx === 0}
+                                      onClick={() => {
+                                        setPendingPhotoFocus((prev) => ({
+                                          nonce: (prev?.nonce ?? 0) + 1,
+                                          cardKey,
+                                          action: "up",
+                                          fallbackIdx: Math.max(0, idx - 1),
+                                        }));
+                                        onReorderPhoto(idx, idx - 1);
+                                      }}
+                                      aria-label={`${idx + 1}번 사진 위로 이동`}
+                                      className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                                    >
+                                      위로
+                                    </button>
+                                    <button
+                                      type="button"
+                                      data-testid={`im-photo-move-down-${idx}`}
+                                      disabled={idx >= arr.length - 1}
+                                      onClick={() => {
+                                        setPendingPhotoFocus((prev) => ({
+                                          nonce: (prev?.nonce ?? 0) + 1,
+                                          cardKey,
+                                          action: "down",
+                                          fallbackIdx: Math.min(arr.length - 1, idx + 1),
+                                        }));
+                                        onReorderPhoto(idx, idx + 1);
+                                      }}
+                                      aria-label={`${idx + 1}번 사진 아래로 이동`}
+                                      className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
+                                    >
+                                      아래로
+                                    </button>
+                                  </>
+                                )}
                               </>
                             )}
                           </div>
@@ -4136,7 +4309,7 @@ export function ImEditorPanels({
                               onChange={(e) =>
                                 onUpdatePhotoMeta?.(idx, { caption: e.target.value })
                               }
-                              className="w-full min-h-[44px] px-3 py-1 rounded-md border border-[#94A3B8] bg-white text-sm font-semibold text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
+                              className="w-full min-h-[44px] px-3 py-1 rounded-md border border-[#64748B] bg-white text-sm font-semibold text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none"
                             />
                             <datalist id={datalistId}>
                               {captionChips.map((chipText) => (
@@ -4162,7 +4335,7 @@ export function ImEditorPanels({
               <h3 className="text-base font-extrabold text-[#0F172A]">
                 발행 전 최종 검토 · 판본 비교
               </h3>
-              <span className="rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
+              <span className="rounded-[8px] border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
                 {currentItem?.status === "published"
                   ? currentItem.hasUnpublishedEdits || currentItem.isDirty
                     ? "수정 초안 미반영 상태"
@@ -4193,7 +4366,7 @@ export function ImEditorPanels({
                         if (onFocusHighlightCard) {
                           onFocusHighlightCard(targetIdx);
                         } else {
-                          onChangeEditorTab("axios_brief");
+                          onChangeEditorTab("axios_brief", "error-jump");
                           onNotifyEditorFocus(`im-unit-highlight-${targetIdx}`);
                         }
                       }}
@@ -4268,6 +4441,78 @@ export function ImEditorPanels({
                   </div>
                 </div>
               )}
+
+            <div className="pt-2 border-t border-[#CBD5E1] space-y-2">
+              <button
+                type="button"
+                data-testid="im-step4-quick-generate-btn"
+                disabled={isGenerating}
+                aria-busy={isGenerating}
+                onClick={onQuickGenerate}
+                className="w-full min-h-[53px] px-4 py-2.5 rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-base font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {generateButtonLabel}
+              </button>
+              {onCopyShareLink && (
+                <button
+                  type="button"
+                  data-testid="im-step4-copy-share-link-btn"
+                  disabled={isProvisioningSheet || isGenerating}
+                  onClick={onCopyShareLink}
+                  className="w-full min-h-[48px] px-3 py-2 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer"
+                >
+                  {isShareLinkCopied ? "링크 복사됨" : "제안서(IM) 링크 복사"}
+                </button>
+              )}
+              {(onDownloadPptx || onDownloadPdf || onOpenStudio) && (
+                <details
+                  data-testid="im-step4-export-disclosure"
+                  className="rounded-[8px] border border-[#CBD5E1] bg-white"
+                >
+                  <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 py-1.5 text-sm font-bold text-[#334155] select-none hover:bg-slate-50">
+                    <span>PPTX · PDF 발표자료 받기</span>
+                    <span aria-hidden="true">▾</span>
+                  </summary>
+                  <div className="px-3 pb-3 pt-1.5 space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      {onDownloadPptx && (
+                        <button
+                          type="button"
+                          data-testid="im-step4-download-pptx-btn"
+                          disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
+                          onClick={onDownloadPptx}
+                          className="min-h-[48px] px-3 py-2 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
+                        >
+                          {isDownloadingPptx ? "PPTX 중…" : "PPTX 받기"}
+                        </button>
+                      )}
+                      {onDownloadPdf && (
+                        <button
+                          type="button"
+                          data-testid="im-step4-download-pdf-btn"
+                          disabled={isProvisioningSheet || isDownloadingPdf || isDownloadingPptx}
+                          onClick={onDownloadPdf}
+                          className="min-h-[48px] px-3 py-2 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
+                        >
+                          {isDownloadingPdf ? "PDF 중…" : "PDF 저장"}
+                        </button>
+                      )}
+                    </div>
+                    {onOpenStudio && (
+                      <button
+                        type="button"
+                        data-testid="im-step4-open-studio-btn"
+                        disabled={isProvisioningSheet}
+                        onClick={onOpenStudio}
+                        className="w-full min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-sm font-semibold text-[#334155] cursor-pointer disabled:opacity-50"
+                      >
+                        발표자료 디자인 세부 편집
+                      </button>
+                    )}
+                  </div>
+                </details>
+              )}
+            </div>
           </div>
         </EditorSectionCard>
       </div>

@@ -415,6 +415,11 @@ test.describe("CRE DealCard R3 — Real Browser Physics, Contrast & P0 Reproduct
     await expect(rentInput).toHaveValue("280/300");
 
     // 4. A05-A06: Reload fresh 940 state -> switch to RentRoll -> synthetic ClipboardEvent paste "380\n\n280" into row 0 rent
+    await page.evaluate(() => {
+      for (const k of Object.keys(window.localStorage)) {
+        if (k.startsWith("credeal-")) window.localStorage.removeItem(k);
+      }
+    });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector('[data-testid="im-editor-tab-rentroll"]', { timeout: 30_000 });
     await page.getByTestId("im-editor-tab-rentroll").click();
@@ -513,8 +518,30 @@ test.describe("CRE DealCard R3 — Real Browser Physics, Contrast & P0 Reproduct
       waitUntil: "domcontentloaded",
     });
     await setRootFontPx(page, 21);
-    await page.waitForSelector('[data-testid="im-editor-tab-media_publish"]', { timeout: 30_000 });
-    await page.getByTestId("im-editor-tab-media_publish").click();
+    const r3Tab4 = page.getByTestId("im-editor-tab-media_publish");
+    const r3CompactBtn = page.getByTestId("im-compact-step-switcher-btn");
+    await page.waitForFunction(
+      () => {
+        const isVis = (el: Element | null) => {
+          if (!el) return false;
+          const s = window.getComputedStyle(el);
+          if (s.display === "none" || s.visibility === "hidden") return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        };
+        return (
+          isVis(document.querySelector('[data-testid="im-editor-tab-media_publish"]')) ||
+          isVis(document.querySelector('[data-testid="im-compact-step-switcher-btn"]'))
+        );
+      },
+      { timeout: 30_000 },
+    );
+    if (await r3Tab4.isVisible().catch(() => false)) {
+      await r3Tab4.click();
+    } else {
+      await r3CompactBtn.click();
+      await page.getByTestId("im-compact-step-option-media_publish").click();
+    }
     await page.waitForSelector('[data-testid="im-photo-select-btn"]', { timeout: 30_000 });
     await page.getByTestId("im-photo-select-btn").scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);

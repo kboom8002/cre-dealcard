@@ -866,7 +866,13 @@ function MagazineEditorWorkspace() {
             briefingEnabled={isSectionEnabled("field_note")} dealsEnabled={isSectionEnabled("featured_deals")}
             newsEnabled={isSectionEnabled("news_curation")} targetSegment={s.targetSegment}
             onChangeTargetSegment={(nextSeg) => { s.setTargetSegment(nextSeg); s.persistLocalDraft({ targetSegment: nextSeg }); }}
-            sendMode={dispatch.sendDecision.effectiveMode}
+            sendMode={
+              s.subscriberCount > 0 &&
+              (selectedAudienceCount === 0 || eligibleAudienceCount === 0) &&
+              !s.userExplicitlyChoseWebOnly
+                ? s.sendMode
+                : dispatch.sendDecision.effectiveMode
+            }
             onChangeSendMode={(nextMode) => {
               s.userSelectedSendModeRef.current = true;
               s.setUserExplicitlyChoseWebOnly(nextMode === "web_only");
@@ -883,14 +889,25 @@ function MagazineEditorWorkspace() {
             subscribersLoadError={s.subscribersLoadError}
             onReloadSubscribers={() => void s.reloadSubscriberEligibility()}
             sendDecision={dispatch.sendDecision}
-            sending={dispatch.sending} isPublished={s.isPublished}
+            sending={dispatch.sending}
+            publishFailed={s.saveState === "error"}
+            isPublished={s.isPublished}
             isDirty={previewLifecycle === "published_dirty"}
             isPastPublished={Boolean(s.todayStr) && s.isPublished && s.issueDateStr < s.todayStr}
             republishAsToday={s.republishAsToday} onChangeRepublishAsToday={s.setRepublishAsToday}
             publicUrl={activeReaderPreviewUrl} brokerName={s.brokerName} brokerOffice={s.brokerOffice}
             brokerPhone={s.brokerPhone} cadence={s.cadence} distributeOutcome={dispatch.distributeOutcome}
             sendRuntimeStatus={dispatch.sendRuntimeStatus}
-            onJumpToStep={(step) => s.handleSelectStep(step)} onNotifyEditorFocus={sync.notifyEditorFocus}
+            onJumpToStep={(step) => {
+              s.handleSelectStep(step);
+              if (step === "title" && typeof document !== "undefined") {
+                setTimeout(() => {
+                  const titleEl = document.querySelector<HTMLInputElement>("#newsletter-headline-input");
+                  titleEl?.focus?.();
+                }, 0);
+              }
+            }}
+            onNotifyEditorFocus={sync.notifyEditorFocus}
             onBulkSubscribersImported={curation.handleBulkSubscribersImported}
             onKakaoShare={() => void dispatch.handleKakaoShare()} onCopyLink={() => void dispatch.handleCopyLink()}
             onCopyKakaoGreeting={() => void dispatch.handleCopyKakaoGreeting()}
@@ -1152,7 +1169,7 @@ function MagazineEditorWorkspace() {
                 <h2 className="text-lg font-extrabold text-slate-900">
                   서버 원고와 내 원고 비교
                 </h2>
-                <p className="text-xs font-medium text-slate-600">
+                <p className="text-sm font-medium text-slate-600">
                   자동 덮어쓰기를 중단하고 원고를 보호하고 있습니다. 서버본을 선택하거나 차이를 병합해 저장해 주세요.
                 </p>
               </div>
@@ -1160,7 +1177,7 @@ function MagazineEditorWorkspace() {
                 type="button"
                 data-testid="conflict-compare-close-btn"
                 onClick={() => setConflictCompareOpen(false)}
-                className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 닫기
               </button>
@@ -1170,7 +1187,7 @@ function MagazineEditorWorkspace() {
               <div
                 role="status"
                 data-testid="conflict-compare-notice"
-                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900"
               >
                 {conflictMergeNotice}
               </div>
@@ -1178,7 +1195,7 @@ function MagazineEditorWorkspace() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
-                <p className="text-xs font-extrabold text-slate-700">
+                <p className="text-sm font-extrabold text-slate-700">
                   서버 최신 원고{" "}
                   {s.autosave.conflictInfo?.currentUpdatedAt
                     ? `(${s.autosave.conflictInfo.currentUpdatedAt})`
@@ -1187,7 +1204,7 @@ function MagazineEditorWorkspace() {
                 <p className="text-sm font-bold text-slate-900">
                   {s.autosave.conflictInfo?.currentEdition?.title || "(서버 제목 정보 없음)"}
                 </p>
-                <p className="text-xs text-slate-700 whitespace-pre-wrap max-h-40 overflow-y-auto">
+                <p className="text-sm text-slate-700 whitespace-pre-wrap max-h-40 overflow-y-auto">
                   {String(
                     s.autosave.conflictInfo?.currentEdition?.content?.briefing_body_md ??
                       s.autosave.conflictInfo?.currentEdition?.content?.briefing ??
@@ -1198,14 +1215,14 @@ function MagazineEditorWorkspace() {
               </div>
 
               <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-3 space-y-2">
-                <p className="text-xs font-extrabold text-blue-900">내 원고 (병합 편집 가능)</p>
+                <p className="text-sm font-extrabold text-blue-900">내 원고 (병합 편집 가능)</p>
                 <input
                   type="text"
                   data-testid="conflict-merge-headline-input"
                   aria-label="병합할 표지 제목"
                   value={conflictMergeHeadline}
                   onChange={(e) => setConflictMergeHeadline(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900"
+                  className="w-full min-h-[44px] rounded-lg border border-[#64748B] bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900"
                 />
                 <textarea
                   data-testid="conflict-merge-briefing-input"
@@ -1213,7 +1230,7 @@ function MagazineEditorWorkspace() {
                   value={conflictMergeBriefing}
                   onChange={(e) => setConflictMergeBriefing(e.target.value)}
                   rows={5}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                  className="w-full rounded-lg border border-[#64748B] bg-white px-2.5 py-1.5 text-sm text-slate-900"
                 />
               </div>
             </div>
@@ -1316,7 +1333,7 @@ function MagazineEditorWorkspace() {
             <p className="text-sm text-slate-700">
               서버 원고를 먼저 안전하게 불러왔습니다. 이 기기에 남아 있던 미저장 수정본을 적용할지, 서버 원고를 유지할지 선택해 주세요.
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
                 <p className="font-extrabold text-slate-700">서버 원고 (현재 화면)</p>
                 <p className="font-bold text-slate-900">
@@ -1393,7 +1410,7 @@ function MagazineEditorWorkspace() {
                 : "웹에 공개할까요?"}
             </h2>
             <p className="text-sm font-medium text-slate-700">
-              링크가 있는 사람은 이 호를 볼 수 있습니다. 이메일은 발송되지 않습니다.
+              링크를 아는 사람이 볼 수 있습니다. 이메일은 발송되지 않습니다.
             </p>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
@@ -1409,9 +1426,9 @@ function MagazineEditorWorkspace() {
                 data-testid="w04-publish-confirm-submit-btn"
                 disabled={dispatch.sending}
                 onClick={() => void dispatch.confirmPendingPublish()}
-                className="min-h-[44px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[56px] items-center justify-center rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
               >
-                {dispatch.sending ? "공개 중…" : "공개 확정"}
+                {dispatch.sending ? "공개 중…" : "웹에만 공개하기"}
               </button>
             </div>
           </div>

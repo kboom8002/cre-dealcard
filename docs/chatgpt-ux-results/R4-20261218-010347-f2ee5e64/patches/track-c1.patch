@@ -1,0 +1,2286 @@
+﻿diff --git a/src/app/(broker)/broker/_components/BrokerHome4Doors.tsx b/src/app/(broker)/broker/_components/BrokerHome4Doors.tsx
+index e3559168..73ed7e64 100644
+--- a/src/app/(broker)/broker/_components/BrokerHome4Doors.tsx
++++ b/src/app/(broker)/broker/_components/BrokerHome4Doors.tsx
+@@ -26,6 +26,12 @@ import { QuickStatutorySetupCard } from "./QuickStatutorySetupCard";
+ 
+ interface BrokerHome4DoorsProps {
+   data: AggregatedBrokerHomeData;
++  isLoading?: boolean;
++  fetchError?: string | null;
++  onRetry?: () => void;
++  hasActiveFilter?: boolean;
++  activeFilterLabel?: string | null;
++  onClearFilters?: () => void;
+ }
+ 
+ export type HomeMaterialKind = "dealcard" | "im" | "magazine";
+@@ -139,7 +145,15 @@ export function shouldIgnoreDoorShortcut(
+   return false;
+ }
+ 
+-export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
++export function BrokerHome4Doors({
++  data,
++  isLoading = false,
++  fetchError = null,
++  onRetry,
++  hasActiveFilter = false,
++  activeFilterLabel = null,
++  onClearFilters,
++}: BrokerHome4DoorsProps) {
+   const router = useRouter();
+   const {
+     doors,
+@@ -225,7 +239,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+   }, [recentActivities]);
+ 
+   const neutralBadgeClass =
+-    "bg-[#767680]/10 text-[#1D1D1F] border-slate-900/[0.12] hover:bg-[#767680]/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]";
++    "bg-[#767680]/10 text-[#1D1D1F] border-slate-900/[0.12] hover:bg-[#767680]/15";
+ 
+   const doorList = [
+     {
+@@ -330,8 +344,27 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+       ? "resume"
+       : "quick_memo";
+   const hasHealthError = Boolean(
+-    health && (!health.dealsOk || health.imOk === false || !health.magazineOk || !health.inboxOk),
++    fetchError ||
++      (health && (!health.dealsOk || health.imOk === false || !health.magazineOk || !health.inboxOk)),
+   );
++  const totalDoorCount =
++    (doors.magazine.badge.count || 0) +
++    (doors.dealcards.badge.count || 0) +
++    (doors.im.badge.count || 0) +
++    (doors.inbox.badge.count || 0);
++  const isFilteredEmpty = Boolean(!isLoading && hasActiveFilter && totalDoorCount === 0 && !resumeItem);
++  const isTrueEmpty = Boolean(
++    !isLoading && !hasHealthError && !hasActiveFilter && totalDoorCount === 0 && !resumeItem,
++  );
++  const homeViewState = isLoading
++    ? "loading"
++    : hasHealthError
++    ? "error"
++    : isFilteredEmpty
++    ? "filtered_empty"
++    : isTrueEmpty
++    ? "empty"
++    : "ready";
+ 
+   const handleToggleSetupDismiss = (nextDismissed: boolean) => {
+     setSetupDismissed(nextDismissed);
+@@ -369,26 +402,30 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+     <Link
+       href="/broker/w/inbox?filter=todo"
+       data-testid="home-pending-requests-banner"
+-      className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl sm:rounded-3xl border-2 border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 transition-colors ${
++      className={`flex items-center justify-between gap-2 rounded-xl border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-950 transition-colors ${
+         primaryHeroKind === "pending_gate"
+-          ? "min-h-[52px] px-4 sm:px-5 py-3 sm:py-4 text-base font-extrabold shadow-sm"
+-          : "min-h-[48px] px-4 py-2.5 text-sm sm:text-base font-bold shadow-2xs"
++          ? "min-h-[48px] sm:min-h-[52px] px-3 sm:px-5 py-1.5 sm:py-3.5 text-sm sm:text-base font-extrabold"
++          : "min-h-[48px] px-3 sm:px-4 py-2 text-sm sm:text-base font-bold"
+       }`}
+     >
+-      <span className="min-w-0 break-keep">
+-        🔔 상세자료 요청 {doors.inbox.badge.count}건 · 승인 대기
+-        {pendingRequestPreview?.clientName || pendingRequestPreview?.buildingTitle
+-          ? ` (${[
++      <span className="min-w-0 truncate sm:whitespace-normal sm:break-keep">
++        🔔 <span className="hidden sm:inline">상세</span>자료 요청 {doors.inbox.badge.count}건
++        <span className="hidden sm:inline"> · 승인 대기</span>
++        {pendingRequestPreview?.clientName || pendingRequestPreview?.buildingTitle ? (
++          <span className="hidden sm:inline">
++            {` (${[
+               pendingRequestPreview.clientName,
+               pendingRequestPreview.buildingTitle,
+               pendingRequestPreview.timeAgo,
+             ]
+               .filter(Boolean)
+-              .join(" · ")})`
+-          : ""}
++              .join(" · ")})`}
++          </span>
++        ) : null}
+       </span>
+-      <span className="shrink-0 font-extrabold text-[#B45309]">
+-        요청 확인하기 ›
++      <span className="shrink-0 font-extrabold text-[#B45309] whitespace-nowrap">
++        <span className="sm:hidden">확인 ›</span>
++        <span className="hidden sm:inline">요청 확인하기 ›</span>
+       </span>
+     </Link>
+   ) : null;
+@@ -400,8 +437,8 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+         aria-label="오늘 다시 연락할 일정"
+         className={
+           primaryHeroKind === "callback_today"
+-            ? "rounded-2xl sm:rounded-3xl border-2 border-[#1D4ED8]/35 bg-blue-50/85 px-4 sm:px-5 py-3 sm:py-4 space-y-2 shadow-sm"
+-            : "rounded-2xl border border-blue-200/80 bg-blue-50/50 px-4 py-2.5 space-y-1.5"
++            ? "rounded-xl border border-[#1D4ED8]/40 bg-blue-50/85 px-3 sm:px-5 py-2 sm:py-3.5 space-y-1.5 sm:space-y-2"
++            : "rounded-xl border border-blue-200/80 bg-blue-50/50 px-3 sm:px-4 py-2 space-y-1.5"
+         }
+       >
+         <p className="text-sm font-extrabold text-[#1E3A8A]">
+@@ -412,7 +449,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+             <li key={cb.id}>
+               <Link
+                 href={`/broker/w/inbox?thread=${encodeURIComponent(cb.threadId)}`}
+-                className="flex flex-wrap items-center justify-between gap-2 min-h-[44px] rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm text-[#0F172A] hover:bg-blue-50"
++                className="flex flex-wrap items-center justify-between gap-2 min-h-[44px] rounded-[10px] border border-blue-200 bg-white px-3 py-1.5 text-sm text-[#0F172A] hover:bg-blue-50"
+               >
+                 <span className="font-bold">
+                   {cb.clientName} · {cb.buildingTitle} ({cb.actionLabel})
+@@ -432,13 +469,13 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+       data-resume-id={resumeItem.id}
+       className={
+         primaryHeroKind === "resume"
+-          ? "relative ios-glass-card bg-white/95 backdrop-blur-2xl border-2 border-[#1D4ED8]/35 rounded-xl p-2 sm:p-3.5 transition-colors space-y-1 sm:space-y-2"
++          ? "relative bg-white border border-[#1D4ED8]/40 rounded-xl px-2.5 py-1.5 sm:p-3.5 transition-colors space-y-1 sm:space-y-2"
+           : "relative rounded-xl border border-[#CBD5E1] bg-white px-3 sm:px-4 py-2 sm:py-2.5 transition-colors space-y-1.5"
+       }
+     >
+       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+-          <span className="hidden sm:flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-2xl bg-[#1D1D1F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_2px_8px_rgba(15,23,42,0.18)] shrink-0">
++          <span className="hidden sm:flex items-center justify-center min-w-[44px] min-h-[44px] w-[44px] h-[44px] rounded-[10px] bg-[#1D1D1F] text-white shrink-0">
+             <Sparkles className="w-5 h-5 text-[#FFAA00]" aria-hidden="true" />
+           </span>
+           <div className="min-w-0">
+@@ -492,8 +529,8 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+             data-testid="home-resume-primary-link"
+             className={
+               primaryHeroKind === "resume"
+-                ? "inline-flex flex-1 sm:flex-initial flex-wrap items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 min-h-[56px] min-w-[53px] rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-sm sm:text-base shadow-xs transition-colors text-center break-keep"
+-                : "inline-flex flex-1 sm:flex-initial flex-wrap items-center justify-center gap-1.5 px-3.5 py-2 min-h-[56px] min-w-[53px] rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0055D4] font-bold text-sm transition-colors text-center break-keep"
++                ? "inline-flex flex-1 sm:flex-initial flex-wrap items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 min-h-[56px] min-w-[53px] rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] text-white font-bold text-sm sm:text-base transition-colors text-center break-keep"
++                : "inline-flex flex-1 sm:flex-initial flex-wrap items-center justify-center gap-1.5 px-3.5 py-2 min-h-[56px] min-w-[53px] rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E40AF] font-bold text-sm transition-colors text-center break-keep"
+             }
+           >
+             <span className="sm:hidden">{resumeMobileCtaLabel}</span>
+@@ -506,7 +543,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+               data-testid="home-recent-activities-toggle"
+               onClick={() => setShowRecentList((prev) => !prev)}
+               aria-expanded={showRecentList}
+-              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-[#1D1D1F] cursor-pointer whitespace-nowrap shrink-0"
++              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-1.5 rounded-[10px] border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#1D1D1F] cursor-pointer whitespace-nowrap shrink-0"
+             >
+               {showRecentList ? (
+                 "최근 접기"
+@@ -575,8 +612,8 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+       data-testid="home-quick-memo-card"
+       className={
+         primaryHeroKind === "quick_memo"
+-          ? "flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border-2 border-[#EA580C]/35 bg-white px-3 sm:px-4 py-2 sm:py-3"
+-          : "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 sm:px-4 py-1"
++          ? "flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[#EA580C]/45 bg-white px-3 sm:px-4 py-2 sm:py-3"
++          : "flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-white px-2.5 sm:px-4 py-0.5 sm:py-1"
+       }
+     >
+       <div className="min-w-0">
+@@ -591,7 +628,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+             "매도인 전화를 받으셨나요? 고객에게 공개되지 않는 비공개 메모부터 남길 수 있어요."
+           ) : (
+             <>
+-              <span className="sm:hidden">비공개 메모</span>
++              <span className="sm:hidden whitespace-nowrap">비공개 메모</span>
+               <span className="hidden sm:inline">비공개 매물 메모 바로 보관</span>
+             </>
+           )}
+@@ -600,9 +637,12 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+       <Link
+         href="/broker/w/dealcards?new=1"
+         data-testid="home-quick-new-memo-btn"
+-        className="inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-lg border border-[#EA580C]/45 bg-[#FFF7ED] hover:bg-[#FFEDD5] px-3 sm:px-4 py-1.5 text-sm font-extrabold text-[#9A3412] whitespace-nowrap shrink-0"
++        className="inline-flex min-h-[53px] min-w-[53px] items-center justify-center gap-1.5 rounded-[10px] border border-[#EA580C]/45 bg-[#FFF7ED] hover:bg-[#FFEDD5] px-2.5 sm:px-4 py-1 text-sm font-extrabold text-[#9A3412] whitespace-nowrap shrink-0"
+       >
+-        <span>새 매물 메모 남기기</span>
++        <span>
++          <span className="sm:hidden">매물 메모 쓰기</span>
++          <span className="hidden sm:inline">새 매물 메모 남기기</span>
++        </span>
+         <ArrowRight className="w-4 h-4" aria-hidden="true" />
+       </Link>
+     </div>
+@@ -623,28 +663,60 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+     primaryHeroKind !== "resume" ? resumeNode : null,
+   ].filter((n): n is React.ReactElement => n !== null);
+ 
++  if (isLoading) {
++    return (
++      <div
++        role="status"
++        aria-label="홈 화면을 불러오는 중입니다"
++        data-testid="home-loading-skeleton"
++        data-home-state="loading"
++        className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-2 sm:py-4 space-y-3"
++      >
++        <div className="h-12 w-64 rounded-xl bg-slate-200/80 animate-pulse" />
++        <div className="h-20 w-full rounded-xl bg-slate-100 border border-slate-200 animate-pulse" />
++        <div className="grid grid-cols-2 gap-1.5 sm:gap-4">
++          {[0, 1, 2, 3].map((idx) => (
++            <div
++              key={idx}
++              className="h-24 sm:h-28 rounded-xl bg-white border border-slate-200 p-3 animate-pulse"
++            >
++              <div className="h-5 w-24 rounded bg-slate-200" />
++              <div className="h-4 w-32 rounded bg-slate-100 mt-2" />
++            </div>
++          ))}
++        </div>
++      </div>
++    );
++  }
++
+   return (
+-    <div className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-0.5 sm:py-2.5 lg:py-3.5 xl:py-4 space-y-1 sm:space-y-2.5 lg:space-y-3 xl:space-y-4">
++    <div
++      data-home-state={homeViewState}
++      className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-0.5 sm:py-2.5 lg:py-3.5 xl:py-4 space-y-1 sm:space-y-2.5 lg:space-y-3 xl:space-y-4"
++    >
+       {/* ── 1. Institutional CRE Studio Header (Zero Horizontal Toolbar Overflow) ── */}
+       <header
+         data-testid="home-studio-header"
+-        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-0.5 sm:gap-3 pb-0.5 sm:pb-2 border-b border-slate-900/[0.08]"
++        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end justify-between gap-0.5 sm:gap-3 pb-0.5 sm:pb-2 border-b border-[#CBD5E1]"
+       >
+         <div
+           data-testid="home-header-toolbar"
+-          className="flex sm:order-2 flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0"
++          className="flex sm:order-2 flex-wrap items-center justify-between sm:justify-end gap-1 sm:gap-2 w-full sm:w-auto sm:shrink-0 min-w-0"
+         >
+           <FontScaleToggle variant="stepper" />
+ 
+           <button
+             type="button"
+             data-testid="home-mobile-tools-toggle-btn"
++            aria-label="설정 및 도움말"
+             onClick={() => setMobileToolsOpen((prev) => !prev)}
+             aria-expanded={mobileToolsOpen}
+-            className="sm:hidden inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2.5 py-1 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-[#1D1D1F] whitespace-nowrap shrink-0 cursor-pointer"
++            className="sm:hidden inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2 py-1 rounded-[10px] border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-semibold text-[#1D1D1F] whitespace-nowrap shrink-0 cursor-pointer"
+           >
+             <SlidersHorizontal className="w-4 h-4 text-[#0055D4] shrink-0" aria-hidden="true" />
+-            <span>설정 · 도움말</span>
++            <span>
++              설정<span className="hidden min-[400px]:inline"> · 도움말</span>
++            </span>
+             {needsStatutorySetup && statutory && (
+               <span className="inline-flex items-center rounded-full bg-amber-100 border border-amber-300 px-1.5 py-0.5 text-sm font-extrabold text-amber-950">
+                 {statutory.filledCount}/{statutory.totalCount}
+@@ -664,14 +736,14 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+               data-testid="home-shortcuts-toggle-btn"
+               onClick={handleToggleShortcuts}
+               aria-pressed={shortcutsEnabled}
+-              className="inline-flex items-center min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-xl border border-slate-300 bg-slate-50/90 hover:bg-slate-100 text-sm font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
++              className="inline-flex items-center min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-[10px] border border-[#CBD5E1] bg-slate-50/90 hover:bg-slate-100 text-sm font-semibold text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
+             >
+               {shortcutsEnabled ? "단축키 1~5" : "단축키 꺼짐"}
+             </button>
+             <Link
+               href={needsStatutorySetup ? "/broker/profile?focus=statutory" : "/broker/profile"}
+               data-testid="home-profile-settings-btn"
+-              className="inline-flex justify-center items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[44px] sm:min-h-[48px] rounded-xl ios-glass-pill bg-white hover:bg-[#F8FAFC] border border-slate-900/[0.12] text-[#1D1D1F] font-semibold text-sm sm:text-base shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_2px_8px_rgba(15,23,42,0.05)] transition-all active:scale-[0.98] whitespace-nowrap text-center"
++              className="inline-flex justify-center items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[44px] sm:min-h-[48px] rounded-[10px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#1D1D1F] font-semibold text-sm sm:text-base transition-colors whitespace-nowrap text-center"
+             >
+               <UserCog className="w-4 h-4 text-[#0055D4] shrink-0" aria-hidden="true" />
+               <span>
+@@ -689,9 +761,9 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+           </div>
+         </div>
+ 
+-        <div className="sm:order-1 space-y-0.5 sm:space-y-1 min-w-0">
++        <div className="sm:order-1 space-y-0.5 sm:space-y-1 min-w-0 flex-1">
+           <div className="hidden sm:inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-[#334155]">
+-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#1D1D1F] text-white text-sm font-bold tracking-tight">
++            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#1D1D1F] text-white text-sm font-bold tracking-tight">
+               <Building2 className="w-3.5 h-3.5 text-[#60A5FA]" aria-hidden="true" />
+               <span>CREDEAL STUDIO</span>
+             </span>
+@@ -700,37 +772,66 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+           <h1 className="text-lg sm:text-3xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight sm:pt-0.5 truncate sm:whitespace-normal break-keep">
+             {greetingTitle}
+           </h1>
+-          <p className="hidden sm:block text-base text-[#334155]">
+-            부동산뉴스·딜카드·제안서(IM)·고객 소통·시장동향을 여기서 바로 시작하세요.
+-          </p>
+         </div>
+       </header>
+ 
+-      {/* ── 1.5 Aggregation Failure Honest Banner (UX-10 / HOME-07) ── */}
++      {/* ── 1.5 Aggregation Failure Honest Banner (UX-10 / HOME-07 / R4-20) ── */}
+       {hasHealthError && (
+         <div
+           role="alert"
+           data-testid="home-health-error-banner"
+-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm sm:text-base font-bold text-rose-950"
++          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm sm:text-base font-bold text-rose-950"
+         >
+           <span>
+-            {health && !health.inboxOk
+-              ? "요청 수를 확인하지 못했습니다. 다른 업무 공간과 저장된 문서는 바로 이용하실 수 있습니다."
+-              : "문서 집계를 확인하지 못한 항목이 있습니다. 아래 업무 공간은 바로 이용하실 수 있습니다."}
++            {fetchError
++              ? fetchError
++              : health && !health.inboxOk
++                ? "요청 수를 확인하지 못했습니다. 다른 업무 공간과 저장된 문서는 바로 이용하실 수 있습니다."
++                : "문서 집계를 확인하지 못한 항목이 있습니다. 아래 업무 공간은 바로 이용하실 수 있습니다."}
+           </span>
+           <button
+             type="button"
+             data-testid="home-health-retry-btn"
+-            onClick={() => router.refresh()}
+-            className="min-h-[44px] rounded-xl border border-rose-400 bg-white px-3.5 py-2 text-sm font-extrabold text-rose-900 hover:bg-rose-100 cursor-pointer"
++            onClick={() => {
++              if (onRetry) {
++                onRetry();
++              } else {
++                router.refresh();
++              }
++            }}
++            className="min-h-[44px] rounded-[10px] border border-rose-400 bg-white px-3.5 py-2 text-sm font-extrabold text-rose-900 hover:bg-rose-100 cursor-pointer"
+           >
+             다시 불러오기
+           </button>
+         </div>
+       )}
+ 
++      {/* ── 1.6 Filtered 0-Result Separation (R4-20) ── */}
++      {isFilteredEmpty && (
++        <div
++          role="status"
++          data-testid="home-filtered-empty-state"
++          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-slate-50 px-4 py-3 text-sm sm:text-base font-bold text-[#1D1D1F]"
++        >
++          <span>
++            조건에 맞는 항목이 없습니다
++            {activeFilterLabel ? ` (${activeFilterLabel})` : ""}
++          </span>
++          {onClearFilters && (
++            <button
++              type="button"
++              data-testid="home-clear-filters-btn"
++              onClick={onClearFilters}
++              className="min-h-[44px] rounded-[10px] border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm font-extrabold text-[#1D1D1F] hover:bg-slate-100 cursor-pointer"
++            >
++              조건 지우기
++            </button>
++          )}
++        </div>
++      )}
++
+       {/* ── 2. First Action Priority (1순위) + Private Quick Memo Entry (Zero Duplicate) ── */}
+-      <div className="space-y-1.5 sm:space-y-2">
++      <div className="space-y-1 sm:space-y-2">
+         <div data-testid="home-primary-hero" data-hero-kind={primaryHeroKind}>
+           {primaryHeroNode}
+         </div>
+@@ -754,11 +855,11 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+                 if (target?.closest("a, button")) return;
+                 router.push(door.config.href);
+               }}
+-              className="relative group cursor-pointer rounded-xl bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] hover:border-[#1D4ED8] transition-colors overflow-hidden flex flex-col justify-between px-2 py-1 sm:p-3.5 min-h-[68px] min-w-[53px] sm:min-h-[104px]"
++              className="relative group cursor-pointer rounded-xl bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] hover:border-[#1D4ED8] transition-colors overflow-hidden flex flex-col justify-between px-2 py-0.5 sm:p-3.5 min-h-[68px] min-w-[53px] sm:min-h-[104px]"
+             >
+               {/* Top Bar with Single Workspace Icon Cue & Non-Zero Status Badge */}
+               <div className="relative z-20 flex items-center justify-between gap-1 sm:gap-3 mb-0 sm:mb-1.5 min-w-0 pointer-events-none">
+-                <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-center shrink-0">
++                <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-[#F8FAFC] flex items-center justify-center shrink-0">
+                   {renderDoorIcon(door.config.id)}
+                 </span>
+ 
+@@ -772,6 +873,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+                     <Link
+                       href={door.config.badge.href}
+                       data-testid={door.badgeTestId}
++                      onClick={(e) => e.stopPropagation()}
+                       className={`pointer-events-auto relative z-20 inline-flex min-w-[44px] max-w-full items-center justify-center gap-1 py-1 sm:py-1.5 min-h-[44px] rounded-full border text-sm whitespace-nowrap transition-colors ${
+                         isHighlightedInboxPill
+                           ? `px-2 sm:px-2.5 font-bold ${door.badgeClass}`
+@@ -785,7 +887,13 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+                       aria-label={
+                         door.config.badge.isError && door.config.id === "inbox"
+                           ? "확인 불가 · 요청 수를 확인하지 못했습니다"
+-                          : undefined
++                          : door.config.badge.isError
++                            ? `${door.config.title} 확인 불가`
++                            : door.config.id === "magazine" && door.config.badge.count > 0
++                              ? `부동산뉴스 ${door.config.badge.count}건 목록 보기`
++                              : door.config.id === "dealcards" && door.config.badge.count > 0
++                                ? `딜카드 ${door.config.badge.count}건 보기`
++                                : undefined
+                       }
+                     >
+                       <span className="truncate">
+@@ -850,7 +958,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+         >
+           <div className="flex items-start sm:items-center gap-3 min-w-0">
+             <span
+-              className="flex items-center justify-center w-11 h-11 rounded-2xl bg-[#F1EEFF] text-[#5032A9] border border-[#CFBEF6] text-xl shrink-0"
++              className="flex items-center justify-center w-11 h-11 rounded-[10px] bg-[#F1EEFF] text-[#5032A9] text-xl shrink-0"
+               aria-hidden="true"
+             >
+               {WORKSPACE_IDENTITY.trends.icon}
+@@ -860,7 +968,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+                 <h3 className="text-base sm:text-xl font-extrabold text-[#1D1D1F] group-hover:text-[#5D40BE] transition-colors">
+                   {WORKSPACE_IDENTITY.trends.label}
+                 </h3>
+-                <span className="inline-flex items-center rounded-full bg-[#F1EEFF] border border-[#CFBEF6] px-2.5 py-0.5 text-sm font-bold text-[#5032A9]">
++                <span className="inline-flex items-center rounded-[6px] bg-[#F1EEFF] px-2.5 py-0.5 text-sm font-bold text-[#5032A9]">
+                   {data.trendHighlight?.periodLabel ?? "관심 지역"}
+                 </span>
+               </div>
+@@ -869,7 +977,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+               </p>
+             </div>
+           </div>
+-          <span className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl bg-[#F1EEFF] border border-[#CFBEF6] px-4 py-2 text-sm sm:text-base font-extrabold text-[#5032A9] group-hover:bg-[#5D40BE] group-hover:text-white transition-colors shrink-0">
++          <span className="inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-[10px] bg-[#F1EEFF] border border-[#CFBEF6] px-4 py-2 text-sm sm:text-base font-extrabold text-[#5032A9] group-hover:bg-[#5D40BE] group-hover:text-white transition-colors shrink-0">
+             <span>동향 보기</span>
+             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+           </span>
+@@ -902,7 +1010,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+       {needsStatutorySetup && (!setupExpanded || setupDismissed) && statutory && (
+         <div
+           data-testid="home-statutory-collapsed-bar"
+-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50/80 px-4 py-2.5 text-sm font-bold text-amber-950"
++          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/80 px-4 py-2.5 text-sm font-bold text-amber-950"
+         >
+           <span>
+             고객에게 공개하기 전 사무소 정보 확인 ({statutory.filledCount}/{statutory.totalCount})
+@@ -916,7 +1024,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+                 handleToggleSetupDismiss(false);
+                 setSetupExpanded(true);
+               }}
+-              className="min-h-[44px] rounded-xl border border-amber-400 bg-white px-3 py-1.5 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
++              className="min-h-[44px] rounded-[10px] border border-amber-400 bg-white px-3 py-1.5 text-sm font-extrabold text-amber-950 hover:bg-amber-100 cursor-pointer"
+             >
+               사무소 정보 입력
+             </button>
+@@ -925,7 +1033,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+                 type="button"
+                 data-testid="quick-setup-dismiss-btn"
+                 onClick={() => handleToggleSetupDismiss(true)}
+-                className="min-h-[44px] rounded-xl border border-slate-300 bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#475569] hover:bg-slate-50 cursor-pointer"
++                className="min-h-[44px] rounded-[10px] border border-[#CBD5E1] bg-white/90 px-3 py-1.5 text-sm font-semibold text-[#475569] hover:bg-slate-50 cursor-pointer"
+               >
+                 먼저 둘러보기
+               </button>
+@@ -938,7 +1046,7 @@ export function BrokerHome4Doors({ data }: BrokerHome4DoorsProps) {
+         <div
+           role="status"
+           data-testid="home-statutory-complete-banner"
+-          className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-base font-bold text-emerald-900"
++          className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-base font-bold text-emerald-900"
+         >
+           ✓ 중개사무소 법정 5항목 설정 완료 — 이제 4대 핵심 업무를 바로 이용하실 수 있습니다.
+         </div>
+diff --git a/src/app/(broker)/broker/page.tsx b/src/app/(broker)/broker/page.tsx
+index b5da0a2c..14012a8d 100644
+--- a/src/app/(broker)/broker/page.tsx
++++ b/src/app/(broker)/broker/page.tsx
+@@ -1,7 +1,10 @@
+ import type { Metadata } from "next";
+ import { redirect } from "next/navigation";
+ import { createServerSupabaseClient } from "@/lib/supabase/server";
+-import { getAggregatedBrokerHomeData } from "@/domain/broker/home-aggregated";
++import {
++  getAggregatedBrokerHomeData,
++  type AggregatedBrokerHomeData,
++} from "@/domain/broker/home-aggregated";
+ import { BrokerHome4Doors } from "./_components/BrokerHome4Doors";
+ 
+ export const metadata: Metadata = {
+@@ -9,17 +12,61 @@ export const metadata: Metadata = {
+   description: "중개인 전용 4대 업무 허브 — 딜카드, 기본 IM, 뉴스레터, 고객 소통함을 한눈에.",
+ };
+ 
++function buildHomeErrorFallback(userId: string): AggregatedBrokerHomeData {
++  return {
++    userId,
++    profile: { displayName: "중개사", photoUrl: null, role: "broker" },
++    resumeItem: null,
++    health: {
++      dealsOk: false,
++      imOk: false,
++      magazineOk: false,
++      inboxOk: false,
++      fetchedAt: new Date().toISOString(),
++    },
++    doors: {
++      magazine: {
++        id: "magazine",
++        title: "부동산뉴스",
++        subtitle: "일간·주간·월간 부동산뉴스",
++        href: "/broker/w/newsletter",
++        icon: "📰",
++        badge: { count: 0, label: "확인 불가", href: "/broker/w/newsletter?tab=list", isError: true },
++        shortcutNumber: 1,
++      },
++      dealcards: {
++        id: "dealcards",
++        title: "딜카드",
++        subtitle: "매물 메모 보관 · 카톡 블라인드 카드",
++        href: "/broker/w/dealcards",
++        icon: "📄",
++        badge: { count: 0, label: "확인 불가", href: "/broker/w/dealcards", isError: true },
++        shortcutNumber: 2,
++      },
++      im: {
++        id: "im",
++        title: "제안서(IM)",
++        subtitle: "임대료·수익률 포함 제안서(PDF·PPTX)",
++        href: "/broker/w/im",
++        icon: "📊",
++        badge: { count: 0, label: "확인 불가", href: "/broker/w/im", isError: true },
++        shortcutNumber: 3,
++      },
++      inbox: {
++        id: "inbox",
++        title: "고객 소통",
++        subtitle: "내 자료 본 고객 · 자료 요청",
++        href: "/broker/w/inbox",
++        icon: "💬",
++        badge: { count: 0, label: "확인 불가", href: "/broker/w/inbox", isError: true },
++        shortcutNumber: 4,
++      },
++    },
++  };
++}
++
+ /**
+  * Broker Home 4-Door Hub (WP-P2-04 & WP-P2-05 & WP-P2-08)
+- *
+- * Refactored from cluttered dashboard into clean 4-button task doors:
+- * - 🚪 [딜카드] (30초 생성 / 카카오톡 전송)
+- * - 🚪 [기본 IM] (3분 완성 / 10개 섹션 리포트)
+- * - 🚪 [뉴스레터] (주간 매물 소식지)
+- * - 🚪 [고객 소통함] (열람 고객 / 피드백)
+- *
+- * Replaces 9 individual queries with a single coordinated aggregated fetch (<= 3 queries).
+- * Renders a 1-line prominent "이어서 하기" quick-resume bar and clickable live status badges.
+  */
+ export default async function BrokerPage() {
+   const supabase = await createServerSupabaseClient();
+@@ -31,12 +78,18 @@ export default async function BrokerPage() {
+     redirect("/login?redirectTo=%2Fbroker");
+   }
+ 
+-  // Aggregated single coordinated fetch conforming to query budget <= 3 (WP-P2-08)
+-  const homeData = await getAggregatedBrokerHomeData(supabase, user.id);
++  let homeData: AggregatedBrokerHomeData;
++  let fetchError: string | null = null;
++  try {
++    homeData = await getAggregatedBrokerHomeData(supabase, user.id);
++  } catch {
++    homeData = buildHomeErrorFallback(user.id);
++    fetchError = "홈 데이터를 불러오지 못했습니다. 다시 불러오기를 눌러 주세요.";
++  }
+ 
+   return (
+     <main className="min-h-[calc(100vh-56px)] bg-transparent text-[#1D1D1F] py-1 sm:py-3">
+-      <BrokerHome4Doors data={homeData} />
++      <BrokerHome4Doors data={homeData} fetchError={fetchError} />
+     </main>
+   );
+ }
+diff --git a/src/app/(broker)/broker/w/im/_lib/im-page-helpers.ts b/src/app/(broker)/broker/w/im/_lib/im-page-helpers.ts
+index cf6906b3..edff89eb 100644
+--- a/src/app/(broker)/broker/w/im/_lib/im-page-helpers.ts
++++ b/src/app/(broker)/broker/w/im/_lib/im-page-helpers.ts
+@@ -19,15 +19,141 @@ import {
+   type ImPhotoEntry,
+ } from "../_components/im-workspace-types";
+ 
++const VOLATILE_IM_AUTOSAVE_KEYS = new Set([
++  "isDirty",
++  "versionLabel",
++  "publishedBaseline",
++  "derivedPreview",
++  "previewState",
++  "previewLifecycle",
++  "basicImSlides",
++  "liveNumericFacts",
++  "fieldDiffs",
++  "scrollY",
++  "scrollTop",
++  "scrollLeft",
++  "scrollPosition",
++  "activeTab",
++  "activeEditorTab",
++  "previewTab",
++  "activeSlideFilter",
++  "rentRollSubTab",
++  "activeRentRollRowId",
++  "selectedRowId",
++  "selectedUnitId",
++  "selection",
++  "uiState",
++  "uploadProgress",
++  "syncProgress",
++  "isCompressingPhotos",
++  "isDraggingPhotos",
++  "isLookingUpAddress",
++  "lastSavedAt",
++  "lastViewedAt",
++  "viewedAt",
++  "fetchedAt",
++  "displayTimestamp",
++  "savedAtLabel",
++  "timeAgo",
++]);
++
++function isVolatileImKey(key: string): boolean {
++  return (
++    /^updatedAt/i.test(key) ||
++    /^updated_at/i.test(key) ||
++    VOLATILE_IM_AUTOSAVE_KEYS.has(key)
++  );
++}
++
++function isBlobUrl(val: unknown): boolean {
++  return typeof val === "string" && val.trim().toLowerCase().startsWith("blob:");
++}
++
++function normalizePhotoEntryForAutosave(entry: ImPhotoEntry): ImPhotoEntry {
++  const raw = entry as ImPhotoEntry & Record<string, unknown>;
++  const persistentUrl =
++    typeof raw.url === "string" && raw.url.trim() && !isBlobUrl(raw.url)
++      ? raw.url
++      : undefined;
++  const persistentDataUrl =
++    typeof raw.dataUrl === "string" && raw.dataUrl.trim() && !isBlobUrl(raw.dataUrl)
++      ? raw.dataUrl
++      : undefined;
++  const persistentPreviewUrl =
++    !persistentUrl &&
++    typeof raw.previewUrl === "string" &&
++    raw.previewUrl.trim() &&
++    !isBlobUrl(raw.previewUrl)
++      ? raw.previewUrl
++      : undefined;
++
++  return {
++    ...(raw.id !== undefined ? { id: raw.id } : {}),
++    name: raw.name,
++    ...(persistentUrl !== undefined ? { url: persistentUrl } : {}),
++    ...(persistentPreviewUrl !== undefined ? { previewUrl: persistentPreviewUrl } : {}),
++    ...(persistentDataUrl !== undefined ? { dataUrl: persistentDataUrl } : {}),
++    ...(raw.category !== undefined ? { category: raw.category } : {}),
++    ...(raw.caption !== undefined ? { caption: raw.caption } : {}),
++    ...(raw.fingerprint !== undefined ? { fingerprint: raw.fingerprint } : {}),
++    ...(raw.isHero !== undefined ? { isHero: raw.isHero } : {}),
++    ...(raw.isCover !== undefined ? { isCover: raw.isCover } : {}),
++    ...(raw.role !== undefined ? { role: raw.role } : {}),
++    ...(raw.order !== undefined ? { order: raw.order } : {}),
++  } as ImPhotoEntry;
++}
++
++function normalizeRentRollRowForAutosave(row: RentRollRowItem): RentRollRowItem {
++  const out: Record<string, unknown> = {};
++  for (const [k, v] of Object.entries(row as unknown as Record<string, unknown>)) {
++    if (
++      isVolatileImKey(k) ||
++      k === "isSelected" ||
++      k === "isEditing" ||
++      k === "focused" ||
++      k === "lastEditedAt"
++    ) {
++      continue;
++    }
++    // Preserve explicit null vs explicit 0 vs undefined without coercing
++    out[k] = v;
++  }
++  return out as unknown as RentRollRowItem;
++}
++
+ export function stripVolatileAutosaveFields(
+   item: ImListItem | undefined
+ ): Omit<ImListItem, "updatedAt" | "updatedAtIso" | "isDirty"> | undefined {
+   if (!item) return undefined;
+-  const { updatedAt: _u1, updatedAtIso: _u2, isDirty: _d, ...rest } = item;
+-  void _u1;
+-  void _u2;
+-  void _d;
+-  return rest;
++  const out: Record<string, unknown> = {};
++  for (const [k, v] of Object.entries(item as unknown as Record<string, unknown>)) {
++    if (isVolatileImKey(k)) continue;
++    if (k === "photos" && Array.isArray(v)) {
++      out.photos = v.map((p) => normalizePhotoEntryForAutosave(p as ImPhotoEntry));
++      continue;
++    }
++    if ((k === "rentRoll" || k === "expectedRentRoll") && Array.isArray(v)) {
++      out[k] = v.map((r) => normalizeRentRollRowForAutosave(r as RentRollRowItem));
++      continue;
++    }
++    if (k === "fieldSources" && v && typeof v === "object" && !Array.isArray(v)) {
++      const normalizedSources: Record<string, unknown> = {};
++      for (const [sk, sv] of Object.entries(v as Record<string, unknown>)) {
++        if (sv && typeof sv === "object" && !Array.isArray(sv)) {
++          const { fetchedAt: _f, updatedAt: _u, ...restSrc } = sv as Record<string, unknown>;
++          void _f;
++          void _u;
++          normalizedSources[sk] = restSrc;
++        } else {
++          normalizedSources[sk] = sv;
++        }
++      }
++      out.fieldSources = normalizedSources;
++      continue;
++    }
++    out[k] = v;
++  }
++  return out as Omit<ImListItem, "updatedAt" | "updatedAtIso" | "isDirty">;
+ }
+ 
+ export function mintUniqueFreshImIds(): {
+@@ -241,8 +367,10 @@ export function applyImItemPatchToList(params: {
+   targetId: string;
+   patch: Partial<ImListItem>;
+   ownerUserId: string | null;
++  markDirty?: boolean;
+ }): ImListItem[] {
+-  const { prev, targetId, patch, ownerUserId } = params;
++  const { prev, targetId, patch, ownerUserId, markDirty } = params;
++  const shouldMarkDirty = markDirty ?? patch.isDirty ?? true;
+   return prev.map((it) => {
+     if (it.id !== targetId) return it;
+     const nextPrice = patch.askingPriceManwon ?? it.askingPriceManwon ?? 0;
+@@ -281,7 +409,7 @@ export function applyImItemPatchToList(params: {
+     const nextHasUnpublishedEdits =
+       patch.hasUnpublishedEdits !== undefined
+         ? patch.hasUnpublishedEdits
+-        : it.status === "published"
++        : shouldMarkDirty && it.status === "published"
+           ? true
+           : it.hasUnpublishedEdits;
+     const nowIso = new Date().toISOString();
+@@ -290,9 +418,15 @@ export function applyImItemPatchToList(params: {
+       ...patch,
+       ...(ownerUserId ? { ownerUserId } : {}),
+       grossYieldPct: nextYield,
+-      updatedAt: nowIso,
+-      updatedAtIso: nowIso,
+-      isDirty: patch.isDirty ?? true,
++      ...(shouldMarkDirty
++        ? {
++            updatedAt: nowIso,
++            updatedAtIso: nowIso,
++            isDirty: true,
++          }
++        : {
++            isDirty: patch.isDirty ?? it.isDirty ?? false,
++          }),
+       ...(nextHasUnpublishedEdits !== undefined
+         ? { hasUnpublishedEdits: nextHasUnpublishedEdits }
+         : {}),
+diff --git a/src/domain/broker/home-aggregated.ts b/src/domain/broker/home-aggregated.ts
+index f3e7d520..b7aaba0f 100644
+--- a/src/domain/broker/home-aggregated.ts
++++ b/src/domain/broker/home-aggregated.ts
+@@ -24,6 +24,7 @@ import {
+   selectTodayScheduledCallbacksKst,
+   type CallbackActivityRow,
+ } from "@/domain/inbox/callback-schedule";
++import { countActiveDealcardsAndMemos } from "@/lib/broker/dealcard-count";
+ 
+ export interface BrokerHomeStatutoryStatus {
+   isComplete: boolean;
+@@ -151,12 +152,20 @@ interface DbBuildingRow {
+ 
+ interface MergedBuildingRow {
+   id: string;
++  canonicalId?: string;
++  buildingId?: string | null;
++  legacyId?: string | null;
++  aliases?: string[];
++  ownerId?: string;
+   address?: string;
+   name: string;
+   area_signal: string;
+   created_at?: string | null;
+   updated_at?: string | null;
++  content_updated_at?: string | null;
+   status: string;
++  hasUnpublishedEdits?: boolean;
++  isSample?: boolean;
+   kind?: "dealcard" | "im";
+ }
+ 
+@@ -166,6 +175,8 @@ interface HomeImCandidateRow extends CanonicalImCandidate {
+   name: string;
+   address?: string;
+   area_signal: string;
++  contentUpdatedAt?: string | null;
++  hasUnpublishedEdits?: boolean;
+ }
+ 
+ type LooseQuery = {
+@@ -648,14 +659,26 @@ export async function getAggregatedBrokerHomeData(
+       if (aliases.some((a) => deletedBuildingIds.has(a))) {
+         continue;
+       }
++      const payload = (item.draftPayload || {}) as Record<string, unknown>;
++      const contentUpdatedAt =
++        typeof payload.contentUpdatedAt === "string" && payload.contentUpdatedAt.trim()
++          ? payload.contentUpdatedAt.trim()
++          : item.updatedAt;
+       const row: MergedBuildingRow = {
+         id: canonicalKey,
++        canonicalId: item.id,
++        buildingId: item.buildingId,
++        legacyId: item.legacyId,
++        aliases,
++        ownerId: item.ownerId,
+         address: item.address || undefined,
+         name: item.title || item.address || "작업 중인 딜카드",
+         area_signal: item.address || item.title || "서울 핵심 권역",
+         created_at: item.createdAt,
+         updated_at: item.updatedAt,
++        content_updated_at: contentUpdatedAt,
+         status: item.status,
++        hasUnpublishedEdits: Boolean(payload.hasUnpublishedEdits),
+         kind: item.kind,
+       };
+       if (!canonicalDealMap.has(canonicalKey)) {
+@@ -695,6 +718,12 @@ export async function getAggregatedBrokerHomeData(
+         imObj.title || item.title || imObj.address || item.address || "작업 중인 IM",
+       ).trim();
+       const resolvedAddr = String(imObj.address || item.address || "").trim();
++      const contentUpdatedAt =
++        typeof payload.contentUpdatedAt === "string" && payload.contentUpdatedAt.trim()
++          ? payload.contentUpdatedAt.trim()
++          : typeof imObj.contentUpdatedAt === "string" && imObj.contentUpdatedAt.trim()
++          ? imObj.contentUpdatedAt.trim()
++          : item.updatedAt;
+       wsImCandidates.push({
+         id: preferredDocId,
+         canonicalId: item.id,
+@@ -706,6 +735,8 @@ export async function getAggregatedBrokerHomeData(
+         area_signal: resolvedAddr || resolvedName || "서울 핵심 권역",
+         status: item.status === "published" || item.status === "sent" ? "published" : "draft",
+         updatedAt: item.updatedAt,
++        contentUpdatedAt,
++        hasUnpublishedEdits: Boolean(payload.hasUnpublishedEdits ?? imObj.hasUnpublishedEdits),
+         createdAt: item.createdAt,
+         ownerId: userId,
+         source: "workspace_item",
+@@ -733,6 +764,7 @@ export async function getAggregatedBrokerHomeData(
+       const use = String(b.asset_type || "근린생활시설").trim();
+       return {
+         id: String(b.id),
++        ownerId: b.owner_id ?? undefined,
+         address: String(assetIdentity.address || region),
+         name: String(assetIdentity.building_name || `${region} ${use}`.trim()),
+         area_signal: region,
+@@ -752,6 +784,7 @@ export async function getAggregatedBrokerHomeData(
+     : [];
+   const quickOwned: MergedBuildingRow[] = quickOwnedRaw.map((r) => ({
+     id: r.buildingId,
++    ownerId: (r as { ownerId?: string }).ownerId ?? userId,
+     address: r.address,
+     name: r.buildingName || `${r.card4.region} ${r.card4.use}`.trim(),
+     area_signal: r.card4.region,
+@@ -810,24 +843,32 @@ export async function getAggregatedBrokerHomeData(
+     }
+   }
+ 
+-  const activeDealcards = Array.from(mergedBuildingMap.values())
+-    .filter((b) => {
+-      if (SAMPLE_SEED_LEGACY_SET.has(b.id)) return false;
+-      if (deletedBuildingIds.has(b.id)) return false;
+-      if (allowMem && isDealCardDeleted(b.id) && !restoredOrActiveBuildingIds.has(b.id)) {
+-        return false;
++  const combinedDeletedCardIds = new Set(deletedBuildingIds);
++  if (allowMem) {
++    for (const b of mergedBuildingMap.values()) {
++      if (isDealCardDeleted(b.id) && !restoredOrActiveBuildingIds.has(b.id)) {
++        combinedDeletedCardIds.add(b.id);
+       }
+-      return true;
+-    })
+-    .sort((a, b) => {
+-      const tDiff =
+-        new Date(b.updated_at || b.created_at || 0).getTime() -
+-        new Date(a.updated_at || a.created_at || 0).getTime();
+-      if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
+-      return String(b.id || "").localeCompare(String(a.id || ""));
+-    });
++    }
++  }
++  const dealcardCounts = countActiveDealcardsAndMemos(
++    Array.from(mergedBuildingMap.values()),
++    [],
++    {
++      ownerId: userId,
++      deletedCardIds: combinedDeletedCardIds,
++      restoredCardIds: restoredOrActiveBuildingIds,
++    },
++  );
++  const activeDealcards = [...dealcardCounts.cards].sort((a, b) => {
++    const tDiff =
++      new Date(b.content_updated_at || b.updated_at || b.created_at || 0).getTime() -
++      new Date(a.content_updated_at || a.updated_at || a.created_at || 0).getTime();
++    if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
++    return String(a.id || "").localeCompare(String(b.id || ""));
++  });
+ 
+-  const totalBuildings = activeDealcards.length;
++  const totalBuildings = dealcardCounts.cardIds.length;
+ 
+   const dealsQueryOk = !buildingsRes?.error || wsRes.tableAvailable !== false;
+   let imQueryOk = !buildingsRes?.error && wsRes.tableAvailable !== false;
+@@ -1123,12 +1164,12 @@ export async function getAggregatedBrokerHomeData(
+   }> = [];
+ 
+   for (const d of activeDealcards) {
+-    if (!isPublishedOrDoneStatus(d.status)) {
++    if (!isPublishedOrDoneStatus(d.status) || d.hasUnpublishedEdits) {
+       draftCandidates.push({
+         id: d.id,
+         title: d.name || d.address || d.area_signal || "작업 중인 딜카드",
+         editionLabel: d.address || null,
+-        updated_at: d.updated_at,
++        updated_at: d.content_updated_at || d.updated_at,
+         created_at: d.created_at,
+         href: `/broker/w/dealcards?buildingId=${encodeURIComponent(d.id)}&tab=editor`,
+         kind: "dealcard",
+@@ -1137,12 +1178,12 @@ export async function getAggregatedBrokerHomeData(
+     }
+   }
+   for (const imRep of canonicalImRepresentatives) {
+-    if (!isPublishedOrDoneStatus(imRep.status)) {
++    if (!isPublishedOrDoneStatus(imRep.status) || imRep.hasUnpublishedEdits) {
+       draftCandidates.push({
+         id: imRep.id,
+         title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
+         editionLabel: imRep.address || null,
+-        updated_at: imRep.updatedAt,
++        updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
+         created_at: imRep.createdAt,
+         href: buildHomeImHref(imRep, { isDraft: true }),
+         kind: "im",
+@@ -1163,11 +1204,20 @@ export async function getAggregatedBrokerHomeData(
+     });
+   }
+ 
+-  draftCandidates.sort(
+-    (a, b) =>
++  const compareResumeCandidates = (
++    a: { kind: string; id: string; updated_at?: string | null; created_at?: string | null },
++    b: { kind: string; id: string; updated_at?: string | null; created_at?: string | null },
++  ) => {
++    const tDiff =
+       new Date(b.updated_at || b.created_at || 0).getTime() -
+-      new Date(a.updated_at || a.created_at || 0).getTime(),
+-  );
++      new Date(a.updated_at || a.created_at || 0).getTime();
++    if (Number.isFinite(tDiff) && tDiff !== 0) return tDiff;
++    const kindDiff = String(a.kind).localeCompare(String(b.kind));
++    if (kindDiff !== 0) return kindDiff;
++    return String(a.id).localeCompare(String(b.id));
++  };
++
++  draftCandidates.sort(compareResumeCandidates);
+ 
+   const latestDraftCandidate = draftCandidates[0] || null;
+ 
+@@ -1189,7 +1239,7 @@ export async function getAggregatedBrokerHomeData(
+       id: bld.id,
+       title: bld.name || bld.address || bld.area_signal || "작업 중인 매물",
+       editionLabel: bld.address || null,
+-      updated_at: bld.updated_at,
++      updated_at: bld.content_updated_at || bld.updated_at,
+       created_at: bld.created_at,
+       href: isPub
+         ? `/broker/w/dealcards?buildingId=${encodeURIComponent(bld.id)}`
+@@ -1205,7 +1255,7 @@ export async function getAggregatedBrokerHomeData(
+       id: imRep.id,
+       title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
+       editionLabel: imRep.address || null,
+-      updated_at: imRep.updatedAt,
++      updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
+       created_at: imRep.createdAt,
+       href: buildHomeImHref(imRep, { isDraft: !isPub }),
+       statusText: imRep.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
+@@ -1226,11 +1276,7 @@ export async function getAggregatedBrokerHomeData(
+       kind: "magazine",
+     });
+   }
+-  recentPublishedCandidates.sort(
+-    (a, b) =>
+-      new Date(b.updated_at || b.created_at || 0).getTime() -
+-      new Date(a.updated_at || a.created_at || 0).getTime(),
+-  );
++  recentPublishedCandidates.sort(compareResumeCandidates);
+ 
+   const latestRecentCandidate = recentPublishedCandidates[0] || null;
+ 
+@@ -1295,7 +1341,12 @@ export async function getAggregatedBrokerHomeData(
+       ts: new Date(pc.updated_at || pc.created_at || 0).getTime() || 0,
+     });
+   }
+-  combinedRecentEntries.sort((a, b) => b.ts - a.ts);
++  combinedRecentEntries.sort((a, b) => {
++    if (b.ts !== a.ts) return b.ts - a.ts;
++    const kindDiff = String(a.item.kind || "").localeCompare(String(b.item.kind || ""));
++    if (kindDiff !== 0) return kindDiff;
++    return String(a.item.id).localeCompare(String(b.item.id));
++  });
+ 
+   const seenActivityKeys = new Set<string>();
+   const seenActivityHrefs = new Set<string>();
+@@ -1472,7 +1523,7 @@ export async function getAggregatedBrokerHomeData(
+           : magazineCount > 0
+             ? `보유 ${magazineCount}건`
+             : "0건",
+-        href: "/broker/w/newsletter",
++        href: "/broker/w/newsletter?tab=list",
+         highlight: magazineQueryOk && magazineCount > 0,
+         isError: !magazineQueryOk,
+       },
+diff --git a/src/lib/hooks/useWorkspaceAutosave.ts b/src/lib/hooks/useWorkspaceAutosave.ts
+index b7315bd9..3ae650d9 100644
+--- a/src/lib/hooks/useWorkspaceAutosave.ts
++++ b/src/lib/hooks/useWorkspaceAutosave.ts
+@@ -14,12 +14,23 @@ export type WorkspaceAutosaveStatus =
+ export interface UseWorkspaceAutosaveOptions<T> {
+   /** Identifier of the entity/draft being saved */
+   id: string | null;
++  /** Optional account ID to isolate baselines across account switches */
++  accountId?: string | null;
++  /** Optional document kind (e.g. 'im' | 'dealcard') to isolate baselines across doc kinds */
++  docKind?: string;
+   /** Whether the workspace is ready (initial data loaded) */
+   ready?: boolean;
+   /** Whether autosave is currently enabled */
+   enabled?: boolean;
+   /** Current payload data to be saved */
+   data: T;
++  /** Optional semantic snapshot normalizer for dirty/baseline comparison */
++  normalizeSnapshot?: (data: T) => unknown;
++  /**
++   * When explicitly false, data updates are treated as async hydration/enrichment
++   * and update the canonical baseline ONLY (never marking dirty or triggering PATCH).
++   */
++  hasUserEdit?: boolean;
+   /** Concurrency control: expected version number or updatedAt string */
+   expectedVersion?: number | string | null;
+   /** Debounce delay in ms (defaults to 1200ms) */
+@@ -43,16 +54,83 @@ export interface UseWorkspaceAutosaveOptions<T> {
+ 
+ export const MAX_KEEPALIVE_BYTES = 56_000;
+ 
++export interface WorkspaceAutosaveBadgeInfo {
++  kind: 'saved_confirmed' | 'local_cached' | 'save_failed' | 'published_diff' | 'saving' | 'conflict' | 'idle';
++  label: string;
++}
++
++export function formatAutosaveClockTime(date: Date | string | number | null | undefined): string {
++  if (!date) return '';
++  const d = date instanceof Date ? date : new Date(date);
++  if (!Number.isFinite(d.getTime())) return '';
++  const hh = String(d.getHours()).padStart(2, '0');
++  const mm = String(d.getMinutes()).padStart(2, '0');
++  return `${hh}:${mm}`;
++}
++
++/**
++ * Formats honest save badge state:
++ * - '저장됨 · {시각}' ONLY when server confirmation exists for the current document & revision
++ * - '저장 실패 · 다시 시도' on error
++ * - '공개본과 다름' when published doc has un-republished draft changes
++ * - '기기에 보관 중' when local/offline/unconfirmed changes exist
++ */
++export function resolveWorkspaceAutosaveBadge(params: {
++  status: WorkspaceAutosaveStatus;
++  dirty: boolean;
++  isConfirmedSaved: boolean;
++  lastSavedAt: Date | null;
++  hasUnpublishedEdits?: boolean;
++  hasLocalDraftOnly?: boolean;
++}): WorkspaceAutosaveBadgeInfo {
++  const {
++    status,
++    dirty,
++    isConfirmedSaved,
++    lastSavedAt,
++    hasUnpublishedEdits = false,
++    hasLocalDraftOnly = false,
++  } = params;
++
++  if (status === 'conflict') {
++    return { kind: 'conflict', label: '다른 곳에서 고쳤어요' };
++  }
++  if (status === 'error') {
++    return { kind: 'save_failed', label: '저장 실패 · 다시 시도' };
++  }
++  if (status === 'saving') {
++    return { kind: 'saving', label: '저장 중…' };
++  }
++  if (status === 'offline' || dirty || hasLocalDraftOnly) {
++    return { kind: 'local_cached', label: '기기에 보관 중' };
++  }
++  if (isConfirmedSaved && status === 'saved' && lastSavedAt) {
++    const timeStr = formatAutosaveClockTime(lastSavedAt);
++    return {
++      kind: 'saved_confirmed',
++      label: timeStr ? `저장됨 · ${timeStr}` : '저장됨',
++    };
++  }
++  if (hasUnpublishedEdits) {
++    return { kind: 'published_diff', label: '공개본과 다름' };
++  }
++  return { kind: 'idle', label: '' };
++}
++
+ export interface UseWorkspaceAutosaveResult<T = unknown> {
+   status: WorkspaceAutosaveStatus;
+   lastSavedAt: Date | null;
+   error: Error | null;
+   dirty: boolean;
+   isOnline: boolean;
++  /** True ONLY when server confirmed save for the current document scope & latest revision */
++  isConfirmedSaved: boolean;
+   /** Immediately flushes pending changes */
+   flush: () => Promise<boolean>;
+   /** Manually marks current (or supplied) state as clean */
+   markClean(overrideCleanData?: T): void;
++  /** Updates canonical baseline without marking dirty, triggering PATCH, or showing 'saved' */
++  syncBaseline: (overrideBaselineData?: T) => void;
+   /** Marks target (or active) key dirty again and un-cancels it (e.g., after Undo Delete) */
+   markDirty: (targetKey?: string) => void;
+   /** Cancels pending/queued/auto-flush saves for target (or active) key (e.g., on Delete) */
+@@ -68,14 +146,30 @@ interface FailedSaveEntry<T> {
+   isConflict: boolean;
+ }
+ 
++function buildAutosaveScopeKey(
++  id: string | null,
++  accountId?: string | null,
++  docKind?: string
++): string | null {
++  if (!id) return null;
++  if (accountId === undefined && docKind === undefined) {
++    return id;
++  }
++  return `${accountId ?? 'anon'}:${docKind ?? 'doc'}:${id}`;
++}
++
+ export function useWorkspaceAutosave<T>(
+   options: UseWorkspaceAutosaveOptions<T>
+ ): UseWorkspaceAutosaveResult<T> {
+   const {
+     id,
++    accountId,
++    docKind,
+     ready = true,
+     enabled = true,
+     data,
++    normalizeSnapshot,
++    hasUserEdit,
+     expectedVersion = null,
+     debounceMs = 1200,
+     intervalMs = 30000,
+@@ -85,8 +179,11 @@ export function useWorkspaceAutosave<T>(
+     onError,
+   } = options;
+ 
++  const scopeKey = buildAutosaveScopeKey(id, accountId, docKind);
++
+   const [status, setStatus] = useState<WorkspaceAutosaveStatus>('idle');
+   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
++  const [isConfirmedSaved, setIsConfirmedSaved] = useState<boolean>(false);
+   const [error, setError] = useState<Error | null>(null);
+   const [isOnline, setIsOnline] = useState<boolean>(() => {
+     if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+@@ -98,16 +195,20 @@ export function useWorkspaceAutosave<T>(
+   // Latest references to prevent stale closures in async/timers
+   const dataRef = useRef<T>(data);
+   const idRef = useRef<string | null>(id);
+-  const activeKeyRef = useRef<string | null>(id);
++  const activeKeyRef = useRef<string | null>(scopeKey);
+   const readyRef = useRef<boolean>(ready);
+   const enabledRef = useRef<boolean>(enabled);
++  const hasUserEditRef = useRef<boolean | undefined>(hasUserEdit);
++  const normalizeSnapshotRef = useRef(normalizeSnapshot);
+   const debounceMsRef = useRef<number>(debounceMs);
+   const keepaliveOnUnloadRef = useRef<boolean>(keepaliveOnUnload);
+   const expectedVersionRef = useRef<number | string | null>(expectedVersion);
++  const expectedVersionPropRef = useRef<number | string | null>(expectedVersion);
+   const onSaveRef = useRef(onSave);
+   const onConflictRef = useRef(onConflict);
+   const onErrorRef = useRef(onError);
+ 
++  const rawIdByScopeRef = useRef<Map<string, string>>(new Map());
+   const lastSavedJsonRef = useRef<string | null>(null);
+   const lastSavedJsonByKeyRef = useRef<Map<string, string>>(new Map());
+   const lastSavedAtByKeyRef = useRef<Map<string, Date>>(new Map());
+@@ -115,7 +216,13 @@ export function useWorkspaceAutosave<T>(
+   const failedSavesByKeyRef = useRef<Map<string, FailedSaveEntry<T>>>(new Map());
+   const cancelledKeysRef = useRef<Set<string>>(new Set());
+ 
+-  const prevIdRef = useRef<string | null>(id);
++  const revisionByKeyRef = useRef<Map<string, number>>(new Map());
++  const lastObservedJsonByKeyRef = useRef<Map<string, string>>(new Map());
++  const confirmedRevisionByKeyRef = useRef<Map<string, number>>(new Map());
++  const saveSeqRef = useRef<number>(0);
++  const lastAppliedSeqByKeyRef = useRef<Map<string, number>>(new Map());
++
++  const prevIdRef = useRef<string | null>(scopeKey);
+   const latestDataByIdRef = useRef<Map<string, T>>(new Map());
+   const pendingSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+   const pendingTimerKeyRef = useRef<string | null>(null);
+@@ -125,31 +232,50 @@ export function useWorkspaceAutosave<T>(
+     key: string;
+     json: string;
+     version: number | string | null;
++    revision: number;
++    seq: number;
+   } | null>(null);
+   const isMountedRef = useRef<boolean>(true);
+ 
+-  // Synchronously track active key & latest data during render so <900ms unmount / item switch never loses edits
+-  activeKeyRef.current = id;
++  const serializeSnapshot = useCallback((value: T): string => {
++    const normalized = normalizeSnapshotRef.current
++      ? normalizeSnapshotRef.current(value)
++      : value;
++    return JSON.stringify(normalized);
++  }, []);
++
++  // Synchronously track active scope key & latest data during render
++  normalizeSnapshotRef.current = normalizeSnapshot;
++  hasUserEditRef.current = hasUserEdit;
++  activeKeyRef.current = scopeKey;
+   idRef.current = id;
++  expectedVersionPropRef.current = expectedVersion;
+   dataRef.current = data;
+   readyRef.current = ready;
+   enabledRef.current = enabled;
+   keepaliveOnUnloadRef.current = keepaliveOnUnload;
+   onSaveRef.current = onSave;
+-  if (id && !cancelledKeysRef.current.has(id)) {
+-    latestDataByIdRef.current.set(id, data);
++  if (scopeKey && id) {
++    rawIdByScopeRef.current.set(scopeKey, id);
++    if (!cancelledKeysRef.current.has(scopeKey)) {
++      latestDataByIdRef.current.set(scopeKey, data);
++    }
+   }
+ 
+   // Keep refs up to date
+   useEffect(() => {
+     dataRef.current = data;
+     idRef.current = id;
+-    activeKeyRef.current = id;
+-    if (id && !cancelledKeysRef.current.has(id)) {
+-      latestDataByIdRef.current.set(id, data);
+-    }
+-    if (id) {
+-      expectedVersionByKeyRef.current.set(id, expectedVersion);
++  expectedVersionPropRef.current = expectedVersion;
++    activeKeyRef.current = scopeKey;
++    hasUserEditRef.current = hasUserEdit;
++    normalizeSnapshotRef.current = normalizeSnapshot;
++    if (scopeKey && id) {
++      rawIdByScopeRef.current.set(scopeKey, id);
++      if (!cancelledKeysRef.current.has(scopeKey)) {
++        latestDataByIdRef.current.set(scopeKey, data);
++      }
++      expectedVersionByKeyRef.current.set(scopeKey, expectedVersion);
+     }
+     readyRef.current = ready;
+     enabledRef.current = enabled;
+@@ -161,31 +287,45 @@ export function useWorkspaceAutosave<T>(
+     onErrorRef.current = onError;
+   });
+ 
+-  const currentJson = JSON.stringify(data);
+-  const hasFailedCurrentKey = Boolean(id && failedSavesByKeyRef.current.has(id));
++  const currentJson = serializeSnapshot(data);
++  const resolveScopeKeyArg = useCallback((targetKey?: string | null): string | null => {
++    if (!targetKey) return activeKeyRef.current;
++    if (rawIdByScopeRef.current.has(targetKey)) return targetKey;
++    for (const [k, rawId] of rawIdByScopeRef.current.entries()) {
++      if (rawId === targetKey && k === activeKeyRef.current) return k;
++    }
++    for (const [k, rawId] of rawIdByScopeRef.current.entries()) {
++      if (rawId === targetKey) return k;
++    }
++    return targetKey;
++  }, []);
++
++  const hasFailedCurrentKey = Boolean(scopeKey && failedSavesByKeyRef.current.has(scopeKey));
++  const baselineMatchesCurrent =
++    lastSavedJsonRef.current === null || lastSavedJsonRef.current === currentJson;
+   const isDirty =
+-    (lastSavedJsonRef.current !== null && lastSavedJsonRef.current !== currentJson) ||
+-    hasFailedCurrentKey;
++    (hasUserEdit !== false && !baselineMatchesCurrent) || hasFailedCurrentKey;
+ 
+   // Execute the actual save
+   const executeSave = useCallback(
+     async (
+       ignoreConflict: boolean = false,
+-      overrideId?: string | null,
++      overrideKey?: string | null,
+       overrideData?: T,
+       overrideExpectedVersion?: number | string | null,
+       keepalive: boolean = false
+     ): Promise<boolean> => {
+-      const flushedKey = overrideId ?? activeKeyRef.current;
++      const flushedKey = resolveScopeKeyArg(overrideKey) ?? activeKeyRef.current;
+       if (!flushedKey || !readyRef.current || !enabledRef.current) {
+         return false;
+       }
++      const rawDocId = rawIdByScopeRef.current.get(flushedKey) ?? flushedKey;
+       if (cancelledKeysRef.current.has(flushedKey)) {
+         return false;
+       }
+ 
+       const isBackgroundKeySave =
+-        overrideId !== undefined && overrideId !== activeKeyRef.current;
++        overrideKey !== undefined && flushedKey !== activeKeyRef.current;
+ 
+       // Check offline status
+       const currentlyOnline =
+@@ -196,6 +336,7 @@ export function useWorkspaceAutosave<T>(
+       if (!currentlyOnline) {
+         if (isMountedRef.current && activeKeyRef.current === flushedKey) {
+           setStatus('offline');
++          setIsConfirmedSaved(false);
+         }
+         return false;
+       }
+@@ -206,14 +347,14 @@ export function useWorkspaceAutosave<T>(
+           ? overrideData
+           : activeKeyRef.current === flushedKey
+           ? lastSavedJsonRef.current !== null &&
+-            lastSavedJsonRef.current === JSON.stringify(dataRef.current) &&
++            lastSavedJsonRef.current === serializeSnapshot(dataRef.current) &&
+             storedFailedBeforeLock
+             ? storedFailedBeforeLock.data
+             : dataRef.current
+           : latestDataByIdRef.current.get(flushedKey) ??
+             storedFailedBeforeLock?.data ??
+             dataRef.current;
+-      const candidateJsonBeforeLock = JSON.stringify(candidateDataBeforeLock);
++      const candidateJsonBeforeLock = serializeSnapshot(candidateDataBeforeLock);
+       const candidateVersionBeforeLock = ignoreConflict
+         ? null
+         : overrideExpectedVersion !== undefined
+@@ -236,7 +377,7 @@ export function useWorkspaceAutosave<T>(
+               : activeKeyRef.current === flushedKey
+               ? dataRef.current
+               : latestDataByIdRef.current.get(flushedKey) ?? dataRef.current;
+-          const latestAfterAwaitJson = JSON.stringify(latestAfterAwaitData);
++          const latestAfterAwaitJson = serializeSnapshot(latestAfterAwaitData);
+           const sameAsInFlight = Boolean(
+             prevInFlightMeta &&
+               prevInFlightMeta.key === flushedKey &&
+@@ -258,7 +399,7 @@ export function useWorkspaceAutosave<T>(
+             activeKeyRef.current === flushedKey &&
+             !failedSavesByKeyRef.current.has(flushedKey) &&
+             lastSavedJsonRef.current !== null &&
+-            lastSavedJsonRef.current === JSON.stringify(dataRef.current)
++            lastSavedJsonRef.current === serializeSnapshot(dataRef.current)
+           ) {
+             return true;
+           }
+@@ -284,17 +425,31 @@ export function useWorkspaceAutosave<T>(
+           ? overrideData
+           : activeKeyRef.current === flushedKey
+           ? lastSavedJsonRef.current !== null &&
+-            lastSavedJsonRef.current === JSON.stringify(dataRef.current) &&
++            lastSavedJsonRef.current === serializeSnapshot(dataRef.current) &&
+             storedFailed
+             ? storedFailed.data
+             : dataRef.current
+           : latestDataByIdRef.current.get(flushedKey) ?? storedFailed?.data ?? dataRef.current;
+ 
+-      const jsonToSave = JSON.stringify(payloadData);
++      const normalizedJsonToSave = serializeSnapshot(payloadData);
++      const baselineForFlushed =
++        activeKeyRef.current === flushedKey
++          ? lastSavedJsonRef.current
++          : lastSavedJsonByKeyRef.current.get(flushedKey) ?? null;
++      if (
++        !ignoreConflict &&
++        !storedFailed &&
++        baselineForFlushed !== null &&
++        baselineForFlushed === normalizedJsonToSave
++      ) {
++        return true;
++      }
++
++      const rawPayloadJson = JSON.stringify(payloadData);
+       const payloadBytes =
+         typeof TextEncoder !== 'undefined'
+-          ? new TextEncoder().encode(jsonToSave).length
+-          : jsonToSave.length * 2;
++          ? new TextEncoder().encode(rawPayloadJson).length
++          : rawPayloadJson.length * 2;
+       const allowKeepalive = keepalive && payloadBytes <= MAX_KEEPALIVE_BYTES;
+       const versionToSend = ignoreConflict
+         ? null
+@@ -304,15 +459,19 @@ export function useWorkspaceAutosave<T>(
+         ? expectedVersionRef.current
+         : expectedVersionByKeyRef.current.get(flushedKey) ?? null;
+ 
++      const saveSeq = ++saveSeqRef.current;
++      const saveRevision = revisionByKeyRef.current.get(flushedKey) ?? 0;
++
+       const saveOperation = (async (): Promise<boolean> => {
+         if (isMountedRef.current && activeKeyRef.current === flushedKey) {
+           setStatus('saving');
+           setError(null);
++          setIsConfirmedSaved(false);
+         }
+ 
+         try {
+           const res = await onSaveRef.current({
+-            id: flushedKey,
++            id: rawDocId,
+             data: payloadData,
+             expectedVersion: versionToSend,
+             ...(allowKeepalive ? { keepalive: true } : {}),
+@@ -322,42 +481,67 @@ export function useWorkspaceAutosave<T>(
+             return false;
+           }
+ 
++          // Guard against out-of-order stale acks for the same scope
++          const lastAppliedSeq = lastAppliedSeqByKeyRef.current.get(flushedKey) ?? 0;
++          if (saveSeq < lastAppliedSeq) {
++            return true;
++          }
++          lastAppliedSeqByKeyRef.current.set(flushedKey, saveSeq);
++
+           const resolvedSavedJson =
+             res && typeof res === 'object' && 'savedData' in res && res.savedData !== undefined
+-              ? JSON.stringify(res.savedData)
+-              : jsonToSave;
++              ? serializeSnapshot(res.savedData)
++              : normalizedJsonToSave;
+           const savedAtNow = new Date();
+ 
+           failedSavesByKeyRef.current.delete(flushedKey);
+           lastSavedJsonByKeyRef.current.set(flushedKey, resolvedSavedJson);
+-          lastSavedAtByKeyRef.current.set(flushedKey, savedAtNow);
+           if (res?.version !== undefined && res.version !== null) {
+             expectedVersionByKeyRef.current.set(flushedKey, res.version);
+           }
++
++          const latestRevForKey = revisionByKeyRef.current.get(flushedKey) ?? 0;
++          const latestDataForKey =
++            activeKeyRef.current === flushedKey
++              ? dataRef.current
++              : latestDataByIdRef.current.get(flushedKey) ?? payloadData;
++          const latestNormalizedJsonForKey = serializeSnapshot(latestDataForKey);
++          const ackConfirmsLatest =
++            latestRevForKey === saveRevision &&
++            resolvedSavedJson === latestNormalizedJsonForKey;
++
++          if (ackConfirmsLatest) {
++            confirmedRevisionByKeyRef.current.set(flushedKey, saveRevision);
++            lastSavedAtByKeyRef.current.set(flushedKey, savedAtNow);
++          }
++
+           if (activeKeyRef.current === flushedKey) {
+             lastSavedJsonRef.current = resolvedSavedJson;
+           }
+ 
+           if (!isMountedRef.current) return true;
+ 
+-          // Only update visible UI status if flushedKey is STILL the currently selected item!
++          // Only update visible UI status if flushedKey is STILL the currently active scope!
+           if (activeKeyRef.current === flushedKey) {
+-            const activeCurrentJson = JSON.stringify(dataRef.current);
++            const activeCurrentJson = serializeSnapshot(dataRef.current);
+             if (
+               pendingSaveTimerRef.current &&
+               pendingTimerKeyRef.current === flushedKey &&
+-              lastSavedJsonRef.current === activeCurrentJson
++              ackConfirmsLatest
+             ) {
+               clearTimeout(pendingSaveTimerRef.current);
+               pendingSaveTimerRef.current = null;
+               pendingTimerKeyRef.current = null;
+             }
+-            if (res?.version !== undefined && res.version !== null) {
++            if (ackConfirmsLatest && res?.version !== undefined && res.version !== null) {
+               expectedVersionRef.current = res.version;
++            } else if (!ackConfirmsLatest) {
++              expectedVersionRef.current = expectedVersionPropRef.current;
+             }
+-            setLastSavedAt(savedAtNow);
+-            setError(null);
+-            if (lastSavedJsonRef.current !== activeCurrentJson) {
++            if (!ackConfirmsLatest || lastSavedJsonRef.current !== activeCurrentJson) {
++              // Edit B happened while write A was in flight -> NEVER clear B's dirty indicator!
++              setIsConfirmedSaved(false);
++              setError(null);
+               setStatus('dirty');
+               if (
+                 readyRef.current &&
+@@ -373,6 +557,9 @@ export function useWorkspaceAutosave<T>(
+                 }, debounceMsRef.current);
+               }
+             } else {
++              setLastSavedAt(savedAtNow);
++              setIsConfirmedSaved(true);
++              setError(null);
+               setStatus('saved');
+             }
+           }
+@@ -399,6 +586,7 @@ export function useWorkspaceAutosave<T>(
+ 
+           // Prevent cross-item contamination: only update status/error if flushedKey is still active!
+           if (activeKeyRef.current === flushedKey) {
++            setIsConfirmedSaved(false);
+             if (is409) {
+               setStatus('conflict');
+               const serverVersion = (err as { serverVersion?: number | string })?.serverVersion;
+@@ -411,20 +599,24 @@ export function useWorkspaceAutosave<T>(
+           }
+           return false;
+         } finally {
+-          inFlightPromiseRef.current = null;
+-          inFlightMetaRef.current = null;
++          if (inFlightMetaRef.current?.seq === saveSeq) {
++            inFlightPromiseRef.current = null;
++            inFlightMetaRef.current = null;
++          }
+         }
+       })();
+ 
+       inFlightMetaRef.current = {
+         key: flushedKey,
+-        json: jsonToSave,
++        json: normalizedJsonToSave,
+         version: versionToSend,
++        revision: saveRevision,
++        seq: saveSeq,
+       };
+       inFlightPromiseRef.current = saveOperation;
+       return saveOperation;
+     },
+-    []
++    [resolveScopeKeyArg, serializeSnapshot]
+   );
+ 
+   // Flush unsaved dirty payload with keepalive on <debounceMs unmount, pagehide, or hidden tab
+@@ -440,6 +632,7 @@ export function useWorkspaceAutosave<T>(
+     if (!key || !readyRef.current || !enabledRef.current) return;
+     if (cancelledKeysRef.current.has(key)) return;
+     if (failedSavesByKeyRef.current.get(key)?.isConflict) return;
++    if (hasUserEditRef.current === false) return;
+ 
+     const latestData =
+       key === activeKeyRef.current
+@@ -449,7 +642,7 @@ export function useWorkspaceAutosave<T>(
+       key === activeKeyRef.current
+         ? lastSavedJsonRef.current
+         : lastSavedJsonByKeyRef.current.get(key) ?? null;
+-    const latestJson = JSON.stringify(latestData);
++    const latestJson = serializeSnapshot(latestData);
+ 
+     if (
+       baselineJson !== null &&
+@@ -471,7 +664,7 @@ export function useWorkspaceAutosave<T>(
+       }
+       void executeSave(false, key, latestData, ver, true);
+     }
+-  }, [executeSave]);
++  }, [executeSave, serializeSnapshot]);
+ 
+   // Track mounted status + <900ms unmount flush + pagehide / visibilitychange flush
+   useEffect(() => {
+@@ -519,69 +712,116 @@ export function useWorkspaceAutosave<T>(
+     return executeSave(false);
+   }, [executeSave]);
+ 
+-  // Mark clean (e.g. after initial fetch or authoritative server provision)
+-  const markClean = useCallback((overrideCleanData?: T) => {
+-    if (pendingSaveTimerRef.current) {
+-      clearTimeout(pendingSaveTimerRef.current);
+-      pendingSaveTimerRef.current = null;
+-      pendingTimerKeyRef.current = null;
+-    }
+-    const cleanTarget = overrideCleanData !== undefined ? overrideCleanData : dataRef.current;
+-    if (overrideCleanData !== undefined) {
+-      dataRef.current = overrideCleanData;
+-    }
+-    const cleanJson = JSON.stringify(cleanTarget);
+-    lastSavedJsonRef.current = cleanJson;
+-    if (activeKeyRef.current) {
+-      failedSavesByKeyRef.current.delete(activeKeyRef.current);
+-      lastSavedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
+-      if (overrideCleanData !== undefined) {
+-        latestDataByIdRef.current.set(activeKeyRef.current, overrideCleanData);
++  // Update canonical baseline without marking dirty, triggering PATCH, or showing 'saved'
++  const syncBaseline = useCallback(
++    (overrideBaselineData?: T) => {
++      if (pendingSaveTimerRef.current) {
++        clearTimeout(pendingSaveTimerRef.current);
++        pendingSaveTimerRef.current = null;
++        pendingTimerKeyRef.current = null;
+       }
+-    }
+-    if (isMountedRef.current) {
+-      setStatus('saved');
+-      setError(null);
+-    }
+-  }, []);
++      const target = overrideBaselineData !== undefined ? overrideBaselineData : dataRef.current;
++      if (overrideBaselineData !== undefined) {
++        dataRef.current = overrideBaselineData;
++      }
++      const cleanJson = serializeSnapshot(target);
++      lastSavedJsonRef.current = cleanJson;
++      if (activeKeyRef.current) {
++        failedSavesByKeyRef.current.delete(activeKeyRef.current);
++        lastSavedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
++        lastObservedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
++        if (overrideBaselineData !== undefined) {
++          latestDataByIdRef.current.set(activeKeyRef.current, overrideBaselineData);
++        }
++      }
++      if (isMountedRef.current) {
++        setError(null);
++        setStatus((prev) => (prev === 'dirty' || prev === 'error' ? 'idle' : prev));
++      }
++    },
++    [serializeSnapshot]
++  );
+ 
+-  // Cancel pending/queued/auto-flush save for targetKey (or active key if omitted)
+-  const cancelPending = useCallback((targetKey?: string) => {
+-    const keyToCancel = targetKey ?? activeKeyRef.current;
+-    if (keyToCancel) {
+-      cancelledKeysRef.current.add(keyToCancel);
+-      failedSavesByKeyRef.current.delete(keyToCancel);
+-      latestDataByIdRef.current.delete(keyToCancel);
+-    }
+-    if (!targetKey || targetKey === pendingTimerKeyRef.current || targetKey === activeKeyRef.current) {
++  // Mark clean (e.g. after initial fetch or authoritative server provision)
++  const markClean = useCallback(
++    (overrideCleanData?: T) => {
+       if (pendingSaveTimerRef.current) {
+         clearTimeout(pendingSaveTimerRef.current);
+         pendingSaveTimerRef.current = null;
+         pendingTimerKeyRef.current = null;
+       }
+-    }
+-    if (!targetKey || targetKey === activeKeyRef.current) {
+-      lastSavedJsonRef.current = JSON.stringify(dataRef.current);
++      const cleanTarget = overrideCleanData !== undefined ? overrideCleanData : dataRef.current;
++      if (overrideCleanData !== undefined) {
++        dataRef.current = overrideCleanData;
++      }
++      const cleanJson = serializeSnapshot(cleanTarget);
++      lastSavedJsonRef.current = cleanJson;
++      if (activeKeyRef.current) {
++        const rev = revisionByKeyRef.current.get(activeKeyRef.current) ?? 0;
++        confirmedRevisionByKeyRef.current.set(activeKeyRef.current, rev);
++        failedSavesByKeyRef.current.delete(activeKeyRef.current);
++        lastSavedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
++        lastObservedJsonByKeyRef.current.set(activeKeyRef.current, cleanJson);
++        if (overrideCleanData !== undefined) {
++          latestDataByIdRef.current.set(activeKeyRef.current, overrideCleanData);
++        }
++      }
+       if (isMountedRef.current) {
+-        setStatus('idle');
++        setIsConfirmedSaved(true);
++        setStatus('saved');
+         setError(null);
+       }
+-    }
+-  }, []);
++    },
++    [serializeSnapshot]
++  );
++
++  // Cancel pending/queued/auto-flush save for targetKey (or active key if omitted)
++  const cancelPending = useCallback(
++    (targetKey?: string) => {
++      const keyToCancel = resolveScopeKeyArg(targetKey);
++      if (keyToCancel) {
++        cancelledKeysRef.current.add(keyToCancel);
++        failedSavesByKeyRef.current.delete(keyToCancel);
++        latestDataByIdRef.current.delete(keyToCancel);
++      }
++      if (
++        !keyToCancel ||
++        keyToCancel === pendingTimerKeyRef.current ||
++        keyToCancel === activeKeyRef.current
++      ) {
++        if (pendingSaveTimerRef.current) {
++          clearTimeout(pendingSaveTimerRef.current);
++          pendingSaveTimerRef.current = null;
++          pendingTimerKeyRef.current = null;
++        }
++      }
++      if (!keyToCancel || keyToCancel === activeKeyRef.current) {
++        lastSavedJsonRef.current = serializeSnapshot(dataRef.current);
++        if (isMountedRef.current) {
++          setIsConfirmedSaved(false);
++          setStatus('idle');
++          setError(null);
++        }
++      }
++    },
++    [resolveScopeKeyArg, serializeSnapshot]
++  );
+ 
+   // Re-enable saving and mark dirty for targetKey (e.g. after Undo Delete)
+   const markDirty = useCallback(
+     (targetKey?: string) => {
+-      const keyToMark = targetKey ?? activeKeyRef.current;
++      const keyToMark = resolveScopeKeyArg(targetKey);
+       if (keyToMark) {
+         cancelledKeysRef.current.delete(keyToMark);
++        revisionByKeyRef.current.set(keyToMark, (revisionByKeyRef.current.get(keyToMark) ?? 0) + 1);
+       }
+-      if (!targetKey || targetKey === activeKeyRef.current) {
++      if (!keyToMark || keyToMark === activeKeyRef.current) {
+         if (activeKeyRef.current) {
+           latestDataByIdRef.current.set(activeKeyRef.current, dataRef.current);
+         }
+         lastSavedJsonRef.current = '';
+         if (isMountedRef.current) {
++          setIsConfirmedSaved(false);
+           setStatus('dirty');
+           setError(null);
+         }
+@@ -601,7 +841,7 @@ export function useWorkspaceAutosave<T>(
+         }
+       }
+     },
+-    [executeSave]
++    [executeSave, resolveScopeKeyArg]
+   );
+ 
+   // Overwrite conflict
+@@ -619,8 +859,9 @@ export function useWorkspaceAutosave<T>(
+       }
+       // If there was an unsaved change queued while offline, flush immediately
+       if (
++        hasUserEditRef.current !== false &&
+         lastSavedJsonRef.current !== null &&
+-        lastSavedJsonRef.current !== JSON.stringify(dataRef.current)
++        lastSavedJsonRef.current !== serializeSnapshot(dataRef.current)
+       ) {
+         void executeSave(false);
+       } else if (status === 'offline') {
+@@ -630,6 +871,7 @@ export function useWorkspaceAutosave<T>(
+ 
+     const handleOffline = () => {
+       setIsOnline(false);
++      setIsConfirmedSaved(false);
+       setStatus('offline');
+     };
+ 
+@@ -641,21 +883,22 @@ export function useWorkspaceAutosave<T>(
+         window.removeEventListener('offline', handleOffline);
+       };
+     }
+-  }, [executeSave, status]);
++  }, [executeSave, serializeSnapshot, status]);
+ 
+   // Initialize baseline snapshot once ready
+   useEffect(() => {
+     if (ready && lastSavedJsonRef.current === null) {
+       lastSavedJsonRef.current = currentJson;
+-      if (id) {
+-        lastSavedJsonByKeyRef.current.set(id, currentJson);
++      if (scopeKey) {
++        lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
++        lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
+       }
+     }
+-  }, [ready, currentJson, id]);
++  }, [ready, currentJson, scopeKey]);
+ 
+   // Debounce effect on data change
+   useEffect(() => {
+-    if (!ready || !enabled || !id) {
++    if (!ready || !enabled || !scopeKey) {
+       if (pendingSaveTimerRef.current) {
+         clearTimeout(pendingSaveTimerRef.current);
+         pendingSaveTimerRef.current = null;
+@@ -663,48 +906,93 @@ export function useWorkspaceAutosave<T>(
+       }
+       return;
+     }
+-    if (prevIdRef.current !== id) {
+-      const prevId = prevIdRef.current;
++    if (prevIdRef.current !== scopeKey) {
++      const prevScopeKey = prevIdRef.current;
+       if (pendingSaveTimerRef.current) {
+         clearTimeout(pendingSaveTimerRef.current);
+         pendingSaveTimerRef.current = null;
+         pendingTimerKeyRef.current = null;
+         if (
+-          prevId &&
+-          !cancelledKeysRef.current.has(prevId) &&
+-          latestDataByIdRef.current.has(prevId)
++          prevScopeKey &&
++          !cancelledKeysRef.current.has(prevScopeKey) &&
++          latestDataByIdRef.current.has(prevScopeKey)
+         ) {
+-          const prevData = latestDataByIdRef.current.get(prevId)!;
+-          const prevVer = expectedVersionByKeyRef.current.get(prevId) ?? null;
+-          void executeSave(false, prevId, prevData, prevVer);
++          const prevData = latestDataByIdRef.current.get(prevScopeKey)!;
++          const prevBaseline = lastSavedJsonByKeyRef.current.get(prevScopeKey) ?? null;
++          const prevLatestJson = serializeSnapshot(prevData);
++          if (prevBaseline === null || prevBaseline !== prevLatestJson) {
++            const prevVer = expectedVersionByKeyRef.current.get(prevScopeKey) ?? null;
++            void executeSave(false, prevScopeKey, prevData, prevVer);
++          }
+         }
+       }
+-      prevIdRef.current = id;
+-      const existingFailed = failedSavesByKeyRef.current.get(id);
++      prevIdRef.current = scopeKey;
++      const existingFailed = failedSavesByKeyRef.current.get(scopeKey);
+       if (existingFailed) {
+-        lastSavedJsonRef.current = lastSavedJsonByKeyRef.current.get(id) ?? currentJson;
+-        setLastSavedAt(lastSavedAtByKeyRef.current.get(id) ?? null);
++        lastSavedJsonRef.current = lastSavedJsonByKeyRef.current.get(scopeKey) ?? currentJson;
++        setLastSavedAt(lastSavedAtByKeyRef.current.get(scopeKey) ?? null);
++        setIsConfirmedSaved(false);
+         setError(existingFailed.isConflict ? null : existingFailed.error);
+         setStatus(existingFailed.isConflict ? 'conflict' : 'error');
+       } else {
+-        lastSavedJsonRef.current = currentJson;
+-        lastSavedJsonByKeyRef.current.set(id, currentJson);
+-        setLastSavedAt(lastSavedAtByKeyRef.current.get(id) ?? null);
++        const knownSavedAt = lastSavedAtByKeyRef.current.get(scopeKey) ?? null;
++        const knownBaseline = lastSavedJsonByKeyRef.current.get(scopeKey);
++        if (hasUserEdit === false || knownBaseline === undefined) {
++          lastSavedJsonRef.current = currentJson;
++          lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
++        } else {
++          lastSavedJsonRef.current = knownBaseline;
++        }
++        lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
++        const currentRev = revisionByKeyRef.current.get(scopeKey) ?? 0;
++        const confirmedRev = confirmedRevisionByKeyRef.current.get(scopeKey);
++        const isSavedClean =
++          Boolean(knownSavedAt) &&
++          confirmedRev === currentRev &&
++          lastSavedJsonRef.current === currentJson;
++        setLastSavedAt(isSavedClean ? knownSavedAt : null);
++        setIsConfirmedSaved(isSavedClean);
+         setError(null);
+         setStatus('idle');
+       }
+       return;
+     }
++
+     if (lastSavedJsonRef.current === null) {
+       lastSavedJsonRef.current = currentJson;
+-      lastSavedJsonByKeyRef.current.set(id, currentJson);
++      lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
++      lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
+       return;
+     }
+ 
++    // Async hydration/enrichment prior to real user edit updates canonical baseline ONLY
++    if (hasUserEdit === false) {
++      if (pendingSaveTimerRef.current) {
++        clearTimeout(pendingSaveTimerRef.current);
++        pendingSaveTimerRef.current = null;
++        pendingTimerKeyRef.current = null;
++      }
++      if (!failedSavesByKeyRef.current.has(scopeKey)) {
++        lastSavedJsonRef.current = currentJson;
++        lastSavedJsonByKeyRef.current.set(scopeKey, currentJson);
++        lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
++      }
++      return;
++    }
++
++    const prevObserved = lastObservedJsonByKeyRef.current.get(scopeKey);
++    if (prevObserved !== currentJson) {
++      lastObservedJsonByKeyRef.current.set(scopeKey, currentJson);
++      revisionByKeyRef.current.set(
++        scopeKey,
++        (revisionByKeyRef.current.get(scopeKey) ?? 0) + 1
++      );
++    }
++
+     const hasInFlightPayloadMismatch = Boolean(
+       inFlightPromiseRef.current &&
+         inFlightMetaRef.current &&
+-        inFlightMetaRef.current.key === id &&
++        inFlightMetaRef.current.key === scopeKey &&
+         inFlightMetaRef.current.json !== currentJson
+     );
+ 
+@@ -714,12 +1002,25 @@ export function useWorkspaceAutosave<T>(
+         pendingSaveTimerRef.current = null;
+         pendingTimerKeyRef.current = null;
+       }
++      // If user reverted edit back to baseline before debounce fired, clear dirty state cleanly
++      if (!failedSavesByKeyRef.current.has(scopeKey)) {
++        const currentRev = revisionByKeyRef.current.get(scopeKey) ?? 0;
++        const confirmedRev = confirmedRevisionByKeyRef.current.get(scopeKey);
++        const hasConfirmed =
++          Boolean(lastSavedAtByKeyRef.current.get(scopeKey)) &&
++          confirmedRev === currentRev;
++        setIsConfirmedSaved(hasConfirmed);
++        setStatus((prev) =>
++          prev === 'dirty' ? (hasConfirmed ? 'saved' : 'idle') : prev
++        );
++      }
+       return;
+     }
+ 
+     // Data has genuinely changed on the active key -> lift any prior cancellation (e.g., after Undo Delete)
+-    cancelledKeysRef.current.delete(id);
+-    latestDataByIdRef.current.set(id, dataRef.current);
++    cancelledKeysRef.current.delete(scopeKey);
++    latestDataByIdRef.current.set(scopeKey, dataRef.current);
++    setIsConfirmedSaved(false);
+ 
+     const currentlyOnline =
+       typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean'
+@@ -739,14 +1040,14 @@ export function useWorkspaceAutosave<T>(
+       pendingTimerKeyRef.current = null;
+     }
+ 
+-    const scheduledKey = id;
++    const scheduledKey = scopeKey;
+     pendingTimerKeyRef.current = scheduledKey;
+     pendingSaveTimerRef.current = setTimeout(() => {
+       pendingSaveTimerRef.current = null;
+       pendingTimerKeyRef.current = null;
+       void executeSave(false, scheduledKey);
+     }, debounceMs);
+-  }, [currentJson, ready, enabled, id, debounceMs, executeSave]);
++  }, [currentJson, ready, enabled, scopeKey, hasUserEdit, debounceMs, executeSave, serializeSnapshot]);
+ 
+   // 30s Periodic save fallback if dirty or self-healing retry after transient error
+   useEffect(() => {
+@@ -755,10 +1056,11 @@ export function useWorkspaceAutosave<T>(
+     intervalTimerRef.current = setInterval(() => {
+       const currentKey = activeKeyRef.current;
+       if (!currentKey || cancelledKeysRef.current.has(currentKey)) return;
++      if (hasUserEditRef.current === false) return;
+       const failedEntry = failedSavesByKeyRef.current.get(currentKey);
+       const hasUnsavedDiff =
+         lastSavedJsonRef.current !== null &&
+-        lastSavedJsonRef.current !== JSON.stringify(dataRef.current);
++        lastSavedJsonRef.current !== serializeSnapshot(dataRef.current);
+       const hasRecoverableFailure = Boolean(failedEntry && !failedEntry.isConflict);
+       if ((hasUnsavedDiff || hasRecoverableFailure) && !inFlightPromiseRef.current) {
+         void executeSave(false, currentKey);
+@@ -771,7 +1073,7 @@ export function useWorkspaceAutosave<T>(
+         intervalTimerRef.current = null;
+       }
+     };
+-  }, [ready, enabled, intervalMs, executeSave]);
++  }, [ready, enabled, intervalMs, executeSave, serializeSnapshot]);
+ 
+   return {
+     status,
+@@ -779,8 +1081,10 @@ export function useWorkspaceAutosave<T>(
+     error,
+     dirty: isDirty,
+     isOnline,
++    isConfirmedSaved,
+     flush,
+     markClean,
++    syncBaseline,
+     markDirty,
+     cancelPending,
+     resolveConflictByOverwriting,
+diff --git a/src/lib/workspace/summary/patch-upsert-im.ts b/src/lib/workspace/summary/patch-upsert-im.ts
+index af860204..922aefd7 100644
+--- a/src/lib/workspace/summary/patch-upsert-im.ts
++++ b/src/lib/workspace/summary/patch-upsert-im.ts
+@@ -187,6 +187,132 @@ function sanitizeImItemForActivityMetadata(item: Record<string, any>): Record<st
+   return stripped;
+ }
+ 
++function canonicalizeImPhotosForCompare(rawPhotos: unknown): Array<Record<string, unknown>> {
++  if (!Array.isArray(rawPhotos)) return [];
++  return rawPhotos.map((p: any) => {
++    const url =
++      typeof p?.url === "string" && p.url.trim() && !p.url.trim().startsWith("blob:")
++        ? p.url.trim()
++        : undefined;
++    const dataUrl =
++      typeof p?.dataUrl === "string" && p.dataUrl.trim() && !p.dataUrl.trim().startsWith("blob:")
++        ? p.dataUrl.trim()
++        : undefined;
++    return {
++      id: p?.id ?? null,
++      name: p?.name ?? "",
++      url: url ?? null,
++      dataUrl: dataUrl ?? null,
++      category: p?.category ?? null,
++      caption: p?.caption ?? null,
++      isHero: p?.isHero ?? null,
++      isCover: p?.isCover ?? null,
++      role: p?.role ?? null,
++      order: p?.order ?? null,
++    };
++  });
++}
++
++function canonicalizeImRentRollForCompare(rawRows: unknown): Array<Record<string, unknown>> {
++  if (!Array.isArray(rawRows)) return [];
++  return rawRows.map((row: any) => {
++    if (!row || typeof row !== "object") return {};
++    const out: Record<string, unknown> = {};
++    const keys = Object.keys(row).sort();
++    for (const k of keys) {
++      if (
++        /^updatedAt/i.test(k) ||
++        /^updated_at/i.test(k) ||
++        k === "isSelected" ||
++        k === "isEditing" ||
++        k === "focused" ||
++        k === "lastEditedAt"
++      ) {
++        continue;
++      }
++      if (row[k] !== undefined) {
++        out[k] = row[k];
++      }
++    }
++    return out;
++  });
++}
++
++function canonicalizeImFieldSourcesForCompare(rawSources: unknown): Record<string, unknown> | null {
++  if (!rawSources || typeof rawSources !== "object" || Array.isArray(rawSources)) return null;
++  const out: Record<string, unknown> = {};
++  for (const k of Object.keys(rawSources as Record<string, unknown>).sort()) {
++    const val = (rawSources as Record<string, unknown>)[k];
++    if (val && typeof val === "object" && !Array.isArray(val)) {
++      const { fetchedAt: _f, updatedAt: _u, ...rest } = val as Record<string, unknown>;
++      void _f;
++      void _u;
++      out[k] = rest;
++    } else if (val !== undefined) {
++      out[k] = val;
++    }
++  }
++  return out;
++}
++
++function canonicalizeImDraftPayloadForCompare(raw: Record<string, any>) {
++  const highlights = resolveCanonicalAxiosHighlights(raw.axiosHighlights, raw.axios_highlights) ?? [];
++  return {
++    title: String(raw.title ?? "").trim(),
++    address: String(raw.address ?? "").trim(),
++    askingPriceManwon: Number(raw.askingPriceManwon ?? 0),
++    investmentPosture: String(raw.investmentPosture ?? "core_income"),
++    gfaSqm: String(raw.gfaSqm ?? "").trim(),
++    landAreaSqm: String(raw.landAreaSqm ?? "").trim(),
++    zoning: String(raw.zoning ?? "").trim(),
++    completionDate: String(raw.completionDate ?? "").trim(),
++    handoverNote: String(raw.handoverNote ?? ""),
++    closingLine: String(raw.closingLine ?? ""),
++    mainPurpose: String(raw.mainPurpose ?? "").trim(),
++    pnu: String(raw.pnu ?? "").trim(),
++    lat: raw.lat ?? null,
++    lng: raw.lng ?? null,
++    floorsAbove: raw.floorsAbove ?? null,
++    floorsBelow: raw.floorsBelow ?? null,
++    bcrPct: raw.bcrPct ?? null,
++    farPct: raw.farPct ?? null,
++    parkingTotal: raw.parkingTotal ?? null,
++    elevatorCount: raw.elevatorCount ?? null,
++    officialLandPricePerSqm: raw.officialLandPricePerSqm ?? null,
++    parcels: Array.isArray(raw.parcels) ? raw.parcels : [],
++    pnus: Array.isArray(raw.pnus) ? raw.pnus : [],
++    brokerName: String(raw.brokerName ?? "").trim(),
++    brokerageName: String(raw.brokerageName ?? "").trim(),
++    brokerPhone: String(raw.brokerPhone ?? "").trim(),
++    status: String(raw.status ?? "draft"),
++    hasUnpublishedEdits: Boolean(raw.hasUnpublishedEdits),
++    disclosurePolicy: raw.disclosurePolicy ?? null,
++    axiosHighlights: highlights,
++    rentRoll: canonicalizeImRentRollForCompare(raw.rentRoll),
++    expectedRentRoll: canonicalizeImRentRollForCompare(raw.expectedRentRoll ?? raw.expected_rent_roll),
++    rentRollMeta: raw.rentRollMeta ?? raw.rent_roll_meta ?? null,
++    expectedRentRollMeta: raw.expectedRentRollMeta ?? raw.expected_rent_roll_meta ?? null,
++    photos: canonicalizeImPhotosForCompare(raw.photos),
++    brokerExtrasForm: raw.brokerExtrasForm ?? null,
++    brokerExtras: raw.brokerExtras ?? raw.broker_extras ?? null,
++    fieldSources: canonicalizeImFieldSourcesForCompare(raw.fieldSources),
++  };
++}
++
++function areCanonicalImDraftStatesEqual(
++  existingWsItem: NonNullable<Awaited<ReturnType<typeof getWorkspaceItemByAnyId>>>,
++  nextItem: Record<string, any>
++): boolean {
++  const prevDraft = (existingWsItem.draftPayload || {}) as Record<string, any>;
++  const prevImObj =
++    prevDraft.imItem && typeof prevDraft.imItem === "object"
++      ? (prevDraft.imItem as Record<string, any>)
++      : prevDraft;
++  const prevCanonical = canonicalizeImDraftPayloadForCompare(prevImObj);
++  const nextCanonical = canonicalizeImDraftPayloadForCompare(nextItem);
++  return JSON.stringify(prevCanonical) === JSON.stringify(nextCanonical);
++}
++
+ export async function handlePatchWorkspaceImUpsert(
+   ctx: PatchContext & { buildingId: string; uuidOwnerVerified: boolean }
+ ): Promise<NextResponse> {
+@@ -367,33 +493,6 @@ export async function handlePatchWorkspaceImUpsert(
+     ? String(imItem.approvedAt || imItem.approved_at || new Date().toISOString())
+     : undefined;
+ 
+-  if (isUuid(buildingId) && uuidOwnerVerified && !hasPreflightVersionConflict) {
+-    try {
+-      await updateLegacyImDocumentAndBuilding({
+-        supabase,
+-        buildingId,
+-        imId,
+-        imItem: publishApprovedAtIso ? { ...imItem, approvedAt: publishApprovedAtIso } : imItem,
+-        incomingRealPhotos,
+-        photosExplicitlyCleared,
+-        brokerProfileMeta,
+-        askingPriceManwonNum,
+-        monthlyRentTotalManwon,
+-        totalDepositManwon,
+-        vacancyPct,
+-        isPublishAction: shouldPublishSnapshot,
+-        rawRequestBody: body,
+-      });
+-    } catch (err) {
+-      if (strictDbMode()) {
+-        return NextResponse.json(
+-          { ok: false, error: err instanceof Error ? err.message : "DB 업데이트 실패" },
+-          { status: 500 }
+-        );
+-      }
+-    }
+-  }
+-
+   const canonicalIncomingHighlights = resolveCanonicalAxiosHighlights(
+     imItem.axiosHighlights,
+     imItem.axios_highlights
+@@ -430,6 +529,56 @@ export async function handlePatchWorkspaceImUpsert(
+     isDirty: false,
+   };
+ 
++  if (
++    existingWsItem &&
++    !hasPreflightVersionConflict &&
++    !shouldPublishSnapshot &&
++    action === "upsert_im" &&
++    body?.isDuplicate !== true &&
++    areCanonicalImDraftStatesEqual(existingWsItem, nextItem)
++  ) {
++    return NextResponse.json({
++      ok: true,
++      id: existingWsItem.id,
++      legacyId: existingWsItem.legacyId ?? (isUuid(imId) ? null : imId),
++      action,
++      buildingId,
++      imId,
++      persisted: true,
++      deduplicated: true,
++      version: existingWsItem.version,
++      updatedAt: existingWsItem.updatedAt,
++      updated_at: existingWsItem.updatedAt,
++    });
++  }
++
++  if (isUuid(buildingId) && uuidOwnerVerified && !hasPreflightVersionConflict) {
++    try {
++      await updateLegacyImDocumentAndBuilding({
++        supabase,
++        buildingId,
++        imId,
++        imItem: publishApprovedAtIso ? { ...imItem, approvedAt: publishApprovedAtIso } : imItem,
++        incomingRealPhotos,
++        photosExplicitlyCleared,
++        brokerProfileMeta,
++        askingPriceManwonNum,
++        monthlyRentTotalManwon,
++        totalDepositManwon,
++        vacancyPct,
++        isPublishAction: shouldPublishSnapshot,
++        rawRequestBody: body,
++      });
++    } catch (err) {
++      if (strictDbMode()) {
++        return NextResponse.json(
++          { ok: false, error: err instanceof Error ? err.message : "DB 업데이트 실패" },
++          { status: 500 }
++        );
++      }
++    }
++  }
++
+   let canonicalId = isUuid(imId) ? imId : buildingId;
+   let savedVersion: number | undefined;
+   let wsResTableAvailable = false;
+diff --git a/src/lib/workspace/summary/patch-upsert.ts b/src/lib/workspace/summary/patch-upsert.ts
+index e34e3c2c..8f06d20c 100644
+--- a/src/lib/workspace/summary/patch-upsert.ts
++++ b/src/lib/workspace/summary/patch-upsert.ts
+@@ -40,12 +40,19 @@ import type { PatchContext } from "./patch-lifecycle";
+ import { handlePatchWorkspaceImUpsert } from "./patch-upsert-im";
+ 
+ function normalizeDisclosurePolicyValue(policy?: Card4Data["disclosurePolicy"] | null) {
++  const rec = (policy || {}) as Record<string, unknown>;
+   return {
+     regionLevel: policy?.regionLevel === "gu" ? "gu" : "dong",
+     areaMode:
+       policy?.areaMode === "band" || policy?.areaMode === "hidden"
+         ? policy.areaMode
+         : "exact",
++    ...(typeof rec.hideAddressDetail === "boolean"
++      ? { hideAddressDetail: rec.hideAddressDetail }
++      : {}),
++    ...(typeof rec.hideTenantNames === "boolean"
++      ? { hideTenantNames: rec.hideTenantNames }
++      : {}),
+   };
+ }
+ 
+@@ -73,7 +80,9 @@ function areCanonicalDraftStatesEqual(params: {
+   const nextPolicy = normalizeDisclosurePolicyValue(outCard4.disclosurePolicy);
+   if (
+     prevPolicy.regionLevel !== nextPolicy.regionLevel ||
+-    prevPolicy.areaMode !== nextPolicy.areaMode
++    prevPolicy.areaMode !== nextPolicy.areaMode ||
++    prevPolicy.hideAddressDetail !== nextPolicy.hideAddressDetail ||
++    prevPolicy.hideTenantNames !== nextPolicy.hideTenantNames
+   ) {
+     return false;
+   }
+@@ -431,9 +440,11 @@ export async function handlePatchWorkspaceUpsert(
+     }
+   }
+ 
++  const isDuplicateAction = ctx.action === "duplicate" || body?.isDuplicate === true;
+   if (
+     existingWs &&
+     !isExplicitPublish &&
++    !isDuplicateAction &&
+     areCanonicalDraftStatesEqual({
+       existingWs,
+       outCard4,
+@@ -474,6 +485,7 @@ export async function handlePatchWorkspaceUpsert(
+         : {}),
+       version: existingWs.version,
+       updatedAt: existingWs.updatedAt,
++      updated_at: existingWs.updatedAt,
+       hasUnpublishedEdits: Boolean(existingDraft.hasUnpublishedEdits),
+       hash: existingWs.docHash || existingCard4.card4_hash || incomingSigHash,
+     });

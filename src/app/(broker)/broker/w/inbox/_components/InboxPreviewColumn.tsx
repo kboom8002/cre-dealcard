@@ -2,7 +2,6 @@
 
 import React from "react";
 import { PreviewEditableUnit } from "@/components/workspace/preview-sync/PreviewEditableUnit";
-import { TERMS } from "@/lib/ux/lexicon";
 import {
   type InboxAlimtalkTemplateId,
   type InboxThreadItem,
@@ -103,38 +102,12 @@ export function InboxPreviewColumn({
   onToggleNewsletter,
   onOpenEditCustomClient,
   onRequestDeleteCustomClient,
-  onOpenConfirmLock,
-  onCancelConfirmLock,
-  onLockEntireBuildingChange,
-  onConfirmLockLink,
-  onUnlockLink,
-  onOpenCorrectionNotice,
-  onCancelCorrectionNotice,
-  onCorrectionNoticeTextChange,
-  onPublishCorrectionNotice,
-  onClearCorrectionNotice,
 }: InboxPreviewColumnProps) {
   const prioritySignal = computePriorityContactSignal(activeThread);
   const isAnon = isAnonymousViewerThread(activeThread);
   const disambiguator = activeThread
     ? getInboxThreadDisambiguator(activeThread, allThreads)
     : "";
-  const [govOpen, setGovOpen] = React.useState(false);
-
-  React.useEffect(() => {
-    setGovOpen(false);
-  }, [activeThread?.id]);
-
-  const hasLinkTarget = Boolean(
-    activeThread?.buildingId?.trim() || activeThread?.shareToken?.trim()
-  );
-
-  const effectiveGovOpen =
-    govOpen ||
-    activeThread?.status === "revoked" ||
-    Boolean(activeThread?.hasCorrectionNotice) ||
-    confirmLockOpen ||
-    correctionNoticeOpen;
 
   return (
     <div className="space-y-4" data-testid="inbox-preview-slot">
@@ -289,12 +262,14 @@ export function InboxPreviewColumn({
                 onActivate={onFocusEditorUnit}
                 className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 space-y-2"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="font-semibold text-[#515154]">관심 매물</dt>
-                  <dd className="truncate font-bold text-[#1D1D1F]">
-                    {activeThread.buildingTitle}
-                  </dd>
-                </div>
+                {!isAnon && (
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="font-semibold text-[#515154]">관심 매물</dt>
+                    <dd className="truncate font-bold text-[#1D1D1F]">
+                      {activeThread.buildingTitle}
+                    </dd>
+                  </div>
+                )}
                 {activeThread.budget && (
                   <div className="flex items-center justify-between gap-2">
                     <dt className="font-semibold text-[#515154]">희망 예산</dt>
@@ -453,21 +428,15 @@ export function InboxPreviewColumn({
               </div>
             </dl>
 
-            {/* 고객 정보 수정 / 직접 등록 고객 삭제 버튼 */}
+            {/* 고객 정보 수정 / 직접 등록 고객 삭제 버튼 — 3열 단일 컬럼 적층 */}
             {!activeThread.id.startsWith("view_") && (
-              <div
-                className={`grid gap-2 border-t border-[#E2E8F0] pt-3 ${
-                  activeThread.id.startsWith("custom_")
-                    ? "grid-cols-2"
-                    : "grid-cols-1"
-                }`}
-              >
+              <div className="flex flex-col gap-2 border-t border-[#E2E8F0] pt-3">
                 <button
                   type="button"
                   data-testid="edit-custom-client-btn"
                   disabled={Boolean(busyAction)}
                   onClick={onOpenEditCustomClient}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
                 >
                   정보 수정
                 </button>
@@ -477,233 +446,13 @@ export function InboxPreviewColumn({
                     data-testid="delete-custom-client-btn"
                     disabled={Boolean(busyAction)}
                     onClick={onRequestDeleteCustomClient}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
                   >
                     고객 삭제
                   </button>
                 )}
               </div>
             )}
-            </div>
-          </details>
-
-          {/* 3. 접이식 전용 링크 잠금 · 수치 정정 관리 */}
-          <details
-            data-testid="inbox-link-governance-disclosure"
-            open={effectiveGovOpen}
-            onToggle={(e) => setGovOpen((e.currentTarget as HTMLDetailsElement).open)}
-            className="rounded-[10px] border border-[#CBD5E1] bg-white px-4 py-2"
-          >
-            <summary className="flex min-h-[44px] items-center justify-between gap-2 text-sm font-bold text-[#1D1D1F] cursor-pointer list-none">
-              <span>전용 링크 잠금 · 수치 정정</span>
-              <span
-                className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold ${
-                  activeThread.status === "revoked"
-                    ? "bg-rose-50 text-[#991B1B] border border-rose-200"
-                    : activeThread.hasCorrectionNotice
-                    ? "bg-amber-50 text-amber-950 border border-amber-200"
-                    : !hasLinkTarget
-                    ? "bg-[#F1F5F9] text-[#515154]"
-                    : "bg-emerald-50 text-[#047857] border border-emerald-200"
-                }`}
-              >
-                {activeThread.status === "revoked"
-                  ? TERMS.linkLockedBadge
-                  : activeThread.hasCorrectionNotice
-                  ? "정정 게시 중"
-                  : !hasLinkTarget
-                  ? "매물 미연결 ▾"
-                  : "열람 가능 ▾"}
-              </span>
-            </summary>
-
-            <div data-testid="inbox-link-governance-card" className="pb-2 pt-3 border-t border-[#E2E8F0] mt-1">
-              {(!hasLinkTarget || isAnon) && (
-                <p
-                  data-testid="inbox-link-governance-disabled-hint"
-                  className="mb-2.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-sm font-semibold text-[#515154]"
-                >
-                  {isAnon
-                    ? "익명 열람 스레드에는 고객별 링크 잠금·정정 안내를 사용할 수 없습니다"
-                    : "연결된 매물이 없어 링크 관리가 비활성화됩니다"}
-                </p>
-              )}
-              {activeThread.status === "revoked" ? (
-                <div className="space-y-2">
-                  <p className="text-sm text-[#991B1B]">
-                    이 고객에게 보낸 전용 링크는 현재 잠겨 있어 열람이 차단됩니다.
-                  </p>
-                  <button
-                    type="button"
-                    data-testid="unlock-share-link-btn"
-                    disabled={Boolean(busyAction)}
-                    onClick={onUnlockLink}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#1D1D1F] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
-                  >
-                    {TERMS.unlockLink}
-                  </button>
-                </div>
-              ) : !confirmLockOpen ? (
-                <div>
-                  <button
-                    type="button"
-                    data-testid="lock-share-link-trigger-btn"
-                    disabled={Boolean(busyAction) || !hasLinkTarget || isAnon}
-                    onClick={onOpenConfirmLock}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#1D1D1F] transition hover:border-rose-300 hover:text-[#991B1B] hover:bg-rose-50/40 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {TERMS.closeLink}
-                  </button>
-                </div>
-              ) : (
-                <div
-                  data-testid="lock-share-link-inline-confirm"
-                  className="space-y-3 rounded-lg border border-rose-300 bg-rose-50 p-3.5"
-                >
-                  <p className="text-sm font-bold text-[#991B1B]">
-                    이 고객의 열람 링크를 잠글까요?
-                  </p>
-                  <div
-                    data-testid="inbox-lock-scope-summary"
-                    className="rounded-md border border-rose-200 bg-white px-3 py-2 text-sm text-[#334155] space-y-0.5"
-                  >
-                    <p>대상 고객: <strong>{activeThread.clientName}</strong></p>
-                    <p>대상 매물: <strong>{activeThread.buildingTitle || "매물 미지정"}</strong></p>
-                    <p>적용 범위: <strong>{lockEntireBuilding ? "이 매물 전체 열람 링크" : "이 고객 전용 열람 링크"}</strong></p>
-                  </div>
-                  {Boolean(activeThread.buildingId.trim()) && (
-                    <div className="flex items-center gap-2 rounded-md border border-rose-200 bg-white px-3 py-2">
-                      <input
-                        id="lock-entire-building-checkbox"
-                        data-testid="lock-entire-building-checkbox"
-                        type="checkbox"
-                        checked={lockEntireBuilding}
-                        onChange={(e) => onLockEntireBuildingChange(e.target.checked)}
-                        className="h-5 w-5 rounded border-[#94A3B8] text-[#991B1B] focus:ring-rose-500"
-                      />
-                      <label
-                        htmlFor="lock-entire-building-checkbox"
-                        className="text-sm font-semibold text-[#1D1D1F] cursor-pointer"
-                      >
-                        이 건물 전체 열람 잠금 (모든 수신자 차단)
-                      </label>
-                    </div>
-                  )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      data-testid="confirm-lock-link-btn"
-                      disabled={Boolean(busyAction)}
-                      onClick={onConfirmLockLink}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#991B1B] px-3 py-2 text-sm font-bold text-white hover:bg-rose-900 disabled:opacity-50 cursor-pointer"
-                    >
-                      잠그기
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="cancel-lock-link-btn"
-                      onClick={onCancelConfirmLock}
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
-                    >
-                      취소
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* 수치 정정 안내 제어 */}
-              <div
-                data-testid="inbox-correction-notice-section"
-                className="mt-4 border-t border-[#E2E8F0] pt-3.5 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-[#1D1D1F]">
-                    수치 정정 안내 배너
-                  </span>
-                  <span
-                    className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold ${
-                      activeThread.hasCorrectionNotice
-                        ? "bg-amber-50 text-amber-950 border border-amber-200"
-                        : "bg-[#F1F5F9] text-[#515154]"
-                    }`}
-                  >
-                    {activeThread.hasCorrectionNotice ? "표시 중" : "꺼짐"}
-                  </span>
-                </div>
-
-                {activeThread.hasCorrectionNotice ? (
-                  <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-                    <p className="text-sm font-semibold text-amber-950 leading-snug">
-                      ⚠️{" "}
-                      {activeThread.correctionMessage ||
-                        "매물 제원이 최신 기준으로 정정되었습니다."}
-                    </p>
-                    <button
-                      type="button"
-                      data-testid="clear-correction-notice-btn"
-                      disabled={Boolean(busyAction)}
-                      onClick={onClearCorrectionNotice}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-amber-400 bg-white px-4 py-2 text-sm font-bold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
-                    >
-                      정정 안내 내리기
-                    </button>
-                  </div>
-                ) : !correctionNoticeOpen ? (
-                  <button
-                    type="button"
-                    data-testid="open-correction-notice-btn"
-                    disabled={Boolean(busyAction) || !hasLinkTarget || isAnon}
-                    onClick={onOpenCorrectionNotice}
-                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-4 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    수치 정정 안내 띄우기
-                  </button>
-                ) : (
-                  <div
-                    data-testid="correction-notice-inline-box"
-                    className="space-y-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3.5"
-                  >
-                    <p className="text-sm font-semibold text-amber-950">
-                      대상 매물: {activeThread.buildingTitle || "매물 미지정"} · 대상 고객: {activeThread.clientName}
-                    </p>
-                    <label
-                      htmlFor="correction-notice-input"
-                      className="block text-sm font-bold text-amber-950"
-                    >
-                      수신자 화면 상단에 띄울 정정 문구
-                    </label>
-                    <input
-                      id="correction-notice-input"
-                      data-testid="correction-notice-input"
-                      data-v4-input="true"
-                      type="text"
-                      value={correctionNoticeText}
-                      onChange={(e) => onCorrectionNoticeTextChange(e.target.value)}
-                      placeholder="예: 3층 임대료 조건이 정정되었습니다."
-                      className="w-full min-h-[48px] rounded-md border border-[#94A3B8] bg-white px-3 py-2 text-base text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none"
-                    />
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        data-testid="submit-correction-notice-btn"
-                        disabled={Boolean(busyAction)}
-                        onClick={onPublishCorrectionNotice}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-amber-600 px-3 py-2 text-sm font-bold text-white hover:bg-amber-700 disabled:opacity-50 cursor-pointer"
-                      >
-                        정정 안내 게시
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="cancel-correction-notice-btn"
-                        onClick={onCancelCorrectionNotice}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
-                      >
-                        취소
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
             </div>
           </details>
         </>

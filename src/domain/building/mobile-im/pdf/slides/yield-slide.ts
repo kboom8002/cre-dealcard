@@ -296,11 +296,28 @@ export function renderYieldSlide(
   const showDualPptxParityCards = (hasRoneData || hasLphData) && !isInstitutionalPrimeOffice && !hasUnconfirmedFloors;
 
   const vacantCountHtml = Number(data.vacantUnitCount ?? 0);
+  const isAskingPriceMissing = askingPrice <= 0;
+  const hasUnconfirmedRent = Boolean(data.hasUnconfirmedRent) && Number(data.missingRentCount ?? 0) > 0;
+  const missingRentCount = Number(data.missingRentCount ?? 0) || 0;
+  const confirmedAnnualRentKrw = Number(data.confirmedAnnualRentKrw ?? 0) || 0;
+  const annualRentDisplay = hasUnconfirmedRent
+    ? confirmedAnnualRentKrw > 0
+      ? `${fmtEok(confirmedAnnualRentKrw)} (미입력 ${missingRentCount}건 제외)`
+      : '임대료 미입력'
+    : expAnnualKrw > 0 && expAnnualKrw !== annualRent
+      ? `${fmtEok(annualRent)} → ${fmtEok(expAnnualKrw)}`
+      : fmtEok(annualRent);
+  const askingPriceDisplay = isAskingPriceMissing ? '협의(미정)' : fmtEok(askingPrice);
+  const netInvestDisplay = isAskingPriceMissing
+    ? '매매가 확인 후 산출'
+    : expDepKrw > 0 && netExp !== netAsIs
+      ? `${fmtEok(netAsIs)} → ${fmtEok(netExp)}`
+      : fmtEok(netAsIs);
   const leftRows: Array<[string, string]> = isAllVacantNoDeposit
     ? [
-        ['연간 임대수입', '0원'],
-        ['승계 보증금', '0원'],
-        ['매매 희망가', fmtEok(askingPrice)],
+        ['연간 임대수입', hasUnconfirmedRent ? annualRentDisplay : '0원'],
+        ['승계 보증금', totalDeposit > 0 ? fmtEok(totalDeposit) : '0원'],
+        ['매매 희망가', askingPriceDisplay],
         [
           '임대 가능 규모',
           gfaSqm > 0
@@ -312,10 +329,10 @@ export function renderYieldSlide(
         [
           hasUnconfirmedFloors
             ? `확인된 ${confirmedFloorCount}개 층 연 임대수입`
-            : expAnnualKrw > 0 && expAnnualKrw !== annualRent
+            : expAnnualKrw > 0 && expAnnualKrw !== annualRent && !hasUnconfirmedRent
               ? '연간 임대수입(현행→기대)'
               : '연간 임대수입',
-          expAnnualKrw > 0 && expAnnualKrw !== annualRent ? `${fmtEok(annualRent)} → ${fmtEok(expAnnualKrw)}` : fmtEok(annualRent),
+          annualRentDisplay,
         ],
         [
           hasUnconfirmedFloors
@@ -325,10 +342,10 @@ export function renderYieldSlide(
               : '승계 보증금',
           expDepKrw > 0 && expDepKrw !== totalDeposit ? `${fmtEok(totalDeposit)} → ${fmtEok(expDepKrw)}` : fmtEok(totalDeposit),
         ],
-        ['매매 희망가', fmtEok(askingPrice)],
+        ['매매 희망가', askingPriceDisplay],
         [
           netInvestLabel,
-          expDepKrw > 0 && netExp !== netAsIs ? `${fmtEok(netAsIs)} → ${fmtEok(netExp)}` : fmtEok(netAsIs),
+          netInvestDisplay,
         ],
       ];
   if (hasUnconfirmedFloors && askingPrice > 0 && annualRent > 0) {
@@ -362,28 +379,36 @@ export function renderYieldSlide(
     : rawAssumption;
   const grossYieldOnAskPct =
     askingPrice > 0 && annualRent > 0 ? ((annualRent / askingPrice) * 100).toFixed(2) : '0.00';
-  const primaryYieldLbl = isZeroIncome
-    ? '현행 임대수익률 (전 층 공실)'
-    : hasUnconfirmedFloors
-      ? '현행 임대수익률 (일부 층 임대차 실사 확인 전)'
-      : isInstitutionalPrimeOffice
-        ? '매매가 대비 임대수익률 (임대료 기준 · 운영비 차감 전)'
-        : capAsIs > 0
-          ? '현행 임대수익률 (매매가−보증금 대비)'
-          : '기대수익률 (임대 전환 가정)';
+  const primaryYieldLbl = isAskingPriceMissing
+    ? '현행 임대수익률 (매매가 미정)'
+    : hasUnconfirmedRent
+      ? '현행 임대수익률 (미입력 호실 포함)'
+      : isZeroIncome
+        ? '현행 임대수익률 (전 층 공실)'
+        : hasUnconfirmedFloors
+          ? '현행 임대수익률 (일부 층 임대차 실사 확인 전)'
+          : isInstitutionalPrimeOffice
+            ? '매매가 대비 임대수익률 (임대료 기준 · 운영비 차감 전)'
+            : capAsIs > 0
+              ? '현행 임대수익률 (매매가−보증금 대비)'
+              : '기대수익률 (임대 전환 가정)';
   const isGenuineVacantHtml =
     isAllVacantNoDeposit &&
     askingPrice > 0 &&
     (vacantCountHtml > 0 || Number(data.vacancyPct ?? 0) >= 100);
-  const primaryYieldVal = isGenuineVacantHtml
-    ? '임대수입 없음'
-    : isZeroIncome
-      ? '0.00%'
-      : hasUnconfirmedFloors
-        ? '실사 후 확정'
-        : isInstitutionalPrimeOffice
-          ? `${grossYieldOnAskPct}%`
-          : `${(capAsIs > 0 ? capAsIs : capStab).toFixed(2)}%`;
+  const primaryYieldVal = isAskingPriceMissing
+    ? '매매가 미정'
+    : hasUnconfirmedRent
+      ? '확인 후 산출'
+      : isGenuineVacantHtml
+        ? '임대수입 없음'
+        : isZeroIncome
+          ? '0.00%'
+          : hasUnconfirmedFloors
+            ? '실사 후 확정'
+            : isInstitutionalPrimeOffice
+              ? `${grossYieldOnAskPct}%`
+              : `${(capAsIs > 0 ? capAsIs : capStab).toFixed(2)}%`;
 
   const netInvestSharePct =
     askingPrice > 0 ? ((netAsIs / askingPrice) * 100).toFixed(1) : '0.0';
@@ -655,7 +680,11 @@ export function renderYieldSlide(
                 ? '전체 미임대 (신규 임대 구성 대상)'
                 : deltaPct > 0.01
                   ? `전환 후 수익률 +${deltaPct.toFixed(2)}%p 개선 (${capAsIs.toFixed(2)}% → ${capStab.toFixed(2)}%)`
-                  : `월 임대료 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 (현행 계약 기준)`
+                  : hasUnconfirmedRent
+                    ? confirmedAnnualRentKrw > 0
+                      ? `확인 월 임대료 ${Math.round(confirmedAnnualRentKrw / 12 / 10_000).toLocaleString('ko-KR')}만 원 (미입력 ${missingRentCount}건 제외)`
+                      : '상세 임대료 실사 확인 후 산출'
+                    : `월 임대료 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 (현행 계약 기준)`
             }</div>
             <div class="ybb-sub">${
               isAllVacantNoDeposit
@@ -670,9 +699,11 @@ export function renderYieldSlide(
             <div class="ybb-val">${
               isAllVacantNoDeposit
                 ? esc(yieldLabels.vacantFallbackHeadline)
-                : hasRoneData && netLandPerPyMan > 0
-                  ? `${isV25Yield ? '보증금 승계 토지' : '보증금 차감 토지'} ${netLandDisp} · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
-                  : `초기 지급액 ${netEokBandHtml} (매매가 ${askEokBandHtml} − 보증금 ${depEokBandHtml})`
+                : isAskingPriceMissing
+                  ? `매매 희망가 협의(미정) · 승계 보증금 ${depEokBandHtml} 원`
+                  : hasRoneData && netLandPerPyMan > 0
+                    ? `${isV25Yield ? '보증금 승계 토지' : '보증금 차감 토지'} ${netLandDisp} · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
+                    : `초기 지급액 ${netEokBandHtml} (매매가 ${askEokBandHtml} − 보증금 ${depEokBandHtml})`
             }</div>
             <div class="ybb-sub">${
               isAllVacantNoDeposit

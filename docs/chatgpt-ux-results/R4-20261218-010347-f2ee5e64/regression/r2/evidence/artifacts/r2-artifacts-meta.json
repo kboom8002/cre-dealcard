@@ -1,0 +1,95 @@
+{
+  "generatedAt": "2026-12-17T23:49:10.504Z",
+  "pptx": {
+    "published_940": {
+      "filename": "d-A-published-940.pptx",
+      "sha256": "443bf1165e0f5d37518a936e448ebea6024cfe34465b9c01db21ec38292b40ea",
+      "bytes": 1104775,
+      "slides": 9,
+      "amounts": "deposit=13000;monthlyRent=940",
+      "scanOk": true
+    },
+    "draft_950": {
+      "filename": "d-A-draft-950.pptx",
+      "sha256": "23664ca0d28daef9c42b4b20bff4bed05e41f85aea8f9a758f361fc7492947ff",
+      "bytes": 1104770,
+      "slides": 9,
+      "amounts": "deposit=13000;monthlyRent=950",
+      "scanOk": true
+    }
+  },
+  "negativeControl": {
+    "blockedUnmaskedHtml": true,
+    "hitCount": 2
+  },
+  "denyTokens": {
+    "published_940": {
+      "addressDetailTokens": [
+        "서울시 마포구 동교동 123-45 TEST-PRIVATE-LOT-123-45",
+        "서울시 마포구 동교로 123 가상 강변빌딩",
+        "서울시 마포구 동교동 123-45",
+        "동교동 123-45",
+        "동교로 123",
+        "123-45",
+        "강변빌딩"
+      ],
+      "buildingNameTokens": [
+        "가상 강변빌딩"
+      ],
+      "tenantNameTokens": [
+        "TEST-PRIVATE-SHOP-Q"
+      ],
+      "ownerPhoneTokens": [
+        "010-0000-0000"
+      ],
+      "privateMemoTokens": [
+        "TEST-PRIVATE-MEMO · 소유주 010-0000-0000",
+        "TEST-PRIVATE-LOT-123-45",
+        "TEST-PRIVATE-SHOP-Q",
+        "TEST-PRIVATE-MEMO",
+        "소유주 010-0000-0000"
+      ],
+      "allowedBrokerTokens": [
+        "[SIMULATED] 가상중개법인",
+        "서울특별시 마포구 양화로 100",
+        "11440-2026-00001",
+        "02-000-0000",
+        "김시험"
+      ]
+    },
+    "draft_950": {
+      "addressDetailTokens": [
+        "서울시 마포구 동교동 123-45 TEST-PRIVATE-LOT-123-45",
+        "서울시 마포구 동교로 123 가상 강변빌딩",
+        "서울시 마포구 동교동 123-45",
+        "동교동 123-45",
+        "동교로 123",
+        "123-45",
+        "강변빌딩"
+      ],
+      "buildingNameTokens": [
+        "가상 강변빌딩"
+      ],
+      "tenantNameTokens": [
+        "TEST-PRIVATE-SHOP-Q"
+      ],
+      "ownerPhoneTokens": [
+        "010-0000-0000"
+      ],
+      "privateMemoTokens": [
+        "TEST-PRIVATE-MEMO · 소유주 010-0000-0000",
+        "TEST-PRIVATE-LOT-123-45",
+        "TEST-PRIVATE-SHOP-Q",
+        "TEST-PRIVATE-MEMO",
+        "소유주 010-0000-0000"
+      ],
+      "allowedBrokerTokens": [
+        "[SIMULATED] 가상중개법인",
+        "서울특별시 마포구 양화로 100",
+        "11440-2026-00001",
+        "02-000-0000",
+        "김시험"
+      ]
+    }
+  }
+}

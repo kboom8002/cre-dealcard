@@ -10,6 +10,8 @@ import {
   extractAddressQueryFromMemo,
   extractMemoStructuredFacts,
   parseMemoIntoCard4,
+  reconcileCard4WithLinkedIm,
+  type LinkedImSpecSummary,
   type UnconvertedMemoItem,
 } from "@/lib/deal-card/memo-pairing";
 import { cleanBlindPoints } from "@/lib/deal-card/blind-guard";
@@ -49,6 +51,10 @@ export interface BuildingListItem {
   memoText?: string;
   pairedMemoId?: string;
   generationSource?: DealCardGenerationSource;
+  /** 연결된 기본 IM ID 및 요약 스냅샷 (배치 요약 기반, 행별 추가 네트워크 조회 없음) */
+  buildingId?: string;
+  linkedImSummary?: LinkedImSpecSummary | null;
+  photoUploadFailed?: boolean;
   /** 신규 생성 직후 아직 메모에서 딜카드 생성을 실행하기 전인 1단계 상태 */
   awaitingMemoGeneration?: boolean;
   ownerUserId?: string;
@@ -331,37 +337,118 @@ export function isSampleDealCardItem(
   return regionText.includes("서교동") || regionText.includes("양평동");
 }
 
-export function describeDealCardStatus(item: BuildingListItem) {
+const CANARY_STATUS_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/i;
+
+export interface DescribeDealCardStatusOptions {
+  linkedImSummary?: LinkedImSpecSummary | null;
+  isLinkedImLoading?: boolean;
+  photoUploadFailed?: boolean;
+}
+
+export function describeDealCardStatus(
+  item: BuildingListItem,
+  opts?: DescribeDealCardStatusOptions,
+) {
   const readiness = evaluateDealCardReadiness(item.card4, {
     awaitingMemoGeneration: item.awaitingMemoGeneration,
   });
   const itemBlind = readiness.blindResult;
   const isCardReady = readiness.isReady;
   const hasDeliveryLog = Boolean(item.deliveryLogs && item.deliveryLogs.length > 0);
-  const statusTitle = !itemBlind.isValid
+  const resolvedLinkedIm =
+    opts?.linkedImSummary !== undefined ? opts.linkedImSummary : item.linkedImSummary ?? null;
+  const imReconciliation = resolvedLinkedIm
+    ? reconcileCard4WithLinkedIm(item.card4, resolvedLinkedIm, {
+        cardBuildingId: item.buildingId || resolvedLinkedIm.buildingId,
+        cardOwnerId: item.ownerUserId ?? null,
+        imOwnerId: resolvedLinkedIm.ownerId ?? item.ownerUserId ?? null,
+        imBuildingIdVerified: resolvedLinkedIm.hasVerifiedBuildingId !== false,
+        imTargetStatus: "linked",
+      })
+    : null;
+  const hasCanary =
+    CANARY_STATUS_RE.test(item.card4.headline || "") ||
+    CANARY_STATUS_RE.test(item.card4.region || "") ||
+    CANARY_STATUS_RE.test(item.card4.use || "") ||
+    CANARY_STATUS_RE.test(item.card4.area || "") ||
+    CANARY_STATUS_RE.test(item.card4.priceBand || "") ||
+    (item.card4.points || []).some((p) => CANARY_STATUS_RE.test(p || ""));
+  const hasPhotoFailure = Boolean(opts?.photoUploadFailed || item.photoUploadFailed);
+  const hasConflict =
+    !itemBlind.isValid ||
+    !readiness.priceBandValid ||
+    readiness.priceConflicts.length > 0 ||
+    hasCanary ||
+    hasPhotoFailure ||
+    (!imReconciliation?.verificationPending && Boolean(imReconciliation?.blocked));
+  const isVerificationPending = Boolean(
+    opts?.isLinkedImLoading || imReconciliation?.verificationPending,
+  );
+  const hasPublishedDirty = Boolean(
+    item.status === "sent" &&
+      ((item.publishedHeadline &&
+        item.publishedHeadline.trim() !== (item.card4.headline || "").trim()) ||
+        (item.publishedCard4 &&
+          JSON.stringify(item.publishedCard4) !== JSON.stringify(item.card4))),
+  );
+  const draftWarningLabel =
+    item.status === "sent" && hasConflict
+      ? "수정본 면적 확인 필요"
+      : item.status === "sent" && hasPublishedDirty
+      ? "수정본 반영 전"
+      : null;
+
+  const statusTitle = hasPhotoFailure
+    ? "실패한 사진 업로드를 확인해 주세요"
+    : !itemBlind.isValid || hasCanary
     ? "지번·건물명·호가 등 비공개 식별 정보를 확인해 주세요"
-    : !readiness.priceBandValid
+    : imReconciliation?.blocked
+    ? imReconciliation.brokerComparisonLabel ||
+      imReconciliation.reasons[0] ||
+      "연결된 기본 IM과 면적을 확인해 주세요"
+    : !readiness.priceBandValid || readiness.priceConflicts.length > 0
     ? readiness.priceBandReason || "블라인드 가격 구간을 확인해 주세요"
+    : isVerificationPending
+    ? "연결된 기본 IM 면적 정보를 확인하고 있습니다"
     : item.status === "sent"
-    ? hasDeliveryLog
-      ? "공개 링크가 열려 있고, 중개사 전달 기록이 남아 있습니다"
-      : "발행됨 · 링크 공개 중 (복사나 카톡 창 열기만으로는 전달 기록이 남지 않습니다)"
+    ? draftWarningLabel
+      ? `고객 공개 중 · ${draftWarningLabel}`
+      : hasDeliveryLog
+      ? "고객 공개 중 · 중개사 전달 기록이 남아 있습니다"
+      : "고객 공개 중 (복사나 카톡 창 열기만으로는 전달 기록이 남지 않습니다)"
     : isCardReady
-    ? "필수 항목 입력 완료 — [카톡으로 보내기]를 누르면 '발행됨'으로 전환됩니다"
-    : "권역·용도·면적·가격대와 장점 1개 이상을 입력하면 '준비 완료'가 됩니다";
+    ? "필수 항목 입력 완료 — [카톡으로 보내기]로 고객에게 공개할 수 있습니다"
+    : "지역·용도·가격대와 장점 1개 이상을 입력하면 '보낼 준비 완료'가 됩니다";
+
   const simpleStatus: { label: string; tone: ListStatusTone } =
-    !itemBlind.isValid || !readiness.priceBandValid
-      ? { label: "확인 필요", tone: "warn" }
-      : item.status === "sent"
-      ? { label: hasDeliveryLog ? "전달 기록됨" : TERMS.statusPublished, tone: "sent" }
+    item.status === "sent"
+      ? hasDeliveryLog && !draftWarningLabel
+        ? { label: "전달 기록됨", tone: "sent" }
+        : { label: "고객 공개 중", tone: "sent" }
+      : hasConflict
+      ? { label: "면적 확인 필요", tone: "warn" }
+      : isVerificationPending
+      ? { label: "확인 중", tone: "draft" }
       : isCardReady
-      ? { label: "준비 완료", tone: "ready" }
+      ? { label: "보낼 준비 완료", tone: "ready" }
       : { label: TERMS.statusDraft, tone: "draft" };
+
   const rowTitle =
     item.awaitingMemoGeneration && !item.region
       ? "새 메모 · 딜카드 작성 중"
       : item.title || "새 딜카드";
-  return { itemBlind, isCardReady, readiness, statusTitle, simpleStatus, rowTitle };
+  return {
+    itemBlind,
+    isCardReady,
+    readiness,
+    imReconciliation,
+    hasConflict,
+    isVerificationPending,
+    draftWarningLabel,
+    statusTitle,
+    simpleStatus,
+    rowTitle,
+  };
 }
 
 export function isBlankDealCardDraft(item: BuildingListItem | null | undefined): boolean {

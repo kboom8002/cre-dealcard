@@ -312,12 +312,12 @@ describe("CRE DealCard 2차 재감사 G08 (R2-G08-01..R2-G08-06)", () => {
     h.searchParamsStr = "filter=all";
     await renderReactiveInbox(anonSix);
 
-    // 트리아지 요약: 회신할 요청 0건, 오늘 다시 연락 0건, 익명 매물 반응 6건
+    // 트리아지 요약: 회신할 요청 0건, 오늘 다시 연락 0건, 익명으로 본 매물 6건
     const triageText =
       container.querySelector('[data-testid="inbox-triage-summary"]')?.textContent || "";
     expect(triageText).toContain("회신할 요청0건");
     expect(triageText).toContain("오늘 다시 연락0건");
-    expect(triageText).toContain("익명 매물 반응6건");
+    expect(triageText).toContain("익명으로 본 매물6건");
 
     // '오늘 할 일' 카운트가 14회 익명 열람 때문에 1로 올라가면 안 됨 (반드시 0)
     const actionQueueChip = container.querySelector(

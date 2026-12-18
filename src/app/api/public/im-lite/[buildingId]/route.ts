@@ -36,6 +36,51 @@ import {
 
 const log = createModuleLogger("public-im-lite");
 
+const PUBLIC_CANARY_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
+
+function scrubPublicCanaries<T>(value: T, depth = 0): T {
+  if (depth > 8 || value === null || value === undefined) return value;
+  if (typeof value === "string") {
+    return value.replace(PUBLIC_CANARY_RE, "").replace(/\s{2,}/g, " ").trim() as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => scrubPublicCanaries(item, depth + 1)) as unknown as T;
+  }
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === "memoText" || k === "exactAddress" || k === "pnu" || k === "managementName" || k === "internalCode" || k === "exif" || k === "exifText") {
+        continue;
+      }
+      out[k] = scrubPublicCanaries(v, depth + 1);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function sanitizePublicPhotoList(rawPhotos: unknown[]): Array<Record<string, unknown>> {
+  const safe: Array<Record<string, unknown>> = [];
+  for (const p of rawPhotos) {
+    if (!p || typeof p !== "object") continue;
+    const rec = p as Record<string, unknown>;
+    if (rec.excluded === true || rec.uploadFailed === true || rec.failed === true) continue;
+    const st = typeof rec.status === "string" ? rec.status.toLowerCase() : "";
+    if (st === "failed" || st === "error" || st === "uploading" || st === "pending") continue;
+    const url = typeof rec.url === "string" ? rec.url.trim() : "";
+    if (!url || /^(?:blob:|data:)/i.test(url)) continue;
+    const cleaned = scrubPublicCanaries(rec);
+    safe.push(cleaned);
+  }
+  return safe;
+}
+
+function isDbReadFailure(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  if (err.code === "PGRST116") return false;
+  return !isPreCutoverSchemaError(err);
+}
+
 function coarsenCoordinates(
   coords: unknown,
 ): { lat: number; lng: number } | null {
@@ -332,11 +377,14 @@ export async function GET(
       );
     }
 
-    const { data: buildingAccess } = await supabase
+    const { data: buildingAccess, error: buildingAccessErr } = await supabase
       .from("building_ssot_lite")
       .select("owner_id, status")
       .eq("id", buildingId)
       .maybeSingle();
+    if (isDbReadFailure(buildingAccessErr)) {
+      return buildGovernanceUnavailableResponse();
+    }
     const buildingOwnerId: string | null = buildingAccess?.owner_id ?? wsGuard.ownerId ?? null;
     if (
       buildingAccess &&
@@ -356,7 +404,7 @@ export async function GET(
       const allowedStatuses = isOwnerOrAdmin(viewer, buildingOwnerId)
         ? ["published", "broker_reviewed", "draft"]
         : ["published", "broker_reviewed"];
-      const { data: latestDoc } = await supabase
+      const { data: latestDoc, error: latestDocErr } = await supabase
         .from('document_objects')
         .select('id')
         .eq('building_id', buildingId)
@@ -365,6 +413,9 @@ export async function GET(
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (isDbReadFailure(latestDocErr)) {
+        return buildGovernanceUnavailableResponse();
+      }
 
       if (latestDoc?.id) {
         resolvedDocId = latestDoc.id;
@@ -383,6 +434,10 @@ export async function GET(
         .eq("id", resolvedDocId)
         .eq("building_id", buildingId)
         .single();
+
+      if (isDbReadFailure(docError)) {
+        return buildGovernanceUnavailableResponse();
+      }
 
       // WP-7.3D P2-8: a document without a status is NOT public (was `!document.status ||` →
       // allowed). Only the owner/admin may preview such rows.
@@ -476,7 +531,7 @@ export async function GET(
           : Array.isArray(document.body.photo_urls)
           ? document.body.photo_urls.map((url: string) => ({ url, category: "exterior" }))
           : [];
-        const docPhotos = rawDocPhotos.filter((p: any) => p && p.excluded !== true && p.url);
+        const docPhotos = sanitizePublicPhotoList(rawDocPhotos);
 
         const isBlindDocResponse =
           !isPrivilegedDocViewer &&
@@ -509,10 +564,15 @@ export async function GET(
           ? []
           : document.body.rent_roll || document.body.floor_leases || ssotSummary.floor_leases || [];
 
-        const doc = {
+        const blindFallbackName = `${ssotSummary.area_signal || "핵심 상권"} ${ssotSummary.asset_type || "상업용 자산"}`;
+        const resolvedBlindDisplayName = isBlindDocResponse
+          ? blindFallbackName
+          : document.body.buildingName || blindFallbackName;
+
+        const doc = scrubPublicCanaries({
           buildingId,
-          blindName: document.body.buildingName || `${ssotSummary.area_signal || "핵심 상권"} ${ssotSummary.asset_type || "상업용 자산"}`,
-          fullName: document.body.buildingName || `${ssotSummary.area_signal || "핵심 상권"} ${ssotSummary.asset_type || "상업용 자산"}`,
+          blindName: resolvedBlindDisplayName,
+          fullName: resolvedBlindDisplayName,
           areaSignal: ssotSummary.area_signal,
           assetType: ssotSummary.asset_type,
           priceBand: ssotSummary.price_band,
@@ -539,7 +599,7 @@ export async function GET(
           basicImDocument: document.body.basicImDocument || undefined,
           broker_extras: stripPrivateBrokerMemo(document.body.broker_extras) || undefined,
           posture: document.body.investment_posture || document.body.posture || "income",
-        };
+        });
 
         return NextResponse.json(
           { ok: true, data: doc, source: "document_objects" },
@@ -773,7 +833,7 @@ export async function GET(
         ? coarsenCoordinates(rawSsotCoords)
         : rawSsotCoords;
 
-    const doc = {
+    const doc = scrubPublicCanaries({
       buildingId: ssot.id,
       blindName: `${ssot.area_signal} ${ssot.asset_type}`,
       fullName: `${ssot.area_signal} ${ssot.asset_type}`, // Blinded for now
@@ -792,9 +852,9 @@ export async function GET(
         description: "렌트롤, 캐시플로우, 도면 등이 포함된 30페이지 분량의 Full IM은 중개인 승인 후 열람 가능합니다.",
       },
       protectedFieldsRemoved,
-      photos: layers.photos || [],
+      photos: sanitizePublicPhotoList(Array.isArray(layers.photos) ? layers.photos : []),
       coordinates: safeSsotCoords,
-    };
+    });
 
     return NextResponse.json(
       {

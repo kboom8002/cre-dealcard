@@ -125,9 +125,9 @@ export function formatImDisclosureScopeLabel(policy?: Partial<ImDisclosurePolicy
 }
 
 const NON_ADMIN_MYEON_OR_GA =
-  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래)가(?![가-힣A-Za-z0-9]))';
+  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래|상|자|단|호)가(?![가-힣A-Za-z0-9]))';
 const NON_UNIT_AFTER_NUM =
-  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대))';
+  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대|곳|개소|건|실|명|세대|필지))';
 const NON_ROAD_COMMON_SUFFIX =
   '(?!(?:[0-9]+차로|왕복[0-9]*차로|일방통행로|진입로|보행로|산책로|출입로|이면도로)(?![가-힣A-Za-z0-9]))';
 
@@ -156,7 +156,7 @@ export function maskImAddressToDong(
   }
 
   let cleaned = raw
-    .replace(/\bTEST-PRIVATE-[A-Za-z0-9_-]*/gi, '')
+    .replace(/\b(?:TEST-PRIVATE-[A-Za-z0-9_-]*|QA-(?:PRIVATE|SECRET|HIDDEN|EXIF)-[A-Za-z0-9_-]*)/gi, '')
     .replace(/\s*\([^)]*(?:로|길|번지|빌딩|타워|프라자|플라자|센터|사옥|오피스|상가|호|층|\d)[^)]*\)/g, '')
     .replace(/\s*\([^)]*(?:동(?:\d+가)?|읍|면|리)\s*\)/g, '')
     .replace(/\s+외\s+\d+\s*필지\s*$/g, '')
@@ -216,7 +216,7 @@ export function maskImAddressInProse(
     'g',
   );
   return raw
-    .replace(/\bTEST-PRIVATE-[A-Za-z0-9_-]*/gi, '')
+    .replace(/\b(?:TEST-PRIVATE-[A-Za-z0-9_-]*|QA-(?:PRIVATE|SECRET|HIDDEN|EXIF)-[A-Za-z0-9_-]*)/gi, '')
     .replace(lotInProseRe, '$1')
     .replace(roadInProseRe, '')
     .replace(/[ \t]{2,}/g, ' ')
@@ -250,7 +250,7 @@ function extractCleanUseWithoutTenant(rawUse: string, rawTenant: string): string
       .trim();
   }
   cleanUse = cleanUse
-    .replace(/\bTEST-PRIVATE-[A-Za-z0-9_-]*/gi, '')
+    .replace(/\b(?:TEST-PRIVATE-[A-Za-z0-9_-]*|QA-(?:PRIVATE|SECRET|HIDDEN|EXIF)-[A-Za-z0-9_-]*)/gi, '')
     .replace(/^\s*[-·/]\s*|\s*[-·/]\s*$/g, '')
     .trim();
   if (cleanUse === '-') return '';

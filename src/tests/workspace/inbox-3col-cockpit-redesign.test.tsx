@@ -266,12 +266,12 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
     expect(editorSlot.querySelector('[data-testid="inbox-send-email-btn"]')).not.toBeNull();
     expect(editorSlot.querySelector('[data-testid="inbox-editor-primary-tabs"]')).toBeNull();
 
-    // 3열(PreviewSlot): 고객 요약 + 통화 메모/타임라인 상시 노출 + 접이식 링크 관리 기본 닫힘
+    // 3열(PreviewSlot): 고객 요약 + 통화 메모/타임라인 상시 노출, 2열(EditorSlot) 접이식 링크 관리 기본 닫힘
     const previewSlot = container.querySelector('[data-testid="inbox-preview-slot"]') as HTMLElement;
     expect(previewSlot.querySelector('[data-testid="inbox-outbound-channel-bar"]')).toBeNull();
     expect(previewSlot.querySelector('[data-testid="inbox-tab-panel-history"]')).not.toBeNull();
     expect(previewSlot.textContent).toContain("통화 기록: 다음 주 화요일 현장 답사 희망");
-    const govDisclosure = previewSlot.querySelector(
+    const govDisclosure = editorSlot.querySelector(
       '[data-testid="inbox-link-governance-disclosure"]'
     ) as HTMLDetailsElement;
     expect(govDisclosure).not.toBeNull();
@@ -302,7 +302,8 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
 
     const convertCard = container.querySelector('[data-testid="inbox-anon-convert-card"]');
     expect(convertCard).not.toBeNull();
-    expect(convertCard?.textContent).toContain("영등포구 양평동4가 업무시설 · 익명 열람 3회");
+    expect(convertCard?.textContent).toContain("영등포구 양평동4가 업무시설");
+    expect(convertCard?.textContent).toContain("익명 관심 매물 1건 · 같은 매물 열람 3회");
     expect(convertCard?.textContent).toContain("고객 신원은 아직 확인되지 않았습니다");
     const convertBtn = container.querySelector('[data-testid="inbox-convert-anon-btn"]') as HTMLButtonElement;
     await act(async () => {

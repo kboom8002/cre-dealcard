@@ -1,0 +1,39 @@
+{
+  "generatedAt": "2026-12-18T02:42:48.992Z",
+  "pptx": {
+    "r3_580": {
+      "filename": "r3-dA-580.pptx",
+      "sha256": "c7d0bbe3556e8b3dcae9e784e2db22881ff15a338f2e108b0bfa9acba6c12b48",
+      "bytes": 1104798,
+      "slides": 9,
+      "amounts": "deposit=8500;monthlyRent=580",
+      "scanOk": true,
+      "hits": []
+    },
+    "r3_950": {
+      "filename": "r3-dA-950.pptx",
+      "sha256": "39182a1fa31f483dd97b43ab71dc4e8e98c3802267c55038852231f029f9886d",
+      "bytes": 1104788,
+      "slides": 9,
+      "amounts": "deposit=13000;monthlyRent=950",
+      "scanOk": true,
+      "hits": []
+    }
+  },
+  "pdf": {
+    "r3_580": {
+      "filename": "r3-dA-580.pdf",
+      "sha256": "ebf4ef4ce2521e9a5422a0869652913a8f3f3c3ec06e04f1d4e0ff92d45761e9",
+      "bytes": 661098,
+      "pages": 9,
+      "slide6Png": "evidence/artifacts/r3-pdf-slide6-580.png"
+    },
+    "r3_950": {
+      "filename": "r3-dA-950.pdf",
+      "sha256": "dbc4bd7a901670fd0af0563030f41e77d22ce13c5cc7257c33dd2f5423e0c21d",
+      "bytes": 661248,
+      "pages": 9,
+      "slide6Png": "evidence/artifacts/r3-pdf-slide6-950.png"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   CalendarClock,
@@ -65,6 +65,7 @@ export interface NewsletterSendStepPanelProps {
   onReloadSubscribers?: () => void;
   sendDecision?: NewsletterSendDecision;
   sending: boolean;
+  publishFailed?: boolean;
   isPublished?: boolean;
   isDirty?: boolean;
   isPastPublished?: boolean;
@@ -122,6 +123,10 @@ const SEND_MODE_OPTIONS: readonly {
   },
 ] as const;
 
+const EMPTY_QUIET_HOURS_SUBSCRIBE = () => () => {};
+const getQuietHoursClientSnapshot = () => isQuietHoursKst(new Date());
+const getQuietHoursServerSnapshot = () => false;
+
 export function NewsletterSendStepPanel({
   editionId = null,
   originState: controlledOriginState,
@@ -147,6 +152,7 @@ export function NewsletterSendStepPanel({
   onReloadSubscribers,
   sendDecision: controlledSendDecision,
   sending,
+  publishFailed = false,
   isPublished = false,
   isDirty = false,
   isPastPublished = false,
@@ -180,7 +186,11 @@ export function NewsletterSendStepPanel({
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [scheduleRecommendedToast, setScheduleRecommendedToast] = useState(false);
   const [localSendMode, setLocalSendMode] = useState<SendDeliveryMode>("now");
-  const [clientQuietHours, setClientQuietHours] = useState(false);
+  const clientQuietHours = useSyncExternalStore(
+    EMPTY_QUIET_HOURS_SUBSCRIBE,
+    getQuietHoursClientSnapshot,
+    getQuietHoursServerSnapshot,
+  );
   const [honorificPreset, setHonorificPreset] = useState<KakaoHonorificPreset>("ceo");
   const [useShortUrl, setUseShortUrl] = useState(true);
   const [vipCopied, setVipCopied] = useState(false);
@@ -189,14 +199,9 @@ export function NewsletterSendStepPanel({
   const [missingWebPublishHandlerError, setMissingWebPublishHandlerError] = useState<string | null>(
     null,
   );
-  useEffect(() => {
-    setClientQuietHours(isQuietHoursKst(new Date()));
-  }, []);
-  useEffect(() => {
-    if (onPublishWebOnly) {
-      setMissingWebPublishHandlerError(null);
-    }
-  }, [onPublishWebOnly]);
+  const effectiveMissingWebPublishHandlerError = onPublishWebOnly
+    ? null
+    : missingWebPublishHandlerError;
 
   const resolvedAudienceCount =
     selectedAudienceCount ??
@@ -220,6 +225,13 @@ export function NewsletterSendStepPanel({
     headline,
   });
   const decision = controlledSendDecision ?? computedDecision;
+  const hasLoadError = Boolean(subscribersLoadError && subscribersLoadError.trim().length > 0);
+  const isSubscriberStateConfirmed = !subscribersLoading && !hasLoadError;
+  const isConfirmedZeroSubscribers = isSubscriberStateConfirmed && subscriberCount === 0;
+  const isSegmentZeroWithSubscribers =
+    isSubscriberStateConfirmed &&
+    subscriberCount > 0 &&
+    (resolvedAudienceCount === 0 || resolvedEligibleCount === 0);
   const emailBlocked = emailBlockedProp ?? decision.emailBlocked;
 
   const derivedShortUrl = React.useMemo(() => {
@@ -324,12 +336,16 @@ export function NewsletterSendStepPanel({
     }
   };
   const sendMode: SendDeliveryMode = controlledSendDecision
-    ? controlledSendDecision.selectedRadioMode === "web_only"
-      ? "web_only"
-      : controlledSendDecision.effectiveMode
+    ? isSegmentZeroWithSubscribers && rawDesiredSendMode !== "web_only"
+      ? rawDesiredSendMode
+      : controlledSendDecision.selectedRadioMode === "web_only"
+        ? "web_only"
+        : controlledSendDecision.effectiveMode
     : rawDesiredSendMode;
   const selectedRadioMode: SendDeliveryMode | null = controlledSendDecision
-    ? controlledSendDecision.selectedRadioMode
+    ? isSegmentZeroWithSubscribers && rawDesiredSendMode !== "web_only"
+      ? rawDesiredSendMode
+      : controlledSendDecision.selectedRadioMode
     : rawDesiredSendMode;
   const emailRadiosDisabled = decision.emailRadiosDisabled || Boolean(emailBlockedProp);
   const emailDisabledReasonLabel =
@@ -391,13 +407,13 @@ export function NewsletterSendStepPanel({
       role="tabpanel"
       aria-labelledby="newsletter-tab-send"
       data-origin-state={resolvedOriginState}
-      className="space-y-5"
+      className="space-y-5 pb-6"
     >
       {resolvedOriginState === "conflict_or_error" && (
         <section
           data-testid="send-step-conflict-notice"
           role="alert"
-          className="rounded-2xl border border-rose-300 bg-rose-50 p-4 text-rose-950 flex flex-wrap items-center justify-between gap-3"
+          className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-rose-950 flex flex-wrap items-center justify-between gap-3"
         >
           <div className="space-y-1">
             <p className="text-base font-extrabold">
@@ -423,7 +439,7 @@ export function NewsletterSendStepPanel({
         <section
           data-testid="send-runtime-warning"
           role="alert"
-          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 space-y-1.5"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 space-y-1.5"
         >
           <p className="text-base font-extrabold">
             {!sendRuntimeStatus.sendEnabled
@@ -445,7 +461,7 @@ export function NewsletterSendStepPanel({
         <section
           data-testid="quiet-hours-warning"
           role="alert"
-          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 space-y-2"
+          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 space-y-2"
         >
           <p className="text-base font-extrabold">
             야간 발송 제한 시간대입니다 (21:00 ~ 08:00 KST)
@@ -482,10 +498,15 @@ export function NewsletterSendStepPanel({
         <MagazinePublishChecklist
           headline={headline}
           emptyHeadlineMessage={
-            subscriberCount === 0 || sendMode === "web_only"
-              ? "1단계에서 표지 제목을 입력하면 공개 웹 링크만 발행할 수 있어요 (구독자 0명 · 자동 발송 없음)"
-              : `1단계에서 표지 제목을 입력하면 구독 고객 ${subscriberCount}명 발송을 실행할 수 있어요`
+            !isSubscriberStateConfirmed
+              ? "1단계에서 표지 제목을 입력하면 다음 단계로 진행할 수 있어요"
+              : subscriberCount === 0
+                ? "등록된 구독자가 없습니다. 웹에 공개한 뒤 카톡으로 공유할 수 있습니다."
+                : sendMode === "web_only"
+                  ? "1단계에서 표지 제목을 입력하면 공개 웹 링크만 발행할 수 있어요 (이메일 발송 없음)"
+                  : `1단계에서 표지 제목을 입력하면 구독 고객 ${subscriberCount}명 발송을 실행할 수 있어요`
           }
+          actionLabel={!headline.trim() ? "제목 입력하기" : undefined}
           briefingBody={briefingBody}
           dealCount={selectedDealCount}
           newsCount={enabledNewsCount}
@@ -495,30 +516,58 @@ export function NewsletterSendStepPanel({
           onJumpToStep={onJumpToStep}
         />
 
-        <div onFocusCapture={() => onNotifyEditorFocus("nl-unit-send")}>
-          <SendListSummaryBar
-            targetSegment={targetSegment}
-            onChangeTargetSegment={onChangeTargetSegment}
-            totalSubscriberCount={subscriberCount}
-            highInterestCount={highInterestCount}
-            segmentCounts={segmentCounts}
-            segmentEligibleCounts={segmentEligibleCounts}
-            sendDayLabel={MAGAZINE_SEND_DAY_LABEL}
-          />
-        </div>
+        {subscribersLoading ? (
+          <p
+            role="status"
+            data-testid="send-eligibility-checking-notice"
+            className="rounded-lg border border-[#CBD5E1] bg-white px-4 py-3 text-sm font-semibold text-[#334155]"
+          >
+            대상 확인 중 · 구독자 확인이 끝날 때까지 이메일 발송은 잠겨 있습니다.
+          </p>
+        ) : hasLoadError ? (
+          <div
+            role="alert"
+            data-testid="send-eligibility-error-notice"
+            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-900"
+          >
+            <span>수신 대상을 확인하지 못했어요 · 작성한 원고는 그대로 유지되며 발송은 잠겨 있습니다.</span>
+            {onReloadSubscribers && (
+              <button
+                type="button"
+                data-testid="reload-subscribers-btn"
+                onClick={onReloadSubscribers}
+                className="min-h-[44px] rounded-md border border-rose-400 bg-white px-3.5 py-2 text-sm font-bold text-rose-900 hover:bg-rose-100 cursor-pointer shrink-0"
+              >
+                다시 시도
+              </button>
+            )}
+          </div>
+        ) : subscriberCount > 0 ? (
+          <div onFocusCapture={() => onNotifyEditorFocus("nl-unit-send")}>
+            <SendListSummaryBar
+              targetSegment={targetSegment}
+              onChangeTargetSegment={onChangeTargetSegment}
+              totalSubscriberCount={subscriberCount}
+              highInterestCount={highInterestCount}
+              segmentCounts={segmentCounts}
+              segmentEligibleCounts={segmentEligibleCounts}
+              sendDayLabel={MAGAZINE_SEND_DAY_LABEL}
+            />
+          </div>
+        ) : null}
 
-        {subscriberCount === 0 && (
+        {isConfirmedZeroSubscribers && (
           <section
             data-testid="step3-empty-subscriber-card"
             aria-label="구독 고객 바로 등록"
-            className="rounded-2xl border border-slate-200 bg-[#F8FAFC] p-4 text-[#1D1D1F] space-y-3"
+            className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-4 text-[#1D1D1F] space-y-3"
           >
             <div className="space-y-1">
               <h3 className="text-base font-extrabold text-[#1D1D1F]">
-                등록된 구독 고객이 없습니다
+                등록된 구독자가 없습니다
               </h3>
               <p className="text-sm font-medium text-[#515154]">
-                엑셀 명단을 등록하거나, 구독자 없이 공개 웹 링크만 먼저 발행해 카톡으로 전달할 수 있습니다.
+                웹에 공개한 뒤 카톡으로 공유하거나, 필요할 때 구독자를 등록할 수 있습니다.
               </p>
             </div>
 
@@ -558,7 +607,7 @@ export function NewsletterSendStepPanel({
       {/* 2. 전달 방법 2갈래: ① 카톡으로 직접 전달 vs ② 구독자 이메일 발송 */}
       <section
         aria-label="2. 발송 방식"
-        className="rounded-[10px] border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
+        className="rounded-xl border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
       >
         <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-[#1D1D1F]">
@@ -570,7 +619,7 @@ export function NewsletterSendStepPanel({
           {/* ① 카톡으로 직접 전달 카드 */}
           <div
             data-testid="send-channel-kakao-card"
-            className="rounded-xl border border-amber-300/90 bg-[#FFFDF5] p-3.5 space-y-3"
+            className="rounded-xl bg-[#FFFDF5] p-3.5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-base font-extrabold text-[#1D1D1F]">
@@ -633,7 +682,7 @@ export function NewsletterSendStepPanel({
                 data-testid="toggle-vip-kakao-pack-btn"
                 aria-expanded={isVipPackOpen}
                 onClick={() => setIsVipPackOpen((prev) => !prev)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-bold text-[#334155] hover:bg-amber-100/60 cursor-pointer"
+                className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-bold text-[#334155] hover:bg-amber-100/60 cursor-pointer"
               >
                 <span>{isVipPackOpen ? "호칭·인사말 접기 ▴" : "호칭·인사말 문구 바꾸기 ▾"}</span>
               </button>
@@ -693,7 +742,7 @@ export function NewsletterSendStepPanel({
 
                 <pre
                   data-testid="vip-kakao-preview-text"
-                  className="whitespace-pre-wrap break-words rounded-md border border-amber-200 bg-[#FFFDF5] p-3 font-sans text-sm font-medium leading-relaxed text-[#1D1D1F]"
+                  className="whitespace-pre-wrap break-words rounded-lg bg-[#FFFDF5] p-3 font-sans text-sm font-medium leading-relaxed text-[#1D1D1F]"
                 >
                   {vipGreetingText}
                 </pre>
@@ -784,7 +833,7 @@ export function NewsletterSendStepPanel({
           {/* ② 구독자 이메일 발송 · 웹 링크 발행 카드 */}
           <div
             data-testid="send-channel-email-card"
-            className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-3.5 space-y-3"
+            className="rounded-xl bg-[#F8FAFC] p-3.5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-base font-extrabold text-[#1D1D1F]">
@@ -844,41 +893,13 @@ export function NewsletterSendStepPanel({
             })}
           </div>
 
-          {decision.emailBlockReason === "checking" && (
-            <p
-              role="status"
-              data-testid="send-eligibility-checking-notice"
-              className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700"
-            >
-              대상 확인 중 · 수신 가능 고객 수를 확인하는 동안 이메일 즉시·예약 발송은 잠겨 있습니다.
-            </p>
-          )}
-          {decision.emailBlockReason === "query_error" && (
-            <div
-              role="alert"
-              data-testid="send-eligibility-error-notice"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900"
-            >
-              <span>수신 대상을 확인하지 못했어요 · 이메일 발송이 잠겨 있습니다.</span>
-              {onReloadSubscribers && (
-                <button
-                  type="button"
-                  data-testid="reload-subscribers-btn"
-                  onClick={onReloadSubscribers}
-                  className="min-h-[44px] rounded-md border border-rose-400 bg-white px-3 py-1.5 text-sm font-bold text-rose-900 hover:bg-rose-100 cursor-pointer"
-                >
-                  다시 불러오기
-                </button>
-              )}
-            </div>
-          )}
-          {missingWebPublishHandlerError && (
+          {effectiveMissingWebPublishHandlerError && (
             <p
               role="alert"
               data-testid="web-publish-handler-missing-error"
               className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-rose-900"
             >
-              {missingWebPublishHandlerError}
+              {effectiveMissingWebPublishHandlerError}
             </p>
           )}
 
@@ -952,15 +973,15 @@ export function NewsletterSendStepPanel({
             </div>
           )}
 
-          {isPublished && publicUrl && (
+          {isPublished && publicUrl && !publishFailed && resolvedOriginState !== "conflict_or_error" && (
             <div
               data-testid="step3-published-url-banner"
               aria-label="발행된 공개 독자 링크"
-              className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 text-[#1D1D1F] space-y-2"
+              className="rounded-xl bg-[#F8FAFC] p-3 text-[#1D1D1F] space-y-2"
             >
               <p className="text-sm font-bold flex items-center gap-1.5">
                 <span aria-hidden="true" className="inline-block w-2 h-2 rounded-full bg-[#047857]" />
-                <span>공개 독자 링크</span>
+                <span>{isDirty ? "기존 공개 독자 링크 (새 수정본은 아직 미공개)" : "공개 독자 링크"}</span>
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 py-2">
                 <span
@@ -1092,29 +1113,43 @@ export function NewsletterSendStepPanel({
           </section>
         )}
 
-        {emailBlocked && sendMode !== "web_only" && (
+        {emailBlocked && sendMode !== "web_only" && isSubscriberStateConfirmed && (
           <div
             data-testid="email-dispatch-blocked-banner"
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
           >
             <span className="font-bold">
-              {resolvedAudienceCount === 0
-                ? "선택한 그룹의 구독자가 0명이어서 이메일 발송을 진행할 수 없습니다."
-                : resolvedEligibleCount === 0
-                  ? "선택한 그룹에 이메일 수신이 가능한 구독자가 0명입니다."
-                  : "현재 이메일 발송이 비활성화되어 자동 이메일 발송을 진행할 수 없습니다."}
+              {isSegmentZeroWithSubscribers
+                ? "선택한 조건에 맞는 수신자가 없습니다"
+                : resolvedAudienceCount === 0
+                  ? "선택한 그룹의 구독자가 0명이어서 이메일 발송을 진행할 수 없습니다."
+                  : resolvedEligibleCount === 0
+                    ? "선택한 그룹에 이메일 수신이 가능한 구독자가 0명입니다."
+                    : "현재 이메일 발송이 비활성화되어 자동 이메일 발송을 진행할 수 없습니다."}
             </span>
-            <button
-              type="button"
-              data-testid="step3-publish-web-only-btn"
-              disabled={sending}
-              onClick={triggerWebOnlyPublishFailClosed}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3.5 py-2 text-sm font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
-            >
-              <Link2 className="h-4 w-4" aria-hidden="true" />
-              <span>웹에 공개해 링크 받기</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {isSegmentZeroWithSubscribers && (
+                <button
+                  type="button"
+                  data-testid="step3-reselect-audience-btn"
+                  onClick={() => onChangeTargetSegment("all")}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#1E40AF] bg-white px-3.5 py-2 text-sm font-extrabold text-[#1E40AF] hover:bg-blue-50 cursor-pointer"
+                >
+                  대상 다시 선택
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="step3-publish-web-only-btn"
+                disabled={sending}
+                onClick={triggerWebOnlyPublishFailClosed}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-amber-400 bg-white px-3.5 py-2 text-sm font-extrabold text-amber-950 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+              >
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+                <span>웹에 공개해 링크 받기</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -1147,21 +1182,27 @@ export function NewsletterSendStepPanel({
             onClick={handlePrimaryStep3Execute}
             disabled={
               sending ||
+              !isSubscriberStateConfirmed ||
               selectedRadioMode === null ||
               (sendMode !== "web_only" && emailBlocked)
             }
             aria-busy={sending}
-            className="hidden xl:inline-flex min-h-[52px] items-center justify-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="inline-flex min-h-[56px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {sending ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                 <span>보내는 중…</span>
               </>
+            ) : !isSubscriberStateConfirmed ? (
+              <>
+                <Send className="h-5 w-5" aria-hidden="true" />
+                <span>{subscribersLoading ? "대상 확인 중" : "수신 대상 확인 필요"}</span>
+              </>
             ) : sendMode === "web_only" ? (
               <>
                 <Link2 className="h-5 w-5" aria-hidden="true" />
-                <span>웹 링크만 발행하기</span>
+                <span>웹 공개 내용 확인</span>
               </>
             ) : emailBlocked ? (
               <>

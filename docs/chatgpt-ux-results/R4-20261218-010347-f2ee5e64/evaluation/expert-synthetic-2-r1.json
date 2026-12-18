@@ -1,0 +1,219 @@
+{
+  "evaluatorId": "expert-synthetic-2",
+  "evaluatorType": "AI 합성 검토자 — 실제 전문가 아님",
+  "evaluatedAt": "2026-12-18T00:30:00Z",
+  "rubricSource": "docs/CREDeal_UX_R4/qa/RUBRIC.md",
+  "axes": [
+    {
+      "name": "시각적 완성도",
+      "weight": 15,
+      "previousBaseline": 13,
+      "raw0to4": 3,
+      "weightedScore": 11.3,
+      "status": "PROVISIONAL_DEDUCTED",
+      "evidencePaths": [
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/before-after/index.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/track-e-design-copy-audit.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/dom/after-metrics.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/home-360-660-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/news-send-0sub-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/inbox-anon-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/im-rentroll-580-1440-17.png"
+      ],
+      "rationale": "4개 주요 화면(BrokerHome4Doors, DealCardListColumn, InboxListColumn, NewsletterSendStepPanel)에서 장식 보더(27→0), 그림자(15→0), 과도한 모서리 반경(14→0)을 체계적으로 감산했고, 홈 360×660 @ 21px 마지막 문 하단도 610px에서 438px(66.4%)로 개선되었다. 그러나 사람 디자이너의 T33 검수(회색조·시각 검토)가 미실행(results.json NOT_RUN)이고, news-send-0sub-390-21.png에서 하단 고정 바가 '대상 확인 중' 안내 카드를 절반 가리면서 저대비 연남색 비활성 버튼을 노출하며, ImBottomActionBar·NewsletterPreviewSlot에 #1D4ED8(6.70:1) 예외가 잔존하여 4점을 부여할 수 없다.",
+      "deductions": [
+        "T33 사람 디자인·회색조 검수 미실행(results.json NOT_RUN)",
+        "after/news-send-0sub-390-21.png 하단 고정 바가 본문 안내 카드를 가리고 비활성 버튼 대비가 낮음",
+        "after/inbox-anon-390-21.png 상단 5단 컨트롤 적층으로 첫 매물 카드 본문이 폴드 아래로 밀림",
+        "ImBottomActionBar.tsx 및 NewsletterPreviewSlot.tsx에 #1D4ED8(6.70:1, DESIGN.md 7:1 미달) 예외 잔존"
+      ]
+    },
+    {
+      "name": "정보 위계",
+      "weight": 15,
+      "previousBaseline": 12,
+      "raw0to4": 3,
+      "weightedScore": 11.3,
+      "status": "PROVISIONAL_DEDUCTED",
+      "evidencePaths": [
+        "docs/CREDeal_UX_R4/knowledge/DESIGN.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/dom/after-metrics.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/home-360-660-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/im-step4-360-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/im-step2-bottom-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/news-send-0sub-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/inbox-anon-390-21.png"
+      ],
+      "rationale": "홈 360×660에서 첫 화면 내 요청 배너·비공개 메모·4개 문·시장동향이 모두 수용되었고, IM 2→4단계 전환 시 scrollTop=0 리셋으로 '+ 사진 추가'(top=161px, #1E40AF)가 즉시 최상단에 배치되었다. 반면 IM 2단계 하단(im-step2-bottom-390-21.png)에서는 본문 내 '다음 단계 (3단계 핵심장점) →'와 하단 고정 바의 '핵심 장점 작성하기'가 동일 전환 행동을 중복 강조하고, 뉴스 보내기(news-send-0sub-390-21.png)에서도 '제목 입력하기'와 '1단계 제목 입력 후 웹에만 공개' 및 '미리보기 탭으로 →'(상단 탭과 중복)가 동시 노출되어 '활성 영역 주 행동 하나' 원칙을 어긴다.",
+      "deductions": [
+        "after/im-step2-bottom-390-21.png 본문 다음 단계 카드와 하단 고정 바 주 버튼('핵심 장점 작성하기')의 동일 행동 중복",
+        "after/news-send-0sub-390-21.png '제목 입력하기'와 하단 '1단계 제목 입력 후 웹에만 공개'·'미리보기 탭으로 →' 중복 노출",
+        "after/inbox-anon-390-21.png 상단 요약·등록버튼·탭·필터·검색이 화면 대부분을 차지해 핵심 목록(익명 열람 카드)이 화면 최하단으로 밀림",
+        "T35(1.8초 첫 노출/8초 메모 진입) 및 T33 현장·전문가 확인 미실행(results.json NOT_RUN)"
+      ]
+    },
+    {
+      "name": "인지 구성",
+      "weight": 15,
+      "previousBaseline": 11,
+      "raw0to4": 3,
+      "weightedScore": 11.3,
+      "status": "PROVISIONAL_DEDUCTED",
+      "evidencePaths": [
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/im-rentroll-580-1440-17.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/inbox-anon-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/home-360-660-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/r4-t10-missing-slide6.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/r4-t10-zero-slide6.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/after-ux-golden.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/after-regression-r2.log"
+      ],
+      "rationale": "임대현황 580만 원 사례에서 좌측 표·선택 행 요약('보증금 500만 원 월세 20만 원 관리비 20만 원')·우측 라이브 미리보기('연 0.91%')가 일치하고, 소통함에서 '등록 고객 0명 · 익명 열람 6건' 및 '이 매물 열람 15회 · 열람자 미확인'으로 열람 수와 인원을 분리해 15명 오인 위험을 제거했다. 그러나 after-ux-golden.log와 after-regression-r2.log에서 MobileRentRollCards(line 497)의 React Hydration 불일치가 발생해 모바일 로드 시 트리가 클라이언트에서 재생성되고 있으며, r4-t10-missing-slide6.png 합계 행이 201호 누락에도 '3개 호실 | 650'만 표기해 확인분(2/3) 구분 근거가 부족하고, 홈에서 '자료 요청 2건'과 '요청 2건'이 중복 표시된다.",
+      "deductions": [
+        "after-ux-golden.log 및 after-regression-r2.log에서 MobileRentRollCards.tsx:497 React Hydration Mismatch(렌트롤 트리 재마운트) 발생",
+        "artifacts/r4-t10-missing-slide6.png 합계 행이 미입력 호실 포함 상태에서 '3개 호실 | 650'으로만 표기되어 '확인분(2/3)' 구분 부족",
+        "after/home-360-660-21.png 상단 배너('자료 요청 2건')와 고객 소통 카드('요청 2건')의 동일 건수 중복 노출",
+        "after/im-rentroll-580-1440-17.png PC 2단계 하단 주 버튼이 '제안서(IM) 완성 · 저장'으로 남아 단계 이동과 전체 완료를 혼동시킬 소지",
+        "T33·T36 실제 60대 중개사 인지 워크스루 미실행(results.json NOT_RUN)"
+      ]
+    },
+    {
+      "name": "가독성",
+      "weight": 10,
+      "previousBaseline": 9,
+      "raw0to4": 2,
+      "weightedScore": 5.0,
+      "status": "DEDUCTED_TRUNCATION_AND_A11Y_GAPS",
+      "evidencePaths": [
+        "docs/CREDeal_UX_R4/knowledge/DESIGN.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/dom/after-metrics.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/im-step4-360-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/inbox-anon-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/dealcards-similar-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/news-send-0sub-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/lint-changed.log"
+      ],
+      "rationale": "홈 h1 대비(15.46:1), #1E40AF 대비(8.72:1), 가로 오버플로 0px는 충족했으나, 21px 큰글씨 모바일 스크린샷에서 실제 잘림이 다수 확인되었다. im-step4-360-21.png 상단 단계 버튼은 '4.사진·완성 … ▾'로 잘려 '4/4' 진행 표시가 소실되었고, inbox-anon-390-21.png 부제목은 '오늘 연락할 고객과 보낼 자료를 처리하는…'로 말줄임 처리되었으며, dealcards-similar-390-21.png 검색 입력칸 안내문('…검[색]')과 카드 부가정보('…근린생활시설 …')가 잘렸다. 또한 news-send-0sub-390-21.png 비활성 하단 버튼은 연남색 배경 위 흰 글씨로 가독 대비가 불량하고, lint-changed.log에는 BrokerHome4Doors.tsx(850행) 및 basic-im-studio(720·983·988행)의 jsx-a11y 위반과 14px 미만 텍스트 금지(no-restricted-syntax) 오류가 남아 있으며, T33 접근성·회색조·초점 순서 실검수도 미수행이다.",
+      "deductions": [
+        "after/im-step4-360-21.png 360px @ 21px에서 '4.사진·완성 …' 말줄임으로 '4/4' 단계 정보 소실",
+        "after/inbox-anon-390-21.png 부제목('…처리하는…') 및 after/dealcards-similar-390-21.png 검색어 안내('…검[색]')·행 정보('근린생활시설 …') 잘림",
+        "after/news-send-0sub-390-21.png 비활성 CTA('1단계 제목 입력 후 웹에만 공개')의 저대비 연남색+흰 글자",
+        "tests/lint-changed.log 내 jsx-a11y 위반(BrokerHome4Doors.tsx:850, basic-im-studio:983/988) 및 14px 미만 토큰 위반(basic-im-studio:720)",
+        "홈 360px 설정 버튼의 가시 문구('설정')와 aria-label('설정 및 도움말') 불일치 및 T33 회색조·키보드 접근성 검수 미실행"
+      ]
+    },
+    {
+      "name": "일관성",
+      "weight": 10,
+      "previousBaseline": 9,
+      "raw0to4": 3,
+      "weightedScore": 7.5,
+      "status": "PROVISIONAL_DEDUCTED",
+      "evidencePaths": [
+        "docs/CREDeal_UX_R4/knowledge/copy.csv",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/track-e-design-copy-audit.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/vitest-r4-and-core.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/home-360-660-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/im-step4-360-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/im-rentroll-580-1440-17.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/news-send-0sub-390-21.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/after/inbox-anon-390-21.png"
+      ],
+      "rationale": "ux-lexicon-guard(209/209) 통과와 카드 반경·무그림자 정합성, PreSend/목록 상태 문구 일치 등은 진전되었다. 그러나 copy.csv 기준의 여러 용어·동사가 레거시 테스트 가드로 인해 미완료 또는 해상도별로 분기되어 있다(홈 '<640px 매물 메모 쓰기' vs 'sm: 새 매물 메모 남기기', 소통함 '익명 매물 반응' 유지, 뉴스 '미리보기 탭으로 →'·'1단계 제목 입력 후 웹에만 공개' 유지, 렌트롤 '상태 확인 3/3호실' 유지, IM 4단계 모바일 '4.사진·완성' vs PC '4. 사진·발행'). T33 전체 공간 문구·탐색 일관성 검수도 미실행이다.",
+      "deductions": [
+        "IM 4단계 명칭 불일치(모바일 '4.사진·완성' vs PC '4. 사진·발행' vs 카드 '건물 사진 첨부 · 발행') 및 2단계 CTA 불일치(모바일 '핵심 장점 작성하기' vs PC '제안서(IM) 완성 · 저장')",
+        "BrokerHome4Doors.tsx 뷰포트별 문구 분기('<640px 매물 메모 쓰기' vs '>=640px 새 매물 메모 남기기')",
+        "copy.csv 미반영 잔존('익명 매물 반응', '미리보기 탭으로 →', '상태 확인 3/3호실') 및 #1D4ED8/#1E40AF CTA 색상 혼재",
+        "T33 사람 기반 표현 사전·탐색 문법 일관성 검수 미실행(results.json NOT_RUN)"
+      ]
+    },
+    {
+      "name": "입력 인체공학",
+      "weight": 15,
+      "previousBaseline": 11,
+      "raw0to4": 2,
+      "weightedScore": 7.5,
+      "status": "DEDUCTED_MISSING_REAL_DEVICE_AND_HYDRATION",
+      "evidencePaths": [
+        "docs/CREDeal_UX_R4/qa/cases.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/results.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/dom/after-metrics.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/after-playwright.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/after-ux-golden.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/lint-changed.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/typecheck.log"
+      ],
+      "rationale": "헤드리스 Playwright 실측(after-metrics.json)에서는 IM 작업 면적 비율(81.5%~85.5%), '+ 사진 추가' 9점 히트테스트(9/9, 60×303px), 렌트롤 붙여넣기·Enter 키 동작이 통과했다. 그러나 RUBRIC과 GOLDEN이 필수 요구하는 실기기 시험 T05(회전·안전영역·선택창 취소), T19(실기기 5호실 숫자 키패드 열림·닫힘), T25(실기기 동일명 파일·카메라 권한 거부·변환 실패) 및 T18 카카오 인앱 실기기 검증이 모두 미실행(NOT_RUN)이며, after-ux-golden.log에서 모바일 렌트롤 마운트 시 MobileRentRollCards Hydration Mismatch로 DOM 트리가 재생성되는 결함이 포착되어 입력 초점·안정성에 직접 감점이 불가피하다.",
+      "deductions": [
+        "실기기 인체공학 검증 T05·T19·T25 전부 미실행(results.json NOT_RUN, 헤드리스 375x400 모의만 수행)",
+        "실제 카카오 인앱 하드웨어 웹뷰 검증 T18 미실행",
+        "after-ux-golden.log 내 MobileRentRollCards.tsx:497 React Hydration 불일치로 초기 입력 DOM 재마운트 위험",
+        "tests/lint-changed.log 내 react-hooks/set-state-in-effect·refs 위반 및 typecheck.log 내 tsconfig.test.json 오류 잔존"
+      ]
+    },
+    {
+      "name": "실수 방지",
+      "weight": 10,
+      "previousBaseline": 9,
+      "raw0to4": 2,
+      "weightedScore": 5.0,
+      "status": "DEDUCTED_PROTECTED_ZERO_WON_AND_DEVICE_GAPS",
+      "evidencePaths": [
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/publish-path-matrix.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/r4-artifacts-report.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/before-after/index.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/protected-files.txt",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/r4-t10-missing-slide1.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/r4-t10-missing-slide6.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/r4-t10-zero-slide6.png",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/vitest-disclosure-regression.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/after-regression-r3-pdf.log"
+      ],
+      "rationale": "공개·발행 경로 감사(publish-path-matrix.md)를 통해 13개 엔드포인트에 QA-* 카나리아 차단, 실패/blob 사진 차단, [300,400) 면적 일치, 503 fail-closed, 뉴스레터 pinned_attachments 및 cron 재검증을 적용하고 vitest-disclosure-regression.log(58/58)와 PDF 누출 스캔(0건)을 통과한 점은 높게 평가한다. 그러나 보호 파일(protected-files.txt)인 pptx-renderer.ts 본문에서 null 매매가가 여전히 '0원'으로 출력되는 결함(r4-artifacts-report.json: missingNullPriceShowsZeroWon=true)이 T10 핵심 불변량('누락·오류는 0원 표기 금지')을 정면 위배하며, 이미지 픽셀 내부 OCR이 NOT_RUN이고, T18 실기기 카카오 회수/격리 및 T25 실기기 업로드 실패 복구가 미검증이라 엄격히 감점한다.",
+      "deductions": [
+        "보호 파일 pptx-renderer.ts 내 missingNullPriceShowsZeroWon: true 잔존 결함(r4-artifacts-report.json:301, before-after/index.md:56) — 고객용 PPTX 본문 null 매매가 '0원' 표기 위험",
+        "r4-t10-missing-slide6.png 합계 행의 확인분(2/3) 미표기로 누락 호실과 0원 확정 호실 구분 불충분",
+        "r4-artifacts-report.json 업로드 이미지 픽셀 내 텍스트 OCR NOT_RUN",
+        "T18 실제 카카오 인앱 환경 승인 전 비노출·회수 차단 및 T05·T25 실기기 오류 복구 미실행",
+        "vitest-disclosure-regression.log 실행 중 terminology-normalizer.ts:278 및 telemetry.ts:121 TypeError 로그 발생"
+      ]
+    },
+    {
+      "name": "공간 연결",
+      "weight": 10,
+      "previousBaseline": 8,
+      "raw0to4": 3,
+      "weightedScore": 7.5,
+      "status": "PROVISIONAL_DEDUCTED",
+      "evidencePaths": [
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/dom/after-metrics.json",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/artifacts/publish-path-matrix.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/changed-files.md",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/after-playwright.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/vitest-r4-and-core.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/vitest-r4-fix-verify.log",
+        "docs/chatgpt-ux-results/R4-20261218-010347-f2ee5e64/tests/typecheck.log"
+      ],
+      "rationale": "홈 뉴스 배지가 /broker/w/newsletter?tab=list로 직행하고, countActiveDealcardsAndMemos/diffDealCardIdSets로 홈·딜카드 건수·ID 집합 정합성을 맞췄으며, IM 단계 왕복 시 팬텀 PATCH 0건과 preview-return 복귀(R4-01c/R4-15), 뉴스레터-딜카드-IM 핀 개정판 연동을 구현·검증했다. 다만 실제 카카오 인앱 환경에서의 수신→요청→승인→회수→홈 왕복 실증(T18)이 부재하고, 공식 추적표(results.json 36건 전부 NOT_RUN, SUMMARY.md 미작성) 및 tsconfig.test.json 다수 타입 오류(typecheck.log)가 남아 있어 4점을 부여할 수 없다.",
+      "deductions": [
+        "T18 실제 카카오 인앱 수신 왕복 및 회수 후 홈 복귀 실기기 검증 미실행",
+        "공간 간 동일 단계/행동 명칭 불일치(홈 '매물 메모 쓰기' vs '새 매물 메모 남기기', IM 모바일 vs PC 라벨)",
+        "tests/typecheck.log 내 tsconfig.test.json 테스트 스위트 다수 타입 오류 및 results.json(T01~T36 NOT_RUN)·SUMMARY.md 미완결"
+      ]
+    }
+  ],
+  "totalWeightedScore": 66.4,
+  "reservationNote": "RUBRIC.md 규정('미측정 축이 있으면 총점 확정을 유보한다')에 따라 총점 66.4/100은 최종 확정 점수가 아닌 잠정 유보(RESERVED) 판정입니다. 근거: (1) 실기기 시험 T05·T19·T25 및 실제 카카오 인앱 하드웨어 검증 T18 미실행, (2) 사람 디자인·접근성·어휘 실검수 T33 및 60대 중개사 현장 시험 T35·T36 미실행(results.json 36개 전 항목 NOT_RUN), (3) 보호 파일 pptx-renderer.ts의 null 매매가 '0원' 출력 결함(missingNullPriceShowsZeroWon: true) 미해소, (4) 업로드 이미지 픽셀 OCR NOT_RUN.",
+  "topStrengths": [
+    "공개·발행 경로 13개 API 전면 감사 및 fail-closed 통합(publish-path-matrix.md)과 비공개·카나리아 회귀 58/58·PDF 누출 스캔 0건 달성",
+    "홈 360×660 @ 21px 폴드 정상화(610px → 438px, 66.4%) 및 장식 보더(27→0)·그림자(15→0) 대폭 감산",
+    "IM 2→4단계 전환 시 scrollTop=0 리셋 및 '+ 사진 추가' 9점 히트테스트 9/9(81.5%~85.5% 작업 면적) 확보, 팬텀 PATCH 0건",
+    "소통함 열람 횟수(15회)와 인원(열람자 미확인)·집계(등록 고객 0명 · 익명 열람 6건) 분리 및 0건 경고색 제거, 렌트롤 누락('-') vs 명시 0('0') UI/Slide 6 분리"
+  ],
+  "topRisks": [
+    "보호 파일 pptx-renderer.ts의 missingNullPriceShowsZeroWon: true 잔존으로 null 매매가 초안이 고객용 PPTX 본문에서 '0원'으로 오인·노출될 P0 위험(T10 위반)",
+    "실기기(T05·T19·T25)·실제 카카오 인앱(T18)·현장 60대 중개사(T35·T36)·사람 접근성 검수(T33) 및 이미지 픽셀 OCR 전면적 미실행",
+    "모바일 IM 렌트롤 마운트 시 MobileRentRollCards.tsx:497 React Hydration 불일치 발생(after-ux-golden.log, after-regression-r2.log)으로 입력 상태·초점 유실 위험",
+    "21px 큰글씨 모바일 화면(im-step4-360-21, inbox-anon-390-21, dealcards-similar-390-21)의 제목/단계/검색어 잘림과 news-send-0sub-390-21 하단 고정 바 가림·저대비 비활성 버튼, lint-changed.log의 jsx-a11y·<14px 위반"
+  ]
+}

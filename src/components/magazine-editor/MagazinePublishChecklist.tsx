@@ -12,6 +12,7 @@ export interface PublishReadinessInput {
   briefingEnabled?: boolean;
   dealsEnabled?: boolean;
   newsEnabled?: boolean;
+  actionLabel?: string;
   onJumpToStep?: (step: "title" | "content" | "send") => void;
 }
 
@@ -85,11 +86,11 @@ export function MagazinePublishChecklist(props: PublishReadinessInput) {
     <div
       data-testid="magazine-publish-checklist"
       role="status"
-      className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 shadow-2xs flex flex-wrap items-center justify-between gap-3"
+      className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-3.5 text-[#0F172A] shadow-2xs flex flex-col items-stretch gap-3"
     >
-      <div className="flex items-start gap-2 min-w-0 flex-1">
+      <div className="flex items-start gap-2.5 min-w-0 w-full">
         <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="text-sm font-bold text-slate-900 break-keep leading-snug">
+        <p className="text-sm font-bold text-[#0F172A] break-keep leading-relaxed">
           {hint.message}
         </p>
       </div>
@@ -98,9 +99,9 @@ export function MagazinePublishChecklist(props: PublishReadinessInput) {
         <button
           type="button"
           onClick={() => props.onJumpToStep?.(hint.targetStep)}
-          className="shrink-0 min-h-[48px] rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-sm font-extrabold text-slate-900 hover:bg-slate-100"
+          className="w-full min-h-[48px] rounded-lg border border-[#64748B] bg-[#F8FAFC] px-4 py-2.5 text-base font-bold text-[#0F172A] hover:bg-slate-100 cursor-pointer"
         >
-          바로 입력하기
+          {props.actionLabel || (hint.targetStep === "title" ? "제목 입력하기" : "바로 입력하기")}
         </button>
       )}
     </div>

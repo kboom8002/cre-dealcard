@@ -488,6 +488,23 @@ export async function GET(
       }
     }
 
+    const serializedTtsDoc = JSON.stringify(doc || {});
+    const ttsCanaryHits = serializedTtsDoc.match(
+      /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi
+    );
+    if (ttsCanaryHits && ttsCanaryHits.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          code: 'EXPORT_LEAK_DETECTED',
+          markers: Array.from(new Set(ttsCanaryHits.map((m) => m.toUpperCase()))),
+          error: '비공개 식별 표식이 포함된 문서는 음성 브리핑으로 제공할 수 없습니다.',
+        },
+        { status: 422 }
+      );
+    }
+
     const docHashSlice =
       (typeof wsGuard.item?.docHash === "string" && wsGuard.item.docHash.trim().slice(0, 12)) ||
       crypto

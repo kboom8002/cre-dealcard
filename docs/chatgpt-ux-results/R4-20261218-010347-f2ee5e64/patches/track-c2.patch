@@ -1,0 +1,4219 @@
+﻿diff --git a/src/app/(broker)/broker/w/dealcards/_components/DealCardListColumn.tsx b/src/app/(broker)/broker/w/dealcards/_components/DealCardListColumn.tsx
+index 0a927548..6250f4d1 100644
+--- a/src/app/(broker)/broker/w/dealcards/_components/DealCardListColumn.tsx
++++ b/src/app/(broker)/broker/w/dealcards/_components/DealCardListColumn.tsx
+@@ -10,16 +10,19 @@ import {
+   WorkspaceListPanel,
+   type ActiveFilterChip,
+ } from "@/components/workspace/list/WorkspaceList";
+-import { Copy, Search, Trash2 } from "lucide-react";
++import { Copy, MoreHorizontal, Search, Trash2 } from "lucide-react";
+ import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
+ import { formatHumanListTime } from "@/lib/workspace/list-date";
+ import {
+   classifyDealCardOriginGroup,
+   summarizeMemoOneLine,
+   type DealCardOriginGroup,
++  type LinkedImSpecSummary,
+   type UnconvertedMemoItem,
+ } from "@/lib/deal-card/memo-pairing";
++import { resolveCard4AreaLabel } from "@/lib/deal-card/card4-schema";
+ import { POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
++import { countActiveDealcardsAndMemos } from "@/lib/broker/dealcard-count";
+ import {
+   ORIGIN_GROUP_TABS,
+   POSTURE_FILTER_TABS,
+@@ -46,6 +49,7 @@ export interface DealCardListColumnProps {
+   resolvedActiveId: string | null;
+   selectedMemoOnly: UnconvertedMemoItem | null;
+   syncedServerIds: ReadonlySet<string>;
++  ownerUserId?: string | null;
+   onCreateNew: () => void;
+   onSearchChange: (next: string) => void;
+   onViewModeChange: (next: ListViewMode) => void;
+@@ -64,6 +68,8 @@ export interface DealCardListColumnProps {
+   loadError?: string | null;
+   onRetryLoad?: () => void;
+   activeItemLabel?: string | null;
++  linkedImByBuildingId?: Record<string, LinkedImSpecSummary | null>;
++  isLinkedImLoading?: boolean;
+ }
+ 
+ export function DealCardListColumn({
+@@ -82,6 +88,7 @@ export function DealCardListColumn({
+   resolvedActiveId,
+   selectedMemoOnly,
+   syncedServerIds,
++  ownerUserId = null,
+   onCreateNew,
+   onSearchChange,
+   onViewModeChange,
+@@ -100,7 +107,36 @@ export function DealCardListColumn({
+   loadError = null,
+   onRetryLoad,
+   activeItemLabel = null,
++  linkedImByBuildingId,
++  isLinkedImLoading = false,
+ }: DealCardListColumnProps) {
++  const [openMenuItemId, setOpenMenuItemId] = React.useState<string | null>(null);
++
++  const resolveLinkedImForItem = (item: BuildingListItem): LinkedImSpecSummary | null | undefined => {
++    if (linkedImByBuildingId) {
++      if (item.buildingId && item.buildingId in linkedImByBuildingId) {
++        return linkedImByBuildingId[item.buildingId];
++      }
++      if (item.id in linkedImByBuildingId) {
++        return linkedImByBuildingId[item.id];
++      }
++      return null;
++    }
++    return item.linkedImSummary;
++  };
++
++  const titleCounts = React.useMemo(() => {
++    const counts = new Map<string, number>();
++    for (const item of filteredDealCards) {
++      const base =
++        item.managementName?.trim() ||
++        (item.card4.headline || "").trim() ||
++        item.title ||
++        "새 딜카드";
++      counts.set(base, (counts.get(base) ?? 0) + 1);
++    }
++    return counts;
++  }, [filteredDealCards]);
+   const includeMemosInSimpleList =
+     originGroupFilter === "unconverted_memo" ||
+     (originGroupFilter === "all" && postureFilter === "all");
+@@ -165,77 +201,176 @@ export function DealCardListColumn({
+     const item = entry.item;
+     const itemDate =
+       (item as BuildingListItem & { updatedAtIso?: string }).updatedAtIso || item.updatedAt;
+-    const { statusTitle, simpleStatus, rowTitle } = describeDealCardStatus(item);
++    const linkedImSummary = resolveLinkedImForItem(item);
++    const { statusTitle, simpleStatus, draftWarningLabel, rowTitle } = describeDealCardStatus(
++      item,
++      { linkedImSummary, isLinkedImLoading },
++    );
++    const isSelected = !selectedMemoOnly && item.id === resolvedActiveId;
+     const isSample = isSampleDealCardItem(item, syncedServerIds);
+     const cleanHeadline = (item.card4.headline || "").trim();
+-    const hasDistinctHeadline = Boolean(cleanHeadline && cleanHeadline !== rowTitle);
+-    const displaySimpleTitle = hasDistinctHeadline
+-      ? rowTitle.includes("(사본)") && !cleanHeadline.includes("(사본)")
+-        ? `${cleanHeadline} (사본)`
+-        : cleanHeadline
+-      : rowTitle;
+-    const regionPart = (item.card4.region || item.region || "").trim();
+-    const usePart = (item.card4.use || item.use || "").trim();
+-    const regionUseSub = [regionPart, usePart].filter(Boolean).join(" · ");
+-    const normMeta = (s: string) => s.replace(/\s*[,·]\s*/g, " ").replace(/\s+/g, " ").trim();
+-    const normRegionUse = normMeta(regionUseSub);
+-    const normRowTitle = normMeta(rowTitle);
+-    const showDistinctRowTitle = hasDistinctHeadline;
+-    const rowAlreadyCoversRegion = Boolean(
+-      showDistinctRowTitle && regionPart && normRowTitle.includes(normMeta(regionPart)),
+-    );
+-    const showRegionUseSub =
+-      Boolean(regionUseSub) &&
+-      !normMeta(displaySimpleTitle).includes(normRegionUse) &&
+-      !rowAlreadyCoversRegion &&
+-      (!showDistinctRowTitle || !normRowTitle.includes(normRegionUse));
+-    const privateCodeLabel = [
+-      item.internalCode?.trim() ? `[${item.internalCode.trim()}]` : null,
+-      item.managementName?.trim() || null,
++    const primaryLineTitle =
++      item.managementName?.trim() ||
++      (cleanHeadline
++        ? rowTitle.includes("(사본)") && !cleanHeadline.includes("(사본)")
++          ? `${cleanHeadline} (사본)`
++          : cleanHeadline
++        : rowTitle);
++    const isDuplicateTitle = (titleCounts.get(primaryLineTitle) ?? 0) > 1;
++    const tieBreaker = isDuplicateTitle
++      ? item.internalCode?.trim() || formatHumanListTime(itemDate)
++      : item.internalCode?.trim() || "";
++    const line1Text = [
++      isSample ? "[체험 예시]" : null,
++      primaryLineTitle,
++      tieBreaker ? `(${tieBreaker})` : null,
+     ]
+       .filter(Boolean)
+       .join(" ");
+-    const displaySimpleMeta = [
+-      isSample ? "[체험 예시]" : null,
+-      privateCodeLabel || null,
+-      showRegionUseSub ? regionUseSub : null,
+-      showDistinctRowTitle ? rowTitle : null,
++
++    const regionPart = (item.card4.region || item.region || "").trim();
++    const usePart = (item.card4.use || item.use || "").trim();
++    const areaPart = resolveCard4AreaLabel(item.card4) || (item.card4.area || "").trim();
++    const pricePart = (item.card4.priceBand || item.priceBand || "").trim();
++    const normMeta = (s: string) => s.replace(/\s*[,·]\s*/g, " ").replace(/\s+/g, " ").trim();
++    const includeRegionInLine2 =
++      Boolean(regionPart) && !normMeta(primaryLineTitle).includes(normMeta(regionPart));
++    const line2Text = [
++      includeRegionInLine2 ? regionPart : "",
++      usePart,
++      areaPart || pricePart,
++      areaPart && pricePart && isDuplicateTitle ? pricePart : "",
+     ]
+       .filter(Boolean)
+-      .join(" · ") || undefined;
++      .join(" · ");
++
++    const statusBadgeClass =
++      simpleStatus.tone === "warn"
++        ? "text-[#B91C1C]"
++        : simpleStatus.tone === "sent"
++        ? "text-[#047857]"
++        : simpleStatus.tone === "ready"
++        ? "text-[#1D4ED8]"
++        : "text-[#475569]";
++
++    const isMoreOpen = openMenuItemId === item.id;
++
+     return (
+-      <SimpleListRow
+-        testId={`dealcard-item-${item.id}`}
+-        title={displaySimpleTitle}
+-        date={itemDate}
+-        dateLabelOverride={formatHumanListTime(itemDate)}
+-        meta={displaySimpleMeta}
+-        status={{
+-          ...simpleStatus,
+-          testId: `dealcard-status-badge-${item.id}`,
+-          title: statusTitle,
+-        }}
+-        selected={!selectedMemoOnly && item.id === resolvedActiveId}
+-        onSelect={() => onSelectDealCard(item.id)}
+-        dataAttrs={{ "data-origin-group": classifyDealCardOriginGroup(item) }}
+-        actions={
+-          <>
++      <div
++        key={item.id}
++        data-testid={`dealcard-item-${item.id}`}
++        data-list-row="simple"
++        data-selected={isSelected ? "true" : "false"}
++        aria-current={isSelected ? "true" : undefined}
++        data-origin-group={classifyDealCardOriginGroup(item)}
++        className={`group relative rounded-xl border py-2.5 pl-4 pr-2.5 transition-colors ${
++          isSelected
++            ? "border-[#1D4ED8] bg-blue-50/50"
++            : "border-[#CBD5E1] bg-white hover:border-[#64748B] hover:bg-[#F8FAFC]"
++        }`}
++      >
++        <div className="flex items-start justify-between gap-2">
++          <button
++            type="button"
++            onClick={() => onSelectDealCard(item.id)}
++            aria-current={isSelected ? "true" : undefined}
++            className="min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded"
++          >
++            {/* Line 1: 관리명/제목 (+ 중복 구분 꼬리표) */}
++            <div
++              data-single-line-title="true"
++              title={line1Text}
++              className={`block w-full min-w-0 truncate text-base font-bold break-keep ${
++                isSelected ? "text-[#1D4ED8]" : "text-[#0F172A]"
++              }`}
++            >
++              {isSelected && (
++                <span aria-hidden="true" className="mr-1">
++                  ✓
++                </span>
++              )}
++              {line1Text}
++            </div>
++
++            {/* Line 2: 권역(중복 제외) · 용도 · 면적/가격대 */}
++            {line2Text && (
++              <div className="mt-0.5 truncate text-sm font-medium text-[#475569] break-keep">
++                {line2Text}
++              </div>
++            )}
++
++            {/* Line 3: 상태 + 날짜 */}
++            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
++              <div className="flex flex-wrap items-center gap-1.5">
++                <span
++                  data-testid={`dealcard-status-badge-${item.id}`}
++                  title={statusTitle}
++                  className={`inline-flex items-center gap-1 font-semibold ${statusBadgeClass}`}
++                >
++                  {simpleStatus.tone === "warn" && <span aria-hidden="true">▲</span>}
++                  <span>{simpleStatus.label}</span>
++                </span>
++                {draftWarningLabel && (
++                  <span
++                    data-testid={`dealcard-draft-warning-${item.id}`}
++                    className="inline-flex items-center gap-1 rounded-[6px] bg-rose-50 px-1.5 py-0.5 text-sm font-semibold text-[#B91C1C]"
++                  >
++                    <span aria-hidden="true">▲</span>
++                    <span>{draftWarningLabel}</span>
++                  </span>
++                )}
++              </div>
++              <span
++                data-testid={`dealcard-item-${item.id}-date`}
++                className="ml-auto text-sm font-semibold tabular-nums text-[#64748B]"
++              >
++                {formatHumanListTime(itemDate)}
++              </span>
++            </div>
++          </button>
++
++          <button
++            type="button"
++            data-testid={`dealcard-more-${item.id}`}
++            aria-label={`${primaryLineTitle} 더보기`}
++            aria-expanded={isMoreOpen}
++            onClick={(e) => {
++              e.stopPropagation();
++              setOpenMenuItemId((prev) => (prev === item.id ? null : item.id));
++            }}
++            className="min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center rounded-[10px] bg-white text-[#475569] hover:bg-[#F1F5F9] cursor-pointer"
++          >
++            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
++          </button>
++        </div>
++
++        {isMoreOpen && (
++          <div
++            data-testid={`dealcard-more-actions-${item.id}`}
++            className="mt-2 pt-2 border-t border-[#E2E8F0] flex items-center justify-end gap-1.5"
++          >
+             <RowIconActionButton
+               testId={`dealcard-duplicate-${item.id}`}
+-              label={`${displaySimpleTitle} 복제`}
++              label={`${primaryLineTitle} 복제`}
+               icon={<Copy className="h-4 w-4" aria-hidden="true" />}
+-              onClick={(e) => onDuplicateItem(item, e)}
++              onClick={(e) => {
++                setOpenMenuItemId(null);
++                onDuplicateItem(item, e);
++              }}
+             />
+             <RowIconActionButton
+               testId={`dealcard-delete-${item.id}`}
+-              label={`${displaySimpleTitle} ${isSingleUntouchedStarter ? "입력 비우기" : "삭제"}`}
++              label={`${primaryLineTitle} ${isSingleUntouchedStarter ? "입력 비우기" : "삭제"}`}
+               tone="danger"
+               icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+-              onClick={(e) => onDeleteItem(item, e)}
++              onClick={(e) => {
++                setOpenMenuItemId(null);
++                onDeleteItem(item, e);
++              }}
+             />
+-          </>
+-        }
+-      />
++          </div>
++        )}
++      </div>
+     );
+   };
+ 
+@@ -245,7 +380,9 @@ export function DealCardListColumn({
+     const postureLabel = POSTURE_LABELS[itemPosture].shortBadge;
+     const originGroup = classifyDealCardOriginGroup(item);
+     const memoPreview = summarizeMemoOneLine(item.memoText, 34);
+-    const { itemBlind, isCardReady, readiness, statusTitle, simpleStatus, rowTitle } = describeDealCardStatus(item);
++    const linkedImSummary = resolveLinkedImForItem(item);
++    const { hasConflict, isCardReady, statusTitle, simpleStatus, draftWarningLabel, rowTitle } =
++      describeDealCardStatus(item, { linkedImSummary, isLinkedImLoading });
+     const privateCodeLabel = [
+       item.internalCode?.trim() ? `[${item.internalCode.trim()}]` : null,
+       item.managementName?.trim() || null,
+@@ -277,10 +414,10 @@ export function DealCardListColumn({
+             onSelectDealCard(item.id);
+           }
+         }}
+-        className={`group relative min-h-[68px] p-3 pl-4 rounded-lg border transition-colors cursor-pointer flex flex-col justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
++        className={`group relative min-h-[68px] p-3 pl-4 rounded-xl border transition-colors cursor-pointer flex flex-col justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+           isSelected
+-            ? "bg-blue-50/50 border-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
+-            : "bg-white border-[#E2E8F0] hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
++            ? "bg-blue-50/50 border-[#1D4ED8]"
++            : "bg-white border-[#CBD5E1] hover:border-[#64748B] hover:bg-[#F8FAFC]"
+         }`}
+       >
+         {isSelected && (
+@@ -299,7 +436,7 @@ export function DealCardListColumn({
+                 {isSample && (
+                   <span
+                     data-testid="dealcard-list-sample-badge"
+-                    className="inline-flex shrink-0 items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-[#B45309]"
++                    className="inline-flex shrink-0 items-center rounded-[6px] bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-[#B45309]"
+                   >
+                     [체험 예시]
+                   </span>
+@@ -325,23 +462,35 @@ export function DealCardListColumn({
+                   </span>
+                 )}
+               </div>
+-              <span
+-                data-testid={`dealcard-status-badge-${item.id}`}
+-                title={statusTitle}
+-                className={`text-sm px-2 py-0.5 rounded font-semibold shrink-0 border ${
+-                  !itemBlind.isValid || !readiness.priceBandValid
+-                    ? "bg-rose-50 text-[#B91C1C] border-rose-200"
+-                    : item.status === "sent"
+-                    ? "bg-emerald-50 text-[#047857] border-emerald-200"
+-                    : isCardReady
+-                    ? "bg-blue-50 text-[#1D4ED8] border-blue-200"
+-                    : "bg-slate-100 text-[#475569] border-[#CBD5E1]"
+-                }`}
+-              >
+-                {!itemBlind.isValid || !readiness.priceBandValid
+-                  ? `⚠ ${simpleStatus.label}`
+-                  : simpleStatus.label}
+-              </span>
++              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
++                <span
++                  data-testid={`dealcard-status-badge-${item.id}`}
++                  title={statusTitle}
++                  className={`text-sm px-2 py-0.5 rounded-[6px] font-semibold shrink-0 inline-flex items-center gap-1 ${
++                    simpleStatus.tone === "warn" || hasConflict
++                      ? "bg-rose-50 text-[#B91C1C]"
++                      : item.status === "sent"
++                      ? "bg-emerald-50 text-[#047857]"
++                      : isCardReady
++                      ? "bg-blue-50 text-[#1D4ED8]"
++                      : "bg-slate-100 text-[#475569]"
++                  }`}
++                >
++                  {(simpleStatus.tone === "warn" || hasConflict) && (
++                    <span aria-hidden="true">▲</span>
++                  )}
++                  <span>{simpleStatus.label}</span>
++                </span>
++                {draftWarningLabel && (
++                  <span
++                    data-testid={`dealcard-draft-warning-${item.id}`}
++                    className="text-sm px-2 py-0.5 rounded-[6px] font-semibold shrink-0 bg-rose-50 text-[#B91C1C] inline-flex items-center gap-1"
++                  >
++                    <span aria-hidden="true">▲</span>
++                    <span>{draftWarningLabel}</span>
++                  </span>
++                )}
++              </div>
+             </div>
+ 
+             {privateCodeLabel && (
+@@ -356,7 +505,7 @@ export function DealCardListColumn({
+             {memoPreview && (
+               <p
+                 data-testid={`dealcard-paired-memo-preview-${item.id}`}
+-                className="mt-1.5 text-sm text-[#475569] bg-[#F8FAFC] px-2.5 py-1 rounded border border-[#E2E8F0] break-keep"
++                className="mt-1.5 text-sm text-[#475569] bg-[#F8FAFC] px-2.5 py-1 rounded-md break-keep"
+               >
+                 📝 {memoPreview}
+               </p>
+@@ -421,21 +570,21 @@ export function DealCardListColumn({
+             onSelectUnconvertedMemo(memo);
+           }
+         }}
+-        className={`group relative min-h-[68px] p-3 pl-4 rounded-lg border transition-colors cursor-pointer flex flex-col justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
++        className={`group relative min-h-[68px] p-3 pl-4 rounded-xl border transition-colors cursor-pointer flex flex-col justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] ${
+           isSelected
+-            ? "bg-blue-50/50 border-[#1D4ED8] shadow-[0_1px_2px_rgba(29,78,216,0.08)]"
+-            : "bg-amber-50/40 border-amber-200 hover:border-amber-300 hover:bg-amber-50/70"
++            ? "bg-blue-50/50 border-[#1D4ED8]"
++            : "bg-amber-50/40 border-amber-300 hover:border-[#64748B] hover:bg-amber-50/70"
+         }`}
+       >
+         {isSelected && (
+           <div className="absolute left-0 top-2 bottom-2 w-[3px] bg-[#1D4ED8]" />
+         )}
+ 
+-        <div className="flex items-start justify-between gap-2">
++        <div className="flex items-start gap-2.5">
+           <p className="text-sm font-bold text-[#0F172A] break-keep leading-snug">
+             📝 {preview || "빈 메모"}
+           </p>
+-          <span className="text-sm px-2 py-0.5 rounded font-semibold shrink-0 bg-amber-50 text-[#B45309] border border-amber-200">
++          <span className="text-sm px-2 py-0.5 rounded-[6px] font-semibold shrink-0 bg-amber-50 text-[#B45309]">
+             미생성
+           </span>
+         </div>
+@@ -474,19 +623,29 @@ export function DealCardListColumn({
+     postureFilter === "all" &&
+     hiddenNonDealMemoCount === 0;
+ 
+-  const visibleCardCount = simpleListDealCards.length;
+-  const visibleMemoCount =
++  const rawVisibleMemos =
+     viewMode === "simple"
+       ? includeMemosInSimpleList
+-        ? filteredUnconvertedMemos.length
+-        : 0
++        ? filteredUnconvertedMemos
++        : []
+       : originGroupFilter === "all" || originGroupFilter === "unconverted_memo"
+-      ? filteredUnconvertedMemos.length
+-      : 0;
++      ? filteredUnconvertedMemos
++      : [];
++
++  const canonicalCounts = countActiveDealcardsAndMemos(
++    simpleListDealCards,
++    rawVisibleMemos,
++    {
++      ownerId: ownerUserId ?? null,
++      syncedServerIds,
++    }
++  );
++  const visibleCardCount = canonicalCounts.cardIds.length;
++  const visibleMemoCount = canonicalCounts.memoIds.length;
+   const isListFiltered = Boolean(
+     searchQuery.trim() || originGroupFilter !== "all" || postureFilter !== "all"
+   );
+-  const totalCombinedCount = visibleCardCount + visibleMemoCount;
++  const totalCombinedCount = canonicalCounts.total;
+   const listBodyLabel = isRawEmpty
+     ? undefined
+     : isListFiltered
+@@ -508,7 +667,7 @@ export function DealCardListColumn({
+             type="button"
+             onClick={onCreateNew}
+             data-testid="workspace-new-dealcard-btn"
+-            className="w-full min-h-[48px] rounded-md font-bold text-base flex items-center justify-center gap-2 shadow-2xs transition-colors cursor-pointer border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
++            className="w-full min-h-[48px] rounded-[8px] font-bold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer border border-[#64748B] bg-white hover:bg-slate-50 text-[#1E293B]"
+           >
+             <span>+ 새 딜카드 만들기</span>
+           </button>
+@@ -560,9 +719,9 @@ export function DealCardListColumn({
+                           aria-selected={active}
+                           data-testid={`dealcard-group-tab-${tab.id}`}
+                           onClick={() => onOriginGroupFilterChange(tab.id)}
+-                          className={`min-h-[44px] flex-1 min-w-[68px] px-2 py-1 rounded text-sm font-bold leading-snug break-keep text-center flex items-center justify-center transition-colors cursor-pointer ${
++                          className={`min-h-[44px] flex-1 min-w-[68px] px-2 py-1 rounded-[4px] text-sm font-bold leading-snug break-keep text-center flex items-center justify-center transition-colors cursor-pointer ${
+                             active
+-                              ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
++                              ? "ios-segmented-pill bg-white text-[#0F172A] border border-[#64748B]"
+                               : "text-[#475569] hover:text-[#0F172A]"
+                           }`}
+                         >
+@@ -589,9 +748,9 @@ export function DealCardListColumn({
+                           aria-selected={active}
+                           data-testid={`dealcard-posture-tab-${tab.id}`}
+                           onClick={() => onPostureFilterChange(tab.id)}
+-                          className={`min-h-[44px] px-2 py-1 rounded text-sm font-bold leading-snug break-keep text-center flex items-center justify-center transition-colors cursor-pointer ${
++                          className={`min-h-[44px] px-2 py-1 rounded-[4px] text-sm font-bold leading-snug break-keep text-center flex items-center justify-center transition-colors cursor-pointer ${
+                             active
+-                              ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
++                              ? "ios-segmented-pill bg-white text-[#0F172A] border border-[#64748B]"
+                               : "text-[#475569] hover:text-[#0F172A]"
+                           }`}
+                         >
+@@ -612,7 +771,7 @@ export function DealCardListColumn({
+           <div
+             role="alert"
+             data-testid="dealcards-load-error-state"
+-            className="flex flex-col items-center justify-center rounded-lg border border-amber-300 bg-amber-50 p-5 text-center shadow-2xs space-y-3"
++            className="flex flex-col items-center justify-center rounded-xl border border-amber-300 bg-amber-50 p-5 text-center space-y-3"
+           >
+             <p className="text-sm font-bold text-[#92400E] break-keep">
+               {loadError}
+diff --git a/src/app/(broker)/broker/w/dealcards/_components/dealcards-types.ts b/src/app/(broker)/broker/w/dealcards/_components/dealcards-types.ts
+index 69b26bfc..539004ed 100644
+--- a/src/app/(broker)/broker/w/dealcards/_components/dealcards-types.ts
++++ b/src/app/(broker)/broker/w/dealcards/_components/dealcards-types.ts
+@@ -10,6 +10,8 @@ import {
+   extractAddressQueryFromMemo,
+   extractMemoStructuredFacts,
+   parseMemoIntoCard4,
++  reconcileCard4WithLinkedIm,
++  type LinkedImSpecSummary,
+   type UnconvertedMemoItem,
+ } from "@/lib/deal-card/memo-pairing";
+ import { cleanBlindPoints } from "@/lib/deal-card/blind-guard";
+@@ -49,6 +51,10 @@ export interface BuildingListItem {
+   memoText?: string;
+   pairedMemoId?: string;
+   generationSource?: DealCardGenerationSource;
++  /** 연결된 기본 IM ID 및 요약 스냅샷 (배치 요약 기반, 행별 추가 네트워크 조회 없음) */
++  buildingId?: string;
++  linkedImSummary?: LinkedImSpecSummary | null;
++  photoUploadFailed?: boolean;
+   /** 신규 생성 직후 아직 메모에서 딜카드 생성을 실행하기 전인 1단계 상태 */
+   awaitingMemoGeneration?: boolean;
+   ownerUserId?: string;
+@@ -331,37 +337,118 @@ export function isSampleDealCardItem(
+   return regionText.includes("서교동") || regionText.includes("양평동");
+ }
+ 
+-export function describeDealCardStatus(item: BuildingListItem) {
++const CANARY_STATUS_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/i;
++
++export interface DescribeDealCardStatusOptions {
++  linkedImSummary?: LinkedImSpecSummary | null;
++  isLinkedImLoading?: boolean;
++  photoUploadFailed?: boolean;
++}
++
++export function describeDealCardStatus(
++  item: BuildingListItem,
++  opts?: DescribeDealCardStatusOptions,
++) {
+   const readiness = evaluateDealCardReadiness(item.card4, {
+     awaitingMemoGeneration: item.awaitingMemoGeneration,
+   });
+   const itemBlind = readiness.blindResult;
+   const isCardReady = readiness.isReady;
+   const hasDeliveryLog = Boolean(item.deliveryLogs && item.deliveryLogs.length > 0);
+-  const statusTitle = !itemBlind.isValid
++  const resolvedLinkedIm =
++    opts?.linkedImSummary !== undefined ? opts.linkedImSummary : item.linkedImSummary ?? null;
++  const imReconciliation = resolvedLinkedIm
++    ? reconcileCard4WithLinkedIm(item.card4, resolvedLinkedIm, {
++        cardBuildingId: item.buildingId || resolvedLinkedIm.buildingId,
++        cardOwnerId: item.ownerUserId ?? null,
++        imOwnerId: resolvedLinkedIm.ownerId ?? item.ownerUserId ?? null,
++        imBuildingIdVerified: resolvedLinkedIm.hasVerifiedBuildingId !== false,
++        imTargetStatus: "linked",
++      })
++    : null;
++  const hasCanary =
++    CANARY_STATUS_RE.test(item.card4.headline || "") ||
++    CANARY_STATUS_RE.test(item.card4.region || "") ||
++    CANARY_STATUS_RE.test(item.card4.use || "") ||
++    CANARY_STATUS_RE.test(item.card4.area || "") ||
++    CANARY_STATUS_RE.test(item.card4.priceBand || "") ||
++    (item.card4.points || []).some((p) => CANARY_STATUS_RE.test(p || ""));
++  const hasPhotoFailure = Boolean(opts?.photoUploadFailed || item.photoUploadFailed);
++  const hasConflict =
++    !itemBlind.isValid ||
++    !readiness.priceBandValid ||
++    readiness.priceConflicts.length > 0 ||
++    hasCanary ||
++    hasPhotoFailure ||
++    (!imReconciliation?.verificationPending && Boolean(imReconciliation?.blocked));
++  const isVerificationPending = Boolean(
++    opts?.isLinkedImLoading || imReconciliation?.verificationPending,
++  );
++  const hasPublishedDirty = Boolean(
++    item.status === "sent" &&
++      ((item.publishedHeadline &&
++        item.publishedHeadline.trim() !== (item.card4.headline || "").trim()) ||
++        (item.publishedCard4 &&
++          JSON.stringify(item.publishedCard4) !== JSON.stringify(item.card4))),
++  );
++  const draftWarningLabel =
++    item.status === "sent" && hasConflict
++      ? "수정본 면적 확인 필요"
++      : item.status === "sent" && hasPublishedDirty
++      ? "수정본 반영 전"
++      : null;
++
++  const statusTitle = hasPhotoFailure
++    ? "실패한 사진 업로드를 확인해 주세요"
++    : !itemBlind.isValid || hasCanary
+     ? "지번·건물명·호가 등 비공개 식별 정보를 확인해 주세요"
+-    : !readiness.priceBandValid
++    : imReconciliation?.blocked
++    ? imReconciliation.brokerComparisonLabel ||
++      imReconciliation.reasons[0] ||
++      "연결된 기본 IM과 면적을 확인해 주세요"
++    : !readiness.priceBandValid || readiness.priceConflicts.length > 0
+     ? readiness.priceBandReason || "블라인드 가격 구간을 확인해 주세요"
++    : isVerificationPending
++    ? "연결된 기본 IM 면적 정보를 확인하고 있습니다"
+     : item.status === "sent"
+-    ? hasDeliveryLog
+-      ? "공개 링크가 열려 있고, 중개사 전달 기록이 남아 있습니다"
+-      : "발행됨 · 링크 공개 중 (복사나 카톡 창 열기만으로는 전달 기록이 남지 않습니다)"
++    ? draftWarningLabel
++      ? `고객 공개 중 · ${draftWarningLabel}`
++      : hasDeliveryLog
++      ? "고객 공개 중 · 중개사 전달 기록이 남아 있습니다"
++      : "고객 공개 중 (복사나 카톡 창 열기만으로는 전달 기록이 남지 않습니다)"
+     : isCardReady
+-    ? "필수 항목 입력 완료 — [카톡으로 보내기]를 누르면 '발행됨'으로 전환됩니다"
+-    : "권역·용도·면적·가격대와 장점 1개 이상을 입력하면 '준비 완료'가 됩니다";
++    ? "필수 항목 입력 완료 — [카톡으로 보내기]로 고객에게 공개할 수 있습니다"
++    : "지역·용도·가격대와 장점 1개 이상을 입력하면 '보낼 준비 완료'가 됩니다";
++
+   const simpleStatus: { label: string; tone: ListStatusTone } =
+-    !itemBlind.isValid || !readiness.priceBandValid
+-      ? { label: "확인 필요", tone: "warn" }
+-      : item.status === "sent"
+-      ? { label: hasDeliveryLog ? "전달 기록됨" : TERMS.statusPublished, tone: "sent" }
++    item.status === "sent"
++      ? hasDeliveryLog && !draftWarningLabel
++        ? { label: "전달 기록됨", tone: "sent" }
++        : { label: "고객 공개 중", tone: "sent" }
++      : hasConflict
++      ? { label: "면적 확인 필요", tone: "warn" }
++      : isVerificationPending
++      ? { label: "확인 중", tone: "draft" }
+       : isCardReady
+-      ? { label: "준비 완료", tone: "ready" }
++      ? { label: "보낼 준비 완료", tone: "ready" }
+       : { label: TERMS.statusDraft, tone: "draft" };
++
+   const rowTitle =
+     item.awaitingMemoGeneration && !item.region
+       ? "새 메모 · 딜카드 작성 중"
+       : item.title || "새 딜카드";
+-  return { itemBlind, isCardReady, readiness, statusTitle, simpleStatus, rowTitle };
++  return {
++    itemBlind,
++    isCardReady,
++    readiness,
++    imReconciliation,
++    hasConflict,
++    isVerificationPending,
++    draftWarningLabel,
++    statusTitle,
++    simpleStatus,
++    rowTitle,
++  };
+ }
+ 
+ export function isBlankDealCardDraft(item: BuildingListItem | null | undefined): boolean {
+diff --git a/src/app/api/broker/deal-card/[id]/route.ts b/src/app/api/broker/deal-card/[id]/route.ts
+index b2b7db86..5b71d621 100644
+--- a/src/app/api/broker/deal-card/[id]/route.ts
++++ b/src/app/api/broker/deal-card/[id]/route.ts
+@@ -49,6 +49,78 @@ const PROD_SEED_BLOCK_IDS = new Set(['bld-01', 'bld-02', 'bld-03']);
+ 
+ const log = createModuleLogger('route');
+ 
++const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
++
++function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
++  if (depth > 6 || value === null || value === undefined) return;
++  if (typeof value === 'string') {
++    const matches = value.match(CANARY_TOKEN_RE);
++    if (matches) {
++      for (const m of matches) out.add(m.toUpperCase());
++    }
++    return;
++  }
++  if (Array.isArray(value)) {
++    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
++    return;
++  }
++  if (typeof value === 'object') {
++    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
++        continue;
++      }
++      collectCanaryTokens(v, out, depth + 1);
++    }
++  }
++}
++
++function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
++  for (const src of sources) {
++    if (!src || typeof src !== 'object') continue;
++    if (src.photoUploadFailed === true || src.uploadFailed === true) {
++      return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 삭제하거나 다시 올려 주세요.';
++    }
++    if (typeof src.photoUrl === 'string' && /^(?:blob:|data:)/i.test(src.photoUrl.trim())) {
++      return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++    }
++    for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
++      const list = src[key];
++      if (!Array.isArray(list)) continue;
++      for (const item of list) {
++        if (typeof item === 'string') {
++          if (/^(?:blob:|data:)/i.test(item.trim())) {
++            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++          }
++          continue;
++        }
++        if (item && typeof item === 'object') {
++          const rec = item as Record<string, unknown>;
++          const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
++          if (
++            rec.uploadFailed === true ||
++            rec.failed === true ||
++            st === 'failed' ||
++            st === 'error' ||
++            st === 'uploading' ||
++            st === 'pending'
++          ) {
++            return '사진 업로드에 실패했거나 진행 중인 항목이 있습니다. 확인 후 다시 시도해 주세요.';
++          }
++          const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
++          if (/^(?:blob:|data:)/i.test(url)) {
++            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++          }
++        }
++      }
++    }
++  }
++  return null;
++}
++
++function buildEditTargetPath(dealId: string, unit: string): string {
++  return `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=${encodeURIComponent(unit)}`;
++}
++
+ const UpdateSchema = z.object({
+   title: z.string().optional(),
+   shortSummary: z.string().optional(),
+@@ -123,6 +195,10 @@ const UpdateSchema = z.object({
+   expectedCard4Hash: z.string().optional(),
+   card4Hash: z.string().optional(),
+   status: z.enum(['draft', 'published', 'sent']).optional(),
++  photoUploadFailed: z.boolean().optional(),
++  shareText: z.string().optional(),
++  photos: z.array(z.unknown()).optional(),
++  photo_urls: z.array(z.unknown()).optional(),
+ });
+ 
+ async function resolveTargetBuildingId(
+@@ -643,18 +719,20 @@ async function persistStandaloneWorkspaceCard4(params: {
+   } | null = null;
+ 
+   if (isPublishing) {
+-    if (wsItem) {
++    if (wsItem || existingQuick?.card4) {
+       const revCheck = checkPublishRevisionConflict({
+         expectedVersion: updateData.expectedVersion,
+         expectedCard4Hash: updateData.expectedCard4Hash ?? updateData.card4Hash,
+-        currentVersion: wsItem.version,
+-        currentCard4: wsCard4 ?? null,
+-        currentDocHash: wsItem.docHash,
++        currentVersion: wsItem?.version ?? wsCard4?.card4_version ?? existingQuick?.card4?.card4_version,
++        currentCard4: (wsCard4 ?? existingQuick?.card4 ?? null) as Partial<Card4Data> | null,
++        currentDocHash: wsItem?.docHash,
+       });
+       if (revCheck.conflict) {
+         return NextResponse.json(
+           {
+             ok: false,
++            gateOutcome: '판 충돌',
++            editTargetPath: buildEditTargetPath(id, 'dc-unit-headline'),
+             code: 'VERSION_CONFLICT',
+             conflict: true,
+             ...(typeof revCheck.currentVersion === 'number'
+@@ -668,6 +746,50 @@ async function persistStandaloneWorkspaceCard4(params: {
+         );
+       }
+     }
++    const failedPhotoReason = findFailedPhotoReason([
++      updateData as unknown as Record<string, unknown>,
++      wsItem?.draftPayload as Record<string, unknown> | null,
++      nextCard4 as unknown as Record<string, unknown>,
++    ]);
++    if (failedPhotoReason) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(id, 'dc-unit-photos'),
++          code: 'PHOTO_UPLOAD_FAILED',
++          error: failedPhotoReason,
++        },
++        { status: 422 }
++      );
++    }
++    const canarySet = new Set<string>();
++    collectCanaryTokens(nextCard4, canarySet);
++    collectCanaryTokens(
++      {
++        title: updateData.title,
++        ogTitle: updateData.ogTitle,
++        ogDescription: updateData.ogDescription,
++        kakaoText: updateData.kakaoText,
++        shareText: updateData.shareText,
++        photos: updateData.photos ?? (wsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
++      },
++      canarySet
++    );
++    if (canarySet.size > 0) {
++      const markers = Array.from(canarySet);
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(id, 'dc-unit-points'),
++          code: 'BLIND_VIOLATION',
++          markers,
++          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
++        },
++        { status: 422 }
++      );
++    }
+     // WP-7.3C P1-5/P2: same content gate as summary mark_sent, applied to the exact
+     // card4 that becomes the published snapshot (blocks placeholder fallback copy).
+     const contentGate = evaluateDealCardPublishContent(nextCard4);
+@@ -675,6 +797,11 @@ async function persistStandaloneWorkspaceCard4(params: {
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(
++            id,
++            contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
++          ),
+           code: contentGate.code,
+           error: contentGate.error,
+           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
+@@ -695,6 +822,8 @@ async function persistStandaloneWorkspaceCard4(params: {
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
++          editTargetPath: buildEditTargetPath(id, 'dc-unit-area'),
+           code: areaGate.code,
+           error: areaGate.error,
+           areaResult: areaGate.areaResult,
+@@ -711,6 +840,8 @@ async function persistStandaloneWorkspaceCard4(params: {
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(id, 'dc-unit-profile'),
+           code: gate.code,
+           error: gate.message,
+           missingFields: gate.missingFields,
+@@ -819,6 +950,7 @@ async function persistStandaloneWorkspaceCard4(params: {
+   return NextResponse.json({
+     ok: true,
+     success: true,
++    ...(isPublishing ? { gateOutcome: '허용' } : {}),
+     body: { card4: nextCard4 },
+     card4: nextCard4,
+     version: nextVersion,
+@@ -1102,6 +1234,8 @@ export async function PATCH(
+           return NextResponse.json(
+             {
+               ok: false,
++              gateOutcome: '판 충돌',
++              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-headline'),
+               code: 'VERSION_CONFLICT',
+               conflict: true,
+               ...(typeof revCheck.currentVersion === 'number'
+@@ -1115,6 +1249,50 @@ export async function PATCH(
+           );
+         }
+       }
++      const failedPhotoReason = findFailedPhotoReason([
++        updateData as unknown as Record<string, unknown>,
++        existingWsItem?.draftPayload as Record<string, unknown> | null,
++        updateData.card4 as unknown as Record<string, unknown> | null,
++      ]);
++      if (failedPhotoReason) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: '수정 필요',
++            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-photos'),
++            code: 'PHOTO_UPLOAD_FAILED',
++            error: failedPhotoReason,
++          },
++          { status: 422 }
++        );
++      }
++      const canarySet = new Set<string>();
++      collectCanaryTokens(updateData.card4, canarySet);
++      collectCanaryTokens(
++        {
++          title: updateData.title,
++          ogTitle: updateData.ogTitle,
++          ogDescription: updateData.ogDescription,
++          kakaoText: updateData.kakaoText,
++          shareText: updateData.shareText,
++          photos: updateData.photos ?? (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
++        },
++        canarySet
++      );
++      if (canarySet.size > 0) {
++        const markers = Array.from(canarySet);
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: '수정 필요',
++            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-points'),
++            code: 'BLIND_VIOLATION',
++            markers,
++            error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
++          },
++          { status: 422 }
++        );
++      }
+       const candidateBand =
+         updateData.card4?.priceBand ?? updateData.ssotUpdate?.price_band ?? existingWsItem?.priceBand;
+       if (candidateBand && String(candidateBand).trim().length > 0) {
+@@ -1123,6 +1301,8 @@ export async function PATCH(
+           return NextResponse.json(
+             {
+               ok: false,
++              gateOutcome: '수정 필요',
++              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-price'),
+               code: 'BLIND_PRICE_BAND_INVALID',
+               error: bandCheck.reason || '블라인드 가격 구간 형식을 확인해 주세요.',
+             },
+@@ -1139,6 +1319,11 @@ export async function PATCH(
+           return NextResponse.json(
+             {
+               ok: false,
++              gateOutcome: '수정 필요',
++              editTargetPath: buildEditTargetPath(
++                targetBuildingId,
++                contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
++              ),
+               code: contentGate.code,
+               error: contentGate.error,
+               ...(contentGate.violations ? { violations: contentGate.violations } : {}),
+@@ -1161,6 +1346,8 @@ export async function PATCH(
+           return NextResponse.json(
+             {
+               ok: false,
++              gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
++              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-area'),
+               code: areaGate.code,
+               error: areaGate.error,
+               areaResult: areaGate.areaResult,
+@@ -1501,11 +1688,59 @@ export async function PATCH(
+     // WP-7.3C P2: when explicitly publishing, the synced card4 becomes the
+     // public snapshot — never let placeholder fallback copy / blind violations through.
+     if (isPublishingUuid) {
++      if (!existingWsItem && typeof prevCard4?.card4_version === 'number') {
++        const revCheck = checkPublishRevisionConflict({
++          expectedVersion: updateData.expectedVersion,
++          expectedCard4Hash: updateData.expectedCard4Hash ?? updateData.card4Hash,
++          currentVersion: prevCard4.card4_version,
++          currentCard4: prevCard4,
++          currentDocHash: prevCard4.card4_hash,
++        });
++        if (revCheck.conflict) {
++          return NextResponse.json(
++            {
++              ok: false,
++              gateOutcome: '판 충돌',
++              editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-headline'),
++              code: 'VERSION_CONFLICT',
++              conflict: true,
++              ...(typeof revCheck.currentVersion === 'number'
++                ? { currentVersion: revCheck.currentVersion }
++                : {}),
++              error:
++                revCheck.reason ||
++                '다른 화면에서 먼저 수정되어 이전 검수본을 발행할 수 없습니다. 최신 판을 다시 확인해 주세요.',
++            },
++            { status: 409 }
++          );
++        }
++      }
++      const canarySet = new Set<string>();
++      collectCanaryTokens(syncedCard4Candidate, canarySet);
++      if (canarySet.size > 0) {
++        const markers = Array.from(canarySet);
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: '수정 필요',
++            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-points'),
++            code: 'BLIND_VIOLATION',
++            markers,
++            error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
++          },
++          { status: 422 }
++        );
++      }
+       const contentGate = evaluateDealCardPublishContent(syncedCard4Candidate);
+       if (!contentGate.ok) {
+         return NextResponse.json(
+           {
+             ok: false,
++            gateOutcome: '수정 필요',
++            editTargetPath: buildEditTargetPath(
++              targetBuildingId,
++              contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
++            ),
+             code: contentGate.code,
+             error: contentGate.error,
+             ...(contentGate.violations ? { violations: contentGate.violations } : {}),
+@@ -1526,6 +1761,8 @@ export async function PATCH(
+         return NextResponse.json(
+           {
+             ok: false,
++            gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
++            editTargetPath: buildEditTargetPath(targetBuildingId, 'dc-unit-area'),
+             code: areaGate.code,
+             error: areaGate.error,
+             areaResult: areaGate.areaResult,
+diff --git a/src/app/api/broker/deal/[id]/teaser/publish/route.ts b/src/app/api/broker/deal/[id]/teaser/publish/route.ts
+index c17f7969..100a469d 100644
+--- a/src/app/api/broker/deal/[id]/teaser/publish/route.ts
++++ b/src/app/api/broker/deal/[id]/teaser/publish/route.ts
+@@ -31,6 +31,71 @@ import {
+   markDealCardSent,
+ } from '@/lib/im-lite/quick-generate-store';
+ 
++const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
++
++function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
++  if (depth > 6 || value === null || value === undefined) return;
++  if (typeof value === 'string') {
++    const matches = value.match(CANARY_TOKEN_RE);
++    if (matches) {
++      for (const m of matches) out.add(m.toUpperCase());
++    }
++    return;
++  }
++  if (Array.isArray(value)) {
++    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
++    return;
++  }
++  if (typeof value === 'object') {
++    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
++        continue;
++      }
++      collectCanaryTokens(v, out, depth + 1);
++    }
++  }
++}
++
++function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
++  for (const src of sources) {
++    if (!src || typeof src !== 'object') continue;
++    if (src.photoUploadFailed === true || src.uploadFailed === true) {
++      return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 삭제하거나 다시 올려 주세요.';
++    }
++    for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
++      const list = src[key];
++      if (!Array.isArray(list)) continue;
++      for (const item of list) {
++        if (typeof item === 'string') {
++          if (/^(?:blob:|data:)/i.test(item.trim())) {
++            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++          }
++          continue;
++        }
++        if (item && typeof item === 'object') {
++          const rec = item as Record<string, unknown>;
++          const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
++          if (
++            rec.uploadFailed === true ||
++            rec.failed === true ||
++            st === 'failed' ||
++            st === 'error' ||
++            st === 'uploading' ||
++            st === 'pending'
++          ) {
++            return '사진 업로드에 실패했거나 진행 중인 항목이 있습니다. 확인 후 다시 시도해 주세요.';
++          }
++          const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
++          if (/^(?:blob:|data:)/i.test(url)) {
++            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++          }
++        }
++      }
++    }
++  }
++  return null;
++}
++
+ export async function POST(
+   request: NextRequest,
+   { params }: { params: Promise<{ id: string }> }
+@@ -295,21 +360,24 @@ export async function POST(
+       }
+     }
+ 
+-    // WP-7.3C P1-5: resolve the exact snapshot that will be published, then run the
+-    // same content gate as summary mark_sent (blind points + headline + pointBriefs,
+-    // placeholder copy, price band of the stored card4) on it.
++    // WP-7.3C P1-5: resolve the exact snapshot that will be published, ALWAYS preferring
++    // the latest draft / request card4 ahead of stale publishedSnapshot.card4 so edits
++    // cannot bypass area/blind/canary validation by inheriting an older v1 snapshot.
+     const existingSanitizedSnap =
+       wsItem?.publishedSnapshot && typeof wsItem.publishedSnapshot === 'object'
+         ? buildSanitizedDealCardPublicSnapshot(wsItem.publishedSnapshot)
+         : null;
++    const bodyCard4 = body?.card4 && typeof body.card4 === 'object' ? (body.card4 as Record<string, unknown>) : null;
+     const draftCard4 = (wsItem?.draftPayload as Record<string, unknown> | undefined)?.card4;
+     const rawSnapshot: Record<string, unknown> | null =
+-      existingSanitizedSnap && Object.keys(existingSanitizedSnap).length > 0
+-        ? existingSanitizedSnap
++      bodyCard4
++        ? { card4: bodyCard4 }
++        : draftCard4 && typeof draftCard4 === 'object'
++        ? { card4: draftCard4 }
+         : teaserDocBody?.card4
+         ? { card4: teaserDocBody.card4 }
+-        : draftCard4
+-        ? { card4: draftCard4 }
++        : existingSanitizedSnap && Object.keys(existingSanitizedSnap).length > 0
++        ? existingSanitizedSnap
+         : (wsItem?.draftPayload as Record<string, unknown> | undefined) || null;
+     const snapshotCard4 =
+       rawSnapshot?.card4 && typeof rawSnapshot.card4 === 'object'
+@@ -317,6 +385,59 @@ export async function POST(
+         : resolvedQuickRec?.card4
+         ? (resolvedQuickRec.card4 as unknown as Record<string, unknown>)
+         : null;
++
++    // R4-05: Block failed/unfinalized photos before any write
++    const failedPhotoReason = findFailedPhotoReason([
++      body as Record<string, unknown> | null,
++      wsItem?.draftPayload as Record<string, unknown> | null,
++      snapshotCard4,
++      teaserDocBody,
++    ]);
++    if (failedPhotoReason) {
++      return NextResponse.json(
++        {
++          ok: false,
++          success: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-photos`,
++          code: 'PHOTO_UPLOAD_FAILED',
++          error: failedPhotoReason,
++        },
++        { status: 422 }
++      );
++    }
++
++    // R4-05: Block synthetic/private canary tokens across copy, link metadata, and photo captions
++    const canarySet = new Set<string>();
++    collectCanaryTokens(snapshotCard4, canarySet);
++    collectCanaryTokens(
++      {
++        title,
++        photoUrl,
++        ogTitle: body?.ogTitle,
++        ogDescription: body?.ogDescription,
++        kakaoText: body?.kakaoText,
++        shareText: body?.shareText,
++        photos: body?.photos ?? (wsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
++      },
++      canarySet
++    );
++    if (canarySet.size > 0) {
++      const markers = Array.from(canarySet);
++      return NextResponse.json(
++        {
++          ok: false,
++          success: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-points`,
++          code: 'BLIND_VIOLATION',
++          markers,
++          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 발행할 수 없습니다.`,
++        },
++        { status: 422 }
++      );
++    }
++
+     const contentGate = evaluateDealCardPublishContent(
+       snapshotCard4 as Parameters<typeof evaluateDealCardPublishContent>[0],
+       { extraPriceBands: [requestedPriceBand] }
+@@ -326,6 +447,10 @@ export async function POST(
+         {
+           ok: false,
+           success: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=${
++            contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
++          }`,
+           code: contentGate.code,
+           error: contentGate.error,
+           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
+@@ -334,23 +459,26 @@ export async function POST(
+       );
+     }
+ 
+-    if (wsItem) {
++    if (wsItem || teaserDocBody?.card4) {
+       const serverDraftCard4 = (
+-        (wsItem.draftPayload as Record<string, unknown> | null)?.card4 ??
+-        (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4
++        (wsItem?.draftPayload as Record<string, unknown> | null)?.card4 ??
++        (wsItem?.publishedSnapshot as Record<string, unknown> | null)?.card4 ??
++        (teaserDocBody?.card4 as Record<string, unknown> | undefined)
+       ) as Partial<Card4Data> | undefined;
+       const revCheck = checkPublishRevisionConflict({
+         expectedVersion: body?.expectedVersion,
+         expectedCard4Hash: body?.expectedCard4Hash ?? body?.card4Hash,
+-        currentVersion: wsItem.version,
++        currentVersion: wsItem?.version ?? serverDraftCard4?.card4_version,
+         currentCard4: serverDraftCard4 ?? null,
+-        currentDocHash: wsItem.docHash,
++        currentDocHash: wsItem?.docHash,
+       });
+       if (revCheck.conflict) {
+         return NextResponse.json(
+           {
+             ok: false,
+             success: false,
++            gateOutcome: '판 충돌',
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-headline`,
+             code: 'VERSION_CONFLICT',
+             conflict: true,
+             ...(typeof revCheck.currentVersion === 'number'
+@@ -379,6 +507,8 @@ export async function POST(
+         {
+           ok: false,
+           success: false,
++          gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(id)}?focus=dc-unit-area`,
+           code: areaGate.code,
+           error: areaGate.error,
+           areaResult: areaGate.areaResult,
+@@ -428,29 +558,6 @@ export async function POST(
+     if (supabase && typeof supabase.from === 'function') {
+       const nowIso = new Date().toISOString();
+       try {
+-        if (isUuid(resolvedBuildingId)) {
+-          await Promise.allSettled([
+-            supabase
+-              .from('document_objects')
+-              .update({
+-                status: 'published',
+-                visibility: 'public_blind',
+-                updated_at: nowIso,
+-              })
+-              .eq('building_id', resolvedBuildingId)
+-              .eq('document_type', 'blind_teaser'),
+-            supabase
+-              .from('building_signal_cards')
+-              .update({
+-                status: 'shared_external',
+-                visibility: 'public_blind',
+-                updated_at: nowIso,
+-              })
+-              .eq('building_id', resolvedBuildingId),
+-            syncLegacyBuildingPublishedStatus(supabase, resolvedBuildingId, nowIso),
+-          ]);
+-        }
+-
+         const sanitizedSnapshot = rawSnapshot
+           ? buildSanitizedDealCardPublicSnapshot({
+               ...rawSnapshot,
+@@ -482,7 +589,13 @@ export async function POST(
+         } catch (err) {
+           if (err instanceof WorkspaceRepositoryError) {
+             return NextResponse.json(
+-              { ok: false, success: false, code: err.code, error: err.message },
++              {
++                ok: false,
++                success: false,
++                gateOutcome: err.status === 409 ? '판 충돌' : '재확인 대기',
++                code: err.code,
++                error: err.message,
++              },
+               { status: err.status }
+             );
+           }
+@@ -501,6 +614,30 @@ export async function POST(
+           );
+         }
+ 
++        if (isUuid(resolvedBuildingId)) {
++          await Promise.allSettled([
++            supabase
++              .from('document_objects')
++              .update({
++                status: 'published',
++                visibility: 'public_blind',
++                updated_at: nowIso,
++                ...(snapshotCard4 ? { body: { ...(teaserDocBody || {}), card4: snapshotCard4 } } : {}),
++              })
++              .eq('building_id', resolvedBuildingId)
++              .eq('document_type', 'blind_teaser'),
++            supabase
++              .from('building_signal_cards')
++              .update({
++                status: 'shared_external',
++                visibility: 'public_blind',
++                updated_at: nowIso,
++              })
++              .eq('building_id', resolvedBuildingId),
++            syncLegacyBuildingPublishedStatus(supabase, resolvedBuildingId, nowIso),
++          ]);
++        }
++
+         await supabase.from('activity_events').insert({
+           actor_id: isUuid(actorId) ? actorId : null,
+           event_type: 'dealcard_sent',
+@@ -553,6 +690,7 @@ export async function POST(
+ 
+     return NextResponse.json({
+       success: true,
++      gateOutcome: '허용',
+       buildingId: resolvedBuildingId,
+       safetyResult,
+       transition
+diff --git a/src/app/api/broker/dealcards/[id]/publish/route.ts b/src/app/api/broker/dealcards/[id]/publish/route.ts
+index 914d234e..e3200d3a 100644
+--- a/src/app/api/broker/dealcards/[id]/publish/route.ts
++++ b/src/app/api/broker/dealcards/[id]/publish/route.ts
+@@ -33,6 +33,78 @@ function isSchemaColumnErr(err: { code?: string; message?: string } | null | und
+   return /does not exist|schema cache/i.test(String(err.message || ''));
+ }
+ 
++const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
++
++function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
++  if (depth > 6 || value === null || value === undefined) return;
++  if (typeof value === 'string') {
++    const matches = value.match(CANARY_TOKEN_RE);
++    if (matches) {
++      for (const m of matches) out.add(m.toUpperCase());
++    }
++    return;
++  }
++  if (Array.isArray(value)) {
++    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
++    return;
++  }
++  if (typeof value === 'object') {
++    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
++        continue;
++      }
++      collectCanaryTokens(v, out, depth + 1);
++    }
++  }
++}
++
++function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
++  for (const src of sources) {
++    if (!src || typeof src !== 'object') continue;
++    if (src.photoUploadFailed === true || src.uploadFailed === true) {
++      return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 삭제하거나 다시 올려 주세요.';
++    }
++    if (typeof src.photoUrl === 'string' && /^(?:blob:|data:)/i.test(src.photoUrl.trim())) {
++      return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++    }
++    for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
++      const list = src[key];
++      if (!Array.isArray(list)) continue;
++      for (const item of list) {
++        if (typeof item === 'string') {
++          if (/^(?:blob:|data:)/i.test(item.trim())) {
++            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++          }
++          continue;
++        }
++        if (item && typeof item === 'object') {
++          const rec = item as Record<string, unknown>;
++          const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
++          if (
++            rec.uploadFailed === true ||
++            rec.failed === true ||
++            st === 'failed' ||
++            st === 'error' ||
++            st === 'uploading' ||
++            st === 'pending'
++          ) {
++            return '사진 업로드에 실패했거나 진행 중인 항목이 있습니다. 확인 후 다시 시도해 주세요.';
++          }
++          const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
++          if (/^(?:blob:|data:)/i.test(url)) {
++            return '임시 사진(blob/data) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++          }
++        }
++      }
++    }
++  }
++  return null;
++}
++
++function buildEditTargetPath(dealId: string, unit: string): string {
++  return `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=${encodeURIComponent(unit)}`;
++}
++
+ async function fetchVerifiedBrokerSnapshotProfile(
+   supabase: ReturnType<typeof createServiceClient> | null,
+   userId: string,
+@@ -277,6 +349,9 @@ export async function POST(
+         hasBuildingRow = true;
+         try {
+           wsItem = await getWorkspaceItemByAnyId(supabase, targetBuildingId, 'dealcard');
++          if (wsItem?.buildingId && targetBuildingId === dealcardId) {
++            targetBuildingId = wsItem.buildingId;
++          }
+         } catch {
+           wsItem = null;
+         }
+@@ -412,6 +487,8 @@ export async function POST(
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-profile'),
+           code: gate.code,
+           error: gate.message,
+           missingFields: gate.missingFields,
+@@ -421,6 +498,56 @@ export async function POST(
+       );
+     }
+ 
++    // R4-05: Block failed/unfinalized photos before any write
++    const failedPhotoReason = findFailedPhotoReason([
++      reqBody as Record<string, unknown> | null,
++      wsItem?.draftPayload as Record<string, unknown> | null,
++      wsExistingCard4 as Record<string, unknown> | null,
++      existingTeaserBody as Record<string, unknown> | null,
++    ]);
++    if (failedPhotoReason) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-photos'),
++          code: 'PHOTO_UPLOAD_FAILED',
++          error: failedPhotoReason,
++        },
++        { status: 422 }
++      );
++    }
++
++    // R4-05: Block synthetic/private canary markers across copy, link metadata, and photo captions/EXIF
++    const canarySet = new Set<string>();
++    collectCanaryTokens(wsExistingCard4, canarySet);
++    collectCanaryTokens(
++      {
++        ogTitle: reqBody?.ogTitle,
++        ogDescription: reqBody?.ogDescription,
++        kakaoText: reqBody?.kakaoText,
++        shareText: reqBody?.shareText,
++        title: reqBody?.title,
++        caption: reqBody?.caption,
++        photos: reqBody?.photos ?? (wsItem?.draftPayload as Record<string, unknown> | undefined)?.photos,
++      },
++      canarySet
++    );
++    if (canarySet.size > 0) {
++      const markers = Array.from(canarySet);
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-points'),
++          code: 'BLIND_VIOLATION',
++          markers,
++          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 공개할 수 없습니다. 문구·사진 설명을 확인해 주세요.`,
++        },
++        { status: 422 }
++      );
++    }
++
+     // WP-7.3C P1-5: same content gate as summary mark_sent — blind points (+ headline,
+     // pointBriefs), placeholder copy, and the price band that is actually written to
+     // the snapshot (stored card4) as well as any client-requested band.
+@@ -432,6 +559,11 @@ export async function POST(
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: buildEditTargetPath(
++            dealcardId,
++            contentGate.code === 'BLIND_PRICE_BAND_INVALID' ? 'dc-unit-price' : 'dc-unit-points'
++          ),
+           code: contentGate.code,
+           error: contentGate.error,
+           ...(contentGate.violations ? { violations: contentGate.violations } : {}),
+@@ -440,22 +572,25 @@ export async function POST(
+       );
+     }
+ 
+-    if (wsItem) {
++    if (wsItem || existingTeaserBody?.card4) {
+       const serverDraftCard4 = (
+-        (wsItem.draftPayload as Record<string, unknown> | null)?.card4 ??
+-        (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4
++        (wsItem?.draftPayload as Record<string, unknown> | null)?.card4 ??
++        (wsItem?.publishedSnapshot as Record<string, unknown> | null)?.card4 ??
++        (existingTeaserBody?.card4 as Record<string, unknown> | undefined)
+       ) as Partial<Card4Data> | undefined;
+       const revCheck = checkPublishRevisionConflict({
+         expectedVersion: reqBody?.expectedVersion,
+         expectedCard4Hash: reqBody?.expectedCard4Hash ?? reqBody?.card4Hash,
+-        currentVersion: wsItem.version,
++        currentVersion: wsItem?.version ?? serverDraftCard4?.card4_version,
+         currentCard4: serverDraftCard4 ?? null,
+-        currentDocHash: wsItem.docHash,
++        currentDocHash: wsItem?.docHash,
+       });
+       if (revCheck.conflict) {
+         return NextResponse.json(
+           {
+             ok: false,
++            gateOutcome: '판 충돌',
++            editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-headline'),
+             code: 'VERSION_CONFLICT',
+             conflict: true,
+             ...(typeof revCheck.currentVersion === 'number'
+@@ -483,6 +618,8 @@ export async function POST(
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: areaGate.code === 'AREA_VERIFICATION_PENDING' ? '재확인 대기' : '수정 필요',
++          editTargetPath: buildEditTargetPath(dealcardId, 'dc-unit-area'),
+           code: areaGate.code,
+           error: areaGate.error,
+           areaResult: areaGate.areaResult,
+@@ -498,60 +635,6 @@ export async function POST(
+       gate.statutory
+     );
+ 
+-    if (hasBuildingRow && isUuid(targetBuildingId) && supabase && typeof supabase.from === 'function') {
+-      const teaserDocPatch: Record<string, unknown> = {
+-        status: 'published',
+-        visibility: 'public_blind',
+-        updated_at: publishedAt,
+-        ...(wsExistingCard4
+-          ? {
+-              body: {
+-                ...(existingTeaserBody || {}),
+-                card4: wsExistingCard4,
+-              },
+-              ...(wsExistingCard4.headline ? { title: String(wsExistingCard4.headline) } : {}),
+-            }
+-          : {}),
+-      };
+-      const [docRes, sigRes, ssotRes] = await Promise.all([
+-        supabase
+-          .from('document_objects')
+-          .update(teaserDocPatch)
+-          .eq('building_id', targetBuildingId)
+-          .eq('document_type', 'blind_teaser'),
+-        supabase
+-          .from('building_signal_cards')
+-          .update({
+-            status: 'shared_external',
+-            visibility: 'public_blind',
+-            updated_at: publishedAt,
+-          })
+-          .eq('building_id', targetBuildingId),
+-        supabase
+-          .from('building_ssot_lite')
+-          .update({
+-            status: 'public_signal_ready',
+-            updated_at: publishedAt,
+-          })
+-          .eq('id', targetBuildingId),
+-      ]);
+-
+-      const writeErr =
+-        ssotRes?.error ||
+-        (docRes?.error && !isMissingRelationOrColumnError(docRes.error) ? docRes.error : null) ||
+-        (sigRes?.error && !isMissingRelationOrColumnError(sigRes.error) ? sigRes.error : null);
+-      if (writeErr) {
+-        return NextResponse.json(
+-          {
+-            ok: false,
+-            error: '발행 상태 저장에 실패했습니다.',
+-            code: 'DB_WRITE_FAILED',
+-          },
+-          { status: 500 }
+-        );
+-      }
+-    }
+-
+     if (supabase && typeof supabase.from === 'function') {
+       try {
+         // Never spread wsItem.draftPayload directly into publishedSnapshot (memoText/personas/PII stay private)
+@@ -588,6 +671,7 @@ export async function POST(
+           return NextResponse.json(
+             {
+               ok: false,
++              gateOutcome: '재확인 대기',
+               error: '발행 상태 저장에 실패했습니다.',
+               code: 'DB_WRITE_FAILED',
+             },
+@@ -629,6 +713,7 @@ export async function POST(
+             return NextResponse.json(
+               {
+                 ok: false,
++                gateOutcome: '재확인 대기',
+                 error: '발행 상태 저장에 실패했습니다.',
+                 code: 'DB_WRITE_FAILED',
+               },
+@@ -639,13 +724,19 @@ export async function POST(
+       } catch (err) {
+         if (err instanceof WorkspaceRepositoryError) {
+           return NextResponse.json(
+-            { ok: false, error: err.message, code: err.code },
++            {
++              ok: false,
++              gateOutcome: err.status === 409 ? '판 충돌' : '재확인 대기',
++              error: err.message,
++              code: err.code,
++            },
+             { status: err.status }
+           );
+         }
+         return NextResponse.json(
+           {
+             ok: false,
++            gateOutcome: '재확인 대기',
+             error: '발행 상태 저장 중 오류가 발생했습니다.',
+             code: 'DB_WRITE_FAILED',
+           },
+@@ -656,6 +747,7 @@ export async function POST(
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: '재확인 대기',
+           error: '데이터베이스 연결을 확인할 수 없습니다.',
+           code: 'DB_UNAVAILABLE',
+         },
+@@ -663,6 +755,61 @@ export async function POST(
+       );
+     }
+ 
++    if (hasBuildingRow && isUuid(targetBuildingId) && supabase && typeof supabase.from === 'function') {
++      const teaserDocPatch: Record<string, unknown> = {
++        status: 'published',
++        visibility: 'public_blind',
++        updated_at: publishedAt,
++        ...(wsExistingCard4
++          ? {
++              body: {
++                ...(existingTeaserBody || {}),
++                card4: wsExistingCard4,
++              },
++              ...(wsExistingCard4.headline ? { title: String(wsExistingCard4.headline) } : {}),
++            }
++          : {}),
++      };
++      const [docRes, sigRes, ssotRes] = await Promise.all([
++        supabase
++          .from('document_objects')
++          .update(teaserDocPatch)
++          .eq('building_id', targetBuildingId)
++          .eq('document_type', 'blind_teaser'),
++        supabase
++          .from('building_signal_cards')
++          .update({
++            status: 'shared_external',
++            visibility: 'public_blind',
++            updated_at: publishedAt,
++          })
++          .eq('building_id', targetBuildingId),
++        supabase
++          .from('building_ssot_lite')
++          .update({
++            status: 'public_signal_ready',
++            updated_at: publishedAt,
++          })
++          .eq('id', targetBuildingId),
++      ]);
++
++      const writeErr =
++        ssotRes?.error ||
++        (docRes?.error && !isMissingRelationOrColumnError(docRes.error) ? docRes.error : null) ||
++        (sigRes?.error && !isMissingRelationOrColumnError(sigRes.error) ? sigRes.error : null);
++      if (writeErr) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: '재확인 대기',
++            error: '발행 상태 저장에 실패했습니다.',
++            code: 'DB_WRITE_FAILED',
++          },
++          { status: 500 }
++        );
++      }
++    }
++
+     markDealCardSent(targetBuildingId);
+     if (dealcardId !== targetBuildingId) {
+       markDealCardSent(dealcardId);
+@@ -697,6 +844,7 @@ export async function POST(
+ 
+     return NextResponse.json({
+       ok: true,
++      gateOutcome: '허용',
+       dealcardId: targetBuildingId,
+       status: 'PUBLISHED',
+       publicUrl: `/dc/${targetBuildingId}`,
+diff --git a/src/app/api/broker/im-lite/quick-generate/route.ts b/src/app/api/broker/im-lite/quick-generate/route.ts
+index d7e856a7..7fe0276a 100644
+--- a/src/app/api/broker/im-lite/quick-generate/route.ts
++++ b/src/app/api/broker/im-lite/quick-generate/route.ts
+@@ -71,6 +71,68 @@ export const maxDuration = 120;
+ const MAX_IDEMPOTENCY_CACHE_SIZE = 200;
+ const IDEMPOTENCY_CACHE = new Map<string, any>();
+ 
++const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
++
++function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
++  if (depth > 6 || value === null || value === undefined) return;
++  if (typeof value === 'string') {
++    const matches = value.match(CANARY_TOKEN_RE);
++    if (matches) {
++      for (const m of matches) out.add(m.toUpperCase());
++    }
++    return;
++  }
++  if (Array.isArray(value)) {
++    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
++    return;
++  }
++  if (typeof value === 'object') {
++    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
++        continue;
++      }
++      collectCanaryTokens(v, out, depth + 1);
++    }
++  }
++}
++
++function findQuickGeneratePhotoFailure(rawBody: Record<string, unknown>): string | null {
++  if (rawBody.photoUploadFailed === true || rawBody.uploadFailed === true) {
++    return '사진 업로드가 완료되지 않았습니다. 실패한 사진을 제거하거나 다시 올려 주세요.';
++  }
++  for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
++    const list = rawBody[key];
++    if (!Array.isArray(list)) continue;
++    for (const item of list) {
++      if (typeof item === 'string') {
++        if (/^blob:/i.test(item.trim())) {
++          return '임시 사진(blob:) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++        }
++        continue;
++      }
++      if (item && typeof item === 'object') {
++        const rec = item as Record<string, unknown>;
++        const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
++        if (
++          rec.uploadFailed === true ||
++          rec.failed === true ||
++          st === 'failed' ||
++          st === 'error' ||
++          st === 'uploading' ||
++          st === 'pending'
++        ) {
++          return '사진 업로드에 실패했거나 완료되지 않은 항목이 있습니다.';
++        }
++        const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
++        if (/^blob:/i.test(url)) {
++          return '임시 사진(blob:) 주소는 공개할 수 없습니다. 업로드를 완료해 주세요.';
++        }
++      }
++    }
++  }
++  return null;
++}
++
+ export async function POST(req: NextRequest) {
+   const auth = await requireBroker(req);
+   if (auth.error) return auth.error;
+@@ -237,22 +299,28 @@ export async function POST(req: NextRequest) {
+     }
+   }
+ 
+-  if (resolvedExistingBuildingId && shouldPersistDb && !preResolvedDealCardWs) {
++  let linkedDealCardLookupFailed = false;
++  const explicitLinkedTargetId = resolvedExistingBuildingId || requestedBuildingId || legacyBuildingId;
++  if (explicitLinkedTargetId && !preResolvedDealCardWs) {
+     try {
+       if (!preLookupSupabase) {
+         const { createServiceClient } = await import('@/lib/supabase/service');
+         preLookupSupabase = createServiceClient();
+       }
+-      if (preLookupSupabase) {
++      if (preLookupSupabase && typeof preLookupSupabase.from === 'function') {
+         const ownerScope = isAdmin ? undefined : existingOwnerId || userId;
+-        preResolvedDealCardWs =
+-          (await getWorkspaceItemByAnyId(preLookupSupabase, resolvedExistingBuildingId, 'dealcard', ownerScope).catch(() => null)) ||
+-          (legacyBuildingId
+-            ? await getWorkspaceItemByAnyId(preLookupSupabase, legacyBuildingId, 'dealcard', ownerScope).catch(() => null)
+-            : null);
++        try {
++          preResolvedDealCardWs =
++            (await getWorkspaceItemByAnyId(preLookupSupabase, explicitLinkedTargetId, 'dealcard', ownerScope)) ||
++            (legacyBuildingId && legacyBuildingId !== explicitLinkedTargetId
++              ? await getWorkspaceItemByAnyId(preLookupSupabase, legacyBuildingId, 'dealcard', ownerScope)
++              : null);
++        } catch {
++          linkedDealCardLookupFailed = true;
++        }
+       }
+     } catch {
+-      // Non-blocking DealCard pre-read
++      linkedDealCardLookupFailed = true;
+     }
+   }
+ 
+@@ -564,6 +632,116 @@ export async function POST(req: NextRequest) {
+   });
+ 
+   const persistedOwnerId = existingOwnerId || userId;
++
++  // R4-05: Pre-flight fail-closed gates on explicit publish BEFORE statutory/rentroll gates
++  // or any memory/DB write, ensuring clear '수정 필요' / '재확인 대기' outcomes.
++  const explicitPublishPreCheck =
++    body.preservePublishedSnapshot !== true &&
++    (body.publishStatus === 'published' || body.status === 'published');
++  if (explicitPublishPreCheck) {
++    const prePhotoFailReason = findQuickGeneratePhotoFailure(body as Record<string, unknown>);
++    if (prePhotoFailReason) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=photos`,
++          code: 'PHOTO_UPLOAD_FAILED',
++          error: prePhotoFailReason,
++        },
++        { status: 422 },
++      );
++    }
++
++    const preCanarySet = new Set<string>();
++    collectCanaryTokens(
++      {
++        title: body.title,
++        heroTitle: body.heroTitle,
++        closingLine: body.closingLine,
++        points: body.points,
++        photos: body.photos,
++        sections: fullDocBody.sections,
++        card4,
++      },
++      preCanarySet,
++    );
++    if (preCanarySet.size > 0) {
++      const markers = Array.from(preCanarySet);
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=copy`,
++          code: 'BLIND_VIOLATION',
++          markers,
++          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 공개 발행할 수 없습니다.`,
++        },
++        { status: 422 },
++      );
++    }
++
++    if (linkedDealCardLookupFailed) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '재확인 대기',
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(buildingId)}?focus=dc-unit-area`,
++          code: 'LINKED_DEALCARD_LOOKUP_FAILED',
++          error: '연결된 딜카드 확인에 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
++        },
++        { status: 503 },
++      );
++    }
++
++    if (preResolvedDealCardWs) {
++      const preLinkedCard4 =
++        ((preResolvedDealCardWs.draftPayload as Record<string, unknown> | null)?.card4 as
++          | Partial<Card4Data>
++          | undefined) ??
++        ((preResolvedDealCardWs.publishedSnapshot as Record<string, unknown> | null)?.card4 as
++          | Partial<Card4Data>
++          | undefined);
++      if (preLinkedCard4) {
++        const preLinkedReconcile = reconcileAreaAgainstLinkedIm(
++          preLinkedCard4 as Card4Data,
++          {
++            buildingId,
++            ownerId: persistedOwnerId,
++            hasVerifiedBuildingId: true,
++            gfaSqm: effectiveGfaSqm,
++            landAreaSqm: effectiveLandSqm,
++          },
++          {
++            cardBuildingId: preResolvedDealCardWs.buildingId || buildingId,
++            cardOwnerId: preResolvedDealCardWs.ownerId,
++            imOwnerId: persistedOwnerId,
++            imBuildingIdVerified: true,
++            imTargetStatus: 'linked',
++          },
++        );
++        if (preLinkedReconcile.blocked || preLinkedReconcile.verificationPending) {
++          return NextResponse.json(
++            {
++              ok: false,
++              gateOutcome: preLinkedReconcile.verificationPending ? '재확인 대기' : '수정 필요',
++              editTargetPath: `/broker/w/dealcards/${encodeURIComponent(preResolvedDealCardWs.id)}?focus=dc-unit-area`,
++              code: preLinkedReconcile.verificationPending
++                ? 'AREA_VERIFICATION_PENDING'
++                : 'AREA_BAND_MISMATCH',
++              error:
++                preLinkedReconcile.brokerComparisonLabel ||
++                preLinkedReconcile.reason ||
++                '연결된 딜카드와 IM 면적이 일치하지 않아 공개할 수 없습니다.',
++              areaResult: preLinkedReconcile,
++            },
++            { status: 422 },
++          );
++        }
++      }
++    }
++  }
++
+   const gateRes = await evaluateQuickGeneratePublishGate({
+     body,
+     authUserId: auth.user?.id,
+@@ -640,6 +818,99 @@ export async function POST(req: NextRequest) {
+       imTargetStatus: 'linked',
+     },
+   );
++
++  // R4-05: When explicit publish is requested, enforce fail-closed photo, canary,
++  // linked-dealcard lookup, and area reconciliation gates BEFORE mutating memory or DB.
++  if (effectiveStatus === 'published') {
++    const photoFailReason = findQuickGeneratePhotoFailure(body as Record<string, unknown>);
++    if (photoFailReason) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=photos`,
++          code: 'PHOTO_UPLOAD_FAILED',
++          error: photoFailReason,
++        },
++        { status: 422 },
++      );
++    }
++
++    const canarySet = new Set<string>();
++    collectCanaryTokens(card4ForPublic, canarySet);
++    collectCanaryTokens(
++      {
++        title: body.title,
++        heroTitle: body.heroTitle,
++        closingLine: body.closingLine,
++        points: body.points,
++        photos: body.photos,
++        sections: fullDocBody.sections,
++      },
++      canarySet,
++    );
++    if (canarySet.size > 0) {
++      const markers = Array.from(canarySet);
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          editTargetPath: `/broker/w/im?buildingId=${encodeURIComponent(buildingId)}&focus=copy`,
++          code: 'BLIND_VIOLATION',
++          markers,
++          error: `비공개 식별 표식(${markers.join(', ')})이 포함되어 공개 발행할 수 없습니다.`,
++        },
++        { status: 422 },
++      );
++    }
++
++    if (linkedDealCardLookupFailed) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '재확인 대기',
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(buildingId)}?focus=dc-unit-area`,
++          code: 'LINKED_DEALCARD_LOOKUP_FAILED',
++          error: '연결된 딜카드 확인에 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
++        },
++        { status: 503 },
++      );
++    }
++
++    if (preResolvedDealCardWs) {
++      if (companionAreaReconcile.blocked || companionAreaReconcile.verificationPending) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: companionAreaReconcile.verificationPending ? '재확인 대기' : '수정 필요',
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(preResolvedDealCardWs.id)}?focus=dc-unit-area`,
++            code: companionAreaReconcile.verificationPending
++              ? 'AREA_VERIFICATION_PENDING'
++              : 'AREA_BAND_MISMATCH',
++            error:
++              companionAreaReconcile.brokerComparisonLabel ||
++              companionAreaReconcile.reason ||
++              '연결된 딜카드와 IM 면적이 일치하지 않아 공개할 수 없습니다.',
++            areaResult: companionAreaReconcile,
++          },
++          { status: 422 },
++        );
++      }
++      if (!dealCardContentGate.ok) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: '수정 필요',
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(preResolvedDealCardWs.id)}?focus=dc-unit-points`,
++            code: dealCardContentGate.code,
++            error: dealCardContentGate.error,
++          },
++          { status: dealCardContentGate.status },
++        );
++      }
++    }
++  }
++
+   const canPublishCompanionDealCard =
+     effectiveStatus === 'published' &&
+     statutoryReady &&
+@@ -648,45 +919,6 @@ export async function POST(req: NextRequest) {
+     !companionAreaReconcile.verificationPending;
+   fullDocBody.card4 = card4ForPublic;
+ 
+-  saveQuickImRecord(
+-    buildQuickImRecordPayload({
+-      buildingId,
+-      documentId,
+-      persistedOwnerId,
+-      cleanAddress,
+-      resolvedTitle,
+-      priceNum,
+-      posture,
+-      resolvedPnu,
+-      resolvedCoords,
+-      effectiveOfficialLandPriceWonSqm,
+-      resolvedParcels,
+-      effectiveFloorsAbove,
+-      effectiveFloorsBelow,
+-      card4ForPublic,
+-      basicImDoc,
+-      safeRentRollWithAreas,
+-      resolvedRentRollMeta,
+-      resolvedExpectedRentRollMeta,
+-      effectiveGfaSqm,
+-      effectiveLandSqm,
+-      effectiveZoning,
+-      effectiveCompletionDate,
+-      handoverNote,
+-      bcrPct,
+-      farPct,
+-      parkingSpaces,
+-      elevators,
+-      closingLine,
+-      mainPurposeInput: body.mainPurpose,
+-      resolvedDisplayNameVal,
+-      brokerOfficeObj,
+-      dbBrokerProfile,
+-      fullDocBody,
+-      nowIso,
+-    }),
+-  );
+-
+   const completenessScore =
+     (cleanAddress ? 15 : 0) +
+     (priceNum > 0 || isExplicitNegotiable ? 15 : 0) +
+@@ -839,8 +1071,48 @@ export async function POST(req: NextRequest) {
+     }
+   }
+ 
++  saveQuickImRecord(
++    buildQuickImRecordPayload({
++      buildingId,
++      documentId,
++      persistedOwnerId,
++      cleanAddress,
++      resolvedTitle,
++      priceNum,
++      posture,
++      resolvedPnu,
++      resolvedCoords,
++      effectiveOfficialLandPriceWonSqm,
++      resolvedParcels,
++      effectiveFloorsAbove,
++      effectiveFloorsBelow,
++      card4ForPublic,
++      basicImDoc,
++      safeRentRollWithAreas,
++      resolvedRentRollMeta,
++      resolvedExpectedRentRollMeta,
++      effectiveGfaSqm,
++      effectiveLandSqm,
++      effectiveZoning,
++      effectiveCompletionDate,
++      handoverNote,
++      bcrPct,
++      farPct,
++      parkingSpaces,
++      elevators,
++      closingLine,
++      mainPurposeInput: body.mainPurpose,
++      resolvedDisplayNameVal,
++      brokerOfficeObj,
++      dbBrokerProfile,
++      fullDocBody,
++      nowIso,
++    }),
++  );
++
+   const responsePayload = {
+     success: true,
++    gateOutcome: '허용' as const,
+     buildingId,
+     documentId,
+     docHash: basicImDoc.docHash,
+diff --git a/src/app/api/cron/magazine-dispatch-worker/route.ts b/src/app/api/cron/magazine-dispatch-worker/route.ts
+index 8195e3bf..f1bc0797 100644
+--- a/src/app/api/cron/magazine-dispatch-worker/route.ts
++++ b/src/app/api/cron/magazine-dispatch-worker/route.ts
+@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
+ import { createServiceClient } from '@/lib/supabase/service';
+ import { verifyCronRequest } from '@/lib/security/cron-auth';
+ import { processMagazineDispatchQueueBatch, WORKER_DEFAULT_BATCH_SIZE } from '@/domain/magazine/distribute-queue';
++import { DISPATCH_LEDGER_TABLE } from '@/domain/magazine/send-gate';
++import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
++import { verifyLinkedImAreaForPublish } from '@/lib/deal-card/area-band-reconcile';
++import type { Card4Data } from '@/lib/deal-card/card4-schema';
++import { getWorkspaceItemByAnyId, type WorkspaceItemRecord } from '@/lib/workspace/workspace-repository';
++import { getQuickImRecord } from '@/lib/im-lite/quick-generate-store';
+ import type { MagazineDbClient } from '@/domain/magazine/types';
+ import { createModuleLogger } from '@/lib/logger';
+ 
+@@ -9,6 +15,429 @@ export const maxDuration = 60;
+ 
+ const log = createModuleLogger('cron-magazine-dispatch-worker');
+ 
++const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
++
++function hasCanaryToken(value: unknown, depth = 0): boolean {
++  if (depth > 6 || value === null || value === undefined) return false;
++  if (typeof value === 'string') {
++    CANARY_TOKEN_RE.lastIndex = 0;
++    return CANARY_TOKEN_RE.test(value);
++  }
++  if (Array.isArray(value)) {
++    return value.some((item) => hasCanaryToken(item, depth + 1));
++  }
++  if (typeof value === 'object') {
++    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++      if (k === 'memoText' || k === 'managementName' || k === 'internalCode' || k === 'exactAddress' || k === 'pnu' || k === 'personas') {
++        continue;
++      }
++      if (hasCanaryToken(v, depth + 1)) return true;
++    }
++  }
++  return false;
++}
++
++function hasFailedPhoto(sources: Array<Record<string, unknown> | null | undefined>): boolean {
++  for (const src of sources) {
++    if (!src || typeof src !== 'object') continue;
++    if (src.photoUploadFailed === true || src.uploadFailed === true) return true;
++    for (const key of ['photos', 'photo_urls', 'photoItems'] as const) {
++      const list = src[key];
++      if (!Array.isArray(list)) continue;
++      for (const item of list) {
++        if (typeof item === 'string' && /^(?:blob:|data:)/i.test(item.trim())) return true;
++        if (item && typeof item === 'object') {
++          const rec = item as Record<string, unknown>;
++          const st = typeof rec.status === 'string' ? rec.status.toLowerCase() : '';
++          if (
++            rec.uploadFailed === true ||
++            rec.failed === true ||
++            st === 'failed' ||
++            st === 'error' ||
++            st === 'uploading' ||
++            st === 'pending'
++          ) {
++            return true;
++          }
++          const url = typeof rec.url === 'string' ? rec.url.trim() : typeof rec.src === 'string' ? rec.src.trim() : '';
++          if (/^(?:blob:|data:)/i.test(url)) return true;
++        }
++      }
++    }
++  }
++  return false;
++}
++
++interface EditionRevalidationResult {
++  valid: boolean;
++  blockedReason?: string;
++  slotIndex?: number;
++  dealId?: string;
++  editTargetPath?: string;
++  message?: string;
++}
++
++async function revalidateEditionForDispatch(
++  supabase: MagazineDbClient,
++  editionId: string,
++  rowPayload: Record<string, unknown> | null | undefined,
++  cache: Map<string, EditionRevalidationResult>,
++): Promise<EditionRevalidationResult> {
++  const pinnedUpdatedAt =
++    typeof rowPayload?.pinnedEditionUpdatedAt === 'string'
++      ? rowPayload.pinnedEditionUpdatedAt
++      : typeof rowPayload?.editionUpdatedAt === 'string'
++      ? rowPayload.editionUpdatedAt
++      : '';
++  const cacheKey = `${editionId}::${pinnedUpdatedAt}`;
++  const cached = cache.get(cacheKey);
++  if (cached) return cached;
++
++  const setAndReturn = (res: EditionRevalidationResult) => {
++    cache.set(cacheKey, res);
++    return res;
++  };
++
++  try {
++    const rawFrom = (supabase as unknown as { from: (t: string) => any }).from;
++    const { data: edition, error: edErr } = await rawFrom
++      .call(supabase, 'magazine_editions')
++      .select('id, broker_id, status, updated_at, featured_deal_ids, content')
++      .eq('id', editionId)
++      .maybeSingle();
++
++    if (edErr) {
++      return setAndReturn({
++        valid: false,
++        blockedReason: 'EDITION_LOOKUP_FAILED',
++        message: '뉴스레터 에디션 상태를 확인하지 못해 발송을 보류했습니다.',
++      });
++    }
++    if (!edition || edition.status !== 'published') {
++      return setAndReturn({
++        valid: false,
++        blockedReason: 'EDITION_NOT_PUBLISHED',
++        editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(editionId)}`,
++        message: '발행 상태가 아닌 에디션은 발송할 수 없습니다.',
++      });
++    }
++    if (pinnedUpdatedAt && typeof edition.updated_at === 'string' && edition.updated_at !== pinnedUpdatedAt) {
++      return setAndReturn({
++        valid: false,
++        blockedReason: 'EDITION_REVISION_CONFLICT',
++        editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(editionId)}`,
++        message: '예약 시점 이후 에디션이 수정되어 재확인이 필요합니다.',
++      });
++    }
++    if (hasCanaryToken(edition.content)) {
++      return setAndReturn({
++        valid: false,
++        blockedReason: 'BLIND_VIOLATION',
++        editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(editionId)}`,
++        message: '비공개 식별 표식이 감지되어 발송을 보류했습니다.',
++      });
++    }
++
++    const contentObj =
++      edition.content && typeof edition.content === 'object'
++        ? (edition.content as Record<string, unknown>)
++        : {};
++    const pinnedList = Array.isArray(contentObj.pinned_attachments)
++      ? (contentObj.pinned_attachments as Array<Record<string, unknown>>)
++      : [];
++    const pinnedMap = new Map<string, { version?: number; docHash?: string | null }>();
++    for (const p of pinnedList) {
++      if (p && typeof p.dealId === 'string') {
++        pinnedMap.set(p.dealId, {
++          version: typeof p.version === 'number' ? p.version : undefined,
++          docHash: typeof p.docHash === 'string' ? p.docHash : null,
++        });
++      }
++    }
++
++    const dealIds: string[] = [];
++    const seen = new Set<string>();
++    const addDealId = (raw: unknown) => {
++      if (typeof raw !== 'string') return;
++      const clean = raw.trim();
++      if (!clean || seen.has(clean)) return;
++      seen.add(clean);
++      dealIds.push(clean);
++    };
++    for (const list of [edition.featured_deal_ids, contentObj.featured_deal_ids]) {
++      if (Array.isArray(list)) list.forEach(addDealId);
++    }
++    for (const list of [contentObj.featured_deals, contentObj.dealHighlights]) {
++      if (Array.isArray(list)) {
++        for (const entry of list) {
++          if (entry && typeof entry === 'object') {
++            addDealId((entry as Record<string, unknown>).id ?? (entry as Record<string, unknown>).dealId);
++          }
++        }
++      }
++    }
++    for (const p of pinnedList) addDealId(p?.dealId);
++
++    if (dealIds.length === 0) {
++      return setAndReturn({ valid: true });
++    }
++
++    for (let slotIndex = 0; slotIndex < dealIds.length; slotIndex++) {
++      const dealId = dealIds[slotIndex];
++      let wsItem: WorkspaceItemRecord | null = null;
++      try {
++        wsItem = await getWorkspaceItemByAnyId(
++          supabase as unknown as Parameters<typeof getWorkspaceItemByAnyId>[0],
++          dealId,
++          'dealcard',
++        );
++      } catch {
++        return setAndReturn({
++          valid: false,
++          blockedReason: 'ATTACHMENT_LOOKUP_FAILED',
++          slotIndex,
++          dealId,
++          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(editionId)}&slot=${slotIndex}`,
++          message: '첨부 매물 검증 중 오류가 발생했습니다.',
++        });
++      }
++
++      if (!wsItem || wsItem.deletedAt || wsItem.status === 'archived' || wsItem.status === 'draft') {
++        return setAndReturn({
++          valid: false,
++          blockedReason: 'ATTACHMENT_REVALIDATION_FAILED',
++          slotIndex,
++          dealId,
++          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(editionId)}&slot=${slotIndex}`,
++          message: `${slotIndex + 1}번 첨부 매물이 비공개 또는 삭제 상태입니다.`,
++        });
++      }
++
++      const pinned = pinnedMap.get(dealId);
++      if (
++        pinned &&
++        ((typeof pinned.version === 'number' && pinned.version !== wsItem.version) ||
++          (pinned.docHash && wsItem.docHash && pinned.docHash !== wsItem.docHash))
++      ) {
++        return setAndReturn({
++          valid: false,
++          blockedReason: 'ATTACHMENT_REVISION_CONFLICT',
++          slotIndex,
++          dealId,
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-headline`,
++          message: `${slotIndex + 1}번 첨부 매물 판이 변경되어 재확인이 필요합니다.`,
++        });
++      }
++
++      const draftCard4 = (wsItem.draftPayload as Record<string, unknown> | null)?.card4 as
++        | Partial<Card4Data>
++        | undefined;
++      const snapCard4 = (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4 as
++        | Partial<Card4Data>
++        | undefined;
++      const card4ToCheck = draftCard4 || snapCard4;
++
++      if (hasFailedPhoto([wsItem.draftPayload as Record<string, unknown> | null, card4ToCheck as Record<string, unknown> | null])) {
++        return setAndReturn({
++          valid: false,
++          blockedReason: 'PHOTO_UPLOAD_FAILED',
++          slotIndex,
++          dealId,
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-photos`,
++          message: `${slotIndex + 1}번 첨부 매물의 사진 업로드 오류가 감지되었습니다.`,
++        });
++      }
++
++      if (hasCanaryToken(card4ToCheck)) {
++        return setAndReturn({
++          valid: false,
++          blockedReason: 'BLIND_VIOLATION',
++          slotIndex,
++          dealId,
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-points`,
++          message: `${slotIndex + 1}번 첨부 매물에 비공개 식별 표식이 포함되어 있습니다.`,
++        });
++      }
++
++      const contentGate = evaluateDealCardPublishContent(
++        card4ToCheck as Parameters<typeof evaluateDealCardPublishContent>[0],
++      );
++      if (!contentGate.ok) {
++        return setAndReturn({
++          valid: false,
++          blockedReason: contentGate.code,
++          slotIndex,
++          dealId,
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-points`,
++          message: contentGate.error,
++        });
++      }
++
++      const targetBldId = wsItem.buildingId || wsItem.id;
++      const areaGate = await verifyLinkedImAreaForPublish({
++        supabase: supabase as unknown as Parameters<typeof verifyLinkedImAreaForPublish>[0]["supabase"],
++        userId: wsItem.ownerId,
++        isAdmin: false,
++        buildingId: targetBldId,
++        card4: card4ToCheck ?? null,
++        wsItem,
++        quickImRecord: getQuickImRecord(targetBldId) || getQuickImRecord(dealId),
++      });
++      if (!areaGate.ok) {
++        return setAndReturn({
++          valid: false,
++          blockedReason: areaGate.code,
++          slotIndex,
++          dealId,
++          editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-area`,
++          message: areaGate.error,
++        });
++      }
++    }
++
++    return setAndReturn({ valid: true });
++  } catch {
++    return setAndReturn({
++      valid: false,
++      blockedReason: 'EDITION_LOOKUP_FAILED',
++      message: '발송 전 에디션 검증 중 오류가 발생했습니다.',
++    });
++  }
++}
++
++async function holdInvalidDispatchRows(
++  supabase: MagazineDbClient,
++  rows: unknown[],
++  cache: Map<string, EditionRevalidationResult>,
++  heldDetails: Array<{ rowId: string; editionId: string; reason: string; slotIndex?: number; dealId?: string; editTargetPath?: string }>,
++): Promise<unknown[]> {
++  const validRows: unknown[] = [];
++  const rawFrom = (supabase as unknown as { from: (t: string) => any }).from;
++  const nowIso = new Date().toISOString();
++
++  for (const rawRow of rows) {
++    if (!rawRow || typeof rawRow !== 'object') {
++      validRows.push(rawRow);
++      continue;
++    }
++    const row = rawRow as Record<string, unknown>;
++    const rowId = typeof row.id === 'string' ? row.id : '';
++    const editionId = typeof row.edition_id === 'string' ? row.edition_id : '';
++    const payload =
++      row.payload && typeof row.payload === 'object' ? (row.payload as Record<string, unknown>) : null;
++
++    if (!editionId) {
++      validRows.push(rawRow);
++      continue;
++    }
++
++    const check = await revalidateEditionForDispatch(supabase, editionId, payload, cache);
++    if (check.valid) {
++      validRows.push(rawRow);
++      continue;
++    }
++
++    const reason = check.blockedReason || 'ATTACHMENT_REVALIDATION_FAILED';
++    try {
++      await rawFrom
++        .call(supabase, DISPATCH_LEDGER_TABLE)
++        .update({
++          status: 'blocked',
++          blocked_reason: reason,
++          updated_at: nowIso,
++          payload: {
++            ...(payload ?? {}),
++            gateOutcome: '수정 필요',
++            blockedReason: reason,
++            slotIndex: check.slotIndex ?? null,
++            dealId: check.dealId ?? null,
++            editTargetPath: check.editTargetPath ?? null,
++            message: check.message ?? '첨부 매물 검증 실패로 발송을 보류했습니다.',
++          },
++        })
++        .eq('id', rowId)
++        .in('status', ['pending_worker', 'retryable', 'sending']);
++    } catch {
++      // Fail closed even if status update fails — do NOT dispatch unverified row
++    }
++
++    heldDetails.push({
++      rowId,
++      editionId,
++      reason,
++      slotIndex: check.slotIndex,
++      dealId: check.dealId,
++      editTargetPath: check.editTargetPath,
++    });
++  }
++
++  return validRows;
++}
++
++function createDispatchValidatingDb(
++  base: MagazineDbClient,
++  heldDetails: Array<{ rowId: string; editionId: string; reason: string; slotIndex?: number; dealId?: string; editTargetPath?: string }>,
++): MagazineDbClient {
++  const cache = new Map<string, EditionRevalidationResult>();
++
++  const wrapLedgerSelectChain = (chain: any): any => {
++    if (!chain || typeof chain !== 'object') return chain;
++    const origThen = typeof chain.then === 'function' ? chain.then.bind(chain) : null;
++    const proxyChain: Record<string, any> = new Proxy(chain, {
++      get(target, prop, receiver) {
++        if (prop === 'then' && origThen) {
++          return (resolve: any, reject: any) =>
++            origThen(async (res: { data: unknown; error: unknown }) => {
++              if (!res?.error && Array.isArray(res.data) && res.data.length > 0) {
++                const filtered = await holdInvalidDispatchRows(base, res.data, cache, heldDetails);
++                resolve({ ...res, data: filtered });
++                return;
++              }
++              resolve(res);
++            }, reject);
++        }
++        const value = Reflect.get(target, prop, receiver);
++        if (typeof value === 'function') {
++          return (...args: unknown[]) => {
++            const ret = value.apply(target, args);
++            if (prop === 'select' || prop === 'eq' || prop === 'or' || prop === 'order' || prop === 'limit' || prop === 'in') {
++              return wrapLedgerSelectChain(ret);
++            }
++            return ret;
++          };
++        }
++        return value;
++      },
++    });
++    return proxyChain;
++  };
++
++  return new Proxy(base as unknown as Record<string, any>, {
++    get(target, prop, receiver) {
++      if (prop === 'rpc' && typeof target.rpc === 'function') {
++        return async (fn: string, args?: Record<string, unknown>) => {
++          const res = await target.rpc(fn, args);
++          if (fn === 'claim_magazine_dispatch_batch' && !res?.error && Array.isArray(res.data) && res.data.length > 0) {
++            const filtered = await holdInvalidDispatchRows(base, res.data, cache, heldDetails);
++            return { ...res, data: filtered };
++          }
++          return res;
++        };
++      }
++      if (prop === 'from' && typeof target.from === 'function') {
++        return (table: string) => {
++          const q = target.from(table);
++          if (table === DISPATCH_LEDGER_TABLE) {
++            return wrapLedgerSelectChain(q);
++          }
++          return q;
++        };
++      }
++      return Reflect.get(target, prop, receiver);
++    },
++  }) as unknown as MagazineDbClient;
++}
++
+ async function handleWorker(req: NextRequest) {
+   const authFailure = verifyCronRequest(req);
+   if (authFailure) return authFailure;
+@@ -21,9 +450,50 @@ async function handleWorker(req: NextRequest) {
+ 
+   try {
+     const supabase = createServiceClient() as unknown as MagazineDbClient;
+-    const result = await processMagazineDispatchQueueBatch(supabase, { batchSize });
+-    log.info('magazine dispatch worker tick completed', result);
+-    return NextResponse.json({ ok: true, ...result });
++    const heldDetails: Array<{ rowId: string; editionId: string; reason: string; slotIndex?: number; dealId?: string; editTargetPath?: string }> = [];
++
++    // Pre-screen due queued rows so invalid editions/attachments are CAS-blocked cleanly
++    // before batch execution, and zero dispatch runs if all fetched rows are invalid.
++    const cache = new Map<string, EditionRevalidationResult>();
++    const rawFrom = (supabase as unknown as { from: (t: string) => any }).from;
++    try {
++      const preRes = await rawFrom
++        .call(supabase, DISPATCH_LEDGER_TABLE)
++        .select('id, idempotency_key, edition_id, broker_id, broker_user_id, subscriber_id, channel, kind, status, attempt_count, updated_at, payload')
++        .in('status', ['pending_worker', 'retryable'])
++        .order('created_at', { ascending: true })
++        .limit(batchSize);
++      if (!preRes?.error && Array.isArray(preRes.data) && preRes.data.length > 0) {
++        const remaining = await holdInvalidDispatchRows(supabase, preRes.data, cache, heldDetails);
++        if (remaining.length === 0 && heldDetails.length > 0) {
++          log.warn('magazine dispatch worker held all queued rows due to revalidation failure', {
++            heldCount: heldDetails.length,
++          });
++          return NextResponse.json({
++            ok: true,
++            fetched: 0,
++            recorded: 0,
++            blocked: heldDetails.length,
++            heldCount: heldDetails.length,
++            heldDetails,
++            failed: 0,
++          });
++        }
++      }
++    } catch {
++      // Non-blocking pre-screen; proxy below also validates claimed rows
++    }
++
++    const guardedSupabase = createDispatchValidatingDb(supabase, heldDetails);
++    const result = await processMagazineDispatchQueueBatch(guardedSupabase, { batchSize });
++    log.info('magazine dispatch worker tick completed', { ...result, heldCount: heldDetails.length });
++    return NextResponse.json({
++      ok: true,
++      ...result,
++      blocked: (result.blocked ?? 0) + heldDetails.length,
++      heldCount: heldDetails.length,
++      ...(heldDetails.length > 0 ? { heldDetails } : {}),
++    });
+   } catch (err) {
+     const message = err instanceof Error ? err.message : String(err);
+     log.error('magazine dispatch worker failed', { error: message });
+diff --git a/src/app/api/magazine/editions/[id]/publish/route.ts b/src/app/api/magazine/editions/[id]/publish/route.ts
+index ef21f588..f75956c8 100644
+--- a/src/app/api/magazine/editions/[id]/publish/route.ts
++++ b/src/app/api/magazine/editions/[id]/publish/route.ts
+@@ -23,6 +23,113 @@ import { parseEditionContentDraft } from "@/domain/magazine/edition-content.sche
+ import { assertPublishable } from "@/lib/legal/publish-gate";
+ import { getCanonicalSiteUrl } from "@/lib/site-url";
+ import { createModuleLogger } from "@/lib/logger";
++import { evaluateDealCardPublishContent } from "@/lib/deal-card/publish-content-gate";
++import { verifyLinkedImAreaForPublish } from "@/lib/deal-card/area-band-reconcile";
++import type { Card4Data } from "@/lib/deal-card/card4-schema";
++import { getWorkspaceItemByAnyId, type WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
++import { getQuickImRecord } from "@/lib/im-lite/quick-generate-store";
++
++const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
++
++function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
++  if (depth > 6 || value === null || value === undefined) return;
++  if (typeof value === "string") {
++    const matches = value.match(CANARY_TOKEN_RE);
++    if (matches) {
++      for (const m of matches) out.add(m.toUpperCase());
++    }
++    return;
++  }
++  if (Array.isArray(value)) {
++    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
++    return;
++  }
++  if (typeof value === "object") {
++    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++      if (k === "memoText" || k === "managementName" || k === "internalCode" || k === "exactAddress" || k === "pnu" || k === "personas") {
++        continue;
++      }
++      collectCanaryTokens(v, out, depth + 1);
++    }
++  }
++}
++
++function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
++  for (const src of sources) {
++    if (!src || typeof src !== "object") continue;
++    if (src.photoUploadFailed === true || src.uploadFailed === true) {
++      return "첨부 매물의 사진 업로드가 완료되지 않았습니다.";
++    }
++    for (const key of ["photos", "photo_urls", "photoItems"] as const) {
++      const list = src[key];
++      if (!Array.isArray(list)) continue;
++      for (const item of list) {
++        if (typeof item === "string") {
++          if (/^(?:blob:|data:)/i.test(item.trim())) {
++            return "첨부 매물에 임시 사진 주소가 남아 있어 발행할 수 없습니다.";
++          }
++          continue;
++        }
++        if (item && typeof item === "object") {
++          const rec = item as Record<string, unknown>;
++          const st = typeof rec.status === "string" ? rec.status.toLowerCase() : "";
++          if (
++            rec.uploadFailed === true ||
++            rec.failed === true ||
++            st === "failed" ||
++            st === "error" ||
++            st === "uploading" ||
++            st === "pending"
++          ) {
++            return "첨부 매물의 사진 업로드가 실패했거나 완료되지 않았습니다.";
++          }
++          const url = typeof rec.url === "string" ? rec.url.trim() : typeof rec.src === "string" ? rec.src.trim() : "";
++          if (/^(?:blob:|data:)/i.test(url)) {
++            return "첨부 매물에 임시 사진 주소가 남아 있어 발행할 수 없습니다.";
++          }
++        }
++      }
++    }
++  }
++  return null;
++}
++
++function extractAttachedDealIds(
++  edition: EditionRow,
++  payloadColumns: Record<string, unknown>,
++  normalizedContent: Record<string, unknown>,
++): string[] {
++  const ordered: string[] = [];
++  const seen = new Set<string>();
++  const pushId = (raw: unknown) => {
++    if (typeof raw !== "string") return;
++    const id = raw.trim();
++    if (!id || seen.has(id)) return;
++    seen.add(id);
++    ordered.push(id);
++  };
++
++  for (const list of [
++    payloadColumns.featured_deal_ids,
++    normalizedContent.featured_deal_ids,
++    edition.featured_deal_ids,
++  ]) {
++    if (Array.isArray(list)) {
++      for (const item of list) pushId(item);
++    }
++  }
++  for (const list of [normalizedContent.featured_deals, normalizedContent.dealHighlights]) {
++    if (Array.isArray(list)) {
++      for (const item of list) {
++        if (item && typeof item === "object") {
++          const rec = item as Record<string, unknown>;
++          pushId(rec.id ?? rec.dealId);
++        }
++      }
++    }
++  }
++  return ordered;
++}
+ 
+ const log = createModuleLogger("api-magazine-editions-publish");
+ 
+@@ -64,6 +171,11 @@ const BodySchema = z.object({
+   acknowledgeQualityGate: z.boolean().optional(),
+   /** 초회 발행 시 명시적 발행일 (KST YYYY-MM-DD) */
+   issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
++  expectedUpdatedAt: z.string().optional(),
++  expectedVersion: z.number().optional(),
++  attachmentRevisions: z
++    .record(z.string(), z.object({ version: z.number().optional(), docHash: z.string().optional() }))
++    .optional(),
+   payload: PayloadSchema.optional(),
+ });
+ 
+@@ -137,6 +249,25 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
+       return jsonError("INVALID_INPUT", "발행 전 호수는 정정 발행 대상이 아닙니다.", 400);
+     }
+ 
++    if (
++      parsed.data.expectedUpdatedAt &&
++      typeof edition.updated_at === "string" &&
++      edition.updated_at !== parsed.data.expectedUpdatedAt
++    ) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: "판 충돌",
++          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
++          error: {
++            code: "VERSION_CONFLICT",
++            message: "다른 화면에서 호수가 먼저 수정되었습니다. 최신 내용을 불러온 뒤 다시 발행해 주세요.",
++          },
++        },
++        { status: 409 },
++      );
++    }
++
+     // 브로커 신원은 항상 서버(프로필)에서 — 클라이언트 값 불신
+     const broker = await resolveBroker(supabase, ctx.slug);
+     if (!broker) return jsonError("BROKER_NOT_FOUND", "브로커 프로필을 찾을 수 없습니다.", 404);
+@@ -229,7 +360,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
+     });
+     if (!normalized.ok) {
+       return NextResponse.json(
+-        { ok: false, error: { code: normalized.code, message: normalized.issues[0] ?? "발행할 수 없는 콘텐츠입니다." }, issues: normalized.issues },
++        {
++          ok: false,
++          gateOutcome: "수정 필요",
++          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
++          error: { code: normalized.code, message: normalized.issues[0] ?? "발행할 수 없는 콘텐츠입니다." },
++          issues: normalized.issues,
++        },
+         { status: 422 },
+       );
+     }
+@@ -244,6 +381,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
+       return NextResponse.json(
+         {
+           ok: false,
++          gateOutcome: "수정 필요",
++          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
+           error: {
+             code: rightsGate.code ?? "CONTENT_POLICY_BLOCKED",
+             message: rightsGate.hardBlocks[0] ?? "발행 권원·정책 기준을 충족하지 못했습니다.",
+@@ -288,6 +427,207 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
+       );
+     }
+ 
++    // R4-05: Scan edition body for canary tokens before publishing
++    const editionCanaries = new Set<string>();
++    collectCanaryTokens(normalized.content, editionCanaries);
++    collectCanaryTokens(payloadColumns, editionCanaries);
++    if (editionCanaries.size > 0) {
++      const markers = Array.from(editionCanaries);
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: "수정 필요",
++          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
++          error: {
++            code: "BLIND_VIOLATION",
++            message: `비공개 식별 표식(${markers.join(", ")})이 포함되어 뉴스레터를 발행할 수 없습니다.`,
++          },
++          markers,
++        },
++        { status: 422 },
++      );
++    }
++
++    // R4-05: Verify & pin every attached dealcard listing before publishing edition
++    const attachedDealIds = extractAttachedDealIds(edition, payloadColumns, normalized.content);
++    const pinnedAttachments: Array<{
++      slotIndex: number;
++      dealId: string;
++      buildingId: string;
++      version: number;
++      docHash: string | null;
++      pinnedAt: string;
++    }> = [];
++
++    for (let slotIndex = 0; slotIndex < attachedDealIds.length; slotIndex++) {
++      const dealId = attachedDealIds[slotIndex];
++      let wsItem: WorkspaceItemRecord | null = null;
++      try {
++        wsItem = await getWorkspaceItemByAnyId(
++          supabase as unknown as Parameters<typeof getWorkspaceItemByAnyId>[0],
++          dealId,
++          "dealcard",
++        );
++      } catch {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: "재확인 대기",
++            slotIndex,
++            dealId,
++            editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}&slot=${slotIndex}`,
++            error: {
++              code: "ATTACHMENT_LOOKUP_FAILED",
++              message: `${slotIndex + 1}번 추천 매물 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.`,
++            },
++          },
++          { status: 503 },
++        );
++      }
++
++      if (!wsItem || wsItem.deletedAt || wsItem.status === "archived") {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: "수정 필요",
++            slotIndex,
++            dealId,
++            editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}&slot=${slotIndex}`,
++            error: {
++              code: "ATTACHMENT_NOT_FOUND",
++              message: `${slotIndex + 1}번 추천 매물이 삭제되었거나 유효하지 않습니다. 다른 매물로 교체해 주세요.`,
++            },
++          },
++          { status: 422 },
++        );
++      }
++
++      const expectedAtt = parsed.data.attachmentRevisions?.[dealId];
++      if (
++        expectedAtt &&
++        ((typeof expectedAtt.version === "number" && expectedAtt.version !== wsItem.version) ||
++          (expectedAtt.docHash && wsItem.docHash && expectedAtt.docHash !== wsItem.docHash))
++      ) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: "판 충돌",
++            slotIndex,
++            dealId,
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-headline`,
++            error: {
++              code: "VERSION_CONFLICT",
++              message: `${slotIndex + 1}번 추천 매물이 최근 수정되어 재확인이 필요합니다.`,
++            },
++          },
++          { status: 409 },
++        );
++      }
++
++      const draftCard4 = (wsItem.draftPayload as Record<string, unknown> | null)?.card4 as
++        | Partial<Card4Data>
++        | undefined;
++      const snapCard4 = (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4 as
++        | Partial<Card4Data>
++        | undefined;
++      const card4ToVerify = draftCard4 || snapCard4;
++
++      const failedPhoto = findFailedPhotoReason([
++        wsItem.draftPayload as Record<string, unknown> | null,
++        card4ToVerify as Record<string, unknown> | null,
++      ]);
++      if (failedPhoto) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: "수정 필요",
++            slotIndex,
++            dealId,
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-photos`,
++            error: { code: "PHOTO_UPLOAD_FAILED", message: `${slotIndex + 1}번 추천 매물: ${failedPhoto}` },
++          },
++          { status: 422 },
++        );
++      }
++
++      const slotCanaries = new Set<string>();
++      collectCanaryTokens(card4ToVerify, slotCanaries);
++      if (slotCanaries.size > 0) {
++        const markers = Array.from(slotCanaries);
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: "수정 필요",
++            slotIndex,
++            dealId,
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-points`,
++            error: {
++              code: "BLIND_VIOLATION",
++              message: `${slotIndex + 1}번 추천 매물에 비공개 식별 표식(${markers.join(", ")})이 포함되어 있습니다.`,
++            },
++          },
++          { status: 422 },
++        );
++      }
++
++      const slotContentGate = evaluateDealCardPublishContent(
++        card4ToVerify as Parameters<typeof evaluateDealCardPublishContent>[0],
++      );
++      if (!slotContentGate.ok) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: "수정 필요",
++            slotIndex,
++            dealId,
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-points`,
++            error: {
++              code: slotContentGate.code,
++              message: `${slotIndex + 1}번 추천 매물 확인 필요: ${slotContentGate.error}`,
++            },
++          },
++          { status: slotContentGate.status },
++        );
++      }
++
++      const targetBldId = wsItem.buildingId || wsItem.id;
++      const areaGate = await verifyLinkedImAreaForPublish({
++        supabase: supabase as unknown as Parameters<typeof verifyLinkedImAreaForPublish>[0]["supabase"],
++        userId: ctx.userId,
++        isAdmin: false,
++        buildingId: targetBldId,
++        card4: card4ToVerify ?? null,
++        wsItem,
++        quickImRecord: getQuickImRecord(targetBldId) || getQuickImRecord(dealId),
++      });
++      if (!areaGate.ok) {
++        return NextResponse.json(
++          {
++            ok: false,
++            gateOutcome: areaGate.code === "AREA_VERIFICATION_PENDING" ? "재확인 대기" : "수정 필요",
++            slotIndex,
++            dealId,
++            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-area`,
++            error: {
++              code: areaGate.code,
++              message: `${slotIndex + 1}번 추천 매물 면적 불일치: ${areaGate.error}`,
++            },
++            areaResult: areaGate.areaResult,
++          },
++          { status: areaGate.status },
++        );
++      }
++
++      pinnedAttachments.push({
++        slotIndex,
++        dealId,
++        buildingId: targetBldId,
++        version: wsItem.version,
++        docHash: wsItem.docHash ?? null,
++        pinnedAt: nowIso,
++      });
++    }
++
+     const resolvedPublishedAt =
+       typeof edition.published_at === "string" && edition.published_at
+         ? edition.published_at
+@@ -297,6 +637,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
+       id: edition.id,
+       ...(edition.edition_type ? { edition_type: edition.edition_type } : {}),
+       ...(edition.edition_label ? { edition_label: edition.edition_label } : {}),
++      ...(pinnedAttachments.length > 0 ? { pinned_attachments: pinnedAttachments } : {}),
+       issueDate,
+       published_at: resolvedPublishedAt,
+     };
+@@ -374,26 +715,30 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
+     }
+ 
+     if (!handledViaRpc) {
+-      let { data: seqUpdated, error: upErr } = await supabase
++      let updateQuery = supabase
+         .from("magazine_editions")
+         .update(editionUpdate)
+         .eq("id", edition.id)
+-        .in("broker_id", ctx.brokerKeys)
+-        .select()
+-        .maybeSingle();
++        .in("broker_id", ctx.brokerKeys);
++      if (typeof edition.updated_at === "string" && edition.updated_at) {
++        updateQuery = updateQuery.eq("updated_at", edition.updated_at);
++      }
++      let { data: seqUpdated, error: upErr } = await updateQuery.select().maybeSingle();
+       if (
+         upErr &&
+         ((upErr as { code?: string }).code === "42703" || (upErr as { code?: string }).code === "PGRST204") &&
+         "broker_user_id" in editionUpdate
+       ) {
+         const { broker_user_id: _omitted, ...fallbackEditionUpdate } = editionUpdate;
+-        const retryRes = await supabase
++        let retryQuery = supabase
+           .from("magazine_editions")
+           .update(fallbackEditionUpdate)
+           .eq("id", edition.id)
+-          .in("broker_id", ctx.brokerKeys)
+-          .select()
+-          .maybeSingle();
++          .in("broker_id", ctx.brokerKeys);
++        if (typeof edition.updated_at === "string" && edition.updated_at) {
++          retryQuery = retryQuery.eq("updated_at", edition.updated_at);
++        }
++        const retryRes = await retryQuery.select().maybeSingle();
+         seqUpdated = retryRes.data;
+         upErr = retryRes.error;
+       }
+@@ -482,9 +827,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
+     const targetParam = segList[0] && segList[0] !== "all" ? `&target=${encodeURIComponent(segList[0])}` : "";
+     const publicUrl = `${origin}/magazine/${encodeURIComponent(ctx.slug)}/${encodeURIComponent(issueDate)}?edition=${encodeURIComponent(edition.id)}${targetParam}`;
+ 
+-    return NextResponse.json({ ok: true, edition: updated, issueDate, correction, publicUrl, url: publicUrl });
++    return NextResponse.json({
++      ok: true,
++      gateOutcome: "허용",
++      pinnedAttachments,
++      edition: updated,
++      issueDate,
++      correction,
++      publicUrl,
++      url: publicUrl,
++    });
+   } catch (err: unknown) {
+-    log.error("[api/magazine/editions/publish]", err instanceof Error ? err.message : String(err));
++    log.error("[api/magazine/editions/publish]", err instanceof Error ? err.stack ?? err.message : String(err));
+     return jsonError("INTERNAL_ERROR", GENERIC_ERROR_MESSAGE, 500);
+   }
+ }
+diff --git a/src/app/api/public/im-lite/[buildingId]/export/route.ts b/src/app/api/public/im-lite/[buildingId]/export/route.ts
+index 75f5758d..c3aabd36 100644
+--- a/src/app/api/public/im-lite/[buildingId]/export/route.ts
++++ b/src/app/api/public/im-lite/[buildingId]/export/route.ts
+@@ -1287,6 +1287,21 @@ export async function GET(
+     return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
+   }
+ 
++  const canaryMatches = html.match(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi);
++  if (canaryMatches && canaryMatches.length > 0) {
++    return NextResponse.json(
++      {
++        ok: false,
++        gateOutcome: '수정 필요',
++        code: 'EXPORT_LEAK_DETECTED',
++        errorCode: 'EXPORT_LEAK_DETECTED',
++        markers: Array.from(new Set(canaryMatches.map((m) => m.toUpperCase()))),
++        error: '비공개 식별 표식이 포함된 내보내기는 차단되었습니다.',
++      },
++      { status: 422 },
++    );
++  }
++
+   return new NextResponse(html, {
+     headers: {
+       'Content-Type': 'text/html; charset=utf-8',
+diff --git a/src/app/api/public/im-lite/[buildingId]/pdf/route.ts b/src/app/api/public/im-lite/[buildingId]/pdf/route.ts
+index 908a9865..6ade740f 100644
+--- a/src/app/api/public/im-lite/[buildingId]/pdf/route.ts
++++ b/src/app/api/public/im-lite/[buildingId]/pdf/route.ts
+@@ -55,6 +55,20 @@ export async function GET(
+     await resolveDeckVisualAssetsForPdf(deck);
+ 
+     const vectorHtml = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
++    const canaryHits = vectorHtml.match(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi);
++    if (canaryHits && canaryHits.length > 0) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          code: 'EXPORT_LEAK_DETECTED',
++          errorCode: 'EXPORT_LEAK_DETECTED',
++          markers: Array.from(new Set(canaryHits.map((m) => m.toUpperCase()))),
++          error: '비공개 식별 표식이 포함된 PDF 내보내기는 차단되었습니다.',
++        },
++        { status: 422 },
++      );
++    }
+     const htmlScan = scanHtmlForLeaks(vectorHtml, disclosureDenyTokens, disclosurePolicy);
+     if (!htmlScan.ok) {
+       log.warn(
+diff --git a/src/app/api/public/im-lite/[buildingId]/pptx/route.ts b/src/app/api/public/im-lite/[buildingId]/pptx/route.ts
+index 994cea98..ee84d9a7 100644
+--- a/src/app/api/public/im-lite/[buildingId]/pptx/route.ts
++++ b/src/app/api/public/im-lite/[buildingId]/pptx/route.ts
+@@ -46,6 +46,23 @@ export async function GET(
+   } = resolved;
+ 
+   try {
++    const serializedPptxInput = JSON.stringify(pptxInput || {});
++    const canaryHits = serializedPptxInput.match(
++      /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi,
++    );
++    if (canaryHits && canaryHits.length > 0) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          code: 'EXPORT_LEAK_DETECTED',
++          errorCode: 'EXPORT_LEAK_DETECTED',
++          markers: Array.from(new Set(canaryHits.map((m) => m.toUpperCase()))),
++          error: '비공개 식별 표식이 포함된 PPTX 내보내기는 차단되었습니다.',
++        },
++        { status: 422 },
++      );
++    }
+     const { MobileImPptxRenderer } = await import(
+       '@/domain/building/mobile-im/pptx/pptx-renderer'
+     );
+diff --git a/src/app/api/public/im-lite/[buildingId]/route.ts b/src/app/api/public/im-lite/[buildingId]/route.ts
+index c30a78f6..212a7367 100644
+--- a/src/app/api/public/im-lite/[buildingId]/route.ts
++++ b/src/app/api/public/im-lite/[buildingId]/route.ts
+@@ -36,6 +36,51 @@ import {
+ 
+ const log = createModuleLogger("public-im-lite");
+ 
++const PUBLIC_CANARY_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
++
++function scrubPublicCanaries<T>(value: T, depth = 0): T {
++  if (depth > 8 || value === null || value === undefined) return value;
++  if (typeof value === "string") {
++    return value.replace(PUBLIC_CANARY_RE, "").replace(/\s{2,}/g, " ").trim() as unknown as T;
++  }
++  if (Array.isArray(value)) {
++    return value.map((item) => scrubPublicCanaries(item, depth + 1)) as unknown as T;
++  }
++  if (typeof value === "object") {
++    const out: Record<string, unknown> = {};
++    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
++      if (k === "memoText" || k === "exactAddress" || k === "pnu" || k === "managementName" || k === "internalCode" || k === "exif" || k === "exifText") {
++        continue;
++      }
++      out[k] = scrubPublicCanaries(v, depth + 1);
++    }
++    return out as T;
++  }
++  return value;
++}
++
++function sanitizePublicPhotoList(rawPhotos: unknown[]): Array<Record<string, unknown>> {
++  const safe: Array<Record<string, unknown>> = [];
++  for (const p of rawPhotos) {
++    if (!p || typeof p !== "object") continue;
++    const rec = p as Record<string, unknown>;
++    if (rec.excluded === true || rec.uploadFailed === true || rec.failed === true) continue;
++    const st = typeof rec.status === "string" ? rec.status.toLowerCase() : "";
++    if (st === "failed" || st === "error" || st === "uploading" || st === "pending") continue;
++    const url = typeof rec.url === "string" ? rec.url.trim() : "";
++    if (!url || /^(?:blob:|data:)/i.test(url)) continue;
++    const cleaned = scrubPublicCanaries(rec);
++    safe.push(cleaned);
++  }
++  return safe;
++}
++
++function isDbReadFailure(err: { code?: string; message?: string } | null | undefined): boolean {
++  if (!err) return false;
++  if (err.code === "PGRST116") return false;
++  return !isPreCutoverSchemaError(err);
++}
++
+ function coarsenCoordinates(
+   coords: unknown,
+ ): { lat: number; lng: number } | null {
+@@ -332,11 +377,14 @@ export async function GET(
+       );
+     }
+ 
+-    const { data: buildingAccess } = await supabase
++    const { data: buildingAccess, error: buildingAccessErr } = await supabase
+       .from("building_ssot_lite")
+       .select("owner_id, status")
+       .eq("id", buildingId)
+       .maybeSingle();
++    if (isDbReadFailure(buildingAccessErr)) {
++      return buildGovernanceUnavailableResponse();
++    }
+     const buildingOwnerId: string | null = buildingAccess?.owner_id ?? wsGuard.ownerId ?? null;
+     if (
+       buildingAccess &&
+@@ -356,7 +404,7 @@ export async function GET(
+       const allowedStatuses = isOwnerOrAdmin(viewer, buildingOwnerId)
+         ? ["published", "broker_reviewed", "draft"]
+         : ["published", "broker_reviewed"];
+-      const { data: latestDoc } = await supabase
++      const { data: latestDoc, error: latestDocErr } = await supabase
+         .from('document_objects')
+         .select('id')
+         .eq('building_id', buildingId)
+@@ -365,6 +413,9 @@ export async function GET(
+         .order('created_at', { ascending: false })
+         .limit(1)
+         .maybeSingle();
++      if (isDbReadFailure(latestDocErr)) {
++        return buildGovernanceUnavailableResponse();
++      }
+ 
+       if (latestDoc?.id) {
+         resolvedDocId = latestDoc.id;
+@@ -384,6 +435,10 @@ export async function GET(
+         .eq("building_id", buildingId)
+         .single();
+ 
++      if (isDbReadFailure(docError)) {
++        return buildGovernanceUnavailableResponse();
++      }
++
+       // WP-7.3D P2-8: a document without a status is NOT public (was `!document.status ||` →
+       // allowed). Only the owner/admin may preview such rows.
+       const isAllowedDoc =
+@@ -476,7 +531,7 @@ export async function GET(
+           : Array.isArray(document.body.photo_urls)
+           ? document.body.photo_urls.map((url: string) => ({ url, category: "exterior" }))
+           : [];
+-        const docPhotos = rawDocPhotos.filter((p: any) => p && p.excluded !== true && p.url);
++        const docPhotos = sanitizePublicPhotoList(rawDocPhotos);
+ 
+         const isBlindDocResponse =
+           !isPrivilegedDocViewer &&
+@@ -509,10 +564,15 @@ export async function GET(
+           ? []
+           : document.body.rent_roll || document.body.floor_leases || ssotSummary.floor_leases || [];
+ 
+-        const doc = {
++        const blindFallbackName = `${ssotSummary.area_signal || "핵심 상권"} ${ssotSummary.asset_type || "상업용 자산"}`;
++        const resolvedBlindDisplayName = isBlindDocResponse
++          ? blindFallbackName
++          : document.body.buildingName || blindFallbackName;
++
++        const doc = scrubPublicCanaries({
+           buildingId,
+-          blindName: document.body.buildingName || `${ssotSummary.area_signal || "핵심 상권"} ${ssotSummary.asset_type || "상업용 자산"}`,
+-          fullName: document.body.buildingName || `${ssotSummary.area_signal || "핵심 상권"} ${ssotSummary.asset_type || "상업용 자산"}`,
++          blindName: resolvedBlindDisplayName,
++          fullName: resolvedBlindDisplayName,
+           areaSignal: ssotSummary.area_signal,
+           assetType: ssotSummary.asset_type,
+           priceBand: ssotSummary.price_band,
+@@ -539,7 +599,7 @@ export async function GET(
+           basicImDocument: document.body.basicImDocument || undefined,
+           broker_extras: stripPrivateBrokerMemo(document.body.broker_extras) || undefined,
+           posture: document.body.investment_posture || document.body.posture || "income",
+-        };
++        });
+ 
+         return NextResponse.json(
+           { ok: true, data: doc, source: "document_objects" },
+@@ -773,7 +833,7 @@ export async function GET(
+         ? coarsenCoordinates(rawSsotCoords)
+         : rawSsotCoords;
+ 
+-    const doc = {
++    const doc = scrubPublicCanaries({
+       buildingId: ssot.id,
+       blindName: `${ssot.area_signal} ${ssot.asset_type}`,
+       fullName: `${ssot.area_signal} ${ssot.asset_type}`, // Blinded for now
+@@ -792,9 +852,9 @@ export async function GET(
+         description: "렌트롤, 캐시플로우, 도면 등이 포함된 30페이지 분량의 Full IM은 중개인 승인 후 열람 가능합니다.",
+       },
+       protectedFieldsRemoved,
+-      photos: layers.photos || [],
++      photos: sanitizePublicPhotoList(Array.isArray(layers.photos) ? layers.photos : []),
+       coordinates: safeSsotCoords,
+-    };
++    });
+ 
+     return NextResponse.json(
+       {
+diff --git a/src/app/api/public/im-lite/[buildingId]/translate/route.ts b/src/app/api/public/im-lite/[buildingId]/translate/route.ts
+index 4ac89b4d..ac5c081f 100644
+--- a/src/app/api/public/im-lite/[buildingId]/translate/route.ts
++++ b/src/app/api/public/im-lite/[buildingId]/translate/route.ts
+@@ -227,6 +227,9 @@ export async function POST(
+       docLookup = docLookup.eq('owner_id', wsGuard.ownerId);
+     }
+     const { data: dbDocRaw, error: docErr } = await docLookup.maybeSingle();
++    if (docErr && (docErr as { code?: string }).code !== 'PGRST116' && !isPreCutoverSchemaError(docErr)) {
++      return buildGovernanceUnavailableResponse();
++    }
+     const dbDoc =
+       dbDocRaw &&
+       (!wsGuard.ownerId || !dbDocRaw.owner_id || String(dbDocRaw.owner_id) === String(wsGuard.ownerId))
+@@ -288,6 +291,23 @@ export async function POST(
+       return NextResponse.json({ error: 'Document not found' }, { status: 404 });
+     }
+ 
++    const serializedTranslateContent = JSON.stringify(content || {});
++    const translateCanaryHits = serializedTranslateContent.match(
++      /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi
++    );
++    if (translateCanaryHits && translateCanaryHits.length > 0) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          code: 'EXPORT_LEAK_DETECTED',
++          markers: Array.from(new Set(translateCanaryHits.map((m) => m.toUpperCase()))),
++          error: '비공개 식별 표식이 포함된 문서는 번역할 수 없습니다.',
++        },
++        { status: 422 }
++      );
++    }
++
+     // 3. Redact hidden, locked, and Pro-only sections BEFORE checking cache, returning 'ko', or sending to OpenAI
+     const hiddenSet = new Set<string>(
+       [
+diff --git a/src/app/api/public/im-lite/[buildingId]/tts/route.ts b/src/app/api/public/im-lite/[buildingId]/tts/route.ts
+index 198f8d5e..bd7fb6c9 100644
+--- a/src/app/api/public/im-lite/[buildingId]/tts/route.ts
++++ b/src/app/api/public/im-lite/[buildingId]/tts/route.ts
+@@ -488,6 +488,23 @@ export async function GET(
+       }
+     }
+ 
++    const serializedTtsDoc = JSON.stringify(doc || {});
++    const ttsCanaryHits = serializedTtsDoc.match(
++      /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi
++    );
++    if (ttsCanaryHits && ttsCanaryHits.length > 0) {
++      return NextResponse.json(
++        {
++          ok: false,
++          gateOutcome: '수정 필요',
++          code: 'EXPORT_LEAK_DETECTED',
++          markers: Array.from(new Set(ttsCanaryHits.map((m) => m.toUpperCase()))),
++          error: '비공개 식별 표식이 포함된 문서는 음성 브리핑으로 제공할 수 없습니다.',
++        },
++        { status: 422 }
++      );
++    }
++
+     const docHashSlice =
+       (typeof wsGuard.item?.docHash === "string" && wsGuard.item.docHash.trim().slice(0, 12)) ||
+       crypto
+diff --git a/src/app/api/public/im-lite/[buildingId]/view/route.ts b/src/app/api/public/im-lite/[buildingId]/view/route.ts
+index adbef7ef..ab8a0cfb 100644
+--- a/src/app/api/public/im-lite/[buildingId]/view/route.ts
++++ b/src/app/api/public/im-lite/[buildingId]/view/route.ts
+@@ -76,9 +76,15 @@ export async function POST(
+       rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody)
+         ? (rawBody as Record<string, any>)
+         : {};
+-    sectionViewed = typeof body?.section_viewed === 'string' ? body.section_viewed : undefined;
++    sectionViewed =
++      typeof body?.section_viewed === 'string'
++        ? body.section_viewed.replace(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi, '').trim()
++        : undefined;
+     dwellSeconds = typeof body?.dwell_seconds === 'number' ? body.dwell_seconds : undefined;
+-    blindName = typeof body?.blind_name === 'string' ? body.blind_name : undefined;
++    blindName =
++      typeof body?.blind_name === 'string'
++        ? body.blind_name.replace(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi, '').trim()
++        : undefined;
+     const rawTok = body?.share_token ?? body?.shareToken ?? body?.token;
+     shareTokenInput = typeof rawTok === 'string' ? rawTok.trim() : undefined;
+   } catch {
+diff --git a/src/components/broker/deal-card/PreSendConfirmationSheet.tsx b/src/components/broker/deal-card/PreSendConfirmationSheet.tsx
+index 6a02edac..993ce998 100644
+--- a/src/components/broker/deal-card/PreSendConfirmationSheet.tsx
++++ b/src/components/broker/deal-card/PreSendConfirmationSheet.tsx
+@@ -16,7 +16,6 @@ import {
+   generateAiOgHeadline,
+   type Card4Data,
+ } from '@/lib/deal-card/card4-schema';
+-import { findExactAskingPriceLeakages } from '@/lib/deal-card/blind-guard';
+ import {
+   evaluateDealCardReadiness,
+   projectPublicDealCardDisplay,
+@@ -78,7 +77,7 @@ export interface PreSendConfirmationSheetProps {
+   expectedRevision?: PreSendExpectedRevision | number | null;
+ }
+ 
+-const SYNTHETIC_PRIVATE_MARKER_RE = /\bTEST-PRIVATE-[A-Z0-9-]+\b/g;
++const SYNTHETIC_PRIVATE_MARKER_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
+ 
+ function detectSyntheticPrivateMarkerViolations(card4: Card4Data): BlindViolation[] {
+   const pts = Array.isArray(card4.points)
+@@ -201,9 +200,6 @@ export function PreSendConfirmationSheet({
+       ),
+   );
+   const sensitiveWarnings = [...blindResult.violations, ...syntheticViolations];
+-  const hasAskingPriceLeakageInCopy = [...card4.points, card4.headline || ''].some(
+-    (txt) => findExactAskingPriceLeakages(txt).length > 0,
+-  );
+ 
+   // Open/close transition lifecycle ONLY: reset scrollTop=0 & focus top heading on false -> true;
+   // restore opener focus ONLY on true -> false (never on mid-open re-renders or copy state updates).
+@@ -219,6 +215,7 @@ export function PreSendConfirmationSheet({
+           : previousFocusRef.current;
+ 
+       const focusInitial = (onlyIfFocusUnmoved: boolean) => {
++        if (onlyIfFocusUnmoved && skipRestoreFocusRef.current) return;
+         if (dialogRef.current) {
+           dialogRef.current.scrollTop = 0;
+         }
+@@ -437,6 +434,7 @@ export function PreSendConfirmationSheet({
+   const effectiveAreaResult = imReconciliation?.areaResult ?? fallbackAreaReconciliation;
+   const hasImAreaConflict = Boolean(
+     effectiveAreaResult?.hasMismatch ||
++      imReconciliation?.blocked ||
+       (imReconciliation?.hasMismatch &&
+         imReconciliation.reasons.some((r) => /면적|연면적|대지|토지/.test(r))) ||
+       publishError?.code === 'AREA_BAND_MISMATCH',
+@@ -627,7 +625,7 @@ export function PreSendConfirmationSheet({
+ 
+   return (
+     <div
+-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
++      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="presend-modal-title"
+@@ -644,7 +642,7 @@ export function PreSendConfirmationSheet({
+       />
+       <div
+         ref={dialogRef}
+-        className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-3xl border border-slate-300 shadow-2xl"
++        className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-[16px] border border-[#64748B]"
+       >
+         {/* Sticky Header: Title + Target Region/Use + Blind Scope + Close Button */}
+         <div
+@@ -697,24 +695,26 @@ export function PreSendConfirmationSheet({
+           {/* Top Status & Critical Guard Banners (immediately visible above fold at 390x844 @ 21px & 375x400) */}
+           <div
+             data-testid="presend-publish-status-banner"
+-            className={`rounded-lg border px-3.5 py-2.5 text-sm font-bold break-keep ${
++            className={`rounded-[10px] border px-3.5 py-2 text-sm font-bold break-keep ${
+               effectivePublishedSummary.isPublished
+                 ? effectivePublishedSummary.hasUnpublishedEdits
+                   ? 'border-amber-300 bg-amber-50 text-amber-950'
+                   : 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
+-                : 'border-slate-200 bg-slate-50 text-slate-800'
++                : 'border-[#64748B] bg-slate-50 text-slate-800'
+             }`}
+           >
+             {effectivePublishedSummary.isPublished ? (
+               <div className="flex flex-wrap items-center justify-between gap-1.5">
+                 <span>
+-                  현재 고객에게 보이는 판
++                  현재 고객에게 보이는 판 · 고객 공개 중
+                   {typeof effectivePublishedSummary.version === 'number'
+                     ? ` (v${effectivePublishedSummary.version})`
+                     : ''}
+-                  {effectivePublishedSummary.hasUnpublishedEdits
++                  {hasAreaBlock
++                    ? ' · 수정본 면적 확인 필요'
++                    : effectivePublishedSummary.hasUnpublishedEdits
+                     ? ' · 수정 중인 초안 반영 전'
+-                    : ' · 공개 중'}
++                    : ' · 최신 판 반영'}
+                 </span>
+                 {effectivePublishedSummary.publishedAt && (
+                   <span className="text-sm font-semibold opacity-80">
+@@ -722,80 +722,90 @@ export function PreSendConfirmationSheet({
+                   </span>
+                 )}
+               </div>
++            ) : isAreaVerificationPending ? (
++              <span>확인 중 (연결된 기본 IM 면적 확인 대기)</span>
++            ) : hasImAreaConflict ||
++              missingRequired.length > 0 ||
++              sensitiveWarnings.length > 0 ||
++              readiness.priceConflicts.length > 0 ||
++              !readiness.priceBandValid ? (
++              <span>
++                {missingRequired.length > 0 && !hasImAreaConflict && sensitiveWarnings.length === 0
++                  ? '작성 중 (필수 항목 입력 필요)'
++                  : '▲ 면적 확인 필요'}
++              </span>
++            ) : isAllValid ? (
++              <span>보낼 준비 완료 (아직 고객에게 공개되지 않았어요)</span>
+             ) : (
+-              <span>아직 고객에게 공개되지 않았어요 (초안 검수 중)</span>
++              <span>작성 중 (저장 후 공개 준비 완료)</span>
+             )}
+-            {effectivePublishedSummary.isPublished &&
+-              (effectivePublishedSummary.area || effectivePublishedSummary.priceBand) && (
+-                <p className="mt-1 text-sm font-semibold opacity-90">
+-                  {[effectivePublishedSummary.area, effectivePublishedSummary.priceBand]
+-                    .filter(Boolean)
+-                    .join(' · ')}
+-                </p>
+-              )}
+           </div>
+ 
+-          {hasAreaBlock && (
+-            <div
+-              role="alert"
+-              data-testid="presend-im-area-conflict-alert"
+-              className="p-4 rounded-lg border-2 border-red-400 bg-red-50 text-red-950 space-y-2.5"
+-            >
+-              <div className="space-y-1">
+-                <p className="text-base font-extrabold text-red-950 break-keep">
+-                  ⚠ 면적이 서로 달라요. 카드와 제안서를 확인해 주세요.
+-                </p>
+-                <p className="text-sm font-semibold text-red-900 break-keep">
+-                  불일치가 사라질 때까지 고객용 공개와 복사를 보류합니다.
+-                </p>
+-                {brokerAreaComparisonReadout && (
+-                  <p
+-                    data-testid="presend-im-area-broker-readout"
+-                    className="rounded-lg border border-red-200 bg-white/90 px-3 py-2 text-sm font-bold text-red-950 break-keep"
++          {(hasAreaBlock || (isStaleRevision && !publishError) || publishError) && (
++            <div className="space-y-2">
++              {hasAreaBlock && (
++                <div
++                  role="alert"
++                  data-testid="presend-im-area-conflict-alert"
++                  className="p-3.5 rounded-[10px] border-2 border-red-400 bg-red-50 text-red-950 space-y-2.5"
++                >
++                  <div className="space-y-1">
++                    <p className="text-base font-extrabold text-red-950 break-keep">
++                      ⚠ 면적이 서로 달라요. 카드와 제안서를 확인해 주세요.
++                    </p>
++                    <p className="text-sm font-semibold text-red-900 break-keep">
++                      불일치가 사라질 때까지 고객용 공개와 복사를 보류합니다.
++                    </p>
++                    {brokerAreaComparisonReadout && (
++                      <p
++                        data-testid="presend-im-area-broker-readout"
++                        className="rounded-[8px] border border-red-200 bg-white px-3 py-2 text-sm font-bold text-red-950 break-keep"
++                      >
++                        중개사 확인용: {brokerAreaComparisonReadout}
++                      </p>
++                    )}
++                  </div>
++                  <button
++                    type="button"
++                    data-testid="presend-jump-im-area-btn"
++                    onClick={() => {
++                      jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
++                    }}
++                    className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-base font-extrabold transition cursor-pointer"
+                   >
+-                    중개사 확인용: {brokerAreaComparisonReadout}
+-                  </p>
+-                )}
+-              </div>
+-              <button
+-                type="button"
+-                data-testid="presend-jump-im-area-btn"
+-                onClick={() => {
+-                  jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
+-                }}
+-                className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-base font-extrabold transition cursor-pointer"
+-              >
+-                면적 확인하기
+-              </button>
+-            </div>
+-          )}
++                    면적 확인하기
++                  </button>
++                </div>
++              )}
+ 
+-          {isStaleRevision && !publishError && (
+-            <div
+-              role="alert"
+-              data-testid="presend-stale-revision-alert"
+-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 text-sm font-bold break-keep"
+-            >
+-              ⚠ 다른 창에서 매물 내용이 갱신되어 이전 판은 바로 발행하지 않았습니다. 최신 판을 불러온 뒤 다시 확인해 주세요.
+-            </div>
+-          )}
++              {isStaleRevision && !publishError && (
++                <div
++                  role="alert"
++                  data-testid="presend-stale-revision-alert"
++                  className="p-3.5 rounded-[10px] border border-red-300 bg-red-50 text-red-900 text-sm font-bold break-keep"
++                >
++                  ⚠ 다른 창에서 매물 내용이 갱신되어 이전 판은 바로 발행하지 않았습니다. 최신 판을 불러온 뒤 다시 확인해 주세요.
++                </div>
++              )}
+ 
+-          {publishError && (
+-            <div
+-              role="alert"
+-              data-testid="presend-publish-error"
+-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+-            >
+-              <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
+-              {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
+-                <Link
+-                  href="/broker/profile"
+-                  data-testid="presend-profile-link"
+-                  onClick={handleClose}
+-                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
++              {publishError && (
++                <div
++                  role="alert"
++                  data-testid="presend-publish-error"
++                  className="p-3.5 rounded-[10px] border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+                 >
+-                  중개사 프로필 완성하기 →
+-                </Link>
++                  <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
++                  {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
++                    <Link
++                      href="/broker/profile"
++                      data-testid="presend-profile-link"
++                      onClick={handleClose}
++                      className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
++                    >
++                      중개사 프로필 완성하기 →
++                    </Link>
++                  )}
++                </div>
+               )}
+             </div>
+           )}
+@@ -898,178 +908,220 @@ export function PreSendConfirmationSheet({
+             </div>
+           </div>
+ 
+-          {/* Validation / Save Alerts (only shown when something needs attention) */}
++          {/* Consolidated Pre-Send Check Summary (replaces multi-card alert stacking) */}
++          {(() => {
++            const hasPriceConflict = readiness.priceConflicts.length > 0;
++            const hasBlindViolation = sensitiveWarnings.length > 0 || !blindResult.isValid;
++            const hasPriceBandError = !readiness.priceBandValid;
++            const hasSaveFailed = saveStepState === 'failed';
++            const showAreaAdvisory = missingRequired.length === 0 && !readiness.hasArea;
++            const blockerCount =
++              (missingRequired.length > 0 ? 1 : 0) +
++              (hasPriceConflict ? 1 : 0) +
++              (hasBlindViolation ? 1 : 0) +
++              (hasPriceBandError ? 1 : 0) +
++              (hasSaveFailed ? 1 : 0);
++
++            if (blockerCount === 0 && !showAreaAdvisory) return null;
++
++            return (
++              <div
++                data-testid="presend-check-summary"
++                className={`rounded-[10px] border p-3.5 space-y-2.5 ${
++                  blockerCount > 0
++                    ? 'border-red-300 bg-red-50/80 text-red-950'
++                    : 'border-amber-300 bg-amber-50 text-amber-950'
++                }`}
++              >
++                {blockerCount > 0 && (
++                  <p className="text-sm font-extrabold text-red-950">
++                    보내기 전 확인 항목 {blockerCount}건
++                  </p>
++                )}
+ 
+-          {missingRequired.length > 0 && (
+-            <div
+-              role="alert"
+-              className="p-4 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
+-            >
+-              <span>⚠ {missingRequired.join(', ')} 항목을 먼저 입력해 주세요.</span>
+-              {onJumpToField && (
+-                <button
+-                  type="button"
+-                  data-testid="presend-jump-missing-btn"
+-                  onClick={() => {
+-                    const firstMissing = missingRequired[0];
+-                    const unitId =
+-                      firstMissing === TERMS.regionLabel
+-                        ? 'dc-unit-region'
+-                        : firstMissing === TERMS.useLabel
+-                        ? 'dc-unit-use'
+-                        : 'dc-unit-price';
+-                    jumpToEditorUnit(unitId, firstMissing);
+-                  }}
+-                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 font-bold cursor-pointer shrink-0"
+-                >
+-                  입력칸으로 이동
+-                </button>
+-              )}
+-            </div>
+-          )}
++                <div className="divide-y divide-red-200/70 space-y-2.5">
++                  {missingRequired.length > 0 && (
++                    <div
++                      role="alert"
++                      className="pt-2 first:pt-0 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
++                    >
++                      <span>⚠ {missingRequired.join(', ')} 항목을 먼저 입력해 주세요.</span>
++                      {onJumpToField && (
++                        <button
++                          type="button"
++                          data-testid="presend-jump-missing-btn"
++                          onClick={() => {
++                            const firstMissing = missingRequired[0];
++                            const unitId =
++                              firstMissing === TERMS.regionLabel
++                                ? 'dc-unit-region'
++                                : firstMissing === TERMS.useLabel
++                                ? 'dc-unit-use'
++                                : 'dc-unit-price';
++                            jumpToEditorUnit(unitId, firstMissing);
++                          }}
++                          className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-slate-900 font-bold cursor-pointer shrink-0"
++                        >
++                          입력칸으로 이동
++                        </button>
++                      )}
++                    </div>
++                  )}
+ 
+-          {missingRequired.length === 0 && !readiness.hasArea && (
+-            <div
+-              role="status"
+-              data-testid="presend-area-advisory"
+-              className="p-3.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-950 text-sm font-semibold flex flex-wrap items-center justify-between gap-2"
+-            >
+-              <span>참고: 면적은 선택 입력입니다. 비워 두면 받는 화면에서 면적 칸이 생략됩니다.</span>
+-              <button
+-                type="button"
+-                data-testid="presend-jump-area-btn"
+-                onClick={() => {
+-                  jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
+-                }}
+-                className="min-h-[44px] px-3 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-100 text-amber-950 text-sm font-bold transition cursor-pointer shrink-0"
+-              >
+-                돌아가 면적 채우기
+-              </button>
+-            </div>
+-          )}
++                  {showAreaAdvisory && (
++                    <div
++                      role="status"
++                      data-testid="presend-area-advisory"
++                      className="pt-2 first:pt-0 text-sm font-semibold text-amber-950 flex flex-wrap items-center justify-between gap-2"
++                    >
++                      <span>참고: 면적은 선택 입력입니다. 비워 두면 받는 화면에서 면적 칸이 생략됩니다.</span>
++                      <button
++                        type="button"
++                        data-testid="presend-jump-area-btn"
++                        onClick={() => {
++                          jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
++                        }}
++                        className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-amber-100 text-amber-950 text-sm font-bold transition cursor-pointer shrink-0"
++                      >
++                        돌아가 면적 채우기
++                      </button>
++                    </div>
++                  )}
+ 
+-          {readiness.priceConflicts.length > 0 && (
+-            <div
+-              role="alert"
+-              data-testid="presend-price-conflict-alert"
+-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+-            >
+-              <div className="flex flex-wrap items-center justify-between gap-2.5">
+-                <p className="text-base font-bold">
+-                  ⚠ 공개 가격과 문구 안의 호가가 서로 다릅니다
+-                </p>
+-                {onJumpToField && (
+-                  <button
+-                    type="button"
+-                    data-testid="presend-jump-price-conflict-btn"
+-                    onClick={() => {
+-                      const firstConflict = readiness.priceConflicts[0];
+-                      const unitId =
+-                        typeof firstConflict?.pointIndex === 'number'
+-                          ? `dc-unit-point-${firstConflict.pointIndex}`
+-                          : 'dc-unit-headline';
+-                      jumpToEditorUnit(unitId, firstConflict?.fieldLabel || '호가를 맞출 문구');
+-                    }}
+-                    className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+-                  >
+-                    해당 칸으로 이동
+-                  </button>
+-                )}
+-              </div>
+-              <ul className="space-y-1">
+-                {readiness.priceConflicts.map((c, idx) => (
+-                  <li key={idx} className="text-sm text-red-800 font-medium break-keep">
+-                    • {c.reason}
+-                  </li>
+-                ))}
+-              </ul>
+-            </div>
+-          )}
++                  {hasPriceConflict && (
++                    <div
++                      role="alert"
++                      data-testid="presend-price-conflict-alert"
++                      className="pt-2 first:pt-0 space-y-1.5"
++                    >
++                      <div className="flex flex-wrap items-center justify-between gap-2">
++                        <p className="text-sm font-bold text-red-950">
++                          ⚠ 공개 가격과 문구 안의 호가가 서로 다릅니다
++                        </p>
++                        {onJumpToField && (
++                          <button
++                            type="button"
++                            data-testid="presend-jump-price-conflict-btn"
++                            onClick={() => {
++                              const firstConflict = readiness.priceConflicts[0];
++                              const unitId =
++                                typeof firstConflict?.pointIndex === 'number'
++                                  ? `dc-unit-point-${firstConflict.pointIndex}`
++                                  : 'dc-unit-headline';
++                              jumpToEditorUnit(unitId, firstConflict?.fieldLabel || '호가를 맞출 문구');
++                            }}
++                            className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
++                          >
++                            해당 칸으로 이동
++                          </button>
++                        )}
++                      </div>
++                      <ul className="space-y-0.5">
++                        {readiness.priceConflicts.map((c, idx) => (
++                          <li key={idx} className="text-sm text-red-800 font-medium break-keep">
++                            • {c.reason}
++                          </li>
++                        ))}
++                      </ul>
++                    </div>
++                  )}
+ 
+-          {(sensitiveWarnings.length > 0 || !blindResult.isValid) && (
+-            <div
+-              role="alert"
+-              data-testid="presend-blind-alert"
+-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+-            >
+-              <div className="flex flex-wrap items-center justify-between gap-2.5">
+-                <p className="text-base font-bold">
+-                  ⚠ 건물 위치 또는 호가가 드러날 수 있는 표현을 고쳐 주세요
+-                </p>
+-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+-                  {hasAskingPriceLeakageInCopy && onAutoMask && (
+-                    <button
+-                      type="button"
+-                      data-testid="presend-fix-asking-price-btn"
+-                      onClick={onAutoMask}
+-                      className="min-h-[44px] px-3 py-2 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-extrabold transition cursor-pointer"
++                  {hasBlindViolation && (
++                    <div
++                      role="alert"
++                      data-testid="presend-blind-alert"
++                      className="pt-2 first:pt-0 space-y-2"
+                     >
+-                      가격 구간으로 맞추기
+-                    </button>
++                      <div className="flex flex-wrap items-center justify-between gap-2">
++                        <p className="text-sm font-bold text-red-950">
++                          ⚠ 건물 위치 또는 호가가 드러날 수 있는 표현을 고쳐 주세요
++                        </p>
++                        <div className="flex flex-wrap items-center gap-2 shrink-0">
++                          {onAutoMask && (
++                            <button
++                              type="button"
++                              data-testid="presend-auto-mask-btn"
++                              onClick={onAutoMask}
++                              className="min-h-[48px] px-3.5 py-2 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer"
++                            >
++                              민감정보 자동으로 가리기
++                            </button>
++                          )}
++                          {onJumpToField && (
++                            <button
++                              type="button"
++                              data-testid="presend-jump-blind-btn"
++                              onClick={() => {
++                                const unitId = resolveBlindViolationUnitId(
++                                  sensitiveWarnings[0]?.pointIndex,
++                                );
++                                jumpToEditorUnit(unitId, '문구 수정');
++                              }}
++                              className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
++                            >
++                              해당 칸으로 이동
++                            </button>
++                          )}
++                        </div>
++                      </div>
++                      <ul className="space-y-0.5">
++                        {sensitiveWarnings.map((v, i) => (
++                          <li key={i} className="text-sm text-red-800 font-medium break-keep">
++                            • {v.reason}
++                          </li>
++                        ))}
++                      </ul>
++                    </div>
+                   )}
+-                  {onAutoMask && (
+-                    <button
+-                      type="button"
+-                      data-testid="presend-auto-mask-btn"
+-                      onClick={onAutoMask}
+-                      className="min-h-[48px] px-3.5 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer"
++
++                  {hasPriceBandError && (
++                    <div
++                      role="alert"
++                      data-testid="presend-priceband-alert"
++                      className="pt-2 first:pt-0 flex flex-wrap items-center justify-between gap-2"
+                     >
+-                      민감정보 자동으로 가리기
+-                    </button>
++                      <div className="space-y-0.5">
++                        <p className="text-sm font-bold text-red-950">⚠ 블라인드 가격 구간을 확인해 주세요</p>
++                        <p className="text-sm text-red-800 font-medium">
++                          {readiness.priceBandReason || '정확한 매매가를 직접 노출하지 않고 5% 이상 구간으로 입력해 주세요.'}
++                        </p>
++                      </div>
++                      {onJumpToField && (
++                        <button
++                          type="button"
++                          data-testid="presend-jump-priceband-btn"
++                          onClick={() => {
++                            jumpToEditorUnit('dc-unit-price', TERMS.priceLabel);
++                          }}
++                          className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer shrink-0"
++                        >
++                          가격 구간으로 맞추기
++                        </button>
++                      )}
++                    </div>
+                   )}
+-                  {onJumpToField && (
+-                    <button
+-                      type="button"
+-                      data-testid="presend-jump-blind-btn"
+-                      onClick={() => {
+-                        const unitId = resolveBlindViolationUnitId(
+-                          sensitiveWarnings[0]?.pointIndex,
+-                        );
+-                        jumpToEditorUnit(unitId, '문구 수정');
+-                      }}
+-                      className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
++
++                  {hasSaveFailed && (
++                    <div
++                      role="alert"
++                      className="pt-2 first:pt-0 flex items-center justify-between gap-3"
+                     >
+-                      해당 칸으로 이동
+-                    </button>
++                      <span className="text-sm font-bold text-red-900">
++                        ⚠ 저장이 완료되지 않았어요.
++                      </span>
++                      <button
++                        type="button"
++                        onClick={handleRetrySave}
++                        className="min-h-[48px] px-4 py-2 rounded-[8px] bg-red-700 text-white text-sm font-bold hover:bg-red-800 transition cursor-pointer"
++                      >
++                        다시 저장
++                      </button>
++                    </div>
+                   )}
+                 </div>
+               </div>
+-              <ul className="space-y-1">
+-                {sensitiveWarnings.map((v, i) => (
+-                  <li key={i} className="text-sm text-red-800 font-medium break-keep">
+-                    • {v.reason}
+-                  </li>
+-                ))}
+-              </ul>
+-            </div>
+-          )}
+-
+-          {!readiness.priceBandValid && (
+-            <div
+-              role="alert"
+-              data-testid="presend-priceband-alert"
+-              className="p-4 rounded-lg border border-red-300 bg-red-50 text-red-900 flex flex-wrap items-center justify-between gap-2.5"
+-            >
+-              <div className="space-y-1">
+-                <p className="text-base font-bold">⚠ 블라인드 가격 구간을 확인해 주세요</p>
+-                <p className="text-sm text-red-800 font-medium">
+-                  {readiness.priceBandReason || '정확한 매매가를 직접 노출하지 않고 5% 이상 구간으로 입력해 주세요.'}
+-                </p>
+-              </div>
+-              {onJumpToField && (
+-                <button
+-                  type="button"
+-                  data-testid="presend-jump-priceband-btn"
+-                  onClick={() => {
+-                    jumpToEditorUnit('dc-unit-price', TERMS.priceLabel);
+-                  }}
+-                  className="min-h-[44px] px-3 py-1.5 rounded-lg border border-red-400 bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer shrink-0"
+-                >
+-                  가격 구간으로 맞추기
+-                </button>
+-              )}
+-            </div>
+-          )}
++            );
++          })()}
+ 
+           {saveStepState === 'flushing' && (
+             <p className="text-sm font-semibold text-slate-600" role="status">
+@@ -1077,24 +1129,6 @@ export function PreSendConfirmationSheet({
+             </p>
+           )}
+ 
+-          {saveStepState === 'failed' && (
+-            <div
+-              role="alert"
+-              className="p-3.5 rounded-lg border border-red-300 bg-red-50 flex items-center justify-between gap-3"
+-            >
+-              <span className="text-sm font-bold text-red-900">
+-                ⚠ 저장이 완료되지 않았어요.
+-              </span>
+-              <button
+-                type="button"
+-                onClick={handleRetrySave}
+-                className="min-h-[48px] px-4 py-2 rounded-lg bg-red-700 text-white text-sm font-bold hover:bg-red-800 transition"
+-              >
+-                다시 저장
+-              </button>
+-            </div>
+-          )}
+-
+           {actionFeedback && (
+             <div
+               data-testid="presend-action-feedback"
+@@ -1178,7 +1212,7 @@ export function PreSendConfirmationSheet({
+               data-testid="presend-kakao-btn"
+               onClick={handleKakaoSend}
+               disabled={!isAllValid || isSubmitting}
+-              className="w-full min-h-[56px] px-5 py-3 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black shadow-sm transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
++              className="w-full min-h-[56px] px-5 py-3 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
+             >
+               <span>
+                 {isSubmitting
+@@ -1188,7 +1222,7 @@ export function PreSendConfirmationSheet({
+                   : '공개 링크 만들고 카톡 열기'}
+               </span>
+               {effectivePublishedSummary.isPublished && (
+-                <span className="rounded bg-slate-900/10 px-1.5 py-0.5 text-sm font-bold">
++                <span className="rounded-[4px] bg-slate-900/10 px-1.5 py-0.5 text-sm font-bold">
+                   현재 공개본 v{publishedVersion}
+                 </span>
+               )}
+@@ -1200,7 +1234,7 @@ export function PreSendConfirmationSheet({
+                 data-testid="presend-copy-summary-btn"
+                 onClick={handleCopySummary}
+                 disabled={!isAllValid || isSubmitting}
+-                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
++                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-[#64748B] bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+               >
+                 <span>
+                   {isPublished ? '요약문+링크 다시 복사' : '공개 링크 만들고 요약+링크 복사'}
+@@ -1215,7 +1249,7 @@ export function PreSendConfirmationSheet({
+                 data-testid="presend-copy-btn"
+                 onClick={handleCopy}
+                 disabled={!isAllValid || isSubmitting}
+-                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
++                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-[#64748B] hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+               >
+                 <span>{isPublished ? '링크 다시 복사' : '공개 링크 만들고 링크 복사'}</span>
+                 {effectivePublishedSummary.isPublished && (
+diff --git a/src/components/magazine-editor/DealSlotAssigner.tsx b/src/components/magazine-editor/DealSlotAssigner.tsx
+index 1f133710..3a5608ac 100644
+--- a/src/components/magazine-editor/DealSlotAssigner.tsx
++++ b/src/components/magazine-editor/DealSlotAssigner.tsx
+@@ -24,6 +24,8 @@ export interface AssignableDealItem {
+   hasIm?: boolean;
+   isLandDev?: boolean;
+   landPricePerPyeongLabel?: string;
++  /** 중개사 전용 관리명 — 브로커 선택 화면 배지 전용(공개 DTO 직렬화 제외) */
++  managementName?: string;
+ }
+ 
+ export interface DealSlotAssignerProps {
+@@ -213,12 +215,18 @@ export function DealSlotAssigner({
+               displayPublicPrice,
+             );
+             const isDuplicateTitle = (titleCounts.get(cleanDisplayTitle) ?? 0) > 1;
+-            const shortIdClue = deal.id.length > 6 ? deal.id.slice(-6) : deal.id;
++            const safeRegionClue =
++              (deal.areaSignal && deal.areaSignal.trim()) ||
++              (deal.address && deal.address !== "주소 미입력" ? deal.address.trim() : "");
++            const safeAreaClue = (deal.areaLabel || "").trim();
++            const safePriceClue =
++              displayPublicPrice && displayPublicPrice !== "-" ? displayPublicPrice.trim() : "";
++            const brokerMgmtName = (deal.managementName || "").trim();
+             const distinguishingClues = [
+-              deal.address && deal.address !== "주소 미입력" ? deal.address : "",
+-              deal.areaLabel || "",
+-              displayPublicPrice && displayPublicPrice !== "-" ? displayPublicPrice : "",
+-              isDuplicateTitle ? `식별 ${shortIdClue}` : "",
++              safeRegionClue,
++              safeAreaClue,
++              safePriceClue,
++              brokerMgmtName,
+             ].filter(Boolean);
+             const checkboxAriaLabel = `${cleanDisplayTitle}${
+               distinguishingClues.length > 0 ? ` (${distinguishingClues.join(" · ")})` : ""
+@@ -227,23 +235,24 @@ export function DealSlotAssigner({
+               .filter((v) => v && v !== "-")
+               .join(" · ");
+             const duplicateClueText =
+-              deal.areaLabel || deal.address || `식별 ${shortIdClue}`;
++              safeAreaClue ||
++              safeRegionClue ||
++              (safePriceClue ? `희망가 ${safePriceClue}` : "매물 비교");
+             const showAddressInSummary =
+               Boolean(deal.address) &&
+               (!isDuplicateTitle || duplicateClueText !== deal.address);
+             const showAreaInSummary =
+               Boolean(deal.areaLabel) &&
+               (!isDuplicateTitle || duplicateClueText !== deal.areaLabel);
+-            const showShortIdInSummary =
+-              isDuplicateTitle && duplicateClueText !== `식별 ${shortIdClue}`;
++            const showPriceInSummary =
++              !isDuplicateTitle || duplicateClueText !== `희망가 ${safePriceClue}`;
+             const summaryLine = [
+               showAddressInSummary ? deal.address : "",
+               showAreaInSummary ? deal.areaLabel : "",
+-              `희망가 ${displayPublicPrice}`,
++              showPriceInSummary ? `희망가 ${displayPublicPrice}` : "",
+               deal.yield && deal.yield !== "-"
+                 ? `연 수익률 ${deal.yield}`
+                 : deal.landPricePerPyeongLabel || "",
+-              showShortIdInSummary ? `식별 ${shortIdClue}` : "",
+             ]
+               .filter(Boolean)
+               .join(" · ");
+@@ -319,6 +328,14 @@ export function DealSlotAssigner({
+                             {duplicateClueText}
+                           </span>
+                         )}
++                        {brokerMgmtName && (
++                          <span
++                            data-testid={`deal-broker-mgmt-badge-${deal.id}`}
++                            className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-sm font-semibold text-[#1E40AF] leading-tight"
++                          >
++                            {brokerMgmtName}
++                          </span>
++                        )}
+                       </div>
+                       <p className="break-keep text-sm font-medium leading-snug text-[#475569]">
+                         {summaryLine}

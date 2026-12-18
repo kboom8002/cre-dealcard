@@ -491,7 +491,7 @@ describe('Wave 2 Track A — DealCard UX Contracts (R01, R04, R05, R06, R19, DEA
         card4_version: 1,
       },
     });
-    expect(publishedStatus.simpleStatus.label).toBe('발행됨');
+    expect(publishedStatus.simpleStatus.label).toBe('고객 공개 중');
 
     const deliveredStatus = describeDealCardStatus({
       id: 'bld-deliv-1',

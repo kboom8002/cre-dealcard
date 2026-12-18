@@ -762,7 +762,7 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
   });
 
   describe("UX-06: Distinct Unit Status, Aggregated Contracts & Unentered Rent Counts", () => {
-    it("C06-1: 4 occupied rooms with empty amounts show '상태 확인 4/4호실 · 집계 계약 0건 · 임대 금액 미입력 4호실', omit '계약 확인', and jump/focus first missing row on PC & mobile", () => {
+    it("C06-1: 4 occupied rooms with empty amounts show '상태 확인 4/4호실 · 계산에 포함된 계약 0건 · 보증금·월세 모두 미입력 4호실', omit '계약 확인', and jump/focus first missing row on PC & mobile", () => {
       const emptyOccupiedRows: RentRollRowItem[] = [1, 2, 3, 4].map((n) => ({
         id: `occ-${n}`,
         floor: `${n}F`,
@@ -785,19 +785,19 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       const desktopCounts = container.querySelector('[data-testid="rent-roll-contract-counts"]')!;
       const desktopText = desktopCounts.textContent || "";
       expect(desktopText).toContain("상태 확인 4/4호실");
-      expect(desktopText).toContain("집계 계약 0건");
-      expect(desktopText).toContain("임대 금액 미입력 4호실");
+      expect(desktopText).toContain("계산에 포함된 계약 0건");
+      expect(desktopText).toContain("보증금·월세 모두 미입력 4호실");
       expect(container.textContent).not.toContain("계약 확인");
 
-      // Semantic order check: 상태 확인 -> 집계 계약 -> 임대 금액 미입력
+      // Semantic order check: 상태 확인 -> 계산에 포함된 계약 -> 보증금·월세 모두 미입력
       expect(desktopText.indexOf("상태 확인 4/4호실")).toBeLessThan(
-        desktopText.indexOf("집계 계약 0건")
+        desktopText.indexOf("계산에 포함된 계약 0건")
       );
-      expect(desktopText.indexOf("집계 계약 0건")).toBeLessThan(
-        desktopText.indexOf("임대 금액 미입력 4호실")
+      expect(desktopText.indexOf("계산에 포함된 계약 0건")).toBeLessThan(
+        desktopText.indexOf("보증금·월세 모두 미입력 4호실")
       );
 
-      // Clicking "임대 금액 미입력 4호실" focuses row 0 depositManwon input
+      // Clicking "보증금·월세 모두 미입력 4호실" focuses row 0 depositManwon input
       const desktopJumpBtn = container.querySelector<HTMLButtonElement>(
         '[data-testid="rent-roll-unentered-jump-btn"]'
       )!;
@@ -819,11 +819,11 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       const mobileSummary = container.querySelector('[data-testid="mobile-rent-roll-summary"]')!;
       const mobileText = mobileSummary.textContent || "";
       expect(mobileText).toContain("상태 확인 4/4호실");
-      expect(mobileText).toContain("집계 계약 0건");
-      expect(mobileText).toContain("임대 금액 미입력 4호실");
+      expect(mobileText).toContain("계산에 포함된 계약 0건");
+      expect(mobileText).toContain("보증금·월세 모두 미입력 4호실");
       expect(container.textContent).not.toContain("계약 확인");
 
-      // Switch to 4F card first, then click "임대 금액 미입력 4호실" -> jumps back to 1F (occ-1) deposit input
+      // Switch to 4F card first, then click "보증금·월세 모두 미입력 4호실" -> jumps back to 1F (occ-1) deposit input
       act(() => {
         container
           .querySelector<HTMLButtonElement>('[data-testid="mobile-rr-floor-tab-occ-4"]')!
@@ -838,7 +838,7 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       const mobileJumpBtn = container.querySelector<HTMLButtonElement>(
         '[data-testid="mobile-rent-roll-unentered-jump-btn"]'
       )!;
-      expect(mobileJumpBtn.className).toContain("min-h-[44px]");
+      expect(mobileJumpBtn.className).toContain("min-h-[54px]");
       act(() => {
         mobileJumpBtn.click();
       });
@@ -852,7 +852,7 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       );
     });
 
-    it("C06-2: 8 independent occupied rooms (6 with positive monthly rent, 2 empty) -> entering deposit-only on 7th updates 집계 계약 6->7건, 금액 미입력 2->1호실, 상태 확인 8/8, monthly sum unchanged", () => {
+    it("C06-2: 8 independent occupied rooms (6 with positive monthly rent, 2 empty) -> entering deposit-only on 7th updates 계산에 포함된 계약 6->7건, 보증금·월세 모두 미입력 2->1호실, 상태 확인 8/8, monthly sum unchanged", () => {
       const initialEight: RentRollRowItem[] = fixtures.overflowRows.map((r, idx) => ({
         id: r.id,
         floor: r.floor,
@@ -881,10 +881,10 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       ).toBe("상태 확인 8/8호실");
       expect(
         container.querySelector('[data-testid="rent-roll-aggregated-contracts"]')?.textContent
-      ).toBe("집계 계약 6건");
+      ).toBe("계산에 포함된 계약 6건");
       expect(
         container.querySelector('[data-testid="rent-roll-unentered-jump-btn"]')?.textContent
-      ).toContain("임대 금액 미입력 2호실");
+      ).toContain("보증금·월세 모두 미입력 2호실");
       expect(
         container
           .querySelector('[data-testid="rent-roll-total-monthly-rent"]')
@@ -904,10 +904,10 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       ).toBe("상태 확인 8/8호실");
       expect(
         container.querySelector('[data-testid="rent-roll-aggregated-contracts"]')?.textContent
-      ).toBe("집계 계약 7건");
+      ).toBe("계산에 포함된 계약 7건");
       expect(
         container.querySelector('[data-testid="rent-roll-unentered-jump-btn"]')?.textContent
-      ).toContain("임대 금액 미입력 1호실");
+      ).toContain("보증금·월세 모두 미입력 1호실");
       // Monthly rent sum does NOT increase
       expect(
         container
@@ -926,7 +926,7 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       );
     });
 
-    it("C06-3: 공실·자가·무상·미확인 1 row each -> 상태 확인 3/4호실 (미확인 1호실), 집계 계약 2건, 임대 금액 미입력 0호실, and '어떻게 셌나요?' disclosure works on PC & mobile", () => {
+    it("C06-3: 공실·자가·무상·미확인 1 row each -> 상태 확인 3/4호실 (미확인 1호실), 계산에 포함된 계약 2건, missing banner hidden, and '계산 기준' disclosure works on PC & mobile", () => {
       const mixedFourRows: RentRollRowItem[] = [
         {
           id: "m-vac",
@@ -987,10 +987,8 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       ).toBe("상태 확인 3/4호실 (미확인 1호실)");
       expect(
         container.querySelector('[data-testid="rent-roll-aggregated-contracts"]')?.textContent
-      ).toBe("집계 계약 2건");
-      expect(
-        container.querySelector('[data-testid="rent-roll-unentered-zero"]')?.textContent
-      ).toBe("임대 금액 미입력 0호실");
+      ).toBe("계산에 포함된 계약 2건");
+      expect(container.querySelector('[data-testid="rent-roll-unentered-zero"]')).toBeNull();
 
       const helpBtn = container.querySelector<HTMLButtonElement>(
         '[data-testid="rent-roll-count-help-btn"]'
@@ -1003,8 +1001,8 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       expect(helpBtn.getAttribute("aria-expanded")).toBe("true");
       const helpPanel = container.querySelector('[data-testid="rent-roll-count-help-panel"]')!;
       expect(helpPanel.textContent).toContain("상태 확인 호실");
-      expect(helpPanel.textContent).toContain("집계 계약 건수");
-      expect(helpPanel.textContent).toContain("임대 금액 미입력");
+      expect(helpPanel.textContent).toContain("계산에 포함된 계약");
+      expect(helpPanel.textContent).toContain("보증금·월세 모두 미입력");
 
       // Mobile standalone card check
       act(() => {
@@ -1016,15 +1014,13 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       expect(
         container.querySelector('[data-testid="mobile-rent-roll-aggregated-contracts"]')
           ?.textContent
-      ).toBe("집계 계약 2건");
-      expect(
-        container.querySelector('[data-testid="mobile-rent-roll-unentered-zero"]')?.textContent
-      ).toBe("임대 금액 미입력 0호실");
+      ).toBe("계산에 포함된 계약 2건");
+      expect(container.querySelector('[data-testid="mobile-rent-roll-unentered-zero"]')).toBeNull();
 
       const mobileHelpBtn = container.querySelector<HTMLButtonElement>(
         '[data-testid="mobile-rent-roll-count-help-btn"]'
       )!;
-      expect(mobileHelpBtn.className).toContain("min-h-[44px]");
+      expect(mobileHelpBtn.className).toContain("min-h-[48px]");
       act(() => {
         mobileHelpBtn.click();
       });
@@ -1033,7 +1029,7 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       ).toContain("통합계약 묶음은 1건으로 합산");
     });
 
-    it("C06-4 & X04: integrated contract anchor + subsidiary row distinguishes 2호실 vs 집계 계약 1건 with single-counted rent, and X04 edit 301호 270->280 yields 950만 원 / 13,000만 원", () => {
+    it("C06-4 & X04: integrated contract anchor + subsidiary row distinguishes 2호실 vs 계산에 포함된 계약 1건 with single-counted rent, and X04 edit 301호 270->280 yields 950만 원 / 13,000만 원", () => {
       const integratedTwoRows: RentRollRowItem[] = [
         {
           id: "int-b1",
@@ -1073,10 +1069,8 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       ).toBe("상태 확인 2/2호실");
       expect(
         container.querySelector('[data-testid="rent-roll-aggregated-contracts"]')?.textContent
-      ).toBe("집계 계약 1건");
-      expect(
-        container.querySelector('[data-testid="rent-roll-unentered-zero"]')?.textContent
-      ).toBe("임대 금액 미입력 0호실");
+      ).toBe("계산에 포함된 계약 1건");
+      expect(container.querySelector('[data-testid="rent-roll-unentered-zero"]')).toBeNull();
       expect(
         container
           .querySelector('[data-testid="rent-roll-total-monthly-rent"]')
@@ -1112,7 +1106,7 @@ describe("Clickthrough UX-03 & UX-06 RentRoll Remediation", () => {
       ).toBe("상태 확인 3/3호실");
       expect(
         container.querySelector('[data-testid="rent-roll-aggregated-contracts"]')?.textContent
-      ).toBe("집계 계약 3건");
+      ).toBe("계산에 포함된 계약 3건");
     });
   });
 });

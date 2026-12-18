@@ -62,12 +62,12 @@ export function ImBottomActionBar({
     (previewLifecycle === "published_clean" || previewLifecycle === "published_dirty");
   const showMobileExportDisclosure =
     activeEditorTab === "media_publish" || previewTab === "pptx";
-  const defaultExportOpen = false;
-  const [exportOpen, setExportOpen] = React.useState<boolean>(defaultExportOpen);
-
-  React.useEffect(() => {
-    setExportOpen(false);
-  }, [activeEditorTab]);
+  const normalizedTabKey = activeEditorTab ?? "__default__";
+  const [exportOpenForTab, setExportOpenForTab] = React.useState<string | null>(null);
+  const exportOpen = exportOpenForTab === normalizedTabKey;
+  const setExportOpen = (next: boolean) => {
+    setExportOpenForTab(next ? normalizedTabKey : null);
+  };
 
   if (isBlocked) {
     return null;
@@ -98,8 +98,8 @@ export function ImBottomActionBar({
           onClick={onQuickGenerate}
           className={`w-full min-h-[56px] px-3 md:px-4 py-2 rounded-lg font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
             previewLifecycle === "published_clean" && !isGenerating && showPostGenerateCopyBtn
-              ? "bg-white text-[#0F172A] border border-[#CBD5E1] hover:bg-[#F8FAFC]"
-              : "text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
+              ? "bg-white text-[#0F172A] border border-[#64748B] hover:bg-[#F8FAFC]"
+              : "text-white bg-[#1E40AF] hover:bg-[#1E3A8A]"
           }`}
         >
           <span>{generateButtonLabel}</span>
@@ -120,8 +120,8 @@ export function ImBottomActionBar({
               isShareLinkCopied
                 ? "bg-[#047857] text-white border-[#047857]"
                 : previewLifecycle === "published_clean" && !isGenerating
-                  ? "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]"
-                  : "bg-white text-[#1D1D1F] border-[#CBD5E1] hover:bg-[#F8FAFC]"
+                  ? "bg-[#1E40AF] hover:bg-[#1E3A8A] text-white border-[#1E40AF]"
+                  : "bg-white text-[#1D1D1F] border-[#64748B] hover:bg-[#F8FAFC]"
             }`}
           >
             <span>
@@ -168,7 +168,7 @@ export function ImBottomActionBar({
                 data-testid="im-pptx-edition-select"
                 value={selectedEdition}
                 onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
-                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded-md border border-[#CBD5E1] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
+                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded-md border border-[#64748B] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
               >
                 {EDITORIAL_EDITION_IDS.map((edId) => (
                   <option key={edId} value={edId}>
@@ -183,7 +183,7 @@ export function ImBottomActionBar({
             data-testid="im-secondary-actions-row"
             className={`${
               showMobileExportDisclosure || exportOpen ? "grid" : "hidden xl:grid"
-            } grid-cols-3 gap-1.5`}
+            } grid-cols-2 gap-1.5`}
           >
             <button
               type="button"
@@ -197,7 +197,7 @@ export function ImBottomActionBar({
                 previewLifecycle === "pre_generation"
               }
               onClick={onDownloadPptx}
-              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#64748B] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                 previewLifecycle === "pre_generation" ? "opacity-50" : ""
               }`}
             >
@@ -218,7 +218,7 @@ export function ImBottomActionBar({
                 !onDownloadPdf
               }
               onClick={onDownloadPdf}
-              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+              className={`min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#64748B] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                 previewLifecycle === "pre_generation" ? "opacity-50" : ""
               }`}
             >
@@ -226,20 +226,20 @@ export function ImBottomActionBar({
                 {isDownloadingPdf ? "PDF 중…" : "PDF 저장"}
               </span>
             </button>
-
-            <button
-              type="button"
-              data-testid="im-open-studio-btn"
-              disabled={isProvisioningSheet}
-              aria-busy={isProvisioningSheet}
-              onClick={onOpenStudio}
-              className="min-h-[48px] px-2 py-1.5 bg-white text-[#334155] hover:text-[#1D1D1F] border border-[#CBD5E1] rounded-lg font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F8FAFC] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
-            >
-              <span>
-                {isProvisioningSheet ? "준비 중…" : "발표자료 꾸미기"}
-              </span>
-            </button>
           </div>
+
+          <button
+            type="button"
+            data-testid="im-open-studio-btn"
+            disabled={isProvisioningSheet}
+            aria-busy={isProvisioningSheet}
+            onClick={onOpenStudio}
+            className="w-full min-h-[44px] px-3 py-1.5 bg-white text-[#475569] hover:text-[#1D1D1F] border border-[#64748B] rounded-[8px] font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F1F5F9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <span>
+              {isProvisioningSheet ? "준비 중…" : "발표자료 디자인 세부 편집"}
+            </span>
+          </button>
         </div>
       </details>
     </div>

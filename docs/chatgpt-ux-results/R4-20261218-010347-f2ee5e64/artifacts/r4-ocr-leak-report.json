@@ -1,0 +1,108 @@
+{
+    "generatedAt":  "2026-12-18T02:41:44.5766517Z",
+    "engine":  "Windows.Media.Ocr.OcrEngine",
+    "offline":  true,
+    "languages":  [
+                      "en-US",
+                      "ko"
+                  ],
+    "negativeControl":  {
+                            "file":  "r4-ocr-negative-control.png",
+                            "expectedTokens":  [
+                                                   "QA-SECRET-LOT",
+                                                   "QA-SECRET-TENANT"
+                                               ],
+                            "detectedHits":  [
+                                                 "QA-SECRET-LOT",
+                                                 "QA-SECRET-TENANT"
+                                             ],
+                            "passed":  true,
+                            "recognizedText":  "QA-SECRET-LOT QA-SECRET-TENANT QA-SECRET-LOT QA-SECRET-TENANT"
+                        },
+    "scannedImages":  [
+                          {
+                              "file":  "r4-t10-missing-slide1.png",
+                              "textLength":  309,
+                              "sampleText":  "• INVESTMENT MEMORANDUM POI [SIMULATED] 1 2026.12.181 02-000-0000 1 11440-2026-00001 100 CRE DEAL 1 IM-R4T10M 매각 투자설명서 • INVEST MENT MEMORANDUM 마포구 동교동 상업용 밀팅 서",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t10-missing-slide6.png",
+                              "textLength":  307,
+                              "sampleText":  "05 1 RENT ROLL \u0026 TENANCY 3F 301ä 2F 201ä IF 101ä CREDEAL I IM-R4T10M 7 full (213 QI) 120.00 120.00 120.00 360.00 4,000 4,000 5,000 13,000 05 RENT ROLL \u0026 TENANCY",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t10-missing-slide7.png",
+                              "textLength":  750,
+                              "sampleText":  "06 1 YIELD \u0026 VALUATION N-u IIE-) Q?! (Oleg VI) CREDEAL I IM-R4T10M R-ONE +3.29% 8191) eel(olä) 2021 (-22 5\u0027Yta) *3.03% 2022 . 1.32* 2023 2024 +4.36% 2025 06 YIE",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t10-zero-slide1.png",
+                              "textLength":  315,
+                              "sampleText":  "• INVESTMENT MEMORANDUM POI [SIMULATED] 1 2026.12.181 02-000-0000 1 11440-2026-00001 100 CRE DEAL 1 IM-R4T10Z 매각 투자설명서 • INVEST MENT MEMORANDUM 마포구 동교동 상업용 밀팅 (",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t10-zero-slide6.png",
+                              "textLength":  291,
+                              "sampleText":  "05 1 RENT ROLL \u0026 TENANCY 3F 30 lä 2F 20 lä IF 101ä CREDEAL I IM-R4T10Z 120.00 120.00 120.00 4,000 4,000 5,000 13,000 05 RENT ROLL \u0026 TENANCY 면적 m2 • 금액 만원 층별 임대차",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t10-zero-slide7.png",
+                              "textLength":  859,
+                              "sampleText":  "06 1 YIELD \u0026 VALUATION N-u IIE-) Q?! (Oleg VI) CREDEAL I IM-R4T10Z R-ONE 7.4872! -81B (-22 5\u0027Yta) +3.29% 8191) 2,3332! -81B 330.0% 75.7% 2021 *3.03% 2022 2023 2",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t17-7photos-slide1.png",
+                              "textLength":  313,
+                              "sampleText":  "• INVESTMENT MEMORANDUM P02 [SIMULATED] 1 2026.12.181 02-000-0000 1 11440-2026-00001 100 CRE DEAL 1 IM-R4PHOT 매각 투자설명서 • INVEST MENT MEMORANDUM 마포구 동교동 상업용 밀팅 (",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t17-7photos-slide6.png",
+                              "textLength":  290,
+                              "sampleText":  "05 1 RENT ROLL \u0026 TENANCY 3F 30 lä 2F 20 lä IF 101ä CREDEAL I IM-R4PHOT 120.00 120.00 120.00 4,000 4,000 5,000 13,000 05 RENT ROLL \u0026 TENANCY 면적 m2 • 금액 만원 층별 임대차",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          },
+                          {
+                              "file":  "r4-t17-7photos-slide7.png",
+                              "textLength":  898,
+                              "sampleText":  "06 1 YIELD \u0026 VALUATION N-u IIE-) 1.48% 950et 71E) R-ONE 1.51% 7.4872! -81B (-22 5\u0027Yta) +3.29% 2,3332! -81B 330.0% 75.7% 2021 *3.03% 2022 2023 2024 +4.36% 2025 7",
+                              "canaryHits":  [
+
+                                             ],
+                              "clean":  true
+                          }
+                      ],
+    "scannedCount":  9,
+    "totalCanaryHits":  0,
+    "allClean":  true
+}

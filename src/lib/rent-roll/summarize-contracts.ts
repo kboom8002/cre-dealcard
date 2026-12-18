@@ -1,4 +1,16 @@
-import type { RentAmountInputState, RentRollRowItem, RentRollStatus } from './tsv-parser';
+import {
+  formatKoreanCurrencyReadout,
+  type RentAmountInputState,
+  type RentRollRowItem,
+  type RentRollStatus,
+} from './tsv-parser';
+
+export type CanonicalRentAmountState =
+  | 'missing'
+  | 'invalid'
+  | 'explicitZero'
+  | 'value'
+  | 'inactive';
 
 export interface RentRollContractRowLike {
   id?: string;
@@ -99,10 +111,78 @@ export function resolveRentRollRowAmountState(
   if (String(raw).trim() === '') return 'missing';
   const num = Number(raw);
   if (!Number.isFinite(num) || num < 0) return 'invalid';
-  if (field === 'maintenance') return num >= 0 ? 'entered' : 'missing';
   if (num > 0) return 'entered';
   // Literal 0 without explicit inputState cannot distinguish scaffolded defaults from entered 0
   return 'missing';
+}
+
+export function resolveCanonicalRentRollAmountState(
+  row: RentRollContractRowLike,
+  field: 'deposit' | 'monthlyRent' | 'maintenance',
+): CanonicalRentAmountState {
+  const status = resolveEffectiveRentRollStatus(row);
+  if (status === 'vacant' || status === 'unconfirmed' || status === 'merged_contract') {
+    return 'inactive';
+  }
+  if ((status === 'free' || status === 'owner') && (field === 'deposit' || field === 'monthlyRent')) {
+    return 'inactive';
+  }
+
+  const inputState = resolveRentRollRowAmountState(row, field);
+  if (inputState === 'invalid') return 'invalid';
+  if (inputState === 'missing') return 'missing';
+
+  const raw =
+    field === 'deposit'
+      ? row.depositManwon ?? row.deposit_manwon ?? row.deposit
+      : field === 'monthlyRent'
+        ? row.monthlyRentManwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent
+        : row.maintenanceManwon ?? row.mgmt_fee_manwon ?? row.maintenance;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return 'invalid';
+  if (num === 0) return 'explicitZero';
+  return 'value';
+}
+
+function getInactiveStatusReadoutLabel(status: RentRollStatus): string {
+  switch (status) {
+    case 'vacant':
+      return '공실';
+    case 'owner':
+      return '자가사용';
+    case 'free':
+      return '무상 임대';
+    case 'merged_contract':
+      return '통합계약';
+    default:
+      return '미확인';
+  }
+}
+
+export function formatCanonicalRentRollAmountReadout(
+  row: RentRollContractRowLike,
+  field: 'deposit' | 'monthlyRent' | 'maintenance',
+): { state: CanonicalRentAmountState; text: string } {
+  const state = resolveCanonicalRentRollAmountState(row, field);
+  if (state === 'missing') {
+    return { state, text: '아직 입력하지 않음' };
+  }
+  if (state === 'explicitZero') {
+    return { state, text: '0원' };
+  }
+  if (state === 'invalid') {
+    return { state, text: '입력 확인 필요' };
+  }
+  if (state === 'inactive') {
+    return { state, text: getInactiveStatusReadoutLabel(resolveEffectiveRentRollStatus(row)) };
+  }
+  const num =
+    field === 'deposit'
+      ? getRentRollRowDepositManwon(row)
+      : field === 'monthlyRent'
+        ? getRentRollRowMonthlyRentManwon(row)
+        : getRentRollRowMaintenanceManwon(row);
+  return { state, text: formatKoreanCurrencyReadout(num) };
 }
 
 export interface DependentMergedContractRowMatch<
@@ -465,7 +545,9 @@ export function summarizeRentRollContracts(
   const missingDepositRowIds: string[] = [];
   const missingRentRowIds: string[] = [];
 
-  const summedGroupKeys = new Set<string>();
+  const summedDepositGroups = new Set<string>();
+  const summedRentGroups = new Set<string>();
+  const summedMaintGroups = new Set<string>();
   const countedContractGroups = new Set<string>();
   const activeLeaseContracts = new Set<string>();
   const confirmedDepositContracts = new Set<string>();
@@ -593,11 +675,17 @@ export function summarizeRentRollContracts(
     }
 
     if (grpKey) {
-      if (!summedGroupKeys.has(grpKey) && (hasEnteredAmount || !groupHasAmounts)) {
-        summedGroupKeys.add(grpKey);
-        if (depState === 'entered') totalDeposit += dep;
-        if (rentState === 'entered') totalRent += rent;
-        if (maintState === 'entered') totalMaint += maint;
+      if (depState === 'entered' && !summedDepositGroups.has(grpKey)) {
+        summedDepositGroups.add(grpKey);
+        totalDeposit += dep;
+      }
+      if (rentState === 'entered' && !summedRentGroups.has(grpKey)) {
+        summedRentGroups.add(grpKey);
+        totalRent += rent;
+      }
+      if (maintState === 'entered' && !summedMaintGroups.has(grpKey)) {
+        summedMaintGroups.add(grpKey);
+        totalMaint += maint;
       }
     } else {
       if (depState === 'entered') totalDeposit += dep;

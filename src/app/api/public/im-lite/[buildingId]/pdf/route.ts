@@ -55,6 +55,20 @@ export async function GET(
     await resolveDeckVisualAssetsForPdf(deck);
 
     const vectorHtml = await renderPreparedDeckToVectorHtml(deck, { embedFonts: true });
+    const canaryHits = vectorHtml.match(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi);
+    if (canaryHits && canaryHits.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: '수정 필요',
+          code: 'EXPORT_LEAK_DETECTED',
+          errorCode: 'EXPORT_LEAK_DETECTED',
+          markers: Array.from(new Set(canaryHits.map((m) => m.toUpperCase()))),
+          error: '비공개 식별 표식이 포함된 PDF 내보내기는 차단되었습니다.',
+        },
+        { status: 422 },
+      );
+    }
     const htmlScan = scanHtmlForLeaks(vectorHtml, disclosureDenyTokens, disclosurePolicy);
     if (!htmlScan.ok) {
       log.warn(

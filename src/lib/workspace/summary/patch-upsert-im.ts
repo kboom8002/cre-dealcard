@@ -187,6 +187,132 @@ function sanitizeImItemForActivityMetadata(item: Record<string, any>): Record<st
   return stripped;
 }
 
+function canonicalizeImPhotosForCompare(rawPhotos: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(rawPhotos)) return [];
+  return rawPhotos.map((p: any) => {
+    const url =
+      typeof p?.url === "string" && p.url.trim() && !p.url.trim().startsWith("blob:")
+        ? p.url.trim()
+        : undefined;
+    const dataUrl =
+      typeof p?.dataUrl === "string" && p.dataUrl.trim() && !p.dataUrl.trim().startsWith("blob:")
+        ? p.dataUrl.trim()
+        : undefined;
+    return {
+      id: p?.id ?? null,
+      name: p?.name ?? "",
+      url: url ?? null,
+      dataUrl: dataUrl ?? null,
+      category: p?.category ?? null,
+      caption: p?.caption ?? null,
+      isHero: p?.isHero ?? null,
+      isCover: p?.isCover ?? null,
+      role: p?.role ?? null,
+      order: p?.order ?? null,
+    };
+  });
+}
+
+function canonicalizeImRentRollForCompare(rawRows: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(rawRows)) return [];
+  return rawRows.map((row: any) => {
+    if (!row || typeof row !== "object") return {};
+    const out: Record<string, unknown> = {};
+    const keys = Object.keys(row).sort();
+    for (const k of keys) {
+      if (
+        /^updatedAt/i.test(k) ||
+        /^updated_at/i.test(k) ||
+        k === "isSelected" ||
+        k === "isEditing" ||
+        k === "focused" ||
+        k === "lastEditedAt"
+      ) {
+        continue;
+      }
+      if (row[k] !== undefined) {
+        out[k] = row[k];
+      }
+    }
+    return out;
+  });
+}
+
+function canonicalizeImFieldSourcesForCompare(rawSources: unknown): Record<string, unknown> | null {
+  if (!rawSources || typeof rawSources !== "object" || Array.isArray(rawSources)) return null;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(rawSources as Record<string, unknown>).sort()) {
+    const val = (rawSources as Record<string, unknown>)[k];
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      const { fetchedAt: _f, updatedAt: _u, ...rest } = val as Record<string, unknown>;
+      void _f;
+      void _u;
+      out[k] = rest;
+    } else if (val !== undefined) {
+      out[k] = val;
+    }
+  }
+  return out;
+}
+
+function canonicalizeImDraftPayloadForCompare(raw: Record<string, any>) {
+  const highlights = resolveCanonicalAxiosHighlights(raw.axiosHighlights, raw.axios_highlights) ?? [];
+  return {
+    title: String(raw.title ?? "").trim(),
+    address: String(raw.address ?? "").trim(),
+    askingPriceManwon: Number(raw.askingPriceManwon ?? 0),
+    investmentPosture: String(raw.investmentPosture ?? "core_income"),
+    gfaSqm: String(raw.gfaSqm ?? "").trim(),
+    landAreaSqm: String(raw.landAreaSqm ?? "").trim(),
+    zoning: String(raw.zoning ?? "").trim(),
+    completionDate: String(raw.completionDate ?? "").trim(),
+    handoverNote: String(raw.handoverNote ?? ""),
+    closingLine: String(raw.closingLine ?? ""),
+    mainPurpose: String(raw.mainPurpose ?? "").trim(),
+    pnu: String(raw.pnu ?? "").trim(),
+    lat: raw.lat ?? null,
+    lng: raw.lng ?? null,
+    floorsAbove: raw.floorsAbove ?? null,
+    floorsBelow: raw.floorsBelow ?? null,
+    bcrPct: raw.bcrPct ?? null,
+    farPct: raw.farPct ?? null,
+    parkingTotal: raw.parkingTotal ?? null,
+    elevatorCount: raw.elevatorCount ?? null,
+    officialLandPricePerSqm: raw.officialLandPricePerSqm ?? null,
+    parcels: Array.isArray(raw.parcels) ? raw.parcels : [],
+    pnus: Array.isArray(raw.pnus) ? raw.pnus : [],
+    brokerName: String(raw.brokerName ?? "").trim(),
+    brokerageName: String(raw.brokerageName ?? "").trim(),
+    brokerPhone: String(raw.brokerPhone ?? "").trim(),
+    status: String(raw.status ?? "draft"),
+    hasUnpublishedEdits: Boolean(raw.hasUnpublishedEdits),
+    disclosurePolicy: raw.disclosurePolicy ?? null,
+    axiosHighlights: highlights,
+    rentRoll: canonicalizeImRentRollForCompare(raw.rentRoll),
+    expectedRentRoll: canonicalizeImRentRollForCompare(raw.expectedRentRoll ?? raw.expected_rent_roll),
+    rentRollMeta: raw.rentRollMeta ?? raw.rent_roll_meta ?? null,
+    expectedRentRollMeta: raw.expectedRentRollMeta ?? raw.expected_rent_roll_meta ?? null,
+    photos: canonicalizeImPhotosForCompare(raw.photos),
+    brokerExtrasForm: raw.brokerExtrasForm ?? null,
+    brokerExtras: raw.brokerExtras ?? raw.broker_extras ?? null,
+    fieldSources: canonicalizeImFieldSourcesForCompare(raw.fieldSources),
+  };
+}
+
+function areCanonicalImDraftStatesEqual(
+  existingWsItem: NonNullable<Awaited<ReturnType<typeof getWorkspaceItemByAnyId>>>,
+  nextItem: Record<string, any>
+): boolean {
+  const prevDraft = (existingWsItem.draftPayload || {}) as Record<string, any>;
+  const prevImObj =
+    prevDraft.imItem && typeof prevDraft.imItem === "object"
+      ? (prevDraft.imItem as Record<string, any>)
+      : prevDraft;
+  const prevCanonical = canonicalizeImDraftPayloadForCompare(prevImObj);
+  const nextCanonical = canonicalizeImDraftPayloadForCompare(nextItem);
+  return JSON.stringify(prevCanonical) === JSON.stringify(nextCanonical);
+}
+
 export async function handlePatchWorkspaceImUpsert(
   ctx: PatchContext & { buildingId: string; uuidOwnerVerified: boolean }
 ): Promise<NextResponse> {
@@ -367,33 +493,6 @@ export async function handlePatchWorkspaceImUpsert(
     ? String(imItem.approvedAt || imItem.approved_at || new Date().toISOString())
     : undefined;
 
-  if (isUuid(buildingId) && uuidOwnerVerified && !hasPreflightVersionConflict) {
-    try {
-      await updateLegacyImDocumentAndBuilding({
-        supabase,
-        buildingId,
-        imId,
-        imItem: publishApprovedAtIso ? { ...imItem, approvedAt: publishApprovedAtIso } : imItem,
-        incomingRealPhotos,
-        photosExplicitlyCleared,
-        brokerProfileMeta,
-        askingPriceManwonNum,
-        monthlyRentTotalManwon,
-        totalDepositManwon,
-        vacancyPct,
-        isPublishAction: shouldPublishSnapshot,
-        rawRequestBody: body,
-      });
-    } catch (err) {
-      if (strictDbMode()) {
-        return NextResponse.json(
-          { ok: false, error: err instanceof Error ? err.message : "DB 업데이트 실패" },
-          { status: 500 }
-        );
-      }
-    }
-  }
-
   const canonicalIncomingHighlights = resolveCanonicalAxiosHighlights(
     imItem.axiosHighlights,
     imItem.axios_highlights
@@ -429,6 +528,56 @@ export async function handlePatchWorkspaceImUpsert(
       : {}),
     isDirty: false,
   };
+
+  if (
+    existingWsItem &&
+    !hasPreflightVersionConflict &&
+    !shouldPublishSnapshot &&
+    action === "upsert_im" &&
+    body?.isDuplicate !== true &&
+    areCanonicalImDraftStatesEqual(existingWsItem, nextItem)
+  ) {
+    return NextResponse.json({
+      ok: true,
+      id: existingWsItem.id,
+      legacyId: existingWsItem.legacyId ?? (isUuid(imId) ? null : imId),
+      action,
+      buildingId,
+      imId,
+      persisted: true,
+      deduplicated: true,
+      version: existingWsItem.version,
+      updatedAt: existingWsItem.updatedAt,
+      updated_at: existingWsItem.updatedAt,
+    });
+  }
+
+  if (isUuid(buildingId) && uuidOwnerVerified && !hasPreflightVersionConflict) {
+    try {
+      await updateLegacyImDocumentAndBuilding({
+        supabase,
+        buildingId,
+        imId,
+        imItem: publishApprovedAtIso ? { ...imItem, approvedAt: publishApprovedAtIso } : imItem,
+        incomingRealPhotos,
+        photosExplicitlyCleared,
+        brokerProfileMeta,
+        askingPriceManwonNum,
+        monthlyRentTotalManwon,
+        totalDepositManwon,
+        vacancyPct,
+        isPublishAction: shouldPublishSnapshot,
+        rawRequestBody: body,
+      });
+    } catch (err) {
+      if (strictDbMode()) {
+        return NextResponse.json(
+          { ok: false, error: err instanceof Error ? err.message : "DB 업데이트 실패" },
+          { status: 500 }
+        );
+      }
+    }
+  }
 
   let canonicalId = isUuid(imId) ? imId : buildingId;
   let savedVersion: number | undefined;

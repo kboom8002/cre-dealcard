@@ -1,0 +1,170 @@
+{
+  "generatedAt": "2026-12-18T01:59:36.230Z",
+  "externalCustomerDispatchesSent": 0,
+  "surfaces": {
+    "home": {
+      "viewportH": 844,
+      "rootHeight": 216,
+      "scrollHeightRatio": 1,
+      "overflowPx": 0,
+      "primaryButtons": [
+        {
+          "testId": "home-door-card-magazine",
+          "height": 104,
+          "width": 175
+        },
+        {
+          "testId": "home-door-badge-magazine",
+          "height": 44,
+          "width": 47
+        },
+        {
+          "testId": "home-door-card-dealcards",
+          "height": 104,
+          "width": 175
+        },
+        {
+          "testId": "home-door-badge-dealcards",
+          "height": 44,
+          "width": 58
+        },
+        {
+          "testId": "home-door-card-im",
+          "height": 104,
+          "width": 175
+        },
+        {
+          "testId": "home-door-badge-im",
+          "height": 44,
+          "width": 58
+        },
+        {
+          "testId": "home-door-card-inbox",
+          "height": 104,
+          "width": 175
+        }
+      ],
+      "navItems": [],
+      "desktopOverflow": 0,
+      "screenshots": [
+        "evidence/visual/r2-home-390-21.png",
+        "evidence/visual/r2-home-375-17.png",
+        "evidence/visual/r2-home-1440-17.png"
+      ]
+    },
+    "newsletter": {
+      "overflowPx": 0,
+      "firstCardHeightPx": 0,
+      "candidateCount": 0,
+      "historyOverflow": 0,
+      "screenshots": [
+        "evidence/visual/r2-news-390-21.png",
+        "evidence/visual/r2-news-1440-17.png"
+      ]
+    },
+    "inboxAndIm": {
+      "overflowPx": 0,
+      "anonCardWidthPx": 0,
+      "anonCardHeightPx": 0,
+      "screenshots": [
+        "evidence/visual/r2-inbox-390-21.png",
+        "evidence/visual/r2-im-390-21.png"
+      ]
+    },
+    "buyerPublic": [
+      {
+        "fontPx": 15,
+        "stickyTop": 597,
+        "visiblePointsAboveFooter": 3,
+        "pointBoxes": [
+          {
+            "idx": 1,
+            "top": 276,
+            "bottom": 306
+          },
+          {
+            "idx": 2,
+            "top": 310,
+            "bottom": 340
+          },
+          {
+            "idx": 3,
+            "top": 344,
+            "bottom": 374
+          }
+        ],
+        "overflowPx": 0
+      },
+      {
+        "fontPx": 17,
+        "stickyTop": 595,
+        "visiblePointsAboveFooter": 3,
+        "pointBoxes": [
+          {
+            "idx": 1,
+            "top": 305,
+            "bottom": 340
+          },
+          {
+            "idx": 2,
+            "top": 344,
+            "bottom": 380
+          },
+          {
+            "idx": 3,
+            "top": 384,
+            "bottom": 419
+          }
+        ],
+        "overflowPx": 0
+      },
+      {
+        "fontPx": 19,
+        "stickyTop": 593,
+        "visiblePointsAboveFooter": 3,
+        "pointBoxes": [
+          {
+            "idx": 1,
+            "top": 332,
+            "bottom": 371
+          },
+          {
+            "idx": 2,
+            "top": 376,
+            "bottom": 415
+          },
+          {
+            "idx": 3,
+            "top": 420,
+            "bottom": 459
+          }
+        ],
+        "overflowPx": 0
+      },
+      {
+        "fontPx": 21,
+        "stickyTop": 588,
+        "visiblePointsAboveFooter": 3,
+        "pointBoxes": [
+          {
+            "idx": 1,
+            "top": 360,
+            "bottom": 403
+          },
+          {
+            "idx": 2,
+            "top": 408,
+            "bottom": 451
+          },
+          {
+            "idx": 3,
+            "top": 456,
+            "bottom": 530
+          }
+        ],
+        "overflowPx": 0
+      }
+    ]
+  },
+  "blockedOutboundDispatches": 0
+}

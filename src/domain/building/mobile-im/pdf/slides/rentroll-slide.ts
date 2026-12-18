@@ -133,10 +133,25 @@ export function renderRentRollSlide(
           if (String(data.summaryUnitCountLabel || '').trim()) {
             return String(data.summaryUnitCountLabel).trim();
           }
-          const leasableCnt = leasedSumRows.filter(
+          const leasableRowsForCnt = leasedSumRows.filter(
             (r) => !/자가사용|비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
-          ).length;
-          return `${leasableCnt || leasedSumRows.length}개 호실`;
+          );
+          const leasableCnt = leasableRowsForCnt.length;
+          const rentColOrig = rawHeaders.findIndex((hdr) => /월임대료|월세|임대료/.test(String(hdr || '')));
+          const occupiedRowsForCnt = leasableRowsForCnt.filter(
+            (r) => !/공실/.test(r.map((x) => String(x || '')).join(' ')),
+          );
+          const confirmedRentCnt = rentColOrig >= 0
+            ? occupiedRowsForCnt.filter((r) => {
+                const s = String(r?.[rentColOrig] ?? '').trim();
+                if (!s || s === '-' || s === '—' || /^(?:미입력|확인\s*중|협의)$/.test(s)) return false;
+                return Number.isFinite(Number(s.replace(/,/g, '')));
+              }).length
+            : occupiedRowsForCnt.length;
+          const baseUnitLabel = `${leasableCnt || leasedSumRows.length}개 호실`;
+          return rentColOrig >= 0 && occupiedRowsForCnt.length > 0 && confirmedRentCnt < occupiedRowsForCnt.length
+            ? `${baseUnitLabel} (${confirmedRentCnt}/${occupiedRowsForCnt.length} 확인)`
+            : baseUnitLabel;
         }
         if (/(?:본\s*면\s*)?소계/.test(baseLbl) && typeof data.summaryRowDisplayLabel === 'string' && data.summaryRowDisplayLabel.trim() && String(h || '') === '용도') {
           return '다음 면 계속';

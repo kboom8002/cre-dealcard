@@ -1,0 +1,168 @@
+{
+  "phase": "after",
+  "updatedAt": "2026-12-18T02:41:38.003Z",
+  "surfaces": {
+    "rentRoll": {
+      "pasteConfirmVisible": true,
+      "screenshots": [
+        "after/im-rentroll-580-1440-17.png"
+      ]
+    },
+    "crossSurfaces": {
+      "home360": {
+        "lastDoorBottom": 438,
+        "foldRatioPct": 66.4,
+        "overflowPx": 0,
+        "newsBadgeHref": "/broker/w/newsletter?tab=list",
+        "newsBadgeAria": "부동산뉴스 8건 목록 보기"
+      },
+      "h1Contrast": {
+        "fgStr": "rgb(29, 29, 31)",
+        "bgStr": "rgb(245, 245, 247)",
+        "ratio": 15.46
+      },
+      "newsSendStats": {
+        "overflowPx": 0,
+        "bodyTextSample": "제목내용보내기발송 기록⚠ 이전 날짜 시황 초안이에요 (바꾼 뒤 되돌리기 가능)2단계 내용에서 시황 바꾸기 →1. 받는 대상등록된 구독자가 없습니다. 웹에 공개한 뒤 카톡으로 공유할 수 있습니다.제목 입력하기등록된 구독자가 없습니다웹에 공개한 뒤 카톡으로 공유하거나, 필요할 때 구독자를 등록할 수 있습니다.엑셀·명단으로 구독자 등록2. 보내는 방법① 카톡으로 직접 전달카톡으로 공유공개하고 인사말·링크 복사공개하고 링크 복사호칭·인사말 문구 바꾸기 ▾호칭 맞춤 인사말 (복붙 팩)일반대표님원장님건물주님안녕하세요 대표님, 제이에스부동산중개"
+      },
+      "inboxHas15PeopleCopy": false,
+      "screenshots": [
+        "after/home-360-660-21.png",
+        "after/news-send-0sub-390-21.png",
+        "after/inbox-anon-390-21.png",
+        "after/dealcards-similar-390-21.png"
+      ]
+    },
+    "artifactsPdf": {
+      "r4-t17-7photos": {
+        "pdfFile": "artifacts/r4-t17-7photos.pdf",
+        "slide1Png": "artifacts/r4-t17-7photos-slide1.png",
+        "slide6Png": "artifacts/r4-t17-7photos-slide6.png",
+        "slide7Png": "artifacts/r4-t17-7photos-slide7.png",
+        "sha256": "f1d00c79ee990d008f075db9fdbac3ca5cfdb4fb66d155408291d6c1a5bd4dd7",
+        "bytes": 705980,
+        "pages": 10,
+        "scanOk": true,
+        "hits": []
+      },
+      "r4-t10-missing": {
+        "pdfFile": "artifacts/r4-t10-missing.pdf",
+        "slide1Png": "artifacts/r4-t10-missing-slide1.png",
+        "slide6Png": "artifacts/r4-t10-missing-slide6.png",
+        "slide7Png": "artifacts/r4-t10-missing-slide7.png",
+        "sha256": "6e4e989d187fa3c6ea57a6d87d2d44c8e422904d321e141b2492a58ddac33864",
+        "bytes": 654149,
+        "pages": 9,
+        "scanOk": true,
+        "hits": []
+      },
+      "r4-t10-zero": {
+        "pdfFile": "artifacts/r4-t10-zero.pdf",
+        "slide1Png": "artifacts/r4-t10-zero-slide1.png",
+        "slide6Png": "artifacts/r4-t10-zero-slide6.png",
+        "slide7Png": "artifacts/r4-t10-zero-slide7.png",
+        "sha256": "703a797a2266e463b35a5ee9f908162285de8ebe430fef54c139adb45a9b3d41",
+        "bytes": 675486,
+        "pages": 9,
+        "scanOk": true,
+        "hits": []
+      }
+    },
+    "imNavigationAndWorkRatio": {
+      "step2Work390": {
+        "pixels": 722,
+        "ratio": 0.8554502369668247,
+        "geom": {
+          "view": {
+            "top": 0,
+            "bottom": 844
+          },
+          "panel": {
+            "top": 52,
+            "bottom": 774
+          },
+          "bars": []
+        }
+      },
+      "step4Work390": {
+        "pixels": 722,
+        "ratio": 0.8554502369668247,
+        "geom": {
+          "view": {
+            "top": 0,
+            "bottom": 844
+          },
+          "panel": {
+            "top": 52,
+            "bottom": 774
+          },
+          "bars": []
+        }
+      },
+      "step4Work360": {
+        "pixels": 538,
+        "ratio": 0.8151515151515152,
+        "geom": {
+          "view": {
+            "top": 0,
+            "bottom": 660
+          },
+          "panel": {
+            "top": 52,
+            "bottom": 590
+          },
+          "bars": []
+        }
+      },
+      "afterJump2To4": {
+        "scrollTopAfterTabSwitch": 0,
+        "panelTextLen": 284,
+        "photoBtnTopPreScroll": 161,
+        "photoBtnHeight": 60,
+        "photoBtnWidth": 303
+      },
+      "photoBtnTarget": {
+        "rect": [
+          43.5,
+          161.46875,
+          303,
+          59.71875
+        ],
+        "inView": true,
+        "clipped": false,
+        "hidden": false,
+        "enabled": true,
+        "hits": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "sampleOK": true
+      },
+      "phantomPatchDelta": 0,
+      "screenshots": [
+        "after/im-step2-bottom-390-21.png",
+        "after/im-step4-390-21.png",
+        "after/im-step4-360-21.png"
+      ]
+    }
+  },
+  "mutations": {
+    "rentRoll": [
+      {
+        "method": "PATCH",
+        "url": "http://localhost:3180/api/broker/workspace/summary",
+        "handled": true
+      }
+    ],
+    "crossSurfaces": [],
+    "artifactsPdf": [],
+    "imNavigationAndWorkRatio": []
+  }
+}

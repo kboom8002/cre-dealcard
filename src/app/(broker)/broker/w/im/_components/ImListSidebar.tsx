@@ -140,7 +140,7 @@ export function ImListSidebar({
             type="button"
             data-testid="im-create-new-btn"
             onClick={onCreateNew}
-            className="w-full min-h-[44px] px-4 py-2 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#CBD5E1] rounded-md font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+            className="w-full min-h-[44px] px-4 py-2 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#64748B] rounded-[8px] font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
             <span>+ 새 제안서(IM) 만들기</span>
           </button>
@@ -164,13 +164,25 @@ export function ImListSidebar({
                 value={searchQuery}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="매물 이름 또는 주소로 찾기..."
-                className="w-full min-h-[44px] pl-9 pr-3 py-1.5 bg-white text-base font-medium text-[#0F172A] placeholder:text-[#94A3B8] rounded-md border border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
+                className="w-full min-h-[44px] pl-9 pr-3 py-1.5 bg-white text-base font-medium text-[#0F172A] placeholder:text-[#64748B] rounded-[8px] border border-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
               />
             </div>
 
             <ListToolbar
               viewMode={viewMode}
               onViewModeChange={onViewModeChange}
+              extra={
+                onRetryLoad && !loadError ? (
+                  <button
+                    type="button"
+                    data-testid="im-manual-sync-btn"
+                    onClick={onRetryLoad}
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {isSyncing ? "다시 확인하기" : "목록 새로고침"}
+                  </button>
+                ) : undefined
+              }
               activeFilters={
                 activeImPostureTab
                   ? [
@@ -217,18 +229,6 @@ export function ImListSidebar({
                 </div>
               }
             />
-            {onRetryLoad && !loadError && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  data-testid="im-manual-sync-btn"
-                  onClick={onRetryLoad}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer"
-                >
-                  {isSyncing ? "다시 확인하기" : "목록 새로고침"}
-                </button>
-              </div>
-            )}
           </div>
         </>
       }

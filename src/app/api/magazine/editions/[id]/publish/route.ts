@@ -23,6 +23,113 @@ import { parseEditionContentDraft } from "@/domain/magazine/edition-content.sche
 import { assertPublishable } from "@/lib/legal/publish-gate";
 import { getCanonicalSiteUrl } from "@/lib/site-url";
 import { createModuleLogger } from "@/lib/logger";
+import { evaluateDealCardPublishContent } from "@/lib/deal-card/publish-content-gate";
+import { verifyLinkedImAreaForPublish } from "@/lib/deal-card/area-band-reconcile";
+import type { Card4Data } from "@/lib/deal-card/card4-schema";
+import { getWorkspaceItemByAnyId, type WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
+import { getQuickImRecord } from "@/lib/im-lite/quick-generate-store";
+
+const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
+
+function collectCanaryTokens(value: unknown, out: Set<string>, depth = 0): void {
+  if (depth > 6 || value === null || value === undefined) return;
+  if (typeof value === "string") {
+    const matches = value.match(CANARY_TOKEN_RE);
+    if (matches) {
+      for (const m of matches) out.add(m.toUpperCase());
+    }
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const entry of value) collectCanaryTokens(entry, out, depth + 1);
+    return;
+  }
+  if (typeof value === "object") {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === "memoText" || k === "managementName" || k === "internalCode" || k === "exactAddress" || k === "pnu" || k === "personas") {
+        continue;
+      }
+      collectCanaryTokens(v, out, depth + 1);
+    }
+  }
+}
+
+function findFailedPhotoReason(sources: Array<Record<string, unknown> | null | undefined>): string | null {
+  for (const src of sources) {
+    if (!src || typeof src !== "object") continue;
+    if (src.photoUploadFailed === true || src.uploadFailed === true) {
+      return "첨부 매물의 사진 업로드가 완료되지 않았습니다.";
+    }
+    for (const key of ["photos", "photo_urls", "photoItems"] as const) {
+      const list = src[key];
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (typeof item === "string") {
+          if (/^(?:blob:|data:)/i.test(item.trim())) {
+            return "첨부 매물에 임시 사진 주소가 남아 있어 발행할 수 없습니다.";
+          }
+          continue;
+        }
+        if (item && typeof item === "object") {
+          const rec = item as Record<string, unknown>;
+          const st = typeof rec.status === "string" ? rec.status.toLowerCase() : "";
+          if (
+            rec.uploadFailed === true ||
+            rec.failed === true ||
+            st === "failed" ||
+            st === "error" ||
+            st === "uploading" ||
+            st === "pending"
+          ) {
+            return "첨부 매물의 사진 업로드가 실패했거나 완료되지 않았습니다.";
+          }
+          const url = typeof rec.url === "string" ? rec.url.trim() : typeof rec.src === "string" ? rec.src.trim() : "";
+          if (/^(?:blob:|data:)/i.test(url)) {
+            return "첨부 매물에 임시 사진 주소가 남아 있어 발행할 수 없습니다.";
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function extractAttachedDealIds(
+  edition: EditionRow,
+  payloadColumns: Record<string, unknown>,
+  normalizedContent: Record<string, unknown>,
+): string[] {
+  const ordered: string[] = [];
+  const seen = new Set<string>();
+  const pushId = (raw: unknown) => {
+    if (typeof raw !== "string") return;
+    const id = raw.trim();
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    ordered.push(id);
+  };
+
+  for (const list of [
+    payloadColumns.featured_deal_ids,
+    normalizedContent.featured_deal_ids,
+    edition.featured_deal_ids,
+  ]) {
+    if (Array.isArray(list)) {
+      for (const item of list) pushId(item);
+    }
+  }
+  for (const list of [normalizedContent.featured_deals, normalizedContent.dealHighlights]) {
+    if (Array.isArray(list)) {
+      for (const item of list) {
+        if (item && typeof item === "object") {
+          const rec = item as Record<string, unknown>;
+          pushId(rec.id ?? rec.dealId);
+        }
+      }
+    }
+  }
+  return ordered;
+}
 
 const log = createModuleLogger("api-magazine-editions-publish");
 
@@ -64,6 +171,11 @@ const BodySchema = z.object({
   acknowledgeQualityGate: z.boolean().optional(),
   /** 초회 발행 시 명시적 발행일 (KST YYYY-MM-DD) */
   issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  expectedUpdatedAt: z.string().optional(),
+  expectedVersion: z.number().optional(),
+  attachmentRevisions: z
+    .record(z.string(), z.object({ version: z.number().optional(), docHash: z.string().optional() }))
+    .optional(),
   payload: PayloadSchema.optional(),
 });
 
@@ -135,6 +247,25 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     if (!alreadyPublished && correction) {
       return jsonError("INVALID_INPUT", "발행 전 호수는 정정 발행 대상이 아닙니다.", 400);
+    }
+
+    if (
+      parsed.data.expectedUpdatedAt &&
+      typeof edition.updated_at === "string" &&
+      edition.updated_at !== parsed.data.expectedUpdatedAt
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: "판 충돌",
+          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
+          error: {
+            code: "VERSION_CONFLICT",
+            message: "다른 화면에서 호수가 먼저 수정되었습니다. 최신 내용을 불러온 뒤 다시 발행해 주세요.",
+          },
+        },
+        { status: 409 },
+      );
     }
 
     // 브로커 신원은 항상 서버(프로필)에서 — 클라이언트 값 불신
@@ -229,7 +360,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
     if (!normalized.ok) {
       return NextResponse.json(
-        { ok: false, error: { code: normalized.code, message: normalized.issues[0] ?? "발행할 수 없는 콘텐츠입니다." }, issues: normalized.issues },
+        {
+          ok: false,
+          gateOutcome: "수정 필요",
+          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
+          error: { code: normalized.code, message: normalized.issues[0] ?? "발행할 수 없는 콘텐츠입니다." },
+          issues: normalized.issues,
+        },
         { status: 422 },
       );
     }
@@ -244,6 +381,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json(
         {
           ok: false,
+          gateOutcome: "수정 필요",
+          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
           error: {
             code: rightsGate.code ?? "CONTENT_POLICY_BLOCKED",
             message: rightsGate.hardBlocks[0] ?? "발행 권원·정책 기준을 충족하지 못했습니다.",
@@ -288,6 +427,207 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       );
     }
 
+    // R4-05: Scan edition body for canary tokens before publishing
+    const editionCanaries = new Set<string>();
+    collectCanaryTokens(normalized.content, editionCanaries);
+    collectCanaryTokens(payloadColumns, editionCanaries);
+    if (editionCanaries.size > 0) {
+      const markers = Array.from(editionCanaries);
+      return NextResponse.json(
+        {
+          ok: false,
+          gateOutcome: "수정 필요",
+          editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}`,
+          error: {
+            code: "BLIND_VIOLATION",
+            message: `비공개 식별 표식(${markers.join(", ")})이 포함되어 뉴스레터를 발행할 수 없습니다.`,
+          },
+          markers,
+        },
+        { status: 422 },
+      );
+    }
+
+    // R4-05: Verify & pin every attached dealcard listing before publishing edition
+    const attachedDealIds = extractAttachedDealIds(edition, payloadColumns, normalized.content);
+    const pinnedAttachments: Array<{
+      slotIndex: number;
+      dealId: string;
+      buildingId: string;
+      version: number;
+      docHash: string | null;
+      pinnedAt: string;
+    }> = [];
+
+    for (let slotIndex = 0; slotIndex < attachedDealIds.length; slotIndex++) {
+      const dealId = attachedDealIds[slotIndex];
+      let wsItem: WorkspaceItemRecord | null = null;
+      try {
+        wsItem = await getWorkspaceItemByAnyId(
+          supabase as unknown as Parameters<typeof getWorkspaceItemByAnyId>[0],
+          dealId,
+          "dealcard",
+        );
+      } catch {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: "재확인 대기",
+            slotIndex,
+            dealId,
+            editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}&slot=${slotIndex}`,
+            error: {
+              code: "ATTACHMENT_LOOKUP_FAILED",
+              message: `${slotIndex + 1}번 추천 매물 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.`,
+            },
+          },
+          { status: 503 },
+        );
+      }
+
+      if (!wsItem || wsItem.deletedAt || wsItem.status === "archived") {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: "수정 필요",
+            slotIndex,
+            dealId,
+            editTargetPath: `/broker/magazine-editor?edition=${encodeURIComponent(id)}&slot=${slotIndex}`,
+            error: {
+              code: "ATTACHMENT_NOT_FOUND",
+              message: `${slotIndex + 1}번 추천 매물이 삭제되었거나 유효하지 않습니다. 다른 매물로 교체해 주세요.`,
+            },
+          },
+          { status: 422 },
+        );
+      }
+
+      const expectedAtt = parsed.data.attachmentRevisions?.[dealId];
+      if (
+        expectedAtt &&
+        ((typeof expectedAtt.version === "number" && expectedAtt.version !== wsItem.version) ||
+          (expectedAtt.docHash && wsItem.docHash && expectedAtt.docHash !== wsItem.docHash))
+      ) {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: "판 충돌",
+            slotIndex,
+            dealId,
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-headline`,
+            error: {
+              code: "VERSION_CONFLICT",
+              message: `${slotIndex + 1}번 추천 매물이 최근 수정되어 재확인이 필요합니다.`,
+            },
+          },
+          { status: 409 },
+        );
+      }
+
+      const draftCard4 = (wsItem.draftPayload as Record<string, unknown> | null)?.card4 as
+        | Partial<Card4Data>
+        | undefined;
+      const snapCard4 = (wsItem.publishedSnapshot as Record<string, unknown> | null)?.card4 as
+        | Partial<Card4Data>
+        | undefined;
+      const card4ToVerify = draftCard4 || snapCard4;
+
+      const failedPhoto = findFailedPhotoReason([
+        wsItem.draftPayload as Record<string, unknown> | null,
+        card4ToVerify as Record<string, unknown> | null,
+      ]);
+      if (failedPhoto) {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: "수정 필요",
+            slotIndex,
+            dealId,
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-photos`,
+            error: { code: "PHOTO_UPLOAD_FAILED", message: `${slotIndex + 1}번 추천 매물: ${failedPhoto}` },
+          },
+          { status: 422 },
+        );
+      }
+
+      const slotCanaries = new Set<string>();
+      collectCanaryTokens(card4ToVerify, slotCanaries);
+      if (slotCanaries.size > 0) {
+        const markers = Array.from(slotCanaries);
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: "수정 필요",
+            slotIndex,
+            dealId,
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-points`,
+            error: {
+              code: "BLIND_VIOLATION",
+              message: `${slotIndex + 1}번 추천 매물에 비공개 식별 표식(${markers.join(", ")})이 포함되어 있습니다.`,
+            },
+          },
+          { status: 422 },
+        );
+      }
+
+      const slotContentGate = evaluateDealCardPublishContent(
+        card4ToVerify as Parameters<typeof evaluateDealCardPublishContent>[0],
+      );
+      if (!slotContentGate.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: "수정 필요",
+            slotIndex,
+            dealId,
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-points`,
+            error: {
+              code: slotContentGate.code,
+              message: `${slotIndex + 1}번 추천 매물 확인 필요: ${slotContentGate.error}`,
+            },
+          },
+          { status: slotContentGate.status },
+        );
+      }
+
+      const targetBldId = wsItem.buildingId || wsItem.id;
+      const areaGate = await verifyLinkedImAreaForPublish({
+        supabase: supabase as unknown as Parameters<typeof verifyLinkedImAreaForPublish>[0]["supabase"],
+        userId: ctx.userId,
+        isAdmin: false,
+        buildingId: targetBldId,
+        card4: card4ToVerify ?? null,
+        wsItem,
+        quickImRecord: getQuickImRecord(targetBldId) || getQuickImRecord(dealId),
+      });
+      if (!areaGate.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            gateOutcome: areaGate.code === "AREA_VERIFICATION_PENDING" ? "재확인 대기" : "수정 필요",
+            slotIndex,
+            dealId,
+            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(dealId)}?focus=dc-unit-area`,
+            error: {
+              code: areaGate.code,
+              message: `${slotIndex + 1}번 추천 매물 면적 불일치: ${areaGate.error}`,
+            },
+            areaResult: areaGate.areaResult,
+          },
+          { status: areaGate.status },
+        );
+      }
+
+      pinnedAttachments.push({
+        slotIndex,
+        dealId,
+        buildingId: targetBldId,
+        version: wsItem.version,
+        docHash: wsItem.docHash ?? null,
+        pinnedAt: nowIso,
+      });
+    }
+
     const resolvedPublishedAt =
       typeof edition.published_at === "string" && edition.published_at
         ? edition.published_at
@@ -297,6 +637,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       id: edition.id,
       ...(edition.edition_type ? { edition_type: edition.edition_type } : {}),
       ...(edition.edition_label ? { edition_label: edition.edition_label } : {}),
+      ...(pinnedAttachments.length > 0 ? { pinned_attachments: pinnedAttachments } : {}),
       issueDate,
       published_at: resolvedPublishedAt,
     };
@@ -374,26 +715,30 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     if (!handledViaRpc) {
-      let { data: seqUpdated, error: upErr } = await supabase
+      let updateQuery = supabase
         .from("magazine_editions")
         .update(editionUpdate)
         .eq("id", edition.id)
-        .in("broker_id", ctx.brokerKeys)
-        .select()
-        .maybeSingle();
+        .in("broker_id", ctx.brokerKeys);
+      if (typeof edition.updated_at === "string" && edition.updated_at) {
+        updateQuery = updateQuery.eq("updated_at", edition.updated_at);
+      }
+      let { data: seqUpdated, error: upErr } = await updateQuery.select().maybeSingle();
       if (
         upErr &&
         ((upErr as { code?: string }).code === "42703" || (upErr as { code?: string }).code === "PGRST204") &&
         "broker_user_id" in editionUpdate
       ) {
         const { broker_user_id: _omitted, ...fallbackEditionUpdate } = editionUpdate;
-        const retryRes = await supabase
+        let retryQuery = supabase
           .from("magazine_editions")
           .update(fallbackEditionUpdate)
           .eq("id", edition.id)
-          .in("broker_id", ctx.brokerKeys)
-          .select()
-          .maybeSingle();
+          .in("broker_id", ctx.brokerKeys);
+        if (typeof edition.updated_at === "string" && edition.updated_at) {
+          retryQuery = retryQuery.eq("updated_at", edition.updated_at);
+        }
+        const retryRes = await retryQuery.select().maybeSingle();
         seqUpdated = retryRes.data;
         upErr = retryRes.error;
       }
@@ -482,9 +827,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const targetParam = segList[0] && segList[0] !== "all" ? `&target=${encodeURIComponent(segList[0])}` : "";
     const publicUrl = `${origin}/magazine/${encodeURIComponent(ctx.slug)}/${encodeURIComponent(issueDate)}?edition=${encodeURIComponent(edition.id)}${targetParam}`;
 
-    return NextResponse.json({ ok: true, edition: updated, issueDate, correction, publicUrl, url: publicUrl });
+    return NextResponse.json({
+      ok: true,
+      gateOutcome: "허용",
+      pinnedAttachments,
+      edition: updated,
+      issueDate,
+      correction,
+      publicUrl,
+      url: publicUrl,
+    });
   } catch (err: unknown) {
-    log.error("[api/magazine/editions/publish]", err instanceof Error ? err.message : String(err));
+    log.error("[api/magazine/editions/publish]", err instanceof Error ? err.stack ?? err.message : String(err));
     return jsonError("INTERNAL_ERROR", GENERIC_ERROR_MESSAGE, 500);
   }
 }

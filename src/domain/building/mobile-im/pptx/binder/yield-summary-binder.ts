@@ -11,6 +11,7 @@ import { resolveDataProvenance } from './data-provenance';
 import { buildSummaryHighlights, extractSummaryFacts, isBoilerplateHighlight } from '../summary-highlights';
 import { buildSummaryComplementaryLedgerRows } from '../builders/summary-ledger-builder';
 import { buildSummaryAutoMetrics } from '../builders/summary-metrics-builder';
+import { summarizeRentRollContracts } from '@/lib/rent-roll/summarize-contracts';
 import type { DeckBuildContext } from './deck-build-context';
 
 /** B13 수익률 산식 슬라이드 데이터 (Basic 전용) */
@@ -43,6 +44,14 @@ export function bindYieldFormulaSection(
           ? fin.annualRentBil * 1_0000_0000
           : rawMonthlyRentKrw * 12;
     const leasesForYield = ((input.doc.body?.floor_leases || []) as Record<string, any>[]).filter(Boolean);
+    const rentSummaryForYield = leasesForYield.length > 0 ? summarizeRentRollContracts(leasesForYield) : null;
+    const hasUnconfirmedRent = Boolean(rentSummaryForYield && rentSummaryForYield.missingRentContractCount > 0);
+    const missingRentCount = rentSummaryForYield?.missingRentContractCount ?? 0;
+    const confirmedRentCount = rentSummaryForYield?.confirmedRentContractCount ?? 0;
+    const confirmedAnnualRentKrw =
+      rentSummaryForYield && rentSummaryForYield.confirmedRentContractCount > 0
+        ? rentSummaryForYield.totalMonthlyRentManwon * 10_000 * 12
+        : 0;
     const occForYield = leasesForYield.length > 0 ? summarizeLeaseOccupancy(leasesForYield) : null;
     let vacPct = Number(ssot.vacancy_pct ?? 0);
     if (vacPct === 0 && occForYield && occForYield.vacant > 0 && occForYield.vacancyPct != null) {
@@ -70,6 +79,10 @@ export function bindYieldFormulaSection(
       vacancyPct: vacPct,
       leasedUnitCount: occForYield?.leased ?? (effectiveAnnualRentKrw > 0 ? 1 : 0),
       vacantUnitCount: occForYield?.vacant ?? 0,
+      hasUnconfirmedRent,
+      missingRentCount,
+      confirmedRentCount,
+      confirmedAnnualRentKrw,
       capRateAsIs,
       capRateStabilized,
       isV25: layoutCtx.isV25,

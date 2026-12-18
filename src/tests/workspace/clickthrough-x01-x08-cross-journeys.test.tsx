@@ -1296,7 +1296,7 @@ describe("Clickthrough X01–X08 Cross-Journey Integration & Chained Same-Transa
       '[data-testid="home-quick-new-memo-btn"]',
     ) as HTMLAnchorElement;
     expect(newMemoLink).not.toBeNull();
-    expect(newMemoLink.textContent).toContain("새 매물 메모 남기기");
+    expect(newMemoLink.textContent).toContain("매물 메모 쓰기");
     expect(newMemoLink.getAttribute("href")).toBe("/broker/w/dealcards?new=1");
 
     // 2. Device A navigates to `/broker/w/dealcards?new=1` and saves private memo ONLY
@@ -2299,8 +2299,9 @@ describe("Clickthrough X01–X08 Cross-Journey Integration & Chained Same-Transa
     const contractCountsBefore =
       container.querySelector('[data-testid="rent-roll-contract-counts"]')?.textContent || "";
     expect(contractCountsBefore).toContain("상태 확인 3/3호실");
-    expect(contractCountsBefore).toContain("집계 계약 3건");
-    expect(contractCountsBefore).toContain("임대 금액 미입력 0호실");
+    expect(contractCountsBefore).toContain("계산에 포함된 계약 3건");
+    expect(container.querySelector('[data-testid="rent-roll-unentered-zero"]')).toBeNull();
+    expect(container.querySelector('[data-testid="rent-roll-unentered-jump-btn"]')).toBeNull();
 
     const row2RentInput = container.querySelector(
       'input[data-rr-cell="2:monthlyRentManwon"]',
@@ -2315,8 +2316,9 @@ describe("Clickthrough X01–X08 Cross-Journey Integration & Chained Same-Transa
     const contractCountsAfter =
       container.querySelector('[data-testid="rent-roll-contract-counts"]')?.textContent || "";
     expect(contractCountsAfter).toContain("상태 확인 3/3호실");
-    expect(contractCountsAfter).toContain("집계 계약 3건");
-    expect(contractCountsAfter).toContain("임대 금액 미입력 0호실");
+    expect(contractCountsAfter).toContain("계산에 포함된 계약 3건");
+    expect(container.querySelector('[data-testid="rent-roll-unentered-zero"]')).toBeNull();
+    expect(container.querySelector('[data-testid="rent-roll-unentered-jump-btn"]')).toBeNull();
     expect(
       container
         .querySelector('[data-testid="preview-causality-bar"]')
@@ -2457,7 +2459,7 @@ describe("Clickthrough X01–X08 Cross-Journey Integration & Chained Same-Transa
     crossJourneyEvidenceLog.push({
       caseId: "X04",
       stage1UiDisplay: {
-        contractSummary: "상태 확인 3/3호실 · 집계 계약 3건 · 임대 금액 미입력 0호실",
+        contractSummary: "상태 확인 3/3호실 · 계산에 포함된 계약 3건",
         slide6Totals: "보증금 합계 13,000만 원 · 월세 합계 950만 원",
         lifecycleAfterEdit: "published_dirty",
       },

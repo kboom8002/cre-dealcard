@@ -25,10 +25,12 @@ import {
   scanHtmlForLeaks,
 } from "@/domain/building/mobile-im/export-leak-scanner";
 
-const ARTIFACTS_DIR = path.resolve(
-  process.cwd(),
-  "docs/chatgpt-ux-results/2026-12-15-reaudit-r2-e2eca189/evidence/artifacts",
-);
+const ARTIFACTS_DIR = (process.env.R2_OUT_DIR || "").trim()
+  ? path.resolve(process.cwd(), process.env.R2_OUT_DIR!.trim(), "evidence", "artifacts")
+  : path.resolve(
+      process.cwd(),
+      "docs/chatgpt-ux-results/2026-12-15-reaudit-r2-e2eca189/evidence/artifacts",
+    );
 
 function buildFixtureInput(rev: "published" | "draft", monthlyRent301: number): MobileImPptxInput {
   const rows: RentRollRowItem[] = r2Fixtures.base.rent.map((r) => ({

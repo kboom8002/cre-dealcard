@@ -24,6 +24,8 @@ export interface AssignableDealItem {
   hasIm?: boolean;
   isLandDev?: boolean;
   landPricePerPyeongLabel?: string;
+  /** 중개사 전용 관리명 — 브로커 선택 화면 배지 전용(공개 DTO 직렬화 제외) */
+  managementName?: string;
 }
 
 export interface DealSlotAssignerProps {
@@ -213,12 +215,18 @@ export function DealSlotAssigner({
               displayPublicPrice,
             );
             const isDuplicateTitle = (titleCounts.get(cleanDisplayTitle) ?? 0) > 1;
-            const shortIdClue = deal.id.length > 6 ? deal.id.slice(-6) : deal.id;
+            const safeRegionClue =
+              (deal.areaSignal && deal.areaSignal.trim()) ||
+              (deal.address && deal.address !== "주소 미입력" ? deal.address.trim() : "");
+            const safeAreaClue = (deal.areaLabel || "").trim();
+            const safePriceClue =
+              displayPublicPrice && displayPublicPrice !== "-" ? displayPublicPrice.trim() : "";
+            const brokerMgmtName = (deal.managementName || "").trim();
             const distinguishingClues = [
-              deal.address && deal.address !== "주소 미입력" ? deal.address : "",
-              deal.areaLabel || "",
-              displayPublicPrice && displayPublicPrice !== "-" ? displayPublicPrice : "",
-              isDuplicateTitle ? `식별 ${shortIdClue}` : "",
+              safeRegionClue,
+              safeAreaClue,
+              safePriceClue,
+              brokerMgmtName,
             ].filter(Boolean);
             const checkboxAriaLabel = `${cleanDisplayTitle}${
               distinguishingClues.length > 0 ? ` (${distinguishingClues.join(" · ")})` : ""
@@ -227,23 +235,24 @@ export function DealSlotAssigner({
               .filter((v) => v && v !== "-")
               .join(" · ");
             const duplicateClueText =
-              deal.areaLabel || deal.address || `식별 ${shortIdClue}`;
+              safeAreaClue ||
+              safeRegionClue ||
+              (safePriceClue ? `희망가 ${safePriceClue}` : "매물 비교");
             const showAddressInSummary =
               Boolean(deal.address) &&
               (!isDuplicateTitle || duplicateClueText !== deal.address);
             const showAreaInSummary =
               Boolean(deal.areaLabel) &&
               (!isDuplicateTitle || duplicateClueText !== deal.areaLabel);
-            const showShortIdInSummary =
-              isDuplicateTitle && duplicateClueText !== `식별 ${shortIdClue}`;
+            const showPriceInSummary =
+              !isDuplicateTitle || duplicateClueText !== `희망가 ${safePriceClue}`;
             const summaryLine = [
               showAddressInSummary ? deal.address : "",
               showAreaInSummary ? deal.areaLabel : "",
-              `희망가 ${displayPublicPrice}`,
+              showPriceInSummary ? `희망가 ${displayPublicPrice}` : "",
               deal.yield && deal.yield !== "-"
                 ? `연 수익률 ${deal.yield}`
                 : deal.landPricePerPyeongLabel || "",
-              showShortIdInSummary ? `식별 ${shortIdClue}` : "",
             ]
               .filter(Boolean)
               .join(" · ");
@@ -317,6 +326,14 @@ export function DealSlotAssigner({
                             className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950 leading-tight"
                           >
                             {duplicateClueText}
+                          </span>
+                        )}
+                        {brokerMgmtName && (
+                          <span
+                            data-testid={`deal-broker-mgmt-badge-${deal.id}`}
+                            className="rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-sm font-semibold text-[#1E40AF] leading-tight"
+                          >
+                            {brokerMgmtName}
                           </span>
                         )}
                       </div>

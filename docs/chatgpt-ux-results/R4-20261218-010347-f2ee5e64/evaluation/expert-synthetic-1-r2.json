@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "r4-expert-synthetic-v2",
+  "role": "expert_synthetic_post_polish",
+  "reviewerId": "expert-synthetic-1",
+  "round": "Post-Polish Round 2",
+  "disclaimer": "AI 합성 검토자 — 실제 전문가 아님. 실제 사람 전문가(디자인·접근성) 및 실기기·60대 중개사 현장 실증을 대체하지 않습니다.",
+  "isolationPolicy": {
+    "isolatedFrom": [
+      "evaluation/expert-synthetic-2*.json",
+      "evaluation/expert-synthetic-1-r1.json",
+      "evaluation/persona-synthetic*.json",
+      "evaluation/field-kit/*"
+    ],
+    "violated": false
+  },
+  "candidate": "R4-20261218-010347-f2ee5e64 (base HEAD f2ee5e64 + Wave 1-3 + R4 Tracks A-E + Phase 4 Polish)",
+  "rubricSource": "docs/CREDeal_UX_R4/qa/RUBRIC.md",
+  "scoringMethod": {
+    "scale": "0-4 discrete integer per axis per RUBRIC.md (0=수행 불가/심각 오안내, 1=반복 개입 필요, 2=해결 경로 필요, 3=주요 과업 독립 성공 및 경미한 불편 또는 4점 증거 일부 미구비, 4=모든 적용 조건 통과 및 증거 구비)",
+    "formula": "sum(axis_score_0_to_4 * axis_weight / 4), rounded to 1 decimal place",
+    "confirmationStatus": "PROVISIONAL_DEFERRED",
+    "deferralReason": "RUBRIC.md 규칙('미측정 축이 있으면 총점 확정을 유보한다')에 따라 실기기(T05/T18/T19/T25), 사람 접근성·디자인(T33), 60대 현장(T35/T36) 및 이미지 픽셀 OCR(T15) 미측정으로 최종 확정 유보."
+  },
+  "summary": {
+    "totalScore": 86.3,
+    "exactWeightedSum": 86.25,
+    "maxScore": 100,
+    "targetScore": 95,
+    "previousReferenceScore": 82,
+    "fractionalSensitivityNote": "0.25/0.5 단위 부분 감점을 허용할 경우 참고치는 87.8/100(87.8125)이나, RUBRIC.md 0~4 정수 기준에 따라 미측정·결함 축을 엄격히 3점으로 캡핑해 86.3점으로 산정함.",
+    "resultsTallied": {
+      "pass": 29,
+      "blocked": 7,
+      "total": 36
+    }
+  },
+  "axes": [
+    {
+      "id": "visual_polish",
+      "name": "시각적 완성도",
+      "weight": 15,
+      "previousScore": 13,
+      "score_0_to_4": 4,
+      "weightedScore": 15.0,
+      "required4ptEvidence": "일관된 정보 밀도, 과도한 경계 제거, 전후 비교",
+      "measuredStrengths": [
+        "4개 핵심 화면(BrokerHome4Doors, DealCardListColumn, InboxListColumn, NewsletterSendStepPanel)에서 장식성 내부/배지/border-2 경계 27->0건(-100%), 카드/필 그림자 15->0건(-100%), 과대 rounded-2xl/3xl 14->0건(-100%) 제거.",
+        "홈 360x660@21px(after/home-360-660-21.png) lastDoorBottom 610px->438px(66.4%) 달성 및 시장동향 카드까지 첫 화면 수용.",
+        "IM 4단계 390/360px(after/im-step4-390-21.png, im-step4-360-21.png)에서 nextjs-portal 개발 오버레이 완전 제거.",
+        "PDF/PPTX 슬라이드 PNG(r4-t10-missing-slide6.png, r4-t17-7photos-slide1.png) 인쇄·정렬·표지 사진 배치 완성도 확인."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "사람 디자인/회색조 공식 검수(T33)는 미실행(외부 사람 게이트).",
+        "after/dealcards-similar-390-21.png에서 카드 2행 '마포구 동교동 · 근린생활시설 …' 말줄임 절단 존재."
+      ],
+      "evidenceChecked": [
+        "before-after/index.md",
+        "artifacts/track-e-design-copy-audit.md",
+        "after/home-360-660-21.png",
+        "after/im-step4-390-21.png",
+        "after/im-step4-360-21.png",
+        "artifacts/r4-t10-missing-slide6.png",
+        "artifacts/r4-t17-7photos-slide1.png"
+      ]
+    },
+    {
+      "id": "information_hierarchy",
+      "name": "정보 위계",
+      "weight": 15,
+      "previousScore": 12,
+      "score_0_to_4": 4,
+      "weightedScore": 15.0,
+      "required4ptEvidence": "첫 행동과 현재 매물 식별, 활성 영역 주 행동 하나",
+      "measuredStrengths": [
+        "홈 중복 안내 문장 제거, 360px@21px 상단 툴바 1행 통합, '자료 요청 2건'·'매물 메모 쓰기'·4개 문·'시장동향' 위계 정리.",
+        "IM 2/4단계(im-step2-bottom-390-21.png, im-step4-390-21.png)에서 52px 단일 행 스위처로 현재 단계 식별 및 IM_R4_STEP_PRIMARY 기반 #1E40AF 단일 주 행동 유지(2단계·뉴스 중복 버튼 제거).",
+        "고객 소통함(inbox-anon-390-21.png) 상단 압축으로 첫 카드('익명 열람 15회 · 열람자 미확인')가 폴드 안에 노출됨.",
+        "딜카드(dealcards-similar-390-21.png) QA-PRIVATE-A/B/C 구분 및 단일 '▲ 면적 확인 필요' 표시."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "실제 60대 중개사 1.8초 노출 회상 및 8초 메모 진입(T35)은 미실측(BLOCKED).",
+        "뉴스 보내기 390px@21px(news-send-0sub-390-21.png)에서는 1단계 제목 미입력 안내 카드가 우선 노출되며 '2. 보내는 방법'은 스크롤 아래에 위치함(제목 미입력 차단 상태에서는 의도된 위계)."
+      ],
+      "evidenceChecked": [
+        "dom/after-metrics.json",
+        "after/home-360-660-21.png",
+        "after/im-step2-bottom-390-21.png",
+        "after/im-step4-390-21.png",
+        "after/inbox-anon-390-21.png",
+        "after/dealcards-similar-390-21.png",
+        "after/news-send-0sub-390-21.png"
+      ]
+    },
+    {
+      "id": "cognitive_organization",
+      "name": "인지 구성",
+      "weight": 15,
+      "previousScore": 11,
+      "score_0_to_4": 4,
+      "weightedScore": 15.0,
+      "required4ptEvidence": "호실·금액·상태를 동시에 확인, 중복 제거, 기억에 의존하지 않는 복귀",
+      "measuredStrengths": [
+        "데스크톱 IM(im-rentroll-580-1440-17.png)에서 층별 호실·임대료(580만)·계약상태·선택 행 요약·우측 라이브 미리보기(연 0.91%)를 동시에 확인 가능.",
+        "T10 완전 해소: UI·Slide 6(r4-t10-missing-slide6.png)·r4-t10-missing.html·r4-t10-missing.pptx(slide6.xml/slide7.xml) 전 경로에서 201호 누락 '-' / '3개 호실 (2/3 확인)' / '650', 매매가 null 시 '협의(미정)'·'매매가 확인 후 산출'·'7,800만 원 (미입력 1건 제외)' 렌더링 및 0원/음수 표기 0건 검증.",
+        "2->4 전환 직후 scrollTop=0 리셋(T03), docId+step+subTab 일치 시 미리보기 복귀 앵커/초점 복원(T21), 공동계약 그룹 중복 합산 방지(T23) 통과.",
+        "홈 pending 배너 노출 시 소통함 카드 중복 건수 숨김 및 소통함 중복 합계 제거."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "r4-t10-missing.pptx slide7.xml 우측/하단 보조 문구에 '신규 임차 구성 가능 | 즉시 입주 · 리포지셔닝' 및 '대지면적 확인 중'(HTML '-'와 상이) 등 부차적 문구 불일치 잔존.",
+        "60대 중개사 무도움 과업 완료·기억 부담 실증(T36)은 미실측(BLOCKED)."
+      ],
+      "evidenceChecked": [
+        "after/im-rentroll-580-1440-17.png",
+        "artifacts/r4-t10-missing-slide6.png",
+        "artifacts/r4-t10-missing.html",
+        "artifacts/r4-t10-missing.pptx",
+        "artifacts/r4-artifacts-report.json",
+        "tests/vitest-r4-suite-final.log",
+        "tests/after-playwright.log"
+      ]
+    },
+    {
+      "id": "readability",
+      "name": "가독성",
+      "weight": 10,
+      "previousScore": 9,
+      "score_0_to_4": 3,
+      "weightedScore": 7.5,
+      "required4ptEvidence": "17/21px와 실제 대비, 단위·제목·초점 잘림 없음",
+      "measuredStrengths": [
+        "4개 공간 x 3해상도 x compact/xlarge 물리 감사 통과(after-ux-golden.log), 홈 H1 실측 대비 15.46:1.",
+        "360px@21px IM 4단계(after/im-step4-360-21.png)에서 '사진·완성 4/4' 단계 스위처가 잘림·줄바꿈 없이 1행에 완전 표시됨.",
+        "뉴스 0구독자·제목 미입력 비활성 CTA(after/news-send-0sub-390-21.png)가 #334155 on #E2E8F0 고대비 토큰으로 선명히 개선됨."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "tests/lint-r4-polish.log에서 ImEditorPanels.tsx 및 MobileRentRollCards.tsx의 다수 jsx-a11y/label-has-associated-control 및 no-noninteractive-tabindex 오류가 미해소 상태(총 69건 ESLint 오류 중 일부)로 스크린리더·초점 접근성 감점 요인.",
+        "after/dealcards-similar-390-21.png 카드 2행('마포구 동교동 · 근린생활시설 …')이 390px@21px에서 말줄임 절단됨.",
+        "사람 디자인·회색조·스크린리더 공식 검수(T33) 미실행(BLOCKED)."
+      ],
+      "evidenceChecked": [
+        "after/im-step4-360-21.png",
+        "after/news-send-0sub-390-21.png",
+        "after/dealcards-similar-390-21.png",
+        "dom/after-metrics.json",
+        "tests/after-ux-golden.log",
+        "tests/lint-r4-polish.log"
+      ]
+    },
+    {
+      "id": "consistency",
+      "name": "일관성",
+      "weight": 10,
+      "previousScore": 9,
+      "score_0_to_4": 3,
+      "weightedScore": 7.5,
+      "required4ptEvidence": "반경·상태·동사·탐색 문법의 역할 일치",
+      "measuredStrengths": [
+        "design-tokens-guard(9/9), v4-precision-workbench-guard(8/8), ux-lexicon-guard(210/210, basic-im-studio '포스처' 제거) 통과.",
+        "#1E40AF 최종 실행 CTA 통일 및 copy.csv 핵심 문구('매물 메모 쓰기', '고객 확인 후 보낼 수 있습니다.') 반영.",
+        "홈 뉴스 배지 -> /broker/w/newsletter?tab=list(T20), 딜카드 상태 배너-PreSendConfirmationSheet 일관성(T13) 확인."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "tests/lint-r4-polish.log에 69건 ESLint 오류(react-hooks/refs, set-state-in-effect, preserve-manual-memoization, jsx-a11y, no-explicit-any)가 잔존.",
+        "tests/r2-regression.log(L13-230)에서 /broker/w/newsletter(NewsletterContentStepPanel) textarea/input의 style={{caret-color:'transparent'}} Hydration Mismatch 경고가 관찰됨(RentRollGrid는 0건 해소).",
+        "테스트 가드 호환을 위해 ImBottomActionBar/NewsletterPreviewSlot의 #1D4ED8 예외, 소통함 화면 내 익명 표기 3종 혼재('익명으로 본 매물 6건' / '익명 열람 (6)' / '익명 열람 6건'), PC IM('제안서(IM) 고치기', '제안서(IM) 완성 · 저장', '상태 확인 3/3호실') 레거시 문구 잔존."
+      ],
+      "evidenceChecked": [
+        "artifacts/track-e-design-copy-audit.md",
+        "docs/CREDeal_UX_R4/knowledge/copy.csv",
+        "docs/CREDeal_UX_R4/knowledge/tokens.json",
+        "tests/vitest-legacy-guards.log",
+        "tests/lint-r4-polish.log",
+        "tests/r2-regression.log",
+        "after/inbox-anon-390-21.png",
+        "after/im-rentroll-580-1440-17.png"
+      ]
+    },
+    {
+      "id": "input_ergonomics",
+      "name": "입력 인체공학",
+      "weight": 15,
+      "previousScore": 11,
+      "score_0_to_4": 3,
+      "weightedScore": 11.25,
+      "required4ptEvidence": "면적·5점 타점·실기기 키보드·오류 복구 증거",
+      "measuredStrengths": [
+        "RentRollGrid 및 MobileRentRollCards에서 React Hydration Mismatch 0건 완전 해소(after-playwright/after-ux-golden/r3/r2 로그 검증).",
+        "IM 4단계 '+ 사진 추가' 9점 히트테스트 sampleOK=true(9/9, top=161px, 60x303px), 전 공간 44/53/56px 최소 타점 및 가로 넘침 0px 통과.",
+        "렌트롤 붙여넣기(380\\n290\\n280 -> 950만, 빈 줄 보존, 실행 취소 950->940), Enter 과잉 행추가 차단, 사진 표지 삭제 취소/복구, 헤드리스 375x400 가상키보드 안전영역 통과."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "실기기 iOS/Android 소프트 키패드·한글 IME 조합 시 호실/활성칸/단위 가림 0 실측(T19) 미실시(BLOCKED — 4점 필수 증거 중 '실기기 키보드' 직접 결여).",
+        "실기기 화면 회전·노치·모바일 브라우저 툴바 높이 변화(T05) 및 OS 카메라 권한 거부/취소(T25) 미실측(BLOCKED)."
+      ],
+      "evidenceChecked": [
+        "dom/after-metrics.json",
+        "tests/after-playwright.log",
+        "tests/after-ux-golden.log",
+        "tests/r3-regression.log",
+        "tests/r2-regression.log",
+        "tests/vitest-r4-suite-final.log"
+      ]
+    },
+    {
+      "id": "error_prevention",
+      "name": "실수 방지",
+      "weight": 10,
+      "previousScore": 9,
+      "score_0_to_4": 3,
+      "weightedScore": 7.5,
+      "required4ptEvidence": "단위·미입력·공개·보호·재시도 음성 및 정상 대조 통과",
+      "measuredStrengths": [
+        "단위 혼동 방지(5,000,000원->500, 249,999원 정밀도 경고), 미입력('-') vs 명시 0('0') vs null 매매가('협의(미정)') 구분으로 HTML/PDF/PPTX XML 0원 표기 0건.",
+        "팬텀 PATCH 0건, saveSeq 역순 폐기, 오프라인/실패 시 거짓 '저장됨' 금지(T06~T08).",
+        "[300,400) 면적 불일치·DB 503·실패 사진·QA-* 카나리아 토큰 전 발행/내보내기 경로 fail-closed 차단(T13~T16) 및 PDF/PPTX/HTML 누출 스캔 0 hits.",
+        "뉴스 구독자 0명 시 이메일 발송 0회 '웹에만 공개하기' 단독 분리(T28~T29)."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "r4-artifacts-report.json에 명시된 대로 업로드 이미지 픽셀 내부 텍스트에 대한 OCR 누출 스캔은 NOT_RUN(T15 픽셀 OCR 공백).",
+        "실제 카카오톡 인앱 웹뷰 격리 게이트 왕복(T18) 및 실제 60대 중개사 중대 실수 0건 현장 검증(T36) 미실측(BLOCKED)."
+      ],
+      "evidenceChecked": [
+        "tests/vitest-r4-suite-final.log",
+        "tests/vitest-disclosure-regression.log",
+        "artifacts/r4-artifacts-report.json",
+        "artifacts/r4-t10-missing.html",
+        "artifacts/r4-t10-missing.pptx",
+        "dom/after-metrics.json"
+      ]
+    },
+    {
+      "id": "spatial_continuity",
+      "name": "공간 연결",
+      "weight": 10,
+      "previousScore": 8,
+      "score_0_to_4": 3,
+      "weightedScore": 7.5,
+      "required4ptEvidence": "동일 ID·판·집계 및 홈 복귀, 수신 왕복 증거",
+      "measuredStrengths": [
+        "countActiveDealcardsAndMemos 및 diffDealCardIdSets로 홈-목록 수량·집합 정합성 및 계정 전환 지연 응답 폐기 검증(T01/T02).",
+        "딜카드·IM(quick-generate)·뉴스레터·cron dispatch worker(pinned_attachments) 전 경로 동일 판 재검증 정합(T14).",
+        "DealSlotAssigner '식별 xxxx' 내부 ID 노출 제거 및 유사 매물 동교동/도화동 ID 유지(T30), X01-X08 API 라이프사이클·승인/회수 통합 테스트 통과."
+      ],
+      "unmeasuredOrResidualCaps": [
+        "실제 모바일 카카오톡 인앱 웹뷰에서의 격리 발행->요청->승인->회수->홈 왕복 실증(T18) 미실측(BLOCKED — 4점 필수 증거 중 '수신 왕복 증거' 현장 실증 결여).",
+        "RUBRIC.md 명시대로 별도 실제 매수인 참여 수신단 실증 없음."
+      ],
+      "evidenceChecked": [
+        "tests/vitest-r4-suite-final.log",
+        "tests/vitest-legacy-guards.log",
+        "tests/after-playwright.log",
+        "after/dealcards-similar-390-21.png"
+      ]
+    }
+  ],
+  "polishRound2Checklist": {
+    "T10_html_and_pptx_xml": {
+      "resolved": true,
+      "observed": "r4-t10-missing.html, r4-t10-missing-slide6.png, r4-t10-missing.pptx(slide6.xml, slide7.xml) 모두 '협의(미정)', '매매가 확인 후 산출', '7,800만 원 (미입력 1건 제외)', '3개 호실 (2/3 확인)', 201호 '-'가 확인되며 '0원' 표기 0건. 단 slide7.xml 우측/하단 보조 문구('신규 임차 구성 가능', '대지면적 확인 중')는 부차적 불일치로 관찰됨."
+    },
+    "rentRollGrid_hydration_mismatch": {
+      "resolved": true,
+      "observed": "RentRollGrid/MobileRentRollCards Hydration Mismatch 0건 확인. 단 tests/r2-regression.log에서 NewsletterContentStepPanel(textarea/input caret-color:'transparent')의 Hydration Mismatch 경고가 별도 관찰됨."
+    },
+    "step_switcher_360_21px": {
+      "resolved": true,
+      "observed": "after/im-step4-360-21.png에서 '사진·완성 4/4 ▾'가 52px 상단 바 내에 잘림·줄바꿈 없이 완전 표시됨(step4Work360 81.5%)."
+    },
+    "disabled_news_cta_contrast": {
+      "resolved": true,
+      "observed": "after/news-send-0sub-390-21.png에서 '1단계 제목 입력 후 웹에만 공개' 비활성 CTA가 #334155 전경 on #E2E8F0 배경으로 명확한 고대비를 확보함."
+    },
+    "inbox_above_the_fold_compression": {
+      "resolved": true,
+      "observed": "after/inbox-anon-390-21.png에서 상단 안내·3버킷·등록 버튼·필터·검색·집계에 이어 첫 카드('익명 열람 (관심 매물) — 이 매물 열람 15회 · 열람자 미확인')까지 폴드 내 노출됨."
+    },
+    "step2_and_news_button_dedup": {
+      "resolved": true,
+      "observed": "im-step2-bottom-390-21.png(중복 다음 단계 버튼 제거, 하단 '핵심 장점 작성하기' 단일 주 CTA) 및 news-send-0sub-390-21.png(중복 모바일 미리보기 버튼 제거) 확인."
+    },
+    "cta_color_and_copy_unification": {
+      "resolved": "PARTIAL_WITH_DOCUMENTED_EXCEPTIONS",
+      "observed": "#1E40AF 및 ux-lexicon-guard(210/210)는 통과했으나, 테스트 가드 보존용 예외(#1D4ED8 2곳, 소통함 내 익명 표기 3종 혼재, PC IM '제안서(IM) 고치기'/'제안서(IM) 완성 · 저장'/'상태 확인 3/3호실')가 남아 있음."
+    },
+    "nextjs_portal_overlay_removal": {
+      "resolved": true,
+      "observed": "after/im-step4-390-21.png, im-step4-360-21.png 포함 전체 8개 after/*.png에서 nextjs-portal 개발 오버레이 미표시 확인."
+    }
+  },
+  "buildAndStaticChecksObserved": {
+    "typecheckFinal": "tsc --noEmit exit=0",
+    "nextBuildFinal": "next build exit=0 (image-optimizer.ts critical dependency warning 1건)",
+    "vitestR4Final": "7 files, 55 tests passed (exit=0)",
+    "vitestLegacyGuards": "6 files, 242 tests passed (exit=0)",
+    "vitestDisclosureRegression": "6 files, 58 tests passed (exit=0)",
+    "playwrightAfterR4": "5 passed (exit=0)",
+    "playwrightUxGolden": "3 passed (exit=0)",
+    "playwrightR3Regression": "6 passed (exit=0)",
+    "playwrightR2Regression": "6 passed (exit=0, NewsletterContentStepPanel caret-color hydration warning 존재)",
+    "eslintR4Polish": "exit=1 (69 errors, 0 warnings — react-hooks/refs, set-state-in-effect, preserve-manual-memoization, jsx-a11y/label-has-associated-control, no-explicit-any)"
+  },
+  "remainingOpenGates": [
+    "T05: 실기기 화면 회전·노치 안전영역·실제 모바일 브라우저 툴바 변화 미실측",
+    "T18: 실제 모바일 카카오톡 인앱 웹뷰 격리 발행->요청->승인->회수->홈 왕복 미실측",
+    "T19: 실기기 iOS/Android 소프트 키패드·한글 IME 조합 시 가림 0 미실측",
+    "T25: 실기기 OS 카메라 권한 거부 및 갤러리/카메라 앱 취소 미실측",
+    "T33: 실제 사람 디자인·회색조·스크린리더 접근성 공식 검수 미실행 (+ ESLint jsx-a11y 오류 잔존)",
+    "T35: 실제 60~69세 중개사 2회차 1.8초 노출 회상·8초 메모 진입 미실측",
+    "T36: 실제 60대 중개사 2회차 무도움 완료율·오류·소요시간(>=93점 목표) 미실측",
+    "T15_OCR: 업로드 이미지 픽셀 내부 문자 OCR 누출 검사 NOT_RUN"
+  ]
+}

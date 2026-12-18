@@ -1,6 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import type {
   ManwonParseErrorKind,
   ParseManwonCellResult,
@@ -15,8 +23,9 @@ import {
 } from "@/lib/rent-roll/tsv-parser";
 import {
   findDependentMergedContractRows,
+  formatCanonicalRentRollAmountReadout,
+  resolveCanonicalRentRollAmountState,
   resolveEffectiveRentRollStatus,
-  resolveRentRollRowAmountState,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import { parseLeaseExpiryDate } from "@/lib/rent-roll/date-parser";
@@ -30,6 +39,40 @@ import {
 import { mapTextParsedFloorLeasesToRentRollRows } from "@/lib/rent-roll/floor-lease-mapper";
 
 const RENTROLL_AREA_UNIT_STORAGE_KEY = "credeal-rentroll-area-unit-v1";
+const RENTROLL_AREA_UNIT_EVENT = "credeal:rentroll-area-unit-change";
+let rentRollAreaUnitFallback: "sqm" | "pyeong" = "sqm";
+
+function subscribeRentRollAreaUnit(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === RENTROLL_AREA_UNIT_STORAGE_KEY) {
+      listener();
+    }
+  };
+  window.addEventListener(RENTROLL_AREA_UNIT_EVENT, listener);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(RENTROLL_AREA_UNIT_EVENT, listener);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getRentRollAreaUnitSnapshot(): "sqm" | "pyeong" {
+  if (typeof window === "undefined") return "sqm";
+  try {
+    const saved = window.localStorage.getItem(RENTROLL_AREA_UNIT_STORAGE_KEY);
+    if (saved === "pyeong" || saved === "sqm") {
+      return saved;
+    }
+  } catch {
+    // ignore storage failure
+  }
+  return rentRollAreaUnitFallback;
+}
+
+function getRentRollAreaUnitServerSnapshot(): "sqm" | "pyeong" {
+  return "sqm";
+}
 
 export { parseAreaCellValue };
 
@@ -59,12 +102,16 @@ export interface RentRollGridProps {
   onChangeAreaDisplayUnit?: (unit: "sqm" | "pyeong") => void;
   /** 기본 6열(간편 모드) 시작 여부 (기본 false로 전체 열 호환) */
   defaultCompactColumns?: boolean;
+  /** 보조 입력 도구(AI 글 정리 · 표 붙여넣기 · 전용면적)를 토글 뒤로 접기 (기본 false로 단독 테스트 호환) */
+  compactIntakeToolbar?: boolean;
   /** 빈 표(0행) 시작 카드에서 '받은 자료 넣기' 열기 */
   onOpenUnifiedIntake?: () => void;
   /** 빈 표(0행) 시작 카드에서 '주소로 대장 층 불러오기' 실행 */
   onRequestAddressLookup?: () => void;
   /** 문서(IM/매물)별 삭제 복구·되돌리기 격리 키 (UX-03: 매물 A↔B 전환 시 이력 격리) */
   docScopeKey?: string;
+  /** 임대차 분석 모드 ('actual' = 현재 계약 | 'expected' = 예상 임대료 분석) */
+  analysisMode?: "actual" | "expected";
 }
 
 interface DeletedRowRecord {
@@ -141,10 +188,14 @@ type PendingPasteConfirmation =
   | {
       kind: "single_column";
       docScopeKey: string;
+      listSnapshotSignature: string;
+      rawClipboard: string;
       colKey: string;
       colLabel: string;
       startRowIdx: number;
+      startRowLabel: string;
       rowDiffs: SingleColumnPasteDiffItem[];
+      overflowLines: string[];
       beforeSumManwon: number;
       afterSumManwon: number;
       unitConfirmCount: number;
@@ -155,6 +206,7 @@ type PendingPasteConfirmation =
   | {
       kind: "multi_column";
       docScopeKey: string;
+      listSnapshotSignature: string;
       rawClipboard: string;
       pastedRows: RentRollRowItem[];
       hasUnitConfirmNeeded: boolean;
@@ -164,6 +216,15 @@ type PendingPasteConfirmation =
       pastedRentSum: number;
       hasUnitMistakes: boolean;
     };
+
+function buildPasteListSignature(rowsInput: readonly RentRollRowItem[]): string {
+  return rowsInput
+    .map(
+      (r) =>
+        `${String(r.id ?? "")}|${String(r.floor ?? "")}|${String(r.unit ?? "")}|${r.depositManwon}|${r.monthlyRentManwon}|${r.maintenanceManwon}|${String(r.status ?? "")}`,
+    )
+    .join(";;");
+}
 
 function buildDeleteContractSignature(
   row: Pick<RentRollRowItem, "contractGroup" | "parentContractId">,
@@ -358,14 +419,17 @@ export function RentRollGrid({
   areaDisplayUnit,
   onChangeAreaDisplayUnit,
   defaultCompactColumns = false,
+  compactIntakeToolbar = false,
   onOpenUnifiedIntake,
   onRequestAddressLookup,
   docScopeKey = "default",
+  analysisMode,
 }: RentRollGridProps) {
   const effectiveDocScopeKey = String(docScopeKey || "default").trim() || "default";
-  const [isMobile, setIsMobile] = useState<boolean>(() =>
-    typeof window !== "undefined" ? window.innerWidth < 640 : false
-  );
+  const effectiveAnalysisMode: "actual" | "expected" =
+    analysisMode ?? (effectiveDocScopeKey.startsWith("expected:") ? "expected" : "actual");
+  const isExpectedMode = effectiveAnalysisMode === "expected";
+  const [isMobile, setIsMobile] = useState<boolean>(false);
   const [isCompact, setIsCompact] = useState<boolean>(false);
   const [pasteNotice, setPasteNotice] = useState<string | null>(null);
   const [activeCell, setActiveCell] = useState<{ rowIdx: number; colKey: string } | null>(null);
@@ -379,7 +443,12 @@ export function RentRollGrid({
   } | null>(null);
   const [showExclusiveArea, setShowExclusiveArea] = useState<boolean>(false);
   const [showAllColumns, setShowAllColumns] = useState<boolean>(() => !defaultCompactColumns);
-  const [internalAreaUnit, setInternalAreaUnit] = useState<"sqm" | "pyeong">("sqm");
+  const [isIntakeToolbarOpen, setIsIntakeToolbarOpen] = useState<boolean>(false);
+  const internalAreaUnit = useSyncExternalStore(
+    subscribeRentRollAreaUnit,
+    getRentRollAreaUnitSnapshot,
+    getRentRollAreaUnitServerSnapshot,
+  );
   const [undoLedger, setUndoLedger] = useState<RentRollUndoLedgerEntry[]>([]);
   const [pendingDeleteConfirm, setPendingDeleteConfirm] =
     useState<PendingDeleteConfirmation | null>(null);
@@ -395,20 +464,26 @@ export function RentRollGrid({
   const [contextMenuRowIdx, setContextMenuRowIdx] = useState<number | null>(null);
   const [pendingPasteConfirm, setPendingPasteConfirm] =
     useState<PendingPasteConfirmation | null>(null);
+  const [prevDocScopeKey, setPrevDocScopeKey] = useState<string>(effectiveDocScopeKey);
+  if (prevDocScopeKey !== effectiveDocScopeKey) {
+    setPrevDocScopeKey(effectiveDocScopeKey);
+    setPendingDeleteConfirm(null);
+    setDeleteGuardNotice(null);
+    setIsRecentDeletesOpen(false);
+    setPasteNotice(null);
+    setCellDraft(null);
+    setContextMenuRowIdx(null);
+    setPendingPasteConfirm(null);
+  }
   const prevNonVacantRef = useRef<Record<string, { use: string; tenantName?: string }>>({});
   const containerRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const addFloorBtnRef = useRef<HTMLButtonElement>(null);
   const rowsRef = useRef<RentRollRowItem[]>(rows);
-  rowsRef.current = rows;
   const docScopeKeyRef = useRef<string>(effectiveDocScopeKey);
-  docScopeKeyRef.current = effectiveDocScopeKey;
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   const onActiveRowChangeRef = useRef(onActiveRowChange);
-  onActiveRowChangeRef.current = onActiveRowChange;
   const undoLedgerRef = useRef<RentRollUndoLedgerEntry[]>(undoLedger);
-  undoLedgerRef.current = undoLedger;
   const consumedEventIdsRef = useRef<Set<string>>(new Set());
   const eventSeqRef = useRef<number>(0);
   const focusNonceRef = useRef<number>(0);
@@ -416,10 +491,18 @@ export function RentRollGrid({
   const lastRowsPropRef = useRef<RentRollRowItem[]>(rows);
   const pendingRemovedIdsInTickRef = useRef<Set<string>>(new Set());
   const pendingDesktopRestoreRowIdRef = useRef<string | null>(null);
-  if (lastRowsPropRef.current !== rows) {
-    lastRowsPropRef.current = rows;
-    pendingRemovedIdsInTickRef.current.clear();
-  }
+
+  useLayoutEffect(() => {
+    rowsRef.current = rows;
+    docScopeKeyRef.current = effectiveDocScopeKey;
+    onChangeRef.current = onChange;
+    onActiveRowChangeRef.current = onActiveRowChange;
+    undoLedgerRef.current = undoLedger;
+    if (lastRowsPropRef.current !== rows) {
+      lastRowsPropRef.current = rows;
+      pendingRemovedIdsInTickRef.current.clear();
+    }
+  });
 
   useEffect(() => {
     const targetRowId = pendingDesktopRestoreRowIdRef.current;
@@ -442,39 +525,25 @@ export function RentRollGrid({
   }, []);
 
   useEffect(() => {
-    setPendingDeleteConfirm(null);
-    setDeleteGuardNotice(null);
-    setIsRecentDeletesOpen(false);
-    setPasteNotice(null);
-    setCellDraft(null);
-    setContextMenuRowIdx(null);
-    setPendingPasteConfirm(null);
-  }, [effectiveDocScopeKey]);
-
-  useEffect(() => {
     if (rows && rows.length > 0) {
       userClearedAllRowsByScopeRef.current.delete(effectiveDocScopeKey);
     }
   }, [rows, effectiveDocScopeKey]);
 
-  useEffect(() => {
-    if (areaDisplayUnit) return;
-    try {
-      const saved = window.localStorage.getItem(RENTROLL_AREA_UNIT_STORAGE_KEY);
-      if (saved === "pyeong" || saved === "sqm") {
-        setInternalAreaUnit(saved);
-      }
-    } catch {
-      // ignore storage failure
-    }
-  }, [areaDisplayUnit]);
-
   const handleSetAreaUnit = (nextUnit: "sqm" | "pyeong") => {
     setCellDraft(null);
+    rentRollAreaUnitFallback = nextUnit;
     if (onChangeAreaDisplayUnit) {
       onChangeAreaDisplayUnit(nextUnit);
     } else {
-      setInternalAreaUnit(nextUnit);
+      try {
+        window.localStorage.setItem(RENTROLL_AREA_UNIT_STORAGE_KEY, nextUnit);
+      } catch {
+        // ignore storage failure
+      }
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event(RENTROLL_AREA_UNIT_EVENT));
+      }
     }
     try {
       window.localStorage.setItem(RENTROLL_AREA_UNIT_STORAGE_KEY, nextUnit);
@@ -1176,6 +1245,7 @@ export function RentRollGrid({
         setPendingPasteConfirm({
           kind: "multi_column",
           docScopeKey: docScopeKeyRef.current,
+          listSnapshotSignature: buildPasteListSignature(rowsRef.current),
           rawClipboard: clipboardData,
           pastedRows: result.rows,
           hasUnitConfirmNeeded,
@@ -1242,13 +1312,20 @@ export function RentRollGrid({
       const currentRows = rowsRef.current;
       const proposedRows = currentRows.map((r) => ({ ...r }));
       const rowDiffs: SingleColumnPasteDiffItem[] = [];
+      const overflowLines: string[] = [];
       let unitConfirmCount = 0;
       let precisionConfirmCount = 0;
       let invalidCount = 0;
 
       for (let offset = 0; offset < colLines.length; offset += 1) {
         const idx = targetRowIdx + offset;
-        if (idx >= proposedRows.length) break;
+        if (idx >= proposedRows.length) {
+          const extraLine = colLines[offset];
+          if (extraLine !== "") {
+            overflowLines.push(extraLine);
+          }
+          continue;
+        }
         const row = proposedRows[idx];
         const rawLine = colLines[offset];
         const rowLabel = formatKoreanRowDeleteLabel(row);
@@ -1415,13 +1492,21 @@ export function RentRollGrid({
         return s.totalMonthlyRentManwon;
       };
 
+      const startRowLabel = currentRows[targetRowIdx]
+        ? formatKoreanRowDeleteLabel(currentRows[targetRowIdx])
+        : `${targetRowIdx + 1}행`;
+
       setPendingPasteConfirm({
         kind: "single_column",
         docScopeKey: docScopeKeyRef.current,
+        listSnapshotSignature: buildPasteListSignature(currentRows),
+        rawClipboard: clipboardData,
         colKey,
         colLabel: colLabelMap[colKey] || colKey,
         startRowIdx: targetRowIdx,
+        startRowLabel,
         rowDiffs,
+        overflowLines,
         beforeSumManwon: pickSum(beforeSummary),
         afterSumManwon: pickSum(afterSummary),
         unitConfirmCount,
@@ -2059,6 +2144,11 @@ export function RentRollGrid({
       ? pendingPasteConfirm
       : null;
 
+  const isPasteConfirmStale = Boolean(
+    activePendingPasteConfirm &&
+      activePendingPasteConfirm.listSnapshotSignature !== buildPasteListSignature(rows),
+  );
+
   const latestUnconsumedEntry =
     scopedUnconsumedEntries.length > 0
       ? scopedUnconsumedEntries[scopedUnconsumedEntries.length - 1]
@@ -2067,9 +2157,17 @@ export function RentRollGrid({
   const applySingleColPasteWithMode = (
     confirm: Extract<PendingPasteConfirmation, { kind: "single_column" }>,
     resolutionMode: "valid_only" | "won" | "manwon" | "round",
+    includeOverflow = false,
   ) => {
+    if (buildPasteListSignature(rowsRef.current) !== confirm.listSnapshotSignature) {
+      return;
+    }
     const nextRows = confirm.proposedRows.map((r) => ({ ...r }));
     const colKey = confirm.colKey as "depositManwon" | "monthlyRentManwon" | "maintenanceManwon";
+    const isAmountCol =
+      colKey === "depositManwon" ||
+      colKey === "monthlyRentManwon" ||
+      colKey === "maintenanceManwon";
     const stateField =
       colKey === "depositManwon"
         ? "depositInputState"
@@ -2123,14 +2221,87 @@ export function RentRollGrid({
       }
     }
 
+    let addedOverflowCount = 0;
+    if (includeOverflow && confirm.overflowLines.length > 0) {
+      let maxGround = 0;
+      for (const r of nextRows) {
+        const norm = normalizeFloorName(r.floor);
+        if (!/^B/i.test(norm)) {
+          const m = norm.match(/(\d+)/);
+          if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > maxGround) maxGround = n;
+          }
+        }
+      }
+      const stamp = Date.now();
+      confirm.overflowLines.forEach((extraLine, idx) => {
+        const nextFloorNum = maxGround + idx + 1;
+        const baseRow: RentRollRowItem = {
+          id: `rr-paste-ovf-${stamp}-${idx}`,
+          floor: `${nextFloorNum}F`,
+          unit: `${nextFloorNum}01호`,
+          use: "근린생활시설",
+          depositManwon: 0,
+          monthlyRentManwon: 0,
+          maintenanceManwon: 0,
+          depositInputState: "missing",
+          monthlyRentInputState: "missing",
+          leaseExpiry: "",
+          status: "occupied",
+        };
+        if (isAmountCol) {
+          const parsed = parseManwonCellInput(extraLine);
+          if (parsed.inputState === "entered") {
+            baseRow[colKey] = parsed.manwon;
+            baseRow[stateField] = "entered";
+          } else if (parsed.errorKind === "unit_confirmation_needed" && resolutionMode === "won" && parsed.suggestedManwon !== undefined) {
+            baseRow[colKey] = parsed.suggestedManwon;
+            baseRow[stateField] = "entered";
+          } else if (parsed.errorKind === "unit_confirmation_needed" && resolutionMode === "manwon" && parsed.exactKrw !== undefined) {
+            baseRow[colKey] = parsed.exactKrw;
+            baseRow[stateField] = "entered";
+          } else if (parsed.errorKind === "precision_confirmation_needed" && resolutionMode === "round" && parsed.suggestedManwon !== undefined) {
+            baseRow[colKey] = parsed.suggestedManwon;
+            baseRow[stateField] = "entered";
+          } else if (parsed.inputState === "invalid") {
+            baseRow[stateField] = "invalid";
+            baseRow[rawField] = extraLine;
+            baseRow[errField] = parsed.errorKind;
+          }
+        } else if (confirm.colKey === "areaSqm" || confirm.colKey === "exclusiveAreaSqm") {
+          const parsedArea = parseAreaCellValue(extraLine, effectiveAreaUnit);
+          if (parsedArea !== undefined) {
+            baseRow[confirm.colKey] = parsedArea;
+          }
+        } else if (confirm.colKey === "leaseExpiry") {
+          const expParsed = parseLeaseExpiryDate(extraLine);
+          baseRow.leaseExpiry = extraLine;
+          baseRow.normalizedExpiry = expParsed.normalized;
+          baseRow.isExpired = expParsed.isExpired;
+        } else {
+          (baseRow as unknown as Record<string, unknown>)[confirm.colKey] = extraLine;
+        }
+        nextRows.push(baseRow);
+        addedOverflowCount += 1;
+      });
+    }
+
     commitRowsWithUndo(nextRows);
     setCellDraft(null);
     setPendingPasteConfirm(null);
-    const appliedCount = confirm.rowDiffs.filter(
-      (d) => d.status === "changed" || d.status === "unchanged" || (resolutionMode !== "valid_only" && (d.status === "unit_confirm" || d.status === "precision_confirm")),
-    ).length;
+    const appliedCount =
+      confirm.rowDiffs.filter(
+        (d) =>
+          d.status === "changed" ||
+          d.status === "unchanged" ||
+          (resolutionMode !== "valid_only" &&
+            (d.status === "unit_confirm" || d.status === "precision_confirm")),
+      ).length + addedOverflowCount;
     setPasteNotice(
-      `✓ ${confirm.colLabel} 열에 ${appliedCount}개 값을 반영했습니다.${confirm.invalidCount > 0 ? ` (오류 ${confirm.invalidCount}건 기존 값 유지)` : ""}`,
+      `✓ ${confirm.colLabel} 열에 ${appliedCount}개 값을 반영했습니다.${
+        addedOverflowCount > 0 ? ` (초과 ${addedOverflowCount}행 추가)` : ""
+      }${confirm.invalidCount > 0 ? ` (오류 ${confirm.invalidCount}건 기존 값 유지)` : ""}`,
     );
     setTimeout(() => setPasteNotice(null), 6000);
   };
@@ -2140,6 +2311,9 @@ export function RentRollGrid({
     mode: "append" | "replace",
     convertUnitMistakesToWon: boolean,
   ) => {
+    if (buildPasteListSignature(rowsRef.current) !== confirm.listSnapshotSignature) {
+      return;
+    }
     const baseRows = convertUnitMistakesToWon
       ? parseTsvRentRoll(confirm.rawClipboard, rowsRef.current.length + 1, {
           requireUnitConfirmation: false,
@@ -2326,12 +2500,57 @@ export function RentRollGrid({
             data-testid="rentroll-paste-confirm-dialog"
             className="rounded-xl border-2 border-[#1D4ED8] bg-[#EFF6FF] p-3.5 text-sm text-[#0F172A] space-y-2.5"
           >
-            {activePendingPasteConfirm.kind === "single_column" ? (
+            {isPasteConfirmStale ? (
+              <div className="space-y-2.5">
+                <div
+                  data-testid="rentroll-paste-stale-warning"
+                  className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm font-bold text-amber-950"
+                >
+                  붙여넣기 미리보기를 연 뒤 호실 목록이나 순서가 변경되었습니다. 현재 목록 기준으로 다시 확인해 주세요.
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    data-testid="rentroll-paste-confirm-cancel"
+                    onClick={() => setPendingPasteConfirm(null)}
+                    className="min-h-[44px] px-4 py-1.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="rentroll-paste-reconfirm-btn"
+                    onClick={() => {
+                      const prev = activePendingPasteConfirm;
+                      if (prev.kind === "single_column") {
+                        const safeIdx = Math.min(prev.startRowIdx, Math.max(0, rowsRef.current.length - 1));
+                        if (!openSingleColumnPasteConfirm(prev.rawClipboard, safeIdx, prev.colKey)) {
+                          setPendingPasteConfirm(null);
+                        }
+                      } else {
+                        if (!openMultiColumnPasteConfirmOrApply(prev.rawClipboard)) {
+                          setPendingPasteConfirm(null);
+                        }
+                      }
+                    }}
+                    className="min-h-[44px] px-4 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold cursor-pointer"
+                  >
+                    변경된 목록으로 다시 확인
+                  </button>
+                </div>
+              </div>
+            ) : activePendingPasteConfirm.kind === "single_column" ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-extrabold text-[#1E3A8A]">
-                    {activePendingPasteConfirm.colLabel} 열 붙여넣기 확인 ({activePendingPasteConfirm.rowDiffs.length}행)
-                  </p>
+                  <div className="space-y-0.5">
+                    <p className="font-extrabold text-[#1E3A8A]">
+                      {activePendingPasteConfirm.colLabel} 열 붙여넣기 확인 ({activePendingPasteConfirm.rowDiffs.length}행)
+                    </p>
+                    <p className="text-sm font-semibold text-[#334155]">
+                      시작 위치: {activePendingPasteConfirm.startRowLabel} · {activePendingPasteConfirm.colLabel} (단위: 만 원) · 대상 호실:{" "}
+                      {activePendingPasteConfirm.rowDiffs.map((d) => d.rowLabel).join(", ")}
+                    </p>
+                  </div>
                   <span className="font-bold text-[#1D4ED8] tabular-nums">
                     합계 변경:{" "}
                     {formatKoreanCurrencyReadout(activePendingPasteConfirm.beforeSumManwon).replace(/^=\s*/, "")}{" "}
@@ -2358,6 +2577,16 @@ export function RentRollGrid({
                     </li>
                   ))}
                 </ul>
+                {activePendingPasteConfirm.overflowLines.length > 0 && (
+                  <p
+                    data-testid="rentroll-paste-overflow-warning"
+                    className="text-sm font-bold text-amber-950 bg-amber-50 border border-amber-400 rounded-lg px-2.5 py-1.5"
+                  >
+                    초과 행 확인 필요: 현재 표({activePendingPasteConfirm.rowDiffs.length}행 대상)보다{" "}
+                    {activePendingPasteConfirm.overflowLines.length}줄(
+                    {activePendingPasteConfirm.overflowLines.join(", ")})이 더 많습니다. 기존 호실까지만 반영하거나 새 행을 추가해 반영할 수 있습니다.
+                  </p>
+                )}
                 {(activePendingPasteConfirm.unitConfirmCount > 0 ||
                   activePendingPasteConfirm.precisionConfirmCount > 0 ||
                   activePendingPasteConfirm.invalidCount > 0) && (
@@ -2367,7 +2596,7 @@ export function RentRollGrid({
                     {activePendingPasteConfirm.precisionConfirmCount > 0 &&
                       `반올림 확인 필요 ${activePendingPasteConfirm.precisionConfirmCount}건 · `}
                     {activePendingPasteConfirm.invalidCount > 0 &&
-                      `오류 ${activePendingPasteConfirm.invalidCount}건은 기존 값을 유지합니다.`}
+                      `검토 필요: 오류 ${activePendingPasteConfirm.invalidCount}건은 자동 반영하지 않고 기존 값을 유지합니다.`}
                   </p>
                 )}
                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -2415,15 +2644,31 @@ export function RentRollGrid({
                       반올림 일괄 적용
                     </button>
                   )}
+                  {activePendingPasteConfirm.overflowLines.length > 0 && (
+                    <button
+                      type="button"
+                      data-testid="rentroll-paste-confirm-add-overflow"
+                      onClick={() =>
+                        applySingleColPasteWithMode(activePendingPasteConfirm, "valid_only", true)
+                      }
+                      className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[#065F46] hover:bg-[#047857] text-white text-sm font-bold cursor-pointer"
+                    >
+                      초과 {activePendingPasteConfirm.overflowLines.length}행 추가하여 모두 적용
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-testid="rentroll-paste-confirm-apply"
                     onClick={() =>
-                      applySingleColPasteWithMode(activePendingPasteConfirm, "valid_only")
+                      applySingleColPasteWithMode(activePendingPasteConfirm, "valid_only", false)
                     }
                     className="min-h-[44px] px-4 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold cursor-pointer"
                   >
-                    적용하기
+                    {activePendingPasteConfirm.overflowLines.length > 0
+                      ? `기존 ${activePendingPasteConfirm.rowDiffs.length}행까지만 적용`
+                      : activePendingPasteConfirm.invalidCount > 0
+                        ? "오류 제외하고 나머지 적용"
+                        : "적용하기"}
                   </button>
                 </div>
               </>
@@ -2431,7 +2676,7 @@ export function RentRollGrid({
               <>
                 <div className="space-y-1">
                   <p className="font-extrabold text-[#1E3A8A]">
-                    표 붙여넣기 확인 — 기존 {activePendingPasteConfirm.beforeCount}행 (월세{" "}
+                    표 붙여넣기 확인 (단위: 만 원) — 기존 {activePendingPasteConfirm.beforeCount}행 (월세{" "}
                     {formatKoreanCurrencyReadout(activePendingPasteConfirm.beforeRentSum).replace(/^=\s*/, "")}) · 새 표{" "}
                     {activePendingPasteConfirm.pastedRows.length}행 (월세{" "}
                     {formatKoreanCurrencyReadout(activePendingPasteConfirm.pastedRentSum).replace(/^=\s*/, "")})
@@ -2449,6 +2694,12 @@ export function RentRollGrid({
                       </li>
                     ))}
                   </ul>
+                  {(activePendingPasteConfirm.hasUnitConfirmNeeded ||
+                    activePendingPasteConfirm.hasInvalidCells) && (
+                    <p className="text-sm font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5">
+                      확인 필요한 셀(단위·반올림·형식 오류)이 포함되어 있습니다. 반영 후 해당 셀에서 확인을 완료해 주세요.
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <button
@@ -2684,6 +2935,7 @@ export function RentRollGrid({
           focusRequest={mobileFocusRequest}
           undoBannerSlot={sharedDeleteControlsNode}
           areaDisplayUnit={effectiveAreaUnit}
+          analysisMode={effectiveAnalysisMode}
           className={className}
         />
       </div>
@@ -2719,6 +2971,14 @@ export function RentRollGrid({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 text-[#475569] text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold text-[#334155]">층별 임대차 표</span>
+          {isExpectedMode && (
+            <span
+              data-testid="rent-roll-expected-badge"
+              className="rounded-md border border-amber-400 bg-amber-50 px-2 py-0.5 text-sm font-extrabold text-amber-950"
+            >
+              예상 임대료 분석 중
+            </span>
+          )}
           {/* 전역 면적 단위 단일 토글: [㎡ | 평] */}
           <div
             role="group"
@@ -2756,27 +3016,64 @@ export function RentRollGrid({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {extraToolbarAction}
-          <button
-            type="button"
-            data-testid="rent-roll-ai-parse-btn"
-            aria-expanded={isAiDrawerOpen}
-            onClick={() => setIsAiDrawerOpen((p) => !p)}
-            className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer transition whitespace-nowrap ${
-              isAiDrawerOpen
-                ? "bg-[#1E293B] text-white border-[#1E293B]"
-                : "bg-white hover:bg-[#F1F5F9] text-[#1D1D1F] border-[#CBD5E1]"
-            }`}
+          {compactIntakeToolbar && (
+            <button
+              type="button"
+              data-testid="rent-roll-intake-tools-toggle"
+              aria-expanded={isIntakeToolbarOpen}
+              onClick={() => setIsIntakeToolbarOpen((prev) => !prev)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition whitespace-nowrap ${
+                isIntakeToolbarOpen
+                  ? "bg-[#1E293B] text-white border-[#1E293B]"
+                  : "bg-white hover:bg-[#F1F5F9] text-[#334155] border-[#64748B]"
+              }`}
+            >
+              {isIntakeToolbarOpen ? "붙여넣기 · 글 정리 접기 ▴" : "붙여넣기 · 글 정리 ▾"}
+            </button>
+          )}
+          <div
+            data-testid="rent-roll-intake-tools-panel"
+            className={
+              !compactIntakeToolbar || isIntakeToolbarOpen
+                ? "flex flex-wrap items-center gap-1.5"
+                : "hidden"
+            }
           >
-            AI 글 정리
-          </button>
-          <button
-            type="button"
-            data-testid="rent-roll-paste-btn"
-            onClick={handleClickPasteFromClipboard}
-            className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#1D1D1F] text-sm font-bold cursor-pointer transition whitespace-nowrap"
-          >
-            📋 표 붙여넣기
-          </button>
+            <button
+              type="button"
+              data-testid="rent-roll-ai-parse-btn"
+              aria-expanded={isAiDrawerOpen}
+              onClick={() => setIsAiDrawerOpen((p) => !p)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition whitespace-nowrap ${
+                isAiDrawerOpen
+                  ? "bg-[#1E293B] text-white border-[#1E293B]"
+                  : "bg-white hover:bg-[#F1F5F9] text-[#1D1D1F] border-[#64748B]"
+              }`}
+            >
+              AI 글 정리
+            </button>
+            <button
+              type="button"
+              data-testid="rent-roll-paste-btn"
+              onClick={handleClickPasteFromClipboard}
+              className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F1F5F9] border border-[#64748B] text-[#1D1D1F] text-sm font-bold cursor-pointer transition whitespace-nowrap"
+            >
+              📋 표 붙여넣기
+            </button>
+            <button
+              type="button"
+              data-testid="rent-roll-exclusive-toggle"
+              aria-pressed={showExclusiveCol}
+              onClick={() => setShowExclusiveArea((prev) => !prev)}
+              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap ${
+                showExclusiveCol
+                  ? "bg-[#1E293B] text-white border-[#1E293B]"
+                  : "bg-white hover:bg-[#F1F5F9] border-[#64748B] text-[#334155]"
+              }`}
+            >
+              {effectiveAreaUnit === "pyeong" ? "전용면적(평)" : "전용면적(㎡)"}
+            </button>
+          </div>
           {scopedUnconsumedEntries.length > 0 && (
             <button
               type="button"
@@ -2784,30 +3081,17 @@ export function RentRollGrid({
               onClick={() => {
                 handleUndoHistory();
               }}
-              className="min-h-[44px] px-3 py-1.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-sm font-bold cursor-pointer transition whitespace-nowrap"
+              className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-sm font-bold cursor-pointer transition whitespace-nowrap"
             >
               ↩ 되돌리기
             </button>
           )}
           <button
             type="button"
-            data-testid="rent-roll-exclusive-toggle"
-            aria-pressed={showExclusiveCol}
-            onClick={() => setShowExclusiveArea((prev) => !prev)}
-            className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap ${
-              showExclusiveCol
-                ? "bg-[#1E293B] text-white border-[#1E293B]"
-                : "bg-white hover:bg-[#F1F5F9] border-[#CBD5E1] text-[#334155]"
-            }`}
-          >
-            {effectiveAreaUnit === "pyeong" ? "전용면적(평)" : "전용면적(㎡)"}
-          </button>
-          <button
-            type="button"
             data-testid="rent-roll-columns-toggle"
             aria-pressed={!showAllColumns}
             onClick={() => setShowAllColumns((prev) => !prev)}
-            className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#334155] text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap"
+            className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F1F5F9] border border-[#64748B] text-[#334155] text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap"
           >
             {showAllColumns ? "간편 6열 보기" : "전체 열 보기"}
           </button>
@@ -2816,7 +3100,7 @@ export function RentRollGrid({
             type="button"
             data-testid="rent-roll-add-floor-btn"
             onClick={handleAddRow}
-            className="min-h-[44px] px-3 py-1.5 rounded-md bg-white hover:bg-[#F1F5F9] border border-[#CBD5E1] text-[#1D4ED8] text-sm font-bold cursor-pointer shrink-0 transition"
+            className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F1F5F9] border border-[#64748B] text-[#1D4ED8] text-sm font-bold cursor-pointer shrink-0 transition"
           >
             + 층 추가
           </button>
@@ -2844,7 +3128,7 @@ export function RentRollGrid({
               setPendingAiRows(null);
             }}
             placeholder="예: 1층 카페 5000/400, 2층 사무실 3000/200, 3층 공실"
-            className="w-full rounded-md border border-[#94A3B8] bg-white px-3 py-2 text-sm font-semibold text-[#1D1D1F] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
+            className="w-full rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-semibold text-[#1D1D1F] outline-none focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15"
           />
           {detectedTablePreview && (
             <div
@@ -3294,11 +3578,12 @@ export function RentRollGrid({
                     {/* Deposit (만) */}
                     <td className="p-1 min-w-[104px] border-r border-[#E2E8F0]">
                       {(() => {
-                        const depState = resolveRentRollRowAmountState(row, "deposit");
+                        const depCanonState = resolveCanonicalRentRollAmountState(row, "deposit");
+                        const depDisabled = depCanonState === "inactive";
                         const depDisplay =
-                          depState === "entered"
+                          depCanonState === "value" || depCanonState === "explicitZero"
                             ? String(row.depositManwon ?? 0)
-                            : depState === "invalid"
+                            : depCanonState === "invalid"
                             ? row.depositRawInput ?? ""
                             : "";
                         return (
@@ -3307,14 +3592,21 @@ export function RentRollGrid({
                               type="text"
                               inputMode="decimal"
                               aria-label={`${idx + 1}행 보증금`}
-                              aria-invalid={depState === "invalid" ? "true" : undefined}
+                              aria-invalid={depCanonState === "invalid" ? "true" : undefined}
                               data-rr-cell={`${idx}:depositManwon`}
                               data-rr-row={idx}
                               data-rr-col="depositManwon"
-                              data-rr-input-state={depState}
-                              disabled={isAmountExcluded}
+                              data-rr-input-state={
+                                depCanonState === "value" || depCanonState === "explicitZero"
+                                  ? "entered"
+                                  : depCanonState === "inactive"
+                                  ? "missing"
+                                  : depCanonState
+                              }
+                              data-rr-canonical-state={depCanonState}
+                              disabled={depDisabled}
                               value={
-                                isAmountExcluded
+                                depDisabled
                                   ? ""
                                   : cellDraft?.key === `${rowKey}:depositManwon`
                                   ? cellDraft.value
@@ -3349,15 +3641,15 @@ export function RentRollGrid({
                               }}
                               onKeyDown={(e) => handleKeyDown(e, idx, "depositManwon")}
                               className={`w-full min-h-[44px] h-11 rounded-md border px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
-                                isAmountExcluded
+                                depDisabled
                                   ? "border-transparent bg-transparent text-[#94A3B8] cursor-not-allowed"
-                                  : depState === "invalid"
+                                  : depCanonState === "invalid"
                                   ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
                                   : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#0F172A]"
                               }`}
                             />
-                            {!isAmountExcluded &&
-                              depState === "invalid" &&
+                            {!depDisabled &&
+                              depCanonState === "invalid" &&
                               renderDesktopInvalidResolution(
                                 idx,
                                 "deposit",
@@ -3372,13 +3664,12 @@ export function RentRollGrid({
                     {/* Monthly Rent (만) */}
                     <td className="p-1 min-w-[88px] border-r border-[#E2E8F0]">
                       {(() => {
-                        const rentDisabled =
-                          isVacant || isFree || isUnconfirmed || isMergedContract;
-                        const rentState = resolveRentRollRowAmountState(row, "monthlyRent");
+                        const rentCanonState = resolveCanonicalRentRollAmountState(row, "monthlyRent");
+                        const rentDisabled = rentCanonState === "inactive";
                         const rentDisplay =
-                          rentState === "entered"
+                          rentCanonState === "value" || rentCanonState === "explicitZero"
                             ? String(row.monthlyRentManwon ?? 0)
-                            : rentState === "invalid"
+                            : rentCanonState === "invalid"
                             ? row.monthlyRentRawInput ?? ""
                             : "";
                         return (
@@ -3387,11 +3678,18 @@ export function RentRollGrid({
                               type="text"
                               inputMode="decimal"
                               aria-label={`${idx + 1}행 월세`}
-                              aria-invalid={rentState === "invalid" ? "true" : undefined}
+                              aria-invalid={rentCanonState === "invalid" ? "true" : undefined}
                               data-rr-cell={`${idx}:monthlyRentManwon`}
                               data-rr-row={idx}
                               data-rr-col="monthlyRentManwon"
-                              data-rr-input-state={rentState}
+                              data-rr-input-state={
+                                rentCanonState === "value" || rentCanonState === "explicitZero"
+                                  ? "entered"
+                                  : rentCanonState === "inactive"
+                                  ? "missing"
+                                  : rentCanonState
+                              }
+                              data-rr-canonical-state={rentCanonState}
                               disabled={rentDisabled}
                               value={
                                 rentDisabled
@@ -3407,7 +3705,7 @@ export function RentRollGrid({
                                   ? "무상"
                                   : isUnconfirmed
                                   ? "미확인"
-                                  : isVacant
+                                  : isVacant || isOwner
                                   ? "-"
                                   : "미입력"
                               }
@@ -3431,13 +3729,13 @@ export function RentRollGrid({
                               className={`w-full min-h-[44px] h-11 rounded-md border px-1.5 text-right font-extrabold text-sm tabular-nums outline-none ${
                                 rentDisabled
                                   ? "border-transparent bg-transparent text-[#94A3B8]"
-                                  : rentState === "invalid"
+                                  : rentCanonState === "invalid"
                                   ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
                                   : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#1D4ED8]"
                               }`}
                             />
                             {!rentDisabled &&
-                              rentState === "invalid" &&
+                              rentCanonState === "invalid" &&
                               renderDesktopInvalidResolution(
                                 idx,
                                 "monthlyRent",
@@ -3453,13 +3751,13 @@ export function RentRollGrid({
                     {showAllColumns && (
                       <td className="p-1 min-w-[82px] border-r border-[#E2E8F0]">
                         {(() => {
-                          const maintDisabled = isVacant || isUnconfirmed || isMergedContract;
-                          const maintState = resolveRentRollRowAmountState(row, "maintenance");
+                          const maintCanonState = resolveCanonicalRentRollAmountState(row, "maintenance");
+                          const maintDisabled = maintCanonState === "inactive";
                           const maintDisplay =
-                            maintState === "invalid"
+                            maintCanonState === "invalid"
                               ? row.maintenanceRawInput ?? ""
-                              : row.maintenanceManwon
-                              ? String(row.maintenanceManwon)
+                              : maintCanonState === "value" || maintCanonState === "explicitZero"
+                              ? String(row.maintenanceManwon ?? 0)
                               : "";
                           return (
                             <div>
@@ -3467,10 +3765,11 @@ export function RentRollGrid({
                                 type="text"
                                 inputMode="decimal"
                                 aria-label={`${idx + 1}행 관리비`}
-                                aria-invalid={maintState === "invalid" ? "true" : undefined}
+                                aria-invalid={maintCanonState === "invalid" ? "true" : undefined}
                                 data-rr-cell={`${idx}:maintenanceManwon`}
                                 data-rr-row={idx}
                                 data-rr-col="maintenanceManwon"
+                                data-rr-canonical-state={maintCanonState}
                                 disabled={maintDisabled}
                                 value={
                                   maintDisabled
@@ -3500,13 +3799,13 @@ export function RentRollGrid({
                                 className={`w-full h-9 rounded-md border px-1 text-right font-semibold text-sm tabular-nums outline-none ${
                                   maintDisabled
                                     ? "border-transparent bg-transparent text-[#94A3B8]"
-                                    : maintState === "invalid"
+                                    : maintCanonState === "invalid"
                                     ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
                                     : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#334155]"
                                 }`}
                               />
                               {!maintDisabled &&
-                                maintState === "invalid" &&
+                                maintCanonState === "invalid" &&
                                 renderDesktopInvalidResolution(
                                   idx,
                                   "maintenance",
@@ -3553,8 +3852,8 @@ export function RentRollGrid({
                             : isUnconfirmed
                             ? "border-orange-300 bg-orange-50 text-[#9A3412]"
                             : isOwner || isFree || isMergedContract
-                            ? "border-slate-300 bg-slate-100 text-[#334155]"
-                            : "border-[#CBD5E1] bg-white text-[#1E293B]"
+                            ? "border-[#64748B] bg-slate-100 text-[#334155]"
+                            : "border-[#64748B] bg-white text-[#1E293B]"
                         }`}
                       >
                         <option value="occupied">임대 중</option>
@@ -3652,46 +3951,46 @@ export function RentRollGrid({
         {/* Active Row Currency & Area Conversion Readout + Summary Footer */}
         <div className="bg-[#F8FAFC] border-t-2 border-[#CBD5E1] p-3.5 space-y-2">
           {activeRow &&
-            (activeRow.depositManwon > 0 ||
-              activeRow.monthlyRentManwon > 0 ||
+            (resolveCanonicalRentRollAmountState(activeRow, "deposit") !== "missing" ||
+              resolveCanonicalRentRollAmountState(activeRow, "monthlyRent") !== "missing" ||
               (activeRow.areaSqm ?? 0) > 0 ||
-              (activeRow.exclusiveAreaSqm ?? 0) > 0) && (
-              <div
-                data-testid="rent-roll-active-row-readout"
-                className="text-sm font-bold text-[#1D4ED8] bg-blue-50/80 border border-blue-200/80 rounded-lg px-2.5 py-1 flex flex-wrap items-center gap-x-3 gap-y-0.5"
-              >
-                <span>선택 행 ({activeRow.floor} {activeRow.unit}):</span>
-                {activeRow.areaSqm && activeRow.areaSqm > 0 && (
+              (activeRow.exclusiveAreaSqm ?? 0) > 0) && (() => {
+              const activeDepReadout = formatCanonicalRentRollAmountReadout(activeRow, "deposit");
+              const activeRentReadout = formatCanonicalRentRollAmountReadout(activeRow, "monthlyRent");
+              const activeMaintReadout = formatCanonicalRentRollAmountReadout(activeRow, "maintenance");
+              return (
+                <div
+                  data-testid="rent-roll-active-row-readout"
+                  className="text-sm font-bold text-[#1D4ED8] bg-blue-50/80 border border-blue-200/80 rounded-lg px-2.5 py-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums"
+                >
+                  <span>선택 행 ({activeRow.floor} {activeRow.unit}):</span>
+                  {activeRow.areaSqm && activeRow.areaSqm > 0 && (
+                    <span>
+                      임대 {activeRow.areaSqm.toFixed(1)}㎡ (
+                      {(activeRow.areaSqm / PYEONG_TO_SQM_V15).toFixed(1)}평)
+                      {activeRow.areaSqmIsProxy ? " · 전용기준" : ""}
+                    </span>
+                  )}
+                  {activeRow.exclusiveAreaSqm && activeRow.exclusiveAreaSqm > 0 && (
+                    <span>
+                      전용 {activeRow.exclusiveAreaSqm.toFixed(1)}㎡ (
+                      {(activeRow.exclusiveAreaSqm / PYEONG_TO_SQM_V15).toFixed(1)}평)
+                    </span>
+                  )}
                   <span>
-                    임대 {activeRow.areaSqm.toFixed(1)}㎡ (
-                    {(activeRow.areaSqm / PYEONG_TO_SQM_V15).toFixed(1)}평)
-                    {activeRow.areaSqmIsProxy ? " · 전용기준" : ""}
+                    보증금 {activeDepReadout.text.replace(/^=\s*/, "")}
                   </span>
-                )}
-                {activeRow.exclusiveAreaSqm && activeRow.exclusiveAreaSqm > 0 && (
                   <span>
-                    전용 {activeRow.exclusiveAreaSqm.toFixed(1)}㎡ (
-                    {(activeRow.exclusiveAreaSqm / PYEONG_TO_SQM_V15).toFixed(1)}평)
+                    월세 {activeRentReadout.text.replace(/^=\s*/, "")}
                   </span>
-                )}
-                <span>
-                  보증금{" "}
-                  {formatKoreanCurrencyReadout(activeRow.depositManwon).replace(/^=\s*/, "") ||
-                    "0원"}
-                </span>
-                <span>
-                  월세{" "}
-                  {formatKoreanCurrencyReadout(activeRow.monthlyRentManwon).replace(/^=\s*/, "") ||
-                    "0원"}
-                </span>
-                {activeRow.maintenanceManwon > 0 && (
-                  <span>
-                    관리비{" "}
-                    {formatKoreanCurrencyReadout(activeRow.maintenanceManwon).replace(/^=\s*/, "")}
-                  </span>
-                )}
-              </div>
-            )}
+                  {activeMaintReadout.state !== "missing" && activeMaintReadout.state !== "inactive" && (
+                    <span>
+                      관리비 {activeMaintReadout.text.replace(/^=\s*/, "")}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -3720,25 +4019,27 @@ export function RentRollGrid({
                   ·
                 </span>
                 <span data-testid="rent-roll-aggregated-contracts">
-                  집계 계약 {totals.confirmedCount}건
-                </span>
-                <span aria-hidden="true" className="text-[#94A3B8]">
-                  ·
+                  계산에 포함된 계약 {totals.confirmedCount}건
                 </span>
                 {totals.unenteredCount > 0 ? (
-                  <button
-                    type="button"
-                    data-testid="rent-roll-unentered-jump-btn"
-                    onClick={handleJumpToFirstUnenteredDesktop}
-                    className="min-h-[44px] px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
-                  >
-                    <span>임대 금액 미입력 {totals.unenteredCount}호실</span>
-                    <span aria-hidden="true">→</span>
-                  </button>
+                  <>
+                    <span aria-hidden="true" className="text-[#94A3B8]">
+                      ·
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="rent-roll-unentered-jump-btn"
+                      onClick={handleJumpToFirstUnenteredDesktop}
+                      className="min-h-[44px] px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <span>보증금·월세 모두 미입력 {totals.unenteredCount}호실</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </>
                 ) : totals.missingDepositCount > 0 || totals.missingRentCount > 0 ? (
                   <>
-                    <span data-testid="rent-roll-unentered-zero" className="sr-only">
-                      임대 금액 미입력 0호실
+                    <span aria-hidden="true" className="text-[#94A3B8]">
+                      ·
                     </span>
                     <button
                       type="button"
@@ -3747,18 +4048,21 @@ export function RentRollGrid({
                       className="min-h-[44px] px-2.5 py-1 rounded-lg border border-amber-400 bg-amber-50 text-sm font-extrabold text-amber-950 hover:bg-amber-100 underline decoration-amber-600 underline-offset-2 cursor-pointer inline-flex items-center gap-1"
                     >
                       <span>
-                        {totals.missingRentCount > 0
-                          ? `월세 미입력 ${totals.missingRentCount}호실`
-                          : `보증금 미입력 ${totals.missingDepositCount}호실`}
+                        {(() => {
+                          const targetRow = totals.firstMissingFieldTarget
+                            ? rows[totals.firstMissingFieldTarget.rowIndex]
+                            : undefined;
+                          const targetUnitLabel =
+                            targetRow?.unit?.trim() || targetRow?.floor?.trim() || "호실";
+                          return totals.firstMissingFieldTarget?.field === "monthlyRentManwon"
+                            ? `${targetUnitLabel} 월세 입력하기`
+                            : `${targetUnitLabel} 보증금 입력하기`;
+                        })()}
                       </span>
                       <span aria-hidden="true">→</span>
                     </button>
                   </>
-                ) : (
-                  <span data-testid="rent-roll-unentered-zero" className="text-[#475569]">
-                    임대 금액 미입력 0호실
-                  </span>
-                )}
+                ) : null}
                 <button
                   type="button"
                   data-testid="rent-roll-count-help-btn"
@@ -3767,7 +4071,7 @@ export function RentRollGrid({
                   onClick={() => setIsCountHelpOpen((prev) => !prev)}
                   className="min-h-[44px] px-2.5 py-1 rounded-lg border border-[#CBD5E1] bg-white text-sm font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] cursor-pointer"
                 >
-                  어떻게 셌나요?
+                  계산 기준
                 </button>
               </div>
               {totals.grossYieldPct !== null ? (
@@ -3809,7 +4113,7 @@ export function RentRollGrid({
                 ? `확인분 ${
                     formatKoreanCurrencyReadout(totals.annualRent).replace(/^=\s*/, "") ||
                     `${totals.annualRent.toLocaleString()}만 원`
-                  } (${totals.confirmedRentContractCount}/${totals.activeLeaseContractCount}건)`
+                  } (${totals.activeLeaseContractCount}건 중 ${totals.confirmedRentContractCount}건 확인)`
                 : formatKoreanCurrencyReadout(totals.annualRent).replace(/^=\s*/, "") ||
                   `${totals.annualRent.toLocaleString()}만 원`}
             </span>
@@ -3827,10 +4131,10 @@ export function RentRollGrid({
                 <strong className="text-[#0F172A]">상태 확인 호실:</strong> &lsquo;미확인&rsquo;을 제외한 전체 호실 수입니다 (임대중·공실·자가·무상·통합계약 포함).
               </p>
               <p>
-                <strong className="text-[#0F172A]">집계 계약 건수:</strong> 금액(보증금 또는 월세)이 입력된 임대 호실과 자가·무상 호실 수입니다 (통합계약 묶음은 1건으로 합산하며 임대료도 1회만 더함, 공실·미확인·금액 미입력 임대호실 제외).
+                <strong className="text-[#0F172A]">계산에 포함된 계약:</strong> 금액(보증금 또는 월세)이 입력된 임대 호실과 자가·무상 호실 수입니다 (통합계약 묶음은 1건으로 합산하며 임대료도 1회만 더함, 공실·미확인·보증금·월세 모두 미입력 호실 제외).
               </p>
               <p>
-                <strong className="text-[#0F172A]">임대 금액 미입력:</strong> &lsquo;임대중&rsquo; 상태이나 보증금·월세가 모두 비어 있는 호실 수입니다. 누르면 첫 미입력 호실의 보증금 입력칸으로 이동합니다.
+                <strong className="text-[#0F172A]">보증금·월세 모두 미입력:</strong> &lsquo;임대중&rsquo; 상태이나 보증금·월세가 모두 비어 있는 호실 수입니다. 누르면 첫 미입력 호실의 보증금 입력칸으로 이동합니다.
               </p>
             </div>
           )}
@@ -3839,7 +4143,7 @@ export function RentRollGrid({
             <div className="flex items-baseline justify-between sm:block">
               <div className="text-sm font-semibold text-[#64748B]">
                 {totals.hasAnyMissingDeposit && totals.confirmedDepositContractCount > 0
-                  ? `확인된 보증금 합계 (${totals.confirmedDepositContractCount}/${totals.activeLeaseContractCount}건)`
+                  ? `보증금 · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedDepositContractCount}건 확인`
                   : "총 보증금"}
               </div>
               <div
@@ -3849,15 +4153,20 @@ export function RentRollGrid({
               >
                 {totals.activeLeaseContractCount > 0 && totals.confirmedDepositContractCount === 0
                   ? "보증금 미입력 · 계산 대기"
-                  : formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
-                    `${totals.totalDeposit.toLocaleString()}만 원`}
+                  : totals.hasAnyMissingDeposit
+                    ? `보증금 ${
+                        formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
+                        "0원"
+                      } · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedDepositContractCount}건 확인`
+                    : formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
+                      `${totals.totalDeposit.toLocaleString()}만 원`}
               </div>
             </div>
             <div className="flex items-baseline justify-between sm:block">
               <div className="text-sm font-semibold text-[#64748B]">
                 {totals.hasAnyMissingRent && totals.confirmedRentContractCount > 0
-                  ? `확인된 월세 합계 (${totals.confirmedRentContractCount}/${totals.activeLeaseContractCount}건)`
-                  : "확인분 월합계"}
+                  ? `월세 · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedRentContractCount}건 확인`
+                  : "입력한 월세 합계"}
               </div>
               <div
                 data-testid="rent-roll-total-monthly-rent"
@@ -3866,8 +4175,13 @@ export function RentRollGrid({
               >
                 {totals.activeLeaseContractCount > 0 && totals.confirmedRentContractCount === 0
                   ? "월세 미입력 · 수익률 계산 대기"
-                  : formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
-                    `${totals.totalRent.toLocaleString()}만 원`}
+                  : totals.hasAnyMissingRent
+                    ? `월세 ${
+                        formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
+                        "0원"
+                      } · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedRentContractCount}건 확인`
+                    : formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
+                      `${totals.totalRent.toLocaleString()}만 원`}
               </div>
             </div>
             <div className="flex items-baseline justify-between sm:block">

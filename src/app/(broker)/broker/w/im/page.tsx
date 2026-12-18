@@ -30,7 +30,10 @@ import {
   parseBrokerExtras,
   type BrokerExtrasFormState,
 } from "@/domain/building/mobile-im/broker-extras";
-import { useWorkspaceAutosave } from "@/lib/hooks/useWorkspaceAutosave";
+import {
+  resolveWorkspaceAutosaveBadge,
+  useWorkspaceAutosave,
+} from "@/lib/hooks/useWorkspaceAutosave";
 import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
 import { copyTextFromPromise } from "@/lib/ux/clipboard";
 import { useListViewMode } from "@/components/workspace/list/useListViewMode";
@@ -97,6 +100,8 @@ import {
   ImEditorHeaderActions,
   buildDuplicatedImItem,
 } from "./_components/ImEditorHeaderActions";
+import { TrendOriginLinkButton } from "@/components/trends/TrendHandoffBridge";
+import { IM_R4_STEP_PRIMARY } from "./_lib/r4-flags";
 import { ImWorkspaceModals } from "./_components/ImWorkspaceModals";
 import { useImServerHydration, resolveImTargetCandidates } from "./_hooks/useImServerHydration";
 import {
@@ -179,6 +184,32 @@ function ImWorkspaceInner() {
   const [activeEditorTab, setActiveEditorTab] = useState<ImEditorTabKey>(() =>
     tabParam === "rentroll-deck" || editorTabParam === "rentroll" ? "rentroll" : "specs",
   );
+  const activeEditorTabRef = useRef<ImEditorTabKey>(activeEditorTab);
+  activeEditorTabRef.current = activeEditorTab;
+  type ImNavReason = "direct" | "next" | "review-return" | "error-jump" | "preview-return";
+  const [navReason, setNavReason] = useState<ImNavReason>("direct");
+  const [navSeq, setNavSeq] = useState<number>(0);
+  const pendingErrorJumpRef = useRef<boolean>(false);
+  const editorScrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const previewReturnSnapshotRef = useRef<{
+    docId: string;
+    step: ImEditorTabKey;
+    subTab: "actual" | "expected";
+    scrollTop: number;
+    scrollRatio: number;
+    anchorTestId?: string | null;
+    anchorOffsetTop?: number;
+    focusId?: string | null;
+    focusTestId?: string | null;
+  } | null>(null);
+  const navigateToStep = useCallback((nextTab: ImEditorTabKey, reason: ImNavReason) => {
+    setNavReason(reason);
+    if ((reason === "direct" || reason === "next") && nextTab !== activeEditorTabRef.current) {
+      previewReturnSnapshotRef.current = null;
+      setNavSeq((s) => s + 1);
+    }
+    setActiveEditorTab(nextTab);
+  }, []);
   const [activeSlideFilter, setActiveSlideFilter] = useState<string>("all");
   const [missingTargetBuildingId, setMissingTargetBuildingId] = useState<string | null>(null);
   const [ambiguousTargetCandidates, setAmbiguousTargetCandidates] = useState<ImListItem[]>([]);
@@ -239,6 +270,8 @@ function ImWorkspaceInner() {
   const [isPriceCalcOpen, setIsPriceCalcOpen] = useState(false);
   const [isRentRollImportOpen, setIsRentRollImportOpen] = useState(false);
   const [rentRollSubTab, setRentRollSubTab] = useState<"actual" | "expected">("actual");
+  const rentRollSubTabRef = useRef<"actual" | "expected">(rentRollSubTab);
+  rentRollSubTabRef.current = rentRollSubTab;
   const [activeRentRollRowId, setActiveRentRollRowId] = useState<string | null>(null);
   const [pendingLedgerFloorMerge, setPendingLedgerFloorMerge] = useState<{
     mergedRows: RentRollRowItem[];
@@ -385,6 +418,10 @@ function ImWorkspaceInner() {
       );
 
       selectedIdRef.current = resolvedId;
+      if (resolvedId !== selectedId) {
+        previewReturnSnapshotRef.current = null;
+        setNavReason("direct");
+      }
       setSelectedId(resolvedId);
 
       const currentQueryId = searchParams.get("buildingId") || searchParams.get("id");
@@ -905,6 +942,8 @@ function ImWorkspaceInner() {
   const autosave = useWorkspaceAutosave<
     ReturnType<typeof stripVolatileAutosaveFields> | undefined
   >({
+    accountId: currentUserIdRef.current,
+    docKind: "im",
     id: selectedId || null,
     ready: isHydrated,
     enabled:
@@ -916,6 +955,8 @@ function ImWorkspaceInner() {
       !isDownloadingPdf &&
       !isDownloadingPptx,
     data: autosaveData,
+    normalizeSnapshot: (d) => stripVolatileAutosaveFields(d as ImListItem | undefined),
+    hasUserEdit: userInteractedRef.current,
     debounceMs: 900,
     onSave: async ({ data: draftItem, keepalive }) => {
       if (!draftItem) return;
@@ -1012,8 +1053,13 @@ function ImWorkspaceInner() {
     },
   });
 
-  const syncCurrentItemPatch = (patch: Partial<ImListItem>, explicitTargetId?: string) => {
-    if (!explicitTargetId || explicitTargetId === selectedIdRef.current) {
+  const syncCurrentItemPatch = (
+    patch: Partial<ImListItem>,
+    explicitTargetId?: string,
+    opts?: { markDirty?: boolean }
+  ) => {
+    const shouldMarkDirty = opts?.markDirty ?? true;
+    if (shouldMarkDirty && (!explicitTargetId || explicitTargetId === selectedIdRef.current)) {
       userInteractedRef.current = true;
     }
     setItems((prev) => {
@@ -1023,6 +1069,7 @@ function ImWorkspaceInner() {
         targetId,
         patch,
         ownerUserId: currentUserIdRef.current,
+        markDirty: shouldMarkDirty,
       });
       persistImItems(next);
       return next;
@@ -1093,11 +1140,115 @@ function ImWorkspaceInner() {
   ]);
 
   useEffect(() => {
+    previewReturnSnapshotRef.current = null;
     if (currentItem) {
       applyItemToFormState(currentItem);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentItem?.id, applyItemToFormState]);
+
+  const handleBeforeEnterPreview = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const scroller = editorScrollContainerRef.current;
+    const scrollTop = scroller?.scrollTop ?? 0;
+    const maxScroll = Math.max(1, (scroller?.scrollHeight ?? 0) - (scroller?.clientHeight ?? 0));
+    const scrollRatio = Math.min(1, Math.max(0, scrollTop / maxScroll));
+
+    let anchorTestId: string | null = null;
+    let anchorOffsetTop = 0;
+    if (scroller) {
+      const scrollerTop = scroller.getBoundingClientRect().top;
+      const candidates = Array.from(
+        scroller.querySelectorAll<HTMLElement>("[data-testid]")
+      );
+      for (const el of candidates) {
+        if (el.closest(".hidden, [hidden], [aria-hidden='true']")) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.height <= 0) continue;
+        if (rect.bottom >= scrollerTop) {
+          anchorTestId = el.getAttribute("data-testid");
+          anchorOffsetTop = rect.top - scrollerTop;
+          break;
+        }
+      }
+    }
+
+    const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const inEditor = Boolean(activeEl && scroller?.contains(activeEl));
+    previewReturnSnapshotRef.current = {
+      docId: selectedIdRef.current,
+      step: activeEditorTabRef.current,
+      subTab: rentRollSubTabRef.current,
+      scrollTop,
+      scrollRatio,
+      anchorTestId,
+      anchorOffsetTop,
+      focusId: inEditor ? activeEl?.id || null : null,
+      focusTestId: inEditor ? activeEl?.getAttribute("data-testid") || null : null,
+    };
+  }, []);
+
+  const handleReturnFromPreview = useCallback(() => {
+    const snap = previewReturnSnapshotRef.current;
+    previewReturnSnapshotRef.current = null;
+    if (!snap) return;
+    if (
+      snap.docId !== selectedIdRef.current ||
+      snap.step !== activeEditorTabRef.current ||
+      snap.subTab !== rentRollSubTabRef.current
+    ) {
+      return;
+    }
+    setNavReason("preview-return");
+    if (typeof window === "undefined") return;
+    const restore = () => {
+      const scroller = editorScrollContainerRef.current;
+      if (scroller) {
+        let restored = false;
+        if (snap.anchorTestId) {
+          const anchorEl = scroller.querySelector<HTMLElement>(
+            `[data-testid="${snap.anchorTestId}"]`
+          );
+          if (anchorEl && !anchorEl.closest(".hidden, [hidden], [aria-hidden='true']")) {
+            const scrollerRect = scroller.getBoundingClientRect();
+            const anchorRect = anchorEl.getBoundingClientRect();
+            if (anchorRect.height > 0 && scrollerRect.height > 0) {
+              const delta = anchorRect.top - scrollerRect.top - (snap.anchorOffsetTop ?? 0);
+              scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
+              restored = true;
+            }
+          }
+        }
+        if (!restored) {
+          const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+          scroller.scrollTop =
+            snap.scrollTop > 0
+              ? Math.min(maxScroll || snap.scrollTop, snap.scrollTop)
+              : Math.round(snap.scrollRatio * maxScroll);
+        }
+      }
+      if (typeof document !== "undefined") {
+        const focusEl =
+          (snap.focusId ? document.getElementById(snap.focusId) : null) ||
+          (snap.focusTestId
+            ? document.querySelector<HTMLElement>(`[data-testid="${snap.focusTestId}"]`)
+            : null);
+        if (
+          focusEl &&
+          focusEl.isConnected &&
+          !focusEl.closest(".hidden, [hidden], [aria-hidden='true']") &&
+          typeof focusEl.focus === "function"
+        ) {
+          focusEl.focus({ preventScroll: true });
+        }
+      }
+    };
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(restore);
+    } else {
+      restore();
+    }
+  }, []);
 
   const matchesImPostureTab = useCallback(
     (item: ImListItem, tab: ImPostureFilterKey) => {
@@ -1388,7 +1539,11 @@ function ImWorkspaceInner() {
         nextMatches.length > 0 &&
         !nextMatches.some((it) => it.id === (currentItem?.id || selectedIdRef.current))
       ) {
-        selectImItem(nextMatches[0].id, { listSnapshot: itemsRef.current });
+        const preserveListTab = tabParamRef.current === "list";
+        selectImItem(nextMatches[0].id, {
+          listSnapshot: itemsRef.current,
+          syncUrl: !preserveListTab,
+        });
         applyItemToFormState(nextMatches[0]);
       }
     },
@@ -2198,6 +2353,28 @@ function ImWorkspaceInner() {
     );
   };
 
+  const handleSelectCoverPhoto = (coverTargetIdx: number) => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const baseList =
+      latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
+    if (coverTargetIdx < 0 || coverTargetIdx >= baseList.length) return;
+    const marked = baseList.map((pe, i) => ({
+      ...pe,
+      isCover: i === coverTargetIdx,
+    }));
+    const reordered =
+      coverTargetIdx === 0
+        ? marked
+        : [marked[coverTargetIdx], ...marked.filter((_, i) => i !== coverTargetIdx)];
+    latestPhotoEntriesRef.current = reordered;
+    setPhotoEntries(reordered);
+    setPhotoNames(reordered.map((pe) => pe.name));
+    syncCurrentItemPatch(
+      { photoNames: reordered.map((pe) => pe.name), photos: sanitizePhotosForSync(reordered) },
+      targetId
+    );
+  };
+
   const handleRemovePhotoAtIndex = (
     entry: ImPhotoEntry,
     idx: number,
@@ -2449,7 +2626,7 @@ function ImWorkspaceInner() {
         actualContractSummary.missingRentContractCount,
         actualContractSummary.missingDepositContractCount,
       );
-      setActiveEditorTab("rentroll");
+      navigateToStep("rentroll", "error-jump");
       setActionAlertCode("IM_RENTROLL_AMOUNTS_INCOMPLETE");
       setActionAlert(
         `임대료를 확인할 호실이 ${missingCount}개 남아 있어 확정 수익률이 포함된 ${actionLabel}을(를) 보류했어요. 비공개 초안 저장은 계속 가능하며, 첫 빈칸을 채우면 바로 진행됩니다.`
@@ -2461,7 +2638,7 @@ function ImWorkspaceInner() {
       askingPriceManwon > 0 &&
       askingPriceManwon <= totalDepositManwon
     ) {
-      setActiveEditorTab("rentroll");
+      navigateToStep("rentroll", "error-jump");
       setActionAlertCode("IM_NET_INVESTMENT_INVALID");
       setActionAlert(
         `희망 매매가(${askingPriceManwon.toLocaleString()}만 원)가 보증금 합계(${totalDepositManwon.toLocaleString()}만 원) 이하여서 실투자금 분모를 계산할 수 없어요. 확인 후 ${actionLabel}을(를) 진행해 주세요.`
@@ -2476,7 +2653,7 @@ function ImWorkspaceInner() {
       latestPhotoEntriesRef.current.length > 0 ? latestPhotoEntriesRef.current : photoEntries;
     const uploadingCount = entries.filter((p) => p.syncStatus === "uploading").length;
     if (uploadingCount > 0) {
-      setActiveEditorTab("media_publish");
+      navigateToStep("media_publish", "error-jump");
       setActionAlertCode("IM_PHOTOS_UPLOADING");
       setActionAlert(
         `업로드 중인 사진이 ${uploadingCount}장 남아 있어 ${actionLabel}을(를) 잠시 보류했어요. 완료된 뒤 다시 눌러 주세요.`
@@ -2489,7 +2666,7 @@ function ImWorkspaceInner() {
     ).length;
     const totalUnresolved = Math.max(failedCount, payloadCheck.dropped.length);
     if (totalUnresolved > 0) {
-      setActiveEditorTab("media_publish");
+      navigateToStep("media_publish", "error-jump");
       setActionAlertCode("IM_PHOTOS_UNSAVED");
       setActionAlert(
         `미저장 사진이 ${totalUnresolved}장 있어 ${actionLabel}을(를) 보류했어요. 4단계에서 [재시도] 또는 [목록에서 제외] 후 진행해 주세요.`
@@ -2508,7 +2685,8 @@ function ImWorkspaceInner() {
     }
     if (unresolvedStaleHighlights.length === 0) return true;
     const firstBad = unresolvedStaleHighlights[0];
-    setActiveEditorTab("axios_brief");
+    pendingErrorJumpRef.current = true;
+    navigateToStep("axios_brief", "error-jump");
     setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
     setActionAlert(
       `핵심 장점 카드 ${firstBad.idx + 1}번의 수치(${firstBad.res.staleTokens[0] || firstBad.res.items[0]?.targetLabel || "이전 기준"})가 최신 입력·임대현황과 다릅니다. 카드를 최신 수치로 반영하거나 '과거 기준으로 표시'로 기준을 밝힌 뒤 ${actionLabel}을(를) 진행해 주세요.`
@@ -2538,7 +2716,7 @@ function ImWorkspaceInner() {
       if (UUID_REGEX.test(existingBid)) {
         return { buildingId: existingBid, documentId: existingDocId };
       }
-      setActiveEditorTab("specs");
+      navigateToStep("specs", "error-jump");
       setActionAlert(`${actionLabel} 기능을 쓰려면 주소와 희망 매매가를 먼저 입력해 주세요.`);
       return null;
     }
@@ -2620,7 +2798,8 @@ function ImWorkspaceInner() {
       if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
         if (selectedIdRef.current === targetId) {
           const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
-          setActiveEditorTab("axios_brief");
+          pendingErrorJumpRef.current = true;
+          navigateToStep("axios_brief", "error-jump");
           setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
           setActionAlert(
             data?.error ||
@@ -2690,11 +2869,18 @@ function ImWorkspaceInner() {
             forceDraft: isPublishedDirty,
           });
     if (target) {
-      const editionQs =
-        selectedPptxEdition && selectedPptxEdition !== "institutional_standard"
-          ? `?edition=${encodeURIComponent(selectedPptxEdition)}`
-          : "";
-      router.push("/broker/basic-im-studio/" + target.buildingId + editionQs);
+      const studioParams = new URLSearchParams();
+      if (selectedPptxEdition && selectedPptxEdition !== "institutional_standard") {
+        studioParams.set("edition", selectedPptxEdition);
+      }
+      const lp = brokerExtrasForm.layoutProfile;
+      if (lp === "v2.5" || lp === "v2.0") {
+        studioParams.set("layoutProfile", lp);
+      }
+      const studioQs = studioParams.toString();
+      router.push(
+        "/broker/basic-im-studio/" + target.buildingId + (studioQs ? `?${studioQs}` : "")
+      );
     }
   };
 
@@ -3004,12 +3190,12 @@ function ImWorkspaceInner() {
     setActionAlert(null);
     setActionAlertCode(null);
     if (!address.trim()) {
-      setActiveEditorTab("specs");
+      navigateToStep("specs", "error-jump");
       setActionAlert("건물 주소를 입력하면 바로 IM을 만들 수 있어요.");
       return;
     }
     if (!askingPriceManwon || askingPriceManwon <= 0) {
-      setActiveEditorTab("specs");
+      navigateToStep("specs", "error-jump");
       setActionAlert("희망 매매가를 입력하면 바로 IM을 만들 수 있어요.");
       return;
     }
@@ -3193,7 +3379,8 @@ function ImWorkspaceInner() {
             : "";
         if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
           const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
-          setActiveEditorTab("axios_brief");
+          pendingErrorJumpRef.current = true;
+          navigateToStep("axios_brief", "error-jump");
           setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
           setActionAlert(
             `${data?.error || "핵심 장점 카드에 최신 임대·매가와 다른 구버전 수치가 남아 있어 발행할 수 없습니다."}${preserveHint}`
@@ -3264,6 +3451,10 @@ function ImWorkspaceInner() {
     const prevSelectedId = selectedId;
     const remaining = sortImWorkspaceItems(items.filter((it) => it.id !== target.id));
     const fallbackFreshIds = remaining.length === 0 ? mintUniqueFreshImIds() : null;
+    if (fallbackFreshIds) {
+      freshNewIdsRef.current.add(fallbackFreshIds.id);
+      layoutProfileTouchedRef.current = false;
+    }
     const next =
       remaining.length > 0
         ? remaining
@@ -3604,8 +3795,10 @@ function ImWorkspaceInner() {
   const sync = useEditorPreviewSync({
     units: imSyncUnits,
     onSelectTab: (tab) => {
+      const reason = pendingErrorJumpRef.current ? "error-jump" : "review-return";
+      pendingErrorJumpRef.current = false;
       setActionAlert(null);
-      setActiveEditorTab(tab);
+      navigateToStep(tab, reason);
     },
   });
 
@@ -3793,6 +3986,188 @@ function ImWorkspaceInner() {
           tabParam === "editor" ||
           tabParam === "rentroll-deck"
         }
+        editorScrollResetKey={`${selectedId}:${activeEditorTab}:${navSeq}`}
+        suppressEditorScrollReset={
+          navReason === "error-jump" ||
+          navReason === "review-return" ||
+          navReason === "preview-return"
+        }
+        editorScrollContainerRef={editorScrollContainerRef}
+        onBeforeEnterPreview={handleBeforeEnterPreview}
+        onReturnFromPreview={handleReturnFromPreview}
+        compactStepNav={
+          isTargetBlocked || !currentItem
+            ? undefined
+            : {
+                steps: [
+                  {
+                    key: "specs",
+                    shortLabel: "기본정보",
+                    label: "1. 기본정보·매가",
+                    done: Boolean(address.trim() && askingPriceManwon > 0),
+                  },
+                  {
+                    key: "rentroll",
+                    shortLabel: "임대현황",
+                    label: "2. 임대 현황(렌트롤)",
+                    done: rentRoll.some((r) =>
+                      Boolean(
+                        r.tenantName?.trim() ||
+                          getRentRollRowDepositManwon(r) > 0 ||
+                          getRentRollRowMonthlyRentManwon(r) > 0
+                      )
+                    ),
+                  },
+                  {
+                    key: "axios_brief",
+                    shortLabel: "핵심장점",
+                    label: "3. 핵심 장점(3가지)",
+                    done: axiosHighlights.some((h) =>
+                      Boolean(h.headline?.trim() || h.brief?.trim())
+                    ),
+                  },
+                  {
+                    key: "media_publish",
+                    shortLabel: "사진·완성",
+                    label: "4. 사진 · 완성 확인",
+                    done: photoEntries.length > 0,
+                  },
+                ],
+                activeKey: activeEditorTab,
+                onSelectStep: (key) => {
+                  navigateToStep(key as ImEditorTabKey, "direct");
+                },
+              }
+        }
+        compactOverflowActions={
+          isTargetBlocked || !currentItem ? undefined : (
+            <div className="space-y-1.5" data-testid="im-compact-overflow-actions">
+              <div className="px-2 py-1 rounded-md bg-slate-50 border border-[#CBD5E1]">
+                <p className="text-sm font-extrabold text-[#0F172A] break-words">
+                  {imTitle?.trim() && imTitle.trim() !== "새 IM"
+                    ? imTitle.trim()
+                    : currentItem.title || "새 IM"}
+                </p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <TrendOriginLinkButton
+                  sourceWorkspace="im"
+                  label="시장동향 근거"
+                  draftId={currentItem.id}
+                  returnPath={`/broker/w/im?buildingId=${encodeURIComponent(currentItem.buildingId)}`}
+                />
+                <button
+                  type="button"
+                  data-testid="im-overflow-duplicate-btn"
+                  data-close-overflow-menu="true"
+                  onClick={(e) => handleDuplicateIm(currentItem, e)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-left text-sm font-bold text-[#0F172A] cursor-pointer"
+                >
+                  이 제안서 복제
+                </button>
+                <button
+                  type="button"
+                  data-testid="im-overflow-delete-btn"
+                  data-close-overflow-menu="true"
+                  onClick={(e) => handleDeleteIm(currentItem, e)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-md border border-rose-300 bg-rose-50 hover:bg-rose-100 text-left text-sm font-bold text-rose-900 cursor-pointer"
+                >
+                  이 제안서 삭제
+                </button>
+                <button
+                  type="button"
+                  data-testid="im-overflow-quick-generate-btn"
+                  data-close-overflow-menu="true"
+                  disabled={isGenerating}
+                  onClick={() => void handleQuickGenerate()}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-md bg-[#1E40AF] hover:bg-[#1E3A8A] text-left text-sm font-bold text-white cursor-pointer disabled:opacity-50"
+                >
+                  {generateButtonLabel}
+                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="im-overflow-download-pptx-btn"
+                    data-close-overflow-menu="true"
+                    disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
+                    onClick={handleDownloadPptx}
+                    className="min-h-[44px] px-2.5 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
+                  >
+                    {isDownloadingPptx ? "PPTX 중…" : "PPTX 받기"}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="im-overflow-download-pdf-btn"
+                    data-close-overflow-menu="true"
+                    disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
+                    onClick={handleDownloadPdf}
+                    className="min-h-[44px] px-2.5 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
+                  >
+                    {isDownloadingPdf ? "PDF 중…" : "PDF 받기"}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  data-testid="im-overflow-open-studio-btn"
+                  data-close-overflow-menu="true"
+                  disabled={isProvisioningSheet || isDownloadingPptx || isDownloadingPdf}
+                  onClick={handleOpenStudio}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-left text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
+                >
+                  10면 슬라이드 편집 (Studio)
+                </button>
+              </div>
+            </div>
+          )
+        }
+        mobileEditorPrimaryActionSlot={
+          isTargetBlocked || !IM_R4_STEP_PRIMARY
+            ? undefined
+            : (() => {
+                const nextConfig: Record<
+                  ImEditorTabKey,
+                  { label: string; onClick: () => void }
+                > = {
+                  specs: {
+                    label: "임대현황 입력하기",
+                    onClick: () => navigateToStep("rentroll", "next"),
+                  },
+                  rentroll: {
+                    label: "핵심 장점 작성하기",
+                    onClick: () => navigateToStep("axios_brief", "next"),
+                  },
+                  axios_brief: {
+                    label: "사진 넣기",
+                    onClick: () => navigateToStep("media_publish", "next"),
+                  },
+                  media_publish: {
+                    label: "제안서 확인하기",
+                    onClick: () => {
+                      const reviewCard = document.querySelector<HTMLElement>(
+                        '[data-testid="im-step4-publish-review-card"]'
+                      );
+                      reviewCard?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      const focusTarget =
+                        document.querySelector<HTMLElement>(
+                          '[data-testid="im-step4-quick-generate-btn"]'
+                        ) || reviewCard;
+                      focusTarget?.focus({ preventScroll: true });
+                    },
+                  },
+                };
+                const cfg = nextConfig[activeEditorTab] ?? nextConfig.specs;
+                return (
+                  <button
+                    type="button"
+                    data-testid="im-mobile-step-primary-btn"
+                    onClick={cfg.onClick}
+                    className="w-full min-h-[53px] px-[14px] py-[10px] rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap truncate"
+                  >
+                    {cfg.label}
+                  </button>
+                );
+              })()
+        }
         editorTitle={(() => {
           if (isTargetLoading) return "제안서 찾는 중";
           if (isTargetLoadError) return "제안서 목록을 불러오지 못했습니다";
@@ -3916,7 +4291,7 @@ function ImWorkspaceInner() {
                     <span className="text-sm font-bold text-[#0F172A] truncate">
                       {cand.title || "새 IM"} ({IM_POSTURE_LABELS[cand.investmentPosture || ""] || cand.investmentPosture || "수익형"})
                     </span>
-                    <span className="text-xs font-mono text-[#475569] shrink-0">
+                    <span className="text-sm font-mono text-[#475569] shrink-0">
                       {cand.id}
                     </span>
                   </button>
@@ -3994,10 +4369,15 @@ function ImWorkspaceInner() {
             currentItem={currentItem}
             selectedId={selectedId}
             activeEditorTab={activeEditorTab}
-            onChangeEditorTab={setActiveEditorTab}
+            onChangeEditorTab={(tab, reason = "direct") => navigateToStep(tab, reason)}
+            useStreamlinedMobileChrome
             isProvisioningSheet={isProvisioningSheet}
             onOpenBottomSheet={handleOpenBottomSheet}
             isDownloadingPptx={isDownloadingPptx}
+            isDownloadingPdf={isDownloadingPdf}
+            onDownloadPptx={handleDownloadPptx}
+            onDownloadPdf={handleDownloadPdf}
+            onOpenStudio={handleOpenStudio}
             actionAlert={actionAlert}
             actionAlertCode={actionAlertCode}
             onClearActionAlert={() => {
@@ -4225,9 +4605,22 @@ function ImWorkspaceInner() {
             }}
             rentRoll={rentRoll}
             onChangeRentRoll={(nextRows) => {
+              const isPreInteractionScaffold =
+                !userInteractedRef.current &&
+                latestRentRollRef.current.length === 0 &&
+                nextRows.every(
+                  (r) =>
+                    r.id.startsWith("scaffold-") &&
+                    !r.depositManwon &&
+                    !r.monthlyRentManwon
+                );
               latestRentRollRef.current = nextRows;
               setRentRoll(nextRows);
-              syncCurrentItemPatch({ rentRoll: nextRows });
+              syncCurrentItemPatch(
+                { rentRoll: nextRows },
+                undefined,
+                { markDirty: !isPreInteractionScaffold }
+              );
             }}
             expectedRentRoll={expectedRentRoll}
             onChangeExpectedRentRoll={(nextRows) => {
@@ -4260,7 +4653,7 @@ function ImWorkspaceInner() {
             onDismissLedgerFloorMerge={() => setPendingLedgerFloorMerge(null)}
             areaDisplayUnit={areaDisplayUnit}
             onChangeAreaDisplayUnit={handleAreaDisplayUnitChange}
-            onRequestAddressLookupFromRentRoll={() => setActiveEditorTab("specs")}
+            onRequestAddressLookupFromRentRoll={() => navigateToStep("specs", "direct")}
             compRows={brokerExtrasForm.compRows || []}
             onChangeCompRows={(nextCompRows) => {
               const nextForm = { ...brokerExtrasForm, compRows: nextCompRows };
@@ -4317,6 +4710,7 @@ function ImWorkspaceInner() {
             onFilesSelected={handlePhotoFilesSelected}
             onUpdatePhotoMeta={handleUpdatePhotoMeta}
             onReorderPhoto={handleReorderPhoto}
+            onSelectCoverPhoto={handleSelectCoverPhoto}
             onRemovePhotoAtIndex={(entry, idx) => handleRemovePhotoAtIndex(entry, idx)}
             onRetryPhotoAtIndex={handleRetryPhotoAtIndex}
             onExcludePhotoAtIndex={(entry, idx) =>
@@ -4491,16 +4885,28 @@ function ImWorkspaceInner() {
           if (currentItem?.isDirty || autosave.dirty || isCompressingPhotos) {
             return "dirty";
           }
-          if (
-            autosave.status === "idle" &&
-            currentItem &&
-            (currentItem.status === "published" || Boolean(activeImSavedTimestamp))
-          ) {
+          if (autosave.isConfirmedSaved && autosave.status === "saved") {
             return "saved";
           }
-          return autosave.status;
+          return "idle";
         })()}
-        lastSavedAt={autosave.lastSavedAt ?? activeImSavedTimestamp}
+        saveStatus={(() => {
+          const badge = resolveWorkspaceAutosaveBadge({
+            status: autosave.status,
+            dirty: Boolean(currentItem?.isDirty || autosave.dirty || isCompressingPhotos),
+            isConfirmedSaved: autosave.isConfirmedSaved,
+            lastSavedAt: autosave.lastSavedAt,
+            hasUnpublishedEdits: Boolean(currentItem?.hasUnpublishedEdits),
+            hasLocalDraftOnly: Boolean(
+              currentItem &&
+                !currentItem.canonicalId &&
+                !currentItem.documentId &&
+                currentItem.id.startsWith("im-doc-fresh-")
+            ),
+          });
+          return badge.label || undefined;
+        })()}
+        lastSavedAt={autosave.isConfirmedSaved ? autosave.lastSavedAt : null}
         onRetrySave={() => {
           void autosave.flush();
         }}
