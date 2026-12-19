@@ -144,10 +144,34 @@ export function evaluateGatesG01ToG06(
     });
   }
 
-  // Monthly chart integrity
+  // Monthly chart integrity (monthly MUST carry 2 real charts)
+  if (draft.cadence === "monthly" && draft.charts.length < 2) {
+    pushFinding(findings, {
+      gate: "G04",
+      severity: "BLOCK",
+      code: "G04_MONTHLY_MISSING_CHARTS",
+      message: `월간호는 실측 통계 차트 2종이 필수입니다 (현재 ${draft.charts.length}종).`,
+      location: "draft.charts",
+    });
+  }
   for (let ci = 0; ci < draft.charts.length; ci++) {
     const plot = draft.charts[ci];
     verifyPlotWidths(plot, `draft.charts[${ci}]`, findings, factMap);
+  }
+
+  // Cross-card duplicate eventId / leadFactId check
+  const seenLeadFactIds = new Set<string>();
+  const seenCardEventIds = new Set<string>();
+
+  // Check cover for raw 7+ digit won integers (e.g. "2450000000원")
+  if (/\d{7,}\s*원/.test(draft.cover.title.text)) {
+    pushFinding(findings, {
+      gate: "G02",
+      severity: "BLOCK",
+      code: "G02_RAW_WON_INTEGER",
+      message: "표지 제목에 한글 축약(억/만 원) 없는 7자리 이상 원시 원화 정수가 노출됐습니다.",
+      location: "draft.cover.title",
+    });
   }
 
   // Per-card checks
@@ -155,6 +179,49 @@ export function evaluateGatesG01ToG06(
     const cardFindings: GateFinding[] = [];
     const leadFact = factMap.get(card.leadFactId);
     const fullText = allCardText(card);
+
+    if (seenLeadFactIds.has(card.leadFactId) || seenCardEventIds.has(card.eventId)) {
+      pushFinding(cardFindings, {
+        gate: "G04",
+        severity: "BLOCK",
+        code: "G04_DUPLICATE_CARD_EVENT",
+        message: `카드(${card.id})가 다른 카드와 동일한 사건(${card.eventId}/${card.leadFactId})을 중복 사용했습니다.`,
+        location: card.id,
+        factIds: [card.leadFactId],
+      });
+    }
+    seenLeadFactIds.add(card.leadFactId);
+    seenCardEventIds.add(card.eventId);
+
+    if (card.kpiItems.length === 0) {
+      pushFinding(cardFindings, {
+        gate: "G01",
+        severity: "BLOCK",
+        code: "G01_EMPTY_KPI_ITEMS",
+        message: `카드(${card.id})에 핵심 KPI 스트립 항목이 비어 있습니다 (최소 1~2개 필수).`,
+        location: `${card.id}.kpiItems`,
+      });
+    }
+
+    if (/\d{7,}\s*원/.test(fullText) || /\d{1,3}(?:,\d{3}){2,}\s*원/.test(card.headline.text)) {
+      pushFinding(cardFindings, {
+        gate: "G02",
+        severity: "BLOCK",
+        code: "G02_RAW_WON_INTEGER",
+        message: "본문/제목에 한글 축약(억/만 원) 없는 원시 원화 정수가 노출됐습니다.",
+        location: card.id,
+      });
+    }
+
+    if (/(발췌문에는|발췌문에서|제공된\s*발췌문|이번\s*호\s*기간\s*밖)/.test(fullText)) {
+      pushFinding(cardFindings, {
+        gate: "G03",
+        severity: "BLOCK",
+        code: "G03_INTERNAL_EXCUSE_LEAK",
+        message: "내부 처리 기준 문구(발췌문/이번 호 기간 밖)가 독자 문장에 노출됐습니다.",
+        location: card.id,
+      });
+    }
 
     // ── G01: Source / Fact / Claim linkage & cancelled deal block ──
     if (!leadFact) {

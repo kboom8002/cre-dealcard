@@ -14,6 +14,7 @@ import {
   WHOLE_EDITION_SYSTEM_PROMPT_V115,
   buildWholeEditionUserPromptV115,
 } from "@/ai/prompts/v11/whole-edition-prompt-v115";
+import { formatKoreanWonShort } from "./fact-pack-builder";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { bindNumericSlots } from "./math-and-slots";
 import type {
@@ -226,25 +227,43 @@ export async function writeWholeEditionV115(
   const factPackSummaryJson = JSON.stringify(
     {
       cutoff: input.pack.cutoff,
-      facts: input.pack.facts.map((f) => ({
-        id: f.id,
-        eventId: f.eventId,
-        region: f.region,
-        place: f.place,
-        metric: f.metric,
-        denominator: f.denominator,
-        stage: f.stage,
-        structure: f.structure,
-        status: f.status,
-        eventAt: f.eventAt,
-        firstPublicAt: f.firstPublicAt,
-        effectiveAt: f.effectiveAt,
-        sample: f.sample,
-        quantity: f.quantity,
-        amountKrw: f.amountKrw,
-        rawAreaSqm: f.rawAreaSqm,
-        comparisonMode: f.comparisonMode,
-      })),
+      facts: input.pack.facts.map((f) => {
+        const displayAmount = f.amountKrw ? formatKoreanWonShort(BigInt(f.amountKrw)) : undefined;
+        const displayWonPerPy =
+          f.quantity?.unit === "KRW/land-py" || f.quantity?.unit === "KRW/gfa-py"
+            ? `${formatKoreanWonShort(BigInt(Math.round(Number(f.quantity.decimal))))}/평`
+            : undefined;
+        const displayArea = f.rawAreaSqm
+          ? `${f.rawAreaSqm.toFixed(1)}㎡ (약 ${Math.round(f.rawAreaSqm / 3.305785)}평)`
+          : undefined;
+        const src = input.pack.sources.find((s) => f.sourceIds.includes(s.id));
+        return {
+          id: f.id,
+          eventId: f.eventId,
+          region: f.region,
+          place: f.place,
+          asset: f.asset,
+          publisher: src?.publisher,
+          publishedDate: src?.publishedAt.slice(0, 10),
+          metric: f.metric,
+          denominator: f.denominator,
+          stage: f.stage,
+          structure: f.structure,
+          status: f.status,
+          eventDate: f.eventAt.slice(0, 10),
+          sample: f.sample,
+          displayAmount,
+          displayWonPerPy,
+          displayArea,
+          displayMacroValue:
+            f.quantity?.unit === "pct"
+              ? `${Number(f.quantity.decimal).toFixed(2)}%`
+              : f.quantity?.unit === "bp"
+                ? `${f.quantity.decimal}bp`
+                : undefined,
+          comparisonMode: f.comparisonMode,
+        };
+      }),
     },
     null,
     2,

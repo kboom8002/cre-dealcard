@@ -608,4 +608,29 @@ describe("TopicRanker & Reverse-Order Whole-Edition Writer", () => {
     expect(result.repaired).toBe(true);
     expect(result.gateReport.status).toBe("PASS");
   });
+
+  it("blocks raw won integers, empty KPI, duplicate card eventId, internal excuses, and missing monthly charts", () => {
+    const pack = makePack();
+    const c1 = makeCard({
+      id: "c1",
+      kpiItems: [],
+      zoneA: {
+        text: "회현동 2450000000원 거래는 발췌문에는 나오지 않으며 이번 호 기간 밖입니다.",
+        slots: [],
+        claims: [{ span: "회현동", role: "news", factIds: ["f-lead"] }],
+      },
+    });
+    const c2 = makeCard({ id: "c2", eventId: "ev-bangbae", leadFactId: "f-lead" });
+    const draft = makeDraft(pack, [c1, c2], {
+      cadence: "monthly",
+      cover: { title: { text: "회현동 2450000000원", slots: [], claims: [] }, lead: { text: "요약", slots: [], claims: [] } },
+      charts: [],
+    });
+    const report = evaluateGatesG01ToG06(draft, pack);
+    expect(report.findings.some((f) => f.code === "G04_MONTHLY_MISSING_CHARTS")).toBe(true);
+    expect(report.findings.some((f) => f.code === "G02_RAW_WON_INTEGER")).toBe(true);
+    expect(report.findings.some((f) => f.code === "G01_EMPTY_KPI_ITEMS")).toBe(true);
+    expect(report.findings.some((f) => f.code === "G04_DUPLICATE_CARD_EVENT")).toBe(true);
+    expect(report.findings.some((f) => f.code === "G03_INTERNAL_EXCUSE_LEAK")).toBe(true);
+  });
 });

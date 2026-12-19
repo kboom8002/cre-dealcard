@@ -82,6 +82,80 @@ function isOfficialGovUrl(url: string): boolean {
   return /\.(go\.kr|or\.kr)(\/|$)/i.test(url);
 }
 
+const SIGUNGU_TO_REGION_KEY: Readonly<Record<string, string>> = {
+  "11680": "gbd", // 강남구
+  "11650": "gbd", // 서초구
+  "11200": "seongsu", // 성동구
+  "11215": "seongsu", // 광진구
+  "11560": "ybd", // 영등포구
+  "11440": "mapo", // 마포구
+  "11170": "mapo", // 용산구
+  "11110": "cbd", // 종로구
+  "11140": "cbd", // 중구
+  "11710": "songpa", // 송파구
+  "11740": "songpa", // 강동구
+  "41135": "bundang", // 성남시 분당구
+};
+
+const DISTRICT_TO_REGION_KEY: Readonly<Record<string, string>> = {
+  강남구: "gbd",
+  서초구: "gbd",
+  성동구: "seongsu",
+  광진구: "seongsu",
+  영등포구: "ybd",
+  마포구: "mapo",
+  용산구: "mapo",
+  종로구: "cbd",
+  중구: "cbd",
+  송파구: "songpa",
+  강동구: "songpa",
+  분당구: "bundang",
+};
+
+function resolvePublisherLabel(rawSource: string | null | undefined, url: string): string {
+  const s = String(rawSource ?? "").trim();
+  if (s && !/^https?:\/\//i.test(s) && s !== "경제·업계 보도") return s;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
+    if (host.includes("chosun")) return "조선비즈";
+    if (host.includes("asiae")) return "아시아경제";
+    if (host.includes("mk.co.kr")) return "매일경제";
+    if (host.includes("yna.co.kr")) return "연합뉴스";
+    if (host.includes("etoday")) return "이투데이";
+    if (host.includes("news1")) return "뉴스1";
+    if (host.includes("korea.kr")) return "대한민국 정책브리핑";
+    if (host.includes("bok.or.kr")) return "한국은행";
+    if (host.includes("reb.or.kr")) return "한국부동산원";
+    if (host.includes("nts.go.kr")) return "국세청";
+    if (host.includes("newscenterkorea")) return "뉴스센터코리아";
+    if (host.includes("dailian")) return "데일리안";
+    if (host.includes("newspim")) return "뉴스핌";
+    if (host.includes("joongang") || host.includes("economist")) return "중앙이코노미뉴스";
+    return host.split(".")[0] || (isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도");
+  } catch {
+    return isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도";
+  }
+}
+
+export function formatKoreanWonShort(won: bigint): string {
+  const abs = won < BigInt(0) ? -won : won;
+  const sign = won < BigInt(0) ? "-" : "";
+  const EOK = BigInt(100_000_000);
+  const MAN = BigInt(10_000);
+  if (abs >= EOK) {
+    const eokNum = Number(abs) / 100_000_000;
+    const formatted =
+      Number.isInteger(eokNum) || Math.abs(eokNum - Math.round(eokNum)) < 0.05
+        ? Math.round(eokNum).toLocaleString("ko-KR")
+        : eokNum.toFixed(1);
+    return `${sign}${formatted}억 원`;
+  }
+  if (abs >= MAN) {
+    return `${sign}${Math.round(Number(abs) / 10_000).toLocaleString("ko-KR")}만 원`;
+  }
+  return `${sign}${abs.toString()}원`;
+}
+
 /**
  * 2026년 기본 세법 규칙 SSOT (종부세 분납 2구간).
  */
@@ -135,7 +209,7 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
     const url = String(row.url ?? "").trim() || "https://credeal.net";
     const pubIso = toIso(row.published_at ?? row.created_at, input.cutoffIso);
     const sid = `src-news-${String(row.id ?? facts.length)}`;
-    const publisher = String(row.source ?? "").trim() || (isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도");
+    const publisher = resolvePublisherLabel(row.source, url);
 
     addSource({
       id: sid,
@@ -198,16 +272,21 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       attribution: "국토교통부",
     });
 
+    const regionMapped =
+      (tx.sigungu_code && SIGUNGU_TO_REGION_KEY[tx.sigungu_code]) ||
+      (tx.district && DISTRICT_TO_REGION_KEY[tx.district]) ||
+      String(tx.sigungu_code ?? tx.district ?? input.region);
+
     const fact: FactV11 = {
       id: `fact-tx-${String(tx.id ?? facts.length)}`,
       sourceIds: [sid],
       eventId: `ev-tx-${String(tx.id ?? `${tx.dong}-${tx.transaction_date}-${tx.transaction_price}`)}`,
-      region: String(tx.sigungu_code ?? tx.district ?? input.region),
+      region: regionMapped,
       place: String(tx.dong ?? tx.district ?? "").trim() || undefined,
       asset: String(tx.usage_type ?? "일반건축물"),
       stage: "contract",
       structure: "assetDeal",
-      metric: `${tx.district ?? ""} ${tx.dong ?? ""} 통건물 거래`.trim(),
+      metric: `${tx.district ?? ""} ${tx.dong ?? ""} ${tx.usage_type ?? "통건물"} ${formatKoreanWonShort(won)}${hasLand ? ` (대지 ${landSqm.toFixed(1)}㎡/${Math.round(landSqm / 3.305785)}평)` : ""}${landWonPerPy !== null ? `, 대지 평당 ${formatKoreanWonShort(landWonPerPy)}` : ""}`.trim(),
       denominator: hasLand ? "대지 원시 면적(㎡) 기준" : "거래금액 원화 총액 기준",
       sample: { kind: "case", n: 1, row: String(tx.id ?? "tx") },
       status: tx.is_provisional ? "provisional" : "final",
