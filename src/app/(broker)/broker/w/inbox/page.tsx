@@ -2497,7 +2497,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       }
 
       const okMsg = json?.simulated
-        ? "카카오 정보성 알림톡 발송을 접수했습니다(테스트 시뮬레이션)."
+        ? "카카오 정보성 알림톡 발송 요청을 기록했습니다(현재 발송 기능 점검 중)."
         : "카카오 정보성 알림톡을 발송했습니다.";
       showUndoToast({ message: okMsg, variant: "success" });
     } catch {

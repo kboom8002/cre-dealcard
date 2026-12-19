@@ -9,8 +9,6 @@ import {
 } from "@/components/magazine-editor/DealSlotAssigner";
 import { AxiosIssuesEditorPanel } from "@/components/magazine-editor/AxiosIssuesEditorPanel";
 import { BrokerDeskChipPrompt } from "@/components/magazine-editor/BrokerDeskChipPrompt";
-import { V115StudioToolkitBar } from "@/components/magazine-editor/V115StudioToolkitBar";
-import type { MyMoneyImpact } from "@/domain/magazine/v11/my-money-calculator";
 import type { DeskPrompt } from "@/domain/magazine/v11/types";
 import { AiCommentRecommendButton } from "@/components/broker/studio/AiCommentRecommendButton";
 import { VoiceToBriefingButton } from "@/components/broker/studio/VoiceToBriefingButton";
@@ -120,22 +118,10 @@ export interface NewsletterContentStepPanelProps {
   onChangeToneAck?: (next: ToneAckSignature | null) => void;
   activeIssueIndex?: number;
   onChangeActiveIssueIndex?: (idx: number) => void;
-  /** v11.5 스튜디오 중개사의 한마디 3-칩 데스크 (옵셔널) */
+  /** 스튜디오 중개사의 한마디 3-칩 데스크 (옵셔널) */
   deskPrompt?: DeskPrompt | null;
   brokerDeskComment?: string;
   onChangeBrokerDeskComment?: (next: string, selectedChipIndex?: number) => void;
-  /** v11.5 스튜디오 보조 툴킷 (내 돈 환산 · 매수자/건물주 재생성 · UAT 한 줄 피드백) */
-  editionId?: string | null;
-  marketTemp?: "적극 매수" | "선별 매수" | "관망" | "조정 대기" | "위기 경계" | null;
-  myMoneyImpact?: MyMoneyImpact | null;
-  onApplyV115GeneratedDraft?: (payload: {
-    myMoneyImpact: MyMoneyImpact;
-    editionContentPatch: Record<string, unknown>;
-    audience: "buyer" | "owner";
-    tone: "positive" | "neutral" | "negative";
-    marketTemp: "적극 매수" | "선별 매수" | "관망" | "조정 대기" | "위기 경계" | null;
-    voicePreset: "calm_advisor" | "field_broker" | "yield_focused";
-  }) => void;
 }
 
 export function NewsletterContentStepPanel({
@@ -206,10 +192,6 @@ export function NewsletterContentStepPanel({
   deskPrompt,
   brokerDeskComment = "",
   onChangeBrokerDeskComment,
-  editionId,
-  marketTemp = null,
-  myMoneyImpact,
-  onApplyV115GeneratedDraft,
 }: NewsletterContentStepPanelProps) {
   const [localStatTuneOpen, setLocalStatTuneOpen] = React.useState<boolean>(() =>
     monthlyCharts.some((c) => c.sourceMode === "broker_custom"),
@@ -387,7 +369,7 @@ export function NewsletterContentStepPanel({
             onClick={handleManuscriptJump}
             className="min-h-[44px] rounded-lg bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-1.5 text-sm font-extrabold text-white cursor-pointer"
           >
-            {unitIssues.length > 0 ? `기사 ${unitIssues.length}건 검토` : "기사 고르기"}
+            {unitIssues.length > 0 ? `이슈 ${unitIssues.length}건 편집 ↓` : "이슈 고르기"}
           </button>
         </div>
       </section>
@@ -745,17 +727,6 @@ export function NewsletterContentStepPanel({
           onChangeComment={onChangeBrokerDeskComment}
         />
       )}
-
-      <V115StudioToolkitBar
-        editionId={editionId}
-        cadence={cadence}
-        regionKey={monthlyRegion}
-        initialAudience={targetSegment === "seller" ? "owner" : "buyer"}
-        initialTone={toneStance}
-        initialMarketTemp={marketTemp}
-        myMoneyImpact={myMoneyImpact}
-        onApplyGeneratedDraft={onApplyV115GeneratedDraft}
-      />
 
       {/* 2. 핵심 시장 이슈 5선 + M4 톤·근거 경고 배너 */}
       {toneDecision.requiresAck && (

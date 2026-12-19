@@ -360,9 +360,9 @@ describe("Live Followup Regression Suite (W03 / W04 / W09 / W12 / C28)", () => {
     ).toBe("false");
     expect(screen.getByTestId("recluster-five-issues-btn").closest(".hidden")).not.toBeNull();
 
-    // W09: 이슈 2번(#axios-issue-title-1) 편집 후 점프바("기사 2건 검토")로 마지막 편집 이슈 포커스
+    // W09: 이슈 2번(#axios-issue-title-1) 편집 후 점프바("이슈 2건 편집 ↓")로 마지막 편집 이슈 포커스
     const jumpBtn = screen.getByTestId("manuscript-jump-issues-btn");
-    expect(jumpBtn.textContent).toContain("기사 2건 검토");
+    expect(jumpBtn.textContent).toContain("이슈 2건 편집 ↓");
     const issue1Input = document.querySelector<HTMLInputElement>("#axios-issue-title-1")!;
     await act(async () => {
       fireEvent.change(issue1Input, { target: { value: "내가 수정한 이슈 2" } });

@@ -259,7 +259,7 @@ export function ImPreviewPane({
       target="_blank"
       rel="noopener noreferrer"
       data-testid="im-open-fullscreen-link"
-      title="중개인 본인 확인용 큰 화면 미리보기입니다. 고객 전달 시 [제안서(IM) 링크 복사] 버튼의 전용 링크(?token=)를 사용해 주세요."
+      title="중개인 본인 확인용 큰 화면 미리보기입니다. 고객 전달 시 [제안서(IM) 링크 복사] 버튼의 전용 공유 링크를 사용해 주세요."
       aria-disabled={
         isProvisioningSheet || previewLifecycle === "pre_generation"
       }
