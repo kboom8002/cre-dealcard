@@ -29,8 +29,8 @@ async function main() {
   if (!url || !key) throw new Error("Missing Supabase env vars");
   const supabase = createClient(url, key);
 
-  // Generate 1 real LLM master per (regionKey, cadence) to minimize token cost & latency
-  const cache = new Map<string, Awaited<ReturnType<typeof runV11LiveEditionGeneration>>>();
+  // Save immediately after each verified (regionKey, cadence) master finishes
+  let updated = 0;
   const uniqueKeys = [
     ...new Set(TESTER_ACCOUNTS.flatMap((a) => EDITIONS.map((e) => `${a.regionKey}|${e.cadence}|${e.label}`))),
   ];
@@ -51,29 +51,21 @@ async function main() {
     if (res.status !== "verified") {
       console.warn("FINDINGS_G16:", JSON.stringify(res.g01To06.findings.slice(0, 5)));
       console.warn("FINDINGS_G710:", JSON.stringify(res.g07To10.findings.slice(0, 5)));
+      continue;
     }
-    cache.set(keyStr, res);
-  }
 
-  let updated = 0;
-  for (const acc of TESTER_ACCOUNTS) {
-    for (const ed of EDITIONS) {
-      const res = cache.get(`${acc.regionKey}|${ed.cadence}|${ed.label}`);
-      if (!res || res.status !== "verified") {
-        console.warn(`SKIP_NOT_VERIFIED: ${acc.slug}/${ed.cadence}/${ed.label}`);
-        continue;
-      }
-
+    const targets = TESTER_ACCOUNTS.filter((a) => a.regionKey === regionKey);
+    for (const acc of targets) {
       const { data: existing } = await supabase
         .from("magazine_editions")
         .select("id, content")
         .eq("broker_id", acc.slug)
-        .eq("edition_type", ed.cadence)
-        .eq("edition_label", ed.label)
+        .eq("edition_type", cadence)
+        .eq("edition_label", label)
         .maybeSingle();
 
       if (!existing) {
-        console.warn(`MISSING_ROW: ${acc.slug}/${ed.cadence}/${ed.label}`);
+        console.warn(`MISSING_ROW: ${acc.slug}/${cadence}/${label}`);
         continue;
       }
 
@@ -98,7 +90,7 @@ async function main() {
 
       const parsed = editionContentV1Schema.safeParse(nextContent);
       if (!parsed.success) {
-        throw new Error(`Schema invalid for ${acc.slug}/${ed.cadence}: ${parsed.error.issues.map((i) => `${i.path.join(".")}:${i.message}`).join(", ")}`);
+        throw new Error(`Schema invalid for ${acc.slug}/${cadence}: ${parsed.error.issues.map((i) => `${i.path.join(".")}:${i.message}`).join(", ")}`);
       }
 
       const { error: updErr } = await supabase
@@ -110,7 +102,7 @@ async function main() {
         .eq("id", existing.id);
       if (updErr) throw new Error(`Update failed: ${updErr.message}`);
       updated++;
-      console.log(`UPDATED_LIVE_LLM: ${acc.label} (${acc.slug}) ${ed.cadence}/${ed.label}`);
+      console.log(`UPDATED_LIVE_LLM: ${acc.label} (${acc.slug}) ${cadence}/${label}`);
     }
   }
   console.log(`DONE_LIVE_LLM: updated=${updated}, outboundCustomerMessagesSent=0`);

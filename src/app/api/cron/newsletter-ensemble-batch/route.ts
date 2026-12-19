@@ -111,7 +111,11 @@ export async function GET(request: NextRequest) {
       error?: string;
     }> = [];
 
-    if (v11Enabled && (phase === "all" || phase === "ensembles")) {
+    if (
+      v11Enabled &&
+      cadence !== "special" &&
+      (phase === "all" || phase === "ensembles")
+    ) {
       const v11Targets: V10EnsembleRegionKey[] =
         regionKeys && regionKeys.length > 0 ? regionKeys : ["gbd"];
       for (const rk of v11Targets.slice(0, 2)) {

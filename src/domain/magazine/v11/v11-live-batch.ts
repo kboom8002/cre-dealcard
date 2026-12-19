@@ -133,7 +133,7 @@ export async function runV11LiveEditionGeneration(
     cutoff: fullPack.cutoff,
     lowNews: fullPack.lowNews,
     sources: fullPack.sources.filter((s) => focusedSourceIds.has(s.id) || s.id === "src-nts-cret-2026"),
-    facts: focusedFacts.slice(0, 18),
+    facts: focusedFacts.slice(0, 12),
     rules: fullPack.rules,
   };
   const focusedPack: FactPackV11 = {
@@ -144,7 +144,7 @@ export async function runV11LiveEditionGeneration(
   // Enrich news summaries & tx context map for LLM grounding (server-owned facts stay intact)
   const newsSummaryById = new Map<string, string>();
   for (const r of (newsRes.data ?? []) as RawNewsRow[]) {
-    const cleanSum = String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 260);
+    const cleanSum = String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 180);
     if (r.id !== undefined && cleanSum) {
       newsSummaryById.set(`fact-news-${String(r.id)}`, cleanSum);
     }
@@ -173,7 +173,7 @@ export async function runV11LiveEditionGeneration(
           userPrompt,
           temperature: 0.3,
           maxTokens: 3200,
-          timeoutMs: 90_000,
+          timeoutMs: 180_000,
         },
         llmWholeEditionOutputSchema,
       );
