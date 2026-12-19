@@ -75,10 +75,12 @@ export type LlmWholeEditionOutput = z.infer<typeof llmWholeEditionOutputSchema>;
 export interface WriteWholeEditionInput {
   cadence: "daily" | "weekly" | "monthly";
   audience: "buyer" | "owner";
+  tone?: "positive" | "neutral" | "negative";
   region: string;
   period: [string, string];
   pack: FactPackV11;
   charts?: PlotV11[];
+  myMoneySummary?: string;
   publishedIndexSummary?: string;
   llmCall: (args: {
     systemPrompt: string;
@@ -285,11 +287,13 @@ export async function writeWholeEditionV115(
 
   const userPrompt = buildWholeEditionUserPromptV115({
     audience: input.audience,
+    tone: input.tone,
     region: input.region,
     cadence: input.cadence,
     periodFrom: input.period[0],
     periodTo: input.period[1],
     factPackSummaryJson,
+    myMoneySummary: input.myMoneySummary,
     publishedIndexSummary: input.publishedIndexSummary,
   });
 

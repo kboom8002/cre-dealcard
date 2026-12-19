@@ -148,10 +148,27 @@ function resolvePublisherLabel(rawSource: string | null | undefined, url: string
   if (host.includes("lkp.news")) return "LKP뉴스";
   if (host.includes("dailian")) return "데일리안";
   if (host.includes("newspim")) return "뉴스핌";
+  if (host.includes("ppss.kr")) return "PPSS";
+  if (host.includes("hankyung")) return "한국경제";
   if (host.includes("economist")) return "이코노미스트";
   const label = host ? host.split(".")[0] : "";
   if (label && label !== "news") return label.toUpperCase();
   return isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도";
+}
+
+/**
+ * Hyper-local Korean CRE sub-region entity tagger (resolves legacy `regions: ['all']` news).
+ */
+export function inferStandardRegionFromText(text: string): string | null {
+  if (!text) return null;
+  if (/(강남|서초|역삼|테헤란로|신사동|청담|압구정|방배|논현|도산대로|센터필드)/.test(text)) return "gbd";
+  if (/(성수|뚝섬|서울숲|구의동|동서울|광진구|건대)/.test(text)) return "seongsu";
+  if (/(여의도|영등포|당산|양평동|문래)/.test(text)) return "ybd";
+  if (/(마포|홍대|합정|서교|연남|용산|한남|이태원|공덕)/.test(text)) return "mapo";
+  if (/(종로|중구|광화문|서촌|경복궁서측|회현|명동|을지로|충무로|시청)/.test(text)) return "cbd";
+  if (/(송파|잠실|문정|강동|풍납|길동|천호|암사)/.test(text)) return "songpa";
+  if (/(분당|판교|백현|서현|정자)/.test(text)) return "bundang";
+  return null;
 }
 
 export function formatKoreanWonShort(won: bigint): string {
@@ -240,11 +257,17 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       attribution: publisher,
     });
 
+    const rawDbRegion = (Array.isArray(row.regions) && row.regions[0]) || "";
+    const inferredRegion =
+      rawDbRegion && rawDbRegion !== "all"
+        ? rawDbRegion
+        : inferStandardRegionFromText(`${title} ${row.summary ?? ""}`) ?? input.region;
+
     const fact: FactV11 = {
       id: `fact-news-${String(row.id ?? facts.length)}`,
       sourceIds: [sid],
       eventId: String(row.event_cluster_id || `ev-news-${row.id ?? facts.length}`),
-      region: (Array.isArray(row.regions) && row.regions[0]) || input.region,
+      region: inferredRegion,
       asset: String(row.channel ?? "commercial"),
       stage: "observation",
       structure: "other",

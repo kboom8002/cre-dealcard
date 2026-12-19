@@ -56,6 +56,7 @@ export interface UseNewsletterServerDraftSyncOptions {
   /** v11.5 스튜디오 3-칩 & 표지/L3 메타데이터 보존 (옵셔널) */
   deskPrompt?: import("@/domain/magazine/v11/types").DeskPrompt | null;
   brokerDeskComment?: string;
+  myMoneyImpact?: import("@/domain/magazine/v11/my-money-calculator").MyMoneyImpact | null;
   initialUpdatedAt: string | null;
   onDraftBootstrapped: (result: {
     editionId: string;
@@ -101,6 +102,7 @@ export function useNewsletterServerDraftSync(
     targetSegment,
     deskPrompt,
     brokerDeskComment,
+    myMoneyImpact,
     initialUpdatedAt,
     onDraftBootstrapped,
     onServerSynced,
@@ -177,6 +179,9 @@ export function useNewsletterServerDraftSync(
     if (typeof brokerDeskComment === "string" && brokerDeskComment.trim().length > 0) {
       content.brokerDeskComment = brokerDeskComment.trim();
     }
+    if (myMoneyImpact) {
+      content.myMoneyImpact = myMoneyImpact;
+    }
 
     return {
       title: headline.trim(),
@@ -221,6 +226,7 @@ export function useNewsletterServerDraftSync(
     targetSegment,
     deskPrompt,
     brokerDeskComment,
+    myMoneyImpact,
   ]);
 
   const signature = useMemo(

@@ -13,11 +13,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callMagazineJson } from "@/lib/magazine/llm-guard";
 import { todayKst } from "@/lib/magazine/kst";
+import { enrichTopNewsSummaries } from "./article-fact-enricher";
 import { buildFactPackFromRows, type RawMacroRow, type RawNewsRow, type RawTransactionRow } from "./fact-pack-builder";
+import { loadDiverseMacroSnapshot } from "./finance-series-loader";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { evaluateGatesG07ToG10, stripIncompleteAdsAndReapprove } from "./gates-g07-g10";
 import { computeCanonicalSha256 } from "./hash";
 import { widths } from "./math-and-slots";
+import { computeMyMoneyImpact, type MyMoneyImpact } from "./my-money-calculator";
 import { rankAndSelectTopics, type TopicCandidate } from "./topic-ranker";
 import type { EditionArtifactV115, FactPackV11, GateEvaluationReport, PlotV11 } from "./types";
 import { attachV115FieldsToEditionContent } from "./v11-ensemble-runner";
@@ -28,6 +31,7 @@ export interface RunV11LiveEditionInput {
   cadence: "daily" | "weekly" | "monthly";
   regionKey: string;
   audience: "buyer" | "owner";
+  tone?: "positive" | "neutral" | "negative";
   periodKey: string;
   cutoffIso?: string;
   /** 직전 주기(일간→주간→월간)에 이미 노출된 eventId 집합 — 가능하면 비중복 기사 우선 편성 */
@@ -38,6 +42,7 @@ export interface RunV11LiveEditionResult {
   status: "verified" | "held";
   artifact: EditionArtifactV115;
   pack: FactPackV11;
+  myMoneyImpact: MyMoneyImpact;
   editionContentPatch: Record<string, unknown>;
   g01To06: GateEvaluationReport;
   g07To10: GateEvaluationReport;
@@ -247,13 +252,13 @@ export async function runV11LiveEditionGeneration(
   const period = resolvePeriodBounds(input.cadence, kstToday);
   const targetCardCount = input.cadence === "daily" ? 3 : 4;
 
-  // 1) Load live rows from DB (fail-closed on query error; explicitly fetch target-region txs!)
-  const [newsRes, txRes, gbdTxRes, macroRes] = await Promise.all([
+  // 1) Load live rows from DB (solving ASCII period_label trap via loadDiverseMacroSnapshot)
+  const [newsRes, txRes, gbdTxRes, macroSnapshot] = await Promise.all([
     input.supabase
       .from("external_news")
       .select("id, title, summary, url, source, published_at, created_at, regions, event_cluster_id, channel")
       .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(80),
+      .limit(100),
     input.supabase
       .from("external_transactions")
       .select("id, district, dong, address, transaction_price, building_area, land_area, transaction_date, usage_type, building_type, cdeal_type, share_dealing_type, is_provisional, sigungu_code")
@@ -267,15 +272,10 @@ export async function runV11LiveEditionGeneration(
           .order("transaction_date", { ascending: false })
           .limit(40)
       : Promise.resolve({ data: [], error: null }),
-    input.supabase
-      .from("market_macro_series")
-      .select("id, provider, series_code, region_key, period_type, period_label, value, unit, is_provisional, source_citation, fetched_at")
-      .order("period_label", { ascending: false })
-      .limit(20),
+    loadDiverseMacroSnapshot(input.supabase),
   ]);
   if (newsRes.error) throw new Error(`external_news load failed: ${newsRes.error.message}`);
   if (txRes.error) throw new Error(`external_transactions load failed: ${txRes.error.message}`);
-  if (macroRes.error) throw new Error(`market_macro_series load failed: ${macroRes.error.message}`);
 
   const filteredNews = ((newsRes.data ?? []) as RawNewsRow[]).filter(isHighValueCreNews);
   const rawTxMap = new Map<string, RawTransactionRow>();
@@ -284,7 +284,14 @@ export async function runV11LiveEditionGeneration(
     if (!rawTxMap.has(k)) rawTxMap.set(k, r);
   }
   const mergedTxRows = [...rawTxMap.values()];
-  const macroRows = (macroRes.data ?? []) as RawMacroRow[];
+  const macroRows: RawMacroRow[] = macroSnapshot.rows;
+
+  // Deterministic "내 돈 환산" cashflow & RTI impact (zero LLM mental math)
+  const myMoneyImpact = computeMyMoneyImpact({
+    annualRatePct: macroSnapshot.corpLoanRate?.value ?? 4.55,
+    ltvRatio: 0.6,
+    rtiTarget: 1.5,
+  });
 
   const fullPack = buildFactPackFromRows({
     id: `pack-v115-live-${input.cadence}-${input.regionKey}-${input.periodKey}`,
@@ -311,9 +318,12 @@ export async function runV11LiveEditionGeneration(
   const balanced = selectChannelBalancedFacts(poolForBalance, input.cadence);
   const selectedEventIds = new Set(balanced.map((s) => s.eventId));
   const focusedFacts = fullPack.facts.filter((f) => selectedEventIds.has(f.eventId));
-  // Always keep latest 2 macro facts as grounding context (without crowding out lead cards)
-  const topMacroFacts = fullPack.facts.filter((f) => f.structure === "macro").slice(0, 2);
-  const combinedFacts = [...focusedFacts, ...topMacroFacts];
+  // Include diverse macro facts as context (KTB 3Y daily, base rate, corp loan) without crowding out lead cards
+  const preferredMacroCodes = new Set(["BOK_KTB_3Y_DAILY", "BOK_CORP_BOND_AA3Y_DAILY", "BOK_BASE_RATE", "BOK_CORP_LOAN_NEW"]);
+  const contextMacroFacts = fullPack.facts
+    .filter((f) => f.structure === "macro" && f.seriesId && preferredMacroCodes.has(f.seriesId))
+    .slice(0, 4);
+  const combinedFacts = [...focusedFacts, ...contextMacroFacts];
   const focusedSourceIds = new Set(combinedFacts.flatMap((f) => f.sourceIds));
   const focusedPackBase = {
     id: fullPack.id,
@@ -335,12 +345,15 @@ export async function runV11LiveEditionGeneration(
       ? buildMonthlyChartsFromRows(mergedTxRows, macroRows, input.regionKey)
       : [];
 
-  // Enrich news summaries (380 chars) for LLM grounding without truncating core facts
+  // Enrich news summaries (DB 420 chars + safe HTTPS full-snippet fetch for up to 3 top selected news rows)
+  const selectedNewsRows = filteredNews.filter((r) => selectedEventIds.has(String(r.event_cluster_id || `ev-news-${r.id}`)));
+  const fetchedSnippets = await enrichTopNewsSummaries(selectedNewsRows, { maxFetch: 3, timeoutMs: 3500 });
   const newsSummaryById = new Map<string, string>();
   for (const r of filteredNews) {
-    const cleanSum = String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 380);
+    const idKey = `fact-news-${String(r.id)}`;
+    const cleanSum = fetchedSnippets.get(idKey) ?? String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 420);
     if (r.id !== undefined && cleanSum) {
-      newsSummaryById.set(`fact-news-${String(r.id)}`, cleanSum);
+      newsSummaryById.set(idKey, cleanSum);
     }
   }
   const enrichedFacts = focusedPack.facts.map((f) => ({
@@ -355,10 +368,12 @@ export async function runV11LiveEditionGeneration(
   const { draft, gateReport: g01To06, repaired } = await writeWholeEditionV115({
     cadence: input.cadence,
     audience: input.audience,
+    tone: input.tone,
     region: input.regionKey,
     period,
     pack: promptPack,
     charts: monthlyCharts,
+    myMoneySummary: myMoneyImpact.summaryLine,
     llmCall: async ({ systemPrompt, userPrompt }) => {
       const { data, response } = await callMagazineJson(
         {
@@ -396,12 +411,16 @@ export async function runV11LiveEditionGeneration(
   const status: "verified" | "held" =
     finalG16.status !== "BLOCK" && g07To10.status !== "BLOCK" ? "verified" : "held";
 
-  const editionContentPatch = attachV115FieldsToEditionContent({}, cleaned.artifact, focusedPack);
+  const editionContentPatch = {
+    ...attachV115FieldsToEditionContent({}, cleaned.artifact, focusedPack),
+    myMoneyImpact,
+  };
 
   return {
     status,
     artifact: cleaned.artifact,
     pack: focusedPack,
+    myMoneyImpact,
     editionContentPatch,
     g01To06: finalG16,
     g07To10,

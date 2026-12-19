@@ -4,9 +4,11 @@ import {
   buildFactPackFromRows,
   computeCanonicalSha256,
   computeFactPackHash,
+  computeMyMoneyImpact,
   evaluateGatesG01ToG06,
   evaluateGatesG07ToG10,
   formatSmallSampleRangeOrMedian,
+  inferStandardRegionFromText,
   installmentCap2026,
   leadIssues,
   normalizeKoreanNumberCommas,
@@ -650,5 +652,43 @@ describe("TopicRanker & Reverse-Order Whole-Edition Writer", () => {
     });
     expect(pack.sources.some((s) => s.publisher === "뉴스센터코리아")).toBe(true);
     expect(pack.sources.some((s) => s.publisher === "LKP뉴스")).toBe(true);
+  });
+
+  it("computes deterministic LTV 60% my-money impact and RTI 1.5x rent", () => {
+    const impact = computeMyMoneyImpact({ annualRatePct: 4.55, ltvRatio: 0.6, rtiTarget: 1.5 });
+    // 100억 * 0.6 = 60억; 60억 * 4.55% / 12 = 22,750,000원 (2,275만 원)
+    expect(impact.per100EokMonthlyWon).toBe(22_750_000);
+    expect(impact.per100EokMonthlyLabel).toBe("2,275만 원");
+    expect(impact.per10EokMonthlyWon).toBe(2_275_000);
+    // +0.25%p on 60억 / 12 = 1,250,000원 (125만 원)
+    expect(impact.per100EokPlus25bpMonthlyDeltaLabel).toBe("125만 원");
+    expect(impact.per10EokPlus25bpDeltaWon).toBe(125_000);
+    // RTI 1.5x on 22,750,000 = 34,125,000 -> 3,413만 원
+    expect(impact.rti15MinMonthlyRentPer100EokLabel).toBe("3,413만 원");
+    expect(impact.summaryLine).toContain("LTV 60%");
+    expect(impact.summaryLine).toContain("4.55%");
+  });
+
+  it("tags hyper-local sub-regions and maps PPSS/한국경제 publishers", () => {
+    expect(inferStandardRegionFromText("테헤란로 센터필드 리파이낸싱")).toBe("gbd");
+    expect(inferStandardRegionFromText("동서울터미널 현대화 사업")).toBe("seongsu");
+    expect(inferStandardRegionFromText("경복궁 서촌 한옥 상권 변화")).toBe("cbd");
+    expect(inferStandardRegionFromText("판교 테크노밸리 오피스 공실")).toBe("bundang");
+    expect(inferStandardRegionFromText("전국 기준금리 동결 전망")).toBeNull();
+
+    const pack = buildFactPackFromRows({
+      id: "pack-region-pub",
+      mode: "live",
+      cutoffIso: CUTOFF,
+      region: "gbd",
+      newsRows: [
+        { id: "10", title: "서촌 상권 리포트", source: "https://ppss.kr/archives/1", url: "https://ppss.kr/archives/1", regions: ["all"], published_at: CUTOFF },
+        { id: "11", title: "센터필드 오피스 투자", source: "https://www.hankyung.com/article/1", url: "https://www.hankyung.com/article/1", regions: ["all"], published_at: CUTOFF },
+      ],
+    });
+    expect(pack.sources.some((s) => s.publisher === "PPSS")).toBe(true);
+    expect(pack.sources.some((s) => s.publisher === "한국경제")).toBe(true);
+    expect(pack.facts.some((f) => f.id === "fact-news-10" && f.region === "cbd")).toBe(true);
+    expect(pack.facts.some((f) => f.id === "fact-news-11" && f.region === "gbd")).toBe(true);
   });
 });

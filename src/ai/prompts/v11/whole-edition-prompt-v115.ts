@@ -7,11 +7,13 @@
 
 export interface WholeEditionPromptInput {
   audience: "buyer" | "owner";
+  tone?: "positive" | "neutral" | "negative";
   region: string;
   cadence: "daily" | "weekly" | "monthly";
   periodFrom: string;
   periodTo: string;
   factPackSummaryJson: string;
+  myMoneySummary?: string;
   publishedIndexSummary?: string;
 }
 
@@ -69,8 +71,23 @@ export const WHOLE_EDITION_SYSTEM_PROMPT_V115 = `당신은 한국 경제지 상�
   - 출력 JSON만 반환합니다.`;
 
 export function buildWholeEditionUserPromptV115(input: WholeEditionPromptInput): string {
+  const toneGuide =
+    input.tone === "positive"
+      ? "관점: positive (기회·협상 여력을 앞세우되 반대 근거 1줄 병기)"
+      : input.tone === "negative"
+        ? "관점: negative (리스크·이자/공실 부담을 먼저 짚고 보수적 기준 제시)"
+        : "관점: neutral (호재와 부담을 균형 있게 제시)";
+  const audienceGuide =
+    input.audience === "owner"
+      ? "독자 관점: 보유 건물주(owner) — 모든 카드 pointLabel은 '보유 포인트'로 쓰고 재계약·대환·보유세·매각 시점으로 맺습니다."
+      : "독자 관점: 매수 검토자(buyer) — 모든 카드 pointLabel은 '매수 포인트'로 쓰고 진입가·금리·임대수익·실사로 맺습니다.";
+
   return [
-    `독자: ${input.audience} | 권역: ${input.region} | 주기: ${input.cadence} | 기간: ${input.periodFrom} ~ ${input.periodTo}`,
+    `독자: ${input.audience} | ${toneGuide} | 권역: ${input.region} | 주기: ${input.cadence} | 기간: ${input.periodFrom} ~ ${input.periodTo}`,
+    audienceGuide,
+    input.myMoneySummary
+      ? `\n[서버 결정론 '내 돈 환산' 계산값 — 금융·금리 카드에서 임의 암산하지 말고 아래 수치를 그대로 인용하십시오]\n${input.myMoneySummary}`
+      : "",
     input.publishedIndexSummary
       ? `\n[기발행 사건 인덱스 (중복 시 한 문장으로만 연결)]\n${input.publishedIndexSummary}`
       : "",

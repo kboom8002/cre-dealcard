@@ -1222,11 +1222,14 @@ export function useNewsletterStudioDraftState() {
   );
 
   const [brokerDeskComment, setBrokerDeskComment] = useState<string>("");
+  const [generatedMyMoneyImpact, setGeneratedMyMoneyImpact] = useState<import("@/domain/magazine/v11/my-money-calculator").MyMoneyImpact | null>(null);
   const activeSavedEditionForDesk = editionId ? editions.find((e) => e.id === editionId) ?? null : null;
   const deskPrompt = activeSavedEditionForDesk?.deskPrompt ?? null;
+  const myMoneyImpact = generatedMyMoneyImpact ?? activeSavedEditionForDesk?.myMoneyImpact ?? null;
 
   useEffect(() => {
     setBrokerDeskComment(activeSavedEditionForDesk?.brokerDeskComment ?? "");
+    setGeneratedMyMoneyImpact(null);
   }, [editionId, activeSavedEditionForDesk?.brokerDeskComment]);
 
   const autosave = useNewsletterServerDraftSync({
@@ -1234,7 +1237,7 @@ export function useNewsletterStudioDraftState() {
     isPublished, cadence, effectiveSlotSlug, issueDateStr, headline, summary, briefingTitle,
     briefingBody, regionFocus, marketTemp, toneStance, showMarketTempBadge, monthlyRegion, monthlyPairId,
     monthlyCharts, selectedDealIds, dealComments, unitIssues, preferredRegions,
-    preferredChannels, sections, targetSegment, deskPrompt, brokerDeskComment,
+    preferredChannels, sections, targetSegment, deskPrompt, brokerDeskComment, myMoneyImpact,
     initialUpdatedAt: currentServerEditionUpdatedAt,
     onDraftBootstrapped: handleServerDraftBootstrapped,
     onServerSynced: handleServerDraftSynced,
@@ -3222,5 +3225,7 @@ export function useNewsletterStudioDraftState() {
     deskPrompt,
     brokerDeskComment,
     setBrokerDeskComment,
+    myMoneyImpact,
+    setMyMoneyImpact: setGeneratedMyMoneyImpact,
   };
 }

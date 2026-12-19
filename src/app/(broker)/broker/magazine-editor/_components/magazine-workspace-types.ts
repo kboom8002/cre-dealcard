@@ -124,6 +124,8 @@ export interface SavedEditionSummary {
   /** v11.5 스튜디오 중개사의 한마디 3-칩 프롬프트 */
   deskPrompt?: import("@/domain/magazine/v11/types").DeskPrompt | null;
   brokerDeskComment?: string;
+  /** v11.5 서버 결정론 내 돈 환산(LTV 60% · RTI 1.5배) 요약 */
+  myMoneyImpact?: import("@/domain/magazine/v11/my-money-calculator").MyMoneyImpact | null;
 }
 
 export interface LocalNewsletterDraft {
@@ -674,6 +676,14 @@ export function mapServerEditionRowToSummary(
       : null;
   const extractedBrokerDeskComment =
     typeof content.brokerDeskComment === "string" ? content.brokerDeskComment : "";
+  const rawMyMoney = content.myMoneyImpact;
+  const extractedMyMoneyImpact =
+    rawMyMoney &&
+    typeof rawMyMoney === "object" &&
+    typeof (rawMyMoney as Record<string, unknown>).per10EokMonthlyLabel === "string" &&
+    typeof (rawMyMoney as Record<string, unknown>).per100EokMonthlyLabel === "string"
+      ? (rawMyMoney as import("@/domain/magazine/v11/my-money-calculator").MyMoneyImpact)
+      : null;
 
   return {
     id: rowId,
@@ -689,6 +699,7 @@ export function mapServerEditionRowToSummary(
     briefingBody: extractedBriefing,
     deskPrompt: extractedDeskPrompt,
     brokerDeskComment: extractedBrokerDeskComment,
+    myMoneyImpact: extractedMyMoneyImpact,
     marketTemp: restoredMarketTemp,
     toneStance: extractedToneStance,
     showMarketTempBadge: extractedShowMarketTempBadge,

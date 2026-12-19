@@ -9,6 +9,8 @@ import {
 } from "@/components/magazine-editor/DealSlotAssigner";
 import { AxiosIssuesEditorPanel } from "@/components/magazine-editor/AxiosIssuesEditorPanel";
 import { BrokerDeskChipPrompt } from "@/components/magazine-editor/BrokerDeskChipPrompt";
+import { V115StudioToolkitBar } from "@/components/magazine-editor/V115StudioToolkitBar";
+import type { MyMoneyImpact } from "@/domain/magazine/v11/my-money-calculator";
 import type { DeskPrompt } from "@/domain/magazine/v11/types";
 import { AiCommentRecommendButton } from "@/components/broker/studio/AiCommentRecommendButton";
 import { VoiceToBriefingButton } from "@/components/broker/studio/VoiceToBriefingButton";
@@ -122,6 +124,15 @@ export interface NewsletterContentStepPanelProps {
   deskPrompt?: DeskPrompt | null;
   brokerDeskComment?: string;
   onChangeBrokerDeskComment?: (next: string, selectedChipIndex?: number) => void;
+  /** v11.5 스튜디오 보조 툴킷 (내 돈 환산 · 매수자/건물주 재생성 · UAT 한 줄 피드백) */
+  editionId?: string | null;
+  myMoneyImpact?: MyMoneyImpact | null;
+  onApplyV115GeneratedDraft?: (payload: {
+    myMoneyImpact: MyMoneyImpact;
+    editionContentPatch: Record<string, unknown>;
+    audience: "buyer" | "owner";
+    tone: "positive" | "neutral" | "negative";
+  }) => void;
 }
 
 export function NewsletterContentStepPanel({
@@ -192,6 +203,9 @@ export function NewsletterContentStepPanel({
   deskPrompt,
   brokerDeskComment = "",
   onChangeBrokerDeskComment,
+  editionId,
+  myMoneyImpact,
+  onApplyV115GeneratedDraft,
 }: NewsletterContentStepPanelProps) {
   const [localStatTuneOpen, setLocalStatTuneOpen] = React.useState<boolean>(() =>
     monthlyCharts.some((c) => c.sourceMode === "broker_custom"),
@@ -727,6 +741,16 @@ export function NewsletterContentStepPanel({
           onChangeComment={onChangeBrokerDeskComment}
         />
       )}
+
+      <V115StudioToolkitBar
+        editionId={editionId}
+        cadence={cadence}
+        regionKey={monthlyRegion}
+        initialAudience={targetSegment === "seller" ? "owner" : "buyer"}
+        initialTone={toneStance}
+        myMoneyImpact={myMoneyImpact}
+        onApplyGeneratedDraft={onApplyV115GeneratedDraft}
+      />
 
       {/* 2. 핵심 시장 이슈 5선 + M4 톤·근거 경고 배너 */}
       {toneDecision.requiresAck && (
