@@ -651,6 +651,10 @@ export function DealCardEditorColumn({
                     return;
                   }
                   e.preventDefault();
+                  if (resolvedImStatus === "none" && onCreateLinkedIm) {
+                    onCreateLinkedIm();
+                    return;
+                  }
                   if (onOpenImTarget) {
                     onOpenImTarget(resolvedImHref);
                   } else {

@@ -5,9 +5,14 @@
  *   본문(Zone A) -> KPI -> 카드 제목(.hl) -> 포인트(Zone B) -> 브리핑 3선(결론부터) -> 표지 -> 카톡 L1
  */
 
+export type V115VoicePreset = "calm_advisor" | "field_broker" | "yield_focused";
+export type V115MarketTemp = "적극 매수" | "선별 매수" | "관망" | "조정 대기" | "위기 경계";
+
 export interface WholeEditionPromptInput {
   audience: "buyer" | "owner";
   tone?: "positive" | "neutral" | "negative";
+  marketTemp?: V115MarketTemp | null;
+  voicePreset?: V115VoicePreset;
   region: string;
   cadence: "daily" | "weekly" | "monthly";
   periodFrom: string;
@@ -71,12 +76,28 @@ export const WHOLE_EDITION_SYSTEM_PROMPT_V115 = `당신은 한국 경제지 상�
   - 출력 JSON만 반환합니다.`;
 
 export function buildWholeEditionUserPromptV115(input: WholeEditionPromptInput): string {
+  const effectiveTone =
+    input.tone ??
+    (input.marketTemp === "적극 매수"
+      ? "positive"
+      : input.marketTemp === "조정 대기" || input.marketTemp === "위기 경계"
+        ? "negative"
+        : "neutral");
   const toneGuide =
-    input.tone === "positive"
-      ? "관점: positive (기회·협상 여력을 앞세우되 반대 근거 1줄 병기)"
-      : input.tone === "negative"
-        ? "관점: negative (리스크·이자/공실 부담을 먼저 짚고 보수적 기준 제시)"
+    effectiveTone === "positive"
+      ? "관점: positive (기회·협상 여력을 앞세우되 반대 근거 1줄 병기, Zone A 사실·수치는 불변)"
+      : effectiveTone === "negative"
+        ? "관점: negative (리스크·이자/공실 부담을 먼저 짚고 보수적 기준 제시, Zone A 사실·수치는 불변)"
         : "관점: neutral (호재와 부담을 균형 있게 제시)";
+  const marketTempGuide = input.marketTemp
+    ? `시장 분위기(거래 온도): ${input.marketTemp} — 브리핑 결론과 Zone B(포인트)의 온도감에만 반영하며 Zone A 사실·수치·출처는 절대 변조하지 마십시오.`
+    : "";
+  const voiceGuide =
+    input.voicePreset === "field_broker"
+      ? "말투(field_broker): 현장 중개사형 — 단일 전문가 경어체(‘~했습니다/~있습니다/~입니다’)를 유지하면서 계약·명도·임차인 협상 등 실무 확인 순서를 또렷하게 안내합니다. 구어체·반말·과장 금지."
+      : input.voicePreset === "yield_focused"
+        ? "말투(yield_focused): 수익률 중심형 — 단일 전문가 경어체(‘~했습니다/~있습니다/~입니다’)를 유지하면서 월 이자·RTI·평당가·공실 비용 등 숫자 대비를 중심으로 짚습니다. 근거 없는 수익률 창작 금지."
+        : "말투(calm_advisor): 차분한 자문가형 — 단일 전문가 경어체(‘~했습니다/~있습니다/~입니다’)를 유지하면서 시장 구조와 장단점 균형을 차분하게 설명합니다.";
   const audienceGuide =
     input.audience === "owner"
       ? "독자 관점: 보유 건물주(owner) — 모든 카드 pointLabel은 '보유 포인트'로 쓰고 재계약·대환·보유세·매각 시점으로 맺습니다."
@@ -84,6 +105,8 @@ export function buildWholeEditionUserPromptV115(input: WholeEditionPromptInput):
 
   return [
     `독자: ${input.audience} | ${toneGuide} | 권역: ${input.region} | 주기: ${input.cadence} | 기간: ${input.periodFrom} ~ ${input.periodTo}`,
+    marketTempGuide,
+    voiceGuide,
     audienceGuide,
     input.myMoneySummary
       ? `\n[서버 결정론 '내 돈 환산' 계산값 — 금융·금리 카드에서 임의 암산하지 말고 아래 수치를 그대로 인용하십시오]\n${input.myMoneySummary}`

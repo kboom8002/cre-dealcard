@@ -2806,6 +2806,7 @@ function DealCardsWorkspaceInner() {
           showUndoToast({
             message: "메모에서 딜카드를 생성했어요! 아래 항목을 확인하고 다듬어 보세요.",
             variant: "success",
+            durationMs: 2500,
           });
         } finally {
           setIsGeneratingFromMemo(false);
@@ -2984,6 +2985,7 @@ function DealCardsWorkspaceInner() {
           showUndoToast({
             message: "메모에서 딜카드를 생성했어요! 아래 항목을 확인하고 다듬어 보세요.",
             variant: "success",
+            durationMs: 2500,
           });
         } else {
           showUndoToast({
@@ -4326,6 +4328,8 @@ function DealCardsWorkspaceInner() {
       const nextActive = pickNewestDealCard(remaining) ?? remaining[0];
       if (nextActive) {
         resolvedActiveIdRef.current = nextActive.id;
+        pendingRouteQueryIdRef.current = nextActive.id;
+        lastSyncedQueryIdRef.current = nextActive.id;
         setSelectedId(nextActive.id);
         setCurrentCard4(nextActive.card4);
         setSyncedBuildingId(nextActive.id);

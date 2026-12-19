@@ -179,9 +179,7 @@ function UndoToastOverlay({
       : "border-l-4 border-l-amber-500";
 
   const positionClass =
-    toast.variant === "destructive" || toast.variant === "warning"
-      ? "top-16 left-1/2 -translate-x-1/2 lg:top-16 lg:bottom-auto lg:left-auto lg:right-6 lg:translate-x-0"
-      : "bottom-24 left-1/2 -translate-x-1/2 lg:top-16 lg:bottom-auto lg:left-auto lg:right-6 lg:translate-x-0";
+    "top-16 left-1/2 -translate-x-1/2 lg:top-16 lg:bottom-auto lg:left-auto lg:right-6 lg:translate-x-0";
 
   return (
     <div

@@ -742,8 +742,10 @@ export function runNewsletterContentSuitabilityGate(
 
   // 8. W5 하드 불변식 (V-NL-HEADFACT / V-NL-REGION / V-NL-COUNT / V-NL-OWN-LISTING / V-NL-SRC-LABEL / V-NL-LAG-DIR / V-NL-MUSTCARRY / V-NL-DEAL-STATE / V-NL-FOOTER)
   const briefingStr = asSuitabilityString(safeContent.briefing ?? safeContent.ai_briefing ?? safeContent.summary);
+  // v11.5 Unified 생성본은 주간·월간 기본 4장을 표준으로 발행하므로 legacy simple(3건) 상한을 오적용하지 않는다.
+  const isV115Engine = safeContent.engineVersion === 'v11.5';
   const effectiveMode: NewsletterCopyFormatMode =
-    opts.formatMode ?? (safeContent.format === 'simple' ? 'simple' : 'standard');
+    opts.formatMode ?? (safeContent.format === 'simple' && !isV115Engine ? 'simple' : 'standard');
 
   // V-NL-OWN-LISTING: 시장 브리핑·헤드라인에 자사 매물 미화 문구 차단
   const frontMarketCopy = `${headline} ${briefingStr}`.trim();

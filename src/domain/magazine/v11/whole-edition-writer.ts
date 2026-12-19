@@ -13,6 +13,8 @@ import { z } from "zod";
 import {
   WHOLE_EDITION_SYSTEM_PROMPT_V115,
   buildWholeEditionUserPromptV115,
+  type V115MarketTemp,
+  type V115VoicePreset,
 } from "@/ai/prompts/v11/whole-edition-prompt-v115";
 import { formatKoreanWonShort } from "./fact-pack-builder";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
@@ -76,6 +78,8 @@ export interface WriteWholeEditionInput {
   cadence: "daily" | "weekly" | "monthly";
   audience: "buyer" | "owner";
   tone?: "positive" | "neutral" | "negative";
+  marketTemp?: V115MarketTemp | null;
+  voicePreset?: V115VoicePreset;
   region: string;
   period: [string, string];
   pack: FactPackV11;
@@ -288,6 +292,8 @@ export async function writeWholeEditionV115(
   const userPrompt = buildWholeEditionUserPromptV115({
     audience: input.audience,
     tone: input.tone,
+    marketTemp: input.marketTemp,
+    voicePreset: input.voicePreset,
     region: input.region,
     cadence: input.cadence,
     periodFrom: input.period[0],

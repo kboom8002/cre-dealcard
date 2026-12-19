@@ -10,12 +10,15 @@ export interface V115StudioToolkitBarProps {
   regionKey?: string;
   initialAudience?: "buyer" | "owner";
   initialTone?: "positive" | "neutral" | "negative";
+  initialMarketTemp?: "적극 매수" | "선별 매수" | "관망" | "조정 대기" | "위기 경계" | null;
   myMoneyImpact?: MyMoneyImpact | null;
   onApplyGeneratedDraft?: (payload: {
     myMoneyImpact: MyMoneyImpact;
     editionContentPatch: Record<string, unknown>;
     audience: "buyer" | "owner";
     tone: "positive" | "neutral" | "negative";
+    marketTemp: "적극 매수" | "선별 매수" | "관망" | "조정 대기" | "위기 경계" | null;
+    voicePreset: "calm_advisor" | "field_broker" | "yield_focused";
   }) => void;
 }
 
@@ -55,11 +58,14 @@ export function V115StudioToolkitBar({
   regionKey,
   initialAudience = "buyer",
   initialTone = "neutral",
+  initialMarketTemp = null,
   myMoneyImpact,
   onApplyGeneratedDraft,
 }: V115StudioToolkitBarProps) {
   const [audience, setAudience] = useState<"buyer" | "owner">(initialAudience);
   const [tone, setTone] = useState<"positive" | "neutral" | "negative">(initialTone);
+  const [marketTemp, setMarketTemp] = useState<"적극 매수" | "선별 매수" | "관망" | "조정 대기" | "위기 경계" | "">(initialMarketTemp ?? "");
+  const [voicePreset, setVoicePreset] = useState<"calm_advisor" | "field_broker" | "yield_focused">("calm_advisor");
   const [generating, setGenerating] = useState(false);
   const [genMessage, setGenMessage] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
 
@@ -83,6 +89,8 @@ export function V115StudioToolkitBar({
           regionKey: normalizeRegionKey(regionKey),
           audience,
           tone,
+          marketTemp: marketTemp || null,
+          voicePreset,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -102,10 +110,14 @@ export function V115StudioToolkitBar({
           editionContentPatch: patch,
           audience,
           tone,
+          marketTemp: marketTemp || null,
+          voicePreset,
         });
         setGenMessage({
           tone: "ok",
-          text: `${audience === "owner" ? "건물주" : "매수자"} 관점 v11.5 초안을 반영했습니다.`,
+          text: `${audience === "owner" ? "건물주" : "매수자"} · ${
+            voicePreset === "field_broker" ? "현장 중개사형" : voicePreset === "yield_focused" ? "수익률 중심형" : "차분한 자문가형"
+          } v11.5 초안을 반영했습니다.`,
         });
       }
     } catch {
@@ -213,6 +225,47 @@ export function V115StudioToolkitBar({
                 <option value="positive">긍정</option>
                 <option value="neutral">중립</option>
                 <option value="negative">방어</option>
+              </select>
+              <select
+                aria-label="거래 온도"
+                data-testid="v115-market-temp-select"
+                value={marketTemp}
+                onChange={(e) =>
+                  setMarketTemp(
+                    e.target.value as
+                      | "적극 매수"
+                      | "선별 매수"
+                      | "관망"
+                      | "조정 대기"
+                      | "위기 경계"
+                      | "",
+                  )
+                }
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-900"
+              >
+                <option value="">거래 온도(자동)</option>
+                <option value="적극 매수">적극 매수</option>
+                <option value="선별 매수">선별 매수</option>
+                <option value="관망">관망</option>
+                <option value="조정 대기">조정 대기</option>
+                <option value="위기 경계">위기 경계</option>
+              </select>
+              <select
+                aria-label="말투 스타일"
+                data-testid="v115-voice-preset-select"
+                value={voicePreset}
+                onChange={(e) =>
+                  setVoicePreset(
+                    e.target.value === "field_broker" || e.target.value === "yield_focused"
+                      ? e.target.value
+                      : "calm_advisor",
+                  )
+                }
+                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-slate-900"
+              >
+                <option value="calm_advisor">차분한 자문가형</option>
+                <option value="field_broker">현장 중개사형</option>
+                <option value="yield_focused">수익률 중심형</option>
               </select>
               <button
                 type="button"

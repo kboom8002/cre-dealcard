@@ -861,13 +861,15 @@ function MagazineEditorWorkspace() {
               s.persistLocalDraft({});
             }}
             editionId={s.editionId}
+            marketTemp={s.marketTemp}
             myMoneyImpact={s.myMoneyImpact}
-            onApplyV115GeneratedDraft={({ myMoneyImpact: nextImpact, editionContentPatch, audience, tone }) => {
+            onApplyV115GeneratedDraft={({ myMoneyImpact: nextImpact, editionContentPatch, audience, tone, marketTemp: nextTemp }) => {
               s.setMyMoneyImpact(nextImpact);
               const nextSeg = audience === "owner" ? "seller" : "buyer";
+              const resolvedTemp = nextTemp ?? mapToneStanceToMarketTemp(tone);
               s.setTargetSegment(nextSeg);
               s.setToneStance(tone);
-              s.setMarketTemp(mapToneStanceToMarketTemp(tone));
+              s.setMarketTemp(resolvedTemp);
               const nextHeadline = typeof editionContentPatch.headline === "string" ? editionContentPatch.headline : s.headline;
               const nextBriefing = typeof editionContentPatch.briefing === "string" ? editionContentPatch.briefing : s.briefingBody;
               const nextIssues = Array.isArray(editionContentPatch.unitIssues)
@@ -889,6 +891,7 @@ function MagazineEditorWorkspace() {
                 monthlyCharts: nextCharts,
                 targetSegment: nextSeg,
                 toneStance: tone,
+                marketTemp: resolvedTemp,
               });
             }}
           />

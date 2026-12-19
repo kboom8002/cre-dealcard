@@ -422,8 +422,8 @@ export function buildEightTrendAnalyses(
       },
     ],
     explanationHeading: excludeLargest ? "최고가 1건 제외 기준 비교" : "최고가 거래를 빼면 어떨까요?",
-    explanationBody: `9월(${prevEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(p1.largestKrw / 100_000_000)}억 제외 시 ${prevExEok.toLocaleString("ko-KR")}억 원)과 10월(${curEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(c1.largestKrw / 100_000_000)}억 제외 시 ${curExEok.toLocaleString("ko-KR")}억 원)의 차이는 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원입니다.`,
-    formulaNote: `산식: 제외 후 증감 = (10월 합계 − 10월 최고가) − (9월 합계 − 9월 최고가) = ${curExEok} − ${prevExEok} = ${diffExEok}억 원`,
+    explanationBody: `9월(${prevEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(p1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${prevExEok.toLocaleString("ko-KR")}억 원)과 10월(${curEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(c1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${curExEok.toLocaleString("ko-KR")}억 원)의 차이는 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원입니다.`,
+    formulaNote: `산식: 제외 후 증감 = (10월 합계 − 10월 최고가) − (9월 합계 − 9월 최고가) = ${curExEok.toLocaleString("ko-KR")} − ${prevExEok.toLocaleString("ko-KR")} = ${diffExEok.toLocaleString("ko-KR")}억 원`,
     exclusionNote: ledger1.contract.caveat,
     previews: {
       magazine: {

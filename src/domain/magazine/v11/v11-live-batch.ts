@@ -32,6 +32,8 @@ export interface RunV11LiveEditionInput {
   regionKey: string;
   audience: "buyer" | "owner";
   tone?: "positive" | "neutral" | "negative";
+  marketTemp?: import("@/ai/prompts/v11/whole-edition-prompt-v115").V115MarketTemp | null;
+  voicePreset?: import("@/ai/prompts/v11/whole-edition-prompt-v115").V115VoicePreset;
   periodKey: string;
   cutoffIso?: string;
   /** 직전 주기(일간→주간→월간)에 이미 노출된 eventId 집합 — 가능하면 비중복 기사 우선 편성 */
@@ -369,6 +371,8 @@ export async function runV11LiveEditionGeneration(
     cadence: input.cadence,
     audience: input.audience,
     tone: input.tone,
+    marketTemp: input.marketTemp,
+    voicePreset: input.voicePreset,
     region: input.regionKey,
     period,
     pack: promptPack,

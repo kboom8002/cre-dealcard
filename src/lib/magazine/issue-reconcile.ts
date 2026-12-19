@@ -44,8 +44,12 @@ export function extractTrackedUnitNumbers(text: string): Map<string, Set<string>
   return map;
 }
 
+const BENCHMARK_COMPARE_RE = /(평균|대비|전망|전국|서울|강남|분당|판교|전월|전주|전년|이전|종전|~|↔)/;
+
 /**
  * 기준 문구(primaryText)와 파생 문구(secondaryText) 사이에 동일 단위의 숫자가 어긋나는지 검사한다.
+ * - 연도(1900~2100년)와 기간(1~99년)은 같은 '년' 단위로 오인하지 않도록 분리한다.
+ * - 비교 문맥(서울 평균 vs 권역 등)에서 공존하는 다른 대상 수치는 오탐으로 경보하지 않는다.
  */
 export function findUnitNumberDivergence(
   primaryText: string,
@@ -53,11 +57,29 @@ export function findUnitNumberDivergence(
 ): UnitNumberDivergence[] {
   const pMap = extractTrackedUnitNumbers(primaryText);
   const sMap = extractTrackedUnitNumbers(secondaryText);
+  const isCompareContext =
+    BENCHMARK_COMPARE_RE.test(primaryText) || BENCHMARK_COMPARE_RE.test(secondaryText);
   const divergences: UnitNumberDivergence[] = [];
   for (const [unit, sNums] of sMap.entries()) {
     const pNums = pMap.get(unit);
     if (!pNums || pNums.size === 0) continue;
-    const mismatches = [...sNums].filter((n) => !pNums.has(n));
+    let mismatches = [...sNums].filter((n) => !pNums.has(n));
+    if (unit === '년') {
+      const pHasOnlyYears = [...pNums].every((n) => Number(n) >= 1900 && Number(n) <= 2100);
+      const pHasOnlyDurations = [...pNums].every((n) => Number(n) > 0 && Number(n) < 100);
+      mismatches = mismatches.filter((n) => {
+        const val = Number(n);
+        if (pHasOnlyDurations && val >= 1900 && val <= 2100) return false;
+        if (pHasOnlyYears && val > 0 && val < 100) return false;
+        return true;
+      });
+    }
+    if (isCompareContext && unit !== '건' && sNums.size >= 2) {
+      continue;
+    }
+    if (isCompareContext && (unit === '만' || unit === '억' || unit === '%') && pNums.size >= 1 && sNums.size >= 2) {
+      continue;
+    }
     if (mismatches.length > 0) {
       divergences.push({
         unit,

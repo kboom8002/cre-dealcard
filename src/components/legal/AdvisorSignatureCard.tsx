@@ -167,7 +167,7 @@ export function AdvisorSignatureCard({
         <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-3">
           <dl
             data-testid={statutoryTestId}
-            className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-[15px] text-slate-900 tabular-nums"
+            className="grid grid-cols-1 gap-y-2 text-[15px] text-slate-900 tabular-nums"
           >
             {(statutory.phone
               ? statutory.items
@@ -184,16 +184,12 @@ export function AdvisorSignatureCard({
                 item.key === 'phone' && /\d{2,4}[-.\s]?\d{3,4}[-.\s]?\d{4}/.test(item.value);
               const isNumericCode =
                 item.key === 'office_reg_number' || isDialablePhone;
-              const isFullRow =
-                item.key === 'office_address' || item.key === 'company';
               return (
                 <div
                   key={item.key}
-                  className={`flex items-baseline gap-2.5 break-keep ${
-                    isFullRow ? 'sm:col-span-2' : ''
-                  }`}
+                  className="flex items-baseline gap-2.5 break-keep"
                 >
-                  <dt className="w-16 shrink-0 font-bold text-slate-600">
+                  <dt className="w-20 shrink-0 font-bold text-slate-600 whitespace-nowrap">
                     {item.label}
                   </dt>
                   <dd
@@ -202,7 +198,7 @@ export function AdvisorSignatureCard({
                     }
                     className={`min-w-0 flex-1 font-semibold text-[#0F172A] ${
                       isNumericCode
-                        ? 'tabular-nums'
+                        ? 'tabular-nums whitespace-nowrap'
                         : 'break-keep [overflow-wrap:anywhere]'
                     }`}
                   >

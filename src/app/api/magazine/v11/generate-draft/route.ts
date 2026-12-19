@@ -30,6 +30,13 @@ const BodySchema = z.object({
   regionKey: z.enum(STANDARD_REGION_KEYS).default("gbd"),
   audience: z.enum(["buyer", "owner"]).default("buyer"),
   tone: z.enum(["positive", "neutral", "negative"]).default("neutral"),
+  marketTemp: z
+    .enum(["적극 매수", "선별 매수", "관망", "조정 대기", "위기 경계"])
+    .nullable()
+    .optional(),
+  voicePreset: z
+    .enum(["calm_advisor", "field_broker", "yield_focused"])
+    .default("calm_advisor"),
   periodKey: z
     .string()
     .trim()
@@ -62,7 +69,7 @@ export async function POST(request: NextRequest) {
       return jsonError("INVALID_INPUT", "생성 옵션을 확인해 주세요.", 400);
     }
 
-    const { cadence, regionKey, audience, tone } = parsed.data;
+    const { cadence, regionKey, audience, tone, marketTemp, voicePreset } = parsed.data;
     const periodKey = parsed.data.periodKey ?? todayKst();
     const supabase = createServiceClient();
 
@@ -72,6 +79,8 @@ export async function POST(request: NextRequest) {
       regionKey,
       audience,
       tone,
+      marketTemp: marketTemp ?? null,
+      voicePreset,
       periodKey,
     });
 

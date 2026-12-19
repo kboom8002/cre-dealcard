@@ -374,7 +374,7 @@ export function useImServerHydration({
         freshStarterItem = createBlankImItem({
           id: `im-doc-fresh-${suffix}`,
           buildingId: `bld-fresh-${suffix}`,
-          updatedAt: "",
+          updatedAt: new Date().toISOString(),
           ownerUserId: initialUid,
           brokerName: profileDefaultsRef.current.brokerName,
           brokerageName: profileDefaultsRef.current.brokerageName,

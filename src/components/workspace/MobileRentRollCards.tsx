@@ -7,6 +7,7 @@ import type {
   RentRollStatus,
 } from "@/lib/rent-roll/tsv-parser";
 import {
+  computeEffectiveMonthlyRentManwon,
   formatKoreanCurrencyReadout,
   parseManwonCellInput,
 } from "@/lib/rent-roll/tsv-parser";
@@ -784,6 +785,25 @@ export function MobileRentRollCards({
             </div>
           )}
 
+          {currentStatus === "unconfirmed" && (
+            <div
+              data-testid="mobile-rr-unconfirmed-unlock-banner"
+              className="rounded-lg border border-blue-300 bg-blue-50 p-3 flex flex-wrap items-center justify-between gap-2"
+            >
+              <span className="text-sm font-bold text-blue-950 break-keep">
+                상태가 [미확인]이라 보증금·월세가 잠겨 있습니다.
+              </span>
+              <button
+                type="button"
+                data-testid="mobile-rr-unlock-occupied-btn"
+                onClick={() => handleStatusChange(safeFloorIndex, "occupied")}
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer whitespace-nowrap"
+              >
+                임대 중으로 바꾸고 입력
+              </button>
+            </div>
+          )}
+
           {/* Top Priority 1: Deposit & Monthly Rent side-by-side within first mobile screen */}
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -976,6 +996,96 @@ export function MobileRentRollCards({
               })()}
             </div>
           </div>
+
+          {/* Rent-Free & Effective Rent (Optional, for occupied units) */}
+          {currentStatus === "occupied" && (() => {
+            const termVal = currentFloor.leaseTermMonths ?? 24;
+            const rfVal = currentFloor.rentFreeMonths ?? 0;
+            const eff = computeEffectiveMonthlyRentManwon({
+              monthlyRentManwon: currentFloor.monthlyRentManwon,
+              leaseTermMonths: termVal,
+              rentFreeMonths: rfVal,
+            });
+            return (
+              <div
+                data-testid="mobile-rr-rent-free-box"
+                className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-slate-900">
+                    렌트프리 반영 (선택)
+                  </span>
+                  {eff && (
+                    <span
+                      data-testid="mobile-rr-effective-rent-readout"
+                      className="text-sm font-extrabold text-blue-900 tabular-nums"
+                    >
+                      실질 월 {eff.effectiveMonthlyManwon.toLocaleString("ko-KR")}만 원
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor={`mobile-rr-term-${currentRowKey}`}
+                      className="block text-xs font-semibold text-slate-600 mb-1"
+                    >
+                      계약기간 (개월)
+                    </label>
+                    <input
+                      id={`mobile-rr-term-${currentRowKey}`}
+                      data-testid="mobile-rr-lease-term-input"
+                      type="number"
+                      min={1}
+                      max={120}
+                      inputMode="numeric"
+                      value={currentFloor.leaseTermMonths ?? ""}
+                      placeholder="기본 24"
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        const n = raw ? Math.max(1, Math.min(120, Math.round(Number(raw)))) : undefined;
+                        handleUpdateRow(safeFloorIndex, { leaseTermMonths: n });
+                      }}
+                      className="w-full min-h-[44px] px-2.5 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-900 text-right tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor={`mobile-rr-rf-${currentRowKey}`}
+                      className="block text-xs font-semibold text-slate-600 mb-1"
+                    >
+                      렌트프리 (개월)
+                    </label>
+                    <input
+                      id={`mobile-rr-rf-${currentRowKey}`}
+                      data-testid="mobile-rr-rent-free-input"
+                      type="number"
+                      min={0}
+                      max={24}
+                      step={0.5}
+                      inputMode="decimal"
+                      value={currentFloor.rentFreeMonths ?? ""}
+                      placeholder="예: 2"
+                      onChange={(e) => {
+                        const raw = e.target.value.trim();
+                        const n = raw ? Math.max(0, Math.min(24, Number(raw))) : undefined;
+                        handleUpdateRow(safeFloorIndex, {
+                          rentFreeMonths: Number.isFinite(n as number) ? n : undefined,
+                        });
+                      }}
+                      className="w-full min-h-[44px] px-2.5 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-900 text-right tabular-nums"
+                    />
+                  </div>
+                </div>
+                {eff && (
+                  <p className="text-xs font-medium text-slate-600 tabular-nums">
+                    {eff.leaseTermMonths}개월 중 {eff.rentFreeMonths}개월 무상 · 연 환산 감액 약{" "}
+                    {eff.annualSavingsManwon.toLocaleString("ko-KR")}만 원
+                  </p>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="border-t border-[#E2E8F0] pt-3 space-y-4">
             {/* Status selector: 3 primary chips + collapsible secondary statuses */}

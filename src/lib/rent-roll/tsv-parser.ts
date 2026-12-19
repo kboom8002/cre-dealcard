@@ -62,11 +62,41 @@ export interface RentRollRowItem {
   maintenanceParseError?: ManwonParseErrorKind;
   isProvisionalDuplicate?: boolean;
   leaseExpiry: string;
+  leaseTermMonths?: number;
+  rentFreeMonths?: number;
   normalizedExpiry?: string;
   isExpired?: boolean;
   status: RentRollStatus;
   unitMistakeWarning?: string;
   note?: string;
+}
+
+export function computeEffectiveMonthlyRentManwon(row: {
+  monthlyRentManwon?: number;
+  leaseTermMonths?: number;
+  rentFreeMonths?: number;
+}): {
+  nominalMonthlyManwon: number;
+  effectiveMonthlyManwon: number;
+  leaseTermMonths: number;
+  rentFreeMonths: number;
+  annualSavingsManwon: number;
+} | null {
+  const rent = Number(row.monthlyRentManwon);
+  const rf = Number(row.rentFreeMonths);
+  const term = Number(row.leaseTermMonths ?? 24);
+  if (!Number.isFinite(rent) || rent <= 0) return null;
+  if (!Number.isFinite(rf) || rf <= 0) return null;
+  if (!Number.isFinite(term) || term <= 0 || rf >= term) return null;
+  const effectiveMonthlyManwon = Math.round(((rent * (term - rf)) / term) * 10) / 10;
+  const annualSavingsManwon = Math.round(((rent - effectiveMonthlyManwon) * 12) * 10) / 10;
+  return {
+    nominalMonthlyManwon: rent,
+    effectiveMonthlyManwon,
+    leaseTermMonths: term,
+    rentFreeMonths: rf,
+    annualSavingsManwon,
+  };
 }
 
 const BARE_UNITLESS_CONFIRM_THRESHOLD = 100_000;
