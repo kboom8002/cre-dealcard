@@ -12,7 +12,8 @@
  *   G06: Tax/CRE finance precision (2026 2-bracket installment cap, 별도합산 rate/deduction, RTI, inverse rate illusion)
  */
 
-import { computeCanonicalSha256, installmentCap2026, leadIssues, widths } from "./math-and-slots";
+import { computeCanonicalSha256 } from "./hash";
+import { installmentCap2026, leadIssues, widths } from "./math-and-slots";
 import type {
   CardV115,
   CopyV11,

@@ -8,7 +8,7 @@
  *  - G10: Fixture isolation in live mode, approval hash lock, consent & opt-out enforcement
  */
 
-import { computeCanonicalSha256 } from "./math-and-slots";
+import { computeCanonicalSha256 } from "./hash";
 import type {
   AdV115,
   EditionArtifactV115,

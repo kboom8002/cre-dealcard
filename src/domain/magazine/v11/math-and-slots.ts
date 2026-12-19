@@ -6,7 +6,6 @@
  * and server-owned `{{slot}}` binding engine.
  */
 
-import { createHash } from "node:crypto";
 import type { FactV11, SlotBinding } from "./types";
 
 const MICRO_M2_PER_SQM = 1_000_000n;
@@ -128,26 +127,6 @@ export function formatSmallSampleRangeOrMedian(
     label: `${fmt(median)}${unitSuffix} (${clean.length}건 중앙값)`,
     representative: Math.round(median * 100) / 100,
   };
-}
-
-/**
- * 결정론적 SHA-256 해시 생성 (canonical JSON 직렬화).
- */
-export function computeCanonicalSha256(value: unknown): string {
-  const canonical = stableStringify(value);
-  return createHash("sha256").update(canonical, "utf8").digest("hex");
-}
-
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => stableStringify(v)).join(",")}]`;
-  }
-  const obj = value as Record<string, unknown>;
-  const keys = Object.keys(obj).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`).join(",")}}`;
 }
 
 /**

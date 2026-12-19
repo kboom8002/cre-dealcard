@@ -1,4 +1,5 @@
 export * from "./types";
+export * from "./hash";
 export * from "./math-and-slots";
 export * from "./gates-g01-g06";
 export * from "./gates-g07-g10";
