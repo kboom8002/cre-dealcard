@@ -356,7 +356,20 @@ export async function getAggregatedBrokerHomeData(
     lifecycleQuery = lifecycleQuery.limit(CANONICAL_IM_FETCH_LIMITS.lifecycleEvents);
   }
 
-  const [profileRes, brokerRow, buildingsRes, activityRes, lifecycleRes, wsRes] = await Promise.all([
+  let cbQuery: any = dbClient
+    .from("activity_events")
+    .select("id, entity_type, event_type, entity_id, actor_id, metadata, created_at");
+  const canQueryCallbacks =
+    cbQuery && typeof cbQuery.in === "function" && typeof cbQuery.or === "function";
+  if (canQueryCallbacks) {
+    cbQuery = cbQuery
+      .or(`actor_id.eq.${userId},broker_id.eq.${userId}`)
+      .in("event_type", ["call_note_recorded", "callback_status_updated"])
+      .order("created_at", { ascending: false })
+      .limit(200);
+  }
+
+  const [profileRes, brokerRow, buildingsRes, activityRes, lifecycleRes, wsRes, cbResEarly] = await Promise.all([
     dbClient
       .from("profiles")
       .select("display_name, photo_url, role, company, phone")
@@ -391,6 +404,9 @@ export async function getAggregatedBrokerHomeData(
       items: [] as WorkspaceItemRecord[],
       tableAvailable: false,
     })),
+    canQueryCallbacks
+      ? Promise.resolve(cbQuery).catch(() => ({ data: [] as CallbackActivityRow[], error: null }))
+      : Promise.resolve({ data: [] as CallbackActivityRow[], error: null }),
   ]);
 
   const profileData = (profileRes?.data ?? {}) as Record<string, unknown>;
@@ -875,6 +891,57 @@ export async function getAggregatedBrokerHomeData(
   let inboxQueryOk = !activityRes?.error;
   let magazineQueryOk = false;
 
+  // Start magazine_editions queries in parallel with Wave 2 (docsRes & inboxResult) to cut sequential DB RTTs
+  const brokerKeysForMag = Array.from(
+    new Set([brokerSlug, userId].filter((v): v is string => Boolean(v))),
+  );
+  let preEdQuery: any = null;
+  let preCountQuery: any = null;
+  try {
+    preEdQuery = dbClient
+      .from("magazine_editions")
+      .select("id, status, title, edition_label, updated_at, created_at");
+    preCountQuery = dbClient
+      .from("magazine_editions")
+      .select("id", { count: "exact", head: true });
+    if (preEdQuery) {
+      if (brokerKeysForMag.length > 1 && typeof preEdQuery.in === "function") {
+        preEdQuery = preEdQuery.in("broker_id", brokerKeysForMag);
+        if (preCountQuery && typeof preCountQuery.in === "function") {
+          preCountQuery = preCountQuery.in("broker_id", brokerKeysForMag);
+        }
+      } else if (typeof preEdQuery.eq === "function") {
+        preEdQuery = preEdQuery.eq("broker_id", userId);
+        if (preCountQuery && typeof preCountQuery.eq === "function") {
+          preCountQuery = preCountQuery.eq("broker_id", userId);
+        }
+      }
+      if (typeof preEdQuery.neq === "function") {
+        preEdQuery = preEdQuery.neq("status", "archived");
+      }
+      if (preCountQuery && typeof preCountQuery.neq === "function") {
+        preCountQuery = preCountQuery.neq("status", "archived");
+      }
+      if (typeof preEdQuery.order === "function") {
+        preEdQuery = preEdQuery.order("updated_at", { ascending: false });
+      }
+      if (typeof preEdQuery.limit === "function") {
+        preEdQuery = preEdQuery.limit(50);
+      }
+    }
+  } catch {
+    preEdQuery = null;
+    preCountQuery = null;
+  }
+  const magazineParallelPromise = preEdQuery
+    ? Promise.all([
+        Promise.resolve(preEdQuery).catch(() => ({ error: new Error("mag_query_failed"), data: null })),
+        preCountQuery && typeof preCountQuery.neq === "function"
+          ? Promise.resolve(preCountQuery).catch(() => null)
+          : Promise.resolve(null),
+      ])
+    : Promise.resolve([null, null] as const);
+
   let pendingInboxCount = 0;
   let docsTruncated = false;
   const docImCandidates: HomeImCandidateRow[] = [];
@@ -1028,45 +1095,8 @@ export async function getAggregatedBrokerHomeData(
     created_at: string | null;
   }> = [];
   try {
-    const brokerKeys = Array.from(
-      new Set([brokerSlug, userId].filter((v): v is string => Boolean(v))),
-    );
-    let edQuery: any = dbClient
-      .from("magazine_editions")
-      .select("id, status, title, edition_label, updated_at, created_at");
-    let countQuery: any = dbClient
-      .from("magazine_editions")
-      .select("id", { count: "exact", head: true });
-    if (edQuery) {
-      if (brokerKeys.length > 1 && typeof edQuery.in === "function") {
-        edQuery = edQuery.in("broker_id", brokerKeys);
-        if (countQuery && typeof countQuery.in === "function") {
-          countQuery = countQuery.in("broker_id", brokerKeys);
-        }
-      } else if (typeof edQuery.eq === "function") {
-        edQuery = edQuery.eq("broker_id", userId);
-        if (countQuery && typeof countQuery.eq === "function") {
-          countQuery = countQuery.eq("broker_id", userId);
-        }
-      }
-      if (typeof edQuery.neq === "function") {
-        edQuery = edQuery.neq("status", "archived");
-      }
-      if (countQuery && typeof countQuery.neq === "function") {
-        countQuery = countQuery.neq("status", "archived");
-      }
-      if (typeof edQuery.order === "function") {
-        edQuery = edQuery.order("updated_at", { ascending: false });
-      }
-      if (typeof edQuery.limit === "function") {
-        edQuery = edQuery.limit(50);
-      }
-      const [edRes, countRes] = await Promise.all([
-        edQuery,
-        countQuery && typeof countQuery.neq === "function"
-          ? Promise.resolve(countQuery).catch(() => null)
-          : Promise.resolve(null),
-      ]);
+    if (preEdQuery) {
+      const [edRes, countRes] = await magazineParallelPromise;
       if (!edRes?.error) {
         magazineQueryOk = true;
         const edRows = Array.isArray(edRes?.data) ? edRes.data : [];
@@ -1368,6 +1398,7 @@ export async function getAggregatedBrokerHomeData(
     const kt = `${act.kind || "dealcard"}:${act.title.trim()}`;
     kindTitleCounts.set(kt, (kindTitleCounts.get(kt) || 0) + 1);
   }
+  const duplicateSeqByKt = new Map<string, number>();
   for (const act of recentActivities) {
     const kt = `${act.kind || "dealcard"}:${act.title.trim()}`;
     const isDuplicateTitle = (kindTitleCounts.get(kt) || 0) > 1;
@@ -1375,10 +1406,13 @@ export async function getAggregatedBrokerHomeData(
     if (act.kind === "magazine" && cleanEdition && cleanEdition !== act.title.trim()) {
       act.disambiguator = cleanEdition;
     } else if (isDuplicateTitle) {
-      act.disambiguator =
+      const seq = (duplicateSeqByKt.get(kt) || 0) + 1;
+      duplicateSeqByKt.set(kt, seq);
+      const readableTag =
         cleanEdition && cleanEdition !== act.title.trim()
-          ? `${cleanEdition} · #${act.id.slice(0, 6)}`
-          : `#${act.id.slice(0, 6)}`;
+          ? cleanEdition
+          : act.timeAgo || act.statusText || `${seq}번 항목`;
+      act.disambiguator = readableTag;
     } else if (resumeItem && resumeItem.id === act.id && resumeItem.kind === act.kind && cleanEdition && cleanEdition !== act.title.trim()) {
       act.disambiguator = cleanEdition;
     }
@@ -1450,26 +1484,11 @@ export async function getAggregatedBrokerHomeData(
     };
   }
 
-  // Fetch dedicated callback activities so general activity 100-row limit cannot evict confirmed callbacks
-  let dedicatedCallbackRows: CallbackActivityRow[] = [];
-  try {
-    let cbQuery: any = dbClient
-      .from("activity_events")
-      .select("id, entity_type, event_type, entity_id, actor_id, metadata, created_at");
-    if (cbQuery && typeof cbQuery.in === "function" && typeof cbQuery.or === "function") {
-      cbQuery = cbQuery
-        .or(`actor_id.eq.${userId},broker_id.eq.${userId}`)
-        .in("event_type", ["call_note_recorded", "callback_status_updated"])
-        .order("created_at", { ascending: false })
-        .limit(200);
-      const cbRes = await cbQuery;
-      if (!cbRes?.error && Array.isArray(cbRes?.data)) {
-        dedicatedCallbackRows = cbRes.data as CallbackActivityRow[];
-      }
-    }
-  } catch {
-    dedicatedCallbackRows = [];
-  }
+  // Dedicated callback activities were fetched in Wave 1 Promise.all to avoid an extra sequential DB RTT
+  const dedicatedCallbackRows: CallbackActivityRow[] =
+    !cbResEarly?.error && Array.isArray(cbResEarly?.data)
+      ? (cbResEarly.data as CallbackActivityRow[])
+      : [];
 
   const seenActIds = new Set<string>();
   const combinedCallbackActs: CallbackActivityRow[] = [];

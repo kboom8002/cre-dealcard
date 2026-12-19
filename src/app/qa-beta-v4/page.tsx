@@ -15,6 +15,7 @@ import {
   type BetaV4VerdictStatus,
 } from '@/lib/testguide/beta-v4-post-coevolution-data';
 import { copyText } from '@/lib/ux/clipboard';
+import { GoldenPathUnifiedCard } from '@/components/testguide/GoldenPathUnifiedCard';
 
 const TRACK_TABS: readonly {
   key: BetaV4TrackTab;
@@ -348,6 +349,7 @@ export default function QaBetaV4Page() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pt-5 space-y-5">
+        <GoldenPathUnifiedCard />
         {/* Tester Profile & Quick Workspace Launcher */}
         <section className="rounded-2xl border border-[#CBD5E1] bg-white p-4 sm:p-5 shadow-2xs space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
