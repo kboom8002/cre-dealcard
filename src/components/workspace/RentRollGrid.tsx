@@ -24,6 +24,9 @@ import {
 import {
   findDependentMergedContractRows,
   formatCanonicalRentRollAmountReadout,
+  getRentRollRowDepositManwon,
+  getRentRollRowMaintenanceManwon,
+  getRentRollRowMonthlyRentManwon,
   resolveCanonicalRentRollAmountState,
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
@@ -3582,7 +3585,7 @@ export function RentRollGrid({
                         const depDisabled = depCanonState === "inactive";
                         const depDisplay =
                           depCanonState === "value" || depCanonState === "explicitZero"
-                            ? String(row.depositManwon ?? 0)
+                            ? String(getRentRollRowDepositManwon(row))
                             : depCanonState === "invalid"
                             ? row.depositRawInput ?? ""
                             : "";
@@ -3668,7 +3671,7 @@ export function RentRollGrid({
                         const rentDisabled = rentCanonState === "inactive";
                         const rentDisplay =
                           rentCanonState === "value" || rentCanonState === "explicitZero"
-                            ? String(row.monthlyRentManwon ?? 0)
+                            ? String(getRentRollRowMonthlyRentManwon(row))
                             : rentCanonState === "invalid"
                             ? row.monthlyRentRawInput ?? ""
                             : "";
@@ -3757,7 +3760,7 @@ export function RentRollGrid({
                             maintCanonState === "invalid"
                               ? row.maintenanceRawInput ?? ""
                               : maintCanonState === "value" || maintCanonState === "explicitZero"
-                              ? String(row.maintenanceManwon ?? 0)
+                              ? String(getRentRollRowMaintenanceManwon(row))
                               : "";
                           return (
                             <div>

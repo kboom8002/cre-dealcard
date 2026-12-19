@@ -25,6 +25,7 @@ import {
   type CallbackActivityRow,
 } from "@/domain/inbox/callback-schedule";
 import { countActiveDealcardsAndMemos } from "@/lib/broker/dealcard-count";
+import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
 
 export interface BrokerHomeStatutoryStatus {
   isComplete: boolean;
@@ -1197,7 +1198,7 @@ export async function getAggregatedBrokerHomeData(
     if (!isPublishedOrDoneStatus(d.status) || d.hasUnpublishedEdits) {
       draftCandidates.push({
         id: d.id,
-        title: d.name || d.address || d.area_signal || "작업 중인 딜카드",
+        title: stripInternalTestPrefix(d.name || d.address || d.area_signal) || "작업 중인 딜카드",
         editionLabel: d.address || null,
         updated_at: d.content_updated_at || d.updated_at,
         created_at: d.created_at,
@@ -1211,7 +1212,7 @@ export async function getAggregatedBrokerHomeData(
     if (!isPublishedOrDoneStatus(imRep.status) || imRep.hasUnpublishedEdits) {
       draftCandidates.push({
         id: imRep.id,
-        title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
+        title: stripInternalTestPrefix(imRep.name || imRep.address || imRep.area_signal) || "작업 중인 제안서(IM)",
         editionLabel: imRep.address || null,
         updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
         created_at: imRep.createdAt,
@@ -1267,7 +1268,7 @@ export async function getAggregatedBrokerHomeData(
       bld.status === "published" || bld.status === "sent" || bld.status === "public_signal_ready";
     recentPublishedCandidates.push({
       id: bld.id,
-      title: bld.name || bld.address || bld.area_signal || "작업 중인 매물",
+      title: stripInternalTestPrefix(bld.name || bld.address || bld.area_signal) || "작업 중인 매물",
       editionLabel: bld.address || null,
       updated_at: bld.content_updated_at || bld.updated_at,
       created_at: bld.created_at,
@@ -1283,7 +1284,7 @@ export async function getAggregatedBrokerHomeData(
     const isPub = imRep.status === "published" || imRep.status === "sent";
     recentPublishedCandidates.push({
       id: imRep.id,
-      title: imRep.name || imRep.address || imRep.area_signal || "작업 중인 제안서(IM)",
+      title: stripInternalTestPrefix(imRep.name || imRep.address || imRep.area_signal) || "작업 중인 제안서(IM)",
       editionLabel: imRep.address || null,
       updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
       created_at: imRep.createdAt,

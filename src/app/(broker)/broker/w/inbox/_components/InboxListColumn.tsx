@@ -266,9 +266,9 @@ export function InboxListColumn({
               onClick={() => onFilterChange("todo")}
               className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] hover:bg-slate-50 cursor-pointer flex flex-wrap items-center justify-center gap-x-1"
             >
-              <span className="font-semibold text-[#475569] break-keep">회신할 요청</span>
+              <span className="font-semibold text-[#475569] whitespace-nowrap">회신 대기</span>
               <span
-                className={`font-extrabold tabular-nums ${
+                className={`font-extrabold tabular-nums whitespace-nowrap ${
                   effectivePendingCount > 0 ? "text-[#B45309]" : "text-[#475569]"
                 }`}
               >
@@ -276,9 +276,9 @@ export function InboxListColumn({
               </span>
             </button>
             <div className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] flex flex-wrap items-center justify-center gap-x-1">
-              <span className="font-semibold text-[#475569] break-keep">오늘 다시 연락</span>
+              <span className="font-semibold text-[#475569] whitespace-nowrap">오늘 연락</span>
               <span
-                className={`font-extrabold tabular-nums ${
+                className={`font-extrabold tabular-nums whitespace-nowrap ${
                   dueCallbackCount > 0 ? "text-[#1E40AF]" : "text-[#475569]"
                 }`}
               >
@@ -290,8 +290,8 @@ export function InboxListColumn({
               onClick={() => onFilterChange("anonymous")}
               className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] hover:bg-slate-50 cursor-pointer flex flex-wrap items-center justify-center gap-x-1"
             >
-              <span className="font-semibold text-[#475569] break-keep">익명으로 본 매물</span>
-              <span className="font-extrabold tabular-nums text-[#334155]">{anonymousCount}건</span>
+              <span className="font-semibold text-[#475569] whitespace-nowrap">익명 열람</span>
+              <span className="font-extrabold tabular-nums text-[#334155] whitespace-nowrap">{anonymousCount}건</span>
             </button>
           </div>
         );
@@ -599,7 +599,7 @@ export function InboxListColumn({
           type="search"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="이름, 회사명, 연락처, 매물 검색"
+          placeholder="이름·회사·연락처·매물 검색"
           className="min-h-[44px] w-full rounded-md border border-[#64748B] hover:border-[#334155] bg-white pl-9 pr-3 py-1 text-base font-medium text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
         />
       </div>

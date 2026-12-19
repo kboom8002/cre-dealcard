@@ -63,49 +63,52 @@ function classifyIssueProvenance(issue: AxiosUnitIssue): IssueProvenanceKind {
 }
 
 function summarizeIssuesProvenance(issues: readonly AxiosUnitIssue[]): {
-  kind: "live" | "curated_example" | "manual_unverified" | "mixed";
+  kind: "live" | "sourced" | "curated_example" | "manual_unverified" | "mixed";
   label: string;
   liveCount: number;
+  sourcedCount: number;
   curatedCount: number;
   manualCount: number;
 } {
   let liveCount = 0;
+  let sourcedCount = 0;
   let curatedCount = 0;
   let manualCount = 0;
   for (const iss of issues) {
     const k = classifyIssueProvenance(iss);
     if (k === "live") liveCount += 1;
     else if (k === "curated_example") curatedCount += 1;
+    else if (formatShortIssueSource({ sources: iss.sources, url: iss.url })) sourcedCount += 1;
     else manualCount += 1;
   }
   if (issues.length > 0 && curatedCount === issues.length) {
-    return { kind: "curated_example", label: "참고 예시", liveCount, curatedCount, manualCount };
+    return { kind: "curated_example", label: "참고 예시", liveCount, sourcedCount, curatedCount, manualCount };
   }
   if (issues.length > 0 && liveCount === issues.length) {
-    return { kind: "live", label: "실시간 수집", liveCount, curatedCount, manualCount };
+    return { kind: "live", label: "실시간 수집", liveCount, sourcedCount, curatedCount, manualCount };
   }
-  if (issues.length > 0 && liveCount === 0 && curatedCount === 0) {
+  if (issues.length > 0 && sourcedCount === issues.length) {
+    return { kind: "sourced", label: "출처 확인됨", liveCount, sourcedCount, curatedCount, manualCount };
+  }
+  if (issues.length > 0 && liveCount === 0 && curatedCount === 0 && sourcedCount === 0) {
     return {
       kind: "manual_unverified",
       label: "수기 · 출처 미확인",
       liveCount,
+      sourcedCount,
       curatedCount,
       manualCount,
     };
   }
-  if (liveCount > 0) {
-    return {
-      kind: "mixed",
-      label: `실시간 ${liveCount}건 · 미확인 ${manualCount + curatedCount}건`,
-      liveCount,
-      curatedCount,
-      manualCount,
-    };
-  }
+  const parts: string[] = [];
+  if (liveCount > 0) parts.push(`실시간 ${liveCount}건`);
+  if (sourcedCount > 0) parts.push(`출처 확인 ${sourcedCount}건`);
+  if (manualCount + curatedCount > 0) parts.push(`미확인 ${manualCount + curatedCount}건`);
   return {
-    kind: "manual_unverified",
-    label: "수기 · 출처 미확인",
+    kind: liveCount > 0 ? "mixed" : sourcedCount > 0 ? "sourced" : "manual_unverified",
+    label: parts.join(" · ") || "수기 · 출처 미확인",
     liveCount,
+    sourcedCount,
     curatedCount,
     manualCount,
   };
@@ -291,7 +294,9 @@ export function AxiosIssuesEditorPanel({
                       ? "rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-sm font-bold text-amber-900 whitespace-nowrap"
                       : provenanceSummary.kind === "live"
                         ? "rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-sm font-bold text-[#047857] whitespace-nowrap"
-                        : "rounded bg-slate-100 border border-slate-300 px-2 py-0.5 text-sm font-bold text-slate-800 whitespace-nowrap"
+                        : provenanceSummary.kind === "sourced"
+                          ? "rounded bg-sky-50 border border-sky-200 px-2 py-0.5 text-sm font-bold text-sky-800 whitespace-nowrap"
+                          : "rounded bg-slate-100 border border-slate-300 px-2 py-0.5 text-sm font-bold text-slate-800 whitespace-nowrap"
                   }
                 >
                   {provenanceSummary.label}

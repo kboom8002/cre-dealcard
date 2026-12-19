@@ -1043,7 +1043,17 @@ export function TrendsWorkspaceClient({
         >
           기준 변경을 반영해 새 분석과 문안을 확인하고 있습니다...
         </div>
-      ) : !activeDetail || activeDetail.state === "withheld" || activeDetail.availabilityState === "delayed" ? (
+      ) : !activeDetail ? (
+        <div
+          data-testid="trends-right-empty-box"
+          className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1 text-[#475569]"
+        >
+          <p className="font-extrabold text-base text-[#19253B]">선택한 분석이 없습니다</p>
+          <p className="text-sm leading-relaxed">
+            왼쪽에서 분석 항목을 선택하거나 &lsquo;전체 동향 보기&rsquo;를 눌러 주세요.
+          </p>
+        </div>
+      ) : activeDetail.state === "withheld" || activeDetail.availabilityState === "delayed" ? (
         <div
           data-testid="trends-right-withheld-box"
           className="rounded-xl border border-amber-200 bg-[#FFF6E6] p-4 space-y-1 text-[#704515]"

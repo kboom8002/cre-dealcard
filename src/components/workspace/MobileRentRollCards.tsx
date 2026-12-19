@@ -13,6 +13,9 @@ import {
 } from "@/lib/rent-roll/tsv-parser";
 import {
   formatCanonicalRentRollAmountReadout,
+  getRentRollRowDepositManwon,
+  getRentRollRowMaintenanceManwon,
+  getRentRollRowMonthlyRentManwon,
   resolveCanonicalRentRollAmountState,
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
@@ -818,7 +821,7 @@ export function MobileRentRollCards({
               {(() => {
                 const depDisplay =
                   depCanonState === "value" || depCanonState === "explicitZero"
-                    ? String(currentFloor.depositManwon ?? 0)
+                    ? String(getRentRollRowDepositManwon(currentFloor))
                     : depCanonState === "invalid"
                     ? currentFloor.depositRawInput ?? ""
                     : "";
@@ -911,7 +914,7 @@ export function MobileRentRollCards({
               {(() => {
                 const rentDisplay =
                   rentCanonState === "value" || rentCanonState === "explicitZero"
-                    ? String(currentFloor.monthlyRentManwon ?? 0)
+                    ? String(getRentRollRowMonthlyRentManwon(currentFloor))
                     : rentCanonState === "invalid"
                     ? currentFloor.monthlyRentRawInput ?? ""
                     : "";
@@ -1370,7 +1373,7 @@ export function MobileRentRollCards({
                     maintCanonState === "invalid"
                       ? currentFloor.maintenanceRawInput ?? ""
                       : maintCanonState === "value" || maintCanonState === "explicitZero"
-                      ? String(currentFloor.maintenanceManwon ?? 0)
+                      ? String(getRentRollRowMaintenanceManwon(currentFloor))
                       : "";
                   const isMaintDisabled = maintCanonState === "inactive";
                   return (

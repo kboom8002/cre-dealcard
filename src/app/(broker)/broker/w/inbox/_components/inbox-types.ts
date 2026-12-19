@@ -292,9 +292,8 @@ export function isPriorityHotThread(
 const RAW_UUID_TITLE_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function stripInternalTestPrefix(raw: string): string {
-  return raw.replace(/^\[(?:합성시험|테스트|TEST|QA|GT-UAT|UAT)[^\]]*\]\s*/i, "").trim();
-}
+import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
+export { stripInternalTestPrefix };
 
 /**
  * 익명/미입력 열람자는 매물·자료명을 1순위 제목으로 노출해 목록 구분성을 높인다.
@@ -1367,7 +1366,7 @@ export function groupAnonymousInboxThreads(
       if (mergedEvents.length >= 20) break;
     }
 
-    const cleanTitle = stripInternalTestPrefix(primary.buildingTitle || "") || "매물";
+    const cleanTitle = stripInternalTestPrefix(primary.buildingTitle || "") || "관심 매물 열람";
     result.push({
       ...primary,
       openCount: totalOpens,

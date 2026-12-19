@@ -60,7 +60,13 @@ import {
   type UnconvertedMemoItem,
 } from "@/lib/deal-card/memo-pairing";
 import { cleanBlindPoints, validateBlindPoints } from "@/lib/deal-card/blind-guard";
-import { ConfirmDeleteModal } from "@/components/workspace/ConfirmDeleteModal";
+const ConfirmDeleteModal = dynamic(
+  () =>
+    import("@/components/workspace/ConfirmDeleteModal").then(
+      (m) => m.ConfirmDeleteModal
+    ),
+  { ssr: false, loading: () => null }
+);
 import { useListViewMode } from "@/components/workspace/list/useListViewMode";
 import { repairDealCardLine } from "@/lib/deal-card/copy-limits";
 import { UndoToastProvider, useUndoToast } from "@/components/workspace/UndoConfirmToast";

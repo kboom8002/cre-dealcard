@@ -4,6 +4,7 @@ import React from "react";
 import { Copy, Search, Trash2 } from "lucide-react";
 import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
 import { formatHumanListTime } from "@/lib/workspace/list-date";
+import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
 import type { ListViewMode } from "@/components/workspace/list/useListViewMode";
 import {
@@ -25,9 +26,7 @@ import {
 
 function sanitizeImListTitle(raw?: string | null): string {
   const trimmed = (raw || "").trim();
-  const stripped = trimmed
-    .replace(/^\[(?:합성시험|테스트|TEST|QA)[^\]]*\]\s*/i, "")
-    .trim();
+  const stripped = stripInternalTestPrefix(trimmed);
   return stripped || trimmed || "새 IM";
 }
 
