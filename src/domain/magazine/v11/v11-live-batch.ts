@@ -30,6 +30,8 @@ export interface RunV11LiveEditionInput {
   audience: "buyer" | "owner";
   periodKey: string;
   cutoffIso?: string;
+  /** 직전 주기(일간→주간→월간)에 이미 노출된 eventId 집합 — 가능하면 비중복 기사 우선 편성 */
+  excludeEventIds?: ReadonlySet<string>;
 }
 
 export interface RunV11LiveEditionResult {
@@ -294,10 +296,19 @@ export async function runV11LiveEditionGeneration(
     macroRows,
   });
 
-  // 2) Rank & select channel-balanced distinct events (no duplicate event, no macro starvation)
+  // 2) Rank & select channel-balanced distinct events (preferring unseen cross-cadence eventIds)
   const candidates = buildTopicCandidatesFromPack(fullPack, input.regionKey);
-  const ranked = rankAndSelectTopics(candidates, { targetCount: Math.max(targetCardCount * 4, 16) });
-  const balanced = selectChannelBalancedFacts(ranked.selected, input.cadence);
+  const ranked = rankAndSelectTopics(candidates, {
+    targetCount: Math.max(targetCardCount * 6, 24),
+    recentSentEventIds: input.excludeEventIds,
+  });
+  const excludeSet = input.excludeEventIds ?? new Set<string>();
+  const freshRanked = ranked.selected.filter((s) => !excludeSet.has(s.eventId));
+  const poolForBalance =
+    freshRanked.length >= targetCardCount
+      ? freshRanked
+      : [...freshRanked, ...ranked.selected.filter((s) => excludeSet.has(s.eventId))];
+  const balanced = selectChannelBalancedFacts(poolForBalance, input.cadence);
   const selectedEventIds = new Set(balanced.map((s) => s.eventId));
   const focusedFacts = fullPack.facts.filter((f) => selectedEventIds.has(f.eventId));
   // Always keep latest 2 macro facts as grounding context (without crowding out lead cards)

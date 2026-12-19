@@ -114,27 +114,44 @@ const DISTRICT_TO_REGION_KEY: Readonly<Record<string, string>> = {
 
 function resolvePublisherLabel(rawSource: string | null | undefined, url: string): string {
   const s = String(rawSource ?? "").trim();
-  if (s && !/^https?:\/\//i.test(s) && s !== "경제·업계 보도") return s;
-  try {
-    const host = new URL(url).hostname.replace(/^www\./i, "").toLowerCase();
-    if (host.includes("chosun")) return "조선비즈";
-    if (host.includes("asiae")) return "아시아경제";
-    if (host.includes("mk.co.kr")) return "매일경제";
-    if (host.includes("yna.co.kr")) return "연합뉴스";
-    if (host.includes("etoday")) return "이투데이";
-    if (host.includes("news1")) return "뉴스1";
-    if (host.includes("korea.kr")) return "대한민국 정책브리핑";
-    if (host.includes("bok.or.kr")) return "한국은행";
-    if (host.includes("reb.or.kr")) return "한국부동산원";
-    if (host.includes("nts.go.kr")) return "국세청";
-    if (host.includes("newscenterkorea")) return "뉴스센터코리아";
-    if (host.includes("dailian")) return "데일리안";
-    if (host.includes("newspim")) return "뉴스핌";
-    if (host.includes("joongang") || host.includes("economist")) return "중앙이코노미뉴스";
-    return host.split(".")[0] || (isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도");
-  } catch {
-    return isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도";
+  if (s && !/^https?:\/\//i.test(s) && s !== "경제·업계 보도" && s !== "news" && s !== "뉴스") {
+    return s;
   }
+  const hostFrom = (candidate: string): string => {
+    try {
+      return new URL(candidate).hostname.replace(/^www\./i, "").toLowerCase();
+    } catch {
+      return "";
+    }
+  };
+  // Prefer rawSource hostname if rawSource itself is a URL (avoids news.google.com redirect mask)
+  const rawHost = /^https?:\/\//i.test(s) ? hostFrom(s) : "";
+  const urlHost = hostFrom(url);
+  const host = rawHost && rawHost !== "news.google.com" ? rawHost : urlHost !== "news.google.com" ? urlHost : "";
+
+  if (host.includes("chosun")) return "조선비즈";
+  if (host.includes("asiae")) return "아시아경제";
+  if (host.includes("mk.co.kr")) return "매일경제";
+  if (host.includes("fnnews")) return "파이낸셜뉴스";
+  if (host.includes("segye")) return "세계일보";
+  if (host.includes("sejungilbo")) return "세정일보";
+  if (host.includes("pinpointnews")) return "핀포인트뉴스";
+  if (host.includes("joongangenews")) return "중앙이코노미뉴스";
+  if (host.includes("yna.co.kr")) return "연합뉴스";
+  if (host.includes("etoday")) return "이투데이";
+  if (host.includes("news1")) return "뉴스1";
+  if (host.includes("korea.kr")) return "대한민국 정책브리핑";
+  if (host.includes("bok.or.kr")) return "한국은행";
+  if (host.includes("reb.or.kr")) return "한국부동산원";
+  if (host.includes("nts.go.kr")) return "국세청";
+  if (host.includes("newscenterkorea")) return "뉴스센터코리아";
+  if (host.includes("lkp.news")) return "LKP뉴스";
+  if (host.includes("dailian")) return "데일리안";
+  if (host.includes("newspim")) return "뉴스핌";
+  if (host.includes("economist")) return "이코노미스트";
+  const label = host ? host.split(".")[0] : "";
+  if (label && label !== "news") return label.toUpperCase();
+  return isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도";
 }
 
 export function formatKoreanWonShort(won: bigint): string {

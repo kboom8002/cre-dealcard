@@ -35,16 +35,26 @@ async function main() {
     ...new Set(TESTER_ACCOUNTS.flatMap((a) => EDITIONS.map((e) => `${a.regionKey}|${e.cadence}|${e.label}`))),
   ];
 
+  const seenEventsByRegion = new Map<string, Set<string>>();
+
   for (const keyStr of uniqueKeys) {
     const [regionKey, cadence, label] = keyStr.split("|") as [string, "daily" | "weekly" | "monthly", string];
-    console.log(`GENERATING_LIVE_LLM: ${regionKey}/${cadence}/${label} ...`);
+    if (!seenEventsByRegion.has(regionKey)) {
+      seenEventsByRegion.set(regionKey, new Set<string>());
+    }
+    const excludeEventIds = seenEventsByRegion.get(regionKey)!;
+    console.log(`GENERATING_LIVE_LLM: ${regionKey}/${cadence}/${label} (exclude=${excludeEventIds.size}) ...`);
     const res = await runV11LiveEditionGeneration({
       supabase,
       cadence,
       regionKey,
       audience: "buyer",
       periodKey: label,
+      excludeEventIds,
     });
+    for (const c of res.artifact.draft.cards) {
+      excludeEventIds.add(c.eventId);
+    }
     console.log(
       `GENERATED: ${regionKey}/${cadence} | status=${res.status} tokens=${res.totalTokens} repaired=${res.repaired} g16Blocks=${res.g01To06.blockCount} g710Blocks=${res.g07To10.blockCount} ms=${res.durationMs}`,
     );

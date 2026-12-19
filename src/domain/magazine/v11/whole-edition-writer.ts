@@ -103,6 +103,17 @@ function splitHeadlineChunksFallback(headline: string): string[] {
   return [headline.trim()];
 }
 
+/**
+ * Pure presentation helper: adds thousand commas inside Korean 4+ digit `억/만/조 원` values
+ * (e.g. `3066억 원` -> `3,066억 원`) without touching years (`2026년`) or numeric meaning.
+ */
+export function normalizeKoreanNumberCommas(text: string): string {
+  if (!text) return "";
+  return text.replace(/(?<![\d,.])(\d{4,6})(?=\s*(?:억|만|조)\s*원?)/g, (digits) =>
+    Number(digits).toLocaleString("ko-KR"),
+  );
+}
+
 export function materializeDraftFromLlmOutput(
   output: LlmWholeEditionOutput,
   input: Pick<WriteWholeEditionInput, "cadence" | "audience" | "region" | "period" | "pack" | "charts">,
@@ -126,9 +137,14 @@ export function materializeDraftFromLlmOutput(
       .map((sid) => refBySourceId.get(sid))
       .filter((r): r is SourceRefLink => Boolean(r));
 
-    const boundHeadline = bindNumericSlots(raw.headline, [], factMap);
-    const boundZoneA = bindNumericSlots(raw.zoneA, [], factMap);
-    const boundZoneB = bindNumericSlots(raw.zoneB, [], factMap);
+    const boundHeadline = bindNumericSlots(normalizeKoreanNumberCommas(raw.headline), [], factMap);
+    const boundZoneA = bindNumericSlots(normalizeKoreanNumberCommas(raw.zoneA), [], factMap);
+    const boundZoneB = bindNumericSlots(normalizeKoreanNumberCommas(raw.zoneB), [], factMap);
+    const normKpiItems = raw.kpiItems.map((k) => ({ ...k, text: normalizeKoreanNumberCommas(k.text) }));
+    const normChunks =
+      raw.headlineChunks && raw.headlineChunks.length > 0
+        ? raw.headlineChunks.map(normalizeKoreanNumberCommas)
+        : splitHeadlineChunksFallback(boundHeadline.text);
 
     return {
       id: raw.id,
@@ -143,18 +159,15 @@ export function materializeDraftFromLlmOutput(
           ? [{ span: boundHeadline.text, role: "news", factIds: linkedFactIds }]
           : [],
       },
-      headlineChunks:
-        raw.headlineChunks && raw.headlineChunks.length > 0
-          ? raw.headlineChunks
-          : splitHeadlineChunksFallback(boundHeadline.text),
-      strip: raw.kpiItems.map((k) => ({
+      headlineChunks: normChunks,
+      strip: normKpiItems.map((k) => ({
         text: k.text,
         slots: [],
         claims: k.factIds.length
           ? [{ span: k.text, role: "news", factIds: k.factIds }]
           : [],
       })),
-      kpiItems: raw.kpiItems,
+      kpiItems: normKpiItems,
       zoneA: {
         text: boundZoneA.text,
         slots: boundZoneA.boundSlots,
@@ -176,6 +189,7 @@ export function materializeDraftFromLlmOutput(
   });
 
   const leadIds = cards.map((c) => c.leadFactId).filter(Boolean);
+  const coverTitle = normalizeKoreanNumberCommas(output.cover.title);
 
   return {
     cadence: input.cadence,
@@ -186,24 +200,24 @@ export function materializeDraftFromLlmOutput(
     factTable: output.factTable,
     cover: {
       title: {
-        text: output.cover.title,
+        text: coverTitle,
         slots: [],
-        claims: leadIds.length ? [{ span: output.cover.title, role: "news", factIds: [leadIds[0]] }] : [],
+        claims: leadIds.length ? [{ span: coverTitle, role: "news", factIds: [leadIds[0]] }] : [],
       },
       titleChunks:
         output.cover.titleChunks && output.cover.titleChunks.length > 0
-          ? output.cover.titleChunks
-          : splitHeadlineChunksFallback(output.cover.title),
-      lead: { text: output.cover.lead, slots: [], claims: [] },
+          ? output.cover.titleChunks.map(normalizeKoreanNumberCommas)
+          : splitHeadlineChunksFallback(coverTitle),
+      lead: { text: normalizeKoreanNumberCommas(output.cover.lead), slots: [], claims: [] },
     },
     briefing: output.briefing.map((b) => ({
-      text: b,
+      text: normalizeKoreanNumberCommas(b),
       slots: [],
       claims: [],
     })),
     teaser: {
-      title: { text: output.teaser.title, slots: [], claims: [] },
-      bullets: output.teaser.bullets.map((b) => ({ text: b, slots: [], claims: [] })),
+      title: { text: normalizeKoreanNumberCommas(output.teaser.title), slots: [], claims: [] },
+      bullets: output.teaser.bullets.map((b) => ({ text: normalizeKoreanNumberCommas(b), slots: [], claims: [] })),
     },
     cards,
     charts: input.charts ?? [],

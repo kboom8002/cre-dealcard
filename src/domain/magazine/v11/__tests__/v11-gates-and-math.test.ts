@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyWordJoinerGuard,
+  buildFactPackFromRows,
   computeCanonicalSha256,
   computeFactPackHash,
   evaluateGatesG01ToG06,
@@ -8,6 +9,7 @@ import {
   formatSmallSampleRangeOrMedian,
   installmentCap2026,
   leadIssues,
+  normalizeKoreanNumberCommas,
   rankAndSelectTopics,
   renderKakaoL1TeaserV115,
   renderStaticEmailHtmlV115,
@@ -632,5 +634,21 @@ describe("TopicRanker & Reverse-Order Whole-Edition Writer", () => {
     expect(report.findings.some((f) => f.code === "G01_EMPTY_KPI_ITEMS")).toBe(true);
     expect(report.findings.some((f) => f.code === "G04_DUPLICATE_CARD_EVENT")).toBe(true);
     expect(report.findings.some((f) => f.code === "G03_INTERNAL_EXCUSE_LEAK")).toBe(true);
+  });
+
+  it("P2: normalizes Korean thousand commas and resolves raw URL publisher names", () => {
+    expect(normalizeKoreanNumberCommas("약 3066억 원, 2026년 7506억 원")).toBe("약 3,066억 원, 2026년 7,506억 원");
+    const pack = buildFactPackFromRows({
+      id: "pack-p2",
+      mode: "live",
+      cutoffIso: CUTOFF,
+      region: "gbd",
+      newsRows: [
+        { id: "1", title: "테스트", source: "https://www.newscenterkorea.com/", url: "https://news.google.com/rss/articles/abc", published_at: CUTOFF },
+        { id: "2", title: "테스트2", source: "경제·업계 보도", url: "http://www.lkp.news/news/articleView.html?idxno=87204", published_at: CUTOFF },
+      ],
+    });
+    expect(pack.sources.some((s) => s.publisher === "뉴스센터코리아")).toBe(true);
+    expect(pack.sources.some((s) => s.publisher === "LKP뉴스")).toBe(true);
   });
 });
