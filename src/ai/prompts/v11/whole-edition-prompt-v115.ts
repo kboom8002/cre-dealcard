@@ -36,6 +36,7 @@ export const WHOLE_EDITION_SYSTEM_PROMPT_V115 = `당신은 한국 경제지 상�
   - denominator가 채워져 있다.
   - ‘n년 만’은 인상, 최고 수준, 횟수 가운데 무엇이 n년 만인지 적혀 있다.
 조건에 못 미친 사실은 role="context" 또는 "comparison"으로 두고 본문에서 날짜·지역·기준을 밝히며 비교 대상으로만 씁니다.
+반드시 제공된 FactPack 사실들만으로 일간 3장, 주간·월간 4장의 cards를 채워야 합니다(lead 후보가 부족하면 가장 최신·연관성 높은 사실을 role="context"로 지정하고 본문에 시점·출처를 밝혀 작성합니다. cards·cover.title을 절대 비워 두지 마십시오).
 
 [2단계 · 역순 집필]
 반드시 아래 순서로 확정합니다.
@@ -70,7 +71,7 @@ export function buildWholeEditionUserPromptV115(input: WholeEditionPromptInput):
       ? `\n[기발행 사건 인덱스 (중복 시 한 문장으로만 연결)]\n${input.publishedIndexSummary}`
       : "",
     `\n[FactPack 근거 JSON (여기 없는 수치·지명·원인은 절대 창작 금지)]\n${input.factPackSummaryJson}`,
-    `\n출력 스키마: { factTable, cards: [{ id, eventId, leadFactId, channel, memoTone, headline, headlineChunks, kpiItems, zoneA, zoneB, pointLabel, factIds }], cover: { title, titleChunks, lead }, briefing: [3줄], teaser: { title, bullets: [2줄] }, deskPrompt: { question, chips: [3개] } }`,
+    `\n출력 JSON 스키마(필드명 정확히 준수): { "factTable": [{ "factId": "fact id", "what": "", "value_unit": "", "denominator": "", "event_date": "YYYY-MM-DD", "place": "", "sample": "", "parties": "", "cause": null, "role": "lead|context|comparison" }], "cards": [{ "id": "c1", "eventId": "", "leadFactId": "", "channel": "real_estate|economy_finance|tax_wealth|commercial_trend|culture_lifestyle", "memoTone": "amber|sky|mint|lavender|peach", "headline": "", "headlineChunks": ["앞 덩어리…", "뒤 덩어리"], "kpiItems": [{ "text": "", "tone": "red|blue|green|neutral", "factIds": [] }], "zoneA": "", "zoneB": "", "pointLabel": "매수 포인트|보유 포인트", "factIds": [] }], "cover": { "title": "", "titleChunks": ["", ""], "lead": "" }, "briefing": ["결론1", "결론2", "결론3"], "teaser": { "title": "", "bullets": ["요약1", "요약2"] }, "deskPrompt": { "question": "", "chips": ["칩1", "칩2", "칩3"] } }`,
   ]
     .filter(Boolean)
     .join("\n");

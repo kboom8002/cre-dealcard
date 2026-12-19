@@ -47,7 +47,7 @@ export interface RunV11LiveEditionResult {
 
 function resolvePeriodBounds(cadence: "daily" | "weekly" | "monthly", kstToday: string): [string, string] {
   const endMs = Date.parse(`${kstToday}T00:00:00.000Z`);
-  const days = cadence === "daily" ? 2 : cadence === "weekly" ? 7 : 31;
+  const days = cadence === "daily" ? 3 : cadence === "weekly" ? 10 : 35;
   const start = new Date(endMs - days * 86_400_000).toISOString().slice(0, 10);
   return [start, kstToday];
 }
@@ -141,6 +141,21 @@ export async function runV11LiveEditionGeneration(
     packHash: computeCanonicalSha256(focusedPackBase),
   };
 
+  // Enrich news summaries & tx context map for LLM grounding (server-owned facts stay intact)
+  const newsSummaryById = new Map<string, string>();
+  for (const r of (newsRes.data ?? []) as RawNewsRow[]) {
+    const cleanSum = String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 260);
+    if (r.id !== undefined && cleanSum) {
+      newsSummaryById.set(`fact-news-${String(r.id)}`, cleanSum);
+    }
+  }
+  const enrichedFacts = focusedPack.facts.map((f) => ({
+    ...f,
+    metric: newsSummaryById.has(f.id) ? `${f.metric} — ${newsSummaryById.get(f.id)}` : f.metric,
+  }));
+  const promptPackBase = { ...focusedPackBase, facts: enrichedFacts };
+  const promptPack: FactPackV11 = { ...promptPackBase, packHash: focusedPack.packHash };
+
   // 3) Reverse-order whole-edition LLM generation via callMagazineJson (zero mock in production)
   let totalTokens = 0;
   const { draft, gateReport: g01To06, repaired } = await writeWholeEditionV115({
@@ -148,7 +163,7 @@ export async function runV11LiveEditionGeneration(
     audience: input.audience,
     region: input.regionKey,
     period,
-    pack: focusedPack,
+    pack: promptPack,
     llmCall: async ({ systemPrompt, userPrompt }) => {
       const { data, response } = await callMagazineJson(
         {
@@ -156,7 +171,7 @@ export async function runV11LiveEditionGeneration(
           tier: "terra",
           systemPrompt,
           userPrompt,
-          temperature: 0.25,
+          temperature: 0.3,
           maxTokens: 3200,
           timeoutMs: 90_000,
         },

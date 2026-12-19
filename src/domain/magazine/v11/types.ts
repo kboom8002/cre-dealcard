@@ -177,18 +177,19 @@ export const factPackSchema = z.object({
 });
 export type FactPackV11 = z.infer<typeof factPackSchema>;
 
-/** Claude v11.5 1단계: 8칸 사실 확인표 */
+/** Claude v11.5 1단계: 8칸 사실 확인표 (실LLM null/누락 안전 허용) */
 export const factTableRowSchema = z.object({
-  factId: z.string().min(1),
-  what: z.string().min(1),
-  value_unit: z.string().min(1),
-  denominator: z.string().min(1),
-  event_date: z.string().min(1),
-  place: z.string().min(1),
-  sample: z.string().min(1),
-  parties: z.string().min(1),
-  cause: z.string().nullable(),
-  role: z.enum(["lead", "context", "comparison"]),
+  factId: z.string().optional().default(""),
+  id: z.string().optional(),
+  what: z.string().nullable().optional().transform((v) => v ?? ""),
+  value_unit: z.string().nullable().optional().transform((v) => v ?? ""),
+  denominator: z.string().nullable().optional().transform((v) => v ?? ""),
+  event_date: z.string().nullable().optional().transform((v) => v ?? ""),
+  place: z.string().nullable().optional().transform((v) => v ?? ""),
+  sample: z.string().nullable().optional().transform((v) => v ?? ""),
+  parties: z.string().nullable().optional().transform((v) => v ?? ""),
+  cause: z.string().nullable().optional().transform((v) => v ?? null),
+  role: z.enum(["lead", "context", "comparison"]).catch("context"),
 });
 export type FactTableRow = z.infer<typeof factTableRowSchema>;
 

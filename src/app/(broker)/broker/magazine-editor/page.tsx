@@ -858,9 +858,7 @@ function MagazineEditorWorkspace() {
             brokerDeskComment={s.brokerDeskComment}
             onChangeBrokerDeskComment={(next) => {
               s.setBrokerDeskComment(next);
-              s.userEditGenerationRef.current += 1;
-              s.setUserEditGeneration(s.userEditGenerationRef.current);
-              s.setHasUserEditedDraft(true);
+              s.persistLocalDraft({});
             }}
           />
         )}

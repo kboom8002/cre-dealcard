@@ -50,7 +50,12 @@ const llmCardSchema = z.object({
 });
 
 export const llmWholeEditionOutputSchema = z.object({
-  factTable: z.array(factTableRowSchema).default([]),
+  factTable: z
+    .array(factTableRowSchema)
+    .default([])
+    .transform((rows) =>
+      rows.map((r) => ({ ...r, factId: r.factId || r.id || "" })),
+    ),
   cards: z.array(llmCardSchema).min(1).max(4),
   cover: z.object({
     title: z.string().min(1),
@@ -236,6 +241,8 @@ export async function writeWholeEditionV115(
         effectiveAt: f.effectiveAt,
         sample: f.sample,
         quantity: f.quantity,
+        amountKrw: f.amountKrw,
+        rawAreaSqm: f.rawAreaSqm,
         comparisonMode: f.comparisonMode,
       })),
     },
