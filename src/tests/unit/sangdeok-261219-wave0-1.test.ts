@@ -20,6 +20,14 @@ describe("261219 Sangdeok audit Wave 0-1 & rent-free regressions", () => {
       ),
     ).toEqual([]);
 
+    // C11: before/after policy rate transitions must not trigger mismatch warning
+    expect(
+      findUnitNumberDivergence(
+        "일본 정책금리 1.5%, 연 3회 인상은 37년 만",
+        "인상 전 일본 정책금리 1.25%에서 1.5%로 올렸습니다.",
+      ),
+    ).toEqual([]);
+
     // Genuine mismatch must still be caught
     const real = findUnitNumberDivergence(
       "방배 상가 229억 통매각 유찰",

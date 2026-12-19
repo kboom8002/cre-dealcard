@@ -44,7 +44,8 @@ export function extractTrackedUnitNumbers(text: string): Map<string, Set<string>
   return map;
 }
 
-const BENCHMARK_COMPARE_RE = /(평균|대비|전망|전국|서울|강남|분당|판교|전월|전주|전년|이전|종전|~|↔)/;
+const BENCHMARK_COMPARE_RE =
+  /(평균|대비|전망|전국|서울|강남|분당|판교|전월|전주|전년|이전|종전|인상\s*전|인하\s*전|변경\s*전|에서\s*[\d,.]+|올렸|내렸|→|~|↔)/;
 
 /**
  * 기준 문구(primaryText)와 파생 문구(secondaryText) 사이에 동일 단위의 숫자가 어긋나는지 검사한다.

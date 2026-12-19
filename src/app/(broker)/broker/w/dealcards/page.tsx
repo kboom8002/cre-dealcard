@@ -4650,10 +4650,19 @@ function DealCardsWorkspaceInner() {
     (isAwaitingMemoGeneration || !resolvedActiveId) && !hasAnyPreviewContent
   );
 
+  const hasSnapshotDiffFromPublished = Boolean(
+    activeItem?.status === "sent" &&
+      ((activeItem as HydratedDealCardItem | null)?.hasUnpublishedEdits ||
+        (activeItem?.publishedHeadline &&
+          activeItem.publishedHeadline.trim() !== (effectiveCard4.headline || "").trim()) ||
+        (activeItem?.publishedCard4 &&
+          JSON.stringify(activeItem.publishedCard4) !== JSON.stringify(effectiveCard4)))
+  );
+
   const isSentDirty = Boolean(
     resolvedActiveId &&
       activeItem?.status === "sent" &&
-      dirtySentIds.has(resolvedActiveId)
+      (dirtySentIds.has(resolvedActiveId) || hasSnapshotDiffFromPublished)
   );
 
   const dealCardPreviewLifecycle: PreviewLifecycleState = isDealCardPreGeneration
