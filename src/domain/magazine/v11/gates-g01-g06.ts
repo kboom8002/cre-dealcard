@@ -553,7 +553,7 @@ export function evaluateGatesG01ToG06(
       fullText,
       /([\d,]+(?:\.\d+)?)\s*(억|만)?\s*원\s*(?:을|를)?\s*분납/,
     );
-    if (totalTaxWon !== null && installmentWon !== null && totalTaxWon > 0n) {
+    if (totalTaxWon !== null && installmentWon !== null && totalTaxWon > BigInt(0)) {
       const cap = installmentCap2026(totalTaxWon);
       if (installmentWon > cap) {
         pushFinding(cardFindings, {

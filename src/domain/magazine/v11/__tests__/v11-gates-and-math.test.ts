@@ -194,15 +194,15 @@ describe("v11.5 Unified Math & Slot Helpers", () => {
   });
 
   it("computes exact BigInt wonPerPy from micro-m2 without intermediate rounding", () => {
-    expect(wonPerPy(33_057_850_000n, 330_578_500n)).toBe(330_578_500n);
-    expect(wonPerPyFromSqm(10_000_000_000n, 330.5785)).toBe(100_000_000n);
+    expect(wonPerPy(BigInt(33_057_850_000), BigInt(330_578_500))).toBe(BigInt(330_578_500));
+    expect(wonPerPyFromSqm(BigInt(10_000_000_000), 330.5785)).toBe(BigInt(100_000_000));
   });
 
   it("computes 2026 comprehensive real estate tax 2-bracket installment cap", () => {
-    expect(installmentCap2026(3_000_000n)).toBe(0n);
-    expect(installmentCap2026(4_500_000n)).toBe(1_500_000n);
-    expect(installmentCap2026(6_000_000n)).toBe(3_000_000n);
-    expect(installmentCap2026(8_000_000n)).toBe(4_000_000n);
+    expect(installmentCap2026(BigInt(3_000_000))).toBe(BigInt(0));
+    expect(installmentCap2026(BigInt(4_500_000))).toBe(BigInt(1_500_000));
+    expect(installmentCap2026(BigInt(6_000_000))).toBe(BigInt(3_000_000));
+    expect(installmentCap2026(BigInt(8_000_000))).toBe(BigInt(4_000_000));
   });
 
   it("formats small samples (n<5) as range instead of median", () => {

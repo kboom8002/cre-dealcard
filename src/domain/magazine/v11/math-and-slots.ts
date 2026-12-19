@@ -8,8 +8,8 @@
 
 import type { FactV11, SlotBinding } from "./types";
 
-const MICRO_M2_PER_SQM = 1_000_000n;
-const PY_FACTOR_SCALED = 3_305_785n; // 1 평 = 3.305785 ㎡
+const MICRO_M2_PER_SQM = BigInt(1_000_000);
+const PY_FACTOR_SCALED = BigInt(3_305_785); // 1 평 = 3.305785 ㎡
 
 /**
  * 0-기점 정밀 비례 가로 폭(%) 계산.
@@ -30,10 +30,10 @@ export function widths(values: readonly number[], ceiling?: number): number[] {
  * 중간 반올림된 '평' 수치를 절대 입력으로 받지 않는다.
  */
 export function wonPerPy(won: bigint, microM2: bigint): bigint {
-  if (won < 0n || microM2 <= 0n) {
+  if (won < BigInt(0) || microM2 <= BigInt(0)) {
     throw new Error("AREA_OR_PRICE: won >= 0 and microM2 > 0 required");
   }
-  return (won * PY_FACTOR_SCALED + microM2 / 2n) / microM2;
+  return (won * PY_FACTOR_SCALED + microM2 / BigInt(2)) / microM2;
 }
 
 /** 원시 ㎡(number) → micro-m2(BigInt) 변환 후 정밀 평당가 산출 */
@@ -52,12 +52,12 @@ export function wonPerPyFromSqm(won: bigint, rawAreaSqm: number): bigint {
  * - 600만 원 초과: 세액의 절반 (`totalWon / 2n`)
  */
 export function installmentCap2026(totalWon: bigint): bigint {
-  if (totalWon < 0n) {
+  if (totalWon < BigInt(0)) {
     throw new Error("NEGATIVE_TAX: tax must be non-negative");
   }
-  if (totalWon <= 3_000_000n) return 0n;
-  if (totalWon <= 6_000_000n) return totalWon - 3_000_000n;
-  return totalWon / 2n;
+  if (totalWon <= BigInt(3_000_000)) return BigInt(0);
+  if (totalWon <= BigInt(6_000_000)) return totalWon - BigInt(3_000_000);
+  return totalWon / BigInt(2);
 }
 
 /**
@@ -229,6 +229,6 @@ export function rateSpreadBp(highPct: number, lowPct: number): number {
 export function monthlyInterestWon(priceWon: bigint, ltvRatio: number, annualRatePct: number): bigint {
   const ltvBps = BigInt(Math.round(ltvRatio * 10_000));
   const rateBps = BigInt(Math.round(annualRatePct * 100));
-  const loanWon = (priceWon * ltvBps) / 10_000n;
-  return (loanWon * rateBps) / 120_000n;
+  const loanWon = (priceWon * ltvBps) / BigInt(10_000);
+  return (loanWon * rateBps) / BigInt(120_000);
 }
