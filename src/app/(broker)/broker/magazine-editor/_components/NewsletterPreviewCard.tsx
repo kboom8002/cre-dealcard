@@ -418,11 +418,14 @@ export function NewsletterPreviewCard({
                   ? NEWS_CHANNEL_MAP[issue.channel as NewsChannelId]
                   : NEWS_CHANNEL_MAP.real_estate;
               const resolvedChannel = chMeta.id === "all" ? "real_estate" : chMeta.id;
-              const cleanTitle = formatAxiosCardTitle(issue.title) || issue.title;
-              const cleanBrief = preserveOrFormatAxiosBrief(issue.brief, {
-                title: cleanTitle,
-                channel: resolvedChannel,
-              });
+              const isV115 = Boolean(issue.v115);
+              const cleanTitle = isV115 ? issue.title : (formatAxiosCardTitle(issue.title) || issue.title);
+              const cleanBrief = isV115
+                ? issue.v115!.zoneABody
+                : preserveOrFormatAxiosBrief(issue.brief, {
+                    title: cleanTitle,
+                    channel: resolvedChannel,
+                  });
               const primaryCardText = `${cleanTitle} ${cleanBrief}`.trim();
               const cleanSubtitleRaw = issue.subtitle
                 ? formatAxiosIssueSubtitle(
@@ -474,6 +477,7 @@ export function NewsletterPreviewCard({
                       titleTestId={`preview-postit-title-${idx}`}
                       briefTestId={`preview-postit-brief-${idx}`}
                       titleAs="h4"
+                      v115={issue.v115}
                     />
                   </ul>
                 </PreviewEditableUnit>

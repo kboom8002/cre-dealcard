@@ -161,6 +161,7 @@ function MagazineEditorWorkspace() {
   const [conflictMergeNotice, setConflictMergeNotice] = useState<string | null>(null);
   const [localDraftCompareOpen, setLocalDraftCompareOpen] = useState(false);
   const [toneAck, setToneAck] = useState<ToneAckSignature | null>(null);
+  const [brokerDeskComment, setBrokerDeskComment] = useState<string>("");
   const [dealsExpanded, setDealsExpanded] = useState<boolean>(
     () => s.selectedDealIds.length > 0,
   );
@@ -220,7 +221,8 @@ function MagazineEditorWorkspace() {
 
   useEffect(() => {
     setToneAck(null);
-  }, [s.editionId, s.cadence]);
+    setBrokerDeskComment(selectedSavedEdition?.brokerDeskComment ?? "");
+  }, [s.editionId, s.cadence, selectedSavedEdition?.brokerDeskComment]);
 
   const openConflictCompareModal = useCallback(() => {
     setConflictMergeHeadline(s.headline);
@@ -854,6 +856,9 @@ function MagazineEditorWorkspace() {
             toneAck={toneAck}
             onChangeToneAck={setToneAck}
             activeIssueIndex={s.activeIssueIndex} onChangeActiveIssueIndex={s.handleChangeActiveIssueIndex}
+            deskPrompt={selectedSavedEdition?.deskPrompt ?? null}
+            brokerDeskComment={brokerDeskComment}
+            onChangeBrokerDeskComment={(next) => setBrokerDeskComment(next)}
           />
         )}
 

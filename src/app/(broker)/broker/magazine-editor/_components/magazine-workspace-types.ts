@@ -121,6 +121,9 @@ export interface SavedEditionSummary {
   issueDate?: string;
   publicUrl?: string;
   cadence?: NewsletterCadence | "special";
+  /** v11.5 스튜디오 중개사의 한마디 3-칩 프롬프트 */
+  deskPrompt?: import("@/domain/magazine/v11/types").DeskPrompt | null;
+  brokerDeskComment?: string;
 }
 
 export interface LocalNewsletterDraft {
@@ -657,6 +660,21 @@ export function mapServerEditionRowToSummary(
   const extractedShowMarketTempBadge =
     content.show_market_temp_badge === true || content.showMarketTempBadge === true;
 
+  const rawDeskPrompt = content.deskPrompt as { question?: unknown; chips?: unknown } | null | undefined;
+  const extractedDeskPrompt =
+    rawDeskPrompt &&
+    typeof rawDeskPrompt.question === "string" &&
+    Array.isArray(rawDeskPrompt.chips) &&
+    rawDeskPrompt.chips.length === 3 &&
+    rawDeskPrompt.chips.every((c) => typeof c === "string")
+      ? {
+          question: rawDeskPrompt.question,
+          chips: [rawDeskPrompt.chips[0], rawDeskPrompt.chips[1], rawDeskPrompt.chips[2]] as [string, string, string],
+        }
+      : null;
+  const extractedBrokerDeskComment =
+    typeof content.brokerDeskComment === "string" ? content.brokerDeskComment : "";
+
   return {
     id: rowId,
     slug: rowSlug,
@@ -669,6 +687,8 @@ export function mapServerEditionRowToSummary(
     summary: extractedSummary,
     briefingTitle: extractedThemeTitle,
     briefingBody: extractedBriefing,
+    deskPrompt: extractedDeskPrompt,
+    brokerDeskComment: extractedBrokerDeskComment,
     marketTemp: restoredMarketTemp,
     toneStance: extractedToneStance,
     showMarketTempBadge: extractedShowMarketTempBadge,

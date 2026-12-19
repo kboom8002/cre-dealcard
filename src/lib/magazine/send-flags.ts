@@ -73,11 +73,12 @@ export function isV10EnsembleBatchEnabled(): boolean {
 }
 
 /**
- * v11.5 Unified 뉴스룸 파이프라인 활성 여부 (기본 false — 플래그 격리).
- * 명시적으로 'true'/'1' 설정 시에만 신규 v11.5 통집필·G01~G10·정적 이메일 경로를 활성화한다.
+ * v11.5 Unified 뉴스룸 파이프라인 활성 여부 (기본 true — 롤백 시 'false'/'0' 설정으로 즉시 비활성).
  */
 export function isV11NewsroomEnabled(): boolean {
-  return isTrue(process.env.V11_NEWSROOM_ENABLED);
+  const v = process.env.V11_NEWSROOM_ENABLED;
+  if (v === 'false' || v === '0') return false;
+  return true;
 }
 
 /** 발송 차단 사유 */
