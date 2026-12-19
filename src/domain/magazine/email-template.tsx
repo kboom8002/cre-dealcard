@@ -22,6 +22,7 @@ import { parseIssueDate } from '@/lib/magazine/kst';
 import { resolveEditionPublicDateAndHeader } from '@/lib/magazine/edition-public-date';
 import { clip, formatDateDots, formatDateKo, formatKrwAmount } from './templates/format';
 import { renderMagazineKakaoText } from './templates/kakao-text';
+export { renderStaticEmailHtmlV115 } from './v11/static-email-renderer';
 import {
   MagazineRenderError,
   type MagazineDealInput,

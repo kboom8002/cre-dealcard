@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { acquireCronIdempotencySlot, verifyCronRequest } from "@/lib/security/cron-auth";
-import { isV10EnsembleBatchEnabled } from "@/lib/magazine/send-flags";
+import { isV10EnsembleBatchEnabled, isV11NewsroomEnabled } from "@/lib/magazine/send-flags";
 import { runV10EnsembleBatchPipeline } from "@/domain/magazine/v10-ensemble-batch";
 import {
   normalizeV10Cadence,
@@ -122,6 +122,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       phase,
+      v11NewsroomEnabled: isV11NewsroomEnabled(),
       ...result,
     });
   } catch (err) {

@@ -396,7 +396,7 @@ export function MonthlyGlassStatCard({
                   const rawPct = Math.round(
                     ((pt.primaryValue - domainMin) / Math.max(0.2, domainMax - domainMin)) * 100,
                   );
-                  const barWidthPct = Math.max(8, Math.min(100, rawPct));
+                  const barWidthPct = Math.max(0, Math.min(100, rawPct));
                   const effectiveRefValue = isLiveBokRateSeries
                     ? (typeof pt.secondaryValue === "number" ? pt.secondaryValue : null)
                     : chart.referenceLine?.value;

@@ -149,15 +149,19 @@ export function MagazineView({
   const accent = (data.themeColor as string | undefined) || (data.theme_color as string | undefined) || "#059669";
   const coverImageUrl = data.cover_image_url as string | null | undefined;
 
-  // ── Field note (ai_briefing이 없을 때만 폴백으로 표시) ──
+  // ── Field note (v11.5: 브리핑과 공존 허용 · 빈 값일 때만 비노출) ──
   const rawFieldNote = (data.field_note as Record<string, string> | null | undefined) ?? {};
   const fieldNote: Record<string, string> = Object.fromEntries(
     Object.entries(rawFieldNote).map(([k, v]) => [k, typeof v === "string" ? (cleanScoreText(v, scoreEvidence) as string) : v]),
   );
   const normBriefing = briefingText.replace(/\s+/g, " ").trim();
-  const hasFieldNote =
-    !normBriefing &&
-    !!(fieldNote.question || fieldNote.buyerReaction || fieldNote.sellerReaction || fieldNote.marketJudgment || fieldNote.comment);
+  const hasFieldNote = !!(
+    String(fieldNote.question ?? "").trim() ||
+    String(fieldNote.buyerReaction ?? "").trim() ||
+    String(fieldNote.sellerReaction ?? "").trim() ||
+    String(fieldNote.marketJudgment ?? "").trim() ||
+    String(fieldNote.comment ?? "").trim()
+  );
 
   // ── Deals ──
   const featuredDeals: any[] = Array.isArray(data.featured_deals) ? data.featured_deals : Array.isArray(data.dealHighlights) ? data.dealHighlights : []; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -544,7 +548,7 @@ export function MagazineView({
       case "ai_briefing":
         return normBriefing ? renderAiBriefing() : null;
       case "field_note":
-        return !normBriefing && hasFieldNote ? renderFieldNote() : null;
+        return hasFieldNote ? renderFieldNote() : null;
       case "news_curation":
         return hasNewsOrUnitIssues ? (
           <Section>
@@ -745,8 +749,27 @@ export function MagazineView({
                   : "mb-4 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-[#0F172A]"
               }
             >
-              {title}
+              {Array.isArray(data.coverTitleChunks) && data.coverTitleChunks.length > 0
+                ? (data.coverTitleChunks as string[]).map((chunk, cIdx, arr) => (
+                    <React.Fragment key={cIdx}>
+                      <span className="inline-block">{chunk}</span>
+                      {cIdx < arr.length - 1 ? " " : null}
+                    </React.Fragment>
+                  ))
+                : title}
             </h1>
+            {typeof data.coverLead === "string" && data.coverLead.trim().length > 0 && (
+              <p
+                data-testid="viewer-cover-lead"
+                className={
+                  coverImageUrl
+                    ? "-mt-2 mb-4 break-keep [text-wrap:pretty] text-[15px] leading-relaxed text-slate-200"
+                    : "-mt-2 mb-4 break-keep [text-wrap:pretty] text-[15px] leading-relaxed text-slate-700"
+                }
+              >
+                {data.coverLead}
+              </p>
+            )}
           </div>
 
           {/* Advisor Byline Row */}
@@ -801,8 +824,33 @@ export function MagazineView({
           </div>
         )}
 
-        {/* ── Footer: 법정 표시의무(접힘) + 추적·개인정보 고지 + 브랜딩 ───────────────── */}
+        {/* ── Footer: 원문 근거 서랍(L3) + 법정 표시의무 + 추적·개인정보 고지 + 브랜딩 ── */}
         <footer className="mt-6 space-y-3">
+          {Array.isArray(data.sourceRefs) && data.sourceRefs.length > 0 && (
+            <details
+              data-testid="viewer-l3-source-drawer"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-slate-700"
+            >
+              <summary className="flex min-h-[44px] cursor-pointer items-center justify-between text-sm font-bold text-slate-800">
+                <span>원문 근거 및 출처 ({(data.sourceRefs as unknown[]).length}건)</span>
+                <span aria-hidden="true" className="text-slate-600">▾</span>
+              </summary>
+              <ul className="mt-2 space-y-1.5 border-t border-slate-100 pt-2.5 text-[13px] leading-relaxed">
+                {(data.sourceRefs as Array<{ code: string; publisher: string; publishedAtYmd: string; title: string; url?: string }>).map((ref) => (
+                  <li key={ref.code}>
+                    <span className="font-bold text-slate-900">{ref.code}</span>{" "}
+                    {ref.url && /^https?:\/\//i.test(ref.url) ? (
+                      <a href={ref.url} target="_blank" rel="noopener noreferrer" className="text-sky-800 underline underline-offset-2">
+                        {ref.publisher} ({ref.publishedAtYmd}) · {ref.title}
+                      </a>
+                    ) : (
+                      <span>{ref.publisher} ({ref.publishedAtYmd}) · {ref.title}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <BrokerStatutoryFooter
             company={brokerCompany}
             officeAddress={brokerOfficeAddress}

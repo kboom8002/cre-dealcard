@@ -17,6 +17,8 @@ import {
   POST_IT_TONE_META,
 } from "@/domain/magazine/issue-clustering";
 import type { PostItTone } from "@/domain/magazine/types";
+import type { V115IssueCardViewModel } from "@/domain/magazine/v11/types";
+import { applyWordJoinerGuard, widths } from "@/domain/magazine/v11/math-and-slots";
 import { findUnitNumberDivergence } from "@/lib/magazine/issue-reconcile";
 
 export type AxiosGlassCardSize = "preview" | "viewer";
@@ -53,6 +55,8 @@ export interface AxiosGlassIssueCardProps {
   channelBadgeTestId?: string;
   /** 제목 태그 (에디터 미리보기 h4 / 고객 뷰어 h3) */
   titleAs?: "h3" | "h4";
+  /** v11.5 Unified 전용 렌더링 슬롯 (있으면 2-Zone + 3px 좌측바 KPI + 미니 단가 바 레이아웃으로 렌더) */
+  v115?: V115IssueCardViewModel;
 }
 
 const SIZE_CLASS: Record<AxiosGlassCardSize, { pad: string; title: string; brief: string; chip: string }> = {
@@ -102,6 +106,7 @@ export function AxiosGlassIssueCard({
   briefTestId,
   channelBadgeTestId,
   titleAs = "h3",
+  v115,
 }: AxiosGlassIssueCardProps) {
   const meta = POST_IT_TONE_META[tone] ?? POST_IT_TONE_META.amber;
   const s = SIZE_CLASS[size];
@@ -115,6 +120,198 @@ export function AxiosGlassIssueCard({
   const cleanSource = rawCleanSource
     .replace(/^경제·업계\s*보도\s*외\s*\d+곳$/, "업계 보도 외")
     .replace(/^경제·업계\s*보도$/, "업계 보도");
+
+  // ── v11.5 Unified Card Render Path (2-Zone + 3px left-bar KPI + .hl balanced headline) ──
+  if (v115) {
+    const kpiBorderColor = (kTone: string) =>
+      kTone === "red"
+        ? "#b91c1c"
+        : kTone === "blue"
+          ? "#0369a1"
+          : kTone === "green"
+            ? "#047857"
+            : "#94a3b8";
+    const miniBars = v115.miniPriceBars ?? [];
+    const miniBarWidths =
+      miniBars.length > 0
+        ? widths(miniBars.map((b) => Math.max(0, b.numericValue)))
+        : [];
+    const chunks = v115.headlineChunks?.length ? v115.headlineChunks : [title];
+
+    return (
+      <li
+        data-testid={cardTestId}
+        data-postit-tone={tone}
+        data-card-style="glass-v115"
+        data-contrast-tier="wcag-aaa"
+        className="relative isolate overflow-hidden rounded-2xl border tabular-nums [overflow-wrap:anywhere]"
+        style={{
+          backgroundColor: "#FFFFFF",
+          borderColor: "#CBD5E1",
+          borderLeftWidth: "4px",
+          borderLeftColor: meta.glassAccent,
+          boxShadow: "0 1px 3px rgba(15, 23, 42, 0.05)",
+          color: meta.titleColor,
+        }}
+      >
+        <div className={`relative rounded-[0.95rem] ${s.pad}`} style={{ backgroundColor: "#FFFFFF" }}>
+          <div className="axios-card-header-row flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {categoryText && (
+                <span
+                  data-testid={channelBadgeTestId}
+                  className={`axios-card-badge inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-bold whitespace-nowrap ${s.chip}`}
+                  style={{
+                    backgroundColor: meta.glassPillBg,
+                    borderColor: meta.glassPillBorder,
+                    color: meta.badgeText,
+                  }}
+                >
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: meta.glassAccent }} />
+                  {channelEmoji && <span aria-hidden="true">{channelEmoji}</span>}
+                  <span>{`${categoryText}${indexBadgeSuffix}`}</span>
+                </span>
+              )}
+            </div>
+            {cleanSource && (
+              <span data-testid="axios-postit-source" className="axios-card-source text-sm font-semibold text-slate-600 shrink-0 whitespace-nowrap">
+                {cleanSource}
+              </span>
+            )}
+          </div>
+
+          <TitleTag
+            data-testid={titleTestId}
+            data-v115-headline="true"
+            title={title}
+            className={`mt-2.5 mb-2.5 break-keep [text-wrap:balance] [overflow-wrap:break-word] tabular-nums font-extrabold tracking-[-0.02em] leading-[1.36] text-slate-900 ${s.title}`}
+            style={{ color: meta.titleColor, wordBreak: "keep-all", textShadow: TITLE_TEXT_SHADOW }}
+          >
+            {chunks.map((chunk, cIdx) => (
+              <React.Fragment key={cIdx}>
+                <span className="inline-block">{chunk}</span>
+                {cIdx < chunks.length - 1 ? " " : null}
+              </React.Fragment>
+            ))}
+          </TitleTag>
+
+          {v115.kpiItems.length > 0 && (
+            <div
+              data-testid="v115-micro-kpi"
+              className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 leading-[1.35]"
+            >
+              {v115.kpiItems.map((k, kIdx) => (
+                <span
+                  key={kIdx}
+                  className="pl-2 text-[13.5px] font-bold text-slate-900 tabular-nums"
+                  style={{ borderLeft: `3px solid ${kpiBorderColor(k.tone)}` }}
+                >
+                  {applyWordJoinerGuard(k.text)}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <p
+            data-testid={briefTestId}
+            className={`break-keep [text-wrap:pretty] [overflow-wrap:anywhere] tabular-nums font-medium text-slate-800 ${s.brief}`}
+            style={{
+              color: meta.bodyColor,
+              wordBreak: "keep-all",
+              fontSize: "var(--reader-font-size, undefined)",
+              lineHeight: "var(--reader-line-height, 1.58)",
+            }}
+          >
+            {applyWordJoinerGuard(v115.zoneABody)}
+          </p>
+
+          {miniBars.length > 0 && (
+            <div
+              data-testid="v115-mini-price-bars"
+              className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3"
+            >
+              {miniBars.map((bar, bIdx) => {
+                const barFill =
+                  bar.tone === "warm"
+                    ? "#b91c1c"
+                    : bar.tone === "cool"
+                      ? "#0369a1"
+                      : bar.tone === "muted"
+                        ? "#94a3b8"
+                        : "#0f172a";
+                const valLabel = bar.isRange && bar.rangeLabel ? bar.rangeLabel : bar.displayValue;
+                return (
+                  <div key={bIdx} className="space-y-1">
+                    <div className="flex flex-nowrap items-baseline justify-between gap-2.5">
+                      <span className="min-w-0 text-[13px] font-semibold leading-[1.35] text-slate-800">
+                        {bar.label}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap text-[13px] font-extrabold text-slate-900 tabular-nums">
+                        {valLabel}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.max(2, miniBarWidths[bIdx] ?? 0)}%`,
+                          backgroundColor: barFill,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            data-testid="v115-zone-b"
+            className="mt-3 rounded-xl border-l-[3px] px-3.5 py-2.5 break-keep [text-wrap:pretty] [overflow-wrap:anywhere] text-[14.5px] leading-[1.55] text-slate-900"
+            style={{
+              backgroundColor: "#F0F7FF",
+              borderLeftColor: "#0369A1",
+              fontSize: "var(--reader-font-size, 14.5px)",
+            }}
+          >
+            <span className="font-extrabold text-[#0C4A6E]">{v115.pointLabel} · </span>
+            <span className="font-medium text-slate-900">{applyWordJoinerGuard(v115.zoneBPoint)}</span>
+          </div>
+
+          {(v115.sourceRefs?.length || safeUrl) && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
+              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[12.5px] text-slate-600">
+                {(v115.sourceRefs ?? []).slice(0, 3).map((ref) => (
+                  <a
+                    key={ref.code}
+                    href={ref.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-track="news_click"
+                    className="font-semibold underline underline-offset-2 hover:text-slate-900"
+                  >
+                    {ref.code} {ref.publisher}
+                  </a>
+                ))}
+              </div>
+              {safeUrl && (
+                <a
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-track="news_click"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg px-2 text-sm font-extrabold underline underline-offset-2 hover:opacity-80"
+                  style={{ color: meta.badgeText }}
+                >
+                  원문 보기 ↗
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      </li>
+    );
+  }
   const rawSubtitle = typeof subtitle === "string" ? subtitle.trim() : "";
   const primaryText = `${title ?? ""} ${brief ?? ""}`.trim();
   const cleanSubtitle =

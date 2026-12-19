@@ -108,9 +108,10 @@ export function mapDbRowToNewsPoolItem(row: Record<string, unknown>): NewsPoolIt
     return null;
   }
 
+  const isOfficialReleaseUrl = Boolean(rawUrl && /\.(go\.kr|or\.kr)(\/|$)/i.test(rawUrl));
   if (
     !isCreRelevantArticle({ title, summary: cleanSummary, topic: String(row.topic ?? ''), url: rawUrl }) ||
-    isFactlessOrUnderSpecifiedStub(title, cleanSummary)
+    (!isOfficialReleaseUrl && isFactlessOrUnderSpecifiedStub(title, cleanSummary))
   ) {
     return null;
   }

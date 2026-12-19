@@ -375,6 +375,8 @@ export interface AxiosUnitIssue {
   url?: string;
   /** 클러스터에 묶인 기사 수 */
   articleCount?: number;
+  /** v11.5 Unified 전용 렌더링 슬롯 (옵셔널 · 하위 호환) */
+  v115?: import('./v11/types').V115IssueCardViewModel;
 }
 
 export interface MonthlyChartSeriesPoint {
@@ -525,6 +527,20 @@ export interface EditionContentV1 {
   zeroNewsNotice?: string;
   /** 세무 클리닉 — 근거·면책이 있을 때만 존재. 없으면 키 자체가 없다(섹션 생략). */
   tax_clinic?: import('./tax-clinic-generator').TaxClinicScenario;
+  /** v11.5 Unified 옵셔널 확장 필드 (기존 v10 하위 호환) */
+  engineVersion?: 'v10' | 'v11.5';
+  coverTitleChunks?: string[];
+  coverLead?: string;
+  deskPrompt?: import('./v11/types').DeskPrompt | null;
+  sourceRefs?: import('./v11/types').SourceRefLink[];
+  v11ArtifactMeta?: {
+    schemaVersion: string;
+    packId: string;
+    packMode: 'live' | 'fixture';
+    packHash: string;
+    renderHash: string;
+    approvalRef: string;
+  };
   generation: EditionGenerationMeta;
 }
 

@@ -8,6 +8,8 @@ import {
   type AssignableDealItem,
 } from "@/components/magazine-editor/DealSlotAssigner";
 import { AxiosIssuesEditorPanel } from "@/components/magazine-editor/AxiosIssuesEditorPanel";
+import { BrokerDeskChipPrompt } from "@/components/magazine-editor/BrokerDeskChipPrompt";
+import type { DeskPrompt } from "@/domain/magazine/v11/types";
 import { AiCommentRecommendButton } from "@/components/broker/studio/AiCommentRecommendButton";
 import { VoiceToBriefingButton } from "@/components/broker/studio/VoiceToBriefingButton";
 import {
@@ -116,6 +118,10 @@ export interface NewsletterContentStepPanelProps {
   onChangeToneAck?: (next: ToneAckSignature | null) => void;
   activeIssueIndex?: number;
   onChangeActiveIssueIndex?: (idx: number) => void;
+  /** v11.5 스튜디오 중개사의 한마디 3-칩 데스크 (옵셔널) */
+  deskPrompt?: DeskPrompt | null;
+  brokerDeskComment?: string;
+  onChangeBrokerDeskComment?: (next: string, selectedChipIndex?: number) => void;
 }
 
 export function NewsletterContentStepPanel({
@@ -183,6 +189,9 @@ export function NewsletterContentStepPanel({
   onChangeToneAck,
   activeIssueIndex = 0,
   onChangeActiveIssueIndex,
+  deskPrompt,
+  brokerDeskComment = "",
+  onChangeBrokerDeskComment,
 }: NewsletterContentStepPanelProps) {
   const [localStatTuneOpen, setLocalStatTuneOpen] = React.useState<boolean>(() =>
     monthlyCharts.some((c) => c.sourceMode === "broker_custom"),
@@ -710,6 +719,14 @@ export function NewsletterContentStepPanel({
           })()}
         </div>
       </section>
+
+      {deskPrompt && onChangeBrokerDeskComment && (
+        <BrokerDeskChipPrompt
+          prompt={deskPrompt}
+          comment={brokerDeskComment}
+          onChangeComment={onChangeBrokerDeskComment}
+        />
+      )}
 
       {/* 2. 핵심 시장 이슈 5선 + M4 톤·근거 경고 배너 */}
       {toneDecision.requiresAck && (

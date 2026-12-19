@@ -1,0 +1,281 @@
+/**
+ * src/domain/magazine/v11/whole-edition-writer.ts
+ *
+ * Orchestrates Claude v11.5 2-stage reverse-order whole-edition writing:
+ *   1) LLM emits `factTable` (8 columns) + reverse-ordered copy (`zoneA -> kpi -> headline -> zoneB -> briefing -> cover -> teaser`)
+ *   2) Server binds any `{{slot}}` tokens against FactPack and attaches source refs
+ *   3) Server runs G01~G06 gates; if BLOCK, allows 1 targeted repair callback before returning final draft + report
+ *
+ * Pure and dependency-injected: `llmCall` is passed in so unit tests run offline deterministically.
+ */
+
+import { z } from "zod";
+import {
+  WHOLE_EDITION_SYSTEM_PROMPT_V115,
+  buildWholeEditionUserPromptV115,
+} from "@/ai/prompts/v11/whole-edition-prompt-v115";
+import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
+import { bindNumericSlots } from "./math-and-slots";
+import type {
+  CardV115,
+  DraftV115,
+  FactPackV11,
+  GateEvaluationReport,
+  PlotV11,
+  SourceRefLink,
+} from "./types";
+import { deskPromptSchema, factTableRowSchema, kpiItemSchema } from "./types";
+
+const llmCardSchema = z.object({
+  id: z.string().min(1),
+  eventId: z.string().min(1),
+  leadFactId: z.string().min(1),
+  channel: z
+    .enum([
+      "real_estate",
+      "economy_finance",
+      "tax_wealth",
+      "commercial_trend",
+      "culture_lifestyle",
+    ])
+    .optional(),
+  memoTone: z.enum(["amber", "sky", "mint", "lavender", "peach"]).default("sky"),
+  headline: z.string().min(1),
+  headlineChunks: z.array(z.string().min(1)).min(1).max(3).optional(),
+  kpiItems: z.array(kpiItemSchema).default([]),
+  zoneA: z.string().min(1),
+  zoneB: z.string().min(1),
+  pointLabel: z.enum(["매수 포인트", "보유 포인트"]).optional(),
+  factIds: z.array(z.string().min(1)).default([]),
+});
+
+export const llmWholeEditionOutputSchema = z.object({
+  factTable: z.array(factTableRowSchema).default([]),
+  cards: z.array(llmCardSchema).min(1).max(4),
+  cover: z.object({
+    title: z.string().min(1),
+    titleChunks: z.array(z.string().min(1)).min(1).max(3).optional(),
+    lead: z.string().min(1),
+  }),
+  briefing: z.array(z.string().min(1)).length(3),
+  teaser: z.object({
+    title: z.string().min(1),
+    bullets: z.array(z.string().min(1)).min(1).max(3),
+  }),
+  deskPrompt: deskPromptSchema.optional(),
+});
+export type LlmWholeEditionOutput = z.infer<typeof llmWholeEditionOutputSchema>;
+
+export interface WriteWholeEditionInput {
+  cadence: "daily" | "weekly" | "monthly";
+  audience: "buyer" | "owner";
+  region: string;
+  period: [string, string];
+  pack: FactPackV11;
+  charts?: PlotV11[];
+  publishedIndexSummary?: string;
+  llmCall: (args: {
+    systemPrompt: string;
+    userPrompt: string;
+  }) => Promise<unknown>;
+}
+
+function buildSourceRefsForPack(pack: FactPackV11): SourceRefLink[] {
+  return pack.sources.map((s, idx) => ({
+    code: `S${String(idx + 1).padStart(2, "0")}`,
+    publisher: s.publisher,
+    publishedAtYmd: s.publishedAt.slice(0, 10),
+    title: s.locator,
+    url: s.url,
+    rights: s.rights,
+  }));
+}
+
+function splitHeadlineChunksFallback(headline: string): string[] {
+  const parts = headline.split("…").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 2) return [`${parts[0]}…`, parts[1]];
+  return [headline.trim()];
+}
+
+export function materializeDraftFromLlmOutput(
+  output: LlmWholeEditionOutput,
+  input: Pick<WriteWholeEditionInput, "cadence" | "audience" | "region" | "period" | "pack" | "charts">,
+): DraftV115 {
+  const factMap = new Map(input.pack.facts.map((f) => [f.id, f]));
+  const allRefs = buildSourceRefsForPack(input.pack);
+  const refBySourceId = new Map(input.pack.sources.map((s, i) => [s.id, allRefs[i]]));
+  const defaultPointLabel = input.audience === "owner" ? "보유 포인트" : "매수 포인트";
+
+  const cards: CardV115[] = output.cards.map((raw) => {
+    const leadFact = factMap.get(raw.leadFactId);
+    const linkedFactIds = Array.from(
+      new Set([raw.leadFactId, ...raw.factIds].filter((id) => Boolean(id))),
+    );
+    const cardSourceIds = new Set<string>();
+    for (const fid of linkedFactIds) {
+      const f = factMap.get(fid);
+      if (f) f.sourceIds.forEach((sid) => cardSourceIds.add(sid));
+    }
+    const cardRefs: SourceRefLink[] = [...cardSourceIds]
+      .map((sid) => refBySourceId.get(sid))
+      .filter((r): r is SourceRefLink => Boolean(r));
+
+    const boundHeadline = bindNumericSlots(raw.headline, [], factMap);
+    const boundZoneA = bindNumericSlots(raw.zoneA, [], factMap);
+    const boundZoneB = bindNumericSlots(raw.zoneB, [], factMap);
+
+    return {
+      id: raw.id,
+      eventId: raw.eventId,
+      leadFactId: raw.leadFactId,
+      channel: raw.channel,
+      memoTone: raw.memoTone,
+      headline: {
+        text: boundHeadline.text,
+        slots: boundHeadline.boundSlots,
+        claims: linkedFactIds.length
+          ? [{ span: boundHeadline.text, role: "news", factIds: linkedFactIds }]
+          : [],
+      },
+      headlineChunks:
+        raw.headlineChunks && raw.headlineChunks.length > 0
+          ? raw.headlineChunks
+          : splitHeadlineChunksFallback(boundHeadline.text),
+      strip: raw.kpiItems.map((k) => ({
+        text: k.text,
+        slots: [],
+        claims: k.factIds.length
+          ? [{ span: k.text, role: "news", factIds: k.factIds }]
+          : [],
+      })),
+      kpiItems: raw.kpiItems,
+      zoneA: {
+        text: boundZoneA.text,
+        slots: boundZoneA.boundSlots,
+        claims: linkedFactIds.length
+          ? [{ span: boundZoneA.text, role: "news", factIds: linkedFactIds }]
+          : [],
+      },
+      zoneB: {
+        text: boundZoneB.text,
+        slots: boundZoneB.boundSlots,
+        claims: leadFact
+          ? [{ span: boundZoneB.text, role: "opinion", factIds: [leadFact.id] }]
+          : [],
+      },
+      pointLabel: raw.pointLabel ?? defaultPointLabel,
+      notes: [],
+      sourceRefs: cardRefs,
+    };
+  });
+
+  const leadIds = cards.map((c) => c.leadFactId).filter(Boolean);
+
+  return {
+    cadence: input.cadence,
+    packHash: input.pack.packHash,
+    audience: input.audience,
+    region: input.region,
+    period: input.period,
+    factTable: output.factTable,
+    cover: {
+      title: {
+        text: output.cover.title,
+        slots: [],
+        claims: leadIds.length ? [{ span: output.cover.title, role: "news", factIds: [leadIds[0]] }] : [],
+      },
+      titleChunks:
+        output.cover.titleChunks && output.cover.titleChunks.length > 0
+          ? output.cover.titleChunks
+          : splitHeadlineChunksFallback(output.cover.title),
+      lead: { text: output.cover.lead, slots: [], claims: [] },
+    },
+    briefing: output.briefing.map((b) => ({
+      text: b,
+      slots: [],
+      claims: [],
+    })),
+    teaser: {
+      title: { text: output.teaser.title, slots: [], claims: [] },
+      bullets: output.teaser.bullets.map((b) => ({ text: b, slots: [], claims: [] })),
+    },
+    cards,
+    charts: input.charts ?? [],
+    l3: allRefs.map((r) => ({
+      text: `${r.code} ${r.publisher} (${r.publishedAtYmd}) · ${r.title}`,
+      slots: [],
+      claims: [],
+    })),
+    sourceRefs: allRefs,
+    deskPrompt: output.deskPrompt,
+  };
+}
+
+export async function writeWholeEditionV115(
+  input: WriteWholeEditionInput,
+): Promise<{
+  draft: DraftV115;
+  gateReport: GateEvaluationReport;
+  repaired: boolean;
+}> {
+  const factPackSummaryJson = JSON.stringify(
+    {
+      cutoff: input.pack.cutoff,
+      facts: input.pack.facts.map((f) => ({
+        id: f.id,
+        eventId: f.eventId,
+        region: f.region,
+        place: f.place,
+        metric: f.metric,
+        denominator: f.denominator,
+        stage: f.stage,
+        structure: f.structure,
+        status: f.status,
+        eventAt: f.eventAt,
+        firstPublicAt: f.firstPublicAt,
+        effectiveAt: f.effectiveAt,
+        sample: f.sample,
+        quantity: f.quantity,
+        comparisonMode: f.comparisonMode,
+      })),
+    },
+    null,
+    2,
+  );
+
+  const userPrompt = buildWholeEditionUserPromptV115({
+    audience: input.audience,
+    region: input.region,
+    cadence: input.cadence,
+    periodFrom: input.period[0],
+    periodTo: input.period[1],
+    factPackSummaryJson,
+    publishedIndexSummary: input.publishedIndexSummary,
+  });
+
+  const firstRaw = await input.llmCall({
+    systemPrompt: WHOLE_EDITION_SYSTEM_PROMPT_V115,
+    userPrompt,
+  });
+  const firstParsed = llmWholeEditionOutputSchema.parse(firstRaw);
+  let draft = materializeDraftFromLlmOutput(firstParsed, input);
+  let gateReport = evaluateGatesG01ToG06(draft, input.pack);
+  let repaired = false;
+
+  if (gateReport.status === "BLOCK") {
+    const repairPrompt = `${userPrompt}\n\n[G01~G06 차단 사유 — 위반 항목만 정확히 교정해 전체 JSON을 다시 출력하세요]\n${gateReport.findings
+      .filter((f) => f.severity === "BLOCK")
+      .map((f) => `- [${f.gate}/${f.code}] (${f.location ?? "root"}) ${f.message}`)
+      .join("\n")}`;
+    const secondRaw = await input.llmCall({
+      systemPrompt: WHOLE_EDITION_SYSTEM_PROMPT_V115,
+      userPrompt: repairPrompt,
+    });
+    const secondParsed = llmWholeEditionOutputSchema.parse(secondRaw);
+    draft = materializeDraftFromLlmOutput(secondParsed, input);
+    gateReport = evaluateGatesG01ToG06(draft, input.pack);
+    repaired = true;
+  }
+
+  return { draft, gateReport, repaired };
+}

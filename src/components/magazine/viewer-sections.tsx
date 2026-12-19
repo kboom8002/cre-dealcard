@@ -347,11 +347,14 @@ export function NewsSection({
           topic: rawTopic,
           channel: u.channel || rawTopic,
         });
-        const cleanedTitle = formatAxiosCardTitle(rawTitle) || rawTitle;
-        const cleanedBrief = preserveOrFormatAxiosBrief(u.brief, {
-          title: cleanedTitle,
-          channel: channelId,
-        });
+        const isV115 = Boolean(u.v115);
+        const cleanedTitle = isV115 ? rawTitle : (formatAxiosCardTitle(rawTitle) || rawTitle);
+        const cleanedBrief = isV115
+          ? u.v115!.zoneABody
+          : preserveOrFormatAxiosBrief(u.brief, {
+              title: cleanedTitle,
+              channel: channelId,
+            });
         const channelMeta = NEWS_CHANNEL_MAP[channelId];
         const safeUrl =
           typeof u.url === "string" && /^https?:\/\//i.test(u.url.trim())
@@ -387,6 +390,7 @@ export function NewsSection({
           source: sourceText,
           clusterCount: u.articleCount || (u as AnyRec).clusterCount || 1,
           safeUrl,
+          v115: u.v115,
         };
       })
     : validItems.slice(0, 5).map((n, idx) => {
@@ -419,6 +423,7 @@ export function NewsSection({
           source: formatShortIssueSource({ source: n.source, url: safeUrl }),
           clusterCount: 1,
           safeUrl,
+          v115: undefined as AxiosUnitIssue["v115"],
         };
       });
 
@@ -452,6 +457,7 @@ export function NewsSection({
             briefTestId="axios-postit-brief"
             channelBadgeTestId="viewer-news-channel-badge"
             titleAs="h3"
+            v115={card.v115}
           />
         ))}
       </ul>
