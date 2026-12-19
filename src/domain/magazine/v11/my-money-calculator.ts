@@ -61,7 +61,7 @@ export function computeMyMoneyImpact(options: {
   const ltvPct = Math.round(ltv * 100);
   const summaryLine =
     `매입가 100억 원(LTV ${ltvPct}%, 연 ${rate.toFixed(2)}% 기준) 시 월 이자 ${per100EokMonthlyLabel}(연 ${per100EokAnnualLabel})이며, ` +
-    `금리가 0.25%p 오르면 월 ${per100EokPlus25bpMonthlyDeltaLabel}(10억 원당 월 ${per10EokPlus25bpDeltaLabel})가 추가됩니다. ` +
+    `금리가 0.25%p 오르면 월 ${per100EokPlus25bpMonthlyDeltaLabel}(10억 원당 월 ${per10EokPlus25bpDeltaLabel})이 추가됩니다. ` +
     `임대업이자상환비율(RTI ${rti}배) 기준 최소 월 임대수입은 약 ${rti15MinMonthlyRentPer100EokLabel}입니다.`;
 
   return {

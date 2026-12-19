@@ -667,6 +667,7 @@ describe("TopicRanker & Reverse-Order Whole-Edition Writer", () => {
     expect(impact.rti15MinMonthlyRentPer100EokLabel).toBe("3,413만 원");
     expect(impact.summaryLine).toContain("LTV 60%");
     expect(impact.summaryLine).toContain("4.55%");
+    expect(impact.summaryLine).toContain("월 13만 원)이 추가됩니다.");
   });
 
   it("tags hyper-local sub-regions and maps PPSS/한국경제 publishers", () => {
