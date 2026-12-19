@@ -631,12 +631,13 @@ export function DealCardEditorColumn({
             `/broker/w/im?buildingId=${encodeURIComponent(targetImBuildingId)}`;
           const resolvedImStatus =
             imTargetStatus ?? (linkedImSummary ? "linked" : "none");
-          const openImLabel =
-            resolvedImStatus === "linked"
+          const openImLabel = isCreatingIm
+            ? "공부·장점 불러오는 중…"
+            : resolvedImStatus === "linked"
               ? "연결된 제안서(IM) 열기 →"
               : resolvedImStatus === "ambiguous"
-              ? "제안서(IM) 버전 선택 →"
-              : "제안서(IM) 만들기 →";
+                ? "제안서(IM) 버전 선택 →"
+                : "제안서(IM) 만들기 →";
           return (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#64748B] bg-[#F8FAFC] px-4 py-2.5">
               <span className="text-sm font-medium text-[#334155]">
@@ -645,12 +646,14 @@ export function DealCardEditorColumn({
               <a
                 href={resolvedImHref}
                 data-testid="dealcard-open-im-link"
+                aria-disabled={isCreatingIm ? "true" : undefined}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
                     return;
                   }
                   e.preventDefault();
+                  if (isCreatingIm) return;
                   if (resolvedImStatus === "none" && onCreateLinkedIm) {
                     onCreateLinkedIm();
                     return;
@@ -661,7 +664,9 @@ export function DealCardEditorColumn({
                     onOpenImForBuilding(targetImBuildingId);
                   }
                 }}
-                className="min-h-[48px] px-4 py-2 rounded-[8px] bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-sm font-bold transition-colors cursor-pointer inline-flex items-center shrink-0 whitespace-nowrap"
+                className={`min-h-[48px] px-4 py-2 rounded-[8px] bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-sm font-bold transition-colors cursor-pointer inline-flex items-center shrink-0 whitespace-nowrap ${
+                  isCreatingIm ? "opacity-60 pointer-events-none" : ""
+                }`}
               >
                 {openImLabel}
               </a>
@@ -671,20 +676,7 @@ export function DealCardEditorColumn({
         </div>
       </div>
 
-      {!isAwaitingMemoGeneration && activeItem && !selectedMemoOnly && (() => {
-        const resolvedImHref =
-          imTargetHref ||
-          `/broker/w/im?buildingId=${encodeURIComponent(liveCanonicalId || activeItem.id)}`;
-        const resolvedImStatus =
-          imTargetStatus ?? (linkedImSummary ? "linked" : "none");
-        const quickImLabel = isCreatingIm
-          ? "공부·장점 불러오는 중…"
-          : resolvedImStatus === "linked"
-          ? "연결된 제안서(IM) 열기 →"
-          : resolvedImStatus === "ambiguous"
-          ? "제안서(IM) 버전 선택 →"
-          : "제안서(IM) 만들기 →";
-        return (
+      {!isAwaitingMemoGeneration && activeItem && !selectedMemoOnly && (
         <div
           data-testid="dealcard-private-meta-bar"
           className="rounded-[10px] border border-[#64748B] bg-white px-3.5 py-2.5 space-y-2.5"
@@ -721,29 +713,6 @@ export function DealCardEditorColumn({
                   고객 화면과 차이 보기
                 </button>
               )}
-              <a
-                href={resolvedImHref}
-                data-testid="dealcard-quick-im-link"
-                aria-disabled={isCreatingIm ? "true" : undefined}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                  e.preventDefault();
-                  if (isCreatingIm) return;
-                  if (resolvedImStatus === "none" && onCreateLinkedIm) {
-                    onCreateLinkedIm();
-                  } else if (onOpenImTarget) {
-                    onOpenImTarget(resolvedImHref);
-                  } else {
-                    onOpenImForBuilding(liveCanonicalId || activeItem.id);
-                  }
-                }}
-                className={`min-h-[44px] px-3 py-1 rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 text-[#334155] text-sm font-semibold inline-flex items-center cursor-pointer transition ${
-                  isCreatingIm ? "opacity-60 pointer-events-none" : ""
-                }`}
-              >
-                {quickImLabel}
-              </a>
             </div>
           </div>
           {imCreateError && (
@@ -830,8 +799,7 @@ export function DealCardEditorColumn({
             </div>
           )}
         </div>
-        );
-      })()}
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#64748B] bg-slate-50/80 px-3 py-2">
         <span className="text-sm font-semibold text-[#475569]">

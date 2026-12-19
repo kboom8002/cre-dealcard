@@ -85,16 +85,16 @@ export function buildWholeEditionUserPromptV115(input: WholeEditionPromptInput):
         : "neutral");
   const toneGuide =
     effectiveTone === "positive"
-      ? "관점: positive (기회·협상 여력을 앞세우되 반대 근거 1줄 병기, Zone A 사실·수치는 불변)"
+      ? "관점: positive (기회·협상 여력을 앞세우되 반대 근거 1줄 병기, Zone A 사실·수치는 불변. '반드시/지금이 적기/확정 수익/저평가 확정' 같은 단정·과장·매수 독려 표현 금지)"
       : effectiveTone === "negative"
         ? "관점: negative (리스크·이자/공실 부담을 먼저 짚고 보수적 기준 제시, Zone A 사실·수치는 불변)"
         : "관점: neutral (호재와 부담을 균형 있게 제시)";
   const marketTempGuide = input.marketTemp
-    ? `시장 분위기(거래 온도): ${input.marketTemp} — 브리핑 결론과 Zone B(포인트)의 온도감에만 반영하며 Zone A 사실·수치·출처는 절대 변조하지 마십시오.`
+    ? `시장 분위기(거래 온도): ${input.marketTemp} — 브리핑 결론과 Zone B(포인트)의 온도감에만 반영하며 Zone A 사실·수치·출처는 절대 변조하지 마십시오. 특히 '적극 매수'에서도 확인된 사실과 반대 리스크를 함께 적고 근거 없는 매수 권유·단정 표현은 쓰지 마십시오.`
     : "";
   const voiceGuide =
     input.voicePreset === "field_broker"
-      ? "말투(field_broker): 현장 중개사형 — 단일 전문가 경어체(‘~했습니다/~있습니다/~입니다’)를 유지하면서 계약·명도·임차인 협상 등 실무 확인 순서를 또렷하게 안내합니다. 구어체·반말·과장 금지."
+      ? "말투(field_broker): 현장 중개사형 — 단일 전문가 경어체(‘~했습니다/~있습니다/~입니다’)를 유지하면서 계약·명도·임차인 협상 등 실무 확인 순서를 또렷하게 안내합니다. 구어체·반말·과장·훈계조(‘~하셔야 합니다’)·근거 없는 매수 독려 금지."
       : input.voicePreset === "yield_focused"
         ? "말투(yield_focused): 수익률 중심형 — 단일 전문가 경어체(‘~했습니다/~있습니다/~입니다’)를 유지하면서 월 이자·RTI·평당가·공실 비용 등 숫자 대비를 중심으로 짚습니다. 근거 없는 수익률 창작 금지."
         : "말투(calm_advisor): 차분한 자문가형 — 단일 전문가 경어체(‘~했습니다/~있습니다/~입니다’)를 유지하면서 시장 구조와 장단점 균형을 차분하게 설명합니다.";

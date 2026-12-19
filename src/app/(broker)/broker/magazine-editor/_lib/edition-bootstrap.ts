@@ -6,6 +6,7 @@ import {
 } from "@/domain/magazine/broker-preferences";
 import {
   clusterArticlesIntoFiveIssues,
+  formatMarketBriefingThreeBullets,
   resolveUnitIssuesFromData,
 } from "@/domain/magazine/issue-clustering";
 import type { MonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
@@ -408,13 +409,28 @@ export function resolveAppliedEditionFields(
       ? ed.issueDate
       : anchor.dateStr;
 
+  const resolvedUnitIssues = Array.isArray(ed.unitIssues) ? ed.unitIssues : [];
+  const rawBriefingBody = typeof ed.briefingBody === "string" ? ed.briefingBody : "";
+  const derivedBriefingBody =
+    rawBriefingBody.trim().length > 0
+      ? rawBriefingBody
+      : resolvedUnitIssues.length > 0
+        ? formatMarketBriefingThreeBullets(
+            resolvedUnitIssues
+              .slice(0, 3)
+              .map((it) => String(it?.headline || "").trim())
+              .filter(Boolean)
+              .join("\n"),
+          )
+        : "";
+
   return {
     anchor,
     issueDateStr: nextIssueDateStr,
     headline: ed.title ?? "",
     summary: typeof ed.summary === "string" ? ed.summary : "",
     briefingTitle: typeof ed.briefingTitle === "string" ? ed.briefingTitle : "",
-    briefingBody: typeof ed.briefingBody === "string" ? ed.briefingBody : "",
+    briefingBody: derivedBriefingBody,
     marketTemp: ed.marketTemp ?? null,
     toneStance: ed.toneStance ?? mapMarketTempToToneStance(ed.marketTemp) ?? "neutral",
     showMarketTempBadge: ed.showMarketTempBadge === true,

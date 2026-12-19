@@ -1,18 +1,40 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   RentRollGrid,
   hasExistingRentRollData,
   type BuildingRegisterFloorItem,
 } from "@/components/workspace/RentRollGrid";
-import { RentRollUnifiedIntake } from "@/components/workspace/RentRollUnifiedIntake";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
-import {
-  RentRollImporter,
-  type RentRollImportPayload,
-} from "@/components/broker/rent-roll-importer";
+import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
+
+const RentRollUnifiedIntake = dynamic(
+  () =>
+    import("@/components/workspace/RentRollUnifiedIntake").then(
+      (m) => m.RentRollUnifiedIntake
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-28 w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+    ),
+  }
+);
+const RentRollImporter = dynamic(
+  () =>
+    import("@/components/broker/rent-roll-importer").then(
+      (m) => m.RentRollImporter
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-28 w-full animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
+    ),
+  }
+);
 import { TERMS } from "@/lib/ux/lexicon";
 import {
   TrendIncomingBanner,

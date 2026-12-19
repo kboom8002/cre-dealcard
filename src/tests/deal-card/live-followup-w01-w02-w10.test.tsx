@@ -290,11 +290,10 @@ describe("Live Follow-Up W01 / W02 / W08 / W09 / W10 Verification Suite", () => 
       });
       await flushMicrotasks(120);
 
-      // W01: all 3 IM links match BUILDING_A; /dc/ and newsletter use DEALCARD_B
-      const quickLink = container.querySelector('[data-testid="dealcard-quick-im-link"]') as HTMLAnchorElement;
+      // W01: duplicate quick-im-link removed (single editor footer + preview handoff); /dc/ and newsletter use DEALCARD_B
+      expect(container.querySelector('[data-testid="dealcard-quick-im-link"]')).toBeNull();
       const openLink = container.querySelector('[data-testid="dealcard-open-im-link"]') as HTMLAnchorElement;
       const handoffLink = container.querySelector('[data-testid="dealcard-handoff-im-link"]') as HTMLAnchorElement;
-      expect(quickLink?.getAttribute("href")).toBe(`/broker/w/im?buildingId=${BUILDING_A}`);
       expect(openLink?.getAttribute("href")).toBe(`/broker/w/im?buildingId=${BUILDING_A}`);
       expect(handoffLink?.getAttribute("href")).toBe(`/broker/w/im?buildingId=${BUILDING_A}`);
 
@@ -379,7 +378,7 @@ describe("Live Follow-Up W01 / W02 / W08 / W09 / W10 Verification Suite", () => 
         setNativeInputValue(headlineInput, "한빛동 수정 제목");
       });
 
-      const quickLink = container.querySelector('[data-testid="dealcard-quick-im-link"]') as HTMLAnchorElement;
+      const quickLink = container.querySelector('[data-testid="dealcard-open-im-link"]') as HTMLAnchorElement;
       await act(async () => {
         quickLink.click();
         quickLink.click();

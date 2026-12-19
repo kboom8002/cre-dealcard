@@ -575,8 +575,8 @@ describe("DealCard & Inbox SOTA Bidirectional Sync & Senior Physics (Wave 1)", (
     await flushMicrotasks();
 
     expect(
-      container.querySelector('[data-testid="dealcard-quick-im-link"]')?.getAttribute("href")
-    ).toBe(`/broker/w/im?buildingId=${bldA}`);
+      container.querySelector('[data-testid="dealcard-quick-im-link"]')
+    ).toBeNull();
     expect(
       container.querySelector('[data-testid="dealcard-open-im-link"]')?.getAttribute("href")
     ).toBe(`/broker/w/im?buildingId=${bldA}`);

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import {
@@ -94,7 +95,6 @@ import {
 import { ImListSidebar } from "./_components/ImListSidebar";
 import { ImEditorPanels } from "./_components/ImEditorPanels";
 import { ImPreviewPane, ImPreviewTabSwitcher } from "./_components/ImPreviewPane";
-import { ImSlideVisualCard } from "./_components/ImSlideVisualCard";
 import { ImBottomActionBar } from "./_components/ImBottomActionBar";
 import {
   ImEditorHeaderActions,
@@ -102,7 +102,15 @@ import {
 } from "./_components/ImEditorHeaderActions";
 import { TrendOriginLinkButton } from "@/components/trends/TrendHandoffBridge";
 import { IM_R4_STEP_PRIMARY } from "./_lib/r4-flags";
-import { ImWorkspaceModals } from "./_components/ImWorkspaceModals";
+
+const ImSlideVisualCard = dynamic(
+  () => import("./_components/ImSlideVisualCard").then((m) => m.ImSlideVisualCard),
+  { ssr: false, loading: () => <div className="h-48 animate-pulse rounded-xl bg-slate-100" /> }
+);
+const ImWorkspaceModals = dynamic(
+  () => import("./_components/ImWorkspaceModals").then((m) => m.ImWorkspaceModals),
+  { ssr: false, loading: () => null }
+);
 import {
   useImServerHydration,
   resolveImTargetCandidates,

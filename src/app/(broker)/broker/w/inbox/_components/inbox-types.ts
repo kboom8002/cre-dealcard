@@ -293,7 +293,7 @@ const RAW_UUID_TITLE_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function stripInternalTestPrefix(raw: string): string {
-  return raw.replace(/^\[(?:합성시험|테스트|TEST|QA)[^\]]*\]\s*/i, "").trim();
+  return raw.replace(/^\[(?:합성시험|테스트|TEST|QA|GT-UAT|UAT)[^\]]*\]\s*/i, "").trim();
 }
 
 /**

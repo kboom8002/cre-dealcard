@@ -74,10 +74,13 @@ export function TrendsWorkspaceClient({
   const urlAnalysisId = searchParams.get("analysisId") || "";
   const urlRegion = searchParams.get("region") || initialRegionKey;
 
+  const urlFilter = searchParams.get("filter");
   const [regionKey, setRegionKey] = useState<string>(urlRegion || "gbd");
   const [population, setPopulation] = useState<TrendPopulation>("whole_ge5");
   const [excludeLargest, setExcludeLargest] = useState<boolean>(false);
-  const [filterMode, setFilterMode] = useState<"all" | "bookmarked">("all");
+  const [filterMode, setFilterMode] = useState<"all" | "bookmarked">(
+    urlFilter === "bookmarked" ? "bookmarked" : "all",
+  );
   const [topicGroup, setTopicGroup] = useState<TrendTopicGroup | "전체">("전체");
 
   const [details, setDetails] = useState<TrendAnalysisDetail[]>(initialDetails);
@@ -488,7 +491,7 @@ export function TrendsWorkspaceClient({
             }`}
           >
             <Star className="w-4 h-4" aria-hidden="true" />
-            <span>저장한 동향</span>
+            <span>저장한 동향 ({bookmarks.size})</span>
           </button>
         </div>
 
@@ -522,7 +525,11 @@ export function TrendsWorkspaceClient({
           data-testid="trends-list-empty"
           className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-sm text-[#475569]"
         >
-          <p className="font-bold text-[#19253B]">선택한 조건에 맞는 동향이 없습니다.</p>
+          <p className="font-bold text-[#19253B]">
+            {filterMode === "bookmarked" && bookmarks.size === 0
+              ? "저장한 동향이 아직 없습니다. 관심 분석의 별표를 눌러 보관해 보세요."
+              : "선택한 조건에 맞는 동향이 없습니다."}
+          </p>
           <button
             type="button"
             data-testid="trends-reset-filters-btn"

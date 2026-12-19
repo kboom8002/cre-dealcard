@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { hasExistingRentRollData } from "@/components/workspace/RentRollGrid";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
@@ -31,7 +32,16 @@ import {
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import { computeExpectedRentComparison } from "../_lib/im-math-and-copy-helpers";
-import { KakaoStaticMap } from "@/app/(public)/im-lite/[buildingId]/components/kakao-static-map";
+const KakaoStaticMap = dynamic(
+  () =>
+    import("@/app/(public)/im-lite/[buildingId]/components/kakao-static-map").then(
+      (m) => m.KakaoStaticMap
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="h-32 w-full animate-pulse bg-slate-100" />,
+  }
+);
 import { ImDeckReadinessBar } from "./ImDeckReadinessBar";
 import {
   UUID_REGEX,
