@@ -893,7 +893,7 @@ export function renderFor(ctx: RunContext, t: PlannedTarget, unsubscribeUrl: str
     const deliveryMeta = {
       advertising: true,
       permissionRef: t.sub.marketing_consent_at ?? 'verified-consent',
-      sender: ctx.broker.senderName,
+      sender: ctx.broker.senderName ?? '',
       optOutUrl: unsubscribeUrl,
       consented: true,
       unsubscribed: false,
