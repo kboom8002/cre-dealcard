@@ -134,6 +134,14 @@ export async function GET(
         fileName: '08-unified-3tester-clickthrough-uat-guide-v1.html',
         downloadName: '크리딜_통합클릭스루_3인테스터가이드_v1.html',
       },
+      'gyoseok-uat': {
+        fileName: '09-gyoseok-broker-real-listing-uat-guide-v1.html',
+        downloadName: '크리딜_서교석대표님_실매물체험점검서_v1.html',
+      },
+      'gyoseok-real': {
+        fileName: '09-gyoseok-broker-real-listing-uat-guide-v1.html',
+        downloadName: '크리딜_서교석대표님_실매물체험점검서_v1.html',
+      },
       unified: {
         fileName: '08-unified-3tester-clickthrough-uat-guide-v1.html',
         downloadName: '크리딜_통합클릭스루_3인테스터가이드_v1.html',

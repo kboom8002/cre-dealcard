@@ -336,29 +336,24 @@ export function NewsletterContentStepPanel({
         </section>
       )}
 
-      {/* W09: 원고 우선 요약·바로가기 바 (자동 저장/재선택 없이 최근 편집 기사 제목으로 바로 이동) */}
-      <section
+      {/* W09: 슬림 1행 바로가기 스트립 (중복 제목 카드 제거, 최근 편집 이슈로 즉시 이동) */}
+      <div
         data-testid="newsletter-manuscript-jump-bar"
-        aria-label="원고 검토 바로가기"
-        className="rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-3 flex flex-wrap items-center justify-between gap-2"
+        aria-label="이슈 편집 바로가기"
+        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5"
       >
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-sm font-extrabold text-[#0F172A] truncate">
-            {headline.trim() || `${yearMonthLabel} 원고`}
-          </p>
-          <p className="text-sm font-medium text-[#475569]">
-            {unitIssues.length > 0
-              ? `이슈 ${unitIssues.length}건 · 추천 매물 ${selectedDealIds.length}건`
-              : "이슈 0건 · 먼저 핵심 기사를 고르세요"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <span className="text-sm font-semibold text-[#475569]">
+          {unitIssues.length > 0
+            ? `핵심 이슈 ${unitIssues.length}건 · 추천 매물 ${selectedDealIds.length}건`
+            : "아직 담긴 이슈가 없습니다"}
+        </span>
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {candidateIssues.length > 0 && (
             <button
               type="button"
               data-testid="toggle-candidate-tray-btn"
               onClick={() => setCandidateTrayOpen((prev) => !prev)}
-              className="min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
+              className="min-h-[36px] rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#334155] hover:bg-slate-100 cursor-pointer"
             >
               후보 보관함 ({candidateIssues.length})
             </button>
@@ -367,12 +362,12 @@ export function NewsletterContentStepPanel({
             type="button"
             data-testid="manuscript-jump-issues-btn"
             onClick={handleManuscriptJump}
-            className="min-h-[44px] rounded-lg bg-[#1E293B] hover:bg-[#1D1D1F] px-4 py-1.5 text-sm font-extrabold text-white cursor-pointer"
+            className="min-h-[36px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-100 px-3 py-1 text-sm font-bold text-[#1E293B] cursor-pointer"
           >
             {unitIssues.length > 0 ? `이슈 ${unitIssues.length}건 편집 ↓` : "이슈 고르기"}
           </button>
         </div>
-      </section>
+      </div>
 
       {crossSurfaceDivergences.length > 0 && (
         <section

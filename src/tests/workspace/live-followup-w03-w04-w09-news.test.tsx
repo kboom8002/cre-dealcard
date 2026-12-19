@@ -551,7 +551,7 @@ describe("Live Followup Regression Suite (W03 / W04 / W09 / W12 / C28)", () => {
       fireEvent.click(screen.getByTestId("copy-link-btn"));
     });
     expect(screen.getByTestId("w04-publish-confirm-modal").textContent).toContain(
-      "링크가 있는 사람은 이 호를 볼 수 있습니다. 이메일은 발송되지 않습니다.",
+      "링크를 아는 사람이 볼 수 있습니다. 이메일은 발송되지 않습니다.",
     );
     expect(publishCalls).toBe(0);
 

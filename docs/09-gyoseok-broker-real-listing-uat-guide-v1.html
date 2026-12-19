@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>서교석 대표님 실매물 체험 점검서 — 크리딜</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --fail: #b91c1c;
+      --fail-soft: #fef2f2;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+      word-break: keep-all;
+      overflow-x: hidden;
+    }
+    body.large-font { font-size: 19px; }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 14px;
+    }
+    .topbar-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+    .progress-bar {
+      flex: 1;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+    .progress-text {
+      font-size: 0.85em;
+      font-weight: 800;
+      white-space: nowrap;
+      color: var(--ink);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 18px 14px 72px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 24px 20px;
+      margin-bottom: 16px;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.8em;
+      font-weight: 700;
+      background: rgba(255,255,255,0.16);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 1.48em;
+      line-height: 1.32;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: #e2e8f0;
+      font-size: 0.96em;
+    }
+    .safe-note {
+      margin-top: 14px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.88em;
+      color: #f8fafc;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(15,23,42,0.04);
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 1.15em;
+      letter-spacing: -0.01em;
+    }
+    .lead {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 0.92em;
+    }
+    .flow-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .flow-chip {
+      text-decoration: none;
+      color: #1e293b;
+      background: #f1f5f9;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 0.82em;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .flow-chip:hover { background: var(--accent-soft); border-color: #93c5fd; color: var(--accent); }
+    .prep-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+    .prep-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f8fafc;
+      cursor: pointer;
+    }
+    .prep-item input {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+    .prep-item span { font-size: 0.92em; }
+    .prep-item small { display: block; color: var(--muted); font-size: 0.84em; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (max-width: 520px) {
+      .meta-grid { grid-template-columns: 1fr; }
+    }
+    .field label {
+      display: block;
+      font-size: 0.85em;
+      font-weight: 800;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+    .input, .textarea {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.92em;
+      font-family: inherit;
+      color: var(--ink);
+      background: #ffffff;
+    }
+    .textarea { resize: vertical; line-height: 1.5; }
+    .input:focus, .textarea:focus {
+      outline: 2px solid #93c5fd;
+      border-color: var(--accent);
+    }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .section-badge {
+      display: inline-block;
+      font-size: 0.78em;
+      font-weight: 800;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .open-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #93c5fd;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 0.86em;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .check-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 13px;
+      margin-bottom: 10px;
+      background: #ffffff;
+    }
+    .check-item.status-pass { border-color: #6ee7b7; background: #f0fdf9; }
+    .check-item.status-warn { border-color: #fcd34d; background: #fffdf0; }
+    .check-item.status-fail { border-color: #fca5a5; background: #fef7f7; }
+    .check-title {
+      margin: 0 0 6px;
+      font-weight: 800;
+      font-size: 0.98em;
+      line-height: 1.4;
+    }
+    .check-code {
+      display: inline-block;
+      font-size: 0.78em;
+      font-weight: 800;
+      color: #334155;
+      background: #e2e8f0;
+      padding: 1px 7px;
+      border-radius: 6px;
+      margin-right: 6px;
+    }
+    .guide-lines {
+      margin: 0 0 10px;
+      padding-left: 18px;
+      color: #334155;
+      font-size: 0.89em;
+    }
+    .guide-lines li { margin-bottom: 3px; }
+    .verdict-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      margin-bottom: 8px;
+    }
+    .vbtn {
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: #334155;
+      font-weight: 800;
+      font-size: 0.88em;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 6px 8px;
+    }
+    .vbtn.pass.active { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .vbtn.warn.active { background: var(--warn); border-color: var(--warn); color: #fff; }
+    .vbtn.fail.active { background: var(--fail); border-color: var(--fail); color: #fff; }
+    .symptom-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .sym-chip {
+      min-height: 36px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      color: #475569;
+      font-size: 0.8em;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sym-chip.active { background: #1e293b; border-color: #1e293b; color: #fff; }
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 8px 0 14px;
+    }
+    @media (max-width: 520px) {
+      .choice-grid { grid-template-columns: 1fr; }
+    }
+    .choice-btn {
+      min-height: 48px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 0.88em;
+      font-weight: 800;
+      color: #1e293b;
+      cursor: pointer;
+      text-align: center;
+    }
+    .choice-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .rating-grid { display: grid; gap: 8px; }
+    .rating-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .rating-label { font-weight: 700; font-size: 0.9em; flex: 1 1 180px; }
+    .stars { display: flex; gap: 5px; }
+    .star-btn {
+      min-width: 40px;
+      min-height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      font-weight: 800;
+      color: #475569;
+      cursor: pointer;
+    }
+    .star-btn.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      min-height: 44px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 0.88em;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-dark { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .btn-ghost { background: #f1f5f9; border-color: #cbd5e1; color: #334155; padding: 6px 10px; min-height: 38px; font-size: 0.82em; }
+    .preview-box {
+      width: 100%;
+      min-height: 170px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8em;
+      color: #1e293b;
+      margin-top: 10px;
+    }
+    .status-msg { font-size: 0.86em; color: var(--muted); margin: 8px 0 0; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.88em;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <span class="progress-text" id="progressText">진행 0 / 12</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost" id="fontToggle">글자 크게</button>
+        <button type="button" class="btn btn-ghost" id="resetBtn">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <header class="hero">
+      <span class="eyebrow">현업 중개인 실전 체험 · 약 15~20분</span>
+      <h1>서교석 대표님 전용<br />내 실매물로 만드는 딜카드 · 제안서(IM) 점검서</h1>
+      <p>미리 만들어진 가상 예시 대신, 대표님께서 실제로 다루시는 매물 1건을 그대로 넣어 보시면서 “실무에서 정말 시간을 아껴주는가?”를 편하게 평가해 주세요.</p>
+      <div class="safe-note">안심 안내: 점검 중 고객에게 이메일이나 카카오톡은 절대 발송되지 않습니다. 링크 확인은 본인 카카오톡으로만 해 주세요. 모든 체크는 이 브라우저에 자동 저장됩니다.</div>
+    </header>
+
+    <section class="card" id="sec-prep">
+      <h2>0. 시작 전 준비물 (있는 것만 가볍게 준비해 주세요)</h2>
+      <p class="lead">전부 없어도 괜찮습니다. 평소 고객에게 카톡으로 설명하실 때 쓰시는 자료면 충분합니다.</p>
+      <ul class="prep-list" id="prepList">
+        <li class="prep-item"><input type="checkbox" data-prep="memo" /><span><strong>실매물 메모 1건</strong><small>카톡·노트에 적어 둔 매매가, 위치, 대지·연면적, 특징 등</small></span></li>
+        <li class="prep-item"><input type="checkbox" data-prep="ledger" /><span><strong>지번 또는 건축물대장 (선택)</strong><small>주소만 입력해도 기본 공부 정보를 불러오는지 같이 봅니다</small></span></li>
+        <li class="prep-item"><input type="checkbox" data-prep="rentroll" /><span><strong>임대현황표 엑셀 또는 사진 (선택)</strong><small>있으면 올려 보시고, 없으면 직접 1~2개 층만 넣어 보세요</small></span></li>
+        <li class="prep-item"><input type="checkbox" data-prep="photos" /><span><strong>건물 사진 2~3장 (선택)</strong><small>휴대폰 사진 그대로 올렸을 때 순서와 화질이 괜찮은지 봅니다</small></span></li>
+      </ul>
+      <div class="meta-grid">
+        <div class="field">
+          <label for="listingLabel">오늘 넣어 볼 내 매물 별칭 (비공개 메모)</label>
+          <input id="listingLabel" class="input" type="text" placeholder="예: 마포구 80억대 코너 근생" />
+        </div>
+        <div class="field">
+          <label for="listingPrice">대략 매매가 / 자산 유형</label>
+          <input id="listingPrice" class="input" type="text" placeholder="예: 85억 · 근린생활시설" />
+        </div>
+      </div>
+      <div class="flow-bar">
+        <a class="flow-chip" href="#sec-dc">① 딜카드 만들기</a>
+        <a class="flow-chip" href="#sec-im">② 제안서(IM) 만들기</a>
+        <a class="flow-chip" href="#sec-nl">③ 부동산뉴스 읽기</a>
+        <a class="flow-chip" href="#sec-more">④ 고객 소통 · 시장동향</a>
+        <a class="flow-chip" href="#sec-submit">⑤ 솔직한 총평</a>
+      </div>
+    </section>
+
+    <div id="sectionsRoot"></div>
+
+    <section class="card" id="sec-submit">
+      <div class="section-head">
+        <div>
+          <span class="section-badge">STEP 5 · 마무리</span>
+          <h2 style="margin:0;">대표님의 솔직한 총평</h2>
+        </div>
+      </div>
+
+      <p style="font-weight:800;font-size:0.95em;margin:4px 0 2px;">오늘 만든 딜카드·제안서(IM)를 실제 매수 고객에게 보내시겠습니까?</p>
+      <div class="choice-grid" id="sendIntentGrid">
+        <button type="button" class="choice-btn" data-intent="바로 보낼 수 있음">바로 보낼 수 있음</button>
+        <button type="button" class="choice-btn" data-intent="조금 다듬으면 보냄">조금 다듬으면 보냄</button>
+        <button type="button" class="choice-btn" data-intent="아직 어렵다">아직 어렵다</button>
+      </div>
+
+      <p class="lead">각 항목을 1점(쓰기 어렵다) ~ 5점(바로 실무에 쓰겠다)으로 가볍게 눌러 주세요.</p>
+      <div class="rating-grid" id="ratingGrid"></div>
+
+      <div class="meta-grid" style="margin-top:14px;">
+        <div class="field">
+          <label for="bestPoint">가장 시간을 아껴준 점 (선택)</label>
+          <textarea id="bestPoint" class="textarea" rows="3" placeholder="예: 카톡 메모만 넣었는데 4칸 요약이 바로 정리되어 편했다"></textarea>
+        </div>
+        <div class="field">
+          <label for="frictionPoint">가장 막히거나 불편했던 점 (선택)</label>
+          <textarea id="frictionPoint" class="textarea" rows="3" placeholder="예: 렌트롤에서 보증금/월세 단위가 헷갈렸다"></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-top:14px;">
+        <button type="button" class="btn btn-primary" id="copyReportBtn">카톡 전달용 요약 복사</button>
+        <button type="button" class="btn btn-dark" id="downloadMdBtn">결과 파일(.md) 저장</button>
+        <button type="button" class="btn" id="sendServerBtn">서버로 보내기</button>
+      </div>
+      <p class="status-msg" id="sendStatus">복사한 뒤 개발 담당자에게 카톡으로 그대로 붙여 넣어 주시면 됩니다.</p>
+      <textarea id="reportPreview" class="preview-box" readonly aria-label="전달용 요약 미리보기"></textarea>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "credeal_gyoseok_real_v1_state";
+      const SYMPTOMS = ["버튼 찾기 어려움", "숫자·단위 어색함", "문체가 부자연스러움", "속도 느림", "화면 잘림·겹침", "원하는 값과 다름"];
+
+      const SECTIONS = [
+        {
+          id: "sec-dc",
+          badge: "STEP 1 · 실매물 딜카드",
+          title: "내 매물 메모를 카톡용 블라인드 딜카드로 만들기",
+          desc: "대표님이 평소 쓰시는 거친 메모를 그대로 붙여 넣어 보세요. 얼마나 손이 덜 가는지 확인합니다.",
+          linkUrl: "/broker/w/dealcards",
+          linkLabel: "딜카드 열기 ↗",
+          items: [
+            {
+              id: "DC-1",
+              title: "내 실매물 메모로 초안이 자연스럽게 뽑히나요?",
+              action: "새 딜카드에서 준비하신 매물 메모를 그대로 붙여 넣고 초안을 만들어 보세요.",
+              expect: "가격대·면적·용도·핵심 포인트가 메모와 어긋나지 않고 깔끔하게 정리됩니다."
+            },
+            {
+              id: "DC-2",
+              title: "고객에게 숨겨야 할 정보(번지·건물명)가 안전하게 가려지나요?",
+              action: "우측 미리보기와 공개 조건을 확인해 상세 번지나 매도인 민감 정보가 빠졌는지 살펴보세요.",
+              expect: "동 이름·가격대·면적대만 깔끔하게 보이고 민감 정보는 노출되지 않습니다."
+            },
+            {
+              id: "DC-3",
+              title: "내가 직접 고친 문구가 그대로 유지되고, 카톡 공유 모양이 괜찮나요?",
+              action: "제목이나 포인트를 한 줄 고쳐 발행한 뒤, 본인 카톡으로 링크를 보내 미리보기를 확인해 보세요.",
+              expect: "수정한 내용과 카톡 카드 미리보기가 일치하고, 중개사가 보내기 부끄럽지 않은 모양입니다."
+            }
+          ]
+        },
+        {
+          id: "sec-im",
+          badge: "STEP 2 · 실매물 제안서(IM)",
+          title: "방금 만든 딜카드에서 제안서(IM)까지 한 번에 잇기",
+          desc: "딜카드와 따로 다시 입력하지 않고 자연스럽게 이어지는지, 숫자와 사진이 정확한지 확인합니다.",
+          linkUrl: "/broker/w/im",
+          linkLabel: "제안서(IM) 열기 ↗",
+          items: [
+            {
+              id: "IM-1",
+              title: "딜카드에서 ‘제안서(IM) 만들기’로 자연스럽게 이어지나요?",
+              action: "방금 만든 딜카드의 IM 버튼으로 이동해 주소·매매가·면적 정보가 그대로 넘어왔는지 보세요.",
+              expect: "같은 내용을 두 번 타이핑하지 않아도 기본 제원이 채워집니다."
+            },
+            {
+              id: "IM-2",
+              title: "임대현황(렌트롤)과 렌트프리 입력이 실무 방식과 맞나요?",
+              action: "가지고 계신 임대현황표를 올리거나 1~2개 층을 직접 넣어 보증금·월세·수익률 합계를 비교해 보세요.",
+              expect: "원하는 단위(만 원/억 원)와 합계가 계산기 결과와 같고, 모르는 호실은 ‘미확인’으로 남길 수 있습니다."
+            },
+            {
+              id: "IM-3",
+              title: "사진·핵심 장점·지도·공개 범위를 매수인께 바로 보내도 될 수준인가요?",
+              action: "사진 2~3장을 올리고, 큰 화면 및 휴대폰 화면 미리보기에서 문장·표·배치를 쭉 훑어보세요.",
+              expect: "글자가 겹치거나 잘리지 않고, 실제 미팅 전에 고객께 먼저 보내기 좋은 완성도입니다."
+            }
+          ]
+        },
+        {
+          id: "sec-nl",
+          badge: "STEP 3 · 부동산뉴스",
+          title: "이미 생성된 뉴스레터를 매수인 입장에서 읽어 보기",
+          desc: "대표님 계정에 만들어진 일간·주간·월간 중 1~2건을 편하게 읽으며 카피 품질을 평가해 주세요.",
+          linkUrl: "/broker/w/newsletter",
+          linkLabel: "부동산뉴스 열기 ↗",
+          items: [
+            {
+              id: "NL-1",
+              title: "제목과 본문이 ‘전문 중개인이 직접 쓴 글’처럼 자연스럽게 읽히나요?",
+              action: "가장 최근 일간 또는 주간호 1건을 열고 표지 제목 → 브리핑 3줄 → 이슈 카드 3~4장을 읽어 보세요.",
+              expect: "어색한 말투나 기계 같은 나열 없이, 50~60대 건물주·매수인이 술술 읽을 만한 문장입니다."
+            },
+            {
+              id: "NL-2",
+              title: "고객에게 도움이 되는 소식이고, 출처·시점이 믿을 만한가요?",
+              action: "각 카드의 매체명과 날짜, 수치를 보시면서 고객께 근거로 말씀드리기 괜찮은지 판단해 보세요.",
+              expect: "쓸모없는 잡음 기사보다 실무 판단에 닿는 소식 위주이고, 출처 표시가 납득됩니다."
+            },
+            {
+              id: "NL-3",
+              title: "편집 화면이 복잡하지 않고, 필요할 때 한 줄만 고쳐 보내기 쉬운가요?",
+              action: "1번 제목 → 2번 내용 → 3번 보내기 탭을 가볍게 눌러 보세요.",
+              expect: "불필요하거나 헷갈리는 개발용 버튼 없이 직관적으로 흐름이 이어집니다."
+            }
+          ]
+        },
+        {
+          id: "sec-more",
+          badge: "STEP 4 · 고객 소통 · 시장동향",
+          title: "후속 응대와 지역 수치 화면 가볍게 둘러보기",
+          desc: "실매물 딜카드·IM을 보낸 뒤의 고객 관리와 권역 동향 확인이 쓸 만한지 가볍게 봐 주세요.",
+          linkUrl: "/broker/w/inbox",
+          linkLabel: "고객 소통 열기 ↗",
+          items: [
+            {
+              id: "IN-1",
+              title: "고객 소통 화면에서 먼저 챙길 사람과 진행 상태가 한눈에 보이나요?",
+              action: "상단 탭(전체 / 등록 고객 / 익명 열람)을 눌러 보고 검색창과 목록 배치를 확인해 보세요.",
+              expect: "목록이 가려지거나 헷갈리는 표시 없이 누가 관심 있는지 바로 파악됩니다."
+            },
+            {
+              id: "TR-1",
+              title: "시장동향의 숫자와 차트가 고객 상담할 때 근거로 쓰기 괜찮나요?",
+              action: "메뉴에서 ‘시장동향’을 열고 관심 권역을 바꿔 핵심 변화 문구와 차트를 1건 읽어 보세요.",
+              expect: "헤드라인 숫자와 아래 카드 숫자가 일치하고, 출처·기간 설명이 솔직하고 명확합니다.",
+              extraLink: { url: "/broker/w/trends", label: "시장동향 열기 ↗" }
+            },
+            {
+              id: "UX-1",
+              title: "전반적인 글자 크기·모바일 사용성·속도가 답답하지 않나요?",
+              action: "가능하시면 휴대폰으로도 방금 만든 딜카드·IM 링크를 한 번 열어 보세요.",
+              expect: "글씨가 잘 보이고 화면이 옆으로 흔들리지 않으며, 기다리는 시간이 길지 않습니다."
+            }
+          ]
+        }
+      ];
+
+      const RATINGS = [
+        { id: "dc", label: "실매물 딜카드 제작 편의성 · 완성도" },
+        { id: "im", label: "실매물 제안서(IM) 숫자 신뢰 · 디자인" },
+        { id: "nl", label: "부동산뉴스 카피 · 정보 가치" },
+        { id: "flow", label: "딜카드 → IM → 공유 흐름의 매끄러움" },
+        { id: "overall", label: "현업에서 계속 쓰고 싶은 정도" }
+      ];
+
+      const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
+
+      function defaultState() {
+        return {
+          prep: {},
+          listingLabel: "",
+          listingPrice: "",
+          verdicts: {},
+          notes: {},
+          symptoms: {},
+          ratings: {},
+          sendIntent: "",
+          bestPoint: "",
+          frictionPoint: ""
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          return Object.assign(defaultState(), JSON.parse(raw));
+        } catch {
+          return defaultState();
+        }
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+        updateSummary();
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      async function copyToClipboard(text, okMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(okMsg);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          showToast(okMsg);
+        }
+      }
+
+      function escapeAttr(str) {
+        return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function renderPrep() {
+        document.querySelectorAll('#prepList input[type="checkbox"]').forEach((cb) => {
+          const key = cb.dataset.prep;
+          cb.checked = Boolean(state.prep[key]);
+          cb.onchange = () => {
+            state.prep[key] = cb.checked;
+            saveState();
+          };
+        });
+        document.getElementById("listingLabel").value = state.listingLabel || "";
+        document.getElementById("listingPrice").value = state.listingPrice || "";
+        document.getElementById("bestPoint").value = state.bestPoint || "";
+        document.getElementById("frictionPoint").value = state.frictionPoint || "";
+      }
+
+      function renderSections() {
+        const root = document.getElementById("sectionsRoot");
+        root.innerHTML = "";
+        SECTIONS.forEach((sec) => {
+          const card = document.createElement("section");
+          card.className = "card";
+          card.id = sec.id;
+          card.innerHTML = `
+            <div class="section-head">
+              <div>
+                <span class="section-badge">${sec.badge}</span>
+                <h2>${sec.title}</h2>
+                <p class="lead" style="margin:4px 0 0;">${sec.desc}</p>
+              </div>
+              <a class="open-link" href="${sec.linkUrl}" target="_blank" rel="noopener noreferrer">${sec.linkLabel}</a>
+            </div>
+          `;
+          sec.items.forEach((it) => {
+            const v = state.verdicts[it.id] || "";
+            const n = state.notes[it.id] || "";
+            const syms = state.symptoms[it.id] || [];
+            const div = document.createElement("div");
+            div.className = "check-item" + (v ? " status-" + v : "");
+            div.innerHTML = `
+              <p class="check-title"><span class="check-code">${it.id}</span>${it.title}</p>
+              <ul class="guide-lines">
+                <li><strong>해 보실 일:</strong> ${it.action}</li>
+                <li><strong>괜찮은 기준:</strong> ${it.expect}</li>
+              </ul>
+              ${it.extraLink ? `<div style="margin-bottom:8px;"><a class="open-link" href="${it.extraLink.url}" target="_blank" rel="noopener noreferrer">${it.extraLink.label}</a></div>` : ""}
+              <div class="verdict-row">
+                <button type="button" class="vbtn pass ${v === "pass" ? "active" : ""}" data-v="pass">좋음</button>
+                <button type="button" class="vbtn warn ${v === "warn" ? "active" : ""}" data-v="warn">다듬기</button>
+                <button type="button" class="vbtn fail ${v === "fail" ? "active" : ""}" data-v="fail">오류</button>
+              </div>
+              <input type="text" class="input note-input" placeholder="한 줄 메모 (좋았던 점 또는 고칠 점, 선택)" value="${escapeAttr(n)}" />
+              <div class="symptom-row">
+                ${SYMPTOMS.map((s) => `<button type="button" class="sym-chip ${syms.includes(s) ? "active" : ""}" data-s="${s}">${s}</button>`).join("")}
+              </div>
+            `;
+            div.querySelectorAll(".vbtn").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const next = btn.dataset.v;
+                state.verdicts[it.id] = state.verdicts[it.id] === next ? "" : next;
+                saveState();
+                renderSections();
+              });
+            });
+            div.querySelector(".note-input").addEventListener("input", (e) => {
+              state.notes[it.id] = e.target.value;
+              saveState();
+            });
+            div.querySelectorAll(".sym-chip").forEach((chip) => {
+              chip.addEventListener("click", () => {
+                const tag = chip.dataset.s;
+                const set = new Set(state.symptoms[it.id] || []);
+                if (set.has(tag)) set.delete(tag); else set.add(tag);
+                state.symptoms[it.id] = Array.from(set);
+                saveState();
+                chip.classList.toggle("active");
+              });
+            });
+            card.appendChild(div);
+          });
+          root.appendChild(card);
+        });
+      }
+
+      function renderIntentAndRatings() {
+        document.querySelectorAll("#sendIntentGrid .choice-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.intent === state.sendIntent);
+          btn.onclick = () => {
+            state.sendIntent = state.sendIntent === btn.dataset.intent ? "" : btn.dataset.intent;
+            saveState();
+            renderIntentAndRatings();
+          };
+        });
+        const grid = document.getElementById("ratingGrid");
+        grid.innerHTML = "";
+        RATINGS.forEach((r) => {
+          const cur = Number(state.ratings[r.id] || 0);
+          const row = document.createElement("div");
+          row.className = "rating-row";
+          row.innerHTML = `
+            <span class="rating-label">${r.label}</span>
+            <div class="stars">
+              ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-btn ${n <= cur ? "on" : ""}" data-n="${n}">${n}</button>`).join("")}
+            </div>
+          `;
+          row.querySelectorAll(".star-btn").forEach((b) => {
+            b.addEventListener("click", () => {
+              state.ratings[r.id] = Number(b.dataset.n);
+              saveState();
+              renderIntentAndRatings();
+            });
+          });
+          grid.appendChild(row);
+        });
+      }
+
+      function buildMarkdown() {
+        const done = ALL_ITEMS.filter((it) => state.verdicts[it.id]).length;
+        const pass = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "pass").length;
+        const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
+        const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
+        const lines = [
+          "# 크리딜 실매물 체험 점검 결과 (서교석 테스터)",
+          `- 점검일: ${new Date().toISOString().slice(0, 10)}`,
+          `- 테스트 매물: ${state.listingLabel || "(미입력)"}${state.listingPrice ? " / " + state.listingPrice : ""}`,
+          `- 진행 현황: ${done}/${ALL_ITEMS.length} (좋음 ${pass} · 다듬기 ${warn} · 오류 ${fail})`,
+          `- 실제 매수 고객 발송 의향: ${state.sendIntent || "미선택"}`,
+          "",
+          "## 만족도 (5점 만점)",
+          ...RATINGS.map((r) => `- ${r.label}: ${state.ratings[r.id] ? state.ratings[r.id] + "점" : "미입력"}`),
+          "",
+          "## 항목별 결과"
+        ];
+        ALL_ITEMS.forEach((it) => {
+          const v = state.verdicts[it.id] || "";
+          const label = v === "pass" ? "좋음" : v === "warn" ? "다듬기" : v === "fail" ? "오류" : "미점검";
+          const syms = (state.symptoms[it.id] || []).join(", ");
+          const note = (state.notes[it.id] || "").trim();
+          lines.push(`- [${label}] ${it.id} ${it.title}${syms ? " (" + syms + ")" : ""}${note ? " — " + note : ""}`);
+        });
+        if ((state.bestPoint || "").trim()) {
+          lines.push("", "## 가장 시간을 아껴준 점", state.bestPoint.trim());
+        }
+        if ((state.frictionPoint || "").trim()) {
+          lines.push("", "## 가장 막히거나 불편했던 점", state.frictionPoint.trim());
+        }
+        return lines.join("\n");
+      }
+
+      function updateSummary() {
+        const done = ALL_ITEMS.filter((it) => state.verdicts[it.id]).length;
+        document.getElementById("progressText").textContent = `진행 ${done} / ${ALL_ITEMS.length}`;
+        document.getElementById("progressFill").style.width = Math.round((done / ALL_ITEMS.length) * 100) + "%";
+        document.getElementById("reportPreview").value = buildMarkdown();
+      }
+
+      document.getElementById("listingLabel").addEventListener("input", (e) => { state.listingLabel = e.target.value; saveState(); });
+      document.getElementById("listingPrice").addEventListener("input", (e) => { state.listingPrice = e.target.value; saveState(); });
+      document.getElementById("bestPoint").addEventListener("input", (e) => { state.bestPoint = e.target.value; saveState(); });
+      document.getElementById("frictionPoint").addEventListener("input", (e) => { state.frictionPoint = e.target.value; saveState(); });
+
+      document.getElementById("copyReportBtn").addEventListener("click", () => copyToClipboard(buildMarkdown(), "카톡 전달용 요약을 복사했습니다."));
+      document.getElementById("downloadMdBtn").addEventListener("click", () => {
+        const blob = new Blob([buildMarkdown()], { type: "text/markdown;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `크리딜_서교석_실매물점검_${new Date().toISOString().slice(0, 10)}.md`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.getElementById("sendServerBtn").addEventListener("click", async () => {
+        const statusEl = document.getElementById("sendStatus");
+        const pass = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "pass").length;
+        const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
+        const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
+        const badTags = ALL_ITEMS
+          .filter((it) => state.verdicts[it.id] === "fail" || state.verdicts[it.id] === "warn")
+          .map((it) => `${it.id}:${(state.symptoms[it.id] || []).join("/") || state.verdicts[it.id]}`)
+          .join(", ");
+        statusEl.textContent = "서버로 보내는 중입니다...";
+        try {
+          const res = await fetch("/api/telemetry/client-event", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "tester_symptom",
+              route: "/uat/gyoseok-broker-real-listing-uat-v1.html",
+              viewport: `${window.innerWidth}x${window.innerHeight}`,
+              symptomTag: `gyoseok_real:${pass}/${warn}/${fail}`,
+              errorMessage: `서교석 | ${state.sendIntent || "미선택"} | ${badTags || "all_pass"} | ${(state.frictionPoint || "").slice(0, 60)}`.slice(0, 200)
+            })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          statusEl.textContent = "정상 접수되었습니다. 카톡 요약 복사도 함께 보내 주시면 더욱 감사합니다.";
+          showToast("결과가 서버에 접수되었습니다.");
+        } catch {
+          statusEl.textContent = "전송이 잠시 지연되었습니다. [카톡 전달용 요약 복사]를 이용해 주세요.";
+        }
+      });
+
+      document.getElementById("fontToggle").addEventListener("click", (e) => {
+        document.body.classList.toggle("large-font");
+        e.target.textContent = document.body.classList.contains("large-font") ? "글자 보통" : "글자 크게";
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        if (!confirm("현재 체크 기록을 모두 지우고 처음부터 시작할까요?")) return;
+        state = defaultState();
+        saveState();
+        renderPrep();
+        renderSections();
+        renderIntentAndRatings();
+        showToast("초기화되었습니다.");
+      });
+
+      renderPrep();
+      renderSections();
+      renderIntentAndRatings();
+      updateSummary();
+    })();
+  </script>
+</body>
+</html>
