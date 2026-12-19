@@ -53,6 +53,9 @@ export interface UseNewsletterServerDraftSyncOptions {
   preferredChannels: SpecificNewsChannelId[];
   sections: { id: string; enabled: boolean }[];
   targetSegment: NewsletterTargetSegment;
+  /** v11.5 스튜디오 3-칩 & 표지/L3 메타데이터 보존 (옵셔널) */
+  deskPrompt?: import("@/domain/magazine/v11/types").DeskPrompt | null;
+  brokerDeskComment?: string;
   initialUpdatedAt: string | null;
   onDraftBootstrapped: (result: {
     editionId: string;
@@ -96,6 +99,8 @@ export function useNewsletterServerDraftSync(
     preferredChannels,
     sections,
     targetSegment,
+    deskPrompt,
+    brokerDeskComment,
     initialUpdatedAt,
     onDraftBootstrapped,
     onServerSynced,
@@ -166,6 +171,12 @@ export function useNewsletterServerDraftSync(
     if (validMonthlyCharts.length > 0) {
       content.monthlyCharts = validMonthlyCharts;
     }
+    if (deskPrompt) {
+      content.deskPrompt = deskPrompt;
+    }
+    if (typeof brokerDeskComment === "string" && brokerDeskComment.trim().length > 0) {
+      content.brokerDeskComment = brokerDeskComment.trim();
+    }
 
     return {
       title: headline.trim(),
@@ -208,6 +219,8 @@ export function useNewsletterServerDraftSync(
     preferredChannels,
     sections,
     targetSegment,
+    deskPrompt,
+    brokerDeskComment,
   ]);
 
   const signature = useMemo(
@@ -231,6 +244,7 @@ export function useNewsletterServerDraftSync(
         unitIssues,
         sections,
         targetSegment,
+        brokerDeskComment ?? "",
       ]),
     [
       cadence,
@@ -251,6 +265,7 @@ export function useNewsletterServerDraftSync(
       unitIssues,
       sections,
       targetSegment,
+      brokerDeskComment,
     ],
   );
 

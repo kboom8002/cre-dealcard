@@ -1221,12 +1221,21 @@ export function useNewsletterStudioDraftState() {
     ],
   );
 
+  const [brokerDeskComment, setBrokerDeskComment] = useState<string>("");
+  const activeSavedEditionForDesk = editionId ? editions.find((e) => e.id === editionId) ?? null : null;
+  const deskPrompt = activeSavedEditionForDesk?.deskPrompt ?? null;
+
+  useEffect(() => {
+    setBrokerDeskComment(activeSavedEditionForDesk?.brokerDeskComment ?? "");
+  }, [editionId, activeSavedEditionForDesk?.brokerDeskComment]);
+
   const autosave = useNewsletterServerDraftSync({
     hydrated: isWorkspaceHydrated, hasUserEdited: hasUserEditedDraft, userEditGeneration, editionId, brokerId,
     isPublished, cadence, effectiveSlotSlug, issueDateStr, headline, summary, briefingTitle,
     briefingBody, regionFocus, marketTemp, toneStance, showMarketTempBadge, monthlyRegion, monthlyPairId,
     monthlyCharts, selectedDealIds, dealComments, unitIssues, preferredRegions,
-    preferredChannels, sections, targetSegment, initialUpdatedAt: currentServerEditionUpdatedAt,
+    preferredChannels, sections, targetSegment, deskPrompt, brokerDeskComment,
+    initialUpdatedAt: currentServerEditionUpdatedAt,
     onDraftBootstrapped: handleServerDraftBootstrapped,
     onServerSynced: handleServerDraftSynced,
     onSavingStatus: setSaveState,
@@ -3210,5 +3219,8 @@ export function useNewsletterStudioDraftState() {
     handleRequestDeleteEdition,
     handleConfirmDeleteEdition,
     handleManualSync,
+    deskPrompt,
+    brokerDeskComment,
+    setBrokerDeskComment,
   };
 }

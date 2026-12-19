@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { acquireCronIdempotencySlot, verifyCronRequest } from "@/lib/security/cron-auth";
 import { isV10EnsembleBatchEnabled, isV11NewsroomEnabled } from "@/lib/magazine/send-flags";
 import { runV10EnsembleBatchPipeline } from "@/domain/magazine/v10-ensemble-batch";
+import { runV11LiveEditionGeneration } from "@/domain/magazine/v11/v11-live-batch";
 import {
   normalizeV10Cadence,
   resolveCycleIdForCadence,
@@ -99,6 +100,81 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const v11Enabled = isV11NewsroomEnabled();
+    const v11Results: Array<{
+      regionKey: string;
+      status: string;
+      totalTokens: number;
+      repaired: boolean;
+      g16Blocks: number;
+      g710Blocks: number;
+      error?: string;
+    }> = [];
+
+    if (v11Enabled && (phase === "all" || phase === "ensembles")) {
+      const v11Targets: V10EnsembleRegionKey[] =
+        regionKeys && regionKeys.length > 0 ? regionKeys : ["gbd"];
+      for (const rk of v11Targets.slice(0, 2)) {
+        try {
+          const v11Res = await runV11LiveEditionGeneration({
+            supabase,
+            cadence,
+            regionKey: rk,
+            audience: "buyer",
+            periodKey,
+          });
+          v11Results.push({
+            regionKey: rk,
+            status: v11Res.status,
+            totalTokens: v11Res.totalTokens,
+            repaired: v11Res.repaired,
+            g16Blocks: v11Res.g01To06.blockCount,
+            g710Blocks: v11Res.g07To10.blockCount,
+          });
+          if (v11Res.status === "verified") {
+            const unitIssuesSnapshot = Array.isArray(v11Res.editionContentPatch.unitIssues)
+              ? v11Res.editionContentPatch.unitIssues
+              : [];
+            const briefingLines = v11Res.artifact.draft.briefing.map((b) => b.text);
+            await supabase
+              .from("newsletter_master_ensembles")
+              .upsert(
+                {
+                  cadence,
+                  period_key: periodKey,
+                  region_key: rk,
+                  audience_role: "buyer",
+                  tone_stance: "neutral",
+                  headline: v11Res.artifact.draft.cover.title.text,
+                  alternative_headlines: [],
+                  briefing_bullets: briefingLines,
+                  default_atom_ids: [],
+                  unit_issues_snapshot: unitIssuesSnapshot,
+                  grounding_context: JSON.stringify(v11Res.editionContentPatch.v11ArtifactMeta ?? {}),
+                  quality_status: "verified",
+                  s0_violations: 0,
+                  s1_violations: 0,
+                  verified_at: new Date().toISOString(),
+                },
+                { onConflict: "cadence,period_key,region_key,audience_role,tone_stance" },
+              );
+          }
+        } catch (v11Err) {
+          const errMsg = v11Err instanceof Error ? v11Err.message : String(v11Err);
+          log.warn("[cron/newsletter-ensemble-batch] v11.5 generation fell back to v10", { regionKey: rk, error: errMsg });
+          v11Results.push({
+            regionKey: rk,
+            status: "fallback_v10",
+            totalTokens: 0,
+            repaired: false,
+            g16Blocks: 0,
+            g710Blocks: 0,
+            error: errMsg.slice(0, 180),
+          });
+        }
+      }
+    }
+
     const result = await runV10EnsembleBatchPipeline(supabase, {
       cadence,
       periodKey,
@@ -113,6 +189,8 @@ export async function GET(request: NextRequest) {
       phase,
       regionKeys,
       periodKey,
+      v11Enabled,
+      v11Results,
       atomsVerified: result.atomsVerified,
       ensemblesVerified: result.ensemblesVerified,
       totalTokens: result.totalTokens,
@@ -122,7 +200,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       phase,
-      v11NewsroomEnabled: isV11NewsroomEnabled(),
+      v11NewsroomEnabled: v11Enabled,
+      v11Results,
       ...result,
     });
   } catch (err) {

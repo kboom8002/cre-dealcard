@@ -19,6 +19,10 @@ import {
   isPersonalizedInsertEnabled,
 } from './personalized-insert';
 import { renderMagazineEmail, renderMagazineKakaoText, type MagazineEmailInput } from './email-template';
+import { isV11NewsroomEnabled } from '@/lib/magazine/send-flags';
+import { renderStaticEmailHtmlV115 } from './v11/static-email-renderer';
+import { renderKakaoL1TeaserV115 } from './v11/kakao-l1-renderer';
+import type { EditionArtifactV115 } from './v11/types';
 import type { MagazineDealInput } from './templates/types';
 import { buildListUnsubscribeHeaders, buildUnsubscribeUrl, issueUnsubToken } from './unsub-token';
 import { issueSidToken } from './sid-token';
@@ -881,6 +885,47 @@ export function renderFor(ctx: RunContext, t: PlannedTarget, unsubscribeUrl: str
     unsubscribeUrl,
     isAd: true as const,
   };
+
+  // v11.5 Unified dispatch branch when artifact is attached and flag is enabled
+  const maybeV115Artifact = (ctx.edition as unknown as { v115Artifact?: EditionArtifactV115 | null }).v115Artifact ?? null;
+  if (isV11NewsroomEnabled() && maybeV115Artifact?.schemaVersion === 'cre-edition/11.5') {
+    const editionUrl = appendSid(ctx.edition.url, t.sub.id, ctx.broker.slug);
+    const deliveryMeta = {
+      advertising: true,
+      permissionRef: t.sub.marketing_consent_at ?? 'verified-consent',
+      sender: ctx.broker.senderName,
+      optOutUrl: unsubscribeUrl,
+      consented: true,
+      unsubscribed: false,
+    };
+    if (t.channel === 'email') {
+      const html = renderStaticEmailHtmlV115(
+        { ...maybeV115Artifact, channel: 'email', delivery: deliveryMeta },
+        { fontScale: emailFontScale === 'xlarge' ? 'xlarge' : 'normal', webViewUrl: editionUrl },
+      );
+      const subject = `(광고) ${maybeV115Artifact.draft.cover.title.text}`;
+      const text = `${subject}\n${maybeV115Artifact.draft.briefing.map((b) => `• ${b.text}`).join('\n')}\n\n자세히 보기: ${editionUrl}\n수신거부: ${unsubscribeUrl}`;
+      return {
+        subject,
+        body: html.includes('(광고)') ? html : `<!-- (광고) -->${html}`,
+        text,
+        headers: buildListUnsubscribeHeaders(unsubscribeUrl) as Record<string, string>,
+        hasUnsubscribeLink: html.includes(unsubscribeUrl) || text.includes(unsubscribeUrl),
+        hasAdLabel: subject.includes('(광고)'),
+        senderName: ctx.broker.senderName,
+        senderContact: ctx.broker.senderContact,
+      };
+    }
+    const kakaoText = `(광고) ${renderKakaoL1TeaserV115({ ...maybeV115Artifact, channel: 'kakao', delivery: deliveryMeta }, editionUrl)}\n수신거부: ${unsubscribeUrl}`;
+    return {
+      body: kakaoText,
+      hasUnsubscribeLink: kakaoText.includes(unsubscribeUrl),
+      hasAdLabel: kakaoText.includes('(광고)'),
+      senderName: ctx.broker.senderName,
+      senderContact: ctx.broker.senderContact,
+      kakao: { templateId: ctx.kakaoTemplateId, variables: {} },
+    };
+  }
 
   if (t.channel === 'email') {
     const r = renderMagazineEmail(base);

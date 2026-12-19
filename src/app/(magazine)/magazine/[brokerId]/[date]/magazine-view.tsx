@@ -149,11 +149,14 @@ export function MagazineView({
   const accent = (data.themeColor as string | undefined) || (data.theme_color as string | undefined) || "#059669";
   const coverImageUrl = data.cover_image_url as string | null | undefined;
 
-  // ── Field note (v11.5: 브리핑과 공존 허용 · 빈 값일 때만 비노출) ──
+  // ── Field note (v11.5: 브리핑과 공존 허용 · 빈 값일 때만 비노출 · content.brokerDeskComment 우선) ──
   const rawFieldNote = (data.field_note as Record<string, string> | null | undefined) ?? {};
   const fieldNote: Record<string, string> = Object.fromEntries(
     Object.entries(rawFieldNote).map(([k, v]) => [k, typeof v === "string" ? (cleanScoreText(v, scoreEvidence) as string) : v]),
   );
+  if (typeof data.brokerDeskComment === "string" && data.brokerDeskComment.trim().length > 0) {
+    fieldNote.comment = cleanScoreText(data.brokerDeskComment.trim(), scoreEvidence) as string;
+  }
   const normBriefing = briefingText.replace(/\s+/g, " ").trim();
   const hasFieldNote = !!(
     String(fieldNote.question ?? "").trim() ||

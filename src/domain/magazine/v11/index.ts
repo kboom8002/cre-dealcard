@@ -9,3 +9,4 @@ export * from "./whole-edition-writer";
 export * from "./static-email-renderer";
 export * from "./kakao-l1-renderer";
 export * from "./v11-ensemble-runner";
+export * from "./v11-live-batch";

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { crawlCreNews, ingestGlobalReports } from "@/domain/external/market-crawlers";
+import { collectOpenDartCreEvents } from "@/domain/external/opendart-cre-collector";
+import { collectSeoulUrbanPlanEvents } from "@/domain/external/seoul-urban-plan-collector";
 import { recordCollectorHealth } from "@/domain/external/cadence-rollup";
 import { acquireCronIdempotencySlot, verifyCronRequest } from "@/lib/security/cron-auth";
 import { createModuleLogger } from "@/lib/logger";
@@ -30,29 +32,62 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ok: true, skipped: "DUPLICATE_SLOT", slotBucket });
     }
 
-    const [news, reports] = await Promise.all([
+    const endDe = now.toISOString().slice(0, 10).replace(/-/g, "");
+    const bgnDe = new Date(now.getTime() - 3 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
+
+    const [news, reports, dartRes, seoulPlanRes] = await Promise.all([
       crawlCreNews(supabase),
       ingestGlobalReports(supabase),
+      collectOpenDartCreEvents({ bgnDe, endDe }).catch((e) => ({
+        status: "error" as const,
+        events: [],
+        diagnostics: [e instanceof Error ? e.message : String(e)],
+      })),
+      collectSeoulUrbanPlanEvents({ maxRows: 20 }).catch((e) => ({
+        status: "error" as const,
+        events: [],
+        diagnostics: [e instanceof Error ? e.message : String(e)],
+      })),
     ]);
 
     const durationMs = Date.now() - startedAt;
     const warnings: string[] = [];
     if (news.length < 10) warnings.push(`LOW_DAILY_INGEST: news=${news.length}`);
+    if (dartRes.status === "error") warnings.push(`OPENDART_ERROR: ${dartRes.diagnostics[0] ?? ""}`);
+    if (seoulPlanRes.status === "error") warnings.push(`SEOUL_PLAN_ERROR: ${seoulPlanRes.diagnostics[0] ?? ""}`);
 
     await recordCollectorHealth(supabase, {
       collectorName: "news-ingest",
       status: warnings.length > 0 ? "warn" : "ok",
-      metrics: { newsCount: news.length, reportsCount: reports.length, slotBucket },
+      metrics: {
+        newsCount: news.length,
+        reportsCount: reports.length,
+        openDartStatus: dartRes.status,
+        openDartCount: dartRes.events.length,
+        seoulPlanStatus: seoulPlanRes.status,
+        seoulPlanCount: seoulPlanRes.events.length,
+        slotBucket,
+      },
       warnings,
       durationMs,
     });
 
-    log.info("[cron/news-ingest] Completed", { news: news.length, reports: reports.length, durationMs });
+    log.info("[cron/news-ingest] Completed", {
+      news: news.length,
+      reports: reports.length,
+      openDartCount: dartRes.events.length,
+      seoulPlanCount: seoulPlanRes.events.length,
+      durationMs,
+    });
     return NextResponse.json({
       ok: true,
       slotBucket,
       newsCount: news.length,
       reportsCount: reports.length,
+      openDartStatus: dartRes.status,
+      openDartCount: dartRes.events.length,
+      seoulPlanStatus: seoulPlanRes.status,
+      seoulPlanCount: seoulPlanRes.events.length,
       warnings,
       durationMs,
     });
