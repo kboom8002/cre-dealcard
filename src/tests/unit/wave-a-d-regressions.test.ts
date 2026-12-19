@@ -37,9 +37,9 @@ describe("Wave A–D regressions", () => {
       status: "draft" as const,
       cadence: "weekly" as const,
       unitIssues: [
-        { id: "1", headline: "강남역 인근 80억 원 통건물 계약 체결", summary: "요약1", category: "deal" },
-        { id: "2", headline: "국고채 3년물 연 3.5% 초반대 안정", summary: "요약2", category: "finance" },
-        { id: "3", headline: "서울 중대형 상가 공실률 소폭 조정", summary: "요약3", category: "market" },
+        { id: "1", title: "강남역 인근 80억 원 통건물 계약 체결", brief: "요약1", topicLabel: "실거래", color: "navy" },
+        { id: "2", title: "국고채 3년물 연 3.5% 초반대 안정", brief: "요약2", topicLabel: "금리", color: "blue" },
+        { id: "3", title: "서울 중대형 상가 공실률 소폭 조정", brief: "요약3", topicLabel: "공실", color: "emerald" },
       ],
     };
 

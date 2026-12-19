@@ -418,7 +418,7 @@ export function resolveAppliedEditionFields(
         ? formatMarketBriefingThreeBullets(
             resolvedUnitIssues
               .slice(0, 3)
-              .map((it) => String(it?.headline || "").trim())
+              .map((it) => String(it?.title || "").trim())
               .filter(Boolean)
               .join("\n"),
           )
