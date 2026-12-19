@@ -77,7 +77,7 @@ export function GoldenPathUnifiedCard() {
             표준 1회 완주 시나리오 (실전 검증 매물 SSOT)
           </span>
           <h2 className="mt-1 text-lg sm:text-xl font-extrabold text-[#0F172A]">
-            {deal.shortName} · {deal.jibunAddress} ({deal.askingPriceEok})
+            {deal.shortName} · {deal.jibunAddress} ({Number(deal.askingPriceEok).toLocaleString("ko-KR")}억 원)
           </h2>
           <p className="text-sm font-medium text-slate-600">
             대지 {deal.specs.landAreaSqm} / 연면적 {deal.specs.gfaSqm} · 보증금{" "}

@@ -498,7 +498,7 @@ export default function QaBetaV4Page() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0 min-w-0">
                     <button
                       type="button"
                       onClick={() => handleToggleTimer(item.id)}
