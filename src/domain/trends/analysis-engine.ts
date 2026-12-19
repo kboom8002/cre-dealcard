@@ -319,7 +319,7 @@ export function buildEightTrendAnalyses(
       ? `${regionLabel} ${popShort} 구간에서 9·10월 확정 통건물 거래가 확인되지 않았습니다.`
       : excludeLargest
         ? `${regionLabel} 두 달의 최고가 1건씩 제외 시 10월 거래액은 ${curExEok.toLocaleString("ko-KR")}억 원으로 9월보다 ${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 ${diffExEok >= 0 ? "늘었습니다" : "적습니다"}.`
-        : `${regionLabel} 10월 거래액은 ${curEok.toLocaleString("ko-KR")}억 원(${c1.count}건)으로 9월(${prevEok.toLocaleString("ko-KR")}억 원·${p1.count}건)과 달라졌습니다.`;
+        : `${regionLabel} 10월 거래액은 ${curEok.toLocaleString("ko-KR")}억 원(${c1.count}건)으로 9월(${prevEok.toLocaleString("ko-KR")}억 원·${p1.count}건) 대비 ${curEok === prevEok ? "변동이 없었습니다" : `${Math.abs(curEok - prevEok).toLocaleString("ko-KR")}억 원 ${curEok > prevEok ? "늘었습니다" : "줄었습니다"}`}.`;
 
   const txDetail: TrendAnalysisDetail = {
     analysisId: txAnalysisId,
@@ -372,7 +372,7 @@ export function buildEightTrendAnalyses(
             ? "전월 0건 · 당월 0건"
             : excludeLargest
               ? `9월 ${formatEokManwon(prevDisplayKrw)} 대비 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원`
-              : `전월 대비 ${totalPctStr} (${activeDeltaKrw >= 0 ? "+" : ""}${Math.round(activeDeltaKrw / 100_000_000).toLocaleString("ko-KR")}억 원)`,
+              : `전월 대비 ${totalPctStr} (${curEok - prevEok >= 0 ? "+" : ""}${(curEok - prevEok).toLocaleString("ko-KR")}억 원)`,
         tone: isDelayed || isNoData ? "warn" : activeDeltaKrw >= 0 ? "positive" : "negative",
       },
       {
@@ -819,7 +819,7 @@ export function buildEightTrendAnalyses(
       headline: `${regionLabel} 8월 거래 1건 계약 해제가 오늘 정정대장에 반영됐습니다`,
       subHeadline: "정정 전 8건에서 해제 1건을 제외한 7건으로 조정 · 기존 초안 비교 필요",
       shortTitle: "8월 거래 1건 해제 정정",
-      periodLabel: "8월 정정",
+      periodLabel: "8월",
       kpi1: { label: "정정 후 거래 건수", value: "7건", deltaText: "정정 전 8건 → 1건 해제", tone: "warn" },
       kpi2: { label: "반영 기준", value: "수정 2판", deltaText: "신고 정정대장 반영", tone: "neutral" },
       unit: "건",

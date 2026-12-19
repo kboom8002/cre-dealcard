@@ -287,7 +287,7 @@ export function KakaoBubblePreview({
                   testId="og-quadrant-use"
                   className="flex items-center justify-center p-2 border-b border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-sky-400 leading-tight text-base break-keep">
+                  <span className="font-black text-sky-200 leading-tight text-base break-keep">
                     {useText}
                   </span>
                 </PreviewEditableUnit>
@@ -296,7 +296,7 @@ export function KakaoBubblePreview({
                   data-testid="og-quadrant-use"
                   className="flex items-center justify-center p-2 border-b border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-sky-400 leading-tight text-base break-keep">
+                  <span className="font-black text-sky-200 leading-tight text-base break-keep">
                     {useText}
                   </span>
                 </div>

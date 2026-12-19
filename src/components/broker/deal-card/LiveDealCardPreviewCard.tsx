@@ -228,7 +228,7 @@ export function LiveDealCardPreviewCard({
                   </span>
                 </div>
                 <div className="flex items-center justify-center p-3 border-b border-slate-700/60 text-center">
-                  <span className="text-base sm:text-lg font-extrabold text-sky-400 break-keep">
+                  <span className="text-base sm:text-lg font-extrabold text-sky-200 break-keep">
                     {safeAssetLabel}
                   </span>
                 </div>

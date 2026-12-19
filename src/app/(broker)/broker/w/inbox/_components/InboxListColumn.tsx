@@ -134,7 +134,22 @@ export function InboxListColumn({
   actionQueueByThreadId,
 }: InboxListColumnProps) {
   const [mobileExtraOpen, setMobileExtraOpen] = React.useState(false);
+  const listBodyRef = React.useRef<HTMLDivElement | null>(null);
   const buildingContextId = buildingContext?.id ?? null;
+
+  React.useEffect(() => {
+    let node: HTMLElement | null = listBodyRef.current?.parentElement ?? null;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const style = window.getComputedStyle(node);
+      if (
+        (style.overflowY === "auto" || style.overflowY === "scroll") &&
+        node.scrollTop > 0
+      ) {
+        node.scrollTop = 0;
+      }
+      node = node.parentElement;
+    }
+  }, [activeFilter, hotOnly]);
 
   const scopeThreads = React.useMemo(() => {
     if (!buildingContextId) return threads;
@@ -708,6 +723,7 @@ export function InboxListColumn({
     >
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- delegates Enter/Space keyboard activation for semantic <button data-list-row="simple"> items in JSDOM & browsers */}
       <div
+        ref={listBodyRef}
         className="space-y-2"
         onKeyDown={(e) => {
           if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;

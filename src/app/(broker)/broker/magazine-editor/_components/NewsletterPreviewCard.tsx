@@ -146,10 +146,10 @@ export function NewsletterPreviewCard({
           : `${yearMonthLabel.trim()} · ${dotDate} 발행`
         : scheduledKstBadge
           ? `${yearMonthLabel.trim()} · ${scheduledKstBadge} 예약 확정`
-          : `${yearMonthLabel.trim()} · 기준일 ${draftKoreanDate} · 예약 없음`
+          : `${yearMonthLabel.trim()} · 기준일 ${draftKoreanDate}`
       : isPublishedPreview
         ? yearMonthLabel.trim()
-        : `${yearMonthLabel.trim()} · 작성 중 · 예약 없음`
+        : `${yearMonthLabel.trim()} · 작성 중`
     : resolvedDateHeader.displayDateLabel;
 
   return (

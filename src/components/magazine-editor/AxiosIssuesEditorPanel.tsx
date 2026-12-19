@@ -478,14 +478,18 @@ export function AxiosIssuesEditorPanel({
                           ? "border-emerald-200 bg-emerald-50 text-[#047857]"
                           : cardProvenance === "curated_example"
                             ? "border-amber-200 bg-amber-50 text-amber-900"
-                            : "border-slate-300 bg-slate-100 text-slate-700"
+                            : shortSource
+                              ? "border-sky-200 bg-sky-50 text-sky-800"
+                              : "border-slate-300 bg-slate-100 text-slate-700"
                       }`}
                     >
                       {cardProvenance === "live"
                         ? "실시간 수집"
                         : cardProvenance === "curated_example"
                           ? "참고 예시"
-                          : "수기 · 출처 미확인"}
+                          : shortSource
+                            ? "출처 확인됨"
+                            : "수기 · 출처 미확인"}
                     </span>
                     {safeIssueUrl && (
                       <a

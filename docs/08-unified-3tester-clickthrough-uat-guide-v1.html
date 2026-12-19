@@ -473,7 +473,7 @@
   <div class="wrap">
     <header class="hero">
       <span class="eyebrow">CREDEAL 통합 클릭스루 점검서 v1.0 · 약 15분</span>
-      <h1>한 권으로 끝내는 크리딜 5대 공간 점검 가이드</h1>
+      <h1>한 권으로 끝내는 크리딜 6개 영역 점검 가이드</h1>
       <p>이 화면을 왼쪽에 두고, 오른쪽 창에서 크리딜을 순서대로 눌러 보시면 됩니다. UI/UX·딜카드·제안서(IM)·부동산뉴스·고객 소통·시장동향과 산출물 품질을 한 번에 점검합니다.</p>
       <div class="safe-note">안심 안내: 점검 중 고객에게 실제 이메일이나 카카오톡은 발송되지 않습니다. 공유 확인은 본인 카카오톡으로만 진행해 주세요.</div>
     </header>
@@ -523,7 +523,7 @@
         </div>
       </div>
       <p class="lead" style="margin:10px 0 0;font-size:0.84em;">
-        빨간펜으로 그림을 그릴 필요는 없습니다. 아래 항목마다 <strong>[좋음 / 다듬기 필요 / 오류]</strong>를 누르고, 불편했다면 <strong>증상 칩</strong>과 한 줄 메모만 남겨 주세요.
+        빨간펜으로 그림을 그릴 필요는 없습니다. 아래 항목마다 <strong>[좋음 / 다듬기 / 오류]</strong>를 누르고, 불편했다면 <strong>증상 칩</strong>과 한 줄 메모만 남겨 주세요.
       </p>
     </section>
 
@@ -780,8 +780,15 @@
 
       const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
 
-      let currentTester = localStorage.getItem(STORAGE_PREFIX + "lastTester") || "이상덕";
-      let state = loadState(currentTester);
+      let currentTester = localStorage.getItem(STORAGE_PREFIX + "lastTester") || "";
+      let state = currentTester ? loadState(currentTester) : defaultState();
+
+      function ensureTesterSelected() {
+        if (currentTester) return true;
+        showToast("먼저 위에서 점검하는 분을 선택해 주세요.");
+        document.getElementById("testerGrid")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return false;
+      }
 
       function defaultState() {
         return { verdicts: {}, notes: {}, symptoms: {}, ratings: {}, overallComment: "" };
@@ -796,6 +803,10 @@
         }
       }
       function saveState() {
+        if (!currentTester) {
+          updateSummary();
+          return;
+        }
         try {
           localStorage.setItem(STORAGE_PREFIX + currentTester, JSON.stringify(state));
           localStorage.setItem(STORAGE_PREFIX + "lastTester", currentTester);
@@ -856,7 +867,7 @@
               </ul>
               <div class="verdict-row">
                 <button type="button" class="vbtn pass ${v === "pass" ? "active" : ""}" data-v="pass">좋음</button>
-                <button type="button" class="vbtn warn ${v === "warn" ? "active" : ""}" data-v="warn">다듬기 필요</button>
+                <button type="button" class="vbtn warn ${v === "warn" ? "active" : ""}" data-v="warn">다듬기</button>
                 <button type="button" class="vbtn fail ${v === "fail" ? "active" : ""}" data-v="fail">오류</button>
               </div>
               <input type="text" class="note-input" placeholder="불편하거나 좋았던 점을 짧게 적어 주세요 (선택)" value="${escapeAttr(n)}" />
@@ -922,7 +933,7 @@
         const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
         const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
         const lines = [
-          `# 크리딜 통합 클릭스루 점검 결과 (${currentTester} 테스터)`,
+          `# 크리딜 통합 클릭스루 점검 결과 (${currentTester || "테스터 미선택"})`,
           `- 점검일: ${new Date().toISOString().slice(0, 10)}`,
           `- 기준 매물: 동교동 THE.PARK빌딩 (서울 마포구 동교동 189-6 · 77억 원)`,
           `- 진행 현황: ${done}/${ALL_ITEMS.length} (좋음 ${pass} · 다듬기 ${warn} · 오류 ${fail})`,
@@ -987,9 +998,13 @@
       document.getElementById("copyMemoBtn").addEventListener("click", () => copyToClipboard(MEMO_TEXT, "실전 매물 메모를 복사했습니다."));
       document.getElementById("copyTsvBtn").addEventListener("click", () => copyToClipboard(TSV_TEXT, "층별 렌트롤(TSV)을 복사했습니다."));
       document.getElementById("copyRfNoteBtn").addEventListener("click", () => copyToClipboard(RF_NOTE, "렌트프리 예시 값을 복사했습니다."));
-      document.getElementById("copyReportBtn").addEventListener("click", () => copyToClipboard(buildMarkdown(), "카톡 전달용 결과 요약을 복사했습니다."));
+      document.getElementById("copyReportBtn").addEventListener("click", () => {
+        if (!ensureTesterSelected()) return;
+        copyToClipboard(buildMarkdown(), "카톡 전달용 결과 요약을 복사했습니다.");
+      });
 
       document.getElementById("downloadMdBtn").addEventListener("click", () => {
+        if (!ensureTesterSelected()) return;
         const blob = new Blob([buildMarkdown()], { type: "text/markdown;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
@@ -999,6 +1014,7 @@
       });
 
       document.getElementById("sendServerBtn").addEventListener("click", async () => {
+        if (!ensureTesterSelected()) return;
         const statusEl = document.getElementById("sendStatus");
         const pass = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "pass").length;
         const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
@@ -1034,6 +1050,7 @@
       });
 
       document.getElementById("resetBtn").addEventListener("click", () => {
+        if (!ensureTesterSelected()) return;
         if (!confirm(`${currentTester} 테스터의 현재 체크 기록을 모두 지울까요?`)) return;
         state = defaultState();
         document.getElementById("overallComment").value = "";
