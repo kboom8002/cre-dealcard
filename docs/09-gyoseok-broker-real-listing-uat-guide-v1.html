@@ -567,7 +567,7 @@
             {
               id: "IM-2",
               title: "임대현황(렌트롤)과 렌트프리 입력이 실무 방식과 맞나요?",
-              action: "가지고 계신 임대현황표를 올리거나 1~2개 층을 직접 넣어 보증금·월세·수익률 합계를 비교해 보세요.",
+              action: "가지고 계신 임대현황표를 올리시거나, 1개 층만 가볍게 직접 넣어 보증금·월세·수익률 합계를 비교해 보세요.",
               expect: "원하는 단위(만 원/억 원)와 합계가 계산기 결과와 같고, 모르는 호실은 ‘미확인’으로 남길 수 있습니다."
             },
             {
@@ -589,7 +589,7 @@
             {
               id: "NL-1",
               title: "제목과 본문이 ‘전문 중개인이 직접 쓴 글’처럼 자연스럽게 읽히나요?",
-              action: "가장 최근 일간 또는 주간호 1건을 열고 표지 제목 → 브리핑 3줄 → 이슈 카드 3~4장을 읽어 보세요.",
+              action: "왼쪽 [내 부동산뉴스] 목록을 펼쳐 저장된 최신 일간·주간호 1건을 열고, 표지 제목 → 브리핑 3줄 → 이슈 카드 3~4장을 읽어 보세요. (‘참고 예시’ 빈 초안 대신 저장된 호로 봐 주세요.)",
               expect: "어색한 말투나 기계 같은 나열 없이, 50~60대 건물주·매수인이 술술 읽을 만한 문장입니다."
             },
             {
@@ -756,7 +756,7 @@
                 <button type="button" class="vbtn warn ${v === "warn" ? "active" : ""}" data-v="warn">다듬기</button>
                 <button type="button" class="vbtn fail ${v === "fail" ? "active" : ""}" data-v="fail">오류</button>
               </div>
-              <input type="text" class="input note-input" placeholder="한 줄 메모 (좋았던 점 또는 고칠 점, 선택)" value="${escapeAttr(n)}" />
+              <textarea class="textarea note-input" rows="2" placeholder="메모 (좋았던 점 또는 고칠 점, 선택)">${escapeAttr(n)}</textarea>
               <div class="symptom-row">
                 ${SYMPTOMS.map((s) => `<button type="button" class="sym-chip ${syms.includes(s) ? "active" : ""}" data-s="${s}">${s}</button>`).join("")}
               </div>

@@ -36,6 +36,7 @@ import {
   useWorkspaceAutosave,
 } from "@/lib/hooks/useWorkspaceAutosave";
 import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
+import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
 import { copyTextFromPromise } from "@/lib/ux/clipboard";
 import { useListViewMode } from "@/components/workspace/list/useListViewMode";
 import {
@@ -3887,11 +3888,12 @@ function ImWorkspaceInner() {
 
   const postitStyles = buildImPostitStyles(normalizedPosture);
 
-  const cleanCoverTitle =
+  const rawCoverTitle =
     (imTitle.trim() && imTitle.trim() !== "새 IM" ? imTitle.trim() : "") ||
     (currentItem?.title && currentItem.title !== "새 IM"
       ? currentItem.title.trim()
       : "");
+  const cleanCoverTitle = stripInternalTestPrefix(rawCoverTitle) || rawCoverTitle;
 
   const basicImSlides = buildBasicImSlides({
     cleanCoverTitle,
@@ -4127,9 +4129,7 @@ function ImWorkspaceInner() {
             <div className="space-y-1.5" data-testid="im-compact-overflow-actions">
               <div className="px-2 py-1 rounded-md bg-slate-50 border border-[#CBD5E1]">
                 <p className="text-sm font-extrabold text-[#0F172A] break-words">
-                  {imTitle?.trim() && imTitle.trim() !== "새 IM"
-                    ? imTitle.trim()
-                    : currentItem.title || "새 IM"}
+                  {cleanCoverTitle || "새 IM"}
                 </p>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -4998,7 +4998,7 @@ function ImWorkspaceInner() {
         }}
         isSyncing={isManualSyncing}
         selectedBuildingId={selectedId}
-        selectedLabel={imTitle || currentItem?.title || "새 IM"}
+        selectedLabel={cleanCoverTitle || "새 IM"}
         onBuildingSelect={(id) => selectImItem(id)}
       />
 
@@ -5015,7 +5015,7 @@ function ImWorkspaceInner() {
         onCancelDelete={() => setPendingDeleteIm(null)}
         onConfirmDelete={executeDeleteIm}
         fullscreenModalUrl={fullscreenModalUrl}
-        fullscreenTitle={imTitle || currentItem?.title || "IM 전체화면 미리보기"}
+        fullscreenTitle={cleanCoverTitle || "IM 전체화면 미리보기"}
         previewTab={previewTab}
         onChangePreviewTab={setPreviewTab}
         onCloseFullscreen={() => setFullscreenModalUrl(null)}

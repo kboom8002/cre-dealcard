@@ -303,6 +303,7 @@ export function getInboxThreadDisplayTitle(thread: InboxThreadItem): string {
   const hasMeaningfulBuilding =
     Boolean(cleanBuilding) &&
     !RAW_UUID_TITLE_RE.test(cleanBuilding) &&
+    cleanBuilding !== "매물" &&
     cleanBuilding !== "관심 매물 미지정" &&
     cleanBuilding !== "관심 매물";
 
@@ -313,6 +314,7 @@ export function getInboxThreadDisplayTitle(thread: InboxThreadItem): string {
   ) {
     if (hasMeaningfulBuilding) return cleanBuilding;
     if (thread.latestEvent?.includes("뉴스레터")) return "부동산뉴스";
+    if (thread.clientName === "익명 열람객") return "관심 매물 열람";
     return thread.clientName;
   }
   return thread.clientName;
