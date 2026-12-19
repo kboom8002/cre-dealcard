@@ -109,6 +109,15 @@ export function GoldenPathUnifiedCard() {
           >
             CSV 다운로드
           </a>
+          <a
+            href="/uat/unified-clickthrough-uat-v1.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="open-unified-3tester-uat-html"
+            className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0F172A] hover:bg-slate-800 px-3.5 text-sm font-bold text-white"
+          >
+            3인 통합 HTML 가이드 ↗
+          </a>
         </div>
       </div>
 

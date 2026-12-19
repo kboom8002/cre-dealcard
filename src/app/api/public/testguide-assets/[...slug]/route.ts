@@ -130,6 +130,14 @@ export async function GET(
         fileName: '07-ux-r4-2tester-uat-guide-v1.html',
         downloadName: '크리딜_UIUX_R4_2인베타_UAT가이드_공진화피드백.html',
       },
+      'unified-uat': {
+        fileName: '08-unified-3tester-clickthrough-uat-guide-v1.html',
+        downloadName: '크리딜_통합클릭스루_3인테스터가이드_v1.html',
+      },
+      unified: {
+        fileName: '08-unified-3tester-clickthrough-uat-guide-v1.html',
+        downloadName: '크리딜_통합클릭스루_3인테스터가이드_v1.html',
+      },
     };
     const matchedKit = kitMap[kitId];
     if (!matchedKit) {
