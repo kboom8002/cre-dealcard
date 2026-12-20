@@ -195,6 +195,8 @@ export interface WorkspaceShellProps {
   editorScrollContainerRef?: React.MutableRefObject<HTMLDivElement | null>;
   /** R4-06/R4-10: Streamlined mobile editor primary CTA slot (renders in slim bottom bar <1024px) */
   mobileEditorPrimaryActionSlot?: React.ReactNode;
+  /** Hide the mobile bottom bar '고객 화면 보기' button during early editor steps (e.g. IM steps 1-3) */
+  hideMobilePreviewAction?: boolean;
   /** R4-06: Streamlined mobile step switcher metadata for compact IM topbar */
   compactStepNav?: {
     steps: ReadonlyArray<{
@@ -306,6 +308,7 @@ export function WorkspaceShell({
   suppressEditorScrollReset = false,
   editorScrollContainerRef,
   mobileEditorPrimaryActionSlot,
+  hideMobilePreviewAction = false,
   compactStepNav,
   compactOverflowActions,
   onBeforeEnterPreview,
@@ -690,6 +693,10 @@ export function WorkspaceShell({
     const rafId = window.requestAnimationFrame(() => {
       if (editorScrollRef.current) {
         editorScrollRef.current.scrollTop = 0;
+      }
+      // Mobile (<1024px) uses single-document window scroll (Rule 87); reset window top as well
+      if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       }
       const scroller = editorScrollRef.current;
       if (!scroller) return;
@@ -1447,9 +1454,11 @@ export function WorkspaceShell({
   void handleSelectBuilding;
   void isListDrawerOpen;
 
+  const mobilePreviewHistoryPushedRef = useRef(false);
+
   // Synchronize tab into query string (WP-P2-06)
   const handleSelectTab = useCallback(
-    (tab: "editor" | "preview", opts?: { skipReturnHook?: boolean }) => {
+    (tab: "editor" | "preview", opts?: { skipReturnHook?: boolean; fromPopState?: boolean }) => {
       if (tab === "preview" && mobileView !== "preview") {
         onBeforeEnterPreview?.();
       } else if (tab === "editor" && mobileView === "preview" && !opts?.skipReturnHook) {
@@ -1464,15 +1473,48 @@ export function WorkspaceShell({
         params.delete("id");
       }
       params.set("tab", tab);
-      router.replace(`${pathname}?${params.toString()}`);
+      const nextUrl = `${pathname}?${params.toString()}`;
+      if (
+        tab === "preview" &&
+        mobileView !== "preview" &&
+        typeof window !== "undefined" &&
+        window.innerWidth < 1024 &&
+        typeof window.history?.pushState === "function"
+      ) {
+        // Push history state so browser/iOS Back returns to editor instead of exiting to previous page (Slide 6)
+        window.history.pushState({ ...(window.history.state ?? {}), creMobilePreview: true }, "", nextUrl);
+        mobilePreviewHistoryPushedRef.current = true;
+      } else if (!opts?.fromPopState) {
+        if (tab === "editor") {
+          mobilePreviewHistoryPushedRef.current = false;
+        }
+        router.replace(nextUrl);
+      }
       setHasSelectedFromList(true);
       setMobileOverride({ key: routeSyncKey, view: tab });
       if (tab === "editor") {
         setIsPreviewDrawerOpen(false);
+      } else if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       }
     },
     [mobileView, onBeforeEnterPreview, onReturnFromPreview, searchParams, pathname, router, routeSyncKey]
   );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      if (mobileView === "preview" || mobilePreviewHistoryPushedRef.current) {
+        mobilePreviewHistoryPushedRef.current = false;
+        setHasSelectedFromList(true);
+        setMobileOverride({ key: routeSyncKey, view: "editor" });
+        setIsPreviewDrawerOpen(false);
+        onReturnFromPreview?.();
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [mobileView, onReturnFromPreview, routeSyncKey]);
 
   const handleMobileBackToList = useCallback(() => {
     setIsStepSwitcherOpen(false);
@@ -2238,7 +2280,7 @@ export function WorkspaceShell({
             >
               {isStreamlinedImMobile ? (
                 <div className="flex items-center gap-[8px] w-full">
-                  {previewSlot && (
+                  {previewSlot && !hideMobilePreviewAction && (
                     <button
                       type="button"
                       data-testid="mobile-tab-preview"

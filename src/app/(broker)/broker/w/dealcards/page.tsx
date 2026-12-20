@@ -4768,11 +4768,16 @@ function DealCardsWorkspaceInner() {
 
   const handleOpenImTarget = useCallback(
     async (href: string) => {
+      const targetHref =
+        href.includes("/broker/w/im") && !href.includes("from=")
+          ? `${href}${href.includes("?") ? "&" : "?"}from=dealcard`
+          : href;
       const cardId = resolvedActiveIdRef.current;
       if (!cardId) {
-        router.push(href);
+        router.push(targetHref);
         return;
       }
+      href = targetHref;
 
       if (
         pendingImNavRef.current &&

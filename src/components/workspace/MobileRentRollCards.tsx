@@ -21,7 +21,20 @@ import {
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import { parseLeaseExpiryDate } from "@/lib/rent-roll/date-parser";
+import { formatExpiryRemainingLabel } from "@/lib/rent-roll/format-expiry-remaining";
 import { PYEONG_TO_SQM_V15 } from "@/domain/building/mobile-im/rentroll-meta";
+
+const STANDARD_USE_PRESETS = [
+  "1종근생",
+  "2종근생",
+  "업무시설",
+  "일반음식점",
+  "휴게음식점",
+  "의원/병원",
+  "판매시설",
+  "학원",
+  "창고/기타",
+] as const;
 
 export function parseAreaCellValue(
   raw: string | number,
@@ -96,8 +109,26 @@ export function MobileRentRollCards({
   const [isCountHelpOpen, setIsCountHelpOpen] = useState<boolean>(false);
   const [showExtraStatuses, setShowExtraStatuses] = useState<boolean>(false);
   const [showSecondaryFields, setShowSecondaryFields] = useState<boolean>(false);
+  const [showRentFree, setShowRentFree] = useState<boolean>(false);
   const [focusTick, setFocusTick] = useState<number>(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const cardTopRef = useRef<HTMLDivElement>(null);
+
+  const scrollActiveCardToTop = () => {
+    if (typeof window === "undefined") return;
+    const run = () => {
+      const el = cardTopRef.current;
+      if (el && typeof el.getBoundingClientRect === "function" && typeof window.scrollTo === "function") {
+        const y = Math.max(0, el.getBoundingClientRect().top + (window.scrollY || 0) - 72);
+        window.scrollTo({ top: y, left: 0, behavior: "smooth" });
+      }
+    };
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(run);
+    } else {
+      run();
+    }
+  };
   const prevNonVacantRef = useRef<Record<string, { use: string; tenantName?: string }>>({});
   const lastFocusedNonceRef = useRef<number | null>(null);
   const [lastHandledNonce, setLastHandledNonce] = useState<number | null>(null);
@@ -681,6 +712,7 @@ export function MobileRentRollCards({
                   setCellDraft(null);
                   setActiveFloorIndex(idx);
                   if (row.id) onActiveRowChange?.(row.id);
+                  scrollActiveCardToTop();
                 }}
                 className={`min-h-[54px] px-3.5 py-2 rounded-lg text-base font-bold border transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                   isActive
@@ -739,9 +771,10 @@ export function MobileRentRollCards({
       {/* Active Floor Card Detail */}
       {currentFloor && (
         <div
+          ref={cardTopRef}
           data-testid="mobile-rr-active-card"
           data-rr-row-id={currentFloor.id || undefined}
-          className="bg-white rounded-xl border border-[#CBD5E1] p-4 space-y-4"
+          className="bg-white rounded-xl border border-[#CBD5E1] p-4 space-y-4 scroll-mt-20"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0]">
             <div className="flex flex-wrap items-center gap-2">
@@ -769,6 +802,15 @@ export function MobileRentRollCards({
               </button>
             )}
           </div>
+
+          {String(currentFloor.id ?? "").startsWith("scaffold-") && (
+            <div
+              data-testid="mobile-rr-register-source-badge"
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 break-keep"
+            >
+              공공데이터(건축물대장) 층별 면적·용도 기준으로 기본 칸을 채웠어요. 실제 계약 조건에 맞춰 수정해 주세요.
+            </div>
+          )}
 
           {currentFloor.isProvisionalDuplicate && (
             <div className="rounded-lg border border-amber-400 bg-amber-50 p-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -1000,7 +1042,7 @@ export function MobileRentRollCards({
             </div>
           </div>
 
-          {/* Rent-Free & Effective Rent (Optional, for occupied units) */}
+          {/* Rent-Free & Effective Rent (collapsed by default in actual mode; expanded in expected mode or when entered) */}
           {currentStatus === "occupied" && (() => {
             const termVal = currentFloor.leaseTermMonths ?? 24;
             const rfVal = currentFloor.rentFreeMonths ?? 0;
@@ -1009,82 +1051,92 @@ export function MobileRentRollCards({
               leaseTermMonths: termVal,
               rentFreeMonths: rfVal,
             });
+            const isRfOpen = isExpectedMode || showRentFree || rfVal > 0;
             return (
               <div
                 data-testid="mobile-rr-rent-free-box"
                 className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  data-testid="mobile-rr-rent-free-toggle"
+                  aria-expanded={isRfOpen}
+                  onClick={() => setShowRentFree((prev) => !prev)}
+                  className="w-full min-h-[40px] flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer"
+                >
                   <span className="text-sm font-bold text-slate-900">
-                    렌트프리 반영 (선택)
+                    렌트프리 반영 (선택 · 예상 수익 계산용)
                   </span>
-                  {eff && (
-                    <span
-                      data-testid="mobile-rr-effective-rent-readout"
-                      className="text-sm font-extrabold text-blue-900 tabular-nums"
-                    >
-                      실질 월 {eff.effectiveMonthlyManwon.toLocaleString("ko-KR")}만 원
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label
-                      htmlFor={`mobile-rr-term-${currentRowKey}`}
-                      className="block text-xs font-semibold text-slate-600 mb-1"
-                    >
-                      계약기간 (개월)
-                    </label>
-                    <input
-                      id={`mobile-rr-term-${currentRowKey}`}
-                      data-testid="mobile-rr-lease-term-input"
-                      type="number"
-                      min={1}
-                      max={120}
-                      inputMode="numeric"
-                      value={currentFloor.leaseTermMonths ?? ""}
-                      placeholder="기본 24"
-                      onChange={(e) => {
-                        const raw = e.target.value.trim();
-                        const n = raw ? Math.max(1, Math.min(120, Math.round(Number(raw)))) : undefined;
-                        handleUpdateRow(safeFloorIndex, { leaseTermMonths: n });
-                      }}
-                      className="w-full min-h-[44px] px-2.5 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-900 text-right tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor={`mobile-rr-rf-${currentRowKey}`}
-                      className="block text-xs font-semibold text-slate-600 mb-1"
-                    >
-                      렌트프리 (개월)
-                    </label>
-                    <input
-                      id={`mobile-rr-rf-${currentRowKey}`}
-                      data-testid="mobile-rr-rent-free-input"
-                      type="number"
-                      min={0}
-                      max={24}
-                      step={0.5}
-                      inputMode="decimal"
-                      value={currentFloor.rentFreeMonths ?? ""}
-                      placeholder="예: 2"
-                      onChange={(e) => {
-                        const raw = e.target.value.trim();
-                        const n = raw ? Math.max(0, Math.min(24, Number(raw))) : undefined;
-                        handleUpdateRow(safeFloorIndex, {
-                          rentFreeMonths: Number.isFinite(n as number) ? n : undefined,
-                        });
-                      }}
-                      className="w-full min-h-[44px] px-2.5 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-900 text-right tabular-nums"
-                    />
-                  </div>
-                </div>
-                {eff && (
-                  <p className="text-xs font-medium text-slate-600 tabular-nums">
-                    {eff.leaseTermMonths}개월 중 {eff.rentFreeMonths}개월 무상 · 연 환산 감액 약{" "}
-                    {eff.annualSavingsManwon.toLocaleString("ko-KR")}만 원
-                  </p>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-900 tabular-nums">
+                    {eff
+                      ? `실질 월 ${eff.effectiveMonthlyManwon.toLocaleString("ko-KR")}만 원`
+                      : isRfOpen
+                        ? "접기 ▴"
+                        : "입력하기 ▾"}
+                  </span>
+                </button>
+                {isRfOpen && (
+                  <>
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <div>
+                        <label
+                          htmlFor={`mobile-rr-term-${currentRowKey}`}
+                          className="block text-xs font-semibold text-slate-600 mb-1"
+                        >
+                          계약기간 (개월)
+                        </label>
+                        <input
+                          id={`mobile-rr-term-${currentRowKey}`}
+                          data-testid="mobile-rr-lease-term-input"
+                          type="number"
+                          min={1}
+                          max={120}
+                          inputMode="numeric"
+                          value={currentFloor.leaseTermMonths ?? ""}
+                          placeholder="기본 24"
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            const n = raw ? Math.max(1, Math.min(120, Math.round(Number(raw)))) : undefined;
+                            handleUpdateRow(safeFloorIndex, { leaseTermMonths: n });
+                          }}
+                          className="w-full min-h-[44px] px-2.5 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-900 text-right tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor={`mobile-rr-rf-${currentRowKey}`}
+                          className="block text-xs font-semibold text-slate-600 mb-1"
+                        >
+                          렌트프리 (개월)
+                        </label>
+                        <input
+                          id={`mobile-rr-rf-${currentRowKey}`}
+                          data-testid="mobile-rr-rent-free-input"
+                          type="number"
+                          min={0}
+                          max={24}
+                          step={0.5}
+                          inputMode="decimal"
+                          value={currentFloor.rentFreeMonths ?? ""}
+                          placeholder="예: 2"
+                          onChange={(e) => {
+                            const raw = e.target.value.trim();
+                            const n = raw ? Math.max(0, Math.min(24, Number(raw))) : undefined;
+                            handleUpdateRow(safeFloorIndex, {
+                              rentFreeMonths: Number.isFinite(n as number) ? n : undefined,
+                            });
+                          }}
+                          className="w-full min-h-[44px] px-2.5 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-900 text-right tabular-nums"
+                        />
+                      </div>
+                    </div>
+                    {eff && (
+                      <p className="text-xs font-medium text-slate-600 tabular-nums">
+                        {eff.leaseTermMonths}개월 중 {eff.rentFreeMonths}개월 무상 · 연 환산 감액 약{" "}
+                        {eff.annualSavingsManwon.toLocaleString("ko-KR")}만 원
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             );
@@ -1113,17 +1165,18 @@ export function MobileRentRollCards({
               <div
                 role="group"
                 aria-labelledby={`mobile-rr-status-label-${currentRowKey}`}
-                className="grid grid-cols-3 gap-2"
+                className="grid grid-cols-2 sm:grid-cols-4 gap-2"
               >
-                {(["occupied", "unconfirmed", "vacant"] as const).map((st) => {
+                {(["occupied", "merged_contract", "vacant", "unconfirmed"] as const).map((st) => {
                   const label = getStatusShortLabel(st);
                   const isSelected = currentStatus === st;
                   return (
                     <button
                       key={st}
                       type="button"
+                      data-testid={`mobile-rr-status-${st}`}
                       onClick={() => handleStatusChange(safeFloorIndex, st)}
-                      className={`min-h-[54px] py-2 px-2 rounded-lg text-base font-bold border transition-all cursor-pointer whitespace-nowrap ${
+                      className={`min-h-[50px] py-2 px-2 rounded-lg text-base font-bold border transition-all cursor-pointer whitespace-nowrap ${
                         isSelected
                           ? "bg-[#1E293B] text-white border-[#1E293B] shadow-sm"
                           : "bg-[#F8FAFC] text-[#334155] border-[#CBD5E1] hover:bg-white"
@@ -1136,11 +1189,10 @@ export function MobileRentRollCards({
               </div>
               {(showExtraStatuses ||
                 currentStatus === "owner" ||
-                currentStatus === "free" ||
-                currentStatus === "merged_contract") && (
-                <div className="grid grid-cols-3 gap-2 mt-2">
+                currentStatus === "free") && (
+                <div className="grid grid-cols-2 gap-2 mt-2">
                   {(showExtraStatuses
-                    ? (["owner", "free", "merged_contract"] as const)
+                    ? (["owner", "free"] as const)
                     : ([currentStatus] as const)
                   ).map((st) => {
                     const label = getStatusShortLabel(st);
@@ -1196,19 +1248,47 @@ export function MobileRentRollCards({
               </div>
 
               <div>
-                <label
-                  htmlFor={`mobile-rr-use-${currentRowKey}`}
-                  className="block text-sm font-semibold text-[#334155] mb-1"
-                >
-                  업종/용도
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label
+                    htmlFor={`mobile-rr-use-${currentRowKey}`}
+                    className="block text-sm font-semibold text-[#334155]"
+                  >
+                    업종/용도
+                  </label>
+                  {!isCurrentVacant && (
+                    <select
+                      aria-label="표준 용도 빠른 선택"
+                      data-testid="mobile-rr-use-preset-select"
+                      value={
+                        STANDARD_USE_PRESETS.includes(
+                          currentFloor.use as (typeof STANDARD_USE_PRESETS)[number]
+                        )
+                          ? currentFloor.use
+                          : ""
+                      }
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          handleUpdateRow(safeFloorIndex, { use: e.target.value });
+                        }
+                      }}
+                      className="min-h-[36px] px-2 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] text-xs font-bold text-[#1E3A8A] cursor-pointer"
+                    >
+                      <option value="">용도 선택 ▾</option>
+                      {STANDARD_USE_PRESETS.map((preset) => (
+                        <option key={preset} value={preset}>
+                          {preset}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
                 <input
                   id={`mobile-rr-use-${currentRowKey}`}
                   type="text"
                   data-testid="mobile-rr-use-input"
                   disabled={isCurrentVacant}
                   value={currentFloor.use}
-                  placeholder={isCurrentVacant ? "공실 (입력 불필요)" : "예: 카페, 의원, 사무실"}
+                  placeholder={isCurrentVacant ? "공실 (입력 불필요)" : "예: 1종근생, 2종근생, 카페"}
                   onChange={(e) => handleUpdateRow(safeFloorIndex, { use: e.target.value })}
                   className={`w-full min-h-[54px] px-3 text-[max(16px,1rem)] rounded-md border outline-none ${
                     isCurrentVacant
@@ -1458,11 +1538,36 @@ export function MobileRentRollCards({
                       : "border-[#64748B] focus:border-[#1D4ED8]"
                   }`}
                 />
-                {currentFloor.normalizedExpiry && !currentFloor.isExpired && (
-                  <p className="text-sm text-[#475569] mt-1">
-                    정규화: {currentFloor.normalizedExpiry}
-                  </p>
-                )}
+                {(() => {
+                  const rem = formatExpiryRemainingLabel(
+                    currentFloor.normalizedExpiry,
+                    currentFloor.leaseExpiry,
+                  );
+                  if (!currentFloor.normalizedExpiry && !rem) return null;
+                  return (
+                    <p
+                      data-testid="mobile-rr-expiry-remaining"
+                      className={`text-sm mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 ${
+                        rem?.isExpired ? "font-bold text-[#991B1B]" : "text-[#475569]"
+                      }`}
+                    >
+                      {currentFloor.normalizedExpiry && (
+                        <span>정규화: {currentFloor.normalizedExpiry}</span>
+                      )}
+                      {rem && (
+                        <span
+                          className={
+                            rem.isExpired
+                              ? "text-[#991B1B] font-bold"
+                              : "text-[#1E40AF] font-bold"
+                          }
+                        >
+                          · {rem.label}
+                        </span>
+                      )}
+                    </p>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -1479,6 +1584,7 @@ export function MobileRentRollCards({
                 setActiveFloorIndex(nextIdx);
                 const nextId = rows[nextIdx]?.id;
                 if (nextId) onActiveRowChange?.(nextId);
+                scrollActiveCardToTop();
               }}
               className={`min-h-[54px] px-3 py-2 rounded-lg text-[15px] font-semibold border whitespace-nowrap shrink-0 ${
                 safeFloorIndex === 0
@@ -1499,6 +1605,7 @@ export function MobileRentRollCards({
                 setActiveFloorIndex(nextIdx);
                 const nextId = rows[nextIdx]?.id;
                 if (nextId) onActiveRowChange?.(nextId);
+                scrollActiveCardToTop();
               }}
               className={`min-h-[54px] px-3 py-2 rounded-[10px] text-[15px] font-bold border whitespace-nowrap shrink-0 ${
                 safeFloorIndex >= rows.length - 1

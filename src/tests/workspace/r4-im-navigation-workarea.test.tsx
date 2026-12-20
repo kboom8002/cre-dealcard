@@ -306,6 +306,17 @@ describe("R4 IM Navigation, Mobile Workarea, Photos & Shell Regression Suite", (
     addressInput.focus();
     scroller.scrollTop = 285;
 
+    // Decision #2: Mobile bottom bar '고객 화면 보기' is hidden on steps 1–3 and shown on step 4 (media_publish)
+    expect(screen.queryByTestId("mobile-tab-preview")).toBeNull();
+    fireEvent.click(screen.getByTestId("im-compact-step-switcher-btn"));
+    fireEvent.click(screen.getByTestId("im-compact-step-option-media_publish"));
+    await act(async () => {
+      while (rafQueue.length > 0) rafQueue.shift()!(0);
+    });
+    const step4Trigger = screen.getByTestId("im-step4-quick-generate-btn");
+    step4Trigger.focus();
+    scroller.scrollTop = 285;
+
     // Enter mobile preview -> return from preview on same doc + step + subTab
     fireEvent.click(screen.getByTestId("mobile-tab-preview"));
     await act(async () => {
@@ -317,7 +328,7 @@ describe("R4 IM Navigation, Mobile Workarea, Photos & Shell Regression Suite", (
     });
 
     expect(scroller.scrollTop).toBe(285);
-    expect(document.activeElement).toBe(screen.getByTestId("im-address-input"));
+    expect(document.activeElement).toBe(screen.getByTestId("im-step4-quick-generate-btn"));
 
     // Now switch document inside preview/list before returning -> pending restore must be discarded
     scroller.scrollTop = 310;
@@ -349,7 +360,7 @@ describe("R4 IM Navigation, Mobile Workarea, Photos & Shell Regression Suite", (
 
     // Streamlined single top bar: 목록 · 단계명 n/4 ▾ · 저장상태 · 더보기
     const topbar = screen.getByTestId("workspace-topbar");
-    expect(topbar.className).toContain("h-[52px]");
+    expect(topbar.className).toContain("min-h-[calc(52px+env(safe-area-inset-top,0px))]");
     expect(screen.getByTestId("workspace-mobile-back-to-list-btn").textContent).toContain("목록");
     const stepSwitcherBtn = screen.getByTestId("im-compact-step-switcher-btn");
     expect(stepSwitcherBtn.textContent).toContain("기본정보 1/4");
@@ -371,6 +382,11 @@ describe("R4 IM Navigation, Mobile Workarea, Photos & Shell Regression Suite", (
 
     const mirrorBar = screen.getByTestId("workspace-primary-action-mirror");
     expect(mirrorBar.className).toContain("shrink-0");
+    // Decision #2: hidden on steps 1–3, visible on step 4 (media_publish)
+    expect(screen.queryByTestId("mobile-tab-preview")).toBeNull();
+    fireEvent.click(stepSwitcherBtn);
+    fireEvent.click(screen.getByTestId("im-compact-step-option-media_publish"));
+    expect(stepSwitcherBtn.textContent).toContain("사진·완성 4/4");
     const previewTrigger = screen.getByTestId("mobile-tab-preview");
     expect(previewTrigger.textContent).toContain("고객 화면 보기");
 

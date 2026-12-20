@@ -30,29 +30,38 @@ const PUBLIC_OG_DOC_STATUSES = new Set<string>(['published', ...PUBLIC_IM_DOC_ST
 export const runtime = 'nodejs';
 
 const QUADRANT_TEXT_BASE_STYLE = {
-  fontSize: '64px',
+  fontSize: '76px',
   fontWeight: 800,
-  lineHeight: 1.15,
+  lineHeight: 1.12,
   wordBreak: 'keep-all' as const,
-  letterSpacing: '-0.02em',
+  letterSpacing: '-0.025em',
 };
 
 const QUADRANT_LABEL_STYLE = {
-  fontSize: '22px',
-  fontWeight: 700,
-  letterSpacing: '0.06em',
-  color: '#94A3B8',
-  marginBottom: '10px',
+  fontSize: '38px',
+  fontWeight: 800,
+  letterSpacing: '0.02em',
+  color: '#CBD5E1',
+  marginBottom: '8px',
 };
+
+function compactOgAreaLabel(raw: string): string {
+  const s = String(raw || '').trim();
+  const bandMatch = s.match(/^(연면적|토지면적|대지면적|토지|대지)?\s*(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/);
+  if (bandMatch) {
+    const prefix = bandMatch[1] ? `${bandMatch[1]} ` : '';
+    return `${prefix}${bandMatch[2]}~${bandMatch[3]}평`;
+  }
+  return s;
+}
 
 function getQuadrantFontSize(text: string, defaultSize: 64 | 68 = 64): string {
   const len = text.trim().length;
-  if (len > 16) return '32px';
-  if (len > 13) return '36px';
-  if (len > 10) return '40px';
-  if (len > 8) return '44px';
-  if (len > 6) return '52px';
-  return defaultSize === 68 ? '62px' : '58px';
+  if (len > 14) return '46px';
+  if (len > 11) return '52px';
+  if (len > 8) return '60px';
+  if (len > 6) return '68px';
+  return defaultSize === 68 ? '80px' : '76px';
 }
 
 function extractRegion(address?: string | null): string {
@@ -586,7 +595,7 @@ export async function GET(
 
   const displayRegion = sanitizeV2Text(region, '-');
   const displayUse = sanitizeV2Text(use, '-');
-  const displayArea = sanitizeV2Text(areaLabel, '-');
+  const displayArea = sanitizeV2Text(compactOgAreaLabel(areaLabel), '-');
   const displayPriceBand = sanitizeV2Text(priceBand, '-');
 
   return new ImageResponse(
@@ -598,7 +607,7 @@ export async function GET(
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '38px 56px',
+          padding: '20px 26px',
           backgroundColor: '#0B1220',
           backgroundImage: 'radial-gradient(circle at 50% 0%, #172554 0%, #0B1220 75%)',
           color: '#FFFFFF',
@@ -615,8 +624,8 @@ export async function GET(
             backgroundColor: '#0F172A',
             borderRadius: '28px',
             border: '2px solid rgba(148, 163, 184, 0.32)',
-            borderTop: '8px solid #FBBF24',
-            padding: '18px 28px',
+            borderTop: '10px solid #FBBF24',
+            padding: '12px 18px',
             overflow: 'hidden',
           }}
         >
@@ -637,7 +646,7 @@ export async function GET(
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '16px 28px',
+                padding: '10px 16px',
                 borderRight: '2px solid rgba(148, 163, 184, 0.24)',
                 textAlign: 'center',
                 overflow: 'hidden',

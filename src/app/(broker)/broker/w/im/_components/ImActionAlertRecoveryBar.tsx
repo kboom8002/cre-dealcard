@@ -6,11 +6,13 @@ export interface ImActionAlertRecoveryBarProps {
   actionAlert: string | null;
   actionAlertCode?: string | null;
   missingRentRollCount?: number;
+  likelyIntegratedCount?: number;
   imGfaPyung?: number | null;
   targetAreaBand?: string | null;
   isRecovering?: boolean;
   onOpenStatutoryModal?: () => void;
   onConvertIncompleteToUnconfirmed?: () => void;
+  onConvertIncompleteToMergedContract?: () => void;
   onJumpFirstMissingRentRoll?: () => void;
   onSyncDealCardArea?: () => void;
   onDetachAsNewIm?: () => void;
@@ -26,11 +28,13 @@ export function ImActionAlertRecoveryBar({
   actionAlert,
   actionAlertCode,
   missingRentRollCount = 0,
+  likelyIntegratedCount = 0,
   imGfaPyung,
   targetAreaBand,
   isRecovering = false,
   onOpenStatutoryModal,
   onConvertIncompleteToUnconfirmed,
+  onConvertIncompleteToMergedContract,
   onJumpFirstMissingRentRoll,
   onSyncDealCardArea,
   onDetachAsNewIm,
@@ -84,13 +88,32 @@ export function ImActionAlertRecoveryBar({
 
       {isRentRollIncomplete && (
         <div className="flex flex-wrap items-center gap-2">
+          {onConvertIncompleteToMergedContract && (
+            <button
+              type="button"
+              disabled={isRecovering}
+              data-testid="im-422-convert-merged-btn"
+              onClick={onConvertIncompleteToMergedContract}
+              className={`inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md text-sm font-extrabold transition cursor-pointer disabled:opacity-60 ${
+                likelyIntegratedCount > 0
+                  ? "bg-[#1E40AF] hover:bg-[#1D4ED8] text-white"
+                  : "border border-blue-400 bg-white hover:bg-blue-50 text-[#1E3A8A]"
+              }`}
+            >
+              {`다른 호실 통합계약(금액 합산)으로 처리하고 다시 발행 (${Math.max(1, missingRentRollCount)}개)`}
+            </button>
+          )}
           {onConvertIncompleteToUnconfirmed && (
             <button
               type="button"
               disabled={isRecovering}
               data-testid="im-422-convert-unconfirmed-btn"
               onClick={onConvertIncompleteToUnconfirmed}
-              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-[#1E40AF] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-extrabold transition cursor-pointer"
+              className={`inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md text-sm font-extrabold transition cursor-pointer disabled:opacity-60 ${
+                likelyIntegratedCount > 0
+                  ? "border border-amber-400 bg-white hover:bg-amber-100/70 text-amber-950"
+                  : "bg-[#1E40AF] hover:bg-[#1D4ED8] text-white"
+              }`}
             >
               {`금액 빈 호실 ${Math.max(1, missingRentRollCount)}개를 '미확인'으로 전환하고 다시 발행`}
             </button>

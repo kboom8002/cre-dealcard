@@ -1007,6 +1007,10 @@ export function reorderPhotoEntryList(
     return null;
   }
   const next = [...list];
+  // Preserve implicit cover (idx === 0) when reordering so the cover badge follows the photo (Slide 14)
+  if (!next.some((p) => p.isCover === true) && next.length > 0) {
+    next[0] = { ...next[0], isCover: true };
+  }
   const [moved] = next.splice(fromIdx, 1);
   next.splice(toIdx, 0, moved);
   return next;

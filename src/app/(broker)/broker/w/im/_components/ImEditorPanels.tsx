@@ -121,11 +121,13 @@ export interface ImEditorPanelsProps {
   actionAlert: string | null;
   actionAlertCode?: string | null;
   missingRentRollCount?: number;
+  likelyIntegratedCount?: number;
   imGfaPyung?: number | null;
   targetAreaBand?: string | null;
   is422Recovering?: boolean;
   onOpenStatutoryModal?: () => void;
   onConvertIncompleteToUnconfirmed?: () => void;
+  onConvertIncompleteToMergedContract?: () => void;
   onJumpFirstMissingRentRoll?: () => void;
   onSyncDealCardArea?: () => void;
   onDetachAsNewIm?: () => void;
@@ -302,11 +304,13 @@ export function ImEditorPanels({
   actionAlert,
   actionAlertCode,
   missingRentRollCount,
+  likelyIntegratedCount,
   imGfaPyung,
   targetAreaBand,
   is422Recovering,
   onOpenStatutoryModal,
   onConvertIncompleteToUnconfirmed,
+  onConvertIncompleteToMergedContract,
   onJumpFirstMissingRentRoll,
   onSyncDealCardArea,
   onDetachAsNewIm,
@@ -821,11 +825,13 @@ export function ImEditorPanels({
         actionAlert={actionAlert}
         actionAlertCode={actionAlertCode}
         missingRentRollCount={missingRentRollCount}
+        likelyIntegratedCount={likelyIntegratedCount}
         imGfaPyung={imGfaPyung}
         targetAreaBand={targetAreaBand}
         isRecovering={is422Recovering}
         onOpenStatutoryModal={onOpenStatutoryModal}
         onConvertIncompleteToUnconfirmed={onConvertIncompleteToUnconfirmed}
+        onConvertIncompleteToMergedContract={onConvertIncompleteToMergedContract}
         onJumpFirstMissingRentRoll={onJumpFirstMissingRentRoll}
         onSyncDealCardArea={onSyncDealCardArea}
         onDetachAsNewIm={onDetachAsNewIm}
@@ -2192,7 +2198,11 @@ export function ImEditorPanels({
           </div>
         )}
 
-        <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+        <div
+          className={`pt-1 flex-wrap items-center justify-between gap-2 ${
+            useStreamlinedMobileChrome ? "hidden lg:flex" : "flex"
+          }`}
+        >
           <span
             data-testid="im-step1-next-hint"
             className="text-sm font-semibold text-[#515154]"
@@ -2580,260 +2590,6 @@ export function ImEditorPanels({
             </div>
           )}
 
-          {/* 선택: 인근 실거래 비교 */}
-          <div
-            data-testid="im-comps-selector-section"
-            onFocusCapture={() => onNotifyEditorFocus("im-unit-comps")}
-            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] overflow-hidden"
-          >
-            <button
-              type="button"
-              data-testid="im-comps-toggle-btn"
-              aria-expanded={isCompsSectionOpen}
-              onClick={() => setIsCompsSectionOpen((prev) => !prev)}
-              className="w-full min-h-[48px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-[#F1F5F9] transition cursor-pointer"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-[#1D1D1F]">
-                  인근 실거래 비교 (선택)
-                </span>
-                <span className="text-sm font-semibold px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155]">
-                  {compRows.length > 0
-                    ? `${compRows.length}건 반영`
-                    : "고르지 않으면 고객 화면에서 빠져요"}
-                </span>
-              </div>
-              <span className="text-sm font-bold text-[#1D4ED8]">
-                {isCompsSectionOpen ? "접기 ▴" : "실거래 선택 · 추가 ▾"}
-              </span>
-            </button>
-
-            {isCompsSectionOpen && (
-              <div className="p-3.5 border-t border-[#CBD5E1] bg-white space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-[#515154] font-medium break-keep">
-                    비교 사례를 추가하면 IM에 매각 비교 면이 자동 포함됩니다.
-                  </p>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      data-testid="im-fetch-nearby-comps-btn"
-                      disabled={isLoadingNearbyComps}
-                      onClick={async () => {
-                        setIsLoadingNearbyComps(true);
-                        setNearbyCompNotice(null);
-                        try {
-                          const qs = new URLSearchParams();
-                          if (pnu) qs.set("pnu", pnu);
-                          if (address.trim()) qs.set("address", address.trim());
-                          const res = await fetch(
-                            `/api/broker/im-lite/nearby-comps?${qs.toString()}`
-                          );
-                          const data = await res.json().catch(() => null);
-                          if (res.ok && Array.isArray(data?.items)) {
-                            setNearbyCompCandidates(data.items);
-                            if (data.items.length === 0) {
-                              setNearbyCompNotice(
-                                data.message ||
-                                  "최근 3개월 내 조회된 인근 통건물 실거래가 없습니다."
-                              );
-                            }
-                          } else {
-                            setNearbyCompNotice("인근 실거래를 불러오지 못했습니다.");
-                          }
-                        } catch {
-                          setNearbyCompNotice("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
-                        } finally {
-                          setIsLoadingNearbyComps(false);
-                        }
-                      }}
-                      className={WORKBENCH_V4.tier2Action}
-                    >
-                      {isLoadingNearbyComps ? "조회 중…" : "🔍 공공 실거래 조회"}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="im-add-manual-comp-btn"
-                      onClick={() => {
-                        onChangeCompRows?.([
-                          ...compRows,
-                          {
-                            kind: "transaction",
-                            location: "",
-                            price_eok: "",
-                            land_price_per_pyeong_manwon: "",
-                            note: "",
-                            land_area_pyeong: "",
-                            as_of: "",
-                          },
-                        ]);
-                      }}
-                      className={WORKBENCH_V4.tier3Utility}
-                    >
-                      + 직접 추가
-                    </button>
-                  </div>
-                </div>
-
-                {nearbyCompNotice && (
-                  <div className="text-sm font-semibold text-amber-950 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-                    {nearbyCompNotice}
-                  </div>
-                )}
-
-                {nearbyCompCandidates.length > 0 && (
-                  <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 space-y-1.5 max-h-56 overflow-y-auto">
-                    <div className="text-sm font-bold text-[#1D1D1F] px-1">
-                      국토교통부 상업·업무용 실거래
-                    </div>
-                    {nearbyCompCandidates.map((cand, cIdx) => {
-                      const checked = compRows.some(
-                        (r) =>
-                          r.location === cand.location &&
-                          r.price_eok === String(cand.price_eok) &&
-                          (r.as_of || "") === cand.dealDate
-                      );
-                      return (
-                        <label
-                          key={cand.id}
-                          data-testid={`im-nearby-comp-checkbox-${cIdx}`}
-                          className="flex min-h-[44px] items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] cursor-pointer text-sm"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  onChangeCompRows?.([
-                                    ...compRows,
-                                    {
-                                      kind: "transaction",
-                                      location: cand.location,
-                                      price_eok: String(cand.price_eok),
-                                      land_price_per_pyeong_manwon: cand.land_price_per_pyeong_manwon
-                                        ? String(cand.land_price_per_pyeong_manwon)
-                                        : "",
-                                      note: cand.note,
-                                      land_area_pyeong: cand.land_area_pyeong
-                                        ? String(cand.land_area_pyeong)
-                                        : "",
-                                      gfa_pyeong: cand.gfa_pyeong ? String(cand.gfa_pyeong) : "",
-                                      as_of: cand.dealDate,
-                                      selected: true,
-                                    },
-                                  ]);
-                                } else {
-                                  onChangeCompRows?.(
-                                    compRows.filter(
-                                      (r) =>
-                                        !(
-                                          r.location === cand.location &&
-                                          r.price_eok === String(cand.price_eok) &&
-                                          (r.as_of || "") === cand.dealDate
-                                        )
-                                    )
-                                  );
-                                }
-                              }}
-                              className="h-4 w-4 rounded accent-[#1D4ED8]"
-                            />
-                            <span className="font-bold text-[#1D1D1F] truncate">
-                              {cand.location}
-                            </span>
-                            <span className="text-[#515154] shrink-0">{cand.dealDate}</span>
-                          </div>
-                          <div className="font-bold text-[#1D4ED8] shrink-0 tabular-nums">
-                            {cand.price_eok}억
-                            {cand.land_price_per_pyeong_manwon
-                              ? ` (평당 ${cand.land_price_per_pyeong_manwon.toLocaleString()}만)`
-                              : ""}
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {compRows.length > 0 && (
-                  <div className="space-y-2">
-                    {compRows.map((row, idx) => (
-                      <div
-                        key={idx}
-                        className="grid grid-cols-2 sm:grid-cols-12 gap-2 sm:gap-1.5 items-center rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-2 text-sm"
-                      >
-                        <input
-                          type="text"
-                          data-v4-input="true"
-                          placeholder="소재지 (예: 동교동 188-4)"
-                          value={row.location}
-                          onChange={(e) => {
-                            const next = compRows.map((r, i) =>
-                              i === idx ? { ...r, location: e.target.value } : r
-                            );
-                            onChangeCompRows?.(next);
-                          }}
-                          className="col-span-2 sm:col-span-4 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white font-semibold"
-                        />
-                        <input
-                          type="text"
-                          data-v4-input="true"
-                          placeholder="거래가(억)"
-                          value={row.price_eok}
-                          onChange={(e) => {
-                            const next = compRows.map((r, i) =>
-                              i === idx ? { ...r, price_eok: e.target.value } : r
-                            );
-                            onChangeCompRows?.(next);
-                          }}
-                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-bold"
-                        />
-                        <input
-                          type="text"
-                          data-v4-input="true"
-                          placeholder="대지평당(만)"
-                          value={row.land_price_per_pyeong_manwon}
-                          onChange={(e) => {
-                            const next = compRows.map((r, i) =>
-                              i === idx
-                                ? { ...r, land_price_per_pyeong_manwon: e.target.value }
-                                : r
-                            );
-                            onChangeCompRows?.(next);
-                          }}
-                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-semibold"
-                        />
-                        <input
-                          type="text"
-                          data-v4-input="true"
-                          placeholder="거래일/비고"
-                          value={row.note}
-                          onChange={(e) => {
-                            const next = compRows.map((r, i) =>
-                              i === idx ? { ...r, note: e.target.value } : r
-                            );
-                            onChangeCompRows?.(next);
-                          }}
-                          className="col-span-2 sm:col-span-3 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onChangeCompRows?.(compRows.filter((_, i) => i !== idx))
-                          }
-                          aria-label="비교 사례 삭제"
-                          className="col-span-2 sm:col-span-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md text-[#991B1B] hover:bg-rose-50 font-bold cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
           <div
             className={`pt-2 border-t border-[#E2E8F0] justify-end ${
               useStreamlinedMobileChrome ? "hidden lg:flex" : "flex"
@@ -2862,13 +2618,20 @@ export function ImEditorPanels({
       >
         <EditorSectionCard
           title={
-            <span
-              tabIndex={-1}
-              data-editor-step-heading="true"
-              data-testid="im-step-heading-axios_brief"
-              className="focus:outline-none"
-            >
-              핵심 장점 3가지 · 담당 중개사 안내
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span
+                tabIndex={-1}
+                data-editor-step-heading="true"
+                data-testid="im-step-heading-axios_brief"
+                className="focus:outline-none"
+              >
+                핵심 장점 3가지 · 담당 중개사 안내
+              </span>
+              {!allAxiosHighlightsEmpty && (
+                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A]">
+                  딜카드 장점 자동 반영됨
+                </span>
+              )}
             </span>
           }
           headerAction={
@@ -4199,9 +3962,9 @@ export function ImEditorPanels({
                                 {isCover && (
                                   <span
                                     data-testid="im-photo-cover-badge"
-                                    className="inline-block text-sm font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 whitespace-nowrap"
+                                    className="inline-block max-w-full truncate text-xs sm:text-sm font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300"
                                   >
-                                    {String(idx + 1).padStart(2, "0")} · 표지로 사용 중
+                                    표지로 사용 중
                                   </span>
                                 )}
                                 <span
@@ -4422,6 +4185,260 @@ export function ImEditorPanels({
               </FieldGroupWell>
             );
           })()}
+
+          {/* 선택: 인근 실거래 비교 (2단계 호실 입력 흐름 방해 제거 → 4단계 최종 검토 직전으로 이동, Slide 6 #5) */}
+          <div
+            data-testid="im-comps-selector-section"
+            onFocusCapture={() => onNotifyEditorFocus("im-unit-comps")}
+            className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] overflow-hidden"
+          >
+            <button
+              type="button"
+              data-testid="im-comps-toggle-btn"
+              aria-expanded={isCompsSectionOpen}
+              onClick={() => setIsCompsSectionOpen((prev) => !prev)}
+              className="w-full min-h-[48px] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-[#F1F5F9] transition cursor-pointer"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold text-[#1D1D1F]">
+                  인근 실거래 비교 (선택)
+                </span>
+                <span className="text-sm font-semibold px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#334155]">
+                  {compRows.length > 0
+                    ? `${compRows.length}건 반영`
+                    : "고르지 않으면 고객 화면에서 빠져요"}
+                </span>
+              </div>
+              <span className="text-sm font-bold text-[#1D4ED8]">
+                {isCompsSectionOpen ? "접기 ▴" : "실거래 선택 · 추가 ▾"}
+              </span>
+            </button>
+
+            {isCompsSectionOpen && (
+              <div className="p-3.5 border-t border-[#CBD5E1] bg-white space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-[#515154] font-medium break-keep">
+                    비교 사례를 추가하면 IM에 매각 비교 면이 자동 포함됩니다.
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="im-fetch-nearby-comps-btn"
+                      disabled={isLoadingNearbyComps}
+                      onClick={async () => {
+                        setIsLoadingNearbyComps(true);
+                        setNearbyCompNotice(null);
+                        try {
+                          const qs = new URLSearchParams();
+                          if (pnu) qs.set("pnu", pnu);
+                          if (address.trim()) qs.set("address", address.trim());
+                          const res = await fetch(
+                            `/api/broker/im-lite/nearby-comps?${qs.toString()}`
+                          );
+                          const data = await res.json().catch(() => null);
+                          if (res.ok && Array.isArray(data?.items)) {
+                            setNearbyCompCandidates(data.items);
+                            if (data.items.length === 0) {
+                              setNearbyCompNotice(
+                                data.message ||
+                                  "최근 3개월 내 조회된 인근 통건물 실거래가 없습니다."
+                              );
+                            }
+                          } else {
+                            setNearbyCompNotice("인근 실거래를 불러오지 못했습니다.");
+                          }
+                        } catch {
+                          setNearbyCompNotice("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
+                        } finally {
+                          setIsLoadingNearbyComps(false);
+                        }
+                      }}
+                      className={WORKBENCH_V4.tier2Action}
+                    >
+                      {isLoadingNearbyComps ? "조회 중…" : "🔍 공공 실거래 조회"}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="im-add-manual-comp-btn"
+                      onClick={() => {
+                        onChangeCompRows?.([
+                          ...compRows,
+                          {
+                            kind: "transaction",
+                            location: "",
+                            price_eok: "",
+                            land_price_per_pyeong_manwon: "",
+                            note: "",
+                            land_area_pyeong: "",
+                            as_of: "",
+                          },
+                        ]);
+                      }}
+                      className={WORKBENCH_V4.tier3Utility}
+                    >
+                      + 직접 추가
+                    </button>
+                  </div>
+                </div>
+
+                {nearbyCompNotice && (
+                  <div className="text-sm font-semibold text-amber-950 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                    {nearbyCompNotice}
+                  </div>
+                )}
+
+                {nearbyCompCandidates.length > 0 && (
+                  <div className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-2.5 space-y-1.5 max-h-56 overflow-y-auto">
+                    <div className="text-sm font-bold text-[#1D1D1F] px-1">
+                      국토교통부 상업·업무용 실거래
+                    </div>
+                    {nearbyCompCandidates.map((cand, cIdx) => {
+                      const checked = compRows.some(
+                        (r) =>
+                          r.location === cand.location &&
+                          r.price_eok === String(cand.price_eok) &&
+                          (r.as_of || "") === cand.dealDate
+                      );
+                      return (
+                        <label
+                          key={cand.id}
+                          data-testid={`im-nearby-comp-checkbox-${cIdx}`}
+                          className="flex min-h-[44px] items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] cursor-pointer text-sm"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  onChangeCompRows?.([
+                                    ...compRows,
+                                    {
+                                      kind: "transaction",
+                                      location: cand.location,
+                                      price_eok: String(cand.price_eok),
+                                      land_price_per_pyeong_manwon: cand.land_price_per_pyeong_manwon
+                                        ? String(cand.land_price_per_pyeong_manwon)
+                                        : "",
+                                      note: cand.note,
+                                      land_area_pyeong: cand.land_area_pyeong
+                                        ? String(cand.land_area_pyeong)
+                                        : "",
+                                      gfa_pyeong: cand.gfa_pyeong ? String(cand.gfa_pyeong) : "",
+                                      as_of: cand.dealDate,
+                                      selected: true,
+                                    },
+                                  ]);
+                                } else {
+                                  onChangeCompRows?.(
+                                    compRows.filter(
+                                      (r) =>
+                                        !(
+                                          r.location === cand.location &&
+                                          r.price_eok === String(cand.price_eok) &&
+                                          (r.as_of || "") === cand.dealDate
+                                        )
+                                    )
+                                  );
+                                }
+                              }}
+                              className="h-4 w-4 rounded accent-[#1D4ED8]"
+                            />
+                            <span className="font-bold text-[#1D1D1F] truncate">
+                              {cand.location}
+                            </span>
+                            <span className="text-[#515154] shrink-0">{cand.dealDate}</span>
+                          </div>
+                          <div className="font-bold text-[#1D4ED8] shrink-0 tabular-nums">
+                            {cand.price_eok}억
+                            {cand.land_price_per_pyeong_manwon
+                              ? ` (평당 ${cand.land_price_per_pyeong_manwon.toLocaleString()}만)`
+                              : ""}
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {compRows.length > 0 && (
+                  <div className="space-y-2">
+                    {compRows.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-2 sm:grid-cols-12 gap-2 sm:gap-1.5 items-center rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-2 text-sm"
+                      >
+                        <input
+                          type="text"
+                          data-v4-input="true"
+                          placeholder="소재지 (예: 동교동 188-4)"
+                          value={row.location}
+                          onChange={(e) => {
+                            const next = compRows.map((r, i) =>
+                              i === idx ? { ...r, location: e.target.value } : r
+                            );
+                            onChangeCompRows?.(next);
+                          }}
+                          className="col-span-2 sm:col-span-4 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white font-semibold"
+                        />
+                        <input
+                          type="text"
+                          data-v4-input="true"
+                          placeholder="거래가(억)"
+                          value={row.price_eok}
+                          onChange={(e) => {
+                            const next = compRows.map((r, i) =>
+                              i === idx ? { ...r, price_eok: e.target.value } : r
+                            );
+                            onChangeCompRows?.(next);
+                          }}
+                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-bold"
+                        />
+                        <input
+                          type="text"
+                          data-v4-input="true"
+                          placeholder="대지평당(만)"
+                          value={row.land_price_per_pyeong_manwon}
+                          onChange={(e) => {
+                            const next = compRows.map((r, i) =>
+                              i === idx
+                                ? { ...r, land_price_per_pyeong_manwon: e.target.value }
+                                : r
+                            );
+                            onChangeCompRows?.(next);
+                          }}
+                          className="col-span-1 sm:col-span-2 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white text-right font-semibold"
+                        />
+                        <input
+                          type="text"
+                          data-v4-input="true"
+                          placeholder="거래일/비고"
+                          value={row.note}
+                          onChange={(e) => {
+                            const next = compRows.map((r, i) =>
+                              i === idx ? { ...r, note: e.target.value } : r
+                            );
+                            onChangeCompRows?.(next);
+                          }}
+                          className="col-span-2 sm:col-span-3 min-h-[44px] px-2.5 rounded-md border border-[#64748B] bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChangeCompRows?.(compRows.filter((_, i) => i !== idx))
+                          }
+                          aria-label="비교 사례 삭제"
+                          className="col-span-2 sm:col-span-1 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md text-[#991B1B] hover:bg-rose-50 font-bold cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* UX-04: 발행 전 최종 검토 · 판본 비교 요약 카드 */}
           <div

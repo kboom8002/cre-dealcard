@@ -1707,9 +1707,13 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       ? "대지"
       : "토지"
     : "연면적";
-  const areaDisplay = hasPublicArea
+  const areaDisplayRaw = hasPublicArea
     ? rawBandedArea.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, "").trim()
     : "";
+  const areaRangeMatch = areaDisplayRaw.match(/^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/);
+  const areaDisplay = areaRangeMatch
+    ? `${areaRangeMatch[1]}~${areaRangeMatch[2]}평`
+    : areaDisplayRaw;
   const areaDisplayParts = splitSemanticAreaRangeLabel(areaDisplay);
 
   // 데이터 최소성 검사
@@ -1754,7 +1758,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         >
           <span
             data-testid="public-dealcard-top-bar-label"
-            className="text-[max(15px,0.875rem)] font-bold text-slate-800 tracking-tight whitespace-nowrap shrink-0"
+            className="text-[1rem] font-bold text-slate-800 tracking-tight whitespace-nowrap shrink-0"
           >
             매물 핵심 요약
           </span>
@@ -1768,34 +1772,34 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] px-3 py-2 space-y-1 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
         >
           <div className="flex items-center justify-between gap-2 pb-0.5 border-b border-slate-700/80">
-            <span className="text-[15px] font-extrabold text-[#93C5FD] leading-tight">
+            <span className="text-[0.9375rem] font-extrabold text-[#93C5FD] leading-tight">
               {hero.postureLabel || "블라인드 매물"}
             </span>
           </div>
           <div className="grid grid-cols-2 border-y border-slate-700/80 text-left tabular-nums">
-            <div className="min-w-0 py-1 pr-2.5 border-b border-r border-slate-700/80 break-keep">
-              <span className="block text-[15px] font-semibold text-slate-300 leading-tight">지역</span>
-              <span className="block text-base font-extrabold text-[#F8FAFC] mt-0.5 leading-tight">
+            <div className="min-w-0 py-1.5 pr-2.5 border-b border-r border-slate-700/80 break-keep">
+              <span className="block text-[0.9375rem] font-semibold text-slate-300 leading-tight">지역</span>
+              <span className="block text-[1.125rem] font-extrabold text-[#F8FAFC] mt-0.5 leading-tight">
                 {hero.regionLabel || "—"}
               </span>
             </div>
-            <div className="min-w-0 py-1 pl-2.5 border-b border-slate-700/80 break-keep">
-              <span className="block text-[15px] font-semibold text-slate-300 leading-tight">용도</span>
-              <span className="block text-base font-extrabold text-[#38BDF8] mt-0.5 leading-tight">
+            <div className="min-w-0 py-1.5 pl-2.5 border-b border-slate-700/80 break-keep">
+              <span className="block text-[0.9375rem] font-semibold text-slate-300 leading-tight">용도</span>
+              <span className="block text-[1.125rem] font-extrabold text-[#38BDF8] mt-0.5 leading-tight">
                 {useDisplay}
               </span>
             </div>
             {hasPublicArea ? (
               <div
                 data-testid="public-dealcard-area-cell"
-                className="min-w-0 py-1 pr-2.5 border-r border-slate-700/80 break-keep tabular-nums"
+                className="min-w-0 py-1.5 pr-2.5 border-r border-slate-700/80 break-keep tabular-nums"
               >
-                <span className="block text-[15px] font-semibold text-slate-300 leading-tight">
+                <span className="block text-[0.9375rem] font-semibold text-slate-300 leading-tight">
                   {areaFieldLabel}
                 </span>
                 <span
                   data-testid="public-dealcard-area-value"
-                  className="block text-base font-extrabold text-[#E2E8F0] mt-0.5 leading-tight break-keep [overflow-wrap:normal] tabular-nums"
+                  className="block text-[1.125rem] font-extrabold text-[#E2E8F0] mt-0.5 leading-tight break-keep [overflow-wrap:normal] tabular-nums"
                 >
                   {areaDisplayParts.secondaryLine ? (
                     <>
@@ -1812,14 +1816,14 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               data-testid="public-dealcard-price-cell"
               className={
                 hasPublicArea
-                  ? "min-w-0 py-1 pl-2.5 break-keep tabular-nums"
-                  : "col-span-2 min-w-0 py-1 break-keep tabular-nums"
+                  ? "min-w-0 py-1.5 pl-2.5 break-keep tabular-nums"
+                  : "col-span-2 min-w-0 py-1.5 break-keep tabular-nums"
               }
             >
-              <span className="block text-[15px] font-semibold text-amber-200/90 leading-tight">매매 희망가</span>
+              <span className="block text-[0.9375rem] font-semibold text-amber-200/90 leading-tight">매매 희망가</span>
               <span
                 data-testid="public-dealcard-price-value"
-                className="block text-base font-extrabold text-[#FBBF24] mt-0.5 leading-tight break-keep [overflow-wrap:normal] whitespace-nowrap tabular-nums"
+                className="block text-[1.125rem] font-extrabold text-[#FBBF24] mt-0.5 leading-tight break-keep [overflow-wrap:normal] whitespace-nowrap tabular-nums"
               >
                 {hero.bandedPrice || "—"}
               </span>
@@ -1889,7 +1893,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                       <div className="flex items-baseline gap-2 min-w-0 flex-1">
                         <span
                           style={{ color: tone.numColor }}
-                          className="text-[15px] font-extrabold tracking-tight shrink-0 tabular-nums leading-snug"
+                          className="text-[0.9375rem] font-extrabold tracking-tight shrink-0 tabular-nums leading-snug"
                         >
                           {tone.label}
                         </span>

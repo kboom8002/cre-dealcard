@@ -69,8 +69,8 @@ export function UndoToastProvider({ children }: { children: React.ReactNode }) {
       const options: UndoToastOptions = typeof input === "string" ? { message: input } : input;
 
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      // 고령 사용자 기준: 되돌리기가 있으면 12초, 없으면 6초
-      const durationMs = options.durationMs ?? (options.undoAction ? 12000 : 6000);
+      // 고령 사용자·모바일 가독성 기준: 되돌리기가 있으면 5초, 없으면 4초
+      const durationMs = options.durationMs ?? (options.undoAction ? 5000 : 4000);
       const newItem: UndoToastItem = {
         ...options,
         id,
@@ -188,22 +188,22 @@ function UndoToastOverlay({
       className={`fixed z-50 pointer-events-none ${positionClass} max-w-lg w-[calc(100%-2rem)] px-2`}
     >
       <div
-        className={`pointer-events-auto bg-white text-[#0F172A] border border-slate-300 shadow-xl rounded-xl p-4 flex items-center justify-between gap-3 ${borderVariantClass}`}
+        className={`pointer-events-auto bg-white text-[#0F172A] border border-slate-300 shadow-xl rounded-xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 ${borderVariantClass}`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="text-xl shrink-0" aria-hidden="true">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+          <span className="text-xl shrink-0 leading-snug" aria-hidden="true">
             {toast.variant === "destructive"
               ? "!"
               : toast.variant === "success"
               ? "✓"
               : "…"}
           </span>
-          <p className="text-base font-bold text-slate-900 break-keep">
+          <p className="text-base font-bold text-slate-900 break-keep leading-snug">
             {toast.message}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center justify-end gap-2 shrink-0">
           {toast.undoAction && (
             <button
               type="button"

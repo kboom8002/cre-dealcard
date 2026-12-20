@@ -147,7 +147,11 @@ import {
   shouldEnforceRentRollYieldCompleteness,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
-import { convertIncompleteRowsToUnconfirmed } from "@/lib/rent-roll/convert-incomplete-to-unconfirmed";
+import {
+  convertIncompleteRowsToMergedContract,
+  convertIncompleteRowsToUnconfirmed,
+  detectLikelyIntegratedSiblingMap,
+} from "@/lib/rent-roll/convert-incomplete-to-unconfirmed";
 import { StatutoryDisclosureRecoveryModal } from "@/components/broker/StatutoryDisclosureRecoveryModal";
 import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
 import {
@@ -272,8 +276,11 @@ function ImWorkspaceInner() {
   const [actionAlertCode, setActionAlertCode] = useState<string | null>(null);
   const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
   const [statutoryMissingLabels, setStatutoryMissingLabels] = useState<string[]>([]);
-  const [is422Recovering, setIs422Recovering] = useState(false);
+  const is422RecoveringStateTuple = useState(false);
+  const is422Recovering = is422RecoveringStateTuple[0];
+  const setIs422Recovering = is422RecoveringStateTuple[1];
   const pendingRetryGenerateRef = useRef(false);
+  const shownDealCardHandoffToastRef = useRef(false);
   const [photoEntries, setPhotoEntries] = useState<ImPhotoEntry[]>([]);
   const latestPhotoEntriesRef = useRef<ImPhotoEntry[]>([]);
   const photoFileByIdRef = useRef<Map<string, File>>(new Map());
@@ -2648,15 +2655,52 @@ function ImWorkspaceInner() {
       actualContractSummary.activeLeaseContractCount > 0 &&
       !actualContractSummary.isYieldComputable
     ) {
-      const missingCount = Math.max(
+      const missingRowIdSet = new Set([
+        ...actualContractSummary.missingDepositRowIds,
+        ...actualContractSummary.missingRentRowIds,
+      ]);
+      const missingCount = missingRowIdSet.size || Math.max(
         actualContractSummary.missingRentContractCount,
         actualContractSummary.missingDepositContractCount,
       );
+      const firstMissingId =
+        actualContractSummary.firstUnenteredOccupiedRowId ??
+        actualContractSummary.firstMissingFieldTarget?.rowId ??
+        Array.from(missingRowIdSet)[0] ??
+        null;
+      const offendingRow = firstMissingId
+        ? rentRoll.find((r) => String(r.id ?? "") === firstMissingId)
+        : undefined;
+      const offendingLabel = offendingRow
+        ? `${offendingRow.floor || ""} ${offendingRow.unit || ""}`.trim()
+        : "";
+      if (firstMissingId) {
+        setActiveRentRollRowId(firstMissingId);
+      }
       navigateToStep("rentroll", "error-jump");
       setActionAlertCode("IM_RENTROLL_AMOUNTS_INCOMPLETE");
       setActionAlert(
-        `임대료를 확인할 호실이 ${missingCount}개 남아 있어 확정 수익률이 포함된 ${actionLabel}을(를) 보류했어요. 비공개 초안 저장은 계속 가능하며, 첫 빈칸을 채우면 바로 진행됩니다.`
+        `${offendingLabel ? `${offendingLabel} 등 ` : ""}임대료를 확인할 호실이 ${missingCount}개 남아 있어 확정 수익률이 포함된 ${actionLabel}을(를) 보류했어요. 통합계약(타 층에 금액 합산) 또는 미확인 전환으로 바로 발행할 수 있습니다.`
       );
+      if (typeof window !== "undefined") {
+        const scrollTopNow = () => {
+          editorScrollContainerRef.current?.scrollTo?.({ top: 0, behavior: "auto" });
+          if (editorScrollContainerRef.current) editorScrollContainerRef.current.scrollTop = 0;
+          if (typeof window.scrollTo === "function") {
+            window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+          }
+        };
+        if (typeof window.requestAnimationFrame === "function") {
+          window.requestAnimationFrame(scrollTopNow);
+        } else {
+          scrollTopNow();
+        }
+      }
+      showUndoToast({
+        message: `${offendingLabel ? `${offendingLabel} 등 ` : ""}임대료 미입력 호실(${missingCount}개)을 확인해 주세요. 상단에서 원클릭으로 해결할 수 있어요.`,
+        variant: "warning",
+        durationMs: 5000,
+      });
       return false;
     }
     if (
@@ -4088,6 +4132,52 @@ function ImWorkspaceInner() {
     ...actualContractSummary.missingDepositRowIds,
     ...actualContractSummary.missingRentRowIds,
   ]).size;
+  const likelyIntegratedCountForRecovery = detectLikelyIntegratedSiblingMap(
+    rentRoll,
+    actualContractSummary
+  ).size;
+
+  const handleConvertIncompleteRentRollToMergedAndRetry = () => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const prevRows = rentRoll.map((r) => ({ ...r }));
+    const { nextRows, convertedCount } = convertIncompleteRowsToMergedContract(
+      rentRoll,
+      actualContractSummary
+    );
+    if (convertedCount === 0) {
+      navigateToStep("rentroll", "error-jump");
+      return;
+    }
+    setRentRoll(nextRows);
+    syncCurrentItemPatch({ rentRoll: nextRows }, targetId);
+    setActionAlert(null);
+    setActionAlertCode(null);
+    pendingRetryGenerateRef.current = true;
+    showUndoToast({
+      message: `${convertedCount}개 호실을 '다른 호실 통합계약(금액 합산)'으로 연결했습니다. 다시 발행을 진행합니다.`,
+      variant: "success",
+      durationMs: 5000,
+      undoAction: () => {
+        pendingRetryGenerateRef.current = false;
+        if (selectedIdRef.current === targetId) {
+          setRentRoll(prevRows);
+        }
+        syncCurrentItemPatch({ rentRoll: prevRows }, targetId);
+      },
+    });
+  };
+
+  useEffect(() => {
+    if (shownDealCardHandoffToastRef.current) return;
+    if (searchParams.get("from") === "dealcard" && currentItem) {
+      shownDealCardHandoffToastRef.current = true;
+      showUndoToast({
+        message: "딜카드에서 작성한 내용을 기준으로 제안서(IM) 작성을 시작합니다.",
+        variant: "info",
+        durationMs: 3000,
+      });
+    }
+  }, [searchParams, currentItem]);
 
   const handleConvertIncompleteRentRollAndRetry = () => {
     const targetId = currentItem?.id || selectedIdRef.current;
@@ -4217,6 +4307,7 @@ function ImWorkspaceInner() {
           navReason === "preview-return"
         }
         editorScrollContainerRef={editorScrollContainerRef}
+        hideMobilePreviewAction={activeEditorTab !== "media_publish"}
         onBeforeEnterPreview={handleBeforeEnterPreview}
         onReturnFromPreview={handleReturnFromPreview}
         compactStepNav={
@@ -4603,12 +4694,23 @@ function ImWorkspaceInner() {
             actionAlert={actionAlert}
             actionAlertCode={actionAlertCode}
             missingRentRollCount={missingRentRollCountForRecovery}
+            likelyIntegratedCount={likelyIntegratedCountForRecovery}
             imGfaPyung={imGfaPyungForRecovery}
             targetAreaBand={targetAreaBandForRecovery}
             is422Recovering={is422Recovering}
             onOpenStatutoryModal={() => setStatutoryModalOpen(true)}
             onConvertIncompleteToUnconfirmed={handleConvertIncompleteRentRollAndRetry}
-            onJumpFirstMissingRentRoll={() => navigateToStep("rentroll", "error-jump")}
+            onConvertIncompleteToMergedContract={handleConvertIncompleteRentRollToMergedAndRetry}
+            onJumpFirstMissingRentRoll={() => {
+              const firstMissingId =
+                actualContractSummary.firstUnenteredOccupiedRowId ??
+                actualContractSummary.firstMissingFieldTarget?.rowId ??
+                null;
+              if (firstMissingId) {
+                setActiveRentRollRowId(firstMissingId);
+              }
+              navigateToStep("rentroll", "error-jump");
+            }}
             onSyncDealCardArea={() => void handleSyncDealCardAreaAndRetry()}
             onDetachAsNewIm={handleDetachAsNewIm}
             onRefreshStaleHighlights={() => void handleRefreshStaleHighlightsFrom422()}
