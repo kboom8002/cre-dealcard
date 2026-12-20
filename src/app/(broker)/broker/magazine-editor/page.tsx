@@ -21,7 +21,7 @@ import type {
 } from "@/components/broker/studio/MagazineQuickDraftCard";
 import { normalizeReadableBriefingText } from "@/lib/magazine/simple-format";
 import { todayKst } from "@/lib/magazine/kst";
-import { inferAssetLicenseKind } from "@/domain/magazine/publish-rights-gate";
+import { inferAssetLicenseKind } from "@/domain/magazine/license-kind";
 import {
   formatMarketBriefingThreeBullets,
   formatSingleLineTitle,
