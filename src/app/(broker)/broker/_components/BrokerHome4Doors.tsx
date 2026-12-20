@@ -1043,7 +1043,7 @@ export function BrokerHome4Doors({
               router.push(data.trendHighlight?.href ?? WORKSPACE_IDENTITY.trends.href);
             }
           }}
-          className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#1E40AF] px-4 py-3 sm:px-3.5 sm:py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055D4]"
+          className="group relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-h-[44px] rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] hover:border-[#1E40AF] px-4 py-3 sm:px-3.5 sm:py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0055D4]"
         >
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <span

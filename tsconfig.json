@@ -42,6 +42,7 @@
     "src/tests",
     "tests",
     "e2e",
-    "scripts"
+    "scripts",
+    "docs"
   ]
 }

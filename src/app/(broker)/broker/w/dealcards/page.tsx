@@ -3,8 +3,9 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Copy, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
+import { WorkspaceHeaderActionsMenu } from "@/components/workspace/WorkspaceHeaderActionsMenu";
 import { EditorHeaderActionButton } from "@/components/workspace/list/WorkspaceList";
 import {
   useEditorPreviewSync,
@@ -5453,29 +5454,15 @@ function DealCardsWorkspaceInner() {
 
   const editorHeaderActions =
     !selectedMemoOnly && activeItem ? (
-      <details className="relative group" data-testid="dealcard-header-actions-menu">
-        <summary className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-bold text-[#334155] cursor-pointer list-none select-none whitespace-nowrap">
-          <span>복제·삭제</span>
-          <span aria-hidden="true">▾</span>
-        </summary>
-        <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-1 flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md whitespace-nowrap">
-          <EditorHeaderActionButton
-            testId="dealcard-header-duplicate-btn"
-            label="복제"
-            title={`${activeItem.title?.trim() || "새 딜카드"} 복제`}
-            icon={<Copy className="h-4 w-4" aria-hidden="true" />}
-            onClick={(e) => handleDuplicateItem(activeItem, e)}
-          />
-          <EditorHeaderActionButton
-            testId="dealcard-header-delete-btn"
-            label={isSingleUntouchedStarter ? "입력 비우기" : "삭제"}
-            title={`${activeItem.title?.trim() || "새 딜카드"} ${isSingleUntouchedStarter ? "입력 비우기" : "삭제"}`}
-            tone="danger"
-            icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-            onClick={(e) => handleDeleteItem(activeItem, e)}
-          />
-        </div>
-      </details>
+      <WorkspaceHeaderActionsMenu
+        menuTestId="dealcard-header-actions-menu"
+        duplicateTestId="dealcard-header-duplicate-btn"
+        deleteTestId="dealcard-header-delete-btn"
+        itemTitle={activeItem.title?.trim() || "새 딜카드"}
+        deleteLabel={isSingleUntouchedStarter ? "입력 비우기" : "삭제"}
+        onDuplicate={(e) => handleDuplicateItem(activeItem, e)}
+        onDelete={(e) => handleDeleteItem(activeItem, e)}
+      />
     ) : selectedMemoOnly ? (
       <EditorHeaderActionButton
         testId="dealcard-header-delete-btn"

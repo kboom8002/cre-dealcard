@@ -65,7 +65,7 @@ function resolvePeriodBounds(cadence: "daily" | "weekly" | "monthly", kstToday: 
 const OFF_TOPIC_NEWS_RE = /(카드사|무이자\s*할부|가스라이팅|민법\s*개정|나랏빚|세종\s*이전|반도체\s*호황|원\/달러\s*환율|증시|코스피|비트코인)/;
 const CRE_HIGH_SIGNAL_RE = /(빌딩|상가|오피스|호텔|공실|임대|리모델링|재건축|지구단위|매각|통건물|국고채|기준금리|일본은행|대출금리|종부세|별도합산|감정평가|상속|증여|토지|개발|복합시설|터미널|사옥|경매|공매|유찰)/;
 
-function isHighValueCreNews(row: RawNewsRow): boolean {
+export function isHighValueCreNews(row: RawNewsRow): boolean {
   const text = `${row.title ?? ""} ${row.summary ?? ""}`.trim();
   if (!text) return false;
   if (OFF_TOPIC_NEWS_RE.test(text) && !/(빌딩|상가|오피스|호텔|공실|통건물|부동산|재건축|종부세)/.test(text)) {
@@ -74,7 +74,7 @@ function isHighValueCreNews(row: RawNewsRow): boolean {
   return CRE_HIGH_SIGNAL_RE.test(text);
 }
 
-function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: string): TopicCandidate[] {
+export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: string): TopicCandidate[] {
   const cutoffMs = Date.parse(pack.cutoff);
   return pack.facts
     .filter((f) => f.structure !== "macro" && f.status !== "cancelled")
@@ -117,7 +117,7 @@ function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: string): Top
     });
 }
 
-function selectChannelBalancedFacts(
+export function selectChannelBalancedFacts(
   rankedSelected: ReturnType<typeof rankAndSelectTopics>["selected"],
   cadence: "daily" | "weekly" | "monthly",
 ): ReturnType<typeof rankAndSelectTopics>["selected"] {
@@ -153,7 +153,7 @@ function selectChannelBalancedFacts(
   return chosen.slice(0, target);
 }
 
-function buildMonthlyChartsFromRows(
+export function buildMonthlyChartsFromRows(
   txRows: readonly RawTransactionRow[],
   macroRows: readonly RawMacroRow[],
   regionKey: string,

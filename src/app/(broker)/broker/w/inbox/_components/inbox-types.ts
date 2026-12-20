@@ -292,7 +292,10 @@ export function isPriorityHotThread(
 const RAW_UUID_TITLE_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
+import {
+  isGenericEntityPlaceholderTitle,
+  stripInternalTestPrefix,
+} from "@/lib/workspace/entity-display";
 export { stripInternalTestPrefix };
 
 /**
@@ -303,9 +306,7 @@ export function getInboxThreadDisplayTitle(thread: InboxThreadItem): string {
   const hasMeaningfulBuilding =
     Boolean(cleanBuilding) &&
     !RAW_UUID_TITLE_RE.test(cleanBuilding) &&
-    cleanBuilding !== "매물" &&
-    cleanBuilding !== "관심 매물 미지정" &&
-    cleanBuilding !== "관심 매물";
+    !isGenericEntityPlaceholderTitle(cleanBuilding);
 
   if (
     isAnonymousViewerThread(thread) ||

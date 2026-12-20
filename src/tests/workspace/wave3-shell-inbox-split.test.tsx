@@ -662,7 +662,12 @@ describe('Wave 3 Agent 2: WorkspaceShell, Inbox, DealCards & Magazine Split-Scre
       path.join(process.cwd(), 'src/app/(broker)/broker/magazine-editor/page.tsx'),
       'utf8'
     );
-    expect(magazinePageSrc).toContain('setActiveStep("send")');
+    const magazinePublishHookSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(broker)/broker/magazine-editor/_hooks/useNewsletterPublishAndDispatch.ts'),
+      'utf8'
+    );
+    const combinedMagazineSrc = `${magazinePageSrc}\n${magazinePublishHookSrc}`;
+    expect(combinedMagazineSrc).toContain('setActiveStep("send")');
     expect(magazinePageSrc).toContain('newsletter-inline-live-bar');
     expect(magazinePageSrc).not.toMatch(/if\s*\(\s*nextStep\s*===\s*["']send["']/);
   });
@@ -704,7 +709,7 @@ describe('Wave 3 Agent 2: WorkspaceShell, Inbox, DealCards & Magazine Split-Scre
       fireEvent.click(webOnlyRadio);
     });
     const sendBtn = container.querySelector('[data-testid="newsletter-step3-send-btn"]') as HTMLButtonElement;
-    expect(sendBtn.textContent).toContain('웹 링크만 발행하기');
+    expect(sendBtn.textContent).toContain('웹에만 공개하기');
     await act(async () => {
       fireEvent.click(sendBtn);
     });
@@ -794,10 +799,17 @@ describe('Wave 3 Agent 2: WorkspaceShell, Inbox, DealCards & Magazine Split-Scre
         fireEvent.click(historyTab);
       });
       await act(async () => {
-        await Promise.resolve();
-        await Promise.resolve();
+        await new Promise((resolve) => setTimeout(resolve, 25));
       });
       expect(mockReplace).toHaveBeenCalledWith(expect.stringContaining('step=history'));
+      const scopeToggleBtn = container.querySelector('[data-testid="toggle-history-scope-btn"]') as HTMLButtonElement | null;
+      expect(scopeToggleBtn).not.toBeNull();
+      await act(async () => {
+        fireEvent.click(scopeToggleBtn!);
+      });
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      });
       const receiptsSection = container.querySelector('[data-testid="newsletter-delivery-receipts-section"]');
       expect(receiptsSection).not.toBeNull();
       expect(receiptsSection?.textContent).toContain('홍길동 (hong@example.com)');

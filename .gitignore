@@ -97,7 +97,7 @@ dump.log
 
 /scripts/_archive/
 /scripts/cleanup/
-/docs/*¿ä¾à.md
+/docs/*ï¿½ï¿½ï¿½.md
 
 
 # GitHub Actions workflow (requires workflow PAT scope)
@@ -109,3 +109,4 @@ dump.log
 
 # IM v2 Co-Evolution local artifacts
 /.data/qa-im-v2/
+/.data/newsletter-v115-oracle/

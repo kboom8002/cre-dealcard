@@ -25,30 +25,22 @@ import {
   type CallbackActivityRow,
 } from "@/domain/inbox/callback-schedule";
 import { countActiveDealcardsAndMemos } from "@/lib/broker/dealcard-count";
-import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
-
-const GENERIC_IM_DEFAULT_TITLES = new Set([
-  "매물 im",
-  "새 im",
-  "제안서",
-  "제안서(im)",
-  "새 제안서",
-  "새 제안서(im)",
-]);
+import {
+  resolveWorkspaceEntityDisplayTitle,
+  stripInternalTestPrefix,
+} from "@/lib/workspace/entity-display";
 
 export function resolveHomeImDisplayTitle(imRep: {
   name?: string | null;
   address?: string | null;
   area_signal?: string | null;
 }): string {
-  const cleanedName = stripInternalTestPrefix(imRep.name || "").trim();
-  const cleanedAddress = stripInternalTestPrefix(imRep.address || "").trim();
-  const cleanedArea = stripInternalTestPrefix(imRep.area_signal || "").trim();
-  const normalizedName = cleanedName.replace(/\s+/g, " ").toLowerCase();
-  if (cleanedName && !GENERIC_IM_DEFAULT_TITLES.has(normalizedName)) {
-    return cleanedName;
-  }
-  return cleanedAddress || cleanedArea || cleanedName || "작업 중인 제안서(IM)";
+  return resolveWorkspaceEntityDisplayTitle({
+    title: imRep.name,
+    address: imRep.address,
+    areaSignal: imRep.area_signal,
+    fallback: "작업 중인 제안서(IM)",
+  });
 }
 
 export interface BrokerHomeStatutoryStatus {

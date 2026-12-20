@@ -424,7 +424,7 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
       const grp = container.querySelector('[data-testid="home-now-group"]');
       expect(grp).not.toBeNull();
       expect(grp?.getAttribute("data-grouped")).toBeNull();
-      expect(grp?.className).toContain("space-y-1 sm:space-y-2");
+      expect(grp?.className).toContain("space-y-3 sm:space-y-2");
     }
   });
 

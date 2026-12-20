@@ -363,21 +363,25 @@ describe("Wave 5 — WP-16: AccessibleTabs, Consolidated Modals, >=16px Form Con
 
       for (const id of ["dealcards", "im", "magazine", "inbox"] as const) {
         const card = screen.getByTestId(`home-door-card-${id}`);
-        expect(card.className).toContain("min-h-[196px]");
+        expect(card.className).toContain("min-h-[84px]");
+        expect(card.className).toContain("sm:min-h-[104px]");
 
         const mainLink = screen.getByTestId(`home-task-${id}`);
-        expect(mainLink.className).toContain("min-h-[44px]");
+        expect(mainLink.className).toMatch(/min-h-\[(4[4-9]|[5-9]\d)px\]/);
         expect(mainLink.className).toContain("after:inset-0");
 
         const badgeLink = screen.getByTestId(`home-door-badge-${id}`);
         expect(badgeLink.className).toContain("min-h-[44px]");
       }
 
-      // Clicking non-link card surface navigates to the door href
-      fireEvent.click(screen.getByTestId("home-door-card-dealcards"));
+      const dealcardsLink = screen.getByTestId("home-task-dealcards");
+      expect(dealcardsLink.getAttribute("href")).toBe("/broker/w/dealcards");
+      fireEvent.keyDown(dealcardsLink, { key: " " });
       expect(mockPush).toHaveBeenCalledWith("/broker/w/dealcards");
 
-      fireEvent.click(screen.getByTestId("home-door-card-inbox"));
+      const inboxLink = screen.getByTestId("home-task-inbox");
+      expect(inboxLink.getAttribute("href")).toBe("/broker/w/inbox");
+      fireEvent.keyDown(inboxLink, { key: " " });
       expect(mockPush).toHaveBeenCalledWith("/broker/w/inbox");
 
       // Every anchor/button inside BrokerHome4Doors has min-h >= 44px
@@ -387,7 +391,7 @@ describe("Wave 5 — WP-16: AccessibleTabs, Consolidated Modals, >=16px Form Con
         expect(
           el.className,
           `Expected >=44px touch target on ${el.tagName} (${el.textContent})`
-        ).toMatch(/min-h-\[(?:44|48|52|196)px\]|min-h-11|min-h-12/);
+        ).toMatch(/min-h-\[(?:4[4-9]|[5-9]\d|\d{3,})px\]|min-h-11|min-h-12/);
       }
 
       // Verify BrokerSeniorLayout preserves exact data-active-pill expression & >=44px pills
