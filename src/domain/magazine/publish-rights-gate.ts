@@ -475,12 +475,13 @@ export function evaluateUnifiedPublishGate(
       return lic === 'curated_static_fallback';
     });
     if (anyFallback) {
+      const cadenceKo = cadence === 'daily' ? '일간' : cadence === 'monthly' ? '월간' : '주간';
       hardBlocks.push(
-        `${cadence === 'daily' ? '일간' : cadence === 'monthly' ? '월간' : '주간'} 최신호는 오프라인 정적 예시(큐레이션 폴백) 기사를 포함해 발행할 수 없습니다.`,
+        `${cadenceKo} 최신호에는 기본 예시 기사가 남아 있어 그대로 공개할 수 없습니다. 예시 기사를 빼고 작성하신 브리핑으로 공개하거나 최신 기사를 불러와 주세요.`,
       );
       remediationHints.push({
         fieldPath: 'unitIssues',
-        suggestion: '정적 예문(curated-*)을 제거하고 실수집 기사만 남기거나 무소식 안내를 사용하세요.',
+        suggestion: '예시 기사를 제거하고 실수집 기사만 남기거나 작성하신 브리핑으로 바로 공개하세요.',
       });
     }
   }

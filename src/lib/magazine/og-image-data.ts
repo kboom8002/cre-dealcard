@@ -91,6 +91,7 @@ export interface ImageModel {
   brokerName: string | null;
   company: string | null;
   phone: string | null;
+  photoUrl?: string | null;
   regions: string[];
   stats: ImageStat[];
   deals: ImageDeal[];
@@ -163,6 +164,7 @@ export interface BrokerImageInfo {
   display_name?: string | null;
   company?: string | null;
   phone?: string | null;
+  photo_url?: string | null;
   specialty_regions?: string[] | null;
 }
 
@@ -242,6 +244,10 @@ export function buildImageModel(
     brokerName: publicBrokerDisplayName(broker?.name, broker?.display_name),
     company: str(broker?.company),
     phone: str(broker?.phone),
+    photoUrl: (() => {
+      const p = str(broker?.photo_url);
+      return p && /^https:\/\//i.test(p) ? p : null;
+    })(),
     regions: strArray(broker?.specialty_regions, 3),
     stats,
     deals,
@@ -270,7 +276,7 @@ export async function loadImageModel(
 
   const { data: profile, error } = await supabase
     .from('profiles')
-    .select('display_name, company, phone')
+    .select('display_name, company, phone, photo_url')
     .eq('id', broker.user_id)
     .maybeSingle();
   if (error) throw new Error(`profile lookup failed: ${error.message}`);
@@ -282,6 +288,7 @@ export async function loadImageModel(
       display_name: profile?.display_name ?? null,
       company: profile?.company ?? null,
       phone: profile?.phone ?? null,
+      photo_url: profile?.photo_url ?? null,
       specialty_regions: (broker.specialty_regions as string[] | null) ?? null,
     },
     date,

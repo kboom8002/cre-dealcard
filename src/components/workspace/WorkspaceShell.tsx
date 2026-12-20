@@ -1494,8 +1494,17 @@ export function WorkspaceShell({
       setMobileOverride({ key: routeSyncKey, view: tab });
       if (tab === "editor") {
         setIsPreviewDrawerOpen(false);
+        if (
+          !opts?.skipReturnHook &&
+          mobileView !== "editor" &&
+          typeof window !== "undefined" &&
+          window.innerWidth < 1024 &&
+          typeof window.scrollTo === "function"
+        ) {
+          window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+        }
       } else if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
-        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
       }
     },
     [mobileView, onBeforeEnterPreview, onReturnFromPreview, searchParams, pathname, router, routeSyncKey]
@@ -1598,6 +1607,13 @@ export function WorkspaceShell({
       suppressListQueryRef.current = true;
       setHasSelectedFromList(true);
       setMobileOverride({ key: routeSyncKey, view: "editor" });
+      if (
+        typeof window !== "undefined" &&
+        window.innerWidth < 1024 &&
+        typeof window.scrollTo === "function"
+      ) {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+      }
 
       const searchBefore = listClickSearchBeforeRef.current;
       const searchAfter = typeof window !== "undefined" ? window.location.search : "";

@@ -777,7 +777,17 @@ export function MagazineView({
 
           {/* Advisor Byline Row */}
           <div className="relative flex items-center gap-2.5 pt-1">
-            <InitialAvatar name={brokerName} size={40} decorative />
+            {broker.photoUrl && /^https?:\/\//i.test(broker.photoUrl) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={broker.photoUrl}
+                alt={brokerName}
+                data-testid="viewer-broker-avatar-img"
+                className="h-10 w-10 rounded-full object-cover border border-slate-200 shrink-0"
+              />
+            ) : (
+              <InitialAvatar name={brokerName} size={40} decorative />
+            )}
             <div>
               <p className={coverImageUrl ? "text-sm font-extrabold text-white" : "text-sm font-extrabold text-[#0F172A]"}>
                 {brokerName}

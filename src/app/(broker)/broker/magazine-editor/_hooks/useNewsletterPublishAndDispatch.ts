@@ -901,7 +901,10 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
           errorJson,
           "뉴스레터 저장에 실패했어요. 잠시 후 다시 시도해 주세요.",
         );
-        setSaveState("error");
+        // P.8~9: 422 발행 검증 보류는 서버 동시성 충돌(409)이나 저장 장애가 아니므로 saveState를 'error'로 오염시키지 않는다.
+        if (errorStatus !== 422) {
+          setSaveState("error");
+        }
         setStatusBanner(errorBanner);
         return {
           ok: false,
@@ -1073,11 +1076,20 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     actionLockRef.current = true;
     try {
       const existingUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
+      const isStaleDaily =
+        cadence === "daily" && isValidIsoDate(issueDateStr) && issueDateStr < todayKst();
       if (originState === "published_clean" || originState === "published_dirty") {
         if (!existingUrl) {
           setStatusBanner({
             tone: "warning",
             message: "기존 공개 링크를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+          });
+          return;
+        }
+        if (isStaleDaily) {
+          setPendingPublishConfirm({
+            intent: "publish_and_copy_link",
+            isRepublishDirty: originState === "published_dirty",
           });
           return;
         }
@@ -1236,11 +1248,24 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
 
   const executeKakaoShareWithUrl = useCallback(
     async (targetUrl: string, shareIssueDate: string) => {
-      const briefingSnippet = briefingBody
-        .split("\n")
+      const headlineNorm = headline.replace(/\s+/g, "").toLowerCase();
+      const briefingLines = briefingBody
+        .split(/\r?\n/)
         .map((line) => line.replace(/^\s*[•·▪▸\-*]\s*/, "").trim())
-        .filter(Boolean)
-        .join(" ")
+        .filter((line) => {
+          if (!line) return false;
+          const norm = line.replace(/\s+/g, "").toLowerCase();
+          return !headlineNorm || (!norm.startsWith(headlineNorm) && !headlineNorm.startsWith(norm));
+        });
+      const briefingSnippet = (
+        briefingLines.length > 0
+          ? briefingLines
+          : briefingBody
+              .split(/\r?\n/)
+              .map((l) => l.replace(/^\s*[•·▪▸\-*]\s*/, "").trim())
+              .filter(Boolean)
+      )
+        .join(" · ")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 80);
@@ -1294,8 +1319,17 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
       }
 
       const targetUrl = appendTargetSegmentToUrl(publishedUrl, targetSegment);
+      const isStaleDaily =
+        cadence === "daily" && isValidIsoDate(issueDateStr) && issueDateStr < todayKst();
       if (originState === "published_clean" || originState === "published_dirty") {
         if (!targetUrl) return;
+        if (isStaleDaily) {
+          setPendingPublishConfirm({
+            intent: "publish_and_kakao_share",
+            isRepublishDirty: originState === "published_dirty",
+          });
+          return;
+        }
         await executeKakaoShareWithUrl(targetUrl, issueDateStr);
         return;
       }
@@ -1330,7 +1364,7 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     targetSegment,
   ]);
 
-  const executeWebPublishInternal = useCallback(async () => {
+  const executeWebPublishInternal = useCallback(async (opts?: { refreshPublishDate?: boolean }) => {
     const today = todayKst();
     const prevPublishedKst = selectedSavedEdition?.publishedAt
       ? toKstDate(new Date(selectedSavedEdition.publishedAt))
@@ -1338,14 +1372,21 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     const isPastPub =
       isPublished &&
       (issueDateStr < today || (prevPublishedKst !== null && prevPublishedKst < today));
-    const shouldRefreshDate = !isPublished ? true : isPastPub ? republishAsToday : false;
+    const shouldRefreshDate =
+      opts?.refreshPublishDate !== undefined
+        ? opts.refreshPublishDate
+        : !isPublished
+          ? true
+          : isPastPub
+            ? republishAsToday
+            : false;
     return handleServerSave({
       saveAsDraft: false,
       refreshPublishDate: shouldRefreshDate,
     });
   }, [handleServerSave, isPublished, issueDateStr, republishAsToday, selectedSavedEdition?.publishedAt]);
 
-  const confirmPendingPublish = useCallback(async () => {
+  const confirmPendingPublish = useCallback(async (opts?: { refreshPublishDate?: boolean }) => {
     const pending = pendingPublishConfirm;
     if (!pending || sending || actionLockRef.current) return;
     if (!headline.trim()) {
@@ -1363,7 +1404,9 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     setStatusBanner(null);
 
     try {
-      const saved = await executeWebPublishInternal();
+      const saved = await executeWebPublishInternal(
+        opts?.refreshPublishDate !== undefined ? { refreshPublishDate: opts.refreshPublishDate } : undefined,
+      );
       const nextUrl = appendTargetSegmentToUrl(saved.publicUrl, targetSegment);
       if (!saved.ok || !nextUrl) {
         setStatusBanner(

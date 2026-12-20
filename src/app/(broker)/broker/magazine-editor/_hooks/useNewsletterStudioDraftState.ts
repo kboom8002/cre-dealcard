@@ -394,7 +394,7 @@ export function useNewsletterStudioDraftState() {
   const [issueDateStr, setIssueDateStr] = useState<string>(() => todayKst());
   const [editionCadenceFilter, setEditionCadenceFilter] = useState<
     NewsletterCadence | "special" | "all"
-  >("all");
+  >(initialCadence);
   const [editionStatusFilter, setEditionStatusFilter] = useState<
     "all" | "draft" | "published"
   >("all");
@@ -945,7 +945,12 @@ export function useNewsletterStudioDraftState() {
   const applyEditionToEditorState = useCallback(
     (
       ed: SavedEditionSummary,
-      opts?: { syncUrl?: boolean; openMobileEditor?: boolean; effectiveSlugOverride?: string },
+      opts?: {
+        syncUrl?: boolean;
+        openMobileEditor?: boolean;
+        effectiveSlugOverride?: string;
+        syncCadenceFilter?: boolean;
+      },
     ) => {
       bumpEditionGeneration();
       userSelectedSendModeRef.current = false;
@@ -1003,6 +1008,9 @@ export function useNewsletterStudioDraftState() {
       setEditionId(ed.id);
       setDraftSlotSlugOverride(null);
       setCadence(f.anchor.cadence);
+      if (opts?.syncCadenceFilter) {
+        setEditionCadenceFilter(f.anchor.cadence);
+      }
       const resumeMeta = readEditionResumeMeta(
         activeScopeUid,
         ed.id,
@@ -1789,6 +1797,7 @@ export function useNewsletterStudioDraftState() {
                       applyEditionToEditorState(matchedServerEd, {
                         syncUrl: false,
                         effectiveSlugOverride: currentBrokerSlug,
+                        syncCadenceFilter: true,
                       });
                     } else {
                       restoredLocalIssuesRef.current = true;
@@ -1818,6 +1827,7 @@ export function useNewsletterStudioDraftState() {
                     applyEditionToEditorState(resumableServerDraft, {
                       syncUrl: false,
                       effectiveSlugOverride: currentBrokerSlug,
+                      syncCadenceFilter: true,
                     });
                   }
                 }
@@ -2405,6 +2415,13 @@ export function useNewsletterStudioDraftState() {
       },
     ) => {
       setActiveStep(nextStep);
+      if (
+        typeof window !== "undefined" &&
+        window.innerWidth < 1024 &&
+        typeof window.scrollTo === "function"
+      ) {
+        window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+      }
       if (nextStep === "send" && !userSelectedSendModeRef.current) {
         const eligibleForSeg = segmentEligibleCounts
           ? segmentEligibleCounts[targetSegment]
@@ -2481,6 +2498,7 @@ export function useNewsletterStudioDraftState() {
 
       setPreviousIssuesSnapshot(null);
       setCadence(nextCadence);
+      setEditionCadenceFilter(nextCadence);
       setEditionId(null);
       setDraftSlotSlugOverride(distinctSlug);
       setIssueYear(nowKst.year);
@@ -2610,6 +2628,7 @@ export function useNewsletterStudioDraftState() {
         match = findEditionFor(nextCadence, nextMeta.slug);
       }
       setCadence(nextCadence);
+      setEditionCadenceFilter(nextCadence);
       if (match) {
         applyEditionToEditorState(match);
       } else {

@@ -38,11 +38,11 @@ const QUADRANT_TEXT_BASE_STYLE = {
 };
 
 const QUADRANT_LABEL_STYLE = {
-  fontSize: '44px',
+  fontSize: '50px',
   fontWeight: 800,
-  letterSpacing: '0.02em',
+  letterSpacing: '0.01em',
   color: '#E2E8F0',
-  marginBottom: '8px',
+  marginBottom: '6px',
 };
 
 function compactOgAreaLabel(raw: string): string {
@@ -715,7 +715,7 @@ export async function GET(
                 overflow: 'hidden',
               }}
             >
-              <span style={QUADRANT_LABEL_STYLE}>규모</span>
+              <span style={QUADRANT_LABEL_STYLE}>면적</span>
               <span
                 style={{
                   ...QUADRANT_TEXT_BASE_STYLE,
@@ -742,7 +742,7 @@ export async function GET(
                 overflow: 'hidden',
               }}
             >
-              <span style={{ ...QUADRANT_LABEL_STYLE, color: '#FDE68A' }}>희망 매매가 구간</span>
+              <span style={{ ...QUADRANT_LABEL_STYLE, color: '#FDE68A' }}>매매 희망가</span>
               <span
                 style={{
                   ...QUADRANT_TEXT_BASE_STYLE,

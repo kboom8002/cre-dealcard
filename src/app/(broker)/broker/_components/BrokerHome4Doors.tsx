@@ -944,7 +944,13 @@ export function BrokerHome4Doors({
                   {renderDoorIcon(door.config.id)}
                 </span>
 
-                {showBadge && (() => {
+                {isLoading ? (
+                  <span
+                    aria-hidden="true"
+                    data-testid={`${door.badgeTestId}-skeleton`}
+                    className="inline-block h-6 w-14 rounded-full bg-slate-200/80 animate-pulse"
+                  />
+                ) : showBadge && (() => {
                   const isHighlightedInboxPill =
                     door.config.id === "inbox" && !showPendingRequestsBanner;
                   const { desktopOnlyPrefix, coreLabel } = splitDoorBadgeResponsivePrefix(

@@ -26,6 +26,7 @@ const fetchCalls: Array<{ url: string; method: string }> = [];
 beforeEach(() => {
   fetchCalls.length = 0;
   window.localStorage.clear();
+  window.sessionStorage.clear();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -71,12 +72,19 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 async function renderAndWaitForRows() {
   render(<MagazineEditorPage />);
-  await waitFor(() => expect(screen.getByTestId(`magazine-edition-item-${WEEKLY_ID}`)).toBeTruthy());
   await waitFor(() => expect(screen.getByTestId(`magazine-edition-item-${MONTHLY_ID}`)).toBeTruthy());
+  expect(screen.queryByTestId(`magazine-edition-item-${WEEKLY_ID}`)).toBeNull();
+  const toggleBtn = screen.getByTestId("edition-cadence-filter-toggle-btn");
+  expect(toggleBtn.textContent).toContain("전체 2건 보기");
+  await act(async () => {
+    fireEvent.click(toggleBtn);
+  });
+  await waitFor(() => expect(screen.getByTestId(`magazine-edition-item-${WEEKLY_ID}`)).toBeTruthy());
 }
 
 describe("뉴스레터 좌측 목록 — 간단히/자세히 보기", () => {
@@ -85,7 +93,8 @@ describe("뉴스레터 좌측 목록 — 간단히/자세히 보기", () => {
 
     const listSlot = screen.getByTestId("magazine-list-slot");
     expect(within(listSlot).getByTestId("ws-list-control-zone")).toBeTruthy();
-    expect(within(listSlot).getByTestId("ws-list-body-label").textContent).toBe("지난 부동산뉴스 2건");
+    expect(within(listSlot).getByTestId("ws-list-body-label").textContent).toContain("지난 부동산뉴스 2건");
+    expect(within(listSlot).getByTestId("edition-cadence-filter-toggle-btn").textContent).toContain("월간만 보기");
 
     // 기존 계약: 새로 쓰기 버튼 · 현재 호 라벨 · 발행 주기 선택 · 검색 입력
     expect(screen.getByTestId("new-newsletter-btn")).toBeTruthy();
@@ -160,7 +169,7 @@ describe("뉴스레터 좌측 목록 — 접힌 필터 패널", () => {
     expect(screen.getByTestId("edition-status-filter-published").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByTestId(`magazine-edition-item-${WEEKLY_ID}`)).toBeTruthy();
     expect(screen.queryByTestId(`magazine-edition-item-${MONTHLY_ID}`)).toBeNull();
-    expect(screen.getByTestId("ws-list-body-label").textContent).toBe("지난 부동산뉴스 1건");
+    expect(screen.getByTestId("ws-list-body-label").textContent).toContain("지난 부동산뉴스 1건");
     const statusChip = screen.getByTestId("ws-list-active-filter-status");
     expect(statusChip.textContent).toContain("발행됨");
 

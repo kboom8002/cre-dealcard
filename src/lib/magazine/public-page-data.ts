@@ -648,6 +648,7 @@ export interface PublicBrokerStatutoryProfile {
   officeRegNumber: string | null;
   representativeName: string | null;
   phone: string | null;
+  photoUrl?: string | null;
 }
 
 /**
@@ -667,15 +668,15 @@ export async function resolvePublicBrokerStatutoryProfile(
     phone?: unknown;
   },
 ): Promise<PublicBrokerStatutoryProfile> {
-  let profileRow: { display_name?: unknown; phone?: unknown; company?: unknown } | null = null;
+  let profileRow: { display_name?: unknown; phone?: unknown; company?: unknown; photo_url?: unknown } | null = null;
   try {
     const res = await supabase
       .from('profiles')
-      .select('display_name, phone, company')
+      .select('display_name, phone, company, photo_url')
       .eq('id', broker.user_id)
       .maybeSingle();
     if (!res?.error && res?.data && typeof res.data === 'object') {
-      profileRow = res.data as { display_name?: unknown; phone?: unknown; company?: unknown };
+      profileRow = res.data as { display_name?: unknown; phone?: unknown; company?: unknown; photo_url?: unknown };
     }
   } catch {
     // profiles 테이블이 목킹되지 않은 스텁 환경에서는 broker_profiles 만으로 정제
@@ -691,6 +692,10 @@ export async function resolvePublicBrokerStatutoryProfile(
   const phone =
     sanitizeStatutoryField(profileRow?.phone, 'phone') ||
     sanitizeStatutoryField(broker.phone, 'phone');
+  const rawPhoto =
+    typeof profileRow?.photo_url === 'string' && /^https?:\/\//i.test(profileRow.photo_url.trim())
+      ? profileRow.photo_url.trim()
+      : null;
 
   return {
     company: company ?? null,
@@ -698,6 +703,7 @@ export async function resolvePublicBrokerStatutoryProfile(
     officeRegNumber: officeRegNumber ?? null,
     representativeName: representativeName ?? null,
     phone: phone ?? null,
+    photoUrl: rawPhoto,
   };
 }
 

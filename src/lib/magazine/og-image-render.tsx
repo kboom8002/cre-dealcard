@@ -102,52 +102,78 @@ function BrokerFooter({
   t,
   scale,
   subSizeOverride,
+  nameSizeOverride,
+  avatarSizeOverride,
 }: {
   m: ImageModel;
   t: Translate;
   scale: number;
   subSizeOverride?: number;
+  nameSizeOverride?: number;
+  avatarSizeOverride?: number;
 }) {
   const name = m.brokerName ? t(m.brokerName) : '';
   const company = m.company ? t(m.company) : '';
   const initial = (name || company).charAt(0) || 'C';
   const phone = m.phone ?? '';
-  const nameSize = Math.max(32, Math.round(34 * scale));
+  const avatarSize = avatarSizeOverride ?? Math.round(72 * scale);
+  const nameSize = nameSizeOverride ?? Math.max(32, Math.round(34 * scale));
   const subSize = subSizeOverride ?? Math.max(22, Math.round(24 * scale));
+  const validPhoto =
+    typeof m.photoUrl === 'string' && /^https:\/\//i.test(m.photoUrl.trim())
+      ? m.photoUrl.trim()
+      : null;
   return (
     <div
       style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        borderTop: '1px solid rgba(255,255,255,0.15)',
-        paddingTop: `${Math.round(24 * scale)}px`,
+        borderTop: '2px solid rgba(148,163,184,0.28)',
+        paddingTop: `${Math.round(22 * scale)}px`,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: `${Math.round(20 * scale)}px` }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: `${Math.round(72 * scale)}px`,
-            height: `${Math.round(72 * scale)}px`,
-            borderRadius: '50%',
-            background: '#1E293B',
-            border: '3px solid #FBBF24',
-            color: '#FFFFFF',
-            fontSize: `${Math.max(30, Math.round(32 * scale))}px`,
-            fontWeight: 900,
-          }}
-        >
-          {initial}
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: `${Math.round(22 * scale)}px` }}>
+        {validPhoto ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={validPhoto}
+            alt=""
+            width={avatarSize}
+            height={avatarSize}
+            style={{
+              width: `${avatarSize}px`,
+              height: `${avatarSize}px`,
+              borderRadius: '50%',
+              objectFit: 'cover',
+              border: '3px solid #FBBF24',
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: `${avatarSize}px`,
+              height: `${avatarSize}px`,
+              borderRadius: '50%',
+              background: '#1E293B',
+              border: '3px solid #FBBF24',
+              color: '#FFFFFF',
+              fontSize: `${Math.round(avatarSize * 0.44)}px`,
+              fontWeight: 900,
+            }}
+          >
+            {initial}
+          </div>
+        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           {name || company ? (
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '14px' }}>
               {name ? <span style={{ fontSize: `${nameSize}px`, fontWeight: 900, color: '#ffffff' }}>{name}</span> : null}
               {company ? (
-                <span style={{ fontSize: `${subSize}px`, color: '#cbd5e1', fontWeight: 600 }}>{company}</span>
+                <span style={{ fontSize: `${subSize}px`, color: '#cbd5e1', fontWeight: 700 }}>{clip(company, 22)}</span>
               ) : null}
             </div>
           ) : null}
@@ -323,8 +349,8 @@ export function NeutralImage({ width, height }: { width: number; height: number 
 }
 
 export function OgImage({ m, t, width, height }: { m: ImageModel; t: Translate; width: number; height: number }) {
-  const headline = clip(t(m.headline, 'CRE Market Briefing'), 56);
-  const headlineFontSize = headline.length > 32 ? '50px' : '60px';
+  const headline = clip(t(m.headline, 'CRE Market Briefing'), 52);
+  const headlineFontSize = headline.length > 30 ? '64px' : '74px';
   const rawCadence = m.cadence as string | undefined;
   const cadenceLabelKo =
     rawCadence === 'daily'
@@ -337,12 +363,12 @@ export function OgImage({ m, t, width, height }: { m: ImageModel; t: Translate; 
   const cadenceBadge = t(cadenceLabelKo, 'BRIEFING');
   return (
     <PageBg width={width} height={height}>
-      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flex: 1, padding: '48px 60px' }}>
-        {/* 1. 매거진 헤더 (카카오 링크 영역 날짜·도메인 중복 방지) */}
+      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flex: 1, padding: '42px 56px' }}>
+        {/* 1. 매거진 헤더 (카카오 1/4 축소 300x157 시인성 확보: 44px/38px) */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <BrandMark size={20} />
-            <span style={{ color: '#F8FAFC', fontSize: '30px', fontWeight: 800, letterSpacing: '1.5px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <BrandMark size={30} />
+            <span style={{ color: '#F8FAFC', fontSize: '44px', fontWeight: 900, letterSpacing: '0.5px' }}>
               {t('CRE 매거진', 'CRE MAGAZINE')}
             </span>
           </div>
@@ -351,20 +377,20 @@ export function OgImage({ m, t, width, height }: { m: ImageModel; t: Translate; 
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                padding: '8px 20px',
+                padding: '10px 26px',
                 borderRadius: '999px',
-                background: 'rgba(251,191,36,0.14)',
-                border: '1px solid rgba(251,191,36,0.45)',
+                background: 'rgba(251,191,36,0.16)',
+                border: '2px solid rgba(251,191,36,0.55)',
               }}
             >
-              <span style={{ color: '#FBBF24', fontSize: '24px', fontWeight: 800 }}>
+              <span style={{ color: '#FBBF24', fontSize: '38px', fontWeight: 900 }}>
                 {cadenceBadge}
               </span>
             </div>
           ) : null}
         </div>
 
-        {/* 2. 대형 2줄 타이틀 (복잡한 배지·통계 제거) */}
+        {/* 2. 대형 2줄 타이틀 */}
         <div
           style={{
             display: 'flex',
@@ -372,8 +398,8 @@ export function OgImage({ m, t, width, height }: { m: ImageModel; t: Translate; 
             flex: 1,
             justifyContent: 'center',
             alignItems: 'flex-start',
-            paddingTop: '12px',
-            paddingBottom: '12px',
+            paddingTop: '10px',
+            paddingBottom: '10px',
             overflow: 'hidden',
           }}
         >
@@ -383,8 +409,8 @@ export function OgImage({ m, t, width, height }: { m: ImageModel; t: Translate; 
               color: '#FFFFFF',
               fontSize: headlineFontSize,
               fontWeight: 900,
-              lineHeight: 1.28,
-              letterSpacing: '-1px',
+              lineHeight: 1.24,
+              letterSpacing: '-1.5px',
               wordBreak: 'keep-all',
               overflow: 'hidden',
             }}
@@ -393,8 +419,8 @@ export function OgImage({ m, t, width, height }: { m: ImageModel; t: Translate; 
           </div>
         </div>
 
-        {/* 3. 보낸사람 (중개사 · 사무소 · 연락처) */}
-        <BrokerFooter m={m} t={t} scale={1.08} subSizeOverride={32} />
+        {/* 3. 보낸사람 (중개사 사진/이니셜 · 성명 46px · 사무소/연락처 36px) */}
+        <BrokerFooter m={m} t={t} scale={1.08} nameSizeOverride={46} subSizeOverride={36} avatarSizeOverride={88} />
       </div>
     </PageBg>
   );

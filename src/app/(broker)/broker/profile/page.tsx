@@ -1414,7 +1414,7 @@ export default function BrokerProfilePage() {
         </fieldset>
 
         {/* Logout */}
-        <form action={logout}>
+        <form action={logout} className="mt-5">
           <button
             type="submit"
             className="w-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground/30 active:scale-[0.985] active:translate-y-[1px] active:bg-slate-200/60 rounded-xl px-4 py-3.5 min-h-[48px] text-base font-semibold transition-all cursor-pointer"

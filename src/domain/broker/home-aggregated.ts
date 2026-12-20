@@ -446,6 +446,7 @@ export async function getAggregatedBrokerHomeData(
       ownerId: userId,
       limit: CANONICAL_IM_FETCH_LIMITS.workspaceItems + 1,
       includeArchived: true,
+      excludePublishedSnapshot: true,
     }).catch(() => ({
       items: [] as WorkspaceItemRecord[],
       tableAvailable: false,

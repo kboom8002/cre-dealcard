@@ -332,6 +332,8 @@ export async function listWorkspaceItemsForOwner(
     limit?: number;
     offset?: number;
     includeArchived?: boolean;
+    /** P.2 성능 최적화: 홈 집계 등 published_snapshot 거대 JSONB가 불필요할 때 제외한다. */
+    excludePublishedSnapshot?: boolean;
   }
 ): Promise<{ items: WorkspaceItemRecord[]; tableAvailable: boolean }> {
   const db = asDbClient(supabase);
@@ -345,8 +347,11 @@ export async function listWorkspaceItemsForOwner(
   const limit = Math.min(Math.max(Number(params.limit || 200), 1), 1000);
   const offset = Math.max(Number(params.offset || 0), 0);
 
+  const selectCols = params.excludePublishedSnapshot
+    ? 'id, owner_id, kind, legacy_id, building_id, status, title, address, price_band, draft_payload, published_version, published_at, revoked_at, deleted_at, created_at, updated_at'
+    : '*';
   const table = db.from('workspace_items');
-  let q: DbQueryLike | undefined = typeof table.select === 'function' ? table.select('*') : table;
+  let q: DbQueryLike | undefined = typeof table.select === 'function' ? table.select(selectCols) : table;
 
   if (!params.includeArchived && typeof q?.is === 'function') {
     q = q.is('deleted_at', null);

@@ -172,7 +172,27 @@ export function EditionListSidebar({
     <WorkspaceListPanel
       testId="magazine-list-slot"
       className="text-slate-900"
-      bodyLabel={isRawEmpty ? undefined : <>지난 부동산뉴스 {visibleEditions.length}건</>}
+      bodyLabel={
+        isRawEmpty ? undefined : (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span>지난 부동산뉴스 {visibleEditions.length}건</span>
+            {editions.length > 0 && (
+              <button
+                type="button"
+                data-testid="edition-cadence-filter-toggle-btn"
+                onClick={() =>
+                  onChangeEditionCadenceFilter(editionCadenceFilter === "all" ? cadence : "all")
+                }
+                className="inline-flex min-h-[28px] items-center rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-xs font-bold text-[#334155] hover:bg-slate-50 hover:text-[#0F172A] cursor-pointer whitespace-nowrap"
+              >
+                {editionCadenceFilter === "all"
+                  ? `${cadenceMeta.label}만 보기`
+                  : `전체 ${editions.length}건 보기`}
+              </button>
+            )}
+          </span>
+        )
+      }
       controls={
         <>
           <div
@@ -202,8 +222,8 @@ export function EditionListSidebar({
                       onClick={() => onChangeCadence(key)}
                       className={`min-h-[44px] rounded px-2 py-1 text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
                         selected
-                          ? "ios-segmented-pill bg-white text-[#0F172A] shadow-2xs"
-                          : "border border-transparent bg-transparent text-[#475569] hover:text-[#0F172A]"
+                          ? "bg-[#0F172A] text-white shadow-sm"
+                          : "border border-transparent bg-transparent text-[#334155] hover:bg-white/80 hover:text-[#0F172A]"
                       }`}
                     >
                       {meta.label}

@@ -436,53 +436,78 @@ export function KakaoBubblePreview({
             data-testid="dealcard-mobile-detail-scroll"
             className="p-4 space-y-4"
           >
-            {/* Compact 4-Item Summary Strip at top of detail view */}
-            <div className="rounded-xl bg-white border border-slate-200 p-3.5 space-y-2.5 shadow-2xs">
-              <div className="grid grid-cols-2 gap-2 text-center text-sm font-extrabold">
+            {/* Dark Navy 2x2 Summary Card (1:1 parity with /dc/[id] & PreSendConfirmationSheet) */}
+            <div
+              data-theme-lock="dark"
+              data-testid="dealcard-detail-dark-card"
+              className="rounded-xl overflow-hidden border border-slate-700/80 shadow-md"
+              style={{
+                backgroundColor: '#0F172A',
+                borderTop: '4px solid #FBBF24',
+                color: '#FFFFFF',
+              }}
+            >
+              <div className="grid grid-cols-2 text-center divide-x divide-slate-700/70 border-b border-slate-700/70">
                 <div
                   data-testid="dealcard-detail-region-chip"
-                  className="min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-900 leading-snug break-keep"
+                  className="min-w-0 flex flex-col items-center justify-center py-2.5 px-2.5 gap-0.5"
                 >
-                  {regionText}
+                  <span className="text-[11px] font-bold text-slate-300">지역</span>
+                  <span className="text-sm font-extrabold text-white leading-snug break-keep">
+                    {regionText}
+                  </span>
                 </div>
                 <div
                   data-testid="dealcard-detail-use-chip"
-                  className="min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 leading-snug break-keep"
+                  className="min-w-0 flex flex-col items-center justify-center py-2.5 px-2.5 gap-0.5"
                 >
-                  {useText}
+                  <span className="text-[11px] font-bold text-sky-200">용도</span>
+                  <span className="text-sm font-extrabold text-sky-300 leading-snug break-keep">
+                    {useText}
+                  </span>
                 </div>
+              </div>
+              <div className="grid grid-cols-2 text-center divide-x divide-slate-700/70">
                 {resolvedArea ? (
                   <div
                     data-testid="dealcard-detail-area-chip"
-                    className={`min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-[#F3F2EE] border border-slate-200 text-slate-800 leading-snug tabular-nums break-keep ${
+                    className={`min-w-0 flex flex-col items-center justify-center py-2.5 px-2.5 gap-0.5 tabular-nums ${
                       areaParts.isCompoundRange ? 'col-span-2' : ''
                     }`}
                   >
+                    <span className="text-[11px] font-bold text-slate-300">면적</span>
                     {areaParts.secondaryLine ? (
-                      <span className="inline-block text-center">
+                      <span className="text-sm font-extrabold text-white leading-snug break-keep text-center">
                         <span className="block">{areaParts.primaryLine}</span>{' '}
                         <span className="block">{areaParts.secondaryLine}</span>
                       </span>
                     ) : (
-                      <span>{resolvedArea}</span>
+                      <span className="text-sm font-extrabold text-white leading-snug break-keep">
+                        {resolvedArea}
+                      </span>
                     )}
                   </div>
                 ) : null}
                 <div
                   data-testid="dealcard-detail-price-chip"
-                  className={`min-w-0 flex items-center justify-center py-2 px-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 leading-snug tabular-nums break-keep whitespace-nowrap ${
-                    !resolvedArea || areaParts.isCompoundRange ? 'col-span-2' : ''
+                  className={`min-w-0 flex flex-col items-center justify-center py-2.5 px-2.5 gap-0.5 tabular-nums ${
+                    !resolvedArea || areaParts.isCompoundRange ? 'col-span-2 border-t border-slate-700/70' : ''
                   }`}
                 >
-                  <span>{priceText}</span>
+                  <span className="text-[11px] font-bold text-amber-200">매매 희망가</span>
+                  <span className="text-sm font-extrabold text-amber-400 leading-snug break-keep whitespace-nowrap">
+                    {priceText}
+                  </span>
                 </div>
               </div>
-              <DealCardLineText
-                testId="dealcard-preview-customer-title"
-                text={bubbleTitle}
-                preRepaired
-                className="text-base font-extrabold text-slate-950 text-center pt-0.5"
-              />
+              <div className="px-3 py-2 bg-slate-900/90 border-t border-slate-700/70">
+                <DealCardLineText
+                  testId="dealcard-preview-customer-title"
+                  text={bubbleTitle}
+                  preRepaired
+                  className="text-sm font-extrabold text-white text-center"
+                />
+              </div>
             </div>
 
             {/* 핵심 포인트 */}

@@ -94,6 +94,7 @@ const loadPage = cache(async (brokerParam: string, date: string, editionId?: str
     ...(statutoryProfile.officeAddress ? { officeAddress: statutoryProfile.officeAddress } : {}),
     ...(statutoryProfile.officeRegNumber ? { officeRegNumber: statutoryProfile.officeRegNumber } : {}),
     ...(statutoryProfile.representativeName ? { representativeName: statutoryProfile.representativeName } : {}),
+    ...(statutoryProfile.photoUrl ? { photoUrl: statutoryProfile.photoUrl } : {}),
   };
   const data: MagazineContent = displayName
     ? { ...masked, broker: { ...snapshotBroker, name: displayName, ...statutoryPatch } }

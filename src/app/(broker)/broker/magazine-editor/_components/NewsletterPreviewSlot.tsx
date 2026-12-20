@@ -362,6 +362,8 @@ export function NewsletterPrimaryActionButton({
 
   const isConflictOrError =
     originState === "conflict_or_error" || saveState === "conflict";
+  const isPublishedCleanCta =
+    isPublished && previewLifecycle === "published_clean" && activeStep !== "send" && !isConflictOrError;
   const isPrimaryDisabled = Boolean(
     sending || saveState === "saving" || (!isConflictOrError && isSendActionBlocked),
   );
@@ -389,7 +391,11 @@ export function NewsletterPrimaryActionButton({
       className={`w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-md px-6 py-3 text-base font-bold transition ${
         isPrimaryDisabled
           ? "bg-[#E2E8F0] text-[#334155] border border-[#94A3B8] cursor-not-allowed"
-          : "bg-[#1E40AF] hover:bg-[#1E3A8A] text-white cursor-pointer"
+          : isConflictOrError
+            ? "bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
+            : isPublishedCleanCta
+              ? "bg-[#047857] hover:bg-[#065F46] text-white cursor-pointer"
+              : "bg-[#1E40AF] hover:bg-[#1E3A8A] text-white cursor-pointer"
       }`}
     >
       {sending ||

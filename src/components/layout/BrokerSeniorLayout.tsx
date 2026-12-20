@@ -188,6 +188,7 @@ function BrokerSeniorLayoutInner({ children }: { children: React.ReactNode }) {
                     prefetch={true}
                     data-testid={`workspace-nav-${item.id}`}
                     data-active-pill={isActive ? "true" : undefined}
+                    data-pastel-pill={item.id !== "home" ? "true" : undefined}
                     aria-current={isActive ? "page" : undefined}
                     className={
                       isActive

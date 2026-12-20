@@ -20,6 +20,8 @@ import type {
   MagazineDraftSnapshot,
 } from "@/components/broker/studio/MagazineQuickDraftCard";
 import { normalizeReadableBriefingText } from "@/lib/magazine/simple-format";
+import { todayKst } from "@/lib/magazine/kst";
+import { inferAssetLicenseKind } from "@/domain/magazine/publish-rights-gate";
 import {
   formatMarketBriefingThreeBullets,
   formatSingleLineTitle,
@@ -226,11 +228,18 @@ function MagazineEditorWorkspace() {
   }, [s.editionId, s.cadence]);
 
   const openConflictCompareModal = useCallback(() => {
+    if (s.autosave.status !== "conflict" && !s.autosave.conflictInfo) {
+      s.setStatusBanner({
+        tone: "warning",
+        message: "현재 서버 원고와 충돌이 없습니다. 잠시 후 다시 저장하거나 공개해 주세요.",
+      });
+      return;
+    }
     setConflictMergeHeadline(s.headline);
     setConflictMergeBriefing(s.briefingBody);
     setConflictMergeNotice(null);
     setConflictCompareOpen(true);
-  }, [s.headline, s.briefingBody]);
+  }, [s]);
 
   const dispatch = useNewsletterPublishAndDispatch({
     activeStep: s.activeStep, setActiveStep: s.setActiveStep, cadence: s.cadence, autoMeta: s.autoMeta,
@@ -516,6 +525,43 @@ function MagazineEditorWorkspace() {
           hasPendingLocalDraft={Boolean(s.pendingLocalDraftRestore)}
           onOpenLocalDraftCompare={() => setLocalDraftCompareOpen(true)}
         />
+
+        {s.statusBanner?.tone === "error" &&
+          /예시 기사|정적 예시|큐레이션 폴백/.test(s.statusBanner.message) &&
+          s.unitIssues.some(
+            (it) => inferAssetLicenseKind(it as unknown as Record<string, unknown>) === "curated_static_fallback",
+          ) && (
+            <div
+              data-testid="newsletter-strip-fallback-recovery"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm"
+            >
+              <span className="font-bold text-amber-950 break-keep">
+                기본 예시 기사가 남아 있어 공개가 보류되었습니다. 예시 기사를 빼고 작성하신 브리핑으로 바로 공개할 수 있습니다.
+              </span>
+              <button
+                type="button"
+                data-testid="newsletter-strip-fallback-publish-btn"
+                disabled={dispatch.sending}
+                onClick={() => {
+                  const realIssues = s.unitIssues.filter(
+                    (it) =>
+                      inferAssetLicenseKind(it as unknown as Record<string, unknown>) !==
+                      "curated_static_fallback",
+                  );
+                  s.setUnitIssues(realIssues);
+                  s.persistLocalDraft({ unitIssues: realIssues });
+                  s.setStatusBanner({
+                    tone: "info",
+                    message:
+                      "기본 예시 기사를 제외했습니다. 다시 [웹에만 공개하기]를 눌러 공개를 마무리해 주세요.",
+                  });
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#047857] hover:bg-[#065F46] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                예시 기사 빼고 계속하기
+              </button>
+            </div>
+          )}
 
         {s.isPublished && activeReaderPreviewUrl && s.activeStep !== "send" && (
           <div
@@ -1023,8 +1069,9 @@ function MagazineEditorWorkspace() {
   );
 
   const hideMobilePrimaryMirror =
-    (s.activeStep === "title" || s.activeStep === "content") &&
-    previewLifecycle !== "published_dirty";
+    (s.activeStep === "title" || s.activeStep === "content" || s.activeStep === "send") &&
+    previewLifecycle !== "published_dirty" &&
+    dispatch.originState !== "conflict_or_error";
 
   const primaryActionSlot = (
     <div className={hideMobilePrimaryMirror ? "hidden xl:block" : undefined}>
@@ -1396,45 +1443,87 @@ function MagazineEditorWorkspace() {
         </div>
       )}
 
-      {dispatch.pendingPublishConfirm && (
-        <div
-          data-testid="w04-publish-confirm-modal"
-          role="dialog"
-          aria-modal="true"
-          aria-label="웹 공개 확인"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
-            <h2 className="text-lg font-extrabold text-slate-900">
-              {dispatch.pendingPublishConfirm.isRepublishDirty
-                ? "수정한 내용을 공개본에 반영할까요?"
-                : "웹에 공개할까요?"}
-            </h2>
-            <p className="text-sm font-medium text-slate-700">
-              링크를 아는 사람이 볼 수 있습니다. 이메일은 발송되지 않습니다.
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                data-testid="w04-publish-confirm-cancel-btn"
-                onClick={dispatch.cancelPendingPublish}
-                className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                취소
-              </button>
-              <button
-                type="button"
-                data-testid="w04-publish-confirm-submit-btn"
-                disabled={dispatch.sending}
-                onClick={() => void dispatch.confirmPendingPublish()}
-                className="inline-flex min-h-[56px] items-center justify-center rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
-              >
-                {dispatch.sending ? "공개 중…" : "웹에만 공개하기"}
-              </button>
+      {dispatch.pendingPublishConfirm && (() => {
+        const todayDate = todayKst();
+        const isStaleDailyConfirm =
+          s.cadence === "daily" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(s.issueDateStr) &&
+          s.issueDateStr < todayDate;
+        return (
+          <div
+            data-testid="w04-publish-confirm-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="웹 공개 확인"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          >
+            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
+              <h2 className="text-lg font-extrabold text-slate-900">
+                {isStaleDailyConfirm
+                  ? "오늘 날짜가 아닙니다 — 그대로 보내시겠어요?"
+                  : dispatch.pendingPublishConfirm.isRepublishDirty
+                    ? "수정한 내용을 공개본에 반영할까요?"
+                    : "웹에 공개할까요?"}
+              </h2>
+              <p className="text-sm font-medium text-slate-700 leading-relaxed break-keep">
+                {isStaleDailyConfirm
+                  ? `현재 일간호 기준일은 ${s.issueDateStr}이며 오늘은 ${todayDate}입니다. 오늘 날짜로 맞춰 공개·공유하거나 기존 날짜 그대로 전달할 수 있습니다.`
+                  : "링크를 아는 사람이 볼 수 있습니다. 이메일은 발송되지 않습니다."}
+              </p>
+              {isStaleDailyConfirm ? (
+                <div className="flex flex-col gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="w04-publish-confirm-today-btn"
+                    disabled={dispatch.sending}
+                    onClick={() => void dispatch.confirmPendingPublish({ refreshPublishDate: true })}
+                    className="inline-flex min-h-[52px] w-full items-center justify-center rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    {dispatch.sending ? "처리 중…" : `오늘 날짜(${todayDate})로 맞춰 공유 (권장)`}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="w04-publish-confirm-submit-btn"
+                    disabled={dispatch.sending}
+                    onClick={() => void dispatch.confirmPendingPublish({ refreshPublishDate: false })}
+                    className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-4 py-2 text-sm font-bold text-slate-900 disabled:opacity-50 cursor-pointer"
+                  >
+                    기존 날짜({s.issueDateStr}) 그대로 공유
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="w04-publish-confirm-cancel-btn"
+                    onClick={dispatch.cancelPendingPublish}
+                    className="min-h-[44px] w-full rounded-lg border border-transparent bg-white px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  >
+                    취소
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    data-testid="w04-publish-confirm-cancel-btn"
+                    onClick={dispatch.cancelPendingPublish}
+                    className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="w04-publish-confirm-submit-btn"
+                    disabled={dispatch.sending}
+                    onClick={() => void dispatch.confirmPendingPublish()}
+                    className="inline-flex min-h-[56px] items-center justify-center rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    {dispatch.sending ? "공개 중…" : "웹에만 공개하기"}
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {s.pendingDealReplacement && (() => {
         const pending = s.pendingDealReplacement;

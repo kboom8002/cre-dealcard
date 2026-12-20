@@ -4041,7 +4041,7 @@ export function ImEditorPanels({
                           </div>
                         )}
 
-                        <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
                           <div className="flex items-center gap-1 min-w-0">
                             {onReorderPhoto && (
                               <>
@@ -4059,7 +4059,7 @@ export function ImEditorPanels({
                                     onReorderPhoto(idx, idx - 1);
                                   }}
                                   aria-label={`${idx + 1}번 사진 위로 이동`}
-                                  className="min-h-[40px] px-2.5 rounded-md text-[13px] leading-none font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap shrink-0"
+                                  className="min-h-[44px] px-2.5 rounded-md text-[13px] leading-none font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                   위로
                                 </button>
@@ -4077,14 +4077,14 @@ export function ImEditorPanels({
                                     onReorderPhoto(idx, idx + 1);
                                   }}
                                   aria-label={`${idx + 1}번 사진 아래로 이동`}
-                                  className="min-h-[40px] px-2.5 rounded-md text-[13px] leading-none font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap shrink-0"
+                                  className="min-h-[44px] px-2.5 rounded-md text-[13px] leading-none font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap shrink-0"
                                 >
                                   아래로
                                 </button>
                               </>
                             )}
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="ml-auto flex items-center gap-1.5 shrink-0">
                             {(onReorderPhoto || onSelectCoverPhoto) && !isCover && (
                               <button
                                 type="button"
@@ -4102,7 +4102,7 @@ export function ImEditorPanels({
                                     onReorderPhoto?.(idx, 0);
                                   }
                                 }}
-                                className="min-h-[40px] inline-flex items-center px-2.5 rounded-md text-[13px] leading-none font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap shrink-0"
+                                className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-[13px] leading-none font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap shrink-0"
                               >
                                 ★ 표지 지정
                               </button>
@@ -4110,7 +4110,7 @@ export function ImEditorPanels({
                             <button
                               type="button"
                               onClick={() => onRemovePhotoAtIndex(entry, idx)}
-                              className="min-h-[40px] px-2.5 text-[13px] leading-none text-[#991B1B] font-bold hover:bg-rose-50 rounded-md cursor-pointer whitespace-nowrap shrink-0"
+                              className="min-h-[44px] px-2.5 text-[13px] leading-none text-[#991B1B] font-bold hover:bg-rose-50 rounded-md cursor-pointer whitespace-nowrap shrink-0"
                               aria-label={`${entry.caption?.trim() || defaultCap} 삭제`}
                             >
                               삭제
