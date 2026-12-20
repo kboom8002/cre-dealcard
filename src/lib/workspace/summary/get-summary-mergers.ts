@@ -6,6 +6,11 @@ import { normalizeDealCardCopy } from "@/lib/deal-card/copy-limits";
 import { classifyDealCardOriginGroup } from "@/lib/deal-card/memo-pairing";
 import { isDealCardSent } from "@/lib/im-lite/quick-generate-store";
 import { resolveCanonicalAxiosHighlights } from "@/lib/im-lite/axios-highlights-normalizer";
+import {
+  resolveCanonicalCoords,
+  resolveCanonicalPnuAndParcels,
+  resolveCanonicalRentRoll,
+} from "@/lib/im-lite/canonical-im-fields";
 import { brokerExtrasToForm } from "@/domain/building/mobile-im/broker-extras";
 import type { WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
 import {
@@ -263,42 +268,16 @@ export function mergeWorkspaceIm(
     payload.axios_highlights,
     prevItem?.axiosHighlights
   );
-  const imSsot = (imObj.ssot_summary || payload.ssot_summary || {}) as Record<string, any>;
-  const resolvedPnu =
-    (typeof imObj.pnu === "string" && imObj.pnu.trim()) ||
-    (typeof payload.pnu === "string" && payload.pnu.trim()) ||
-    (typeof imSsot.pnu === "string" && imSsot.pnu.trim()) ||
-    (typeof prevItem?.pnu === "string" && prevItem.pnu.trim()) ||
-    undefined;
-  const pickFiniteCoord = (...vals: unknown[]): number | undefined => {
-    for (const v of vals) {
-      if (v === null || v === undefined || v === "") continue;
-      const n = Number(v);
-      if (Number.isFinite(n) && n !== 0) return n;
-    }
-    return undefined;
-  };
-  const resolvedLat = pickFiniteCoord(
-    imObj.lat,
-    imObj.coordinates?.lat,
-    imSsot.coordinates?.lat,
-    imSsot.lat,
-    payload.lat,
-    payload.coordinates?.lat,
-    prevItem?.lat
-  );
-  const resolvedLng = pickFiniteCoord(
-    imObj.lng,
-    imObj.coordinates?.lng,
-    imSsot.coordinates?.lng,
-    imSsot.lng,
-    payload.lng,
-    payload.coordinates?.lng,
-    prevItem?.lng
-  );
+  const canonicalSpatial = resolveCanonicalPnuAndParcels(imObj, payload, prevItem);
+  const canonicalCoords = resolveCanonicalCoords(imObj, payload, prevItem);
+  const resolvedPnu = canonicalSpatial.pnu;
+  const resolvedLat = canonicalCoords?.lat;
+  const resolvedLng = canonicalCoords?.lng;
+  const canonicalRentRoll = resolveCanonicalRentRoll([imObj, payload, prevItem]);
   const mapped: ImSummaryItem = {
     ...(prevItem || ({} as any)),
     ...imObj,
+    ...(canonicalRentRoll ? { rentRoll: canonicalRentRoll } : {}),
     ...(resolvedAxiosHighlights ? { axiosHighlights: resolvedAxiosHighlights } : {}),
     ...(photos ? { photos } : {}),
     ...(resolvedExpectedRentRoll ? { expectedRentRoll: resolvedExpectedRentRoll } : {}),
@@ -307,7 +286,8 @@ export function mergeWorkspaceIm(
     ...(resolvedLat !== undefined && resolvedLng !== undefined
       ? { lat: resolvedLat, lng: resolvedLng }
       : {}),
-    ...(resolvedPnus ? { pnus: resolvedPnus } : {}),
+    ...(resolvedPnus || canonicalSpatial.pnus ? { pnus: resolvedPnus || canonicalSpatial.pnus } : {}),
+    ...(canonicalSpatial.parcels ? { parcels: canonicalSpatial.parcels } : {}),
     ...(resolvedBrokerExtras ? { brokerExtras: resolvedBrokerExtras } : {}),
     ...(resolvedExtrasForm ? { brokerExtrasForm: resolvedExtrasForm } : {}),
     id: preferredId,
@@ -411,6 +391,8 @@ export function mergeQuickRecordIntoLists(
     qRec.brokerExtrasForm,
     resolvedQuickBrokerExtras
   );
+  const qCanonicalCoords = resolveCanonicalCoords(qRec, qSsot, qDocBody);
+  const qCanonicalSpatial = resolveCanonicalPnuAndParcels(qRec, qRec.specs, qSsot, qDocBody);
   const mappedIm: ImSummaryItem = {
     id: qRec.documentId,
     buildingId: qRec.buildingId,
@@ -445,9 +427,9 @@ export function mergeQuickRecordIntoLists(
     brokerName: cleanBrokerField(qRec.brokerProfile?.displayName || qRec.basicImDoc?.facts?.brokerOffice?.representative, brokerProfile?.displayName),
     brokerageName: cleanBrokerField(qRec.brokerProfile?.company || qRec.basicImDoc?.facts?.brokerOffice?.name, brokerProfile?.company),
     brokerPhone: cleanBrokerField(qRec.brokerProfile?.phone || qRec.basicImDoc?.facts?.brokerOffice?.phone, brokerProfile?.phone),
-    pnu: qRec.pnu || qSsot.pnu || qDocBody.pnu || undefined,
-    lat: qRec.coordinates?.lat ?? qRec.lat ?? qSsot.coordinates?.lat ?? qSsot.lat ?? qDocBody.coordinates?.lat ?? undefined,
-    lng: qRec.coordinates?.lng ?? qRec.lng ?? qSsot.coordinates?.lng ?? qSsot.lng ?? qDocBody.coordinates?.lng ?? undefined,
+    pnu: qCanonicalSpatial.pnu,
+    lat: qCanonicalCoords?.lat,
+    lng: qCanonicalCoords?.lng,
     floorsAbove: qRec.floorsAbove ?? qRec.specs?.floorsAbove ?? qSsot.floors_above ?? undefined,
     floorsBelow: qRec.floorsBelow ?? qRec.specs?.floorsBelow ?? qSsot.floors_below ?? undefined,
     bcrPct: qRec.specs?.bcrPct ?? qSsot.bcr_pct ?? undefined,
@@ -474,46 +456,9 @@ export function mapDocumentRowToImSummary(
   const askingPriceManwon = Number(ssotSummary.asking_price_manwon || layers.deal_terms?.asking_price_manwon) || 0;
   const versionNo = Number(d.version_no ?? d.body?.version_no ?? 1);
   const isPublished = d.status === "published" || d.status === "broker_reviewed";
-  const rawFloorLeases = d.floor_leases ?? d.body?.floor_leases;
-  const rawDocRentRoll = d.rent_roll ?? d.body?.rent_roll ?? rawFloorLeases;
-  const normalizedDocRentRoll = Array.isArray(rawDocRentRoll)
-    ? rawDocRentRoll.map((r: any, rIdx: number) => {
-        const flMatch = Array.isArray(rawFloorLeases) ? rawFloorLeases[rIdx] : undefined;
-        const isVac = Boolean(
-          r?.status === "vacant" || r?.is_vacant === true || r?.lease_state === "공실" || r?.tenant_name === "공실" || r?.use === "공실"
-        );
-        const isOwn = Boolean(
-          !isVac && (r?.status === "owner" || r?.lease_state === "자가사용" || r?.tenant_type === "자가" || r?.tenant_name === "자가" || r?.use === "자가사용")
-        );
-        const rawUseParts = [
-          ...(r?.use ? String(r.use).split(/\s*\/\s*/) : []),
-          r?.tenant_name || r?.tenantName || flMatch?.tenant_name,
-          r?.tenant_type || r?.business_type || flMatch?.tenant_type,
-        ]
-          .map((s) => String(s || "").trim())
-          .filter(Boolean);
-        const useLabel = Array.from(new Set(rawUseParts)).join(" / ") || (isVac ? "공실" : isOwn ? "자가사용" : "근린생활시설");
-        const rawFl = String(r?.floor || flMatch?.floor || `${rIdx + 1}F`).trim();
-        const rawUn = String(r?.unit || r?.unit_label || flMatch?.unit_label || "").trim();
-        const resolvedUnit = /^(?:B|지하\s*)?\d{3,4}\s*호$/i.test(rawFl) ? rawFl : rawUn;
-        const rawAreaSqm = Number(r?.areaSqm ?? r?.area_sqm ?? r?.area_m2 ?? r?.exclusive_area_sqm ?? flMatch?.area_sqm ?? 0);
-        const validAreaSqm = rawAreaSqm > 0 && Math.abs(rawAreaSqm - 2.45) > 0.05 ? rawAreaSqm : undefined;
-        const rawExclSqm = Number(r?.exclusiveAreaSqm ?? r?.exclusive_area_sqm ?? flMatch?.exclusive_area_sqm ?? 0);
-        return {
-          id: r?.id || `r-db-${d.id}-${rIdx}`,
-          floor: rawFl,
-          unit: resolvedUnit,
-          use: String(useLabel),
-          ...(validAreaSqm ? { areaSqm: validAreaSqm } : {}),
-          ...(rawExclSqm > 0 ? { exclusiveAreaSqm: rawExclSqm } : {}),
-          depositManwon: Number(r?.depositManwon ?? r?.deposit_manwon ?? flMatch?.deposit_manwon ?? 0),
-          monthlyRentManwon: Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? flMatch?.rent_manwon ?? 0),
-          maintenanceManwon: Number(r?.maintenanceManwon ?? r?.mgmt_fee_manwon ?? flMatch?.mgmt_fee_manwon ?? 0),
-          leaseExpiry: String(r?.leaseExpiry || r?.lease_end || r?.expiryDate || flMatch?.lease_end || "-"),
-          status: isVac ? ("vacant" as const) : isOwn ? ("owner" as const) : ("occupied" as const),
-        };
-      })
-    : undefined;
+  const normalizedDocRentRoll = resolveCanonicalRentRoll([d, d.body], {
+    idPrefix: `r-db-${d.id}`,
+  });
 
   const rawPosture =
     ssotSummary.investment_posture ||
@@ -584,6 +529,9 @@ export function mapDocumentRowToImSummary(
     resolvedDocBrokerExtras
   );
 
+  const docCanonicalCoords = resolveCanonicalCoords(ssotSummary, d.body, layers);
+  const docCanonicalSpatial = resolveCanonicalPnuAndParcels(ssotSummary, d, d.body, layers);
+
   return {
     id: d.id,
     documentId: d.id,
@@ -622,9 +570,9 @@ export function mapDocumentRowToImSummary(
     brokerName: cleanBrokerField(brokerContact?.brokerName || brokerContact?.name),
     brokerageName: cleanBrokerField(brokerContact?.brokerageName || brokerContact?.company),
     brokerPhone: cleanBrokerField(brokerContact?.brokerPhone || brokerContact?.phone),
-    pnu: ssotSummary.pnu || d.body?.pnu || layers.asset_identity?.pnu || undefined,
-    lat: ssotSummary.coordinates?.lat ?? ssotSummary.lat ?? d.body?.coordinates?.lat ?? layers.asset_identity?.coordinates?.lat ?? undefined,
-    lng: ssotSummary.coordinates?.lng ?? ssotSummary.lng ?? d.body?.coordinates?.lng ?? layers.asset_identity?.coordinates?.lng ?? undefined,
+    pnu: docCanonicalSpatial.pnu,
+    lat: docCanonicalCoords?.lat,
+    lng: docCanonicalCoords?.lng,
     floorsAbove: ssotSummary.floors_above !== undefined ? Number(ssotSummary.floors_above) : layers.building_register?.floors_above,
     floorsBelow: ssotSummary.floors_below !== undefined ? Number(ssotSummary.floors_below) : layers.building_register?.floors_below,
     bcrPct: ssotSummary.bcr_pct !== undefined ? Number(ssotSummary.bcr_pct) : layers.building_register?.bcr_pct,

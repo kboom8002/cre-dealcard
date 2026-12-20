@@ -52,6 +52,7 @@ import {
   type ImListItem,
   type ImPhotoEntry,
 } from "./im-workspace-types";
+import { pickCanonicalCoverPhoto } from "@/lib/im-lite/canonical-im-fields";
 
 export interface ImPostitStyle {
   bg: string;
@@ -275,8 +276,7 @@ export function ImPreviewPane({
       <span>큰 화면 ↗</span>
     </a>
   );
-  const explicitCoverIdx = photoEntries.findIndex((p) => p.isCover === true);
-  const resolvedCoverPhoto = photoEntries[explicitCoverIdx >= 0 ? explicitCoverIdx : 0];
+  const resolvedCoverPhoto = pickCanonicalCoverPhoto(photoEntries);
   const isCompactLiveDraft = previewLifecycle === "live_draft";
 
   return (

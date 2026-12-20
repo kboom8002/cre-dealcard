@@ -35,6 +35,10 @@ import {
 } from '@/domain/building/mobile-im/disclosure-policy';
 import { stripPrivateBrokerMemoFromBody } from '@/domain/building/mobile-im/broker-extras';
 import {
+  resolveCanonicalCoords,
+  resolveCanonicalPnuAndParcels,
+} from '@/lib/im-lite/canonical-im-fields';
+import {
   buildDisclosureDenyTokens,
   sanitizeTextWithDisclosurePolicy,
   type DisclosureDenyTokens,
@@ -588,9 +592,11 @@ export async function resolveImLiteRenderRequest(
     buildingRow?.raw_address ||
     ''
   ).trim();
-  let coordLat = Number(doc.body?.coordinates?.lat ?? doc.body?.ssot_summary?.coordinates?.lat ?? buildingRow?.lat ?? 0) || null;
-  let coordLng = Number(doc.body?.coordinates?.lng ?? doc.body?.ssot_summary?.coordinates?.lng ?? buildingRow?.lng ?? 0) || null;
-  let resolvedPnu = String(doc.body?.ssot_summary?.pnu || doc.body?.pnu || buildingRow?.pnu || '').trim() || null;
+  const canonicalCoords = resolveCanonicalCoords(doc.body, buildingRow);
+  const canonicalPnuBundle = resolveCanonicalPnuAndParcels(doc.body, buildingRow);
+  let coordLat: number | null = canonicalCoords?.lat ?? null;
+  let coordLng: number | null = canonicalCoords?.lng ?? null;
+  let resolvedPnu: string | null = canonicalPnuBundle.pnu ?? null;
 
   const isDangsanAddr = /당산|양평/.test(rawAddr);
   const isExactDangsan1147Addr = /(당산동5가\s*11-47|영신로\s*259)/.test(rawAddr);

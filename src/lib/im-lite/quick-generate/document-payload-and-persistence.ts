@@ -22,6 +22,7 @@ import {
   type WorkspaceItemRecord,
 } from '@/lib/workspace/workspace-repository';
 import { mergeExistingCompanionCard4 } from './card4-and-markdown-builder';
+import { resolveCanonicalCoords } from '@/lib/im-lite/canonical-im-fields';
 import type { DbBrokerProfileSnapshot } from './existing-building-resolver';
 import { filterPersistedPhotosForDb } from './photo-storage-offload';
 import { formatCanonicalHighlightKeyPoints } from '@/lib/im-lite/axios-highlights-normalizer';
@@ -855,12 +856,7 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
         ? brokerExtrasToForm(parsedExtras)
         : undefined;
 
-  const resolvedCoordsForWs =
-    (fullDocBody as any)?.coordinates ||
-    (ssotSummary as any)?.coordinates ||
-    undefined;
-  const wsLat = Number(resolvedCoordsForWs?.lat);
-  const wsLng = Number(resolvedCoordsForWs?.lng);
+  const wsCanonicalCoords = resolveCanonicalCoords(fullDocBody, ssotSummary);
   const imWorkspacePayload: Record<string, any> = {
     ...dbDocBody,
     ...(dbDocBody?.axios_highlights || dbDocBody?.axiosHighlights
@@ -870,8 +866,8 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
         }
       : {}),
     ...(resolvedPnu ? { pnu: resolvedPnu } : {}),
-    ...(Number.isFinite(wsLat) && Number.isFinite(wsLng) && wsLat !== 0 && wsLng !== 0
-      ? { lat: wsLat, lng: wsLng }
+    ...(wsCanonicalCoords
+      ? { lat: wsCanonicalCoords.lat, lng: wsCanonicalCoords.lng, coordinates: wsCanonicalCoords }
       : {}),
     title: resolvedTitle,
     address: cleanAddress,

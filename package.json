@@ -66,6 +66,7 @@
     "qa:im-v25:council-pack": "npx tsx --env-file=.env.local scripts/qa/im-v2-smart-council-pack.ts --v25",
     "qa:im-v25:council-ingest": "npx tsx --env-file=.env.local scripts/qa/im-v2-smart-council-ingest.ts --v25",
     "qa:im:fast-gate": "node scripts/qa/run-im-fast-gate.mjs",
+    "qa:im:live-parity": "npx tsx --env-file=.env.local scripts/release/im-live-parity-gate.ts",
     "qa:ux:council-pack": "npx tsx scripts/qa/workspace-ux-council-pack.ts",
     "qa:ux:council-pack:v2": "npx tsx scripts/qa/workspace-ux-council-pack.ts --gen=2",
     "qa:ux:council-ingest": "npx tsx scripts/qa/workspace-ux-council-ingest.ts",

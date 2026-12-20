@@ -1,0 +1,467 @@
+#!/usr/bin/env npx tsx
+/**
+ * @file scripts/release/im-live-parity-gate.ts
+ * @description Pre-release Read-Only Live DB IM Parity & 5-Element Completeness Gate (Rule 103).
+ *
+ * Verifies real tester DB IM records end-to-end across:
+ *   1. Workspace Summary hydration (lat/lng/pnu via canonical-im-fields SSOT)
+ *   2. Live /api/public/map/static & /api/public/map/cadastral PNG health
+ *   3. Customer Web IM (/im-lite/[buildingId] via fetchIMData)
+ *   4. Real PPTX binary generation & ZIP XML/Media audit:
+ *      - Cover (표지 사진 + 비붕괴 제목 + 법정표시)
+ *      - Map (입지 지도 1120x840)
+ *      - Cadastral (V-World 지적도 PNG)
+ *      - Rent Roll (층별 임대차표 + NaN/undefined 0건)
+ *      - Gallery (현장 사진 + 원본 파일명 캡션 '다운로드'/'IMG_'/'ㅁㅁ' 0건)
+ *
+ * Usage:
+ *   $env:NODE_OPTIONS="--use-system-ca"; npm run qa:im:live-parity
+ *   $env:NODE_OPTIONS="--use-system-ca"; npx tsx --env-file=.env.local scripts/release/im-live-parity-gate.ts --buildingId=<uuid>
+ */
+
+import { createClient } from "@supabase/supabase-js";
+import AdmZip from "adm-zip";
+import sharp from "sharp";
+import { MobileImPptxRenderer } from "@/domain/building/mobile-im/pptx/pptx-renderer";
+import { fetchIMData } from "@/app/(public)/im-lite/[buildingId]/fetch-im-data";
+import {
+  mapDocumentRowToImSummary,
+  mergeWorkspaceIm,
+} from "@/lib/workspace/summary/get-summary-mergers";
+import type { ImSummaryItem } from "@/lib/workspace/summary/types-and-helpers";
+import type { WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
+import {
+  isValidKoreaCoord,
+  resolveCanonicalCoords,
+  resolveCanonicalPnuAndParcels,
+} from "@/lib/im-lite/canonical-im-fields";
+import { isRawUploadFilenameCaption } from "@/lib/im-lite/photo-caption-sanitize";
+
+interface CheckResult {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+interface BuildingAuditReport {
+  label: string;
+  buildingId: string;
+  docId: string;
+  checks: CheckResult[];
+}
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const DEFAULT_GYOSEOK_OWNER_ID = "18c8ba7d-1650-418a-832d-e3711767e274"; // gyoseok@hanmail.net
+const DEFAULT_BASE_URL = process.env.PARITY_BASE_URL || "https://www.credeal.net";
+
+function parseArgs() {
+  const args = process.argv.slice(2);
+  let buildingId: string | undefined;
+  let ownerId = DEFAULT_GYOSEOK_OWNER_ID;
+  let skipLiveHttp = false;
+  let limit = 2;
+
+  for (const a of args) {
+    if (a.startsWith("--buildingId=")) buildingId = a.slice("--buildingId=".length).trim();
+    else if (a.startsWith("--ownerId=")) ownerId = a.slice("--ownerId=".length).trim();
+    else if (a.startsWith("--limit=")) limit = Math.max(1, Number(a.slice("--limit=".length)) || 2);
+    else if (a === "--skip-live-http") skipLiveHttp = true;
+  }
+  return { buildingId, ownerId, skipLiveHttp, limit };
+}
+
+function extractSlideTexts(xml: string): string[] {
+  return Array.from(xml.matchAll(/<a:t>([^<]+)<\/a:t>/g))
+    .map((m) => m[1].trim())
+    .filter(Boolean);
+}
+
+function extractSlideImages(zip: AdmZip, slideEntryName: string): string[] {
+  const relPath = slideEntryName.replace("ppt/slides/", "ppt/slides/_rels/") + ".rels";
+  const relEntry = zip.getEntry(relPath);
+  if (!relEntry) return [];
+  const relXml = relEntry.getData().toString("utf8");
+  return Array.from(relXml.matchAll(/Target="\.\.\/media\/([^"]+)"/g)).map((m) => m[1]);
+}
+
+async function probeLivePng(url: string): Promise<{ ok: boolean; detail: string }> {
+  try {
+    const res = await fetch(url, {
+      headers: {
+        Referer: `${DEFAULT_BASE_URL}/broker/w/im`,
+        Origin: DEFAULT_BASE_URL,
+      },
+      signal: AbortSignal.timeout(12_000),
+    });
+    const ct = res.headers.get("content-type") || "";
+    const buf = Buffer.from(await res.arrayBuffer());
+    const isPng = buf.byteLength >= 4 && buf.subarray(0, 4).equals(PNG_MAGIC);
+    const ok = res.ok && ct.includes("image/png") && isPng && buf.byteLength >= 5_000;
+    return {
+      ok,
+      detail: `HTTP ${res.status} ${ct} ${Math.round(buf.byteLength / 1024)}KB${isPng ? " (PNG)" : " (NOT PNG)"}`,
+    };
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+async function auditOneBuilding(params: {
+  sb: ReturnType<typeof createClient>;
+  wsRow: any;
+  docRow: any;
+  brokerProfile: {
+    displayName?: string;
+    representativeName?: string;
+    company?: string;
+    phone?: string;
+    registrationNo?: string;
+    officeAddress?: string;
+  };
+  skipLiveHttp: boolean;
+}): Promise<BuildingAuditReport> {
+  const { wsRow, docRow, brokerProfile, skipLiveHttp } = params;
+  const buildingId = String(docRow.building_id || wsRow?.building_id || "");
+  const label = `${docRow.title || wsRow?.title || buildingId} (${docRow.status})`;
+  const body = (docRow.body || {}) as Record<string, any>;
+  const checks: CheckResult[] = [];
+
+  const expectedCoords = resolveCanonicalCoords(body, wsRow?.draft_payload);
+  const expectedSpatial = resolveCanonicalPnuAndParcels(body, wsRow?.draft_payload);
+  const bodyPhotos: any[] = Array.isArray(body.photos_v2) && body.photos_v2.length > 0
+    ? body.photos_v2
+    : Array.isArray(body.photos)
+      ? body.photos
+      : [];
+  const bodyRentRoll: any[] = Array.isArray(body.rent_roll) && body.rent_roll.length > 0
+    ? body.rent_roll
+    : Array.isArray(body.floor_leases)
+      ? body.floor_leases
+      : [];
+
+  // 1. Workspace Summary Hydration Parity (prevents ImPreviewPane 0px map disappearance)
+  const docSummary = mapDocumentRowToImSummary(docRow, [], new Map());
+  const imList: ImSummaryItem[] = [docSummary];
+  if (wsRow) {
+    const wsRecord: WorkspaceItemRecord = {
+      id: wsRow.id,
+      ownerId: wsRow.owner_id,
+      kind: "im",
+      buildingId: wsRow.building_id,
+      legacyId: wsRow.legacy_id ?? null,
+      status: wsRow.status,
+      title: wsRow.title,
+      address: wsRow.address,
+      priceBand: wsRow.price_band ?? null,
+      draftPayload: wsRow.draft_payload ?? {},
+      publishedSnapshot: wsRow.published_snapshot ?? null,
+      correctionNotice: wsRow.correction_notice ?? null,
+      version: wsRow.version ?? 1,
+      docHash: wsRow.doc_hash ?? null,
+      publishedAt: wsRow.published_at ?? null,
+      revokedAt: wsRow.revoked_at ?? null,
+      deletedAt: wsRow.deleted_at ?? null,
+      createdAt: wsRow.created_at,
+      updatedAt: wsRow.updated_at,
+    };
+    mergeWorkspaceIm(wsRecord, imList, null);
+  }
+  const merged = imList[0];
+  const wsCoordsOk = isValidKoreaCoord(merged?.lat, merged?.lng);
+  const wsPnuOk = !expectedSpatial.pnu || merged?.pnu === expectedSpatial.pnu;
+  checks.push({
+    name: "Workspace Summary coords/pnu",
+    ok: wsCoordsOk && wsPnuOk,
+    detail: `lat=${merged?.lat ?? "none"}, lng=${merged?.lng ?? "none"}, pnu=${merged?.pnu ?? "none"}`,
+  });
+
+  // 2. Live Map & Cadastral API PNG health
+  if (!skipLiveHttp && expectedCoords) {
+    const mapProbe = await probeLivePng(
+      `${DEFAULT_BASE_URL}/api/public/map/static?lat=${expectedCoords.lat}&lng=${expectedCoords.lng}&w=768&h=320&level=3`
+    );
+    checks.push({ name: "Live /api/public/map/static", ok: mapProbe.ok, detail: mapProbe.detail });
+    if (expectedSpatial.pnu) {
+      const cadProbe = await probeLivePng(
+        `${DEFAULT_BASE_URL}/api/public/map/cadastral?pnu=${expectedSpatial.pnu}&lat=${expectedCoords.lat}&lng=${expectedCoords.lng}`
+      );
+      checks.push({ name: "Live /api/public/map/cadastral", ok: cadProbe.ok, detail: cadProbe.detail });
+    }
+  }
+
+  // 3. Web IM (/im-lite/[buildingId]) Hydration
+  const webIm: any = await fetchIMData(
+    buildingId,
+    undefined,
+    { userId: wsRow?.owner_id || docRow.owner_id, isAdmin: false } as any
+  );
+  const webPhotos: any[] = Array.isArray(webIm?.photos) ? webIm.photos : [];
+  const webBadCaptions = webPhotos
+    .map((p) => String(p?.caption || p?.label || "").trim())
+    .filter((c) => c && isRawUploadFilenameCaption(c));
+  const webCoordsOk = isValidKoreaCoord(webIm?.coordinates?.lat, webIm?.coordinates?.lng);
+  const webCadOk = !expectedSpatial.pnu || Boolean(webIm?.cadastralMapImage || webIm?.enrichment?.cadastralMapImage);
+  const webTitle = String(webIm?.blindName || "").trim();
+  const webOk =
+    Boolean(webIm) &&
+    Boolean(webTitle) &&
+    webTitle !== "상업용 빌딩" &&
+    webCoordsOk &&
+    webCadOk &&
+    webBadCaptions.length === 0;
+  checks.push({
+    name: "Web IM (/im-lite) 5-element parity",
+    ok: webOk,
+    detail: `title="${webTitle}", coords=${webCoordsOk}, cad=${webCadOk}, photos=${webPhotos.length}, badCaptions=${JSON.stringify(webBadCaptions)}`,
+  });
+
+  // 4. Real PPTX Render + ZIP XML/Media 5-Element Completeness
+  const renderer = new MobileImPptxRenderer();
+  const rendered = await renderer.render({
+    buildingId,
+    docId: docRow.id,
+    preset: "credeal_basic",
+    posture: body.investment_posture || body.investmentPosture || "income",
+    grade: "A",
+    releaseTier: "fact_om",
+    docno: body.docno || `IM-${buildingId.slice(0, 6).toUpperCase()}`,
+    doc: {
+      title: docRow.title || body.buildingName || "투자설명서",
+      body,
+      sections: body.sections || [],
+      created_at: docRow.created_at,
+      updated_at: docRow.updated_at,
+    } as any,
+    building: {
+      id: buildingId,
+      raw_address: body.ssot_summary?.address || body.address || "",
+      address: body.ssot_summary?.address || body.address || "",
+      lat: expectedCoords?.lat,
+      lng: expectedCoords?.lng,
+      pnu: expectedSpatial.pnu,
+    },
+    broker: {
+      display_name: brokerProfile.displayName,
+      representative_name: brokerProfile.representativeName,
+      company_name: brokerProfile.company,
+      phone: brokerProfile.phone,
+      registration_no: brokerProfile.registrationNo,
+      office_address: brokerProfile.officeAddress,
+    },
+    provenance: body.provenance || {},
+  });
+
+  const zip = new AdmZip(rendered.buffer);
+  const slideEntries = zip
+    .getEntries()
+    .filter((e) => /^ppt\/slides\/slide\d+\.xml$/.test(e.entryName))
+    .sort((a, b) => Number(a.entryName.match(/\d+/)![0]) - Number(b.entryName.match(/\d+/)![0]));
+
+  const mediaDims = new Map<string, { w: number; h: number; format: string; kb: number }>();
+  for (const m of zip.getEntries().filter((e) => e.entryName.startsWith("ppt/media/"))) {
+    const fname = m.entryName.replace("ppt/media/", "");
+    const buf = m.getData();
+    try {
+      const md = await sharp(buf).metadata();
+      mediaDims.set(fname, {
+        w: md.width || 0,
+        h: md.height || 0,
+        format: md.format || "unknown",
+        kb: Math.round(buf.length / 1024),
+      });
+    } catch {
+      mediaDims.set(fname, { w: 0, h: 0, format: "non-raster", kb: Math.round(buf.length / 1024) });
+    }
+  }
+
+  let hasCoverTitle = false;
+  let hasCoverPhoto = bodyPhotos.length === 0;
+  let coverTitleText = "";
+  let hasLocationMap = false;
+  let hasCadastralImg = !expectedSpatial.pnu;
+  let hasRentRollSlide = bodyRentRoll.length === 0;
+  let hasRentRollPoison = false;
+  let hasGalleryPhotos = bodyPhotos.length === 0;
+  const galleryBadCaptions: string[] = [];
+
+  for (let i = 0; i < slideEntries.length; i++) {
+    const s = slideEntries[i];
+    const xml = s.getData().toString("utf8");
+    const texts = extractSlideTexts(xml);
+    const joined = texts.join(" | ");
+    const imgs = extractSlideImages(zip, s.entryName);
+
+    if (i === 0) {
+      // Slide 1 Cover
+      const nonBoilerplate = texts.filter(
+        (t) =>
+          !/INVESTMENT MEMORANDUM|매각 투자설명서|PROPERTY EXTERIOR|JS부동산중개법인|대표자|사무소 소재지/i.test(t)
+      );
+      coverTitleText = nonBoilerplate.find((t) => t.length >= 4 && !/^\d{4}\.\d{2}/.test(t)) || "";
+      hasCoverTitle = Boolean(coverTitleText) && coverTitleText !== "상업용 빌딩";
+      if (bodyPhotos.length > 0) {
+        hasCoverPhoto = imgs.some((fn) => (mediaDims.get(fn)?.w ?? 0) >= 400);
+      }
+    }
+
+    if (/LOCATION|입지 및 교통/i.test(joined)) {
+      hasLocationMap = imgs.some((fn) => (mediaDims.get(fn)?.w ?? 0) >= 800);
+    }
+
+    if (/LAND &|토지 정보 및 공법/i.test(joined)) {
+      if (expectedSpatial.pnu) {
+        hasCadastralImg = imgs.some((fn) => {
+          const dim = mediaDims.get(fn);
+          return Boolean(dim && dim.w >= 800 && dim.format === "png");
+        });
+      }
+    }
+
+    if (/RENT ROLL|렌트롤 및 스태킹/i.test(joined)) {
+      hasRentRollSlide = true;
+      if (/\bNaN\b|\bundefined\b|Infinity/i.test(joined)) {
+        hasRentRollPoison = true;
+      }
+    }
+
+    if (/GALLERY|현장 사진|외부·전경 사진|내부·층별 사진/i.test(joined)) {
+      if (imgs.length > 0) hasGalleryPhotos = true;
+      for (const t of texts) {
+        if (
+          /^(?:\d{2}|PROPERTY GALLERY|현장 사진.*|외부·전경.*|내부·층별.*|IM-[A-Z0-9-]+)$/i.test(t) ||
+          t.includes("|")
+        ) {
+          continue;
+        }
+        if (isRawUploadFilenameCaption(t)) {
+          galleryBadCaptions.push(t);
+        }
+      }
+    }
+  }
+
+  checks.push({
+    name: "PPTX 표지 (Cover title & photo)",
+    ok: hasCoverTitle && hasCoverPhoto,
+    detail: `title="${coverTitleText}", coverPhoto=${hasCoverPhoto}, slides=${rendered.slideCount}, size=${Math.round(rendered.fileSizeBytes / 1024)}KB`,
+  });
+  checks.push({
+    name: "PPTX 입지 지도 (Location map)",
+    ok: hasLocationMap,
+    detail: hasLocationMap ? "1120x840 static map + POI overlay embedded" : "MISSING map image on Location slide",
+  });
+  checks.push({
+    name: "PPTX 토지 지적도 (Cadastral PNG)",
+    ok: hasCadastralImg,
+    detail: hasCadastralImg ? "V-World cadastral PNG embedded" : "MISSING cadastral PNG on Land slide",
+  });
+  checks.push({
+    name: "PPTX 렌트롤 (Rent roll integrity)",
+    ok: hasRentRollSlide && !hasRentRollPoison,
+    detail: `slide=${hasRentRollSlide}, rows=${bodyRentRoll.length}, poison=${hasRentRollPoison}`,
+  });
+  checks.push({
+    name: "PPTX 사진 갤러리 (Photos & clean captions)",
+    ok: hasGalleryPhotos && galleryBadCaptions.length === 0,
+    detail: `photosEmbedded=${hasGalleryPhotos}, badCaptions=${JSON.stringify(galleryBadCaptions)}`,
+  });
+
+  return { label, buildingId, docId: docRow.id, checks };
+}
+
+async function main() {
+  const { buildingId, ownerId, skipLiveHttp, limit } = parseArgs();
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) {
+    console.error("[im-live-parity-gate] Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+    process.exit(1);
+  }
+
+  const sb = createClient(url, key);
+  const [{ data: prof }, { data: bp }] = await Promise.all([
+    sb.from("profiles").select("display_name,company,phone").eq("id", ownerId).maybeSingle(),
+    sb
+      .from("broker_profiles")
+      .select("representative_name,office_reg_number,office_address")
+      .eq("user_id", ownerId)
+      .maybeSingle(),
+  ]);
+
+  const brokerProfile = {
+    displayName: prof?.display_name || "담당 중개사",
+    representativeName: bp?.representative_name || prof?.display_name,
+    company: prof?.company || "",
+    phone: prof?.phone || "",
+    registrationNo: bp?.office_reg_number || "",
+    officeAddress: bp?.office_address || "",
+  };
+
+  let wsQuery = sb
+    .from("workspace_items")
+    .select("*")
+    .eq("owner_id", ownerId)
+    .eq("kind", "im")
+    .is("deleted_at", null)
+    .not("building_id", "is", null)
+    .order("updated_at", { ascending: false });
+
+  if (buildingId) {
+    wsQuery = wsQuery.eq("building_id", buildingId);
+  }
+
+  const { data: wsRows, error: wsErr } = await wsQuery.limit(10);
+  if (wsErr) {
+    console.error("[im-live-parity-gate] Failed to query workspace_items:", wsErr.message);
+    process.exit(1);
+  }
+
+  const targets: Array<{ wsRow: any; docRow: any }> = [];
+  for (const ws of wsRows || []) {
+    if (targets.length >= limit) break;
+    const { data: doc } = await sb
+      .from("document_objects")
+      .select("*")
+      .eq("building_id", ws.building_id)
+      .in("document_type", ["mobile_im", "im_lite", "im_lite_draft"])
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!doc) continue;
+    const photosLen = (doc.body?.photos_v2 || doc.body?.photos || []).length;
+    if (!buildingId && photosLen === 0) continue; // prefer rich real listings with photos for default 5-element audit
+    targets.push({ wsRow: ws, docRow: doc });
+  }
+
+  if (targets.length === 0) {
+    console.error("[im-live-parity-gate] No eligible IM documents found for audit.");
+    process.exit(1);
+  }
+
+  console.log(`\n=== IM Live DB Parity & 5-Element Gate (${targets.length} target(s)) ===\n`);
+
+  let totalFails = 0;
+  for (const t of targets) {
+    const report = await auditOneBuilding({
+      sb,
+      wsRow: t.wsRow,
+      docRow: t.docRow,
+      brokerProfile,
+      skipLiveHttp,
+    });
+    console.log(`\n[${report.label}] buildingId=${report.buildingId}`);
+    for (const c of report.checks) {
+      const mark = c.ok ? "PASS" : "FAIL";
+      if (!c.ok) totalFails += 1;
+      console.log(`  [${mark}] ${c.name}: ${c.detail}`);
+    }
+  }
+
+  console.log(`\n=== SUMMARY: ${totalFails === 0 ? "ALL PASSED" : `${totalFails} FAILED`} ===`);
+  process.exit(totalFails === 0 ? 0 : 1);
+}
+
+main().catch((err) => {
+  console.error("[im-live-parity-gate] Fatal error:", err);
+  process.exit(1);
+});

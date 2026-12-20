@@ -28,6 +28,7 @@ import {
   type ImAxiosHighlight,
   type ImPhotoEntry,
 } from "./im-workspace-types";
+import { pickCanonicalCoverPhoto } from "@/lib/im-lite/canonical-im-fields";
 
 const SLIDE_NO_TO_UNIT_ID: Record<string, string> = {
   "01": "im-unit-cover",
@@ -585,8 +586,7 @@ export function ImSlideVisualCard({
     activeUnitId === slideUnitId ||
     (semanticId === "02" &&
       Boolean(activeUnitId?.startsWith("im-unit-highlight-")));
-  const explicitCoverIdx = photoEntries.findIndex((p) => p.isCover === true);
-  const coverPhotoEntry = photoEntries[explicitCoverIdx >= 0 ? explicitCoverIdx : 0];
+  const coverPhotoEntry = pickCanonicalCoverPhoto(photoEntries);
   const coverSrc = coverPhotoEntry
     ? resolveRenderablePhotoSrc(coverPhotoEntry)
     : undefined;
