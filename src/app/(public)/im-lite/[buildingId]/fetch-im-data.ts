@@ -9,6 +9,7 @@ import { readBuilding } from "@/domain/building/im-core/read-building";
 import { getDemoMobileIM } from "@/lib/demo/mobile-im-demo-data";
 import { computeDataQualityBadge } from "@/domain/building/mobile-im/data-quality-badge";
 import { resolveEnrichment } from "@/domain/building/im-core/resolve-enrichment";
+import { buildBasicLocationRightData } from "@/domain/building/mobile-im/pptx/location-facts-builder";
 import { stripLegacyNameMask } from "@/domain/building/mobile-im/guardrails";
 import { getTierAllowedSections, TIER_CONFIG, type ReleaseTier } from "@/domain/building/im-core/release-tier";
 import type { MobileIMDocument } from "@/lib/demo/mobile-im-demo-data";
@@ -817,6 +818,53 @@ function attachInboxGovernanceOverlay(
     : null;
   (doc as any).correctionNotice = correctionNotice;
   (doc as any).isOwner = Boolean(isOwner);
+
+  // Wave 1 (Slide 6 parity): Hydrate `pptx_sections.location.right.locationGrades` via the
+  // exact same `buildBasicLocationRightData` builder used by PPTX/PDF Slide 03 so mobile IM
+  // never shows `확인 필요 ○○○○` when PDF already computed `우수 ●●●●` from enrichment/POI.
+  try {
+    const existingGrades = (doc as any).pptx_sections?.location?.right?.locationGrades;
+    if (!Array.isArray(existingGrades) || existingGrades.length !== 4) {
+      const enrichObj = ((doc as any).enrichment || sourceMeta?.enrichment || {}) as Record<string, any>;
+      const ssotObj = ((doc as any).ssotSummary || sourceMeta?.ssot_summary || {}) as Record<string, any>;
+      const builtLoc = buildBasicLocationRightData({
+        ssot: ssotObj,
+        building: {
+          address: ssotObj.address || ssotObj.raw_address || (doc as any).address,
+          pnu: (doc as any).pnu || ssotObj.pnu,
+        },
+        externalPoi: enrichObj.externalPoi ?? enrichObj.poi ?? sourceMeta?.externalPoi ?? {},
+        landmarkPool: enrichObj.landmarkPool ?? null,
+        landUsePlan: enrichObj.landUsePlan ?? null,
+        buildingRegister: enrichObj.buildingRegister ?? null,
+        locationFacts: enrichObj.locationFacts ?? null,
+        landPriceHistory: enrichObj.landPriceHistory ?? ssotObj.landPriceHistory ?? null,
+        apartmentHouseholds: enrichObj.apartmentHouseholds ?? null,
+        brokerExtras: (doc as any).broker_extras ?? sourceMeta?.broker_extras ?? null,
+      });
+      if (Array.isArray(builtLoc.locationGrades) && builtLoc.locationGrades.length === 4) {
+        const hasAnyResolved = builtLoc.locationGrades.some((g) => g.grade && g.grade !== "확인 필요");
+        if (hasAnyResolved) {
+          const prevPptx = ((doc as any).pptx_sections || {}) as Record<string, any>;
+          const prevLoc = (prevPptx.location || {}) as Record<string, any>;
+          const prevRight = (prevLoc.right || {}) as Record<string, any>;
+          (doc as any).pptx_sections = {
+            ...prevPptx,
+            location: {
+              ...prevLoc,
+              right: {
+                ...prevRight,
+                locationGrades: builtLoc.locationGrades,
+              },
+            },
+          };
+        }
+      }
+    }
+  } catch {
+    // Non-blocking fallback to existing manual/default location signal resolution
+  }
+
   return doc;
 }
 

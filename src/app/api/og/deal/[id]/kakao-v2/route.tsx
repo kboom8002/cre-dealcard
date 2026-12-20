@@ -38,10 +38,10 @@ const QUADRANT_TEXT_BASE_STYLE = {
 };
 
 const QUADRANT_LABEL_STYLE = {
-  fontSize: '38px',
+  fontSize: '44px',
   fontWeight: 800,
   letterSpacing: '0.02em',
-  color: '#CBD5E1',
+  color: '#E2E8F0',
   marginBottom: '8px',
 };
 

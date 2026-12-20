@@ -274,6 +274,10 @@ function ImWorkspaceInner() {
   const [ledgerBuildingNameHint, setLedgerBuildingNameHint] = useState<string | null>(null);
   const [actionAlert, setActionAlert] = useState<string | null>(null);
   const [actionAlertCode, setActionAlertCode] = useState<string | null>(null);
+  const [alertScrollNonce, setAlertScrollNonce] = useState(0);
+  const bumpAlertScrollNonce = useCallback(() => {
+    setAlertScrollNonce((n) => n + 1);
+  }, []);
   const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
   const [statutoryMissingLabels, setStatutoryMissingLabels] = useState<string[]>([]);
   const is422RecoveringStateTuple = useState(false);
@@ -2651,6 +2655,44 @@ function ImWorkspaceInner() {
     }
   };
 
+  useEffect(() => {
+    if (!actionAlert || alertScrollNonce === 0 || typeof window === "undefined") return;
+    const scrollToAlertTop = () => {
+      const scroller = editorScrollContainerRef.current;
+      if (scroller) {
+        if (typeof scroller.scrollTo === "function") {
+          scroller.scrollTo({ top: 0, behavior: "auto" });
+        }
+        scroller.scrollTop = 0;
+      }
+      if (typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
+      }
+      const banner = document.querySelector<HTMLElement>('[data-testid="im-action-alert-bar"]');
+      if (banner) {
+        if (typeof banner.scrollIntoView === "function") {
+          banner.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        try {
+          banner.focus({ preventScroll: true });
+        } catch {
+          // ignore focus errors in non-interactive environments
+        }
+      }
+    };
+    const rafId =
+      typeof window.requestAnimationFrame === "function"
+        ? window.requestAnimationFrame(scrollToAlertTop)
+        : null;
+    const timerId = window.setTimeout(scrollToAlertTop, 90);
+    return () => {
+      if (rafId !== null && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(rafId);
+      }
+      window.clearTimeout(timerId);
+    };
+  }, [actionAlert, actionAlertCode, alertScrollNonce, activeEditorTab]);
+
   const guardIncompleteRentRollForPublishOrExport = (actionLabel: string): boolean => {
     if (!shouldEnforceRentRollYieldCompleteness(investmentPosture)) {
       return true;
@@ -2678,28 +2720,15 @@ function ImWorkspaceInner() {
       const offendingLabel = offendingRow
         ? `${offendingRow.floor || ""} ${offendingRow.unit || ""}`.trim()
         : "";
-      if (firstMissingId) {
-        setActiveRentRollRowId(firstMissingId);
-      }
+      // Do NOT auto-focus a specific rent-roll row here; MobileRentRollCards scrolls past the top alert.
+      // Broker can jump straight to the first empty row via the [첫 빈칸 호실로 이동] CTA in the top alert.
+      pendingErrorJumpRef.current = true;
       navigateToStep("rentroll", "error-jump");
       setActionAlertCode("IM_RENTROLL_AMOUNTS_INCOMPLETE");
       setActionAlert(
         `${offendingLabel ? `${offendingLabel} 등 ` : ""}임대료를 확인할 호실이 ${missingCount}개 남아 있어 확정 수익률이 포함된 ${actionLabel}을(를) 보류했어요. 통합계약(타 층에 금액 합산) 또는 미확인 전환으로 바로 발행할 수 있습니다.`
       );
-      if (typeof window !== "undefined") {
-        const scrollTopNow = () => {
-          editorScrollContainerRef.current?.scrollTo?.({ top: 0, behavior: "auto" });
-          if (editorScrollContainerRef.current) editorScrollContainerRef.current.scrollTop = 0;
-          if (typeof window.scrollTo === "function") {
-            window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
-          }
-        };
-        if (typeof window.requestAnimationFrame === "function") {
-          window.requestAnimationFrame(scrollTopNow);
-        } else {
-          scrollTopNow();
-        }
-      }
+      bumpAlertScrollNonce();
       showUndoToast({
         message: `${offendingLabel ? `${offendingLabel} 등 ` : ""}임대료 미입력 호실(${missingCount}개)을 확인해 주세요. 상단에서 원클릭으로 해결할 수 있어요.`,
         variant: "warning",
@@ -2717,6 +2746,7 @@ function ImWorkspaceInner() {
       setActionAlert(
         `희망 매매가(${askingPriceManwon.toLocaleString()}만 원)가 보증금 합계(${totalDepositManwon.toLocaleString()}만 원) 이하여서 실투자금 분모를 계산할 수 없어요. 확인 후 ${actionLabel}을(를) 진행해 주세요.`
       );
+      bumpAlertScrollNonce();
       return false;
     }
     return true;
@@ -2732,6 +2762,7 @@ function ImWorkspaceInner() {
       setActionAlert(
         `업로드 중인 사진이 ${uploadingCount}장 남아 있어 ${actionLabel}을(를) 잠시 보류했어요. 완료된 뒤 다시 눌러 주세요.`
       );
+      bumpAlertScrollNonce();
       return false;
     }
     const payloadCheck = buildPhotosPayloadDetailed(entries);
@@ -2745,6 +2776,7 @@ function ImWorkspaceInner() {
       setActionAlert(
         `미저장 사진이 ${totalUnresolved}장 있어 ${actionLabel}을(를) 보류했어요. 4단계에서 [재시도] 또는 [목록에서 제외] 후 진행해 주세요.`
       );
+      bumpAlertScrollNonce();
       return false;
     }
     return true;
@@ -2765,7 +2797,7 @@ function ImWorkspaceInner() {
     setActionAlert(
       `핵심 장점 카드 ${firstBad.idx + 1}번의 수치(${firstBad.res.staleTokens[0] || firstBad.res.items[0]?.targetLabel || "이전 기준"})가 최신 입력·임대현황과 다릅니다. 카드를 최신 수치로 반영하거나 '과거 기준으로 표시'로 기준을 밝힌 뒤 ${actionLabel}을(를) 진행해 주세요.`
     );
-    sync.focusEditorUnit(`im-unit-highlight-${firstBad.idx}`);
+    bumpAlertScrollNonce();
     return false;
   };
 
@@ -2895,7 +2927,6 @@ function ImWorkspaceInner() {
       }
       if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
         if (selectedIdRef.current === targetId) {
-          const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
           pendingErrorJumpRef.current = true;
           navigateToStep("axios_brief", "error-jump");
           setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
@@ -2903,7 +2934,7 @@ function ImWorkspaceInner() {
             data?.error ||
               "핵심 장점 카드에 최신 임대·매가와 다른 구버전 수치가 남아 있어 발행할 수 없습니다."
           );
-          sync.focusEditorUnit(`im-unit-highlight-${firstIdx}`);
+          bumpAlertScrollNonce();
         }
         return null;
       }
@@ -2920,6 +2951,7 @@ function ImWorkspaceInner() {
           setActionAlert(
             `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}`
           );
+          bumpAlertScrollNonce();
         }
         return null;
       }
@@ -2937,6 +2969,7 @@ function ImWorkspaceInner() {
                 ? "연결된 딜카드와 연면적 구간이 달라 최신 설정(블라인드 포함)이 저장되지 않았습니다. 딜카드 면적을 맞추거나 새 IM으로 작성한 뒤 다시 시도해 주세요."
                 : `${actionLabel} 준비 중 입력값 확인이 필요합니다.`)
           );
+          bumpAlertScrollNonce();
         }
         return null;
       }
@@ -3217,6 +3250,13 @@ function ImWorkspaceInner() {
           (typeof data?.shareToken === "string" && data.shareToken.trim()) ||
           (typeof data?.link?.token === "string" && data.link.token.trim()) ||
           "";
+        const rawShortUrl =
+          typeof data?.shortShareUrl === "string" ? data.shortShareUrl.trim() : "";
+        const fullShortUrl = rawShortUrl
+          ? /^https?:\/\//i.test(rawShortUrl)
+            ? rawShortUrl
+            : `${origin}${rawShortUrl.startsWith("/") ? "" : "/"}${rawShortUrl}`
+          : "";
         const rawUrl = typeof data?.shareUrl === "string" ? data.shareUrl.trim() : "";
         const fullUrl = rawUrl
           ? /^https?:\/\//i.test(rawUrl)
@@ -3224,11 +3264,12 @@ function ImWorkspaceInner() {
             : `${origin}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`
           : "";
         const tokenizedUrl =
-          fullUrl && /[?&]token=[^&#\s]+/i.test(fullUrl)
+          fullShortUrl ||
+          (fullUrl && /[?&]token=[^&#\s]+/i.test(fullUrl)
             ? fullUrl
             : token
             ? `${origin}/im-lite/${encodeURIComponent(targetBuildingId)}?token=${encodeURIComponent(token)}`
-            : "";
+            : "");
         if (!res.ok || !tokenizedUrl) {
           setActionAlert(
             (typeof data?.error === "string" && data.error.trim()) ||
@@ -3520,14 +3561,13 @@ function ImWorkspaceInner() {
             ? " (기존 고객 공개본과 현재 작업 초안은 안전하게 보존되었습니다.)"
             : "";
         if (res.status === 422 && data?.code === "IM_STALE_HIGHLIGHT_NUMBERS") {
-          const firstIdx = unresolvedStaleHighlights[0]?.idx ?? 0;
           pendingErrorJumpRef.current = true;
           navigateToStep("axios_brief", "error-jump");
           setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
           setActionAlert(
             `${data?.error || "핵심 장점 카드에 최신 임대·매가와 다른 구버전 수치가 남아 있어 발행할 수 없습니다."}${preserveHint}`
           );
-          sync.focusEditorUnit(`im-unit-highlight-${firstIdx}`);
+          bumpAlertScrollNonce();
         } else if (
           res.status === 422 &&
           (data?.code === "STATUTORY_DISCLOSURE_INCOMPLETE" || data?.missingLabels)
@@ -3543,6 +3583,7 @@ function ImWorkspaceInner() {
           setActionAlert(
             `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}${preserveHint}`
           );
+          bumpAlertScrollNonce();
         } else if (
           res.status === 422 &&
           (data?.code === "AREA_BAND_MISMATCH" ||
@@ -3558,6 +3599,7 @@ function ImWorkspaceInner() {
                 : "입력 내용을 확인한 뒤 다시 발행해 주세요.")
             }${preserveHint}`
           );
+          bumpAlertScrollNonce();
         } else {
           setActionAlertCode(null);
           setActionAlert(

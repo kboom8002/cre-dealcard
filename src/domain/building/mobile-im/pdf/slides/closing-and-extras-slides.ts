@@ -23,7 +23,16 @@ export function renderGallerySlide(
         ? data.photoUrls.map((u: string) => ({ url: u }))
         : [];
   const visible = photos.filter((p) => p && (p.resolvedUri || p.url)).slice(0, 6);
-  const colsClass = visible.length === 1 ? 'gal-1' : visible.length <= 2 ? 'gal-2' : visible.length <= 4 ? 'gal-2x2' : 'gal-3x2';
+  const colsClass =
+    visible.length === 1
+      ? 'gal-1'
+      : visible.length <= 2
+        ? 'gal-2'
+        : visible.length === 3
+          ? 'gal-hero-3'
+          : visible.length <= 4
+            ? 'gal-2x2'
+            : 'gal-3x2';
 
   const bodyHtml =
     visible.length > 0

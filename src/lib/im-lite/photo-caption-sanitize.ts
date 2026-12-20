@@ -48,3 +48,17 @@ export function sanitizePhotoCaption(raw: unknown): string {
   }
   return normalized;
 }
+
+/**
+ * Strips trailing Korean conversational/declarative endings from cover photo badge captions
+ * (e.g. "건물전경입니다" -> "건물전경", "외관 사진이에요" -> "외관 사진") for institutional tone.
+ */
+export function sanitizeCoverPhotoBadgeCaption(raw: unknown): string {
+  const base = sanitizePhotoCaption(raw);
+  if (!base) return "";
+  const stripped = base
+    .replace(/[.。!！~]+$/g, "")
+    .replace(/\s*(?:입니다|이에요|예요|해요|합니다|됩니다|보입니다|있음|함|임)$/u, "")
+    .trim();
+  return stripped || base;
+}

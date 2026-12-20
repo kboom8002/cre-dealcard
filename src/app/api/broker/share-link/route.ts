@@ -215,12 +215,16 @@ export async function POST(req: NextRequest) {
           token: issued.token,
           shareToken: issued.token,
           shareUrl: issued.shareUrl,
+          shortCode: issued.shortCode,
+          shortShareUrl: issued.shortShareUrl,
           link: {
             token: issued.token,
             dealId: cleanBuildingId,
             buildingId: cleanBuildingId,
             brokerId: callerId,
             expiresAt: issued.expiresAt,
+            shortCode: issued.shortCode,
+            shortShareUrl: issued.shortShareUrl,
           },
         },
         { status: 201 }

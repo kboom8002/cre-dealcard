@@ -215,6 +215,22 @@ export function extractCommonLeaseNote(notes: string[]): { common: string; notes
  * 1) floor_leases 기반 층별 상세 테이블 (Basic: 10열 / Pro: 7열)
  * 2) floor_leases·마크다운 표가 모두 없을 때 ssot_summary 기반 요약 합성
  */
+export function normalizeLeaseExpiryDisplay(raw: unknown): string {
+  const s = String(raw ?? '').trim();
+  if (!s || s === '-') return '-';
+  const full = s.match(/^(\d{2}|\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
+  if (full) {
+    const yy = full[1].length === 2 ? `20${full[1]}` : full[1];
+    return `${yy}.${full[2].padStart(2, '0')}.${full[3].padStart(2, '0')}`;
+  }
+  const ym = s.match(/^(\d{2}|\d{4})[-./](\d{1,2})$/);
+  if (ym) {
+    const yy = ym[1].length === 2 ? `20${ym[1]}` : ym[1];
+    return `${yy}.${ym[2].padStart(2, '0')}`;
+  }
+  return s;
+}
+
 export function bindRentRollTable(
   doc: { body: Record<string, any> },
   cleanMarkdown: string,
@@ -318,7 +334,19 @@ export function bindRentRollTable(
       const rentCell = isGroupFollower ? SAME_AS_ABOVE : rent;
       const mgmtCell = isGroupFollower ? SAME_AS_ABOVE : mgmt;
       const totalMonth = isGroupFollower ? SAME_AS_ABOVE : totalMonthRaw;
-      const expiry = l.lease_end || l.contract_end || '-';
+      const isMergedRow =
+        isGroupFollower ||
+        l.status === 'merged_contract' ||
+        l.lease_state === '통합계약' ||
+        Boolean(l.isMergedContract);
+      const rawExpiry = l.lease_end || l.contract_end || '';
+      const normalizedExpiry = normalizeLeaseExpiryDisplay(rawExpiry);
+      const expiry =
+        normalizedExpiry !== '-'
+          ? normalizedExpiry
+          : isMergedRow
+            ? '통합계약'
+            : '-';
 
       // 임대면적: 레거시 단일 '전용면적' 열에서 복사된 대용값(area_sqm_is_proxy)은 임대면적이 아니므로 비운다
       // §9.1: 입력 단위 단일 값 (㎡ 2자리 / 평 = ㎡÷3.305785 2자리). 면적이 없으면 '-' (날조 금지)

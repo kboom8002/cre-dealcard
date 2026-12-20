@@ -234,7 +234,7 @@ export function ImBottomActionBar({
             disabled={isProvisioningSheet}
             aria-busy={isProvisioningSheet}
             onClick={onOpenStudio}
-            className="w-full min-h-[44px] px-3 py-1.5 bg-white text-[#475569] hover:text-[#1D1D1F] border border-[#64748B] rounded-[8px] font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F1F5F9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1 cursor-pointer"
+            className="hidden md:flex w-full min-h-[44px] px-3 py-1.5 bg-white text-[#475569] hover:text-[#1D1D1F] border border-[#64748B] rounded-[8px] font-semibold text-sm leading-tight break-keep text-center hover:bg-[#F1F5F9] disabled:opacity-50 disabled:cursor-not-allowed transition-colors items-center justify-center gap-1 cursor-pointer"
           >
             <span>
               {isProvisioningSheet ? "준비 중…" : "발표자료 디자인 세부 편집"}

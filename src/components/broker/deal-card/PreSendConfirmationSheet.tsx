@@ -711,22 +711,29 @@ export function PreSendConfirmationSheet({
             }`}
           >
             {effectivePublishedSummary.isPublished ? (
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span>
-                  현재 고객에게 보이는 판 · 고객 공개 중
-                  {typeof effectivePublishedSummary.version === 'number'
-                    ? ` (v${effectivePublishedSummary.version})`
-                    : ''}
-                  {hasAreaBlock
-                    ? ' · 수정본 면적 확인 필요'
-                    : effectivePublishedSummary.hasUnpublishedEdits
-                    ? ' · 수정 중인 초안 반영 전'
-                    : ' · 최신 판 반영'}
-                </span>
-                {effectivePublishedSummary.publishedAt && (
-                  <span className="text-sm font-semibold opacity-80">
-                    {formatRelativeKo(effectivePublishedSummary.publishedAt) || '반영됨'}
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span>
+                    현재 고객에게 보이는 판 · 고객 공개 중
+                    {typeof effectivePublishedSummary.version === 'number'
+                      ? ` (v${effectivePublishedSummary.version})`
+                      : ''}
+                    {hasAreaBlock
+                      ? ' · 수정본 면적 확인 필요'
+                      : effectivePublishedSummary.hasUnpublishedEdits
+                      ? ' · 수정 중인 초안 반영 전'
+                      : ' · 최신 판 반영'}
                   </span>
+                  {effectivePublishedSummary.publishedAt && (
+                    <span className="text-sm font-semibold opacity-80">
+                      {formatRelativeKo(effectivePublishedSummary.publishedAt) || '반영됨'}
+                    </span>
+                  )}
+                </div>
+                {effectivePublishedSummary.hasUnpublishedEdits && !hasAreaBlock && (
+                  <p className="text-xs font-semibold text-amber-900/90 break-keep">
+                    수정 내용은 작업실 [변경사항 공개본에 반영]을 누르면 고객 링크(/dc)에 즉시 반영됩니다.
+                  </p>
                 )}
               </div>
             ) : isAreaVerificationPending ? (
@@ -862,17 +869,18 @@ export function PreSendConfirmationSheet({
           <div className="space-y-4">
             <div data-testid="presend-block-bubble" className="space-y-1.5">
               <p className="text-sm font-extrabold text-slate-800">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
-              <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-50 text-slate-900">
-                <div className="grid grid-cols-2 border-b border-slate-200">
-                  <div className="min-w-0 p-3.5 border-r border-slate-200 text-center">
-                    <p className="text-sm font-semibold text-slate-700">{TERMS.regionLabel}</p>
-                    <p className="text-lg font-extrabold text-slate-900 mt-0.5 break-keep">
+              <div className="rounded-2xl overflow-hidden border border-slate-700 bg-[#0F172A] text-white shadow-sm">
+                <div className="h-1.5 bg-gradient-to-r from-[#D4A853] via-[#F3EBDA] to-[#B98A2E]" />
+                <div className="grid grid-cols-2 border-b border-slate-700/80">
+                  <div className="min-w-0 p-3.5 border-r border-slate-700/80 text-center">
+                    <p className="text-[13px] font-bold text-slate-300">{TERMS.regionLabel}</p>
+                    <p className="text-lg font-extrabold text-white mt-0.5 break-keep">
                       {resolvedRegion || '—'}
                     </p>
                   </div>
                   <div className="min-w-0 p-3.5 text-center">
-                    <p className="text-sm font-semibold text-slate-700">{TERMS.useLabel}</p>
-                    <p className="text-lg font-extrabold text-sky-900 mt-0.5 break-keep">
+                    <p className="text-[13px] font-bold text-slate-300">{TERMS.useLabel}</p>
+                    <p className="text-lg font-extrabold text-sky-300 mt-0.5 break-keep">
                       {resolvedUse || '—'}
                     </p>
                   </div>
@@ -882,14 +890,14 @@ export function PreSendConfirmationSheet({
                     data-testid="presend-area-chip"
                     className={`min-w-0 p-3.5 text-center ${
                       areaParts.isCompoundRange
-                        ? 'col-span-2 border-b border-slate-200'
-                        : 'border-r border-slate-200'
+                        ? 'col-span-2 border-b border-slate-700/80'
+                        : 'border-r border-slate-700/80'
                     }`}
                   >
-                    <p className="text-sm font-semibold text-slate-700">{TERMS.areaLabel}</p>
+                    <p className="text-[13px] font-bold text-slate-300">{TERMS.areaLabel}</p>
                     <p
                       className={`text-lg font-extrabold mt-0.5 leading-snug tabular-nums break-keep ${
-                        resolvedArea ? 'text-slate-900' : 'text-slate-500'
+                        resolvedArea ? 'text-white' : 'text-slate-400'
                       }`}
                     >
                       {resolvedArea ? (
@@ -911,8 +919,8 @@ export function PreSendConfirmationSheet({
                       areaParts.isCompoundRange ? 'col-span-2' : ''
                     }`}
                   >
-                    <p className="text-sm font-semibold text-slate-700">{TERMS.priceLabel}</p>
-                    <p className="text-lg font-extrabold text-amber-900 mt-0.5 tabular-nums break-keep whitespace-nowrap">
+                    <p className="text-[13px] font-bold text-slate-300">{TERMS.priceLabel}</p>
+                    <p className="text-lg font-extrabold text-[#F3D28B] mt-0.5 tabular-nums break-keep whitespace-nowrap">
                       {resolvedPriceBand || '—'}
                     </p>
                   </div>

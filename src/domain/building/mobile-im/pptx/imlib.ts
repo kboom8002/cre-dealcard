@@ -1756,7 +1756,7 @@ export const IM_EDITORIAL_SCALE = {
   L5_MIN_FLOOR: 8.0,
 } as const;
 
-/** §8.1 섹션 소제목 h=0.28 (관공서식 ■ 기호 자동 제거 + 상단 투톤 편집 룰) */
+/** §8.1 섹션 소제목 h=0.28 (관공서식 ■ 기호 자동 제거 + PDF .sec-sub-label 동일 브래스 세로 바) */
 export function sub(
   s: Slide,
   x: number,
@@ -1769,25 +1769,25 @@ export function sub(
   const editionId = getEditionId();
   const spec = getEditionSpec();
   const scale = spec.scale;
-  const ruleY = Math.max(0.36, y - 0.04);
-  const accentRuleW = Math.min(w, editionId === 'swiss_minimal_modern' ? 0.85 : 1.35);
   const useDark = Boolean(onDark) && !spec.isDarkCanvas;
+  const subH = editionId === 'heritage_comfort' ? 0.30 : 0.28;
+  const barW = 0.045;
+  const barH = 0.165;
+  const barY = y + (subH - barH) / 2;
 
-  s.addShape('line', {
-    x, y: ruleY, w, h: 0,
-    line: { color: useDark ? CD.border : C.line, width: 0.5 },
+  s.addShape('rect', {
+    x,
+    y: barY,
+    w: barW,
+    h: barH,
+    fill: { color: C.brass },
+    line: { color: C.brass, width: 0 },
   });
-  if (editionId !== 'swiss_minimal_modern') {
-    s.addShape('line', {
-      x, y: ruleY, w: accentRuleW, h: 0,
-      line: {
-        color: useDark || spec.isDarkCanvas ? C.brass : (editionId === 'heritage_comfort' || editionId === 'editorial_monograph' ? C.brass : C.ink),
-        width: 1.4,
-      },
-    });
-  }
   s.addText(cleanText, {
-    x, y, w, h: editionId === 'heritage_comfort' ? 0.30 : 0.28,
+    x: x + 0.105,
+    y,
+    w: Math.max(0.2, w - 0.105),
+    h: subH,
     fontSize: scale.L2_SUBHEAD, bold: true,
     color: useDark ? 'FFFFFF' : C.ink,
     fontFace: editionId === 'heritage_comfort' || editionId === 'editorial_monograph' ? TITLE_KR : KR,
@@ -2151,14 +2151,6 @@ export function rows(
       fill: { color: edSpec.surfaceHex },
       line: { color: C.line, width: 0.8 },
     });
-  } else if (openStyle && list.length > 0) {
-    s.addShape('line', {
-      x, y, w, h: 0,
-      line: {
-        color: isDarkZebra || editionId === 'editorial_monograph' ? C.brass : C.ink,
-        width: isIcZebra ? 1.4 : 1.1,
-      },
-    });
   }
 
   let currentY = y;
@@ -2298,7 +2290,15 @@ export function rows(
     currentY += rowH;
   });
 
+  // Draw top & bottom open-style rules AFTER all row rects so C.tint never obscures the left top border (Z-order fix).
   if (openStyle && !isFullLedger && list.length > 0) {
+    s.addShape('line', {
+      x, y, w, h: 0,
+      line: {
+        color: isDarkZebra || editionId === 'editorial_monograph' ? C.brass : C.ink,
+        width: isIcZebra ? 1.4 : 1.1,
+      },
+    });
     s.addShape('line', {
       x, y: currentY, w, h: 0,
       line: { color: isDarkZebra ? C.line : C.ink, width: isIcZebra ? 1.1 : 0.85 },

@@ -33,6 +33,22 @@ export function renderBuildingOverviewSlide(
       </tbody>
     </table>
     ${
+      priceMain || priceUnitVal
+        ? `<div class="bldg-price-cards">
+            ${
+              priceMain
+                ? `<div class="bp-card primary"><span>${esc(priceLabel)}</span><b>${esc(priceMain)}</b></div>`
+                : ''
+            }
+            ${
+              priceUnitVal
+                ? `<div class="bp-card"><span>${esc(priceUnitLabel)}</span><b>${esc(priceUnitVal)}</b></div>`
+                : ''
+            }
+          </div>`
+        : ''
+    }
+    ${
       devPlanRows.length > 0
         ? `<div style="margin-top:8px;background:var(--tint);border:1px solid var(--line);border-left:4px solid var(--brass);border-radius:4px;padding:7px 11px;">
             <div style="font-size:11px;font-weight:900;color:var(--brassInk);margin-bottom:4px;">개발 검토안 (중개인 제공 · 미검증)</div>
@@ -58,22 +74,6 @@ export function renderBuildingOverviewSlide(
       }
       <div class="photo-cap">${esc(data.photoCaption || (data.isV25 ? '대상 자산 외관 현황' : '대상 자산 외관 및 도로 접면 현황'))}</div>
     </div>
-    ${
-      priceMain || priceUnitVal
-        ? `<div class="bldg-price-cards">
-            ${
-              priceMain
-                ? `<div class="bp-card primary"><span>${esc(priceLabel)}</span><b>${esc(priceMain)}</b></div>`
-                : ''
-            }
-            ${
-              priceUnitVal
-                ? `<div class="bp-card"><span>${esc(priceUnitLabel)}</span><b>${esc(priceUnitVal)}</b></div>`
-                : ''
-            }
-          </div>`
-        : ''
-    }
   </div>`;
 
   return renderSlideChrome(

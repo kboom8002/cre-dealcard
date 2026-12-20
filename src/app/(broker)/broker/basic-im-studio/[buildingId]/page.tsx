@@ -831,7 +831,61 @@ function BasicImStudioInner({
   const passedCount = qualityChecks.filter(c => c.passed).length;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-56px)] bg-[#F1F5F9] text-[#0F172A]">
+    <div className="flex flex-col min-h-[calc(100vh-56px)] md:h-[calc(100vh-56px)] bg-[#F1F5F9] text-[#0F172A]">
+      {/* Mobile (<768px) Clean Read-Only 16:9 Slide Viewer */}
+      <section
+        data-testid="studio-mobile-readonly-view"
+        className="flex md:hidden flex-col gap-3 p-4"
+      >
+        <div className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-950 break-keep">
+          세부 슬라이드 디자인 편집은 PC 화면에서 지원됩니다. 모바일에서는 완성본 미리보기와 다운로드만 이용할 수 있습니다.
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            disabled={navigatingBack}
+            onClick={() => void handleNavigateBack()}
+            className="min-h-[44px] px-3 py-2 rounded-lg text-sm font-extrabold border border-[#CBD5E1] bg-white text-[#0F172A] shrink-0"
+          >
+            ← 제안서 입력으로 돌아가기
+          </button>
+        </div>
+        <SlidePreview
+          slide={currentSlide}
+          totalSlides={slides.length}
+          visibleSlideNumber={selectedIndex + 1}
+          buildingContext={project.buildingContext}
+          disclosurePolicy={resolvedDisclosure}
+          onPrevSlide={
+            selectedIndex > 0 ? () => setSelectedIndex(i => Math.max(0, i - 1)) : undefined
+          }
+          onNextSlide={
+            selectedIndex < slides.length - 1
+              ? () => setSelectedIndex(i => Math.min(slides.length - 1, i + 1))
+              : undefined
+          }
+        />
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading || downloadingPdf}
+            className="min-h-[48px] px-3 py-2 bg-[#1D4ED8] text-white rounded-xl text-sm font-extrabold disabled:opacity-50"
+          >
+            {downloading ? 'PPTX 준비 중…' : 'PPTX 다운로드'}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleDownloadPdf()}
+            disabled={downloading || downloadingPdf}
+            className="min-h-[48px] px-3 py-2 bg-white border border-[#64748B] text-[#0F172A] rounded-xl text-sm font-extrabold disabled:opacity-50"
+          >
+            {downloadingPdf ? 'PDF 준비 중…' : 'PDF 저장'}
+          </button>
+        </div>
+      </section>
+
+      <div className="hidden md:flex flex-col flex-1 min-h-0">
       {/* Top Studio Header Bar */}
       <header className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-b border-[#CBD5E1] bg-white shrink-0 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
@@ -1145,6 +1199,7 @@ function BasicImStudioInner({
             totalSlides={slides.length}
             visibleSlideNumber={selectedIndex + 1}
             buildingContext={project.buildingContext}
+            disclosurePolicy={resolvedDisclosure}
             onInlineChange={handleFieldChange}
             onTitleChange={t => handleFieldChange('title', t)}
             onKickerChange={k => handleFieldChange('kicker', k)}
@@ -1181,6 +1236,7 @@ function BasicImStudioInner({
             postureLabel={postureLabel}
           />
         </div>
+      </div>
       </div>
 
       {/* Keyboard Shortcut Help Modal */}
@@ -1242,6 +1298,7 @@ function BasicImStudioInner({
             totalSlides={slides.length}
             visibleSlideNumber={selectedIndex + 1}
             buildingContext={project.buildingContext}
+            disclosurePolicy={resolvedDisclosure}
             onInlineChange={handleFieldChange}
             onTitleChange={t => handleFieldChange('title', t)}
             onKickerChange={k => handleFieldChange('kicker', k)}

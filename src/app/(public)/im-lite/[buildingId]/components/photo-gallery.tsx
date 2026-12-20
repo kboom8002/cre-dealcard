@@ -69,7 +69,7 @@ export function PhotoGallery({
   const touchStartX = useRef(0);
 
   // Build and sort: map first → order-based → rest (max 12 photos)
-  const sortedItems = useMemo(() => {
+  const { sortedItems, totalValidCount } = useMemo(() => {
     const raw = [...(photos || [])];
     const mapItems = raw.filter((i) => i.type === "map");
     const nonPhotoTypes = new Set(["floor_plan", "document", "business_card", "location_map", "district_plan_map", "cadastral", "land_plan"]);
@@ -87,11 +87,13 @@ export function PhotoGallery({
         if (aHero !== bHero) return aHero - bHero;
         return (a.order ?? 99) - (b.order ?? 99);
       });
-    return [...mapItems, ...photoItems.slice(0, 12)];
+    return {
+      sortedItems: [...mapItems, ...photoItems.slice(0, 12)],
+      totalValidCount: mapItems.length + photoItems.length,
+    };
   }, [photos, coordinates, blindName]);
 
-  const totalOriginal = (photos?.length ?? 0) + (coordinates ? 1 : 0);
-  const overflowCount = Math.max(0, totalOriginal - sortedItems.length);
+  const overflowCount = Math.max(0, totalValidCount - sortedItems.length);
 
   const handleScroll = useCallback(() => {
     if (!scrollRef.current) return;

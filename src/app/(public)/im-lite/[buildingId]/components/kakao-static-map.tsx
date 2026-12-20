@@ -72,21 +72,21 @@ export function KakaoStaticMap({
           href={kakaoMapLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#FEE500] hover:bg-[#FDD835] text-[#3C1E1E] text-sm font-bold rounded-xl transition-all shadow-md active:scale-95"
+          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#FEE500] hover:bg-[#FDD835] text-[#3C1E1E] text-[13px] leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
         >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+          <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C6.48 2 2 5.82 2 10.5c0 2.95 1.95 5.55 4.88 7.04-.15.57-.78 2.96-.81 3.13 0 0-.02.12.06.17.08.04.17.01.17.01.22-.03 2.58-1.71 3.66-2.43.64.09 1.33.14 2.04.14 5.52 0 10-3.82 10-8.56C22 5.82 17.52 2 12 2z" />
           </svg>
-          {effectiveBlind ? "카카오맵 권역 보기" : "카카오맵 길찾기"}
+          {effectiveBlind ? "카카오맵 보기" : "카카오맵 길찾기"}
         </a>
         <a
           href={naverMapLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#03C75A] hover:bg-[#02B351] text-white text-sm font-bold rounded-xl transition-all shadow-md active:scale-95"
+          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#03C75A] hover:bg-[#02B351] text-white text-[13px] leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
         >
-          <span className="font-extrabold text-sm">N</span>
-          {effectiveBlind ? "네이버 권역 보기" : "네이버 지도"}
+          <span className="font-extrabold text-[13px] leading-none shrink-0">N</span>
+          {effectiveBlind ? "네이버지도 보기" : "네이버 지도"}
         </a>
       </div>
     </div>

@@ -36,7 +36,38 @@ export interface IssuedShareLinkToken {
   status: 'active';
   expiresAt: string;
   shareUrl: string;
+  shortCode: string;
+  shortShareUrl: string;
   toString(): string;
+}
+
+export function buildShareShortCode(buildingId: string, nonce: string): string {
+  const prefix =
+    String(buildingId || '')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .toLowerCase()
+      .slice(0, 8) || 'im';
+  const cleanNonce = String(nonce || '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .toLowerCase()
+    .slice(0, 12);
+  return `${prefix}-${cleanNonce}`;
+}
+
+export function extractShortCodeFromShareToken(token?: string | null): string | null {
+  const raw = typeof token === 'string' ? token.trim() : '';
+  if (!raw.startsWith('slk.')) return null;
+  const parts = raw.split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const json = Buffer.from(parts[1], 'base64url').toString('utf-8');
+    const parsed = JSON.parse(json) as Partial<SignedPayload>;
+    if (!parsed || typeof parsed.b !== 'string' || typeof parsed.n !== 'string') return null;
+    if (!parsed.n.trim()) return null;
+    return buildShareShortCode(parsed.b, parsed.n);
+  } catch {
+    return null;
+  }
 }
 
 export interface RevokeShareLinkInput {
@@ -406,6 +437,8 @@ export async function issueShareLinkToken(
     kind === 'dealcard'
       ? `/dc/${encodeURIComponent(buildingId)}?token=${encodeURIComponent(token)}`
       : `/im-lite/${encodeURIComponent(buildingId)}?token=${encodeURIComponent(token)}`;
+  const shortCode = buildShareShortCode(buildingId, payload.n);
+  const shortShareUrl = `/s/${encodeURIComponent(shortCode)}`;
   return {
     token,
     buildingId,
@@ -416,10 +449,90 @@ export async function issueShareLinkToken(
     status: 'active',
     expiresAt,
     shareUrl,
+    shortCode,
+    shortShareUrl,
     toString() {
       return token;
     },
   };
+}
+
+export interface ResolvedShortShareToken {
+  token: string;
+  buildingId: string;
+  kind: ShareLinkKind;
+  status?: string | null;
+}
+
+export async function resolveShareTokenByShortCode(
+  code?: string | null
+): Promise<ResolvedShortShareToken | null> {
+  const cleanCode = String(code || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{1,8}-[a-z0-9]{6,12}$/.test(cleanCode)) {
+    return null;
+  }
+
+  const decodeCandidate = (
+    token: string,
+    fallbackBuildingId?: string | null,
+    status?: string | null
+  ): ResolvedShortShareToken | null => {
+    const derived = extractShortCodeFromShareToken(token);
+    if (!derived || derived !== cleanCode) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3 || !parts[1]) return null;
+    try {
+      const parsed = JSON.parse(
+        Buffer.from(parts[1], 'base64url').toString('utf-8')
+      ) as Partial<SignedPayload>;
+      const buildingId = String(parsed.b || fallbackBuildingId || '').trim();
+      if (!buildingId) return null;
+      const kind: ShareLinkKind = parsed.k === 'dealcard' ? 'dealcard' : 'im';
+      return { token, buildingId, kind, status: status ?? null };
+    } catch {
+      return null;
+    }
+  };
+
+  // 1. Check in-memory / Vitest token store first
+  const store = getTokenStore();
+  for (const entry of Object.values(store.tokens)) {
+    const matched = decodeCandidate(entry.token, entry.buildingId, entry.status);
+    if (matched) return matched;
+  }
+
+  // 2. Look up in Supabase im_share_links (zero DDL migration; security verified downstream via fetchIMData / verifyShareLinkToken)
+  try {
+    const supabase = asShareDbClient(createServiceClient());
+    if (supabase) {
+      const baseQ = supabase
+        .from('im_share_links')
+        .select?.('token, building_id, status');
+      const orderedQ =
+        typeof baseQ?.order === 'function'
+          ? baseQ.order('created_at', { ascending: false })
+          : baseQ;
+      const limitedQ =
+        typeof orderedQ?.limit === 'function' ? orderedQ.limit(500) : orderedQ;
+      const res = limitedQ ? await limitedQ : null;
+      if (Array.isArray(res?.data)) {
+        for (const row of res.data) {
+          const rowToken = typeof row.token === 'string' ? row.token : '';
+          if (!rowToken.startsWith('slk.')) continue;
+          const matched = decodeCandidate(
+            rowToken,
+            typeof row.building_id === 'string' ? row.building_id : null,
+            typeof row.status === 'string' ? row.status : null
+          );
+          if (matched) return matched;
+        }
+      }
+    }
+  } catch (err) {
+    log.warn({ err, shortCode: cleanCode }, 'resolveShareTokenByShortCode failed');
+  }
+
+  return null;
 }
 
 export async function revokeShareLinkToken(

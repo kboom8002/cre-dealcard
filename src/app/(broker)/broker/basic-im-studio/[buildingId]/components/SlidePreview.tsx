@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import type { PptxSlide } from '@/domain/building/pptx-studio/studio-service';
 import { useTheme } from '@/contexts/ThemeContext';
 import { getEditorialEditionSpec } from '@/domain/building/mobile-im/pptx/pptx-theme';
@@ -13,6 +13,7 @@ interface SlidePreviewProps {
   totalSlides?: number;
   visibleSlideNumber?: number;
   buildingContext?: Record<string, any>;
+  disclosurePolicy?: { hideAddressDetail?: boolean; mode?: string } | null;
   onInlineChange?: (fieldKey: string, value: unknown) => void;
   onTitleChange?: (title: string) => void;
   onKickerChange?: (kicker: string) => void;
@@ -119,6 +120,7 @@ export function SlidePreview({
   totalSlides = 10,
   visibleSlideNumber,
   buildingContext,
+  disclosurePolicy,
   onInlineChange,
   onTitleChange,
   onKickerChange,
@@ -132,6 +134,37 @@ export function SlidePreview({
   const [galleryPreviewPage, setGalleryPreviewPage] = useState<0 | 1>(0);
   const [rentRollPreviewPage, setRentRollPreviewPage] = useState<0 | 1>(0);
   const [failedCadSrc, setFailedCadSrc] = useState<string | null>(null);
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
+  const [stageWidth, setStageWidth] = useState<number>(896);
+  useEffect(() => {
+    const el = stageContainerRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const updateWidth = () => {
+      const w = el.getBoundingClientRect().width;
+      if (Number.isFinite(w) && w > 0) setStageWidth(w);
+    };
+    updateWidth();
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver((entries) => {
+        const w = entries[0]?.contentRect?.width;
+        if (Number.isFinite(w) && w > 0) setStageWidth(w);
+      });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, []);
+  const canvasScale = Math.max(0.2, Math.min(2, stageWidth / 1280));
+  const rawDiscPolicy =
+    disclosurePolicy ??
+    buildingContext?.disclosure_policy ??
+    buildingContext?.disclosurePolicy ??
+    null;
+  const isBlindPreview = Boolean(
+    rawDiscPolicy &&
+      (rawDiscPolicy.hideAddressDetail === true || rawDiscPolicy.mode === 'blind')
+  );
   const ov = (slide.slideOverrides || {}) as Record<string, any>;
   const ssot = buildingContext?.ssot_summary ?? {};
   const enrichment = buildingContext?.enrichment ?? {};
@@ -139,6 +172,7 @@ export function SlidePreview({
   const slideNo = visibleSlideNumber ?? slide.slideIndex;
 
   const isLightCoverEdition =
+    editorialEdition === 'institutional_standard' ||
     editorialEdition === 'swiss_minimal_modern' ||
     editorialEdition === 'heritage_comfort' ||
     editorialEdition === 'editorial_monograph' ||
@@ -194,7 +228,13 @@ export function SlidePreview({
       (titleVal.includes('업무시설') && rawSubVal.includes('업무시설')) ||
       (titleVal.includes('오피스') && (rawSubVal.includes('오피스') || rawSubVal.includes('업무시설')));
     const subVal = isSubRedundant ? '' : rawSubVal;
-    const addrVal = String(ov.address || ssot.address || '').trim();
+    const rawAddrVal = String(ov.address || ssot.address || '').trim();
+    const addrVal = isBlindPreview
+      ? rawAddrVal
+          .replace(/\s+\d+(?:-\d+)?(?:\s|$)/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+      : rawAddrVal;
     const askVal = String(ov.askingPrice || '').trim();
     const dateVal = String(ov.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '.');
     const companyVal = String(headerFooterConfig.companyName || ov.brokerCompany || tokens.companyName);
@@ -2117,6 +2157,14 @@ export function SlidePreview({
           >
             {edSpec.label}
           </span>
+          {isBlindPreview && (
+            <span
+              data-testid="studio-blind-preview-badge"
+              className="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-amber-50 text-amber-900 border border-amber-300 whitespace-nowrap shrink-0"
+            >
+              비공개 적용 미리보기
+            </span>
+          )}
         </div>
         <span className="order-3 w-full sm:order-none sm:w-auto sm:flex-1 text-sm font-bold text-[#334155] leading-snug break-keep">
           슬라이드 안의 글자나 숫자를 직접 눌러 바로 고칠 수 있습니다.
@@ -2132,16 +2180,25 @@ export function SlidePreview({
         )}
       </div>
 
-      {/* 16:9 Slide Canvas */}
+      {/* 16:9 Fixed-Coordinate (1280×720) Scaled Slide Stage — Zero Reflow Across Viewports */}
       <div
-        data-testid="studio-slide-canvas"
-        data-theme-lock="dark"
-        className="w-full max-w-4xl aspect-[16/9] rounded-xl shadow-xl overflow-hidden border border-[#CBD5E1] relative flex flex-col transition-colors duration-150"
-        style={{
-          backgroundColor: isDarkSlide ? `#${tokens.darkCard}` : `#${tokens.bg}`,
-          ...(!isDarkSlide ? frameBorderStyle : {}),
-        }}
+        ref={stageContainerRef}
+        className="w-full max-w-4xl aspect-[16/9] rounded-xl shadow-xl overflow-hidden border border-[#CBD5E1] relative"
       >
+        <div
+          data-testid="studio-slide-canvas"
+          data-theme-lock={isDarkSlide ? 'dark' : 'light'}
+          data-canvas-scale={canvasScale.toFixed(4)}
+          className="relative flex flex-col transition-colors duration-150"
+          style={{
+            width: '1280px',
+            height: '720px',
+            transform: `scale(${canvasScale})`,
+            transformOrigin: 'top left',
+            backgroundColor: isDarkSlide ? `#${tokens.darkCard}` : `#${tokens.bg}`,
+            ...(!isDarkSlide ? frameBorderStyle : {}),
+          }}
+        >
         {slide.hidden && (
           <div className="absolute inset-0 bg-black/60 backdrop-blur-[1px] z-20 flex flex-col items-center justify-center text-white p-6 text-center">
             <span className="px-4 py-1.5 rounded-full bg-[#B91C1C] text-white text-sm font-black mb-2">
@@ -2268,6 +2325,7 @@ export function SlidePreview({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       {/* Bottom Slide Navigation Controls */}

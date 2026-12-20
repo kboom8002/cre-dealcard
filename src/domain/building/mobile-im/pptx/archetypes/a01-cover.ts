@@ -6,6 +6,7 @@ import { optimizeImageForPptx, isNonPhotoGraphic } from '../utils/image-optimize
 import { addImageFit } from '../utils/image-fit';
 import { coverCropRatio, CROP_WARN_THRESHOLD } from '../utils/layout-physics';
 import { sanitizeCoverTitleText } from '../pptx-renderer';
+import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -1113,9 +1114,9 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
             sizing: { type: 'cover', w: photoSlot.w, h: photoSlot.h },
           });
         }
-        const rawCap = String(input.data?.coverPhotoCaption || '').trim();
+        const rawCap = sanitizeCoverPhotoBadgeCaption(input.data?.coverPhotoCaption);
         const capLabel =
-          rawCap && rawCap !== '건물 외관' && !/^(?:img|image|photo|dsc)/i.test(rawCap)
+          rawCap && rawCap !== '건물 외관'
             ? `${rawCap}  |  PROPERTY EXTERIOR`
             : '대상 자산 외관 전경  |  PROPERTY EXTERIOR';
         slide.addText(capLabel, {

@@ -57,9 +57,10 @@ export function ImActionAlertRecoveryBar({
   return (
     <div
       role="alert"
+      tabIndex={-1}
       data-testid="im-action-alert-bar"
       data-alert-code={actionAlertCode ?? undefined}
-      className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-sm font-bold space-y-2.5"
+      className="scroll-mt-4 p-3.5 rounded-lg bg-amber-50 border border-amber-300 ring-2 ring-amber-400/50 text-amber-950 text-sm font-bold space-y-2.5 focus:outline-none"
     >
       <div className="break-keep">⚠ {actionAlert}</div>
 

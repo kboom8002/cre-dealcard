@@ -1,5 +1,6 @@
 import type { PreparedSlideDeck } from '../../pptx/pptx-renderer';
 import { getEditorialEditionSpec } from '../../pptx/pptx-theme';
+import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 import { esc } from './vector-shared';
 
 export function renderCoverSlide(
@@ -16,9 +17,30 @@ export function renderCoverSlide(
   const askLine = !subParen && data.askingPrice ? `(${data.askingPrice})` : '';
   const subBadge = subParen || askLine;
   const docDate = data.documentDate || '';
-  const summaryItems: Array<{ label: string; value: string }> = Array.isArray(data.coverSummaryItems)
+  const rawSummaryItems: Array<{ label: string; value: string }> = Array.isArray(data.coverSummaryItems)
     ? data.coverSummaryItems
     : [];
+  const summaryItems: Array<{ label: string; value: string }> = (() => {
+    if (rawSummaryItems.length > 0) return rawSummaryItems;
+    const summaryRows: Array<[string, string]> = Array.isArray(deck.dataMap?.['summary']?.rows)
+      ? deck.dataMap['summary'].rows
+      : Array.isArray(deck.dataMap?.['building']?.left?.rows)
+        ? deck.dataMap['building'].left.rows
+        : [];
+    const wanted = ['대지면적', '연면적', '건축규모', '규모'];
+    const picked: Array<{ label: string; value: string }> = [];
+    for (const key of wanted) {
+      const hit = summaryRows.find((r) => Array.isArray(r) && String(r[0] || '').includes(key) && String(r[1] || '').trim() && String(r[1] || '').trim() !== '-');
+      if (hit && !picked.some((p) => p.label === key.replace(/^규모$/, '건축규모'))) {
+        picked.push({
+          label: key === '규모' ? '건축규모' : key,
+          value: String(hit[1]).replace(/\s*\n\s*/g, ' ').trim(),
+        });
+      }
+      if (picked.length >= 3) break;
+    }
+    return picked;
+  })();
 
   const metaParts = [
     data.representativeName ? `대표자 ${data.representativeName}` : '',
@@ -43,13 +65,14 @@ export function renderCoverSlide(
     deck.theme.coverStyle === 'hero_dark' ||
     deck.theme.coverStyle === 'obsidian_glow';
 
-  const coverPhotoRoleTag = /내부|실내|호실|로비|홀|복도/.test(String(data.coverPhotoCaption || ''))
+  const cleanCoverCap = sanitizeCoverPhotoBadgeCaption(data.coverPhotoCaption);
+  const coverPhotoRoleTag = /내부|실내|호실|로비|홀|복도/.test(cleanCoverCap)
     ? 'PROPERTY INTERIOR'
     : 'PROPERTY EXTERIOR';
   const mediaPane = coverImg
     ? `<div class="cover-media">
         <img src="${esc(coverImg)}" alt="${esc(mainTitle)}" />
-        ${data.coverPhotoCaption ? `<div class="cover-photo-cap">${esc(data.coverPhotoCaption)} &nbsp;|&nbsp; ${coverPhotoRoleTag}</div>` : ''}
+        ${cleanCoverCap ? `<div class="cover-photo-cap">${esc(cleanCoverCap)} &nbsp;|&nbsp; ${coverPhotoRoleTag}</div>` : ''}
       </div>`
     : `<div class="cover-media cover-media-abstract" style="padding:36px 32px;justify-content:center;gap:16px;">
         <div style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);border-radius:14px;padding:26px 24px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;">

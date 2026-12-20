@@ -3879,10 +3879,6 @@ export function ImEditorPanels({
                         : "업로드 중"
                       : isFailed
                       ? "미저장"
-                      : entry.syncStatus === "inline_only"
-                      ? "임시 포함"
-                      : entry.syncStatus === "saved" || entry.url
-                      ? "저장됨"
                       : null;
 
                     return (
@@ -4045,83 +4041,81 @@ export function ImEditorPanels({
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
-                          <div className="flex flex-wrap items-center gap-1">
-                            {(onReorderPhoto || onSelectCoverPhoto) && (
+                        <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#F1F5F9]">
+                          <div className="flex items-center gap-1 min-w-0">
+                            {onReorderPhoto && (
                               <>
-                                {!isCover && (
-                                  <button
-                                    type="button"
-                                    data-testid={`im-photo-make-hero-${idx}`}
-                                    onClick={() => {
-                                      setPendingPhotoFocus((prev) => ({
-                                        nonce: (prev?.nonce ?? 0) + 1,
-                                        cardKey,
-                                        action: "hero",
-                                        fallbackIdx: 0,
-                                      }));
-                                      if (onSelectCoverPhoto) {
-                                        onSelectCoverPhoto(idx);
-                                      } else {
-                                        onReorderPhoto?.(idx, 0);
-                                      }
-                                    }}
-                                    className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
-                                  >
-                                    ★ 표지로 지정
-                                  </button>
-                                )}
-                                {onReorderPhoto && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      data-testid={`im-photo-move-up-${idx}`}
-                                      disabled={idx === 0}
-                                      onClick={() => {
-                                        setPendingPhotoFocus((prev) => ({
-                                          nonce: (prev?.nonce ?? 0) + 1,
-                                          cardKey,
-                                          action: "up",
-                                          fallbackIdx: Math.max(0, idx - 1),
-                                        }));
-                                        onReorderPhoto(idx, idx - 1);
-                                      }}
-                                      aria-label={`${idx + 1}번 사진 위로 이동`}
-                                      className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
-                                    >
-                                      위로
-                                    </button>
-                                    <button
-                                      type="button"
-                                      data-testid={`im-photo-move-down-${idx}`}
-                                      disabled={idx >= arr.length - 1}
-                                      onClick={() => {
-                                        setPendingPhotoFocus((prev) => ({
-                                          nonce: (prev?.nonce ?? 0) + 1,
-                                          cardKey,
-                                          action: "down",
-                                          fallbackIdx: Math.min(arr.length - 1, idx + 1),
-                                        }));
-                                        onReorderPhoto(idx, idx + 1);
-                                      }}
-                                      aria-label={`${idx + 1}번 사진 아래로 이동`}
-                                      className="min-h-[44px] px-2.5 rounded-md text-sm font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap"
-                                    >
-                                      아래로
-                                    </button>
-                                  </>
-                                )}
+                                <button
+                                  type="button"
+                                  data-testid={`im-photo-move-up-${idx}`}
+                                  disabled={idx === 0}
+                                  onClick={() => {
+                                    setPendingPhotoFocus((prev) => ({
+                                      nonce: (prev?.nonce ?? 0) + 1,
+                                      cardKey,
+                                      action: "up",
+                                      fallbackIdx: Math.max(0, idx - 1),
+                                    }));
+                                    onReorderPhoto(idx, idx - 1);
+                                  }}
+                                  aria-label={`${idx + 1}번 사진 위로 이동`}
+                                  className="min-h-[40px] px-2.5 rounded-md text-[13px] leading-none font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                  위로
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`im-photo-move-down-${idx}`}
+                                  disabled={idx >= arr.length - 1}
+                                  onClick={() => {
+                                    setPendingPhotoFocus((prev) => ({
+                                      nonce: (prev?.nonce ?? 0) + 1,
+                                      cardKey,
+                                      action: "down",
+                                      fallbackIdx: Math.min(arr.length - 1, idx + 1),
+                                    }));
+                                    onReorderPhoto(idx, idx + 1);
+                                  }}
+                                  aria-label={`${idx + 1}번 사진 아래로 이동`}
+                                  className="min-h-[40px] px-2.5 rounded-md text-[13px] leading-none font-bold border border-[#CBD5E1] text-[#334155] disabled:opacity-30 hover:bg-[#F8FAFC] cursor-pointer whitespace-nowrap shrink-0"
+                                >
+                                  아래로
+                                </button>
                               </>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => onRemovePhotoAtIndex(entry, idx)}
-                            className="min-h-[44px] px-3 text-sm text-[#991B1B] font-bold hover:bg-rose-50 rounded-md cursor-pointer shrink-0"
-                            aria-label={`${entry.caption?.trim() || defaultCap} 삭제`}
-                          >
-                            삭제
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {(onReorderPhoto || onSelectCoverPhoto) && !isCover && (
+                              <button
+                                type="button"
+                                data-testid={`im-photo-make-hero-${idx}`}
+                                onClick={() => {
+                                  setPendingPhotoFocus((prev) => ({
+                                    nonce: (prev?.nonce ?? 0) + 1,
+                                    cardKey,
+                                    action: "hero",
+                                    fallbackIdx: 0,
+                                  }));
+                                  if (onSelectCoverPhoto) {
+                                    onSelectCoverPhoto(idx);
+                                  } else {
+                                    onReorderPhoto?.(idx, 0);
+                                  }
+                                }}
+                                className="min-h-[40px] inline-flex items-center px-2.5 rounded-md text-[13px] leading-none font-bold border border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 cursor-pointer whitespace-nowrap shrink-0"
+                              >
+                                ★ 표지 지정
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => onRemovePhotoAtIndex(entry, idx)}
+                              className="min-h-[40px] px-2.5 text-[13px] leading-none text-[#991B1B] font-bold hover:bg-rose-50 rounded-md cursor-pointer whitespace-nowrap shrink-0"
+                              aria-label={`${entry.caption?.trim() || defaultCap} 삭제`}
+                            >
+                              삭제
+                            </button>
+                          </div>
                         </div>
 
                         {isCardExpanded && (
@@ -4618,7 +4612,7 @@ export function ImEditorPanels({
                         data-testid="im-step4-open-studio-btn"
                         disabled={isProvisioningSheet}
                         onClick={onOpenStudio}
-                        className="w-full min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-sm font-semibold text-[#334155] cursor-pointer disabled:opacity-50"
+                        className="hidden md:inline-flex items-center justify-center w-full min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 text-sm font-semibold text-[#334155] cursor-pointer disabled:opacity-50"
                       >
                         발표자료 디자인 세부 편집
                       </button>

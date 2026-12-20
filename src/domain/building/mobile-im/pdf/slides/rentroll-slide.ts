@@ -358,6 +358,38 @@ export function renderRentRollSlide(
     ${prominentReconcileHtml}
     ${v25PanelHtml}
     ${
+      !v25PanelHtml && !isOwnerOccupiedOnly && dataRows.length > 0 && dataRows.length <= 7 && leasedSumRows.length > 0
+        ? (() => {
+            const depIdx = rawHeaders.findIndex((hdr) => /보증금/.test(String(hdr || '')));
+            const rentIdx = rawHeaders.findIndex((hdr) => /월임대료|월세|임대료/.test(String(hdr || '')));
+            const depSum = depIdx >= 0 ? leasedSumRows.reduce((acc, r) => acc + parseNum(r?.[depIdx]), 0) : 0;
+            const rentSum = rentIdx >= 0 ? leasedSumRows.reduce((acc, r) => acc + parseNum(r?.[rentIdx]), 0) : 0;
+            const fmtManwon = (v: number) =>
+              v <= 0
+                ? '-'
+                : v >= 10000
+                  ? `${(v / 10000).toFixed(v % 10000 === 0 ? 0 : 2)}억 원`
+                  : `${Math.round(v).toLocaleString('ko-KR')}만 원`;
+            const mergedCnt = leasedSumRows.filter((r) => r.some((c) => /통합계약|〃/.test(String(c || '')))).length;
+            const activeCnt = leasedSumRows.filter((r) => !r.slice(0, 3).some((c) => /공실|자가사용/.test(String(c || '')))).length;
+            return `<div class="rr-compact-summary" style="margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+              <div style="background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:6px;padding:10px 14px;">
+                <div style="font-size:11px;font-weight:800;color:var(--mute);">보증금 합계</div>
+                <div style="font-family:var(--font-num);font-size:16px;font-weight:900;color:var(--ink);margin-top:2px;">${esc(fmtManwon(depSum))}</div>
+              </div>
+              <div style="background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:6px;padding:10px 14px;">
+                <div style="font-size:11px;font-weight:800;color:var(--mute);">월 임대료 합계</div>
+                <div style="font-family:var(--font-num);font-size:16px;font-weight:900;color:var(--ink);margin-top:2px;">${esc(fmtManwon(rentSum))}</div>
+              </div>
+              <div style="background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--ink);border-radius:6px;padding:10px 14px;">
+                <div style="font-size:11px;font-weight:800;color:var(--mute);">확인 호실 현황</div>
+                <div style="font-family:var(--font-num);font-size:16px;font-weight:900;color:var(--ink);margin-top:2px;">${activeCnt}개 호실${mergedCnt > 0 ? ` (통합 ${mergedCnt})` : ''}</div>
+              </div>
+            </div>`;
+          })()
+        : ''
+    }
+    ${
       isOwnerOccupiedOnly
         ? `<div style="margin-top:8px;background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:4px;padding:12px 15px;">
             <div style="font-size:12.5px;font-weight:900;color:var(--ink);margin-bottom:7px;">사옥 입주 실사 확인 항목 (층별 · 설비 제원)</div>

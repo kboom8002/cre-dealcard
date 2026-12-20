@@ -721,7 +721,7 @@ export async function GET(
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: "34px 60px",
+          padding: "52px 68px",
           background: "linear-gradient(135deg, #030712 0%, #0F172A 55%, #020617 100%)",
           color: "white",
           fontFamily: '"Noto Sans KR", sans-serif',
@@ -879,12 +879,12 @@ export async function GET(
           style={{
             display: "flex",
             flexDirection: "column",
-            gap: "14px",
+            gap: "10px",
             width: "100%",
           }}
         >
           {/* Row 2: 2 stat tiles */}
-          <div style={{ display: "flex", gap: "20px", width: "100%" }}>
+          <div style={{ display: "flex", gap: "18px", width: "100%" }}>
             {displayTiles.map((tile: { label: string; value: string }, i: number) => (
               <div
                 key={i}
@@ -895,7 +895,7 @@ export async function GET(
                   background: "rgba(255, 255, 255, 0.08)",
                   border: "1.5px solid rgba(255, 255, 255, 0.18)",
                   borderRadius: "16px",
-                  padding: "14px 28px",
+                  padding: "12px 24px",
                   flex: "1",
                   minWidth: 0,
                   overflow: "hidden",
@@ -926,7 +926,7 @@ export async function GET(
               justifyContent: "space-between",
               alignItems: "center",
               width: "100%",
-              paddingTop: "12px",
+              paddingTop: "10px",
               borderTop: "1px solid rgba(255, 255, 255, 0.14)",
               fontSize: 22,
               fontWeight: 700,
