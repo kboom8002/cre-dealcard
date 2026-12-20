@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Copy, Save, Trash2 } from "lucide-react";
 import { reconcileEditionSurfaceCount } from "@/lib/magazine/issue-reconcile";
 import { copyText } from "@/lib/ux/clipboard";
@@ -78,6 +79,7 @@ const HISTORY_STEP_TAB = {
 };
 
 function MagazineEditorWorkspace() {
+  const newsletterSearchParams = useSearchParams();
   const s = useNewsletterStudioDraftState();
 
   const curation = useNewsletterCurationAndCharts({
@@ -1124,6 +1126,12 @@ function MagazineEditorWorkspace() {
         listTitle="내 부동산뉴스"
         editorTitle="부동산뉴스 쓰기"
         previewTitle={TERMS.customerPreviewTitle}
+        mobileStartOnList={
+          !newsletterSearchParams.get("tab") &&
+          !newsletterSearchParams.get("editionId") &&
+          !newsletterSearchParams.get("new") &&
+          (!s.isWorkspaceHydrated || s.editions.length > 0)
+        }
         defaultRailCollapsed={s.activeStep === "content" || s.activeStep === "send"}
         selectedBuildingId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
         selectedLabel={`${s.autoMeta.yearMonthLabel} 부동산뉴스`}

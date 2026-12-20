@@ -55,7 +55,7 @@ export function ImEditorHeaderActions({
           <span>복제·삭제</span>
           <span aria-hidden="true">▾</span>
         </summary>
-        <div className="absolute right-0 top-full z-30 mt-1 flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md">
+        <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-1 flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md whitespace-nowrap">
           <EditorHeaderActionButton
             testId="im-header-duplicate-btn"
             label="복제"
