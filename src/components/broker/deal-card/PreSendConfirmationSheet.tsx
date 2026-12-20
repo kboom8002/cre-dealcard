@@ -869,7 +869,10 @@ export function PreSendConfirmationSheet({
           <div className="space-y-4">
             <div data-testid="presend-block-bubble" className="space-y-1.5">
               <p className="text-sm font-extrabold text-slate-800">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
-              <div className="rounded-2xl overflow-hidden border border-slate-700 bg-[#0F172A] text-white shadow-sm">
+              <div
+                data-theme-lock="dark"
+                className="rounded-2xl overflow-hidden border border-slate-700 bg-[#0F172A] text-white shadow-sm"
+              >
                 <div className="h-1.5 bg-gradient-to-r from-[#D4A853] via-[#F3EBDA] to-[#B98A2E]" />
                 <div className="grid grid-cols-2 border-b border-slate-700/80">
                   <div className="min-w-0 p-3.5 border-r border-slate-700/80 text-center">
@@ -925,7 +928,7 @@ export function PreSendConfirmationSheet({
                     </p>
                   </div>
                 </div>
-                <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200">
+                <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200" style={{ color: '#0F172A' }}>
                   <DealCardLineText
                     text={headlineDisplay}
                     preRepaired

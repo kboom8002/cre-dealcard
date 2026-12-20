@@ -2144,7 +2144,7 @@ export function SlidePreview({
     <div className="w-full flex flex-col items-center gap-3">
       {/* Top Canvas Helper Bar */}
       <div className="w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
             data-active-pill="true"
             className="px-2.5 py-1 rounded-lg text-sm font-extrabold bg-[#1D4ED8] text-white whitespace-nowrap shrink-0"
@@ -2166,9 +2166,11 @@ export function SlidePreview({
             </span>
           )}
         </div>
-        <span className="order-3 w-full sm:order-none sm:w-auto sm:flex-1 text-sm font-bold text-[#334155] leading-snug break-keep">
-          슬라이드 안의 글자나 숫자를 직접 눌러 바로 고칠 수 있습니다.
-        </span>
+        {onInlineChange && (
+          <span className="order-3 w-full sm:order-none sm:w-auto sm:flex-1 text-sm font-bold text-[#334155] leading-snug break-keep">
+            슬라이드 안의 글자나 숫자를 직접 눌러 바로 고칠 수 있습니다.
+          </span>
+        )}
         {onToggleFullscreen && (
           <button
             type="button"

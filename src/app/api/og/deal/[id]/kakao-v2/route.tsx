@@ -641,12 +641,13 @@ export async function GET(
             {/* Quadrant 1: 권역 */}
             <div
               style={{
-                flex: 1,
+                width: '50%',
+                boxSizing: 'border-box',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '10px 16px',
+                padding: '16px 24px',
                 borderRight: '2px solid rgba(148, 163, 184, 0.24)',
                 textAlign: 'center',
                 overflow: 'hidden',
@@ -667,12 +668,13 @@ export async function GET(
             {/* Quadrant 2: 용도 */}
             <div
               style={{
-                flex: 1,
+                width: '50%',
+                boxSizing: 'border-box',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '16px 28px',
+                padding: '16px 24px',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}
@@ -701,12 +703,13 @@ export async function GET(
             {/* Quadrant 3: 면적 (포스처별 연면적 or 토지면적) */}
             <div
               style={{
-                flex: 1,
+                width: '50%',
+                boxSizing: 'border-box',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '16px 28px',
+                padding: '16px 24px',
                 borderRight: '2px solid rgba(148, 163, 184, 0.24)',
                 textAlign: 'center',
                 overflow: 'hidden',
@@ -728,12 +731,13 @@ export async function GET(
             {/* Quadrant 4: 금액구간 */}
             <div
               style={{
-                flex: 1,
+                width: '50%',
+                boxSizing: 'border-box',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                padding: '16px 28px',
+                padding: '16px 24px',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}
