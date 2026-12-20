@@ -17,6 +17,10 @@ import {
 import { normalizeUserSubmittedPhotos } from "@/lib/im-lite/quick-generate/photo-storage-offload";
 import { planGallerySlides } from "@/domain/building/mobile-im/pptx/gallery-planner";
 import { ImSlideVisualCard } from "@/app/(broker)/broker/w/im/_components/ImSlideVisualCard";
+import {
+  formatBasicCoverTitle,
+  sanitizeCoverTitleText,
+} from "@/domain/building/mobile-im/pptx/builders/cover-title-builder";
 
 describe("Gyoseok IM completeness & output quality regression guards", () => {
   it("hydrates lat, lng, and pnu from nested draftPayload.coordinates/ssot_summary in mergeWorkspaceIm", () => {
@@ -203,5 +207,27 @@ describe("Gyoseok IM completeness & output quality regression guards", () => {
     );
     const cadImg = screen.getByTestId("im-slide-05-cadastral-img") as HTMLImageElement;
     expect(cadImg.getAttribute("src")).toBe("/api/public/map/cadastral?pnu=1144012100101890006");
+  });
+
+  it("formatBasicCoverTitle & sanitizeCoverTitleText preserve 시→구→동 order (e.g. 용인시 기흥구 보정동) without trailing city token", () => {
+    const formatted = formatBasicCoverTitle({
+      address: "경기도 용인시 기흥구 신촌로47번길 6 (보정동)",
+      buildingName: "용인시 보정동 근생빌딩 매각(웰빙프라자)",
+      mainPurpose: "제1·2종 근린생활시설",
+      askingPriceManwon: 280000,
+    });
+    expect(formatted).toBe("용인시 기흥구 보정동 근생빌딩 매각(웰빙프라자) (28억)");
+
+    const bundang = formatBasicCoverTitle({
+      address: "경기도 성남시 분당구 정자동 178-1",
+      buildingName: "성남시 정자동 프라자빌딩",
+      mainPurpose: "근린생활시설",
+      askingPriceManwon: 1500000,
+    });
+    expect(bundang).toBe("성남시 분당구 정자동 프라자빌딩 (근생, 150억)");
+
+    expect(sanitizeCoverTitleText("기흥구 보정동 용인시 근생빌딩 매각(웰빙프라자)")).toBe(
+      "용인시 기흥구 보정동 근생빌딩 매각 (웰빙프라자)"
+    );
   });
 });

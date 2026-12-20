@@ -298,7 +298,11 @@ async function auditOneBuilding(params: {
           !/INVESTMENT MEMORANDUM|매각 투자설명서|PROPERTY EXTERIOR|JS부동산중개법인|대표자|사무소 소재지/i.test(t)
       );
       coverTitleText = nonBoilerplate.find((t) => t.length >= 4 && !/^\d{4}\.\d{2}/.test(t)) || "";
-      hasCoverTitle = Boolean(coverTitleText) && coverTitleText !== "상업용 빌딩";
+      const hasInvertedCityOrder = /(?:구|군|동|읍|면|리)\s+[가-힣]{2,5}시(?:\s|$)/.test(coverTitleText);
+      hasCoverTitle =
+        Boolean(coverTitleText) &&
+        coverTitleText !== "상업용 빌딩" &&
+        !hasInvertedCityOrder;
       if (bodyPhotos.length > 0) {
         hasCoverPhoto = imgs.some((fn) => (mediaDims.get(fn)?.w ?? 0) >= 400);
       }

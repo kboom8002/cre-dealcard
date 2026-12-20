@@ -47,7 +47,12 @@ export function sanitizeCoverTitleText(rawTitle?: string | null): string {
   const parenTail = trailingParenMatch ? trailingParenMatch[2].replace(/\s+/g, ' ').trim() : '';
 
   const tokens = headRaw.split(' ').filter(Boolean);
-  const isSigungu = (t: string) => /^[가-힣]{1,5}(?:시|군|구)$/.test(t) && !/^(?:오피스|빌딩|상가|사옥)$/.test(t);
+  const isSiCity = (t: string) =>
+    /^[가-힣]{2,5}시$/.test(t) &&
+    !/^(?:도시|전시|임시|고시|공시|표시|명시|제시|매시|일시|상시|수시|즉시|동시|당시|원시|감시)$/.test(t);
+  const isSigungu = (t: string) =>
+    /^[가-힣]{1,5}(?:시|군|구)$/.test(t) &&
+    !/^(?:오피스|빌딩|상가|사옥|도시|전시|임시|고시|공시|표시|명시|제시|매시|일시|상시|수시|즉시|동시|당시|원시|감시)$/.test(t);
   const isDong = (t: string) => /^[가-힣0-9]{1,8}(?:읍|면|동(?:\d*가)?|리|\d+가)$/.test(t);
   const dongStemOf = (t: string) => t.replace(/\d+가$/, '');
 
@@ -82,6 +87,17 @@ export function sanitizeCoverTitleText(rawTitle?: string | null): string {
     deduped.push(tok);
   }
 
+  // Hoist any misplaced Korean city token (*시) that appeared after a 구/군/동 token
+  // e.g. "기흥구 보정동 용인시 근생빌딩" -> "용인시 기흥구 보정동 근생빌딩"
+  const firstSubAdminIdx = deduped.findIndex((t) => /^[가-힣]{1,5}(?:구|군)$/.test(t) || isDong(t));
+  if (firstSubAdminIdx >= 0) {
+    const lateSiIdx = deduped.findIndex((t, i) => i > firstSubAdminIdx && isSiCity(t));
+    if (lateSiIdx > firstSubAdminIdx) {
+      const [siTok] = deduped.splice(lateSiIdx, 1);
+      deduped.splice(firstSubAdminIdx, 0, siTok);
+    }
+  }
+
   const cleanHead = deduped.join(' ').replace(/\s+/g, ' ').trim();
   return parenTail ? `${cleanHead} ${parenTail}` : cleanHead;
 }
@@ -113,10 +129,11 @@ export function formatBasicCoverTitle(params: {
   const cleanedAddr = addrRaw.replace(/\([^)]*\)/g, ' ').trim();
   const tokens = cleanedAddr.split(/\s+/).filter(Boolean);
 
-  const sigunguToken = tokens.find((t) => /(?:구|군)$/.test(t)) ?? tokens.find((t) => /시$/.test(t)) ?? '';
+  const siToken = tokens.find((t) => /^[가-힣]{2,5}시$/.test(t)) ?? '';
+  const guGunToken = tokens.find((t) => /(?:구|군)$/.test(t)) ?? '';
   const dongFromTokens = tokens.find((t) => /(?:동|읍|면|리|\d+가)$/.test(t)) ?? '';
   const dongToken = dongFromTokens || (parenDongMatch ? parenDongMatch[1].trim() : '');
-  const locPrefix = [sigunguToken, dongToken].filter(Boolean).join(' ');
+  const locPrefix = [siToken, guGunToken, dongToken].filter(Boolean).join(' ');
 
   const isInstCover = Boolean(params.institutionalCoverStyle);
   const shortPurpose = isInstCover
@@ -134,7 +151,8 @@ export function formatBasicCoverTitle(params: {
     const headTok = rawNameTokens[0];
     const headStem = headTok.replace(/\d+가$/, '');
     if (
-      (sigunguToken && headTok === sigunguToken) ||
+      (siToken && headTok === siToken) ||
+      (guGunToken && headTok === guGunToken) ||
       (dongToken && (headTok === dongToken || (dongStem.length >= 2 && headStem === dongStem)))
     ) {
       rawNameTokens.shift();
