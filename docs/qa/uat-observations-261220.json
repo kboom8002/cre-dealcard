@@ -1,0 +1,72 @@
+[
+  {
+    "observationId": "anon-ios-261219-v1",
+    "brokerSlug": "emp-qa-ios-anon",
+    "cadence": "weekly",
+    "brokerRating1To5": 3.0,
+    "readerRating1To5": 3.2,
+    "sampleWeight": 0.8,
+    "axisFeedback": {
+      "U1_first10s_clarity": 3.0,
+      "U2_visual_ergonomics": 2.8,
+      "U3_flow_resilience": 3.2,
+      "C1_provenance_honesty": 3.8,
+      "C2_artifact_shareability": 3.4,
+      "C3_safe_domain_fit": 4.0
+    },
+    "observedAt": "2026-12-19T05:00:00.000Z"
+  },
+  {
+    "observationId": "anon-ios-261219-v2",
+    "brokerSlug": "emp-qa-ios-anon",
+    "cadence": "weekly",
+    "brokerRating1To5": 3.4,
+    "readerRating1To5": 3.5,
+    "sampleWeight": 0.8,
+    "axisFeedback": {
+      "U1_first10s_clarity": 3.4,
+      "U2_visual_ergonomics": 3.2,
+      "U3_flow_resilience": 3.6,
+      "C1_provenance_honesty": 4.0,
+      "C2_artifact_shareability": 3.6,
+      "C3_safe_domain_fit": 4.2
+    },
+    "observedAt": "2026-12-19T06:30:00.000Z"
+  },
+  {
+    "observationId": "anon-ios-261220-v1",
+    "brokerSlug": "emp-qa-ios-anon",
+    "cadence": "daily",
+    "brokerRating1To5": 3.6,
+    "readerRating1To5": 3.7,
+    "sampleWeight": 1.0,
+    "axisFeedback": {
+      "U1_first10s_clarity": 3.5,
+      "U2_visual_ergonomics": 2.9,
+      "U3_flow_resilience": 3.8,
+      "C1_provenance_honesty": 4.2,
+      "C2_artifact_shareability": 3.8,
+      "C3_safe_domain_fit": 4.2
+    },
+    "observedAt": "2026-12-20T01:30:00.000Z"
+  },
+  {
+    "observationId": "anon-preflight-261220-byod",
+    "brokerSlug": "emp-brk-byod-anon",
+    "cadence": "daily",
+    "editDiffRatio": 0.25,
+    "timeToReadySec": 720,
+    "brokerRating1To5": 3.9,
+    "readerRating1To5": 3.8,
+    "sampleWeight": 0.9,
+    "axisFeedback": {
+      "U1_first10s_clarity": 4.0,
+      "U2_visual_ergonomics": 3.9,
+      "U3_flow_resilience": 3.5,
+      "C1_provenance_honesty": 4.1,
+      "C2_artifact_shareability": 3.9,
+      "C3_safe_domain_fit": 4.3
+    },
+    "observedAt": "2026-12-20T03:00:00.000Z"
+  }
+]

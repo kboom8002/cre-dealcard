@@ -29,6 +29,7 @@ import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText
 import { copyText, COPY_FAILED_MESSAGE } from '@/lib/ux/clipboard';
 import { getSiteOrigin, shareKakaoFeed } from '@/lib/kakao/share';
 import { formatRelativeKo, TERMS } from '@/lib/ux/lexicon';
+import { StatutoryDisclosureRecoveryModal } from '@/components/broker/StatutoryDisclosureRecoveryModal';
 
 export interface PreSendPublishError {
   message: string;
@@ -75,6 +76,8 @@ export interface PreSendConfirmationSheetProps {
   imVerificationPending?: boolean;
   currentPublishedSnapshotSummary?: PreSendPublishedSnapshotSummary | null;
   expectedRevision?: PreSendExpectedRevision | number | null;
+  onSyncAreaFromIm?: (targetPyung: number, targetBand: string) => Promise<boolean> | boolean;
+  onStatutoryCompleted?: () => void;
 }
 
 const SYNTHETIC_PRIVATE_MARKER_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
@@ -145,7 +148,11 @@ export function PreSendConfirmationSheet({
   imVerificationPending = false,
   currentPublishedSnapshotSummary = null,
   expectedRevision = null,
+  onSyncAreaFromIm,
+  onStatutoryCompleted,
 }: PreSendConfirmationSheetProps) {
+  const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
+  const [isSyncingArea, setIsSyncingArea] = useState(false);
   const [flushResult, setFlushResult] = useState<{
     target: Card4Data;
     status: 'done' | 'failed';
@@ -765,16 +772,47 @@ export function PreSendConfirmationSheet({
                       </p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    data-testid="presend-jump-im-area-btn"
-                    onClick={() => {
-                      jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
-                    }}
-                    className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-base font-extrabold transition cursor-pointer"
-                  >
-                    면적 확인하기
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onSyncAreaFromIm &&
+                      effectiveAreaResult?.imExactPyung &&
+                      effectiveAreaResult.imExactPyung > 0 && (
+                        <button
+                          type="button"
+                          disabled={isSyncingArea}
+                          data-testid="presend-422-sync-area-btn"
+                          onClick={async () => {
+                            const py = Number(effectiveAreaResult.imExactPyung!.toFixed(1));
+                            const band =
+                              py < 50
+                                ? '50평 미만'
+                                : py < 100
+                                  ? '50~100평'
+                                  : `${Math.floor(py / 100) * 100}~${
+                                      Math.floor(py / 100) * 100 + 100
+                                    }평`;
+                            setIsSyncingArea(true);
+                            try {
+                              await onSyncAreaFromIm(py, band);
+                            } finally {
+                              setIsSyncingArea(false);
+                            }
+                          }}
+                          className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-[8px] bg-[#1E40AF] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-base font-extrabold transition cursor-pointer"
+                        >
+                          {`제안서(IM) 면적 기준(${Math.round(effectiveAreaResult.imExactPyung)}평)으로 딜카드 구간 자동 맞추기`}
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      data-testid="presend-jump-im-area-btn"
+                      onClick={() => {
+                        jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
+                      }}
+                      className="w-full sm:w-auto min-h-[53px] px-4 py-2.5 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-base font-extrabold transition cursor-pointer"
+                    >
+                      면적 확인하기
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -796,14 +834,24 @@ export function PreSendConfirmationSheet({
                 >
                   <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
                   {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
-                    <Link
-                      href="/broker/profile"
-                      data-testid="presend-profile-link"
-                      onClick={handleClose}
-                      className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
-                    >
-                      중개사 프로필 완성하기 →
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="presend-422-open-statutory-modal-btn"
+                        onClick={() => setStatutoryModalOpen(true)}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-[#1E40AF] hover:bg-[#1D4ED8] px-4 py-2 text-sm font-extrabold text-white transition cursor-pointer"
+                      >
+                        지금 바로 30초 입력하고 계속
+                      </button>
+                      <Link
+                        href="/broker/profile"
+                        data-testid="presend-profile-link"
+                        onClick={handleClose}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
+                      >
+                        중개사 프로필 완성하기 →
+                      </Link>
+                    </div>
                   )}
                 </div>
               )}
@@ -1260,6 +1308,15 @@ export function PreSendConfirmationSheet({
           </div>
         </div>
       </div>
+      <StatutoryDisclosureRecoveryModal
+        isOpen={statutoryModalOpen}
+        onClose={() => setStatutoryModalOpen(false)}
+        onCompleted={() => {
+          setStatutoryModalOpen(false);
+          onClearPublishError?.();
+          onStatutoryCompleted?.();
+        }}
+      />
     </div>
   );
 }

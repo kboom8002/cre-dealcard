@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Loader2 } from "lucide-react";
+import { ImActionAlertRecoveryBar } from "./ImActionAlertRecoveryBar";
 import {
   RentRollGrid,
   hasExistingRentRollData,
@@ -119,6 +120,16 @@ export interface ImEditorPanelsProps {
   onOpenStudio?: (e: React.MouseEvent<HTMLElement>) => void;
   actionAlert: string | null;
   actionAlertCode?: string | null;
+  missingRentRollCount?: number;
+  imGfaPyung?: number | null;
+  targetAreaBand?: string | null;
+  is422Recovering?: boolean;
+  onOpenStatutoryModal?: () => void;
+  onConvertIncompleteToUnconfirmed?: () => void;
+  onJumpFirstMissingRentRoll?: () => void;
+  onSyncDealCardArea?: () => void;
+  onDetachAsNewIm?: () => void;
+  onRefreshStaleHighlights?: () => void;
   onClearActionAlert: () => void;
   onNotifyEditorFocus: (unitId: string) => void;
   onCreateNew: () => void;
@@ -290,6 +301,16 @@ export function ImEditorPanels({
   onOpenStudio,
   actionAlert,
   actionAlertCode,
+  missingRentRollCount,
+  imGfaPyung,
+  targetAreaBand,
+  is422Recovering,
+  onOpenStatutoryModal,
+  onConvertIncompleteToUnconfirmed,
+  onJumpFirstMissingRentRoll,
+  onSyncDealCardArea,
+  onDetachAsNewIm,
+  onRefreshStaleHighlights,
   onClearActionAlert,
   onNotifyEditorFocus,
   onCreateNew,
@@ -796,26 +817,20 @@ export function ImEditorPanels({
         </div>
       )}
 
-      {actionAlert && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-sm font-bold space-y-2.5"
-        >
-          <div>⚠ {actionAlert}</div>
-          {(actionAlertCode === "STATUTORY_DISCLOSURE_INCOMPLETE" ||
-            /공인중개사법|개설등록번호|법정 정보/.test(actionAlert)) && (
-            <div className="flex flex-wrap items-center gap-2">
-              <a
-                href="/broker/profile"
-                data-testid="im-statutory-profile-cta"
-                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-sm font-bold transition"
-              >
-                프로필에서 법정 표시사항 입력하기 →
-              </a>
-            </div>
-          )}
-        </div>
-      )}
+      <ImActionAlertRecoveryBar
+        actionAlert={actionAlert}
+        actionAlertCode={actionAlertCode}
+        missingRentRollCount={missingRentRollCount}
+        imGfaPyung={imGfaPyung}
+        targetAreaBand={targetAreaBand}
+        isRecovering={is422Recovering}
+        onOpenStatutoryModal={onOpenStatutoryModal}
+        onConvertIncompleteToUnconfirmed={onConvertIncompleteToUnconfirmed}
+        onJumpFirstMissingRentRoll={onJumpFirstMissingRentRoll}
+        onSyncDealCardArea={onSyncDealCardArea}
+        onDetachAsNewIm={onDetachAsNewIm}
+        onRefreshStaleHighlights={onRefreshStaleHighlights}
+      />
 
       {currentItem?.status === "published" && UUID_REGEX.test(currentItem.buildingId) && (
         <div

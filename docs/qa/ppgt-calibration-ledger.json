@@ -1,54 +1,54 @@
 {
   "schemaVersion": "ppgt-phase2-ledger/1.0",
-  "generatedAt": "2026-12-18T13:17:48.927Z",
+  "generatedAt": "2026-12-20T04:27:40.357Z",
   "brokerScope": [
     "gyoseok-18c8ba"
   ],
-  "overallStatus": "provisional",
-  "effectiveSampleSizeNEff": 0,
-  "observationCount": 0,
+  "overallStatus": "partial_calibration",
+  "effectiveSampleSizeNEff": 3.9644,
+  "observationCount": 4,
   "personas": [
     {
       "personaId": "CRE-PRO-01",
       "displayName": "50대 한국 상업용 부동산 중개인 (작성자)",
-      "status": "provisional",
+      "status": "partial_calibration",
       "populationShare": null,
       "populationShareMetadata": null,
       "priorMeanMuS": 4.18,
       "priorPrecisionTauS": 12,
-      "empiricalMeanMuD": null,
-      "empiricalPrecisionTauD": 0,
-      "calibratedMeanMuCal": 4.18,
-      "effectiveSampleSizeNEff": 0,
-      "observedCount": 0
+      "empiricalMeanMuD": 3.4943,
+      "empiricalPrecisionTauD": 3.9644,
+      "calibratedMeanMuCal": 4.0097,
+      "effectiveSampleSizeNEff": 3.9644,
+      "observedCount": 4
     },
     {
       "personaId": "CRE-BUY-01",
       "displayName": "50대 빌딩 매수자 (뉴스레터 독자)",
-      "status": "provisional",
+      "status": "partial_calibration",
       "populationShare": null,
       "populationShareMetadata": null,
       "priorMeanMuS": 4.22,
       "priorPrecisionTauS": 12,
-      "empiricalMeanMuD": null,
-      "empiricalPrecisionTauD": 0,
-      "calibratedMeanMuCal": 4.22,
-      "effectiveSampleSizeNEff": 0,
-      "observedCount": 0
+      "empiricalMeanMuD": 3.5657,
+      "empiricalPrecisionTauD": 3.9644,
+      "calibratedMeanMuCal": 4.0575,
+      "effectiveSampleSizeNEff": 3.9644,
+      "observedCount": 4
     },
     {
       "personaId": "CRE-JRN-01",
       "displayName": "상업용 부동산 전문기자 (팩트·논리 검증)",
-      "status": "provisional",
+      "status": "partial_calibration",
       "populationShare": null,
       "populationShareMetadata": null,
       "priorMeanMuS": 4.28,
       "priorPrecisionTauS": 15,
-      "empiricalMeanMuD": null,
-      "empiricalPrecisionTauD": 0,
-      "calibratedMeanMuCal": 4.28,
-      "effectiveSampleSizeNEff": 0,
-      "observedCount": 0
+      "empiricalMeanMuD": 3.69,
+      "empiricalPrecisionTauD": 3.9644,
+      "calibratedMeanMuCal": 4.1567,
+      "effectiveSampleSizeNEff": 3.9644,
+      "observedCount": 4
     }
   ],
   "prioritizedBacklog": [

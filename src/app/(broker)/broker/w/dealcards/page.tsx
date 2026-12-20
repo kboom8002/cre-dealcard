@@ -5641,6 +5641,35 @@ function DealCardsWorkspaceInner() {
         currentPublishedSnapshotSummary={activePublishedSnapshotSummary}
         expectedRevision={activePreSendExpectedRevision}
         onFlushSave={handleFlushSave}
+        onSyncAreaFromIm={async (targetPyung, targetBand) => {
+          const targetId = resolvedActiveIdRef.current;
+          if (!targetId) return false;
+          const base = currentCard4Ref.current;
+          handleCardChangeFor(targetId, {
+            ...base,
+            area: targetBand,
+            gfaPyung: targetPyung,
+          });
+          const saved = await handleFlushSave().catch(() => false);
+          if (saved) {
+            showUndoToast({
+              message: `딜카드 면적 구간을 제안서(IM) 기준 '${targetBand}'으로 맞췄어요.`,
+              variant: "success",
+            });
+          } else {
+            showUndoToast({
+              message: "딜카드 면적 저장에 실패했어요. 잠시 후 다시 시도해 주세요.",
+              variant: "destructive",
+            });
+          }
+          return saved;
+        }}
+        onStatutoryCompleted={() => {
+          showUndoToast({
+            message: "법정 표시정보를 저장했어요. 이제 바로 공개·보내기를 눌러 주세요.",
+            variant: "success",
+          });
+        }}
         onAutoMask={handleAutoMaskActiveCard}
         onJumpToField={(unitId, fieldLabel) => {
           setReturnToPreSendLabel(fieldLabel || "입력 수정");

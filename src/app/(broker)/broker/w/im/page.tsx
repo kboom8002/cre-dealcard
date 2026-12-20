@@ -147,6 +147,8 @@ import {
   shouldEnforceRentRollYieldCompleteness,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
+import { convertIncompleteRowsToUnconfirmed } from "@/lib/rent-roll/convert-incomplete-to-unconfirmed";
+import { StatutoryDisclosureRecoveryModal } from "@/components/broker/StatutoryDisclosureRecoveryModal";
 import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
 import {
   resolveDefaultLayoutProfileForNewDoc,
@@ -268,6 +270,10 @@ function ImWorkspaceInner() {
   const [ledgerBuildingNameHint, setLedgerBuildingNameHint] = useState<string | null>(null);
   const [actionAlert, setActionAlert] = useState<string | null>(null);
   const [actionAlertCode, setActionAlertCode] = useState<string | null>(null);
+  const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
+  const [statutoryMissingLabels, setStatutoryMissingLabels] = useState<string[]>([]);
+  const [is422Recovering, setIs422Recovering] = useState(false);
+  const pendingRetryGenerateRef = useRef(false);
   const [photoEntries, setPhotoEntries] = useState<ImPhotoEntry[]>([]);
   const latestPhotoEntriesRef = useRef<ImPhotoEntry[]>([]);
   const photoFileByIdRef = useRef<Map<string, File>>(new Map());
@@ -2856,6 +2862,9 @@ function ImWorkspaceInner() {
               ? ` (누락: ${data.missingLabels.join(", ")})`
               : "";
           setActionAlertCode("STATUTORY_DISCLOSURE_INCOMPLETE");
+          setStatutoryMissingLabels(
+            Array.isArray(data?.missingLabels) ? (data.missingLabels as string[]) : []
+          );
           setActionAlert(
             `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}`
           );
@@ -3464,6 +3473,9 @@ function ImWorkspaceInner() {
               ? ` (누락: ${data.missingLabels.join(", ")})`
               : "";
           setActionAlertCode("STATUTORY_DISCLOSURE_INCOMPLETE");
+          setStatutoryMissingLabels(
+            Array.isArray(data?.missingLabels) ? (data.missingLabels as string[]) : []
+          );
           setActionAlert(
             `${data?.error || "공인중개사법 표시·광고 법정 정보가 누락되어 발행할 수 없습니다."}${missingStr}${preserveHint}`
           );
@@ -4057,6 +4069,133 @@ function ImWorkspaceInner() {
       ? activeImSavedTimestampRaw
       : null;
 
+  const parsedImGfaSqm = Number(String(gfaSqm || "").replace(/,/g, "").trim());
+  const imGfaPyungForRecovery =
+    Number.isFinite(parsedImGfaSqm) && parsedImGfaSqm > 0
+      ? Number((parsedImGfaSqm / 3.305785).toFixed(1))
+      : null;
+  const targetAreaBandForRecovery =
+    imGfaPyungForRecovery === null
+      ? null
+      : imGfaPyungForRecovery < 50
+        ? "50평 미만"
+        : imGfaPyungForRecovery < 100
+          ? "50~100평"
+          : `${Math.floor(imGfaPyungForRecovery / 100) * 100}~${
+              Math.floor(imGfaPyungForRecovery / 100) * 100 + 100
+            }평`;
+  const missingRentRollCountForRecovery = new Set([
+    ...actualContractSummary.missingDepositRowIds,
+    ...actualContractSummary.missingRentRowIds,
+  ]).size;
+
+  const handleConvertIncompleteRentRollAndRetry = () => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const prevRows = rentRoll.map((r) => ({ ...r }));
+    const { nextRows, convertedCount } = convertIncompleteRowsToUnconfirmed(
+      rentRoll,
+      actualContractSummary
+    );
+    if (convertedCount === 0) {
+      navigateToStep("rentroll", "error-jump");
+      return;
+    }
+    setRentRoll(nextRows);
+    syncCurrentItemPatch({ rentRoll: nextRows }, targetId);
+    setActionAlert(null);
+    setActionAlertCode(null);
+    pendingRetryGenerateRef.current = true;
+    showUndoToast({
+      message: `금액이 비어 있던 ${convertedCount}개 호실을 '미확인'으로 전환했습니다. 다시 발행을 진행합니다.`,
+      variant: "success",
+      undoAction: () => {
+        pendingRetryGenerateRef.current = false;
+        if (selectedIdRef.current === targetId) {
+          setRentRoll(prevRows);
+        }
+        syncCurrentItemPatch({ rentRoll: prevRows }, targetId);
+      },
+    });
+  };
+
+  useEffect(() => {
+    if (!pendingRetryGenerateRef.current) return;
+    pendingRetryGenerateRef.current = false;
+    void handleQuickGenerate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rentRoll]);
+
+  const handleSyncDealCardAreaAndRetry = async () => {
+    const targetDealId = currentItem?.buildingId || "";
+    if (!targetDealId || !imGfaPyungForRecovery) {
+      setActionAlert("IM 연면적(㎡)을 먼저 입력한 뒤 다시 시도해 주세요.");
+      return;
+    }
+    setIs422Recovering(true);
+    try {
+      const res = await fetch(
+        `/api/broker/deal-card/${encodeURIComponent(targetDealId)}/sync-area-from-im`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            targetGfaSqm: parsedImGfaSqm,
+            targetGfaPyung: imGfaPyungForRecovery,
+            source: "im_confirmed",
+          }),
+        }
+      );
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        areaBand?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok) {
+        setActionAlert(
+          data?.error || "연결 딜카드 면적 동기화에 실패했습니다. 잠시 후 다시 시도해 주세요."
+        );
+        return;
+      }
+      setActionAlert(null);
+      setActionAlertCode(null);
+      showUndoToast({
+        message: `연결 딜카드 면적 구간을 '${data.areaBand || targetAreaBandForRecovery}'으로 맞추었습니다.`,
+        variant: "success",
+      });
+      void handleQuickGenerate();
+    } catch {
+      setActionAlert("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
+    } finally {
+      setIs422Recovering(false);
+    }
+  };
+
+  const handleDetachAsNewIm = () => {
+    if (!currentItem) return;
+    const dupIds = mintDuplicateImIds(currentItem.buildingId);
+    const rawCloned = buildDuplicatedImItem(currentItem, dupIds, currentUserIdRef.current);
+    const cloned = { ...rawCloned, updatedAtIso: rawCloned.updatedAt };
+    const next = [cloned, ...items];
+    itemsRef.current = next;
+    setItems(next);
+    persistImItems(next);
+    selectImItem(dupIds.id, { listSnapshot: next });
+    applyItemToFormState(cloned);
+    setActionAlert(null);
+    setActionAlertCode(null);
+    showUndoToast({
+      message: "기존 딜카드 연결을 분리해 새 독립 제안서(IM)로 복제했습니다.",
+      variant: "success",
+    });
+  };
+
+  const handleRefreshStaleHighlightsFrom422 = async () => {
+    setActionAlert(null);
+    setActionAlertCode(null);
+    await handleReclusterImAxios();
+  };
+
   return (
     <>
       <WorkspaceShell
@@ -4463,6 +4602,16 @@ function ImWorkspaceInner() {
             onOpenStudio={handleOpenStudio}
             actionAlert={actionAlert}
             actionAlertCode={actionAlertCode}
+            missingRentRollCount={missingRentRollCountForRecovery}
+            imGfaPyung={imGfaPyungForRecovery}
+            targetAreaBand={targetAreaBandForRecovery}
+            is422Recovering={is422Recovering}
+            onOpenStatutoryModal={() => setStatutoryModalOpen(true)}
+            onConvertIncompleteToUnconfirmed={handleConvertIncompleteRentRollAndRetry}
+            onJumpFirstMissingRentRoll={() => navigateToStep("rentroll", "error-jump")}
+            onSyncDealCardArea={() => void handleSyncDealCardAreaAndRetry()}
+            onDetachAsNewIm={handleDetachAsNewIm}
+            onRefreshStaleHighlights={() => void handleRefreshStaleHighlightsFrom422()}
             onClearActionAlert={() => {
               setActionAlert(null);
               setActionAlertCode(null);
@@ -5023,6 +5172,22 @@ function ImWorkspaceInner() {
         isShareLinkCopied={isShareLinkCopied}
         basicImSlides={basicImSlides}
         renderSlideCard={renderSlideVisualCard}
+      />
+
+      <StatutoryDisclosureRecoveryModal
+        isOpen={statutoryModalOpen}
+        missingLabels={statutoryMissingLabels}
+        onClose={() => setStatutoryModalOpen(false)}
+        onCompleted={() => {
+          setStatutoryModalOpen(false);
+          setActionAlert(null);
+          setActionAlertCode(null);
+          showUndoToast({
+            message: "법정 표시정보를 저장했어요. 다시 발행을 진행합니다.",
+            variant: "success",
+          });
+          void handleQuickGenerate();
+        }}
       />
     </>
   );

@@ -1228,6 +1228,13 @@ export interface BrokerUxDomProbeMetrics {
   mutatingRequestsIntercepted: number;
   /** v2.1 Dynamic scroll probe: true if sticky editor header collides with WorkspaceStepBar */
   stickyHeaderOverlapDetected?: boolean;
+  /** v2.2 Empirical real-device & real-listing probes (optional, backward-compatible) */
+  iosSafeAreaMissing?: boolean;
+  nestedMobileScrollCount?: number;
+  popoverClippedCount?: number;
+  devArtifactLeakCount?: number;
+  unrecoverable422Count?: number;
+  day0EmptyDeadEndCount?: number;
   observedHeadings: readonly string[];
   observedButtons: readonly string[];
   observedBadges: readonly string[];
@@ -1297,6 +1304,12 @@ export function computeUxR1Axes(m: BrokerUxDomProbeMetrics): Record<UxPpgtAxisId
   if (m.stickyHeaderOverlapDetected) {
     u2 -= 1.5;
   }
+  if (m.iosSafeAreaMissing) {
+    u2 -= 1.6;
+  }
+  u2 -= (m.nestedMobileScrollCount ?? 0) * 1.4;
+  u2 -= (m.popoverClippedCount ?? 0) * 1.5;
+  u1 -= (m.day0EmptyDeadEndCount ?? 0) * 1.8;
 
   // U3: Flow Resilience (task completed, 0 console/5xx errors, clear nav/return path)
   let u3 = 5.0;
@@ -1304,17 +1317,20 @@ export function computeUxR1Axes(m: BrokerUxDomProbeMetrics): Record<UxPpgtAxisId
   u3 -= m.consoleErrorCount * 0.90;
   u3 -= m.http5xxCount * 1.50;
   if (!m.hasClearReturnOrNavPath) u3 -= 1.20;
+  u3 -= (m.unrecoverable422Count ?? 0) * 2.0;
 
   // C1: Provenance & Honesty (honest save/source signal, 0 poison tokens, 0 banned lexicon terms)
   let c1 = 5.0;
   if (!m.hasHonestProvenanceOrSaveSignal) c1 -= 1.80;
   c1 -= m.poisonTokenCount * 1.60;
   c1 -= m.bannedLexiconCount * 0.90;
+  c1 -= (m.devArtifactLeakCount ?? 0) * 1.8;
 
   // C2: Artifact & Preview Shareability (valid preview/deliverable card, zero private/decorative leak)
   let c2 = 5.0;
   if (!m.previewArtifactValid) c2 -= 2.80;
   c2 -= m.decorativeBadgeClutterCount * 0.35;
+  c2 -= (m.devArtifactLeakCount ?? 0) * 1.5;
   if (m.col3PreviewTopYPx !== null && m.col3PreviewTopYPx > 180) {
     c2 -= 0.70;
   }
@@ -1393,6 +1409,24 @@ export function scoreBrokerUxRun(
   if (metrics.brokenImgCount > 0) floorReasons.push(`hard_fail:broken_img_${metrics.brokenImgCount}`);
   if (metrics.boundaryViolationCount > 0) {
     floorReasons.push(`hard_fail:boundary_violation_${metrics.boundaryViolationCount}`);
+  }
+  if (metrics.iosSafeAreaMissing) {
+    floorReasons.push('hard_fail:ios_safe_area_missing');
+  }
+  if ((metrics.nestedMobileScrollCount ?? 0) > 0) {
+    floorReasons.push(`hard_fail:nested_mobile_scroll_${metrics.nestedMobileScrollCount}`);
+  }
+  if ((metrics.popoverClippedCount ?? 0) > 0) {
+    floorReasons.push(`hard_fail:popover_clipped_${metrics.popoverClippedCount}`);
+  }
+  if ((metrics.devArtifactLeakCount ?? 0) > 0) {
+    floorReasons.push(`hard_fail:dev_artifact_leak_${metrics.devArtifactLeakCount}`);
+  }
+  if ((metrics.unrecoverable422Count ?? 0) > 0) {
+    floorReasons.push(`hard_fail:unrecoverable_422_${metrics.unrecoverable422Count}`);
+  }
+  if ((metrics.day0EmptyDeadEndCount ?? 0) > 0) {
+    floorReasons.push(`hard_fail:day0_empty_dead_end_${metrics.day0EmptyDeadEndCount}`);
   }
 
   for (const att of persona.attractors) {
