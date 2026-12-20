@@ -234,7 +234,7 @@ export function InboxDispatchTimeline({
             }}
             placeholder={
               isAnon
-                ? "예: 이 매물 열람 흐름 내부 참고 메모"
+                ? "예: 열람 흐름 내부 참고 메모"
                 : "예: 금주 금요일 오후 현장 답사 희망"
             }
             className="min-h-[48px] flex-1 min-w-0 rounded-md border border-[#64748B] hover:border-[#334155] bg-white px-3.5 py-2 text-base font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"

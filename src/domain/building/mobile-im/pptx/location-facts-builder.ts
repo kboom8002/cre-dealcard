@@ -39,6 +39,8 @@ export interface BuildBasicLocationRightParams {
   brokerExtras?: any;
   twoLineAddress?: string;
   existingRight?: any;
+  hasPoiQueried?: boolean;
+  fallbackTransportText?: string;
 }
 
 export type LocationGradeLevel = '우수' | '양호' | '보통' | '보완 필요' | '확인 필요';
@@ -73,6 +75,8 @@ export function computeLocationFourGrades(params: {
     history?: Array<{ year?: string; pricePerSqm?: number }>;
   } | null;
   manualOverrides?: Partial<Record<LocationGradeKey, LocationGradeLevel>> | null;
+  hasPoiQueried?: boolean;
+  fallbackTransportText?: string;
 }): LocationGradeItem[] {
   const {
     mergedStations,
@@ -89,6 +93,8 @@ export function computeLocationFourGrades(params: {
     sigunguCode,
     landPriceHistory,
     manualOverrides,
+    hasPoiQueried = true,
+    fallbackTransportText,
   } = params;
 
   const primarySt = mergedStations[0];
@@ -101,8 +107,24 @@ export function computeLocationFourGrades(params: {
     else if (primarySt.walkMinutes <= 15) walkAuto = '보통';
     else walkAuto = '보완 필요';
   } else {
-    walkAuto = '보완 필요';
-    walkBasis = '버스 정류장 도보 이용';
+    const fallbackMatch = String(fallbackTransportText || '').match(
+      /([가-힣0-9]+역)[^\n]{0,24}?도보\s*(\d{1,2})\s*분/,
+    );
+    if (fallbackMatch) {
+      const stName = fallbackMatch[1];
+      const walkMin = Number(fallbackMatch[2]);
+      walkBasis = `${stName} 도보 ${walkMin}분`;
+      if (walkMin <= 5) walkAuto = '우수';
+      else if (walkMin <= 10) walkAuto = '양호';
+      else if (walkMin <= 15) walkAuto = '보통';
+      else walkAuto = '보완 필요';
+    } else if (!hasPoiQueried) {
+      walkAuto = '확인 필요';
+      walkBasis = '역세권 거리 확인 중';
+    } else {
+      walkAuto = '보완 필요';
+      walkBasis = '버스 정류장 도보 이용';
+    }
   }
 
   let transitAuto: LocationGradeLevel = '보통';
@@ -542,6 +564,8 @@ export function buildBasicLocationRightData(
     apartmentHouseholds = null,
     brokerExtras = null,
     twoLineAddress,
+    hasPoiQueried,
+    fallbackTransportText,
   } = params;
 
   const warnings: string[] = [];
@@ -778,6 +802,12 @@ export function buildBasicLocationRightData(
     pnu: resolvedPnu || undefined,
     landPriceHistory: landPriceHistory ?? ssot?.landPriceHistory ?? null,
     manualOverrides: brokerExtras?.location_grades ?? null,
+    hasPoiQueried: hasPoiQueried ?? (allSpots.length > 0 || Boolean(locationFacts)),
+    fallbackTransportText:
+      fallbackTransportText ||
+      [ssot?.nearest_station, ssot?.subway, building?.subway, rawBrokerNote]
+        .filter(Boolean)
+        .join(' '),
   });
 
   return {

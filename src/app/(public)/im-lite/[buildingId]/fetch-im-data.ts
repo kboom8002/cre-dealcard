@@ -827,13 +827,39 @@ function attachInboxGovernanceOverlay(
     if (!Array.isArray(existingGrades) || existingGrades.length !== 4) {
       const enrichObj = ((doc as any).enrichment || sourceMeta?.enrichment || {}) as Record<string, any>;
       const ssotObj = ((doc as any).ssotSummary || sourceMeta?.ssot_summary || {}) as Record<string, any>;
+      const externalPoiObj = enrichObj.externalPoi ?? enrichObj.poi ?? sourceMeta?.externalPoi ?? {};
+      const hasPoiQueried = Boolean(
+        (Array.isArray(externalPoiObj?.keySpots) && externalPoiObj.keySpots.length > 0) ||
+          (Array.isArray(externalPoiObj?.candidateSpots) && externalPoiObj.candidateSpots.length > 0) ||
+          (Array.isArray(enrichObj.landmarkPool?.candidates) && enrichObj.landmarkPool.candidates.length > 0)
+      );
+      const secTexts = Array.isArray((doc as any).sections)
+        ? (doc as any).sections
+            .filter((s: any) => s && (s.sectionId === "01_overview" || s.sectionId === "04_location"))
+            .map((s: any) => `${s.content || ""} ${s.summary || ""}`)
+            .join(" ")
+        : "";
+      const hlTexts = Array.isArray((doc as any).heroCard?.highlights)
+        ? (doc as any).heroCard.highlights
+            .map((h: any) => `${h?.headline || ""} ${h?.brief || ""} ${typeof h === "string" ? h : ""}`)
+            .join(" ")
+        : "";
+      const fallbackTransportText = [
+        ssotObj.nearest_station,
+        ssotObj.subway,
+        ssotObj.transport,
+        secTexts,
+        hlTexts,
+      ]
+        .filter(Boolean)
+        .join(" ");
       const builtLoc = buildBasicLocationRightData({
         ssot: ssotObj,
         building: {
           address: ssotObj.address || ssotObj.raw_address || (doc as any).address,
           pnu: (doc as any).pnu || ssotObj.pnu,
         },
-        externalPoi: enrichObj.externalPoi ?? enrichObj.poi ?? sourceMeta?.externalPoi ?? {},
+        externalPoi: externalPoiObj,
         landmarkPool: enrichObj.landmarkPool ?? null,
         landUsePlan: enrichObj.landUsePlan ?? null,
         buildingRegister: enrichObj.buildingRegister ?? null,
@@ -841,6 +867,8 @@ function attachInboxGovernanceOverlay(
         landPriceHistory: enrichObj.landPriceHistory ?? ssotObj.landPriceHistory ?? null,
         apartmentHouseholds: enrichObj.apartmentHouseholds ?? null,
         brokerExtras: (doc as any).broker_extras ?? sourceMeta?.broker_extras ?? null,
+        hasPoiQueried,
+        fallbackTransportText,
       });
       if (Array.isArray(builtLoc.locationGrades) && builtLoc.locationGrades.length === 4) {
         const hasAnyResolved = builtLoc.locationGrades.some((g) => g.grade && g.grade !== "확인 필요");

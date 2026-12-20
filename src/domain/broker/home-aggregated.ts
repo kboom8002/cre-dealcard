@@ -43,6 +43,35 @@ export function resolveHomeImDisplayTitle(imRep: {
   });
 }
 
+/**
+ * P2-1: 홈 활동 목록의 뉴스레터 호수 라벨(`W51-2026`, `2026-12-19`, `2026-12`)을
+ * 사람이 바로 읽을 수 있는 한국어 주기 태그로 변환한다.
+ */
+export function formatReadableEditionTag(raw: string): string {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  const weekMatch = /^W(\d{1,2})-(\d{4})$/i.exec(trimmed);
+  if (weekMatch) {
+    return "주간호";
+  }
+  const dayMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dayMatch) {
+    const month = Number(dayMatch[2]);
+    const day = Number(dayMatch[3]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${month}월 ${day}일 일간호`;
+    }
+  }
+  const monthMatch = /^(\d{4})-(\d{2})$/.exec(trimmed);
+  if (monthMatch) {
+    const month = Number(monthMatch[2]);
+    if (month >= 1 && month <= 12) {
+      return `${month}월 월간호`;
+    }
+  }
+  return trimmed;
+}
+
 export interface BrokerHomeStatutoryStatus {
   isComplete: boolean;
   filledCount: number;
@@ -1421,17 +1450,17 @@ export async function getAggregatedBrokerHomeData(
     const isDuplicateTitle = (kindTitleCounts.get(kt) || 0) > 1;
     const cleanEdition = (act.editionLabel || "").trim();
     if (act.kind === "magazine" && cleanEdition && cleanEdition !== act.title.trim()) {
-      act.disambiguator = cleanEdition;
+      act.disambiguator = formatReadableEditionTag(cleanEdition);
     } else if (isDuplicateTitle) {
       const seq = (duplicateSeqByKt.get(kt) || 0) + 1;
       duplicateSeqByKt.set(kt, seq);
       const readableTag =
         cleanEdition && cleanEdition !== act.title.trim()
-          ? cleanEdition
+          ? formatReadableEditionTag(cleanEdition)
           : act.timeAgo || act.statusText || `${seq}번 항목`;
       act.disambiguator = readableTag;
     } else if (resumeItem && resumeItem.id === act.id && resumeItem.kind === act.kind && cleanEdition && cleanEdition !== act.title.trim()) {
-      act.disambiguator = cleanEdition;
+      act.disambiguator = formatReadableEditionTag(cleanEdition);
     }
   }
   if (resumeItem && !resumeItem.disambiguator) {
@@ -1445,7 +1474,7 @@ export async function getAggregatedBrokerHomeData(
       resumeItem.editionLabel &&
       resumeItem.editionLabel.trim() !== resumeItem.title.trim()
     ) {
-      resumeItem.disambiguator = resumeItem.editionLabel.trim();
+      resumeItem.disambiguator = formatReadableEditionTag(resumeItem.editionLabel.trim());
     }
   }
 

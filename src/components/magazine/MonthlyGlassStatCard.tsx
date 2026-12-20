@@ -11,6 +11,21 @@ import React from "react";
 import type { MonthlyRegionalChart } from "@/domain/magazine/types";
 import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import { formatReferenceLineLegend } from "@/domain/magazine/visual-budget-v9";
+import { PULSE_REGION_LABELS_KO, type PulseRegionCode } from "@/lib/magazine/period-label";
+
+function formatStatRegionLabel(raw?: string | null): string {
+  const cleaned = String(raw ?? "")
+    .replace(/\s*\([A-Z]{2,4}\)/g, "")
+    .trim();
+  if (!cleaned) return "";
+  const lower = cleaned.toLowerCase();
+  if (lower in PULSE_REGION_LABELS_KO) {
+    return PULSE_REGION_LABELS_KO[lower as PulseRegionCode]
+      .replace(/\s*\([^)]*\)/g, "")
+      .trim() || lower.toUpperCase();
+  }
+  return cleaned;
+}
 
 export type MonthlyGlassStatSize = "preview" | "viewer";
 
@@ -208,7 +223,7 @@ export function MonthlyGlassStatCard({
               />
               <span className="whitespace-nowrap">
                 {chart.sourceMode === "reference_benchmark" ? "참고" : "통계"} {statNo} ·{" "}
-                {String(chart.regionLabel ?? "").replace(/\s*\([A-Z]{2,4}\)/g, "").trim()}
+                {formatStatRegionLabel(chart.regionLabel)}
               </span>
             </span>
             {sourceBadge && (

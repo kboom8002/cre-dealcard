@@ -30,7 +30,7 @@ function sanitizeImListTitle(raw?: string | null): string {
   return stripped || trimmed || "새 IM";
 }
 
-function buildSimpleRowMetaText(item: ImListItem): string {
+function buildSimpleRowMetaParts(item: ImListItem): { primary: string; versionTag: string } {
   const tokens = String(item.address || "")
     .trim()
     .split(/\s+/)
@@ -49,7 +49,10 @@ function buildSimpleRowMetaText(item: ImListItem): string {
     item.versionLabel !== TERMS.statusDraft
       ? item.versionLabel
       : "";
-  return [guDong, priceStr, versionTag].filter(Boolean).join(" · ");
+  return {
+    primary: [guDong, priceStr].filter(Boolean).join(" · "),
+    versionTag,
+  };
 }
 
 export interface ImListSidebarProps {
@@ -292,10 +295,10 @@ export function ImListSidebar({
                     : { label: TERMS.statusDraft, tone: "draft" }
                 }
                 meta={(() => {
-                  const metaText = buildSimpleRowMetaText(item);
-                  if (!isSample && !metaText) return undefined;
+                  const { primary, versionTag } = buildSimpleRowMetaParts(item);
+                  if (!isSample && !primary && !versionTag) return undefined;
                   return (
-                    <span className="inline-flex items-center gap-1.5 flex-wrap min-w-0">
+                    <span className="inline-flex items-center gap-1.5 flex-wrap min-w-0 max-w-full">
                       {isSample && (
                         <span
                           data-testid={`im-sample-badge-${item.id}`}
@@ -304,12 +307,17 @@ export function ImListSidebar({
                           [체험 예시]
                         </span>
                       )}
-                      {metaText && (
+                      {primary && (
                         <span
                           data-testid={`im-simple-meta-${item.id}`}
                           className="text-sm font-medium text-[#64748B] truncate"
                         >
-                          {metaText}
+                          {primary}
+                        </span>
+                      )}
+                      {versionTag && (
+                        <span className="text-sm font-semibold text-[#64748B] whitespace-nowrap shrink-0">
+                          {primary ? `· ${versionTag}` : versionTag}
                         </span>
                       )}
                     </span>

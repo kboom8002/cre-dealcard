@@ -946,7 +946,7 @@ export function ImSlideVisualCard({
           <span className="text-[#065F46] font-extrabold truncate">
             {slide.metric}
           </span>
-          <span className="text-slate-500 text-sm truncate max-w-[130px]">
+          <span className="text-slate-500 text-sm truncate max-w-[180px] text-right">
             {brokerageName || "전담 중개사무소"}
           </span>
         </div>

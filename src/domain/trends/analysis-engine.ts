@@ -433,13 +433,17 @@ export function buildEightTrendAnalyses(
         },
         channel: "real_estate",
         buyer: buildValidatedRoleCopy({
-          title: `${regionLabel} 10월 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
+          title: excludeLargest
+            ? `${regionLabel} 10월 통건물 ${c1.count}건·${curExEok.toLocaleString("ko-KR")}억 (최고가 제외)`
+            : `${regionLabel} 10월 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
           factLine: txFactLine,
           preferredAdvice: "예산 구간의 유사 거래를 구분해 보시길 권합니다.",
           fallbackAdvices: ["예산별 거래를 확인하세요.", "매입가를 비교하세요."],
         }),
         owner: buildValidatedRoleCopy({
-          title: `${regionLabel} 10월 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
+          title: excludeLargest
+            ? `${regionLabel} 10월 통건물 ${c1.count}건·${curExEok.toLocaleString("ko-KR")}억 (최고가 제외)`
+            : `${regionLabel} 10월 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
           factLine: txFactLine,
           preferredAdvice: "유사 규모 매각 사례를 먼저 확인하실 때입니다.",
           fallbackAdvices: ["매도 호가를 점검하세요.", "시세를 비교하세요."],

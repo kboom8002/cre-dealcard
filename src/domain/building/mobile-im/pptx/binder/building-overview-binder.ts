@@ -139,6 +139,8 @@ export function bindBuildingOverviewBasicSpecs(
         if (/건폐율|용적률/.test(c)) return '#건폐용적';
         if (/층수|건축규모/.test(c)) return '#층수';
         if (/주차|승강기|엘리베이터/.test(c)) return '#주차승강기';
+        if (/^(?:기존\s*)?연면적$/.test(c)) return '#연면적';
+        if (/^(?:총\s*)?대지면적$/.test(c)) return '#대지면적';
         if (/^주용도|^주요용도|^용도$/.test(c)) return '#주용도';
         if (/^주구조|^건물구조|^구조$/.test(c)) return '#주구조';
         return c;
@@ -206,6 +208,55 @@ export function bindBuildingOverviewBasicSpecs(
         }
         if (existingGroupRows(g).length === 0) {
           dataMap['building'].left.rows.push([key, val]);
+        }
+      }
+      // P2-2: 기존 left.rows 내부에 잔존하는 동일 그룹 중복(예: '주차'+'주차 / 승강기', '연면적'+'기존 연면적') 최종 정규화
+      {
+        const rawRows = dataMap['building'].left.rows as [string, string][];
+        const groupedIndices = new Map<string, number[]>();
+        rawRows.forEach(([k], idx) => {
+          const g = specGroup(k);
+          if (!g.startsWith('#')) return;
+          const list = groupedIndices.get(g) ?? [];
+          list.push(idx);
+          groupedIndices.set(g, list);
+        });
+        const dropIdx = new Set<number>();
+        const parkingIdxs = groupedIndices.get('#주차승강기') ?? [];
+        if (parkingIdxs.length > 1) {
+          const explicitZeroCombined = parkingIdxs.find((i) => {
+            const [k, v] = rawRows[i];
+            return String(k).trim() === '주차 / 승강기' && /0대/.test(String(v ?? ''));
+          });
+          const stdCombined = parkingIdxs.find((i) => String(rawRows[i][0]).trim() === '주차 / 승강기');
+          const keepIdx = explicitZeroCombined ?? stdCombined ?? parkingIdxs[0];
+          for (const i of parkingIdxs) {
+            if (i !== keepIdx) dropIdx.add(i);
+          }
+        }
+        const grossIdxs = groupedIndices.get('#연면적') ?? [];
+        if (grossIdxs.length > 1) {
+          const preferExistingLabel = posture === 'development';
+          const preferredIdx = grossIdxs.find((i) =>
+            preferExistingLabel
+              ? String(rawRows[i][0]).replace(/\s+/g, '') === '기존연면적'
+              : String(rawRows[i][0]).replace(/\s+/g, '') === '연면적'
+          );
+          const keepIdx = preferredIdx ?? grossIdxs[0];
+          for (const i of grossIdxs) {
+            if (i !== keepIdx) dropIdx.add(i);
+          }
+        }
+        const landIdxs = groupedIndices.get('#대지면적') ?? [];
+        if (landIdxs.length > 1) {
+          const preferredIdx = landIdxs.find((i) => String(rawRows[i][0]).replace(/\s+/g, '') === '대지면적');
+          const keepIdx = preferredIdx ?? landIdxs[0];
+          for (const i of landIdxs) {
+            if (i !== keepIdx) dropIdx.add(i);
+          }
+        }
+        if (dropIdx.size > 0) {
+          dataMap['building'].left.rows = rawRows.filter((_, idx) => !dropIdx.has(idx));
         }
       }
       // a04 가 right.rows 를 left 와 통합 렌더하므로, 값 없는 행/이미 left 에 있는 제원 그룹은 right 에서도 제거

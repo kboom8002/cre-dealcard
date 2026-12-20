@@ -649,12 +649,12 @@ export function PreSendConfirmationSheet({
       />
       <div
         ref={dialogRef}
-        className="relative z-10 w-full max-w-lg max-h-[90dvh] overflow-y-auto bg-white rounded-[16px] border border-[#64748B]"
+        className="relative z-10 w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden bg-white rounded-[16px] border border-[#64748B]"
       >
-        {/* Sticky Header: Title + Target Region/Use + Blind Scope + Close Button */}
+        {/* Fixed Header: Title + Target Region/Use + Blind Scope + Close Button */}
         <div
           data-testid="presend-sticky-header"
-          className="sticky top-0 z-10 bg-white border-b border-slate-200 px-5 pt-5 pb-3.5 sm:px-8 sm:pt-6 sm:pb-4 flex items-start justify-between gap-3"
+          className="shrink-0 z-10 bg-white border-b border-slate-200 px-5 pt-5 pb-3.5 sm:px-8 sm:pt-6 sm:pb-4 flex items-start justify-between gap-3"
         >
           <div className="min-w-0 flex-1">
             <h2
@@ -698,7 +698,7 @@ export function PreSendConfirmationSheet({
           </button>
         </div>
 
-        <div className="px-5 pb-6 pt-3 sm:px-8 sm:pb-8 sm:pt-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-5 pt-3 sm:px-8 sm:pb-6 sm:pt-4 space-y-4">
           {/* Top Status & Critical Guard Banners (immediately visible above fold at 390x844 @ 21px & 375x400) */}
           <div
             data-testid="presend-publish-status-banner"
@@ -1245,8 +1245,13 @@ export function PreSendConfirmationSheet({
             </div>
           )}
 
-          {/* Primary & Secondary Actions */}
-          <div data-testid="presend-bottom-actions" className="pt-1 space-y-3">
+        </div>
+
+        {/* Fixed Footer Primary & Secondary Actions */}
+        <div
+          data-testid="presend-bottom-actions"
+          className="shrink-0 border-t border-slate-200 bg-white px-5 py-3 sm:px-7 sm:py-3.5 space-y-2.5"
+        >
             {effectivePublishedSummary.isPublished && (
               <div
                 data-testid="presend-bottom-version-context"
@@ -1271,7 +1276,7 @@ export function PreSendConfirmationSheet({
               data-testid="presend-kakao-btn"
               onClick={handleKakaoSend}
               disabled={!isAllValid || isSubmitting}
-              className="w-full min-h-[56px] px-5 py-3 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
+              className="w-full min-h-[52px] px-5 py-2.5 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
             >
               <span>
                 {isSubmitting
@@ -1293,7 +1298,7 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-copy-summary-btn"
                 onClick={handleCopySummary}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-[#64748B] bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 rounded-lg border border-[#64748B] bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>
                   {isPublished ? '요약문+링크 다시 복사' : '공개 링크 만들고 요약+링크 복사'}
@@ -1308,7 +1313,7 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-copy-btn"
                 onClick={handleCopy}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[53px] px-4 py-2.5 rounded-lg border border-[#64748B] hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 rounded-lg border border-[#64748B] hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>{isPublished ? '링크 다시 복사' : '공개 링크 만들고 링크 복사'}</span>
                 {effectivePublishedSummary.isPublished && (
@@ -1316,7 +1321,6 @@ export function PreSendConfirmationSheet({
                 )}
               </button>
             </div>
-          </div>
         </div>
       </div>
       <StatutoryDisclosureRecoveryModal

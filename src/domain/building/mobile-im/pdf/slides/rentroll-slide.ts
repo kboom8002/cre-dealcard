@@ -372,6 +372,10 @@ export function renderRentRollSlide(
                   : `${Math.round(v).toLocaleString('ko-KR')}만 원`;
             const mergedCnt = leasedSumRows.filter((r) => r.some((c) => /통합계약|〃/.test(String(c || '')))).length;
             const activeCnt = leasedSumRows.filter((r) => !r.slice(0, 3).some((c) => /공실|자가사용/.test(String(c || '')))).length;
+            const sumRoomLabel = String(sumRow[1] ?? '').trim();
+            const roomStatusText = /호실/.test(sumRoomLabel)
+              ? sumRoomLabel
+              : `${activeCnt}개 호실${mergedCnt > 0 ? ` (통합 ${mergedCnt})` : ''}`;
             return `<div class="rr-compact-summary" style="margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
               <div style="background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:6px;padding:10px 14px;">
                 <div style="font-size:11px;font-weight:800;color:var(--mute);">보증금 합계</div>
@@ -383,7 +387,7 @@ export function renderRentRollSlide(
               </div>
               <div style="background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--ink);border-radius:6px;padding:10px 14px;">
                 <div style="font-size:11px;font-weight:800;color:var(--mute);">확인 호실 현황</div>
-                <div style="font-family:var(--font-num);font-size:16px;font-weight:900;color:var(--ink);margin-top:2px;">${activeCnt}개 호실${mergedCnt > 0 ? ` (통합 ${mergedCnt})` : ''}</div>
+                <div style="font-family:var(--font-num);font-size:16px;font-weight:900;color:var(--ink);margin-top:2px;">${esc(roomStatusText)}</div>
               </div>
             </div>`;
           })()

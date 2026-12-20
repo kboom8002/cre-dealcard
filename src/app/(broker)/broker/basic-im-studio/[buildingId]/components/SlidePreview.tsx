@@ -6,6 +6,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { getEditorialEditionSpec } from '@/domain/building/mobile-im/pptx/pptx-theme';
 import { formatSlidePageNumber } from '@/domain/building/mobile-im/pptx/header-footer';
 import { splitFloorAndUnit } from '@/domain/building/mobile-im/floor-unit-resolver';
+import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
 
 interface SlidePreviewProps {
@@ -218,7 +219,18 @@ export function SlidePreview({
 
   // ── 01 COVER SLIDE (Apple-Style Clean Layout, Zero Redundancy) ──
   const renderCoverSlide = () => {
-    const titleVal = String(ov.title || slide.title || buildingContext?.buildingName || '상업용 빌딩 매각 IM').trim();
+    const rawTitleVal = String(ov.title || slide.title || buildingContext?.buildingName || '상업용 빌딩 매각 IM').trim();
+    const rawBldgName = String(buildingContext?.buildingName || ssot.building_name || '').trim();
+    const titleVal = isBlindPreview
+      ? (() => {
+          let masked = rawTitleVal.replace(/\s*\([^)]*\)\s*$/, '').trim();
+          if (rawBldgName && rawBldgName.length >= 2) {
+            masked = masked.split(rawBldgName).join('').replace(/\s{2,}/g, ' ').trim();
+          }
+          masked = masked.replace(/^·\s*|\s*·$/g, '').trim();
+          return masked || `${String(ssot.main_use || '상업용 빌딩').trim()} 매각 IM (블라인드)`;
+        })()
+      : rawTitleVal;
     const rawSubVal = String(ov.subtitle || ssot.main_use || '').trim();
     const isSubRedundant =
       !rawSubVal ||
@@ -238,6 +250,33 @@ export function SlidePreview({
     const askVal = String(ov.askingPrice || '').trim();
     const dateVal = String(ov.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '.');
     const companyVal = String(headerFooterConfig.companyName || ov.brokerCompany || tokens.companyName);
+    const firstPhotoObj =
+      (Array.isArray(buildingContext?.photos) && buildingContext.photos[0]) ||
+      (Array.isArray(buildingContext?.photos_v2) && buildingContext.photos_v2[0]) ||
+      null;
+    const rawCoverPhotoUrl =
+      ov.coverImageUrl ||
+      buildingContext?.coverImageUrl ||
+      (firstPhotoObj && typeof firstPhotoObj === 'object' ? firstPhotoObj.url || firstPhotoObj.src : undefined) ||
+      (Array.isArray(buildingContext?.photo_urls) && buildingContext.photo_urls[0]) ||
+      '';
+    const coverPhotoUrl =
+      typeof rawCoverPhotoUrl === 'string' && /^(https?:\/\/|\/|data:image\/)/i.test(rawCoverPhotoUrl.trim())
+        ? rawCoverPhotoUrl.trim()
+        : '';
+    const coverPhotoCaption = sanitizeCoverPhotoBadgeCaption(
+      ov.coverPhotoCaption ||
+        (firstPhotoObj && typeof firstPhotoObj === 'object' ? firstPhotoObj.caption || firstPhotoObj.label : undefined)
+    );
+    const landAreaSqm = Number(ssot.land_area_sqm || ssot.landAreaSqm || enrichment?.landInfo?.landAreaSqm || 0);
+    const grossAreaSqm = Number(ssot.gross_area_sqm || ssot.grossAreaSqm || enrichment?.buildingRegister?.totArea || 0);
+    const formatAreaSummary = (sqm: number): string => {
+      if (!Number.isFinite(sqm) || sqm <= 0) return '';
+      const py = sqmToPyeong(sqm);
+      return `${sqm.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}㎡${py > 0 ? ` (${py.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}평)` : ''}`;
+    };
+    const landAreaText = formatAreaSummary(landAreaSqm);
+    const grossAreaText = formatAreaSummary(grossAreaSqm);
     const effectiveCoverStyle =
       slide.layoutType === 'A01_SPLIT'
         ? 'split'
@@ -247,90 +286,191 @@ export function SlidePreview({
     const contentMaxWidthClass = effectiveCoverStyle === 'hero_dark' ? 'max-w-[88%]' : 'max-w-[66%]';
 
     if (isLightCoverEdition) {
+      const coverBgHex = editorialEdition === 'institutional_standard' ? '#FAF9F5' : `#${tokens.bg}`;
+      const captionBadge =
+        coverPhotoCaption && coverPhotoCaption !== '건물 외관'
+          ? `${coverPhotoCaption} · EXTERIOR`
+          : '대상 자산 외관 전경 · EXTERIOR';
       return (
         <div
-          className="w-full h-full relative flex flex-col justify-between p-5 sm:p-7 xl:p-9 overflow-hidden select-none"
+          data-testid="studio-light-cover"
+          className="w-full h-full relative flex overflow-hidden select-none"
           style={{
-            backgroundColor: `#${tokens.bg}`,
+            backgroundColor: coverBgHex,
             color: `#${tokens.ink}`,
           }}
         >
-          {editorialEdition === 'deal_sheet_compact' ? (
+          {editorialEdition === 'deal_sheet_compact' && (
             <div
-              className="absolute top-0 left-0 right-0 px-6 py-2.5 flex items-center justify-between text-white"
-              style={{ backgroundColor: `#${tokens.ink}`, borderBottom: `3px solid #${tokens.accent}` }}
+              className="absolute top-0 left-0 right-0 z-20 px-[44px] py-[16px] flex items-center justify-between text-white"
+              style={{ backgroundColor: `#${tokens.ink}`, borderBottom: `4px solid #${tokens.accent}` }}
             >
-              <span className="text-xs font-extrabold tracking-widest uppercase">
+              <span className="text-[16px] font-extrabold tracking-[0.14em] uppercase">
                 INVESTMENT COMMITTEE FACT SHEET · 투자심의자료
               </span>
-              <span className="text-xs font-bold opacity-85">{companyVal}</span>
-            </div>
-          ) : editorialEdition === 'heritage_comfort' ? (
-            <div
-              className="absolute inset-3 pointer-events-none border-2"
-              style={{ borderColor: `#${tokens.accent}` }}
-            />
-          ) : editorialEdition === 'editorial_monograph' ? (
-            <div className="w-full pb-2 border-b-2 flex items-center justify-between" style={{ borderColor: `#${tokens.ink}` }}>
-              <span className="text-xs font-extrabold tracking-[0.2em] uppercase" style={{ color: `#${tokens.accent}` }}>
-                COMMERCIAL PROPERTY MONOGRAPH
-              </span>
-              <span className="text-xs font-bold" style={{ color: `#${tokens.mute}` }}>{dateVal}</span>
-            </div>
-          ) : (
-            <div className="w-full pb-2 border-b flex items-center justify-between" style={{ borderColor: `#${tokens.ink}` }}>
-              <span className="text-xs font-bold tracking-[0.22em] uppercase" style={{ color: `#${tokens.mute}` }}>
-                INVESTMENT MEMORANDUM
-              </span>
-              <span className="text-xs font-mono font-bold" style={{ color: `#${tokens.mute}` }}>{dateVal}</span>
+              <span className="text-[16px] font-bold opacity-90">{companyVal}</span>
             </div>
           )}
+          {editorialEdition === 'heritage_comfort' && (
+            <div
+              className="absolute inset-[16px] z-20 pointer-events-none border-2"
+              style={{ borderColor: `#${tokens.accent}` }}
+            />
+          )}
 
-          <div className={`relative z-10 my-auto space-y-3 ${editorialEdition === 'deal_sheet_compact' ? 'pt-8 max-w-[72%]' : 'max-w-[76%]'}`}>
-            {editorialEdition === 'heritage_comfort' && (
-              <div className="text-xs font-extrabold tracking-wider" style={{ color: `#${tokens.accent}` }}>
-                매각 안내서 · CONFIDENTIAL ASSET BRIEF
+          {/* Left 56% Editorial Copy Column (1280×720 scaled pixels) */}
+          <div
+            className={`relative z-10 w-[56%] h-full flex flex-col justify-between px-[52px] ${
+              editorialEdition === 'deal_sheet_compact' ? 'pt-[84px] pb-[36px]' : 'py-[44px]'
+            }`}
+          >
+            {editorialEdition === 'editorial_monograph' ? (
+              <div className="w-full pb-[14px] border-b-2 flex items-center justify-between" style={{ borderColor: `#${tokens.ink}` }}>
+                <span className="text-[15px] font-extrabold tracking-[0.2em] uppercase" style={{ color: `#${tokens.accent}` }}>
+                  COMMERCIAL PROPERTY MONOGRAPH
+                </span>
+                <span className="text-[15px] font-mono font-bold" style={{ color: `#${tokens.mute}` }}>{dateVal}</span>
+              </div>
+            ) : editorialEdition === 'deal_sheet_compact' ? (
+              <div className="w-full pb-[12px] border-b flex items-center justify-between" style={{ borderColor: `#${tokens.line}` }}>
+                <span className="text-[15px] font-extrabold tracking-[0.16em] uppercase" style={{ color: `#${tokens.accent}` }}>
+                  CONFIDENTIAL BRIEF
+                </span>
+                <span className="text-[15px] font-mono font-bold" style={{ color: `#${tokens.mute}` }}>{dateVal}</span>
+              </div>
+            ) : (
+              <div className="w-full pb-[14px] border-b flex items-center justify-between" style={{ borderColor: `#${tokens.ink}` }}>
+                <span className="text-[15px] font-extrabold tracking-[0.22em] uppercase" style={{ color: `#${tokens.mute}` }}>
+                  INVESTMENT MEMORANDUM
+                </span>
+                <span className="text-[15px] font-mono font-bold" style={{ color: `#${tokens.mute}` }}>{dateVal}</span>
               </div>
             )}
-            <h2
-              className="text-xl sm:text-2xl xl:text-3xl font-black tracking-tight leading-tight break-keep"
-              style={{ color: `#${tokens.ink}`, ...titleFontStyle }}
-            >
-              <InlineEditableText
-                fieldKey="title"
-                value={titleVal}
-                placeholder="빌딩 매각 제목 입력"
-                onCommit={handleFieldCommit}
-              />
-            </h2>
-            {addrVal && (
-              <p className="text-sm font-semibold" style={{ color: `#${tokens.body}` }}>
-                <InlineEditableText fieldKey="address" value={addrVal} onCommit={handleFieldCommit} />
-              </p>
-            )}
-            {askVal && (
-              <div
-                className="inline-flex items-baseline gap-3 px-3.5 py-2 border"
-                style={{ backgroundColor: surfaceBgHex, borderColor: `#${tokens.line}` }}
+
+            <div className="my-auto flex flex-col gap-[18px]">
+              {editorialEdition === 'heritage_comfort' && (
+                <div className="text-[16px] font-extrabold tracking-wider" style={{ color: `#${tokens.accent}` }}>
+                  매각 안내서 · CONFIDENTIAL ASSET BRIEF
+                </div>
+              )}
+              <div className="w-[56px] h-[4px]" style={{ backgroundColor: `#${tokens.accent}` }} />
+              <h2
+                data-testid="studio-cover-title"
+                className="text-[44px] font-black tracking-tight leading-[1.16] break-keep"
+                style={{ color: `#${tokens.ink}`, ...titleFontStyle }}
               >
-                <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: `#${tokens.mute}` }}>
-                  매매 희망가
-                </span>
-                <span className="text-lg sm:text-xl font-black" style={{ color: `#${tokens.accent}` }}>
-                  <InlineEditableText fieldKey="askingPrice" value={askVal} onCommit={handleFieldCommit} />
-                </span>
-              </div>
-            )}
+                <InlineEditableText
+                  fieldKey="title"
+                  value={titleVal}
+                  placeholder="빌딩 매각 제목 입력"
+                  onCommit={isBlindPreview ? undefined : handleFieldCommit}
+                />
+              </h2>
+              {subVal && (
+                <p className="text-[19px] font-bold" style={{ color: `#${tokens.accent}` }}>
+                  <InlineEditableText fieldKey="subtitle" value={subVal} onCommit={handleFieldCommit} />
+                </p>
+              )}
+              {addrVal && (
+                <p className="text-[18px] font-semibold break-keep" style={{ color: `#${tokens.body}` }}>
+                  <InlineEditableText fieldKey="address" value={addrVal} onCommit={handleFieldCommit} />
+                </p>
+              )}
+              {askVal && (
+                <div
+                  className="self-start inline-flex items-baseline gap-[16px] px-[22px] py-[14px] border"
+                  style={{ backgroundColor: surfaceBgHex, borderColor: `#${tokens.line}` }}
+                >
+                  <span className="text-[15px] font-extrabold uppercase tracking-wider" style={{ color: `#${tokens.mute}` }}>
+                    매매 희망가
+                  </span>
+                  <span className="text-[24px] font-black tabular-nums" style={{ color: `#${tokens.accent}` }}>
+                    <InlineEditableText fieldKey="askingPrice" value={askVal} onCommit={handleFieldCommit} />
+                  </span>
+                </div>
+              )}
+              {(landAreaText || grossAreaText) && (
+                <div
+                  className="grid grid-cols-2 gap-[16px] pt-[16px] border-t"
+                  style={{ borderColor: `#${tokens.line}` }}
+                >
+                  <div>
+                    <div className="text-[14px] font-bold tracking-wide" style={{ color: `#${tokens.mute}` }}>
+                      대지면적
+                    </div>
+                    <div className="text-[18px] font-extrabold tabular-nums mt-[2px]" style={{ color: `#${tokens.ink}` }}>
+                      {landAreaText || '확인 필요'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[14px] font-bold tracking-wide" style={{ color: `#${tokens.mute}` }}>
+                      연면적
+                    </div>
+                    <div className="text-[18px] font-extrabold tabular-nums mt-[2px]" style={{ color: `#${tokens.ink}` }}>
+                      {grossAreaText || '확인 필요'}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div
+              className="pt-[16px] border-t flex items-center justify-between text-[16px]"
+              style={{ borderColor: `#${tokens.line}`, color: `#${tokens.mute}` }}
+            >
+              <span className="font-extrabold" style={{ color: `#${tokens.ink}` }}>
+                <InlineEditableText fieldKey="brokerCompany" value={companyVal} onCommit={handleFieldCommit} />
+              </span>
+              <span className="font-mono text-[15px]">{isBlindPreview ? 'BLIND EDITION' : dateVal}</span>
+            </div>
           </div>
 
+          {/* Right 44% Full-Bleed Exterior Photo Panel (or Architectural Fallback) */}
           <div
-            className="relative z-10 pt-3 border-t flex items-center justify-between text-sm"
-            style={{ borderColor: `#${tokens.line}`, color: `#${tokens.mute}` }}
+            data-testid="studio-cover-right-panel"
+            className="relative w-[44%] h-full overflow-hidden shrink-0"
+            style={{
+              backgroundColor: `#${tokens.darkCard || '0F172A'}`,
+              borderLeft: `3px solid #${tokens.accent}`,
+            }}
           >
-            <span className="font-extrabold" style={{ color: `#${tokens.ink}` }}>
-              <InlineEditableText fieldKey="brokerCompany" value={companyVal} onCommit={handleFieldCommit} />
-            </span>
-            <span className="font-mono text-xs">{dateVal}</span>
+            {coverPhotoUrl ? (
+              <>
+                <img
+                  src={coverPhotoUrl}
+                  alt={isBlindPreview ? '대상 자산 외관 사진' : `${titleVal} 외관 사진`}
+                  className="w-full h-full object-cover"
+                />
+                <div
+                  className="absolute inset-x-0 bottom-0 h-[120px] pointer-events-none"
+                  style={{
+                    background: 'linear-gradient(180deg, rgba(15,23,42,0) 0%, rgba(15,23,42,0.82) 100%)',
+                  }}
+                />
+                <div className="absolute right-[24px] bottom-[22px] z-10 px-[14px] py-[7px] rounded-full bg-slate-900/80 border border-white/20">
+                  <span className="text-[14px] font-bold text-white tracking-wide">
+                    {captionBadge}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="w-full h-full flex flex-col justify-between p-[40px]">
+                <div className="self-end flex items-start gap-[8px] opacity-80">
+                  <div className="w-[46px] h-[170px]" style={{ backgroundColor: `#${tokens.ink}` }} />
+                  <div className="w-[38px] h-[132px] mt-[24px]" style={{ backgroundColor: `#${tokens.ink2}` }} />
+                  <div className="w-[34px] h-[96px] mt-[48px]" style={{ backgroundColor: `#${tokens.accentD}` }} />
+                </div>
+                <div className="space-y-[8px]">
+                  <div className="w-[42px] h-[3px]" style={{ backgroundColor: `#${tokens.accent}` }} />
+                  <div className="text-[15px] font-extrabold tracking-[0.2em] uppercase text-white/85">
+                    {headerFooterConfig.companyTagline || 'COMMERCIAL REAL ESTATE'}
+                  </div>
+                  <div className="text-[14px] font-semibold text-white/60">
+                    외관 사진 등록 시 표지 우측에 자동 배치됩니다
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       );
