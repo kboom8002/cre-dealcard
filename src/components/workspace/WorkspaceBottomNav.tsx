@@ -61,7 +61,7 @@ export function WorkspaceBottomNav({
     <nav
       data-testid="workspace-bottom-nav"
       aria-label="모바일 하단 내비게이션"
-      className={`sm:hidden fixed bottom-0 left-0 right-0 z-40 ios-glass-chrome bg-white/80 backdrop-blur-2xl backdrop-saturate-[190%] border-t border-white/75 shadow-[0_-4px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] pb-[env(safe-area-inset-bottom,0px)] ${className}`}
+      className={`sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#E8EEF5] border-t border-[#CBD5E1] shadow-[0_-2px_10px_rgba(15,23,42,0.06)] pb-[env(safe-area-inset-bottom,0px)] ${className}`}
     >
       <div className="flex items-stretch justify-between min-h-16 h-auto max-w-lg mx-auto px-1 py-1 gap-0.5">
         {tabs.map((tab) => {

@@ -757,12 +757,12 @@ export function BrokerHome4Doors({
   return (
     <div
       data-home-state={homeViewState}
-      className="w-full max-w-5xl mx-auto px-3 sm:px-6 py-0.5 sm:py-2.5 lg:py-3.5 xl:py-4 space-y-1 sm:space-y-2.5 lg:space-y-3 xl:space-y-4"
+      className="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-24 sm:py-3.5 lg:py-4 space-y-3.5 sm:space-y-3.5 lg:space-y-4"
     >
       {/* ── 1. Institutional CRE Studio Header (Zero Horizontal Toolbar Overflow) ── */}
       <header
         data-testid="home-studio-header"
-        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-0.5 sm:gap-3 pb-0.5 sm:pb-2 border-b border-[#CBD5E1]"
+        className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start justify-between gap-2 sm:gap-3 -mx-3 px-3 sm:mx-0 sm:px-0 py-2.5 sm:py-0 sm:pb-2.5 bg-[#E8EEF5] sm:bg-transparent border-b border-[#CBD5E1]"
       >
         <div
           data-testid="home-header-toolbar"
@@ -901,8 +901,8 @@ export function BrokerHome4Doors({
         data-grouped={primaryHeroKind === "resume" ? "true" : undefined}
         className={
           primaryHeroKind === "resume"
-            ? "space-y-1 sm:space-y-0 sm:rounded-xl sm:border sm:border-[#CBD5E1] sm:bg-white sm:divide-y sm:divide-slate-200 sm:overflow-hidden"
-            : "space-y-1 sm:space-y-2"
+            ? "space-y-3 sm:space-y-0 sm:rounded-xl sm:border sm:border-[#CBD5E1] sm:bg-white sm:divide-y sm:divide-slate-200 sm:overflow-hidden"
+            : "space-y-3 sm:space-y-2"
         }
       >
         <div data-testid="home-primary-hero" data-hero-kind={primaryHeroKind}>
@@ -915,7 +915,7 @@ export function BrokerHome4Doors({
       <section
         data-testid="home-four-doors-grid"
         aria-label="네 가지 핵심 중개 업무"
-        className="grid grid-cols-2 gap-1.5 sm:gap-4"
+        className="grid grid-cols-2 gap-3 sm:gap-4"
       >
         <h2
           id="home-doors-heading"
@@ -936,7 +936,7 @@ export function BrokerHome4Doors({
             <div
               key={door.config.id}
               data-testid={`home-door-card-${door.config.id}`}
-              className="relative group cursor-pointer rounded-xl bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] hover:border-[#1E40AF] transition-colors overflow-hidden flex flex-col justify-between px-2 py-0.5 sm:p-3.5 min-h-[68px] min-w-[53px] sm:min-h-[104px]"
+              className="relative group cursor-pointer rounded-xl bg-white border border-[#CBD5E1] hover:bg-[#F8FAFC] hover:border-[#1E40AF] transition-colors overflow-hidden flex flex-col justify-between px-3 py-3 sm:p-3.5 min-h-[84px] min-w-[53px] sm:min-h-[104px]"
             >
               {/* Top Bar with Single Workspace Icon Cue & Non-Zero Status Badge */}
               <div className="relative z-20 flex items-center justify-between gap-1 sm:gap-3 mb-0 sm:mb-1.5 min-w-0 pointer-events-none">

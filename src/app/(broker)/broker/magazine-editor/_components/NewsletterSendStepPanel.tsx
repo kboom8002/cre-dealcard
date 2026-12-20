@@ -939,7 +939,7 @@ export function NewsletterSendStepPanel({
           {selectedRadioMode === "web_only" && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-semibold text-[#334155]">
               <span>
-                웹에만 공개 · 이메일 0명: 이메일을 보내지 않고 공개 독자 링크만 생성합니다.
+                이메일은 보내지 않고 공개 독자 링크만 만듭니다.
               </span>
               {emailBlocked &&
                 decision.emailBlockReason !== "query_error" &&
@@ -1044,7 +1044,7 @@ export function NewsletterSendStepPanel({
                   <Copy className="h-4 w-4" aria-hidden="true" />
                   <span>인사말만 복사</span>
                 </button>
-                {onPublishWebOnly && (
+                {onPublishWebOnly && sendMode !== "web_only" && (
                   <button
                     type="button"
                     data-testid="explicit-publish-web-btn"
@@ -1230,7 +1230,7 @@ export function NewsletterSendStepPanel({
             ) : sendMode === "web_only" ? (
               <>
                 <Link2 className="h-5 w-5" aria-hidden="true" />
-                <span>웹 공개 내용 확인</span>
+                <span>웹에만 공개하기</span>
               </>
             ) : emailBlocked ? (
               <>

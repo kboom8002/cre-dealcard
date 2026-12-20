@@ -1534,7 +1534,7 @@ export async function getAggregatedBrokerHomeData(
       id: "magazine",
       title: "부동산뉴스",
       subtitle: "매일·매주·매달 고객에게 보낼 뉴스를 써요",
-      href: "/broker/w/newsletter",
+      href: "/broker/w/newsletter?tab=list",
       icon: "📰",
       badge: {
         count: magazineQueryOk ? magazineCount : 0,

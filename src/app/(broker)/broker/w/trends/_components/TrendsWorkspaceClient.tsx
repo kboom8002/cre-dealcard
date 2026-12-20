@@ -82,6 +82,7 @@ export function TrendsWorkspaceClient({
     urlFilter === "bookmarked" ? "bookmarked" : "all",
   );
   const [topicGroup, setTopicGroup] = useState<TrendTopicGroup | "전체">("전체");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState<boolean>(false);
 
   const [details, setDetails] = useState<TrendAnalysisDetail[]>(initialDetails);
   const [selectedId, setSelectedId] = useState<string>(
@@ -441,7 +442,25 @@ export function TrendsWorkspaceClient({
 
   const listSlot = (
     <div className="space-y-3" data-testid="trends-list-column">
-      <div className="space-y-2">
+      {/* 모바일 1줄 필터 요약 토글 (Slide 4: 고정/필터 영역 축소로 목록 가시성 확보) */}
+      <button
+        type="button"
+        data-testid="trends-mobile-filter-toggle"
+        aria-expanded={mobileFilterOpen}
+        onClick={() => setMobileFilterOpen((prev) => !prev)}
+        className="lg:hidden w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-[#E8EEF5] px-3.5 py-2 text-sm font-bold text-[#0F172A] cursor-pointer"
+      >
+        <span className="truncate">
+          {REGION_OPTIONS.find((opt) => opt.key === regionKey)?.label ?? "권역"} ·{" "}
+          {filterMode === "bookmarked" ? `저장 (${bookmarks.size})` : `전체 (${details.length})`}
+          {topicGroup !== "전체" ? ` · ${topicGroup}` : ""}
+        </span>
+        <span className="shrink-0 text-[#334155]">
+          {mobileFilterOpen ? "필터 접기 ▴" : "필터 ▾"}
+        </span>
+      </button>
+
+      <div className={`${mobileFilterOpen ? "space-y-2" : "hidden lg:block lg:space-y-2"}`}>
         <label htmlFor="trends-region-select" className="block text-sm font-bold text-[#334155]">
           관심 권역
         </label>

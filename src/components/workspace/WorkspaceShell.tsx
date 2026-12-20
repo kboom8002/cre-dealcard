@@ -1695,7 +1695,7 @@ export function WorkspaceShell({
         data-testid="workspace-shell"
         data-workspace={workspace}
         data-topbar-menu-open={isTopbarMenuOpen ? "true" : "false"}
-        className="flex flex-col h-[100dvh] bg-[#F1F5F9] text-[#0F172A] overflow-hidden"
+        className="flex flex-col min-h-[100dvh] lg:h-[100dvh] bg-[#F1F5F9] text-[#0F172A] lg:overflow-hidden"
       >
         {/* ── Aria Live Announcement Region ── */}
         <div className="sr-only" role="status" aria-live="polite">
@@ -1710,8 +1710,8 @@ export function WorkspaceShell({
           data-streamlined-mobile={isStreamlinedImMobile ? "true" : "false"}
           className={
             isStreamlinedImMobile
-              ? "h-[52px] min-h-[52px] shrink-0 bg-white border-b border-[#CBD5E1] px-[8px] flex items-center justify-between gap-[4px] z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)] relative"
-              : "h-14 shrink-0 bg-white border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)] relative"
+              ? "sticky top-0 lg:relative min-h-[calc(52px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E8EEF5] border-b border-[#CBD5E1] px-[8px] flex items-center justify-between gap-[4px] z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+              : "sticky top-0 lg:relative min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E8EEF5] border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           }
         >
           {isStreamlinedImMobile && compactStepNav ? (
@@ -1815,20 +1815,23 @@ export function WorkspaceShell({
                   {WS_TOPBAR_LINKS.find((l) => l.id === workspace)?.label || resolvedEditorTitle}
                 </span>
               </Link>
-              <button
-                ref={topbarOverflowMenuBtnRef}
-                type="button"
-                data-testid="workspace-topbar-menu-btn"
-                aria-haspopup="menu"
-                aria-expanded={isTopbarMenuOpen}
-                aria-controls="workspace-topbar-overflow-menu"
-                onClick={handleTopbarMenuBtnClick}
-                onKeyDown={handleTopbarMenuBtnKeyDown}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[53px] min-w-[53px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
-              >
-                {isTopbarMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
-                <span>전체 메뉴</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <MobileFontScaleButton />
+                <button
+                  ref={topbarOverflowMenuBtnRef}
+                  type="button"
+                  data-testid="workspace-topbar-menu-btn"
+                  aria-haspopup="menu"
+                  aria-expanded={isTopbarMenuOpen}
+                  aria-controls="workspace-topbar-overflow-menu"
+                  onClick={handleTopbarMenuBtnClick}
+                  onKeyDown={handleTopbarMenuBtnKeyDown}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] min-w-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
+                >
+                  {isTopbarMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
+                  <span>메뉴</span>
+                </button>
+              </div>
             </div>
           ) : (
             <>
@@ -1951,7 +1954,7 @@ export function WorkspaceShell({
         data-testid="workspace-body"
         inert={isTopbarMenuOpen || undefined}
         aria-hidden={isTopbarMenuOpen || undefined}
-        className={`flex-1 flex overflow-hidden relative ${
+        className={`flex-1 flex lg:overflow-hidden relative ${
           isTopbarMenuOpen ? "pointer-events-none select-none" : ""
         }`}
         style={
@@ -2017,7 +2020,7 @@ export function WorkspaceShell({
           )}
           <div
             ref={listContainerRef}
-            className={`flex-1 overflow-y-auto p-3 pb-28 lg:pb-3 ${isRailCollapsed ? "lg:hidden" : ""}`}
+            className={`lg:flex-1 lg:overflow-y-auto overscroll-y-contain p-3 pb-28 lg:pb-3 ${isRailCollapsed ? "lg:hidden" : ""}`}
           >
             {listSlot}
           </div>
@@ -2029,7 +2032,7 @@ export function WorkspaceShell({
         <main
           data-testid="workspace-col-editor"
           inert={isPreviewDrawerOpen || undefined}
-          className={`flex-1 flex flex-col min-w-0 lg:min-w-[420px] bg-transparent overflow-hidden ${
+          className={`flex-1 flex flex-col min-w-0 lg:min-w-[420px] bg-transparent lg:overflow-hidden ${
             mobileView === "list"
               ? "hidden lg:flex"
               : mobileView === "preview"
@@ -2042,7 +2045,7 @@ export function WorkspaceShell({
             data-compact-editor={isCompactEditorLayout ? "true" : "false"}
             className={`${
               isStreamlinedImMobile ? "hidden lg:flex" : "flex"
-            } min-h-[48px] py-1 border-b border-[#CBD5E1] px-3 sm:px-5 items-center shrink-0 bg-white relative z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]`}
+            } min-h-[48px] py-1.5 border-b border-[#CBD5E1] px-3 sm:px-5 items-center shrink-0 bg-[#E8EEF5] relative z-20 shadow-[0_1px_2px_rgba(15,23,42,0.03)]`}
           >
             <div className={`w-full ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0`}>
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -2185,7 +2188,7 @@ export function WorkspaceShell({
           <div
             ref={setEditorScrollNode}
             data-testid="workspace-editor-scroll"
-            className="flex-1 min-h-0 overflow-y-auto scroll-pb-24"
+            className="flex-1 min-h-0 lg:overflow-y-auto overscroll-y-contain scroll-pb-24"
           >
             <div
               className={`${
@@ -2213,10 +2216,10 @@ export function WorkspaceShell({
               data-keyboard-open={isMobileKeyboardOpen ? "true" : "false"}
               className={`${
                 isMobileKeyboardOpen ? "hidden xl:hidden" : "xl:hidden"
-              } flex-none shrink-0 z-20 border-t border-[#CBD5E1] bg-white ${
+              } sticky bottom-0 lg:relative flex-none shrink-0 z-20 border-t border-[#CBD5E1] bg-[#E8EEF5] ${
                 isStreamlinedImMobile
                   ? "p-[8px] pb-[max(8px,env(safe-area-inset-bottom))]"
-                  : "p-3"
+                  : "p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
               }`}
             >
               {isStreamlinedImMobile ? (
@@ -2370,7 +2373,11 @@ export function WorkspaceShell({
           <WorkspaceBottomNav
             tabs={bottomTabs}
             activeTabId={workspace}
-            hideOnDetail={mobileView !== "list" || isStreamlinedImMobile}
+            hideOnDetail={
+              isStreamlinedImMobile ||
+              isMobileKeyboardOpen ||
+              (mobileView !== "list" && Boolean(primaryActionSlot || mobileEditorPrimaryActionSlot))
+            }
           />
         </div>
 
@@ -2470,7 +2477,7 @@ export function WorkspaceShell({
               role="menu"
               data-testid="workspace-topbar-overflow-menu"
               aria-label="전체 메뉴 및 설정"
-              className="fixed right-2.5 top-14 mt-1.5 z-[81] w-72 max-w-[calc(100vw-20px)] max-h-[calc(100dvh-4.25rem)] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-2 shadow-xl space-y-1.5"
+              className="fixed right-2.5 top-[calc(3.5rem+env(safe-area-inset-top,0px))] mt-1.5 z-[81] w-72 max-w-[calc(100vw-20px)] max-h-[calc(100dvh-4.25rem-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-2 shadow-xl space-y-1.5"
             >
               <div className="space-y-1">
                 {WS_TOPBAR_LINKS.map((link) => {

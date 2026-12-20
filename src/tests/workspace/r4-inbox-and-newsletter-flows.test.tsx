@@ -610,9 +610,9 @@ describe("R4 Track D: Inbox Aggregation/Loading & Newsletter 0-Subscriber Flow",
     // Keeps subtle secondary subscriber registration option
     expect(screen.getByTestId("step3-empty-subscriber-bulk-btn")).toBeTruthy();
 
-    // Primary action is '웹 공개 내용 확인'
+    // Primary action is unified as '웹에만 공개하기'
     const step3ConfirmTrigger = screen.getByTestId("newsletter-step3-send-btn");
-    expect(step3ConfirmTrigger.textContent).toContain("웹 공개 내용 확인");
+    expect(step3ConfirmTrigger.textContent).toContain("웹에만 공개하기");
 
     await act(async () => {
       fireEvent.click(step3ConfirmTrigger);

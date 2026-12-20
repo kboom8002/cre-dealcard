@@ -286,6 +286,7 @@ describe('M3 Workspace: 3-Column WorkspaceShell (WP-P2-02 & WP-P2-03)', () => {
     });
 
     expect(container.querySelector('[data-testid="workspace-topbar"]')?.getAttribute('data-collapse-tier')).toBe('2');
+    expect(container.querySelector('[data-testid="workspace-mobile-font-scale-btn"]')).not.toBeNull();
     const menuBtn = container.querySelector('[data-testid="workspace-topbar-menu-btn"]') as HTMLButtonElement;
     expect(menuBtn).not.toBeNull();
 
@@ -323,6 +324,7 @@ describe('M3 Workspace: 3-Column WorkspaceShell (WP-P2-02 & WP-P2-03)', () => {
     });
 
     expect(container.querySelector('[data-testid="workspace-topbar"]')?.getAttribute('data-collapse-tier')).toBe('2');
+    expect(container.querySelector('[data-testid="workspace-mobile-font-scale-btn"]')).not.toBeNull();
   });
 
   describe('UX-01 (P0): Top-level overflow menu stacking, hit-targets, scroll lock & focus trap (C01-1..C01-4)', () => {
@@ -618,8 +620,8 @@ describe('M3 Workspace: 3-Column WorkspaceShell (WP-P2-02 & WP-P2-03)', () => {
         expect(menu).not.toBeNull();
         expect(backdrop).not.toBeNull();
 
-        // Menu itself is scrollable and bounded to viewport height
-        expect(menu.className).toContain('max-h-[calc(100dvh-4.25rem)]');
+        // Menu itself is scrollable and bounded to viewport height (with iOS safe-area-inset-top)
+        expect(menu.className).toContain('max-h-[calc(100dvh-4.25rem-env(safe-area-inset-top,0px))]');
         expect(menu.className).toContain('overflow-y-auto');
         expect(menu.className).toContain('overscroll-contain');
 

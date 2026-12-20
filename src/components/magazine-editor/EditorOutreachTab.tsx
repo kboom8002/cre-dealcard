@@ -450,7 +450,7 @@ function SubscriberManagement({ brokerSlug, brokerName, baseUrl, sendDayLabel, s
           className="border-slate-300 bg-white [&_p]:text-slate-900 [&>p:nth-of-type(2)]:text-slate-600"
         />
       ) : (
-        <ul className="max-h-[500px] space-y-1.5 overflow-y-auto pr-1" aria-label="구독자 목록">
+        <ul className="space-y-2 lg:max-h-[500px] lg:overflow-y-auto lg:pr-1" aria-label="구독자 목록">
           {filteredSubs.map((sub) => {
             const channelMeta = CHANNEL_META[sub.channel] || CHANNEL_META.kakao;
             const ChannelIcon = channelMeta.icon;
@@ -475,19 +475,19 @@ function SubscriberManagement({ brokerSlug, brokerName, baseUrl, sendDayLabel, s
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate text-sm font-bold text-slate-900">{sub.subscriber_name}</span>
                       {unsub ? (
-                        <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-sm font-bold text-rose-900">{statusLabel(sub.status)}</span>
+                        <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-sm font-bold text-rose-900 whitespace-nowrap shrink-0">{statusLabel(sub.status)}</span>
                       ) : (
                         <span
-                          className={`rounded-full border px-2 py-0.5 text-sm font-bold ${subscriberTempBadgeClass(sub.buyerTemperature)}`}
+                          className={`rounded-full border px-2 py-0.5 text-sm font-bold whitespace-nowrap shrink-0 ${subscriberTempBadgeClass(sub.buyerTemperature)}`}
                         >
                           {sub.buyerTemperature || '⚪ 미확인'}
                         </span>
                       )}
                       {!unsub && pendingInfo ? (
-                        <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-bold text-amber-900" title={pendingInfo.notice}>
+                        <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-bold text-amber-900 whitespace-nowrap shrink-0" title={pendingInfo.notice}>
                           {pendingInfo.badge}
                         </span>
                       ) : null}
