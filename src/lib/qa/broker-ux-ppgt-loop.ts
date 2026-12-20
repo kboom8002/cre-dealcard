@@ -1235,6 +1235,17 @@ export interface BrokerUxDomProbeMetrics {
   devArtifactLeakCount?: number;
   unrecoverable422Count?: number;
   day0EmptyDeadEndCount?: number;
+  /** v2.3 L2 Stateful Transition Physics Probes (optional, backward-compatible) */
+  recoveryBarHiddenOffscreenCount?: number;
+  previewHistoryBackExitCount?: number;
+  toastAutoDismissOrCollisionFailCount?: number;
+  coverBadgeLostOnReorderCount?: number;
+  /** v2.3 L3 Deliverable Artifact Parity Probes (optional, backward-compatible) */
+  imFiveElementParityFailCount?: number;
+  coverTitleOrderOrCollapseFailCount?: number;
+  rawPhotoFilenameCaptionLeakCount?: number;
+  kakaoOgThumbnailReadabilityFailCount?: number;
+  newsletterCopyRegisterOrFactFailCount?: number;
   observedHeadings: readonly string[];
   observedButtons: readonly string[];
   observedBadges: readonly string[];
@@ -1309,6 +1320,7 @@ export function computeUxR1Axes(m: BrokerUxDomProbeMetrics): Record<UxPpgtAxisId
   }
   u2 -= (m.nestedMobileScrollCount ?? 0) * 1.4;
   u2 -= (m.popoverClippedCount ?? 0) * 1.5;
+  u2 -= (m.toastAutoDismissOrCollisionFailCount ?? 0) * 1.4;
   u1 -= (m.day0EmptyDeadEndCount ?? 0) * 1.8;
 
   // U3: Flow Resilience (task completed, 0 console/5xx errors, clear nav/return path)
@@ -1318,6 +1330,9 @@ export function computeUxR1Axes(m: BrokerUxDomProbeMetrics): Record<UxPpgtAxisId
   u3 -= m.http5xxCount * 1.50;
   if (!m.hasClearReturnOrNavPath) u3 -= 1.20;
   u3 -= (m.unrecoverable422Count ?? 0) * 2.0;
+  u3 -= (m.recoveryBarHiddenOffscreenCount ?? 0) * 1.8;
+  u3 -= (m.previewHistoryBackExitCount ?? 0) * 1.8;
+  u3 -= (m.coverBadgeLostOnReorderCount ?? 0) * 1.5;
 
   // C1: Provenance & Honesty (honest save/source signal, 0 poison tokens, 0 banned lexicon terms)
   let c1 = 5.0;
@@ -1325,12 +1340,17 @@ export function computeUxR1Axes(m: BrokerUxDomProbeMetrics): Record<UxPpgtAxisId
   c1 -= m.poisonTokenCount * 1.60;
   c1 -= m.bannedLexiconCount * 0.90;
   c1 -= (m.devArtifactLeakCount ?? 0) * 1.8;
+  c1 -= (m.newsletterCopyRegisterOrFactFailCount ?? 0) * 1.8;
+  c1 -= (m.rawPhotoFilenameCaptionLeakCount ?? 0) * 1.5;
 
   // C2: Artifact & Preview Shareability (valid preview/deliverable card, zero private/decorative leak)
   let c2 = 5.0;
   if (!m.previewArtifactValid) c2 -= 2.80;
   c2 -= m.decorativeBadgeClutterCount * 0.35;
   c2 -= (m.devArtifactLeakCount ?? 0) * 1.5;
+  c2 -= (m.imFiveElementParityFailCount ?? 0) * 2.2;
+  c2 -= (m.coverTitleOrderOrCollapseFailCount ?? 0) * 1.6;
+  c2 -= (m.kakaoOgThumbnailReadabilityFailCount ?? 0) * 1.8;
   if (m.col3PreviewTopYPx !== null && m.col3PreviewTopYPx > 180) {
     c2 -= 0.70;
   }

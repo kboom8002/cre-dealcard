@@ -424,10 +424,14 @@ export function resolveCanonicalRentRoll(
 
     const depositInputState =
       r.depositInputState ??
-      (depNum === undefined && status === "occupied" ? ("missing" as const) : undefined);
+      (depNum === undefined && (status === "occupied" || status === "unconfirmed")
+        ? ("missing" as const)
+        : undefined);
     const monthlyRentInputState =
       r.monthlyRentInputState ??
-      (rentNum === undefined && status === "occupied" ? ("missing" as const) : undefined);
+      (rentNum === undefined && (status === "occupied" || status === "unconfirmed")
+        ? ("missing" as const)
+        : undefined);
 
     return {
       ...r,

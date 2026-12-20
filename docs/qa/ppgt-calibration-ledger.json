@@ -1,12 +1,12 @@
 {
   "schemaVersion": "ppgt-phase2-ledger/1.0",
-  "generatedAt": "2026-12-20T04:27:40.357Z",
+  "generatedAt": "2026-12-20T08:16:15.590Z",
   "brokerScope": [
     "gyoseok-18c8ba"
   ],
   "overallStatus": "partial_calibration",
-  "effectiveSampleSizeNEff": 3.9644,
-  "observationCount": 4,
+  "effectiveSampleSizeNEff": 5.943,
+  "observationCount": 6,
   "personas": [
     {
       "personaId": "CRE-PRO-01",
@@ -49,6 +49,62 @@
       "calibratedMeanMuCal": 4.1567,
       "effectiveSampleSizeNEff": 3.9644,
       "observedCount": 4
+    },
+    {
+      "personaId": "EMP-QA-IOS",
+      "displayName": "모바일 기획·QA 감사관 (390x844·21px·5대 공간)",
+      "status": "partial_calibration",
+      "populationShare": null,
+      "populationShareMetadata": null,
+      "priorMeanMuS": 3.65,
+      "priorPrecisionTauS": 10,
+      "empiricalMeanMuD": 3.4067,
+      "empiricalPrecisionTauD": 4.9511,
+      "calibratedMeanMuCal": 3.5694,
+      "effectiveSampleSizeNEff": 4.9511,
+      "observedCount": 5
+    },
+    {
+      "personaId": "EMP-BRK-BYOD",
+      "displayName": "현업 중개인 실매물 입력 (비정형 BYOD·IM 5대 요소)",
+      "status": "partial_calibration",
+      "populationShare": null,
+      "populationShareMetadata": null,
+      "priorMeanMuS": 3.9,
+      "priorPrecisionTauS": 10,
+      "empiricalMeanMuD": 3.5509,
+      "empiricalPrecisionTauD": 5.943,
+      "calibratedMeanMuCal": 3.7699,
+      "effectiveSampleSizeNEff": 5.943,
+      "observedCount": 6
+    },
+    {
+      "personaId": "EMP-DAY0-NEW",
+      "displayName": "0건 신규 가입 중개인 (Day-0 첫 매물 완주)",
+      "status": "partial_calibration",
+      "populationShare": null,
+      "populationShareMetadata": null,
+      "priorMeanMuS": 3.85,
+      "priorPrecisionTauS": 8,
+      "empiricalMeanMuD": 3.4943,
+      "empiricalPrecisionTauD": 3.9644,
+      "calibratedMeanMuCal": 3.7321,
+      "effectiveSampleSizeNEff": 3.9644,
+      "observedCount": 4
+    },
+    {
+      "personaId": "EMP-RCV-KAKAO",
+      "displayName": "카톡 인앱 매수자·건물주 수신자 (OG·딜카드·IM)",
+      "status": "partial_calibration",
+      "populationShare": null,
+      "populationShareMetadata": null,
+      "priorMeanMuS": 4.15,
+      "priorPrecisionTauS": 10,
+      "empiricalMeanMuD": 3.6844,
+      "empiricalPrecisionTauD": 4.9511,
+      "calibratedMeanMuCal": 3.9958,
+      "effectiveSampleSizeNEff": 4.9511,
+      "observedCount": 5
     }
   ],
   "prioritizedBacklog": [

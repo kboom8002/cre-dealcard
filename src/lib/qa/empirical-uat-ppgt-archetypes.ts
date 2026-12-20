@@ -18,10 +18,12 @@ import {
   computeUxR1Axes,
   ensureSimulatedPrefix,
   type BrokerUxDomProbeMetrics,
+  type UxDetectedIssue,
   type UxGtmTier,
   type UxMissingReason,
   type UxPpgtAxisId,
 } from "./broker-ux-ppgt-loop";
+import { P_SCORE_SSOT } from "./p-score-ssot";
 
 export type EmpiricalArchetypeId =
   | "EMP-QA-IOS"
@@ -438,6 +440,17 @@ export function scoreEmpiricalArchetypeRun(
   if ((metrics.devArtifactLeakCount ?? 0) > 0) floorReasons.push(`hard_fail:dev_artifact_leak_${metrics.devArtifactLeakCount}`);
   if ((metrics.unrecoverable422Count ?? 0) > 0) floorReasons.push(`hard_fail:unrecoverable_422_${metrics.unrecoverable422Count}`);
   if ((metrics.day0EmptyDeadEndCount ?? 0) > 0) floorReasons.push(`hard_fail:day0_empty_dead_end_${metrics.day0EmptyDeadEndCount}`);
+  // v2.3 L2 Stateful Transition Physics Hard Fails
+  if ((metrics.recoveryBarHiddenOffscreenCount ?? 0) > 0) floorReasons.push(`hard_fail:recovery_bar_hidden_offscreen_${metrics.recoveryBarHiddenOffscreenCount}`);
+  if ((metrics.previewHistoryBackExitCount ?? 0) > 0) floorReasons.push(`hard_fail:preview_history_back_exit_${metrics.previewHistoryBackExitCount}`);
+  if ((metrics.toastAutoDismissOrCollisionFailCount ?? 0) > 0) floorReasons.push(`hard_fail:toast_lifecycle_or_collision_${metrics.toastAutoDismissOrCollisionFailCount}`);
+  if ((metrics.coverBadgeLostOnReorderCount ?? 0) > 0) floorReasons.push(`hard_fail:cover_badge_lost_on_reorder_${metrics.coverBadgeLostOnReorderCount}`);
+  // v2.3 L3 Deliverable Artifact Parity Hard Fails
+  if ((metrics.imFiveElementParityFailCount ?? 0) > 0) floorReasons.push(`hard_fail:im_five_element_parity_${metrics.imFiveElementParityFailCount}`);
+  if ((metrics.coverTitleOrderOrCollapseFailCount ?? 0) > 0) floorReasons.push(`hard_fail:cover_title_order_or_collapse_${metrics.coverTitleOrderOrCollapseFailCount}`);
+  if ((metrics.rawPhotoFilenameCaptionLeakCount ?? 0) > 0) floorReasons.push(`hard_fail:raw_photo_caption_leak_${metrics.rawPhotoFilenameCaptionLeakCount}`);
+  if ((metrics.kakaoOgThumbnailReadabilityFailCount ?? 0) > 0) floorReasons.push(`hard_fail:kakao_og_readability_${metrics.kakaoOgThumbnailReadabilityFailCount}`);
+  if ((metrics.newsletterCopyRegisterOrFactFailCount ?? 0) > 0) floorReasons.push(`hard_fail:newsletter_copy_register_or_fact_${metrics.newsletterCopyRegisterOrFactFailCount}`);
   if (minS2 <= 2.2) floorReasons.push(`min_axis_floor:${minS2}`);
 
   const floorRisk = floorReasons.length > 0;
@@ -532,4 +545,194 @@ export function verifyEmpiricalNegativeControls(): {
   }
 
   return { passed: failures.length === 0, controls, failures };
+}
+
+/**
+ * v2.3 Extended Negative Controls (`NC-EMP-01..05`) covering L1 iOS chrome,
+ * L2 stateful transition physics, L3 deliverable parity, Day-0 dead-end,
+ * and Kakao OG/recipient leak. Preserves `verifyEmpiricalNegativeControls()` unchanged.
+ */
+export function verifyEmpiricalExtendedNegativeControls(): {
+  passed: boolean;
+  controls: Array<{
+    controlId: string;
+    layer: "L1_chrome" | "L2_stateful" | "L3_deliverable" | "L1_day0" | "L3_kakao_og";
+    archetypeId: EmpiricalArchetypeId;
+    score: number;
+    floorRisk: boolean;
+    floorReasons: string[];
+  }>;
+  failures: string[];
+} {
+  const baseClean: BrokerUxDomProbeMetrics = {
+    personaId: "BRK-UX-08",
+    arm: "B_treatment",
+    route: "/broker/w/newsletter",
+    viewport: "390x844",
+    fontScale: "xlarge",
+    taskCompleted: true,
+    blockingModalDetected: false,
+    aboveFoldActionGroups: 5,
+    duplicateCtaCount: 0,
+    rawEmptyListNoiseCount: 0,
+    decorativeBadgeClutterCount: 0,
+    col3PreviewTopYPx: null,
+    horizontalOverflowPx: 0,
+    clippedButtonsCount: 0,
+    sub44ButtonsCount: 0,
+    lowContrastCount: 0,
+    brokenImgCount: 0,
+    consoleErrorCount: 0,
+    http5xxCount: 0,
+    hasClearReturnOrNavPath: true,
+    hasHonestProvenanceOrSaveSignal: true,
+    poisonTokenCount: 0,
+    bannedLexiconCount: 0,
+    previewArtifactValid: true,
+    boundaryViolationCount: 0,
+    safetyReassuranceVisible: true,
+    keyboardSafeZoneVerified: true,
+    mutatingRequestsIntercepted: 0,
+    observedHeadings: ["부동산뉴스"],
+    observedButtons: ["복제·삭제"],
+    observedBadges: ["저장됨 ✓"],
+    detectedIssues: [],
+  };
+
+  const iosArch = EMP_UAT_ARCHETYPES.find((a) => a.id === "EMP-QA-IOS")!;
+  const byodArch = EMP_UAT_ARCHETYPES.find((a) => a.id === "EMP-BRK-BYOD")!;
+  const day0Arch = EMP_UAT_ARCHETYPES.find((a) => a.id === "EMP-DAY0-NEW")!;
+  const rcvArch = EMP_UAT_ARCHETYPES.find((a) => a.id === "EMP-RCV-KAKAO")!;
+
+  const nc1 = scoreEmpiricalArchetypeRun(iosArch, {
+    ...baseClean,
+    iosSafeAreaMissing: true,
+    nestedMobileScrollCount: 1,
+    popoverClippedCount: 1,
+    devArtifactLeakCount: 1,
+  });
+  const nc2 = scoreEmpiricalArchetypeRun(iosArch, {
+    ...baseClean,
+    route: "/broker/w/im",
+    recoveryBarHiddenOffscreenCount: 1,
+    previewHistoryBackExitCount: 1,
+  });
+  const nc3 = scoreEmpiricalArchetypeRun(byodArch, {
+    ...baseClean,
+    route: "/broker/w/im",
+    imFiveElementParityFailCount: 1,
+    rawPhotoFilenameCaptionLeakCount: 1,
+  });
+  const nc4 = scoreEmpiricalArchetypeRun(day0Arch, {
+    ...baseClean,
+    route: "/broker/w/dealcards?fresh=1",
+    day0EmptyDeadEndCount: 1,
+  });
+  const nc5 = scoreEmpiricalArchetypeRun(rcvArch, {
+    ...baseClean,
+    route: "/dc/seed",
+    viewport: "390x760",
+    kakaoOgThumbnailReadabilityFailCount: 1,
+    coverTitleOrderOrCollapseFailCount: 1,
+  });
+
+  const controls = [
+    { controlId: "NC-EMP-01", layer: "L1_chrome" as const, archetypeId: nc1.archetypeId, score: nc1.r2Overall, floorRisk: nc1.floorRisk, floorReasons: nc1.floorReasons },
+    { controlId: "NC-EMP-02", layer: "L2_stateful" as const, archetypeId: nc2.archetypeId, score: nc2.r2Overall, floorRisk: nc2.floorRisk, floorReasons: nc2.floorReasons },
+    { controlId: "NC-EMP-03", layer: "L3_deliverable" as const, archetypeId: nc3.archetypeId, score: nc3.r2Overall, floorRisk: nc3.floorRisk, floorReasons: nc3.floorReasons },
+    { controlId: "NC-EMP-04", layer: "L1_day0" as const, archetypeId: nc4.archetypeId, score: nc4.r2Overall, floorRisk: nc4.floorRisk, floorReasons: nc4.floorReasons },
+    { controlId: "NC-EMP-05", layer: "L3_kakao_og" as const, archetypeId: nc5.archetypeId, score: nc5.r2Overall, floorRisk: nc5.floorRisk, floorReasons: nc5.floorReasons },
+  ];
+
+  const failures: string[] = [];
+  for (const c of controls) {
+    if (!c.floorRisk) failures.push(`${c.controlId} failed to trigger floorRisk`);
+    if (c.score > 2.9) failures.push(`${c.controlId} score ${c.score} exceeded 2.9 ceiling`);
+  }
+
+  return { passed: failures.length === 0, controls, failures };
+}
+
+export interface EmpiricalRankedDefectItem {
+  issueKey: string;
+  axis: UxPpgtAxisId;
+  targetFileHint: string;
+  summary: string;
+  affectedArchetypeIds: EmpiricalArchetypeId[];
+  pScore: number;
+  tier: "P0_immediate" | "P1_near_term" | "P2_experiment";
+  anyFloorRisk: boolean;
+}
+
+/**
+ * Ranks detected issues across empirical archetype runs using `P_SCORE_SSOT`.
+ */
+export function rankEmpiricalDefectBacklog(
+  runs: readonly EmpiricalArchetypeScoreResult[],
+  issuesByArchetype: ReadonlyArray<{ archetypeId: EmpiricalArchetypeId; issues: readonly UxDetectedIssue[] }>,
+): EmpiricalRankedDefectItem[] {
+  const runMap = new Map(runs.map((r) => [r.archetypeId, r]));
+  const archMap = new Map(EMP_UAT_ARCHETYPES.map((a) => [a.id, a]));
+  const grouped = new Map<string, {
+    issueKey: string;
+    axis: UxPpgtAxisId;
+    targetFileHint: string;
+    summary: string;
+    affectedArchetypeIds: Set<EmpiricalArchetypeId>;
+  }>();
+
+  for (const entry of issuesByArchetype) {
+    for (const issue of entry.issues) {
+      const existing = grouped.get(issue.issueKey);
+      if (existing) {
+        existing.affectedArchetypeIds.add(entry.archetypeId);
+      } else {
+        grouped.set(issue.issueKey, {
+          issueKey: issue.issueKey,
+          axis: issue.axis,
+          targetFileHint: issue.targetFileHint,
+          summary: issue.summary,
+          affectedArchetypeIds: new Set([entry.archetypeId]),
+        });
+      }
+    }
+  }
+
+  const out: EmpiricalRankedDefectItem[] = [];
+  for (const item of grouped.values()) {
+    let sum = 0;
+    let anyFloorRisk = false;
+    const affected = Array.from(item.affectedArchetypeIds);
+    for (const aid of affected) {
+      const run = runMap.get(aid);
+      const arch = archMap.get(aid);
+      if (!run || !arch) continue;
+      const gtmW = P_SCORE_SSOT.gtmWeights[arch.gtmTier] ?? 1.0;
+      const axisW = run.axisSalience[item.axis] ?? 0.65;
+      const s2 = run.r2Axes[item.axis] ?? 5.0;
+      if (run.floorRisk) anyFloorRisk = true;
+      const deficit = Math.max(P_SCORE_SSOT.minDeficit, 5.0 - s2);
+      sum += gtmW * axisW * deficit;
+    }
+    const pScore = round2(sum * (anyFloorRisk ? P_SCORE_SSOT.floorMultiplier : 1.0));
+    const tier: EmpiricalRankedDefectItem["tier"] =
+      anyFloorRisk || pScore >= P_SCORE_SSOT.tierThresholds.P0_immediate
+        ? "P0_immediate"
+        : pScore >= P_SCORE_SSOT.tierThresholds.P1_near_term
+          ? "P1_near_term"
+          : "P2_experiment";
+
+    out.push({
+      issueKey: item.issueKey,
+      axis: item.axis,
+      targetFileHint: item.targetFileHint,
+      summary: item.summary,
+      affectedArchetypeIds: affected,
+      pScore,
+      tier,
+      anyFloorRisk,
+    });
+  }
+
+  return out.sort((a, b) => b.pScore - a.pScore);
 }

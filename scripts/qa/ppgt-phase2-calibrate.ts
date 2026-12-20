@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
+  FIVE_SPACE_UAT_PRIOR_PERSONAS,
   mapClosedUatSurveyRowToObservations,
   runPpgtPhase2Calibration,
   type UatObservationRecord,
@@ -126,6 +127,7 @@ async function main() {
   const outPath = readArg("--out") ?? path.join(process.cwd(), "docs", "qa", "ppgt-calibration-ledger.json");
   const brokerSlug = readArg("--broker") ?? "gyoseok-18c8ba";
   const pullDb = hasFlag("--pull-db");
+  const fiveSpace = hasFlag("--five-space");
 
   let observations: UatObservationRecord[] = [];
   if (inputPath) {
@@ -143,6 +145,7 @@ async function main() {
   const ledger = runPpgtPhase2Calibration({
     observations,
     brokerScope: [brokerSlug],
+    ...(fiveSpace ? { priorPersonas: FIVE_SPACE_UAT_PRIOR_PERSONAS } : {}),
   });
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });

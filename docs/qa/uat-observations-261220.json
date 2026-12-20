@@ -68,5 +68,43 @@
       "C3_safe_domain_fit": 4.3
     },
     "observedAt": "2026-12-20T03:00:00.000Z"
+  },
+  {
+    "observationId": "anon-ios-261220-v2-im-recovery",
+    "brokerSlug": "emp-qa-ios-anon",
+    "cadence": "daily",
+    "space": "im",
+    "targetPersonaIds": ["EMP-QA-IOS", "EMP-BRK-BYOD"],
+    "brokerRating1To5": 3.1,
+    "sampleWeight": 1.0,
+    "axisFeedback": {
+      "U1_first10s_clarity": 3.3,
+      "U2_visual_ergonomics": 3.0,
+      "U3_flow_resilience": 2.4,
+      "C1_provenance_honesty": 4.0,
+      "C2_artifact_shareability": 3.7,
+      "C3_safe_domain_fit": 4.1
+    },
+    "observedAt": "2026-12-20T06:20:00.000Z"
+  },
+  {
+    "observationId": "anon-byod-261220-5elem-parity",
+    "brokerSlug": "emp-brk-byod-anon",
+    "cadence": "daily",
+    "space": "im",
+    "targetPersonaIds": ["EMP-BRK-BYOD", "EMP-RCV-KAKAO"],
+    "editDiffRatio": 0.15,
+    "brokerRating1To5": 4.2,
+    "readerRating1To5": 4.1,
+    "sampleWeight": 1.0,
+    "axisFeedback": {
+      "U1_first10s_clarity": 4.2,
+      "U2_visual_ergonomics": 4.1,
+      "U3_flow_resilience": 4.0,
+      "C1_provenance_honesty": 4.3,
+      "C2_artifact_shareability": 4.4,
+      "C3_safe_domain_fit": 4.4
+    },
+    "observedAt": "2026-12-20T07:50:00.000Z"
   }
 ]

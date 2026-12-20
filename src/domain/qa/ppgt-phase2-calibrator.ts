@@ -35,6 +35,9 @@ export interface UatObservationRecord {
   brokerSlug: string;
   editionId?: string;
   cadence: "daily" | "weekly" | "monthly";
+  /** Optional 5-space tag & explicit target personas for cross-space calibration */
+  space?: "home" | "newsletter" | "dealcard" | "im" | "inbox" | "market";
+  targetPersonaIds?: readonly string[];
   /** BYOD edit diff ratio in [0, 1] (lower edit = closer baseline fit) */
   editDiffRatio?: number | null;
   timeToReadySec?: number | null;
@@ -59,7 +62,12 @@ export interface PpgtAxisBaseline {
 export interface PpgtPriorPersonaConfig {
   personaId: string;
   displayName: string;
-  roleKind: "broker_author" | "buyer_reader" | "cre_journalist";
+  roleKind:
+    | "broker_author"
+    | "buyer_reader"
+    | "cre_journalist"
+    | "mobile_qa_auditor"
+    | "day0_new_broker";
   gtmTier: PpgtGtmTier;
   priorMeanMuS: number;
   priorPrecisionTauS: number;
@@ -186,6 +194,21 @@ function extractObservationScoreForRole(
     return null;
   }
 
+  if (roleKind === "mobile_qa_auditor" || roleKind === "day0_new_broker") {
+    if (typeof obs.brokerRating1To5 === "number" && Number.isFinite(obs.brokerRating1To5)) {
+      return clamp(obs.brokerRating1To5, 1, 5);
+    }
+    if (obs.axisFeedback) {
+      const vals = Object.values(obs.axisFeedback).filter(
+        (v): v is number => typeof v === "number" && Number.isFinite(v),
+      );
+      if (vals.length > 0) {
+        return round4(clamp(vals.reduce((a, b) => a + b, 0) / vals.length, 1, 5));
+      }
+    }
+    return null;
+  }
+
   // cre_journalist
   if (obs.axisFeedback) {
     const vals = Object.values(obs.axisFeedback).filter(
@@ -254,6 +277,86 @@ export const DEFAULT_CRE_UAT_PRIOR_PERSONAS: readonly PpgtPriorPersonaConfig[] =
       C1_provenance_honesty: { score: 4.6, weight: 0.95 },
       C2_artifact_shareability: { score: 4.2, weight: 0.8 },
       C3_safe_domain_fit: { score: 4.5, weight: 0.95 },
+    },
+  },
+];
+
+/**
+ * 5대 공간 통합 베이지안 사전 분포 (뉴스레터 3종 + 실측 4대 아키타입 `EMP-*` 동반 확장).
+ * 기존 `DEFAULT_CRE_UAT_PRIOR_PERSONAS`는 하위 호환을 위해 그대로 유지한다.
+ */
+export const FIVE_SPACE_UAT_PRIOR_PERSONAS: readonly PpgtPriorPersonaConfig[] = [
+  ...DEFAULT_CRE_UAT_PRIOR_PERSONAS,
+  {
+    personaId: "EMP-QA-IOS",
+    displayName: "모바일 기획·QA 감사관 (390x844·21px·5대 공간)",
+    roleKind: "mobile_qa_auditor",
+    gtmTier: "OPS_foundation",
+    priorMeanMuS: 3.65,
+    priorPrecisionTauS: 10,
+    populationShare: null,
+    populationShareMetadata: null,
+    axes: {
+      U1_first10s_clarity: { score: 3.8, weight: 0.85 },
+      U2_visual_ergonomics: { score: 3.4, weight: 0.95 },
+      U3_flow_resilience: { score: 3.7, weight: 0.9 },
+      C1_provenance_honesty: { score: 4.2, weight: 0.85 },
+      C2_artifact_shareability: { score: 3.8, weight: 0.8 },
+      C3_safe_domain_fit: { score: 4.1, weight: 0.85 },
+    },
+  },
+  {
+    personaId: "EMP-BRK-BYOD",
+    displayName: "현업 중개인 실매물 입력 (비정형 BYOD·IM 5대 요소)",
+    roleKind: "broker_author",
+    gtmTier: "P0_conversion",
+    priorMeanMuS: 3.9,
+    priorPrecisionTauS: 10,
+    populationShare: null,
+    populationShareMetadata: null,
+    axes: {
+      U1_first10s_clarity: { score: 4.0, weight: 0.85 },
+      U2_visual_ergonomics: { score: 3.9, weight: 0.8 },
+      U3_flow_resilience: { score: 3.6, weight: 0.95 },
+      C1_provenance_honesty: { score: 4.2, weight: 0.9 },
+      C2_artifact_shareability: { score: 4.0, weight: 0.95 },
+      C3_safe_domain_fit: { score: 4.3, weight: 0.9 },
+    },
+  },
+  {
+    personaId: "EMP-DAY0-NEW",
+    displayName: "0건 신규 가입 중개인 (Day-0 첫 매물 완주)",
+    roleKind: "day0_new_broker",
+    gtmTier: "P0_conversion",
+    priorMeanMuS: 3.85,
+    priorPrecisionTauS: 8,
+    populationShare: null,
+    populationShareMetadata: null,
+    axes: {
+      U1_first10s_clarity: { score: 3.8, weight: 0.95 },
+      U2_visual_ergonomics: { score: 4.0, weight: 0.8 },
+      U3_flow_resilience: { score: 3.9, weight: 0.9 },
+      C1_provenance_honesty: { score: 4.0, weight: 0.8 },
+      C2_artifact_shareability: { score: 3.9, weight: 0.75 },
+      C3_safe_domain_fit: { score: 4.2, weight: 0.85 },
+    },
+  },
+  {
+    personaId: "EMP-RCV-KAKAO",
+    displayName: "카톡 인앱 매수자·건물주 수신자 (OG·딜카드·IM)",
+    roleKind: "buyer_reader",
+    gtmTier: "P0_viral",
+    priorMeanMuS: 4.15,
+    priorPrecisionTauS: 10,
+    populationShare: null,
+    populationShareMetadata: null,
+    axes: {
+      U1_first10s_clarity: { score: 4.2, weight: 0.85 },
+      U2_visual_ergonomics: { score: 4.1, weight: 0.9 },
+      U3_flow_resilience: { score: 4.2, weight: 0.8 },
+      C1_provenance_honesty: { score: 4.4, weight: 0.95 },
+      C2_artifact_shareability: { score: 4.1, weight: 0.95 },
+      C3_safe_domain_fit: { score: 4.3, weight: 0.9 },
     },
   },
 ];
@@ -346,6 +449,9 @@ export function runPpgtPhase2Calibration(params: {
   const personas: PpgtPersonaCalibratedState[] = priorPersonas.map((p) => {
     const weightedScores: Array<{ score: number; weight: number }> = [];
     for (const obs of params.observations) {
+      if (Array.isArray(obs.targetPersonaIds) && obs.targetPersonaIds.length > 0) {
+        if (!obs.targetPersonaIds.includes(p.personaId)) continue;
+      }
       const score = extractObservationScoreForRole(obs, p.roleKind);
       if (score === null) continue;
       const w =

@@ -1,0 +1,468 @@
+{
+  "schemaVersion": "ppgt-empirical-uat-report/1.1",
+  "generatedAt": "2026-12-20T08:25:03.752Z",
+  "mode": "full",
+  "baseUrl": "https://www.credeal.net",
+  "negativeControls": {
+    "basePassed": true,
+    "extendedPassed": true,
+    "extendedControls": [
+      {
+        "controlId": "NC-EMP-01",
+        "layer": "L1_chrome",
+        "archetypeId": "EMP-QA-IOS",
+        "score": 1.9,
+        "floorRisk": true,
+        "floorReasons": [
+          "hard_fail:ios_safe_area_missing",
+          "hard_fail:nested_mobile_scroll_1",
+          "hard_fail:popover_clipped_1",
+          "hard_fail:dev_artifact_leak_1",
+          "min_axis_floor:1"
+        ]
+      },
+      {
+        "controlId": "NC-EMP-02",
+        "layer": "L2_stateful",
+        "archetypeId": "EMP-QA-IOS",
+        "score": 1.9,
+        "floorRisk": true,
+        "floorReasons": [
+          "hard_fail:recovery_bar_hidden_offscreen_1",
+          "hard_fail:preview_history_back_exit_1",
+          "min_axis_floor:1"
+        ]
+      },
+      {
+        "controlId": "NC-EMP-03",
+        "layer": "L3_deliverable",
+        "archetypeId": "EMP-BRK-BYOD",
+        "score": 2.85,
+        "floorRisk": true,
+        "floorReasons": [
+          "hard_fail:im_five_element_parity_1",
+          "hard_fail:raw_photo_caption_leak_1"
+        ]
+      },
+      {
+        "controlId": "NC-EMP-04",
+        "layer": "L1_day0",
+        "archetypeId": "EMP-DAY0-NEW",
+        "score": 2.85,
+        "floorRisk": true,
+        "floorReasons": [
+          "hard_fail:day0_empty_dead_end_1"
+        ]
+      },
+      {
+        "controlId": "NC-EMP-05",
+        "layer": "L3_kakao_og",
+        "archetypeId": "EMP-RCV-KAKAO",
+        "score": 1.9,
+        "floorRisk": true,
+        "floorReasons": [
+          "hard_fail:cover_title_order_or_collapse_1",
+          "hard_fail:kakao_og_readability_1",
+          "min_axis_floor:1"
+        ]
+      }
+    ]
+  },
+  "dirtyByodDomainProbes": {
+    "piiValid": true,
+    "seedResults": [
+      {
+        "seedId": "DIRTY-BYOD-01",
+        "ok": true,
+        "detail": "sibling=syn-b1, converted=1, b2Status=merged_contract"
+      },
+      {
+        "seedId": "DIRTY-BYOD-02",
+        "ok": true,
+        "detail": "row2fStatus=unconfirmed, depInput=missing/inactive, rentInput=missing/inactive"
+      },
+      {
+        "seedId": "DIRTY-BYOD-03",
+        "ok": true,
+        "detail": "memo=1850㎡ vs register=980㎡ (ratio=1.89x)"
+      },
+      {
+        "seedId": "DIRTY-BYOD-04",
+        "ok": true,
+        "detail": "title=\"성남시 분당구 정자동 근생빌딩 매각 (샘플프라자)\", pnus=3, parcels=3"
+      },
+      {
+        "seedId": "DIRTY-BYOD-05",
+        "ok": true,
+        "detail": "captionLeaks=0, coverId=ph-dirty-4, photoCount=4"
+      },
+      {
+        "seedId": "DIRTY-BYOD-06",
+        "ok": true,
+        "detail": "propMasked=true (\"서울특별시 강남구 청담동 상업용 빌딩 매각\"), genericPreserved=true"
+      },
+      {
+        "seedId": "DIRTY-BYOD-07",
+        "ok": true,
+        "detail": "5/5 postures clean"
+      },
+      {
+        "seedId": "DIRTY-BYOD-08",
+        "ok": true,
+        "detail": "goldenBad=0, negHeadline=true, negRegister=true"
+      }
+    ],
+    "imFiveElementParityFailCount": 0,
+    "coverTitleOrderOrCollapseFailCount": 0,
+    "rawPhotoFilenameCaptionLeakCount": 0,
+    "newsletterCopyRegisterOrFactFailCount": 0,
+    "poisonTokenCount": 0,
+    "issues": []
+  },
+  "kakaoOgProbe": {
+    "probed": true,
+    "url": "https://www.credeal.net/api/og/deal/5c0ca5e0-0001-4000-8000-000000000008/kakao-v2",
+    "result": {
+      "ok": true,
+      "isPng": true,
+      "byteLength": 52561,
+      "width": 1200,
+      "height": 630,
+      "thumbnailLumaStdDev": 52.83,
+      "reasons": []
+    }
+  },
+  "browserMetricsSummary": {
+    "EMP-QA-IOS": {
+      "baseUrl": "https://www.credeal.net",
+      "authReason": "in_memory_sandbox_login",
+      "browserProbed": true,
+      "routes": [
+        {
+          "scale": "16px",
+          "route": "/broker/w/newsletter",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "16px",
+          "route": "/broker/w/dealcards",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "16px",
+          "route": "/broker/w/im",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "16px",
+          "route": "/broker/w/inbox",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "16px",
+          "route": "/broker/w/trends",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "21px",
+          "route": "/broker/w/newsletter",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "21px",
+          "route": "/broker/w/dealcards",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "21px",
+          "route": "/broker/w/im",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "21px",
+          "route": "/broker/w/inbox",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        },
+        {
+          "scale": "21px",
+          "route": "/broker/w/trends",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "nestedScroll": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "headerTransparent": false
+        }
+      ],
+      "consoleErrors": 0,
+      "http5xx": 0,
+      "blockedMutations": 9
+    },
+    "EMP-DAY0-NEW": {
+      "baseUrl": "https://www.credeal.net",
+      "browserProbed": true,
+      "routes": [
+        {
+          "route": "/broker/w/dealcards?fresh=1",
+          "overflowPx": 0,
+          "headings": [
+            "보유 딜카드",
+            "딜카드 만들기",
+            "고객 화면 미리보기"
+          ],
+          "sub36Targets": 0
+        },
+        {
+          "route": "/broker/w/im?fresh=1",
+          "overflowPx": 0,
+          "headings": [
+            "보유 제안서(IM)",
+            "제안서(IM) 만들기 · 작성 중",
+            "고객 화면 미리보기"
+          ],
+          "sub36Targets": 0
+        }
+      ]
+    },
+    "EMP-RCV-KAKAO": {
+      "baseUrl": "https://www.credeal.net",
+      "browserProbed": true,
+      "details": [
+        {
+          "path": "/dc/5c0ca5e0-0001-4000-8000-000000000008",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "loadedMapImgs": 0,
+          "isLoginWall": false
+        },
+        {
+          "path": "/im-lite/389392ae-8508-4f20-b924-3240248ecea0",
+          "overflowPx": 0,
+          "sub36Targets": 0,
+          "sub44Samples": [],
+          "clipped": 0,
+          "brokenImg": 0,
+          "brokenImgSrcs": [],
+          "loadedMapImgs": 2,
+          "isLoginWall": false
+        }
+      ]
+    }
+  },
+  "archetypeScores": [
+    {
+      "archetypeId": "EMP-QA-IOS",
+      "r1Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "r2Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "axisSalience": {
+        "U1_first10s_clarity": 0.99,
+        "U2_visual_ergonomics": 0.99,
+        "U3_flow_resilience": 0.86,
+        "C1_provenance_honesty": 0.99,
+        "C2_artifact_shareability": 0.99,
+        "C3_safe_domain_fit": 0.95
+      },
+      "rawWeightedOverall": 5,
+      "floorRisk": false,
+      "floorReasons": [],
+      "r2Overall": 5,
+      "simulatedSummary": "[SIMULATED] iOS 시니어·IA 엄격 검증형 아키타입 목표 과업 통과 (5/5.00)",
+      "browserProbed": true
+    },
+    {
+      "archetypeId": "EMP-BRK-BYOD",
+      "r1Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "r2Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "axisSalience": {
+        "U1_first10s_clarity": 0.95,
+        "U2_visual_ergonomics": 0.89,
+        "U3_flow_resilience": 0.98,
+        "C1_provenance_honesty": 0.98,
+        "C2_artifact_shareability": 0.99,
+        "C3_safe_domain_fit": 0.99
+      },
+      "rawWeightedOverall": 5,
+      "floorRisk": false,
+      "floorReasons": [],
+      "r2Overall": 5,
+      "simulatedSummary": "[SIMULATED] 현업 실매물 투입·체면 최우선 중개 대표 아키타입 목표 과업 통과 (5/5.00)",
+      "browserProbed": true
+    },
+    {
+      "archetypeId": "EMP-DAY0-NEW",
+      "r1Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "r2Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "axisSalience": {
+        "U1_first10s_clarity": 0.96,
+        "U2_visual_ergonomics": 0.93,
+        "U3_flow_resilience": 0.94,
+        "C1_provenance_honesty": 0.96,
+        "C2_artifact_shareability": 0.96,
+        "C3_safe_domain_fit": 0.65
+      },
+      "rawWeightedOverall": 5,
+      "floorRisk": false,
+      "floorReasons": [],
+      "r2Overall": 5,
+      "simulatedSummary": "[SIMULATED] 10인 UAT 신규 빈 계정 중개인 아키타입 목표 과업 통과 (5/5.00)",
+      "browserProbed": true
+    },
+    {
+      "archetypeId": "EMP-RCV-KAKAO",
+      "r1Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "r2Axes": {
+        "U1_first10s_clarity": 5,
+        "U2_visual_ergonomics": 5,
+        "U3_flow_resilience": 5,
+        "C1_provenance_honesty": 5,
+        "C2_artifact_shareability": 5,
+        "C3_safe_domain_fit": 5
+      },
+      "axisSalience": {
+        "U1_first10s_clarity": 0.96,
+        "U2_visual_ergonomics": 0.95,
+        "U3_flow_resilience": 0.65,
+        "C1_provenance_honesty": 0.96,
+        "C2_artifact_shareability": 0.98,
+        "C3_safe_domain_fit": 0.98
+      },
+      "rawWeightedOverall": 5,
+      "floorRisk": false,
+      "floorReasons": [],
+      "r2Overall": 5,
+      "simulatedSummary": "[SIMULATED] 카톡 인앱 수신 5060 건물주·매수인 아키타입 목표 과업 통과 (5/5.00)",
+      "browserProbed": true
+    }
+  ],
+  "rankedBacklog": [],
+  "observedScope": [
+    "DIRTY_BYOD_SEEDS 8/8 domain SSOT probes",
+    "Negative controls NC-EMP-01..05 (L1/L2/L3 non-compensatory floor cap <= 2.85)",
+    "Kakao OG live PNG buffer downscaled to 300x157 (https://www.credeal.net/api/og/deal/5c0ca5e0-0001-4000-8000-000000000008/kakao-v2)",
+    "EMP-QA-IOS 390x844 (16px + 21px xlarge) 5대 공간 실브라우저 순회 (https://www.credeal.net, 쓰기 차단 9건)",
+    "EMP-DAY0-NEW 1280x800 빈 상태 진입 (/dealcards?fresh=1, /im?fresh=1, https://www.credeal.net)",
+    "EMP-RCV-KAKAO 카톡 인앱 390x760 공개 /dc & /im-lite 실브라우저 점검 (https://www.credeal.net, 스크롤+lazy 이미지 대기 후)"
+  ],
+  "unobservedScope": [
+    "실제 iPhone iOS Safari / 카카오톡 네이티브 앱 웹뷰 캐시 및 소프트 키보드 애니메이션 체감 (수동 실기기 확인 필요)",
+    "R3 반아첨 LLM 심판 (--with-llm-judge, 유료 토큰 0원 정책으로 본 실행에서 생략)"
+  ]
+}
