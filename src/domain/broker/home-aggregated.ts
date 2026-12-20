@@ -27,6 +27,30 @@ import {
 import { countActiveDealcardsAndMemos } from "@/lib/broker/dealcard-count";
 import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
 
+const GENERIC_IM_DEFAULT_TITLES = new Set([
+  "매물 im",
+  "새 im",
+  "제안서",
+  "제안서(im)",
+  "새 제안서",
+  "새 제안서(im)",
+]);
+
+export function resolveHomeImDisplayTitle(imRep: {
+  name?: string | null;
+  address?: string | null;
+  area_signal?: string | null;
+}): string {
+  const cleanedName = stripInternalTestPrefix(imRep.name || "").trim();
+  const cleanedAddress = stripInternalTestPrefix(imRep.address || "").trim();
+  const cleanedArea = stripInternalTestPrefix(imRep.area_signal || "").trim();
+  const normalizedName = cleanedName.replace(/\s+/g, " ").toLowerCase();
+  if (cleanedName && !GENERIC_IM_DEFAULT_TITLES.has(normalizedName)) {
+    return cleanedName;
+  }
+  return cleanedAddress || cleanedArea || cleanedName || "작업 중인 제안서(IM)";
+}
+
 export interface BrokerHomeStatutoryStatus {
   isComplete: boolean;
   filledCount: number;
@@ -1212,7 +1236,7 @@ export async function getAggregatedBrokerHomeData(
     if (!isPublishedOrDoneStatus(imRep.status) || imRep.hasUnpublishedEdits) {
       draftCandidates.push({
         id: imRep.id,
-        title: stripInternalTestPrefix(imRep.name || imRep.address || imRep.area_signal) || "작업 중인 제안서(IM)",
+        title: resolveHomeImDisplayTitle(imRep),
         editionLabel: imRep.address || null,
         updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
         created_at: imRep.createdAt,
@@ -1284,7 +1308,7 @@ export async function getAggregatedBrokerHomeData(
     const isPub = imRep.status === "published" || imRep.status === "sent";
     recentPublishedCandidates.push({
       id: imRep.id,
-      title: stripInternalTestPrefix(imRep.name || imRep.address || imRep.area_signal) || "작업 중인 제안서(IM)",
+      title: resolveHomeImDisplayTitle(imRep),
       editionLabel: imRep.address || null,
       updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
       created_at: imRep.createdAt,

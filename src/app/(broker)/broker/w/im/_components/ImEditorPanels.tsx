@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { Loader2 } from "lucide-react";
 import {
   RentRollGrid,
   hasExistingRentRollData,
@@ -4093,8 +4094,11 @@ export function ImEditorPanels({
                     const isFailed =
                       entry.syncStatus === "failed_budget" || entry.syncStatus === "failed_upload";
                     const isUploading = entry.syncStatus === "uploading";
+                    const isHeicPhoto = /\.(heic|heif)$/i.test(name.trim());
                     const syncBadgeLabel = isUploading
-                      ? "처리 중"
+                      ? isHeicPhoto
+                        ? "아이폰 사진 변환 중"
+                        : "업로드 중"
                       : isFailed
                       ? "미저장"
                       : entry.syncStatus === "inline_only"
@@ -4157,6 +4161,16 @@ export function ImEditorPanels({
                                 }}
                                 className="w-12 h-12 rounded object-cover border border-[#CBD5E1] shrink-0"
                               />
+                            ) : isUploading ? (
+                              <div
+                                data-testid={`im-photo-fallback-${idx}`}
+                                data-uploading="true"
+                                aria-label={isHeicPhoto ? "아이폰 사진 변환 중" : "사진 업로드 중"}
+                                className="w-12 h-12 rounded bg-blue-50 border border-blue-200 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-[#1D4ED8] animate-pulse shrink-0"
+                              >
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                <span>{isHeicPhoto ? "변환" : "대기"}</span>
+                              </div>
                             ) : (
                               <div
                                 data-testid={`im-photo-fallback-${idx}`}

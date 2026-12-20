@@ -42,6 +42,13 @@ const FONT_SCALE_LABELS: Record<UiFontScale, string> = {
   xlarge: "아주 크게",
 };
 
+const FONT_SCALE_SHORT_LABELS: Record<UiFontScale, string> = {
+  compact: "표준",
+  normal: "큰",
+  large: "더크게",
+  xlarge: "최대",
+};
+
 function EnsureUndoToastProvider({ children }: { children: React.ReactNode }) {
   let hasAncestorProvider = false;
   try {
@@ -56,7 +63,7 @@ function EnsureUndoToastProvider({ children }: { children: React.ReactNode }) {
   return <UndoToastProvider>{children}</UndoToastProvider>;
 }
 
-function MobileFontScaleButton() {
+function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
   const fontScale = useSyncExternalStore(
     subscribeFontScale,
     getFontScaleSnapshot,
@@ -89,6 +96,7 @@ function MobileFontScaleButton() {
   }, [fontScale]);
 
   const currentLabel = FONT_SCALE_LABELS[fontScale];
+  const shortLabel = FONT_SCALE_SHORT_LABELS[fontScale];
 
   return (
     <button
@@ -98,9 +106,11 @@ function MobileFontScaleButton() {
       data-font-scale={fontScale}
       aria-label={`글자 크기 조절 (현재: ${currentLabel})`}
       title={`글자 크기 조절 (현재: ${currentLabel})`}
-      className="xl:hidden inline-flex items-center justify-center gap-0.5 px-2 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-sm font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+      className={`xl:hidden inline-flex items-center justify-center gap-0.5 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-sm font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+        compact ? "px-1.5" : "px-2"
+      }`}
     >
-      <span>글씨: {currentLabel}</span>
+      <span>{compact ? `가·${shortLabel}` : `글씨: ${currentLabel}`}</span>
     </button>
   );
 }
@@ -1787,6 +1797,7 @@ export function WorkspaceShell({
                     ref={topbarOverflowMenuBtnRef}
                     type="button"
                     data-testid="workspace-topbar-menu-btn"
+                    aria-label="메뉴 및 글자 크기 설정"
                     aria-haspopup="menu"
                     aria-expanded={isTopbarMenuOpen}
                     aria-controls="workspace-topbar-overflow-menu"
@@ -1803,20 +1814,22 @@ export function WorkspaceShell({
               );
             })()
           ) : topbarCollapseTier === 2 ? (
-            <div className="flex items-center justify-between gap-2 w-full min-w-0">
+            <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
               <Link
                 href={WORKSPACE_IDENTITY[workspace === "common" ? "dealcards" : workspace]?.href || "/broker"}
                 prefetch={false}
                 data-testid={`workspace-nav-${workspace}`}
                 aria-current="page"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] rounded-md bg-slate-100 border border-[#CBD5E1] text-sm font-bold text-[#0F172A] truncate"
+                className="inline-flex items-center px-2 py-1.5 min-h-[44px] rounded-md bg-slate-100 border border-[#CBD5E1] text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0"
               >
                 <span>
-                  {WS_TOPBAR_LINKS.find((l) => l.id === workspace)?.label || resolvedEditorTitle}
+                  {workspace !== "common"
+                    ? WORKSPACE_IDENTITY[workspace]?.label || resolvedEditorTitle
+                    : resolvedEditorTitle}
                 </span>
               </Link>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <MobileFontScaleButton />
+              <div className="flex items-center gap-1 shrink-0">
+                <MobileFontScaleButton compact />
                 <button
                   ref={topbarOverflowMenuBtnRef}
                   type="button"
@@ -1826,7 +1839,7 @@ export function WorkspaceShell({
                   aria-controls="workspace-topbar-overflow-menu"
                   onClick={handleTopbarMenuBtnClick}
                   onKeyDown={handleTopbarMenuBtnKeyDown}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] min-w-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] min-w-[44px] rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-sm font-bold text-[#0F172A] shrink-0 cursor-pointer whitespace-nowrap"
                 >
                   {isTopbarMenuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
                   <span>메뉴</span>
@@ -1912,6 +1925,7 @@ export function WorkspaceShell({
                     ref={topbarOverflowMenuBtnRef}
                     type="button"
                     data-testid="workspace-topbar-menu-btn"
+                    aria-label="메뉴 및 글자 크기 설정"
                     aria-haspopup="menu"
                     aria-expanded={isTopbarMenuOpen}
                     aria-controls="workspace-topbar-overflow-menu"
@@ -2479,6 +2493,15 @@ export function WorkspaceShell({
               aria-label="전체 메뉴 및 설정"
               className="fixed right-2.5 top-[calc(3.5rem+env(safe-area-inset-top,0px))] mt-1.5 z-[81] w-72 max-w-[calc(100vw-20px)] max-h-[calc(100dvh-4.25rem-env(safe-area-inset-top,0px))] overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-2 shadow-xl space-y-1.5"
             >
+              {isStreamlinedImMobile && (
+                <div
+                  data-testid="workspace-overflow-top-font-scale"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5"
+                >
+                  <span className="text-sm font-bold text-[#0F172A] whitespace-nowrap">글자 크기</span>
+                  <MobileFontScaleButton />
+                </div>
+              )}
               <div className="space-y-1">
                 {WS_TOPBAR_LINKS.map((link) => {
                   const isActive = isTopbarLinkActive(link);
@@ -2551,7 +2574,7 @@ export function WorkspaceShell({
                 </div>
               )}
               <div className="border-t border-slate-200 pt-2 flex flex-wrap items-center gap-1.5">
-                <MobileFontScaleButton />
+                {!isStreamlinedImMobile && <MobileFontScaleButton />}
                 <WorkspaceHelpButton workspace={workspace as HelpWorkspaceKey} />
                 <Link
                   href="/broker/profile"
