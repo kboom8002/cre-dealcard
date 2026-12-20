@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
+import heicConvert from "heic-convert";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireBroker } from "@/lib/auth-guard";
 import { assertBuildingOwner } from "@/lib/authz/assert-owner";
@@ -109,22 +110,36 @@ function detectSupportedImageFormat(buf: Buffer): DetectedImageFormat | null {
 async function convertHeicBufferWithSharp(
   rawBuffer: Buffer
 ): Promise<{ buffer: Buffer; ext: string; contentType: string }> {
-  const pipeline = sharp(rawBuffer)
-    .rotate()
-    .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true });
-
-  if (typeof (pipeline as unknown as { webp?: unknown }).webp === "function") {
-    const webpBuf = await pipeline.webp({ quality: 84 }).toBuffer();
-    if (webpBuf && webpBuf.byteLength > 0) {
-      return { buffer: webpBuf, ext: "webp", contentType: "image/webp" };
+  try {
+    const pipeline = sharp(rawBuffer)
+      .rotate()
+      .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true });
+    const jpegBuf = await pipeline.jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+    if (jpegBuf && jpegBuf.byteLength > 0) {
+      return { buffer: jpegBuf, ext: "jpg", contentType: "image/jpeg" };
     }
+  } catch {
+    // Sharp build without libheif falls back to pure-JS heic-convert
   }
 
-  const jpegBuf = await pipeline.jpeg({ quality: 84, mozjpeg: true }).toBuffer();
-  if (!jpegBuf || jpegBuf.byteLength === 0) {
+  const decodedRaw = await heicConvert({
+    buffer: rawBuffer,
+    format: "JPEG",
+    quality: 0.84,
+  });
+  const decodedBuf = Buffer.isBuffer(decodedRaw)
+    ? decodedRaw
+    : Buffer.from(decodedRaw as ArrayBuffer);
+  if (!decodedBuf || decodedBuf.byteLength === 0) {
     throw new Error("Empty HEIC conversion output");
   }
-  return { buffer: jpegBuf, ext: "jpg", contentType: "image/jpeg" };
+  const resized = await sharp(decodedBuf)
+    .rotate()
+    .resize({ width: 1920, height: 1920, fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: 84, mozjpeg: true })
+    .toBuffer()
+    .catch(() => decodedBuf);
+  return { buffer: resized, ext: "jpg", contentType: "image/jpeg" };
 }
 
 

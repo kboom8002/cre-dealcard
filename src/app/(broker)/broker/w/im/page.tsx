@@ -2623,6 +2623,10 @@ function ImWorkspaceInner() {
           {
             buildingId: data.buildingId,
             ...(data.documentId ? { documentId: data.documentId } : {}),
+            ...(typeof data.pnu === "string" && data.pnu.trim() ? { pnu: data.pnu.trim() } : {}),
+            ...(typeof data.lat === "number" && Number.isFinite(data.lat) ? { lat: data.lat } : {}),
+            ...(typeof data.lng === "number" && Number.isFinite(data.lng) ? { lng: data.lng } : {}),
+            ...(Array.isArray(data.parcels) && data.parcels.length > 0 ? { parcels: data.parcels } : {}),
             isDirty: false,
           },
           targetId
@@ -2840,6 +2844,10 @@ function ImWorkspaceInner() {
         const persistedAsDraft = shouldPreservePublished || data?.publishStatus === "draft";
         const provisionPatch: Partial<ImListItem> = {
           buildingId: targetBid,
+          ...(typeof data.pnu === "string" && data.pnu.trim() ? { pnu: data.pnu.trim() } : {}),
+          ...(typeof data.lat === "number" && Number.isFinite(data.lat) ? { lat: data.lat } : {}),
+          ...(typeof data.lng === "number" && Number.isFinite(data.lng) ? { lng: data.lng } : {}),
+          ...(Array.isArray(data.parcels) && data.parcels.length > 0 ? { parcels: data.parcels } : {}),
           ...(shouldPreservePublished
             ? {
                 ...(targetDocId ? { draftDocumentId: targetDocId } : {}),
@@ -3433,7 +3441,19 @@ function ImWorkspaceInner() {
                   landAreaSqm: reqLand,
                   zoning: reqZoning,
                   handoverNote: reqHandover,
-                  parcels: parcels ?? it.parcels,
+                  ...(typeof data?.pnu === "string" && data.pnu.trim()
+                    ? { pnu: data.pnu.trim() }
+                    : {}),
+                  ...(typeof data?.lat === "number" && Number.isFinite(data.lat)
+                    ? { lat: data.lat }
+                    : {}),
+                  ...(typeof data?.lng === "number" && Number.isFinite(data.lng)
+                    ? { lng: data.lng }
+                    : {}),
+                  parcels:
+                    Array.isArray(data?.parcels) && data.parcels.length > 0
+                      ? data.parcels
+                      : parcels ?? it.parcels,
                   photoNames: syncedPhotos.map((p) => p.name),
                   photos: syncedPhotos,
                   brokerName: reqBrokerName,
@@ -4098,6 +4118,9 @@ function ImWorkspaceInner() {
       totalRentManwon={totalRentManwon}
       brokerageName={brokerageName}
       address={address}
+      lat={currentItem?.lat}
+      lng={currentItem?.lng}
+      cadastralImageUrl={resolveImCadastralImageUrl(currentItem, parcels)}
       locationGrades={brokerExtrasForm.locationGrades}
       disclosurePolicy={disclosurePolicy}
       publishedRentManwon={activeBaseline?.totalRentManwon ?? null}

@@ -58,13 +58,42 @@ export interface ExportLeakScanResult {
 const GENERIC_BUILDING_NAMES = new Set([
   '빌딩',
   '상업용 빌딩',
+  '상업용빌딩',
   '근생 빌딩',
+  '근생빌딩',
+  '꼬마 빌딩',
+  '꼬마빌딩',
   '오피스 빌딩',
+  '오피스빌딩',
+  '상가 빌딩',
+  '상가빌딩',
+  '상가주택',
+  '상가 주택',
+  '신축 빌딩',
+  '신축빌딩',
+  '수익형 빌딩',
+  '수익형빌딩',
+  '사옥 빌딩',
+  '사옥빌딩',
+  '사옥용 빌딩',
   '근린생활시설',
+  '제1종근린생활시설',
+  '제2종근린생활시설',
+  '제1·2종 근린생활시설',
   '업무시설',
+  '업무빌딩',
+  '판매시설',
+  '숙박시설',
+  '근생',
+  '오피스',
+  '상가',
+  '사옥',
   '건물',
   '본건',
   '대상 건물',
+  '매물',
+  '매물 im',
+  '새 im',
   '투자설명서',
   'basic im',
   'mobile im',
@@ -73,6 +102,39 @@ const GENERIC_BUILDING_NAMES = new Set([
   'credeal 투자설명서',
   'credeal 모바일 투자설명서',
 ]);
+
+/**
+ * Returns true when a title/building_name consists ONLY of administrative region tokens
+ * (시/도/군/구/동/읍/면/리) plus a generic asset-type label (e.g. "마포구 동교동 근생빌딩",
+ * "마포구 서교동 꼬마빌딩", "강남구 신사동 상가주택") with NO proprietary building name.
+ * Such generic descriptors must NOT be added to buildingNameSet (otherwise hideAddressDetail
+ * collapses the cover slide title down to "상업용 빌딩").
+ */
+export function isGenericAssetOrRegionBuildingLabel(raw: string): boolean {
+  const collapsed = String(raw ?? '')
+    .replace(/\s*\([^)]*(?:억|만|근생|오피스|상가|빌딩|시설)[^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!collapsed) return true;
+  if (GENERIC_BUILDING_NAMES.has(collapsed.toLowerCase())) return true;
+  const withoutRegion = collapsed
+    .replace(
+      /^(?:(?:서울특별시|서울시|서울|부산광역시|부산시|부산|대구광역시|대구시|대구|인천광역시|인천시|인천|광주광역시|광주시|광주|대전광역시|대전시|대전|울산광역시|울산시|울산|세종특별자치시|세종시|세종|경기도|경기|강원특별자치도|강원도|강원|충청북도|충북|충청남도|충남|전북특별자치도|전라북도|전북|전라남도|전남|경상북도|경북|경상남도|경남|제주특별자치도|제주도|제주)\s+)*(?:[가-힣0-9]+(?:시|도|군|구|동(?:\d+가)?|읍|면|리)\s+)+/,
+      '',
+    )
+    .trim();
+  if (!withoutRegion) return true;
+  const compact = withoutRegion.replace(/\s+/g, '').toLowerCase();
+  if (
+    GENERIC_BUILDING_NAMES.has(withoutRegion.toLowerCase()) ||
+    GENERIC_BUILDING_NAMES.has(compact)
+  ) {
+    return true;
+  }
+  return /^(?:제?[12·,ㆍ\s종]+)?(?:근린생활|근생|꼬마|상업용|수익형|사옥용?|오피스|업무|상가|신축|임대|복합|매각용?)[\s·]*(?:빌딩|건물|시설|주택|타워|매물|부지)(?:\s*매각)?$/i.test(
+    withoutRegion,
+  );
+}
 
 const GENERIC_TENANT_NAMES = new Set([
   '자가',
@@ -444,7 +506,7 @@ export function buildDisclosureDenyTokens(params: {
       if (typeof val !== 'string') continue;
       const trimmed = val.trim();
       if (!trimmed || trimmed.length < 2) continue;
-      if (GENERIC_BUILDING_NAMES.has(trimmed.toLowerCase())) continue;
+      if (isGenericAssetOrRegionBuildingLabel(trimmed)) continue;
       if (allowedBrokerSet.has(trimmed)) continue;
       buildingNameSet.add(trimmed);
       // If building name is prefixed with region tokens (e.g. "마포구 동교동 가상 강변빌딩"),
@@ -455,7 +517,7 @@ export function buildDisclosureDenyTokens(params: {
       if (
         strippedRegion.length >= 2 &&
         strippedRegion !== trimmed &&
-        !GENERIC_BUILDING_NAMES.has(strippedRegion.toLowerCase()) &&
+        !isGenericAssetOrRegionBuildingLabel(strippedRegion) &&
         !allowedBrokerSet.has(strippedRegion)
       ) {
         buildingNameSet.add(strippedRegion);

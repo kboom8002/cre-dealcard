@@ -855,6 +855,12 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
         ? brokerExtrasToForm(parsedExtras)
         : undefined;
 
+  const resolvedCoordsForWs =
+    (fullDocBody as any)?.coordinates ||
+    (ssotSummary as any)?.coordinates ||
+    undefined;
+  const wsLat = Number(resolvedCoordsForWs?.lat);
+  const wsLng = Number(resolvedCoordsForWs?.lng);
   const imWorkspacePayload: Record<string, any> = {
     ...dbDocBody,
     ...(dbDocBody?.axios_highlights || dbDocBody?.axiosHighlights
@@ -862,6 +868,10 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
           axios_highlights: dbDocBody.axios_highlights ?? dbDocBody.axiosHighlights,
           axiosHighlights: dbDocBody.axiosHighlights ?? dbDocBody.axios_highlights,
         }
+      : {}),
+    ...(resolvedPnu ? { pnu: resolvedPnu } : {}),
+    ...(Number.isFinite(wsLat) && Number.isFinite(wsLng) && wsLat !== 0 && wsLng !== 0
+      ? { lat: wsLat, lng: wsLng }
       : {}),
     title: resolvedTitle,
     address: cleanAddress,

@@ -7,6 +7,7 @@ import { addImageFit } from '../utils/image-fit';
 import type { PhotoMeta } from '../../types';
 import type { GalleryLayoutType } from '../gallery-planner';
 import { PHOTO_CATEGORY_LABELS } from '../../photo-url-transformer';
+import { sanitizePhotoCaption } from '@/lib/im-lite/photo-caption-sanitize';
 import { buildGalleryFallbackViewModel } from '../../viewmodel';
 
 export interface ArchetypeInput {
@@ -66,7 +67,7 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
   if (rawPhotos.length > 0) {
     targetPhotos = rawPhotos.map(p => ({
       url: typeof p === 'string' ? p : p.url,
-      caption: p.caption || '',
+      caption: sanitizePhotoCaption(p.caption),
       label: (p.category && PHOTO_CATEGORY_LABELS[p.category as keyof typeof PHOTO_CATEGORY_LABELS])
         ? PHOTO_CATEGORY_LABELS[p.category as keyof typeof PHOTO_CATEGORY_LABELS]
         : (p.type && PHOTO_CATEGORY_LABELS[p.type as keyof typeof PHOTO_CATEGORY_LABELS])

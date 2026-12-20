@@ -544,6 +544,9 @@ export interface ImSlideVisualCardProps {
   totalRentManwon: number;
   brokerageName: string;
   address?: string;
+  lat?: number;
+  lng?: number;
+  cadastralImageUrl?: string;
   locationGrades?: Partial<Record<LocationGradeKey, LocationGradeValue>>;
   disclosurePolicy?: ImDisclosurePolicy;
   publishedRentManwon?: number | null;
@@ -565,11 +568,16 @@ export function ImSlideVisualCard({
   totalRentManwon,
   brokerageName,
   address,
+  lat,
+  lng,
+  cadastralImageUrl,
   locationGrades,
   disclosurePolicy,
   publishedRentManwon,
   isPublishedDirty,
 }: ImSlideVisualCardProps) {
+  const [mapImgFailed, setMapImgFailed] = useState(false);
+  const [cadastralImgFailed, setCadastralImgFailed] = useState(false);
   const semanticId = slide.id || slide.no;
   const slideUnitId =
     slide.unitId || SLIDE_NO_TO_UNIT_ID[semanticId] || "im-unit-cover";
@@ -577,8 +585,20 @@ export function ImSlideVisualCard({
     activeUnitId === slideUnitId ||
     (semanticId === "02" &&
       Boolean(activeUnitId?.startsWith("im-unit-highlight-")));
-  const coverSrc = photoEntries[0]
-    ? resolveRenderablePhotoSrc(photoEntries[0])
+  const explicitCoverIdx = photoEntries.findIndex((p) => p.isCover === true);
+  const coverPhotoEntry = photoEntries[explicitCoverIdx >= 0 ? explicitCoverIdx : 0];
+  const coverSrc = coverPhotoEntry
+    ? resolveRenderablePhotoSrc(coverPhotoEntry)
+    : undefined;
+  const hasValidCoords =
+    typeof lat === "number" &&
+    typeof lng === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat !== 0 &&
+    lng !== 0;
+  const slide04MapUrl = hasValidCoords
+    ? `/api/public/map/static?lat=${lat}&lng=${lng}&w=480&h=200&level=4`
     : undefined;
   const locationSignals =
     semanticId === "04"
@@ -781,6 +801,82 @@ export function ImSlideVisualCard({
                   ) : null;
                 })}
             </div>
+          </div>
+        ) : semanticId === "04" && slide04MapUrl && !mapImgFailed ? (
+          <div className="grid grid-cols-5 gap-2 items-center h-full min-h-0">
+            <div className="col-span-3 space-y-1 min-w-0">
+              <p
+                data-single-line-title="true"
+                title={slide.summary}
+                className="text-sm font-extrabold text-[#0F172A] leading-snug line-clamp-2 break-keep"
+              >
+                {slide.summary}
+              </p>
+              {locationSignals.length === 4 && (
+                <div
+                  data-testid="im-slide-location-signals"
+                  className="grid grid-cols-2 gap-1"
+                >
+                  {locationSignals.map((sig) => {
+                    const meta = LOCATION_SIGNAL_META[sig.grade];
+                    return (
+                      <div
+                        key={sig.key}
+                        style={{
+                          backgroundColor: meta.cardBg,
+                          borderColor: meta.cardBorder,
+                        }}
+                        className="rounded border px-1 py-0.5 flex items-center justify-between gap-0.5 text-[10px]"
+                      >
+                        <span className="font-bold text-[#0F172A] truncate">
+                          {sig.label}
+                        </span>
+                        <span
+                          style={{
+                            backgroundColor: meta.pillBg,
+                            color: meta.pillText,
+                          }}
+                          className="font-extrabold px-1 rounded-full shrink-0"
+                        >
+                          {sig.grade}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={slide04MapUrl}
+              alt="입지 지도 미리보기"
+              data-testid="im-slide-04-map-img"
+              onError={() => setMapImgFailed(true)}
+              className="col-span-2 w-full h-16 object-cover rounded-lg border border-slate-200 bg-slate-100"
+            />
+          </div>
+        ) : semanticId === "05" && cadastralImageUrl && !cadastralImgFailed ? (
+          <div className="grid grid-cols-5 gap-2 items-center h-full min-h-0">
+            <div className="col-span-3 space-y-1 min-w-0">
+              <p
+                data-single-line-title="true"
+                title={slide.summary}
+                className="text-sm font-extrabold text-[#0F172A] leading-snug line-clamp-2 break-keep"
+              >
+                {slide.summary}
+              </p>
+              <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 truncate max-w-full">
+                용도지역: {zoning || "미입력"}
+              </span>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={cadastralImageUrl}
+              alt="지적도 슬라이드 미리보기"
+              data-testid="im-slide-05-cadastral-img"
+              onError={() => setCadastralImgFailed(true)}
+              className="col-span-2 w-full h-16 object-contain rounded-lg border border-slate-200 bg-[#F8F5EB]"
+            />
           </div>
         ) : (
           <div className="space-y-1">

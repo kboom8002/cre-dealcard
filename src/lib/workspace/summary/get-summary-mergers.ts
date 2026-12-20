@@ -263,6 +263,39 @@ export function mergeWorkspaceIm(
     payload.axios_highlights,
     prevItem?.axiosHighlights
   );
+  const imSsot = (imObj.ssot_summary || payload.ssot_summary || {}) as Record<string, any>;
+  const resolvedPnu =
+    (typeof imObj.pnu === "string" && imObj.pnu.trim()) ||
+    (typeof payload.pnu === "string" && payload.pnu.trim()) ||
+    (typeof imSsot.pnu === "string" && imSsot.pnu.trim()) ||
+    (typeof prevItem?.pnu === "string" && prevItem.pnu.trim()) ||
+    undefined;
+  const pickFiniteCoord = (...vals: unknown[]): number | undefined => {
+    for (const v of vals) {
+      if (v === null || v === undefined || v === "") continue;
+      const n = Number(v);
+      if (Number.isFinite(n) && n !== 0) return n;
+    }
+    return undefined;
+  };
+  const resolvedLat = pickFiniteCoord(
+    imObj.lat,
+    imObj.coordinates?.lat,
+    imSsot.coordinates?.lat,
+    imSsot.lat,
+    payload.lat,
+    payload.coordinates?.lat,
+    prevItem?.lat
+  );
+  const resolvedLng = pickFiniteCoord(
+    imObj.lng,
+    imObj.coordinates?.lng,
+    imSsot.coordinates?.lng,
+    imSsot.lng,
+    payload.lng,
+    payload.coordinates?.lng,
+    prevItem?.lng
+  );
   const mapped: ImSummaryItem = {
     ...(prevItem || ({} as any)),
     ...imObj,
@@ -270,6 +303,10 @@ export function mergeWorkspaceIm(
     ...(photos ? { photos } : {}),
     ...(resolvedExpectedRentRoll ? { expectedRentRoll: resolvedExpectedRentRoll } : {}),
     ...(resolvedExpectedRentRollMeta ? { expectedRentRollMeta: resolvedExpectedRentRollMeta } : {}),
+    ...(resolvedPnu ? { pnu: resolvedPnu } : {}),
+    ...(resolvedLat !== undefined && resolvedLng !== undefined
+      ? { lat: resolvedLat, lng: resolvedLng }
+      : {}),
     ...(resolvedPnus ? { pnus: resolvedPnus } : {}),
     ...(resolvedBrokerExtras ? { brokerExtras: resolvedBrokerExtras } : {}),
     ...(resolvedExtrasForm ? { brokerExtrasForm: resolvedExtrasForm } : {}),

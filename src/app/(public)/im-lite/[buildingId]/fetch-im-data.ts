@@ -37,6 +37,7 @@ import {
   type WorkspaceImGuardResult,
 } from "@/lib/im-lite/im-public-guard";
 import { isMissingRelationOrColumnError } from "@/lib/workspace/workspace-repository";
+import { sanitizePhotoCaption } from "@/lib/im-lite/photo-caption-sanitize";
 
 function isValidPhotoUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
@@ -603,11 +604,14 @@ function hydrateQuickRecordToMobileIM(
       : facts.photos || [];
   const filteredPhotos = rawPhotosList
     .filter((p: any) => p && isValidPhotoUrl(p.url))
-    .map((p: any, i: number) => ({
-      url: p.url,
-      type: i === 0 ? ("exterior" as const) : ("interior" as const),
-      label: p.caption || p.label || (i === 0 ? "건물 외관" : `건물 사진 ${i + 1}`),
-    }));
+    .map((p: any, i: number) => {
+      const cleanLabel = sanitizePhotoCaption(p.caption) || sanitizePhotoCaption(p.label);
+      return {
+        url: p.url,
+        type: i === 0 ? ("exterior" as const) : ("interior" as const),
+        label: cleanLabel || (i === 0 ? "건물 외관" : `건물 사진 ${i + 1}`),
+      };
+    });
 
   const resolvedCoords =
     quickRec.coordinates ||
@@ -1461,7 +1465,15 @@ export async function fetchIMData(
         caption: undefined as string | undefined,
       }))
     ).filter((p: any) => p?.url && p.excluded !== true // 중개인 'IM 제외' 지정 자산 제거 (PPTX resolvePhotos와 동일)
-        && isValidPhotoUrl(p.url));
+        && isValidPhotoUrl(p.url))
+      .map((p: any, i: number) => {
+        const cleanCap = sanitizePhotoCaption(p.caption) || sanitizePhotoCaption(p.label);
+        return {
+          ...p,
+          label: cleanCap || (i === 0 ? '건물 외관' : `건물 사진 ${i + 1}`),
+          caption: cleanCap || undefined,
+        };
+      });
 
     const resolvedDocPnu = String(
       document.body.pnu ||
@@ -1961,11 +1973,15 @@ export async function fetchIMData(
           .map((p: any, i: number) => {
             const url = typeof p === "string" ? p : p?.dataUrl || p?.url || p?.previewUrl;
             if (!isValidPhotoUrl(url)) return null;
+            const cleanCap =
+              sanitizePhotoCaption(p?.caption) ||
+              sanitizePhotoCaption(p?.label) ||
+              sanitizePhotoCaption(p?.name);
             return {
               url,
               type: p?.type || p?.category || (i === 0 ? ("exterior" as const) : ("interior" as const)),
-              label: p?.caption || p?.label || p?.name || (i === 0 ? "건물 외관" : `건물 사진 ${i + 1}`),
-              caption: p?.caption,
+              label: cleanCap || (i === 0 ? "건물 외관" : `건물 사진 ${i + 1}`),
+              caption: cleanCap || undefined,
             };
           })
           .filter(Boolean);

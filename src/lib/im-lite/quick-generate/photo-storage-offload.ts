@@ -8,6 +8,7 @@ import {
   isRealUploadedPhotoUrl,
   resolveKnownTestAssetUrl,
 } from '@/lib/im-lite/quick-generate-store';
+import { sanitizePhotoCaption } from '@/lib/im-lite/photo-caption-sanitize';
 
 export const LARGE_INLINE_PHOTO_THRESHOLD_CHARS = 32 * 1024;
 
@@ -75,7 +76,7 @@ export function normalizeUserSubmittedPhotos(
                     : idx === 0 && typeof p === 'object' && p.isHero
                       ? 'exterior'
                       : 'general');
-      const defaultCaption =
+      const rawCaptionCandidate =
         typeof p === 'object' && p.caption
           ? String(p.caption).replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim()
           : rawName
@@ -86,6 +87,7 @@ export function normalizeUserSubmittedPhotos(
                 .replace(/\s+/g, ' ')
                 .trim()
             : '';
+      const defaultCaption = sanitizePhotoCaption(rawCaptionCandidate);
       return {
         url: resolvedPhotoUrl,
         caption: defaultCaption,

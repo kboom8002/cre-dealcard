@@ -3,6 +3,7 @@
 
 import type { PhotoCategory, GalleryGroup } from '@/domain/ontology';
 import type { PhotoMeta, MobileIMSupplementalInput } from './types';
+import { sanitizePhotoCaption } from '@/lib/im-lite/photo-caption-sanitize';
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('photo-url-transformer');
@@ -196,7 +197,7 @@ export function resolvePhotos(supplemental?: MobileIMSupplementalInput | null, b
         ...p,
         isHero,
         order: p.order ?? idx,
-        caption: p.caption ?? supplemental.photo_captions?.[idx],
+        caption: sanitizePhotoCaption(p.caption ?? supplemental.photo_captions?.[idx]) || undefined,
         role: p.role ?? (isHero ? 'cover' : undefined),
         buildingId: bId,
         category: p.category || p.type || DEFAULT_SEQUENCE[idx]?.[0] || 'interior',
@@ -210,7 +211,7 @@ export function resolvePhotos(supplemental?: MobileIMSupplementalInput | null, b
       const filename = decodeURIComponent(url.split('/').pop()?.split('?')[0] || '');
       const matched = TYPE_PATTERNS.find(([regex]) => regex.test(filename) || regex.test(url));
       const category = matched?.[1] ?? DEFAULT_SEQUENCE[i]?.[0] ?? 'interior';
-      const caption = supplemental.photo_captions?.[i];
+      const caption = sanitizePhotoCaption(supplemental.photo_captions?.[i]) || undefined;
 
       return {
         url,

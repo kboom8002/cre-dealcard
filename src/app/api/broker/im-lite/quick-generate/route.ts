@@ -1118,6 +1118,15 @@ export async function POST(req: NextRequest) {
     docHash: basicImDoc.docHash,
     card4: card4ForPublic,
     basicImDocument: basicImDoc,
+    ...(resolvedPnu ? { pnu: resolvedPnu } : {}),
+    ...(resolvedCoords &&
+    Number.isFinite(resolvedCoords.lat) &&
+    Number.isFinite(resolvedCoords.lng)
+      ? { lat: resolvedCoords.lat, lng: resolvedCoords.lng }
+      : {}),
+    ...(Array.isArray(resolvedParcels) && resolvedParcels.length > 0
+      ? { parcels: resolvedParcels }
+      : {}),
     publishStatus: effectiveStatus,
     status: 'succeeded',
     created_at: nowIso,

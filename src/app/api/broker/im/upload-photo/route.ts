@@ -124,7 +124,7 @@ function classifyDeclaredMimeOrExt(
 
   const extMatch = (fileName || "").trim().match(/\.([a-zA-Z0-9]+)$/);
   const ext = extMatch ? extMatch[1].toLowerCase() : "";
-  if (ext === "jpg" || ext === "jpeg") return "jpg";
+  if (ext === "jpg" || ext === "jpeg" || ext === "jfif") return "jpg";
   if (ext === "png") return "png";
   if (ext === "webp") return "webp";
   if (ext === "gif") return "gif";
