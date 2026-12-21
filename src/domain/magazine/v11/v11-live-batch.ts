@@ -14,7 +14,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { callMagazineJson } from "@/lib/magazine/llm-guard";
 import { todayKst } from "@/lib/magazine/kst";
 import { enrichTopNewsSummaries } from "./article-fact-enricher";
-import { buildFactPackFromRows, type RawMacroRow, type RawNewsRow, type RawTransactionRow } from "./fact-pack-builder";
+import {
+  buildFactPackFromRows,
+  normalizeV11RegionKey,
+  resolveDistrictRegionKey,
+  type RawMacroRow,
+  type RawNewsRow,
+  type RawTransactionRow,
+} from "./fact-pack-builder";
 import { loadDiverseMacroSnapshot } from "./finance-series-loader";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { evaluateGatesG07ToG10, stripIncompleteAdsAndReapprove } from "./gates-g07-g10";
@@ -74,18 +81,40 @@ export function isHighValueCreNews(row: RawNewsRow): boolean {
   return CRE_HIGH_SIGNAL_RE.test(text);
 }
 
+const REGION_DISTRICTS_MAP: Readonly<Record<string, readonly string[]>> = {
+  gbd: ["강남구", "서초구"],
+  cbd: ["종로구", "중구"],
+  ybd: ["영등포구"],
+  seongsu: ["성동구", "광진구"],
+  mapo: ["마포구", "용산구"],
+  songpa: ["송파구", "강동구"],
+  bundang: ["분당구", "성남시 분당구"],
+};
+
+const REGION_CHART_LABEL_MAP: Readonly<Record<string, string>> = {
+  gbd: "강남·서초",
+  cbd: "종로·중구",
+  ybd: "여의도·영등포",
+  seongsu: "성수·광진",
+  mapo: "마포·용산",
+  songpa: "송파·강동",
+  bundang: "분당·판교",
+};
+
 export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: string): TopicCandidate[] {
   const cutoffMs = Date.parse(pack.cutoff);
+  const targetNorm = normalizeV11RegionKey(regionKey);
   return pack.facts
     .filter((f) => f.structure !== "macro" && f.status !== "cancelled")
     .map((f) => {
       const ageDays = Math.max(0, (cutoffMs - Date.parse(f.firstPublicAt)) / 86_400_000);
       const freshness = Math.max(0.2, Math.min(1, 1 - ageDays / 35));
       const isTx = f.structure === "assetDeal";
+      const factNorm = normalizeV11RegionKey(f.region);
       const regionMatch =
-        f.region === regionKey
+        targetNorm !== "all" && factNorm === targetNorm
           ? 1.0
-          : regionKey === "seoul_all" || f.region === "all"
+          : targetNorm === "all" || factNorm === "all"
             ? 0.85
             : 0.35;
       const inferredChannel: TopicCandidate["channel"] = isTx
@@ -159,11 +188,18 @@ export function buildMonthlyChartsFromRows(
   regionKey: string,
 ): PlotV11[] {
   // Chart 1: Real 6-month commercial whole-building tx counts (0-origin widths)
+  const targetNorm = normalizeV11RegionKey(regionKey);
   const scopedTx =
-    regionKey === "gbd"
-      ? txRows.filter((r) => r.sigungu_code === "11680" || r.sigungu_code === "11650" || r.district === "강남구" || r.district === "서초구")
+    targetNorm !== "all" && targetNorm !== "other" && REGION_CHART_LABEL_MAP[targetNorm]
+      ? txRows.filter((r) => resolveDistrictRegionKey(r.district, r.sigungu_code, "other") === targetNorm)
       : txRows;
-  const sourceTx = scopedTx.length >= 6 ? scopedTx : txRows;
+  const usedRegionScope =
+    targetNorm !== "all" &&
+    targetNorm !== "other" &&
+    Boolean(REGION_CHART_LABEL_MAP[targetNorm]) &&
+    scopedTx.length >= 6;
+  const sourceTx = usedRegionScope ? scopedTx : txRows;
+  const scopeTitle = usedRegionScope ? REGION_CHART_LABEL_MAP[targetNorm] : "서울 전체";
   const countByYm = new Map<string, number>();
   for (const r of sourceTx) {
     if (r.cdeal_type === "O" || r.share_dealing_type === "지분") continue;
@@ -181,7 +217,7 @@ export function buildMonthlyChartsFromRows(
     id: "v115-live-m-tx",
     kind: "bars",
     title: {
-      text: `${regionKey === "gbd" ? "강남·서초" : "서울 전체"} 월별 통건물 실거래 건수 (0-기점 비례축)`,
+      text: `${scopeTitle} 월별 통건물 실거래 건수 (0-기점 비례축)`,
       slots: [],
       claims: [],
     },
@@ -254,25 +290,28 @@ export async function runV11LiveEditionGeneration(
   const period = resolvePeriodBounds(input.cadence, kstToday);
   const targetCardCount = input.cadence === "daily" ? 3 : 4;
 
+  const normalizedRegionKey = normalizeV11RegionKey(input.regionKey);
+  const regionDistricts = REGION_DISTRICTS_MAP[normalizedRegionKey] ?? [];
+
   // 1) Load live rows from DB (solving ASCII period_label trap via loadDiverseMacroSnapshot)
-  const [newsRes, txRes, gbdTxRes, macroSnapshot] = await Promise.all([
+  const [newsRes, txRes, regionTxRes, macroSnapshot] = await Promise.all([
     input.supabase
       .from("external_news")
       .select("id, title, summary, url, source, published_at, created_at, regions, event_cluster_id, channel")
       .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(100),
+      .limit(250),
     input.supabase
       .from("external_transactions")
       .select("id, district, dong, address, transaction_price, building_area, land_area, transaction_date, usage_type, building_type, cdeal_type, share_dealing_type, is_provisional, sigungu_code")
       .order("transaction_date", { ascending: false })
       .limit(120),
-    input.regionKey === "gbd"
+    regionDistricts.length > 0
       ? input.supabase
           .from("external_transactions")
           .select("id, district, dong, address, transaction_price, building_area, land_area, transaction_date, usage_type, building_type, cdeal_type, share_dealing_type, is_provisional, sigungu_code")
-          .in("district", ["강남구", "서초구"])
+          .in("district", [...regionDistricts])
           .order("transaction_date", { ascending: false })
-          .limit(40)
+          .limit(60)
       : Promise.resolve({ data: [], error: null }),
     loadDiverseMacroSnapshot(input.supabase),
   ]);
@@ -281,7 +320,7 @@ export async function runV11LiveEditionGeneration(
 
   const filteredNews = ((newsRes.data ?? []) as RawNewsRow[]).filter(isHighValueCreNews);
   const rawTxMap = new Map<string, RawTransactionRow>();
-  for (const r of [...((gbdTxRes.data ?? []) as RawTransactionRow[]), ...((txRes.data ?? []) as RawTransactionRow[])]) {
+  for (const r of [...((regionTxRes.data ?? []) as RawTransactionRow[]), ...((txRes.data ?? []) as RawTransactionRow[])]) {
     const k = String(r.id ?? `${r.district}-${r.dong}-${r.transaction_date}-${r.transaction_price}`);
     if (!rawTxMap.has(k)) rawTxMap.set(k, r);
   }

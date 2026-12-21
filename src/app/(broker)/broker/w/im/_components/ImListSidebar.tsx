@@ -260,9 +260,9 @@ export function ImListSidebar({
           className="p-5 rounded-lg bg-white border border-[#CBD5E1] text-center space-y-3"
         >
           <p className="text-sm font-bold text-[#0F172A] break-keep">
-            등록된 물건이 없습니다
+            {searchQuery.trim() ? "조건에 맞는 제안서가 없습니다" : "아직 만든 제안서(IM)가 없습니다"}
           </p>
-          {searchQuery.trim() && (
+          {searchQuery.trim() ? (
             <button
               type="button"
               data-testid="im-clear-search-btn"
@@ -270,6 +270,15 @@ export function ImListSidebar({
               className="min-h-[44px] px-4 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-[#0F172A] border border-[#CBD5E1] text-sm font-semibold transition-colors cursor-pointer"
             >
               검색어 지우기
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="im-empty-create-btn"
+              onClick={onCreateNew}
+              className="w-full min-h-[44px] px-4 py-2 rounded-lg bg-[#1E293B] hover:bg-[#0F172A] text-white text-sm font-bold transition-colors cursor-pointer"
+            >
+              + 첫 제안서(IM) 만들기
             </button>
           )}
         </div>

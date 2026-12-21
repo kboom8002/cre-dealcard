@@ -452,6 +452,8 @@ export function useNewsletterStudioDraftState() {
     ...DEFAULT_PREFERRED_CHANNELS,
   ]);
   const [newsPool, setNewsPool] = useState<NewsPoolItem[]>(() => [...CURATED_CHANNEL_POOL]);
+  const newsPoolRef = useRef<NewsPoolItem[]>(newsPool);
+  newsPoolRef.current = newsPool;
   const [unitIssues, setUnitIssues] = useState<AxiosUnitIssue[]>(() =>
     clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
       cadence: initialCadence,
@@ -1681,17 +1683,23 @@ export function useNewsletterStudioDraftState() {
                 );
               }
               if (!restoredLocalIssuesRef.current) {
-                setUnitIssues((prev) =>
-                  prev.length > 0
-                    ? clusterArticlesIntoFiveIssues(CURATED_CHANNEL_POOL, {
-                        cadence: activeCadenceRef.current,
-                        preferredRegions: normPrefs.preferredRegions,
-                        preferredChannels: normPrefs.preferredChannels,
-                        toneStance: activeToneStanceRef.current,
-                        allowCuratedFill: true,
-                      })
-                    : prev,
+                const liveNewsOnly = newsPoolRef.current.filter(
+                  (n) => !n.isCuratedFallback && !/^curated-/i.test(String(n.id ?? "")),
                 );
+                setUnitIssues((prev) => {
+                  if (prev.length === 0) return prev;
+                  const useLivePool = liveNewsOnly.length > 0;
+                  return clusterArticlesIntoFiveIssues(
+                    useLivePool ? liveNewsOnly : CURATED_CHANNEL_POOL,
+                    {
+                      cadence: activeCadenceRef.current,
+                      preferredRegions: normPrefs.preferredRegions,
+                      preferredChannels: normPrefs.preferredChannels,
+                      toneStance: activeToneStanceRef.current,
+                      allowCuratedFill: !useLivePool,
+                    },
+                  );
+                });
               }
             }
 
@@ -3211,6 +3219,7 @@ export function useNewsletterStudioDraftState() {
     pendingDeleteEdition,
     setPendingDeleteEdition,
     isWorkspaceHydrated,
+    hasUserEditedDraft,
     isManualSyncing,
     editionGenerationRef,
     userEditGeneration,

@@ -110,7 +110,119 @@ const DISTRICT_TO_REGION_KEY: Readonly<Record<string, string>> = {
   송파구: "songpa",
   강동구: "songpa",
   분당구: "bundang",
+  "성남시 분당구": "bundang",
 };
+
+const V11_REGION_ALIAS_MAP: Readonly<Record<string, string>> = {
+  gbd: "gbd",
+  gangnam: "gbd",
+  seocho: "gbd",
+  gangnam_seocho: "gbd",
+  cbd: "cbd",
+  jongno: "cbd",
+  junggu: "cbd",
+  jongno_jung: "cbd",
+  ybd: "ybd",
+  yeouido: "ybd",
+  yeongdeungpo: "ybd",
+  yeouido_yeongdeungpo: "ybd",
+  seongsu: "seongsu",
+  seongdong: "seongsu",
+  gwangjin: "seongsu",
+  seongsu_gwangjin: "seongsu",
+  mapo: "mapo",
+  mapo_yongsan: "mapo",
+  hongdae: "mapo",
+  yongsan: "mapo",
+  songpa: "songpa",
+  songpa_gangdong: "songpa",
+  jamsil: "songpa",
+  gangdong: "songpa",
+  bundang: "bundang",
+  bundang_pangyo: "bundang",
+  pangyo: "bundang",
+  seoul_all: "all",
+  seoul: "all",
+  all: "all",
+  seoul_other: "other",
+  other: "other",
+  west_gyeonggi: "other",
+};
+
+/**
+ * Canonical v11.5 region key normalizer.
+ * Bridges compound collector DB keys (`mapo_yongsan`, `songpa_gangdong`, `bundang_pangyo`)
+ * and alias tokens to the 7 canonical v11.5 region keys.
+ */
+export function normalizeV11RegionKey(raw: string | null | undefined): string {
+  const key = String(raw ?? "").trim().toLowerCase();
+  if (!key) return "all";
+  return V11_REGION_ALIAS_MAP[key] ?? key;
+}
+
+/**
+ * Resolves a transaction row's district/sigungu_code (including compound names like
+ * "성남시 분당구", "서울특별시 강남구") into a canonical v11.5 region key.
+ */
+export function resolveDistrictRegionKey(
+  district: string | null | undefined,
+  sigunguCode?: string | null,
+  fallback = "all",
+): string {
+  const code = String(sigunguCode ?? "").trim();
+  if (code && SIGUNGU_TO_REGION_KEY[code]) {
+    return SIGUNGU_TO_REGION_KEY[code];
+  }
+  const raw = String(district ?? "").trim();
+  if (!raw) return fallback;
+  if (DISTRICT_TO_REGION_KEY[raw]) {
+    return DISTRICT_TO_REGION_KEY[raw];
+  }
+  const stripped = raw
+    .replace(/^(?:서울특별시|서울시|서울|경기도|경기|성남시|용인시)\s+/u, "")
+    .trim();
+  if (DISTRICT_TO_REGION_KEY[stripped]) {
+    return DISTRICT_TO_REGION_KEY[stripped];
+  }
+  for (const [k, v] of Object.entries(DISTRICT_TO_REGION_KEY)) {
+    if (k !== "성남시 분당구" && raw.includes(k)) {
+      return v;
+    }
+  }
+  return raw || fallback;
+}
+
+/**
+ * Resolves all canonical sub-regions for a news row (reading EVERY entry of `row.regions`,
+ * normalizing compound DB keys, and falling back to text entity inference on `"all"`/`"seoul_other"`).
+ */
+export function resolveNewsFactRegions(row: RawNewsRow): string[] {
+  const canonical = new Set<string>();
+  const rawList = Array.isArray(row.regions) ? row.regions : [];
+  for (const entry of rawList) {
+    if (typeof entry !== "string" || !entry.trim()) continue;
+    const norm = normalizeV11RegionKey(entry);
+    if (norm && norm !== "all" && norm !== "other") {
+      canonical.add(norm);
+    }
+  }
+  if (canonical.size === 0) {
+    const inferred = inferStandardRegionFromText(`${row.title ?? ""} ${row.summary ?? ""}`);
+    if (inferred) {
+      canonical.add(normalizeV11RegionKey(inferred));
+    }
+  }
+  return [...canonical];
+}
+
+export function resolveNewsFactRegion(row: RawNewsRow, targetRegion?: string): string {
+  const targetNorm = targetRegion ? normalizeV11RegionKey(targetRegion) : "all";
+  const matched = resolveNewsFactRegions(row);
+  if (targetNorm !== "all" && targetNorm !== "other" && matched.includes(targetNorm)) {
+    return targetNorm;
+  }
+  return matched[0] ?? (targetNorm !== "other" ? targetNorm : "all");
+}
 
 function resolvePublisherLabel(rawSource: string | null | undefined, url: string): string {
   const s = String(rawSource ?? "").trim();
@@ -257,11 +369,7 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       attribution: publisher,
     });
 
-    const rawDbRegion = (Array.isArray(row.regions) && row.regions[0]) || "";
-    const inferredRegion =
-      rawDbRegion && rawDbRegion !== "all"
-        ? rawDbRegion
-        : inferStandardRegionFromText(`${title} ${row.summary ?? ""}`) ?? input.region;
+    const inferredRegion = resolveNewsFactRegion(row, input.region);
 
     const fact: FactV11 = {
       id: `fact-news-${String(row.id ?? facts.length)}`,
@@ -312,10 +420,11 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       attribution: "국토교통부",
     });
 
-    const regionMapped =
-      (tx.sigungu_code && SIGUNGU_TO_REGION_KEY[tx.sigungu_code]) ||
-      (tx.district && DISTRICT_TO_REGION_KEY[tx.district]) ||
-      String(tx.sigungu_code ?? tx.district ?? input.region);
+    const regionMapped = resolveDistrictRegionKey(
+      tx.district,
+      tx.sigungu_code,
+      normalizeV11RegionKey(input.region),
+    );
 
     const fact: FactV11 = {
       id: `fact-tx-${String(tx.id ?? facts.length)}`,

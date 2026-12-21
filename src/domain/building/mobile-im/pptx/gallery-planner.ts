@@ -13,7 +13,7 @@ import {
   type PhotoCategory,
   PHOTO_CATEGORY_LABELS,
 } from '../photo-url-transformer';
-import { sanitizePhotoCaption } from '@/lib/im-lite/photo-caption-sanitize';
+import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 
 /** 갤러리 슬라이드 레이아웃 유형 */
 export type GalleryLayoutType =
@@ -120,7 +120,7 @@ export function planGallerySlides(
       let extIdx = 0;
       let intIdx = 0;
       return items.map((p) => {
-        const cap = sanitizePhotoCaption(p.caption);
+        const cap = sanitizeCoverPhotoBadgeCaption(p.caption);
         if (cap) return cap === p.caption ? p : { ...p, caption: cap };
         if (kind === 'exterior' || (kind === 'mixed' && isExtPhoto(p))) {
           extIdx += 1;

@@ -114,6 +114,7 @@ function MagazineEditorWorkspace() {
     setHighInterestCount: s.setHighInterestCount,
     setSegmentCounts: s.setSegmentCounts, setSegmentEligibleCounts: s.setSegmentEligibleCounts,
     setStatusBanner: s.setStatusBanner, persistLocalDraft: s.persistLocalDraft,
+    hasUserEditedDraft: s.hasUserEditedDraft,
   });
 
   // 실브라우저 진입 시 최신 수집 뉴스(external_news)를 백그라운드로 1회 적재한다
@@ -536,30 +537,43 @@ function MagazineEditorWorkspace() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm"
             >
               <span className="font-bold text-amber-950 break-keep">
-                기본 예시 기사가 남아 있어 공개가 보류되었습니다. 예시 기사를 빼고 작성하신 브리핑으로 바로 공개할 수 있습니다.
+                기본 예시 기사가 남아 있어 공개가 보류되었습니다. 최신 기사로 바꾸거나 예시 기사를 빼고 작성하신 브리핑으로 바로 공개할 수 있습니다.
               </span>
-              <button
-                type="button"
-                data-testid="newsletter-strip-fallback-publish-btn"
-                disabled={dispatch.sending}
-                onClick={() => {
-                  const realIssues = s.unitIssues.filter(
-                    (it) =>
-                      inferAssetLicenseKind(it as unknown as Record<string, unknown>) !==
-                      "curated_static_fallback",
-                  );
-                  s.setUnitIssues(realIssues);
-                  s.persistLocalDraft({ unitIssues: realIssues });
-                  s.setStatusBanner({
-                    tone: "info",
-                    message:
-                      "기본 예시 기사를 제외했습니다. 다시 [웹에만 공개하기]를 눌러 공개를 마무리해 주세요.",
-                  });
-                }}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#047857] hover:bg-[#065F46] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                예시 기사 빼고 계속하기
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid="newsletter-refresh-live-fallback-btn"
+                  disabled={dispatch.sending}
+                  onClick={() => {
+                    void curation.handleRefreshLiveChannel("all");
+                  }}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-amber-400 bg-white hover:bg-amber-100 px-3.5 py-2 text-sm font-bold text-amber-950 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  최신 기사로 채우기
+                </button>
+                <button
+                  type="button"
+                  data-testid="newsletter-strip-fallback-publish-btn"
+                  disabled={dispatch.sending}
+                  onClick={() => {
+                    const realIssues = s.unitIssues.filter(
+                      (it) =>
+                        inferAssetLicenseKind(it as unknown as Record<string, unknown>) !==
+                        "curated_static_fallback",
+                    );
+                    s.setUnitIssues(realIssues);
+                    s.persistLocalDraft({ unitIssues: realIssues });
+                    s.setStatusBanner({
+                      tone: "info",
+                      message:
+                        "기본 예시 기사를 제외했습니다. 다시 [웹에만 공개하기]를 눌러 공개를 마무리해 주세요.",
+                    });
+                  }}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#047857] hover:bg-[#065F46] px-4 py-2 text-sm font-extrabold text-white disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                >
+                  예시 기사 빼고 계속하기
+                </button>
+              </div>
             </div>
           )}
 

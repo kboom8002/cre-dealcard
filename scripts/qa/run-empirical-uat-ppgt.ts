@@ -755,38 +755,63 @@ async function main() {
       issuesByArchetype.push({ archetypeId: arch.id, issues: l3Domain.issues });
     }
 
-    // 3. EMP-DAY0-NEW
+    // 3. EMP-DAY0-NEW (5 spaces + home across desktop 1440x860 & mobile 390x844 std/xlarge)
     {
       const arch = EMP_UAT_ARCHETYPES.find((a) => a.id === "EMP-DAY0-NEW")!;
-      const m = makeCleanBaseMetrics("/broker/w/dealcards?fresh=1", "1280x800", "normal");
+      const m = makeCleanBaseMetrics("/broker/w/dealcards?fresh=1", "1440x860", "normal");
       const issues: UxDetectedIssue[] = [];
       let browserProbed = false;
 
       if (authCtx && authReady) {
         const page = await authCtx.newPage();
-        await page.setViewportSize({ width: 1280, height: 800 });
         try {
+          const day0Routes = [
+            "/broker",
+            "/broker/w/dealcards?fresh=1",
+            "/broker/w/im?fresh=1",
+            "/broker/w/newsletter?fresh=1",
+            "/broker/w/inbox",
+            "/broker/w/trends",
+          ];
+          const viewports = [
+            { tag: "DAY0-1440", width: 1440, height: 860, fontScale: "normal" as const },
+            { tag: "DAY0-390-STD", width: 390, height: 844, fontScale: "normal" as const },
+            { tag: "DAY0-390-XL", width: 390, height: 844, fontScale: "xlarge" as const },
+          ];
           const day0Details: Array<Record<string, unknown>> = [];
-          for (const r of ["/broker/w/dealcards?fresh=1", "/broker/w/im?fresh=1"]) {
-            await page.goto(`${baseUrl}${r}`, { waitUntil: "domcontentloaded", timeout: 25_000 });
-            await page.waitForTimeout(1000);
-            const snap = await probeMobilePageSnapshot(page, 1280, 800);
-            if (snap.isLoginWall) continue;
-            browserProbed = true;
-            m.horizontalOverflowPx = Math.max(m.horizontalOverflowPx, snap.horizontalOverflowPx);
-            if (DEV_ARTIFACT_LEAK_RE.test(snap.textBody)) {
-              m.devArtifactLeakCount = (m.devArtifactLeakCount ?? 0) + 1;
+          for (const vp of viewports) {
+            await page.setViewportSize({ width: vp.width, height: vp.height });
+            for (const r of day0Routes) {
+              await page.goto(`${baseUrl}${r}`, { waitUntil: "domcontentloaded", timeout: 25_000 });
+              await page.evaluate((fs) => {
+                if (fs === "xlarge") {
+                  document.documentElement.dataset.fontScale = "xlarge";
+                  document.documentElement.style.fontSize = "21px";
+                } else {
+                  delete document.documentElement.dataset.fontScale;
+                  document.documentElement.style.fontSize = "";
+                }
+              }, vp.fontScale);
+              await page.waitForTimeout(700);
+              const snap = await probeMobilePageSnapshot(page, vp.width, vp.height);
+              if (snap.isLoginWall) continue;
+              browserProbed = true;
+              m.horizontalOverflowPx = Math.max(m.horizontalOverflowPx, snap.horizontalOverflowPx);
+              if (DEV_ARTIFACT_LEAK_RE.test(snap.textBody)) {
+                m.devArtifactLeakCount = (m.devArtifactLeakCount ?? 0) + 1;
+              }
+              if (POISON_TOKEN_RE.test(snap.textBody)) {
+                m.poisonTokenCount += 1;
+              }
+              emitSnapIssues(issues, vp.tag, r, snap);
+              day0Details.push({
+                viewport: vp.tag,
+                route: r,
+                overflowPx: snap.horizontalOverflowPx,
+                headings: snap.headings,
+                sub36Targets: snap.sub44ButtonsCount,
+              });
             }
-            if (POISON_TOKEN_RE.test(snap.textBody)) {
-              m.poisonTokenCount += 1;
-            }
-            emitSnapIssues(issues, "DAY0-1280", r, snap);
-            day0Details.push({
-              route: r,
-              overflowPx: snap.horizontalOverflowPx,
-              headings: snap.headings,
-              sub36Targets: snap.sub44ButtonsCount,
-            });
           }
           browserMetricsSummary["EMP-DAY0-NEW"] = {
             baseUrl,
@@ -794,7 +819,9 @@ async function main() {
             routes: day0Details,
           };
           if (browserProbed) {
-            observedScope.push(`EMP-DAY0-NEW 1280x800 빈 상태 진입 (/dealcards?fresh=1, /im?fresh=1, ${baseUrl})`);
+            observedScope.push(
+              `EMP-DAY0-NEW 5대 공간+홈 × (1440x860, 390x844 표준/아주크게) 빈 상태 진입 (${baseUrl})`,
+            );
           } else {
             unobservedScope.push(`EMP-DAY0-NEW 실브라우저 진입 미완 (${authReason})`);
           }

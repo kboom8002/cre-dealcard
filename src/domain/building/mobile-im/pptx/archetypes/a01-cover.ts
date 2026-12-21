@@ -1105,15 +1105,14 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
 
         const photoSlot = { x: frameX + 0.08, y: frameY + 0.08, w: frameW - 0.16, h: frameH - 0.46 };
         const isPortraitPhoto = img.width && img.height ? img.height / img.width > 1.38 : false;
-        if (isPortraitPhoto) {
-          addImageFit(slide, img.base64, photoSlot, img.width, img.height, 'contain');
-        } else {
-          slide.addImage({
-            data: img.base64,
-            x: photoSlot.x, y: photoSlot.y, w: photoSlot.w, h: photoSlot.h,
-            sizing: { type: 'cover', w: photoSlot.w, h: photoSlot.h },
-          });
-        }
+        addImageFit(
+          slide,
+          img.base64,
+          photoSlot,
+          img.width,
+          img.height,
+          isPortraitPhoto ? 'contain' : 'auto',
+        );
         const rawCap = sanitizeCoverPhotoBadgeCaption(input.data?.coverPhotoCaption);
         const capLabel =
           rawCap && rawCap !== '건물 외관'

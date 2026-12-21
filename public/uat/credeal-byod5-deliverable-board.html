@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>크리딜(CREDeal) Dirty BYOD 5대 악성 실매물 산출물 검수 보드</title>
+<style>
+  :root{--bg:#f8fafc;--card:#ffffff;--ink:#0f172a;--muted:#475569;--line:#cbd5e1;--navy:#1e293b;--ok:#047857;--okbg:#ecfdf5;--ng:#b91c1c;--ngbg:#fef2f2}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;line-height:1.5;overflow-x:hidden}
+  header{background:var(--navy);color:#fff;padding:28px 24px 24px;border-bottom:4px solid #38bdf8}
+  .wrap{max-width:1400px;margin:0 auto;padding:0 16px}
+  h1{margin:0;font-size:clamp(22px,3vw,30px);font-weight:900;letter-spacing:-.02em;word-break:keep-all}
+  .sub{margin:8px 0 0;color:#cbd5e1;font-size:15px;word-break:keep-all}
+  .summary-row{margin-top:16px;display:flex;flex-wrap:wrap;gap:10px}
+  .kpi{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:10px 14px;font-size:14px}
+  .kpi strong{font-size:18px;color:#fff;margin-right:4px}
+  nav.filters{position:sticky;top:0;z-index:20;background:rgba(248,250,252,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 0}
+  .fbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .fbtn{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
+  .fbtn.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .case-block{margin:22px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+  .case-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;border-bottom:1px solid #e2e8f0;padding-bottom:14px;margin-bottom:16px}
+  .cid{display:inline-block;background:var(--navy);color:#fff;font-size:12px;font-weight:800;padding:3px 9px;border-radius:6px;margin-right:6px}
+  .cbadge{display:inline-block;background:#e0f2fe;color:#0369a1;font-size:12px;font-weight:800;padding:3px 9px;border-radius:6px}
+  .case-head h2{margin:8px 0 4px;font-size:20px;font-weight:800;word-break:keep-all}
+  .cdesc{margin:0;color:var(--muted);font-size:14px;word-break:keep-all;max-width:740px}
+  .ctitle{margin:6px 0 0;font-size:13px;color:#334155}
+  .checks{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;max-width:440px}
+  .chk{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+  .chk.ok{background:var(--okbg);color:var(--ok);border:1px solid #a7f3d0}
+  .chk.ng{background:var(--ngbg);color:var(--ng);border:1px solid #fecaca}
+  .tile-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  figure.tile{margin:0;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#0f172a;cursor:zoom-in;transition:transform .14s ease,box-shadow .14s ease}
+  figure.tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.12)}
+  figure.tile img{display:block;width:100%;height:auto;background:#fff}
+  figure.tile.tile-mobile{background:#f1f5f9}
+  figure.tile.tile-mobile img{max-height:360px;width:auto;margin:0 auto}
+  figcaption{background:#fff;color:var(--ink);font-size:12px;font-weight:700;padding:8px 10px;border-top:1px solid #e2e8f0;display:flex;align-items:center;gap:6px;word-break:keep-all}
+  .ktag{font-size:10px;font-weight:900;padding:2px 6px;border-radius:4px;color:#fff;flex-shrink:0}
+  .k-pptx{background:#1d4ed8}.k-pdf{background:#b91c1c}.k-mobile{background:#047857}.k-og{background:#ca8a04}
+  /* Presentation Lightbox v2 */
+  #lb{position:fixed;inset:0;z-index:999;background:rgba(2,6,23,.92);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+  #lb.open{display:flex}
+  .lb-bar{width:min(96vw,1480px);display:flex;justify-content:space-between;align-items:center;color:#fff;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+  .lb-title{font-size:15px;font-weight:700}
+  .lb-tools{display:flex;gap:6px;align-items:center}
+  .lb-btn{min-height:38px;padding:6px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:700;cursor:pointer}
+  .lb-btn.active{background:#38bdf8;color:#0f172a;border-color:#38bdf8}
+  .lb-stage{width:min(96vw,1480px);height:82vh;overflow:auto;display:flex;align-items:center;justify-content:center;background:#0b1120;border-radius:12px;cursor:grab}
+  .lb-stage.dragging{cursor:grabbing}
+  .lb-stage img{max-width:100%;max-height:100%;transform-origin:center center;transition:transform .12s ease;user-select:none;-webkit-user-drag:none}
+  footer{padding:28px 0 44px;color:var(--muted);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>크리딜(CREDeal) Dirty BYOD 5대 악성 실매물 산출물 검수 보드</h1>
+    <p class="sub">10인 파일럿 UAT 진입(D-9) 대비 · 비PII 가상 매물 5종 × (PPTX 전 슬라이드 · 벡터 PDF · 모바일 웹 IM · 카카오 2×2 OG) 2× Retina 밀착 인화지</p>
+    <div class="summary-row">
+      <div class="kpi"><strong>5종</strong>극한 실매물 시나리오</div>
+      <div class="kpi"><strong>43장</strong>PPTX 전 슬라이드</div>
+      <div class="kpi"><strong>11/11</strong>자동 품질 단언 통과</div>
+      <div class="kpi"><strong>ZERO PII</strong>비개인정보 가상 시드</div>
+    </div>
+  </div>
+</header>
+<nav class="filters">
+  <div class="wrap fbar">
+    <button class="fbtn active" data-filter="all">전체 보기 (5종)</button>
+    <button class="fbtn" data-filter="BYOD-C1">BYOD-C1 · 부분 미확인</button><button class="fbtn" data-filter="BYOD-C2">BYOD-C2 · 블라인드</button><button class="fbtn" data-filter="BYOD-C3">BYOD-C3 · 다필지·어순</button><button class="fbtn" data-filter="BYOD-C4">BYOD-C4 · 16호실 분할</button><button class="fbtn" data-filter="BYOD-C5">BYOD-C5 · 사진 8장 정제</button>
+  </div>
+</nav>
+<main class="wrap">
+  <section class="case-block" data-case-panel="BYOD-C1">
+        <div class="case-head">
+          <div>
+            <span class="cid">BYOD-C1</span>
+            <span class="cbadge">부분 미확인</span>
+            <h2>부분 미확인 근생 + 렌트프리 2개월</h2>
+            <p class="cdesc">6개 층 중 2개 층 임대료 '미확인' + 렌트프리 2개월 조건. 0원 허위 표기 금지 및 확인 범위(4/6 확인) 정직 표기 검증.</p>
+            <p class="ctitle">표지 제목: <strong>강남구 역삼동 역삼 하모니빌딩 (근생, 148억)</strong> · PPTX 9슬라이드</p>
+          </div>
+          <div class="checks"><span class="chk ok" title="실명·전화·이메일 미포함 확인">✓ 비PII 무균실</span><span class="chk ok" title="2개 층 미확인 상태 보존 여부">✓ 미확인 정직 표기</span><span class="chk ok" title="렌트프리 2개월 조건 노출 여부">✓ 렌트프리 반영</span></div>
+        </div>
+        <div class="tile-grid"><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s01.webp" data-label="BYOD-C1 · 슬라이드 1/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s01.webp" alt="BYOD-C1 슬라이드 1/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 1/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s02.webp" data-label="BYOD-C1 · 슬라이드 2/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s02.webp" alt="BYOD-C1 슬라이드 2/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 2/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s03.webp" data-label="BYOD-C1 · 슬라이드 3/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s03.webp" alt="BYOD-C1 슬라이드 3/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 3/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s04.webp" data-label="BYOD-C1 · 슬라이드 4/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s04.webp" alt="BYOD-C1 슬라이드 4/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 4/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s05.webp" data-label="BYOD-C1 · 슬라이드 5/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s05.webp" alt="BYOD-C1 슬라이드 5/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 5/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s06.webp" data-label="BYOD-C1 · 슬라이드 6/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s06.webp" alt="BYOD-C1 슬라이드 6/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 6/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s07.webp" data-label="BYOD-C1 · 슬라이드 7/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s07.webp" alt="BYOD-C1 슬라이드 7/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 7/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s08.webp" data-label="BYOD-C1 · 슬라이드 8/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s08.webp" alt="BYOD-C1 슬라이드 8/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 8/9</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C1" data-kind="pptx" data-src="./assets/byod5-board/byod-c1_pptx_s09.webp" data-label="BYOD-C1 · 슬라이드 9/9">
+            <img src="./assets/byod5-board/byod-c1_pptx_s09.webp" alt="BYOD-C1 슬라이드 9/9" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 9/9</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C1" data-kind="pdf" data-src="./assets/byod5-board/byod-c1_vec_p1.webp" data-label="BYOD-C1 · 벡터 PDF p.1">
+            <img src="./assets/byod5-board/byod-c1_vec_p1.webp" alt="BYOD-C1 벡터 PDF p.1" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.1</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C1" data-kind="pdf" data-src="./assets/byod5-board/byod-c1_vec_p5.webp" data-label="BYOD-C1 · 벡터 PDF p.5">
+            <img src="./assets/byod5-board/byod-c1_vec_p5.webp" alt="BYOD-C1 벡터 PDF p.5" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.5</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C1" data-kind="pdf" data-src="./assets/byod5-board/byod-c1_vec_p6.webp" data-label="BYOD-C1 · 벡터 PDF p.6">
+            <img src="./assets/byod5-board/byod-c1_vec_p6.webp" alt="BYOD-C1 벡터 PDF p.6" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.6</figcaption>
+          </figure><figure class="tile tile-mobile" data-case="BYOD-C1" data-kind="mobile" data-src="./assets/byod5-board/byod-c1_mobile_390.webp" data-label="BYOD-C1 · 모바일 웹 IM (390×844)">
+            <img src="./assets/byod5-board/byod-c1_mobile_390.webp" alt="BYOD-C1 모바일 웹 IM (390×844)" loading="lazy" />
+            <figcaption><span class="ktag k-mobile">MOBILE</span>모바일 웹 IM (390×844)</figcaption>
+          </figure><figure class="tile tile-og" data-case="BYOD-C1" data-kind="og" data-src="./assets/byod5-board/byod-c1_kakao_og.webp" data-label="BYOD-C1 · 카카오 2×2 OG 카드">
+            <img src="./assets/byod5-board/byod-c1_kakao_og.webp" alt="BYOD-C1 카카오 2×2 OG 카드" loading="lazy" />
+            <figcaption><span class="ktag k-og">OG</span>카카오 2×2 OG 카드</figcaption>
+          </figure></div>
+      </section>
+<section class="case-block" data-case-panel="BYOD-C2">
+        <div class="case-head">
+          <div>
+            <span class="cid">BYOD-C2</span>
+            <span class="cbadge">블라인드</span>
+            <h2>자가사용·사옥형 블라인드 모드</h2>
+            <p class="cdesc">임대료 없는 사옥 매물 + 고유 건물명('아르떼타워') 비공개 모드. 표지·본문·PDF·모바일 IM 전체 마스킹 100% 검증.</p>
+            <p class="ctitle">표지 제목: <strong>서초구 서초동 오피스 빌딩 (285억)</strong> · PPTX 7슬라이드</p>
+          </div>
+          <div class="checks"><span class="chk ok" title="실명·전화·이메일 미포함 확인">✓ 비PII 무균실</span><span class="chk ok" title="비밀 건물명 노출 0건">✓ 블라인드 마스킹 100%</span></div>
+        </div>
+        <div class="tile-grid"><figure class="tile tile-pptx" data-case="BYOD-C2" data-kind="pptx" data-src="./assets/byod5-board/byod-c2_pptx_s01.webp" data-label="BYOD-C2 · 슬라이드 1/7">
+            <img src="./assets/byod5-board/byod-c2_pptx_s01.webp" alt="BYOD-C2 슬라이드 1/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 1/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C2" data-kind="pptx" data-src="./assets/byod5-board/byod-c2_pptx_s02.webp" data-label="BYOD-C2 · 슬라이드 2/7">
+            <img src="./assets/byod5-board/byod-c2_pptx_s02.webp" alt="BYOD-C2 슬라이드 2/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 2/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C2" data-kind="pptx" data-src="./assets/byod5-board/byod-c2_pptx_s03.webp" data-label="BYOD-C2 · 슬라이드 3/7">
+            <img src="./assets/byod5-board/byod-c2_pptx_s03.webp" alt="BYOD-C2 슬라이드 3/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 3/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C2" data-kind="pptx" data-src="./assets/byod5-board/byod-c2_pptx_s04.webp" data-label="BYOD-C2 · 슬라이드 4/7">
+            <img src="./assets/byod5-board/byod-c2_pptx_s04.webp" alt="BYOD-C2 슬라이드 4/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 4/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C2" data-kind="pptx" data-src="./assets/byod5-board/byod-c2_pptx_s05.webp" data-label="BYOD-C2 · 슬라이드 5/7">
+            <img src="./assets/byod5-board/byod-c2_pptx_s05.webp" alt="BYOD-C2 슬라이드 5/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 5/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C2" data-kind="pptx" data-src="./assets/byod5-board/byod-c2_pptx_s06.webp" data-label="BYOD-C2 · 슬라이드 6/7">
+            <img src="./assets/byod5-board/byod-c2_pptx_s06.webp" alt="BYOD-C2 슬라이드 6/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 6/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C2" data-kind="pptx" data-src="./assets/byod5-board/byod-c2_pptx_s07.webp" data-label="BYOD-C2 · 슬라이드 7/7">
+            <img src="./assets/byod5-board/byod-c2_pptx_s07.webp" alt="BYOD-C2 슬라이드 7/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 7/7</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C2" data-kind="pdf" data-src="./assets/byod5-board/byod-c2_vec_p1.webp" data-label="BYOD-C2 · 벡터 PDF p.1">
+            <img src="./assets/byod5-board/byod-c2_vec_p1.webp" alt="BYOD-C2 벡터 PDF p.1" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.1</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C2" data-kind="pdf" data-src="./assets/byod5-board/byod-c2_vec_p5.webp" data-label="BYOD-C2 · 벡터 PDF p.5">
+            <img src="./assets/byod5-board/byod-c2_vec_p5.webp" alt="BYOD-C2 벡터 PDF p.5" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.5</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C2" data-kind="pdf" data-src="./assets/byod5-board/byod-c2_vec_p6.webp" data-label="BYOD-C2 · 벡터 PDF p.6">
+            <img src="./assets/byod5-board/byod-c2_vec_p6.webp" alt="BYOD-C2 벡터 PDF p.6" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.6</figcaption>
+          </figure><figure class="tile tile-mobile" data-case="BYOD-C2" data-kind="mobile" data-src="./assets/byod5-board/byod-c2_mobile_390.webp" data-label="BYOD-C2 · 모바일 웹 IM (390×844)">
+            <img src="./assets/byod5-board/byod-c2_mobile_390.webp" alt="BYOD-C2 모바일 웹 IM (390×844)" loading="lazy" />
+            <figcaption><span class="ktag k-mobile">MOBILE</span>모바일 웹 IM (390×844)</figcaption>
+          </figure><figure class="tile tile-og" data-case="BYOD-C2" data-kind="og" data-src="./assets/byod5-board/byod-c2_kakao_og.webp" data-label="BYOD-C2 · 카카오 2×2 OG 카드">
+            <img src="./assets/byod5-board/byod-c2_kakao_og.webp" alt="BYOD-C2 카카오 2×2 OG 카드" loading="lazy" />
+            <figcaption><span class="ktag k-og">OG</span>카카오 2×2 OG 카드</figcaption>
+          </figure></div>
+      </section>
+<section class="case-block" data-case-panel="BYOD-C3">
+        <div class="case-head">
+          <div>
+            <span class="cid">BYOD-C3</span>
+            <span class="cbadge">다필지·어순</span>
+            <h2>3필지 다필지 개발부지 · 시·구·동 어순</h2>
+            <p class="cdesc">경기도 성남시 분당구 정자동 3필지 합산 개발부지. 표지 어순('성남시 분당구 정자동…') 및 다필지 면적 정합 검증.</p>
+            <p class="ctitle">표지 제목: <strong>성남시 분당구 정자동 근생 빌딩 (240억)</strong> · PPTX 7슬라이드</p>
+          </div>
+          <div class="checks"><span class="chk ok" title="실명·전화·이메일 미포함 확인">✓ 비PII 무균실</span><span class="chk ok" title="coverTitle=&quot;성남시 분당구 정자동 근생 빌딩 (240억)&quot;">✓ 수도권 시·구·동 어순</span></div>
+        </div>
+        <div class="tile-grid"><figure class="tile tile-pptx" data-case="BYOD-C3" data-kind="pptx" data-src="./assets/byod5-board/byod-c3_pptx_s01.webp" data-label="BYOD-C3 · 슬라이드 1/7">
+            <img src="./assets/byod5-board/byod-c3_pptx_s01.webp" alt="BYOD-C3 슬라이드 1/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 1/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C3" data-kind="pptx" data-src="./assets/byod5-board/byod-c3_pptx_s02.webp" data-label="BYOD-C3 · 슬라이드 2/7">
+            <img src="./assets/byod5-board/byod-c3_pptx_s02.webp" alt="BYOD-C3 슬라이드 2/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 2/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C3" data-kind="pptx" data-src="./assets/byod5-board/byod-c3_pptx_s03.webp" data-label="BYOD-C3 · 슬라이드 3/7">
+            <img src="./assets/byod5-board/byod-c3_pptx_s03.webp" alt="BYOD-C3 슬라이드 3/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 3/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C3" data-kind="pptx" data-src="./assets/byod5-board/byod-c3_pptx_s04.webp" data-label="BYOD-C3 · 슬라이드 4/7">
+            <img src="./assets/byod5-board/byod-c3_pptx_s04.webp" alt="BYOD-C3 슬라이드 4/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 4/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C3" data-kind="pptx" data-src="./assets/byod5-board/byod-c3_pptx_s05.webp" data-label="BYOD-C3 · 슬라이드 5/7">
+            <img src="./assets/byod5-board/byod-c3_pptx_s05.webp" alt="BYOD-C3 슬라이드 5/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 5/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C3" data-kind="pptx" data-src="./assets/byod5-board/byod-c3_pptx_s06.webp" data-label="BYOD-C3 · 슬라이드 6/7">
+            <img src="./assets/byod5-board/byod-c3_pptx_s06.webp" alt="BYOD-C3 슬라이드 6/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 6/7</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C3" data-kind="pptx" data-src="./assets/byod5-board/byod-c3_pptx_s07.webp" data-label="BYOD-C3 · 슬라이드 7/7">
+            <img src="./assets/byod5-board/byod-c3_pptx_s07.webp" alt="BYOD-C3 슬라이드 7/7" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 7/7</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C3" data-kind="pdf" data-src="./assets/byod5-board/byod-c3_vec_p1.webp" data-label="BYOD-C3 · 벡터 PDF p.1">
+            <img src="./assets/byod5-board/byod-c3_vec_p1.webp" alt="BYOD-C3 벡터 PDF p.1" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.1</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C3" data-kind="pdf" data-src="./assets/byod5-board/byod-c3_vec_p5.webp" data-label="BYOD-C3 · 벡터 PDF p.5">
+            <img src="./assets/byod5-board/byod-c3_vec_p5.webp" alt="BYOD-C3 벡터 PDF p.5" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.5</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C3" data-kind="pdf" data-src="./assets/byod5-board/byod-c3_vec_p6.webp" data-label="BYOD-C3 · 벡터 PDF p.6">
+            <img src="./assets/byod5-board/byod-c3_vec_p6.webp" alt="BYOD-C3 벡터 PDF p.6" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.6</figcaption>
+          </figure><figure class="tile tile-mobile" data-case="BYOD-C3" data-kind="mobile" data-src="./assets/byod5-board/byod-c3_mobile_390.webp" data-label="BYOD-C3 · 모바일 웹 IM (390×844)">
+            <img src="./assets/byod5-board/byod-c3_mobile_390.webp" alt="BYOD-C3 모바일 웹 IM (390×844)" loading="lazy" />
+            <figcaption><span class="ktag k-mobile">MOBILE</span>모바일 웹 IM (390×844)</figcaption>
+          </figure><figure class="tile tile-og" data-case="BYOD-C3" data-kind="og" data-src="./assets/byod5-board/byod-c3_kakao_og.webp" data-label="BYOD-C3 · 카카오 2×2 OG 카드">
+            <img src="./assets/byod5-board/byod-c3_kakao_og.webp" alt="BYOD-C3 카카오 2×2 OG 카드" loading="lazy" />
+            <figcaption><span class="ktag k-og">OG</span>카카오 2×2 OG 카드</figcaption>
+          </figure></div>
+      </section>
+<section class="case-block" data-case-panel="BYOD-C4">
+        <div class="case-head">
+          <div>
+            <span class="cid">BYOD-C4</span>
+            <span class="cbadge">16호실 분할</span>
+            <h2>16호실 고층 다호실 + 통합계약</h2>
+            <p class="cdesc">16개 호실 렌트롤 및 지하1·2층 통합계약 포함. PPTX 다중 슬라이드 자동 분할(1/2·2/2) 및 PDF 표 잘림 0건 검증.</p>
+            <p class="ctitle">표지 제목: <strong>마포구 서교동 홍대 센트럴플라자 (근생, 320억)</strong> · PPTX 10슬라이드</p>
+          </div>
+          <div class="checks"><span class="chk ok" title="실명·전화·이메일 미포함 확인">✓ 비PII 무균실</span><span class="chk ok" title="총 10슬라이드 렌더됨">✓ 16호실 다중 슬라이드</span></div>
+        </div>
+        <div class="tile-grid"><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s01.webp" data-label="BYOD-C4 · 슬라이드 1/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s01.webp" alt="BYOD-C4 슬라이드 1/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 1/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s02.webp" data-label="BYOD-C4 · 슬라이드 2/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s02.webp" alt="BYOD-C4 슬라이드 2/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 2/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s03.webp" data-label="BYOD-C4 · 슬라이드 3/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s03.webp" alt="BYOD-C4 슬라이드 3/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 3/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s04.webp" data-label="BYOD-C4 · 슬라이드 4/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s04.webp" alt="BYOD-C4 슬라이드 4/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 4/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s05.webp" data-label="BYOD-C4 · 슬라이드 5/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s05.webp" alt="BYOD-C4 슬라이드 5/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 5/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s06.webp" data-label="BYOD-C4 · 슬라이드 6/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s06.webp" alt="BYOD-C4 슬라이드 6/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 6/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s07.webp" data-label="BYOD-C4 · 슬라이드 7/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s07.webp" alt="BYOD-C4 슬라이드 7/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 7/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s08.webp" data-label="BYOD-C4 · 슬라이드 8/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s08.webp" alt="BYOD-C4 슬라이드 8/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 8/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s09.webp" data-label="BYOD-C4 · 슬라이드 9/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s09.webp" alt="BYOD-C4 슬라이드 9/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 9/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C4" data-kind="pptx" data-src="./assets/byod5-board/byod-c4_pptx_s10.webp" data-label="BYOD-C4 · 슬라이드 10/10">
+            <img src="./assets/byod5-board/byod-c4_pptx_s10.webp" alt="BYOD-C4 슬라이드 10/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 10/10</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C4" data-kind="pdf" data-src="./assets/byod5-board/byod-c4_vec_p1.webp" data-label="BYOD-C4 · 벡터 PDF p.1">
+            <img src="./assets/byod5-board/byod-c4_vec_p1.webp" alt="BYOD-C4 벡터 PDF p.1" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.1</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C4" data-kind="pdf" data-src="./assets/byod5-board/byod-c4_vec_p5.webp" data-label="BYOD-C4 · 벡터 PDF p.5">
+            <img src="./assets/byod5-board/byod-c4_vec_p5.webp" alt="BYOD-C4 벡터 PDF p.5" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.5</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C4" data-kind="pdf" data-src="./assets/byod5-board/byod-c4_vec_p6.webp" data-label="BYOD-C4 · 벡터 PDF p.6">
+            <img src="./assets/byod5-board/byod-c4_vec_p6.webp" alt="BYOD-C4 벡터 PDF p.6" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.6</figcaption>
+          </figure><figure class="tile tile-mobile" data-case="BYOD-C4" data-kind="mobile" data-src="./assets/byod5-board/byod-c4_mobile_390.webp" data-label="BYOD-C4 · 모바일 웹 IM (390×844)">
+            <img src="./assets/byod5-board/byod-c4_mobile_390.webp" alt="BYOD-C4 모바일 웹 IM (390×844)" loading="lazy" />
+            <figcaption><span class="ktag k-mobile">MOBILE</span>모바일 웹 IM (390×844)</figcaption>
+          </figure><figure class="tile tile-og" data-case="BYOD-C4" data-kind="og" data-src="./assets/byod5-board/byod-c4_kakao_og.webp" data-label="BYOD-C4 · 카카오 2×2 OG 카드">
+            <img src="./assets/byod5-board/byod-c4_kakao_og.webp" alt="BYOD-C4 카카오 2×2 OG 카드" loading="lazy" />
+            <figcaption><span class="ktag k-og">OG</span>카카오 2×2 OG 카드</figcaption>
+          </figure></div>
+      </section>
+<section class="case-block" data-case-panel="BYOD-C5">
+        <div class="case-head">
+          <div>
+            <span class="cid">BYOD-C5</span>
+            <span class="cbadge">사진 8장 정제</span>
+            <h2>휴대폰 혼합 사진 8장 + RAW 파일명</h2>
+            <p class="cdesc">세로(9:16) 외관 + 가로(16:9) 내부 혼합 8장 및 'IMG_4821.HEIC', '다운로드.jfif', 'ㅁㅁ' 쓰레기 캡션 정제·비율 왜곡 방지 검증.</p>
+            <p class="ctitle">표지 제목: <strong>성동구 성수동2가 성수 브릭하우스 (근생, 165억)</strong> · PPTX 10슬라이드</p>
+          </div>
+          <div class="checks"><span class="chk ok" title="실명·전화·이메일 미포함 확인">✓ 비PII 무균실</span><span class="chk ok" title="쓰레기 파일명 누출 0건">✓ 원본 파일명 차단</span></div>
+        </div>
+        <div class="tile-grid"><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s01.webp" data-label="BYOD-C5 · 슬라이드 1/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s01.webp" alt="BYOD-C5 슬라이드 1/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 1/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s02.webp" data-label="BYOD-C5 · 슬라이드 2/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s02.webp" alt="BYOD-C5 슬라이드 2/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 2/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s03.webp" data-label="BYOD-C5 · 슬라이드 3/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s03.webp" alt="BYOD-C5 슬라이드 3/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 3/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s04.webp" data-label="BYOD-C5 · 슬라이드 4/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s04.webp" alt="BYOD-C5 슬라이드 4/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 4/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s05.webp" data-label="BYOD-C5 · 슬라이드 5/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s05.webp" alt="BYOD-C5 슬라이드 5/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 5/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s06.webp" data-label="BYOD-C5 · 슬라이드 6/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s06.webp" alt="BYOD-C5 슬라이드 6/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 6/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s07.webp" data-label="BYOD-C5 · 슬라이드 7/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s07.webp" alt="BYOD-C5 슬라이드 7/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 7/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s08.webp" data-label="BYOD-C5 · 슬라이드 8/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s08.webp" alt="BYOD-C5 슬라이드 8/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 8/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s09.webp" data-label="BYOD-C5 · 슬라이드 9/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s09.webp" alt="BYOD-C5 슬라이드 9/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 9/10</figcaption>
+          </figure><figure class="tile tile-pptx" data-case="BYOD-C5" data-kind="pptx" data-src="./assets/byod5-board/byod-c5_pptx_s10.webp" data-label="BYOD-C5 · 슬라이드 10/10">
+            <img src="./assets/byod5-board/byod-c5_pptx_s10.webp" alt="BYOD-C5 슬라이드 10/10" loading="lazy" />
+            <figcaption><span class="ktag k-pptx">PPTX</span>슬라이드 10/10</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C5" data-kind="pdf" data-src="./assets/byod5-board/byod-c5_vec_p1.webp" data-label="BYOD-C5 · 벡터 PDF p.1">
+            <img src="./assets/byod5-board/byod-c5_vec_p1.webp" alt="BYOD-C5 벡터 PDF p.1" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.1</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C5" data-kind="pdf" data-src="./assets/byod5-board/byod-c5_vec_p5.webp" data-label="BYOD-C5 · 벡터 PDF p.5">
+            <img src="./assets/byod5-board/byod-c5_vec_p5.webp" alt="BYOD-C5 벡터 PDF p.5" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.5</figcaption>
+          </figure><figure class="tile tile-pdf" data-case="BYOD-C5" data-kind="pdf" data-src="./assets/byod5-board/byod-c5_vec_p6.webp" data-label="BYOD-C5 · 벡터 PDF p.6">
+            <img src="./assets/byod5-board/byod-c5_vec_p6.webp" alt="BYOD-C5 벡터 PDF p.6" loading="lazy" />
+            <figcaption><span class="ktag k-pdf">PDF</span>벡터 PDF p.6</figcaption>
+          </figure><figure class="tile tile-mobile" data-case="BYOD-C5" data-kind="mobile" data-src="./assets/byod5-board/byod-c5_mobile_390.webp" data-label="BYOD-C5 · 모바일 웹 IM (390×844)">
+            <img src="./assets/byod5-board/byod-c5_mobile_390.webp" alt="BYOD-C5 모바일 웹 IM (390×844)" loading="lazy" />
+            <figcaption><span class="ktag k-mobile">MOBILE</span>모바일 웹 IM (390×844)</figcaption>
+          </figure><figure class="tile tile-og" data-case="BYOD-C5" data-kind="og" data-src="./assets/byod5-board/byod-c5_kakao_og.webp" data-label="BYOD-C5 · 카카오 2×2 OG 카드">
+            <img src="./assets/byod5-board/byod-c5_kakao_og.webp" alt="BYOD-C5 카카오 2×2 OG 카드" loading="lazy" />
+            <figcaption><span class="ktag k-og">OG</span>카카오 2×2 OG 카드</figcaption>
+          </figure></div>
+      </section>
+</main>
+<footer>
+  카드를 클릭하면 2× Retina 확대 보기(Presentation Lightbox v2 · 1x / 1.5x / 2x · ←/→ 이동 · ESC 닫기)로 세밀하게 검수하실 수 있습니다.
+</footer>
+<div id="lb" role="dialog" aria-modal="true" aria-label="산출물 확대 검수">
+  <div class="lb-bar">
+    <div class="lb-title" id="lbTitle"></div>
+    <div class="lb-tools">
+      <button class="lb-btn" id="lbPrev" title="이전 (←)">← 이전</button>
+      <button class="lb-btn" id="lbNext" title="다음 (→)">다음 →</button>
+      <button class="lb-btn active" data-zoom="1">1×</button>
+      <button class="lb-btn" data-zoom="1.5">1.5×</button>
+      <button class="lb-btn" data-zoom="2">2×</button>
+      <button class="lb-btn" id="lbClose">닫기 (ESC)</button>
+    </div>
+  </div>
+  <div class="lb-stage" id="lbStage"><img id="lbImg" alt="" /></div>
+</div>
+<script>
+(() => {
+  const btns = [...document.querySelectorAll('.fbtn')];
+  const panels = [...document.querySelectorAll('.case-block')];
+  btns.forEach(b => b.addEventListener('click', () => {
+    const f = b.dataset.filter;
+    btns.forEach(x => x.classList.toggle('active', x === b));
+    panels.forEach(p => p.style.display = (f === 'all' || p.dataset.casePanel === f) ? '' : 'none');
+  }));
+
+  const tiles = [...document.querySelectorAll('figure.tile')];
+  const lb = document.getElementById('lb');
+  const lbImg = document.getElementById('lbImg');
+  const lbTitle = document.getElementById('lbTitle');
+  const lbStage = document.getElementById('lbStage');
+  const zoomBtns = [...document.querySelectorAll('[data-zoom]')];
+  let idx = 0, zoom = 1;
+
+  function visibleTiles() {
+    return tiles.filter(t => t.closest('.case-block').style.display !== 'none');
+  }
+  function setZoom(z) {
+    zoom = z;
+    lbImg.style.transform = 'scale(' + z + ')';
+    zoomBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.zoom) === z));
+  }
+  function openAt(i) {
+    const list = visibleTiles();
+    if (!list.length) return;
+    idx = (i + list.length) % list.length;
+    const t = list[idx];
+    lbImg.src = t.dataset.src;
+    lbTitle.textContent = t.dataset.label + ' (' + (idx + 1) + '/' + list.length + ')';
+    setZoom(1);
+    lb.classList.add('open');
+  }
+  tiles.forEach(t => t.addEventListener('click', () => openAt(visibleTiles().indexOf(t))));
+  document.getElementById('lbClose').onclick = () => lb.classList.remove('open');
+  document.getElementById('lbPrev').onclick = () => openAt(idx - 1);
+  document.getElementById('lbNext').onclick = () => openAt(idx + 1);
+  zoomBtns.forEach(b => b.onclick = () => setZoom(Number(b.dataset.zoom)));
+  lb.addEventListener('click', e => { if (e.target === lb) lb.classList.remove('open'); });
+  window.addEventListener('keydown', e => {
+    if (!lb.classList.contains('open')) return;
+    if (e.key === 'Escape') lb.classList.remove('open');
+    if (e.key === 'ArrowLeft') openAt(idx - 1);
+    if (e.key === 'ArrowRight') openAt(idx + 1);
+  });
+  lbStage.addEventListener('wheel', e => {
+    if (!lb.classList.contains('open')) return;
+    e.preventDefault();
+    const next = e.deltaY < 0 ? Math.min(2, zoom + 0.5) : Math.max(1, zoom - 0.5);
+    setZoom(next);
+  }, { passive: false });
+  let dragging = false, sx = 0, sy = 0, sl = 0, st = 0;
+  lbStage.addEventListener('mousedown', e => { dragging = true; sx = e.clientX; sy = e.clientY; sl = lbStage.scrollLeft; st = lbStage.scrollTop; lbStage.classList.add('dragging'); });
+  window.addEventListener('mousemove', e => { if (!dragging) return; lbStage.scrollLeft = sl - (e.clientX - sx); lbStage.scrollTop = st - (e.clientY - sy); });
+  window.addEventListener('mouseup', () => { dragging = false; lbStage.classList.remove('dragging'); });
+})();
+</script>
+</body>
+</html>

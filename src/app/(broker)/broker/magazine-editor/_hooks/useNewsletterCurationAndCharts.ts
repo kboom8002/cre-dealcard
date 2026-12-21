@@ -34,6 +34,10 @@ import {
   applyMonthlyChartFieldPatch,
   requestAiNewsClusterIssues,
 } from "../_lib/edition-helpers";
+import {
+  filterNonFallbackIssues,
+  shouldAutoHydrateFallbackIssues,
+} from "@/domain/magazine/day0-fallback-hydration";
 import { mergeIncomingNewsPool } from "../_lib/edition-bootstrap";
 
 export interface PendingAiClusterDiff {
@@ -115,6 +119,7 @@ export interface UseNewsletterCurationAndChartsParams {
   >;
   setStatusBanner: React.Dispatch<React.SetStateAction<StatusBannerState | null>>;
   persistLocalDraft: (patch?: Record<string, unknown>) => void;
+  hasUserEditedDraft?: boolean;
 }
 
 export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndChartsParams) {
@@ -164,6 +169,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     setSegmentEligibleCounts,
     setStatusBanner,
     persistLocalDraft,
+    hasUserEditedDraft = false,
   } = p;
 
   const [candidateIssues, setCandidateIssues] = useState<AxiosUnitIssue[]>([]);
@@ -807,8 +813,22 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           });
           setCandidateIssues(nextCandidates);
 
-          // W03: 백그라운드 마운트 새로고침은 후보 보관함만 갱신하며 절대 unitIssues·persistLocalDraft·dirty 상태를 건드리지 않는다.
+          // W03: 백그라운드 마운트 새로고침은 기본적으로 후보 보관함만 갱신하며 실제 작성본·dirty 상태를 건드리지 않는다.
+          // 단, Day-0 백지 계정이 curated_static_fallback 정적 예시만 들고 있는 미편집 상태에서는
+          // 첫 클릭 공개 시 422 보류를 예방하기 위해 검증된 실시간 이슈로 무음 승격한다.
           if (opts?.backgroundMount) {
+            const liveOnlyCandidates = filterNonFallbackIssues(
+              nextCandidates as unknown as Record<string, unknown>[],
+            ) as unknown as AxiosUnitIssue[];
+            if (
+              shouldAutoHydrateFallbackIssues({
+                currentIssues: unitIssues as unknown as Record<string, unknown>[],
+                incomingLiveCandidates: liveOnlyCandidates as unknown as Record<string, unknown>[],
+                userEditedIssues: hasUserEditedDraft,
+              })
+            ) {
+              setUnitIssues(liveOnlyCandidates);
+            }
             return;
           }
 
@@ -841,6 +861,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     [
       cadence,
       deals,
+      hasUserEditedDraft,
       isStaleContext,
       newsPool,
       preferredChannels,
@@ -848,7 +869,9 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       selectedDealIds,
       setNewsPool,
       setStatusBanner,
+      setUnitIssues,
       toneStance,
+      unitIssues,
     ],
   );
 
