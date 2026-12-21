@@ -348,7 +348,7 @@ export async function listWorkspaceItemsForOwner(
   const offset = Math.max(Number(params.offset || 0), 0);
 
   const selectCols = params.excludePublishedSnapshot
-    ? 'id, owner_id, kind, legacy_id, building_id, status, title, address, price_band, draft_payload, published_version, published_at, revoked_at, deleted_at, created_at, updated_at'
+    ? 'id, owner_id, kind, legacy_id, building_id, status, title, address, price_band, draft_payload, version, doc_hash, published_at, revoked_at, deleted_at, created_at, updated_at'
     : '*';
   const table = db.from('workspace_items');
   let q: DbQueryLike | undefined = typeof table.select === 'function' ? table.select(selectCols) : table;

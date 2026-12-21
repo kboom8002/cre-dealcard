@@ -86,6 +86,8 @@ describe('261221_v1 Sangdeok Audit Wave 0 ~ Wave 2 Regressions', () => {
       'utf8',
     );
     expect(repoSrc).toContain('excludePublishedSnapshot?: boolean');
+    expect(repoSrc).toContain('version, doc_hash');
+    expect(repoSrc).not.toContain('published_version');
   });
 
   it('P.5: EditionListSidebar renders high-contrast navy active cadence pill and 1-tap all/cadence toggle', () => {
