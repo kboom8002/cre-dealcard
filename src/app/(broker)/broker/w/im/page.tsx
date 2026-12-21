@@ -305,6 +305,13 @@ function ImWorkspaceInner() {
   const rentRollSubTabRef = useRef<"actual" | "expected">(rentRollSubTab);
   rentRollSubTabRef.current = rentRollSubTab;
   const [activeRentRollRowId, setActiveRentRollRowId] = useState<string | null>(null);
+  const [rentRollJumpRequest, setRentRollJumpRequest] = useState<{
+    rowId: string;
+    field?: "deposit" | "monthlyRent";
+    nonce: number;
+    guideText?: string;
+  } | null>(null);
+  const rentRollJumpSeqRef = useRef(0);
   const [pendingLedgerFloorMerge, setPendingLedgerFloorMerge] = useState<{
     mergedRows: RentRollRowItem[];
     addedFloors: string[];
@@ -4767,12 +4774,21 @@ function ImWorkspaceInner() {
             onConvertIncompleteToUnconfirmed={handleConvertIncompleteRentRollAndRetry}
             onConvertIncompleteToMergedContract={handleConvertIncompleteRentRollToMergedAndRetry}
             onJumpFirstMissingRentRoll={() => {
+              const targetObj = actualContractSummary.firstMissingFieldTarget;
               const firstMissingId =
                 actualContractSummary.firstUnenteredOccupiedRowId ??
-                actualContractSummary.firstMissingFieldTarget?.rowId ??
+                targetObj?.rowId ??
                 null;
+              const missingField: "deposit" | "monthlyRent" =
+                targetObj?.field === "monthlyRentManwon" ? "monthlyRent" : "deposit";
               if (firstMissingId) {
                 setActiveRentRollRowId(firstMissingId);
+                setRentRollJumpRequest({
+                  rowId: firstMissingId,
+                  field: missingField,
+                  nonce: ++rentRollJumpSeqRef.current,
+                  guideText: "아래 표시된 호실의 보증금·월세를 수정해 주세요.",
+                });
               }
               navigateToStep("rentroll", "error-jump");
             }}
@@ -5142,6 +5158,7 @@ function ImWorkspaceInner() {
             onChangeRentRollSubTab={setRentRollSubTab}
             activeRentRollRowId={activeRentRollRowId}
             onActiveRentRollRowChange={setActiveRentRollRowId}
+            rentRollJumpRequest={rentRollJumpRequest}
             resumeNotice={resumeNotice}
             onDismissResumeNotice={() => setResumeNotice(null)}
             postureMismatchWarning={postureMismatchWarning}

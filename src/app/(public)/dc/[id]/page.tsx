@@ -1606,7 +1606,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     : typeof teaserCard4?.card4_hash === "string"
     ? teaserCard4.card4_hash
     : undefined;
-  const absoluteOgImage = `${siteUrl}/api/og/deal/${id}/kakao-v2${card4Hash ? `?v=sz3-${encodeURIComponent(card4Hash)}` : '?v=sz3'}`;
+  const absoluteOgImage = `${siteUrl}/api/og/deal/${id}/kakao-v2${card4Hash ? `?v=sz4-${encodeURIComponent(card4Hash)}` : '?v=sz4'}`;
 
   return {
     title: { absolute: `${ogTitle} | 크리딜 (CREDEAL)` },

@@ -567,9 +567,15 @@ export function WorkspaceShell({
 
   // R4-08: When tab=list is active or entered, enforce list on mobile, expand list + focus heading on PC
   useEffect(() => {
+    const liveTab =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("tab")
+        : null;
     const prevTab = prevRawQueryTabRef.current;
     prevRawQueryTabRef.current = rawQueryTab;
     if (rawQueryTab !== "list") return;
+    // Ignore stale searchParams=list if client URL already transitioned away (e.g. async router.replace race)
+    if (liveTab && liveTab !== "list") return;
     if (prevTab !== "list") {
       suppressListQueryRef.current = false;
       setHasSelectedFromList(false);
@@ -1127,6 +1133,9 @@ export function WorkspaceShell({
 
   const openPreviewDrawer = useCallback(
     (opts?: { triggerEl?: HTMLElement | null; focusSelector?: string }) => {
+      if (typeof window !== "undefined" && (window.innerWidth < 1024 || window.innerWidth >= 1280)) {
+        return;
+      }
       if (typeof window !== "undefined" && window.innerWidth >= 1024 && !isPreviewDrawerOpen) {
         onBeforeEnterPreview?.();
       }
@@ -1249,7 +1258,7 @@ export function WorkspaceShell({
       }
     };
     const handleResize = () => {
-      if (window.innerWidth >= 1280) {
+      if (window.innerWidth >= 1280 || window.innerWidth < 1024) {
         closePreviewDrawer({ restoreFocus: false });
       }
     };
@@ -1527,6 +1536,7 @@ export function WorkspaceShell({
 
   const handleMobileBackToList = useCallback(() => {
     setIsStepSwitcherOpen(false);
+    setIsPreviewDrawerOpen(false);
     suppressListQueryRef.current = false;
     setHasSelectedFromList(false);
     setMobileOverride({ key: routeSyncKey, view: "list" });
@@ -1539,7 +1549,11 @@ export function WorkspaceShell({
       params.delete("id");
     }
     params.set("tab", "list");
-    router.replace(`${pathname}?${params.toString()}`);
+    const nextUrl = `${pathname}?${params.toString()}`;
+    if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
+    router.replace(nextUrl);
   }, [pathname, router, routeSyncKey, searchParams]);
 
   // Sync mobile preview tab & lg overlay drawer when children dispatch workspace:open-preview / workspace:focus-editor
@@ -1554,9 +1568,12 @@ export function WorkspaceShell({
         typeof document !== "undefined" && document.activeElement instanceof HTMLElement
           ? document.activeElement
           : null;
-      if (typeof window !== "undefined" && window.innerWidth < 1024 && includeMobile) {
-        drawerTriggerRef.current = trigger;
-        handleSelectTab("preview");
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        if (includeMobile) {
+          drawerTriggerRef.current = trigger;
+          handleSelectTab("preview");
+        }
+        return;
       }
       openPreviewDrawer({ triggerEl: trigger, focusSelector });
     };
@@ -1685,7 +1702,11 @@ export function WorkspaceShell({
           liveParams.delete("id");
         }
         liveParams.set("tab", "editor");
-        router.replace(`${pathname}?${liveParams.toString()}`);
+        const nextUrl = `${pathname}?${liveParams.toString()}`;
+        if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+          window.history.replaceState(window.history.state, "", nextUrl);
+        }
+        router.replace(nextUrl);
       }
     };
 
@@ -2040,8 +2061,8 @@ export function WorkspaceShell({
         <aside
           data-testid="workspace-col-list"
           data-col-width={isRailCollapsed ? 72 : listColWidth}
-          inert={isPreviewDrawerOpen || undefined}
-          aria-hidden={isPreviewDrawerOpen || undefined}
+          inert={(isPreviewDrawerOpen && viewportMetrics.width >= 1024 && viewportMetrics.width < 1280) || undefined}
+          aria-hidden={(isPreviewDrawerOpen && viewportMetrics.width >= 1024 && viewportMetrics.width < 1280) || undefined}
           className={`shrink-0 border-r border-[#CBD5E1] bg-white flex flex-col ${
             activeResizer ? "" : "transition-colors duration-200"
           } z-20 ${
@@ -2103,7 +2124,7 @@ export function WorkspaceShell({
         {/* ── Column 2: 채우기 ── */}
         <main
           data-testid="workspace-col-editor"
-          inert={isPreviewDrawerOpen || undefined}
+          inert={(isPreviewDrawerOpen && viewportMetrics.width >= 1024 && viewportMetrics.width < 1280) || undefined}
           className={`flex-1 flex flex-col min-w-0 lg:min-w-[420px] bg-transparent lg:overflow-hidden ${
             mobileView === "list"
               ? "hidden lg:flex"

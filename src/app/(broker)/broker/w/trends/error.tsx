@@ -39,6 +39,7 @@ export default function TrendsWorkspaceError({
       <div className="flex flex-wrap items-center justify-center gap-3">
         <button
           type="button"
+          data-solid-button="true"
           onClick={() => reset()}
           className="inline-flex items-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#214FD0] text-white font-bold hover:bg-[#153DA9] cursor-pointer"
         >

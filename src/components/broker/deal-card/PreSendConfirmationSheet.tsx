@@ -427,10 +427,15 @@ export function PreSendConfirmationSheet({
       }
     }
     const safeOrigin = getSiteOrigin();
+    const revToken =
+      typeof card4.card4_version === 'number' && card4.card4_version > 0
+        ? `v${card4.card4_version}`
+        : '';
+    const shareQuery = revToken ? `?r=${revToken}` : '';
     return {
-      publicUrl: `${safeOrigin}/dc/${effectiveId}`,
+      publicUrl: `${safeOrigin}/dc/${effectiveId}${shareQuery}`,
       ogImageUrl: `${safeOrigin}/api/og/deal/${effectiveId}/kakao-v2${
-        publicOgHash ? `?v=sz2-${publicOgHash}` : '?v=sz2'
+        publicOgHash ? `?v=sz4-${publicOgHash}` : '?v=sz4'
       }`,
     };
   };
@@ -731,7 +736,7 @@ export function PreSendConfirmationSheet({
                   )}
                 </div>
                 {effectivePublishedSummary.hasUnpublishedEdits && !hasAreaBlock && (
-                  <p className="text-xs font-semibold text-amber-900/90 break-keep">
+                  <p className="text-sm font-semibold text-amber-900/90 break-keep">
                     수정 내용은 작업실 [변경사항 공개본에 반영]을 누르면 고객 링크(/dc)에 즉시 반영됩니다.
                   </p>
                 )}
@@ -869,6 +874,14 @@ export function PreSendConfirmationSheet({
           <div className="space-y-4">
             <div data-testid="presend-block-bubble" className="space-y-1.5">
               <p className="text-sm font-extrabold text-slate-800">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
+              {effectivePublishedSummary.hasUnpublishedEdits && (
+                <p
+                  data-testid="presend-unpublished-diff-note"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-950 break-keep"
+                >
+                  아직 반영 전 수정본입니다. 아래 보내기·링크 복사를 누르면 고객 화면에도 똑같이 반영됩니다.
+                </p>
+              )}
               <div
                 data-theme-lock="dark"
                 className="rounded-2xl overflow-hidden border border-slate-700 bg-[#0F172A] text-white shadow-sm"
@@ -876,13 +889,13 @@ export function PreSendConfirmationSheet({
                 <div className="h-1.5 bg-gradient-to-r from-[#D4A853] via-[#F3EBDA] to-[#B98A2E]" />
                 <div className="grid grid-cols-2 border-b border-slate-700/80">
                   <div className="min-w-0 p-3.5 border-r border-slate-700/80 text-center">
-                    <p className="text-[13px] font-bold text-slate-300">{TERMS.regionLabel}</p>
+                    <p className="text-sm font-bold text-slate-300">{TERMS.regionLabel}</p>
                     <p className="text-lg font-extrabold text-white mt-0.5 break-keep">
                       {resolvedRegion || '—'}
                     </p>
                   </div>
                   <div className="min-w-0 p-3.5 text-center">
-                    <p className="text-[13px] font-bold text-slate-300">{TERMS.useLabel}</p>
+                    <p className="text-sm font-bold text-slate-300">{TERMS.useLabel}</p>
                     <p className="text-lg font-extrabold text-sky-300 mt-0.5 break-keep">
                       {resolvedUse || '—'}
                     </p>
@@ -897,7 +910,7 @@ export function PreSendConfirmationSheet({
                         : 'border-r border-slate-700/80'
                     }`}
                   >
-                    <p className="text-[13px] font-bold text-slate-300">{TERMS.areaLabel}</p>
+                    <p className="text-sm font-bold text-slate-300">{TERMS.areaLabel}</p>
                     <p
                       className={`text-lg font-extrabold mt-0.5 leading-snug tabular-nums break-keep ${
                         resolvedArea ? 'text-white' : 'text-slate-400'
@@ -922,7 +935,7 @@ export function PreSendConfirmationSheet({
                       areaParts.isCompoundRange ? 'col-span-2' : ''
                     }`}
                   >
-                    <p className="text-[13px] font-bold text-slate-300">{TERMS.priceLabel}</p>
+                    <p className="text-sm font-bold text-slate-300">{TERMS.priceLabel}</p>
                     <p className="text-lg font-extrabold text-[#F3D28B] mt-0.5 tabular-nums break-keep whitespace-nowrap">
                       {resolvedPriceBand || '—'}
                     </p>

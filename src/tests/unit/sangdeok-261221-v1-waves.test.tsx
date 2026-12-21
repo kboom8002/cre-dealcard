@@ -68,12 +68,12 @@ describe('261221_v1 Sangdeok Audit Wave 0 ~ Wave 2 Regressions', () => {
     expect(wsSrc).toContain('window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior })');
   });
 
-  it('P.2: broker/page.tsx uses Suspense instant shell and home-aggregated excludes published_snapshot', () => {
+  it('P.2: broker/page.tsx uses instant shell with async home-summary SWR and home-aggregated excludes published_snapshot', () => {
     const homePageSrc = fs.readFileSync(
       path.join(process.cwd(), 'src/app/(broker)/broker/page.tsx'),
       'utf8',
     );
-    expect(homePageSrc).toContain('<Suspense fallback={<BrokerHome4Doors data={shellData} isLoading />}>');
+    expect(homePageSrc).toContain('<BrokerHomeInstantShell shellData={shellData} />');
 
     const aggSrc = fs.readFileSync(
       path.join(process.cwd(), 'src/domain/broker/home-aggregated.ts'),
@@ -211,19 +211,19 @@ describe('261221_v1 Sangdeok Audit Wave 0 ~ Wave 2 Regressions', () => {
     expect(slotSrc).toContain('bg-[#047857] hover:bg-[#065F46] text-white');
   });
 
-  it('P.16: DealCard OG bumps label to 50px/v=sz3 and KakaoBubblePreview renders dark #0F172A 2x2 card', () => {
+  it('P.16: DealCard OG bumps label to 58px/v=sz4 and KakaoBubblePreview renders dark #0F172A 2x2 card', () => {
     const ogSrc = fs.readFileSync(
       path.join(process.cwd(), 'src/app/api/og/deal/[id]/kakao-v2/route.tsx'),
       'utf8',
     );
-    expect(ogSrc).toContain("fontSize: '50px'");
+    expect(ogSrc).toContain("fontSize: '58px'");
     expect(ogSrc).toContain('>매매 희망가<');
 
     const dcSrc = fs.readFileSync(
       path.join(process.cwd(), 'src/app/(public)/dc/[id]/page.tsx'),
       'utf8',
     );
-    expect(dcSrc).toContain('?v=sz3');
+    expect(dcSrc).toContain('?v=sz4');
 
     render(
       <KakaoBubblePreview

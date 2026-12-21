@@ -1240,6 +1240,7 @@ export function TrendsWorkspaceClient({
               <button
                 type="button"
                 data-testid="trends-go-return-path-btn"
+                data-solid-button="true"
                 onClick={() => router.push(incomingContext.returnPath)}
                 className="inline-flex items-center gap-1 min-h-[44px] rounded-lg bg-[#075E51] px-3 text-sm font-bold text-white cursor-pointer"
               >
@@ -1257,6 +1258,7 @@ export function TrendsWorkspaceClient({
     <button
       type="button"
       data-testid="trends-primary-apply-btn"
+      data-solid-button="true"
       disabled={!canApplyActive || isApplying}
       onClick={() => {
         if (destination === "magazine") {
@@ -1364,6 +1366,7 @@ export function TrendsWorkspaceClient({
               <button
                 type="button"
                 data-testid="trends-confirm-apply-btn"
+                data-solid-button="true"
                 disabled={!reviewConfirmed || isApplying}
                 onClick={() => void executeApplyHandoff()}
                 className="min-h-[48px] px-5 rounded-xl bg-[#214FD0] disabled:opacity-50 text-white font-extrabold cursor-pointer"
@@ -1407,6 +1410,7 @@ export function TrendsWorkspaceClient({
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                data-solid-button="true"
                 onClick={() => {
                   setConflictModal(null);
                   void fetchTrends({ region: regionKey, pop: population, exLargest: excludeLargest });

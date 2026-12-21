@@ -251,6 +251,12 @@ export interface ImEditorPanelsProps {
   onChangeRentRollSubTab?: (next: "actual" | "expected") => void;
   activeRentRollRowId?: string | null;
   onActiveRentRollRowChange?: (rowId: string | null) => void;
+  rentRollJumpRequest?: {
+    rowId: string;
+    field?: "deposit" | "monthlyRent";
+    nonce: number;
+    guideText?: string;
+  } | null;
   resumeNotice?: string | null;
   onDismissResumeNotice?: () => void;
   postureMismatchWarning?: boolean;
@@ -418,6 +424,7 @@ export function ImEditorPanels({
   onChangeRentRollSubTab,
   activeRentRollRowId = null,
   onActiveRentRollRowChange,
+  rentRollJumpRequest = null,
   resumeNotice = null,
   onDismissResumeNotice,
   postureMismatchWarning = false,
@@ -2424,6 +2431,7 @@ export function ImEditorPanels({
                   askingPriceManwon={askingPriceManwon}
                   activeRowId={activeRentRollRowId}
                   onActiveRowChange={onActiveRentRollRowChange}
+                  jumpToRowRequest={rentRollJumpRequest}
                   disableAutoScaffold={!address?.trim() && (!buildingFloors || buildingFloors.length === 0)}
                   defaultCompactColumns={true}
                   compactIntakeToolbar={true}

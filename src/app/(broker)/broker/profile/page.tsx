@@ -985,7 +985,11 @@ export default function BrokerProfilePage() {
         </section>
 
         {/* ─── 선택 입력 항목 접기/펼치기 바 ─── */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs">
+        <div
+          id="profile-optional-toggle-bar"
+          style={{ overflowAnchor: 'none' }}
+          className="scroll-mt-20 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs"
+        >
           <div>
             <p className="text-base font-extrabold text-slate-900">
               선택 입력 항목 (경력 · 전문지역 · 공개 프로필)
@@ -998,14 +1002,25 @@ export default function BrokerProfilePage() {
             type="button"
             data-testid="profile-optional-sections-toggle"
             aria-expanded={showOptionalSections}
-            onClick={() => setShowOptionalSections((prev) => !prev)}
+            onClick={() => {
+              setShowOptionalSections((prev) => {
+                const next = !prev;
+                if (next && typeof window !== 'undefined') {
+                  window.requestAnimationFrame(() => {
+                    const bar = document.getElementById('profile-optional-toggle-bar');
+                    bar?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+                  });
+                }
+                return next;
+              });
+            }}
             className="shrink-0 inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 px-4 py-2 text-sm font-extrabold text-slate-800 transition-colors cursor-pointer"
           >
             {showOptionalSections ? '선택 항목 접기 ▲' : '선택 항목 펼치기 ▼'}
           </button>
         </div>
 
-        {showOptionalSections && (<>
+        {showOptionalSections && (<div style={{ overflowAnchor: 'none' }} className="space-y-6">
         {/* ─── 공개 중개사 프로필 노출 (is_public) 설정 ─── */}
         <section
           data-testid="broker-public-profile-section"
@@ -1410,7 +1425,7 @@ export default function BrokerProfilePage() {
         >
           {saving ? '저장 중...' : '💾 내 프로필 · 사무소 정보 저장하기'}
         </button>
-        </>)}
+        </div>)}
         </fieldset>
 
         {/* Logout */}

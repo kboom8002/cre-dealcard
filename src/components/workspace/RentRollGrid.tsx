@@ -115,6 +115,13 @@ export interface RentRollGridProps {
   docScopeKey?: string;
   /** 임대차 분석 모드 ('actual' = 현재 계약 | 'expected' = 예상 임대료 분석) */
   analysisMode?: "actual" | "expected";
+  /** 외부 경고 배너([첫 빈칸 호실로 이동])에서 호실 스크롤·포커스·안내 문구를 강제 트리거 */
+  jumpToRowRequest?: {
+    rowId: string;
+    field?: "deposit" | "monthlyRent";
+    nonce: number;
+    guideText?: string;
+  } | null;
 }
 
 interface DeletedRowRecord {
@@ -427,6 +434,7 @@ export function RentRollGrid({
   onRequestAddressLookup,
   docScopeKey = "default",
   analysisMode,
+  jumpToRowRequest = null,
 }: RentRollGridProps) {
   const effectiveDocScopeKey = String(docScopeKey || "default").trim() || "default";
   const effectiveAnalysisMode: "actual" | "expected" =
@@ -463,6 +471,40 @@ export function RentRollGrid({
   const [isCountHelpOpen, setIsCountHelpOpen] = useState<boolean>(false);
   const [mobileFocusRequest, setMobileFocusRequest] =
     useState<MobileRentRollFocusRequest | null>(null);
+  const [desktopJumpBanner, setDesktopJumpBanner] = useState<{
+    rowId: string;
+    text: string;
+  } | null>(null);
+  const lastJumpNonceRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!jumpToRowRequest || jumpToRowRequest.nonce === lastJumpNonceRef.current) return;
+    lastJumpNonceRef.current = jumpToRowRequest.nonce;
+    const guideText = jumpToRowRequest.guideText || "아래 표시된 호실의 내용을 수정해 주세요.";
+    const targetIdx = rows.findIndex((r) => r.id === jumpToRowRequest.rowId);
+    if (isMobile) {
+      setMobileFocusRequest({
+        nonce: ++focusNonceRef.current,
+        rowId: jumpToRowRequest.rowId,
+        rowIndex: targetIdx >= 0 ? targetIdx : null,
+        target: jumpToRowRequest.field ?? "deposit",
+        guideText,
+      });
+    } else {
+      setDesktopJumpBanner({ rowId: jumpToRowRequest.rowId, text: guideText });
+      if (targetIdx >= 0 && gridRef.current) {
+        const colKey = jumpToRowRequest.field ?? "deposit";
+        const el =
+          gridRef.current.querySelector<HTMLInputElement>(
+            `input[data-rr-row="${targetIdx}"][data-rr-col="${colKey}"]`,
+          ) ||
+          gridRef.current.querySelector<HTMLElement>(
+            `[data-rr-row-id="${jumpToRowRequest.rowId}"]`,
+          );
+        el?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        el?.focus?.({ preventScroll: true });
+      }
+    }
+  }, [jumpToRowRequest, isMobile, rows]);
   const [internalActiveRowId, setInternalActiveRowId] = useState<string | null>(null);
   const [contextMenuRowIdx, setContextMenuRowIdx] = useState<number | null>(null);
   const [pendingPasteConfirm, setPendingPasteConfirm] =
@@ -2954,6 +2996,22 @@ export function RentRollGrid({
       data-compact={isCompact ? "true" : "false"}
     >
       {/* Notice & TSV paste banner */}
+      {desktopJumpBanner && (
+        <div
+          role="status"
+          data-testid="desktop-rr-jump-guide-banner"
+          className="p-3 bg-amber-50 text-amber-950 text-sm font-extrabold rounded-xl border border-amber-400 flex items-center justify-between gap-2"
+        >
+          <span>👇 {desktopJumpBanner.text}</span>
+          <button
+            type="button"
+            onClick={() => setDesktopJumpBanner(null)}
+            className="min-h-[44px] px-2.5 text-amber-900 font-bold text-sm underline cursor-pointer shrink-0"
+          >
+            닫기
+          </button>
+        </div>
+      )}
       {pasteNotice && (
         <div
           role="alert"

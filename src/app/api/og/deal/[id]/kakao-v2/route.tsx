@@ -30,19 +30,19 @@ const PUBLIC_OG_DOC_STATUSES = new Set<string>(['published', ...PUBLIC_IM_DOC_ST
 export const runtime = 'nodejs';
 
 const QUADRANT_TEXT_BASE_STYLE = {
-  fontSize: '76px',
+  fontSize: '72px',
   fontWeight: 800,
-  lineHeight: 1.12,
+  lineHeight: 1.1,
   wordBreak: 'keep-all' as const,
   letterSpacing: '-0.025em',
 };
 
 const QUADRANT_LABEL_STYLE = {
-  fontSize: '50px',
+  fontSize: '58px',
   fontWeight: 800,
   letterSpacing: '0.01em',
-  color: '#E2E8F0',
-  marginBottom: '6px',
+  color: '#F8FAFC',
+  marginBottom: '4px',
 };
 
 function compactOgAreaLabel(raw: string): string {
@@ -57,11 +57,11 @@ function compactOgAreaLabel(raw: string): string {
 
 function getQuadrantFontSize(text: string, defaultSize: 64 | 68 = 64): string {
   const len = text.trim().length;
-  if (len > 14) return '46px';
-  if (len > 11) return '52px';
-  if (len > 8) return '60px';
-  if (len > 6) return '68px';
-  return defaultSize === 68 ? '80px' : '76px';
+  if (len > 14) return '44px';
+  if (len > 11) return '50px';
+  if (len > 8) return '58px';
+  if (len > 6) return '64px';
+  return defaultSize === 68 ? '74px' : '70px';
 }
 
 function extractRegion(address?: string | null): string {

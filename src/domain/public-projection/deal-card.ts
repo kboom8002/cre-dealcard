@@ -22,6 +22,8 @@ import { parseLegacyBand } from '@/lib/deal-card/price-band';
 import { buildDeal3TierSpecs } from '@/lib/deal-card/field-strength-tags';
 import { sanitizeStatutoryField } from '@/lib/legal/broker-statutory-disclosure';
 import {
+  bandExistingAreaLabel,
+  formatPublicBlindAreaBand,
   resolvePublicDealCardArea,
   resolvePublicDealCardRegion,
 } from '@/lib/deal-card/readiness';
@@ -650,43 +652,7 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const sanitizeSpecList = (list: Array<{ label: string; value: string }>) =>
     list.map((item) => ({ label: clean(item.label), value: clean(item.value) }));
 
-  // True-Blind 공개 딜카드 면적 대역 포맷터 (정밀 ㎡·1평 단위 노출로 인한 주소 역추적 원천 차단)
-  const formatPublicBlindAreaBand = (pyung: number | null, prefix: '연면적' | '토지'): string | null => {
-    if (pyung === null || !Number.isFinite(pyung) || pyung <= 0) return null;
-    const p = Math.round(pyung);
-    let band: number;
-    if (p < 20) band = Math.max(10, Math.floor(p / 5) * 5);
-    else if (p < 100) band = Math.floor(p / 10) * 10;
-    else if (p < 500) band = Math.floor(p / 20) * 20;
-    else if (p < 1000) band = Math.floor(p / 50) * 50;
-    else band = Math.floor(p / 100) * 100;
-    return `${prefix} 약 ${band.toLocaleString()}평대`;
-  };
-
-  const bandExistingAreaLabel = (rawLabel: string): string => {
-    const trimmed = rawLabel.trim();
-    if (!trimmed) return '';
-    if (
-      /(?:평대|이상\s*[\d,]+(?:\.\d+)?평\s*미만|\d+(?:\.\d+)?~\d+(?:\.\d+)?평|50평\s*미만|별도\s*문의)/.test(
-        trimmed,
-      )
-    ) {
-      return trimmed;
-    }
-    const m = trimmed.match(/(토지면적|토지|대지면적|대지|연면적|연)?\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평/);
-    if (m) {
-      const val = Number(m[2].replace(/,/g, ''));
-      const prefix: '연면적' | '토지' =
-        m[1] && /(?:토지|대지)/.test(m[1])
-          ? '토지'
-          : normalizedCard4Posture === 'value_add' && !m[1]
-            ? '토지'
-            : '연면적';
-      return formatPublicBlindAreaBand(val, prefix) || trimmed;
-    }
-    return trimmed;
-  };
-
+  // True-Blind 공개 딜카드 면적 대역 포맷터 (readiness.ts SSOT 단일 함수 재사용)
   const resolvedHeroArea = (() => {
     if (card4Disclosure?.areaMode === 'hidden') {
       return '별도 문의';
@@ -706,14 +672,14 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
       const landBanded = formatPublicBlindAreaBand(rawLandPyung, '토지');
       if (landBanded) return landBanded;
     }
-    if (c4Area) return bandExistingAreaLabel(c4Area);
+    if (c4Area) return bandExistingAreaLabel(c4Area, normalizedCard4Posture);
     const gfaBanded = formatPublicBlindAreaBand(rawGfaPyung, '연면적');
     const landBanded = formatPublicBlindAreaBand(rawLandPyung, '토지');
     if (normalizedCard4Posture === 'value_add' && landBanded) return landBanded;
     if (gfaBanded) return gfaBanded;
     if (landBanded) return landBanded;
     const teaserArea = clean(str(teaserView.bandedArea));
-    if (teaserArea && teaserArea !== '면적 미정') return bandExistingAreaLabel(teaserArea);
+    if (teaserArea && teaserArea !== '면적 미정') return bandExistingAreaLabel(teaserArea, normalizedCard4Posture);
     return teaserArea || '면적 상세확인';
   })();
 

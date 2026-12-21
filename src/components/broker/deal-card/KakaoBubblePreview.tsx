@@ -236,15 +236,17 @@ export function KakaoBubblePreview({
         </div>
       )}
 
-      {/* 1. KakaoTalk Bubble Preview */}
+      {/* 1. KakaoTalk Bubble Preview — 1:1 unified visual grammar with PreSendConfirmationSheet (#2) */}
       {viewFilter !== 'detail' && (
-        <div className="w-full flex flex-col items-center py-4 px-3 bg-[#BACEE0] rounded-xl overflow-hidden shadow-inner">
-          <div className="w-full max-w-[300px] bg-white rounded-2xl overflow-hidden shadow-md border border-slate-200/80">
+        <div className="w-full flex flex-col items-center py-4 px-3 bg-[#BACEE0] rounded-xl overflow-hidden shadow-inner space-y-2.5">
+          <div className="w-full max-w-[320px] rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-[#0F172A]">
+            {/* Gold Accent Top Bar (matches PreSendConfirmationSheet & /dc/[id] & OG) */}
+            <div className="h-1.5 bg-gradient-to-r from-[#D4A853] via-[#F3EBDA] to-[#B98A2E]" />
             {/* 4-Item Thumbnail Canvas (1.91:1 aspect ratio) */}
             <div
               data-testid="og-quadrant-preview"
               data-theme-lock="dark"
-              className="w-full aspect-[1.91/1] bg-slate-900 text-white grid grid-cols-2 grid-rows-2 relative overflow-hidden select-none"
+              className="w-full bg-[#0F172A] text-white grid grid-cols-2 grid-rows-2 relative overflow-hidden select-none"
             >
               {/* Item 1 (Top-Left): 지역 */}
               {onActivateUnit ? (
@@ -257,18 +259,20 @@ export function KakaoBubblePreview({
                   badgeText="✎"
                   activeBadgeText="편집"
                   testId="og-quadrant-region"
-                  className="flex items-center justify-center p-2 border-r border-b border-slate-700/80 text-center"
+                  className="flex flex-col items-center justify-center p-3 border-r border-b border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-white leading-tight text-base break-keep">
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.regionLabel}</span>
+                  <span className="font-extrabold text-white leading-tight text-base mt-1 break-keep">
                     {regionText}
                   </span>
                 </PreviewEditableUnit>
               ) : (
                 <div
                   data-testid="og-quadrant-region"
-                  className="flex items-center justify-center p-2 border-r border-b border-slate-700/80 text-center"
+                  className="flex flex-col items-center justify-center p-3 border-r border-b border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-white leading-tight text-base break-keep">
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.regionLabel}</span>
+                  <span className="font-extrabold text-white leading-tight text-base mt-1 break-keep">
                     {regionText}
                   </span>
                 </div>
@@ -285,18 +289,20 @@ export function KakaoBubblePreview({
                   badgeText="✎"
                   activeBadgeText="편집"
                   testId="og-quadrant-use"
-                  className="flex items-center justify-center p-2 border-b border-slate-700/80 text-center"
+                  className="flex flex-col items-center justify-center p-3 border-b border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-sky-200 leading-tight text-base break-keep">
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.useLabel}</span>
+                  <span className="font-extrabold text-sky-300 leading-tight text-base mt-1 break-keep">
                     {useText}
                   </span>
                 </PreviewEditableUnit>
               ) : (
                 <div
                   data-testid="og-quadrant-use"
-                  className="flex items-center justify-center p-2 border-b border-slate-700/80 text-center"
+                  className="flex flex-col items-center justify-center p-3 border-b border-slate-700/80 text-center"
                 >
-                  <span className="font-black text-sky-200 leading-tight text-base break-keep">
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.useLabel}</span>
+                  <span className="font-extrabold text-sky-300 leading-tight text-base mt-1 break-keep">
                     {useText}
                   </span>
                 </div>
@@ -313,11 +319,12 @@ export function KakaoBubblePreview({
                   badgeText="✎"
                   activeBadgeText="편집"
                   testId="og-quadrant-area"
-                  className="min-w-0 flex items-center justify-center p-2 border-r border-slate-700/80 text-center"
+                  className="min-w-0 flex flex-col items-center justify-center p-3 border-r border-slate-700/80 text-center"
                 >
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.areaLabel}</span>
                   <span
-                    className={`font-black text-slate-100 leading-tight tabular-nums break-keep ${
-                      areaParts.secondaryLine ? 'text-[15px]' : 'text-base'
+                    className={`font-extrabold text-white leading-tight mt-1 tabular-nums break-keep ${
+                      areaParts.secondaryLine ? 'text-[14px]' : 'text-base'
                     }`}
                   >
                     {areaParts.secondaryLine ? (
@@ -333,11 +340,12 @@ export function KakaoBubblePreview({
               ) : (
                 <div
                   data-testid="og-quadrant-area"
-                  className="min-w-0 flex items-center justify-center p-2 border-r border-slate-700/80 text-center"
+                  className="min-w-0 flex flex-col items-center justify-center p-3 border-r border-slate-700/80 text-center"
                 >
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.areaLabel}</span>
                   <span
-                    className={`font-black text-slate-100 leading-tight tabular-nums break-keep ${
-                      areaParts.secondaryLine ? 'text-[15px]' : 'text-base'
+                    className={`font-extrabold text-white leading-tight mt-1 tabular-nums break-keep ${
+                      areaParts.secondaryLine ? 'text-[14px]' : 'text-base'
                     }`}
                   >
                     {areaParts.secondaryLine ? (
@@ -363,26 +371,28 @@ export function KakaoBubblePreview({
                   badgeText="✎"
                   activeBadgeText="편집"
                   testId="og-quadrant-price"
-                  className="min-w-0 flex items-center justify-center p-2 text-center"
+                  className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
-                  <span className="font-black text-amber-400 leading-tight text-base tabular-nums break-keep whitespace-nowrap">
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>
+                  <span className="font-extrabold text-[#F3D28B] leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap">
                     {priceText}
                   </span>
                 </PreviewEditableUnit>
               ) : (
                 <div
                   data-testid="og-quadrant-price"
-                  className="min-w-0 flex items-center justify-center p-2 text-center"
+                  className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
-                  <span className="font-black text-amber-400 leading-tight text-base tabular-nums break-keep whitespace-nowrap">
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>
+                  <span className="font-extrabold text-[#F3D28B] leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap">
                     {priceText}
                   </span>
                 </div>
               )}
             </div>
 
-            {/* Bubble Content Area: 18-char Title + CTA Button */}
-            <div className="p-3.5 space-y-2.5">
+            {/* Clean White Title Strip (matches PreSendConfirmationSheet #2 1:1) */}
+            <div className="bg-white text-slate-900 px-3.5 py-2.5 border-t border-slate-200">
               {wrapUnit(
                 'dc-unit-headline',
                 '한 줄 제목',
@@ -399,22 +409,22 @@ export function KakaoBubblePreview({
                   className: 'rounded-lg px-1.5 py-1 -mx-1.5',
                 }
               )}
-
-              <button
-                type="button"
-                data-testid="kakao-bubble-detail-btn"
-                onClick={() => {
-                  setViewFilter('detail');
-                  showPreviewHint(
-                    '고객이 카톡 말풍선에서 [자세히 보기]를 눌렀을 때 열리는 상세 화면입니다.'
-                  );
-                }}
-                className="w-full min-h-[44px] py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-center font-semibold text-sm border border-slate-200 transition-colors cursor-pointer"
-              >
-                자세히 보기
-              </button>
             </div>
           </div>
+
+          <button
+            type="button"
+            data-testid="kakao-bubble-detail-btn"
+            onClick={() => {
+              setViewFilter('detail');
+              showPreviewHint(
+                '고객이 카톡 말풍선을 눌렀을 때 열리는 상세 화면입니다.'
+              );
+            }}
+            className="text-sm font-bold text-slate-800 hover:text-[#1D4ED8] underline underline-offset-2 cursor-pointer min-h-[44px] px-2"
+          >
+            고객이 누르면 열리는 상세 화면 보기 →
+          </button>
         </div>
       )}
 
@@ -452,7 +462,7 @@ export function KakaoBubblePreview({
                   data-testid="dealcard-detail-region-chip"
                   className="min-w-0 flex flex-col items-center justify-center py-2.5 px-2.5 gap-0.5"
                 >
-                  <span className="text-[11px] font-bold text-slate-300">지역</span>
+                  <span className="text-sm font-bold text-slate-300">지역</span>
                   <span className="text-sm font-extrabold text-white leading-snug break-keep">
                     {regionText}
                   </span>
@@ -461,7 +471,7 @@ export function KakaoBubblePreview({
                   data-testid="dealcard-detail-use-chip"
                   className="min-w-0 flex flex-col items-center justify-center py-2.5 px-2.5 gap-0.5"
                 >
-                  <span className="text-[11px] font-bold text-sky-200">용도</span>
+                  <span className="text-sm font-bold text-sky-200">용도</span>
                   <span className="text-sm font-extrabold text-sky-300 leading-snug break-keep">
                     {useText}
                   </span>
@@ -475,7 +485,7 @@ export function KakaoBubblePreview({
                       areaParts.isCompoundRange ? 'col-span-2' : ''
                     }`}
                   >
-                    <span className="text-[11px] font-bold text-slate-300">면적</span>
+                    <span className="text-sm font-bold text-slate-300">면적</span>
                     {areaParts.secondaryLine ? (
                       <span className="text-sm font-extrabold text-white leading-snug break-keep text-center">
                         <span className="block">{areaParts.primaryLine}</span>{' '}
@@ -494,7 +504,7 @@ export function KakaoBubblePreview({
                     !resolvedArea || areaParts.isCompoundRange ? 'col-span-2 border-t border-slate-700/70' : ''
                   }`}
                 >
-                  <span className="text-[11px] font-bold text-amber-200">매매 희망가</span>
+                  <span className="text-sm font-bold text-amber-200">매매 희망가</span>
                   <span className="text-sm font-extrabold text-amber-400 leading-snug break-keep whitespace-nowrap">
                     {priceText}
                   </span>

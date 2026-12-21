@@ -388,12 +388,61 @@ export function formatExplicitAreaRange(
 }
 
 /**
+ * True-Blind 공개 딜카드 면적 대역 포맷터 (SSOT: 미리보기 · 발송 확인 모달 · /dc/[id] · OG 공통)
+ * 정밀 1평·㎡ 단위 노출로 인한 건축물대장/주소 역추적을 원천 차단한다.
+ */
+export function formatPublicBlindAreaBand(
+  pyung: number | null | undefined,
+  prefix: '연면적' | '토지' = '연면적',
+): string | null {
+  if (pyung === null || pyung === undefined || !Number.isFinite(pyung) || pyung <= 0) return null;
+  const p = Math.round(pyung);
+  let band: number;
+  if (p < 20) band = Math.max(10, Math.floor(p / 5) * 5);
+  else if (p < 100) band = Math.floor(p / 10) * 10;
+  else if (p < 500) band = Math.floor(p / 20) * 20;
+  else if (p < 1000) band = Math.floor(p / 50) * 50;
+  else band = Math.floor(p / 100) * 100;
+  return `${prefix} 약 ${band.toLocaleString('ko-KR')}평대`;
+}
+
+export function bandExistingAreaLabel(
+  rawLabel: string,
+  posture: string = 'income',
+): string {
+  const trimmed = rawLabel.trim();
+  if (!trimmed) return '';
+  if (
+    /(?:평대|이상\s*[\d,]+(?:\.\d+)?평\s*미만|\d+(?:\.\d+)?~\d+(?:\.\d+)?평|50평\s*미만|별도\s*문의|면적\s*확인\s*중)/.test(
+      trimmed,
+    )
+  ) {
+    return trimmed;
+  }
+  const m = trimmed.match(/(토지면적|토지|대지면적|대지|연면적|연)?\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평/);
+  if (m) {
+    const val = Number(m[2].replace(/,/g, ''));
+    const prefix: '연면적' | '토지' =
+      m[1] && /(?:토지|대지)/.test(m[1])
+        ? '토지'
+        : posture === 'value_add' && !m[1]
+          ? '토지'
+          : '연면적';
+    return formatPublicBlindAreaBand(val, prefix) || trimmed;
+  }
+  return trimmed;
+}
+
+/**
  * Single public projection helper shared across KakaoBubblePreview, PreSend summary text,
- * and public /dc/[id] view when disclosurePolicy is set.
+ * Kakao OG image, and public /dc/[id] view.
  */
 export function resolvePublicDealCardArea(card4: Partial<Card4Data>): string {
   const areaMode = card4.disclosurePolicy?.areaMode;
   if (areaMode === 'hidden') return '별도 문의';
+  if (areaMode === 'exact') {
+    return card4.area !== undefined ? card4.area.trim() : resolveCard4AreaLabel(card4);
+  }
 
   if (areaMode === 'band') {
     // Treat card4.area === undefined identically to "" and classify from raw unrounded gfaPyung/landAreaPyung FIRST
@@ -458,7 +507,8 @@ export function resolvePublicDealCardArea(card4: Partial<Card4Data>): string {
 
   const rawArea =
     card4.area !== undefined ? card4.area.trim() : resolveCard4AreaLabel(card4);
-  return rawArea;
+  if (!rawArea) return '';
+  return bandExistingAreaLabel(rawArea, card4.posture || 'income');
 }
 
 export function resolvePublicDealCardRegion(card4: Partial<Card4Data>): string {

@@ -74,6 +74,7 @@ export interface MobileRentRollFocusRequest {
   rowId?: string | null;
   rowIndex?: number | null;
   target: "card" | "deposit" | "monthlyRent";
+  guideText?: string | null;
 }
 
 export interface MobileRentRollCardsProps {
@@ -137,6 +138,12 @@ export function MobileRentRollCards({
     rowIdx: number;
     rowId: string | null;
     target: "card" | "deposit" | "monthlyRent";
+    guideText?: string | null;
+  } | null>(null);
+  const [activeGuideBanner, setActiveGuideBanner] = useState<{
+    rowId: string | null;
+    rowIdx: number;
+    text: string;
   } | null>(null);
 
   const activeRowSyncKey = activeRowId
@@ -174,7 +181,15 @@ export function MobileRentRollCards({
         rowIdx: resolvedIdx,
         rowId: rows[resolvedIdx]?.id ?? null,
         target: focusRequest.target,
+        guideText: focusRequest.guideText ?? null,
       });
+      if (focusRequest.guideText) {
+        setActiveGuideBanner({
+          rowId: rows[resolvedIdx]?.id ?? null,
+          rowIdx: resolvedIdx,
+          text: focusRequest.guideText,
+        });
+      }
       setFocusTick((t) => t + 1);
     }
   }
@@ -191,6 +206,7 @@ export function MobileRentRollCards({
     if (effectiveIdx !== safeFloorIndex) return;
 
     lastFocusedNonceRef.current = pending.nonce;
+    scrollActiveCardToTop();
     if (pending.target === "deposit" || pending.target === "monthlyRent") {
       const inputSelector =
         pending.target === "monthlyRent"
@@ -198,11 +214,15 @@ export function MobileRentRollCards({
           : '[data-testid="mobile-rr-deposit-input"]';
       const targetInput = containerRef.current.querySelector<HTMLInputElement>(inputSelector);
       if (targetInput && !targetInput.disabled) {
-        targetInput.scrollIntoView?.({ block: "nearest" });
-        targetInput.focus();
+        targetInput.scrollIntoView?.({ behavior: "smooth", block: "center" });
+        targetInput.focus({ preventScroll: true });
         targetInput.select?.();
         return;
       }
+    }
+    const cardEl = cardTopRef.current;
+    if (cardEl && typeof cardEl.scrollIntoView === "function") {
+      cardEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
     const tabSelector = pending.rowId
       ? `[data-testid="mobile-rr-floor-tab-${pending.rowId}"]`
@@ -210,7 +230,7 @@ export function MobileRentRollCards({
     const tabBtn = containerRef.current.querySelector<HTMLButtonElement>(tabSelector);
     if (tabBtn) {
       tabBtn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-      tabBtn.focus();
+      tabBtn.focus({ preventScroll: true });
     }
   }, [safeFloorIndex, rows, focusTick, pendingDomFocus]);
 
@@ -774,8 +794,32 @@ export function MobileRentRollCards({
           ref={cardTopRef}
           data-testid="mobile-rr-active-card"
           data-rr-row-id={currentFloor.id || undefined}
-          className="bg-white rounded-xl border border-[#CBD5E1] p-4 space-y-4 scroll-mt-20"
+          className={`bg-white rounded-xl border p-4 space-y-4 scroll-mt-20 ${
+            activeGuideBanner &&
+            ((activeGuideBanner.rowId && activeGuideBanner.rowId === currentFloor.id) ||
+              (!activeGuideBanner.rowId && activeGuideBanner.rowIdx === safeFloorIndex))
+              ? "border-amber-500 ring-2 ring-amber-300/70"
+              : "border-[#CBD5E1]"
+          }`}
         >
+          {activeGuideBanner &&
+            ((activeGuideBanner.rowId && activeGuideBanner.rowId === currentFloor.id) ||
+              (!activeGuideBanner.rowId && activeGuideBanner.rowIdx === safeFloorIndex)) && (
+              <div
+                role="status"
+                data-testid="mobile-rr-jump-guide-banner"
+                className="flex items-center justify-between gap-2 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-extrabold text-amber-950 break-keep"
+              >
+                <span>👇 {activeGuideBanner.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveGuideBanner(null)}
+                  className="shrink-0 min-h-[44px] px-2.5 py-1 text-sm font-bold text-amber-900 underline cursor-pointer"
+                >
+                  닫기
+                </button>
+              </div>
+            )}
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0]">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xl font-extrabold text-[#0F172A]">

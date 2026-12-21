@@ -1410,7 +1410,7 @@ export function InboxEditorColumn({
               <EditorSectionCard
                 data-testid="inbox-outbound-channel-bar"
                 title="자료 선택 · 안내 작성 · 보내기"
-                bodyClassName="p-4 space-y-4"
+                bodyClassName="p-4 pt-3.5 space-y-4 scroll-mt-20"
               >
             {/* STEP 1. 보낼 자료 고르기 & 전용 링크 확인 */}
             <FieldGroupWell label="1. 보낼 자료 선택">
@@ -1487,14 +1487,17 @@ export function InboxEditorColumn({
                     </div>
 
                     {fullShareUrl && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-3 py-2">
+                      <div
+                        data-testid="inbox-approved-share-url-row"
+                        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-md border border-emerald-200 bg-white px-3 py-2.5"
+                      >
                         <div
                           data-testid="inbox-approved-share-url"
-                          className="min-w-0 flex-1 select-all break-all font-mono text-sm font-semibold text-[#1D1D1F]"
+                          className="w-full sm:min-w-0 sm:flex-1 select-all break-words line-clamp-2 sm:line-clamp-none font-mono text-sm font-semibold text-[#1D1D1F] leading-snug"
                         >
                           {fullShareUrl}
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="grid grid-cols-2 sm:flex sm:shrink-0 items-center gap-2">
                           <button
                             type="button"
                             data-testid="inbox-copy-share-link-btn"
@@ -1503,7 +1506,7 @@ export function InboxEditorColumn({
                               if (onCopyActiveShareLink) onCopyActiveShareLink();
                               else void copyText(fullShareUrl);
                             }}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-bold text-[#047857] transition hover:bg-emerald-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                            className="inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center rounded-md border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-sm font-bold text-[#047857] transition hover:bg-emerald-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                           >
                             🔗 링크만 복사
                           </button>
@@ -1512,7 +1515,7 @@ export function InboxEditorColumn({
                             target="_blank"
                             rel="noopener noreferrer"
                             data-testid="inbox-todo-open-link-btn"
-                            className={WORKBENCH_V4.tier3Utility}
+                            className={`${WORKBENCH_V4.tier3Utility} w-full sm:w-auto justify-center whitespace-nowrap`}
                           >
                             새 창 열기 ↗
                           </a>

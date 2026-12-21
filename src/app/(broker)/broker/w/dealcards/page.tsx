@@ -816,7 +816,11 @@ function DealCardsWorkspaceInner() {
       setSelectedId(nextId);
       setMemoSaveStatus("idle");
       if (options?.syncUrl ?? true) {
-        router.replace(`/broker/w/dealcards?buildingId=${encodeURIComponent(nextId)}&tab=editor`);
+        const nextUrl = `/broker/w/dealcards?buildingId=${encodeURIComponent(nextId)}&tab=editor`;
+        if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+          window.history.replaceState(window.history.state, "", nextUrl);
+        }
+        router.replace(nextUrl);
       }
     },
     [router]
@@ -850,7 +854,11 @@ function DealCardsWorkspaceInner() {
       setJustRefilledTick(0);
       setSelectedMemoOnlyId(memo.id);
       setMemoSaveStatus("idle");
-      router.replace(`/broker/w/dealcards?memoId=${encodeURIComponent(memo.id)}&tab=editor`);
+      const nextUrl = `/broker/w/dealcards?memoId=${encodeURIComponent(memo.id)}&tab=editor`;
+      if (typeof window !== "undefined" && typeof window.history?.replaceState === "function") {
+        window.history.replaceState(window.history.state, "", nextUrl);
+      }
+      router.replace(nextUrl);
       setTimeout(() => {
         memoTextareaRef.current?.focus();
       }, 30);
