@@ -30,6 +30,16 @@ function sanitizeImListTitle(raw?: string | null): string {
   return stripped || trimmed || "새 IM";
 }
 
+export function formatHumanImVersionLabel(rawLabel?: string | null): string {
+  const clean = String(rawLabel ?? "").replace(/★/g, "").trim();
+  if (!clean) return "";
+  const vMatch = clean.match(/^v(\d+)\s*(공개\s*중|발행됨)?$/i);
+  if (vMatch) {
+    return vMatch[2] ? `고객 공개 중 · ${vMatch[1]}차 수정본` : `${vMatch[1]}차 수정본`;
+  }
+  return clean;
+}
+
 function buildSimpleRowMetaParts(item: ImListItem): { primary: string; versionTag: string } {
   const tokens = String(item.address || "")
     .trim()
@@ -47,7 +57,7 @@ function buildSimpleRowMetaParts(item: ImListItem): { primary: string; versionTa
     item.versionLabel &&
     item.versionLabel !== TERMS.statusPublished &&
     item.versionLabel !== TERMS.statusDraft
-      ? item.versionLabel
+      ? formatHumanImVersionLabel(item.versionLabel)
       : "";
   return {
     primary: [guDong, priceStr].filter(Boolean).join(" · "),
@@ -181,7 +191,7 @@ export function ImListSidebar({
                     onClick={onRetryLoad}
                     className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    {isSyncing ? "다시 확인하기" : "목록 새로고침"}
+                    목록 다시 불러오기
                   </button>
                 ) : undefined
               }

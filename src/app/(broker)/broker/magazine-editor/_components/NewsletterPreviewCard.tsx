@@ -230,7 +230,9 @@ export function NewsletterPreviewCard({
                 <KoreanSafeText text={headline.trim()} />
               )
             ) : (
-              "표지 제목이 비어 있어요 · 눌러서 1단계 제목 입력하기 →"
+              <span className="inline-block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-600">
+                제목 쓰러 가기 · 이 안내는 고객에게 보이지 않아요
+              </span>
             )}
           </h2>
         </PreviewEditableUnit>

@@ -302,7 +302,11 @@ export function buildSlidesHtmlExport(params: {
 
   // Compute lease totals & area/unit vacancy with explicit basis
   let totalDepManwon = Number(ssot.total_deposit_manwon ?? 0);
-  let totalRentManwon = Number(ssot.monthly_rent_total_manwon ?? 0);
+  let totalRentManwon = Number(
+    ssot.monthly_rent_total_manwon ??
+      ssot.monthly_rent_manwon ??
+      (ssot.monthly_rent_total_krw ? Math.round(Number(ssot.monthly_rent_total_krw) / 10000) : 0),
+  );
   let totalLeasableSqm = 0;
   let vacantSqm = 0;
   let leasableUnitCount = 0;
@@ -327,7 +331,7 @@ export function buildSlidesHtmlExport(params: {
         if (aSqm > 0) vacantSqm += aSqm;
       } else {
         calcDep += Number(r?.deposit_manwon ?? r?.depositManwon ?? 0);
-        calcRent += Number(r?.rent_manwon ?? r?.monthlyRentManwon ?? 0);
+        calcRent += Number(r?.rent_manwon ?? r?.monthly_rent_manwon ?? r?.monthlyRentManwon ?? 0);
       }
     }
     if (calcDep > 0 || totalDepManwon === 0) totalDepManwon = Math.round(calcDep * 10) / 10;
@@ -704,10 +708,31 @@ export function buildSlidesHtmlExport(params: {
       const bodyRows = chunk
         .map((r: any) => {
           const floor = escapeHtml(String(r.floor ?? '-'));
-          const tenant = escapeHtml(maskProseStr(maskImTenantDisplay(r, disclosurePolicy, '-')));
+          const baseTenantRaw = maskProseStr(maskImTenantDisplay(r, disclosurePolicy, '-'));
+          const stateStr = String(r?.lease_state ?? r?.status ?? '').trim();
+          const isJeonse = stateStr === '전세' || stateStr === 'jeonse';
+          const isUnconfirmed = stateStr === '미확인' || stateStr === 'unconfirmed';
+          const rfMonths = Number(r?.rent_free_months ?? r?.rentFreeMonths ?? 0);
+          const conditionTags: string[] = [];
+          if (isJeonse && !baseTenantRaw.includes('전세')) conditionTags.push('전세');
+          if (isUnconfirmed && !baseTenantRaw.includes('미확인')) conditionTags.push('미확인');
+          if (Number.isFinite(rfMonths) && rfMonths > 0 && !baseTenantRaw.includes('렌트프리')) {
+            conditionTags.push(`렌트프리 ${rfMonths}개월`);
+          }
+          const tenantWithTags =
+            conditionTags.length > 0
+              ? `${baseTenantRaw} · ${conditionTags.join(' · ')}`
+              : baseTenantRaw;
+          const tenant = escapeHtml(tenantWithTags);
           const dep = Number(r.deposit_manwon ?? r.depositManwon ?? 0);
-          const rent = Number(r.rent_manwon ?? r.monthlyRentManwon ?? 0);
-          const mgmt = Number(r.mgmt_fee_manwon ?? r.managementFeeManwon ?? 0);
+          const rent = Number(r.rent_manwon ?? r.monthly_rent_manwon ?? r.monthlyRentManwon ?? 0);
+          const mgmt = Number(
+            r.mgmt_fee_manwon ??
+              r.maintenance_fee_manwon ??
+              r.managementFeeManwon ??
+              r.maintenanceManwon ??
+              0,
+          );
           const isProxy = Boolean(r.area_sqm_is_proxy ?? r.areaSqmIsProxy);
           const area = Number(
             r.leasable_area_sqm ?? r.area_sqm ?? r.areaSqm ?? r.leasableAreaSqm ?? 0
@@ -717,12 +742,20 @@ export function buildSlidesHtmlExport(params: {
           const exclUnitVal = exclArea > 0 ? sqmToInputUnit(exclArea, unitPref) : null;
           const areaCell = areaUnitVal !== null ? `${areaUnitVal.toFixed(1)}${unitSym}` : '-';
           const exclCell = exclUnitVal !== null ? `${exclUnitVal.toFixed(1)}${unitSym}` : '-';
+          const rentCell = isJeonse
+            ? '0원 (전세)'
+            : isUnconfirmed
+              ? '미확인'
+              : rent > 0
+                ? `${rent.toLocaleString()}만`
+                : '-';
+          const depCell = isUnconfirmed && dep <= 0 ? '미확인' : dep > 0 ? `${dep.toLocaleString()}만` : '-';
           return `<tr>
         <td>${floor}</td>
         <td style="text-align:left;font-weight:700;">${tenant}</td>
         <td>${areaCell}</td>${hasExclusive ? `\n        <td>${exclCell}</td>` : ''}
-        <td>${dep > 0 ? `${dep.toLocaleString()}만` : '-'}</td>
-        <td>${rent > 0 ? `${rent.toLocaleString()}만` : '-'}</td>
+        <td>${depCell}</td>
+        <td>${rentCell}</td>
         <td>${mgmt > 0 ? `${mgmt.toLocaleString()}만` : '-'}</td>
       </tr>`;
         })
@@ -733,7 +766,7 @@ export function buildSlidesHtmlExport(params: {
         0,
       );
       const rowsRentTotal = rows.reduce(
-        (s: number, r: any) => s + Number(r?.rent_manwon ?? r?.monthlyRentManwon ?? 0),
+        (s: number, r: any) => s + Number(r?.rent_manwon ?? r?.monthly_rent_manwon ?? r?.monthlyRentManwon ?? 0),
         0,
       );
       const displayDepTotal = rows.length > 0 ? Math.round(rowsDepTotal * 10) / 10 : totalDepManwon;
@@ -802,7 +835,7 @@ export function buildSlidesHtmlExport(params: {
                   <tr><th>보증금 차감 실투자금</th><td style="text-align:right;font-weight:700;">${escapeHtml(netInvEok)}</td></tr>
                   <tr><th>월 임대수익 / 연 환산</th><td style="text-align:right;font-weight:700;">${totalRentManwon > 0 ? `월 ${totalRentManwon.toLocaleString()}만원 / 연 ${(totalRentManwon * 12).toLocaleString()}만원` : '-'}</td></tr>
                   <tr><th>현행 임대수익률 (보증금 차감)</th><td style="text-align:right;font-weight:900;color:#1D4ED8;">${escapeHtml(grossYield)}</td></tr>
-                  <tr><th>순영업수익률 (Cap Rate)</th><td style="text-align:right;font-weight:700;">${escapeHtml(capRateDisplay)}</td></tr>
+                  <tr><th>순영업수익률 (${totalRentManwon === 0 && capRateNum > 0 ? 'Cap Rate · 추정' : 'Cap Rate'})</th><td style="text-align:right;font-weight:700;">${escapeHtml(capRateDisplay)}</td></tr>
                   ${expectedYieldDisplay ? `<tr><th>기대수익률 (안정화 시)</th><td style="text-align:right;font-weight:900;color:#B45309;">${escapeHtml(expectedYieldDisplay)}</td></tr>` : ''}
                   ${landPerPyeongManwon > 0 ? `<tr><th>토지 / 연면적 평당 단가</th><td style="text-align:right;">토지 ${landPerPyeongManwon.toLocaleString()}만원/평${gfaPerPyeongManwon > 0 ? ` · 건물 ${gfaPerPyeongManwon.toLocaleString()}만원/평` : ''}</td></tr>` : ''}
                 </tbody>

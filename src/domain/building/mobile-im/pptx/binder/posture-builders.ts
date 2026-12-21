@@ -47,54 +47,87 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
       !isGrandfatheredFar && landAreaP > 0 && remainingFar != null && remainingFar > 0
         ? (landAreaP * (remainingFar / 100)).toFixed(1)
         : '-';
+  const isUnverifiedFarLimits = farMax == null;
     const zoning = lup.zoningName ?? lup.zoning ?? bldg.zoning ?? '-';
+    const bcrDisplay =
+      currentBcr != null
+        ? bcrMax != null
+          ? `${currentBcr}% (법정 한도 ${bcrMax}%)`
+          : `${currentBcr}%`
+        : '-';
     const rows: [string, string][] = [
       ['용도지역', zoning],
-      ['법정 상한 용적률', farMax != null ? `${farMax}%` : '-'],
+      ['법정 상한 용적률', farMax != null ? `${farMax}%` : '공식 확인 필요'],
       ['현재 건축 용적률', currentFar != null ? `${currentFar}%` : '-'],
-      isGrandfatheredFar
-        ? ['기득권 용적률 초과분', `+${grandfatheredExcessFar}%p 기득권 확보`]
-        : ['잔여 용적률 여유', remainingFar != null ? `+${remainingFar}%p` : '-'],
-      isGrandfatheredFar
-        ? ['권장 밸류업 방향', '기득권 연면적 보존 대수선·리모델링']
-        : ['증축 가능 연면적', additionalAreaP !== '-' ? `약 ${additionalAreaP}평` : '-'],
-      ['건폐율 현황', currentBcr != null ? `${currentBcr}% (법정 한도 ${bcrMax ?? '-'}%)` : '-'],
+      ...(isUnverifiedFarLimits
+        ? [['개발 여유 검토', '법정 상한 공식 확인 후 산정'] as [string, string]]
+        : isGrandfatheredFar
+          ? [
+              ['현행 확인 상한 대비 초과', `+${grandfatheredExcessFar}%p 초과`] as [string, string],
+              ['권장 밸류업 방향', '적법성 확인 후 대수선·리모델링 검토'] as [string, string],
+            ]
+          : [
+              ['잔여 용적률 여유', remainingFar != null ? `+${remainingFar}%p` : '-'] as [string, string],
+              ['증축 가능 연면적', additionalAreaP !== '-' ? `약 ${additionalAreaP}평` : '-'] as [string, string],
+            ]),
+      ['건폐율 현황', bcrDisplay],
       ['도로 접면 현황', lup.roadAccess ?? ssot.road_condition ?? '-'],
     ];
     return {
       kicker: 'FAR UPSIDE',
-      title: isGrandfatheredFar ? '기득권 용적률 및 리모델링 잠재력' : '용적률 여유 및 증축 잠재력',
+      title: isUnverifiedFarLimits
+        ? '용적률 현황 및 개발 가능 여부 확인'
+        : isGrandfatheredFar
+          ? '기득권 용적률 및 리모델링 잠재력'
+          : '용적률 여유 및 증축 잠재력',
       left: {
-        sub: isGrandfatheredFar ? '법정 상한 대비 기득권 연면적 확보 현황' : '법정 용적률 및 잔여 개발 용량',
+        sub: isUnverifiedFarLimits
+          ? '건축물대장 용적률 현황 (법정 상한 공식 확인 필요)'
+          : isGrandfatheredFar
+            ? '법정 상한 대비 기득권 연면적 확보 현황'
+            : '법정 용적률 및 잔여 개발 용량',
         rows,
       },
       right: {
-        sub: '용적률 가치 상승 제안',
-        callouts: isGrandfatheredFar
+        sub: isUnverifiedFarLimits ? '밸류업 검토 안내' : '용적률 가치 상승 제안',
+        callouts: isUnverifiedFarLimits
           ? [
               {
                 kind: 'info',
-                title: '기득권 용적률 보존 대수선 · 리모델링 유리',
-                body: `• 현행 법정 상한(${farMax ?? '-'}%) 대비 +${grandfatheredExcessFar}%p 높은 기득권 용적률(${currentFar}%) 확보\n• 철거 신축 시 연면적 축소가 발생하므로 기존 골조를 살린 대수선·외관 리모델링 전략이 유리\n• 층별 MD 재구성 및 임대 단가 정상화를 통한 밸류업 권장`,
+                title: '법정 용적률 상한 공식 확인 후 개발 방향 검토',
+                body: `• 건축물대장 기준 현행 용적률은 ${currentFar != null ? `${currentFar}%` : '확인 필요'}이며, 법정 상한은 지자체 조례·지구단위계획 공식 확인이 필요합니다\n• 공식 상한 확인 전에는 잔여 용적률이나 증축 규모를 단정하지 않습니다\n• 기득권 초과 여부에 따라 대수선·리모델링 또는 증축·신축 방향을 구분해 검토하세요`,
               },
               {
                 kind: 'info',
                 title: '임대 효율 극대화 및 리스크 점검',
-                body: '• 대수선 범위 내 공용부·파사드 개선으로 신축급 외관 경쟁력 확보 가능\n• 건축물대장 위반건축물 여부 및 용도변경 시 주차대수 산정 기준 사전 확인 권장',
+                body: '• 공용부·파사드 개선 및 층별 MD 재구성을 통한 임대 수익률 개선 우선 검토 권장\n• 건축물대장 위반건축물 여부 및 용도변경 시 주차대수 산정 기준 사전 확인 권장',
               },
             ]
-          : [
-              {
-                kind: 'info',
-                title: '수직 증축 및 공간 재배치 잠재력',
-                body: `• 법정 상한 용적률(${farMax ?? '-'}%) 대비 약 ${remainingFar ?? '-'}%p의 잔여 용적률 여유 확보\n• ${additionalAreaP !== '-' ? `상부층 수직 증축(약 ${additionalAreaP}평)을 통한 유효 임대면적 극대화` : '잔여 용적률 및 공간 재배치를 통한 유효 임대면적 개선 검토'}\n• 증축 시 임대면적 확대 효과 기대`,
-              },
-              {
-                kind: 'info',
-                title: '신축 재개발 시 사업성 극대화',
-                body: '• 향후 신축 시 기준 용적률 100% 완전 활용으로 자산 가치 상승 도모 가능\n• 지자체 건축 조례 및 공개공지 인센티브 완화 규정 연계 검토 권장\n• 도로 접면 여건 우수로 공사 진출입 및 일조권 사선제한 영향 최소화',
-              },
-            ],
+          : isGrandfatheredFar
+            ? [
+                {
+                  kind: 'info',
+                  title: '기득권 용적률 보존 대수선 · 리모델링 검토 유리',
+                  body: `• 현행 확인 상한(${farMax ?? '-'}%)이 그대로 적용되면 철거 신축 시 용적률 산정용 연면적이 줄어들 수 있습니다\n• 기존 골조를 살린 대수선·외관 리모델링 전략 검토가 유리하며, 기존 연면적 유지 여부는 적법성 및 인허가 검토를 거쳐 확인하세요\n• 층별 MD 재구성 및 임대 단가 정상화를 통한 밸류업 권장`,
+                },
+                {
+                  kind: 'info',
+                  title: '임대 효율 극대화 및 리스크 점검',
+                  body: '• 대수선 범위 내 공용부·파사드 개선으로 신축급 외관 경쟁력 확보 가능\n• 건축물대장 위반건축물 여부 및 용도변경 시 주차대수 산정 기준 사전 확인 권장',
+                },
+              ]
+            : [
+                {
+                  kind: 'info',
+                  title: '수직 증축 및 공간 재배치 잠재력',
+                  body: `• 법정 상한 용적률(${farMax ?? '-'}%) 대비 약 ${remainingFar ?? '-'}%p의 잔여 용적률 여유 확보\n• ${additionalAreaP !== '-' ? `상부층 수직 증축(약 ${additionalAreaP}평)을 통한 유효 임대면적 극대화` : '잔여 용적률 및 공간 재배치를 통한 유효 임대면적 개선 검토'}\n• 증축 시 임대면적 확대 효과 기대`,
+                },
+                {
+                  kind: 'info',
+                  title: '신축 재개발 시 사업성 극대화',
+                  body: '• 향후 신축 시 기준 용적률 100% 완전 활용으로 자산 가치 상승 도모 가능\n• 지자체 건축 조례 및 공개공지 인센티브 완화 규정 연계 검토 권장\n• 도로 접면 여건 우수로 공사 진출입 및 일조권 사선제한 영향 최소화',
+                },
+              ],
       },
     };
 }
@@ -188,12 +221,23 @@ export function buildLoanFromIncome(markdown: string, tables: ParsedTable[], bod
     const annualInterest = monthlyInterest * 12;
     const monthlyRentManwon = body?.monthly_rent_manwon
       ?? (body?.monthly_rent_total_krw ? Math.round(Number(body.monthly_rent_total_krw) / 10000) : undefined)
+      ?? ssot.monthly_rent_total_manwon
       ?? ssot.monthly_rent_manwon
       ?? (ssot.monthly_rent_total_krw ? Math.round(Number(ssot.monthly_rent_total_krw) / 10000) : sumLeasedRentRoll(body?.floor_leases).rentManwon);
     const annualRentManwon = monthlyRentManwon * 12;
-    const netIncomeManwon = Math.max(0, annualRentManwon - annualInterest);
+    const netCashFlowManwon = annualRentManwon - annualInterest;
     const dscr = annualInterest > 0 ? (annualRentManwon / annualInterest).toFixed(2) : '-';
-    const equityYield = equityManwon > 0 ? ((netIncomeManwon / equityManwon) * 100).toFixed(2) : '-';
+    const rawEquityYieldPct = equityManwon > 0 ? (netCashFlowManwon / equityManwon) * 100 : null;
+    const roundedEquityYieldPct =
+      rawEquityYieldPct != null && Number.isFinite(rawEquityYieldPct)
+        ? Math.round(rawEquityYieldPct * 100) / 100
+        : null;
+    const equityYield =
+      roundedEquityYieldPct == null
+        ? '-'
+        : Object.is(roundedEquityYieldPct, -0) || roundedEquityYieldPct === 0
+          ? '0.00'
+          : roundedEquityYieldPct.toFixed(2);
 
     const rows: string[][] = [
       ['항목', '값'],
@@ -205,8 +249,8 @@ export function buildLoanFromIncome(markdown: string, tables: ParsedTable[], bod
       ['대출 기간', `${term}년`],
       ['월 이자 부담', `${monthlyInterest.toLocaleString()}만원`],
       ['연 이자 부담', `${(annualInterest / 10000).toFixed(2)}억 원`],
-      ['DSCR', dscr],
-      ['자기자본수익률', `${equityYield}%`],
+      ['DSCR (임대수익/연이자)', dscr],
+      ['세전 자기자본수익률 (이자납부 기준)', `${equityYield}%`],
     ];
     if (ls.target_irr_pct != null) rows.push(['목표 IRR', `${ls.target_irr_pct}%`]);
 
@@ -393,11 +437,17 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
             ['10년 후 법인 순자산 기여', `-${tenYearRentTotalBil}억원`, netWealthLabel, '법인 자산 구조 전환'],
           ];
     const callouts = [
-            {
-              kind: 'brass' as const,
-              title: '소멸성 임차료의 자산 축적 전환',
-              body: `• 10년간 임차료로 소멸되는 ${tenYearRentTotalBil}억원을 매월 사옥 자산 형성 및 원금 상환으로 전환\n• ${areaSignal} 토지 지가 상승분을 법인 자산으로 온전히 흡수`,
-            },
+            annualSavingsNum >= 0
+              ? {
+                  kind: 'brass' as const,
+                  title: '소멸성 임차료의 자산 축적 전환',
+                  body: `• 10년간 임차료로 소멸되는 ${tenYearRentTotalBil}억원을 매월 사옥 자산 형성 및 원금 상환으로 전환\n• ${areaSignal} 토지 지가 상승분을 법인 자산으로 온전히 흡수`,
+                }
+              : {
+                  kind: 'brass' as const,
+                  title: '사옥 매입 자산화 및 현금부담 비교',
+                  body: `• 현 금리 기준 연 대출이자가 임차료보다 높아 연 ${Math.abs(annualSavingsNum).toFixed(2)}억원(10년 누적 ${Math.abs(tenYearSavingsNum).toFixed(1)}억원) 추가 금융부담이 발생합니다\n• 장기 보유 시 토지 가치 상승 및 법인세 절감 효과가 추가 현금부담을 상쇄하는지 함께 검토하세요`,
+                },
             {
               kind: 'info' as const,
               title: monthlySubleaseManwon > 0 ? `부가 임대수익 연 ${annualSubleaseBil}억원 레버리지` : '법인세 절감 및 사옥 보유 안정성',
@@ -408,7 +458,7 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
           ];
     return {
     table1: { sub: `연간 현금 유출입 비교 (${areaSignal} 임차 vs 본 사옥 매입)`, rows: table1Rows },
-    table2: { sub: '10년 누적 자산 형성 및 순현재가치 비교 (단위: 억원)', rows: table2Rows },
+    table2: { sub: '10년 명목 누적 비용 및 자산가치 비교 (단위: 억원)', rows: table2Rows },
     callouts,
     };
 }

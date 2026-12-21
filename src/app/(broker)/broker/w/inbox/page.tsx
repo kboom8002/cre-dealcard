@@ -4022,6 +4022,8 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
             activeThread={activeThread}
             allThreads={threads}
             hasAnyThreads={threads.length > 0}
+            isLoading={initialLoading}
+            onCreateClient={() => setShowNewClientModal(true)}
             buildingContext={activeBuildingContext}
             editionContext={activeEditionContext}
             hasActiveScopeRestriction={Boolean(

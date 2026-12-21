@@ -93,6 +93,7 @@ export interface NewsletterTitleStepPanelProps {
   onNextToContent: () => void;
   issueSerialNumber?: number;
   isStaleDraft?: boolean;
+  suppressStaleNotice?: boolean;
 }
 
 export function NewsletterTitleStepPanel({
@@ -149,6 +150,7 @@ export function NewsletterTitleStepPanel({
   onNextToContent,
   issueSerialNumber,
   isStaleDraft = false,
+  suppressStaleNotice = false,
 }: NewsletterTitleStepPanelProps) {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSubjectFitOpen, setIsSubjectFitOpen] = useState(false);
@@ -421,6 +423,7 @@ export function NewsletterTitleStepPanel({
           isLowSampleMonthlyTx={isLowSampleMonthlyTx}
           audienceRole={audienceRole}
           isStaleDraft={isStaleDraft}
+          suppressStaleNotice={suppressStaleNotice}
           currentDraft={{
             headline,
             summary,
@@ -467,10 +470,11 @@ export function NewsletterTitleStepPanel({
           hideMoodCard
           aiAlternativeHeadlines={aiAlternativeHeadlines}
         />
-        {(() => {
+        {headline.trim().length > 0 && (() => {
           const hasSubjectFitWarning = !mobileGauge.fitsFirstLine || !kakaoGauge.fitsFirstLine;
           const showSubjectFitDetails = isSubjectFitOpen || hasSubjectFitWarning;
           const maxLen = Math.max(mobileGauge.length, kakaoGauge.length);
+          const overBy = Math.max(1, maxLen - 28);
           return (
             <div
               data-testid="mobile-subject-fit-gauge"
@@ -489,7 +493,7 @@ export function NewsletterTitleStepPanel({
                       hasSubjectFitWarning ? "text-[#B45309]" : "text-[#047857]"
                     }`}
                   >
-                    {hasSubjectFitWarning ? `주의 · 줄바꿈 (${maxLen}/28자)` : `적정 (${maxLen}/28자)`}
+                    {hasSubjectFitWarning ? `${overBy}자만 줄이면 휴대폰에 한 줄로 보여요` : `휴대폰에 한 줄로 잘 보여요 (${maxLen}/28자)`}
                   </span>
                 </div>
                 <button

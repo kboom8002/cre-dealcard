@@ -308,12 +308,6 @@ export function simulateJeonseToMonthlyConversion(
         };
       }
     }
-    if (st === "vacant") {
-      return {
-        ...row,
-        status: "occupied" as const,
-      };
-    }
     return { ...row };
   });
 

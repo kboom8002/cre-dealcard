@@ -37,7 +37,7 @@ export function PreviewCausalityBar({
   onStartInput,
   startButtonLabel = "첫 항목 입력하기",
   onResyncPublished,
-  resyncButtonLabel = "변경사항 바로 반영하기",
+  resyncButtonLabel = "고친 내용으로 바꿔 주기",
   isSyncing = false,
   liveUrl,
   liveUrlLabel = "고객 화면 열기 ↗",
@@ -106,7 +106,7 @@ export function PreviewCausalityBar({
               aria-hidden="true"
               className="inline-block w-2 h-2 rounded-full bg-[#D97706] shrink-0"
             />
-            <span>고친 내용이 아직 고객 화면에는 반영 전입니다</span>
+            <span>고객은 아직 고치기 전 카드를 보고 있어요</span>
           </span>
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {auxActionSlot && <div className="shrink-0">{auxActionSlot}</div>}

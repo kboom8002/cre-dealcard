@@ -15,8 +15,13 @@ import { renderYieldSlide } from "@/domain/building/mobile-im/pdf/slides/yield-s
 import { buildSlidesHtmlExport } from "@/lib/im-lite/slides-html-builder";
 import {
   buildFarUpsideProps,
+  buildLoanFromIncome,
   buildOwnerOccupiedVsLeaseProps,
 } from "@/domain/building/mobile-im/pptx/binder/posture-builders";
+import { cleanBlindPoints, validateBlindPoints } from "@/lib/deal-card/blind-guard";
+import { formatImPublicTitle } from "@/domain/building/mobile-im/disclosure-policy";
+import { sanitizeHomeVisibleLabel } from "@/app/(broker)/broker/_components/BrokerHome4Doors";
+import { formatHumanImVersionLabel } from "@/app/(broker)/broker/w/im/_components/ImListSidebar";
 import { parseTsvRentRoll } from "@/lib/rent-roll/tsv-parser";
 import {
   resolveCanonicalRentRollAmountState,
@@ -104,7 +109,7 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       expect(m.lastYear).toBe("2026");
       expect(m.fullSpanCagrPct).toBe(1.3);
       expect(m.recent5CagrPct).toBe(-1.4);
-      expect(m.kpiValue).toBe("+1.3% (최근 5년 -1.4%)");
+      expect(m.kpiValue).toBe("+1.3% (최근 5년 '22~'26 -1.4%)");
       expect(m.kpiValue).not.toContain("+-");
 
       // 1) PPTX A23 XML parity (non-Seoul Yongin PNU -> uses individual official land price history)
@@ -120,7 +125,7 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       });
       expect(pptxXml).toContain("2017");
       expect(pptxXml).toContain("2026");
-      expect(pptxXml).toContain("+1.3% (최근 5년 -1.4%)");
+      expect(pptxXml.replace(/&apos;/g, "'")).toContain("+1.3% (최근 5년 '22~'26 -1.4%)");
       expect(pptxXml).not.toContain("+-");
 
       // 2) PDF/Vector Yield Slide SVG parity
@@ -142,7 +147,7 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       );
       expect(pdfSlideHtml).toContain("2017");
       expect(pdfSlideHtml).toContain("2026");
-      expect(pdfSlideHtml).toContain("+1.3% (최근 5년 -1.4%)");
+      expect(pdfSlideHtml.replace(/&#0?39;/g, "'")).toContain("+1.3% (최근 5년 '22~'26 -1.4%)");
       expect(pdfSlideHtml).not.toContain("+-");
 
       // 3) Web/Print Slides HTML Builder parity
@@ -174,7 +179,7 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       });
       expect(htmlDeck).toContain("17년");
       expect(htmlDeck).toContain("26년");
-      expect(htmlDeck).toContain("+1.3% (최근 5년 -1.4%)");
+      expect(htmlDeck.replace(/&#0?39;/g, "'")).toContain("+1.3% (최근 5년 '22~'26 -1.4%)");
       expect(htmlDeck).not.toContain("+-");
     });
 
@@ -247,8 +252,8 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       );
       const serialized = JSON.stringify(res);
       expect(serialized).not.toContain("+-");
-      expect(serialized).toContain("기득권 용적률 초과분");
-      expect(serialized).toContain("+75.6%p 기득권 확보");
+      expect(serialized).toContain("현행 확인 상한 대비 초과");
+      expect(serialized).toContain("+75.6%p 초과");
       expect(serialized).toContain("대수선·리모델링");
       expect(serialized).not.toContain("약 0.0평");
     });
@@ -385,7 +390,8 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
         />,
       );
       expect(dirtyBarHtml).toContain('data-testid="preview-causality-details"');
-      expect(dirtyBarHtml).toContain("고친 내용이 아직 고객 화면에는 반영 전입니다");
+      expect(dirtyBarHtml).toContain("고객은 아직 고치기 전 카드를 보고 있어요");
+      expect(dirtyBarHtml).toContain("고친 내용으로 바꿔 주기");
     });
 
     it("renders unmistakable high-visibility Indigo AI signature on GenerativeActionButton and AiCommentRecommendButton", () => {
@@ -412,6 +418,190 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       );
       expect(commentHtml).toContain('data-ai-action="true"');
       expect(commentHtml).toContain("bg-[#EEF2FF]");
+    });
+  });
+
+  describe("Invariant 5: Gen 3 Round 1→2 Regressions (Vacancy Preservation, Unverified FAR, Negative Leverage, Web IM Parity, Blind Person Name)", () => {
+    it("simulateJeonseToMonthlyConversion preserves vacant rows without turning them into occupied", () => {
+      const mixedRows = [
+        {
+          id: "j1",
+          floor: "2F",
+          unit: "201호",
+          use: "사무실",
+          depositManwon: 35000,
+          monthlyRentManwon: 0,
+          maintenanceManwon: 30,
+          depositInputState: "entered" as const,
+          monthlyRentInputState: "entered" as const,
+          status: "jeonse" as const,
+        },
+        {
+          id: "v1",
+          floor: "3F",
+          unit: "301호",
+          use: "사무실",
+          depositManwon: 0,
+          monthlyRentManwon: 0,
+          maintenanceManwon: 0,
+          status: "vacant" as const,
+        },
+      ];
+      const sim = simulateJeonseToMonthlyConversion(mixedRows, 5.5);
+      expect(sim.convertedCount).toBe(1);
+      expect(sim.nextRows[0].status).toBe("occupied");
+      expect(sim.nextRows[1].status).toBe("vacant");
+      const summary = summarizeRentRollContracts(sim.nextRows);
+      expect(summary.vacantUnitCount).toBe(1);
+      expect(summary.occupiedUnitCount).toBe(1);
+    });
+
+    it("buildFarUpsideProps hides broken '(-%)' / '-%p' / '수직 증축' when official farMax is unavailable", () => {
+      const res = buildFarUpsideProps(
+        "",
+        [],
+        {
+          ssot_summary: {
+            far_pct: 312.4,
+            bcr_pct: 54.2,
+          },
+        },
+        { far: 312.4, bcr: 54.2 },
+      );
+      const serialized = JSON.stringify(res);
+      expect(serialized).not.toContain("(-%)");
+      expect(serialized).not.toContain("-%p");
+      expect(serialized).not.toContain("수직 증축 가능");
+      expect(serialized).toContain("공식 확인 필요");
+    });
+
+    it("buildLoanFromIncome reports honest negative equity yield under negative leverage and VsLease uses '명목 누적'", () => {
+      const loanRes = buildLoanFromIncome("", [], {
+        asking_price_manwon: 1_000_000,
+        deposit_total_manwon: 40_000,
+        monthly_rent_manwon: 2240,
+        loan_scenario: { ltv_pct: 60, interest_pct: 5.5, term_years: 5 },
+      });
+      const serializedLoan = JSON.stringify(loanRes);
+      expect(serializedLoan).toContain('"-1.53%"');
+      expect(serializedLoan).not.toContain('"0.00%"');
+
+      const vsLease = buildOwnerOccupiedVsLeaseProps(
+        {
+          asking_price_manwon: 1_200_000,
+          occupancySpec: {
+            ltvPercent: 70,
+            interestRatePercent: 5.6,
+            currentRentMonthlyManwon: 2667,
+            subleaseRentManwon: 0,
+          },
+        },
+        {},
+      );
+      expect(vsLease.table2.sub).toContain("명목 누적");
+      expect(vsLease.table2.sub).not.toContain("순현재가치");
+    });
+
+    it("buildSlidesHtmlExport preserves snake_case monthly_rent_manwon, 전세, and rent_free_months", () => {
+      const html = buildSlidesHtmlExport({
+        buildingId: "bld-gen3-parity",
+        title: "샘플구 근생빌딩",
+        content: {
+          preset: "credeal_basic",
+          tier: "basic",
+          asking_price_manwon: 95000,
+          ssot_summary: {
+            address: "서울특별시 샘플구 샘플동",
+            asking_price_manwon: 95000,
+            cap_rate_pct: 1.67,
+          },
+          floor_leases: [
+            {
+              floor: "1F",
+              tenant_name: "가상약국",
+              deposit_manwon: 10000,
+              monthly_rent_manwon: 850,
+              maintenance_fee_manwon: 45,
+              lease_state: "임대중",
+            },
+            {
+              floor: "2F",
+              tenant_name: "청송세무회계",
+              deposit_manwon: 35000,
+              monthly_rent_manwon: 0,
+              lease_state: "전세",
+              status: "jeonse",
+            },
+            {
+              floor: "3F",
+              tenant_name: "미르스튜디오",
+              deposit_manwon: 5000,
+              monthly_rent_manwon: 400,
+              rent_free_months: 1,
+              lease_state: "임대중",
+            },
+          ],
+        },
+        building: { address: "서울특별시 샘플구 샘플동" },
+        brokerInfo: { displayName: "김가상", company: "가상중개" },
+      });
+      expect(html).toContain("850만");
+      expect(html).toContain("400만");
+      expect(html).toContain("0원 (전세)");
+      expect(html).toContain("렌트프리 1개월");
+      expect(html).toContain("월임대료 합계 1,250만원");
+    });
+
+    it("cleanBlindPoints and validateBlindPoints strip and block person names after role keywords", () => {
+      const cleaned = cleanBlindPoints(["1층 입점 · 소유주 김가상 010-0000-0000 직거래"]);
+      expect(cleaned[0]).not.toContain("김가상");
+      expect(cleaned[0]).toContain("관계자");
+
+      const leaked = validateBlindPoints(["1층 입점 · 관계자 김가상 직거래"]);
+      expect(leaked.isValid).toBe(false);
+      expect(leaked.violations.some((v) => v.reason.includes("성명"))).toBe(true);
+
+      const safe = validateBlindPoints(["소유주 협의 가능 · 관계자 직접 문의"]);
+      expect(safe.violations.some((v) => v.reason.includes("성명"))).toBe(false);
+    });
+
+    it("enforces Wave A/B contracts: 1-A building name masking, Home QA slug scrubbing, human IM labels, and honest negative owner-occupied callout", () => {
+      // CC-04 1-A: hideBuildingName defaults to true
+      expect(formatImPublicTitle("용인시 보정동 근생빌딩 매각(웰빙프라자)")).toBe(
+        "용인시 보정동 근생빌딩 매각",
+      );
+      expect(formatImPublicTitle("심곡동 동아빌딩 (근생, 58억)")).toBe(
+        "심곡동 빌딩 (근생, 58억)",
+      );
+      expect(
+        formatImPublicTitle("용인시 보정동 근생빌딩 매각(웰빙프라자)", {
+          hideBuildingName: false,
+        }),
+      ).toBe("용인시 보정동 근생빌딩 매각(웰빙프라자)");
+
+      // Home QA slug scrubbing
+      expect(
+        sanitizeHomeVisibleLabel("10월 강남·서초 빌딩 실거래·금리 · qa-nl-m1-2026-10-01 (R3 검증)"),
+      ).toBe("10월 강남·서초 빌딩 실거래·금리");
+
+      // Human-friendly IM version labels
+      expect(formatHumanImVersionLabel("v4 공개 중 ★")).toBe("고객 공개 중 · 4차 수정본");
+
+      // Owner-occupied interest > rent callout must NOT claim principal repayment
+      const rev = buildOwnerOccupiedVsLeaseProps(
+        {
+          asking_price_manwon: 1_200_000,
+          occupancySpec: {
+            ltvPercent: 70,
+            interestRatePercent: 5.6,
+            currentRentMonthlyManwon: 2667,
+            subleaseRentManwon: 0,
+          },
+        },
+        {},
+      );
+      expect(JSON.stringify(rev.callouts)).not.toContain("원금 상환으로 전환");
+      expect(JSON.stringify(rev.callouts)).toContain("추가 금융부담");
     });
   });
 });

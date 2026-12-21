@@ -20,6 +20,7 @@ export interface DealCardPreviewColumnProps {
   lifecycle: PreviewLifecycleState;
   liveUrl: string | null;
   isPreGeneration: boolean;
+  hasMemoText?: boolean;
   isTargetMissing?: boolean;
   effectiveCard4: Card4Data;
   publishedCard4?: Card4Data | null;
@@ -51,6 +52,7 @@ export function DealCardPreviewColumn({
   lifecycle,
   liveUrl,
   isPreGeneration,
+  hasMemoText = false,
   isTargetMissing = false,
   effectiveCard4,
   publishedCard4 = null,
@@ -159,8 +161,16 @@ export function DealCardPreviewColumn({
         <PreviewPregenerationCard
           testId="dealcard-pregeneration-card"
           badge=""
-          title="입력하시면 고객용 카톡 카드가 여기에 표시됩니다"
-          description="메모로 초안을 만들거나 지역·용도·면적·가격 4칸을 채우면 블라인드 처리된 미리보기가 바로 나타납니다."
+          title={
+            hasMemoText
+              ? "메모 입력을 확인했어요 · [메모로 딜카드 초안 만들기]를 눌러 주세요"
+              : "메모를 붙여 넣고 초안 만들기를 누르면 카톡 카드가 여기 나와요"
+          }
+          description={
+            hasMemoText
+              ? "입력하신 메모를 바탕으로 번지·상호·연락처를 가린 고객용 블라인드 카톡 카드를 즉시 만들어 드립니다."
+              : "메모로 초안을 만들거나 지역·용도·면적·가격 4칸을 채우면 번지·상호를 가린 미리보기가 나타납니다."
+          }
           checklist={[
             {
               label: "지역 · 매물 용도",

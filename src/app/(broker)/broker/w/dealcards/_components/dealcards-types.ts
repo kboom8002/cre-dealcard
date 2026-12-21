@@ -395,7 +395,7 @@ export function describeDealCardStatus(
     item.status === "sent" && hasConflict
       ? "수정본 면적 확인 필요"
       : item.status === "sent" && hasPublishedDirty
-      ? "수정본 반영 전"
+      ? "고객은 아직 고치기 전 카드를 보고 있어요"
       : null;
 
   const statusTitle = hasPhotoFailure

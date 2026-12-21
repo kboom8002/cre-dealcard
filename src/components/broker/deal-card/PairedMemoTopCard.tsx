@@ -226,6 +226,7 @@ export function PairedMemoTopCard({
               <div>
                 <GenerativeActionButton
                   size="lg"
+                  variant={hasMemo ? "primary" : "secondary"}
                   testId="dealcard-generate-from-memo-btn"
                   disabled={!hasMemo}
                   busy={isGenerating}

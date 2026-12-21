@@ -2187,7 +2187,7 @@ export function WorkspaceShell({
                   onManualSync && (
                     <div
                       data-testid="workspace-autosave-ready-pill"
-                      className="flex items-center gap-1 text-sm font-semibold px-2.5 py-1 rounded border border-slate-900/[0.08] bg-[#767680]/10 text-[#3A3A3C] whitespace-nowrap shrink-0"
+                      className="flex items-center gap-1 text-sm font-semibold px-1 py-1 text-[#475569] whitespace-nowrap shrink-0"
                     >
                       <span>자동 저장</span>
                     </div>
@@ -2439,7 +2439,7 @@ export function WorkspaceShell({
           <div
             ref={previewScrollRef}
             data-testid="workspace-preview-scroll"
-            className="flex-1 overflow-y-auto p-3 bg-[#F1F5F9]"
+            className="flex-1 overflow-y-auto p-3 pb-28 lg:pb-3 bg-[#F1F5F9]"
           >
             {previewSlot}
           </div>

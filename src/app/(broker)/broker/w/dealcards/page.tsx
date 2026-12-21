@@ -5310,6 +5310,9 @@ function DealCardsWorkspaceInner() {
       lifecycle={dealCardPreviewLifecycle}
       liveUrl={dealCardLiveUrl}
       isPreGeneration={isDealCardPreGeneration}
+      hasMemoText={Boolean(
+        (selectedMemoOnly?.memoText || activeItem?.memoText || "").trim().length > 0,
+      )}
       isTargetMissing={isTargetMissing}
       effectiveCard4={effectiveCard4}
       publishedCard4={activeItem?.publishedCard4 ?? null}
@@ -5371,8 +5374,8 @@ function DealCardsWorkspaceInner() {
   if (!effectiveCard4.priceBand?.trim()) missingDealCardCoreFields.push("가격");
   const preGenerationSendLabel =
     missingDealCardCoreFields.length > 0
-      ? `${missingDealCardCoreFields.join("·")} 입력 후 보내기`
-      : "지역·용도·면적·가격 입력 후 보내기";
+      ? `${missingDealCardCoreFields.join("·")} 입력 후 보낼 내용 확인`
+      : "4칸 채우고 보낼 내용 확인하기";
 
   const primaryActionSlot = (
     <div className={isDealCardPreGeneration ? "hidden xl:block space-y-1.5" : "space-y-1.5"}>

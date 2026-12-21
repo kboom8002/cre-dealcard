@@ -289,6 +289,8 @@ export interface InboxEditorColumnProps {
   aiReplyCount?: number;
   actionQueueItem?: BrokerActionQueueItem | null;
   onOpenEditCustomClient?: () => void;
+  isLoading?: boolean;
+  onCreateClient?: () => void;
 }
 
 export function InboxEditorColumn({
@@ -360,6 +362,8 @@ export function InboxEditorColumn({
   aiReplyCount = 0,
   actionQueueItem = null,
   onOpenEditCustomClient,
+  isLoading = false,
+  onCreateClient,
 }: InboxEditorColumnProps) {
   const [clientOrigin, setClientOrigin] = React.useState("");
   const [localAssetKind, setLocalAssetKind] = React.useState<"im" | "dealcard" | "magazine">(
@@ -518,7 +522,9 @@ export function InboxEditorColumn({
           className="rounded-[10px] border border-[#CBD5E1] bg-white p-8 text-center"
         >
           <h2 className="text-lg font-bold text-[#1D1D1F]">
-            {editionContext && (editionContext.id || editionContext.label)
+            {isLoading && !activeThread
+              ? "들어온 자료 요청을 확인하고 있어요"
+              : editionContext && (editionContext.id || editionContext.label)
               ? "이 호 열람 확인 0건"
               : buildingContext && buildingContext.id
               ? buildingContext.intent === "inquiries" && buildingContext.viewMode === "inquiries"
@@ -526,10 +532,12 @@ export function InboxEditorColumn({
                 : `${stripInternalTestPrefix(buildingContext.label)} 매물에 연결된 기록이 없습니다`
               : hasAnyThreads
               ? "고객을 고르거나 새로 등록해 주세요"
-              : "받은 IM 요청 0건 · 등록 고객 0명"}
+              : "들어온 자료 요청 0건 · 등록 고객 0명"}
           </h2>
           <p className="mt-2 text-base text-[#475569] break-keep">
-            {editionContext && (editionContext.id || editionContext.label)
+            {isLoading && !activeThread
+              ? "고객 목록과 요청 내역을 불러오는 중입니다. 잠시만 기다려 주세요."
+              : editionContext && (editionContext.id || editionContext.label)
               ? "이 호 열람 기록이 없습니다. 전체 구독 고객 보기 또는 고객·열람 전체 보기로 전환하세요."
               : buildingContext && buildingContext.id
               ? "선택한 매물 범위에 해당하는 기록이 없어 발송 창이 비활성화되었습니다."
@@ -537,7 +545,7 @@ export function InboxEditorColumn({
               ? "고객을 선택하면 바로 자료 발송과 승인 처리를 진행할 수 있습니다."
               : "고객을 등록하면 전용 링크 발송을 바로 시작할 수 있습니다."}
           </p>
-          {unarchivedAllThreads.length > 0 && (
+          {!isLoading && unarchivedAllThreads.length > 0 && (
             <p
               data-testid="inbox-editor-unit-summary"
               className="mt-2 text-sm font-semibold text-[#475569]"
@@ -546,6 +554,16 @@ export function InboxEditorColumn({
             </p>
           )}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            {!isLoading && !hasAnyThreads && onCreateClient && !buildingContext?.id && !editionContext && (
+              <button
+                type="button"
+                data-testid="inbox-empty-create-client-cta"
+                onClick={onCreateClient}
+                className="inline-flex min-h-[56px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-2.5 text-base font-extrabold text-white transition cursor-pointer shadow-xs"
+              >
+                첫 고객 등록하기
+              </button>
+            )}
             {buildingContext &&
               buildingContext.id &&
               buildingContext.intent === "inquiries" &&

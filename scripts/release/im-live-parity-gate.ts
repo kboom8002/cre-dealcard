@@ -72,7 +72,15 @@ function parseArgs() {
 
 function extractSlideTexts(xml: string): string[] {
   return Array.from(xml.matchAll(/<a:t>([^<]+)<\/a:t>/g))
-    .map((m) => m[1].trim())
+    .map((m) =>
+      m[1]
+        .replace(/&apos;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&")
+        .trim(),
+    )
     .filter(Boolean);
 }
 
@@ -303,7 +311,7 @@ async function auditOneBuilding(params: {
     if (/YIELD|투자수익률 분석/i.test(joined)) {
       const kpiSpanMatch = joined.match(/개별공시지가 연평균 변동 \((\d{4})~(\d{4})\)/);
       const chartSpanMatch = joined.match(/개별공시지가 (?:지수 )?추이 \((?:\d{4}=100, )?(\d{4})~(\d{4})/);
-      const kpiValMatch = texts.find((t) => /^[+-]?\d+\.\d+%(?:\s*\(최근 5년 [+-]?\d+\.\d+%\))?$/.test(t));
+      const kpiValMatch = texts.find((t) => /^[+-]?\d+\.\d+%(?:\s*\(최근 5년 (?:'\d{2}~'\d{2}\s+)?[+-]?\d+\.\d+%\))?$/.test(t));
       if (kpiSpanMatch) {
         yieldLandKpiSummary = `${kpiSpanMatch[0]} => ${kpiValMatch || "(no val)"}`;
         if (chartSpanMatch && (kpiSpanMatch[1] !== chartSpanMatch[1] || kpiSpanMatch[2] !== chartSpanMatch[2])) {

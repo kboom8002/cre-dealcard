@@ -152,6 +152,22 @@ export function resolveHomeTrendSummary(
 }
 
 /** R5H-13: 넓은 화면 최근 작업 패널에 보일 항목. 이어서 하기 문서(같은 href)는 빼고 최대 limit건. */
+/**
+ * Removes internal QA/verification slugs (`qa-nl-*`, `(R3 검증)`, `[GT-UAT-*]`)
+ * before displaying document titles in the broker-facing commercial Home surface.
+ */
+export function sanitizeHomeVisibleLabel(raw?: string | null): string {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/\[(?:GT-UAT|UAT|QA)[^\]]*\]/gi, "")
+    .replace(/\(\s*R\d+\s*검증\s*\)/gi, "")
+    .replace(/\bqa-[a-z0-9-]+\b/gi, "")
+    .replace(/\s*·\s*·\s*/g, " · ")
+    .replace(/(?:^\s*·\s*|\s*·\s*$)/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export function selectOtherRecentActivities(
   activities: readonly BrokerHomeResumeItem[],
   resumeItem: Pick<BrokerHomeResumeItem, "href"> | null,
@@ -830,7 +846,7 @@ export function BrokerHome4Doors({
           <div className="hidden sm:inline-flex flex-wrap items-center gap-2 text-sm font-semibold text-[#334155]">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[#1D1D1F] text-white text-sm font-bold tracking-tight">
               <Building2 className="w-3.5 h-3.5 text-[#60A5FA]" aria-hidden="true" />
-              <span>CREDEAL STUDIO</span>
+              <span>크리딜</span>
             </span>
             {todayLabel && <span>{todayLabel}</span>}
           </div>
@@ -1152,12 +1168,17 @@ export function BrokerHome4Doors({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-bold break-keep">
-                        {formatHomeMaterialKindLabel(actKind)} · {act.title}
-                        {act.disambiguator
-                          ? ` · ${act.disambiguator}`
-                          : act.editionLabel && act.editionLabel !== act.title
-                            ? ` · ${act.editionLabel}`
-                            : ""}
+                        {(() => {
+                          const cleanTitle = sanitizeHomeVisibleLabel(act.title);
+                          const cleanDisambig = sanitizeHomeVisibleLabel(act.disambiguator);
+                          const cleanEdLabel = sanitizeHomeVisibleLabel(act.editionLabel);
+                          const tail = cleanDisambig
+                            ? ` · ${cleanDisambig}`
+                            : cleanEdLabel && cleanEdLabel !== cleanTitle
+                              ? ` · ${cleanEdLabel}`
+                              : "";
+                          return `${formatHomeMaterialKindLabel(actKind)} · ${cleanTitle}${tail}`;
+                        })()}
                       </span>
                       <span className="block text-[#334155]">
                         {formatHomeFactualStatus(act)} · {act.timeAgo}

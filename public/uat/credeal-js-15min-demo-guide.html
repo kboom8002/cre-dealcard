@@ -1186,7 +1186,7 @@
         <a class="live-stage-link" href="https://www.credeal.net/broker/w/dealcards" target="_blank" rel="noopener">딜카드 실제 화면 ↗</a>
       </div>
       <p class="section-desc">
-        중개인이 가장 자주 쓰는 첫 소개 단계입니다. 상세 번지를 가린 깔끔한 다크 네이비 카드를 만들고, 보내기 전에 고객에게 보일 화면을 정확히 눈으로 확인합니다.
+        중개인이 가장 자주 쓰는 첫 소개 단계입니다. 상세 번지를 가린 깔끔한 다크 네이비 카드를 만들고, 보내기 전에 고객에게 보일 화면을 정확히 눈으로 확인합니다. 새 카드 작성과 기존 카드 수정 모두 <strong>중앙 편집창 맨 위</strong>에서 원본 중개인 메모를 확인하고, 수정 후에는 미리보기 <strong>하단 변경 내역 비교</strong>에서 바뀐 항목을 펼쳐 점검할 수 있습니다.
       </p>
 
       <div class="media-pair modal-focus">
@@ -1254,7 +1254,7 @@
             <img data-img-canonical="imWork" src="./assets/js-intro-15m/05-im-workspace-desktop.webp?v=2x1" alt="제안서(IM) 작업실 — 4단계 작성과 임대현황, 우측 고객 미리보기" />
           </button>
           <figcaption class="shot-cap">
-            <span><strong>중개인 화면</strong> · ① 4단계 작성 · ② 층별 임대차 표 · ③ 우측 고객 미리보기</span>
+            <span><strong>중개인 화면</strong> · ① 4단계 작성 · ② 층별 임대차 표 · ③ 우측 고객 미리보기 (변경 알림은 하단)</span>
             <span class="zoom-hint">눌러서 확대 +</span>
           </figcaption>
         </figure>
@@ -1350,7 +1350,7 @@
             <img data-img-canonical="newsletter" src="./assets/js-intro-15m/07-newsletter-desktop.webp?v=2x1" alt="부동산뉴스 작업실 — 3줄 브리핑과 우측 고객 미리보기" />
           </button>
           <figcaption class="shot-cap">
-            <span><strong>부동산뉴스</strong> · ① 제목·내용·보내기 3단계 · ② 3줄 브리핑+내 한마디 · ③ 우측 고객 미리보기</span>
+            <span><strong>부동산뉴스</strong> · ① 제목·내용·보내기·발송 기록 4개 탭 · ② 3줄 브리핑+내 한마디 · ③ 우측 고객 미리보기</span>
             <span class="zoom-hint">눌러서 확대 +</span>
           </figcaption>
         </figure>
@@ -1446,7 +1446,7 @@
         </div>
         <div class="faq-item">
           <p class="faq-q">Q. 임대료나 공실을 아직 다 확인하지 못한 건물도 입력되나요?</p>
-          <p class="faq-a">가능합니다. 억지로 ‘0원’을 넣지 않고 ‘미확인’으로 정직하게 표시해, 추후 확인된 호실만 채우면 합계와 수익률이 자동 반영됩니다.</p>
+          <p class="faq-a">가능합니다. 계약 조건을 아직 모르는 호실은 억지로 ‘0원’을 넣지 않고 ‘미확인’으로 정직하게 표시하고, 전세가 확인된 호실은 ‘전세’(월세 0원·총보증금 합산)로 구분해 입력합니다. 추후 확인된 호실만 채우면 합계와 수익률이 자동 반영됩니다.</p>
         </div>
         <div class="faq-item">
           <p class="faq-q">Q. 앱을 따로 설치하거나 복잡한 교육을 받아야 하나요?</p>
@@ -1553,10 +1553,10 @@
         {
           id: "act2",
           label: "2막 제안서(IM) · 05:30~10:00 (4.5분)",
-          script: "“임대료가 미확인인 호실도 억지로 ‘0원’ 넣지 않고 ‘미확인’으로 정직하게 표시됩니다. 다 만들면 웹 링크·인쇄용 PDF·수정 가능한 PPTX까지 한 번에 완성됩니다.”",
+          script: "“임대료가 미확인인 호실도 억지로 ‘0원’ 넣지 않고 ‘미확인’으로 정직하게 표시되고, 전세가 확인된 호실은 ‘전세’(월세 0원·보증금 합산)로 깔끔하게 구분됩니다. 다 만들면 웹 링크·인쇄용 PDF·수정 가능한 PPTX까지 한 번에 완성됩니다.”",
           steps: [
             "제안서(IM) 작업실에서 4단계 작성과 우측 고객 미리보기가 나란히 움직이는 모습을 보여 줍니다.",
-            "2. 임대현황에서 보증금·월세 합계와 ㎡/평 전환, ‘받은 자료 넣기’ 버튼을 짧게 짚습니다.",
+            "2. 임대현황에서 보증금·월세 합계와 ㎡/평 전환, ‘받은 자료 넣기’ 버튼을 짧게 짚고, 보증금만 있는 행은 상단 복구 바의 [전세로 확정] / [미확인으로 전환]을 안내합니다.",
             "아래 완성 PPTX 4면(표지·입지 지도·지적도·임대현황)을 클릭해 200% 줌으로 선명한 실물을 보여 줍니다."
           ],
           planb: "플랜 B: PPTX 다운로드 시간이 길면 본 화면의 실물 PPTX 4면을 확대해 ←/→ 키로 슬라이드처럼 넘기세요."

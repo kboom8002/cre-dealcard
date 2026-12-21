@@ -1266,6 +1266,24 @@ export function ImEditorPanels({
                 >
                   {resolvedDisclosure.hideTenantNames ? "임차상호: 비공개" : "임차상호: 상호 공개"}
                 </button>
+                <button
+                  type="button"
+                  data-testid="im-disclosure-building-name-toggle"
+                  aria-pressed={resolvedDisclosure.hideBuildingName === false}
+                  onClick={() =>
+                    onChangeDisclosurePolicy({
+                      ...resolvedDisclosure,
+                      hideBuildingName: resolvedDisclosure.hideBuildingName === false ? true : false,
+                    })
+                  }
+                  className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
+                    resolvedDisclosure.hideBuildingName !== false
+                      ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
+                      : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
+                  }`}
+                >
+                  {resolvedDisclosure.hideBuildingName !== false ? "건물명: 비공개" : "건물명: 제목 공개"}
+                </button>
               </div>
             </div>
           )}
@@ -1274,7 +1292,7 @@ export function ImEditorPanels({
         {/* 카드 2: 매물 유형 — 주소 조회 직후 제안서 초점 확정 */}
         <EditorSectionCard
           title={TERMS.postureSectionTitle}
-          meta={`· 제안서 초점 (건축물대장 용도: ${mainPurpose || zoning || "미조회"})`}
+          meta={`· 제안서 초점 (${mainPurpose ? `건축물대장 용도: ${mainPurpose}` : zoning ? `용도지역: ${zoning}` : "용도 미조회"})`}
           bodyClassName="p-3.5"
         >
           <div

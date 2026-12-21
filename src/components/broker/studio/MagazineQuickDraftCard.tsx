@@ -93,6 +93,8 @@ export interface MagazineQuickDraftCardProps {
   isLowSampleMonthlyTx?: boolean;
   audienceRole?: "buyer" | "owner";
   isStaleDraft?: boolean;
+  /** Suppresses the internal stale notice when an outer banner already displays the same action */
+  suppressStaleNotice?: boolean;
   currentDraft: MagazineDraftSnapshot;
   currentUnitIssues?: readonly AxiosUnitIssue[];
   onApplyDraft: (next: MagazineDraftSnapshot) => void;
@@ -121,6 +123,7 @@ export function MagazineQuickDraftCard({
   isLowSampleMonthlyTx,
   audienceRole,
   isStaleDraft = false,
+  suppressStaleNotice = false,
   currentDraft,
   currentUnitIssues = [],
   onApplyDraft,
@@ -425,24 +428,27 @@ export function MagazineQuickDraftCard({
           </p>
         </div>
 
-        {(isStaleDraft ||
-          (Boolean(onApplyFullEdition) &&
-            currentUnitIssues.length > 0 &&
-            (!currentDraft.briefingBody.trim() || currentUnitIssues.length < 3))) &&
+        {!suppressStaleNotice &&
+          (isStaleDraft ||
+            (Boolean(onApplyFullEdition) &&
+              currentUnitIssues.length > 0 &&
+              (!currentDraft.briefingBody.trim() || currentUnitIssues.length < 3))) &&
           onApplyFullEdition && (
             <div
               data-testid="quick-draft-stale-notice"
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950"
             >
-              <span>이전/미완성 초안이 열려 있습니다. 최신 검증본으로 한 번에 새로 채울 수 있어요.</span>
+              <span>이전/미완성 초안이 열려 있습니다. 최신 시황으로 한 번에 새로 채울 수 있어요.</span>
               <button
                 type="button"
                 data-testid="refresh-stale-draft-v10-btn"
+                data-ai-action="true"
                 disabled={isBusy}
                 onClick={handleAiFullEdition}
-                className="min-h-[44px] rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 cursor-pointer shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-3 py-1.5 text-sm font-extrabold text-[#312E81] cursor-pointer shrink-0 transition-colors"
               >
-                오늘자 최신 검증 초안으로 채우기
+                <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
+                <span>오늘 시황으로 새로 채우기</span>
               </button>
             </div>
           )}

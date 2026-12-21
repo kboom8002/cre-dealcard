@@ -582,6 +582,91 @@ const EMAIL_PII_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const EXECUTIVE_TITLE_PII_RE =
   /(?<![가-힣])([김이박최정강조윤장임한오서신권황안송류전홍고문양손배조백허유남심노하곽성차주우구신민](?:[가-힣]{1,3})?\s*(?:대표님?|사장님?|전무님?|상무님?|원장님?|이사님?|회장님?|부장님?)|[김이박최정강조윤장임한오서신권황안송류전홍고문양손배조백허유남심노하곽성차주우구신민][가-힣]{1,3}\s*(?:건물주(?:님)?|임대인(?:님)?))(?![가-힣])/g;
 
+const ROLE_FOLLOWED_BY_NAME_PII_RE =
+  /(?<![가-힣])(소유주|소유자|건물주|임대인|매도인|관계자|대표자|명의자)\s+([김이박최정강조윤장임한오서신권황안송류전홍고문양손배백허유남심노하곽성차주우구신민][가-힣]{1,3})(?![가-힣])/g;
+
+const NON_PERSON_AFTER_ROLE_WORDS = new Set([
+  '직접',
+  '협의',
+  '동의',
+  '확인',
+  '요청',
+  '사정',
+  '변경',
+  '부담',
+  '제공',
+  '정보',
+  '비공개',
+  '관리',
+  '운영',
+  '거주',
+  '사용',
+  '매각',
+  '진행',
+  '보유',
+  '개인',
+  '법인',
+  '단독',
+  '공동',
+  '문의',
+  '연락',
+  '대표',
+  '관계자',
+  '성함',
+  '측',
+  '입장',
+  '직영',
+  '전속',
+  '이전',
+  '신규',
+  '현재',
+  '실제',
+  '전체',
+  '유선',
+  '서면',
+  '장기',
+  '안정',
+  '인근',
+  '권역',
+  '임대',
+  '임차',
+  '계약',
+  '조건',
+  '희망',
+  '협상',
+  '사옥',
+  '건물',
+  '매물',
+  '상가',
+  '오피스',
+  '조율',
+  '위임',
+  '승인',
+  '명도',
+  '지분',
+  '신탁',
+  '유지',
+  '지원',
+  '대리',
+  '자금',
+  '현황',
+  '일정',
+  '노출',
+  '제한',
+  '상호',
+  '연락처',
+]);
+
+function isRoleFollowedByPersonName(nameCandidate: string): boolean {
+  const token = nameCandidate.trim();
+  if (token.length < 2 || token.length > 4) return false;
+  if (NON_PERSON_AFTER_ROLE_WORDS.has(token)) return false;
+  if (/^(?:김포|이대|이태|이천|한강|한남|강남|강북|강동|강서|서초|서교|서대|신사|신촌|신당|신림|성수|성북|성남|남양|남대|남산|노원|하남|안양|안산|송파|송도|오산|오목|구로|구리|양평|양재|양천|장안|장충|고양|고척|백석|우장|주안|조치|차량|최상|최신|최고|최소|최대|권역|임대|임차|정문|정상|정확|정비|장기|단기|신축|구축|전층|전체|전용|전속|전면|부분|부근|박람)/.test(token)) {
+    return false;
+  }
+  return true;
+}
+
 const NON_PERSON_NAME_PREFIXES = new Set([
   '신축',
   '신규',
@@ -867,6 +952,18 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
   }
 
   // 5. PII and owner names
+  ROLE_FOLLOWED_BY_NAME_PII_RE.lastIndex = 0;
+  let roleNameMatch: RegExpExecArray | null;
+  while ((roleNameMatch = ROLE_FOLLOWED_BY_NAME_PII_RE.exec(text)) !== null) {
+    if (!isRoleFollowedByPersonName(roleNameMatch[2])) continue;
+    violations.push({
+      pointIndex,
+      pointText: text,
+      reason: `담당자·소유주 성명(${roleNameMatch[0]})은 적을 수 없어요.`,
+      keyword: roleNameMatch[0],
+      severity: 'error',
+    });
+  }
   for (const pii of PII_KEYWORDS) {
     if (text.includes(pii)) {
       violations.push({
@@ -1154,6 +1251,11 @@ export function cleanBlindPoints(points: string[]): string[] {
     EXECUTIVE_TITLE_PII_RE.lastIndex = 0;
     cleaned = cleaned.replace(EXECUTIVE_TITLE_PII_RE, (match) =>
       isExecutiveTitlePiiMatch(match) ? '관계자' : match,
+    );
+    // Mask role + person name (e.g. "소유주 김가상", "관계자 박민수") BEFORE PII_KEYWORDS replaces the role alone
+    ROLE_FOLLOWED_BY_NAME_PII_RE.lastIndex = 0;
+    cleaned = cleaned.replace(ROLE_FOLLOWED_BY_NAME_PII_RE, (match, _role: string, nameCandidate: string) =>
+      isRoleFollowedByPersonName(nameCandidate) ? '관계자' : match,
     );
     for (const pii of PII_KEYWORDS) {
       cleaned = cleaned.replace(new RegExp(pii, 'g'), '관계자');

@@ -497,11 +497,12 @@ function MagazineEditorWorkspace() {
                     <button
                       type="button"
                       data-testid="step-tab-content-stale-refresh-btn"
+                      data-ai-action="true"
                       disabled={s.isAiClustering}
                       onClick={() => void curation.handleAiClusterIssues()}
-                      className="inline-flex min-h-[44px] items-center rounded-md border border-amber-600 bg-white hover:bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+                      className="inline-flex min-h-[44px] items-center rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-3 py-1.5 text-sm font-extrabold text-[#312E81] disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
                     >
-                      {s.isAiClustering ? "바꾸는 중…" : "오늘자 최신 검증 초안으로 채우기"}
+                      {s.isAiClustering ? "바꾸는 중…" : "오늘 시황으로 새로 채우기"}
                     </button>
                   </div>
                 )}
@@ -811,6 +812,7 @@ function MagazineEditorWorkspace() {
             onNotifyEditorFocus={sync.notifyEditorFocus}
             onNextToContent={() => s.handleSelectStep("content")}
             isStaleDraft={isContentStaleBanner}
+            suppressStaleNotice={isContentStaleBanner}
           />
         )}
 

@@ -152,19 +152,27 @@ export function computeDisplayedLandPriceMetrics(
 
   let recent5CagrPct: number | null = null;
   let recent5SpanYears = 0;
+  let recent5FirstYear: string | null = null;
+  let recent5LastYear: string | null = null;
   if (hasVaryingPrices && displayedPoints.length > 5) {
     const recent5Pts = displayedPoints.slice(-5);
     const r5 = computeSliceCagrPct(recent5Pts);
     recent5CagrPct = r5.cagrPct;
     recent5SpanYears = r5.spanYears;
+    recent5FirstYear = recent5Pts[0]?.year ?? null;
+    recent5LastYear = recent5Pts[recent5Pts.length - 1]?.year ?? null;
   }
 
+  const recent5SpanLabel =
+    recent5FirstYear && recent5LastYear
+      ? `최근 5년 '${recent5FirstYear.slice(-2)}~'${recent5LastYear.slice(-2)}`
+      : '최근 5년';
   const kpiLabel = `개별공시지가 연평균 변동 (${firstYear}~${lastYear})`;
   const kpiValue =
     fullSpanCagrPct == null
       ? '-'
       : displayedPoints.length >= 7 && recent5CagrPct != null
-        ? `${fmtSignedPct(fullSpanCagrPct, 1)} (최근 5년 ${fmtSignedPct(recent5CagrPct, 1)})`
+        ? `${fmtSignedPct(fullSpanCagrPct, 1)} (${recent5SpanLabel} ${fmtSignedPct(recent5CagrPct, 1)})`
         : fmtSignedPct(fullSpanCagrPct, 1);
 
   return {

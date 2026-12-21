@@ -124,7 +124,7 @@ describe("P0 Editor <-> Preview SOTA Sync Primitives", () => {
     rerender(
       <PreviewCausalityBar lifecycle="published_dirty" onResyncPublished={onResync} />
     );
-    expect(getByTestId("preview-causality-bar").textContent).toContain("고객 화면에는 반영 전");
+    expect(getByTestId("preview-causality-bar").textContent).toContain("고객은 아직 고치기 전 카드를 보고 있어요");
     fireEvent.click(getByTestId("preview-causality-resync-btn"));
     expect(onResync).toHaveBeenCalledTimes(1);
   });
