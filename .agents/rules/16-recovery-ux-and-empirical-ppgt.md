@@ -23,8 +23,10 @@
 - `src/tests/unit/*.test.tsx`에서 React DOM을 렌더링할 때는 파일 1행에 `// @vitest-environment jsdom`을 명시한다.
 - 내부에서 `useRouter()`를 호출하는 컴포넌트(`QuickStatutorySetupCard` 등)를 포함하는 단위 테스트는 `vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }))`을 선언한다.
 
-### 100. 단일 파일 탑재용 UAT HTML 스크린샷 캡처·경량화·익명화 표준
-- 실서버 캡처는 `browser` 서브에이전트로 1턴 1화면씩 호스트 검증(`BROWSER_HOST_FACTS`)으로 수집하고, 모든 캡처를 `read_file`로 육안 검수한 뒤 개인 성명·연락처 노출 부위만 `sharp`로 최소 마스킹한다.
+### 100. 발표자료·UAT HTML 2× Retina 무손실 WebP · 하이브리드 서빙 · 라이트박스 v2 표준
+- 발표자료 및 탑재용 UAT 가이드 스크린샷은 내장 브라우저 다운스케일(1024px JPEG) 대신 **Playwright 2× Retina (`1440×860 @2x` = `2880×1720`, 모바일 `390×844 @2x` = `780×1688`) + 무손실 WebP (`lossless: true`)**로 캡처한다. 한글 UI 1px 획과 배지 색 번짐을 막기 위해 손실 JPEG(`mozjpeg`) 사용을 금지한다.
+- 개인정보·실명은 `sharp` 사후 회색 블러 패치 대신 촬영 직전 **DOM 텍스트 무흔적 치환**(얼굴 사진은 `JS` 이니셜 모노그램으로 교체)과 PPTX 재렌더링 샘플 메타데이터로 제거하며, 모든 캡처를 `read_file`로 육안 검수한다.
+- 웹 탑재본(`public/uat/*.html`)은 **외부 WebP 자산(`public/uat/assets/<kit>/*.webp`) 참조 하이브리드 방식**으로 초기 로딩을 경량화하고, 오프라인 단일 파일 공유본(`docs/<kit>/*-standalone.html`)은 base64 WebP 1회 내장으로 함께 생성한다.
+- 이미지 확대 뷰어(Lightbox)는 뷰포트 최대 활용(`96vw`), `맞춤 / 150% / 200%` 줌 + 드래그 패닝 + `←`/`→` 이전·다음 넘김 + `Esc` 닫기를 기본 제공한다.
 - 워크스페이스 외부 스크립트에서 `sharp`를 불러올 때는 `$env:NODE_PATH="c:\Users\User\cre-dealcard\node_modules"`를 지정한다.
-- 단일 HTML 내장 시 JPEG(`mozjpeg`) base64 문자열은 `<img src>`에 1회만 삽입하고 라이트박스 확대 뷰어는 `thumb.currentSrc || thumb.src`를 재사용해 파일 크기를 절반 수준으로 유지한다.
 <!-- END:cre-recovery-ux-and-empirical-ppgt-rules -->
