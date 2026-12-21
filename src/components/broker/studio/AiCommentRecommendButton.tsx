@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
+import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 import { useUndoToast, type UndoToastInput } from "@/components/workspace/UndoConfirmToast";
 import { editorToast } from "@/components/magazine-editor/editor-toaster";
 import { AI_COMMENT_WARNING_INPUT_NOT_IN_CONTEXT } from "@/lib/magazine/ai-comment-schema";
@@ -155,20 +156,21 @@ export function AiCommentRecommendButton({
     <button
       type="button"
       data-testid={testId}
+      data-ai-action="true"
       onClick={handleRecommend}
       disabled={loading}
       aria-busy={loading}
       aria-label={ariaLabel ?? label}
-      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-3.5 py-2 text-sm font-bold text-[#1D1D1F] transition disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap"
+      className={`${WORKBENCH_V4.aiAction} shrink-0`}
     >
       {loading ? (
         <>
-          <Loader2 className="h-4 w-4 animate-spin text-[#1D4ED8]" aria-hidden="true" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" aria-hidden="true" />
           <span>AI가 쓰는 중…</span>
         </>
       ) : (
         <>
-          <Sparkles className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+          <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
           <span>{label}</span>
         </>
       )}

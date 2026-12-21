@@ -281,26 +281,6 @@ export function ImPreviewPane({
 
   return (
     <div className="w-full min-w-0 max-w-sm mx-auto space-y-2.5 overflow-x-hidden" data-testid="im-preview-slot">
-      <div
-        className={
-          isCompactLiveDraft || previewTab === "pptx"
-            ? "sr-only"
-            : "sticky top-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md py-1 -my-1 [&_button[data-testid='preview-causality-resync-btn']]:!bg-white [&_button[data-testid='preview-causality-resync-btn']]:!text-[#92400E] [&_button[data-testid='preview-causality-resync-btn']]:!border [&_button[data-testid='preview-causality-resync-btn']]:!border-[#64748B] [&_button[data-testid='preview-causality-resync-btn']]:hover:!bg-[#F8FAFC] [&_button[data-testid='preview-causality-resync-btn']]:!font-semibold [&_button[data-testid='preview-causality-resync-btn']]:!rounded-[8px]"
-        }
-      >
-        <PreviewCausalityBar
-          lifecycle={previewLifecycle}
-          compactLiveDraft
-          onResyncPublished={onQuickGenerate}
-          resyncButtonLabel="고친 내용 고객 화면에 반영"
-          isSyncing={isGenerating}
-          publishedTitle={publishedTitle}
-          draftTitle={draftTitle}
-          fieldDiffs={fieldDiffs}
-          auxActionSlot={!isCompactLiveDraft ? fullscreenLinkEl : undefined}
-        />
-      </div>
-
       {previewTab !== "pptx" && (
         <ImDeckReadinessBar
           address={address}
@@ -312,6 +292,7 @@ export function ImPreviewPane({
               (r.depositManwon || 0) > 0 ||
               (r.monthlyRentManwon || 0) > 0 ||
               r.status === "owner" ||
+              r.status === "jeonse" ||
               Boolean(r.tenantName?.trim())
           )}
           hasVerifiedRentRollAmounts={
@@ -708,9 +689,11 @@ export function ImPreviewPane({
                               ? "미확인"
                               : rowSt === "free"
                                 ? "무상임대"
-                                : rowSt === "merged_contract"
-                                  ? `${maskImTenantDisplay(r, resolvedDisclosure)} (통합계약)`
-                                  : maskImTenantDisplay(r, resolvedDisclosure)}
+                                : rowSt === "jeonse"
+                                  ? `${maskImTenantDisplay(r, resolvedDisclosure)} (전세)`
+                                  : rowSt === "merged_contract"
+                                    ? `${maskImTenantDisplay(r, resolvedDisclosure)} (통합계약)`
+                                    : maskImTenantDisplay(r, resolvedDisclosure)}
                           </td>
                           <td className="py-1.5 px-2 text-right font-mono text-slate-900">
                             {rowSt === "unconfirmed"
@@ -719,7 +702,16 @@ export function ImPreviewPane({
                                 ? "통합계약"
                                 : rowSt === "free"
                                   ? "무상"
-                                  : (() => {
+                                  : rowSt === "jeonse"
+                                    ? (() => {
+                                        const depSt = resolveCanonicalRentRollAmountState(r, "deposit");
+                                        const depTxt =
+                                          depSt === "value" || depSt === "explicitZero"
+                                            ? (r.depositManwon ?? 0).toLocaleString()
+                                            : "미입력";
+                                        return `${depTxt} / 전세`;
+                                      })()
+                                    : (() => {
                                       const depSt = resolveCanonicalRentRollAmountState(r, "deposit");
                                       const rentSt = resolveCanonicalRentRollAmountState(r, "monthlyRent");
                                       if (depSt === "missing" && rentSt === "missing") return "미입력";
@@ -1022,11 +1014,20 @@ export function ImPreviewPane({
             {fullscreenLinkEl}
           </div>
 
+          <div className="space-y-3">
+            {(activeSlideFilter === "all"
+              ? basicImSlides
+              : basicImSlides.filter((s) => s.no === activeSlideFilter)
+            ).map((slide) => (
+              <React.Fragment key={slide.id || slide.no}>{renderSlideCard(slide)}</React.Fragment>
+            ))}
+          </div>
+
           {previewLifecycle === "published_dirty" && (
             <div
               data-testid="im-pptx-published-dirty-banner"
               role="status"
-              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 space-y-1"
+              className="rounded-lg border border-amber-300 bg-amber-50/90 px-3 py-2 text-sm text-amber-950 space-y-1"
             >
               <div className="font-extrabold">
                 수정 중인 초안 (기존 고객 공개본과 별도 · 반영 전)
@@ -1049,17 +1050,32 @@ export function ImPreviewPane({
               )}
             </div>
           )}
-
-          <div className="space-y-3">
-            {(activeSlideFilter === "all"
-              ? basicImSlides
-              : basicImSlides.filter((s) => s.no === activeSlideFilter)
-            ).map((slide) => (
-              <React.Fragment key={slide.id || slide.no}>{renderSlideCard(slide)}</React.Fragment>
-            ))}
-          </div>
         </div>
       )}
+
+      {/* 하단 비침습 슬림 동기화 상태바 (미리보기 상단 침습 제거) */}
+      <div
+        data-testid="im-preview-bottom-bar"
+        className={
+          isCompactLiveDraft || previewTab === "pptx"
+            ? "sr-only"
+            : previewLifecycle === "published_dirty"
+            ? "sticky bottom-0 z-20 bg-[#F5F5F7]/95 backdrop-blur-md pt-1"
+            : ""
+        }
+      >
+        <PreviewCausalityBar
+          lifecycle={previewLifecycle}
+          compactLiveDraft
+          onResyncPublished={onQuickGenerate}
+          resyncButtonLabel="고친 내용 고객 화면에 반영"
+          isSyncing={isGenerating}
+          publishedTitle={publishedTitle}
+          draftTitle={draftTitle}
+          fieldDiffs={fieldDiffs}
+          auxActionSlot={!isCompactLiveDraft ? fullscreenLinkEl : undefined}
+        />
+      </div>
     </div>
   );
 }

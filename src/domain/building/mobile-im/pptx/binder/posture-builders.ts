@@ -39,40 +39,63 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
     const landAreaP = bldg.land_area_pyung
             ?? bldg.land_area_pyeong
             ?? (bldg.land_area_sqm ? Math.round(sqmToPyeong(bldg.land_area_sqm) * 10) / 10 : 0);
-    const remainingFar = (farMax != null && currentFar != null) ? Math.max(0, farMax - currentFar) : null;
-    const additionalAreaP = landAreaP > 0 && remainingFar != null ? (landAreaP * (remainingFar / 100)).toFixed(1) : '-';
+    const rawFarDiff = farMax != null && currentFar != null ? Math.round((farMax - currentFar) * 10) / 10 : null;
+    const isGrandfatheredFar = rawFarDiff != null && rawFarDiff < 0;
+    const grandfatheredExcessFar = isGrandfatheredFar ? Math.round(Math.abs(rawFarDiff!) * 10) / 10 : 0;
+    const remainingFar = rawFarDiff != null ? Math.max(0, rawFarDiff) : null;
+    const additionalAreaP =
+      !isGrandfatheredFar && landAreaP > 0 && remainingFar != null && remainingFar > 0
+        ? (landAreaP * (remainingFar / 100)).toFixed(1)
+        : '-';
     const zoning = lup.zoningName ?? lup.zoning ?? bldg.zoning ?? '-';
     const rows: [string, string][] = [
-            ['용도지역', zoning],
-            ['법정 상한 용적률', farMax != null ? `${farMax}%` : '-'],
-            ['현재 건축 용적률', currentFar != null ? `${currentFar}%` : '-'],
-            ['잔여 용적률 여유', remainingFar != null ? `+${remainingFar}%p` : '-'],
-            ['증축 가능 연면적', additionalAreaP !== '-' ? `약 ${additionalAreaP}평` : '-'],
-            ['건폐율 현황', currentBcr != null ? `${currentBcr}% (법정 한도 ${bcrMax ?? '-'}%)` : '-'],
-            ['도로 접면 현황', lup.roadAccess ?? ssot.road_condition ?? '-'],
-          ];
+      ['용도지역', zoning],
+      ['법정 상한 용적률', farMax != null ? `${farMax}%` : '-'],
+      ['현재 건축 용적률', currentFar != null ? `${currentFar}%` : '-'],
+      isGrandfatheredFar
+        ? ['기득권 용적률 초과분', `+${grandfatheredExcessFar}%p 기득권 확보`]
+        : ['잔여 용적률 여유', remainingFar != null ? `+${remainingFar}%p` : '-'],
+      isGrandfatheredFar
+        ? ['권장 밸류업 방향', '기득권 연면적 보존 대수선·리모델링']
+        : ['증축 가능 연면적', additionalAreaP !== '-' ? `약 ${additionalAreaP}평` : '-'],
+      ['건폐율 현황', currentBcr != null ? `${currentBcr}% (법정 한도 ${bcrMax ?? '-'}%)` : '-'],
+      ['도로 접면 현황', lup.roadAccess ?? ssot.road_condition ?? '-'],
+    ];
     return {
-    kicker: 'FAR UPSIDE',
-    title: '용적률 여유 및 증축 잠재력',
-    left: {
-      sub: '법정 용적률 및 잔여 개발 용량',
-      rows,
-    },
-    right: {
-      sub: '용적률 가치 상승 제안',
-      callouts: [
-        {
-          kind: 'info',
-          title: '수직 증축 및 공간 재배치 잠재력',
-          body: `• 법정 상한 용적률(${farMax ?? '-'}%) 대비 약 ${remainingFar ?? '-'}%p의 잔여 용적률 여유 확보\n• 상부층 1~2개 층 수직 증축(약 ${additionalAreaP}평)을 통한 유효 임대면적 극대화\n• 증축 시 임대면적 확대 효과 기대`,
-        },
-        {
-          kind: 'info',
-          title: '신축 재개발 시 사업성 극대화',
-          body: '• 향후 신축 시 기준 용적률 100% 완전 활용으로 자산 가치 퀀텀 점프 가능\n• 지자체 건축 조례 및 공개공지 인센티브 완화 규정 연계 검토 권장\n• 도로 접면 여건 우수로 공사 진출입 및 일조권 사선제한 영향 최소화',
-        },
-      ],
-    },
+      kicker: 'FAR UPSIDE',
+      title: isGrandfatheredFar ? '기득권 용적률 및 리모델링 잠재력' : '용적률 여유 및 증축 잠재력',
+      left: {
+        sub: isGrandfatheredFar ? '법정 상한 대비 기득권 연면적 확보 현황' : '법정 용적률 및 잔여 개발 용량',
+        rows,
+      },
+      right: {
+        sub: '용적률 가치 상승 제안',
+        callouts: isGrandfatheredFar
+          ? [
+              {
+                kind: 'info',
+                title: '기득권 용적률 보존 대수선 · 리모델링 유리',
+                body: `• 현행 법정 상한(${farMax ?? '-'}%) 대비 +${grandfatheredExcessFar}%p 높은 기득권 용적률(${currentFar}%) 확보\n• 철거 신축 시 연면적 축소가 발생하므로 기존 골조를 살린 대수선·외관 리모델링 전략이 유리\n• 층별 MD 재구성 및 임대 단가 정상화를 통한 밸류업 권장`,
+              },
+              {
+                kind: 'info',
+                title: '임대 효율 극대화 및 리스크 점검',
+                body: '• 대수선 범위 내 공용부·파사드 개선으로 신축급 외관 경쟁력 확보 가능\n• 건축물대장 위반건축물 여부 및 용도변경 시 주차대수 산정 기준 사전 확인 권장',
+              },
+            ]
+          : [
+              {
+                kind: 'info',
+                title: '수직 증축 및 공간 재배치 잠재력',
+                body: `• 법정 상한 용적률(${farMax ?? '-'}%) 대비 약 ${remainingFar ?? '-'}%p의 잔여 용적률 여유 확보\n• ${additionalAreaP !== '-' ? `상부층 수직 증축(약 ${additionalAreaP}평)을 통한 유효 임대면적 극대화` : '잔여 용적률 및 공간 재배치를 통한 유효 임대면적 개선 검토'}\n• 증축 시 임대면적 확대 효과 기대`,
+              },
+              {
+                kind: 'info',
+                title: '신축 재개발 시 사업성 극대화',
+                body: '• 향후 신축 시 기준 용적률 100% 완전 활용으로 자산 가치 상승 도모 가능\n• 지자체 건축 조례 및 공개공지 인센티브 완화 규정 연계 검토 권장\n• 도로 접면 여건 우수로 공사 진출입 및 일조권 사선제한 영향 최소화',
+              },
+            ],
+      },
     };
 }
 
@@ -336,18 +359,38 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
     const tenYearSavingsBil = (parseFloat(tenYearRentTotalBil) - parseFloat(tenYearOwnerCostBil)).toFixed(1);
     const futureAssetBil = (parseFloat(askPriceBil) * 1.25).toFixed(1);
     const netWealthGainBil = (parseFloat(futureAssetBil) - parseFloat(askPriceBil) + parseFloat(tenYearSavingsBil)).toFixed(1);
+    const rentMinusInterestNum = parseFloat(annualRentBil) - parseFloat(annualInterestBil);
+    const annualSavingsNum = parseFloat(annualSavingsBil);
+    const tenYearSavingsNum = parseFloat(tenYearSavingsBil);
+    const netWealthGainNum = parseFloat(netWealthGainBil);
+    const rentVsInterestDiffLabel =
+      rentMinusInterestNum >= 0
+        ? `연 +${rentMinusInterestNum.toFixed(2)}억원 절감`
+        : `연 ${Math.abs(rentMinusInterestNum).toFixed(2)}억원 이자 추가부담`;
+    const netAnnualDiffLabel =
+      annualSavingsNum >= 0
+        ? `연 +${annualSavingsNum.toFixed(2)}억원 순절감 (${savingsPercent}% 절감)`
+        : `연 ${Math.abs(annualSavingsNum).toFixed(2)}억원 순금융부담 (자산화 전환)`;
+    const tenYearDiffLabel =
+      tenYearSavingsNum >= 0
+        ? `${tenYearSavingsNum.toFixed(1)}억원 현금 유출 절감`
+        : `${Math.abs(tenYearSavingsNum).toFixed(1)}억원 추가 지출 (사옥 자산 전환)`;
+    const netWealthLabel =
+      netWealthGainNum >= 0
+        ? `+${netWealthGainNum.toFixed(1)}억원 (매각 시 세전 차익)`
+        : `-${Math.abs(netWealthGainNum).toFixed(1)}억원 (보수적 가정 시)`;
     const table1Rows: string[][] = [
-            ['비교 항목', `${areaSignal} 임차 유지`, `본 사옥 매입 운용 (${askPriceBil}억)`, '연간 차액 / 절감액'],
+            ['비교 항목', `${areaSignal} 임차 유지`, `본 사옥 매입 운용 (${askPriceBil}억)`, '연간 차액 / 효과'],
             ['보증금 / 자기자본', `보증금 ${depositBil}억원`, `자기자본 ${equityBil}억원 (LTV ${Math.round(ltv * 100)}%)`, '-'],
-            ['연간 임대료/금융이자', `연 ${annualRentBil}억원 (월 ${monthlyRentManwon.toLocaleString()}만)`, `연 ${annualInterestBil}억원 (대출 ${loanBil}억@${(loanRate * 100).toFixed(1)}%)`, `연 +${(parseFloat(annualRentBil) - parseFloat(annualInterestBil)).toFixed(2)}억원 절감`],
+            ['연간 임대료/금융이자', `연 ${annualRentBil}억원 (월 ${monthlyRentManwon.toLocaleString()}만)`, `연 ${annualInterestBil}억원 (대출 ${loanBil}억@${(loanRate * 100).toFixed(1)}%)`, rentVsInterestDiffLabel],
             ['부가 임대수익', '0원 (해당 없음)', monthlySubleaseManwon > 0 ? `연 ${annualSubleaseBil}억원 (월 ${monthlySubleaseManwon}만 수익)` : '0원 (전층 자가사용)', monthlySubleaseManwon > 0 ? `연 +${annualSubleaseBil}억원 수입` : '-'],
-            ['실질 연간 순비용', `연 ${annualRentBil}억원 (소멸성 비용)`, `연 ${netAnnualCostBil}억원 (실질 금융부담)`, `연 ${annualSavingsBil}억원 순절감 (${savingsPercent}% 절감)`],
+            ['실질 연간 순비용', `연 ${annualRentBil}억원 (소멸성 비용)`, `연 ${netAnnualCostBil}억원 (실질 금융부담)`, netAnnualDiffLabel],
           ];
     const table2Rows: string[][] = [
             ['구분 (10년 누적)', '임차 지속', '본 사옥 매입 보유', '비고'],
-            ['10년간 순 비용 지출', `${tenYearRentTotalBil}억원 (전액 소멸)`, `${tenYearOwnerCostBil}억원 (실질 이자·비용)`, `${tenYearSavingsBil}억원 현금 유출 절감`],
+            ['10년간 순 비용 지출', `${tenYearRentTotalBil}억원 (전액 소멸)`, `${tenYearOwnerCostBil}억원 (실질 이자·비용)`, tenYearDiffLabel],
             ['10년 후 부동산 자산가치', `0원 (보증금 ${depositBil}억 원금 회수)`, `약 ${futureAssetBil}억원 (지가 상승 반영)`, `${areaSignal} 토지 가치 형성`],
-            ['10년 후 법인 순자산 기여', `-${tenYearRentTotalBil}억원`, `+${netWealthGainBil}억원 (매각 시 세전 차익)`, '법인 재무제표 획기적 개선'],
+            ['10년 후 법인 순자산 기여', `-${tenYearRentTotalBil}억원`, netWealthLabel, '법인 자산 구조 전환'],
           ];
     const callouts = [
             {

@@ -473,12 +473,13 @@ export function MagazineQuickDraftCard({
           <button
             type="button"
             data-testid="ai-draft-btn"
+            data-ai-action="true"
             onClick={handleAiDraft}
             disabled={isBusy}
             aria-busy={loading}
-            className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+            className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-extrabold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
               isStaleDraft || onApplyFullEdition
-                ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
+                ? "border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] text-[#312E81]"
                 : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
             }`}
           >
@@ -488,7 +489,10 @@ export function MagazineQuickDraftCard({
                 <span>{onApplyFullEdition ? "제목·브리핑 쓰는 중…" : "AI가 쓰는 중…"}</span>
               </>
             ) : onApplyFullEdition ? (
-              <span>제목·브리핑만 다시 쓰기</span>
+              <>
+                <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
+                <span>제목·브리핑만 다시 쓰기</span>
+              </>
             ) : (
               <>
                 <Sparkles className="h-4 w-4 opacity-90" aria-hidden="true" />
@@ -581,11 +585,13 @@ export function MagazineQuickDraftCard({
                   <button
                     type="button"
                     data-testid="ai-recluster-by-tone-btn"
+                    data-ai-action="true"
                     disabled={isReclustering}
                     onClick={() => onReclusterWithTone(effectiveToneStance)}
-                    className="min-h-[44px] rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#1D1D1F] hover:bg-[#F1F5F9] disabled:opacity-60 transition cursor-pointer"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-3 py-1.5 text-sm font-extrabold text-[#312E81] disabled:opacity-60 transition cursor-pointer"
                   >
-                    {isReclustering ? "이슈 재구성 중…" : "이 온도로 이슈 5선 맞추기"}
+                    <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
+                    <span>{isReclustering ? "이슈 재구성 중…" : "이 온도로 이슈 5선 맞추기"}</span>
                   </button>
                 )}
               </div>

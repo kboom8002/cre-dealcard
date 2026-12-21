@@ -11,6 +11,7 @@ import {
 } from "@/components/workspace/RentRollGrid";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
+import { simulateJeonseToMonthlyConversion } from "@/lib/rent-roll/convert-incomplete-to-unconfirmed";
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 
 const RentRollUnifiedIntake = dynamic(
@@ -122,12 +123,14 @@ export interface ImEditorPanelsProps {
   actionAlertCode?: string | null;
   missingRentRollCount?: number;
   likelyIntegratedCount?: number;
+  likelyJeonseCount?: number;
   imGfaPyung?: number | null;
   targetAreaBand?: string | null;
   is422Recovering?: boolean;
   onOpenStatutoryModal?: () => void;
   onConvertIncompleteToUnconfirmed?: () => void;
   onConvertIncompleteToMergedContract?: () => void;
+  onConvertDepositOnlyToJeonse?: () => void;
   onJumpFirstMissingRentRoll?: () => void;
   onSyncDealCardArea?: () => void;
   onDetachAsNewIm?: () => void;
@@ -311,12 +314,14 @@ export function ImEditorPanels({
   actionAlertCode,
   missingRentRollCount,
   likelyIntegratedCount,
+  likelyJeonseCount,
   imGfaPyung,
   targetAreaBand,
   is422Recovering,
   onOpenStatutoryModal,
   onConvertIncompleteToUnconfirmed,
   onConvertIncompleteToMergedContract,
+  onConvertDepositOnlyToJeonse,
   onJumpFirstMissingRentRoll,
   onSyncDealCardArea,
   onDetachAsNewIm,
@@ -833,12 +838,14 @@ export function ImEditorPanels({
         actionAlertCode={actionAlertCode}
         missingRentRollCount={missingRentRollCount}
         likelyIntegratedCount={likelyIntegratedCount}
+        likelyJeonseCount={likelyJeonseCount}
         imGfaPyung={imGfaPyung}
         targetAreaBand={targetAreaBand}
         isRecovering={is422Recovering}
         onOpenStatutoryModal={onOpenStatutoryModal}
         onConvertIncompleteToUnconfirmed={onConvertIncompleteToUnconfirmed}
         onConvertIncompleteToMergedContract={onConvertIncompleteToMergedContract}
+        onConvertDepositOnlyToJeonse={onConvertDepositOnlyToJeonse}
         onJumpFirstMissingRentRoll={onJumpFirstMissingRentRoll}
         onSyncDealCardArea={onSyncDealCardArea}
         onDetachAsNewIm={onDetachAsNewIm}
@@ -2491,6 +2498,58 @@ export function ImEditorPanels({
                   )}
                 </div>
               </div>
+              {(() => {
+                const jeonseSummary = summarizeRentRollContracts(rentRoll);
+                if (jeonseSummary.jeonseUnitCount <= 0 || !onChangeExpectedRentRoll) return null;
+                return (
+                  <div
+                    data-testid="im-jeonse-conversion-bar"
+                    className="rounded-md border border-sky-300 bg-sky-50/80 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm text-sky-950"
+                  >
+                    <span className="font-bold break-keep">
+                      전세 {jeonseSummary.jeonseUnitCount}개 호실(전세금 합계{" "}
+                      {jeonseSummary.jeonseDepositManwon.toLocaleString()}만 원)이 있습니다. 월세 전환 기대수익률을 바로 계산할 수 있어요.
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 font-bold">
+                        <span>연 전환율</span>
+                        <input
+                          type="number"
+                          step="0.1"
+                          min="1"
+                          max="20"
+                          aria-label="전세 월세 전환율(%)"
+                          data-testid="im-jeonse-conversion-rate-input"
+                          defaultValue="5.5"
+                          id="im-jeonse-rate-field"
+                          className="w-18 min-h-[44px] rounded-md border border-[#64748B] bg-white px-2 py-1 text-right font-extrabold text-sm text-[#0F172A] tabular-nums"
+                        />
+                        <span>%</span>
+                      </label>
+                      <button
+                        type="button"
+                        data-testid="im-jeonse-simulate-btn"
+                        onClick={() => {
+                          const rateEl = document.getElementById(
+                            "im-jeonse-rate-field"
+                          ) as HTMLInputElement | null;
+                          const rateVal = Number(rateEl?.value || 5.5) || 5.5;
+                          const baseRows =
+                            expectedRentRoll.length > 0 &&
+                            expectedRentRoll.some((r) => r.status === "jeonse")
+                              ? expectedRentRoll
+                              : rentRoll;
+                          const sim = simulateJeonseToMonthlyConversion(baseRows, rateVal);
+                          onChangeExpectedRentRoll(sim.nextRows);
+                        }}
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-extrabold text-white transition cursor-pointer whitespace-nowrap"
+                      >
+                        {`전세 ${jeonseSummary.jeonseUnitCount}개 호실 월세 전환 시뮬레이션 채우기`}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
               {hasExpectedData && (
                 <div
                   data-testid="im-expected-comparison-card"
@@ -2645,26 +2704,14 @@ export function ImEditorPanels({
           headerAction={
             <div className="flex flex-wrap items-center gap-1.5">
               {activeEditorTab === "axios_brief" && selectedItemActionsNode}
-              {allAxiosHighlightsEmpty ? (
-                <button
-                  type="button"
-                  data-testid="im-axios-ai-recluster-btn"
-                  disabled={isAiPointsBusy}
-                  onClick={onReclusterImAxios}
-                  className={WORKBENCH_V4.tier3Utility}
-                >
-                  {isAiPointsBusy ? TERMS.aiWriting : TERMS.aiWriteButton}
-                </button>
-              ) : (
-                <GenerativeActionButton
-                  testId="im-axios-ai-recluster-btn"
-                  busy={isAiPointsBusy}
-                  busyLabel={TERMS.aiWriting}
-                  onClick={onReclusterImAxios}
-                >
-                  {TERMS.aiWriteButton}
-                </GenerativeActionButton>
-              )}
+              <GenerativeActionButton
+                testId="im-axios-ai-recluster-btn"
+                busy={isAiPointsBusy}
+                busyLabel={TERMS.aiWriting}
+                onClick={onReclusterImAxios}
+              >
+                {TERMS.aiWriteButton}
+              </GenerativeActionButton>
             </div>
           }
           bodyClassName="p-4 space-y-3.5"

@@ -17,6 +17,10 @@ import {
   computeLandPriceRateStats,
   getRegionalLandPriceRateSeries,
 } from '@/lib/external/rone-api';
+import {
+  computeDisplayedLandPriceMetrics,
+  fmtSignedPct,
+} from '../land-price-metrics';
 
 export interface BuildBasicLocationRightParams {
   ssot?: any;
@@ -181,33 +185,46 @@ export function computeLocationFourGrades(params: {
           address: address || undefined,
         })
       : null;
-  const cagrVal =
-    landPriceHistory?.cagrPct != null && Number.isFinite(Number(landPriceHistory.cagrPct))
-      ? Number(landPriceHistory.cagrPct)
-      : null;
+  const lphMetrics = computeDisplayedLandPriceMetrics(landPriceHistory, { maxYears: 10 });
+  const cagrVal = lphMetrics.fullSpanCagrPct;
 
   if (roneSeries && Array.isArray(roneSeries.points) && roneSeries.points.length >= 2) {
     const last5 = roneSeries.points.slice(-5);
     const stats = computeLandPriceRateStats(last5);
     const rate = stats.geometricMeanPct;
     const shortRegion = roneSeries.regionName.replace(/^서울(?:특별시)?\s+/, '');
-    marketBasis = `${shortRegion} 지가 연 ${rate >= 0 ? '+' : ''}${rate.toFixed(2)}%`;
+    marketBasis = `${shortRegion} 지가 연 ${fmtSignedPct(rate, 2)}`;
     if (rate >= 3.0) marketAuto = '우수';
     else if (rate >= 1.5) marketAuto = '양호';
     else if (rate >= 0) marketAuto = '보통';
     else marketAuto = '보완 필요';
   } else if (cagrVal !== null) {
-    const ptsCount = Array.isArray(landPriceHistory?.history) ? landPriceHistory!.history!.length : 0;
-    const spanYrs = ptsCount >= 2 ? Math.max(1, ptsCount - 1) : 0;
+    const spanYrs =
+      lphMetrics.spanYears > 0
+        ? lphMetrics.spanYears
+        : Array.isArray(landPriceHistory?.history) && landPriceHistory!.history!.length >= 2
+          ? Math.max(1, landPriceHistory!.history!.length - 1)
+          : 0;
     const yrs = spanYrs > 0 ? `${spanYrs}년 ` : '';
+    const recent5Clause =
+      lphMetrics.displayedPoints.length >= 7 &&
+      lphMetrics.recent5CagrPct !== null &&
+      lphMetrics.recent5CagrPct < 0 &&
+      cagrVal >= 0
+        ? ` (최근 5년 ${fmtSignedPct(lphMetrics.recent5CagrPct, 1)})`
+        : '';
     if (landPriceHistory?.source === 'synthetic_sample') {
-      marketBasis = `공시지가 예시 ${yrs}연 ${cagrVal >= 0 ? '+' : ''}${cagrVal.toFixed(1)}% (가상 · 조회 전)`;
+      marketBasis = `공시지가 예시 ${yrs}연 ${fmtSignedPct(cagrVal, 1)} (가상 · 조회 전)`;
       marketAuto = '확인 필요';
     } else {
-      marketBasis = `개별공시지가 ${yrs}연 ${cagrVal >= 0 ? '+' : ''}${cagrVal.toFixed(1)}%`;
-      if (cagrVal >= 4.0) marketAuto = '우수';
-      else if (cagrVal >= 2.0) marketAuto = '양호';
-      else if (cagrVal >= 0) marketAuto = '보통';
+      marketBasis = `개별공시지가 ${yrs}연 ${fmtSignedPct(cagrVal, 1)}${recent5Clause}`;
+      const effectiveGradeRate =
+        lphMetrics.recent5CagrPct !== null && lphMetrics.recent5CagrPct < 0
+          ? Math.min(cagrVal, 1.0)
+          : cagrVal;
+      if (effectiveGradeRate >= 4.0) marketAuto = '우수';
+      else if (effectiveGradeRate >= 2.0) marketAuto = '양호';
+      else if (effectiveGradeRate >= 0) marketAuto = '보통';
       else marketAuto = '보완 필요';
     }
   } else {

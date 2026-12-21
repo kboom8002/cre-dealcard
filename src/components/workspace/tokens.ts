@@ -162,6 +162,8 @@ export const WORKBENCH_V4 = {
     "w-full min-h-[56px] rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-base shadow-xs transition-colors cursor-pointer disabled:opacity-50",
   tier2Action:
     "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-white px-3.5 py-2 text-sm font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
+  aiAction:
+    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-[#312E81] px-3.5 py-2 text-sm font-extrabold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
   tier3Utility:
     "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-[#334155] px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap",
   choiceIdle:

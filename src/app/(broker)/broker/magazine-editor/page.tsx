@@ -414,59 +414,58 @@ function MagazineEditorWorkspace() {
           {(() => {
             return (
               <>
-                <div className="flex flex-col sm:flex-row sm:items-stretch gap-1.5">
-                  <div
-                    role="tablist"
-                    aria-label="뉴스레터 작성 3단계"
-                    className="grid w-full sm:flex-1 grid-cols-3 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
-                  >
-                    {PRIMARY_STEP_TABS.map((tab) => {
-                      const selected = s.activeStep === tab.key;
-                      const isStaleContentDraft =
-                        tab.key === "content" && isContentStaleBanner;
-                      const isDone =
-                        tab.key === "title"
-                          ? s.headline.trim().length > 0
-                          : tab.key === "content"
-                            ? isAllEnabledContentAuthored && !isStaleContentDraft
-                            : tab.key === "send"
-                              ? s.isPublished && s.saveState === "saved"
-                              : false;
-                      return (
-                        <button
-                          key={tab.key}
-                          type="button"
-                          role="tab"
-                          id={`newsletter-tab-${tab.key}`}
-                          aria-selected={selected}
-                          aria-controls={`newsletter-panel-${tab.key}`}
-                          data-testid={`step-tab-${tab.key}`}
-                          data-done={isDone ? "true" : "false"}
-                          onClick={() => {
-                            sync.cancelPendingFocus();
-                            s.handleSelectStep(tab.key);
-                          }}
-                          className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer ${
-                            selected
-                              ? "bg-white text-slate-900 shadow-2xs border border-[#CBD5E1]"
-                              : "text-[#475569] hover:text-slate-900 hover:bg-white/60 border border-transparent"
-                          }`}
-                        >
-                          <span className="whitespace-nowrap">{tab.label}</span>
-                          {isStaleContentDraft ? (
-                            <span
-                              aria-hidden="true"
-                              className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
-                            />
-                          ) : isDone ? (
-                            <span className="text-[#047857] shrink-0" aria-label="완료">
-                              ✓<span className="sr-only">완료</span>
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div
+                  role="tablist"
+                  aria-label="뉴스레터 작성 단계"
+                  data-testid="newsletter-step-bar"
+                  className="grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
+                >
+                  {PRIMARY_STEP_TABS.map((tab) => {
+                    const selected = s.activeStep === tab.key;
+                    const isStaleContentDraft =
+                      tab.key === "content" && isContentStaleBanner;
+                    const isDone =
+                      tab.key === "title"
+                        ? s.headline.trim().length > 0
+                        : tab.key === "content"
+                          ? isAllEnabledContentAuthored && !isStaleContentDraft
+                          : tab.key === "send"
+                            ? s.isPublished && s.saveState === "saved"
+                            : false;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        id={`newsletter-tab-${tab.key}`}
+                        aria-selected={selected}
+                        aria-controls={`newsletter-panel-${tab.key}`}
+                        data-testid={`step-tab-${tab.key}`}
+                        data-done={isDone ? "true" : "false"}
+                        onClick={() => {
+                          sync.cancelPendingFocus();
+                          s.handleSelectStep(tab.key);
+                        }}
+                        className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                          selected
+                            ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
+                            : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+                        }`}
+                      >
+                        <span className="whitespace-nowrap">{tab.label}</span>
+                        {isStaleContentDraft ? (
+                          <span
+                            aria-hidden="true"
+                            className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
+                          />
+                        ) : isDone ? (
+                          <span className="text-[#047857] shrink-0" aria-label="완료">
+                            ✓<span className="sr-only">완료</span>
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                   <button
                     type="button"
                     role="tab"
@@ -478,13 +477,13 @@ function MagazineEditorWorkspace() {
                       sync.cancelPendingFocus();
                       s.handleSelectStep(HISTORY_STEP_TAB.key);
                     }}
-                    className={`min-h-[44px] w-full sm:w-auto rounded-lg border px-3 py-1.5 text-sm font-bold transition-colors flex items-center justify-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                       s.activeStep === "history"
-                        ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
-                        : "border-[#CBD5E1] bg-white text-[#475569] hover:bg-[#F8FAFC]"
+                        ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
+                        : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                     }`}
                   >
-                    <span>{HISTORY_STEP_TAB.label}</span>
+                    <span className="whitespace-nowrap">{HISTORY_STEP_TAB.label}</span>
                   </button>
                 </div>
                 {isContentStaleBanner && (
@@ -1024,26 +1023,6 @@ function MagazineEditorWorkspace() {
 
   const previewSlot = (
     <div data-testid="magazine-preview-slot" className="space-y-3 text-slate-900">
-      <div
-        className={
-          previewLifecycle === "published_dirty"
-            ? "sticky -top-3 z-20 -mx-3 -mt-3 bg-[#F5F5F7] px-3 pt-2.5 pb-2 shadow-[0_6px_12px_-8px_rgba(15,23,42,0.18)]"
-            : previewLifecycle === "live_draft"
-            ? "sr-only"
-            : ""
-        }
-      >
-        <PreviewCausalityBar
-          lifecycle={previewLifecycle}
-          compactLiveDraft
-          onResyncPublished={() => void dispatch.handleServerSave({ saveAsDraft: false })}
-          isSyncing={dispatch.sending || s.saveState === "saving"}
-          liveUrl={s.isPublished ? activeReaderPreviewUrl : null}
-          liveUrlLabel="공개 독자 화면 보기 ↗"
-          liveLinkTestId="preview-live-reader-link"
-        />
-      </div>
-
       <NewsletterPreviewBody
         previewLifecycle={previewLifecycle}
         activeUnitId={sync.activeUnitId}
@@ -1079,6 +1058,27 @@ function MagazineEditorWorkspace() {
         selectedDealCount={s.selectedDealIds.length}
         onJumpToStep={(step) => s.handleSelectStep(step)}
       />
+
+      <div
+        data-testid="magazine-preview-bottom-bar"
+        className={
+          previewLifecycle === "published_dirty"
+            ? "sticky bottom-0 z-20 -mx-3 bg-[#F5F5F7]/95 backdrop-blur-xs px-3 pt-2 pb-1.5"
+            : previewLifecycle === "live_draft"
+            ? "sr-only"
+            : ""
+        }
+      >
+        <PreviewCausalityBar
+          lifecycle={previewLifecycle}
+          compactLiveDraft
+          onResyncPublished={() => void dispatch.handleServerSave({ saveAsDraft: false })}
+          isSyncing={dispatch.sending || s.saveState === "saving"}
+          liveUrl={s.isPublished ? activeReaderPreviewUrl : null}
+          liveUrlLabel="공개 독자 화면 보기 ↗"
+          liveLinkTestId="preview-live-reader-link"
+        />
+      </div>
     </div>
   );
 

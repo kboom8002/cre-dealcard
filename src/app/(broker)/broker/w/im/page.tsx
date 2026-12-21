@@ -148,9 +148,11 @@ import {
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
 import {
+  convertDepositOnlyRowsToJeonse,
   convertIncompleteRowsToMergedContract,
   convertIncompleteRowsToUnconfirmed,
   detectLikelyIntegratedSiblingMap,
+  detectLikelyJeonseRowIds,
 } from "@/lib/rent-roll/convert-incomplete-to-unconfirmed";
 import { StatutoryDisclosureRecoveryModal } from "@/components/broker/StatutoryDisclosureRecoveryModal";
 import type { EditorialEditionId } from "@/domain/building/mobile-im/pptx/pptx-theme";
@@ -4208,6 +4210,40 @@ function ImWorkspaceInner() {
     rentRoll,
     actualContractSummary
   ).size;
+  const likelyJeonseCountForRecovery = detectLikelyJeonseRowIds(
+    rentRoll,
+    actualContractSummary
+  ).length;
+
+  const handleConvertDepositOnlyToJeonseAndRetry = () => {
+    const targetId = currentItem?.id || selectedIdRef.current;
+    const prevRows = rentRoll.map((r) => ({ ...r }));
+    const { nextRows, convertedCount } = convertDepositOnlyRowsToJeonse(
+      rentRoll,
+      actualContractSummary
+    );
+    if (convertedCount === 0) {
+      navigateToStep("rentroll", "error-jump");
+      return;
+    }
+    setRentRoll(nextRows);
+    syncCurrentItemPatch({ rentRoll: nextRows }, targetId);
+    setActionAlert(null);
+    setActionAlertCode(null);
+    pendingRetryGenerateRef.current = true;
+    showUndoToast({
+      message: `보증금만 입력된 ${convertedCount}개 호실을 '전세(월세 0원)'로 전환했습니다. 다시 발행을 진행합니다.`,
+      variant: "success",
+      durationMs: 5000,
+      undoAction: () => {
+        pendingRetryGenerateRef.current = false;
+        if (selectedIdRef.current === targetId) {
+          setRentRoll(prevRows);
+        }
+        syncCurrentItemPatch({ rentRoll: prevRows }, targetId);
+      },
+    });
+  };
 
   const handleConvertIncompleteRentRollToMergedAndRetry = () => {
     const targetId = currentItem?.id || selectedIdRef.current;
@@ -4767,12 +4803,14 @@ function ImWorkspaceInner() {
             actionAlertCode={actionAlertCode}
             missingRentRollCount={missingRentRollCountForRecovery}
             likelyIntegratedCount={likelyIntegratedCountForRecovery}
+            likelyJeonseCount={likelyJeonseCountForRecovery}
             imGfaPyung={imGfaPyungForRecovery}
             targetAreaBand={targetAreaBandForRecovery}
             is422Recovering={is422Recovering}
             onOpenStatutoryModal={() => setStatutoryModalOpen(true)}
             onConvertIncompleteToUnconfirmed={handleConvertIncompleteRentRollAndRetry}
             onConvertIncompleteToMergedContract={handleConvertIncompleteRentRollToMergedAndRetry}
+            onConvertDepositOnlyToJeonse={handleConvertDepositOnlyToJeonseAndRetry}
             onJumpFirstMissingRentRoll={() => {
               const targetObj = actualContractSummary.firstMissingFieldTarget;
               const firstMissingId =

@@ -43,6 +43,7 @@ export function resolveLeaseOccupancy(lease: LeaseLike): LeaseOccupancy {
   //  예: lease_state '공실' + 비고 '기존 자가사용. 희망 임대료…' → 공실 (비고의 '자가' 로 자가사용 오판 금지)
   if (state === '공실') return '공실';
   if (state === '자가사용') return '자가사용';
+  if (state === '전세' || str(l.status) === 'jeonse') return '임대중';
   if (state === '임대중') return '임대중';
 
   const rentNum = parseFlexibleLeaseAmountManwon(l.rent_manwon ?? l.monthly_rent_manwon ?? l.monthlyRentManwon ?? l.rent ?? 0);
@@ -68,6 +69,12 @@ export function resolveLeaseOccupancy(lease: LeaseLike): LeaseOccupancy {
 
 export const isVacantLeaseRow = (lease: LeaseLike): boolean => resolveLeaseOccupancy(lease) === '공실';
 export const isOwnerUseLeaseRow = (lease: LeaseLike): boolean => resolveLeaseOccupancy(lease) === '자가사용';
+export const isJeonseLeaseRow = (lease: LeaseLike): boolean => {
+  if (!lease) return false;
+  const l = lease as Record<string, any>;
+  const state = str(l.lease_state ?? l.leaseState);
+  return state === '전세' || str(l.status) === 'jeonse';
+};
 
 /** 공용·설비 공간 명칭 (괄호·공백 제거 후 완전 일치만 — '창고'는 임대 사례가 많아 제외) */
 const NON_LEASABLE_RE = /^(기계실|전기실|발전기실|보일러실|주차장|주차|계단실|관리실|경비실|방재실|물탱크실|공용|공용부|화장실)$/;

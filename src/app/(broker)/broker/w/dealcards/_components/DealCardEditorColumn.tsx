@@ -540,7 +540,7 @@ export function DealCardEditorColumn({
       })()}
 
       <div className="flex flex-col gap-4">
-        <div className={isAwaitingMemoGeneration ? "order-1" : "order-2"}>
+        <div className="order-1">
           {pairedMemoNode}
         </div>
 
@@ -551,7 +551,7 @@ export function DealCardEditorColumn({
           className={
             isAwaitingMemoGeneration
               ? "hidden"
-              : `order-1 space-y-4 rounded-[14px] transition-all duration-300 ${
+              : `order-2 space-y-4 rounded-[14px] transition-all duration-300 ${
                   showRefilledHighlight
                     ? "ring-2 ring-[#059669]/60 bg-white p-2 -m-2"
                     : ""

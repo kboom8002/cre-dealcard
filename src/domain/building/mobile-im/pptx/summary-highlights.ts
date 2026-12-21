@@ -27,6 +27,7 @@ import { resolveDisplayAreas } from './binder/display-areas';
 import { buildYieldSetFromBody } from '../yield-set';
 import { sanitizeImCopyLexicon } from '../im-copy-lexicon-ssot';
 import { formatPyeong } from '@/lib/utils/area-conversion';
+import { computeDisplayedLandPriceMetrics } from '../land-price-metrics';
 import { resolveHotelOperating } from './binder/broker-memo-facts';
 import { resolveBasicImLayoutProfile } from './basic-im-layout-profile';
 
@@ -1342,7 +1343,11 @@ export function extractSummaryFacts(input: ExtractFactsInput): SummaryFacts {
     devMaxFarPct: pos(devSpec.maxFAR ?? devSpec.maxFarPct),
     devUse: devUseKo,
     lease,
-    landPriceCagrPct: num(lph?.cagrPct),
+    landPriceCagrPct: (() => {
+      const lphM = computeDisplayedLandPriceMetrics(lph, { maxYears: 10 });
+      if (lphM.recent5CagrPct !== null && lphM.recent5CagrPct < 0) return undefined;
+      return lphM.fullSpanCagrPct ?? num(lph?.cagrPct);
+    })(),
     landPriceYears: Array.isArray(lph?.history) && lph.history.length >= 2 ? lph.history.length - 1 : undefined,
     isSyntheticLandPrice: lph?.source === 'synthetic_sample',
     ...(hasHotelData && hotelResolved

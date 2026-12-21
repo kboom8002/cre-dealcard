@@ -273,6 +273,9 @@ export function MobileRentRollCards({
         status,
         use: restoredUse,
         tenantName: restoredTenant,
+        ...(status === "jeonse"
+          ? { monthlyRentManwon: 0, monthlyRentInputState: "entered" as const }
+          : {}),
       });
     }
   };
@@ -513,6 +516,8 @@ export function MobileRentRollCards({
 
   const getStatusShortLabel = (st: RentRollStatus) => {
     switch (st) {
+      case "jeonse":
+        return "전세";
       case "vacant":
         return "공실";
       case "owner":
@@ -530,6 +535,8 @@ export function MobileRentRollCards({
 
   const getStatusHeaderLabel = (st: RentRollStatus) => {
     switch (st) {
+      case "jeonse":
+        return "전세 (월세 없음)";
       case "vacant":
         return "공실";
       case "owner":
@@ -1032,7 +1039,9 @@ export function MobileRentRollCards({
                         }
                         placeholder={
                           rentCanonState === "inactive"
-                            ? getStatusShortLabel(currentStatus)
+                            ? currentStatus === "jeonse"
+                              ? "전세 (0)"
+                              : getStatusShortLabel(currentStatus)
                             : "미입력 (0 포함)"
                         }
                         onFocus={() =>
@@ -1211,7 +1220,7 @@ export function MobileRentRollCards({
                 aria-labelledby={`mobile-rr-status-label-${currentRowKey}`}
                 className="grid grid-cols-2 sm:grid-cols-4 gap-2"
               >
-                {(["occupied", "merged_contract", "vacant", "unconfirmed"] as const).map((st) => {
+                {(["occupied", "jeonse", "vacant", "merged_contract"] as const).map((st) => {
                   const label = getStatusShortLabel(st);
                   const isSelected = currentStatus === st;
                   return (
@@ -1232,11 +1241,12 @@ export function MobileRentRollCards({
                 })}
               </div>
               {(showExtraStatuses ||
+                currentStatus === "unconfirmed" ||
                 currentStatus === "owner" ||
                 currentStatus === "free") && (
-                <div className="grid grid-cols-2 gap-2 mt-2">
+                <div className="grid grid-cols-3 gap-2 mt-2">
                   {(showExtraStatuses
-                    ? (["owner", "free"] as const)
+                    ? (["unconfirmed", "owner", "free"] as const)
                     : ([currentStatus] as const)
                   ).map((st) => {
                     const label = getStatusShortLabel(st);
@@ -1245,6 +1255,7 @@ export function MobileRentRollCards({
                       <button
                         key={st}
                         type="button"
+                        data-testid={`mobile-rr-status-${st}`}
                         onClick={() => handleStatusChange(safeFloorIndex, st)}
                         className={`min-h-[48px] py-2 px-2 rounded-lg text-sm font-bold border transition-all cursor-pointer whitespace-nowrap ${
                           isSelected

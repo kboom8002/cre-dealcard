@@ -391,6 +391,7 @@ export function buildMappedFloorLeasesAndVacancy(params: {
               : {};
           const effectiveStatus = resolveEffectiveRentRollStatus(r);
           const isVacant = effectiveStatus === 'vacant';
+          const isJeonse = effectiveStatus === 'jeonse';
           const isOwner = effectiveStatus === 'owner';
           const isUnconfirmed = effectiveStatus === 'unconfirmed';
           const isFree = effectiveStatus === 'free';
@@ -414,7 +415,7 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             (r.id && referencedParentIds.has(String(r.id)) ? String(r.id) : '');
 
           let suppressDuplicateAmounts = false;
-          if (dedupeGrpKey && effectiveStatus === 'occupied') {
+          if (dedupeGrpKey && (effectiveStatus === 'occupied' || isJeonse)) {
             if (seenAmountGroupKeys.has(dedupeGrpKey)) {
               suppressDuplicateAmounts = true;
             } else if (rawDepMan > 0 || rawRentMan > 0) {
@@ -425,7 +426,7 @@ export function buildMappedFloorLeasesAndVacancy(params: {
           const zeroOutAmounts =
             isVacant || isUnconfirmed || isFree || isMergedSecondary || suppressDuplicateAmounts;
           const depMan = zeroOutAmounts ? 0 : rawDepMan;
-          const rentMan = zeroOutAmounts ? 0 : rawRentMan;
+          const rentMan = zeroOutAmounts || isJeonse ? 0 : rawRentMan;
           const mgmtMan = zeroOutAmounts ? 0 : rawMgmtMan;
 
           const areaM2 = Number(r.area_m2 ?? r.area_sqm ?? r.areaSqm ?? 0);
@@ -499,15 +500,17 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             ).trim() || undefined;
           const leaseStateLabel = isVacant
             ? '공실'
-            : isOwner
-              ? '자가사용'
-              : isUnconfirmed
-                ? '미확인'
-                : isFree
-                  ? '무상임대'
-                  : isMergedSecondary
-                    ? '통합계약'
-                    : '임대중';
+            : isJeonse
+              ? '전세'
+              : isOwner
+                ? '자가사용'
+                : isUnconfirmed
+                  ? '미확인'
+                  : isFree
+                    ? '무상임대'
+                    : isMergedSecondary
+                      ? '통합계약'
+                      : '임대중';
           return {
             floor: normFloor,
             unit_label: normUnit,
@@ -530,9 +533,11 @@ export function buildMappedFloorLeasesAndVacancy(params: {
               : {}),
             rent_manwon: rentMan,
             rent_krw: rentMan * 10000,
-            ...(r.monthlyRentInputState || r.monthly_rent_input_state
-              ? { monthly_rent_input_state: r.monthlyRentInputState ?? r.monthly_rent_input_state }
-              : {}),
+            ...(isJeonse
+              ? { monthly_rent_input_state: 'entered' }
+              : r.monthlyRentInputState || r.monthly_rent_input_state
+                ? { monthly_rent_input_state: r.monthlyRentInputState ?? r.monthly_rent_input_state }
+                : {}),
             mgmt_fee_manwon: mgmtMan,
             lease_state: leaseStateLabel,
             is_vacant: isVacant,

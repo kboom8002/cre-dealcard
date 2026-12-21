@@ -11,6 +11,7 @@ import { summarizeRentRollContracts } from './summarize-contracts';
 
 export type RentRollStatus =
   | 'occupied'
+  | 'jeonse'
   | 'vacant'
   | 'owner'
   | 'unconfirmed'
@@ -699,6 +700,13 @@ export function parseTsvRentRoll(
     ) {
       status = 'merged_contract';
     } else if (
+      !/반전세/.test(combinedStatusText) &&
+      (/\bjeonse\b/i.test(rawStatusTrimmed) ||
+        /^전세(?:\s|\(|$)/.test(rawStatusTrimmed) ||
+        (/전세/.test(combinedStatusText) && parsedRent.manwon === 0))
+    ) {
+      status = 'jeonse';
+    } else if (
       rawStatusTrimmed.includes('미확인') ||
       rawStatusTrimmed.includes('unconfirmed') ||
       rawStatusTrimmed.includes('확인필요')
@@ -756,14 +764,14 @@ export function parseTsvRentRoll(
     const baseNote =
       trimmedNote &&
       trimmedNote !== '-' &&
-      !(headerMap?.statusIdx === undefined && /^(임대중|공실|자가|자가사용)$/.test(trimmedNote))
+      !(headerMap?.statusIdx === undefined && /^(임대중|전세|공실|자가|자가사용)$/.test(trimmedNote))
         ? trimmedNote
         : '';
     const statusParenMatch = rawStatus.trim().match(/\(([^)]+)\)/);
     const statusParenText = statusParenMatch?.[1]?.trim() || '';
     const cleanStatusNote =
       statusParenText &&
-      !/^(?:-|없음|해당없음|임대중|임차중|공실|자가|자가사용)$/i.test(statusParenText)
+      !/^(?:-|없음|해당없음|임대중|임차중|전세|공실|자가|자가사용)$/i.test(statusParenText)
         ? statusParenText
         : '';
     const cleanNote =
@@ -794,12 +802,17 @@ export function parseTsvRentRoll(
         ? { depositRawInput: parsedDep.rawInput ?? rawDeposit, depositParseError: parsedDep.errorKind }
         : {}),
       monthlyRentManwon:
-        (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
-        parsedRent.manwon === 0 &&
-        parsedRent.inputState !== 'invalid'
+        status === 'jeonse'
           ? 0
-          : parsedRent.manwon,
-      monthlyRentInputState: parsedRent.inputState,
+          : (status === 'vacant' || status === 'unconfirmed' || status === 'free') &&
+              parsedRent.manwon === 0 &&
+              parsedRent.inputState !== 'invalid'
+            ? 0
+            : parsedRent.manwon,
+      monthlyRentInputState:
+        status === 'jeonse' && parsedRent.inputState !== 'invalid'
+          ? 'entered'
+          : parsedRent.inputState,
       ...(parsedRent.inputState === 'invalid'
         ? { monthlyRentRawInput: parsedRent.rawInput ?? rawRent, monthlyRentParseError: parsedRent.errorKind }
         : {}),

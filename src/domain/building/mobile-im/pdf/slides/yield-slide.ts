@@ -1,6 +1,7 @@
 import { computeLandPriceRateStats, getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
 import { formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
 import { buildYieldSharedLabels } from '../../viewmodel';
+import { computeDisplayedLandPriceMetrics, fmtSignedPct } from '../../land-price-metrics';
 import type { VacancySplitVm } from '../../viewmodel/posture-v25/vacancy-split-vm';
 import type { HqCostCompareVm } from '../../viewmodel/posture-v25/hq-cost-compare-vm';
 import { esc, renderSlideChrome } from './vector-shared';
@@ -52,7 +53,7 @@ export function renderRoneSvgChart(
       ${barsSvg}
     </svg>
     <div class="rone-chart-meta">
-      <span>최근 5년 연평균 <strong>${stats.geometricMeanPct >= 0 ? '+' : ''}${stats.geometricMeanPct.toFixed(2)}%</strong> (누적 ${stats.cumulativePct >= 0 ? '+' : ''}${stats.cumulativePct.toFixed(1)}%)</span>
+      <span>최근 5년 연평균 <strong>${fmtSignedPct(stats.geometricMeanPct, 2)}</strong> (누적 ${fmtSignedPct(stats.cumulativePct, 1)})</span>
       <span class="src">※ 출처: 한국부동산원 전국지가변동률조사</span>
     </div>
   </div>`;
@@ -60,12 +61,13 @@ export function renderRoneSvgChart(
 
 export function renderLandPriceHistorySvgChart(
   points: Array<{ year: number | string; pricePerSqm?: number }>,
-  cagrPct: number,
+  _cagrPct: number,
   isBlind = false,
   priceSource?: string,
   isV25 = false,
 ): string {
-  const sliced = points.slice(-5);
+  const sliced = points.slice(-10);
+  const isDense = sliced.length > 6;
   const firstRaw = Number(sliced[0]?.pricePerSqm ?? 0) || 0;
   const pts = sliced.map((p) => {
     const rawSqm = Number(p.pricePerSqm ?? 0) || 0;
@@ -74,7 +76,12 @@ export function renderLandPriceHistorySvgChart(
     return {
       year: String(p.year),
       value: idxVal,
-      label: isBlind && firstRaw > 0 ? idxVal.toFixed(1) : isV25 ? manPerSqm.toLocaleString('ko-KR') : `${manPerSqm.toLocaleString('ko-KR')}만`,
+      label:
+        isBlind && firstRaw > 0
+          ? idxVal.toFixed(1)
+          : isV25 || isDense
+            ? manPerSqm.toLocaleString('ko-KR')
+            : `${manPerSqm.toLocaleString('ko-KR')}만`,
     };
   });
   if (pts.length === 0) return '';
@@ -85,7 +92,8 @@ export function renderLandPriceHistorySvgChart(
   const baseLineY = 216;
   const maxBarH = 162;
   const slotW = svgW / pts.length;
-  const barW = Math.min(54, slotW * 0.48);
+  const barW = Math.min(54, slotW * (isDense ? 0.56 : 0.48));
+  const fontSize = isDense ? '10.5' : '12.5';
 
   const barsSvg = pts
     .map((pt, idx) => {
@@ -98,8 +106,8 @@ export function renderLandPriceHistorySvgChart(
       const valColor = isLast ? 'var(--brassInk)' : 'var(--ink)';
       return `
         <rect x="${barX.toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="4" fill="${fill}" />
-        <text x="${(slotX + slotW / 2).toFixed(1)}" y="${(barY - 11).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${valColor}">${esc(pt.label)}</text>
-        <text x="${(slotX + slotW / 2).toFixed(1)}" y="${(baseLineY + 22).toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="${isLast ? '800' : '600'}" fill="${isLast ? 'var(--ink)' : 'var(--mute)'}">${esc(pt.year)}</text>
+        <text x="${(slotX + slotW / 2).toFixed(1)}" y="${(barY - 11).toFixed(1)}" text-anchor="middle" font-size="${fontSize}" font-weight="800" fill="${valColor}">${esc(pt.label)}</text>
+        <text x="${(slotX + slotW / 2).toFixed(1)}" y="${(baseLineY + 22).toFixed(1)}" text-anchor="middle" font-size="${fontSize}" font-weight="${isLast ? '800' : '600'}" fill="${isLast ? 'var(--ink)' : 'var(--mute)'}">${esc(pt.year)}</text>
       `;
     })
     .join('');
@@ -280,9 +288,10 @@ export function renderYieldSlide(
   const ronePts = Array.isArray(roneSeries?.points) ? roneSeries.points.slice(-5) : [];
   const roneStats = ronePts.length >= 2 ? computeLandPriceRateStats(ronePts) : { geometricMeanPct: 0, cumulativePct: 0 };
 
-  const lphPts = Array.isArray(data.landPriceHistory?.history) ? data.landPriceHistory.history.slice(-5) : [];
+  const lphMetrics = computeDisplayedLandPriceMetrics(data.landPriceHistory, { maxYears: 10 });
+  const lphPts = lphMetrics.displayedPoints;
   const hasLphData = lphPts.length >= 2;
-  const lphCagrPct = Number(data.landPriceHistory?.cagrPct ?? 0);
+  const lphCagrPct = Number(lphMetrics.fullSpanCagrPct ?? 0);
 
   const isInstitutionalPrimeOffice =
     Boolean(data.institutionalYieldMode) && askingPrice >= 100_000_000_000;
@@ -637,16 +646,16 @@ export function renderYieldSlide(
         <b>${blindLandDispHtml || (landPerPyMan >= 10000 ? `${(landPerPyMan / 10000).toFixed(2)}억/평 (${landPerPyMan.toLocaleString('ko-KR')}만 원)` : landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-')}</b>
       </div>
       <div class="yl-box${hasRoneData || hasLphData ? ' warm' : ''}">
-        <span>${isInstitutionalPrimeOffice ? '연면적 평당 매매가' : hasRoneData ? `${esc(roneSeries?.regionName || '권역')} 5년 연평균 지가변동` : hasLphData ? '개별공시지가 연평균 변동 (CAGR)' : '연면적 평당 매매가'}</span>
+        <span>${isInstitutionalPrimeOffice ? '연면적 평당 매매가' : hasRoneData ? `${esc(roneSeries?.regionName || '권역')} 5년 연평균 지가변동` : hasLphData ? esc(lphMetrics.kpiLabel) : '연면적 평당 매매가'}</span>
         <b>${
           isInstitutionalPrimeOffice
             ? gfaPerPyMan > 0
               ? `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`
               : '-'
             : hasRoneData
-              ? `${roneStats.geometricMeanPct >= 0 ? '+' : ''}${roneStats.geometricMeanPct.toFixed(2)}%`
+              ? fmtSignedPct(roneStats.geometricMeanPct, 2)
               : hasLphData
-                ? `${lphCagrPct >= 0 ? '+' : ''}${lphCagrPct.toFixed(1)}%`
+                ? esc(lphMetrics.kpiValue)
                 : gfaPerPyMan > 0
                   ? `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`
                   : '-'
@@ -656,7 +665,7 @@ export function renderYieldSlide(
 
   const rightHeaderTitle = hasRoneData
     ? `${roneSeries?.regionName || '권역'} 지가동향 및 토지 평당 매매가`
-    : `개별공시지가 추이(${lphPts[0]?.year || '2022'}~${lphPts[lphPts.length - 1]?.year || '2026'}) 및 토지 평당 매매가`;
+    : lphMetrics.panelHeaderTitle;
   const rightBadgeText = yieldLabels.rightBadgeText;
 
   const useUnifiedRightCard = !isInstitutionalPrimeOffice && (hasRoneData || hasLphData);

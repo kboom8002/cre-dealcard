@@ -175,6 +175,7 @@ export function resolveLeaseNote(l: {
   if (note && note !== '-' && !VACANT_MARK.test(note)) parts.push(note);
   const state = clean(l.lease_state);
   if (state === '자가사용' && !parts.some((p) => p.includes('자가'))) parts.push('자가사용');
+  if (state === '전세' && !parts.some((p) => p.includes('전세'))) parts.push('전세');
   if (clean(l.renewal_exercised) === '있음') parts.push('갱신요구권 행사');
   if (opts.includeFlags !== false) parts.push(...resolveLeaseFlags(l, parts.join(' ')));
   return parts.join(' · ');

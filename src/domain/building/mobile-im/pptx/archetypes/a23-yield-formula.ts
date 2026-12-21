@@ -16,6 +16,7 @@ import {
   type RegionalLandPriceRateSeries,
 } from '@/lib/external/rone-api';
 import { buildYieldSharedLabels } from '../../viewmodel';
+import { computeDisplayedLandPriceMetrics, fmtSignedPct } from '../../land-price-metrics';
 import type { VacancySplitVm } from '../../viewmodel/posture-v25/vacancy-split-vm';
 import type { HqCostCompareVm } from '../../viewmodel/posture-v25/hq-cost-compare-vm';
 
@@ -77,7 +78,8 @@ export function renderVerticalLandPriceChart(
 ): void {
   const { x, y, w, h, title, sourceText } = params;
   const isComfort = L.getEditionId() === 'heritage_comfort';
-  const pts = params.points.slice(-5);
+  const pts = params.points.slice(-10);
+  const isDense = pts.length > 6;
   slide.addText(title, {
     x, y, w, h: 0.22,
     fontFace: KR, fontSize: isComfort ? 9.8 : 9.0, bold: true, color: C.ink2, valign: 'middle', margin: 0,
@@ -101,7 +103,10 @@ export function renderVerticalLandPriceChart(
 
   const maxAbs = Math.max(0.5, ...pts.map((p) => Math.abs(p.value)));
   const slotW = w / pts.length;
-  const barW = Math.min(0.62, slotW * 0.50);
+  const barW = Math.min(0.62, slotW * (isDense ? 0.56 : 0.50));
+  const valFontSize = isDense ? 7.4 : isComfort ? 9.6 : 8.8;
+  const yrFontSize = isDense ? 7.4 : isComfort ? 9.6 : 8.8;
+  const cellPad = isDense ? 0.01 : 0.02;
 
   pts.forEach((pt, idx) => {
     const slotX = x + idx * slotW;
@@ -120,15 +125,15 @@ export function renderVerticalLandPriceChart(
     });
 
     slide.addText(pt.formattedLabel, {
-      x: slotX + 0.02, y: Math.max(y + 0.22, barY - valLabelH - barLabelGap), w: slotW - 0.04, h: valLabelH,
-      fontFace: NUM, fontSize: isComfort ? 9.6 : 8.8, bold: true, color: isLatest ? C.brass : C.ink,
+      x: slotX + cellPad, y: Math.max(y + 0.22, barY - valLabelH - barLabelGap), w: Math.max(0.18, slotW - cellPad * 2), h: valLabelH,
+      fontFace: NUM, fontSize: valFontSize, bold: true, color: isLatest ? C.brass : C.ink,
       align: 'center', valign: 'bottom', shrinkText: true, margin: 0,
     });
 
     slide.addText(String(pt.year), {
-      x: slotX + 0.02, y: plotBottom + 0.03, w: slotW - 0.04, h: xLabelH,
-      fontFace: NUM, fontSize: isComfort ? 9.6 : 8.8, bold: isLatest, color: isLatest ? C.ink : C.mute,
-      align: 'center', valign: 'top', margin: 0,
+      x: slotX + cellPad, y: plotBottom + 0.03, w: Math.max(0.18, slotW - cellPad * 2), h: xLabelH,
+      fontFace: NUM, fontSize: yrFontSize, bold: isLatest, color: isLatest ? C.ink : C.mute,
+      align: 'center', valign: 'top', shrinkText: true, margin: 0,
     });
   });
 
@@ -936,13 +941,11 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       ...(isSwiss || isComfort ? {} : { rectRadius: 0.08 }),
     });
 
-    const landHistoryPoints = hasLandHistory ? landPriceHistory.history.slice(-5) : [];
-    const landHistoryYearCount = landHistoryPoints.length || 5;
-    const lphFirstYr = String(landHistoryPoints[0]?.year || '2022');
-    const lphLastYr = String(landHistoryPoints[landHistoryPoints.length - 1]?.year || '2026');
+    const lphMetrics = computeDisplayedLandPriceMetrics(hasLandHistory ? landPriceHistory : null, { maxYears: 10 });
+    const landHistoryPoints = lphMetrics.displayedPoints;
     const headerTitle = hasRoneSeries
       ? `${roneSeries!.regionName} 지가동향 및 토지 평당 매매가`
-      : `개별공시지가 추이(${lphFirstYr}~${lphLastYr}) 및 토지 평당 매매가`;
+      : lphMetrics.panelHeaderTitle;
     slide.addText(headerTitle, {
       x: innerX, y: chartY + 0.09, w: innerW - 1.55, h: 0.26,
       color: C.ink, fontFace: KR, fontSize: isComfort ? 11.8 : 11.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
@@ -1000,12 +1003,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       hasRoneSeries && roneSeries && last5Stats
         ? {
             label: `${roneSeries.regionName} 최근 ${last5Points.length}년 연평균 지가변동률`,
-            value: `+${last5Stats.geometricMeanPct.toFixed(2)}% (${last5Points.length}년 누적 +${last5Stats.cumulativePct.toFixed(1)}%)`,
+            value: `${fmtSignedPct(last5Stats.geometricMeanPct, 2)} (${last5Points.length}년 누적 ${fmtSignedPct(last5Stats.cumulativePct, 1)})`,
             accent: true,
           }
         : {
-            label: '연평균 지가 변동률(CAGR)',
-            value: landPriceHistory?.cagrPct != null ? `+${landPriceHistory.cagrPct}%` : '-',
+            label: lphMetrics.kpiLabel,
+            value: lphMetrics.kpiValue,
             accent: true,
           },
     ];
@@ -1058,25 +1061,26 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         title: `${roneSeries.regionName} 연간 지가변동률 최근 ${vPoints.length}개년 (X축=연도)`,
         sourceText: `※ 출처: 한국부동산원 전국지가변동률조사(${roneSeries.statblId}) 기준`,
       });
-    } else if (hasLandHistory) {
+    } else if (hasLandHistory && landHistoryPoints.length > 0) {
       const isBlindChart = Boolean(d.isBlind);
       const isV25Bar = Boolean(d.isV25);
+      const isDenseHistory = landHistoryPoints.length > 6;
       const firstPx = Number(landHistoryPoints[0]?.pricePerSqm ?? 0) || 0;
-      const vPoints = landHistoryPoints.map((item: { year: string; pricePerSqm: number }) => {
+      const vPoints = landHistoryPoints.map((item) => {
         const idxVal = isBlindChart && firstPx > 0 ? (item.pricePerSqm / firstPx) * 100 : item.pricePerSqm;
+        const manRounded = Math.round(item.pricePerSqm / 10_000);
         return {
           year: item.year,
           value: idxVal,
           formattedLabel: isBlindChart && firstPx > 0
             ? idxVal.toFixed(1)
-            : isV25Bar
-              ? Math.round(item.pricePerSqm / 10_000).toLocaleString()
-              : `${Math.round(item.pricePerSqm / 10_000).toLocaleString()}만`,
+            : isV25Bar || isDenseHistory
+              ? manRounded.toLocaleString()
+              : `${manRounded.toLocaleString()}만`,
         };
       });
       const firstYrStr = String(vPoints[0]?.year || '2022');
       const lastYrStr = String(vPoints[vPoints.length - 1]?.year || '2026');
-      const yrSpan = Math.max(1, (Number(lastYrStr) - Number(firstYrStr)) || (vPoints.length - 1));
       const chartTitle = isBlindChart
         ? `개별공시지가 지수 추이 (${firstYrStr}=100, ${firstYrStr}~${lastYrStr}년)`
         : `개별공시지가 추이 (${firstYrStr}~${lastYrStr}, 만 원/㎡)`;

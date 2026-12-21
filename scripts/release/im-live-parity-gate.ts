@@ -283,6 +283,9 @@ async function auditOneBuilding(params: {
   let hasRentRollPoison = false;
   let hasGalleryPhotos = bodyPhotos.length === 0;
   const galleryBadCaptions: string[] = [];
+  const signCorruptions: string[] = [];
+  let yieldChartSpanOk = true;
+  let yieldLandKpiSummary = "N/A";
 
   for (let i = 0; i < slideEntries.length; i++) {
     const s = slideEntries[i];
@@ -290,6 +293,28 @@ async function auditOneBuilding(params: {
     const texts = extractSlideTexts(xml);
     const joined = texts.join(" | ");
     const imgs = extractSlideImages(zip, s.entryName);
+
+    for (const t of texts) {
+      if (/\+-\d/.test(t)) {
+        signCorruptions.push(`slide${i + 1}:${t}`);
+      }
+    }
+
+    if (/YIELD|투자수익률 분석/i.test(joined)) {
+      const kpiSpanMatch = joined.match(/개별공시지가 연평균 변동 \((\d{4})~(\d{4})\)/);
+      const chartSpanMatch = joined.match(/개별공시지가 (?:지수 )?추이 \((?:\d{4}=100, )?(\d{4})~(\d{4})/);
+      const kpiValMatch = texts.find((t) => /^[+-]?\d+\.\d+%(?:\s*\(최근 5년 [+-]?\d+\.\d+%\))?$/.test(t));
+      if (kpiSpanMatch) {
+        yieldLandKpiSummary = `${kpiSpanMatch[0]} => ${kpiValMatch || "(no val)"}`;
+        if (chartSpanMatch && (kpiSpanMatch[1] !== chartSpanMatch[1] || kpiSpanMatch[2] !== chartSpanMatch[2])) {
+          yieldChartSpanOk = false;
+        }
+        const spanNum = Number(kpiSpanMatch[2]) - Number(kpiSpanMatch[1]);
+        if (spanNum >= 6 && kpiValMatch && !kpiValMatch.includes("최근 5년")) {
+          yieldChartSpanOk = false;
+        }
+      }
+    }
 
     if (i === 0) {
       // Slide 1 Cover
@@ -368,6 +393,11 @@ async function auditOneBuilding(params: {
     name: "PPTX 사진 갤러리 (Photos & clean captions)",
     ok: hasGalleryPhotos && galleryBadCaptions.length === 0,
     detail: `photosEmbedded=${hasGalleryPhotos}, badCaptions=${JSON.stringify(galleryBadCaptions)}`,
+  });
+  checks.push({
+    name: "PPTX 차트·수치 기간 정합 & 부호 무결성 (Chart-KPI & Sign Honesty)",
+    ok: signCorruptions.length === 0 && yieldChartSpanOk,
+    detail: `kpi="${yieldLandKpiSummary}", signCorruptions=${JSON.stringify(signCorruptions)}`,
   });
 
   return { label, buildingId, docId: docRow.id, checks };

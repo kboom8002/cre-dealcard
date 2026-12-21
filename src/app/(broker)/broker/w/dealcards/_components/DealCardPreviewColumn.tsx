@@ -134,90 +134,6 @@ export function DealCardPreviewColumn({
 
   return (
     <div className="space-y-3" data-testid="dealcard-preview-slot">
-      <div
-        onClickCapture={(e) => {
-          void handleLivePreviewClickCapture(e);
-        }}
-        className={
-          lifecycle === "published_dirty"
-            ? "sticky -top-3 z-20 -mx-3 -mt-3 bg-[#F5F5F7] px-3 pt-2.5 pb-2 border-b border-[#CBD5E1]"
-            : lifecycle === "live_draft"
-            ? "sr-only"
-            : ""
-        }
-      >
-        <PreviewCausalityBar
-          lifecycle={lifecycle}
-          compactLiveDraft
-          publishedTitle={publishedHeadline}
-          draftTitle={effectiveCard4.headline}
-          fieldDiffs={fieldDiffs}
-          channelScopeNote="아래 버튼을 누르면 고객 링크 화면(/dc/...)에 바로 반영됩니다. 이미 카톡에 붙여 넣은 텍스트는 자동 변경되지 않습니다."
-          onResyncPublished={onResyncPublished}
-          resyncButtonLabel="수정한 내용 고객 화면에 반영하기"
-          liveUrl={liveUrl}
-          liveUrlLabel="고객 화면 열기 ↗"
-          liveLinkTestId="dealcard-live-link"
-        />
-        {lifecycle === "published_dirty" && publishedCard4 && (
-          <div
-            data-testid="dealcard-preview-version-toggle"
-            role="tablist"
-            aria-label="초안과 고객 링크 화면 전환"
-            className="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-white p-1 border border-amber-300"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={previewVersionMode === "draft"}
-              data-testid="dealcard-preview-mode-draft"
-              onClick={() => setPreviewVersionMode("draft")}
-              className={`min-h-[44px] px-2.5 py-1 rounded-lg text-sm font-bold cursor-pointer transition ${
-                previewVersionMode === "draft"
-                  ? "bg-amber-900 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              수정 중인 초안
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={previewVersionMode === "live"}
-              data-testid="dealcard-preview-mode-live"
-              onClick={() => setPreviewVersionMode("live")}
-              className={`min-h-[44px] px-2.5 py-1 rounded-lg text-sm font-bold cursor-pointer transition ${
-                previewVersionMode === "live"
-                  ? "bg-emerald-700 text-white"
-                  : "text-slate-700 hover:bg-slate-100"
-              }`}
-            >
-              지금 고객 링크 화면
-            </button>
-          </div>
-        )}
-      </div>
-
-      {lifecycle === "published_clean" && justResynced && onCopyResyncedSummary && (
-        <div
-          data-testid="dealcard-post-resync-copy-bar"
-          role="status"
-          className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
-        >
-          <span className="text-sm font-bold text-emerald-950">
-            링크 화면 반영 완료 · 카톡에도 바뀐 내용을 보내시겠어요?
-          </span>
-          <button
-            type="button"
-            data-testid="dealcard-post-resync-copy-btn"
-            onClick={onCopyResyncedSummary}
-            className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-extrabold cursor-pointer shrink-0"
-          >
-            새 요약문 다시 복사
-          </button>
-        </div>
-      )}
-
       {publishError && (
         <div
           role="alert"
@@ -272,6 +188,94 @@ export function DealCardPreviewColumn({
           hideModeTabs={hideModeTabs}
           lifecycle={previewVersionMode === "live" ? "published_clean" : lifecycle}
         />
+      )}
+
+      {/* 하단 비침습 슬림 동기화 상태바 (미리보기 상단 침습 원천 제거) */}
+      <div
+        data-testid="dealcard-preview-bottom-bar"
+        onClickCapture={(e) => {
+          void handleLivePreviewClickCapture(e);
+        }}
+        className={
+          lifecycle === "published_dirty"
+            ? "sticky bottom-0 z-20 pt-1 bg-[#F5F5F7]/95 backdrop-blur-xs"
+            : lifecycle === "live_draft"
+            ? "sr-only"
+            : ""
+        }
+      >
+        <PreviewCausalityBar
+          lifecycle={lifecycle}
+          compactLiveDraft
+          publishedTitle={publishedHeadline}
+          draftTitle={effectiveCard4.headline}
+          fieldDiffs={fieldDiffs}
+          channelScopeNote="반영 버튼을 누르면 고객 링크 화면(/dc/...)에 바로 반영됩니다. 이미 카톡에 붙여 넣은 텍스트는 자동 변경되지 않습니다."
+          onResyncPublished={onResyncPublished}
+          resyncButtonLabel="수정한 내용 고객 화면에 반영하기"
+          liveUrl={liveUrl}
+          liveUrlLabel="고객 화면 열기 ↗"
+          liveLinkTestId="dealcard-live-link"
+          extraControlsSlot={
+            lifecycle === "published_dirty" && publishedCard4 ? (
+              <div
+                data-testid="dealcard-preview-version-toggle"
+                role="tablist"
+                aria-label="초안과 고객 링크 화면 전환"
+                className="grid grid-cols-2 gap-1 rounded-xl bg-white p-1 border border-amber-300"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewVersionMode === "draft"}
+                  data-testid="dealcard-preview-mode-draft"
+                  onClick={() => setPreviewVersionMode("draft")}
+                  className={`min-h-[44px] px-2.5 py-1 rounded-lg text-sm font-bold cursor-pointer transition ${
+                    previewVersionMode === "draft"
+                      ? "bg-amber-900 text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  수정 중인 초안
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={previewVersionMode === "live"}
+                  data-testid="dealcard-preview-mode-live"
+                  onClick={() => setPreviewVersionMode("live")}
+                  className={`min-h-[44px] px-2.5 py-1 rounded-lg text-sm font-bold cursor-pointer transition ${
+                    previewVersionMode === "live"
+                      ? "bg-emerald-700 text-white"
+                      : "text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  지금 고객 링크 화면
+                </button>
+              </div>
+            ) : undefined
+          }
+        />
+      </div>
+
+      {lifecycle === "published_clean" && justResynced && onCopyResyncedSummary && (
+        <div
+          data-testid="dealcard-post-resync-copy-bar"
+          role="status"
+          className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="text-sm font-bold text-emerald-950">
+            링크 화면 반영 완료 · 카톡에도 바뀐 내용을 보내시겠어요?
+          </span>
+          <button
+            type="button"
+            data-testid="dealcard-post-resync-copy-btn"
+            onClick={onCopyResyncedSummary}
+            className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-extrabold cursor-pointer shrink-0"
+          >
+            새 요약문 다시 복사
+          </button>
+        </div>
       )}
 
       {/* 브로커 전용 다음 작업 (고객 미리보기 프레임 바깥 분리, DEAL-19) */}

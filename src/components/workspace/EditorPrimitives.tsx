@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Sparkles } from "lucide-react";
 import { WORKBENCH_V4 } from "./tokens";
 
 export interface EditorSectionCardProps {
@@ -147,23 +148,34 @@ export function GenerativeActionButton({
 }: GenerativeActionButtonProps) {
   const sizeClass =
     size === "lg" ? "min-h-[48px] px-4 py-2.5 text-base" : "min-h-[44px] px-3.5 py-2 text-sm";
-  const toneClass =
-    variant === "secondary"
-      ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#1E293B]"
-      : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white";
+  const isSecondary = variant === "secondary";
+  const toneClass = isSecondary
+    ? "border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] text-[#312E81] font-extrabold"
+    : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white font-bold";
+  const resolvedIcon =
+    icon !== undefined ? (
+      icon
+    ) : (
+      <Sparkles
+        className={`h-4 w-4 shrink-0 ${isSecondary ? "text-[#4F46E5]" : "text-indigo-300"}`}
+        aria-hidden="true"
+      />
+    );
   return (
     <button
       type="button"
       data-testid={dataTestId ?? testId}
+      data-ai-action="true"
+      data-solid-button={!isSecondary ? "true" : undefined}
       aria-label={ariaLabel}
       aria-busy={busy}
       title={title}
       disabled={disabled || busy}
       onMouseDown={onMouseDown}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
     >
-      {icon}
+      {resolvedIcon}
       <span>{busy && busyLabel ? busyLabel : children}</span>
     </button>
   );

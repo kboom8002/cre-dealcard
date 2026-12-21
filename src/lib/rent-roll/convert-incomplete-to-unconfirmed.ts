@@ -1,5 +1,8 @@
 import type { RentRollRowItem } from "./tsv-parser";
 import {
+  getRentRollRowDepositManwon,
+  resolveEffectiveRentRollStatus,
+  resolveRentRollRowAmountState,
   summarizeRentRollContracts,
   type RentRollContractSummary,
 } from "./summarize-contracts";
@@ -190,5 +193,133 @@ export function convertIncompleteRowsToMergedContract(
     convertedIds,
     convertedFloorLabels,
     nextSummary: summarizeRentRollContracts(nextRows),
+  };
+}
+
+/**
+ * Detects occupied rows where deposit (> 0) is entered but monthly rent is missing —
+ * the exact signature of a Korean Jeonse (전세) unit entered before switching status to 'jeonse'.
+ */
+export function detectLikelyJeonseRowIds(
+  rows: readonly RentRollRowItem[],
+  precomputedSummary?: Pick<RentRollContractSummary, "missingDepositRowIds" | "missingRentRowIds">,
+): string[] {
+  const summary = precomputedSummary ?? summarizeRentRollContracts(rows);
+  const missingRentSet = new Set(summary.missingRentRowIds ?? []);
+  const missingDepSet = new Set(summary.missingDepositRowIds ?? []);
+  const out: string[] = [];
+  for (const row of rows) {
+    const id = String(row.id ?? "");
+    if (!id) continue;
+    const st = resolveEffectiveRentRollStatus(row);
+    if (st !== "occupied") continue;
+    const dep = getRentRollRowDepositManwon(row);
+    const depState = resolveRentRollRowAmountState(row, "deposit");
+    if (dep > 0 && depState === "entered" && missingRentSet.has(id) && !missingDepSet.has(id)) {
+      out.push(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * 1-click 422 recovery: converts deposit-only occupied rows into `status: "jeonse"` (monthlyRent = 0 confirmed).
+ */
+export function convertDepositOnlyRowsToJeonse(
+  rows: readonly RentRollRowItem[],
+  precomputedSummary?: Pick<RentRollContractSummary, "missingDepositRowIds" | "missingRentRowIds">,
+): ConvertIncompleteResult {
+  const candidateIds = new Set(detectLikelyJeonseRowIds(rows, precomputedSummary));
+  if (candidateIds.size === 0) {
+    return {
+      nextRows: [...rows],
+      convertedCount: 0,
+      convertedIds: [],
+      convertedFloorLabels: [],
+      nextSummary: summarizeRentRollContracts(rows),
+    };
+  }
+  const convertedIds: string[] = [];
+  const convertedFloorLabels: string[] = [];
+  const nextRows = rows.map((row) => {
+    const id = String(row.id ?? "");
+    if (id && candidateIds.has(id)) {
+      convertedIds.push(id);
+      const label = extractFloorLabel(row);
+      if (label) convertedFloorLabels.push(label);
+      return {
+        ...row,
+        status: "jeonse" as const,
+        monthlyRentManwon: 0,
+        monthlyRentInputState: "entered" as const,
+      };
+    }
+    return row;
+  });
+  return {
+    nextRows,
+    convertedCount: convertedIds.length,
+    convertedIds,
+    convertedFloorLabels,
+    nextSummary: summarizeRentRollContracts(nextRows),
+  };
+}
+
+/**
+ * Simulates converting 'jeonse' rows into standard commercial monthly-rent leases (`status: "occupied"`)
+ * at `annualConversionRatePct` (default 5.5%/yr), leaving a 10-month security deposit (`전환보증금 = 전환월세 × 10`)
+ * and converting the remaining Jeonse deposit into monthly rent.
+ */
+export function simulateJeonseToMonthlyConversion(
+  sourceRows: readonly RentRollRowItem[],
+  annualConversionRatePct = 5.5,
+): {
+  nextRows: RentRollRowItem[];
+  convertedCount: number;
+  effectiveRatePct: number;
+} {
+  const clampedRate = Math.round(Math.max(0.5, Math.min(25, Number(annualConversionRatePct) || 5.5)) * 100) / 100;
+  const r = clampedRate / 100;
+  let convertedCount = 0;
+
+  const nextRows: RentRollRowItem[] = sourceRows.map((row) => {
+    const st = resolveEffectiveRentRollStatus(row);
+    if (st === "jeonse") {
+      const dep = getRentRollRowDepositManwon(row);
+      if (dep > 0) {
+        convertedCount += 1;
+        // D - 10*M = M * 12 / r  =>  M = (D * r) / (12 + 10 * r)
+        const tenMonthM = Math.max(1, Math.round((dep * r) / (12 + 10 * r)));
+        const useFullConversion = tenMonthM * 10 >= dep;
+        const nextRent = useFullConversion ? Math.max(1, Math.round((dep * r) / 12)) : tenMonthM;
+        const nextDep = useFullConversion ? 0 : nextRent * 10;
+        const simTag = `전세 ${dep.toLocaleString()}만→연 ${clampedRate}% 월세전환 가정`;
+        const prevNote = String(row.note ?? "").trim();
+        const cleanedPrevNote = prevNote.replace(/전세\s*[\d,]+만→연\s*[\d.]+%\s*월세전환\s*가정/g, "").replace(/\s*·\s*$/, "").trim();
+        const nextNote = cleanedPrevNote ? `${cleanedPrevNote} · ${simTag}` : simTag;
+        return {
+          ...row,
+          status: "occupied" as const,
+          depositManwon: nextDep,
+          depositInputState: "entered" as const,
+          monthlyRentManwon: nextRent,
+          monthlyRentInputState: "entered" as const,
+          note: nextNote,
+        };
+      }
+    }
+    if (st === "vacant") {
+      return {
+        ...row,
+        status: "occupied" as const,
+      };
+    }
+    return { ...row };
+  });
+
+  return {
+    nextRows,
+    convertedCount,
+    effectiveRatePct: clampedRate,
   };
 }

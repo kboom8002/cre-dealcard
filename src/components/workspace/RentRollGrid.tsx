@@ -882,6 +882,9 @@ export function RentRollGrid({
         status,
         use: restoredUse,
         tenantName: restoredTenant,
+        ...(status === "jeonse"
+          ? { monthlyRentManwon: 0, monthlyRentInputState: "entered" as const }
+          : {}),
       });
     }
   };
@@ -3367,6 +3370,7 @@ export function RentRollGrid({
               )}
               {rows.map((row, idx) => {
                 const effectiveStatus = resolveEffectiveRentRollStatus(row);
+                const isJeonse = effectiveStatus === "jeonse";
                 const isVacant = effectiveStatus === "vacant";
                 const isOwner = effectiveStatus === "owner";
                 const isUnconfirmed = effectiveStatus === "unconfirmed";
@@ -3674,7 +3678,9 @@ export function RentRollGrid({
                                   : depDisplay
                               }
                               placeholder={
-                                isMergedContract
+                                isJeonse
+                                  ? "전세 (0)"
+                                  : isMergedContract
                                   ? "통합"
                                   : isFree
                                   ? "무상"
@@ -3760,7 +3766,9 @@ export function RentRollGrid({
                                   : rentDisplay
                               }
                               placeholder={
-                                isMergedContract
+                                isJeonse
+                                  ? "전세 (0)"
+                                  : isMergedContract
                                   ? "통합"
                                   : isFree
                                   ? "무상"
@@ -3910,6 +3918,8 @@ export function RentRollGrid({
                         className={`min-h-[44px] w-full rounded-md border px-2 py-1 text-sm font-bold cursor-pointer outline-none focus:border-[#1D4ED8] ${
                           isVacant
                             ? "border-amber-300 bg-amber-50 text-[#92400E]"
+                            : isJeonse
+                            ? "border-sky-300 bg-sky-50 text-sky-950"
                             : isUnconfirmed
                             ? "border-orange-300 bg-orange-50 text-[#9A3412]"
                             : isOwner || isFree || isMergedContract
@@ -3918,6 +3928,7 @@ export function RentRollGrid({
                         }`}
                       >
                         <option value="occupied">임대 중</option>
+                        <option value="jeonse">전세 (월세 없음)</option>
                         <option value="unconfirmed">임대 여부 미확인</option>
                         <option value="vacant">공실</option>
                         <option value="owner">자가사용</option>

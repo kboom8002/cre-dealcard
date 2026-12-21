@@ -1094,12 +1094,13 @@ export function InboxEditorColumn({
                     <button
                       type="button"
                       data-testid="approve-gate-primary-btn"
+                      data-solid-button="true"
                       disabled={Boolean(busyAction) || !pendingGateEligibility.canApprove}
                       onClick={() => {
                         if (!pendingGateEligibility.canApprove) return;
                         onApproveAndSendIm(activeThread);
                       }}
-                      className="inline-flex min-h-[56px] flex-1 min-w-[200px] items-center justify-center rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-3 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
+                      className="inline-flex min-h-[56px] flex-1 min-w-[200px] items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-3 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
                     >
                       {busyAction === `approve:${activeThread.id}`
                         ? "승인 처리 중…"

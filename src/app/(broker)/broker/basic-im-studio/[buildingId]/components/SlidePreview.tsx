@@ -1766,7 +1766,7 @@ export function SlidePreview({
     const rawHistory: Array<{ year: number; pricePerSqm: number }> = Array.isArray(
       enrichment?.landPriceHistory?.history
     )
-      ? enrichment.landPriceHistory.history.slice(-5)
+      ? enrichment.landPriceHistory.history.slice(-10)
       : [];
     const hasRealLandHistory = rawHistory.length >= 2;
 

@@ -60,6 +60,7 @@ export interface CanonicalImFields {
 const PNU_19_RE = /^\d{19}$/;
 const VALID_RENT_STATUSES = new Set<RentRollRowItem["status"]>([
   "occupied",
+  "jeonse",
   "vacant",
   "owner",
   "free",
@@ -304,6 +305,9 @@ function normalizeCanonicalRentRollStatus(
   if (leaseState === "무상" || leaseState === "무상임대") {
     return "free";
   }
+  if (leaseState === "전세") {
+    return "jeonse";
+  }
   if (
     leaseState === "자가사용" ||
     leaseState === "자가" ||
@@ -424,14 +428,17 @@ export function resolveCanonicalRentRoll(
 
     const depositInputState =
       r.depositInputState ??
-      (depNum === undefined && (status === "occupied" || status === "unconfirmed")
+      (depNum === undefined &&
+      (status === "occupied" || status === "jeonse" || status === "unconfirmed")
         ? ("missing" as const)
         : undefined);
     const monthlyRentInputState =
-      r.monthlyRentInputState ??
-      (rentNum === undefined && (status === "occupied" || status === "unconfirmed")
-        ? ("missing" as const)
-        : undefined);
+      status === "jeonse"
+        ? ("entered" as const)
+        : r.monthlyRentInputState ??
+          (rentNum === undefined && (status === "occupied" || status === "unconfirmed")
+            ? ("missing" as const)
+            : undefined);
 
     return {
       ...r,
@@ -443,7 +450,7 @@ export function resolveCanonicalRentRoll(
       ...(validAreaSqm !== undefined ? { areaSqm: validAreaSqm } : {}),
       ...(validExclSqm !== undefined ? { exclusiveAreaSqm: validExclSqm } : {}),
       depositManwon: depNum ?? 0,
-      monthlyRentManwon: rentNum ?? 0,
+      monthlyRentManwon: status === "jeonse" ? 0 : rentNum ?? 0,
       maintenanceManwon: mgmtNum ?? 0,
       ...(depositInputState ? { depositInputState } : {}),
       ...(monthlyRentInputState ? { monthlyRentInputState } : {}),

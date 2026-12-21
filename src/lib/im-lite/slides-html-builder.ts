@@ -3,6 +3,7 @@ import {
   resolveAreaInputUnit,
   sqmToInputUnit,
 } from '@/domain/building/mobile-im/rentroll-meta';
+import { computeDisplayedLandPriceMetrics } from '@/domain/building/mobile-im/land-price-metrics';
 import { LOCATION_SIGNAL_META } from '@/domain/building/mobile-im/broker-extras';
 import { planGallerySlides } from '@/domain/building/mobile-im/pptx/gallery-planner';
 import { computeLocationFourGrades } from '@/domain/building/mobile-im/pptx/location-facts-builder';
@@ -781,19 +782,11 @@ export function buildSlidesHtmlExport(params: {
       askManwon > 0 && landSqm > 0 ? Math.round(askManwon / (landSqm * 0.3025)) : 0;
     const gfaPerPyeongManwon =
       askManwon > 0 && gfaSqm > 0 ? Math.round(askManwon / (gfaSqm * 0.3025)) : 0;
-    const landHistory: Array<{ year: number; pricePerSqm: number }> = Array.isArray(
-      enrichment?.landPriceHistory?.history
-    )
-      ? enrichment.landPriceHistory.history
-          .map((h: any) => ({
-            year: Number(h?.year || 0),
-            pricePerSqm: Number(h?.pricePerSqm ?? h?.price ?? 0),
-          }))
-          .filter((h: { year: number; pricePerSqm: number }) => h.year > 0 && h.pricePerSqm > 0)
-          .slice(-8)
-      : [];
+    const lphMetrics = computeDisplayedLandPriceMetrics(enrichment?.landPriceHistory, { maxYears: 10 });
+    const landHistory = lphMetrics.displayedPoints;
     const maxHistPrice =
       landHistory.length > 0 ? Math.max(...landHistory.map((h) => h.pricePerSqm), 1) : 1;
+    const isDenseHtmlBars = landHistory.length > 6;
 
     bodySlidesHtml.push((slideNo) => `
       <section class="im-slide-page" data-slide-key="yieldFormula">
@@ -817,20 +810,23 @@ export function buildSlidesHtmlExport(params: {
             </div>
             <div class="kpi-box" style="display:flex;flex-direction:column;justify-content:space-between;">
               <div>
-                <div class="lbl" style="font-size:14px;color:#0F172A;">개별공시지가 변동 추이 (원/㎡)</div>
+                <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <div class="lbl" style="font-size:14px;color:#0F172A;">${escapeHtml(lphMetrics.firstYear && lphMetrics.lastYear ? `개별공시지가 변동 추이 (${lphMetrics.firstYear}~${lphMetrics.lastYear}, 원/㎡)` : '개별공시지가 변동 추이 (원/㎡)')}</div>
+                  ${landHistory.length >= 2 && lphMetrics.kpiValue !== '-' ? `<div style="font-size:13px;font-weight:800;color:#B45309;">연평균 ${escapeHtml(lphMetrics.kpiValue)}</div>` : ''}
+                </div>
                 <p class="sub-note" style="margin-bottom:12px;">국토교통부 공시 기준 연도별 토지 공시가격 흐름</p>
               </div>
               ${
                 landHistory.length > 0
-                  ? `<div style="display:flex;align-items:flex-end;gap:10px;height:230px;padding:12px 6px 4px;border-bottom:1px solid #CBD5E1;">
+                  ? `<div style="display:flex;align-items:flex-end;gap:${isDenseHtmlBars ? '6px' : '10px'};height:230px;padding:12px 6px 4px;border-bottom:1px solid #CBD5E1;">
                       ${landHistory
                         .map((h) => {
                           const barH = Math.max(24, Math.round((h.pricePerSqm / maxHistPrice) * 175));
                           const manSqm = Math.round(h.pricePerSqm / 10000);
                           return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">
-                            <span style="font-size:11px;font-weight:700;color:#334155;">${manSqm.toLocaleString()}만</span>
-                            <div style="width:100%;max-width:38px;height:${barH}px;background:#1D4ED8;border-radius:6px 6px 0 0;"></div>
-                            <span style="font-size:12px;font-weight:700;color:#475569;">${String(h.year).slice(-2)}년</span>
+                            <span style="font-size:${isDenseHtmlBars ? '10px' : '11px'};font-weight:700;color:#334155;">${isDenseHtmlBars ? manSqm.toLocaleString() : `${manSqm.toLocaleString()}만`}</span>
+                            <div style="width:100%;max-width:${isDenseHtmlBars ? '28px' : '38px'};height:${barH}px;background:#1D4ED8;border-radius:6px 6px 0 0;"></div>
+                            <span style="font-size:${isDenseHtmlBars ? '11px' : '12px'};font-weight:700;color:#475569;">${String(h.year).slice(-2)}년</span>
                           </div>`;
                         })
                         .join('')}

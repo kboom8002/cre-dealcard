@@ -7,12 +7,14 @@ export interface ImActionAlertRecoveryBarProps {
   actionAlertCode?: string | null;
   missingRentRollCount?: number;
   likelyIntegratedCount?: number;
+  likelyJeonseCount?: number;
   imGfaPyung?: number | null;
   targetAreaBand?: string | null;
   isRecovering?: boolean;
   onOpenStatutoryModal?: () => void;
   onConvertIncompleteToUnconfirmed?: () => void;
   onConvertIncompleteToMergedContract?: () => void;
+  onConvertDepositOnlyToJeonse?: () => void;
   onJumpFirstMissingRentRoll?: () => void;
   onSyncDealCardArea?: () => void;
   onDetachAsNewIm?: () => void;
@@ -29,12 +31,14 @@ export function ImActionAlertRecoveryBar({
   actionAlertCode,
   missingRentRollCount = 0,
   likelyIntegratedCount = 0,
+  likelyJeonseCount = 0,
   imGfaPyung,
   targetAreaBand,
   isRecovering = false,
   onOpenStatutoryModal,
   onConvertIncompleteToUnconfirmed,
   onConvertIncompleteToMergedContract,
+  onConvertDepositOnlyToJeonse,
   onJumpFirstMissingRentRoll,
   onSyncDealCardArea,
   onDetachAsNewIm,
@@ -89,6 +93,17 @@ export function ImActionAlertRecoveryBar({
 
       {isRentRollIncomplete && (
         <div className="flex flex-wrap items-center gap-2">
+          {likelyJeonseCount > 0 && onConvertDepositOnlyToJeonse && (
+            <button
+              type="button"
+              disabled={isRecovering}
+              data-testid="im-422-convert-jeonse-btn"
+              onClick={onConvertDepositOnlyToJeonse}
+              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-[#1E40AF] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-extrabold transition cursor-pointer"
+            >
+              {`보증금만 있는 호실 ${likelyJeonseCount}개를 '전세(월세 0원)'로 전환하고 다시 발행`}
+            </button>
+          )}
           {onConvertIncompleteToMergedContract && (
             <button
               type="button"
