@@ -310,7 +310,8 @@ describe("Live Follow-Up W01 / W02 / W08 / W09 / W10 Verification Suite", () => 
       expect(container.querySelector('[data-testid="dealcard-revisit-jump-headline"]')).not.toBeNull();
       expect(container.querySelector('[data-testid="dealcard-revisit-jump-priceband"]')).not.toBeNull();
       expect(container.querySelector('[data-testid="dealcard-private-management-name-input"]')).toBeNull();
-      expect(container.querySelector('[data-testid="dealcard-top-memo-textarea"]')).toBeNull();
+      // Original memo textarea stays visible (2-line expandable) for immediate inspection/edit
+      expect(container.querySelector('[data-testid="dealcard-top-memo-textarea"]')).not.toBeNull();
 
       // Expand toggle restores private inputs
       const privateToggle = container.querySelector('[data-testid="dealcard-private-meta-toggle"]') as HTMLButtonElement;
@@ -322,12 +323,12 @@ describe("Live Follow-Up W01 / W02 / W08 / W09 / W10 Verification Suite", () => 
       // W02: clean card -> wait >950ms -> click IM link -> 0 PATCH requests & navigates once
       await flushMicrotasks(1000);
       await act(async () => {
-        quickLink.click();
+        openLink.click();
       });
       await flushMicrotasks(60);
       expect(patchCalls).toHaveLength(0);
       expect(mockPush).toHaveBeenCalledTimes(1);
-      expect(mockPush).toHaveBeenCalledWith(`/broker/w/im?buildingId=${BUILDING_A}`);
+      expect(mockPush).toHaveBeenCalledWith(`/broker/w/im?buildingId=${BUILDING_A}&from=dealcard`);
     });
 
     it("coalesces rapid double-click on dirty card to 1 expectedVersion PATCH, and aborts navigation on 409 conflict with recovery UI", async () => {
@@ -404,7 +405,7 @@ describe("Live Follow-Up W01 / W02 / W08 / W09 / W10 Verification Suite", () => 
       });
       await flushMicrotasks(80);
       expect(mockPush).toHaveBeenCalledTimes(1);
-      expect(mockPush).toHaveBeenCalledWith(`/broker/w/im?buildingId=${BUILDING_A}`);
+      expect(mockPush).toHaveBeenCalledWith(`/broker/w/im?buildingId=${BUILDING_A}&from=dealcard`);
 
       // Now trigger 409 conflict: edit again -> click IM -> 0 navigations, no auto-retry, shows conflict banner
       mockPush.mockReset();
@@ -492,7 +493,7 @@ describe("Live Follow-Up W01 / W02 / W08 / W09 / W10 Verification Suite", () => 
         root.render(<DealCardListColumn {...baseProps} />);
       });
       expect(container.querySelector('[data-testid="ws-list-body-label"]')?.textContent).toBe(
-        "딜카드 1건 · 메모 1건"
+        "딜카드 1건 · 미변환 메모 1건 (총 2건)"
       );
 
       act(() => {
@@ -518,7 +519,7 @@ describe("Live Follow-Up W01 / W02 / W08 / W09 / W10 Verification Suite", () => 
         );
       });
       expect(container.querySelector('[data-testid="ws-list-body-label"]')?.textContent).toBe(
-        "검색 결과 카드 1건 · 메모 1건"
+        "검색 결과 딜카드 1건 · 미변환 메모 1건 (총 2건)"
       );
     });
   });

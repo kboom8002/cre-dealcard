@@ -281,7 +281,14 @@ describe("Human Tester V-1.1 Audit Remediation Suite (Positive + Negative Pairs)
       pptxTab.click();
     });
 
-    const slide01 = container.querySelector('[data-testid="im-slide-preview-01"]');
+    // ImSlideVisualCard is loaded via next/dynamic — flush async chunk before asserting
+    let slide01: Element | null = null;
+    for (let i = 0; i < 20 && !slide01; i++) {
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 25));
+      });
+      slide01 = container.querySelector('[data-testid="im-slide-preview-01"]');
+    }
     expect(slide01).not.toBeNull();
     expect(slide01?.className).toContain("bg-white");
 
@@ -390,7 +397,7 @@ describe("Human Tester V-1.1 Audit Remediation Suite (Positive + Negative Pairs)
 
     const readyBadge = container.querySelector('[data-testid="dealcard-status-badge-dc-income-1"]');
     const draftBadge = container.querySelector('[data-testid="dealcard-status-badge-dc-incomplete-2"]');
-    expect(readyBadge?.textContent).toBe("준비 완료");
+    expect(readyBadge?.textContent).toBe("보낼 준비 완료");
     expect(draftBadge?.textContent).toBe("작성 중");
 
     // Clicking 사옥·개발 tab filters the list without auto-switching active selection (UX-01 / DEAL-12)
@@ -404,7 +411,7 @@ describe("Human Tester V-1.1 Audit Remediation Suite (Positive + Negative Pairs)
     expect(filteredRow).not.toBeNull();
     expect(filteredRow.getAttribute("data-selected")).toBe("false");
     await act(async () => {
-      filteredRow.click();
+      (filteredRow.querySelector("button") as HTMLButtonElement).click();
     });
     expect(filteredRow.getAttribute("data-selected")).toBe("true");
   });
