@@ -763,13 +763,26 @@ async function main(): Promise<void> {
             if (typeof br.title === 'string' && br.title.trim()) extraSheet4Needles.push(br.title.trim());
             if (typeof br.address === 'string' && br.address.trim()) extraSheet4Needles.push(br.address.trim());
           }
+          const { data: docRows } = await sb
+            .from('document_objects')
+            .select('body')
+            .eq('building_id', String(l.building_id))
+            .limit(2);
+          for (const dr of docRows ?? []) {
+            const bodyObj = (dr?.body ?? {}) as Record<string, unknown>;
+            const rawDocTitle = String(bodyObj.heroTitle ?? bodyObj.title ?? '').trim();
+            if (rawDocTitle) extraSheet4Needles.push(rawDocTitle);
+            const ssotObj = (bodyObj.ssot_summary ?? {}) as Record<string, unknown>;
+            const bldgName = String(ssotObj.building_name ?? ssotObj.name ?? '').trim();
+            if (bldgName) extraSheet4Needles.push(bldgName);
+          }
           break;
         }
       }
 
       const { data: nlRows } = await sb
         .from('magazine_editions')
-        .select('broker_id, edition_label, broker_name, publisher_name')
+        .select('broker_id, broker_user_id, edition_label')
         .in('status', ['published', 'sent'])
         .order('published_at', { ascending: false })
         .limit(15);
@@ -778,11 +791,14 @@ async function main(): Promise<void> {
         const candidate = `/magazine/${r.broker_id}/${r.edition_label}`;
         if (await checkLiveHtml(candidate)) {
           customerNlRoute = candidate;
-          if (typeof (r as Record<string, unknown>).broker_name === 'string') {
-            extraSheet4Needles.push(String((r as Record<string, unknown>).broker_name).trim());
-          }
-          if (typeof (r as Record<string, unknown>).publisher_name === 'string') {
-            extraSheet4Needles.push(String((r as Record<string, unknown>).publisher_name).trim());
+          const uid = r.broker_user_id ? String(r.broker_user_id) : '';
+          const bpQuery = uid
+            ? sb.from('broker_profiles').select('name, representative_name, card_name').eq('user_id', uid).maybeSingle()
+            : sb.from('broker_profiles').select('name, representative_name, card_name').eq('slug', String(r.broker_id)).maybeSingle();
+          const { data: bp } = await bpQuery;
+          for (const v of [bp?.name, bp?.representative_name, bp?.card_name]) {
+            const s = typeof v === 'string' ? v.trim() : '';
+            if (s && s.length >= 2) extraSheet4Needles.push(s);
           }
           break;
         }
