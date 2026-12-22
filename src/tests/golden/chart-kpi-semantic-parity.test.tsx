@@ -650,6 +650,35 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
         { far: 312.4 },
       );
       expect(gfFar.left.sub).toBe("현행 확인 상한 대비 기존 용적률 초과 현황");
+      expect(gfFar.kicker).toBe("FAR ABOVE CURRENT LIMIT");
+      expect(gfFar.right.sub).toBe("기존 연면적 유지 가능성 및 리모델링 검토");
+
+      const webImHtml = buildSlidesHtmlExport({
+        building: { id: "bld-expiry-test", name: "샘플 빌딩", address: "서울시 강남구 역삼동" },
+        brokerInfo: { displayName: "김가상", company: "가상중개" },
+        content: {
+          title: "역삼동 근생빌딩",
+          investment_posture: "income",
+          ssot_summary: {
+            asking_price_manwon: 1_000_000,
+            land_area_sqm: 330,
+            total_gross_area_sqm: 990,
+          },
+          floor_leases: [
+            {
+              floor: "1F",
+              tenant_name: "가상약국",
+              deposit_manwon: 10000,
+              monthly_rent_manwon: 850,
+              lease_end: "2027-06",
+              lease_state: "임대중",
+            },
+          ],
+        },
+        enrichment: {},
+      });
+      expect(webImHtml).toContain("<th>만기일</th>");
+      expect(webImHtml).toContain("2027.06");
     });
   });
 });

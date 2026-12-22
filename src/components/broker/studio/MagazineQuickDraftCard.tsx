@@ -438,7 +438,7 @@ export function MagazineQuickDraftCard({
               data-testid="quick-draft-stale-notice"
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950"
             >
-              <span>이전/미완성 초안이 열려 있습니다. 최신 시황으로 한 번에 새로 채울 수 있어요.</span>
+              <span>지난번에 쓰던 초안이에요. 오늘 소식으로 바꿀까요? (바꾼 뒤 되돌릴 수 있어요)</span>
               <button
                 type="button"
                 data-testid="refresh-stale-draft-v10-btn"
@@ -448,7 +448,7 @@ export function MagazineQuickDraftCard({
                 className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-3 py-1.5 text-sm font-extrabold text-[#312E81] cursor-pointer shrink-0 transition-colors"
               >
                 <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
-                <span>오늘 시황으로 새로 채우기</span>
+                <span>오늘 소식으로 바꿔 쓰기</span>
               </button>
             </div>
           )}
@@ -458,19 +458,20 @@ export function MagazineQuickDraftCard({
             <button
               type="button"
               data-testid="ai-full-edition-btn"
+              data-ai-action="true"
               onClick={handleAiFullEdition}
               disabled={isBusy}
               aria-busy={fullEditionLoading}
-              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-4 py-2 text-sm font-extrabold text-[#312E81] disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
             >
               {fullEditionLoading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" aria-hidden="true" />
                   <span>전체 초안 쓰는 중…</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />
+                  <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
                   <span>전체 초안 쓰기</span>
                 </>
               )}

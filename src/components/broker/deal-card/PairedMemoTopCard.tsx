@@ -236,6 +236,9 @@ export function PairedMemoTopCard({
                 >
                   메모로 딜카드 초안 만들기
                 </GenerativeActionButton>
+                <p className="mt-1 text-sm font-medium text-[#515154]">
+                  눌러도 바로 고객에게 나가지 않아요
+                </p>
               </div>
 
               {(onSaveMemoOnly || onFillSample || onSkipMemoManual) && (
@@ -253,7 +256,7 @@ export function PairedMemoTopCard({
                       onClick={onSaveMemoOnly}
                       className="min-h-[44px] px-2 py-1 rounded text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                     >
-                      카드는 나중에, 메모만 보관
+                      메모만 저장하기 (나만 봐요)
                     </button>
                   )}
                   {onFillSample && (

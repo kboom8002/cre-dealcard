@@ -142,11 +142,11 @@ export function EditionListSidebar({
   if (editionCadenceFilter !== "all") {
     editionActiveFilters.push({
       key: "cadence",
-      label: `주기: ${
+      label: `${
         editionCadenceFilter === "special"
           ? "호외"
           : NEWSLETTER_CADENCE_META[editionCadenceFilter].label
-      }`,
+      }만 보는 중`,
       onClear: () => onChangeEditionCadenceFilter("all"),
     });
   }
@@ -175,7 +175,11 @@ export function EditionListSidebar({
       bodyLabel={
         isRawEmpty ? undefined : (
           <span className="inline-flex flex-wrap items-center gap-2">
-            <span>지난 부동산뉴스 {visibleEditions.length}건</span>
+            <span>
+              {isLoadingEditions && editions.length === 0
+                ? "지난 뉴스를 가져오는 중이에요"
+                : `지난 부동산뉴스 ${visibleEditions.length}건`}
+            </span>
             {editions.length > 0 && (
               <button
                 type="button"

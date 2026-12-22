@@ -395,7 +395,9 @@ export function NewsletterPrimaryActionButton({
             ? "bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
             : isPublishedCleanCta
               ? "bg-[#047857] hover:bg-[#065F46] text-white cursor-pointer"
-              : "bg-[#1E40AF] hover:bg-[#1E3A8A] text-white cursor-pointer"
+              : missingCoverTitle && activeStep !== "send"
+                ? "bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-300 cursor-pointer"
+                : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cursor-pointer"
       }`}
     >
       {sending ||

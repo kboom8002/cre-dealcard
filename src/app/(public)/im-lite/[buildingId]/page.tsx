@@ -62,8 +62,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const siteUrl = getCanonicalSiteUrl();
 
   if (data && !(data as any).isRevoked) {
-    const ogTitle = data.ogTitle || `${data.blindName} — ${data.priceBand} 투자설명서`;
-    const ogDesc = data.ogDescription || `${data.areaSignal} · ${data.assetType} · 모바일 투자설명서`;
+    const ogTitle = data.ogTitle || `${data.blindName} — ${data.priceBand} 매물 제안서`;
+    const ogDesc = data.ogDescription || `${data.areaSignal} · ${data.assetType} · 모바일 매물 제안서`;
     const ogImageUrl = `${siteUrl}/api/og/deal/${buildingId}?type=im`;
 
     return {
@@ -93,9 +93,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     };
   }
 
-  const fallbackTitle = "모바일 투자설명서 (IM) | 크리딜";
+  const fallbackTitle = "모바일 매물 제안서 | 크리딜";
   const fallbackDesc =
-    "승인 전용 모바일 투자설명서 (IM) — 담당 중개사 승인 후 열람하실 수 있습니다.";
+    "승인 전용 모바일 매물 제안서 — 담당 중개사 승인 후 열람하실 수 있습니다.";
   const fallbackOgImage =
     denyReason === "token_required"
       ? `${siteUrl}/api/og/deal/${buildingId}?type=im`
@@ -158,7 +158,7 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
                 href={`/dc/${buildingId}`}
                 className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl bg-stone-900 px-5 py-3 text-base font-bold text-white hover:bg-stone-800 transition-colors cursor-pointer"
               >
-                ← 매물 요약 딜카드 보기
+                ← 매물 요약 보기
               </a>
             </div>
           </div>
@@ -183,7 +183,7 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
               🔒 담당 중개인이 발급한 승인 전용 링크로만 확인 가능한 자료입니다
             </h1>
             <p className="text-base text-stone-600 leading-relaxed break-keep">
-              상세 투자설명서(IM)는 비공개 매물 보호를 위해 승인된 공유 링크를 통해서만 열람됩니다. 매물 요약 딜카드에서 열람을 요청해 주세요.
+              상세 매물 제안서는 비공개 매물 보호를 위해 승인된 공유 링크를 통해서만 열람됩니다. 매물 요약 화면에서 열람을 요청해 주세요.
             </p>
             <p className="text-xs text-stone-500 leading-relaxed break-keep">
               중개인이 직접 열람 테스트 중이라면 작업공간의 [제안서(IM) 링크 복사] 버튼으로 발급된 전용 링크(?token=)로 열어 주세요.
@@ -193,7 +193,7 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
                 href={`/dc/${buildingId}`}
                 className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl bg-stone-900 px-5 py-3 text-base font-bold text-white hover:bg-stone-800 transition-colors cursor-pointer"
               >
-                ← 매물 요약 딜카드에서 열람 요청하기
+                ← 매물 요약에서 열람 요청하기
               </a>
             </div>
           </div>
@@ -211,21 +211,21 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
         data-testid="im-notfound-screen"
       >
         <div className="max-w-md w-full min-w-0 bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 text-center space-y-4 shadow-sm">
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-stone-100 text-stone-700 border border-stone-200 rounded-full font-bold text-sm">
-            투자설명서 준비 안내
-          </div>
+          <p className="text-sm font-bold text-stone-600">
+            매물 제안서 준비 안내
+          </p>
           <h1 className="text-xl font-extrabold text-stone-900 leading-snug break-keep">
-            상세 투자설명서(IM) 준비 중인 매물입니다
+            상세 매물 제안서를 준비하고 있어요
           </h1>
           <p className="text-base text-stone-600 leading-relaxed break-keep">
-            담당 공인중개사가 최신 임대차 및 수익 자료를 검수하고 있습니다. 매물 요약 딜카드에서 간편 문의를 남겨주시면 우선 안내해 드립니다.
+            담당 공인중개사가 최신 임대차 및 수익 자료를 검수하고 있습니다. 매물 요약 화면에서 간편 문의를 남겨주시면 준비되는 대로 우선 안내해 드립니다.
           </p>
           <div className="pt-1 space-y-2">
             <a
               href={`/dc/${buildingId}`}
               className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl bg-stone-900 px-5 py-3 text-base font-bold text-white hover:bg-stone-800 transition-colors cursor-pointer"
             >
-              ← 매물 요약 딜카드 보기
+              ← 매물 요약 보기
             </a>
             {isAuthenticatedViewer && (
               <div>

@@ -16,6 +16,7 @@ import {
   maskImAddressToDong,
   maskImTenantDisplay,
 } from '@/domain/building/mobile-im/disclosure-policy';
+import { normalizeLeaseExpiryDisplay } from '@/domain/building/mobile-im/pptx/binder/rent-roll-table-builder';
 import {
   buildDisclosureDenyTokens,
   sanitizeTextWithDisclosurePolicy,
@@ -706,6 +707,10 @@ export function buildSlidesHtmlExport(params: {
     const hasExclusive = rows.some(
       (r: any) => Number(r?.exclusive_area_sqm ?? r?.exclusiveAreaSqm ?? 0) > 0
     );
+    const hasExpiry = rows.some((r: any) => {
+      const e = String(r?.lease_end ?? r?.contract_end ?? r?.leaseExpiry ?? '').trim();
+      return Boolean(e && e !== '-');
+    });
     const sorted = [...rows].sort((a, b) => parseFloorRank(b?.floor) - parseFloorRank(a?.floor));
     const pageSize = 15;
     const chunks: any[][] = [];
@@ -764,17 +769,18 @@ export function buildSlidesHtmlExport(params: {
                 ? `${rent.toLocaleString()}만`
                 : '-';
           const depCell = isUnconfirmed && dep <= 0 ? '미확인' : dep > 0 ? `${dep.toLocaleString()}만` : '-';
+          const expiryCell = escapeHtml(normalizeLeaseExpiryDisplay(r?.lease_end ?? r?.contract_end ?? r?.leaseExpiry ?? ''));
           return `<tr>
         <td>${floor}</td>
         <td style="text-align:left;font-weight:700;">${tenant}</td>
         <td>${areaCell}</td>${hasExclusive ? `\n        <td>${exclCell}</td>` : ''}
         <td>${depCell}</td>
         <td>${rentCell}</td>
-        <td>${mgmt > 0 ? `${mgmt.toLocaleString()}만` : '-'}</td>
+        <td>${mgmt > 0 ? `${mgmt.toLocaleString()}만` : '-'}</td>${hasExpiry ? `\n        <td>${expiryCell}</td>` : ''}
       </tr>`;
         })
         .join('');
-      const colSpan = hasExclusive ? 7 : 6;
+      const colSpan = 6 + (hasExclusive ? 1 : 0) + (hasExpiry ? 1 : 0);
       const rowsDepTotal = rows.reduce(
         (s: number, r: any) => s + Number(r?.deposit_manwon ?? r?.depositManwon ?? 0),
         0,
@@ -795,7 +801,7 @@ export function buildSlidesHtmlExport(params: {
               <p class="sub-note" style="font-weight:800;color:#0F172A;">보증금 합계 ${displayDepTotal.toLocaleString()}만원 · 월임대료 합계 ${displayRentTotal.toLocaleString()}만원 · 공실 ${escapeHtml(vacancySummaryText)}</p>
             </div>
             <table class="slide-table compact-table">
-              <thead><tr><th>층</th><th>${tenantHeader}</th><th>임대면적(${unitSym})</th>${hasExclusive ? `<th>전용면적(${unitSym})</th>` : ''}<th>보증금</th><th>월임대료</th><th>관리비</th></tr></thead>
+              <thead><tr><th>층</th><th>${tenantHeader}</th><th>임대면적(${unitSym})</th>${hasExclusive ? `<th>전용면적(${unitSym})</th>` : ''}<th>보증금</th><th>월임대료</th><th>관리비</th>${hasExpiry ? '<th>만기일</th>' : ''}</tr></thead>
               <tbody>${bodyRows || `<tr><td colspan="${colSpan}">임대차 세부 내역은 현장 실사 단계에서 확인됩니다.</td></tr>`}</tbody>
             </table>
           </div>

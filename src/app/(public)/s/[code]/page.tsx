@@ -153,7 +153,7 @@ export default async function ShortShareRedirectOrViewerPage({ params }: Props) 
               href={`/dc/${encodeURIComponent(resolved.buildingId)}`}
               className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl bg-stone-900 px-5 py-3 text-base font-bold text-white hover:bg-stone-800 transition-colors cursor-pointer"
             >
-              ← 매물 요약 딜카드 보기
+              ← 매물 요약 보기
             </a>
           </div>
         </div>

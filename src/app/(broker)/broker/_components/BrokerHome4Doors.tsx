@@ -128,7 +128,7 @@ export const HOME_DOOR_MINI_SUBTITLE: Readonly<
   Record<"magazine" | "dealcards" | "im" | "inbox", string>
 > = {
   magazine: "고객 뉴스 쓰기",
-  dealcards: "매물 카드 보내기",
+  dealcards: "주소 가린 카드 만들기",
   im: "제안서 만들기",
   inbox: "요청 확인하기",
 };
@@ -246,7 +246,7 @@ export function BrokerHome4Doors({
   const [setupCompleted, setSetupCompleted] = useState(false);
   const [showRecentList, setShowRecentList] = useState(false);
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
-  const [shortcutsEnabled, setShortcutsEnabled] = useState<boolean>(() => {
+  const [shortcutsEnabled] = useState<boolean>(() => {
     if (typeof window === "undefined") return true;
     try {
       return window.localStorage.getItem(shortcutStorageKey) !== "0";
@@ -440,18 +440,6 @@ export function BrokerHome4Doors({
         }
       } catch {
         // ignore storage error
-      }
-    }
-  };
-
-  const handleToggleShortcuts = () => {
-    const next = !shortcutsEnabled;
-    setShortcutsEnabled(next);
-    if (typeof window !== "undefined") {
-      try {
-        window.localStorage.setItem(shortcutStorageKey, next ? "1" : "0");
-      } catch {
-        // ignore
       }
     }
   };
@@ -812,15 +800,6 @@ export function BrokerHome4Doors({
             } flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto min-w-0`}
           >
             <WorkspaceHelpButton workspace="home" />
-            <button
-              type="button"
-              data-testid="home-shortcuts-toggle-btn"
-              onClick={handleToggleShortcuts}
-              aria-pressed={shortcutsEnabled}
-              className="inline-flex items-center min-h-[44px] min-w-[44px] px-2.5 py-1.5 rounded-[10px] border border-[#CBD5E1] bg-transparent hover:bg-slate-100 text-sm font-medium text-[#334155] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {shortcutsEnabled ? "단축키 1~5" : "단축키 꺼짐"}
-            </button>
             <Link
               href={needsStatutorySetup ? "/broker/profile?focus=statutory" : "/broker/profile"}
               data-testid="home-profile-settings-btn"

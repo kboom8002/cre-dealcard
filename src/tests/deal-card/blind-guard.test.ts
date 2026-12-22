@@ -275,5 +275,20 @@ describe('WP-P1-02: Blind-Guard & k-Anonymity Validation', () => {
       expect(cleaned).toContain('1·2층');
       expect(cleaned).not.toContain('인근·2층');
     });
+
+    it('rejects 4-way combined re-identification clues (동 + exact non-banded area + 도보 N분 + 코너)', () => {
+      const risky = validateBlindPoints(
+        ['역세권 도보 3분 코너 입지', '연면적 436평 규모 상가'],
+        { region: '강남구 역삼동' },
+      );
+      expect(risky.isValid).toBe(false);
+      expect(risky.violations.some((v) => v.reason.includes('역추적 위험'))).toBe(true);
+
+      const bandedSafe = validateBlindPoints(
+        ['역세권 도보 3분 코너 입지', '연면적 400평 이상 500평 미만'],
+        { region: '강남구 역삼동' },
+      );
+      expect(bandedSafe.violations.some((v) => v.reason.includes('역추적 위험'))).toBe(false);
+    });
   });
 });

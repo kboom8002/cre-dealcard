@@ -36,15 +36,16 @@ export function WorkspaceHeaderActionsMenu({
       <div className="absolute left-0 sm:left-auto sm:right-0 top-full z-40 mt-1 flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white p-1.5 shadow-md whitespace-nowrap">
         <EditorHeaderActionButton
           testId={duplicateTestId}
-          label="복제"
-          title={`${itemTitle} 복제`}
+          label="똑같이 하나 더 만들기"
+          title={`${itemTitle} 똑같이 하나 더 만들기`}
           icon={<Copy className="h-4 w-4" aria-hidden="true" />}
           onClick={onDuplicate}
         />
+        <span className="h-6 w-px bg-slate-200 mx-0.5" aria-hidden="true" />
         <EditorHeaderActionButton
           testId={deleteTestId}
-          label={deleteLabel}
-          title={`${itemTitle} ${deleteLabel}`}
+          label={deleteLabel === "삭제" ? "지우기" : deleteLabel}
+          title={`${itemTitle} ${deleteLabel === "삭제" ? "지우기" : deleteLabel}`}
           tone="danger"
           icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
           onClick={onDelete}

@@ -74,7 +74,7 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
       ['도로 접면 현황', lup.roadAccess ?? ssot.road_condition ?? '-'],
     ];
     return {
-      kicker: 'FAR UPSIDE',
+      kicker: !isUnverifiedFarLimits && isGrandfatheredFar ? 'FAR ABOVE CURRENT LIMIT' : 'FAR UPSIDE',
       title: isUnverifiedFarLimits
         ? '용적률 현황 및 개발 가능 여부 확인'
         : isGrandfatheredFar
@@ -89,7 +89,11 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
         rows,
       },
       right: {
-        sub: isUnverifiedFarLimits ? '밸류업 검토 안내' : '용적률 가치 상승 제안',
+        sub: isUnverifiedFarLimits
+          ? '밸류업 검토 안내'
+          : isGrandfatheredFar
+            ? '기존 연면적 유지 가능성 및 리모델링 검토'
+            : '용적률 가치 상승 제안',
         callouts: isUnverifiedFarLimits
           ? [
               {

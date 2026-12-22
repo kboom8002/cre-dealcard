@@ -26,6 +26,7 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
+import { createClient } from '@supabase/supabase-js';
 import sharp from 'sharp';
 import {
   FRONTIER_PROVIDERS,
@@ -33,6 +34,7 @@ import {
   buildGen3VisualWebAppPrompt,
   scrubCouncilTextPreservingDates,
 } from '../../src/lib/qa/frontier-council';
+import { UNMASKED_ROAD_BLDG_RE } from '../../src/lib/qa/telemetry-scrubber';
 import { collectSourceGoldenNeedles } from './council-fixtures/fictionalize-golden';
 import { composeContactSheetPng } from './council-pack/contact-sheet';
 import { runFinalPackEgressAudit } from './council-pack/egress';
@@ -273,7 +275,7 @@ async function probeGen3CellDom(
       .slice(0, 10);
 
     const interactives = Array.from(
-      document.querySelectorAll('button, a[role="button"], [role="tab"]'),
+      document.querySelectorAll('button, a[href], a[role="button"], [role="tab"]'),
     ).filter(isVisible);
 
     let sub44TouchCount = 0;
@@ -343,7 +345,10 @@ async function probeGen3CellDom(
     }
 
     const bodyTextFull = (document.body?.innerText || '').replace(/\s+/g, ' ').trim();
-    const leakMatches = bodyTextFull.match(/(?:qa-nl-[a-z0-9-]+|\(R\d+\s*검증\)|\[GT-UAT-[^\]]+\]|복제·삭제)/gi);
+    const isCustomerSheet = document.documentElement.dataset.gen3Sheet === '4';
+    const leakMatches = isCustomerSheet
+      ? bodyTextFull.match(/(?:qa-nl-[a-z0-9-]+|\(R\d+\s*검증\)|\[GT-UAT-[^\]]+\]|딜카드|\(IM\)|복제·삭제)/gi)
+      : bodyTextFull.match(/(?:qa-nl-[a-z0-9-]+|\(R\d+\s*검증\)|\[GT-UAT-[^\]]+\])/gi);
     const brokerLeakCount = leakMatches ? leakMatches.length : 0;
     const bodyText = bodyTextFull.slice(0, 750);
 
@@ -408,16 +413,36 @@ async function captureCell(params: {
     .first()
     .waitFor({ state: 'visible', timeout: 10_000 })
     .catch(() => {});
-  await params.page.waitForTimeout(1600);
+  // Wait for transient loading text on workspace screens to settle (up to ~6s)
+  if (params.sheetNo !== 4) {
+    for (let i = 0; i < 12; i++) {
+      const stillLoading = await params.page
+        .evaluate(() => /불러오는 중|목록 확인 중|가져오는 중/.test(document.body?.innerText || ''))
+        .catch(() => false);
+      if (!stillLoading) break;
+      await params.page.waitForTimeout(500);
+    }
+  }
+  await params.page.waitForTimeout(1200);
   if (params.afterLoadAction) {
     await params.afterLoadAction(params.page);
     await params.page.waitForTimeout(600);
   }
+  await params.page.evaluate((sn: number) => {
+    document.documentElement.dataset.gen3Sheet = String(sn);
+  }, params.sheetNo);
   await maskLiveDomPiiInPlace(params.page);
   const pngPath = path.join(params.shotsDir, `${params.cellId}.png`);
   await params.page.screenshot({ path: pngPath, fullPage: false });
   return probeGen3CellDom(params.page, {
     cellId: params.cellId,
+    sheetNo: params.sheetNo,
+    titleKo: params.titleKo,
+    routePath: params.routePath.replace(/token=[^&]+/gi, 'token=[REDACTED]'),
+    viewportLabel: params.viewportLabel,
+    isMobile: params.isMobile,
+    pngPath,
+  });
     sheetNo: params.sheetNo,
     titleKo: params.titleKo,
     routePath: params.routePath,
@@ -453,6 +478,7 @@ async function main(): Promise<void> {
   }
 
   const cells: CellProbeTelemetry[] = [];
+  const extraSheet4Needles: string[] = [];
   const browser = await chromium.launch({ headless: true });
 
   try {
@@ -679,31 +705,93 @@ async function main(): Promise<void> {
       }),
     );
 
-    // Sheet 4: Unauthenticated Customer-Facing Recipient Views (390x760 KakaoTalk In-App) + 300x157 OG Crop
-    let customerDcRoute = '/qa-showcase';
-    let customerImRoute = '/qa-showcase';
-    let customerNlRoute = '/qa-showcase';
-    const discCtx = await browser.newContext({ viewport: { width: 1280, height: 800 }, storageState });
-    await installZeroWriteAndAssetMaskRoutes(discCtx);
-    try {
-      const discPage = await discCtx.newPage();
-      await discPage.goto(`${activeBaseUrl}/broker/w/dealcards`, { waitUntil: 'domcontentloaded', timeout: 25_000 });
-      await discPage.waitForTimeout(1200);
-      const dcHref = await discPage.locator('a[href*="/dc/"], a[href*="/d/"]').first().getAttribute('href').catch(() => null);
-      if (dcHref && dcHref.startsWith('/')) customerDcRoute = dcHref;
-      await discPage.goto(`${activeBaseUrl}/broker/w/im`, { waitUntil: 'domcontentloaded', timeout: 25_000 });
-      await discPage.waitForTimeout(1200);
-      const imHref = await discPage.locator('a[href*="/im-lite/"]').first().getAttribute('href').catch(() => null);
-      if (imHref && imHref.startsWith('/')) customerImRoute = imHref;
-      await discPage.goto(`${activeBaseUrl}/broker/w/newsletter`, { waitUntil: 'domcontentloaded', timeout: 25_000 });
-      await discPage.waitForTimeout(1200);
-      const nlHref = await discPage.locator('a[href*="/m/"], a[href*="/magazine/"]').first().getAttribute('href').catch(() => null);
-      if (nlHref && nlHref.startsWith('/')) customerNlRoute = nlHref;
-    } catch {
-      // safe fallback to /qa-showcase
-    } finally {
-      await discCtx.close();
+    // Sheet 4: Real published Unauthenticated Customer-Facing Recipient Views (390x760 KakaoTalk In-App) + Real 300x157 OG PNG
+    let resolvedDcId = '';
+    let customerDcRoute = '';
+    let customerImRoute = '';
+    let customerNlRoute = '';
+
+    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const sbServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const checkLiveHtml = async (routePath: string, extraRejectRe?: RegExp): Promise<boolean> => {
+      try {
+        const res = await fetch(`${activeBaseUrl}${routePath}`, { redirect: 'follow' });
+        if (res.status !== 200) return false;
+        const html = await res.text();
+        if (html.length < 2000 || /\bNot Found\b/i.test(html) || html.includes('__next_error__')) return false;
+        if (extraRejectRe && extraRejectRe.test(html)) return false;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (sbUrl && sbServiceKey) {
+      const sb = createClient(sbUrl, sbServiceKey);
+      const { data: dcRows } = await sb
+        .from('workspace_items')
+        .select('id, building_id, title, address')
+        .eq('kind', 'dealcard')
+        .in('status', ['published', 'sent'])
+        .is('deleted_at', null)
+        .is('revoked_at', null)
+        .limit(10);
+      for (const r of dcRows ?? []) {
+        const candidateId = String(r.building_id || r.id || '').trim();
+        if (!candidateId) continue;
+        if (await checkLiveHtml(`/dc/${candidateId}`)) {
+          resolvedDcId = candidateId;
+          customerDcRoute = `/dc/${candidateId}`;
+          if (typeof r.address === 'string' && r.address.trim()) extraSheet4Needles.push(r.address.trim());
+          break;
+        }
+      }
+
+      const { data: imLinks } = await sb
+        .from('im_share_links')
+        .select('building_id, token')
+        .eq('kind', 'im')
+        .eq('status', 'active')
+        .order('created_at', { ascending: false })
+        .limit(10);
+      for (const l of imLinks ?? []) {
+        if (!l.building_id || !l.token) continue;
+        const candidate = `/im-lite/${l.building_id}?token=${encodeURIComponent(String(l.token))}`;
+        if (await checkLiveHtml(candidate, /token-required-im-screen|im-notfound-screen|준비하고 있어요|준비 중인 매물/)) {
+          customerImRoute = candidate;
+          break;
+        }
+      }
+
+      const { data: nlRows } = await sb
+        .from('magazine_editions')
+        .select('broker_id, edition_label')
+        .in('status', ['published', 'sent'])
+        .order('published_at', { ascending: false })
+        .limit(15);
+      for (const r of nlRows ?? []) {
+        if (!r.broker_id || !r.edition_label) continue;
+        const candidate = `/magazine/${r.broker_id}/${r.edition_label}`;
+        if (await checkLiveHtml(candidate)) {
+          customerNlRoute = candidate;
+          break;
+        }
+      }
     }
+
+    if (!customerDcRoute || !customerImRoute || !customerNlRoute) {
+      throw new Error(
+        `[gen3-visual-pack] Failed to resolve live HTTP 200 Sheet 4 customer routes (dc=${Boolean(customerDcRoute)}, im=${Boolean(customerImRoute)}, nl=${Boolean(customerNlRoute)}). Refusing 404 fallback!`,
+      );
+    }
+
+    const assertValidSheet4Cell = (cell: CellProbeTelemetry) => {
+      if (/\bNot Found\b/i.test(cell.visibleCopyExcerpt) || cell.visibleCopyExcerpt.trim().length < 20) {
+        throw new Error(
+          `[gen3-visual-pack] Sheet 4 fail-loud: ${cell.cellId} (${cell.routePath}) rendered Not Found or empty content!`,
+        );
+      }
+    };
 
     const dcCustCell = await captureCell({
       page: kakaoPage,
@@ -716,48 +804,55 @@ async function main(): Promise<void> {
       isMobile: true,
       shotsDir,
     });
+    assertValidSheet4Cell(dcCustCell);
     cells.push(dcCustCell);
 
-    cells.push(
-      await captureCell({
-        page: kakaoPage,
-        baseUrl: activeBaseUrl,
-        routePath: customerImRoute,
-        cellId: 'S4-CELL-2-CUST-WEB-IM',
-        sheetNo: 4,
-        titleKo: '비로그인 고객 수신 — Web IM 공개 뷰 (390x760 카톡 인앱)',
-        viewportLabel: '390x760 (Unauth Kakao In-App)',
-        isMobile: true,
-        shotsDir,
-      }),
-    );
+    const imCustCell = await captureCell({
+      page: kakaoPage,
+      baseUrl: activeBaseUrl,
+      routePath: customerImRoute,
+      cellId: 'S4-CELL-2-CUST-WEB-IM',
+      sheetNo: 4,
+      titleKo: '비로그인 고객 수신 — Web IM 공개 뷰 (390x760 카톡 인앱)',
+      viewportLabel: '390x760 (Unauth Kakao In-App)',
+      isMobile: true,
+      shotsDir,
+    });
+    assertValidSheet4Cell(imCustCell);
+    cells.push(imCustCell);
 
-    cells.push(
-      await captureCell({
-        page: kakaoPage,
-        baseUrl: activeBaseUrl,
-        routePath: customerNlRoute,
-        cellId: 'S4-CELL-3-CUST-NEWSLETTER',
-        sheetNo: 4,
-        titleKo: '비로그인 고객 수신 — 부동산뉴스 독자 뷰 (390x760 카톡 인앱)',
-        viewportLabel: '390x760 (Unauth Kakao In-App)',
-        isMobile: true,
-        shotsDir,
-      }),
-    );
+    const nlCustCell = await captureCell({
+      page: kakaoPage,
+      baseUrl: activeBaseUrl,
+      routePath: customerNlRoute,
+      cellId: 'S4-CELL-3-CUST-NEWSLETTER',
+      sheetNo: 4,
+      titleKo: '비로그인 고객 수신 — 부동산뉴스 독자 뷰 (390x760 카톡 인앱)',
+      viewportLabel: '390x760 (Unauth Kakao In-App)',
+      isMobile: true,
+      shotsDir,
+    });
+    assertValidSheet4Cell(nlCustCell);
+    cells.push(nlCustCell);
 
-    // 300x157 KakaoTalk Share OG Thumbnail Crop synthesized directly from S4-CELL-1-CUST-DEALCARD
+    // 300x157 KakaoTalk Share OG Thumbnail — fetch real /api/og/deal/{id}/kakao-v2 PNG!
     const ogCropPngPath = path.join(shotsDir, 'S4-CELL-4-KAKAO-OG-300x157.png');
-    await sharp(dcCustCell.pngPath)
-      .resize(600, 314, { fit: 'cover', position: 'top' })
+    const ogRes = await fetch(`${activeBaseUrl}/api/og/deal/${resolvedDcId}/kakao-v2`);
+    if (ogRes.status !== 200 || !(ogRes.headers.get('content-type') || '').startsWith('image/')) {
+      throw new Error(`[gen3-visual-pack] Real Kakao OG endpoint returned ${ogRes.status} (${ogRes.headers.get('content-type')})`);
+    }
+    const ogBuf = Buffer.from(await ogRes.arrayBuffer());
+    await sharp(ogBuf)
+      .resize(600, 314, { fit: 'cover', position: 'centre' })
       .png()
       .toFile(ogCropPngPath);
     cells.push({
       ...dcCustCell,
       cellId: 'S4-CELL-4-KAKAO-OG-300x157',
       sheetNo: 4,
-      titleKo: '카카오톡 공유 OG 썸네일 300x157 비율 크롭 실측 (2x Retina 600x314)',
-      viewportLabel: '300x157 OG crop (2x)',
+      routePath: `/api/og/deal/[id]/kakao-v2`,
+      titleKo: '카카오톡 공유 OG 썸네일 실물 300x157 (2x Retina 600x314)',
+      viewportLabel: '300x157 OG PNG (2x)',
       pngPath: ogCropPngPath,
     });
     await kakaoCtx.close();
@@ -842,7 +937,7 @@ async function main(): Promise<void> {
     ]),
   ];
 
-  const goldenNeedles = collectSourceGoldenNeedles(rootDir)
+  const goldenNeedles = [...collectSourceGoldenNeedles(rootDir), ...extraSheet4Needles]
     .map((n) => n.trim())
     .filter((n) => n.length >= 2 && !/^[가-힣0-9]{2,8}역$/.test(n))
     .sort((a, b) => b.length - a.length);
@@ -872,7 +967,7 @@ async function main(): Promise<void> {
               .replace(/\b(?:3[3-8]\.\d{3,7}|12[6-9]\.\d{3,7})\b/g, '[VALID_KR_COORD]')
               .replace(/\b0\d{1,2}-\d{3,4}-\d{4}\b/g, '[SYNTH_PHONE_MASKED]')
               .replace(/([가-힣]+동)\s+\d+(?:-\d+)?(?:번지)?/g, '$1 [LOT_MASKED]')
-              .replace(/([가-힣]+(?:로|길))\s+\d+(?:-\d+)?/g, '$1 [ROAD_NO_MASKED]'),
+              .replace(UNMASKED_ROAD_BLDG_RE, '$1[ROAD_NO_MASKED]'),
           ),
     )
     .join('\n');

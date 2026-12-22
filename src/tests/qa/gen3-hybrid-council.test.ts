@@ -206,4 +206,22 @@ describe('Gen 3 MECE 1-A Hybrid Council Engine', () => {
       maskImTenantDisplay({ tenant_name: '가상약국', business_type: '약국', lease_state: '임대중' }, { hideAddressDetail: true, hideTenantNames: true }),
     ).toBe('약국');
   });
+
+  it('uses customer-safe "매물 제안서" wording on public IM fallback screens without broker jargon', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const imPage = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(public)/im-lite/[buildingId]/page.tsx'),
+      'utf8',
+    );
+    const shortPage = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(public)/s/[code]/page.tsx'),
+      'utf8',
+    );
+    expect(imPage).toContain('매물 제안서 준비 안내');
+    expect(imPage).toContain('상세 매물 제안서를 준비하고 있어요');
+    expect(imPage).not.toContain('투자설명서 준비 안내');
+    expect(imPage).not.toContain('← 매물 요약 딜카드 보기');
+    expect(shortPage).not.toContain('← 매물 요약 딜카드 보기');
+  });
 });

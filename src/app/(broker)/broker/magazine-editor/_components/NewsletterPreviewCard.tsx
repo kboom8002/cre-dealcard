@@ -230,8 +230,8 @@ export function NewsletterPreviewCard({
                 <KoreanSafeText text={headline.trim()} />
               )
             ) : (
-              <span className="inline-block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-600">
-                제목 쓰러 가기 · 이 안내는 고객에게 보이지 않아요
+              <span className="text-base font-semibold text-slate-400">
+                (표지 제목 입력 전)
               </span>
             )}
           </h2>

@@ -75,6 +75,7 @@ import {
 import { summarizeRentRollContracts } from '../../src/lib/rent-roll/summarize-contracts';
 import { computeEffectiveMonthlyRentManwon, parseTsvRentRoll, type RentRollRowItem } from '../../src/lib/rent-roll/tsv-parser';
 import { WORKBENCH_V4 } from '../../src/components/workspace/tokens';
+import { UNMASKED_ROAD_BLDG_RE } from '../../src/lib/qa/telemetry-scrubber';
 import { runFinalPackEgressAudit } from './council-pack/egress';
 
 interface CliOptions {
@@ -934,7 +935,7 @@ function sanitizeCorpusForExternalEgress(raw: string): string {
     .replace(/\b(?:3[3-8]\.\d{3,7}|12[6-9]\.\d{3,7})\b/g, '[VALID_KR_COORD]')
     .replace(/\b0\d{1,2}-\d{3,4}-\d{4}\b/g, '[SYNTH_PHONE_MASKED]')
     .replace(/([가-힣]+동)\s+\d+(?:-\d+)?(?:번지)?/g, '$1 [LOT_MASKED]')
-    .replace(/([가-힣]+(?:로|길))\s+\d+(?:-\d+)?/g, '$1 [ROAD_NO_MASKED]');
+    .replace(UNMASKED_ROAD_BLDG_RE, '$1[ROAD_NO_MASKED]');
 }
 
 async function main(): Promise<void> {

@@ -45,7 +45,7 @@ export function ImEditorHeaderActions({
     <div className="flex flex-wrap items-center gap-1.5">
       <TrendOriginLinkButton
         sourceWorkspace="im"
-        label="시장동향 근거"
+        label="주변 실거래 보기"
         draftId={currentItem.id}
         returnPath={`/broker/w/im?buildingId=${encodeURIComponent(currentItem.buildingId)}`}
       />

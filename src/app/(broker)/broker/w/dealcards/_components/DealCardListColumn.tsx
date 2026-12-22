@@ -276,11 +276,10 @@ export function DealCardListColumn({
             aria-current={isSelected ? "true" : undefined}
             className="min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF] rounded"
           >
-            {/* Line 1: 관리명/제목 (+ 중복 구분 꼬리표) */}
+            {/* Line 1: 관리명/제목 (모바일 21px에서도 최대 2줄 허용해 동명 매물 구분 보존) */}
             <div
-              data-single-line-title="true"
               title={line1Text}
-              className={`block w-full min-w-0 truncate text-base font-bold break-keep ${
+              className={`block w-full min-w-0 line-clamp-2 text-base font-bold break-keep leading-snug ${
                 isSelected ? "text-[#1E40AF]" : "text-[#0F172A]"
               }`}
             >
@@ -332,7 +331,7 @@ export function DealCardListColumn({
           <button
             type="button"
             data-testid={`dealcard-more-${item.id}`}
-            aria-label={`${primaryLineTitle} 더보기`}
+            aria-label={`${primaryLineTitle} ${item.card4.region || item.region || ""} ${item.priceBand || ""} 더보기`.replace(/\s+/g, " ").trim()}
             aria-expanded={isMoreOpen}
             onClick={(e) => {
               e.stopPropagation();

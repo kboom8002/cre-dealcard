@@ -807,7 +807,7 @@ export function DealCardEditorColumn({
         </span>
         <TrendOriginLinkButton
           sourceWorkspace="dealcards"
-          label="시장동향에서 확인"
+          label="주변 실거래 보기"
           draftId={editorTargetId}
           returnPath="/broker/w/dealcards"
           testId="dealcard-open-trends-btn"

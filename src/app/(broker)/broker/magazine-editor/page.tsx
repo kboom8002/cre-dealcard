@@ -486,13 +486,13 @@ function MagazineEditorWorkspace() {
                     <span className="whitespace-nowrap">{HISTORY_STEP_TAB.label}</span>
                   </button>
                 </div>
-                {isContentStaleBanner && (
+                {isContentStaleBanner && s.activeStep === "content" && (
                   <div
                     data-testid="step-tab-content-stale"
                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950"
                   >
                     <span className="break-keep">
-                      ⚠ 이전 날짜 시황 초안이에요 (바꾼 뒤 되돌리기 가능)
+                      ⚠ 지난번에 쓰던 초안이에요. 오늘 소식으로 바꿀까요? (바꾼 뒤 되돌릴 수 있어요)
                     </span>
                     <button
                       type="button"
@@ -502,7 +502,7 @@ function MagazineEditorWorkspace() {
                       onClick={() => void curation.handleAiClusterIssues()}
                       className="inline-flex min-h-[44px] items-center rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-3 py-1.5 text-sm font-extrabold text-[#312E81] disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
                     >
-                      {s.isAiClustering ? "바꾸는 중…" : "오늘 시황으로 새로 채우기"}
+                      {s.isAiClustering ? "바꾸는 중…" : "오늘 소식으로 바꿔 쓰기"}
                     </button>
                   </div>
                 )}
@@ -1117,7 +1117,7 @@ function MagazineEditorWorkspace() {
     <div className="flex flex-wrap items-center gap-1.5">
       <TrendOriginLinkButton
         sourceWorkspace="magazine"
-        label="이번 호 근거 보기"
+        label="주변 실거래 보기"
         draftId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
         cadence={
           s.cadence === "daily" || s.cadence === "weekly" || s.cadence === "monthly"

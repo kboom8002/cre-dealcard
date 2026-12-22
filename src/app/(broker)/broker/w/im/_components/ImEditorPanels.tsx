@@ -953,7 +953,7 @@ export function ImEditorPanels({
           {
             key: "media_publish",
             testId: "im-editor-tab-media_publish",
-            label: "4. 사진·발행",
+            label: "4. 사진 넣고 완성",
             srLabel: "4단계 사진·위치·만들기",
             done: photoNames.length > 0 || photoEntries.length > 0,
           },
@@ -1061,7 +1061,7 @@ export function ImEditorPanels({
                 className="flex flex-wrap items-center justify-between gap-2"
               >
                 <span className="text-sm font-medium text-[#515154]">
-                  여러 필지는 쉼표(26-14, 26-16)나 &lsquo;외 2필지&rsquo;로 적으면 면적·공시지가가 자동 합산됩니다.
+                  여러 필지는 쉼표(26-14, 26-16)나 &lsquo;외 2필지&rsquo;로 적으면 필지별 면적과 공시지가로 전체 땅값을 계산해 드려요.
                 </span>
                 <button
                   type="button"
@@ -1362,7 +1362,7 @@ export function ImEditorPanels({
                     {
                       id: "trading",
                       norm: "trading",
-                      title: "단기매매 · 밸류애드",
+                      title: "고쳐서 되팔기",
                       desc: "리모델링 · 시세차익 · 비교사례",
                     },
                     {
@@ -3492,7 +3492,7 @@ export function ImEditorPanels({
               }}
               className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
             >
-              다음 단계 (4단계 사진·발행) →
+              다음 단계 (4단계 사진 넣고 완성) →
             </button>
           </div>
         </EditorSectionCard>

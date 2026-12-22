@@ -147,11 +147,11 @@ export function GenerativeActionButton({
   className = "",
 }: GenerativeActionButtonProps) {
   const sizeClass =
-    size === "lg" ? "min-h-[48px] px-4 py-2.5 text-base" : "min-h-[44px] px-3.5 py-2 text-sm";
+    size === "lg" ? "min-h-[56px] px-4 py-2.5 text-base" : "min-h-[44px] px-3.5 py-2 text-sm";
   const isSecondary = variant === "secondary";
   const toneClass = isSecondary
     ? "border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] text-[#312E81] font-extrabold"
-    : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white font-bold";
+    : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold";
   const resolvedIcon =
     icon !== undefined ? (
       icon

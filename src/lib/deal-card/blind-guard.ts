@@ -1159,6 +1159,24 @@ export function validateBlindPoints(
   });
 
   const joinedText = trimmedPoints.join(' ');
+  // D2-Batch-B-01: Flag 4-way combined re-identification clues (동 + 정확 면적 + 역 도보 N분 + 코너)
+  const hasDongClue = /(?:^|\s)[가-힣0-9]{1,8}(?:동(?:\d+가)?|읍|면|리)(?=\s|$|[·,])/.test(
+    `${options?.region || ''} ${joinedText}`.trim(),
+  );
+  const hasExactNonBandedArea =
+    /(?:연면적|대지)\s*\d{2,4}(?:\.\d+)?\s*평(?!\s*(?:이상|미만|대))/.test(joinedText);
+  const hasStationWalkMin = /도보\s*\d{1,2}\s*분/.test(joinedText);
+  const hasCornerClue = /코너/.test(joinedText);
+  if (hasDongClue && hasExactNonBandedArea && hasStationWalkMin && hasCornerClue) {
+    violations.push({
+      pointIndex: 0,
+      pointText: trimmedPoints[0] ?? joinedText,
+      keyword: '조합 단서',
+      reason:
+        '동 단위·정확 면적·역 도보시간·코너 입지가 동시에 결합되어 매물 역추적 위험이 있습니다. 면적을 구간화하거나 입지 단서를 완화하세요.',
+      severity: 'error',
+    });
+  }
   const detectedRareInPoints = RARE_ASSET_SUBSTRINGS.find((kw) => joinedText.includes(kw));
   const hasSpecificScale = hasExactFloorOrNarrowAreaSpec(trimmedPoints, options);
   const effectiveAssetType =

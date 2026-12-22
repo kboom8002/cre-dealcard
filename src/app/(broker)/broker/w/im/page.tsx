@@ -4473,7 +4473,7 @@ function ImWorkspaceInner() {
               <div className="flex flex-col gap-1.5">
                 <TrendOriginLinkButton
                   sourceWorkspace="im"
-                  label="시장동향 근거"
+                  label="주변 실거래 보기"
                   draftId={currentItem.id}
                   returnPath={`/broker/w/im?buildingId=${encodeURIComponent(currentItem.buildingId)}`}
                 />
@@ -5288,11 +5288,16 @@ function ImWorkspaceInner() {
         }
         previewTabSlot={
           isTargetBlocked ? undefined : (
-            <ImPreviewTabSwitcher
-              previewTab={previewTab}
-              onChangePreviewTab={setPreviewTab}
-              slideCount={basicImSlides.length}
-            />
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="hidden xl:inline text-sm font-bold text-[#1D1D1F] whitespace-nowrap">
+                고객 화면 미리보기
+              </span>
+              <ImPreviewTabSwitcher
+                previewTab={previewTab}
+                onChangePreviewTab={setPreviewTab}
+                slideCount={basicImSlides.length}
+              />
+            </div>
           )
         }
         primaryActionSlot={

@@ -5305,14 +5305,16 @@ function DealCardsWorkspaceInner() {
     </div>
   );
 
+  const hasMemoText = Boolean(
+    (selectedMemoOnly?.memoText || activeItem?.memoText || "").trim().length > 0,
+  );
+
   const previewSlot = (
     <DealCardPreviewColumn
       lifecycle={dealCardPreviewLifecycle}
       liveUrl={dealCardLiveUrl}
       isPreGeneration={isDealCardPreGeneration}
-      hasMemoText={Boolean(
-        (selectedMemoOnly?.memoText || activeItem?.memoText || "").trim().length > 0,
-      )}
+      hasMemoText={hasMemoText}
       isTargetMissing={isTargetMissing}
       effectiveCard4={effectiveCard4}
       publishedCard4={activeItem?.publishedCard4 ?? null}
@@ -5372,8 +5374,9 @@ function DealCardsWorkspaceInner() {
   if (!effectiveCard4.use?.trim()) missingDealCardCoreFields.push("용도");
   if (!effectiveCard4.area?.trim()) missingDealCardCoreFields.push("면적");
   if (!effectiveCard4.priceBand?.trim()) missingDealCardCoreFields.push("가격");
-  const preGenerationSendLabel =
-    missingDealCardCoreFields.length > 0
+  const preGenerationSendLabel = hasMemoText
+    ? "보내기 전에 확인하기"
+    : missingDealCardCoreFields.length > 0
       ? `${missingDealCardCoreFields.join("·")} 입력 후 보낼 내용 확인`
       : "4칸 채우고 보낼 내용 확인하기";
 
