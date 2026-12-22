@@ -431,6 +431,8 @@ export function MagazineQuickDraftCard({
         {!suppressStaleNotice &&
           (isStaleDraft ||
             (Boolean(onApplyFullEdition) &&
+              (currentDraft.headline.trim().length > 0 ||
+                currentDraft.briefingBody.trim().length > 0) &&
               currentUnitIssues.length > 0 &&
               (!currentDraft.briefingBody.trim() || currentUnitIssues.length < 3))) &&
           onApplyFullEdition && (

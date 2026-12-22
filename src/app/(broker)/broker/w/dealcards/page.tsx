@@ -2535,12 +2535,12 @@ function DealCardsWorkspaceInner() {
       resolvedActiveIdRef.current = newId;
       userInteractedRef.current = true;
       userEditedIdsRef.current.add(newId);
-      setItems((prev) => {
-        const next = [newItem, ...prev];
-        itemsRef.current = next;
-        persistItems(next, activeUid);
-        return next;
-      });
+      const next = itemsRef.current.some((it) => it.id === newId)
+        ? itemsRef.current
+        : [newItem, ...itemsRef.current];
+      itemsRef.current = next;
+      persistItems(next, activeUid);
+      setItems(next);
       setSelectedId(newId);
       setCurrentCard4(baseCard4);
       setSyncedBuildingId(newId);
