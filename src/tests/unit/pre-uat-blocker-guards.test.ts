@@ -30,6 +30,7 @@ import {
   evaluateSearchParamsSelfTransition,
 } from '@/app/(broker)/broker/w/im/_hooks/useImServerHydration';
 import { setOfflineEnrichment } from '@/domain/building/mobile-im/pptx/basic-im-enrichment';
+import { formatPoiLegendLabel } from '@/domain/building/mobile-im/pptx/archetypes/a06-diagram';
 import { buildEditionRibbonAndCoverSummary } from '@/domain/building/mobile-im/pptx/builders/cover-ribbon-builder';
 import { MobileImPptxRenderer } from '@/domain/building/mobile-im/pptx/pptx-renderer';
 import {
@@ -551,5 +552,37 @@ describe('Pre-UAT Blocker Guards', () => {
     expect(sheet.numberAllowlistContext).not.toContain('395-12');
     expect(sheet.factSheetPromptBlock).toContain('1,714.8');
     expect(sheet.factSheetPromptBlock).toContain('435');
+  });
+
+  it('Hotfix: A06 formatPoiLegendLabel은 거리 접미사를 보존하고 export-leak-scanner는 0/소수점 거리를 지번으로 오탐하지 않는다', () => {
+    const fitted = formatPoiLegendLabel(
+      '홍대입구역(2호선·경의중앙선·공항철도) 북동 0.6km',
+      2.54,
+      8.8,
+      8.0,
+    );
+    expect(fitted.text).toContain('0.6km');
+    expect(fitted.text).not.toMatch(/0\.$/);
+
+    const policy = { hideAddressDetail: true, hideTenantNames: true };
+    const emptyDeny = buildDisclosureDenyTokens({ policy });
+    for (const safeText of [
+      '<p>홍대입구역 북동 0.6km</p>',
+      '<p>홍익대학교 홍문관 동 0.7km</p>',
+      '<p>홍대입구역(2호선·경의·공항) 북동 0.</p>',
+    ]) {
+      const scan = scanHtmlForLeaks(safeText, emptyDeny, policy);
+      expect(scan.ok, `false positive on ${safeText}: ${JSON.stringify(scan.hits)}`).toBe(true);
+    }
+
+    for (const leakyText of [
+      '<p>서울특별시 마포구 서교동 395-12</p>',
+      '<p>대구 북동 12-3</p>',
+      '<p>마포구 와우산로 37</p>',
+    ]) {
+      const scan = scanHtmlForLeaks(leakyText, emptyDeny, policy);
+      expect(scan.ok, `should catch lot leak on ${leakyText}`).toBe(false);
+      expect(scan.hits.some((h) => h.category === 'detailLotPattern')).toBe(true);
+    }
   });
 });

@@ -131,6 +131,71 @@ async function placeCadastralImage(
   }
 }
 
+/**
+ * POI 범례 한 줄 압축기: 소수점 거리("북동 0.6km")·도보시간("도보 4분") 접미사를 끝까지 보존해
+ * "북동 0." 같은 중간 절단과 지번 오탐을 원천 차단한다.
+ */
+export function formatPoiLegendLabel(
+  raw: string,
+  maxWIn: number,
+  maxFs: number,
+  minFs: number,
+): { text: string; fontSize: number } {
+  const cleaned = String(raw || '').replace(/\s+/g, ' ').trim();
+  const initial = fitSingleLine(cleaned, maxWIn, maxFs, minFs, false);
+  if (!initial.text.endsWith('…')) {
+    return { text: initial.text, fontSize: Math.max(minFs, initial.fontSize) };
+  }
+
+  const suffixMatch = cleaned.match(
+    /^(.*?)\s+((?:(?:동|서|남|북|북동|북서|남동|남서)\s+)?\d+(?:\.\d+)?\s*(?:km|m)|도보\s*\d+\s*분(?:\s*이내)?)$/,
+  );
+  if (suffixMatch) {
+    const [, prefix, suffix] = suffixMatch;
+    const compactPrefix = prefix
+      .replace(/\(([^)]*)\)/g, (full, inner: string) => {
+        let next = inner
+          .replace(/경의중앙선/g, '경의')
+          .replace(/공항철도/g, '공항')
+          .replace(/신분당선/g, '신분당')
+          .replace(/수인분당선/g, '수인분당')
+          .replace(/우이신설선/g, '우이')
+          .replace(/신림선/g, '신림');
+        if (next.includes('·')) {
+          next = next.replace(/(\d+)호선/g, '$1');
+        }
+        return `(${next})`;
+      })
+      .trim();
+    const compactFit = fitSingleLine(`${compactPrefix} ${suffix}`, maxWIn, maxFs, minFs, false);
+    if (!compactFit.text.endsWith('…')) {
+      return { text: compactFit.text, fontSize: Math.max(minFs, compactFit.fontSize) };
+    }
+
+    const noParenPrefix = prefix.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const noParenFit = fitSingleLine(`${noParenPrefix} ${suffix}`, maxWIn, maxFs, minFs, false);
+    if (!noParenFit.text.endsWith('…')) {
+      return { text: noParenFit.text, fontSize: Math.max(minFs, noParenFit.fontSize) };
+    }
+
+    const suffixW = Math.min(maxWIn * 0.48, ((suffix.length + 1) * minFs * 0.62) / 72);
+    const prefixFit = fitSingleLine(noParenPrefix, Math.max(0.5, maxWIn - suffixW), minFs, minFs, false);
+    const trimmedPrefix = prefixFit.text.replace(/[…·,.\-\s]+$/u, '').trim();
+    return {
+      text: `${trimmedPrefix} ${suffix}`.trim(),
+      fontSize: minFs,
+    };
+  }
+
+  return {
+    text: initial.text
+      .replace(/…$/u, '')
+      .replace(/\s+(?:[동서남북]{1,2}\s+)?\d+\.$/, '')
+      .trim(),
+    fontSize: Math.max(minFs, initial.fontSize),
+  };
+}
+
 /** 입지 지도 하단 번호 범례 (지도 마커 번호 = 범례 번호, 한글 명칭은 네이티브 텍스트) */
 function addPoiLegend(
   slide: ReturnType<PptxGenJS['addSlide']>,
@@ -176,9 +241,8 @@ function addPoiLegend(
         fontSize: 10, bold: true, color: C.brass, align: 'center', valign: 'middle', fontFace: KR, margin: 0,
       });
     }
-    const poiFitted = fitSingleLine(cell.text, colW - 0.26, maxPoiFs, minPoiFs, false);
-    const cleanPoiText = poiFitted.text.replace(/…$/u, '');
-    slide.addText(cleanPoiText, {
+    const poiFitted = formatPoiLegendLabel(cell.text, colW - 0.26, maxPoiFs, minPoiFs);
+    slide.addText(poiFitted.text, {
       x: cx + 0.23, y: cy, w: colW - 0.26, h: rowH,
       fontSize: Math.max(minPoiFs, poiFitted.fontSize),
       color: isDarkCanvas ? C.body : '1E293B',

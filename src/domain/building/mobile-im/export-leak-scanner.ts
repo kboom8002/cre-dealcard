@@ -199,11 +199,11 @@ const NON_ROAD_COMMON_SUFFIX =
   '(?!(?:[0-9]+차로|왕복[0-9]*차로|일방통행로|진입로|보행로|산책로|출입로|이면도로)(?![가-힣A-Za-z0-9]))';
 
 const DETAIL_LOT_IN_TEXT_RE = new RegExp(
-  `(?<![가-힣A-Za-z0-9])${NON_ADMIN_MYEON_OR_GA}([가-힣0-9]{1,12}(?:동(?:\\d+가)?|읍|면|리|가))\\s+(?:산\\s*)?\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}(?:\\s*번지)?`,
+  `(?<![가-힣A-Za-z0-9])${NON_ADMIN_MYEON_OR_GA}([가-힣0-9]{1,12}(?:동(?:\\d+가)?|읍|면|리|가))\\s+(?:산\\s*)?[1-9]\\d*(?:-\\d+)?(?!\\.\\d)${NON_UNIT_AFTER_NUM}(?:\\s*번지)?`,
   'g',
 );
 const DETAIL_ROAD_IN_TEXT_RE = new RegExp(
-  `(?<![가-힣A-Za-z0-9])${NON_ROAD_COMMON_SUFFIX}([가-힣0-9]{2,15}(?:로|길))\\s+\\d+(?:-\\d+)?${NON_UNIT_AFTER_NUM}`,
+  `(?<![가-힣A-Za-z0-9])${NON_ROAD_COMMON_SUFFIX}([가-힣0-9]{2,15}(?:로|길))\\s+[1-9]\\d*(?:-\\d+)?(?!\\.\\d)${NON_UNIT_AFTER_NUM}`,
   'g',
 );
 
