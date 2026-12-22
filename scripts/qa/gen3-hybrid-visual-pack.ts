@@ -443,13 +443,6 @@ async function captureCell(params: {
     isMobile: params.isMobile,
     pngPath,
   });
-    sheetNo: params.sheetNo,
-    titleKo: params.titleKo,
-    routePath: params.routePath,
-    viewportLabel: params.viewportLabel,
-    isMobile: params.isMobile,
-    pngPath,
-  });
 }
 
 async function main(): Promise<void> {
