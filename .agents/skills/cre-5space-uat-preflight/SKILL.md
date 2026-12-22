@@ -31,5 +31,9 @@ description: >-
    - 내부 중첩 스크롤 없이 단일 문서 스크롤 동작
 3. 점검 종료 후 반드시 글자 크기를 `표준 글씨`로 원복한다.
 
+## Step 3.5: 무샌드박스 `0→1` 신규 중개인 4-Door 실운영 E2E 게이트 (Rule 108~112)
+1. 다건 샘플 계정 점검과 별도로, 신규 테스터 투입 전에는 `$env:NODE_OPTIONS="--use-system-ca"; npm run qa:live:0to1` (`scripts/qa/live-0to1-4door-e2e.mts`)를 실행한다.
+2. API 모킹 0건 상태로 일회용 `e2e-0to1-live-*@credeal.test` 계정이 ① 법정 프로필 온보딩 → ② BYOD 메모→블라인드 딜카드→공개 `/dc`·OG PNG → ③ `DC→IM` 지번 비노출·422 면적/렌트롤 복구·전세/렌트프리·사진 업로드·실물 PPTX(ZIP 매직·무독성·422 오탐 0건)·서명 Web IM → ④ 문의 접수→소통함→승인 → ⑤ 부동산뉴스 0→1→발행→독자뷰 **5/5 PASS** 및 `Cleanup residualRows=0`을 달성하는지 확인한다.
+
 ## Step 4: 결과 분류 및 릴리즈 게이트
 - 결함을 `P0(차단·잘림)` / `P1(실매물 422·계정·가이드 불일치)` / `P2(경미 체감)`로 보고하고, 수정 시 `npx tsc --noEmit` → 관련 Vitest → `scripts/release/worktree-build.ps1`(`BUILD_EXIT=0`) 순서로 검증한다.

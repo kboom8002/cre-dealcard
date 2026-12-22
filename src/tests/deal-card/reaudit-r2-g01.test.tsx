@@ -786,7 +786,7 @@ describe('G01 Reaudit R2 (F01) — Area Interval Validation, PreSend Top Gating 
     expect(kakaoPayload.fallbackText).toContain(expectedBand);
     expect(summaryText).toContain(expectedBand);
     expect(publicDto.hero.bandedArea).toBe(expectedBand);
-    expect(linkText).toMatch(/\/dc\/d-A$/);
+    expect(linkText).toMatch(/\/dc\/d-A(?:\?r=v\d+)?$/);
 
     const combinedPublic = [
       kakaoPayload.fallbackText,

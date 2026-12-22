@@ -115,6 +115,23 @@ export async function bindLocationSections(
     // R5: 우측 입지 조건 구조화 행 및 입지 요약 콜아웃 자동 합성 (상투문 '주요 상업·업무 권역' 금지, 다중 호선 병합)
     const ssot = input.doc.body?.ssot_summary ?? {};
     const locAddress = dualAddrForDeck.singleLine || (input.doc.body?.ssot_summary?.address ?? input.doc.body?.resolved_address ?? input.doc.body?.address ?? '');
+    const locationSectionMarkdown = Array.isArray(input.doc.sections)
+      ? input.doc.sections
+          .filter((s: any) => s?.section_type === 'location' || /입지/.test(String(s?.title ?? '')))
+          .map((s: any) => String(s?.markdown ?? ''))
+          .join('\n')
+      : '';
+    const heroPointsText = Array.isArray((input.doc.body as any)?.heroCard?.investmentPoints)
+      ? ((input.doc.body as any).heroCard.investmentPoints as unknown[]).map((p) => String(p ?? '')).join(' ')
+      : '';
+    const fallbackTransportHint = [
+      String(dataMap['location']?.content ?? ''),
+      locationSectionMarkdown,
+      heroPointsText,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
     const locRight = buildBasicLocationRightData({
       ssot,
       building: input.building ?? {},
@@ -133,6 +150,7 @@ export async function bindLocationSections(
         null,
       brokerExtras: readBrokerExtras(input.doc.body),
       twoLineAddress: dualAddrForDeck.singleLine || locAddress,
+      ...(fallbackTransportHint ? { fallbackTransportText: fallbackTransportHint } : {}),
     });
     for (const w of locRight.warnings) warnings.push(w);
 

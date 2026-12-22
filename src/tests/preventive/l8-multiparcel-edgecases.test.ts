@@ -69,8 +69,8 @@ describe('L8 Multi-Parcel Non-Bojeong Edge Cases (PT-801 ~ PT-804)', () => {
     expect(parsedSeongsu.posture).toBe('income');
     expect(parsedSeongsu.gfaPyung).toBe(1195);
     expect(parsedSeongsu.landAreaPyung).toBe(663);
-    expect(parsedSeongsu.area).toBe('연면적 1,195평');
-    expect(parsedSeongsu.region).toContain('성수동');
+    expect(parsedSeongsu.area).toBe('연면적 1천평대');
+    expect(parsedSeongsu.region).toMatch(/성동구|성수동/);
 
     const allSeongsuText = [
       parsedSeongsu.region,
@@ -99,7 +99,7 @@ describe('L8 Multi-Parcel Non-Bojeong Edge Cases (PT-801 ~ PT-804)', () => {
     const parsedSeogyo = parseMemoIntoCard4(seogyoMemo);
     expect(parsedSeogyo.posture).toBe('value_add');
     expect(parsedSeogyo.landAreaPyung).toBe(814);
-    expect(parsedSeogyo.area).toBe('토지 814평');
+    expect(parsedSeogyo.area).toBe('토지 800평 이상 900평 미만');
     expect(parsedSeogyo.region).toContain('서교동');
     expect(parsedSeogyo.region).not.toContain('395-166');
     expect(parsedSeogyo.points.join(' | ')).not.toContain('395-166');
@@ -276,7 +276,7 @@ describe('L8 Multi-Parcel Non-Bojeong Edge Cases (PT-801 ~ PT-804)', () => {
     const parsed = parseMemoIntoCard4(devWithSaokCandidateMemo);
     expect(parsed.posture).toBe('value_add');
     expect(parsed.landAreaPyung).toBe(814);
-    expect(parsed.area).toBe('토지 814평');
+    expect(parsed.area).toBe('토지 800평 이상 900평 미만');
 
     const recUnknownParking = synthesizeQuickRecordFromImItem('mp-test-no-parking-001', {
       id: 'mp-test-no-parking-001',

@@ -665,14 +665,19 @@ function resolveConciseAssetNoun(
   use?: string | null,
   contextText?: string,
 ): string {
-  const ctx = `${use ?? ''} ${contextText ?? ''}`;
+  const useStr = String(use ?? '').trim();
+  const bodyCtx = String(contextText ?? '');
+  const ctx = `${useStr} ${bodyCtx}`;
   if (/신축\s*부지|나대지|철거\s*후\s*신축/.test(ctx)) return '신축부지';
-  if (/근린|근생/.test(String(use ?? ''))) return '근생';
+  const isGenericFallbackUse =
+    useStr === '근생·임대 빌딩' ||
+    (useStr === '근린생활시설' && bodyCtx.trim().length > 0 && !/근린|근생/.test(bodyCtx));
+  if (!isGenericFallbackUse && /근린|근생/.test(useStr)) return '근생';
   if (posture === 'owner_occupied') return '사옥';
   if (/법인\s*사옥|자가\s*사옥|단독\s*사옥/.test(ctx)) return '사옥';
   if (/오피스|업무시설/.test(ctx)) return '오피스';
-  if (/근린|근생|상가/.test(ctx)) return '근생';
-  if (posture === 'value_add') return '근생빌딩';
+  if (/근린|근생/.test(bodyCtx)) return '근생';
+  if (posture === 'value_add') return /근린|근생/.test(bodyCtx) ? '근생빌딩' : '빌딩';
   return '빌딩';
 }
 
@@ -734,10 +739,12 @@ function sanitizeLegacyPointLine(raw: string | null | undefined): string {
 export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): string[] {
   const posture = src.posture || 'income';
   const joined = [...(src.points || []), src.memo || ''].filter(Boolean).join(' ');
-  const yieldMatch = joined.match(/(\d+(?:\.\d+)?)\s*%(대)?/);
+  const yieldMatch = joined.match(
+    /(?:수익률|순수익률|임대수익률|연(?:\s*수익률)?)\s*(?:약\s*)?(\d+(?:\.\d+)?)\s*%(대)?/,
+  );
   const yieldNum = yieldMatch ? parseFloat(yieldMatch[1]) : NaN;
   const yieldStr =
-    yieldMatch && Number.isFinite(yieldNum) && yieldNum >= 3.5
+    yieldMatch && Number.isFinite(yieldNum) && yieldNum >= 3.5 && yieldNum <= 20
       ? `${yieldMatch[1]}%${yieldMatch[2] ?? ''}`
       : null;
 

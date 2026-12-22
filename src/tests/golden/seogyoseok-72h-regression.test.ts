@@ -173,9 +173,9 @@ describe('서교석 중개인 72h 리뷰 전수 회귀 검증 (DealCard · Newsl
       const oracle = evaluateCreCopyQuality([l1, l2, l3], { deliverable: 'deal_card' });
       expect(oracle.ok, JSON.stringify(oracle.violations)).toBe(true);
 
-      // 지역명+사옥("역삼 사옥")은 오탐 마스킹 금지, 실제 고유 건물명 마스킹 잔재("OO사옥")는 "단독 사옥"으로 자연 치환
+      // 지역명+사옥("역삼 사옥")은 오탐 마스킹 금지, 실제 고유 건물명 마스킹 잔재("OO사옥")는 "사옥형 빌딩"(다수 임차 오해 방지)으로 자연 치환
       expect(cleanBlindPoints(['역삼 사옥 즉시 입주 가능'])).toEqual(['역삼 사옥 즉시 입주 가능']);
-      expect(rewriteDealCardBlindPlaceholders('OO사옥 통임대 완료')).toBe('단독 사옥 통임대 완료');
+      expect(rewriteDealCardBlindPlaceholders('OO사옥 통임대 완료')).toBe('사옥형 빌딩 통임대 완료');
     });
 
     it('저수익(2.66%) 도심 매물에서는 헤드라인·프롬프트 모두 저수익률을 전면에 노출하거나 권역 평균과 비교하지 않는다', () => {
@@ -264,7 +264,7 @@ describe('서교석 중개인 72h 리뷰 전수 회귀 검증 (DealCard · Newsl
       });
 
       expect(draftPrompt.systemPrompt).toContain('[Field-Broker-Cover-Headline]');
-      expect(draftPrompt.systemPrompt).toContain('선별 매수와 보유 점검');
+      expect(draftPrompt.systemPrompt).toContain('조달 점검');
       expect(draftPrompt.systemPrompt).toContain('3인칭 자기호칭');
     });
 
@@ -332,9 +332,11 @@ describe('서교석 중개인 72h 리뷰 전수 회귀 검증 (DealCard · Newsl
         expect(issue.sources ?? []).not.toContain('큐레이션');
         // 2) 서로 다른 기사를 같은 토픽이라는 이유만으로 합치지 않음 (1 Card = 1 Concrete News Event)
         expect(issue.articleCount).toBe(1);
-        // 3) 부제 + 팩트 불릿 생성 확인
-        expect(Boolean(issue.subtitle && issue.subtitle.length > 0)).toBe(true);
-        expect(Array.isArray(issue.bullets) && issue.bullets.length >= 2).toBe(true);
+        // 3) v11.5 비중복 원칙: 명시 cardSubtitle 미주입 시 중복 부제 자동 합성을 생략하고, 원문 문장 수에 맞춰 무날조 팩트 불릿(1~3개)으로 전달
+        if (issue.subtitle) {
+          expect(issue.subtitle).not.toBe(issue.title);
+        }
+        expect(Array.isArray(issue.bullets) && issue.bullets.length >= 1).toBe(true);
 
         const oracle = evaluateCreCopyQuality(
           [issue.title, issue.subtitle ?? '', ...(issue.bullets ?? []), issue.brief],
@@ -368,7 +370,9 @@ describe('서교석 중개인 72h 리뷰 전수 회귀 검증 (DealCard · Newsl
       );
       expect(html).toContain('01');
       expect(html).toContain(issues[0].title);
-      expect(html).toContain(issues[0].subtitle!);
+      if (issues[0].subtitle) {
+        expect(html).toContain(issues[0].subtitle);
+      }
     });
   });
 

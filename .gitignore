@@ -110,3 +110,7 @@ dump.log
 # IM v2 Co-Evolution local artifacts
 /.data/qa-im-v2/
 /.data/newsletter-v115-oracle/
+
+# Live 0->1 E2E & L9 Orthogonal Frontier Browser UAT local data/credentials
+/.data/qa-live-0to1/
+/.data/l9-browser-uat/

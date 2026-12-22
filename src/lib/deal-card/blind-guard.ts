@@ -758,10 +758,21 @@ const PII_KEYWORDS = [
  */
 function isForbiddenParcelNumber(matchStr: string, fullText: string): boolean {
   // Safe floor/metric ranges like B1-5F, 지하1층-지상5층, 1-2층, 3-5분, 4-5%, 80-90억, 100-200평
+  // Note: Korean cadastral jimok '대' (e.g. "315-4 대 250평", "개별필지: 315-4 대") is a lot number, NOT vehicle unit '대'.
   const escaped = matchStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const isCadastralJimokDae =
+    new RegExp(`${escaped}\\s+대\\s*\\d[\\d,.]*\\s*(?:평|㎡|m2)`, 'i').test(fullText) ||
+    new RegExp(`(?:개별필지|필지|지번|번지|소재지)[^\\n]{0,24}${escaped}\\s*대(?![가-힣])`, 'i').test(fullText);
   if (
-    new RegExp(`(?:지하|지상|B|F|층|도보|수익률|연)\\s*${escaped}`, 'i').test(fullText) ||
-    new RegExp(`${escaped}\\s*(?:층|F|분|%|년|억(?:대)?|만(?:원)?|평(?:대)?|개월|호|대)(?![가-힣])`, 'i').test(fullText)
+    !isCadastralJimokDae &&
+    (new RegExp(`(?:지하|지상|B|F|층|도보|수익률|연)\\s*${escaped}`, 'i').test(fullText) ||
+      new RegExp(
+        `${escaped}\\s*(?:층|F|분|%|년|억(?:대)?|만(?:원)?|평(?:대)?|개월|호)(?![가-힣])`,
+        'i',
+      ).test(fullText) ||
+      new RegExp(`(?:주차|승강기|엘리베이터)\\s*[^\\n,;]{0,10}${escaped}\\s*대(?![가-힣])`, 'i').test(
+        fullText,
+      ))
   ) {
     return false;
   }
