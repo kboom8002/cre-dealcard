@@ -680,5 +680,68 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       expect(webImHtml).toContain("<th>만기일</th>");
       expect(webImHtml).toContain("2027.06");
     });
+
+    it("enforces Wave E contracts: dot-prefix building masking, FAR unverified kicker, honest owner-occupied diff label, NOI-gated Cap Rate, and rent-free notice", () => {
+      // 1) Dot-prefix building names masked by default
+      expect(formatImPublicTitle("THE.PARK빌딩")).toBe("빌딩");
+      expect(formatImPublicTitle("서울특별시 마포구 동교동 THE.PARK빌딩")).toBe(
+        "서울특별시 마포구 동교동 빌딩",
+      );
+
+      // 2) FAR unverified branch never advertises 'FAR UPSIDE'
+      const unvFar = buildFarUpsideProps(
+        "",
+        [],
+        { ssot_summary: { far_pct: 210, max_far_pct: null, legal_limits_source: "none" } },
+        { far: 210 },
+      );
+      expect(unvFar.kicker).toBe("FAR LIMIT UNVERIFIED");
+
+      // 3) Owner-occupied 10-year comparison row honestly excludes taxes/fees/holding/opportunity cost
+      const rev = buildOwnerOccupiedVsLeaseProps(
+        {
+          asking_price_manwon: 1_200_000,
+          occupancySpec: {
+            ltvPercent: 70,
+            interestRatePercent: 5.6,
+            currentRentMonthlyManwon: 2667,
+            subleaseRentManwon: 0,
+          },
+        },
+        {},
+      );
+      expect(JSON.stringify(rev.table2.rows)).toContain("10년 가정 매각 가격차 − 추가 이자 부담(명목)");
+      expect(JSON.stringify(rev.table2.rows)).toContain("세금·거래비용·보유유지비·자본기회비용 제외");
+      expect(JSON.stringify(rev.callouts)).not.toContain("세후 부담이 추가 현금부담을 상쇄");
+
+      // 4) Web IM without verified NOI defers Cap Rate and marks rent-free unreflected
+      const htmlNoNoi = buildSlidesHtmlExport({
+        building: { id: "bld-wave-e", name: "샘플 빌딩", address: "서울시 샘플구 샘플동" },
+        brokerInfo: { displayName: "김가상", company: "가상중개" },
+        content: {
+          title: "샘플 빌딩",
+          investment_posture: "income",
+          ssot_summary: {
+            asking_price_manwon: 1_000_000,
+            cap_rate_pct: 2.5,
+          },
+          floor_leases: [
+            {
+              floor: "1F",
+              tenant_name: "가상상가",
+              deposit_manwon: 10000,
+              monthly_rent_manwon: 800,
+              rent_free_months: 1,
+              lease_state: "임대중",
+            },
+          ],
+        },
+        enrichment: {},
+      });
+      expect(htmlNoNoi).toContain("렌트프리 미반영");
+      expect(htmlNoNoi).toContain("계약 월세 연환산 수익률 (보증금 차감 실투자금 기준)");
+      expect(htmlNoNoi).toContain("산정 보류 (공실·운영경비 실사 후 확정)");
+      expect(htmlNoNoi).toContain("표시된 계약 기준 공실 없음");
+    });
   });
 });

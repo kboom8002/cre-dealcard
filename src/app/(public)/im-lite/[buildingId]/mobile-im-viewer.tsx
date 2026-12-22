@@ -66,9 +66,11 @@ import { formatPnuLotShortLabel } from "@/lib/address/multi-parcel-format";
 import { resolveDualLineAddress } from "@/domain/building/mobile-im/pptx/address-display";
 import {
   extractImDisclosurePolicyFromBody,
+  formatImPublicTitle,
   maskImAddressInProse,
   maskImAddressToDong,
   maskImTenantDisplay,
+  resolveImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 
 export { isInAppWebView, buildKakaoExternalOpenUrl };
@@ -1727,6 +1729,20 @@ export function MobileIMViewer({
     ? maskImAddressToDong(rawMapAddressQuery, disclosurePolicy)
     : rawMapAddressQuery;
 
+  const resolvedDisplayPolicy = resolveImDisclosurePolicy(
+    disclosurePolicy ?? (initialDoc as any)?.disclosurePolicy ?? (basicDoc as any)?.disclosurePolicy
+  );
+  const toCustomerSafeTitle = (raw?: string | null): string => {
+    const src = String(raw || "").trim();
+    const fallback = `${canonicalDisplayAddress || initialDoc?.areaSignal || ""} ${initialDoc?.assetType || "빌딩"}`.trim();
+    if (!src) return fallback;
+    if (isBrokerPreview) return src;
+    const masked = formatImPublicTitle(src, resolvedDisplayPolicy);
+    return !masked || masked === "빌딩" ? fallback : masked;
+  };
+  const headerDisplayTitle = toCustomerSafeTitle(basicDoc.metadata.title);
+  const coverDisplayTitle = toCustomerSafeTitle(coverSec?.data?.title || basicDoc.metadata.title);
+
   if (isRevoked) {
     return (
       <div
@@ -1741,7 +1757,7 @@ export function MobileIMViewer({
             매물 조건 업데이트로 이전 안내 링크의 열람이 종료되었습니다
           </h1>
           <p className="text-base text-[#475569] leading-relaxed">
-            매매 조건 변경 또는 최신 자료 반영에 따라 기존 공유 링크는 더 이상 열람하실 수 없습니다. 최신 투자설명서(IM)는 담당 공인중개사에게 편하게 요청해 주세요.
+            매매 조건 변경 또는 최신 자료 반영에 따라 기존 공유 링크는 더 이상 열람하실 수 없습니다. 최신 매물 제안서는 담당 공인중개사에게 편하게 요청해 주세요.
           </p>
           <div className="p-4 bg-[#FAF9F5] rounded-2xl border border-[#E2E8F0] text-left space-y-1 text-sm">
             <p className="font-bold text-[#0F172A]">
@@ -1783,11 +1799,11 @@ export function MobileIMViewer({
               </>
             ) : (
               <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-2.5 py-1 rounded-lg border border-[#BFDBFE] shrink-0">
-                📊 투자설명서
+                📊 매물 제안서
               </span>
             )}
             <span className="text-sm font-extrabold text-[#0F172A] truncate max-w-[165px] sm:max-w-[280px]">
-              {basicDoc.metadata.title}
+              {headerDisplayTitle}
             </span>
           </div>
 
@@ -1861,7 +1877,7 @@ export function MobileIMViewer({
                     aria-busy={isDownloadingPptx}
                     onClick={handleMobilePptxDownload}
                     className="min-h-[44px] px-3 py-1.5 bg-[#EFF6FF] border border-[#1D4ED8] text-[#1D4ED8] font-bold rounded-lg inline-flex items-center justify-center gap-1 hover:bg-[#DBEAFE] transition-colors cursor-pointer text-sm whitespace-nowrap shrink-0"
-                    title="PPTX 투자설명서 다운로드"
+                    title="PPTX 매물 제안서 다운로드"
                   >
                     <span>{isDownloadingPptx ? "⏳ 생성 중" : "📥 PPTX"}</span>
                   </a>
@@ -1985,7 +2001,7 @@ export function MobileIMViewer({
                 INVESTMENT MEMORANDUM
               </span>
               <h1 className="text-2xl sm:text-3xl font-black leading-snug text-white break-keep [overflow-wrap:anywhere] tabular-nums">
-                {coverSec?.data?.title || basicDoc.metadata.title}
+                {coverDisplayTitle}
               </h1>
               <p className="text-base text-[#CBD5E1] mt-1.5 break-keep [overflow-wrap:anywhere]">
                 {canonicalDisplayAddress}

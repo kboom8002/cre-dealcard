@@ -545,27 +545,34 @@ export async function GET(
       ? Math.round(m2ToPyeong(safeBuilding.land_area_sqm))
       : undefined;
 
-  const areaLabel = bodyCard4?.disclosurePolicy
-    ? resolvePublicDealCardArea({
-        ...bodyCard4,
-        gfaPyung: bodyCard4.gfaPyung ?? fallbackGfaPyung,
-        landAreaPyung: bodyCard4.landAreaPyung ?? fallbackLandPyung,
-      }) || '별도 문의'
-    : resolveCard4AreaLabel(
-        bodyCard4 || {
-          posture:
-            safeBuilding.investment_posture === 'development' ||
-            safeBuilding.investment_posture === 'value_add'
-              ? 'value_add'
-              : safeBuilding.investment_posture === 'owner_occupied'
-              ? 'owner_occupied'
-              : 'income',
-        },
-        {
-          gfaPyung: fallbackGfaPyung,
-          landAreaPyung: fallbackLandPyung,
+  const effectiveAreaCard4: Partial<Card4Data> =
+    bodyCard4?.disclosurePolicy?.areaMode === 'exact'
+      ? {
+          ...bodyCard4,
+          gfaPyung: bodyCard4.gfaPyung ?? fallbackGfaPyung,
+          landAreaPyung: bodyCard4.landAreaPyung ?? fallbackLandPyung,
         }
-      );
+      : {
+          ...(bodyCard4 || {
+            posture:
+              safeBuilding.investment_posture === 'development' ||
+              safeBuilding.investment_posture === 'value_add'
+                ? 'value_add'
+                : safeBuilding.investment_posture === 'owner_occupied'
+                ? 'owner_occupied'
+                : 'income',
+          }),
+          gfaPyung: bodyCard4?.gfaPyung ?? fallbackGfaPyung,
+          landAreaPyung: bodyCard4?.landAreaPyung ?? fallbackLandPyung,
+          disclosurePolicy: {
+            regionLevel: bodyCard4?.disclosurePolicy?.regionLevel ?? 'dong',
+            areaMode:
+              bodyCard4?.disclosurePolicy?.areaMode === 'hidden'
+                ? 'hidden'
+                : 'band',
+          },
+        };
+  const areaLabel = resolvePublicDealCardArea(effectiveAreaCard4) || '별도 문의';
 
   // WP-14 & DealCard P1-4: Zero-redirect 200 ImageResponse with short 5-minute CDN TTL so revoked/deleted cards expire promptly
   const cacheControl = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';

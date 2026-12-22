@@ -104,7 +104,7 @@ export function formatImPublicTitle(
   // Mask standalone proper building names before generic type/price tokens (e.g. "동아빌딩", "여삼빌딩", "THE PARK 빌딩")
   const GENERIC_BLDG_PREFIXES = /^(?:올근생|근생|꼬마|신축|수익형|상업용|업무용|오피스|사옥형|사옥용|코너|역세권|초역세권|대로변|소형|중소형|대형|메디컬|근린생활|근린상가|매각|임대|단독|복합|구축|주거용|다세대)$/;
   masked = masked.replace(
-    /(?<![가-힣])(?:(?:THE|The)\s+)?[A-Za-z가-힣0-9]{2,12}\s*(?:빌딩|프라자|타워|스퀘어|회관)/gi,
+    /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9.·-]{2,14}\s*(?:빌딩|프라자|타워|스퀘어|회관)/gi,
     (match) => {
       const base = match.replace(/\s*(?:빌딩|프라자|타워|스퀘어|회관)$/i, '').trim();
       if (!base || GENERIC_BLDG_PREFIXES.test(base)) return match;
@@ -155,6 +155,7 @@ export function extractExplicitImDisclosurePolicyFromBody(
   return {
     hideAddressDetail: resolved.some((r) => r.hideAddressDetail),
     hideTenantNames: resolved.some((r) => r.hideTenantNames),
+    hideBuildingName: resolved.some((r) => r.hideBuildingName !== false),
   };
 }
 

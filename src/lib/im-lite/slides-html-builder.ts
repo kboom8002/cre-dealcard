@@ -358,14 +358,17 @@ export function buildSlidesHtmlExport(params: {
       : leasableUnitCount > 0
         ? Number(((vacantUnitCount / leasableUnitCount) * 100).toFixed(1))
         : Number(ssot.vacancy_pct ?? 0);
+  const hasAreaVacancyBasis = totalLeasableSqm > 0;
   const vacancySummaryText =
-    leasableUnitCount > 0 && vacantUnitCount === 0
+    hasAreaVacancyBasis && leasableUnitCount > 0 && vacantUnitCount === 0
       ? '만실 운영 중'
-      : leasableUnitCount > 0
-        ? `${areaVacancyPct}% (${vacantUnitCount}/${leasableUnitCount}호실)`
-        : areaVacancyPct > 0
-          ? `${areaVacancyPct}%`
-          : '만실';
+      : leasableUnitCount > 0 && vacantUnitCount === 0
+        ? '표시된 계약 기준 공실 없음'
+        : leasableUnitCount > 0
+          ? `${areaVacancyPct}% (${vacantUnitCount}/${leasableUnitCount}호실)`
+          : areaVacancyPct > 0
+            ? `${areaVacancyPct}%`
+            : '미확인';
 
   // Expected yield when expectedLeases exist
   let expectedYieldDisplay = '';
@@ -812,7 +815,14 @@ export function buildSlidesHtmlExport(params: {
   };
 
   if (includeRentRoll) {
-    pushLeaseTableSlides(leases, '층별 임대차 현황', '※ 현행 임대차 계약 현황 기준 (면적공실률 및 공실 호실수 병기)', rentRollMeta);
+    pushLeaseTableSlides(
+      leases,
+      '층별 임대차 현황',
+      hasAreaVacancyBasis
+        ? '※ 현행 임대차 계약 현황 기준 (면적공실률 및 공실 호실수 병기)'
+        : '※ 현행 임대차 계약 현황 기준 (입력된 계약 호실 기준)',
+      rentRollMeta,
+    );
   }
   if (expectedLeases.length > 0) {
     pushLeaseTableSlides(
@@ -853,9 +863,9 @@ export function buildSlidesHtmlExport(params: {
                   <tr><th>매매 희망가</th><td style="text-align:right;font-weight:800;">${escapeHtml(String(askPrice))}</td></tr>
                   <tr><th>인수 보증금 합계</th><td style="text-align:right;">${totalDepManwon > 0 ? `${totalDepManwon.toLocaleString()}만원` : '-'}</td></tr>
                   <tr><th>보증금 차감 실투자금</th><td style="text-align:right;font-weight:700;">${escapeHtml(netInvEok)}</td></tr>
-                  <tr><th>월 임대수익 / 연 환산</th><td style="text-align:right;font-weight:700;">${totalRentManwon > 0 ? `월 ${totalRentManwon.toLocaleString()}만원 / 연 ${(totalRentManwon * 12).toLocaleString()}만원` : '-'}</td></tr>
-                  <tr><th>현행 임대수익률 (보증금 차감)</th><td style="text-align:right;font-weight:900;color:#1D4ED8;">${escapeHtml(grossYield)}</td></tr>
-                  <tr><th>${totalRentManwon === 0 && capRateNum > 0 ? '순영업수익률 (Cap Rate · 추정)' : capRateNum > 0 ? '순영업수익률 (Cap Rate · 입력 기준)' : '순영업수익률 (Cap Rate)'}</th><td style="text-align:right;font-weight:700;">${escapeHtml(totalRentManwon === 0 && capRateNum > 0 ? `${capRateDisplay} (임대료 미입력·입력값 기준)` : capRateNum > 0 ? `${capRateDisplay} (공실·운영경비 별도 실사 확인)` : capRateDisplay)}</td></tr>
+                  <tr><th>${leases.some((r: any) => Number(r?.rent_free_months ?? r?.rentFreeMonths ?? 0) > 0) ? '월 임대수익 / 연 환산 (계약 월세 기준 · 렌트프리 미반영)' : '월 임대수익 / 연 환산 (계약 월세 기준)'}</th><td style="text-align:right;font-weight:700;">${totalRentManwon > 0 ? `월 ${totalRentManwon.toLocaleString()}만원 / 연 ${(totalRentManwon * 12).toLocaleString()}만원` : '-'}</td></tr>
+                  <tr><th>계약 월세 연환산 수익률 (보증금 차감 실투자금 기준)</th><td style="text-align:right;font-weight:900;color:#1D4ED8;">${escapeHtml(grossYield)}</td></tr>
+                  <tr><th>순영업수익률 (Cap Rate · NOI 기준)</th><td style="text-align:right;font-weight:700;">${escapeHtml(capRateNum > 0 && (Number(ssot.noi_krw ?? ssot.noi_manwon ?? 0) > 0 || Number(ssot.opex_ratio_pct ?? 0) > 0) ? `${capRateDisplay} (NOI 입력 기준)` : '산정 보류 (공실·운영경비 실사 후 확정)')}</td></tr>
                   ${expectedYieldDisplay ? `<tr><th>기대수익률 (안정화 시)</th><td style="text-align:right;font-weight:900;color:#B45309;">${escapeHtml(expectedYieldDisplay)}</td></tr>` : ''}
                   ${landPerPyeongManwon > 0 ? `<tr><th>토지 / 연면적 평당 단가</th><td style="text-align:right;">토지 ${landPerPyeongManwon.toLocaleString()}만원/평${gfaPerPyeongManwon > 0 ? ` · 건물 ${gfaPerPyeongManwon.toLocaleString()}만원/평` : ''}</td></tr>` : ''}
                 </tbody>

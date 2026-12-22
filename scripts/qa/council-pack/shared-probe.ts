@@ -131,8 +131,29 @@ export async function installZeroWriteAndAssetMaskRoutes(
  * Scrubs any live DOM text nodes containing jibun, road numbers, phones, emails, or raw UUIDs
  * BEFORE screenshots are taken (`Q2` workspace protection).
  */
-export async function maskLiveDomPiiInPlace(page: Page): Promise<void> {
-  const needlePairs = getGoldenNeedlePairs();
+export async function maskLiveDomPiiInPlace(
+  page: Page,
+  extraNeedles?: string[],
+): Promise<void> {
+  const baseNeedlePairs = getGoldenNeedlePairs();
+  const extraPairs: Array<[string, string]> = (extraNeedles ?? [])
+    .map((n) => String(n || '').trim())
+    .filter((n) => n.length >= 2 && !PUBLIC_SUBWAY_STATION_RE.test(n))
+    .sort((a, b) => b.length - a.length)
+    .map((n) => {
+      if (/(?:동\d*가|읍|면|동|리|\d+가)$/.test(n)) return [n, '샘플동'];
+      if (/(?:구|군)$/.test(n)) return [n, '샘플구'];
+      if (/시$/.test(n)) return [n, '샘플시'];
+      if (/(?:빌딩|프라자|타워|호텔|센터|스퀘어)$/i.test(n)) return [n, '샘플빌딩'];
+      return [n, '샘플명칭'];
+    });
+  const seen = new Set<string>();
+  const needlePairs: Array<[string, string]> = [];
+  for (const pair of [...extraPairs, ...baseNeedlePairs].sort((a, b) => b[0].length - a[0].length)) {
+    if (seen.has(pair[0])) continue;
+    seen.add(pair[0]);
+    needlePairs.push(pair);
+  }
   const demoUuidSet = Array.from(DEMO_SYNTHETIC_UUIDS);
   await page.evaluate(`(() => {
     const needlePairs = ${JSON.stringify(needlePairs)};

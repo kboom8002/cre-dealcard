@@ -402,6 +402,7 @@ async function captureCell(params: {
   viewportLabel: string;
   isMobile: boolean;
   shotsDir: string;
+  extraNeedles?: string[];
   afterLoadAction?: (page: Page) => Promise<void>;
 }): Promise<CellProbeTelemetry> {
   await params.page.goto(`${params.baseUrl}${params.routePath}`, {
@@ -431,7 +432,7 @@ async function captureCell(params: {
   await params.page.evaluate((sn: number) => {
     document.documentElement.dataset.gen3Sheet = String(sn);
   }, params.sheetNo);
-  await maskLiveDomPiiInPlace(params.page);
+  await maskLiveDomPiiInPlace(params.page, params.extraNeedles);
   const pngPath = path.join(params.shotsDir, `${params.cellId}.png`);
   await params.page.screenshot({ path: pngPath, fullPage: false });
   return probeGen3CellDom(params.page, {
@@ -736,6 +737,7 @@ async function main(): Promise<void> {
           resolvedDcId = candidateId;
           customerDcRoute = `/dc/${candidateId}`;
           if (typeof r.address === 'string' && r.address.trim()) extraSheet4Needles.push(r.address.trim());
+          if (typeof r.title === 'string' && r.title.trim()) extraSheet4Needles.push(r.title.trim());
           break;
         }
       }
@@ -752,13 +754,22 @@ async function main(): Promise<void> {
         const candidate = `/im-lite/${l.building_id}?token=${encodeURIComponent(String(l.token))}`;
         if (await checkLiveHtml(candidate, /token-required-im-screen|im-notfound-screen|준비하고 있어요|준비 중인 매물/)) {
           customerImRoute = candidate;
+          const { data: bldgRow } = await sb
+            .from('workspace_items')
+            .select('title, address')
+            .eq('building_id', String(l.building_id))
+            .limit(3);
+          for (const br of bldgRow ?? []) {
+            if (typeof br.title === 'string' && br.title.trim()) extraSheet4Needles.push(br.title.trim());
+            if (typeof br.address === 'string' && br.address.trim()) extraSheet4Needles.push(br.address.trim());
+          }
           break;
         }
       }
 
       const { data: nlRows } = await sb
         .from('magazine_editions')
-        .select('broker_id, edition_label')
+        .select('broker_id, edition_label, broker_name, publisher_name')
         .in('status', ['published', 'sent'])
         .order('published_at', { ascending: false })
         .limit(15);
@@ -767,6 +778,12 @@ async function main(): Promise<void> {
         const candidate = `/magazine/${r.broker_id}/${r.edition_label}`;
         if (await checkLiveHtml(candidate)) {
           customerNlRoute = candidate;
+          if (typeof (r as Record<string, unknown>).broker_name === 'string') {
+            extraSheet4Needles.push(String((r as Record<string, unknown>).broker_name).trim());
+          }
+          if (typeof (r as Record<string, unknown>).publisher_name === 'string') {
+            extraSheet4Needles.push(String((r as Record<string, unknown>).publisher_name).trim());
+          }
           break;
         }
       }
@@ -796,6 +813,7 @@ async function main(): Promise<void> {
       viewportLabel: '390x760 (Unauth Kakao In-App)',
       isMobile: true,
       shotsDir,
+      extraNeedles: extraSheet4Needles,
     });
     assertValidSheet4Cell(dcCustCell);
     cells.push(dcCustCell);
@@ -810,6 +828,7 @@ async function main(): Promise<void> {
       viewportLabel: '390x760 (Unauth Kakao In-App)',
       isMobile: true,
       shotsDir,
+      extraNeedles: extraSheet4Needles,
     });
     assertValidSheet4Cell(imCustCell);
     cells.push(imCustCell);
@@ -824,6 +843,7 @@ async function main(): Promise<void> {
       viewportLabel: '390x760 (Unauth Kakao In-App)',
       isMobile: true,
       shotsDir,
+      extraNeedles: extraSheet4Needles,
     });
     assertValidSheet4Cell(nlCustCell);
     cells.push(nlCustCell);

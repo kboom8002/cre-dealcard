@@ -223,5 +223,14 @@ describe('Gen 3 MECE 1-A Hybrid Council Engine', () => {
     expect(imPage).not.toContain('투자설명서 준비 안내');
     expect(imPage).not.toContain('← 매물 요약 딜카드 보기');
     expect(shortPage).not.toContain('← 매물 요약 딜카드 보기');
+
+    const viewerSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/app/(public)/im-lite/[buildingId]/mobile-im-viewer.tsx'),
+      'utf8',
+    );
+    expect(viewerSrc).toContain('📊 매물 제안서');
+    expect(viewerSrc).not.toContain('📊 투자설명서');
+    expect(viewerSrc).not.toContain('최신 투자설명서(IM)');
+    expect(viewerSrc).not.toContain('title="PPTX 투자설명서 다운로드"');
   });
 });

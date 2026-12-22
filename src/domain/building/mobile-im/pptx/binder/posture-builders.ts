@@ -74,7 +74,11 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
       ['도로 접면 현황', lup.roadAccess ?? ssot.road_condition ?? '-'],
     ];
     return {
-      kicker: !isUnverifiedFarLimits && isGrandfatheredFar ? 'FAR ABOVE CURRENT LIMIT' : 'FAR UPSIDE',
+      kicker: isUnverifiedFarLimits
+        ? 'FAR LIMIT UNVERIFIED'
+        : isGrandfatheredFar
+          ? 'FAR ABOVE CURRENT LIMIT'
+          : 'FAR UPSIDE',
       title: isUnverifiedFarLimits
         ? '용적률 현황 및 개발 가능 여부 확인'
         : isGrandfatheredFar
@@ -441,7 +445,7 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
             ['10년간 순 비용 지출', `${tenYearRentTotalBil}억원 (전액 소멸)`, `${tenYearOwnerCostBil}억원 (실질 이자·비용)`, tenYearDiffLabel],
             ['10년 후 부동산 자산가치', `0원 (보증금 ${depositBil}억 원금 회수)`, `약 ${futureAssetBil}억원 (지가 상승 반영)`, `${areaSignal} 토지 가치 형성`],
             ['가정 매각가 기준 가격차', '0원 (임차)', `+${assumedCapitalGainBil}억원 (세금·거래비용 제외)`, '매입가 대비 25% 상승 가정'],
-            ['임차 대비 10년 명목 순차이', '0.0억원 (비교 기준)', netWealthLabel, '단순 명목 비교 · 세후 별도'],
+            ['10년 가정 매각 가격차 − 추가 이자 부담(명목)', '0.0억원 (비교 기준)', netWealthLabel, '세금·거래비용·보유유지비·자본기회비용 제외'],
           ];
     const callouts = [
             annualSavingsNum >= 0
@@ -453,7 +457,7 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
               : {
                   kind: 'brass' as const,
                   title: '사옥 매입 자산화 및 현금부담 비교',
-                  body: `• 현 금리 기준 연 대출이자가 임차료보다 높아 연 ${Math.abs(annualSavingsNum).toFixed(2)}억원(10년 누적 ${Math.abs(tenYearSavingsNum).toFixed(1)}억원) 추가 금융부담이 발생합니다\n• 장기 보유 시 토지 가치 상승 및 세후 부담이 추가 현금부담을 상쇄하는지 함께 검토하세요`,
+                  body: `• 현 금리 기준 연 대출이자가 임차료보다 높아 연 ${Math.abs(annualSavingsNum).toFixed(2)}억원(10년 누적 ${Math.abs(tenYearSavingsNum).toFixed(1)}억원) 추가 금융부담이 발생합니다\n• 가정한 자산가치 상승분이 추가 현금부담을 상쇄하는지 검토하고, 세무 처리에 따른 세후 비용 증감은 별도로 확인하세요`,
                 },
             {
               kind: 'info' as const,
