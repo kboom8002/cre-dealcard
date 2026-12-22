@@ -24,6 +24,7 @@ import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-floor-reconciler";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
+import { stripLotNumberForPublicCopy } from "@/domain/building/mobile-im/workspace-ai-enhancer";
 import {
   getWorkspaceItemByAnyId,
   upsertWorkspaceItem,
@@ -285,9 +286,13 @@ export async function POST(req: NextRequest) {
     ? card4.points.map((p) => (typeof p === "string" ? p.trim() : "")).filter(Boolean).slice(0, 3)
     : [];
 
+  const blindRegionAddress =
+    stripLotNumberForPublicCopy(resolvedAddressOut || String(card4.region || "")) ||
+    String(card4.region || "");
+
   const pointsRes = await generateImPointsWithSsotFallback(
     {
-      address: resolvedAddressOut || String(card4.region || ""),
+      address: blindRegionAddress,
       title: imTitle,
       posture: imPosture,
       ...(askingPriceManwon > 0 ? { askingPriceManwon } : {}),
@@ -310,8 +315,8 @@ export async function POST(req: NextRequest) {
   const axiosHighlights = resolveCanonicalAxiosHighlights(
     pointsRes.points.slice(0, 3).map((pt, idx) => ({
       id: `hl-${idx + 1}`,
-      headline: seedHeadlines[idx] || pt.title,
-      brief: pt.body,
+      headline: stripLotNumberForPublicCopy(seedHeadlines[idx] || pt.title),
+      brief: stripLotNumberForPublicCopy(pt.body),
       tone: tones[idx] ?? "amber",
       bullets: [],
     })),

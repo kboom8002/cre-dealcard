@@ -19,7 +19,10 @@ import {
   resetVWorldMaintenanceStateForTest,
 } from '@/lib/external/vworld-wms-cadastral';
 import { shouldEnforceRentRollYieldCompleteness } from '@/lib/rent-roll/summarize-contracts';
-import { buildAuthoritativeImFactSheet } from '@/domain/building/mobile-im/workspace-ai-enhancer';
+import {
+  buildAuthoritativeImFactSheet,
+  stripLotNumberForPublicCopy,
+} from '@/domain/building/mobile-im/workspace-ai-enhancer';
 import { detectStaleHighlightNumbers } from '@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers';
 import {
   resolveImTargetCandidates,
@@ -531,5 +534,22 @@ describe('Pre-UAT Blocker Guards', () => {
     });
     const areaItem = res.coverSummaryItems?.find((it) => it.label === '대지 · 연면적');
     expect(areaItem?.value).toBe('102.5㎡(31평) / 231.4㎡(70평)');
+  });
+
+  it('Hotfix: stripLotNumberForPublicCopy 및 buildAuthoritativeImFactSheet는 상세 지번(395-12)을 제거하고 면적·도보 등 정상 수치는 보존한다', () => {
+    expect(
+      stripLotNumberForPublicCopy('서울특별시 마포구 서교동 395-12 소재 · 도보 6분 · 대지면적 435㎡'),
+    ).toBe('서울특별시 마포구 서교동 소재 · 도보 6분 · 대지면적 435㎡');
+
+    const sheet = buildAuthoritativeImFactSheet({
+      address: '서울특별시 마포구 서교동 395-12',
+      gfaSqm: 1714.8,
+      landAreaSqm: 435,
+      askingPriceManwon: 950000,
+    });
+    expect(sheet.factSheetPromptBlock).not.toContain('395-12');
+    expect(sheet.numberAllowlistContext).not.toContain('395-12');
+    expect(sheet.factSheetPromptBlock).toContain('1,714.8');
+    expect(sheet.factSheetPromptBlock).toContain('435');
   });
 });

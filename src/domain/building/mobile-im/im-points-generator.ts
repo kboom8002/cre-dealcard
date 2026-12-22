@@ -21,6 +21,7 @@ import {
   fetchDynamicImReferenceBlock,
   polishImCopyWithLexicon,
   polishImCopyWithLexiconSync,
+  stripLotNumberForPublicCopy,
   validateImGeneratedCopy,
   type WorkspaceImFactInput,
 } from "@/domain/building/mobile-im/workspace-ai-enhancer";
@@ -71,6 +72,13 @@ export interface GenerateImPointsResult {
   warnings: string[];
 }
 
+function sanitizeGeneratedPointsForBlind(points: GeneratedImPoint[]): GeneratedImPoint[] {
+  return points.map((pt) => ({
+    title: stripLotNumberForPublicCopy(pt.title),
+    body: stripLotNumberForPublicCopy(pt.body),
+  }));
+}
+
 function applySeedHeadlinesToFallback(
   fallback: GeneratedImPoint[],
   seedHeadlines: string[],
@@ -112,6 +120,7 @@ function buildImAiPointsSystemPrompt(params: {
     `4. [표준 CRE 금융 어휘 & 암묵적 페르소나]:`,
     `   - '60대 자산가', '은퇴 부부', '법인 대표 맞춤' 같은 노골적 독자 호명을 절대 쓰지 마세요.`,
     `   - '세입자' 대신 '임차인', '올수리' 대신 '전면 리모델링', '확실한 수익/원금 보장' 대신 '안정적인 임대 현금흐름/하방 안정성' 등 표준 CRE 용어를 사용하세요.`,
+    `5. [블라인드 주소 원칙]: 상세 지번(예: 395-12, 산12-3, 번지)·도로명 건물번호는 절대 기재하지 말고 시·구·동/역세권 단위로만 표기하세요.`,
     seeds.length > 0
       ? `\n[딜카드 승계 소제목 앵커 (반드시 유지)]\n중개인이 딜카드에서 먼저 선택한 핵심 장점입니다. 각 번호의 핵심 주제와 소제목 취지를 그대로 유지하고, 팩트 시트에 근거한 2~3줄 설명("body")을 작성하세요:\n${seeds.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
       : "",
@@ -162,7 +171,7 @@ export async function generateImPointsWithSsotFallback(
   });
   const baseUserPrompt = [
     `[본건 사전 연산 SSOT 팩트 시트]`,
-    factSheet.factSheetPromptBlock || `- 소재지: ${input.address || "미상"}`,
+    factSheet.factSheetPromptBlock || `- 소재지: ${stripLotNumberForPublicCopy(input.address) || "미상"}`,
     seedHeadlines.length > 0
       ? `\n[승계 소제목 3선]\n${seedHeadlines.map((s, i) => `${i + 1}) ${s}`).join("\n")}`
       : "",
@@ -198,7 +207,7 @@ export async function generateImPointsWithSsotFallback(
       if ((llmResult as { isMock?: boolean }).isMock) {
         return {
           source: "deterministic_fallback",
-          points: deterministicFallback,
+          points: sanitizeGeneratedPointsForBlind(deterministicFallback),
           warnings: [],
         };
       }
@@ -282,7 +291,7 @@ export async function generateImPointsWithSsotFallback(
     if (!candidatePoints || candidatePoints.length < 3) {
       return {
         source: "deterministic_fallback",
-        points: deterministicFallback,
+        points: sanitizeGeneratedPointsForBlind(deterministicFallback),
         warnings: [],
       };
     }
@@ -341,7 +350,7 @@ export async function generateImPointsWithSsotFallback(
 
     return {
       source: "llm",
-      points: finalPoints,
+      points: sanitizeGeneratedPointsForBlind(finalPoints),
       warnings,
     };
   } catch (error: unknown) {
@@ -349,14 +358,14 @@ export async function generateImPointsWithSsotFallback(
       log.warn("[im/ai-points] Mock 응답 거부 — 결정론적 SSOT 폴백 전환:", error.message);
       return {
         source: "deterministic_fallback",
-        points: deterministicFallback,
+        points: sanitizeGeneratedPointsForBlind(deterministicFallback),
         warnings: [],
       };
     }
     log.error("[im/ai-points] LLM 오류 — 결정론적 SSOT 폴백 전환:", error);
     return {
       source: "deterministic_fallback",
-      points: deterministicFallback,
+      points: sanitizeGeneratedPointsForBlind(deterministicFallback),
       warnings: [],
     };
   }
