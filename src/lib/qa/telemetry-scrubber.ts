@@ -12,6 +12,8 @@ export const RAW_UUID_SCRUB_RE =
   /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 export const BROKER_REG_NO_SCRUB_RE =
   /\b\d{4,6}-(?:20\d{2}|\d{4})-\d{4,6}\b/g;
+export const LABELED_BROKER_REG_NO_RE =
+  /(등록번호\s*:?\s*)(?:제\s*)?\d{2,6}(?:-\d{2,6})+(?:\s*호)?/g;
 export const UNMASKED_LOT_SCRUB_RE =
   /(\S+(?:동|[1-9]가|(?<!끝자|앞자|뒷자)리)\s+)(?:산\s*)?[1-9]\d{0,3}(?:-[1-9]\d{0,3})?(?:\s*번지)?(?![\d.,·~×x*-]|\s*(?:층|호|호실|단계|조|천|백|십|억|만|원|%|년|월|일(?!대)|건|실|대|평|㎡|km|cm|mm|m|분|초|배|점|세|인|회|개|곳|개소|단지|필지|블록|세대|가구|채|명))/g;
 export const UNMASKED_JIBUN_DASH_RE =
@@ -26,6 +28,7 @@ export function scrubTelemetryString(raw: unknown, maxLen = 240): string {
     .replace(EMAIL_SCRUB_RE, '[EMAIL]')
     .replace(KR_PHONE_SCRUB_RE, '[PHONE]')
     .replace(RAW_UUID_SCRUB_RE, '[UUID]')
+    .replace(LABELED_BROKER_REG_NO_RE, '$1[등록번호비공개]')
     .replace(BROKER_REG_NO_SCRUB_RE, '[등록번호비공개]')
     .replace(UNMASKED_LOT_SCRUB_RE, '$1[지번비공개]')
     .replace(UNMASKED_ROAD_BLDG_RE, '$1[건물번호비공개]')
