@@ -99,7 +99,7 @@ export function ImBottomActionBar({
           className={`w-full min-h-[56px] px-3 md:px-4 py-2 rounded-lg font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
             previewLifecycle === "published_clean" && !isGenerating && showPostGenerateCopyBtn
               ? "bg-white text-[#0F172A] border border-[#64748B] hover:bg-[#F8FAFC]"
-              : "text-white bg-[#1E40AF] hover:bg-[#1E3A8A]"
+              : "text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
           }`}
         >
           <span>{generateButtonLabel}</span>
@@ -116,11 +116,11 @@ export function ImBottomActionBar({
                 ? "수정 내용을 고객 화면에 반영하려면 먼저 위 [변경사항 다시 올리기]를 눌러 주세요"
                 : undefined
             }
-            className={`w-full min-h-[48px] px-3 py-2 rounded-lg font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
+            className={`w-full min-h-[56px] px-3 py-2 rounded-lg font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
               isShareLinkCopied
                 ? "bg-[#047857] text-white border-[#047857]"
                 : previewLifecycle === "published_clean" && !isGenerating
-                  ? "bg-[#1E40AF] hover:bg-[#1E3A8A] text-white border-[#1E40AF]"
+                  ? "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]"
                   : "bg-white text-[#1D1D1F] border-[#64748B] hover:bg-[#F8FAFC]"
             }`}
           >

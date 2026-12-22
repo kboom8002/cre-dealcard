@@ -45,6 +45,7 @@ import {
 } from "./get-summary-mergers";
 import {
   CANONICAL_IM_FETCH_LIMITS,
+  WORKSPACE_SUMMARY_ACTIVITY_TYPES,
   selectCanonicalImRepresentatives,
 } from "@/domain/im/canonical-im-collection";
 
@@ -57,22 +58,7 @@ export interface GetSummaryContext {
   brokerProfile: BrokerProfileMeta | null;
 }
 
-const SUMMARY_ACTIVITY_TYPES = [
-  "dealcard_upserted",
-  "dealcard_deleted",
-  "dealcard_restored",
-  "dealcard_sent",
-  "dealcard_delivery_logged",
-  "dealcard_memo_paired",
-  "unconverted_memo_saved",
-  "unconverted_memo_deleted",
-  "unconverted_memo_restored",
-  "unconverted_memo_converted",
-  "memo_saved",
-  "im_upserted",
-  "im_deleted",
-  "im_restored",
-];
+const SUMMARY_ACTIVITY_TYPES = [...WORKSPACE_SUMMARY_ACTIVITY_TYPES];
 
 function safeRunQuery<T>(q: any, fallback: T): Promise<T> {
   if (!q || typeof q.then !== "function") return Promise.resolve(fallback);
@@ -119,7 +105,9 @@ export async function handleGetWorkspaceSummary(ctx: GetSummaryContext) {
       : null;
   if (actQuery && typeof actQuery.in === "function") actQuery = actQuery.in("event_type", SUMMARY_ACTIVITY_TYPES);
   if (actQuery && typeof actQuery.order === "function") actQuery = actQuery.order("created_at", { ascending: false });
-  if (actQuery && typeof actQuery.limit === "function") actQuery = actQuery.limit(200);
+  if (actQuery && typeof actQuery.limit === "function") {
+    actQuery = actQuery.limit(CANONICAL_IM_FETCH_LIMITS.summaryActivityEvents);
+  }
 
   let lifecycleActQuery: any =
     supabase && typeof supabase.from === "function"

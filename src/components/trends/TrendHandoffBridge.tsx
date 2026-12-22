@@ -80,7 +80,7 @@ export function TrendOriginLinkButton(params: {
       onClick={() => void handleOpenTrends()}
       className={
         params.className ??
-        "inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#CFBEF6] bg-[#F1EEFF] hover:bg-[#E5DFFF] px-3 py-1.5 text-sm font-bold text-[#5032A9] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        "inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors cursor-pointer whitespace-nowrap shrink-0"
       }
     >
       <TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />

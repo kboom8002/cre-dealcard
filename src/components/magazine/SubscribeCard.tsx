@@ -274,9 +274,9 @@ export function SubscribeCard({
       >
         <div className="space-y-2">
           <div>
-            <h2 className="text-[17px] font-bold text-slate-900">뉴스레터 신청</h2>
+            <h2 className="text-[17px] font-bold text-slate-900">부동산뉴스 받아보기</h2>
             <p className="text-[15px] text-slate-700">
-              새 호가 발행되면 편하게 받아보실 수 있습니다.
+              새 소식이 나오면 편하게 보내드려요.
             </p>
           </div>
           {status !== 'success' && (
@@ -340,8 +340,8 @@ export function SubscribeCard({
             {!submittedSummary && (
               <p>
                 {done.status === 'pending'
-                  ? '뉴스레터 신청이 접수되었습니다. 확인 후 발송됩니다.'
-                  : '뉴스레터 신청이 완료되었습니다.'}
+                  ? '부동산뉴스 신청이 접수되었습니다. 확인 후 보내드릴게요.'
+                  : '부동산뉴스 신청이 완료되었습니다.'}
               </p>
             )}
             {done.message && <p className="text-emerald-900">{done.message}</p>}
@@ -612,7 +612,7 @@ export function SubscribeCard({
               className="w-full min-h-[48px] py-2.5 rounded-xl text-[16px] font-bold text-white transition-all active:scale-[0.98] disabled:opacity-100 disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:cursor-not-allowed"
               style={consentOk && status !== 'loading' ? { background: safeButtonBg } : undefined}
             >
-              {status === 'loading' ? '신청 중...' : '뉴스레터 신청하기'}
+              {status === 'loading' ? '신청 중...' : '부동산뉴스 받아보기'}
             </button>
           </form>
         )}

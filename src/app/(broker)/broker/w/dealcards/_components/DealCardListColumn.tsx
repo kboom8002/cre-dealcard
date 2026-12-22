@@ -672,7 +672,7 @@ export function DealCardListColumn({
             type="button"
             onClick={onCreateNew}
             data-testid="workspace-new-dealcard-btn"
-            className="w-full min-h-[48px] rounded-[8px] font-bold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer border border-[#64748B] bg-white hover:bg-slate-50 text-[#1E293B]"
+            className="w-full min-h-[56px] xl:min-h-[48px] rounded-[8px] font-bold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer border border-[#1D4ED8] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white xl:border-[#64748B] xl:bg-white xl:hover:bg-slate-50 xl:text-[#1E293B]"
           >
             <span>+ 새 딜카드 만들기</span>
           </button>

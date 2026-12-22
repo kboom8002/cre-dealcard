@@ -776,28 +776,51 @@ export function MagazineView({
           </div>
 
           {/* Advisor Byline Row */}
-          <div className="relative flex items-center gap-2.5 pt-1">
-            {broker.photoUrl && /^https?:\/\//i.test(broker.photoUrl) ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={broker.photoUrl}
-                alt={brokerName}
-                data-testid="viewer-broker-avatar-img"
-                className="h-10 w-10 rounded-full object-cover border border-slate-200 shrink-0"
-              />
-            ) : (
-              <InitialAvatar name={brokerName} size={40} decorative />
-            )}
-            <div>
-              <p className={coverImageUrl ? "text-sm font-extrabold text-white" : "text-sm font-extrabold text-[#0F172A]"}>
-                {brokerName}
-              </p>
-              {broker.company && (
-                <p className={coverImageUrl ? "text-sm text-slate-200" : "text-sm font-medium text-slate-700"}>
-                  {broker.company}
-                </p>
+          <div className="relative flex flex-wrap items-center justify-between gap-2.5 pt-1">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {broker.photoUrl && /^https?:\/\//i.test(broker.photoUrl) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={broker.photoUrl}
+                  alt={brokerName}
+                  data-testid="viewer-broker-avatar-img"
+                  className="h-10 w-10 rounded-full object-cover border border-slate-200 shrink-0"
+                />
+              ) : (
+                <InitialAvatar name={brokerName} size={40} decorative />
               )}
+              <div className="min-w-0">
+                <p className={coverImageUrl ? "text-sm font-extrabold text-white truncate" : "text-sm font-extrabold text-[#0F172A] truncate"}>
+                  {brokerName}
+                </p>
+                {broker.company && (
+                  <p className={coverImageUrl ? "text-sm text-slate-200 truncate" : "text-sm font-medium text-slate-700 truncate"}>
+                    {broker.company}
+                  </p>
+                )}
+              </div>
             </div>
+            {!preview && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {brokerPhone ? (
+                  <a
+                    href={`tel:${brokerPhone.replace(/\D/g, "")}`}
+                    data-testid="magazine-broker-call-btn"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-bold text-white whitespace-nowrap transition-colors"
+                  >
+                    전화 문의
+                  </a>
+                ) : (
+                  <a
+                    href="#section-subscribe_cta"
+                    data-testid="magazine-broker-inquiry-link"
+                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-bold text-white whitespace-nowrap transition-colors"
+                  >
+                    이 소식 문의하기
+                  </a>
+                )}
+              </div>
+            )}
           </div>
         </header>
 

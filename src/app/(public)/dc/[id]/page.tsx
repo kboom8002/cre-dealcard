@@ -1731,7 +1731,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
   }
 
   return (
-    <main className="min-h-screen bg-[#F3F2EE] text-slate-900 pb-20">
+    <main className="min-h-screen bg-[#F3F2EE] text-slate-900 pb-28">
       <TeaserEventTracker teaserConfigId={card.teaserConfigId} />
       <PostureMeta input={card.postureWidget} />
 
@@ -1879,10 +1879,18 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                   // 하드 절단(slice) 금지: 어절 경계 교정 (copy-limits SSOT)
                   const cleanTitle = repairDealCardLine(pt) || "—";
                   const isPendingVerification = /예정|미확인|확인\s*필요/.test(cleanTitle);
-                  const rowStatusNote =
-                    !isPendingVerification && provKey === "public"
-                      ? "공적장부 확인"
-                      : null;
+                  const isSubjectivePoint = /항아리|상권|유망|호재|만실\s*시|가능|추천|예상|가시성/.test(cleanTitle);
+                  const isEstimatedYield = /(?:만실\s*시|예상|가능)/.test(cleanTitle) && /%|수익률/.test(cleanTitle);
+                  const isLedgerFact = /(?:연면적|대지|토지|층|준공|용도지역|건폐율|용적률|주차|승강기|평|㎡|근린생활|업무시설|상가|제\d종)/.test(cleanTitle);
+                  const rowStatusNote = isPendingVerification
+                    ? null
+                    : isEstimatedYield
+                      ? "추정 · 중개사 계산"
+                      : provKey === "public" && isLedgerFact && !isSubjectivePoint
+                        ? "공적장부 확인"
+                        : isSubjectivePoint
+                          ? "중개사 설명"
+                          : null;
                   return (
                     <li
                       key={i}
@@ -1917,8 +1925,6 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           ) : null;
         })()}
 
-        <InAppBrowserBanner compactCollapsible />
-
         {/* ①-B 블라인드 정보 보호 안내 (정밀 면적·층수·준공·용적률·임대료는 IM 전용으로 이관해 주소 역추적 차단) */}
         <section
           data-testid="public-dealcard-blind-spec-notice"
@@ -1944,6 +1950,8 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           closedDeals={broker.closedDeals ?? undefined}
           isLicensed={broker.isLicensed}
         />
+
+        <InAppBrowserBanner compactCollapsible />
 
         {/* ③ 전화하기 & IM 요청하기 단추 (CTALadder) */}
         <CTALadder

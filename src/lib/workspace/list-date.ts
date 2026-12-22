@@ -20,7 +20,7 @@ export type ListDateBucket = "today" | "yesterday" | "week" | "earlier" | "unkno
 export const LIST_DATE_BUCKET_LABELS: Record<ListDateBucket, string> = {
   today: "오늘",
   yesterday: "어제",
-  week: "이번 주",
+  week: "최근 7일",
   earlier: "이전",
   unknown: "날짜 없음",
 };

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Copy, Search, Trash2 } from "lucide-react";
+import { Copy, RefreshCw, Search, Trash2 } from "lucide-react";
 import { IM_POSTURE_LABELS, TERMS } from "@/lib/ux/lexicon";
 import { formatHumanListTime } from "@/lib/workspace/list-date";
 import { stripInternalTestPrefix } from "@/lib/workspace/strip-internal-test-prefix";
@@ -152,7 +152,7 @@ export function ImListSidebar({
             type="button"
             data-testid="im-create-new-btn"
             onClick={onCreateNew}
-            className="w-full min-h-[44px] px-4 py-2 bg-white hover:bg-slate-50 text-[#0F172A] border border-[#64748B] rounded-[8px] font-bold text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+            className="w-full min-h-[56px] xl:min-h-[44px] px-4 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] xl:bg-white xl:hover:bg-slate-50 xl:text-[#0F172A] xl:border-[#64748B] rounded-[8px] font-bold text-base xl:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
             <span>+ 새 제안서(IM) 만들기</span>
           </button>
@@ -184,14 +184,16 @@ export function ImListSidebar({
               viewMode={viewMode}
               onViewModeChange={onViewModeChange}
               extra={
-                onRetryLoad && !loadError ? (
+                onRetryLoad ? (
                   <button
                     type="button"
                     data-testid="im-manual-sync-btn"
                     onClick={onRetryLoad}
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-semibold text-[#334155] transition-colors cursor-pointer whitespace-nowrap"
+                    aria-label="목록 새로고침"
+                    title="목록 새로고침"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[8px] border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#475569] transition-colors cursor-pointer shrink-0"
                   >
-                    목록 다시 불러오기
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   </button>
                 ) : undefined
               }

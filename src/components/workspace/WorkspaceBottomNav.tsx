@@ -129,7 +129,7 @@ export function WorkspaceBottomNav({
               </div>
 
               {/* Label: senior minimum 14px caption, guaranteed single line at 360px/21px */}
-              <span className="text-[clamp(14px,3.6vw,17px)] leading-tight tracking-tighter text-center whitespace-nowrap mt-0.5 max-w-full">
+              <span className="text-[clamp(0.875rem,3.6vw,1.0625rem)] leading-tight tracking-tighter text-center whitespace-nowrap mt-0.5 max-w-full">
                 {tab.label}
               </span>
             </Link>

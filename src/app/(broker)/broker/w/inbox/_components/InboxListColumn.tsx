@@ -275,16 +275,14 @@ export function InboxListColumn({
                 {effectivePendingCount}건
               </span>
             </button>
-            <div className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] flex flex-wrap items-center justify-center gap-x-1">
-              <span className="font-semibold text-[#475569] whitespace-nowrap">오늘 연락</span>
-              <span
-                className={`font-extrabold tabular-nums whitespace-nowrap ${
-                  dueCallbackCount > 0 ? "text-[#1E40AF]" : "text-[#475569]"
-                }`}
-              >
-                {dueCallbackCount}건
-              </span>
-            </div>
+            {dueCallbackCount > 0 && (
+              <div className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] flex flex-wrap items-center justify-center gap-x-1">
+                <span className="font-semibold text-[#475569] whitespace-nowrap">오늘 연락</span>
+                <span className="font-extrabold tabular-nums whitespace-nowrap text-[#1E40AF]">
+                  {dueCallbackCount}건
+                </span>
+              </div>
+            )}
             <button
               type="button"
               onClick={() => onFilterChange("anonymous")}
@@ -347,7 +345,7 @@ export function InboxListColumn({
                 onClick={() => onSelectThread(effectiveFirstPendingThread.id)}
                 className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-amber-300 bg-white px-3 py-1.5 text-sm font-bold text-[#B45309] transition hover:bg-amber-50 cursor-pointer whitespace-nowrap"
               >
-                확인·승인하기 ›
+                요청 내용 보고 결정하기 ›
               </button>
             </div>
           )}

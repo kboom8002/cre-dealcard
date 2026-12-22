@@ -179,7 +179,7 @@ export async function maskLiveDomPiiInPlace(
       .replace(/(?:\\+?82[-\\s]?|0)1[0-9][-\\s]?\\d{3,4}[-\\s]?\\d{4}|\\b0[2-6][0-9]?-\\d{3,4}-\\d{4}\\b/g, '연락처 비공개')
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, (m) => allowedUuids.has(m.toLowerCase()) ? m : '샘플ID')
       .replace(/\\b1[6-9]\\d{11}\\b/g, 'sample')
-      .replace(/(\\S+(?:동|[1-9]가|리)\\s+)(?:산\\s*)?[1-9]\\d{0,3}(?:-[1-9]\\d{0,3})?(?:\\s*번지)?(?![\\d.,-]|\\s*(?:층|호|호실|단계|억|만|원|%|년|월|일|건|실|대|평|㎡|분|초|배|점|세|인|회|개|곳|개소|단지|필지|블록|세대|가구|채|명))/g, '$1(번지 비공개)')
+      .replace(/(\\S+(?:동|[1-9]가|(?<!끝자|앞자|뒷자)리)\\s+)(?:산\\s*)?[1-9]\\d{0,3}(?:-[1-9]\\d{0,3})?(?:\\s*번지)?(?![\\d.,-]|\\s*(?:층|호|호실|단계|억|만|원|%|년|월|일|건|실|대|평|㎡|분|초|배|점|세|인|회|개|곳|개소|단지|필지|블록|세대|가구|채|명))/g, '$1(번지 비공개)')
       .replace(/(\\S+(?:대로|로|길)\\s+)\\d+(?:-\\d+)?(?![\\d.,-]|\\s*(?:길|번길|일대|인근|권역|단계|억|만|원|%|년|월|일|주|시간|분|초|건|실|대|평|㎡|배|점|회|개|명|번|자|줄|장|호선))/g, '$1(건물번호 비공개)');
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const nodes = [];
@@ -230,14 +230,19 @@ export async function maskLiveDomPiiInPlace(
         const txt = (el.textContent || '').trim();
         if (el.closest('dl, [data-testid*="statutory"]')) {
           el.removeAttribute('href');
-          el.textContent = '중개사무소 대표번호 (전화하기 연결 · 예시 비식별)';
+          el.textContent = '중개사무소 대표번호 (연락처 비공개)';
           el.style.textDecoration = 'none';
-        } else if (tid === 'public-dealcard-call-btn' && !/\d{3}/.test(txt)) {
-          el.setAttribute('href', '#tel-redacted');
         } else {
-          el.removeAttribute('href');
-          el.setAttribute('aria-hidden', 'true');
-          el.style.display = 'none';
+          el.setAttribute('href', '#tel-redacted');
+          if (/\\d{3}/.test(txt)) {
+            const walkerTel = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+            let tNode;
+            while ((tNode = walkerTel.nextNode())) {
+              if (tNode.nodeValue && /\\d{3}/.test(tNode.nodeValue)) {
+                tNode.nodeValue = tNode.nodeValue.replace(/(?:\\+?82[-\\s]?|0)1[0-9][-\\s]?\\d{3,4}[-\\s]?\\d{4}|\\b0[2-6][0-9]?-\\d{3,4}-\\d{4}\\b/g, '연락처 비공개');
+              }
+            }
+          }
         }
         return;
       }

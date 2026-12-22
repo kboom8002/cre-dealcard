@@ -281,68 +281,6 @@ export function ImPreviewPane({
 
   return (
     <div className="w-full min-w-0 max-w-sm mx-auto space-y-2.5 overflow-x-hidden" data-testid="im-preview-slot">
-      {previewTab !== "pptx" && (
-        <ImDeckReadinessBar
-          address={address}
-          askingPriceManwon={askingPriceManwon}
-          gfaSqm={gfaSqm}
-          landAreaSqm={landAreaSqm}
-          hasRentRollRow={rentRoll.some(
-            (r) =>
-              (r.depositManwon || 0) > 0 ||
-              (r.monthlyRentManwon || 0) > 0 ||
-              r.status === "owner" ||
-              r.status === "jeonse" ||
-              Boolean(r.tenantName?.trim())
-          )}
-          hasVerifiedRentRollAmounts={
-            rentRoll.length > 0 ? hasAnyRentRollAmounts && contractSummary.unconfirmedUnitCount === 0 : undefined
-          }
-          confirmedUnitCount={contractSummary.confirmedUnitCount}
-          totalUnitCount={contractSummary.totalUnitCount}
-          unconfirmedUnitCount={contractSummary.unconfirmedUnitCount}
-          photoCount={photoEntries.length}
-          onFocusEditorUnit={onFocusEditorUnit}
-          trailingSlot={isCompactLiveDraft ? fullscreenLinkEl : undefined}
-        />
-      )}
-
-      {previewLifecycle === "published_clean" && handoffBuildingId && (
-        <div
-          data-testid="im-cross-door-handoff"
-          className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm shadow-2xs space-y-0.5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5">
-            <span className="font-bold text-[#334155] whitespace-nowrap">
-              중개사 다음 작업 (고객 화면 미노출):
-            </span>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-              <Link
-                href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
-                data-testid="im-handoff-dealcard-link"
-                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-              >
-                딜카드 고치기 ›
-              </Link>
-              <Link
-                href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
-                data-testid="im-handoff-newsletter-link"
-                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-              >
-                부동산뉴스 넣기 ›
-              </Link>
-              <Link
-                href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}&intent=inquiries`}
-                data-testid="im-handoff-inbox-link"
-                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
-              >
-                문의 고객 보기 ›
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
-
       {previewLifecycle === "pre_generation" ? (
         <PreviewPregenerationCard
           testId="im-preview-pregeneration-state"
@@ -1053,7 +991,7 @@ export function ImPreviewPane({
         </div>
       )}
 
-      {/* 하단 비침습 슬림 동기화 상태바 (미리보기 상단 침습 제거) */}
+      {/* 하단 비침습 슬림 동기화 상태바 및 중개사 전용 안내 (미리보기 상단 침습 완전 제거) */}
       <div
         data-testid="im-preview-bottom-bar"
         className={
@@ -1076,6 +1014,68 @@ export function ImPreviewPane({
           auxActionSlot={!isCompactLiveDraft ? fullscreenLinkEl : undefined}
         />
       </div>
+
+      {previewTab !== "pptx" && (
+        <ImDeckReadinessBar
+          address={address}
+          askingPriceManwon={askingPriceManwon}
+          gfaSqm={gfaSqm}
+          landAreaSqm={landAreaSqm}
+          hasRentRollRow={rentRoll.some(
+            (r) =>
+              (r.depositManwon || 0) > 0 ||
+              (r.monthlyRentManwon || 0) > 0 ||
+              r.status === "owner" ||
+              r.status === "jeonse" ||
+              Boolean(r.tenantName?.trim())
+          )}
+          hasVerifiedRentRollAmounts={
+            rentRoll.length > 0 ? hasAnyRentRollAmounts && contractSummary.unconfirmedUnitCount === 0 : undefined
+          }
+          confirmedUnitCount={contractSummary.confirmedUnitCount}
+          totalUnitCount={contractSummary.totalUnitCount}
+          unconfirmedUnitCount={contractSummary.unconfirmedUnitCount}
+          photoCount={photoEntries.length}
+          onFocusEditorUnit={onFocusEditorUnit}
+          trailingSlot={isCompactLiveDraft ? fullscreenLinkEl : undefined}
+        />
+      )}
+
+      {previewLifecycle === "published_clean" && handoffBuildingId && (
+        <div
+          data-testid="im-cross-door-handoff"
+          className="rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm shadow-2xs space-y-0.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5">
+            <span className="font-bold text-[#334155] whitespace-nowrap">
+              이어서 할 일 (나만 보여요):
+            </span>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+              <Link
+                href={`/broker/w/dealcards?buildingId=${encodeURIComponent(handoffBuildingId)}`}
+                data-testid="im-handoff-dealcard-link"
+                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+              >
+                딜카드 고치기 ›
+              </Link>
+              <Link
+                href={`/broker/w/newsletter?addDealId=${encodeURIComponent(handoffBuildingId)}`}
+                data-testid="im-handoff-newsletter-link"
+                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+              >
+                부동산뉴스 넣기 ›
+              </Link>
+              <Link
+                href={`/broker/w/inbox?buildingId=${encodeURIComponent(handoffBuildingId)}&intent=inquiries`}
+                data-testid="im-handoff-inbox-link"
+                className="inline-flex min-h-[44px] items-center font-bold text-[#1D4ED8] hover:underline whitespace-nowrap"
+              >
+                문의 고객 보기 ›
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

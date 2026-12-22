@@ -22,7 +22,25 @@ export const CANONICAL_IM_FETCH_LIMITS = {
   documents: 500,
   workspaceItems: 500,
   lifecycleEvents: 500,
+  summaryActivityEvents: 200,
 } as const;
+
+export const WORKSPACE_SUMMARY_ACTIVITY_TYPES = [
+  "dealcard_upserted",
+  "dealcard_deleted",
+  "dealcard_restored",
+  "dealcard_sent",
+  "dealcard_delivery_logged",
+  "dealcard_memo_paired",
+  "unconverted_memo_saved",
+  "unconverted_memo_deleted",
+  "unconverted_memo_restored",
+  "unconverted_memo_converted",
+  "memo_saved",
+  "im_upserted",
+  "im_deleted",
+  "im_restored",
+] as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const IM_PREFIX_UUID_RE = /^im-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;

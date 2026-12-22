@@ -581,7 +581,23 @@ async function main(): Promise<void> {
         isMobile: false,
         shotsDir,
         afterLoadAction: async (p) => {
-          const ta = p.locator('textarea').first();
+          let ta = p.locator('[data-testid="dealcard-top-memo-textarea"], textarea').first();
+          if (!(await ta.isVisible().catch(() => false))) {
+            const expandBtn = p
+              .locator('[data-testid="dealcard-memo-collapse-btn"], button:has-text("펼쳐서 수정")')
+              .first();
+            if (await expandBtn.isVisible().catch(() => false)) {
+              await expandBtn.click().catch(() => {});
+              await p.waitForTimeout(350);
+            } else {
+              const newBtn = p.locator('button:has-text("새 딜카드")').first();
+              if (await newBtn.isVisible().catch(() => false)) {
+                await newBtn.click().catch(() => {});
+                await p.waitForTimeout(450);
+              }
+            }
+            ta = p.locator('[data-testid="dealcard-top-memo-textarea"], textarea').first();
+          }
           if (await ta.isVisible().catch(() => false)) {
             await ta.fill('샘플역 도보 3분 코너 근생빌딩 / 매매 95억 / 보증금 4억 월세 2,600만');
           }
@@ -782,7 +798,7 @@ async function main(): Promise<void> {
 
       const { data: nlRows } = await sb
         .from('magazine_editions')
-        .select('broker_id, broker_user_id, edition_label')
+        .select('broker_id, broker_user_id, edition_label, content')
         .in('status', ['published', 'sent'])
         .order('published_at', { ascending: false })
         .limit(15);
@@ -796,7 +812,19 @@ async function main(): Promise<void> {
             ? sb.from('broker_profiles').select('name, representative_name, card_name').eq('user_id', uid).maybeSingle()
             : sb.from('broker_profiles').select('name, representative_name, card_name').eq('slug', String(r.broker_id)).maybeSingle();
           const { data: bp } = await bpQuery;
-          for (const v of [bp?.name, bp?.representative_name, bp?.card_name]) {
+          const contentObj = (r.content ?? {}) as Record<string, unknown>;
+          const contentBroker = (contentObj.broker ?? {}) as Record<string, unknown>;
+          const contentPublisher = (contentObj.publisher ?? {}) as Record<string, unknown>;
+          for (const v of [
+            bp?.name,
+            bp?.representative_name,
+            bp?.card_name,
+            contentBroker.name,
+            contentBroker.company,
+            contentBroker.officeName,
+            contentBroker.brokerageName,
+            contentPublisher.name,
+          ]) {
             const s = typeof v === 'string' ? v.trim() : '';
             if (s && s.length >= 2) extraSheet4Needles.push(s);
           }
@@ -876,12 +904,25 @@ async function main(): Promise<void> {
       .png()
       .toFile(ogCropPngPath);
     cells.push({
-      ...dcCustCell,
       cellId: 'S4-CELL-4-KAKAO-OG-300x157',
       sheetNo: 4,
-      routePath: `/api/og/deal/[id]/kakao-v2`,
       titleKo: '카카오톡 공유 OG 썸네일 실물 300x157 (2x Retina 600x314)',
+      routePath: `/api/og/deal/[id]/kakao-v2`,
       viewportLabel: '300x157 OG PNG (2x)',
+      horizontalOverflowPx: 0,
+      visibleButtonCount: 0,
+      sub44TouchCount: 0,
+      primaryBlueCtaCount: 0,
+      maxPrimaryCtaHeightPx: 0,
+      aiActionButtonCount: 0,
+      indigoAiActionCount: 0,
+      whiteBgAiActionCount: 0,
+      causalityBarPosition: 'not_mounted',
+      brokerLeakCount: 0,
+      headings: ['300x157 Kakao OG PNG'],
+      buttonLabels: [],
+      visibleCopyExcerpt:
+        'Static 1200x630 -> 600x314 (300x157 @ 2x) KakaoTalk OG PNG verified HTTP 200 image/png',
       pngPath: ogCropPngPath,
     });
     await kakaoCtx.close();

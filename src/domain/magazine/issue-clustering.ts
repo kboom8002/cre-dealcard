@@ -1207,10 +1207,13 @@ function normalizeSingleIssueSourceName(raw: string): string {
   if (/CRE\s*리서치/i.test(trimmed)) return 'CRE 리서치';
 
   const stripped = trimmed
+    .replace(/\s*\([^)]*\)?\s*$/g, '')
     .replace(/\s+(?:부동산|경제|금융|거시|정책|문화|라이프|아르떼|세무|자산관리|이코노미|도시계획|공식|리포트).*$/g, '')
     .trim();
   if (!stripped || SYNTHETIC_ISSUE_SOURCE_SET.has(stripped)) return '';
-  return charLength(stripped) <= 12 ? stripped : Array.from(stripped).slice(0, 12).join('').trim();
+  return (charLength(stripped) <= 12 ? stripped : Array.from(stripped).slice(0, 12).join(''))
+    .replace(/\s*\([^)]*$/, '')
+    .trim();
 }
 
 function inferSourceFromUrl(rawUrl?: string | null): string {

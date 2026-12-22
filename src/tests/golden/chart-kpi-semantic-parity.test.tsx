@@ -46,6 +46,8 @@ import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 import { GenerativeActionButton } from "@/components/workspace/EditorPrimitives";
 import { AiCommentRecommendButton } from "@/components/broker/studio/AiCommentRecommendButton";
 import { PreviewCausalityBar } from "@/components/workspace/preview-sync/PreviewCausalityBar";
+import { formatShortIssueSource } from "@/domain/magazine/issue-clustering";
+import { scrubTelemetryString } from "@/lib/qa/telemetry-scrubber";
 
 const ROOT = process.cwd();
 function readRel(relPath: string): string {
@@ -742,6 +744,111 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       expect(htmlNoNoi).toContain("계약 월세 연환산 수익률 (보증금 차감 실투자금 기준)");
       expect(htmlNoNoi).toContain("산정 보류 (공실·운영경비 실사 후 확정)");
       expect(htmlNoNoi).toContain("표시된 계약 기준 공실 없음");
+    });
+
+    it("enforces Wave F contracts: excess FAR wording, Web IM summary yield parity, source label truncation fix, telemetry scrubber precision, and Jeonse net-investment deduction", () => {
+      // 1) Excess FAR wording replaces '기득권 용적률'
+      const excessFar = buildFarUpsideProps(
+        "",
+        [],
+        {
+          ssot_summary: {
+            zoning: "제2종일반주거지역",
+            far_pct: 320,
+            bcr_pct: 55,
+            land_area_sqm: 300,
+          },
+          enrichment: {
+            landUsePlan: {
+              limitsSource: "official",
+              zoningName: "제2종일반주거지역",
+              farMax: 250,
+              bcrMax: 60,
+            },
+          },
+        },
+        {},
+      );
+      expect(JSON.stringify(excessFar)).toContain("현행 상한 초과 용적률 및 리모델링 검토");
+      expect(JSON.stringify(excessFar)).not.toContain("기득권 용적률");
+
+      // 2) Web IM summary highlight uses '계약 월세 연환산 수익률' + rent-free unreflected notice
+      const htmlF = buildSlidesHtmlExport({
+        building: { id: "bld-wave-f", name: "샘플 빌딩", address: "서울시 샘플구 샘플동" },
+        brokerInfo: { displayName: "김가상", company: "가상중개" },
+        content: {
+          title: "샘플 빌딩",
+          investment_posture: "income",
+          ssot_summary: {
+            asking_price_manwon: 1_000_000,
+            total_deposit_manwon: 45000,
+            monthly_rent_total_krw: 20_000_000,
+          },
+          floor_leases: [
+            {
+              floor: "1F",
+              tenant_name: "가상상가",
+              deposit_manwon: 10000,
+              monthly_rent_manwon: 2000,
+              rent_free_months: 1,
+              lease_state: "임대중",
+            },
+            {
+              floor: "2F",
+              tenant_name: "가상전세",
+              deposit_manwon: 35000,
+              monthly_rent_manwon: 0,
+              lease_state: "전세",
+            },
+          ],
+        },
+        enrichment: {},
+      });
+      expect(htmlF).toContain("계약 월세 연환산 수익률");
+      expect(htmlF).toContain("렌트프리 미반영");
+
+      // 3) Jeonse + monthly deposit deduction (10,000 + 35,000 = 45,000만원)
+      const rrSummary = summarizeRentRollContracts([
+        {
+          id: "r1",
+          floor: "1F",
+          unit: "101",
+          tenant: "가상상가",
+          businessType: "카페",
+          areaPyeong: 25,
+          depositManwon: 10000,
+          monthlyRentManwon: 2000,
+          managementFeeManwon: 0,
+          leaseEnd: "2027.08",
+          status: "occupied",
+        },
+        {
+          id: "r2",
+          floor: "2F",
+          unit: "201",
+          tenant: "가상전세",
+          businessType: "의원",
+          areaPyeong: 50,
+          depositManwon: 35000,
+          monthlyRentManwon: 0,
+          managementFeeManwon: 0,
+          leaseEnd: "2028.02",
+          status: "jeonse",
+        },
+      ]);
+      expect(rrSummary.totalDepositManwon).toBe(45000);
+      expect(rrSummary.jeonseDepositManwon).toBe(35000);
+
+      // 4) Press source label strips dangling parenthetical date/fragments
+      expect(formatShortIssueSource({ sourceLabel: "뉴스센터코리아 (2026.12.18)" })).toBe("뉴스센터코리아");
+      expect(formatShortIssueSource({ sourceLabel: "뉴스센터코리아 (202 외 1곳" })).toBe("뉴스센터코리아");
+
+      // 5) Telemetry scrubber masks broker registration numbers as [등록번호비공개] and keeps '끝자리' intact
+      const scrubbed = scrubTelemetryString("등록번호 11680-2023-00123 · 끝자리 1234");
+      expect(scrubbed).toContain("[등록번호비공개]");
+      expect(scrubbed).not.toContain("[번지비공개]");
+      expect(scrubbed).not.toContain("[지번비공개]");
+      expect(scrubbed).toContain("끝자리 1234");
     });
   });
 });

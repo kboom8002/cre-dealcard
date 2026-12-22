@@ -92,14 +92,15 @@ export function CTALadder({
 
   return (
     <>
-      {/* Strictly Two Fixed Primary Buttons: [전화하기] [IM 요청하기 / 상세 자료 요청] */}
+      {/* Strictly Two Fixed Primary Buttons: [전화로 물어보기] [자세한 제안서 받아보기] */}
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky bottom-1.5 z-30 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 rounded-2xl border border-slate-300/90 bg-white/95 backdrop-blur-md p-1.5 shadow-[0_12px_28px_rgba(15,23,42,0.16)] transition-all duration-200 ${
+        className={`fixed bottom-0 left-0 right-0 z-40 border-t border-slate-300/90 bg-white/95 backdrop-blur-md px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] transition-all duration-200 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >
+        <div className="max-w-[420px] mx-auto grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
         {hasValidPhone ? (
           <PhoneActionButton
             phone={brokerPhone}
@@ -112,17 +113,17 @@ export function CTALadder({
               })
             }
             className="flex w-full min-w-0"
-            callClassName="w-full min-h-[44px] bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer whitespace-nowrap"
-            renderCallContent={<span>{TERMS.recipientCallCta}</span>}
+            callClassName="w-full min-h-[56px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            renderCallContent={<span>전화로 물어보기</span>}
           />
         ) : (
           <button
             type="button"
             onClick={handleCallPhoneUnavailable}
             data-testid="public-dealcard-call-btn"
-            className="min-h-[44px] w-full min-w-0 bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <span>{TERMS.recipientCallCta}</span>
+            <span>전화로 물어보기</span>
           </button>
         )}
 
@@ -132,7 +133,7 @@ export function CTALadder({
             onClick={() => setShowContactModal(true)}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action="상세 자료 요청 접수됨"
-            className="min-h-[44px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.88rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <span>✅ 상세 자료 요청 접수됨</span>
           </button>
@@ -142,11 +143,12 @@ export function CTALadder({
             onClick={handleProImRequest}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
-            className="min-h-[44px] w-full min-w-0 bg-amber-400 hover:bg-amber-500 text-slate-950 text-[max(15px,0.88rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <span>{TERMS.recipientImRequestCta}</span>
+            <span>자세한 제안서 받아보기</span>
           </button>
         )}
+        </div>
       </div>
 
       {isVerified && (

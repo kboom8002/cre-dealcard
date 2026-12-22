@@ -82,7 +82,7 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
       title: isUnverifiedFarLimits
         ? '용적률 현황 및 개발 가능 여부 확인'
         : isGrandfatheredFar
-          ? '기득권 용적률 및 리모델링 잠재력'
+          ? '현행 상한 초과 용적률 및 리모델링 검토'
           : '용적률 여유 및 증축 잠재력',
       left: {
         sub: isUnverifiedFarLimits
@@ -115,7 +115,7 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
             ? [
                 {
                   kind: 'info',
-                  title: '기득권 용적률 보존 대수선 · 리모델링 검토 유리',
+                  title: '현행 상한 초과 용적률 · 대수선 및 리모델링 검토',
                   body: `• 현행 확인 상한(${farMax ?? '-'}%)이 그대로 적용되면 철거 신축 시 용적률 산정용 연면적이 줄어들 수 있습니다\n• 기존 골조를 살린 대수선·외관 리모델링 전략 검토가 유리하며, 기존 연면적 유지 여부는 적법성 및 인허가 검토를 거쳐 확인하세요\n• 층별 MD 재구성 및 임대 단가 정상화를 통한 밸류업 권장`,
                 },
                 {

@@ -13,6 +13,7 @@ import { computeBrokerInboxPendingCount } from "@/lib/inbox/inbox-pending-count"
 import { computeBrokerStatutoryCompleteness } from "@/lib/legal/broker-statutory-disclosure";
 import {
   CANONICAL_IM_FETCH_LIMITS,
+  WORKSPACE_SUMMARY_ACTIVITY_TYPES,
   buildImAliasSet,
   isSampleImSeedId,
   normalizeCanonicalImAlias,
@@ -402,6 +403,22 @@ export async function getAggregatedBrokerHomeData(
     lifecycleQuery = lifecycleQuery.limit(CANONICAL_IM_FETCH_LIMITS.lifecycleEvents);
   }
 
+  let wsActivityQuery: any = dbClient
+    .from("activity_events")
+    .select("id, entity_type, event_type, entity_id, actor_id, metadata, created_at");
+  if (wsActivityQuery && typeof wsActivityQuery.eq === "function") {
+    wsActivityQuery = wsActivityQuery.eq("actor_id", userId);
+  }
+  if (wsActivityQuery && typeof wsActivityQuery.in === "function") {
+    wsActivityQuery = wsActivityQuery.in("event_type", [...WORKSPACE_SUMMARY_ACTIVITY_TYPES]);
+  }
+  if (wsActivityQuery && typeof wsActivityQuery.order === "function") {
+    wsActivityQuery = wsActivityQuery.order("created_at", { ascending: false });
+  }
+  if (wsActivityQuery && typeof wsActivityQuery.limit === "function") {
+    wsActivityQuery = wsActivityQuery.limit(CANONICAL_IM_FETCH_LIMITS.summaryActivityEvents);
+  }
+
   let cbQuery: any = dbClient
     .from("activity_events")
     .select("id, entity_type, event_type, entity_id, actor_id, metadata, created_at");
@@ -415,7 +432,7 @@ export async function getAggregatedBrokerHomeData(
       .limit(200);
   }
 
-  const [profileRes, brokerRow, buildingsRes, activityRes, lifecycleRes, wsRes, cbResEarly] = await Promise.all([
+  const [profileRes, brokerRow, buildingsRes, activityRes, lifecycleRes, wsActivityRes, wsRes, cbResEarly] = await Promise.all([
     dbClient
       .from("profiles")
       .select("display_name, photo_url, role, company, phone")
@@ -438,6 +455,13 @@ export async function getAggregatedBrokerHomeData(
     safeResolveList<ActivityEventRow>(
       lifecycleQuery,
       CANONICAL_IM_FETCH_LIMITS.lifecycleEvents,
+    ).catch(() => ({
+      data: [] as ActivityEventRow[],
+      error: null,
+    })),
+    safeResolveList<ActivityEventRow>(
+      wsActivityQuery,
+      CANONICAL_IM_FETCH_LIMITS.summaryActivityEvents,
     ).catch(() => ({
       data: [] as ActivityEventRow[],
       error: null,
@@ -508,10 +532,10 @@ export async function getAggregatedBrokerHomeData(
 
   const allowMem = allowDealPublicMemoryFallback();
   const rawActivities = (activityRes.data || []) as ActivityEventRow[];
-  const activities = (() => {
+  const dedupeAndSortActivities = (rows: ActivityEventRow[]): ActivityEventRow[] => {
     const seen = new Set<string>();
     const combined: ActivityEventRow[] = [];
-    for (const row of [...rawActivities, ...(lifecycleRes.data || [])]) {
+    for (const row of rows) {
       if (!row || typeof row !== "object") continue;
       const metaObj = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<string, unknown>;
       const key = row.id
@@ -526,7 +550,16 @@ export async function getAggregatedBrokerHomeData(
         new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime(),
     );
     return combined;
-  })();
+  };
+  const activities = dedupeAndSortActivities([
+    ...rawActivities,
+    ...(wsActivityRes.data || []),
+    ...(lifecycleRes.data || []),
+  ]);
+  const workspaceActivities = dedupeAndSortActivities([
+    ...(wsActivityRes.data || []),
+    ...(lifecycleRes.data || []),
+  ]);
   const rawWsItemsOwner = (wsRes.items || []).filter((item) => item.ownerId === userId);
   const wsTruncated = rawWsItemsOwner.length > CANONICAL_IM_FETCH_LIMITS.workspaceItems;
   const wsItemsAll = wsTruncated
@@ -601,7 +634,7 @@ export async function getAggregatedBrokerHomeData(
     }
   }
 
-  for (const act of activities) {
+  for (const act of workspaceActivities) {
     const meta = (
       act.metadata && typeof act.metadata === "object" ? act.metadata : {}
     ) as Record<string, unknown>;
@@ -670,6 +703,14 @@ export async function getAggregatedBrokerHomeData(
           const actBldId = String(imItemObj.buildingId || bId || actImKey).trim();
           const actTitle = String(imItemObj.title || imItemObj.address || "작업 중인 IM").trim();
           const actAddr = typeof imItemObj.address === "string" ? imItemObj.address.trim() : "";
+          const rawActOwnerId =
+            typeof imItemObj.ownerId === "string" && imItemObj.ownerId.trim()
+              ? imItemObj.ownerId.trim()
+              : undefined;
+          const rawActOwnerUserId =
+            typeof imItemObj.ownerUserId === "string" && imItemObj.ownerUserId.trim()
+              ? imItemObj.ownerUserId.trim()
+              : undefined;
           customImActivityMap.set(actImKey, {
             id: actImKey,
             buildingId: actBldId,
@@ -681,7 +722,9 @@ export async function getAggregatedBrokerHomeData(
             status: typeof imItemObj.status === "string" ? imItemObj.status : "draft",
             updatedAt: act.created_at ?? null,
             createdAt: act.created_at ?? null,
-            ownerId: userId,
+            ownerId: rawActOwnerId || (rawActOwnerUserId ? undefined : userId),
+            ...(rawActOwnerUserId ? { ownerUserId: rawActOwnerUserId } : {}),
+            ...(imItemObj.isSample ? { isSample: true } : {}),
             source: "activity_event",
           });
         }
@@ -787,6 +830,14 @@ export async function getAggregatedBrokerHomeData(
           : typeof imObj.contentUpdatedAt === "string" && imObj.contentUpdatedAt.trim()
           ? imObj.contentUpdatedAt.trim()
           : item.updatedAt;
+      const rawWsOwnerId =
+        typeof imObj.ownerId === "string" && imObj.ownerId.trim()
+          ? imObj.ownerId.trim()
+          : undefined;
+      const rawWsOwnerUserId =
+        typeof imObj.ownerUserId === "string" && imObj.ownerUserId.trim()
+          ? imObj.ownerUserId.trim()
+          : undefined;
       wsImCandidates.push({
         id: preferredDocId,
         canonicalId: item.id,
@@ -801,7 +852,9 @@ export async function getAggregatedBrokerHomeData(
         contentUpdatedAt,
         hasUnpublishedEdits: Boolean(payload.hasUnpublishedEdits ?? imObj.hasUnpublishedEdits),
         createdAt: item.createdAt,
-        ownerId: userId,
+        ownerId: rawWsOwnerId || (rawWsOwnerUserId ? undefined : userId),
+        ...(rawWsOwnerUserId ? { ownerUserId: rawWsOwnerUserId } : {}),
+        ...(imObj.isSample ? { isSample: true } : {}),
         source: "workspace_item",
       });
     }
@@ -1088,11 +1141,21 @@ export async function getAggregatedBrokerHomeData(
     inboxQueryOk = false;
   }
 
+  const wsCoveredImAliases = buildImAliasSet(
+    wsImCandidates.flatMap((w) => [w.id, w.canonicalId, w.legacyId, w.documentId, w.buildingId]),
+  );
+  const isCoveredByWsIm = (c: HomeImCandidateRow): boolean => {
+    const candAliases = buildImAliasSet([c.id, c.legacyId, c.documentId, c.buildingId]);
+    for (const a of candAliases) {
+      if (wsCoveredImAliases.has(a)) return true;
+    }
+    return false;
+  };
   const allImCandidates: HomeImCandidateRow[] = [
     ...wsImCandidates,
-    ...Array.from(customImActivityMap.values()),
-    ...quickOwnedImCandidates,
-    ...docImCandidates,
+    ...Array.from(customImActivityMap.values()).filter((c) => !isCoveredByWsIm(c)),
+    ...quickOwnedImCandidates.filter((c) => !isCoveredByWsIm(c)),
+    ...docImCandidates.filter((c) => !isCoveredByWsIm(c)),
   ];
   const canonicalImRepresentatives = selectCanonicalImRepresentatives(
     allImCandidates,
@@ -1218,7 +1281,7 @@ export async function getAggregatedBrokerHomeData(
   }
 
   const confirmedDealcardDeliveryIds = new Set<string>();
-  for (const act of activities) {
+  for (const act of workspaceActivities) {
     if (act.event_type === "dealcard_delivery_logged") {
       const meta = (act.metadata && typeof act.metadata === "object" ? act.metadata : {}) as Record<string, unknown>;
       const bId = String(meta.building_id || act.entity_id || "").trim();

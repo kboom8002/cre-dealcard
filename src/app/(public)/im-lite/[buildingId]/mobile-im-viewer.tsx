@@ -191,7 +191,7 @@ export function MobileIMViewer({
   const [showInquiry, setShowInquiry] = useState<boolean>(false);
   const [isDownloadingPptx, setIsDownloadingPptx] = useState<boolean>(false);
   const [inAppWebView, setInAppWebView] = useState<boolean>(false);
-  const [dismissedWebViewBanner, setDismissedWebViewBanner] = useState<boolean>(false);
+  const [dismissedWebViewBanner, setDismissedWebViewBanner] = useState<boolean>(true);
   const { isKeyboardOpen } = useMobileKeyboardSafeZone();
   const shouldHideFooter = showInquiry || isKeyboardOpen;
   const [queryShareToken, setQueryShareToken] = useState<string | null>(null);
@@ -1834,14 +1834,7 @@ export function MobileIMViewer({
                   </button>
                 </div>
               ) : null
-            ) : hasVerifiedPublicLedger ? (
-              <span
-                title={verifiedLedgerBasis.summary || undefined}
-                className="text-sm font-bold text-[#065F46] bg-[#ECFDF5] border border-[#A7F3D0] px-2.5 py-1 rounded-lg max-w-full break-keep"
-              >
-                ✓ 공적장부·실거래 검증필
-              </span>
-            ) : (
+            ) : hasVerifiedPublicLedger ? null : (
               <span className="hidden sm:inline-flex text-sm font-semibold text-[#475569] bg-[#F8FAFC] border border-[#CBD5E1] px-2.5 py-1 rounded-lg max-w-full break-keep">
                 중개인 입력 기준 · 공적장부 대조 예정
               </span>
@@ -1956,7 +1949,7 @@ export function MobileIMViewer({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="shrink-0 whitespace-nowrap text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              01 표지
+              표지
             </span>
             {hasVerifiedPublicLedger ? (
               <span
@@ -1998,7 +1991,7 @@ export function MobileIMViewer({
             )}
             <div className="relative z-10 flex flex-col items-center justify-center max-w-full">
               <span className="inline-flex items-center rounded-md border border-amber-400/45 bg-slate-900/90 px-3 py-0.5 text-[15px] font-bold tracking-wider text-[#FBBF24] mb-3">
-                INVESTMENT MEMORANDUM
+                매물 제안서
               </span>
               <h1 className="text-2xl sm:text-3xl font-black leading-snug text-white break-keep [overflow-wrap:anywhere] tabular-nums">
                 {coverDisplayTitle}
@@ -2090,7 +2083,7 @@ export function MobileIMViewer({
           </div>
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">
-            핵심 투자 지표 (6대 메트릭스)
+            한눈에 보는 핵심 숫자 6가지
           </h2>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -3213,7 +3206,7 @@ export function MobileIMViewer({
             <div className="max-w-2xl mx-auto flex flex-col gap-1 text-sm">
               <div className="flex items-center justify-between gap-1.5">
                 <span className="font-semibold leading-tight break-keep text-[15px]">
-                  인앱 브라우저 파일 저장 제한 안내
+                  카톡 안에서는 저장이 안 될 수 있어요
                 </span>
                 <button
                   type="button"
@@ -3231,7 +3224,7 @@ export function MobileIMViewer({
                   onClick={() => void handleOpenExternalBrowser()}
                   className="min-h-[44px] min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white text-[15px] font-bold leading-tight hover:bg-[#1E293B] transition-colors cursor-pointer"
                 >
-                  외부 브라우저로 열기
+                  다른 인터넷 창으로 열기
                 </button>
                 <button
                   type="button"
@@ -3252,29 +3245,29 @@ export function MobileIMViewer({
             variant="compact"
             showFormattedNumber={false}
             className="shrink-0 sm:flex-1 min-w-0 flex items-stretch gap-1.5"
-            callClassName="min-w-0 min-h-[48px] px-3.5 sm:flex-1 sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
-            copyClassName="hidden sm:inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1 px-2.5 py-2 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] font-bold rounded-xl transition-colors cursor-pointer text-sm whitespace-nowrap"
+            callClassName="min-w-0 min-h-[56px] px-3.5 sm:flex-1 sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+            copyClassName="hidden sm:inline-flex min-h-[56px] shrink-0 items-center justify-center gap-1 px-2.5 py-2 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] font-bold rounded-xl transition-colors cursor-pointer text-sm whitespace-nowrap"
             renderCallContent={
               <>
                 <span aria-hidden="true" className="shrink-0">📞</span>
-                <span>전화 문의</span>
+                <span>전화로 물어보기</span>
               </>
             }
             fallbackLabel={
               <>
                 <span aria-hidden="true" className="shrink-0">📞</span>
-                <span>전화 문의</span>
+                <span>전화로 물어보기</span>
               </>
             }
             fallbackHref="#10_contact"
-            fallbackClassName="min-w-0 min-h-[48px] px-3.5 sm:w-full sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+            fallbackClassName="min-w-0 min-h-[56px] px-3.5 sm:w-full sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
           />
           {realKakaoChannelUrl ? (
             <a
               href={realKakaoChannelUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex-1 min-w-0 min-h-[48px] px-3 py-2 bg-[#FEE500] text-[#3C1E1E] font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#FDD835] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+              className="flex-1 min-w-0 min-h-[56px] px-3 py-2 bg-[#FEE500] text-[#3C1E1E] font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#FDD835] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
             >
               <span aria-hidden="true" className="shrink-0">💬</span>
               <span>카톡 상담</span>
@@ -3283,10 +3276,10 @@ export function MobileIMViewer({
             <button
               type="button"
               onClick={() => setShowInquiry(true)}
-              className="flex-1 min-w-0 min-h-[48px] px-3 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+              className="flex-1 min-w-0 min-h-[56px] px-3 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
             >
               <span aria-hidden="true" className="shrink-0">📩</span>
-              <span>간편 문의 · 자료 요청</span>
+              <span>자세한 자료 받기</span>
             </button>
           )}
         </div>

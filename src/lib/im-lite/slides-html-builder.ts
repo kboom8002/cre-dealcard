@@ -344,12 +344,16 @@ export function buildSlidesHtmlExport(params: {
         ? ((totalRentManwon * 12) / (askManwon - totalDepManwon)) * 100
         : 0;
   const grossYield = computedGrossYieldNum > 0 ? `${computedGrossYieldNum.toFixed(2)}%` : '-';
+  const hasRentFreeLease = leases.some((r: any) => Number(r?.rent_free_months ?? r?.rentFreeMonths ?? 0) > 0);
   const points =
     canonicalPoints && canonicalPoints.length > 0
       ? pointsBase
       : pointsBase.map((pt, idx) =>
           idx === 1 && computedGrossYieldNum > 0 && grossYieldNum <= 0
-            ? { ...pt, headline: `현행 임대수익률 ${grossYield}` }
+            ? {
+                ...pt,
+                headline: `계약 월세 연환산 수익률 ${grossYield} (실투자금 기준${hasRentFreeLease ? ' · 렌트프리 미반영' : ''})`,
+              }
             : pt,
         );
   const areaVacancyPct =

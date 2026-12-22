@@ -552,7 +552,7 @@ export function NewsletterTitleStepPanel({
           type="button"
           data-testid="next-to-content-btn"
           onClick={onNextToContent}
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
+          className="inline-flex min-h-[56px] items-center gap-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
         >
           <span>다음: 내용 다듬기</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />

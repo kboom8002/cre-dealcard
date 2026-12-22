@@ -122,6 +122,8 @@
     .nav-pill {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
+      min-width: 44px;
       min-height: 44px;
       padding: 0 11px;
       border-radius: 10px;
@@ -141,6 +143,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      min-width: 44px;
       min-height: 44px;
       padding: 0 13px;
       border-radius: 10px;
@@ -951,13 +954,15 @@
     }
 
     @media (max-width: 760px) {
-      .trust-grid { grid-template-columns: 1fr; }
       .callout-grid { grid-template-columns: 1fr; }
       .dual-shot-grid { grid-template-columns: 1fr; }
       .rubric-grid { grid-template-columns: 1fr; }
       .mobile-card { grid-template-columns: 1fr; }
-      .hero { padding: 24px 18px 22px; }
-      .hero h1 { font-size: 1.44em; }
+      .hero { padding: 16px 14px 16px; }
+      .hero h1 { font-size: 1.32em; margin-bottom: 8px; }
+      .hero-sub { margin-bottom: 12px; font-size: 0.92em; line-height: 1.45; }
+      .trust-grid { grid-template-columns: 1fr; gap: 6px; margin-bottom: 12px; }
+      .trust-item { padding: 9px 11px; }
       .section { padding: 20px 16px; }
       .nav-pill { padding: 0 8px; font-size: 0.8em; }
     }
@@ -976,8 +981,8 @@
       <nav class="nav-row" aria-label="안내 목차">
         <a class="nav-pill" href="#spaces">5대 공간</a>
         <a class="nav-pill" href="#missions">6단계 체험</a>
-        <a class="nav-pill" href="#deliverables">산출물</a>
-        <a class="nav-pill" href="#faq">질문</a>
+        <a class="nav-pill" href="#deliverables">완성 자료</a>
+        <a class="nav-pill" href="#faq">질문·답</a>
         <button id="fontToggle" class="font-toggle" type="button" aria-pressed="false">글자 크게</button>
       </nav>
     </div>
@@ -998,12 +1003,12 @@
           <span>딜카드·제안서(IM)는 링크를 복사해 전달하기 전까지, 부동산뉴스는 ‘3. 보내기’에서 발송을 실행하기 전까지 내 화면에만 비공개로 저장됩니다.</span>
         </div>
         <div class="trust-item">
-          <strong>주소·연락처 자동 가림</strong>
-          <span>지번·상호·소유주 번호는 보내기 전 확인 창에서 한 번 더 걸러 줍니다.</span>
+          <strong>보내기 전 민감정보 확인</strong>
+          <span>[카톡으로 보낼 카드 확인하기]에서 지번·상호·소유주 연락처가 보이지 않는지 한 번 더 점검하고 전달하세요.</span>
         </div>
         <div class="trust-item">
-          <strong>막힘 없는 1클릭 해결</strong>
-          <span>법정 표시정보·임대료 빈칸·면적 차이는 화면 위 안내 창에서 바로 정리됩니다.</span>
+          <strong>임대현황 1클릭 정리</strong>
+          <span>임대현황에서 보증금만 입력한 행은 상단 복구 바에서 [전세로 확정] 또는 [미확인으로 전환]으로 바로 정리됩니다.</span>
         </div>
       </div>
       <div class="hero-cta-row">
