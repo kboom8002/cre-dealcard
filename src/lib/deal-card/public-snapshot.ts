@@ -47,6 +47,22 @@ function stripDealCardPrivateKeys(val: unknown, depth = 0): unknown {
   return out;
 }
 
+export function shouldStripExactAreaFromPublicCard4(
+  card4: Partial<Card4Data> | null | undefined,
+): boolean {
+  if (!card4 || typeof card4 !== 'object') return false;
+  const areaMode = card4.disclosurePolicy?.areaMode;
+  if (areaMode === 'hidden' || areaMode === 'band') return true;
+  if (
+    areaMode !== 'exact' &&
+    typeof card4.area === 'string' &&
+    /이상.*미만|미만|평대|협의/.test(card4.area)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function buildSanitizedDealCardPublicSnapshot(
   raw: Record<string, unknown> | null | undefined,
 ): Record<string, unknown> | null {
@@ -56,15 +72,14 @@ export function buildSanitizedDealCardPublicSnapshot(
   if (sanitized.card4 && typeof sanitized.card4 === 'object' && !Array.isArray(sanitized.card4)) {
     const rawCard4 = sanitized.card4 as Partial<Card4Data> & Record<string, unknown>;
     const projected = projectPublicDealCardDisplay(rawCard4);
-    const areaMode = rawCard4.disclosurePolicy?.areaMode;
-    const isRestrictedAreaMode = areaMode === 'hidden' || areaMode === 'band';
+    const isRestrictedAreaMode = shouldStripExactAreaFromPublicCard4(rawCard4);
 
     const nextCard4: Record<string, unknown> = { ...rawCard4 };
     if (projected.region) {
       nextCard4.region = projected.region;
     }
-    if (areaMode === 'hidden' || areaMode === 'band') {
-      nextCard4.area = projected.area;
+    if (isRestrictedAreaMode) {
+      nextCard4.area = projected.area || rawCard4.area;
       delete nextCard4.gfaPyung;
       delete nextCard4.landAreaPyung;
       delete sanitized.gfaPyung;
@@ -81,8 +96,8 @@ export function buildSanitizedDealCardPublicSnapshot(
       sanitized.area_signal = projected.region;
     }
     if (isRestrictedAreaMode) {
-      if (typeof sanitized.area === 'string') sanitized.area = projected.area;
-      if (typeof sanitized.size_signal === 'string') sanitized.size_signal = projected.area;
+      if (typeof sanitized.area === 'string') sanitized.area = projected.area || rawCard4.area;
+      if (typeof sanitized.size_signal === 'string') sanitized.size_signal = projected.area || rawCard4.area;
     }
   }
 

@@ -311,6 +311,8 @@ export function maskImTenantDisplay(
     tenant?: unknown;
     use?: unknown;
     tenant_type?: unknown;
+    business_type?: unknown;
+    businessType?: unknown;
     sector?: unknown;
     purpose?: unknown;
     status?: unknown;
@@ -323,7 +325,15 @@ export function maskImTenantDisplay(
 ): string {
   const resolved = resolveImDisclosurePolicy(policy);
   const rawTenant = String(row.tenantName ?? row.tenant_name ?? row.tenant ?? '').trim();
-  const rawUse = String(row.use ?? row.tenant_type ?? row.sector ?? row.purpose ?? '').trim();
+  const rawUse = String(
+    row.use ??
+      row.tenant_type ??
+      row.business_type ??
+      row.businessType ??
+      row.sector ??
+      row.purpose ??
+      '',
+  ).trim();
   const stateStr = String(row.lease_state ?? row.status ?? '').trim();
   const isVacant =
     Boolean(row.is_vacant) ||
@@ -357,6 +367,8 @@ export function maskImTenantCellPair(
     tenant_name?: unknown;
     use?: unknown;
     tenant_type?: unknown;
+    business_type?: unknown;
+    businessType?: unknown;
     status?: unknown;
     lease_state?: unknown;
     is_vacant?: unknown;
@@ -366,7 +378,9 @@ export function maskImTenantCellPair(
 ): { tenant: string; use: string } {
   const resolved = resolveImDisclosurePolicy(policy);
   const rawTenant = String(row.tenantName ?? row.tenant_name ?? row.tenant ?? '').trim();
-  const rawUse = String(row.use ?? row.tenant_type ?? '').trim();
+  const rawUse = String(
+    row.use ?? row.tenant_type ?? row.business_type ?? row.businessType ?? '',
+  ).trim();
   const stateStr = String(row.lease_state ?? row.status ?? '').trim();
   const isVacant =
     Boolean(row.is_vacant) ||

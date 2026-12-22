@@ -8,10 +8,14 @@ import {
   buildGen3VisualWebAppPrompt,
   computeOpenAiCostBand,
   evaluateAndGroundGen3Reply,
+  scrubCouncilTextPreservingDates,
   stripBinaryFieldsDeep,
   verifyCouncilGovernanceInvariants,
   type Gen3ModelDomainResponse,
 } from '@/lib/qa/frontier-council';
+import { buildSanitizedDealCardPublicSnapshot } from '@/lib/deal-card/public-snapshot';
+import { simulateJeonseToMonthlyConversion } from '@/lib/rent-roll/convert-incomplete-to-unconfirmed';
+import { maskImTenantDisplay } from '@/domain/building/mobile-im/disclosure-policy';
 
 describe('Gen 3 MECE 1-A Hybrid Council Engine', () => {
   it('partitions 5 MECE domains into 3 auto_api and 2 web_pack lanes while preserving governance invariants', () => {
@@ -154,5 +158,52 @@ describe('Gen 3 MECE 1-A Hybrid Council Engine', () => {
     const cost = computeOpenAiCostBand(160_000, 65_000);
     expect(cost.usdStandard).toBeGreaterThan(0.9);
     expect(cost.usdReasoningFlagship).toBeLessThan(2.0);
+  });
+
+  it('preserves finance terms before digits in scrubber, strips exact area from banded public Card4, reports realized jeonse rate, and masks business_type', () => {
+    expect(scrubCouncilTextPreservingDates('권역 실거래·금리 3줄 뉴스', 200)).toBe('권역 실거래·금리 3줄 뉴스');
+
+    const pub = buildSanitizedDealCardPublicSnapshot({
+      card4: {
+        region: '샘플구 샘플동',
+        use: '근린생활시설',
+        area: '연면적 400평 이상 500평 미만',
+        gfaPyung: 436,
+        landAreaPyung: 132,
+        priceBand: '120억~130억',
+        points: ['a', 'b', 'c'],
+      },
+      gfaPyung: 436,
+      landAreaPyung: 132,
+    });
+    const pubCard4 = (pub?.card4 ?? {}) as Record<string, unknown>;
+    expect(pubCard4.gfaPyung).toBeUndefined();
+    expect(pubCard4.landAreaPyung).toBeUndefined();
+    expect(pub?.gfaPyung).toBeUndefined();
+    expect(pub?.landAreaPyung).toBeUndefined();
+    expect(pubCard4.area).toBe('연면적 400평 이상 500평 미만');
+
+    const sim = simulateJeonseToMonthlyConversion(
+      [
+        {
+          id: 'j-rate',
+          floor: '2F',
+          unit: '201호',
+          depositManwon: 35000,
+          depositInputState: 'entered',
+          monthlyRentManwon: 0,
+          monthlyRentInputState: 'entered',
+          status: 'jeonse',
+        },
+      ],
+      5.5,
+    );
+    expect(sim.targetRatePct).toBe(5.5);
+    expect(sim.realizedRatePct).toBeCloseTo(5.486, 2);
+    expect(sim.effectiveRatePct).toBe(sim.realizedRatePct);
+
+    expect(
+      maskImTenantDisplay({ tenant_name: '가상약국', business_type: '약국', lease_state: '임대중' }, { hideAddressDetail: true, hideTenantNames: true }),
+    ).toBe('약국');
   });
 });

@@ -19,6 +19,7 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
+import { shouldStripExactAreaFromPublicCard4 } from '@/lib/deal-card/public-snapshot';
 import {
   getInboxState,
   getQuickImRecord,
@@ -418,8 +419,7 @@ function buildDealCardDataFromQuickRecord(
       ? quickRec.card4
       : { ...quickRec.card4, region: healedRegion };
   const quickProj = projectPublicDealCardDisplay(healedCard4Base);
-  const quickAreaMode = healedCard4Base.disclosurePolicy?.areaMode;
-  const hideQuickRawArea = quickAreaMode === "hidden" || quickAreaMode === "band";
+  const hideQuickRawArea = shouldStripExactAreaFromPublicCard4(healedCard4Base);
   const healedCard4 = {
     ...healedCard4Base,
     region: quickProj.region || healedRegion,

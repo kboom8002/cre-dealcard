@@ -230,7 +230,6 @@ export function buildSlidesHtmlExport(params: {
 
   const grossYieldNum = Number(hero.grossYieldPct ?? ssot.gross_yield_pct ?? 0);
   const capRateNum = Number(hero.capRateBase ?? ssot.cap_rate_pct ?? 0);
-  const grossYield = grossYieldNum > 0 ? `${grossYieldNum.toFixed(2)}%` : '-';
   const capRateDisplay = capRateNum > 0 ? `${capRateNum.toFixed(2)}%` : '-';
 
   const gfaSqm = Number(ssot.total_gross_area_sqm ?? hero.totalGrossAreaSqm ?? building?.total_area_sqm ?? 0);
@@ -270,12 +269,12 @@ export function buildSlidesHtmlExport(params: {
     content?.axiosHighlights,
     hero?.keyPoints
   );
-  const points = (
+  const pointsBase = (
     canonicalPoints && canonicalPoints.length > 0
       ? canonicalPoints
       : [
           { headline: `${zoning !== '-' ? zoning : '핵심 권역'} 입지 여건`, brief: '', tone: 'amber' as const },
-          { headline: grossYieldNum > 0 ? `현행 임대수익률 ${grossYield}` : '임차 구성 현황', brief: '', tone: 'sky' as const },
+          { headline: grossYieldNum > 0 ? `현행 임대수익률 ${grossYieldNum.toFixed(2)}%` : '임차 구성 현황', brief: '', tone: 'sky' as const },
           { headline: landSqm > 0 ? `대지 ${(landSqm * 0.3025).toFixed(1)}평 규모 자산` : '토지·건물 일괄 매각', brief: '', tone: 'mint' as const },
         ]
   ).map((pt) => ({
@@ -337,6 +336,21 @@ export function buildSlidesHtmlExport(params: {
     if (calcDep > 0 || totalDepManwon === 0) totalDepManwon = Math.round(calcDep * 10) / 10;
     if (calcRent > 0 || totalRentManwon === 0) totalRentManwon = Math.round(calcRent * 10) / 10;
   }
+  const computedGrossYieldNum =
+    grossYieldNum > 0
+      ? grossYieldNum
+      : totalRentManwon > 0 && askManwon > totalDepManwon
+        ? ((totalRentManwon * 12) / (askManwon - totalDepManwon)) * 100
+        : 0;
+  const grossYield = computedGrossYieldNum > 0 ? `${computedGrossYieldNum.toFixed(2)}%` : '-';
+  const points =
+    canonicalPoints && canonicalPoints.length > 0
+      ? pointsBase
+      : pointsBase.map((pt, idx) =>
+          idx === 1 && computedGrossYieldNum > 0 && grossYieldNum <= 0
+            ? { ...pt, headline: `현행 임대수익률 ${grossYield}` }
+            : pt,
+        );
   const areaVacancyPct =
     totalLeasableSqm > 0
       ? Number(((vacantSqm / totalLeasableSqm) * 100).toFixed(1))
@@ -835,7 +849,7 @@ export function buildSlidesHtmlExport(params: {
                   <tr><th>보증금 차감 실투자금</th><td style="text-align:right;font-weight:700;">${escapeHtml(netInvEok)}</td></tr>
                   <tr><th>월 임대수익 / 연 환산</th><td style="text-align:right;font-weight:700;">${totalRentManwon > 0 ? `월 ${totalRentManwon.toLocaleString()}만원 / 연 ${(totalRentManwon * 12).toLocaleString()}만원` : '-'}</td></tr>
                   <tr><th>현행 임대수익률 (보증금 차감)</th><td style="text-align:right;font-weight:900;color:#1D4ED8;">${escapeHtml(grossYield)}</td></tr>
-                  <tr><th>순영업수익률 (${totalRentManwon === 0 && capRateNum > 0 ? 'Cap Rate · 추정' : 'Cap Rate'})</th><td style="text-align:right;font-weight:700;">${escapeHtml(capRateDisplay)}</td></tr>
+                  <tr><th>${totalRentManwon === 0 && capRateNum > 0 ? '순영업수익률 (Cap Rate · 추정)' : capRateNum > 0 ? '순영업수익률 (Cap Rate · 입력 기준)' : '순영업수익률 (Cap Rate)'}</th><td style="text-align:right;font-weight:700;">${escapeHtml(totalRentManwon === 0 && capRateNum > 0 ? `${capRateDisplay} (임대료 미입력·입력값 기준)` : capRateNum > 0 ? `${capRateDisplay} (공실·운영경비 별도 실사 확인)` : capRateDisplay)}</td></tr>
                   ${expectedYieldDisplay ? `<tr><th>기대수익률 (안정화 시)</th><td style="text-align:right;font-weight:900;color:#B45309;">${escapeHtml(expectedYieldDisplay)}</td></tr>` : ''}
                   ${landPerPyeongManwon > 0 ? `<tr><th>토지 / 연면적 평당 단가</th><td style="text-align:right;">토지 ${landPerPyeongManwon.toLocaleString()}만원/평${gfaPerPyeongManwon > 0 ? ` · 건물 ${gfaPerPyeongManwon.toLocaleString()}만원/평` : ''}</td></tr>` : ''}
                 </tbody>

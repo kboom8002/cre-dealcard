@@ -45,10 +45,12 @@ export interface ParseCouncilReplyResult {
 }
 
 const SAFE_DATE_PLACEHOLDER_RE = /\b(20\d{2})-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?\b/g;
+const SAFE_NON_JIBUN_DIGIT_WORD_RE = /(금리|관리|정리|미리|자리|유리|대리|수리|마무리|가격)\s+(\d+)/g;
 
 export function scrubCouncilTextPreservingDates(raw: unknown, maxLen = 600): string {
   if (typeof raw !== 'string') return '';
   const savedDates: string[] = [];
+  const savedWords: string[] = [];
   const protectedStr = raw
     .replace(/\b3[3-8]\.\d{4,}\b/g, '[LAT]')
     .replace(/\b12[4-9]\.\d{4,}\b/g, '[LNG]')
@@ -56,9 +58,16 @@ export function scrubCouncilTextPreservingDates(raw: unknown, maxLen = 600): str
       const idx = savedDates.length;
       savedDates.push(m);
       return `__ISODATE_${idx}__`;
+    })
+    .replace(SAFE_NON_JIBUN_DIGIT_WORD_RE, (m) => {
+      const idx = savedWords.length;
+      savedWords.push(m);
+      return `__SAFEWORD_${idx}__`;
     });
   const scrubbed = scrubTelemetryString(protectedStr, maxLen + 64);
-  const restored = scrubbed.replace(/__ISODATE_(\d+)__/g, (_, i) => savedDates[Number(i)] ?? '');
+  const restored = scrubbed
+    .replace(/__SAFEWORD_(\d+)__/g, (_, i) => savedWords[Number(i)] ?? '')
+    .replace(/__ISODATE_(\d+)__/g, (_, i) => savedDates[Number(i)] ?? '');
   return restored.slice(0, maxLen);
 }
 

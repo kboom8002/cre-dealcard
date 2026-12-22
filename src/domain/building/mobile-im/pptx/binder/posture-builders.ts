@@ -84,7 +84,7 @@ export function buildFarUpsideProps(markdown: string, tables: ParsedTable[], bod
         sub: isUnverifiedFarLimits
           ? '건축물대장 용적률 현황 (법정 상한 공식 확인 필요)'
           : isGrandfatheredFar
-            ? '법정 상한 대비 기득권 연면적 확보 현황'
+            ? '현행 확인 상한 대비 기존 용적률 초과 현황'
             : '법정 용적률 및 잔여 개발 용량',
         rows,
       },
@@ -249,7 +249,8 @@ export function buildLoanFromIncome(markdown: string, tables: ParsedTable[], bod
       ['대출 기간', `${term}년`],
       ['월 이자 부담', `${monthlyInterest.toLocaleString()}만원`],
       ['연 이자 부담', `${(annualInterest / 10000).toFixed(2)}억 원`],
-      ['DSCR (임대수익/연이자)', dscr],
+      ['연 임대수익 (입력 기준)', annualRentManwon > 0 ? `${(annualRentManwon / 10000).toFixed(2)}억 원 (월 ${monthlyRentManwon.toLocaleString()}만원)` : '-'],
+      ['이자 커버리지 (연 임대수익/연 이자)', dscr],
       ['세전 자기자본수익률 (이자납부 기준)', `${equityYield}%`],
     ];
     if (ls.target_irr_pct != null) rows.push(['목표 IRR', `${ls.target_irr_pct}%`]);
@@ -402,7 +403,8 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
     const tenYearOwnerCostBil = (parseFloat(netAnnualCostBil) * 10).toFixed(1);
     const tenYearSavingsBil = (parseFloat(tenYearRentTotalBil) - parseFloat(tenYearOwnerCostBil)).toFixed(1);
     const futureAssetBil = (parseFloat(askPriceBil) * 1.25).toFixed(1);
-    const netWealthGainBil = (parseFloat(futureAssetBil) - parseFloat(askPriceBil) + parseFloat(tenYearSavingsBil)).toFixed(1);
+    const assumedCapitalGainBil = (parseFloat(futureAssetBil) - parseFloat(askPriceBil)).toFixed(1);
+    const netWealthGainBil = (parseFloat(assumedCapitalGainBil) + parseFloat(tenYearSavingsBil)).toFixed(1);
     const rentMinusInterestNum = parseFloat(annualRentBil) - parseFloat(annualInterestBil);
     const annualSavingsNum = parseFloat(annualSavingsBil);
     const tenYearSavingsNum = parseFloat(tenYearSavingsBil);
@@ -414,14 +416,14 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
     const netAnnualDiffLabel =
       annualSavingsNum >= 0
         ? `연 +${annualSavingsNum.toFixed(2)}억원 순절감 (${savingsPercent}% 절감)`
-        : `연 ${Math.abs(annualSavingsNum).toFixed(2)}억원 순금융부담 (자산화 전환)`;
+        : `임차 대비 연 ${Math.abs(annualSavingsNum).toFixed(2)}억원 추가 순금융부담`;
     const tenYearDiffLabel =
       tenYearSavingsNum >= 0
         ? `${tenYearSavingsNum.toFixed(1)}억원 현금 유출 절감`
-        : `${Math.abs(tenYearSavingsNum).toFixed(1)}억원 추가 지출 (사옥 자산 전환)`;
+        : `임차 대비 10년 ${Math.abs(tenYearSavingsNum).toFixed(1)}억원 추가 금융지출`;
     const netWealthLabel =
       netWealthGainNum >= 0
-        ? `+${netWealthGainNum.toFixed(1)}억원 (매각 시 세전 차익)`
+        ? `+${netWealthGainNum.toFixed(1)}억원 (가정 가격차 + 10년 현금차액)`
         : `-${Math.abs(netWealthGainNum).toFixed(1)}억원 (보수적 가정 시)`;
     const table1Rows: string[][] = [
             ['비교 항목', `${areaSignal} 임차 유지`, `본 사옥 매입 운용 (${askPriceBil}억)`, '연간 차액 / 효과'],
@@ -434,7 +436,8 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
             ['구분 (10년 누적)', '임차 지속', '본 사옥 매입 보유', '비고'],
             ['10년간 순 비용 지출', `${tenYearRentTotalBil}억원 (전액 소멸)`, `${tenYearOwnerCostBil}억원 (실질 이자·비용)`, tenYearDiffLabel],
             ['10년 후 부동산 자산가치', `0원 (보증금 ${depositBil}억 원금 회수)`, `약 ${futureAssetBil}억원 (지가 상승 반영)`, `${areaSignal} 토지 가치 형성`],
-            ['10년 후 법인 순자산 기여', `-${tenYearRentTotalBil}억원`, netWealthLabel, '법인 자산 구조 전환'],
+            ['가정 매각가 기준 가격차', '0원 (임차)', `+${assumedCapitalGainBil}억원 (세금·거래비용 제외)`, '매입가 대비 25% 상승 가정'],
+            ['임차 대비 10년 명목 순차이', '0.0억원 (비교 기준)', netWealthLabel, '단순 명목 비교 · 세후 별도'],
           ];
     const callouts = [
             annualSavingsNum >= 0
@@ -446,14 +449,14 @@ export function buildOwnerOccupiedVsLeaseProps(body: Record<string, any> = {}, b
               : {
                   kind: 'brass' as const,
                   title: '사옥 매입 자산화 및 현금부담 비교',
-                  body: `• 현 금리 기준 연 대출이자가 임차료보다 높아 연 ${Math.abs(annualSavingsNum).toFixed(2)}억원(10년 누적 ${Math.abs(tenYearSavingsNum).toFixed(1)}억원) 추가 금융부담이 발생합니다\n• 장기 보유 시 토지 가치 상승 및 법인세 절감 효과가 추가 현금부담을 상쇄하는지 함께 검토하세요`,
+                  body: `• 현 금리 기준 연 대출이자가 임차료보다 높아 연 ${Math.abs(annualSavingsNum).toFixed(2)}억원(10년 누적 ${Math.abs(tenYearSavingsNum).toFixed(1)}억원) 추가 금융부담이 발생합니다\n• 장기 보유 시 토지 가치 상승 및 세후 부담이 추가 현금부담을 상쇄하는지 함께 검토하세요`,
                 },
             {
               kind: 'info' as const,
-              title: monthlySubleaseManwon > 0 ? `부가 임대수익 연 ${annualSubleaseBil}억원 레버리지` : '법인세 절감 및 사옥 보유 안정성',
+              title: monthlySubleaseManwon > 0 ? `부가 임대수익 연 ${annualSubleaseBil}억원 레버리지` : '세무 검토 및 사옥 보유 안정성',
               body: monthlySubleaseManwon > 0
                 ? `• 부가 임대 수익(월 ${monthlySubleaseManwon}만)이 대출 이자의 일부를 자체 상쇄\n• 금리 변동 위험 완충 및 본사 현금 흐름 부담 최소화`
-                : `• 대출 이자비용 및 건물 감가상각비의 손금산입으로 법인세 절감 효과 극대화\n• 임대인의 계약 갱신 거절이나 퇴거 리스크 없이 10년 이상 안정적 사옥 운용`,
+                : `• 임차료·대출이자·건물 감가상각비의 세무 처리에 따라 세후 부담이 달라지므로 세무사 별도 검토가 필요합니다\n• 임대인의 계약 갱신 거절이나 퇴거 리스크 없이 10년 이상 안정적 사옥 운용`,
             },
           ];
     return {

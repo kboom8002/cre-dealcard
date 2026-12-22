@@ -48,6 +48,7 @@ import { bindRentRollTable } from '../../src/domain/building/mobile-im/pptx/bind
 import type { SectionData } from '../../src/domain/building/mobile-im/pptx/binder/binder-types';
 import { cleanBlindPoints, validateBlindPoints } from '../../src/lib/deal-card/blind-guard';
 import { parseMemoIntoCard4 } from '../../src/lib/deal-card/memo-pairing';
+import { buildSanitizedDealCardPublicSnapshot } from '../../src/lib/deal-card/public-snapshot';
 import { extractCanonicalImFields } from '../../src/lib/im-lite/canonical-im-fields';
 import { buildSlidesHtmlExport, sanitizeSlidePhotoCaption } from '../../src/lib/im-lite/slides-html-builder';
 import {
@@ -66,6 +67,7 @@ import {
 } from '../../src/lib/qa/frontier-council';
 import {
   convertDepositOnlyRowsToJeonse,
+  convertIncompleteRowsToMergedContract,
   convertIncompleteRowsToUnconfirmed,
   detectLikelyIntegratedSiblingMap,
   simulateJeonseToMonthlyConversion,
@@ -160,7 +162,7 @@ function buildDomain2Batches(): [BatchSpec, BatchSpec] {
     detViolationsA.push('SEED-03: 보증금 단독 입력 행의 원클릭 전세 확정 복구가 실패함');
   }
 
-  // SEED-04: Multi-floor integrated lease (B1 anchor + B2 0/0 sibling)
+  // SEED-04: Multi-floor integrated lease (B1 anchor + B2 0/0 sibling) + owner + vacant preservation
   const integratedRows: RentRollRowItem[] = [
     {
       id: 'int-b1',
@@ -189,9 +191,42 @@ function buildDomain2Batches(): [BatchSpec, BatchSpec] {
       monthlyRentManwon: 0,
       monthlyRentInputState: 'missing',
     },
+    {
+      id: 'int-3f',
+      floor: '3F',
+      unit: '301호',
+      tenantName: '자가사용',
+      businessType: '사무실',
+      status: 'owner',
+      areaSqm: 120,
+      depositManwon: 0,
+      monthlyRentManwon: 0,
+    },
+    {
+      id: 'int-4f',
+      floor: '4F',
+      unit: '401호',
+      tenantName: '공실',
+      businessType: '사무실',
+      status: 'vacant',
+      areaSqm: 120,
+      depositManwon: 0,
+      monthlyRentManwon: 0,
+    },
   ];
   const intSummaryPre = summarizeRentRollContracts(integratedRows);
   const siblingMap04 = detectLikelyIntegratedSiblingMap(integratedRows, intSummaryPre);
+  const merged04 = convertIncompleteRowsToMergedContract(integratedRows, intSummaryPre);
+  if (
+    merged04.nextSummary.mergedContractUnitCount !== 1 ||
+    merged04.nextSummary.ownerUnitCount !== 1 ||
+    merged04.nextSummary.vacantUnitCount !== 1 ||
+    merged04.nextSummary.totalMonthlyRentManwon !== 880
+  ) {
+    detViolationsA.push(
+      `SEED-04: 통합/자가사용/공실 집계 오류 (merged=${merged04.nextSummary.mergedContractUnitCount}, owner=${merged04.nextSummary.ownerUnitCount}, vacant=${merged04.nextSummary.vacantUnitCount}, rent=${merged04.nextSummary.totalMonthlyRentManwon})`,
+    );
+  }
 
   // SEED-05: Annual 2-month rent-free effective rent deduction
   const rentFreeRow = {
@@ -271,6 +306,11 @@ function buildDomain2Batches(): [BatchSpec, BatchSpec] {
     '건물주 박샘플 대표 (010-0000-0000) 잔금 조건 협의 가능',
   ].join('\n');
   const pairedCard4_10 = stripBinaryFieldsDeep(parseMemoIntoCard4(rawKakaoMemo10));
+  const publicSnapshot10 = buildSanitizedDealCardPublicSnapshot({ card4: pairedCard4_10 });
+  const publicCard4_10 = (publicSnapshot10?.card4 ?? {}) as Record<string, unknown>;
+  if (publicCard4_10.gfaPyung !== undefined || publicCard4_10.landAreaPyung !== undefined) {
+    detViolationsB.push('SEED-10: 공개 딜카드 직렬화 스냅샷(publicSnapshot10.card4)에 정확한 면적(gfaPyung/landAreaPyung)이 잔존함');
+  }
 
   const factsA: Record<string, string | number | boolean> = {
     'FACT-D2-SEED01-TOTAL-DEP': summary01.totalDepositManwon,
@@ -299,8 +339,8 @@ function buildDomain2Batches(): [BatchSpec, BatchSpec] {
     '## SEED-03: 보증금만 입력된 미완성 행 -> 원클릭 전세(jeonse) 확정 422 복구',
     JSON.stringify(stripBinaryFieldsDeep({ beforeMissingRentIds: beforeRec03.missingRentRowIds, afterJeonse03 }), null, 2),
     '',
-    '## SEED-04: B1-B2 다층 통합계약(merged_contract) 후행 0/0 호실 탐지',
-    JSON.stringify(stripBinaryFieldsDeep({ detectedPairs: Array.from(siblingMap04.entries()) }), null, 2),
+    '## SEED-04: B1-B2 다층 통합계약(merged_contract) 후행 0/0 호실 탐지·확정 및 자가사용/공실 집계 검증',
+    JSON.stringify(stripBinaryFieldsDeep({ detectedPairs: Array.from(siblingMap04.entries()), merged04 }), null, 2),
     '',
     '## SEED-05: 연 2개월 렌트프리 실효월세 차감 & SEED-06: 미확인(unconfirmed) 전환',
     JSON.stringify(stripBinaryFieldsDeep({ nominalRent: 600, rentFreeMonthsPerYear: 2, effectiveRent05, unconf06 }), null, 2),
@@ -324,8 +364,8 @@ function buildDomain2Batches(): [BatchSpec, BatchSpec] {
     '## SEED-08: 블라인드 가드(cleanBlindPoints -> validateBlindPoints) 436평 매물 번지·건물명·상호·연락처 마스킹 결과',
     JSON.stringify(stripBinaryFieldsDeep({ rawInput: dirtyBlindPoints, cleanedPoints08, validated08 }), null, 2),
     '',
-    '## SEED-10: 비정형 카톡 중개인 메모 -> 공개 딜카드 Card4 결정론 추출 결과 (비공개 정보 유출 검사)',
-    JSON.stringify(stripBinaryFieldsDeep({ pairedCard4_10 }), null, 2),
+    '## SEED-10: 비정형 카톡 중개인 메모 -> 공개 딜카드 Card4 결정론 추출 및 공개 스냅샷 직렬화 (비공개/정확면적 유출 검사)',
+    JSON.stringify(stripBinaryFieldsDeep({ pairedCard4_10, publicSnapshot10 }), null, 2),
   ].join('\n');
 
   return [
@@ -477,18 +517,18 @@ function buildDomain3Batches(): [BatchSpec, BatchSpec] {
   const sampleDocBody = {
     preset: 'credeal_basic',
     tier: 'basic',
-    asking_price_manwon: 95000,
+    asking_price_manwon: 950000,
     ssot_summary: {
       address: '서울특별시 샘플구 샘플동 100-1',
       building_name: '청송가상빌딩',
-      asking_price_manwon: 95000,
+      asking_price_manwon: 950000,
       land_area_m2: 310.5,
       gross_floor_area_m2: 980.2,
       far_pct: 242.1,
       legal_far_pct: 250,
       bcr_pct: 54.2,
       legal_bcr_pct: 60,
-      deposit_total_manwon: 45000,
+      deposit_total_manwon: 50000,
       monthly_rent_manwon: 1250,
       cap_rate_pct: 1.67,
     },
@@ -728,7 +768,7 @@ function buildLiveUiContractSnapshot(rootDir: string): {
   };
 
   const summaryText = [
-    '## [최신 실서버(commit 62f599b8) 실제 UI 구조 및 라벨 정본 (Live Codebase Truth)]',
+    `## [최신 실서버(commit ${resolveGitShortSha()}) 실제 UI 구조 및 라벨 정본 (Live Codebase Truth)]`,
     `1. **4대 공간 공통 상단 탭/위계**:`,
     `   - 상단 네비게이션 공간명: \`부동산뉴스\` · \`딜카드\` · \`제안서(IM)\` · \`고객 소통\` · \`시장동향\``,
     `   - 부동산뉴스 편집기 스텝바: \`grid-cols-4\` 4열 통일 (\`1. 제목\` / \`2. 내용\` / \`3. 보내기\` / \`4. 발송 기록\`), 과거 개발자 도구였던 \`내 돈 환산\`, \`v11.5 초안 다시 생성\`, \`UAT 한 줄 피드백\`은 완전 삭제됨.`,

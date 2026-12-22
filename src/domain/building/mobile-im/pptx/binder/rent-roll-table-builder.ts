@@ -288,7 +288,7 @@ export function bindRentRollTable(
     };
     const groupsWithAmount = new Set<string>(
       floorLeases
-        .filter((l: any) => groupKey(l) && (isFinitePos(l.deposit_manwon) || isFinitePos(l.rent_manwon)))
+        .filter((l: any) => groupKey(l) && (isFinitePos(l.deposit_manwon ?? l.depositManwon) || isFinitePos(l.rent_manwon ?? l.monthly_rent_manwon ?? l.monthlyRentManwon)))
         .map(groupKey),
     );
 
@@ -309,9 +309,18 @@ export function bindRentRollTable(
       // Basic(10~11열): 용도(업종)는 항상 표기, 임차인은 상호 또는 마스킹 라벨 (D6)
       const probeParty = resolveTenantAndUse(l);
       const basicParty = probeParty.isMasked ? resolveTenantAndUse(l, { maskSeq: maskSeq++ }) : probeParty;
+      const rawDep = l.deposit_manwon ?? l.depositManwon;
+      const rawRent = l.rent_manwon ?? l.monthly_rent_manwon ?? l.monthlyRentManwon;
+      const rawMgmt =
+        l.mgmt_fee_manwon ??
+        l.maintenance_fee_manwon ??
+        l.managementFeeManwon ??
+        l.maintenanceManwon;
+      const isJeonseRow = l.status === 'jeonse' || l.lease_state === '전세';
+      const isUnconfirmedRow = l.status === 'unconfirmed' || l.lease_state === '미확인';
       // 공실·자가사용 행의 0원, 또는 임대중이나 보증금·월임대료·관리비가 전부 0(미기재 기본값)인 행은 확정 0원 계약이 아니므로 '-' (0 날조 표기 방지)
       const hasAnyPositiveAmount =
-        isFinitePos(l.deposit_manwon) || isFinitePos(l.rent_manwon) || isFinitePos(l.mgmt_fee_manwon);
+        isFinitePos(rawDep) || isFinitePos(rawRent) || isFinitePos(rawMgmt);
       const isSelfUseRow =
         l.lease_state === '자가사용' || resolveLeaseOccupancy(l) === '자가사용';
       const suppressZeroAmount = basicParty.isVacant || isSelfUseRow || !hasAnyPositiveAmount;
@@ -321,15 +330,27 @@ export function bindRentRollTable(
           ? `${n.toLocaleString()}`
           : '-';
       };
-      const deposit = amountCell(l.deposit_manwon);
-      const rent = amountCell(l.rent_manwon);
-      const mgmt = amountCell(l.mgmt_fee_manwon);
-      const rentN = toAmountNum(l.rent_manwon) || 0;
-      const mgmtN = toAmountNum(l.mgmt_fee_manwon) || 0;
-      const totalMonthRaw = (rentN + mgmtN) > 0 ? (rentN + mgmtN).toLocaleString() : (rent !== '-' ? rent : '-');
+      const isDepMissing = l.depositInputState === 'missing' || !isFinitePos(rawDep);
+      const isRentMissing = l.monthlyRentInputState === 'missing' || !isFinitePos(rawRent);
+      const deposit = isUnconfirmedRow && isDepMissing ? '미확인' : amountCell(rawDep);
+      const rent = isJeonseRow
+        ? '0 (전세)'
+        : isUnconfirmedRow && isRentMissing
+          ? '미확인'
+          : amountCell(rawRent);
+      const mgmt = amountCell(rawMgmt);
+      const rentN = toAmountNum(rawRent) || 0;
+      const mgmtN = toAmountNum(rawMgmt) || 0;
+      const totalMonthRaw = isJeonseRow
+        ? (mgmtN > 0 ? mgmtN.toLocaleString() : '0 (전세)')
+        : isUnconfirmedRow && isRentMissing && mgmtN === 0
+          ? '미확인'
+          : (rentN + mgmtN) > 0
+            ? (rentN + mgmtN).toLocaleString()
+            : (rent !== '-' ? rent : '-');
       const isVacantOrSelfUse = basicParty.isVacant || l.is_vacant === true || l.lease_state === '공실' || l.lease_state === '자가사용' || resolveLeaseOccupancy(l) !== '임대중';
       const isGroupFollower = !isVacantOrSelfUse && !!groupKey(l) && groupsWithAmount.has(groupKey(l))
-        && !isFinitePos(l.deposit_manwon) && !isFinitePos(l.rent_manwon) && !isFinitePos(l.mgmt_fee_manwon);
+        && !isFinitePos(rawDep) && !isFinitePos(rawRent) && !isFinitePos(rawMgmt);
       const SAME_AS_ABOVE = '〃';
       const depositCell = isGroupFollower ? SAME_AS_ABOVE : deposit;
       const rentCell = isGroupFollower ? SAME_AS_ABOVE : rent;
@@ -379,6 +400,7 @@ export function bindRentRollTable(
     });
     result['rentRoll'].tableHead = rrHeaders;
     result['rentRoll'].tableRows = rrRows;
+    (result['rentRoll'] as any).amountUnit = '만원';
     result['rentRoll'].tables = [{ headers: rrHeaders, rows: rrRows }];
   }
 

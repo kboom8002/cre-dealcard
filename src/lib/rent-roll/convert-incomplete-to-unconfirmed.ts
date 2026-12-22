@@ -276,11 +276,15 @@ export function simulateJeonseToMonthlyConversion(
 ): {
   nextRows: RentRollRowItem[];
   convertedCount: number;
+  targetRatePct: number;
+  realizedRatePct: number;
   effectiveRatePct: number;
 } {
   const clampedRate = Math.round(Math.max(0.5, Math.min(25, Number(annualConversionRatePct) || 5.5)) * 100) / 100;
   const r = clampedRate / 100;
   let convertedCount = 0;
+  let totalAddedAnnualRent = 0;
+  let totalConvertedPrincipal = 0;
 
   const nextRows: RentRollRowItem[] = sourceRows.map((row) => {
     const st = resolveEffectiveRentRollStatus(row);
@@ -293,6 +297,11 @@ export function simulateJeonseToMonthlyConversion(
         const useFullConversion = tenMonthM * 10 >= dep;
         const nextRent = useFullConversion ? Math.max(1, Math.round((dep * r) / 12)) : tenMonthM;
         const nextDep = useFullConversion ? 0 : nextRent * 10;
+        const principal = dep - nextDep;
+        if (principal > 0) {
+          totalAddedAnnualRent += nextRent * 12;
+          totalConvertedPrincipal += principal;
+        }
         const simTag = `전세 ${dep.toLocaleString()}만→연 ${clampedRate}% 월세전환 가정`;
         const prevNote = String(row.note ?? "").trim();
         const cleanedPrevNote = prevNote.replace(/전세\s*[\d,]+만→연\s*[\d.]+%\s*월세전환\s*가정/g, "").replace(/\s*·\s*$/, "").trim();
@@ -311,9 +320,16 @@ export function simulateJeonseToMonthlyConversion(
     return { ...row };
   });
 
+  const realizedRatePct =
+    totalConvertedPrincipal > 0
+      ? Math.round((totalAddedAnnualRent / totalConvertedPrincipal) * 100 * 1000) / 1000
+      : clampedRate;
+
   return {
     nextRows,
     convertedCount,
-    effectiveRatePct: clampedRate,
+    targetRatePct: clampedRate,
+    realizedRatePct,
+    effectiveRatePct: realizedRatePct,
   };
 }

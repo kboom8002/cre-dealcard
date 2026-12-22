@@ -602,6 +602,54 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
       );
       expect(JSON.stringify(rev.callouts)).not.toContain("원금 상환으로 전환");
       expect(JSON.stringify(rev.callouts)).toContain("추가 금융부담");
+      expect(JSON.stringify(rev.table2.rows)).toContain("가정 매각가 기준 가격차");
+      expect(JSON.stringify(rev.table2.rows)).not.toContain("매각 시 세전 차익");
+      expect(JSON.stringify(rev.callouts)).toContain("세무사 별도 검토");
+    });
+
+    it("enforces Round 3 closure contracts: PPTX snake_case/jeonse/unconfirmed parity, ICR label, grandfathered FAR subtitle, and business_type masking", () => {
+      const rrResult: Record<string, any> = {
+        rentRoll: { id: "rentRoll", title: "층별 임대차 현황", rawMarkdown: "", tables: [], metrics: [], bullets: [] },
+      };
+      bindRentRollTable(
+        {
+          body: {
+            preset: "credeal_basic",
+            tier: "basic",
+            floor_leases: [
+              { floor: "1F", tenant_name: "가상약국", business_type: "약국", deposit_manwon: 10000, monthly_rent_manwon: 850, maintenance_fee_manwon: 45, lease_state: "임대중" },
+              { floor: "2F", tenant_name: "청송세무", business_type: "사무실", deposit_manwon: 35000, monthly_rent_manwon: 0, maintenance_fee_manwon: 50, lease_state: "전세", status: "jeonse" },
+              { floor: "3F", tenant_name: "확인중", deposit_manwon: 0, depositInputState: "missing", monthly_rent_manwon: 0, monthlyRentInputState: "missing", lease_state: "미확인", status: "unconfirmed" },
+            ],
+          },
+        },
+        "",
+        rrResult,
+      );
+      const rrStr = JSON.stringify(rrResult.rentRoll.tableRows);
+      expect(rrStr).toContain('"850"');
+      expect(rrStr).toContain('"45"');
+      expect(rrStr).toContain('"0 (전세)"');
+      expect(rrStr).toContain('"미확인"');
+      expect(rrResult.rentRoll.amountUnit).toBe("만원");
+
+      const loanRes = buildLoanFromIncome("", [], {
+        asking_price_manwon: 1_000_000,
+        monthly_rent_manwon: 2240,
+        loan_scenario: { ltv_pct: 60, interest_pct: 5.5, term_years: 5 },
+      });
+      const loanStr = JSON.stringify(loanRes.table1.rows);
+      expect(loanStr).toContain("연 임대수익 (입력 기준)");
+      expect(loanStr).toContain("이자 커버리지 (연 임대수익/연 이자)");
+      expect(loanStr).not.toContain("DSCR (임대수익/연이자)");
+
+      const gfFar = buildFarUpsideProps(
+        "",
+        [],
+        { ssot_summary: { far_pct: 312.4, max_far_pct: 250, max_bcr_pct: 60, legal_limits_source: "official" } },
+        { far: 312.4 },
+      );
+      expect(gfFar.left.sub).toBe("현행 확인 상한 대비 기존 용적률 초과 현황");
     });
   });
 });
