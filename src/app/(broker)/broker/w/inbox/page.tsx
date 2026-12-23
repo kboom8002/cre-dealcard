@@ -49,6 +49,7 @@ import {
   buildRecommendedDealOutreach,
   groupAnonymousInboxThreads,
   isAnonymousViewerThread,
+  isInboxTodoPendingThread,
   isPriorityHotThread,
   matchesInboxThreadFilter,
   normalizeServerThread,
@@ -1326,7 +1327,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   }, [applyExternalUrlParams]);
 
   const pendingThreads = useMemo(
-    () => threads.filter((t) => t.status === "pending_gate" || t.gateStatus === "pending"),
+    () => threads.filter((t) => isInboxTodoPendingThread(t)),
     [threads]
   );
   const pendingCount = pendingThreads.length;

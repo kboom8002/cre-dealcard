@@ -167,6 +167,9 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
     }
 
     if (denyReason === "token_required") {
+      const isAuthenticatedViewer = Boolean(
+        viewer?.userId || (viewer as { id?: string | null } | null)?.id
+      );
       return (
         <main
           className="min-h-screen bg-[#FAF9F6] text-stone-900 flex items-center justify-center px-4 py-12"
@@ -177,17 +180,19 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
               data-testid="public-ledger-gate-badge"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 rounded-full font-bold text-sm"
             >
-              전용 열람 링크 필요 · 중개인 입력 기준 보호 자료
+              전용 열람 링크 필요 · 보호 자료
             </div>
             <h1 className="text-xl font-extrabold text-stone-900 leading-snug break-keep">
-              🔒 담당 중개인이 발급한 승인 전용 링크로만 확인 가능한 자료입니다
+              🔒 담당 중개인이 승인한 전용 링크로만 열람할 수 있습니다
             </h1>
             <p className="text-base text-stone-600 leading-relaxed break-keep">
-              상세 매물 제안서는 비공개 매물 보호를 위해 승인된 공유 링크를 통해서만 열람됩니다. 매물 요약 화면에서 열람을 요청해 주세요.
+              상세 매물 제안서는 비공개 매물 보호를 위해 승인된 고객에게만 열립니다. 담당 중개사에게 열람을 요청해 주세요.
             </p>
-            <p className="text-xs text-stone-500 leading-relaxed break-keep">
-              중개인이 직접 열람 테스트 중이라면 작업공간의 [제안서(IM) 링크 복사] 버튼으로 발급된 전용 링크(?token=)로 열어 주세요.
-            </p>
+            {isAuthenticatedViewer && (
+              <p className="text-xs text-stone-500 leading-relaxed break-keep">
+                중개인 미리보기: 작업실의 [링크 복사] 버튼으로 생성된 전용 공유 주소를 사용해 확인해 주세요.
+              </p>
+            )}
             <div className="pt-1">
               <a
                 href={`/dc/${buildingId}`}

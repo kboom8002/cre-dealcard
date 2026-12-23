@@ -157,7 +157,7 @@ export function EditionListSidebar({
         {isLoadingEditions && editions.length === 0
           ? "이전 부동산뉴스를 불러오는 중입니다…"
           : editions.length === 0
-            ? `아직 발행한 이전 호가 없습니다. ${cadenceMeta.periodWord} 첫 ${cadenceMeta.label} 부동산뉴스를 시작해 보세요.`
+            ? `아직 보낸 지난 뉴스가 없습니다. ${cadenceMeta.periodWord} 첫 ${cadenceMeta.label} 부동산뉴스를 시작해 보세요.`
             : "검색 조건에 맞는 부동산뉴스가 없습니다."}
       </p>
     ) : null;

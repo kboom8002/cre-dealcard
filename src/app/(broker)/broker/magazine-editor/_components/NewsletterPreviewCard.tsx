@@ -489,16 +489,10 @@ export function NewsletterPreviewCard({
         </section>
       )}
 
-      {isSectionEnabled("featured_deals") && (
-        <PreviewEditableUnit
-          as="section"
-          testId="preview-featured-deals-section"
-          unitId="nl-unit-deals"
-          label="추천 매물 고치기"
-          badgeText="✎ 추천 매물 고치기"
-          isActive={activeUnitId === "nl-unit-deals"}
-          onActivate={onFocusEditorUnit}
-          className="rounded-xl space-y-3 px-2.5 pt-3.5 pb-2 -mx-2.5"
+      {isSectionEnabled("featured_deals") && selectedDeals.length > 0 && (
+        <section
+          data-testid="preview-featured-deals-section"
+          className="rounded-xl space-y-3 pt-3.5 pb-2"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-extrabold text-slate-900">
@@ -508,20 +502,28 @@ export function NewsletterPreviewCard({
               {selectedDeals.length}건
             </span>
           </div>
-          {selectedDeals.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm font-medium text-slate-600">
-              선택된 추천 매물이 아직 없습니다.
-            </div>
-          ) : (
-            <ul className="pt-2 space-y-4">
+          <ul className="pt-2 space-y-4">
               {selectedDeals.map((deal) => {
                 const quadRegion =
                   (deal.areaSignal && deal.areaSignal.trim()) ||
                   (deal.address && deal.address !== "주소 미입력" ? deal.address : "서울 주요권역");
+                const rawAreaLabel = String(deal.areaLabel || "").trim();
+                const isExactPyung =
+                  /^\s*(?:연면적|대지)?\s*\d[\d,]*(?:\.\d+)?\s*평\s*$/.test(rawAreaLabel) &&
+                  !/~|이상|미만|대/.test(rawAreaLabel);
+                const safeAreaBand = isExactPyung
+                  ? (() => {
+                      const num = Number(rawAreaLabel.replace(/[^0-9.]/g, ""));
+                      if (!Number.isFinite(num) || num <= 0) return "규모 상세확인";
+                      if (num >= 1000) return `${Math.floor(num / 1000) * 1000}평 이상`;
+                      if (num >= 100) return `${Math.floor(num / 100) * 100}평대`;
+                      return `${Math.floor(num / 50) * 50}평대`;
+                    })()
+                  : rawAreaLabel;
                 const summary = resolveCanonicalDealSummary({
                   region: quadRegion,
                   assetType: deal.assetType,
-                  explicitAreaLabel: deal.areaLabel,
+                  explicitAreaLabel: safeAreaBand,
                 });
                 const quadUse = normalizeDealQuadCellV9("usage", summary.use, true);
                 const quadArea =
@@ -592,8 +594,7 @@ export function NewsletterPreviewCard({
                 );
               })}
             </ul>
-          )}
-        </PreviewEditableUnit>
+        </section>
       )}
 
       <PreviewEditableUnit

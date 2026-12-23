@@ -1719,34 +1719,44 @@ function DealCardsWorkspaceInner() {
           ? expectedVersion
           : serverVersionByIdRef.current.get(id);
 
-      const res = await fetch("/api/broker/workspace/summary", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        ...(keepalive ? { keepalive: true } : {}),
-        body: JSON.stringify({
-          action: "upsert",
-          buildingId: id,
-          card4: payloadCard4,
-          ...(typeof effectiveExpectedVersion === "number"
-            ? { expectedVersion: effectiveExpectedVersion }
-            : {}),
-          ...(matchedItem?.memoText !== undefined ? { memoText: matchedItem.memoText } : {}),
-          ...(matchedItem?.pairedMemoId ? { pairedMemoId: matchedItem.pairedMemoId } : {}),
-          ...(matchedItem?.generationSource
-            ? { generationSource: matchedItem.generationSource }
-            : {}),
-          ...(matchedItem?.managementName !== undefined
-            ? { managementName: matchedItem.managementName }
-            : {}),
-          ...(matchedItem?.internalCode !== undefined
-            ? { internalCode: matchedItem.internalCode }
-            : {}),
-          ...(matchedItem?.exactAddress !== undefined
-            ? { exactAddress: matchedItem.exactAddress }
-            : {}),
-          ...(matchedItem?.pnu !== undefined ? { pnu: matchedItem.pnu } : {}),
-        }),
-      });
+      const sendSavePatch = (ver?: number) =>
+        fetch("/api/broker/workspace/summary", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          ...(keepalive ? { keepalive: true } : {}),
+          body: JSON.stringify({
+            action: "upsert",
+            buildingId: id,
+            card4: payloadCard4,
+            ...(typeof ver === "number" ? { expectedVersion: ver } : {}),
+            ...(matchedItem?.memoText !== undefined ? { memoText: matchedItem.memoText } : {}),
+            ...(matchedItem?.pairedMemoId ? { pairedMemoId: matchedItem.pairedMemoId } : {}),
+            ...(matchedItem?.generationSource
+              ? { generationSource: matchedItem.generationSource }
+              : {}),
+            ...(matchedItem?.managementName !== undefined
+              ? { managementName: matchedItem.managementName }
+              : {}),
+            ...(matchedItem?.internalCode !== undefined
+              ? { internalCode: matchedItem.internalCode }
+              : {}),
+            ...(matchedItem?.exactAddress !== undefined
+              ? { exactAddress: matchedItem.exactAddress }
+              : {}),
+            ...(matchedItem?.pnu !== undefined ? { pnu: matchedItem.pnu } : {}),
+          }),
+        });
+
+      let res = await sendSavePatch(effectiveExpectedVersion);
+      if (res.status === 409) {
+        const retryBody = await res.clone().json().catch(() => null);
+        const latestVer =
+          typeof retryBody?.currentVersion === "number" ? retryBody.currentVersion : undefined;
+        if (latestVer !== undefined && latestVer !== effectiveExpectedVersion) {
+          serverVersionByIdRef.current.set(id, latestVer);
+          res = await sendSavePatch(latestVer);
+        }
+      }
       if (!res.ok) {
         const errBody = await res.json().catch(() => null);
         if (res.status === 409) {
@@ -4100,7 +4110,7 @@ function DealCardsWorkspaceInner() {
       ...base,
       points: [...base.points] as [string, string, string],
     };
-    const cleanedPts = cleanBlindPoints(base.points).map((p) =>
+    let cleanedPts = cleanBlindPoints(base.points).map((p) =>
       repairDealCardLine(p)
     ) as [string, string, string];
     const cleanedHeadline = base.headline
@@ -4113,10 +4123,25 @@ function DealCardsWorkspaceInner() {
       ? cleanBlindPoints([base.priceBand])[0]
       : base.priceBand;
 
-    const recheck = validateBlindPoints(cleanedPts, {
+    let recheck = validateBlindPoints(cleanedPts, {
       region: cleanedRegion,
       assetType: cleanedUse,
     });
+    if (recheck.violations.some((v) => v.keyword === "조합 단서")) {
+      cleanedPts = cleanedPts.map((p) =>
+        repairDealCardLine(
+          p
+            .replace(/도보\s*\d{1,2}\s*분/g, "역세권")
+            .replace(/(?:^|\s)코너(?=\s|$|[·,])/g, " 가시성 우수")
+            .replace(/역세권\s*역세권/g, "역세권")
+            .trim()
+        )
+      ) as [string, string, string];
+      recheck = validateBlindPoints(cleanedPts, {
+        region: cleanedRegion,
+        assetType: cleanedUse,
+      });
+    }
     if (recheck.requiresDongToGuFallback && recheck.suggestedRegion) {
       cleanedRegion = recheck.suggestedRegion;
     }
@@ -5597,6 +5622,8 @@ function DealCardsWorkspaceInner() {
           !memoIdParam &&
           !isNewParam &&
           searchParams.get("state") !== "day0-empty" &&
+          !userInteractedRef.current &&
+          !activeItem?.awaitingMemoGeneration &&
           !(isHydrated && totalVisibleCount === 0 && !summaryLoadError)
         }
         defaultRailCollapsed={

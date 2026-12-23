@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { z } from "zod/v4";
 import { runV11LiveEditionGeneration } from "@/domain/magazine/v11/v11-live-batch";
+import { ensureNewsletterCoverTopicCoherence } from "@/domain/magazine/cover-topic-coherence";
 import { requireBrokerContext, jsonError } from "@/lib/magazine/authz";
 import { todayKst } from "@/lib/magazine/kst";
 import { GENERIC_ERROR_MESSAGE } from "@/lib/magazine/user-message";
@@ -83,6 +84,10 @@ export async function POST(request: NextRequest) {
       voicePreset,
       periodKey,
     });
+
+    ensureNewsletterCoverTopicCoherence(
+      result.editionContentPatch as unknown as Record<string, unknown> | null | undefined,
+    );
 
     const payload = {
       ok: result.status === "verified",

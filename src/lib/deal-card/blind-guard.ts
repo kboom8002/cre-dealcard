@@ -1184,7 +1184,7 @@ export function validateBlindPoints(
       pointText: trimmedPoints[0] ?? joinedText,
       keyword: '조합 단서',
       reason:
-        '동 단위·정확 면적·역 도보시간·코너 입지가 동시에 결합되어 매물 역추적 위험이 있습니다. 면적을 구간화하거나 입지 단서를 완화하세요.',
+        '이대로 보내면 어느 건물인지 알아낼 수 있어요. 면적을 넓은 구간으로 바꾸거나 입지 표현을 부드럽게 바꿔 주세요.',
       severity: 'error',
     });
   }

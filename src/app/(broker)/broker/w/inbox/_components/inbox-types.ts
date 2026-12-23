@@ -785,6 +785,18 @@ export function parseFilterParam(raw: string | null): InboxFilterType | null {
   return null;
 }
 
+export function isInboxTodoPendingThread(thread: InboxThreadItem): boolean {
+  if (thread.status === "pending_gate" || thread.gateStatus === "pending") {
+    return true;
+  }
+  return (
+    thread.sourceKind === "property_inquiry" &&
+    thread.gateStatus !== "approved" &&
+    thread.gateStatus !== "rejected" &&
+    !thread.isRead
+  );
+}
+
 export function matchesInboxThreadFilter(
   thread: InboxThreadItem,
   filter: InboxFilterType,
@@ -829,7 +841,7 @@ export function matchesInboxThreadFilter(
     return isAnonymousViewerThread(thread) && thread.status !== "pending_gate";
   }
   if (filter === "todo") {
-    return thread.status === "pending_gate" || thread.gateStatus === "pending";
+    return isInboxTodoPendingThread(thread);
   }
   if (filter === "action_queue") {
     return true;

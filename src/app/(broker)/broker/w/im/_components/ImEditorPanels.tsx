@@ -1832,11 +1832,11 @@ export function ImEditorPanels({
                   className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
                 >
                   <div className="min-w-0">
-                    <span className="font-bold text-slate-900">
-                      건축물대장 표제부 명칭: {ledgerBuildingNameHint}
+                    <span className="font-bold text-amber-950">
+                      ⚠ 메모 건물명과 건축물대장 명칭({ledgerBuildingNameHint})이 다릅니다
                     </span>
                     <span className="ml-1.5 text-slate-600">
-                      · 실제 건물명(간판명)이 다르면 원하는 표지 제목을 그대로 유지·입력하세요.
+                      · 동일 건물인지 확인해 주세요. 실제 건물명(간판명)이 다르면 원하는 표지 제목을 그대로 유지·입력하세요.
                     </span>
                   </div>
                   <button

@@ -92,9 +92,9 @@ function LoginFormContent() {
     : '/signup';
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-8 shadow-sm text-slate-900">
-      <div className="mb-8">
-        <p className="text-sm font-bold tracking-wider text-blue-700 mb-1.5">
+    <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-sm text-slate-900">
+      <div className="mb-5">
+        <p className="text-sm font-bold tracking-wider text-blue-700 mb-1">
           {COMPANY_LEGAL_CONFIG.serviceName}
         </p>
         <h1 className="text-2xl font-black text-slate-900 mb-1">로그인</h1>
@@ -103,7 +103,7 @@ function LoginFormContent() {
         </p>
       </div>
 
-      <form action={action} onSubmit={handleSubmit} className="space-y-5">
+      <form action={action} onSubmit={handleSubmit} className="space-y-4">
         <input type="hidden" name="redirectTo" value={redirectToParam} />
 
         {/* Status Notices */}

@@ -799,16 +799,16 @@ export function InboxEditorColumn({
             aria-label={disambiguator ? `${displayTitle} (${disambiguator})` : displayTitle}
             bodyClassName="p-4 space-y-3"
           >
-            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3">
-              <div className="w-full min-w-0 sm:flex-1">
+            <div className="flex flex-col gap-3">
+              <div className="w-full min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-[#1D1D1F] break-keep [overflow-wrap:anywhere]">
+                  <h2 className="text-lg font-bold text-[#1D1D1F] whitespace-nowrap shrink-0">
                     {displayTitle}
                   </h2>
                   {disambiguator && (
                     <span
                       data-testid="inbox-editor-disambiguator"
-                      className="inline-flex items-center rounded border border-[#CBD5E1] bg-slate-50 px-2 py-0.5 text-sm font-semibold text-[#475569]"
+                      className="inline-flex items-center rounded border border-[#CBD5E1] bg-slate-50 px-2 py-0.5 text-sm font-semibold text-[#475569] whitespace-nowrap shrink-0"
                     >
                       {disambiguator}
                     </span>
@@ -816,7 +816,7 @@ export function InboxEditorColumn({
                   {statusBadge && (
                     <span
                       data-testid="inbox-editor-status-badge"
-                      className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold ${statusBadge.cls}`}
+                      className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold whitespace-nowrap shrink-0 ${statusBadge.cls}`}
                     >
                       {statusBadge.text}
                     </span>

@@ -133,10 +133,17 @@ function sanitizePhotoText(raw?: unknown): string {
 }
 
 export function normalizeViewerGalleryPhoto(p: any, idx: number) {
+  const rawUrlLower = String(p?.url || "").toLowerCase();
+  const inferredUrlCat = rawUrlLower.includes("/api/public/map/cadastral") || rawUrlLower.includes("cadastral")
+    ? "cadastral"
+    : rawUrlLower.includes("/api/public/map/static") || rawUrlLower.includes("map.kakao.com") || rawUrlLower.includes("location_map")
+    ? "location_map"
+    : "";
   const rawCat = String(
     p?.category ||
       p?.type ||
-      (String(p?.url || "").includes("map.kakao.com") ? "map" : idx === 0 ? "exterior" : "interior")
+      inferredUrlCat ||
+      (idx === 0 ? "exterior" : "interior")
   )
     .trim()
     .toLowerCase();
@@ -1403,9 +1410,19 @@ export function MobileIMViewer({
 
     const hasVerifiedComps = Array.isArray(compsList) && compsList.length > 0;
 
-    const verified = Boolean(
-      hasValidPnu || hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps
-    );
+    const hasOnlyUnconfirmedRentRows =
+      rentRows.length > 0 &&
+      rentRows.every((r: any) => {
+        const rawSt = String(r?.status || "").trim().toLowerCase();
+        if (rawSt === "unconfirmed") return true;
+        if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse") return false;
+        const dep = Number(r?.depositManwon ?? r?.deposit_manwon ?? r?.depositKrw ?? 0);
+        const rent = Number(r?.monthlyRentManwon ?? r?.monthly_rent_manwon ?? r?.rentKrw ?? 0);
+        return dep <= 0 && rent <= 0;
+      });
+    const verified =
+      !hasOnlyUnconfirmedRentRows &&
+      Boolean(hasValidPnu || hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps);
     if (!verified) {
       return { verified: false, summary: "" };
     }
@@ -1736,7 +1753,6 @@ export function MobileIMViewer({
     const src = String(raw || "").trim();
     const fallback = `${canonicalDisplayAddress || initialDoc?.areaSignal || ""} ${initialDoc?.assetType || "빌딩"}`.trim();
     if (!src) return fallback;
-    if (isBrokerPreview) return src;
     const masked = formatImPublicTitle(src, resolvedDisplayPolicy);
     return !masked || masked === "빌딩" ? fallback : masked;
   };
@@ -2237,7 +2253,10 @@ export function MobileIMViewer({
             )}
             {legacyLocationContent && (
               <p className="text-sm text-[#475569] leading-relaxed">
-                {maskImAddressInProse(legacyLocationContent, disclosurePolicy)}
+                {formatImPublicTitle(
+                  maskImAddressInProse(legacyLocationContent, disclosurePolicy),
+                  resolvedDisplayPolicy
+                )}
               </p>
             )}
             {locationPoiList.length > 0 && (
@@ -2448,9 +2467,16 @@ export function MobileIMViewer({
             >
               <div className="flex items-center justify-between text-sm font-semibold text-[#475569]">
                 <span>지적도 · 토지이용계획</span>
-                <span>토지이음 · V-World</span>
+                <span>{disclosurePolicy.hideAddressDetail ? "비공개 보호" : "토지이음 · V-World"}</span>
               </div>
-              {cadastralImgFailed ? (
+              {disclosurePolicy.hideAddressDetail ? (
+                <div
+                  data-testid="mobile-im-cadastral-blind-notice"
+                  className="rounded border border-slate-300 bg-white px-4 py-6 text-center text-sm font-semibold text-slate-700 break-keep"
+                >
+                  🔒 상세 번지와 원본 지적도는 역추적 방지를 위해 전용 열람 승인 후 제공됩니다.
+                </div>
+              ) : cadastralImgFailed ? (
                 <div
                   data-testid="mobile-im-cadastral-fallback"
                   className="rounded border border-[#E2E8F0] bg-white px-4 py-6 text-center text-sm text-[#64748B]"
@@ -3335,7 +3361,7 @@ export function MobileIMViewer({
             <button
               type="button"
               onClick={() => setShowInquiry(true)}
-              className="flex-1 min-w-0 min-h-[56px] px-3 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+              className="flex-1 min-w-0 min-h-[56px] px-3 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base break-keep leading-snug text-center"
             >
               <span aria-hidden="true" className="shrink-0">📩</span>
               <span>자세한 자료 받기</span>

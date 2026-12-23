@@ -91,6 +91,13 @@ function formatSlide6PreviewAmountLabel(row: RentRollRowItem): string {
   if (rowSt === "free") return "무상";
   if (rowSt === "vacant") return "공실";
   if (rowSt === "owner") return "자가";
+  if (rowSt === "jeonse") {
+    const depVal =
+      resolveRentRollRowAmountState(row, "deposit") === "entered"
+        ? `${(row.depositManwon ?? 0).toLocaleString("ko-KR")}만`
+        : "미입력";
+    return `전세 ${depVal}`;
+  }
   const depState = resolveRentRollRowAmountState(row, "deposit");
   const rentState = resolveRentRollRowAmountState(row, "monthlyRent");
   if (depState !== "entered" && rentState !== "entered") {
@@ -817,7 +824,9 @@ export function ImSlideVisualCard({
                   data-testid="im-slide-location-signals"
                   className="grid grid-cols-2 gap-1"
                 >
-                  {locationSignals.map((sig) => {
+                  {locationSignals
+                    .filter((sig) => !/확인\s*필요/.test(String(sig.grade || "")))
+                    .map((sig) => {
                     const meta = LOCATION_SIGNAL_META[sig.grade];
                     return (
                       <div

@@ -72,9 +72,21 @@ export interface GenerateImPointsResult {
   warnings: string[];
 }
 
+const AI_PROMPT_ARTIFACT_RE =
+  /(?:\s*·\s*)?(?:소제목\s*유지|앵커\s*유지|특성\s*부각|핵심\s*주제\s*유지|취지\s*유지|강조\s*유지)(?:\s*·\s*)?/g;
+
+export function stripAiPromptArtifacts(text: string): string {
+  return String(text ?? "")
+    .replace(AI_PROMPT_ARTIFACT_RE, " · ")
+    .replace(/(?:\s*·\s*){2,}/g, " · ")
+    .replace(/^\s*·\s*|\s*·\s*$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 function sanitizeGeneratedPointsForBlind(points: GeneratedImPoint[]): GeneratedImPoint[] {
   const scrubJargon = (t: string) =>
-    stripLotNumberForPublicCopy(t)
+    stripAiPromptArtifacts(stripLotNumberForPublicCopy(t))
       .replace(/(?:인컴형|수익형)\s*투자\s*포스처(?:\s*부합)?/g, "안정적인 임대수익형 매물")
       .replace(/투자\s*포스처/g, "투자 유형")
       .replace(/포스처/g, "유형");
@@ -127,7 +139,7 @@ function buildImAiPointsSystemPrompt(params: {
     `   - '세입자' 대신 '임차인', '올수리' 대신 '전면 리모델링', '확실한 수익/원금 보장' 대신 '안정적인 임대 현금흐름/하방 안정성' 등 표준 CRE 용어를 사용하세요.`,
     `5. [블라인드 주소 원칙]: 상세 지번(예: 395-12, 산12-3, 번지)·도로명 건물번호는 절대 기재하지 말고 시·구·동/역세권 단위로만 표기하세요.`,
     seeds.length > 0
-      ? `\n[딜카드 승계 소제목 앵커 (반드시 유지)]\n중개인이 딜카드에서 먼저 선택한 핵심 장점입니다. 각 번호의 핵심 주제와 소제목 취지를 그대로 유지하고, 팩트 시트에 근거한 2~3줄 설명("body")을 작성하세요:\n${seeds.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
+      ? `\n[참고 핵심 주제 (본문에 '유지'·'부각' 같은 지시문 표현을 절대 복사하지 말 것)]\n중개인이 딜카드에서 먼저 선택한 주제입니다. 아래 각 번호의 주제에 맞춰 팩트 시트에 근거한 2~3줄 설명("body")을 작성하세요:\n${seeds.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
       : "",
     params.postureOverlay ? `\n[투자 포스처 특화 지침]\n${params.postureOverlay}` : "",
     params.fewShotBlock

@@ -576,6 +576,40 @@ function ImWorkspaceInner() {
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ok && data?.redirectHref) {
+        const createdItemRaw = data.imItem as ImListItem | undefined;
+        const targetId = String(
+          createdItemRaw?.id || data.imId || data.buildingId || ""
+        ).trim();
+        const targetBuildingId = String(
+          createdItemRaw?.buildingId || data.buildingId || targetId
+        ).trim();
+        if (createdItemRaw && targetId) {
+          const normalizedItem: ImListItem = {
+            ...createdItemRaw,
+            id: targetId,
+            buildingId: targetBuildingId || targetId,
+          };
+          const prevList = itemsRef.current.filter(
+            (x) =>
+              x.id !== normalizedItem.id &&
+              (!normalizedItem.buildingId || x.buildingId !== normalizedItem.buildingId)
+          );
+          const nextList = sortImWorkspaceItems([normalizedItem, ...prevList]);
+          itemsRef.current = nextList;
+          setItems(nextList);
+          setMissingTargetBuildingId(null);
+          setAmbiguousTargetCandidates([]);
+          setAwaitingExplicitSelection(false);
+          setRecentDealcardForZeroIm(null);
+          selectImItem(normalizedItem.id, { listSnapshot: nextList });
+          applyItemToFormState(normalizedItem);
+          router.replace(String(data.redirectHref), { scroll: false });
+          return;
+        }
+        if (typeof window !== "undefined") {
+          window.location.assign(String(data.redirectHref));
+          return;
+        }
         router.push(String(data.redirectHref));
         return;
       }
@@ -607,6 +641,8 @@ function ImWorkspaceInner() {
     isTargetMissing ||
     isTargetAmbiguous ||
     (awaitingExplicitSelection && !currentItem);
+  const isZeroImOnboarding =
+    isHydrated && items.length === 0 && !currentItem && !isTargetBlocked;
 
   const [imTitle, setImTitle] = useState<string>(currentItem?.title || "");
   const [selectedPptxEdition, setSelectedPptxEdition] =
@@ -2895,8 +2931,13 @@ function ImWorkspaceInner() {
     pendingErrorJumpRef.current = true;
     navigateToStep("axios_brief", "error-jump");
     setActionAlertCode("IM_STALE_HIGHLIGHT_NUMBERS");
+    const displayActionLabel =
+      actionLabel === "IM 발행" ? "제안서(IM) 완성·저장" : actionLabel;
+    const lastCh = displayActionLabel.charCodeAt(displayActionLabel.length - 1);
+    const hasBatchim = lastCh >= 0xac00 && lastCh <= 0xd7a3 && (lastCh - 0xac00) % 28 !== 0;
+    const objParticle = hasBatchim ? "을" : "를";
     setActionAlert(
-      `핵심 장점 카드 ${firstBad.idx + 1}번의 수치(${firstBad.res.staleTokens[0] || firstBad.res.items[0]?.targetLabel || "이전 기준"})가 최신 입력·임대현황과 다릅니다. 카드를 최신 수치로 반영하거나 '과거 기준으로 표시'로 기준을 밝힌 뒤 ${actionLabel}을(를) 진행해 주세요.`
+      `핵심 장점 카드 ${firstBad.idx + 1}번의 수치(${firstBad.res.staleTokens[0] || firstBad.res.items[0]?.targetLabel || "이전 기준"})가 최신 입력·임대현황과 다릅니다. 카드를 최신 수치로 반영하거나 '과거 기준으로 표시'로 기준을 밝힌 뒤 ${displayActionLabel}${objParticle} 진행해 주세요.`
     );
     bumpAlertScrollNonce();
     return false;
@@ -3477,7 +3518,7 @@ function ImWorkspaceInner() {
       }
       return;
     }
-    if (!guardStaleHighlightsForPublishOrExport("IM 발행")) {
+    if (!guardStaleHighlightsForPublishOrExport("제안서(IM) 완성·저장")) {
       return;
     }
 
@@ -4846,6 +4887,16 @@ function ImWorkspaceInner() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
+                  data-testid="im-missing-retry-sync-btn"
+                  onClick={() => {
+                    void handleManualSync();
+                  }}
+                  className="min-h-[44px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+                >
+                  최신 목록 다시 불러오기
+                </button>
+                <button
+                  type="button"
                   data-testid="im-missing-pick-list-btn"
                   onClick={() => {
                     setAwaitingExplicitSelection(true);
@@ -4869,9 +4920,9 @@ function ImWorkspaceInner() {
                   type="button"
                   data-testid="im-missing-create-new-btn"
                   onClick={handleCreateNew}
-                  className="min-h-[44px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+                  className="min-h-[44px] px-4 py-2 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 cursor-pointer"
                 >
-                  새 제안서 만들기
+                  새 빈 제안서 만들기
                 </button>
               </div>
             </div>
@@ -5382,9 +5433,11 @@ function ImWorkspaceInner() {
           )
         }
         previewSlot={
-          isTargetBlocked ? (
+          isTargetBlocked || isZeroImOnboarding ? (
             <div
-              data-testid="im-missing-target-preview"
+              data-testid={
+                isZeroImOnboarding ? "im-zero-onboarding-preview" : "im-missing-target-preview"
+              }
               className="rounded-xl border border-[#CBD5E1] bg-white p-5 text-center space-y-2"
             >
               <p className="text-sm font-bold text-[#334155]">
@@ -5396,6 +5449,8 @@ function ImWorkspaceInner() {
                   ? "편집할 제안서를 먼저 선택하면 미리보기가 열립니다."
                   : isTargetMissing
                   ? "이 제안서를 찾을 수 없어 미리보기를 표시할 수 없습니다."
+                  : isZeroImOnboarding
+                  ? "왼쪽 버튼으로 딜카드를 연결하거나 새 제안서를 시작하면 고객 화면 미리보기가 열립니다."
                   : "목록에서 제안서를 선택하면 미리보기가 표시됩니다."}
               </p>
             </div>
@@ -5451,7 +5506,7 @@ function ImWorkspaceInner() {
           )
         }
         previewTabSlot={
-          isTargetBlocked ? undefined : (
+          isTargetBlocked || isZeroImOnboarding ? undefined : (
             <div className="flex w-full items-center justify-between gap-2">
               <span className="hidden xl:inline text-sm font-bold text-[#1D1D1F] whitespace-nowrap">
                 고객 화면 미리보기
@@ -5465,7 +5520,7 @@ function ImWorkspaceInner() {
           )
         }
         primaryActionSlot={
-          isTargetBlocked ? undefined : (
+          isTargetBlocked || isZeroImOnboarding ? undefined : (
             <ImBottomActionBar
               activeEditorTab={activeEditorTab}
               previewTab={previewTab}

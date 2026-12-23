@@ -8,6 +8,11 @@ import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
 import { hasCustomerVisibleCard4Diff } from '@/app/(broker)/broker/w/dealcards/_components/dealcards-types';
 import { polishImCopyWithLexiconSync } from '@/domain/building/mobile-im/workspace-ai-enhancer';
 import { buildBrokerActionQueue } from '@/domain/inbox/action-queue';
+import { stripAiPromptArtifacts } from '@/domain/building/mobile-im/im-points-generator';
+import { formatImPublicTitle } from '@/domain/building/mobile-im/disclosure-policy';
+import { normalizeViewerGalleryPhoto } from '@/app/(public)/im-lite/[buildingId]/mobile-im-viewer';
+import { ensureNewsletterCoverTopicCoherence } from '@/domain/magazine/cover-topic-coherence';
+import { isInboxTodoPendingThread } from '@/app/(broker)/broker/w/inbox/_components/inbox-types';
 
 describe('L9 Pilot 3 (Claude L9-P01 · ChatGPT L9-P05 · Gemini L9-P09) Regression Suite', () => {
   it('[L9-P01] extracts private parcel lot, asking price, and summary lease without dropping to 0/unconfirmed', () => {
@@ -151,5 +156,72 @@ describe('L9 Pilot 3 (Claude L9-P01 · ChatGPT L9-P05 · Gemini L9-P09) Regressi
       ],
     });
     expect(queue).toHaveLength(0);
+  });
+
+  it('[Round 2] strips leaked AI prompt instructions, masks building name, labels map/cadastral photos accurately, enforces newsletter topic coherence, keeps neutral DC copy, and aligns Inbox todo filter', () => {
+    // 1. AI prompt instruction artifact cleanup
+    const scrubbed = stripAiPromptArtifacts(
+      '인컴형 운용 매물 기반 월 2,100만원대 임대수익 소제목 유지 · 강남구 역삼동 소재 수익형 자산 특성 부각',
+    );
+    expect(scrubbed).not.toContain('소제목 유지');
+    expect(scrubbed).not.toContain('특성 부각');
+    expect(scrubbed).toContain('2,100만원대');
+
+    // 2. Public IM title hides explicit building name
+    expect(
+      formatImPublicTitle('역삼동 청송빌딩', { hideBuildingName: true }),
+    ).not.toContain('청송빌딩');
+
+    // 3. L9-P05 memo without statutory use does not fabricate "근린생활시설" or "안정 현금흐름"
+    const p05Memo = [
+      '서울 강남구 학동로 224 논현더클래스빌딩 임대수익형 매각',
+      '소유주 메모 대지 115평 / 연면적 390평 (공시지가 호가 대비 78% 수준, 대장 면적 대조 요망)',
+      '매매가 168억 / 보증금 7억 / 월임대료 4,900만 (만실, 연 수익률 3.6%)',
+      '학동역 도보 3분 대로변 / 건물주 한원장 010-0000-0105',
+    ].join('\n');
+    const p05Card4 = parseMemoIntoCard4(p05Memo);
+    expect(p05Card4.use).not.toContain('근린생활시설');
+    expect([p05Card4.headline, ...p05Card4.points].join(' ')).not.toContain('안정 현금흐름');
+
+    // 4. Map/cadastral URLs must not be labeled "현장 사진 1"
+    expect(
+      normalizeViewerGalleryPhoto({ url: '/api/public/map/static?lat=37.5&lng=127.0' }, 0).label,
+    ).toBe('위치도');
+    expect(
+      normalizeViewerGalleryPhoto({ url: '/api/public/map/cadastral?pnu=1168010100108230024' }, 1)
+        .label,
+    ).toBe('지적도');
+
+    // 5. Newsletter cover-body topic coherence drops unsupported tax headline
+    const patch: Record<string, unknown> = {
+      headline: '강남 거래가 우위, 세수 부담 병존',
+      issues: [
+        { title: '강남 오피스 거래가, 서울 평균 웃돌아', brief: '강남업무권역 거래가 추이 분석입니다.' },
+        { title: '국고채 3년물 금리 하락세 지속', brief: '채권 금리 변동을 점검합니다.' },
+      ],
+    };
+    const changed = ensureNewsletterCoverTopicCoherence(patch);
+    expect(changed).toBe(true);
+    expect(patch.headline).toBe('강남 오피스 거래가, 서울 평균 웃돌아');
+
+    // 6. Inbox todo filter includes unread property_inquiry and excludes approved+read
+    expect(
+      isInboxTodoPendingThread({
+        id: 'inq-1',
+        status: 'active',
+        gateStatus: 'none',
+        sourceKind: 'property_inquiry',
+        isRead: false,
+      } as any),
+    ).toBe(true);
+    expect(
+      isInboxTodoPendingThread({
+        id: 'inq-2',
+        status: 'active',
+        gateStatus: 'approved',
+        sourceKind: 'property_inquiry',
+        isRead: true,
+      } as any),
+    ).toBe(false);
   });
 });

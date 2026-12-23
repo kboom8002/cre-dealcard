@@ -415,6 +415,8 @@ export function PreSendConfirmationSheet({
     : flushResult && flushResult.target === card4
     ? flushResult.status
     : 'flushing';
+  const hasBlindViolation = sensitiveWarnings.length > 0 || !blindResult.isValid;
+  const hasSaveFailed = saveStepState === 'failed';
 
   const resolveShareUrls = async (): Promise<{ publicUrl: string; ogImageUrl: string }> => {
     let effectiveId = resolveEffectiveDealId?.() || dealIdRef.current || dealId;
@@ -741,6 +743,8 @@ export function PreSendConfirmationSheet({
                   </p>
                 )}
               </div>
+            ) : hasSaveFailed ? (
+              <span className="text-red-900">⚠ 저장이 완료되지 않았어요 (아래 [다시 저장]을 눌러 주세요)</span>
             ) : isAreaVerificationPending ? (
               <span>확인 중 (연결된 기본 IM 면적 확인 대기)</span>
             ) : hasImAreaConflict ||
@@ -748,9 +752,13 @@ export function PreSendConfirmationSheet({
               sensitiveWarnings.length > 0 ||
               readiness.priceConflicts.length > 0 ||
               !readiness.priceBandValid ? (
-              <span>
-                {missingRequired.length > 0 && !hasImAreaConflict && sensitiveWarnings.length === 0
+              <span className="text-red-900">
+                {sensitiveWarnings.length > 0
+                  ? '⚠ 위치가 드러날 수 있는 표현을 고쳐 주세요'
+                  : missingRequired.length > 0 && !hasImAreaConflict
                   ? '작성 중 (필수 항목 입력 필요)'
+                  : !readiness.priceBandValid || readiness.priceConflicts.length > 0
+                  ? '⚠ 가격 구간 확인 필요'
                   : '▲ 면적 확인 필요'}
               </span>
             ) : isAllValid ? (
@@ -983,9 +991,7 @@ export function PreSendConfirmationSheet({
           {/* Consolidated Pre-Send Check Summary (replaces multi-card alert stacking) */}
           {(() => {
             const hasPriceConflict = readiness.priceConflicts.length > 0;
-            const hasBlindViolation = sensitiveWarnings.length > 0 || !blindResult.isValid;
             const hasPriceBandError = !readiness.priceBandValid;
-            const hasSaveFailed = saveStepState === 'failed';
             const showAreaAdvisory = missingRequired.length === 0 && !readiness.hasArea;
             const blockerCount =
               (missingRequired.length > 0 ? 1 : 0) +
@@ -1116,7 +1122,9 @@ export function PreSendConfirmationSheet({
                               onClick={onAutoMask}
                               className="min-h-[48px] px-3.5 py-2 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer"
                             >
-                              민감정보 자동으로 가리기
+                              {sensitiveWarnings.some((v) => v.keyword === '조합 단서')
+                                ? '안전한 문구로 자동 완화'
+                                : '민감정보 자동으로 가리기'}
                             </button>
                           )}
                           {onJumpToField && (
@@ -1280,6 +1288,43 @@ export function PreSendConfirmationSheet({
                     ? " · 아래 버튼은 수정 중인 초안이 아닌 현재 고객이 보는 공개본을 공유·복사합니다"
                     : " · 최신 공개본 기준 공유·복사"}
                 </span>
+              </div>
+            )}
+
+            {!isAllValid && (
+              <div
+                role="alert"
+                data-testid="presend-footer-block-reason"
+                className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-bold text-red-950 break-keep flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>
+                  {hasSaveFailed
+                    ? '⚠ 저장이 완료되지 않아 공유 버튼이 잠겼습니다.'
+                    : hasBlindViolation
+                    ? '⚠ 이대로 보내면 위치가 드러날 수 있어 공유 버튼이 잠겼습니다.'
+                    : missingRequired.length > 0
+                    ? `⚠ 필수 항목(${missingRequired.join(', ')})을 입력해 주세요.`
+                    : hasAreaBlock
+                    ? '⚠ 연결된 제안서(IM)와 면적 구간이 다릅니다.'
+                    : '⚠ 위 안내 항목을 먼저 확인해 주세요.'}
+                </span>
+                {hasSaveFailed ? (
+                  <button
+                    type="button"
+                    onClick={handleRetrySave}
+                    className="min-h-[40px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
+                  >
+                    다시 저장
+                  </button>
+                ) : hasBlindViolation && onAutoMask ? (
+                  <button
+                    type="button"
+                    onClick={onAutoMask}
+                    className="min-h-[40px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
+                  >
+                    안전한 문구로 바꾸기
+                  </button>
+                ) : null}
               </div>
             )}
 

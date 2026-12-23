@@ -462,7 +462,7 @@ export function isCompleteDealCardLine(text: string | null | undefined, max = DE
 export const GENERIC_POINT_FALLBACKS: readonly [string, string, string] = [
   '주요 동선 접면 상권 입지',
   '공실 부담 적은 임차 구성',
-  '현금흐름 안정적인 임대 구조',
+  '임대 조건·운영 현황 확인 가능',
 ];
 
 /** 장점 3줄을 교정한다. 빈 칸은 fallbacks(기본: 숫자 없는 정성 문구)로 채울 수 있다. */

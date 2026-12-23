@@ -238,8 +238,8 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.occupancyStatus = "명도 조건 협의";
   } else if (/만실|공실\s*없/.test(text)) {
     facts.occupancyStatus = /(?:지하\s*\d+|B\d)/i.test(text) && !/지하\s*.*임대/.test(text)
-      ? "지상 임대층 만실 운영"
-      : "만실 운영";
+      ? "지상 임대층 현재 만실 운영 중"
+      : "현재 만실 운영 중";
   }
 
   // 연락처 제거 후 블라인드 정제된 안전 요약 생성 (브랜드·번지·건물명 사전 마스킹)
@@ -1188,7 +1188,14 @@ export function parseMemoIntoCard4(
 
   // 최종 블라인드 안전성 재검증 (동 단위 + 희귀 용도 조합 시 구 단위로 자동 완화 포함)
   let safeRegion = region || baseCard4.region || "서울 핵심 권역";
-  const safeUse = use || baseCard4.use || "근린생활시설";
+  // 원문에 법정 용도가 없으면 근거 없는 '근린생활시설' 자동 단정을 피하고 포스처 기준 중립 명칭 사용
+  const neutralFallbackUse =
+    posture === "owner_occupied"
+      ? "사옥용 건물"
+      : posture === "value_add"
+      ? "개발·리모델링 건물"
+      : "임대수익형 건물";
+  const safeUse = use || baseCard4.use || neutralFallbackUse;
   const blindValidation = validateBlindPoints(points, {
     region: safeRegion,
     assetType: safeUse,

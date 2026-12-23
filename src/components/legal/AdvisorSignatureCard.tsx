@@ -79,9 +79,12 @@ export function AdvisorSignatureCard({
     phone: brokerPhone,
   });
 
+  const showResponseGuarantee =
+    typeof responseGuaranteeHours === 'number' &&
+    responseGuaranteeHours > 0 &&
+    ((typeof closedDeals === 'number' && closedDeals > 0) || responseGuaranteeHours !== 24);
   const hasVerifiedStats =
-    (typeof responseGuaranteeHours === 'number' && responseGuaranteeHours > 0) ||
-    (typeof closedDeals === 'number' && closedDeals > 0);
+    showResponseGuarantee || (typeof closedDeals === 'number' && closedDeals > 0);
 
   return (
     <div
@@ -150,11 +153,10 @@ export function AdvisorSignatureCard({
 
       {hasVerifiedStats && (
         <div className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-slate-700 pt-2 border-t border-slate-200 tabular-nums">
-          {typeof responseGuaranteeHours === 'number' && responseGuaranteeHours > 0 && (
+          {showResponseGuarantee && (
             <span>평균 {responseGuaranteeHours}시간 내 답변</span>
           )}
-          {typeof responseGuaranteeHours === 'number' &&
-            responseGuaranteeHours > 0 &&
+          {showResponseGuarantee &&
             typeof closedDeals === 'number' &&
             closedDeals > 0 && <span className="text-slate-400">·</span>}
           {typeof closedDeals === 'number' && closedDeals > 0 && (

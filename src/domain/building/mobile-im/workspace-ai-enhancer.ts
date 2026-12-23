@@ -850,6 +850,9 @@ export function polishImCopyWithLexiconSync(
   }
 
   const cleaned = sanitizeTextHygiene(working)
+    .replace(/(?:\s*·\s*)?(?:소제목\s*유지|앵커\s*유지|특성\s*부각|핵심\s*주제\s*유지|취지\s*유지|강조\s*유지)(?:\s*·\s*)?/g, ' · ')
+    .replace(/(?:\s*·\s*){2,}/g, ' · ')
+    .replace(/^\s*·\s*|\s*·\s*$/g, '')
     .replace(/(?:인컴형|수익형)\s*투자\s*포스처(?:\s*부합)?/g, '안정적인 임대수익형 매물')
     .replace(/투자\s*포스처/g, '투자 유형')
     .replace(/포스처/g, '유형');

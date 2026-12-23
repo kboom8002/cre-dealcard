@@ -1670,7 +1670,10 @@ export function buildBasicImSlides(params: {
                 ? `첨부 사진 ${photoEntries.length}장 (${allCaptions.join(", ")})`
                 : `첨부 사진 ${photoEntries.length}장`
               : "외관 사진 및 지적도",
-          metric: `${photoEntries.length}개 파일`,
+          metric:
+            photoEntries.length > 0
+              ? `사진 ${photoEntries.length}장`
+              : "등록 사진 없음 (위치도·지적도 표시)",
         },
       ];
     })(),

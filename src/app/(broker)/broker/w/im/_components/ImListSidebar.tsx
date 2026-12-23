@@ -106,7 +106,16 @@ export function ImListSidebar({
     postureFilter !== "all"
       ? IM_POSTURE_FILTER_TABS.find((tab) => tab.id === postureFilter)
       : undefined;
-  const realCount = filteredItems.filter((it) => !isSampleSeedImItem(it)).length;
+  const isBlankLocalStub = (it: ImListItem) =>
+    !it.documentId &&
+    it.status !== "published" &&
+    (!it.title || it.title.trim() === "새 IM") &&
+    !String(it.address || "").trim() &&
+    (!it.askingPriceManwon || it.askingPriceManwon <= 0) &&
+    /^im-doc-fresh-|^bld-fresh-/.test(String(it.id || ""));
+  const nonSampleItems = filteredItems.filter((it) => !isSampleSeedImItem(it));
+  const realCount = nonSampleItems.filter((it) => !isBlankLocalStub(it)).length;
+  const blankStubCount = nonSampleItems.length - realCount;
   const hasActiveFilter = Boolean(searchQuery.trim()) || postureFilter !== "all";
   const isRawEmpty =
     filteredItems.length === 0 && !searchQuery.trim() && postureFilter === "all" && !loadError;
