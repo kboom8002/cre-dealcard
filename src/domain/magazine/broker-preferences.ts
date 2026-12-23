@@ -104,6 +104,23 @@ export const BROKER_REGION_PRESETS: readonly BrokerRegionPreset[] = [
 
 export const DEFAULT_PREFERRED_REGIONS: readonly string[] = ["강남·서초", "마포·홍대·합정"] as const;
 
+/**
+ * L9-P02-F10: 중개인이 별도 관심 권역을 저장하지 않은 경우 사무소 소재지(`office_address`)에 맞는
+ * 1순위 기본 뉴스 권역을 결정론적으로 추론한다 (예: 영등포구 → 여의도·영등포·당산).
+ */
+export function inferPreferredRegionsFromOfficeAddress(
+  officeAddress?: string | null,
+): string[] | null {
+  const raw = String(officeAddress ?? "").trim();
+  if (!raw) return null;
+  for (const preset of BROKER_REGION_PRESETS) {
+    if (preset.keywords.some((kw) => kw.length >= 2 && raw.includes(kw))) {
+      return [preset.label];
+    }
+  }
+  return null;
+}
+
 export const DEFAULT_PREFERRED_CHANNELS: readonly SpecificNewsChannelId[] = [
   "real_estate",
   "economy_finance",

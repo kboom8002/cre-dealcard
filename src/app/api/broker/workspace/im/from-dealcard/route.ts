@@ -195,8 +195,20 @@ export async function POST(req: NextRequest) {
       : 0);
   let zoningStr = memoExtracted.zoning || "";
   let completionDateStr = memoExtracted.completionYear ? `${memoExtracted.completionYear}` : "";
-  let floorsAboveNum = memoExtracted.floorsAbove ?? 0;
-  let floorsBelowNum = memoExtracted.floorsBelow ?? 0;
+  const parsedMemoFloorsBelow =
+    memoExtracted.floorsBelow ??
+    (() => {
+      const m = memoText.match(/(?:지하|B)\s*(\d+)/i);
+      return m ? Math.max(0, Number(m[1])) : 0;
+    })();
+  const parsedMemoFloorsAbove =
+    memoExtracted.floorsAbove ??
+    (() => {
+      const m = memoText.match(/(?:지상\s*(\d+)\s*층|(\d+)\s*F\b)/i);
+      return m ? Math.max(0, Number(m[1] || m[2])) : 0;
+    })();
+  let floorsAboveNum = parsedMemoFloorsAbove;
+  let floorsBelowNum = parsedMemoFloorsBelow;
   let bcrPctNum: number | undefined;
   let farPctNum: number | undefined;
   let parkingTotalNum = memoExtracted.parkingCount;
@@ -279,15 +291,37 @@ export async function POST(req: NextRequest) {
     floorsAboveNum,
     floorsBelowNum,
   );
-  // Preserve explicit memo floor-level / jeonse / rent-free / summary leases instead of discarding them to 0/unconfirmed
+  // Preserve explicit memo floor-level / jeonse / rent-free / vacant / summary leases instead of discarding them to 0/unconfirmed
+  const memoVacantFloors: Array<Record<string, any>> = [];
+  for (const vm of memoText.matchAll(/(?:지하\s*(\d+)\s*층|B(\d+)|(\d+)\s*층|(\d+)\s*F)\s*(?:\([^)]*\)\s*)?공실/gi)) {
+    const label = vm[1] ? `B${vm[1]}` : vm[2] ? `B${vm[2]}` : `${vm[3] || vm[4]}F`;
+    if (!memoVacantFloors.some((r) => r.floor === label)) {
+      memoVacantFloors.push({
+        floor: label,
+        tenant: "공실",
+        usage: "공실",
+        status: "vacant",
+        depositManwon: 0,
+        monthlyRentManwon: 0,
+        expiry: "-",
+        note: "메모 기재 공실",
+      });
+    }
+  }
+  const combinedMemoRows = [
+    ...memoLeases.rows,
+    ...memoVacantFloors.filter(
+      (vf) => !memoLeases.rows.some((mr) => mr.floor.toUpperCase() === vf.floor.toUpperCase()),
+    ),
+  ];
   const rentRollScaffold =
-    memoLeases.rows.length > 0
+    combinedMemoRows.length > 0
       ? (() => {
-          const coveredFloors = new Set(memoLeases.rows.map((r) => r.floor.toUpperCase()));
+          const coveredFloors = new Set(combinedMemoRows.map((r) => r.floor.toUpperCase()));
           const isWholeSummary =
-            memoLeases.rows.length === 1 && memoLeases.rows[0].floor === "전층 합계";
+            combinedMemoRows.length === 1 && combinedMemoRows[0].floor === "전층 합계";
           if (isWholeSummary) {
-            return [...memoLeases.rows];
+            return [...combinedMemoRows];
           }
           const uncoveredLedgerRows = ledgerScaffold.filter((lr) => {
             const lf = lr.floor.toUpperCase();
@@ -295,14 +329,14 @@ export async function POST(req: NextRequest) {
             const numM = lf.match(/^(\d+)F$/);
             if (numM) {
               const fn = Number(numM[1]);
-              for (const mr of memoLeases.rows) {
+              for (const mr of combinedMemoRows) {
                 const rm = mr.floor.match(/^(\d+)F~(\d+)F$/i);
                 if (rm && fn >= Number(rm[1]) && fn <= Number(rm[2])) return false;
               }
             }
             return true;
           });
-          return [...memoLeases.rows, ...uncoveredLedgerRows];
+          return [...combinedMemoRows, ...uncoveredLedgerRows];
         })()
       : ledgerScaffold;
 
@@ -310,8 +344,7 @@ export async function POST(req: NextRequest) {
     (registerBldName
       ? `${String(card4.region || "").trim()} ${registerBldName}`.trim()
       : "") ||
-    String(card4.headline || "").trim() ||
-    `${String(card4.region || "").trim()} ${String(card4.use || "").trim()}`.trim() ||
+    `${String(card4.region || "").trim()} ${String(card4.use || "매물").trim()} 제안서`.trim() ||
     dealcardWs.title ||
     "새 제안서(IM)";
 

@@ -376,7 +376,7 @@ export function NewsletterContentStepPanel({
           className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 flex flex-wrap items-center justify-between gap-2"
         >
           <span className="font-bold">
-            제목 또는 요약의 수치({crossSurfaceDivergences.map((d) => `${d.surfaceValues.join(", ")} ↔ ${d.issueValues.join(", ")}`).join(" / ")})가 본문 이슈와 다릅니다. 발행 전 같은 시점 숫자로 맞춰 주세요.
+            제목 또는 요약의 수치({crossSurfaceDivergences.map((d) => `${d.surfaceValues.join(", ")} ↔ ${d.issueValues.join(", ")}`).join(" / ")})가 본문 이슈와 다릅니다. 공개 링크 만들기 전 같은 시점 숫자로 맞춰 주세요.
           </span>
           {onReconcileSurfaceCounts && (
             <button
@@ -638,9 +638,13 @@ export function NewsletterContentStepPanel({
               const contentOnly = line.replace(/^[•·\-*▪▸]+\s*/, "").trim();
               return Math.max(acc, charLength(contentOnly));
             }, 0);
+            const hasPoliteSentence = normalizedLines.some((line) =>
+              /(?:다|요|죠)[.!?]?$/.test(line.replace(/^[•·\-*▪▸]+\s*/, "").trim()),
+            );
+            const effectiveLineMax = hasPoliteSentence ? 96 : MARKET_BRIEFING_LINE_MAX_CHARS;
             const isOverBudget =
               lineCount > MARKET_BRIEFING_MAX_LINES ||
-              maxLineChars > MARKET_BRIEFING_LINE_MAX_CHARS;
+              maxLineChars > effectiveLineMax;
 
             return (
               <div
@@ -656,7 +660,7 @@ export function NewsletterContentStepPanel({
                     htmlFor="newsletter-briefing-body"
                     className="block text-sm font-bold text-[#334155]"
                   >
-                    브리핑 내용 (3줄 요약 · 한 줄 {MARKET_BRIEFING_LINE_MAX_CHARS}자 이내)
+                    브리핑 내용 (3줄 요약 · 한 줄 {effectiveLineMax}자 이내)
                   </label>
                   <div className="flex items-center gap-1.5">
                     <span
@@ -669,7 +673,7 @@ export function NewsletterContentStepPanel({
                     >
                       {lineCount === 0
                         ? `0/${MARKET_BRIEFING_MAX_LINES}줄`
-                        : `${lineCount}/${MARKET_BRIEFING_MAX_LINES}줄 · 최대 ${maxLineChars}/${MARKET_BRIEFING_LINE_MAX_CHARS}자`}
+                        : `${lineCount}/${MARKET_BRIEFING_MAX_LINES}줄 · 최대 ${maxLineChars}/${effectiveLineMax}자`}
                     </span>
                     {briefingBody.length > 0 && (
                       <button

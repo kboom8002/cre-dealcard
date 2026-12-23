@@ -592,17 +592,21 @@ export async function runHybridMemoGenerationApi(
               ? "상업용 빌딩"
               : "임대형 빌딩";
         const resolvedUse = slotMapped.use || neutralPostureUse;
-        const resolvedGfaPyung = slotMapped.gfaPyung ?? enrichedMeta?.gfaPyeong;
-        const resolvedLandPyung = slotMapped.landAreaPyung ?? enrichedMeta?.landPyeong;
+        const memoDefersAreaToLedger =
+          /(?:면적|대지|연면적)[^\n.]{0,12}(?:대장\s*확인|확인\s*요|미정|별도\s*문의)/.test(rawMemoText);
+        const resolvedGfaPyung = slotMapped.gfaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.gfaPyeong);
+        const resolvedLandPyung = slotMapped.landAreaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.landPyeong);
         const resolvedArea =
           slotMapped.area ||
-          (slotMapped.posture === "value_add" && resolvedLandPyung
-            ? `토지면적 ${Math.round(resolvedLandPyung)}평`
-            : resolvedGfaPyung
-              ? `연면적 ${Math.round(resolvedGfaPyung)}평`
-              : resolvedLandPyung
-                ? `토지면적 ${Math.round(resolvedLandPyung)}평`
-                : slotMapped.area);
+          (memoDefersAreaToLedger
+            ? ""
+            : slotMapped.posture === "value_add" && resolvedLandPyung
+              ? `토지면적 ${Math.round(resolvedLandPyung)}평`
+              : resolvedGfaPyung
+                ? `연면적 ${Math.round(resolvedGfaPyung)}평`
+                : resolvedLandPyung
+                  ? `토지면적 ${Math.round(resolvedLandPyung)}평`
+                  : slotMapped.area);
 
         const factContext = [
           resolvedRegion,

@@ -998,6 +998,41 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
       existingDealCardWs?.draftPayload && typeof existingDealCardWs.draftPayload === 'object'
         ? existingDealCardWs.draftPayload
         : {};
+    const existingBrokerProfile =
+      existingDealCardWs?.draftPayload &&
+      typeof existingDealCardWs.draftPayload === 'object' &&
+      (existingDealCardWs.draftPayload as Record<string, any>).brokerProfile &&
+      typeof (existingDealCardWs.draftPayload as Record<string, any>).brokerProfile === 'object'
+        ? ((existingDealCardWs.draftPayload as Record<string, any>).brokerProfile as Record<string, any>)
+        : {};
+    // L9-P01-F02: 기존 대표자명/법정 정보를 IM 저장 시 빈 값으로 덮어쓰지 않도록 보존
+    const mergedBrokerProfile = {
+      ...existingBrokerProfile,
+      ...statutoryBrokerProfile,
+      representativeName:
+        statutoryBrokerProfile.representativeName ||
+        existingBrokerProfile.representativeName ||
+        existingBrokerProfile.representative_name ||
+        '',
+      representative_name:
+        statutoryBrokerProfile.representative_name ||
+        existingBrokerProfile.representative_name ||
+        existingBrokerProfile.representativeName ||
+        '',
+      representative:
+        statutoryBrokerProfile.representative ||
+        existingBrokerProfile.representative ||
+        existingBrokerProfile.representativeName ||
+        '',
+    };
+    // L9-P01-F02 / P02-F05 / P03-F02: 이미 고객 공개된 딜카드는 IM 저장만으로 publishedSnapshot(제목/대표자/면적/배지)을
+    // 말없이 교체하지 않고 기존 공개 스냅샷을 보존한다.
+    const preserveExistingPublishedSnapshot = Boolean(
+      existingDealCardWs &&
+        preservedStatus === 'sent' &&
+        existingDealCardWs.publishedSnapshot &&
+        typeof existingDealCardWs.publishedSnapshot === 'object',
+    );
     await upsertWorkspaceItem(supabase, {
       ...(existingDealCardWs?.id ? { id: existingDealCardWs.id } : {}),
       buildingId,
@@ -1010,27 +1045,31 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
       isAdmin,
       kind: 'dealcard',
       status: preservedStatus,
-      title: companionCard4.headline || `${companionCard4.region} ${companionCard4.use}`.trim(),
+      title: existingDealCardWs?.title && preservedStatus === 'sent'
+        ? existingDealCardWs.title
+        : companionCard4.headline || `${companionCard4.region} ${companionCard4.use}`.trim(),
       address: companionCard4.region,
       priceBand: companionCard4.priceBand,
       draftPayload: {
         ...existingDraftObj,
         card4: companionCard4,
-        brokerProfile: statutoryBrokerProfile,
+        brokerProfile: mergedBrokerProfile,
       },
       publishedSnapshot: existingDealCardWs
         ? preservedStatus === 'sent'
-          ? canPublishCompanionDealCard
-            ? buildSanitizedDealCardPublicSnapshot({
-                card4: companionCard4,
-                brokerProfile: statutoryBrokerProfile,
-              })
-            : (existingDealCardWs.publishedSnapshot ?? null)
+          ? preserveExistingPublishedSnapshot
+            ? existingDealCardWs.publishedSnapshot
+            : canPublishCompanionDealCard
+              ? buildSanitizedDealCardPublicSnapshot({
+                  card4: companionCard4,
+                  brokerProfile: mergedBrokerProfile,
+                })
+              : (existingDealCardWs.publishedSnapshot ?? null)
           : null
         : canPublishCompanionDealCard
           ? buildSanitizedDealCardPublicSnapshot({
               card4: companionCard4,
-              brokerProfile: statutoryBrokerProfile,
+              brokerProfile: mergedBrokerProfile,
             })
           : null,
       docHash: companionCard4.card4_hash,

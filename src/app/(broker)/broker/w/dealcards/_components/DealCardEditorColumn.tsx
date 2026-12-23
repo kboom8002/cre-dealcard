@@ -364,7 +364,7 @@ export function DealCardEditorColumn({
                     data-testid="dealcard-inline-published-clean-label"
                     className="text-sm font-bold"
                   >
-                    {TERMS.statusPublished} · 링크 공개 중 ({TERMS.statusReflectedOnCustomer})
+                    고객 공개 중 · 링크 보낸 분만 열람 ({TERMS.statusReflectedOnCustomer})
                   </p>
                   {Array.isArray(activeItem?.deliveryLogs) && activeItem.deliveryLogs.length > 0 && (
                     <p

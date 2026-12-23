@@ -16,6 +16,17 @@ function normalizeTone(raw: unknown, idx: number): 'amber' | 'sky' | 'mint' {
   return idx === 1 ? 'sky' : idx === 2 ? 'mint' : 'amber';
 }
 
+function sanitizeRawPostureTerms(text: string): string {
+  if (!text) return '';
+  return text
+    .replace(/\b(?:owner_occupied|owner_occupier)\s*(?:운용\s*유형|포스처)?/gi, '사옥용')
+    .replace(/\b(?:core_income)\s*(?:운용\s*유형|포스처)?/gi, '임대수익용')
+    .replace(/\b(?:value_add|development)\s*(?:운용\s*유형|포스처)?/gi, '가치개선·개발용')
+    .replace(/\bincome\s*운용\s*유형/gi, '임대수익용')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function coerceAxiosHighlightArray(
   raw: unknown,
   options?: { excludeDefaultSamples?: boolean }
@@ -30,8 +41,10 @@ export function coerceAxiosHighlightArray(
       if (!trimmed) continue;
       if (excludeSamples && DEFAULT_SAMPLE_HEADLINE_SET.has(trimmed)) continue;
       const emSplit = trimmed.split(/\s*[—–]\s*/);
-      const headline = (emSplit[0] || trimmed).trim();
-      const brief = emSplit.length > 1 ? emSplit.slice(1).join(' — ').trim() : '';
+      const headline = sanitizeRawPostureTerms((emSplit[0] || trimmed).trim());
+      const brief = sanitizeRawPostureTerms(
+        emSplit.length > 1 ? emSplit.slice(1).join(' — ').trim() : ''
+      );
       out.push({
         headline,
         brief,
@@ -41,13 +54,13 @@ export function coerceAxiosHighlightArray(
     }
     if (item && typeof item === 'object') {
       const rec = item as Record<string, unknown>;
-      const headline = typeof rec.headline === 'string' ? rec.headline.trim() : '';
-      const brief = typeof rec.brief === 'string' ? rec.brief.trim() : '';
+      const headline = typeof rec.headline === 'string' ? sanitizeRawPostureTerms(rec.headline.trim()) : '';
+      const brief = typeof rec.brief === 'string' ? sanitizeRawPostureTerms(rec.brief.trim()) : '';
       if (!headline && !brief) continue;
       if (excludeSamples && DEFAULT_SAMPLE_HEADLINE_SET.has(headline)) continue;
       const bullets = Array.isArray(rec.bullets)
         ? rec.bullets
-            .map((b) => (typeof b === 'string' ? b.trim() : ''))
+            .map((b) => (typeof b === 'string' ? sanitizeRawPostureTerms(b.trim()) : ''))
             .filter(Boolean)
         : undefined;
       out.push({

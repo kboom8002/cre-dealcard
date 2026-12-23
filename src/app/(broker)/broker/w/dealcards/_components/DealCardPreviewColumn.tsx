@@ -40,6 +40,8 @@ export interface DealCardPreviewColumnProps {
   imTargetHref?: string;
   imTargetStatus?: "linked" | "ambiguous" | "none";
   onOpenImTarget?: (href: string) => void;
+  onCreateLinkedIm?: () => void;
+  isCreatingIm?: boolean;
   onStartInput: () => void;
   onResyncPublished: () => void;
   onSkipMemoManual: () => void;
@@ -72,6 +74,8 @@ export function DealCardPreviewColumn({
   imTargetHref,
   imTargetStatus,
   onOpenImTarget,
+  onCreateLinkedIm,
+  isCreatingIm = false,
   onStartInput,
   onResyncPublished,
   onSkipMemoManual,
@@ -302,7 +306,7 @@ export function DealCardPreviewColumn({
               data-testid="dealcard-published-clean-badge"
               className="inline-flex items-center rounded-[4px] border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-extrabold text-emerald-900"
             >
-              {TERMS.statusPublished} · 링크 공개 중
+              고객 공개 중 · 링크 보낸 분만 열람
             </span>
           </div>
           <div className="flex flex-col sm:flex-row flex-wrap gap-2">
@@ -311,25 +315,38 @@ export function DealCardPreviewColumn({
                 imTargetHref || `/broker/w/im?buildingId=${encodeURIComponent(normalizedDealId)}`;
               const resolvedImStatus =
                 imTargetStatus ?? (linkedImSummary ? "linked" : "none");
-              const handoffImLabel =
-                resolvedImStatus === "linked"
+              const handoffImLabel = isCreatingIm
+                ? "공부·장점 불러오는 중…"
+                : resolvedImStatus === "linked"
                   ? "이 매물 제안서(IM) 열기 →"
                   : resolvedImStatus === "ambiguous"
-                  ? "제안서(IM) 버전 선택 →"
-                  : "이 매물로 제안서(IM) 만들기 →";
+                    ? "제안서(IM) 버전 선택 →"
+                    : "이 매물로 제안서(IM) 만들기 →";
               return (
                 <Link
                   href={resolvedImHref}
                   data-testid="dealcard-handoff-im-link"
+                  aria-disabled={isCreatingIm ? "true" : undefined}
                   onClick={(e) => {
-                    if (!onOpenImTarget) return;
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
                       return;
                     }
+                    if (isCreatingIm) {
+                      e.preventDefault();
+                      return;
+                    }
+                    if (resolvedImStatus === "none" && onCreateLinkedIm) {
+                      e.preventDefault();
+                      onCreateLinkedIm();
+                      return;
+                    }
+                    if (!onOpenImTarget) return;
                     e.preventDefault();
                     onOpenImTarget(resolvedImHref);
                   }}
-                  className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white transition"
+                  className={`inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-sm font-extrabold text-white transition ${
+                    isCreatingIm ? "opacity-60 pointer-events-none" : ""
+                  }`}
                 >
                   {handoffImLabel}
                 </Link>

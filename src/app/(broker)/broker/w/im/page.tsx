@@ -4881,7 +4881,13 @@ function ImWorkspaceInner() {
                   이 제안서를 찾을 수 없습니다
                 </h2>
                 <p className="text-sm font-semibold text-amber-950 break-keep">
-                  요청한 제안서(<span className="font-mono">{missingTargetBuildingId}</span>)를 현재 목록에서 찾지 못했습니다. 다른 제안서로 자동 전환하지 않고 편집·공유를 잠금 처리했습니다.
+                  {missingTargetBuildingId && /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(missingTargetBuildingId)
+                    ? "요청하신 제안서를 현재 목록에서 찾지 못했습니다. 다른 제안서로 자동 전환하지 않고 편집·공유를 잠금 처리했습니다."
+                    : (
+                      <>
+                        요청한 제안서(<span className="font-mono">{missingTargetBuildingId}</span>)를 현재 목록에서 찾지 못했습니다. 다른 제안서로 자동 전환하지 않고 편집·공유를 잠금 처리했습니다.
+                      </>
+                    )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2.5">

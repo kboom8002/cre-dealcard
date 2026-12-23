@@ -946,8 +946,14 @@ export function mergeExistingCompanionCard4(params: {
 
   const existingHeadlineRaw =
     typeof existingPayload.headline === 'string' ? existingPayload.headline.trim() : '';
+  const strippedExistingHeadline = existingHeadlineRaw
+    ? stripBlindIdentifiers(existingHeadlineRaw).trim()
+    : '';
+  // L9-P02-F05: IM 제목과 기존 딜카드 제목이 같아 stripBlindIdentifiers가 '해당 건물'로 뭉개 버리는 역변조 방지
   const preservedHeadline = existingHeadlineRaw
-    ? stripBlindIdentifiers(existingHeadlineRaw) || existingHeadlineRaw
+    ? strippedExistingHeadline && strippedExistingHeadline !== '해당 건물'
+      ? strippedExistingHeadline
+      : existingHeadlineRaw
     : generatedCard4.headline;
 
   const existingUseRaw =

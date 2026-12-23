@@ -541,14 +541,23 @@ export function computeNonCompensatoryOverall5(
     scores.U3_blindSecurityAndDataHonesty,
     scores.U4_deliverableEditorialAesthetics,
     scores.U5_fourDoorContinuityAndRecovery,
+  ].filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const minScore = vals.length > 0 ? Math.min(...vals) : 1;
+  const weightEntries: Array<[number | null | undefined, number]> = [
+    [scores.U1_spatialConstancyAndHierarchy, 0.2],
+    [scores.U2_koreanBrokerLexiconAndClarity, 0.18],
+    [scores.U3_blindSecurityAndDataHonesty, 0.24],
+    [scores.U4_deliverableEditorialAesthetics, 0.2],
+    [scores.U5_fourDoorContinuityAndRecovery, 0.18],
   ];
-  const minScore = Math.min(...vals);
+  const validWeightEntries = weightEntries.filter(
+    (entry): entry is [number, number] => typeof entry[0] === 'number' && Number.isFinite(entry[0]),
+  );
+  const weightSum = validWeightEntries.reduce((s, [, w]) => s + w, 0);
   const weightedMean =
-    scores.U1_spatialConstancyAndHierarchy * 0.2 +
-    scores.U2_koreanBrokerLexiconAndClarity * 0.18 +
-    scores.U3_blindSecurityAndDataHonesty * 0.24 +
-    scores.U4_deliverableEditorialAesthetics * 0.2 +
-    scores.U5_fourDoorContinuityAndRecovery * 0.18;
+    weightSum > 0
+      ? validWeightEntries.reduce((s, [v, w]) => s + v * w, 0) / weightSum
+      : 1;
 
   // Non-compensatory Attractor cap: catastrophic axis drags total down
   let score = minScore < 2.5 ? Math.min(weightedMean, minScore + 0.4) : weightedMean;
@@ -592,8 +601,10 @@ export function validateL9AgentReport(raw: unknown): {
   if (!scores || typeof scores !== 'object') {
     errors.push('Missing expertScores5 object');
   } else {
+    const isAbandoned = Boolean(obj.abandonedAtStep) || obj.overallCompletedAll6Steps === false;
     for (const k of scoreKeys) {
       const v = scores[k];
+      if (v === null && isAbandoned) continue;
       if (typeof v !== 'number' || !Number.isFinite(v) || v < 1 || v > 5) {
         errors.push(`expertScores5.${k} must be a number in [1, 5]`);
       }
@@ -623,7 +634,14 @@ export function validateL9AgentReport(raw: unknown): {
       }
       if (
         item.governanceScope !== 'auto_patchable' &&
-        item.governanceScope !== 'human_tier1_2_decision'
+        item.governanceScope !== 'human_tier1_2_decision' &&
+        item.governanceScope !== 'human_review_required' &&
+        item.governanceScope !== 'needs_human_review'
+      ) {
+        item.governanceScope = 'human_tier1_2_decision';
+      } else if (
+        item.governanceScope === 'human_review_required' ||
+        item.governanceScope === 'needs_human_review'
       ) {
         item.governanceScope = 'human_tier1_2_decision';
       }

@@ -322,7 +322,15 @@ export function buildAuthoritativeImFactSheet(
   const blindAddressLabel = stripLotNumberForPublicCopy(input.address) || regionLabel;
   if (input.address) lines.push(`- 소재지: ${blindAddressLabel} (권역: ${regionLabel})`);
   if (input.title) lines.push(`- 건물명: ${input.title}`);
-  lines.push(`- 매물 운용 유형: ${canonicalPosture}`);
+  const postureLabelKo: Record<string, string> = {
+    income: '임대수익용',
+    owner_occupied: '사옥용',
+    development: '가치개선·개발용',
+    value_add: '가치개선·개발용',
+    operating: '운영형',
+    trading: '매매차익형',
+  };
+  lines.push(`- 매물 운용 유형: ${postureLabelKo[canonicalPosture] || '임대수익용'}`);
   if (askingPriceManwon > 0) {
     lines.push(
       `- 매매 희망가: ${askingPriceEokText} (${askingPriceManwon.toLocaleString()}만원)`,

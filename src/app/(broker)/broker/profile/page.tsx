@@ -235,9 +235,9 @@ export default function BrokerProfilePage() {
       // Section 1
       const cleanDisp = String(data.display_name ?? '').trim();
       const cleanRep = String(data.broker?.representative_name ?? '').trim();
-      const selfRep = Boolean(cleanDisp && (!cleanRep || cleanRep === cleanDisp));
+      const selfRep = Boolean(cleanDisp && cleanRep && cleanRep === cleanDisp);
       setDisplayName(data.display_name ?? '');
-      setRepresentativeName(cleanRep || (selfRep ? cleanDisp : ''));
+      setRepresentativeName(cleanRep);
       setIsSelfRepresentative(selfRep);
       setPhone(data.phone ?? '');
       setCompany(data.company ?? '');

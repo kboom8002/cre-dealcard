@@ -62,7 +62,38 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const siteUrl = getCanonicalSiteUrl();
 
   if (data && !(data as any).isRevoked) {
-    const ogTitle = data.ogTitle || `${data.blindName} — ${data.priceBand} 매물 제안서`;
+    const safeAreaLabel = (data.areaSignal || "핵심 권역").trim();
+    const safeAssetLabel = (data.assetType || "빌딩").trim();
+    const genericTitleRe = /^(?:상업용|근생|근생·임대|임대형|임대수익형|사옥형|개발형|밸류애드|꼬마|중소형|신축|리모델링)\s*빌딩$/;
+    const rawCandidate = (data.ogTitle || "").trim();
+    const rawBlind = (data.blindName || "").trim();
+    const looksLikePrivateName = (text: string) => {
+      if (!text) return true;
+      const tokens = text.split(/\s+/);
+      return tokens.some(
+        (tok) =>
+          /(?:빌딩|타워|프라자|플라자|스퀘어|오피스텔|맨션|하우스|팰리스|아르누보)$/.test(tok) &&
+          !genericTitleRe.test(tok) &&
+          !/^(?:근생|임대|사옥|개발|꼬마|상업용|중소형|신축|해당)빌딩$/.test(tok) &&
+          tok.length >= 4
+      );
+    };
+    const isPrivateFullNameLeak = (text: string) =>
+      Boolean(
+        data.fullName &&
+          data.fullName.trim().length >= 3 &&
+          !genericTitleRe.test(data.fullName.trim()) &&
+          text.includes(data.fullName.trim()) &&
+          looksLikePrivateName(data.fullName.trim())
+      );
+    const safeBlindName =
+      !rawBlind || looksLikePrivateName(rawBlind) || isPrivateFullNameLeak(rawBlind)
+        ? `${safeAreaLabel} ${safeAssetLabel}`.trim()
+        : rawBlind;
+    const ogTitle =
+      rawCandidate && !looksLikePrivateName(rawCandidate) && !isPrivateFullNameLeak(rawCandidate)
+        ? rawCandidate
+        : `${safeBlindName} — ${data.priceBand} 매물 제안서`;
     const ogDesc = data.ogDescription || `${data.areaSignal} · ${data.assetType} · 모바일 매물 제안서`;
     const ogImageUrl = `${siteUrl}/api/og/deal/${buildingId}?type=im`;
 

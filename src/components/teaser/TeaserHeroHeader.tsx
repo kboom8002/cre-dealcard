@@ -130,7 +130,15 @@ export function TeaserHeroHeader({
           const fallbackTiles = [];
           if (bandedPrice) fallbackTiles.push({ emoji: "💰", label: "매각가", value: bandedPrice });
           if (bandedCapRate) fallbackTiles.push({ emoji: "📈", label: "수익률", value: bandedCapRate });
-          if (bandedArea) fallbackTiles.push({ emoji: "📐", label: "연면적", value: bandedArea });
+          if (bandedArea) {
+            const trimmedArea = bandedArea.trim();
+            const fallbackAreaLabel = /^대지(?=\s|$|[0-9약])/.test(trimmedArea)
+              ? "대지"
+              : /^토지(?=\s|$|[0-9약])/.test(trimmedArea)
+              ? "토지"
+              : "연면적";
+            fallbackTiles.push({ emoji: "📐", label: fallbackAreaLabel, value: bandedArea });
+          }
           if (vacancyLabel) fallbackTiles.push({ emoji: "🏢", label: "공실", value: vacancyLabel });
           validTiles = filterValidTiles(fallbackTiles);
         }

@@ -5374,6 +5374,10 @@ function DealCardsWorkspaceInner() {
       hideModeTabs={true}
       imTargetHref={linkedImTarget.href}
       imTargetStatus={linkedImTarget.status}
+      isCreatingIm={isCreatingLinkedIm}
+      onCreateLinkedIm={() => {
+        void handleCreateLinkedIm();
+      }}
       onOpenImTarget={(href) => {
         void handleOpenImTarget(href);
       }}

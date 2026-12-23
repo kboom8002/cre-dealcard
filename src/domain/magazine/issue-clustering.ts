@@ -1057,7 +1057,8 @@ export function formatMarketBriefingBulletLine(
 ): string {
   const stripped = humanizeBuyerCopy(decodeBasicEntities(rawLine))
     .replace(/^[•·\-*▪▸●▶■]+\s*/, '')
-    .replace(/^\d+[.)]\s*/, '')
+    // L9-P05/P06/P07/P08/P09/P01: 소수점 수치("21.53%p", "0.60%")의 정수부("21.")가 번호 목록으로 오인·삭제되지 않도록 공백 경계 필수
+    .replace(/^\d+[.)](?!\d)\s+/, '')
     .replace(BRIEFING_INLINE_PREFIX_RE, '')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
     .replace(/감정평가\s*세금/g, '감정평가 세액')
@@ -1074,13 +1075,15 @@ export function formatMarketBriefingBulletLine(
   const unquoted = stripWrappingQuotes(stripped);
   const isPoliteDeclarativeSentence = /(?:다|요|죠)[.!?]?$/.test(unquoted);
   if (isPoliteDeclarativeSentence) {
+    // v11.5 BLUF 완결 경어체 문장은 44자 명사 절단(compressKoreanTitle)으로 추락하지 않도록 96자까지 허용하고 종결어미를 보존
     const sentenceBudget =
-      maxContentChars === MARKET_BRIEFING_LINE_MAX_CHARS ? 60 : maxContentChars;
+      maxContentChars === MARKET_BRIEFING_LINE_MAX_CHARS ? 96 : Math.max(maxContentChars, 96);
     if (charLength(unquoted) <= sentenceBudget) {
       return `• ${/[.!?]$/.test(unquoted) ? unquoted : `${unquoted}.`}`;
     }
     const condensed = condenseSentence(unquoted, sentenceBudget);
     if (condensed) return `• ${condensed}`;
+    return `• ${/[.!?]$/.test(unquoted) ? unquoted : `${unquoted}.`}`;
   }
 
   const compressed = compressKoreanTitle(unquoted, maxContentChars);

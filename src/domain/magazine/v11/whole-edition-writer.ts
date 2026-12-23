@@ -153,11 +153,30 @@ export function materializeDraftFromLlmOutput(
         ? raw.headlineChunks.map(normalizeKoreanNumberCommas)
         : splitHeadlineChunksFallback(boundHeadline.text);
 
+    // L9-P06-F07 / P02-F10: R-ONE 공실률·임대료 비교나 오피스/상가 거래 카드를 'culture_lifestyle'로 오분류하지 않도록 결정론 보정
+    const cardTextForChannel = `${raw.headline} ${raw.zoneA} ${leadFact?.metric ?? ""}`;
+    const resolvedChannel =
+      leadFact?.asset === "regional_anchor_rone" ||
+      /(?:공실률|중대형\s*상가|소규모\s*상가|임대료|상권|리테일)/.test(cardTextForChannel)
+        ? "commercial_trend"
+        : leadFact?.asset === "regional_anchor_finance" ||
+            /(?:국고채|기업대출|기준금리|대출\s*금리|월\s*이자|대환|RTI)/.test(cardTextForChannel)
+          ? "economy_finance"
+          : /(?:종부세|별도합산|상속세|증여세|취득세|보유세|세법|감정평가)/.test(cardTextForChannel)
+            ? "tax_wealth"
+            : leadFact?.asset === "regional_anchor_tx" ||
+                /(?:통건물|신축공사|공사\s*계약|업무시설|오피스\s*거래|대지\s*평당)/.test(cardTextForChannel)
+              ? "real_estate"
+              : raw.channel === "culture_lifestyle" &&
+                  !/(?:전시|미술|갤러리|공연|카페|건축상|문화|디자인|라이프)/.test(cardTextForChannel)
+                ? "real_estate"
+                : raw.channel ?? "real_estate";
+
     return {
       id: raw.id,
       eventId: raw.eventId,
       leadFactId: raw.leadFactId,
-      channel: raw.channel,
+      channel: resolvedChannel,
       memoTone: raw.memoTone,
       headline: {
         text: boundHeadline.text,

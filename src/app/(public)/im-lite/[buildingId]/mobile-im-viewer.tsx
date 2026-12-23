@@ -117,7 +117,7 @@ const VIEWER_CATEGORY_KO: Record<string, string> = {
   floor_plan: "평면도",
   floorplan: "평면도",
   map: "위치 지도",
-  location_map: "위치도",
+  location_map: "위치 지도",
   cadastral: "지적도",
 };
 
@@ -2526,9 +2526,21 @@ export function MobileIMViewer({
                 if (rentRows.length > 0 && confirmedCount === 0 && monthlyRentDisplayManwon <= 0) {
                   return "임대 내역 확인 중";
                 }
+                const hasUnconfirmedRows = rentRows.some((r: any) => {
+                  const rawSt = String(r?.status || "").trim().toLowerCase();
+                  if (rawSt === "unconfirmed") return true;
+                  if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse") return false;
+                  const dep = Number(r?.depositManwon ?? r?.deposit_manwon ?? r?.depositKrw ?? 0);
+                  const rent = Number(r?.monthlyRentManwon ?? r?.monthly_rent_manwon ?? r?.rentKrw ?? 0);
+                  return dep <= 0 && rent <= 0;
+                });
                 const occPart =
-                  typeof occupancyRatePct === "number" && confirmedCount > 0
+                  !hasUnconfirmedRows &&
+                  typeof occupancyRatePct === "number" &&
+                  confirmedCount > 0
                     ? ` · 임대율 ${occupancyRatePct.toFixed(1).replace(/\.0$/, "")}%`
+                    : hasUnconfirmedRows && confirmedCount > 0
+                    ? ` · 확인 ${confirmedCount}/${rentRows.length}호실`
                     : "";
                 return `월 수익 합계: ${monthlyRentDisplayManwon.toLocaleString()}만원${occPart}`;
               })()}
@@ -2615,7 +2627,7 @@ export function MobileIMViewer({
                     const rentCellText = isUnconfirmedRow
                       ? "확인 중"
                       : rawRowStatus === "jeonse"
-                      ? "전세(0)"
+                      ? "전세 (월세 없음)"
                       : rentManwon.toLocaleString();
                     const rawExpiry = String(
                       r.leaseExpiry ?? r.expiryDate ?? r.expiry_date ?? r.lease_end ?? ""
@@ -2838,7 +2850,9 @@ export function MobileIMViewer({
                   : `${eqMan.toLocaleString("ko-KR")}만 원`;
               return (
                 <div className="flex justify-between gap-3 text-base">
-                  <span className="text-[#334155]">예상 자기자본 (실투자금 추정)</span>
+                  <span className="text-[#334155]">
+                    예상 자기자본 (실투자금 추정 · 대출 60%·보증금 차감 가정)
+                  </span>
                   <strong className="text-[#0F172A] tabular-nums text-right">
                     {formattedEq}
                   </strong>

@@ -1696,8 +1696,8 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
     !/^(?:연면적|토지면적|대지면적|토지|대지)?\s*0\s*평$/.test(rawBandedArea);
   const isHiddenInquiryArea = rawBandedArea === "별도 문의";
   const isLandArea =
-    /^(?:토지면적|토지|대지면적|대지)\b/.test(rawBandedArea) ||
-    (!/^연면적\b/.test(rawBandedArea) &&
+    /^(?:토지면적|토지|대지면적|대지)(?=\s|$|[0-9약])/.test(rawBandedArea) ||
+    (!/^연면적(?=\s|$|[0-9약])/.test(rawBandedArea) &&
       !isHiddenInquiryArea &&
       (hero.posture === "development" || hero.posture === "value_add"));
   const areaFieldLabel = isHiddenInquiryArea

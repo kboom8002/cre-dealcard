@@ -4,6 +4,8 @@ import { requireBroker } from "@/lib/auth-guard";
 import { enforceBrokerAiQuota, AI_SERVER_UNAVAILABLE_KO, isLLMMockNotAllowedError } from "@/lib/ai-quota-guard";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
+  DEFAULT_PREFERRED_REGIONS,
+  inferPreferredRegionsFromOfficeAddress,
   normalizePreferredChannels,
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
@@ -88,7 +90,14 @@ export async function POST(req: NextRequest) {
   }
 
   const input = parsed.data;
-  const preferredRegions = normalizePreferredRegions(input.preferredRegions);
+  const requestedRegionsRaw = Array.isArray(input.preferredRegions)
+    ? input.preferredRegions.map((s) => String(s || "").trim()).filter(Boolean)
+    : [];
+  const isGenericDefaultRegions =
+    requestedRegionsRaw.length === 0 ||
+    (requestedRegionsRaw.length === DEFAULT_PREFERRED_REGIONS.length &&
+      DEFAULT_PREFERRED_REGIONS.every((r) => requestedRegionsRaw.includes(r)));
+  let preferredRegions = normalizePreferredRegions(input.preferredRegions);
   const preferredChannels = normalizePreferredChannels(input.preferredChannels);
   const issueDate = input.issueDate || todayKst();
   const monthLabel =
@@ -98,6 +107,19 @@ export async function POST(req: NextRequest) {
   const supabase = createServiceClient();
 
   try {
+    if (isGenericDefaultRegions) {
+      const { data: bpRow } = await supabase
+        .from("broker_profiles")
+        .select("office_address")
+        .eq("user_id", auth.user.id)
+        .maybeSingle();
+      const inferred = inferPreferredRegionsFromOfficeAddress(
+        (bpRow as { office_address?: string | null } | null)?.office_address,
+      );
+      if (inferred && inferred.length > 0) {
+        preferredRegions = normalizePreferredRegions(inferred);
+      }
+    }
     const [recentClusters, styleProfile, cadenceDigest] = await Promise.all([
       loadBrokerRecentEventClusterIds(supabase, [auth.user.id], 3),
       loadBrokerStyleProfile(supabase, auth.user.id).catch(() => null),

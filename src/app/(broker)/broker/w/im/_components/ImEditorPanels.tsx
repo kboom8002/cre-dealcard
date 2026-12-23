@@ -2240,7 +2240,7 @@ export function ImEditorPanels({
             className="text-sm font-semibold text-[#515154]"
           >
             {!address.trim() || askingPriceManwon <= 0
-              ? "임대차표부터 먼저 입력할 수 있어요 · 발행 전 주소와 희망 매매가가 필요합니다"
+              ? "임대차표부터 먼저 입력할 수 있어요 · 공개 링크 만들기 전 주소와 희망 매매가가 필요합니다"
               : "✓ 기본 정보 입력이 완료되었습니다."}
           </span>
           <button
@@ -4507,21 +4507,21 @@ export function ImEditorPanels({
             )}
           </div>
 
-          {/* UX-04: 발행 전 최종 검토 · 판본 비교 요약 카드 */}
+          {/* UX-04: 공개 링크 만들기 전 최종 검토 · 판본 비교 요약 카드 */}
           <div
             data-testid="im-step4-publish-review-card"
             className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-extrabold text-[#0F172A]">
-                발행 전 최종 검토 · 판본 비교
+                공개 링크 만들기 전 최종 검토 · 판본 비교
               </h3>
               <span className="rounded-[8px] border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
                 {currentItem?.status === "published"
                   ? currentItem.hasUnpublishedEdits || currentItem.isDirty
                     ? "수정 초안 미반영 상태"
                     : "고객 공개본과 일치"
-                  : "신규 발행 대기 초안"}
+                  : "신규 공개 대기 초안"}
               </span>
             </div>
 

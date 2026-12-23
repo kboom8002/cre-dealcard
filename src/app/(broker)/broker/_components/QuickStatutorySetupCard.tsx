@@ -25,10 +25,10 @@ export function QuickStatutorySetupCard({
   const [isSelfRepresentative, setIsSelfRepresentative] = useState<boolean>(() => {
     const cleanRep = (init.representativeName || "").trim();
     const cleanDisp = (init.displayName || "").trim();
-    return !cleanRep || cleanRep === cleanDisp;
+    return Boolean(cleanDisp && cleanRep && cleanRep === cleanDisp);
   });
   const [representativeName, setRepresentativeName] = useState(
-    init.representativeName || init.displayName || "",
+    (init.representativeName || "").trim(),
   );
   const [officeRegNumber, setOfficeRegNumber] = useState(init.officeRegNumber || "");
   const [officeAddress, setOfficeAddress] = useState(init.officeAddress || "");
