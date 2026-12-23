@@ -103,6 +103,7 @@ import {
   runHybridMemoGenerationApi,
   type BrokerProfileSummary,
   type BuildingListItem,
+  hasCustomerVisibleCard4Diff,
   type DealCardPendingDeleteTarget,
   type ScopedUnconvertedMemoItem,
 } from "./_components/dealcards-types";
@@ -3908,6 +3909,11 @@ function DealCardsWorkspaceInner() {
           return;
         }
       }
+      const activeMemoText =
+        (typeof currentItem?.memoText === "string" && currentItem.memoText.trim()) ||
+        (typeof memoTextareaRef.current?.value === "string" &&
+          memoTextareaRef.current.value.trim()) ||
+        "";
       const res = await fetch("/api/broker/workspace/im/from-dealcard", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -3918,6 +3924,7 @@ function DealCardsWorkspaceInner() {
             ? { exactAddress: currentItem.exactAddress.trim() }
             : {}),
           ...(currentItem?.pnu?.trim() ? { pnu: currentItem.pnu.trim() } : {}),
+          ...(activeMemoText ? { memoText: activeMemoText } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
@@ -4668,10 +4675,11 @@ function DealCardsWorkspaceInner() {
   const hasSnapshotDiffFromPublished = Boolean(
     activeItem?.status === "sent" &&
       ((activeItem as HydratedDealCardItem | null)?.hasUnpublishedEdits ||
-        (activeItem?.publishedHeadline &&
-          activeItem.publishedHeadline.trim() !== (effectiveCard4.headline || "").trim()) ||
-        (activeItem?.publishedCard4 &&
-          JSON.stringify(activeItem.publishedCard4) !== JSON.stringify(effectiveCard4)))
+        hasCustomerVisibleCard4Diff(
+          activeItem?.publishedCard4,
+          effectiveCard4,
+          activeItem?.publishedHeadline,
+        ))
   );
 
   const isSentDirty = Boolean(

@@ -25,7 +25,7 @@ export function describeSaveStatus(
     case 'conflict':
       return { label: '다른 곳에서 수정됨', tone: 'error' };
     case 'locked':
-      return { label: '발행됨 · 수정 잠금', tone: 'neutral' };
+      return { label: '발송 완료 · 수정 잠금', tone: 'neutral' };
     default:
       return { label: lastSavedAt ? `저장됨 · ${formatSavedTime(lastSavedAt)}` : '자동 저장 켜짐', tone: 'neutral' };
   }

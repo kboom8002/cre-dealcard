@@ -456,7 +456,7 @@ export function TrendsWorkspaceClient({
           {topicGroup !== "전체" ? ` · ${topicGroup}` : ""}
         </span>
         <span className="shrink-0 text-[#334155]">
-          {mobileFilterOpen ? "필터 접기 ▴" : "필터 ▾"}
+          {mobileFilterOpen ? "조건 접기 ▴" : "조건별 보기 ▾"}
         </span>
       </button>
 

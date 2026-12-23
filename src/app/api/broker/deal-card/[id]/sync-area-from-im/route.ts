@@ -101,6 +101,9 @@ export async function POST(
       ...existingCard4,
       area: areaBand,
       gfaPyung,
+      // Protect broker-confirmed headline and building use from being overwritten during area-only sync
+      ...(existingCard4.headline ? { headline: existingCard4.headline } : {}),
+      ...(existingCard4.use ? { use: existingCard4.use } : {}),
       ...(typeof targetLandAreaPyung === "number" && targetLandAreaPyung > 0
         ? { landAreaPyung: Number(targetLandAreaPyung.toFixed(1)) }
         : {}),

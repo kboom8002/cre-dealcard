@@ -11,7 +11,7 @@ import {
   aggregateL9ReportsWithPScore,
   validateL9AgentReport,
   type L9BrowserAgentReport,
-} from '../../src/lib/qa/l9-orthogonal-browser-uat';
+} from '../../src/lib/qa/l9-orthogonal-browser-uat.ts';
 
 function main() {
   const dirArg = process.argv.find((a) => a.startsWith('--dir='))?.split('=')[1];

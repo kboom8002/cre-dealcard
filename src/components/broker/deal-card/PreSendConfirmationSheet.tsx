@@ -1275,10 +1275,10 @@ export function PreSendConfirmationSheet({
                 }`}
               >
                 <span data-testid="presend-bottom-version-badge">
-                  현재 공개본 v{publishedVersion}
+                  현재 공개본
                   {effectivePublishedSummary.hasUnpublishedEdits
-                    ? ` · 아래 버튼은 수정 중인 초안이 아닌 현재 공개본(v${publishedVersion})을 공유·복사합니다`
-                    : ` · 최신 공개본(v${publishedVersion}) 기준 공유·복사`}
+                    ? " · 아래 버튼은 수정 중인 초안이 아닌 현재 고객이 보는 공개본을 공유·복사합니다"
+                    : " · 최신 공개본 기준 공유·복사"}
                 </span>
               </div>
             )}
@@ -1300,7 +1300,7 @@ export function PreSendConfirmationSheet({
               </span>
               {effectivePublishedSummary.isPublished && (
                 <span className="rounded-[4px] bg-slate-900/10 px-1.5 py-0.5 text-sm font-bold">
-                  현재 공개본 v{publishedVersion}
+                  현재 공개본
                 </span>
               )}
             </button>

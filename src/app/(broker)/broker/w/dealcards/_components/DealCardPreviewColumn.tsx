@@ -305,14 +305,7 @@ export function DealCardPreviewColumn({
               {TERMS.statusPublished} · 링크 공개 중
             </span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={`/broker/w/newsletter?addDealId=${encodeURIComponent(normalizedDealId)}`}
-              data-testid="dealcard-handoff-newsletter-link"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
-            >
-              이번 호 부동산뉴스 초안에 담기 →
-            </Link>
+          <div className="flex flex-col sm:flex-row flex-wrap gap-2">
             {(() => {
               const resolvedImHref =
                 imTargetHref || `/broker/w/im?buildingId=${encodeURIComponent(normalizedDealId)}`;
@@ -320,10 +313,10 @@ export function DealCardPreviewColumn({
                 imTargetStatus ?? (linkedImSummary ? "linked" : "none");
               const handoffImLabel =
                 resolvedImStatus === "linked"
-                  ? "연결된 제안서(IM) 열기 →"
+                  ? "이 매물 제안서(IM) 열기 →"
                   : resolvedImStatus === "ambiguous"
                   ? "제안서(IM) 버전 선택 →"
-                  : "제안서(IM) 만들기 →";
+                  : "이 매물로 제안서(IM) 만들기 →";
               return (
                 <Link
                   href={resolvedImHref}
@@ -336,12 +329,19 @@ export function DealCardPreviewColumn({
                     e.preventDefault();
                     onOpenImTarget(resolvedImHref);
                   }}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
+                  className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-extrabold text-white transition"
                 >
                   {handoffImLabel}
                 </Link>
               );
             })()}
+            <Link
+              href={`/broker/w/newsletter?addDealId=${encodeURIComponent(normalizedDealId)}`}
+              data-testid="dealcard-handoff-newsletter-link"
+              className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
+            >
+              이번 호 부동산뉴스 초안에 담기 →
+            </Link>
           </div>
         </div>
       )}

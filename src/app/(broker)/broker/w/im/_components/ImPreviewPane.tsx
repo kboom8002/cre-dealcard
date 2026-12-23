@@ -754,7 +754,11 @@ export function ImPreviewPane({
                 </div>
                 <div className="flex justify-between font-extrabold text-[#065F46] pt-1 border-t border-emerald-200/80">
                   <span>현행 임대수익률 (보증금 차감 실투자금 기준)</span>
-                  <span>{calculatedYield.toFixed(2)}%</span>
+                  <span>
+                    {calculatedYield > 0
+                      ? `${calculatedYield.toFixed(2)}%`
+                      : "산출 대기 (임대 내역 확인 중)"}
+                  </span>
                 </div>
                 {hasExpectedRentRoll && expectedYieldPct > 0 && (
                   <>

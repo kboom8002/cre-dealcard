@@ -611,8 +611,21 @@ export function validateL9AgentReport(raw: unknown): {
         errors.push(`findings[${idx}] must be an object`);
         return;
       }
+      if (item.severity === 'blocker' || item.severity === 'p0') {
+        item.severity = 'critical';
+      } else if (item.severity === 'p1' || item.severity === 'high') {
+        item.severity = 'major';
+      } else if (item.severity === 'p2' || item.severity === 'low') {
+        item.severity = 'minor';
+      }
       if (!['critical', 'major', 'minor'].includes(String(item.severity))) {
         errors.push(`findings[${idx}].severity invalid`);
+      }
+      if (
+        item.governanceScope !== 'auto_patchable' &&
+        item.governanceScope !== 'human_tier1_2_decision'
+      ) {
+        item.governanceScope = 'human_tier1_2_decision';
       }
       if (typeof item.spanQuote !== 'string' || item.spanQuote.trim().length < 1) {
         errors.push(`findings[${idx}].spanQuote must be a non-empty observed UI quote`);
@@ -739,8 +752,15 @@ export function aggregateL9ReportsWithPScore(
 
   for (const r of reports) {
     for (const f of r.findings) {
-      const normSurface = f.surfaceOrUrl.replace(/https?:\/\/[^/]+/, '').split('?')[0] || '/';
-      const clusterKey = `${f.stepId}::${normSurface}::${f.spanQuote.trim().slice(0, 18)}`;
+      const rawSurf = f.surfaceOrUrl
+        .replace(/https?:\/\/[^/]+/, '')
+        .split('?')[0]
+        .split(' ')[0]
+        .replace(/\/[0-9a-f]{8}-[0-9a-f-]{27}/gi, '/[id]')
+        .replace(/\/\.\.\.$/, '/[id]');
+      const normSurface = rawSurf || '/';
+      const cleanSpanHead = f.spanQuote.replace(/\s+/g, ' ').trim().slice(0, 14);
+      const clusterKey = `${cleanSpanHead}`;
       const existing = clusters.get(clusterKey);
       if (!existing) {
         clusters.set(clusterKey, {

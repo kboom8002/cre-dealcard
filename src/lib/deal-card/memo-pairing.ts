@@ -375,21 +375,42 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
   const details: ExtractedMemoExactDetails = {};
 
   const addrMatch = text.match(
-    /((?:서울(?:특별시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|인천(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|경기(?:도)?|강원(?:특별자치도|도)?|충북|충남|전북|전남|경북|경남|제주(?:특별자치도|도)?|[가-힣]{2,6}(?:시|구|군))\s+(?:[가-힣]{1,6}(?:구|군|시)\s+)?[가-힣0-9]{1,8}(?:동(?:\d+가)?|읍|면|리|\d+가)\s+(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*,\s*\d{1,5}(?:-\d{1,5})?)*)/
+    /((?:서울(?:특별시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|인천(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|경기(?:도)?|강원(?:특별자치도|도)?|충북|충남|전북|전남|경북|경남|제주(?:특별자치도|도)?|[가-힣]{2,6}(?:시|구|군))\s+(?:[가-힣]{1,6}(?:구|군|시)\s+)?[가-힣0-9]{1,8}(?:동(?:\d+가)?|읍|면|리|\d+가)(?![로길역])\s+(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*,\s*\d{1,5}(?:-\d{1,5})?)*)/
   );
-  if (addrMatch) {
-    details.exactAddress = addrMatch[1].replace(/\s+/g, " ").trim();
-    const tail = text.slice((addrMatch.index ?? 0) + addrMatch[0].length);
+  const roadAddrMatch = !addrMatch
+    ? text.match(
+        /((?:서울(?:특별시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|인천(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|경기(?:도)?)\s+(?:[가-힣]{1,6}(?:구|군|시)\s+)?[가-힣0-9]{2,12}(?:대로|로|길)(?:\s*\d{1,4}(?:번)?길)?\s+\d{1,5}(?:-\d{1,5})?)/
+      )
+    : null;
+  const resolvedAddrMatch = addrMatch || roadAddrMatch;
+  if (resolvedAddrMatch) {
+    details.exactAddress = resolvedAddrMatch[1].replace(/\s+/g, " ").trim();
+    const tail = text.slice((resolvedAddrMatch.index ?? 0) + resolvedAddrMatch[0].length);
     const bldgMatch = tail.match(
       /^\s+([가-힣A-Za-z0-9]{2,15})(빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션)(?=\s|,|$)/
     );
     if (bldgMatch && !GENERIC_BLDG_NAMES.has(bldgMatch[1])) {
-      details.buildingName = bldgMatch[0];
+      details.buildingName = bldgMatch[0].trim();
+    }
+  } else {
+    // Handle dong-less short parcel like "역삼동 823-24 청송빌딩"
+    const shortParcelMatch = text.match(
+      /([가-힣0-9]{2,8}(?:동(?:\d+가)?|읍|면|리|\d+가)(?![로길역])\s+(?:산\s*)?\d{1,5}(?:-\d{1,5})?)/
+    );
+    if (shortParcelMatch) {
+      details.exactAddress = shortParcelMatch[1].replace(/\s+/g, " ").trim();
+      const tail = text.slice((shortParcelMatch.index ?? 0) + shortParcelMatch[0].length);
+      const bldgMatch = tail.match(
+        /^\s+([가-힣A-Za-z0-9]{2,15})(빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션)(?=\s|,|$)/
+      );
+      if (bldgMatch && !GENERIC_BLDG_NAMES.has(bldgMatch[1])) {
+        details.buildingName = bldgMatch[0].trim();
+      }
     }
   }
 
   const askMatch = text.match(
-    /(?:매매\s*금액|매각\s*금액|매매가|매각가|매매\s*희망가|매각\s*희망가|희망가|매가|호가|매매(?!\s*사례)|매각(?!\s*사례))\]?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?\s*조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|\d+(?:,\d{3})*(?:\.\d+)?\s*억(?:\s*[\d,]+\s*만(?:\s*원)?|\s*\d+\s*천)?)/
+    /(?:매매\s*금액|매각\s*금액|매매가|매각가|매매\s*희망가|매각\s*희망가|희망가|매가|호가|급매가?|매매(?!\s*사례)|매각(?!\s*사례))\]?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?\s*조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|\d+(?:,\d{3})*(?:\.\d+)?\s*억(?:\s*[\d,]+\s*만(?:\s*원)?|\s*\d+\s*천)?)/
   );
   if (askMatch) {
     const krw = parseKoreanPriceKrw(askMatch[1]);
@@ -596,6 +617,8 @@ export function bandPublicSpecClauseForBlindCard(
     const step = n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5;
     return `${prefix.replace(/\s+/g, " ").trim()} ${step}대 이상`;
   });
+  // 방어 정화: 대수 숫자 없이 "자주식 주차 이상"처럼 잘린 어절이 절대 노출되지 않도록 제거
+  c = c.replace(/(?:자주식|기계식)?\s*주차\s+이상(?:\s*확보)?/g, "주차 공간 확인 필요");
   c = c
     .replace(/(?<!평당\s*)(\d+)\s*억(?:원)?(?:대)?\s+[\d,.]+\s*만(?:원)?대/g, "$1억원대")
     .replace(/(\d+)\s*억(?:원)?대\s+[\d,]+\s*(?:천)?만(?:원)?대/g, "$1억원대")
@@ -693,13 +716,13 @@ export function parseMemoIntoCard4(
     posture = "income";
   }
 
-  // 2. 지역(region) 추출 (번지 제외 + 동/구 안전 마스킹 — 1음절 구명 '중구·서구·동구·남구·북구' 포함)
+  // 2. 지역(region) 추출 (번지 제외 + 동/구 안전 마스킹 — 1음절 구명 '중구·서구·동구·남구·북구' 포함, 도로명 '학동로' 오파싱 차단)
   let region = baseCard4.region || "";
-  const guDongMatch = text.match(/((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|군))\s+([가-힣]{1,8}(?:동\d+가|\d+가|(?:\d+)?(?:동|읍|면)))/);
-  const cityGuMatch = text.match(/([가-힣]{2,6}시)\s+((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|동|읍|면))/);
+  const guDongMatch = text.match(/((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|군))\s+([가-힣]{1,8}(?:동\d+가|\d+가|(?:\d+)?(?:동|읍|면)))(?![로길역])/);
+  const cityGuMatch = text.match(/([가-힣]{2,6}시)\s+((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|동|읍|면))(?![로길역])/);
   const stationMatch = text.match(/([가-힣0-9]{2,8}역)\s*(?:인근|부근|역세권|도보\s*\d+분)?/);
   const singleGuOrDongMatch = text.match(
-    /(?:^|[\s,·/])((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|동))(?=\s|,|·|\/|\d|$)/
+    /(?:^|[\s,·/])((?:중|서|동|남|북)구|[가-힣]{2,6}(?:구|동))(?![로길역])(?=\s|,|·|\/|\d|$)/
   );
   const falsePositiveDong = new Set([
     "근린생활동",
@@ -1219,12 +1242,13 @@ export function parseMemoIntoCard4(
   const anonymizeGuLevelLine = (pt: string) =>
     bandPublicSpecClauseForBlindCard(
       pt
-        .replace(/([가-힣0-9]{2,8}역)\s*(?:도보\s*\d+\s*분(?:\s*거리)?|역세권|도보권|인접|인근)?\s*/g, (full, st: string) => {
+        .replace(/([가-힣0-9]{2,8}역)(?:세권|도보권)?\s*(?:도보\s*\d+\s*분(?:\s*거리)?|역세권|도보권|인접|인근)?\s*/g, (full, st: string) => {
           if (/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(st)) {
             return full;
           }
           return isLargeTrophyOffice ? (/도심|대로변|여의도|강남/.test(pt) ? "" : "업무권역 ") : "역세권 ";
         })
+        .replace(/역세권(?:역?세권)+/g, "역세권")
         .replace(/도심권\s+도심/g, "도심권")
         .replace(/대로변\s+대로변/g, "대로변")
         .replace(/\s*코너(?:로|에서|에|의|와|과)?\s*/g, " ")
@@ -1265,6 +1289,32 @@ export function parseMemoIntoCard4(
       fillEmpty: true,
       fallbacks: fallbackByPosture[posture],
     });
+  }
+
+  // 원문에 전세 + 렌트프리가 함께 포함된 경우 공개 카드 요약 줄에 금액 노출 없이 구조 성격을 정직하게 병기
+  if (/전세/.test(text) && /렌트\s*프리|rent[\s-]*free/i.test(text)) {
+    const hasRentFreeHint = points.some((p) => /렌트프리/.test(p));
+    const hasJeonseHint = points.some((p) => /전세/.test(p));
+    if (!hasRentFreeHint) {
+      const nextPts: [string, string, string] = [
+        points[0] ?? "",
+        points[1] ?? "",
+        points[2] ?? "",
+      ];
+      const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
+      const jeonseIdx = nextPts.findIndex((p) => /전세/.test(p));
+      if (jeonseIdx >= 0) {
+        const cleanedJ = nextPts[jeonseIdx].replace(/^\d+~\d+층\s*/, "").trim();
+        nextPts[jeonseIdx] = repairDealCardLine(`${cleanedJ}·렌트프리`, {
+          max: DEAL_CARD_ONE_LINE_POINT_MAX,
+        });
+      } else if (bareScaleIdx >= 0) {
+        nextPts[bareScaleIdx] = hasJeonseHint ? "일부 층 렌트프리 포함" : "일부 전세·렌트프리 조건 포함";
+      } else if (nextPts.length >= 3) {
+        nextPts[2] = hasJeonseHint ? "일부 층 렌트프리 포함" : "일부 전세·렌트프리 조건 포함";
+      }
+      points = nextPts;
+    }
   }
 
   return {

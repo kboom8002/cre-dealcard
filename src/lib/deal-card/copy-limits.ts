@@ -237,6 +237,11 @@ const POSTPOSITION_EXCEPTIONS = new Set(['스스로', '서로', '따로', '바�
  */
 export function fixKoreanPostpositions(text: string): string {
   return String(text ?? '')
+    .replace(/초역세권(?:역?세권)+/g, '초역세권')
+    .replace(/더블역세권(?:역?세권)+/g, '더블역세권')
+    .replace(/역세권(?:역?세권)+/g, '역세권')
+    .replace(/도보권(?:도보?권)+/g, '도보권')
+    .replace(/(역세권|도보권|초역세권|더블역세권|대로변|코너)(?:\s+\1)+/g, '$1')
     .replace(/(\d+(?:\.\d+)?m)\s+(단독\s*사옥|사옥|빌딩|근생|오피스)/g, '$1 도로변 $2')
     .replace(/(사옥형\s*빌딩)\s+빌딩/g, '$1')
     .replace(/빌딩\s+빌딩/g, '빌딩')
@@ -585,8 +590,8 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
   { re: /올\s*리모델링|리모델링\s*완료|내외관\s*리모델링/, label: '리모델링' },
   // '신축 부지'(철거 대상 노후 건물)나 '리모델링 가능'을 '신축급'으로 허위 표기하는 오변환 원천 차단
   { re: /신축급|최근\s*준공/, label: '신축급' },
-  { re: /자주식\s*주차/, label: '자주식주차' },
-  { re: /주차/, label: '주차 확보' },
+  { re: /자주식\s*주차\s*(?:\d+\s*대|확보|완비|가능)/, label: '자주식주차' },
+  { re: /주차\s*\d+\s*대/, label: '주차 확보' },
   { re: /용적률|증축/, label: '증축·신축' },
   { re: /사옥/, label: '사옥' },
 ];

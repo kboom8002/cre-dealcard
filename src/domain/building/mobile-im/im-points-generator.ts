@@ -73,9 +73,14 @@ export interface GenerateImPointsResult {
 }
 
 function sanitizeGeneratedPointsForBlind(points: GeneratedImPoint[]): GeneratedImPoint[] {
+  const scrubJargon = (t: string) =>
+    stripLotNumberForPublicCopy(t)
+      .replace(/(?:인컴형|수익형)\s*투자\s*포스처(?:\s*부합)?/g, "안정적인 임대수익형 매물")
+      .replace(/투자\s*포스처/g, "투자 유형")
+      .replace(/포스처/g, "유형");
   return points.map((pt) => ({
-    title: stripLotNumberForPublicCopy(pt.title),
-    body: stripLotNumberForPublicCopy(pt.body),
+    title: scrubJargon(pt.title),
+    body: scrubJargon(pt.body),
   }));
 }
 

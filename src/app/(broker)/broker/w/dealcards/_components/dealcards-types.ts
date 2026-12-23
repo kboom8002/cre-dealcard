@@ -345,6 +345,42 @@ export interface DescribeDealCardStatusOptions {
   photoUploadFailed?: boolean;
 }
 
+/**
+ * Compares only customer-visible DealCard fields to prevent false-positive
+ * "고객은 아직 고치기 전 카드를 보고 있어요" banners caused by JSONB key ordering
+ * or internal metadata (`generationSource`, `provenance`, `card4_version`, `pairedMemoId`).
+ */
+export function hasCustomerVisibleCard4Diff(
+  publishedCard4: Partial<Card4Data> | null | undefined,
+  draftCard4: Partial<Card4Data> | null | undefined,
+  publishedHeadline?: string | null,
+): boolean {
+  const cleanStr = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
+  const draftHeadline = cleanStr(draftCard4?.headline);
+  if (publishedHeadline && cleanStr(publishedHeadline) !== draftHeadline) {
+    return true;
+  }
+  if (!publishedCard4 || !draftCard4) return false;
+  if (cleanStr(publishedCard4.headline) !== draftHeadline) return true;
+  if (cleanStr(publishedCard4.posture) !== cleanStr(draftCard4.posture)) return true;
+  if (cleanStr(publishedCard4.region) !== cleanStr(draftCard4.region)) return true;
+  if (cleanStr(publishedCard4.use) !== cleanStr(draftCard4.use)) return true;
+  if (cleanStr(publishedCard4.area) !== cleanStr(draftCard4.area)) return true;
+  if (cleanStr(publishedCard4.priceBand) !== cleanStr(draftCard4.priceBand)) return true;
+  const pPts = Array.isArray(publishedCard4.points) ? publishedCard4.points : [];
+  const dPts = Array.isArray(draftCard4.points) ? draftCard4.points : [];
+  for (let i = 0; i < 3; i++) {
+    if (cleanStr(pPts[i]) !== cleanStr(dPts[i])) return true;
+  }
+  const pPol = publishedCard4.disclosurePolicy;
+  const dPol = draftCard4.disclosurePolicy;
+  if (pPol || dPol) {
+    if (cleanStr(pPol?.regionLevel) !== cleanStr(dPol?.regionLevel)) return true;
+    if (cleanStr(pPol?.areaMode) !== cleanStr(dPol?.areaMode)) return true;
+  }
+  return false;
+}
+
 export function describeDealCardStatus(
   item: BuildingListItem,
   opts?: DescribeDealCardStatusOptions,
@@ -386,10 +422,11 @@ export function describeDealCardStatus(
   );
   const hasPublishedDirty = Boolean(
     item.status === "sent" &&
-      ((item.publishedHeadline &&
-        item.publishedHeadline.trim() !== (item.card4.headline || "").trim()) ||
-        (item.publishedCard4 &&
-          JSON.stringify(item.publishedCard4) !== JSON.stringify(item.card4))),
+      hasCustomerVisibleCard4Diff(
+        item.publishedCard4,
+        item.card4,
+        item.publishedHeadline,
+      ),
   );
   const draftWarningLabel =
     item.status === "sent" && hasConflict

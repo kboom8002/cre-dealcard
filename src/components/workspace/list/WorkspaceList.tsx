@@ -146,7 +146,7 @@ export function ListToolbar({
   filterPanel,
   activeFilters = [],
   extra,
-  filterLabel = "필터",
+  filterLabel = "조건별 보기",
 }: ListToolbarProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();

@@ -23,6 +23,7 @@ import { extractMemoExactAddressAndPrice } from "@/lib/deal-card/memo-pairing";
 import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-floor-reconciler";
+import { parseFloorLeasesFromMemo } from "@/lib/rent-roll/memo-rent-roll-parser";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
 import { stripLotNumberForPublicCopy } from "@/domain/building/mobile-im/workspace-ai-enhancer";
 import {
@@ -41,6 +42,7 @@ const requestSchema = z.object({
   buildingId: z.string().trim().min(1).max(160).optional(),
   exactAddress: z.string().trim().max(240).optional(),
   pnu: z.string().trim().max(30).optional(),
+  memoText: z.string().max(10000).optional(),
 });
 
 function formatUseAprDay(raw: unknown): string {
@@ -153,8 +155,17 @@ export async function POST(req: NextRequest) {
 
   const dcPayload = (dealcardWs.draftPayload || {}) as Record<string, any>;
   const card4 = (dcPayload.card4 || {}) as Partial<Card4Data>;
-  const memoText = typeof dcPayload.memoText === "string" ? dcPayload.memoText : "";
+  const memoText = [
+    parsed.data.memoText,
+    typeof dcPayload.memoText === "string" ? dcPayload.memoText : "",
+    typeof dcPayload.memo === "string" ? dcPayload.memo : "",
+    typeof dcPayload.rawMemo === "string" ? dcPayload.rawMemo : "",
+    typeof dcPayload.pairedMemoText === "string" ? dcPayload.pairedMemoText : "",
+  ]
+    .map((s) => String(s || "").trim())
+    .find(Boolean) || "";
   const memoExtracted = memoText.trim() ? extractMemoExactAddressAndPrice(memoText) : {};
+  const memoLeases = parseFloorLeasesFromMemo(memoText);
 
   const resolvedExactAddress =
     (parsed.data.exactAddress && parsed.data.exactAddress.trim()) ||
@@ -263,11 +274,37 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const rentRollScaffold = consolidateRegisterFloorsForRentRoll(
+  const ledgerScaffold = consolidateRegisterFloorsForRentRoll(
     registerFloorsRaw,
     floorsAboveNum,
     floorsBelowNum,
   );
+  // Preserve explicit memo floor-level / jeonse / rent-free / summary leases instead of discarding them to 0/unconfirmed
+  const rentRollScaffold =
+    memoLeases.rows.length > 0
+      ? (() => {
+          const coveredFloors = new Set(memoLeases.rows.map((r) => r.floor.toUpperCase()));
+          const isWholeSummary =
+            memoLeases.rows.length === 1 && memoLeases.rows[0].floor === "전층 합계";
+          if (isWholeSummary) {
+            return [...memoLeases.rows];
+          }
+          const uncoveredLedgerRows = ledgerScaffold.filter((lr) => {
+            const lf = lr.floor.toUpperCase();
+            if (coveredFloors.has(lf)) return false;
+            const numM = lf.match(/^(\d+)F$/);
+            if (numM) {
+              const fn = Number(numM[1]);
+              for (const mr of memoLeases.rows) {
+                const rm = mr.floor.match(/^(\d+)F~(\d+)F$/i);
+                if (rm && fn >= Number(rm[1]) && fn <= Number(rm[2])) return false;
+              }
+            }
+            return true;
+          });
+          return [...memoLeases.rows, ...uncoveredLedgerRows];
+        })()
+      : ledgerScaffold;
 
   const imTitle =
     (registerBldName
@@ -279,7 +316,11 @@ export async function POST(req: NextRequest) {
     "새 제안서(IM)";
 
   const imPosture = mapDealCardPostureToIm(card4.posture);
-  const askingPriceManwon = memoExtracted.askingPriceManwon ?? 0;
+  const askingPriceManwon =
+    memoExtracted.askingPriceManwon ||
+    (typeof dcPayload.exactAskingPriceManwon === "number" && dcPayload.exactAskingPriceManwon > 0
+      ? Math.round(dcPayload.exactAskingPriceManwon)
+      : 0);
 
   // Generate 3 IM highlights anchoring DealCard's points as headlines & auto-expanding briefs
   const seedHeadlines = Array.isArray(card4.points)

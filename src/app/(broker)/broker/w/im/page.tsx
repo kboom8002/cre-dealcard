@@ -238,6 +238,17 @@ function ImWorkspaceInner() {
   const [ambiguousTargetCandidates, setAmbiguousTargetCandidates] = useState<ImListItem[]>([]);
   const [awaitingExplicitSelection, setAwaitingExplicitSelection] = useState<boolean>(false);
   const [summaryLoadError, setSummaryLoadError] = useState<string | null>(null);
+  const [recentDealcardForZeroIm, setRecentDealcardForZeroIm] = useState<{
+    id: string;
+    buildingId?: string | null;
+    title: string;
+    region?: string | null;
+    priceBand?: string | null;
+    memoText?: string | null;
+    exactAddress?: string | null;
+    pnu?: string | null;
+  } | null>(null);
+  const [isStartingFromZeroImDeal, setIsStartingFromZeroImDeal] = useState(false);
   const [selectedId, setSelectedId] = useState<string>(() => {
     if (initialFreshItem?.id) return initialFreshItem.id;
     if (buildingIdParam && !isFreshParam) return "";
@@ -505,6 +516,76 @@ function ImWorkspaceInner() {
     isFreshParam,
     summaryLoadError,
   ]);
+
+  useEffect(() => {
+    if (!isHydrated || items.length > 0 || buildingIdParam) {
+      setRecentDealcardForZeroIm(null);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/broker/workspace/summary?kind=dealcard", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json) return;
+        const rows = Array.isArray(json.dealcards)
+          ? json.dealcards
+          : Array.isArray(json.items)
+            ? json.items.filter((x: { kind?: string }) => x?.kind === "dealcard")
+            : [];
+        const first = rows.find(
+          (r: { id?: string; title?: string; isSample?: boolean }) =>
+            r && r.id && !r.isSample && !SAMPLE_SEED_IDS.has(String(r.id))
+        );
+        if (first) {
+          const dp = (first.draftPayload || {}) as Record<string, unknown>;
+          const c4 = (dp.card4 || {}) as Record<string, unknown>;
+          setRecentDealcardForZeroIm({
+            id: String(first.id),
+            buildingId: typeof first.buildingId === "string" ? first.buildingId : null,
+            title: String(first.title || c4.headline || "최근 딜카드").trim(),
+            region: typeof c4.region === "string" ? c4.region : typeof first.address === "string" ? first.address : null,
+            priceBand: typeof first.priceBand === "string" ? first.priceBand : typeof c4.priceBand === "string" ? c4.priceBand : null,
+            memoText: typeof dp.memoText === "string" ? dp.memoText : null,
+            exactAddress: typeof dp.exactAddress === "string" ? dp.exactAddress : null,
+            pnu: typeof dp.pnu === "string" ? dp.pnu : null,
+          });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [isHydrated, items.length, buildingIdParam]);
+
+  const handleStartImFromRecentDealcard = async () => {
+    if (!recentDealcardForZeroIm || isStartingFromZeroImDeal) return;
+    setIsStartingFromZeroImDeal(true);
+    setActionAlert(null);
+    try {
+      const res = await fetch("/api/broker/workspace/im/from-dealcard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          dealcardId: recentDealcardForZeroIm.id,
+          buildingId: recentDealcardForZeroIm.buildingId || recentDealcardForZeroIm.id,
+          ...(recentDealcardForZeroIm.exactAddress ? { exactAddress: recentDealcardForZeroIm.exactAddress } : {}),
+          ...(recentDealcardForZeroIm.pnu ? { pnu: recentDealcardForZeroIm.pnu } : {}),
+          ...(recentDealcardForZeroIm.memoText ? { memoText: recentDealcardForZeroIm.memoText } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok && data?.redirectHref) {
+        router.push(String(data.redirectHref));
+        return;
+      }
+      setActionAlert(data?.error || "딜카드에서 제안서를 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+    } catch {
+      setActionAlert("네트워크 오류로 제안서를 생성하지 못했습니다.");
+    } finally {
+      setIsStartingFromZeroImDeal(false);
+    }
+  };
 
   const isTargetLoading =
     !isHydrated && Boolean(buildingIdParam) && !isFreshParam && !currentItem;
@@ -1664,6 +1745,17 @@ function ImWorkspaceInner() {
     ).trim();
     if (!reqAddress) {
       setActionAlert("주소를 먼저 입력해 주세요.");
+      return;
+    }
+    const hasLotOrRoadNumber =
+      /(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?|(?:대로|로|길)\s*\d{1,5}(?:-\d{1,5})?/.test(
+        reqAddress
+      );
+    if (!hasLotOrRoadNumber) {
+      setActionAlertCode("ADDRESS_LOT_NUMBER_REQUIRED");
+      setActionAlert(
+        "다른 건물이 잘못 조회되지 않도록 번지(예: 역삼동 823-24) 또는 도로명 건물번호까지 입력한 뒤 눌러 주세요."
+      );
       return;
     }
     const targetId = currentItem?.id || selectedIdRef.current;
@@ -3359,12 +3451,30 @@ function ImWorkspaceInner() {
     setActionAlertCode(null);
     if (!address.trim()) {
       navigateToStep("specs", "error-jump");
-      setActionAlert("건물 주소를 입력하면 바로 IM을 만들 수 있어요.");
+      setActionAlert("건물 주소가 비어 있어요. 번지까지 입력한 뒤 다시 눌러 주세요.");
+      if (typeof document !== "undefined") {
+        setTimeout(() => {
+          const el = document.querySelector<HTMLElement>(
+            '[data-testid="im-address-input"], input[name="address"]'
+          );
+          el?.scrollIntoView({ behavior: "smooth", block: "center" });
+          el?.focus();
+        }, 120);
+      }
       return;
     }
     if (!askingPriceManwon || askingPriceManwon <= 0) {
       navigateToStep("specs", "error-jump");
-      setActionAlert("희망 매매가를 입력하면 바로 IM을 만들 수 있어요.");
+      setActionAlert("희망 매매가가 비어 있어요. 매매가를 입력한 뒤 다시 눌러 주세요.");
+      if (typeof document !== "undefined") {
+        setTimeout(() => {
+          const el = document.querySelector<HTMLElement>(
+            '[data-testid="im-asking-price-input"], [data-testid="im-price-eok-input"], input[aria-label*="매매가"]'
+          );
+          el?.scrollIntoView({ behavior: "smooth", block: "center" });
+          el?.focus();
+        }, 120);
+      }
       return;
     }
     if (!guardStaleHighlightsForPublishOrExport("IM 발행")) {
@@ -3478,7 +3588,7 @@ function ImWorkspaceInner() {
                   askingPriceManwon: reqPrice,
                   grossYieldPct: reqYield || it.grossYieldPct,
                   status: nextPublishStatus,
-                  versionLabel: nextPublishStatus === "published" ? "발행됨" : "임시저장",
+                  versionLabel: nextPublishStatus === "published" ? "고객 공개 중" : "작성 중",
                   updatedAt: generatedAtIso,
                   updatedAtIso: generatedAtIso,
                   rentRoll: reqRentRoll,
@@ -4784,6 +4894,60 @@ function ImWorkspaceInner() {
               >
                 새 제안서 만들기
               </button>
+            </div>
+          ) : isHydrated && items.length === 0 && !currentItem ? (
+            <div
+              role="region"
+              aria-label="제안서 시작"
+              data-testid="im-zero-items-onboarding-panel"
+              className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-5 shadow-xs"
+            >
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-extrabold text-[#0F172A]">
+                  아직 작성한 제안서(IM)가 없습니다
+                </h2>
+                <p className="text-[15px] text-slate-600 break-keep">
+                  체험용 예시 매물 대신 방금 만든 내 딜카드 정보로 바로 제안서를 이어서 작성하실 수 있습니다.
+                </p>
+              </div>
+              {actionAlert && (
+                <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-950">
+                  {actionAlert}
+                </div>
+              )}
+              {recentDealcardForZeroIm && (
+                <button
+                  type="button"
+                  disabled={isStartingFromZeroImDeal}
+                  data-testid="im-zero-start-from-recent-dealcard-btn"
+                  onClick={() => void handleStartImFromRecentDealcard()}
+                  className="w-full min-h-[56px] px-5 py-3 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-base font-extrabold transition cursor-pointer break-keep text-center"
+                >
+                  {isStartingFromZeroImDeal
+                    ? "딜카드 정보로 제안서 만드는 중..."
+                    : `방금 만든 매물(${[recentDealcardForZeroIm.region, recentDealcardForZeroIm.priceBand].filter(Boolean).join(" · ") || recentDealcardForZeroIm.title})로 제안서 만들기 →`}
+                </button>
+              )}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  data-testid="im-zero-create-blank-btn"
+                  onClick={handleCreateNew}
+                  className={`min-h-[48px] px-4 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition ${
+                    recentDealcardForZeroIm
+                      ? "border border-slate-300 bg-white hover:bg-slate-50 text-slate-900"
+                      : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-extrabold"
+                  }`}
+                >
+                  새 빈 제안서 직접 만들기
+                </button>
+                <a
+                  href="/broker/w/dealcards"
+                  className="inline-flex min-h-[48px] items-center justify-center px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-bold text-slate-700 transition"
+                >
+                  딜카드 목록으로 돌아가기
+                </a>
+              </div>
             </div>
           ) : (
             <ImEditorPanels

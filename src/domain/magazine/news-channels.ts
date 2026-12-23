@@ -889,7 +889,7 @@ const RAW_CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
     cardTitle: "역세권 중소형 빌딩, 실사용과 안정 임대 찾는 매수자 늘어",
     cardBrief: "단순 월세 수익률보다 세입자 계약 상태와 건물 수리 여건을 따져 고르면 가치가 오래갑니다.",
     summary:
-      "강남·성수·마포 역세권 빌딩에 법인 사옥 겸 임대용 매수 문의가 모이고 있습니다. 당장의 단순 월세 수익률보다 기존 세입자 계약 조건과 건물 수리 여건을 함께 챙기시면 좋습니다.",
+      "강남·성수·마포 역세권 빌딩에 법인 사옥 겸 임대용 매수 문의가 모이고 있습니다. 기존 세입자 계약 조건과 건물 수리 여건을 먼저 확인해 보시기 바랍니다.",
     source: "한경 부동산·CRE 리포트",
     url: "https://www.hankyung.com/realestate",
     sentiment: "bullish",

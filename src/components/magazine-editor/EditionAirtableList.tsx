@@ -342,7 +342,7 @@ export function EditionAirtableList({
                     {isPub ? (
                       <>
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                        발행됨
+                        발송 완료
                       </>
                     ) : (
                       <>

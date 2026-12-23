@@ -173,7 +173,7 @@ export function GenerativeActionButton({
       disabled={disabled || busy}
       onMouseDown={onMouseDown}
       onClick={onClick}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 ${sizeClass} ${className}`}
+      className={`inline-flex max-w-full items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer break-keep text-center leading-snug ${sizeClass} ${className}`}
     >
       {resolvedIcon}
       <span>{busy && busyLabel ? busyLabel : children}</span>

@@ -899,6 +899,9 @@ export function useImServerHydration({
               } else if (activeResolvedList.length === 0) {
                 selectedIdRef.current = "";
                 setSelectedId("");
+                applyItemToFormState(
+                  createBlankImItem({ ownerUserId: resolvedUid || undefined })
+                );
               }
             } else if (!activeResolvedList.some((i) => i.id === selectedIdRef.current)) {
               const prevSelectedBldId = safePrev.find(

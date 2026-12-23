@@ -22,7 +22,7 @@ import {
   renderPersonaBrowserPromptMarkdown,
   type FrontierBrowserProvider,
   type L9BrokerPersonaSpec,
-} from '../../src/lib/qa/l9-orthogonal-browser-uat';
+} from '../../src/lib/qa/l9-orthogonal-browser-uat.ts';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 

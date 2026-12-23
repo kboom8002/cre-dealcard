@@ -322,7 +322,7 @@ export function buildAuthoritativeImFactSheet(
   const blindAddressLabel = stripLotNumberForPublicCopy(input.address) || regionLabel;
   if (input.address) lines.push(`- 소재지: ${blindAddressLabel} (권역: ${regionLabel})`);
   if (input.title) lines.push(`- 건물명: ${input.title}`);
-  lines.push(`- 투자 포스처: ${canonicalPosture}`);
+  lines.push(`- 매물 운용 유형: ${canonicalPosture}`);
   if (askingPriceManwon > 0) {
     lines.push(
       `- 매매 희망가: ${askingPriceEokText} (${askingPriceManwon.toLocaleString()}만원)`,
@@ -849,7 +849,10 @@ export function polishImCopyWithLexiconSync(
     return humanizeSeniorBrokerTone(markdownReady);
   }
 
-  const cleaned = sanitizeTextHygiene(working);
+  const cleaned = sanitizeTextHygiene(working)
+    .replace(/(?:인컴형|수익형)\s*투자\s*포스처(?:\s*부합)?/g, '안정적인 임대수익형 매물')
+    .replace(/투자\s*포스처/g, '투자 유형')
+    .replace(/포스처/g, '유형');
   const humanized = humanizeSeniorBrokerTone(cleaned);
   return opts.isCompactHeadline ? stripCompactHeadlineGlosses(humanized) : humanized;
 }

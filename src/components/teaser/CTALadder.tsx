@@ -143,7 +143,7 @@ export function CTALadder({
             onClick={handleProImRequest}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
-            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer break-keep"
           >
             <span>자세한 제안서 받아보기</span>
           </button>
@@ -161,11 +161,15 @@ export function CTALadder({
         </p>
       )}
 
-      {hasValidPhone && (
+      {hasValidPhone && (() => {
+        const phoneDigits = cleanPhone.replace(/\D/g, "");
+        const isMobilePhone = /^01[016789]\d{7,8}$/.test(phoneDigits);
+        return (
         <div
           data-testid="public-dealcard-micro-actions"
-          className="grid grid-cols-2 gap-2 pt-2"
+          className={`grid gap-2 pt-2 ${isMobilePhone ? "grid-cols-2" : "grid-cols-1"}`}
         >
+          {isMobilePhone && (
           <a
             href={`sms:${cleanPhone}`}
             data-testid="public-dealcard-sms-link"
@@ -178,6 +182,7 @@ export function CTALadder({
           >
             <span>💬 문자 문의 남기기</span>
           </a>
+          )}
           <button
             type="button"
             data-testid="public-dealcard-copy-phone-btn"
@@ -198,7 +203,8 @@ export function CTALadder({
             <span>📋 연락처 복사</span>
           </button>
         </div>
-      )}
+        );
+      })()}
 
       {/* Lightweight Contact Gate Modal */}
       <ContactGateModal

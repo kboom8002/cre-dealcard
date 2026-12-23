@@ -156,11 +156,11 @@ export function ImActionAlertRecoveryBar({
               disabled={isRecovering}
               data-testid="im-422-sync-dealcard-area-btn"
               onClick={onSyncDealCardArea}
-              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-[#1E40AF] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-extrabold transition cursor-pointer"
+              className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-sm font-extrabold transition cursor-pointer"
             >
               {roundedPyung && targetAreaBand
-                ? `연결 딜카드 면적을 IM 기준(${roundedPyung}평 · ${targetAreaBand})으로 맞추고 다시 발행`
-                : "연결 딜카드 면적을 IM 기준으로 맞추고 다시 발행"}
+                ? `딜카드 면적 구간만 IM 기준(${roundedPyung}평 · ${targetAreaBand})으로 맞추기`
+                : "딜카드 면적 구간만 IM 기준으로 맞추기"}
             </button>
           )}
           {onDetachAsNewIm && (
@@ -171,9 +171,12 @@ export function ImActionAlertRecoveryBar({
               onClick={onDetachAsNewIm}
               className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md border border-amber-400 bg-white hover:bg-amber-100/70 text-amber-950 text-sm font-bold transition cursor-pointer"
             >
-              딜카드 연결 끊고 새 독립 IM으로 분리
+              딜카드 연결 유지 없이 새 제안서로 분리 (기존 카드 보존)
             </button>
           )}
+          <span className="w-full text-sm font-medium text-amber-900 break-keep">
+            안내: 딜카드 제목과 건물 용도는 그대로 보존되며, 면적 구간만 변경됩니다. 주소가 잘못 조회됐다면 1단계에서 번지를 다시 확인해 주세요.
+          </span>
         </div>
       )}
 

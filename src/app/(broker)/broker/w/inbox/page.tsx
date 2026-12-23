@@ -1988,6 +1988,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               ...t,
               status: (t.openCount >= 3 ? "high_interest" : "active") as InboxThreadItem["status"],
               gateStatus: "approved" as const,
+              isRead: true,
               shareToken: issuedToken,
               shareUrl,
               lastActivityAt: nowIso,
