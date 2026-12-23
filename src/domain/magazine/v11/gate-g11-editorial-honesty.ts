@@ -11,6 +11,11 @@
  *     collapsed spacing (`송파중대형`, `상가공실`), trailing period `.` on cover/headlines
  */
 
+import {
+  PROVINCIAL_NON_METRO_RE,
+  getRegionEntityPattern,
+  normalizeV11RegionKey,
+} from "./fact-pack-builder";
 import type { DraftV115, FactPackV11, GateEvaluationReport, GateFinding, GateSeverity } from "./types";
 
 const COVER_TOPIC_BUCKETS: ReadonlyArray<{ key: string; label: string; re: RegExp }> = [
@@ -136,6 +141,42 @@ export function evaluateGateG11(
         location: "draft.cover.title",
       });
     }
+  }
+
+  // 1b) G11_REGIONAL_LEAD_MISMATCH (P2: protect hyper-local regional sovereignty on 7 metro regions)
+  const normDraftRegion = normalizeV11RegionKey(draft.region);
+  const regionPattern = getRegionEntityPattern(normDraftRegion);
+  if (normDraftRegion !== "all" && normDraftRegion !== "other" && regionPattern) {
+    if (PROVINCIAL_NON_METRO_RE.test(coverTitle) && !regionPattern.test(coverTitle)) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_REGIONAL_LEAD_MISMATCH",
+        message: `수도권 권역(${draft.region}) 호 표지가 비수도권 지방 지명을 단독 리드로 사용했습니다. 해당 권역명 또는 세부 상권명으로 표지를 재작성하세요.`,
+        location: "draft.cover.title",
+      });
+    } else if (!regionPattern.test(`${coverTitle} ${bodyBlobAllCards}`)) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_REGIONAL_LEAD_MISMATCH",
+        message: `권역(${draft.region}) 호의 표지와 본문 전체에 해당 권역 지명 또는 세부 상권명이 단 한 번도 등장하지 않습니다.`,
+        location: "draft.cover.title",
+      });
+    }
+  }
+
+  // 1c) G11_PASSIVE_TEXTBOOK_BRIEFING (REVIEW signal — does not cause repair loop)
+  const passiveEndingRe = /(?:필요성을\s*보여줍니다|살펴볼\s*지점입니다|구분해\s*읽을\s*필요가\s*있습니다|따져볼\s*수\s*있습니다)\.?$/;
+  const passiveCount = draft.briefing.filter((b) => passiveEndingRe.test(b.text.trim())).length;
+  if (passiveCount >= 2) {
+    findings.push({
+      gate: "G11",
+      severity: "REVIEW",
+      code: "G11_PASSIVE_TEXTBOOK_BRIEFING",
+      message: `브리핑 3선 중 ${passiveCount}문장이 원론적 회피 어미로 끝납니다. 구체 수치·협상 기준(BLUF)으로 선제시하는 편이 좋습니다.`,
+      location: "draft.briefing",
+    });
   }
 
   // 2) Cover & briefing checks (percent denominator + lexical/spacing)

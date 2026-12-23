@@ -29,6 +29,7 @@ import { evaluateGatesG07ToG10, stripIncompleteAdsAndReapprove } from "./gates-g
 import { computeCanonicalSha256 } from "./hash";
 import { widths } from "./math-and-slots";
 import { computeMyMoneyImpact, type MyMoneyImpact } from "./my-money-calculator";
+import { buildRegionalAnchorFacts } from "./regional-anchor-facts";
 import { rankAndSelectTopics, type TopicCandidate } from "./topic-ranker";
 import type { EditionArtifactV115, FactPackV11, GateEvaluationReport, PlotV11 } from "./types";
 import { attachV115FieldsToEditionContent } from "./v11-ensemble-runner";
@@ -103,6 +104,9 @@ const REGION_CHART_LABEL_MAP: Readonly<Record<string, string>> = {
   bundang: "분당·판교",
 };
 
+const SECONDARY_INDIRECT_CRE_RE =
+  /(?:공사\s*계약|신축공사|도급\s*계약|시공사\s*매출|철거\s*\d+곳|영원폐업|폐업\s*사례|1주택자|실거주\s*1주택|주택분\s*종부세|주택\s*종부세)/;
+
 export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: string): TopicCandidate[] {
   const cutoffMs = Date.parse(pack.cutoff);
   const targetNorm = normalizeV11RegionKey(regionKey);
@@ -112,68 +116,156 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
       const ageDays = Math.max(0, (cutoffMs - Date.parse(f.firstPublicAt)) / 86_400_000);
       const freshness = Math.max(0.2, Math.min(1, 1 - ageDays / 35));
       const isTx = f.structure === "assetDeal";
+      const isAnchor =
+        f.asset === "regional_anchor_tx" ||
+        f.asset === "regional_anchor_rone" ||
+        f.asset === "regional_anchor_finance";
       const factNorm = normalizeV11RegionKey(f.region);
+      const isProvincial = factNorm === "provincial";
       const regionMatch =
         targetNorm !== "all" && factNorm === targetNorm
           ? 1.0
-          : targetNorm === "all" || factNorm === "all"
-            ? 0.85
-            : 0.35;
-      const inferredChannel: TopicCandidate["channel"] = isTx
-        ? "real_estate"
-        : /(금리|국고채|은행채|대출|한국은행|일본은행|채권)/.test(f.metric)
-          ? "economy_finance"
-          : /(종부세|별도합산|상속|증여|감정평가|세법|세무|분납)/.test(f.metric)
-            ? "tax_wealth"
-            : /(호텔|상권|백화점|서촌|한옥|공실|임대|리테일)/.test(f.metric)
+          : isProvincial && targetNorm !== "all"
+            ? 0.15
+            : targetNorm === "all" && factNorm === "all"
+              ? 0.85
+              : factNorm === "all"
+                ? 0.65
+                : 0.35;
+      const inferredChannel: TopicCandidate["channel"] =
+        f.asset === "regional_anchor_tx" || isTx
+          ? "real_estate"
+          : f.asset === "regional_anchor_finance" || f.structure === "financing"
+            ? "economy_finance"
+            : f.asset === "regional_anchor_rone" || f.structure === "lease"
               ? "commercial_trend"
-              : "real_estate";
+              : /(금리|국고채|은행채|대출|한국은행|일본은행|채권)/.test(f.metric)
+                ? "economy_finance"
+                : /(종부세|별도합산|상속|증여|감정평가|세법|세무|분납)/.test(f.metric)
+                  ? "tax_wealth"
+                  : /(호텔|상권|백화점|서촌|한옥|공실|임대|리테일)/.test(f.metric)
+                    ? "commercial_trend"
+                    : "real_estate";
       const hasBigPrice =
         isTx && f.amountKrw && BigInt(f.amountKrw) >= BigInt(5_000_000_000);
       const hasConcreteNews = !isTx && /(\d+%|조|억|bp|기준금리|공실률|유찰|객실료|인상)/.test(f.metric);
+      const isSecondary = !isAnchor && !isTx && SECONDARY_INDIRECT_CRE_RE.test(f.metric);
+
+      let decisionImpact = isAnchor
+        ? f.asset === "regional_anchor_tx"
+          ? 0.96
+          : f.asset === "regional_anchor_finance"
+            ? 0.94
+            : 0.92
+        : hasBigPrice
+          ? 0.94
+          : hasConcreteNews
+            ? 0.88
+            : isTx
+              ? 0.72
+              : 0.62;
+      let expectationGap = isAnchor ? 0.88 : hasConcreteNews ? 0.85 : hasBigPrice ? 0.78 : 0.6;
+
+      if (isSecondary) {
+        decisionImpact = Math.min(decisionImpact, 0.52);
+        expectationGap = Math.min(expectationGap, 0.55);
+      }
+      if (isProvincial && targetNorm !== "all") {
+        decisionImpact = Math.min(decisionImpact, 0.45);
+      }
+
       return {
         eventId: f.eventId,
         title: f.metric,
         leadFact: f,
         channel: inferredChannel,
-        decisionImpact: hasBigPrice ? 0.94 : hasConcreteNews ? 0.88 : isTx ? 0.72 : 0.62,
+        decisionImpact,
         regionAudienceFit: regionMatch,
-        expectationGap: hasConcreteNews ? 0.85 : hasBigPrice ? 0.78 : 0.6,
-        freshness,
-        evidenceQuality: f.sourceIds.length > 0 ? 0.92 : 0.5,
-        novelty: Math.max(0.35, freshness),
-        visualValue: isTx ? 0.82 : 0.7,
+        expectationGap,
+        freshness: isAnchor ? Math.max(0.75, freshness) : freshness,
+        evidenceQuality: isAnchor ? 0.96 : f.sourceIds.length > 0 ? 0.92 : 0.5,
+        novelty: isAnchor ? 0.85 : Math.max(0.35, freshness),
+        visualValue: isAnchor || isTx ? 0.86 : 0.7,
         semanticTopicKey: `${inferredChannel}:${f.region}`,
       } satisfies TopicCandidate;
     });
 }
 
-export function selectChannelBalancedFacts(
+function isRegionalMatch(cand: TopicCandidate, targetNorm: string): boolean {
+  const fn = normalizeV11RegionKey(cand.leadFact.region);
+  if (targetNorm === "all" || targetNorm === "other") return fn !== "provincial";
+  return fn === targetNorm;
+}
+
+/**
+ * P2 3주기 편집 공식 강제 편성기:
+ *  - daily (3장): 권역 리드(최신 권역 뉴스·실거래·R-ONE) + 금융·내돈(Anchor C) + 수도권 CRE 속보
+ *  - weekly (4장): 권역 실거래 앵커(A) + 금융·내돈(C) + 권역 R-ONE 대조(B) + 비-중복 정책·세무·리츠
+ *  - monthly (4장): 권역 6개월 실거래 결산(A) + 대출·기준금리 결산(C) + 권역 오피스·상가 비교(B) + 전략 체크
+ *  - 수도권 7대 권역 1번 카드는 절대 비-수도권(provincial) 기사에 내주지 않는다.
+ */
+export function selectCadenceBlueprintFacts(
   rankedSelected: ReturnType<typeof rankAndSelectTopics>["selected"],
   cadence: "daily" | "weekly" | "monthly",
+  regionKey = "all",
 ): ReturnType<typeof rankAndSelectTopics>["selected"] {
   const target = cadence === "daily" ? 3 : 4;
-  const preferredOrder: TopicCandidate["channel"][] =
-    cadence === "daily"
-      ? ["real_estate", "commercial_trend", "economy_finance"]
-      : ["real_estate", "commercial_trend", "economy_finance", "tax_wealth"];
-
+  const targetNorm = normalizeV11RegionKey(regionKey);
   const chosen: typeof rankedSelected = [];
   const usedEventIds = new Set<string>();
-  const usedPlaces = new Set<string>();
 
-  for (const ch of preferredOrder) {
-    const pick = rankedSelected.find(
+  const takeFirst = (
+    predicate: (c: (typeof rankedSelected)[number]) => boolean,
+  ): boolean => {
+    const pick = rankedSelected.find((c) => !usedEventIds.has(c.eventId) && predicate(c));
+    if (!pick) return false;
+    chosen.push(pick);
+    usedEventIds.add(pick.eventId);
+    return true;
+  };
+
+  if (cadence === "daily") {
+    // Slot 1: Regional anchor/news lead (prefer local fresh news/TX, fallback Anchor B R-ONE)
+    takeFirst(
       (c) =>
-        c.channel === ch &&
-        !usedEventIds.has(c.eventId) &&
-        !(c.leadFact.place && usedPlaces.has(c.leadFact.place)),
+        isRegionalMatch(c, targetNorm) &&
+        c.leadFact.asset !== "regional_anchor_finance" &&
+        c.leadFact.asset !== "regional_anchor_rone",
+    ) ||
+      takeFirst((c) => isRegionalMatch(c, targetNorm) && c.leadFact.asset === "regional_anchor_rone") ||
+      takeFirst((c) => normalizeV11RegionKey(c.leadFact.region) !== "provincial" && c.channel === "real_estate");
+    // Slot 2: Daily finance + myMoney
+    takeFirst((c) => c.leadFact.asset === "regional_anchor_finance") ||
+      takeFirst((c) => c.channel === "economy_finance");
+    // Slot 3: Regional R-ONE or metro commercial trend (never provincial when metro exists)
+    takeFirst((c) => c.leadFact.asset === "regional_anchor_rone") ||
+      takeFirst(
+        (c) =>
+          normalizeV11RegionKey(c.leadFact.region) !== "provincial" &&
+          (c.channel === "commercial_trend" || c.channel === "real_estate"),
+      );
+  } else {
+    // Weekly & Monthly: Anchor A (TX) -> Anchor C (Finance/MyMoney) -> Anchor B (R-ONE) -> Policy/Tax/CRE
+    takeFirst((c) => c.leadFact.asset === "regional_anchor_tx") ||
+      takeFirst((c) => isRegionalMatch(c, targetNorm) && c.channel === "real_estate");
+    takeFirst((c) => c.leadFact.asset === "regional_anchor_finance") ||
+      takeFirst((c) => c.channel === "economy_finance");
+    takeFirst((c) => c.leadFact.asset === "regional_anchor_rone") ||
+      takeFirst((c) => isRegionalMatch(c, targetNorm) && c.channel === "commercial_trend");
+    takeFirst(
+      (c) =>
+        normalizeV11RegionKey(c.leadFact.region) !== "provincial" &&
+        (c.channel === "tax_wealth" || c.channel === "real_estate" || c.channel === "commercial_trend"),
     );
-    if (pick) {
-      chosen.push(pick);
-      usedEventIds.add(pick.eventId);
-      if (pick.leadFact.place) usedPlaces.add(pick.leadFact.place);
-    }
+  }
+
+  // Fill remaining slots preferring non-provincial metro facts first
+  for (const c of rankedSelected) {
+    if (chosen.length >= target) break;
+    if (usedEventIds.has(c.eventId)) continue;
+    if (targetNorm !== "all" && normalizeV11RegionKey(c.leadFact.region) === "provincial") continue;
+    chosen.push(c);
+    usedEventIds.add(c.eventId);
   }
   for (const c of rankedSelected) {
     if (chosen.length >= target) break;
@@ -182,6 +274,48 @@ export function selectChannelBalancedFacts(
     usedEventIds.add(c.eventId);
   }
   return chosen.slice(0, target);
+}
+
+export function selectChannelBalancedFacts(
+  rankedSelected: ReturnType<typeof rankAndSelectTopics>["selected"],
+  cadence: "daily" | "weekly" | "monthly",
+): ReturnType<typeof rankAndSelectTopics>["selected"] {
+  return selectCadenceBlueprintFacts(rankedSelected, cadence, "all");
+}
+
+async function loadRecentUsedEventIdsForCadence(
+  supabase: SupabaseClient,
+  cadence: "daily" | "weekly" | "monthly",
+  regionKey: string,
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (cadence === "daily") return out;
+  const sourceCadences = cadence === "weekly" ? ["daily"] : ["daily", "weekly"];
+  const lookbackDays = cadence === "weekly" ? 7 : 14;
+  const sinceIso = new Date(Date.now() - lookbackDays * 86_400_000).toISOString();
+  try {
+    const { data } = await supabase
+      .from("newsletter_master_ensembles")
+      .select("unit_issues_snapshot")
+      .in("cadence", sourceCadences)
+      .eq("region_key", regionKey)
+      .eq("quality_status", "verified")
+      .gte("verified_at", sinceIso)
+      .limit(20);
+    for (const row of data ?? []) {
+      const issues = Array.isArray((row as { unit_issues_snapshot?: unknown }).unit_issues_snapshot)
+        ? ((row as { unit_issues_snapshot: Array<{ eventClusterId?: unknown }> }).unit_issues_snapshot)
+        : [];
+      for (const iss of issues) {
+        const eid = String(iss?.eventClusterId ?? "").trim();
+        // Exclude only external news/event IDs, not cadence-specific anchors
+        if (eid && !eid.startsWith("ev-anchor-")) out.add(eid);
+      }
+    }
+  } catch {
+    // Non-fatal: proceed without cross-cadence exclusions
+  }
+  return out;
 }
 
 /**
@@ -378,6 +512,8 @@ export async function runV11LiveEditionGeneration(
   const mergedTxRows = [...rawTxMap.values()];
   const macroRows: RawMacroRow[] = macroSnapshot.rows;
 
+  const macroHistoryRows: RawMacroRow[] = macroSnapshot.historyRows ?? macroRows;
+
   // Deterministic "내 돈 환산" cashflow & RTI impact (zero LLM mental math, zero hardcoded fallback rate)
   const myMoneyRatePct = macroSnapshot.corpLoanRate?.value ?? null;
   const myMoneyImpact: MyMoneyImpact | null =
@@ -389,6 +525,16 @@ export async function runV11LiveEditionGeneration(
         })
       : null;
 
+  // P2-2: Synthesize hyper-local public-data anchor facts (TX rollup + R-ONE submarket + Finance/MyMoney)
+  const anchors = buildRegionalAnchorFacts({
+    regionKey: input.regionKey,
+    cadence: input.cadence,
+    cutoffIso,
+    txRows: mergedTxRows,
+    macroRows: macroHistoryRows,
+    myMoneyImpact,
+  });
+
   const fullPack = buildFactPackFromRows({
     id: `pack-v115-live-${input.cadence}-${input.regionKey}-${input.periodKey}`,
     mode: "live",
@@ -397,21 +543,28 @@ export async function runV11LiveEditionGeneration(
     newsRows: filteredNews,
     txRows: mergedTxRows,
     macroRows,
+    extraSources: anchors.sources,
+    extraFacts: anchors.facts,
   });
 
-  // 2) Rank & select channel-balanced distinct events (preferring unseen cross-cadence eventIds)
+  // 2) Cross-cadence dedupe + P2 3-cadence blueprint selection
+  const autoExcludeIds =
+    input.excludeEventIds ??
+    (await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, input.regionKey));
   const candidates = buildTopicCandidatesFromPack(fullPack, input.regionKey);
   const ranked = rankAndSelectTopics(candidates, {
-    targetCount: Math.max(targetCardCount * 6, 24),
-    recentSentEventIds: input.excludeEventIds,
+    targetCount: Math.max(targetCardCount * 8, 32),
+    recentSentEventIds: autoExcludeIds,
   });
-  const excludeSet = input.excludeEventIds ?? new Set<string>();
-  const freshRanked = ranked.selected.filter((s) => !excludeSet.has(s.eventId));
-  const poolForBalance =
-    freshRanked.length >= targetCardCount
-      ? freshRanked
-      : [...freshRanked, ...ranked.selected.filter((s) => excludeSet.has(s.eventId))];
-  const balanced = selectChannelBalancedFacts(poolForBalance, input.cadence);
+  const freshRanked = ranked.selected.filter((s) => !autoExcludeIds.has(s.eventId));
+  const anchorRanked = ranked.selected.filter((s) =>
+    String(s.leadFact.asset ?? "").startsWith("regional_anchor_"),
+  );
+  const poolMap = new Map<string, (typeof ranked.selected)[number]>();
+  for (const item of [...anchorRanked, ...freshRanked, ...ranked.selected]) {
+    if (!poolMap.has(item.eventId)) poolMap.set(item.eventId, item);
+  }
+  const balanced = selectCadenceBlueprintFacts([...poolMap.values()], input.cadence, input.regionKey);
   const selectedEventIds = new Set(balanced.map((s) => s.eventId));
   const focusedFacts = fullPack.facts.filter((f) => selectedEventIds.has(f.eventId));
   // Include diverse macro facts as context (KTB 3Y daily, base rate, corp loan) without crowding out lead cards

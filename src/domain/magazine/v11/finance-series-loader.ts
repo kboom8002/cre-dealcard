@@ -37,7 +37,7 @@ export async function loadDiverseMacroSnapshot(
     .from("market_macro_series")
     .select("id, provider, series_code, region_key, period_type, period_label, value, unit, is_provisional, source_citation, fetched_at")
     .order("fetched_at", { ascending: false })
-    .limit(250);
+    .limit(500);
 
   if (error) throw new Error(`market_macro_series load failed: ${error.message}`);
   const allRows = (data ?? []) as RawMacroRow[];

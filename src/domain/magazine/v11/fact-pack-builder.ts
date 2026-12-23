@@ -215,13 +215,40 @@ export function resolveNewsFactRegions(row: RawNewsRow): string[] {
   return [...canonical];
 }
 
+/** 비-수도권 단독 지명 판별 패턴 (수도권 8대 권역 1면 리드 오귀속 차단용 SSOT) */
+export const PROVINCIAL_NON_METRO_RE =
+  /(?:세종(?:시|특별자치시)?|한솔동|부산(?:시|광역시)?|대구(?:시|광역시)?|광주(?:광역시|일보)?|대전(?:시|광역시)?|울산(?:시|광역시)?|제주(?:도|시)?|경북|경남|전북|전남|충북|충남|강원(?:도)?)/;
+
+const REGION_ENTITY_PATTERNS: Readonly<Record<string, RegExp>> = {
+  gbd: /(강남|서초|역삼|테헤란로|신사동|신사역|청담|압구정|방배|논현|도산대로|센터필드|수서|삼성동|대치|교대|양재|반포|개포|도곡)/,
+  seongsu: /(성수|뚝섬|서울숲|성동|왕십리|구의동|동서울|광진|건대|자양|화양|옥수|금호|행당)/,
+  ybd: /(여의도|영등포|당산|양평동|문래|신길|선유도|타임스퀘어)/,
+  mapo: /(마포|홍대|합정|서교|연남|동교|망원|공덕|상암|용산|한남|이태원|신용산|삼각지)/,
+  cbd: /(종로|중구|광화문|서촌|북촌|경복궁|회현|명동|을지로|충무로|시청|종각|소공|남대문|삼청|익선|세운)/,
+  songpa: /(송파|잠실|문정|강동|풍납|길동|천호|암사|방이|석촌|가락|송리단|고덕|둔촌)/,
+  bundang: /(분당|판교|백현|서현|정자|수내|삼평|야탑|궁내|구미|대장|동원|성남)/,
+};
+
+/** 7대 핵심 권역별 세부 지명 매칭 정규식 (G11 및 권역 앵커 SSOT) */
+export function getRegionEntityPattern(regionKey: string | null | undefined): RegExp | null {
+  const norm = normalizeV11RegionKey(regionKey);
+  return REGION_ENTITY_PATTERNS[norm] ?? null;
+}
+
 export function resolveNewsFactRegion(row: RawNewsRow, targetRegion?: string): string {
   const targetNorm = targetRegion ? normalizeV11RegionKey(targetRegion) : "all";
   const matched = resolveNewsFactRegions(row);
   if (targetNorm !== "all" && targetNorm !== "other" && matched.includes(targetNorm)) {
     return targetNorm;
   }
-  return matched[0] ?? (targetNorm !== "other" ? targetNorm : "all");
+  if (matched.length > 0) {
+    return matched[0];
+  }
+  // 허위 권역 스탬핑 제거: 비-수도권 단독 지명은 'provincial', 전국 공통 기사는 'all'로 정직하게 분류한다.
+  if (PROVINCIAL_NON_METRO_RE.test(`${row.title ?? ""} ${row.summary ?? ""}`)) {
+    return "provincial";
+  }
+  return "all";
 }
 
 function resolvePublisherLabel(rawSource: string | null | undefined, url: string): string {
@@ -273,13 +300,9 @@ function resolvePublisherLabel(rawSource: string | null | undefined, url: string
  */
 export function inferStandardRegionFromText(text: string): string | null {
   if (!text) return null;
-  if (/(강남|서초|역삼|테헤란로|신사동|청담|압구정|방배|논현|도산대로|센터필드)/.test(text)) return "gbd";
-  if (/(성수|뚝섬|서울숲|구의동|동서울|광진구|건대)/.test(text)) return "seongsu";
-  if (/(여의도|영등포|당산|양평동|문래)/.test(text)) return "ybd";
-  if (/(마포|홍대|합정|서교|연남|용산|한남|이태원|공덕)/.test(text)) return "mapo";
-  if (/(종로|중구|광화문|서촌|경복궁서측|회현|명동|을지로|충무로|시청)/.test(text)) return "cbd";
-  if (/(송파|잠실|문정|강동|풍납|길동|천호|암사)/.test(text)) return "songpa";
-  if (/(분당|판교|백현|서현|정자)/.test(text)) return "bundang";
+  for (const [rk, re] of Object.entries(REGION_ENTITY_PATTERNS)) {
+    if (re.test(text)) return rk;
+  }
   return null;
 }
 
