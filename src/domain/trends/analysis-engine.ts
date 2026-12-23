@@ -633,11 +633,54 @@ export function buildEightTrendAnalyses(
   };
 
   // ── 3~8: 나머지 6종 공공자료 분석(금리·공실률·임대가격·용도/정비·세제/정책·정정/잠정) ──
-  const loanOct = input.macroRows?.find((r) => r.series_code === "BOK_CORP_LOAN_NEW" && /2026.?10/.test(r.period_label))?.value ?? 4.55;
-  const loanSep = input.macroRows?.find((r) => r.series_code === "BOK_CORP_LOAN_NEW" && /2026.?09/.test(r.period_label))?.value ?? 4.49;
-  const baseOct = input.macroRows?.find((r) => r.series_code === "BOK_BASE_RATE" && /2026.?10/.test(r.period_label))?.value ?? 3.0;
+  const normalizeYm = (raw: string): string => {
+    const digits = String(raw ?? "").replace(/[^0-9]/g, "");
+    return digits.length === 6 ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}` : String(raw ?? "").trim();
+  };
+  const loanSeries = (input.macroRows ?? [])
+    .filter((r) => r.series_code === "BOK_CORP_LOAN_NEW" && Number.isFinite(Number(r.value)))
+    .map((r) => ({ ym: normalizeYm(r.period_label), value: Number(r.value) }))
+    .filter((r) => /^\d{4}-\d{2}$/.test(r.ym))
+    .sort((a, b) => b.ym.localeCompare(a.ym));
+  const baseSeriesMap = new Map<string, number>();
+  for (const r of input.macroRows ?? []) {
+    if (r.series_code !== "BOK_BASE_RATE" || !Number.isFinite(Number(r.value))) continue;
+    const ym = normalizeYm(r.period_label);
+    if (/^\d{4}-\d{2}$/.test(ym) && !baseSeriesMap.has(ym)) {
+      baseSeriesMap.set(ym, Number(r.value));
+    }
+  }
+  const latestBaseEntry = [...baseSeriesMap.entries()].sort((a, b) => b[0].localeCompare(a[0]))[0] ?? null;
+  const allowSyntheticRates = input.syntheticFallbackAllowed !== false;
+  const latestLoanEntry = loanSeries[0] ?? (allowSyntheticRates ? { ym: "2026-10", value: 4.55 } : null);
+  const prevLoanEntry = loanSeries[1] ?? (allowSyntheticRates ? { ym: "2026-09", value: 4.49 } : latestLoanEntry);
+  const loanOct = latestLoanEntry?.value ?? 0;
+  const loanSep = prevLoanEntry?.value ?? loanOct;
+  const latestLoanYm = latestLoanEntry?.ym ?? "";
+  const prevLoanYm = prevLoanEntry?.ym ?? latestLoanYm;
+  const latestLoanMonthNum = latestLoanYm ? Number(latestLoanYm.slice(5, 7)) : 0;
+  const prevLoanMonthNum = prevLoanYm ? Number(prevLoanYm.slice(5, 7)) : 0;
+  const baseForLatestLoan =
+    (latestLoanYm ? baseSeriesMap.get(latestLoanYm) : undefined) ??
+    latestBaseEntry?.[1] ??
+    (allowSyntheticRates ? 3.0 : null);
+  const baseForPrevLoan =
+    (prevLoanYm ? baseSeriesMap.get(prevLoanYm) : undefined) ?? baseForLatestLoan;
+  const hasLiveBokRates = Boolean(latestLoanEntry) && baseForLatestLoan !== null;
+  const baseOct = baseForLatestLoan ?? 0;
   const spreadBp = Math.round((loanOct - baseOct) * 100);
-  const vacRegion =
+  const loanDeltaPp = loanOct - loanSep;
+  const baseNoticeNote =
+    latestBaseEntry && latestLoanYm && latestBaseEntry[0] > latestLoanYm
+      ? ` · ${Number(latestBaseEntry[0].slice(5, 7))}월 기준금리(연 ${latestBaseEntry[1].toFixed(2)}%) 반영 전 통계`
+      : "";
+  const latestRentalRow =
+    input.rentalRows && input.rentalRows.length > 0
+      ? [...input.rentalRows]
+          .filter((r) => typeof r.vacancy_rate === "number" && Number.isFinite(r.vacancy_rate))
+          .sort((a, b) => String(b.quarter ?? "").localeCompare(String(a.quarter ?? "")))[0]
+      : undefined;
+  const vacRegionFallback =
     regionKey === "seongsu"
       ? 4.37
       : regionKey === "ybd"
@@ -647,6 +690,10 @@ export function buildEightTrendAnalyses(
           : regionKey === "mapo"
             ? 8.39
             : 5.38;
+  const vacRegion =
+    typeof latestRentalRow?.vacancy_rate === "number"
+      ? Number(latestRentalRow.vacancy_rate)
+      : vacRegionFallback;
   const vacSeoul = regionKey === "seongsu" || regionKey === "mapo" || regionKey === "songpa" ? 9.9 : 5.38;
 
   const extraSpecs: Array<{
@@ -682,25 +729,46 @@ export function buildEightTrendAnalyses(
       topicGroup: "금리",
       channel: "economy_finance",
       eligibleCadences: ["weekly", "monthly"],
-      headline: `기업 신규 대출금리 연 ${loanOct.toFixed(2)}%, 10월 기준금리 차 ${(spreadBp / 100).toFixed(2)}%p`,
-      subHeadline: `9월(연 ${loanSep.toFixed(2)}%) 대비 ${(loanOct - loanSep >= 0 ? "+" : "")}${(loanOct - loanSep).toFixed(2)}%p · 11월 26일 인상(연 3.25%) 반영 전 통계`,
-      shortTitle: "기업대출·기준금리 격차",
-      periodLabel: "10월",
-      kpi1: { label: "기업 신규 대출금리", value: `연 ${loanOct.toFixed(2)}%`, deltaText: `전월 대비 ${(loanOct - loanSep >= 0 ? "+" : "")}${(loanOct - loanSep).toFixed(2)}%p`, tone: "neutral" },
-      kpi2: { label: "10월 기준금리 격차", value: `+${(spreadBp / 100).toFixed(2)}%p`, deltaText: `동월 기준금리 연 ${baseOct.toFixed(2)}%`, tone: "neutral" },
-      unit: "%",
-      bars: [
-        { label: "9월", totalValue: loanSep, baseValue: loanSep, largestValue: 0, displayTotal: `연 ${loanSep.toFixed(2)}%` },
-        { label: "10월", totalValue: loanOct, baseValue: loanOct, largestValue: 0, displayTotal: `연 ${loanOct.toFixed(2)}%` },
-      ],
-      tableColumns: ["월", "기업 신규 대출금리", "동월 기준금리", "격차"],
-      tableRows: [
-        { periodLabel: "2026-09", primaryText: `연 ${loanSep.toFixed(2)}%`, secondaryText: `연 ${baseOct.toFixed(2)}%`, tertiaryText: `+${(loanSep - baseOct).toFixed(2)}%p` },
-        { periodLabel: "2026-10", primaryText: `연 ${loanOct.toFixed(2)}%`, secondaryText: `연 ${baseOct.toFixed(2)}%`, tertiaryText: `+${(loanOct - baseOct).toFixed(2)}%p` },
-      ],
-      explanationBody: "전국 예금은행 신규 기업대출 가중평균 금리이므로 개별 빌딩 담보인정비율(LTV)·차주 신용도에 따라 실제 견적은 달라집니다.",
-      formulaNote: "한국은행 ECOS 예금은행 신규 기업대출금리 − 동월 말 기준금리",
-      factLine: `한국은행 10월 전국 기업 신규 대출금리는 연 ${loanOct.toFixed(2)}%로 전월보다 0.06%p 올랐습니다.`,
+      ...(hasLiveBokRates
+        ? {
+            headline: `기업 신규 대출금리 연 ${loanOct.toFixed(2)}%, ${latestLoanMonthNum}월 기준금리 차 ${(spreadBp / 100).toFixed(2)}%p`,
+            subHeadline: `${prevLoanMonthNum}월(연 ${loanSep.toFixed(2)}%) 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p${baseNoticeNote}`,
+            shortTitle: "기업대출·기준금리 격차",
+            periodLabel: `${latestLoanMonthNum}월`,
+            kpi1: { label: "기업 신규 대출금리", value: `연 ${loanOct.toFixed(2)}%`, deltaText: `전월 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p`, tone: "neutral" as const },
+            kpi2: { label: `${latestLoanMonthNum}월 기준금리 격차`, value: `${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`, deltaText: `동월 기준금리 연 ${baseOct.toFixed(2)}%`, tone: "neutral" as const },
+            unit: "%",
+            bars: [
+              { label: `${prevLoanMonthNum}월`, totalValue: loanSep, baseValue: loanSep, largestValue: 0, displayTotal: `연 ${loanSep.toFixed(2)}%` },
+              { label: `${latestLoanMonthNum}월`, totalValue: loanOct, baseValue: loanOct, largestValue: 0, displayTotal: `연 ${loanOct.toFixed(2)}%` },
+            ],
+            tableColumns: ["월", "기업 신규 대출금리", "동월 기준금리", "격차"],
+            tableRows: [
+              { periodLabel: prevLoanYm, primaryText: `연 ${loanSep.toFixed(2)}%`, secondaryText: `연 ${(baseForPrevLoan ?? baseOct).toFixed(2)}%`, tertiaryText: `${loanSep - (baseForPrevLoan ?? baseOct) >= 0 ? "+" : ""}${(loanSep - (baseForPrevLoan ?? baseOct)).toFixed(2)}%p` },
+              { periodLabel: latestLoanYm, primaryText: `연 ${loanOct.toFixed(2)}%`, secondaryText: `연 ${baseOct.toFixed(2)}%`, tertiaryText: `${loanOct - baseOct >= 0 ? "+" : ""}${(loanOct - baseOct).toFixed(2)}%p` },
+            ],
+            explanationBody: "전국 예금은행 신규 기업대출 가중평균 금리이므로 개별 빌딩 담보인정비율(LTV)·차주 신용도에 따라 실제 견적은 달라집니다.",
+            formulaNote: "한국은행 ECOS 예금은행 신규 기업대출금리 − 동월 말 기준금리",
+            factLine: `한국은행 ${latestLoanMonthNum}월 전국 기업 신규 대출금리는 연 ${loanOct.toFixed(2)}%로 전월 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p 변동했습니다.`,
+          }
+        : {
+            headline: "한국은행 금리 시계열 집계 대기 중",
+            subHeadline: "최신 공식 대출금리·기준금리 수신 후 수치를 갱신합니다.",
+            shortTitle: "기업대출·기준금리 격차",
+            periodLabel: "집계 대기",
+            kpi1: { label: "기업 신규 대출금리", value: "수신 대기", deltaText: "공식 API 동기화 필요", tone: "neutral" as const },
+            kpi2: { label: "기준금리 격차", value: "보류", deltaText: "원천 시계열 미수신", tone: "neutral" as const },
+            unit: "%",
+            bars: [],
+            tableColumns: ["월", "기업 신규 대출금리", "동월 기준금리", "격차"],
+            tableRows: [],
+            explanationBody: "한국은행 ECOS 원천 금리 시계열이 아직 도착하지 않아 추정 수치를 표시하지 않습니다.",
+            formulaNote: "한국은행 ECOS 예금은행 신규 기업대출금리 − 동월 말 기준금리",
+            factLine: "한국은행 공식 금리 시계열 수신 대기 중입니다.",
+            availabilityState: "delayed" as const,
+            state: "withheld" as const,
+            reasonCodes: ["UPSTREAM_MACRO_MISSING"],
+          }),
       buyerAdvice: "인수 전 은행 두 곳에서 실제 대출 견적을 비교해 보세요.",
       ownerAdvice: "만기 도래 전 고정·변동 대환 조건을 비교해 두실 때입니다.",
     },

@@ -388,7 +388,16 @@ export async function loadVerifiedMasterEnsemble(
       }
       return true;
     });
-    return filtered[0] ?? null;
+    if (filtered[0]) return filtered[0];
+
+    // v11.5 마스터는 기본 neutral 톤으로 적재되므로, requested tone이 없을 때 동일 권역·기간의 neutral verified로 폴백한다.
+    if (params.toneStance !== "neutral") {
+      return loadVerifiedMasterEnsemble(supabase, {
+        ...params,
+        toneStance: "neutral",
+      });
+    }
+    return null;
   } catch {
     return null;
   }

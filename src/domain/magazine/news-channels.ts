@@ -364,6 +364,10 @@ const LIFE_INSURANCE_SALES_PROMO_RE =
 const NON_CRE_RETAIL_FINANCE_PROMO_RE =
   /정기예금|특판\s*(?:예금|적금)|파킹통장|예금\s*금리\s*매력|신규\s*예금\s*중\s*연/i;
 
+/** 서민금융·가계 신용대출·결제앱 제휴·정치/민생 일반 사설 등 비-CRE 노이즈 (직접 CRE 시그널 동반 시 예외 통과) */
+export const NON_CRE_CONSUMER_FINANCE_AND_GENERAL_RE =
+  /서민금융|마이너스통장\s*연체|100만\s*원\s*빌려|토스페이먼츠.*결제\s*기능|민생경제\s*한파|내수와\s*민생.*균형성장|점도표\s*대수술|성과급\s*잔치.*소상공인|대통령은\s*["“‘']?부족하다/i;
+
 const MUNICIPAL_STARTUP_AWARD_RE =
   /CES\s*20\d{2}|혁신상\s*\d+개\s*수상|창업허브\s*(?:지원|입주)|연구개발에?\s*\d+억/i;
 
@@ -435,6 +439,9 @@ export function isCreRelevantArticle(item: {
     return false;
   }
   if (NON_CRE_RETAIL_FINANCE_PROMO_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(title)) {
+    return false;
+  }
+  if (NON_CRE_CONSUMER_FINANCE_AND_GENERAL_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(combined)) {
     return false;
   }
   if (MUNICIPAL_STARTUP_AWARD_RE.test(combined) && !DIRECT_CRE_OVERRIDE_RE.test(combined)) {

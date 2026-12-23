@@ -23,6 +23,7 @@ import {
   type RawTransactionRow,
 } from "./fact-pack-builder";
 import { loadDiverseMacroSnapshot } from "./finance-series-loader";
+import { evaluateGateG11 } from "./gate-g11-editorial-honesty";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { evaluateGatesG07ToG10, stripIncompleteAdsAndReapprove } from "./gates-g07-g10";
 import { computeCanonicalSha256 } from "./hash";
@@ -51,10 +52,11 @@ export interface RunV11LiveEditionResult {
   status: "verified" | "held";
   artifact: EditionArtifactV115;
   pack: FactPackV11;
-  myMoneyImpact: MyMoneyImpact;
+  myMoneyImpact: MyMoneyImpact | null;
   editionContentPatch: Record<string, unknown>;
   g01To06: GateEvaluationReport;
   g07To10: GateEvaluationReport;
+  g11: GateEvaluationReport;
   repaired: boolean;
   totalTokens: number;
   selectedEventCount: number;
@@ -182,12 +184,31 @@ export function selectChannelBalancedFacts(
   return chosen.slice(0, target);
 }
 
+/**
+ * `2026-10` 또는 `202610` 월별 기간 라벨을 모두 `2026.10` 표기로 안전 변환한다.
+ */
+export function formatYmDot(label: string): string {
+  const digits = String(label ?? "").replace(/[^0-9]/g, "");
+  if (digits.length >= 6) {
+    return `${digits.slice(0, 4)}.${digits.slice(4, 6)}`;
+  }
+  return String(label ?? "").trim();
+}
+
+function normalizeYmDash(label: string): string {
+  const digits = String(label ?? "").replace(/[^0-9]/g, "");
+  if (digits.length >= 6) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}`;
+  }
+  return String(label ?? "").trim();
+}
+
 export function buildMonthlyChartsFromRows(
   txRows: readonly RawTransactionRow[],
   macroRows: readonly RawMacroRow[],
   regionKey: string,
 ): PlotV11[] {
-  // Chart 1: Real 6-month commercial whole-building tx counts (0-origin widths)
+  // Chart 1: Real 6-month commercial whole-building tx counts (0-origin widths, zero hardcoded mock counts)
   const targetNorm = normalizeV11RegionKey(regionKey);
   const scopedTx =
     targetNorm !== "all" && targetNorm !== "other" && REGION_CHART_LABEL_MAP[targetNorm]
@@ -209,9 +230,10 @@ export function buildMonthlyChartsFromRows(
     }
   }
   const sortedYms = [...countByYm.keys()].sort().slice(-6);
-  const txVals = sortedYms.length >= 2 ? sortedYms.map((ym) => countByYm.get(ym) ?? 0) : [21, 24, 20, 19, 23, 18];
-  const txPts = sortedYms.length >= 2 ? sortedYms.map((ym) => `${Number(ym.slice(5, 7))}월`) : ["6월", "7월", "8월", "9월", "10월", "11월"];
-  const provFlags = txPts.map((_, idx) => idx === txPts.length - 1);
+  const hasRealTxSeries = sortedYms.length >= 2;
+  const txVals = sortedYms.length > 0 ? sortedYms.map((ym) => countByYm.get(ym) ?? 0) : [0];
+  const txPts = sortedYms.length > 0 ? sortedYms.map((ym) => `${Number(ym.slice(5, 7))}월`) : ["집계 대기"];
+  const provFlags = txPts.map((_, idx) => idx === txPts.length - 1 || !hasRealTxSeries);
 
   const txChart: PlotV11 = {
     id: "v115-live-m-tx",
@@ -222,57 +244,86 @@ export function buildMonthlyChartsFromRows(
       claims: [],
     },
     caption: {
-      text: "최근 월은 신고 기한(30일) 안의 잠정치로 향후 추가 신고나 정정이 반영될 수 있습니다.",
+      text: hasRealTxSeries
+        ? "최근 월은 신고 기한(30일) 안의 잠정치로 향후 추가 신고나 정정이 반영될 수 있습니다."
+        : "실측 거래 표본이 부족해 잠정 집계 대기 상태로 표시합니다.",
       slots: [],
       claims: [],
     },
     authorityLabel: "국토교통부 실거래가 공개시스템",
-    asOfLabel: sortedYms.length >= 2 ? `${sortedYms[0]}~${sortedYms[sortedYms.length - 1]}` : "최근 6개월",
+    asOfLabel: hasRealTxSeries ? `${sortedYms[0]}~${sortedYms[sortedYms.length - 1]}` : sortedYms[0] ?? "집계 대기",
     isProvisional: true,
     series: [
       {
         label: { text: "월별 거래건수", slots: [], claims: [] },
         points: txPts,
         values: txVals,
-        displayValues: txVals.map((v) => `${v}건`),
-        widthsPct: widths(txVals),
+        displayValues: sortedYms.length > 0 ? txVals.map((v) => `${v}건`) : ["집계 대기"],
+        widthsPct: sortedYms.length > 0 ? widths(txVals) : [0],
         isProvisional: provFlags,
       },
     ],
   };
 
-  // Chart 2: Real BOK_CORP_LOAN_NEW latest rate vs base rate reference (0~5% axis)
+  // Chart 2: Real BOK_CORP_LOAN_NEW latest rate vs base rate reference (0~5% axis, zero hardcoded rates)
   const loanRows = macroRows
-    .filter((m) => String(m.series_code ?? "").includes("BOK_CORP_LOAN"))
-    .sort((a, b) => String(b.period_label ?? "").localeCompare(String(a.period_label ?? "")));
+    .filter((m) => String(m.series_code ?? "").includes("BOK_CORP_LOAN") && Number.isFinite(Number(m.value)))
+    .map((m) => ({ ym: normalizeYmDash(String(m.period_label ?? "")), value: Number(m.value) }))
+    .filter((m) => /^\d{4}-\d{2}$/.test(m.ym))
+    .sort((a, b) => b.ym.localeCompare(a.ym));
+  const baseRows = macroRows
+    .filter((m) => String(m.series_code ?? "") === "BOK_BASE_RATE" && Number.isFinite(Number(m.value)))
+    .map((m) => ({ ym: normalizeYmDash(String(m.period_label ?? "")), value: Number(m.value) }))
+    .filter((m) => /^\d{4}-\d{2}$/.test(m.ym))
+    .sort((a, b) => b.ym.localeCompare(a.ym));
+
   const latestLoan = loanRows[0];
-  const loanVal = latestLoan ? Number(latestLoan.value) : 4.55;
-  const loanPeriod = latestLoan?.period_label
-    ? `${String(latestLoan.period_label).slice(0, 4)}.${String(latestLoan.period_label).slice(4, 6)}`
-    : "2026.10";
-  const rateVals = [Number.isFinite(loanVal) ? loanVal : 4.55, 3.0, 3.25];
-  const ratePts = [`기업 신규대출(${loanPeriod})`, "동월 기준금리", "현재 기준금리"];
+  const latestBase = baseRows[0];
+  if (!latestLoan && !latestBase) {
+    return [txChart];
+  }
+
+  const ratePts: string[] = [];
+  const rateVals: number[] = [];
+  const asOfLabel = latestLoan ? formatYmDot(latestLoan.ym) : formatYmDot(latestBase!.ym);
+  if (latestLoan) {
+    ratePts.push(`기업 신규대출(${formatYmDot(latestLoan.ym)})`);
+    rateVals.push(latestLoan.value);
+    const sameMonthBase = baseRows.find((b) => b.ym === latestLoan.ym);
+    if (sameMonthBase) {
+      ratePts.push(`동월 기준금리(${formatYmDot(sameMonthBase.ym)})`);
+      rateVals.push(sameMonthBase.value);
+    }
+  }
+  if (latestBase && (!latestLoan || latestBase.ym !== latestLoan.ym)) {
+    ratePts.push(`최신 기준금리(${formatYmDot(latestBase.ym)})`);
+    rateVals.push(latestBase.value);
+  } else if (latestBase && rateVals.length === 1) {
+    ratePts.push(`기준금리(${formatYmDot(latestBase.ym)})`);
+    rateVals.push(latestBase.value);
+  }
+  const axisCeiling = Math.max(5.0, Math.ceil(Math.max(...rateVals, 0) + 0.5));
 
   const rateChart: PlotV11 = {
     id: "v115-live-m-rate",
     kind: "bars",
-    title: { text: "기업 신규 대출금리 vs 기준금리 비교 (0~5% 축)", slots: [], claims: [] },
+    title: { text: `기업 신규 대출금리 vs 기준금리 비교 (0~${axisCeiling}% 축)`, slots: [], claims: [] },
     caption: {
       text: "낮은 과거 금리를 대입하면 이자가 적게 잡혀 흑자 착시가 생길 수 있으므로 최신 금리로 현금흐름을 점검하시기 바랍니다.",
       slots: [],
       claims: [],
     },
     authorityLabel: "한국은행 ECOS (공식 통계)",
-    asOfLabel: loanPeriod,
+    asOfLabel,
     series: [
       {
         label: { text: "금리 비교", slots: [], claims: [] },
         points: ratePts,
         values: rateVals,
         displayValues: rateVals.map((v) => `${v.toFixed(2)}%`),
-        widthsPct: widths(rateVals, 5.0),
-        axisCeiling: 5.0,
-        isProvisional: [false, false, false],
+        widthsPct: widths(rateVals, axisCeiling),
+        axisCeiling,
+        isProvisional: rateVals.map(() => false),
       },
     ],
     pairWithCardIndex: 2,
@@ -327,12 +378,16 @@ export async function runV11LiveEditionGeneration(
   const mergedTxRows = [...rawTxMap.values()];
   const macroRows: RawMacroRow[] = macroSnapshot.rows;
 
-  // Deterministic "내 돈 환산" cashflow & RTI impact (zero LLM mental math)
-  const myMoneyImpact = computeMyMoneyImpact({
-    annualRatePct: macroSnapshot.corpLoanRate?.value ?? 4.55,
-    ltvRatio: 0.6,
-    rtiTarget: 1.5,
-  });
+  // Deterministic "내 돈 환산" cashflow & RTI impact (zero LLM mental math, zero hardcoded fallback rate)
+  const myMoneyRatePct = macroSnapshot.corpLoanRate?.value ?? null;
+  const myMoneyImpact: MyMoneyImpact | null =
+    myMoneyRatePct !== null && Number.isFinite(myMoneyRatePct)
+      ? computeMyMoneyImpact({
+          annualRatePct: myMoneyRatePct,
+          ltvRatio: 0.6,
+          rtiTarget: 1.5,
+        })
+      : null;
 
   const fullPack = buildFactPackFromRows({
     id: `pack-v115-live-${input.cadence}-${input.regionKey}-${input.periodKey}`,
@@ -380,10 +435,10 @@ export async function runV11LiveEditionGeneration(
     packHash: computeCanonicalSha256(focusedPackBase),
   };
 
-  // Build real 0-origin monthly charts for monthly editions
+  // Build real 0-origin monthly charts for monthly editions (passing full macro history for same-month base rate lookup)
   const monthlyCharts: PlotV11[] =
     input.cadence === "monthly"
-      ? buildMonthlyChartsFromRows(mergedTxRows, macroRows, input.regionKey)
+      ? buildMonthlyChartsFromRows(mergedTxRows, macroSnapshot.historyRows ?? macroRows, input.regionKey)
       : [];
 
   // Enrich news summaries (DB 420 chars + safe HTTPS full-snippet fetch for up to 3 top selected news rows)
@@ -416,7 +471,7 @@ export async function runV11LiveEditionGeneration(
     period,
     pack: promptPack,
     charts: monthlyCharts,
-    myMoneySummary: myMoneyImpact.summaryLine,
+    myMoneySummary: myMoneyImpact?.summaryLine,
     llmCall: async ({ systemPrompt, userPrompt }) => {
       const { data, response } = await callMagazineJson(
         {
@@ -451,12 +506,15 @@ export async function runV11LiveEditionGeneration(
   const cleaned = stripIncompleteAdsAndReapprove(rawArtifact);
   const finalG16 = evaluateGatesG01ToG06(cleaned.artifact.draft, focusedPack, { sendAt: cutoffIso });
   const g07To10 = evaluateGatesG07ToG10(cleaned.artifact);
+  const g11 = evaluateGateG11(cleaned.artifact.draft, focusedPack);
   const status: "verified" | "held" =
-    finalG16.status !== "BLOCK" && g07To10.status !== "BLOCK" ? "verified" : "held";
+    finalG16.status !== "BLOCK" && g07To10.status !== "BLOCK" && g11.status !== "BLOCK"
+      ? "verified"
+      : "held";
 
   const editionContentPatch = {
     ...attachV115FieldsToEditionContent({}, cleaned.artifact, focusedPack),
-    myMoneyImpact,
+    ...(myMoneyImpact ? { myMoneyImpact } : {}),
   };
 
   return {
@@ -467,6 +525,7 @@ export async function runV11LiveEditionGeneration(
     editionContentPatch,
     g01To06: finalG16,
     g07To10,
+    g11,
     repaired,
     totalTokens,
     selectedEventCount: ranked.selected.length,

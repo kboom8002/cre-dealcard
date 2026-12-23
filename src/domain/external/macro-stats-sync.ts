@@ -33,9 +33,98 @@ export interface MacroSyncResult {
   roneCommercialRows: number;
   rentalTrendRefreshed: number;
   semasRows: number;
+  outliersRejected?: number;
   persisted: number;
   skippedProviders: string[];
   errors: string[];
+}
+
+const RATE_SERIES_CODE_RE = /^BOK_(?:BASE_RATE|CORP_LOAN_NEW|KTB_|CD_|CORP_BOND_)/;
+
+/**
+ * 월별(`M`) 시계열의 `period_label`을 `YYYY-MM` 형식으로 정규화한다.
+ * (`202610` -> `2026-10`, 기존 `YYYY-MM`/`YYYY-MM-DD`/`YYYY Q#`는 그대로 보존)
+ */
+export function normalizeMacroPeriodLabel(
+  raw: string,
+  periodType: "D" | "M" | "Q" | "Y",
+): string {
+  const clean = String(raw ?? "").trim();
+  if (periodType === "M") {
+    const digits = clean.replace(/[^0-9]/g, "");
+    if (digits.length === 6) {
+      return `${digits.slice(0, 4)}-${digits.slice(4, 6)}`;
+    }
+  }
+  return clean;
+}
+
+/**
+ * 금리 시계열의 범위 이탈(<=0 또는 >25%) 및 전월 대비 급변(|Δ| > 1.00%p) 이상치를 차단한다.
+ * (한국은행 ECOS 실제 기준금리 2026-06:2.5 → 07:2.75 → 08:3.0 → 11:3.25는 최대 |Δ|=0.25%p로 정상 통과)
+ */
+export function guardMacroSeriesOutliers(
+  rows: readonly MacroSeriesRow[],
+  options: { maxMonthlyJumpPp?: number } = {},
+): {
+  accepted: MacroSeriesRow[];
+  rejected: Array<{ row: MacroSeriesRow; reason: string }>;
+} {
+  const maxJump = options.maxMonthlyJumpPp ?? 1.0;
+  const accepted: MacroSeriesRow[] = [];
+  const rejected: Array<{ row: MacroSeriesRow; reason: string }> = [];
+
+  const normalized = rows.map((row) => ({
+    ...row,
+    period_label: normalizeMacroPeriodLabel(row.period_label, row.period_type),
+  }));
+
+  // Group monthly rate series by (series_code, region_key) to check adjacent-month jumps
+  const monthlyGroups = new Map<string, MacroSeriesRow[]>();
+  const nonMonthlyOrNonRate: MacroSeriesRow[] = [];
+
+  for (const row of normalized) {
+    const isRate = row.unit === "%" || RATE_SERIES_CODE_RE.test(row.series_code);
+    if (isRate && (!Number.isFinite(row.value) || row.value <= 0 || row.value > 25)) {
+      rejected.push({ row, reason: `OUT_OF_RANGE(${row.value}%)` });
+      continue;
+    }
+    if (isRate && row.period_type === "M" && /^\d{4}-\d{2}$/.test(row.period_label)) {
+      const key = `${row.series_code}|${row.region_key}`;
+      const list = monthlyGroups.get(key) ?? [];
+      list.push(row);
+      monthlyGroups.set(key, list);
+    } else {
+      nonMonthlyOrNonRate.push(row);
+    }
+  }
+
+  accepted.push(...nonMonthlyOrNonRate);
+
+  for (const [, group] of monthlyGroups.entries()) {
+    const sorted = [...group].sort((a, b) => a.period_label.localeCompare(b.period_label));
+    let prev: MacroSeriesRow | null = null;
+    for (const row of sorted) {
+      if (prev) {
+        const py = Number(prev.period_label.slice(0, 4));
+        const pm = Number(prev.period_label.slice(5, 7));
+        const cy = Number(row.period_label.slice(0, 4));
+        const cm = Number(row.period_label.slice(5, 7));
+        const monthDiff = (cy - py) * 12 + (cm - pm);
+        if (monthDiff === 1 && Math.abs(row.value - prev.value) > maxJump) {
+          rejected.push({
+            row,
+            reason: `MONTHLY_JUMP(${prev.period_label}:${prev.value}->${row.period_label}:${row.value})`,
+          });
+          continue;
+        }
+      }
+      accepted.push(row);
+      prev = row;
+    }
+  }
+
+  return { accepted, rejected };
 }
 
 function isMissingTableOrColumn(err: { code?: string; message?: string } | null | undefined): boolean {
@@ -578,16 +667,17 @@ export async function syncMacroMarketSeries(
 
       const loanPts = await fetchBokMonthlyLoanRates(18);
       for (const pt of loanPts) {
+        const normPeriod = normalizeMacroPeriodLabel(pt.ym, "M");
         rowsToUpsert.push({
           provider: "bok_ecos",
           series_code: "BOK_CORP_LOAN_NEW",
           region_key: "national",
           period_type: "M",
-          period_label: pt.ym,
+          period_label: normPeriod,
           value: pt.corporateLoanRatePct,
           unit: "%",
           is_provisional: false,
-          source_citation: `한국은행 ECOS 예금은행 기업대출금리 신규취급액 (121Y006 · ${pt.ym})`,
+          source_citation: `한국은행 ECOS 예금은행 기업대출금리 신규취급액 (121Y006 · ${normPeriod})`,
         });
         result.bokLoanRateRows += 1;
       }
@@ -645,12 +735,30 @@ export async function syncMacroMarketSeries(
   }
 
   if (rowsToUpsert.length > 0) {
-    // PostgREST bulk upsert는 배열 내 키 합집합을 컬럼으로 생성하므로, 일부 행(semas)만 raw_meta를 가지면
-    // 나머지 행에 NULL이 들어가 NOT NULL 제약을 위반한다. 모든 행에 명시적 raw_meta: {}를 보장한다.
-    const normalizedRows = rowsToUpsert.map((row) => ({
+    const guarded = guardMacroSeriesOutliers(rowsToUpsert);
+    if (guarded.rejected.length > 0) {
+      result.outliersRejected = guarded.rejected.length;
+      log.warn("[macro-stats-sync] Rejected macro outlier rows", {
+        count: guarded.rejected.length,
+        samples: guarded.rejected.slice(0, 5).map((r) => ({
+          series: r.row.series_code,
+          period: r.row.period_label,
+          reason: r.reason,
+        })),
+      });
+    }
+    const fetchedAtIso = new Date().toISOString();
+    // PostgREST bulk upsert는 배열 내 키 합집합을 컬럼으로 생성하므로, 모든 행에 명시적 raw_meta: {} 및
+    // 최신 fetched_at을 전달해 ON CONFLICT DO UPDATE 시에도 신선도 타임스탬프를 갱신한다.
+    const normalizedRows = guarded.accepted.map((row) => ({
       ...row,
       raw_meta: row.raw_meta ?? {},
+      fetched_at: fetchedAtIso,
     }));
+    if (normalizedRows.length === 0) {
+      log.info("[macro-stats-sync] Completed (all rows filtered by outlier guard)", result);
+      return result;
+    }
     const { data, error } = await supabase
       .from("market_macro_series")
       .upsert(normalizedRows, { onConflict: "provider,series_code,region_key,period_label" })

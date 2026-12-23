@@ -419,7 +419,8 @@ export type GateId =
   | "G07"
   | "G08"
   | "G09"
-  | "G10";
+  | "G10"
+  | "G11";
 
 export type GateSeverity = "PASS" | "REVIEW" | "BLOCK";
 

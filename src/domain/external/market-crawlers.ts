@@ -320,9 +320,14 @@ export function selectBalancedTopNews(
 ): ScoredNews[] {
   const effectiveMax = Math.min(80, Math.max(1, Math.floor(maxTotal)));
   const relevant = scored
-    .filter(
-      (item) =>
-        item.score >= 4 &&
+    .filter((item) => {
+      const isOfficial =
+        /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|nabo\.go\.kr|scourt\.go\.kr)(?:\/|$)/i.test(
+          item.link,
+        );
+      const minScore = isOfficial ? 5 : 6;
+      return (
+        item.score >= minScore &&
         !isTruncatedHeadline(item.title) &&
         !detectCompetitorPrArticle({ title: item.title, summary: item.description, source: item.feedSource }) &&
         isCreRelevantArticle({
@@ -330,8 +335,9 @@ export function selectBalancedTopNews(
           summary: item.description,
           topic: item.topic,
           url: item.link,
-        }),
-    )
+        })
+      );
+    })
     .sort((a, b) => {
       const covDiff = (b.coverageCount ?? 1) - (a.coverageCount ?? 1);
       if (covDiff !== 0 && Math.abs(b.score - a.score) <= 1) return covDiff;
@@ -1204,6 +1210,24 @@ export async function crawlAuctions(supabase: SupabaseClient): Promise<any[]> {
   return results;
 }
 
+const POLLUTED_RENTAL_SOURCE_RE = /(?:\.\.\.|…|%|^\[|투표지|오늘의\s*신문|먼데이\s*시그널|삼성전자\s*반도체)/;
+
+/**
+ * `rental_market_data.source` 컬럼이 기사 헤드라인·무분모 `%`·말줄임표로 오염되는 것을 차단한다.
+ * 유효한 언론사/기관명(28자 이하)만 정규화해 반환하고, 헤드라인이면 `null`을 반환한다.
+ */
+export function sanitizeRentalSourceLabel(raw: unknown): string | null {
+  const cleaned = cleanNewsText(String(raw ?? "")).replace(/\s+/g, " ").trim();
+  if (!cleaned) return null;
+  if (cleaned.length > 28) return null;
+  if (POLLUTED_RENTAL_SOURCE_RE.test(cleaned)) return null;
+  const normalized = normalizePublisherSource({ source: cleaned, title: "", summary: "" }).trim();
+  if (!normalized || normalized.length > 28 || POLLUTED_RENTAL_SOURCE_RE.test(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
 // ─── E7: 임대시장 — 네이버뉴스 임대 시세 크롤링 + AI 구조화 ──────────────────────
 export async function computeRentalMarketRates(supabase: SupabaseClient): Promise<any[]> {
   const NAVER_ID = process.env.NAVER_CLIENT_ID || "";
@@ -1227,7 +1251,7 @@ export async function computeRentalMarketRates(supabase: SupabaseClient): Promis
     try {
       const url = new URL("https://openapi.naver.com/v1/search/news.json");
       url.searchParams.set("query", rk.keyword);
-      url.searchParams.set("display", "3");
+      url.searchParams.set("display", "5");
       url.searchParams.set("sort", "date");
       const res = await fetch(url.toString(), {
         headers: { "X-Naver-Client-Id": NAVER_ID, "X-Naver-Client-Secret": NAVER_SECRET },
@@ -1235,12 +1259,19 @@ export async function computeRentalMarketRates(supabase: SupabaseClient): Promis
       });
       if (!res.ok) continue;
       const json = await res.json();
-      const articles = (json.items || []).slice(0, 3);
-      const articleTexts = articles.map((a: any) => {
-        const t = cleanNewsText(a.title);
-        const d = cleanNewsText(a.description);
-        return `${t}: ${d}`;
-      }).join("\n");
+      const articles = (json.items || [])
+        .map((a: any) => ({
+          title: cleanNewsText(a.title),
+          description: cleanNewsText(a.description),
+          link: String(a.originallink || a.link || ""),
+        }))
+        .filter((a: { title: string; description: string; link: string }) =>
+          isCreRelevantArticle({ title: a.title, summary: a.description, url: a.link }),
+        )
+        .slice(0, 3);
+      const articleTexts = articles
+        .map((a: { title: string; description: string }) => `${a.title}: ${a.description}`)
+        .join("\n");
 
       if (!articleTexts.trim()) continue;
 
@@ -1248,8 +1279,8 @@ export async function computeRentalMarketRates(supabase: SupabaseClient): Promis
       try {
         const aiRes = await callLLM({
           systemPrompt: `부동산 뉴스에서 임대시장 데이터를 추출하세요. JSON 배열로 출력:
-[{"building_type":"office_prime 또는 retail","deposit_avg":보증금(원/평),"monthly_rent_avg":월세(원/평),"vacancy_rate":공실률(%),"source":"출처"}]
-원문에 명시된 수치만 사용하고 없는 값은 null. 정보가 부족하면 빈 배열 []을 출력하세요.`,
+[{"building_type":"office_prime 또는 retail","deposit_avg":보증금(원/평),"monthly_rent_avg":월세(원/평),"vacancy_rate":공실률(%),"source":"출처기관명"}]
+원문에 명시된 수치만 사용하고 없는 값은 null. source에는 기사 제목·%·말줄임표(...)를 절대 넣지 말고 언론사 또는 공식 기관명(15자 이내)만 적으세요. 정보가 부족하면 빈 배열 []을 출력하세요.`,
           userPrompt: `권역: ${rk.region}\n\n뉴스:\n${articleTexts}`,
           model: getModel("luna"),
           temperature: 0.1,
@@ -1265,13 +1296,18 @@ export async function computeRentalMarketRates(supabase: SupabaseClient): Promis
             const vacancy = Number(rental.vacancy_rate) || 0;
             // 수치 근거가 하나도 없는 행은 저장하지 않는다
             if (deposit <= 0 && rent <= 0 && vacancy <= 0) continue;
+            const cleanSource = sanitizeRentalSourceLabel(rental.source);
+            if (!cleanSource) {
+              // 기사 헤드라인이 source에 들어온 오염 출력은 드롭한다
+              if (rental.source && String(rental.source).trim().length > 0) continue;
+            }
             rentalsToInsert.push({
               region: rk.region,
               building_type: rental.building_type,
               deposit_avg: deposit,
               monthly_rent_avg: rent,
               vacancy_rate: vacancy,
-              source: rental.source || "네이버뉴스",
+              source: cleanSource ?? "네이버뉴스",
             });
           }
         }

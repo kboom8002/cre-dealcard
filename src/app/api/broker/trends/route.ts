@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
     macroRows: datasets.macroRows,
     rentalRows: datasets.rentalRows,
     storyCount: datasets.storyCount,
-    syntheticFallbackAllowed: true,
+    syntheticFallbackAllowed: false,
   });
 
   const filtered = bookmarkedOnly ? details.filter((d) => Boolean(d.bookmarked)) : details;

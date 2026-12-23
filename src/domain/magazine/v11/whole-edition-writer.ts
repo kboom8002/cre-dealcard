@@ -17,6 +17,7 @@ import {
   type V115VoicePreset,
 } from "@/ai/prompts/v11/whole-edition-prompt-v115";
 import { formatKoreanWonShort } from "./fact-pack-builder";
+import { evaluateGateG11 } from "./gate-g11-editorial-honesty";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { bindNumericSlots } from "./math-and-slots";
 import type {
@@ -237,6 +238,21 @@ export function materializeDraftFromLlmOutput(
   };
 }
 
+function mergeGateReports(a: GateEvaluationReport, b: GateEvaluationReport): GateEvaluationReport {
+  const findings = [...a.findings, ...b.findings];
+  const cardStatuses: Record<string, GateEvaluationReport["status"]> = { ...a.cardStatuses };
+  for (const [k, v] of Object.entries(b.cardStatuses)) {
+    const prev = cardStatuses[k];
+    if (v === "BLOCK" || prev === "BLOCK") cardStatuses[k] = "BLOCK";
+    else if (v === "REVIEW" || prev === "REVIEW") cardStatuses[k] = "REVIEW";
+    else cardStatuses[k] = "PASS";
+  }
+  const blockCount = findings.filter((f) => f.severity === "BLOCK").length;
+  const reviewCount = findings.filter((f) => f.severity === "REVIEW").length;
+  const status = blockCount > 0 ? "BLOCK" : reviewCount > 0 ? "REVIEW" : "PASS";
+  return { status, blockCount, reviewCount, findings, cardStatuses };
+}
+
 export async function writeWholeEditionV115(
   input: WriteWholeEditionInput,
 ): Promise<{
@@ -309,11 +325,14 @@ export async function writeWholeEditionV115(
   });
   const firstParsed = llmWholeEditionOutputSchema.parse(firstRaw);
   let draft = materializeDraftFromLlmOutput(firstParsed, input);
-  let gateReport = evaluateGatesG01ToG06(draft, input.pack);
+  let gateReport = mergeGateReports(
+    evaluateGatesG01ToG06(draft, input.pack),
+    evaluateGateG11(draft, input.pack),
+  );
   let repaired = false;
 
   if (gateReport.status === "BLOCK") {
-    const repairPrompt = `${userPrompt}\n\n[G01~G06 차단 사유 — 위반 항목만 정확히 교정해 전체 JSON을 다시 출력하세요]\n${gateReport.findings
+    const repairPrompt = `${userPrompt}\n\n[G01~G06·G11 차단 사유 — 위반 항목만 정확히 교정해 전체 JSON을 다시 출력하세요]\n${gateReport.findings
       .filter((f) => f.severity === "BLOCK")
       .map((f) => `- [${f.gate}/${f.code}] (${f.location ?? "root"}) ${f.message}`)
       .join("\n")}`;
@@ -323,7 +342,10 @@ export async function writeWholeEditionV115(
     });
     const secondParsed = llmWholeEditionOutputSchema.parse(secondRaw);
     draft = materializeDraftFromLlmOutput(secondParsed, input);
-    gateReport = evaluateGatesG01ToG06(draft, input.pack);
+    gateReport = mergeGateReports(
+      evaluateGatesG01ToG06(draft, input.pack),
+      evaluateGateG11(draft, input.pack),
+    );
     repaired = true;
   }
 

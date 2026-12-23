@@ -10,6 +10,7 @@ import type { RawMacroRow } from "./fact-pack-builder";
 
 export interface LatestFinanceSnapshot {
   rows: RawMacroRow[];
+  historyRows?: RawMacroRow[];
   corpLoanRate?: { value: number; periodLabel: string };
   baseRate?: { value: number; periodLabel: string };
   ktb3yDaily?: { value: number; periodLabel: string };
@@ -68,6 +69,7 @@ export async function loadDiverseMacroSnapshot(
 
   return {
     rows: [...latestByKey.values()],
+    historyRows: allRows,
     corpLoanRate: pick("BOK_CORP_LOAN_NEW"),
     baseRate: pick("BOK_BASE_RATE"),
     ktb3yDaily: pick("BOK_KTB_3Y_DAILY") ?? pick("BOK_KTB_3Y"),

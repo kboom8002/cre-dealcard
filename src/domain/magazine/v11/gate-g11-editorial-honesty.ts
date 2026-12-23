@@ -1,0 +1,231 @@
+/**
+ * src/domain/magazine/v11/gate-g11-editorial-honesty.ts
+ *
+ * G11 Editorial Honesty & Readability Gate (v11.5 Unified).
+ * Enforces the 4 deterministic rules that previously leaked through v10/legacy checks:
+ *  1) G11_COVER_BODY_TOPIC_DRIFT: cover topic domain bucket must have evidence in cards
+ *  2) G11_UNANCHORED_PERCENT_DENOMINATOR: every `%` must carry a nearby metric/denominator cue
+ *  3) G11_RULE93_TAX_AND_PERIOD_HONESTY: commercial 별도합산 vs residential 종부세 separation,
+ *     provisional/30-day lag marker on provisional charts, and no future month beyond cutoff
+ *  4) G11_LEXICAL_DUP_AND_SPACING: stem duplication (`공실...고공실`, `역세권세권`),
+ *     collapsed spacing (`송파중대형`, `상가공실`), trailing period `.` on cover/headlines
+ */
+
+import type { DraftV115, FactPackV11, GateEvaluationReport, GateFinding, GateSeverity } from "./types";
+
+const COVER_TOPIC_BUCKETS: ReadonlyArray<{ key: string; label: string; re: RegExp }> = [
+  { key: "tax", label: "세무·세수", re: /(?:세수|세금|종부세|재산세|상속세|증여세|양도세|취득세|세법|세부담|세\s*부담)/ },
+  { key: "vacancy", label: "공실", re: /공실/ },
+  { key: "rate", label: "금리·채권", re: /(?:금리|국고채|회사채|은행채|CD\s*\(?91일)/ },
+  { key: "auction", label: "경매·공매", re: /(?:경매|공매|유찰|낙찰)/ },
+];
+
+const PERCENT_METRIC_CUE_RE =
+  /(?:공실률|비중|비율|상승률|하락률|변동률|성장률|증가|감소|상승|하락|올랐|내렸|금리|수익률|캡레이트|연\s*\d|전월|전년|동기|대비|지난해|작년|전체|매출|건수|점유|낙찰가율|LTV|임대율|할인|인상|인하|포인트|%p|기준|중\s*\d|이상|이하|미만|초과|수준|가중평균|유찰률|회수율|집객력)/i;
+
+const RESIDENTIAL_CRET_RE = /(?:1주택|다주택|공시가격\s*(?:9억|12억))/;
+const COMMERCIAL_SEPARATE_SUM_RE = /별도합산/;
+const SEPARATION_EXPLAIN_RE = /(?:구분|별도|주택분|주택과\s*달리|상업용[^.]{0,16}80억|80억\s*(?:원)?\s*공제)/;
+
+const LEXICAL_DUP_PATTERNS: ReadonlyArray<{ codeLabel: string; re: RegExp }> = [
+  { codeLabel: "공실...고공실", re: /공실[^.\n]{0,14}고공실/ },
+  { codeLabel: "역세권세권", re: /역세권세권/ },
+  { codeLabel: "동일 명사 인접 반복", re: /(?:^|\s)(빌딩|상가|오피스|공실|임대|금리|수익률)\s+\1(?=\s|$|[.,])/ },
+];
+
+const COLLAPSED_SPACING_PATTERNS: ReadonlyArray<{ label: string; re: RegExp }> = [
+  { label: "권역+유형 연철", re: /(?:송파|강남|서초|성수|여의도|마포|분당|잠실)(?:중대형|소규모|오피스|상가)/ },
+  { label: "상가공실", re: /상가공실/ },
+  { label: "오피스공실", re: /오피스공실/ },
+];
+
+function worstSeverity(findings: readonly GateFinding[]): GateSeverity {
+  if (findings.some((f) => f.severity === "BLOCK")) return "BLOCK";
+  if (findings.some((f) => f.severity === "REVIEW")) return "REVIEW";
+  return "PASS";
+}
+
+function checkUnanchoredPercent(
+  text: string,
+  location: string,
+  findings: GateFinding[],
+): void {
+  const re = /\d+(?:\.\d+)?\s*%/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    // Skip `%p` percentage-point deltas which are already qualified change units
+    const afterChar = text[match.index + match[0].length] ?? "";
+    if (afterChar === "p" || afterChar === "P") continue;
+    const start = Math.max(0, match.index - 25);
+    const end = Math.min(text.length, match.index + match[0].length + 25);
+    const window = text.slice(start, end);
+    if (!PERCENT_METRIC_CUE_RE.test(window)) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_UNANCHORED_PERCENT_DENOMINATOR",
+        message: `백분율("${match[0]}") 주변에 분모 또는 지표명(공실률·비중·수익률·전년 대비 등)이 없습니다.`,
+        location,
+      });
+    }
+  }
+}
+
+function checkLexicalAndSpacing(
+  text: string,
+  location: string,
+  isHeadline: boolean,
+  findings: GateFinding[],
+): void {
+  for (const p of LEXICAL_DUP_PATTERNS) {
+    if (p.re.test(text)) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_LEXICAL_DUP_AND_SPACING",
+        message: `동일 어근 중복 표현(${p.codeLabel})이 감지되었습니다.`,
+        location,
+      });
+    }
+  }
+  for (const s of COLLAPSED_SPACING_PATTERNS) {
+    if (s.re.test(text)) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_LEXICAL_DUP_AND_SPACING",
+        message: `띄어쓰기 누락 연철(${s.label})이 감지되었습니다.`,
+        location,
+      });
+    }
+  }
+  if (isHeadline && /\.\s*$/.test(text.trim()) && !/\.\.\.\s*$/.test(text.trim())) {
+    findings.push({
+      gate: "G11",
+      severity: "BLOCK",
+      code: "G11_LEXICAL_DUP_AND_SPACING",
+      message: "표지 또는 카드 제목 끝의 마침표(.)는 제거해 명사·대조구로 마감해야 합니다.",
+      location,
+    });
+  }
+}
+
+/**
+ * Pure deterministic evaluator for G11 (Editorial Honesty & Readability).
+ */
+export function evaluateGateG11(
+  draft: DraftV115,
+  pack: FactPackV11,
+): GateEvaluationReport {
+  const findings: GateFinding[] = [];
+  const cardStatuses: Record<string, GateSeverity> = {};
+
+  const coverTitle = draft.cover.title.text.trim();
+  const bodyBlobAllCards = draft.cards
+    .map((c) => [c.headline.text, c.zoneA.text, ...c.kpiItems.map((k) => k.text)].join(" "))
+    .join(" ");
+
+  // 1) G11_COVER_BODY_TOPIC_DRIFT
+  for (const bucket of COVER_TOPIC_BUCKETS) {
+    if (bucket.re.test(coverTitle) && !bucket.re.test(bodyBlobAllCards)) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_COVER_BODY_TOPIC_DRIFT",
+        message: `표지 제목이 "${bucket.label}" 주제를 내세웠으나 본문 카드 어디에도 관련 근거가 없습니다.`,
+        location: "draft.cover.title",
+      });
+    }
+  }
+
+  // 2) Cover & briefing checks (percent denominator + lexical/spacing)
+  checkUnanchoredPercent(coverTitle, "draft.cover.title", findings);
+  checkLexicalAndSpacing(coverTitle, "draft.cover.title", true, findings);
+
+  draft.briefing.forEach((b, idx) => {
+    checkUnanchoredPercent(b.text, `draft.briefing[${idx}]`, findings);
+    checkLexicalAndSpacing(b.text, `draft.briefing[${idx}]`, false, findings);
+  });
+
+  // 3) Future year/month check against pack.cutoff (Rule 93 period honesty)
+  const cutoffDate = new Date(pack.cutoff);
+  if (Number.isFinite(cutoffDate.getTime())) {
+    const kst = new Date(cutoffDate.getTime() + 9 * 3_600_000);
+    const cutoffYmInt = kst.getUTCFullYear() * 100 + (kst.getUTCMonth() + 1);
+    const periodCheckBlob = [coverTitle, ...draft.briefing.map((b) => b.text)].join(" ");
+    const ymRe = /(20\d{2})\s*년\s*(\d{1,2})\s*월(?:\s*(?:실적|집계|확정|거래|통계|기준))?/g;
+    let ymMatch: RegExpExecArray | null;
+    while ((ymMatch = ymRe.exec(periodCheckBlob)) !== null) {
+      const y = Number(ymMatch[1]);
+      const m = Number(ymMatch[2]);
+      if (m >= 1 && m <= 12 && y * 100 + m > cutoffYmInt) {
+        // Allow explicit forward-looking budget/outlook phrases (e.g. "2027년 1월 시행 예정")
+        const tail = periodCheckBlob.slice(ymMatch.index, Math.min(periodCheckBlob.length, ymMatch.index + 24));
+        if (!/(예정|시행|전망|계획|이후|부터|추계|마감|납부)/.test(tail)) {
+          findings.push({
+            gate: "G11",
+            severity: "BLOCK",
+            code: "G11_RULE93_TAX_AND_PERIOD_HONESTY",
+            message: `기준일(${kst.getUTCFullYear()}.${String(kst.getUTCMonth() + 1).padStart(2, "0")}) 이후의 미래 월("${ymMatch[0]}")을 확정 집계처럼 표기했습니다.`,
+            location: "draft.cover/briefing",
+          });
+        }
+      }
+    }
+  }
+
+  // 4) Monthly provisional chart lag honesty
+  if (draft.cadence === "monthly") {
+    for (let ci = 0; ci < draft.charts.length; ci += 1) {
+      const plot = draft.charts[ci];
+      if (plot.isProvisional) {
+        const capText = `${plot.title.text} ${plot.caption.text}`;
+        if (!/(잠정|30일)/.test(capText)) {
+          findings.push({
+            gate: "G11",
+            severity: "BLOCK",
+            code: "G11_RULE93_TAX_AND_PERIOD_HONESTY",
+            message: "잠정 실거래 차트에는 '잠정' 또는 '30일 신고 기한' 안내가 포함되어야 합니다.",
+            location: `draft.charts[${ci}]`,
+          });
+        }
+      }
+    }
+  }
+
+  // 5) Per-card checks
+  for (const card of draft.cards) {
+    const cardFindings: GateFinding[] = [];
+    checkUnanchoredPercent(card.headline.text, `${card.id}.headline`, cardFindings);
+    checkUnanchoredPercent(card.zoneA.text, `${card.id}.zoneA`, cardFindings);
+    checkLexicalAndSpacing(card.headline.text, `${card.id}.headline`, true, cardFindings);
+    checkLexicalAndSpacing(card.zoneA.text, `${card.id}.zoneA`, false, cardFindings);
+    checkLexicalAndSpacing(card.zoneB.text, `${card.id}.zoneB`, false, cardFindings);
+
+    const cardBlob = `${card.headline.text} ${card.zoneA.text} ${card.zoneB.text}`;
+    if (
+      COMMERCIAL_SEPARATE_SUM_RE.test(cardBlob) &&
+      RESIDENTIAL_CRET_RE.test(cardBlob) &&
+      !SEPARATION_EXPLAIN_RE.test(cardBlob)
+    ) {
+      cardFindings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_RULE93_TAX_AND_PERIOD_HONESTY",
+        message: "주택분 종부세 기준(1주택·다주택·9/12억 공시가격)과 상업용 별도합산(80억 공제)을 구분 없이 혼용했습니다.",
+        location: card.id,
+      });
+    }
+
+    cardStatuses[card.id] = worstSeverity(cardFindings);
+    findings.push(...cardFindings);
+  }
+
+  return {
+    status: worstSeverity(findings),
+    blockCount: findings.filter((f) => f.severity === "BLOCK").length,
+    reviewCount: findings.filter((f) => f.severity === "REVIEW").length,
+    findings,
+    cardStatuses,
+  };
+}

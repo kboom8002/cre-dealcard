@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { acquireCronIdempotencySlot, verifyCronRequest } from "@/lib/security/cron-auth";
 import { isV10EnsembleBatchEnabled, isV11NewsroomEnabled } from "@/lib/magazine/send-flags";
 import { runV10EnsembleBatchPipeline } from "@/domain/magazine/v10-ensemble-batch";
+import { recordCollectorHealth } from "@/domain/external/cadence-rollup";
 import { runV11LiveEditionGeneration } from "@/domain/magazine/v11/v11-live-batch";
 import {
   normalizeV10Cadence,
@@ -101,45 +102,103 @@ export async function GET(request: NextRequest) {
     }
 
     const v11Enabled = isV11NewsroomEnabled();
-    const v11Results: Array<{
-      regionKey: string;
-      status: string;
-      totalTokens: number;
-      repaired: boolean;
-      g16Blocks: number;
-      g710Blocks: number;
-      error?: string;
-    }> = [];
+    if (v11Enabled && cadence !== "special") {
+      if (phase === "atoms") {
+        return NextResponse.json({
+          ok: true,
+          skipped: "V11_NO_SEPARATE_ATOMS_PHASE",
+          v11NewsroomEnabled: true,
+          cadence,
+          periodKey,
+        });
+      }
 
-    if (
-      v11Enabled &&
-      cadence !== "special" &&
-      (phase === "all" || phase === "ensembles")
-    ) {
+      const startedAt = Date.now();
       const v11Targets: V10EnsembleRegionKey[] =
-        regionKeys && regionKeys.length > 0 ? regionKeys : ["gbd"];
-      for (const rk of v11Targets.slice(0, 2)) {
-        try {
-          const v11Res = await runV11LiveEditionGeneration({
-            supabase,
-            cadence,
-            regionKey: rk,
-            audience: "buyer",
-            periodKey,
-          });
-          v11Results.push({
-            regionKey: rk,
-            status: v11Res.status,
-            totalTokens: v11Res.totalTokens,
-            repaired: v11Res.repaired,
-            g16Blocks: v11Res.g01To06.blockCount,
-            g710Blocks: v11Res.g07To10.blockCount,
-          });
-          if (v11Res.status === "verified") {
+        regionKeys && regionKeys.length > 0 ? regionKeys.slice(0, 3) : ["gbd", "seongsu"];
+      const audiences: Array<"buyer" | "owner"> = ["buyer", "owner"];
+      const v11Results: Array<{
+        regionKey: string;
+        audience: "buyer" | "owner";
+        status: string;
+        totalTokens: number;
+        repaired: boolean;
+        g16Blocks: number;
+        g710Blocks: number;
+        g11Blocks: number;
+        error?: string;
+      }> = [];
+      const warnings: string[] = [];
+      let totalTokens = 0;
+      let verifiedCount = 0;
+      let rejectedCount = 0;
+
+      for (const rk of v11Targets) {
+        for (const audience of audiences) {
+          if (Date.now() - startedAt > 240_000) {
+            warnings.push(`TIME_BUDGET_GUARD_STOPPED_BEFORE:${rk}:${audience}`);
+            break;
+          }
+          try {
+            const v11Res = await runV11LiveEditionGeneration({
+              supabase,
+              cadence,
+              regionKey: rk,
+              audience,
+              periodKey,
+            });
+            const s0Violations =
+              v11Res.g01To06.blockCount + v11Res.g07To10.blockCount + v11Res.g11.blockCount;
+            totalTokens += v11Res.totalTokens;
+            v11Results.push({
+              regionKey: rk,
+              audience,
+              status: v11Res.status,
+              totalTokens: v11Res.totalTokens,
+              repaired: v11Res.repaired,
+              g16Blocks: v11Res.g01To06.blockCount,
+              g710Blocks: v11Res.g07To10.blockCount,
+              g11Blocks: v11Res.g11.blockCount,
+            });
+
             const unitIssuesSnapshot = Array.isArray(v11Res.editionContentPatch.unitIssues)
               ? v11Res.editionContentPatch.unitIssues
               : [];
+            const monthlyCharts =
+              cadence === "monthly" && Array.isArray(v11Res.editionContentPatch.monthlyCharts)
+                ? v11Res.editionContentPatch.monthlyCharts
+                : null;
             const briefingLines = v11Res.artifact.draft.briefing.map((b) => b.text);
+            const g11BlockCodes = v11Res.g11.findings
+              .filter((f) => f.severity === "BLOCK")
+              .map((f) => f.code);
+            const qualityStatus = v11Res.status === "verified" ? "verified" : "rejected";
+
+            if (qualityStatus === "verified") {
+              verifiedCount += 1;
+            } else {
+              rejectedCount += 1;
+              warnings.push(
+                `V11_HELD:${rk}:${audience}:G16=${v11Res.g01To06.blockCount},G710=${v11Res.g07To10.blockCount},G11=${v11Res.g11.blockCount}`,
+              );
+            }
+
+            // Protect existing verified row from being overwritten by a newly held/rejected attempt
+            if (qualityStatus === "rejected") {
+              const { data: existing } = await supabase
+                .from("newsletter_master_ensembles")
+                .select("quality_status")
+                .eq("cadence", cadence)
+                .eq("period_key", periodKey)
+                .eq("region_key", rk)
+                .eq("audience_role", audience)
+                .eq("tone_stance", "neutral")
+                .maybeSingle();
+              if (existing?.quality_status === "verified") {
+                continue;
+              }
+            }
+
             await supabase
               .from("newsletter_master_ensembles")
               .upsert(
@@ -147,38 +206,105 @@ export async function GET(request: NextRequest) {
                   cadence,
                   period_key: periodKey,
                   region_key: rk,
-                  audience_role: "buyer",
+                  audience_role: audience,
                   tone_stance: "neutral",
                   headline: v11Res.artifact.draft.cover.title.text,
                   alternative_headlines: [],
                   briefing_bullets: briefingLines,
                   default_atom_ids: [],
                   unit_issues_snapshot: unitIssuesSnapshot,
-                  grounding_context: JSON.stringify(v11Res.editionContentPatch.v11ArtifactMeta ?? {}),
-                  quality_status: "verified",
-                  s0_violations: 0,
+                  monthly_charts: monthlyCharts,
+                  grounding_context: JSON.stringify({
+                    ...(v11Res.editionContentPatch.v11ArtifactMeta &&
+                    typeof v11Res.editionContentPatch.v11ArtifactMeta === "object"
+                      ? (v11Res.editionContentPatch.v11ArtifactMeta as Record<string, unknown>)
+                      : {}),
+                    engine: "v11.5",
+                    g11BlockCodes,
+                  }),
+                  quality_status: qualityStatus,
+                  s0_violations: s0Violations,
                   s1_violations: 0,
-                  verified_at: new Date().toISOString(),
+                  verified_at: qualityStatus === "verified" ? new Date().toISOString() : null,
                 },
                 { onConflict: "cadence,period_key,region_key,audience_role,tone_stance" },
               );
+          } catch (v11Err) {
+            const errMsg = v11Err instanceof Error ? v11Err.message : String(v11Err);
+            rejectedCount += 1;
+            warnings.push(`V11_ERR:${rk}:${audience}:${errMsg.slice(0, 120)}`);
+            log.warn("[cron/newsletter-ensemble-batch] v11.5 generation error", {
+              regionKey: rk,
+              audience,
+              error: errMsg,
+            });
+            v11Results.push({
+              regionKey: rk,
+              audience,
+              status: "error",
+              totalTokens: 0,
+              repaired: false,
+              g16Blocks: 0,
+              g710Blocks: 0,
+              g11Blocks: 0,
+              error: errMsg.slice(0, 180),
+            });
           }
-        } catch (v11Err) {
-          const errMsg = v11Err instanceof Error ? v11Err.message : String(v11Err);
-          log.warn("[cron/newsletter-ensemble-batch] v11.5 generation fell back to v10", { regionKey: rk, error: errMsg });
-          v11Results.push({
-            regionKey: rk,
-            status: "fallback_v10",
-            totalTokens: 0,
-            repaired: false,
-            g16Blocks: 0,
-            g710Blocks: 0,
-            error: errMsg.slice(0, 180),
-          });
         }
       }
+
+      const durationMs = Date.now() - startedAt;
+      const healthStatus: "ok" | "warn" | "error" =
+        verifiedCount === 0 && rejectedCount > 0
+          ? "error"
+          : rejectedCount > 0 || warnings.length > 0
+            ? "warn"
+            : "ok";
+
+      await recordCollectorHealth(supabase, {
+        collectorName: `v11-ensemble-batch-${cadence}`,
+        status: healthStatus,
+        metrics: {
+          cadence,
+          periodKey,
+          regions: v11Targets,
+          verifiedCount,
+          rejectedCount,
+          repairedCount: v11Results.filter((r) => r.repaired).length,
+          totalTokens,
+        },
+        warnings,
+        durationMs,
+      });
+
+      log.info("[cron/newsletter-ensemble-batch] v11.5 Completed", {
+        cadence,
+        phase,
+        regions: v11Targets,
+        periodKey,
+        verifiedCount,
+        rejectedCount,
+        totalTokens,
+        durationMs,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        engine: "v11.5",
+        phase,
+        cadence,
+        periodKey,
+        v11NewsroomEnabled: true,
+        verifiedCount,
+        rejectedCount,
+        totalTokens,
+        durationMs,
+        warnings,
+        v11Results,
+      });
     }
 
+    // Emergency rollback path ONLY (V11_NEWSROOM_ENABLED=false or cadence=special)
     const result = await runV10EnsembleBatchPipeline(supabase, {
       cadence,
       periodKey,
@@ -188,13 +314,12 @@ export async function GET(request: NextRequest) {
       ...(regionKeys && regionKeys.length > 0 ? { regionKeys } : {}),
     });
 
-    log.info("[cron/newsletter-ensemble-batch] Completed", {
+    log.info("[cron/newsletter-ensemble-batch] v10 fallback Completed", {
       cadence,
       phase,
       regionKeys,
       periodKey,
       v11Enabled,
-      v11Results,
       atomsVerified: result.atomsVerified,
       ensemblesVerified: result.ensemblesVerified,
       totalTokens: result.totalTokens,
@@ -203,9 +328,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
+      engine: "v10",
       phase,
       v11NewsroomEnabled: v11Enabled,
-      v11Results,
       ...result,
     });
   } catch (err) {
