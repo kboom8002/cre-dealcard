@@ -5,6 +5,7 @@ export interface LLMChatParams {
   responseFormat?: 'json_object' | 'text';
   temperature?: number;
   maxTokens?: number;
+  reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high';
   signal?: AbortSignal;
 }
 

@@ -155,6 +155,8 @@ export interface MagazineLlmRequest {
   maxTokens?: number;
   /** true면 JSON object 응답 요청 (기본 false) */
   json?: boolean;
+  /** 추론 모델(gpt-6.x / terra 등)의 reasoning_effort 상한 */
+  reasoningEffort?: 'minimal' | 'low' | 'medium' | 'high';
   timeoutMs?: number;
 }
 
@@ -186,6 +188,7 @@ export async function callMagazineLlm(req: MagazineLlmRequest): Promise<Magazine
         temperature: req.temperature ?? 0.4,
         maxTokens: req.maxTokens ?? 1200,
         responseFormat: req.json ? 'json_object' : undefined,
+        ...(req.reasoningEffort ? { reasoningEffort: req.reasoningEffort } : {}),
       },
       { allowMock, timeoutMs: req.timeoutMs ?? 60_000 },
     );

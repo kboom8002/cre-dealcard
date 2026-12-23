@@ -477,11 +477,12 @@ export async function runV11LiveEditionGeneration(
         {
           label: `v11.5-whole-edition-${input.cadence}-${input.regionKey}`,
           tier: "terra",
+          reasoningEffort: "low",
           systemPrompt,
           userPrompt,
           temperature: 0.3,
           maxTokens: 3200,
-          timeoutMs: 180_000,
+          timeoutMs: 90_000,
         },
         llmWholeEditionOutputSchema,
       );

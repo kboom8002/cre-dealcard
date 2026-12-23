@@ -59,6 +59,7 @@ export class OpenAIProvider implements LLMProvider {
         ],
         response_format: params.responseFormat === "json_object" ? { type: "json_object" } : undefined,
         ...(isReasoningModel ? {} : { temperature: params.temperature ?? 0.7 }),
+        ...(isReasoningModel && params.reasoningEffort ? { reasoning_effort: params.reasoningEffort } : {}),
         max_completion_tokens: tokenBudget,
       };
       const response = await this.openai.chat.completions.create(
