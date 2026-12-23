@@ -413,6 +413,7 @@ async function main() {
       let pubDcStatus = 0;
       let pubDcOverflow = -1;
       let pubDcLeaks: string[] = [];
+      let pubDcHallucinations: string[] = [];
       let pubDcCtaMaxH = 0;
       if (dealcardPublicUrl) {
         const incogCtx = await browser.newContext({
@@ -430,6 +431,8 @@ async function main() {
         const probe = await incogPage.evaluate(() => {
           const text = document.body?.innerText || '';
           const leaks = text.match(/395-12|청림빌딩|스타벅스|올리브영|010-9999-8888/g) || [];
+          const hallucinations =
+            text.match(/승강기|자주식|주차\s*\d+대|주차\s*이상|코너\s*가시성|도보\s*6분/g) || [];
           const btns = Array.from(document.querySelectorAll('a, button')).filter((el) => {
             const t = (el.textContent || '').trim();
             return /전화로 물어보기|자세한 제안서 받아보기/.test(t);
@@ -438,12 +441,14 @@ async function main() {
           return {
             overflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
             leaks,
+            hallucinations,
             maxH,
             notFound: /Not Found|찾을 수 없/i.test(text),
           };
         });
         pubDcOverflow = probe.overflow;
         pubDcLeaks = probe.leaks;
+        pubDcHallucinations = probe.hallucinations;
         pubDcCtaMaxH = probe.maxH;
         await incogPage.screenshot({ path: path.join(OUT_DIR, '02-public-dc-390.png'), fullPage: false });
         await incogCtx.close();
@@ -464,6 +469,7 @@ async function main() {
           pubDcStatus === 200 &&
           pubDcOverflow === 0 &&
           pubDcLeaks.length === 0 &&
+          pubDcHallucinations.length === 0 &&
           pubDcCtaMaxH >= 44 &&
           ogStatus === 200 &&
           ogBytes > 10000,
@@ -477,6 +483,7 @@ async function main() {
           pubDcStatus,
           pubDcOverflow,
           pubDcLeaks,
+          pubDcHallucinations,
           pubDcCtaMaxH,
           ogStatus,
           ogType,

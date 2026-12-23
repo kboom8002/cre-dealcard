@@ -28,7 +28,7 @@ import type {
   PlotV11,
   SourceRefLink,
 } from "./types";
-import { deskPromptSchema, factTableRowSchema, kpiItemSchema } from "./types";
+import { deskPromptSchema, factTableRowSchema, kpiItemSchema, memoToneSchema } from "./types";
 
 const llmCardSchema = z.object({
   id: z.string().min(1),
@@ -43,7 +43,7 @@ const llmCardSchema = z.object({
       "culture_lifestyle",
     ])
     .optional(),
-  memoTone: z.enum(["amber", "sky", "mint", "lavender", "peach"]).default("sky"),
+  memoTone: memoToneSchema.default("sky"),
   headline: z.string().min(1),
   headlineChunks: z.array(z.string().min(1)).min(1).max(3).optional(),
   kpiItems: z.array(kpiItemSchema).default([]),

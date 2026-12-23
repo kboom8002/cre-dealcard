@@ -13,6 +13,7 @@ import {
   selectCadenceBlueprintFacts,
 } from "@/domain/magazine/v11/v11-live-batch";
 import type { DraftV115, FactPackV11 } from "@/domain/magazine/v11/types";
+import { kpiToneSchema, memoToneSchema } from "@/domain/magazine/v11/types";
 
 const CUTOFF = "2026-12-23T02:00:00.000Z";
 
@@ -215,5 +216,78 @@ describe("P2-4: G11_REGIONAL_LEAD_MISMATCH & passive hedging review", () => {
     expect(report.status).toBe("REVIEW");
     expect(report.blockCount).toBe(0);
     expect(report.findings.some((f) => f.code === "G11_PASSIVE_TEXTBOOK_BRIEFING")).toBe(true);
+  });
+});
+
+describe("P3 Polish: provincial hard-ban, calm-day finance context, tone coercion", () => {
+  it("excludes provincial Sejong news from all 4 slots for bundang even when filling slot #4", () => {
+    const myMoney = computeMyMoneyImpact({ annualRatePct: 4.55, ltvRatio: 0.6, rtiTarget: 1.5 });
+    const anchors = buildRegionalAnchorFacts({
+      regionKey: "bundang",
+      cadence: "weekly",
+      cutoffIso: CUTOFF,
+      txRows: [
+        { id: "t1", district: "성남시 분당구", dong: "궁내동", sigungu_code: "41135", transaction_date: "2026-10-01", transaction_price: 7_300_000_000, land_area: 400 },
+      ],
+      macroRows: [
+        { provider: "reb_rone", series_code: "RONE_OFFICE_VACANCY", region_key: "bundang_pangyo", period_label: "2026 Q3", value: 4.1, fetched_at: "2026-12-23T00:00:00Z" },
+        { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "bundang_pangyo", period_label: "2026 Q3", value: 0.6, fetched_at: "2026-12-23T00:00:00Z" },
+        { provider: "bok_ecos", series_code: "BOK_KTB_3Y_DAILY", region_key: "national", period_label: "2026-12-22", value: 3.475, fetched_at: "2026-12-23T00:00:00Z" },
+      ],
+      myMoneyImpact: myMoney,
+    });
+    const pack = buildFactPackFromRows({
+      id: "pack-p3-bundang",
+      mode: "live",
+      cutoffIso: CUTOFF,
+      region: "bundang",
+      newsRows: [
+        { id: "s1", title: "불 꺼진 상가들… 세종 한솔동 공실률 22.8%", published_at: "2026-12-22T00:00:00Z", regions: ["all"] },
+      ],
+      extraSources: anchors.sources,
+      extraFacts: anchors.facts,
+    });
+    const ranked = rankAndSelectTopics(buildTopicCandidatesFromPack(pack, "bundang"), { targetCount: 10 });
+    const weekly = selectCadenceBlueprintFacts(ranked.selected, "weekly", "bundang");
+    expect(weekly.length).toBe(3); // anchors only; provincial Sejong NOT pulled into slot #4
+    expect(weekly.some((c) => c.leadFact.region === "provincial")).toBe(false);
+  });
+
+  it("sets regional_anchor_finance comparisonMode to context when |ktbDeltaBp| < 5 and lead when >= 5", () => {
+    const myMoney = computeMyMoneyImpact({ annualRatePct: 4.55, ltvRatio: 0.6, rtiTarget: 1.5 });
+    const calm = buildRegionalAnchorFacts({
+      regionKey: "gbd",
+      cadence: "daily",
+      cutoffIso: CUTOFF,
+      txRows: [],
+      macroRows: [
+        { provider: "bok_ecos", series_code: "BOK_KTB_3Y_DAILY", region_key: "national", period_label: "2026-12-22", value: 3.475, fetched_at: CUTOFF },
+        { provider: "bok_ecos", series_code: "BOK_KTB_3Y_DAILY", region_key: "national", period_label: "2026-12-19", value: 3.49, fetched_at: CUTOFF },
+      ],
+      myMoneyImpact: myMoney,
+    });
+    expect(calm.facts.find((f) => f.asset === "regional_anchor_finance")?.comparisonMode).toBe("context");
+
+    const volatile = buildRegionalAnchorFacts({
+      regionKey: "gbd",
+      cadence: "daily",
+      cutoffIso: CUTOFF,
+      txRows: [],
+      macroRows: [
+        { provider: "bok_ecos", series_code: "BOK_KTB_3Y_DAILY", region_key: "national", period_label: "2026-12-22", value: 3.55, fetched_at: CUTOFF },
+        { provider: "bok_ecos", series_code: "BOK_KTB_3Y_DAILY", region_key: "national", period_label: "2026-12-19", value: 3.48, fetched_at: CUTOFF },
+      ],
+      myMoneyImpact: myMoney,
+    });
+    expect(volatile.facts.find((f) => f.asset === "regional_anchor_finance")?.comparisonMode).toBe("lead");
+  });
+
+  it("normalizes LLM tone synonyms safely without throwing ZodError", () => {
+    expect(kpiToneSchema.parse("warm")).toBe("red");
+    expect(kpiToneSchema.parse("positive")).toBe("green");
+    expect(kpiToneSchema.parse("accent")).toBe("blue");
+    expect(kpiToneSchema.parse("unknown_xyz")).toBe("neutral");
+    expect(memoToneSchema.parse("gold")).toBe("amber");
+    expect(memoToneSchema.parse("invalid_tone")).toBe("sky");
   });
 });

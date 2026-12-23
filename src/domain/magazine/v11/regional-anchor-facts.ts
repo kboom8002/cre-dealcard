@@ -381,7 +381,7 @@ export function buildRegionalAnchorFacts(input: {
       firstPublicAt: toIsoDate(ktbDate, input.cutoffIso),
       asOf: ktbDate,
       cause: null,
-      comparisonMode: "lead",
+      comparisonMode: ktbDeltaBp !== null && Math.abs(ktbDeltaBp) >= 5 ? "lead" : "context",
     });
   }
 

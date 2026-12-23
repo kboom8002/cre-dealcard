@@ -358,6 +358,8 @@ const CONDITIONAL_FACILITY_GUARDS: ReadonlyArray<{ lineRe: RegExp; contextRe: Re
   { lineRe: /리모델링|올수리|대수선/, contextRe: /리모델링|올수리|대수선|remodelingYear/ },
   { lineRe: /남향\s*필지/, contextRe: /남향/ },
   { lineRe: /대로변/, contextRe: /대로변|대로|(?<![0-9])(?:2[0-9]|[3-9]\d)\s*m/ },
+  { lineRe: /코너|각지/, contextRe: /코너|각지|양면\s*도로/ },
+  { lineRe: /도보\s*\d+\s*분/, contextRe: /도보\s*\d+\s*분|subwayWalkMinutes/ },
   { lineRe: /간판\s*(?:노출|효과|가시성)/, contextRe: /간판/ },
   { lineRe: /근생|근린생활/, contextRe: /근생|근린생활/ },
 ];
@@ -389,6 +391,9 @@ export function isDisqualifiedDealCardStrength(
   if (/매입\s*조건\s*협의|협의\s*기회/.test(s)) {
     return true;
   }
+  if (/주차\s*(?:이상|이하|내외|미만|초과)(?:\s|,|$)/.test(s)) {
+    return true;
+  }
 
   // 저수익(<3.5%) 수치가 수익률 문맥으로 노출되면 장점이 아닌 약점 노출이므로 차단
   const yieldHit = s.match(/(?:수익률|연)\s*(\d+(?:\.\d+)?)\s*%|(\d+(?:\.\d+)?)\s*%\s*(?:임대|수익)/);
@@ -405,6 +410,12 @@ export function isDisqualifiedDealCardStrength(
       if (guard.lineRe.test(s) && !guard.contextRe.test(ctx)) {
         return true;
       }
+    }
+    if (
+      /안정적\s*(?:월세\s*)?현금흐름/.test(s) &&
+      !/(?:신용등급|연체\s*없|지급보증|신용\s*우수|장기\s*임대|안정적\s*(?:월세\s*)?현금흐름)/.test(ctx)
+    ) {
+      return true;
     }
   }
 

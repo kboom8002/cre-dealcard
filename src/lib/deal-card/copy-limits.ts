@@ -541,12 +541,16 @@ export function stripUngroundedNumbers(text: string, context: string): { cleaned
       );
     } else {
       next = next.replace(
-        new RegExp(`(?:연\\s*|약\\s*|도보\\s*|월\\s*)?(?<![0-9.,])${escaped}(?:[.,]\\d+)?\\s*(?:%p|%대|%|분|층|년|억|만|평|㎡|m|대|호|실|개|배)?대?(?!\\d)`, 'g'),
+        new RegExp(`(?:연\\s*|약\\s*|도보\\s*|월\\s*)?(?<![0-9.,])${escaped}(?:[.,]\\d+)?\\s*(?:%p|%대|%|분|층|년|억|만|평|㎡|m|대|호|실|개|배)?대?(?:\\s*(?:이상|이하|내외|미만|초과|정도|가량))?(?!\\d)`, 'g'),
         ' ',
       );
     }
   }
-  next = next.replace(/\s+/g, ' ').replace(/^[·,.\s]+|[·,.\s]+$/g, '').trim();
+  next = next
+    .replace(/(?:자주식\s*)?주차\s*(?:이상|이하|내외|미만|초과)(?:\s|,|$)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[·,.\s]+|[·,.\s]+$/g, '')
+    .trim();
   return { cleaned: next, stripped: unknown };
 }
 
@@ -598,25 +602,25 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
 
 export const POSTURE_HEADLINE_POOL: Readonly<Record<string, readonly string[]>> = {
   income: [
-    '역세권 대로변 임대차 승계 근생',
-    '핵심 상권 코너 수익형 근생',
-    '배후 수요 탄탄한 역세권 근생',
-    '상가·업무 복합 임대 수익형 근생',
-    '역세권 접근성 우수한 수익형 근생',
+    '핵심 상권 수익형 빌딩',
+    '임대 수익 검토 가능 빌딩',
+    '상권 접근성 갖춘 수익형 매물',
+    '배후 수요 형성된 임대형 빌딩',
+    '임대 수익 검토할 임대형 빌딩',
   ],
   owner_occupied: [
-    '잔금일 전층 인도 단독 사옥',
-    '더블역세권 출퇴근 편리한 사옥',
-    '자주식 주차 확보한 법인 사옥',
-    '전면 가시성 우수한 단독 사옥',
-    '본사 이전 적합한 역세권 사옥',
+    '단독 사옥 활용 가능한 빌딩',
+    '본사 이전에 적합한 사옥 매물',
+    '임직원 동선 갖춘 사옥형 빌딩',
+    '사옥·임대 병행 가능한 빌딩',
+    '자가 사용 적합한 사옥형 빌딩',
   ],
   value_add: [
-    '전면 접도 조건 갖춘 신축부지',
-    '정방형 코너 상업지역 신축부지',
-    '전층 명도 완료 리모델링 근생',
-    '사옥·재임대 가능한 명도완료 근생',
-    '중장기 토지 활용성 갖춘 신축부지',
+    '리모델링·가치개선 검토 매물',
+    '중장기 토지 활용 검토 부지',
+    '업종 재구성 검토 가능 빌딩',
+    '외관·공간 개선 가능한 빌딩',
+    '개발·리모델링 검토 상업 빌딩',
   ],
 };
 
@@ -941,11 +945,11 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     seen.add(key);
     unique.push(cleaned);
   }
-  return unique.length > 0 ? unique : ['핵심 상권 수익형 근생'];
+  return unique.length > 0 ? unique : ['핵심 상권 수익형 빌딩'];
 }
 
 export function deriveDealCardHeadline(src: DealCardHeadlineSource): string {
-  return deriveDealCardHeadlineCandidates(src)[0] || '핵심 상권 우량 수익형 빌딩';
+  return deriveDealCardHeadlineCandidates(src)[0] || '핵심 상권 수익형 빌딩';
 }
 
 /**

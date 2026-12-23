@@ -68,6 +68,8 @@ export interface DealCardVerifiedStrengthCandidate {
 
 export interface DealCardPublicEnrichmentResult {
   matched: boolean;
+  /** 대장 면적이 메모와 일치하고 다필지/도로명 단독이 아닐 때만 true */
+  ledgerTrusted: boolean;
   facts: DealCardEnrichedPublicFacts;
   verifiedCandidates: DealCardVerifiedStrengthCandidate[];
   sourceBadges: string[];
@@ -173,16 +175,24 @@ export async function enrichDealCardPublicFacts(params: {
   askingPriceKrw?: number;
   hintUse?: string;
   timeoutMs?: number;
+  /** 메모 대지면적(평) — 대장 면적과 ±35% 초과 괴리 시 대장 불신 처리 */
+  memoLandPyeong?: number;
+  /** 메모 연면적(평) — 대장 면적과 ±35% 초과 괴리 시 대장 불신 처리 */
+  memoGfaPyeong?: number;
+  /** 다필지("외 1필지" 등) 여부 — 단일 필지 대장으로 전체 건물을 단정하지 않음 */
+  isMultiParcel?: boolean;
+  /** 도로명 단독/번지 미확인 여부 */
+  isRoadOnly?: boolean;
 }): Promise<DealCardPublicEnrichmentResult> {
   const query = String(params.addressQuery ?? '').trim();
   if (!query || query.length < 4) {
-    return { matched: false, facts: {}, verifiedCandidates: [], sourceBadges: [] };
+    return { matched: false, ledgerTrusted: false, facts: {}, verifiedCandidates: [], sourceBadges: [] };
   }
 
   const totalBudgetMs = params.timeoutMs ?? 4500;
   const resolved = await withTimeout(resolveAddress(query), Math.min(2200, totalBudgetMs), null);
   if (!resolved) {
-    return { matched: false, facts: {}, verifiedCandidates: [], sourceBadges: [] };
+    return { matched: false, ledgerTrusted: false, facts: {}, verifiedCandidates: [], sourceBadges: [] };
   }
 
   const perApiTimeout = Math.max(1800, totalBudgetMs - 1200);
@@ -288,10 +298,11 @@ export async function enrichDealCardPublicFacts(params: {
     }
 
     const selfParking =
-      (bldgReg.selfParkingCount ?? 0) || (bldgRecap ? bldgRecap.oudrAutoUtcnt || 0 : 0);
+      (bldgReg.selfParkingCount ?? 0) ||
+      (bldgRecap ? (bldgRecap.oudrAutoUtcnt || 0) + (bldgRecap.indrAutoUtcnt || 0) : 0);
     const mechParking =
       (bldgReg.mechanicalParkingCount ?? 0) ||
-      (bldgRecap ? (bldgRecap.indrAutoUtcnt || 0) + (bldgRecap.indrMechUtcnt || 0) : 0);
+      (bldgRecap ? bldgRecap.indrMechUtcnt || 0 : 0);
     const totalParking = (bldgReg.parkingCount ?? 0) || selfParking + mechParking;
     if (totalParking >= 2) {
       facts.parkingCount = totalParking;
@@ -442,10 +453,37 @@ export async function enrichDealCardPublicFacts(params: {
     }
   }
 
+  // 메모 면적 대조 및 다필지/도로명 단독 가드: 불일치 시 건축물대장 물리 스펙·후보 격리
+  const gfaMismatch =
+    typeof params.memoGfaPyeong === 'number' &&
+    params.memoGfaPyeong > 0 &&
+    typeof facts.gfaPyeong === 'number' &&
+    facts.gfaPyeong > 0 &&
+    Math.abs(facts.gfaPyeong - params.memoGfaPyeong) / params.memoGfaPyeong > 0.35;
+  const landMismatch =
+    typeof params.memoLandPyeong === 'number' &&
+    params.memoLandPyeong > 0 &&
+    typeof facts.landPyeong === 'number' &&
+    facts.landPyeong > 0 &&
+    Math.abs(facts.landPyeong - params.memoLandPyeong) / params.memoLandPyeong > 0.35;
+  const ledgerTrusted =
+    !params.isMultiParcel && !params.isRoadOnly && !gfaMismatch && !landMismatch;
+
+  if (!ledgerTrusted) {
+    delete facts.mainUseLabel;
+    delete facts.hasElevator;
+    delete facts.elevatorCount;
+    delete facts.parkingCount;
+    delete facts.parkingType;
+    delete facts.completionYear;
+    badgeSet.delete('건축물대장');
+  }
+
   // 모든 강점 후보를 22자 완결 체언형으로 정규화
   const normalizedCandidates: DealCardVerifiedStrengthCandidate[] = [];
   const seen = new Set<string>();
   for (const cand of verifiedCandidates) {
+    if (!ledgerTrusted && cand.source === '건축물대장') continue;
     const cleaned = repairDealCardLine(cand.text);
     if (!cleaned) continue;
     const key = cleaned.replace(/\s+/g, '');
@@ -456,6 +494,7 @@ export async function enrichDealCardPublicFacts(params: {
 
   return {
     matched: badgeSet.size > 0 || Boolean(facts.regionDongLabel),
+    ledgerTrusted,
     facts,
     verifiedCandidates: normalizedCandidates,
     sourceBadges: Array.from(badgeSet),

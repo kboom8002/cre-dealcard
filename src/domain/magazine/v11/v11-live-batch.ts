@@ -259,7 +259,9 @@ export function selectCadenceBlueprintFacts(
     );
   }
 
-  // Fill remaining slots preferring non-provincial metro facts first
+  // Fill remaining slots preferring non-provincial metro/'all' facts first.
+  // For the 7 metro regions, NEVER pull provincial news (e.g. Sejong) into Card #3/#4
+  // while non-provincial candidates exist; only allow provincial as an emergency floor when chosen < 2.
   for (const c of rankedSelected) {
     if (chosen.length >= target) break;
     if (usedEventIds.has(c.eventId)) continue;
@@ -267,11 +269,13 @@ export function selectCadenceBlueprintFacts(
     chosen.push(c);
     usedEventIds.add(c.eventId);
   }
-  for (const c of rankedSelected) {
-    if (chosen.length >= target) break;
-    if (usedEventIds.has(c.eventId)) continue;
-    chosen.push(c);
-    usedEventIds.add(c.eventId);
+  if (chosen.length < 2) {
+    for (const c of rankedSelected) {
+      if (chosen.length >= target) break;
+      if (usedEventIds.has(c.eventId)) continue;
+      chosen.push(c);
+      usedEventIds.add(c.eventId);
+    }
   }
   return chosen.slice(0, target);
 }
@@ -553,7 +557,7 @@ export async function runV11LiveEditionGeneration(
     (await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, input.regionKey));
   const candidates = buildTopicCandidatesFromPack(fullPack, input.regionKey);
   const ranked = rankAndSelectTopics(candidates, {
-    targetCount: Math.max(targetCardCount * 8, 32),
+    targetCount: Math.max(targetCardCount * 10, 40),
     recentSentEventIds: autoExcludeIds,
   });
   const freshRanked = ranked.selected.filter((s) => !autoExcludeIds.has(s.eventId));

@@ -50,6 +50,7 @@ import {
   GENERIC_POINT_FALLBACKS,
   deriveDealCardHeadline,
   pickFreshDealCardHeadline,
+  repairDealCardLine,
   repairDealCardPoints,
   stripUngroundedNumbers,
 } from '@/lib/deal-card/copy-limits';
@@ -155,20 +156,31 @@ export async function POST(req: NextRequest) {
     const defaults = await getMarketDefaults().catch(() => null);
 
     // 지번·도로명이 비공개 조회 문자열로 전달된 경우 공공데이터(건축물대장·토지·공시지가·역세권) 실시간 보강
+    // 단, 메모에 없는 시설·입지·용도는 FactBook/headline/Top-3 points에 절대 자동 승격하지 않고
+    // 검증된 대장 조건(ledgerTrusted=true)에 한해 하단 예비 교체 칩(recommended=false)으로만 제공한다.
     const inferredAskKrw = input.priceBand ? parseKoreanPriceKrw(input.priceBand) ?? undefined : undefined;
+    const isMultiParcel = /외\s*\d+\s*필지|다필지|\d+\s*필지/.test(
+      `${input.privateAddressQuery ?? ''} ${input.facts?.memoSummary ?? ''}`,
+    );
+    const isRoadOnly =
+      /(?:로|길)\s*\d+(?:-\d+)?/.test(input.privateAddressQuery ?? '') &&
+      !/[가-힣0-9]동(?:\d+가)?\s*\d+/.test(input.privateAddressQuery ?? '');
     const publicEnrichment = input.privateAddressQuery
       ? await enrichDealCardPublicFacts({
           addressQuery: input.privateAddressQuery,
           askingPriceKrw: inferredAskKrw,
           hintUse: input.use,
           timeoutMs: 4500,
+          memoLandPyeong: input.facts?.landPyeong,
+          memoGfaPyeong: input.facts?.gfaPyeong,
+          isMultiParcel,
+          isRoadOnly,
         }).catch(() => null)
       : null;
 
     const effectiveRegion =
       input.region?.trim() || publicEnrichment?.facts.regionDongLabel || '';
-    const effectiveUse =
-      input.use?.trim() || publicEnrichment?.facts.mainUseLabel || '';
+    const effectiveUse = input.use?.trim() || '';
 
     const regionText = String(effectiveRegion || '');
     const sigunguBench =
@@ -176,39 +188,8 @@ export async function POST(req: NextRequest) {
         ? Object.entries(defaults.capRateBenchmarks).find(([k]) => regionText.includes(k))?.[1]
         : getCapRateBenchmark(regionText);
 
-    const mergedRawFacts = {
-      ...(publicEnrichment?.facts
-        ? {
-            ...(publicEnrichment.facts.zoning ? { zoning: publicEnrichment.facts.zoning } : {}),
-            ...(publicEnrichment.facts.landPyeong ? { landPyeong: publicEnrichment.facts.landPyeong } : {}),
-            ...(publicEnrichment.facts.gfaPyeong ? { gfaPyeong: publicEnrichment.facts.gfaPyeong } : {}),
-            ...(publicEnrichment.facts.completionYear
-              ? { completionYear: publicEnrichment.facts.completionYear }
-              : {}),
-            ...(publicEnrichment.facts.hasElevator ? { hasElevator: true } : {}),
-            ...(publicEnrichment.facts.parkingCount
-              ? { parkingCount: publicEnrichment.facts.parkingCount }
-              : {}),
-            ...(publicEnrichment.facts.parkingType
-              ? { parkingType: publicEnrichment.facts.parkingType }
-              : {}),
-            ...(publicEnrichment.facts.subwayWalkMinutes
-              ? { subwayWalkMinutes: publicEnrichment.facts.subwayWalkMinutes }
-              : {}),
-            ...(publicEnrichment.facts.stationCountNearby
-              ? { stationCountNearby: publicEnrichment.facts.stationCountNearby }
-              : {}),
-            ...(publicEnrichment.facts.roadContact
-              ? { roadContact: publicEnrichment.facts.roadContact }
-              : {}),
-            ...(publicEnrichment.facts.landShape ? { landShape: publicEnrichment.facts.landShape } : {}),
-            ...(publicEnrichment.facts.officialLandCoveragePct
-              ? { officialLandCoveragePct: publicEnrichment.facts.officialLandCoveragePct }
-              : {}),
-          }
-        : {}),
-      ...(input.facts ?? {}),
-    };
+    // D2 정직성 불변식: 중개인 메모(input.facts)에 없는 공공데이터 속성을 FactBook/LLM에 절대 자동 주입하지 않는다.
+    const mergedRawFacts = { ...(input.facts ?? {}) };
 
     const hasCompetitiveYield =
       typeof mergedRawFacts.yieldPct === 'number' &&
@@ -331,11 +312,8 @@ export async function POST(req: NextRequest) {
         pushCandidate(alt, undefined, false);
       }
 
-      // 2. 공공데이터 실조회 검증 후보 + FactBook 기반 결정적 후보 보충
-      for (const pubCand of publicEnrichment?.verifiedCandidates ?? []) {
-        pushCandidate(pubCand.text, pubCand.axis, candidatePool.length < 3);
-      }
-
+      // 2. FactBook(중개인 메모 근거) 기반 결정적 후보 보충
+      // 공공데이터 후보는 Top-3 기본 노출/제목에 절대 섞지 않고 아래에서 예비 교체 칩(recommended=false)으로만 붙인다.
       const f = sanitizedFacts;
       const factDerivedRaw: Array<{ text: string; axis: DealCardPointAxis }> = [];
       if (f && 'yieldPct' in f && typeof f.yieldPct === 'number' && f.yieldPct >= 3.5) {
@@ -389,31 +367,31 @@ export async function POST(req: NextRequest) {
         factDerivedRaw.push({ text: `${shortZ} 토지 활용 유리`, axis: 'value' });
       }
 
-      // 미검증 물리 스펙(통창·석재·승강기·주차)을 허위로 채우지 않는 포스처별 안전 현장 문구만 후보 보충에 사용
+      // 미검증 물리 스펙(통창·석재·승강기·주차·근생·간판·안정적 현금흐름)을 허위로 채우지 않는 중립 문구만 후보 보충에 사용
       const safePostureFallbacks: Record<string, Array<{ text: string; axis: DealCardPointAxis }>> = {
         income: [
-          { text: '배후 상권 임차 수요 탄탄', axis: 'location' },
-          { text: '공실 부담 적은 근생 입지', axis: 'tenant' },
-          { text: '안정적 월세 현금흐름 구조', axis: 'yield' },
-          { text: '상권 동선 접면 가시성 확보', axis: 'scarcity' },
-          { text: '중장기 토지 자산가치 탄탄', axis: 'value' },
-          { text: '다층 근생·업종 구성 유리', axis: 'building' },
+          { text: '배후 상권 임차 수요 형성', axis: 'location' },
+          { text: '매입·임대 조건 현장 확인', axis: 'tenant' },
+          { text: '입지·상권 여건 확인 가능', axis: 'location' },
+          { text: '다층 수익형 활용 검토', axis: 'building' },
+          { text: '중장기 토지 보유 검토', axis: 'value' },
+          { text: '층별 임대 구성 확인 가능', axis: 'yield' },
         ],
         owner_occupied: [
-          { text: '단독 사옥 활용 적합한 구조', axis: 'value' },
-          { text: '임직원 출퇴근·방문 동선 편리', axis: 'location' },
-          { text: '입주 시기·명도 조건 협의 가능', axis: 'tenant' },
-          { text: '사옥 간판 노출 가시성 우수', axis: 'scarcity' },
-          { text: '사옥 사용·임대수익 병행 가능', axis: 'yield' },
-          { text: '층별 독립 업무공간 구획 유리', axis: 'building' },
+          { text: '단독 사옥 활용 검토 가능', axis: 'value' },
+          { text: '임직원 출퇴근·방문 동선', axis: 'location' },
+          { text: '입주 시기·명도 조건 협의', axis: 'tenant' },
+          { text: '사옥·임대 병행 활용 검토', axis: 'yield' },
+          { text: '층별 독립 업무공간 구획', axis: 'building' },
+          { text: '자가 사용 목적 검토 적합', axis: 'scarcity' },
         ],
         value_add: [
-          { text: '신축·리모델링 가치개선 유망', axis: 'value' },
-          { text: '업종 재구성·임대료 개선 여지', axis: 'yield' },
-          { text: '배후 업무·상업 수요 탄탄', axis: 'location' },
-          { text: '전면 가시성 살린 외관 개선 유리', axis: 'scarcity' },
-          { text: '명도 및 사업 일정 협의 가능', axis: 'tenant' },
-          { text: '토지 활용도 높은 알짜 필지', axis: 'building' },
+          { text: '신축·리모델링 가치개선 검토', axis: 'value' },
+          { text: '업종 재구성·수익 개선 여지', axis: 'yield' },
+          { text: '배후 업무·상업 수요 형성', axis: 'location' },
+          { text: '외관·공간 개선 활용 검토', axis: 'scarcity' },
+          { text: '명도·사업 일정 조건 협의', axis: 'tenant' },
+          { text: '중장기 토지 활용 검토', axis: 'building' },
         ],
       };
 
@@ -441,20 +419,42 @@ export async function POST(req: NextRequest) {
 
       const pts = recommendedList.map((c) => c.text);
       while (pts.length < 3) {
-        pts.push(GENERIC_POINT_FALLBACKS[pts.length] ?? '접근성 좋은 입지');
+        pts.push(GENERIC_POINT_FALLBACKS[pts.length] ?? '입지·상권 여건 확인 가능');
       }
       result.points = [pts[0], pts[1], pts[2]];
+
+      // 검증된 공공데이터 참고 후보는 Top-3 밖의 중개인 선택형 예비 칩(recommended: false)으로만 추가
+      const finalReserveCandidates: DealCardPointCandidate[] = reserveList.map((c) => ({
+        text: c.text,
+        axis: c.axis,
+        recommended: false,
+      }));
+      const existingCandidateKeys = new Set(
+        [...recommendedList, ...reserveList].map((c) => c.text.replace(/\s+/g, '')),
+      );
+      if (publicEnrichment?.ledgerTrusted) {
+        for (const pubCand of publicEnrichment.verifiedCandidates) {
+          const maskedPub = cleanBlindPoints([pubCand.text])[0] || '';
+          const repairedPub = repairDealCardLine(maskedPub);
+          if (!repairedPub) continue;
+          const k = repairedPub.replace(/\s+/g, '');
+          if (existingCandidateKeys.has(k)) continue;
+          existingCandidateKeys.add(k);
+          finalReserveCandidates.push({
+            text: repairedPub,
+            axis: pubCand.axis,
+            recommended: false,
+          });
+        }
+      }
+
       result.pointCandidates = [
         ...recommendedList.map((c): DealCardPointCandidate => ({
           text: c.text,
           axis: c.axis,
           recommended: true,
         })),
-        ...reserveList.slice(0, 5).map((c): DealCardPointCandidate => ({
-          text: c.text,
-          axis: c.axis,
-          recommended: false,
-        })),
+        ...finalReserveCandidates.slice(0, Math.max(0, 8 - recommendedList.length)),
       ];
     }
 
@@ -519,13 +519,13 @@ export async function POST(req: NextRequest) {
               ...(publicEnrichment.facts.regionDongLabel
                 ? { regionDongLabel: publicEnrichment.facts.regionDongLabel }
                 : {}),
-              ...(publicEnrichment.facts.mainUseLabel
+              ...(publicEnrichment.ledgerTrusted && publicEnrichment.facts.mainUseLabel
                 ? { mainUseLabel: publicEnrichment.facts.mainUseLabel }
                 : {}),
-              ...(publicEnrichment.facts.landPyeong
+              ...(publicEnrichment.ledgerTrusted && publicEnrichment.facts.landPyeong
                 ? { landPyeong: publicEnrichment.facts.landPyeong }
                 : {}),
-              ...(publicEnrichment.facts.gfaPyeong
+              ...(publicEnrichment.ledgerTrusted && publicEnrichment.facts.gfaPyeong
                 ? { gfaPyeong: publicEnrichment.facts.gfaPyeong }
                 : {}),
             },

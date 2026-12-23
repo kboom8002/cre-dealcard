@@ -559,7 +559,11 @@ export async function runHybridMemoGenerationApi(
         currentHeadline: slotMapped.headline || "",
         currentPoints: slotMapped.points,
         ...(detectedAddressQuery ? { privateAddressQuery: detectedAddressQuery } : {}),
-        facts: structuredFacts,
+        facts: {
+          ...structuredFacts,
+          ...(slotMapped.landAreaPyung ? { landPyeong: slotMapped.landAreaPyung } : {}),
+          ...(slotMapped.gfaPyung ? { gfaPyeong: slotMapped.gfaPyung } : {}),
+        },
       }),
     });
     clearTimeout(timeoutId);
@@ -581,8 +585,13 @@ export async function runHybridMemoGenerationApi(
           slotMapped.region && slotMapped.region !== "서울 핵심 권역"
             ? slotMapped.region
             : enrichedMeta?.regionDongLabel || slotMapped.region;
-        const resolvedUse =
-          slotMapped.use || enrichedMeta?.mainUseLabel || "근린생활시설";
+        const neutralPostureUse =
+          slotMapped.posture === "owner_occupied"
+            ? "사옥형 빌딩"
+            : slotMapped.posture === "value_add"
+              ? "상업용 빌딩"
+              : "임대형 빌딩";
+        const resolvedUse = slotMapped.use || neutralPostureUse;
         const resolvedGfaPyung = slotMapped.gfaPyung ?? enrichedMeta?.gfaPyeong;
         const resolvedLandPyung = slotMapped.landAreaPyung ?? enrichedMeta?.landPyeong;
         const resolvedArea =

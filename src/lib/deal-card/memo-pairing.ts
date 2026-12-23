@@ -255,7 +255,7 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
 
   // 1층/핵심 업종은 반드시 블라인드 일반 카테고리로만 추출 (프랜차이즈 역추적 차단)
   if (/스타벅스|투썸플레이스|이디야|블루보틀|할리스|카페|커피/.test(text)) {
-    facts.anchorCategory = "우량 식음료·생활편의";
+    facts.anchorCategory = "식음료·생활편의";
   } else if (/병원|의원|메디컬|치과|피부과|정형외과|한의원/.test(text)) {
     facts.anchorCategory = "병의원·의료 업종";
   } else if (/약국/.test(text)) {
@@ -795,7 +795,7 @@ export function parseMemoIntoCard4(
   } else if (/준공업지역/.test(textForUse) && /(?:사무실|쇼룸)/.test(textForUse)) {
     use = "상가·사무실";
   } else if (/(?:입시학원|학원|클리닉|병의원|의원)/.test(textForUse) && /(?:블루보틀|약국|카페|상가|식당|투썸플레이스|스타벅스)/.test(textForUse)) {
-    use = "근생·임대 빌딩";
+    use = "임대형 빌딩";
   } else if (/(?:법무법인|세무법인|회계법인|디자인\s*스튜디오|스튜디오|사무실)/.test(textForUse)) {
     use = "임대형 빌딩";
   } else if (/카페|음식점|식당|쇼룸|편집숍|베이커리|편의점|상가/.test(textForUse)) {

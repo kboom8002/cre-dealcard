@@ -214,8 +214,28 @@ export const copyBlockSchema = z.object({
 });
 export type CopyV11 = z.infer<typeof copyBlockSchema>;
 
-export const kpiToneSchema = z.enum(["red", "blue", "green", "neutral"]);
+const KPI_TONE_VALUES = ["red", "blue", "green", "neutral"] as const;
+export const kpiToneSchema = z.preprocess((raw) => {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if ((KPI_TONE_VALUES as readonly string[]).includes(s)) return s;
+  if (/^(?:negative|danger|rose|warm|amber|orange|down|risk|warn)$/.test(s)) return "red";
+  if (/^(?:cool|info|accent|sky|indigo|primary|navy)$/.test(s)) return "blue";
+  if (/^(?:positive|good|mint|emerald|up|ok|safe)$/.test(s)) return "green";
+  return "neutral";
+}, z.enum(KPI_TONE_VALUES));
 export type KpiTone = z.infer<typeof kpiToneSchema>;
+
+const MEMO_TONE_VALUES = ["amber", "sky", "mint", "lavender", "peach"] as const;
+export const memoToneSchema = z.preprocess((raw) => {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if ((MEMO_TONE_VALUES as readonly string[]).includes(s)) return s;
+  if (/^(?:warm|yellow|gold|orange)$/.test(s)) return "amber";
+  if (/^(?:green|teal|emerald)$/.test(s)) return "mint";
+  if (/^(?:purple|violet|indigo)$/.test(s)) return "lavender";
+  if (/^(?:red|rose|coral|pink)$/.test(s)) return "peach";
+  return "sky";
+}, z.enum(MEMO_TONE_VALUES));
+export type MemoTone = z.infer<typeof memoToneSchema>;
 
 export const kpiItemSchema = z.object({
   text: z.string().min(1),
@@ -286,7 +306,7 @@ export const cardV115Schema = z.object({
       "culture_lifestyle",
     ])
     .optional(),
-  memoTone: z.enum(["amber", "sky", "mint", "lavender", "peach"]).default("sky"),
+  memoTone: memoToneSchema.default("sky"),
   headline: copyBlockSchema,
   /** `<span class="hl">` 균형 줄바꿈용 의미 덩어리 배열 */
   headlineChunks: z.array(z.string().min(1)).min(1).max(3).optional(),
