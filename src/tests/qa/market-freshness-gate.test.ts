@@ -80,15 +80,20 @@ describe("P0: macro period normalization & outlier guard", () => {
       { provider: "bok_ecos", series_code: "BOK_BASE_RATE", region_key: "national", period_type: "M", period_label: "2026-09", value: 4.5, unit: "%", is_provisional: false, source_citation: "ECOS" },
       { provider: "bok_ecos", series_code: "BOK_CORP_LOAN_NEW", region_key: "national", period_type: "M", period_label: "202610", value: 4.55, unit: "%", is_provisional: false, source_citation: "ECOS" },
       { provider: "bok_ecos", series_code: "BOK_CORP_LOAN_NEW", region_key: "national", period_type: "M", period_label: "202611", value: 99, unit: "%", is_provisional: false, source_citation: "ECOS" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "gbd", period_type: "Q", period_label: "2026 Q3", value: 26.4, unit: "%", is_provisional: false, source_citation: "R-ONE" },
+      { provider: "reb_rone", series_code: "RONE_SMALL_RETAIL_VACANCY", region_key: "ybd", period_type: "Q", period_label: "2026 Q3", value: 0, unit: "%", is_provisional: false, source_citation: "R-ONE" },
+      { provider: "reb_rone", series_code: "RONE_RETAIL_VACANCY", region_key: "cbd", period_type: "Q", period_label: "2026 Q3", value: 105, unit: "%", is_provisional: false, source_citation: "R-ONE" },
     ];
     const res = guardMacroSeriesOutliers(rows);
     expect(res.accepted.map((r) => `${r.series_code}:${r.period_label}`)).toEqual([
+      "RONE_RETAIL_VACANCY:2026 Q3",
+      "RONE_SMALL_RETAIL_VACANCY:2026 Q3",
       "BOK_BASE_RATE:2026-06",
       "BOK_BASE_RATE:2026-07",
       "BOK_BASE_RATE:2026-08",
       "BOK_CORP_LOAN_NEW:2026-10",
     ]);
-    expect(res.rejected).toHaveLength(2);
+    expect(res.rejected).toHaveLength(3);
   });
 });
 
@@ -192,13 +197,39 @@ describe("qa:market:freshness evaluator", () => {
       ],
       recentRentals50: [{ id: "1", region: "gbd", source: "한국부동산원" }],
       recentEnsembles7d: [
-        ...baseRegions.map((r) => ({ cadence: "daily", region_key: r, quality_status: "verified" })),
-        ...baseRegions.map((r) => ({ cadence: "weekly", region_key: r, quality_status: "verified" })),
+        ...baseRegions.map((r) => ({ cadence: "daily", region_key: r, quality_status: "verified", grounding_context: '{"engine":"v11.5"}' })),
+        ...baseRegions.map((r) => ({ cadence: "weekly", region_key: r, quality_status: "verified", grounding_context: '{"engine":"v11.5"}' })),
       ],
       recentHealthLogs48h: [{ collector_name: "v11-ensemble-batch-daily", status: "ok", ran_at: "2026-12-23T01:00:00Z" }],
     });
     expect(report.overallPass).toBe(true);
     expect(report.passedCount).toBe(5);
+  });
+
+  it("fails CHECK_5 when v11.5 count < 16 or verified < 90% even if legacy v10 verified rows exist", () => {
+    const report = evaluateMarketFreshness({
+      nowIso: "2026-12-23T02:00:00Z",
+      news72hCount: 30,
+      recentNews30: Array.from({ length: 30 }, (_, i) => ({ title: `강남 오피스 빌딩 매매 사례 ${i}` })),
+      latestTxDate: "2026-12-21",
+      recent30dValidWholeTxCount: 80,
+      macroRows: [
+        { series_code: "BOK_BASE_RATE", period_label: "2026-10", value: 3.0, fetched_at: "2026-12-23T00:00:00Z" },
+        { series_code: "BOK_BASE_RATE", period_label: "2026-11", value: 3.25, fetched_at: "2026-12-23T00:00:00Z" },
+        { series_code: "BOK_CORP_LOAN_NEW", period_label: "2026-10", value: 4.55, fetched_at: "2026-12-23T00:00:00Z" },
+        { series_code: "BOK_KTB_3Y_DAILY", period_label: "2026-12-22", value: 3.475, fetched_at: "2026-12-23T00:00:00Z" },
+      ],
+      recentRentals50: [{ id: "1", region: "gbd", source: "한국부동산원" }],
+      recentEnsembles7d: [
+        ...baseRegions.map((r) => ({ cadence: "daily", region_key: r, quality_status: "verified", grounding_context: "{}" })),
+        ...baseRegions.map((r) => ({ cadence: "weekly", region_key: r, quality_status: "verified", grounding_context: "{}" })),
+        { cadence: "daily", region_key: "gbd", quality_status: "rejected", grounding_context: '{"engine":"v11.5"}' },
+      ],
+      recentHealthLogs48h: [{ collector_name: "v11-ensemble-batch-daily", status: "ok", ran_at: "2026-12-23T01:00:00Z" }],
+    });
+    const c5 = report.checks.find((c) => c.id === "CHECK_5_ENSEMBLE_V11_HEALTH");
+    expect(c5?.pass).toBe(false);
+    expect(c5?.details?.some((d) => d.includes("v11.5"))).toBe(true);
   });
 
   it("fails all 5 checks when thresholds are violated", () => {

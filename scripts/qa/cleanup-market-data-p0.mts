@@ -30,6 +30,7 @@ async function main() {
   loadEnvLocal();
   const { normalizeMacroPeriodLabel } = await import("@/domain/external/macro-stats-sync");
   const { sanitizeRentalSourceLabel } = await import("@/domain/external/market-crawlers");
+  const { isCreRelevantArticle } = await import("@/domain/magazine/news-channels");
   const apply = process.argv.includes("--apply");
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -142,6 +143,36 @@ async function main() {
       }
       console.log(`[Task B] APPLIED: deleted ${ids.length} polluted rental_market_data rows.`);
     }
+  }
+
+  // Task C: external_news non-CRE noise rows published within last 14 days
+  const since14dIso = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const { data: recentNews, error: newsErr } = await sb
+    .from("external_news")
+    .select("id, title, summary, topic, url, published_at")
+    .gte("published_at", since14dIso)
+    .order("published_at", { ascending: false })
+    .limit(500);
+  if (newsErr) {
+    console.error("external_news query failed:", newsErr.message);
+    process.exit(1);
+  }
+  const nonCreNews = (recentNews ?? []).filter((n) => !isCreRelevantArticle(n));
+  console.log(`[Task C] external_news last 14d total=${recentNews?.length ?? 0}, nonCre=${nonCreNews.length}`);
+  if (nonCreNews.length > 0) {
+    console.log(
+      "[Task C] samples:",
+      nonCreNews.slice(0, 12).map((n) => `${String(n.published_at ?? "").slice(0, 10)}: ${String(n.title ?? "").slice(0, 60)}`),
+    );
+  }
+  if (nonCreNews.length > 0 && apply) {
+    const newsIds = nonCreNews.map((n) => n.id);
+    const { error: delNewsErr } = await sb.from("external_news").delete().in("id", newsIds);
+    if (delNewsErr) {
+      console.error("Task C delete failed:", delNewsErr.message);
+      process.exit(1);
+    }
+    console.log(`[Task C] APPLIED: deleted ${newsIds.length} pre-existing non-CRE news rows.`);
   }
 
   if (!apply) {

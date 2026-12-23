@@ -56,7 +56,7 @@ async function main() {
       .order("period_label", { ascending: false })
       .limit(200),
     sb.from("rental_market_data").select("id, region, source").order("updated_at", { ascending: false }).limit(50),
-    sb.from("newsletter_master_ensembles").select("cadence, region_key, quality_status").gte("created_at", since7dIso),
+    sb.from("newsletter_master_ensembles").select("cadence, region_key, quality_status, grounding_context").gte("created_at", since7dIso),
     sb.from("collector_health_logs").select("collector_name, status, ran_at").gte("ran_at", since48hIso).order("ran_at", { ascending: false }).limit(100),
   ]);
 

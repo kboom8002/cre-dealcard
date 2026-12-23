@@ -45,6 +45,7 @@ export interface MarketFreshnessInput {
     cadence?: string | null;
     region_key?: string | null;
     quality_status?: string | null;
+    grounding_context?: string | null;
   }>;
   recentHealthLogs48h: Array<{
     collector_name?: string | null;
@@ -202,18 +203,27 @@ export function evaluateMarketFreshness(input: MarketFreshnessInput): FreshnessR
         }),
   });
 
-  // ── CHECK 5: newsletter_master_ensembles verified >= 90%, 8-region coverage, v11 health ok ──
+  // ── CHECK 5: newsletter_master_ensembles v11.5 verified >= 90%, >=16 rows, 8-region coverage, v11 health ok ──
   const c5Details: string[] = [];
   const totalEns = input.recentEnsembles7d.length;
-  const verifiedEns = input.recentEnsembles7d.filter((e) => e.quality_status === "verified");
-  const verifiedRatio = totalEns > 0 ? verifiedEns.length / totalEns : 0;
-  if (totalEns === 0 || verifiedRatio < 0.9) {
-    c5Details.push(`최근7일 verified 비율=${verifiedEns.length}/${totalEns} (${(verifiedRatio * 100).toFixed(1)}% < 90%)`);
+  const verifiedEnsAll = input.recentEnsembles7d.filter((e) => e.quality_status === "verified");
+  const isV115Row = (e: { grounding_context?: string | null }): boolean => {
+    const ctx = String(e.grounding_context ?? "");
+    return ctx.includes("cre-edition/11.5") || ctx.includes('"v11.5"');
+  };
+  const v115Rows = input.recentEnsembles7d.filter(isV115Row);
+  const v115Verified = v115Rows.filter((e) => e.quality_status === "verified");
+  const v115Ratio = v115Rows.length > 0 ? v115Verified.length / v115Rows.length : 0;
+  if (v115Rows.length < 16) {
+    c5Details.push(`최근7일 v11.5 앙상블 건수 부족=${v115Rows.length}건 (< 16건)`);
+  }
+  if (v115Rows.length === 0 || v115Ratio < 0.9) {
+    c5Details.push(`최근7일 v11.5 verified 비율=${v115Verified.length}/${v115Rows.length} (${(v115Ratio * 100).toFixed(1)}% < 90%)`);
   }
 
   for (const cadence of ["daily", "weekly"] as const) {
     const covered = new Set(
-      verifiedEns.filter((e) => e.cadence === cadence).map((e) => String(e.region_key ?? "")),
+      verifiedEnsAll.filter((e) => e.cadence === cadence).map((e) => String(e.region_key ?? "")),
     );
     const missing = requiredRegions.filter((rk) => !covered.has(rk));
     if (missing.length > 0) {
@@ -233,7 +243,7 @@ export function evaluateMarketFreshness(input: MarketFreshnessInput): FreshnessR
   checks.push({
     id: "CHECK_5_ENSEMBLE_V11_HEALTH",
     pass: c5Details.length === 0,
-    summary: `verified=${verifiedEns.length}/${totalEns} (${(verifiedRatio * 100).toFixed(1)}%), v11 ok로그=${v11OkLogs.length}건`,
+    summary: `v11.5 verified=${v115Verified.length}/${v115Rows.length} (${(v115Ratio * 100).toFixed(1)}%), 전체7d=${verifiedEnsAll.length}/${totalEns}, v11 ok로그=${v11OkLogs.length}건`,
     ...(c5Details.length > 0 ? { details: c5Details } : {}),
   });
 

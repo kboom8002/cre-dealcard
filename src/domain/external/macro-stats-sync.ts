@@ -84,19 +84,28 @@ export function guardMacroSeriesOutliers(
   const nonMonthlyOrNonRate: MacroSeriesRow[] = [];
 
   for (const row of normalized) {
-    const isRate = row.unit === "%" || RATE_SERIES_CODE_RE.test(row.series_code);
-    if (isRate && (!Number.isFinite(row.value) || row.value <= 0 || row.value > 25)) {
-      rejected.push({ row, reason: `OUT_OF_RANGE(${row.value}%)` });
+    const isInterestRate = RATE_SERIES_CODE_RE.test(row.series_code);
+    const isPercentMetric = row.unit === "%";
+    if (isInterestRate) {
+      if (!Number.isFinite(row.value) || row.value <= 0 || row.value > 25) {
+        rejected.push({ row, reason: `OUT_OF_RANGE_RATE(${row.value}%)` });
+        continue;
+      }
+      if (row.period_type === "M" && /^\d{4}-\d{2}$/.test(row.period_label)) {
+        const key = `${row.series_code}|${row.region_key}`;
+        const list = monthlyGroups.get(key) ?? [];
+        list.push(row);
+        monthlyGroups.set(key, list);
+      } else {
+        nonMonthlyOrNonRate.push(row);
+      }
       continue;
     }
-    if (isRate && row.period_type === "M" && /^\d{4}-\d{2}$/.test(row.period_label)) {
-      const key = `${row.series_code}|${row.region_key}`;
-      const list = monthlyGroups.get(key) ?? [];
-      list.push(row);
-      monthlyGroups.set(key, list);
-    } else {
-      nonMonthlyOrNonRate.push(row);
+    if (isPercentMetric && (!Number.isFinite(row.value) || row.value < 0 || row.value > 100)) {
+      rejected.push({ row, reason: `OUT_OF_RANGE_PCT(${row.value}%)` });
+      continue;
     }
+    nonMonthlyOrNonRate.push(row);
   }
 
   accepted.push(...nonMonthlyOrNonRate);
