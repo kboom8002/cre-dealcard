@@ -220,6 +220,15 @@ export function buildBasicLandSlideData(params: {
   const parsedParcels = parseBrokerParcels(rawParcelsInput);
   const parcels: BrokerParcel[] = parsedParcels.ok ? parsedParcels.parcels : [];
   const parcelSummary = summarizeParcels(rawParcelsInput);
+  const hideParcelJibun = Boolean(
+    body?.disclosure_policy?.hideAddressDetail === true ||
+      body?.disclosurePolicy?.hideAddressDetail === true ||
+      body?.is_blind === true ||
+      body?.isBlind === true ||
+      existingLandData?.disclosurePolicy?.hideAddressDetail === true ||
+      (body?.disclosure_policy?.mode === 'blind' &&
+        body?.disclosure_policy?.hideAddressDetail !== false),
+  );
   const brokerLandSqm = Number(
     ssot?.land_area_sqm ||
       building?.land_area_sqm ||
@@ -413,7 +422,9 @@ export function buildBasicLandSlideData(params: {
   const parcelRows: ParcelRowItem[] =
     parcelSummary.isMulti && parcels.length >= 2
       ? parcels.slice(0, 5).map((p: BrokerParcel, idx: number) => ({
-          jibun: formatParcelJibun((p as any).jibun || p.pnu, idx),
+          jibun: hideParcelJibun
+            ? `필지 ${idx + 1}`
+            : formatParcelJibun((p as any).jibun || p.pnu, idx),
           jimok: p.landCategory || '-',
           areaText:
             typeof p.areaM2 === 'number' && p.areaM2 > 0

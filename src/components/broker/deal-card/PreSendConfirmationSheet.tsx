@@ -527,7 +527,7 @@ export function PreSendConfirmationSheet({
       const published = onCopyLink ? (await Promise.resolve(onCopyLink())) !== false : true;
       if (!published) {
         setFeedbackTone('error');
-        setActionFeedback('링크를 발행할 수 없어 복사하지 않았습니다. 아래 안내를 먼저 확인해 주세요.');
+        setActionFeedback('공개 링크를 만들 수 없어 복사하지 않았습니다. 아래 안내를 먼저 확인해 주세요.');
         return;
       }
       const { publicUrl: targetPublicUrl } = await resolveShareUrls();
@@ -574,7 +574,7 @@ export function PreSendConfirmationSheet({
       const published = onCopyLink ? (await Promise.resolve(onCopyLink())) !== false : true;
       if (!published) {
         setFeedbackTone('error');
-        setActionFeedback('링크를 발행할 수 없어 복사하지 않았습니다. 아래 안내를 먼저 확인해 주세요.');
+        setActionFeedback('공개 링크를 만들 수 없어 복사하지 않았습니다. 아래 안내를 먼저 확인해 주세요.');
         return;
       }
       const { publicUrl: targetPublicUrl } = await resolveShareUrls();
@@ -609,7 +609,7 @@ export function PreSendConfirmationSheet({
       const published = sendHandler ? (await Promise.resolve(sendHandler())) !== false : true;
       if (!published) {
         setFeedbackTone('error');
-        setActionFeedback('발행 조건을 먼저 확인한 뒤 다시 보내 주세요.');
+        setActionFeedback('공개 조건을 먼저 확인한 뒤 다시 보내 주세요.');
         return;
       }
       const { publicUrl: targetPublicUrl, ogImageUrl: targetOgImageUrl } =
@@ -670,19 +670,19 @@ export function PreSendConfirmationSheet({
       />
       <div
         ref={dialogRef}
-        className="relative z-10 w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden bg-white rounded-[16px] border border-[#64748B]"
+        className="relative z-10 w-full max-w-lg max-h-[90dvh] flex flex-col overflow-y-auto sm:overflow-hidden bg-white rounded-[16px] border border-[#64748B]"
       >
         {/* Fixed Header: Title + Target Region/Use + Blind Scope + Close Button */}
         <div
           data-testid="presend-sticky-header"
-          className="shrink-0 z-10 bg-white border-b border-slate-200 px-5 pt-5 pb-3.5 sm:px-8 sm:pt-6 sm:pb-4 flex items-start justify-between gap-3"
+          className="shrink-0 z-10 bg-white border-b border-slate-200 px-4 pt-3.5 pb-2.5 sm:px-8 sm:pt-6 sm:pb-4 flex items-start justify-between gap-2.5 sm:gap-3"
         >
           <div className="min-w-0 flex-1">
             <h2
               id="presend-modal-title"
               ref={titleRef}
               tabIndex={-1}
-              className="text-xl sm:text-2xl font-bold text-slate-900 break-keep focus:outline-none"
+              className="text-lg sm:text-2xl font-bold text-slate-900 break-keep focus:outline-none leading-tight"
             >
               고객에게 보일 내용 확인
             </h2>
@@ -690,19 +690,27 @@ export function PreSendConfirmationSheet({
               data-testid="presend-target-identity"
               className="text-sm font-bold text-[#1D4ED8] mt-1 break-keep"
             >
-              {[
-                internalCode ? `[${internalCode}]` : null,
-                managementName || null,
-                resolvedRegion || '지역 미입력',
-                resolvedUse || '용도 미입력',
-                headlineDisplay,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
+              {(() => {
+                const regionClean = (resolvedRegion || '').trim();
+                const rawHeadline = (headlineDisplay || '').trim();
+                const dedupedHeadline =
+                  regionClean && rawHeadline.startsWith(regionClean)
+                    ? rawHeadline.slice(regionClean.length).replace(/^[\s·,-]+/, '').trim() || rawHeadline
+                    : rawHeadline;
+                return [
+                  internalCode ? `[${internalCode}]` : null,
+                  managementName || null,
+                  regionClean || '지역 미입력',
+                  resolvedUse || '용도 미입력',
+                  dedupedHeadline !== regionClean ? dedupedHeadline : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+              })()}
             </p>
             <p
               data-testid="presend-blind-scope-summary"
-              className="text-sm font-medium text-slate-600 mt-1 break-keep"
+              className="max-sm:sr-only text-sm font-medium text-slate-600 mt-1 break-keep"
             >
               상세 번지·소유주 연락처·임차인 상호·비공개 메모 비노출
             </p>
@@ -719,7 +727,7 @@ export function PreSendConfirmationSheet({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 pb-5 pt-3 sm:px-8 sm:pb-6 sm:pt-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto max-sm:flex-none max-sm:overflow-visible px-4 pb-4 pt-3 sm:px-8 sm:pb-6 sm:pt-4 space-y-4">
           {/* Top Status & Critical Guard Banners (immediately visible above fold at 390x844 @ 21px & 375x400) */}
           <div
             data-testid="presend-publish-status-banner"
@@ -1448,6 +1456,7 @@ export function PreSendConfirmationSheet({
       </div>
       <StatutoryDisclosureRecoveryModal
         isOpen={statutoryModalOpen}
+        missingLabels={effectiveStatutoryMissing}
         onClose={() => setStatutoryModalOpen(false)}
         onCompleted={() => {
           setStatutoryModalOpen(false);

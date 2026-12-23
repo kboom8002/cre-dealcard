@@ -56,7 +56,8 @@ export function getFieldStrengthTagsForPosture(
   const noElevator =
     /(?:승강기|엘리베이터|E\/V)\s*[:：]?\s*(?:0\s*대|없음|없다|미설치|×|X)/i.test(text);
   const noParking = /(?:주차|자주식)\s*[:：]?\s*(?:0\s*대|불가|없음|없다|미확보)/i.test(text);
-  if (!noElevator && !noParking) return base;
+  const hasVacancy = /공실/.test(text) && !/공실\s*(?:없|0|제로)/.test(text);
+  if (!noElevator && !noParking && !hasVacancy) return base;
 
   const replacementTag: FieldStrengthTag = /공원|숲길|테라스/.test(text)
     ? { id: 'loc_park', label: '공원·숲길 전면 입지', axis: 'location' }
@@ -71,6 +72,7 @@ export function getFieldStrengthTagsForPosture(
       continue;
     }
     if (noParking && tag.id === 'cond_parking') continue;
+    if (hasVacancy && tag.id === 'inc_full') continue;
     out.push(tag);
   }
   return out;

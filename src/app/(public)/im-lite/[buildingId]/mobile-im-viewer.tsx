@@ -203,6 +203,7 @@ export function MobileIMViewer({
   const shouldHideFooter = showInquiry || isKeyboardOpen;
   const [queryShareToken, setQueryShareToken] = useState<string | null>(null);
   const [cadastralImgFailed, setCadastralImgFailed] = useState<boolean>(false);
+  const [coverImgFailed, setCoverImgFailed] = useState<boolean>(false);
   const mountedAtRef = useRef<number>(Date.now());
   const activeSectionRef = useRef<string>("01_cover");
   const dwellSentRef = useRef<boolean>(false);
@@ -1142,9 +1143,15 @@ export function MobileIMViewer({
 
   const coverPhotoUrl =
     coverSec?.data?.primaryPhotoUrl || basicDoc.facts.photos?.[0]?.url;
+  const isSyntheticMapPhotoUrl = (rawUrl: unknown): boolean =>
+    /\/api\/public\/map\/|map\.kakao\.com|vworld\.kr|maps\.googleapis\.com/i.test(String(rawUrl || ""));
   const hasRenderableCoverPhoto =
     Boolean(coverPhotoUrl) &&
-    !String(coverPhotoUrl).includes("map.kakao.com/link/map");
+    !coverImgFailed &&
+    !isSyntheticMapPhotoUrl(coverPhotoUrl);
+  useEffect(() => {
+    setCoverImgFailed(false);
+  }, [coverPhotoUrl]);
 
   // [A4-01] Rent roll rows derivation — 최고층 → 1층 → 지하층(PPTX·PDF 동일 정렬)
   const rawRentRows =
@@ -1363,12 +1370,29 @@ export function MobileIMViewer({
     return Array.isArray(raw) ? raw : [];
   }, [initialDoc, ssotData]);
   const cadastralImageUrl = useMemo(() => {
-    const url =
+    const rawUrl =
       (initialDoc as any)?.enrichment?.cadastralMapImage ??
       (ssotData as any)?.enrichment?.cadastralMapImage ??
       (initialDoc as any)?.cadastralMapImage;
-    return typeof url === "string" && url.trim().length > 0 ? url.trim() : "";
-  }, [initialDoc, ssotData]);
+    const trimmed = typeof rawUrl === "string" && rawUrl.trim().length > 0 ? rawUrl.trim() : "";
+    if (!trimmed) return "";
+    const hideAddressFlag =
+      ((initialDoc as any)?.disclosure_policy?.hideAddressDetail ??
+        (initialDoc as any)?.disclosurePolicy?.hideAddressDetail ??
+        (ssotData as any)?.disclosure_policy?.hideAddressDetail ??
+        (ssotData as any)?.disclosurePolicy?.hideAddressDetail) !== false;
+    // 공개 열람본(블라인드)에서는 URL 쿼리의 19자리 PNU(지번 노출) 대신 buildingId 프록시를 사용
+    if (
+      !isBrokerPreview &&
+      hideAddressFlag &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(buildingId) &&
+      trimmed.includes("/api/public/map/cadastral") &&
+      /[?&]pnu=/i.test(trimmed)
+    ) {
+      return `/api/public/map/cadastral?buildingId=${encodeURIComponent(buildingId)}`;
+    }
+    return trimmed;
+  }, [initialDoc, ssotData, isBrokerPreview, buildingId]);
   useEffect(() => {
     setCadastralImgFailed(false);
   }, [cadastralImageUrl]);
@@ -1528,9 +1552,12 @@ export function MobileIMViewer({
   const rawSectionPhotos =
     photosSec?.data?.photos || basicDoc.facts.photos || initialDoc?.photos || [];
   const galleryPhotos = useMemo(() => {
-    return (Array.isArray(rawSectionPhotos) ? rawSectionPhotos : []).map((p: any, idx: number) =>
-      normalizeViewerGalleryPhoto(p, idx)
-    );
+    return (Array.isArray(rawSectionPhotos) ? rawSectionPhotos : [])
+      .filter((p: any) => {
+        const u = typeof p === "string" ? p : p?.url;
+        return Boolean(u) && !isSyntheticMapPhotoUrl(u);
+      })
+      .map((p: any, idx: number) => normalizeViewerGalleryPhoto(p, idx));
   }, [rawSectionPhotos]);
   const handoverCondition =
     (basicDoc.facts.transaction as any)?.handoverCondition ||
@@ -2060,7 +2087,9 @@ export function MobileIMViewer({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={String(coverPhotoUrl)}
-                alt={coverSec?.data?.title || basicDoc.metadata.title}
+                alt=""
+                aria-hidden="true"
+                onError={() => setCoverImgFailed(true)}
                 className="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none"
               />
             )}
@@ -2071,9 +2100,12 @@ export function MobileIMViewer({
               <h1 className="text-2xl sm:text-3xl font-black leading-snug text-white break-keep [overflow-wrap:anywhere] tabular-nums">
                 {coverDisplayTitle}
               </h1>
-              <p className="text-base text-[#CBD5E1] mt-1.5 break-keep [overflow-wrap:anywhere]">
-                {canonicalDisplayAddress}
-              </p>
+              {canonicalDisplayAddress &&
+                !String(coverDisplayTitle || "").startsWith(String(canonicalDisplayAddress).trim()) && (
+                  <p className="text-base text-[#CBD5E1] mt-1.5 break-keep [overflow-wrap:anywhere]">
+                    {canonicalDisplayAddress}
+                  </p>
+                )}
             </div>
           </div>
 
@@ -2665,26 +2697,24 @@ export function MobileIMViewer({
                         /미확인|확인\s*중/.test(String(r.note || r.use || "")));
                     const useLabel = isUnconfirmedRow
                       ? "확인 중"
-                      : maskImTenantDisplay(
-                          r,
-                          disclosurePolicy,
-                          rawRowStatus === "vacant"
-                            ? "공실"
-                            : rawRowStatus === "owner"
-                            ? "자가사용"
-                            : rawRowStatus === "jeonse"
-                            ? "전세"
-                            : "임대중"
-                        );
+                      : rawRowStatus === "vacant"
+                      ? "공실"
+                      : rawRowStatus === "owner"
+                      ? "자가사용"
+                      : rawRowStatus === "jeonse"
+                      ? "전세"
+                      : maskImTenantDisplay(r, disclosurePolicy, "임대중");
                     const depCellText = isUnconfirmedRow
                       ? "확인 중"
+                      : rawRowStatus === "vacant"
+                      ? "-"
                       : !hasExplicitDep
-                      ? rawRowStatus === "vacant"
-                        ? "-"
-                        : "확인 중"
+                      ? "확인 중"
                       : depManwon.toLocaleString();
                     const rentCellText = isUnconfirmedRow
                       ? "확인 중"
+                      : rawRowStatus === "vacant"
+                      ? "-"
                       : rawRowStatus === "jeonse"
                       ? "전세 (월세 없음)"
                       : rentManwon.toLocaleString();
@@ -2723,6 +2753,20 @@ export function MobileIMViewer({
               </tbody>
             </table>
           </div>
+
+          {(rentrollSec?.data?.rentFreeSummary ||
+            basicDoc.facts.rent.rentFreeSummary ||
+            rentRows.some(
+              (r: any) =>
+                Number(r?.rentFreeMonths ?? 0) > 0 || /렌트\s*프리/.test(String(r?.note || "")),
+            )) && (
+            <p
+              data-testid="mobile-im-rentfree-note"
+              className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-medium text-amber-950 break-keep"
+            >
+              ※ 무상임대(렌트프리) 조건이 기재되어 있어, 계약 조건을 반영한 실수령 연 임대수익은 표의 명목 합계와 달라질 수 있습니다.
+            </p>
+          )}
 
           {rentRows.length > 10 && (
             <button
@@ -3060,6 +3104,20 @@ export function MobileIMViewer({
               </tbody>
             </table>
           </div>
+
+          {(rentrollSec?.data?.rentFreeSummary ||
+            basicDoc.facts.rent.rentFreeSummary ||
+            rentRows.some(
+              (r: any) =>
+                Number(r?.rentFreeMonths ?? 0) > 0 || /렌트\s*프리/.test(String(r?.note || "")),
+            )) && (
+            <p
+              data-testid="mobile-im-rentfree-note"
+              className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-medium text-amber-950 break-keep"
+            >
+              ※ 무상임대(렌트프리) 조건이 기재되어 있어, 계약 조건을 반영한 실수령 연 임대수익은 표의 명목 합계와 달라질 수 있습니다.
+            </p>
+          )}
         </section>
         )}
 
@@ -3082,7 +3140,7 @@ export function MobileIMViewer({
             매각 방식: {handoverCondition}
           </div>
 
-          {galleryPhotos.length > 0 && (
+          {galleryPhotos.length > 0 ? (
             <div className="pt-2">
               <PhotoGallery
                 photos={galleryPhotos as any}
@@ -3091,6 +3149,13 @@ export function MobileIMViewer({
                 addressQuery={verifiedMapAddressQuery}
               />
             </div>
+          ) : (
+            <p
+              data-testid="mobile-im-photos-empty"
+              className="rounded-md border border-dashed border-[#CBD5E1] bg-[#FAF9F5] px-4 py-5 text-center text-sm font-medium text-[#64748B]"
+            >
+              등록된 현장 사진이 없습니다 (문의 시 매물 사진 별도 제공).
+            </p>
           )}
         </section>
 

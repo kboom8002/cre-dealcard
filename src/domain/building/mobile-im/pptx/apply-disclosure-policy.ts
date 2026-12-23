@@ -1298,6 +1298,12 @@ function applyBlindAntiTriangulation(
   // 5) Land (Slide 05) — buildBasicLandSlideData runs after pass 1 and resets overviewRows, so keep idempotent without WeakSet lock
   const land = asRecord(dataMap['land']);
   if (land) {
+    if (Array.isArray(land.parcelRows)) {
+      land.parcelRows = (land.parcelRows as Array<Record<string, unknown>>).map((row, idx) => ({
+        ...row,
+        jibun: `필지 ${idx + 1}`,
+      }));
+    }
     if (Array.isArray(land.overviewRows)) {
       land.overviewRows = (land.overviewRows as KvRow[]).map(([k, v]) => {
         const key = String(k ?? '');

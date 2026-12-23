@@ -121,7 +121,43 @@ export async function GET(request: NextRequest) {
     }
 
     const sp = request.nextUrl.searchParams;
-    const rawPnu = (sp.get('pnu') || '').trim();
+    let rawPnu = (sp.get('pnu') || '').trim();
+    const rawBuildingId = (sp.get('buildingId') || '').trim();
+    if (
+      !PNU_RE.test(rawPnu) &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawBuildingId)
+    ) {
+      const { createServiceClient } = await import('@/lib/supabase/service');
+      const svc = createServiceClient();
+      const { data: bldRow } = await svc
+        .from('buildings')
+        .select('pnu, layers')
+        .eq('id', rawBuildingId)
+        .maybeSingle();
+      const bldPnu =
+        (typeof (bldRow as any)?.pnu === 'string' && (bldRow as any).pnu.trim()) ||
+        (typeof (bldRow as any)?.layers?.location?.pnu === 'string' &&
+          (bldRow as any).layers.location.pnu.trim()) ||
+        '';
+      if (PNU_RE.test(bldPnu)) {
+        rawPnu = bldPnu;
+      } else {
+        const { data: docRow } = await svc
+          .from('document_objects')
+          .select('body')
+          .eq('building_id', rawBuildingId)
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        const body = ((docRow as any)?.body ?? {}) as Record<string, any>;
+        const docPnu = String(
+          body?.pnu ?? body?.ssot_summary?.pnu ?? body?.enrichment?.pnu ?? '',
+        ).trim();
+        if (PNU_RE.test(docPnu)) {
+          rawPnu = docPnu;
+        }
+      }
+    }
     if (!PNU_RE.test(rawPnu)) {
       return NextResponse.json(
         { ok: false, error: '유효하지 않은 PNU입니다 (19자리 숫자 필요).' },

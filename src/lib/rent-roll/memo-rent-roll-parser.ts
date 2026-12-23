@@ -82,6 +82,7 @@ export interface ParsedMemoLeaseSummary {
   totalMonthlyRentManwon: number;
   hasJeonse: boolean;
   hasRentFree: boolean;
+  rentFreeMonths?: number;
 }
 
 const AMOUNT_TOKEN = '(?:\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*억(?:\\s*[\\d,.]+\\s*(?:천\\s*만?|만))?|\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*(?:천\\s*만|만))(?:\\s*원)?';
@@ -150,6 +151,9 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
     `((?:지하|B)?\\d+(?:\\s*~\\s*\\d+)?층)\\s+전세(?:금)?\\s*(${AMOUNT_TOKEN})`,
     'i',
   );
+  // Pattern 3: Floor-scoped explicit vacancy (e.g. "1층(38평) 공실", "1층 공실", "B1 공실")
+  const floorVacantRe =
+    /((?:지하\s*|B)\d+(?:\s*~\s*\d+)?층?|\d+(?:\s*~\s*\d+)?층)\s*(?:\([^)]*\)\s*)?(?:현재\s*)?공실/i;
 
   for (const clause of clauses) {
     const fm = clause.match(floorMonthlyRe);
@@ -198,6 +202,28 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
           leaseExpiry: '',
           status: 'jeonse',
           note: '전세(월세 0원) · 메모 입력 기준',
+        });
+        continue;
+      }
+    }
+
+    const fv = clause.match(floorVacantRe);
+    if (fv && !/공실\s*없|공실\s*0/.test(clause)) {
+      const floor = normalizeMemoFloorLabel(fv[1]);
+      if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
+        rows.push({
+          id: `memo-vacant-${rowSeq++}`,
+          floor,
+          unit: `${floor} 공실`,
+          use: '공실',
+          depositManwon: 0,
+          monthlyRentManwon: 0,
+          maintenanceManwon: 0,
+          depositInputState: 'entered',
+          monthlyRentInputState: 'entered',
+          leaseExpiry: '',
+          status: 'vacant',
+          note: '메모 입력 기준 · 공실',
         });
         continue;
       }
@@ -257,6 +283,15 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
 
   const totalDepositManwon = rows.reduce((s, r) => s + (r.depositManwon || 0), 0);
   const totalMonthlyRentManwon = rows.reduce((s, r) => s + (r.monthlyRentManwon || 0), 0);
+  const extractedRfMonths =
+    extractRentFreeMonths(text) ??
+    rows.reduce<number | undefined>(
+      (acc, r) =>
+        typeof r.rentFreeMonths === 'number' && r.rentFreeMonths > 0
+          ? Math.max(acc ?? 0, r.rentFreeMonths)
+          : acc,
+      undefined,
+    );
 
   return {
     rows,
@@ -264,5 +299,6 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
     totalMonthlyRentManwon,
     hasJeonse: hasJeonse || rows.some((r) => r.status === 'jeonse'),
     hasRentFree: hasRentFree || rows.some((r) => (r.rentFreeMonths ?? 0) > 0),
+    ...(extractedRfMonths ? { rentFreeMonths: extractedRfMonths } : {}),
   };
 }

@@ -79,7 +79,7 @@ export function formatHomeFactualStatus(
   item: Pick<BrokerHomeResumeItem, "statusText" | "hasConfirmedDelivery" | "kind" | "href">,
 ): string {
   const kind = resolveHomeMaterialKind(item);
-  if (item.statusText === "발행됨" || item.statusText === "고객 공개 중") {
+  if (item.statusText === "발행됨" || item.statusText === "고객 공개 중" || item.statusText === "공개됨") {
     if (kind === "dealcard") {
       return item.hasConfirmedDelivery ? "웹 공개 중 · 전달 기록됨" : "웹 공개 중 · 전달 확인 전";
     }
@@ -128,7 +128,7 @@ export const HOME_DOOR_MINI_SUBTITLE: Readonly<
   Record<"magazine" | "dealcards" | "im" | "inbox", string>
 > = {
   magazine: "고객 뉴스 쓰기",
-  dealcards: "주소 가린 카드 만들기",
+  dealcards: "주소 가린 카드",
   im: "제안서 만들기",
   inbox: "요청 확인하기",
 };
@@ -260,6 +260,11 @@ export function BrokerHome4Doors({
     () => "",
   );
   const [setupExpanded, setSetupExpanded] = useState(false);
+  const [liveStatutoryProgress, setLiveStatutoryProgress] = useState<{
+    filledCount: number;
+    totalCount: number;
+    missingLabels: string[];
+  } | null>(null);
   const needsStatutorySetup = Boolean(statutory && !statutory.isComplete && !setupCompleted);
 
   // Keyboard shortcuts: 1~4 in confirmed order: 1. 부동산뉴스 → 2. 딜카드 → 3. IM → 4. 고객 소통.
@@ -1176,9 +1181,11 @@ export function BrokerHome4Doors({
       {needsStatutorySetup && setupExpanded && !setupDismissed && statutory && (
         <QuickStatutorySetupCard
           statutory={statutory}
+          onDraftProgressChange={setLiveStatutoryProgress}
           onCompleted={() => {
             setSetupCompleted(true);
             setSetupExpanded(false);
+            setLiveStatutoryProgress(null);
           }}
           onDismiss={() => {
             setSetupExpanded(false);
@@ -1192,7 +1199,9 @@ export function BrokerHome4Doors({
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50/80 px-4 py-2.5 text-sm font-bold text-amber-950"
         >
           <span>
-            고객에게 공개하기 전 사무소 정보 확인 ({statutory.filledCount}/{statutory.totalCount})
+            고객에게 공개하기 전 사무소 정보 확인 (
+            {liveStatutoryProgress?.filledCount ?? statutory.filledCount}/
+            {liveStatutoryProgress?.totalCount ?? statutory.totalCount})
             {setupDismissed ? " · 미룬 상태가 저장되었습니다" : ""}
           </span>
           <div className="flex flex-wrap items-center gap-2">

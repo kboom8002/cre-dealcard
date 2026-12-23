@@ -712,10 +712,15 @@ export function parseMemoIntoCard4(
     textForPosture
   );
   let posture: DealCardPosture = baseCard4.posture || "income";
+  const hasValueAddRemodelWithVacancy =
+    /(?:리모델링|대수선|밸류애드|수익\s*개선|임대\s*재구성)/.test(textForPosture) &&
+    /(?:공실|임대\s*맞추|추가\s*임대|수익\s*개선|밸류애드)/.test(textForPosture) &&
+    !/사옥/.test(textForPosture);
   if (
     /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|리모델링\s*부지|합필\s*신축|나대지|철거\s*후|재건축\s*부지|부지\s*매각|명도\s*조건)/.test(
       textForPosture
-    )
+    ) ||
+    hasValueAddRemodelWithVacancy
   ) {
     posture = "value_add";
   } else if (

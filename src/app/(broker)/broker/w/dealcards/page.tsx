@@ -4665,6 +4665,27 @@ function DealCardsWorkspaceInner() {
 
   const isSingleUntouchedStarter = false;
 
+  const statutoryMissingLabels = useMemo(() => {
+    if (!brokerProfile) return [] as string[];
+    const missing: string[] = [];
+    if (!brokerProfile.company?.trim() && !brokerProfile.officeName?.trim()) {
+      missing.push("중개사무소 명칭");
+    }
+    if (!brokerProfile.officeAddress?.trim()) {
+      missing.push("중개사무소 소재지");
+    }
+    if (!brokerProfile.phone?.trim()) {
+      missing.push("연락처(전화번호)");
+    }
+    if (!brokerProfile.officeRegNumber?.trim() && !brokerProfile.registrationNo?.trim()) {
+      missing.push("중개사무소 등록번호");
+    }
+    if (!brokerProfile.representativeName?.trim()) {
+      missing.push("개업공인중개사(대표자) 성명");
+    }
+    return missing;
+  }, [brokerProfile]);
+
   const isAwaitingMemoGeneration = Boolean(
     selectedMemoOnly || !activeItem || activeItem?.awaitingMemoGeneration
   );
@@ -5722,26 +5743,7 @@ function DealCardsWorkspaceInner() {
           }
           return saved;
         }}
-        statutoryMissingLabels={(() => {
-          if (!brokerProfile) return [];
-          const missing: string[] = [];
-          if (!brokerProfile.company?.trim() && !brokerProfile.officeName?.trim()) {
-            missing.push("중개사무소 명칭");
-          }
-          if (!brokerProfile.officeAddress?.trim()) {
-            missing.push("중개사무소 소재지");
-          }
-          if (!brokerProfile.phone?.trim()) {
-            missing.push("연락처(전화번호)");
-          }
-          if (!brokerProfile.officeRegNumber?.trim() && !brokerProfile.registrationNo?.trim()) {
-            missing.push("중개사무소 등록번호");
-          }
-          if (!brokerProfile.representativeName?.trim()) {
-            missing.push("개업공인중개사(대표자) 성명");
-          }
-          return missing;
-        })()}
+        statutoryMissingLabels={statutoryMissingLabels}
         hasLinkedIm={linkedImTarget.status === "linked"}
         isCreatingLinkedIm={isCreatingLinkedIm}
         onCreateLinkedIm={() => {

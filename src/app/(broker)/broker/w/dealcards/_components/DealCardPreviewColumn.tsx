@@ -309,7 +309,7 @@ export function DealCardPreviewColumn({
               고객 공개 중 · 링크 보낸 분만 열람
             </span>
           </div>
-          <div className="flex flex-col sm:flex-row flex-wrap gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {(() => {
               const resolvedImHref =
                 imTargetHref || `/broker/w/im?buildingId=${encodeURIComponent(normalizedDealId)}`;
@@ -344,7 +344,7 @@ export function DealCardPreviewColumn({
                     e.preventDefault();
                     onOpenImTarget(resolvedImHref);
                   }}
-                  className={`inline-flex min-h-[48px] flex-1 items-center justify-center rounded-[10px] border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-sm font-extrabold text-white transition ${
+                  className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-[10px] border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] px-3 py-2 text-sm font-extrabold text-white transition text-center break-keep ${
                     isCreatingIm ? "opacity-60 pointer-events-none" : ""
                   }`}
                 >
@@ -355,7 +355,7 @@ export function DealCardPreviewColumn({
             <Link
               href={`/broker/w/newsletter?addDealId=${encodeURIComponent(normalizedDealId)}`}
               data-testid="dealcard-handoff-newsletter-link"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50"
+              className="inline-flex min-h-[48px] w-full items-center justify-center rounded-[8px] border border-[#64748B] bg-white px-3 py-2 text-sm font-bold text-[#1D1D1F] transition hover:bg-slate-50 text-center break-keep"
             >
               이번 호 부동산뉴스 초안에 담기 →
             </Link>

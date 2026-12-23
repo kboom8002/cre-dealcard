@@ -14,8 +14,10 @@ export interface PureRentUnit {
   maintenanceFeeKrw?: number;
   areaSqm?: number;
   areaPyeong?: number;
-  status: 'occupied' | 'vacant' | 'owner';
+  status: 'occupied' | 'vacant' | 'owner' | 'jeonse' | 'unconfirmed';
   expiryDate?: string;
+  rentFreeMonths?: number;
+  note?: string;
 }
 
 export interface PureRentFacts {
@@ -30,8 +32,10 @@ export interface PureRentFacts {
   unitCount: number;
   occupiedCount: number;
   ownerOccupiedCount?: number;
+  unconfirmedCount?: number;
   vacantCount: number;
   occupancyRatePct: number;
+  rentFreeSummary?: string;
   units: PureRentUnit[];
 }
 
@@ -134,7 +138,9 @@ export function extractRentFacts(raw: Record<string, any>): PureRentFacts {
   let leasableUnitCount = 0;
   let occupiedCount = 0;
   let ownerOccupiedCount = 0;
+  let unconfirmedCount = 0;
   let vacantCount = 0;
+  let maxRentFreeMonths = 0;
 
   const units: PureRentUnit[] = rawUnits.map((u, idx) => {
     const rawRent = u.rent_krw ?? u.rent_manwon ?? u.monthlyRentManwon ?? u.monthlyRentKrw ?? u.monthlyRent ?? u.rent ?? 0;
@@ -204,26 +210,80 @@ export function extractRentFacts(raw: Record<string, any>): PureRentFacts {
         u.tenant_name === '자가사용' ||
         u.use === '자가사용');
 
-    const status: 'occupied' | 'vacant' | 'owner' = isVacantRaw
+    const isJeonseRaw =
+      !isVacantRaw &&
+      !isOwnerRaw &&
+      (u.status === 'jeonse' ||
+        leaseState === '전세' ||
+        /^전세/.test(
+          cleanRentStr(u.use ?? u.usage ?? u.tenant_type ?? u.tenantType ?? u.tenant_name ?? u.tenantName),
+        ) ||
+        (depositKrw > 0 && rentKrw === 0 && /전세/.test(cleanRentStr(u.note))));
+
+    const rawNoteClean = cleanRentStr(u.note);
+    const rfMonthsRaw = Number(u.rentFreeMonths ?? u.rent_free_months ?? 0);
+    const rfMatch = rawNoteClean.match(/렌트\s*프리\s*(\d+(?:\.\d+)?)\s*개월|(\d+(?:\.\d+)?)\s*개월\s*렌트\s*프리/);
+    const rentFreeMonths =
+      Number.isFinite(rfMonthsRaw) && rfMonthsRaw > 0
+        ? rfMonthsRaw
+        : rfMatch
+          ? parseFloat(rfMatch[1] || rfMatch[2] || '0')
+          : 0;
+    if (rentFreeMonths > maxRentFreeMonths) {
+      maxRentFreeMonths = rentFreeMonths;
+    }
+
+    const rowUseText = cleanRentStr(
+      u.tenant_name ?? u.tenantName ?? u.tenant ?? u.use ?? u.usage ?? u.tenant_type ?? u.tenantType,
+    );
+    const isUnconfirmedRaw =
+      !isNonLeasable &&
+      !isVacantRaw &&
+      !isOwnerRaw &&
+      !isJeonseRaw &&
+      (u.status === 'unconfirmed' ||
+        leaseState === '미확인' ||
+        (depositKrw === 0 &&
+          rentKrw === 0 &&
+          !hasContractTrace &&
+          (u.depositInputState === 'missing' ||
+            u.monthlyRentInputState === 'missing' ||
+            /미확인|확인\s*중|대장\s*면적\s*기반/.test(`${rawNoteClean} ${rowUseText}`) ||
+            (!rowUseText && u.deposit_manwon == null && u.rent_manwon == null))));
+
+    const status: PureRentUnit['status'] = isVacantRaw
       ? 'vacant'
       : isOwnerRaw
       ? 'owner'
+      : isJeonseRaw
+      ? 'jeonse'
+      : isUnconfirmedRaw
+      ? 'unconfirmed'
       : 'occupied';
     const isVacant = status === 'vacant';
 
     if (!isNonLeasable) {
-      leasableUnitCount++;
-      if (status === 'occupied') {
-        occupiedCount++;
-        calcDepositKrw += depositKrw;
-        calcMonthlyRentKrw += rentKrw;
-        calcMaintKrw += maintKrw;
-      } else if (status === 'owner') {
-        // Rule 75/76: 자가사용은 공실(vacant)이 아닌 실점유(occupied)에 포함하되 임대료 합산에서는 0원 처리
-        occupiedCount++;
-        ownerOccupiedCount++;
+      if (status === 'unconfirmed') {
+        // 미확인 호실은 임대율 분모/분자에서 제외해 '임대율 100%' 왜곡 방지
+        unconfirmedCount++;
       } else {
-        vacantCount++;
+        leasableUnitCount++;
+        if (status === 'occupied') {
+          occupiedCount++;
+          calcDepositKrw += depositKrw;
+          calcMonthlyRentKrw += rentKrw;
+          calcMaintKrw += maintKrw;
+        } else if (status === 'jeonse') {
+          occupiedCount++;
+          calcDepositKrw += depositKrw;
+          calcMaintKrw += maintKrw;
+        } else if (status === 'owner') {
+          // Rule 75/76: 자가사용은 공실(vacant)이 아닌 실점유(occupied)에 포함하되 임대료 합산에서는 0원 처리
+          occupiedCount++;
+          ownerOccupiedCount++;
+        } else {
+          vacantCount++;
+        }
       }
     }
 
@@ -245,21 +305,27 @@ export function extractRentFacts(raw: Record<string, any>): PureRentFacts {
     return {
       floor: String(u.floor || `${idx + 1}F`),
       tenantName: String(
-        u.tenant_name ||
-          u.tenantName ||
-          u.tenant ||
-          u.use ||
-          u.tenant_type ||
-          u.tenantOrUse ||
-          (isVacant ? '공실' : status === 'owner' ? '자가사용' : '임차인 미상')
+        status === 'unconfirmed'
+          ? '확인 중'
+          : status === 'jeonse'
+          ? u.tenant_name || u.tenantName || '전세'
+          : u.tenant_name ||
+              u.tenantName ||
+              u.tenant ||
+              u.use ||
+              u.tenant_type ||
+              u.tenantOrUse ||
+              (isVacant ? '공실' : status === 'owner' ? '자가사용' : '임차인 미상')
       ),
-      rentKrw,
+      rentKrw: status === 'jeonse' ? 0 : rentKrw,
       depositKrw,
       maintenanceFeeKrw: maintKrw,
       areaSqm: areaSqm > 0 ? areaSqm : undefined,
       areaPyeong: areaPyeong > 0 ? areaPyeong : undefined,
       status,
       expiryDate: u.expiry_date || u.lease_expiry || u.lease_end || u.leaseExpiry || u.expiryDate || undefined,
+      ...(rentFreeMonths > 0 ? { rentFreeMonths } : {}),
+      ...(rawNoteClean ? { note: rawNoteClean } : {}),
     };
   });
 
@@ -336,8 +402,10 @@ export function extractRentFacts(raw: Record<string, any>): PureRentFacts {
     unitCount,
     occupiedCount: finalOccupiedCount,
     ...(ownerOccupiedCount > 0 ? { ownerOccupiedCount } : {}),
+    ...(unconfirmedCount > 0 ? { unconfirmedCount } : {}),
     vacantCount: finalVacantCount,
     occupancyRatePct,
+    ...(maxRentFreeMonths > 0 ? { rentFreeSummary: `연 ${maxRentFreeMonths}개월 렌트프리 메모 반영` } : {}),
     units,
   };
 }

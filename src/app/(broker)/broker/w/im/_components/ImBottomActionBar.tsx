@@ -105,6 +105,15 @@ export function ImBottomActionBar({
           <span>{generateButtonLabel}</span>
         </button>
 
+        {!showPostGenerateCopyBtn && !isGenerating && (
+          <p
+            data-testid="im-save-visibility-caption"
+            className="text-sm font-medium text-[#475569] leading-snug break-keep text-center"
+          >
+            링크를 전달한 고객만 열람할 수 있어요 · 언제든 비공개로 바꿀 수 있어요
+          </p>
+        )}
+
         {showPostGenerateCopyBtn && (
           <button
             type="button"

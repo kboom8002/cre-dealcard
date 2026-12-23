@@ -1,38 +1,67 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { BrokerHomeStatutoryStatus } from "@/domain/broker/home-aggregated";
 import { validateBrokerStatutoryFields } from "@/lib/legal/broker-statutory-disclosure";
 import { formatKrPhoneInput } from "@/lib/format/phone";
 
+const QUICK_STATUTORY_DRAFT_KEY = "cre_quick_statutory_draft_v1";
+
 interface QuickStatutorySetupCardProps {
   statutory: BrokerHomeStatutoryStatus;
   onCompleted: () => void;
   onDismiss: () => void;
+  onDraftProgressChange?: (status: {
+    filledCount: number;
+    totalCount: number;
+    missingLabels: string[];
+  }) => void;
+}
+
+function loadSessionStatutoryDraft(): Partial<BrokerHomeStatutoryStatus["initialValues"]> | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(QUICK_STATUTORY_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const str = (v: unknown) => (typeof v === "string" ? v : "");
+    return {
+      displayName: str(parsed.displayName),
+      company: str(parsed.company),
+      representativeName: str(parsed.representativeName),
+      officeRegNumber: str(parsed.officeRegNumber),
+      officeAddress: str(parsed.officeAddress),
+      phone: str(parsed.phone),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function QuickStatutorySetupCard({
   statutory,
   onCompleted,
   onDismiss,
+  onDraftProgressChange,
 }: QuickStatutorySetupCardProps) {
   const router = useRouter();
   const init = statutory.initialValues;
+  const sessionDraft = useMemo(() => loadSessionStatutoryDraft(), []);
 
-  const [displayName, setDisplayName] = useState(init.displayName || "");
-  const [company, setCompany] = useState(init.company || "");
+  const [displayName, setDisplayName] = useState(init.displayName || sessionDraft?.displayName || "");
+  const [company, setCompany] = useState(init.company || sessionDraft?.company || "");
   const [isSelfRepresentative, setIsSelfRepresentative] = useState<boolean>(() => {
-    const cleanRep = (init.representativeName || "").trim();
-    const cleanDisp = (init.displayName || "").trim();
+    const cleanRep = (init.representativeName || sessionDraft?.representativeName || "").trim();
+    const cleanDisp = (init.displayName || sessionDraft?.displayName || "").trim();
     return Boolean(cleanDisp && cleanRep && cleanRep === cleanDisp);
   });
   const [representativeName, setRepresentativeName] = useState(
-    (init.representativeName || "").trim(),
+    (init.representativeName || sessionDraft?.representativeName || "").trim(),
   );
-  const [officeRegNumber, setOfficeRegNumber] = useState(init.officeRegNumber || "");
-  const [officeAddress, setOfficeAddress] = useState(init.officeAddress || "");
-  const [phone, setPhone] = useState(init.phone || "");
+  const [officeRegNumber, setOfficeRegNumber] = useState(init.officeRegNumber || sessionDraft?.officeRegNumber || "");
+  const [officeAddress, setOfficeAddress] = useState(init.officeAddress || sessionDraft?.officeAddress || "");
+  const [phone, setPhone] = useState(init.phone || sessionDraft?.phone || "");
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -52,6 +81,42 @@ export function QuickStatutorySetupCard({
       }),
     [company, officeAddress, phone, officeRegNumber, effectiveRepresentative, displayName],
   );
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(
+          QUICK_STATUTORY_DRAFT_KEY,
+          JSON.stringify({
+            displayName,
+            company,
+            representativeName: effectiveRepresentative,
+            officeRegNumber,
+            officeAddress,
+            phone,
+          }),
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    onDraftProgressChange?.({
+      filledCount: liveCheck.completeness.filledCount,
+      totalCount: liveCheck.completeness.totalCount,
+      missingLabels: liveCheck.completeness.missingLabels,
+    });
+  }, [
+    displayName,
+    company,
+    effectiveRepresentative,
+    officeRegNumber,
+    officeAddress,
+    phone,
+    liveCheck.completeness.filledCount,
+    liveCheck.completeness.totalCount,
+    liveCheck.completeness.missingLabels,
+    onDraftProgressChange,
+  ]);
 
   const handleSelfRepChange = (checked: boolean) => {
     setIsSelfRepresentative(checked);
@@ -131,6 +196,13 @@ export function QuickStatutorySetupCard({
         return;
       }
 
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.removeItem(QUICK_STATUTORY_DRAFT_KEY);
+        } catch {
+          // ignore
+        }
+      }
       onCompleted();
       router.refresh();
     } catch {
@@ -154,7 +226,7 @@ export function QuickStatutorySetupCard({
             🏛️ 첫 시작 60초 설정 · 법정 중개사무소 5항목
           </h2>
           <p className="text-sm sm:text-base text-[#3A3A3C] leading-snug">
-            딜카드·IM·뉴스레터 발행에 법적으로 꼭 필요한 5가지만 먼저 입력해 두세요.
+            딜카드·제안서(IM)·부동산뉴스 공개에 법적으로 꼭 필요한 5가지만 먼저 입력해 두세요.
           </p>
         </div>
         <span
@@ -330,6 +402,16 @@ export function QuickStatutorySetupCard({
             />
           </div>
         </div>
+
+        {errorMessage && (
+          <div
+            role="alert"
+            data-testid="quick-setup-error-alert-inline"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 break-keep"
+          >
+            ⚠️ {errorMessage}
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <button

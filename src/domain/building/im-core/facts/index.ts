@@ -153,10 +153,14 @@ export function extractPureBuildingFacts(raw: Record<string, any>): PureBuilding
     'district_plan_map',
   ]);
 
+  const isSyntheticMapPhotoUrl = (rawUrl: string): boolean =>
+    /\/api\/public\/map\/|map\.kakao\.com|vworld\.kr|maps\.googleapis\.com/i.test(rawUrl);
+
   const photos = rawPhotosInput
     .filter((p: any) => {
       const url = typeof p === 'string' ? p : p?.url;
       if (!url || typeof url !== 'string') return false;
+      if (isSyntheticMapPhotoUrl(url)) return false;
       if (url.split('?')[0].toLowerCase().endsWith('.wdp')) return false;
       if (p && typeof p === 'object' && p.excluded === true) return false;
       const cat = String(p?.category ?? p?.type ?? '').toLowerCase();

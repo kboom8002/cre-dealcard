@@ -1151,8 +1151,29 @@ export async function getAggregatedBrokerHomeData(
     }
     return false;
   };
+  const publishedDocUpdatedByAlias = new Map<string, number>();
+  for (const d of docImCandidates) {
+    if (d.status !== "published") continue;
+    const docTs = new Date(d.updatedAt || d.createdAt || 0).getTime() || 0;
+    for (const a of buildImAliasSet([d.id, d.documentId, d.buildingId])) {
+      const prev = publishedDocUpdatedByAlias.get(a) ?? -1;
+      if (docTs > prev) publishedDocUpdatedByAlias.set(a, docTs);
+    }
+  }
+  const promotedWsImCandidates: HomeImCandidateRow[] = wsImCandidates.map((w) => {
+    if (w.status !== "draft") return w;
+    let matchedDocTs = -1;
+    for (const a of buildImAliasSet([w.id, w.canonicalId, w.legacyId, w.documentId, w.buildingId])) {
+      const ts = publishedDocUpdatedByAlias.get(a);
+      if (typeof ts === "number" && ts > matchedDocTs) matchedDocTs = ts;
+    }
+    if (matchedDocTs < 0) return w;
+    const wsTs = new Date(w.contentUpdatedAt || w.updatedAt || w.createdAt || 0).getTime() || 0;
+    if (wsTs > matchedDocTs + 5000) return w;
+    return { ...w, status: "published", hasUnpublishedEdits: false };
+  });
   const allImCandidates: HomeImCandidateRow[] = [
-    ...wsImCandidates,
+    ...promotedWsImCandidates,
     ...Array.from(customImActivityMap.values()).filter((c) => !isCoveredByWsIm(c)),
     ...quickOwnedImCandidates.filter((c) => !isCoveredByWsIm(c)),
     ...docImCandidates.filter((c) => !isCoveredByWsIm(c)),
@@ -1384,7 +1405,7 @@ export async function getAggregatedBrokerHomeData(
       href: isPub
         ? `/broker/w/dealcards?buildingId=${encodeURIComponent(bld.id)}`
         : `/broker/w/dealcards?buildingId=${encodeURIComponent(bld.id)}&tab=editor`,
-      statusText: bld.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
+      statusText: bld.status === "archived" ? "보관됨" : isPub ? "고객 공개 중" : "작업 중",
       hasConfirmedDelivery: confirmedDealcardDeliveryIds.has(bld.id),
       kind: "dealcard",
     });
@@ -1398,7 +1419,7 @@ export async function getAggregatedBrokerHomeData(
       updated_at: imRep.contentUpdatedAt || imRep.updatedAt,
       created_at: imRep.createdAt,
       href: buildHomeImHref(imRep, { isDraft: !isPub }),
-      statusText: imRep.status === "archived" ? "보관됨" : isPub ? "발행됨" : "작업 중",
+      statusText: imRep.status === "archived" ? "보관됨" : isPub ? "고객 공개 중" : "작업 중",
       hasConfirmedDelivery: false,
       kind: "im",
     });
@@ -1411,7 +1432,7 @@ export async function getAggregatedBrokerHomeData(
       updated_at: pubEd.updated_at,
       created_at: pubEd.created_at,
       href: `/broker/w/newsletter?editionId=${encodeURIComponent(pubEd.id)}`,
-      statusText: "발행됨",
+      statusText: "공개됨",
       hasConfirmedDelivery: false,
       kind: "magazine",
     });

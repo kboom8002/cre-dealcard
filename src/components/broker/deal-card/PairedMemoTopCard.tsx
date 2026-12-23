@@ -140,7 +140,18 @@ export function PairedMemoTopCard({
             </span>
           )}
 
-          {((isCaptureMode && hasSavedMemos) || (!isCaptureMode && !isCollapsed)) && (
+          {isCaptureMode && hasSavedMemos && !hasMemo && (
+            <button
+              type="button"
+              data-testid="dealcard-open-memo-import-btn"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onOpenMemoImportModal}
+              className={WORKBENCH_V4.tier3Utility}
+            >
+              저장 메모 불러오기
+            </button>
+          )}
+          {!isCaptureMode && !isCollapsed && (
             <button
               type="button"
               data-testid="dealcard-open-memo-import-btn"

@@ -335,6 +335,30 @@ export async function POST(request: NextRequest) {
         ? sanitizeSurveyMetadata(safeMetadata)
         : safeMetadata;
 
+    // P02-F12: 소유 중개사가 본인 공개 링크(/dc, /im-lite)를 확인차 열람한 경우 고객 익명 열람 집계에서 제외
+    if (
+      safeEntityId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeEntityId) &&
+      (eventType === "dealcard_viewed" || eventType === "teaser_viewed" || eventType === "im_viewed")
+    ) {
+      try {
+        const { getServerViewer } = await import("@/lib/server-viewer");
+        const viewer = await getServerViewer();
+        if (viewer?.userId) {
+          const { data: ownerRow } = await supabase
+            .from("buildings")
+            .select("owner_id")
+            .eq("id", safeEntityId)
+            .maybeSingle();
+          if (ownerRow && (ownerRow as { owner_id?: string | null }).owner_id === viewer.userId) {
+            return NextResponse.json({ success: true, skippedSelfView: true });
+          }
+        }
+      } catch {
+        // Non-blocking: fail open to anonymous view logging if session check fails
+      }
+    }
+
     // `activity_events.entity_id` is uuid — non-uuid identifiers are preserved in
     // metadata.entity_ref by recordEvent() instead of failing the insert (22P02).
     const result = await recordEvent(supabase, {

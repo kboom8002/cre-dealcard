@@ -1,33 +1,51 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { BrokerHomeStatutoryStatus } from "@/domain/broker/home-aggregated";
 import { computeBrokerStatutoryCompleteness } from "@/lib/legal/broker-statutory-disclosure";
 import { QuickStatutorySetupCard } from "@/app/(broker)/broker/_components/QuickStatutorySetupCard";
 
+const EMPTY_MISSING_LABELS: readonly string[] = [];
+const PROFILE_FETCH_TIMEOUT_MS = 4000;
+
 export interface StatutoryDisclosureRecoveryModalProps {
   isOpen: boolean;
   missingLabels?: readonly string[];
+  initialValues?: Partial<BrokerHomeStatutoryStatus["initialValues"]>;
   onClose: () => void;
   onCompleted: () => void;
 }
 
-function buildEmptyStatutoryStatus(): BrokerHomeStatutoryStatus {
-  const completeness = computeBrokerStatutoryCompleteness({});
+function buildStatutoryStatusFromPartial(
+  partial?: Partial<BrokerHomeStatutoryStatus["initialValues"]>,
+  missingOverride?: readonly string[],
+): BrokerHomeStatutoryStatus {
+  const initialValues = {
+    displayName: (partial?.displayName || "").trim(),
+    company: (partial?.company || "").trim(),
+    representativeName: (partial?.representativeName || "").trim(),
+    officeRegNumber: (partial?.officeRegNumber || "").trim(),
+    officeAddress: (partial?.officeAddress || "").trim(),
+    phone: (partial?.phone || "").trim(),
+  };
+  const completeness = computeBrokerStatutoryCompleteness({
+    company: initialValues.company,
+    office_address: initialValues.officeAddress,
+    phone: initialValues.phone,
+    office_reg_number: initialValues.officeRegNumber,
+    representative_name: initialValues.representativeName,
+    display_name: initialValues.displayName,
+  });
   return {
     isComplete: completeness.isComplete,
     filledCount: completeness.filledCount,
     totalCount: completeness.totalCount,
-    missingLabels: completeness.missingLabels,
-    initialValues: {
-      displayName: "",
-      company: "",
-      representativeName: "",
-      officeRegNumber: "",
-      officeAddress: "",
-      phone: "",
-    },
+    missingLabels:
+      missingOverride && missingOverride.length > 0
+        ? [...missingOverride]
+        : completeness.missingLabels,
+    initialValues,
   };
 }
 
@@ -38,13 +56,18 @@ function buildEmptyStatutoryStatus(): BrokerHomeStatutoryStatus {
  */
 export function StatutoryDisclosureRecoveryModal({
   isOpen,
-  missingLabels = [],
+  missingLabels = EMPTY_MISSING_LABELS,
+  initialValues: seedInitialValues,
   onClose,
   onCompleted,
 }: StatutoryDisclosureRecoveryModalProps) {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statutory, setStatutory] = useState<BrokerHomeStatutoryStatus | null>(null);
+  const missingLabelsRef = useRef<readonly string[]>(missingLabels);
+  const seedInitialValuesRef = useRef(seedInitialValues);
+  missingLabelsRef.current = missingLabels;
+  seedInitialValuesRef.current = seedInitialValues;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -60,14 +83,32 @@ export function StatutoryDisclosureRecoveryModal({
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    setLoading(true);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => {
+      controller.abort();
+    }, PROFILE_FETCH_TIMEOUT_MS);
+
+    const hasSeed = Boolean(
+      seedInitialValuesRef.current &&
+        Object.values(seedInitialValuesRef.current).some((v) => String(v || "").trim()),
+    );
     setLoadError(null);
+    if (hasSeed) {
+      setStatutory(
+        buildStatutoryStatusFromPartial(seedInitialValuesRef.current, missingLabelsRef.current),
+      );
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
     void (async () => {
       try {
         const res = await fetch("/api/broker/profile", {
           method: "GET",
           credentials: "same-origin",
           cache: "no-store",
+          signal: controller.signal,
         });
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
@@ -78,7 +119,7 @@ export function StatutoryDisclosureRecoveryModal({
         };
         const raw = (json.profile ?? json.data ?? json) as Record<string, unknown>;
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-        const initialValues = {
+        const fetchedValues = {
           displayName: str(raw.display_name),
           company: str(raw.company ?? raw.office_name),
           representativeName: str(raw.representative_name),
@@ -86,30 +127,24 @@ export function StatutoryDisclosureRecoveryModal({
           officeAddress: str(raw.office_address),
           phone: str(raw.phone),
         };
-        const completeness = computeBrokerStatutoryCompleteness({
-          company: initialValues.company,
-          office_address: initialValues.officeAddress,
-          phone: initialValues.phone,
-          office_reg_number: initialValues.officeRegNumber,
-          representative_name: initialValues.representativeName,
-          display_name: initialValues.displayName,
-        });
         if (!cancelled) {
-          setStatutory({
-            isComplete: completeness.isComplete,
-            filledCount: completeness.filledCount,
-            totalCount: completeness.totalCount,
-            missingLabels:
-              missingLabels.length > 0 ? [...missingLabels] : completeness.missingLabels,
-            initialValues,
-          });
+          setStatutory(
+            buildStatutoryStatusFromPartial(fetchedValues, missingLabelsRef.current),
+          );
         }
       } catch {
         if (!cancelled) {
           setLoadError("기존 프로필을 불러오지 못했습니다. 아래 칸에 직접 입력해 주세요.");
-          setStatutory(buildEmptyStatutoryStatus());
+          setStatutory((prev) =>
+            prev ??
+            buildStatutoryStatusFromPartial(
+              seedInitialValuesRef.current,
+              missingLabelsRef.current,
+            ),
+          );
         }
       } finally {
+        window.clearTimeout(timeoutId);
         if (!cancelled) {
           setLoading(false);
         }
@@ -117,8 +152,10 @@ export function StatutoryDisclosureRecoveryModal({
     })();
     return () => {
       cancelled = true;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [isOpen, missingLabels]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -142,7 +179,7 @@ export function StatutoryDisclosureRecoveryModal({
         <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
           <div className="space-y-1 min-w-0">
             <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] break-keep">
-              법정 표시정보 30초 입력 후 바로 발행
+              사무소 법정 정보 확인 후 공개 링크 만들기
             </h2>
             <p className="text-sm font-medium text-[#475569] break-keep">
               현재 작성 중인 화면을 떠나지 않고 저장한 뒤 바로 이어서 진행합니다.

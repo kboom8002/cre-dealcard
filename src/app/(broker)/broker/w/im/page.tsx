@@ -3283,11 +3283,19 @@ function ImWorkspaceInner() {
           );
           return;
         }
-        setActionAlert(
-          errBody?.error ||
-            errBody?.reason ||
-            "PPTX 파일을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요."
-        );
+        const rawError = typeof errBody?.error === "string" ? errBody.error.trim() : "";
+        const rawReason = typeof errBody?.reason === "string" ? errBody.reason.trim() : "";
+        const suggestion =
+          typeof errBody?.suggestion === "string" ? errBody.suggestion.trim() : "";
+        const isRawCode = /^[A-Z0-9_]+$/.test(rawError);
+        const friendlyMsg =
+          (rawReason && suggestion ? `${rawReason} ${suggestion}` : rawReason) ||
+          (rawError && !isRawCode ? rawError : "") ||
+          (errBody?.code === "EXPORT_LEAK_DETECTED"
+            ? "비공개 지번·상호 마스킹 확인이 필요해 발표자료(PPTX) 생성을 중단했어요. [① 기본정보]에서 주소 공개 범위를 확인한 뒤 다시 받아 주세요."
+            : "PPTX 파일을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        setActionAlertCode(errBody?.code || null);
+        setActionAlert(friendlyMsg);
         return;
       }
       const blob = await res.blob();

@@ -396,6 +396,49 @@ export async function POST(req: NextRequest) {
     })),
   );
 
+  const extraParcels: Array<Record<string, any>> = [];
+  if (resolvedAddressOut) {
+    const primaryLotMatch = resolvedAddressOut.match(/([가-힣0-9]+(?:동(?:\d+가)?|읍|면|리|\d+가))\s+(산?\d+(?:-\d+)?)/);
+    if (primaryLotMatch) {
+      const dongPart = primaryLotMatch[1];
+      const primaryLot = primaryLotMatch[2];
+      const subLotGroupMatch = memoText.match(/외\s*\d+\s*필지\s*\(([^)]+)\)/);
+      if (subLotGroupMatch?.[1]) {
+        const subEntries = subLotGroupMatch[1].split(/[,/·]/);
+        for (const rawEntry of subEntries) {
+          const em = rawEntry.match(/(산?\d+(?:-\d+)?)(?:\s+([대답전임도구잡]))?(?:\s+([\d,.]+)\s*(평|㎡|m2))?/i);
+          if (!em || em[1] === primaryLot) continue;
+          const areaVal = em[3] ? parseFloat(em[3].replace(/,/g, "")) : 0;
+          const subAreaM2 =
+            areaVal > 0
+              ? em[4] === "평"
+                ? Math.round(pyeongToM2(areaVal) * 100) / 100
+                : Math.round(areaVal * 100) / 100
+              : 0;
+          extraParcels.push({
+            jibun: `${dongPart} ${em[1]}`,
+            landCategory: em[2] || "대",
+            ...(subAreaM2 > 0 ? { areaM2: subAreaM2, areaSqm: subAreaM2 } : {}),
+            source: "memo_extracted",
+          });
+        }
+      }
+      if (extraParcels.length > 0) {
+        const primaryM2 =
+          landAreaSqmNum > 0
+            ? landAreaSqmNum
+            : undefined;
+        extraParcels.unshift({
+          jibun: `${dongPart} ${primaryLot}`,
+          ...(resolvedPnuOut ? { pnu: resolvedPnuOut } : {}),
+          landCategory: "대",
+          ...(primaryM2 ? { areaM2: primaryM2, areaSqm: primaryM2 } : {}),
+          source: ledgerApplied ? "ledger" : "memo_extracted",
+        });
+      }
+    }
+  }
+
   const newImId = `im-${canonicalBuildingId}`;
   const nowIso = new Date().toISOString();
   const imItem = {
@@ -404,6 +447,7 @@ export async function POST(req: NextRequest) {
     title: imTitle,
     address: resolvedAddressOut || String(card4.region || ""),
     ...(resolvedPnuOut ? { pnu: resolvedPnuOut } : {}),
+    ...(extraParcels.length > 1 ? { parcels: extraParcels } : {}),
     ...(typeof resolvedLat === "number" ? { lat: resolvedLat } : {}),
     ...(typeof resolvedLng === "number" ? { lng: resolvedLng } : {}),
     askingPriceManwon,

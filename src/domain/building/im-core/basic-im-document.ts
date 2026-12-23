@@ -193,7 +193,11 @@ export function buildBasicImDocument(
               ? `연면적 ${facts.building.totalGrossAreaSqm.toLocaleString('ko-KR')}㎡(${facts.building.totalGrossAreaPyeong.toLocaleString('ko-KR')}평) 규모 상업·업무 자산 (대지 제원 공적장부 대조 예정)`
               : `${facts.address} 핵심 상권 내 입지 가치 및 실물 자산 기반 확보`,
             hasRentIncome
-              ? `현행 연 임대수익 ${(facts.rent.annualRentKrw / 10000).toLocaleString('ko-KR')}만원(임대율 ${facts.rent.occupancyRatePct.toFixed(0)}%) 기반 현금흐름 시현`
+              ? `현행 연 임대수익 ${(facts.rent.annualRentKrw / 10000).toLocaleString('ko-KR')}만원${
+                  (facts.rent.unconfirmedCount ?? 0) > 0
+                    ? ' (일부 호실 확인 중)'
+                    : `(임대율 ${facts.rent.occupancyRatePct.toFixed(0)}%)`
+                } 기반 현금흐름 시현${facts.rent.rentFreeSummary ? ` · ${facts.rent.rentFreeSummary}` : ''}`
               : postureStr.includes('operating')
               ? '숙박·운영 특화 공간 구성 및 위탁·직영 운영 수익 구조 개선 여력'
               : postureStr.includes('income')
@@ -248,7 +252,7 @@ export function buildBasicImDocument(
       roadConditions: facts.land.roadConditions,
       transportAccessibility: '인근 대중교통 동선 및 주요 간선도로 연계 여건 확보',
       poiList: [
-        '지하철·버스 정류장 도보권 통근 및 방문 동선 확보',
+        '대중교통 노선 및 정류장 도보 거리는 현장·지도 기준 확인 예정',
         '근린상업 및 업무시설 밀집 권역 내 배후 임차 수요 형성',
         '전면 도로 접면 가시성을 활용한 근생·오피스 임차 선호 구조',
       ],
@@ -293,20 +297,24 @@ export function buildBasicImDocument(
       unitCount: facts.rent.unitCount,
       occupiedCount: facts.rent.occupiedCount,
       vacantCount: facts.rent.vacantCount,
+      ...(facts.rent.unconfirmedCount ? { unconfirmedCount: facts.rent.unconfirmedCount } : {}),
+      ...(facts.rent.rentFreeSummary ? { rentFreeSummary: facts.rent.rentFreeSummary } : {}),
       occupancyRatePct: facts.rent.occupancyRatePct,
       units: facts.rent.units,
       rows: facts.rent.units.map((u) => ({
         floor: u.floor,
         tenantName: u.tenantName,
         use: u.tenantName,
-        depositKrw: u.depositKrw,
-        depositManwon: Math.round(u.depositKrw / 10000),
-        rentKrw: u.rentKrw,
-        monthlyRentManwon: Math.round(u.rentKrw / 10000),
+        depositKrw: u.status === 'unconfirmed' ? null : u.depositKrw,
+        depositManwon: u.status === 'unconfirmed' ? null : Math.round(u.depositKrw / 10000),
+        rentKrw: u.status === 'unconfirmed' ? null : u.rentKrw,
+        monthlyRentManwon: u.status === 'unconfirmed' ? null : Math.round(u.rentKrw / 10000),
         maintenanceFeeKrw: u.maintenanceFeeKrw,
         status: u.status,
         expiryDate: u.expiryDate,
         leaseExpiry: u.expiryDate || '-',
+        ...(u.rentFreeMonths ? { rentFreeMonths: u.rentFreeMonths } : {}),
+        ...(u.note ? { note: u.note } : {}),
       })),
     },
   };
