@@ -574,6 +574,42 @@ export interface PublicDealCardDisplayProjection {
   disclosurePolicy?: DealCardDisclosurePolicy;
 }
 
+export function bandExactAreaTokensInPublicPoint(
+  rawText: string,
+  fallbackKind: '연면적' | '토지' = '연면적',
+): string {
+  const s = String(rawText ?? '');
+  if (!s.trim()) return s;
+  let out = s.replace(
+    /(대지면적|대지|토지면적|토지|연면적|건평)?(\s*)(?:약\s*)?(\d{1,4}(?:,\d{3})*(?:\.\d+)?)\s*평(?!\s*(?:대|이상|초과|미만|이하|~|-|당))/g,
+    (match, label: string | undefined, space: string, numStr: string, offset: number, whole: string) => {
+      const prefixSlice = whole.slice(Math.max(0, offset - 3), offset);
+      if (/평당\s*$/.test(prefixSlice) || /당\s*$/.test(prefixSlice)) return match;
+      const val = Number(numStr.replace(/,/g, ''));
+      if (!Number.isFinite(val) || val < 10) return match;
+      const isLand = Boolean(label && /대지|토지/.test(label));
+      const bandedFull = formatPublicBlindAreaBand(val, isLand ? '토지' : fallbackKind);
+      if (!bandedFull) return match;
+      const bandOnly = bandedFull.replace(/^(?:토지|연면적)\s+/, '');
+      return label ? `${label}${space || ' '}${bandOnly}` : bandOnly;
+    },
+  );
+  out = out.replace(
+    /(대지면적|대지|토지면적|토지|연면적|건평)?(\s*)(?:약\s*)?(\d{2,5}(?:,\d{3})*(?:\.\d+)?)\s*(?:㎡|m2)(?!\s*당)/gi,
+    (match, label: string | undefined, space: string, numStr: string) => {
+      const sqm = Number(numStr.replace(/,/g, ''));
+      if (!Number.isFinite(sqm) || sqm < 33) return match;
+      const pyung = sqm / 3.305785;
+      const isLand = Boolean(label && /대지|토지/.test(label));
+      const bandedFull = formatPublicBlindAreaBand(pyung, isLand ? '토지' : fallbackKind);
+      if (!bandedFull) return match;
+      const bandOnly = bandedFull.replace(/^(?:토지|연면적)\s+/, '');
+      return label ? `${label}${space || ' '}${bandOnly}` : bandOnly;
+    },
+  );
+  return out;
+}
+
 export function projectPublicDealCardDisplay(
   card4: Partial<Card4Data> | null | undefined,
 ): PublicDealCardDisplayProjection {
@@ -585,9 +621,12 @@ export function projectPublicDealCardDisplay(
   const safeHeadline = (safe.headline || '').trim();
   const headline = /\[내부\s*확인\]|privateReviewMemo/i.test(safeHeadline) ? '' : safeHeadline;
   const rawPts = Array.isArray(safe.points) ? safe.points : [];
+  const shouldBandPoints = safe.disclosurePolicy?.areaMode !== 'exact';
+  const fallbackAreaKind: '연면적' | '토지' = safe.posture === 'value_add' ? '토지' : '연면적';
   const scrubPoint = (val: unknown) => {
     const s = String(val ?? '').trim();
-    return /\[내부\s*확인\]|privateReviewMemo/i.test(s) ? '' : s;
+    if (/\[내부\s*확인\]|privateReviewMemo/i.test(s)) return '';
+    return shouldBandPoints ? bandExactAreaTokensInPublicPoint(s, fallbackAreaKind) : s;
   };
   const points: [string, string, string] = [
     scrubPoint(rawPts[0]),

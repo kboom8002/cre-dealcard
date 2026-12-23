@@ -41,9 +41,8 @@ import { isMissingRelationOrColumnError } from "@/lib/workspace/workspace-reposi
 import { sanitizePhotoCaption } from "@/lib/im-lite/photo-caption-sanitize";
 import {
   extractImDisclosurePolicyFromBody,
-  maskImAddressToDong,
 } from "@/domain/building/mobile-im/disclosure-policy";
-import { stripLotNumberForPublicCopy } from "@/domain/building/mobile-im/workspace-ai-enhancer";
+import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
 
 function isValidPhotoUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
@@ -850,6 +849,11 @@ function attachInboxGovernanceOverlay(
             .join(" ")
         : "";
       const fallbackTransportText = [
+        (doc as any).transportNote,
+        ssotObj.transport_note,
+        ssotObj.transportNote,
+        (doc as any).broker_extras?.location_note,
+        sourceMeta?.broker_extras?.location_note,
         ssotObj.nearest_station,
         ssotObj.subway,
         ssotObj.transport,
@@ -2412,153 +2416,12 @@ export async function fetchIMData(
     return null;
   }
 
-  // Wave 8A (L9-P08-F01): 고객 공개용 /im-lite 페이로드는 로그인된 중개사 미리보기 여부와 무관하게
-  // 블라인드 모드(hideAddressDetail !== false)에서 상세 지번·PNU·정밀 좌표를 서버에서 원천 마스킹한다.
+  // Wave 9 (L9-P08-F01): 중개사 로그인 세션 유무와 무관하게 /im-lite SSR/RSC 전체 객체 트리를
+  // 재귀 순회하여 heroCard.address, raw_address, photos[].url(pnu=), sections[].content,
+  // pptx_sections, parcels 내 상세 지번·19자리 PNU·13자리 정밀 좌표를 원천 제거한다.
   const dp = extractImDisclosurePolicyFromBody(resolvedDoc as Record<string, any>);
   if (dp.hideAddressDetail !== false) {
-    const maskField = (val: unknown) =>
-      typeof val === "string" && val.trim()
-        ? stripLotNumberForPublicCopy(maskImAddressToDong(val, dp))
-        : val;
-    const roundCoord = (val: unknown) =>
-      typeof val === "number" && Number.isFinite(val) ? Math.round(val * 1000) / 1000 : val;
-    const stripPnuKeys = (obj: Record<string, any> | null | undefined) => {
-      if (!obj || typeof obj !== "object") return;
-      delete obj.pnu;
-      delete obj.pnus;
-      delete obj.jibun_address;
-      delete obj.road_address;
-      delete obj.resolved_address;
-      delete obj.rawBuildingName;
-      delete obj.internalBuildingName;
-    };
-    const rewriteCadastralUrl = (val: unknown) => {
-      if (typeof val !== "string" || !val.trim()) return val;
-      if (isUuid(buildingId)) {
-        return `/api/public/map/cadastral?buildingId=${encodeURIComponent(buildingId)}`;
-      }
-      return val.replace(/([?&])pnu=[^&]*&?/gi, "$1").replace(/[?&]$/, "");
-    };
-    const maskParcels = (arr: unknown) => {
-      if (!Array.isArray(arr)) return arr;
-      return arr.map((p: any, idx: number) => {
-        if (!p || typeof p !== "object") return p;
-        const next: Record<string, any> = { ...p };
-        delete next.pnu;
-        if ("jibun" in next) next.jibun = `필지 ${idx + 1}`;
-        if ("address" in next) next.address = `필지 ${idx + 1}`;
-        if ("label" in next && typeof next.label === "string") {
-          next.label = stripLotNumberForPublicCopy(next.label);
-        }
-        return next;
-      });
-    };
-
-    const docAny = resolvedDoc as Record<string, any>;
-    stripPnuKeys(docAny);
-    if (docAny.address) docAny.address = maskField(docAny.address);
-    if (docAny.fullName) docAny.fullName = maskField(docAny.fullName);
-    if (docAny.blindName) docAny.blindName = maskField(docAny.blindName);
-    if (docAny.cadastralMapImage) {
-      docAny.cadastralMapImage = rewriteCadastralUrl(docAny.cadastralMapImage);
-    }
-    if (docAny.coordinates && typeof docAny.coordinates === "object") {
-      docAny.coordinates = {
-        ...docAny.coordinates,
-        lat: roundCoord(docAny.coordinates.lat),
-        lng: roundCoord(docAny.coordinates.lng),
-      };
-    }
-    if (docAny.parcels) docAny.parcels = maskParcels(docAny.parcels);
-
-    if (docAny.ssotSummary && typeof docAny.ssotSummary === "object") {
-      const s = docAny.ssotSummary;
-      stripPnuKeys(s);
-      if (s.address) s.address = maskField(s.address);
-      if (s.cadastralMapImage) s.cadastralMapImage = rewriteCadastralUrl(s.cadastralMapImage);
-      if (s.lat != null) s.lat = roundCoord(s.lat);
-      if (s.lng != null) s.lng = roundCoord(s.lng);
-      if (s.parcels) s.parcels = maskParcels(s.parcels);
-    }
-    if (docAny.ssot_summary && typeof docAny.ssot_summary === "object") {
-      const s = docAny.ssot_summary;
-      stripPnuKeys(s);
-      if (s.address) s.address = maskField(s.address);
-      if (s.cadastralMapImage) s.cadastralMapImage = rewriteCadastralUrl(s.cadastralMapImage);
-      if (s.lat != null) s.lat = roundCoord(s.lat);
-      if (s.lng != null) s.lng = roundCoord(s.lng);
-      if (s.parcels) s.parcels = maskParcels(s.parcels);
-    }
-    if (docAny.enrichment && typeof docAny.enrichment === "object") {
-      stripPnuKeys(docAny.enrichment);
-      if (docAny.enrichment.cadastralMapImage) {
-        docAny.enrichment.cadastralMapImage = rewriteCadastralUrl(docAny.enrichment.cadastralMapImage);
-      }
-      if (docAny.enrichment.meta && typeof docAny.enrichment.meta === "object") {
-        stripPnuKeys(docAny.enrichment.meta);
-        if (docAny.enrichment.meta.address) {
-          docAny.enrichment.meta.address = maskField(docAny.enrichment.meta.address);
-        }
-        if (docAny.enrichment.meta.lat != null) {
-          docAny.enrichment.meta.lat = roundCoord(docAny.enrichment.meta.lat);
-        }
-        if (docAny.enrichment.meta.lng != null) {
-          docAny.enrichment.meta.lng = roundCoord(docAny.enrichment.meta.lng);
-        }
-      }
-    }
-    if (docAny.layers && typeof docAny.layers === "object") {
-      if (docAny.layers.asset_identity && typeof docAny.layers.asset_identity === "object") {
-        stripPnuKeys(docAny.layers.asset_identity);
-        if (docAny.layers.asset_identity.address) {
-          docAny.layers.asset_identity.address = maskField(docAny.layers.asset_identity.address);
-        }
-      }
-      if (docAny.layers.public_data && typeof docAny.layers.public_data === "object") {
-        stripPnuKeys(docAny.layers.public_data);
-      }
-    }
-    if (Array.isArray(docAny.sections)) {
-      for (const sec of docAny.sections) {
-        if (sec?.subtitle && typeof sec.subtitle === "string") {
-          sec.subtitle = maskField(sec.subtitle);
-        }
-        if (sec?.data && typeof sec.data === "object") {
-          stripPnuKeys(sec.data);
-          if (sec.data.address) sec.data.address = maskField(sec.data.address);
-          if (sec.data.jibunAddress) sec.data.jibunAddress = maskField(sec.data.jibunAddress);
-          if (sec.data.roadAddress) sec.data.roadAddress = maskField(sec.data.roadAddress);
-          if (sec.data.maskedAddress) sec.data.maskedAddress = maskField(sec.data.maskedAddress);
-          if (sec.data.parcels) sec.data.parcels = maskParcels(sec.data.parcels);
-        }
-      }
-    }
-    if (docAny.basicImDocument && typeof docAny.basicImDocument === "object") {
-      const bid = docAny.basicImDocument;
-      if (bid.metadata && typeof bid.metadata === "object") {
-        if (bid.metadata.address) bid.metadata.address = maskField(bid.metadata.address);
-        if (bid.metadata.title) bid.metadata.title = maskField(bid.metadata.title);
-      }
-      if (bid.facts && typeof bid.facts === "object") {
-        if (bid.facts.address) bid.facts.address = maskField(bid.facts.address);
-        if (bid.facts.title) bid.facts.title = maskField(bid.facts.title);
-        if (bid.facts.land && typeof bid.facts.land === "object") {
-          delete bid.facts.land.pnu;
-        }
-      }
-      if (Array.isArray(bid.sections)) {
-        for (const sec of bid.sections) {
-          if (sec?.subtitle && typeof sec.subtitle === "string") {
-            sec.subtitle = maskField(sec.subtitle);
-          }
-          if (sec?.data && typeof sec.data === "object") {
-            stripPnuKeys(sec.data);
-            if (sec.data.address) sec.data.address = maskField(sec.data.address);
-            if (sec.data.parcels) sec.data.parcels = maskParcels(sec.data.parcels);
-          }
-        }
-      }
-    }
+    deepScrubBlindImPayloadForPublic(resolvedDoc, buildingId, dp);
   }
 
   return resolvedDoc;

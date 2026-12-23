@@ -20,11 +20,12 @@ const readSrc = (rel: string) => fs.readFileSync(path.join(process.cwd(), rel), 
 describe('Wave 8 Round 4 L9 Closure Regressions (P02 · P04 · P08)', () => {
   it('P08-F01: /im-lite fetch-im-data strips lot/PNU/coords even for privileged broker preview in blind mode', () => {
     const src = readSrc('src/app/(public)/im-lite/[buildingId]/fetch-im-data.ts');
-    expect(src).toContain('Wave 8A (L9-P08-F01)');
+    const scrubberSrc = readSrc('src/lib/im-lite/deep-blind-ssr-scrubber.ts');
+    expect(src).toContain('deepScrubBlindImPayloadForPublic');
     expect(src).toContain('if (dp.hideAddressDetail !== false)');
     expect(src).not.toMatch(/if\s*\(!privileged\)\s*\{\s*const dp/);
-    expect(src).toContain('/api/public/map/cadastral?buildingId=');
-    expect(src).toContain('Math.round(val * 1000) / 1000');
+    expect(scrubberSrc).toContain('/api/public/map/cadastral?buildingId=');
+    expect(scrubberSrc).toContain('Math.round(node * 1000) / 1000');
 
     // basic-im-document omits pnu when address is dong-masked and deduplicates cover subtitle
     const facts = extractPureBuildingFacts({

@@ -22,6 +22,7 @@ import { parseLegacyBand } from '@/lib/deal-card/price-band';
 import { buildDeal3TierSpecs } from '@/lib/deal-card/field-strength-tags';
 import { sanitizeStatutoryField } from '@/lib/legal/broker-statutory-disclosure';
 import {
+  bandExactAreaTokensInPublicPoint,
   bandExistingAreaLabel,
   formatPublicBlindAreaBand,
   resolvePublicDealCardArea,
@@ -411,7 +412,15 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
   const imCard4PointsList = Array.isArray(imBody.card4Points)
     ? imBody.card4Points.filter((p: unknown): p is string => typeof p === 'string' && p.length > 0)
     : [];
-  const resolvedCard4Points = card4PointsList.length > 0 ? card4PointsList : imCard4PointsList;
+  const shouldBandAreaPoints = card4Disclosure?.areaMode !== 'exact';
+  const fallbackPointAreaKind: '연면적' | '토지' =
+    str(card4.posture || body.investmentPosture || imBody.investmentPosture).toLowerCase() === 'value_add'
+      ? '토지'
+      : '연면적';
+  const resolvedCard4Points = (card4PointsList.length > 0 ? card4PointsList : imCard4PointsList).map(
+    (p: string) =>
+      shouldBandAreaPoints ? bandExactAreaTokensInPublicPoint(p, fallbackPointAreaKind) : p,
+  );
   const ogDescription = (resolvedCard4Points.length > 0 ? resolvedCard4Points.join(' · ') : '')
     || str(imBody.kakaoOgDescription)
     || str(imBody.ogDescription)
@@ -451,7 +460,10 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
     : [];
   const dealPoints = rawDealPoints
     .filter((p: unknown): p is string => typeof p === 'string' && p.length > 0)
-    .map(clean);
+    .map(clean)
+    .map((p: string) =>
+      shouldBandAreaPoints ? bandExactAreaTokensInPublicPoint(p, fallbackPointAreaKind) : p,
+    );
   const rawProvPoints = Array.isArray(asRecord(card4.provenance).points)
     ? (asRecord(card4.provenance).points as unknown[])
     : [];

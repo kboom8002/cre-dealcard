@@ -667,7 +667,7 @@ export function ImSlideVisualCard({
                 : "sr-only group-hover/slide:not-sr-only group-hover/slide:inline-flex group-focus-visible/slide:not-sr-only group-focus-visible/slide:inline-flex bg-white/95 text-[#0040DD] border border-[#007AFF]/45"
             }`}
           >
-            {isSlideActive ? `${displaySlideNo}면 편집 중` : `✎ ${displaySlideNo}면 수정`}
+            {isSlideActive ? `${displaySlideNo}면 편집 중` : `${displaySlideNo}면 수정`}
           </span>
           <span className="text-sm text-slate-300 font-mono shrink-0">
             {slidePageLabel}

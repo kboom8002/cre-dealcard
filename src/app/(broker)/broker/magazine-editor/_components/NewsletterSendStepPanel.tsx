@@ -378,7 +378,7 @@ export function NewsletterSendStepPanel({
   const triggerWebOnlyPublishFailClosed = () => {
     if (!onPublishWebOnly) {
       setMissingWebPublishHandlerError(
-        "웹 공개 처리기가 연결되지 않아 발행을 중단했습니다. 이메일이나 다른 발송으로 넘어가지 않습니다.",
+        "웹 공개 처리기가 연결되지 않아 공개 링크 생성을 중단했습니다. 이메일이나 다른 발송으로 넘어가지 않습니다.",
       );
       return;
     }
@@ -478,7 +478,7 @@ export function NewsletterSendStepPanel({
           </p>
           <p className="text-sm font-medium leading-relaxed text-amber-900">
             {!sendRuntimeStatus.sendEnabled
-              ? "발송을 실행하시면 웹 발행만 완료되며 실제 이메일은 발송되지 않습니다. 카톡 공유나 링크 복사를 함께 이용해 주세요."
+              ? "발송을 실행하시면 웹 공개만 완료되며 실제 이메일은 발송되지 않습니다. 카톡 공유나 링크 복사를 함께 이용해 주세요."
               : sendRuntimeStatus.dryRun
                 ? "드라이런 모드에서는 발송 시뮬레이션만 원장에 기록되며 실제 구독자 메일함으로 발송되지 않습니다."
                 : "발송 공급자(RESEND_API_KEY)가 설정되지 않아 실제 이메일이 전달되지 않습니다."}
@@ -496,7 +496,7 @@ export function NewsletterSendStepPanel({
           </p>
           <p className="text-sm font-medium leading-relaxed text-amber-900">
             정보통신망법에 따라 야간 별도 동의가 없는 구독자에게는 광고성 이메일이 발송 차단됩니다.
-            지금 웹 발행만 완료하거나 <strong>예약 발송(익일 오전 08:30)</strong>으로 전달하는 것을 권장합니다.
+            지금 웹 공개만 먼저 완료하거나 <strong>예약 발송(익일 오전 08:30)</strong>으로 전달하는 것을 권장합니다.
           </p>
           <button
             type="button"
@@ -531,7 +531,7 @@ export function NewsletterSendStepPanel({
               : subscriberCount === 0
                 ? "등록된 구독자가 없습니다. 웹에 공개한 뒤 카톡으로 공유할 수 있습니다."
                 : sendMode === "web_only"
-                  ? "1단계에서 표지 제목을 입력하면 공개 웹 링크만 발행할 수 있어요 (이메일 발송 없음)"
+                  ? "1단계에서 표지 제목을 입력하면 공개 웹 링크만 먼저 만들 수 있어요 (이메일 발송 없음)"
                   : `1단계에서 표지 제목을 입력하면 구독 고객 ${subscriberCount}명 발송을 실행할 수 있어요`
           }
           actionLabel={!headline.trim() ? "제목 입력하기" : undefined}
@@ -858,14 +858,14 @@ export function NewsletterSendStepPanel({
             </div>
           </div>
 
-          {/* ② 구독자 이메일 발송 · 웹 링크 발행 카드 */}
+          {/* ② 고객 이메일 보내기 · 공개 링크 만들기 카드 */}
           <div
             data-testid="send-channel-email-card"
             className="rounded-xl bg-[#F8FAFC] p-3.5 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-base font-extrabold text-[#1D1D1F]">
-                ② 구독자 이메일 발송 · 웹 링크 발행
+                ② 고객 이메일 보내기 · 공개 링크 만들기
               </p>
             </div>
             <div
@@ -1244,7 +1244,7 @@ export function NewsletterSendStepPanel({
             ) : sendMode === "schedule_0830" ? (
               <>
                 <CalendarClock className="h-5 w-5" aria-hidden="true" />
-                <span>오전 08:30 예약 · 웹 발행하기</span>
+                <span>오전 08:30 예약 · 공개하기</span>
               </>
             ) : (
               <>

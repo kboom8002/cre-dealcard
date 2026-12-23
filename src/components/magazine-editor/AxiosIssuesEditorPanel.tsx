@@ -37,6 +37,8 @@ const CURATED_FALLBACK_TITLE_SET = new Set(
   ),
 );
 
+const EDITOR_BRIEF_MAX_CHARS = 360;
+
 type IssueProvenanceKind = "live" | "curated_example" | "manual_unverified";
 
 function classifyIssueProvenance(issue: AxiosUnitIssue): IssueProvenanceKind {
@@ -725,13 +727,13 @@ export function AxiosIssuesEditorPanel({
                       htmlFor={`axios-issue-brief-${idx}`}
                       className="text-sm font-bold text-[#334155]"
                     >
-                      상세 해설 ({AXIOS_BRIEF_MAX_CHARS}자 이내)
+                      상세 해설 ({EDITOR_BRIEF_MAX_CHARS}자 이내 · 짧은 요약은 위 [{AXIOS_BRIEF_MAX_CHARS}자 다듬기])
                     </label>
                     <span
                       data-testid={`axios-issue-brief-count-${idx}`}
-                      className={`text-sm font-bold tabular-nums ${briefOver ? "text-[#991B1B]" : "text-[#515154]"}`}
+                      className={`text-sm font-bold tabular-nums ${briefLen > EDITOR_BRIEF_MAX_CHARS ? "text-[#991B1B]" : "text-[#515154]"}`}
                     >
-                      {briefLen}/{AXIOS_BRIEF_MAX_CHARS}자
+                      {briefLen}/{EDITOR_BRIEF_MAX_CHARS}자
                     </span>
                   </div>
                   <textarea
@@ -739,21 +741,18 @@ export function AxiosIssuesEditorPanel({
                     rows={3}
                     data-v4-input="true"
                     value={issue.brief}
-                    aria-invalid={briefOver}
+                    aria-invalid={briefLen > EDITOR_BRIEF_MAX_CHARS}
                     onChange={(e) => handleUpdateIssue(idx, { brief: e.target.value })}
                     onBlur={() => {
-                      if (briefOver) {
+                      if (briefLen > EDITOR_BRIEF_MAX_CHARS) {
                         handleUpdateIssue(idx, {
-                          brief: formatAxiosTwoLineBrief(issue.brief, {
-                            title: issue.title,
-                            channel: channelForIssue,
-                          }),
+                          brief: issue.brief.slice(0, EDITOR_BRIEF_MAX_CHARS),
                         });
                       }
                     }}
-                    placeholder={`매수자에게 어떤 의미인지 3줄 이내로 적어 주세요 (${AXIOS_BRIEF_MAX_CHARS}자 이내)`}
+                    placeholder={`매수자에게 어떤 의미인지 간결하게 적어 주세요 (${EDITOR_BRIEF_MAX_CHARS}자 이내)`}
                     className={`w-full rounded-md border bg-white p-3 text-base font-medium leading-relaxed text-[#1D1D1F] placeholder:text-slate-400 focus:outline-none focus:ring-2 resize-y ${
-                      briefOver
+                      briefLen > EDITOR_BRIEF_MAX_CHARS
                         ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20"
                         : "border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-[#1D4ED8]/15"
                     }`}

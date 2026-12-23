@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Loader2 } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
 import { ImActionAlertRecoveryBar } from "./ImActionAlertRecoveryBar";
 import {
   RentRollGrid,
@@ -3133,7 +3133,8 @@ export function ImEditorPanels({
                           onClick={handleSyncHeadlineFromBrief}
                           className="min-h-[44px] inline-flex items-center px-2.5 rounded-md text-sm font-bold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer"
                         >
-                          ↻ 본문 요약으로 소제목 맞춤
+                          <RotateCw className="h-3.5 w-3.5 mr-1.5 shrink-0" aria-hidden="true" />
+                          <span>본문 요약으로 소제목 맞춤</span>
                         </button>
                       </div>
                     )}

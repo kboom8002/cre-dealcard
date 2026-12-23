@@ -652,7 +652,7 @@ export function NewsletterPreviewCard({
           className="border-t border-slate-200/80 pt-2 text-sm leading-snug text-slate-500 break-keep"
         >
           {selectedDeals.length > 0
-            ? "(광고) 본 추천 매물은 구독자 대상 블라인드 요약 안내이며, 상세 소재지·면적·사용승인일 등 법정 명시사항은 IM 열람 시 제공됩니다 · 수신거부는 작성 중개사 연락처로 요청하실 수 있습니다."
+            ? "(광고) 본 추천 매물은 구독 고객 대상 주소 보호 요약 안내이며, 상세 소재지·면적·사용승인일 등 법정 명시사항은 IM 열람 시 제공됩니다 · 수신거부는 작성 중개사 연락처로 요청하실 수 있습니다."
             : "(광고) 중개사무소에서 보내드리는 부동산뉴스입니다 · 수신거부(구독 해지)는 위 연락처로 언제든 요청하실 수 있습니다."}
         </p>
       </PreviewEditableUnit>

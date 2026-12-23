@@ -1541,8 +1541,8 @@ export function buildBasicImSlides(params: {
       id: "03",
       unitId: "im-unit-building",
       title: "물건 개요",
-      summary: `연면적 ${gfaSqm || "—"}㎡ · 사용승인일 ${completionDate || "—"}`,
-      metric: `총 ${rentRollLength}개 행 구성`,
+      summary: `연면적 ${gfaSqm ? `${gfaSqm}㎡` : "확인 중"} · 사용승인일 ${completionDate || "확인 중"}`,
+      metric: rentRollLength > 0 ? `${rentRollLength}개 층 구분` : "임대 내역 확인 중",
     },
     {
       id: "04",
@@ -1555,7 +1555,7 @@ export function buildBasicImSlides(params: {
       id: "05",
       unitId: "im-unit-land",
       title: "토지 정보",
-      summary: `대지면적 ${landAreaSqm || "—"}㎡`,
+      summary: `대지면적 ${landAreaSqm ? `${landAreaSqm}㎡` : "확인 중"}`,
       metric: zoning || "용도지역 미입력",
     },
     {
@@ -1685,17 +1685,31 @@ export function buildBasicImSlides(params: {
         ? `${closingLine} · ${handoverNote}`
         : handoverNote || "명도 일정 협의 가능",
       metric:
-        [brokerageName, brokerName, brokerPhone].filter(Boolean).join(" · ") ||
-        "담당 공인중개사 안내",
+        Array.from(
+          new Set([brokerageName, brokerName, brokerPhone].map((v) => String(v || "").trim()).filter(Boolean))
+        ).join(" · ") || "담당 공인중개사 안내",
     },
   ];
 
+  const cleanRegionTokens = String(maskedSlideAddress || "")
+    .replace(/^(?:서울특별시|서울시|서울|경기도|경기|부산광역시|부산|대구광역시|대구|인천광역시|인천|광주광역시|광주|대전광역시|대전|울산광역시|울산|세종특별자치시|세종)\s+/, "")
+    .trim();
+  const dongOnlyToken = cleanRegionTokens.split(/\s+/).pop() || "";
+  const titleAlreadyHasRegion = Boolean(
+    cleanCoverTitle &&
+      maskedSlideAddress &&
+      (cleanCoverTitle.includes(maskedSlideAddress) ||
+        (cleanRegionTokens.length >= 2 && cleanCoverTitle.includes(cleanRegionTokens)) ||
+        (dongOnlyToken.length >= 2 && cleanCoverTitle.includes(dongOnlyToken)))
+  );
   const coverSlide: BasicImSlideSummary = {
     id: "01",
     no: "표지",
     unitId: "im-unit-cover",
     title: "표지",
-    summary: `${cleanCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
+    summary: titleAlreadyHasRegion
+      ? cleanCoverTitle
+      : `${cleanCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
     metric: `${
       askingPriceManwon > 0
         ? formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")
@@ -2005,8 +2019,20 @@ export function resolveImCadastralImageUrl(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   parcels?: any[]
 ): string | undefined {
+  const hideDetail = currentItem?.disclosurePolicy?.hideAddressDetail !== false;
+  const bldId = String(currentItem?.buildingId || "").trim();
+  const hasUuidBldId =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bldId);
+  if (hideDetail && hasUuidBldId) {
+    return `/api/public/map/cadastral?buildingId=${encodeURIComponent(bldId)}`;
+  }
   const explicitUrl = currentItem?.brokerExtras?.enrichment?.cadastralMapImage;
   if (typeof explicitUrl === "string" && explicitUrl.trim().length > 0) {
+    if (hideDetail && /(?:[?&])(?:pnu|pnus)=/i.test(explicitUrl)) {
+      return explicitUrl
+        .replace(/([?&])(?:pnu|pnus|lat|lng)=[^&]*&?/gi, "$1")
+        .replace(/[?&]+$/, "");
+    }
     return explicitUrl.trim();
   }
   const effectiveParcels = parcels ?? currentItem?.parcels;

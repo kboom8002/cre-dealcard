@@ -1114,7 +1114,7 @@ export function InboxListColumn({
                         ) : null}
                       </span>
                       <span
-                        className={`inline-flex shrink-0 items-center rounded px-2 py-0.5 text-sm font-semibold ${statusBadge.cls}`}
+                        className={`inline-flex max-w-full min-w-0 flex-wrap items-center rounded px-2 py-0.5 text-sm font-semibold break-keep ${statusBadge.cls}`}
                       >
                         {statusBadge.text}
                       </span>

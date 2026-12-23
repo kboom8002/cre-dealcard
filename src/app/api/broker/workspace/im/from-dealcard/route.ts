@@ -227,6 +227,17 @@ export async function POST(req: NextRequest) {
       }
     | undefined;
   const stationWalkMatch = memoText.match(/([가-힣0-9]+역)\s*(?:도보\s*)?(\d{1,2})\s*분/);
+  const memoWalkMinutes = stationWalkMatch ? Number(stationWalkMatch[2]) : 0;
+  const memoWalkGrade: "우수" | "양호" | "보통" | "보완 필요" | undefined =
+    memoWalkMinutes > 0
+      ? memoWalkMinutes <= 5
+        ? "우수"
+        : memoWalkMinutes <= 10
+          ? "양호"
+          : memoWalkMinutes <= 15
+            ? "보통"
+            : "보완 필요"
+      : undefined;
   const memoTransportNote = stationWalkMatch
     ? `${stationWalkMatch[1]} 도보 약 ${stationWalkMatch[2]}분 (중개인 메모 기준)`
     : "";
@@ -547,6 +558,15 @@ export async function POST(req: NextRequest) {
     ...(elevatorCountNum !== undefined ? { elevatorCount: elevatorCountNum } : {}),
     ...(registerBldName ? { internalBuildingName: registerBldName } : {}),
     ...(memoTransportNote ? { transportNote: memoTransportNote } : {}),
+    ...(memoWalkGrade
+      ? {
+          locationGrades: { walk: memoWalkGrade },
+          brokerExtras: {
+            location_note: memoTransportNote,
+            location_grades: { walk: memoWalkGrade },
+          },
+        }
+      : {}),
     ...(ledgerConflictCandidate ? { ledgerConflictCandidate } : {}),
     ledgerApplied,
     handoverNote: "",

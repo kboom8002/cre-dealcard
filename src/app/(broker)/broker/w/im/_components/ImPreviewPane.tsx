@@ -454,12 +454,12 @@ export function ImPreviewPane({
                       ? `${gfaSqm}㎡ (약 ${Math.round(
                           m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
                         )}평)`
-                      : "—"}
+                      : "확인 중"}
                   </strong>
                 </div>
                 <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
                   <span className="text-sm text-[#515154] block">사용승인일</span>
-                  <strong className="text-[#1D1D1F]">{completionDate || "—"}</strong>
+                  <strong className="text-[#1D1D1F]">{completionDate || "확인 중"}</strong>
                 </div>
               </div>
             </PreviewEditableUnit>
@@ -484,7 +484,7 @@ export function ImPreviewPane({
               </p>
               <div
                 data-testid="im-preview-location-signals"
-                className="grid grid-cols-2 gap-1.5 pt-0.5"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5"
               >
                 {resolveClientLocationSignals(locationGrades, maskedPreviewAddress).map((sig) => {
                   const meta = LOCATION_SIGNAL_META[sig.grade];
@@ -495,9 +495,9 @@ export function ImPreviewPane({
                         backgroundColor: meta.cardBg,
                         borderColor: meta.cardBorder,
                       }}
-                      className="rounded-md border px-2 py-1.5 flex items-center justify-between gap-1"
+                      className="rounded-md border px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5 min-w-0"
                     >
-                      <span className="text-sm font-extrabold text-[#0F172A] truncate">
+                      <span className="text-sm font-extrabold text-[#0F172A] break-keep min-w-0">
                         {sig.label}
                       </span>
                       <span
@@ -505,7 +505,7 @@ export function ImPreviewPane({
                           backgroundColor: meta.pillBg,
                           color: meta.pillText,
                         }}
-                        className="text-sm font-extrabold px-2 py-0.5 rounded-[4px] shrink-0"
+                        className="text-sm font-extrabold px-2 py-0.5 rounded-[4px] whitespace-nowrap shrink-0"
                       >
                         {sig.grade}
                       </span>
