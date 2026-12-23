@@ -518,7 +518,13 @@ function ImWorkspaceInner() {
   ]);
 
   useEffect(() => {
-    if (!isHydrated || items.length > 0 || buildingIdParam) {
+    const hasNonBlankIm = items.some(
+      (it) =>
+        Boolean(it.address?.trim()) ||
+        (it.askingPriceManwon ?? 0) > 0 ||
+        Boolean(it.title?.trim() && it.title.trim() !== "새 IM")
+    );
+    if (!isHydrated || hasNonBlankIm || buildingIdParam) {
       setRecentDealcardForZeroIm(null);
       return;
     }
@@ -3264,7 +3270,24 @@ function ImWorkspaceInner() {
         }
       }
       if (!res.ok) {
-        setActionAlert("PPTX 파일을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+        const errBody = await res.json().catch(() => null);
+        if (
+          res.status === 422 &&
+          (errBody?.code === "STATUTORY_DISCLOSURE_INCOMPLETE" || errBody?.missingLabels)
+        ) {
+          setStatutoryModalOpen(true);
+          setActionAlertCode("STATUTORY_DISCLOSURE_INCOMPLETE");
+          setActionAlert(
+            errBody?.error ||
+              "공인중개사법 필수 표시사항을 먼저 확인해 주세요."
+          );
+          return;
+        }
+        setActionAlert(
+          errBody?.error ||
+            errBody?.reason ||
+            "PPTX 파일을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요."
+        );
         return;
       }
       const blob = await res.blob();
@@ -4102,7 +4125,10 @@ function ImWorkspaceInner() {
   };
 
   const normalizedPosture = normalizePostureForSelector(investmentPosture);
-  const postureKoreanLabel = IM_POSTURE_LABELS[investmentPosture] || "임대수익용";
+  const postureKoreanLabel =
+    IM_POSTURE_LABELS[normalizedPosture] ||
+    IM_POSTURE_LABELS[investmentPosture] ||
+    "임대수익용";
 
   const hasMeaningfulImInput = Boolean(
     address.trim() ||
@@ -5007,6 +5033,40 @@ function ImWorkspaceInner() {
               </div>
             </div>
           ) : (
+            <>
+            {recentDealcardForZeroIm &&
+              activeEditorTab === "specs" &&
+              !address.trim() &&
+              (askingPriceManwon ?? 0) <= 0 && (
+                <div
+                  data-testid="im-import-recent-dealcard-banner"
+                  className="mb-3 rounded-xl border-2 border-[#93C5FD] bg-[#EFF6FF] p-4 space-y-2.5"
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm font-extrabold text-[#1E3A8A]">
+                      방금 만든 딜카드 매물로 바로 채우기
+                    </p>
+                    <p className="text-base font-extrabold text-[#0F172A] break-keep">
+                      {recentDealcardForZeroIm.title}
+                      {recentDealcardForZeroIm.region ? ` · ${recentDealcardForZeroIm.region}` : ""}
+                      {recentDealcardForZeroIm.priceBand ? ` · ${recentDealcardForZeroIm.priceBand}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="im-import-recent-dealcard-btn"
+                    disabled={isStartingFromZeroImDeal}
+                    onClick={() => {
+                      void handleStartImFromRecentDealcard();
+                    }}
+                    className="w-full sm:w-auto min-h-[52px] px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:bg-slate-200 disabled:text-slate-800 text-white text-base font-extrabold transition cursor-pointer"
+                  >
+                    {isStartingFromZeroImDeal
+                      ? "딜카드 정보 불러오는 중…"
+                      : "이 매물로 제안서 채우기 →"}
+                  </button>
+                </div>
+              )}
             <ImEditorPanels
             currentItem={currentItem}
             selectedId={selectedId}
@@ -5436,6 +5496,7 @@ function ImWorkspaceInner() {
             exportEditionScope={exportEditionScope}
             onChangeExportEditionScope={setExportEditionScope}
           />
+          </>
           )
         }
         previewSlot={

@@ -33,7 +33,7 @@ function sanitizeImListTitle(raw?: string | null): string {
 export function formatHumanImVersionLabel(rawLabel?: string | null): string {
   const clean = String(rawLabel ?? "").replace(/★/g, "").trim();
   if (!clean) return "";
-  const vMatch = clean.match(/^v(\d+)\s*(공개\s*중|발행됨)?$/i);
+  const vMatch = clean.match(/^v(\d+)\s*(고객\s*공개\s*중|공개\s*중|발행됨)?$/i);
   if (vMatch) {
     return vMatch[2] ? `고객 공개 중 · ${vMatch[1]}차 수정본` : `${vMatch[1]}차 수정본`;
   }

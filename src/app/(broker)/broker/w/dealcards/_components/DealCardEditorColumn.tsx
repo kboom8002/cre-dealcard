@@ -406,6 +406,34 @@ export function DealCardEditorColumn({
                   </div>
                 </div>
               )}
+
+              {activeItem?.status === "sent" && (onCreateLinkedIm || onOpenImTarget) && (
+                <button
+                  type="button"
+                  data-testid="dealcard-editor-mobile-handoff-im-btn"
+                  disabled={isCreatingIm}
+                  onClick={() => {
+                    if (imTargetStatus === "linked" && imTargetHref && onOpenImTarget) {
+                      onOpenImTarget(imTargetHref);
+                      return;
+                    }
+                    if (onCreateLinkedIm) {
+                      onCreateLinkedIm();
+                      return;
+                    }
+                    if (imTargetHref && onOpenImTarget) {
+                      onOpenImTarget(imTargetHref);
+                    }
+                  }}
+                  className="xl:hidden w-full min-h-[48px] inline-flex items-center justify-center rounded-[10px] border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] disabled:opacity-60 px-4 py-2 text-sm font-extrabold text-white transition cursor-pointer"
+                >
+                  {isCreatingIm
+                    ? "공부·장점 불러오는 중…"
+                    : imTargetStatus === "linked"
+                      ? "이 매물 제안서(IM) 열기 →"
+                      : "이 매물로 제안서(IM) 만들기 →"}
+                </button>
+              )}
             </div>
           )}
 

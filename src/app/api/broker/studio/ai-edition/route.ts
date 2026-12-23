@@ -9,6 +9,7 @@ import {
   normalizePreferredChannels,
   normalizePreferredRegions,
 } from "@/domain/magazine/broker-preferences";
+import { CHANNEL_FIXED_TONE } from "@/domain/magazine/issue-clustering";
 import { loadBrokerStyleProfile } from "@/domain/magazine/broker-style-memory";
 import {
   loadCadenceDigestContext,
@@ -57,6 +58,68 @@ const aiEditionRequestSchema = z.object({
   usedHeadlines: z.array(z.string().max(100)).max(12).optional(),
   excludeEventClusterIds: z.array(z.string().max(80)).max(60).optional(),
 });
+
+export function sanitizeAssembledNewsletterOutput<
+  T extends {
+    id?: string;
+    channel?: string;
+    memoTone?: string;
+    title?: string;
+    brief?: string;
+    comment?: string;
+    oneLineInsight?: string;
+  },
+>(input: {
+  headline: string;
+  unitIssues: T[];
+  preferredRegions: readonly string[];
+}): { headline: string; unitIssues: T[] } {
+  const prefersSejong = input.preferredRegions.some((r) => String(r || "").includes("세종"));
+  const cleanedIssues: T[] = [];
+  for (const raw of input.unitIssues || []) {
+    const text = [raw.title, raw.brief, raw.comment, raw.oneLineInsight]
+      .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+      .join(" ");
+    if (!prefersSejong && /세종(?:시|특별자치시)?\s*(?:한솔동|나성동|어진동|보람동|도담동|상가|공실)?/.test(text) && /세종/.test(text)) {
+      if (input.unitIssues.length > 3 || cleanedIssues.length >= 3) {
+        continue;
+      }
+    }
+    let nextChannel = raw.channel;
+    let nextTone = raw.memoTone;
+    if (
+      nextChannel === "culture_lifestyle" &&
+      /(?:공실률|중대형\s*상가|소규모\s*상가|빈\s*상가|임대료|상권|빌딩)/.test(text) &&
+      !/(?:전시|미술|갤러리|공연|카페|건축상|문화|디자인|라이프)/.test(text)
+    ) {
+      nextChannel = "commercial_trend";
+      nextTone = CHANNEL_FIXED_TONE.commercial_trend || nextTone;
+    } else if (
+      nextChannel === "tax_wealth" &&
+      !/(?:세금|세부담|과세|절세|상속|증여|취득세|종부세|재산세|보유세|양도세|세율|세법|감정평가)/.test(text) &&
+      /(?:전액\s*현금|현금\s*매입|차입|통건물|빌딩\s*매입|거래|매각|금리)/.test(text)
+    ) {
+      nextChannel = "real_estate";
+      nextTone = CHANNEL_FIXED_TONE.real_estate || nextTone;
+    }
+    cleanedIssues.push(
+      nextChannel !== raw.channel || nextTone !== raw.memoTone
+        ? { ...raw, channel: nextChannel, memoTone: nextTone }
+        : raw,
+    );
+  }
+  const finalIssues = cleanedIssues.length > 0 ? cleanedIssues : input.unitIssues;
+
+  let nextHeadline = String(input.headline || "").trim();
+  if (Array.from(nextHeadline).length > 28 && /\s+vs\s+/i.test(nextHeadline)) {
+    const leadPart = nextHeadline.split(/\s+vs\s+/i)[0]?.trim() || "";
+    if (Array.from(leadPart).length >= 10 && !/(?:및|와|과|의|에|로|을|를|vs)$/i.test(leadPart)) {
+      nextHeadline = leadPart;
+    }
+  }
+
+  return { headline: nextHeadline, unitIssues: finalIssues };
+}
 
 /**
  * POST /api/broker/studio/ai-edition
@@ -247,14 +310,19 @@ export async function POST(req: NextRequest) {
                 },
               ),
             }));
+      const sanitizedV10 = sanitizeAssembledNewsletterOutput({
+        headline: assembled.headline,
+        unitIssues: assembled.unitIssues,
+        preferredRegions,
+      });
       const reviewResult = evaluateNewEditionApprovalContract({
         cadence: v10Cadence,
-        headline: assembled.headline,
+        headline: sanitizedV10.headline,
         briefingLines: assembled.briefingBody
           .split(/\r?\n/)
           .map((l) => l.replace(/^[•\-\s]+/, "").trim())
           .filter(Boolean),
-        unitIssues: assembled.unitIssues.map((u) => ({
+        unitIssues: sanitizedV10.unitIssues.map((u) => ({
           id: u.id,
           channel: u.channel,
           memoTone: u.memoTone,
@@ -271,10 +339,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         assembled: true,
-        headline: assembled.headline,
+        appliedPreferredRegions: preferredRegions,
+        headline: sanitizedV10.headline,
         alternativeHeadlines: assembled.alternativeHeadlines,
         briefingBody: assembled.briefingBody,
-        unitIssues: assembled.unitIssues,
+        unitIssues: sanitizedV10.unitIssues,
         monthlyCharts: assembled.monthlyCharts,
         suggestedDeals,
         l0P0Count: 0,
@@ -331,10 +400,16 @@ export async function POST(req: NextRequest) {
       isXlarge: input.isXlarge,
     });
 
-    return NextResponse.json({
+    const sanitizedUnified = sanitizeAssembledNewsletterOutput({
       headline: result.headline,
-      briefingBody: result.briefingBody,
       unitIssues: result.unitIssues,
+      preferredRegions,
+    });
+    return NextResponse.json({
+      appliedPreferredRegions: preferredRegions,
+      headline: sanitizedUnified.headline,
+      briefingBody: result.briefingBody,
+      unitIssues: sanitizedUnified.unitIssues,
       l0P0Count: result.l0P0Count,
       l0ViolationCount: result.l0Violations.length,
       verbatimCleanedCount: result.verbatimCleanedCount,

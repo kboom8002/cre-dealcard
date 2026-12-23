@@ -29,8 +29,22 @@ export type ReplacementRule = {
 // ─── 함수형 치환 Registry (SOTA) ──────────────────────────────────────────────
 
 const FUNCTIONAL_REPLACEMENTS: Record<string, (match: string, ...groups: string[]) => string> = {
-  'fn:pyeongToSqm': (_match: string, num: string) => {
-    const pyeong = parseFloat(num);
+  'fn:pyeongToSqm': (match: string, num: string, ...rest: unknown[]) => {
+    const offset = rest.find((a): a is number => typeof a === 'number');
+    const fullStr = rest.find((a): a is string => typeof a === 'string');
+    if (typeof offset === 'number' && typeof fullStr === 'string') {
+      if (offset > 0 && /[\d,.]/.test(fullStr[offset - 1])) {
+        return match;
+      }
+      const before = fullStr.slice(Math.max(0, offset - 32), offset);
+      if (/(?:㎡|m2|m²)\s*(?:[·,/(\s]|약)*$/i.test(before)) {
+        return match;
+      }
+    }
+    const pyeong = parseFloat(String(num).replace(/,/g, ''));
+    if (!Number.isFinite(pyeong) || pyeong <= 0) {
+      return match;
+    }
     const sqm = Math.round(pyeongToSqm(pyeong) * 10) / 10;
     return `${num}평(약 ${sqm}㎡)`;
   },
@@ -87,7 +101,7 @@ export const HARDCODED_TERM_RULES: ReplacementRule[] = [
 
   {
     id: 'hardcoded_pyeongToSqm',
-    pattern: /(?<!(?:㎡|m2|m²)\s*\(?\s*(?:약\s*)?)(\d+(?:\.\d+)?)\s*평(?!\s*\(약)/gi,
+    pattern: /(?<![\d,.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*평(?!\s*\(약|당)/gi,
     replacement: FUNCTIONAL_REPLACEMENTS['fn:pyeongToSqm'],
     category: '면적',
   },
@@ -217,6 +231,8 @@ async function getTerminologyRules(): Promise<ReplacementRule[]> {
       if (r.replacement.includes('임대가능면적 전부 계약 중')) return true;
       if (r.replacement.includes('역세권(도보 5분 이내)')) return true;
       if (r.pattern === '만실' || r.pattern === '초역세권' || r.pattern === '평당가') return true;
+      if (r.replacement === 'fn:pyeongToSqm') return true;
+      if (/평/.test(r.pattern) && r.replacement.includes('pyeongToSqm')) return true;
       return false;
     };
 
@@ -237,6 +253,11 @@ async function getTerminologyRules(): Promise<ReplacementRule[]> {
         category: r.category,
       };
     });
+
+    const safePyeongRule = HARDCODED_TERM_RULES.find((r) => r.id === 'hardcoded_pyeongToSqm');
+    if (safePyeongRule) {
+      rules.push(safePyeongRule);
+    }
 
     dbRulesCache = rules;
     cacheLoadedAt = now;

@@ -7,6 +7,7 @@ import {
   DEFAULT_PREFERRED_CHANNELS,
   DEFAULT_PREFERRED_REGIONS,
   getBrokerPreferencesFromMemory,
+  inferPreferredRegionsFromOfficeAddress,
   normalizeBrokerPreferences,
   normalizePreferredChannels,
   normalizePreferredRegions,
@@ -32,17 +33,24 @@ export async function loadBrokerNewsletterPreferences(
   try {
     let profileRes = await supabase
       .from("broker_profiles")
-      .select("specialty_regions, updated_at")
+      .select("specialty_regions, office_address, updated_at")
       .eq("user_id", brokerId)
       .maybeSingle();
 
     if (profileRes?.error && isSchemaMissingError(profileRes.error)) {
-      // specialty_regions 미적용 DB 호환 폴백
+      // specialty_regions / office_address 미적용 DB 호환 폴백
       profileRes = await supabase
         .from("broker_profiles")
-        .select("updated_at")
+        .select("specialty_regions, updated_at")
         .eq("user_id", brokerId)
         .maybeSingle();
+      if (profileRes?.error && isSchemaMissingError(profileRes.error)) {
+        profileRes = await supabase
+          .from("broker_profiles")
+          .select("updated_at")
+          .eq("user_id", brokerId)
+          .maybeSingle();
+      }
     }
 
     const eventRes = await supabase
@@ -63,6 +71,7 @@ export async function loadBrokerNewsletterPreferences(
 
     const profileRow = (profileRes?.data ?? null) as {
       specialty_regions?: unknown;
+      office_address?: string | null;
       updated_at?: string | null;
     } | null;
     const eventRows = eventRes?.data;
@@ -74,6 +83,7 @@ export async function loadBrokerNewsletterPreferences(
         : {};
     const memPrefs = getBrokerPreferencesFromMemory(brokerId);
 
+    const inferredFromOffice = inferPreferredRegionsFromOfficeAddress(profileRow?.office_address);
     const rawRegions =
       Array.isArray(eventMeta.preferredRegions) && eventMeta.preferredRegions.length > 0
         ? eventMeta.preferredRegions
@@ -81,7 +91,9 @@ export async function loadBrokerNewsletterPreferences(
           ? profileRow.specialty_regions
           : memPrefs.updatedAt
             ? memPrefs.preferredRegions
-            : [...DEFAULT_PREFERRED_REGIONS];
+            : inferredFromOffice && inferredFromOffice.length > 0
+              ? inferredFromOffice
+              : [...DEFAULT_PREFERRED_REGIONS];
 
     const rawChannels =
       Array.isArray(eventMeta.preferredChannels) && eventMeta.preferredChannels.length > 0

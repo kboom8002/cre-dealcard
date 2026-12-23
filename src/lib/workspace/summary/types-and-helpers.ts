@@ -194,12 +194,8 @@ export function buildBrokerProfileMeta(
     strField(bodyOverride, "office_address");
   const repName =
     strField(bpRow, "representative_name") ||
-    strField(pRow, "display_name") ||
-    strField(bpRow, "name") ||
     strField(bodyOverride, "representativeName") ||
-    strField(bodyOverride, "representative_name") ||
-    strField(bodyOverride, "displayName") ||
-    strField(bodyOverride, "display_name");
+    strField(bodyOverride, "representative_name");
   const companyName =
     strField(pRow, "company") ||
     strField(bpRow, "company") ||

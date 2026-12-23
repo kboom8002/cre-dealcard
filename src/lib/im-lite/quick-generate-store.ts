@@ -31,7 +31,7 @@ export interface QuickImRentRollRow {
   maintenanceManwon?: number;
   leaseExpiry?: string;
   note?: string;
-  status: 'occupied' | 'vacant' | 'owner';
+  status: 'occupied' | 'vacant' | 'owner' | 'jeonse' | 'unconfirmed';
 }
 
 export interface SeedSpec {
@@ -589,7 +589,24 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
       rent_manwon: isVac ? 0 : Number(r.monthlyRentManwon || 0),
       rent_krw: isVac ? 0 : Number(r.monthlyRentManwon || 0) * 10000,
       mgmt_fee_manwon: isVac ? 0 : Number(r.maintenanceManwon || 0),
-      lease_state: isVac ? '공실' : isOwn ? '자가사용' : '임대중',
+      lease_state: isVac
+        ? '공실'
+        : isOwn
+        ? '자가사용'
+        : r.status === 'jeonse'
+        ? '전세'
+        : r.status === 'unconfirmed'
+        ? '미확인'
+        : '임대중',
+      status: isVac
+        ? 'vacant'
+        : isOwn
+        ? 'owner'
+        : r.status === 'jeonse'
+        ? 'jeonse'
+        : r.status === 'unconfirmed'
+        ? 'unconfirmed'
+        : 'occupied',
       is_vacant: isVac,
       lease_end: r.leaseExpiry || '-',
       ...(r.note ? { note: r.note, remark: r.note } : {}),

@@ -39,6 +39,7 @@ import {
 } from "@/lib/im-lite/im-public-guard";
 import { isMissingRelationOrColumnError } from "@/lib/workspace/workspace-repository";
 import { sanitizePhotoCaption } from "@/lib/im-lite/photo-caption-sanitize";
+import { maskImAddressToDong } from "@/domain/building/mobile-im/disclosure-policy";
 
 function isValidPhotoUrl(url: unknown): url is string {
   if (typeof url !== "string") return false;
@@ -2405,6 +2406,37 @@ export async function fetchIMData(
   if (enforceShareToken && !privileged && !isDemo && !explicitToken) {
     onDeny?.("token_required");
     return null;
+  }
+
+  // L9-P08-F05: 비특권 공개 조회 SSR/RSC 직렬화 페이로드에서도 블라인드 설정 시 상세 번지 제거
+  if (!privileged) {
+    const dp =
+      ((resolvedDoc as any)?.disclosurePolicy ||
+        (resolvedDoc as any)?.disclosure_policy ||
+        {}) as { hideAddressDetail?: boolean };
+    if (dp.hideAddressDetail !== false) {
+      const maskField = (val: unknown) =>
+        typeof val === "string" && val.trim() ? maskImAddressToDong(val) : val;
+      if ((resolvedDoc as any).address) {
+        (resolvedDoc as any).address = maskField((resolvedDoc as any).address);
+      }
+      if ((resolvedDoc as any).ssotSummary && typeof (resolvedDoc as any).ssotSummary === "object") {
+        const s = (resolvedDoc as any).ssotSummary;
+        if (s.address) s.address = maskField(s.address);
+        if (s.jibun_address) s.jibun_address = maskField(s.jibun_address);
+        if (s.road_address) s.road_address = maskField(s.road_address);
+      }
+      if (Array.isArray((resolvedDoc as any).sections)) {
+        for (const sec of (resolvedDoc as any).sections) {
+          if (sec?.data && typeof sec.data === "object") {
+            if (sec.data.address) sec.data.address = maskField(sec.data.address);
+            if (sec.data.jibunAddress) sec.data.jibunAddress = maskField(sec.data.jibunAddress);
+            if (sec.data.roadAddress) sec.data.roadAddress = maskField(sec.data.roadAddress);
+            if (sec.data.maskedAddress) sec.data.maskedAddress = maskField(sec.data.maskedAddress);
+          }
+        }
+      }
+    }
   }
 
   return resolvedDoc;

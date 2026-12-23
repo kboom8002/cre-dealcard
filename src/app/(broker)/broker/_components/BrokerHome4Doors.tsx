@@ -79,7 +79,7 @@ export function formatHomeFactualStatus(
   item: Pick<BrokerHomeResumeItem, "statusText" | "hasConfirmedDelivery" | "kind" | "href">,
 ): string {
   const kind = resolveHomeMaterialKind(item);
-  if (item.statusText === "발행됨") {
+  if (item.statusText === "발행됨" || item.statusText === "고객 공개 중") {
     if (kind === "dealcard") {
       return item.hasConfirmedDelivery ? "웹 공개 중 · 전달 기록됨" : "웹 공개 중 · 전달 확인 전";
     }
@@ -371,7 +371,8 @@ export function BrokerHome4Doors({
   const resumeIdentityId = resolveResumeIdentityId(resumeKind ?? "dealcard");
   const trendSummary = resolveHomeTrendSummary(data.trendHighlight);
   const otherRecentActivities = selectOtherRecentActivities(dedupedRecentActivities, resumeItem);
-  const isPublishedResume = resumeItem?.statusText === "발행됨";
+  const isPublishedResume =
+    resumeItem?.statusText === "발행됨" || resumeItem?.statusText === "고객 공개 중";
   const resumeCtaLabel = resumeItem
     ? resumeKind === "im"
       ? isPublishedResume

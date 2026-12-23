@@ -65,12 +65,16 @@ export type ScopedUnconvertedMemoItem = UnconvertedMemoItem & {
 };
 
 export interface BrokerProfileSummary {
-  displayName: string;
-  company: string;
-  phone: string;
-  registrationNo: string;
-  slug: string;
-  photoUrl: string | null;
+  displayName?: string;
+  company?: string;
+  officeName?: string;
+  officeAddress?: string;
+  phone?: string;
+  registrationNo?: string;
+  officeRegNumber?: string;
+  representativeName?: string;
+  slug?: string;
+  photoUrl?: string | null;
 }
 
 export type SimpleListEntry =

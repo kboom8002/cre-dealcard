@@ -149,7 +149,10 @@ export function GenerativeActionButton({
   const sizeClass =
     size === "lg" ? "min-h-[56px] px-4 py-2.5 text-base" : "min-h-[44px] px-3.5 py-2 text-sm";
   const isSecondary = variant === "secondary";
-  const toneClass = isSecondary
+  const isUnavailable = disabled || busy;
+  const toneClass = isUnavailable
+    ? "border border-slate-300 bg-slate-200 text-slate-800 font-bold"
+    : isSecondary
     ? "border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] text-[#312E81] font-extrabold"
     : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold";
   const resolvedIcon =
@@ -157,7 +160,9 @@ export function GenerativeActionButton({
       icon
     ) : (
       <Sparkles
-        className={`h-4 w-4 shrink-0 ${isSecondary ? "text-[#4F46E5]" : "text-indigo-300"}`}
+        className={`h-4 w-4 shrink-0 ${
+          isUnavailable ? "text-slate-700" : isSecondary ? "text-[#4F46E5]" : "text-indigo-300"
+        }`}
         aria-hidden="true"
       />
     );
@@ -166,14 +171,14 @@ export function GenerativeActionButton({
       type="button"
       data-testid={dataTestId ?? testId}
       data-ai-action="true"
-      data-solid-button={!isSecondary ? "true" : undefined}
+      data-solid-button={!isSecondary && !isUnavailable ? "true" : undefined}
       aria-label={ariaLabel}
       aria-busy={busy}
       title={title}
-      disabled={disabled || busy}
+      disabled={isUnavailable}
       onMouseDown={onMouseDown}
       onClick={onClick}
-      className={`inline-flex max-w-full items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer break-keep text-center leading-snug ${sizeClass} ${className}`}
+      className={`inline-flex max-w-full items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer break-keep text-center leading-snug ${sizeClass} ${className}`}
     >
       {resolvedIcon}
       <span>{busy && busyLabel ? busyLabel : children}</span>

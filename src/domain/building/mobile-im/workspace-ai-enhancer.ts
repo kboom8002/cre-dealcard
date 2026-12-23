@@ -420,11 +420,14 @@ export function buildAuthoritativeImFactSheet(
     lines.push(`- 실제 렌트롤 확인 임차인/업종: ${verifiedTenantNames.join(', ')}`);
   }
   if (input.vacantCount !== undefined || input.ownerUseCount !== undefined) {
-    lines.push(
-      `- 공실/자가 현황: 공실 ${Number(input.vacantCount ?? 0)}개 호실 / 자가사용 ${Number(
-        input.ownerUseCount ?? 0,
-      )}개 호실`,
-    );
+    const vacN = Number(input.vacantCount ?? 0);
+    const ownN = Number(input.ownerUseCount ?? 0);
+    const hasUnconfirmedMemo = /미확인|확인\s*중/.test(String(input.rentRollSummary || ''));
+    if (vacN > 0 || ownN > 0) {
+      lines.push(`- 공실/자가 현황: 공실 ${vacN}개 호실 / 자가사용 ${ownN}개 호실`);
+    } else if (hasUnconfirmedMemo) {
+      lines.push('- 공실/자가 현황: 미확인 호실 포함 (공실 0개·만실 단정 금지)');
+    }
   }
   if (input.handoverNote) lines.push(`- 명도·인도 조건: ${input.handoverNote}`);
   if (input.nearbyStationText) lines.push(`- 검증된 교통 여건: ${input.nearbyStationText}`);

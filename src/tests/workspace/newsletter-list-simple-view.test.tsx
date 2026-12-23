@@ -171,7 +171,7 @@ describe("뉴스레터 좌측 목록 — 접힌 필터 패널", () => {
     expect(screen.queryByTestId(`magazine-edition-item-${MONTHLY_ID}`)).toBeNull();
     expect(screen.getByTestId("ws-list-body-label").textContent).toContain("지난 부동산뉴스 1건");
     const statusChip = screen.getByTestId("ws-list-active-filter-status");
-    expect(statusChip.textContent).toContain("발행됨");
+    expect(statusChip.textContent).toContain("고객 공개 중");
 
     await act(async () => {
       fireEvent.click(statusChip);

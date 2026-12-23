@@ -530,6 +530,23 @@ export function MobileIMViewer({
               u?.is_vacant === true ||
               u?.lease_state === "공실" ||
               /(?:^|[\s/()·])공실(?:$|[\s/()·])/.test(rawText);
+            const explicitJeonseKeyword =
+              !explicitVacantKeyword &&
+              !explicitOwnerKeyword &&
+              (u?.status === "jeonse" ||
+                u?.lease_state === "전세" ||
+                /(?:^|[\s/()·])전세(?:$|[\s/()·])/.test(rawText) ||
+                (u?.status !== "unconfirmed" &&
+                  Number(depMan) > 0 &&
+                  Number(rentMan) === 0 &&
+                  /전세/.test(String(u?.note || u?.use || u?.tenant_name || ""))));
+            const explicitUnconfirmed =
+              !explicitVacantKeyword &&
+              !explicitOwnerKeyword &&
+              !explicitJeonseKeyword &&
+              (u?.status === "unconfirmed" ||
+                u?.lease_state === "미확인" ||
+                (Number(depMan) <= 0 && Number(rentMan) <= 0));
             const rawExpiry = String(
               u?.leaseExpiry ?? u?.expiryDate ?? u?.expiry_date ?? u?.lease_end ?? ""
             ).trim();
@@ -540,6 +557,10 @@ export function MobileIMViewer({
                 ? "공실"
                 : explicitOwnerKeyword
                 ? "자가사용"
+                : explicitJeonseKeyword
+                ? "전세"
+                : explicitUnconfirmed
+                ? "미확인"
                 : u?.lease_state ?? u?.leaseState,
               tenant_name: u?.tenantName ?? u?.tenant_name ?? u?.use ?? "",
               tenant_type: u?.tenantType ?? u?.tenant_type ?? u?.use ?? "",
@@ -548,6 +569,8 @@ export function MobileIMViewer({
               rent_manwon: Number(rentMan) || 0,
               monthly_rent_manwon: Number(rentMan) || 0,
               is_vacant: Boolean(explicitVacantKeyword),
+              is_jeonse: Boolean(explicitJeonseKeyword),
+              is_unconfirmed: Boolean(explicitUnconfirmed),
               lease_end: rawExpiry && rawExpiry !== "-" ? rawExpiry : "",
             };
             const occ = resolveLeaseOccupancy(normalizedCandidate);
@@ -590,11 +613,25 @@ export function MobileIMViewer({
         return normalizedLeaseRows.map((u: any) => {
           const isVacant = u.resolvedOccupancy === "공실";
           const isOwner = u.resolvedOccupancy === "자가사용";
+          const isJeonse = u.is_jeonse === true || u.lease_state === "전세";
+          const isUnconfirmed =
+            !isVacant &&
+            !isOwner &&
+            !isJeonse &&
+            (u.is_unconfirmed === true || u.lease_state === "미확인");
           const label =
             u.use ||
             [u.tenantName || u.tenant_name, u.tenant_type].filter(Boolean).join(" / ") ||
             u.tenant ||
-            (isVacant ? "공실" : isOwner ? "자가사용" : "임대중");
+            (isVacant
+              ? "공실"
+              : isOwner
+              ? "자가사용"
+              : isJeonse
+              ? "전세"
+              : isUnconfirmed
+              ? "확인 중"
+              : "임대중");
           return {
             floor: u.floor,
             tenant_name: label,
@@ -612,8 +649,24 @@ export function MobileIMViewer({
               ) || undefined,
             deposit_manwon: u.deposit_manwon,
             rent_manwon: u.rent_manwon,
-            lease_state: u.resolvedOccupancy,
-            status: isVacant ? "vacant" : isOwner ? "owner" : "occupied",
+            lease_state: isVacant
+              ? "공실"
+              : isOwner
+              ? "자가사용"
+              : isJeonse
+              ? "전세"
+              : isUnconfirmed
+              ? "미확인"
+              : u.resolvedOccupancy,
+            status: isVacant
+              ? "vacant"
+              : isOwner
+              ? "owner"
+              : isJeonse
+              ? "jeonse"
+              : isUnconfirmed
+              ? "unconfirmed"
+              : "occupied",
             expiry_date: u.cleanExpiry !== "-" ? u.cleanExpiry : undefined,
           };
         });
@@ -1420,9 +1473,15 @@ export function MobileIMViewer({
         const rent = Number(r?.monthlyRentManwon ?? r?.monthly_rent_manwon ?? r?.rentKrw ?? 0);
         return dep <= 0 && rent <= 0;
       });
+    const rawZoning = String(
+      landSec?.data?.zoning || basicDoc.facts.land.zoning || ""
+    ).trim();
+    const hasUnconfirmedZoning =
+      !rawZoning || rawZoning === "공적장부 확인 필요" || rawZoning === "미확인";
     const verified =
       !hasOnlyUnconfirmedRentRows &&
-      Boolean(hasValidPnu || hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps);
+      Boolean(hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps) &&
+      !(!hasBuildingRegister && hasUnconfirmedZoning);
     if (!verified) {
       return { verified: false, summary: "" };
     }

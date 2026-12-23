@@ -1006,14 +1006,14 @@ export function mergeExistingCompanionCard4(params: {
       : generatedCard4.pointBriefs
         ? { pointBriefs: generatedCard4.pointBriefs }
         : {}),
-    ...(generatedCard4.area || existingPayload.area
-      ? { area: generatedCard4.area || existingPayload.area }
+    ...(existingPayload.area || generatedCard4.area
+      ? { area: existingPayload.area || generatedCard4.area }
       : {}),
-    ...(generatedCard4.gfaPyung || existingPayload.gfaPyung
-      ? { gfaPyung: generatedCard4.gfaPyung ?? existingPayload.gfaPyung }
+    ...(existingPayload.gfaPyung || generatedCard4.gfaPyung
+      ? { gfaPyung: existingPayload.gfaPyung ?? generatedCard4.gfaPyung }
       : {}),
-    ...(generatedCard4.landAreaPyung || existingPayload.landAreaPyung
-      ? { landAreaPyung: generatedCard4.landAreaPyung ?? existingPayload.landAreaPyung }
+    ...(existingPayload.landAreaPyung || generatedCard4.landAreaPyung
+      ? { landAreaPyung: existingPayload.landAreaPyung ?? generatedCard4.landAreaPyung }
       : {}),
     card4_version: Math.max(
       Number(existingPayload.card4_version || 1),

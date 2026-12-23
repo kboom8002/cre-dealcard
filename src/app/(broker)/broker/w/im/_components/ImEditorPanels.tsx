@@ -2723,6 +2723,7 @@ export function ImEditorPanels({
             <div className="flex flex-wrap items-center gap-1.5">
               {activeEditorTab === "axios_brief" && selectedItemActionsNode}
               <GenerativeActionButton
+                variant="secondary"
                 testId="im-axios-ai-recluster-btn"
                 busy={isAiPointsBusy}
                 busyLabel={TERMS.aiWriting}

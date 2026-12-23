@@ -231,6 +231,10 @@ export function finalizeDealCardCopyLine(
   if (!opts.isHeadline) {
     line = line.replace(/^현재\s+(월\s*임대료\s+[\d,]+만원대)$/g, '$1');
   }
+  const hasVerifiedRemodelingDone =
+    /리모델링\s*완료|올리모델링|올수리\s*완료|(?:19|20)\d{2}\s*년\s*[^\n.]{0,12}리모델링/.test(
+      opts.factContext,
+    );
   line = stripSubjectiveNumericSpin(line)
     .replace(/시세\s*대비\s*급매/g, '')
     .replace(/급매로\s*나온\s*/g, '')
@@ -239,8 +243,13 @@ export function finalizeDealCardCopyLine(
     .replace(/(?<![가-힣])매\s+협의/g, '매입가 협의')
     .replace(
       /외관\s*리모델링\s*수익\s*개선/g,
-      opts.isHeadline ? '공실 임대 시 수익 개선 여력' : '외관 리모델링 완료',
+      opts.isHeadline
+        ? '공실 임대 시 수익 개선 여력'
+        : hasVerifiedRemodelingDone
+          ? '외관 리모델링 완료'
+          : '외관 리모델링·수익 개선 여력',
     )
+    .replace(/리모델링\s*완료/g, hasVerifiedRemodelingDone ? '리모델링 완료' : '리모델링 검토 가능')
     .replace(/승강기\s*완비/g, '승강기 보유')
     .replace(
       /전\s*층\s*승강기\s*운행/g,

@@ -70,7 +70,9 @@ export function PhotoGallery({
 
   // Build and sort: map first → order-based → rest (max 12 photos)
   const { sortedItems, totalValidCount } = useMemo(() => {
-    const raw = [...(photos || [])];
+    const isValidPhotoSrc = (u: unknown): boolean =>
+      typeof u === "string" && /^(?:https?:\/\/|\/|data:image\/)/i.test(u.trim());
+    const raw = [...(photos || [])].filter((i) => isValidPhotoSrc(i?.url));
     const mapItems = raw.filter((i) => i.type === "map");
     const nonPhotoTypes = new Set(["floor_plan", "document", "business_card", "location_map", "district_plan_map", "cadastral", "land_plan"]);
     const photoItems = raw

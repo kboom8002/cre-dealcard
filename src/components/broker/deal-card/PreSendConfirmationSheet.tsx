@@ -78,6 +78,10 @@ export interface PreSendConfirmationSheetProps {
   expectedRevision?: PreSendExpectedRevision | number | null;
   onSyncAreaFromIm?: (targetPyung: number, targetBand: string) => Promise<boolean> | boolean;
   onStatutoryCompleted?: () => void;
+  statutoryMissingLabels?: string[];
+  onCreateLinkedIm?: () => void;
+  isCreatingLinkedIm?: boolean;
+  hasLinkedIm?: boolean;
 }
 
 const SYNTHETIC_PRIVATE_MARKER_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
@@ -150,6 +154,10 @@ export function PreSendConfirmationSheet({
   expectedRevision = null,
   onSyncAreaFromIm,
   onStatutoryCompleted,
+  statutoryMissingLabels = [],
+  onCreateLinkedIm,
+  isCreatingLinkedIm = false,
+  hasLinkedIm = false,
 }: PreSendConfirmationSheetProps) {
   const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
   const [isSyncingArea, setIsSyncingArea] = useState(false);
@@ -483,13 +491,19 @@ export function PreSendConfirmationSheet({
       : expectedRevision?.version ?? null;
   void expectedRevisionVersion;
 
+  const effectiveStatutoryMissing = statutoryMissingLabels.filter((s) => Boolean(s && s.trim()));
+  const hasStatutoryBlock =
+    !isPublished &&
+    (effectiveStatutoryMissing.length > 0 ||
+      publishError?.code === 'STATUTORY_DISCLOSURE_INCOMPLETE');
   const isAllValid =
     Boolean(dealId) &&
     saveStepState === 'done' &&
     readiness.canPublish &&
     syntheticViolations.length === 0 &&
     !isStaleConflict &&
-    !hasAreaBlock;
+    !hasAreaBlock &&
+    !hasStatutoryBlock;
 
   const jumpToEditorUnit = (unitId: string, fieldLabel?: string) => {
     skipRestoreFocusRef.current = true;
@@ -761,6 +775,24 @@ export function PreSendConfirmationSheet({
                   ? '⚠ 가격 구간 확인 필요'
                   : '▲ 면적 확인 필요'}
               </span>
+            ) : hasStatutoryBlock ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-amber-950">
+                <span className="break-keep">
+                  ⚠ 공인중개사법 필수 표시사항(
+                  {effectiveStatutoryMissing.length > 0
+                    ? effectiveStatutoryMissing.join(', ')
+                    : '대표자 성명 등'}
+                  ) 확인 후 공개 링크를 만들 수 있어요
+                </span>
+                <button
+                  type="button"
+                  data-testid="presend-top-open-statutory-btn"
+                  onClick={() => setStatutoryModalOpen(true)}
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] bg-[#1E40AF] hover:bg-[#1D4ED8] px-3.5 py-1.5 text-sm font-extrabold text-white transition cursor-pointer shrink-0"
+                >
+                  법정 표시사항 바로 확인하기
+                </button>
+              </div>
             ) : isAllValid ? (
               <span>보낼 준비 완료 (아직 고객에게 공개되지 않았어요)</span>
             ) : (
@@ -1262,6 +1294,24 @@ export function PreSendConfirmationSheet({
                 >
                   다시 복사
                 </button>
+                {onCreateLinkedIm && (
+                  <button
+                    type="button"
+                    data-testid="presend-handoff-im-btn"
+                    disabled={isCreatingLinkedIm}
+                    onClick={() => {
+                      handleClose();
+                      onCreateLinkedIm();
+                    }}
+                    className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-lg bg-[#1E293B] hover:bg-[#0F172A] disabled:opacity-60 px-4 py-2 text-sm font-extrabold text-white transition cursor-pointer"
+                  >
+                    {isCreatingLinkedIm
+                      ? '제안서(IM) 준비 중…'
+                      : hasLinkedIm
+                      ? '연결된 제안서(IM) 열기 →'
+                      : '이 매물로 제안서(IM) 이어서 만들기 →'}
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1306,13 +1356,19 @@ export function PreSendConfirmationSheet({
                     ? `⚠ 필수 항목(${missingRequired.join(', ')})을 입력해 주세요.`
                     : hasAreaBlock
                     ? '⚠ 연결된 제안서(IM)와 면적 구간이 다릅니다.'
+                    : hasStatutoryBlock
+                    ? `⚠ 법정 필수 표시사항(${
+                        effectiveStatutoryMissing.length > 0
+                          ? effectiveStatutoryMissing.join(', ')
+                          : '대표자 성명 등'
+                      }) 확인 후 공개할 수 있어요.`
                     : '⚠ 위 안내 항목을 먼저 확인해 주세요.'}
                 </span>
                 {hasSaveFailed ? (
                   <button
                     type="button"
                     onClick={handleRetrySave}
-                    className="min-h-[40px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
+                    className="min-h-[44px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
                   >
                     다시 저장
                   </button>
@@ -1320,9 +1376,18 @@ export function PreSendConfirmationSheet({
                   <button
                     type="button"
                     onClick={onAutoMask}
-                    className="min-h-[40px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
+                    className="min-h-[44px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
                   >
                     안전한 문구로 바꾸기
+                  </button>
+                ) : hasStatutoryBlock ? (
+                  <button
+                    type="button"
+                    data-testid="presend-footer-open-statutory-btn"
+                    onClick={() => setStatutoryModalOpen(true)}
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-md bg-[#1E40AF] hover:bg-[#1D4ED8] text-white text-sm font-bold cursor-pointer shrink-0"
+                  >
+                    법정 표시사항 바로 확인하기
                   </button>
                 ) : null}
               </div>

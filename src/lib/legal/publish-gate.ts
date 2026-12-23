@@ -128,6 +128,7 @@ async function fetchBrokerStatutoryRow(
 
   let profileRow: Record<string, unknown> = {};
   let brokerRow: Record<string, unknown> = {};
+  let representativeColMissing = false;
 
   try {
     const pfQ = supabase
@@ -149,6 +150,14 @@ async function fetchBrokerStatutoryRow(
       .eq('user_id', userId);
     let bpRes = typeof bpQ?.maybeSingle === 'function' ? await bpQ.maybeSingle() : await bpQ;
     if (bpRes?.error && (bpRes.error.code === '42703' || bpRes.error.code === 'PGRST204')) {
+      const fbRepQ = supabase
+        .from('broker_profiles')
+        .select('office_address, office_reg_number, representative_name')
+        .eq('user_id', userId);
+      bpRes = typeof fbRepQ?.maybeSingle === 'function' ? await fbRepQ.maybeSingle() : await fbRepQ;
+    }
+    if (bpRes?.error && (bpRes.error.code === '42703' || bpRes.error.code === 'PGRST204')) {
+      representativeColMissing = true;
       const fbQ = supabase
         .from('broker_profiles')
         .select('office_reg_number, card_name')
@@ -176,12 +185,14 @@ async function fetchBrokerStatutoryRow(
     phone: firstNonEmpty(profileRow.phone, brokerRow.phone),
     office_reg_number: firstNonEmpty(brokerRow.office_reg_number, brokerRow.registration_no),
     registration_no: firstNonEmpty(brokerRow.registration_no),
-    representative_name: firstNonEmpty(
-      brokerRow.representative_name,
-      profileRow.display_name,
-      brokerRow.card_name,
-      brokerRow.display_name,
-    ),
+    representative_name: representativeColMissing
+      ? firstNonEmpty(
+          brokerRow.representative_name,
+          profileRow.display_name,
+          brokerRow.card_name,
+          brokerRow.display_name,
+        )
+      : firstNonEmpty(brokerRow.representative_name),
     display_name: firstNonEmpty(profileRow.display_name, brokerRow.card_name, brokerRow.display_name),
   };
 }
@@ -214,14 +225,16 @@ export async function assertPublishable(input: {
       override.registration_no,
       override.registrationNo,
     ),
-    representative_name: firstNonEmpty(
-      dbRow.representative_name,
-      dbRow.display_name,
-      override.representative_name,
-      override.representativeName,
-      override.display_name,
-      override.displayName,
-    ),
+    representative_name: hasRealDbClient
+      ? firstNonEmpty(dbRow.representative_name)
+      : firstNonEmpty(
+          override.representative_name,
+          override.representativeName,
+          !Object.prototype.hasOwnProperty.call(override, 'representative_name') &&
+            !Object.prototype.hasOwnProperty.call(override, 'representativeName')
+            ? firstNonEmpty(override.display_name, override.displayName)
+            : null,
+        ),
     display_name: firstNonEmpty(dbRow.display_name, override.display_name, override.displayName),
   };
 

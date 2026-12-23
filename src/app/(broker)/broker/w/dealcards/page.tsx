@@ -5722,7 +5722,50 @@ function DealCardsWorkspaceInner() {
           }
           return saved;
         }}
+        statutoryMissingLabels={(() => {
+          if (!brokerProfile) return [];
+          const missing: string[] = [];
+          if (!brokerProfile.company?.trim() && !brokerProfile.officeName?.trim()) {
+            missing.push("중개사무소 명칭");
+          }
+          if (!brokerProfile.officeAddress?.trim()) {
+            missing.push("중개사무소 소재지");
+          }
+          if (!brokerProfile.phone?.trim()) {
+            missing.push("연락처(전화번호)");
+          }
+          if (!brokerProfile.officeRegNumber?.trim() && !brokerProfile.registrationNo?.trim()) {
+            missing.push("중개사무소 등록번호");
+          }
+          if (!brokerProfile.representativeName?.trim()) {
+            missing.push("개업공인중개사(대표자) 성명");
+          }
+          return missing;
+        })()}
+        hasLinkedIm={linkedImTarget.status === "linked"}
+        isCreatingLinkedIm={isCreatingLinkedIm}
+        onCreateLinkedIm={() => {
+          void handleCreateLinkedIm();
+        }}
         onStatutoryCompleted={() => {
+          void fetch("/api/broker/profile", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((j) => {
+              const d = j?.data ?? j;
+              if (!d) return;
+              const b = d.broker ?? {};
+              setBrokerProfile((prev) => ({
+                ...(prev || {}),
+                displayName: d.display_name || prev?.displayName,
+                company: d.company || prev?.company,
+                phone: d.phone || prev?.phone,
+                officeAddress: b.office_address || prev?.officeAddress,
+                officeRegNumber: b.office_reg_number || prev?.officeRegNumber,
+                registrationNo: b.office_reg_number || prev?.registrationNo,
+                representativeName: b.representative_name || prev?.representativeName,
+              }));
+            })
+            .catch(() => {});
           showUndoToast({
             message: "법정 표시정보를 저장했어요. 이제 바로 공개·보내기를 눌러 주세요.",
             variant: "success",

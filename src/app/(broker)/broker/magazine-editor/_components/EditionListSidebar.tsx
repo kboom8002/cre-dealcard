@@ -18,6 +18,7 @@ import {
   type NewsletterCadence,
 } from "@/lib/magazine/newsletter-cadence";
 import { formatHumanListTime } from "@/lib/workspace/list-date";
+import { TERMS } from "@/lib/ux/lexicon";
 import type { SavedEditionSummary } from "./magazine-workspace-types";
 
 export function editionCadenceLabelOf(ed: SavedEditionSummary): string {
@@ -135,7 +136,7 @@ export function EditionListSidebar({
   if (editionStatusFilter !== "all") {
     editionActiveFilters.push({
       key: "status",
-      label: `상태: ${editionStatusFilter === "published" ? "발행됨" : "작성 중"}`,
+      label: `상태: ${editionStatusFilter === "published" ? TERMS.statusPublished : "작성 중"}`,
       onClear: () => onChangeEditionStatusFilter("all"),
     });
   }
@@ -293,7 +294,7 @@ export function EditionListSidebar({
                         [
                           { key: "all", label: "전체" },
                           { key: "draft", label: "작성 중" },
-                          { key: "published", label: "발행됨" },
+                          { key: "published", label: TERMS.statusPublished },
                         ] as const
                       ).map((st) => (
                         <button
@@ -453,7 +454,7 @@ export function EditionListSidebar({
                               : "border-[#CBD5E1] bg-slate-100 text-[#475569]"
                           }`}
                         >
-                          {ed.status === "published" ? "발행됨" : "작성 중"}
+                          {ed.status === "published" ? TERMS.statusPublished : "작성 중"}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">

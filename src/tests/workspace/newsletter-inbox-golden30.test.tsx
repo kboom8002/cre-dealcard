@@ -411,7 +411,7 @@ describe("Newsletter & Inbox 30-Item Golden Test Dry-Run (NL-G01~08, IB-G01~16, 
       expect(
         container.querySelector('[data-local-draft-mode="none"]')
       ).not.toBeNull();
-      expect(container.textContent).toContain("발행됨");
+      expect(container.textContent).toContain("고객 공개 중");
     });
   });
 

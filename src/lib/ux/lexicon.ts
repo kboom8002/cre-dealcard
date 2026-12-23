@@ -78,7 +78,7 @@ export const TERMS = {
   previewRecipientTab: '받는 화면',
   statusSent: '보냄',
   statusDraft: '작성 중',
-  statusPublished: '발행됨',
+  statusPublished: '고객 공개 중',
   statusReflectedOnCustomer: '손님 화면에 반영됨',
   colPick: '① 고르기',
   colFill: '② 채우기',

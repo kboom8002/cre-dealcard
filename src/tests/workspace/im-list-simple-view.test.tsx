@@ -134,7 +134,7 @@ describe("IM workspace left list — 간단히 / 자세히", () => {
     expect(rowA?.getAttribute("data-list-row")).toBe("simple");
     expect(rowA?.textContent).toContain("마포구 서교동 꼬마빌딩");
     expect(rowA?.textContent).toContain("작성 중");
-    expect(rowB?.textContent).toContain("발행됨");
+    expect(rowB?.textContent).toContain("고객 공개 중");
     expect(q('[data-testid="im-item-im-c-date"]')?.textContent).toBe(formatHumanListTime(OLD_DATE));
     expect(rowC?.textContent).not.toContain("서울특별시");
 

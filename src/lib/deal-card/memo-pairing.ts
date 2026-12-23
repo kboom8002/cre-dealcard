@@ -417,6 +417,22 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
     if (krw && krw > 0) {
       details.askingPriceManwon = Math.round(krw / 10_000);
     }
+  } else {
+    const priceTokenRe =
+      /(?<![\d.])(\d+(?:,\d{3})*(?:\.\d+)?\s*조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|\d+(?:,\d{3})*(?:\.\d+)?\s*억(?:\s*[\d,]+\s*만(?:\s*원)?|\s*\d+\s*천)?)(?!\s*(?:이상|이하|미만|초과|대))/g;
+    const nonAskingPrefixRe =
+      /(?:보증금|전세|월세|임대료|권리금|관리비|연\s*수익|수익률|대출|융자|채권|공사비|리모델링비)\s*[:：]?\s*$/;
+    let m: RegExpExecArray | null;
+    while ((m = priceTokenRe.exec(text)) !== null) {
+      const idx = m.index ?? 0;
+      const prefix = text.slice(Math.max(0, idx - 14), idx);
+      if (nonAskingPrefixRe.test(prefix)) continue;
+      const krw = parseKoreanPriceKrw(m[1]);
+      if (krw && krw >= 100_000_000) {
+        details.askingPriceManwon = Math.round(krw / 10_000);
+        break;
+      }
+    }
   }
 
   const yearMatch = text.match(/(19\d{2}|20\d{2})\s*년\s*(?:준공|신축급|신축|리모델링|사용승인)/);
