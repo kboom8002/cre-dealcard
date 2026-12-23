@@ -401,7 +401,7 @@ describe('Track 3B (E-01 ~ E-05) 회귀 검증', () => {
     expect(sendHtml).toContain('3. 발송 실행');
     expect(sendHtml).toContain('지금 바로 발송');
     expect(sendHtml).toContain('오전 08:30 예약 발송');
-    expect(sendHtml).toContain('웹 링크만 먼저 발행·복사');
+    expect(sendHtml).toContain('웹 링크만 먼저 공개·복사');
     expect(sendHtml).toContain('발송 기록 보기');
   });
 

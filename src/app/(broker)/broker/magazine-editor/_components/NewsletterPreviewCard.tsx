@@ -59,6 +59,7 @@ export interface NewsletterPreviewCardProps {
   showMarketTempBadge?: boolean;
   headline: string;
   brokerName: string;
+  brokerRepresentativeName?: string;
   brokerOffice: string;
   brokerPhone: string;
   brokerRegNumber?: string;
@@ -89,6 +90,7 @@ export function NewsletterPreviewCard({
   showMarketTempBadge = false,
   headline,
   brokerName,
+  brokerRepresentativeName,
   brokerOffice,
   brokerPhone,
   brokerRegNumber,
@@ -608,9 +610,12 @@ export function NewsletterPreviewCard({
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-extrabold text-slate-900">
-                {brokerName.trim() || "담당 공인중개사"}
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-extrabold text-slate-900 break-keep">
+                {brokerRepresentativeName?.trim() &&
+                brokerRepresentativeName.trim() !== brokerName.trim()
+                  ? `대표 ${brokerRepresentativeName.trim()} · 담당 ${brokerName.trim() || "공인중개사"}`
+                  : brokerName.trim() || "담당 공인중개사"}
               </h3>
               <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-sm font-bold text-blue-900">
                 문의 · 상담

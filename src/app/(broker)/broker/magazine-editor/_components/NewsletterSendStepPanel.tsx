@@ -121,7 +121,7 @@ const SEND_MODE_OPTIONS: readonly {
   },
   {
     id: "web_only",
-    label: "웹 링크만 먼저 발행·복사",
+    label: "웹 링크만 먼저 공개·복사",
     description: "자동 발송 없이 공개 링크만 생성·공유",
   },
 ] as const;
@@ -616,7 +616,7 @@ export function NewsletterSendStepPanel({
                   className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-md border border-[#1D4ED8]/40 bg-blue-50/70 hover:bg-blue-100/70 px-4 py-2 text-sm font-bold text-[#1E3A8A] transition cursor-pointer"
                 >
                   <Link2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>웹 링크만 먼저 발행으로 전환</span>
+                  <span>웹 링크만 먼저 공개로 전환</span>
                 </button>
               )}
             </div>

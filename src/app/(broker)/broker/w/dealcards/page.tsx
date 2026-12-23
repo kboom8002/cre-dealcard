@@ -5530,7 +5530,7 @@ function DealCardsWorkspaceInner() {
       : undefined;
 
   const editorHeaderActions =
-    !selectedMemoOnly && activeItem ? (
+    !isAwaitingMemoGeneration && !selectedMemoOnly && activeItem ? (
       <WorkspaceHeaderActionsMenu
         menuTestId="dealcard-header-actions-menu"
         duplicateTestId="dealcard-header-duplicate-btn"

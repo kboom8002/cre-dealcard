@@ -307,10 +307,10 @@ export function SimpleListRow({
               <span
                 data-testid={status.testId}
                 title={status.title}
-                className={`inline-flex shrink-0 items-center gap-1.5 font-semibold ${tone.text}`}
+                className={`inline-flex max-w-full min-w-0 items-start gap-1.5 font-semibold break-keep ${tone.text}`}
               >
-                <span aria-hidden="true" className={`inline-block h-2.5 w-2.5 rounded-full ${tone.dot}`} />
-                <span>
+                <span aria-hidden="true" className={`mt-1.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full ${tone.dot}`} />
+                <span className="min-w-0 break-keep">
                   {tone.mark}
                   {status.label}
                 </span>

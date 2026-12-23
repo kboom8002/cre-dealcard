@@ -4377,6 +4377,11 @@ function ImWorkspaceInner() {
     Number.isFinite(parsedImGfaSqm) && parsedImGfaSqm > 0
       ? Number((parsedImGfaSqm / 3.305785).toFixed(1))
       : null;
+  const parsedImLandSqm = Number(String(landAreaSqm || "").replace(/,/g, "").trim());
+  const imLandPyungForRecovery =
+    Number.isFinite(parsedImLandSqm) && parsedImLandSqm > 0
+      ? Number((parsedImLandSqm / 3.305785).toFixed(1))
+      : null;
   const targetAreaBandForRecovery =
     imGfaPyungForRecovery === null
       ? null
@@ -4510,8 +4515,8 @@ function ImWorkspaceInner() {
 
   const handleSyncDealCardAreaAndRetry = async () => {
     const targetDealId = currentItem?.buildingId || "";
-    if (!targetDealId || !imGfaPyungForRecovery) {
-      setActionAlert("IM 연면적(㎡)을 먼저 입력한 뒤 다시 시도해 주세요.");
+    if (!targetDealId || (!imGfaPyungForRecovery && !imLandPyungForRecovery)) {
+      setActionAlert("IM 연면적 또는 대지면적(㎡)을 먼저 입력한 뒤 다시 시도해 주세요.");
       return;
     }
     setIs422Recovering(true);
@@ -4523,8 +4528,10 @@ function ImWorkspaceInner() {
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
           body: JSON.stringify({
-            targetGfaSqm: parsedImGfaSqm,
-            targetGfaPyung: imGfaPyungForRecovery,
+            ...(parsedImGfaSqm > 0 ? { targetGfaSqm: parsedImGfaSqm } : {}),
+            ...(imGfaPyungForRecovery ? { targetGfaPyung: imGfaPyungForRecovery } : {}),
+            ...(parsedImLandSqm > 0 ? { targetLandAreaSqm: parsedImLandSqm } : {}),
+            ...(imLandPyungForRecovery ? { targetLandAreaPyung: imLandPyungForRecovery } : {}),
             source: "im_confirmed",
           }),
         }
@@ -5122,6 +5129,35 @@ function ImWorkspaceInner() {
             onSyncDealCardArea={() => void handleSyncDealCardAreaAndRetry()}
             onDetachAsNewIm={handleDetachAsNewIm}
             onRefreshStaleHighlights={() => void handleRefreshStaleHighlightsFrom422()}
+            onAutoMaskAndRetryPptx={() => {
+              const maskLotInline = (raw: string) =>
+                raw
+                  .replace(/\s*\([^)]*(?:빌딩|타워|프라자|플라자|센터|오피스텔)[^)]*\)/g, "")
+                  .replace(/\b(?:산\s*)?\d{1,4}-\d{1,4}\b/g, "")
+                  .replace(/\s{2,}/g, " ")
+                  .trim();
+              const nextTitle = maskLotInline(imTitle || "") || `${address.split(/\s+/).slice(0, 3).join(" ")} 빌딩 제안서`.trim();
+              const nextHighlights = axiosHighlights.map((h) => ({
+                ...h,
+                headline: maskLotInline(h.headline || ""),
+                brief: maskLotInline(h.brief || ""),
+                ...(Array.isArray(h.bullets)
+                  ? { bullets: h.bullets.map((b) => maskLotInline(b)) }
+                  : {}),
+              }));
+              setImTitle(nextTitle);
+              setAxiosHighlights(nextHighlights);
+              syncCurrentItemPatch({ title: nextTitle, axiosHighlights: nextHighlights });
+              setActionAlert(null);
+              setActionAlertCode(null);
+              showUndoToast({
+                message: "비공개 지번·건물명을 자동 가림 처리했습니다. 발표자료(PPTX)를 다시 받습니다.",
+                variant: "success",
+              });
+              window.setTimeout(() => {
+                void handleDownloadPptx();
+              }, 200);
+            }}
             onClearActionAlert={() => {
               setActionAlert(null);
               setActionAlertCode(null);

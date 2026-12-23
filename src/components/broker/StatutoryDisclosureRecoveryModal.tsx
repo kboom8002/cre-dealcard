@@ -118,13 +118,23 @@ export function StatutoryDisclosureRecoveryModal({
           data?: Record<string, unknown> | null;
         };
         const raw = (json.profile ?? json.data ?? json) as Record<string, unknown>;
+        const brokerSub = (
+          raw.broker && typeof raw.broker === "object" ? raw.broker : {}
+        ) as Record<string, unknown>;
         const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
         const fetchedValues = {
           displayName: str(raw.display_name),
-          company: str(raw.company ?? raw.office_name),
-          representativeName: str(raw.representative_name),
-          officeRegNumber: str(raw.office_reg_number ?? raw.license_number),
-          officeAddress: str(raw.office_address),
+          company: str(raw.company ?? raw.office_name ?? brokerSub.office_name),
+          representativeName: str(
+            raw.representative_name ?? brokerSub.representative_name,
+          ),
+          officeRegNumber: str(
+            raw.office_reg_number ??
+              brokerSub.office_reg_number ??
+              raw.license_number ??
+              brokerSub.license_number,
+          ),
+          officeAddress: str(raw.office_address ?? brokerSub.office_address),
           phone: str(raw.phone),
         };
         if (!cancelled) {
@@ -221,6 +231,8 @@ export function StatutoryDisclosureRecoveryModal({
         ) : (
           <QuickStatutorySetupCard
             statutory={statutory}
+            submitLabel="✓ 저장하고 카드 확인으로 돌아가기"
+            dismissLabel="닫기"
             onCompleted={() => {
               onClose();
               onCompleted();

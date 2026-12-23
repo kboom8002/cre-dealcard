@@ -18,6 +18,7 @@ export interface PreviewPregenerationCardProps {
   primaryActionLabel?: string;
   onPrimaryAction?: () => void;
   primaryActionTestId?: string;
+  primaryActionTone?: "primary" | "outline";
   secondaryActionLabel?: string;
   onSecondaryAction?: () => void;
   secondaryActionTestId?: string;
@@ -32,6 +33,7 @@ export function PreviewPregenerationCard({
   primaryActionLabel,
   onPrimaryAction,
   primaryActionTestId,
+  primaryActionTone = "primary",
   secondaryActionLabel,
   onSecondaryAction,
   secondaryActionTestId,
@@ -90,7 +92,11 @@ export function PreviewPregenerationCard({
               type="button"
               data-testid={primaryActionTestId || `${testId}-primary-btn`}
               onClick={onPrimaryAction}
-              className="min-h-[48px] px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-extrabold transition cursor-pointer"
+              className={
+                primaryActionTone === "outline"
+                  ? "min-h-[48px] px-4 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-[#0F172A] text-base font-bold transition cursor-pointer"
+                  : "min-h-[48px] px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-extrabold transition cursor-pointer"
+              }
             >
               {primaryActionLabel}
             </button>

@@ -29,6 +29,9 @@ export interface QuickImRentRollRow {
   depositManwon: number;
   monthlyRentManwon: number;
   maintenanceManwon?: number;
+  depositInputState?: 'entered' | 'missing';
+  monthlyRentInputState?: 'entered' | 'missing';
+  rentFreeMonths?: number;
   leaseExpiry?: string;
   note?: string;
   status: 'occupied' | 'vacant' | 'owner' | 'jeonse' | 'unconfirmed';
@@ -1232,32 +1235,91 @@ export function synthesizeQuickRecordFromImItem(
   const normalizedRentRoll: QuickImRentRollRow[] =
     rawRentRoll.length > 0
       ? rawRentRoll.map((r: any, idx: number) => {
+          const rawSt = String(r.status || r.lease_state || r.occupancy_status || '').trim().toLowerCase();
           const isVac =
-            r.status === 'vacant' ||
-            r.status === '공실' ||
+            rawSt === 'vacant' ||
+            rawSt === '공실' ||
             r.is_vacant === true ||
             r.isVacant === true ||
-            r.lease_state === '공실' ||
-            r.occupancy_status === '공실' ||
             r.use === '공실';
           const isOwn =
             !isVac &&
-            (r.status === 'owner' ||
-              r.status === 'owner_use' ||
-              r.status === '자가사용' ||
-              r.lease_state === '자가사용' ||
-              r.lease_state === 'owner_use' ||
-              r.occupancy_status === '자가사용' ||
-              r.occupancy_status === 'owner_use' ||
+            (rawSt === 'owner' ||
+              rawSt === 'owner_use' ||
+              rawSt === '자가사용' ||
+              rawSt === '자가' ||
               r.use === '자가사용' ||
               r.use === '자가');
+          const depositManwon =
+            Number(
+              r.depositManwon ??
+                r.deposit_manwon ??
+                (Number(r.deposit_krw) > 0 ? Math.round(Number(r.deposit_krw) / 10_000) : 0)
+            ) || 0;
+          const monthlyRentManwon =
+            Number(
+              r.monthlyRentManwon ??
+                r.monthly_rent_manwon ??
+                r.rent_manwon ??
+                (Number(r.monthly_rent_krw) > 0 ? Math.round(Number(r.monthly_rent_krw) / 10_000) : 0)
+            ) || 0;
+          const maintenanceManwon =
+            Number(
+              r.maintenanceManwon ??
+                r.mgmt_fee_manwon ??
+                (Number(r.maintenance_krw ?? r.mgmt_fee_krw) > 0
+                  ? Math.round(Number(r.maintenance_krw ?? r.mgmt_fee_krw) / 10_000)
+                  : 0)
+            ) || 0;
+          const depositInputState: 'entered' | 'missing' | undefined =
+            r.depositInputState === 'entered' || r.depositInputState === 'missing'
+              ? r.depositInputState
+              : undefined;
+          const monthlyRentInputState: 'entered' | 'missing' | undefined =
+            r.monthlyRentInputState === 'entered' || r.monthlyRentInputState === 'missing'
+              ? r.monthlyRentInputState
+              : undefined;
+          const rowHintText = `${r.use || ''} ${r.usage || ''} ${r.tenant || ''} ${r.tenantName || ''} ${r.tenant_name || ''} ${r.note || ''}`;
+          const isJeonse =
+            !isVac &&
+            !isOwn &&
+            (rawSt === 'jeonse' ||
+              rawSt === '전세' ||
+              /전세/.test(rowHintText) ||
+              (depositManwon > 0 && monthlyRentManwon === 0 && monthlyRentInputState === 'entered'));
+          const isUnconfirmed =
+            !isVac &&
+            !isOwn &&
+            !isJeonse &&
+            (rawSt === 'unconfirmed' ||
+              rawSt === '미확인' ||
+              (depositManwon === 0 &&
+                monthlyRentManwon === 0 &&
+                depositInputState !== 'entered' &&
+                monthlyRentInputState !== 'entered'));
+          const resolvedStatus: QuickImRentRollRow['status'] = isVac
+            ? 'vacant'
+            : isOwn
+            ? 'owner'
+            : isJeonse
+            ? 'jeonse'
+            : isUnconfirmed
+            ? 'unconfirmed'
+            : 'occupied';
+          const rentFreeMonths =
+            typeof r.rentFreeMonths === 'number' && Number.isFinite(r.rentFreeMonths) && r.rentFreeMonths > 0
+              ? r.rentFreeMonths
+              : typeof r.rent_free_months === 'number' && Number.isFinite(r.rent_free_months) && r.rent_free_months > 0
+              ? r.rent_free_months
+              : undefined;
           const rawUseStr = String(
             r.use ||
+              r.usage ||
               r.tenant_type ||
               r.industry ||
               r.tenant_name ||
               r.tenant ||
-              (isVac ? '공실' : isOwn ? '자가사용' : '근린생활시설')
+              (isVac ? '공실' : isOwn ? '자가사용' : isJeonse ? '전세' : isUnconfirmed ? '확인 중' : '근린생활시설')
           ).trim();
           const slashParts = rawUseStr
             .split(/\s*\/\s*/)
@@ -1289,28 +1351,6 @@ export function synthesizeQuickRecordFromImItem(
           const firstContractVal =
             String(r.firstContractDate ?? r.first_contract_date ?? '').trim() || undefined;
           const note = r.note !== undefined && String(r.note).trim().length > 0 ? String(r.note).trim() : undefined;
-          const depositManwon =
-            Number(
-              r.depositManwon ??
-                r.deposit_manwon ??
-                (Number(r.deposit_krw) > 0 ? Math.round(Number(r.deposit_krw) / 10_000) : 0)
-            ) || 0;
-          const monthlyRentManwon =
-            Number(
-              r.monthlyRentManwon ??
-                r.monthly_rent_manwon ??
-                r.rent_manwon ??
-                (Number(r.monthly_rent_krw) > 0 ? Math.round(Number(r.monthly_rent_krw) / 10_000) : 0)
-            ) || 0;
-          const maintenanceManwon =
-            Number(
-              r.maintenanceManwon ??
-                r.mgmt_fee_manwon ??
-                (Number(r.maintenance_krw ?? r.mgmt_fee_krw) > 0
-                  ? Math.round(Number(r.maintenance_krw ?? r.mgmt_fee_krw) / 10_000)
-                  : 0)
-            ) || 0;
-
           return {
             floor: String(r.floor || `${idx + 1}F`),
             unit: String(r.unit || r.unit_label || ''),
@@ -1325,13 +1365,12 @@ export function synthesizeQuickRecordFromImItem(
             depositManwon,
             monthlyRentManwon,
             maintenanceManwon,
+            ...(depositInputState ? { depositInputState } : isUnconfirmed ? { depositInputState: 'missing' as const } : {}),
+            ...(monthlyRentInputState ? { monthlyRentInputState } : isUnconfirmed ? { monthlyRentInputState: 'missing' as const } : {}),
+            ...(rentFreeMonths ? { rentFreeMonths } : {}),
             leaseExpiry: String(r.leaseExpiry || r.lease_end || ''),
             ...(note ? { note } : {}),
-            status: isVac
-              ? ('vacant' as const)
-              : isOwn
-              ? ('owner' as const)
-              : ('occupied' as const),
+            status: resolvedStatus,
           };
         })
       : [];

@@ -12,6 +12,8 @@ interface QuickStatutorySetupCardProps {
   statutory: BrokerHomeStatutoryStatus;
   onCompleted: () => void;
   onDismiss: () => void;
+  submitLabel?: string;
+  dismissLabel?: string;
   onDraftProgressChange?: (status: {
     filledCount: number;
     totalCount: number;
@@ -43,6 +45,8 @@ export function QuickStatutorySetupCard({
   statutory,
   onCompleted,
   onDismiss,
+  submitLabel = "✓ 저장하고 4대 업무 바로 시작하기",
+  dismissLabel = "먼저 둘러보기",
   onDraftProgressChange,
 }: QuickStatutorySetupCardProps) {
   const router = useRouter();
@@ -81,6 +85,26 @@ export function QuickStatutorySetupCard({
       }),
     [company, officeAddress, phone, officeRegNumber, effectiveRepresentative, displayName],
   );
+
+  useEffect(() => {
+    const next = statutory.initialValues;
+    if (next.displayName && !displayName) setDisplayName(next.displayName);
+    if (next.company && !company) setCompany(next.company);
+    if (next.representativeName && !representativeName) {
+      setRepresentativeName(next.representativeName);
+    }
+    if (next.officeRegNumber && !officeRegNumber) setOfficeRegNumber(next.officeRegNumber);
+    if (next.officeAddress && !officeAddress) setOfficeAddress(next.officeAddress);
+    if (next.phone && !phone) setPhone(next.phone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    statutory.initialValues.displayName,
+    statutory.initialValues.company,
+    statutory.initialValues.representativeName,
+    statutory.initialValues.officeRegNumber,
+    statutory.initialValues.officeAddress,
+    statutory.initialValues.phone,
+  ]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -421,7 +445,7 @@ export function QuickStatutorySetupCard({
             disabled={saving}
             className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-bold text-[#3A3A3C] transition-colors cursor-pointer disabled:opacity-50"
           >
-            먼저 둘러보기
+            {dismissLabel}
           </button>
           <button
             type="submit"
@@ -429,7 +453,7 @@ export function QuickStatutorySetupCard({
             disabled={saving}
             className="inline-flex flex-1 sm:flex-none min-h-[48px] items-center justify-center rounded-xl bg-blue-700 hover:bg-blue-800 px-6 py-2.5 text-base font-extrabold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-60"
           >
-            {saving ? "저장 중..." : "✓ 저장하고 4대 업무 바로 시작하기"}
+            {saving ? "저장 중..." : submitLabel}
           </button>
         </div>
       </form>

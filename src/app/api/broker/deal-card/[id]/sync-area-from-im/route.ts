@@ -7,7 +7,10 @@ import {
   isPyungInBand,
   parseDealCardAreaSpec,
 } from "@/lib/deal-card/area-band-reconcile";
-import { formatAreaBandFromPyung } from "@/lib/deal-card/format-area-band";
+import {
+  formatAreaBandFromPyung,
+  formatPrefixedAreaBandFromPyung,
+} from "@/lib/deal-card/format-area-band";
 import {
   computeCard4Hash,
   type Card4Data,
@@ -27,9 +30,77 @@ const log = createModuleLogger("sync-area-from-im");
 const SyncAreaRequestSchema = z.object({
   targetGfaSqm: z.number().positive().finite().optional(),
   targetGfaPyung: z.number().positive().finite().optional(),
+  targetLandAreaSqm: z.number().positive().finite().optional(),
   targetLandAreaPyung: z.number().positive().finite().optional(),
   source: z.enum(["register", "im_confirmed"]).optional(),
 });
+
+function resolveLandOrGfaSync(
+  existingCard4: Partial<Card4Data>,
+  params: {
+    targetGfaSqm?: number;
+    targetGfaPyung?: number;
+    targetLandAreaSqm?: number;
+    targetLandAreaPyung?: number;
+  },
+):
+  | {
+      ok: true;
+      areaKind: "land" | "gfa";
+      areaBand: string;
+      gfaPyung?: number;
+      landAreaPyung?: number;
+    }
+  | { ok: false; status: number; error: string } {
+  const existingRawArea = String(existingCard4.area || "").trim();
+  const isLandCard =
+    /(?:토지|대지)/.test(existingRawArea) ||
+    (existingCard4.posture === "value_add" && !/(?:연면적|건평)/.test(existingRawArea));
+
+  const gfaPyung = params.targetGfaPyung
+    ? Number(params.targetGfaPyung.toFixed(1))
+    : params.targetGfaSqm
+      ? Number((params.targetGfaSqm / 3.305785).toFixed(1))
+      : undefined;
+  const landAreaPyung = params.targetLandAreaPyung
+    ? Number(params.targetLandAreaPyung.toFixed(1))
+    : params.targetLandAreaSqm
+      ? Number((params.targetLandAreaSqm / 3.305785).toFixed(1))
+      : undefined;
+
+  if (isLandCard && landAreaPyung && landAreaPyung > 0) {
+    const areaBand = formatPrefixedAreaBandFromPyung(landAreaPyung, "land");
+    const parsedBand = parseDealCardAreaSpec(areaBand);
+    if (parsedBand.kind !== "band" || !isPyungInBand(landAreaPyung, parsedBand)) {
+      return { ok: false, status: 500, error: "대지면적 구간 계산 중 정합성 오류가 발생했습니다." };
+    }
+    return { ok: true, areaKind: "land", areaBand, landAreaPyung, gfaPyung };
+  }
+
+  if (gfaPyung && gfaPyung > 0) {
+    const areaBand = formatAreaBandFromPyung(gfaPyung);
+    const parsedBand = parseDealCardAreaSpec(areaBand);
+    if (parsedBand.kind !== "band" || !isPyungInBand(gfaPyung, parsedBand)) {
+      return { ok: false, status: 500, error: "연면적 구간 계산 중 정합성 오류가 발생했습니다." };
+    }
+    return { ok: true, areaKind: "gfa", areaBand, gfaPyung, landAreaPyung };
+  }
+
+  if (landAreaPyung && landAreaPyung > 0) {
+    const areaBand = formatPrefixedAreaBandFromPyung(landAreaPyung, "land");
+    const parsedBand = parseDealCardAreaSpec(areaBand);
+    if (parsedBand.kind !== "band" || !isPyungInBand(landAreaPyung, parsedBand)) {
+      return { ok: false, status: 500, error: "대지면적 구간 계산 중 정합성 오류가 발생했습니다." };
+    }
+    return { ok: true, areaKind: "land", areaBand, landAreaPyung, gfaPyung };
+  }
+
+  return {
+    ok: false,
+    status: 400,
+    error: "기준 면적(targetGfaPyung/targetGfaSqm 또는 targetLandAreaPyung/targetLandAreaSqm)이 필요합니다.",
+  };
+}
 
 export async function POST(
   req: NextRequest,
@@ -59,23 +130,11 @@ export async function POST(
     );
   }
 
-  const { targetGfaSqm, targetGfaPyung, targetLandAreaPyung } = parsedBody.data;
-  if (!targetGfaPyung && !targetGfaSqm) {
+  const { targetGfaSqm, targetGfaPyung, targetLandAreaSqm, targetLandAreaPyung } = parsedBody.data;
+  if (!targetGfaPyung && !targetGfaSqm && !targetLandAreaPyung && !targetLandAreaSqm) {
     return NextResponse.json(
-      { ok: false, error: "기준 연면적(targetGfaPyung 또는 targetGfaSqm)이 필요합니다." },
+      { ok: false, error: "기준 면적(targetGfaPyung/Sqm 또는 targetLandAreaPyung/Sqm)이 필요합니다." },
       { status: 400 },
-    );
-  }
-
-  const gfaPyung = targetGfaPyung
-    ? Number(targetGfaPyung.toFixed(1))
-    : Number((targetGfaSqm! / 3.305785).toFixed(1));
-  const areaBand = formatAreaBandFromPyung(gfaPyung);
-  const parsedBand = parseDealCardAreaSpec(areaBand);
-  if (parsedBand.kind !== "band" || !isPyungInBand(gfaPyung, parsedBand)) {
-    return NextResponse.json(
-      { ok: false, error: "연면적 구간 계산 중 정합성 오류가 발생했습니다." },
-      { status: 500 },
     );
   }
 
@@ -93,6 +152,16 @@ export async function POST(
     }
     const existingPayload = (wsItem.draftPayload ?? {}) as Record<string, unknown>;
     const existingCard4 = ((existingPayload.card4 ?? existingPayload) as Partial<Card4Data>) || {};
+    const syncRes = resolveLandOrGfaSync(existingCard4, {
+      targetGfaSqm,
+      targetGfaPyung,
+      targetLandAreaSqm,
+      targetLandAreaPyung,
+    });
+    if (!syncRes.ok) {
+      return NextResponse.json({ ok: false, error: syncRes.error }, { status: syncRes.status });
+    }
+    const { areaKind, areaBand, gfaPyung, landAreaPyung } = syncRes;
     const prevVersion =
       typeof existingCard4.card4_version === "number" ? existingCard4.card4_version : 1;
     const nextVersion = prevVersion + 1;
@@ -100,12 +169,12 @@ export async function POST(
     const nextCard4: Partial<Card4Data> = {
       ...existingCard4,
       area: areaBand,
-      gfaPyung,
+      ...(typeof gfaPyung === "number" && gfaPyung > 0 ? { gfaPyung } : {}),
       // Protect broker-confirmed headline and building use from being overwritten during area-only sync
       ...(existingCard4.headline ? { headline: existingCard4.headline } : {}),
       ...(existingCard4.use ? { use: existingCard4.use } : {}),
-      ...(typeof targetLandAreaPyung === "number" && targetLandAreaPyung > 0
-        ? { landAreaPyung: Number(targetLandAreaPyung.toFixed(1)) }
+      ...(typeof landAreaPyung === "number" && landAreaPyung > 0
+        ? { landAreaPyung }
         : {}),
       card4_version: nextVersion,
     };
@@ -118,7 +187,8 @@ export async function POST(
     const nextPayload: Record<string, unknown> = {
       ...existingPayload,
       area: areaBand,
-      gfaPyung,
+      ...(typeof gfaPyung === "number" && gfaPyung > 0 ? { gfaPyung } : {}),
+      ...(typeof landAreaPyung === "number" && landAreaPyung > 0 ? { landAreaPyung } : {}),
       card4: nextCard4,
       hasUnpublishedEdits: isPublishedOrSent
         ? true
@@ -139,15 +209,17 @@ export async function POST(
     });
 
     log.info(
-      { dealId, ownerId: userId, areaBand, gfaPyung, source: parsedBody.data.source ?? "im_confirmed" },
-      "Synced dealcard area band from confirmed IM/register GFA",
+      { dealId, ownerId: userId, areaKind, areaBand, gfaPyung, landAreaPyung, source: parsedBody.data.source ?? "im_confirmed" },
+      "Synced dealcard area band from confirmed IM/register",
     );
 
     return NextResponse.json({
       ok: true,
       dealId,
+      areaKind,
       areaBand,
       gfaPyung,
+      landAreaPyung,
       card4Version: nextVersion,
       hasUnpublishedEdits: isPublishedOrSent,
     });
@@ -168,15 +240,23 @@ export async function POST(
   }
 
   const existingCard4 = ((quickRec as unknown as { card4?: Partial<Card4Data> }).card4 ?? {}) as Partial<Card4Data>;
+  const syncRes = resolveLandOrGfaSync(existingCard4, {
+    targetGfaSqm,
+    targetGfaPyung,
+    targetLandAreaSqm,
+    targetLandAreaPyung,
+  });
+  if (!syncRes.ok) {
+    return NextResponse.json({ ok: false, error: syncRes.error }, { status: syncRes.status });
+  }
+  const { areaKind, areaBand, gfaPyung, landAreaPyung } = syncRes;
   const nextVersion =
     (typeof existingCard4.card4_version === "number" ? existingCard4.card4_version : 1) + 1;
   const nextCard4: Partial<Card4Data> = {
     ...existingCard4,
     area: areaBand,
-    gfaPyung,
-    ...(typeof targetLandAreaPyung === "number" && targetLandAreaPyung > 0
-      ? { landAreaPyung: Number(targetLandAreaPyung.toFixed(1)) }
-      : {}),
+    ...(typeof gfaPyung === "number" && gfaPyung > 0 ? { gfaPyung } : {}),
+    ...(typeof landAreaPyung === "number" && landAreaPyung > 0 ? { landAreaPyung } : {}),
     card4_version: nextVersion,
   };
   await updateQuickImCard4(dealId, nextCard4 as Card4Data);
@@ -184,8 +264,10 @@ export async function POST(
   return NextResponse.json({
     ok: true,
     dealId,
+    areaKind,
     areaBand,
     gfaPyung,
+    landAreaPyung,
     card4Version: nextVersion,
     hasUnpublishedEdits: true,
   });

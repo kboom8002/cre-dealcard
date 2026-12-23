@@ -135,6 +135,7 @@ export interface ImEditorPanelsProps {
   onSyncDealCardArea?: () => void;
   onDetachAsNewIm?: () => void;
   onRefreshStaleHighlights?: () => void;
+  onAutoMaskAndRetryPptx?: () => void;
   onClearActionAlert: () => void;
   onNotifyEditorFocus: (unitId: string) => void;
   onCreateNew: () => void;
@@ -326,6 +327,7 @@ export function ImEditorPanels({
   onSyncDealCardArea,
   onDetachAsNewIm,
   onRefreshStaleHighlights,
+  onAutoMaskAndRetryPptx,
   onClearActionAlert,
   onNotifyEditorFocus,
   onCreateNew,
@@ -850,6 +852,7 @@ export function ImEditorPanels({
         onSyncDealCardArea={onSyncDealCardArea}
         onDetachAsNewIm={onDetachAsNewIm}
         onRefreshStaleHighlights={onRefreshStaleHighlights}
+        onAutoMaskAndRetryPptx={onAutoMaskAndRetryPptx}
       />
 
       {currentItem?.status === "published" && UUID_REGEX.test(currentItem.buildingId) && (
@@ -3512,7 +3515,7 @@ export function ImEditorPanels({
               data-testid="im-step-heading-media_publish"
               className="focus:outline-none"
             >
-              건물 사진 첨부 · 발행
+              건물 사진 넣고 완성하기
             </span>
           }
           headerAction={activeEditorTab === "media_publish" ? selectedItemActionsNode : undefined}
@@ -3605,7 +3608,7 @@ export function ImEditorPanels({
                 data-testid="im-photo-select-btn"
                 aria-label="사진 선택 (+ 사진 추가)"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full min-h-[53px] px-4 py-2.5 rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-base font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                className="w-full min-h-[53px] px-4 py-2.5 rounded-[10px] border-2 border-[#1D4ED8] bg-white hover:bg-blue-50 text-[#1D4ED8] text-base font-bold shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
               >
                 + 사진 추가
               </button>

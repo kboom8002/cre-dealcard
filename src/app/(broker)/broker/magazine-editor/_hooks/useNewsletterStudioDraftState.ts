@@ -424,6 +424,7 @@ export function useNewsletterStudioDraftState() {
   const [brokerPhone, setBrokerPhone] = useState<string>("");
   const [brokerRegNumber, setBrokerRegNumber] = useState<string>("");
   const [brokerOfficeAddress, setBrokerOfficeAddress] = useState<string>("");
+  const [brokerRepresentativeName, setBrokerRepresentativeName] = useState<string>("");
   const [headline, setHeadline] = useState<string>("");
   const [summary, setSummary] = useState<string>("");
   const [briefingTitle, setBriefingTitle] = useState<string>("");
@@ -1556,6 +1557,7 @@ export function useNewsletterStudioDraftState() {
             if (typeof edJson.brokerPhone === "string") setBrokerPhone(edJson.brokerPhone);
             if (typeof edJson.brokerRegNumber === "string") setBrokerRegNumber(edJson.brokerRegNumber);
             if (typeof edJson.brokerOfficeAddress === "string") setBrokerOfficeAddress(edJson.brokerOfficeAddress);
+            if (typeof edJson.brokerRepresentativeName === "string") setBrokerRepresentativeName(edJson.brokerRepresentativeName);
             if (typeof edJson.subscriberCount === "number") {
               setSubscriberCount(edJson.subscriberCount);
             }
@@ -3119,6 +3121,7 @@ export function useNewsletterStudioDraftState() {
     brokerPhone,
     brokerRegNumber,
     brokerOfficeAddress,
+    brokerRepresentativeName,
     headline,
     setHeadline,
     aiAlternativeHeadlines,

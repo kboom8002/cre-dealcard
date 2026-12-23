@@ -683,26 +683,36 @@ export default function BrokerProfilePage() {
 
         <fieldset disabled={loading} className="w-full min-w-0 border-0 p-0 m-0 space-y-6 disabled:opacity-75 transition-opacity">
 
-        {/* 60대 중개인 친화 안내 배너: 어디에 인쇄/표시되는지 명확히 설명 */}
-        <div data-testid="profile-where-it-shows-banner">
-          <FieldCoachBanner
-            headline="🏛️ 중개사무소 정보 인쇄 위치 및 명함 등록 안내"
-            guidance={
-              <ul className="space-y-1 text-sm text-slate-800 leading-relaxed">
-                <li>• <strong>PPTX Slide 01 표지 &amp; Slide 10 문의/유의사항</strong>: 대표자 성함, 소재지, 직통 연락처, 상호, 개설등록번호 자동 인쇄</li>
-                <li>• <strong>카카오톡 딜카드 하단 명함 &amp; 고객 소식지 하단</strong>: 법정 5대 중개사무소 표시정보와 직통 전화 연결 배지로 표시</li>
-                <li>• 한 번만 정확히 등록해 두시면 모든 제안서와 고객용 화면에 법정 표시 규격으로 자동 반영됩니다.</li>
-              </ul>
-            }
-            sampleText="[표준 공인중개사무소 프로필 작성 가이드]&#10;상호: 양평 삼성 공인중개사사무소 (대표자: 김중개)&#10;소재지: 서울특별시 영등포구 양평로 00길 00, 1층&#10;직통전화: 본인 휴대폰 또는 사무실 대표번호&#10;개설등록번호: 개설등록증에 기재된 실제 등록번호 입력 (샘플 번호 저장 불가)"
-            sampleButtonLabel="✨ 한줄 소개 문구 예시 채우기"
-            onApplySample={() => {
-              if (!tagline) setTagline("강남·서초 꼬마빌딩 및 사옥 전문 20년 베테랑 중개");
-            }}
-            mistakeWarning="개설등록번호나 직통 연락처 오타가 나면 제안서를 받은 고객이 전화를 걸지 못하거나 공인중개사법상 표시광고 위반 소지가 생길 수 있으니, 등록증상의 번호와 정확히 일치하는지 한 번 더 확인해 주세요."
-            variant="amber"
-          />
-        </div>
+        {/* 60대 중개인 친화 안내 배너: 미완료 시에는 입력칸이 첫 화면에 바로 보이도록 접어둔다 */}
+        <details
+          data-testid="profile-where-it-shows-banner"
+          open={statutoryCheck.completeness.isComplete}
+          className="rounded-2xl border border-amber-300/70 bg-amber-50/40"
+        >
+          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-extrabold text-amber-950 flex items-center justify-between min-h-[44px]">
+            <span>🏛️ 중개사무소 정보 인쇄 위치 및 명함 등록 안내</span>
+            <span className="text-xs font-bold text-amber-800">펼치기 / 접기</span>
+          </summary>
+          <div className="px-2 pb-2">
+            <FieldCoachBanner
+              headline="인쇄·표시 위치 안내"
+              guidance={
+                <ul className="space-y-1 text-sm text-slate-800 leading-relaxed">
+                  <li>• <strong>PPTX Slide 01 표지 &amp; Slide 10 문의/유의사항</strong>: 대표자 성함, 소재지, 직통 연락처, 상호, 개설등록번호 자동 인쇄</li>
+                  <li>• <strong>카카오톡 딜카드 하단 명함 &amp; 고객 소식지 하단</strong>: 법정 5대 중개사무소 표시정보와 직통 전화 연결 배지로 표시</li>
+                  <li>• 한 번만 정확히 등록해 두시면 모든 제안서와 고객용 화면에 법정 표시 규격으로 자동 반영됩니다.</li>
+                </ul>
+              }
+              sampleText="[표준 공인중개사무소 프로필 작성 가이드]&#10;상호: 양평 삼성 공인중개사사무소 (대표자: 김중개)&#10;소재지: 서울특별시 영등포구 양평로 00길 00, 1층&#10;직통전화: 본인 휴대폰 또는 사무실 대표번호&#10;개설등록번호: 개설등록증에 기재된 실제 등록번호 입력 (샘플 번호 저장 불가)"
+              sampleButtonLabel="✨ 한줄 소개 문구 예시 채우기"
+              onApplySample={() => {
+                if (!tagline) setTagline("강남·서초 꼬마빌딩 및 사옥 전문 20년 베테랑 중개");
+              }}
+              mistakeWarning="개설등록번호나 직통 연락처 오타가 나면 제안서를 받은 고객이 전화를 걸지 못하거나 공인중개사법상 표시광고 위반 소지가 생길 수 있으니, 등록증상의 번호와 정확히 일치하는지 한 번 더 확인해 주세요."
+              variant="amber"
+            />
+          </div>
+        </details>
 
         {/* Error / Success */}
         {error && (
@@ -1415,7 +1425,23 @@ export default function BrokerProfilePage() {
           </div>
         </section>
 
-        {/* Save Button */}
+        {/* Save Button + 인접 법정 누락·오류 안내 (모바일 390px 스크롤 없이 즉시 확인) */}
+        {(error || statutoryFieldError || (!loading && !statutoryCheck.completeness.isComplete)) && (
+          <div
+            role="alert"
+            data-testid="save-profile-inline-notice"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950 break-keep space-y-1"
+          >
+            {error && <p className="text-red-800">⚠️ {error}</p>}
+            {statutoryFieldError && <p className="text-red-800">⚠️ {statutoryFieldError.message}</p>}
+            {!loading && !statutoryCheck.completeness.isComplete && (
+              <p>
+                남은 필수 항목({statutoryCheck.completeness.filledCount}/{statutoryCheck.completeness.totalCount}):{" "}
+                {statutoryCheck.completeness.missingLabels.join(", ")}
+              </p>
+            )}
+          </div>
+        )}
         <button
           type="button"
           onClick={handleSave}

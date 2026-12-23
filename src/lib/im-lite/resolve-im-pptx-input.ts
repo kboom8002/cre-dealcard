@@ -43,6 +43,10 @@ import {
   sanitizeTextWithDisclosurePolicy,
   type DisclosureDenyTokens,
 } from '@/domain/building/mobile-im/export-leak-scanner';
+import {
+  scrubBodyForBlindPptxExport,
+  scrubBuildingForBlindPptxExport,
+} from '@/lib/im-lite/blind-pptx-scrubber';
 
 const log = createModuleLogger('resolve-im-render-request');
 
@@ -945,7 +949,13 @@ export async function resolveImLiteRenderRequest(
   });
 
   // Strip raw internal-only fields (including private_broker_memo) from renderBody copy before passing to renderer
-  const projectedRenderBody: Record<string, any> = stripPrivateBrokerMemoFromBody(renderBody);
+  const rawProjectedRenderBody: Record<string, any> = stripPrivateBrokerMemoFromBody(renderBody);
+  const projectedRenderBody: Record<string, any> = scrubBodyForBlindPptxExport(
+    rawProjectedRenderBody,
+    disclosurePolicy,
+    disclosureDenyTokens,
+  );
+  const safeBuildingForRender = scrubBuildingForBlindPptxExport(building, disclosurePolicy);
   delete projectedRenderBody.private_memo;
   delete projectedRenderBody.privateMemo;
   delete projectedRenderBody.internal_memo;
@@ -1033,7 +1043,7 @@ export async function resolveImLiteRenderRequest(
         doc.created_at ||
         '2026-01-01T00:00:00.000Z',
     } as any,
-    building: building || undefined,
+    building: safeBuildingForRender || undefined,
     broker: effectiveBroker || undefined,
     watermark: shouldWatermark
       ? {

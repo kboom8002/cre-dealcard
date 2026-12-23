@@ -215,6 +215,21 @@ export async function POST(req: NextRequest) {
   let elevatorCountNum: number | undefined;
   let registerBldName = memoExtracted.buildingName || "";
   let registerFloorsRaw: Array<Record<string, any>> | undefined;
+  let registerPlatAreaSqm = 0;
+  let ledgerConflictCandidate:
+    | {
+        gfaSqm?: number;
+        platAreaSqm?: number;
+        floorsAbove?: number;
+        floorsBelow?: number;
+        buildingName?: string;
+        mainUsage?: string;
+      }
+    | undefined;
+  const stationWalkMatch = memoText.match(/([가-힣0-9]+역)\s*(?:도보\s*)?(\d{1,2})\s*분/);
+  const memoTransportNote = stationWalkMatch
+    ? `${stationWalkMatch[1]} 도보 약 ${stationWalkMatch[2]}분 (중개인 메모 기준)`
+    : "";
 
   if (resolvedExactAddress) {
     try {
@@ -250,27 +265,63 @@ export async function POST(req: NextRequest) {
           ]);
 
           if (bldReg) {
-            ledgerApplied = true;
-            if (bldReg.totalArea > 0) gfaSqmNum = Math.round(bldReg.totalArea * 100) / 100;
-            if (bldReg.platArea > 0) landAreaSqmNum = Math.round(bldReg.platArea * 100) / 100;
-            if (bldReg.useAprDay) {
-              completionDateStr = formatUseAprDay(bldReg.useAprDay);
-            }
-            if (bldReg.floorsAbove > 0) floorsAboveNum = bldReg.floorsAbove;
-            if (bldReg.floorsBelow > 0) floorsBelowNum = bldReg.floorsBelow;
-            if (bldReg.bcRat > 0) bcrPctNum = bldReg.bcRat;
-            if (bldReg.vlRat > 0) farPctNum = bldReg.vlRat;
-            if (typeof bldReg.parkingCount === "number" && bldReg.parkingCount > 0) {
-              parkingTotalNum = bldReg.parkingCount;
-            }
-            if (typeof bldReg.elevatorCount === "number" && bldReg.elevatorCount > 0) {
-              elevatorCountNum = bldReg.elevatorCount;
-            }
-            if (bldReg.buildingName && bldReg.buildingName.trim()) {
-              registerBldName = bldReg.buildingName.trim();
-            }
-            if (Array.isArray(bldReg.floors) && bldReg.floors.length > 0) {
-              registerFloorsRaw = bldReg.floors;
+            if (bldReg.platArea > 0) registerPlatAreaSqm = Math.round(bldReg.platArea * 100) / 100;
+            // Wave 8B (Policy 1-A): 메모에 명시된 연면적/층수와 건축물대장 조회 결과가 ≥30% 또는 ≥2층
+            // 차이 날 경우, 메모 수치를 초기 기본값으로 유지하고 거짓 '검증필' 배지를 차단한다.
+            const hasGfaConflict =
+              Boolean(memoExtracted.gfaSqm && memoExtracted.gfaSqm > 0) &&
+              bldReg.totalArea > 0 &&
+              Math.abs(bldReg.totalArea - (memoExtracted.gfaSqm || 0)) /
+                Math.max(1, memoExtracted.gfaSqm || 1) >=
+                0.3;
+            const hasFloorConflict =
+              parsedMemoFloorsAbove > 0 &&
+              bldReg.floorsAbove > 0 &&
+              Math.abs(bldReg.floorsAbove - parsedMemoFloorsAbove) >= 2;
+            const hasRegisterConflict = hasGfaConflict || hasFloorConflict;
+
+            if (hasRegisterConflict) {
+              ledgerApplied = false;
+              ledgerConflictCandidate = {
+                ...(bldReg.totalArea > 0 ? { gfaSqm: Math.round(bldReg.totalArea * 100) / 100 } : {}),
+                ...(bldReg.platArea > 0 ? { platAreaSqm: Math.round(bldReg.platArea * 100) / 100 } : {}),
+                ...(bldReg.floorsAbove > 0 ? { floorsAbove: bldReg.floorsAbove } : {}),
+                ...(bldReg.floorsBelow > 0 ? { floorsBelow: bldReg.floorsBelow } : {}),
+                ...(bldReg.buildingName?.trim() ? { buildingName: bldReg.buildingName.trim() } : {}),
+                ...(bldReg.mainPurpose?.trim() ? { mainUsage: bldReg.mainPurpose.trim() } : {}),
+              };
+              if (memoExtracted.gfaSqm && memoExtracted.gfaSqm > 0) {
+                gfaSqmNum = Math.round(memoExtracted.gfaSqm * 100) / 100;
+              }
+              if (parsedMemoFloorsAbove > 0) floorsAboveNum = parsedMemoFloorsAbove;
+              if (parsedMemoFloorsBelow > 0) floorsBelowNum = parsedMemoFloorsBelow;
+              if (bldReg.buildingName && bldReg.buildingName.trim()) {
+                registerBldName = bldReg.buildingName.trim();
+              }
+              registerFloorsRaw = undefined;
+            } else {
+              ledgerApplied = true;
+              if (bldReg.totalArea > 0) gfaSqmNum = Math.round(bldReg.totalArea * 100) / 100;
+              if (bldReg.platArea > 0) landAreaSqmNum = Math.round(bldReg.platArea * 100) / 100;
+              if (bldReg.useAprDay) {
+                completionDateStr = formatUseAprDay(bldReg.useAprDay);
+              }
+              if (bldReg.floorsAbove > 0) floorsAboveNum = bldReg.floorsAbove;
+              if (bldReg.floorsBelow > 0) floorsBelowNum = bldReg.floorsBelow;
+              if (bldReg.bcRat > 0) bcrPctNum = bldReg.bcRat;
+              if (bldReg.vlRat > 0) farPctNum = bldReg.vlRat;
+              if (typeof bldReg.parkingCount === "number" && bldReg.parkingCount > 0) {
+                parkingTotalNum = bldReg.parkingCount;
+              }
+              if (typeof bldReg.elevatorCount === "number" && bldReg.elevatorCount > 0) {
+                elevatorCountNum = bldReg.elevatorCount;
+              }
+              if (bldReg.buildingName && bldReg.buildingName.trim()) {
+                registerBldName = bldReg.buildingName.trim();
+              }
+              if (Array.isArray(bldReg.floors) && bldReg.floors.length > 0) {
+                registerFloorsRaw = bldReg.floors;
+              }
             }
           }
           if (landUse?.zoningDistrict && landUse.zoningDistrict.trim()) {
@@ -291,10 +342,11 @@ export async function POST(req: NextRequest) {
     floorsAboveNum,
     floorsBelowNum,
   );
-  // Preserve explicit memo floor-level / jeonse / rent-free / vacant / summary leases instead of discarding them to 0/unconfirmed
+  // Preserve explicit memo floor-level / jeonse / rent-free / vacant / handover-owner / summary leases
   const memoVacantFloors: Array<Record<string, any>> = [];
-  for (const vm of memoText.matchAll(/(?:지하\s*(\d+)\s*층|B(\d+)|(\d+)\s*층|(\d+)\s*F)\s*(?:\([^)]*\)\s*)?공실/gi)) {
+  for (const vm of memoText.matchAll(/(?:지하\s*(\d+)\s*층|B(\d+)|(\d+)\s*층|(\d+)\s*F)(?=[\s(/,;·]|$)[^/;\n]{0,40}?공실/gi)) {
     const label = vm[1] ? `B${vm[1]}` : vm[2] ? `B${vm[2]}` : `${vm[3] || vm[4]}F`;
+    if (/공실\s*(?:없|0|율)/.test(vm[0])) continue;
     if (!memoVacantFloors.some((r) => r.floor === label)) {
       memoVacantFloors.push({
         floor: label,
@@ -340,12 +392,10 @@ export async function POST(req: NextRequest) {
         })()
       : ledgerScaffold;
 
+  // Wave 8B (Policy 1-A / P04-F16): 사유 건물명(registerBldName)은 블라인드 기본 제목에 넣지 않는다.
   const imTitle =
-    (registerBldName
-      ? `${String(card4.region || "").trim()} ${registerBldName}`.trim()
-      : "") ||
-    `${String(card4.region || "").trim()} ${String(card4.use || "매물").trim()} 제안서`.trim() ||
-    dealcardWs.title ||
+    `${String(card4.region || "").trim()} ${String(card4.use || "빌딩").trim()} 제안서`.trim() ||
+    stripLotNumberForPublicCopy(dealcardWs.title || "") ||
     "새 제안서(IM)";
 
   const imPosture = mapDealCardPostureToIm(card4.posture);
@@ -424,10 +474,38 @@ export async function POST(req: NextRequest) {
         }
       }
       if (extraParcels.length > 0) {
-        const primaryM2 =
-          landAreaSqmNum > 0
-            ? landAreaSqmNum
-            : undefined;
+        const subSumM2 =
+          Math.round(
+            extraParcels.reduce((acc, p) => acc + (Number(p.areaM2) || 0), 0) * 100
+          ) / 100;
+        const memoStatesCombinedLand =
+          /(?:대지|토지)\s*(?:\d+\s*필지\s*)?(?:합계|합산|총)|합계\s*[\d,.]+\s*(?:평|㎡|m2)|\d+\s*필지\s*합계/i.test(
+            memoText
+          );
+        let primaryM2: number | undefined;
+        if (
+          memoStatesCombinedLand &&
+          memoExtracted.landAreaSqm &&
+          memoExtracted.landAreaSqm > 0 &&
+          (!registerPlatAreaSqm || Math.abs(registerPlatAreaSqm - memoExtracted.landAreaSqm) > 5)
+        ) {
+          // Case A: 메모가 합계 대지(예: 158평)를 명시한 경우 주필지 = 합계 - 부필지 (226평 이중합산 차단)
+          landAreaSqmNum = Math.round(memoExtracted.landAreaSqm * 100) / 100;
+          primaryM2 =
+            subSumM2 > 0 && landAreaSqmNum > subSumM2
+              ? Math.round((landAreaSqmNum - subSumM2) * 100) / 100
+              : landAreaSqmNum;
+        } else if (registerPlatAreaSqm > 0 && !memoStatesCombinedLand) {
+          // Case B: 대장이 주필지 단일 면적(예: 250평)만 돌려준 경우 합계 = 주필지 + 부필지 (초기 로드 불일치 차단)
+          primaryM2 = registerPlatAreaSqm;
+          if (subSumM2 > 0) {
+            landAreaSqmNum = Math.round((primaryM2 + subSumM2) * 100) / 100;
+          }
+        } else if (!registerPlatAreaSqm && subSumM2 > 0 && landAreaSqmNum > subSumM2) {
+          primaryM2 = Math.round((landAreaSqmNum - subSumM2) * 100) / 100;
+        } else {
+          primaryM2 = landAreaSqmNum > 0 ? landAreaSqmNum : undefined;
+        }
         extraParcels.unshift({
           jibun: `${dongPart} ${primaryLot}`,
           ...(resolvedPnuOut ? { pnu: resolvedPnuOut } : {}),
@@ -467,6 +545,10 @@ export async function POST(req: NextRequest) {
     ...(farPctNum ? { farPct: farPctNum } : {}),
     ...(parkingTotalNum !== undefined ? { parkingTotal: parkingTotalNum } : {}),
     ...(elevatorCountNum !== undefined ? { elevatorCount: elevatorCountNum } : {}),
+    ...(registerBldName ? { internalBuildingName: registerBldName } : {}),
+    ...(memoTransportNote ? { transportNote: memoTransportNote } : {}),
+    ...(ledgerConflictCandidate ? { ledgerConflictCandidate } : {}),
+    ledgerApplied,
     handoverNote: "",
     axiosHighlights,
     photoNames: [],

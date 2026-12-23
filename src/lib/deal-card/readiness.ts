@@ -399,8 +399,7 @@ export function formatPublicBlindAreaBand(
   const p = Math.round(pyung);
   let band: number;
   if (p < 20) band = Math.max(10, Math.floor(p / 5) * 5);
-  else if (p < 100) band = Math.floor(p / 10) * 10;
-  else if (p < 500) band = Math.floor(p / 20) * 20;
+  else if (p < 500) band = Math.floor(p / 10) * 10;
   else if (p < 1000) band = Math.floor(p / 50) * 50;
   else band = Math.floor(p / 100) * 100;
   return `${prefix} 약 ${band.toLocaleString('ko-KR')}평대`;

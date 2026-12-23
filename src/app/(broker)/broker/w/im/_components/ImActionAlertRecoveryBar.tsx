@@ -19,6 +19,7 @@ export interface ImActionAlertRecoveryBarProps {
   onSyncDealCardArea?: () => void;
   onDetachAsNewIm?: () => void;
   onRefreshStaleHighlights?: () => void;
+  onAutoMaskAndRetryPptx?: () => void;
 }
 
 /**
@@ -43,6 +44,7 @@ export function ImActionAlertRecoveryBar({
   onSyncDealCardArea,
   onDetachAsNewIm,
   onRefreshStaleHighlights,
+  onAutoMaskAndRetryPptx,
 }: ImActionAlertRecoveryBarProps) {
   if (!actionAlert) return null;
 
@@ -52,6 +54,7 @@ export function ImActionAlertRecoveryBar({
   const isRentRollIncomplete = actionAlertCode === "IM_RENTROLL_AMOUNTS_INCOMPLETE";
   const isAreaMismatch = actionAlertCode === "AREA_BAND_MISMATCH";
   const isStaleHighlights = actionAlertCode === "IM_STALE_HIGHLIGHT_NUMBERS";
+  const isExportLeak = actionAlertCode === "EXPORT_LEAK_DETECTED";
 
   const roundedPyung =
     typeof imGfaPyung === "number" && Number.isFinite(imGfaPyung) && imGfaPyung > 0
@@ -190,6 +193,20 @@ export function ImActionAlertRecoveryBar({
             className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-md bg-[#1E40AF] hover:bg-[#1D4ED8] disabled:opacity-60 text-white text-sm font-extrabold transition cursor-pointer"
           >
             최신 매가·수익률 기준으로 핵심 장점 숫자 다시 맞추기
+          </button>
+        </div>
+      )}
+
+      {isExportLeak && onAutoMaskAndRetryPptx && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isRecovering}
+            data-testid="im-422-auto-mask-pptx-btn"
+            onClick={onAutoMaskAndRetryPptx}
+            className="inline-flex items-center justify-center min-h-[56px] px-5 py-2.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-base font-extrabold transition cursor-pointer"
+          >
+            비공개 지번·건물명 자동 가리고 발표자료 다시 받기
           </button>
         </div>
       )}

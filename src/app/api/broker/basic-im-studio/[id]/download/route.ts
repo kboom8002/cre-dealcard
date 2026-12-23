@@ -26,6 +26,10 @@ import {
   scanPdfBufferForLeaks,
   scanPptxBufferForLeaks,
 } from '@/domain/building/mobile-im/export-leak-scanner';
+import {
+  scrubBodyForBlindPptxExport,
+  scrubBuildingForBlindPptxExport,
+} from '@/lib/im-lite/blind-pptx-scrubber';
 
 export const maxDuration = 300;
 
@@ -481,7 +485,12 @@ export async function GET(
       ) ||
       'Basic IM';
 
-    const sanitizedBody = stripPrivateBrokerMemoFromBody(fullBody);
+    const sanitizedBody = scrubBodyForBlindPptxExport(
+      stripPrivateBrokerMemoFromBody(fullBody),
+      disclosurePolicy,
+      disclosureDenyTokens,
+    );
+    const safeBuildingForExport = scrubBuildingForBlindPptxExport(building, disclosurePolicy);
     const isBlindExport = Boolean(
       fullBody.is_blind ||
         fullBody.isBlind ||
@@ -518,7 +527,7 @@ export async function GET(
         body: sanitizedBody,
         sections: baseBody.sections,
       },
-      building: building || undefined,
+      building: safeBuildingForExport || undefined,
       broker: effectiveBroker,
       provenance: baseBody.provenance ?? {},
       supabase,

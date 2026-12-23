@@ -1041,6 +1041,7 @@ function MagazineEditorWorkspace() {
         showMarketTempBadge={s.showMarketTempBadge}
         headline={s.headline}
         brokerName={s.brokerName}
+        brokerRepresentativeName={s.brokerRepresentativeName}
         brokerOffice={s.brokerOffice}
         brokerPhone={s.brokerPhone}
         brokerRegNumber={s.brokerRegNumber}

@@ -1193,7 +1193,14 @@ export function MobileIMViewer({
       .join(" · ");
   }, [initialDoc]);
 
+  const memoTransportNote = String(
+    (initialDoc as any)?.transportNote ||
+      (initialDoc as any)?.ssotSummary?.transport_note ||
+      (initialDoc as any)?.ssot_summary?.transport_note ||
+      ""
+  ).trim();
   const locationTransport =
+    memoTransportNote ||
     locationSec?.data?.transportAccessibility ||
     `${basicDoc.facts.address} 핵심 권역 내 위치하여 대중교통 및 주요 간선도로 접근성이 우수합니다.`;
   const locationRoad =
@@ -2193,14 +2200,14 @@ export function MobileIMViewer({
             한눈에 보는 핵심 숫자 6가지
           </h2>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 min-[440px]:grid-cols-2 sm:grid-cols-3 gap-3">
             {(summarySec?.data?.metrics || []).map((m: any, idx: number) => {
               const displayMetricVal =
                 m.label === "매매 희망가" && askingManwon > 0 ? priceLabel : m.value;
               return (
-                <div key={idx} className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] text-center">
-                  <span className="text-sm font-semibold text-[#64748B] block mb-0.5">{m.label}</span>
-                  <strong className="text-base font-extrabold text-[#0F172A] tabular-nums block">
+                <div key={idx} className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] text-center min-w-0">
+                  <span className="text-sm font-semibold text-[#64748B] block mb-0.5 break-keep">{m.label}</span>
+                  <strong className="text-base font-extrabold text-[#0F172A] tabular-nums block whitespace-nowrap">
                     {displayMetricVal}
                   </strong>
                 </div>
@@ -2250,11 +2257,12 @@ export function MobileIMViewer({
                 {overviewSec?.data?.mainUsage || basicDoc.facts.building.mainUsage}
               </span>
             </div>
-            <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
-              <span className="text-[#64748B]">연면적</span>
-              <span className="font-bold text-[#0F172A] tabular-nums">
-                {Number(basicDoc.facts.building.totalGrossAreaSqm || 0).toLocaleString("ko-KR")}㎡ (
-                {Number(basicDoc.facts.building.totalGrossAreaPyeong || 0).toLocaleString("ko-KR")}평)
+            <div className="flex justify-between gap-2 p-2.5 border-b border-[#F1F5F9]">
+              <span className="text-[#64748B] shrink-0">연면적</span>
+              <span className="font-bold text-[#0F172A] tabular-nums text-right">
+                {Number(basicDoc.facts.building.totalGrossAreaSqm || 0) > 0
+                  ? `${Number(basicDoc.facts.building.totalGrossAreaSqm).toLocaleString("ko-KR")}㎡ (${Number(basicDoc.facts.building.totalGrossAreaPyeong || 0).toLocaleString("ko-KR")}평)`
+                  : "확인 중"}
               </span>
             </div>
             <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
@@ -2470,7 +2478,7 @@ export function MobileIMViewer({
           </div>
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">토지 이용 계획</h2>
-          <div className="grid grid-cols-2 gap-3 text-base">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-base">
             <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
               <span className="text-sm font-semibold text-[#64748B] block">
                 {multiParcels.length >= 2 ? `대지면적 (${multiParcels.length}필지 합계)` : "대지면적"}
@@ -2510,44 +2518,79 @@ export function MobileIMViewer({
           {multiParcels.length >= 2 && (
             <div
               data-testid="mobile-im-multiparcel-table"
-              className="overflow-x-auto rounded-md border border-[#CBD5E1]"
+              className="rounded-md border border-[#CBD5E1]"
             >
-              <table className="w-full text-left text-sm">
-                <thead className="bg-[#FAF9F5] border-b border-[#CBD5E1] font-bold text-[#0F172A]">
-                  <tr>
-                    <th className="py-2 px-3">필지(지번)</th>
-                    <th className="py-2 px-3">지목</th>
-                    <th className="py-2 px-3 text-right">면적</th>
-                    <th className="py-2 px-3 text-right">공시지가(㎡)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0]">
-                  {multiParcels.map((p: any, idx: number) => {
-                    const formattedLot =
-                      typeof p?.pnu === "string" ? formatPnuLotShortLabel(p.pnu) : "";
-                    const jibunText = disclosurePolicy.hideAddressDetail
-                      ? `필지 ${idx + 1} (번지 비공개)`
-                      : p?.jibun ||
-                        (formattedLot ? `${formattedLot}번지` : `필지 ${idx + 1}`);
-                    return (
-                      <tr key={p?.pnu || idx}>
-                        <td className="py-2 px-3 font-semibold text-[#0F172A]">{jibunText}</td>
-                        <td className="py-2 px-3 text-[#334155]">{p?.landCategory || "-"}</td>
-                        <td className="py-2 px-3 text-right tabular-nums text-[#0F172A]">
+              {/* Mobile stacked parcel cards (zero clipping at 390px @ 21px) */}
+              <div className="sm:hidden divide-y divide-[#E2E8F0]">
+                {multiParcels.map((p: any, idx: number) => {
+                  const formattedLot =
+                    typeof p?.pnu === "string" ? formatPnuLotShortLabel(p.pnu) : "";
+                  const jibunText = disclosurePolicy.hideAddressDetail
+                    ? `필지 ${idx + 1} (번지 비공개)`
+                    : p?.jibun ||
+                      (formattedLot ? `${formattedLot}번지` : `필지 ${idx + 1}`);
+                  return (
+                    <div key={p?.pnu || idx} className="p-3 space-y-1 text-sm">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[#0F172A] break-keep">{jibunText}</span>
+                        <span className="text-[#475569] shrink-0">지목: {p?.landCategory || "-"}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                        <span className="font-semibold text-[#0F172A]">
+                          면적:{" "}
                           {typeof p?.areaM2 === "number" && p.areaM2 > 0
                             ? `${Number(p.areaM2).toLocaleString()}㎡`
                             : "-"}
-                        </td>
-                        <td className="py-2 px-3 text-right tabular-nums text-[#334155]">
+                        </span>
+                        <span className="text-[#334155]">
+                          공시지가:{" "}
                           {typeof p?.officialPricePerM2 === "number" && p.officialPricePerM2 > 0
-                            ? `${Math.round(p.officialPricePerM2).toLocaleString()}원`
+                            ? `${Math.round(p.officialPricePerM2).toLocaleString()}원/㎡`
                             : "-"}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#FAF9F5] border-b border-[#CBD5E1] font-bold text-[#0F172A]">
+                    <tr>
+                      <th className="py-2 px-3">필지(지번)</th>
+                      <th className="py-2 px-3">지목</th>
+                      <th className="py-2 px-3 text-right">면적</th>
+                      <th className="py-2 px-3 text-right">공시지가(㎡)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0]">
+                    {multiParcels.map((p: any, idx: number) => {
+                      const formattedLot =
+                        typeof p?.pnu === "string" ? formatPnuLotShortLabel(p.pnu) : "";
+                      const jibunText = disclosurePolicy.hideAddressDetail
+                        ? `필지 ${idx + 1} (번지 비공개)`
+                        : p?.jibun ||
+                          (formattedLot ? `${formattedLot}번지` : `필지 ${idx + 1}`);
+                      return (
+                        <tr key={p?.pnu || idx}>
+                          <td className="py-2 px-3 font-semibold text-[#0F172A]">{jibunText}</td>
+                          <td className="py-2 px-3 text-[#334155]">{p?.landCategory || "-"}</td>
+                          <td className="py-2 px-3 text-right tabular-nums text-[#0F172A]">
+                            {typeof p?.areaM2 === "number" && p.areaM2 > 0
+                              ? `${Number(p.areaM2).toLocaleString()}㎡`
+                              : "-"}
+                          </td>
+                          <td className="py-2 px-3 text-right tabular-nums text-[#334155]">
+                            {typeof p?.officialPricePerM2 === "number" && p.officialPricePerM2 > 0
+                              ? `${Math.round(p.officialPricePerM2).toLocaleString()}원`
+                              : "-"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -2640,119 +2683,202 @@ export function MobileIMViewer({
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">층별 임대차 현황</h2>
 
-          <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] tabular-nums">
-            <table className="w-full text-left text-[15px] tabular-nums">
-              <thead className="bg-[#FAF9F5] border-b border-[#CBD5E1] font-bold text-[#0F172A]">
-                <tr>
-                  <th className="sticky left-0 z-10 bg-[#FAF9F5] py-2.5 px-2.5 sm:px-3 whitespace-nowrap">층</th>
-                  <th className="py-2.5 px-2.5 sm:px-3">
-                    {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
-                  </th>
-                  <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
-                  <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
-                  <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">만기</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
-                {rentRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-8 text-center text-sm text-[#64748B]">
-                      등록된 호실 임대차 정보가 없습니다.
-                    </td>
-                  </tr>
-                ) : (
-                  rentRows.map((r: any, idx: number) => {
-                    const floorLabel = r.floor || "-";
-                    const rawRowStatus = String(r.status || "").trim().toLowerCase();
-                    const hasExplicitDep =
-                      (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
-                      (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "") ||
-                      (r.depositKrw !== undefined && r.depositKrw !== null && r.depositKrw !== "");
-                    const hasExplicitRent =
-                      (r.monthlyRentManwon !== undefined && r.monthlyRentManwon !== null && r.monthlyRentManwon !== "") ||
-                      (r.monthly_rent_manwon !== undefined && r.monthly_rent_manwon !== null && r.monthly_rent_manwon !== "") ||
-                      (r.rentKrw !== undefined && r.rentKrw !== null && r.rentKrw !== "");
-                    const depManwon =
-                      r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== ""
-                        ? Number(r.depositManwon)
-                        : r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== ""
-                        ? Number(r.deposit_manwon)
-                        : Math.round((Number(r.depositKrw) || 0) / 10000);
-                    const rentManwon =
-                      r.monthlyRentManwon !== undefined
-                        ? Number(r.monthlyRentManwon)
-                        : Math.round((Number(r.rentKrw) || 0) / 10000);
-                    const isUnconfirmedRow =
-                      rawRowStatus === "unconfirmed" ||
-                      (rawRowStatus !== "vacant" &&
-                        rawRowStatus !== "owner" &&
-                        rawRowStatus !== "jeonse" &&
-                        !hasExplicitDep &&
-                        !hasExplicitRent) ||
-                      (rawRowStatus !== "vacant" &&
-                        rawRowStatus !== "owner" &&
-                        rawRowStatus !== "jeonse" &&
-                        depManwon === 0 &&
-                        rentManwon === 0 &&
-                        /미확인|확인\s*중/.test(String(r.note || r.use || "")));
-                    const useLabel = isUnconfirmedRow
-                      ? "확인 중"
-                      : rawRowStatus === "vacant"
-                      ? "공실"
-                      : rawRowStatus === "owner"
-                      ? "자가사용"
-                      : rawRowStatus === "jeonse"
-                      ? "전세"
-                      : maskImTenantDisplay(r, disclosurePolicy, "임대중");
-                    const depCellText = isUnconfirmedRow
-                      ? "확인 중"
-                      : rawRowStatus === "vacant"
-                      ? "-"
-                      : !hasExplicitDep
-                      ? "확인 중"
-                      : depManwon.toLocaleString();
-                    const rentCellText = isUnconfirmedRow
-                      ? "확인 중"
-                      : rawRowStatus === "vacant"
-                      ? "-"
-                      : rawRowStatus === "jeonse"
-                      ? "전세 (월세 없음)"
-                      : rentManwon.toLocaleString();
-                    const rawExpiry = String(
-                      r.leaseExpiry ?? r.expiryDate ?? r.expiry_date ?? r.lease_end ?? ""
-                    ).trim();
-                    const expiryLabel =
-                      !rawExpiry || rawExpiry === "-"
-                        ? "-"
-                        : rawExpiry.replace(/^20(\d{2})-(\d{2})$/, "$1.$2");
-                    const isCollapsedOnScreen = idx >= 10 && !showAllRentRows;
+          {(() => {
+            const normalizeViewerRentRow = (r: any, idx: number) => {
+              const floorLabel = r.floor || "-";
+              const rawRowStatus = String(r.status || "").trim().toLowerCase();
+              const hasExplicitDep =
+                (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
+                (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "") ||
+                (r.depositKrw !== undefined && r.depositKrw !== null && r.depositKrw !== "");
+              const hasExplicitRent =
+                (r.monthlyRentManwon !== undefined && r.monthlyRentManwon !== null && r.monthlyRentManwon !== "") ||
+                (r.monthly_rent_manwon !== undefined && r.monthly_rent_manwon !== null && r.monthly_rent_manwon !== "") ||
+                (r.rentKrw !== undefined && r.rentKrw !== null && r.rentKrw !== "");
+              const depManwon =
+                r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== ""
+                  ? Number(r.depositManwon)
+                  : r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== ""
+                  ? Number(r.deposit_manwon)
+                  : Math.round((Number(r.depositKrw) || 0) / 10000);
+              const rentManwon =
+                r.monthlyRentManwon !== undefined
+                  ? Number(r.monthlyRentManwon)
+                  : Math.round((Number(r.rentKrw) || 0) / 10000);
+              const isJeonseRow =
+                rawRowStatus === "jeonse" ||
+                (rawRowStatus !== "vacant" &&
+                  rawRowStatus !== "owner" &&
+                  rawRowStatus !== "unconfirmed" &&
+                  (/전세/.test(String(r.note || r.use || r.unit || "")) ||
+                    (depManwon > 0 && rentManwon === 0 && r.monthlyRentInputState === "entered")));
+              const isUnconfirmedRow =
+                rawRowStatus === "unconfirmed" ||
+                (!isJeonseRow &&
+                  rawRowStatus !== "vacant" &&
+                  rawRowStatus !== "owner" &&
+                  ((!hasExplicitDep && !hasExplicitRent) ||
+                    (depManwon === 0 &&
+                      rentManwon === 0 &&
+                      r.depositInputState !== "entered" &&
+                      r.monthlyRentInputState !== "entered")));
+              const useLabel = isUnconfirmedRow
+                ? "확인 중"
+                : rawRowStatus === "vacant"
+                ? "공실"
+                : rawRowStatus === "owner"
+                ? r.use && /입주|명도/.test(String(r.use))
+                  ? String(r.use)
+                  : "자가사용"
+                : isJeonseRow
+                ? "전세"
+                : maskImTenantDisplay(r, disclosurePolicy, "임대중");
+              const depCellText = isUnconfirmedRow
+                ? "확인 중"
+                : rawRowStatus === "vacant" || (rawRowStatus === "owner" && depManwon === 0)
+                ? "-"
+                : !hasExplicitDep
+                ? "확인 중"
+                : depManwon.toLocaleString();
+              const rentCellText = isUnconfirmedRow
+                ? "확인 중"
+                : rawRowStatus === "vacant" || (rawRowStatus === "owner" && rentManwon === 0)
+                ? "-"
+                : isJeonseRow
+                ? "전세 (월세 없음)"
+                : rentManwon.toLocaleString();
+              const rawExpiry = String(
+                r.leaseExpiry ?? r.expiryDate ?? r.expiry_date ?? r.lease_end ?? ""
+              ).trim();
+              const expiryLabel =
+                !rawExpiry || rawExpiry === "-"
+                  ? "-"
+                  : rawExpiry.replace(/^20(\d{2})-(\d{2})$/, "$1.$2");
+              const rfVal =
+                typeof r.rentFreeMonths === "number" && r.rentFreeMonths > 0
+                  ? r.rentFreeMonths
+                  : (() => {
+                      const m = String(r.note || "").match(/(?:렌트프리|무상임대)\s*(\d+)\s*개월/);
+                      return m ? Number(m[1]) : 0;
+                    })();
+              const rentFreeBadge = rfVal > 0 ? `무상임대 ${rfVal}개월` : "";
+              const isCollapsedOnScreen = idx >= 10 && !showAllRentRows;
+              return {
+                floorLabel,
+                useLabel,
+                depCellText,
+                rentCellText,
+                expiryLabel,
+                rentFreeBadge,
+                isCollapsedOnScreen,
+              };
+            };
 
-                    return (
-                      <tr
-                        key={idx}
-                        data-rentroll-extra-row={idx >= 10 ? "true" : undefined}
-                        className={
-                          isCollapsedOnScreen
-                            ? "hidden print:table-row hover:bg-[#F8FAFC]"
-                            : "hover:bg-[#F8FAFC]"
-                        }
-                      >
-                        <td className="sticky left-0 z-10 bg-white py-2 px-2.5 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap tabular-nums">{floorLabel}</td>
-                        <td className="py-2 px-2.5 sm:px-3 text-[#334155] break-keep [overflow-wrap:anywhere]">{useLabel}</td>
-                        <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
-                          {depCellText}
-                        </td>
-                        <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-bold text-[#1D4ED8] whitespace-nowrap">
-                          {rentCellText}
-                        </td>
-                        <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums text-[#475569] whitespace-nowrap">{expiryLabel}</td>
+            return (
+              <div className="rounded-xl border border-[#CBD5E1] tabular-nums">
+                {/* Mobile stacked rent-roll cards (zero horizontal clipping at 390px @ 21px) */}
+                <div className="sm:hidden divide-y divide-[#E2E8F0]">
+                  {rentRows.length === 0 ? (
+                    <div className="py-8 text-center text-sm text-[#64748B]">
+                      등록된 호실 임대차 정보가 없습니다.
+                    </div>
+                  ) : (
+                    rentRows.map((r: any, idx: number) => {
+                      const row = normalizeViewerRentRow(r, idx);
+                      return (
+                        <div
+                          key={idx}
+                          data-rentroll-extra-card={idx >= 10 ? "true" : undefined}
+                          className={row.isCollapsedOnScreen ? "hidden p-3 space-y-1.5" : "p-3 space-y-1.5"}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-extrabold text-[#0F172A]">{row.floorLabel}</span>
+                            <span className="text-sm font-semibold text-[#334155] break-keep">{row.useLabel}</span>
+                          </div>
+                          {row.rentFreeBadge && (
+                            <div>
+                              <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-950">
+                                {row.rentFreeBadge}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <span className="text-[#475569]">
+                              보증금 <strong className="text-[#0F172A]">{row.depCellText === "확인 중" || row.depCellText === "-" ? row.depCellText : `${row.depCellText}만`}</strong>
+                            </span>
+                            <span className="text-[#475569]">
+                              월세 <strong className="text-[#1D4ED8]">{row.rentCellText === "확인 중" || row.rentCellText === "-" || row.rentCellText.includes("전세") ? row.rentCellText : `${row.rentCellText}만`}</strong>
+                            </span>
+                            {row.expiryLabel !== "-" && (
+                              <span className="text-[#64748B]">만기 {row.expiryLabel}</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Tablet / Desktop table */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left text-[15px] tabular-nums">
+                    <thead className="bg-[#FAF9F5] border-b border-[#CBD5E1] font-bold text-[#0F172A]">
+                      <tr>
+                        <th className="sticky left-0 z-10 bg-[#FAF9F5] py-2.5 px-2.5 sm:px-3 whitespace-nowrap">층</th>
+                        <th className="py-2.5 px-2.5 sm:px-3">
+                          {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                        </th>
+                        <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
+                        <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
+                        <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">만기</th>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0]">
+                      {rentRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-8 text-center text-sm text-[#64748B]">
+                            등록된 호실 임대차 정보가 없습니다.
+                          </td>
+                        </tr>
+                      ) : (
+                        rentRows.map((r: any, idx: number) => {
+                          const row = normalizeViewerRentRow(r, idx);
+                          return (
+                            <tr
+                              key={idx}
+                              data-rentroll-extra-row={idx >= 10 ? "true" : undefined}
+                              className={
+                                row.isCollapsedOnScreen
+                                  ? "hidden print:table-row hover:bg-[#F8FAFC]"
+                                  : "hover:bg-[#F8FAFC]"
+                              }
+                            >
+                              <td className="sticky left-0 z-10 bg-white py-2 px-2.5 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap tabular-nums">{row.floorLabel}</td>
+                              <td className="py-2 px-2.5 sm:px-3 text-[#334155] break-keep [overflow-wrap:anywhere]">
+                                <span>{row.useLabel}</span>
+                                {row.rentFreeBadge && (
+                                  <span className="ml-1.5 inline-flex items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-amber-950 whitespace-nowrap">
+                                    {row.rentFreeBadge}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
+                                {row.depCellText}
+                              </td>
+                              <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-bold text-[#1D4ED8] whitespace-nowrap">
+                                {row.rentCellText}
+                              </td>
+                              <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums text-[#475569] whitespace-nowrap">{row.expiryLabel}</td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
 
           {(rentrollSec?.data?.rentFreeSummary ||
             basicDoc.facts.rent.rentFreeSummary ||

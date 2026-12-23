@@ -73,6 +73,13 @@ export function getFieldStrengthTagsForPosture(
     }
     if (noParking && tag.id === 'cond_parking') continue;
     if (hasVacancy && tag.id === 'inc_full') continue;
+    if (
+      hasVacancy &&
+      tag.id === 'inc_1f_retail' &&
+      /1\s*층[^/\n]{0,36}공실|전\s*층\s*공실/.test(text)
+    ) {
+      continue;
+    }
     out.push(tag);
   }
   return out;

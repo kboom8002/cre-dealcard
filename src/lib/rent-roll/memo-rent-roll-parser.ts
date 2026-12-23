@@ -151,9 +151,12 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
     `((?:지하|B)?\\d+(?:\\s*~\\s*\\d+)?층)\\s+전세(?:금)?\\s*(${AMOUNT_TOKEN})`,
     'i',
   );
-  // Pattern 3: Floor-scoped explicit vacancy (e.g. "1층(38평) 공실", "1층 공실", "B1 공실")
+  // Pattern 3: Floor-scoped explicit vacancy (e.g. "1층(38평) 공실", "1층 스타벅스 입점문의중 공실", "B1 공실")
   const floorVacantRe =
-    /((?:지하\s*|B)\d+(?:\s*~\s*\d+)?층?|\d+(?:\s*~\s*\d+)?층)\s*(?:\([^)]*\)\s*)?(?:현재\s*)?공실/i;
+    /((?:지하\s*|B)\d+(?:\s*~\s*\d+)?층?|\d+(?:\s*~\s*\d+)?층)(?=[\s(/,;·]|$)[^/;\n]{0,40}?공실/i;
+  // Pattern 4: Floor-scoped owner-use / immediate occupancy handover (e.g. "1~4층 매수자 사옥 즉시 입주 가능(명도협의 완료)")
+  const floorHandoverOwnerRe =
+    /((?:지하\s*|B)\d+(?:\s*~\s*\d+)?층?|\d+(?:\s*~\s*\d+)?층)(?=[\s(/,;·]|$)[^/;\n]{0,48}?(?:즉시\s*입주|사옥\s*(?:즉시\s*)?입주|명도\s*(?:협의\s*)?(?:완료|가능)|공실\s*인도)/i;
 
   for (const clause of clauses) {
     const fm = clause.match(floorMonthlyRe);
@@ -208,7 +211,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
     }
 
     const fv = clause.match(floorVacantRe);
-    if (fv && !/공실\s*없|공실\s*0/.test(clause)) {
+    if (fv && !/공실\s*(?:없|0|율)/.test(clause)) {
       const floor = normalizeMemoFloorLabel(fv[1]);
       if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
         rows.push({
@@ -224,6 +227,28 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
           leaseExpiry: '',
           status: 'vacant',
           note: '메모 입력 기준 · 공실',
+        });
+        continue;
+      }
+    }
+
+    const fh = clause.match(floorHandoverOwnerRe);
+    if (fh) {
+      const floor = normalizeMemoFloorLabel(fh[1]);
+      if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
+        rows.push({
+          id: `memo-owner-${rowSeq++}`,
+          floor,
+          unit: `${floor} 입주 가능`,
+          use: '매수자 입주 가능(명도 협의)',
+          depositManwon: 0,
+          monthlyRentManwon: 0,
+          maintenanceManwon: 0,
+          depositInputState: 'entered',
+          monthlyRentInputState: 'entered',
+          leaseExpiry: '',
+          status: 'owner',
+          note: '명도 협의 · 직접 입주 가능',
         });
         continue;
       }

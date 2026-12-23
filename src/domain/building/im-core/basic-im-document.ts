@@ -91,7 +91,9 @@ export function buildBasicImDocument(
     sectionType: 'cover',
     archetype: 'A01',
     title: facts.title,
-    subtitle: `${facts.address} 투자 검토 보고서`,
+    subtitle: facts.title && facts.address && facts.title.startsWith(facts.address)
+      ? '투자 검토 보고서'
+      : `${facts.address} 투자 검토 보고서`,
     data: {
       title: facts.title,
       address: facts.address,
@@ -104,7 +106,7 @@ export function buildBasicImDocument(
       totalGrossAreaPyeong: facts.building.totalGrossAreaPyeong,
       primaryPhotoUrl: facts.photos?.[0]?.url,
       brokerOffice: facts.brokerOffice,
-      pnu: facts.land.pnu,
+      ...(facts.land.pnu && /\d+(?:-\d+)?/.test(facts.address || '') ? { pnu: facts.land.pnu } : {}),
     },
   };
 
@@ -276,7 +278,7 @@ export function buildBasicImDocument(
       officialLandPricePyeong: facts.land.officialLandPricePyeong,
       officialTotalLandPriceWon: facts.land.officialTotalLandPriceWon,
       usageRegulation: facts.land.usageRegulation,
-      pnu: facts.land.pnu,
+      ...(facts.land.pnu && /\d+(?:-\d+)?/.test(facts.address || '') ? { pnu: facts.land.pnu } : {}),
     },
   };
 

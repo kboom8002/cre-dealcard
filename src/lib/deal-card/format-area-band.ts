@@ -11,3 +11,11 @@ export function formatAreaBandFromPyung(pyung: number): string {
   const lower = Math.floor(pyung / 100) * 100;
   return `${lower}~${lower + 100}평`;
 }
+
+export function formatPrefixedAreaBandFromPyung(
+  pyung: number,
+  kind: "gfa" | "land",
+): string {
+  const band = formatAreaBandFromPyung(pyung);
+  return kind === "land" ? `대지 ${band}` : band;
+}

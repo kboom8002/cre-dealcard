@@ -759,6 +759,7 @@ export async function GET(request: NextRequest) {
     const brokerPhone = sanitizeBrokerPhone(prof?.phone || brokerProfileRow?.phone || "");
     const brokerRegNumber = brokerProfileRow?.office_reg_number?.trim() || "";
     const brokerOfficeAddress = brokerProfileRow?.office_address?.trim() || "";
+    const brokerRepresentativeName = brokerProfileRow?.representative_name?.trim() || "";
     const liveBrokerSnapshot = {
       name: brokerName || undefined,
       company: brokerOffice || undefined,
@@ -804,6 +805,7 @@ export async function GET(request: NextRequest) {
       brokerPhone,
       brokerRegNumber,
       brokerOfficeAddress,
+      brokerRepresentativeName,
       subscriberCount: subscriberKeys.size,
       highInterestCount: highInterestKeys.size,
       segmentCounts: {
