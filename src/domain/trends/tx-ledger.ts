@@ -22,6 +22,9 @@ import type {
 export interface TrendRawTransaction {
   id?: string;
   sigungu_code?: string | null;
+  district?: string | null;
+  dong?: string | null;
+  usage_type?: string | null;
   transaction_date: string; // YYYY-MM-DD
   transaction_price: number; // KRW (원)
   building_area?: number | null; // ㎡
@@ -31,6 +34,70 @@ export interface TrendRawTransaction {
   cancel_date?: string | null;
   share_dealing_type?: string | null;
   correction_state?: "original" | "amended" | "cancelled";
+  raw_data?: Record<string, unknown> | null;
+}
+
+export const DISTRICT_TO_SIGUNGU_MAP: Readonly<Record<string, string>> = {
+  강남구: "11680",
+  서초구: "11650",
+  성동구: "11200",
+  광진구: "11215",
+  마포구: "11440",
+  용산구: "11170",
+  종로구: "11110",
+  중구: "11140",
+  영등포구: "11560",
+  송파구: "11710",
+  강동구: "11740",
+  분당구: "41135",
+  "성남시 분당구": "41135",
+  성남시: "41135",
+  수정구: "41131",
+  중원구: "41133",
+  동작구: "11590",
+  관악구: "11620",
+  구로구: "11530",
+  금천구: "11545",
+  강서구: "11500",
+  양천구: "11470",
+  서대문구: "11410",
+  은평구: "11380",
+  성북구: "11290",
+  동대문구: "11230",
+  중랑구: "11260",
+  강북구: "11305",
+  도봉구: "11320",
+  노원구: "11350",
+};
+
+/**
+ * 3단계 시군구 코드 해석기:
+ * 1) `row.sigungu_code` (5자리 숫자)
+ * 2) `row.raw_data.sigunguCode` (5자리 숫자)
+ * 3) `DISTRICT_TO_SIGUNGU_MAP` 정확/부분 매칭
+ */
+export function resolveTxSigunguCode(row: {
+  sigungu_code?: string | null;
+  district?: string | null;
+  raw_data?: Record<string, unknown> | null;
+}): string {
+  const direct = String(row.sigungu_code ?? "").trim();
+  if (/^\d{5}$/.test(direct)) return direct;
+
+  const rawCode = String(
+    (row.raw_data as { sigunguCode?: unknown; sigungu_code?: unknown } | null | undefined)?.sigunguCode ??
+      (row.raw_data as { sigunguCode?: unknown; sigungu_code?: unknown } | null | undefined)?.sigungu_code ??
+      "",
+  ).trim();
+  if (/^\d{5}$/.test(rawCode)) return rawCode;
+
+  const dist = String(row.district ?? "").trim();
+  if (!dist) return "";
+  if (DISTRICT_TO_SIGUNGU_MAP[dist]) return DISTRICT_TO_SIGUNGU_MAP[dist]!;
+  for (const [label, code] of Object.entries(DISTRICT_TO_SIGUNGU_MAP)) {
+    if (dist.includes(label)) return code;
+  }
+  return "";
 }
 
 export interface TxWindowAggregate {
@@ -42,6 +109,15 @@ export interface TxWindowAggregate {
   exLargestTotalKrw: number;
   areaValidCount: number;
   medianPricePerPyungKrw: number | null;
+  landAreaValidCount: number;
+  medianLandPricePerPyungKrw: number | null;
+  minLandPricePerPyungKrw: number | null;
+  maxLandPricePerPyungKrw: number | null;
+  corpBuyerCount: number;
+  buyerKnownCount: number;
+  corpBuyerRatioPct: number | null;
+  topDealDong: string | null;
+  topDealDate: string | null;
   cancelledExcludedCount: number;
   completeness: "complete" | "partial" | "missing" | "provisional";
 }
@@ -92,11 +168,18 @@ export function aggregateLedgerWindow(params: {
   const allowedCodes = new Set(params.codeSet);
   const prices: number[] = [];
   const pricePerPyungList: number[] = [];
+  const landPricePerPyungList: number[] = [];
+  let corpBuyerCount = 0;
+  let buyerKnownCount = 0;
+  let largestKrwSeen = 0;
+  let topDealDong: string | null = null;
+  let topDealDate: string | null = null;
   let cancelledExcludedCount = 0;
 
   for (const row of params.rows) {
     if (!row || typeof row.transaction_date !== "string") continue;
-    if (row.sigungu_code && !allowedCodes.has(String(row.sigungu_code).trim())) {
+    const resolvedCode = resolveTxSigunguCode(row);
+    if (resolvedCode && !allowedCodes.has(resolvedCode)) {
       continue;
     }
     const d = row.transaction_date.slice(0, 10);
@@ -111,11 +194,32 @@ export function aggregateLedgerWindow(params: {
     const priceKrw = Number(row.transaction_price);
     if (!matchesPopulationFilter(priceKrw, params.population)) continue;
 
-    prices.push(Math.round(priceKrw));
+    const roundedPrice = Math.round(priceKrw);
+    prices.push(roundedPrice);
+    if (roundedPrice >= largestKrwSeen) {
+      largestKrwSeen = roundedPrice;
+      topDealDong = row.dong ? String(row.dong).trim() : null;
+      topDealDate = d;
+    }
+
     const areaSqm = Number(row.building_area ?? 0);
     if (Number.isFinite(areaSqm) && areaSqm > 10) {
       const pyeong = areaSqm / SQM_PER_PYEONG;
       pricePerPyungList.push(Math.round(priceKrw / pyeong));
+    }
+
+    const landSqm = Number(row.land_area ?? 0);
+    if (Number.isFinite(landSqm) && landSqm > 10) {
+      const landPyeong = landSqm / SQM_PER_PYEONG;
+      landPricePerPyungList.push(Math.round(priceKrw / landPyeong));
+    }
+
+    const buyerGbn = String(
+      (row.raw_data as { buyerGbn?: unknown } | null | undefined)?.buyerGbn ?? "",
+    ).trim();
+    if (buyerGbn === "법인" || buyerGbn === "개인") {
+      buyerKnownCount += 1;
+      if (buyerGbn === "법인") corpBuyerCount += 1;
     }
   }
 
@@ -124,6 +228,14 @@ export function aggregateLedgerWindow(params: {
   const exLargestTotalKrw = prices.length > 1 ? totalKrw - largestKrw : 0;
   const medianPricePerPyungKrw =
     pricePerPyungList.length >= 3 ? medianNumber(pricePerPyungList) : null;
+  const sortedLandPy = [...landPricePerPyungList].sort((a, b) => a - b);
+  const medianLandPricePerPyungKrw =
+    sortedLandPy.length >= 1 ? medianNumber(sortedLandPy) : null;
+  const minLandPricePerPyungKrw = sortedLandPy.length > 0 ? sortedLandPy[0]! : null;
+  const maxLandPricePerPyungKrw =
+    sortedLandPy.length > 0 ? sortedLandPy[sortedLandPy.length - 1]! : null;
+  const corpBuyerRatioPct =
+    buyerKnownCount >= 1 ? Math.round((corpBuyerCount / buyerKnownCount) * 100) : null;
 
   return {
     start: params.start,
@@ -134,6 +246,15 @@ export function aggregateLedgerWindow(params: {
     exLargestTotalKrw,
     areaValidCount: pricePerPyungList.length,
     medianPricePerPyungKrw,
+    landAreaValidCount: sortedLandPy.length,
+    medianLandPricePerPyungKrw,
+    minLandPricePerPyungKrw,
+    maxLandPricePerPyungKrw,
+    corpBuyerCount,
+    buyerKnownCount,
+    corpBuyerRatioPct,
+    topDealDong,
+    topDealDate,
     cancelledExcludedCount,
     completeness: params.completeness ?? "complete",
   };

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { todayKst } from "@/lib/magazine/kst";
+import { verifyCronRequest } from "@/lib/security/cron-auth";
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('route');
 
@@ -30,6 +31,9 @@ export async function GET(request: NextRequest) {
     const supabase = createServiceClient();
 
     if (action === "crawl") {
+      const authFailure = verifyCronRequest(request);
+      if (authFailure) return authFailure;
+
       // 1. Run basic market crawlers
       const [news, reports, sentiments, youtube, auctions, rentals] = await Promise.all([
         crawlCreNews(supabase),
@@ -80,7 +84,7 @@ export async function GET(request: NextRequest) {
       supabase.from("social_sentiment").select("id, keyword, source, sentiment_score, mention_count, analysis_date").order("analysis_date", { ascending: false }).limit(5),
       supabase.from("youtube_trends").select("id, channel_title, title, video_id, view_count, published_at, created_at").order("created_at", { ascending: false }).limit(5),
       supabase.from("auction_listings").select("id, case_number, court, address, appraised_value, minimum_bid, status, auction_date, created_at").gte("auction_date", today).order("auction_date", { ascending: true }).limit(5),
-      supabase.from("rental_market_data").select("id, region, building_type, deposit_avg, monthly_rent_avg, vacancy_rate, source, updated_at").order("updated_at", { ascending: false }).limit(5)
+      supabase.from("market_macro_series").select("id, region_key, series_code, period_label, value, unit, source_citation, fetched_at").eq("provider", "reb_rone").order("period_label", { ascending: false }).limit(20)
     ]);
 
     const mappedYoutube = (youtube.data || []).map((row: Record<string, unknown>) => ({

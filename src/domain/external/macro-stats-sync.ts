@@ -635,7 +635,7 @@ async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
   }> = [];
   for (const [key, vac] of officeVacancyByRegionQuarter.entries()) {
     const [region, quarter] = key.split("|");
-    if (!region || region === "seoul") continue;
+    if (!region) continue;
     rentalTrendUpserts.push({
       region,
       quarter,
@@ -649,6 +649,7 @@ async function fetchRoneCommercialQuarterRows(apiKey: string): Promise<{
 
 export async function syncMacroMarketSeries(
   supabase: SupabaseClient,
+  options?: { includeQuarterlyRone?: boolean },
 ): Promise<MacroSyncResult> {
   const result: MacroSyncResult = {
     bokBaseRateRows: 0,
@@ -701,10 +702,21 @@ export async function syncMacroMarketSeries(
     }
   }
 
-  // 2) R-ONE 상업용부동산 임대동향조사 (오피스 공실률·임대가격지수 + 중대형상가 공실률)
+  // 2) R-ONE 상업용부동산 임대동향조사 (화요일 KST 또는 강제 실행 또는 DB 비어있을 때만 호출해 평일 일별 금리 sync 경량화)
   const roneKey = (process.env.RONE_API_KEY || process.env.REB_RONE_API_KEY || "").trim();
+  const kstDay = new Date(Date.now() + 9 * 3_600_000).getUTCDay(); // 2 = Tue
+  let shouldFetchRone = options?.includeQuarterlyRone === true || kstDay === 2;
+  if (!shouldFetchRone && options?.includeQuarterlyRone === undefined && roneKey) {
+    const { count: roneCount } = await supabase
+      .from("market_macro_series")
+      .select("id", { count: "exact", head: true })
+      .eq("provider", "reb_rone");
+    shouldFetchRone = !roneCount || roneCount === 0;
+  }
   if (!roneKey) {
     result.skippedProviders.push("reb_rone(RONE_API_KEY unset)");
+  } else if (!shouldFetchRone) {
+    result.skippedProviders.push("reb_rone(weekday_fast_skip)");
   } else {
     try {
       const roneRes = await fetchRoneCommercialQuarterRows(roneKey);

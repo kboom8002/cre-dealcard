@@ -276,16 +276,22 @@ export async function applyTrendHandoffWithValidation(params: {
 
   let detail: TrendAnalysisDetail | undefined = params.latestAnalysisOverride;
   if (!detail) {
-    let dbTx;
+    let ds: Awaited<ReturnType<typeof loadTrendDatasetsFromSupabase>> | null = null;
     if (supabase) {
-      const ds = await loadTrendDatasetsFromSupabase(supabase, regionCheck.regionKey);
-      if (ds.hasLiveTx) dbTx = ds.transactions;
+      ds = await loadTrendDatasetsFromSupabase(supabase, regionCheck.regionKey);
     }
     const list = buildEightTrendAnalyses({
       regionKey: regionCheck.regionKey,
       population: handoff.population ?? parsedId.population,
       excludeLargest: Boolean(handoff.excludeLargest),
-      transactionsOverride: dbTx,
+      transactionsOverride: ds?.hasLiveTx ? ds.transactions : undefined,
+      macroRows: ds?.macroRows,
+      rentalRows: ds?.rentalRows,
+      seoulRentalRows: ds?.seoulRentalRows,
+      ronePoints: ds?.ronePoints,
+      storyCount: ds?.storyCount,
+      windowMode: ds ? "settled_30d" : "calendar_month",
+      syntheticFallbackAllowed: !ds,
     });
     detail = list.find((item) => item.analysisId === handoff.analysisId) ?? list[0];
   }

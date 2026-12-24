@@ -71,9 +71,10 @@ export async function GET(
     macroRows: datasets.macroRows,
     rentalRows: datasets.rentalRows,
     seoulRentalRows: datasets.seoulRentalRows,
+    ronePoints: datasets.ronePoints,
     storyCount: datasets.storyCount,
     asOfIso: new Date().toISOString(),
-    windowMode: "rolling_30d",
+    windowMode: "settled_30d",
     syntheticFallbackAllowed: false,
   });
 

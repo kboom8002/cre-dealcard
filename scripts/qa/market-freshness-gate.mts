@@ -40,7 +40,9 @@ async function main() {
     recentNews30Res,
     latestTxRes,
     tx30dRes,
+    nullSigunguRes,
     macroRes,
+    roneRes,
     rentalsRes,
     ensemblesRes,
     healthRes,
@@ -49,12 +51,19 @@ async function main() {
     sb.from("external_news").select("title, summary, topic, url").order("published_at", { ascending: false }).limit(30),
     sb.from("external_transactions").select("transaction_date").order("transaction_date", { ascending: false }).limit(1),
     sb.from("external_transactions").select("id, cdeal_type, share_dealing_type").gte("transaction_date", since30dDate).limit(1000),
+    sb.from("external_transactions").select("id", { count: "exact", head: true }).gte("transaction_date", since30dDate).is("sigungu_code", null),
     sb
       .from("market_macro_series")
       .select("series_code, region_key, period_type, period_label, value, fetched_at")
       .in("series_code", ["BOK_BASE_RATE", "BOK_CORP_LOAN_NEW", "BOK_KTB_3Y", "BOK_KTB_3Y_DAILY"])
       .order("period_label", { ascending: false })
       .limit(200),
+    sb
+      .from("market_macro_series")
+      .select("series_code, region_key, period_label, value")
+      .eq("provider", "reb_rone")
+      .order("period_label", { ascending: false })
+      .limit(50),
     sb.from("rental_market_data").select("id, region, source").order("updated_at", { ascending: false }).limit(50),
     sb.from("newsletter_master_ensembles").select("cadence, region_key, quality_status, grounding_context").gte("created_at", since7dIso),
     sb.from("collector_health_logs").select("collector_name, status, ran_at").gte("ran_at", since48hIso).order("ran_at", { ascending: false }).limit(100),
@@ -63,6 +72,9 @@ async function main() {
   const validWholeTx30d = (tx30dRes.data ?? []).filter(
     (r) => r.cdeal_type !== "O" && r.share_dealing_type !== "지분",
   ).length;
+  const nullSigunguCount = nullSigunguRes.count ?? 0;
+  const roneRowCount = (roneRes.data ?? []).length;
+  const latestRoneQuarter = (roneRes.data?.[0]?.period_label as string | undefined) ?? "없음";
 
   const report = evaluateMarketFreshness({
     nowIso,
@@ -86,9 +98,11 @@ async function main() {
       }
     }
   }
+  console.log(`[${nullSigunguCount === 0 ? "PASS" : "WARN"}] EXTRA_SIGUNGU_BACKFILL: 최근30일 sigungu_code IS NULL = ${nullSigunguCount}건`);
+  console.log(`[${roneRowCount > 0 ? "PASS" : "FAIL"}] EXTRA_RONE_SSOT: market_macro_series(reb_rone) = ${roneRowCount}건 (최신 ${latestRoneQuarter})`);
   console.log("");
 
-  process.exit(report.overallPass ? 0 : 1);
+  process.exit(report.overallPass && roneRowCount > 0 ? 0 : 1);
 }
 
 main().catch((err) => {

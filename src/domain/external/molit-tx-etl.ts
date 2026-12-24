@@ -400,32 +400,52 @@ async function persistWholeBuildingTransactions(
     existingKeys.add(`k:${r.address}|${r.transaction_date}|${r.transaction_price}`);
   }
 
-  const baseRows = uniqueTxs
-    .filter(
-      (tx) =>
-        !existingKeys.has(`fp:${tx.txFingerprint}`) &&
-        !existingKeys.has(`k:${tx.address}|${tx.transactionDate}|${tx.transactionPrice}`),
-    )
-    .map((tx) => ({
-      source: "molit",
-      address: tx.address,
-      district: tx.district,
-      dong: tx.dong,
-      transaction_price: tx.transactionPrice,
-      land_area: tx.landArea > 0 ? tx.landArea : null,
-      building_area: tx.buildingArea > 0 ? tx.buildingArea : null,
-      floors: tx.floors,
-      built_year: tx.builtYear,
-      usage_type: tx.usageType,
-      zoning: tx.zoning,
-      transaction_date: tx.transactionDate,
-      raw_data: makeRawData(tx),
-    }));
+  const makeBaseRow = (tx: ParsedWholeBuildingTx, includeExtendedCols: boolean) => ({
+    source: "molit",
+    address: tx.address,
+    district: tx.district,
+    dong: tx.dong,
+    transaction_price: tx.transactionPrice,
+    land_area: tx.landArea > 0 ? tx.landArea : null,
+    building_area: tx.buildingArea > 0 ? tx.buildingArea : null,
+    floors: tx.floors,
+    built_year: tx.builtYear,
+    usage_type: tx.usageType,
+    zoning: tx.zoning,
+    transaction_date: tx.transactionDate,
+    ...(includeExtendedCols
+      ? {
+          sigungu_code: tx.sigunguCode,
+          building_type: tx.buildingType,
+          cdeal_type: tx.cdealType || null,
+          share_dealing_type: tx.shareDealingType || null,
+          is_provisional: tx.isProvisional,
+        }
+      : {}),
+    raw_data: makeRawData(tx),
+  });
+
+  const missingOnlyFingerprintConstraint =
+    /no unique or exclusion constraint|tx_fingerprint/i.test(String(fullRes.error.message ?? "")) ||
+    fullRes.error.code === "42P10";
+
+  const candidateTxs = uniqueTxs.filter(
+    (tx) =>
+      !existingKeys.has(`fp:${tx.txFingerprint}`) &&
+      !existingKeys.has(`k:${tx.address}|${tx.transactionDate}|${tx.transactionPrice}`),
+  );
+
+  const baseRows = candidateTxs.map((tx) => makeBaseRow(tx, missingOnlyFingerprintConstraint));
 
   const skipped = uniqueTxs.length - baseRows.length;
   if (baseRows.length === 0) return { inserted: 0, skipped };
 
-  const insRes = await supabase.from("external_transactions").insert(baseRows).select("id");
+  let insRes = await supabase.from("external_transactions").insert(baseRows).select("id");
+  if (insRes.error && missingOnlyFingerprintConstraint && isMissingColumnError(insRes.error)) {
+    // 확장 컬럼이 실제로 없는 구버전 스키마일 때만 최소 컬럼으로 재시도
+    const minimalRows = candidateTxs.map((tx) => makeBaseRow(tx, false));
+    insRes = await supabase.from("external_transactions").insert(minimalRows).select("id");
+  }
   if (insRes.error) {
     return { inserted: 0, skipped, error: insRes.error.message };
   }

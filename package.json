@@ -76,6 +76,7 @@
     "qa:im:fast-gate": "node scripts/qa/run-im-fast-gate.mjs",
     "qa:im:live-parity": "npx tsx --env-file=.env.local scripts/release/im-live-parity-gate.ts",
     "qa:market:freshness": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/market-freshness-gate.mts",
+    "qa:trends:live-audit": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/trends-live-audit.mts",
     "qa:live:0to1": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/live-0to1-4door-e2e.mts",
     "qa:l9:provision": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/provision-l9-browser-uat.mts --action=provision",
     "qa:l9:reset": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/provision-l9-browser-uat.mts --action=reset",

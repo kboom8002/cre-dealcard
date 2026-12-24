@@ -176,6 +176,7 @@ function MagazineEditorWorkspace() {
   );
   const trendBridge = useTrendIncomingApply("magazine");
   const [trendBeforeIssues, setTrendBeforeIssues] = useState<typeof s.unitIssues | null>(null);
+  const [trendBeforeBriefing, setTrendBeforeBriefing] = useState<string | null>(null);
   const [trendAppliedDone, setTrendAppliedDone] = useState(false);
   const [trendsDrawerOpen, setTrendsDrawerOpen] = useState(false);
   const [lastDrawerInsertLabel, setLastDrawerInsertLabel] = useState<string | null>(null);
@@ -216,42 +217,63 @@ function MagazineEditorWorkspace() {
   );
 
   const handleUndoTrendNewsletter = useCallback(() => {
-    if (!trendBeforeIssues) return;
-    s.setUnitIssues(trendBeforeIssues);
-    s.persistLocalDraft({ unitIssues: trendBeforeIssues });
+    if (trendBeforeIssues) {
+      s.setUnitIssues(trendBeforeIssues);
+      s.persistLocalDraft({ unitIssues: trendBeforeIssues });
+    }
+    if (trendBeforeBriefing !== null) {
+      s.setBriefingBody(trendBeforeBriefing);
+      s.persistLocalDraft({ briefingBody: trendBeforeBriefing });
+    }
+    if (!trendBeforeIssues && trendBeforeBriefing === null) return;
     setTrendBeforeIssues(null);
+    setTrendBeforeBriefing(null);
     setTrendAppliedDone(false);
     setLastDrawerInsertLabel(null);
     trendBridge.clearUndoSnapshot();
-  }, [s, trendBeforeIssues, trendBridge]);
+  }, [s, trendBeforeIssues, trendBeforeBriefing, trendBridge]);
 
   const handleInsertTrendFromDrawer = useCallback(
     (payload: ContextualTrendInsertPayload) => {
+      if (payload.insertMode === "comment") {
+        setTrendBeforeBriefing(s.briefingBody);
+        setTrendBeforeIssues(null);
+        const snippet = (payload.brokerCommentSnippet || payload.formattedSnippet).trim();
+        const nextBriefing = s.briefingBody.trim()
+          ? `${s.briefingBody.trim()}\n• ${snippet}`
+          : `• ${snippet}`;
+        s.setBriefingBody(nextBriefing);
+        s.persistLocalDraft({ briefingBody: nextBriefing });
+        setTrendAppliedDone(true);
+        setLastDrawerInsertLabel(`${payload.label} 코멘트`);
+        return;
+      }
+
       setTrendBeforeIssues(s.unitIssues);
-      const targetIdx = Math.min(
-        Math.max(0, s.activeIssueIndex ?? 0),
-        Math.max(0, s.unitIssues.length - 1),
-      );
-      const nextIssues =
-        s.unitIssues.length > 0
-          ? s.unitIssues.map((issue, idx) =>
-              idx === targetIdx
-                ? {
-                    ...issue,
-                    title: payload.headline || issue.title,
-                    brief: payload.formattedSnippet,
-                  }
-                : issue,
-            )
-          : [
-              {
-                id: `trend-${payload.topicKey}-${payload.regionKey}`,
-                title: payload.headline || payload.label,
-                brief: payload.formattedSnippet,
-                channel: "real_estate",
-                memoTone: "sky" as const,
-              },
-            ];
+      setTrendBeforeBriefing(null);
+      const cardAsset = payload.v115CardAsset ?? {
+        id: `trend-${payload.topicKey}-${payload.regionKey}`,
+        title: payload.headline || payload.label,
+        brief: payload.formattedSnippet,
+        channel: "real_estate",
+        memoTone: "sky" as const,
+      };
+      const existingTrendIdx = s.unitIssues.findIndex((i) => i.id?.startsWith("trend-"));
+      let nextIssues: typeof s.unitIssues;
+      if (existingTrendIdx >= 0) {
+        nextIssues = s.unitIssues.map((issue, idx) =>
+          idx === existingTrendIdx ? cardAsset : issue,
+        );
+      } else if (s.unitIssues.length === 0) {
+        nextIssues = [cardAsset];
+      } else if (s.unitIssues.length < 4) {
+        nextIssues = [...s.unitIssues, cardAsset];
+      } else {
+        // 리드 뉴스 카드 #0은 보존하고 마지막 데이터 슬롯을 교체한다
+        nextIssues = s.unitIssues.map((issue, idx) =>
+          idx === s.unitIssues.length - 1 ? cardAsset : issue,
+        );
+      }
       s.setUnitIssues(nextIssues);
       s.persistLocalDraft({ unitIssues: nextIssues });
       setTrendAppliedDone(true);

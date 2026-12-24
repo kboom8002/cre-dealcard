@@ -9,11 +9,13 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   MapPin,
   RotateCcw,
   Star,
 } from "lucide-react";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
+import type { UnifiedRelatedNewsItem } from "@/domain/trends/unified-market-snapshot";
 import type {
   TrendAnalysisDetail,
   TrendApplyResult,
@@ -116,6 +118,9 @@ export function TrendsWorkspaceClient({
 
   const [incomingContext, setIncomingContext] = useState<TrendContextRecord | null>(null);
   const [liveStatusAnnouncement, setLiveStatusAnnouncement] = useState<string>("");
+  const [relatedNews, setRelatedNews] = useState<UnifiedRelatedNewsItem[]>([]);
+  const [pbKakaoBrief, setPbKakaoBrief] = useState<string>("");
+  const [briefCopied, setBriefCopied] = useState<boolean>(false);
 
   // Race-condition protection: monotonic requestSeq + AbortController
   const requestSeqRef = useRef<number>(0);
@@ -149,6 +154,8 @@ export function TrendsWorkspaceClient({
         const json = (await res.json().catch(() => null)) as {
           ok?: boolean;
           details?: TrendAnalysisDetail[];
+          relatedNews?: UnifiedRelatedNewsItem[];
+          pbKakaoBrief?: string;
           error?: { message?: string };
         } | null;
 
@@ -164,6 +171,8 @@ export function TrendsWorkspaceClient({
 
         const nextDetails = json.details;
         setDetails(nextDetails);
+        setRelatedNews(Array.isArray(json.relatedNews) ? json.relatedNews : []);
+        setPbKakaoBrief(typeof json.pbKakaoBrief === "string" ? json.pbKakaoBrief : "");
         const bmSet = new Set<string>();
         for (const item of nextDetails) {
           if (item.bookmarked) bmSet.add(item.analysisId);
@@ -555,7 +564,7 @@ export function TrendsWorkspaceClient({
               setFilterMode("all");
               setTopicGroup("전체");
             }}
-            className="min-h-[44px] text-sm font-extrabold text-[#5D40BE] hover:underline cursor-pointer"
+            className="min-h-[44px] text-sm font-extrabold text-[#1D4ED8] hover:underline cursor-pointer"
           >
             전체 동향 보기
           </button>
@@ -570,7 +579,7 @@ export function TrendsWorkspaceClient({
                 key={item.analysisId}
                 className={`relative rounded-xl border transition-all ${
                   isSelected
-                    ? "bg-[#F3F0FF] border-[#785DD7] shadow-[inset_3px_0_0_#5D40BE]"
+                    ? "bg-[#EFF6FF] border-[#93C5FD] shadow-[inset_3px_0_0_#1D4ED8]"
                     : "bg-white border-[#DBE2EC] hover:border-[#A78BFA]"
                 }`}
               >
@@ -590,17 +599,17 @@ export function TrendsWorkspaceClient({
                     </span>
                     <span className="inline-flex items-center gap-1">
                       {item.availabilityState === "withheld" && (
-                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900">
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 text-sm font-bold text-amber-900">
                           보류
                         </span>
                       )}
                       {item.availabilityState === "revised" && (
-                        <span className="rounded bg-purple-100 px-1.5 py-0.5 text-xs font-bold text-[#5032A9]">
+                        <span className="rounded bg-purple-100 px-1.5 py-0.5 text-sm font-bold text-[#5032A9]">
                           정정
                         </span>
                       )}
                       {item.provisional && (
-                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-amber-800">
+                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-800">
                           잠정
                         </span>
                       )}
@@ -618,7 +627,7 @@ export function TrendsWorkspaceClient({
                   onClick={(e) => void handleToggleBookmark(e, item.analysisId)}
                   className={`absolute right-2 top-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg cursor-pointer transition-colors ${
                     isBm
-                      ? "text-[#5D40BE] hover:bg-purple-100/70"
+                      ? "text-[#1D4ED8] hover:bg-blue-100/70"
                       : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"
                   }`}
                 >
@@ -705,7 +714,7 @@ export function TrendsWorkspaceClient({
             {/* Scope & State Header */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#475569]">
-                <MapPin className="w-4 h-4 text-[#5D40BE]" aria-hidden="true" />
+                <MapPin className="w-4 h-4 text-[#0F172A]" aria-hidden="true" />
                 <span>
                   {activeDetail.regionLabel} · {activeDetail.periodLabel} · {activeDetail.topicLabel}
                 </span>
@@ -895,7 +904,7 @@ export function TrendsWorkspaceClient({
                       </div>
                       <div className="h-8 w-full rounded-lg bg-[#EFF2F7] flex overflow-hidden">
                         <div
-                          className="h-full bg-[#5D40BE] transition-all"
+                          className="h-full bg-[#1E293B] transition-all"
                           style={{ width: `${bar.totalValue === 0 ? 0 : basePct}%` }}
                         />
                         {topPct > 0 && (
@@ -913,7 +922,7 @@ export function TrendsWorkspaceClient({
               {activeDetail.excludeLargestSupported && !excludeLargest && (
                 <div className="flex flex-wrap gap-4 text-sm text-[#52617A]">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block w-3 h-3 rounded bg-[#5D40BE]" aria-hidden="true" />
+                    <span className="inline-block w-3 h-3 rounded bg-[#1E293B]" aria-hidden="true" />
                     나머지 거래액
                   </span>
                   <span className="inline-flex items-center gap-1.5">
@@ -1150,7 +1159,7 @@ export function TrendsWorkspaceClient({
           ) : (
             <div
               data-testid="trends-destination-preview-card"
-              className="rounded-xl border border-[#DBE2EC] border-l-4 border-l-[#5D40BE] bg-white p-4 space-y-2.5"
+              className="rounded-xl border border-[#DBE2EC] border-l-4 border-l-[#0F172A] bg-white p-4 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="rounded bg-[#F0F3F8] px-2 py-0.5 text-sm font-bold text-[#485970]">
@@ -1250,38 +1259,110 @@ export function TrendsWorkspaceClient({
           </div>
         </div>
       )}
+
+      {relatedNews.length > 0 && (
+        <section
+          data-testid="trends-related-news-panel"
+          className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-extrabold text-[#0F172A]">
+              이 권역 최신 관련 뉴스
+            </h4>
+            <a
+              href={`/broker/magazine-editor?region=${encodeURIComponent(regionKey)}`}
+              className="text-sm font-bold text-[#1D4ED8] hover:underline shrink-0"
+            >
+              뉴스레터 초안 →
+            </a>
+          </div>
+          <ul className="space-y-2">
+            {relatedNews.slice(0, 3).map((news) => (
+              <li key={news.id} className="border-t border-[#F1F5F9] pt-2 first:border-t-0 first:pt-0">
+                <p className="text-sm font-bold text-[#0F172A] leading-snug line-clamp-2">
+                  {news.url ? (
+                    <a
+                      href={news.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="hover:underline"
+                    >
+                      {news.title}
+                    </a>
+                  ) : (
+                    news.title
+                  )}
+                </p>
+                <p className="text-sm text-[#64748B] mt-0.5">
+                  {news.source} · {news.publishedAt}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 
   const primaryActionSlot = (
-    <button
-      type="button"
-      data-testid="trends-primary-apply-btn"
-      data-solid-button="true"
-      disabled={!canApplyActive || isApplying}
-      onClick={() => {
-        if (destination === "magazine") {
-          setReviewConfirmed(Boolean(!incomingContext?.beforeText));
-          setIsApplyModalOpen(true);
-        } else {
-          void executeApplyHandoff();
-        }
-      }}
-      className="w-full min-h-[56px] rounded-xl bg-[#214FD0] hover:bg-[#153DA9] disabled:opacity-50 text-white text-base font-extrabold inline-flex items-center justify-center gap-2 px-4 cursor-pointer transition-colors"
-    >
-      <span>
-        {isApplying
-          ? "적용 중..."
-          : destination === "magazine"
-            ? "이번 호에 한 장 적용 검토"
-            : destination === "im"
-              ? "제안서(IM) 시장 참고에 적용"
-              : destination === "dealcards"
-                ? "딜카드 내부 메모에 저장"
-                : "상담 답변 초안으로 가져오기"}
-      </span>
-      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-    </button>
+    <div className="space-y-2">
+      {pbKakaoBrief && (
+        <button
+          type="button"
+          data-testid="trends-copy-kakao-brief-btn"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(pbKakaoBrief);
+              setBriefCopied(true);
+              window.setTimeout(() => setBriefCopied(false), 2000);
+            } catch {
+              setBriefCopied(false);
+            }
+          }}
+          className="w-full min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F172A] text-sm font-bold inline-flex items-center justify-center gap-1.5 px-4 cursor-pointer"
+        >
+          {briefCopied ? (
+            <>
+              <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+              <span>카톡 3줄 시황 복사됨</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-4 h-4 text-[#475569]" aria-hidden="true" />
+              <span>카톡 3줄 시황 복사</span>
+            </>
+          )}
+        </button>
+      )}
+      <button
+        type="button"
+        data-testid="trends-primary-apply-btn"
+        data-solid-button="true"
+        disabled={!canApplyActive || isApplying}
+        onClick={() => {
+          if (destination === "magazine") {
+            setReviewConfirmed(Boolean(!incomingContext?.beforeText));
+            setIsApplyModalOpen(true);
+          } else {
+            void executeApplyHandoff();
+          }
+        }}
+        className="w-full min-h-[56px] rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-50 text-white text-base font-extrabold inline-flex items-center justify-center gap-2 px-4 cursor-pointer transition-colors"
+      >
+        <span>
+          {isApplying
+            ? "적용 중..."
+            : destination === "magazine"
+              ? "이번 호에 한 장 적용 검토"
+              : destination === "im"
+                ? "제안서(IM) 시장 참고에 적용"
+                : destination === "dealcards"
+                  ? "딜카드 내부 메모에 저장"
+                  : "상담 답변 초안으로 가져오기"}
+        </span>
+        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+      </button>
+    </div>
   );
 
   return (
@@ -1368,7 +1449,7 @@ export function TrendsWorkspaceClient({
                 data-solid-button="true"
                 disabled={!reviewConfirmed || isApplying}
                 onClick={() => void executeApplyHandoff()}
-                className="min-h-[48px] px-5 rounded-xl bg-[#214FD0] disabled:opacity-50 text-white font-extrabold cursor-pointer"
+                className="min-h-[48px] px-5 rounded-xl bg-[#1D4ED8] disabled:opacity-50 text-white font-extrabold cursor-pointer"
               >
                 {isApplying ? "반영 중..." : "이 한 장만 반영"}
               </button>
@@ -1414,7 +1495,7 @@ export function TrendsWorkspaceClient({
                   setConflictModal(null);
                   void fetchTrends({ region: regionKey, pop: population, exLargest: excludeLargest });
                 }}
-                className="min-h-[48px] px-4 rounded-xl bg-[#214FD0] text-white font-extrabold cursor-pointer"
+                className="min-h-[48px] px-4 rounded-xl bg-[#1D4ED8] text-white font-extrabold cursor-pointer"
               >
                 최신 자료 다시 불러오기
               </button>

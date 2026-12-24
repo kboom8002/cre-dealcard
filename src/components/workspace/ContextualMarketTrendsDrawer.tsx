@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { RotateCcw, TrendingUp, X } from "lucide-react";
+import { Check, Copy, RotateCcw, TrendingUp, X } from "lucide-react";
+import type { AxiosUnitIssue } from "@/domain/magazine/types";
 import type {
   CompactRegionalFactItem,
   CompactRegionalFactSheet,
@@ -76,6 +77,11 @@ export interface ContextualTrendInsertPayload {
   factLine: string;
   sourceCitation: string;
   formattedSnippet: string;
+  insertMode?: "card" | "comment";
+  v115CardAsset?: AxiosUnitIssue;
+  brokerCommentSnippet?: string;
+  imBlockText?: string;
+  dealcardMemoText?: string;
 }
 
 export interface ContextualMarketTrendsDrawerProps {
@@ -90,17 +96,18 @@ export interface ContextualMarketTrendsDrawerProps {
 }
 
 function buildFactSnippet(
-  factLine: string,
-  periodLabel: string,
-  asOf: string,
+  item: CompactRegionalFactItem,
+  fallbackAsOf: string,
 ): { sourceCitation: string; formattedSnippet: string } {
-  const cleanFact = factLine.trim();
-  const dateStamp = (asOf || "").slice(0, 10) || "최신";
-  const cleanPeriod = periodLabel?.trim() || "최근";
+  const cleanFact = item.factLine.trim();
+  const dateStamp = (item.asOf || fallbackAsOf || "").slice(0, 10) || "최신";
+  const cleanPeriod = item.periodLabel?.trim() || "최근";
+  const natural = item.naturalCitation?.trim();
+  // sourceCitation preserves Claim-IR contract token while UI & formattedSnippet use natural Korean copy
   const sourceCitation = `(기준: ${cleanPeriod} · ${dateStamp} · 공공 실거래/시장 DB)`;
-  const formattedSnippet = cleanFact.includes("기준:")
-    ? cleanFact
-    : `${cleanFact} ${sourceCitation}`;
+  const formattedSnippet =
+    item.brokerCommentSnippet?.trim() ||
+    (natural ? `${natural} ${cleanFact}` : cleanFact.includes("기준") ? cleanFact : `${cleanPeriod} 기준 ${cleanFact}`);
   return { sourceCitation, formattedSnippet };
 }
 
@@ -160,6 +167,7 @@ export function ContextualMarketTrendsDrawer({
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [briefCopied, setBriefCopied] = useState(false);
 
   const wasOpenRef = useRef(false);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -251,13 +259,9 @@ export function ContextualMarketTrendsDrawer({
   }, [onClose]);
 
   const handleInsert = useCallback(
-    (item: CompactRegionalFactItem) => {
+    (item: CompactRegionalFactItem, insertMode: "card" | "comment" = "card") => {
       if (!sheet || isFactItemUnavailable(item, Boolean(sheet.synthetic))) return;
-      const { sourceCitation, formattedSnippet } = buildFactSnippet(
-        item.factLine,
-        item.periodLabel,
-        item.asOf || sheet.asOf,
-      );
+      const { sourceCitation, formattedSnippet } = buildFactSnippet(item, sheet.asOf);
       const regionEntry = TREND_DRAWER_REGIONS.find((r) => r.key === selectedRegion);
       onInsertFact({
         regionKey: selectedRegion,
@@ -272,10 +276,27 @@ export function ContextualMarketTrendsDrawer({
         factLine: item.factLine,
         sourceCitation,
         formattedSnippet,
+        insertMode,
+        v115CardAsset: item.v115CardAsset,
+        brokerCommentSnippet: item.brokerCommentSnippet,
+        imBlockText: item.imBlockText,
+        dealcardMemoText: item.dealcardMemoText,
       });
     },
     [onInsertFact, selectedRegion, sheet],
   );
+
+  const handleCopyBrief = useCallback(async () => {
+    const text = sheet?.pbKakaoBrief?.trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setBriefCopied(true);
+      window.setTimeout(() => setBriefCopied(false), 2000);
+    } catch {
+      setBriefCopied(false);
+    }
+  }, [sheet?.pbKakaoBrief]);
 
   if (!open) return null;
 
@@ -417,46 +438,48 @@ export function ContextualMarketTrendsDrawer({
                   <article
                     key={item.topicKey}
                     data-testid={`trends-drawer-card-${item.topicKey}`}
-                    className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2 tabular-nums"
+                    className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 flex flex-col gap-2 tabular-nums"
                   >
-                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-sm font-extrabold text-[#0F172A] break-keep">
-                          {item.label}
-                        </p>
-                        <p className="text-sm font-medium text-[#475569] break-keep">
-                          {item.periodLabel}
-                        </p>
-                      </div>
-                      {unavailable ? (
-                        <div className="text-left sm:text-right shrink-0 space-y-0.5">
-                          <span
-                            data-testid={`trends-drawer-nodata-${item.topicKey}`}
-                            className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-sm font-bold text-[#475569]"
-                          >
-                            {unavailableBadgeLabel}
-                          </span>
-                          {(isProvisionalAgg || isWithheldSample) && item.deltaText && (
-                            <p className="text-sm font-medium text-[#64748B] break-keep">
-                              {item.deltaText}
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="text-left sm:text-right shrink-0">
-                          <p className="text-base font-extrabold text-[#0F172A] break-keep">
-                            {item.primaryMetric}
-                          </p>
-                          {item.deltaText && (
-                            <p className="text-sm font-semibold text-[#1D4ED8] break-keep">
-                              {item.deltaText}
-                            </p>
-                          )}
-                        </div>
-                      )}
+                    {/* 1행: 토픽 라벨 + 기간 배지 (좁은 420px 서랍에서 세로 찌그러짐 방지) */}
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <p className="text-sm font-bold text-[#475569] truncate">
+                        {item.label}
+                      </p>
+                      <span className="shrink-0 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-sm font-semibold text-[#334155]">
+                        {item.periodLabel}
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9]">
+                    {/* 2행: 핵심 수치 + 변동/비교 */}
+                    {unavailable ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          data-testid={`trends-drawer-nodata-${item.topicKey}`}
+                          className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-sm font-bold text-[#475569]"
+                        >
+                          {unavailableBadgeLabel}
+                        </span>
+                        {(isProvisionalAgg || isWithheldSample) && item.deltaText && (
+                          <p className="text-sm font-medium text-[#64748B] break-keep">
+                            {item.deltaText}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="text-lg font-extrabold leading-snug text-[#0F172A] break-keep">
+                          {item.primaryMetric}
+                        </p>
+                        {item.deltaText && (
+                          <p className="text-sm font-semibold text-[#1D4ED8] break-keep leading-relaxed">
+                            {item.deltaText}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* 3행: 자연어 출처·기준일 + 액션 버튼 */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9]">
                       <span className="text-sm font-medium text-[#64748B] break-keep">
                         {unavailable
                           ? isProvisionalAgg
@@ -465,23 +488,35 @@ export function ContextualMarketTrendsDrawer({
                               ? "표본 3건 미만 보류"
                               : "확인된 실거래·지표 없음"
                           : isProvisional30d
-                            ? `${dateStampLabel} · 신고 기한(30일) 내 잠정 집계`
-                            : dateStampLabel}
+                            ? `${item.naturalCitation ?? dateStampLabel} · 신고 기한 내 잠정`
+                            : item.naturalCitation ?? dateStampLabel}
                       </span>
-                      <button
-                        type="button"
-                        data-testid={`trends-drawer-insert-${item.topicKey}`}
-                        disabled={unavailable}
-                        aria-disabled={unavailable}
-                        onClick={() => handleInsert(item)}
-                        className={`inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-lg px-4 text-sm font-bold transition-colors ${
-                          unavailable
-                            ? "sr-only pointer-events-none opacity-0"
-                            : "border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] cursor-pointer"
-                        }`}
-                      >
-                        넣기
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {workspace === "magazine" && !unavailable && (
+                          <button
+                            type="button"
+                            data-testid={`trends-drawer-insert-comment-${item.topicKey}`}
+                            onClick={() => handleInsert(item, "comment")}
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+                          >
+                            코멘트
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          data-testid={`trends-drawer-insert-${item.topicKey}`}
+                          disabled={unavailable}
+                          aria-disabled={unavailable}
+                          onClick={() => handleInsert(item, "card")}
+                          className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-bold transition-colors ${
+                            unavailable
+                              ? "sr-only pointer-events-none opacity-0"
+                              : "border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] cursor-pointer"
+                          }`}
+                        >
+                          넣기
+                        </button>
+                      </div>
                     </div>
                   </article>
                 );
@@ -490,7 +525,27 @@ export function ContextualMarketTrendsDrawer({
           )}
         </div>
 
-        <footer className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 shrink-0">
+        <footer className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 shrink-0 space-y-2">
+          {status === "ready" && sheet?.pbKakaoBrief && !sheet.synthetic && (
+            <button
+              type="button"
+              data-testid="trends-drawer-copy-brief-btn"
+              onClick={handleCopyBrief}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
+            >
+              {briefCopied ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                  <span>카톡 3줄 시황 복사됨</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                  <span>카톡 3줄 시황 복사</span>
+                </>
+              )}
+            </button>
+          )}
           <Link
             href={fullTrendsHref}
             onClick={handleClose}

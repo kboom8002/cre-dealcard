@@ -19,6 +19,7 @@ import {
 } from "./fact-pack-builder";
 import { wonPerPyFromSqm } from "./math-and-slots";
 import type { MyMoneyImpact } from "./my-money-calculator";
+import { resolveTxSigunguCode } from "@/domain/trends/tx-ledger";
 import type { FactV11, SourceV11 } from "./types";
 
 const REGION_DISPLAY_LABEL: Readonly<Record<string, string>> = {
@@ -112,7 +113,11 @@ export function buildRegionalAnchorFacts(input: {
     const price = Number(tx.transaction_price ?? 0);
     if (!Number.isFinite(price) || price <= 0) return false;
     if (targetNorm === "all") return true;
-    return resolveDistrictRegionKey(tx.district, tx.sigungu_code, "other") === targetNorm;
+    const resolvedSigungu = resolveTxSigunguCode({
+      sigungu_code: tx.sigungu_code,
+      district: tx.district,
+    });
+    return resolveDistrictRegionKey(tx.district, resolvedSigungu || tx.sigungu_code, "other") === targetNorm;
   });
 
   if (validTx.length > 0) {
