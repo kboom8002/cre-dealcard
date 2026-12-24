@@ -16,6 +16,12 @@ import {
   type EditorialEditionId,
 } from '../mobile-im/pptx/pptx-theme';
 import { normalizeLayoutProfile } from '../mobile-im/pptx/basic-im-layout-profile';
+import {
+  extractImDisclosurePolicyFromBody,
+  formatImPublicTitle,
+  maskImAddressToDong,
+} from '../mobile-im/disclosure-policy';
+import { buildYieldSetFromBody } from '../mobile-im/yield-set';
 
 const STUDIO_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isStudioUuid = (val: unknown): val is string =>
@@ -193,11 +199,13 @@ export function buildBasicImSlideDefaults(
     }
     return '';
   };
+  const ssotYieldSet = buildYieldSetFromBody(docBody);
   const capRateBase = pickPositiveRate(
+    ssotYieldSet.grossYieldNetOfDeposit,
     fin.grossYieldOnEquity,
-    hero.capRateBase,
+    calcCapRate,
     ssot.cap_rate_base,
-    calcCapRate
+    hero.capRateBase,
   );
 
   const capRateStabilized = fin.stabilizedYield
@@ -227,8 +235,16 @@ export function buildBasicImSlideDefaults(
       ? `${ssot.station_name} 도보 ${ssot.station_walk_min ?? 5}분`
       : (ssot.station_walk_min ? `지하철역 도보 ${ssot.station_walk_min}분 역세권` : '주요 간선도로 및 대중교통 인접'));
 
-  const addressStr = ssot.road_address || ssot.address || docBody.resolved_address || docBody.address || '';
-  const jibunStr = ssot.jibun_address || enrichment.landUsePlan?.jibunAddress || '';
+  const rawAddressStr = ssot.road_address || ssot.address || docBody.resolved_address || docBody.address || '';
+  const rawJibunStr = ssot.jibun_address || enrichment.landUsePlan?.jibunAddress || '';
+  const dp = extractImDisclosurePolicyFromBody(docBody);
+  const addressStr = dp.hideAddressDetail
+    ? maskImAddressToDong(rawAddressStr || rawJibunStr, dp)
+    : rawAddressStr;
+  const jibunStr = dp.hideAddressDetail ? '' : rawJibunStr;
+  const publicBuildingName = dp.hideBuildingName !== false
+    ? formatImPublicTitle(buildingName, dp)
+    : buildingName;
   const zoningStr = ssot.zoning || enrichment.landUsePlan?.zoningDistrict || enrichment.landUsePlan?.zoning || br.zoning || '';
 
   const axiosPoints: string[] = Array.isArray(docBody.axios_highlights)
@@ -351,11 +367,16 @@ export function buildBasicImSlideDefaults(
     docBody.broker?.office_address ||
     docBody.broker?.officeAddress ||
     '';
-  const cadastralMapUrl = enrichment.cadastralMapUrl || buildCadastralMapUrl(docBody);
+  const cadastralMapUrl = dp.hideAddressDetail
+    ? ''
+    : (enrichment.cadastralMapUrl || buildCadastralMapUrl(docBody));
 
   return {
     cover: {
-      title: String(docBody.title || buildingName).replace(/기타\s*매각/g, '빌딩 매각'),
+      title: formatImPublicTitle(
+        String(docBody.title || publicBuildingName).replace(/기타\s*매각/g, '빌딩 매각'),
+        dp,
+      ),
       subtitle: docBody.subtitle || ssot.main_use || ssot.asset_type || '상업용 빌딩 매각 투자설명서',
       askingPrice: askEokStr,
       address: addressStr,
@@ -368,20 +389,25 @@ export function buildBasicImSlideDefaults(
       officeAddress,
     },
     highlights: {
-      leadSentence: hero.hookText || invPoints[0] || handoverNoteStr || `${addressStr || buildingName} 핵심 수익형 빌딩 매각 요약`,
-      keyInvestmentPoint: invPoints[0] || hero.keyInvestmentPoint || `${transitStr} 입지 및 안정적 임대수익 구조`,
+      leadSentence: formatImPublicTitle(
+        hero.hookText || invPoints[0] || handoverNoteStr || `${addressStr || publicBuildingName} 핵심 수익형 빌딩 매각 요약`,
+        dp,
+      ),
+      keyInvestmentPoint: invPoints[0] || hero.keyInvestmentPoint || `${transitStr} 입지 및 임대수익 구조`,
       investmentPoint2: invPoints[1] || (zoningStr ? `${zoningStr} · 대지 ${landPy ? `${landPy}평` : '-'} / 연면적 ${grossPy ? `${grossPy}평` : '-'}` : ''),
-      investmentPoint3: invPoints[2] || handoverNoteStr || (capRateBase ? `현행 수익률 ${capRateBase}${capRateStabilized ? ` → 안정화 시 ${capRateStabilized}` : ''}` : ''),
+      investmentPoint3: invPoints[2] || handoverNoteStr || (capRateBase ? `연 수익률 ${capRateBase} (보증금 제외)${capRateStabilized ? ` → 기대 ${capRateStabilized}` : ''}` : ''),
       askingPrice: askEokStr,
       grossYield: capRateBase,
       capRateBase,
       stabilizedYield: capRateStabilized,
-      vacancySignal: hero.vacancySignal || ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '안정 운영'),
+      vacancySignal: hero.vacancySignal || ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '임대 현황 확인 중'),
       landArea: landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${landPy}평)` : '',
       grossArea: grossSqm > 0 ? `${grossSqm.toLocaleString()}㎡ (${grossPy}평)` : '',
     },
     overview: {
-      buildingName: String(ssot.building_name || '').trim() || buildingName,
+      buildingName: dp.hideBuildingName !== false
+        ? publicBuildingName
+        : (String(ssot.building_name || '').trim() || buildingName),
       address: jibunStr && addressStr && jibunStr !== addressStr ? `${addressStr} (${jibunStr})` : addressStr,
       landArea: landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${landPy}평)` : '',
       grossArea: grossSqm > 0 ? `${grossSqm.toLocaleString()}㎡ (${grossPy}평)` : '',
@@ -400,20 +426,20 @@ export function buildBasicImSlideDefaults(
       zoning: zoningStr,
       bcrFar: bcrFarStr,
       parkingElevator: parkElevStr,
-      mainUse: br.mainPurpose || br.mainPurpsCdNm || ssot.main_use || ssot.asset_type || '근린생활시설·업무시설',
-      structureType: br.structure || br.strctCdNm || ssot.structure_type || '철근콘크리트구조',
-      askingPrice: askEokStr ? `${askEokStr} (VAT 별도)` : '',
+      mainUse: br.mainPurpose || br.mainPurpsCdNm || ssot.main_use || ssot.asset_type || '근린생활시설',
+      structureType: br.structure || br.strctCdNm || ssot.structure_type || '',
+      askingPrice: askEokStr,
       landUnitPrice: unitPriceManwon > 0 ? `약 ${unitPriceManwon.toLocaleString()}만 원/평` : '',
       rightCallout: invPoints.length > 0
-        ? invPoints.map((p: string) => `• ${p}`).join('\n')
-        : (ssot.rights_analysis || '• 건축물대장·토지이용계획확인서 공적장부 대조 완료\n• 역세권 가시성 및 임차 수요 우수 구간'),
+        ? invPoints.map((p: string) => `• ${formatImPublicTitle(p, dp)}`).join('\n')
+        : (ssot.rights_analysis || '• 역세권 가시성 및 임차 수요 구간'),
     },
     location: {
       address: addressStr,
       transitInfo: transitStr,
-      roadInfo: ssot.road_condition || enrichment.landUsePlan?.roadCondition || '차량 진·출입 및 보행 접근성 양호',
-      areaInfo: ssot.area_signal ? `${ssot.area_signal} 핵심 상업·업무 권역` : '역세권 배후 상업·업무 밀집 권역',
-      locationCallout: brokerExtras.location_note || `${transitStr} 중심의 유동인구 및 배후 오피스·주거 수요가 탄탄한 입지`,
+      roadInfo: ssot.road_condition || enrichment.landUsePlan?.roadCondition || '접면도로 현황 공부 확인 예정',
+      areaInfo: ssot.area_signal ? `${ssot.area_signal} 핵심 상업·업무 권역` : '역세권 배후 상업·업무 권역',
+      locationCallout: brokerExtras.location_note || `${transitStr} 중심 배후 오피스·주거 수요 입지`,
       mapImageUrl: docBody.mapImageUrl || '',
       coordinates: docBody.coordinates || ssot.coordinates || null,
     },
@@ -430,22 +456,24 @@ export function buildBasicImSlideDefaults(
         ? enrichment.landUsePlan.otherLawItems.join(', ')
         : '건축법 · 주차장법 · 하수도법 등 관계 법령 적용',
       landCallout: brokerExtras.regulation_note || ssot.land_use_plan || '',
-      cadastralMapImage: typeof enrichment.cadastralMapImage === 'object'
-        ? enrichment.cadastralMapImage?.base64 || ''
-        : (enrichment.cadastralMapImage || ''),
+      cadastralMapImage: dp.hideAddressDetail
+        ? ''
+        : (typeof enrichment.cadastralMapImage === 'object'
+          ? enrichment.cadastralMapImage?.base64 || ''
+          : (enrichment.cadastralMapImage || '')),
       cadastralMapUrl,
     },
     rentroll: {
       monthlyRentTotal: monthlyRentManwon > 0 ? `${monthlyRentManwon.toLocaleString()}만 원/월` : '',
       depositTotal: depositManwon > 0 ? `${depositManwon.toLocaleString()}만 원` : '',
-      occupancyRate: ssot.occupancy_pct != null ? `${Number(Number(ssot.occupancy_pct).toFixed(1))}%` : (ssot.vacancy_pct != null ? `${Number((100 - Number(ssot.vacancy_pct)).toFixed(1))}%` : '100%'),
-      vacancySignal: ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '전실 임대 가동'),
+      occupancyRate: ssot.occupancy_pct != null ? `${Number(Number(ssot.occupancy_pct).toFixed(1))}%` : (ssot.vacancy_pct != null ? `${Number((100 - Number(ssot.vacancy_pct)).toFixed(1))}%` : '확인 중'),
+      vacancySignal: ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '층별 임대 현황 참조'),
       turnaroundStrategy: Array.isArray(brokerExtras.post_acquisition_plan)
         ? brokerExtras.post_acquisition_plan.join('\n')
         : (docBody.turnaround_plan?.summary || ''),
       stabilizedYieldTitle: capRateStabilized
-        ? `매입 후 전략 — 전환 시 안정화 기대수익률 ${capRateStabilized}`
-        : '층별 임대차 현황 및 매입 후 가치 제고(Value-Add) 포인트',
+        ? `매입 후 전략 — 전환 시 기대수익률 ${capRateStabilized}`
+        : '층별 임대차 현황 및 가치 개선 포인트',
       rentrollNotes: docBody.rentroll_notes || '',
       tenantData: Array.isArray(rawLeases) ? rawLeases : [],
     },
@@ -456,8 +484,8 @@ export function buildBasicImSlideDefaults(
       capRateBase,
       capRateStabilized,
       pricePerPyeong: unitPriceManwon > 0 ? `${unitPriceManwon.toLocaleString()}만 원/평` : '',
-      stabilizedAssumption: fin.stabilizedCaption || '공실 해소 및 주변 시세 수준 재계약 가정 시 기대 수익률',
-      yieldNotes: '실투자금 = 매매 희망가 − 총 보증금 기준 (취득세·중개보수 및 대출 레버리지 별도)',
+      stabilizedAssumption: fin.stabilizedCaption || '공실 해소 및 주변 시세 재계약 가정 시 기대 수익률',
+      yieldNotes: '연 수익률 (보증금 제외) = 연 임대료 ÷ (매매 희망가 − 총 보증금)',
     },
     comps: {
       compsTitle: '인근 유사 매매·임대 실거래 비교 사례',
@@ -471,13 +499,15 @@ export function buildBasicImSlideDefaults(
       photos: Array.isArray(rawPhotos) ? rawPhotos : [],
     },
     closing: {
-      closingLine:
+      closingLine: formatImPublicTitle(
         brokerExtras.closing_line ||
-        ssot.closing_line ||
-        docBody.closingLine ||
-        docBody.closing_line ||
-        docBody.broker_contact?.closingLine ||
-        `${buildingName} 매입 검토 및 현장 실사 일정은 아래 담당 중개법인에 문의해 주시기 바랍니다.`,
+          ssot.closing_line ||
+          docBody.closingLine ||
+          docBody.closing_line ||
+          docBody.broker_contact?.closingLine ||
+          `${publicBuildingName} 매입 검토 및 현장 실사 일정은 아래 담당 중개사무소에 문의해 주시기 바랍니다.`,
+        dp,
+      ),
       brokerCompany,
       representativeName,
       brokerName,

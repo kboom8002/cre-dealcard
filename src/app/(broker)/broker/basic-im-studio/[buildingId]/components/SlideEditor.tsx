@@ -66,7 +66,7 @@ const SLIDE_FIELD_SPECS: Record<string, FieldSpec[]> = {
   highlights: [
     { key: 'leadSentence', label: '슬라이드 상단 핵심 리드 문장', aiEnabled: true },
     { key: 'askingPrice', label: '핵심 지표 1: 매매 희망가' },
-    { key: 'grossYield', label: '핵심 지표 2: 현행 임대수익률 (%)' },
+    { key: 'grossYield', label: '핵심 지표 2: 연 수익률 (보증금 제외, %)' },
     { key: 'stabilizedYield', label: '핵심 지표 3: 안정화 기대수익률 (%)' },
     { key: 'vacancySignal', label: '핵심 지표 4: 임대 가동 현황 / 공실률' },
     { key: 'keyInvestmentPoint', label: '투자 포인트 01 (입지·수익 구조)', aiEnabled: true },
@@ -116,11 +116,11 @@ const SLIDE_FIELD_SPECS: Record<string, FieldSpec[]> = {
     { key: 'vacancySignal', label: '공실 현황 요약' },
     { key: 'stabilizedYieldTitle', label: '하단 매입 후 전략 배너 제목' },
     { key: 'turnaroundStrategy', label: '매입 후 임대차 재구성(Value-Add) 전략 상세', multiline: true, aiEnabled: true },
-    { key: 'rentrollNotes', label: '렌트롤 각주 / 기준 안내 문구' },
+    { key: 'rentrollNotes', label: '임대 현황 각주 / 기준 안내 문구' },
   ],
   yield: [
-    { key: 'capRateBase', label: '현행 임대수익률 (%)' },
-    { key: 'capRateStabilized', label: '안정화 기대수익률 (%)' },
+    { key: 'capRateBase', label: '연 수익률 (보증금 제외, %)' },
+    { key: 'capRateStabilized', label: '기대 수익률 (%)' },
     { key: 'stabilizedAssumption', label: '안정화 수익률 산출 가정 설명', aiEnabled: true },
     { key: 'askingPrice', label: '매매 희망가 (A)' },
     { key: 'totalDeposit', label: '총 임대보증금 (B)' },

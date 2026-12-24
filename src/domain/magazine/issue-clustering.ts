@@ -956,6 +956,10 @@ export function compressKoreanTitle(input: string, maxChars: number): string {
   if (charLength(s) <= maxChars) return tidyTitleTail(s);
 
   const compact = s
+    .replace(
+      /((?:중대형\s*상가|소규모\s*상가|오피스)\s*공실률?)(\s+\d+(?:\.\d+)?%\s*(?:·|,|대비)\s*[가-힣0-9·()]+\s+)\1\s+/g,
+      '$1$2',
+    )
     .replace(/\s+(?:및|그리고)\s+/g, '·')
     .replace(/\s*(?:본격적으로|사실상|이른바|일제히)\s+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -995,7 +999,18 @@ export function compressKoreanTitle(input: string, maxChars: number): string {
   if (kept.length === 0) {
     return trimPreservingAtomicNumbers(s, maxChars);
   }
-  return trimPreservingAtomicNumbers(tidyTitleTail(kept.join(' ')), maxChars);
+  let joinedWords = kept.join(' ');
+  const sepIdx = Math.max(joinedWords.lastIndexOf(' · '), joinedWords.lastIndexOf(', '));
+  if (sepIdx >= 10) {
+    const sepToken = joinedWords.slice(sepIdx).startsWith(' · ') ? ' · ' : ', ';
+    const origSepIdx = s.indexOf(sepToken, Math.max(0, sepIdx - 4));
+    const origTail = origSepIdx >= 0 ? s.slice(origSepIdx + sepToken.length) : '';
+    const keptTail = joinedWords.slice(sepIdx + sepToken.length);
+    if (/\d/.test(origTail) && !/\d/.test(keptTail)) {
+      joinedWords = joinedWords.slice(0, sepIdx);
+    }
+  }
+  return trimPreservingAtomicNumbers(tidyTitleTail(joinedWords), maxChars);
 }
 
 /** 문자열 전체를 감싼 따옴표 한 쌍만 제거한다 ("공실" 증가 처럼 내부 인용은 보존) */

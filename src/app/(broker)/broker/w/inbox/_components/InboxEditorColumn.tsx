@@ -1328,6 +1328,8 @@ export function InboxEditorColumn({
                     className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold ${
                       activeThread.status === "revoked"
                         ? "bg-rose-50 text-[#991B1B] border border-rose-200"
+                        : activeThread.gateStatus === "pending" || activeThread.status === "pending_gate"
+                        ? "bg-amber-50 text-amber-950 border border-amber-200"
                         : activeThread.hasCorrectionNotice
                         ? "bg-amber-50 text-amber-950 border border-amber-200"
                         : !hasLinkTarget
@@ -1337,6 +1339,8 @@ export function InboxEditorColumn({
                   >
                     {activeThread.status === "revoked"
                       ? TERMS.linkLockedBadge
+                      : activeThread.gateStatus === "pending" || activeThread.status === "pending_gate"
+                      ? "승인 전 잠김 ▾"
                       : activeThread.hasCorrectionNotice
                       ? "정정 게시 중"
                       : !hasLinkTarget

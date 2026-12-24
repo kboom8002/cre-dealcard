@@ -5,15 +5,15 @@ import type { PptxSlide } from '@/domain/building/pptx-studio/studio-service';
 import { useTheme } from '@/contexts/ThemeContext';
 
 const SLIDE_META: Record<string, { label: string; icon: string; badge: string }> = {
-  cover: { label: '표지 (Cover)', icon: '📘', badge: '필수' },
+  cover: { label: '표지', icon: '📘', badge: '필수' },
   highlights: { label: '투자 핵심 요약', icon: '⚡', badge: '핵심' },
   summary: { label: '투자 핵심 요약', icon: '⚡', badge: '핵심' },
   overview: { label: '물건 개요 · 건축물 제원', icon: '🏢', badge: '공부' },
   building: { label: '물건 개요 · 건축물 제원', icon: '🏢', badge: '공부' },
   location: { label: '입지 · 교통 · 상권 분석', icon: '🚇', badge: '지도' },
   land: { label: '토지이용계획 · 공법 규제', icon: '🗺️', badge: '지적도' },
-  rentroll: { label: '렌트롤 · 스태킹 플랜', icon: '📋', badge: '임대차' },
-  rentRoll: { label: '렌트롤 · 스태킹 플랜', icon: '📋', badge: '임대차' },
+  rentroll: { label: '층별 임대차 현황', icon: '📋', badge: '임대차' },
+  rentRoll: { label: '층별 임대차 현황', icon: '📋', badge: '임대차' },
   yield: { label: '투자수익률 · 공시지가', icon: '📈', badge: '재무' },
   yieldFormula: { label: '투자수익률 · 공시지가', icon: '📈', badge: '재무' },
   comps: { label: '인근 매매 시세 비교', icon: '⚖️', badge: '선택' },

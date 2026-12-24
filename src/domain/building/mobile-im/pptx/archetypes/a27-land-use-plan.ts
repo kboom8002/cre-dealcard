@@ -1384,7 +1384,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     imgPlaced = await placeLandMapImage(s, imgSrc, rightX, mapY, rightW, mapH, nativeLotBadge);
     isSyntheticLandMap = !d.enrichment?.cadastralMapImage && !d.body?.cadastralImage;
   }
-  if (!imgPlaced) {
+  if (!imgPlaced && !d.isBlind) {
     const fbCoords =
       d.coordinates ||
       d.body?.coordinates ||
@@ -1437,17 +1437,20 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     }
   }
   if (!imgPlaced) {
-    s.addText('용도지역·입지 개념도\n(공적 지적도 원문은 실사 단계에서 확인)', {
-      x: rightX,
-      y: mapY,
-      w: rightW,
-      h: mapH,
-      fontFace: KR,
-      fontSize: 10.5,
-      color: C.mute,
-      align: 'center',
-      valign: 'middle',
-      margin: 0,
+    L.fallbackCard(s, rightX, mapY, rightW, mapH, {
+      badge: d.isBlind ? '위치 비공개 원칙' : '공적장부 열람 대상',
+      badgeKind: 'brass',
+      title: d.isBlind ? '동 단위 위치 안내 · 필지 경계 비공개' : '지적 및 토지이용계획 열람 안내',
+      leadText: d.isBlind
+        ? '상세 번지와 필지 경계선은 매도인 보호 원칙에 따라 비공개 처리되었으며, 승인된 매수 검토 고객에게 원장을 제공합니다.'
+        : '본 자산의 지적경계 및 용도지역 지정 현황은 토지이음 및 부동산종합공부시스템 원장을 기반으로 대조·확인합니다.',
+      checklist: [
+        '토지이용계획확인원 상 용도지역·지구 및 행위제한 정합성 대조',
+        '지적공부(토지대장·지적도)상 지목·합산 면적 및 필지 구성 실사',
+        '건축선 후퇴·도로접면 조건(진입로 폭원) 및 일조사선 규제 점검',
+        '지구단위계획구역 여부 및 지자체 도시계획조례 완화 가능성 검토',
+      ],
+      icon: 'map',
     });
   } else if (isSyntheticLandMap) {
     s.addShape(input.pres.ShapeType.rect, {

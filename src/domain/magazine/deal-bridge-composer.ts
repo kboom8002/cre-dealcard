@@ -123,28 +123,28 @@ export function composeStoryToDealBridge(input: StoryToDealBridgeInput): string 
   let sentence: string;
 
   if (stance === 'positive') {
-    if (validNoiCap !== null) {
-      sentence = `${loc} ${asset} — 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) ${validNoiCap}%와 임대 재구성 여력을 현장 수납 내역으로 확인해 볼 매물입니다.`;
-    } else if (validGrossYield !== null) {
-      sentence = `${loc} ${asset} — 보증금 차감 연 임대수익률 ${validGrossYield}% 및 층별 임차 구성을 현장 수납 내역으로 확인해 볼 매물입니다.`;
+    if (validGrossYield !== null) {
+      sentence = `${loc} ${asset} — 연 수익률(보증금 제외) ${validGrossYield.toFixed(2)}% 및 층별 임차 구성을 현장 수납 내역으로 확인해 볼 매물입니다.`;
+    } else if (validNoiCap !== null) {
+      sentence = `${loc} ${asset} — 순영업소득(NOI) 기준 순수익률 ${validNoiCap.toFixed(2)}%와 임대 재구성 여력을 현장 수납 내역으로 확인해 볼 매물입니다.`;
     } else {
       const zoningTag = zoning ? `${zoning} 여건과 ` : '';
       sentence = `${loc} ${asset} — ${zoningTag}실사용·임차 수요 구성을 공적장부 및 수납표로 비교 점검해 볼 매물입니다.`;
     }
   } else if (stance === 'negative') {
-    if (validNoiCap !== null) {
-      sentence = `${loc} ${asset} — 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) ${validNoiCap}% 기반 현금흐름과 공실 방어 내역을 서류로 확인해 볼 매물입니다.`;
-    } else if (validGrossYield !== null) {
-      sentence = `${loc} ${asset} — 보증금 차감 연 임대수익률 ${validGrossYield}%와 기존 임차 계약 만기 조건을 비교해 볼 매물입니다.`;
+    if (validGrossYield !== null) {
+      sentence = `${loc} ${asset} — 연 수익률(보증금 제외) ${validGrossYield.toFixed(2)}%와 기존 임차 계약 만기 조건을 비교해 볼 매물입니다.`;
+    } else if (validNoiCap !== null) {
+      sentence = `${loc} ${asset} — 순영업소득(NOI) 기준 순수익률 ${validNoiCap.toFixed(2)}% 기반 현금흐름과 공실 방어 내역을 서류로 확인해 볼 매물입니다.`;
     } else {
       const zoningTag = zoning ? `${zoning} 기준 ` : '';
       sentence = `${loc} ${asset} — ${zoningTag}임차 유지 상태와 건물 관리비·수선 내역을 현장 실사로 확인해 볼 매물입니다.`;
     }
   } else {
     if (validGrossYield !== null) {
-      sentence = `${loc} ${asset} — 보증금 차감 연 임대수익률 ${validGrossYield}%와 주변 최근 실거래 단가를 대조해 볼 매물입니다.`;
+      sentence = `${loc} ${asset} — 연 수익률(보증금 제외) ${validGrossYield.toFixed(2)}%와 주변 최근 실거래 단가를 대조해 볼 매물입니다.`;
     } else if (validNoiCap !== null) {
-      sentence = `${loc} ${asset} — 순영업소득(NOI) 기준 연 임대수익률(Cap Rate) ${validNoiCap}%와 층별 임차 구성을 함께 확인해 볼 매물입니다.`;
+      sentence = `${loc} ${asset} — 순영업소득(NOI) 기준 순수익률 ${validNoiCap.toFixed(2)}%와 층별 임차 구성을 함께 확인해 볼 매물입니다.`;
     } else {
       const zoningTag = zoning ? `${zoning} 입지와 ` : '입지 여건과 ';
       sentence = `${loc} ${asset} — ${zoningTag}현장 임차 구성 및 공적장부 내역을 비교 점검해 볼 매물입니다.`;

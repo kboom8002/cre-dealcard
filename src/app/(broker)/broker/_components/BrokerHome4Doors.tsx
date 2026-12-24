@@ -387,7 +387,7 @@ export function BrokerHome4Doors({
         <div className="flex items-center gap-2 shrink-0">
           <FontScaleToggle
             variant="stepper"
-            className="hidden sm:inline-flex items-center bg-white/80 p-0.5 rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.06)] gap-0.5 shrink-0"
+            className="inline-flex items-center bg-white/80 p-0.5 rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.06)] gap-0.5 shrink-0"
           />
           <WorkspaceHelpButton workspace="common" />
           <Link

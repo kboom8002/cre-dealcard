@@ -894,13 +894,17 @@ export function mapBuildingRowsToAssignableDeals(
         b.is_pending_magazine_deal ?? b.isPendingMagazineDeal,
       );
       const yieldNum =
-        typeof b.cap_rate === "number"
-          ? b.cap_rate
-          : typeof b.capRatePct === "number"
-            ? b.capRatePct
-            : typeof b.yield === "number"
-              ? b.yield
-              : null;
+        typeof b.grossYieldNetOfDeposit === "number" && b.grossYieldNetOfDeposit > 0
+          ? b.grossYieldNetOfDeposit
+          : typeof b.grossYieldPct === "number" && b.grossYieldPct > 0
+            ? b.grossYieldPct
+            : typeof b.cap_rate === "number"
+              ? b.cap_rate
+              : typeof b.capRatePct === "number"
+                ? b.capRatePct
+                : typeof b.yield === "number"
+                  ? b.yield
+                  : null;
       const isLandDev =
         posture === "land_dev" ||
         posture === "development" ||
@@ -920,7 +924,7 @@ export function mapBuildingRowsToAssignableDeals(
         isLandDev && (!yieldNum || yieldNum < 2.0)
           ? "-"
           : yieldNum && yieldNum > 0
-            ? `${yieldNum.toFixed(1)}%`
+            ? `${yieldNum.toFixed(2)}%`
             : "-";
       const rawId = String(b.id ?? `deal-${idx}`);
       const canonicalBid =

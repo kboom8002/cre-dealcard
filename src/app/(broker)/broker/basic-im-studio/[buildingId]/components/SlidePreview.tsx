@@ -8,6 +8,11 @@ import { formatSlidePageNumber } from '@/domain/building/mobile-im/pptx/header-f
 import { splitFloorAndUnit } from '@/domain/building/mobile-im/floor-unit-resolver';
 import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
+import {
+  formatImPublicTitle,
+  maskImAddressToDong,
+  resolveImDisclosurePolicy,
+} from '@/domain/building/mobile-im/disclosure-policy';
 
 interface SlidePreviewProps {
   slide: PptxSlide;
@@ -162,13 +167,36 @@ export function SlidePreview({
     buildingContext?.disclosure_policy ??
     buildingContext?.disclosurePolicy ??
     null;
+  const resolvedDiscPolicy = resolveImDisclosurePolicy(rawDiscPolicy);
   const isBlindPreview = Boolean(
-    rawDiscPolicy &&
-      (rawDiscPolicy.hideAddressDetail === true || rawDiscPolicy.mode === 'blind')
+    resolvedDiscPolicy.hideAddressDetail || rawDiscPolicy?.mode === 'blind'
   );
-  const ov = (slide.slideOverrides || {}) as Record<string, any>;
+  const rawOv = (slide.slideOverrides || {}) as Record<string, any>;
   const ssot = buildingContext?.ssot_summary ?? {};
   const enrichment = buildingContext?.enrichment ?? {};
+  const ov: Record<string, any> = isBlindPreview
+    ? (() => {
+        const maskedAddr = (val: unknown) =>
+          typeof val === 'string' && val.trim()
+            ? maskImAddressToDong(val, resolvedDiscPolicy)
+            : val;
+        const maskedTitle = (val: unknown) =>
+          typeof val === 'string' && val.trim()
+            ? formatImPublicTitle(val, resolvedDiscPolicy)
+            : val;
+        return {
+          ...rawOv,
+          ...(rawOv.address !== undefined ? { address: maskedAddr(rawOv.address) } : {}),
+          ...(rawOv.title !== undefined ? { title: maskedTitle(rawOv.title) } : {}),
+          ...(rawOv.buildingName !== undefined ? { buildingName: maskedTitle(rawOv.buildingName) } : {}),
+          ...(rawOv.leadSentence !== undefined ? { leadSentence: maskedTitle(rawOv.leadSentence) } : {}),
+          ...(rawOv.rightCallout !== undefined ? { rightCallout: maskedTitle(rawOv.rightCallout) } : {}),
+          ...(rawOv.closingLine !== undefined ? { closingLine: maskedTitle(rawOv.closingLine) } : {}),
+          cadastralMapImage: '',
+          cadastralMapUrl: '',
+        };
+      })()
+    : rawOv;
   const dataKey = slide.dataKey || 'overview';
   const slideNo = visibleSlideNumber ?? slide.slideIndex;
 
@@ -228,7 +256,7 @@ export function SlidePreview({
             masked = masked.split(rawBldgName).join('').replace(/\s{2,}/g, ' ').trim();
           }
           masked = masked.replace(/^·\s*|\s*·$/g, '').trim();
-          return masked || `${String(ssot.main_use || '상업용 빌딩').trim()} 매각 IM (블라인드)`;
+          return formatImPublicTitle(masked, resolvedDiscPolicy) || `${String(ssot.main_use || '상업용 빌딩').trim()} 제안서`;
         })()
       : rawTitleVal;
     const rawSubVal = String(ov.subtitle || ssot.main_use || '').trim();
@@ -242,10 +270,7 @@ export function SlidePreview({
     const subVal = isSubRedundant ? '' : rawSubVal;
     const rawAddrVal = String(ov.address || ssot.address || '').trim();
     const addrVal = isBlindPreview
-      ? rawAddrVal
-          .replace(/\s+\d+(?:-\d+)?(?:\s|$)/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
+      ? maskImAddressToDong(rawAddrVal, resolvedDiscPolicy)
       : rawAddrVal;
     const askVal = String(ov.askingPrice || '').trim();
     const dateVal = String(ov.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '.');
@@ -421,7 +446,7 @@ export function SlidePreview({
               <span className="font-extrabold" style={{ color: `#${tokens.ink}` }}>
                 <InlineEditableText fieldKey="brokerCompany" value={companyVal} onCommit={handleFieldCommit} />
               </span>
-              <span className="font-mono text-[15px]">{isBlindPreview ? 'BLIND EDITION' : dateVal}</span>
+              <span className="font-mono text-sm">{isBlindPreview ? '상세 주소 비공개' : dateVal}</span>
             </div>
           </div>
 
@@ -696,7 +721,7 @@ export function SlidePreview({
     const isExecutiveLayout = slide.layoutType === 'A02_EXECUTIVE';
     const kpis = [
       { key: 'askingPrice', label: '매매 희망가', value: ov.askingPrice || '상담 요망', highlight: true },
-      { key: 'grossYield', label: '현행 임대수익률', value: ov.grossYield || '-', highlight: true },
+      { key: 'grossYield', label: '연 수익률 (보증금 제외)', value: ov.grossYield || '-', highlight: true },
       { key: 'stabilizedYield', label: '안정화 기대수익률', value: ov.stabilizedYield || ov.grossYield || '-', highlight: false },
       { key: 'vacancySignal', label: '임대 가동 현황', value: ov.vacancySignal || '안정 운영', highlight: false },
     ];
@@ -1376,11 +1401,12 @@ export function SlidePreview({
   // ── 05 LAND & ZONING SLIDE ──
   const renderLandSlide = () => {
     const isCadastralFocus = slide.layoutType === 'A06_LAND_CADASTRAL';
-    const rawCad =
-      ov.cadastralMapImage ||
-      ov.cadastralMapUrl ||
-      enrichment?.cadastralMapImage ||
-      enrichment?.cadastralMapUrl;
+    const rawCad = isBlindPreview
+      ? ''
+      : (ov.cadastralMapImage ||
+          ov.cadastralMapUrl ||
+          enrichment?.cadastralMapImage ||
+          enrichment?.cadastralMapUrl);
     const cadastralSrc = typeof rawCad === 'object' && rawCad !== null ? (rawCad as any).base64 : rawCad;
     const hasCadastralImg =
       typeof cadastralSrc === 'string' &&
@@ -1420,7 +1446,9 @@ export function SlidePreview({
                 />
                 <line x1="5" y1="88" x2="115" y2="78" stroke={`#${tokens.ink}`} strokeWidth="3" />
               </svg>
-              <div className="text-sm font-extrabold text-[#0F172A]">V-World 연속지적도 · 필지 경계</div>
+              <div className="text-sm font-extrabold text-[#0F172A]">
+                {isBlindPreview ? '동 단위 비식별 위치 안내 (필지선 비공개)' : 'V-World 연속지적도 · 필지 경계'}
+              </div>
               <div className="text-sm font-medium text-[#475569] mt-0.5">
                 {ov.landArea || '단일/다필지 대지 제원'}
               </div>
@@ -1609,7 +1637,7 @@ export function SlidePreview({
                 className="px-2.5 py-1.5 text-sm font-extrabold text-white flex items-center justify-between"
                 style={{ backgroundColor: `#${tokens.ink}` }}
               >
-                <span>층별 스태킹 플랜</span>
+                <span>층별 임대 구성</span>
                 <span className="opacity-80">{floorGroupMap.size}개 층</span>
               </div>
               {stackingFloors.length > 0 ? (
@@ -1714,7 +1742,7 @@ export function SlidePreview({
               </div>
             ) : (
               <div className="p-4 text-center text-sm font-medium text-[#475569] my-auto">
-                층별 상세 임대차 내역은 우측 편집 패널 또는 딜카드 렌트롤 탭에서 연동됩니다.
+                층별 상세 임대차 내역은 우측 편집 패널 또는 임대 현황 탭에서 연동됩니다.
               </div>
             )}
           </div>
@@ -1821,7 +1849,7 @@ export function SlidePreview({
               style={{ backgroundColor: `#${tokens.ink}`, borderColor: `#${tokens.ink2}` }}
             >
               <div className="text-sm font-bold uppercase" style={{ color: `#${tokens.accentL}` }}>
-                현행 임대수익률 (보증금 차감)
+                연 수익률 (보증금 제외)
               </div>
               <div className="text-2xl font-black mt-1">
                 <InlineEditableText fieldKey="capRateBase" value={String(ov.capRateBase || '-')} onCommit={handleFieldCommit} />

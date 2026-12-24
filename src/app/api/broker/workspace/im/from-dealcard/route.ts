@@ -53,10 +53,28 @@ function formatUseAprDay(raw: unknown): string {
   return str;
 }
 
-function mapDealCardPostureToIm(raw?: string): string {
+function mapDealCardPostureToIm(
+  raw?: string,
+  ctx?: { memoText?: string; use?: string; hasActiveLeases?: boolean },
+): string {
   const norm = String(raw || "").trim().toLowerCase();
   if (norm === "owner_occupied" || norm === "owner_occupier") return "owner_occupier";
-  if (norm === "value_add" || norm === "development") return "development";
+  if (norm === "development") return "development";
+  if (norm === "value_add") {
+    const memo = String(ctx?.memoText || "");
+    const useStr = String(ctx?.use || "");
+    const isExplicitDevSite =
+      /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|합필\s*신축|나대지|철거|재건축\s*부지|부지\s*매각)/.test(
+        memo,
+      ) || /신축부지|개발부지|토지|나대지/.test(useStr);
+    if (isExplicitDevSite && !ctx?.hasActiveLeases) {
+      return "development";
+    }
+    if (isExplicitDevSite && /신축|철거|나대지|개발\s*(?:용\s*)?부지/.test(memo)) {
+      return "development";
+    }
+    return "core_income";
+  }
   return "core_income";
 }
 
@@ -404,12 +422,25 @@ export async function POST(req: NextRequest) {
       : ledgerScaffold;
 
   // Wave 8B (Policy 1-A / P04-F16): 사유 건물명(registerBldName)은 블라인드 기본 제목에 넣지 않는다.
+  const cleanUseForImTitle = String(card4.use || "빌딩")
+    .replace(/신축부지\s*빌딩/g, "신축부지")
+    .replace(/개발·리모델링\s*건물/g, "빌딩")
+    .trim();
   const imTitle =
-    `${String(card4.region || "").trim()} ${String(card4.use || "빌딩").trim()} 제안서`.trim() ||
+    `${String(card4.region || "").trim()} ${cleanUseForImTitle || "빌딩"} 제안서`.trim() ||
     stripLotNumberForPublicCopy(dealcardWs.title || "") ||
     "새 제안서(IM)";
 
-  const imPosture = mapDealCardPostureToIm(card4.posture);
+  const hasActiveLeasesInMemo =
+    (Array.isArray(dcPayload.rentRoll) && dcPayload.rentRoll.length > 0) ||
+    /(?:보증금|보\s*[\d,.]+\s*(?:억|만)|월\s*[\d,.]+\s*만|월세|임대료|전세\s*[\d,.]+\s*(?:억|만))/.test(
+      memoText,
+    );
+  const imPosture = mapDealCardPostureToIm(card4.posture, {
+    memoText,
+    use: card4.use,
+    hasActiveLeases: hasActiveLeasesInMemo,
+  });
   const askingPriceManwon =
     memoExtracted.askingPriceManwon ||
     (typeof dcPayload.exactAskingPriceManwon === "number" && dcPayload.exactAskingPriceManwon > 0

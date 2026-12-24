@@ -605,6 +605,22 @@ export function AxiosIssuesEditorPanel({
                       <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{isSwapping ? "닫기" : "교체"}</span>
                     </button>
+                    {issues.length > 1 && (
+                      <button
+                        type="button"
+                        data-testid={`axios-issue-remove-btn-${idx}`}
+                        onClick={() => {
+                          const next = issues.filter((_, i) => i !== idx);
+                          onChangeUnitIssues(next);
+                          if (swappingIndex === idx) setSwappingIndex(null);
+                          if (expandedToolsIdx === idx) setExpandedToolsIdx(null);
+                          editorToast.success(`카드 ${idx + 1}을 이번 호에서 제외했습니다.`);
+                        }}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-3 py-1.5 text-sm font-bold text-rose-800 cursor-pointer"
+                      >
+                        <span>카드 제외</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -783,7 +799,7 @@ export function AxiosIssuesEditorPanel({
                         className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
                       >
                         <span className="font-bold">
-                          카드 안의 수치가 다릅니다 ({divSummary}). 발행 전 본문 수치를 확인해 주세요.
+                          카드 안의 수치가 다릅니다 ({divSummary}). 공개 전 본문 수치를 확인해 주세요.
                         </span>
                         {derivedDiv.length > 0 && (
                           <button

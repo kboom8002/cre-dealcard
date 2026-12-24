@@ -1026,7 +1026,7 @@ function applyBlindAntiTriangulation(
     const left = asRecord(bldg.left);
     const rows = Array.isArray(left?.rows) ? (left.rows as KvRow[]) : [];
     if (left && rows.length > 0) {
-      left.sub = '※ 블라인드 구간 표기 · 정밀 공부 제원은 NDA 체결 후 제공';
+      left.sub = '※ 면적 범위 표기 · 정밀 공부 제원은 NDA 체결 후 제공';
       left.rows = rows.map(([k, v]) => {
         const key = String(k ?? '');
         const val = String(v ?? '');
@@ -1161,13 +1161,24 @@ function applyBlindAntiTriangulation(
     const scrubExactAreasInText = (txt: string): string => {
       let out = txt;
       const scrubKind = (sqmVal: number) => {
-        const sqmInt = Math.round(sqmVal);
-        const combinedSqmRe = new RegExp(`(?:약\\s*)?${sqmInt}(?:\\.0+)?\\s*㎡\\s*(?:\\([^)]*평\\))?`, 'g');
         const combinedBracket = `${bracketPyeongLabel(sqmVal)} (${bracketSqmRange(sqmVal)})`;
-        out = out.replace(combinedSqmRe, combinedBracket);
+        const intCandidates = Array.from(
+          new Set([Math.round(sqmVal), Math.floor(sqmVal), Math.ceil(sqmVal)].filter((n) => n > 0)),
+        );
+        for (const intVal of intCandidates) {
+          for (const numToken of [String(intVal), intVal.toLocaleString('en-US')]) {
+            const escapedToken = numToken.replace(/,/g, ',?');
+            const combinedSqmRe = new RegExp(
+              `(?:약\\s*)?${escapedToken}(?:\\.\\d+)?\\s*㎡(?:\\s*\\([^)]*평\\))?`,
+              'g',
+            );
+            out = out.replace(combinedSqmRe, combinedBracket);
+          }
+        }
         const pyVariants = Array.from(new Set([
           formatPyeong(sqmVal, 1),
           (sqmVal * 0.3025).toFixed(1),
+          String(Math.round(sqmVal * 0.3025)),
         ]));
         for (const pyStr of pyVariants) {
           const pyRe = new RegExp(`(?:\\(|약\\s*)?${pyStr.replace('.', '\\.')}\\s*평\\)?`, 'g');
@@ -1176,6 +1187,12 @@ function applyBlindAntiTriangulation(
       };
       if (knownLandSqm > 0) scrubKind(knownLandSqm);
       if (knownGfaSqm > 0) scrubKind(knownGfaSqm);
+      // Catch any remaining decimal ㎡ figures (e.g. "522.31㎡") that were not matched by rounded integer
+      out = out.replace(/(?:약\s*)?([\d,]+)\.(\d+)\s*㎡(?:\s*\([^)]*평\))?/g, (_m, intPart, decPart) => {
+        const val = parseFloat(`${String(intPart).replace(/,/g, '')}.${decPart}`);
+        if (!Number.isFinite(val) || val <= 0) return _m;
+        return `${bracketPyeongLabel(val)} (${bracketSqmRange(val)})`;
+      });
       return out
         .replace(/(\([^)]*~[^)]*㎡\))\s*\(\d+(?:\.\d+)?\s*평\)/g, '$1')
         .replace(/(\d{4})년\s*준공/g, (_m, yStr) => {
@@ -1215,7 +1232,7 @@ function applyBlindAntiTriangulation(
       });
       sum.hasBrokerInput = true;
       sum.brokerProvenanceNote =
-        '※ 블라인드 매각 원칙에 따라 임차인별 계약서 사본·정밀 공부·관리비 정산 내역은 NDA 체결 후 제공합니다.';
+        '※ 상세 정보 비공개 원칙에 따라 임차인별 계약서 사본·정밀 공부·관리비 정산 내역은 NDA 체결 후 제공합니다.';
     }
     antiTriangulatedSections.add(sum);
   }
@@ -1298,10 +1315,17 @@ function applyBlindAntiTriangulation(
   // 5) Land (Slide 05) — buildBasicLandSlideData runs after pass 1 and resets overviewRows, so keep idempotent without WeakSet lock
   const land = asRecord(dataMap['land']);
   if (land) {
+    land.isBlind = true;
+    land.cadastralImage = null;
+    land.zoningMapImage = null;
+    land.mapImageUrl = null;
+    land.coordinates = null;
     if (Array.isArray(land.parcelRows)) {
       land.parcelRows = (land.parcelRows as Array<Record<string, unknown>>).map((row, idx) => ({
         ...row,
         jibun: `필지 ${idx + 1}`,
+        areaText: '합산 범위 참조',
+        priceText: '비공개',
       }));
     }
     if (Array.isArray(land.overviewRows)) {
@@ -1420,8 +1444,8 @@ function applyBlindAntiTriangulation(
       if (sumRent > 0) sec.blindTotalRentLabel = Math.round(sumRent).toLocaleString('en-US');
     }
     const blindAreaNote = maskIndividualUnitsDeeply
-      ? '※ 블라인드 단계에서는 비공개 매각 원칙에 따라 호실별 층·업종·계약면적을 비공개 처리하고 총보증금·총월세 합계만 공개합니다. 세부 명세는 NDA 체결 후 제공합니다.'
-      : '※ 블라인드 단계에서는 비공개 매각 원칙에 따라 면적을 10㎡ 단위로 반올림 표기하며, 정밀 면적은 NDA 후 제공합니다.';
+      ? '※ 상세 주소 비공개 단계에서는 비공개 매각 원칙에 따라 호실별 층·업종·계약면적을 비공개 처리하고 총보증금·총월세 합계만 공개합니다. 세부 명세는 NDA 체결 후 제공합니다.'
+      : '※ 상세 주소 비공개 단계에서는 비공개 매각 원칙에 따라 면적을 10㎡ 단위로 반올림 표기하며, 정밀 면적은 NDA 후 제공합니다.';
     sec.rentrollFactsNote = blindAreaNote;
     antiTriangulatedSections.add(sec);
   }

@@ -607,10 +607,15 @@ export function buildLeadSentence(f: SummaryFacts, includeStationInLead = false)
     }
   })();
 
+  const safeZoning =
+    f.zoning && !/확인\s*필요|미확인|미입력|보류|^-$/.test(f.zoning.trim())
+      ? f.zoning.trim()
+      : '';
+
   if (f.posture === 'development') {
     const devWhere = f.areaSignal
-      ? `${f.areaSignal} ${f.zoning ? `${f.zoning}에 위치한 ` : ''}`
-      : (f.zoning ? `${f.zoning}에 위치한 ` : '');
+      ? `${f.areaSignal} ${safeZoning ? `${safeZoning}에 위치한 ` : ''}`
+      : (safeZoning ? `${safeZoning}에 위치한 ` : '');
     const existingDetail = [yr, fl].filter(Boolean).join(', ');
     const devBaseUse = at.replace(/개발부지/g, '').replace(/근생/g, '근린생활시설').replace(/^[·\s/]+|[·\s/]+$/g, '').trim() || '근린생활시설';
     const parcelTag = f.parcelCount && f.parcelCount > 1 ? `${f.parcelCount}필지 ` : '';
@@ -626,14 +631,14 @@ export function buildLeadSentence(f: SummaryFacts, includeStationInLead = false)
   }
 
   if (includeStationInLead && st) {
-    const zonePart = f.zoning ? `${f.zoning}의 ` : '';
+    const zonePart = safeZoning ? `${safeZoning}의 ` : '';
     const scalePart = [yr, fl].filter(Boolean).join(' ');
     return `${st}${walk}, ${zonePart}${scalePart ? `${scalePart} ` : ''}${kind}입니다.`.replace(/\s+/g, ' ').trim();
   }
 
   const where = f.areaSignal
-    ? `${f.areaSignal}${f.zoning ? ` ${f.zoning}` : ''}에 위치한 `
-    : (f.zoning ? `${f.zoning}에 위치한 ` : '');
+    ? `${f.areaSignal}${safeZoning ? ` ${safeZoning}` : ''}에 위치한 `
+    : (safeZoning ? `${safeZoning}에 위치한 ` : '');
   const spec = [yr, fl ? `${fl} 규모의` : ''].filter(Boolean).join(', ');
   if (!where && !spec) return '';
   return `${where}${spec ? `${spec} ` : ''}${kind}입니다.`.replace(/\s+/g, ' ').trim();

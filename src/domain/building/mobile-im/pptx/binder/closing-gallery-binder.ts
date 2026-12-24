@@ -21,12 +21,19 @@ export function bindClosingSection(
     ?? input.doc.body?.closingDisclaimer
     ?? '본 자료는 투자 권유가 아니며, 기재된 정보의 정확성을 보증하지 않습니다.';
 
+  const coverDocDate =
+    typeof (dataMap['cover'] as any)?.documentDate === 'string' &&
+    String((dataMap['cover'] as any).documentDate).trim()
+      ? String((dataMap['cover'] as any).documentDate).trim()
+      : new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10).replace(/-/g, '.');
+
   dataMap['closing'] = {
     title: input.doc.body?.closingTitle ?? '표기 기준 및 면책',
     content: '',
     tables: [],
     metrics: {},
     posture,
+    documentDate: coverDocDate,
     isBlind: Boolean(input.doc.body?.is_blind || input.doc.body?.blind),
     disclaimer: disclaimerText,
     footerText: [companyName, docno].filter(Boolean).join(' · '),

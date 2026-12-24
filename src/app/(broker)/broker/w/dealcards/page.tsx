@@ -4939,7 +4939,7 @@ function DealCardsWorkspaceInner() {
       .filter(Boolean)
       .slice(0, 3);
     const summaryText = [
-      `[블라인드 매물 안내] ${headlineStr}`,
+      `[매물 핵심 요약] ${headlineStr}`,
       ...(specLine ? [specLine] : []),
       ...validPts.map((p) => `• ${p}`),
       `▶ 매물 요약 바로 보기: ${fullUrl}`,

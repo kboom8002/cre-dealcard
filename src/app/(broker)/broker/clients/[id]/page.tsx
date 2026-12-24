@@ -222,7 +222,7 @@ export default function ClientDetailPage() {
   ) => {
     const text =
       type === 'sale'
-        ? `[블라인드 매물 안내]\n\n📍 ${(prop as CurationSaleProperty).area_signal || ''} ${(prop as CurationSaleProperty).asset_type || ''}\n💰 ${(prop as CurationSaleProperty).price_band || ''}\n\n관심 있으시면 연락 부탁드립니다.\n자세한 내용은 직접 안내드리겠습니다.`
+        ? `[매물 핵심 요약]\n\n📍 ${(prop as CurationSaleProperty).area_signal || ''} ${(prop as CurationSaleProperty).asset_type || ''}\n💰 ${(prop as CurationSaleProperty).price_band || ''}\n\n관심 있으시면 연락 부탁드립니다.\n자세한 내용은 직접 안내드리겠습니다.`
         : `[임대 공간 안내]\n\n🔑 ${(prop as CurationLeaseProperty).floor || ''} ${(prop as CurationLeaseProperty).space_type === 'office' ? '오피스' : '상가'} ${(prop as CurationLeaseProperty).area_pyeong || ''}평\n💰 보증금 ${(prop as CurationLeaseProperty).deposit || ''}만 / 월 ${(prop as CurationLeaseProperty).monthly_rent || ''}만\n\n관심 있으시면 연락 부탁드립니다.`;
 
     let copied = false;

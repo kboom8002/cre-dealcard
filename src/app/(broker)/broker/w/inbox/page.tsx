@@ -351,6 +351,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
   const [permissionBlockedByThreadId, setPermissionBlockedByThreadId] = useState<
     Record<string, boolean>
   >({});
+  const [pinnedApprovedThreadId, setPinnedApprovedThreadId] = useState<string>("");
   const [selectedId, setSelectedId] = useState<string>(() => {
     if (
       initUrlFilter === "all" &&
@@ -1401,8 +1402,9 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
     const base = threads.filter(
       (t) =>
         !t.isArchived &&
-        matchesInboxThreadFilter(t, activeFilter, searchQuery) &&
-        (!hotOnly || isPriorityHotThread(t))
+        (t.id === pinnedApprovedThreadId ||
+          matchesInboxThreadFilter(t, activeFilter, searchQuery)) &&
+        (!hotOnly || isPriorityHotThread(t) || t.id === pinnedApprovedThreadId)
     );
 
     if (activeEditionContext && (activeEditionContext.id || activeEditionContext.label)) {
@@ -2000,6 +2002,9 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       persistThreads(next);
       return next;
     });
+
+    setPinnedApprovedThreadId(targetThread.id);
+    setSelectedId(targetThread.id);
 
     const msg = copied
       ? "✓ 승인 완료! 고객 전용 열람 링크가 발급·복사되었습니다 (전달 미확인)."

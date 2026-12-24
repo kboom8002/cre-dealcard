@@ -5,6 +5,10 @@ import type { ProvenanceKind, RowEntry } from '../imlib';
 import { stripMarkdown } from '../data-binder';
 import { fetchKakaoMapImage, generateStaticMapPlaceholder, optimizeImageForPptx, type OptimizedImage, type MapPoiSpot, type LocationMapOverlayMeta } from '../utils/image-optimizer';
 import { poiMarkerFill } from '../utils/location-map-overlay';
+import {
+  resolveSafeMacroTransitDistrict,
+  hasMismatchedYeouidoLabels,
+} from '../utils/safe-macro-transit-district';
 import { readMapMarkerMeta, centerCropToAspect, normToSlot } from '@/lib/external/map-overlay-meta';
 import { addImageFit } from '../utils/image-fit';
 import { fitSingleLine } from './a24-rentroll-stacking';
@@ -339,16 +343,31 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   const poiSpots: MapPoiSpot[] = input.data?.poiSpots ?? [];
 
   // 0-1차: 광역 대중교통망 벡터 다이어그램 (최우선 벡터 맵)
+  const targetAddrForDistrict = String(
+    input.data?.address || input.data?.resolved_address || input.data?.areaSignal || areaOrAddress || '',
+  );
+  const safeMacroDistrict =
+    (input.data?.district as 'GBD' | 'YBD' | 'CBD' | 'generic' | undefined) ||
+    resolveSafeMacroTransitDistrict(targetAddrForDistrict, String(input.data?.stationName || ''));
   const macroTransitRaw = input.data?.macroTransitImage;
-  const macroTransitImg = typeof macroTransitRaw === 'object' && macroTransitRaw !== null
-    ? (macroTransitRaw.base64 ?? macroTransitRaw.data ?? (Buffer.isBuffer(macroTransitRaw) ? `image/png;base64,${macroTransitRaw.toString('base64')}` : null))
-    : (typeof macroTransitRaw === 'string' ? macroTransitRaw : null);
-  const explicitMacroLabels: MacroTransitLabel[] | null =
+  const rawExplicitMacroLabels: MacroTransitLabel[] | null =
     Array.isArray(input.data?.macroTransitLabels)
       ? input.data.macroTransitLabels
       : (typeof macroTransitRaw === 'object' && macroTransitRaw !== null && Array.isArray(macroTransitRaw.labels)
         ? macroTransitRaw.labels
         : null);
+  const rejectMismatchedPrebakedMacro = hasMismatchedYeouidoLabels(
+    rawExplicitMacroLabels,
+    safeMacroDistrict,
+  );
+  const macroTransitImg = rejectMismatchedPrebakedMacro
+    ? null
+    : typeof macroTransitRaw === 'object' && macroTransitRaw !== null
+      ? (macroTransitRaw.base64 ?? macroTransitRaw.data ?? (Buffer.isBuffer(macroTransitRaw) ? `image/png;base64,${macroTransitRaw.toString('base64')}` : null))
+      : (typeof macroTransitRaw === 'string' ? macroTransitRaw : null);
+  const explicitMacroLabels: MacroTransitLabel[] | null = rejectMismatchedPrebakedMacro
+    ? null
+    : rawExplicitMacroLabels;
 
   // D4: 중개인 제공 위치도(location_map) — 있으면 자동 생성 지도 대신 좌측 슬롯에 비율 보존 배치 (로딩 실패 시 기존 자동 지도로 폴백)
   let brokerMapDrawn = false;
@@ -387,7 +406,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
           labelsToDraw = generateMacroTransitSvg({
             address: input.data?.address || input.data?.resolved_address || areaOrAddress,
             propertyName: input.data?.propertyName || input.data?.buildingName || '본건 자산',
-            district: input.data?.district,
+            district: safeMacroDistrict,
             subDistrict: input.data?.subDistrict,
           }).labels;
         } catch {
@@ -448,6 +467,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         const transitResult = await generateMacroTransitDiagram({
           address: targetAddress,
           propertyName: input.data?.propertyName || input.data?.buildingName || '본건 자산',
+          district: resolveSafeMacroTransitDistrict(targetAddress, String(input.data?.areaSignal || '')),
           coordinates: coords,
         });
         if (transitResult?.base64) {

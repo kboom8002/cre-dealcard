@@ -52,7 +52,7 @@ function resolveThreadTimestampMs(t: InboxThreadItem): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
-function hasBrokerReplyOrSend(t: InboxThreadItem): boolean {
+function hasConfirmedOutboundSend(t: InboxThreadItem): boolean {
   if (Array.isArray(t.dispatchHistory)) {
     return t.dispatchHistory.some(
       (d) =>
@@ -60,11 +60,22 @@ function hasBrokerReplyOrSend(t: InboxThreadItem): boolean {
         d.status === "delivered" ||
         d.status === "replied" ||
         d.status === "manual_delivered" ||
-        d.status === "copied" ||
-        d.status === "approved_issued",
+        d.status === "copied",
     );
   }
   return false;
+}
+
+function hasIssuedLinkAwaitingDelivery(t: InboxThreadItem): boolean {
+  if (hasConfirmedOutboundSend(t)) return false;
+  if (Array.isArray(t.dispatchHistory)) {
+    return t.dispatchHistory.some((d) => d.status === "approved_issued");
+  }
+  return false;
+}
+
+function hasBrokerReplyOrSend(t: InboxThreadItem): boolean {
+  return hasConfirmedOutboundSend(t) || hasIssuedLinkAwaitingDelivery(t);
 }
 
 export function buildBrokerActionQueue(params: {
@@ -190,20 +201,35 @@ export function buildBrokerActionQueue(params: {
       continue;
     }
 
-    // 5순위: 전달 후 미열람 후속
-    if (!anon && hasBrokerReplyOrSend(thread) && thread.openCount === 0) {
-      items.push({
-        threadId: thread.id,
-        priority: 5,
-        reason: "unopened_followup",
-        reasonBadge: "전달 후 미열람",
-        reasonDetail: `${clientName} · ${buildingTitle} 자료 전달 후 열람 전`,
-        primaryActionLabel: "확인 안내 다시 보내기",
-        buildingTitle,
-        clientName,
-        isAnonymous: false,
-        sortScoreMs,
-      });
+    // 5순위: 링크 발급 후 전달 대기 또는 전달 후 미열람 후속
+    if (!anon && thread.openCount === 0) {
+      if (hasIssuedLinkAwaitingDelivery(thread)) {
+        items.push({
+          threadId: thread.id,
+          priority: 5,
+          reason: "unopened_followup",
+          reasonBadge: "링크 발급 · 전달 전",
+          reasonDetail: `${clientName} · ${buildingTitle} 전용 링크 발급됨 (카톡·문자 전달 전)`,
+          primaryActionLabel: "카톡 문구·링크 복사",
+          buildingTitle,
+          clientName,
+          isAnonymous: false,
+          sortScoreMs,
+        });
+      } else if (hasConfirmedOutboundSend(thread)) {
+        items.push({
+          threadId: thread.id,
+          priority: 5,
+          reason: "unopened_followup",
+          reasonBadge: "전달 후 미열람",
+          reasonDetail: `${clientName} · ${buildingTitle} 자료 전달 후 열람 전`,
+          primaryActionLabel: "확인 안내 다시 보내기",
+          buildingTitle,
+          clientName,
+          isAnonymous: false,
+          sortScoreMs,
+        });
+      }
     }
   }
 

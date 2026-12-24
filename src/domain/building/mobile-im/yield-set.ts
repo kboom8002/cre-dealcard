@@ -708,3 +708,85 @@ export function buildYieldSetFromBody(body: Record<string, any> | null | undefin
     summaryYieldBasis: b.broker_extras?.summary_yield_basis ?? null,
   });
 }
+
+export interface RentFreeEffectiveYieldSummary {
+  hasRentFree: boolean;
+  maxRentFreeMonths: number;
+  nominalAnnualRentKrw: number;
+  effectiveAnnualRentKrw: number;
+  nominalYieldNetOfDeposit: number | null;
+  effectiveYieldNetOfDeposit: number | null;
+}
+
+/**
+ * Computes annual effective cash yield when one or more lease rows grant
+ * annual rent-free months (e.g. "연 1개월 무상임대" / "렌트프리 1개월").
+ */
+export function computeRentFreeEffectiveYield(params: {
+  floorLeases: unknown;
+  askingPriceKrw: number;
+  depositKrw: number;
+  nominalAnnualRentKrw?: number;
+}): RentFreeEffectiveYieldSummary {
+  const rows = (Array.isArray(params.floorLeases) ? params.floorLeases : []).filter(
+    (r): r is Record<string, any> => !!r && typeof r === 'object',
+  );
+  let hasRentFree = false;
+  let maxRentFreeMonths = 0;
+  let rowNominalSumKrw = 0;
+  let rowEffectiveSumKrw = 0;
+
+  for (const r of rows) {
+    if (isNonLeasableLeaseRow(r)) continue;
+    const occ = resolveLeaseOccupancy(r);
+    if (occ === '공실' || occ === '자가사용') continue;
+    const rentMan =
+      Number(
+        r.monthlyRentManwon ??
+          r.monthly_rent_manwon ??
+          r.rent_manwon ??
+          r.monthlyRent ??
+          (Number(r.rentKrw ?? r.monthly_rent_krw ?? r.rent_krw) || 0) / 10_000,
+      ) || 0;
+    if (rentMan <= 0) continue;
+    const explicitRf = Number(r.rentFreeMonths ?? r.rent_free_months ?? 0);
+    let rfMonths = Number.isFinite(explicitRf) && explicitRf > 0 ? explicitRf : 0;
+    if (rfMonths <= 0) {
+      const noteBlob = [r.note, r.remarks, r.specialTerms, r.special_terms, r.lease_note]
+        .filter((v) => typeof v === 'string')
+        .join(' ');
+      const m =
+        noteBlob.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대|임대료\s*면제)/i) ||
+        noteBlob.match(/(?:렌트프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d{1,2})\s*개월/i);
+      if (m) rfMonths = Number(m[1]) || 0;
+    }
+    const clampedRf = Math.max(0, Math.min(11, Math.round(rfMonths)));
+    if (clampedRf > 0) {
+      hasRentFree = true;
+      if (clampedRf > maxRentFreeMonths) maxRentFreeMonths = clampedRf;
+    }
+    const monthlyKrw = rentMan * 10_000;
+    rowNominalSumKrw += monthlyKrw * 12;
+    rowEffectiveSumKrw += monthlyKrw * (12 - clampedRf);
+  }
+
+  const nominalAnnualRentKrw =
+    rowNominalSumKrw > 0 ? rowNominalSumKrw : Math.max(0, Number(params.nominalAnnualRentKrw) || 0);
+  const effectiveAnnualRentKrw = hasRentFree ? rowEffectiveSumKrw : nominalAnnualRentKrw;
+  const netInvestKrw = Number(params.askingPriceKrw || 0) - Math.max(0, Number(params.depositKrw || 0));
+
+  return {
+    hasRentFree,
+    maxRentFreeMonths,
+    nominalAnnualRentKrw,
+    effectiveAnnualRentKrw,
+    nominalYieldNetOfDeposit:
+      netInvestKrw > 0 && nominalAnnualRentKrw > 0
+        ? r2((nominalAnnualRentKrw / netInvestKrw) * 100)
+        : null,
+    effectiveYieldNetOfDeposit:
+      hasRentFree && netInvestKrw > 0 && effectiveAnnualRentKrw >= 0
+        ? r2((effectiveAnnualRentKrw / netInvestKrw) * 100)
+        : null,
+  };
+}

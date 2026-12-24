@@ -1215,7 +1215,7 @@ export function NewsletterSendStepPanel({
               (sendMode !== "web_only" && emailBlocked)
             }
             aria-busy={sending}
-            className="inline-flex min-h-[56px] w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-6 py-3 text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="sr-only"
           >
             {sending ? (
               <>

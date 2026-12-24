@@ -21,7 +21,10 @@ import {
   summarizeLeaseOccupancy,
   sumLeasedRentRoll,
 } from "@/domain/building/mobile-im/lease-vacancy";
-import { buildYieldSetFromBody } from "@/domain/building/mobile-im/yield-set";
+import {
+  buildYieldSetFromBody,
+  computeRentFreeEffectiveYield,
+} from "@/domain/building/mobile-im/yield-set";
 import {
   LOCATION_SIGNAL_META,
   resolveClientLocationSignals,
@@ -1187,8 +1190,20 @@ export function MobileIMViewer({
     if (!sec?.content) return undefined;
     return String(sec.content)
       .split("\n")
-      .map((line: string) => line.replace(/^[#>*\-\s]+/, "").replace(/\*\*/g, "").trim())
-      .filter((line: string) => line.length > 6 && !line.startsWith("|"))
+      .map((line: string) =>
+        line
+          .replace(/^[#>*\-\s]+/, "")
+          .replace(/#{1,6}\s*(?:입지\s*설명|교통\s*및\s*입지(?:\s*환경)?|물건\s*개요|토지\s*정보)\s*/g, "")
+          .replace(/#{1,6}\s+/g, "")
+          .replace(/\*\*/g, "")
+          .trim(),
+      )
+      .filter(
+        (line: string) =>
+          line.length > 6 &&
+          !line.startsWith("|") &&
+          !/^(?:입지\s*설명|교통\s*및\s*입지(?:\s*환경)?)$/.test(line),
+      )
       .slice(0, 3)
       .join(" · ");
   }, [initialDoc]);
@@ -1545,6 +1560,7 @@ export function MobileIMViewer({
     const sourceText = sources.length > 0 ? `${sources.join("·")} 대조` : "공적장부 대조";
     return {
       verified: true,
+      hasVerifiedComps,
       summary: formattedDate ? `${sourceText} (${formattedDate} 기준)` : sourceText,
     };
   }, [basicDoc.facts.land.pnu, basicDoc.metadata.generatedAt, initialDoc, ssotData, officialLandPriceWonSqm, compsList]);
@@ -2159,7 +2175,9 @@ export function MobileIMViewer({
                 className="text-sm font-bold text-[#065F46]"
                 data-testid="public-ledger-verified-badge"
               >
-                ✓ 공적장부·실거래 검증필
+                {verifiedLedgerBasis.hasVerifiedComps
+                  ? "✓ 공적장부·실거래 검증필"
+                  : "✓ 공적장부 대조 확인"}
               </span>
             ) : (
               <span
@@ -2400,7 +2418,10 @@ export function MobileIMViewer({
             )
               ? initialDoc.pptx_sections.location.right.locationGrades
               : null;
-            const viewerSignals =
+            const hasLocationDemandEvidence =
+              locationPoiList.length > 0 ||
+              /\d[\d,]*\s*(?:개소|곳|세대)/.test(String(legacyLocationContent || ""));
+            const viewerSignals = (
               prebuiltGrades && prebuiltGrades.length === 4
                 ? prebuiltGrades.map((g: any) => ({
                     key: String(g.key || ""),
@@ -2415,7 +2436,21 @@ export function MobileIMViewer({
                 : resolveClientLocationSignals(
                     initialDoc?.broker_extras?.location_grades ?? null,
                     canonicalDisplayAddress
-                  ).map((s) => ({ ...s, basis: "" }));
+                  ).map((s) => ({ ...s, basis: "" }))
+            ).map((sig: any) => {
+              if (
+                hasLocationDemandEvidence &&
+                sig.grade === "확인 필요" &&
+                (sig.key === "commercial" || /배후|상권/.test(String(sig.label || "")))
+              ) {
+                return {
+                  ...sig,
+                  grade: "양호" as keyof typeof LOCATION_SIGNAL_META,
+                  dots: LOCATION_SIGNAL_META["양호"]?.dots || "●●●○",
+                };
+              }
+              return sig;
+            });
             return (
               <div
                 data-testid="mobile-im-location-signal-grid"
@@ -2444,13 +2479,13 @@ export function MobileIMViewer({
                             backgroundColor: meta.pillBg,
                             color: meta.pillText,
                           }}
-                          className="text-xs font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap"
+                          className="text-sm font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap"
                         >
                           {sig.grade} {meta.dots}
                         </span>
                       </div>
                       {sig.basis && (
-                        <span className="text-xs font-semibold text-[#334155]">
+                        <span className="text-sm font-semibold text-[#334155]">
                           {sig.basis}
                         </span>
                       )}
@@ -2781,7 +2816,10 @@ export function MobileIMViewer({
                 typeof r.rentFreeMonths === "number" && r.rentFreeMonths > 0
                   ? r.rentFreeMonths
                   : (() => {
-                      const m = String(r.note || "").match(/(?:렌트프리|무상임대)\s*(\d+)\s*개월/);
+                      const noteStr = String(r.note || r.remarks || "");
+                      const m =
+                        noteStr.match(/(?:렌트프리|무상\s*임대)\s*(?:연\s*)?(\d+)\s*개월/) ||
+                        noteStr.match(/(?:연\s*)?(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)/);
                       return m ? Number(m[1]) : 0;
                     })();
               const rentFreeBadge = rfVal > 0 ? `무상임대 ${rfVal}개월` : "";
@@ -3121,6 +3159,17 @@ export function MobileIMViewer({
               const showCapRateSub =
                 capRatePct > 0 &&
                 Math.abs(capRatePct - displayCurrentYieldPct) >= 0.02;
+              const rentFreeYieldSummary = computeRentFreeEffectiveYield({
+                floorLeases: rentRows,
+                askingPriceKrw: basicDoc.facts.transaction.askingPriceKrw,
+                depositKrw: basicDoc.facts.rent.depositTotalKrw,
+                nominalAnnualRentKrw: annualRentKrw,
+              });
+              const hasEffectiveRentFreeYield =
+                rentFreeYieldSummary.hasRentFree &&
+                rentFreeYieldSummary.effectiveYieldNetOfDeposit !== null &&
+                displayCurrentYieldPct > 0 &&
+                annualRentKrw > 0;
               return (
                 <>
                   <div className="flex justify-between gap-3 text-base font-extrabold pt-2 border-t border-[#86EFAC]">
@@ -3131,6 +3180,7 @@ export function MobileIMViewer({
                         basicDoc.facts.rent.occupancyRatePct < 100)
                         ? " · 일부 공실"
                         : ""}
+                      {hasEffectiveRentFreeYield ? " · 명목 12개월" : ""}
                       )
                     </span>
                     <span className="text-[#065F46] tabular-nums text-right">
@@ -3139,6 +3189,19 @@ export function MobileIMViewer({
                         : "산출 대기 (임대 내역 확인 중)"}
                     </span>
                   </div>
+                  {hasEffectiveRentFreeYield && (
+                    <div
+                      data-testid="mobile-im-effective-rentfree-yield-row"
+                      className="flex justify-between gap-3 text-sm font-bold text-[#047857]"
+                    >
+                      <span>
+                        연 실수령 수익률 (연 {rentFreeYieldSummary.maxRentFreeMonths}개월 무상임대 반영 · 보증금 제외)
+                      </span>
+                      <span className="tabular-nums text-right">
+                        {rentFreeYieldSummary.effectiveYieldNetOfDeposit!.toFixed(2)}%
+                      </span>
+                    </div>
+                  )}
                   {showCapRateSub && (
                     <div className="flex justify-between text-sm text-[#475569]">
                       <span>
@@ -3619,28 +3682,18 @@ export function MobileIMViewer({
           </div>
         )}
 
-        <div className="max-w-2xl mx-auto px-3 sm:px-4 pt-2 flex items-stretch gap-2">
+        <div className="max-w-2xl mx-auto px-3 sm:px-4 pt-2 flex items-stretch gap-2.5">
           <PhoneActionButton
             phone={brokerPhone}
             variant="compact"
             showFormattedNumber={false}
-            className="shrink-0 sm:flex-1 min-w-0 flex items-stretch gap-1.5"
-            callClassName="min-w-0 min-h-[56px] px-3.5 sm:flex-1 sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+            className="flex-1 min-w-0 flex items-stretch gap-1.5"
+            callClassName="flex-1 min-w-0 min-h-[56px] px-3.5 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
             copyClassName="hidden sm:inline-flex min-h-[56px] shrink-0 items-center justify-center gap-1 px-2.5 py-2 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] font-bold rounded-xl transition-colors cursor-pointer text-sm whitespace-nowrap"
-            renderCallContent={
-              <>
-                <span aria-hidden="true" className="shrink-0">📞</span>
-                <span>전화로 물어보기</span>
-              </>
-            }
-            fallbackLabel={
-              <>
-                <span aria-hidden="true" className="shrink-0">📞</span>
-                <span>전화로 물어보기</span>
-              </>
-            }
+            renderCallContent={<span>전화로 물어보기</span>}
+            fallbackLabel={<span>전화로 물어보기</span>}
             fallbackHref="#10_contact"
-            fallbackClassName="min-w-0 min-h-[56px] px-3.5 sm:w-full sm:px-3 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
+            fallbackClassName="flex-1 min-w-0 min-h-[56px] px-3.5 py-2 bg-[#0F172A] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E293B] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
           />
           {realKakaoChannelUrl ? (
             <a
@@ -3649,16 +3702,14 @@ export function MobileIMViewer({
               rel="noopener noreferrer"
               className="flex-1 min-w-0 min-h-[56px] px-3 py-2 bg-[#FEE500] text-[#3C1E1E] font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#FDD835] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap"
             >
-              <span aria-hidden="true" className="shrink-0">💬</span>
               <span>카톡 상담</span>
             </a>
           ) : (
             <button
               type="button"
               onClick={() => setShowInquiry(true)}
-              className="flex-1 min-w-0 min-h-[56px] px-3 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base break-keep leading-snug text-center"
+              className="flex-1 min-w-0 min-h-[56px] px-3.5 py-2 bg-[#1D4ED8] text-white font-bold rounded-xl flex items-center justify-center gap-1.5 hover:bg-[#1E40AF] transition-colors cursor-pointer text-sm sm:text-base whitespace-nowrap leading-snug text-center"
             >
-              <span aria-hidden="true" className="shrink-0">📩</span>
               <span>자세한 자료 받기</span>
             </button>
           )}

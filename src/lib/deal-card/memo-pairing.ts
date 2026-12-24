@@ -1189,11 +1189,43 @@ export function parseMemoIntoCard4(
     : {
         income: ["역세권 상권 임차 수요 확보", "업종별 임대차 승계 조건 확인", "호실별 임대차 만기·승계 확인"],
         owner_occupied: ["사옥 활용 가능한 대로변 입지", "임대차·명도 조건 확인 후 안내", "잔금 일정 맞춰 인도 협의"],
-        value_add: ["상업·역세권 전면 접도 개발 부지", "리모델링·신축 평면 구성 유리", "기존 건물 명도 협의 완료"],
+        value_add: ["상업·역세권 전면 접도 개발 부지", "리모델링·신축 평면 구성 유리", "기존 건물 명도 일정 협의"],
       };
 
-  const existingValid = (baseCard4.points || []).map((p) => p.trim()).filter(Boolean);
-  const mergedRawPoints = [...candidatePoints, ...existingValid];
+  const memoHasJeonse = /전세\s*[\d,.]+\s*(?:억|만)/.test(text);
+  const memoHasRentFree = /(?:렌트프리|무상\s*임대|임대료\s*면제)/.test(text);
+  if (memoHasJeonse || memoHasRentFree) {
+    const hasConstraintInCandidates = candidatePoints.some((pt) =>
+      /전세|렌트프리|무상\s*임대/.test(pt),
+    );
+    if (!hasConstraintInCandidates) {
+      const constraintLine =
+        memoHasJeonse && memoHasRentFree
+          ? "일부 층 전세 및 무상임대 조건 포함"
+          : memoHasJeonse
+            ? "일부 층 전세 계약 포함 (보증금 승계)"
+            : "일부 호실 무상임대(렌트프리) 조건 포함";
+      if (candidatePoints.length >= 3) {
+        candidatePoints.splice(2, 0, constraintLine);
+      } else {
+        candidatePoints.push(constraintLine);
+      }
+    }
+  }
+
+  const memoExplicitlySaysConfirmed = /확인\s*완료|검증\s*완료/.test(text);
+  const sanitizeUnverifiedCompletion = (pt: string): string =>
+    memoExplicitlySaysConfirmed
+      ? pt
+      : pt
+          .replace(/임대차\s*승계\s*조건\s*확인\s*완료/g, "임대차 승계 조건 협의")
+          .replace(/승계\s*조건\s*확인\s*완료/g, "승계 조건 협의")
+          .replace(/명도\s*협의\s*완료/g, "명도 일정 협의");
+
+  const existingValid = (baseCard4.points || [])
+    .map((p) => sanitizeUnverifiedCompletion(p.trim()))
+    .filter(Boolean);
+  const mergedRawPoints = [...candidatePoints.map(sanitizeUnverifiedCompletion), ...existingValid];
   // 인접 포인트 간 특정 층수(예: '3층 일부 공실' 직후 '3층 신규 임대 시...') 세로 중복을 '공실 층 임대 시...'로 정제
   for (let i = 1; i < mergedRawPoints.length; i++) {
     const prevFlr = mergedRawPoints[i - 1].match(/([1-9]층)\s*(?:일부\s*)?공실/)?.[1];

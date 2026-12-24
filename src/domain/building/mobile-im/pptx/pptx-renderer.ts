@@ -581,6 +581,7 @@ export class MobileImPptxRenderer {
           ? `${Number((rawCoverAsk / 10000).toFixed(2)).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억 원`
           : (ssotCover.price_band && !String(ssotCover.price_band).includes('Infinity') ? ssotCover.price_band : '');
         dataMap['cover'].askingPrice = safeCoverAsk;
+        const kstTodayIso = new Date(Date.now() + 9 * 3600_000).toISOString();
         const rawDocDate =
           input.doc.body?.approved_at ??
           input.doc.body?.as_of_date ??
@@ -588,10 +589,10 @@ export class MobileImPptxRenderer {
           input.doc.body?.generated_at ??
           (input.doc as any)?.updated_at ??
           (input.doc as any)?.created_at ??
-          '2026-01-01T00:00:00.000Z';
+          kstTodayIso;
         const parsedDocDate = new Date(rawDocDate);
         const safeDocDate = Number.isNaN(parsedDocDate.getTime())
-          ? new Date('2026-01-01T00:00:00.000Z')
+          ? new Date(kstTodayIso)
           : parsedDocDate;
         dataMap['cover'].documentDate = safeDocDate.toISOString().slice(0, 10).replace(/-/g, '.');
         (dataMap['cover'] as any).isBasicIm = true;
@@ -1127,8 +1128,23 @@ export async function resolveDeckVisualAssetsForPdf(deck: PreparedSlideDeck): Pr
       if (resolvedBrokerMap) locAny.resolvedBrokerMapUri = resolvedBrokerMap;
     }
     const macroRaw = locAny.macroTransitImage;
-    const macroImgSrc =
-      typeof macroRaw === 'object' && macroRaw !== null
+    const rawMacroLabels = Array.isArray(locAny.macroTransitLabels)
+      ? locAny.macroTransitLabels
+      : typeof macroRaw === 'object' && macroRaw !== null && Array.isArray(macroRaw.labels)
+        ? macroRaw.labels
+        : null;
+    const {
+      resolveSafeMacroTransitDistrict,
+      hasMismatchedYeouidoLabels,
+    } = await import('./utils/safe-macro-transit-district');
+    const safeLocDistrict = resolveSafeMacroTransitDistrict(
+      String(loc.address || loc.areaSignal || ''),
+      String(locAny.stationName || ''),
+    );
+    const isMismatchedMacro = hasMismatchedYeouidoLabels(rawMacroLabels, safeLocDistrict);
+    const macroImgSrc = isMismatchedMacro
+      ? null
+      : typeof macroRaw === 'object' && macroRaw !== null
         ? (macroRaw.base64 ??
             macroRaw.data ??
             (Buffer.isBuffer(macroRaw) ? `data:image/png;base64,${macroRaw.toString('base64')}` : null))
@@ -1138,12 +1154,7 @@ export async function resolveDeckVisualAssetsForPdf(deck: PreparedSlideDeck): Pr
     if (macroImgSrc) {
       const resolvedMacro = await toInlineDataUri(macroImgSrc);
       if (resolvedMacro) locAny.resolvedMacroTransitUri = resolvedMacro;
-      const macroLabels = Array.isArray(locAny.macroTransitLabels)
-        ? locAny.macroTransitLabels
-        : typeof macroRaw === 'object' && macroRaw !== null && Array.isArray(macroRaw.labels)
-          ? macroRaw.labels
-          : null;
-      if (macroLabels && macroLabels.length > 0) locAny.resolvedMacroTransitLabels = macroLabels;
+      if (rawMacroLabels && rawMacroLabels.length > 0) locAny.resolvedMacroTransitLabels = rawMacroLabels;
     }
     const coords = loc.coordinates ?? null;
     const rawSpots = Array.isArray(loc.poiSpots) ? loc.poiSpots : [];

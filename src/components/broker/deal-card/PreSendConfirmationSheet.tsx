@@ -560,7 +560,7 @@ export function PreSendConfirmationSheet({
       .filter(Boolean)
       .join(' · ');
     const lines: string[] = [
-      `[블라인드 매물 안내] ${headlineDisplay}`,
+      `[매물 핵심 요약] ${headlineDisplay}`,
       ...(specLine ? [specLine] : []),
       ...resolvedPoints.map((p) => `• ${p}`),
       `▶ 매물 요약 바로 보기: ${targetPublicUrl}`,

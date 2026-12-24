@@ -410,23 +410,26 @@ export function ContextualMarketTrendsDrawer({
                   : isWithheldSample
                     ? "산출 보류"
                     : "자료 없음";
+                const isProvisional30d =
+                  Boolean((item as { provisional?: boolean }).provisional) ||
+                  /최근\s*30일/.test(String(item.periodLabel || ""));
                 return (
                   <article
                     key={item.topicKey}
                     data-testid={`trends-drawer-card-${item.topicKey}`}
                     className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2 tabular-nums"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 space-y-0.5">
-                        <p className="text-sm font-extrabold text-[#0F172A]">
+                        <p className="text-sm font-extrabold text-[#0F172A] break-keep">
                           {item.label}
                         </p>
-                        <p className="text-sm font-medium text-[#475569]">
+                        <p className="text-sm font-medium text-[#475569] break-keep">
                           {item.periodLabel}
                         </p>
                       </div>
                       {unavailable ? (
-                        <div className="text-right shrink-0 space-y-0.5">
+                        <div className="text-left sm:text-right shrink-0 space-y-0.5">
                           <span
                             data-testid={`trends-drawer-nodata-${item.topicKey}`}
                             className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-sm font-bold text-[#475569]"
@@ -434,18 +437,18 @@ export function ContextualMarketTrendsDrawer({
                             {unavailableBadgeLabel}
                           </span>
                           {(isProvisionalAgg || isWithheldSample) && item.deltaText && (
-                            <p className="text-sm font-medium text-[#64748B]">
+                            <p className="text-sm font-medium text-[#64748B] break-keep">
                               {item.deltaText}
                             </p>
                           )}
                         </div>
                       ) : (
-                        <div className="text-right shrink-0">
-                          <p className="text-base font-extrabold text-[#0F172A]">
+                        <div className="text-left sm:text-right shrink-0">
+                          <p className="text-base font-extrabold text-[#0F172A] break-keep">
                             {item.primaryMetric}
                           </p>
                           {item.deltaText && (
-                            <p className="text-sm font-semibold text-[#1D4ED8]">
+                            <p className="text-sm font-semibold text-[#1D4ED8] break-keep">
                               {item.deltaText}
                             </p>
                           )}
@@ -453,15 +456,17 @@ export function ContextualMarketTrendsDrawer({
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9]">
-                      <span className="text-sm font-medium text-[#64748B] truncate">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9]">
+                      <span className="text-sm font-medium text-[#64748B] break-keep">
                         {unavailable
                           ? isProvisionalAgg
                             ? "신고 기한(30일) 내 잠정"
                             : isWithheldSample
                               ? "표본 3건 미만 보류"
                               : "확인된 실거래·지표 없음"
-                          : dateStampLabel}
+                          : isProvisional30d
+                            ? `${dateStampLabel} · 신고 기한(30일) 내 잠정 집계`
+                            : dateStampLabel}
                       </span>
                       <button
                         type="button"

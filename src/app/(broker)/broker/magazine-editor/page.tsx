@@ -1147,13 +1147,8 @@ function MagazineEditorWorkspace() {
     </div>
   );
 
-  const hideMobilePrimaryMirror =
-    (s.activeStep === "title" || s.activeStep === "content" || s.activeStep === "send") &&
-    previewLifecycle !== "published_dirty" &&
-    dispatch.originState !== "conflict_or_error";
-
   const primaryActionSlot = (
-    <div className={hideMobilePrimaryMirror ? "hidden xl:block" : undefined}>
+    <div>
       <NewsletterPrimaryActionButton
         isPublished={s.isPublished}
         originState={dispatch.originState}

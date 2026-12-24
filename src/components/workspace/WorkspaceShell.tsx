@@ -1917,19 +1917,29 @@ export function WorkspaceShell({
             })()
           ) : topbarCollapseTier === 2 ? (
             <div className="flex items-center justify-between gap-1.5 w-full min-w-0">
-              <Link
-                href={WORKSPACE_IDENTITY[workspace === "common" ? "dealcards" : workspace]?.href || "/broker"}
-                prefetch={false}
-                data-testid={`workspace-nav-${workspace}`}
-                aria-current="page"
-                className="inline-flex items-center px-2 py-1.5 min-h-[44px] rounded-md bg-slate-100 border border-[#CBD5E1] text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0"
-              >
-                <span>
-                  {workspace !== "common"
-                    ? WORKSPACE_IDENTITY[workspace]?.label || resolvedEditorTitle
-                    : resolvedEditorTitle}
-                </span>
-              </Link>
+              <div className="flex items-center gap-1 min-w-0">
+                <Link
+                  href="/broker"
+                  prefetch={false}
+                  data-testid="workspace-mobile-home-pill"
+                  className="inline-flex items-center rounded-full bg-[#0F172A] px-2.5 py-1.5 min-h-[44px] text-sm font-extrabold text-white whitespace-nowrap shrink-0"
+                >
+                  <span>홈</span>
+                </Link>
+                <Link
+                  href={WORKSPACE_IDENTITY[workspace === "common" ? "dealcards" : workspace]?.href || "/broker"}
+                  prefetch={false}
+                  data-testid={`workspace-nav-${workspace}`}
+                  aria-current="page"
+                  className="inline-flex items-center px-2 py-1.5 min-h-[44px] rounded-md bg-slate-100 border border-[#CBD5E1] text-sm font-bold text-[#0F172A] whitespace-nowrap truncate"
+                >
+                  <span className="truncate">
+                    {workspace !== "common"
+                      ? WORKSPACE_IDENTITY[workspace]?.label || resolvedEditorTitle
+                      : resolvedEditorTitle}
+                  </span>
+                </Link>
+              </div>
               <div className="flex items-center gap-1 shrink-0">
                 <MobileFontScaleButton compact />
                 <button

@@ -654,7 +654,7 @@ describe('UX-04 (P0) + UX-09 (P1) + X03 — DealCard Pre-Send Confirmation & Rec
         ).click();
       });
       const copiedSummary = clipboardBuffer;
-      expect(copiedSummary).toContain('[블라인드 매물 안내] 동교동 코너 최신 2판');
+      expect(copiedSummary).toContain('[매물 핵심 요약] 동교동 코너 최신 2판');
       expect(copiedSummary).toContain(
         '서울 마포구 · 근린생활시설 · 연면적 300평 이상 400평 미만 · 70~80억',
       );

@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const slug = (profile.slug as string | null) || brokerId;
   const label = (await loadDisplayName(brokerId)) || slug;
   const title = `${label}의 부동산 소식지 아카이브`;
-  const description = `${label} 중개사의 CRE 부동산 소식지 전체 발행 목록입니다.`;
+  const description = `${label} 중개사의 CRE 부동산 소식지 전체 목록입니다.`;
   const entries = await loadEntries(brokerId);
   const latestDate = entries?.[0]?.date;
   const ogImageUrl = latestDate
@@ -141,7 +141,7 @@ export default async function MagazineArchivePage({ params }: PageProps) {
             </div>
             <div>
               <h1 className="text-title font-extrabold text-slate-900">부동산 소식지 아카이브</h1>
-              <p className="text-sm text-slate-700">{displayName} · 전체 발행 목록</p>
+              <p className="text-sm text-slate-700">{displayName} · 전체 소식지 목록</p>
             </div>
           </div>
           {typeof profile.bio === "string" && profile.bio && (
@@ -157,8 +157,8 @@ export default async function MagazineArchivePage({ params }: PageProps) {
               className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center"
             >
               <span className="text-4xl" aria-hidden="true">📭</span>
-              <p className="text-body font-semibold text-slate-900">아직 발행된 매거진이 없습니다</p>
-              <p className="text-body text-slate-700">첫 호가 발행되면 가장 먼저 받아보세요.</p>
+              <p className="text-body font-semibold text-slate-900">아직 공개된 소식지가 없습니다</p>
+              <p className="text-body text-slate-700">첫 호가 공개되면 가장 먼저 받아보세요.</p>
             </div>
             <Link
               href={`/magazine/${encodeURIComponent(slug)}/subscribe`}

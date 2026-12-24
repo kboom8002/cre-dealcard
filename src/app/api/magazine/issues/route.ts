@@ -610,7 +610,14 @@ export async function POST(request: NextRequest) {
         const yieldNum =
           typeof snap.grossYieldNetOfDeposit === "number" && snap.grossYieldNetOfDeposit > 0
             ? snap.grossYieldNetOfDeposit
-            : Number(qRec?.basicImDoc?.facts?.valuation?.capRatePct || docSsot.cap_rate_pct || dealTerms.cap_rate_pct || finance.noi_yield_pct || 0) || undefined;
+            : Number(
+                qRec?.basicImDoc?.facts?.valuation?.grossYieldPct ||
+                  qRec?.basicImDoc?.facts?.valuation?.capRatePct ||
+                  docSsot.cap_rate_pct ||
+                  dealTerms.cap_rate_pct ||
+                  finance.noi_yield_pct ||
+                  0,
+              ) || undefined;
 
         const qRecRealPhoto = Array.isArray(qRec?.fullDocBody?.photos)
           ? qRec.fullDocBody.photos.find((p: any) => isRealPhotoUrl(p?.url))?.url
@@ -921,6 +928,11 @@ export async function POST(request: NextRequest) {
 
     const rawContentForNormalize: Record<string, unknown> = {
       ...sanitizedExistingContent,
+      engineVersion:
+        typeof sanitizedExistingContent.engineVersion === "string" &&
+        sanitizedExistingContent.engineVersion.trim()
+          ? sanitizedExistingContent.engineVersion
+          : "v11.5",
       format: "simple",
       kind: editionType,
       edition_type: editionType,
@@ -1005,7 +1017,7 @@ export async function POST(request: NextRequest) {
           ok: false,
           error: {
             code: normalized.code,
-            message: normalized.issues[0] ?? "발행할 수 없는 콘텐츠입니다.",
+            message: normalized.issues[0] ?? "공개할 수 없는 콘텐츠입니다.",
           },
           issues: normalized.issues,
         },

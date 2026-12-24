@@ -66,13 +66,96 @@ const BUILDING_TITLE_MASK_KEYS = new Set([
 
 const COORD_KEYS = new Set(['lat', 'lng', 'latitude', 'longitude']);
 
+const BROKER_SAFE_SUBTREE_KEYS = new Set([
+  'broker',
+  'brokerProfile',
+  'broker_profile',
+  'brokerOffice',
+  'broker_office',
+  'brokerContact',
+  'broker_contact',
+  'advisor',
+  'statutoryProfile',
+]);
+
+const BROKER_SAFE_LEAF_KEYS = new Set([
+  'officeName',
+  'office_name',
+  'brokerOfficeName',
+  'officeAddress',
+  'office_address',
+  'brokerOfficeAddress',
+  'registrationNo',
+  'registration_no',
+  'officeRegNumber',
+  'office_reg_number',
+  'brokerRegNo',
+  'representativeName',
+  'representative_name',
+  'brokerRepresentativeName',
+  'representative',
+  'brokerPhone',
+  'officePhone',
+  'brokerEmail',
+  'brokerName',
+  'assignee',
+  'company',
+  'company_name',
+]);
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+const BROKER_REG_NO_RE = /^(?:제\s*)?[가-힣0-9]{2,10}-\d{4}-\d{4,6}호?$/;
+const KOREAN_PHONE_RE = /^0\d{1,2}-\d{3,4}-\d{4}$/;
 const PNU_19_RE = /\b\d{19}\b/g;
 const LOT_TOKEN_RE = /(?:산\s*)?\d{1,4}-\d{1,4}/g;
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const GENERIC_TENANT_OR_USE_RE =
+  /^(?:공실|임대|임대중|전세|자가사용|자가|무상임대|미확인|확인\s*중|상호\s*비공개|비공개|사무실|상가|근생|근린생활시설|업무시설|카페|음식점|식당|편의점|약국|병원|의원|학원|스튜디오|창고|기계실|주차장|-)$/;
+
+const OWNER_PHONE_KEYS = new Set([
+  'owner_phone',
+  'ownerPhone',
+  'seller_phone',
+  'sellerPhone',
+  'landlord_phone',
+  'landlordPhone',
+]);
+
+function collectBrokerSafeTokens(
+  node: unknown,
+  out: Set<string>,
+  seen: WeakSet<object>,
+  inSafeSubtree = false,
+  depth = 0,
+): void {
+  if (depth > 10 || node === null || node === undefined) return;
+  if (typeof node !== 'object') return;
+  if (seen.has(node)) return;
+  seen.add(node);
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      collectBrokerSafeTokens(item, out, seen, inSafeSubtree, depth + 1);
+    }
+    return;
+  }
+  const obj = node as Record<string, unknown>;
+  for (const [k, v] of Object.entries(obj)) {
+    if (OWNER_PHONE_KEYS.has(k)) continue;
+    const isSafeBranch = inSafeSubtree || BROKER_SAFE_SUBTREE_KEYS.has(k) || BROKER_SAFE_LEAF_KEYS.has(k);
+    if (typeof v === 'string' && isSafeBranch) {
+      const trimmed = v.trim();
+      if (trimmed.length >= 6) {
+        out.add(trimmed);
+      }
+    } else if (v && typeof v === 'object') {
+      collectBrokerSafeTokens(v, out, seen, inSafeSubtree || BROKER_SAFE_SUBTREE_KEYS.has(k), depth + 1);
+    }
+  }
 }
 
 function collectDenyTokens(
@@ -94,8 +177,21 @@ function collectDenyTokens(
     }
     const obj = node as Record<string, unknown>;
     for (const [k, v] of Object.entries(obj)) {
+      if (BROKER_SAFE_SUBTREE_KEYS.has(k) || BROKER_SAFE_LEAF_KEYS.has(k)) {
+        continue;
+      }
       if (typeof v === 'string') {
-        if (k === 'pnu' && /^\d{19}$/.test(v.trim())) {
+        if (OWNER_PHONE_KEYS.has(k) && v.trim().length >= 8) {
+          out.add(v.trim());
+        } else if (
+          dp.hideTenantNames !== false &&
+          (k === 'tenant_name' || k === 'tenantName' || k === 'brandName' || k === 'brand_name')
+        ) {
+          const cleanTenant = v.trim();
+          if (cleanTenant.length >= 2 && !GENERIC_TENANT_OR_USE_RE.test(cleanTenant)) {
+            out.add(cleanTenant);
+          }
+        } else if (k === 'pnu' && /^\d{19}$/.test(v.trim())) {
           out.add(v.trim());
         } else if (
           dp.hideBuildingName !== false &&
@@ -161,9 +257,30 @@ function scrubStringValue(
   buildingId: string,
   dp: ImDisclosurePolicy,
   denyTokens: readonly string[],
+  brokerSafeTokens: readonly string[] = [],
 ): string {
   if (!raw) return raw;
-  if (UUID_RE.test(raw) || ISO_DATE_RE.test(raw)) return raw;
+  if (BROKER_SAFE_LEAF_KEYS.has(key)) return raw;
+  const trimmedRaw = raw.trim();
+  if (
+    dp.hideTenantNames !== false &&
+    (key === 'tenant_name' || key === 'tenantName' || key === 'brandName' || key === 'brand_name')
+  ) {
+    if (trimmedRaw && !GENERIC_TENANT_OR_USE_RE.test(trimmedRaw)) {
+      return '상호 비공개';
+    }
+    return raw;
+  }
+  if (
+    UUID_RE.test(trimmedRaw) ||
+    ISO_DATE_RE.test(trimmedRaw) ||
+    BROKER_REG_NO_RE.test(trimmedRaw)
+  ) {
+    return raw;
+  }
+  if (KOREAN_PHONE_RE.test(trimmedRaw) && !denyTokens.includes(trimmedRaw)) {
+    return raw;
+  }
   if (raw.includes('/api/public/map/cadastral')) {
     return '';
   }
@@ -179,9 +296,43 @@ function scrubStringValue(
     return raw;
   }
 
+  // First scrub explicit denyTokens (owner phone, tenant brand, proper building name, exact lot)
+  let preCleaned = raw;
+  for (const tok of denyTokens) {
+    if (brokerSafeTokens.includes(tok)) continue;
+    preCleaned = preCleaned.replace(new RegExp(escapeRegExp(tok), 'g'), KOREAN_PHONE_RE.test(tok) ? '비공개' : '빌딩');
+  }
+
+  // Protect known broker safe tokens (office addresses, reg numbers, broker phones) + non-denied reg/phone patterns
+  const protectedTokens: string[] = [];
+  let shielded = preCleaned;
+  for (const safeTok of brokerSafeTokens) {
+    if (!safeTok || !shielded.includes(safeTok)) continue;
+    shielded = shielded.replace(new RegExp(escapeRegExp(safeTok), 'g'), (m) => {
+      const idx = protectedTokens.push(m) - 1;
+      return `__CRE_SAFE_TOK_${idx}__`;
+    });
+  }
+  shielded = shielded.replace(
+    /\b(?:\d{5}-\d{4}-\d{4,6}|0\d{1,2}-\d{3,4}-\d{4})\b/g,
+    (m) => {
+      const idx = protectedTokens.push(m) - 1;
+      return `__CRE_SAFE_TOK_${idx}__`;
+    },
+  );
+  // Also shield inline Korean statutory office road addresses immediately following "등록번호 ..." context
+  shielded = shielded.replace(
+    /((?:서울특별시|서울시|경기도|인천광역시|부산광역시|대구광역시|광주광역시|대전광역시|울산광역시|세종특별자치시)\s+[가-힣]+(?:구|시|군)\s+[가-힣0-9]+(?:대로|번길|로|길)\s+\d+(?:-\d+)?(?:\s+\d+층|\s+\d+호)?)/g,
+    (m) => {
+      if (!/등록번호|중개사무소|대표전화/.test(preCleaned)) return m;
+      const idx = protectedTokens.push(m) - 1;
+      return `__CRE_SAFE_TOK_${idx}__`;
+    },
+  );
+
   let next = ADDRESS_MASK_KEYS.has(key)
-    ? stripLotNumberForPublicCopy(maskImAddressToDong(raw, dp))
-    : stripLotNumberForPublicCopy(raw);
+    ? stripLotNumberForPublicCopy(maskImAddressToDong(shielded, dp))
+    : stripLotNumberForPublicCopy(shielded);
 
   if (dp.hideBuildingName !== false && (BUILDING_TITLE_MASK_KEYS.has(key) || key === 'content')) {
     next = formatImPublicTitle(next, dp);
@@ -194,7 +345,11 @@ function scrubStringValue(
   next = next.replace(PNU_19_RE, '');
 
   for (const tok of denyTokens) {
-    next = next.replace(new RegExp(escapeRegExp(tok), 'g'), '빌딩');
+    if (brokerSafeTokens.includes(tok)) continue;
+    next = next.replace(new RegExp(escapeRegExp(tok), 'g'), KOREAN_PHONE_RE.test(tok) ? '비공개' : '빌딩');
+  }
+  if (protectedTokens.length > 0) {
+    next = next.replace(/__CRE_SAFE_TOK_(\d+)__/g, (_m, i) => protectedTokens[Number(i)] ?? '');
   }
   next = next.replace(/빌딩\s*빌딩/g, '빌딩');
 
@@ -211,12 +366,13 @@ function scrubNodeRecursive(
   buildingId: string,
   dp: ImDisclosurePolicy,
   denyTokens: readonly string[],
+  brokerSafeTokens: readonly string[],
   seen: WeakSet<object>,
   depth = 0,
 ): unknown {
   if (depth > 14 || node === null || node === undefined) return node;
   if (typeof node === 'string') {
-    return scrubStringValue(key, node, buildingId, dp, denyTokens);
+    return scrubStringValue(key, node, buildingId, dp, denyTokens, brokerSafeTokens);
   }
   if (typeof node === 'number') {
     if (COORD_KEYS.has(key) && Number.isFinite(node)) {
@@ -239,7 +395,7 @@ function scrubNodeRecursive(
           if (pk === 'jibun' || pk === 'address') {
             next[pk] = `필지 ${idx + 1}`;
           } else {
-            next[pk] = scrubNodeRecursive(pv, pk, buildingId, dp, denyTokens, seen, depth + 1);
+            next[pk] = scrubNodeRecursive(pv, pk, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1);
           }
         }
         return next;
@@ -256,11 +412,11 @@ function scrubNodeRecursive(
           return true;
         })
         .map((item) =>
-          scrubNodeRecursive(item, key, buildingId, dp, denyTokens, seen, depth + 1),
+          scrubNodeRecursive(item, key, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1),
         );
     }
     return node.map((item) =>
-      scrubNodeRecursive(item, key, buildingId, dp, denyTokens, seen, depth + 1),
+      scrubNodeRecursive(item, key, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1),
     );
   }
 
@@ -270,7 +426,10 @@ function scrubNodeRecursive(
       delete obj[k];
       continue;
     }
-    obj[k] = scrubNodeRecursive(obj[k], k, buildingId, dp, denyTokens, seen, depth + 1);
+    if (BROKER_SAFE_SUBTREE_KEYS.has(k) || BROKER_SAFE_LEAF_KEYS.has(k)) {
+      continue;
+    }
+    obj[k] = scrubNodeRecursive(obj[k], k, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1);
   }
   return obj;
 }
@@ -283,15 +442,22 @@ export function deepScrubBlindImPayloadForPublic<T>(
   if (!doc || typeof doc !== 'object' || dp.hideAddressDetail === false) {
     return doc;
   }
+  const safeSet = new Set<string>();
+  collectBrokerSafeTokens(doc, safeSet, new WeakSet<object>());
+  const brokerSafeTokens = Array.from(safeSet).sort((a, b) => b.length - a.length);
+
   const denySet = new Set<string>();
   collectDenyTokens(doc, denySet, dp, new WeakSet<object>());
-  const denyTokens = Array.from(denySet).sort((a, b) => b.length - a.length);
+  const denyTokens = Array.from(denySet)
+    .filter((t) => !safeSet.has(t))
+    .sort((a, b) => b.length - a.length);
   return scrubNodeRecursive(
     doc,
     '',
     buildingId,
     dp,
     denyTokens,
+    brokerSafeTokens,
     new WeakSet<object>(),
   ) as T;
 }
