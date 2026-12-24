@@ -132,82 +132,88 @@ describe('M3 Workspace: Broker Home 4-Door Hub (WP-P2-04 & WP-P2-05)', () => {
     container.remove();
   });
 
-  it('renders all 4 main task doors with correct titles, icons, and testids', async () => {
+  it('renders all 4 main task doors with correct titles and testids in funnel order', async () => {
     await act(async () => {
       root.render(<BrokerHome4Doors data={mockHomeData} />);
     });
 
-    const dealcardsDoor = container.querySelector('[data-testid="home-task-dealcards"]');
-    const imDoor = container.querySelector('[data-testid="home-task-im"]');
-    const magazineDoor = container.querySelector('[data-testid="home-task-magazine"]');
-    const inboxDoor = container.querySelector('[data-testid="home-task-inbox"]');
+    const magazineDoor = container.querySelector('[data-testid="home-door-magazine"]');
+    const dealcardsDoor = container.querySelector('[data-testid="home-door-dealcards"]');
+    const imDoor = container.querySelector('[data-testid="home-door-im"]');
+    const inboxDoor = container.querySelector('[data-testid="home-door-inbox"]');
 
+    expect(magazineDoor).not.toBeNull();
     expect(dealcardsDoor).not.toBeNull();
     expect(imDoor).not.toBeNull();
-    expect(magazineDoor).not.toBeNull();
     expect(inboxDoor).not.toBeNull();
 
-    expect(dealcardsDoor?.textContent).toContain('딜카드');
-    expect(imDoor?.textContent).toContain('IM');
     expect(magazineDoor?.textContent).toContain('부동산뉴스');
+    expect(dealcardsDoor?.textContent).toContain('딜카드');
+    expect(imDoor?.textContent).toContain('제안서(IM)');
     expect(inboxDoor?.textContent).toContain('고객 소통');
 
-    // Verify funnel order: 부동산뉴스 -> 딜카드 -> IM -> 고객 소통
+    // Verify funnel order: 부동산뉴스 -> 딜카드 -> 제안서(IM) -> 고객 소통
     const renderedIds = Array.from(
-      container.querySelectorAll('[data-testid^="home-door-card-"]'),
+      container.querySelectorAll('[data-testid^="home-door-"]:not([data-testid^="home-door-badge-"])'),
     ).map((el) => el.getAttribute('data-testid'));
     expect(renderedIds).toEqual([
-      'home-door-card-magazine',
-      'home-door-card-dealcards',
-      'home-door-card-im',
-      'home-door-card-inbox',
+      'home-door-magazine',
+      'home-door-dealcards',
+      'home-door-im',
+      'home-door-inbox',
     ]);
-
-    // Backward-compatible alias testids
-    expect(container.querySelector('[data-alias-testid="quick-action-dealcard"]')).not.toBeNull();
-    expect(container.querySelector('[data-alias-testid="quick-action-im"]')).not.toBeNull();
-    expect(container.querySelector('[data-alias-testid="quick-action-magazine"]')).not.toBeNull();
-    expect(container.querySelector('[data-alias-testid="quick-action-inbox"]')).not.toBeNull();
   });
 
-  it('renders clickable live status badges for each door', async () => {
+  it('shows numeric badge only on inbox door when pending count > 0 (AD-01)', async () => {
     await act(async () => {
       root.render(<BrokerHome4Doors data={mockHomeData} />);
     });
 
-    const dealcardBadge = container.querySelector('[data-testid="home-door-badge-dealcards"]') as HTMLAnchorElement;
-    const imBadge = container.querySelector('[data-testid="home-door-badge-im"]') as HTMLAnchorElement;
-    const magazineBadge = container.querySelector('[data-testid="home-door-badge-magazine"]') as HTMLAnchorElement;
-    const inboxBadge = container.querySelector('[data-testid="home-door-badge-inbox"]') as HTMLAnchorElement;
+    expect(container.querySelector('[data-testid="home-door-badge-magazine"]')).toBeNull();
+    expect(container.querySelector('[data-testid="home-door-badge-dealcards"]')).toBeNull();
+    expect(container.querySelector('[data-testid="home-door-badge-im"]')).toBeNull();
 
-    expect(dealcardBadge).not.toBeNull();
-    expect(dealcardBadge.textContent).toContain('작성 중 2건');
-    expect(dealcardBadge.getAttribute('href')).toBe('/broker/w/dealcards?tab=list');
-
-    expect(imBadge.textContent).toContain('검토 대기 1건');
-    expect(magazineBadge.textContent).toContain('이번 주 초안');
-    expect(inboxBadge.textContent).toContain('열람 3명');
+    const inboxBadge = container.querySelector('[data-testid="home-door-badge-inbox"]');
+    expect(inboxBadge).not.toBeNull();
+    expect(inboxBadge?.textContent).toBe('3');
   });
 
-  it('renders 1-line resume bar when recent work exists', async () => {
+  it('renders single resume context bar when inbox has no pending items and recent work exists', async () => {
+    const dataWithoutPending: AggregatedBrokerHomeData = {
+      ...mockHomeData,
+      doors: {
+        ...mockHomeData.doors,
+        inbox: {
+          ...mockHomeData.doors.inbox,
+          badge: { count: 0, label: '', href: '/broker/w/inbox', highlight: false },
+        },
+      },
+    };
     await act(async () => {
-      root.render(<BrokerHome4Doors data={mockHomeData} />);
+      root.render(<BrokerHome4Doors data={dataWithoutPending} />);
     });
 
-    const resumeBar = container.querySelector('[data-testid="home-resume-bar"]');
-    expect(resumeBar).not.toBeNull();
-    expect(resumeBar?.textContent).toContain('이어서 하기');
-    expect(resumeBar?.textContent).toContain('양평동 꼬마빌딩 (올근생 수익형)');
-    expect(resumeBar?.textContent).toContain('방금 전');
+    const bar = container.querySelector('[data-testid="home-primary-context-bar"]');
+    expect(bar).not.toBeNull();
+    expect(bar?.textContent).toContain('양평동 꼬마빌딩 (올근생 수익형)');
+    expect(bar?.textContent).toContain('방금 전');
+    expect(bar?.textContent).toContain('이어서 쓰기');
 
-    const resumeLink = resumeBar?.querySelector('a') as HTMLAnchorElement;
-    expect(resumeLink).not.toBeNull();
-    expect(resumeLink.getAttribute('href')).toBe('/broker/w/dealcards?buildingId=bld-recent-01');
+    const ctaLink = container.querySelector('[data-testid="home-primary-cta"]') as HTMLAnchorElement;
+    expect(ctaLink).not.toBeNull();
+    expect(ctaLink.getAttribute('href')).toBe('/broker/w/dealcards?buildingId=bld-recent-01');
   });
 
-  it('hides resume bar when no recent work is present', async () => {
+  it('renders empty_first_memo state when no pending items and no recent work exist', async () => {
     const dataWithoutResume: AggregatedBrokerHomeData = {
       ...mockHomeData,
+      doors: {
+        ...mockHomeData.doors,
+        inbox: {
+          ...mockHomeData.doors.inbox,
+          badge: { count: 0, label: '', href: '/broker/w/inbox', highlight: false },
+        },
+      },
       resumeItem: null,
     };
 
@@ -215,8 +221,11 @@ describe('M3 Workspace: Broker Home 4-Door Hub (WP-P2-04 & WP-P2-05)', () => {
       root.render(<BrokerHome4Doors data={dataWithoutResume} />);
     });
 
-    const resumeBar = container.querySelector('[data-testid="home-resume-bar"]');
-    expect(resumeBar).toBeNull();
+    const rootEl = container.querySelector('[data-testid="broker-home-4doors"]');
+    expect(rootEl?.getAttribute('data-home-state')).toBe('empty_first_memo');
+    const ctaLink = container.querySelector('[data-testid="home-primary-cta"]') as HTMLAnchorElement;
+    expect(ctaLink?.textContent).toContain('메모 쓰기');
+    expect(ctaLink?.getAttribute('href')).toBe('/broker/w/dealcards?new=1');
   });
 
   it('handles keyboard shortcuts 1~4 to navigate directly to task doors', async () => {

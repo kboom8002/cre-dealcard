@@ -73,9 +73,21 @@ export const WORKSPACE_TOUCH_TARGETS = {
   bottomNavPx: "64px",
 } as const;
 
+export const HYPER_ESSENTIALISM_TOKENS = {
+  canvasBg: "#E9EEF5",
+  surfaceCard: "#FFFFFF",
+  vaultSurface: "#F8FAFC",
+  airlockStage: "#0F172A",
+  primaryAction: "#1D4ED8",
+  controlBorder: "#64748B",
+  cardShadow:
+    "0 6px 24px rgba(15, 23, 42, 0.045), 0 1px 2px rgba(15, 23, 42, 0.03)",
+  defaultFontScale: "normal",
+} as const;
+
 export const WORKSPACE_COLORS = {
-  canvas: "#F3F2EE",
-  panel: "#FAF9F5",
+  canvas: "#E9EEF5",
+  panel: "#F8FAFC",
   card: "#FFFFFF",
   text: "#0F172A",
   textBody: "#1D1D1F",

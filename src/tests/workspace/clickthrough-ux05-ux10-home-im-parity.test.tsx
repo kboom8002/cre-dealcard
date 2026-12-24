@@ -906,7 +906,7 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
     expect(container.textContent).not.toContain("0건");
   });
 
-  it("C10-1 & X01: brand-new 0-item account shows single quick-memo primary action, zero redundant 0건 badges, and creates 0 public links", async () => {
+  it("C10-1 & X01: brand-new 0-item account shows single empty_first_memo action bar, zero 0건 badges, and creates 0 public links", async () => {
     const emptyDb = createSyntheticSupabase({ userId: "brokerA" });
     const homeData = await getAggregatedBrokerHomeData(emptyDb, "brokerA");
 
@@ -914,13 +914,13 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
       root.render(<BrokerHome4Doors data={homeData} />);
     });
 
-    const hero = container.querySelector('[data-testid="home-primary-hero"]');
-    expect(hero?.getAttribute("data-hero-kind")).toBe("quick_memo");
+    const rootEl = container.querySelector('[data-testid="broker-home-4doors"]');
+    expect(rootEl?.getAttribute("data-home-state")).toBe("empty_first_memo");
 
-    // Exactly ONE quick-memo CTA (no duplicate quick-memo bar)
-    const memoBtns = container.querySelectorAll('[data-testid="home-quick-new-memo-btn"]');
-    expect(memoBtns).toHaveLength(1);
-    expect((memoBtns[0] as HTMLAnchorElement).getAttribute("href")).toBe(
+    // Exactly ONE primary CTA linking to dealcards?new=1
+    const ctaBtns = container.querySelectorAll('[data-testid="home-primary-cta"]');
+    expect(ctaBtns).toHaveLength(1);
+    expect((ctaBtns[0] as HTMLAnchorElement).getAttribute("href")).toBe(
       "/broker/w/dealcards?new=1",
     );
 
@@ -938,7 +938,7 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
     expect(allHrefs.some((h) => h.includes("/dc/") || h.includes("/im-lite/"))).toBe(false);
   });
 
-  it("C10-2 & X06: promotes pending_gate -> callback_today -> resume -> quick_memo in strict priority order and excludes anonymous views from pending request count", async () => {
+  it("C10-2 & X06: promotes pending_approval -> resume_draft -> empty_first_memo (AD-01 3-State) and excludes anonymous views from pending request count", async () => {
     const ownerId = "brokerA";
     const bldA = makeUuid(301);
     const nowIso = new Date().toISOString();
@@ -998,10 +998,13 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
       root.render(<BrokerHome4Doors data={stage1Data} />);
     });
     expect(
-      container.querySelector('[data-testid="home-primary-hero"]')?.getAttribute("data-hero-kind"),
-    ).toBe("pending_gate");
+      container.querySelector('[data-testid="broker-home-4doors"]')?.getAttribute("data-home-state"),
+    ).toBe("pending_approval");
+    expect(container.querySelector('[data-testid="home-primary-cta"]')?.textContent).toContain(
+      "요청 보기",
+    );
 
-    // Stage 2: Resolve 1 pending request (1 -> 0) -> Today callback promotes to hero!
+    // Stage 2: Resolve 1 pending request (1 -> 0) -> resume_draft promotes to context bar!
     const stage2Data = await getAggregatedBrokerHomeData(
       createSyntheticSupabase({
         userId: ownerId,
@@ -1018,10 +1021,13 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
       root.render(<BrokerHome4Doors data={stage2Data} />);
     });
     expect(
-      container.querySelector('[data-testid="home-primary-hero"]')?.getAttribute("data-hero-kind"),
-    ).toBe("callback_today");
+      container.querySelector('[data-testid="broker-home-4doors"]')?.getAttribute("data-home-state"),
+    ).toBe("resume_draft");
+    expect(container.querySelector('[data-testid="home-primary-cta"]')?.textContent).toContain(
+      "이어서 쓰기",
+    );
 
-    // Stage 3: Complete today's callback -> Recent work (resume) promotes to hero!
+    // Stage 3: Complete today's callback -> still resume_draft with draft present
     const stage3Data = await getAggregatedBrokerHomeData(
       createSyntheticSupabase({
         userId: ownerId,
@@ -1048,10 +1054,10 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
       root.render(<BrokerHome4Doors data={stage3Data} />);
     });
     expect(
-      container.querySelector('[data-testid="home-primary-hero"]')?.getAttribute("data-hero-kind"),
-    ).toBe("resume");
+      container.querySelector('[data-testid="broker-home-4doors"]')?.getAttribute("data-home-state"),
+    ).toBe("resume_draft");
 
-    // Stage 4: No remaining work -> Quick memo promotes to hero!
+    // Stage 4: No remaining work -> empty_first_memo promotes to context bar!
     const stage4Data = await getAggregatedBrokerHomeData(
       createSyntheticSupabase({ userId: ownerId }),
       ownerId,
@@ -1060,11 +1066,14 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
       root.render(<BrokerHome4Doors data={stage4Data} />);
     });
     expect(
-      container.querySelector('[data-testid="home-primary-hero"]')?.getAttribute("data-hero-kind"),
-    ).toBe("quick_memo");
+      container.querySelector('[data-testid="broker-home-4doors"]')?.getAttribute("data-home-state"),
+    ).toBe("empty_first_memo");
+    expect(container.querySelector('[data-testid="home-primary-cta"]')?.textContent).toContain(
+      "메모 쓰기",
+    );
   });
 
-  it("C10-3 & X02: distinguishes same-title DealCard and IM ('딜카드 · 가상 강변빌딩' vs '제안서 · 가상 강변빌딩') with exact IDs and honest non-delivery status", async () => {
+  it("C10-3 & X02: distinguishes same-title DealCard and IM in recentActivities and shows exact resume target on Home context bar", async () => {
     const ownerId = "brokerA";
     const bldA = makeUuid(401);
     const canonImA = makeUuid(402);
@@ -1098,49 +1107,37 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
 
     const homeData = await getAggregatedBrokerHomeData(db, ownerId);
     expect(homeData.recentActivities).toHaveLength(2);
+    const dcAct = homeData.recentActivities.find((a) => a.kind === "dealcard")!;
+    const imAct = homeData.recentActivities.find((a) => a.kind === "im")!;
+    expect(dcAct.href).toBe(`/broker/w/dealcards?buildingId=${bldA}`);
+    expect(imAct.href).toContain(`/broker/w/im?buildingId=${bldA}`);
+    expect(imAct.href).toContain("id=im-A");
+
+    // Honest factual status helper preserved
+    const { formatHomeFactualStatus } = await import(
+      "@/app/(broker)/broker/_components/BrokerHome4Doors"
+    );
+    const dcStatus = formatHomeFactualStatus(dcAct);
+    expect(dcStatus).toBe("웹 공개 중 · 전달 확인 전");
+    expect(dcStatus).not.toContain("보낸 딜카드");
+    expect(dcStatus).not.toContain("전송 완료");
 
     await act(async () => {
       root.render(<BrokerHome4Doors data={homeData} />);
     });
 
-    // Resume hero shows kind prefix + honest factual status (NEVER "보낸 딜카드" / "전송 완료")
-    const resumeBar = container.querySelector('[data-testid="home-resume-bar"]');
-    expect(resumeBar?.textContent).toContain("딜카드 · 가상 강변빌딩");
-    expect(resumeBar?.textContent).toContain("웹 공개 중 · 전달 확인 전");
-    expect(resumeBar?.textContent).not.toContain("보낸 딜카드");
-    expect(resumeBar?.textContent).not.toContain("전송 완료");
-
-    // Expand recent activities list and verify both items exist with distinct kind, ID, and destination
-    const toggleBtn = container.querySelector<HTMLButtonElement>(
-      '[data-testid="home-recent-activities-toggle"]',
-    );
-    expect(toggleBtn).not.toBeNull();
-    await act(async () => {
-      toggleBtn?.click();
-    });
-
-    const dcRow = container.querySelector<HTMLAnchorElement>(
-      `[data-testid="home-recent-activity-dealcard-${bldA}"]`,
-    );
-    const imRow = container.querySelector<HTMLAnchorElement>(
-      '[data-testid="home-recent-activity-im-im-A"]',
-    );
-    expect(dcRow).not.toBeNull();
-    expect(imRow).not.toBeNull();
-
-    expect(dcRow?.getAttribute("data-activity-kind")).toBe("dealcard");
-    expect(dcRow?.textContent).toContain("딜카드 · 가상 강변빌딩");
-    expect(dcRow?.textContent).toContain("웹 공개 중 · 전달 확인 전");
-    expect(dcRow?.getAttribute("href")).toBe(`/broker/w/dealcards?buildingId=${bldA}`);
-
-    expect(imRow?.getAttribute("data-activity-kind")).toBe("im");
-    expect(imRow?.textContent).toContain("제안서 · 가상 강변빌딩");
-    expect(imRow?.textContent).toContain("웹 공개 중");
-    expect(imRow?.getAttribute("href")).toContain(`/broker/w/im?buildingId=${bldA}`);
-    expect(imRow?.getAttribute("href")).toContain("id=im-A");
+    // Context bar identifies exact kind + title + destination (NEVER deceptive delivery claims)
+    const contextBar = container.querySelector('[data-testid="home-primary-context-bar"]');
+    expect(contextBar?.textContent).toContain("딜카드");
+    expect(contextBar?.textContent).toContain("가상 강변빌딩");
+    expect(contextBar?.textContent).not.toContain("보낸 딜카드");
+    expect(contextBar?.textContent).not.toContain("전송 완료");
+    expect(
+      (container.querySelector('[data-testid="home-primary-cta"]') as HTMLAnchorElement)?.getAttribute("href"),
+    ).toBe(`/broker/w/dealcards?buildingId=${bldA}`);
   });
 
-  it("C10-4: places 2x2 four-door grid in first viewport order on 390x844 (17/19/21px), folds secondary mobile toolbar, keeps font stepper + quick memo, and enforces keyboard/guard rules", async () => {
+  it("C10-4: places 2x2 four-door grid before single context bar on 390x844, keeps font stepper + 1~4 shortcuts + input suppression + source guards", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
     Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 844 });
 
@@ -1167,42 +1164,15 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
       root.render(<BrokerHome4Doors data={homeData} />);
     });
 
-    // 1) Causal above-the-fold DOM order: Primary Hero -> Quick Memo -> 2x2 Four-Door Grid -> Secondary Queue
-    const primaryHero = container.querySelector('[data-testid="home-primary-hero"]')!;
-    const quickMemo = container.querySelector('[data-testid="home-quick-memo-card"]')!;
-    const fourDoorsGrid = container.querySelector('[data-testid="home-four-doors-grid"]')!;
-    const secondaryBar = container.querySelector('[data-testid="home-secondary-actions-bar"]')!;
-
+    // 1) Hyper-Essentialism DOM order: 2x2 Four-Door Grid -> Single Polymorphic Context Bar
+    const fourDoorsGrid = container.querySelector('[data-testid="home-doors-grid"]')!;
+    const contextBar = container.querySelector('[data-testid="home-primary-context-bar"]')!;
     expect(fourDoorsGrid.className).toContain("grid-cols-2");
     expect(
-      Boolean(primaryHero.compareDocumentPosition(quickMemo) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
-    expect(
-      Boolean(quickMemo.compareDocumentPosition(fourDoorsGrid) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
-    expect(
-      Boolean(
-        fourDoorsGrid.compareDocumentPosition(secondaryBar) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ),
+      Boolean(fourDoorsGrid.compareDocumentPosition(contextBar) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
 
-    // 2) Secondary toolbar tray is folded on <640px by default (zero horizontal overflow) and expands on tap
-    const mobileToolsBtn = container.querySelector<HTMLButtonElement>(
-      '[data-testid="home-mobile-tools-toggle-btn"]',
-    )!;
-    const secondaryTray = container.querySelector('[data-testid="home-secondary-tools-tray"]')!;
-    expect(mobileToolsBtn.getAttribute("aria-expanded")).toBe("false");
-    expect(secondaryTray.className).toContain("hidden sm:flex");
-    const headerToolbar = container.querySelector('[data-testid="home-header-toolbar"]')!;
-    expect(headerToolbar.innerHTML).not.toContain("overflow-x-auto");
-
-    await act(async () => {
-      mobileToolsBtn.click();
-    });
-    expect(mobileToolsBtn.getAttribute("aria-expanded")).toBe("true");
-    expect(secondaryTray.className).not.toContain("hidden sm:flex");
-
-    // 3) Font scale stepper works across normal (17px) -> large (19px) -> xlarge (21px)
+    // 2) Font scale stepper works across normal (17px) -> large (19px) -> xlarge (21px)
     const incBtn = container.querySelector<HTMLButtonElement>(
       '[data-testid="workspace-font-scale-inc"]',
     )!;
@@ -1217,7 +1187,7 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
     expect(getFontScaleSnapshot()).toBe("xlarge"); // 21px
     expect(window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe("xlarge");
 
-    // 4) Desktop 1~4 shortcuts & input suppression
+    // 3) Desktop 1~4 shortcuts & input suppression
     for (const [key, expectedHref] of [
       ["1", "/broker/w/newsletter"],
       ["2", "/broker/w/dealcards"],
@@ -1239,7 +1209,7 @@ describe("Clickthrough Acceptance: UX-05 (IM Parity) & UX-10 (Home First Viewpor
     expect(nav.push).not.toHaveBeenCalled();
     dummyInput.remove();
 
-    // 5) Guard rules check across owned UI components (0 <14px font classes, 0 directional words)
+    // 4) Guard rules check across owned UI components (0 <14px font classes, 0 directional words)
     for (const rel of [
       "src/app/(broker)/broker/_components/BrokerHome4Doors.tsx",
       "src/app/(broker)/broker/w/im/_components/ImListSidebar.tsx",

@@ -15,6 +15,7 @@ export interface WorkspaceIdentitySpec {
   id: WorkspaceServiceId;
   order: 1 | 2 | 3 | 4 | 5;
   label: string;
+  shortMobileLabel: string;
   topbarLabel: string;
   icon: string;
   href: string;
@@ -33,12 +34,11 @@ export interface WorkspaceIdentitySpec {
   doorBadgeHighlightClass: string;
 }
 
-export const WORKSPACE_IDENTITY_ORDER: readonly WorkspaceServiceId[] = [
+export const WORKSPACE_IDENTITY_ORDER: readonly Exclude<WorkspaceServiceId, "trends">[] = [
   "magazine",
   "dealcards",
   "im",
   "inbox",
-  "trends",
 ] as const;
 
 export const MOBILE_BOTTOM_NAV_SERVICE_IDS: readonly Exclude<WorkspaceServiceId, "trends">[] = [
@@ -55,7 +55,8 @@ export const WORKSPACE_IDENTITY: Readonly<
     id: "magazine",
     order: 1,
     label: "부동산뉴스",
-    topbarLabel: "📰 부동산뉴스",
+    shortMobileLabel: "뉴스",
+    topbarLabel: "부동산뉴스",
     icon: "📰",
     href: "/broker/w/newsletter",
     accentHex: "#E11D48",
@@ -80,7 +81,8 @@ export const WORKSPACE_IDENTITY: Readonly<
     id: "dealcards",
     order: 2,
     label: "딜카드",
-    topbarLabel: "📄 딜카드",
+    shortMobileLabel: "딜카드",
+    topbarLabel: "딜카드",
     icon: "📄",
     href: "/broker/w/dealcards",
     accentHex: "#EA580C",
@@ -105,7 +107,8 @@ export const WORKSPACE_IDENTITY: Readonly<
     id: "im",
     order: 3,
     label: "제안서(IM)",
-    topbarLabel: "📊 제안서(IM)",
+    shortMobileLabel: "제안서",
+    topbarLabel: "제안서(IM)",
     icon: "📊",
     href: "/broker/w/im",
     accentHex: "#059669",
@@ -130,7 +133,8 @@ export const WORKSPACE_IDENTITY: Readonly<
     id: "inbox",
     order: 4,
     label: "고객 소통",
-    topbarLabel: "💬 고객 소통",
+    shortMobileLabel: "고객",
+    topbarLabel: "고객 소통",
     icon: "💬",
     href: "/broker/w/inbox",
     accentHex: "#1D4ED8",
@@ -155,7 +159,8 @@ export const WORKSPACE_IDENTITY: Readonly<
     id: "trends",
     order: 5,
     label: "시장동향",
-    topbarLabel: "📈 시장동향",
+    shortMobileLabel: "시황",
+    topbarLabel: "시장동향",
     icon: "📈",
     href: "/broker/w/trends",
     accentHex: "#5D40BE",

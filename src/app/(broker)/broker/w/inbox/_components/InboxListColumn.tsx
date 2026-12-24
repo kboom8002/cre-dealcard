@@ -579,7 +579,7 @@ export function InboxListColumn({
           className="inline-flex lg:hidden min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-semibold text-[#334155] hover:bg-slate-50 cursor-pointer whitespace-nowrap"
         >
           <span>조건별 보기</span>
-          <span aria-hidden="true">{mobileExtraOpen ? "▲" : "▼"}</span>
+          <span aria-hidden="true" className="whitespace-nowrap shrink-0">{mobileExtraOpen ? "▲" : "▼"}</span>
         </button>
       </div>
 

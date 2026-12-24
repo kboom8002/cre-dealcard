@@ -610,6 +610,33 @@ export function bandExactAreaTokensInPublicPoint(
   return out;
 }
 
+/**
+ * Ensures public DealCard headline does not stamp "근생" when `use` is explicitly
+ * 업무시설/오피스, 숙박, or 토지/신축부지 (Wave E0 Defect #2).
+ */
+export function reconcileDealCardHeadlineWithUse(headline: string, use: string): string {
+  const cleanHl = (headline || '').trim();
+  const cleanUse = (use || '').trim();
+  if (!cleanHl || !cleanUse) return cleanHl;
+
+  const isGeunsaengUse = /근생|근린생활/.test(cleanUse);
+  if (isGeunsaengUse) return cleanHl;
+
+  if (/업무시설|오피스/.test(cleanUse)) {
+    return cleanHl
+      .replace(/근린생활시설|근생빌딩|근생/g, '업무시설')
+      .replace(/업무시설\s*업무시설/g, '업무시설')
+      .trim();
+  }
+  if (/숙박|호텔/.test(cleanUse)) {
+    return cleanHl.replace(/근린생활시설|근생빌딩|근생/g, '숙박시설').trim();
+  }
+  if (/토지|신축\s*부지|개발\s*부지/.test(cleanUse)) {
+    return cleanHl.replace(/근린생활시설|근생빌딩|근생/g, '개발부지').trim();
+  }
+  return cleanHl;
+}
+
 export function projectPublicDealCardDisplay(
   card4: Partial<Card4Data> | null | undefined,
 ): PublicDealCardDisplayProjection {
@@ -619,7 +646,8 @@ export function projectPublicDealCardDisplay(
   const use = (safe.use || '').trim();
   const priceBand = (safe.priceBand || '').trim();
   const safeHeadline = (safe.headline || '').trim();
-  const headline = /\[내부\s*확인\]|privateReviewMemo/i.test(safeHeadline) ? '' : safeHeadline;
+  const unscrubbedHeadline = /\[내부\s*확인\]|privateReviewMemo/i.test(safeHeadline) ? '' : safeHeadline;
+  const headline = reconcileDealCardHeadlineWithUse(unscrubbedHeadline, use);
   const rawPts = Array.isArray(safe.points) ? safe.points : [];
   const shouldBandPoints = safe.disclosurePolicy?.areaMode !== 'exact';
   const fallbackAreaKind: '연면적' | '토지' = safe.posture === 'value_add' ? '토지' : '연면적';

@@ -177,10 +177,22 @@ export function resolveAreaOnPostureChange(
  * SSOT: `deriveDealCardHeadline` (src/lib/deal-card/copy-limits.ts).
  */
 export function generateAiOgHeadline(card4: Partial<Card4Data>): string {
-  return deriveDealCardHeadline({
+  const raw = deriveDealCardHeadline({
     posture: card4.posture || 'income',
     points: card4.points || [],
   });
+  const use = (card4.use || '').trim();
+  if (!use || /근생|근린생활/.test(use)) return raw;
+  if (/업무시설|오피스/.test(use)) {
+    return raw.replace(/근린생활시설|근생빌딩|근생/g, '업무시설').trim();
+  }
+  if (/숙박|호텔/.test(use)) {
+    return raw.replace(/근린생활시설|근생빌딩|근생/g, '숙박시설').trim();
+  }
+  if (/토지|신축\s*부지|개발\s*부지/.test(use)) {
+    return raw.replace(/근린생활시설|근생빌딩|근생/g, '개발부지').trim();
+  }
+  return raw;
 }
 
 /**

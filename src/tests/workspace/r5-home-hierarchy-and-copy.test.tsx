@@ -252,203 +252,133 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     container.remove();
   });
 
-  it("H01: preserves all plan-home-r5 §2-3 testids and 4-door order (magazine → dealcards → im → inbox)", async () => {
-    // 1. resume with incomplete statutory (renders statutory collapsed bar + profile missing badge)
+  it("H01: preserves Wave E1 Hyper-Essentialism testids and 4-door order (magazine → dealcards → im → inbox)", async () => {
     await act(async () => {
-      root.render(
-        <BrokerHome4Doors
-          data={makeHomeData("resume", {
-            statutory: {
-              isComplete: false,
-              filledCount: 2,
-              totalCount: 5,
-              missingLabels: ["상호명"],
-              initialValues: {
-                displayName: "김중개",
-                company: "",
-                representativeName: "김중개",
-                officeRegNumber: "",
-                officeAddress: "",
-                phone: "010-0000-0000",
-              },
-            },
-          })}
-        />,
-      );
+      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
     });
 
-    const requiredInResume = [
-      "home-studio-header",
-      "home-header-toolbar",
-      "home-mobile-tools-toggle-btn",
-      "home-secondary-tools-tray",
-      "home-shortcuts-toggle-btn",
-      "home-profile-settings-btn",
-      "home-profile-missing-badge",
-      "home-primary-hero",
-      "home-resume-bar",
-      "home-resume-factual-status",
-      "home-resume-kind-prefix",
-      "home-resume-primary-link",
-      "home-recent-activities-toggle",
-      "home-quick-memo-card",
-      "home-quick-new-memo-btn",
-      "home-four-doors-grid",
-      "home-door-card-magazine",
-      "home-door-card-dealcards",
-      "home-door-card-im",
-      "home-door-card-inbox",
-      "home-door-badge-magazine",
-      "home-door-badge-dealcards",
-      "home-door-badge-im",
-      "home-door-badge-inbox",
-      "home-task-magazine",
-      "home-task-dealcards",
-      "home-task-im",
-      "home-task-inbox",
-      "home-task-trends",
-      "home-statutory-collapsed-bar",
-      "home-statutory-reopen-btn",
-      "quick-setup-dismiss-btn",
+    const requiredIds = [
+      "broker-home-4doors",
+      "home-minimal-topbar",
+      "home-brand-logo",
+      "home-profile-btn",
+      "home-doors-grid",
+      "home-door-magazine",
+      "home-door-dealcards",
+      "home-door-im",
+      "home-door-inbox",
+      "home-primary-context-bar",
+      "home-context-bar-title",
+      "home-primary-cta",
     ];
-    for (const id of requiredInResume) {
+    for (const id of requiredIds) {
       expect(container.querySelector(`[data-testid="${id}"]`), `Missing testid ${id}`).not.toBeNull();
     }
 
     const doorOrder = Array.from(
-      container.querySelectorAll('[data-testid^="home-door-card-"]'),
+      container.querySelectorAll('[data-testid^="home-door-"]:not([data-testid^="home-door-badge-"])'),
     ).map((el) => el.getAttribute("data-testid"));
     expect(doorOrder).toEqual([
-      "home-door-card-magazine",
-      "home-door-card-dealcards",
-      "home-door-card-im",
-      "home-door-card-inbox",
+      "home-door-magazine",
+      "home-door-dealcards",
+      "home-door-im",
+      "home-door-inbox",
     ]);
 
-    // Check recent toggle opens home-recent-activities-list & child testids
-    const toggleBtn = container.querySelector('[data-testid="home-recent-activities-toggle"]') as HTMLButtonElement;
     await act(async () => {
-      toggleBtn.click();
+      root.render(<BrokerHome4Doors data={makeHomeData("error")} fetchError="네트워크 오류" onRetry={vi.fn()} />);
     });
-    expect(container.querySelector('[data-testid="home-recent-activities-list"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="home-recent-activity-dealcard-dc-1"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="recent-activity-kind-title"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="recent-activity-status"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="recent-activity-time"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="home-retry-btn"]')).not.toBeNull();
 
-    // Check pending_gate, callback_today, filtered_empty, error, loading testids
+    const loadingDiv = document.createElement("div");
+    document.body.appendChild(loadingDiv);
+    const loadingRoot = createRoot(loadingDiv);
+    await act(async () => {
+      loadingRoot.render(<BrokerHome4Doors data={makeHomeData("empty")} isLoading />);
+    });
+    expect(loadingDiv.querySelector('[data-testid="home-context-bar-loading"]')).not.toBeNull();
+    act(() => loadingRoot.unmount());
+    loadingDiv.remove();
+  });
+
+  it("H02: enforces Hyper-Essentialism typography (door labels >=19px bold, context title bold)", async () => {
+    await act(async () => {
+      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
+    });
+
+    const doorLinks = Array.from(
+      container.querySelectorAll('[data-testid^="home-door-"]:not([data-testid^="home-door-badge-"])'),
+    );
+    expect(doorLinks).toHaveLength(4);
+    for (const door of doorLinks) {
+      expect(door.textContent?.trim()).not.toBe("");
+      expect(door.innerHTML).toContain("text-[19px] sm:text-[22px]");
+    }
+    const barTitle = container.querySelector('[data-testid="home-context-bar-title"]');
+    expect(barTitle?.className).toContain("font-extrabold");
+  });
+
+  it("H03: enforces strictly 1 solid primary blue button (bg-[#1D4ED8], min-h-[56px]) across all 3 states", async () => {
+    const modes: Array<"resume" | "quick_memo" | "pending_gate" | "empty"> = [
+      "resume",
+      "quick_memo",
+      "pending_gate",
+      "empty",
+    ];
+    for (const mode of modes) {
+      await act(async () => {
+        root.render(<BrokerHome4Doors data={makeHomeData(mode)} />);
+      });
+      const solidButtons = container.querySelectorAll('[data-solid-button="true"]');
+      expect(solidButtons.length, `Expected 1 solid CTA for ${mode}`).toBe(1);
+      expect(solidButtons[0].className).toContain("bg-[#1D4ED8]");
+      expect(solidButtons[0].className).toContain("min-h-[56px]");
+    }
+  });
+
+  it("H04: switches context bar strictly between pending_approval, resume_draft, and empty_first_memo", async () => {
     await act(async () => {
       root.render(<BrokerHome4Doors data={makeHomeData("pending_gate")} />);
     });
-    expect(container.querySelector('[data-testid="home-pending-requests-banner"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="home-secondary-actions-bar"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="broker-home-4doors"]')?.getAttribute("data-home-state")).toBe("pending_approval");
+    expect(container.querySelector('[data-testid="home-primary-cta"]')?.textContent).toContain("요청 보기");
 
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("callback_today")} />);
-    });
-    expect(container.querySelector('[data-testid="home-today-callbacks-section"]')).not.toBeNull();
-
-    await act(async () => {
-      root.render(
-        <BrokerHome4Doors
-          data={makeHomeData("empty")}
-          hasActiveFilter
-          activeFilterLabel="역삼동"
-          onClearFilters={vi.fn()}
-        />,
-      );
-    });
-    expect(container.querySelector('[data-testid="home-filtered-empty-state"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="home-clear-filters-btn"]')).not.toBeNull();
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("error")} fetchError="네트워크 오류" />);
-    });
-    expect(container.querySelector('[data-testid="home-health-error-banner"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="home-health-retry-btn"]')).not.toBeNull();
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("empty")} isLoading />);
-    });
-    expect(container.querySelector('[data-testid="home-loading-skeleton"]')).not.toBeNull();
-  });
-
-  it("H02: fixes typographic hierarchy classes (resume h2 sm:text-2xl > door h3 sm:text-xl)", async () => {
     await act(async () => {
       root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
     });
+    expect(container.querySelector('[data-testid="broker-home-4doors"]')?.getAttribute("data-home-state")).toBe("resume_draft");
+    expect(container.querySelector('[data-testid="home-primary-cta"]')?.textContent).toContain("이어서 쓰기");
 
-    const resumeH2 = container.querySelector('[data-testid="home-resume-bar"] h2');
-    expect(resumeH2?.className).toContain("text-sm");
-    expect(resumeH2?.className).toContain("sm:text-2xl");
-
-    const doorTitles = Array.from(container.querySelectorAll('[data-testid^="home-door-card-"] h3'));
-    expect(doorTitles).toHaveLength(4);
-    for (const h3 of doorTitles) {
-      expect(h3.className).toContain("text-base");
-      expect(h3.className).toContain("sm:text-xl");
-      expect(h3.className).not.toContain("sm:text-2xl");
-    }
+    await act(async () => {
+      root.render(<BrokerHome4Doors data={makeHomeData("empty")} />);
+    });
+    expect(container.querySelector('[data-testid="broker-home-4doors"]')?.getAttribute("data-home-state")).toBe("empty_first_memo");
+    expect(container.querySelector('[data-testid="home-primary-cta"]')?.textContent).toContain("메모 쓰기");
   });
 
-  it("H03: enforces at most 1 filled primary blue button (bg-[#1E40AF]) per hero state", async () => {
-    const expected: Array<["resume" | "quick_memo" | "pending_gate" | "callback_today", number]> = [
-      ["resume", 1],
-      ["quick_memo", 1],
-      ["pending_gate", 0],
-      ["callback_today", 0],
-    ];
-    for (const [mode, count] of expected) {
-      await act(async () => {
-        root.render(<BrokerHome4Doors data={makeHomeData(mode)} />);
-      });
-      const filled = Array.from(container.querySelectorAll("a, button")).filter((el) =>
-        el.className.includes("bg-[#1E40AF]"),
-      );
-      expect(filled.length, `Unexpected filled blue button count for ${mode}`).toBe(count);
-    }
-  });
-
-  it("H04: groups now-actions in home-now-group ONLY when primaryHeroKind === resume", async () => {
+  it("H05: freezes CTA target on pointerDown/focus (Click-Jump protection)", async () => {
     await act(async () => {
       root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
     });
-    const resumeGroup = container.querySelector('[data-testid="home-now-group"]');
-    expect(resumeGroup?.getAttribute("data-grouped")).toBe("true");
-    expect(resumeGroup?.className).toContain("sm:divide-y");
-
-    for (const mode of ["quick_memo", "pending_gate", "callback_today"] as const) {
-      await act(async () => {
-        root.render(<BrokerHome4Doors data={makeHomeData(mode)} />);
-      });
-      const grp = container.querySelector('[data-testid="home-now-group"]');
-      expect(grp).not.toBeNull();
-      expect(grp?.getAttribute("data-grouped")).toBeNull();
-      expect(grp?.className).toContain("space-y-3 sm:space-y-2");
-    }
-  });
-
-  it("H05: splits resume disambiguator onto a second line while keeping '제목 · 주소' textContent", async () => {
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
-    });
-    const disambig = container.querySelector('[data-testid="home-resume-disambiguator"]');
-    expect(disambig).not.toBeNull();
-    const resumeBar = container.querySelector('[data-testid="home-resume-bar"]');
-    expect(resumeBar?.textContent).toContain(
-      "역삼동 코너 근생 수익형 빌딩 · 서울특별시 강남구 역삼로 100 (역삼동)",
-    );
+    const cta = container.querySelector('[data-testid="home-primary-cta"]') as HTMLAnchorElement;
+    expect(cta.getAttribute("href")).toBe(RESUME_ITEM_MAIN.href);
 
     await act(async () => {
-      root.render(
-        <BrokerHome4Doors
-          data={makeHomeData("resume", {
-            resumeItem: { ...RESUME_ITEM_MAIN, disambiguator: undefined },
-          })}
-        />,
-      );
+      cta.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     });
-    expect(container.querySelector('[data-testid="home-resume-disambiguator"]')).toBeNull();
+    // Underlying data flips to pending_gate while pointer/focus holds CTA
+    await act(async () => {
+      root.render(<BrokerHome4Doors data={makeHomeData("pending_gate")} />);
+    });
+    const lockedCta = container.querySelector('[data-testid="home-primary-cta"]') as HTMLAnchorElement;
+    expect(lockedCta.getAttribute("href")).toBe(RESUME_ITEM_MAIN.href);
+
+    // Releasing focusout unlocks back to live pending_approval target
+    await act(async () => {
+      lockedCta.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    const unlockedCta = container.querySelector('[data-testid="home-primary-cta"]') as HTMLAnchorElement;
+    expect(unlockedCta.getAttribute("href")).toBe("/broker/w/inbox?filter=todo");
   });
 
   it("H06: maps resume icon chip to document workspace identity and removes Sparkles", async () => {
@@ -459,13 +389,7 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     expect(fn!("dealcard")).toBe("dealcards");
     expect(fn!("im")).toBe("im");
     expect(fn!("magazine")).toBe("magazine");
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
-    });
-    const chip = container.querySelector('[data-testid="home-resume-identity-chip"]');
-    expect(chip).not.toBeNull();
-    expect(chip?.className).toContain(WORKSPACE_IDENTITY.im.softBgClass);
+    expect(WORKSPACE_IDENTITY.im.softHex).toBeTruthy();
 
     const src = fs.readFileSync(
       path.resolve("src/app/(broker)/broker/_components/BrokerHome4Doors.tsx"),
@@ -474,24 +398,15 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     expect(src).not.toContain("Sparkles");
   });
 
-  it("H07: quick memo button uses filled blue only in quick_memo hero, neutral outline otherwise, zero orange fill", async () => {
+  it("H07: quick memo CTA uses #1D4ED8 only in empty_first_memo state, zero orange fill", async () => {
     await act(async () => {
       root.render(<BrokerHome4Doors data={makeHomeData("quick_memo")} />);
     });
-    const memoHeroBtn = container.querySelector('[data-testid="home-quick-new-memo-btn"]');
-    expect(memoHeroBtn?.className).toContain("bg-[#1E40AF]");
-    expect(memoHeroBtn?.className).toContain("min-h-[53px]");
+    const memoHeroBtn = container.querySelector('[data-testid="home-primary-cta"]');
+    expect(memoHeroBtn?.className).toContain("bg-[#1D4ED8]");
+    expect(memoHeroBtn?.className).toContain("min-h-[56px]");
     expect(memoHeroBtn?.className).not.toMatch(/FFF7ED|EA580C/);
-    expect(memoHeroBtn?.textContent).toContain("매물 메모 쓰기");
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
-    });
-    const memoSubBtn = container.querySelector('[data-testid="home-quick-new-memo-btn"]');
-    expect(memoSubBtn?.className).toContain("border-[#64748B]");
-    expect(memoSubBtn?.className).toContain("min-h-[53px]");
-    expect(memoSubBtn?.className).not.toMatch(/FFF7ED|EA580C/);
-    expect(memoSubBtn?.textContent).toContain("매물 메모 쓰기");
+    expect(memoHeroBtn?.textContent).toContain("메모 쓰기");
   });
 
   it("H08: door subtitles match copy.csv across getAggregatedBrokerHomeData and page.tsx fallback", async () => {
@@ -541,71 +456,29 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     expect(pageSrc).toContain(`subtitle: "${expectedSubtitles.inbox}"`);
   });
 
-  it("H09: renders 4 mobile 1-line door descriptions matching HOME_DOOR_MINI_SUBTITLE (<=9 chars)", async () => {
+  it("H09: HOME_DOOR_MINI_SUBTITLE stays concise (<=9 chars) and Home doors omit noisy subtitles", async () => {
     const miniMap = (HomeMod as Record<string, unknown>).HOME_DOOR_MINI_SUBTITLE as
       | Record<"magazine" | "dealcards" | "im" | "inbox", string>
       | undefined;
     expect(miniMap).toBeDefined();
 
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
-    });
-
     for (const id of ["magazine", "dealcards", "im", "inbox"] as const) {
-      const el = container.querySelector(`[data-testid="home-door-mini-${id}"]`);
-      expect(el, `Missing mini subtitle for ${id}`).not.toBeNull();
-      expect(el?.className).toContain("sm:hidden");
-      expect(el?.className).toContain("truncate");
-      expect(el?.textContent?.trim()).toBe(miniMap![id]);
       expect(miniMap![id].length).toBeLessThanOrEqual(9);
       expect(miniMap![id].replace(/\s+/g, "").length).toBeLessThanOrEqual(8);
     }
-  });
 
-  it("H10: shows home-first-run-guide ONLY in empty state and hides in ready/error/filtered_empty/loading", async () => {
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("empty")} />);
-    });
-    const guides = container.querySelectorAll('[data-testid="home-first-run-guide"]');
-    expect(guides).toHaveLength(1);
-    expect(guides[0].textContent).toContain("다섯 가지 업무");
-    const link = container.querySelector('[data-testid="home-first-run-guide-link"]') as HTMLAnchorElement;
-    expect(link?.getAttribute("href")).toBe("/broker/tutorial#module-01");
-
-    // Non-empty states
     await act(async () => {
       root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
     });
-    expect(container.querySelectorAll('[data-testid="home-first-run-guide"]')).toHaveLength(0);
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("error")} fetchError="오류" />);
-    });
-    expect(container.querySelectorAll('[data-testid="home-first-run-guide"]')).toHaveLength(0);
-
-    await act(async () => {
-      root.render(
-        <BrokerHome4Doors data={makeHomeData("empty")} hasActiveFilter activeFilterLabel="강남" />,
-      );
-    });
-    expect(container.querySelectorAll('[data-testid="home-first-run-guide"]')).toHaveLength(0);
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("empty")} isLoading />);
-    });
-    expect(container.querySelectorAll('[data-testid="home-first-run-guide"]')).toHaveLength(0);
+    const text = container.textContent || "";
+    expect(text).not.toContain("오늘의 중개 업무");
+    expect(text).not.toContain("다른 최근 작업");
+    expect(text).not.toContain("보유 31건");
+    expect(text).not.toContain("시장동향");
   });
 
-  it("H11: renders home-doors-heading ('무엇을 할까요?') visibly on sm+ empty and sr-only otherwise", async () => {
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("empty")} />);
-    });
-    const hEmpty = container.querySelector('[data-testid="home-doors-heading"]');
-    expect(hEmpty).not.toBeNull();
-    expect(hEmpty?.textContent?.trim()).toBe("무엇을 할까요?");
-    expect(hEmpty?.className).toContain("sm:not-sr-only");
-
-    for (const mode of ["resume", "error"] as const) {
+  it("H10: hides home-first-run-guide and legacy clutter across all Home states", async () => {
+    for (const mode of ["empty", "resume", "pending_gate", "error"] as const) {
       await act(async () => {
         root.render(
           <BrokerHome4Doors
@@ -614,59 +487,24 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
           />,
         );
       });
-      const hOther = container.querySelector('[data-testid="home-doors-heading"]');
-      expect(hOther).not.toBeNull();
-      expect(hOther?.textContent?.trim()).toBe("무엇을 할까요?");
-      expect(hOther?.className).toBe("sr-only");
+      expect(container.querySelector('[data-testid="home-first-run-guide"]')).toBeNull();
+      expect(container.textContent).not.toContain("다섯 가지 업무");
     }
   });
 
-  it("H12: provides accessible aria-labels for all 4 count badge links while preserving error labels", async () => {
+  it("H12: exposes accessible numeric badge solely on inbox door when pending count > 0", async () => {
     await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
+      root.render(<BrokerHome4Doors data={makeHomeData("pending_gate")} />);
     });
-
-    expect(
-      container.querySelector('[data-testid="home-door-badge-magazine"]')?.getAttribute("aria-label"),
-    ).toBe("부동산뉴스 3건 목록 보기");
-    expect(
-      container.querySelector('[data-testid="home-door-badge-dealcards"]')?.getAttribute("aria-label"),
-    ).toBe("딜카드 31건 보기");
-    expect(
-      container.querySelector('[data-testid="home-door-badge-im"]')?.getAttribute("aria-label"),
-    ).toBe("제안서(IM) 22건 보기");
-    expect(
-      container.querySelector('[data-testid="home-door-badge-inbox"]')?.getAttribute("aria-label"),
-    ).toBe("고객 소통 · 열람 4회 확인하기");
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("error")} fetchError="오류" />);
-    });
-    expect(
-      container.querySelector('[data-testid="home-door-badge-inbox"]')?.getAttribute("aria-label"),
-    ).toBe("확인 불가 · 요청 수를 확인하지 못했습니다");
-    expect(
-      container.querySelector('[data-testid="home-door-badge-im"]')?.getAttribute("aria-label"),
-    ).toBe("제안서(IM) 확인 불가");
+    const inboxBadge = container.querySelector('[data-testid="home-door-badge-inbox"]');
+    expect(inboxBadge?.getAttribute("aria-label")).toBe("승인 대기 2건");
+    expect(inboxBadge?.textContent).toBe("2");
+    expect(container.querySelector('[data-testid="home-door-badge-magazine"]')).toBeNull();
+    expect(container.querySelector('[data-testid="home-door-badge-dealcards"]')).toBeNull();
+    expect(container.querySelector('[data-testid="home-door-badge-im"]')).toBeNull();
   });
 
-  it("H13: adds desktop chevron '›' (hidden sm:inline) to every visible door count badge link", async () => {
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
-    });
-
-    const badges = Array.from(container.querySelectorAll('[data-testid^="home-door-badge-"]'));
-    expect(badges).toHaveLength(4);
-    for (const badge of badges) {
-      const chevrons = Array.from(badge.querySelectorAll('span[aria-hidden="true"]')).filter(
-        (s) => s.textContent?.trim() === "›",
-      );
-      expect(chevrons).toHaveLength(1);
-      expect(chevrons[0].className).toContain("hidden sm:inline");
-    }
-  });
-
-  it("H14: resolveHomeTrendSummary & trends row hide synthetic period/headline while keeping link href", async () => {
+  it("H14: resolveHomeTrendSummary hides synthetic period/headline while keeping pure helper contract", () => {
     const resolver = (HomeMod as Record<string, unknown>).resolveHomeTrendSummary as
       | ((t: AggregatedBrokerHomeData["trendHighlight"]) => { headline: string; periodLabel: string } | null)
       | undefined;
@@ -693,41 +531,9 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
         href: "/broker/w/trends",
       }),
     ).toEqual({ headline: "A", periodLabel: "2026년 10월 · 강남·서초" });
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
-    });
-    const trendsLink = container.querySelector('[data-testid="home-task-trends"]') as HTMLAnchorElement;
-    expect(trendsLink?.getAttribute("href")).toBe("/broker/w/trends");
-    expect(container.querySelector('[data-testid="home-trends-period"]')).toBeNull();
-    expect(trendsLink.textContent).not.toContain("2026년 10월");
-    expect(trendsLink.textContent).not.toContain("최고가 제외 흐름");
-    expect(trendsLink.textContent).toContain("관심 지역 동향 찾기");
   });
 
-  it("H15: shows home-trends-period and real headline when trendHighlight is NOT synthetic", async () => {
-    await act(async () => {
-      root.render(
-        <BrokerHome4Doors
-          data={makeHomeData("resume", {
-            trendHighlight: {
-              headline: "마포구 거래가 전월 대비 보합세입니다",
-              periodLabel: "2026년 12월 · 마포구",
-              regionLabel: "마포구",
-              href: "/broker/w/trends?region=mapo",
-              synthetic: false,
-            },
-          })}
-        />,
-      );
-    });
-    const periodEl = container.querySelector('[data-testid="home-trends-period"]');
-    expect(periodEl?.textContent).toBe("2026년 12월 · 마포구");
-    const trendsLink = container.querySelector('[data-testid="home-task-trends"]');
-    expect(trendsLink?.textContent).toContain("마포구 거래가 전월 대비 보합세입니다");
-  });
-
-  it("H16: removes raw 🔔 📞 📈 emojis across all hero states while preserving banner wording", async () => {
+  it("H16: removes raw 🔔 📞 📈 emojis across all Home states", async () => {
     for (const mode of ["pending_gate", "callback_today", "resume", "empty"] as const) {
       await act(async () => {
         root.render(<BrokerHome4Doors data={makeHomeData(mode)} />);
@@ -737,20 +543,6 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
       expect(text).not.toContain("📞");
       expect(text).not.toContain("📈");
     }
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("pending_gate")} />);
-    });
-    expect(
-      container.querySelector('[data-testid="home-pending-requests-banner"]')?.textContent,
-    ).toContain("상세자료 요청 2건");
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("callback_today")} />);
-    });
-    expect(
-      container.querySelector('[data-testid="home-today-callbacks-section"]')?.textContent,
-    ).toContain("오늘 다시 연락 (1건)");
   });
 
   it("H17: home source uses no <14px text classes (text-xs, text-[10..13px])", () => {
@@ -761,53 +553,20 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     expect(src).not.toMatch(/\btext-xs\b|\btext-\[(?:10|11|12|13)px\]/);
   });
 
-  it("H18: error state shows retry banner and 4 door links without home-first-run-guide", async () => {
+  it("H18: error state shows retry button and keeps 4 door links without clutter", async () => {
     await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("error")} fetchError="불러오기 실패" />);
+      root.render(<BrokerHome4Doors data={makeHomeData("error")} fetchError="불러오기 실패" onRetry={vi.fn()} />);
     });
-    expect(container.querySelector('[data-testid="home-health-error-banner"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="home-health-retry-btn"]')?.textContent).toContain(
+    expect(container.querySelector('[data-testid="home-retry-btn"]')?.textContent).toContain(
       "다시 불러오기",
     );
-    expect(container.querySelectorAll('[data-testid^="home-task-"]')).toHaveLength(5);
-    expect(container.querySelectorAll('[data-testid="home-first-run-guide"]')).toHaveLength(0);
-
-    await act(async () => {
-      root.render(
-        <BrokerHome4Doors
-          data={makeHomeData("empty", {
-            health: { dealsOk: true, imOk: true, magazineOk: true, inboxOk: false, fetchedAt: "" },
-          })}
-        />,
-      );
-    });
-    expect(container.querySelector('[data-testid="home-health-error-banner"]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-testid="home-first-run-guide"]')).toHaveLength(0);
+    expect(
+      container.querySelectorAll('[data-testid^="home-door-"]:not([data-testid^="home-door-badge-"])'),
+    ).toHaveLength(4);
+    expect(container.textContent).not.toContain("0건");
   });
 
-  it("H25: keeps trends section immediately after home-four-doors-grid, and first-run guide after trends", async () => {
-    for (const mode of ["empty", "resume", "pending_gate", "error"] as const) {
-      await act(async () => {
-        root.render(
-          <BrokerHome4Doors
-            data={makeHomeData(mode)}
-            fetchError={mode === "error" ? "오류" : null}
-          />,
-        );
-      });
-      const grid = container.querySelector('[data-testid="home-four-doors-grid"]');
-      const next = grid?.nextElementSibling;
-      expect(next?.querySelector('[data-testid="home-task-trends"]')).not.toBeNull();
-
-      if (mode === "empty") {
-        const guide = container.querySelector('[data-testid="home-first-run-guide"]');
-        expect(guide).not.toBeNull();
-        expect(next?.nextElementSibling).toBe(guide);
-      }
-    }
-  });
-
-  it("H26: selectOtherRecentActivities & lg+ home-recent-panel exclude resumeItem, cap at 6, and preserve toggle", async () => {
+  it("H26: selectOtherRecentActivities excludes resumeItem and caps at 6 (helper contract)", () => {
     const selector = (HomeMod as Record<string, unknown>).selectOtherRecentActivities as
       | ((
           acts: readonly BrokerHomeResumeItem[],
@@ -826,43 +585,5 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     expect(selector!(eightItems, null)).toHaveLength(6);
     expect(selector!([RESUME_ITEM_MAIN], RESUME_ITEM_MAIN)).toEqual([]);
     expect(selector!([], RESUME_ITEM_MAIN)).toEqual([]);
-
-    await act(async () => {
-      root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
-    });
-
-    const panel = container.querySelector('[data-testid="home-recent-panel"]');
-    expect(panel).not.toBeNull();
-    expect(panel?.className).toContain("hidden lg:block");
-    expect(panel?.textContent).toContain("다른 최근 작업 5건");
-
-    const panelItems = Array.from(
-      panel!.querySelectorAll('[data-testid^="home-recent-panel-item-"]'),
-    );
-    expect(panelItems).toHaveLength(5);
-    for (const item of panelItems) {
-      expect(item.getAttribute("href")).not.toBe(RESUME_ITEM_MAIN.href);
-    }
-    expect(panel!.querySelectorAll('[data-testid^="home-recent-activity-"]')).toHaveLength(0);
-
-    const toggle = container.querySelector('[data-testid="home-recent-activities-toggle"]') as HTMLButtonElement;
-    expect(toggle?.className).toContain("lg:hidden");
-
-    await act(async () => {
-      toggle.click();
-    });
-    const legacyList = container.querySelector('[data-testid="home-recent-activities-list"]');
-    expect(legacyList).not.toBeNull();
-    expect(legacyList?.className).toContain("lg:hidden");
-
-    // When only resumeItem exists in recentActivities, panel must not render
-    await act(async () => {
-      root.render(
-        <BrokerHome4Doors
-          data={makeHomeData("resume", { recentActivities: [RESUME_ITEM_MAIN] })}
-        />,
-      );
-    });
-    expect(container.querySelector('[data-testid="home-recent-panel"]')).toBeNull();
   });
 });

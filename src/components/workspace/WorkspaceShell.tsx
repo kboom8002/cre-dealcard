@@ -219,14 +219,11 @@ export interface WorkspaceShellProps {
 
 const useSafeLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-export const WS_TOPBAR_LINKS = [
-  { id: "home" as const, label: "🏠 홈", href: "/broker" },
-  ...WORKSPACE_IDENTITY_ORDER.map((id) => ({
-    id,
-    label: WORKSPACE_IDENTITY[id].topbarLabel,
-    href: WORKSPACE_IDENTITY[id].href,
-  })),
-] as const;
+export const WS_TOPBAR_LINKS = WORKSPACE_IDENTITY_ORDER.map((id) => ({
+  id,
+  label: WORKSPACE_IDENTITY[id].topbarLabel,
+  href: WORKSPACE_IDENTITY[id].href,
+}));
 
 /**
  * WP-P2-02 & WP-P2-06: 3-Column WorkspaceShell
@@ -786,9 +783,6 @@ export function WorkspaceShell({
     (link: (typeof WS_TOPBAR_LINKS)[number]): boolean => {
       if (workspace !== "common") {
         return link.id === workspace;
-      }
-      if (link.id === "home") {
-        return pathname === "/broker";
       }
       if (link.id === "magazine") {
         return (
@@ -1784,7 +1778,7 @@ export function WorkspaceShell({
         data-testid="workspace-shell"
         data-workspace={workspace}
         data-topbar-menu-open={isTopbarMenuOpen ? "true" : "false"}
-        className="flex flex-col min-h-[100dvh] lg:h-[100dvh] bg-[#F1F5F9] text-[#0F172A] lg:overflow-hidden"
+        className="flex flex-col min-h-[100dvh] lg:h-[100dvh] bg-[#E9EEF5] text-[#0F172A] lg:overflow-hidden"
       >
         {/* ── Aria Live Announcement Region ── */}
         <div className="sr-only" role="status" aria-live="polite">
@@ -1799,8 +1793,8 @@ export function WorkspaceShell({
           data-streamlined-mobile={isStreamlinedImMobile ? "true" : "false"}
           className={
             isStreamlinedImMobile
-              ? "sticky top-0 lg:relative min-h-[calc(52px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E8EEF5] border-b border-[#CBD5E1] px-[8px] flex items-center justify-between gap-[4px] z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-              : "sticky top-0 lg:relative min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E8EEF5] border-b border-[#CBD5E1] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+              ? "sticky top-0 lg:relative min-h-[calc(52px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E9EEF5] px-[8px] flex items-center justify-between gap-[4px] z-30"
+              : "sticky top-0 lg:relative min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E9EEF5] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30"
           }
         >
           {isStreamlinedImMobile && compactStepNav ? (
@@ -1929,16 +1923,21 @@ export function WorkspaceShell({
             <>
               <nav
                 aria-label="작업공간 메뉴"
-                className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 bg-slate-100 p-1 rounded-lg border border-[#CBD5E1] max-w-fit"
+                className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 max-w-fit"
               >
+                <Link
+                  href="/broker"
+                  prefetch={false}
+                  data-testid="workspace-nav-home"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0F172A] px-3.5 py-1.5 min-h-[40px] text-sm font-extrabold text-white whitespace-nowrap shrink-0 mr-1"
+                >
+                  <span>크리딜</span>
+                </Link>
                 {WS_TOPBAR_LINKS.map((link) => {
                   const isActive = isTopbarLinkActive(link);
-                  const badge = link.id !== "home" ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"] : undefined;
+                  const badge = effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"];
 
-                  const activeClass =
-                    link.id === "home"
-                      ? "bg-[#1E293B] text-white shadow-xs"
-                      : WORKSPACE_IDENTITY[link.id as WorkspaceServiceId].activePillClass;
+                  const activeClass = WORKSPACE_IDENTITY[link.id as WorkspaceServiceId].activePillClass;
 
                   const linkHref =
                     link.id === "inbox" && badge && badge > 0
@@ -1952,12 +1951,12 @@ export function WorkspaceShell({
                       prefetch={false}
                       data-testid={`workspace-nav-${link.id}`}
                       data-active-pill={isActive ? "true" : undefined}
-                      data-pastel-pill={isActive && link.id !== "home" ? "true" : undefined}
+                      data-pastel-pill={isActive ? "true" : undefined}
                       aria-current={isActive ? "page" : undefined}
-                      className={`relative px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-md text-sm sm:text-base font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+                      className={`relative px-2.5 sm:px-3.5 py-1.5 min-h-[44px] rounded-full text-sm sm:text-base font-bold flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                         isActive
                           ? activeClass
-                          : "text-[#334155] hover:text-[#0F172A] hover:bg-white/80"
+                          : "text-[#475569] hover:text-[#0F172A] hover:bg-white/75"
                       }`}
                     >
                       {link.label}
@@ -1965,7 +1964,7 @@ export function WorkspaceShell({
                         <span
                           data-testid={`workspace-nav-badge-${link.id}`}
                           aria-label={`처리할 일 ${badge}건`}
-                          className="min-w-[22px] h-5 sm:h-6 px-1.5 rounded-full bg-[#881337] text-white text-sm font-bold flex items-center justify-center"
+                          className="min-w-[22px] h-5 sm:h-6 px-1.5 rounded-full bg-[#E11D48] text-white text-sm font-bold flex items-center justify-center"
                         >
                           {badge > 99 ? "99+" : badge}
                         </span>
@@ -2030,9 +2029,9 @@ export function WorkspaceShell({
                       href="/broker/profile"
                       prefetch={false}
                       data-testid="workspace-nav-profile"
-                      className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3.5 py-1.5 min-h-[44px] rounded-md bg-white hover:bg-slate-50 border border-[#CBD5E1] text-sm font-semibold text-[#0F172A] shadow-2xs transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 sm:gap-1.5 px-3 py-1.5 min-h-[44px] rounded-full bg-white hover:bg-[#F8FAFC] text-sm font-bold text-[#0F172A] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors whitespace-nowrap shrink-0"
                     >
-                      <span>내 프로필</span>
+                      <span>설정</span>
                     </Link>
                   </>
                 )}
@@ -2165,23 +2164,35 @@ export function WorkspaceShell({
                 {isStreamlinedImMobile ? null : hidePassiveSaveStatusPill &&
                 saveState !== "error" &&
                 saveState !== "conflict" ? null : renderedSaveStatus ? (
-                  <div
-                    data-testid="workspace-save-status"
-                    data-save-state={saveState}
-                    role="status"
-                    aria-live="polite"
-                    className={`flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 border shrink-0 max-w-full ${
-                      isCompactEditorLayout
-                        ? "rounded whitespace-nowrap"
-                        : saveState === "conflict"
-                          ? "flex-wrap rounded-md"
-                          : "rounded whitespace-nowrap"
-                    } ${saveTone}`}
-                  >
-                    <span className="truncate max-w-full">
-                      {isCompactEditorLayout && saveState ? SAVE_STATE_LABELS[saveState] : renderedSaveStatus}
+                  saveState === "saved" || saveState === "idle" ? (
+                    <span
+                      data-testid="workspace-save-status"
+                      data-save-state={saveState}
+                      role="status"
+                      aria-live="polite"
+                      className="sr-only"
+                    >
+                      {renderedSaveStatus}
                     </span>
-                  </div>
+                  ) : (
+                    <div
+                      data-testid="workspace-save-status"
+                      data-save-state={saveState}
+                      role="status"
+                      aria-live="polite"
+                      className={`flex items-center gap-1.5 text-sm font-semibold px-2.5 py-1 border shrink-0 max-w-full ${
+                        isCompactEditorLayout
+                          ? "rounded whitespace-nowrap"
+                          : saveState === "conflict"
+                            ? "flex-wrap rounded-md"
+                            : "rounded whitespace-nowrap"
+                      } ${saveTone}`}
+                    >
+                      <span className="truncate max-w-full">
+                        {isCompactEditorLayout && saveState ? SAVE_STATE_LABELS[saveState] : renderedSaveStatus}
+                      </span>
+                    </div>
+                  )
                 ) : (
                   saveState !== undefined &&
                   onManualSync && (
@@ -2585,9 +2596,7 @@ export function WorkspaceShell({
                 {WS_TOPBAR_LINKS.map((link) => {
                   const isActive = isTopbarLinkActive(link);
                   const badge =
-                    link.id !== "home"
-                      ? effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"]
-                      : undefined;
+                    effectiveBadges[link.id as "dealcards" | "im" | "magazine" | "inbox"];
                   const linkHref =
                     link.id === "inbox" && badge && badge > 0
                       ? "/broker/w/inbox?filter=todo"

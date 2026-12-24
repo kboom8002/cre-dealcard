@@ -125,19 +125,22 @@ export function deriveCadenceIssueMeta(
   const dateStr = safeDateStr(anchor.dateStr);
   if (cadence === "weekly") {
     const monday = mondayOfWeek(dateStr);
+    const thursday = addDays(monday, 3);
     const sunday = addDays(monday, 6);
     const [my, mm, md] = monday.split("-").map(Number);
+    const [ty, tm, td] = thursday.split("-").map(Number);
     const [, sm, sd] = sunday.split("-").map(Number);
-    const weekOfMonth = Math.ceil(md / 7);
+    // KS X ISO 8601 주차 산정: 목요일이 속한 달 기준 (예: 2026-12-21~27 -> 목 12/24 -> 12월 4주차)
+    const weekOfMonth = Math.ceil(td / 7);
     const { week } = isoWeekOf(monday);
     return {
       cadence,
-      year: my,
-      month: mm,
+      year: ty,
+      month: tm,
       dateStr: monday,
       slug: isoWeekLabel(monday),
-      yearMonthLabel: `${my}년 ${mm}월 ${weekOfMonth}주차 주간호`,
-      rangeLabel: `${mm}.${md}~${sm}.${sd}`,
+      yearMonthLabel: `${ty}년 ${tm}월 ${weekOfMonth}주차 주간호`,
+      rangeLabel: mm === sm ? `${mm}.${md}~${sm}.${sd}` : `${my !== ty ? `${my}.` : ""}${mm}.${md}~${sm}.${sd}`,
       issueNumber: week,
     };
   }

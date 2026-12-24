@@ -163,50 +163,33 @@ describe("CREDEAL R2.2 Market Trends UI & Workspace Bridges (U01–U12)", () => 
     vi.restoreAllMocks();
   });
 
-  it("U01 (P07): preserves 1..4 topbar & 2x2 Home grid, adds full-width 5th row + shortcut 5 (guarded in inputs) + keeps 5 mobile tabs", async () => {
-    expect(WORKSPACE_IDENTITY_ORDER).toEqual(["magazine", "dealcards", "im", "inbox", "trends"]);
+  it("U01 (Wave E1 Hyper-Essentialism): renders pure 4-Door Home & Topbar (시장동향 absorbed into drawer) and 4-tab mobile nav", async () => {
+    expect(WORKSPACE_IDENTITY_ORDER).toEqual(["magazine", "dealcards", "im", "inbox"]);
     expect(MOBILE_BOTTOM_NAV_SERVICE_IDS).toEqual(["magazine", "dealcards", "im", "inbox"]);
-    expect(MOBILE_BOTTOM_NAV_SERVICE_IDS).toHaveLength(4); // + home = 5 total bottom tabs
+    expect(MOBILE_BOTTOM_NAV_SERVICE_IDS).toHaveLength(4);
 
     await act(async () => {
       root.render(<BrokerHome4Doors data={makeMockHomeData()} />);
     });
 
-    expect(container.querySelector('[data-testid="home-four-doors-grid"]')).not.toBeNull();
-    const fifthRow = container.querySelector('[data-testid="home-task-trends"]') as HTMLAnchorElement;
-    expect(fifthRow).not.toBeNull();
-    expect(fifthRow.getAttribute("href")).toBe("/broker/w/trends");
-    expect(container.textContent).toContain("단축키 1~5");
+    expect(container.querySelector('[data-testid="home-doors-grid"]')).not.toBeNull();
+    expect(container.querySelectorAll('[data-testid^="home-door-"]')).toHaveLength(4);
+    expect(container.querySelector('[data-testid="home-task-trends"]')).toBeNull();
+    expect(container.querySelector('[data-testid="home-primary-context-bar"]')).not.toBeNull();
 
-    // Shortcut '5' triggers navigation to trends
-    await act(async () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "5", bubbles: true }));
-    });
-    expect(mockPush).toHaveBeenCalledWith("/broker/w/trends");
-
-    // Shortcut '5' inside <input> is ignored
-    mockPush.mockClear();
-    const inputEl = document.createElement("input");
-    container.appendChild(inputEl);
-    inputEl.focus();
-    await act(async () => {
-      inputEl.dispatchEvent(new KeyboardEvent("keydown", { key: "5", bubbles: true }));
-    });
-    expect(mockPush).not.toHaveBeenCalled();
-
-    // WorkspaceShell topbar renders 6 items including 시장동향
+    // WorkspaceShell topbar renders logo(home) + 4 pure noun doors (no 시장동향 tab)
     await act(async () => {
       root.render(
-        <WorkspaceShell workspace="trends" listSlot={<div>목록</div>} editorSlot={<div>상세</div>} previewSlot={<div>적용</div>} />,
+        <WorkspaceShell workspace="dealcards" listSlot={<div>목록</div>} editorSlot={<div>상세</div>} previewSlot={<div>적용</div>} />,
       );
     });
     const navText = container.querySelector('[aria-label="작업공간 메뉴"]')?.textContent ?? "";
-    expect(navText).toContain("홈");
+    expect(navText).toContain("크리딜");
     expect(navText).toContain("부동산뉴스");
     expect(navText).toContain("딜카드");
     expect(navText).toContain("제안서(IM)");
     expect(navText).toContain("고객 소통");
-    expect(navText).toContain("시장동향");
+    expect(navText).not.toContain("시장동향");
   });
 
   it("U02–U03 (P07): renders 8 standalone public-data analyses & computes +37.5%/-1건 and exclude-largest 650->610 (-40억) with chart/table parity", async () => {

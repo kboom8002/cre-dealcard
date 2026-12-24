@@ -83,9 +83,9 @@ describe("Apple iOS SOTA 'Cupertino Daylight & Spatial Liquid Glass' Design Syst
     expect(globalsCss).not.toContain("background-color: #EFF6FF !important;");
   });
 
-  it("LG-04: WorkspaceShell adopts CREDEAL v4 Precision Workbench and BrokerSeniorLayout/BottomNav keep Frosted Glass Chrome", () => {
-    // Positive assertions (v4 Precision Workbench for WorkspaceShell)
-    expect(workspaceShell).toContain("bg-[#F1F5F9]");
+  it("LG-04: WorkspaceShell adopts Hyper-Essentialism #E9EEF5 canvas and BrokerSeniorLayout/BottomNav keep safe translucent chrome", () => {
+    // Positive assertions (Wave E1 Hyper-Essentialism canvas for WorkspaceShell)
+    expect(workspaceShell).toContain("bg-[#E9EEF5]");
     expect(workspaceShell).toContain("border-[#CBD5E1]");
     expect(workspaceShell).toContain("ios-segmented-track");
     expect(workspaceShell).toContain("ios-segmented-pill");
@@ -94,23 +94,23 @@ describe("Apple iOS SOTA 'Cupertino Daylight & Spatial Liquid Glass' Design Syst
     expect(brokerSeniorLayout).toContain("ios-glass-pill");
     expect(brokerSeniorLayout).toContain("bg-[#F5F5F7]");
 
-    expect(workspaceBottomNav).toContain("ios-glass-chrome");
-    expect(workspaceBottomNav).toContain("backdrop-blur-2xl");
+    expect(workspaceBottomNav).toContain("bg-[#FFFFFF]/95");
+    expect(workspaceBottomNav).toContain("backdrop-blur-sm");
+    expect(workspaceBottomNav).toContain("pb-[env(safe-area-inset-bottom,0px)]");
 
     // Negative pair: WorkspaceShell and BrokerSeniorLayout no longer hardcode flat #F3F2EE background
     expect(workspaceShell).not.toContain("bg-[#F3F2EE]");
     expect(brokerSeniorLayout).not.toContain("bg-[#F3F2EE]");
   });
 
-  it("LG-05: BrokerHome4Doors replaces thick rainbow borders with Spatial Liquid Glass Cards and flat V2 4-color pills", () => {
+  it("LG-05: BrokerHome4Doors uses borderless pure-white cards, WORKSPACE_IDENTITY tokens, and a single #1D4ED8 CTA", () => {
     // Positive assertions
-    expect(brokerHome4Doors).toContain("ios-glass-card");
-    expect(brokerHome4Doors).toContain("backdrop-blur-2xl");
-    expect(brokerHome4Doors).toContain("from-[#1A88FF] to-[#007AFF]");
-    expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY.magazine.doorAccentBgClass");
-    expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY.dealcards.doorAccentBgClass");
-    expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY.im.doorAccentBgClass");
-    expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY.inbox.doorAccentBgClass");
+    expect(brokerHome4Doors).toContain("bg-white");
+    expect(brokerHome4Doors).toContain("shadow-[0_6px_24px_rgba(15,23,42,0.045)");
+    expect(brokerHome4Doors).toContain("WORKSPACE_IDENTITY[doorId]");
+    expect(brokerHome4Doors).toContain("softHex");
+    expect(brokerHome4Doors).toContain("accentHex");
+    expect(brokerHome4Doors).toContain("bg-[#1D4ED8]");
     expect(workspaceIdentity).toContain("bg-[#FFE4E6]");
     expect(workspaceIdentity).toContain("bg-[#FFEDD5]");
     expect(workspaceIdentity).toContain("bg-[#DCFCE7]");

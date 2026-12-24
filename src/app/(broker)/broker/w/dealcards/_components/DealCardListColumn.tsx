@@ -72,6 +72,16 @@ export interface DealCardListColumnProps {
   isLinkedImLoading?: boolean;
 }
 
+/** Removes redundant parenthesized Korean timestamps like `(12월 18일(금) 오전 11:49)` from list item titles. */
+export function stripDuplicateListTimestamp(raw: string): string {
+  return String(raw ?? "")
+    .replace(
+      /\s*\(\s*\d{1,2}월\s*\d{1,2}일\s*\([일월화수목금토]\)\s*(?:오전|오후)\s*\d{1,2}:\d{2}\s*\)\s*$/g,
+      "",
+    )
+    .trim();
+}
+
 export function DealCardListColumn({
   totalVisibleCount,
   searchQuery,
@@ -449,17 +459,20 @@ export function DealCardListColumn({
                 >
                   {item.awaitingMemoGeneration && !item.region
                     ? "새 메모 · 딜카드 작성 중"
-                    : (item.card4.headline || "").trim() || item.title || "새 딜카드"}
+                    : stripDuplicateListTimestamp(
+                        (item.card4.headline || "").trim() || item.title || "새 딜카드",
+                      )}
                 </h3>
-                {Boolean(
-                  (item.card4.headline || "").trim() &&
-                    item.title &&
-                    (item.card4.headline || "").trim() !== item.title
-                ) && (
-                  <span className="text-sm font-medium text-[#475569] break-keep">
-                    · {item.title}
-                  </span>
-                )}
+                {(() => {
+                  const cleanHl = stripDuplicateListTimestamp((item.card4.headline || "").trim());
+                  const cleanTitle = stripDuplicateListTimestamp((item.title || "").trim());
+                  if (!cleanHl || !cleanTitle || cleanHl === cleanTitle) return null;
+                  return (
+                    <span className="text-sm font-medium text-[#475569] break-keep">
+                      · {cleanTitle}
+                    </span>
+                  );
+                })()}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <span
@@ -672,7 +685,7 @@ export function DealCardListColumn({
             type="button"
             onClick={onCreateNew}
             data-testid="workspace-new-dealcard-btn"
-            className="w-full min-h-[56px] xl:min-h-[48px] rounded-[8px] font-bold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer border max-xl:border-[#1D4ED8] max-xl:bg-[#1D4ED8] max-xl:hover:bg-[#1E40AF] max-xl:text-white xl:border-[#64748B] xl:bg-white xl:hover:bg-slate-50 xl:text-[#0F172A]"
+            className="w-full min-h-[48px] xl:min-h-[48px] rounded-[10px] font-bold text-base flex items-center justify-center gap-2 transition-colors cursor-pointer border border-[#1D4ED8] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white xl:border-[#64748B] xl:bg-white xl:hover:bg-slate-50 xl:text-[#0F172A]"
           >
             <span>+ 새 딜카드 만들기</span>
           </button>
@@ -680,7 +693,7 @@ export function DealCardListColumn({
           <div
             data-testid="dealcard-list-progressive-tools"
             data-progressive-hidden={isRawEmpty ? "true" : "false"}
-            className={isRawEmpty ? "hidden" : "space-y-2"}
+            className={isRawEmpty ? "hidden" : "space-y-1.5 xl:space-y-2"}
           >
             <div className="relative">
               <label htmlFor="dealcard-search-input" className="sr-only">

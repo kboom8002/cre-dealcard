@@ -75,11 +75,11 @@ describe("Commercial Cleanroom & 5-Space Mobile UX Invariants (Rules 85~89)", ()
 
     const shellSrc = readRepoFile("src/components/workspace/WorkspaceShell.tsx");
     expect(shellSrc).toContain("env(safe-area-inset-top");
-    expect(shellSrc).toContain("#E8EEF5");
+    expect(shellSrc).toMatch(/#E[89]EEF5/);
 
     const bottomNavSrc = readRepoFile("src/components/workspace/WorkspaceBottomNav.tsx");
     expect(bottomNavSrc).toContain("env(safe-area-inset-bottom");
-    expect(bottomNavSrc).toContain("#E8EEF5");
+    expect(bottomNavSrc).toContain("bg-[#FFFFFF]/95");
   });
 
   it("resolves generic placeholder entity titles via single entity-display SSOT", () => {
