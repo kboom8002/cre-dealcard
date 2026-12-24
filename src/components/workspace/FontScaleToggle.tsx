@@ -96,17 +96,17 @@ const FONT_SCALE_ORDER: readonly UiFontScale[] = [
 ];
 
 const SHORT_FONT_LABELS: Record<UiFontScale, string> = {
-  compact: "표준",
-  normal: "큰글씨",
-  large: "더 크게",
+  compact: "작게",
+  normal: "표준",
+  large: "크게",
   xlarge: "아주 크게",
 };
 
 /**
  * Shared 4-step workspace & broker home font size switcher synced across tabs and views.
- * - compact (15px): 표준 글씨
- * - normal  (17px): 큰글씨
- * - large   (19px): 더 크게
+ * - compact (15px): 작게
+ * - normal  (17px): 표준 (default)
+ * - large   (19px): 크게
  * - xlarge  (21px): 아주 크게
  */
 export function FontScaleToggle({ className, variant = "segmented" }: FontScaleToggleProps) {
@@ -214,9 +214,9 @@ export function FontScaleToggle({ className, variant = "segmented" }: FontScaleT
   }
 
   const options: Array<{ id: UiFontScale; label: string }> = [
-    { id: "compact", label: "표준 글씨" },
-    { id: "normal", label: "큰글씨" },
-    { id: "large", label: "더 크게" },
+    { id: "compact", label: "작게" },
+    { id: "normal", label: "표준" },
+    { id: "large", label: "크게" },
     { id: "xlarge", label: "아주 크게" },
   ];
 

@@ -18,10 +18,15 @@ import {
 import { normalizeLayoutProfile } from '../mobile-im/pptx/basic-im-layout-profile';
 import {
   extractImDisclosurePolicyFromBody,
+  formatBlindAreaBand,
+  formatBlindOfficialLandPriceBand,
   formatImPublicTitle,
   maskImAddressToDong,
 } from '../mobile-im/disclosure-policy';
 import { buildYieldSetFromBody } from '../mobile-im/yield-set';
+import {
+  computeRentFreeEffectiveYieldSummary,
+} from '@/lib/rent-roll/summarize-contracts';
 
 const STUDIO_UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isStudioUuid = (val: unknown): val is string =>
@@ -156,10 +161,22 @@ export function buildBasicImSlideDefaults(
   const brokerExtras = docBody.broker_extras ?? {};
   const fin = docBody.financials ?? {};
 
-  const askManwon = Number(ssot.asking_price_manwon ?? docBody.asking_price_manwon ?? 0);
+  const parseSafeNum = (val: unknown): number => {
+    const n = Number(String(val ?? '').replace(/,/g, ''));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const askManwon =
+    parseSafeNum(ssot.asking_price_manwon ?? docBody.asking_price_manwon ?? docBody.askingPriceManwon) ||
+    Math.round(
+      parseSafeNum(
+        docBody.basicImDocument?.facts?.transaction?.askingPriceKrw ?? ssot.asking_price_krw,
+      ) / 10000,
+    );
   const askEokStr = askManwon > 0
     ? `${Number((askManwon / 10000).toFixed(2)).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억 원`
-    : (hero.askingPriceBil || ssot.price_band || '');
+    : (hero.askingPriceBil && /\d/.test(String(hero.askingPriceBil))
+        ? String(hero.askingPriceBil)
+        : (ssot.price_band || ''));
 
   const isMultiParcel =
     Number(ssot.parcel_count ?? 0) > 1 ||
@@ -200,13 +217,27 @@ export function buildBasicImSlideDefaults(
     return '';
   };
   const ssotYieldSet = buildYieldSetFromBody(docBody);
-  const capRateBase = pickPositiveRate(
+  const rawLeasesForRf = docBody.floor_leases ?? docBody.rentRoll ?? docBody.rent_roll ?? ssot.floor_leases ?? [];
+  const studioRfSummary = computeRentFreeEffectiveYieldSummary(
+    Array.isArray(rawLeasesForRf) ? rawLeasesForRf : [],
+    askManwon,
+    depositManwon,
+  );
+  const nominalCapRateBase = pickPositiveRate(
     ssotYieldSet.grossYieldNetOfDeposit,
     fin.grossYieldOnEquity,
     calcCapRate,
     ssot.cap_rate_base,
     hero.capRateBase,
   );
+  const hasStudioEffectiveRf =
+    studioRfSummary.hasRentFree &&
+    studioRfSummary.effectiveYieldPct !== null &&
+    studioRfSummary.nominalYieldPct !== null &&
+    Math.abs(studioRfSummary.effectiveYieldPct - studioRfSummary.nominalYieldPct) >= 0.01;
+  const capRateBase = hasStudioEffectiveRf
+    ? `${studioRfSummary.effectiveYieldPct!.toFixed(2)}%`
+    : nominalCapRateBase;
 
   const capRateStabilized = fin.stabilizedYield
     ? `${Number(fin.stabilizedYield).toFixed(2)}%`
@@ -371,6 +402,31 @@ export function buildBasicImSlideDefaults(
     ? ''
     : (enrichment.cadastralMapUrl || buildCadastralMapUrl(docBody));
 
+  const displayLandArea =
+    landSqm > 0
+      ? dp.hideAddressDetail
+        ? formatBlindAreaBand(landSqm)
+        : `${landSqm.toLocaleString()}㎡ (${landPy}평)`
+      : '';
+  const displayGrossArea =
+    grossSqm > 0
+      ? dp.hideAddressDetail
+        ? formatBlindAreaBand(grossSqm)
+        : `${grossSqm.toLocaleString()}㎡ (${grossPy}평)`
+      : '';
+  const displayArchArea =
+    archSqm > 0
+      ? dp.hideAddressDetail
+        ? formatBlindAreaBand(archSqm)
+        : `${archSqm.toLocaleString()}㎡ (${archPy}평)`
+      : '';
+  const displayOfficialPrice =
+    latestOfficialSqm > 0
+      ? dp.hideAddressDetail
+        ? formatBlindOfficialLandPriceBand(latestOfficialSqm)
+        : officialPriceStr
+      : '';
+
   return {
     cover: {
       title: formatImPublicTitle(
@@ -401,17 +457,17 @@ export function buildBasicImSlideDefaults(
       capRateBase,
       stabilizedYield: capRateStabilized,
       vacancySignal: hero.vacancySignal || ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '임대 현황 확인 중'),
-      landArea: landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${landPy}평)` : '',
-      grossArea: grossSqm > 0 ? `${grossSqm.toLocaleString()}㎡ (${grossPy}평)` : '',
+      landArea: displayLandArea,
+      grossArea: displayGrossArea,
     },
     overview: {
       buildingName: dp.hideBuildingName !== false
         ? publicBuildingName
         : (String(ssot.building_name || '').trim() || buildingName),
       address: jibunStr && addressStr && jibunStr !== addressStr ? `${addressStr} (${jibunStr})` : addressStr,
-      landArea: landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${landPy}평)` : '',
-      grossArea: grossSqm > 0 ? `${grossSqm.toLocaleString()}㎡ (${grossPy}평)` : '',
-      archArea: archSqm > 0 ? `${archSqm.toLocaleString()}㎡ (${archPy}평)` : '',
+      landArea: displayLandArea,
+      grossArea: displayGrossArea,
+      archArea: displayArchArea,
       floors: floorsStr,
       completionYear: (() => {
         const raw = String(
@@ -444,11 +500,11 @@ export function buildBasicImSlideDefaults(
       coordinates: docBody.coordinates || ssot.coordinates || null,
     },
     land: {
-      landArea: landSqm > 0 ? `${landSqm.toLocaleString()}㎡ (${landPy}평)` : '',
+      landArea: displayLandArea,
       landCategory: ssot.land_category || br.jimok || '대',
       zoningInfo: zoningStr,
       bcrFar: bcrFarStr,
-      officialLandPrice: officialPriceStr,
+      officialLandPrice: displayOfficialPrice,
       nationalLaw: Array.isArray(enrichment.landUsePlan?.nationalLawItems)
         ? enrichment.landUsePlan.nationalLawItems.join(', ')
         : (zoningStr || '국토의 계획 및 이용에 관한 법률 지역·지구'),
@@ -551,7 +607,7 @@ export class PptxStudioService {
       { layoutType: 'A02_OVERVIEW', category: 'body', title: '투자 하이라이트 및 자산 개요', kicker: 'EXECUTIVE SUMMARY', dataKey: 'overview', contentUnitIds: ['spec-table', 'price-card'] },
       { layoutType: 'A04_SPLIT_VALUE', category: 'body', title: '입지 및 자산 가치 제안', kicker: 'VALUE PROPOSITION', dataKey: 'thesis', contentUnitIds: ['thesis-lead', 'thesis-cards'] },
       { layoutType: 'A07_THREE_BLOCK', category: 'body', title: '교통 및 권역 입지 분석', kicker: 'LOCATION ANALYSIS', dataKey: 'location', contentUnitIds: ['transport-card', 'infra-card', 'catchment-card'] },
-      { layoutType: 'A08_RENTROLL', category: 'body', title: '임대차 현황 및 렌트롤 상세', kicker: 'RENT ROLL OVERVIEW', dataKey: 'rentRoll', contentUnitIds: ['rent-table', 'wale-summary'] },
+      { layoutType: 'A08_RENTROLL', category: 'body', title: '층별 임대차 현황 상세', kicker: 'RENT ROLL OVERVIEW', dataKey: 'rentRoll', contentUnitIds: ['rent-table', 'wale-summary'] },
       { layoutType: 'A03_TABLE', category: 'body', title: '층별 면적 및 임대료 현황', kicker: 'TENANCY & CASH FLOW', dataKey: 'tenancy', contentUnitIds: ['floor-table', 'deposit-summary'] },
       { layoutType: 'A05_ASYMMETRIC_ALT', category: 'body', title: '인근 권역 실거래 비교 사례', kicker: 'MARKET COMPARABLES', dataKey: 'comparables', contentUnitIds: ['comp-lead', 'comp-metric-stack'] },
       { layoutType: 'A06_DIAGRAM', category: 'body', title: '자산 MD 구성 및 앵커 테넌트', kicker: 'MD PLANNING & ANCHORS', dataKey: 'mdPlan', contentUnitIds: ['diagram-center', 'diagram-nodes'] },
@@ -636,7 +692,7 @@ export class PptxStudioService {
       { layoutType: 'A04_ASYMMETRIC', category: 'body', title: '물건 개요 및 건축물 제원', kicker: 'PROPERTY OVERVIEW', dataKey: 'overview' },
       { layoutType: 'A06_DIAGRAM', category: 'body', title: '입지 및 교통·상권 분석', kicker: 'LOCATION ANALYSIS', dataKey: 'location' },
       { layoutType: 'A27_LAND_USE_PLAN', category: 'body', title: '토지 정보 및 공법 규제', kicker: 'LAND & ZONING', dataKey: 'land' },
-      { layoutType: 'A24_RENTROLL_STACKING', category: 'body', title: '렌트롤 및 스태킹 플랜', kicker: 'RENT ROLL & STACKING', dataKey: 'rentroll' },
+      { layoutType: 'A24_RENTROLL_STACKING', category: 'body', title: '층별 임대차 현황', kicker: 'RENT ROLL & STACKING', dataKey: 'rentroll' },
       { layoutType: 'A23_YIELD_FORMULA', category: 'body', title: '투자수익률 및 공시지가 분석', kicker: 'YIELD ANALYSIS', dataKey: 'yield' },
       { layoutType: 'A26_BROKER_EXTRAS', category: 'body', title: '인근 시세 비교 분석', kicker: 'MARKET COMPARABLES', dataKey: 'comps', defaultHidden: !hasComps },
       { layoutType: 'A14_GALLERY', category: 'body', title: '현장 사진 갤러리', kicker: 'PROPERTY GALLERY', dataKey: 'gallery' },

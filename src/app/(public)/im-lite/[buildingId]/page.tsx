@@ -18,6 +18,12 @@ import { fetchIMData } from "./fetch-im-data";
 import { getServerViewer } from "@/lib/server-viewer";
 import { isOwnerOrAdmin } from "@/domain/public-projection/access";
 import { getCanonicalSiteUrl } from "@/lib/site-url";
+import {
+  extractImDisclosurePolicyFromBody,
+  formatImPublicTitle,
+  maskImAddressToDong,
+} from "@/domain/building/mobile-im/disclosure-policy";
+import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
 
 interface Props {
   params: Promise<{ buildingId: string }>;
@@ -62,11 +68,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const siteUrl = getCanonicalSiteUrl();
 
   if (data && !(data as any).isRevoked) {
-    const safeAreaLabel = (data.areaSignal || "핵심 권역").trim();
+    const dp = extractImDisclosurePolicyFromBody(data as unknown as Record<string, unknown>);
+    const safeAreaLabel = (maskImAddressToDong(data.areaSignal || "핵심 권역", dp) || "핵심 권역").trim();
     const safeAssetLabel = (data.assetType || "빌딩").trim();
     const genericTitleRe = /^(?:상업용|근생|근생·임대|임대형|임대수익형|사옥형|개발형|밸류애드|꼬마|중소형|신축|리모델링)\s*빌딩$/;
-    const rawCandidate = (data.ogTitle || "").trim();
-    const rawBlind = (data.blindName || "").trim();
+    const rawCandidate = formatImPublicTitle((data.ogTitle || "").trim(), dp);
+    const rawBlind = formatImPublicTitle((data.blindName || "").trim(), dp);
     const looksLikePrivateName = (text: string) => {
       if (!text) return true;
       const tokens = text.split(/\s+/);
@@ -90,11 +97,15 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       !rawBlind || looksLikePrivateName(rawBlind) || isPrivateFullNameLeak(rawBlind)
         ? `${safeAreaLabel} ${safeAssetLabel}`.trim()
         : rawBlind;
-    const ogTitle =
+    const ogTitleRaw =
       rawCandidate && !looksLikePrivateName(rawCandidate) && !isPrivateFullNameLeak(rawCandidate)
         ? rawCandidate
         : `${safeBlindName} — ${data.priceBand} 매물 제안서`;
-    const ogDesc = data.ogDescription || `${data.areaSignal} · ${data.assetType} · 모바일 매물 제안서`;
+    const ogTitle = formatImPublicTitle(maskImAddressToDong(ogTitleRaw, dp), dp).replace(/빌딩(?:\s+빌딩)+/g, "빌딩");
+    const ogDesc = formatImPublicTitle(
+      data.ogDescription || `${safeAreaLabel} · ${safeAssetLabel} · 모바일 매물 제안서`,
+      dp,
+    );
     const ogImageUrl = `${siteUrl}/api/og/deal/${buildingId}?type=im`;
 
     return {
@@ -220,7 +231,7 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
               상세 매물 제안서는 비공개 매물 보호를 위해 승인된 고객에게만 열립니다. 담당 중개사에게 열람을 요청해 주세요.
             </p>
             {isAuthenticatedViewer && (
-              <p className="text-xs text-stone-500 leading-relaxed break-keep">
+              <p className="text-sm text-stone-600 leading-relaxed break-keep">
                 중개인 미리보기: 작업실의 [링크 복사] 버튼으로 생성된 전용 공유 주소를 사용해 확인해 주세요.
               </p>
             )}
@@ -287,6 +298,9 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
     Boolean((data as any).isOwner) ||
     isOwnerOrAdmin(viewer, typeof resolvedOwnerId === "string" ? resolvedOwnerId : null);
 
+  const docPolicy = extractImDisclosurePolicyFromBody(
+    data as unknown as Record<string, unknown>,
+  );
   const safeDocument = (data as any).isRevoked
     ? ({
         ...data,
@@ -298,7 +312,13 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
         ssotSummary: undefined,
         heroCard: undefined,
       } as any)
-    : data;
+    : docPolicy.hideAddressDetail || docPolicy.hideBuildingName !== false
+      ? deepScrubBlindImPayloadForPublic(
+          structuredClone(data),
+          buildingId,
+          docPolicy,
+        )
+      : data;
 
   const showPublicQaPin = sp.qa === "1";
 

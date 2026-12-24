@@ -83,11 +83,22 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
   collectName(out.buildingName);
   collectName(out.rawBuildingName);
   collectName(out.internalBuildingName);
+  collectName(out.registerBuildingName);
+  collectName(out.register_building_name);
+  collectName(out.bldNm);
+  collectName(out.bld_nm);
   if (out.ssot_summary && typeof out.ssot_summary === 'object') {
     collectName(out.ssot_summary.building_name);
     collectName(out.ssot_summary.buildingName);
     collectName(out.ssot_summary.rawBuildingName);
     collectName(out.ssot_summary.internalBuildingName);
+    collectName(out.ssot_summary.bldNm);
+    collectName(out.ssot_summary.bld_nm);
+  }
+  if (out.enrichment?.buildingRegister && typeof out.enrichment.buildingRegister === 'object') {
+    collectName(out.enrichment.buildingRegister.buildingName);
+    collectName(out.enrichment.buildingRegister.bldNm);
+    collectName(out.enrichment.buildingRegister.bld_nm);
   }
   const extraBuildingNames = Array.from(extraNameSet).sort((a, b) => b.length - a.length);
 
@@ -98,6 +109,10 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
     delete obj.buildingName;
     delete obj.rawBuildingName;
     delete obj.internalBuildingName;
+    delete obj.registerBuildingName;
+    delete obj.register_building_name;
+    delete obj.bldNm;
+    delete obj.bld_nm;
     delete obj.jibun_address;
     delete obj.road_address;
     delete obj.resolved_address;
@@ -129,6 +144,17 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
   if (out.enrichment && typeof out.enrichment === 'object') {
     const enr: Record<string, any> = { ...out.enrichment };
     stripKeys(enr);
+    if (enr.buildingRegister && typeof enr.buildingRegister === 'object') {
+      const br: Record<string, any> = { ...enr.buildingRegister };
+      stripKeys(br);
+      if (typeof br.platPlc === 'string' && br.platPlc.trim()) {
+        br.platPlc = stripLotNumberForPublicCopy(maskImAddressToDong(br.platPlc, policy));
+      }
+      if (typeof br.newPlatPlc === 'string' && br.newPlatPlc.trim()) {
+        br.newPlatPlc = stripLotNumberForPublicCopy(maskImAddressToDong(br.newPlatPlc, policy));
+      }
+      enr.buildingRegister = br;
+    }
     if (enr.meta && typeof enr.meta === 'object') {
       const m: Record<string, any> = { ...enr.meta };
       stripKeys(m);
@@ -138,6 +164,95 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
       enr.meta = m;
     }
     out.enrichment = enr;
+  }
+
+  for (const proseKey of ['handover_note', 'handoverNote', 'closing_line', 'closingLine', 'subtitle', 'transportNote'] as const) {
+    if (typeof out[proseKey] === 'string' && out[proseKey].trim()) {
+      out[proseKey] = scrubString(out[proseKey], 'prose', policy, denyTokens, extraBuildingNames);
+    }
+  }
+
+  if (out.heroCard && typeof out.heroCard === 'object') {
+    const hc: Record<string, any> = { ...out.heroCard };
+    stripKeys(hc);
+    if (typeof hc.address === 'string' && hc.address.trim()) {
+      hc.address = stripLotNumberForPublicCopy(maskImAddressToDong(hc.address, policy));
+    }
+    for (const k of ['hookText', 'keyInvestmentPoint'] as const) {
+      if (typeof hc[k] === 'string' && hc[k].trim()) {
+        hc[k] = scrubString(hc[k], 'prose', policy, denyTokens, extraBuildingNames);
+      }
+    }
+    if (Array.isArray(hc.keyPoints)) {
+      hc.keyPoints = hc.keyPoints.map((kp: unknown) =>
+        typeof kp === 'string' ? scrubString(kp, 'prose', policy, denyTokens, extraBuildingNames) : kp,
+      );
+    }
+    out.heroCard = hc;
+  }
+
+  if (out.broker_extras && typeof out.broker_extras === 'object') {
+    const be: Record<string, any> = { ...out.broker_extras };
+    for (const k of ['location_note', 'regulation_note', 'comps_note'] as const) {
+      if (typeof be[k] === 'string' && be[k].trim()) {
+        be[k] = scrubString(be[k], 'prose', policy, denyTokens, extraBuildingNames);
+      }
+    }
+    for (const k of ['investment_points', 'post_acquisition_plan'] as const) {
+      if (Array.isArray(be[k])) {
+        be[k] = be[k].map((it: unknown) =>
+          typeof it === 'string' ? scrubString(it, 'prose', policy, denyTokens, extraBuildingNames) : it,
+        );
+      }
+    }
+    out.broker_extras = be;
+  }
+
+  if (Array.isArray(out.sections)) {
+    out.sections = out.sections.map((sec: any) => {
+      if (!sec || typeof sec !== 'object') return sec;
+      return {
+        ...sec,
+        ...(typeof sec.title === 'string' ? { title: scrubString(sec.title, 'title', policy, denyTokens, extraBuildingNames) } : {}),
+        ...(typeof sec.markdown === 'string' ? { markdown: scrubString(sec.markdown, 'prose', policy, denyTokens, extraBuildingNames) } : {}),
+        ...(typeof sec.content === 'string' ? { content: scrubString(sec.content, 'prose', policy, denyTokens, extraBuildingNames) } : {}),
+      };
+    });
+  }
+
+  const scrubDeepSkipBroker = (node: unknown, depth = 0): unknown => {
+    if (depth > 8 || node === null || node === undefined) return node;
+    if (typeof node === 'string') {
+      if (/^https?:\/\//i.test(node) || (node.startsWith('/') && !node.includes(' ')) || node.startsWith('data:')) {
+        return node;
+      }
+      return scrubString(node, 'prose', policy, denyTokens, extraBuildingNames);
+    }
+    if (Array.isArray(node)) {
+      return node.map((item) => scrubDeepSkipBroker(item, depth + 1));
+    }
+    if (typeof node === 'object') {
+      const nextObj: Record<string, any> = {};
+      for (const [k, v] of Object.entries(node as Record<string, any>)) {
+        if (k === 'broker' || k === 'brokerOffice' || k === 'broker_office' || k === 'brokerProfile' || k === 'broker_contact') {
+          nextObj[k] = v;
+        } else if (k === 'pnu' || k === 'pnus' || k === 'bldNm' || k === 'bld_nm' || k === 'rawBuildingName' || k === 'internalBuildingName') {
+          continue;
+        } else if (k === 'address' && typeof v === 'string' && v.trim()) {
+          nextObj[k] = stripLotNumberForPublicCopy(maskImAddressToDong(v, policy));
+        } else {
+          nextObj[k] = scrubDeepSkipBroker(v, depth + 1);
+        }
+      }
+      return nextObj;
+    }
+    return node;
+  };
+  if (out.pptx_sections && typeof out.pptx_sections === 'object') {
+    out.pptx_sections = scrubDeepSkipBroker(out.pptx_sections);
+  }
+  if (out.basicImDocument && typeof out.basicImDocument === 'object') {
+    out.basicImDocument = scrubDeepSkipBroker(out.basicImDocument);
   }
 
   const scrubHighlights = (list: unknown) => {

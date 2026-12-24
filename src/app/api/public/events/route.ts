@@ -353,6 +353,26 @@ export async function POST(request: NextRequest) {
           if (ownerRow && (ownerRow as { owner_id?: string | null }).owner_id === viewer.userId) {
             return NextResponse.json({ success: true, skippedSelfView: true });
           }
+          const { data: wsOwnerRow } = await supabase
+            .from("workspace_items")
+            .select("owner_id")
+            .eq("owner_id", viewer.userId)
+            .or(`id.eq.${safeEntityId},building_id.eq.${safeEntityId}`)
+            .limit(1)
+            .maybeSingle();
+          if (wsOwnerRow) {
+            return NextResponse.json({ success: true, skippedSelfView: true });
+          }
+          const { data: docOwnerRow } = await supabase
+            .from("document_objects")
+            .select("owner_id")
+            .eq("owner_id", viewer.userId)
+            .or(`id.eq.${safeEntityId},building_id.eq.${safeEntityId}`)
+            .limit(1)
+            .maybeSingle();
+          if (docOwnerRow) {
+            return NextResponse.json({ success: true, skippedSelfView: true });
+          }
         }
       } catch {
         // Non-blocking: fail open to anonymous view logging if session check fails

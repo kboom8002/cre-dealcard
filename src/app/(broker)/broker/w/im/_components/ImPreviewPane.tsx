@@ -7,6 +7,7 @@ import { hasExistingRentRollData } from "@/components/workspace/RentRollGrid";
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout } from "@/lib/rent-roll/tsv-parser";
 import {
+  computeRentFreeEffectiveYieldSummary,
   resolveCanonicalRentRollAmountState,
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
@@ -26,6 +27,7 @@ import {
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
 import {
+  formatBlindAreaBand,
   formatImPublicTitle,
   maskImAddressToDong,
   maskImTenantDisplay,
@@ -231,18 +233,23 @@ export function ImPreviewPane({
       ),
     [rentRoll],
   );
-  const hasRentFreeRow = React.useMemo(
+  const rentFreeSummary = React.useMemo(
     () =>
-      rentRoll.some(
-        (r) =>
-          /렌트프리|무상|면제/.test(String((r as any).note || "")) ||
-          Number((r as any).rentFreeMonthsPerYear ?? (r as any).rent_free_months ?? 0) > 0,
+      computeRentFreeEffectiveYieldSummary(
+        rentRoll,
+        askingPriceManwon,
+        totalDepositManwon,
       ),
-    [rentRoll],
+    [rentRoll, askingPriceManwon, totalDepositManwon],
   );
+  const hasRentFreeEffectiveDiff =
+    rentFreeSummary.hasRentFree &&
+    rentFreeSummary.effectiveYieldPct !== null &&
+    calculatedYield > 0 &&
+    Math.abs(rentFreeSummary.effectiveYieldPct - calculatedYield) >= 0.01;
   const yieldBasisQualifier = [
     "보증금 제외",
-    hasVacancyRow ? "일부 공실" : hasRentFreeRow ? "렌트프리" : "",
+    hasVacancyRow ? "일부 공실" : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -398,9 +405,11 @@ export function ImPreviewPane({
                       )
                     : "가격 미입력"}
                 </span>
-                <span className="text-[#065F46] text-sm font-bold whitespace-nowrap">
+                <span className="text-[#065F46] text-sm font-bold break-keep">
                   {calculatedYield > 0
-                    ? `연 수익률 ${calculatedYield.toFixed(2)}% (${yieldBasisQualifier})`
+                    ? hasRentFreeEffectiveDiff
+                      ? `연 실수령 수익률 ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}% (${yieldBasisQualifier} · 무상임대 반영 · 명목 ${calculatedYield.toFixed(2)}%)`
+                      : `연 수익률 ${calculatedYield.toFixed(2)}% (${yieldBasisQualifier})`
                     : "—"}
                 </span>
               </div>
@@ -478,9 +487,11 @@ export function ImPreviewPane({
                   <span className="text-sm text-[#515154] block">연면적</span>
                   <strong className="text-[#1D1D1F]">
                     {gfaSqm
-                      ? `${gfaSqm}㎡ (약 ${Math.round(
-                          m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
-                        )}평)`
+                      ? resolvedDisclosure.hideAddressDetail
+                        ? formatBlindAreaBand(gfaSqm)
+                        : `${gfaSqm}㎡ (약 ${Math.round(
+                            m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
+                          )}평)`
                       : "확인 중"}
                   </strong>
                 </div>

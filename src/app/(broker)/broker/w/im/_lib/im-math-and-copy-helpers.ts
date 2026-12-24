@@ -364,7 +364,7 @@ function scanFieldStaleItems(
           field,
           kind: "current_yield",
           token,
-          targetLabel: "현행 임대수익률",
+          targetLabel: "연 수익률 (보증금 제외)",
           expectedDisplay,
           replacementText: expectedDisplay,
           start: idx,

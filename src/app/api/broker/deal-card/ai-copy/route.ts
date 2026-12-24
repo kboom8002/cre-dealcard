@@ -35,6 +35,7 @@ import {
   selectNonRedundantDealCardPoints,
 } from '@/lib/deal-card/ai-copy-finalize';
 import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
+import { ensureMemoLeaseConstraintsInPoints } from '@/lib/deal-card/memo-pairing';
 import { enrichDealCardPublicFacts } from '@/lib/deal-card/public-fact-enricher';
 import { getMarketDefaults } from '@/domain/ontology/market-data-provider';
 import { getCapRateBenchmark } from '@/domain/ontology/market-defaults';
@@ -421,7 +422,10 @@ export async function POST(req: NextRequest) {
       while (pts.length < 3) {
         pts.push(GENERIC_POINT_FALLBACKS[pts.length] ?? '입지·상권 여건 확인 가능');
       }
-      result.points = [pts[0], pts[1], pts[2]];
+      result.points = ensureMemoLeaseConstraintsInPoints(
+        String(input.facts?.memoSummary || ''),
+        [pts[0], pts[1], pts[2]],
+      );
 
       // 검증된 공공데이터 참고 후보는 Top-3 밖의 중개인 선택형 예비 칩(recommended: false)으로만 추가
       const finalReserveCandidates: DealCardPointCandidate[] = reserveList.map((c) => ({

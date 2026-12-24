@@ -1351,31 +1351,8 @@ export function parseMemoIntoCard4(
     });
   }
 
-  // 원문에 전세 + 렌트프리가 함께 포함된 경우 공개 카드 요약 줄에 금액 노출 없이 구조 성격을 정직하게 병기
-  if (/전세/.test(text) && /렌트\s*프리|rent[\s-]*free/i.test(text)) {
-    const hasRentFreeHint = points.some((p) => /렌트프리/.test(p));
-    const hasJeonseHint = points.some((p) => /전세/.test(p));
-    if (!hasRentFreeHint) {
-      const nextPts: [string, string, string] = [
-        points[0] ?? "",
-        points[1] ?? "",
-        points[2] ?? "",
-      ];
-      const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
-      const jeonseIdx = nextPts.findIndex((p) => /전세/.test(p));
-      if (jeonseIdx >= 0) {
-        const cleanedJ = nextPts[jeonseIdx].replace(/^\d+~\d+층\s*/, "").trim();
-        nextPts[jeonseIdx] = repairDealCardLine(`${cleanedJ}·렌트프리`, {
-          max: DEAL_CARD_ONE_LINE_POINT_MAX,
-        });
-      } else if (bareScaleIdx >= 0) {
-        nextPts[bareScaleIdx] = hasJeonseHint ? "일부 층 렌트프리 포함" : "일부 전세·렌트프리 조건 포함";
-      } else if (nextPts.length >= 3) {
-        nextPts[2] = hasJeonseHint ? "일부 층 렌트프리 포함" : "일부 전세·렌트프리 조건 포함";
-      }
-      points = nextPts;
-    }
-  }
+  // 원문에 전세 또는 렌트프리(무상임대) 조건이 포함된 경우 공개 카드 요약 줄에 금액 노출 없이 정직하게 병기
+  points = ensureMemoLeaseConstraintsInPoints(text, points);
 
   return {
     ...baseCard4,
@@ -2006,4 +1983,51 @@ export function reconcileCard4WithLinkedIm(
     areaResult,
     reconciledCard4: nextCard4,
   };
+}
+
+export function ensureMemoLeaseConstraintsInPoints(
+  memoText: string,
+  points: [string, string, string],
+): [string, string, string] {
+  const text = String(memoText || "");
+  const hasMemoJeonse = /전세\s*[\d,.]+\s*(?:억|만)|일부\s*전세|층\s*전세/.test(text);
+  const hasMemoRentFree = /렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free/i.test(text);
+  if (!hasMemoJeonse && !hasMemoRentFree) {
+    return points;
+  }
+
+  const nextPts: [string, string, string] = [
+    points[0] ?? "",
+    points[1] ?? "",
+    points[2] ?? "",
+  ];
+  const hasJeonseHint = nextPts.some((p) => /전세/.test(p));
+  const hasRentFreeHint = nextPts.some((p) => /렌트\s*프리|무상\s*임대|임대료\s*면제/i.test(p));
+
+  const needsJeonse = hasMemoJeonse && !hasJeonseHint;
+  const needsRentFree = hasMemoRentFree && !hasRentFreeHint;
+  if (!needsJeonse && !needsRentFree) {
+    return nextPts;
+  }
+
+  const constraintLine =
+    hasMemoJeonse && hasMemoRentFree
+      ? "일부 전세·무상임대 조건 포함"
+      : needsJeonse
+        ? "일부 층 전세 계약 포함"
+        : "일부 호실 무상임대 조건 포함";
+
+  const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
+  const jeonseIdx = nextPts.findIndex((p) => /전세/.test(p));
+  if (needsRentFree && jeonseIdx >= 0) {
+    const cleanedJ = nextPts[jeonseIdx].replace(/^\d+~\d+층\s*/, "").trim();
+    nextPts[jeonseIdx] = repairDealCardLine(`${cleanedJ}·무상임대`, {
+      max: DEAL_CARD_ONE_LINE_POINT_MAX,
+    });
+  } else if (bareScaleIdx >= 0) {
+    nextPts[bareScaleIdx] = constraintLine;
+  } else {
+    nextPts[2] = constraintLine;
+  }
+  return nextPts;
 }

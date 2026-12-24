@@ -10,7 +10,10 @@ import {
   LEGACY_FONT_SCALE_STORAGE_KEY,
   FONT_SCALE_EVENT,
 } from "@/components/workspace/FontScaleToggle";
-import { ReaderFontScaleToggle } from "@/components/ui/ReaderFontScaleToggle";
+import {
+  ReaderFontScaleToggle,
+  READER_FONT_SCALE_STORAGE_KEY,
+} from "@/components/ui/ReaderFontScaleToggle";
 
 const ROOT = process.cwd();
 
@@ -106,9 +109,9 @@ describe("Wave 5 WP-15 — 4-Step rem Font Scale Engine, Pre-Paint FOUC Script, 
       const largeBtn = getByTestId("workspace-font-scale-large");
       const xlargeBtn = getByTestId("workspace-font-scale-xlarge");
 
-      expect(compactBtn.textContent).toBe("표준 글씨");
-      expect(normalBtn.textContent).toBe("큰글씨");
-      expect(largeBtn.textContent).toBe("더 크게");
+      expect(compactBtn.textContent).toBe("작게");
+      expect(normalBtn.textContent).toBe("표준");
+      expect(largeBtn.textContent).toBe("크게");
       expect(xlargeBtn.textContent).toBe("아주 크게");
 
       for (const btn of [compactBtn, normalBtn, largeBtn, xlargeBtn]) {
@@ -157,28 +160,30 @@ describe("Wave 5 WP-15 — 4-Step rem Font Scale Engine, Pre-Paint FOUC Script, 
       });
       expect(document.documentElement.dataset.fontScale).toBe("large");
       expect(label.textContent).toBe("크게");
-      expect(window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe("large");
+      expect(window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY)).toBe("large");
+      expect(window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBeNull();
 
       await act(async () => {
         fireEvent.click(toggle);
       });
       expect(document.documentElement.dataset.fontScale).toBe("xlarge");
       expect(label.textContent).toBe("아주 크게");
-      expect(window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe("xlarge");
+      expect(window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY)).toBe("xlarge");
+      expect(window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBeNull();
 
       await act(async () => {
         fireEvent.click(toggle);
       });
       expect(document.documentElement.dataset.fontScale).toBe("compact");
       expect(label.textContent).toBe("작게");
-      expect(window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe("compact");
+      expect(window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY)).toBe("compact");
 
       await act(async () => {
         fireEvent.click(toggle);
       });
       expect(document.documentElement.dataset.fontScale).toBe("normal");
       expect(label.textContent).toBe("표준");
-      expect(window.localStorage.getItem(FONT_SCALE_STORAGE_KEY)).toBe("normal");
+      expect(window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY)).toBe("normal");
     });
 
     it("mounts ReaderFontScaleToggle in /dc/[id]/page.tsx and mobile-im-viewer.tsx with WCAG contrast", () => {

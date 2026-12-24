@@ -158,6 +158,30 @@ function collectBrokerSafeTokens(
   }
 }
 
+const GENERIC_BUILDING_ONLY_RE =
+  /^(?:빌딩|근생|근생빌딩|근린생활시설|꼬마빌딩|사옥빌딩|상가빌딩|상업용\s*빌딩|업무시설|상업용|오피스|사옥|상가|매물|본건|해당\s*건물)$/;
+const GENERIC_PROPER_BLDG_PREFIX_RE =
+  /^(?:올근생|근생|꼬마|신축|신축급|수익형|수익|상업용|업무용|업무시설|오피스|사옥형|사옥용|임대형|개발형|투자형|밸류애드|리모델링|코너|역세권|초역세권|역도보권|대로변|소형|중소형|대형|메디컬|근린생활|근린생활시설|근린상가|상가|매각|임대|공실|일부공실|전층공실|부분공실|만실|명도|단독|복합|구축|주거용|다세대|해당|본건|샘플|예시|테스트)$/;
+const ADMIN_REGION_BLDG_PREFIX_RE = /^[가-힣0-9]{1,10}(?:동(?:\d+가)?|구|시|군|읍|면|리|역|역세권|도보권)$/;
+const PROPER_BLDG_NAME_RE =
+  /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9]{2,14}\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)/gi;
+
+function collectProperBuildingNamesFromText(text: string, out: Set<string>, dp: ImDisclosurePolicy): void {
+  if (dp.hideBuildingName === false || !text || text.length < 3 || text.length > 4000) return;
+  if (/^https?:\/\//i.test(text) || (text.startsWith('/') && !text.includes(' '))) return;
+  for (const m of text.matchAll(PROPER_BLDG_NAME_RE)) {
+    const candidate = m[0].trim();
+    if (candidate.length < 3) continue;
+    const base = candidate
+      .replace(/\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i, '')
+      .trim();
+    if (!base || GENERIC_PROPER_BLDG_PREFIX_RE.test(base) || ADMIN_REGION_BLDG_PREFIX_RE.test(base)) {
+      continue;
+    }
+    out.add(candidate);
+  }
+}
+
 function collectDenyTokens(
   node: unknown,
   out: Set<string>,
@@ -198,18 +222,16 @@ function collectDenyTokens(
           (k === 'buildingName' ||
             k === 'building_name' ||
             k === 'bldNm' ||
+            k === 'bld_nm' ||
+            k === 'registerBuildingName' ||
+            k === 'register_building_name' ||
             k === 'rawBuildingName' ||
             k === 'internalBuildingName')
         ) {
           const cleanName = v.trim();
-          if (
-            cleanName.length >= 2 &&
-            !/^(?:빌딩|근생|근생빌딩|근린생활시설|업무시설|상업용|오피스|사옥|상가|매물|본건)$/.test(cleanName)
-          ) {
-            const masked = formatImPublicTitle(cleanName, dp);
-            if (masked !== cleanName || !/(?:동|구|시|시설|빌딩)$/.test(cleanName)) {
-              out.add(cleanName);
-            }
+          if (cleanName.length >= 2 && !GENERIC_BUILDING_ONLY_RE.test(cleanName)) {
+            out.add(cleanName);
+            collectProperBuildingNamesFromText(cleanName, out, dp);
           }
         } else if (
           k === 'address' ||
@@ -233,6 +255,9 @@ function collectDenyTokens(
           for (const m of v.matchAll(PNU_19_RE)) {
             out.add(m[0]);
           }
+          collectProperBuildingNamesFromText(v, out, dp);
+        } else {
+          collectProperBuildingNamesFromText(v, out, dp);
         }
       } else if (v && typeof v === 'object') {
         collectDenyTokens(v, out, dp, seen, depth + 1);
@@ -334,7 +359,7 @@ function scrubStringValue(
     ? stripLotNumberForPublicCopy(maskImAddressToDong(shielded, dp))
     : stripLotNumberForPublicCopy(shielded);
 
-  if (dp.hideBuildingName !== false && (BUILDING_TITLE_MASK_KEYS.has(key) || key === 'content')) {
+  if (dp.hideBuildingName !== false && !BROKER_SAFE_SUBTREE_KEYS.has(key) && !BROKER_SAFE_LEAF_KEYS.has(key)) {
     next = formatImPublicTitle(next, dp);
   }
 
@@ -351,7 +376,7 @@ function scrubStringValue(
   if (protectedTokens.length > 0) {
     next = next.replace(/__CRE_SAFE_TOK_(\d+)__/g, (_m, i) => protectedTokens[Number(i)] ?? '');
   }
-  next = next.replace(/빌딩\s*빌딩/g, '빌딩');
+  next = next.replace(/빌딩(?:\s+빌딩)+/g, '빌딩').replace(/·\s*·/g, '·');
 
   // Only normalize whitespace when single-line to preserve markdown newlines
   if (!next.includes('\n')) {

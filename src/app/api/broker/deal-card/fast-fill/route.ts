@@ -442,7 +442,7 @@ export function parseMemoFast(memo: string): {
     if (/1층\s*스타벅스\s*입점\s*협의/.test(chunk)) {
       pt = '1층 대로변 코너로 가시성·임차 수요 우수';
     } else if (/금융기관\s*및\s*공유오피스\s*마스터리스/.test(chunk)) {
-      pt = '1층 금융권 및 우량 법인 장기 임차 운영';
+      pt = '1층 주요 업종 임차 운영';
     } else if (/전층\s*명도\s*완료.*리모델링.*통사옥/.test(chunk)) {
       pt = '전층 명도 완료로 리모델링·통사옥 전환 유리';
     } else if (/2층\s*공실\s*즉시\s*리뉴얼/.test(chunk)) {

@@ -32,6 +32,7 @@ export type AuthFormState =
       message?: string;
       needsEmailConfirmation?: boolean;
       confirmedEmail?: string;
+      submittedEmail?: string;
     }
   | undefined;
 
@@ -222,9 +223,10 @@ export async function login(
     password: formData.get('password'),
   };
 
+  const submittedEmail = typeof raw.email === 'string' ? raw.email.trim() : '';
   const parsed = LoginSchema.safeParse(raw);
   if (!parsed.success) {
-    return { errors: parsed.error.flatten().fieldErrors };
+    return { errors: parsed.error.flatten().fieldErrors, submittedEmail };
   }
 
   const { email, password } = parsed.data;
@@ -238,6 +240,7 @@ export async function login(
     console.error('[Login] Unexpected auth error:', err);
     return {
       message: '로그인 처리 중 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+      submittedEmail,
     };
   }
 
@@ -250,6 +253,7 @@ export async function login(
       return {
         message:
           '이메일 인증이 아직 완료되지 않았습니다. 가입 시 받은 메일함(스팸함 포함)에서 확인 링크를 눌러 주세요.',
+        submittedEmail,
       };
     }
     if (
@@ -260,12 +264,14 @@ export async function login(
     ) {
       return {
         message: '로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+        submittedEmail,
       };
     }
 
     return {
       message:
         '이메일 또는 비밀번호가 올바르지 않습니다. 비밀번호 보기(눈 아이콘)로 오타를 확인해 보세요.',
+      submittedEmail,
     };
   }
 

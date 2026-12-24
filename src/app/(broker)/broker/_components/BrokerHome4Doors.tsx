@@ -384,7 +384,7 @@ export function BrokerHome4Doors({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 max-w-full">
           <FontScaleToggle
             variant="stepper"
             className="inline-flex items-center bg-white/80 p-0.5 rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.06)] gap-0.5 shrink-0"
@@ -394,6 +394,11 @@ export function BrokerHome4Doors({
             href="/broker/profile"
             prefetch={false}
             data-testid="home-profile-btn"
+            title={
+              (data.profile as { companyName?: string | null } | undefined)?.companyName
+                ? `${(data.profile as { companyName?: string | null }).companyName} · 사무소 설정`
+                : "사무소 설정"
+            }
             className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full bg-white hover:bg-[#F8FAFC] px-3.5 py-2 text-sm font-bold text-[#0F172A] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors whitespace-nowrap shrink-0"
           >
             <span>{brokerShortName}</span>
@@ -413,7 +418,12 @@ export function BrokerHome4Doors({
         >
           {ORDERED_DOOR_IDS.map((doorId) => {
             const spec = WORKSPACE_IDENTITY[doorId];
+            const doorBadge = data.doors[doorId]?.badge;
+            const doorCount =
+              doorBadge && !doorBadge.isError ? Math.max(0, doorBadge.count ?? 0) : 0;
             const showInboxBadge = doorId === "inbox" && inboxPendingCount > 0;
+            const showNeutralCountPill =
+              doorId !== "inbox" && !isLoading && doorCount >= 1;
             const href =
               showInboxBadge ? "/broker/w/inbox?filter=todo" : spec.href;
 
@@ -432,6 +442,15 @@ export function BrokerHome4Doors({
                     className="absolute top-4 right-4 inline-flex items-center justify-center min-w-[26px] h-[26px] px-2 rounded-full bg-[#E11D48] text-white text-sm font-extrabold tabular-nums leading-none"
                   >
                     {inboxPendingCount > 99 ? "99+" : inboxPendingCount}
+                  </span>
+                )}
+                {showNeutralCountPill && (
+                  <span
+                    data-testid={`home-door-count-${doorId}`}
+                    aria-label={`보유 ${doorCount}건`}
+                    className="absolute top-3 right-3 inline-flex items-center justify-center min-w-[24px] h-6 px-2 rounded-full bg-[#F1F5F9] text-[#475569] text-sm font-bold tabular-nums leading-none"
+                  >
+                    {doorCount > 99 ? "99+" : doorCount}
                   </span>
                 )}
                 <span

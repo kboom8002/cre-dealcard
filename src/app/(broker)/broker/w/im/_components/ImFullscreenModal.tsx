@@ -90,13 +90,13 @@ export function ImFullscreenModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-[#F5F5F7] rounded-3xl border border-white/80 shadow-2xl w-full max-w-6xl h-[90dvh] flex flex-col overflow-hidden">
-        <div className="min-h-16 py-2 px-4 sm:px-6 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] truncate">
+      <div className="bg-[#F5F5F7] rounded-3xl border border-white/80 shadow-2xl w-full min-w-0 max-w-6xl h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
+        <div className="min-h-16 py-2 px-3 sm:px-6 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0 max-w-full">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] truncate max-w-full">
               {title}
             </h3>
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+            <div className="inline-flex max-w-full rounded-xl bg-slate-100 p-0.5 border border-slate-200">
               <button
                 type="button"
                 onClick={() => onChangePreviewTab("mobile")}
@@ -117,11 +117,11 @@ export function ImFullscreenModal({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                발표자료 {basicImSlides.length > 0 ? `${basicImSlides.length}면` : "10면"}
+                {basicImSlides.length > 0 ? `발표자료 ${basicImSlides.length}면` : "발표자료"}
               </button>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 max-w-full shrink-0">
             {onCopyShareLink && (
               <button
                 type="button"
@@ -162,7 +162,7 @@ export function ImFullscreenModal({
             <div className="h-full flex flex-col gap-2">
               <div
                 data-testid="im-fullscreen-share-hint"
-                className="px-3.5 py-2 rounded-xl bg-blue-50/90 border border-blue-200 text-xs sm:text-sm font-semibold text-[#1E3A8A]"
+                className="px-3.5 py-2 rounded-xl bg-blue-50/90 border border-blue-200 text-sm font-semibold text-[#1E3A8A] break-keep"
               >
                 본인 확인용 미리보기입니다 · 고객 전달·비로그인 열람 시 상단 [고객 공유 링크 복사]로 발급되는 전용 링크(?token=)를 사용해 주세요.
               </div>

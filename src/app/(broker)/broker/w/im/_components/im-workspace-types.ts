@@ -8,7 +8,10 @@ import {
   normalizeFloorName,
   parseManwonAmount,
 } from "@/lib/rent-roll/tsv-parser";
-import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
+import {
+  computeRentFreeEffectiveYieldSummary,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-extras";
 import {
@@ -1514,11 +1517,26 @@ export function buildBasicImSlides(params: {
   ]
     .filter(Boolean)
     .join(" · ");
+  const slideRfSummary = rentRoll
+    ? computeRentFreeEffectiveYieldSummary(
+        rentRoll,
+        askingPriceManwon,
+        totalDepositManwon,
+      )
+    : null;
+  const hasSlideRentFreeEffective = Boolean(
+    slideRfSummary?.hasRentFree &&
+      slideRfSummary.effectiveYieldPct !== null &&
+      calculatedYield > 0 &&
+      Math.abs(slideRfSummary.effectiveYieldPct - calculatedYield) >= 0.01,
+  );
   const yieldMetricText = !effectiveYieldComputable
     ? yieldBlockReason || "수익률 계산 대기 (금액 확인 필요)"
-    : expectedYieldPct > 0
-      ? `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis}) → 기대 ${expectedYieldPct.toFixed(2)}%`
-      : `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis})`;
+    : hasSlideRentFreeEffective
+      ? `연 실수령 수익률 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}% (${slideYieldBasis} · 무상임대 반영 · 명목 ${calculatedYield.toFixed(2)}%)`
+      : expectedYieldPct > 0
+        ? `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis}) → 기대 ${expectedYieldPct.toFixed(2)}%`
+        : `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis})`;
   const slide6DepositSummaryText =
     rrSum && rrSum.activeLeaseContractCount > 0 && rrSum.confirmedDepositContractCount === 0
       ? "보증금 미입력 · 계산 대기"
@@ -1608,9 +1626,11 @@ export function buildBasicImSlides(params: {
             }`,
       metric: !effectiveYieldComputable
         ? yieldBlockReason || "계산 대기"
-        : expectedYieldPct > 0
-          ? `현행 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
-          : `연 ${calculatedYield.toFixed(2)}%`,
+        : hasSlideRentFreeEffective
+          ? `실수령 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}% (명목 ${calculatedYield.toFixed(2)}%)`
+          : expectedYieldPct > 0
+            ? `연 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
+            : `연 ${calculatedYield.toFixed(2)}%`,
     },
     ...(compCount > 0
       ? [

@@ -429,3 +429,34 @@ export function maskImTenantCellPair(
   };
 }
 
+/**
+ * Formats an exact area in sqm into a blind-safe rounded range so `'동까지만 공개'`
+ * mode never exposes exact cadastral decimal figures (e.g. `4,593.1㎡` -> `약 4,500㎡대 (약 1,300평대)`).
+ */
+export function formatBlindAreaBand(sqmInput: number | string | null | undefined): string {
+  const sqm = Number(String(sqmInput ?? '').replace(/,/g, ''));
+  if (!Number.isFinite(sqm) || sqm <= 0) return '';
+  const py = sqm / 3.305785;
+  const sqmStep = sqm >= 1000 ? 100 : sqm >= 100 ? 50 : 10;
+  const roundedSqm = Math.max(sqmStep, Math.floor(sqm / sqmStep) * sqmStep);
+  const pyStep = py >= 1000 ? 100 : py >= 300 ? 50 : 10;
+  const roundedPy = Math.max(pyStep, Math.floor(py / pyStep) * pyStep);
+  return `약 ${roundedSqm.toLocaleString('ko-KR')}㎡대 (약 ${roundedPy.toLocaleString('ko-KR')}평대)`;
+}
+
+/**
+ * Formats an exact official land price (KRW/sqm) into a blind-safe rounded band
+ * (e.g. `26,880,000원/㎡` -> `㎡당 약 2,600만 원대 (평당 약 8,800만 원대)`).
+ */
+export function formatBlindOfficialLandPriceBand(wonSqmInput: number | string | null | undefined): string {
+  const wonSqm = Number(String(wonSqmInput ?? '').replace(/,/g, ''));
+  if (!Number.isFinite(wonSqm) || wonSqm <= 0) return '';
+  const sqmMan = wonSqm / 10_000;
+  const pyMan = (wonSqm * 3.305785) / 10_000;
+  const step = sqmMan >= 1000 ? 100 : sqmMan >= 100 ? 50 : 10;
+  const roundedSqmMan = Math.max(step, Math.floor(sqmMan / step) * step);
+  const pyStep = pyMan >= 1000 ? 100 : pyMan >= 100 ? 50 : 10;
+  const roundedPyMan = Math.max(pyStep, Math.floor(pyMan / pyStep) * pyStep);
+  return `㎡당 약 ${roundedSqmMan.toLocaleString('ko-KR')}만 원대 (평당 약 ${roundedPyMan.toLocaleString('ko-KR')}만 원대)`;
+}
+

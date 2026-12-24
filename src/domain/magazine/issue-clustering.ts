@@ -1897,7 +1897,7 @@ export function preserveOrFormatAxiosBrief(
       !cleaned.includes('|') &&
       !/…|\.{2,}/.test(cleaned) &&
       !isCorruptedScrapedSentence(cleaned) &&
-      charLength(cleaned) <= 195 &&
+      charLength(cleaned) <= 240 &&
       AUTHORED_COMPLETE_POLITE_RE.test(cleaned) &&
       splitKoreanSentences(cleaned).length > 0 &&
       splitKoreanSentences(cleaned).every(

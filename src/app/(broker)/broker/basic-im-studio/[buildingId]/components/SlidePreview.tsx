@@ -42,7 +42,7 @@ interface InlineEditableProps {
 function InlineEditableText({
   fieldKey,
   value,
-  placeholder = '클릭하여 입력',
+  placeholder = '',
   multiline = false,
   onCommit,
   className = '',
@@ -1528,8 +1528,8 @@ export function SlidePreview({
     const parsedLeases = rawLeases.map((r: any, idx: number) => {
       const split = splitFloorAndUnit(String(r?.floor ?? `${idx + 1}F`), r?.unit_label ?? r?.unit_number ?? r?.unit);
       const isVac = Boolean(r?.is_vacant || String(r?.status || '').includes('공실') || String(r?.tenant_name || r?.tenant || '').includes('공실'));
-      const rawPy = Number(r?.area_pyeong);
-      const rawSqm = Number(r?.area_sqm ?? r?.area);
+      const rawPy = Number(String(r?.area_pyeong ?? r?.areaPy ?? '').replace(/,/g, ''));
+      const rawSqm = Number(String(r?.area_sqm ?? r?.areaSqm ?? r?.area ?? '').replace(/,/g, ''));
       const areaPy = Number.isFinite(rawPy) && rawPy > 0
         ? rawPy
         : Number.isFinite(rawSqm) && rawSqm > 0
@@ -1846,15 +1846,15 @@ export function SlidePreview({
           <div className="grid grid-cols-2 gap-2.5">
             <div
               className="p-3.5 rounded-xl border text-white"
-              style={{ backgroundColor: `#${tokens.ink}`, borderColor: `#${tokens.ink2}` }}
+              style={{ backgroundColor: `#${tokens.ink}`, borderColor: `#${tokens.ink2}`, color: '#FFFFFF' }}
             >
               <div className="text-sm font-bold uppercase" style={{ color: `#${tokens.accentL}` }}>
                 연 수익률 (보증금 제외)
               </div>
-              <div className="text-2xl font-black mt-1">
+              <div className="text-2xl font-black mt-1" style={{ color: '#FFFFFF' }}>
                 <InlineEditableText fieldKey="capRateBase" value={String(ov.capRateBase || '-')} onCommit={handleFieldCommit} />
               </div>
-              <div className="text-sm mt-1 opacity-80">연 임대료 ÷ (매매가 − 보증금)</div>
+              <div className="text-sm mt-1" style={{ color: '#E2E8F0' }}>연 임대료 ÷ (매매가 − 보증금)</div>
             </div>
 
             <div
@@ -2159,7 +2159,13 @@ export function SlidePreview({
             </div>
           </div>
         )}
-        {effectiveGalleryLayout === 'hero_3' ? (
+        {activePhotos.length === 0 ? (
+          <div className="flex-1 rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] flex flex-col items-center justify-center text-center p-6 gap-2">
+            <div className="text-2xl" aria-hidden="true">📷</div>
+            <p className="text-base font-bold text-[#334155]">등록된 현장 사진이 없습니다</p>
+            <p className="text-sm font-medium text-[#64748B]">사진 추가 시 갤러리가 자동 배치됩니다.</p>
+          </div>
+        ) : effectiveGalleryLayout === 'hero_3' ? (
           <div className="flex-1 grid grid-cols-12 grid-rows-3 gap-3 min-h-0">
             {renderPhotoSlot(0, 'col-span-7 row-span-3')}
             {renderPhotoSlot(1, 'col-span-5 row-span-1')}

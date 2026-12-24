@@ -28,8 +28,8 @@ const POSTURE_FIELD_TAGS: Readonly<
 > = {
   income: [
     { id: 'inc_subway', label: '역세권 도보권 상권 배후수요', axis: 'location' },
-    { id: 'inc_1f_retail', label: '1층 핵심 근생 장기 임차 중', axis: 'usage' },
-    { id: 'inc_full', label: '전 층 만실 안정적 월세 구조', axis: 'usage' },
+    { id: 'inc_1f_retail', label: '1층 근생 임차 운영 중', axis: 'usage' },
+    { id: 'inc_full', label: '임대 안정적 월세 구조', axis: 'usage' },
     ...COMMON_FIELD_TAGS,
   ],
   owner_occupied: [

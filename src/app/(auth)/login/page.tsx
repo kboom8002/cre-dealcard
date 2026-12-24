@@ -66,6 +66,13 @@ function LoginFormContent() {
     }
   }, [searchParams]);
 
+  // 비밀번호 오류/유효성 실패 시 입력했던 이메일 보존
+  useEffect(() => {
+    if (state?.submittedEmail) {
+      setEmail((prev) => prev || state.submittedEmail || '');
+    }
+  }, [state?.submittedEmail]);
+
   // form 제출 시 이메일 기억 처리 및 계정 전환 캐시 정리 (server action 전 실행)
   const handleSubmit = () => {
     if (isSwitchMode) {
@@ -92,18 +99,18 @@ function LoginFormContent() {
     : '/signup';
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-7 shadow-sm text-slate-900">
-      <div className="mb-5">
-        <p className="text-sm font-bold tracking-wider text-blue-700 mb-1">
+    <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 shadow-sm text-slate-900">
+      <div className="mb-3 sm:mb-5">
+        <p className="text-sm font-bold tracking-wider text-blue-700 mb-0.5 sm:mb-1">
           {COMPANY_LEGAL_CONFIG.serviceName}
         </p>
-        <h1 className="text-2xl font-black text-slate-900 mb-1">로그인</h1>
-        <p className="text-[15px] text-slate-600">
+        <h1 className="text-2xl font-black text-slate-900 mb-0.5 sm:mb-1">로그인</h1>
+        <p className="text-sm sm:text-[15px] text-slate-600">
           공인중개사 계정으로 4대 핵심 작업공간에 접속하세요.
         </p>
       </div>
 
-      <form action={action} onSubmit={handleSubmit} className="space-y-4">
+      <form action={action} onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
         <input type="hidden" name="redirectTo" value={redirectToParam} />
 
         {/* Status Notices */}

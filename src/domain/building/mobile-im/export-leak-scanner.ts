@@ -315,6 +315,16 @@ export function buildDisclosureDenyTokens(params: {
   const broker = asRecord(params.broker) ?? asRecord(body.broker_contact) ?? {};
 
   const allowedBrokerSet = new Set<string>();
+  const rawBrokerOfficeAddresses: string[] = [];
+  for (const val of [
+    broker.office_address,
+    broker.officeAddress,
+    broker.address,
+  ]) {
+    if (typeof val === 'string' && val.trim().length >= 4) {
+      rawBrokerOfficeAddresses.push(val.trim());
+    }
+  }
   for (const val of [
     broker.office_address,
     broker.officeAddress,
@@ -336,6 +346,62 @@ export function buildDisclosureDenyTokens(params: {
     broker.email,
   ]) {
     addUniqueToken(allowedBrokerSet, val, 2);
+  }
+  // Pre-collect property raw address text so broker office road sub-tokens NEVER whitelist the subject property
+  const propertyRawAddressesLower = [
+    ssot.address,
+    ssot.road_address,
+    ssot.jibun_address,
+    body.address,
+    body.road_address,
+    body.jibun_address,
+    body.resolved_address,
+    hero.address,
+    building.address,
+    building.raw_address,
+    building.road_address,
+    building.jibun_address,
+    br.platPlc,
+    br.newPlatPlc,
+  ]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length >= 4)
+    .map((s) => s.replace(/\s+/g, '').toLowerCase());
+  const isPropertyAddressFragment = (seg: string): boolean => {
+    const compact = seg.replace(/\s+/g, '').toLowerCase();
+    if (compact.length < 3) return true;
+    return propertyRawAddressesLower.some((pa) => pa.includes(compact));
+  };
+  for (const officeAddr of rawBrokerOfficeAddresses) {
+    const normSpace = officeAddr.replace(/\s+/g, ' ').trim();
+    const compactAddr = officeAddr.replace(/\s+/g, '');
+    if (!isPropertyAddressFragment(normSpace)) {
+      addUniqueToken(allowedBrokerSet, normSpace, 4);
+      addUniqueToken(allowedBrokerSet, compactAddr, 4);
+    }
+    // Extract sub-road variants like "당산로 41길 11", "당산로41길 11", "41길 11" so XML run splits/spacing never false-positive
+    for (const m of normSpace.matchAll(
+      /([가-힣0-9]{2,15}(?:대로|로))\s*(\d+\s*길)\s*(\d+(?:-\d+)?)/g,
+    )) {
+      const candidates = [
+        `${m[1]} ${m[2]} ${m[3]}`,
+        `${m[1]}${m[2].replace(/\s+/g, '')} ${m[3]}`,
+        `${m[1]} ${m[2]}`,
+        `${m[2]} ${m[3]}`,
+      ];
+      for (const c of candidates) {
+        if (!isPropertyAddressFragment(c)) {
+          addUniqueToken(allowedBrokerSet, c, 4);
+        }
+      }
+    }
+    for (const m of normSpace.matchAll(
+      /([가-힣0-9]{2,15}(?:대로|번길|로|길))\s+(\d+(?:-\d+)?)/g,
+    )) {
+      const c = `${m[1]} ${m[2]}`;
+      if (!isPropertyAddressFragment(c)) {
+        addUniqueToken(allowedBrokerSet, c, 4);
+      }
+    }
   }
   const allowedBrokerTokens = Array.from(allowedBrokerSet).sort((a, b) => b.length - a.length);
 
@@ -789,8 +855,19 @@ function decodeXmlEntities(s: string): string {
 function redactAllowedBrokerText(text: string, allowedTokens: readonly string[]): string {
   let out = text;
   for (const tok of allowedTokens) {
-    if (tok.length >= 3 && out.includes(tok)) {
+    if (tok.length < 3) continue;
+    if (out.includes(tok)) {
       out = out.split(tok).join(' __BROKER_SAFE__ ');
+      continue;
+    }
+    // Flexible whitespace match for Korean broker statutory addresses split across PPTX XML runs
+    if (/\s/.test(tok) && tok.length >= 6) {
+      const flexPattern = tok
+        .trim()
+        .split(/\s+/)
+        .map((part) => escapeRegExp(part))
+        .join('\\s*');
+      out = out.replace(new RegExp(flexPattern, 'g'), ' __BROKER_SAFE__ ');
     }
   }
   return out;
@@ -1424,14 +1501,53 @@ export async function scanPdfBufferForLeaks(
   };
 }
 
+function formatLeakCategoryKo(category: ExportLeakHit['category']): string {
+  switch (category) {
+    case 'addressDetail':
+      return '상세 지번·도로명';
+    case 'buildingName':
+      return '건물명';
+    case 'tenantName':
+      return '임차 상호';
+    case 'ownerPhone':
+      return '소유주 연락처';
+    case 'privateMemo':
+      return '비공개 메모';
+    case 'detailLotPattern':
+      return '상세 지번·도로명 패턴';
+    case 'testPrivateCanary':
+      return '비공개 식별자';
+    default:
+      return '비공개 항목';
+  }
+}
+
+function formatLeakLocationKo(location: string): string {
+  const slideM = location.match(/slide(\d+)/i);
+  if (slideM) return `${slideM[1]}면`;
+  const pageM = location.match(/page(\d+)/i);
+  if (pageM) return `${pageM[1]}쪽`;
+  if (/metadata|core\.xml|app\.xml/i.test(location)) return '문서 정보';
+  return location;
+}
+
 export function buildExportLeakBlockedPayload(scan: ExportLeakScanResult) {
+  const uniqueDetails = Array.from(
+    new Set(
+      scan.hits.slice(0, 6).map(
+        (h) => `${formatLeakLocationKo(h.location)} ${formatLeakCategoryKo(h.category)}`,
+      ),
+    ),
+  );
+  const detailSuffix = uniqueDetails.length > 0 ? ` (${uniqueDetails.join(', ')})` : '';
+  const baseReason = scan.reason
+    ? `${scan.reason.replace(/\.$/, '')}${detailSuffix}.`
+    : `공개 범위를 확인할 수 없거나 비공개 정보가 남아 있어 파일을 만들지 않았어요${detailSuffix}.`;
   return {
     ok: false,
     error: scan.errorCode || 'EXPORT_LEAK_DETECTED',
     code: scan.errorCode || 'EXPORT_LEAK_DETECTED',
-    reason:
-      scan.reason ||
-      '공개 범위를 확인할 수 없거나 비공개 정보가 남아 있어 파일을 만들지 않았어요.',
+    reason: baseReason,
     suggestion: '공개 설정 확인하기 후 다시 받을 수 있어요.',
     format: scan.format,
     violationCount: scan.hits.length,

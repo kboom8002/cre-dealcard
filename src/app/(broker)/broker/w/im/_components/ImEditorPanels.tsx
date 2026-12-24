@@ -1618,6 +1618,28 @@ export function ImEditorPanels({
                 </div>
               </div>
 
+              {(() => {
+                const landNum = Number(String(landAreaSqm || "").replace(/,/g, ""));
+                const offWonSqm = Number(currentItem?.officialLandPricePerSqm || 0);
+                const officialTotalManwon =
+                  landNum > 0 && offWonSqm > 0 ? (landNum * offWonSqm) / 10_000 : 0;
+                if (
+                  officialTotalManwon > 0 &&
+                  askingPriceManwon > 0 &&
+                  askingPriceManwon < officialTotalManwon * 0.5
+                ) {
+                  return (
+                    <div
+                      data-testid="im-official-land-price-sanity-warning"
+                      role="alert"
+                      className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-950 break-keep"
+                    >
+                      희망 매매가가 공시지가 총액의 50% 미만입니다. 선택된 지번·필지 면적이 맞는지 확인해 주세요.
+                    </div>
+                  );
+                }
+                return null;
+              })()}
               {askingPriceManwon >= 1 && askingPriceManwon < 10_000 && (
                 <div
                   data-testid="im-price-unit-warning"
@@ -3870,7 +3892,7 @@ export function ImEditorPanels({
                   type="button"
                   data-testid="im-photo-undo-delete-btn"
                   onClick={onUndoDeletePhoto}
-                  className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] text-white text-sm font-bold hover:bg-[#1E40AF] cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-md border border-slate-400 bg-white text-[#0F172A] text-sm font-bold hover:bg-slate-50 cursor-pointer"
                 >
                   되돌리기
                 </button>

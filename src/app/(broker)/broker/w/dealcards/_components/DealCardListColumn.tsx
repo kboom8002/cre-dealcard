@@ -286,10 +286,10 @@ export function DealCardListColumn({
             aria-current={isSelected ? "true" : undefined}
             className="min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E40AF] rounded"
           >
-            {/* Line 1: 관리명/제목 (모바일 21px에서도 최대 2줄 허용해 동명 매물 구분 보존) */}
+            {/* Line 1: 관리명/제목 (1줄 고정으로 3줄 밀림 및 배지 잘림 방지) */}
             <div
               title={line1Text}
-              className={`block w-full min-w-0 line-clamp-2 text-base font-bold break-keep leading-snug ${
+              className={`block w-full min-w-0 line-clamp-1 text-base font-bold break-keep leading-snug ${
                 isSelected ? "text-[#1E40AF]" : "text-[#0F172A]"
               }`}
             >
@@ -309,12 +309,12 @@ export function DealCardListColumn({
             )}
 
             {/* Line 3: 상태 + 날짜 */}
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span
                   data-testid={`dealcard-status-badge-${item.id}`}
                   title={statusTitle}
-                  className={`inline-flex items-center gap-1 font-semibold ${statusBadgeClass}`}
+                  className={`inline-flex items-center gap-1 font-semibold whitespace-nowrap shrink-0 ${statusBadgeClass}`}
                 >
                   {simpleStatus.tone === "warn" && <span aria-hidden="true">▲</span>}
                   <span>{simpleStatus.label}</span>
@@ -322,7 +322,7 @@ export function DealCardListColumn({
                 {draftWarningLabel && (
                   <span
                     data-testid={`dealcard-draft-warning-${item.id}`}
-                    className="inline-flex items-center gap-1 rounded-[6px] bg-rose-50 px-1.5 py-0.5 text-sm font-semibold text-[#B91C1C]"
+                    className="inline-flex items-center gap-1 rounded-[6px] bg-rose-50 px-1.5 py-0.5 text-sm font-semibold text-[#B91C1C] whitespace-nowrap shrink-0"
                   >
                     <span aria-hidden="true">▲</span>
                     <span>{draftWarningLabel}</span>
@@ -331,7 +331,7 @@ export function DealCardListColumn({
               </div>
               <span
                 data-testid={`dealcard-item-${item.id}-date`}
-                className="ml-auto text-sm font-semibold tabular-nums text-[#64748B]"
+                className="ml-auto text-sm font-semibold tabular-nums text-[#64748B] whitespace-nowrap shrink-0"
               >
                 {formatHumanListTime(itemDate)}
               </span>

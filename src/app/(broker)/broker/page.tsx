@@ -4,6 +4,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { AggregatedBrokerHomeData } from "@/domain/broker/home-aggregated";
 import { BrokerHomeInstantShell } from "./_components/BrokerHomeInstantShell";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: { absolute: "중개사 홈 | 크리딜" },
   description: "중개인 전용 4대 업무 허브 — 딜카드, 기본 IM, 뉴스레터, 고객 소통함을 한눈에.",

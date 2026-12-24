@@ -72,6 +72,37 @@ export async function POST(req: NextRequest) {
 
     const supabase = createServiceClient();
 
+    // P01-F11: Exclude owner broker self-views from buyer tracking events
+    const trimmedDealId = dealId.trim().slice(0, 128);
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedDealId)) {
+      try {
+        const { getServerViewer } = await import('@/lib/server-viewer');
+        const viewer = await getServerViewer();
+        if (viewer?.userId) {
+          const { data: ownerRow } = await supabase
+            .from('buildings')
+            .select('owner_id')
+            .eq('id', trimmedDealId)
+            .maybeSingle();
+          if (ownerRow && (ownerRow as { owner_id?: string | null }).owner_id === viewer.userId) {
+            return NextResponse.json({ ok: true, skippedSelfView: true }, { status: 200 });
+          }
+          const { data: wsRow } = await supabase
+            .from('workspace_items')
+            .select('owner_id')
+            .eq('owner_id', viewer.userId)
+            .or(`id.eq.${trimmedDealId},building_id.eq.${trimmedDealId}`)
+            .limit(1)
+            .maybeSingle();
+          if (wsRow) {
+            return NextResponse.json({ ok: true, skippedSelfView: true }, { status: 200 });
+          }
+        }
+      } catch {
+        // Non-blocking: fail open to anonymous tracking
+      }
+    }
+
     // Fire-and-forget: 큐 삽입만 하고 즉시 응답 (Rule 26: .then(onFulfilled, onRejected))
     supabase
       .from('track_event')

@@ -725,7 +725,7 @@ export function ImSlideVisualCard({
                     <p className="text-sm font-extrabold text-[#0F172A] leading-snug break-keep">
                       {slide.summary}
                     </p>
-                    <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 truncate max-w-full">
+                    <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate max-w-full">
                       {[
                         gfaSqm ? `연면적 ${gfaSqm}㎡` : "",
                         totalRentManwon > 0 ? `월세 ${totalRentManwon.toLocaleString()}만 원` : "",
@@ -845,7 +845,7 @@ export function ImSlideVisualCard({
                           backgroundColor: meta.cardBg,
                           borderColor: meta.cardBorder,
                         }}
-                        className="rounded border px-1 py-0.5 flex items-center justify-between gap-0.5 text-[10px]"
+                        className="rounded border px-1 py-0.5 flex items-center justify-between gap-0.5 text-sm"
                       >
                         <span className="font-bold text-[#0F172A] truncate">
                           {sig.label}
@@ -888,7 +888,7 @@ export function ImSlideVisualCard({
                 {slide.summary}
               </p>
               {zoning && (
-                <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 truncate max-w-full">
+                <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate max-w-full">
                   용도지역: {zoning}
                 </span>
               )}
@@ -944,7 +944,7 @@ export function ImSlideVisualCard({
                         backgroundColor: meta.cardBg,
                         borderColor: meta.cardBorder,
                       }}
-                      className="rounded border px-1.5 py-0.5 flex items-center justify-between gap-1 text-[11px]"
+                      className="rounded border px-1.5 py-0.5 flex items-center justify-between gap-1 text-sm"
                     >
                       <span className="font-bold text-[#0F172A] truncate">
                         {sig.label}
@@ -968,11 +968,11 @@ export function ImSlideVisualCard({
       </div>
 
       {!hasRentRollFooter && (
-        <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-sm shrink-0">
-          <span className="text-[#065F46] font-extrabold truncate">
+        <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-sm shrink-0">
+          <span className="text-[#065F46] font-extrabold break-keep">
             {slide.metric}
           </span>
-          <span className="text-slate-500 text-sm truncate max-w-[180px] text-right">
+          <span className="text-slate-600 text-sm text-right break-keep">
             {brokerageName || "전담 중개사무소"}
           </span>
         </div>

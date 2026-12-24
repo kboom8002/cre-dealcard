@@ -3161,14 +3161,14 @@ function ImWorkspaceInner() {
     );
     if (
       !(isPublishedDirty && exportEditionScope === "published") &&
-      !guardUnsavedPhotosForPublishOrExport("10면 슬라이드 편집")
+      !guardUnsavedPhotosForPublishOrExport("슬라이드 편집")
     ) {
       return;
     }
     const target =
       isPublishedDirty && exportEditionScope === "published" && UUID_REGEX.test(existingBid)
         ? { buildingId: existingBid, documentId: currentItem.documentId }
-        : await ensureProvisionedImTarget("10면 슬라이드 편집", {
+        : await ensureProvisionedImTarget("슬라이드 편집", {
             forceDraft: isPublishedDirty,
           });
     if (target) {
@@ -4809,7 +4809,9 @@ function ImWorkspaceInner() {
                   onClick={handleOpenStudio}
                   className="w-full min-h-[44px] px-3 py-2 rounded-md border border-[#64748B] bg-white hover:bg-slate-50 text-left text-sm font-bold text-[#0F172A] cursor-pointer disabled:opacity-50"
                 >
-                  10면 슬라이드 편집 (Studio)
+                  {basicImSlides.length > 0
+                    ? `${basicImSlides.length}면 슬라이드 편집 (Studio)`
+                    : "슬라이드 편집 (Studio)"}
                 </button>
               </div>
             </div>
@@ -5233,14 +5235,33 @@ function ImWorkspaceInner() {
             onSyncDealCardArea={() => void handleSyncDealCardAreaAndRetry()}
             onDetachAsNewIm={handleDetachAsNewIm}
             onRefreshStaleHighlights={() => void handleRefreshStaleHighlightsFrom422()}
-            onAutoMaskAndRetryPptx={() => {
+            onAutoMaskAndRetryPptx={async () => {
               const maskLotInline = (raw: string) =>
                 raw
                   .replace(/\s*\([^)]*(?:빌딩|타워|프라자|플라자|센터|오피스텔)[^)]*\)/g, "")
+                  .replace(
+                    /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9.·-]{2,14}\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)/gi,
+                    (m) => {
+                      const base = m
+                        .replace(/\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i, "")
+                        .trim();
+                      if (
+                        !base ||
+                        /^(?:올근생|근생|꼬마|신축|신축급|수익형|수익|상업용|업무용|업무시설|오피스|사옥형|사옥용|임대형|개발형|투자형|밸류애드|리모델링|코너|역세권|초역세권|역도보권|대로변|소형|중소형|대형|메디컬|근린생활|근린생활시설|근린상가|상가|매각|임대|공실|일부공실|전층공실|부분공실|만실|명도|단독|복합|구축|주거용|다세대|해당|본건|샘플|예시|테스트)$/.test(base) ||
+                        /^[가-힣0-9]{1,10}(?:동(?:\d+가)?|구|시|군|읍|면|리|역|역세권|도보권)$/.test(base)
+                      ) {
+                        return m;
+                      }
+                      return "빌딩";
+                    },
+                  )
                   .replace(/\b(?:산\s*)?\d{1,4}-\d{1,4}\b/g, "")
+                  .replace(/빌딩(?:\s+빌딩)+/g, "빌딩")
                   .replace(/\s{2,}/g, " ")
                   .trim();
-              const nextTitle = maskLotInline(imTitle || "") || `${address.split(/\s+/).slice(0, 3).join(" ")} 빌딩 제안서`.trim();
+              const nextTitle =
+                maskLotInline(imTitle || "") ||
+                `${address.split(/\s+/).slice(0, 3).join(" ")} 빌딩 제안서`.trim();
               const nextHighlights = axiosHighlights.map((h) => ({
                 ...h,
                 headline: maskLotInline(h.headline || ""),
@@ -5249,18 +5270,51 @@ function ImWorkspaceInner() {
                   ? { bullets: h.bullets.map((b) => maskLotInline(b)) }
                   : {}),
               }));
+              const nextHandover = maskLotInline(handoverNote || "");
+              const nextClosing = maskLotInline(brokerExtrasForm.closingLine || "");
               setImTitle(nextTitle);
               setAxiosHighlights(nextHighlights);
-              syncCurrentItemPatch({ title: nextTitle, axiosHighlights: nextHighlights });
+              setHandoverNote(nextHandover);
+              setBrokerExtrasForm((prev) => ({ ...prev, closingLine: nextClosing }));
+              const patch = {
+                title: nextTitle,
+                axiosHighlights: nextHighlights,
+                handoverNote: nextHandover,
+                closingLine: nextClosing,
+              };
+              syncCurrentItemPatch(patch);
+              const activeItem = currentItem;
+              if (activeItem) {
+                try {
+                  const targetBid = activeItem.buildingId || activeItem.id;
+                  const res = await fetch("/api/broker/workspace/summary", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: "upsert_im",
+                      buildingId: targetBid,
+                      imId: activeItem.id,
+                      imItem: { ...activeItem, ...patch },
+                    }),
+                  });
+                  if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                  }
+                } catch {
+                  showUndoToast({
+                    message: "자동 가림 내용을 서버에 저장하지 못했어요. [저장] 후 다시 시도해 주세요.",
+                    variant: "warning",
+                  });
+                  return;
+                }
+              }
               setActionAlert(null);
               setActionAlertCode(null);
               showUndoToast({
-                message: "비공개 지번·건물명을 자동 가림 처리했습니다. 발표자료(PPTX)를 다시 받습니다.",
+                message: "비공개 지번·건물명을 자동 가림 저장했습니다. 발표자료(PPTX)를 다시 받습니다.",
                 variant: "success",
               });
-              window.setTimeout(() => {
-                void handleDownloadPptx();
-              }, 200);
+              await handleDownloadPptx();
             }}
             onClearActionAlert={() => {
               setActionAlert(null);

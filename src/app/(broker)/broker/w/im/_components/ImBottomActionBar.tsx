@@ -164,20 +164,20 @@ export function ImBottomActionBar({
               data-testid="im-edition-selector-row"
               className={`${
                 showMobileExportDisclosure || exportOpen ? "flex" : "hidden xl:flex"
-              } items-center justify-between gap-2 px-1.5 py-1 rounded-md bg-white border border-[#E2E8F0]`}
+              } flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2 px-2 py-1.5 rounded-md bg-white border border-[#E2E8F0]`}
             >
               <label
                 htmlFor="im-pptx-edition-select"
                 className="text-sm font-bold text-[#334155] whitespace-nowrap shrink-0"
               >
-                PPTX 지면 에디션
+                발표자료 디자인
               </label>
               <select
                 id="im-pptx-edition-select"
                 data-testid="im-pptx-edition-select"
                 value={selectedEdition}
                 onChange={(e) => onChangeEdition(e.target.value as EditorialEditionId)}
-                className="min-h-[44px] flex-1 max-w-[230px] px-2 py-1 rounded-md border border-[#64748B] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
+                className="min-h-[44px] w-full sm:flex-1 sm:max-w-[230px] min-w-0 px-2 py-1 rounded-md border border-[#64748B] bg-white text-base sm:text-sm font-bold text-[#0F172A] cursor-pointer"
               >
                 {EDITORIAL_EDITION_IDS.map((edId) => (
                   <option key={edId} value={edId}>

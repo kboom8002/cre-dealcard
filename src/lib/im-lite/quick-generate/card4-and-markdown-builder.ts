@@ -575,7 +575,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `- **핵심 입지**: ${defaultPoints[0]}`,
         `- **수익 안정성**: ${defaultPoints[1]}`,
         `- **투자 매력**: ${defaultPoints[2]}`,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'location_access',
@@ -593,7 +593,9 @@ export function buildSsotSummaryAndPptxSections(params: {
                 : ''
             } 역세권 동선으로 출퇴근 및 방문객 접근성이 우수합니다.`
           : `- **대중교통 접근성**: 주요 지하철역 및 간선 대중교통 노선 인접 입지로 직장인·상권 유동인구 유입이 원활합니다.`,
-        `- **도로 및 가시성**: 전면 도로 접면이 양호하여 차량 진출입과 상업적 가시성이 확보되어 있습니다.`,
+        liveLocationPoi?.roadCondition
+          ? `- **도로 및 가시성**: ${String(liveLocationPoi.roadCondition).trim()}`
+          : '',
         liveLocationPoi?.poiCounts &&
         Number(liveLocationPoi.poiCounts.cafe || 0) +
           Number(liveLocationPoi.poiCounts.restaurant || 0) >
@@ -607,7 +609,7 @@ export function buildSsotSummaryAndPptxSections(params: {
                 : ''
             }가 밀집된 활성 상권으로 임차 수요가 견고합니다.`
           : `- **배후 상권**: 업무·상업·주거 배후수요가 결합된 권역으로 임차 수요가 견고합니다.`,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'site_analysis',
@@ -619,7 +621,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 지목 / 대지면적 | ${resolvedLandCategory} / ${effectiveLandSqm.toLocaleString()}㎡ (${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평) |`,
         `| 용도지역 | ${effectiveZoning} |`,
         `| 개별공시지가 | ${effectiveOfficialLandPriceWonSqm > 0 ? `㎡당 ${effectiveOfficialLandPriceWonSqm.toLocaleString()}원` : '국토교통부 개별공시지가 고시 기준'} |`,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'lease_status',
@@ -630,7 +632,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `- **임대 현황**: 총 ${mappedFloorLeases.length}개 호실 (${ssotSummary.vacancy_signal})`,
         ``,
         rentTableLines,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'income_analysis',
@@ -644,7 +646,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 월 임대수익 / 연 임대수익 | 월 ${effectiveMonthlyRentManwon.toLocaleString()}만원 / 연 ${(effectiveMonthlyRentManwon * 12).toLocaleString()}만원 | 관리비 별도 |`,
         `| 임대수익률 / 자본환원율(Cap Rate) | 연 ${grossYieldPct.toFixed(2)}% / Cap Rate ${capRatePct.toFixed(2)}% | 보증금 차감 총수익률 · NOI 기준 |`,
         `| 토지 평당가 / 연면적 평당가 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 / 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 대지 ${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평 기준 |`,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'comparable_analysis',
@@ -689,7 +691,7 @@ export function buildSsotSummaryAndPptxSections(params: {
                       ).toFixed(2)}배 | 토지 호가 / 공시지가 비율 |`,
                     ]
                   : []),
-              ].join('\n'),
+              ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'risk_check',
@@ -704,7 +706,7 @@ export function buildSsotSummaryAndPptxSections(params: {
             : elevators > 0
               ? `- **시설 및 실사 체크**: 승강기 ${elevators}대 확보 (현장 실사 시 내·외관 및 주요 설비 상태 점검)`
               : `- **시설 및 실사 체크**: 현장 실사 시 내·외관 마감 및 전기·기계·소방 설비 관리 상태 점검 권장`,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'investment_thesis',
@@ -713,7 +715,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `- **입지 경쟁력**: ${defaultPoints[0]}`,
         `- **현금흐름 안정성**: ${defaultPoints[1]}`,
         `- **수익률 및 가치 상승**: ${defaultPoints[2]}`,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
     {
       section_type: 'next_steps',
@@ -722,7 +724,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `- **1단계 (투자의향서 접수)**: 매입 조건 및 자금 일정 검토`,
         `- **2단계 (현장 실사 및 임대차 확인)**: 층별 임대차 계약서 및 시설 실사`,
         `- **3단계 (본계약 및 잔금)**: 매매계약 체결 및 소유권 이전 등기`,
-      ].join('\n'),
+      ].filter(Boolean).join('\n'),
     },
   ];
 
@@ -1022,9 +1024,16 @@ export function mergeExistingCompanionCard4(params: {
       ? healedExistingRegion
       : generatedCard4.region;
 
+  const existingPosture = existingPayload.posture;
+  const existingPriceBand =
+    typeof existingPayload.priceBand === 'string' && existingPayload.priceBand.trim()
+      ? existingPayload.priceBand.trim()
+      : '';
   const mergedDraft = {
     ...existingPayload,
     ...generatedCard4,
+    ...(existingPosture ? { posture: existingPosture } : {}),
+    ...(existingPriceBand ? { priceBand: existingPriceBand } : {}),
     region: preservedRegion,
     use: preservedUse,
     ...(preservedHeadline ? { headline: preservedHeadline } : {}),

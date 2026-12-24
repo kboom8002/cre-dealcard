@@ -1,6 +1,10 @@
 "use client";
 
 import React from "react";
+import {
+  formatImPublicTitle,
+  maskImAddressToDong,
+} from "@/domain/building/mobile-im/disclosure-policy";
 
 interface KakaoStaticMapProps {
   lat: number;
@@ -31,8 +35,19 @@ export function KakaoStaticMap({
   const cleanAddrQuery = stripAddressParenthetical(addressQuery);
   const effectiveBlind =
     isBlind ?? /\*\*\*|비공개|블라인드|일대/.test(`${name} ${addressQuery || ""}`);
-  const areaSearchQuery = cleanAddrQuery || name.replace(/\s*\*+\s*/g, " ").trim() || "서울";
-  const kakaoLabel = cleanAddrQuery || name;
+  const blindPolicy = { hideAddressDetail: true, hideBuildingName: true, hideTenantNames: true };
+  const safeBlindAreaQuery = formatImPublicTitle(
+    maskImAddressToDong(cleanAddrQuery || name, blindPolicy),
+    blindPolicy,
+  )
+    .replace(/\s*(?:빌딩|건물|상가|매물|제안서|근린생활시설|업무시설)\s*$/g, "")
+    .replace(/\s*\*+\s*/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim() || "서울";
+  const areaSearchQuery = effectiveBlind
+    ? safeBlindAreaQuery
+    : cleanAddrQuery || name.replace(/\s*\*+\s*/g, " ").trim() || "서울";
+  const kakaoLabel = effectiveBlind ? safeBlindAreaQuery : cleanAddrQuery || name;
   const kakaoMapLink = effectiveBlind
     ? `https://map.kakao.com/link/search/${encodeURIComponent(areaSearchQuery)}`
     : `https://map.kakao.com/link/map/${encodeURIComponent(kakaoLabel)},${lat},${lng}`;
@@ -72,7 +87,7 @@ export function KakaoStaticMap({
           href={kakaoMapLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#FEE500] hover:bg-[#FDD835] text-[#3C1E1E] text-[13px] leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
+          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#FEE500] hover:bg-[#FDD835] text-[#3C1E1E] text-sm leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
         >
           <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C6.48 2 2 5.82 2 10.5c0 2.95 1.95 5.55 4.88 7.04-.15.57-.78 2.96-.81 3.13 0 0-.02.12.06.17.08.04.17.01.17.01.22-.03 2.58-1.71 3.66-2.43.64.09 1.33.14 2.04.14 5.52 0 10-3.82 10-8.56C22 5.82 17.52 2 12 2z" />
@@ -83,9 +98,9 @@ export function KakaoStaticMap({
           href={naverMapLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#03C75A] hover:bg-[#02B351] text-white text-[13px] leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
+          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#03C75A] hover:bg-[#02B351] text-white text-sm leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
         >
-          <span className="font-extrabold text-[13px] leading-none shrink-0">N</span>
+          <span className="font-extrabold text-sm leading-none shrink-0">N</span>
           {effectiveBlind ? "네이버지도 보기" : "네이버 지도"}
         </a>
       </div>

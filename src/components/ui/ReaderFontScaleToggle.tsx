@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
-  FONT_SCALE_STORAGE_KEY,
-  LEGACY_FONT_SCALE_STORAGE_KEY,
-  FONT_SCALE_EVENT,
   isValidFontScale,
   type UiFontScale,
 } from "@/components/workspace/FontScaleToggle";
+
+export const READER_FONT_SCALE_STORAGE_KEY = "credeal-reader-font-scale-v1";
+const READER_FONT_SCALE_EVENT = "credeal:reader-font-scale-change";
 
 export interface ReaderFontScaleToggleProps {
   variant?: "light" | "dark";
@@ -43,16 +43,16 @@ export function ReaderFontScaleToggle({
   className = "",
 }: ReaderFontScaleToggleProps) {
   const [scale, setScale] = useState<UiFontScale>("normal");
+  const prevWorkspaceScaleRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const htmlEl = document.documentElement;
-    let resolved: UiFontScale | null = null;
+    prevWorkspaceScaleRef.current = htmlEl.dataset.fontScale;
+    let resolved: UiFontScale = "normal";
 
     try {
-      const saved =
-        window.localStorage.getItem(FONT_SCALE_STORAGE_KEY) ||
-        window.localStorage.getItem(LEGACY_FONT_SCALE_STORAGE_KEY);
+      const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
       if (isValidFontScale(saved)) {
         resolved = saved;
       }
@@ -60,17 +60,8 @@ export function ReaderFontScaleToggle({
       // ignore storage failure
     }
 
-    if (!resolved) {
-      const attr = htmlEl.dataset.fontScale;
-      if (isValidFontScale(attr)) {
-        resolved = attr;
-      }
-    }
-
-    if (resolved) {
-      setScale(resolved);
-      htmlEl.dataset.fontScale = resolved;
-    }
+    setScale(resolved);
+    htmlEl.dataset.fontScale = resolved;
 
     const onSync = (e: Event) => {
       const next = (e as CustomEvent<UiFontScale>).detail;
@@ -78,22 +69,15 @@ export function ReaderFontScaleToggle({
         setScale(next);
       }
     };
-    window.addEventListener(FONT_SCALE_EVENT, onSync);
-
-    let observer: MutationObserver | null = null;
-    if (typeof MutationObserver !== "undefined") {
-      observer = new MutationObserver(() => {
-        const attr = htmlEl.dataset.fontScale;
-        if (isValidFontScale(attr)) {
-          setScale((prev) => (prev === attr ? prev : attr));
-        }
-      });
-      observer.observe(htmlEl, { attributes: true, attributeFilter: ["data-font-scale"] });
-    }
+    window.addEventListener(READER_FONT_SCALE_EVENT, onSync);
 
     return () => {
-      window.removeEventListener(FONT_SCALE_EVENT, onSync);
-      observer?.disconnect();
+      window.removeEventListener(READER_FONT_SCALE_EVENT, onSync);
+      if (prevWorkspaceScaleRef.current && isValidFontScale(prevWorkspaceScaleRef.current)) {
+        htmlEl.dataset.fontScale = prevWorkspaceScaleRef.current;
+      } else {
+        htmlEl.dataset.fontScale = "normal";
+      }
     };
   }, []);
 
@@ -105,14 +89,13 @@ export function ReaderFontScaleToggle({
     }
     if (typeof window !== "undefined") {
       try {
-        window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, next);
-        window.localStorage.setItem(LEGACY_FONT_SCALE_STORAGE_KEY, next);
+        window.localStorage.setItem(READER_FONT_SCALE_STORAGE_KEY, next);
       } catch {
         // ignore storage failure
       }
       try {
         window.dispatchEvent(
-          new CustomEvent<UiFontScale>(FONT_SCALE_EVENT, { detail: next })
+          new CustomEvent<UiFontScale>(READER_FONT_SCALE_EVENT, { detail: next })
         );
       } catch {
         // ignore CustomEvent failure

@@ -532,12 +532,12 @@ export function buildLiveTrendAnalyses(
       : "비교 불가";
   const isNoData = c1.count === 0 && p1.count === 0;
   const isDelayed = Boolean(input.delayedUpstream) || input.completenessOverride === "missing";
-  const isProvisionalZeroWindow =
+  const isProvisionalIncompleteWindow =
     !isDelayed &&
     !isNoData &&
     c1.completeness === "provisional" &&
-    c1.count === 0 &&
-    p1.count > 0;
+    p1.count > 0 &&
+    (c1.count === 0 || (p1.totalKrw > 0 && (c1.totalKrw - p1.totalKrw) / p1.totalKrw <= -0.5));
 
   const curEok = Math.round(c1.totalKrw / 100_000_000);
   const prevEok = Math.round(p1.totalKrw / 100_000_000);
@@ -557,8 +557,8 @@ export function buildLiveTrendAnalyses(
     ? `${regionLabel} ${curLabel} 실거래 원장 수집이 지연돼 현재 집계를 보류했습니다.`
     : isNoData
       ? `${regionLabel} ${popShort} 구간에서 ${prevLabel}·${curLabel} 확정 통건물 거래가 확인되지 않았습니다.`
-      : isProvisionalZeroWindow
-        ? `${regionLabel} ${curLabel}은 신고 기한(계약 후 30일) 내 집계 중(현재 확인 0건)이며, ${prevLabel} 확정 거래는 ${prevEok.toLocaleString("ko-KR")}억 원(${p1.count}건)입니다.`
+      : isProvisionalIncompleteWindow
+        ? `${regionLabel} ${curLabel}은 신고 기한(계약 후 30일) 내 잠정 집계 중(현재 확인 ${c1.count}건)이며, ${prevLabel} 확정 거래는 ${prevEok.toLocaleString("ko-KR")}억 원(${p1.count}건)입니다.`
         : excludeLargest
           ? `${regionLabel} 두 기간 최고가 1건씩 제외 시 ${curLabel} 거래액은 ${curExEok.toLocaleString("ko-KR")}억 원으로 ${prevLabel}보다 ${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 ${diffExEok >= 0 ? "늘었습니다" : "적습니다"}.`
           : `${regionLabel} ${curLabel} 거래액은 ${curEok.toLocaleString("ko-KR")}억 원(${c1.count}건)으로 ${prevLabel}(${prevEok.toLocaleString("ko-KR")}억 원·${p1.count}건) 대비 ${curEok === prevEok ? "변동이 없었습니다" : `${Math.abs(curEok - prevEok).toLocaleString("ko-KR")}억 원 ${curEok > prevEok ? "늘었습니다" : "줄었습니다"}`}.`;
@@ -576,8 +576,8 @@ export function buildLiveTrendAnalyses(
       ? `${regionLabel} 실거래 자료 수집이 지연되고 있습니다`
       : isNoData
         ? `${regionLabel} ${popShort} 통건물 실거래가 0건입니다`
-        : isProvisionalZeroWindow
-          ? `${regionLabel} ${curLabel} 신고 집계 중 (확인 0건)`
+        : isProvisionalIncompleteWindow
+          ? `${regionLabel} ${curLabel} 신고 집계 진행 중 (현재 ${c1.count}건 확인)`
           : excludeLargest
             ? `최고가 1건씩 빼면 ${diffExEok >= 0 ? `${diffExEok.toLocaleString("ko-KR")}억 원 증가` : `${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 적습니다`}`
             : `거래액은 ${curEok >= prevEok ? `${(curEok - prevEok).toLocaleString("ko-KR")}억 원 늘고` : `${(prevEok - curEok).toLocaleString("ko-KR")}억 원 줄고`}, 건수는 ${c1.count - p1.count >= 0 ? `${c1.count - p1.count}건 늘었습니다` : `${Math.abs(c1.count - p1.count)}건 줄었습니다`}`,
@@ -585,17 +585,17 @@ export function buildLiveTrendAnalyses(
       ? "국토교통부 실거래 연동 확인 뒤 다시 불러와 주세요."
       : isNoData
         ? "계약일 기준 · 다른 권역 수치로 채우지 않고 0건 상태를 그대로 표시합니다."
-        : isProvisionalZeroWindow
-          ? `계약 후 30일 신고 기한이 남아 있어 추세 판단을 보류합니다 · ${prevLabel} ${p1.count}건(${formatEokManwon(prevDisplayKrw)})`
+        : isProvisionalIncompleteWindow
+          ? `계약 후 30일 신고 기한 내 잠정 집계로 전월 대비 증감률 비교를 보류합니다 · ${prevLabel} 확정 ${p1.count}건(${formatEokManwon(prevDisplayKrw)})`
           : `${curLabel} 최고가 거래 ${formatEokManwon(c1.largestKrw)} · ${cancelledExclusionNote}`,
     shortTitle: "거래액 집중과 최고가 제외",
     asOf: asOfIso,
-    state: isDelayed || isNoData || isProvisionalZeroWindow ? "withheld" : ledger1.contract.state,
+    state: isDelayed || isNoData || isProvisionalIncompleteWindow ? "withheld" : ledger1.contract.state,
     availabilityState: isDelayed
       ? "delayed"
       : isNoData
         ? "no_data"
-        : isProvisionalZeroWindow
+        : isProvisionalIncompleteWindow
           ? "withheld"
           : input.revisedFromLabel
             ? "revised"
@@ -615,29 +615,31 @@ export function buildLiveTrendAnalyses(
         label: excludeLargest ? `${curLabel} 거래액(최고가 제외)` : `${curLabel} 거래액`,
         value: isDelayed
           ? "수집 지연"
-          : isProvisionalZeroWindow
-            ? "신고 집계 중"
+          : isProvisionalIncompleteWindow
+            ? c1.count === 0
+              ? "신고 집계 중"
+              : `${formatEokManwon(curDisplayKrw)} (잠정)`
             : formatEokManwon(curDisplayKrw),
         deltaText: isDelayed
           ? "재조회 필요"
           : isNoData
             ? `${prevLabel} 0건 · ${curLabel} 0건`
-            : isProvisionalZeroWindow
-              ? `${prevLabel} ${p1.count}건 · ${formatEokManwon(prevDisplayKrw)}`
+            : isProvisionalIncompleteWindow
+              ? `30일 신고 기한 내 잠정치 (${prevLabel} 확정 ${formatEokManwon(prevDisplayKrw)})`
               : excludeLargest
                 ? `${prevLabel} ${formatEokManwon(prevDisplayKrw)} 대비 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원`
                 : `${periodCompareText} 대비 ${totalPctStr} (${curEok - prevEok >= 0 ? "+" : ""}${(curEok - prevEok).toLocaleString("ko-KR")}억 원)`,
-        tone: isDelayed || isNoData || isProvisionalZeroWindow ? "warn" : activeDeltaKrw >= 0 ? "positive" : "negative",
+        tone: isDelayed || isNoData || isProvisionalIncompleteWindow ? "warn" : activeDeltaKrw >= 0 ? "positive" : "negative",
       },
       {
         label: `${curLabel} 거래 건수`,
-        value: isDelayed ? "수집 지연" : isProvisionalZeroWindow ? "확인 0건(잠정)" : `${c1.count}건`,
+        value: isDelayed ? "수집 지연" : isProvisionalIncompleteWindow ? `확인 ${c1.count}건(잠정)` : `${c1.count}건`,
         deltaText: isDelayed
           ? "확인 대기"
-          : isProvisionalZeroWindow
+          : isProvisionalIncompleteWindow
             ? `${prevLabel} 확정 ${p1.count}건`
             : `${periodCompareText}(${p1.count}건) 대비 ${c1.count - p1.count >= 0 ? `+${c1.count - p1.count}건` : `${c1.count - p1.count}건`}`,
-        tone: isDelayed || isProvisionalZeroWindow ? "warn" : c1.count >= p1.count ? "positive" : "negative",
+        tone: isDelayed || isProvisionalIncompleteWindow ? "warn" : c1.count >= p1.count ? "positive" : "negative",
       },
     ],
     chartTitle: excludeLargest

@@ -854,3 +854,112 @@ export function shouldEnforceRentRollYieldCompleteness(posture?: string | null):
   if (!normalized) return true;
   return !NON_INCOME_RENTROLL_YIELD_POSTURES.has(normalized);
 }
+
+export interface RentFreeEffectiveYieldSummary {
+  hasRentFree: boolean;
+  maxRentFreeMonths: number;
+  nominalAnnualRentManwon: number;
+  effectiveAnnualRentManwon: number;
+  nominalYieldPct: number | null;
+  effectiveYieldPct: number | null;
+}
+
+const RENT_FREE_MONTHS_NOTE_RE =
+  /(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제)|(?:렌트\s*프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월/i;
+
+function extractRowRentFreeMonthsPerYear(
+  row: RentRollContractRowLike & {
+    rentFreeMonthsPerYear?: number | null;
+    rentFreeMonths?: number | null;
+    rent_free_months?: number | null;
+    memo?: string | null;
+  },
+): number {
+  const explicit = Number(
+    row.rentFreeMonthsPerYear ??
+      row.rentFreeMonths ??
+      row.rent_free_months ??
+      NaN,
+  );
+  if (Number.isFinite(explicit) && explicit > 0) {
+    return Math.min(12, explicit);
+  }
+  const text = `${String(row.note ?? '')} ${String(row.memo ?? '')}`;
+  const m = text.match(RENT_FREE_MONTHS_NOTE_RE);
+  if (m) {
+    const parsed = Number(m[1] || m[2]);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.min(12, parsed);
+    }
+  }
+  return 0;
+}
+
+/**
+ * Computes nominal vs rent-free adjusted effective yield (deposit-excluded equity basis).
+ * Matches Web IM cover, Section 07, workspace preview, and PPTX slides 1:1.
+ */
+export function computeRentFreeEffectiveYieldSummary(
+  rows:
+    | ReadonlyArray<
+        RentRollContractRowLike & {
+          rentFreeMonthsPerYear?: number | null;
+          rentFreeMonths?: number | null;
+          rent_free_months?: number | null;
+          memo?: string | null;
+        }
+      >
+    | null
+    | undefined,
+  askingPriceManwon: number,
+  totalDepositManwon: number,
+): RentFreeEffectiveYieldSummary {
+  const list = Array.isArray(rows) ? rows : [];
+  let nominalAnnualRentManwon = 0;
+  let effectiveAnnualRentManwon = 0;
+  let maxRentFreeMonths = 0;
+  let hasRentFree = false;
+
+  for (const row of list) {
+    const st = resolveEffectiveRentRollStatus(row);
+    const rfMonths = extractRowRentFreeMonthsPerYear(row);
+    const textHint = `${String(row.note ?? '')} ${String(row.memo ?? '')}`;
+    if (rfMonths > 0 || /렌트\s*프리|무상\s*임대|임대료\s*면제/i.test(textHint)) {
+      hasRentFree = true;
+      if (rfMonths > maxRentFreeMonths) maxRentFreeMonths = rfMonths;
+    }
+    if (st === 'vacant' || st === 'unconfirmed' || st === 'merged_contract' || st === 'owner' || st === 'free' || st === 'jeonse') {
+      continue;
+    }
+    const monthly =
+      Number(
+        row.monthlyRentManwon ??
+          row.monthly_rent_manwon ??
+          row.rent_manwon ??
+          row.monthlyRent ??
+          row.rent ??
+          0,
+      ) || 0;
+    if (!Number.isFinite(monthly) || monthly <= 0) continue;
+    nominalAnnualRentManwon += monthly * 12;
+    effectiveAnnualRentManwon += monthly * Math.max(0, 12 - rfMonths);
+  }
+
+  const denom = askingPriceManwon - totalDepositManwon;
+  const canCompute = denom > 0 && nominalAnnualRentManwon > 0;
+  const nominalYieldPct = canCompute
+    ? Math.round(((nominalAnnualRentManwon / denom) * 100) * 100) / 100
+    : null;
+  const effectiveYieldPct = canCompute
+    ? Math.round(((effectiveAnnualRentManwon / denom) * 100) * 100) / 100
+    : null;
+
+  return {
+    hasRentFree,
+    maxRentFreeMonths,
+    nominalAnnualRentManwon: Math.round(nominalAnnualRentManwon * 100) / 100,
+    effectiveAnnualRentManwon: Math.round(effectiveAnnualRentManwon * 100) / 100,
+    nominalYieldPct,
+    effectiveYieldPct,
+  };
+}

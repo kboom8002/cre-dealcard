@@ -203,7 +203,7 @@ export function AxiosGlassIssueCard({
               {v115.kpiItems.map((k, kIdx) => (
                 <span
                   key={kIdx}
-                  className="pl-2 text-[13.5px] font-bold text-slate-900 tabular-nums"
+                  className="pl-2 text-sm font-bold text-slate-900 tabular-nums"
                   style={{ borderLeft: `3px solid ${kpiBorderColor(k.tone)}` }}
                 >
                   {applyWordJoinerGuard(k.text)}
@@ -243,10 +243,10 @@ export function AxiosGlassIssueCard({
                 return (
                   <div key={bIdx} className="space-y-1">
                     <div className="flex flex-nowrap items-baseline justify-between gap-2.5">
-                      <span className="min-w-0 text-[13px] font-semibold leading-[1.35] text-slate-800">
+                      <span className="min-w-0 text-sm font-semibold leading-[1.35] text-slate-800">
                         {bar.label}
                       </span>
-                      <span className="shrink-0 whitespace-nowrap text-[13px] font-extrabold text-slate-900 tabular-nums">
+                      <span className="shrink-0 whitespace-nowrap text-sm font-extrabold text-slate-900 tabular-nums">
                         {valLabel}
                       </span>
                     </div>
@@ -280,7 +280,7 @@ export function AxiosGlassIssueCard({
 
           {(v115.sourceRefs?.length || safeUrl) && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
-              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[12.5px] text-slate-600">
+              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-sm text-slate-600">
                 {(v115.sourceRefs ?? []).slice(0, 3).map((ref) => (
                   <a
                     key={ref.code}

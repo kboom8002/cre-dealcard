@@ -1963,6 +1963,18 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         lastBundleShareUrl: shareUrl,
       });
     }
+    try {
+      if (typeof window !== "undefined") {
+        for (let i = window.sessionStorage.length - 1; i >= 0; i -= 1) {
+          const k = window.sessionStorage.key(i);
+          if (k && k.startsWith("credeal:home-summary:v1:")) {
+            window.sessionStorage.removeItem(k);
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
 
     const nowIso = new Date().toISOString();
     const approvalEvent: RecipientEvent = {
