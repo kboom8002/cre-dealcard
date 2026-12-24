@@ -504,7 +504,22 @@ async function main() {
       metrics,
     });
 
-    // Publish DealCard by clicking presend-copy-btn
+    // Unlock blind/autosave guard inside Airlock if present, then publish DealCard
+    const safeRewriteBtn = page
+      .locator('button:has-text("안전한 문구로 바꾸기"), button:has-text("다시 저장")')
+      .first();
+    if (await safeRewriteBtn.isVisible().catch(() => false)) {
+      await safeRewriteBtn.click().catch(() => {});
+      await page.waitForTimeout(1400);
+    }
+    const safeRewriteBtn2 = page
+      .locator('button:has-text("안전한 문구로 바꾸기"), button:has-text("다시 저장")')
+      .first();
+    if (await safeRewriteBtn2.isVisible().catch(() => false)) {
+      await safeRewriteBtn2.click().catch(() => {});
+      await page.waitForTimeout(1400);
+    }
+
     const copyBtn = page.locator('[data-testid="presend-copy-btn"]:not([disabled])').first();
     if (await copyBtn.isVisible().catch(() => false)) {
       await copyBtn.click().catch(() => {});
@@ -513,7 +528,7 @@ async function main() {
         .first()
         .waitFor({ state: "visible", timeout: 15_000 })
         .catch(() => {});
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(1000);
     }
 
     const { data: dcRow } = await sb
@@ -889,25 +904,27 @@ async function main() {
       .limit(1);
     const dcShareToken = slRows?.[0]?.token || "";
 
-    await fetch(`${BASE}/api/public/gate/submit`, {
+    const activeShareToken = imShareToken || dcShareToken;
+    const gateSubmitRes = await fetch(`${BASE}/api/public/gate/submit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         dealId: imBuildingId || dealcardBuildingId,
-        ...(dcShareToken ? { shareToken: dcShareToken } : {}),
+        ...(activeShareToken ? { shareToken: activeShareToken } : {}),
         consent: true,
         formData: {
           consent: true,
           name: "김민준",
           phone: "010-2222-3333",
           entityType: "법인",
-          budgetBand: "80~100억",
-          purpose: "사옥 겸 임대",
+          budgetBand: "50~100억",
+          purpose: "임대수익",
           financing: "대출 병행",
           memo: "전세 포함 층별 렌트롤과 제안서 열람 요청드립니다.",
         },
       }),
     });
+    console.log("📨 gate/submit status:", gateSubmitRes.status);
 
     // Capture A2: Home State C (Pending Approval Rose Badge + Bottom Request Bar)
     await page.goto(`${BASE}/broker`, { waitUntil: "networkidle", timeout: 45_000 }).catch(() => {});
@@ -1103,9 +1120,17 @@ async function main() {
     });
     const incogPage = await incogCtx.newPage();
 
-    await incogPage
-      .goto(dealcardPublicUrl, { waitUntil: "networkidle", timeout: 45_000 })
-      .catch(() => {});
+    const resolvedPublicDcUrl = imBuildingId
+      ? `${BASE}/dc/${imBuildingId}`
+      : dealcardPublicUrl;
+    let dcResp = await incogPage
+      .goto(resolvedPublicDcUrl, { waitUntil: "networkidle", timeout: 45_000 })
+      .catch(() => null);
+    if (!dcResp || dcResp.status() >= 400) {
+      await incogPage
+        .goto(dealcardPublicUrl, { waitUntil: "networkidle", timeout: 45_000 })
+        .catch(() => null);
+    }
     await waitSettled(incogPage);
     const cellD1 = await measureAndCapture({
       page: incogPage,
@@ -1133,12 +1158,14 @@ async function main() {
     });
 
     await incogPage.evaluate(() => {
-      const headings = Array.from(document.querySelectorAll("h2, h3, section"));
-      const rr = headings.find((el) => /임대|렌트롤|전세/.test(el.textContent || ""));
+      const candidates = Array.from(document.querySelectorAll("h2, h3, section, div"));
+      const rr = candidates.find((el) =>
+        /임대차\s*현황|층별\s*임대|렌트롤|전세\s*3/.test((el.textContent || "").slice(0, 120)),
+      );
       if (rr) {
         rr.scrollIntoView({ behavior: "instant", block: "start" });
       } else {
-        window.scrollTo(0, 1100);
+        window.scrollTo(0, 2200);
       }
     });
     await incogPage.waitForTimeout(700);
