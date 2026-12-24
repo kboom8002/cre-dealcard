@@ -17,7 +17,7 @@ import {
   type RawMacroRow,
   type RawTransactionRow,
 } from "./fact-pack-builder";
-import { formatSmallSampleRangeOrMedian, wonPerPyFromSqm } from "./math-and-slots";
+import { wonPerPyFromSqm } from "./math-and-slots";
 import type { MyMoneyImpact } from "./my-money-calculator";
 import type { FactV11, SourceV11 } from "./types";
 
@@ -133,7 +133,7 @@ export function buildRegionalAnchorFacts(input: {
       (acc, r) => acc + BigInt(Math.round(Number(r.transaction_price ?? 0))),
       BigInt(0),
     );
-    const landPyEoks: number[] = [];
+    const landPyWons: bigint[] = [];
     let topDeal = subset[0];
     let topPrice = Number(subset[0].transaction_price ?? 0);
     for (const r of subset) {
@@ -144,15 +144,26 @@ export function buildRegionalAnchorFacts(input: {
       }
       const landSqm = Number(r.land_area ?? 0);
       if (Number.isFinite(landSqm) && landSqm > 0 && p > 0) {
-        const wpp = wonPerPyFromSqm(BigInt(Math.round(p)), landSqm);
-        landPyEoks.push(Number(wpp) / 100_000_000);
+        landPyWons.push(wonPerPyFromSqm(BigInt(Math.round(p)), landSqm));
       }
     }
 
-    const unitStat =
-      landPyEoks.length > 0
-        ? formatSmallSampleRangeOrMedian(landPyEoks, "억/평")
-        : null;
+    const sortedLandPyWons = [...landPyWons].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const unitStatLabel =
+      sortedLandPyWons.length === 0
+        ? null
+        : sortedLandPyWons.length === 1
+          ? `단일 사례 ${formatKoreanWonShort(sortedLandPyWons[0])}/평`
+          : sortedLandPyWons.length < 5
+            ? `범위 ${formatKoreanWonShort(sortedLandPyWons[0])}~${formatKoreanWonShort(sortedLandPyWons[sortedLandPyWons.length - 1])}/평(${sortedLandPyWons.length}건)`
+            : (() => {
+                const mid = Math.floor(sortedLandPyWons.length / 2);
+                const medianWon =
+                  sortedLandPyWons.length % 2 === 1
+                    ? sortedLandPyWons[mid]
+                    : (sortedLandPyWons[mid - 1] + sortedLandPyWons[mid]) / BigInt(2);
+                return `중앙값 ${formatKoreanWonShort(medianWon)}/평(${sortedLandPyWons.length}건)`;
+              })();
     const topWon = BigInt(Math.round(topPrice));
     const topLandSqm = Number(topDeal.land_area ?? 0);
     const topWpp =
@@ -176,9 +187,7 @@ export function buildRegionalAnchorFacts(input: {
     const framingTag = isStaleRef
       ? `최근 신고 집계 참고 비교(${earliestDateStr}~${latestDateStr})`
       : `최근 신고 집계(${earliestDateStr}~${latestDateStr}, 30일 신고기한 내 잠정 포함)`;
-    const unitSummary = unitStat
-      ? `, 대지 평당가 ${unitStat.label}`
-      : "";
+    const unitSummary = unitStatLabel ? `, 대지 평당가 ${unitStatLabel}` : "";
     const topSummary = `대표 사례는 ${topDeal.district ?? ""} ${topDeal.dong ?? ""} ${topDeal.usage_type ?? "통건물"} ${formatKoreanWonShort(topWon)}${topWpp ? `(대지 평당 ${formatKoreanWonShort(topWpp)})` : ""}입니다.`;
 
     facts.push({
@@ -207,7 +216,7 @@ export function buildRegionalAnchorFacts(input: {
       asOf: latestDateStr,
       amountKrw: totalWon.toString(),
       cause: null,
-      comparisonMode: isStaleRef ? "context" : "lead",
+      comparisonMode: !isStaleRef && topWon >= BigInt(10_000_000_000) ? "lead" : "context",
     });
   }
 

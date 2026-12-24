@@ -27,7 +27,10 @@ import {
   loadVerifiedMasterEnsemble,
 } from "@/domain/magazine/v10-ensemble-repository";
 import { rankAlternativeEnsembleCombos } from "@/domain/magazine/v10-alternative-combos";
-import { assembleBrokerEditionFromEnsemble } from "@/domain/magazine/v10-realtime-assembler";
+import {
+  assembleBrokerEditionFromEnsemble,
+  isV115MasterEnsemble,
+} from "@/domain/magazine/v10-realtime-assembler";
 import {
   normalizeV10Cadence,
   normalizeV10EnsembleRegionKey,
@@ -251,13 +254,16 @@ export async function POST(req: NextRequest) {
           secondaryRegionKey !== regionKey &&
           secondaryRegionKey !== "west_gyeonggi",
       );
+      const isV115 = isV115MasterEnsemble(ensemble);
       const [atomPool, secondaryEnsemble, pendingDeals] = await Promise.all([
-        loadVerifiedIssueAtoms(supabase, {
-          cadence: v10Cadence,
-          periodKey: ensemble.periodKey,
-          limit: 60,
-          strictPeriod: true,
-        }),
+        isV115
+          ? Promise.resolve([])
+          : loadVerifiedIssueAtoms(supabase, {
+              cadence: v10Cadence,
+              periodKey: ensemble.periodKey,
+              limit: 60,
+              strictPeriod: true,
+            }),
         shouldLoadSecondary && secondaryRegionKey
           ? loadVerifiedMasterEnsemble(supabase, {
               cadence: v10Cadence,

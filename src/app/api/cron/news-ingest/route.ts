@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { crawlCreNews, ingestGlobalReports } from "@/domain/external/market-crawlers";
 import { collectOpenDartCreEvents } from "@/domain/external/opendart-cre-collector";
 import { collectSeoulUrbanPlanEvents } from "@/domain/external/seoul-urban-plan-collector";
+import { persistPrimaryEventsToExternalNews } from "@/domain/external/primary-events-persister";
 import { recordCollectorHealth } from "@/domain/external/cadence-rollup";
 import { acquireCronIdempotencySlot, verifyCronRequest } from "@/lib/security/cron-auth";
 import { createModuleLogger } from "@/lib/logger";
@@ -50,11 +51,17 @@ export async function GET(request: NextRequest) {
       })),
     ]);
 
+    const primaryPersist = await persistPrimaryEventsToExternalNews(supabase, {
+      openDartEvents: dartRes.events,
+      seoulPlanEvents: seoulPlanRes.events,
+    });
+
     const durationMs = Date.now() - startedAt;
     const warnings: string[] = [];
     if (news.length < 10) warnings.push(`LOW_DAILY_INGEST: news=${news.length}`);
     if (dartRes.status === "error") warnings.push(`OPENDART_ERROR: ${dartRes.diagnostics[0] ?? ""}`);
     if (seoulPlanRes.status === "error") warnings.push(`SEOUL_PLAN_ERROR: ${seoulPlanRes.diagnostics[0] ?? ""}`);
+    if (primaryPersist.error) warnings.push(`PRIMARY_PERSIST_ERROR: ${primaryPersist.error.slice(0, 120)}`);
 
     await recordCollectorHealth(supabase, {
       collectorName: "news-ingest",
@@ -66,6 +73,7 @@ export async function GET(request: NextRequest) {
         openDartCount: dartRes.events.length,
         seoulPlanStatus: seoulPlanRes.status,
         seoulPlanCount: seoulPlanRes.events.length,
+        persistedPrimaryCount: primaryPersist.inserted,
         slotBucket,
       },
       warnings,
@@ -77,6 +85,7 @@ export async function GET(request: NextRequest) {
       reports: reports.length,
       openDartCount: dartRes.events.length,
       seoulPlanCount: seoulPlanRes.events.length,
+      persistedPrimaryCount: primaryPersist.inserted,
       durationMs,
     });
     return NextResponse.json({
@@ -88,6 +97,7 @@ export async function GET(request: NextRequest) {
       openDartCount: dartRes.events.length,
       seoulPlanStatus: seoulPlanRes.status,
       seoulPlanCount: seoulPlanRes.events.length,
+      persistedPrimaryCount: primaryPersist.inserted,
       warnings,
       durationMs,
     });

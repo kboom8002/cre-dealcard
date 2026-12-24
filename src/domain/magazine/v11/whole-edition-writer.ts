@@ -54,6 +54,14 @@ const llmCardSchema = z.object({
 });
 
 export const llmWholeEditionOutputSchema = z.object({
+  editorialPlan: z
+    .object({
+      coverStoryEventId: z.string().optional(),
+      coverAngle: z.string().optional(),
+      crossCardNarrative: z.string().optional(),
+      regionalBenchmarkLink: z.string().optional(),
+    })
+    .optional(),
   factTable: z
     .array(factTableRowSchema)
     .default([])
@@ -119,15 +127,16 @@ function splitHeadlineChunksFallback(headline: string): string[] {
 export function normalizeKoreanNumberCommas(text: string): string {
   if (!text) return "";
   const subEokFixed = text.replace(
-    /(?<![\d,.])0\.(\d{1,2})\s*억(\s*원)?/g,
-    (_full, frac: string, wonSuffix?: string) => {
+    /(?<![\d,.])0\.(\d{1,2})\s*억(\s*원)?(\s*\/\s*평)?/g,
+    (_full, frac: string, wonSuffix?: string, perPySuffix?: string) => {
       const manwon = Math.round(Number(`0.${frac}`) * 10_000);
       if (!Number.isFinite(manwon) || manwon <= 0) return _full;
-      return `${manwon.toLocaleString("ko-KR")}만${wonSuffix ?? ""}`;
+      const suffix = perPySuffix ? " 원/평" : (wonSuffix ?? "");
+      return `${manwon.toLocaleString("ko-KR")}만${suffix}`;
     },
   );
   return subEokFixed.replace(
-    /(?<![\d,.])(\d{4,6})((?:\.\d+)?)(?=\s*(?:억|만|조)\s*원?)/g,
+    /(?<![\d,.])(\d{4,6})((?:\.\d+)?)(?=\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?)/g,
     (_full, intPart: string, decPart: string) =>
       `${Number(intPart).toLocaleString("ko-KR")}${decPart}`,
   );

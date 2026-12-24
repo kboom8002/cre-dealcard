@@ -1,0 +1,355 @@
+/**
+ * @file scripts/qa/newsletter-live-audit.mts
+ * @description Live Supabase production audit & optional News-First v11.5 regeneration script.
+ *
+ * Usage:
+ *   npm run qa:newsletter:live-audit                         # Audit current verified ensembles in live DB
+ *   npx tsx --env-file=.env.local scripts/qa/newsletter-live-audit.mts --regenerate
+ *   npx tsx --env-file=.env.local scripts/qa/newsletter-live-audit.mts --regenerate --regions=gbd,cbd,songpa,bundang --cadences=daily,weekly
+ *
+ * Safety: NEVER enables outbound sending (Rule 92). Only upserts `newsletter_master_ensembles`.
+ * Always calls `process.exit(...)` so keep-alive sockets never hang PowerShell.
+ */
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import { runV11LiveEditionGeneration } from "../../src/domain/magazine/v11/v11-live-batch";
+import {
+  resolvePeriodKeyForCadence,
+  type V10EnsembleCadence,
+  type V10EnsembleRegionKey,
+} from "../../src/domain/magazine/v10-ensemble-types";
+import { collectOpenDartCreEvents } from "../../src/domain/external/opendart-cre-collector";
+import { collectSeoulUrbanPlanEvents } from "../../src/domain/external/seoul-urban-plan-collector";
+import { persistPrimaryEventsToExternalNews } from "../../src/domain/external/primary-events-persister";
+
+const ALL_REGIONS: readonly V10EnsembleRegionKey[] = [
+  "gbd",
+  "seongsu",
+  "cbd",
+  "ybd",
+  "mapo",
+  "songpa",
+  "bundang",
+  "seoul_all",
+] as const;
+
+const SUB_EOK_RE = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?(?:\s*\/\s*평)?/;
+const UNCOMMA_MONEY_RE = /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?/;
+const V10_BOILERPLATE_RE = /(?:해당\s*조건을\s*)?차분히\s*확인해\s*두셔야\s*합니다/;
+
+function parseArg(name: string): string | null {
+  const prefix = `--${name}=`;
+  const hit = process.argv.find((a) => a.startsWith(prefix));
+  return hit ? hit.slice(prefix.length).trim() : null;
+}
+
+function isMonotonousZoneA(text: string): boolean {
+  const sentences = text
+    .split(/(?<=\.)\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 8);
+  return sentences.length >= 3 && sentences.every((s) => /였습니다\.$/.test(s));
+}
+
+async function main(): Promise<void> {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) {
+    console.error("MISSING_ENV: NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+    process.exit(1);
+  }
+
+  const supabase = createClient(supabaseUrl, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const shouldRegen = process.argv.includes("--regenerate");
+  const regionsArg = parseArg("regions");
+  const cadencesArg = parseArg("cadences");
+  const audiencesArg = parseArg("audiences");
+
+  const targetRegions = (
+    regionsArg ? regionsArg.split(",").map((s) => s.trim()).filter(Boolean) : [...ALL_REGIONS]
+  ) as V10EnsembleRegionKey[];
+  const targetCadences = (
+    cadencesArg ? cadencesArg.split(",").map((s) => s.trim()).filter(Boolean) : ["daily", "weekly"]
+  ) as Array<"daily" | "weekly" | "monthly">;
+  const targetAudiences = (
+    audiencesArg ? audiencesArg.split(",").map((s) => s.trim()).filter(Boolean) : ["buyer", "owner"]
+  ) as Array<"buyer" | "owner">;
+
+  const regenSummary: Array<{
+    cadence: string;
+    regionKey: string;
+    audience: string;
+    status: string;
+    newsCards: number;
+    anchorCards: number;
+    headline: string;
+    g11Blocks: string[];
+    g16Blocks: string[];
+    tokens: number;
+    durationMs: number;
+    error?: string;
+  }> = [];
+
+  if (shouldRegen) {
+    console.log("=== Step 1: Primary Collectors (OpenDART / Seoul Urban Plan) ===");
+    const now = new Date();
+    const endDe = now.toISOString().slice(0, 10).replace(/-/g, "");
+    const bgnDe = new Date(now.getTime() - 5 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
+    const [dartRes, seoulRes] = await Promise.all([
+      collectOpenDartCreEvents({ bgnDe, endDe }).catch((e) => ({ status: "error" as const, events: [], diagnostics: [String(e)] })),
+      collectSeoulUrbanPlanEvents({ maxRows: 20 }).catch((e) => ({ status: "error" as const, events: [], diagnostics: [String(e)] })),
+    ]);
+    const persistRes = await persistPrimaryEventsToExternalNews(supabase, {
+      openDartEvents: dartRes.events,
+      seoulPlanEvents: seoulRes.events,
+    });
+    console.log(`[PRIMARY] dart=${dartRes.status}(${dartRes.events.length}) seoulPlan=${seoulRes.status}(${seoulRes.events.length}) persisted=${persistRes.inserted}`);
+
+    console.log(`=== Step 2: Regenerate News-First v11.5 Ensembles (cadences=${targetCadences.join(",")} regions=${targetRegions.join(",")} audiences=${targetAudiences.join(",")}) ===`);
+    const tasks: Array<{ cadence: "daily" | "weekly" | "monthly"; regionKey: V10EnsembleRegionKey; audience: "buyer" | "owner" }> = [];
+    for (const cadence of targetCadences) {
+      for (const regionKey of targetRegions) {
+        for (const audience of targetAudiences) {
+          tasks.push({ cadence, regionKey, audience });
+        }
+      }
+    }
+
+    const CONCURRENCY = 2;
+    for (let i = 0; i < tasks.length; i += CONCURRENCY) {
+      const chunk = tasks.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        chunk.map(async ({ cadence, regionKey, audience }) => {
+          const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
+          try {
+            const res = await runV11LiveEditionGeneration({
+              supabase,
+              cadence,
+              regionKey,
+              audience,
+              periodKey,
+            });
+            const unitIssuesSnapshot = Array.isArray(res.editionContentPatch.unitIssues)
+              ? (res.editionContentPatch.unitIssues as Array<{ eventClusterId?: string }>)
+              : [];
+            const anchorCards = unitIssuesSnapshot.filter((u) =>
+              String(u.eventClusterId ?? "").startsWith("ev-anchor-"),
+            ).length;
+            const newsCards = unitIssuesSnapshot.length - anchorCards;
+            const g11BlockCodes = res.g11.findings.filter((f) => f.severity === "BLOCK").map((f) => f.code);
+            const g16BlockCodes = res.g01To06.findings.filter((f) => f.severity === "BLOCK").map((f) => f.code);
+            const briefingLines = res.artifact.draft.briefing.map((b) => b.text);
+            const monthlyCharts =
+              cadence === "monthly" && Array.isArray(res.editionContentPatch.monthlyCharts)
+                ? res.editionContentPatch.monthlyCharts
+                : null;
+            const qualityStatus = res.status === "verified" ? "verified" : "rejected";
+
+            await supabase.from("newsletter_master_ensembles").upsert(
+              {
+                cadence,
+                period_key: periodKey,
+                region_key: regionKey,
+                audience_role: audience,
+                tone_stance: "neutral",
+                headline: res.artifact.draft.cover.title.text,
+                alternative_headlines: [],
+                briefing_bullets: briefingLines,
+                default_atom_ids: [],
+                unit_issues_snapshot: unitIssuesSnapshot,
+                monthly_charts: monthlyCharts,
+                grounding_context: JSON.stringify({
+                  ...(res.editionContentPatch.v11ArtifactMeta && typeof res.editionContentPatch.v11ArtifactMeta === "object"
+                    ? (res.editionContentPatch.v11ArtifactMeta as Record<string, unknown>)
+                    : {}),
+                  engine: "v11.5",
+                  g11BlockCodes,
+                  g16BlockCodes,
+                }),
+                quality_status: qualityStatus,
+                s0_violations: res.g01To06.blockCount + res.g07To10.blockCount + res.g11.blockCount,
+                s1_violations: res.g01To06.reviewCount + res.g07To10.reviewCount + res.g11.reviewCount,
+                verified_at: new Date().toISOString(),
+              },
+              { onConflict: "cadence,period_key,region_key,audience_role,tone_stance" },
+            );
+
+            regenSummary.push({
+              cadence,
+              regionKey,
+              audience,
+              status: qualityStatus,
+              newsCards,
+              anchorCards,
+              headline: res.artifact.draft.cover.title.text,
+              g11Blocks: g11BlockCodes,
+              g16Blocks: g16BlockCodes,
+              tokens: res.totalTokens,
+              durationMs: res.durationMs,
+            });
+            console.log(
+              `[${qualityStatus.toUpperCase()}] ${cadence}/${regionKey}/${audience} news=${newsCards}/${unitIssuesSnapshot.length} tok=${res.totalTokens} ${Math.round(res.durationMs / 1000)}s | ${res.artifact.draft.cover.title.text}${g11BlockCodes.length ? ` | G11=${g11BlockCodes.join(",")}` : ""}${g16BlockCodes.length ? ` | G16=${g16BlockCodes.join(",")}` : ""}`,
+            );
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            regenSummary.push({
+              cadence,
+              regionKey,
+              audience,
+              status: "error",
+              newsCards: 0,
+              anchorCards: 0,
+              headline: "",
+              g11Blocks: [],
+              g16Blocks: [],
+              tokens: 0,
+              durationMs: 0,
+              error: msg,
+            });
+            console.error(`[ERROR] ${cadence}/${regionKey}/${audience}: ${msg}`);
+          }
+        }),
+      );
+    }
+  }
+
+  console.log("=== Step 3: Audit Live Verified Ensembles in Supabase ===");
+  const auditFailures: string[] = [];
+  const auditRows: Array<Record<string, unknown>> = [];
+
+  for (const cadence of targetCadences) {
+    const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
+    const { data, error } = await supabase
+      .from("newsletter_master_ensembles")
+      .select("cadence, period_key, region_key, audience_role, tone_stance, headline, briefing_bullets, unit_issues_snapshot, grounding_context, verified_at")
+      .eq("cadence", cadence)
+      .eq("period_key", periodKey)
+      .in("region_key", targetRegions)
+      .in("audience_role", targetAudiences)
+      .eq("quality_status", "verified")
+      .order("region_key", { ascending: true });
+
+    if (error) {
+      auditFailures.push(`DB query error (${cadence}/${periodKey}): ${error.message}`);
+      continue;
+    }
+
+    for (const row of data ?? []) {
+      const r = row as {
+        cadence: string;
+        period_key: string;
+        region_key: string;
+        audience_role: string;
+        headline: string;
+        briefing_bullets: string[];
+        unit_issues_snapshot: Array<{
+          title?: string;
+          eventClusterId?: string;
+          channel?: string;
+          brief?: string;
+          sources?: string[];
+          v115?: {
+            kpiItems?: Array<{ text?: string }>;
+            zoneABody?: string;
+            zoneBPoint?: string;
+          };
+        }>;
+        verified_at?: string;
+      };
+      const label = `${r.cadence}/${r.period_key}/${r.region_key}/${r.audience_role}`;
+      const cards = Array.isArray(r.unit_issues_snapshot) ? r.unit_issues_snapshot : [];
+      const anchorCards = cards.filter((c) => String(c.eventClusterId ?? "").startsWith("ev-anchor-")).length;
+      const newsCards = cards.length - anchorCards;
+      const minNews = r.cadence === "daily" ? 2 : r.cadence === "weekly" ? 3 : 2;
+      const rowIssues: string[] = [];
+
+      if (newsCards < minNews) {
+        rowIssues.push(`LOW_NEWS_RATIO(${newsCards}/${cards.length}, min=${minNews})`);
+      }
+
+      const textBlob = JSON.stringify({
+        headline: r.headline,
+        briefing: r.briefing_bullets,
+        cards: cards.map((c) => ({
+          title: c.title,
+          brief: c.brief,
+          kpi: c.v115?.kpiItems,
+          zoneA: c.v115?.zoneABody,
+          zoneB: c.v115?.zoneBPoint,
+        })),
+      });
+      if (SUB_EOK_RE.test(textBlob)) rowIssues.push(`SUB_EOK_TOKEN(${textBlob.match(SUB_EOK_RE)?.[0]})`);
+      if (UNCOMMA_MONEY_RE.test(textBlob)) rowIssues.push(`UNCOMMA_MONEY(${textBlob.match(UNCOMMA_MONEY_RE)?.[0]})`);
+      if (V10_BOILERPLATE_RE.test(textBlob)) rowIssues.push("V10_BOILERPLATE");
+
+      for (const [idx, c] of cards.entries()) {
+        if (!c.v115) {
+          rowIssues.push(`MISSING_V115(c${idx + 1})`);
+          continue;
+        }
+        const zA = String(c.v115.zoneABody ?? "");
+        const zB = String(c.v115.zoneBPoint ?? "");
+        const kpis = Array.isArray(c.v115.kpiItems) ? c.v115.kpiItems : [];
+        if (kpis.length < 2) rowIssues.push(`LOW_KPI(c${idx + 1}:${kpis.length})`);
+        if (zA.length < 100) rowIssues.push(`SHORT_ZONE_A(c${idx + 1}:${zA.length})`);
+        if (zB.length < 40) rowIssues.push(`SHORT_ZONE_B(c${idx + 1}:${zB.length})`);
+        if (isMonotonousZoneA(zA)) rowIssues.push(`MONOTONOUS_ZONE_A(c${idx + 1})`);
+      }
+
+      if (rowIssues.length > 0) {
+        auditFailures.push(`${label}: ${rowIssues.join(", ")}`);
+      }
+      auditRows.push({
+        label,
+        verifiedAt: r.verified_at,
+        headline: r.headline,
+        newsCards,
+        anchorCards,
+        totalCards: cards.length,
+        briefing: r.briefing_bullets,
+        cards: cards.map((c) => ({
+          ch: c.channel,
+          ev: c.eventClusterId,
+          title: c.title,
+          src: c.sources,
+          kpi: c.v115?.kpiItems?.map((k) => k.text),
+          zoneA: c.v115?.zoneABody,
+          zoneB: c.v115?.zoneBPoint,
+        })),
+        issues: rowIssues,
+      });
+    }
+  }
+
+  const reportDir = path.join(process.cwd(), ".data");
+  if (!fs.existsSync(reportDir)) fs.mkdirSync(reportDir, { recursive: true });
+  const reportPath = path.join(reportDir, "newsletter-v115-live-audit.json");
+  fs.writeFileSync(
+    reportPath,
+    JSON.stringify({ auditedAt: new Date().toISOString(), regenSummary, auditRows, auditFailures }, null, 2),
+    "utf8",
+  );
+
+  console.log(`Audited ${auditRows.length} live verified ensembles. Report -> ${reportPath}`);
+  if (auditRows.length === 0) {
+    console.error("LIVE_AUDIT_FAIL: 0 verified rows matched");
+    process.exit(1);
+  }
+  if (auditFailures.length > 0) {
+    console.error(`LIVE_AUDIT_FAIL: ${auditFailures.length} rows failed:`);
+    for (const f of auditFailures) console.error(`  - ${f}`);
+    process.exit(1);
+  }
+  console.log(`LIVE_AUDIT_PASS: ${auditRows.length}/${auditRows.length} rows passed all journalism checks`);
+  process.exit(0);
+}
+
+main().catch((err) => {
+  console.error("LIVE_AUDIT_CRASH:", err);
+  process.exit(1);
+});

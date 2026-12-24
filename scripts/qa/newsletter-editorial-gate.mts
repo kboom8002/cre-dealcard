@@ -216,12 +216,12 @@ function main(): void {
   // 3) Korean CRE money & comma formatters
   const fmtWonBig = formatKoreanWonShort(BigInt(225_090_000_000));
   const fmtWonSub = formatKoreanWonShort(BigInt(54_000_000));
-  const normText = normalizeKoreanNumberCommas("평당 0.54억 원, 총 2250.9억 원 (2026년 3066억 원)");
+  const normText = normalizeKoreanNumberCommas("평당 0.54억 원, 대지 0.53억/평, 총 2250.9억 원 (2026년 3066억 원)");
   const fmtPrice = formatPriceKo(225_090_000_000);
   const moneyOk =
     fmtWonBig === "2,250.9억 원" &&
     fmtWonSub === "5,400만 원" &&
-    normText === "평당 5,400만 원, 총 2,250.9억 원 (2026년 3,066억 원)" &&
+    normText === "평당 5,400만 원, 대지 5,300만 원/평, 총 2,250.9억 원 (2026년 3,066억 원)" &&
     fmtPrice === "2,250.9억";
   checks.push({
     name: "korean_cre_money_formatters",
@@ -309,6 +309,49 @@ function main(): void {
     name: "kakao_hook_atomic_numeric_preservation",
     passed: hookErrors.length === 0,
     detail: hookErrors.length === 0 ? "PASS (4/4 28/58-char samples intact)" : hookErrors.join(" | "),
+  });
+
+  // 5b) G11 news-ratio floor & anti-robotic prose gate
+  const newsOnlyPack: FactPackV11 = {
+    ...makeMinimalPack(),
+    facts: [
+      { id: "fn1", sourceIds: [], eventId: "ev-n1", region: "gbd", place: "역삼동", asset: "news", stage: "contract", structure: "assetDeal", metric: "SK하이닉스 역삼동 3,135평 매입", denominator: "대지", sample: { kind: "case", n: 1 }, status: "final", eventAt: "2026-12-23T00:00:00Z", firstPublicAt: "2026-12-23T00:00:00Z", asOf: "2026-12-23", cause: null, comparisonMode: "lead" },
+      { id: "fn2", sourceIds: [], eventId: "ev-n2", region: "all", place: "서울", asset: "news", stage: "observation", structure: "financing", metric: "HUG 임대리츠 회사채 지원", denominator: "금리", sample: { kind: "series" }, status: "final", eventAt: "2026-12-23T00:00:00Z", firstPublicAt: "2026-12-23T00:00:00Z", asOf: "2026-12-23", cause: null, comparisonMode: "lead" },
+    ],
+  };
+  const anchorOnlyDailyReport = evaluateGateG11(
+    makeMinimalDraft({
+      cadence: "daily",
+      region: "gbd",
+      cover: { title: { text: "강남 공실률 26.40% 점검", slots: [], claims: [] }, lead: { text: "강남 지표입니다.", slots: [], claims: [] } },
+      cards: [
+        {
+          id: "c1",
+          eventId: "ev-anchor-tx-gbd-daily-2026-12-21",
+          leadFactId: "fa1",
+          memoTone: "sky",
+          headline: { text: "강남 통건물 집계", slots: [], claims: [] },
+          strip: [],
+          kpiItems: [{ text: "20건", tone: "neutral", factIds: [] }],
+          zoneA: { text: "집계가 나왔습니다. 수치가 컸습니다. 거래가 줄었습니다.", slots: [], claims: [] },
+          zoneB: { text: "해당 조건을 차분히 확인해 두셔야 합니다.", slots: [], claims: [] },
+          pointLabel: "매수 포인트",
+          notes: [],
+          sourceRefs: [],
+        },
+      ],
+    }),
+    newsOnlyPack,
+  );
+  const journalismGateOk =
+    anchorOnlyDailyReport.findings.some((f) => f.code === "G11_NEWS_RATIO_FLOOR" && f.severity === "BLOCK") &&
+    anchorOnlyDailyReport.findings.some((f) => f.code === "G11_ROBOTIC_PROSE" && f.severity === "BLOCK");
+  checks.push({
+    name: "g11_news_ratio_and_robotic_prose_gate",
+    passed: journalismGateOk,
+    detail: journalismGateOk
+      ? "PASS (anchor-only daily & v10 boilerplate blocked)"
+      : `FAIL findings=${anchorOnlyDailyReport.findings.map((f) => f.code).join(",")}`,
   });
 
   // 6) Optional cached oracle draft telemetry scan (non-fatal if no draft outputs cached)

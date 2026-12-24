@@ -173,7 +173,7 @@ describe("P2-3: 3-Cadence blueprint keeps regional lead & blocks provincial hija
     const ranked = rankAndSelectTopics(buildTopicCandidatesFromPack(pack, "bundang"), { targetCount: 10 });
     const weekly = selectCadenceBlueprintFacts(ranked.selected, "weekly", "bundang");
     expect(weekly[0].leadFact.region).toBe("bundang");
-    expect(weekly[0].leadFact.asset).toBe("regional_anchor_tx");
+    expect(weekly[0].leadFact.id).toBe("fact-news-n1"); // News-First: fresh regional news leads over stale Oct TX anchor
     expect(weekly.some((c) => c.leadFact.region === "provincial")).toBe(false);
   });
 });

@@ -121,18 +121,18 @@ function checkKoreanMoneyFormat(
   findings: GateFinding[],
 ): void {
   if (!text) return;
-  const subEokRe = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?/g;
+  const subEokRe = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?(?:\s*\/\s*평)?/g;
   let m: RegExpExecArray | null;
   while ((m = subEokRe.exec(text)) !== null) {
     findings.push({
       gate: "G11",
       severity: "BLOCK",
       code: "G11_KOREAN_MONEY_FORMAT",
-      message: `1억 원 미만 비관용 표기("${m[0]}")가 감지되었습니다. 만 원 단위(예: 5,400만 원)로 표기하세요.`,
+      message: `1억 원 미만 비관용 표기("${m[0]}")가 감지되었습니다. 만 원 단위(예: 5,400만 원/평)로 표기하세요.`,
       location,
     });
   }
-  const uncommaRe = /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?/g;
+  const uncommaRe = /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?/g;
   while ((m = uncommaRe.exec(text)) !== null) {
     findings.push({
       gate: "G11",
@@ -141,6 +141,41 @@ function checkKoreanMoneyFormat(
       message: `천 단위 콤마가 누락된 금액("${m[0]}")이 감지되었습니다(예: 2,250.9억 원).`,
       location,
     });
+  }
+}
+
+const V10_BOILERPLATE_RE = /(?:해당\s*조건을\s*)?차분히\s*확인해\s*두셔야\s*합니다/;
+
+function checkRoboticProse(
+  text: string,
+  location: string,
+  isZoneA: boolean,
+  findings: GateFinding[],
+): void {
+  if (!text) return;
+  if (V10_BOILERPLATE_RE.test(text)) {
+    findings.push({
+      gate: "G11",
+      severity: "BLOCK",
+      code: "G11_ROBOTIC_PROSE",
+      message: "구버전(v10) 기계적 상투 어미('차분히 확인해 두셔야 합니다')가 감지되었습니다. 구체적 서류·수치 기반 실무 조언으로 교체하세요.",
+      location,
+    });
+  }
+  if (isZoneA) {
+    const sentences = text
+      .split(/(?<=\.)\s+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 8);
+    if (sentences.length >= 3 && sentences.every((s) => /였습니다\.$/.test(s))) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_ROBOTIC_PROSE",
+        message: "본문(zoneA)의 모든 문장이 '~였습니다.'로 끝나 통계 낭독조가 됩니다. 경제지 리포트 문체로 어미를 변주하세요.",
+        location,
+      });
+    }
   }
 }
 
@@ -237,7 +272,47 @@ export function evaluateGateG11(
     checkUnanchoredPercent(b.text, `draft.briefing[${idx}]`, findings);
     checkLexicalAndSpacing(b.text, `draft.briefing[${idx}]`, false, findings);
     checkKoreanMoneyFormat(b.text, `draft.briefing[${idx}]`, findings);
+    checkRoboticProse(b.text, `draft.briefing[${idx}]`, false, findings);
   });
+
+  // 2b) G11_NEWS_RATIO_FLOOR: Prevent stat-anchor takeover when real news facts exist in FactPack
+  const factMap = new Map(pack.facts.map((f) => [f.id, f]));
+  const availableNewsEventIds = new Set(
+    pack.facts
+      .filter((f) => {
+        const isAnchorFact = String(f.asset ?? "").startsWith("regional_anchor_");
+        const isProv =
+          normalizeV11RegionKey(draft.region) !== "all" &&
+          normalizeV11RegionKey(f.region) === "provincial";
+        return !isAnchorFact && f.structure !== "macro" && !isProv;
+      })
+      .map((f) => f.eventId),
+  );
+  if (availableNewsEventIds.size > 0 && draft.cards.length > 0) {
+    const anchorCardCount = draft.cards.filter((c) => {
+      const leadFact = factMap.get(c.leadFactId);
+      return (
+        c.eventId.startsWith("ev-anchor-") ||
+        String(leadFact?.asset ?? "").startsWith("regional_anchor_")
+      );
+    }).length;
+    const realNewsCardCount = draft.cards.length - anchorCardCount;
+    const requiredNews =
+      draft.cadence === "daily"
+        ? Math.min(2, availableNewsEventIds.size)
+        : draft.cadence === "weekly"
+          ? Math.min(3, availableNewsEventIds.size)
+          : Math.min(2, availableNewsEventIds.size);
+    if (realNewsCardCount < requiredNews) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_NEWS_RATIO_FLOOR",
+        message: `${draft.cadence} 호는 실제 뉴스·공시 카드가 최소 ${requiredNews}장 필요합니다(현재 ${realNewsCardCount}장 / 통계 앵커 ${anchorCardCount}장).`,
+        location: "draft.cards",
+      });
+    }
+  }
 
   // 3) Future year/month check against pack.cutoff (Rule 93 period honesty)
   const cutoffDate = new Date(pack.cutoff);
@@ -296,6 +371,8 @@ export function evaluateGateG11(
     checkKoreanMoneyFormat(card.headline.text, `${card.id}.headline`, cardFindings);
     checkKoreanMoneyFormat(card.zoneA.text, `${card.id}.zoneA`, cardFindings);
     checkKoreanMoneyFormat(card.zoneB.text, `${card.id}.zoneB`, cardFindings);
+    checkRoboticProse(card.zoneA.text, `${card.id}.zoneA`, true, cardFindings);
+    checkRoboticProse(card.zoneB.text, `${card.id}.zoneB`, false, cardFindings);
     card.kpiItems.forEach((k, ki) => {
       checkKoreanMoneyFormat(k.text, `${card.id}.kpiItems[${ki}]`, cardFindings);
     });

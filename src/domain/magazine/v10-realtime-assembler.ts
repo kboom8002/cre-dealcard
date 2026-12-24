@@ -670,11 +670,125 @@ function extractHeadlineAnchorTokens(headline: string): string[] {
 }
 
 /**
+ * v11.5 마스터 앙상블 판별기 (순수 함수):
+ * - 스냅샷 카드에 `v115` 2-Zone 구조체가 하나라도 존재하거나
+ * - `groundingContext` 메타 JSON에 `"engine":"v11.5"`가 기록돼 있으면 true.
+ * true인 경우 v10 `newsletter_issue_atoms` 덮어쓰기·96자 절삭·기계적 어미 치환을 전면 우회한다.
+ */
+export function isV115MasterEnsemble(
+  ensemble: Pick<V10MasterEnsembleRecord, "unitIssuesSnapshot" | "groundingContext"> | null | undefined,
+): boolean {
+  if (!ensemble) return false;
+  if (
+    Array.isArray(ensemble.unitIssuesSnapshot) &&
+    ensemble.unitIssuesSnapshot.some((u) => Boolean(u && (u as AxiosUnitIssue).v115))
+  ) {
+    return true;
+  }
+  return String(ensemble.groundingContext ?? "").includes('"engine":"v11.5"');
+}
+
+function assembleV115CleanPassthrough(
+  input: AssembleEditionInput,
+  startedAt: number,
+  voicePreset: V10VoicePreset,
+  desiredCount: number,
+  stdRegions: readonly string[],
+): V10AssembledEdition {
+  const { ensemble } = input;
+  const baseIssues: AxiosUnitIssue[] = (ensemble.unitIssuesSnapshot ?? [])
+    .filter((u) => ensemble.cadence !== "daily" || u.channel !== "culture_lifestyle")
+    .slice(0, desiredCount)
+    .map((u) => ({
+      ...u,
+      memoTone:
+        (u.channel && CHANNEL_FIXED_TONE[u.channel as SpecificNewsChannelId]) ||
+        u.memoTone,
+    }));
+
+  // Optionally blend at most 1 non-lead v11.5 card from secondary region without touching copy
+  if (
+    ensemble.cadence !== "daily" &&
+    stdRegions.length >= 2 &&
+    Array.isArray(input.secondaryUnitIssuesSnapshot) &&
+    input.secondaryUnitIssuesSnapshot.length > 0 &&
+    baseIssues.length >= 2
+  ) {
+    const existingEvents = new Set(baseIssues.map((u) => u.eventClusterId).filter(Boolean));
+    const existingIds = new Set(baseIssues.map((u) => u.id));
+    const existingChannelsExceptLast = new Set(
+      baseIssues.slice(0, -1).map((u) => u.channel),
+    );
+    const secPick = input.secondaryUnitIssuesSnapshot.find(
+      (cand) =>
+        Boolean(cand?.v115) &&
+        !existingIds.has(cand.id) &&
+        !(cand.eventClusterId && existingEvents.has(cand.eventClusterId)) &&
+        !existingChannelsExceptLast.has(cand.channel),
+    );
+    if (secPick) {
+      baseIssues[baseIssues.length - 1] = {
+        ...secPick,
+        memoTone:
+          (secPick.channel && CHANNEL_FIXED_TONE[secPick.channel as SpecificNewsChannelId]) ||
+          secPick.memoTone,
+      };
+    }
+  }
+
+  const briefingBody = (ensemble.briefingBullets ?? [])
+    .slice(0, 3)
+    .map((b) => `• ${String(b).replace(/^[•\-\s]+/, "").trim()}`)
+    .filter((line) => line.length > 2)
+    .join("\n");
+
+  const dealComments: Record<string, string> = {};
+  for (const deal of (input.deals ?? []).slice(0, 3)) {
+    const raw =
+      String(deal.comment ?? "").trim() ||
+      `${deal.region ?? deal.address ?? "서울 주요권역"} ${deal.title ?? "빌딩"}입니다.`;
+    dealComments[deal.id] = finalizeNewsletterDealCommentSSOT(raw, {
+      region: deal.region ?? deal.address ?? undefined,
+      gfaPyung: deal.gfaPyung ?? undefined,
+      isCaGatedPrimeAsset: deal.isCaGatedPrimeAsset,
+      isDevSite: deal.isDevSite,
+      hasSelfParking: deal.hasSelfParking,
+      hasCreditEvidence: deal.hasCreditEvidence,
+      audienceRole: ensemble.audienceRole,
+      sourceContext: deal.sourceContext ?? undefined,
+    });
+  }
+
+  return {
+    headline: ensemble.headline,
+    alternativeHeadlines: (ensemble.alternativeHeadlines ?? []).slice(0, 2),
+    briefingTitle: "",
+    briefingBody,
+    unitIssues: baseIssues,
+    dealComments,
+    monthlyCharts: ensemble.cadence === "monthly" ? (ensemble.monthlyCharts ?? []) : [],
+    monthlyDashboard: ensemble.cadence === "monthly" ? ensemble.monthlyDashboard : null,
+    meta: {
+      assembledFromEnsemble: true,
+      ensembleId: ensemble.id,
+      periodKey: ensemble.periodKey,
+      regionKey: ensemble.regionKey,
+      cadence: ensemble.cadence,
+      audienceRole: ensemble.audienceRole,
+      toneStance: ensemble.toneStance,
+      voicePreset,
+      llmCalls: 0,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      s0Violations: 0,
+      fallbackToDefaultIssues: false,
+    },
+  };
+}
+
+/**
  * 순수 메모리 결정론 조립 (LLM 호출 0회, <30ms):
- * 1) `verified` 마스터 앙상블을 기반으로 표지 앵커 이슈(1번 슬롯)는 보호하고, 나머지 이슈는 브로커 권역·채널 설정에 맞춰 재선별
- * 2) 불변 `factLine` + `actionVariants[audienceRole][toneStance]` + `voicePreset` 어조 결합
- * 3) 중개인 추천 매물 0~3건 `finalizeNewsletterDealCommentSSOT` 결정론 결합
- * 4) `checkV9SymmetricInvariants` 최종 동기 검사 (`S0 > 0`이면 기본 스냅샷 이슈로 자동 복원)
+ * 1) `v11.5` 검증본이면 레거시 `atomPool`/96자 절삭/기계적 어미를 전면 우회하고 원문을 무손실 패스스루
+ * 2) 레거시 `v10` 검증본이면 기존 표지 앵커 보호 + `actionVariants` + `S0=0` 검사 유지
  */
 export function assembleBrokerEditionFromEnsemble(
   input: AssembleEditionInput,
@@ -695,6 +809,10 @@ export function assembleBrokerEditionFromEnsemble(
   );
 
   const stdRegions = mapPreferredRegionsToStandardCodes(input.preferredRegions);
+
+  if (isV115MasterEnsemble(ensemble)) {
+    return assembleV115CleanPassthrough(input, startedAt, voicePreset, desiredCount, stdRegions);
+  }
   const headlineAnchors = extractHeadlineAnchorTokens(ensemble.headline);
   const atomById = new Map(input.atomPool.map((a) => [a.id, a]));
 

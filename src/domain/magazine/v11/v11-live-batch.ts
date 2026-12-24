@@ -120,6 +120,7 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
         f.asset === "regional_anchor_tx" ||
         f.asset === "regional_anchor_rone" ||
         f.asset === "regional_anchor_finance";
+      const isLeadAnchor = isAnchor && f.comparisonMode === "lead";
       const factNorm = normalizeV11RegionKey(f.region);
       const isProvincial = factNorm === "provincial";
       const regionMatch =
@@ -130,7 +131,7 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
             : targetNorm === "all" && factNorm === "all"
               ? 0.85
               : factNorm === "all"
-                ? 0.65
+                ? 0.78
                 : 0.35;
       const inferredChannel: TopicCandidate["channel"] =
         f.asset === "regional_anchor_tx" || isTx
@@ -139,32 +140,44 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
             ? "economy_finance"
             : f.asset === "regional_anchor_rone" || f.structure === "lease"
               ? "commercial_trend"
-              : /(금리|국고채|은행채|대출|한국은행|일본은행|채권)/.test(f.metric)
+              : /(금리|국고채|은행채|대출|한국은행|일본은행|채권|리츠|PF|회사채|금융)/.test(f.metric)
                 ? "economy_finance"
-                : /(종부세|별도합산|상속|증여|감정평가|세법|세무|분납)/.test(f.metric)
+                : /(종부세|별도합산|상속|증여|감정평가|세법|세무|분납|세수)/.test(f.metric)
                   ? "tax_wealth"
                   : /(호텔|상권|백화점|서촌|한옥|공실|임대|리테일)/.test(f.metric)
                     ? "commercial_trend"
                     : "real_estate";
       const hasBigPrice =
         isTx && f.amountKrw && BigInt(f.amountKrw) >= BigInt(5_000_000_000);
-      const hasConcreteNews = !isTx && /(\d+%|조|억|bp|기준금리|공실률|유찰|객실료|인상)/.test(f.metric);
+      const hasConcreteNews = !isTx && /(\d+%|조|억|bp|기준금리|공실률|유찰|객실료|인상|매입|매각|신사옥|착공|심의|공시)/.test(f.metric);
       const isSecondary = !isAnchor && !isTx && SECONDARY_INDIRECT_CRE_RE.test(f.metric);
 
       let decisionImpact = isAnchor
-        ? f.asset === "regional_anchor_tx"
-          ? 0.96
-          : f.asset === "regional_anchor_finance"
-            ? 0.94
-            : 0.92
-        : hasBigPrice
-          ? 0.94
-          : hasConcreteNews
+        ? isLeadAnchor
+          ? 0.84
+          : 0.64
+        : !isTx
+          ? hasConcreteNews
+            ? regionMatch >= 1.0
+              ? 0.96
+              : 0.91
+            : regionMatch >= 1.0
+              ? 0.86
+              : 0.76
+          : hasBigPrice
             ? 0.88
-            : isTx
-              ? 0.72
-              : 0.62;
-      let expectationGap = isAnchor ? 0.88 : hasConcreteNews ? 0.85 : hasBigPrice ? 0.78 : 0.6;
+            : 0.72;
+      let expectationGap = isAnchor
+        ? isLeadAnchor
+          ? 0.78
+          : 0.52
+        : !isTx
+          ? hasConcreteNews
+            ? 0.90
+            : 0.74
+          : hasBigPrice
+            ? 0.76
+            : 0.6;
 
       if (isSecondary) {
         decisionImpact = Math.min(decisionImpact, 0.52);
@@ -182,10 +195,10 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
         decisionImpact,
         regionAudienceFit: regionMatch,
         expectationGap,
-        freshness: isAnchor ? Math.max(0.75, freshness) : freshness,
-        evidenceQuality: isAnchor ? 0.96 : f.sourceIds.length > 0 ? 0.92 : 0.5,
-        novelty: isAnchor ? 0.85 : Math.max(0.35, freshness),
-        visualValue: isAnchor || isTx ? 0.86 : 0.7,
+        freshness: isAnchor ? (isLeadAnchor ? Math.max(0.7, freshness) : 0.55) : freshness,
+        evidenceQuality: isAnchor ? 0.88 : f.sourceIds.length > 0 ? 0.94 : 0.5,
+        novelty: isAnchor ? (isLeadAnchor ? 0.65 : 0.35) : Math.max(0.55, freshness),
+        visualValue: isAnchor || isTx ? 0.82 : 0.78,
         semanticTopicKey: `${inferredChannel}:${f.region}`,
       } satisfies TopicCandidate;
     });
@@ -198,11 +211,12 @@ function isRegionalMatch(cand: TopicCandidate, targetNorm: string): boolean {
 }
 
 /**
- * P2 3주기 편집 공식 강제 편성기:
- *  - daily (3장): 권역 리드(최신 권역 뉴스·실거래·R-ONE) + 금융·내돈(Anchor C) + 수도권 CRE 속보
- *  - weekly (4장): 권역 실거래 앵커(A) + 금융·내돈(C) + 권역 R-ONE 대조(B) + 비-중복 정책·세무·리츠
- *  - monthly (4장): 권역 6개월 실거래 결산(A) + 대출·기준금리 결산(C) + 권역 오피스·상가 비교(B) + 전략 체크
- *  - 수도권 7대 권역 1번 카드는 절대 비-수도권(provincial) 기사에 내주지 않는다.
+ * News-First 3주기 편집 데스크 편성기 (v11.5 Journalism Overhaul):
+ *  - daily (3장): 실제 CRE 뉴스·공시·정책 2~3장 + 변동 트리거(`lead`) 충족 시에만 데이터 브리핑 최대 1장
+ *  - weekly (4장): 실제 CRE 뉴스·대형 거래·개발/리츠/정책 3장 + 권역 데이터 브리핑 최대 1장
+ *  - monthly (4장): 월간 핵심 CRE 사건·정책 2~3장 + 차트 연동 데이터 카드 1~2장
+ *  - 공공통계 앵커는 평상시 단독 카드 자리를 뺏지 않고 supportingContext 비교 근거로 내려간다.
+ *  - 수도권 7대 권역에서는 비-수도권(provincial) 기사를 절대 채택하지 않는다(저뉴스 시에만 권역 앵커로 방어).
  */
 export function selectCadenceBlueprintFacts(
   rankedSelected: ReturnType<typeof rankAndSelectTopics>["selected"],
@@ -213,6 +227,13 @@ export function selectCadenceBlueprintFacts(
   const targetNorm = normalizeV11RegionKey(regionKey);
   const chosen: typeof rankedSelected = [];
   const usedEventIds = new Set<string>();
+
+  const isAnchorCand = (c: (typeof rankedSelected)[number]): boolean =>
+    String(c.leadFact.asset ?? "").startsWith("regional_anchor_");
+  const isProvCand = (c: (typeof rankedSelected)[number]): boolean =>
+    normalizeV11RegionKey(c.leadFact.region) === "provincial";
+  const isNewsCand = (c: (typeof rankedSelected)[number]): boolean =>
+    !isAnchorCand(c) && !(targetNorm !== "all" && isProvCand(c));
 
   const takeFirst = (
     predicate: (c: (typeof rankedSelected)[number]) => boolean,
@@ -225,47 +246,58 @@ export function selectCadenceBlueprintFacts(
   };
 
   if (cadence === "daily") {
-    // Slot 1: Regional anchor/news lead (prefer local fresh news/TX, fallback Anchor B R-ONE)
-    takeFirst(
-      (c) =>
-        isRegionalMatch(c, targetNorm) &&
-        c.leadFact.asset !== "regional_anchor_finance" &&
-        c.leadFact.asset !== "regional_anchor_rone",
-    ) ||
-      takeFirst((c) => isRegionalMatch(c, targetNorm) && c.leadFact.asset === "regional_anchor_rone") ||
-      takeFirst((c) => normalizeV11RegionKey(c.leadFact.region) !== "provincial" && c.channel === "real_estate");
-    // Slot 2: Daily finance + myMoney
-    takeFirst((c) => c.leadFact.asset === "regional_anchor_finance") ||
-      takeFirst((c) => c.channel === "economy_finance");
-    // Slot 3: Regional R-ONE or metro commercial trend (never provincial when metro exists)
-    takeFirst((c) => c.leadFact.asset === "regional_anchor_rone") ||
-      takeFirst(
-        (c) =>
-          normalizeV11RegionKey(c.leadFact.region) !== "provincial" &&
-          (c.channel === "commercial_trend" || c.channel === "real_estate"),
-      );
+    // Slot 1: Regional/Core breaking real news lead (prefer fresh local news before broad metro news)
+    takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
+      takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
+      takeFirst((c) => isNewsCand(c));
+    // Slot 2: 2nd distinct real news story (distinct channel preferred)
+    takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
+      takeFirst((c) => isNewsCand(c));
+    // Slot 3: 3rd diverse real news OR 1 triggered 'lead' anchor (only when >=2 real news exist)
+    if (chosen.filter(isNewsCand).length >= 2) {
+      takeFirst((c) => isAnchorCand(c) && c.leadFact.comparisonMode === "lead") ||
+        takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
+        takeFirst((c) => isNewsCand(c)) ||
+        takeFirst((c) => isAnchorCand(c));
+    } else {
+      takeFirst((c) => isNewsCand(c)) || takeFirst((c) => isAnchorCand(c));
+    }
+  } else if (cadence === "weekly") {
+    // Weekly: 3 real CRE news stories (distinct channels preferred) + max 1 regional data anchor (or 4th news)
+    takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
+      takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
+      takeFirst((c) => isNewsCand(c));
+    takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
+      takeFirst((c) => isNewsCand(c));
+    takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
+      takeFirst((c) => isNewsCand(c));
+    if (chosen.filter(isAnchorCand).length === 0) {
+      takeFirst((c) => isAnchorCand(c) && c.leadFact.comparisonMode === "lead") ||
+        takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
+        takeFirst((c) => isNewsCand(c)) ||
+        takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx") ||
+        takeFirst((c) => isAnchorCand(c));
+    }
   } else {
-    // Weekly & Monthly: Anchor A (TX) -> Anchor C (Finance/MyMoney) -> Anchor B (R-ONE) -> Policy/Tax/CRE
-    takeFirst((c) => c.leadFact.asset === "regional_anchor_tx") ||
-      takeFirst((c) => isRegionalMatch(c, targetNorm) && c.channel === "real_estate");
-    takeFirst((c) => c.leadFact.asset === "regional_anchor_finance") ||
-      takeFirst((c) => c.channel === "economy_finance");
-    takeFirst((c) => c.leadFact.asset === "regional_anchor_rone") ||
-      takeFirst((c) => isRegionalMatch(c, targetNorm) && c.channel === "commercial_trend");
-    takeFirst(
-      (c) =>
-        normalizeV11RegionKey(c.leadFact.region) !== "provincial" &&
-        (c.channel === "tax_wealth" || c.channel === "real_estate" || c.channel === "commercial_trend"),
-    );
+    // Monthly: 2–3 key real CRE news stories + 1–2 chart-paired regional anchors
+    takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
+      takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
+      takeFirst((c) => isNewsCand(c));
+    takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
+      takeFirst((c) => isNewsCand(c));
+    takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
+      takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx");
+    takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx") ||
+      takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_finance") ||
+      takeFirst((c) => isNewsCand(c)) ||
+      takeFirst((c) => isAnchorCand(c));
   }
 
-  // Fill remaining slots preferring non-provincial metro/'all' facts first.
-  // For the 7 metro regions, NEVER pull provincial news (e.g. Sejong) into Card #3/#4
-  // while non-provincial candidates exist; only allow provincial as an emergency floor when chosen < 2.
+  // Emergency low-news floor: fill remaining slots preferring non-provincial metro/'all' facts first.
   for (const c of rankedSelected) {
     if (chosen.length >= target) break;
     if (usedEventIds.has(c.eventId)) continue;
-    if (targetNorm !== "all" && normalizeV11RegionKey(c.leadFact.region) === "provincial") continue;
+    if (targetNorm !== "all" && isProvCand(c)) continue;
     chosen.push(c);
     usedEventIds.add(c.eventId);
   }
@@ -293,9 +325,13 @@ async function loadRecentUsedEventIdsForCadence(
   regionKey: string,
 ): Promise<Set<string>> {
   const out = new Set<string>();
-  if (cadence === "daily") return out;
-  const sourceCadences = cadence === "weekly" ? ["daily"] : ["daily", "weekly"];
-  const lookbackDays = cadence === "weekly" ? 7 : 14;
+  const sourceCadences =
+    cadence === "daily"
+      ? ["daily"]
+      : cadence === "weekly"
+        ? ["daily", "weekly"]
+        : ["daily", "weekly", "monthly"];
+  const lookbackDays = cadence === "daily" ? 5 : cadence === "weekly" ? 14 : 30;
   const sinceIso = new Date(Date.now() - lookbackDays * 86_400_000).toISOString();
   try {
     const { data } = await supabase
@@ -305,15 +341,15 @@ async function loadRecentUsedEventIdsForCadence(
       .eq("region_key", regionKey)
       .eq("quality_status", "verified")
       .gte("verified_at", sinceIso)
-      .limit(20);
+      .limit(24);
     for (const row of data ?? []) {
       const issues = Array.isArray((row as { unit_issues_snapshot?: unknown }).unit_issues_snapshot)
         ? ((row as { unit_issues_snapshot: Array<{ eventClusterId?: unknown }> }).unit_issues_snapshot)
         : [];
       for (const iss of issues) {
         const eid = String(iss?.eventClusterId ?? "").trim();
-        // Exclude only external news/event IDs, not cadence-specific anchors
-        if (eid && !eid.startsWith("ev-anchor-")) out.add(eid);
+        // Cooldown applies to BOTH external news clusters AND repeated ev-anchor-* stats
+        if (eid) out.add(eid);
       }
     }
   } catch {
@@ -561,22 +597,23 @@ export async function runV11LiveEditionGeneration(
     recentSentEventIds: autoExcludeIds,
   });
   const freshRanked = ranked.selected.filter((s) => !autoExcludeIds.has(s.eventId));
-  const anchorRanked = ranked.selected.filter((s) =>
-    String(s.leadFact.asset ?? "").startsWith("regional_anchor_"),
-  );
   const poolMap = new Map<string, (typeof ranked.selected)[number]>();
-  for (const item of [...anchorRanked, ...freshRanked, ...ranked.selected]) {
+  for (const item of [...freshRanked, ...ranked.selected]) {
     if (!poolMap.has(item.eventId)) poolMap.set(item.eventId, item);
   }
   const balanced = selectCadenceBlueprintFacts([...poolMap.values()], input.cadence, input.regionKey);
   const selectedEventIds = new Set(balanced.map((s) => s.eventId));
   const focusedFacts = fullPack.facts.filter((f) => selectedEventIds.has(f.eventId));
+  // Keep regional public-data anchors available as comparative benchmark context (even when NOT lead cards)
+  const supportingAnchorFacts = anchors.facts
+    .filter((f) => !selectedEventIds.has(f.eventId))
+    .map((f) => ({ ...f, comparisonMode: "context" as const }));
   // Include diverse macro facts as context (KTB 3Y daily, base rate, corp loan) without crowding out lead cards
   const preferredMacroCodes = new Set(["BOK_KTB_3Y_DAILY", "BOK_CORP_BOND_AA3Y_DAILY", "BOK_BASE_RATE", "BOK_CORP_LOAN_NEW"]);
   const contextMacroFacts = fullPack.facts
     .filter((f) => f.structure === "macro" && f.seriesId && preferredMacroCodes.has(f.seriesId))
     .slice(0, 4);
-  const combinedFacts = [...focusedFacts, ...contextMacroFacts];
+  const combinedFacts = [...focusedFacts, ...supportingAnchorFacts, ...contextMacroFacts];
   const focusedSourceIds = new Set(combinedFacts.flatMap((f) => f.sourceIds));
   const focusedPackBase = {
     id: fullPack.id,
@@ -598,25 +635,47 @@ export async function runV11LiveEditionGeneration(
       ? buildMonthlyChartsFromRows(mergedTxRows, macroSnapshot.historyRows ?? macroRows, input.regionKey)
       : [];
 
-  // Enrich news summaries (DB 420 chars + safe HTTPS full-snippet fetch for up to 3 top selected news rows)
-  const selectedNewsRows = filteredNews.filter((r) => selectedEventIds.has(String(r.event_cluster_id || `ev-news-${r.id}`)));
-  const fetchedSnippets = await enrichTopNewsSummaries(selectedNewsRows, { maxFetch: 3, timeoutMs: 3500 });
-  const newsSummaryById = new Map<string, string>();
-  for (const r of filteredNews) {
+  // Enrich news summaries with multi-hop SSRF-safe full-article extraction + same-event cluster dossier fusion
+  const selectedNewsRows = filteredNews.filter((r) =>
+    selectedEventIds.has(String(r.event_cluster_id || `ev-news-${r.id}`)),
+  );
+  const fetchedSnippets = await enrichTopNewsSummaries(selectedNewsRows, {
+    maxFetch: 8,
+    timeoutMs: 4000,
+    maxChars: 1100,
+  });
+  const clusterSnippets = new Map<string, string[]>();
+  for (const r of selectedNewsRows) {
     const idKey = `fact-news-${String(r.id)}`;
-    const cleanSum = fetchedSnippets.get(idKey) ?? String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 420);
-    if (r.id !== undefined && cleanSum) {
-      newsSummaryById.set(idKey, cleanSum);
+    const clusterKey = String(r.event_cluster_id || `ev-news-${r.id}`);
+    const body =
+      fetchedSnippets.get(idKey) ??
+      String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+    if (!body) continue;
+    const list = clusterSnippets.get(clusterKey) ?? [];
+    const pubPrefix = r.source ? `[${r.source}] ` : "";
+    if (!list.some((existing) => existing.includes(body.slice(0, 45)))) {
+      list.push(`${pubPrefix}${body}`);
     }
+    clusterSnippets.set(clusterKey, list);
   }
-  const enrichedFacts = focusedPack.facts.map((f) => ({
-    ...f,
-    metric: newsSummaryById.has(f.id) ? `${f.metric} — ${newsSummaryById.get(f.id)}` : f.metric,
-  }));
+  const enrichedFacts = focusedPack.facts.map((f) => {
+    const idKey = f.id;
+    const directSnippet = fetchedSnippets.get(idKey);
+    const siblings = clusterSnippets.get(f.eventId) ?? [];
+    const dossier = siblings.join(" / ").slice(0, 1100).trim();
+    if (dossier.length >= 60) {
+      return { ...f, metric: `${f.metric}\n[원문 취재 요지] ${dossier}` };
+    }
+    if (directSnippet) {
+      return { ...f, metric: `${f.metric}\n[원문 취재 요지] ${directSnippet}` };
+    }
+    return f;
+  });
   const promptPackBase = { ...focusedPackBase, facts: enrichedFacts };
   const promptPack: FactPackV11 = { ...promptPackBase, packHash: focusedPack.packHash };
 
-  // 3) Reverse-order whole-edition LLM generation via callMagazineJson (zero mock in production)
+  // 3) 2-Stage Desk Plan + Reverse-order whole-edition LLM generation (reasoningEffort=medium for editorial craft)
   let totalTokens = 0;
   const { draft, gateReport: g01To06, repaired } = await writeWholeEditionV115({
     cadence: input.cadence,
@@ -634,12 +693,12 @@ export async function runV11LiveEditionGeneration(
         {
           label: `v11.5-whole-edition-${input.cadence}-${input.regionKey}`,
           tier: "terra",
-          reasoningEffort: "low",
+          reasoningEffort: "medium",
           systemPrompt,
           userPrompt,
-          temperature: 0.3,
-          maxTokens: 3200,
-          timeoutMs: 90_000,
+          temperature: 0.4,
+          maxTokens: 4000,
+          timeoutMs: 115_000,
         },
         llmWholeEditionOutputSchema,
       );

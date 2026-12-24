@@ -327,9 +327,46 @@ export async function upsertV10MasterEnsembles(
   };
 }
 
+function isV115EnsembleRecord(m: V10MasterEnsembleRecord): boolean {
+  if (
+    Array.isArray(m.unitIssuesSnapshot) &&
+    m.unitIssuesSnapshot.some((u) => Boolean(u && (u as AxiosUnitIssue).v115))
+  ) {
+    return true;
+  }
+  return String(m.groundingContext ?? "").includes('"engine":"v11.5"');
+}
+
+function rankEnsembleCandidates(
+  candidates: readonly V10MasterEnsembleRecord[],
+  params: { regionKey: V10EnsembleRegionKey; toneStance: V10ToneStance },
+): V10MasterEnsembleRecord | null {
+  if (candidates.length === 0) return null;
+  const sorted = [...candidates].sort((a, b) => {
+    // 1) Always prefer v11.5 ensembles over legacy v10 rows
+    const av = isV115EnsembleRecord(a) ? 1 : 0;
+    const bv = isV115EnsembleRecord(b) ? 1 : 0;
+    if (av !== bv) return bv - av;
+    // 2) Exact region match
+    const ar = a.regionKey === params.regionKey ? 1 : 0;
+    const br = b.regionKey === params.regionKey ? 1 : 0;
+    if (ar !== br) return br - ar;
+    // 3) Exact tone match
+    const at = a.toneStance === params.toneStance ? 1 : 0;
+    const bt = b.toneStance === params.toneStance ? 1 : 0;
+    if (at !== bt) return bt - at;
+    // 4) Latest periodKey / verifiedAt
+    const pkCmp = String(b.periodKey).localeCompare(String(a.periodKey));
+    if (pkCmp !== 0) return pkCmp;
+    return String(b.verifiedAt ?? "").localeCompare(String(a.verifiedAt ?? ""));
+  });
+  return sorted[0] ?? null;
+}
+
 /**
  * 최신 verified 마스터 앙상블 1건을 조회한다.
- * strictScope/preferredPeriodKey 지정 시 해당 기간 일치 행만 반환하며 타 기간 자동 역류 금지.
+ * - strictScope/preferredPeriodKey 지정 시 해당 기간 일치 행만 반환하며 타 기간 자동 역류 금지.
+ * - 동일 주기·권역·기간 내 v11.5 검증본과 레거시 v10 검증본이 공존할 때 v11.5 검증본을 최우선 반환한다.
  */
 export async function loadVerifiedMasterEnsemble(
   supabase: SupabaseClient,
@@ -345,41 +382,10 @@ export async function loadVerifiedMasterEnsemble(
 ): Promise<V10MasterEnsembleRecord | null> {
   const strictPeriod = params.strictPeriod ?? Boolean(params.preferredPeriodKey);
   const targetRegions = params.strictRegion ? [params.regionKey] : [params.regionKey, "seoul_all"];
-  try {
-    const { data, error } = await supabase.rpc("get_verified_master_ensemble", {
-      p_cadence: params.cadence,
-      p_region_key: params.regionKey,
-      p_audience_role: params.audienceRole,
-      p_tone_stance: params.toneStance,
-      p_preferred_period_key: params.preferredPeriodKey ?? null,
-    });
-
-    if (error) {
-      if (isMissingRelationErr(error)) return null;
-      let q = supabase
-        .from("newsletter_master_ensembles")
-        .select("*")
-        .eq("cadence", params.cadence)
-        .in("region_key", targetRegions)
-        .eq("audience_role", params.audienceRole)
-        .eq("tone_stance", params.toneStance)
-        .eq("quality_status", "verified");
-      if (strictPeriod && params.preferredPeriodKey) {
-        q = q.eq("period_key", params.preferredPeriodKey);
-      }
-      const fallback = await q.order("period_key", { ascending: false }).limit(4);
-      if (fallback.error || !Array.isArray(fallback.data) || fallback.data.length === 0) {
-        return null;
-      }
-      const exact = fallback.data.find(
-        (r) => String((r as { region_key?: unknown }).region_key) === params.regionKey,
-      );
-      return mapEnsembleRow((exact ?? fallback.data[0]) as Record<string, unknown>);
-    }
-
-    const rows = Array.isArray(data) ? data : data ? [data] : [];
-    const mapped = rows.map((r) => mapEnsembleRow(r as Record<string, unknown>));
-    const filtered = mapped.filter((m) => {
+  const targetTones =
+    params.toneStance === "neutral" ? ["neutral"] : [params.toneStance, "neutral"];
+  const filterScope = (rows: readonly V10MasterEnsembleRecord[]): V10MasterEnsembleRecord[] =>
+    rows.filter((m) => {
       if (strictPeriod && params.preferredPeriodKey && m.periodKey !== params.preferredPeriodKey) {
         return false;
       }
@@ -388,9 +394,55 @@ export async function loadVerifiedMasterEnsemble(
       }
       return true;
     });
-    if (filtered[0]) return filtered[0];
 
-    // v11.5 마스터는 기본 neutral 톤으로 적재되므로, requested tone이 없을 때 동일 권역·기간의 neutral verified로 폴백한다.
+  try {
+    // Direct table query prefers v11.5 rows over legacy v10 rows regardless of requested tone_stance
+    if (typeof supabase.from === "function") {
+      let q = supabase
+        .from("newsletter_master_ensembles")
+        .select("*")
+        .eq("cadence", params.cadence)
+        .in("region_key", targetRegions)
+        .eq("audience_role", params.audienceRole)
+        .in("tone_stance", targetTones)
+        .eq("quality_status", "verified");
+      if (strictPeriod && params.preferredPeriodKey) {
+        q = q.eq("period_key", params.preferredPeriodKey);
+      }
+      const directRes = await q.order("period_key", { ascending: false }).limit(8);
+      if (!directRes.error && Array.isArray(directRes.data) && directRes.data.length > 0) {
+        const mapped = filterScope(
+          directRes.data.map((r) => mapEnsembleRow(r as Record<string, unknown>)),
+        );
+        const picked = rankEnsembleCandidates(mapped, {
+          regionKey: params.regionKey,
+          toneStance: params.toneStance,
+        });
+        if (picked) return picked;
+      }
+    }
+
+    if (typeof supabase.rpc !== "function") return null;
+    const { data, error } = await supabase.rpc("get_verified_master_ensemble", {
+      p_cadence: params.cadence,
+      p_region_key: params.regionKey,
+      p_audience_role: params.audienceRole,
+      p_tone_stance: params.toneStance,
+      p_preferred_period_key: params.preferredPeriodKey ?? null,
+    });
+    if (error) {
+      if (isMissingRelationErr(error)) return null;
+      return null;
+    }
+
+    const rows = Array.isArray(data) ? data : data ? [data] : [];
+    const filtered = filterScope(rows.map((r) => mapEnsembleRow(r as Record<string, unknown>)));
+    const picked = rankEnsembleCandidates(filtered, {
+      regionKey: params.regionKey,
+      toneStance: params.toneStance,
+    });
+    if (picked) return picked;
+
     if (params.toneStance !== "neutral") {
       return loadVerifiedMasterEnsemble(supabase, {
         ...params,
