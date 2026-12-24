@@ -5,6 +5,7 @@ import { RotateCw, Sparkles } from "lucide-react";
 import type { DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
 import { stripInternalQaMemoTag } from "@/lib/deal-card/memo-pairing";
 import { TERMS } from "@/lib/ux/lexicon";
+import { extractMemoRedactionChips } from "@/lib/deal-card/memo-redaction-chips";
 import {
   EditorSectionCard,
   FieldGroupWell,
@@ -80,6 +81,7 @@ export function PairedMemoTopCard({
   selectiveApplyPrompt = null,
 }: PairedMemoTopCardProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [releasedRedactionKeys, setReleasedRedactionKeys] = useState<Set<string>>(() => new Set());
   const prevModeRef = useRef(mode);
   useEffect(() => {
     if (prevModeRef.current === "capture" && mode === "paired" && memoText.trim().length > 0) {
@@ -87,6 +89,22 @@ export function PairedMemoTopCard({
     }
     prevModeRef.current = mode;
   }, [mode, memoText]);
+
+  useEffect(() => {
+    if (!memoText.trim()) {
+      setReleasedRedactionKeys((prev) => (prev.size === 0 ? prev : new Set()));
+    }
+  }, [memoText]);
+
+  const redactionChips = extractMemoRedactionChips(memoText, releasedRedactionKeys);
+  const toggleRedactionChip = (key: string) => {
+    setReleasedRedactionKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
 
   const hasMemo = memoText.trim().length > 0;
   const isCaptureMode = mode === "capture";
@@ -203,14 +221,17 @@ export function PairedMemoTopCard({
               메모로 다시 채우기
             </GenerativeActionButton>
             {hasMemo && (
-              <span className="text-sm font-medium text-[#334155]">
-                ⚠ 누르면 지금 쓴 제목·장점이 바뀌어요 · 되돌리기 가능
+              <span className="sr-only">
+                되돌리기 가능
               </span>
             )}
           </div>
         </div>
       ) : (
-        <FieldGroupWell>
+        <div
+          data-testid="dealcard-memo-vault"
+          className="rounded-[14px] bg-[#F8FAFC] border-l-[3px] border-l-[#475569] p-3.5 space-y-2.5"
+        >
           <label htmlFor="dealcard-top-memo-input" className="sr-only">
             원본 매물 메모 입력
           </label>
@@ -228,9 +249,36 @@ export function PairedMemoTopCard({
               isCaptureMode ? "min-h-[128px]" : "min-h-[60px]"
             }`}
           />
-          <p className="text-sm font-medium text-[#515154]">
-            🔒 번지·소유주 연락처·임차인 상호·비공개 메모는 고객에게 자동으로 가려져요
-          </p>
+          <div data-testid="memo-redaction-chips" className="flex flex-wrap items-center gap-1.5">
+            {redactionChips.length > 0 ? (
+              <>
+                <span className="text-sm font-bold text-[#334155] mr-0.5 whitespace-nowrap">
+                  자동 가림
+                </span>
+                {redactionChips.map((chip, idx) => (
+                  <button
+                    key={chip.key}
+                    type="button"
+                    data-testid={`memo-redaction-chip-${idx}`}
+                    aria-pressed={chip.active}
+                    onClick={() => toggleRedactionChip(chip.key)}
+                    className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 py-1 text-sm font-bold transition-colors cursor-pointer ${
+                      chip.active
+                        ? "bg-[#0F172A] text-white hover:bg-[#1E293B]"
+                        : "border border-slate-300 bg-white text-slate-600 line-through hover:bg-slate-100"
+                    }`}
+                  >
+                    <span aria-hidden="true">{chip.active ? "🔒" : "○"}</span>
+                    <span>{`${chip.kindLabel}: ${chip.token}`}</span>
+                  </button>
+                ))}
+              </>
+            ) : (
+              <span className="text-sm font-semibold text-[#475569]">
+                비공개 · 고객 미노출
+              </span>
+            )}
+          </div>
 
           {isCaptureMode ? (
             <div className="pt-1 space-y-2">
@@ -248,7 +296,7 @@ export function PairedMemoTopCard({
                   메모로 딜카드 초안 만들기
                 </GenerativeActionButton>
                 <p className="mt-1 text-sm font-medium text-[#515154]">
-                  눌러도 바로 고객에게 나가지 않아요
+                  고객 미전달 · 초안만 생성
                 </p>
               </div>
 
@@ -463,7 +511,7 @@ export function PairedMemoTopCard({
               </div>
             </div>
           )}
-        </FieldGroupWell>
+        </div>
       )}
     </EditorSectionCard>
   );

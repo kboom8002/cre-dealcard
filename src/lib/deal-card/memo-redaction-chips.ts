@@ -1,0 +1,124 @@
+import { validateBlindPoints } from "@/lib/deal-card/blind-guard";
+
+export type MemoRedactionKind = "jibun" | "phone" | "building" | "tenant";
+
+export interface MemoRedactionChip {
+  key: string;
+  kind: MemoRedactionKind;
+  kindLabel: string;
+  token: string;
+  active: boolean;
+}
+
+const KIND_LABELS: Readonly<Record<MemoRedactionKind, string>> = {
+  jibun: "지번",
+  phone: "연락처",
+  building: "건물명",
+  tenant: "임차인",
+};
+
+const PHONE_RE = /(?:01[016789]|02|0[3-6][1-5])[-.\s]?\d{3,4}[-.\s]?\d{4}/g;
+const JIBUN_RE = /(?:산\s*)?\d{1,4}-\d{1,4}(?:번지)?/g;
+const ROAD_ADDR_RE = /(?:[가-힣0-9]+(?:로|길))\s+\d{1,4}(?:-\d{1,3})?/g;
+const DATE_PREFIX_RE = /^(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])$/;
+const MAX_REDACTION_CHIPS = 12;
+
+function isOverlapping(
+  start: number,
+  end: number,
+  ranges: ReadonlyArray<readonly [number, number]>,
+): boolean {
+  return ranges.some(([rStart, rEnd]) => start < rEnd && end > rStart);
+}
+
+/**
+ * Detects sensitive identifiers inside a broker's private raw memo so the
+ * Hyper-Essentialism Memo Vault (AD-05) can display clickable redaction chips
+ * instead of verbose privacy disclaimers.
+ *
+ * Reuses `validateBlindPoints` from `blind-guard.ts` so generic building terms
+ * (`근생빌딩`, `꼬마빌딩`) and whitelist metrics (`도보 3분`, `3.1%`, `120평`)
+ * never produce false positives.
+ */
+export function extractMemoRedactionChips(
+  memoText: string,
+  releasedKeys?: ReadonlySet<string>,
+): MemoRedactionChip[] {
+  const source = (memoText || "").trim();
+  if (!source) return [];
+
+  const chips: MemoRedactionChip[] = [];
+  const seenKeys = new Set<string>();
+  const phoneRanges: Array<readonly [number, number]> = [];
+  const consumedRanges: Array<readonly [number, number]> = [];
+
+  const pushChip = (kind: MemoRedactionKind, rawToken: string) => {
+    if (chips.length >= MAX_REDACTION_CHIPS) return;
+    const token = rawToken.trim().replace(/[.,;)]+$/, "");
+    if (!token || token.length < 2) return;
+    const key = `${kind}:${token.toLowerCase().replace(/\s+/g, "")}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    chips.push({
+      key,
+      kind,
+      kindLabel: KIND_LABELS[kind],
+      token,
+      active: !releasedKeys?.has(key),
+    });
+  };
+
+  // 1. Phone numbers (highest priority so jibun regex skips phone segments)
+  PHONE_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = PHONE_RE.exec(source)) !== null) {
+    const start = m.index;
+    const end = start + m[0].length;
+    phoneRanges.push([start, end]);
+    consumedRanges.push([start, end]);
+    pushChip("phone", m[0]);
+  }
+
+  // 2. Road-address building numbers (e.g. 테헤란로 152, 잔다리로 48)
+  ROAD_ADDR_RE.lastIndex = 0;
+  while ((m = ROAD_ADDR_RE.exec(source)) !== null) {
+    const start = m.index;
+    const end = start + m[0].length;
+    if (isOverlapping(start, end, phoneRanges)) continue;
+    consumedRanges.push([start, end]);
+    pushChip("jibun", m[0]);
+  }
+
+  // 3. Parcel/jibun numbers (e.g. 823-24, 산 12-3, 117-3번지)
+  JIBUN_RE.lastIndex = 0;
+  while ((m = JIBUN_RE.exec(source)) !== null) {
+    const token = m[0];
+    const start = m.index;
+    const end = start + token.length;
+    if (isOverlapping(start, end, consumedRanges)) continue;
+    if (DATE_PREFIX_RE.test(token.replace(/번지$/, ""))) continue;
+    // Skip short floor/ratio patterns like "1-3층" or "2-1호"
+    const afterChar = source.slice(end, end + 1);
+    if (afterChar === "층" || afterChar === "호") continue;
+    pushChip("jibun", token);
+  }
+
+  // 4. Building names & tenant brands via SSOT blind-guard (preserves whitelist)
+  const blindResult = validateBlindPoints([source]);
+  for (const v of blindResult.violations) {
+    const kw = (v.keyword || "").trim();
+    if (!kw || kw === "조합 단서") continue;
+    const reasonText = v.reason || "";
+    if (/전화|연락처|핸드폰|휴대폰/.test(reasonText)) {
+      pushChip("phone", kw);
+    } else if (/지번|번지|도로명|주소/.test(reasonText)) {
+      pushChip("jibun", kw);
+    } else if (/임차|브랜드|상호|프랜차이즈|테넌트|입점/.test(reasonText)) {
+      pushChip("tenant", kw);
+    } else if (/건물|빌딩|타워|고유명|명칭/.test(reasonText)) {
+      pushChip("building", kw);
+    }
+  }
+
+  return chips;
+}

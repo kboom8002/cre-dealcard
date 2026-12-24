@@ -1512,83 +1512,99 @@ export function Card4ConfirmCard({
             </div>
           </div>
 
-          {/* 공개 범위 설정 (DEAL-18) */}
-          <div
-            data-testid="card4-disclosure-policy"
-            className="mt-3 pt-3 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm"
+          {/* 공개 범위 설정 (DEAL-18) — 기본 접힘으로 초에센셜리즘 편집 밀도 유지 */}
+          <details
+            data-testid="card4-disclosure-policy-disclosure"
+            className="mt-3 pt-2 border-t border-[#E2E8F0] text-sm"
           >
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-bold text-[#334155]">공개 면적 방식:</span>
-              {(
-                [
-                  { id: 'exact', label: '입력대로' },
-                  { id: 'band', label: '광역 구간' },
-                  { id: 'hidden', label: '별도 문의' },
-                ] as const
-              ).map((opt) => {
-                const active = (card4.disclosurePolicy?.areaMode || 'exact') === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`card4-disclosure-area-${opt.id}`}
-                    aria-pressed={active}
-                    onClick={() =>
-                      onChange({
-                        ...card4,
-                        disclosurePolicy: {
-                          ...card4.disclosurePolicy,
-                          areaMode: opt.id,
-                        },
-                      })
-                    }
-                    className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
-                      active
-                        ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                        : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
+            <summary className="min-h-[44px] flex items-center justify-between gap-2 font-semibold text-[#475569] cursor-pointer list-none">
+              <span>공개 범위 조정</span>
+              <span className="text-sm font-medium text-[#64748B]">
+                {(card4.disclosurePolicy?.areaMode || 'exact') === 'exact'
+                  ? '입력대로'
+                  : card4.disclosurePolicy?.areaMode === 'band'
+                    ? '광역 구간'
+                    : '별도 문의'}{' '}
+                · {(card4.disclosurePolicy?.regionLevel || 'dong') === 'gu' ? '구 단위' : '동 단위'} ▾
+              </span>
+            </summary>
+            <div
+              data-testid="card4-disclosure-policy"
+              className="pt-2 flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-[#334155]">공개 면적:</span>
+                {(
+                  [
+                    { id: 'exact', label: '입력대로' },
+                    { id: 'band', label: '광역 구간' },
+                    { id: 'hidden', label: '별도 문의' },
+                  ] as const
+                ).map((opt) => {
+                  const active = (card4.disclosurePolicy?.areaMode || 'exact') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`card4-disclosure-area-${opt.id}`}
+                      aria-pressed={active}
+                      onClick={() =>
+                        onChange({
+                          ...card4,
+                          disclosurePolicy: {
+                            ...card4.disclosurePolicy,
+                            areaMode: opt.id,
+                          },
+                        })
+                      }
+                      className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
+                        active
+                          ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                          : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-bold text-[#334155]">공개 지역:</span>
+                {(
+                  [
+                    { id: 'dong', label: '동 단위' },
+                    { id: 'gu', label: '구 단위' },
+                  ] as const
+                ).map((opt) => {
+                  const active = (card4.disclosurePolicy?.regionLevel || 'dong') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`card4-disclosure-region-${opt.id}`}
+                      aria-pressed={active}
+                      onClick={() =>
+                        onChange({
+                          ...card4,
+                          disclosurePolicy: {
+                            ...card4.disclosurePolicy,
+                            regionLevel: opt.id,
+                          },
+                        })
+                      }
+                      className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
+                        active
+                          ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                          : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-bold text-[#334155]">공개 지역:</span>
-              {(
-                [
-                  { id: 'dong', label: '동 단위' },
-                  { id: 'gu', label: '구 단위' },
-                ] as const
-              ).map((opt) => {
-                const active = (card4.disclosurePolicy?.regionLevel || 'dong') === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    data-testid={`card4-disclosure-region-${opt.id}`}
-                    aria-pressed={active}
-                    onClick={() =>
-                      onChange({
-                        ...card4,
-                        disclosurePolicy: {
-                          ...card4.disclosurePolicy,
-                          regionLevel: opt.id,
-                        },
-                      })
-                    }
-                    className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
-                      active
-                        ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
-                        : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          </details>
         </FieldGroupWell>
 
         {/* Group B: 한 줄 제목 — 4칸 제원 기반으로 핵심 카피를 요약하거나 AI로 작성 */}
@@ -1603,6 +1619,7 @@ export function Card4ConfirmCard({
               busyLabel={TERMS.aiWriting}
               onMouseDown={(e) => e.preventDefault()}
               onClick={handleAiHeadlineGenerate}
+              className="!border-transparent !bg-transparent hover:!bg-blue-50 !text-[#1D4ED8] !shadow-none"
             >
               {TERMS.aiWriteButton}
             </GenerativeActionButton>
@@ -1676,6 +1693,7 @@ export function Card4ConfirmCard({
             busyLabel={TERMS.aiWriting}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void handleAiRecluster()}
+            className="!border-transparent !bg-transparent hover:!bg-blue-50 !text-[#1D4ED8] !shadow-none"
           >
             {backupPointCandidates.length > 0 ? 'AI 장점 다시 추천' : 'AI로 6개 추천'}
           </GenerativeActionButton>

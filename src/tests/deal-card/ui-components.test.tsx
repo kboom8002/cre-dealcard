@@ -121,8 +121,8 @@ describe('WP-P1-05 & WP-P1-08 & WP-P1-09: Deal Card UI Components (Static HTML R
       expect(html).toContain('근린생활시설');
       expect(html).toContain('연면적 350평');
       expect(html).toContain('90~100억');
-      expect(html).toContain('공개 링크 만들고 카톡 열기');
-      expect(html).toContain('공개 링크 만들고 링크 복사');
+      expect(html).toContain('카톡에서 대상 선택해 전달');
+      expect(html).toContain('링크 복사');
       expect(html).not.toContain('SHA-256');
     });
 

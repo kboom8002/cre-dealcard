@@ -17,6 +17,7 @@ import {
   type Card4Data,
   type DealCardGenerationSource,
 } from "@/lib/deal-card/card4-schema";
+import { extractMemoRedactionChips } from "@/lib/deal-card/memo-redaction-chips";
 import {
   computeDealCardFieldDiffs,
   evaluateDealCardReadiness,
@@ -5651,10 +5652,7 @@ function DealCardsWorkspaceInner() {
           !activeItem?.awaitingMemoGeneration &&
           !(isHydrated && totalVisibleCount === 0 && !summaryLoadError)
         }
-        defaultRailCollapsed={
-          searchParams.get("tab") === "editor" ||
-          (isHydrated && totalVisibleCount === 0 && !summaryLoadError)
-        }
+        defaultRailCollapsed={searchParams.get("tab") !== "list"}
         previewTabSlot={
           !isDealCardPreGeneration && !isTargetMissing ? (
             <DealCardPreviewModeTabs
@@ -5709,6 +5707,9 @@ function DealCardsWorkspaceInner() {
         card4={effectiveCard4}
         dealId={liveCanonicalId || ""}
         isPublished={activeItem?.status === "sent"}
+        redactedMemoTokens={extractMemoRedactionChips(activeMemoText)
+          .filter((c) => c.active)
+          .map((c) => c.token)}
         managementName={activeItem?.managementName}
         internalCode={activeItem?.internalCode}
         resolveEffectiveDealId={() => resolvedActiveIdRef.current || ""}

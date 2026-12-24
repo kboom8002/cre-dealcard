@@ -667,9 +667,9 @@ export function DealCardEditorColumn({
                 ? "제안서(IM) 버전 선택 →"
                 : "제안서(IM) 만들기 →";
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#64748B] bg-[#F8FAFC] px-4 py-2.5">
-              <span className="text-sm font-medium text-[#334155]">
-                딜카드 확인이 끝나면 상세 제안서(IM)로 바로 이어갈 수 있습니다.
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-[#F8FAFC] px-4 py-2.5">
+              <span className="text-sm font-bold text-[#334155]">
+                제안서(IM)
               </span>
               <a
                 href={resolvedImHref}
@@ -711,7 +711,7 @@ export function DealCardEditorColumn({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-[#334155]">
-              🔒 나만 보는 매물 관리명·코드 (고객에게 절대 비노출)
+              내 관리명 · 코드
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {isRevisitPublished && (

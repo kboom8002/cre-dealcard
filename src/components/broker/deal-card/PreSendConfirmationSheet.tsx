@@ -82,6 +82,8 @@ export interface PreSendConfirmationSheetProps {
   onCreateLinkedIm?: () => void;
   isCreatingLinkedIm?: boolean;
   hasLinkedIm?: boolean;
+  /** Redacted private memo tokens surfaced inside Airlock Block 3 (AD-05). */
+  redactedMemoTokens?: readonly string[];
 }
 
 const SYNTHETIC_PRIVATE_MARKER_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
@@ -158,6 +160,7 @@ export function PreSendConfirmationSheet({
   onCreateLinkedIm,
   isCreatingLinkedIm = false,
   hasLinkedIm = false,
+  redactedMemoTokens = [],
 }: PreSendConfirmationSheetProps) {
   const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
   const [isSyncingArea, setIsSyncingArea] = useState(false);
@@ -653,7 +656,7 @@ export function PreSendConfirmationSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="presend-modal-title"
@@ -664,31 +667,38 @@ export function PreSendConfirmationSheet({
         tabIndex={-1}
         aria-label="배경 눌러 닫기"
         data-modal-backdrop="true"
-        style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
+        style={{ backgroundColor: 'rgba(2, 6, 23, 0.72)' }}
         onClick={handleClose}
         className="fixed inset-0 min-h-[44px] w-full h-full border-0 p-0 cursor-default"
       />
       <div
         ref={dialogRef}
-        className="relative z-10 w-full max-w-lg max-h-[90dvh] flex flex-col overflow-y-auto sm:overflow-hidden bg-white rounded-[16px] border border-[#64748B]"
+        data-theme-lock="dark"
+        data-airlock-stage="dark"
+        className="relative z-10 w-full max-w-lg max-h-[90dvh] flex flex-col overflow-y-auto sm:overflow-hidden bg-[#0F172A] text-white rounded-[20px] border border-slate-700/80 shadow-[0_24px_64px_rgba(2,6,23,0.65)]"
       >
         {/* Fixed Header: Title + Target Region/Use + Blind Scope + Close Button */}
         <div
           data-testid="presend-sticky-header"
-          className="shrink-0 z-10 bg-white border-b border-slate-200 px-4 pt-3.5 pb-2.5 sm:px-8 sm:pt-6 sm:pb-4 flex items-start justify-between gap-2.5 sm:gap-3"
+          className="shrink-0 z-10 bg-[#0F172A] border-b border-slate-800 px-4 pt-3.5 pb-2.5 sm:px-7 sm:pt-5 sm:pb-4 flex items-start justify-between gap-2.5 sm:gap-3"
         >
           <div className="min-w-0 flex-1">
-            <h2
-              id="presend-modal-title"
-              ref={titleRef}
-              tabIndex={-1}
-              className="text-lg sm:text-2xl font-bold text-slate-900 break-keep focus:outline-none leading-tight"
-            >
-              고객에게 보일 내용 확인
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="presend-modal-title"
+                ref={titleRef}
+                tabIndex={-1}
+                className="text-lg sm:text-2xl font-bold text-white break-keep focus:outline-none leading-tight"
+              >
+                고객에게 보일 내용 확인
+              </h2>
+              <span className="inline-flex items-center rounded-full bg-slate-800 border border-slate-600 px-2.5 py-0.5 text-sm font-bold text-slate-200 whitespace-nowrap">
+                외부 전달 검수
+              </span>
+            </div>
             <p
               data-testid="presend-target-identity"
-              className="text-sm font-bold text-[#1D4ED8] mt-1 break-keep"
+              className="text-sm font-bold text-sky-300 mt-1 break-keep"
             >
               {(() => {
                 const regionClean = (resolvedRegion || '').trim();
@@ -710,7 +720,7 @@ export function PreSendConfirmationSheet({
             </p>
             <p
               data-testid="presend-blind-scope-summary"
-              className="max-sm:sr-only text-sm font-medium text-slate-600 mt-1 break-keep"
+              className="max-sm:sr-only text-sm font-medium text-slate-300 mt-1 break-keep"
             >
               상세 번지·소유주 연락처·임차인 상호·비공개 메모 비노출
             </p>
@@ -720,23 +730,23 @@ export function PreSendConfirmationSheet({
             type="button"
             data-testid="presend-close-btn"
             onClick={handleClose}
-            className="min-h-[53px] min-w-[53px] shrink-0 flex items-center justify-center text-slate-600 hover:text-slate-900 p-2 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+            className="min-h-[53px] min-w-[53px] shrink-0 flex items-center justify-center text-slate-300 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition cursor-pointer"
             aria-label="닫기"
           >
             ✕
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto max-sm:flex-none max-sm:overflow-visible px-4 pb-4 pt-3 sm:px-8 sm:pb-6 sm:pt-4 space-y-4">
-          {/* Top Status & Critical Guard Banners (immediately visible above fold at 390x844 @ 21px & 375x400) */}
+        <div className="flex-1 min-h-0 overflow-y-auto max-sm:flex-none max-sm:overflow-visible px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-4 space-y-4">
+          {/* Top Status & Critical Guard Banners (high-contrast dark-airlock tones) */}
           <div
             data-testid="presend-publish-status-banner"
             className={`rounded-[10px] border px-3.5 py-2 text-sm font-bold break-keep ${
               effectivePublishedSummary.isPublished
                 ? effectivePublishedSummary.hasUnpublishedEdits
-                  ? 'border-amber-300 bg-amber-50 text-amber-950'
-                  : 'border-emerald-200 bg-emerald-50/80 text-emerald-950'
-                : 'border-[#64748B] bg-slate-50 text-slate-800'
+                  ? 'border-amber-600/70 bg-amber-950/70 text-amber-100'
+                  : 'border-emerald-700/70 bg-emerald-950/70 text-emerald-100'
+                : 'border-slate-700 bg-slate-800/90 text-slate-100'
             }`}
           >
             {effectivePublishedSummary.isPublished ? (
@@ -760,13 +770,13 @@ export function PreSendConfirmationSheet({
                   )}
                 </div>
                 {effectivePublishedSummary.hasUnpublishedEdits && !hasAreaBlock && (
-                  <p className="text-sm font-semibold text-amber-900/90 break-keep">
+                  <p className="text-sm font-semibold text-amber-200 break-keep">
                     수정 내용은 작업실 [변경사항 공개본에 반영]을 누르면 고객 링크(/dc)에 즉시 반영됩니다.
                   </p>
                 )}
               </div>
             ) : hasSaveFailed ? (
-              <span className="text-red-900">⚠ 저장이 완료되지 않았어요 (아래 [다시 저장]을 눌러 주세요)</span>
+              <span className="text-rose-100">⚠ 저장이 완료되지 않았어요 (아래 [다시 저장]을 눌러 주세요)</span>
             ) : isAreaVerificationPending ? (
               <span>확인 중 (연결된 기본 IM 면적 확인 대기)</span>
             ) : hasImAreaConflict ||
@@ -774,7 +784,7 @@ export function PreSendConfirmationSheet({
               sensitiveWarnings.length > 0 ||
               readiness.priceConflicts.length > 0 ||
               !readiness.priceBandValid ? (
-              <span className="text-red-900">
+              <span className="text-rose-100">
                 {sensitiveWarnings.length > 0
                   ? '⚠ 위치가 드러날 수 있는 표현을 고쳐 주세요'
                   : missingRequired.length > 0 && !hasImAreaConflict
@@ -784,7 +794,7 @@ export function PreSendConfirmationSheet({
                   : '▲ 면적 확인 필요'}
               </span>
             ) : hasStatutoryBlock ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-amber-950">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-amber-100">
                 <span className="break-keep">
                   ⚠ 공인중개사법 필수 표시사항(
                   {effectiveStatutoryMissing.length > 0
@@ -796,7 +806,7 @@ export function PreSendConfirmationSheet({
                   type="button"
                   data-testid="presend-top-open-statutory-btn"
                   onClick={() => setStatutoryModalOpen(true)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] bg-[#1E40AF] hover:bg-[#1D4ED8] px-3.5 py-1.5 text-sm font-extrabold text-white transition cursor-pointer shrink-0"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-1.5 text-sm font-extrabold text-white transition cursor-pointer shrink-0"
                 >
                   법정 표시사항 바로 확인하기
                 </button>
@@ -814,19 +824,19 @@ export function PreSendConfirmationSheet({
                 <div
                   role="alert"
                   data-testid="presend-im-area-conflict-alert"
-                  className="p-3.5 rounded-[10px] border-2 border-red-400 bg-red-50 text-red-950 space-y-2.5"
+                  className="p-3.5 rounded-[10px] border-2 border-rose-500/80 bg-rose-950/80 text-rose-100 space-y-2.5"
                 >
                   <div className="space-y-1">
-                    <p className="text-base font-extrabold text-red-950 break-keep">
+                    <p className="text-base font-extrabold text-rose-100 break-keep">
                       ⚠ 면적이 서로 달라요. 카드와 제안서를 확인해 주세요.
                     </p>
-                    <p className="text-sm font-semibold text-red-900 break-keep">
+                    <p className="text-sm font-semibold text-rose-200 break-keep">
                       불일치가 사라질 때까지 고객용 공개와 복사를 보류합니다.
                     </p>
                     {brokerAreaComparisonReadout && (
                       <p
                         data-testid="presend-im-area-broker-readout"
-                        className="rounded-[8px] border border-red-200 bg-white px-3 py-2 text-sm font-bold text-red-950 break-keep"
+                        className="rounded-[8px] border border-rose-700/70 bg-slate-900/90 px-3 py-2 text-sm font-bold text-rose-100 break-keep"
                       >
                         중개사 확인용: {brokerAreaComparisonReadout}
                       </p>
@@ -880,7 +890,7 @@ export function PreSendConfirmationSheet({
                 <div
                   role="alert"
                   data-testid="presend-stale-revision-alert"
-                  className="p-3.5 rounded-[10px] border border-red-300 bg-red-50 text-red-900 text-sm font-bold break-keep"
+                  className="p-3.5 rounded-[10px] border border-rose-500/70 bg-rose-950/80 text-rose-100 text-sm font-bold break-keep"
                 >
                   ⚠ 다른 창에서 매물 내용이 갱신되어 이전 판은 바로 발행하지 않았습니다. 최신 판을 불러온 뒤 다시 확인해 주세요.
                 </div>
@@ -890,7 +900,7 @@ export function PreSendConfirmationSheet({
                 <div
                   role="alert"
                   data-testid="presend-publish-error"
-                  className="p-3.5 rounded-[10px] border border-red-300 bg-red-50 text-red-900 space-y-2.5"
+                  className="p-3.5 rounded-[10px] border border-rose-500/70 bg-rose-950/80 text-rose-100 space-y-2.5"
                 >
                   <p className="text-sm font-bold leading-relaxed">⚠ {publishError.message}</p>
                   {publishError.code === 'STATUTORY_DISCLOSURE_INCOMPLETE' && (
@@ -921,13 +931,13 @@ export function PreSendConfirmationSheet({
           {/* 3 Clear Preview Blocks (COMMON-08): 1. 카톡 말풍선 / 2. 복사될 요약문+상세 / 3. 숨기는 비공개 정보 */}
           <div className="space-y-4">
             <div data-testid="presend-block-bubble" className="space-y-1.5">
-              <p className="text-sm font-extrabold text-slate-800">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
+              <p className="text-sm font-extrabold text-slate-100">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
               {effectivePublishedSummary.hasUnpublishedEdits && (
                 <p
                   data-testid="presend-unpublished-diff-note"
-                  className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-bold text-amber-950 break-keep"
+                  className="rounded-lg border border-amber-600/70 bg-amber-950/70 px-3 py-1.5 text-sm font-bold text-amber-100 break-keep"
                 >
-                  아직 반영 전 수정본입니다. 아래 보내기·링크 복사를 누르면 고객 화면에도 똑같이 반영됩니다.
+                  아직 반영 전 수정본입니다. 아래 전달·복사를 누르면 고객 화면에도 똑같이 반영됩니다.
                 </p>
               )}
               <div
@@ -1001,11 +1011,11 @@ export function PreSendConfirmationSheet({
 
             <div
               data-testid="presend-block-summary"
-              className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2"
+              className="rounded-2xl border border-slate-700 bg-[#1E293B] p-3.5 space-y-2"
             >
-              <p className="text-sm font-extrabold text-slate-800">2. 복사될 요약문 + 받는 화면 상세</p>
+              <p className="text-sm font-extrabold text-slate-100">2. 복사될 요약문 + 받는 화면 상세</p>
               {resolvedPoints.length > 0 ? (
-                <ul className="space-y-1 text-sm font-medium text-slate-700">
+                <ul className="space-y-1 text-sm font-medium text-slate-200">
                   {resolvedPoints.map((pt, idx) => (
                     <li key={idx} className="break-keep">
                       {idx + 1}. {pt}
@@ -1013,18 +1023,34 @@ export function PreSendConfirmationSheet({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-slate-500">장점 3줄이 아직 비어 있습니다.</p>
+                <p className="text-sm text-slate-300">장점 3줄이 아직 비어 있습니다.</p>
               )}
             </div>
 
             <div
               data-testid="presend-block-private"
-              className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5 space-y-1 text-sm text-emerald-950"
+              className="rounded-2xl border border-emerald-700/60 bg-emerald-950/60 p-3.5 space-y-2 text-sm text-emerald-100"
             >
               <p className="font-extrabold">3. 숨기는 비공개 정보 (고객 화면 제외)</p>
               <p className="font-medium break-keep">
                 🔒 지번·도로명 건물번호·건물 고유명·임차인 상호·원본 메모·소유주 연락처·관리 별칭은 고객에게 절대 나가지 않습니다.
               </p>
+              {redactedMemoTokens.length > 0 && (
+                <div
+                  data-testid="presend-redacted-token-chips"
+                  className="flex flex-wrap gap-1.5 pt-0.5"
+                >
+                  {redactedMemoTokens.map((tok, idx) => (
+                    <span
+                      key={`${tok}-${idx}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-600/70 bg-emerald-900/60 px-2.5 py-0.5 text-sm font-bold text-emerald-100"
+                    >
+                      <span aria-hidden="true">🔒</span>
+                      <span>{tok}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1047,17 +1073,17 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-check-summary"
                 className={`rounded-[10px] border p-3.5 space-y-2.5 ${
                   blockerCount > 0
-                    ? 'border-red-300 bg-red-50/80 text-red-950'
-                    : 'border-amber-300 bg-amber-50 text-amber-950'
+                    ? 'border-rose-500/70 bg-rose-950/75 text-rose-100'
+                    : 'border-amber-600/70 bg-amber-950/70 text-amber-100'
                 }`}
               >
                 {blockerCount > 0 && (
-                  <p className="text-sm font-extrabold text-red-950">
+                  <p className="text-sm font-extrabold text-rose-100">
                     보내기 전 확인 항목 {blockerCount}건
                   </p>
                 )}
 
-                <div className="divide-y divide-red-200/70 space-y-2.5">
+                <div className="divide-y divide-slate-700/80 space-y-2.5">
                   {missingRequired.length > 0 && (
                     <div
                       role="alert"
@@ -1090,7 +1116,7 @@ export function PreSendConfirmationSheet({
                     <div
                       role="status"
                       data-testid="presend-area-advisory"
-                      className="pt-2 first:pt-0 text-sm font-semibold text-amber-950 flex flex-wrap items-center justify-between gap-2"
+                      className="pt-2 first:pt-0 text-sm font-semibold text-amber-100 flex flex-wrap items-center justify-between gap-2"
                     >
                       <span>참고: 면적은 선택 입력입니다. 비워 두면 받는 화면에서 면적 칸이 생략됩니다.</span>
                       <button
@@ -1099,7 +1125,7 @@ export function PreSendConfirmationSheet({
                         onClick={() => {
                           jumpToEditorUnit('dc-unit-area', TERMS.areaLabel);
                         }}
-                        className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-amber-100 text-amber-950 text-sm font-bold transition cursor-pointer shrink-0"
+                        className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-amber-500/70 bg-slate-800 hover:bg-slate-700 text-amber-100 text-sm font-bold transition cursor-pointer shrink-0"
                       >
                         돌아가 면적 채우기
                       </button>
@@ -1113,7 +1139,7 @@ export function PreSendConfirmationSheet({
                       className="pt-2 first:pt-0 space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-red-950">
+                        <p className="text-sm font-bold text-rose-100">
                           ⚠ 공개 가격과 문구 안의 호가가 서로 다릅니다
                         </p>
                         {onJumpToField && (
@@ -1128,7 +1154,7 @@ export function PreSendConfirmationSheet({
                                   : 'dc-unit-headline';
                               jumpToEditorUnit(unitId, firstConflict?.fieldLabel || '호가를 맞출 문구');
                             }}
-                            className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+                            className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-rose-400/70 bg-slate-800 hover:bg-slate-700 text-rose-100 text-sm font-bold cursor-pointer"
                           >
                             해당 칸으로 이동
                           </button>
@@ -1136,7 +1162,7 @@ export function PreSendConfirmationSheet({
                       </div>
                       <ul className="space-y-0.5">
                         {readiness.priceConflicts.map((c, idx) => (
-                          <li key={idx} className="text-sm text-red-800 font-medium break-keep">
+                          <li key={idx} className="text-sm text-rose-200 font-medium break-keep">
                             • {c.reason}
                           </li>
                         ))}
@@ -1151,7 +1177,7 @@ export function PreSendConfirmationSheet({
                       className="pt-2 first:pt-0 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-bold text-red-950">
+                        <p className="text-sm font-bold text-rose-100">
                           ⚠ 건물 위치 또는 호가가 드러날 수 있는 표현을 고쳐 주세요
                         </p>
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1160,7 +1186,7 @@ export function PreSendConfirmationSheet({
                               type="button"
                               data-testid="presend-auto-mask-btn"
                               onClick={onAutoMask}
-                              className="min-h-[48px] px-3.5 py-2 rounded-[8px] bg-red-700 hover:bg-red-800 text-white text-sm font-extrabold transition cursor-pointer"
+                              className="min-h-[48px] px-3.5 py-2 rounded-[8px] bg-rose-600 hover:bg-rose-500 text-white text-sm font-extrabold transition cursor-pointer"
                             >
                               {sensitiveWarnings.some((v) => v.keyword === '조합 단서')
                                 ? '안전한 문구로 자동 완화'
@@ -1177,7 +1203,7 @@ export function PreSendConfirmationSheet({
                                 );
                                 jumpToEditorUnit(unitId, '문구 수정');
                               }}
-                              className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer"
+                              className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-rose-400/70 bg-slate-800 hover:bg-slate-700 text-rose-100 text-sm font-bold cursor-pointer"
                             >
                               해당 칸으로 이동
                             </button>
@@ -1186,7 +1212,7 @@ export function PreSendConfirmationSheet({
                       </div>
                       <ul className="space-y-0.5">
                         {sensitiveWarnings.map((v, i) => (
-                          <li key={i} className="text-sm text-red-800 font-medium break-keep">
+                          <li key={i} className="text-sm text-rose-200 font-medium break-keep">
                             • {v.reason}
                           </li>
                         ))}
@@ -1201,8 +1227,8 @@ export function PreSendConfirmationSheet({
                       className="pt-2 first:pt-0 flex flex-wrap items-center justify-between gap-2"
                     >
                       <div className="space-y-0.5">
-                        <p className="text-sm font-bold text-red-950">⚠ 블라인드 가격 구간을 확인해 주세요</p>
-                        <p className="text-sm text-red-800 font-medium">
+                        <p className="text-sm font-bold text-rose-100">⚠ 블라인드 가격 구간을 확인해 주세요</p>
+                        <p className="text-sm text-rose-200 font-medium">
                           {readiness.priceBandReason || '정확한 매매가를 직접 노출하지 않고 5% 이상 구간으로 입력해 주세요.'}
                         </p>
                       </div>
@@ -1213,7 +1239,7 @@ export function PreSendConfirmationSheet({
                           onClick={() => {
                             jumpToEditorUnit('dc-unit-price', TERMS.priceLabel);
                           }}
-                          className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-[#64748B] bg-white hover:bg-red-100 text-red-900 text-sm font-bold cursor-pointer shrink-0"
+                          className="min-h-[44px] px-3 py-1.5 rounded-[8px] border border-rose-400/70 bg-slate-800 hover:bg-slate-700 text-rose-100 text-sm font-bold cursor-pointer shrink-0"
                         >
                           가격 구간으로 맞추기
                         </button>
@@ -1226,13 +1252,13 @@ export function PreSendConfirmationSheet({
                       role="alert"
                       className="pt-2 first:pt-0 flex items-center justify-between gap-3"
                     >
-                      <span className="text-sm font-bold text-red-900">
+                      <span className="text-sm font-bold text-rose-100">
                         ⚠ 저장이 완료되지 않았어요.
                       </span>
                       <button
                         type="button"
                         onClick={handleRetrySave}
-                        className="min-h-[48px] px-4 py-2 rounded-[8px] bg-red-700 text-white text-sm font-bold hover:bg-red-800 transition cursor-pointer"
+                        className="min-h-[48px] px-4 py-2 rounded-[8px] bg-rose-600 text-white text-sm font-bold hover:bg-rose-500 transition cursor-pointer"
                       >
                         다시 저장
                       </button>
@@ -1244,7 +1270,7 @@ export function PreSendConfirmationSheet({
           })()}
 
           {saveStepState === 'flushing' && (
-            <p className="text-sm font-semibold text-slate-600" role="status">
+            <p className="text-sm font-semibold text-slate-300" role="status">
               변경 내용을 저장하고 있어요…
             </p>
           )}
@@ -1254,8 +1280,8 @@ export function PreSendConfirmationSheet({
               data-testid="presend-action-feedback"
               className={`p-3.5 rounded-lg border text-sm font-semibold break-keep ${
                 feedbackTone === 'error'
-                  ? 'bg-red-50 border-red-300 text-red-900'
-                  : 'bg-blue-50 border-blue-200 text-blue-900'
+                  ? 'bg-rose-950/80 border-rose-500/70 text-rose-100'
+                  : 'bg-sky-950/80 border-sky-600/70 text-sky-100'
               }`}
               role="status"
             >
@@ -1266,12 +1292,12 @@ export function PreSendConfirmationSheet({
           {publishedShareUrl && (
             <div
               data-testid="presend-published-url-box"
-              className="p-3.5 rounded-lg border border-slate-200 bg-slate-50 space-y-2.5"
+              className="p-3.5 rounded-lg border border-slate-700 bg-[#1E293B] space-y-2.5"
             >
-              <div className="text-sm font-bold text-slate-800">공개 링크 (전달 확인 전)</div>
+              <div className="text-sm font-bold text-slate-100">공개 링크 (전달 확인 전)</div>
               <div
                 data-testid="presend-published-url-text"
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-mono text-slate-900 select-all break-all"
+                className="rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-sm font-mono text-sky-200 select-all break-all"
               >
                 {publishedShareUrl}
               </div>
@@ -1281,7 +1307,7 @@ export function PreSendConfirmationSheet({
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="presend-open-public-btn"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100 transition"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-600 bg-slate-800 px-3.5 py-2 text-sm font-bold text-white hover:bg-slate-700 transition"
                 >
                   새 창 열기 ↗
                 </a>
@@ -1298,7 +1324,7 @@ export function PreSendConfirmationSheet({
                         : COPY_FAILED_MESSAGE
                     );
                   }}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-600 bg-slate-800 px-3.5 py-2 text-sm font-bold text-white hover:bg-slate-700 transition cursor-pointer"
                 >
                   다시 복사
                 </button>
@@ -1329,15 +1355,15 @@ export function PreSendConfirmationSheet({
         {/* Fixed Footer Primary & Secondary Actions */}
         <div
           data-testid="presend-bottom-actions"
-          className="shrink-0 border-t border-slate-200 bg-white px-5 py-3 sm:px-7 sm:py-3.5 space-y-2.5"
+          className="shrink-0 border-t border-slate-800 bg-[#0F172A] px-5 py-3 sm:px-7 sm:py-3.5 space-y-2.5"
         >
             {effectivePublishedSummary.isPublished && (
               <div
                 data-testid="presend-bottom-version-context"
                 className={`rounded-lg border px-3 py-2 text-sm font-bold break-keep flex flex-wrap items-center justify-between gap-2 ${
                   effectivePublishedSummary.hasUnpublishedEdits
-                    ? 'border-amber-300 bg-amber-50 text-amber-950'
-                    : 'border-[#CBD5E1] bg-[#F8FAFC] text-[#0F172A]'
+                    ? 'border-amber-600/70 bg-amber-950/70 text-amber-100'
+                    : 'border-slate-700 bg-slate-800/90 text-slate-100'
                 }`}
               >
                 <span data-testid="presend-bottom-version-badge">
@@ -1353,7 +1379,7 @@ export function PreSendConfirmationSheet({
               <div
                 role="alert"
                 data-testid="presend-footer-block-reason"
-                className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm font-bold text-red-950 break-keep flex flex-wrap items-center justify-between gap-2"
+                className="rounded-lg border border-rose-500/70 bg-rose-950/80 px-3 py-2 text-sm font-bold text-rose-100 break-keep flex flex-wrap items-center justify-between gap-2"
               >
                 <span>
                   {hasSaveFailed
@@ -1376,7 +1402,7 @@ export function PreSendConfirmationSheet({
                   <button
                     type="button"
                     onClick={handleRetrySave}
-                    className="min-h-[44px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
+                    className="min-h-[44px] px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer shrink-0"
                   >
                     다시 저장
                   </button>
@@ -1384,7 +1410,7 @@ export function PreSendConfirmationSheet({
                   <button
                     type="button"
                     onClick={onAutoMask}
-                    className="min-h-[44px] px-3 py-1 rounded-md bg-red-700 hover:bg-red-800 text-white text-sm font-bold cursor-pointer shrink-0"
+                    className="min-h-[44px] px-3 py-1 rounded-md bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold cursor-pointer shrink-0"
                   >
                     안전한 문구로 바꾸기
                   </button>
@@ -1393,7 +1419,7 @@ export function PreSendConfirmationSheet({
                     type="button"
                     data-testid="presend-footer-open-statutory-btn"
                     onClick={() => setStatutoryModalOpen(true)}
-                    className="min-h-[44px] px-3.5 py-1.5 rounded-md bg-[#1E40AF] hover:bg-[#1D4ED8] text-white text-sm font-bold cursor-pointer shrink-0"
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer shrink-0"
                   >
                     법정 표시사항 바로 확인하기
                   </button>
@@ -1407,14 +1433,14 @@ export function PreSendConfirmationSheet({
               data-testid="presend-kakao-btn"
               onClick={handleKakaoSend}
               disabled={!isAllValid || isSubmitting}
-              className="w-full min-h-[52px] px-5 py-2.5 rounded-lg bg-yellow-400 hover:bg-yellow-500 text-slate-900 text-base font-black transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
+              className="w-full min-h-[56px] px-5 py-2.5 rounded-[12px] bg-[#FEE500] hover:bg-[#FACC15] text-[#0F172A] text-base font-black transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
             >
               <span>
                 {isSubmitting
                   ? '공개 링크 확인 중…'
                   : isPublished
-                  ? '카톡 공유 창 다시 열기'
-                  : '공개 링크 만들고 카톡 열기'}
+                  ? '카톡에서 대상 선택해 다시 전달'
+                  : '카톡에서 대상 선택해 전달'}
               </span>
               {effectivePublishedSummary.isPublished && (
                 <span className="rounded-[4px] bg-slate-900/10 px-1.5 py-0.5 text-sm font-bold">
@@ -1429,13 +1455,13 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-copy-summary-btn"
                 onClick={handleCopySummary}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[48px] px-4 py-2 rounded-lg border border-[#64748B] bg-slate-50 hover:bg-slate-100 text-slate-900 text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-slate-600 bg-slate-800 hover:bg-slate-700 text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>
-                  {isPublished ? '요약문+링크 다시 복사' : '공개 링크 만들고 요약+링크 복사'}
+                  {isPublished ? '요약+링크 다시 복사' : '요약+링크 복사'}
                 </span>
                 {effectivePublishedSummary.isPublished && (
-                  <span className="text-sm font-bold text-[#334155]">(v{publishedVersion})</span>
+                  <span className="text-sm font-bold text-slate-300">(v{publishedVersion})</span>
                 )}
               </button>
 
@@ -1444,11 +1470,11 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-copy-btn"
                 onClick={handleCopy}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[48px] px-4 py-2 rounded-lg border border-[#64748B] hover:bg-slate-100 text-slate-700 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
-                <span>{isPublished ? '링크 다시 복사' : '공개 링크 만들고 링크 복사'}</span>
+                <span>{isPublished ? '링크 다시 복사' : '링크 복사'}</span>
                 {effectivePublishedSummary.isPublished && (
-                  <span className="text-sm font-bold text-[#334155]">(v{publishedVersion})</span>
+                  <span className="text-sm font-bold text-slate-300">(v{publishedVersion})</span>
                 )}
               </button>
             </div>

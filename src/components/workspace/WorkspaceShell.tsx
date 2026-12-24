@@ -213,6 +213,8 @@ export interface WorkspaceShellProps {
   /** R4-15: Lifecycle hooks for preview <-> editor restoration */
   onBeforeEnterPreview?: () => void;
   onReturnFromPreview?: () => void;
+  /** Hide the 3rd preview column completely for 2-zone master-detail workspaces (AD-03, e.g. inbox). */
+  hidePreviewColumn?: boolean;
   /** Children fallback if editorSlot is omitted */
   children?: React.ReactNode;
 }
@@ -310,6 +312,7 @@ export function WorkspaceShell({
   compactOverflowActions,
   onBeforeEnterPreview,
   onReturnFromPreview,
+  hidePreviewColumn = false,
   children,
 }: WorkspaceShellProps) {
   const router = useRouter();
@@ -637,12 +640,14 @@ export function WorkspaceShell({
     return "list";
   })();
 
-  const mobileView: "list" | "editor" | "preview" =
+  const rawMobileView: "list" | "editor" | "preview" =
     rawQueryTab === "list" && !hasSelectedFromList
       ? "list"
       : mobileOverride && mobileOverride.key === routeSyncKey
         ? mobileOverride.view
         : derivedMobileView;
+  const mobileView: "list" | "editor" | "preview" =
+    hidePreviewColumn && rawMobileView === "preview" ? "editor" : rawMobileView;
 
   const isStreamlinedImMobile =
     workspace === "im" &&
@@ -2243,6 +2248,7 @@ export function WorkspaceShell({
                   </button>
                 )}
 
+                {!hidePreviewColumn && (
                 <button
                   type="button"
                   data-testid="workspace-editor-preview-drawer-btn"
@@ -2260,8 +2266,9 @@ export function WorkspaceShell({
                     {isPreviewDrawerOpen ? `${previewDrawerLabel} 닫기` : `${previewDrawerLabel} 열기`}
                   </span>
                 </button>
+                )}
 
-                {mobileView === "editor" && !isStreamlinedImMobile && (
+                {!hidePreviewColumn && mobileView === "editor" && !isStreamlinedImMobile && (
                   <div className="lg:hidden flex items-center ios-segmented-track bg-slate-100 p-[3px] rounded-md overflow-hidden border border-[#CBD5E1] shrink-0">
                     <button
                       ref={mobileEditorTabBtnRef}
@@ -2355,10 +2362,10 @@ export function WorkspaceShell({
           )}
         </main>
 
-        {renderResizer("right")}
+        {!hidePreviewColumn && renderResizer("right")}
 
         {/* Translucent backdrop behind Column 3 drawer on 1024-1279px (lg only) */}
-        {isPreviewDrawerOpen && (
+        {!hidePreviewColumn && isPreviewDrawerOpen && (
           <button
             type="button"
             tabIndex={-1}
@@ -2371,6 +2378,7 @@ export function WorkspaceShell({
         )}
 
         {/* ── Column 3: 확인하고 보내기 ── */}
+        {!hidePreviewColumn && (
         <aside
           ref={previewDrawerAsideRef}
           data-testid="workspace-col-preview"
@@ -2465,6 +2473,7 @@ export function WorkspaceShell({
             </div>
           )}
         </aside>
+        )}
       </div>
 
         {/* ── Mobile 5-Tab Bottom Navigation (<1024px) ── */}

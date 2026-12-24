@@ -817,6 +817,14 @@ describe("UX-11 (P1): 전체 고객 보기의 목적지와 활성 필터 정합�
     await act(async () => {
       foreignApproveBtn.click();
     });
+    const foreignConfirmBtn = container.querySelector(
+      '[data-testid="approve-grace-now-btn"]',
+    ) as HTMLButtonElement | null;
+    if (foreignConfirmBtn) {
+      await act(async () => {
+        foreignConfirmBtn.click();
+      });
+    }
     // Server rejected 403 -> pendingCount MUST remain 4 and button immediately locks with permission guard!
     expect(
       container.querySelector('[data-testid="inbox-todo-summary-filter-btn"]')
@@ -849,6 +857,14 @@ describe("UX-11 (P1): 전체 고객 보기의 목적지와 활성 필터 정합�
     await act(async () => {
       validApproveBtn.click();
     });
+    const validConfirmBtn = container.querySelector(
+      '[data-testid="approve-grace-now-btn"]',
+    ) as HTMLButtonElement | null;
+    if (validConfirmBtn) {
+      await act(async () => {
+        validConfirmBtn.click();
+      });
+    }
 
     // Pending count decrements by exactly 1 (4 -> 3) after server 200 confirmation, and honest non-delivery link card shows
     expect(

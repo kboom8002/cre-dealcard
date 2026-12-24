@@ -231,11 +231,11 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
       root.render(<InboxWorkspacePage initialThreads={TEST_THREADS} />);
     });
 
-    // 3열 헤더가 소통함 문맥으로 표기됨 (최상단 원형 번호 없음)
+    // 2면 마스터-디테일 헤더가 소통함 문맥으로 표기됨 (3열 제거, 최상단 원형 번호 없음)
     const shellText = container.querySelector('[data-testid="workspace-shell"]')?.textContent || "";
     expect(shellText).toContain("고객 목록");
     expect(shellText).toContain("고객 응대");
-    expect(shellText).toContain("고객 정보 · 상담 기록");
+    expect(container.querySelector('[data-testid="workspace-col-preview"]')).toBeNull();
     expect(shellText).not.toContain("① 고객 목록");
     expect(shellText).not.toContain("② 고객 응대");
     expect(shellText).not.toContain("③ 고객 정보 · 상담 기록");
@@ -259,18 +259,18 @@ describe("고객 소통함 3열 CRM Cockpit 재균형 & 익명 스레드 소유�
     expect(container.querySelector('[data-testid="inbox-row-delete-custom_cust_1"]')).toBeNull();
     expect(container.querySelector('[data-testid="inbox-row-edit-custom_cust_1"]')).toBeNull();
 
-    // 2열(EditorSlot): 원스톱 발송 허브 + 카톡 복사 + 이메일 발송이 탭 전환 없이 바로 배치됨
+    // 2면 상세(EditorSlot): 원스톱 발송 허브 + 카톡 복사 + 이메일 발송 + 통합 타임라인이 단일 면에 배치됨
     const editorSlot = container.querySelector('[data-testid="inbox-editor-slot"]') as HTMLElement;
     expect(editorSlot.querySelector('[data-testid="inbox-outbound-channel-bar"]')).not.toBeNull();
     expect(editorSlot.querySelector('[data-testid="inbox-copy-bundle-btn"]')).not.toBeNull();
     expect(editorSlot.querySelector('[data-testid="inbox-send-email-btn"]')).not.toBeNull();
     expect(editorSlot.querySelector('[data-testid="inbox-editor-primary-tabs"]')).toBeNull();
 
-    // 3열(PreviewSlot): 고객 요약 + 통화 메모/타임라인 상시 노출, 2열(EditorSlot) 접이식 링크 관리 기본 닫힘
-    const previewSlot = container.querySelector('[data-testid="inbox-preview-slot"]') as HTMLElement;
-    expect(previewSlot.querySelector('[data-testid="inbox-outbound-channel-bar"]')).toBeNull();
-    expect(previewSlot.querySelector('[data-testid="inbox-tab-panel-history"]')).not.toBeNull();
-    expect(previewSlot.textContent).toContain("통화 기록: 다음 주 화요일 현장 답사 희망");
+    // 통합 기록 섹션(AD-03 2-Zone) + 접이식 링크 관리 기본 닫힘
+    const timelineSection = editorSlot.querySelector('[data-testid="inbox-unified-timeline-section"]') as HTMLElement;
+    expect(timelineSection).not.toBeNull();
+    expect(timelineSection.querySelector('[data-testid="inbox-tab-panel-history"]')).not.toBeNull();
+    expect(timelineSection.textContent).toContain("통화 기록: 다음 주 화요일 현장 답사 희망");
     const govDisclosure = editorSlot.querySelector(
       '[data-testid="inbox-link-governance-disclosure"]'
     ) as HTMLDetailsElement;

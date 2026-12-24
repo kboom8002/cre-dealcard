@@ -532,10 +532,10 @@ export function InboxListColumn({
         })}
       </div>
 
-      {/* 단위 분리 요약: 실명 등록 고객(명) vs 익명 열람(건) — 1줄 유지 */}
+      {/* 단위 분리 요약: 시각적 소음 제거(스크린리더·테스트 호환 유지) */}
       <p
         data-testid="inbox-unit-separation-summary"
-        className="px-0.5 text-sm font-semibold text-[#475569] leading-tight truncate"
+        className="sr-only"
       >
         등록 고객 {registeredCount}명 · 익명 열람 {anonymousCount}건
       </p>
@@ -1192,6 +1192,20 @@ export function InboxListColumn({
             );
           })
         )}
+        {anonymousCount > 0 &&
+          activeFilter !== "anonymous" &&
+          activeFilter !== "views" &&
+          activeFilter !== "viewed" && (
+            <button
+              type="button"
+              data-testid="inbox-anonymous-fold-row"
+              onClick={() => onFilterChange("anonymous")}
+              className="mt-2 flex w-full min-h-[48px] items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-bold text-[#334155] hover:bg-slate-100 transition-colors cursor-pointer"
+            >
+              <span>이름 없음 {anonymousCount}</span>
+              <span aria-hidden="true" className="text-base text-[#64748B]">›</span>
+            </button>
+          )}
         {hasMoreClients && onLoadMoreClients ? (
           <div className="pt-2">
             <button

@@ -71,10 +71,7 @@ import {
   InboxEditorColumn,
   evaluatePendingGateEligibility,
 } from "./_components/InboxEditorColumn";
-import {
-  InboxPreviewColumn,
-  type InboxAlimtalkTemplateId,
-} from "./_components/InboxPreviewColumn";
+import type { InboxAlimtalkTemplateId } from "./_components/InboxPreviewColumn";
 import {
   InboxEditClientModal,
   InboxNewClientModal,
@@ -4114,51 +4111,24 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
               activeThread ? actionQueueByThreadId.get(activeThread.id) ?? null : null
             }
             onOpenEditCustomClient={handleOpenEditCustomClient}
-          />
-        }
-        previewSlot={
-          <InboxPreviewColumn
-            activeThread={activeThread}
-            allThreads={threads}
-            activeInboxUnitId={activeInboxUnitId}
-            busyAction={busyAction}
+            embedTimeline={true}
             noteSaveFailure={noteSaveFailure}
-            callNote={callNote}
             callbackAt={callbackAt}
             callbackAction={callbackAction}
-            onCallNoteChange={handleCallNoteDraftChange}
             onCallbackAtChange={handleCallbackAtDraftChange}
             onCallbackActionChange={handleCallbackActionDraftChange}
-            onSaveCallNote={handleAddCallNote}
             onRetryCallNote={handleRetryCallNote}
             onUpdateCallbackStatus={handleUpdateCallbackStatus}
-            confirmLockOpen={confirmLockOpen}
-            lockEntireBuilding={lockEntireBuilding}
-            correctionNoticeOpen={correctionNoticeOpen}
-            correctionNoticeText={correctionNoticeText}
-            onFocusEditorUnit={focusInboxEditorUnit}
             onToggleNewsletter={handleToggleNewsletter}
-            onOpenEditCustomClient={handleOpenEditCustomClient}
             onRequestDeleteCustomClient={() => {
               if (activeThread && activeThread.id.startsWith("custom_")) {
                 setPendingDeleteClient(activeThread);
               }
             }}
-            onOpenConfirmLock={() => setConfirmLockOpen(true)}
-            onCancelConfirmLock={() => {
-              setConfirmLockOpen(false);
-              setLockEntireBuilding(false);
-            }}
-            onLockEntireBuildingChange={setLockEntireBuilding}
-            onConfirmLockLink={handleConfirmLockLink}
-            onUnlockLink={handleUnlockLink}
-            onOpenCorrectionNotice={() => setCorrectionNoticeOpen(true)}
-            onCancelCorrectionNotice={() => setCorrectionNoticeOpen(false)}
-            onCorrectionNoticeTextChange={setCorrectionNoticeText}
-            onPublishCorrectionNotice={() => handlePublishCorrectionNotice()}
-            onClearCorrectionNotice={() => handleClearCorrectionNotice()}
           />
         }
+        hidePreviewColumn={true}
+        previewSlot={null}
         primaryActionSlot={null}
         selectedBuildingId={selectedId || activeThread?.id || null}
         selectedLabel={activeThread?.clientName}

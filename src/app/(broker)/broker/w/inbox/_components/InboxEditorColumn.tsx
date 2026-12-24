@@ -38,6 +38,7 @@ import {
   stripInternalTestPrefix,
 } from "./inbox-types";
 import type { BrokerActionQueueItem } from "@/domain/inbox/action-queue";
+import { InboxDispatchTimeline } from "./InboxDispatchTimeline";
 
 // UX-11: 기존 "전체 고객 보기" 버튼을 "고객·열람 전체 보기"(filter=all)로 통일하고 단위 분리 요약 추가
 const EMAIL_VALID_RE = /^[^\s@<>()[\]\\,;:\s]+@[^\s@<>()[\]\\,;:\s]+\.[^\s@<>()[\]\\,;:\s]{2,}$/;
@@ -291,6 +292,20 @@ export interface InboxEditorColumnProps {
   onOpenEditCustomClient?: () => void;
   isLoading?: boolean;
   onCreateClient?: () => void;
+  /** AD-03 2-Zone Master-Detail: embed chronological timeline & collapsible client details inline. */
+  embedTimeline?: boolean;
+  noteSaveFailure?: string | null;
+  callbackAt?: string;
+  callbackAction?: "call" | "tour" | "send_material" | "";
+  onCallbackAtChange?: (next: string) => void;
+  onCallbackActionChange?: (next: "call" | "tour" | "send_material" | "") => void;
+  onRetryCallNote?: () => void;
+  onUpdateCallbackStatus?: (
+    status: "completed" | "snoozed" | "cancelled",
+    snoozeAt?: string
+  ) => void;
+  onToggleNewsletter?: () => void;
+  onRequestDeleteCustomClient?: () => void;
 }
 
 export type RequestedMaterialChip = "제안서" | "렌트롤";
@@ -377,6 +392,19 @@ export function InboxEditorColumn({
   onOpenEditCustomClient,
   isLoading = false,
   onCreateClient,
+  embedTimeline = false,
+  noteSaveFailure = null,
+  callNote = "",
+  callbackAt = "",
+  callbackAction = "",
+  onCallNoteChange,
+  onCallbackAtChange,
+  onCallbackActionChange,
+  onSaveCallNote,
+  onRetryCallNote,
+  onUpdateCallbackStatus,
+  onToggleNewsletter,
+  onRequestDeleteCustomClient,
 }: InboxEditorColumnProps) {
   const [clientOrigin, setClientOrigin] = React.useState("");
   const [localAssetKind, setLocalAssetKind] = React.useState<"im" | "dealcard" | "magazine">(
@@ -1182,9 +1210,10 @@ export function InboxEditorColumn({
                         {isGraceActive ? (
                           <div
                             data-testid="approve-grace-bar"
+                            data-theme-lock="dark"
                             role="status"
                             aria-live="polite"
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#0F172A] px-4 py-3 text-white"
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1E293B] px-4 py-3 text-white"
                           >
                             <span className="text-sm font-bold tabular-nums">
                               {rawShortName} 님 열람 허용 · {pendingApproveGrace.secondsLeft}초
@@ -2096,6 +2125,79 @@ export function InboxEditorColumn({
               </div>
             );
           })()}
+
+          {embedTimeline && (
+            <div data-testid="inbox-unified-timeline-section" className="space-y-3">
+              <InboxDispatchTimeline
+                thread={activeThread}
+                disambiguator={disambiguator}
+                callNote={callNote}
+                callbackAt={callbackAt}
+                callbackAction={callbackAction}
+                busyAction={busyAction}
+                noteSaveFailure={noteSaveFailure}
+                onCallNoteChange={onCallNoteChange ?? (() => {})}
+                onCallbackAtChange={onCallbackAtChange}
+                onCallbackActionChange={onCallbackActionChange}
+                onSaveCallNote={onSaveCallNote ?? (() => {})}
+                onRetryCallNote={onRetryCallNote}
+                onUpdateCallbackStatus={onUpdateCallbackStatus}
+              />
+
+              {(onToggleNewsletter || onOpenEditCustomClient || onRequestDeleteCustomClient) && (
+                <details
+                  data-testid="inbox-inline-client-details"
+                  className="rounded-[12px] border border-[#CBD5E1] bg-white px-4 py-2"
+                >
+                  <summary className="flex min-h-[44px] cursor-pointer items-center justify-between text-sm font-bold text-[#334155] list-none">
+                    <span>고객 정보</span>
+                    <span aria-hidden="true">▾</span>
+                  </summary>
+                  <div className="border-t border-[#E2E8F0] pt-3 pb-2 flex flex-wrap items-center gap-2">
+                    {onToggleNewsletter && (
+                      <button
+                        type="button"
+                        data-testid="toggle-newsletter-btn"
+                        disabled={Boolean(busyAction) || isAnon}
+                        onClick={onToggleNewsletter}
+                        className={`inline-flex min-h-[44px] items-center rounded-md border px-3 py-1.5 text-sm font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                          isAnon
+                            ? "border-[#CBD5E1] bg-slate-100 text-[#64748B]"
+                            : activeThread.newsletterSubscribed
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
+                              : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
+                        }`}
+                      >
+                        {isAnon
+                          ? "익명 열람 · 구독 불가"
+                          : activeThread.newsletterSubscribed
+                            ? "뉴스레터 수신 중"
+                            : "뉴스레터 수신 등록"}
+                      </button>
+                    )}
+                    {onOpenEditCustomClient && !isAnon && (
+                      <button
+                        type="button"
+                        onClick={onOpenEditCustomClient}
+                        className="inline-flex min-h-[44px] items-center rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer"
+                      >
+                        정보 수정
+                      </button>
+                    )}
+                    {onRequestDeleteCustomClient && activeThread.id.startsWith("custom_") && (
+                      <button
+                        type="button"
+                        onClick={onRequestDeleteCustomClient}
+                        className="inline-flex min-h-[44px] items-center rounded-md border border-rose-300 bg-white px-3 py-1.5 text-sm font-bold text-[#991B1B] hover:bg-rose-50 cursor-pointer"
+                      >
+                        고객 삭제
+                      </button>
+                    )}
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>
