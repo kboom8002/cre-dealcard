@@ -231,6 +231,7 @@ async function main(): Promise<void> {
       .eq("period_key", periodKey)
       .in("region_key", targetRegions)
       .in("audience_role", targetAudiences)
+      .eq("tone_stance", "neutral")
       .eq("quality_status", "verified")
       .order("region_key", { ascending: true });
 
