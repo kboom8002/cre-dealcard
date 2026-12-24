@@ -559,7 +559,9 @@ export function buildDisclosureDenyTokens(params: {
         extractAddressDetailFragments(addr, hasAnyDongInProperty, addressSet);
       }
     }
+  }
 
+  if (policy.hideAddressDetail || policy.hideBuildingName) {
     for (const val of [
       ssot.building_name,
       ssot.buildingName,
@@ -800,13 +802,13 @@ export function sanitizeTextWithDisclosurePolicy(
       }
       out = maskImAddressInProse(out, policy);
     }
+  }
 
-    if (deny?.buildingNameTokens?.length) {
-      for (const bName of deny.buildingNameTokens) {
-        if (bName.length < 2 || !out.includes(bName)) continue;
-        const rep = kind === 'title' ? '상업용 빌딩' : '';
-        out = out.split(bName).join(rep);
-      }
+  if ((policy.hideAddressDetail || policy.hideBuildingName) && deny?.buildingNameTokens?.length) {
+    for (const bName of deny.buildingNameTokens) {
+      if (bName.length < 2 || !out.includes(bName)) continue;
+      const rep = kind === 'title' ? '상업용 빌딩' : '';
+      out = out.split(bName).join(rep);
     }
   }
 
@@ -930,11 +932,6 @@ function checkTokenHitInText(
       }
     }
 
-    for (const tok of deny.buildingNameTokens) {
-      const idx = text.indexOf(tok);
-      if (idx !== -1) pushHit('buildingName', tok, text, idx);
-    }
-
     if (opts?.checkGenericPatterns !== false) {
       for (const m of text.matchAll(DETAIL_LOT_IN_TEXT_RE)) {
         pushHit('detailLotPattern', m[0], text, m.index ?? 0);
@@ -942,6 +939,13 @@ function checkTokenHitInText(
       for (const m of text.matchAll(DETAIL_ROAD_IN_TEXT_RE)) {
         pushHit('detailLotPattern', m[0], text, m.index ?? 0);
       }
+    }
+  }
+
+  if (policy.hideAddressDetail || policy.hideBuildingName) {
+    for (const tok of deny.buildingNameTokens) {
+      const idx = text.indexOf(tok);
+      if (idx !== -1) pushHit('buildingName', tok, text, idx);
     }
   }
 

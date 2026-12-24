@@ -1348,20 +1348,20 @@ export function ImEditorPanels({
                 <button
                   type="button"
                   data-testid="im-disclosure-building-name-toggle"
-                  aria-pressed={resolvedDisclosure.hideBuildingName === false}
+                  aria-pressed={!resolvedDisclosure.hideBuildingName}
                   onClick={() =>
                     onChangeDisclosurePolicy({
                       ...resolvedDisclosure,
-                      hideBuildingName: resolvedDisclosure.hideBuildingName === false ? true : false,
+                      hideBuildingName: !resolvedDisclosure.hideBuildingName,
                     })
                   }
                   className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
-                    resolvedDisclosure.hideBuildingName !== false
+                    resolvedDisclosure.hideBuildingName
                       ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
                       : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
                   }`}
                 >
-                  {resolvedDisclosure.hideBuildingName !== false ? "건물명: 비공개" : "건물명: 제목 공개"}
+                  {resolvedDisclosure.hideBuildingName ? "건물명: 비공개" : "건물명: 제목 공개"}
                 </button>
               </div>
             </div>

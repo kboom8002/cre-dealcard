@@ -18,7 +18,7 @@ import { parseManwonCellInput, type RentRollRowItem } from "@/lib/rent-roll/tsv-
 import { buildAddedPhotoEntries } from "@/app/(broker)/broker/w/im/_components/im-workspace-types";
 import { MobileImPptxRenderer, type MobileImPptxInput } from "@/domain/building/mobile-im/pptx/pptx-renderer";
 import { renderPreparedDeckToVectorHtml } from "@/domain/building/mobile-im/pdf/basic-im-vector-html";
-import { DEFAULT_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
+import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
 import {
   buildDisclosureDenyTokens,
   scanHtmlForLeaks,
@@ -117,12 +117,12 @@ function buildR3PptxInput(tag: "580" | "950", unit1RentRaw: string, unit3RentMan
     preset: "credeal_basic",
     posture: "income",
     grade: "A",
-    disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+    disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     doc: {
       title: "마포구 동교동 가상 강변빌딩",
       body: {
         approved_at: "2026-12-17T08:00:00.000Z",
-        disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
         coordinates: { lat: 37.5569, lng: 126.9239 },
         floor_leases: leases,
         rent_roll: leases,
@@ -178,7 +178,7 @@ describe("CRE DealCard R3 — A08 & A22 PPTX/Vector HTML Artifact Audit", () => 
       docBody: in580.doc.body,
       title: in580.doc.title,
       broker: in580.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
       extra: {
         addressDetailTokens: ["123-45", "가상동 123-45"],
         tenantNameTokens: ["가상상호"],
@@ -188,7 +188,7 @@ describe("CRE DealCard R3 — A08 & A22 PPTX/Vector HTML Artifact Audit", () => 
       docBody: in950.doc.body,
       title: in950.doc.title,
       broker: in950.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
       extra: {
         addressDetailTokens: ["123-45", "가상동 123-45"],
         tenantNameTokens: ["가상상호"],
@@ -210,8 +210,8 @@ describe("CRE DealCard R3 — A08 & A22 PPTX/Vector HTML Artifact Audit", () => 
     expect(slides950).toBe(9);
 
     const [scanP580, scanP950] = await Promise.all([
-      scanPptxBufferForLeaks(p580.buffer, deny580, DEFAULT_IM_DISCLOSURE_POLICY),
-      scanPptxBufferForLeaks(p950.buffer, deny950, DEFAULT_IM_DISCLOSURE_POLICY),
+      scanPptxBufferForLeaks(p580.buffer, deny580, STRICT_BLIND_IM_DISCLOSURE_POLICY),
+      scanPptxBufferForLeaks(p950.buffer, deny950, STRICT_BLIND_IM_DISCLOSURE_POLICY),
     ]);
     expect(scanP580.ok).toBe(true);
     expect(scanP580.hits).toEqual([]);
@@ -222,8 +222,8 @@ describe("CRE DealCard R3 — A08 & A22 PPTX/Vector HTML Artifact Audit", () => 
       renderPreparedDeckToVectorHtml(d580, { embedFonts: false }),
       renderPreparedDeckToVectorHtml(d950, { embedFonts: false }),
     ]);
-    const scanH580 = scanHtmlForLeaks(html580, deny580, DEFAULT_IM_DISCLOSURE_POLICY);
-    const scanH950 = scanHtmlForLeaks(html950, deny950, DEFAULT_IM_DISCLOSURE_POLICY);
+    const scanH580 = scanHtmlForLeaks(html580, deny580, STRICT_BLIND_IM_DISCLOSURE_POLICY);
+    const scanH950 = scanHtmlForLeaks(html950, deny950, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(scanH580.ok).toBe(true);
     expect(scanH580.hits).toEqual([]);
     expect(scanH950.ok).toBe(true);

@@ -25,7 +25,7 @@ export const DISCLOSURE_DEFAULT: Record<'basic' | 'pro', DisclosurePolicy> = {
   },
 };
 
-export const IM_DISCLOSURE_POLICY_IMPL_VERSION = '2026-12-15-g04-v2';
+export const IM_DISCLOSURE_POLICY_IMPL_VERSION = '2026-12-24-full-im-v3';
 
 export interface ImDisclosurePolicy {
   hideAddressDetail: boolean;
@@ -34,6 +34,12 @@ export interface ImDisclosurePolicy {
 }
 
 export const DEFAULT_IM_DISCLOSURE_POLICY: ImDisclosurePolicy = {
+  hideAddressDetail: false,
+  hideTenantNames: false,
+  hideBuildingName: false,
+};
+
+export const STRICT_BLIND_IM_DISCLOSURE_POLICY: ImDisclosurePolicy = {
   hideAddressDetail: true,
   hideTenantNames: true,
   hideBuildingName: true,
@@ -70,16 +76,16 @@ export function resolveImDisclosurePolicy(
   const hideBuildingName = resolveStrictBooleanFlag(
     obj.hideBuildingName,
     obj.hide_building_name,
-    DEFAULT_IM_DISCLOSURE_POLICY.hideBuildingName ?? true,
+    hideAddressDetail,
   );
   return { hideAddressDetail, hideTenantNames, hideBuildingName };
 }
 
 /**
- * CC-04 1-A: Masks explicit building names from public-facing IM titles by default
- * (e.g. "심곡동 동아빌딩 (근생, 58억)" -> "심곡동 근생 빌딩 · 58억",
- *       "용인시 보정동 근생빌딩 매각(웰빙프라자)" -> "용인시 보정동 근생빌딩 매각").
- * When `policy.hideBuildingName === false` (broker explicitly opted in), preserves `rawTitle`.
+ * Masks explicit building names and/or lot numbers from public-facing IM titles
+ * according to `policy` (default Option A-2: full property disclosure).
+ * When `policy.hideBuildingName === true`, strips proper building names;
+ * when `policy.hideAddressDetail === true`, strips lot numbers.
  */
 export function formatImPublicTitle(
   rawTitle: string,
@@ -87,39 +93,44 @@ export function formatImPublicTitle(
 ): string {
   const trimmed = String(rawTitle ?? '').trim();
   if (!trimmed) return '';
-  if (policy?.hideBuildingName === false) return trimmed;
+  const resolved = resolveImDisclosurePolicy(policy);
+  if (!resolved.hideBuildingName && !resolved.hideAddressDetail) return trimmed;
 
-  // Strip parenthesized proper building names like "(웰빙프라자)", "(동아빌딩)" while preserving asset-type hints like "(근생, 58억)"
-  let masked = trimmed.replace(/\(\s*([^()]+?)\s*\)/g, (full, inner: string) => {
-    const cleanInner = inner.trim();
-    if (/(?:억|만|평|㎡|근생|오피스|사옥|호텔|상가|매각|임대|수익형|개발)/.test(cleanInner)) {
-      return full;
-    }
-    if (/(?:빌딩|프라자|타워|스퀘어|센터|하우스|펠리스|팰리스|호텔|파크|몰|회관|플라자|plaza|tower|building|park)$/i.test(cleanInner) || /^[A-Za-z0-9\s가-힣]{2,14}$/.test(cleanInner)) {
-      return '';
-    }
-    return full;
-  });
+  let masked = trimmed;
 
-  // Mask standalone proper building names before generic type/price tokens (e.g. "동아빌딩", "청림빌딩", "THE PARK 빌딩")
-  const GENERIC_BLDG_PREFIXES =
-    /^(?:올근생|근생|꼬마|신축|신축급|수익형|수익|상업용|업무용|업무시설|오피스|사옥형|사옥용|임대형|개발형|투자형|밸류애드|리모델링|코너|역세권|초역세권|역도보권|대로변|소형|중소형|대형|메디컬|근린생활|근린생활시설|근린상가|상가|매각|임대|공실|일부공실|전층공실|부분공실|만실|명도|단독|복합|구축|주거용|다세대|해당|본건|샘플|예시|테스트)$/;
-  const ADMIN_REGION_PREFIX_RE = /^[가-힣0-9]{1,10}(?:동(?:\d+가)?|구|시|군|읍|면|리|역|역세권|도보권)$/;
-  masked = masked.replace(
-    /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9.·-]{2,14}\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)/gi,
-    (match) => {
-      const suffixMatch = match.match(/(빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i);
-      const base = match
-        .replace(/\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i, '')
-        .trim();
-      if (!base || GENERIC_BLDG_PREFIXES.test(base) || ADMIN_REGION_PREFIX_RE.test(base)) {
-        return match;
+  if (resolved.hideBuildingName) {
+    // Strip parenthesized proper building names like "(웰빙프라자)", "(동아빌딩)" while preserving asset-type hints like "(근생, 58억)"
+    masked = masked.replace(/\(\s*([^()]+?)\s*\)/g, (full, inner: string) => {
+      const cleanInner = inner.trim();
+      if (/(?:억|만|평|㎡|근생|오피스|사옥|호텔|상가|매각|임대|수익형|개발)/.test(cleanInner)) {
+        return full;
       }
-      return suffixMatch && /오피스텔/.test(suffixMatch[1]) ? '오피스텔' : '빌딩';
-    },
-  );
+      if (/(?:빌딩|프라자|타워|스퀘어|센터|하우스|펠리스|팰리스|호텔|파크|몰|회관|플라자|plaza|tower|building|park)$/i.test(cleanInner) || /^[A-Za-z0-9\s가-힣]{2,14}$/.test(cleanInner)) {
+        return '';
+      }
+      return full;
+    });
 
-  if (policy?.hideAddressDetail !== false) {
+    // Mask standalone proper building names before generic type/price tokens (e.g. "동아빌딩", "청림빌딩", "THE PARK 빌딩")
+    const GENERIC_BLDG_PREFIXES =
+      /^(?:올근생|근생|꼬마|신축|신축급|수익형|수익|상업용|업무용|업무시설|오피스|사옥형|사옥용|임대형|개발형|투자형|밸류애드|리모델링|코너|역세권|초역세권|역도보권|대로변|소형|중소형|대형|메디컬|근린생활|근린생활시설|근린상가|상가|매각|임대|공실|일부공실|전층공실|부분공실|만실|명도|단독|복합|구축|주거용|다세대|해당|본건|샘플|예시|테스트)$/;
+    const ADMIN_REGION_PREFIX_RE = /^[가-힣0-9]{1,10}(?:동(?:\d+가)?|구|시|군|읍|면|리|역|역세권|도보권)$/;
+    masked = masked.replace(
+      /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9.·-]{2,14}\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)/gi,
+      (match) => {
+        const suffixMatch = match.match(/(빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i);
+        const base = match
+          .replace(/\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i, '')
+          .trim();
+        if (!base || GENERIC_BLDG_PREFIXES.test(base) || ADMIN_REGION_PREFIX_RE.test(base)) {
+          return match;
+        }
+        return suffixMatch && /오피스텔/.test(suffixMatch[1]) ? '오피스텔' : '빌딩';
+      },
+    );
+  }
+
+  if (resolved.hideAddressDetail) {
     // Strip street/jibun lot numbers after dong/ri/ro/gil (e.g. "서교동 395-12", "서교동 산 12-3", "잔다리로 48")
     masked = masked.replace(
       /([가-힣0-9]+(?:동(?:\d+가)?|가|리|읍|면))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*번지)?(?:\s*외\s*\d+\s*필지)?/g,
@@ -171,7 +182,7 @@ export function extractExplicitImDisclosurePolicyFromBody(
   return {
     hideAddressDetail: resolved.some((r) => r.hideAddressDetail),
     hideTenantNames: resolved.some((r) => r.hideTenantNames),
-    hideBuildingName: resolved.some((r) => r.hideBuildingName !== false),
+    hideBuildingName: resolved.some((r) => Boolean(r.hideBuildingName)),
   };
 }
 
@@ -183,9 +194,16 @@ export function extractImDisclosurePolicyFromBody(
 
 export function formatImDisclosureScopeLabel(policy?: Partial<ImDisclosurePolicy> | null): string {
   const p = resolveImDisclosurePolicy(policy);
-  const addrLabel = p.hideAddressDetail ? '동까지만' : '상세 번지 공개';
-  const tenantLabel = p.hideTenantNames ? '임차상호 비공개' : '임차상호 공개';
-  return `${addrLabel}, ${tenantLabel}`;
+  if (!p.hideAddressDetail && !p.hideBuildingName && !p.hideTenantNames) {
+    return '상세 공개';
+  }
+  if (p.hideAddressDetail && p.hideBuildingName && p.hideTenantNames) {
+    return '동까지만 비공개';
+  }
+  const parts: string[] = [p.hideAddressDetail ? '동까지만' : '상세 번지'];
+  if (p.hideBuildingName) parts.push('건물명 비공개');
+  if (p.hideTenantNames) parts.push('임차상호 비공개');
+  return parts.join(' · ');
 }
 
 const NON_ADMIN_MYEON_OR_GA =

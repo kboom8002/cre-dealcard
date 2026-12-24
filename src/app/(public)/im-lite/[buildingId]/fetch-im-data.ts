@@ -658,7 +658,9 @@ function hydrateQuickRecordToMobileIM(
       label: "상세 투자설명서(IM) 요청",
       description: "렌트롤, 캐시플로우, 도면 등이 포함된 30페이지 분량의 Full IM은 중개인 승인 후 열람 가능합니다.",
     },
-    protectedFieldsRemoved: ["상세 지번", "소유주명"],
+    protectedFieldsRemoved: extractImDisclosurePolicyFromBody(quickRec.fullDocBody as Record<string, unknown> | null).hideAddressDetail
+      ? ["상세 지번", "소유주 연락처", "비공개 메모"]
+      : ["소유주 연락처", "비공개 메모"],
     photos: filteredPhotos,
     coordinates: resolvedCoords,
     dataQualityBadge: computeDataQualityBadge({
@@ -1699,7 +1701,9 @@ export async function fetchIMData(
         label: "상세 투자설명서(IM) 요청",
         description: "렌트롤, 캐시플로우, 도면 등이 포함된 30페이지 분량의 Full IM은 중개인 승인 후 열람 가능합니다.",
       },
-      protectedFieldsRemoved: ["상세 지번", "소유주명"],
+      protectedFieldsRemoved: extractImDisclosurePolicyFromBody(document.body as Record<string, unknown> | null).hideAddressDetail
+        ? ["상세 지번", "소유주 연락처", "비공개 메모"]
+        : ["소유주 연락처", "비공개 메모"],
       photos: rawPhotos,
       hiddenSections: Array.from(hiddenSectionSet),
         coordinates: finalCoordinates,
@@ -2359,7 +2363,9 @@ export async function fetchIMData(
       label: "상세 투자설명서(IM) 요청",
       description: "렌트롤, 캐시플로우, 도면 등이 포함된 30페이지 분량의 Full IM은 중개인 승인 후 열람 가능합니다.",
     },
-    protectedFieldsRemoved: ssot.disclosure?.guard_checked ? ["상세 지번", "소유주명"] : [],
+    protectedFieldsRemoved: ssot.disclosure?.guard_checked
+      ? ["소유주 연락처", "비공개 메모"]
+      : ["소유주 연락처", "비공개 메모"],
     photos: (Array.isArray(layers.photos) && layers.photos.length > 0
       ? layers.photos
           .filter((p: any) => p && typeof p.url === "string")
@@ -2416,13 +2422,10 @@ export async function fetchIMData(
     return null;
   }
 
-  // Wave 9 (L9-P08-F01): 중개사 로그인 세션 유무와 무관하게 /im-lite SSR/RSC 전체 객체 트리를
-  // 재귀 순회하여 heroCard.address, raw_address, photos[].url(pnu=), sections[].content,
-  // pptx_sections, parcels 내 상세 지번·19자리 PNU·13자리 정밀 좌표를 원천 제거한다.
+  // Option A-2: 항상 소유주 연락처·비공개 메모·테스트 카나리를 제거하고,
+  // 동까지만 비공개/건물명 비공개/임차상호 비공개 토글이 켜진 항목만 선택적으로 추가 마스킹한다.
   const dp = extractImDisclosurePolicyFromBody(resolvedDoc as Record<string, any>);
-  if (dp.hideAddressDetail !== false) {
-    deepScrubBlindImPayloadForPublic(resolvedDoc, buildingId, dp);
-  }
+  deepScrubBlindImPayloadForPublic(resolvedDoc, buildingId, dp);
 
   return resolvedDoc;
 }

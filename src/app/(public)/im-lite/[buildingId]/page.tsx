@@ -74,7 +74,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     const genericTitleRe = /^(?:상업용|근생|근생·임대|임대형|임대수익형|사옥형|개발형|밸류애드|꼬마|중소형|신축|리모델링)\s*빌딩$/;
     const rawCandidate = formatImPublicTitle((data.ogTitle || "").trim(), dp);
     const rawBlind = formatImPublicTitle((data.blindName || "").trim(), dp);
+    const hideBuildingName = Boolean(dp.hideBuildingName);
     const looksLikePrivateName = (text: string) => {
+      if (!hideBuildingName) return false;
       if (!text) return true;
       const tokens = text.split(/\s+/);
       return tokens.some(
@@ -86,6 +88,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       );
     };
     const isPrivateFullNameLeak = (text: string) =>
+      hideBuildingName &&
       Boolean(
         data.fullName &&
           data.fullName.trim().length >= 3 &&
@@ -94,9 +97,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
           looksLikePrivateName(data.fullName.trim())
       );
     const safeBlindName =
-      !rawBlind || looksLikePrivateName(rawBlind) || isPrivateFullNameLeak(rawBlind)
-        ? `${safeAreaLabel} ${safeAssetLabel}`.trim()
-        : rawBlind;
+      !hideBuildingName && (data.fullName || rawBlind)
+        ? (rawCandidate || rawBlind || data.fullName || `${safeAreaLabel} ${safeAssetLabel}`).trim()
+        : !rawBlind || looksLikePrivateName(rawBlind) || isPrivateFullNameLeak(rawBlind)
+          ? `${safeAreaLabel} ${safeAssetLabel}`.trim()
+          : rawBlind;
     const ogTitleRaw =
       rawCandidate && !looksLikePrivateName(rawCandidate) && !isPrivateFullNameLeak(rawCandidate)
         ? rawCandidate
@@ -312,13 +317,11 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
         ssotSummary: undefined,
         heroCard: undefined,
       } as any)
-    : docPolicy.hideAddressDetail || docPolicy.hideBuildingName !== false
-      ? deepScrubBlindImPayloadForPublic(
-          structuredClone(data),
-          buildingId,
-          docPolicy,
-        )
-      : data;
+    : deepScrubBlindImPayloadForPublic(
+        structuredClone(data),
+        buildingId,
+        docPolicy,
+      );
 
   const showPublicQaPin = sp.qa === "1";
 

@@ -40,14 +40,28 @@ describe("Wave E5 — Round 2 3-Frontier-LLM Consensus Remediation Suite", () =>
     expect(JSON.stringify(properNameRes.violations)).toContain("청림빌딩");
   });
 
-  it("2. formatImPublicTitle masks proper building names and lot numbers under hideAddressDetail while keeping generic descriptors", () => {
+  it("2. formatImPublicTitle preserves building names/lots by default (Option A-2) and masks them under opt-in hideAddressDetail/hideBuildingName", () => {
     expect(formatImPublicTitle("서울특별시 마포구 서교동 395-12 청림빌딩")).toBe(
-      "서울특별시 마포구 서교동 빌딩",
+      "서울특별시 마포구 서교동 395-12 청림빌딩",
     );
-    expect(formatImPublicTitle("마포구 서교동 청림빌딩")).toBe("마포구 서교동 빌딩");
-    expect(formatImPublicTitle("마포구 서교동 일부 공실 빌딩")).toBe(
-      "마포구 서교동 일부 공실 빌딩",
-    );
+    expect(
+      formatImPublicTitle("서울특별시 마포구 서교동 395-12 청림빌딩", {
+        hideAddressDetail: true,
+        hideBuildingName: true,
+      }),
+    ).toBe("서울특별시 마포구 서교동 빌딩");
+    expect(
+      formatImPublicTitle("마포구 서교동 청림빌딩", {
+        hideAddressDetail: true,
+        hideBuildingName: true,
+      }),
+    ).toBe("마포구 서교동 빌딩");
+    expect(
+      formatImPublicTitle("마포구 서교동 일부 공실 빌딩", {
+        hideAddressDetail: true,
+        hideBuildingName: true,
+      }),
+    ).toBe("마포구 서교동 일부 공실 빌딩");
     expect(
       formatImPublicTitle("마포구 서교동 청림빌딩", {
         hideAddressDetail: false,

@@ -25,7 +25,8 @@ const ROOT = process.cwd();
 const BASE = (process.env.CREDEAL_BASE_URL || "https://www.credeal.net").replace(/\/$/, "");
 const OUT_DIR = path.resolve(ROOT, ".data/qa-essentialism-r2-pack");
 const FORBIDDEN_UI_WORDS = ["포스처", "필터", "발행", "티저", "게이트", "트랙"] as const;
-const BLIND_NEEDLES = ["395-12", "청림빌딩", "010-9999-8888"] as const;
+const DEALCARD_BLIND_NEEDLES = ["395-12", "청림빌딩", "010-9999-8888"] as const;
+const IM_PERMANENT_SECRET_NEEDLES = ["010-9999-8888"] as const;
 
 interface CellMetric {
   cellId: string;
@@ -66,6 +67,7 @@ async function measureAndCapture(params: {
   title: string;
   fontScale: string;
   checkBlindLeaks?: boolean;
+  blindNeedles?: readonly string[];
   blindScopeSelector?: string;
   note?: string;
   metrics: CellMetric[];
@@ -186,7 +188,7 @@ async function measureAndCapture(params: {
     },
     {
       words: FORBIDDEN_UI_WORDS,
-      needles: BLIND_NEEDLES,
+      needles: params.blindNeedles ?? DEALCARD_BLIND_NEEDLES,
       checkBlind: Boolean(params.checkBlindLeaks),
       blindSelector: params.blindScopeSelector || "",
     },
@@ -876,6 +878,7 @@ async function main() {
       title: "PC · 제안서(IM) (4줄 요약 아코디언 · 보관함 접힘)",
       fontScale: "normal",
       checkBlindLeaks: true,
+      blindNeedles: IM_PERMANENT_SECRET_NEEDLES,
       blindScopeSelector: '[data-testid="workspace-col-preview"]',
       metrics,
     });
@@ -895,6 +898,7 @@ async function main() {
       title: "PC · 제안서(IM) 발표자료(PPTX) 지면 미리보기 (상단 표지·핵심요약)",
       fontScale: "normal",
       checkBlindLeaks: true,
+      blindNeedles: IM_PERMANENT_SECRET_NEEDLES,
       blindScopeSelector: '[data-testid="workspace-col-preview"]',
       metrics,
     });
@@ -913,6 +917,7 @@ async function main() {
       title: "PC · 제안서(IM) 발표자료(PPTX) 지면 미리보기 (중단 입지·임대차)",
       fontScale: "normal",
       checkBlindLeaks: true,
+      blindNeedles: IM_PERMANENT_SECRET_NEEDLES,
       blindScopeSelector: '[data-testid="workspace-col-preview"]',
       metrics,
     });
@@ -1235,6 +1240,7 @@ async function main() {
       title: "고객 카톡 인앱 390×760 · 승인 Web IM 상단 표지·제원 (/im-lite/[id])",
       fontScale: "customer",
       checkBlindLeaks: true,
+      blindNeedles: IM_PERMANENT_SECRET_NEEDLES,
       metrics,
     });
 
@@ -1260,6 +1266,7 @@ async function main() {
       title: "고객 카톡 인앱 390×760 · 승인 Web IM 임대차(전세·렌트프리)·수익률",
       fontScale: "customer",
       checkBlindLeaks: true,
+      blindNeedles: IM_PERMANENT_SECRET_NEEDLES,
       metrics,
     });
 

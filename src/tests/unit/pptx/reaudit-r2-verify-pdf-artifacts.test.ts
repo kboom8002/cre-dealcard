@@ -9,7 +9,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, it, expect } from "vitest";
 
-import { DEFAULT_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
+import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
 import {
   scanPdfBufferForLeaks,
   type DisclosureDenyTokens,
@@ -53,8 +53,8 @@ describe("CRE DealCard R2 — Real Chromium PDF Binary Leak Audit", () => {
     expect(pubSha).not.toBe(draftSha);
 
     const [pubScan, draftScan] = await Promise.all([
-      scanPdfBufferForLeaks(pubBuf, meta.denyTokens.published_940, DEFAULT_IM_DISCLOSURE_POLICY),
-      scanPdfBufferForLeaks(draftBuf, meta.denyTokens.draft_950, DEFAULT_IM_DISCLOSURE_POLICY),
+      scanPdfBufferForLeaks(pubBuf, meta.denyTokens.published_940, STRICT_BLIND_IM_DISCLOSURE_POLICY),
+      scanPdfBufferForLeaks(draftBuf, meta.denyTokens.draft_950, STRICT_BLIND_IM_DISCLOSURE_POLICY),
     ]);
 
     expect(pubScan.ok).toBe(true);

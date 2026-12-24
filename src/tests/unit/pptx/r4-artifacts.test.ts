@@ -22,7 +22,10 @@ import {
   type MobileImPptxInput,
 } from "@/domain/building/mobile-im/pptx/pptx-renderer";
 import { renderPreparedDeckToVectorHtml } from "@/domain/building/mobile-im/pdf/basic-im-vector-html";
-import { DEFAULT_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
+import {
+  DEFAULT_IM_DISCLOSURE_POLICY,
+  STRICT_BLIND_IM_DISCLOSURE_POLICY,
+} from "@/domain/building/mobile-im/disclosure-policy";
 import {
   buildDisclosureDenyTokens,
   scanHtmlForLeaks,
@@ -332,12 +335,12 @@ async function buildR4ArtifactInput(opts: {
     preset: "credeal_basic",
     posture: "income",
     grade: "A",
-    disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+    disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     doc: {
       title: "마포구 동교동 가상역 도보권 빌딩 QA-PRIVATE-A",
       body: {
         approved_at: "2026-12-18T00:00:00.000Z",
-        disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
         coordinates: { lat: 37.5569, lng: 126.9239 },
         floor_leases: leases,
         rent_roll: leases,
@@ -432,7 +435,7 @@ describe("CRE DealCard R4 — Artifacts Audit (T10, T15, T17)", () => {
         docBody: input.doc.body,
         title: input.doc.title,
         broker: input.broker,
-        policy: DEFAULT_IM_DISCLOSURE_POLICY,
+        policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
         extra: {
           addressDetailTokens: ["123-45", "QA-PRIVATE-A", "QA-SECRET-LOT", "QA-HIDDEN-MEMO", "QA-EXIF-ONLY"],
           tenantNameTokens: ["QA-SECRET-TENANT"],
@@ -441,9 +444,9 @@ describe("CRE DealCard R4 — Artifacts Audit (T10, T15, T17)", () => {
       });
       const [rendered, deck] = await Promise.all([renderer.render(input), renderer.prepareDeck(input)]);
       const placement = await inspectPptxSlideImagePlacement(rendered.buffer);
-      const scanPptx = await scanPptxBufferForLeaks(rendered.buffer, deny, DEFAULT_IM_DISCLOSURE_POLICY);
+      const scanPptx = await scanPptxBufferForLeaks(rendered.buffer, deny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
       const html = await renderPreparedDeckToVectorHtml(deck, { embedFonts: false });
-      const scanHtml = scanHtmlForLeaks(html, deny, DEFAULT_IM_DISCLOSURE_POLICY);
+      const scanHtml = scanHtmlForLeaks(html, deny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
 
       expect(scanPptx.hits).toEqual([]);
       expect(scanPptx.ok).toBe(true);

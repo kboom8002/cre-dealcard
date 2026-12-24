@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { NextRequest } from 'next/server';
 import {
   DEFAULT_IM_DISCLOSURE_POLICY,
+  STRICT_BLIND_IM_DISCLOSURE_POLICY,
   IM_DISCLOSURE_POLICY_IMPL_VERSION,
   extractImDisclosurePolicyFromBody,
   maskImAddressInProse,
@@ -228,7 +229,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
   it('R2-G04-01 (F04 함수): masks all 6 address variants with 0 detail numbers/buildings/roads, preserves unit protections, and defaults fail-closed', () => {
     const snapshots = [...F04_ADDRESSES];
     const outputs = F04_ADDRESSES.map((addr) =>
-      maskImAddressToDong(addr, DEFAULT_IM_DISCLOSURE_POLICY),
+      maskImAddressToDong(addr, STRICT_BLIND_IM_DISCLOSURE_POLICY),
     );
 
     expect(outputs).toEqual([
@@ -252,34 +253,38 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
 
     // Unit protections preserved in both maskImAddressToDong and maskImAddressInProse
     const unitSafe = '전면 12m, 2차로, 매매가 77억';
-    expect(maskImAddressToDong(unitSafe, DEFAULT_IM_DISCLOSURE_POLICY)).toBe(unitSafe);
+    expect(maskImAddressToDong(unitSafe, STRICT_BLIND_IM_DISCLOSURE_POLICY)).toBe(unitSafe);
     const proseMixed =
       '전면 12m 2차로 접면, 매매가 77억, 가상시 예시구 가상동 123-45 외 2필지 및 예시로 123 소재';
-    const maskedProse = maskImAddressInProse(proseMixed, DEFAULT_IM_DISCLOSURE_POLICY);
+    const maskedProse = maskImAddressInProse(proseMixed, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(maskedProse).toContain('전면 12m');
     expect(maskedProse).toContain('2차로');
     expect(maskedProse).toContain('매매가 77억');
     expect(maskedProse).not.toContain('123-45');
     expect(maskedProse).not.toContain('예시로 123');
 
-    // Fail-closed policy defaults when missing, invalid, or ambiguous
+    // Option A-2: default full property disclosure when policy missing/invalid; explicit hide wins on conflict
     expect(resolveImDisclosurePolicy(undefined)).toEqual({
-      hideAddressDetail: true,
-      hideTenantNames: true,
+      hideAddressDetail: false,
+      hideTenantNames: false,
+      hideBuildingName: false,
     });
     expect(resolveImDisclosurePolicy(null)).toEqual({
-      hideAddressDetail: true,
-      hideTenantNames: true,
+      hideAddressDetail: false,
+      hideTenantNames: false,
+      hideBuildingName: false,
     });
     expect(resolveImDisclosurePolicy({ hideAddressDetail: 'false' as any })).toEqual({
-      hideAddressDetail: true,
-      hideTenantNames: true,
+      hideAddressDetail: false,
+      hideTenantNames: false,
+      hideBuildingName: false,
     });
     expect(
       resolveImDisclosurePolicy({ hideAddressDetail: false, hide_address_detail: true } as any),
     ).toEqual({
       hideAddressDetail: true,
-      hideTenantNames: true,
+      hideTenantNames: false,
+      hideBuildingName: true,
     });
     expect(
       extractImDisclosurePolicyFromBody({
@@ -288,21 +293,19 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
       }),
     ).toEqual({
       hideAddressDetail: true,
-      hideTenantNames: true,
+      hideTenantNames: false,
+      hideBuildingName: true,
     });
-    expect(extractImDisclosurePolicyFromBody({})).toEqual({
-      hideAddressDetail: true,
-      hideTenantNames: true,
-    });
+    expect(extractImDisclosurePolicyFromBody({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
 
     // Tenant fallback to '임대중' when sector unknown & hidden
     expect(
-      maskImTenantDisplay({ tenantName: 'TEST-PRIVATE-SHOP-Q', use: '' }, DEFAULT_IM_DISCLOSURE_POLICY),
+      maskImTenantDisplay({ tenantName: 'TEST-PRIVATE-SHOP-Q', use: '' }, STRICT_BLIND_IM_DISCLOSURE_POLICY),
     ).toBe('임대중');
     expect(
       maskImTenantDisplay(
         { tenantName: 'TEST-PRIVATE-SHOP-Q', use: 'TEST-PRIVATE-SHOP-Q' },
-        DEFAULT_IM_DISCLOSURE_POLICY,
+        STRICT_BLIND_IM_DISCLOSURE_POLICY,
       ),
     ).toBe('임대중');
   });
@@ -311,13 +314,13 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     const input = buildF04PptxInput({
       revision: 'published',
       monthlyRent301: 270,
-      disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+      disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
     const deny = buildDisclosureDenyTokens({
       docBody: input.doc.body,
       title: input.doc.title,
       broker: input.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
 
     const dataMap: Record<string, any> = {
@@ -370,7 +373,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
 
     applyImDisclosurePolicyToDeck(
       dataMap,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
       input.doc.body,
       undefined,
       input.broker,
@@ -402,7 +405,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
         licenseNumber: '11440-2026-00001',
       },
     });
-    const htmlScan = scanHtmlForLeaks(slidesHtml, deny, DEFAULT_IM_DISCLOSURE_POLICY);
+    const htmlScan = scanHtmlForLeaks(slidesHtml, deny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(htmlScan.hits).toEqual([]);
     expect(htmlScan.ok).toBe(true);
     expect(slidesHtml).toContain('서울특별시 마포구 양화로 100');
@@ -413,12 +416,12 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     const pubInput = buildF04PptxInput({
       revision: 'published',
       monthlyRent301: 270,
-      disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+      disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
     const draftInput = buildF04PptxInput({
       revision: 'draft',
       monthlyRent301: 280,
-      disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+      disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
 
     const renderer = new MobileImPptxRenderer();
@@ -437,18 +440,18 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
       docBody: pubInput.doc.body,
       title: pubInput.doc.title,
       broker: pubInput.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
     const draftDeny = buildDisclosureDenyTokens({
       docBody: draftInput.doc.body,
       title: draftInput.doc.title,
       broker: draftInput.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
 
     const [pubPptxScan, draftPptxScan] = await Promise.all([
-      scanPptxBufferForLeaks(pubPptx.buffer, pubDeny, DEFAULT_IM_DISCLOSURE_POLICY),
-      scanPptxBufferForLeaks(draftPptx.buffer, draftDeny, DEFAULT_IM_DISCLOSURE_POLICY),
+      scanPptxBufferForLeaks(pubPptx.buffer, pubDeny, STRICT_BLIND_IM_DISCLOSURE_POLICY),
+      scanPptxBufferForLeaks(draftPptx.buffer, draftDeny, STRICT_BLIND_IM_DISCLOSURE_POLICY),
     ]);
     expect(pubPptxScan.ok).toBe(true);
     expect(pubPptxScan.hits).toEqual([]);
@@ -489,8 +492,8 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     expect(pubHtml).toContain('940');
     expect(draftHtml).toContain('950');
 
-    const pubHtmlScan = scanHtmlForLeaks(pubHtml, pubDeny, DEFAULT_IM_DISCLOSURE_POLICY);
-    const draftHtmlScan = scanHtmlForLeaks(draftHtml, draftDeny, DEFAULT_IM_DISCLOSURE_POLICY);
+    const pubHtmlScan = scanHtmlForLeaks(pubHtml, pubDeny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
+    const draftHtmlScan = scanHtmlForLeaks(draftHtml, draftDeny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(pubHtmlScan.ok).toBe(true);
     expect(draftHtmlScan.ok).toBe(true);
 
@@ -502,7 +505,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     const cleanPdfScan = await scanPdfBufferForLeaks(
       cleanPdf,
       pubDeny,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
     );
     expect(cleanPdfScan.ok).toBe(true);
     expect(cleanPdfScan.hits).toEqual([]);
@@ -564,12 +567,12 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
       docBody: baseInput.doc.body,
       title: baseInput.doc.title,
       broker: baseInput.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
     const closedScan = await scanPptxBufferForLeaks(
       closedOut.buffer,
       closedDeny,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
     );
     expect(closedScan.ok).toBe(true);
   }, 45_000);
@@ -578,13 +581,13 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     const sampleInput = buildF04PptxInput({
       revision: 'published',
       monthlyRent301: 270,
-      disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+      disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
     const deny = buildDisclosureDenyTokens({
       docBody: sampleInput.doc.body,
       title: sampleInput.doc.title,
       broker: sampleInput.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
 
     // 1. Split XML <a:t> runs inside same paragraph: <a:t>123</a:t><a:t>-45</a:t>
@@ -594,7 +597,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
       '<?xml version="1.0" encoding="UTF-8"?><p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>가상시 예시구 가상동 </a:t></a:r><a:r><a:t>123</a:t></a:r><a:r><a:t>-45</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>',
     );
     const splitRunBuf = await splitRunZip.generateAsync({ type: 'nodebuffer' });
-    const splitScan = await scanPptxBufferForLeaks(splitRunBuf, deny, DEFAULT_IM_DISCLOSURE_POLICY);
+    const splitScan = await scanPptxBufferForLeaks(splitRunBuf, deny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(splitScan.ok).toBe(false);
     expect(splitScan.errorCode).toBe('EXPORT_LEAK_DETECTED');
 
@@ -609,7 +612,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
       '<?xml version="1.0" encoding="UTF-8"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>TEST-PRIVATE-MEMO</dc:title></cp:coreProperties>',
     );
     const altBuf = await altTextZip.generateAsync({ type: 'nodebuffer' });
-    const altScan = await scanPptxBufferForLeaks(altBuf, deny, DEFAULT_IM_DISCLOSURE_POLICY);
+    const altScan = await scanPptxBufferForLeaks(altBuf, deny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(altScan.ok).toBe(false);
     expect(altScan.hits.some((h) => h.category === 'buildingName')).toBe(true);
     expect(altScan.hits.some((h) => h.category === 'privateMemo' || h.category === 'testPrivateCanary')).toBe(true);
@@ -618,32 +621,32 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     const emptyPptxScan = await scanPptxBufferForLeaks(
       Buffer.alloc(0),
       deny,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
     );
     expect(emptyPptxScan.ok).toBe(false);
     const corruptPptxScan = await scanPptxBufferForLeaks(
       Buffer.from('not-a-valid-zip'),
       deny,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
     );
     expect(corruptPptxScan.ok).toBe(false);
 
     // 4. HTML split-span leak & empty HTML fail closed
     const splitHtml =
       '<html><body><p><span>123</span><span>-45</span> <span>TEST-PRIVATE-SHOP-Q</span></p></body></html>';
-    const splitHtmlScan = scanHtmlForLeaks(splitHtml, deny, DEFAULT_IM_DISCLOSURE_POLICY);
+    const splitHtmlScan = scanHtmlForLeaks(splitHtml, deny, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(splitHtmlScan.ok).toBe(false);
-    expect(scanHtmlForLeaks('', deny, DEFAULT_IM_DISCLOSURE_POLICY).ok).toBe(false);
+    expect(scanHtmlForLeaks('', deny, STRICT_BLIND_IM_DISCLOSURE_POLICY).ok).toBe(false);
 
     // 5. PDF empty, non-PDF, scanned (no text), body leak, and metadata leak all fail closed
-    expect((await scanPdfBufferForLeaks(Buffer.alloc(0), deny, DEFAULT_IM_DISCLOSURE_POLICY)).ok).toBe(
+    expect((await scanPdfBufferForLeaks(Buffer.alloc(0), deny, STRICT_BLIND_IM_DISCLOSURE_POLICY)).ok).toBe(
       false,
     );
     expect(
-      (await scanPdfBufferForLeaks(Buffer.from('<html>not pdf</html>'), deny, DEFAULT_IM_DISCLOSURE_POLICY)).ok,
+      (await scanPdfBufferForLeaks(Buffer.from('<html>not pdf</html>'), deny, STRICT_BLIND_IM_DISCLOSURE_POLICY)).ok,
     ).toBe(false);
     const blankPdf = buildMinimalPdfBuffer([]);
-    expect((await scanPdfBufferForLeaks(blankPdf, deny, DEFAULT_IM_DISCLOSURE_POLICY)).ok).toBe(
+    expect((await scanPdfBufferForLeaks(blankPdf, deny, STRICT_BLIND_IM_DISCLOSURE_POLICY)).ok).toBe(
       false,
     );
     const leakedBodyPdf = buildMinimalPdfBuffer([
@@ -653,7 +656,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     const leakedBodyPdfScan = await scanPdfBufferForLeaks(
       leakedBodyPdf,
       deny,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
     );
     expect(leakedBodyPdfScan.ok).toBe(false);
     expect(leakedBodyPdfScan.errorCode).toBe('EXPORT_LEAK_DETECTED');
@@ -665,7 +668,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
     const leakedMetaPdfScan = await scanPdfBufferForLeaks(
       leakedMetaPdf,
       deny,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
     );
     expect(leakedMetaPdfScan.ok).toBe(false);
   });
@@ -692,7 +695,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
         rentRoll: [{ floor: '1층', tenant: 'TEST-PRIVATE-SHOP-Q' }],
       },
       title: '가상빌딩 투자설명서',
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
 
     const buildingId = '11111111-1111-4111-8111-111111111111';
@@ -711,14 +714,14 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
           effectiveTier: 'basic',
           quickRec: null,
           buildingName: '가상시 예시구 가상동',
-          disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+          disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
           disclosureDenyTokens: denyTokens,
           pptxInput: {
             buildingId,
             docId,
             revisionKey: 'rev-1',
             grantScope: 'public_im_lite:owner',
-            disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+            disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
             doc: { title: '가상시 예시구 가상동', body: {}, sections: [] },
           },
           supabase: {
@@ -776,13 +779,13 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
           startedAt: Date.now(),
           effectiveTier: 'basic',
           buildingName: '가상시 예시구 가상동',
-          disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+          disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
           disclosureDenyTokens: denyTokens,
           pptxInput: {
             buildingId,
             docId,
             revisionKey: 'rev-1',
-            disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+            disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
             doc: { title: '가상시 예시구 가상동', body: {}, sections: [] },
           },
         }),
@@ -908,7 +911,7 @@ describe('R2-G04: Full-Pipeline Disclosure Projection, Versioned Cache & Pre-Exp
       vi.doMock('@/lib/im-lite/resolve-im-pptx-input', () => ({
         resolveImLiteRenderRequest: vi.fn().mockResolvedValue({
           ok: true,
-          disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+          disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
           disclosureDenyTokens: denyTokens,
           pptxInput: { buildingId, doc: { title: '가상시 예시구 가상동', body: {}, sections: [] } },
         }),

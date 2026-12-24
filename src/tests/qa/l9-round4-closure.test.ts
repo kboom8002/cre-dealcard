@@ -22,7 +22,7 @@ describe('Wave 8 Round 4 L9 Closure Regressions (P02 · P04 · P08)', () => {
     const src = readSrc('src/app/(public)/im-lite/[buildingId]/fetch-im-data.ts');
     const scrubberSrc = readSrc('src/lib/im-lite/deep-blind-ssr-scrubber.ts');
     expect(src).toContain('deepScrubBlindImPayloadForPublic');
-    expect(src).toContain('if (dp.hideAddressDetail !== false)');
+    expect(src).toContain('deepScrubBlindImPayloadForPublic(resolvedDoc, buildingId, dp);');
     expect(src).not.toMatch(/if\s*\(!privileged\)\s*\{\s*const dp/);
     expect(scrubberSrc).toContain('/api/public/map/cadastral?buildingId=');
     expect(scrubberSrc).toContain('Math.round(node * 1000) / 1000');

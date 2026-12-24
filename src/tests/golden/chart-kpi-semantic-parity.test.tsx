@@ -568,18 +568,20 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
     });
 
     it("enforces Wave A/B contracts: 1-A building name masking, Home QA slug scrubbing, human IM labels, and honest negative owner-occupied callout", () => {
-      // CC-04 1-A: hideBuildingName defaults to true
+      // Option A-2: default preserves building name; explicit hideBuildingName: true masks it
       expect(formatImPublicTitle("용인시 보정동 근생빌딩 매각(웰빙프라자)")).toBe(
-        "용인시 보정동 근생빌딩 매각",
-      );
-      expect(formatImPublicTitle("심곡동 동아빌딩 (근생, 58억)")).toBe(
-        "심곡동 빌딩 (근생, 58억)",
+        "용인시 보정동 근생빌딩 매각(웰빙프라자)",
       );
       expect(
         formatImPublicTitle("용인시 보정동 근생빌딩 매각(웰빙프라자)", {
-          hideBuildingName: false,
+          hideBuildingName: true,
         }),
-      ).toBe("용인시 보정동 근생빌딩 매각(웰빙프라자)");
+      ).toBe("용인시 보정동 근생빌딩 매각");
+      expect(
+        formatImPublicTitle("심곡동 동아빌딩 (근생, 58억)", {
+          hideBuildingName: true,
+        }),
+      ).toBe("심곡동 빌딩 (근생, 58억)");
 
       // Home QA slug scrubbing
       expect(
@@ -684,11 +686,12 @@ describe("Gyoseok 4-Wave Reformation — Chart-KPI Semantic Parity, Sign Honesty
     });
 
     it("enforces Wave E contracts: dot-prefix building masking, FAR unverified kicker, honest owner-occupied diff label, NOI-gated Cap Rate, and rent-free notice", () => {
-      // 1) Dot-prefix building names masked by default
-      expect(formatImPublicTitle("THE.PARK빌딩")).toBe("빌딩");
-      expect(formatImPublicTitle("서울특별시 마포구 동교동 THE.PARK빌딩")).toBe(
-        "서울특별시 마포구 동교동 빌딩",
-      );
+      // 1) Dot-prefix building names masked when hideBuildingName is opted in (Option A-2 default preserves name)
+      expect(formatImPublicTitle("THE.PARK빌딩")).toBe("THE.PARK빌딩");
+      expect(formatImPublicTitle("THE.PARK빌딩", { hideBuildingName: true })).toBe("빌딩");
+      expect(
+        formatImPublicTitle("서울특별시 마포구 동교동 THE.PARK빌딩", { hideBuildingName: true }),
+      ).toBe("서울특별시 마포구 동교동 빌딩");
 
       // 2) FAR unverified branch never advertises 'FAR UPSIDE'
       const unvFar = buildFarUpsideProps(

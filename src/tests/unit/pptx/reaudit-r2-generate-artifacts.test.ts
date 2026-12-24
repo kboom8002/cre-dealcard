@@ -18,7 +18,7 @@ import {
   type MobileImPptxInput,
 } from "@/domain/building/mobile-im/pptx/pptx-renderer";
 import { renderPreparedDeckToVectorHtml } from "@/domain/building/mobile-im/pdf/basic-im-vector-html";
-import { DEFAULT_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
+import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
 import {
   buildDisclosureDenyTokens,
   scanPptxBufferForLeaks,
@@ -66,12 +66,12 @@ function buildFixtureInput(rev: "published" | "draft", monthlyRent301: number): 
     preset: "credeal_basic",
     posture: "income",
     grade: "A",
-    disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+    disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     doc: {
       title: "마포구 동교동 가상 강변빌딩",
       body: {
         approved_at: "2026-12-15T10:00:00.000Z",
-        disclosurePolicy: DEFAULT_IM_DISCLOSURE_POLICY,
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
         coordinates: { lat: 37.5569, lng: 126.9239 },
         floor_leases: leases,
         rent_roll: leases,
@@ -119,13 +119,13 @@ describe("CRE DealCard R2 — Artifact Producer (9-Slide PPTX & Vector PDF Sourc
       docBody: pubInput.doc.body,
       title: pubInput.doc.title,
       broker: pubInput.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
     const denyDraft = buildDisclosureDenyTokens({
       docBody: draftInput.doc.body,
       title: draftInput.doc.title,
       broker: draftInput.broker,
-      policy: DEFAULT_IM_DISCLOSURE_POLICY,
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
     });
 
     const [pubPptx, draftPptx, pubDeck, draftDeck] = await Promise.all([
@@ -143,8 +143,8 @@ describe("CRE DealCard R2 — Artifact Producer (9-Slide PPTX & Vector PDF Sourc
     expect(draftSlides).toBe(9);
 
     const [pubScan, draftScan] = await Promise.all([
-      scanPptxBufferForLeaks(pubPptx.buffer, denyPub, DEFAULT_IM_DISCLOSURE_POLICY),
-      scanPptxBufferForLeaks(draftPptx.buffer, denyDraft, DEFAULT_IM_DISCLOSURE_POLICY),
+      scanPptxBufferForLeaks(pubPptx.buffer, denyPub, STRICT_BLIND_IM_DISCLOSURE_POLICY),
+      scanPptxBufferForLeaks(draftPptx.buffer, denyDraft, STRICT_BLIND_IM_DISCLOSURE_POLICY),
     ]);
     expect(pubScan.ok).toBe(true);
     expect(draftScan.ok).toBe(true);
@@ -153,7 +153,7 @@ describe("CRE DealCard R2 — Artifact Producer (9-Slide PPTX & Vector PDF Sourc
     const badHtmlScan = scanHtmlForLeaks(
       `<html><body><p>비밀지번 ${r2Fixtures.base.privateMarkers[0]}</p></body></html>`,
       denyPub,
-      DEFAULT_IM_DISCLOSURE_POLICY,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
     );
     expect(badHtmlScan.ok).toBe(false);
 
@@ -161,8 +161,8 @@ describe("CRE DealCard R2 — Artifact Producer (9-Slide PPTX & Vector PDF Sourc
       renderPreparedDeckToVectorHtml(pubDeck, { embedFonts: false }),
       renderPreparedDeckToVectorHtml(draftDeck, { embedFonts: false }),
     ]);
-    const pubHtmlScan = scanHtmlForLeaks(pubHtml, denyPub, DEFAULT_IM_DISCLOSURE_POLICY);
-    const draftHtmlScan = scanHtmlForLeaks(draftHtml, denyDraft, DEFAULT_IM_DISCLOSURE_POLICY);
+    const pubHtmlScan = scanHtmlForLeaks(pubHtml, denyPub, STRICT_BLIND_IM_DISCLOSURE_POLICY);
+    const draftHtmlScan = scanHtmlForLeaks(draftHtml, denyDraft, STRICT_BLIND_IM_DISCLOSURE_POLICY);
     expect(pubHtmlScan.hits).toEqual([]);
     expect(pubHtmlScan.ok).toBe(true);
     expect(draftHtmlScan.hits).toEqual([]);

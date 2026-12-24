@@ -1400,11 +1400,9 @@ export function MobileIMViewer({
       (initialDoc as any)?.cadastralMapImage;
     const trimmed = typeof rawUrl === "string" && rawUrl.trim().length > 0 ? rawUrl.trim() : "";
     if (!trimmed) return "";
-    const hideAddressFlag =
-      ((initialDoc as any)?.disclosure_policy?.hideAddressDetail ??
-        (initialDoc as any)?.disclosurePolicy?.hideAddressDetail ??
-        (ssotData as any)?.disclosure_policy?.hideAddressDetail ??
-        (ssotData as any)?.disclosurePolicy?.hideAddressDetail) !== false;
+    const hideAddressFlag = extractImDisclosurePolicyFromBody(
+      initialDoc as Record<string, unknown> | null,
+    ).hideAddressDetail;
     // 공개 열람본(블라인드)에서는 URL 쿼리의 19자리 PNU(지번 노출) 대신 buildingId 프록시를 사용
     if (
       !isBrokerPreview &&
@@ -2524,14 +2522,7 @@ export function MobileIMViewer({
                   lng={Number(initialDoc.coordinates.lng)}
                   name={coverDisplayTitle || canonicalDisplayAddress || "본건"}
                   addressQuery={disclosurePolicy.hideAddressDetail ? canonicalDisplayAddress : verifiedMapAddressQuery}
-                  isBlind={
-                    disclosurePolicy.hideAddressDetail ||
-                    (!isBrokerPreview &&
-                      (/\*\*\*|비공개|블라인드|일대/.test(
-                        String(initialDoc?.blindName || canonicalDisplayAddress || "")
-                      ) ||
-                        !hasVerifiedPublicLedger))
-                  }
+                  isBlind={disclosurePolicy.hideAddressDetail}
                 />
               </div>
             )}

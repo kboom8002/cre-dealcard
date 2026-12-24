@@ -66,9 +66,11 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
   policy: ImDisclosurePolicy,
   denyTokens?: DisclosureDenyTokens,
 ): T {
-  if (!policy.hideAddressDetail || !rawBody || typeof rawBody !== 'object') {
+  if ((!policy.hideAddressDetail && !policy.hideBuildingName) || !rawBody || typeof rawBody !== 'object') {
     return rawBody;
   }
+  const hideAddr = Boolean(policy.hideAddressDetail);
+  const hideBldg = Boolean(policy.hideBuildingName) || hideAddr;
 
   const out: Record<string, any> = { ...rawBody };
   const extraNameSet = new Set<string>();
@@ -103,39 +105,43 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
   const extraBuildingNames = Array.from(extraNameSet).sort((a, b) => b.length - a.length);
 
   const stripKeys = (obj: Record<string, any>) => {
-    delete obj.pnu;
-    delete obj.pnus;
-    delete obj.building_name;
-    delete obj.buildingName;
-    delete obj.rawBuildingName;
-    delete obj.internalBuildingName;
-    delete obj.registerBuildingName;
-    delete obj.register_building_name;
-    delete obj.bldNm;
-    delete obj.bld_nm;
-    delete obj.jibun_address;
-    delete obj.road_address;
-    delete obj.resolved_address;
+    if (hideAddr) {
+      delete obj.pnu;
+      delete obj.pnus;
+      delete obj.jibun_address;
+      delete obj.road_address;
+      delete obj.resolved_address;
+    }
+    if (hideBldg) {
+      delete obj.building_name;
+      delete obj.buildingName;
+      delete obj.rawBuildingName;
+      delete obj.internalBuildingName;
+      delete obj.registerBuildingName;
+      delete obj.register_building_name;
+      delete obj.bldNm;
+      delete obj.bld_nm;
+    }
   };
   stripKeys(out);
 
-  if (typeof out.address === 'string' && out.address.trim()) {
+  if (hideAddr && typeof out.address === 'string' && out.address.trim()) {
     out.address = stripLotNumberForPublicCopy(maskImAddressToDong(out.address, policy));
   }
   if (typeof out.title === 'string' && out.title.trim()) {
     out.title = scrubString(out.title, 'title', policy, denyTokens, extraBuildingNames);
   }
-  if (out.parcels) {
+  if (hideAddr && out.parcels) {
     out.parcels = maskParcelsArray(out.parcels);
   }
 
   if (out.ssot_summary && typeof out.ssot_summary === 'object') {
     const s: Record<string, any> = { ...out.ssot_summary };
     stripKeys(s);
-    if (typeof s.address === 'string' && s.address.trim()) {
+    if (hideAddr && typeof s.address === 'string' && s.address.trim()) {
       s.address = stripLotNumberForPublicCopy(maskImAddressToDong(s.address, policy));
     }
-    if (s.parcels) {
+    if (hideAddr && s.parcels) {
       s.parcels = maskParcelsArray(s.parcels);
     }
     out.ssot_summary = s;
@@ -147,10 +153,10 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
     if (enr.buildingRegister && typeof enr.buildingRegister === 'object') {
       const br: Record<string, any> = { ...enr.buildingRegister };
       stripKeys(br);
-      if (typeof br.platPlc === 'string' && br.platPlc.trim()) {
+      if (hideAddr && typeof br.platPlc === 'string' && br.platPlc.trim()) {
         br.platPlc = stripLotNumberForPublicCopy(maskImAddressToDong(br.platPlc, policy));
       }
-      if (typeof br.newPlatPlc === 'string' && br.newPlatPlc.trim()) {
+      if (hideAddr && typeof br.newPlatPlc === 'string' && br.newPlatPlc.trim()) {
         br.newPlatPlc = stripLotNumberForPublicCopy(maskImAddressToDong(br.newPlatPlc, policy));
       }
       enr.buildingRegister = br;
@@ -158,7 +164,7 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
     if (enr.meta && typeof enr.meta === 'object') {
       const m: Record<string, any> = { ...enr.meta };
       stripKeys(m);
-      if (typeof m.address === 'string' && m.address.trim()) {
+      if (hideAddr && typeof m.address === 'string' && m.address.trim()) {
         m.address = stripLotNumberForPublicCopy(maskImAddressToDong(m.address, policy));
       }
       enr.meta = m;
@@ -175,7 +181,7 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
   if (out.heroCard && typeof out.heroCard === 'object') {
     const hc: Record<string, any> = { ...out.heroCard };
     stripKeys(hc);
-    if (typeof hc.address === 'string' && hc.address.trim()) {
+    if (hideAddr && typeof hc.address === 'string' && hc.address.trim()) {
       hc.address = stripLotNumberForPublicCopy(maskImAddressToDong(hc.address, policy));
     }
     for (const k of ['hookText', 'keyInvestmentPoint'] as const) {
@@ -236,9 +242,12 @@ export function scrubBodyForBlindPptxExport<T extends Record<string, any>>(
       for (const [k, v] of Object.entries(node as Record<string, any>)) {
         if (k === 'broker' || k === 'brokerOffice' || k === 'broker_office' || k === 'brokerProfile' || k === 'broker_contact') {
           nextObj[k] = v;
-        } else if (k === 'pnu' || k === 'pnus' || k === 'bldNm' || k === 'bld_nm' || k === 'rawBuildingName' || k === 'internalBuildingName') {
+        } else if (
+          (hideAddr && (k === 'pnu' || k === 'pnus')) ||
+          (hideBldg && (k === 'bldNm' || k === 'bld_nm' || k === 'rawBuildingName' || k === 'internalBuildingName'))
+        ) {
           continue;
-        } else if (k === 'address' && typeof v === 'string' && v.trim()) {
+        } else if (hideAddr && k === 'address' && typeof v === 'string' && v.trim()) {
           nextObj[k] = stripLotNumberForPublicCopy(maskImAddressToDong(v, policy));
         } else {
           nextObj[k] = scrubDeepSkipBroker(v, depth + 1);

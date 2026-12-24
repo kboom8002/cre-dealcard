@@ -9,11 +9,27 @@
 import {
   formatImPublicTitle,
   maskImAddressToDong,
+  resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
 } from '@/domain/building/mobile-im/disclosure-policy';
 import { stripLotNumberForPublicCopy } from '@/domain/building/mobile-im/workspace-ai-enhancer';
 
-const SENSITIVE_KEYS_TO_DELETE = new Set([
+const PERMANENT_SECRET_KEYS_TO_DELETE = new Set([
+  'private_memo',
+  'privateMemo',
+  'internal_memo',
+  'internalMemo',
+  'private_broker_memo',
+  'privateBrokerMemo',
+  'owner_phone',
+  'ownerPhone',
+  'seller_phone',
+  'sellerPhone',
+  'landlord_phone',
+  'landlordPhone',
+]);
+
+const ADDRESS_BLIND_KEYS_TO_DELETE = new Set([
   'pnu',
   'pnus',
   'raw_address',
@@ -24,21 +40,28 @@ const SENSITIVE_KEYS_TO_DELETE = new Set([
   'roadAddress',
   'resolved_address',
   'resolvedAddress',
-  'rawBuildingName',
-  'internalBuildingName',
   'cadastralMapImage',
   'cadastral_map_image',
   'cadastralImage',
   'cadastralImageUrl',
+]);
+
+const BUILDING_NAME_BLIND_KEYS_TO_DELETE = new Set([
+  'rawBuildingName',
+  'internalBuildingName',
+]);
+
+const PRIVATE_MEMO_KEYS = new Set([
   'private_memo',
   'privateMemo',
   'internal_memo',
   'internalMemo',
   'private_broker_memo',
   'privateBrokerMemo',
-  'owner_phone',
-  'ownerPhone',
 ]);
+
+const TEST_PRIVATE_CANARY_RE =
+  /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Za-z0-9_-]*/gi;
 
 const ADDRESS_MASK_KEYS = new Set([
   'address',
@@ -167,7 +190,7 @@ const PROPER_BLDG_NAME_RE =
   /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9]{2,14}\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)/gi;
 
 function collectProperBuildingNamesFromText(text: string, out: Set<string>, dp: ImDisclosurePolicy): void {
-  if (dp.hideBuildingName === false || !text || text.length < 3 || text.length > 4000) return;
+  if (!dp.hideBuildingName || !text || text.length < 3 || text.length > 4000) return;
   if (/^https?:\/\//i.test(text) || (text.startsWith('/') && !text.includes(' '))) return;
   for (const m of text.matchAll(PROPER_BLDG_NAME_RE)) {
     const candidate = m[0].trim();
@@ -180,6 +203,15 @@ function collectProperBuildingNamesFromText(text: string, out: Set<string>, dp: 
     }
     out.add(candidate);
   }
+}
+
+function shouldDeleteKeyForPolicy(key: string, dp: ImDisclosurePolicy): boolean {
+  if (PERMANENT_SECRET_KEYS_TO_DELETE.has(key)) return true;
+  if (dp.hideAddressDetail && ADDRESS_BLIND_KEYS_TO_DELETE.has(key)) return true;
+  if ((Boolean(dp.hideBuildingName) || dp.hideAddressDetail) && BUILDING_NAME_BLIND_KEYS_TO_DELETE.has(key)) {
+    return true;
+  }
+  return false;
 }
 
 function collectDenyTokens(
@@ -207,18 +239,25 @@ function collectDenyTokens(
       if (typeof v === 'string') {
         if (OWNER_PHONE_KEYS.has(k) && v.trim().length >= 8) {
           out.add(v.trim());
+        } else if (PRIVATE_MEMO_KEYS.has(k)) {
+          for (const pm of v.matchAll(/0\d{1,2}-\d{3,4}-\d{4}/g)) {
+            out.add(pm[0].trim());
+          }
+          for (const cm of v.matchAll(TEST_PRIVATE_CANARY_RE)) {
+            out.add(cm[0].trim());
+          }
         } else if (
-          dp.hideTenantNames !== false &&
+          dp.hideTenantNames &&
           (k === 'tenant_name' || k === 'tenantName' || k === 'brandName' || k === 'brand_name')
         ) {
           const cleanTenant = v.trim();
           if (cleanTenant.length >= 2 && !GENERIC_TENANT_OR_USE_RE.test(cleanTenant)) {
             out.add(cleanTenant);
           }
-        } else if (k === 'pnu' && /^\d{19}$/.test(v.trim())) {
+        } else if (dp.hideAddressDetail && k === 'pnu' && /^\d{19}$/.test(v.trim())) {
           out.add(v.trim());
         } else if (
-          dp.hideBuildingName !== false &&
+          dp.hideBuildingName &&
           (k === 'buildingName' ||
             k === 'building_name' ||
             k === 'bldNm' ||
@@ -245,15 +284,17 @@ function collectDenyTokens(
           k === 'resolved_address' ||
           k === 'resolvedAddress'
         ) {
-          for (const m of v.matchAll(LOT_TOKEN_RE)) {
-            const tok = m[0].trim();
-            // Skip phone prefixes / dates like 2026-12 or 010-0000
-            if (tok.length >= 3 && !/^20\d{2}-\d{1,2}$/.test(tok) && !/^0\d{1,2}-\d{3,4}$/.test(tok)) {
-              out.add(tok);
+          if (dp.hideAddressDetail) {
+            for (const m of v.matchAll(LOT_TOKEN_RE)) {
+              const tok = m[0].trim();
+              // Skip phone prefixes / dates like 2026-12 or 010-0000
+              if (tok.length >= 3 && !/^20\d{2}-\d{1,2}$/.test(tok) && !/^0\d{1,2}-\d{3,4}$/.test(tok)) {
+                out.add(tok);
+              }
             }
-          }
-          for (const m of v.matchAll(PNU_19_RE)) {
-            out.add(m[0]);
+            for (const m of v.matchAll(PNU_19_RE)) {
+              out.add(m[0]);
+            }
           }
           collectProperBuildingNamesFromText(v, out, dp);
         } else {
@@ -287,8 +328,12 @@ function scrubStringValue(
   if (!raw) return raw;
   if (BROKER_SAFE_LEAF_KEYS.has(key)) return raw;
   const trimmedRaw = raw.trim();
+  const hideAddr = dp.hideAddressDetail;
+  const hideBldg = Boolean(dp.hideBuildingName);
+  const hideTenant = dp.hideTenantNames;
+
   if (
-    dp.hideTenantNames !== false &&
+    hideTenant &&
     (key === 'tenant_name' || key === 'tenantName' || key === 'brandName' || key === 'brand_name')
   ) {
     if (trimmedRaw && !GENERIC_TENANT_OR_USE_RE.test(trimmedRaw)) {
@@ -306,25 +351,39 @@ function scrubStringValue(
   if (KOREAN_PHONE_RE.test(trimmedRaw) && !denyTokens.includes(trimmedRaw)) {
     return raw;
   }
-  if (raw.includes('/api/public/map/cadastral')) {
+  if (hideAddr && raw.includes('/api/public/map/cadastral')) {
     return '';
   }
   if (raw.startsWith('data:')) return raw;
   // External/internal image/link URLs: strip cadastral URLs in dong-only mode and round static map coords
   if (/^https?:\/\//i.test(raw) || (raw.startsWith('/') && !raw.includes(' '))) {
-    if (/(?:[?&])(?:pnu|pnus)=/i.test(raw)) {
-      return '';
-    }
-    if (raw.includes('/api/public/map/static')) {
-      return raw.replace(/([?&](?:lat|lng)=)(-?\d+\.\d{3})\d+/gi, '$1$2');
+    if (hideAddr) {
+      if (/(?:[?&])(?:pnu|pnus)=/i.test(raw)) {
+        return '';
+      }
+      if (raw.includes('/api/public/map/static')) {
+        return raw.replace(/([?&](?:lat|lng)=)(-?\d+\.\d{3})\d+/gi, '$1$2');
+      }
     }
     return raw;
   }
 
+  // Always strip permanent test-private canaries even in full-disclosure mode
+  let preCleaned = raw.replace(TEST_PRIVATE_CANARY_RE, '');
+
+  // Full-disclosure fast path: preserve exact addresses, building names, tenant names, areas, and markdown
+  if (!hideAddr && !hideBldg && !hideTenant) {
+    for (const tok of denyTokens) {
+      if (!tok || brokerSafeTokens.includes(tok)) continue;
+      preCleaned = preCleaned.replace(new RegExp(escapeRegExp(tok), 'g'), KOREAN_PHONE_RE.test(tok) ? '비공개' : '');
+    }
+    if (preCleaned === raw) return raw;
+    return !preCleaned.includes('\n') ? preCleaned.replace(/\s{2,}/g, ' ').trim() : preCleaned;
+  }
+
   // First scrub explicit denyTokens (owner phone, tenant brand, proper building name, exact lot)
-  let preCleaned = raw;
   for (const tok of denyTokens) {
-    if (brokerSafeTokens.includes(tok)) continue;
+    if (!tok || brokerSafeTokens.includes(tok)) continue;
     preCleaned = preCleaned.replace(new RegExp(escapeRegExp(tok), 'g'), KOREAN_PHONE_RE.test(tok) ? '비공개' : '빌딩');
   }
 
@@ -355,22 +414,26 @@ function scrubStringValue(
     },
   );
 
-  let next = ADDRESS_MASK_KEYS.has(key)
-    ? stripLotNumberForPublicCopy(maskImAddressToDong(shielded, dp))
-    : stripLotNumberForPublicCopy(shielded);
+  let next = hideAddr
+    ? ADDRESS_MASK_KEYS.has(key)
+      ? stripLotNumberForPublicCopy(maskImAddressToDong(shielded, dp))
+      : stripLotNumberForPublicCopy(shielded)
+    : shielded;
 
-  if (dp.hideBuildingName !== false && !BROKER_SAFE_SUBTREE_KEYS.has(key) && !BROKER_SAFE_LEAF_KEYS.has(key)) {
+  if ((hideBldg || hideAddr) && !BROKER_SAFE_SUBTREE_KEYS.has(key) && !BROKER_SAFE_LEAF_KEYS.has(key)) {
     next = formatImPublicTitle(next, dp);
   }
 
   // Remove any inline cadastral URL embedded inside markdown prose when dong-only policy is active
-  next = next.replace(/!\[[^\]]*\]\(\/api\/public\/map\/cadastral\?[^\s"')]*\)/gi, '');
-  next = next.replace(/\/api\/public\/map\/cadastral\?[^\s"')]+/gi, '');
-  next = next.replace(/(?:pnu|pnus)=\d{19}(?:,\d{19})*/gi, '');
-  next = next.replace(PNU_19_RE, '');
+  if (hideAddr) {
+    next = next.replace(/!\[[^\]]*\]\(\/api\/public\/map\/cadastral\?[^\s"')]*\)/gi, '');
+    next = next.replace(/\/api\/public\/map\/cadastral\?[^\s"')]+/gi, '');
+    next = next.replace(/(?:pnu|pnus)=\d{19}(?:,\d{19})*/gi, '');
+    next = next.replace(PNU_19_RE, '');
+  }
 
   for (const tok of denyTokens) {
-    if (brokerSafeTokens.includes(tok)) continue;
+    if (!tok || brokerSafeTokens.includes(tok)) continue;
     next = next.replace(new RegExp(escapeRegExp(tok), 'g'), KOREAN_PHONE_RE.test(tok) ? '비공개' : '빌딩');
   }
   if (protectedTokens.length > 0) {
@@ -400,7 +463,7 @@ function scrubNodeRecursive(
     return scrubStringValue(key, node, buildingId, dp, denyTokens, brokerSafeTokens);
   }
   if (typeof node === 'number') {
-    if (COORD_KEYS.has(key) && Number.isFinite(node)) {
+    if (dp.hideAddressDetail && COORD_KEYS.has(key) && Number.isFinite(node)) {
       return Math.round(node * 1000) / 1000;
     }
     return node;
@@ -416,8 +479,8 @@ function scrubNodeRecursive(
         if (!p || typeof p !== 'object') return p;
         const next: Record<string, any> = {};
         for (const [pk, pv] of Object.entries(p)) {
-          if (SENSITIVE_KEYS_TO_DELETE.has(pk)) continue;
-          if (pk === 'jibun' || pk === 'address') {
+          if (shouldDeleteKeyForPolicy(pk, dp)) continue;
+          if (dp.hideAddressDetail && (pk === 'jibun' || pk === 'address')) {
             next[pk] = `필지 ${idx + 1}`;
           } else {
             next[pk] = scrubNodeRecursive(pv, pk, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1);
@@ -426,7 +489,7 @@ function scrubNodeRecursive(
         return next;
       });
     }
-    if (key === 'photos' || key === 'photos_v2') {
+    if (dp.hideAddressDetail && (key === 'photos' || key === 'photos_v2')) {
       return node
         .filter((p: any) => {
           if (!p) return false;
@@ -447,7 +510,7 @@ function scrubNodeRecursive(
 
   const obj = node as Record<string, unknown>;
   for (const k of Object.keys(obj)) {
-    if (SENSITIVE_KEYS_TO_DELETE.has(k)) {
+    if (shouldDeleteKeyForPolicy(k, dp)) {
       delete obj[k];
       continue;
     }
@@ -464,15 +527,16 @@ export function deepScrubBlindImPayloadForPublic<T>(
   buildingId: string,
   dp: ImDisclosurePolicy,
 ): T {
-  if (!doc || typeof doc !== 'object' || dp.hideAddressDetail === false) {
+  if (!doc || typeof doc !== 'object') {
     return doc;
   }
+  const normalizedPolicy = resolveImDisclosurePolicy(dp);
   const safeSet = new Set<string>();
   collectBrokerSafeTokens(doc, safeSet, new WeakSet<object>());
   const brokerSafeTokens = Array.from(safeSet).sort((a, b) => b.length - a.length);
 
   const denySet = new Set<string>();
-  collectDenyTokens(doc, denySet, dp, new WeakSet<object>());
+  collectDenyTokens(doc, denySet, normalizedPolicy, new WeakSet<object>());
   const denyTokens = Array.from(denySet)
     .filter((t) => !safeSet.has(t))
     .sort((a, b) => b.length - a.length);
@@ -480,7 +544,7 @@ export function deepScrubBlindImPayloadForPublic<T>(
     doc,
     '',
     buildingId,
-    dp,
+    normalizedPolicy,
     denyTokens,
     brokerSafeTokens,
     new WeakSet<object>(),

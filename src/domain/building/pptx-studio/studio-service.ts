@@ -273,7 +273,7 @@ export function buildBasicImSlideDefaults(
     ? maskImAddressToDong(rawAddressStr || rawJibunStr, dp)
     : rawAddressStr;
   const jibunStr = dp.hideAddressDetail ? '' : rawJibunStr;
-  const publicBuildingName = dp.hideBuildingName !== false
+  const publicBuildingName = dp.hideBuildingName
     ? formatImPublicTitle(buildingName, dp)
     : buildingName;
   const zoningStr = ssot.zoning || enrichment.landUsePlan?.zoningDistrict || enrichment.landUsePlan?.zoning || br.zoning || '';
@@ -461,7 +461,7 @@ export function buildBasicImSlideDefaults(
       grossArea: displayGrossArea,
     },
     overview: {
-      buildingName: dp.hideBuildingName !== false
+      buildingName: dp.hideBuildingName
         ? publicBuildingName
         : (String(ssot.building_name || '').trim() || buildingName),
       address: jibunStr && addressStr && jibunStr !== addressStr ? `${addressStr} (${jibunStr})` : addressStr,

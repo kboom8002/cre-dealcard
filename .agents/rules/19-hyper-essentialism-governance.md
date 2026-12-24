@@ -22,6 +22,7 @@
 - 내 메모의 지번·건물명·전화번호·임차인 상호 자동 탐지 및 먹칠 칩(`extractMemoRedactionChips`)은 `blind-guard.ts`의 `validateBlindPoints` SSOT를 재사용한다.
 - 고객 소통 승인은 수신자 실명 버튼 + **10초 취소 유예 바**(`approve-grace-bar`, `bg-[#1E293B]`, `data-theme-lock="dark"`) + 링크 회수 경로를 유지한다.
 - 법정 표시 5항목 누락은 외부 공개 직전 Just-in-Time 보완 시트로 처리하며, 저장 후 자동 발송하지 않고 에어락 검토 화면으로 복귀한다.
+- **공개 범위 실무 분리 (Option A-2, Wave E8)**: 딜카드(`/dc/[id]`)는 불특정·1차 매수자용으로 **항상 100% 블라인드**를 유지한다. 반면 승인 전용 Web IM(`/im-lite/[buildingId]?token=...`)과 PPTX Basic IM은 **기본값 `상세 공개`**(`hideAddressDetail/hideBuildingName/hideTenantNames: false` — 상세 지번·건물명·지적도·정확한 면적·임차 상호 공개)로 운영하되, 소유주 연락처·중개인 비공개 메모·테스트 카나리는 어떤 설정에서도 **영구 차단**한다. 보안 매물은 IM 1단계 `고객 공개 범위 [설정 ▾]`에서 선택적 `'동까지만 비공개'`(`STRICT_BLIND_IM_DISCLOSURE_POLICY`)로 전환한다.
 
 ### 116. 모바일 `390×844 @ 21px` 시니어 기하 · 재복잡화 방지 게이트
 - 모바일 `390×844` 표준(`17px`) 및 아주 크게(`21px`, `credeal-workspace-font-scale-v1=xlarge`)에서 가로 넘침 **`0px`**, 주행동 높이 **`≥ 56px`**, 터치 타깃 **`≥ 44px`**(권장 `48px+`), 텍스트 잘림·겹침 0건을 유지한다.
