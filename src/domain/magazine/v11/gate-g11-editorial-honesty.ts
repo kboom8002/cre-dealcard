@@ -115,6 +115,50 @@ function checkLexicalAndSpacing(
   }
 }
 
+function checkKoreanMoneyFormat(
+  text: string,
+  location: string,
+  findings: GateFinding[],
+): void {
+  if (!text) return;
+  const subEokRe = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?/g;
+  let m: RegExpExecArray | null;
+  while ((m = subEokRe.exec(text)) !== null) {
+    findings.push({
+      gate: "G11",
+      severity: "BLOCK",
+      code: "G11_KOREAN_MONEY_FORMAT",
+      message: `1억 원 미만 비관용 표기("${m[0]}")가 감지되었습니다. 만 원 단위(예: 5,400만 원)로 표기하세요.`,
+      location,
+    });
+  }
+  const uncommaRe = /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?/g;
+  while ((m = uncommaRe.exec(text)) !== null) {
+    findings.push({
+      gate: "G11",
+      severity: "BLOCK",
+      code: "G11_KOREAN_MONEY_FORMAT",
+      message: `천 단위 콤마가 누락된 금액("${m[0]}")이 감지되었습니다(예: 2,250.9억 원).`,
+      location,
+    });
+  }
+}
+
+const SALIENT_STAT_TOKEN_RE =
+  /\d+(?:,\d{3})*\.\d+\s*(?:%p|%|억\s*원?|만\s*원?)|\d{1,3}(?:,\d{3})+\s*(?:만\s*원|억\s*원)/g;
+
+function extractSalientStatTokens(text: string): Set<string> {
+  const tokens = new Set<string>();
+  if (!text) return tokens;
+  SALIENT_STAT_TOKEN_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = SALIENT_STAT_TOKEN_RE.exec(text)) !== null) {
+    const normalized = m[0].replace(/\s+/g, "").replace(/원$/, "");
+    tokens.add(normalized);
+  }
+  return tokens;
+}
+
 /**
  * Pure deterministic evaluator for G11 (Editorial Honesty & Readability).
  */
@@ -179,13 +223,20 @@ export function evaluateGateG11(
     });
   }
 
-  // 2) Cover & briefing checks (percent denominator + lexical/spacing)
+  // 2) Cover & briefing checks (percent denominator + lexical/spacing + Korean money format)
   checkUnanchoredPercent(coverTitle, "draft.cover.title", findings);
   checkLexicalAndSpacing(coverTitle, "draft.cover.title", true, findings);
+  checkKoreanMoneyFormat(coverTitle, "draft.cover.title", findings);
+  checkKoreanMoneyFormat(draft.cover.lead.text, "draft.cover.lead", findings);
+  checkKoreanMoneyFormat(draft.teaser.title.text, "draft.teaser.title", findings);
+  draft.teaser.bullets.forEach((tb, idx) => {
+    checkKoreanMoneyFormat(tb.text, `draft.teaser.bullets[${idx}]`, findings);
+  });
 
   draft.briefing.forEach((b, idx) => {
     checkUnanchoredPercent(b.text, `draft.briefing[${idx}]`, findings);
     checkLexicalAndSpacing(b.text, `draft.briefing[${idx}]`, false, findings);
+    checkKoreanMoneyFormat(b.text, `draft.briefing[${idx}]`, findings);
   });
 
   // 3) Future year/month check against pack.cutoff (Rule 93 period honesty)
@@ -242,6 +293,12 @@ export function evaluateGateG11(
     checkLexicalAndSpacing(card.headline.text, `${card.id}.headline`, true, cardFindings);
     checkLexicalAndSpacing(card.zoneA.text, `${card.id}.zoneA`, false, cardFindings);
     checkLexicalAndSpacing(card.zoneB.text, `${card.id}.zoneB`, false, cardFindings);
+    checkKoreanMoneyFormat(card.headline.text, `${card.id}.headline`, cardFindings);
+    checkKoreanMoneyFormat(card.zoneA.text, `${card.id}.zoneA`, cardFindings);
+    checkKoreanMoneyFormat(card.zoneB.text, `${card.id}.zoneB`, cardFindings);
+    card.kpiItems.forEach((k, ki) => {
+      checkKoreanMoneyFormat(k.text, `${card.id}.kpiItems[${ki}]`, cardFindings);
+    });
 
     const cardBlob = `${card.headline.text} ${card.zoneA.text} ${card.zoneB.text}`;
     if (
@@ -260,6 +317,59 @@ export function evaluateGateG11(
 
     cardStatuses[card.id] = worstSeverity(cardFindings);
     findings.push(...cardFindings);
+  }
+
+  // 6) Cross-slot salient stat echo guard (G11_CROSS_SLOT_STAT_ECHO)
+  const slotEntries: Array<{ slot: string; kind: "cover" | "briefing" | "card_headline" | "card_body"; text: string }> = [
+    { slot: "draft.cover.title", kind: "cover", text: coverTitle },
+    ...draft.briefing.map((b, idx) => ({
+      slot: `draft.briefing[${idx}]`,
+      kind: "briefing" as const,
+      text: b.text,
+    })),
+    ...draft.cards.map((c) => ({
+      slot: `${c.id}.headline`,
+      kind: "card_headline" as const,
+      text: c.headline.text,
+    })),
+    ...draft.cards.map((c) => ({
+      slot: `${c.id}.zoneA`,
+      kind: "card_body" as const,
+      text: c.zoneA.text,
+    })),
+  ];
+  const statSlots = new Map<string, Array<{ slot: string; kind: string }>>();
+  for (const entry of slotEntries) {
+    for (const tok of extractSalientStatTokens(entry.text)) {
+      const list = statSlots.get(tok) ?? [];
+      list.push({ slot: entry.slot, kind: entry.kind });
+      statSlots.set(tok, list);
+    }
+  }
+  for (const [tok, hits] of statSlots.entries()) {
+    const kinds = new Set(hits.map((h) => h.kind));
+    if (hits.length >= 4) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_CROSS_SLOT_STAT_ECHO",
+        message: `동일 수치("${tok}")가 ${hits.length}개 슬롯(${hits.map((h) => h.slot).join(", ")})에서 반복됐습니다. 브리핑·표지의 중복 수치를 협상·대환·실사 판단 기준으로 교체하세요.`,
+        location: "draft.briefing",
+      });
+    } else if (
+      hits.length === 3 &&
+      kinds.has("cover") &&
+      kinds.has("briefing") &&
+      kinds.has("card_headline")
+    ) {
+      findings.push({
+        gate: "G11",
+        severity: "REVIEW",
+        code: "G11_CROSS_SLOT_STAT_ECHO",
+        message: `동일 수치("${tok}")가 표지·브리핑·카드 제목 3곳에 모두 반복됐습니다. 브리핑에서는 해석·행동 기준으로 풀어 쓰는 편이 좋습니다.`,
+        location: "draft.briefing",
+      });
+    }
   }
 
   return {

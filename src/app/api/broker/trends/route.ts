@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireBroker } from "@/lib/auth-guard";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
-  buildEightTrendAnalyses,
+  buildCompactRegionalFactSheet,
+  buildLiveTrendAnalyses,
   loadTrendDatasetsFromSupabase,
   persistTrendAnalysisRevisions,
   resolveSupportedTrendRegion,
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
     listBrokerTrendBookmarks(supabase, auth.user.id),
   ]);
 
-  const details = buildEightTrendAnalyses({
+  const details = buildLiveTrendAnalyses({
     regionKey: regionCheck.regionKey,
     population,
     excludeLargest,
@@ -58,12 +59,16 @@ export async function GET(req: NextRequest) {
     delayedUpstream: datasets.delayed && !datasets.hasLiveTx,
     macroRows: datasets.macroRows,
     rentalRows: datasets.rentalRows,
+    seoulRentalRows: datasets.seoulRentalRows,
     storyCount: datasets.storyCount,
+    asOfIso: new Date().toISOString(),
+    windowMode: "rolling_30d",
     syntheticFallbackAllowed: false,
   });
 
   const filtered = bookmarkedOnly ? details.filter((d) => Boolean(d.bookmarked)) : details;
   const items = filtered.map(summarizeTrendAnalysis);
+  const compactFactSheet = buildCompactRegionalFactSheet(details);
 
   if (datasets.hasLiveTx && !excludeLargest && population === "whole_ge5") {
     void persistTrendAnalysisRevisions(supabase, details).catch(() => undefined);
@@ -78,5 +83,6 @@ export async function GET(req: NextRequest) {
     synthetic: details[0]?.synthetic ?? true,
     items,
     details,
+    compactFactSheet,
   });
 }

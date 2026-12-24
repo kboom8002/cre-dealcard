@@ -4332,7 +4332,10 @@ export async function runV10EnsembleBatchPipeline(
             transactionsOverride: datasets.transactions,
             macroRows: datasets.macroRows,
             rentalRows: datasets.rentalRows,
+            seoulRentalRows: datasets.seoulRentalRows,
             storyCount: datasets.storyCount,
+            asOfIso: new Date().toISOString(),
+            windowMode: "rolling_30d",
             syntheticFallbackAllowed: false,
           });
           const persistRes = await persistTrendAnalysisRevisions(supabase, details);

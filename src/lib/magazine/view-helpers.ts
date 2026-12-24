@@ -42,7 +42,11 @@ export function formatPriceKo(won: unknown): string {
   if (!Number.isFinite(n) || n <= 0) return '-';
   if (n >= 100_000_000) {
     const eok = Math.round((n / 100_000_000) * 10) / 10;
-    return `${Number.isInteger(eok) ? eok : eok.toFixed(1)}억`;
+    return `${
+      Number.isInteger(eok)
+        ? eok.toLocaleString('ko-KR')
+        : eok.toLocaleString('ko-KR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+    }억`;
   }
   if (n >= 10_000) return `${withComma(n / 10_000)}만`;
   return withComma(n);

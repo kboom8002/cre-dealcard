@@ -247,7 +247,7 @@ describe("CREDEAL R2.2 Market Trends UI & Workspace Bridges (U01–U12)", () => 
       asOfIso: "2026-10-31T00:00:00+09:00",
       syntheticFallbackAllowed: false,
     });
-    expect(analyses).toHaveLength(8);
+    expect(analyses).toHaveLength(4);
 
     // Chart bars & table rows share exact count and formatted amounts
     const txDetail = analyses[0]!;
@@ -259,7 +259,7 @@ describe("CREDEAL R2.2 Market Trends UI & Workspace Bridges (U01–U12)", () => 
     await act(async () => {
       root.render(<TrendsWorkspaceClient initialDetails={analyses} initialRegionKey="gbd" />);
     });
-    expect(container.querySelectorAll('[data-testid^="trend-item-"]')).toHaveLength(8);
+    expect(container.querySelectorAll('[data-testid^="trend-item-"]')).toHaveLength(4);
     expect(container.querySelector('[data-testid="trends-chart-bars"]')?.textContent).toContain("1,100억 원");
   });
 

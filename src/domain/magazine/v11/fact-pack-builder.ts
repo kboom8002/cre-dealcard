@@ -313,10 +313,14 @@ export function formatKoreanWonShort(won: bigint): string {
   const MAN = BigInt(10_000);
   if (abs >= EOK) {
     const eokNum = Number(abs) / 100_000_000;
+    const rounded1 = Math.round(eokNum * 10) / 10;
     const formatted =
-      Number.isInteger(eokNum) || Math.abs(eokNum - Math.round(eokNum)) < 0.05
+      Number.isInteger(rounded1) || Math.abs(eokNum - Math.round(eokNum)) < 0.05
         ? Math.round(eokNum).toLocaleString("ko-KR")
-        : eokNum.toFixed(1);
+        : rounded1.toLocaleString("ko-KR", {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          });
     return `${sign}${formatted}억 원`;
   }
   if (abs >= MAN) {

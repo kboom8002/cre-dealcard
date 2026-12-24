@@ -31,8 +31,8 @@ function makeDraft(region: string, coverTitle: string, cardText: string, briefin
       lead: { text: "권역 핵심 지표입니다.", slots: [], claims: [] },
     },
     briefing: (briefing ?? [
-      "판교 오피스 공실률은 4.10% 수준입니다.",
-      "분당역세권 중대형 상가 공실률은 0.60%로 낮습니다.",
+      "판교 오피스 공실은 저점 수준이라 우량 임차인 선점이 유리합니다.",
+      "분당역세권 중대형 상가도 공실이 낮아 임대료 방어력이 높습니다.",
       "매입가 100억 원 기준 월 이자는 2,275만 원입니다.",
     ]).map((t) => ({ text: t, slots: [], claims: [] })),
     cards: [

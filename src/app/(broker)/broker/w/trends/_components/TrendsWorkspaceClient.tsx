@@ -41,7 +41,6 @@ const TOPIC_GROUPS: readonly (TrendTopicGroup | "전체")[] = [
   "거래·가격",
   "금리",
   "임대·공급",
-  "지역 이슈",
 ] as const;
 
 const DESTINATION_LABELS: Record<TrendDestination, string> = {

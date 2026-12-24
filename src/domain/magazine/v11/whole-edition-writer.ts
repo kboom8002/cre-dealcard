@@ -111,13 +111,25 @@ function splitHeadlineChunksFallback(headline: string): string[] {
 }
 
 /**
- * Pure presentation helper: adds thousand commas inside Korean 4+ digit `억/만/조 원` values
- * (e.g. `3066억 원` -> `3,066억 원`) without touching years (`2026년`) or numeric meaning.
+ * Pure presentation helper:
+ *  1) Converts awkward sub-1억 decimal Korean money tokens (`0.54억 원` -> `5,400만 원`, `0.5억` -> `5,000만`).
+ *  2) Adds thousand commas inside Korean 4+ digit `억/만/조 원` values including decimals
+ *     (e.g. `3066억 원` -> `3,066억 원`, `2250.9억 원` -> `2,250.9억 원`) without touching years (`2026년`).
  */
 export function normalizeKoreanNumberCommas(text: string): string {
   if (!text) return "";
-  return text.replace(/(?<![\d,.])(\d{4,6})(?=\s*(?:억|만|조)\s*원?)/g, (digits) =>
-    Number(digits).toLocaleString("ko-KR"),
+  const subEokFixed = text.replace(
+    /(?<![\d,.])0\.(\d{1,2})\s*억(\s*원)?/g,
+    (_full, frac: string, wonSuffix?: string) => {
+      const manwon = Math.round(Number(`0.${frac}`) * 10_000);
+      if (!Number.isFinite(manwon) || manwon <= 0) return _full;
+      return `${manwon.toLocaleString("ko-KR")}만${wonSuffix ?? ""}`;
+    },
+  );
+  return subEokFixed.replace(
+    /(?<![\d,.])(\d{4,6})((?:\.\d+)?)(?=\s*(?:억|만|조)\s*원?)/g,
+    (_full, intPart: string, decPart: string) =>
+      `${Number(intPart).toLocaleString("ko-KR")}${decPart}`,
   );
 }
 

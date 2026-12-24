@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireBroker } from "@/lib/auth-guard";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
-  buildEightTrendAnalyses,
+  buildLiveTrendAnalyses,
   loadTrendDatasetsFromSupabase,
   resolveSupportedTrendRegion,
 } from "@/domain/trends/analysis-engine";
@@ -61,7 +61,7 @@ export async function GET(
     listBrokerTrendBookmarks(supabase, auth.user.id),
   ]);
 
-  const list = buildEightTrendAnalyses({
+  const list = buildLiveTrendAnalyses({
     regionKey: regionCheck.regionKey,
     population,
     excludeLargest,
@@ -70,8 +70,11 @@ export async function GET(
     delayedUpstream: datasets.delayed && !datasets.hasLiveTx,
     macroRows: datasets.macroRows,
     rentalRows: datasets.rentalRows,
+    seoulRentalRows: datasets.seoulRentalRows,
     storyCount: datasets.storyCount,
-    syntheticFallbackAllowed: true,
+    asOfIso: new Date().toISOString(),
+    windowMode: "rolling_30d",
+    syntheticFallbackAllowed: false,
   });
 
   const targetTopic = parts[2];

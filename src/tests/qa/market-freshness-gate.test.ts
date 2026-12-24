@@ -37,7 +37,7 @@ function makeMinimalDraft(overrides: Partial<DraftV115> = {}): DraftV115 {
       lead: { text: "이번 호 핵심 지표입니다.", slots: [], claims: [] },
     },
     briefing: [
-      { text: "강남 오피스 공실률은 5.38% 수준입니다.", slots: [], claims: [] },
+      { text: "강남 오피스는 서울 평균보다 낮은 공실을 유지해 임대 협상력이 견고합니다.", slots: [], claims: [] },
       { text: "국고채 3년물 금리는 3.48%로 마감했습니다.", slots: [], claims: [] },
       { text: "매입 전 층별 공실 기간을 확인했습니다.", slots: [], claims: [] },
     ],

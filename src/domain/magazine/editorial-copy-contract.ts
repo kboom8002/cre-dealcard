@@ -16,6 +16,7 @@ import {
   isDanglingKoreanWord,
   parseMarketBriefingBullets,
   splitKoreanSentences,
+  trimPreservingAtomicNumbers,
 } from './issue-clustering';
 import { resolveNewsChannel } from './news-channels';
 
@@ -631,7 +632,8 @@ export function buildMobileLead60CharHook(input: {
     }
   }
 
-  return compressKoreanTitle(cleanSource.replace(/[.!?。]+$/, ''), maxChars);
+  const compressed = compressKoreanTitle(cleanSource.replace(/[.!?。]+$/, ''), maxChars);
+  return trimPreservingAtomicNumbers(compressed, maxChars);
 }
 
 // ── R1-NL-COPY 세부 어휘 사전 ────────────────────────────────────────

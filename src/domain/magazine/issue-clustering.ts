@@ -871,6 +871,72 @@ function dietHeadlineProse(text: string, maxChars: number): string {
   return out;
 }
 
+const ATOMIC_NUMERIC_SPAN_RE =
+  /[+-]?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%p|%|bp|억\s*원?|만\s*원?|조\s*원?|평|㎡|건|개월|년)?/g;
+
+/**
+ * 숫자+단위 원자 토큰(`4.37%`, `21.53%p`, `2,250.9억 원` 등)을 절대 중간에서 자르지 않고
+ * `maxChars` 이내의 완결 접두 문자열을 반환한다.
+ */
+export function trimPreservingAtomicNumbers(text: string, maxChars: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  const cps = Array.from(clean);
+  if (cps.length <= maxChars) {
+    return clean.replace(TRAILING_PUNCT_RE, '').trim();
+  }
+
+  // Find all atomic numeric+unit spans in UTF-16 indices and map to codepoint indices
+  const cutRanges: Array<{ startCp: number; endCp: number }> = [];
+  ATOMIC_NUMERIC_SPAN_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = ATOMIC_NUMERIC_SPAN_RE.exec(clean)) !== null) {
+    const startCp = Array.from(clean.slice(0, m.index)).length;
+    const endCp = startCp + Array.from(m[0]).length;
+    cutRanges.push({ startCp, endCp });
+  }
+
+  let cutCp = maxChars;
+  for (const r of cutRanges) {
+    if (cutCp > r.startCp && cutCp < r.endCp) {
+      cutCp = r.startCp;
+      break;
+    }
+  }
+
+  let candidate = cps.slice(0, cutCp).join('').trim();
+  // Guard against dangling partial decimals (e.g. "4.") or dangling trailing numeric separators
+  candidate = candidate
+    .replace(/\s*[+-]?\d+(?:,\d{3})*\.\s*$/, '')
+    .replace(TRAILING_PUNCT_RE, '')
+    .trim();
+
+  // If rollback trimmed into the middle of a Korean word right before the number, drop that partial trailing word only when whitespace exists
+  if (cutCp < cps.length && !/\s/.test(cps[cutCp] ?? '') && /\s/.test(candidate)) {
+    const lastCharBeforeCut = cps[cutCp - 1] ?? '';
+    if (!/\s/.test(lastCharBeforeCut)) {
+      const parts = candidate.split(/\s+/);
+      if (parts.length > 1) {
+        parts.pop();
+        candidate = parts.join(' ').replace(TRAILING_PUNCT_RE, '').trim();
+      }
+    }
+  }
+
+  while (candidate) {
+    const tokens = candidate.split(/\s+/);
+    const tail = tokens[tokens.length - 1] ?? '';
+    if (tokens.length > 1 && isDanglingKoreanWord(tail)) {
+      tokens.pop();
+      candidate = tokens.join(' ').replace(TRAILING_PUNCT_RE, '').trim();
+    } else {
+      break;
+    }
+  }
+
+  return candidate;
+}
+
 /**
  * 한국어 헤드라인을 글자 수 예산 이내로 "자르지 않고" 압축한다.
  * 1) 괄호 보조설명 제거 → 2) '및/그리고' 가운뎃점 축약 → 3) 조사·따옴표·문미 서술구 다이어트
@@ -927,9 +993,9 @@ export function compressKoreanTitle(input: string, maxChars: number): string {
     else break;
   }
   if (kept.length === 0) {
-    return Array.from(s).slice(0, maxChars).join('').replace(TRAILING_PUNCT_RE, '');
+    return trimPreservingAtomicNumbers(s, maxChars);
   }
-  return tidyTitleTail(kept.join(' '));
+  return trimPreservingAtomicNumbers(tidyTitleTail(kept.join(' ')), maxChars);
 }
 
 /** 문자열 전체를 감싼 따옴표 한 쌍만 제거한다 ("공실" 증가 처럼 내부 인용은 보존) */

@@ -33,11 +33,192 @@ import type {
 
 function formatEokManwon(krw: number | null): string {
   if (krw === null || !Number.isFinite(krw)) return "산출 보류";
-  const eok = krw / 100_000_000;
-  if (Math.abs(eok) >= 10) {
-    return `${Math.round(eok).toLocaleString("ko-KR")}억 원`;
+  const abs = Math.abs(krw);
+  const sign = krw < 0 ? "-" : "";
+  if (abs >= 100_000_000) {
+    const eok = abs / 100_000_000;
+    if (eok >= 10) {
+      return `${sign}${Math.round(eok).toLocaleString("ko-KR")}억 원`;
+    }
+    const formatted = Number.isInteger(eok) || Math.abs(eok - Math.round(eok)) < 0.05
+      ? Math.round(eok).toLocaleString("ko-KR")
+      : eok.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    return `${sign}${formatted}억 원`;
   }
-  return `${eok.toFixed(1).replace(/\.0$/, "")}억 원`;
+  if (abs >= 10_000) {
+    return `${sign}${Math.round(abs / 10_000).toLocaleString("ko-KR")}만 원`;
+  }
+  if (abs === 0) return "0원";
+  return `${sign}${Math.round(abs).toLocaleString("ko-KR")}원`;
+}
+
+function addDaysYmd(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.slice(0, 10).split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, (d || 1) + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+function toKstYmd(isoOrDate: string): string {
+  const ms = Date.parse(isoOrDate);
+  if (!Number.isFinite(ms)) {
+    const nowKst = new Date(Date.now() + 9 * 3_600_000);
+    return nowKst.toISOString().slice(0, 10);
+  }
+  return new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10);
+}
+
+function nextMonthStartYmd(ym: string): string {
+  const [y, m] = ym.slice(0, 7).split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, m || 1, 1));
+  return dt.toISOString().slice(0, 10);
+}
+
+function prevMonthYm(ym: string): string {
+  const [y, m] = ym.slice(0, 7).split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 2, 1));
+  return dt.toISOString().slice(0, 7);
+}
+
+export interface DynamicTxWindowPlan {
+  mode: "rolling_30d" | "calendar_month";
+  anchorYmd: string;
+  current: {
+    start: string;
+    endExclusive: string;
+    label: string;
+    tablePeriodLabel: string;
+    defaultCompleteness: "complete" | "provisional";
+  };
+  previous: {
+    start: string;
+    endExclusive: string;
+    label: string;
+    tablePeriodLabel: string;
+    defaultCompleteness: "complete" | "provisional";
+  };
+  sourceVersion: string;
+  isMonthWindow: boolean;
+}
+
+export function resolveDynamicTxWindows(params: {
+  windowMode?: "rolling_30d" | "calendar_month";
+  asOfIso: string;
+  txRows: readonly TrendRawTransaction[];
+  hasExplicitAsOf: boolean;
+}): DynamicTxWindowPlan {
+  const anchorYmd = toKstYmd(params.asOfIso);
+  if (params.windowMode === "rolling_30d") {
+    const curStart = addDaysYmd(anchorYmd, -29);
+    const curEndExclusive = addDaysYmd(anchorYmd, 1);
+    const prevStart = addDaysYmd(anchorYmd, -59);
+    const prevEndExclusive = curStart;
+    const prevEndInclusive = addDaysYmd(prevEndExclusive, -1);
+    return {
+      mode: "rolling_30d",
+      anchorYmd,
+      current: {
+        start: curStart,
+        endExclusive: curEndExclusive,
+        label: "최근 30일",
+        tablePeriodLabel: `${curStart.slice(5)}~${anchorYmd.slice(5)}`,
+        defaultCompleteness: "provisional",
+      },
+      previous: {
+        start: prevStart,
+        endExclusive: prevEndExclusive,
+        label: "직전 30일",
+        tablePeriodLabel: `${prevStart.slice(5)}~${prevEndInclusive.slice(5)}`,
+        defaultCompleteness: "complete",
+      },
+      sourceVersion: `rolling30d:${anchorYmd}`,
+      isMonthWindow: false,
+    };
+  }
+
+  let latestRowYm: string | null = null;
+  for (const r of params.txRows) {
+    const ym = typeof r?.transaction_date === "string" ? r.transaction_date.slice(0, 7) : "";
+    if (/^\d{4}-\d{2}$/.test(ym) && (!latestRowYm || ym > latestRowYm)) {
+      latestRowYm = ym;
+    }
+  }
+  const curYm = params.hasExplicitAsOf
+    ? anchorYmd.slice(0, 7)
+    : latestRowYm ?? anchorYmd.slice(0, 7);
+  const prevYm = prevMonthYm(curYm);
+  const curMonthNum = Number(curYm.slice(5, 7));
+  const prevMonthNum = Number(prevYm.slice(5, 7));
+
+  return {
+    mode: "calendar_month",
+    anchorYmd,
+    current: {
+      start: `${curYm}-01`,
+      endExclusive: nextMonthStartYmd(curYm),
+      label: `${curMonthNum}월`,
+      tablePeriodLabel: curYm,
+      defaultCompleteness: "complete",
+    },
+    previous: {
+      start: `${prevYm}-01`,
+      endExclusive: `${curYm}-01`,
+      label: `${prevMonthNum}월`,
+      tablePeriodLabel: prevYm,
+      defaultCompleteness: "complete",
+    },
+    sourceVersion: curYm,
+    isMonthWindow: true,
+  };
+}
+
+export interface TrendRentalRow {
+  region: string;
+  quarter: string;
+  vacancy_rate: number | null;
+  rental_index: number | null;
+}
+
+export interface CompactRegionalFactItem {
+  topicKey: TrendTopicKey;
+  label: string;
+  headline: string;
+  primaryMetric: string;
+  deltaText: string;
+  periodLabel: string;
+  asOf: string;
+  availabilityState: TrendAnalysisDetail["availabilityState"];
+  factLine: string;
+}
+
+export interface CompactRegionalFactSheet {
+  regionKey: string;
+  regionLabel: string;
+  asOf: string;
+  synthetic: boolean;
+  items: CompactRegionalFactItem[];
+}
+
+export function buildCompactRegionalFactSheet(
+  details: readonly TrendAnalysisDetail[],
+): CompactRegionalFactSheet {
+  const first = details[0];
+  return {
+    regionKey: first?.regionKey ?? "gbd",
+    regionLabel: first?.regionLabel ?? "강남·서초",
+    asOf: first?.asOf ?? new Date().toISOString(),
+    synthetic: details.some((d) => d.synthetic),
+    items: details.map((d) => ({
+      topicKey: d.topicKey,
+      label: d.topicLabel,
+      headline: d.headline,
+      primaryMetric: d.kpis[0]?.value ?? "확인 중",
+      deltaText: d.kpis[0]?.deltaText ?? "",
+      periodLabel: d.periodLabel,
+      asOf: d.asOf,
+      availabilityState: d.availabilityState,
+      factLine: d.previews.magazine.buyer.factLine,
+    })),
+  };
 }
 
 function buildValidatedRoleCopy(params: {
@@ -80,6 +261,10 @@ export interface TrendBuildInput {
   revisionOverride?: number;
   revisedFromLabel?: string | null;
   asOfIso?: string;
+  /** 집계 기간 기준: 운영 API/배치는 `rolling_30d`, 단위 테스트 월별 원장은 기본 `calendar_month` */
+  windowMode?: "rolling_30d" | "calendar_month";
+  /** 서울 평균 공실률·임대지수 실DB 계산용 행 */
+  seoulRentalRows?: readonly TrendRentalRow[];
   syntheticFallbackAllowed?: boolean;
 }
 
@@ -170,50 +355,64 @@ export async function loadTrendDatasetsFromSupabase(
 ): Promise<{
   transactions: TrendRawTransaction[];
   macroRows: Array<{ series_code: string; period_label: string; value: number }>;
-  rentalRows: Array<{ region: string; quarter: string; vacancy_rate: number | null; rental_index: number | null }>;
+  rentalRows: TrendRentalRow[];
+  seoulRentalRows: TrendRentalRow[];
   storyCount: number;
   hasLiveTx: boolean;
   delayed: boolean;
 }> {
   const codeSet = R22_REGION_SCOPE_MAP[regionKey].codeSet;
+  const todayKstYmd = toKstYmd(new Date().toISOString());
+  const txLookbackYmd = addDaysYmd(todayKstYmd, -90);
+  const newsLookbackYmd = addDaysYmd(todayKstYmd, -14);
   try {
     const [txRes, macroRes, rentalRes, storyRes] = await Promise.all([
       supabase
         .from("external_transactions")
         .select("id, sigungu_code, transaction_date, transaction_price, building_area, land_area, building_type, cdeal_type, share_dealing_type")
         .in("sigungu_code", [...codeSet])
-        .gte("transaction_date", "2026-08-01")
+        .gte("transaction_date", txLookbackYmd)
         .order("transaction_date", { ascending: false })
         .limit(800),
       supabase
         .from("market_macro_series")
         .select("series_code, period_label, value")
-        .in("series_code", ["BOK_CORP_LOAN_NEW", "BOK_BASE_RATE"])
+        .in("series_code", [
+          "BOK_CORP_LOAN_NEW",
+          "BOK_BASE_RATE",
+          "KTB_3Y",
+          "RONE_OFFICE_VACANCY",
+          "RONE_RETAIL_VACANCY",
+        ])
         .order("period_label", { ascending: false })
-        .limit(24),
+        .limit(60),
       supabase
         .from("rental_trend_data")
         .select("region, quarter, vacancy_rate, rental_index")
-        .eq("region", regionKey)
+        .in("region", regionKey === "seoul_all" ? ["seoul"] : [regionKey, "seoul"])
         .order("quarter", { ascending: true })
-        .limit(8),
+        .limit(16),
       supabase
         .from("external_news")
         .select("id", { count: "exact", head: true })
-        .gte("published_at", "2026-09-01"),
+        .gte("published_at", newsLookbackYmd),
     ]);
 
     const txs = Array.isArray(txRes.data) ? (txRes.data as TrendRawTransaction[]) : [];
     const macros = Array.isArray(macroRes.data)
       ? (macroRes.data as Array<{ series_code: string; period_label: string; value: number }>)
       : [];
-    const rentals = Array.isArray(rentalRes.data)
-      ? (rentalRes.data as Array<{ region: string; quarter: string; vacancy_rate: number | null; rental_index: number | null }>)
-      : [];
+    const allRentals = Array.isArray(rentalRes.data) ? (rentalRes.data as TrendRentalRow[]) : [];
+    const regionRentals =
+      regionKey === "seoul_all"
+        ? allRentals.filter((r) => r.region === "seoul")
+        : allRentals.filter((r) => r.region === regionKey);
+    const seoulRentals = allRentals.filter((r) => r.region === "seoul");
     return {
       transactions: txs,
       macroRows: macros,
-      rentalRows: rentals,
+      rentalRows: regionRentals,
+      seoulRentalRows: seoulRentals,
       storyCount: storyRes.count ?? 0,
       hasLiveTx: txs.length > 0,
       delayed: Boolean(txRes.error),
@@ -223,6 +422,7 @@ export async function loadTrendDatasetsFromSupabase(
       transactions: [],
       macroRows: [],
       rentalRows: [],
+      seoulRentalRows: [],
       storyCount: 0,
       hasLiveTx: false,
       delayed: true,
@@ -230,10 +430,10 @@ export async function loadTrendDatasetsFromSupabase(
   }
 }
 
-export function buildEightTrendAnalyses(
+export function buildLiveTrendAnalyses(
   input: TrendBuildInput & {
     macroRows?: Array<{ series_code: string; period_label: string; value: number }>;
-    rentalRows?: Array<{ region: string; quarter: string; vacancy_rate: number | null; rental_index: number | null }>;
+    rentalRows?: readonly TrendRentalRow[];
     storyCount?: number;
   } = {},
 ): TrendAnalysisDetail[] {
@@ -246,8 +446,7 @@ export function buildEightTrendAnalyses(
   const population: TrendPopulation = input.population ?? "whole_ge5";
   const excludeLargest = Boolean(input.excludeLargest);
   const bookmarked = input.bookmarkedIds ?? new Set<string>();
-  const asOfIso = input.asOfIso ?? "2026-12-16T00:00:00Z";
-  const reviewAfterIso = "2027-01-15T00:00:00Z";
+  const hasExplicitAsOf = Boolean(input.asOfIso);
   const hasOverride = Array.isArray(input.transactionsOverride);
   const usingSynthetic = !hasOverride && input.syntheticFallbackAllowed !== false;
   const txRows: readonly TrendRawTransaction[] = hasOverride
@@ -255,12 +454,30 @@ export function buildEightTrendAnalyses(
     : usingSynthetic
       ? buildSyntheticLedgerSeed(regionKey)
       : [];
+  const asOfIso = input.asOfIso ?? (usingSynthetic ? "2026-10-31T00:00:00Z" : new Date().toISOString());
+  const reviewAfterMs = Date.parse(asOfIso);
+  const reviewAfterIso = Number.isFinite(reviewAfterMs)
+    ? new Date(reviewAfterMs + 30 * 86_400_000).toISOString()
+    : new Date(Date.now() + 30 * 86_400_000).toISOString();
+
+  const windowPlan = resolveDynamicTxWindows({
+    windowMode: input.windowMode,
+    asOfIso,
+    txRows,
+    hasExplicitAsOf,
+  });
+  const curLabel = windowPlan.current.label;
+  const prevLabel = windowPlan.previous.label;
+  const curTableLabel = windowPlan.current.tablePeriodLabel;
+  const prevTableLabel = windowPlan.previous.tablePeriodLabel;
+  const periodCompareText = windowPlan.isMonthWindow ? "전월" : prevLabel;
+  const chartUnitPrefix = windowPlan.isMonthWindow ? "월별" : "기간별";
 
   const sourceRefsBase: TrendSourceRef[] = [
     {
       id: `src-molit-${regionKey}`,
       upstreamId: "molit_whole_building_tx",
-      version: "2026-10",
+      version: windowPlan.sourceVersion,
       knownAt: asOfIso,
       rights: "derived_allowed",
       agency: "국토교통부",
@@ -281,17 +498,17 @@ export function buildEightTrendAnalyses(
     sourceRefs: sourceRefsBase,
     rows: txRows,
     currentWindow: {
-      start: "2026-10-01",
-      endExclusive: "2026-11-01",
-      completeness: input.completenessOverride ?? "complete",
+      start: windowPlan.current.start,
+      endExclusive: windowPlan.current.endExclusive,
+      completeness: input.completenessOverride ?? windowPlan.current.defaultCompleteness,
     },
     previousWindow: {
-      start: "2026-09-01",
-      endExclusive: "2026-10-01",
-      completeness: input.completenessOverride ?? "complete",
+      start: windowPlan.previous.start,
+      endExclusive: windowPlan.previous.endExclusive,
+      completeness: input.completenessOverride ?? windowPlan.previous.defaultCompleteness,
     },
     mode: "tx_concentration",
-    question: `${regionLabel} 10월 거래액이 늘었거나 줄어든 이유는 소수 대형 거래 때문인가, 전반적 거래 증가 때문인가?`,
+    question: `${regionLabel} ${curLabel} 거래액이 늘었거나 줄어든 이유는 소수 대형 거래 때문인가, 전반적 거래 증가 때문인가?`,
   });
 
   const c1 = ledger1.currentAgg;
@@ -312,14 +529,21 @@ export function buildEightTrendAnalyses(
   const prevExEok = Math.round(p1.exLargestTotalKrw / 100_000_000);
   const diffExEok = curExEok - prevExEok;
   const popShort = population === "whole_30_500" ? "30~500억 원" : "5억 원 이상";
+  const totalCancelledExcluded = c1.cancelledExcludedCount + p1.cancelledExcludedCount;
+  const cancelledExclusionNote =
+    c1.cancelledExcludedCount > 0
+      ? `계약 해제 ${c1.cancelledExcludedCount}건 자동 제외`
+      : totalCancelledExcluded > 0
+        ? `해제 ${totalCancelledExcluded}건 자동 제외`
+        : "해제 거래 없음";
 
   const txFactLine = isDelayed
-    ? `${regionLabel} 10월 실거래 원장 수집이 지연돼 현재 집계를 보류했습니다.`
+    ? `${regionLabel} ${curLabel} 실거래 원장 수집이 지연돼 현재 집계를 보류했습니다.`
     : isNoData
-      ? `${regionLabel} ${popShort} 구간에서 9·10월 확정 통건물 거래가 확인되지 않았습니다.`
+      ? `${regionLabel} ${popShort} 구간에서 ${prevLabel}·${curLabel} 확정 통건물 거래가 확인되지 않았습니다.`
       : excludeLargest
-        ? `${regionLabel} 두 달의 최고가 1건씩 제외 시 10월 거래액은 ${curExEok.toLocaleString("ko-KR")}억 원으로 9월보다 ${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 ${diffExEok >= 0 ? "늘었습니다" : "적습니다"}.`
-        : `${regionLabel} 10월 거래액은 ${curEok.toLocaleString("ko-KR")}억 원(${c1.count}건)으로 9월(${prevEok.toLocaleString("ko-KR")}억 원·${p1.count}건) 대비 ${curEok === prevEok ? "변동이 없었습니다" : `${Math.abs(curEok - prevEok).toLocaleString("ko-KR")}억 원 ${curEok > prevEok ? "늘었습니다" : "줄었습니다"}`}.`;
+        ? `${regionLabel} 두 기간 최고가 1건씩 제외 시 ${curLabel} 거래액은 ${curExEok.toLocaleString("ko-KR")}억 원으로 ${prevLabel}보다 ${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 ${diffExEok >= 0 ? "늘었습니다" : "적습니다"}.`
+        : `${regionLabel} ${curLabel} 거래액은 ${curEok.toLocaleString("ko-KR")}억 원(${c1.count}건)으로 ${prevLabel}(${prevEok.toLocaleString("ko-KR")}억 원·${p1.count}건) 대비 ${curEok === prevEok ? "변동이 없었습니다" : `${Math.abs(curEok - prevEok).toLocaleString("ko-KR")}억 원 ${curEok > prevEok ? "늘었습니다" : "줄었습니다"}`}.`;
 
   const txDetail: TrendAnalysisDetail = {
     analysisId: txAnalysisId,
@@ -329,7 +553,7 @@ export function buildEightTrendAnalyses(
     topicGroup: "거래·가격",
     regionKey,
     regionLabel,
-    periodLabel: "10월",
+    periodLabel: curLabel,
     headline: isDelayed
       ? `${regionLabel} 실거래 자료 수집이 지연되고 있습니다`
       : isNoData
@@ -341,7 +565,7 @@ export function buildEightTrendAnalyses(
       ? "국토교통부 실거래 연동 확인 뒤 다시 불러와 주세요."
       : isNoData
         ? "계약일 기준 · 다른 권역 수치로 채우지 않고 0건 상태를 그대로 표시합니다."
-        : `10월 최고가 거래 ${formatEokManwon(c1.largestKrw)} · 해제 ${c1.cancelledExcludedCount + p1.cancelledExcludedCount}건 제외`,
+        : `${curLabel} 최고가 거래 ${formatEokManwon(c1.largestKrw)} · ${cancelledExclusionNote}`,
     shortTitle: "거래액 집중과 최고가 제외",
     asOf: asOfIso,
     state: isDelayed || isNoData ? "withheld" : ledger1.contract.state,
@@ -364,39 +588,41 @@ export function buildEightTrendAnalyses(
     excludeLargest,
     kpis: [
       {
-        label: excludeLargest ? "10월 거래액(최고가 제외)" : "10월 거래액",
+        label: excludeLargest ? `${curLabel} 거래액(최고가 제외)` : `${curLabel} 거래액`,
         value: isDelayed ? "수집 지연" : formatEokManwon(curDisplayKrw),
         deltaText: isDelayed
           ? "재조회 필요"
           : isNoData
-            ? "전월 0건 · 당월 0건"
+            ? `${prevLabel} 0건 · ${curLabel} 0건`
             : excludeLargest
-              ? `9월 ${formatEokManwon(prevDisplayKrw)} 대비 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원`
-              : `전월 대비 ${totalPctStr} (${curEok - prevEok >= 0 ? "+" : ""}${(curEok - prevEok).toLocaleString("ko-KR")}억 원)`,
+              ? `${prevLabel} ${formatEokManwon(prevDisplayKrw)} 대비 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원`
+              : `${periodCompareText} 대비 ${totalPctStr} (${curEok - prevEok >= 0 ? "+" : ""}${(curEok - prevEok).toLocaleString("ko-KR")}억 원)`,
         tone: isDelayed || isNoData ? "warn" : activeDeltaKrw >= 0 ? "positive" : "negative",
       },
       {
-        label: "10월 거래 건수",
+        label: `${curLabel} 거래 건수`,
         value: isDelayed ? "수집 지연" : `${c1.count}건`,
         deltaText: isDelayed
           ? "확인 대기"
-          : `전월(${p1.count}건) 대비 ${c1.count - p1.count >= 0 ? `+${c1.count - p1.count}건` : `${c1.count - p1.count}건`}`,
+          : `${periodCompareText}(${p1.count}건) 대비 ${c1.count - p1.count >= 0 ? `+${c1.count - p1.count}건` : `${c1.count - p1.count}건`}`,
         tone: isDelayed ? "warn" : c1.count >= p1.count ? "positive" : "negative",
       },
     ],
-    chartTitle: excludeLargest ? "월별 거래액(최고가 1건 제외)" : "월별 거래액(전체 vs 최고가 1건)",
+    chartTitle: excludeLargest
+      ? `${chartUnitPrefix} 거래액(최고가 1건 제외)`
+      : `${chartUnitPrefix} 거래액(전체 vs 최고가 1건)`,
     unit: "억 원",
     bars: [
       {
-        label: "9월",
+        label: prevLabel,
         totalValue: Math.round(prevDisplayKrw / 100_000_000),
-        baseValue: excludeLargest ? prevExEok : prevExEok,
+        baseValue: prevExEok,
         largestValue: excludeLargest ? 0 : Math.round(p1.largestKrw / 100_000_000),
         displayTotal: `${Math.round(prevDisplayKrw / 100_000_000).toLocaleString("ko-KR")}억 원`,
         displaySub: `${p1.count}건`,
       },
       {
-        label: "10월",
+        label: curLabel,
         totalValue: Math.round(curDisplayKrw / 100_000_000),
         baseValue: curExEok,
         largestValue: excludeLargest ? 0 : Math.round(c1.largestKrw / 100_000_000),
@@ -404,17 +630,17 @@ export function buildEightTrendAnalyses(
         displaySub: `${c1.count}건`,
       },
     ],
-    tableColumns: ["월", "전체 거래액", "최고가 1건", "제외 후 거래액", "건수"],
+    tableColumns: ["기간", "전체 거래액", "최고가 1건", "제외 후 거래액", "건수"],
     tableRows: [
       {
-        periodLabel: "2026-09",
+        periodLabel: prevTableLabel,
         primaryText: formatEokManwon(p1.totalKrw),
         secondaryText: formatEokManwon(p1.largestKrw),
         tertiaryText: formatEokManwon(p1.exLargestTotalKrw),
         sampleCount: p1.count,
       },
       {
-        periodLabel: "2026-10",
+        periodLabel: curTableLabel,
         primaryText: formatEokManwon(c1.totalKrw),
         secondaryText: formatEokManwon(c1.largestKrw),
         tertiaryText: formatEokManwon(c1.exLargestTotalKrw),
@@ -422,9 +648,9 @@ export function buildEightTrendAnalyses(
       },
     ],
     explanationHeading: excludeLargest ? "최고가 1건 제외 기준 비교" : "최고가 거래를 빼면 어떨까요?",
-    explanationBody: `9월(${prevEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(p1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${prevExEok.toLocaleString("ko-KR")}억 원)과 10월(${curEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(c1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${curExEok.toLocaleString("ko-KR")}억 원)의 차이는 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원입니다.`,
-    formulaNote: `산식: 제외 후 증감 = (10월 합계 − 10월 최고가) − (9월 합계 − 9월 최고가) = ${curExEok.toLocaleString("ko-KR")} − ${prevExEok.toLocaleString("ko-KR")} = ${diffExEok.toLocaleString("ko-KR")}억 원`,
-    exclusionNote: ledger1.contract.caveat,
+    explanationBody: `${prevLabel}(${prevEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(p1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${prevExEok.toLocaleString("ko-KR")}억 원)과 ${curLabel}(${curEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(c1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${curExEok.toLocaleString("ko-KR")}억 원)의 차이는 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원입니다.`,
+    formulaNote: `산식: 제외 후 증감 = (${curLabel} 합계 − ${curLabel} 최고가) − (${prevLabel} 합계 − ${prevLabel} 최고가) = ${curExEok.toLocaleString("ko-KR")} − ${prevExEok.toLocaleString("ko-KR")} = ${diffExEok.toLocaleString("ko-KR")}억 원`,
+    exclusionNote: `${ledger1.contract.caveat}${totalCancelledExcluded > 0 ? ` · ${cancelledExclusionNote}` : ""}`,
     previews: {
       magazine: {
         eligibleCadences: ["weekly", "monthly"],
@@ -434,16 +660,16 @@ export function buildEightTrendAnalyses(
         channel: "real_estate",
         buyer: buildValidatedRoleCopy({
           title: excludeLargest
-            ? `${regionLabel} 10월 통건물 ${c1.count}건·${curExEok.toLocaleString("ko-KR")}억 (최고가 제외)`
-            : `${regionLabel} 10월 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
+            ? `${regionLabel} ${curLabel} 통건물 ${c1.count}건·${curExEok.toLocaleString("ko-KR")}억 (최고가 제외)`
+            : `${regionLabel} ${curLabel} 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
           factLine: txFactLine,
           preferredAdvice: "예산 구간의 유사 거래를 구분해 보시길 권합니다.",
           fallbackAdvices: ["예산별 거래를 확인하세요.", "매입가를 비교하세요."],
         }),
         owner: buildValidatedRoleCopy({
           title: excludeLargest
-            ? `${regionLabel} 10월 통건물 ${c1.count}건·${curExEok.toLocaleString("ko-KR")}억 (최고가 제외)`
-            : `${regionLabel} 10월 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
+            ? `${regionLabel} ${curLabel} 통건물 ${c1.count}건·${curExEok.toLocaleString("ko-KR")}억 (최고가 제외)`
+            : `${regionLabel} ${curLabel} 통건물 ${c1.count}건·${curEok.toLocaleString("ko-KR")}억 거래`,
           factLine: txFactLine,
           preferredAdvice: "유사 규모 매각 사례를 먼저 확인하실 때입니다.",
           fallbackAdvices: ["매도 호가를 점검하세요.", "시세를 비교하세요."],
@@ -479,10 +705,18 @@ export function buildEightTrendAnalyses(
     synthetic: usingSynthetic,
     sourceRefs: sourceRefsBase,
     rows: txRows,
-    currentWindow: { start: "2026-10-01", endExclusive: "2026-11-01", completeness: input.completenessOverride ?? "complete" },
-    previousWindow: { start: "2026-09-01", endExclusive: "2026-10-01", completeness: input.completenessOverride ?? "complete" },
+    currentWindow: {
+      start: windowPlan.current.start,
+      endExclusive: windowPlan.current.endExclusive,
+      completeness: input.completenessOverride ?? windowPlan.current.defaultCompleteness,
+    },
+    previousWindow: {
+      start: windowPlan.previous.start,
+      endExclusive: windowPlan.previous.endExclusive,
+      completeness: input.completenessOverride ?? windowPlan.previous.defaultCompleteness,
+    },
     mode: "price_per_pyeong",
-    question: `${regionLabel} 10월 통건물 연면적 3.3㎡(평)당 가격 중앙값은 충분한 표본으로 산출 가능한가?`,
+    question: `${regionLabel} ${curLabel} 통건물 연면적 3.3㎡(평)당 가격 중앙값은 충분한 표본으로 산출 가능한가?`,
   });
   const pyWithheld = ledger2.currentAgg.areaValidCount < 3;
   const pySmallSample = ledger2.currentAgg.areaValidCount >= 3 && ledger2.currentAgg.areaValidCount <= 6;
@@ -490,8 +724,8 @@ export function buildEightTrendAnalyses(
     ? Math.round(ledger2.currentAgg.medianPricePerPyungKrw / 10_000)
     : null;
   const pyFactLine = pyWithheld
-    ? `${regionLabel} 10월 연면적 확인 거래가 ${ledger2.currentAgg.areaValidCount}건이어서 평당가 산출을 보류했습니다.`
-    : `${regionLabel} 10월 통건물 ${ledger2.currentAgg.areaValidCount}건의 연면적 평당가 중앙값은 ${pyManwon?.toLocaleString("ko-KR")}만 원입니다.`;
+    ? `${regionLabel} ${curLabel} 연면적 확인 거래가 ${ledger2.currentAgg.areaValidCount}건이어서 평당가 산출을 보류했습니다.`
+    : `${regionLabel} ${curLabel} 통건물 ${ledger2.currentAgg.areaValidCount}건의 연면적 평당가 중앙값은 ${pyManwon?.toLocaleString("ko-KR")}만 원입니다.`;
 
   const pyDetail: TrendAnalysisDetail = {
     analysisId: pyAnalysisId,
@@ -501,12 +735,12 @@ export function buildEightTrendAnalyses(
     topicGroup: "거래·가격",
     regionKey,
     regionLabel,
-    periodLabel: "10월",
+    periodLabel: curLabel,
     headline: pyWithheld
       ? `표본 ${ledger2.currentAgg.areaValidCount}건으로는 평당가 변화를 판단하기 어렵습니다`
       : pySmallSample
-        ? `${regionLabel} 10월 평당가 ${pyManwon?.toLocaleString("ko-KR")}만 원 (소표본 ${ledger2.currentAgg.areaValidCount}건 주의)`
-        : `${regionLabel} 10월 연면적 평당가 중앙값 ${pyManwon?.toLocaleString("ko-KR")}만 원`,
+        ? `${regionLabel} ${curLabel} 평당가 ${pyManwon?.toLocaleString("ko-KR")}만 원 (소표본 ${ledger2.currentAgg.areaValidCount}건 주의)`
+        : `${regionLabel} ${curLabel} 연면적 평당가 중앙값 ${pyManwon?.toLocaleString("ko-KR")}만 원`,
     subHeadline: pyWithheld
       ? `연면적 확인 표본 3건 미만 — 타 권역 값으로 대체하지 않습니다.`
       : `연면적 확인 표본 ${ledger2.currentAgg.areaValidCount}건 · 중앙값 기준`,
@@ -515,7 +749,7 @@ export function buildEightTrendAnalyses(
     state: pyWithheld ? "withheld" : ledger2.contract.state,
     availabilityState: pyWithheld ? "withheld" : "ready",
     synthetic: usingSynthetic,
-    provisional: pyWithheld,
+    provisional: pyWithheld || ledger2.currentAgg.completeness === "provisional",
     bookmarked: bookmarked.has(pyAnalysisId),
     reasonCodes: ledger2.contract.reasonCodes,
     contract: ledger2.contract,
@@ -525,26 +759,26 @@ export function buildEightTrendAnalyses(
     excludeLargest: false,
     kpis: [
       {
-        label: "10월 평당가 중앙값",
+        label: `${curLabel} 평당가 중앙값`,
         value: pyWithheld ? "산출 보류(표본 <3건)" : `${pyManwon?.toLocaleString("ko-KR")}만 원/평`,
         deltaText: `연면적 확인 ${ledger2.currentAgg.areaValidCount}건`,
         tone: pyWithheld ? "warn" : pySmallSample ? "warn" : "neutral",
       },
       {
-        label: "전월 평당가",
+        label: `${prevLabel} 평당가`,
         value:
           ledger2.previousAgg.areaValidCount >= 3 && ledger2.previousAgg.medianPricePerPyungKrw
             ? `${Math.round(ledger2.previousAgg.medianPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만 원/평`
             : "표본 <3건 보류",
-        deltaText: `전월 표본 ${ledger2.previousAgg.areaValidCount}건`,
+        deltaText: `${prevLabel} 표본 ${ledger2.previousAgg.areaValidCount}건`,
         tone: "neutral",
       },
     ],
-    chartTitle: pyWithheld ? "연면적 확인 표본 건수" : "월별 연면적 평당가 중앙값",
+    chartTitle: pyWithheld ? "연면적 확인 표본 건수" : `${chartUnitPrefix} 연면적 평당가 중앙값`,
     unit: pyWithheld ? "건" : "만 원/평",
     bars: [
       {
-        label: "9월",
+        label: prevLabel,
         totalValue: pyWithheld
           ? ledger2.previousAgg.areaValidCount
           : Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000),
@@ -557,7 +791,7 @@ export function buildEightTrendAnalyses(
           : `${Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000).toLocaleString("ko-KR")}만 원`,
       },
       {
-        label: "10월",
+        label: curLabel,
         totalValue: pyWithheld ? ledger2.currentAgg.areaValidCount : (pyManwon ?? 0),
         baseValue: pyWithheld ? ledger2.currentAgg.areaValidCount : (pyManwon ?? 0),
         largestValue: 0,
@@ -566,10 +800,10 @@ export function buildEightTrendAnalyses(
           : `${(pyManwon ?? 0).toLocaleString("ko-KR")}만 원`,
       },
     ],
-    tableColumns: ["월", "유효 표본", "평당가 중앙값", "판정"],
+    tableColumns: ["기간", "유효 표본", "평당가 중앙값", "판정"],
     tableRows: [
       {
-        periodLabel: "2026-09",
+        periodLabel: prevTableLabel,
         primaryText: `${ledger2.previousAgg.areaValidCount}건`,
         secondaryText:
           ledger2.previousAgg.areaValidCount >= 3 && ledger2.previousAgg.medianPricePerPyungKrw
@@ -578,7 +812,7 @@ export function buildEightTrendAnalyses(
         tertiaryText: ledger2.previousAgg.areaValidCount < 3 ? "산출 보류" : "산출 완료",
       },
       {
-        periodLabel: "2026-10",
+        periodLabel: curTableLabel,
         primaryText: `${ledger2.currentAgg.areaValidCount}건`,
         secondaryText: pyWithheld ? "보류(<3건)" : `${(pyManwon ?? 0).toLocaleString("ko-KR")}만 원/평`,
         tertiaryText: pyWithheld ? "산출 보류" : pySmallSample ? "소표본 주의(3~6건)" : "정상",
@@ -596,19 +830,19 @@ export function buildEightTrendAnalyses(
       magazine: {
         eligibleCadences: pyWithheld ? [] : ["monthly"],
         ineligibleReasons: {
-          daily: "월간 마감 표본 통계이므로 일간 카드에 편성하지 않습니다.",
-          weekly: pyWithheld ? "표본 부족으로 보류된 지표는 원고에 적용할 수 없습니다." : "월간 단위 평당가 통계입니다.",
+          daily: "기간 마감 표본 통계이므로 일간 카드에 편성하지 않습니다.",
+          weekly: pyWithheld ? "표본 부족으로 보류된 지표는 원고에 적용할 수 없습니다." : "월·기간 단위 평당가 통계입니다.",
           monthly: pyWithheld ? "유효 표본 3건 미만 보류 상태이므로 월간 카드에 반영할 수 없습니다." : undefined,
         },
         channel: "real_estate",
         buyer: buildValidatedRoleCopy({
-          title: `${regionLabel} 10월 평당가 ${pyManwon?.toLocaleString("ko-KR") ?? "보류"}만 원`,
+          title: `${regionLabel} ${curLabel} 평당가 ${pyManwon?.toLocaleString("ko-KR") ?? "보류"}만 원`,
           factLine: pyFactLine,
           preferredAdvice: "건물 용도와 대지 조건을 함께 확인하세요.",
           fallbackAdvices: ["개별 매물 면적을 확인하세요."],
         }),
         owner: buildValidatedRoleCopy({
-          title: `${regionLabel} 10월 평당가 ${pyManwon?.toLocaleString("ko-KR") ?? "보류"}만 원`,
+          title: `${regionLabel} ${curLabel} 평당가 ${pyManwon?.toLocaleString("ko-KR") ?? "보류"}만 원`,
           factLine: pyFactLine,
           preferredAdvice: "유사 연식 건물의 호가와 비교해 보세요.",
           fallbackAdvices: ["매각 기준을 점검하세요."],
@@ -632,7 +866,7 @@ export function buildEightTrendAnalyses(
     },
   };
 
-  // ── 3~8: 나머지 6종 공공자료 분석(금리·공실률·임대가격·용도/정비·세제/정책·정정/잠정) ──
+  // ── 3~4: 실DB 기반 거시 금리(조달비용) & 상권 공실률·임대지수 ──
   const normalizeYm = (raw: string): string => {
     const digits = String(raw ?? "").replace(/[^0-9]/g, "");
     return digits.length === 6 ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}` : String(raw ?? "").trim();
@@ -642,6 +876,11 @@ export function buildEightTrendAnalyses(
     .map((r) => ({ ym: normalizeYm(r.period_label), value: Number(r.value) }))
     .filter((r) => /^\d{4}-\d{2}$/.test(r.ym))
     .sort((a, b) => b.ym.localeCompare(a.ym));
+  const ktb3ySeries = (input.macroRows ?? [])
+    .filter((r) => r.series_code === "KTB_3Y" && Number.isFinite(Number(r.value)))
+    .map((r) => ({ label: String(r.period_label ?? "").trim(), value: Number(r.value) }))
+    .filter((r) => Boolean(r.label))
+    .sort((a, b) => b.label.localeCompare(a.label));
   const baseSeriesMap = new Map<string, number>();
   for (const r of input.macroRows ?? []) {
     if (r.series_code !== "BOK_BASE_RATE" || !Number.isFinite(Number(r.value))) continue;
@@ -654,6 +893,7 @@ export function buildEightTrendAnalyses(
   const allowSyntheticRates = input.syntheticFallbackAllowed !== false;
   const latestLoanEntry = loanSeries[0] ?? (allowSyntheticRates ? { ym: "2026-10", value: 4.55 } : null);
   const prevLoanEntry = loanSeries[1] ?? (allowSyntheticRates ? { ym: "2026-09", value: 4.49 } : latestLoanEntry);
+  const latestKtb3y = ktb3ySeries[0] ?? null;
   const loanOct = latestLoanEntry?.value ?? 0;
   const loanSep = prevLoanEntry?.value ?? loanOct;
   const latestLoanYm = latestLoanEntry?.ym ?? "";
@@ -670,16 +910,38 @@ export function buildEightTrendAnalyses(
   const baseOct = baseForLatestLoan ?? 0;
   const spreadBp = Math.round((loanOct - baseOct) * 100);
   const loanDeltaPp = loanOct - loanSep;
+  // 100억 원 매입 · LTV 60%(60억 원 대출) 기준 월 이자 (만 원)
+  const monthlyInterestManwon60Eok = Math.round((6_000_000_000 * (loanOct / 100)) / 12 / 10_000);
+  const ktbNote = latestKtb3y ? ` · 국고채 3년 연 ${latestKtb3y.value.toFixed(2)}%` : "";
   const baseNoticeNote =
     latestBaseEntry && latestLoanYm && latestBaseEntry[0] > latestLoanYm
       ? ` · ${Number(latestBaseEntry[0].slice(5, 7))}월 기준금리(연 ${latestBaseEntry[1].toFixed(2)}%) 반영 전 통계`
       : "";
+
   const latestRentalRow =
     input.rentalRows && input.rentalRows.length > 0
       ? [...input.rentalRows]
           .filter((r) => typeof r.vacancy_rate === "number" && Number.isFinite(r.vacancy_rate))
           .sort((a, b) => String(b.quarter ?? "").localeCompare(String(a.quarter ?? "")))[0]
       : undefined;
+  const formatQuarterLabel = (q: string): string => {
+    const clean = String(q ?? "").trim();
+    const m = clean.match(/(\d{4})[-Q\s]*([1-4])/i);
+    if (m) return `${m[1]}년 ${m[2]}분기`;
+    return clean || "최신 분기";
+  };
+  const matchingSeoulRow = (() => {
+    const rows = (input.seoulRentalRows ?? []).filter(
+      (r) => typeof r.vacancy_rate === "number" && Number.isFinite(r.vacancy_rate),
+    );
+    if (rows.length === 0) return undefined;
+    if (latestRentalRow?.quarter) {
+      const exact = rows.find((r) => r.quarter === latestRentalRow.quarter);
+      if (exact) return exact;
+    }
+    return [...rows].sort((a, b) => String(b.quarter ?? "").localeCompare(String(a.quarter ?? "")))[0];
+  })();
+  const hasLiveVacancy = typeof latestRentalRow?.vacancy_rate === "number";
   const vacRegionFallback =
     regionKey === "seongsu"
       ? 4.37
@@ -690,11 +952,31 @@ export function buildEightTrendAnalyses(
           : regionKey === "mapo"
             ? 8.39
             : 5.38;
-  const vacRegion =
-    typeof latestRentalRow?.vacancy_rate === "number"
-      ? Number(latestRentalRow.vacancy_rate)
-      : vacRegionFallback;
-  const vacSeoul = regionKey === "seongsu" || regionKey === "mapo" || regionKey === "songpa" ? 9.9 : 5.38;
+  const vacRegion = hasLiveVacancy
+    ? Number(latestRentalRow!.vacancy_rate)
+    : allowSyntheticRates
+      ? vacRegionFallback
+      : null;
+  const vacSeoulRaw =
+    typeof matchingSeoulRow?.vacancy_rate === "number"
+      ? Number(matchingSeoulRow.vacancy_rate)
+      : allowSyntheticRates
+        ? regionKey === "seongsu" || regionKey === "mapo" || regionKey === "songpa"
+          ? 9.9
+          : 5.38
+        : null;
+  const liveRentIndex =
+    typeof latestRentalRow?.rental_index === "number" && Number.isFinite(latestRentalRow.rental_index)
+      ? Number(latestRentalRow.rental_index)
+      : null;
+  const rentalQuarterLabel = hasLiveVacancy
+    ? formatQuarterLabel(latestRentalRow!.quarter)
+    : allowSyntheticRates
+      ? "참고 분기"
+      : "집계 대기";
+  const hasVacancyData = vacRegion !== null;
+  const hasSeoulCompare = vacRegion !== null && vacSeoulRaw !== null;
+  const vacDiffPp = hasSeoulCompare ? vacRegion - vacSeoulRaw : null;
 
   const extraSpecs: Array<{
     topicKey: TrendTopicKey;
@@ -732,11 +1014,11 @@ export function buildEightTrendAnalyses(
       ...(hasLiveBokRates
         ? {
             headline: `기업 신규 대출금리 연 ${loanOct.toFixed(2)}%, ${latestLoanMonthNum}월 기준금리 차 ${(spreadBp / 100).toFixed(2)}%p`,
-            subHeadline: `${prevLoanMonthNum}월(연 ${loanSep.toFixed(2)}%) 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p${baseNoticeNote}`,
+            subHeadline: `${prevLoanMonthNum}월(연 ${loanSep.toFixed(2)}%) 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p · 100억(LTV 60%) 월 이자 약 ${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원${ktbNote}${baseNoticeNote}`,
             shortTitle: "기업대출·기준금리 격차",
             periodLabel: `${latestLoanMonthNum}월`,
             kpi1: { label: "기업 신규 대출금리", value: `연 ${loanOct.toFixed(2)}%`, deltaText: `전월 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p`, tone: "neutral" as const },
-            kpi2: { label: `${latestLoanMonthNum}월 기준금리 격차`, value: `${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`, deltaText: `동월 기준금리 연 ${baseOct.toFixed(2)}%`, tone: "neutral" as const },
+            kpi2: { label: "100억(LTV 60%) 월 이자", value: `${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원`, deltaText: `기준금리 차 ${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`, tone: "neutral" as const },
             unit: "%",
             bars: [
               { label: `${prevLoanMonthNum}월`, totalValue: loanSep, baseValue: loanSep, largestValue: 0, displayTotal: `연 ${loanSep.toFixed(2)}%` },
@@ -747,8 +1029,8 @@ export function buildEightTrendAnalyses(
               { periodLabel: prevLoanYm, primaryText: `연 ${loanSep.toFixed(2)}%`, secondaryText: `연 ${(baseForPrevLoan ?? baseOct).toFixed(2)}%`, tertiaryText: `${loanSep - (baseForPrevLoan ?? baseOct) >= 0 ? "+" : ""}${(loanSep - (baseForPrevLoan ?? baseOct)).toFixed(2)}%p` },
               { periodLabel: latestLoanYm, primaryText: `연 ${loanOct.toFixed(2)}%`, secondaryText: `연 ${baseOct.toFixed(2)}%`, tertiaryText: `${loanOct - baseOct >= 0 ? "+" : ""}${(loanOct - baseOct).toFixed(2)}%p` },
             ],
-            explanationBody: "전국 예금은행 신규 기업대출 가중평균 금리이므로 개별 빌딩 담보인정비율(LTV)·차주 신용도에 따라 실제 견적은 달라집니다.",
-            formulaNote: "한국은행 ECOS 예금은행 신규 기업대출금리 − 동월 말 기준금리",
+            explanationBody: `전국 예금은행 신규 기업대출 가중평균 금리 기준이며, 100억 원 매입(LTV 60%·대출 60억 원) 시 월 이자는 단순 계산 약 ${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원입니다. 개별 빌딩 실제 견적은 차주 신용도와 담보 조건에 따라 달라집니다.`,
+            formulaNote: "한국은행 ECOS 예금은행 신규 기업대출금리 − 동월 말 기준금리 (월 이자 = 60억 원 × 연 금리 ÷ 12)",
             factLine: `한국은행 ${latestLoanMonthNum}월 전국 기업 신규 대출금리는 연 ${loanOct.toFixed(2)}%로 전월 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p 변동했습니다.`,
           }
         : {
@@ -774,144 +1056,84 @@ export function buildEightTrendAnalyses(
     },
     {
       topicKey: "vacancy_compare",
-      topicLabel: "상권 공실률",
+      topicLabel: "상권 공실·임대",
       topicGroup: "임대·공급",
       channel: "commercial_trend",
       eligibleCadences: ["weekly", "monthly"],
-      headline: `${regionLabel} 3분기 공실률 ${vacRegion.toFixed(2)}%, 서울 평균(${vacSeoul.toFixed(2)}%)과 대조`,
-      subHeadline: "한국부동산원 3분기 상업용부동산 임대동향조사 · 동일 자산유형 기준 비교",
-      shortTitle: "상권 공실률 비교",
-      periodLabel: "3분기",
-      kpi1: { label: `${regionLabel} 공실률`, value: `${vacRegion.toFixed(2)}%`, deltaText: `서울 평균 대비 ${(vacRegion - vacSeoul).toFixed(2)}%p`, tone: vacRegion <= vacSeoul ? "positive" : "negative" },
-      kpi2: { label: "서울 평균 공실률", value: `${vacSeoul.toFixed(2)}%`, deltaText: "동일 자산군 비교", tone: "neutral" },
-      unit: "%",
-      bars: [
-        { label: regionLabel, totalValue: vacRegion, baseValue: vacRegion, largestValue: 0, displayTotal: `${vacRegion.toFixed(2)}%` },
-        { label: "서울 평균", totalValue: vacSeoul, baseValue: vacSeoul, largestValue: 0, displayTotal: `${vacSeoul.toFixed(2)}%` },
-      ],
-      tableColumns: ["권역", "3분기 공실률", "서울 평균", "격차"],
-      tableRows: [
-        { periodLabel: regionLabel, primaryText: `${vacRegion.toFixed(2)}%`, secondaryText: `${vacSeoul.toFixed(2)}%`, tertiaryText: `${(vacRegion - vacSeoul >= 0 ? "+" : "")}${(vacRegion - vacSeoul).toFixed(2)}%p` },
-      ],
-      explanationBody: "표본 상권의 중대형 상가 또는 오피스 기준이며 소규모 상가·이면도로 공실 체감과 다를 수 있습니다.",
-      formulaNote: "한국부동산원 R-ONE 3분기 권역별 공실률 − 서울 동일 자산유형 평균",
-      factLine: `한국부동산원 3분기 기준 ${regionLabel} 공실률은 ${vacRegion.toFixed(2)}%로 집계됐습니다.`,
+      ...(hasVacancyData
+        ? {
+            headline: hasSeoulCompare
+              ? `${regionLabel} ${rentalQuarterLabel} 공실률 ${vacRegion!.toFixed(2)}%, 서울 평균(${vacSeoulRaw!.toFixed(2)}%)과 대조`
+              : `${regionLabel} ${rentalQuarterLabel} 공실률 ${vacRegion!.toFixed(2)}%`,
+            subHeadline: `한국부동산원 ${rentalQuarterLabel} 상업용부동산 임대동향조사${liveRentIndex !== null ? ` · 임대가격지수 ${liveRentIndex.toFixed(2)}` : ""}`,
+            shortTitle: "상권 공실률·임대지수",
+            periodLabel: rentalQuarterLabel,
+            kpi1: {
+              label: `${regionLabel} 공실률`,
+              value: `${vacRegion!.toFixed(2)}%`,
+              deltaText: hasSeoulCompare
+                ? `서울 평균 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+                : `${rentalQuarterLabel} 실측`,
+              tone: hasSeoulCompare ? (vacDiffPp! <= 0 ? ("positive" as const) : ("negative" as const)) : ("neutral" as const),
+            },
+            kpi2: liveRentIndex !== null
+              ? { label: "임대가격지수", value: `${liveRentIndex.toFixed(2)}`, deltaText: `${rentalQuarterLabel} 기준`, tone: "neutral" as const }
+              : {
+                  label: "서울 평균 공실률",
+                  value: hasSeoulCompare ? `${vacSeoulRaw!.toFixed(2)}%` : "수신 대기",
+                  deltaText: "동일 자산군 비교",
+                  tone: "neutral" as const,
+                },
+            unit: "%",
+            bars: hasSeoulCompare
+              ? [
+                  { label: regionLabel, totalValue: vacRegion!, baseValue: vacRegion!, largestValue: 0, displayTotal: `${vacRegion!.toFixed(2)}%` },
+                  { label: "서울 평균", totalValue: vacSeoulRaw!, baseValue: vacSeoulRaw!, largestValue: 0, displayTotal: `${vacSeoulRaw!.toFixed(2)}%` },
+                ]
+              : [{ label: regionLabel, totalValue: vacRegion!, baseValue: vacRegion!, largestValue: 0, displayTotal: `${vacRegion!.toFixed(2)}%` }],
+            tableColumns: hasSeoulCompare
+              ? ["권역", `${rentalQuarterLabel} 공실률`, "서울 평균", "격차"]
+              : ["권역", `${rentalQuarterLabel} 공실률`, "임대가격지수"],
+            tableRows: hasSeoulCompare
+              ? [
+                  {
+                    periodLabel: regionLabel,
+                    primaryText: `${vacRegion!.toFixed(2)}%`,
+                    secondaryText: `${vacSeoulRaw!.toFixed(2)}%`,
+                    tertiaryText: `${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`,
+                  },
+                ]
+              : [
+                  {
+                    periodLabel: regionLabel,
+                    primaryText: `${vacRegion!.toFixed(2)}%`,
+                    secondaryText: liveRentIndex !== null ? liveRentIndex.toFixed(2) : "미수신",
+                  },
+                ],
+            explanationBody: "표본 상권 기준 분기 통계이므로 개별 건물의 1층·상층부 체감 공실 및 임대가와 다를 수 있습니다.",
+            formulaNote: `한국부동산원 R-ONE ${rentalQuarterLabel} 권역별 실측 공실률${hasSeoulCompare ? " − 서울 평균" : ""}`,
+            factLine: `한국부동산원 ${rentalQuarterLabel} 기준 ${regionLabel} 공실률은 ${vacRegion!.toFixed(2)}%${liveRentIndex !== null ? `, 임대가격지수는 ${liveRentIndex.toFixed(2)}` : ""}로 집계됐습니다.`,
+          }
+        : {
+            headline: `${regionLabel} 상권 공실률 시계열 집계 대기 중`,
+            subHeadline: "한국부동산원 R-ONE 분기 임대동향 실측 데이터 수신 후 표시합니다.",
+            shortTitle: "상권 공실률·임대지수",
+            periodLabel: "집계 대기",
+            kpi1: { label: `${regionLabel} 공실률`, value: "수신 대기", deltaText: "원천 통계 미수신", tone: "neutral" as const },
+            kpi2: { label: "서울 평균 공실률", value: "보류", deltaText: "추정치 대체 금지", tone: "neutral" as const },
+            unit: "%",
+            bars: [],
+            tableColumns: ["권역", "공실률", "서울 평균", "격차"],
+            tableRows: [],
+            explanationBody: "한국부동산원 R-ONE 권역 공실률 원천 시계열이 아직 도착하지 않아 추정·과거 수치를 표시하지 않습니다.",
+            formulaNote: "한국부동산원 R-ONE 권역별 실측 공실률",
+            factLine: `${regionLabel} 상권 공실률 공식 시계열 수신 대기 중입니다.`,
+            availabilityState: "delayed" as const,
+            state: "withheld" as const,
+            reasonCodes: ["UPSTREAM_RONE_MISSING"],
+          }),
       buyerAdvice: "매입 전 1층과 상층부 실제 공실 기간을 확인해 보세요.",
       ownerAdvice: "재계약 앞둔 임차인의 갱신 의향과 주변 조건을 살펴보세요.",
-    },
-    {
-      topicKey: "rent_index",
-      topicLabel: "임대료 지수",
-      topicGroup: "임대·공급",
-      channel: "commercial_trend",
-      eligibleCadences: ["weekly", "monthly"],
-      headline: `${regionLabel} 오피스 임대가격지수 전분기 대비 +0.16% 완만한 흐름`,
-      subHeadline: "한국부동산원 3분기 임대가격지수 · 오피스(+0.16%)와 상가(-0.02%) 온도차 확인",
-      shortTitle: "임대가격지수 변화",
-      periodLabel: "3분기",
-      kpi1: { label: "서울 오피스 지수", value: "+0.16%", deltaText: "전분기 대비 상승", tone: "positive" },
-      kpi2: { label: "서울 상가 지수", value: "-0.02%", deltaText: "전분기 대비 소폭 하락", tone: "negative" },
-      unit: "%",
-      bars: [
-        { label: "오피스", totalValue: 0.16, baseValue: 0.16, largestValue: 0, displayTotal: "+0.16%" },
-        { label: "중대형 상가", totalValue: 0.02, baseValue: 0.02, largestValue: 0, displayTotal: "-0.02%" },
-      ],
-      tableColumns: ["자산 유형", "3분기 변동률", "방향"],
-      tableRows: [
-        { periodLabel: "오피스", primaryText: "+0.16%", secondaryText: "소폭 상승" },
-        { periodLabel: "중대형 상가", primaryText: "-0.02%", secondaryText: "약보합" },
-      ],
-      explanationBody: "오피스와 상가의 임대가격지수 방향이 엇갈려 동일 빌딩이라도 저층부 리테일과 상층부 오피스 조건을 분리해 검토해야 합니다.",
-      formulaNote: "한국부동산원 3분기 임대가격지수 전분기비(%)",
-      factLine: "한국부동산원 3분기 서울 오피스 임대가격지수는 0.16% 올랐고 상가는 0.02% 내렸습니다.",
-      buyerAdvice: "저층 상가와 상층 사무실의 임대 조건을 나눠 살펴보세요.",
-      ownerAdvice: "임대차 갱신 시 업종별 임대료 감내력을 구분해 점검하세요.",
-    },
-    {
-      topicKey: "urban_plan_permit",
-      topicLabel: "도시계획·인허가",
-      topicGroup: "지역 이슈",
-      channel: "real_estate",
-      eligibleCadences: ["daily", "weekly", "monthly"],
-      headline: `${regionLabel} 중심지 도시·건축 심의 통과, 역세권 복합 개발 가시화`,
-      subHeadline: "서울시 도시·건축공동위원회 심의 결과 기반 · 용적률·공공기여 조건 확인 필요",
-      shortTitle: "도시·건축 심의와 인허가",
-      periodLabel: "12월",
-      kpi1: { label: "주요 심의 안건", value: "조건부 가결", deltaText: "공공기여 세부 조건 부기", tone: "neutral" },
-      kpi2: { label: "권역 배후 수요", value: `${regionLabel} 연계`, deltaText: "착공·준공 시차 확인", tone: "neutral" },
-      unit: "건",
-      bars: [
-        { label: "심의 완료", totalValue: 2, baseValue: 2, largestValue: 0, displayTotal: "2건" },
-        { label: "검토 중", totalValue: 1, baseValue: 1, largestValue: 0, displayTotal: "1건" },
-      ],
-      tableColumns: ["구분", "상태", "주요 확인 항목"],
-      tableRows: [
-        { periodLabel: "도심·업무복합", primaryText: "조건부 가결", secondaryText: "공공기여 비율·높이 계획" },
-      ],
-      explanationBody: "조건부 가결 단계는 착공·준공까지 수년이 소요되므로 인근 공급 일정과 도보권 유동인구 변화를 구분해 봅니다.",
-      formulaNote: "지자체 도시·건축공동위원회 보도자료 원천 사실 요약",
-      factLine: `${regionLabel} 역세권 업무·복합시설 계획이 서울시 심의에서 조건부 가결됐습니다.`,
-      buyerAdvice: "인근 신규 공급 일정이 임대 수요에 미칠 영향을 살피세요.",
-      ownerAdvice: "장기 보유 건물주라면 주변 가로환경 변화 시점을 확인하세요.",
-    },
-    {
-      topicKey: "tax_policy",
-      topicLabel: "세제·정책",
-      topicGroup: "지역 이슈",
-      channel: "tax_wealth",
-      eligibleCadences: ["weekly", "monthly"],
-      headline: "국회예산정책처, 개정세법 전체 5년 세수 11조 7,427억 원 순증 추계",
-      subHeadline: "세목별 증감액 구분 — 상업용 건물 부속 토지 영향은 개별 과세표준 확인 필요",
-      shortTitle: "개정세법 세수 추계",
-      periodLabel: "12월",
-      kpi1: { label: "5년 총 세수 순증", value: "11조 7,427억 원", deltaText: "2027~2031년 합계", tone: "neutral" },
-      kpi2: { label: "적용 범위", value: "세목별 차등", deltaText: "주택·토지 분리 확인", tone: "neutral" },
-      unit: "억 원",
-      bars: [
-        { label: "종부세(+)", totalValue: 105000, baseValue: 105000, largestValue: 0, displayTotal: "10.5조 원" },
-        { label: "전체 순증", totalValue: 117427, baseValue: 117427, largestValue: 0, displayTotal: "11.74조 원" },
-      ],
-      tableColumns: ["항목", "5년 추계(2027~2031)", "비고"],
-      tableRows: [
-        { periodLabel: "개정세법 전체 순증", primaryText: "11조 7,427억 원", secondaryText: "국회예산정책처 공표" },
-        { periodLabel: "종합부동산세 항목", primaryText: "약 10.5조 원", secondaryText: "주택 중심·별도합산 구분" },
-      ],
-      explanationBody: "주택 중심 세제 개편이라도 상업용 건물 부속 토지의 별도합산 과세표준 변동 여부를 세무사와 먼저 확인해야 합니다.",
-      formulaNote: "국회예산정책처 추계 보고서 원자료 기반(단위·대상 기간 명시)",
-      factLine: "국회예산정책처는 개정세법 전체로 5년 세수가 11조 7,427억 원 늘 것으로 추계했습니다.",
-      buyerAdvice: "취득 전 부속 토지 보유세 변화를 세무사와 확인하세요.",
-      ownerAdvice: "내년 부속 토지 과세표준 변화를 미리 점검해 보실 때입니다.",
-    },
-    {
-      topicKey: "correction_provisional",
-      topicLabel: "정정 소식",
-      topicGroup: "지역 이슈",
-      channel: "real_estate",
-      eligibleCadences: ["daily", "weekly", "monthly"],
-      headline: `${regionLabel} 8월 거래 1건 계약 해제가 오늘 정정대장에 반영됐습니다`,
-      subHeadline: "정정 전 8건에서 해제 1건을 제외한 7건으로 조정 · 기존 초안 비교 필요",
-      shortTitle: "8월 거래 1건 해제 정정",
-      periodLabel: "8월",
-      kpi1: { label: "정정 후 거래 건수", value: "7건", deltaText: "정정 전 8건 → 1건 해제", tone: "warn" },
-      kpi2: { label: "반영 기준", value: "수정 2판", deltaText: "신고 정정대장 반영", tone: "neutral" },
-      unit: "건",
-      bars: [
-        { label: "정정 전", totalValue: 8, baseValue: 8, largestValue: 0, displayTotal: "8건" },
-        { label: "정정 후", totalValue: 7, baseValue: 7, largestValue: 0, displayTotal: "7건" },
-      ],
-      tableColumns: ["판본", "집계 건수", "상태"],
-      tableRows: [
-        { periodLabel: "정정 전(1판)", primaryText: "8건", secondaryText: "해제 전 집계" },
-        { periodLabel: "정정 후(2판)", primaryText: "7건", secondaryText: "해제 1건 제외 반영" },
-      ],
-      explanationBody: "해제 신고가 반영되기 전 작성한 뉴스 초안이나 비교 사례에 해당 거래가 남아 있다면 최신 정정본으로 교체해야 합니다.",
-      formulaNote: "계약 해제 신고 대장 대조(8건 − 해제 1건 = 7건)",
-      factLine: `${regionLabel} 8월 통건물 거래 중 1건이 계약 해제돼 집계가 8건에서 7건으로 정정됐습니다.`,
-      buyerAdvice: "비교 거래 목록에서 해제된 1건을 빼고 다시 보세요.",
-      ownerAdvice: "호가 근거로 삼은 사례가 유효한지 다시 확인하세요.",
-      provisional: false,
-      revisedFrom: "수정 2판 · 직전 8건 → 7건 정정",
-      availabilityState: "revised",
     },
   ];
 
@@ -925,7 +1147,7 @@ export function buildEightTrendAnalyses(
     }
     return {
       analysisId: id,
-      revision: spec.topicKey === "correction_provisional" ? 2 : 1,
+      revision: 1,
       topicKey: spec.topicKey,
       topicLabel: spec.topicLabel,
       topicGroup: spec.topicGroup,
@@ -947,7 +1169,7 @@ export function buildEightTrendAnalyses(
         contractVersion: "p1.tx.v1",
         synthetic: usingSynthetic,
         analysisId: id,
-        revision: spec.topicKey === "correction_provisional" ? 2 : 1,
+        revision: 1,
         asOf: asOfIso,
         reviewAfter: reviewAfterIso,
         scope: {
@@ -1025,6 +1247,9 @@ export function buildEightTrendAnalyses(
   }
   return all;
 }
+
+/** 하위 호환 별칭 — 모든 호출부가 4대 실DB 진실 축을 반환한다. */
+export const buildEightTrendAnalyses = buildLiveTrendAnalyses;
 
 export function summarizeTrendAnalysis(detail: TrendAnalysisDetail): TrendAnalysisSummary {
   return {
