@@ -83,7 +83,7 @@ export interface ContextualMarketTrendsDrawerProps {
   onClose: () => void;
   initialRegionKey?: string | null;
   contextHintText?: string | null;
-  workspace: "magazine" | "im";
+  workspace: "magazine" | "im" | "dealcards";
   onInsertFact: (payload: ContextualTrendInsertPayload) => void;
   onUndoLastInsert?: (() => void) | null;
   lastInsertedLabel?: string | null;

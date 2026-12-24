@@ -41,8 +41,8 @@ export function ImEditorHeaderActions({
   onDelete,
   onOpenTrendsDrawer,
 }: ImEditorHeaderActionsProps) {
-  if (!currentItem) return null;
-  const itemTitle = currentItem.title?.trim() || "새 IM";
+  if (!currentItem && !onOpenTrendsDrawer) return null;
+  const itemTitle = currentItem?.title?.trim() || "새 IM";
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -56,22 +56,24 @@ export function ImEditorHeaderActions({
           <TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>시장동향</span>
         </button>
-      ) : (
+      ) : currentItem ? (
         <TrendOriginLinkButton
           sourceWorkspace="im"
           label="주변 실거래 보기"
           draftId={currentItem.id}
           returnPath={`/broker/w/im?buildingId=${encodeURIComponent(currentItem.buildingId)}`}
         />
+      ) : null}
+      {currentItem && (
+        <WorkspaceHeaderActionsMenu
+          menuTestId="im-header-actions-menu"
+          duplicateTestId="im-header-duplicate-btn"
+          deleteTestId="im-header-delete-btn"
+          itemTitle={itemTitle}
+          onDuplicate={(e) => onDuplicate(currentItem, e)}
+          onDelete={(e) => onDelete(currentItem, e)}
+        />
       )}
-      <WorkspaceHeaderActionsMenu
-        menuTestId="im-header-actions-menu"
-        duplicateTestId="im-header-duplicate-btn"
-        deleteTestId="im-header-delete-btn"
-        itemTitle={itemTitle}
-        onDuplicate={(e) => onDuplicate(currentItem, e)}
-        onDelete={(e) => onDelete(currentItem, e)}
-      />
     </div>
   );
 }

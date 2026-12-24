@@ -46,6 +46,7 @@
     "qa:newsletter:editorial": "npx tsx scripts/qa/newsletter-editorial-gate.mts",
     "qa:essentialism:audit": "npx tsx scripts/qa/essentialism-audit-gate.mts",
     "qa:essentialism:audit:live": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/essentialism-audit-gate.mts --live",
+    "qa:essentialism:pack": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/essentialism-populated-pack.mts",
     "qa:council:fictionalize": "npx tsx scripts/qa/council-fixtures/fictionalize-golden.ts --all",
     "qa:council:pack": "npx tsx scripts/qa/frontier-council-pack.ts",
     "qa:council:ingest": "npx tsx scripts/qa/frontier-council-ingest.ts",

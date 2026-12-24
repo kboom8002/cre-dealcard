@@ -4892,7 +4892,7 @@ function ImWorkspaceInner() {
         })()}
         previewTitle={TERMS.customerPreviewTitle}
         editorHeaderActions={
-          isTargetBlocked || !currentItem ? undefined : (
+          isTargetBlocked ? undefined : (
             <ImEditorHeaderActions
               currentItem={currentItem}
               onDuplicate={handleDuplicateIm}

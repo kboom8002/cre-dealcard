@@ -19,7 +19,6 @@ import {
 import { TERMS } from "@/lib/ux/lexicon";
 import {
   TrendIncomingBanner,
-  TrendOriginLinkButton,
   useTrendIncomingApply,
 } from "@/components/trends/TrendHandoffBridge";
 import type { BuildingListItem } from "./dealcards-types";
@@ -828,19 +827,6 @@ export function DealCardEditorColumn({
           )}
         </div>
       )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#64748B] bg-slate-50/80 px-3 py-2">
-        <span className="text-sm font-semibold text-[#475569]">
-          권역 거래·면적 기준 확인 (고객 비공개)
-        </span>
-        <TrendOriginLinkButton
-          sourceWorkspace="dealcards"
-          label="주변 실거래 보기"
-          draftId={editorTargetId}
-          returnPath="/broker/w/dealcards"
-          testId="dealcard-open-trends-btn"
-        />
-      </div>
     </div>
   );
 }

@@ -3,7 +3,11 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Trash2, TrendingUp } from "lucide-react";
+import {
+  ContextualMarketTrendsDrawer,
+  type ContextualTrendInsertPayload,
+} from "@/components/workspace/ContextualMarketTrendsDrawer";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { WorkspaceHeaderActionsMenu } from "@/components/workspace/WorkspaceHeaderActionsMenu";
 import { EditorHeaderActionButton } from "@/components/workspace/list/WorkspaceList";
@@ -5530,27 +5534,63 @@ function DealCardsWorkspaceInner() {
       ? pendingDeleteModal.target.title.trim()
       : undefined;
 
-  const editorHeaderActions =
-    !isAwaitingMemoGeneration && !selectedMemoOnly && activeItem ? (
-      <WorkspaceHeaderActionsMenu
-        menuTestId="dealcard-header-actions-menu"
-        duplicateTestId="dealcard-header-duplicate-btn"
-        deleteTestId="dealcard-header-delete-btn"
-        itemTitle={activeItem.title?.trim() || "새 딜카드"}
-        deleteLabel={isSingleUntouchedStarter ? "입력 비우기" : "삭제"}
-        onDuplicate={(e) => handleDuplicateItem(activeItem, e)}
-        onDelete={(e) => handleDeleteItem(activeItem, e)}
-      />
-    ) : selectedMemoOnly ? (
-      <EditorHeaderActionButton
-        testId="dealcard-header-delete-btn"
-        label="삭제"
-        title="미생성 매물 메모 삭제"
-        tone="danger"
-        icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
-        onClick={(e) => handleDeleteUnconvertedMemo(selectedMemoOnly, e)}
-      />
-    ) : undefined;
+  const [trendsDrawerOpen, setTrendsDrawerOpen] = useState(false);
+  const [dcDrawerPrevMemo, setDcDrawerPrevMemo] = useState<string | null>(null);
+  const [dcDrawerLastLabel, setDcDrawerLastLabel] = useState<string | null>(null);
+
+  const handleInsertTrendToDealCard = useCallback(
+    (payload: ContextualTrendInsertPayload) => {
+      const prev = activeMemoText;
+      setDcDrawerPrevMemo(prev);
+      setDcDrawerLastLabel(payload.label);
+      const nextMemo = prev.trim()
+        ? `${prev.trim()}\n[시장참고] ${payload.formattedSnippet}`
+        : `[시장참고] ${payload.formattedSnippet}`;
+      handleMemoTextChange(nextMemo);
+    },
+    [activeMemoText, handleMemoTextChange]
+  );
+
+  const handleUndoTrendDealCard = useCallback(() => {
+    if (dcDrawerPrevMemo === null) return;
+    handleMemoTextChange(dcDrawerPrevMemo);
+    setDcDrawerPrevMemo(null);
+    setDcDrawerLastLabel(null);
+  }, [dcDrawerPrevMemo, handleMemoTextChange]);
+
+  const editorHeaderActions = (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        data-testid="dealcard-open-trends-drawer-btn"
+        onClick={() => setTrendsDrawerOpen(true)}
+        className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+      >
+        <TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span>시장동향</span>
+      </button>
+      {!isAwaitingMemoGeneration && !selectedMemoOnly && activeItem ? (
+        <WorkspaceHeaderActionsMenu
+          menuTestId="dealcard-header-actions-menu"
+          duplicateTestId="dealcard-header-duplicate-btn"
+          deleteTestId="dealcard-header-delete-btn"
+          itemTitle={activeItem.title?.trim() || "새 딜카드"}
+          deleteLabel={isSingleUntouchedStarter ? "입력 비우기" : "삭제"}
+          onDuplicate={(e) => handleDuplicateItem(activeItem, e)}
+          onDelete={(e) => handleDeleteItem(activeItem, e)}
+        />
+      ) : selectedMemoOnly ? (
+        <EditorHeaderActionButton
+          testId="dealcard-header-delete-btn"
+          label="삭제"
+          title="미생성 매물 메모 삭제"
+          tone="danger"
+          icon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
+          onClick={(e) => handleDeleteUnconvertedMemo(selectedMemoOnly, e)}
+        />
+      ) : null}
+    </div>
+  );
 
   const activeImReconciliation = useMemo(
     () =>
@@ -5830,6 +5870,15 @@ function DealCardsWorkspaceInner() {
           }
           setPendingDeleteModal(null);
         }}
+      />
+      <ContextualMarketTrendsDrawer
+        open={trendsDrawerOpen}
+        onClose={() => setTrendsDrawerOpen(false)}
+        contextHintText={effectiveCard4.region || activeMemoText || ""}
+        workspace="dealcards"
+        onInsertFact={handleInsertTrendToDealCard}
+        onUndoLastInsert={dcDrawerPrevMemo !== null ? handleUndoTrendDealCard : null}
+        lastInsertedLabel={dcDrawerLastLabel}
       />
     </>
   );

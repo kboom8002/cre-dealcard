@@ -1950,6 +1950,16 @@ export function WorkspaceShell({
             </div>
           ) : (
             <>
+              <div className="flex sm:hidden items-center gap-1.5 min-w-0 shrink-0">
+                <Link
+                  href="/broker"
+                  prefetch={false}
+                  data-testid="workspace-mobile-home-pill"
+                  className="inline-flex items-center rounded-full bg-[#0F172A] px-3 py-1.5 min-h-[40px] text-sm font-extrabold text-white whitespace-nowrap shrink-0"
+                >
+                  <span>크리딜</span>
+                </Link>
+              </div>
               <nav
                 aria-label="작업공간 메뉴"
                 className="hidden sm:flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 max-w-fit"
