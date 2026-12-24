@@ -920,7 +920,7 @@ export function FloatingActionBar({
             <PhoneActionButton
               phone={brokerPhone}
               variant="compact"
-              callLabel="📞 직통 전화"
+              callLabel="직통 전화"
               className="flex-1 flex items-center gap-1.5 min-w-0"
               callClassName="flex-1 flex items-center justify-center gap-1.5 min-h-[48px] py-3 px-3 bg-[#065F46] hover:bg-[#047857] text-white text-sm font-bold rounded-xl transition-colors shadow-xs whitespace-nowrap"
               copyClassName="hidden sm:inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 px-3 py-3 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
@@ -932,7 +932,7 @@ export function FloatingActionBar({
                 rel="noopener noreferrer"
                 className="flex-1 flex items-center justify-center gap-1.5 min-h-[48px] py-3 bg-[#FEE500] hover:bg-[#FDD835] text-[#3C1E1E] text-sm font-bold rounded-xl transition-colors shadow-xs"
               >
-                💬 카톡 상담
+                카톡 상담
               </a>
             ) : (
               onInquire && (
@@ -941,7 +941,7 @@ export function FloatingActionBar({
                   onClick={onInquire}
                   className="flex-1 flex items-center justify-center gap-1.5 min-h-[48px] py-3 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold rounded-xl transition-colors shadow-xs cursor-pointer"
                 >
-                  📩 간편 문의 · 자료 요청
+                  간편 문의 · 자료 요청
                 </button>
               )
             )}
@@ -951,7 +951,7 @@ export function FloatingActionBar({
               title="PDF 다운로드"
               className="min-h-[48px] px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] text-sm font-bold rounded-xl transition-colors cursor-pointer"
             >
-              📄 PDF
+              PDF
             </button>
             <button
               type="button"
@@ -960,7 +960,7 @@ export function FloatingActionBar({
               disabled={pptxLoading}
               className="min-h-[48px] px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#0F172A] text-sm font-bold rounded-xl transition-colors cursor-pointer"
             >
-              {pptxLoading ? "⏳" : "📊"} PPTX
+              {pptxLoading ? "생성 중" : "PPTX"}
             </button>
             <button
               type="button"
@@ -969,7 +969,7 @@ export function FloatingActionBar({
               aria-label="링크 복사"
               className="min-h-[48px] min-w-[48px] px-3.5 py-2.5 bg-white hover:bg-slate-50 border border-[#CBD5E1] text-[#475569] hover:text-[#0F172A] text-sm font-bold rounded-xl transition-colors cursor-pointer"
             >
-              {copied ? "✅" : "🔗"}
+              {copied ? "복사됨" : "공유"}
             </button>
           </>
         )}

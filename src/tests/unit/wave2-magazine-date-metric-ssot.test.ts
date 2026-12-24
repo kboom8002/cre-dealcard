@@ -554,7 +554,7 @@ describe("Wave 2 Track C: Newsletter Metric/Posture SSOT & Issue Date/Cadence SS
       publishedAt: "2026-11-23T01:00:00.000Z",
     });
     expect(monthlyResolved.canonicalUrlDate).toBe("2026-11-23");
-    expect(monthlyResolved.displayDateLabel).toBe("2026년 11월호 · 2026.11.23 발행");
+    expect(monthlyResolved.displayDateLabel).toBe("2026년 11월호 · 2026.11.23");
 
     const weeklyResolved = resolveEditionPublicDateAndHeader({
       editionType: "weekly",
@@ -563,7 +563,7 @@ describe("Wave 2 Track C: Newsletter Metric/Posture SSOT & Issue Date/Cadence SS
       publishedAt: "2026-11-23T01:00:00.000Z",
     });
     expect(weeklyResolved.canonicalUrlDate).toBe("2026-11-23");
-    expect(weeklyResolved.displayDateLabel).toContain("주간호 · 2026.11.23 발행");
+    expect(weeklyResolved.displayDateLabel).toContain("주간호 · 2026.11.23");
 
     const dailyResolved = resolveEditionPublicDateAndHeader({
       editionType: "daily",
@@ -611,7 +611,7 @@ describe("Wave 2 Track C: Newsletter Metric/Posture SSOT & Issue Date/Cadence SS
     // OG model keeps dateLabel dot format while dateKorean is cadence-aware
     const ogModel = buildImageModel(merged, { name: "김에이스" }, "2026-11-23")!;
     expect(ogModel.dateLabel).toBe("2026.11.23");
-    expect(ogModel.dateKorean).toBe("2026년 11월호 · 2026.11.23 발행");
+    expect(ogModel.dateKorean).toBe("2026년 11월호 · 2026.11.23");
 
     // Viewer renders canonical monthly header + Loop 1 (income -> 연면적) & Loop 2 (development -> 토지)
     const html = renderToStaticMarkup(
@@ -651,7 +651,7 @@ describe("Wave 2 Track C: Newsletter Metric/Posture SSOT & Issue Date/Cadence SS
       }),
     );
 
-    expect(html).toContain("2026년 11월호 · 2026.11.23 발행");
+    expect(html).toContain("2026년 11월호 · 2026.11.23");
     expect(html).not.toContain("2026년 11월 15일");
     expect(html).toContain("연면적 450평");
     expect(html).toContain("토지 150평");

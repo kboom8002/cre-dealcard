@@ -225,9 +225,9 @@ export function IssueMetadataForm({
         )}
       </div>
 
-      <div className="p-4 space-y-3.5">
-        {/* 1. 표지 제목 */}
-        <div className="rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] p-3.5 space-y-2.5">
+      <div className="p-4 space-y-3">
+        {/* 1. 표지 제목 (4중 테두리 제거 -> 단일 입력창) */}
+        <div className="space-y-2.5">
           <div className="relative">
             <input
               id="newsletter-headline-input"
@@ -360,10 +360,10 @@ export function IssueMetadataForm({
           </div>
           <p data-testid="cadence-guidance-text" className="text-sm font-medium text-[#515154]">
             {cadence === "daily"
-              ? "일간 브리핑 안내: 당일 시장 브리핑과 핵심 이슈 5선을 짧고 빠르게 발행합니다."
+              ? "일간 브리핑 안내: 당일 시장 브리핑과 핵심 이슈 5선을 짧고 빠르게 공개합니다."
               : cadence === "weekly"
                 ? "주간 브리핑 안내: 월~일 한 주 핵심 이슈와 추천 매물을 정리해 정기 발송에 적합합니다."
-                : "월간 뉴스레터 안내: 월간 통계 2선과 핵심 이슈·추천 매물을 종합 리포트로 발행합니다."}
+                : "월간 뉴스레터 안내: 월간 통계 2선과 핵심 이슈·추천 매물을 종합 리포트로 공개합니다."}
           </p>
 
           <div className={isScheduleOpen ? "space-y-3 pt-1" : "hidden"}>
@@ -374,7 +374,7 @@ export function IssueMetadataForm({
                     htmlFor="newsletter-issue-year"
                     className="block text-sm font-bold text-[#334155] mb-1"
                   >
-                    발행 연도
+                    연도
                   </label>
                   <select
                     id="newsletter-issue-year"
@@ -396,7 +396,7 @@ export function IssueMetadataForm({
                     htmlFor="newsletter-issue-month"
                     className="block text-sm font-bold text-[#334155] mb-1"
                   >
-                    발행 월
+                    월
                   </label>
                   <select
                     id="newsletter-issue-month"
@@ -419,7 +419,7 @@ export function IssueMetadataForm({
                   htmlFor="newsletter-issue-date"
                   className="block text-sm font-bold text-[#334155] mb-1"
                 >
-                  {cadence === "weekly" ? "발행 주 선택 (그 주의 아무 날짜나 고르세요)" : "발행일 선택"}
+                  날짜 선택
                 </label>
                 <input
                   id="newsletter-issue-date"

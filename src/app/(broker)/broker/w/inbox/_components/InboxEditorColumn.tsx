@@ -795,8 +795,229 @@ export function InboxEditorColumn({
             );
           })()}
 
-          {/* 지금 처리할 1순위 행동 배너 (V-I01) — 익명 항목에는 중복 CTA를 노출하지 않음 */}
-          {actionQueueItem && !isAnon && (
+          {/* 조건부 긴급 액션 카드 (승인 대기 / 링크 잠김 / 요청 거절됨) — 최상단 배치로 21px 모바일(C6) 무스크롤 즉시 승인 보장 */}
+          {!isAnon &&
+            (activeThread.status === "pending_gate" ||
+              activeThread.status === "revoked" ||
+              activeThread.gateStatus === "rejected") && (
+            <div data-testid="inbox-tab-panel-todo" className="space-y-2.5">
+              {activeThread.status === "pending_gate" ? (() => {
+                const cleanPendingBuildingTitle = stripInternalTestPrefix(
+                  (activeThread.buildingTitle || "").trim(),
+                );
+                const reqMsg =
+                  activeThread.cleanMessage ||
+                  activeThread.detail ||
+                  "상세 투자설명서(IM) 열람을 요청했습니다.";
+                const requestedChips = resolveRequestedMaterials(reqMsg);
+                const rawShortName = String(activeThread.clientName || displayTitle || "")
+                  .replace(/\s*\([^)]*\)\s*/g, "")
+                  .trim()
+                  .split(/\s+/)[0] || "고객";
+                const approveBtnLabel =
+                  rawShortName && rawShortName !== "익명"
+                    ? `${rawShortName} 님 열람 승인`
+                    : "열람 승인";
+                const isGraceActive = pendingApproveGrace?.threadId === activeThread.id;
+                return (
+                <div
+                  data-testid="inbox-pending-gate-card"
+                  className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center rounded bg-amber-200 px-2 py-0.5 text-sm font-extrabold text-amber-950">
+                        승인 대기
+                      </span>
+                      <span
+                        data-testid="inbox-pending-gate-target"
+                        className="text-sm font-extrabold text-[#0F172A] break-keep"
+                      >
+                        {cleanPendingBuildingTitle || "매물 미연결"}
+                      </span>
+                      {activeThread.clientCompany && (
+                        <span
+                          data-testid="inbox-pending-gate-company-badge"
+                          className="inline-flex items-center rounded border border-[#CBD5E1] bg-white px-2 py-0.5 text-sm font-bold text-[#334155]"
+                        >
+                          {activeThread.clientCompany}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-sm font-semibold text-amber-900">
+                      {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white px-3 py-2">
+                    <p className="text-sm font-medium text-[#1D1D1F] break-keep">
+                      {reqMsg}
+                    </p>
+                    <div
+                      data-testid="inbox-requested-material-chips"
+                      className="flex flex-wrap items-center gap-1.5 shrink-0"
+                    >
+                      {requestedChips.map((chip) => (
+                        <span
+                          key={chip}
+                          data-testid={`inbox-material-chip-${chip === "렌트롤" ? "rentroll" : "im"}`}
+                          className="inline-flex items-center rounded-md bg-[#F8FAFC] border border-[#CBD5E1] px-2 py-0.5 text-sm font-bold text-[#334155]"
+                        >
+                          {chip}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {!pendingGateEligibility.hasVerifiedBuilding ? (
+                    <p
+                      data-testid="inbox-pending-missing-building-guard"
+                      className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] break-keep"
+                    >
+                      연결된 매물이 확인되지 않아 바로 승인할 수 없어요 · 먼저 매물을 확인해 주세요
+                    </p>
+                  ) : !pendingGateEligibility.canApprove && pendingGateEligibility.blockMessage ? (
+                    <p
+                      data-testid="inbox-pending-approval-guard"
+                      className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] break-keep"
+                    >
+                      {pendingGateEligibility.blockMessage}
+                    </p>
+                  ) : null}
+
+                  {isGraceActive ? (
+                    <div
+                      data-testid="approve-grace-bar"
+                      data-theme-lock="dark"
+                      role="status"
+                      aria-live="polite"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1E293B] px-3.5 py-2.5 text-white"
+                    >
+                      <span className="text-sm font-bold tabular-nums">
+                        {rawShortName} 님 열람 허용 · {pendingApproveGrace.secondsLeft}초 후 확정
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          data-testid="approve-grace-undo-btn"
+                          onClick={() => {
+                            pendingApproveThreadRef.current = null;
+                            setPendingApproveGrace(null);
+                          }}
+                          className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-white px-4 py-2 text-sm font-extrabold text-[#0F172A] hover:bg-slate-100 cursor-pointer"
+                        >
+                          취소
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="approve-grace-now-btn"
+                          onClick={() => {
+                            pendingApproveThreadRef.current = null;
+                            setPendingApproveGrace(null);
+                            onApproveAndSendIm(activeThread);
+                          }}
+                          className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-bold text-white cursor-pointer"
+                        >
+                          바로 허용
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid="approve-gate-primary-btn"
+                        data-solid-button="true"
+                        disabled={Boolean(busyAction) || !pendingGateEligibility.canApprove}
+                        onClick={() => {
+                          if (!pendingGateEligibility.canApprove) return;
+                          pendingApproveThreadRef.current = activeThread;
+                          setPendingApproveGrace({ threadId: activeThread.id, secondsLeft: 10 });
+                        }}
+                        className="inline-flex min-h-[56px] flex-1 min-w-[190px] items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {busyAction === `approve:${activeThread.id}`
+                          ? "승인 처리 중…"
+                          : approveBtnLabel}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="reject-gate-btn"
+                        disabled={Boolean(busyAction)}
+                        onClick={() => onRejectRequest(activeThread)}
+                        className="inline-flex min-h-[56px] items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-bold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer"
+                      >
+                        거절
+                      </button>
+                      <span data-testid="inbox-pending-reject-reassurance" className="sr-only">
+                        거절은 내부 기록만 정리하며 고객에게 별도 거절 알림이 발송되지 않습니다.
+                      </span>
+                    </div>
+                  )}
+                </div>
+                );
+              })() : activeThread.status === "revoked" ? (
+                <div
+                  data-testid="inbox-revoked-card"
+                  className="space-y-3 rounded-lg border border-rose-300 bg-rose-50 p-4"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded bg-rose-200 px-2.5 py-0.5 text-sm font-bold text-[#991B1B]">
+                      보낸 링크 잠김
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#1D1D1F]">
+                    전용 링크가 잠겨 열람이 차단된 상태입니다.
+                  </p>
+                  <button
+                    type="button"
+                    data-testid="inbox-todo-unlock-link-btn"
+                    disabled={Boolean(busyAction)}
+                    onClick={() => onUnlockLink?.()}
+                    className="inline-flex min-h-[48px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-5 py-2.5 text-base font-bold text-[#1D1D1F] transition hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
+                  >
+                    {TERMS.unlockLink}
+                  </button>
+                </div>
+              ) : (
+                <div
+                  data-testid="inbox-rejected-card"
+                  className="space-y-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center rounded border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
+                      요청 거절됨
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#334155]">
+                    거절된 요청입니다. 필요 시 아래에서 다시 승인할 수 있습니다.
+                  </p>
+                  {activeThread.cleanMessage && (
+                    <p className="rounded-md border border-[#CBD5E1] bg-white p-3 text-sm text-[#334155]">
+                      원본 요청: {activeThread.cleanMessage}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    data-testid="inbox-todo-reapprove-btn"
+                    disabled={Boolean(busyAction) || !reapproveGateEligibility.canApprove}
+                    onClick={() => {
+                      if (!reapproveGateEligibility.canApprove) return;
+                      onApproveAndSendIm(activeThread);
+                    }}
+                    className="inline-flex min-h-[56px] w-full items-center justify-center rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-3 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {busyAction === `approve:${activeThread.id}`
+                      ? "승인 처리 중…"
+                      : "다시 승인·발급"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 지금 처리할 1순위 행동 배너 (승인 대기는 위 카드로 통합되어 중복 비노출) */}
+          {actionQueueItem && !isAnon && actionQueueItem.reason !== "pending_gate" && (
             <div
               data-testid="inbox-primary-action-banner"
               className={`rounded-lg border px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 min-w-0 w-full ${
@@ -818,25 +1039,8 @@ export function InboxEditorColumn({
               <button
                 type="button"
                 data-testid="inbox-primary-action-cta"
-                disabled={
-                  Boolean(busyAction) ||
-                  (actionQueueItem.reason === "pending_gate" && !pendingGateEligibility.canApprove)
-                }
+                disabled={Boolean(busyAction)}
                 onClick={() => {
-                  if (actionQueueItem.reason === "pending_gate") {
-                    if (!pendingGateEligibility.canApprove) return;
-                    const approveBtn = document.querySelector<HTMLButtonElement>(
-                      '[data-testid="approve-gate-primary-btn"]',
-                    );
-                    if (approveBtn) {
-                      if (!approveBtn.disabled) {
-                        approveBtn.click();
-                      }
-                      return;
-                    }
-                    onApproveAndSendIm(activeThread);
-                    return;
-                  }
                   if (actionQueueItem.reason === "callback_today") {
                     window.dispatchEvent(
                       new CustomEvent("workspace:open-preview", {
@@ -852,15 +1056,9 @@ export function InboxEditorColumn({
                   outboundEl?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
                   document.querySelector<HTMLElement>('[data-testid="inbox-copy-bundle-btn"]')?.focus?.();
                 }}
-                className={
-                  actionQueueItem.reason === "pending_gate"
-                    ? "hidden"
-                    : "inline-flex min-h-[53px] w-full sm:w-auto shrink-0 items-center justify-center rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] px-4 py-2.5 text-base font-bold text-white cursor-pointer disabled:opacity-50 break-keep"
-                }
+                className="inline-flex min-h-[53px] w-full sm:w-auto shrink-0 items-center justify-center rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] px-4 py-2.5 text-base font-bold text-white cursor-pointer disabled:opacity-50 break-keep"
               >
-                {actionQueueItem.reason === "pending_gate"
-                  ? "승인하고 열람 링크 열기"
-                  : actionQueueItem.primaryActionLabel}
+                {actionQueueItem.primaryActionLabel}
               </button>
             </div>
           )}
@@ -1114,229 +1312,6 @@ export function InboxEditorColumn({
               </FieldGroupWell>
             )}
           </EditorSectionCard>
-
-          {/* 조건부 긴급 액션 카드 (승인 대기 / 링크 잠김 / 요청 거절됨) — 익명 열람에는 노출하지 않음 (C11-4) */}
-          {!isAnon &&
-            (activeThread.status === "pending_gate" ||
-              activeThread.status === "revoked" ||
-              activeThread.gateStatus === "rejected") && (
-            <div data-testid="inbox-tab-panel-todo" className="space-y-3">
-              {activeThread.status === "pending_gate" ? (() => {
-                const cleanPendingBuildingTitle = stripInternalTestPrefix(
-                  (activeThread.buildingTitle || "").trim(),
-                );
-                return (
-                <div
-                  data-testid="inbox-pending-gate-card"
-                  className="rounded-lg border border-amber-300 bg-amber-50 p-4 space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center rounded bg-amber-200 px-2.5 py-0.5 text-sm font-bold text-amber-950">
-                        상세자료 요청 · 승인 대기
-                      </span>
-                      {activeThread.clientCompany && (
-                        <span
-                          data-testid="inbox-pending-gate-company-badge"
-                          className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2 py-0.5 text-sm font-bold text-[#334155]"
-                        >
-                          🏢 {activeThread.clientCompany}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-sm font-semibold text-amber-900">
-                      {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
-                    </span>
-                  </div>
-                  {(() => {
-                    const reqMsg =
-                      activeThread.cleanMessage ||
-                      activeThread.detail ||
-                      "상세 투자설명서(IM) 열람을 요청했습니다.";
-                    const requestedChips = resolveRequestedMaterials(reqMsg);
-                    const rawShortName = String(activeThread.clientName || displayTitle || "")
-                      .replace(/\s*\([^)]*\)\s*/g, "")
-                      .trim()
-                      .split(/\s+/)[0] || "고객";
-                    const approveBtnLabel =
-                      rawShortName && rawShortName !== "익명"
-                        ? `${rawShortName} 님에게 열기`
-                        : "고객에게 열기";
-                    const isGraceActive = pendingApproveGrace?.threadId === activeThread.id;
-                    return (
-                      <>
-                        <p className="rounded-md border border-amber-200 bg-white p-3 text-sm font-medium text-[#1D1D1F]">
-                          {reqMsg}
-                        </p>
-
-                        <div
-                          data-testid="inbox-requested-material-chips"
-                          className="flex flex-wrap items-center gap-1.5"
-                        >
-                          {requestedChips.map((chip) => (
-                            <span
-                              key={chip}
-                              data-testid={`inbox-material-chip-${chip === "렌트롤" ? "rentroll" : "im"}`}
-                              className="inline-flex items-center rounded-full bg-[#EFF6FF] border border-[#93C5FD] px-2.5 py-0.5 text-sm font-bold text-[#1E3A8A]"
-                            >
-                              {chip}
-                            </span>
-                          ))}
-                        </div>
-
-                        <div
-                          data-testid="inbox-pending-gate-target"
-                          className="rounded-md border border-amber-300 bg-white px-3 py-2 text-sm font-bold text-[#0F172A] break-keep"
-                        >
-                          {cleanPendingBuildingTitle || "매물 미연결"} ·{" "}
-                          {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
-                        </div>
-                        {!pendingGateEligibility.hasVerifiedBuilding ? (
-                          <p
-                            data-testid="inbox-pending-missing-building-guard"
-                            className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] break-keep"
-                          >
-                            연결된 매물이 확인되지 않아 바로 승인할 수 없어요 · 먼저 매물을 확인해 주세요
-                          </p>
-                        ) : !pendingGateEligibility.canApprove && pendingGateEligibility.blockMessage ? (
-                          <p
-                            data-testid="inbox-pending-approval-guard"
-                            className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm font-bold text-[#991B1B] break-keep"
-                          >
-                            {pendingGateEligibility.blockMessage}
-                          </p>
-                        ) : null}
-
-                        {isGraceActive ? (
-                          <div
-                            data-testid="approve-grace-bar"
-                            data-theme-lock="dark"
-                            role="status"
-                            aria-live="polite"
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1E293B] px-4 py-3 text-white"
-                          >
-                            <span className="text-sm font-bold tabular-nums">
-                              {rawShortName} 님 열람 허용 · {pendingApproveGrace.secondsLeft}초
-                            </span>
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                data-testid="approve-grace-undo-btn"
-                                onClick={() => {
-                                  pendingApproveThreadRef.current = null;
-                                  setPendingApproveGrace(null);
-                                }}
-                                className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-white px-4 py-2 text-sm font-extrabold text-[#0F172A] hover:bg-slate-100 cursor-pointer"
-                              >
-                                되돌리기
-                              </button>
-                              <button
-                                type="button"
-                                data-testid="approve-grace-now-btn"
-                                onClick={() => {
-                                  pendingApproveThreadRef.current = null;
-                                  setPendingApproveGrace(null);
-                                  onApproveAndSendIm(activeThread);
-                                }}
-                                className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-bold text-white cursor-pointer"
-                              >
-                                바로 열기
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap items-center gap-3">
-                            <button
-                              type="button"
-                              data-testid="approve-gate-primary-btn"
-                              data-solid-button="true"
-                              disabled={Boolean(busyAction) || !pendingGateEligibility.canApprove}
-                              onClick={() => {
-                                if (!pendingGateEligibility.canApprove) return;
-                                pendingApproveThreadRef.current = activeThread;
-                                setPendingApproveGrace({ threadId: activeThread.id, secondsLeft: 10 });
-                              }}
-                              className="inline-flex min-h-[56px] flex-1 min-w-[200px] items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-3 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
-                            >
-                              {busyAction === `approve:${activeThread.id}`
-                                ? "승인 처리 중…"
-                                : approveBtnLabel}
-                            </button>
-                            <button
-                              type="button"
-                              data-testid="reject-gate-btn"
-                              disabled={Boolean(busyAction)}
-                              onClick={() => onRejectRequest(activeThread)}
-                              className="inline-flex min-h-[48px] ml-auto items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-semibold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer"
-                            >
-                              거절
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
-                );
-              })() : activeThread.status === "revoked" ? (
-                <div
-                  data-testid="inbox-revoked-card"
-                  className="space-y-3 rounded-lg border border-rose-300 bg-rose-50 p-4"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded bg-rose-200 px-2.5 py-0.5 text-sm font-bold text-[#991B1B]">
-                      🔒 보낸 링크 잠김
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#1D1D1F]">
-                    전용 링크가 잠겨 열람이 차단된 상태입니다.
-                  </p>
-                  <button
-                    type="button"
-                    data-testid="inbox-todo-unlock-link-btn"
-                    disabled={Boolean(busyAction)}
-                    onClick={() => onUnlockLink?.()}
-                    className="inline-flex min-h-[48px] w-full items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-5 py-2.5 text-base font-bold text-[#1D1D1F] transition hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
-                  >
-                    🔓 {TERMS.unlockLink}
-                  </button>
-                </div>
-              ) : (
-                <div
-                  data-testid="inbox-rejected-card"
-                  className="space-y-3 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center rounded border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-sm font-bold text-[#334155]">
-                      요청 거절됨
-                    </span>
-                  </div>
-                  <p className="text-sm text-[#334155]">
-                    거절된 요청입니다. 필요 시 아래에서 다시 승인할 수 있습니다.
-                  </p>
-                  {activeThread.cleanMessage && (
-                    <p className="rounded-md border border-[#CBD5E1] bg-white p-3 text-sm text-[#334155]">
-                      원본 요청: {activeThread.cleanMessage}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="inbox-todo-reapprove-btn"
-                    disabled={Boolean(busyAction) || !reapproveGateEligibility.canApprove}
-                    onClick={() => {
-                      if (!reapproveGateEligibility.canApprove) return;
-                      onApproveAndSendIm(activeThread);
-                    }}
-                    className="inline-flex min-h-[56px] w-full items-center justify-center rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-3 text-base font-bold text-white transition disabled:opacity-50 cursor-pointer"
-                  >
-                    {busyAction === `approve:${activeThread.id}`
-                      ? "승인 처리 중…"
-                      : "다시 승인·발급"}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* 원스톱 자료 선택 · 메시지 작성 · 발송 워크벤치 */}
           {(() => {

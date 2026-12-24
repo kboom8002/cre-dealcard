@@ -7,6 +7,7 @@
  * `pptx_sections`, `parcels`, `basicImDocument`, etc.) when blind mode is active.
  */
 import {
+  formatImPublicTitle,
   maskImAddressToDong,
   type ImDisclosurePolicy,
 } from '@/domain/building/mobile-im/disclosure-policy';
@@ -25,6 +26,10 @@ const SENSITIVE_KEYS_TO_DELETE = new Set([
   'resolvedAddress',
   'rawBuildingName',
   'internalBuildingName',
+  'cadastralMapImage',
+  'cadastral_map_image',
+  'cadastralImage',
+  'cadastralImageUrl',
   'private_memo',
   'privateMemo',
   'internal_memo',
@@ -43,6 +48,22 @@ const ADDRESS_MASK_KEYS = new Set([
   'siteAddress',
 ]);
 
+const BUILDING_TITLE_MASK_KEYS = new Set([
+  'title',
+  'fullName',
+  'blindName',
+  'buildingName',
+  'building_name',
+  'bldNm',
+  'ogTitle',
+  'coverTitle',
+  'shortTitle',
+  'caption',
+  'label',
+  'headline',
+  'summary',
+]);
+
 const COORD_KEYS = new Set(['lat', 'lng', 'latitude', 'longitude']);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,14 +75,20 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function collectDenyTokens(node: unknown, out: Set<string>, seen: WeakSet<object>, depth = 0): void {
+function collectDenyTokens(
+  node: unknown,
+  out: Set<string>,
+  dp: ImDisclosurePolicy,
+  seen: WeakSet<object>,
+  depth = 0,
+): void {
   if (depth > 10 || node === null || node === undefined) return;
   if (typeof node === 'object') {
     if (seen.has(node)) return;
     seen.add(node);
     if (Array.isArray(node)) {
       for (const item of node) {
-        collectDenyTokens(item, out, seen, depth + 1);
+        collectDenyTokens(item, out, dp, seen, depth + 1);
       }
       return;
     }
@@ -70,6 +97,24 @@ function collectDenyTokens(node: unknown, out: Set<string>, seen: WeakSet<object
       if (typeof v === 'string') {
         if (k === 'pnu' && /^\d{19}$/.test(v.trim())) {
           out.add(v.trim());
+        } else if (
+          dp.hideBuildingName !== false &&
+          (k === 'buildingName' ||
+            k === 'building_name' ||
+            k === 'bldNm' ||
+            k === 'rawBuildingName' ||
+            k === 'internalBuildingName')
+        ) {
+          const cleanName = v.trim();
+          if (
+            cleanName.length >= 2 &&
+            !/^(?:빌딩|근생|근생빌딩|근린생활시설|업무시설|상업용|오피스|사옥|상가|매물|본건)$/.test(cleanName)
+          ) {
+            const masked = formatImPublicTitle(cleanName, dp);
+            if (masked !== cleanName || !/(?:동|구|시|시설|빌딩)$/.test(cleanName)) {
+              out.add(cleanName);
+            }
+          }
         } else if (
           k === 'address' ||
           k === 'raw_address' ||
@@ -94,7 +139,7 @@ function collectDenyTokens(node: unknown, out: Set<string>, seen: WeakSet<object
           }
         }
       } else if (v && typeof v === 'object') {
-        collectDenyTokens(v, out, seen, depth + 1);
+        collectDenyTokens(v, out, dp, seen, depth + 1);
       }
     }
   }
@@ -120,13 +165,13 @@ function scrubStringValue(
   if (!raw) return raw;
   if (UUID_RE.test(raw) || ISO_DATE_RE.test(raw)) return raw;
   if (raw.includes('/api/public/map/cadastral')) {
-    return rewriteCadastralUrl(raw, buildingId);
+    return '';
   }
   if (raw.startsWith('data:')) return raw;
-  // External/internal image/link URLs: strip pnu/lat/lng query params if present, leave clean paths intact
+  // External/internal image/link URLs: strip cadastral URLs in dong-only mode and round static map coords
   if (/^https?:\/\//i.test(raw) || (raw.startsWith('/') && !raw.includes(' '))) {
     if (/(?:[?&])(?:pnu|pnus)=/i.test(raw)) {
-      return rewriteCadastralUrl(raw, buildingId);
+      return '';
     }
     if (raw.includes('/api/public/map/static')) {
       return raw.replace(/([?&](?:lat|lng)=)(-?\d+\.\d{3})\d+/gi, '$1$2');
@@ -138,16 +183,20 @@ function scrubStringValue(
     ? stripLotNumberForPublicCopy(maskImAddressToDong(raw, dp))
     : stripLotNumberForPublicCopy(raw);
 
-  // Remove any inline cadastral URL with pnu= embedded inside markdown prose
-  next = next.replace(/\/api\/public\/map\/cadastral\?[^\s"')]+/gi, (match) =>
-    rewriteCadastralUrl(match, buildingId),
-  );
+  if (dp.hideBuildingName !== false && (BUILDING_TITLE_MASK_KEYS.has(key) || key === 'content')) {
+    next = formatImPublicTitle(next, dp);
+  }
+
+  // Remove any inline cadastral URL embedded inside markdown prose when dong-only policy is active
+  next = next.replace(/!\[[^\]]*\]\(\/api\/public\/map\/cadastral\?[^\s"')]*\)/gi, '');
+  next = next.replace(/\/api\/public\/map\/cadastral\?[^\s"')]+/gi, '');
   next = next.replace(/(?:pnu|pnus)=\d{19}(?:,\d{19})*/gi, '');
   next = next.replace(PNU_19_RE, '');
 
   for (const tok of denyTokens) {
-    next = next.replace(new RegExp(escapeRegExp(tok), 'g'), '');
+    next = next.replace(new RegExp(escapeRegExp(tok), 'g'), '빌딩');
   }
+  next = next.replace(/빌딩\s*빌딩/g, '빌딩');
 
   // Only normalize whitespace when single-line to preserve markdown newlines
   if (!next.includes('\n')) {
@@ -196,6 +245,20 @@ function scrubNodeRecursive(
         return next;
       });
     }
+    if (key === 'photos' || key === 'photos_v2') {
+      return node
+        .filter((p: any) => {
+          if (!p) return false;
+          if (typeof p === 'string') return !p.includes('/api/public/map/cadastral');
+          const cat = String(p.type || p.category || '').toLowerCase();
+          const u = String(p.url || p.dataUrl || p.previewUrl || '').toLowerCase();
+          if (cat === 'cadastral' || u.includes('/api/public/map/cadastral')) return false;
+          return true;
+        })
+        .map((item) =>
+          scrubNodeRecursive(item, key, buildingId, dp, denyTokens, seen, depth + 1),
+        );
+    }
     return node.map((item) =>
       scrubNodeRecursive(item, key, buildingId, dp, denyTokens, seen, depth + 1),
     );
@@ -221,7 +284,7 @@ export function deepScrubBlindImPayloadForPublic<T>(
     return doc;
   }
   const denySet = new Set<string>();
-  collectDenyTokens(doc, denySet, new WeakSet<object>());
+  collectDenyTokens(doc, denySet, dp, new WeakSet<object>());
   const denyTokens = Array.from(denySet).sort((a, b) => b.length - a.length);
   return scrubNodeRecursive(
     doc,

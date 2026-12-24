@@ -126,8 +126,8 @@ describe('Inbox left list — simple / detailed view', () => {
 
     const bar = q(container, 'inbox-todo-summary-card');
     expect(bar).not.toBeNull();
-    expect(bar!.textContent).toContain('상세자료 요청 1건');
-    expect(bar!.textContent).toContain('확인·승인하기 ›');
+    expect(bar!.textContent).toContain('승인 대기 1건');
+    expect(bar!.textContent).toContain('보기 ›');
     expect(q(container, 'quick-todo-card-thr-pending-1')).not.toBeNull();
     expect(q(container, 'quick-review-btn-thr-pending-1')).not.toBeNull();
     expect(q(container, 'quick-approve-btn-thr-pending-1')).toBeNull();
@@ -214,7 +214,7 @@ describe('Inbox left list — simple / detailed view', () => {
     expect(pendingRow!.getAttribute('data-list-row')).toBe('simple');
 
     expect(pendingRow!.textContent).toContain('박상훈 대표');
-    expect(pendingRow!.textContent).toContain('IM 요청 대기');
+    expect(pendingRow!.textContent).toContain('승인 대기');
     expect(pendingRow!.textContent).toContain('잠원권역 근생빌딩');
     expect(q(container, 'inbox-thread-row-thr-pending-1-date')!.textContent).toMatch(
       /^(?:오전|오후) \d{1,2}:\d{2}$/
@@ -265,7 +265,7 @@ describe('Inbox left list — simple / detailed view', () => {
     const row = q(container, 'inbox-thread-row-thr-pending-1');
     expect(row).not.toBeNull();
     expect(row!.getAttribute('data-list-row')).toBeNull();
-    expect(row!.textContent).toContain('IM 요청 대기');
+    expect(row!.textContent).toContain('승인 대기');
     expect(row!.textContent).toContain('IM 열람 요청:');
     const thumb = row!.querySelector('[data-testid="ws-list-thumbnail"]');
     expect(thumb).not.toBeNull();

@@ -5704,7 +5704,11 @@ function ImWorkspaceInner() {
               lat={currentItem?.lat}
               lng={currentItem?.lng}
               parcels={parcels ?? currentItem?.parcels}
-              cadastralImageUrl={resolveImCadastralImageUrl(currentItem, parcels)}
+              cadastralImageUrl={
+                disclosurePolicy.hideAddressDetail
+                  ? undefined
+                  : resolveImCadastralImageUrl(currentItem, parcels)
+              }
               brokerageName={brokerageName}
               brokerName={brokerName}
               brokerPhone={brokerPhone}

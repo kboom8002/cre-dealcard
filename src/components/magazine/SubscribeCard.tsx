@@ -249,9 +249,9 @@ export function SubscribeCard({
       ? '매일 아침'
       : cadence === 'weekly'
         ? MAGAZINE_SEND_DAY_LABEL
-        : cadence === 'monthly'
-          ? '매월 정기적으로'
-          : '새 호 발행 시마다';
+          : cadence === 'monthly'
+            ? '매월 정기적으로'
+            : '새 호 공개 시마다';
 
   const channelHelperText =
     channel === 'email'
@@ -639,10 +639,10 @@ export function SubscribeCard({
         >
           <div className="space-y-1.5">
             <h3 className="text-[18px] sm:text-[19px] font-extrabold text-slate-900 leading-snug break-keep">
-              🎉 구독 신청이 접수되었습니다! (이메일을 함께 남겨주시면 {cadenceAdv}발행 즉시 자동 발송됩니다)
+              🎉 구독 신청이 접수되었습니다! (이메일을 함께 남겨주시면 {cadenceAdv}공개 즉시 자동 발송됩니다)
             </h3>
             <p className="text-[15px] leading-relaxed text-emerald-900 break-keep">
-              전화번호로 신청이 안전하게 완료되었습니다. 이메일 주소를 함께 남겨주시면 {cadenceAdv}발행 즉시 기다림 없이 자동으로 전달됩니다.
+              전화번호로 신청이 안전하게 완료되었습니다. 이메일 주소를 함께 남겨주시면 {cadenceAdv}공개 즉시 기다림 없이 자동으로 전달됩니다.
             </p>
           </div>
           {done.notice && (

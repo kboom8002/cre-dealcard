@@ -287,7 +287,7 @@ export function EditionListSidebar({
                     <p className="px-0.5 text-sm font-semibold text-[#334155]">상태</p>
                     <div
                       role="group"
-                      aria-label="발행 상태별 보기"
+                      aria-label="상태별 보기"
                       className="grid grid-cols-3 gap-0.5 ios-segmented-track rounded-md bg-slate-100 p-[3px]"
                     >
                       {(

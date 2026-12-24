@@ -303,11 +303,13 @@ export function BrokerHome4Doors({
       const id = resolveResumeIdentityId(kind);
       const cleanTitle =
         sanitizeHomeVisibleLabel(resumeItem.title) || formatHomeMaterialKindLabel(kind);
-      const cleanMeta = sanitizeHomeVisibleLabel(
+      const rawMeta = sanitizeHomeVisibleLabel(
         resumeItem.editionLabel && resumeItem.editionLabel !== resumeItem.title
           ? resumeItem.editionLabel
           : resumeItem.disambiguator,
       );
+      const cleanMeta =
+        rawMeta && !cleanTitle.includes(rawMeta) ? rawMeta : "";
       return {
         state: "resume_draft",
         identityId: id,

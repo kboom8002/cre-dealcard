@@ -130,7 +130,7 @@ export default async function MagazineRootPage({
           상업용 부동산 시장 브리핑 &amp; 추천 매물
         </h1>
         <p className="text-base text-slate-600">
-          담당 공인중개사가 발행한 최신 뉴스레터와 엄선된 추천 빌딩 정보를 확인하실 수 있습니다.
+          담당 공인중개사가 준비한 최신 뉴스레터와 엄선된 추천 빌딩 정보를 확인하실 수 있습니다.
         </p>
         <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
           <Link

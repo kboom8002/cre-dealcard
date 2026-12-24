@@ -303,44 +303,44 @@ export function DealCardEditorColumn({
         >
           {(activeItem?.status === "sent" || previewLifecycle === "published_dirty") && (
             <div
-              className={`rounded-xl border p-3.5 space-y-2.5 ${
+              className={`rounded-xl border px-3 py-2 ${
                 previewLifecycle === "published_dirty"
-                  ? "border-amber-300 bg-amber-50 text-amber-950"
-                  : "border-emerald-200 bg-emerald-50/80 text-emerald-950"
+                  ? "border-amber-300 bg-amber-50 text-amber-950 space-y-2"
+                  : "border-emerald-200 bg-emerald-50/80 text-emerald-950 flex flex-wrap items-center justify-between gap-2"
               }`}
             >
               {previewLifecycle === "published_dirty" ? (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-bold leading-snug">
-                      보낸 딜카드에 아직 반영되지 않은 수정 내용이 있습니다.
+                      수정본 미반영
                     </p>
                     {onResyncPublished && (
                       <button
                         type="button"
                         data-testid="dealcard-inline-resync-btn"
                         onClick={onResyncPublished}
-                        className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-extrabold text-white transition hover:bg-slate-800 cursor-pointer shrink-0"
+                        className="min-h-[44px] rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-slate-800 cursor-pointer shrink-0"
                       >
-                        수정한 내용 고객 화면에 반영하기
+                        다시 올리기
                       </button>
                     )}
                   </div>
                   {(publishedHeadline?.trim() || effectiveCard4.headline?.trim() || (fieldDiffs && fieldDiffs.length > 0)) && (
                     <div
                       data-testid="dealcard-inline-title-diff"
-                      className="rounded-xl border border-amber-300/90 bg-white/90 px-3 py-2 text-sm leading-snug text-slate-900 space-y-0.5"
+                      className="rounded-lg border border-amber-300/90 bg-white/90 px-2.5 py-1.5 text-sm leading-snug text-slate-900 space-y-0.5"
                     >
                       {publishedHeadline?.trim() && (
                         <p className="break-keep">
-                          <span className="font-bold text-emerald-800">현재 손님 화면 제목:</span>{" "}
+                          <span className="font-bold text-emerald-800">공개본:</span>{" "}
                           <span className="font-extrabold">「{publishedHeadline.trim()}」</span>
                         </p>
                       )}
                       {effectiveCard4.headline?.trim() &&
                         effectiveCard4.headline.trim() !== publishedHeadline?.trim() && (
                           <p className="break-keep">
-                            <span className="font-bold text-amber-900">내 초안 제목:</span>{" "}
+                            <span className="font-bold text-amber-900">수정본:</span>{" "}
                             <span className="font-extrabold">「{effectiveCard4.headline.trim()}」</span>
                           </p>
                         )}
@@ -358,80 +358,63 @@ export function DealCardEditorColumn({
                   )}
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <p
+                <>
+                  <span
                     data-testid="dealcard-inline-published-clean-label"
-                    className="text-sm font-bold"
+                    className="inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap"
                   >
-                    고객 공개 중 · 링크 보낸 분만 열람 ({TERMS.statusReflectedOnCustomer})
-                  </p>
-                  {Array.isArray(activeItem?.deliveryLogs) && activeItem.deliveryLogs.length > 0 && (
-                    <p
-                      data-testid="dealcard-delivery-log-summary"
-                      className="text-sm font-medium text-emerald-900"
-                    >
-                      전달 기록됨 ({activeItem.deliveryLogs.length}회 · 최근:{" "}
-                      {activeItem.deliveryLogs[0]?.recipientNote || "직접 기록"})
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {liveUrl && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2">
-                  <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-slate-800">
-                    {liveUrl}
+                    <span className="inline-block h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
+                    <span>공개 중 · 링크로 열람</span>
                   </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <a
-                      href={liveUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid="dealcard-inline-live-link"
-                      className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 hover:bg-slate-100 whitespace-nowrap"
-                    >
-                      열기 ↗
-                    </a>
-                    {onCopyLiveUrl && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {liveUrl && (
+                      <>
+                        <a
+                          href={liveUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="dealcard-inline-live-link"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-900 hover:bg-slate-100 whitespace-nowrap"
+                        >
+                          열기 ↗
+                        </a>
+                        {onCopyLiveUrl && (
+                          <button
+                            type="button"
+                            data-testid="dealcard-inline-copy-btn"
+                            onClick={() => onCopyLiveUrl(liveUrl)}
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-900 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                          >
+                            링크 복사
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {activeItem?.status === "sent" && (onCreateLinkedIm || onOpenImTarget) && (
                       <button
                         type="button"
-                        data-testid="dealcard-inline-copy-btn"
-                        onClick={() => onCopyLiveUrl(liveUrl)}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-900 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                        data-testid="dealcard-editor-mobile-handoff-im-btn"
+                        disabled={isCreatingIm}
+                        onClick={() => {
+                          if (imTargetStatus === "linked" && imTargetHref && onOpenImTarget) {
+                            onOpenImTarget(imTargetHref);
+                            return;
+                          }
+                          if (onCreateLinkedIm) {
+                            onCreateLinkedIm();
+                            return;
+                          }
+                          if (imTargetHref && onOpenImTarget) {
+                            onOpenImTarget(imTargetHref);
+                          }
+                        }}
+                        className="xl:hidden inline-flex min-h-[44px] items-center justify-center rounded-lg border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] disabled:opacity-60 px-3 py-1 text-sm font-extrabold text-white transition cursor-pointer whitespace-nowrap"
                       >
-                        복사
+                        {isCreatingIm ? "준비 중…" : "IM →"}
                       </button>
                     )}
                   </div>
-                </div>
-              )}
-
-              {activeItem?.status === "sent" && (onCreateLinkedIm || onOpenImTarget) && (
-                <button
-                  type="button"
-                  data-testid="dealcard-editor-mobile-handoff-im-btn"
-                  disabled={isCreatingIm}
-                  onClick={() => {
-                    if (imTargetStatus === "linked" && imTargetHref && onOpenImTarget) {
-                      onOpenImTarget(imTargetHref);
-                      return;
-                    }
-                    if (onCreateLinkedIm) {
-                      onCreateLinkedIm();
-                      return;
-                    }
-                    if (imTargetHref && onOpenImTarget) {
-                      onOpenImTarget(imTargetHref);
-                    }
-                  }}
-                  className="xl:hidden w-full min-h-[48px] inline-flex items-center justify-center rounded-[10px] border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] disabled:opacity-60 px-4 py-2 text-sm font-extrabold text-white transition cursor-pointer"
-                >
-                  {isCreatingIm
-                    ? "공부·장점 불러오는 중…"
-                    : imTargetStatus === "linked"
-                      ? "이 매물 제안서(IM) 열기 →"
-                      : "이 매물로 제안서(IM) 만들기 →"}
-                </button>
+                </>
               )}
             </div>
           )}
@@ -589,7 +572,7 @@ export function DealCardEditorColumn({
           <div
             data-testid="dealcard-refilled-pill"
             role="status"
-            className="px-3.5 py-2 rounded-[12px] bg-slate-50 border border-[#64748B] text-[#1D1D1F] text-sm font-bold leading-snug"
+            className="sr-only"
           >
             비공개 정보를 가린 딜카드가 채워졌습니다
           </div>

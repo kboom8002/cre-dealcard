@@ -306,7 +306,7 @@ export function DealCardPreviewColumn({
               data-testid="dealcard-published-clean-badge"
               className="inline-flex items-center rounded-[4px] border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-extrabold text-emerald-900"
             >
-              고객 공개 중 · 링크 보낸 분만 열람
+              공개 중 · 링크로 열람
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

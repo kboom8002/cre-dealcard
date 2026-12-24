@@ -261,7 +261,7 @@ export function MarketDataSection({
         )}
         {/* 출처·기준일 (시장 데이터 신뢰 표기) */}
         <p className="border-t border-slate-200 pt-2 text-sm text-slate-700" data-testid="market-source">
-          출처: 공공데이터 · 기준일: {dateLabel} 발행 시점 (항목별 기준 시점은 각 항목에 표기)
+          출처: 공공데이터 · 기준일: {dateLabel} 기준 (항목별 기준 시점은 각 항목에 표기)
         </p>
       </div>
     </SectionCard>

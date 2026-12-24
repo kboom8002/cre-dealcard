@@ -190,7 +190,6 @@ export function NewsletterTitleStepPanel({
             <Calendar className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-bold text-[#1D1D1F] min-w-0 break-keep">
               <span className="whitespace-nowrap">
-                이번 호:{" "}
                 <span className="text-[#1D4ED8]">
                   {NEWSLETTER_CADENCE_META[cadence].label}
                 </span>{" "}
@@ -201,7 +200,7 @@ export function NewsletterTitleStepPanel({
               </span>
               {preferredRegions.length > 0 && (
                 <span className="text-[#515154] font-medium break-keep">
-                  · {preferredRegions.slice(0, 2).join(", ")}
+                  {preferredRegions.slice(0, 2).join(" · ")}
                 </span>
               )}
             </div>
@@ -214,7 +213,7 @@ export function NewsletterTitleStepPanel({
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] transition cursor-pointer shrink-0 whitespace-nowrap"
           >
             <SlidersHorizontal className="h-4 w-4 text-[#475569]" aria-hidden="true" />
-            <span>{isSettingsOpen ? "설정 접기 ▴" : "날짜·주기·지역 설정 ▾"}</span>
+            <span>{isSettingsOpen ? "접기 ▴" : "바꾸기 ▾"}</span>
           </button>
         </div>
 
@@ -224,7 +223,7 @@ export function NewsletterTitleStepPanel({
         >
           {/* 주기 선택 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold text-[#334155]">발행 주기</span>
+            <span className="text-sm font-bold text-[#334155]">주기</span>
             <div className="flex flex-wrap gap-1.5">
               {(["weekly", "daily", "monthly"] as const).map((cKey) => {
                 const active = cadence === cKey;
@@ -255,7 +254,7 @@ export function NewsletterTitleStepPanel({
                   htmlFor="newsletter-settings-year"
                   className="block text-sm font-bold text-[#334155] mb-1"
                 >
-                  발행 연도
+                  연도
                 </label>
                 <select
                   id="newsletter-settings-year"
@@ -285,7 +284,7 @@ export function NewsletterTitleStepPanel({
                   htmlFor="newsletter-settings-month"
                   className="block text-sm font-bold text-[#334155] mb-1"
                 >
-                  발행 월
+                  월
                 </label>
                 <select
                   id="newsletter-settings-month"
@@ -317,9 +316,7 @@ export function NewsletterTitleStepPanel({
                 htmlFor="newsletter-issue-date"
                 className="block text-sm font-bold text-[#334155] mb-1"
               >
-                {cadence === "weekly"
-                  ? "발행 주 선택 (해당 주의 날짜 선택)"
-                  : "발행일 선택"}
+                날짜 선택
               </label>
               <input
                 id="newsletter-issue-date"
@@ -472,28 +469,21 @@ export function NewsletterTitleStepPanel({
         />
         {headline.trim().length > 0 && (() => {
           const hasSubjectFitWarning = !mobileGauge.fitsFirstLine || !kakaoGauge.fitsFirstLine;
+          if (!hasSubjectFitWarning && !isSubjectFitOpen) {
+            return null;
+          }
           const showSubjectFitDetails = isSubjectFitOpen || hasSubjectFitWarning;
           const maxLen = Math.max(mobileGauge.length, kakaoGauge.length);
           const overBy = Math.max(1, maxLen - 28);
           return (
             <div
               data-testid="mobile-subject-fit-gauge"
-              className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm space-y-1.5"
+              className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-sm space-y-1.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  {serialBadge && (
-                    <span className="shrink-0 rounded-md bg-slate-800 px-2 py-0.5 text-sm font-extrabold text-amber-300">
-                      {serialBadge.trim()}
-                    </span>
-                  )}
-                  <span className="font-semibold text-slate-700">이메일·알림톡 첫 줄</span>
-                  <span
-                    className={`font-bold ${
-                      hasSubjectFitWarning ? "text-[#B45309]" : "text-[#047857]"
-                    }`}
-                  >
-                    {hasSubjectFitWarning ? `${overBy}자만 줄이면 휴대폰에 한 줄로 보여요` : `휴대폰에 한 줄로 잘 보여요 (${maxLen}/28자)`}
+                  <span className="font-bold text-[#B45309]">
+                    {hasSubjectFitWarning ? `${overBy}자 줄이면 휴대폰 한 줄로 보입니다` : `${maxLen}/28자`}
                   </span>
                 </div>
                 <button
@@ -552,7 +542,7 @@ export function NewsletterTitleStepPanel({
           type="button"
           data-testid="next-to-content-btn"
           onClick={onNextToContent}
-          className="inline-flex min-h-[56px] items-center gap-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
+          className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
         >
           <span>다음: 내용 다듬기</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />

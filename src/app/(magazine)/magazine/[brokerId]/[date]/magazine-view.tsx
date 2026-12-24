@@ -832,7 +832,7 @@ export function MagazineView({
             aria-label="구독자 맞춤 브리핑"
             className="mb-5 rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-slate-900"
           >
-            <p className="mb-1 text-xs font-extrabold tracking-tight text-blue-900">
+            <p className="mb-1 text-sm font-extrabold tracking-tight text-blue-900">
               맞춤 권역 브리핑
             </p>
             <p className="whitespace-pre-line text-[15px] font-medium leading-relaxed text-slate-900">
@@ -871,7 +871,7 @@ export function MagazineView({
                 <span>원문 근거 및 출처 ({(data.sourceRefs as unknown[]).length}건)</span>
                 <span aria-hidden="true" className="text-slate-600">▾</span>
               </summary>
-              <ul className="mt-2 space-y-1.5 border-t border-slate-100 pt-2.5 text-[13px] leading-relaxed">
+              <ul className="mt-2 space-y-1.5 border-t border-slate-100 pt-2.5 text-sm leading-relaxed">
                 {(data.sourceRefs as Array<{ code: string; publisher: string; publishedAtYmd: string; title: string; url?: string }>).map((ref) => (
                   <li key={ref.code}>
                     <span className="font-bold text-slate-900">{ref.code}</span>{" "}

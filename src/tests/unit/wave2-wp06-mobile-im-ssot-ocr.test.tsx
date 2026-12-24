@@ -417,7 +417,7 @@ describe('Wave 2 — WP-06: Mobile IM ↔ PPTX IM SSoT Unification, Placeholder 
 
       // No PNU / buildingRegister / officialLandPrice / comps -> shows pending provenance badge, NOT verified badge
       const coverSec = container.querySelector('[data-section-id="01_cover"]')!;
-      expect(coverSec.textContent).toContain('중개인 입력 기준 · 공적장부 대조 예정');
+      expect(coverSec.textContent).toContain('중개사 제공 · 공부 대조 전');
       expect(coverSec.textContent).not.toContain('✓ 공적장부·실거래 검증필');
     });
 

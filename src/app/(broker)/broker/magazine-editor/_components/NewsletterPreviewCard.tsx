@@ -144,8 +144,8 @@ export function NewsletterPreviewCard({
     ? dotDate
       ? isPublishedPreview
         ? scheduledKstBadge
-          ? `${yearMonthLabel.trim()} · ${dotDate} 발행 · ${scheduledKstBadge} 발송 예약`
-          : `${yearMonthLabel.trim()} · ${dotDate} 발행`
+          ? `${yearMonthLabel.trim()} · ${dotDate} · ${scheduledKstBadge} 발송 예약`
+          : `${yearMonthLabel.trim()} · ${dotDate}`
         : scheduledKstBadge
           ? `${yearMonthLabel.trim()} · ${scheduledKstBadge} 예약 확정`
           : `${yearMonthLabel.trim()} · 기준일 ${draftKoreanDate}`
@@ -166,7 +166,7 @@ export function NewsletterPreviewCard({
       <header className="border-b border-slate-200 pb-4 space-y-3">
         <PreviewEditableUnit
           unitId="nl-unit-issue-meta"
-          label="발행 호수 및 주기"
+          label="호수 및 주기"
           isActive={activeUnitId === "nl-unit-issue-meta"}
           onActivate={onFocusEditorUnit}
           className="rounded-xl px-2.5 pt-3.5 pb-2 -mx-2.5"

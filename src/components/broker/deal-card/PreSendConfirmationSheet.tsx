@@ -738,16 +738,23 @@ export function PreSendConfirmationSheet({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto max-sm:flex-none max-sm:overflow-visible px-4 pb-4 pt-3 sm:px-7 sm:pb-6 sm:pt-4 space-y-4">
-          {/* Top Status & Critical Guard Banners (high-contrast dark-airlock tones) */}
+          {/* Top Status Banner — hidden visually when bottom check-summary/footer already displays the blocker */}
           <div
             data-testid="presend-publish-status-banner"
-            className={`rounded-[10px] border px-3.5 py-2 text-sm font-bold break-keep ${
-              effectivePublishedSummary.isPublished
-                ? effectivePublishedSummary.hasUnpublishedEdits
-                  ? 'border-amber-600/70 bg-amber-950/70 text-amber-100'
-                  : 'border-emerald-700/70 bg-emerald-950/70 text-emerald-100'
-                : 'border-slate-700 bg-slate-800/90 text-slate-100'
-            }`}
+            className={
+              !effectivePublishedSummary.isPublished &&
+              !isAreaVerificationPending &&
+              !hasStatutoryBlock &&
+              !isAllValid
+                ? 'sr-only'
+                : `rounded-[10px] border px-3.5 py-2 text-sm font-bold break-keep ${
+                    effectivePublishedSummary.isPublished
+                      ? effectivePublishedSummary.hasUnpublishedEdits
+                        ? 'border-amber-600/70 bg-amber-950/70 text-amber-100'
+                        : 'border-emerald-700/70 bg-emerald-950/70 text-emerald-100'
+                      : 'border-slate-700 bg-slate-800/90 text-slate-100'
+                  }`
+            }
           >
             {effectivePublishedSummary.isPublished ? (
               <div className="space-y-1">
@@ -962,11 +969,7 @@ export function PreSendConfirmationSheet({
                 <div className="grid grid-cols-2">
                   <div
                     data-testid="presend-area-chip"
-                    className={`min-w-0 p-3.5 text-center ${
-                      areaParts.isCompoundRange
-                        ? 'col-span-2 border-b border-slate-700/80'
-                        : 'border-r border-slate-700/80'
-                    }`}
+                    className="min-w-0 p-3.5 text-center border-r border-slate-700/80"
                   >
                     <p className="text-sm font-bold text-slate-300">{TERMS.areaLabel}</p>
                     <p
@@ -988,11 +991,7 @@ export function PreSendConfirmationSheet({
                       )}
                     </p>
                   </div>
-                  <div
-                    className={`min-w-0 p-3.5 text-center ${
-                      areaParts.isCompoundRange ? 'col-span-2' : ''
-                    }`}
-                  >
+                  <div className="min-w-0 p-3.5 text-center">
                     <p className="text-sm font-bold text-slate-300">{TERMS.priceLabel}</p>
                     <p className="text-lg font-extrabold text-[#F3D28B] mt-0.5 tabular-nums break-keep whitespace-nowrap">
                       {resolvedPriceBand || '—'}
@@ -1031,11 +1030,10 @@ export function PreSendConfirmationSheet({
               data-testid="presend-block-private"
               className="rounded-2xl border border-emerald-700/60 bg-emerald-950/60 p-3.5 space-y-2 text-sm text-emerald-100"
             >
-              <p className="font-extrabold">3. 숨기는 비공개 정보 (고객 화면 제외)</p>
-              <p className="font-medium break-keep">
-                🔒 지번·도로명 건물번호·건물 고유명·임차인 상호·원본 메모·소유주 연락처·관리 별칭은 고객에게 절대 나가지 않습니다.
+              <p className="font-extrabold">
+                3. 비공개 제외 항목{redactedMemoTokens.length > 0 ? ` (${redactedMemoTokens.length}건)` : ''}
               </p>
-              {redactedMemoTokens.length > 0 && (
+              {redactedMemoTokens.length > 0 ? (
                 <div
                   data-testid="presend-redacted-token-chips"
                   className="flex flex-wrap gap-1.5 pt-0.5"
@@ -1050,6 +1048,10 @@ export function PreSendConfirmationSheet({
                     </span>
                   ))}
                 </div>
+              ) : (
+                <p className="font-medium break-keep">
+                  번지·소유주 연락처·임차 상호·내 메모 비노출
+                </p>
               )}
             </div>
           </div>
@@ -1433,7 +1435,7 @@ export function PreSendConfirmationSheet({
               data-testid="presend-kakao-btn"
               onClick={handleKakaoSend}
               disabled={!isAllValid || isSubmitting}
-              className="w-full min-h-[56px] px-5 py-2.5 rounded-[12px] bg-[#FEE500] hover:bg-[#FACC15] text-[#0F172A] text-base font-black transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
+              className="w-full min-h-[56px] px-5 py-2.5 rounded-[12px] bg-[#FEE500] hover:bg-[#FACC15] text-[#0F172A] text-base font-black transition active:scale-[0.98] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:border disabled:border-slate-700 disabled:opacity-100 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
             >
               <span>
                 {isSubmitting

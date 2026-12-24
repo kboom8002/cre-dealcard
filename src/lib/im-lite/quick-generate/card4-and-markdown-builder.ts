@@ -121,22 +121,51 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
         )
       : axiosHeadlinePoints;
 
+  const hasVacantFloor = safeRentRoll.some((r: any) => {
+    const st = String(r?.status ?? r?.lease_state ?? r?.tenantName ?? r?.tenant_name ?? '').trim();
+    return Boolean(r?.is_vacant || r?.isVacant) || /vacant|공실/i.test(st);
+  });
+  const hasJeonseFloor = safeRentRoll.some((r: any) => {
+    const st = String(r?.status ?? r?.lease_state ?? r?.note ?? '').trim();
+    return /jeonse|전세/i.test(st);
+  });
+  const hasRentFreeFloor = safeRentRoll.some((r: any) => {
+    const note = String(r?.note ?? '').trim();
+    const rfMonths = Number(r?.rentFreeMonthsPerYear ?? r?.rent_free_months ?? 0);
+    return rfMonths > 0 || /렌트프리|무상|면제/i.test(note);
+  });
+  const hasUnconfirmedFloor = safeRentRoll.some((r: any) => {
+    const st = String(r?.status ?? r?.lease_state ?? '').trim();
+    return /unconfirmed|미확인/i.test(st) || r?.monthlyRentInputState === 'missing';
+  });
+  const leaseConditionTags = [
+    hasVacantFloor ? '일부 공실' : '',
+    hasJeonseFloor ? '전세 포함' : '',
+    hasRentFreeFloor ? '렌트프리' : '',
+    !hasVacantFloor && !hasJeonseFloor && !hasRentFreeFloor && hasUnconfirmedFloor ? '일부 확인 중' : '',
+  ].filter(Boolean);
+  const honestRentLine =
+    totalMonthlyRentManwon > 0
+      ? leaseConditionTags.length > 0
+        ? `월세 ${totalMonthlyRentManwon.toLocaleString()}만 원 · ${leaseConditionTags.slice(0, 2).join('·')}`
+        : `월세 ${totalMonthlyRentManwon.toLocaleString()}만 원 · 임대 내역 기준`
+      : '사옥·가치개선 활용 검토 가능';
+  const yieldBasisTags = ['보증금 제외', ...(hasVacantFloor ? ['일부 공실'] : hasRentFreeFloor ? ['렌트프리'] : [])].join(' · ');
+
   const rawDefaultPoints: [string, string, string] = [
     customPoints[0] ||
       parsedExtras?.investment_points?.[0] ||
-      `${derivedRegion} 핵심 상권 역세권 가시성 우수`,
+      `${derivedRegion} 주요 도로 인접 입지`,
     customPoints[1] ||
       parsedExtras?.investment_points?.[1] ||
-      (totalMonthlyRentManwon > 0
-        ? `월 임대수익 ${totalMonthlyRentManwon.toLocaleString()}만원 안정 운용`
-        : '안정적 임차인 및 사옥·가치개선 활용 적격'),
+      honestRentLine,
     customPoints[2] ||
       parsedExtras?.investment_points?.[2] ||
       (effectiveMonthlyRentManwon > 0 && priceNum > 0 && Number(estimatedYieldPct) >= 3.5
-        ? `연 임대수익률 ${estimatedYieldPct}% 수익형 자산`
+        ? `연 수익률 ${estimatedYieldPct}% (${yieldBasisTags})`
         : subjectLandPricePerPyeongManwon > 0
-          ? `토지 평당 ${subjectLandPricePerPyeongManwon.toLocaleString()}만원 자산가치 우수`
-          : `${derivedRegion} 핵심 입지 자산 가치 우수`),
+          ? `토지 평당 ${subjectLandPricePerPyeongManwon.toLocaleString()}만 원`
+          : `${derivedRegion} 상업·업무 입지`),
   ];
 
   const defaultPoints: [string, string, string] = [

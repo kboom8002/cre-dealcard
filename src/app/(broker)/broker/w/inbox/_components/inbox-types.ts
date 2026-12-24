@@ -1216,7 +1216,7 @@ export function getInboxStatusBadge(item: InboxThreadItem): {
       (item.cleanMessage || "").includes("수신 확인 대기"));
   if (item.status === "pending_gate") {
     return {
-      text: "IM 요청 대기",
+      text: "승인 대기",
       cls: "bg-amber-100 text-amber-900 border border-amber-300",
       tone: "action",
     };

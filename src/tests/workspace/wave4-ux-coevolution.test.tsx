@@ -161,8 +161,9 @@ describe("Phase 2 Wave 4 UI/UX Co-Evolution Regressions", () => {
     });
 
     expect(container.textContent).not.toContain("설명을 입력해 주세요");
+    expect(container.textContent).not.toContain("핵심 장점이 비어 있어");
     const emptyNotice = container.querySelector('[data-testid="im-preview-empty-highlights-notice"]');
-    expect(emptyNotice).not.toBeNull();
+    expect(emptyNotice).toBeNull();
 
     await act(async () => {
       root.render(
@@ -192,7 +193,8 @@ describe("Phase 2 Wave 4 UI/UX Co-Evolution Regressions", () => {
         />,
       );
     });
-    expect(container.textContent).toContain("핵심 장점 미입력");
+    expect(container.textContent).not.toContain("핵심 장점 미입력");
+    expect(container.textContent).toContain("연면적 426㎡");
   });
 
   it("[UX-INBOX] hides zero-count hot chip, preserves real building title over '매물', and shows explicit target + edition banner", async () => {

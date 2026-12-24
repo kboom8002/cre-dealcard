@@ -104,12 +104,32 @@ function buildFactSnippet(
   return { sourceCitation, formattedSnippet };
 }
 
+function formatDrawerDateStamp(rawAsOf: string | undefined, periodLabel?: string): string {
+  const clean = String(rawAsOf || "").trim();
+  if (/^\d{4}-\d{2}$/.test(clean)) {
+    return `${clean.replace("-", ".")} 기준`;
+  }
+  const periodYm = String(periodLabel || "").trim().match(/^(\d{4})\.(\d{1,2})$/);
+  if (periodYm) {
+    return `${periodYm[1]}.${periodYm[2].padStart(2, "0")} 기준`;
+  }
+  const ymd = clean.slice(0, 10);
+  return ymd ? `${ymd} 기준` : "최신 기준";
+}
+
 function isFactItemUnavailable(
   item: CompactRegionalFactItem,
   sheetSynthetic: boolean,
 ): boolean {
   if (sheetSynthetic) return true;
-  if (item.availabilityState === "no_data" || item.availabilityState === "delayed") {
+  if (
+    item.availabilityState === "no_data" ||
+    item.availabilityState === "delayed" ||
+    item.availabilityState === "withheld"
+  ) {
+    return true;
+  }
+  if (/^(?:0원|산출\s*보류|신고\s*집계\s*중|자료\s*없음|수신\s*대기|수집\s*지연)/.test(String(item.primaryMetric || "").trim())) {
     return true;
   }
   return !item.factLine || item.factLine.trim().length === 0;
@@ -371,18 +391,30 @@ export function ContextualMarketTrendsDrawer({
           )}
 
           {status === "ready" && displayItems.length > 0 && (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {displayItems.map((item) => {
                 const unavailable = isFactItemUnavailable(
                   item,
                   Boolean(sheet?.synthetic),
                 );
-                const dateStamp = (item.asOf || sheet?.asOf || "").slice(0, 10);
+                const dateStampLabel = formatDrawerDateStamp(
+                  item.asOf || sheet?.asOf,
+                  item.periodLabel,
+                );
+                const isProvisionalAgg = /신고\s*집계\s*중/.test(item.primaryMetric || "");
+                const isWithheldSample =
+                  item.availabilityState === "withheld" ||
+                  /산출\s*보류/.test(item.primaryMetric || "");
+                const unavailableBadgeLabel = isProvisionalAgg
+                  ? "신고 집계 중"
+                  : isWithheldSample
+                    ? "산출 보류"
+                    : "자료 없음";
                 return (
                   <article
                     key={item.topicKey}
                     data-testid={`trends-drawer-card-${item.topicKey}`}
-                    className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2.5"
+                    className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2 tabular-nums"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 space-y-0.5">
@@ -394,12 +426,19 @@ export function ContextualMarketTrendsDrawer({
                         </p>
                       </div>
                       {unavailable ? (
-                        <span
-                          data-testid={`trends-drawer-nodata-${item.topicKey}`}
-                          className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-sm font-bold text-[#475569]"
-                        >
-                          자료 없음
-                        </span>
+                        <div className="text-right shrink-0 space-y-0.5">
+                          <span
+                            data-testid={`trends-drawer-nodata-${item.topicKey}`}
+                            className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-sm font-bold text-[#475569]"
+                          >
+                            {unavailableBadgeLabel}
+                          </span>
+                          {(isProvisionalAgg || isWithheldSample) && item.deltaText && (
+                            <p className="text-sm font-medium text-[#64748B]">
+                              {item.deltaText}
+                            </p>
+                          )}
+                        </div>
                       ) : (
                         <div className="text-right shrink-0">
                           <p className="text-base font-extrabold text-[#0F172A]">
@@ -414,17 +453,15 @@ export function ContextualMarketTrendsDrawer({
                       )}
                     </div>
 
-                    {!unavailable && (
-                      <p className="text-sm leading-relaxed text-[#1E293B] break-keep">
-                        {item.factLine}
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9]">
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9]">
                       <span className="text-sm font-medium text-[#64748B] truncate">
                         {unavailable
-                          ? "확인된 실거래·지표 없음"
-                          : `기준 ${dateStamp}`}
+                          ? isProvisionalAgg
+                            ? "신고 기한(30일) 내 잠정"
+                            : isWithheldSample
+                              ? "표본 3건 미만 보류"
+                              : "확인된 실거래·지표 없음"
+                          : dateStampLabel}
                       </span>
                       <button
                         type="button"
@@ -432,7 +469,11 @@ export function ContextualMarketTrendsDrawer({
                         disabled={unavailable}
                         aria-disabled={unavailable}
                         onClick={() => handleInsert(item)}
-                        className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] px-4 text-sm font-bold text-white hover:bg-[#1E40AF] disabled:bg-[#E2E8F0] disabled:text-[#64748B] disabled:cursor-not-allowed cursor-pointer"
+                        className={`inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-lg px-4 text-sm font-bold transition-colors ${
+                          unavailable
+                            ? "sr-only pointer-events-none opacity-0"
+                            : "border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] cursor-pointer"
+                        }`}
                       >
                         넣기
                       </button>

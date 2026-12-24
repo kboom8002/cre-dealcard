@@ -961,12 +961,12 @@ export function NewsletterSendStepPanel({
           {isPastPublished && onChangeRepublishAsToday && (
             <div
               role="radiogroup"
-              aria-label="과거 발행본 수정·재발행 기준 선택"
+              aria-label="과거 공개본 수정·재공개 기준 선택"
               data-testid="past-published-date-mode-selector"
               className="rounded-md border border-[#CBD5E1] bg-[#F8FAFC] p-3 space-y-2"
             >
               <p className="text-sm font-bold text-[#1D1D1F]">
-                과거 발행본 수정 · 재발행 방식
+                과거 공개본 수정 · 재공개 방식
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
@@ -981,7 +981,7 @@ export function NewsletterSendStepPanel({
                       : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
                   }`}
                 >
-                  기존 발행일 유지하며 수정 반영
+                  기존 공개일 유지하며 수정 반영
                 </button>
                 <button
                   type="button"
@@ -995,7 +995,7 @@ export function NewsletterSendStepPanel({
                       : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
                   }`}
                 >
-                  오늘 날짜로 재발행
+                  오늘 날짜로 재공개
                 </button>
               </div>
             </div>
@@ -1004,7 +1004,7 @@ export function NewsletterSendStepPanel({
           {isPublished && publicUrl && !publishFailed && resolvedOriginState !== "conflict_or_error" && (
             <div
               data-testid="step3-published-url-banner"
-              aria-label="발행된 공개 독자 링크"
+              aria-label="공개 독자 링크"
               className="rounded-xl bg-[#F8FAFC] p-3 text-[#1D1D1F] space-y-2"
             >
               <p className="text-sm font-bold flex items-center gap-1.5">

@@ -2529,7 +2529,7 @@ export function WorkspaceShell({
             hideOnDetail={
               isStreamlinedImMobile ||
               isMobileKeyboardOpen ||
-              (mobileView !== "list" && Boolean(primaryActionSlot || mobileEditorPrimaryActionSlot))
+              mobileView !== "list"
             }
           />
         </div>

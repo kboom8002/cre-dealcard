@@ -220,13 +220,12 @@ describe("Phase 2 Wave 5 UX Co-Evolution Contracts", () => {
       />
     );
     const notice = container.querySelector('[data-testid="im-preview-empty-highlights-notice"]');
-    expect(notice?.className).toContain("bg-white");
-    expect(notice?.className).not.toContain("bg-amber-50");
+    expect(notice).toBeNull();
     const handoff = container.querySelector('[data-testid="im-cross-door-handoff"]');
-    const sec02 = container.querySelector('[data-testid="im-mobile-section-02"]');
+    const sec03 = container.querySelector('[data-testid="im-mobile-section-03"]');
     expect(handoff).not.toBeNull();
-    expect(sec02).not.toBeNull();
-    expect(Boolean(handoff && sec02 && (handoff.compareDocumentPosition(sec02) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    expect(sec03).not.toBeNull();
+    expect(Boolean(handoff && sec03 && (sec03.compareDocumentPosition(handoff) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     cleanup();
 
     const dirtyBarHtml = renderToStaticMarkup(

@@ -128,7 +128,7 @@ export function resolveEditionPublicDateAndHeader(
       publishedKstDate,
       issueLabel: meta.yearMonthLabel,
       displayDateLabel: dotDate
-        ? `${meta.yearMonthLabel} · ${dotDate} 발행`
+        ? `${meta.yearMonthLabel} · ${dotDate}`
         : meta.yearMonthLabel,
     };
   }
@@ -141,7 +141,7 @@ export function resolveEditionPublicDateAndHeader(
       publishedKstDate,
       issueLabel: meta.yearMonthLabel,
       displayDateLabel: dotDate
-        ? `${meta.yearMonthLabel} · ${dotDate} 발행`
+        ? `${meta.yearMonthLabel} · ${dotDate}`
         : meta.yearMonthLabel,
     };
   }

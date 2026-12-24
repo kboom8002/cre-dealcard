@@ -1245,13 +1245,6 @@ export function Card4ConfirmCard({
                   <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
                     {opt.title}
                   </div>
-                  <div
-                    className={`text-sm mt-0.5 break-keep ${
-                      active ? 'text-[#1E40AF] font-semibold' : 'text-[#515154]'
-                    }`}
-                  >
-                    {opt.subtitle}
-                  </div>
                 </button>
               );
             })}
@@ -1327,7 +1320,7 @@ export function Card4ConfirmCard({
         )}
 
         {/* Group A: 4-Item Thumbnail Input Grid (2x2) — 팩트를 먼저 확정 */}
-        <FieldGroupWell label="카톡 4칸 기본 제원" testId="card4-og-quadrant-well">
+        <FieldGroupWell label="기본 제원" testId="card4-og-quadrant-well">
           <div
             data-testid="card4-og-quadrant-grid"
             className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[#1D1D1F]"
@@ -1609,7 +1602,7 @@ export function Card4ConfirmCard({
 
         {/* Group B: 한 줄 제목 — 4칸 제원 기반으로 핵심 카피를 요약하거나 AI로 작성 */}
         <FieldGroupWell
-          label={`${TERMS.headlineLabel} (${DEAL_CARD_HEADLINE_MAX}자 이내)`}
+          label={TERMS.headlineLabel}
           htmlFor="card4-headline-input"
           headerAction={
             <GenerativeActionButton

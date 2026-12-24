@@ -721,8 +721,18 @@ export function ImSlideVisualCard({
                 );
               if (filled.length === 0) {
                 return (
-                  <div className="px-2.5 py-1.5 rounded bg-amber-50 border border-dashed border-amber-300 text-sm font-semibold text-amber-950">
-                    핵심 장점 미입력 · 클릭해 3단계에서 채우기
+                  <div className="space-y-1 tabular-nums">
+                    <p className="text-sm font-extrabold text-[#0F172A] leading-snug break-keep">
+                      {slide.summary}
+                    </p>
+                    <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 truncate max-w-full">
+                      {[
+                        gfaSqm ? `연면적 ${gfaSqm}㎡` : "",
+                        totalRentManwon > 0 ? `월세 ${totalRentManwon.toLocaleString()}만 원` : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || postureKoreanLabel}
+                    </span>
                   </div>
                 );
               }
@@ -864,7 +874,10 @@ export function ImSlideVisualCard({
               className="col-span-2 w-full h-16 object-cover rounded-lg border border-slate-200 bg-slate-100"
             />
           </div>
-        ) : semanticId === "05" && cadastralImageUrl && !cadastralImgFailed ? (
+        ) : semanticId === "05" &&
+          !resolvedDisclosure.hideAddressDetail &&
+          cadastralImageUrl &&
+          !cadastralImgFailed ? (
           <div className="grid grid-cols-5 gap-2 items-center h-full min-h-0">
             <div className="col-span-3 space-y-1 min-w-0">
               <p
@@ -874,9 +887,11 @@ export function ImSlideVisualCard({
               >
                 {slide.summary}
               </p>
-              <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 truncate max-w-full">
-                용도지역: {zoning || "미입력"}
-              </span>
+              {zoning && (
+                <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 truncate max-w-full">
+                  용도지역: {zoning}
+                </span>
+              )}
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -897,14 +912,14 @@ export function ImSlideVisualCard({
               {slide.summary}
             </p>
             {(semanticId === "03" ||
-              semanticId === "05" ||
+              (semanticId === "05" && Boolean(zoning)) ||
               semanticId === "07") && (
               <div className="flex items-center gap-1.5 pt-0.5">
                 <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate">
                   {semanticId === "03"
                     ? `연면적: ${gfaSqm || "—"}㎡`
                     : semanticId === "05"
-                    ? `용도지역: ${zoning || "미입력"}`
+                    ? `용도지역: ${zoning}`
                     : !isRentTotalConfirmed
                     ? "월세 미입력 · 계산 대기"
                     : rentSummary.hasAnyMissingRent
@@ -918,7 +933,9 @@ export function ImSlideVisualCard({
                 data-testid="im-slide-location-signals"
                 className="grid grid-cols-2 gap-1 pt-0.5"
               >
-                {locationSignals.map((sig) => {
+                {locationSignals
+                  .filter((sig) => !/확인\s*필요/.test(String(sig.grade || "")))
+                  .map((sig) => {
                   const meta = LOCATION_SIGNAL_META[sig.grade];
                   return (
                     <div

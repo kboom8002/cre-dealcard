@@ -80,7 +80,7 @@ export function ImBottomActionBar({
     >
       <div
         className={
-          showPostGenerateCopyBtn
+          showPostGenerateCopyBtn && !(previewLifecycle === "published_clean" && !isGenerating)
             ? "grid grid-cols-2 xl:grid-cols-1 gap-1.5 md:gap-2"
             : ""
         }
@@ -96,11 +96,11 @@ export function ImBottomActionBar({
               : generateButtonLabel
           }
           onClick={onQuickGenerate}
-          className={`w-full min-h-[56px] px-3 md:px-4 py-2 rounded-lg font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+          className={
             previewLifecycle === "published_clean" && !isGenerating && showPostGenerateCopyBtn
-              ? "bg-white text-[#0F172A] border border-[#64748B] hover:bg-[#F8FAFC]"
-              : "text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
-          }`}
+              ? "sr-only"
+              : "w-full min-h-[56px] px-3 md:px-4 py-2 rounded-lg font-bold text-sm sm:text-base leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 text-white bg-[#1D4ED8] hover:bg-[#1E40AF]"
+          }
         >
           <span>{generateButtonLabel}</span>
         </button>

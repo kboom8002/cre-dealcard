@@ -1711,10 +1711,20 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
     ? rawBandedArea.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, "").trim()
     : "";
   const areaRangeMatch = areaDisplayRaw.match(/^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/);
-  const areaDisplay = areaRangeMatch
-    ? `${areaRangeMatch[1]}~${areaRangeMatch[2]}평`
-    : areaDisplayRaw;
+  const areaDisplay = (
+    areaRangeMatch
+      ? `${areaRangeMatch[1]}~${areaRangeMatch[2]}평`
+      : areaDisplayRaw
+  ).replace(/^약\s+(\d[\d,]*평대)$/, "$1");
   const areaDisplayParts = splitSemanticAreaRangeLabel(areaDisplay);
+  const resolvedHeroTitle =
+    repairDealCardLine(og.title || hero.title, { max: DEAL_CARD_HEADLINE_MAX }) ||
+    og.title ||
+    hero.title;
+  const isDuplicateRegionUseTitle =
+    Boolean(resolvedHeroTitle) &&
+    resolvedHeroTitle.replace(/\s+/g, "") ===
+      `${hero.regionLabel || ""}${useDisplay}`.replace(/\s+/g, "");
 
   // 데이터 최소성 검사
   if (!card.hasMinimalData && !isPreviewMode) {
@@ -1829,39 +1839,24 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               </span>
             </div>
           </div>
-          {/* 한 줄 제목: 중개사 편집기 card4.headline 이 1순위 (toPublicDealCard og.title) — 어절 경계 교정 · 줄바꿈 안전 */}
+          {/* 한 줄 제목: 지역+용도와 완전히 동일할 때는 화면 중복을 숨기고(sr-only) 고유 카피일 때만 노출 */}
           <DealCardLineText
             as="h1"
             testId="public-dealcard-title"
-            text={repairDealCardLine(og.title || hero.title, { max: DEAL_CARD_HEADLINE_MAX }) || og.title || hero.title}
+            text={resolvedHeroTitle}
             preRepaired
-            className="text-base font-extrabold text-white text-center leading-tight tabular-nums"
+            className={
+              isDuplicateRegionUseTitle
+                ? "sr-only"
+                : "text-base font-extrabold text-white text-center leading-tight tabular-nums"
+            }
           />
         </section>
 
         {/* ① 장점 3줄 (어절 경계 완결 체언형 3줄 + 검증 출처) */}
         {(() => {
           const dp = card.dealPoints.slice(0, 3);
-          const postItStyles = [
-            {
-              bg: "#F8FAFC",
-              border: "#0F172A",
-              numColor: "#0F172A",
-              label: "01",
-            },
-            {
-              bg: "#F8FAFC",
-              border: "#0369A1",
-              numColor: "#0C4A6E",
-              label: "02",
-            },
-            {
-              bg: "#F8FAFC",
-              border: "#047857",
-              numColor: "#064E3B",
-              label: "03",
-            },
-          ];
+          const indexLabels = ["01", "02", "03"] as const;
           return dp.length > 0 ? (
             <div
               data-testid="public-dealcard-points"
@@ -1874,7 +1869,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               </div>
               <ul className="space-y-1">
                 {dp.map((pt: string, i: number) => {
-                  const tone = postItStyles[i % postItStyles.length];
+                  const indexLabel = indexLabels[i % indexLabels.length];
                   const provKey = pointProvenance[i] ?? "broker";
                   // 하드 절단(slice) 금지: 어절 경계 교정 (copy-limits SSOT)
                   const cleanTitle = repairDealCardLine(pt) || "—";
@@ -1895,15 +1890,11 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                     <li
                       key={i}
                       data-testid={`public-dealcard-postit-${i}`}
-                      style={{ backgroundColor: tone.bg, borderLeftColor: tone.border }}
-                      className="rounded-lg border border-slate-200 border-l-4 px-2.5 py-1 text-slate-900 flex items-baseline justify-between gap-2"
+                      className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-slate-900 flex items-baseline justify-between gap-2"
                     >
                       <div className="flex items-baseline gap-2 min-w-0 flex-1">
-                        <span
-                          style={{ color: tone.numColor }}
-                          className="text-[0.9375rem] font-extrabold tracking-tight shrink-0 tabular-nums leading-snug"
-                        >
-                          {tone.label}
+                        <span className="text-[0.9375rem] font-extrabold text-[#64748B] tracking-tight shrink-0 tabular-nums leading-snug">
+                          {indexLabel}
                         </span>
                         <DealCardLineText
                           testId={`public-dealcard-postit-text-${i}`}

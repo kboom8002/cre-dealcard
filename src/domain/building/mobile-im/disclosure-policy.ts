@@ -101,16 +101,32 @@ export function formatImPublicTitle(
     return full;
   });
 
-  // Mask standalone proper building names before generic type/price tokens (e.g. "동아빌딩", "여삼빌딩", "THE PARK 빌딩")
-  const GENERIC_BLDG_PREFIXES = /^(?:올근생|근생|꼬마|신축|수익형|상업용|업무용|오피스|사옥형|사옥용|코너|역세권|초역세권|대로변|소형|중소형|대형|메디컬|근린생활|근린상가|매각|임대|단독|복합|구축|주거용|다세대)$/;
+  // Mask standalone proper building names before generic type/price tokens (e.g. "동아빌딩", "청림빌딩", "THE PARK 빌딩")
+  const GENERIC_BLDG_PREFIXES =
+    /^(?:올근생|근생|꼬마|신축|신축급|수익형|수익|상업용|업무용|업무시설|오피스|사옥형|사옥용|임대형|개발형|투자형|밸류애드|리모델링|코너|역세권|초역세권|역도보권|대로변|소형|중소형|대형|메디컬|근린생활|근린생활시설|근린상가|상가|매각|임대|공실|일부공실|전층공실|부분공실|만실|명도|단독|복합|구축|주거용|다세대|해당|본건|샘플|예시|테스트)$/;
+  const ADMIN_REGION_PREFIX_RE = /^[가-힣0-9]{1,10}(?:동(?:\d+가)?|구|시|군|읍|면|리|역|역세권|도보권)$/;
   masked = masked.replace(
-    /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9.·-]{2,14}\s*(?:빌딩|프라자|타워|스퀘어|회관)/gi,
+    /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9.·-]{2,14}\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)/gi,
     (match) => {
-      const base = match.replace(/\s*(?:빌딩|프라자|타워|스퀘어|회관)$/i, '').trim();
-      if (!base || GENERIC_BLDG_PREFIXES.test(base)) return match;
-      return '빌딩';
+      const suffixMatch = match.match(/(빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i);
+      const base = match
+        .replace(/\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i, '')
+        .trim();
+      if (!base || GENERIC_BLDG_PREFIXES.test(base) || ADMIN_REGION_PREFIX_RE.test(base)) {
+        return match;
+      }
+      return suffixMatch && /오피스텔/.test(suffixMatch[1]) ? '오피스텔' : '빌딩';
     },
   );
+
+  if (policy?.hideAddressDetail !== false) {
+    // Strip street/jibun lot numbers after dong/ri/ro/gil (e.g. "서교동 395-12", "서교동 산 12-3", "잔다리로 48")
+    masked = masked.replace(
+      /([가-힣0-9]+(?:동(?:\d+가)?|가|리|읍|면))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*번지)?(?:\s*외\s*\d+\s*필지)?/g,
+      '$1',
+    );
+    masked = masked.replace(/\b(?:산\s*)?\d{1,4}-\d{1,4}(?:\s*번지)?\b/g, '');
+  }
 
   return masked.replace(/\s{2,}/g, ' ').replace(/\(\s*\)/g, '').trim() || trimmed;
 }

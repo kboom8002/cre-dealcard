@@ -153,7 +153,7 @@ export function buildBasicImDocument(
       metrics: hasRentIncome
         ? [
             { label: '매매 희망가', value: `${facts.transaction.askingPriceManwon.toLocaleString('ko-KR')}만원`, unit: '원', raw: facts.transaction.askingPriceKrw },
-            { label: '예상 총수익률', value: `${facts.valuation.grossYieldPct.toFixed(2)}%`, unit: '%', raw: facts.valuation.grossYieldPct },
+            { label: '연 수익률 (보증금 제외)', value: `${facts.valuation.grossYieldPct.toFixed(2)}%`, unit: '%', raw: facts.valuation.grossYieldPct },
             { label: '자본환원율 (Cap Rate)', value: `${facts.valuation.capRatePct.toFixed(2)}%`, unit: '%', raw: facts.valuation.capRatePct },
             { label: '연면적', value: formattedGfaLabel, unit: '평', raw: facts.building.totalGrossAreaPyeong },
             { label: '대지면적', value: formattedLandLabel, unit: '평', raw: facts.land.landAreaPyeong },
@@ -179,7 +179,7 @@ export function buildBasicImDocument(
               unit: '만원/평',
               raw: facts.transaction.pricePerPyeongGfaWon,
             },
-            { label: '현행 임대수익률', value: '-', unit: '%', raw: 0 },
+            { label: '연 수익률 (보증금 제외)', value: '-', unit: '%', raw: 0 },
             { label: '연면적', value: formattedGfaLabel, unit: '평', raw: facts.building.totalGrossAreaPyeong },
             { label: '대지면적', value: formattedLandLabel, unit: '평', raw: facts.land.landAreaPyeong },
             { label: '건폐율 / 용적률', value: formattedDensityLabel, unit: '%', raw: facts.building.floorAreaRatioPct },
@@ -192,7 +192,7 @@ export function buildBasicImDocument(
                 ? `${facts.land.zoning} 대지 ${facts.land.landAreaSqm.toLocaleString('ko-KR')}㎡(${facts.land.landAreaPyeong.toLocaleString('ko-KR')}평) 기반 토지 하방 가치 확보`
                 : `대지 ${facts.land.landAreaSqm.toLocaleString('ko-KR')}㎡(${facts.land.landAreaPyeong.toLocaleString('ko-KR')}평) 기반 물리적 토지 가치 확보`
               : hasVerifiedGfa
-              ? `연면적 ${facts.building.totalGrossAreaSqm.toLocaleString('ko-KR')}㎡(${facts.building.totalGrossAreaPyeong.toLocaleString('ko-KR')}평) 규모 상업·업무 자산 (대지 제원 공적장부 대조 예정)`
+              ? `연면적 ${facts.building.totalGrossAreaSqm.toLocaleString('ko-KR')}㎡(${facts.building.totalGrossAreaPyeong.toLocaleString('ko-KR')}평) 규모 상업·업무 자산`
               : `${facts.address} 핵심 상권 내 입지 가치 및 실물 자산 기반 확보`,
             hasRentIncome
               ? `현행 연 임대수익 ${(facts.rent.annualRentKrw / 10000).toLocaleString('ko-KR')}만원${

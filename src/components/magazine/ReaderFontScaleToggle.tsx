@@ -13,20 +13,20 @@ const SCALE_CONFIG: Record<
   base: {
     fontSize: "16px",
     lineHeight: "1.55",
-    label: "글자 크게 보기 +",
-    badge: "기본(16px)",
+    label: "글자 크게",
+    badge: "표준",
   },
   large: {
     fontSize: "18px",
     lineHeight: "1.55",
-    label: "글자 더 크게 +",
-    badge: "큰글씨(18px)",
+    label: "더 크게",
+    badge: "크게",
   },
   xlarge: {
     fontSize: "20px",
     lineHeight: "1.6",
-    label: "기본 크기로",
-    badge: "특대(20px)",
+    label: "기본 크기",
+    badge: "아주 크게",
   },
 };
 
@@ -114,17 +114,14 @@ export function ReaderFontScaleToggle() {
   return (
     <div
       data-testid="reader-font-scale-controls"
-      className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-2xs"
+      className="no-print mb-3 flex items-center justify-end"
     >
-      <span className="whitespace-nowrap shrink-0 text-sm font-semibold text-slate-700">
-        본문 크기: <strong className="text-slate-900">{current.badge}</strong>
-      </span>
       <button
         type="button"
         data-testid="reader-font-scale-toggle"
         onClick={handleCycle}
         aria-label={`글자 크기 전환 (현재 ${current.badge})`}
-        className="inline-flex min-h-12 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-extrabold text-[#0F172A] hover:bg-slate-100 active:bg-slate-200"
+        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#0F172A] shadow-2xs hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
       >
         <span aria-hidden="true">가+</span>
         <span>{current.label}</span>

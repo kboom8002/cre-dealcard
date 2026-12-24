@@ -12,7 +12,9 @@ import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts"
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-extras";
 import {
+  formatImPublicTitle,
   maskImAddressToDong,
+  resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
@@ -1491,7 +1493,9 @@ export function buildBasicImSlides(params: {
     isYieldComputable,
     yieldBlockReason,
   } = params;
-  const maskedSlideAddress = maskImAddressToDong(address, disclosurePolicy);
+  const resolvedSlidePolicy = resolveImDisclosurePolicy(disclosurePolicy);
+  const maskedSlideAddress = maskImAddressToDong(address, resolvedSlidePolicy);
+  const publicSlideCoverTitle = formatImPublicTitle(cleanCoverTitle, resolvedSlidePolicy);
   const rrSum = rentRoll ? summarizeRentRollContracts(rentRoll) : null;
   const effectiveYieldComputable =
     typeof isYieldComputable === "boolean"
@@ -1499,11 +1503,22 @@ export function buildBasicImSlides(params: {
       : rrSum
         ? rrSum.isYieldComputable && askingPriceManwon > totalDepositManwon
         : true;
+  const hasSlideVacancyRow =
+    Array.isArray(rentRoll) &&
+    rentRoll.some(
+      (r) => r.status === "vacant" || /^공실$/.test(String(r.tenantName || "").trim()),
+    );
+  const slideYieldBasis = [
+    "보증금 제외",
+    hasSlideVacancyRow ? "일부 공실" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const yieldMetricText = !effectiveYieldComputable
     ? yieldBlockReason || "수익률 계산 대기 (금액 확인 필요)"
     : expectedYieldPct > 0
-      ? `현행 ${calculatedYield.toFixed(2)}% → 기대 ${expectedYieldPct.toFixed(2)}%`
-      : `임대수익률 연 ${calculatedYield.toFixed(2)}%`;
+      ? `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis}) → 기대 ${expectedYieldPct.toFixed(2)}%`
+      : `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis})`;
   const slide6DepositSummaryText =
     rrSum && rrSum.activeLeaseContractCount > 0 && rrSum.confirmedDepositContractCount === 0
       ? "보증금 미입력 · 계산 대기"
@@ -1556,7 +1571,7 @@ export function buildBasicImSlides(params: {
       unitId: "im-unit-land",
       title: "토지 정보",
       summary: `대지면적 ${landAreaSqm ? `${landAreaSqm}㎡` : "확인 중"}`,
-      metric: zoning || "용도지역 미입력",
+      metric: zoning || (landAreaSqm ? `${Math.round(Number(String(landAreaSqm).replace(/,/g, "")) / 3.3058)}평` : "토지 제원 확인 중"),
     },
     {
       id: "06",
@@ -1663,17 +1678,21 @@ export function buildBasicImSlides(params: {
         {
           id: "09",
           unitId: "im-unit-photos",
-          title: "현장 사진 및 지적도",
+          title: resolvedSlidePolicy.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도",
           summary:
             photoEntries.length > 0
               ? allCaptions.length > 0
                 ? `첨부 사진 ${photoEntries.length}장 (${allCaptions.join(", ")})`
                 : `첨부 사진 ${photoEntries.length}장`
-              : "외관 사진 및 지적도",
+              : resolvedSlidePolicy.hideAddressDetail
+                ? "위치도 자동 배치"
+                : "외관 사진 및 지적도",
           metric:
             photoEntries.length > 0
               ? `사진 ${photoEntries.length}장`
-              : "등록 사진 없음 (위치도·지적도 표시)",
+              : resolvedSlidePolicy.hideAddressDetail
+                ? "동 중심 위치도 표시"
+                : "등록 사진 없음 (위치도·지적도 표시)",
         },
       ];
     })(),
@@ -1696,11 +1715,11 @@ export function buildBasicImSlides(params: {
     .trim();
   const dongOnlyToken = cleanRegionTokens.split(/\s+/).pop() || "";
   const titleAlreadyHasRegion = Boolean(
-    cleanCoverTitle &&
+    publicSlideCoverTitle &&
       maskedSlideAddress &&
-      (cleanCoverTitle.includes(maskedSlideAddress) ||
-        (cleanRegionTokens.length >= 2 && cleanCoverTitle.includes(cleanRegionTokens)) ||
-        (dongOnlyToken.length >= 2 && cleanCoverTitle.includes(dongOnlyToken)))
+      (publicSlideCoverTitle.includes(maskedSlideAddress) ||
+        (cleanRegionTokens.length >= 2 && publicSlideCoverTitle.includes(cleanRegionTokens)) ||
+        (dongOnlyToken.length >= 2 && publicSlideCoverTitle.includes(dongOnlyToken)))
   );
   const coverSlide: BasicImSlideSummary = {
     id: "01",
@@ -1708,8 +1727,8 @@ export function buildBasicImSlides(params: {
     unitId: "im-unit-cover",
     title: "표지",
     summary: titleAlreadyHasRegion
-      ? cleanCoverTitle
-      : `${cleanCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
+      ? publicSlideCoverTitle
+      : `${publicSlideCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
     metric: `${
       askingPriceManwon > 0
         ? formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")

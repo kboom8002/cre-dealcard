@@ -398,7 +398,7 @@ export function NewsletterPrimaryActionButton({
           : isConflictOrError
             ? "bg-amber-600 hover:bg-amber-700 text-white cursor-pointer"
             : isPublishedCleanCta
-              ? "bg-[#047857] hover:bg-[#065F46] text-white cursor-pointer"
+              ? "bg-white hover:bg-slate-50 text-[#0F172A] border border-[#64748B] cursor-pointer"
               : missingCoverTitle && activeStep !== "send"
                 ? "bg-slate-200 hover:bg-slate-300 text-slate-700 border border-slate-300 cursor-pointer"
                 : activeStep !== "send"
@@ -435,8 +435,8 @@ export function NewsletterPrimaryActionButton({
         </>
       ) : isPublished && previewLifecycle === "published_clean" && activeStep !== "send" ? (
         <>
-          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-          <span>공개 완료 · 공유</span>
+          <CheckCircle2 className="h-5 w-5 text-[#047857]" aria-hidden="true" />
+          <span>공개됨 · 공유하기</span>
         </>
       ) : activeStep !== "send" ? (
         <>

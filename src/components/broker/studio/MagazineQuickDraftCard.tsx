@@ -400,12 +400,7 @@ export function MagazineQuickDraftCard({
     }
   };
 
-  const headingLabel =
-    cadence === "daily"
-      ? "AI 오늘 초안 쓰기 (일간)"
-      : cadence === "weekly"
-        ? "AI 이번 주 초안 쓰기 (주간)"
-        : "AI 이번 달 초안 쓰기 (월간)";
+  const headingLabel = "AI 초안";
 
   return (
     <section
@@ -414,18 +409,11 @@ export function MagazineQuickDraftCard({
       className="rounded-xl border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
     >
       <div className="p-4 space-y-3">
-        <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-            <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
-              {headingLabel}
-            </h3>
-          </div>
-          <p className="text-sm font-medium text-[#515154] break-keep">
-            {onApplyFullEdition
-              ? "표지 제목·시장 브리핑·핵심 이슈를 한 번에 채웁니다."
-              : "표지 제목과 시장 브리핑 초안을 채웁니다."}
-          </p>
+        <div className="flex items-center gap-2 min-w-0">
+          <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+          <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
+            {headingLabel}
+          </h3>
         </div>
 
         {!suppressStaleNotice &&

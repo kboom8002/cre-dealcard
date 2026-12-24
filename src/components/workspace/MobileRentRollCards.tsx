@@ -1641,7 +1641,7 @@ export function MobileRentRollCards({
                 if (nextId) onActiveRowChange?.(nextId);
                 scrollActiveCardToTop();
               }}
-              className={`min-h-[54px] px-3 py-2 rounded-lg text-[15px] font-semibold border whitespace-nowrap shrink-0 ${
+              className={`min-h-[54px] px-3 py-2 rounded-lg text-sm font-semibold border whitespace-nowrap shrink-0 ${
                 safeFloorIndex === 0
                   ? "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1] cursor-not-allowed"
                   : "text-[#0F172A] bg-white border-[#CBD5E1] hover:bg-[#F3F2EE] cursor-pointer"
@@ -1662,7 +1662,7 @@ export function MobileRentRollCards({
                 if (nextId) onActiveRowChange?.(nextId);
                 scrollActiveCardToTop();
               }}
-              className={`min-h-[54px] px-3 py-2 rounded-[10px] text-[15px] font-bold border whitespace-nowrap shrink-0 ${
+              className={`min-h-[54px] px-3 py-2 rounded-[10px] text-sm font-bold border whitespace-nowrap shrink-0 ${
                 safeFloorIndex >= rows.length - 1
                   ? "bg-[#F1F5F9] text-[#475569] border-[#CBD5E1] cursor-not-allowed"
                   : "border-[#1E40AF] bg-white text-[#1E40AF] hover:bg-blue-50 cursor-pointer"

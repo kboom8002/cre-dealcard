@@ -5462,15 +5462,17 @@ function DealCardsWorkspaceInner() {
                 : `⚠ 호가 불일치: ${activeReadiness.priceConflicts[0]?.reason}`}
             </p>
           )}
-          <p
-            data-testid="dealcard-presend-blind-reassurance"
-            className="text-center text-sm font-semibold text-[#515154]"
-          >
-            <span className="sm:hidden">🔒 번지·소유주 연락처·임차인 상호 자동 가림 (보내기 전 점검)</span>
-            <span className="hidden sm:inline">
-              🔒 번지·소유주 연락처·임차인 상호·비공개 메모는 고객에게 안 보여요 · 보내기 전 자동 점검해요
-            </span>
-          </p>
+          {(() => {
+            const hiddenCount = extractMemoRedactionChips(activeMemoText).length;
+            return (
+              <p
+                data-testid="dealcard-presend-blind-reassurance"
+                className="text-center text-sm font-bold text-[#475569] tabular-nums"
+              >
+                {hiddenCount > 0 ? `비공개 가림 ${hiddenCount}건` : "번지·연락처·상호 비공개"}
+              </p>
+            );
+          })()}
         </>
       )}
       <button

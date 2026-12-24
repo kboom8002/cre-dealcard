@@ -26,6 +26,7 @@ import {
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
 import {
+  formatImPublicTitle,
   maskImAddressToDong,
   maskImTenantDisplay,
   resolveImDisclosurePolicy,
@@ -212,6 +213,7 @@ export function ImPreviewPane({
 }: ImPreviewPaneProps) {
   const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
   const maskedPreviewAddress = maskImAddressToDong(address, resolvedDisclosure);
+  const maskedCoverTitle = formatImPublicTitle(cleanCoverTitle, resolvedDisclosure);
   const expectedComparison = React.useMemo(
     () => computeExpectedRentComparison(rentRoll, expectedRentRoll),
     [rentRoll, expectedRentRoll]
@@ -222,20 +224,52 @@ export function ImPreviewPane({
   );
   const hasAnyRentRollAmounts =
     contractSummary.totalDepositManwon > 0 || contractSummary.totalMonthlyRentManwon > 0;
+  const hasVacancyRow = React.useMemo(
+    () =>
+      rentRoll.some(
+        (r) => r.status === "vacant" || /^공실$/.test(String(r.tenantName || "").trim()),
+      ),
+    [rentRoll],
+  );
+  const hasRentFreeRow = React.useMemo(
+    () =>
+      rentRoll.some(
+        (r) =>
+          /렌트프리|무상|면제/.test(String((r as any).note || "")) ||
+          Number((r as any).rentFreeMonthsPerYear ?? (r as any).rent_free_months ?? 0) > 0,
+      ),
+    [rentRoll],
+  );
+  const yieldBasisQualifier = [
+    "보증금 제외",
+    hasVacancyRow ? "일부 공실" : hasRentFreeRow ? "렌트프리" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const hasExpectedRentRoll = hasExistingRentRollData(expectedRentRoll);
   const [failedCadastralUrl, setFailedCadastralUrl] = React.useState<string | null>(null);
+  const effectiveCadastralUrl = resolvedDisclosure.hideAddressDetail
+    ? undefined
+    : cadastralImageUrl;
   const hasVisibleCadastralImage = Boolean(
-    cadastralImageUrl && failedCadastralUrl !== cadastralImageUrl
+    effectiveCadastralUrl && failedCadastralUrl !== effectiveCadastralUrl
   );
   const hasComps = compRows.length > 0;
   const handoffBuildingId = currentItem?.buildingId?.trim() || "";
   const filledHighlights = axiosHighlights
     .map((hl, idx) => ({ hl, idx }))
     .filter(({ hl }) => Boolean((hl.headline || "").trim() || (hl.brief || "").trim()));
+  const confirmedLocationSignals = React.useMemo(
+    () =>
+      resolveClientLocationSignals(locationGrades, maskedPreviewAddress).filter(
+        (sig) => !/확인\s*필요/.test(String(sig.grade || "")),
+      ),
+    [locationGrades, maskedPreviewAddress],
+  );
 
-  // 순차 번호 동적 할당 (표지 미번호 -> 본문 01, 02, ...)
+  // 순차 번호 동적 할당 (표지 미번호 -> 본문 01, 02, ... 미입력 섹션 자동 숨김)
   const visibleSectionOrder: string[] = [
-    "02",
+    ...(filledHighlights.length > 0 ? ["02"] : []),
     "03",
     "04",
     "05",
@@ -345,17 +379,17 @@ export function ImPreviewPane({
               )}
               <h3
                 data-single-line-title="true"
-                title={cleanCoverTitle}
-                className="text-lg font-extrabold text-[#0F172A] break-keep"
+                title={maskedCoverTitle}
+                className="text-lg font-extrabold text-[#0F172A] break-keep tabular-nums"
               >
                 {(askingPriceManwon > 0
-                  ? cleanCoverTitle.replace(/\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g, "").trim()
-                  : cleanCoverTitle) || "표지 제목을 입력해 주세요"}
+                  ? maskedCoverTitle.replace(/\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g, "").trim()
+                  : maskedCoverTitle) || "표지 제목을 입력해 주세요"}
               </h3>
               <p className="text-sm text-[#475569] break-keep">
                 {maskedPreviewAddress || "주소 미입력"}
               </p>
-              <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-base font-bold">
+              <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-base font-bold tabular-nums">
                 <span className="text-[#0F172A] whitespace-nowrap shrink-0">
                   {askingPriceManwon > 0
                     ? formatKoreanCurrencyReadout(askingPriceManwon).replace(
@@ -365,37 +399,30 @@ export function ImPreviewPane({
                     : "가격 미입력"}
                 </span>
                 <span className="text-[#065F46] text-sm font-bold whitespace-nowrap">
-                  {calculatedYield > 0 ? `지금 수익률 연 ${calculatedYield.toFixed(2)}% (실투자금)` : "—"}
+                  {calculatedYield > 0
+                    ? `연 수익률 ${calculatedYield.toFixed(2)}% (${yieldBasisQualifier})`
+                    : "—"}
                 </span>
               </div>
             </PreviewEditableUnit>
 
-            {/* Section: Investment Highlights (Body 01) */}
-            <PreviewEditableUnit
-              testId="im-mobile-section-02"
-              unitId="im-unit-highlights"
-              label={`${secNo("02")} 핵심 장점`}
-              isActive={activeUnitId === "im-unit-highlights"}
-              onActivate={onFocusEditorUnit}
-              className="bg-white rounded-xl p-3.5 border border-[#CBD5E1] space-y-2.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-[#515154] bg-slate-100 px-2.5 py-0.5 rounded">
-                  {secNo("02")} 핵심 장점
-                </span>
-              </div>
-              <div className="space-y-2 pt-0.5" data-testid="im-preview-axios-list">
-                {filledHighlights.length === 0 ? (
-                  <button
-                    type="button"
-                    data-testid="im-preview-empty-highlights-notice"
-                    onClick={() => onFocusEditorUnit("im-unit-highlights")}
-                    className="w-full min-h-[44px] rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2.5 text-left text-sm font-semibold text-[#475569] hover:bg-slate-50 transition cursor-pointer break-keep"
-                  >
-                    핵심 장점이 비어 있어 고객 화면에서는 이 영역이 숨겨집니다 · 3단계에서 채우기 →
-                  </button>
-                ) : (
-                  filledHighlights.map(({ hl, idx }) => {
+            {/* Section: Investment Highlights (Body 01 — auto-hidden when empty) */}
+            {filledHighlights.length > 0 && (
+              <PreviewEditableUnit
+                testId="im-mobile-section-02"
+                unitId="im-unit-highlights"
+                label={`${secNo("02")} 핵심 장점`}
+                isActive={activeUnitId === "im-unit-highlights"}
+                onActivate={onFocusEditorUnit}
+                className="bg-white rounded-xl p-3.5 border border-[#CBD5E1] space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-[#515154] bg-slate-100 px-2.5 py-0.5 rounded">
+                    {secNo("02")} 핵심 장점
+                  </span>
+                </div>
+                <div className="space-y-2 pt-0.5" data-testid="im-preview-axios-list">
+                  {filledHighlights.map(({ hl, idx }) => {
                     const st = postitStyles[hl.tone] || postitStyles.amber;
                     const hlUnitId = `im-unit-highlight-${idx}`;
                     const cleanHeadline = (hl.headline || "").trim();
@@ -429,10 +456,10 @@ export function ImPreviewPane({
                         </div>
                       </PreviewEditableUnit>
                     );
-                  })
-                )}
-              </div>
-            </PreviewEditableUnit>
+                  })}
+                </div>
+              </PreviewEditableUnit>
+            )}
 
             {/* Section: Building Overview */}
             <PreviewEditableUnit
@@ -482,43 +509,45 @@ export function ImPreviewPane({
               <p className="text-sm font-semibold text-[#1D1D1F] break-keep">
                 {maskedPreviewAddress || "주소 미입력"}
               </p>
-              <div
-                data-testid="im-preview-location-signals"
-                className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5"
-              >
-                {resolveClientLocationSignals(locationGrades, maskedPreviewAddress).map((sig) => {
-                  const meta = LOCATION_SIGNAL_META[sig.grade];
-                  return (
-                    <div
-                      key={sig.key}
-                      style={{
-                        backgroundColor: meta.cardBg,
-                        borderColor: meta.cardBorder,
-                      }}
-                      className="rounded-md border px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5 min-w-0"
-                    >
-                      <span className="text-sm font-extrabold text-[#0F172A] break-keep min-w-0">
-                        {sig.label}
-                      </span>
-                      <span
+              {confirmedLocationSignals.length > 0 && (
+                <div
+                  data-testid="im-preview-location-signals"
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5"
+                >
+                  {confirmedLocationSignals.map((sig) => {
+                    const meta = LOCATION_SIGNAL_META[sig.grade];
+                    return (
+                      <div
+                        key={sig.key}
                         style={{
-                          backgroundColor: meta.pillBg,
-                          color: meta.pillText,
+                          backgroundColor: meta.cardBg,
+                          borderColor: meta.cardBorder,
                         }}
-                        className="text-sm font-extrabold px-2 py-0.5 rounded-[4px] whitespace-nowrap shrink-0"
+                        className="rounded-md border px-2.5 py-2 flex flex-wrap items-center justify-between gap-1.5 min-w-0"
                       >
-                        {sig.grade}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+                        <span className="text-sm font-extrabold text-[#0F172A] break-keep min-w-0">
+                          {sig.label}
+                        </span>
+                        <span
+                          style={{
+                            backgroundColor: meta.pillBg,
+                            color: meta.pillText,
+                          }}
+                          className="text-sm font-extrabold px-2 py-0.5 rounded-[4px] whitespace-nowrap shrink-0"
+                        >
+                          {sig.grade}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               {typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && (
                 <div className="h-32 rounded-lg overflow-hidden border border-slate-200">
                   <KakaoStaticMap
                     lat={lat}
                     lng={lng}
-                    name={cleanCoverTitle || maskedPreviewAddress || "본건"}
+                    name={maskedCoverTitle || maskedPreviewAddress || "본건"}
                     isBlind={resolvedDisclosure.hideAddressDetail}
                   />
                 </div>
@@ -565,18 +594,18 @@ export function ImPreviewPane({
                   </strong>
                 </div>
               </div>
-              {cadastralImageUrl && (
+              {effectiveCadastralUrl && (
                 <div className="pt-1">
-                  {failedCadastralUrl === cadastralImageUrl ? (
+                  {failedCadastralUrl === effectiveCadastralUrl ? (
                     <div className="w-full rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#515154]">
                       지적도 미리보기를 불러올 수 없습니다.
                     </div>
                   ) : (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
-                      src={cadastralImageUrl}
+                      src={effectiveCadastralUrl}
                       alt="지적도 미리보기"
-                      onError={() => setFailedCadastralUrl(cadastralImageUrl)}
+                      onError={() => setFailedCadastralUrl(effectiveCadastralUrl)}
                       className="w-full h-36 object-contain bg-[#F8F5EB] rounded-lg border border-slate-200"
                     />
                   )}
@@ -843,22 +872,24 @@ export function ImPreviewPane({
               </PreviewEditableUnit>
             )}
 
-            {/* Section: Photos & Cadastral Map */}
+            {/* Section: Photos */}
             <PreviewEditableUnit
               testId="im-mobile-section-09"
               unitId="im-unit-photos"
-              label={`${secNo("09")} 현장 사진 및 지적도`}
+              label={`${secNo("09")} ${resolvedDisclosure.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도"}`}
               isActive={activeUnitId === "im-unit-photos"}
               onActivate={onFocusEditorUnit}
               className="bg-white rounded-xl p-3.5 border border-[#CBD5E1] space-y-2"
             >
               <span className="text-sm font-bold text-[#515154] bg-slate-100 px-2.5 py-0.5 rounded inline-block">
-                {secNo("09")} 현장 사진 및 지적도
+                {secNo("09")} {resolvedDisclosure.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도"}
               </span>
               <p className="text-sm text-slate-700">
                 {photoEntries.length > 0
                   ? `첨부 사진 ${photoEntries.length}장${hasVisibleCadastralImage ? " · 지적도 포함" : ""}`
-                  : "외관 사진 및 지적도 자동 배치"}
+                  : resolvedDisclosure.hideAddressDetail
+                    ? "등록 사진 없음 · 동 중심 위치도 표시"
+                    : "외관 사진 및 지적도 자동 배치"}
               </p>
               {photoEntries.length > 0 && (
                 <div className="space-y-1.5 pt-1">

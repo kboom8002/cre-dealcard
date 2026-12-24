@@ -951,6 +951,7 @@ export function ImEditorPanels({
 
         const accordionSteps: ReadonlyArray<{
           key: ImEditorTabKey;
+          num: string;
           label: string;
           srLabel: string;
           summary: string;
@@ -958,14 +959,16 @@ export function ImEditorPanels({
         }> = [
           {
             key: "specs",
-            label: "1. 주소",
+            num: "1",
+            label: "주소",
             srLabel: "1단계 표지·기본정보",
             summary: specsSummary,
             done: Boolean(address.trim() && askingPriceManwon > 0),
           },
           {
             key: "rentroll",
-            label: "2. 임대",
+            num: "2",
+            label: "임대",
             srLabel: "2단계 층별 임대현황",
             summary: rentSummary,
             done: rentRoll.some(
@@ -978,14 +981,16 @@ export function ImEditorPanels({
           },
           {
             key: "axios_brief",
-            label: "3. 장점",
+            num: "3",
+            label: "장점",
             srLabel: "3단계 장점 3가지",
             summary: highlightsSummary,
             done: axiosHighlights.filter((h) => h.headline.trim().length > 0).length >= 3,
           },
           {
             key: "media_publish",
-            label: "4. 사진",
+            num: "4",
+            label: "사진",
             srLabel: "4단계 사진·위치·만들기",
             summary: photoSummary,
             done: photoCount > 0,
@@ -1034,7 +1039,7 @@ export function ImEditorPanels({
                         }`}
                         aria-hidden="true"
                       >
-                        {step.done ? "✓" : step.label.charAt(0)}
+                        {step.done ? "✓" : step.num}
                       </span>
                       <span className="text-sm font-extrabold truncate">{step.label}</span>
                       <span className="sr-only">{step.srLabel}</span>
@@ -1091,39 +1096,29 @@ export function ImEditorPanels({
           </div>
         ) : null}
 
-        {/* 카드 1: 건물 주소 적기 */}
+        {/* 카드 1: 주소 */}
         <EditorSectionCard
           title={
-            <span
+            <label
+              htmlFor="im-address-input"
               tabIndex={-1}
               data-editor-step-heading="true"
               data-testid="im-step-heading-specs"
-              className="focus:outline-none"
+              className="focus:outline-none cursor-pointer"
             >
-              건물 주소 적기
-            </span>
+              주소
+            </label>
           }
-          meta={
-            <span className="text-sm font-medium text-[#64748B]">
-              {resolvedDisclosure.hideAddressDetail
-                ? "· 번지는 고객에게 안 보여요 (동까지만 표기)"
-                : "· 상세 번지·도로명까지 고객에게 공개됩니다"}
-            </span>
-          }
+          headerAction={renderFieldSourceBadge("address")}
           bodyClassName="p-3.5 space-y-2"
         >
-          <div data-testid="im-address-section" className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label htmlFor="im-address-input" className={WORKBENCH_V4.fieldLabel}>
-                건물 주소 (필수)
-              </label>
-              {renderFieldSourceBadge("address")}
-            </div>
+          <div data-testid="im-address-section" className="space-y-2">
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                 <input
                   id="im-address-input"
                   type="text"
+                  aria-label="건물 주소"
                   data-testid="im-address-input"
                   data-v4-input="true"
                   value={address}
@@ -1135,7 +1130,7 @@ export function ImEditorPanels({
                       onLookupAddress();
                     }
                   }}
-                  placeholder="예: 서울특별시 서초구 잠원동 26-14 (여러 번지는 쉼표 또는 외 2필지)"
+                  placeholder="예: 서초구 잠원동 26-14"
                   className={`w-full sm:min-w-[200px] sm:flex-1 ${WORKBENCH_V4.inputWell}`}
                 />
                 <GenerativeActionButton
@@ -1145,24 +1140,8 @@ export function ImEditorPanels({
                   busyLabel="불러오는 중…"
                   onClick={() => onLookupAddress()}
                 >
-                  주소로 건물 정보 자동 채우기
+                  자동 채우기
                 </GenerativeActionButton>
-              </div>
-              {address.trim().length > 10 && (
-                <p
-                  data-testid="im-address-full-readout"
-                  className="sm:hidden rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-semibold leading-snug text-[#0F172A] break-keep"
-                >
-                  {address.trim()}
-                </p>
-              )}
-              <div
-                data-testid="im-multiparcel-helper-bar"
-                className="flex flex-wrap items-center justify-between gap-2"
-              >
-                <span className="text-sm font-medium text-[#515154]">
-                  여러 필지는 쉼표(26-14, 26-16)나 &lsquo;외 2필지&rsquo;로 적으면 필지별 면적과 공시지가로 전체 땅값을 계산해 드려요.
-                </span>
                 <button
                   type="button"
                   data-testid="im-add-subparcel-toggle-btn"
@@ -1172,7 +1151,7 @@ export function ImEditorPanels({
                   }}
                   className={WORKBENCH_V4.tier3Utility}
                 >
-                  {isAddSubLotOpen ? "닫기" : "+ 필지 하나 더 넣기"}
+                  {isAddSubLotOpen ? "닫기" : "+ 필지"}
                 </button>
               </div>
 
@@ -1389,10 +1368,10 @@ export function ImEditorPanels({
           )}
         </EditorSectionCard>
 
-        {/* 카드 2: 매물 유형 — 주소 조회 직후 제안서 초점 확정 */}
+        {/* 카드 2: 매물 유형 */}
         <EditorSectionCard
           title={TERMS.postureSectionTitle}
-          meta={`· 제안서 초점 (${mainPurpose ? `건축물대장 용도: ${mainPurpose}` : zoning ? `용도지역: ${zoning}` : "용도 미조회"})`}
+          meta={mainPurpose ? `· ${mainPurpose}` : zoning ? `· ${zoning}` : undefined}
           bodyClassName="p-3.5"
         >
           <div
@@ -1411,19 +1390,16 @@ export function ImEditorPanels({
                       id: "core_income",
                       norm: "income",
                       title: "임대수익용",
-                      desc: "안정 월세 · 만실 수익",
                     },
                     {
                       id: "owner_occupier",
                       norm: "owner_occupied",
                       title: "사옥용",
-                      desc: "직접 입주 · 주차 · 가시성",
                     },
                     {
                       id: "development",
                       norm: "development",
                       title: "신축·개발용",
-                      desc: "리모델링 · 신축 · 토지가치",
                     },
                   ] as const
                 ).map((opt) => {
@@ -1434,19 +1410,12 @@ export function ImEditorPanels({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChangePosture(opt.id)}
-                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer ${
+                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer flex items-center ${
                         active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                       }`}
                     >
                       <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
                         {opt.title}
-                      </div>
-                      <div
-                        className={`text-sm mt-0.5 break-keep ${
-                          active ? "text-[#1E40AF] font-semibold" : "text-[#515154]"
-                        }`}
-                      >
-                        {opt.desc}
                       </div>
                     </button>
                   );
@@ -1463,13 +1432,11 @@ export function ImEditorPanels({
                       id: "trading",
                       norm: "trading",
                       title: "고쳐서 되팔기",
-                      desc: "리모델링 · 시세차익 · 비교사례",
                     },
                     {
                       id: "operating",
                       norm: "operating",
                       title: "운영형 · 숙박",
-                      desc: "호텔 · 숙박 · 객실·운영실적",
                     },
                   ] as const
                 ).map((opt) => {
@@ -1480,19 +1447,12 @@ export function ImEditorPanels({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChangePosture(opt.id)}
-                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer ${
+                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer flex items-center ${
                         active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                       }`}
                     >
                       <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
                         {opt.title}
-                      </div>
-                      <div
-                        className={`text-sm mt-0.5 break-keep ${
-                          active ? "text-[#1E40AF] font-semibold" : "text-[#515154]"
-                        }`}
-                      >
-                        {opt.desc}
                       </div>
                     </button>
                   );
@@ -1546,7 +1506,7 @@ export function ImEditorPanels({
                         onClick={() => onChangeLayoutProfile(opt.id)}
                         className={`min-h-[44px] px-3 py-1.5 rounded text-sm font-bold transition cursor-pointer ${
                           active
-                            ? "bg-[#1D4ED8] text-white"
+                            ? "bg-[#0F172A] text-white"
                             : "bg-transparent text-[#334155] hover:bg-[#F1F5F9]"
                         }`}
                       >
@@ -1568,7 +1528,6 @@ export function ImEditorPanels({
               희망 매매가 <span className="text-[#991B1B] font-bold">(필수)</span>
             </>
           }
-          meta="예: 77억 또는 77억 5,000만"
           headerAction={
             <div className="flex items-center gap-2">
               <span

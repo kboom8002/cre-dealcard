@@ -39,6 +39,7 @@ interface CellMetric {
   rootFontPx: number;
   blueCtaCount: number;
   primaryCtaMinH: number | null;
+  primaryCtaY: number | null;
   firstActionY: number | null;
   smallTargets: number;
   charsNoSpace: number;
@@ -65,6 +66,7 @@ async function measureAndCapture(params: {
   title: string;
   fontScale: string;
   checkBlindLeaks?: boolean;
+  blindScopeSelector?: string;
   note?: string;
   metrics: CellMetric[];
 }): Promise<string> {
@@ -74,7 +76,7 @@ async function measureAndCapture(params: {
 
   const vp = params.page.viewportSize() || { width: 0, height: 0 };
   const m = await params.page.evaluate(
-    ({ words, needles, checkBlind }) => {
+    ({ words, needles, checkBlind, blindSelector }) => {
       const overflowPx = Math.max(
         0,
         Math.round(document.documentElement.scrollWidth - window.innerWidth),
@@ -82,7 +84,21 @@ async function measureAndCapture(params: {
       const rootFontPx =
         Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
-      const buttons = Array.from(document.querySelectorAll("button, a[role='button'], a[href]"));
+      const openModals = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          '[role="dialog"][aria-modal="true"], [data-testid="presend-confirmation-sheet"]',
+        ),
+      ).filter((el) => {
+        const rect = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return rect.width > 0 && rect.height > 0 && cs.display !== "none" && cs.visibility !== "hidden";
+      });
+      const activeRoot: ParentNode =
+        openModals.length > 0 ? openModals[openModals.length - 1] : document;
+
+      const buttons = Array.from(
+        activeRoot.querySelectorAll("button, a[role='button'], a[href]"),
+      );
       const blueButtons = buttons.filter((el) => {
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return false;
@@ -95,9 +111,24 @@ async function measureAndCapture(params: {
       });
       const heights = blueButtons.map((el) => Math.round(el.getBoundingClientRect().height));
       const primaryCtaMinH = heights.length > 0 ? Math.min(...heights) : null;
+      const primaryCtaY =
+        blueButtons.length > 0 ? Math.round(blueButtons[0].getBoundingClientRect().top) : null;
 
-      const mainRoot = document.querySelector("main") || document.body;
-      const actionEls = Array.from(
+      const mainRoot: ParentNode =
+        openModals.length > 0
+          ? openModals[openModals.length - 1]
+          : document.querySelector("main") || document.body;
+      const taskControls = Array.from(
+        mainRoot.querySelectorAll(
+          "textarea, input:not([type='hidden']), [data-testid='approve-gate-primary-btn'], [data-testid^='broker-home-door-'], [data-testid='home-door-grid'] a",
+        ),
+      ).filter((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        const cs = getComputedStyle(el);
+        return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
+      });
+      const fallbackActionEls = Array.from(
         mainRoot.querySelectorAll("textarea, input[type='text'], button, a[href]"),
       ).filter((el) => {
         const rect = el.getBoundingClientRect();
@@ -106,7 +137,11 @@ async function measureAndCapture(params: {
         return cs.display !== "none" && cs.visibility !== "hidden" && cs.opacity !== "0";
       });
       const firstActionY =
-        actionEls.length > 0 ? Math.round(actionEls[0].getBoundingClientRect().top) : null;
+        taskControls.length > 0
+          ? Math.round(taskControls[0].getBoundingClientRect().top)
+          : fallbackActionEls.length > 0
+            ? Math.round(fallbackActionEls[0].getBoundingClientRect().top)
+            : null;
 
       const smallTargets = Array.from(mainRoot.querySelectorAll("button, a[href]")).filter((el) => {
         const rect = el.getBoundingClientRect();
@@ -121,16 +156,27 @@ async function measureAndCapture(params: {
       const bodyText = (document.body?.innerText || "").trim();
       const charsNoSpace = bodyText.replace(/\s+/g, "").length;
       const forbiddenHits = words.filter((w) => bodyText.includes(w));
-      const htmlRaw = checkBlind ? document.documentElement.innerHTML : "";
-      const blindLeakHits = checkBlind
-        ? needles.filter((n) => bodyText.includes(n) || htmlRaw.includes(n))
-        : [];
+
+      let blindLeakHits: string[] = [];
+      if (checkBlind) {
+        const blindEl = blindSelector
+          ? document.querySelector<HTMLElement>(blindSelector)
+          : document.documentElement;
+        const blindText = blindEl ? blindEl.innerText || "" : "";
+        const blindHtml = blindEl
+          ? blindSelector
+            ? blindEl.innerHTML
+            : document.documentElement.innerHTML
+          : "";
+        blindLeakHits = needles.filter((n) => blindText.includes(n) || blindHtml.includes(n));
+      }
 
       return {
         overflowPx,
         rootFontPx,
         blueCtaCount: blueButtons.length,
         primaryCtaMinH,
+        primaryCtaY,
         firstActionY,
         smallTargets,
         charsNoSpace,
@@ -142,6 +188,7 @@ async function measureAndCapture(params: {
       words: FORBIDDEN_UI_WORDS,
       needles: BLIND_NEEDLES,
       checkBlind: Boolean(params.checkBlindLeaks),
+      blindSelector: params.blindScopeSelector || "",
     },
   );
 
@@ -418,7 +465,14 @@ async function main() {
         { timeout: 35_000 },
       )
       .catch(() => {});
-    await page.waitForTimeout(2200);
+    // Wait for initial DealCard autosave to settle so PreSend doesn't hit transient save lock
+    await page
+      .waitForFunction(
+        () => !/저장 중/.test(document.body?.innerText || ""),
+        { timeout: 10_000 },
+      )
+      .catch(() => {});
+    await page.waitForTimeout(2600);
 
     // Capture A4: Populated DealCard with Memo Redaction Vault + Preview
     const cellA4 = await measureAndCapture({
@@ -430,7 +484,7 @@ async function main() {
       metrics,
     });
 
-    // Open PreSend Dark Airlock BEFORE statutory profile is complete -> trigger B1 Statutory Modal (or capture Airlock statutory warning)
+    // Open PreSend Dark Airlock BEFORE statutory profile is complete -> trigger B1 Statutory Modal
     const openAirlockBtn = page
       .getByRole("button", { name: /카톡으로 보낼 카드 확인하기|보내기 전에 확인하기/ })
       .first();
@@ -439,15 +493,26 @@ async function main() {
       await page.waitForTimeout(900);
     }
 
-    // Try clicking copy or statutory recovery button inside airlock to open Just-in-Time Statutory Modal
+    const retrySaveInAirlock = page.locator('button:has-text("다시 저장")').first();
+    if (await retrySaveInAirlock.isVisible().catch(() => false)) {
+      await retrySaveInAirlock.click().catch(() => {});
+      await page.waitForTimeout(1800);
+    }
+
+    // Click statutory recovery button inside airlock to open Just-in-Time Statutory Modal
     const statBtn = page
       .locator(
-        '[data-testid="presend-open-statutory-btn"], button:has-text("법정 표시사항"), [data-testid="presend-copy-btn"]',
+        '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기"), button:has-text("법정 표시사항")',
       )
       .first();
     if (await statBtn.isVisible().catch(() => false)) {
       await statBtn.click().catch(() => {});
-      await page.waitForTimeout(900);
+      await page
+        .locator('[role="dialog"][aria-modal="true"]')
+        .last()
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .catch(() => {});
+      await page.waitForTimeout(700);
     }
 
     const cellB1 = await measureAndCapture({
@@ -580,11 +645,11 @@ async function main() {
       await page.request.patch(`${BASE}/api/magazine/editions`, {
         data: {
           id: editionId,
-          title: "마포·강남 중소형 빌딩 실거래와 금리 점검",
+          title: "마포·홍대 중소형 빌딩 금리와 임대차 점검",
           content: {
-            headline: "마포·강남 중소형 빌딩 실거래와 금리 점검",
+            headline: "마포·홍대 중소형 빌딩 금리와 임대차 점검",
             briefing:
-              "최근 30일 역세권 중소형 빌딩 거래가 이어지고 있습니다.\n전세·렌트프리 혼합 임대차 구조를 함께 점검할 시점입니다.",
+              "기업 신규 대출금리가 연 4.55%로 소폭 오른 가운데 최근 30일 실거래는 신고 기한 내 집계 중입니다.\n전세·렌트프리가 섞인 매물은 보증금 제외 연 수익률과 공실 조건을 함께 점검할 시점입니다.",
             broker: {
               name: "박서준",
               company: "가상성산빌딩중개법인",
@@ -810,6 +875,8 @@ async function main() {
       sheet: "A",
       title: "PC · 제안서(IM) (4줄 요약 아코디언 · 보관함 접힘)",
       fontScale: "normal",
+      checkBlindLeaks: true,
+      blindScopeSelector: '[data-testid="workspace-col-preview"]',
       metrics,
     });
 
@@ -827,6 +894,8 @@ async function main() {
       sheet: "D",
       title: "PC · 제안서(IM) 발표자료(PPTX) 지면 미리보기 (상단 표지·핵심요약)",
       fontScale: "normal",
+      checkBlindLeaks: true,
+      blindScopeSelector: '[data-testid="workspace-col-preview"]',
       metrics,
     });
 
@@ -841,8 +910,10 @@ async function main() {
       page,
       cellId: "D6-im-pptx-slides-mid",
       sheet: "D",
-      title: "PC · 제안서(IM) 발표자료(PPTX) 지면 미리보기 (중단 임대차·수익률)",
+      title: "PC · 제안서(IM) 발표자료(PPTX) 지면 미리보기 (중단 입지·임대차)",
       fontScale: "normal",
+      checkBlindLeaks: true,
+      blindScopeSelector: '[data-testid="workspace-col-preview"]',
       metrics,
     });
 
@@ -877,11 +948,17 @@ async function main() {
       await page.waitForTimeout(350);
     }
 
-    // Edit asking price to trigger published_dirty -> capture B6 ([다시 올리기])
-    const priceInput = page.locator("#im-price-won-input").first();
-    if (await priceInput.isVisible().catch(() => false)) {
-      await priceInput.click();
-      await priceInput.fill("9700000000");
+    // Edit asking price (95억 -> 97억) via visible #im-price-eok-input to trigger published_dirty -> capture B6 ([다시 올리기])
+    const priceEokInput = page
+      .locator('[data-testid="im-price-eok-input"], #im-price-eok-input')
+      .first();
+    if (await priceEokInput.isVisible().catch(() => false)) {
+      await priceEokInput.click();
+      await priceEokInput.fill("97");
+      await page
+        .locator('[data-testid="preview-causality-bar"][data-lifecycle="published_dirty"]')
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .catch(() => {});
       await page.waitForTimeout(700);
     }
     const cellB6 = await measureAndCapture({
@@ -954,13 +1031,17 @@ async function main() {
       metrics,
     });
 
-    // Click Approve to trigger B5: 10-second cancelable dark grace bar (then cancel so request stays pending for Mobile Sheet C!)
+    // Click Approve ([김민준 님 열람 승인]) to trigger B5: 10-second cancelable dark grace bar (then cancel so request stays pending for Mobile Sheet C!)
     const approveBtn = page
-      .locator('[data-testid="approve-gate-btn"], button:has-text("열기"), button:has-text("열어주기")')
+      .locator('[data-testid="approve-gate-primary-btn"]')
       .first();
     if (await approveBtn.isVisible().catch(() => false)) {
       await approveBtn.click();
-      await page.waitForTimeout(600);
+      await page
+        .locator('[data-testid="approve-grace-bar"]')
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .catch(() => {});
+      await page.waitForTimeout(350);
     }
     const cellB5 = await measureAndCapture({
       page,
@@ -971,7 +1052,7 @@ async function main() {
       metrics,
     });
     const cancelGraceBtn = page
-      .locator('[data-testid="approve-grace-cancel-btn"], button:has-text("취소")')
+      .locator('[data-testid="approve-grace-undo-btn"], [data-testid="approve-grace-bar"] button:has-text("취소")')
       .first();
     if (await cancelGraceBtn.isVisible().catch(() => false)) {
       await cancelGraceBtn.click().catch(() => {});
@@ -1157,18 +1238,21 @@ async function main() {
       metrics,
     });
 
+    const rentrollChip = incogPage.locator('[data-testid="chip-06_rentroll"]').first();
+    if (await rentrollChip.isVisible().catch(() => false)) {
+      await rentrollChip.click().catch(() => {});
+      await incogPage.waitForTimeout(650);
+    }
     await incogPage.evaluate(() => {
-      const candidates = Array.from(document.querySelectorAll("h2, h3, section, div"));
-      const rr = candidates.find((el) =>
-        /임대차\s*현황|층별\s*임대|렌트롤|전세\s*3/.test((el.textContent || "").slice(0, 120)),
-      );
-      if (rr) {
-        rr.scrollIntoView({ behavior: "instant", block: "start" });
-      } else {
-        window.scrollTo(0, 2200);
+      const sec =
+        document.getElementById("06_rentroll") ||
+        document.querySelector('[data-section-id="06_rentroll"]');
+      if (sec) {
+        const y = sec.getBoundingClientRect().top + window.scrollY - 108;
+        window.scrollTo({ top: Math.max(0, y), behavior: "instant" });
       }
     });
-    await incogPage.waitForTimeout(700);
+    await incogPage.waitForTimeout(500);
     const cellD3 = await measureAndCapture({
       page: incogPage,
       cellId: "D3-public-web-im-rentroll-390x760",
@@ -1250,11 +1334,11 @@ async function main() {
       "- 모바일 시니어(`390×844 @ 21px`): 가로 넘침 `0px`, 첫 실질 행동 `FirstY ≤ 160px`, 화면당 파란 주행동(`#1D4ED8`, `≥56px`) 최대 `1개`",
       "",
       "## 24개 셀 실측 DOM 계측표",
-      "| Cell | Sheet | 화면 설명 | Viewport | Scale | Overflow | Root | Blue CTA | MinH | FirstY | `<44px` | 총 노출글자(데이터포함) | 금지어 | 블라인드누출 |",
-      "|:---|:---:|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|:---|:---|",
+      "| Cell | Sheet | 화면 설명 | Viewport | Scale | Overflow | Root | Blue CTA | MinH | TaskY | CtaY | `<44px` | 총 노출글자(데이터포함) | 금지어 | 블라인드누출 |",
+      "|:---|:---:|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|:---|:---|",
       ...sortedMetrics.map(
         (m) =>
-          `| \`${m.cellId}\` | ${m.sheet} | ${m.title} | ${m.viewport} | ${m.fontScale} | ${m.overflowPx}px | ${m.rootFontPx}px | ${m.blueCtaCount} | ${m.primaryCtaMinH ?? "-"} | ${m.firstActionY ?? "-"} | ${m.smallTargets} | ${m.charsNoSpace} | ${m.forbiddenHits.join(",") || "-"} | ${m.blindLeakHits.join(",") || "-"} |`,
+          `| \`${m.cellId}\` | ${m.sheet} | ${m.title} | ${m.viewport} | ${m.fontScale} | ${m.overflowPx}px | ${m.rootFontPx}px | ${m.blueCtaCount} | ${m.primaryCtaMinH ?? "-"} | ${m.firstActionY ?? "-"} | ${m.primaryCtaY ?? "-"} | ${m.smallTargets} | ${m.charsNoSpace} | ${m.forbiddenHits.join(",") || "-"} | ${m.blindLeakHits.join(",") || "-"} |`,
       ),
       "",
     ].join("\n");
