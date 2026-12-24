@@ -26,5 +26,6 @@
 | [16-recovery-ux-and-empirical-ppgt](rules/16-recovery-ux-and-empirical-ppgt.md) | 95~100 | 422 원클릭 정직 복구/upsertWorkspaceItem 스냅샷 보존/route.ts 순수 export/PPGT 무파괴 동반 확장/jsdom 테스트 경계/UAT HTML 캡처 표준 |
 | [17-im-ssot-and-honest-verification](rules/17-im-ssot-and-honest-verification.md) | 101~107 | IM 5대 필드 단일 정규화기 SSOT/형제 경로 전수 대조/실계정 DB 실물 게이트(`qa:im:live-parity`)/관측 경계 정직 보고/차트-KPI 기간·부호 정합/렌트롤 1급 전세/공간 항상성·비침습 미리보기·AI 시그니처 |
 | [18-live-0to1-and-blind-boundary-guards](rules/18-live-0to1-and-blind-boundary-guards.md) | 108~112 | React 19 0건 계정 동기 Ref/IM AI 이중 지번 차단/PPTX A06 거리 접미사 보존·0소수점 오탐 금지/딜카드 수익률 수식어 필수/무샌드박스 0→1 4-Door 실운영 게이트(`qa:live:0to1`) |
+| [19-hyper-essentialism-governance](rules/19-hyper-essentialism-governance.md) | 113~116 | 초에센셜리즘 화면 예산/1-Drawer-at-a-Time/다크 에어락·10초 취소/390×844·21px 시니어 거버넌스 게이트 |
 
 > **Note to Agents**: This hub replaces the monolithic AGENTS.md. When you need specific rules, use the `view_file` tool to read the appropriate module in `.agents/rules/`.
