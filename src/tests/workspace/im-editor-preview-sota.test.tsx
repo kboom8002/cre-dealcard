@@ -6,7 +6,7 @@
  */
 
 import React, { act } from "react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { createRoot, type Root } from "react-dom/client";
 import ImWorkspacePage from "@/app/(broker)/broker/w/im/page";
 
@@ -45,6 +45,10 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
   let fetchSpy: ReturnType<typeof vi.fn>;
 
   const PUBLISHED_UUID = "11111111-2222-4333-8444-555555555555";
+
+  beforeAll(async () => {
+    await import("@/app/(broker)/broker/w/im/_components/ImSlideVisualCard");
+  });
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -296,6 +300,8 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
     ).find((b) => b.textContent?.includes("발표자료")) as HTMLButtonElement;
     await act(async () => {
       pptxTabBtn.click();
+      await Promise.resolve();
+      await Promise.resolve();
     });
 
     const slide01 = container.querySelector('[data-testid="im-slide-preview-01"]') as HTMLElement;
@@ -324,6 +330,15 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
       quickGenBtn.click();
     });
 
+    // Re-query the active button (workspace:open-preview may close the editor mirror container)
+    const getLiveQuickGenBtn = () =>
+      (container.querySelector(
+        '[data-testid="workspace-primary-action-container"] [data-testid="im-quick-generate-btn"]'
+      ) ??
+        container.querySelector(
+          '[data-testid="im-quick-generate-btn"]'
+        )) as HTMLButtonElement;
+
     const causalityAfterPub = container.querySelector('[data-testid="preview-causality-bar"]');
     expect(causalityAfterPub?.getAttribute("data-lifecycle")).toBe("published_clean");
     const liveLink = container.querySelector(
@@ -331,7 +346,7 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
     ) as HTMLAnchorElement;
     expect(liveLink).not.toBeNull();
     expect(liveLink.getAttribute("href")).toContain(`/im-lite/${PUBLISHED_UUID}`);
-    expect(quickGenBtn.textContent).toContain("다시 반영");
+    expect(getLiveQuickGenBtn().textContent).toContain("다시 올리기");
 
     // Edit asking price AFTER publishing -> must immediately become published_dirty
     const priceInput = container.querySelector("#im-price-won-input") as HTMLInputElement;
@@ -343,7 +358,7 @@ describe("IM Workspace SOTA Minimalist Editor & Bidirectional Preview Sync (P1)"
       container.querySelector('[data-testid="preview-causality-bar"]')?.getAttribute("data-lifecycle")
     ).toBe("published_dirty");
     expect(container.querySelector('[data-testid="preview-causality-resync-btn"]')).not.toBeNull();
-    expect(quickGenBtn.textContent).toBe("변경사항 제안서(IM)에 반영");
+    expect(getLiveQuickGenBtn().textContent).toBe("다시 올리기");
 
     // Let debounced upsert_im autosave run (900ms+) -> isDirty becomes false in storage,
     // BUT hasUnpublishedEdits MUST remain true so published_dirty is NOT wiped out!

@@ -221,6 +221,9 @@ export interface WorkspaceShellProps {
 
 const useSafeLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
+export const WORKSPACE_COLLAPSE_LEFT_RAIL_EVENT = "credeal:collapse-left-rail";
+export const WORKSPACE_LEFT_RAIL_EXPANDED_EVENT = "credeal:expand-left-rail";
+
 export const WS_TOPBAR_LINKS = WORKSPACE_IDENTITY_ORDER.map((id) => ({
   id,
   label: WORKSPACE_IDENTITY[id].topbarLabel,
@@ -564,6 +567,24 @@ export function WorkspaceShell({
   const prevRawQueryTabRef = useRef<string | null>(null);
   const [eventAnnouncement, setEventAnnouncement] = useState("");
   const isMobileKeyboardOpen = mobileKeyboardSafeZone.isKeyboardOpen;
+
+  // AD-07: 1-Drawer-at-a-Time coordination with right contextual drawers (e.g. Market Trends)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleCollapseLeftRail = () => {
+      setIsRailCollapsed(true);
+      setIsListDrawerOpen(false);
+    };
+    window.addEventListener(WORKSPACE_COLLAPSE_LEFT_RAIL_EVENT, handleCollapseLeftRail);
+    return () => {
+      window.removeEventListener(WORKSPACE_COLLAPSE_LEFT_RAIL_EVENT, handleCollapseLeftRail);
+    };
+  }, []);
+
+  const notifyLeftRailExpanded = useCallback(() => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new CustomEvent(WORKSPACE_LEFT_RAIL_EXPANDED_EVENT));
+  }, []);
 
   // R4-08: When tab=list is active or entered, enforce list on mobile, expand list + focus heading on PC
   useEffect(() => {
@@ -1322,6 +1343,7 @@ export function WorkspaceShell({
       e.preventDefault();
       if (side === "left" && isRailCollapsed) {
         setIsRailCollapsed(false);
+        notifyLeftRailExpanded();
       }
       const startWidth = side === "left" ? listColWidth : previewColWidth;
       dragStateRef.current = {
@@ -1331,13 +1353,14 @@ export function WorkspaceShell({
       };
       setActiveResizer(side);
     },
-    [isRailCollapsed, listColWidth, previewColWidth]
+    [isRailCollapsed, listColWidth, previewColWidth, notifyLeftRailExpanded]
   );
 
   const handleResetColumnWidth = useCallback(
     (side: "left" | "right") => {
       if (side === "left") {
         setIsRailCollapsed(false);
+        notifyLeftRailExpanded();
         setListColWidth(DEFAULT_LIST_WIDTH);
         persistColumnWidths(DEFAULT_LIST_WIDTH, previewColWidth);
       } else {
@@ -1345,7 +1368,7 @@ export function WorkspaceShell({
         persistColumnWidths(listColWidth, DEFAULT_PREVIEW_WIDTH);
       }
     },
-    [listColWidth, previewColWidth, persistColumnWidths]
+    [listColWidth, previewColWidth, persistColumnWidths, notifyLeftRailExpanded]
   );
 
   /** Keyboard resize: ←/→ 16px, Shift 48px, Home = 기본값 */
@@ -1363,6 +1386,7 @@ export function WorkspaceShell({
       if (side === "left") {
         const next = clampList(listColWidth + dir * step);
         setIsRailCollapsed(false);
+        notifyLeftRailExpanded();
         setListColWidth(next);
         persistColumnWidths(next, previewColWidth);
       } else {
@@ -1372,7 +1396,7 @@ export function WorkspaceShell({
         persistColumnWidths(listColWidth, next);
       }
     },
-    [listColWidth, previewColWidth, persistColumnWidths, handleResetColumnWidth]
+    [listColWidth, previewColWidth, persistColumnWidths, handleResetColumnWidth, notifyLeftRailExpanded]
   );
 
   useEffect(() => {
@@ -2094,7 +2118,13 @@ export function WorkspaceShell({
             </h2>
             <button
               type="button"
-              onClick={() => setIsRailCollapsed(!isRailCollapsed)}
+              onClick={() => {
+                const nextCollapsed = !isRailCollapsed;
+                setIsRailCollapsed(nextCollapsed);
+                if (!nextCollapsed) {
+                  notifyLeftRailExpanded();
+                }
+              }}
               data-testid="workspace-rail-toggle"
               aria-expanded={!isRailCollapsed}
               aria-label={isRailCollapsed ? "목록 펼치기" : "목록 접기 (레일)"}

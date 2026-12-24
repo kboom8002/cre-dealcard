@@ -238,9 +238,10 @@ describe('Workspace Trio Advancement (DealCard · IM · Client Inbox)', () => {
       expect(container.querySelector('[data-testid="inbox-kakao-headline-input"]')).not.toBeNull();
       expect(container.querySelector('[data-testid="inbox-kakao-brief-input"]')).not.toBeNull();
 
-      // Column 3: Client Summary Card & Link Governance Card
-      expect(container.querySelector('[data-testid="inbox-client-summary-card"]')).not.toBeNull();
-      expect(container.querySelector('[data-testid="inbox-link-governance-card"]')).not.toBeNull();
+      // Wave E2 2-Zone Master-Detail: Column 3 removed; inline client details & unified timeline embedded in Column 2
+      expect(container.querySelector('[data-testid="workspace-col-preview"]')).toBeNull();
+      expect(container.querySelector('[data-testid="inbox-inline-client-details"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="inbox-unified-timeline-section"]')).not.toBeNull();
     });
   });
 });

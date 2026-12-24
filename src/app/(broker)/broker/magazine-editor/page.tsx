@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Save } from "lucide-react";
+import { Save, RotateCcw, TrendingUp } from "lucide-react";
 import { reconcileEditionSurfaceCount } from "@/lib/magazine/issue-reconcile";
 import { copyText } from "@/lib/ux/clipboard";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
@@ -31,10 +31,14 @@ import type { ToneAckSignature } from "@/domain/magazine/tone-signal-engine";
 import { TERMS } from "@/lib/ux/lexicon";
 import {
   TrendIncomingBanner,
-  TrendOriginLinkButton,
   useTrendIncomingApply,
   type StoredTrendApplyPayload,
 } from "@/components/trends/TrendHandoffBridge";
+import {
+  ContextualMarketTrendsDrawer,
+  resolveTrendRegionKeyFromText,
+  type ContextualTrendInsertPayload,
+} from "@/components/workspace/ContextualMarketTrendsDrawer";
 import {
   appendTargetSegmentToUrl,
   isUuidLike,
@@ -173,6 +177,8 @@ function MagazineEditorWorkspace() {
   const trendBridge = useTrendIncomingApply("magazine");
   const [trendBeforeIssues, setTrendBeforeIssues] = useState<typeof s.unitIssues | null>(null);
   const [trendAppliedDone, setTrendAppliedDone] = useState(false);
+  const [trendsDrawerOpen, setTrendsDrawerOpen] = useState(false);
+  const [lastDrawerInsertLabel, setLastDrawerInsertLabel] = useState<string | null>(null);
 
   const handleApplyTrendToNewsletter = useCallback(
     (payload: StoredTrendApplyPayload) => {
@@ -215,8 +221,44 @@ function MagazineEditorWorkspace() {
     s.persistLocalDraft({ unitIssues: trendBeforeIssues });
     setTrendBeforeIssues(null);
     setTrendAppliedDone(false);
+    setLastDrawerInsertLabel(null);
     trendBridge.clearUndoSnapshot();
   }, [s, trendBeforeIssues, trendBridge]);
+
+  const handleInsertTrendFromDrawer = useCallback(
+    (payload: ContextualTrendInsertPayload) => {
+      setTrendBeforeIssues(s.unitIssues);
+      const targetIdx = Math.min(
+        Math.max(0, s.activeIssueIndex ?? 0),
+        Math.max(0, s.unitIssues.length - 1),
+      );
+      const nextIssues =
+        s.unitIssues.length > 0
+          ? s.unitIssues.map((issue, idx) =>
+              idx === targetIdx
+                ? {
+                    ...issue,
+                    title: payload.headline || issue.title,
+                    brief: payload.formattedSnippet,
+                  }
+                : issue,
+            )
+          : [
+              {
+                id: `trend-${payload.topicKey}-${payload.regionKey}`,
+                title: payload.headline || payload.label,
+                brief: payload.formattedSnippet,
+                channel: "real_estate",
+                memoTone: "sky" as const,
+              },
+            ];
+      s.setUnitIssues(nextIssues);
+      s.persistLocalDraft({ unitIssues: nextIssues });
+      setTrendAppliedDone(true);
+      setLastDrawerInsertLabel(payload.label);
+    },
+    [s],
+  );
   useEffect(() => {
     if (s.selectedDealIds.length > 0 && isSectionEnabled("featured_deals")) {
       setDealsExpanded(true);
@@ -646,6 +688,26 @@ function MagazineEditorWorkspace() {
             onDismiss={trendBridge.dismissPending}
             onUndo={trendBeforeIssues ? handleUndoTrendNewsletter : undefined}
           />
+        )}
+
+        {!trendsDrawerOpen && lastDrawerInsertLabel && trendBeforeIssues && (
+          <div
+            data-testid="newsletter-trend-undo-bar"
+            className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950"
+          >
+            <span className="font-bold truncate">
+              시장동향 반영됨 · {lastDrawerInsertLabel}
+            </span>
+            <button
+              type="button"
+              data-testid="newsletter-trend-inline-undo-btn"
+              onClick={handleUndoTrendNewsletter}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-emerald-400 bg-white px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <span>되돌리기</span>
+            </button>
+          </div>
         )}
 
         {s.activeStep === "title" && (
@@ -1116,20 +1178,15 @@ function MagazineEditorWorkspace() {
 
   const editorHeaderActions = (
     <div className="flex flex-wrap items-center gap-1.5">
-      <TrendOriginLinkButton
-        sourceWorkspace="magazine"
-        label="주변 실거래 보기"
-        draftId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
-        cadence={
-          s.cadence === "daily" || s.cadence === "weekly" || s.cadence === "monthly"
-            ? s.cadence
-            : "weekly"
-        }
-        stableSlotId={`issue_${s.activeIssueIndex ?? 0}`}
-        beforeText={s.unitIssues[s.activeIssueIndex ?? 0]?.brief ?? s.briefingBody}
-        regionKey={s.preferredRegions[0] ?? null}
-        returnPath="/broker/w/newsletter"
-      />
+      <button
+        type="button"
+        data-testid="newsletter-open-trends-drawer-btn"
+        onClick={() => setTrendsDrawerOpen(true)}
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+      >
+        <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>시장동향</span>
+      </button>
       <button
         type="button"
         data-testid="newsletter-draft-save-btn"
@@ -1149,7 +1206,7 @@ function MagazineEditorWorkspace() {
             ? "저장 중…"
             : s.isPublished
               ? previewLifecycle === "published_dirty"
-                ? "발행본에 수정 반영"
+                ? "다시 올리기"
                 : "저장됨 ✓"
               : s.saveState === "saved"
                 ? "저장됨 ✓"
@@ -1182,7 +1239,7 @@ function MagazineEditorWorkspace() {
           !newsletterSearchParams.get("new") &&
           (!s.isWorkspaceHydrated || s.editions.length > 0)
         }
-        defaultRailCollapsed={s.activeStep === "content" || s.activeStep === "send"}
+        defaultRailCollapsed={newsletterSearchParams.get("tab") !== "list"}
         selectedBuildingId={s.editionId ?? `draft:${s.effectiveSlotSlug}`}
         selectedLabel={`${s.autoMeta.yearMonthLabel} 부동산뉴스`}
         saveState={s.saveState}
@@ -1218,6 +1275,21 @@ function MagazineEditorWorkspace() {
         targetEdition={s.pendingDeleteEdition}
         onCancel={() => s.setPendingDeleteEdition(null)}
         onConfirm={() => void s.handleConfirmDeleteEdition()}
+      />
+
+      <ContextualMarketTrendsDrawer
+        open={trendsDrawerOpen}
+        onClose={() => setTrendsDrawerOpen(false)}
+        initialRegionKey={
+          s.preferredRegions[0]
+            ? resolveTrendRegionKeyFromText(s.preferredRegions[0])
+            : undefined
+        }
+        contextHintText={s.preferredRegions[0] ?? s.monthlyRegion ?? s.headline}
+        workspace="magazine"
+        onInsertFact={handleInsertTrendFromDrawer}
+        onUndoLastInsert={trendBeforeIssues ? handleUndoTrendNewsletter : null}
+        lastInsertedLabel={lastDrawerInsertLabel}
       />
 
       {conflictCompareOpen && (

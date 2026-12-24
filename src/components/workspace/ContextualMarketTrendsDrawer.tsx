@@ -1,0 +1,459 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { RotateCcw, TrendingUp, X } from "lucide-react";
+import type {
+  CompactRegionalFactItem,
+  CompactRegionalFactSheet,
+} from "@/domain/trends/analysis-engine";
+import {
+  WORKSPACE_COLLAPSE_LEFT_RAIL_EVENT,
+  WORKSPACE_LEFT_RAIL_EXPANDED_EVENT,
+} from "./WorkspaceShell";
+
+export type TrendDrawerRegionKey =
+  | "gbd"
+  | "seongsu"
+  | "ybd"
+  | "mapo"
+  | "songpa"
+  | "bundang"
+  | "cbd"
+  | "seoul_all";
+
+export const TREND_DRAWER_REGIONS: ReadonlyArray<{
+  key: TrendDrawerRegionKey;
+  label: string;
+}> = [
+  { key: "gbd", label: "강남·서초" },
+  { key: "seongsu", label: "성수" },
+  { key: "ybd", label: "여의도" },
+  { key: "mapo", label: "마포·홍대" },
+  { key: "songpa", label: "송파" },
+  { key: "bundang", label: "분당·판교" },
+  { key: "cbd", label: "종로·중구" },
+  { key: "seoul_all", label: "서울 전체" },
+];
+
+const REGION_KEY_SET = new Set<string>(TREND_DRAWER_REGIONS.map((r) => r.key));
+
+/**
+ * Korean district / dong address or preference text -> canonical Trend API region key.
+ * Pure client-safe helper (zero Node imports).
+ */
+export function resolveTrendRegionKeyFromText(
+  text?: string | null,
+): TrendDrawerRegionKey {
+  const raw = String(text ?? "").trim().toLowerCase();
+  if (!raw) return "gbd";
+  if (REGION_KEY_SET.has(raw)) {
+    return raw as TrendDrawerRegionKey;
+  }
+  if (/성수|성동|왕십리|뚝섬|seongsu/.test(raw)) return "seongsu";
+  if (/여의도|영등포|당산|문래|ybd/.test(raw)) return "ybd";
+  if (/마포|서교|합정|연남|공덕|상수|홍대|망원|mapo/.test(raw)) return "mapo";
+  if (/송파|잠실|석촌|방이|문정|가락|songpa/.test(raw)) return "songpa";
+  if (/분당|판교|성남|정자|서현|수내|bundang/.test(raw)) return "bundang";
+  if (/종로|중구|을지로|명동|광화문|시청|충무로|인사동|cbd/.test(raw)) return "cbd";
+  if (/강남|서초|역삼|논현|신사|청담|삼성|대치|학동|도곡|방배|압구정|반포|gbd/.test(raw)) {
+    return "gbd";
+  }
+  if (/서울\s*전체|서울권|서울|seoul/.test(raw)) return "seoul_all";
+  return "gbd";
+}
+
+export interface ContextualTrendInsertPayload {
+  regionKey: TrendDrawerRegionKey;
+  regionLabel: string;
+  topicKey: string;
+  label: string;
+  headline: string;
+  primaryMetric: string;
+  deltaText: string;
+  periodLabel: string;
+  asOf: string;
+  factLine: string;
+  sourceCitation: string;
+  formattedSnippet: string;
+}
+
+export interface ContextualMarketTrendsDrawerProps {
+  open: boolean;
+  onClose: () => void;
+  initialRegionKey?: string | null;
+  contextHintText?: string | null;
+  workspace: "magazine" | "im";
+  onInsertFact: (payload: ContextualTrendInsertPayload) => void;
+  onUndoLastInsert?: (() => void) | null;
+  lastInsertedLabel?: string | null;
+}
+
+function buildFactSnippet(
+  factLine: string,
+  periodLabel: string,
+  asOf: string,
+): { sourceCitation: string; formattedSnippet: string } {
+  const cleanFact = factLine.trim();
+  const dateStamp = (asOf || "").slice(0, 10) || "최신";
+  const cleanPeriod = periodLabel?.trim() || "최근";
+  const sourceCitation = `(기준: ${cleanPeriod} · ${dateStamp} · 공공 실거래/시장 DB)`;
+  const formattedSnippet = cleanFact.includes("기준:")
+    ? cleanFact
+    : `${cleanFact} ${sourceCitation}`;
+  return { sourceCitation, formattedSnippet };
+}
+
+function isFactItemUnavailable(
+  item: CompactRegionalFactItem,
+  sheetSynthetic: boolean,
+): boolean {
+  if (sheetSynthetic) return true;
+  if (item.availabilityState === "no_data" || item.availabilityState === "delayed") {
+    return true;
+  }
+  return !item.factLine || item.factLine.trim().length === 0;
+}
+
+export function ContextualMarketTrendsDrawer({
+  open,
+  onClose,
+  initialRegionKey,
+  contextHintText,
+  workspace,
+  onInsertFact,
+  onUndoLastInsert,
+  lastInsertedLabel,
+}: ContextualMarketTrendsDrawerProps) {
+  const autoRegionKey = useMemo<TrendDrawerRegionKey>(() => {
+    if (initialRegionKey && initialRegionKey.trim()) {
+      return resolveTrendRegionKeyFromText(initialRegionKey);
+    }
+    return resolveTrendRegionKeyFromText(contextHintText);
+  }, [initialRegionKey, contextHintText]);
+
+  const [manualRegionKey, setManualRegionKey] =
+    useState<TrendDrawerRegionKey | null>(null);
+  const selectedRegion = manualRegionKey ?? autoRegionKey;
+
+  const [sheet, setSheet] = useState<CompactRegionalFactSheet | null>(null);
+  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  const wasOpenRef = useRef(false);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  // 1-Drawer-at-a-Time: collapse the list rail when this drawer opens
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (open && !wasOpenRef.current) {
+      window.dispatchEvent(new CustomEvent(WORKSPACE_COLLAPSE_LEFT_RAIL_EVENT));
+      window.setTimeout(() => {
+        closeBtnRef.current?.focus({ preventScroll: true });
+      }, 0);
+    }
+    wasOpenRef.current = open;
+  }, [open]);
+
+  // Close when the user explicitly expands the list rail or presses Escape
+  useEffect(() => {
+    if (!open || typeof window === "undefined") return;
+    const handleRailExpanded = () => {
+      onClose();
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener(WORKSPACE_LEFT_RAIL_EXPANDED_EVENT, handleRailExpanded);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener(
+        WORKSPACE_LEFT_RAIL_EXPANDED_EVENT,
+        handleRailExpanded,
+      );
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, onClose]);
+
+  // Fetch live DB compactFactSheet for the active region whenever open or region changes
+  useEffect(() => {
+    if (!open || typeof fetch !== "function") return;
+    const controller = new AbortController();
+    let cancelled = false;
+    setStatus("loading");
+    setErrorMessage(null);
+
+    fetch(`/api/broker/trends?region=${encodeURIComponent(selectedRegion)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`HTTP_${res.status}`);
+        }
+        const json = (await res.json()) as {
+          ok?: boolean;
+          compactFactSheet?: CompactRegionalFactSheet | null;
+        };
+        if (cancelled) return;
+        if (!json?.ok || !json.compactFactSheet) {
+          setSheet(null);
+          setStatus("error");
+          setErrorMessage("시장동향 자료 형식을 확인하지 못했습니다.");
+          return;
+        }
+        setSheet(json.compactFactSheet);
+        setStatus("ready");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err && typeof err === "object" && (err as { name?: string }).name === "AbortError") {
+          return;
+        }
+        setSheet(null);
+        setStatus("error");
+        setErrorMessage("시장동향을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [open, selectedRegion, retryNonce]);
+
+  const handleClose = useCallback(() => {
+    setManualRegionKey(null);
+    onClose();
+  }, [onClose]);
+
+  const handleInsert = useCallback(
+    (item: CompactRegionalFactItem) => {
+      if (!sheet || isFactItemUnavailable(item, Boolean(sheet.synthetic))) return;
+      const { sourceCitation, formattedSnippet } = buildFactSnippet(
+        item.factLine,
+        item.periodLabel,
+        item.asOf || sheet.asOf,
+      );
+      const regionEntry = TREND_DRAWER_REGIONS.find((r) => r.key === selectedRegion);
+      onInsertFact({
+        regionKey: selectedRegion,
+        regionLabel: sheet.regionLabel || regionEntry?.label || "강남·서초",
+        topicKey: item.topicKey,
+        label: item.label,
+        headline: item.headline,
+        primaryMetric: item.primaryMetric,
+        deltaText: item.deltaText,
+        periodLabel: item.periodLabel,
+        asOf: item.asOf || sheet.asOf,
+        factLine: item.factLine,
+        sourceCitation,
+        formattedSnippet,
+      });
+    },
+    [onInsertFact, selectedRegion, sheet],
+  );
+
+  if (!open) return null;
+
+  const displayItems = (sheet?.items ?? []).slice(0, 4);
+  const fullTrendsHref = `/broker/w/trends?region=${encodeURIComponent(selectedRegion)}&dest=${encodeURIComponent(workspace)}`;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" data-testid="contextual-trends-drawer-root">
+      <button
+        type="button"
+        aria-label="시장동향 서랍 닫기"
+        onClick={handleClose}
+        className="absolute inset-0 bg-slate-900/35 cursor-pointer"
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="시장동향 근거 서랍"
+        data-testid="contextual-trends-drawer"
+        className="relative z-10 flex h-full w-full max-w-[420px] flex-col bg-white border-l border-[#CBD5E1] shadow-2xl"
+      >
+        <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <TrendingUp className="h-5 w-5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+            <h2 className="text-lg font-extrabold text-[#0F172A] truncate">
+              시장동향
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <select
+              data-testid="trends-drawer-region-select"
+              aria-label="권역 선택"
+              value={selectedRegion}
+              onChange={(e) =>
+                setManualRegionKey(e.target.value as TrendDrawerRegionKey)
+              }
+              className="min-h-[44px] rounded-lg border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm font-bold text-[#0F172A] cursor-pointer"
+            >
+              {TREND_DRAWER_REGIONS.map((region) => (
+                <option key={region.key} value={region.key}>
+                  {region.label}
+                </option>
+              ))}
+            </select>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              data-testid="trends-drawer-close-btn"
+              aria-label="닫기"
+              onClick={handleClose}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#334155] hover:bg-slate-50 cursor-pointer"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-y-auto overscroll-y-contain p-4 space-y-3">
+          {lastInsertedLabel && onUndoLastInsert && (
+            <div
+              data-testid="trends-drawer-undo-bar"
+              className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950"
+            >
+              <span className="font-bold truncate">
+                반영됨 · {lastInsertedLabel}
+              </span>
+              <button
+                type="button"
+                data-testid="trends-drawer-undo-btn"
+                onClick={onUndoLastInsert}
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-emerald-400 bg-white px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                <span>되돌리기</span>
+              </button>
+            </div>
+          )}
+
+          {status === "loading" && (
+            <div
+              data-testid="trends-drawer-loading"
+              role="status"
+              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 text-center text-sm font-semibold text-[#475569]"
+            >
+              시장동향 불러오는 중…
+            </div>
+          )}
+
+          {status === "error" && (
+            <div
+              data-testid="trends-drawer-error"
+              role="alert"
+              className="rounded-xl border border-rose-200 bg-rose-50 p-4 space-y-3 text-sm text-rose-950"
+            >
+              <p className="font-bold">{errorMessage || "시장동향을 불러오지 못했습니다."}</p>
+              <button
+                type="button"
+                onClick={() => setRetryNonce((n) => n + 1)}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-rose-300 bg-white px-4 font-bold text-rose-900 hover:bg-rose-100 cursor-pointer"
+              >
+                다시 시도
+              </button>
+            </div>
+          )}
+
+          {status === "ready" && displayItems.length === 0 && (
+            <div
+              data-testid="trends-drawer-empty"
+              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 text-center text-sm font-semibold text-[#475569]"
+            >
+              선택한 권역의 최근 시장 자료가 없습니다.
+            </div>
+          )}
+
+          {status === "ready" && displayItems.length > 0 && (
+            <div className="space-y-3">
+              {displayItems.map((item) => {
+                const unavailable = isFactItemUnavailable(
+                  item,
+                  Boolean(sheet?.synthetic),
+                );
+                const dateStamp = (item.asOf || sheet?.asOf || "").slice(0, 10);
+                return (
+                  <article
+                    key={item.topicKey}
+                    data-testid={`trends-drawer-card-${item.topicKey}`}
+                    className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm font-extrabold text-[#0F172A]">
+                          {item.label}
+                        </p>
+                        <p className="text-sm font-medium text-[#475569]">
+                          {item.periodLabel}
+                        </p>
+                      </div>
+                      {unavailable ? (
+                        <span
+                          data-testid={`trends-drawer-nodata-${item.topicKey}`}
+                          className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-sm font-bold text-[#475569]"
+                        >
+                          자료 없음
+                        </span>
+                      ) : (
+                        <div className="text-right shrink-0">
+                          <p className="text-base font-extrabold text-[#0F172A]">
+                            {item.primaryMetric}
+                          </p>
+                          {item.deltaText && (
+                            <p className="text-sm font-semibold text-[#1D4ED8]">
+                              {item.deltaText}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {!unavailable && (
+                      <p className="text-sm leading-relaxed text-[#1E293B] break-keep">
+                        {item.factLine}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9]">
+                      <span className="text-sm font-medium text-[#64748B] truncate">
+                        {unavailable
+                          ? "확인된 실거래·지표 없음"
+                          : `기준 ${dateStamp}`}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`trends-drawer-insert-${item.topicKey}`}
+                        disabled={unavailable}
+                        aria-disabled={unavailable}
+                        onClick={() => handleInsert(item)}
+                        className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] px-4 text-sm font-bold text-white hover:bg-[#1E40AF] disabled:bg-[#E2E8F0] disabled:text-[#64748B] disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        넣기
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <footer className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 shrink-0">
+          <Link
+            href={fullTrendsHref}
+            onClick={handleClose}
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#1E293B] hover:bg-slate-50"
+          >
+            전체 시장동향 보기 ↗
+          </Link>
+        </footer>
+      </aside>
+    </div>
+  );
+}

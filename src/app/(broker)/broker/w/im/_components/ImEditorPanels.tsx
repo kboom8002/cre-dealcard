@@ -49,7 +49,6 @@ import {
   EditorSectionCard,
   FieldGroupWell,
   GenerativeActionButton,
-  WorkspaceStepBar,
 } from "@/components/workspace/EditorPrimitives";
 import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 import {
@@ -913,55 +912,153 @@ export function ImEditorPanels({
         </div>
       )}
 
-      {/* Top 4 Primary Tabs */}
-      <WorkspaceStepBar
-        testId="im-editor-primary-tabs"
-        ariaLabel="IM 작성 단계"
-        activeKey={activeEditorTab}
-        onSelect={(key) => {
-          onClearActionAlert();
-          onChangeEditorTab(key as ImEditorTabKey, "direct");
-        }}
-        className={`${
-          useStreamlinedMobileChrome ? "hidden lg:flex" : ""
-        } sticky top-0 z-20 bg-[#F1F5F9]/95 backdrop-blur-sm py-1.5 -mx-1 px-1`}
-        tabs={[
+      {/* Top 4-Line Summary Accordion Navigator (AD-03) */}
+      {(() => {
+        const shortAddressToken = address
+          .trim()
+          .split(/\s+/)
+          .filter((t) => t && !/^서울(?:특별시|시)?$/.test(t))
+          .slice(0, 2)
+          .join(" ");
+        const priceToken =
+          askingPriceManwon > 0
+            ? `${Number((askingPriceManwon / 10000).toFixed(1)).toLocaleString("ko-KR")}억`
+            : "";
+        const specsSummary = [shortAddressToken, priceToken].filter(Boolean).join(" · ") || "입력 전";
+
+        const rrSummary = summarizeRentRollContracts(rentRoll);
+        const filledUnitCount =
+          rrSummary.occupiedUnitCount + rrSummary.jeonseUnitCount + rrSummary.ownerUnitCount;
+        const rentParts: string[] = [];
+        if (filledUnitCount > 0) rentParts.push(`${filledUnitCount}실`);
+        if (rrSummary.totalMonthlyRentManwon > 0) {
+          rentParts.push(`월 ${Math.round(rrSummary.totalMonthlyRentManwon).toLocaleString("ko-KR")}만`);
+        }
+        if (rrSummary.jeonseUnitCount > 0 && rrSummary.jeonseDepositManwon > 0) {
+          const jeonseEok = Number((rrSummary.jeonseDepositManwon / 10000).toFixed(1));
+          rentParts.push(`전세 ${jeonseEok.toLocaleString("ko-KR")}억`);
+        }
+        const rentSummary = rentParts.join(" · ") || "입력 전";
+
+        const filledHighlightsCount = axiosHighlights.filter((h) =>
+          Boolean(h.headline?.trim() || h.brief?.trim())
+        ).length;
+        const highlightsSummary =
+          filledHighlightsCount > 0 ? `장점 ${filledHighlightsCount}건` : "입력 전";
+
+        const photoCount = Math.max(photoEntries.length, photoNames.length);
+        const photoSummary = photoCount > 0 ? `사진 ${photoCount}장` : "없음";
+
+        const accordionSteps: ReadonlyArray<{
+          key: ImEditorTabKey;
+          label: string;
+          srLabel: string;
+          summary: string;
+          done: boolean;
+        }> = [
           {
             key: "specs",
-            testId: "im-editor-tab-specs",
-            label: "1. 기본정보",
+            label: "1. 주소",
             srLabel: "1단계 표지·기본정보",
+            summary: specsSummary,
             done: Boolean(address.trim() && askingPriceManwon > 0),
           },
           {
             key: "rentroll",
-            testId: "im-editor-tab-rentroll",
-            label: "2. 임대현황",
+            label: "2. 임대",
             srLabel: "2단계 층별 임대현황",
+            summary: rentSummary,
             done: rentRoll.some(
               (r) =>
                 (r.depositManwon || 0) > 0 ||
                 (r.monthlyRentManwon || 0) > 0 ||
-                r.status === "owner"
+                r.status === "owner" ||
+                r.status === "jeonse"
             ),
           },
           {
             key: "axios_brief",
-            testId: "im-editor-tab-axios_brief",
-            label: "3. 핵심장점",
+            label: "3. 장점",
             srLabel: "3단계 장점 3가지",
-            done:
-              axiosHighlights.filter((h) => h.headline.trim().length > 0).length >= 3,
+            summary: highlightsSummary,
+            done: axiosHighlights.filter((h) => h.headline.trim().length > 0).length >= 3,
           },
           {
             key: "media_publish",
-            testId: "im-editor-tab-media_publish",
-            label: "4. 사진 넣고 완성",
+            label: "4. 사진",
             srLabel: "4단계 사진·위치·만들기",
-            done: photoNames.length > 0 || photoEntries.length > 0,
+            summary: photoSummary,
+            done: photoCount > 0,
           },
-        ]}
-      />
+        ];
+
+        return (
+          <div
+            data-testid="im-editor-primary-tabs"
+            data-accordion="im-4line"
+            role="tablist"
+            aria-label="IM 작성 단계"
+            className={`${
+              useStreamlinedMobileChrome ? "hidden lg:block" : ""
+            } sticky top-0 z-20 rounded-xl border border-[#CBD5E1] bg-white/95 backdrop-blur-sm p-1.5 shadow-sm`}
+          >
+            <div data-testid="im-4line-accordion" className="grid grid-cols-1 gap-1">
+              {accordionSteps.map((step) => {
+                const isActive = activeEditorTab === step.key;
+                return (
+                  <button
+                    key={step.key}
+                    type="button"
+                    role="tab"
+                    data-testid={`im-editor-tab-${step.key}`}
+                    aria-selected={isActive}
+                    aria-expanded={isActive}
+                    onClick={() => {
+                      onClearActionAlert();
+                      onChangeEditorTab(step.key, "direct");
+                    }}
+                    className={`w-full min-h-[44px] flex items-center justify-between gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors cursor-pointer ${
+                      isActive
+                        ? "border-[#1D4ED8] bg-[#EFF6FF]/70 text-[#0F172A]"
+                        : "border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                          step.done
+                            ? "bg-emerald-100 text-emerald-800"
+                            : isActive
+                              ? "bg-[#1D4ED8] text-white"
+                              : "bg-[#F1F5F9] text-[#475569]"
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {step.done ? "✓" : step.label.charAt(0)}
+                      </span>
+                      <span className="text-sm font-extrabold truncate">{step.label}</span>
+                      <span className="sr-only">{step.srLabel}</span>
+                    </span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span
+                        data-testid={`im-accordion-summary-${step.key}`}
+                        className={`text-sm font-semibold tabular-nums ${
+                          isActive ? "text-[#1D4ED8]" : "text-[#475569]"
+                        }`}
+                      >
+                        {step.summary}
+                      </span>
+                      <span className="text-sm font-bold text-[#64748B]" aria-hidden="true">
+                        {isActive ? "▴" : "▾"}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── TAB 1 PANEL: ① 기본정보 (주소 조회 → 공부 제원 → 희망 매매가 → 매물 유형·표지) ── */}
       <div

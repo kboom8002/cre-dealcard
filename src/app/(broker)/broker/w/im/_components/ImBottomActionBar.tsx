@@ -122,7 +122,7 @@ export function ImBottomActionBar({
             onClick={onCopyShareLink}
             title={
               previewLifecycle === "published_dirty" && !isGenerating
-                ? "수정 내용을 고객 화면에 반영하려면 먼저 위 [변경사항 다시 올리기]를 눌러 주세요"
+                ? "수정 내용을 고객 화면에 반영하려면 먼저 위 [다시 올리기]를 눌러 주세요"
                 : undefined
             }
             className={`w-full min-h-[56px] px-3 py-2 rounded-lg font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${

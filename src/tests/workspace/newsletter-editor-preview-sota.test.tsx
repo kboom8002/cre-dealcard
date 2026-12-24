@@ -273,7 +273,7 @@ describe("P2 뉴스레터 에디터 미니멀리스트 인지 최적화 & 양방
     );
   });
 
-  it("5. 발행 완료 후 편집(Post-publish edit) 시 preview-causality-bar 가 published_dirty 로 전환되고 저장 버튼이 '발행본에 수정 반영'으로 바뀐다", async () => {
+  it("5. 발행 완료 후 편집(Post-publish edit) 시 preview-causality-bar 가 published_dirty 로 전환되고 저장 버튼이 '다시 올리기'로 바뀐다", async () => {
     Object.assign(navigator, {
       clipboard: { writeText: vi.fn(async () => undefined) },
     });
@@ -323,10 +323,10 @@ describe("P2 뉴스레터 에디터 미니멀리스트 인지 최적화 & 양방
       "published_dirty",
     );
     expect(screen.getByTestId("newsletter-draft-save-btn").textContent).toContain(
-      "발행본에 수정 반영",
+      "다시 올리기",
     );
 
-    // [발행본에 수정 반영] 클릭 시 서버 저장 후 다시 published_clean 으로 복귀
+    // [다시 올리기] 클릭 시 서버 저장 후 다시 published_clean 으로 복귀
     await act(async () => {
       fireEvent.click(screen.getByTestId("newsletter-draft-save-btn"));
     });

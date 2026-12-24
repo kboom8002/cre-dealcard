@@ -101,7 +101,11 @@ import {
   ImEditorHeaderActions,
   buildDuplicatedImItem,
 } from "./_components/ImEditorHeaderActions";
-import { TrendOriginLinkButton } from "@/components/trends/TrendHandoffBridge";
+import { RotateCcw, TrendingUp } from "lucide-react";
+import {
+  ContextualMarketTrendsDrawer,
+  type ContextualTrendInsertPayload,
+} from "@/components/workspace/ContextualMarketTrendsDrawer";
 import { IM_R4_STEP_PRIMARY } from "./_lib/r4-flags";
 
 const ImSlideVisualCard = dynamic(
@@ -4173,9 +4177,9 @@ function ImWorkspaceInner() {
   const generateButtonLabel = isGenerating
     ? "제안서(IM) 만드는 중…"
     : previewLifecycle === "published_dirty"
-    ? "변경사항 제안서(IM)에 반영"
+    ? "다시 올리기"
     : previewLifecycle === "published_clean"
-    ? "고객 화면 다시 반영"
+    ? "다시 올리기"
     : isCurrentSampleIm
     ? "서교동 체험 제안서 만들어 보기"
     : "제안서(IM) 완성 · 저장";
@@ -4586,6 +4590,84 @@ function ImWorkspaceInner() {
     await handleReclusterImAxios();
   };
 
+  const [trendsDrawerOpen, setTrendsDrawerOpen] = useState(false);
+  const [lastDrawerInsertLabel, setLastDrawerInsertLabel] = useState<string | null>(null);
+  const [imDrawerTrendNote, setImDrawerTrendNote] = useState<string>("");
+  const [drawerPrevSnapshot, setDrawerPrevSnapshot] = useState<{
+    axiosHighlights: ImAxiosHighlight[];
+    imDrawerTrendNote: string;
+  } | null>(null);
+
+  const handleUndoDrawerTrendIm = useCallback(() => {
+    if (!drawerPrevSnapshot) return;
+    setAxiosHighlights(drawerPrevSnapshot.axiosHighlights);
+    setImDrawerTrendNote(drawerPrevSnapshot.imDrawerTrendNote);
+    setLastDrawerInsertLabel(null);
+    setDrawerPrevSnapshot(null);
+    syncCurrentItemPatch({ axiosHighlights: drawerPrevSnapshot.axiosHighlights });
+  }, [drawerPrevSnapshot, syncCurrentItemPatch]);
+
+  const handleInsertTrendToIm = useCallback(
+    (payload: ContextualTrendInsertPayload) => {
+      const prevHighlights = axiosHighlights.map((h) => ({
+        ...h,
+        bullets: [...(h.bullets || [])],
+      }));
+      const prevNote = imDrawerTrendNote;
+      setDrawerPrevSnapshot({
+        axiosHighlights: prevHighlights,
+        imDrawerTrendNote: prevNote,
+      });
+
+      const targetIdx = Math.min(2, Math.max(0, axiosHighlights.length - 1));
+      const nextHighlights =
+        axiosHighlights.length > 0
+          ? axiosHighlights.map((h, idx) => {
+              if (idx !== targetIdx) return h;
+              const hasHeadline = Boolean(h.headline?.trim());
+              const existingBullets = Array.isArray(h.bullets) ? h.bullets : [];
+              const nextBullets = existingBullets.includes(payload.formattedSnippet)
+                ? existingBullets
+                : [...existingBullets, payload.formattedSnippet];
+              return hasHeadline
+                ? { ...h, bullets: nextBullets }
+                : {
+                    ...h,
+                    headline: payload.headline || payload.label,
+                    brief: payload.formattedSnippet,
+                    bullets: nextBullets,
+                  };
+            })
+          : [
+              {
+                id: `trend-${payload.topicKey}`,
+                tone: "sky" as const,
+                headline: payload.headline || payload.label,
+                brief: payload.formattedSnippet,
+                bullets: [payload.formattedSnippet],
+              },
+            ];
+
+      setAxiosHighlights(nextHighlights);
+      setImDrawerTrendNote(payload.formattedSnippet);
+      setLastDrawerInsertLabel(payload.label);
+      syncCurrentItemPatch({ axiosHighlights: nextHighlights });
+      showUndoToast({
+        message: `${payload.label} 근거를 핵심 장점 메모에 반영했습니다.`,
+        variant: "success",
+        undoLabel: "되돌리기",
+        undoAction: () => {
+          setAxiosHighlights(prevHighlights);
+          setImDrawerTrendNote(prevNote);
+          setLastDrawerInsertLabel(null);
+          setDrawerPrevSnapshot(null);
+          syncCurrentItemPatch({ axiosHighlights: prevHighlights });
+        },
+      });
+    },
+    [axiosHighlights, imDrawerTrendNote, showUndoToast, syncCurrentItemPatch]
+  );
+
   return (
     <>
       <WorkspaceShell
@@ -4595,11 +4677,7 @@ function ImWorkspaceInner() {
         mobileStartOnList={
           !searchParams.get("tab") && !buildingIdParam && !isFreshParam
         }
-        defaultRailCollapsed={
-          activeEditorTab === "rentroll" ||
-          tabParam === "editor" ||
-          tabParam === "rentroll-deck"
-        }
+        defaultRailCollapsed={tabParam !== "list"}
         editorScrollResetKey={`${selectedId}:${activeEditorTab}:${navSeq}`}
         suppressEditorScrollReset={
           navReason === "error-jump" ||
@@ -4617,13 +4695,13 @@ function ImWorkspaceInner() {
                 steps: [
                   {
                     key: "specs",
-                    shortLabel: "기본정보",
-                    label: "1. 기본정보·매가",
+                    shortLabel: "주소",
+                    label: "1. 주소·매가",
                     done: Boolean(address.trim() && askingPriceManwon > 0),
                   },
                   {
                     key: "rentroll",
-                    shortLabel: "임대현황",
+                    shortLabel: "임대",
                     label: "2. 임대 현황(렌트롤)",
                     done: rentRoll.some((r) =>
                       Boolean(
@@ -4635,7 +4713,7 @@ function ImWorkspaceInner() {
                   },
                   {
                     key: "axios_brief",
-                    shortLabel: "핵심장점",
+                    shortLabel: "장점",
                     label: "3. 핵심 장점(3가지)",
                     done: axiosHighlights.some((h) =>
                       Boolean(h.headline?.trim() || h.brief?.trim())
@@ -4643,7 +4721,7 @@ function ImWorkspaceInner() {
                   },
                   {
                     key: "media_publish",
-                    shortLabel: "사진·완성",
+                    shortLabel: "사진",
                     label: "4. 사진 · 완성 확인",
                     done: photoEntries.length > 0,
                   },
@@ -4663,12 +4741,16 @@ function ImWorkspaceInner() {
                 </p>
               </div>
               <div className="flex flex-col gap-1.5">
-                <TrendOriginLinkButton
-                  sourceWorkspace="im"
-                  label="주변 실거래 보기"
-                  draftId={currentItem.id}
-                  returnPath={`/broker/w/im?buildingId=${encodeURIComponent(currentItem.buildingId)}`}
-                />
+                <button
+                  type="button"
+                  data-testid="im-overflow-open-trends-drawer-btn"
+                  data-close-overflow-menu="true"
+                  onClick={() => setTrendsDrawerOpen(true)}
+                  className="w-full min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 text-left text-sm font-bold text-[#334155] cursor-pointer"
+                >
+                  <TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>시장동향</span>
+                </button>
                 <button
                   type="button"
                   data-testid="im-overflow-duplicate-btn"
@@ -4815,6 +4897,7 @@ function ImWorkspaceInner() {
               currentItem={currentItem}
               onDuplicate={handleDuplicateIm}
               onDelete={handleDeleteIm}
+              onOpenTrendsDrawer={() => setTrendsDrawerOpen(true)}
             />
           )
         }
@@ -5082,6 +5165,27 @@ function ImWorkspaceInner() {
                   </button>
                 </div>
               )}
+            {imDrawerTrendNote && (
+              <div
+                data-testid="im-drawer-trend-undo-bar"
+                className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950"
+              >
+                <span className="font-semibold truncate">
+                  시장동향 근거 반영됨 · {imDrawerTrendNote}
+                </span>
+                {drawerPrevSnapshot && (
+                  <button
+                    type="button"
+                    data-testid="im-drawer-trend-undo-btn"
+                    onClick={handleUndoDrawerTrendIm}
+                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-emerald-400 bg-white px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    <span>되돌리기</span>
+                  </button>
+                )}
+              </div>
+            )}
             <ImEditorPanels
             currentItem={currentItem}
             selectedId={selectedId}
@@ -5745,6 +5849,16 @@ function ImWorkspaceInner() {
           });
           void handleQuickGenerate();
         }}
+      />
+
+      <ContextualMarketTrendsDrawer
+        open={trendsDrawerOpen}
+        onClose={() => setTrendsDrawerOpen(false)}
+        contextHintText={address || currentItem?.title || ""}
+        workspace="im"
+        onInsertFact={handleInsertTrendToIm}
+        onUndoLastInsert={drawerPrevSnapshot ? handleUndoDrawerTrendIm : null}
+        lastInsertedLabel={lastDrawerInsertLabel}
       />
     </>
   );
