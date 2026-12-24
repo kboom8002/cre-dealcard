@@ -478,8 +478,8 @@ export function ContextualMarketTrendsDrawer({
                       </div>
                     )}
 
-                    {/* 3행: 자연어 출처·기준일 + 액션 버튼 */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9]">
+                    {/* 3행: 자연어 출처·기준일(독립 행) + 우측 정렬 액션 버튼 */}
+                    <div className="flex flex-col gap-2 pt-2 border-t border-[#F1F5F9]">
                       <span className="text-sm font-medium text-[#64748B] break-keep">
                         {unavailable
                           ? isProvisionalAgg
@@ -491,7 +491,7 @@ export function ContextualMarketTrendsDrawer({
                             ? `${item.naturalCitation ?? dateStampLabel} · 신고 기한 내 잠정`
                             : item.naturalCitation ?? dateStampLabel}
                       </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center justify-end gap-1.5">
                         {workspace === "magazine" && !unavailable && (
                           <button
                             type="button"

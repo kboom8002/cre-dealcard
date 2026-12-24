@@ -173,7 +173,7 @@ describe("CREDEAL R2.2 Market Trends UI & Workspace Bridges (U01–U12)", () => 
     });
 
     expect(container.querySelector('[data-testid="home-doors-grid"]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-testid^="home-door-"]')).toHaveLength(4);
+    expect(container.querySelectorAll('[data-testid="home-doors-grid"] > a[data-testid^="home-door-"]')).toHaveLength(4);
     expect(container.querySelector('[data-testid="home-task-trends"]')).toBeNull();
     expect(container.querySelector('[data-testid="home-primary-context-bar"]')).not.toBeNull();
 

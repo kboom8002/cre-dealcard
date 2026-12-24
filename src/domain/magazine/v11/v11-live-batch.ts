@@ -72,12 +72,18 @@ function resolvePeriodBounds(cadence: "daily" | "weekly" | "monthly", kstToday: 
   return [start, kstToday];
 }
 
-const OFF_TOPIC_NEWS_RE = /(카드사|무이자\s*할부|가스라이팅|민법\s*개정|나랏빚|세종\s*이전|반도체\s*호황|원\/달러\s*환율|증시|코스피|비트코인|노사\s*합의|임금.*인상|파업\s*철회|열차\s*운행)/;
+const OFF_TOPIC_NEWS_RE = /(카드사|무이자\s*할부|가스라이팅|민법\s*개정|나랏빚|세종\s*이전|반도체\s*호황|원\/달러\s*환율|증시|코스피|비트코인|노사\s*합의|노사.*임금|임금.*인상|파업\s*철회|열차\s*운행)/;
+const HARD_OFF_TOPIC_LABOR_RE = /(?:노사.*(?:합의|임금|협상|파업|교섭)|임금\s*(?:\d+(?:\.\d+)?%\s*)?인상|단체협약|호봉\s*인상|파업\s*철회|열차\s*운행)/;
+const EXPLICIT_HQ_DEAL_RE = /사옥\s*(?:매각|매입|인수|신축|임대|거래|개발)/;
 const CRE_HIGH_SIGNAL_RE = /(빌딩|상가|오피스|호텔|공실|임대|리모델링|재건축|지구단위|매각|통건물|국고채|기준금리|일본은행|대출금리|종부세|별도합산|감정평가|상속|증여|토지|개발|복합시설|터미널|사옥|경매|공매|유찰)/;
 
 export function isHighValueCreNews(row: RawNewsRow): boolean {
   const text = `${row.title ?? ""} ${row.summary ?? ""}`.trim();
   if (!text) return false;
+  // 순수 노사·임금 합의 기사는 '서울사옥'·'부동산' 부속 키워드가 있어도 무조건 차단
+  if (HARD_OFF_TOPIC_LABOR_RE.test(text) && !EXPLICIT_HQ_DEAL_RE.test(String(row.title ?? ""))) {
+    return false;
+  }
   if (OFF_TOPIC_NEWS_RE.test(text) && !/(빌딩|상가|오피스|호텔|공실|통건물|부동산|재건축|종부세)/.test(text)) {
     return false;
   }

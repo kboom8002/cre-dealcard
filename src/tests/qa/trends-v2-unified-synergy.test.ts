@@ -4,6 +4,7 @@ import { buildCompactRegionalFactSheet, buildLiveTrendAnalyses, resolveDynamicTx
 import { buildRentalRowsFromRoneMacro, detectTrendMarketSignals } from "@/domain/trends/unified-market-snapshot";
 import { composePbKakaoBrief, composeTrendBrokerComment, composeTrendV115Card } from "@/domain/trends/asset-composer";
 import { isHighValueCreNews } from "@/domain/magazine/v11/v11-live-batch";
+import { isCreRelevantArticle } from "@/domain/magazine/news-channels";
 
 describe("Market Trends v2.0 & Newsletter v11.5 Unified Synergy", () => {
   it("resolves sigungu_code via 3-tier fallback (sigungu_code -> raw_data.sigunguCode -> district)", () => {
@@ -206,8 +207,45 @@ describe("Market Trends v2.0 & Newsletter v11.5 Unified Synergy", () => {
     expect(sheet.items[0]?.v115CardAsset?.v115?.kpiItems.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("blocks non-CRE labor dispute headlines such as Korail wage agreements", () => {
-    expect(isHighValueCreNews({ title: "코레일 노사 임금 인상 잠정 합의…열차 운행 정상화", summary: "철도 파업 철회" })).toBe(false);
+  it("blocks non-CRE labor dispute headlines including Korail Seoul HQ keyword bypass", () => {
+    const korail = {
+      title: "코레일 노사 임금 3.5% 인상 합의…서울사옥 앞 농성 해제",
+      summary: "철도공사 노사 임금 협상 및 단체협약 잠정 타결",
+    };
+    expect(isHighValueCreNews(korail)).toBe(false);
+    expect(isCreRelevantArticle(korail)).toBe(false);
     expect(isHighValueCreNews({ title: "강남 테헤란로 오피스 빌딩 850억 원 통매각 완료", summary: "평당가 신고가" })).toBe(true);
+    expect(isHighValueCreNews({ title: "을지로 중견기업 서울사옥 420억 원 매각 추진", summary: "CBD 오피스 거래" })).toBe(true);
+  });
+
+  it("formats positive tx delta with '+' sign and marks zero settled_30d deals as no_data", () => {
+    const asOfIso = "2026-12-24T00:00:00.000Z";
+    const positiveRows: TrendRawTransaction[] = [
+      { sigungu_code: "11440", transaction_date: "2026-10-05", transaction_price: 5_000_000_000, building_type: "일반" },
+      { sigungu_code: "11440", transaction_date: "2026-11-05", transaction_price: 13_235_000_000, building_type: "일반" },
+    ];
+    const posDetails = buildLiveTrendAnalyses({
+      regionKey: "mapo",
+      asOfIso,
+      windowMode: "settled_30d",
+      transactionsOverride: positiveRows,
+      syntheticFallbackAllowed: false,
+    });
+    const posTx = posDetails.find((d) => d.topicKey === "tx_concentration")!;
+    expect(posTx.kpis[0]?.deltaText).toContain("+164.7%");
+
+    const zeroCurrentRows: TrendRawTransaction[] = [
+      { sigungu_code: "11710", transaction_date: "2026-10-05", transaction_price: 8_000_000_000, building_type: "일반" },
+    ];
+    const zeroDetails = buildLiveTrendAnalyses({
+      regionKey: "songpa",
+      asOfIso,
+      windowMode: "settled_30d",
+      transactionsOverride: zeroCurrentRows,
+      syntheticFallbackAllowed: false,
+    });
+    const zeroTx = zeroDetails.find((d) => d.topicKey === "tx_concentration")!;
+    expect(zeroTx.availabilityState).toBe("no_data");
+    expect(zeroTx.kpis[0]?.value).toBe("거래 없음");
   });
 });

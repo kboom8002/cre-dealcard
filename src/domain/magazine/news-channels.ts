@@ -354,6 +354,10 @@ export function isFactlessOrUnderSpecifiedStub(title: string, summary: string): 
 const NON_CRE_CSR_AND_FOOD_NOISE_RE =
   /유산기부|기부\s*협약|사회공헌|감염질환재단|장학재단|식품가|이색\s*간식|크리스마스\s*(?:맞은|케이크|디저트|선물)|신제품\s*출시|겨울\s*간식|디지몬|포켓몬|애니메이션\s*전시|캐릭터\s*(?:전시|팝업)|어드벤처\s*전시/i;
 
+/** 노사·임금 협상·파업 등 비-CRE 기사 ('서울사옥' 부속 표기로 우회되지 않도록 무조건 차단) */
+const NON_CRE_LABOR_DISPUTE_NOISE_RE =
+  /(?:노사.*(?:합의|임금|협상|파업|교섭)|임금\s*(?:\d+(?:\.\d+)?%\s*)?인상|단체협약|호봉\s*인상|파업\s*철회|열차\s*운행)/i;
+
 /** 정비사업·재개발 시공사 선정 및 건설사 누적 수주 홍보 (근린생활시설 부속 표기로 우회되지 않도록 무조건 차단) */
 const CONTRACTOR_REDEV_AWARD_NOISE_RE =
   /(?:도시)?정비사업\s*(?:수주|시공권|누적\s*수주|\d+(?:\.\d+)?조)|시공권\s*(?:수주|확보)|재개발(?:을)?\s*수주|재개발\s*사업\s*총회|시공[자사]로\s*선정|\d+구역\s*(?:재개발\s*)?수주|누적\s*수주(?:액|\s*\d+조)/i;
@@ -424,6 +428,12 @@ export function isCreRelevantArticle(item: {
     return false;
   }
   if (NON_CRE_GOSSIP_RE.test(combined)) {
+    return false;
+  }
+  if (
+    NON_CRE_LABOR_DISPUTE_NOISE_RE.test(combined) &&
+    !/사옥\s*(?:매각|매입|인수|신축|임대|거래|개발)/.test(title)
+  ) {
     return false;
   }
   if (PROMO_PR_NOISE_RE.test(combined)) {
