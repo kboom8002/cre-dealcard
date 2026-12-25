@@ -13,6 +13,7 @@ import { createClient } from '@supabase/supabase-js';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import sharp from 'sharp';
 import AdmZip from 'adm-zip';
+import { extractImDisclosurePolicyFromBody } from '@/domain/building/mobile-im/disclosure-policy';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
@@ -844,9 +845,17 @@ async function main() {
         const res = await incogPage.goto(webImUrl, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => null);
         webImStatus = res?.status() || 0;
         await incogPage.waitForTimeout(1500);
-        const probe = await incogPage.evaluate(() => {
+        // 헌법 §1: Web IM은 기본 상세 공개(번지·건물명 허용). 매도인 번호는 영구 차단.
+        // 문서에 저장된 공개 정책이 hideAddressDetail이면 번지·건물명도 없어야 한다.
+        let imHideAddressDetail = false;
+        if (imDocId) {
+          const { data: docRow } = await sb.from('document_objects').select('body').eq('id', imDocId).maybeSingle();
+          imHideAddressDetail = Boolean(extractImDisclosurePolicyFromBody(((docRow as any)?.body || {}) as Record<string, any>).hideAddressDetail);
+        }
+        const probe = await incogPage.evaluate((hideAddr: boolean) => {
           const text = document.body?.innerText || '';
-          const leaks = text.match(/395-12|청림빌딩|010-9999-8888/g) || [];
+          const leakRe = hideAddr ? /395-12|청림빌딩|010-9999-8888/g : /010-9999-8888/g;
+          const leaks = text.match(leakRe) || [];
           const btns = Array.from(document.querySelectorAll('a, button')).filter((el) =>
             /전화로 물어보기|자세한 자료 받기|간편 문의|자료 요청/.test((el.textContent || '').trim()),
           );
@@ -856,7 +865,7 @@ async function main() {
             leaks,
             maxH,
           };
-        });
+        }, imHideAddressDetail);
         webImOverflow = probe.overflow;
         webImLeaks = probe.leaks;
         webImCtaMaxH = probe.maxH;
@@ -963,7 +972,7 @@ async function main() {
       await page.screenshot({ path: path.join(OUT_DIR, '05-inbox-pending.png'), fullPage: false });
       const inboxCheck = await page.evaluate(() => ({
         hasRequester: /김매수/.test(document.body?.innerText || ''),
-        hasApproveBtn: /승인하고 고객에게 제안서 열어주기|문의 확인 후 답장하기/.test(document.body?.innerText || ''),
+        hasApproveBtn: /님 열람 승인|승인하고 고객에게 제안서 열어주기|문의 확인 후 답장하기/.test(document.body?.innerText || ''),
       }));
 
       // Approve gate request via real PATCH API
