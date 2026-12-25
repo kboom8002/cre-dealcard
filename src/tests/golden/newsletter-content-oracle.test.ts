@@ -378,10 +378,10 @@ describe('Layer B · 뉴스레터 8대 골든 × 4종 산출물 콘텐츠 적합
     });
 
     expect(email.html).toContain('주간 부동산 브리핑');
-    expect(email.html).toContain('임대수익률(Cap Rate)');
+    expect(email.html).toContain('자본환원율(Cap Rate)');
     expect(email.html).toContain('순영업소득(NOI)');
     expect(kakao.text).toContain('이번 주 매거진이 도착했습니다.');
-    expect(kakao.text).toContain('연 임대수익률(Cap Rate)');
+    expect(kakao.text).toContain('자본환원율(Cap Rate)');
   });
 
   it('NL-G3: 일간 무매물 브리핑 — 공적장부 미검증 배지 정직 생략 + 일간 주기 4종 정합', () => {

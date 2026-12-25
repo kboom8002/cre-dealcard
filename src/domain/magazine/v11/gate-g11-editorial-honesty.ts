@@ -12,6 +12,16 @@
  */
 
 import {
+  AI_ABSTRACT_HEADLINE_ENDING_RE,
+  BOILERPLATE_CAN_REFLECT_ENDING_RE,
+  INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
+  PROVINCIAL_NON_METRO_NEWS_RE,
+  SELF_NEGATING_DISCLAIMER_RE,
+  SUB_EOK_FORBIDDEN_RE,
+  UNCOMMA_4DIGIT_MONEY_RE,
+  V10_ROBOTIC_BOILERPLATE_RE,
+} from "@/domain/editorial";
+import {
   PROVINCIAL_NON_METRO_RE,
   getRegionEntityPattern,
   normalizeV11RegionKey,
@@ -134,7 +144,7 @@ function checkKoreanMoneyFormat(
   findings: GateFinding[],
 ): void {
   if (!text) return;
-  const subEokRe = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?(?:\s*\/\s*평)?/g;
+  const subEokRe = new RegExp(SUB_EOK_FORBIDDEN_RE.source, "g");
   let m: RegExpExecArray | null;
   while ((m = subEokRe.exec(text)) !== null) {
     findings.push({
@@ -145,7 +155,7 @@ function checkKoreanMoneyFormat(
       location,
     });
   }
-  const uncommaRe = /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?/g;
+  const uncommaRe = new RegExp(UNCOMMA_4DIGIT_MONEY_RE.source, "g");
   while ((m = uncommaRe.exec(text)) !== null) {
     findings.push({
       gate: "G11",
@@ -157,14 +167,14 @@ function checkKoreanMoneyFormat(
   }
 }
 
-const V10_BOILERPLATE_RE = /(?:해당\s*조건을\s*)?차분히\s*확인해\s*두셔야\s*합니다/;
-const AI_ABSTRACT_HEADLINE_ENDING_RE =
+const V10_BOILERPLATE_RE = V10_ROBOTIC_BOILERPLATE_RE;
+const _LEGACY_AI_ABSTRACT_SKIP =
   /(?:의\s+)(?:간극|대조|시험|변수|잣대|비교선|간격|현장\s*검증)\s*$|(?:\.\.\.|…)\s*[^.…]{0,20}(?:의\s*)?(?:간극|대조|시험|변수|잣대|비교선|현장\s*검증)\s*$/;
-const INLINE_MEDIA_OR_REPORTED_PASSIVE_RE =
+const _LEGACY_INLINE_MEDIA_SKIP =
   /(?:사례가|것으로|내용이)\s*보도됐습니다|라고\s*(?:소개됐습니다|보도했습니다|전했습니다)|(?:조선비즈|뉴시스|연합뉴스|한국경제|매일경제|서울경제|이데일리|머니투데이|아시아경제|파이낸셜뉴스|헤럴드경제|중부일보|SR타임스|SRTIMES)(?:는|가|에\s*따르면|의\s*보도에\s*따르면)\s/;
-const SELF_NEGATING_DISCLAIMER_RE =
+const _LEGACY_DISCLAIMER_SKIP =
   /(?:담보대출\s*금리와는|빌딩\s*(?:담보)?대출과는|상업용\s*빌딩과는)\s*별개입니다|주택\s*사례이므로[^.]{0,24}적용할\s*수는?\s*없습니다|일반화할\s*수는?\s*없지만/;
-const BOILERPLATE_CAN_REFLECT_RE =
+const BOILERPLATE_CAN_REFLECT_RE = BOILERPLATE_CAN_REFLECT_ENDING_RE; const _LEGACY_REFLECT_SKIP =
   /(?:진입가|협상|매입가|매수가)(?:나\s*협상|과\s*협상)?에\s*반영할\s*수\s*있습니다\.?\s*$/;
 
 function normalizeHeadlineForDupCheck(s: string): string {

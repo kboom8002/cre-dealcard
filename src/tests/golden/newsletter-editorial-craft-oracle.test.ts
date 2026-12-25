@@ -324,7 +324,7 @@ describe('부동산 뉴스(매거진) 구성·카피 상용화 골든 스위트 
     expect(glossedOnce).toContain('담보인정비율(LTV)');
     expect(glossedOnce).toContain('부채상환비율(DSCR)');
     expect(glossedOnce).toContain('25bp(베이시스포인트)');
-    expect(glossedOnce).toContain('연 임대수익률(Cap Rate)');
+    expect(glossedOnce).toContain('자본환원율(Cap Rate)');
     expect(glossedOnce).toContain('전년 대비(YoY)');
     expect(glossedOnce).toContain('전분기 대비(QoQ)');
 

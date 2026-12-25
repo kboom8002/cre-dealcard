@@ -9,6 +9,7 @@
  * 클라이언트·서버 공용 순수 모듈 (Node 전용 import 금지).
  */
 
+import { evaluateCreNewsHardOffTopic } from "@/domain/editorial";
 import type {
   ClusterSourceEntry,
   NewsLicenseKind,
@@ -430,10 +431,7 @@ export function isCreRelevantArticle(item: {
   if (NON_CRE_GOSSIP_RE.test(combined)) {
     return false;
   }
-  if (
-    NON_CRE_LABOR_DISPUTE_NOISE_RE.test(combined) &&
-    !/사옥\s*(?:매각|매입|인수|신축|임대|거래|개발)/.test(title)
-  ) {
+  if (evaluateCreNewsHardOffTopic({ title, summary }).blocked) {
     return false;
   }
   if (PROMO_PR_NOISE_RE.test(combined)) {
@@ -466,24 +464,6 @@ export function isCreRelevantArticle(item: {
       title,
     ) ||
     /리그테이블/i.test(title)
-  ) {
-    return false;
-  }
-  if (
-    /(?:저축은행.*적자|페퍼저축은행|카드사.*실적|저축은행\s*중금리|중금리\s*대출\s*상한|서민\s*금리|햇살론|사잇돌|카드론|현금서비스|가계\s*신용대출)/i.test(combined) &&
-    !/상업용\s*부동산|빌딩\s*매매|꼬마빌딩|부동산\s*PF|기업\s*담보대출/i.test(title)
-  ) {
-    return false;
-  }
-  if (
-    /(?:비거주\s*1주택|실거주\s*1주택|1주택자?\s*종부세|다주택자?\s*(?:종부세|양도세|중과)|주택분\s*종부세)/i.test(combined) &&
-    !/별도합산|상업용\s*부동산|상업용\s*빌딩|꼬마빌딩|근생빌딩|오피스/i.test(combined)
-  ) {
-    return false;
-  }
-  if (
-    /(?:미\s*PCE|미국\s*PCE|미국\s*개인소비지출|미\s*소비자물가|미국\s*소비자물가|RP\s*매각|환매조건부채권\s*매각)/i.test(combined) &&
-    !/상업용\s*부동산|상업용\s*빌딩|꼬마빌딩|오피스|빌딩\s*매매/i.test(combined)
   ) {
     return false;
   }

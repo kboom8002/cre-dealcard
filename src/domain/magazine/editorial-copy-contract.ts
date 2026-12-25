@@ -10,6 +10,7 @@
  *     - 중개인 요구: 기조·문체 변별력, 무근거 수치 제거 시에도 공허 상투어 배제, 시장 스토리↔추천 매물 자연스러운 자문형 브릿지 연결.
  */
 
+import { CAP_RATE_EDITORIAL_GLOSS } from '@/domain/editorial';
 import {
   charLength,
   compressKoreanTitle,
@@ -118,8 +119,8 @@ const STANDARD_CRE_GLOSS_RULES: readonly StandardGlossRule[] = [
   {
     id: 'Cap Rate',
     termRe: /\bCap\s*Rate\b/i,
-    alreadyGlossedRe: /(?:임대수익률|환원율)\s*\(\s*Cap\s*Rate\s*\)/i,
-    replaceFirst: (s) => s.replace(/\bCap\s*Rate\b/i, '연 임대수익률(Cap Rate)'),
+    alreadyGlossedRe: /(?:자본환원율|임대수익률|환원율)\s*\(\s*Cap\s*Rate\s*\)/i,
+    replaceFirst: (s) => s.replace(/\bCap\s*Rate\b/i, CAP_RATE_EDITORIAL_GLOSS),
   },
   {
     id: 'NOI',
@@ -945,7 +946,7 @@ export function evaluateNewsletterEditorialCraft(
         ? null
         : formatMode === 'simple'
           ? '간편판에서는 humanizeBuyerCopy를 통해 영문 약어를 100% 일상 한국어로 풀어쓰세요.'
-          : '일반판에서는 첫 등장 시 "연 임대수익률(Cap Rate)", "순영업소득(NOI)"처럼 한글을 먼저 병기하세요.',
+          : `일반판에서는 첫 등장 시 "${CAP_RATE_EDITORIAL_GLOSS}", "순영업소득(NOI)"처럼 한글을 먼저 병기하세요.`,
     });
   }
 

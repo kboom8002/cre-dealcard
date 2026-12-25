@@ -9,6 +9,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { formatCrePyUnitPriceFromKrw } from "@/domain/editorial";
 import {
   countNfcCodepoints,
   fitAdviceToRemainingBudget,
@@ -841,14 +842,7 @@ export function buildLiveTrendAnalyses(
     landPyCount >= 1 &&
     ledger2.currentAgg.medianLandPricePerPyungKrw !== null;
   const landPySmall = landPyCount < 5;
-  const formatUnitPy = (krw: number | null): string => {
-    if (krw === null || !Number.isFinite(krw) || krw <= 0) return "보류";
-    if (krw >= 100_000_000) {
-      const eok = krw / 100_000_000;
-      return `${eok >= 10 ? Math.round(eok).toLocaleString("ko-KR") : eok.toFixed(1)}억 원/평`;
-    }
-    return `${Math.round(krw / 10_000).toLocaleString("ko-KR")}만 원/평`;
-  };
+  const formatUnitPy = (krw: number | null): string => formatCrePyUnitPriceFromKrw(krw);
   const landPyDisplay = hasLandPy
     ? landPyCount === 1
       ? `${formatUnitPy(ledger2.currentAgg.medianLandPricePerPyungKrw)} (단일 1건)`

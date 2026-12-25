@@ -20,6 +20,15 @@ import dotenv from "dotenv";
 import sharp from "sharp";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { chromium, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import {
+  AI_ABSTRACT_HEADLINE_ENDING_RE,
+  BOILERPLATE_CAN_REFLECT_ANYWHERE_RE,
+  INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
+  PUBLISHED_COPY_OFF_TOPIC_LEAK_RE,
+  SELF_NEGATING_DISCLAIMER_RE,
+  SUB_EOK_FORBIDDEN_RE,
+  hasImBoilerplateCopy,
+} from "@/domain/editorial";
 import { buildCompactRegionalFactSheet, buildLiveTrendAnalyses } from "@/domain/trends/analysis-engine";
 import { composePbKakaoBrief } from "@/domain/trends/asset-composer";
 import { loadUnifiedRegionalMarketSnapshot } from "@/domain/trends/unified-market-snapshot";
@@ -550,18 +559,20 @@ async function main() {
         textHtml: row ? renderNewsletterHtml(row) : "",
         checks: row
           ? [
-              { label: "0.xx억 표기 없음", pass: !/(?<![\d,])0\.\d+\s*억/.test(allText), detail: "" },
+              { label: "0.xx억 표기 없음", pass: !SUB_EOK_FORBIDDEN_RE.test(allText), detail: "" },
               {
                 label: "가변 적격 카드 편성(1~4장)",
                 pass: issues.length >= 1 && issues.length <= 4,
                 detail: `${issues.length}장`,
               },
-              { label: "비부동산 노사·임금·서민중금리 기사 없음", pass: !/노사.*(합의|임금|협상)|임금\s*(\d+(\.\d+)?%\s*)?인상|저축은행\s*중금리|중금리\s*대출\s*상한/.test(allText), detail: "" },
+              { label: "비부동산 노사·임금·서민중금리 기사 없음", pass: !PUBLISHED_COPY_OFF_TOPIC_LEAK_RE.test(allText), detail: "" },
               {
                 label: "3/3 합의 AI 냄새(보도됐습니다·별개입니다·추상종결) 없음",
                 pass:
-                  !/(?:사례가|것으로)\s*보도됐습니다|담보대출\s*금리와는\s*별개입니다/.test(allText) &&
-                  !/(?:의\s+)(?:간극|대조|시험|변수|현장\s*검증)\s*$/.test(String(row.headline ?? "").trim()),
+                  !INLINE_MEDIA_OR_REPORTED_PASSIVE_RE.test(allText) &&
+                  !SELF_NEGATING_DISCLAIMER_RE.test(allText) &&
+                  !BOILERPLATE_CAN_REFLECT_ANYWHERE_RE.test(allText) &&
+                  !AI_ABSTRACT_HEADLINE_ENDING_RE.test(String(row.headline ?? "").trim()),
                 detail: "",
               },
             ]
@@ -815,7 +826,7 @@ async function main() {
             },
             {
               label: "3/3 합의: 만능 상투어(주요 도로 인접/사옥·가치개선) 없음",
-              pass: !/주요\s*도로\s*인접\s*입지|사옥·가치개선\s*활용\s*검토\s*가능/.test(devPoints.join(" ")),
+              pass: devPoints.every((pt) => !hasImBoilerplateCopy(pt)),
               detail: "",
             },
             { label: "가로 넘침 0px", pass: devIm.webIm.overflowPx === 0, detail: `${devIm.webIm.overflowPx}px` },

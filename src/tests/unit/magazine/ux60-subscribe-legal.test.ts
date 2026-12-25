@@ -219,7 +219,7 @@ describe('U-F1-08 & C-11~C-15: 이메일·알림톡 모바일 반응형 + 영문
 
   it('expandCreTermsFirstOccurrence: Cap Rate / NOI 첫 등장 시 한글 설명을 자동 병기한다', () => {
     const s = expandCreTermsFirstOccurrence('성수동 꼬마빌딩 평균 Cap Rate는 4.2%이며 NOI 상승세가 뚜렷합니다.');
-    expect(s).toContain('연 임대수익률(Cap Rate)');
+    expect(s).toContain('자본환원율(Cap Rate)');
     expect(s).toContain('순영업소득(NOI)');
     // 이미 병기된 문구는 중복 병기하지 않음
     expect(expandCreTermsFirstOccurrence(s)).toBe(s);
@@ -249,7 +249,7 @@ describe('U-F1-08 & C-11~C-15: 이메일·알림톡 모바일 반응형 + 영문
 
     expect(rendered.html).toContain('class="mag-container" width="100%"');
     expect(rendered.html).toContain('max-width:600px');
-    expect(rendered.html).toContain('연 임대수익률(Cap Rate)');
+    expect(rendered.html).toContain('자본환원율(Cap Rate)');
     expect(rendered.html).toContain('순영업소득(NOI)');
     expect(rendered.html).toContain('이번 호 주목 매물');
     expect(rendered.html).toContain('이번 호 추천 매물');
@@ -269,7 +269,7 @@ describe('U-F1-08 & C-11~C-15: 이메일·알림톡 모바일 반응형 + 영문
       unsubscribeUrl: unsubUrl,
       isAd: true,
     });
-    expect(kakao.text).toContain('연 임대수익률(Cap Rate)');
+    expect(kakao.text).toContain('자본환원율(Cap Rate)');
     expect(kakao.text).toContain('순영업소득(NOI)');
   });
 

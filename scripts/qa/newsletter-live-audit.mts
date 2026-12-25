@@ -14,6 +14,16 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import {
+  AI_ABSTRACT_HEADLINE_ENDING_RE,
+  BOILERPLATE_CAN_REFLECT_ANYWHERE_RE,
+  INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
+  SELF_NEGATING_DISCLAIMER_RE,
+  SUB_EOK_FORBIDDEN_RE,
+  UNCOMMA_4DIGIT_MONEY_RE,
+  V10_ROBOTIC_BOILERPLATE_RE,
+} from "../../src/domain/editorial/cre-editorial-lexicon-ssot";
+import { PUBLISHED_COPY_OFF_TOPIC_LEAK_RE } from "../../src/domain/editorial/cre-news-relevance-ssot";
 import { runV11LiveEditionGeneration } from "../../src/domain/magazine/v11/v11-live-batch";
 import {
   resolvePeriodKeyForCadence,
@@ -35,15 +45,15 @@ const ALL_REGIONS: readonly V10EnsembleRegionKey[] = [
   "seoul_all",
 ] as const;
 
-const SUB_EOK_RE = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?(?:\s*\/\s*평)?/;
-const UNCOMMA_MONEY_RE = /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?/;
-const V10_BOILERPLATE_RE = /(?:해당\s*조건을\s*)?차분히\s*확인해\s*두셔야\s*합니다/;
-const AI_ABSTRACT_HEADLINE_RE =
-  /(?:의\s*)?(?:간극|대조|시험|변수|잣대|비교선|간격|현장\s*검증)\s*[.!?…]*$/u;
-const INLINE_MEDIA_OR_PASSIVE_RE =
-  /(?:보도됐습니다|소개됐습니다|(?:조선비즈|한국경제|매일경제|머니투데이|서울경제|이데일리|아시아경제|파이낸셜뉴스|헤럴드경제|연합뉴스|뉴시스|뉴스1)(?:는|가|에\s*따르면))/u;
-const OFF_TOPIC_LEAK_RE =
-  /(?:저축은행\s*중금리|서민\s*금리\s*부담|비거주\s*1주택|미국?\s*(?:11월\s*)?(?:근원\s*)?(?:개인소비지출|PCE)|별개입니다|진입가(?:나\s*협상)?에\s*반영할\s*수\s*있습니다)/u;
+const SUB_EOK_RE = SUB_EOK_FORBIDDEN_RE;
+const UNCOMMA_MONEY_RE = UNCOMMA_4DIGIT_MONEY_RE;
+const V10_BOILERPLATE_RE = V10_ROBOTIC_BOILERPLATE_RE;
+const AI_ABSTRACT_HEADLINE_RE = AI_ABSTRACT_HEADLINE_ENDING_RE;
+const INLINE_MEDIA_OR_PASSIVE_RE = INLINE_MEDIA_OR_REPORTED_PASSIVE_RE;
+const OFF_TOPIC_LEAK_RE = new RegExp(
+  `(?:${PUBLISHED_COPY_OFF_TOPIC_LEAK_RE.source}|${SELF_NEGATING_DISCLAIMER_RE.source}|${BOILERPLATE_CAN_REFLECT_ANYWHERE_RE.source})`,
+  "u",
+);
 
 function parseArg(name: string): string | null {
   const prefix = `--${name}=`;

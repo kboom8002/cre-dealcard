@@ -12,6 +12,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { evaluateCreArticleEligibility } from "@/domain/editorial";
 import { R22_REGION_SCOPE_MAP, type R22CanonicalRegionKey } from "@/domain/magazine/r22-contracts";
 import { loadDiverseMacroSnapshot } from "@/domain/magazine/v11/finance-series-loader";
 import { formatKoreanWonShort, type RawMacroRow } from "@/domain/magazine/v11/fact-pack-builder";
@@ -141,9 +142,6 @@ const RONE_SERIES_KO_LABEL: Readonly<Record<string, string>> = {
   RONE_OFFICE_RENT_INDEX: "오피스 임대가격지수",
   RONE_RETAIL_RENT_INDEX: "상가 임대가격지수",
 };
-
-const NEWS_OFF_TOPIC_RE =
-  /(카드사|무이자\s*할부|가스라이팅|민법\s*개정|나랏빚|세종\s*이전|반도체\s*호황|원\/달러\s*환율|증시|코스피|비트코인|노사.*(?:합의|임금|협상|파업|교섭)|임금.*인상|단체협약|파업\s*철회|열차\s*운행)/;
 
 const REGION_NEWS_RE: Readonly<Record<string, RegExp>> = {
   gbd: /(강남|서초|역삼|테헤란로|신사동|신사역|청담|압구정|방배|논현|도산대로|삼성동|대치|교대|양재|반포|도곡)/,
@@ -564,12 +562,14 @@ export async function loadUnifiedRegionalMarketSnapshot(
       created_at?: string | null;
     }>;
 
-    const cleanedNews = newsCandidates.filter((n) => {
-      const text = `${n.title ?? ""} ${n.summary ?? ""}`.trim();
-      if (!text) return false;
-      if (NEWS_OFF_TOPIC_RE.test(text)) return false;
-      return true;
-    });
+    const cleanedNews = newsCandidates.filter(
+      (n) =>
+        evaluateCreArticleEligibility(n, {
+          targetRegionKey: regionKey,
+          requireHighSignal: true,
+          blockProvincialForMetro: true,
+        }).eligible,
+    );
 
     const scoredNews = cleanedNews
       .map((n) => {

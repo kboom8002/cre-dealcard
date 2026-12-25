@@ -18,6 +18,7 @@
  *   - 순수 함수 (LLM 호출 없음) → LLM record/replay 무영향, 결정론적.
  */
 
+import { hasImBoilerplateCopy } from '@/domain/editorial';
 import { parseStationName } from './binder/station-name';
 import { formatLinesLabel, resolveMergedStations } from './station-lines';
 import { normalizeBuildingRegister } from '@/lib/external/building-register-normalize';
@@ -141,35 +142,12 @@ export interface SummaryHighlights {
   warnings?: string[];
 }
 
-// ─── 템플릿/상투 문구 탐지 ───────────────────────────────────────────────────
-const BOILERPLATE_PATTERNS: RegExp[] = [
-  /핵심\s*입지\s*및\s*교통\s*인프라\s*기반의\s*자산\s*가치가\s*형성/,
-  /현행\s*임대차\s*현황\s*및\s*공실률\s*기반/,
-  /현행\s*공법\s*여력을\s*활용한/,
-  /시세차익\s*실현이\s*유력/,
-  /자산\s*가치\s*완충\s*여력\s*확보/,
-  /자본\s*이득이\s*유력/,
-  /자가\s*소유\s*전환\s*시\s*연간\s*임대\s*비용\s*절감/,
-  /잔여\s*용적률\s*활용\s*및\s*신축\s*개발을\s*통한\s*사업\s*수익\s*실현이\s*가능/,
-  /분양\s*또는\s*통\s*매각을\s*통한\s*자본\s*회수\s*시나리오/,
-  /직영\s*운영을\s*통한\s*영업이익\(GOP\)\s*기반의\s*실질\s*수익\s*창출/,
-  /오퍼레이션\s*효율화\s*및\s*브랜드\s*가치\s*제고/,
-  /단기\s*보유\s*후\s*리밸런싱을\s*통한/,
-  /인근\s*시세\s*대비\s*합리적\s*매입가\s*확보\s*시/,
-  /핵심\s*입지\s*자산$/,
-  /안정적\s*임대수익\s*기반\s*투자\s*매물/,
-  /대중교통\s*역세권\s*접근성\s*및\s*주변\s*상업\s*인프라\s*우수/,
-  /주요\s*도로\s*인접\s*입지/,
-  /사옥·가치개선\s*활용\s*검토\s*가능/,
-];
-
+// ─── 템플릿/상투 문구 탐지 (단일 SSoT: src/domain/editorial/cre-editorial-lexicon-ssot.ts) ───
 const FORBIDDEN_GUARANTEE_RE = /보장|확정|최고|유력|확실/;
 const RULE77_FORBIDDEN_RE = /법정\s*(?:상한\s*|한도\s*)?\d+(?:\.\d+)?\s*%/g;
 
 export function isBoilerplateHighlight(text: string): boolean {
-  const t = String(text || '').trim();
-  if (!t) return true;
-  return BOILERPLATE_PATTERNS.some(re => re.test(t));
+  return hasImBoilerplateCopy(text);
 }
 
 /** 비교용 정규화 — 공백·구두점·마크다운 제거 */

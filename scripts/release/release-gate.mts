@@ -31,6 +31,7 @@ interface Step {
 const CORE_VITEST_FILES = [
   "src/tests/qa/domain-constitution.test.ts",
   "src/tests/qa/korean-cre-editorial-standard.test.ts",
+  "src/tests/qa/editorial-ssot-consistency.test.ts",
   "src/tests/qa/trends-v2-unified-synergy.test.ts",
   "src/tests/qa/track1-trends-and-newsletter-v12.test.ts",
   "src/tests/qa/wave-e3-newsletter-im-trends-drawer.test.tsx",
