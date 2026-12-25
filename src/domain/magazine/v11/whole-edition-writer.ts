@@ -11,11 +11,23 @@
 
 import { z } from "zod";
 import {
+  PASS1_TERRA_FACT_LOCK_SYSTEM_PROMPT,
   WHOLE_EDITION_SYSTEM_PROMPT_V115,
   buildWholeEditionUserPromptV115,
   type V115MarketTemp,
   type V115VoicePreset,
 } from "@/ai/prompts/v11/whole-edition-prompt-v115";
+import {
+  CRAFT_JUDGE_SYSTEM_PROMPT,
+  CRAFT_REPAIR_SYSTEM_PROMPT,
+  buildEditorialCraftRepairUserPrompt,
+  classifyRegionSovereignty,
+  craftJudgeOutputSchema,
+  evaluateCraftJudgeVerdict,
+  evaluateEditorialCraftHardBlocks,
+  type CraftGateVerdict,
+  type CraftJudgeOutput,
+} from "@/domain/editorial";
 import { formatKoreanWonShort } from "./fact-pack-builder";
 import { evaluateGateG11 } from "./gate-g11-editorial-honesty";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
@@ -83,6 +95,26 @@ export const llmWholeEditionOutputSchema = z.object({
 });
 export type LlmWholeEditionOutput = z.infer<typeof llmWholeEditionOutputSchema>;
 
+export const pass1TerraFactLockSchema = z.object({
+  leadOrderEventIds: z.array(z.string()).default([]),
+  lockedStories: z
+    .array(
+      z.object({
+        eventId: z.string(),
+        leadFactId: z.string().optional().default(""),
+        sovereignty: z.enum(["home", "adjacent", "national"]).default("home"),
+        actualPlace: z.string().default(""),
+        homeFocusFact: z.string().nullable().optional(),
+        hedge: z.string().default("확정"),
+        moneyCausalityChain: z.array(z.string()).default([]),
+        pairedBenchmarkIds: z.array(z.string()).default([]),
+        targetDocumentAndCheck: z.string().default(""),
+      }),
+    )
+    .default([]),
+});
+export type Pass1TerraFactLockOutput = z.infer<typeof pass1TerraFactLockSchema>;
+
 export interface WriteWholeEditionInput {
   cadence: "daily" | "weekly" | "monthly";
   audience: "buyer" | "owner";
@@ -99,6 +131,16 @@ export interface WriteWholeEditionInput {
     systemPrompt: string;
     userPrompt: string;
   }) => Promise<unknown>;
+  /** Pass 1 (`gpt-6.1-terra`, temp 0) 돈의 인과 체인·본권역 주어 잠금 호출기 (선택 주입 — 미주입 시 단일 Pass 동작) */
+  factLockLlmCall?: (args: {
+    systemPrompt: string;
+    userPrompt: string;
+  }) => Promise<Pass1TerraFactLockOutput | null>;
+  /** 독립 비보상 Craft 4.0 심사자 (`gpt-6.2-sol`, temp 0) 호출기 (선택 주입) */
+  craftJudgeLlmCall?: (args: {
+    systemPrompt: string;
+    userPrompt: string;
+  }) => Promise<CraftJudgeOutput | null>;
 }
 
 function buildSourceRefsForPack(pack: FactPackV11): SourceRefLink[] {
@@ -300,11 +342,24 @@ export async function writeWholeEditionV115(
 ): Promise<{
   draft: DraftV115;
   gateReport: GateEvaluationReport;
+  craftVerdict?: CraftGateVerdict;
   repaired: boolean;
 }> {
+  const hasHomeRegionCandidate = input.pack.facts.some((f) => {
+    if (f.structure === "macro" || String(f.asset ?? "").startsWith("regional_anchor_")) return false;
+    return (
+      classifyRegionSovereignty({
+        targetRegionKey: input.region,
+        factRegionKey: f.region,
+        text: `${f.place ?? ""} ${f.metric ?? ""}`,
+      }).status === "home"
+    );
+  });
+
   const factPackSummaryJson = JSON.stringify(
     {
       cutoff: input.pack.cutoff,
+      targetRegion: input.region,
       facts: input.pack.facts.map((f) => {
         const displayAmount = f.amountKrw ? formatKoreanWonShort(BigInt(f.amountKrw)) : undefined;
         const displayWonPerPy =
@@ -315,10 +370,19 @@ export async function writeWholeEditionV115(
           ? `${f.rawAreaSqm.toFixed(1)}㎡ (약 ${Math.round(f.rawAreaSqm / 3.305785)}평)`
           : undefined;
         const src = input.pack.sources.find((s) => f.sourceIds.includes(s.id));
+        const sov =
+          f.structure === "macro"
+            ? "national"
+            : classifyRegionSovereignty({
+                targetRegionKey: input.region,
+                factRegionKey: f.region,
+                text: `${f.place ?? ""} ${f.metric ?? ""}`,
+              }).status;
         return {
           id: f.id,
           eventId: f.eventId,
           region: f.region,
+          sovereignty: sov,
           place: f.place,
           asset: f.asset,
           publishedDate: src?.publishedAt.slice(0, 10),
@@ -346,6 +410,22 @@ export async function writeWholeEditionV115(
     2,
   );
 
+  // Pass 1: terra Fact & Money-Causality Lock (when injected in live pipeline)
+  let pass1FactLockJson: string | undefined;
+  if (input.factLockLlmCall) {
+    try {
+      const lockRes = await input.factLockLlmCall({
+        systemPrompt: PASS1_TERRA_FACT_LOCK_SYSTEM_PROMPT,
+        userPrompt: `권역: ${input.region} | 주기: ${input.cadence} | 독자: ${input.audience} | 기간: ${input.period[0]} ~ ${input.period[1]}\n\n[FactPack]\n${factPackSummaryJson}`,
+      });
+      if (lockRes && lockRes.lockedStories.length > 0) {
+        pass1FactLockJson = JSON.stringify(lockRes, null, 2);
+      }
+    } catch {
+      // Non-fatal: proceed directly to Pass 2 Chief Editor with canonical FactPack
+    }
+  }
+
   const userPrompt = buildWholeEditionUserPromptV115({
     audience: input.audience,
     tone: input.tone,
@@ -356,6 +436,7 @@ export async function writeWholeEditionV115(
     periodFrom: input.period[0],
     periodTo: input.period[1],
     factPackSummaryJson,
+    pass1FactLockJson,
     myMoneySummary: input.myMoneySummary,
     publishedIndexSummary: input.publishedIndexSummary,
   });
@@ -364,35 +445,147 @@ export async function writeWholeEditionV115(
     systemPrompt: WHOLE_EDITION_SYSTEM_PROMPT_V115,
     userPrompt,
   });
-  const firstParsed = llmWholeEditionOutputSchema.parse(firstRaw);
-  let draft = materializeDraftFromLlmOutput(firstParsed, input);
+  let latestParsed = llmWholeEditionOutputSchema.parse(firstRaw);
+  let draft = materializeDraftFromLlmOutput(latestParsed, input);
   let gateReport = mergeGateReports(
     evaluateGatesG01ToG06(draft, input.pack),
     evaluateGateG11(draft, input.pack),
   );
   let repaired = false;
 
-  if (gateReport.status === "BLOCK") {
-    const repairPrompt = `${userPrompt}\n\n[G01~G06·G11 차단 사유 — 위반 항목만 정확히 교정해 전체 JSON을 다시 출력하세요]\n${gateReport.findings
-      .filter((f) => f.severity === "BLOCK")
-      .map((f) => `- [${f.gate}/${f.code}] (${f.location ?? "root"}) ${f.message}`)
-      .join("\n")}`;
+  const evalDraftCraftHardBlocks = (d: DraftV115) =>
+    evaluateEditorialCraftHardBlocks({
+      kind: "newsletter",
+      regionKey: input.region,
+      hasHomeRegionCandidate,
+      coverTitle: d.cover.title.text,
+      coverLead: d.cover.lead.text,
+      briefing: d.briefing.map((b) => b.text),
+      cards: d.cards.map((c) => ({
+        id: c.id,
+        headline: c.headline.text,
+        kpiItems: c.kpiItems.map((k) => k.text),
+        zoneA: c.zoneA.text,
+        zoneB: c.zoneB.text,
+      })),
+    });
+
+  let hardCraft = evalDraftCraftHardBlocks(draft);
+
+  // Accuracy Gate BLOCK OR Deterministic Craft Hard-Block -> 1st repair
+  if (gateReport.status === "BLOCK" || !hardCraft.passed) {
+    const blockLines = [
+      ...gateReport.findings
+        .filter((f) => f.severity === "BLOCK")
+        .map((f) => `- [${f.gate}/${f.code}] (${f.location ?? "root"}) ${f.message}`),
+      ...hardCraft.defects.map(
+        (d) => `- [CRAFT/${d.code}] (${d.slot}) "${d.quote}" -> ${d.reason} (대안: ${d.suggestedPattern})`,
+      ),
+    ];
+    const repairPrompt = `${userPrompt}\n\n[정확성(G01~G11) 및 편집장 Craft 차단 사유 — 위반 슬롯만 정확히 개작해 전체 JSON을 다시 출력하세요]\n${blockLines.join("\n")}`;
     try {
       const secondRaw = await input.llmCall({
         systemPrompt: WHOLE_EDITION_SYSTEM_PROMPT_V115,
         userPrompt: repairPrompt,
       });
-      const secondParsed = llmWholeEditionOutputSchema.parse(secondRaw);
-      draft = materializeDraftFromLlmOutput(secondParsed, input);
+      latestParsed = llmWholeEditionOutputSchema.parse(secondRaw);
+      draft = materializeDraftFromLlmOutput(latestParsed, input);
       gateReport = mergeGateReports(
         evaluateGatesG01ToG06(draft, input.pack),
         evaluateGateG11(draft, input.pack),
       );
+      hardCraft = evalDraftCraftHardBlocks(draft);
       repaired = true;
     } catch {
-      // 교정 호출이 시간 예산 초과·응답 실패로 끝나면 첫 초안과 차단 보고를 그대로 반환한다(결과는 보류 처리).
+      // 교정 호출 실패 시 첫 초안과 보고 유지
     }
   }
 
-  return { draft, gateReport, repaired };
+  // Layer B + C: Independent Non-Compensatory Craft 4.0 Judge (`min(C1..C4) >= 4.0`) + 1-shot targeted repair if not yet repaired
+  let craftVerdict = evaluateCraftJudgeVerdict({
+    deterministicDefects: hardCraft.defects,
+  });
+
+  if (gateReport.status !== "BLOCK" && input.craftJudgeLlmCall) {
+    const serializeForJudge = (d: DraftV115) =>
+      JSON.stringify(
+        {
+          region: d.region,
+          cadence: d.cadence,
+          audience: d.audience,
+          coverTitle: d.cover.title.text,
+          coverLead: d.cover.lead.text,
+          briefing: d.briefing.map((b) => b.text),
+          cards: d.cards.map((c) => ({
+            id: c.id,
+            headline: c.headline.text,
+            kpiItems: c.kpiItems.map((k) => k.text),
+            zoneA: c.zoneA.text,
+            zoneB: c.zoneB.text,
+          })),
+        },
+        null,
+        2,
+      );
+
+    try {
+      const draftForJudge = serializeForJudge(draft);
+      const judgeOut = await input.craftJudgeLlmCall({
+        systemPrompt: CRAFT_JUDGE_SYSTEM_PROMPT,
+        userPrompt: `[심사 대상 뉴스레터 원고]\n${draftForJudge}`,
+      });
+      craftVerdict = evaluateCraftJudgeVerdict({
+        deterministicDefects: hardCraft.defects,
+        judgeOutput: judgeOut,
+        serializedDraftForQuoteCheck: draftForJudge,
+      });
+
+      if (!craftVerdict.passed && !repaired && craftVerdict.defects.length > 0) {
+        const craftRepairUserPrompt = buildEditorialCraftRepairUserPrompt({
+          kind: "newsletter",
+          lockedFactsSummary: pass1FactLockJson
+            ? `${pass1FactLockJson}\n\n${factPackSummaryJson}`
+            : factPackSummaryJson,
+          draftJson: JSON.stringify(latestParsed, null, 2),
+          defects: craftVerdict.defects,
+        });
+        const repairedRaw = await input.llmCall({
+          systemPrompt: `${WHOLE_EDITION_SYSTEM_PROMPT_V115}\n\n${CRAFT_REPAIR_SYSTEM_PROMPT}`,
+          userPrompt: craftRepairUserPrompt,
+        });
+        const candidateParsed = llmWholeEditionOutputSchema.parse(repairedRaw);
+        const candidateDraft = materializeDraftFromLlmOutput(candidateParsed, input);
+        const candidateGate = mergeGateReports(
+          evaluateGatesG01ToG06(candidateDraft, input.pack),
+          evaluateGateG11(candidateDraft, input.pack),
+        );
+        const candidateHardCraft = evalDraftCraftHardBlocks(candidateDraft);
+        // 퇴고본이 정확성 게이트(G01~G11)를 통과하고 결정론 결함이 줄어들거나 0건일 때만 채택
+        if (
+          candidateGate.status !== "BLOCK" &&
+          candidateHardCraft.defects.length <= hardCraft.defects.length
+        ) {
+          latestParsed = candidateParsed;
+          draft = candidateDraft;
+          gateReport = candidateGate;
+          hardCraft = candidateHardCraft;
+          repaired = true;
+          const reDraftForJudge = serializeForJudge(draft);
+          const reJudgeOut = await input.craftJudgeLlmCall({
+            systemPrompt: CRAFT_JUDGE_SYSTEM_PROMPT,
+            userPrompt: `[심사 대상 뉴스레터 원고 (1회 퇴고본)]\n${reDraftForJudge}`,
+          });
+          craftVerdict = evaluateCraftJudgeVerdict({
+            deterministicDefects: hardCraft.defects,
+            judgeOutput: reJudgeOut,
+            serializedDraftForQuoteCheck: reDraftForJudge,
+          });
+        }
+      }
+    } catch {
+      // Judge 타임아웃 시 결정론 Craft 결과 유지
+    }
+  }
+
+  return { draft, gateReport, craftVerdict, repaired };
 }

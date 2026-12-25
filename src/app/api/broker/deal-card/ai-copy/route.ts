@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { callLLM, LLMMockNotAllowedError } from '@/ai/llm-client';
 import { getModel } from '@/ai/model-selector';
 import { isDeterministicLLMMode } from '@/ai/llm-determinism';
+import { evaluateEditorialCraftHardBlocks } from '@/domain/editorial';
 import { safeParseAIResponse } from '@/ai/utils/ai-response-parser';
 import {
   buildDealCardCopyPrompt,
@@ -106,17 +107,18 @@ async function requestCopy(
   systemPrompt: string,
   userPrompt: string,
   mode: DealCardCopyMode,
+  factContext: string,
 ): Promise<DealCardCopyLLMOutput | null> {
-  const temperature = isDeterministicLLMMode() ? 0 : mode === 'headline' ? 0.7 : 0.4;
+  const temperature = isDeterministicLLMMode() ? 0 : mode === 'headline' ? 0.55 : 0.4;
   let prompt = userPrompt;
   for (let attempt = 0; attempt < 2; attempt++) {
     const llmResult = await callLLM(
       {
         systemPrompt,
         userPrompt: prompt,
-        model: getModel('terra'),
+        model: getModel('sol'),
         temperature,
-        maxTokens: 1024,
+        maxTokens: 1200,
         responseFormat: 'json_object',
       },
       { allowMock: false },
@@ -126,8 +128,21 @@ async function requestCopy(
     if (!content) return null;
     const parsed = safeParseAIResponse(content, DealCardCopyLLMOutputSchema);
     const violations = parsed.success ? requiredFieldViolations(mode, parsed.data) : [parsed.error];
-    if (parsed.success && violations.length === 0) return parsed.data;
-    log.warn(`[deal-card/ai-copy] 출력 계약 위반 (attempt ${attempt + 1}): ${violations.join(' / ')}`);
+    if (parsed.success && violations.length === 0) {
+      const craftCheck = evaluateEditorialCraftHardBlocks({
+        kind: 'dealcard',
+        factContext,
+        headline: parsed.data.headline ?? '',
+        points: parsed.data.points ?? [],
+      });
+      if (craftCheck.passed || attempt === 1) {
+        return parsed.data;
+      }
+      for (const d of craftCheck.defects) {
+        violations.push(`${d.reason} ("${d.quote}")`);
+      }
+    }
+    log.warn(`[deal-card/ai-copy] 출력/Craft 계약 위반 (attempt ${attempt + 1}): ${violations.join(' / ')}`);
     prompt = `${userPrompt}\n\n${buildDealCardCopyRepairPrompt(content, violations)}`;
   }
   return null;
@@ -246,7 +261,7 @@ export async function POST(req: NextRequest) {
 
     let llmOut: DealCardCopyLLMOutput | null = null;
     try {
-      llmOut = await requestCopy(prompt.systemPrompt, prompt.userPrompt, input.mode);
+      llmOut = await requestCopy(prompt.systemPrompt, prompt.userPrompt, input.mode, prompt.factContext);
     } catch (error: unknown) {
       if (error instanceof LLMMockNotAllowedError || isLLMMockNotAllowedError(error)) {
         log.warn('[deal-card/ai-copy] Mock 응답 거부:', error instanceof Error ? error.message : error);

@@ -740,10 +740,10 @@ async function main() {
         unavailableReason: im.webIm ? undefined : `IM 공개가 막혔습니다(HTTP ${im.httpStatus} ${im.errorCode}): ${im.errorMessage || "사유 없음"}`,
         images: [...(im.webIm?.images ?? []), ...im.pptxShots],
         textHtml: `<p><b>표지 제목</b> ${esc(snap.title)}</p><p><b>주소</b> ${esc(snap.address)}</p>
-          <p><b>매매가</b> ${esc(snap.askingPriceManwon ? `${(Number(snap.askingPriceManwon) / 10000).toLocaleString("ko-KR")}억 원` : "")} · <b>총수익률</b> ${esc(snap.grossYieldPct ?? "-")} · <b>Cap</b> ${esc(snap.capRatePct ?? "-")}</p>
+          <p><b>매매 희망가</b> ${esc(snap.askingPriceManwon ? `${(Number(snap.askingPriceManwon) / 10000).toLocaleString("ko-KR")}억 원` : "")} · <b>실투자 수익률</b> ${esc(snap.grossYieldPct ? `${snap.grossYieldPct}%` : "산출 대기")}</p>
           <ol>${keyPoints.map((p) => `<li>${esc(p)}</li>`).join("")}</ol>`,
         checks: imChecks,
-        facts: { title: snap.title, askingPriceManwon: snap.askingPriceManwon, gfaSqm: snap.gfaSqm, landAreaSqm: snap.landAreaSqm, grossYieldPct: snap.grossYieldPct, capRatePct: snap.capRatePct, posture: snap.posture ?? snap.investment_posture },
+        facts: { title: snap.title, askingPriceManwon: snap.askingPriceManwon, gfaSqm: snap.gfaSqm, landAreaSqm: snap.landAreaSqm, netEquityYieldPct: snap.grossYieldPct, posture: snap.posture ?? snap.investment_posture },
         texts: { title: String(snap.title ?? ""), keyPoints: keyPoints.join("\n") },
       });
 
@@ -864,7 +864,43 @@ async function main() {
   process.exit(0);
 }
 
+function loadRound4BeforeMap(): Map<string, Record<string, string>> {
+  const map = new Map<string, Record<string, string>>();
+  const r4Path = path.resolve(process.cwd(), ".data/gold10/board-20261225-1858/manifest.json");
+  if (!fs.existsSync(r4Path)) return map;
+  try {
+    const raw = JSON.parse(fs.readFileSync(r4Path, "utf8")) as {
+      items?: Array<{ id?: string; texts?: Record<string, string> }>;
+    };
+    for (const it of raw.items ?? []) {
+      if (it.id && it.texts) {
+        map.set(it.id, it.texts);
+      }
+    }
+  } catch {
+    // non-fatal
+  }
+  return map;
+}
+
+function renderBeforeAfterCompareBox(item: BoardItem, beforeTexts: Record<string, string> | undefined): string {
+  if (!beforeTexts || Object.keys(beforeTexts).length === 0) return "";
+  const formatEntries = (rec: Record<string, string>) =>
+    Object.entries(rec)
+      .filter(([, v]) => String(v ?? "").trim().length > 0)
+      .map(([k, v]) => `<div class="ba-kv"><span class="ba-k">${esc(k)}</span><div class="ba-v">${esc(v)}</div></div>`)
+      .join("");
+  return `<div class="ba-wrap">
+    <div class="ba-title">⚡ Round 4 (Before · 대수술 전) ↔ Round 5 (After · 3-LLM 합의 + gpt-6.2-sol + Craft 4.0) 직관 대조</div>
+    <div class="ba-grid">
+      <div class="ba-col ba-before"><div class="ba-badge bad">Before (R4 · 18:58)</div>${formatEntries(beforeTexts)}</div>
+      <div class="ba-col ba-after"><div class="ba-badge ok">After (R5 · sol + Craft 4.0)</div>${formatEntries(item.texts)}</div>
+    </div>
+  </div>`;
+}
+
 function renderBoardHtml(items: BoardItem[], parity: Array<{ pair: string; field: string; dealcard: string; im: string; pass: boolean | null; note: string }>): string {
+  const beforeMap = loadRound4BeforeMap();
   const perspectives: Array<{ key: Perspective; label: string; q: string }> = [
     { key: "broker", label: "중개인", q: "내 이름으로 지금 고객에게 그대로 보낼 수 있나" },
     { key: "reader", label: "독자·투자자", q: "1분 안에 판단에 도움이 되나" },
@@ -872,6 +908,7 @@ function renderBoardHtml(items: BoardItem[], parity: Array<{ pair: string; field
   ];
   const itemHtml = items
     .map((it) => {
+      const compareHtml = renderBeforeAfterCompareBox(it, beforeMap.get(it.id));
       const checks = it.checks.length
         ? `<ul class="checks">${it.checks.map((c) => `<li class="${c.pass ? "ok" : "bad"}">${c.pass ? "✓" : "✗"} ${esc(c.label)}${c.detail ? ` <small>${esc(c.detail)}</small>` : ""}</li>`).join("")}</ul>`
         : "";
@@ -894,6 +931,7 @@ function renderBoardHtml(items: BoardItem[], parity: Array<{ pair: string; field
           <textarea name="${esc(it.id)}-redpen" placeholder="예: 2번 카드 리드 문장 — 숫자만 나열, 왜 중요한지 없음"></textarea></div>`
         : `<p class="na">${esc(it.unavailableReason ?? "없음")}</p>`;
       return `<section class="item" id="${esc(it.id)}"><header><span class="no">#${it.no}</span><h2>${esc(it.title)}</h2><p class="sub">${esc(it.subtitle)}</p></header>
+        ${compareHtml}
         <div class="body"><div class="left">${imgs}${it.textHtml}</div><div class="right">${checks}${scoring}</div></div></section>`;
     })
     .join("");
@@ -926,6 +964,15 @@ figcaption{font-size:14px;color:#475569}.checks{list-style:none;padding:0;margin
 .tr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.tr-card{border:1px solid #E2E8F0;border-radius:10px;padding:10px}.tr-top{display:flex;justify-content:space-between;font-size:14px}
 .tr-val{font-size:20px;font-weight:800}.tr-delta{color:#1D4ED8;font-size:14px}.tr-head{font-weight:700;margin-top:6px}.tr-sub,.tr-state{font-size:14px;color:#475569}
 pre.brief{white-space:pre-wrap;background:#F8FAFC;border-radius:8px;padding:10px;font:inherit;font-size:14px}.memo{background:#FFFBEB;border-radius:8px;padding:8px;font-size:14px}
+.ba-wrap{background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:12px;margin-bottom:14px}
+.ba-title{font-weight:800;font-size:14px;color:#0F172A;margin-bottom:8px}
+.ba-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:860px){.ba-grid{grid-template-columns:1fr}}
+.ba-col{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:10px;font-size:14px}
+.ba-before{border-left:4px solid #DC2626}.ba-after{border-left:4px solid #1D4ED8}
+.ba-badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:6px}
+.ba-badge.bad{background:#FEE2E2;color:#991B1B}.ba-badge.ok{background:#DBEAFE;color:#1E40AF}
+.ba-kv{margin-top:6px}.ba-k{font-size:12px;font-weight:700;color:#64748B;text-transform:uppercase}.ba-v{white-space:pre-wrap;color:#0F172A;margin-top:2px}
 table.parity{width:100%;border-collapse:collapse;font-size:14px}table.parity th,table.parity td{border:1px solid #E2E8F0;padding:6px 8px;text-align:left}tr.bad td{background:#FEE2E2;color:#991B1B;font-weight:700}tr.ok td{background:#F0FDF4}
 </style></head><body>
 <div class="top"><h1>크리딜 골든 10선 품평 보드</h1><span class="prog" id="prog"></span>

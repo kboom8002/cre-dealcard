@@ -885,7 +885,7 @@ export function buildLiveTrendAnalyses(
       ? `${regionLabel} ${curLabel} 대지 평당가 ${landPyDisplay}`
       : pyWithheld
         ? pyCount === 0
-          ? `${regionLabel} ${curLabel} 통건물 단가 표본 없음`
+          ? `${regionLabel} ${curLabel} 확정 거래가 없어 평당가 산출 보류`
           : `${regionLabel} ${curLabel} 연면적 확인 ${pyCount}건(단가 비교 표본 부족)`
         : pySmallSample
           ? `${regionLabel} ${curLabel} 연면적 평당가 ${gfaPyRangeOrMedianDisplay} (소표본 ${pyCount}건 주의)`
@@ -1277,7 +1277,7 @@ export function buildLiveTrendAnalyses(
       ...(hasVacancyData
         ? {
             headline: hasSeoulCompare
-              ? `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%, ${benchmarkLabel}(${vacSeoulRaw!.toFixed(2)}%) 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+              ? `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%, ${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
               : `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%`,
             subHeadline: `한국부동산원 ${rentalQuarterLabel} ${latestRentalRow?.submarket_label ? `${latestRentalRow.submarket_label} 기준` : `${vacancyAssetClassLabel || "상업용부동산"} 임대동향조사`}${liveRentIndex !== null ? ` · 임대가격지수 ${liveRentIndex.toFixed(2)}` : ""}${submarketContrastNote}`,
             shortTitle: "상권 공실률·임대지수",
@@ -1286,7 +1286,7 @@ export function buildLiveTrendAnalyses(
               label: `${regionLabel} ${vacancyMetricNoun}`,
               value: `${vacRegion!.toFixed(2)}%`,
               deltaText: hasSeoulCompare
-                ? `동일 계열 ${benchmarkLabel}(${vacSeoulRaw!.toFixed(2)}%) 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+                ? `동일 계열 ${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
                 : `${rentalQuarterLabel} 실측`,
               tone: hasSeoulCompare ? (vacDiffPp! <= 0 ? ("positive" as const) : ("negative" as const)) : ("neutral" as const),
             },

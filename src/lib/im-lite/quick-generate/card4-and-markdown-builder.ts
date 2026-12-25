@@ -211,33 +211,37 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
   let synthesizedPoints: [string, string, string];
 
   if (isDevPosture) {
+    const devLandPerPy = computeCanonicalLandPricePerPyeongManwon({
+      askingPriceManwon: priceNum,
+      landAreaSqm: effectiveLandSqm,
+    });
     const devPt1 = stationWalkPhrase && hasCornerCue
-      ? `${stationWalkPhrase} 코너 신축부지 — 진입 방향·전면 가시성 확보 유리`
+      ? `${stationWalkPhrase} 코너 신축부지 — 대지 두 면이 도로에 접해 보행 출입구와 차량 진입 방향을 유연하게 설계할 수 있습니다.`
       : hasStationAreaCue && hasCornerCue
-        ? `${derivedRegion} 역세권 코너 신축부지 — 양면 접도 기반 진출입·노출 유리`
+        ? `${derivedRegion} 역세권 코너 신축부지 — 대지 두 면이 도로에 접해 건물 전면 가시성과 출입 동선 배치에 이점이 있습니다.`
         : hasCornerCue
-          ? `${derivedRegion} 코너 신축부지 — 전면 도로 노출 및 출입 동선 유리`
+          ? `${derivedRegion} 코너 신축부지 — 두 면이 도로에 닿아 전면 노출과 진출입 동선을 분리해 계획할 수 있습니다.`
           : hasStationAreaCue
-            ? `${stationWalkPhrase || `${derivedRegion} 역세권`} 신축 개발 부지 — 유동·출퇴근 동선 우수`
-            : `${derivedRegion} 신축 개발 부지 — 접면 도로 및 건축 여건 실사 검토 대상`;
+            ? `${stationWalkPhrase || `${derivedRegion} 역세권`} 신축부지 — 역세권 유동 동선에 자리한 토지 중심 개발 부지입니다.`
+            : `${derivedRegion} 신축부지 — 접면 도로 여건과 허용 건축 규모를 중심으로 신축 기획을 진행할 부지입니다.`;
     const devPt2 =
       effectiveLandSqm > 0
-        ? `대지 ${effectiveLandSqm.toLocaleString('ko-KR')}㎡(약 ${Math.round(canonicalLandPyeong).toLocaleString('ko-KR')}평) — 인근 부지 비교 시 대지면적 기준으로 검토`
-        : `${derivedRegion} 토지 중심 매입 구조 — 대지면적 확정 후 신축 규모 검토`;
+        ? `대지 ${effectiveLandSqm.toLocaleString('ko-KR')}㎡(약 ${Math.round(canonicalLandPyeong).toLocaleString('ko-KR')}평)${devLandPerPy > 0 ? `, 대지 평당 ${devLandPerPy.toLocaleString('ko-KR')}만 원` : ''} — 인근 개발 부지와 가격을 견줄 때 건물 연면적 대신 대지면적을 기준으로 비교하는 물건입니다.`
+        : `${derivedRegion} 토지 중심 매입 구조 — 대지면적 확정 후 허용 건축 규모와 사업비를 산정할 수 있습니다.`;
     const devPt3 =
       effectiveGfaSqm > 0
-        ? `기존 ${effectiveFloorsAbove > 0 ? `${effectiveFloorsAbove}층 ` : ''}건물(연면적 ${effectiveGfaSqm.toLocaleString('ko-KR')}㎡) 소재 — 신축 예산 수립 시 기존 건물 철거 검토`
-        : `기존 건축물 철거 부담이 적은 부지 조건으로 사옥·근생 신축 기획 적합`;
+        ? `신축 전 철거할 기존 ${effectiveFloorsAbove > 0 ? `${effectiveFloorsAbove}층 ` : ''}건물 — 현재 연면적 ${effectiveGfaSqm.toLocaleString('ko-KR')}㎡의 노후 건물이 남아 있어 매입비와 별도로 철거 비용을 예산에 반영해야 합니다.`
+        : `철거 부담이 적은 신축부지 — 토지이용계획확인원과 건축사 검토로 신축 일정을 바로 수립할 수 있습니다.`;
     synthesizedPoints = [devPt1, devPt2, devPt3];
   } else if (isOwnerPosture) {
     const handoverRaw = String(handoverNote || existingSsot?.handover_note || '').trim();
     const ownerPt1 = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(`${handoverRaw} ${contextText}`)
-      ? '잔금 지급과 함께 전 층 인도 — 임차인 퇴거 지연 없이 바로 사옥 입주 가능'
+      ? '잔금 지급과 동시에 전 층 인도 — 기존 임차인 퇴거 지연 없이 잔금일에 맞춰 사옥 입주 일정을 잡을 수 있습니다.'
       : /명도\s*완료/.test(`${handoverRaw} ${contextText}`)
-        ? '전 층 명도 완료 상태 — 일정 조율 즉시 단독 사옥 입주 가능'
+        ? '전 층 명도 완료 사옥 — 일정 조율 직후 단독 사옥 인테리어와 입주를 진행할 수 있습니다.'
         : handoverRaw
-          ? `인도 조건: ${handoverRaw}`
-          : '매도인 협의를 통한 전 층 사옥 입주·명도 일정 조율 가능';
+          ? `사옥 인도 조건(${handoverRaw}) — 매도인과 합의된 인도 시점에 맞춰 본사 이전 일정을 계획할 수 있습니다.`
+          : '전 층 사옥 입주 일정 협의 — 매도인 협의를 통해 사옥 이전과 명도 일정을 조율할 수 있습니다.';
     const scaleParts: string[] = [];
     if (effectiveFloorsBelow > 0 && effectiveFloorsAbove > 0) {
       scaleParts.push(`지하 ${effectiveFloorsBelow}층~지상 ${effectiveFloorsAbove}층`);
@@ -249,8 +253,8 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     }
     const ownerPt2 =
       scaleParts.length > 0
-        ? `${scaleParts.join(' · ')} 전 층을 한 회사가 단독 사옥으로 사용 가능`
-        : `${derivedRegion} 단독 사옥 실사용에 적합한 층별 공간 구성`;
+        ? `${scaleParts.join(' · ')} 단독 사옥 규모 — 건물 전체를 한 회사가 단독으로 사용하며 업무·회의 공간을 독립적으로 배치할 수 있습니다.`
+        : `${derivedRegion} 단독 사옥 공간 구성 — 법인 본사 실사용에 맞춰 층별 업무 공간을 독립적으로 구성할 수 있습니다.`;
     const effectiveParking =
       parkingSpaces > 0
         ? parkingSpaces
@@ -260,12 +264,12 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
           })();
     const ownerPt3 =
       stationWalkPhrase && effectiveParking > 0
-        ? `${stationWalkPhrase} 통근 거리이며 차량 ${effectiveParking}대 주차 공간 확보`
+        ? `${stationWalkPhrase}, 주차 ${effectiveParking}대 확보 — 역세권 도보 통근 여건과 함께 사옥 운영을 위한 차량 ${effectiveParking}대 주차 설비를 갖추고 있습니다.`
         : stationWalkPhrase
-          ? `${stationWalkPhrase} 역세권 입지로 임직원 출퇴근 및 방문객 접근 편리`
+          ? `${stationWalkPhrase} 통근 입지 — 지하철 도보권에 위치해 임직원 출퇴근과 외부 고객 내방 동선이 편리합니다.`
           : effectiveParking > 0
-            ? `${derivedRegion} 업무 권역 입지 및 차량 ${effectiveParking}대 주차 확보`
-            : `${derivedRegion} 업무 권역 내 법인 본사·사옥 이전 검토 적합`;
+            ? `차량 ${effectiveParking}대 주차 설비 확보 — ${derivedRegion} 업무 권역에서 사옥 차량 ${effectiveParking}대를 수용할 주차 공간을 갖췄습니다.`
+            : `${derivedRegion} 법인 사옥 입지 — 주요 간선도로와 대중교통 접근이 원활한 업무 권역에 자리하고 있습니다.`;
     synthesizedPoints = [ownerPt1, ownerPt2, ownerPt3];
   } else {
     // 임대수익형 (income / core_income)
@@ -283,12 +287,12 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
 
     const incPt1 =
       stationWalkPhrase && totalMonthlyRentManwon > 0
-        ? `${stationWalkPhrase} 역세권 · 계약 월세 합계 ${totalMonthlyRentManwon.toLocaleString('ko-KR')}만 원 임대차 승계`
+        ? `${stationWalkPhrase} · 계약 월세 ${totalMonthlyRentManwon.toLocaleString('ko-KR')}만 원 — 역세권 유동 동선에서 현행 임대차 계약을 그대로 이어받아 월세를 수취하는 수익형 빌딩입니다.`
         : totalMonthlyRentManwon > 0
-          ? `계약 월세 합계 ${totalMonthlyRentManwon.toLocaleString('ko-KR')}만 원 현행 임대차 그대로 승계`
+          ? `계약 월세 합계 ${totalMonthlyRentManwon.toLocaleString('ko-KR')}만 원 — 현행 임대차 계약을 이어받아 인수 직후부터 임대 현금흐름이 발생하는 구조입니다.`
           : stationWalkPhrase
-            ? `${stationWalkPhrase} 역세권 배후 수요 기반 임대수익형 빌딩`
-            : `${derivedRegion} 배후 상권 기반 임대수익형 빌딩`;
+            ? `${stationWalkPhrase} 역세권 수익형 빌딩 — 상시 배후 유동 수요가 뒷받침되는 상업·업무 입지에 자리하고 있습니다.`
+            : `${derivedRegion} 다층 수익형 빌딩 — 배후 상권 임차 수요를 바탕으로 층별 임대 운용이 이루어지는 매물입니다.`;
 
     let incPt2: string;
     if (rentFreeRows.length > 0) {
@@ -298,22 +302,28 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
         firstRf?.rentFreeMonthsPerYear ?? firstRf?.rentFreeMonths ?? firstRf?.rent_free_months ?? 1,
       );
       const rfRent = Number(firstRf?.monthlyRentManwon ?? firstRf?.rent_manwon ?? 0);
-      const rfDeductionNote =
-        rfRent > 0
-          ? `(연 ${rfMonths}개월 면제로 연 임대수입 ${(rfRent * rfMonths).toLocaleString('ko-KR')}만 원 차감 반영)`
-          : `(연 ${rfMonths}개월 렌트프리 조건 별도 반영)`;
-      incPt2 = usesLabel
-        ? `${usesLabel} 층별 분산 운영 중 · ${rfFloor ? `${rfFloor} ` : ''}렌트프리 조건${rfDeductionNote}`
-        : `현행 임대차 계약 중 ${rfFloor ? `${rfFloor} ` : ''}렌트프리 조건${rfDeductionNote}`;
+      const netInvManwon = Math.max(0, priceNum - effectiveDepositManwon);
+      const netEqYield =
+        netInvManwon > 0 && effectiveMonthlyRentManwon > 0
+          ? ((effectiveMonthlyRentManwon * 12) / netInvManwon) * 100
+          : 0;
+      const rfAdjYield =
+        netInvManwon > 0 && effectiveMonthlyRentManwon > 0 && rfRent > 0
+          ? ((effectiveMonthlyRentManwon * 12 - rfRent * rfMonths) / netInvManwon) * 100
+          : 0;
+      incPt2 =
+        netEqYield > 0 && rfAdjYield > 0
+          ? `실투자 수익률 ${netEqYield.toFixed(2)}% 현금흐름 — ${rfFloor ? `${rfFloor} ` : ''}연 ${rfMonths}개월 무상임대(연 ${(rfRent * rfMonths).toLocaleString('ko-KR')}만 원 차감)를 반영하면 렌트프리 반영 시 ${rfAdjYield.toFixed(2)}%입니다.`
+          : `${usesLabel || '현행 임차'} 운영 및 무상임대 조건 — ${rfFloor ? `${rfFloor}에 ` : ''}연 ${rfMonths}개월 무상임대 약정이 포함되어 있어 연간 실수입 산정 시 함께 반영합니다.`;
     } else if (usesLabel) {
       incPt2 = hasVacantFloor
-        ? `${usesLabel} 임차 운영 중 · 공실 호실 신규 임대 시 월세 추가 확보`
-        : `${usesLabel} 등 겹치지 않는 업종으로 층별 임대 구성`;
+        ? `${usesLabel} 임차 운영 중 — 공실 호실에 신규 임차인을 유치하면 월 임대수입과 실투자 수익률을 추가로 높일 수 있습니다.`
+        : `${usesLabel} 층별 업종 분산 — 서로 겹치지 않는 업종으로 층별 임차인이 구성되어 임대 공백 위험을 덜어줍니다.`;
     } else {
       incPt2 =
         effectiveDepositManwon > 0 && effectiveMonthlyRentManwon > 0
-          ? `총 보증금 ${formatDepositManwonKoShort(effectiveDepositManwon)} · 월세 ${effectiveMonthlyRentManwon.toLocaleString('ko-KR')}만 원 계약 구조`
-          : '층별 임대차 계약 현황 기준 현금흐름 검토 자산';
+          ? `보증금 ${formatDepositManwonKoShort(effectiveDepositManwon)} · 월세 ${effectiveMonthlyRentManwon.toLocaleString('ko-KR')}만 원 — 확인된 층별 임대차 계약을 기준으로 안정적인 임대 수익을 이어받습니다.`
+          : '층별 임대차 현금흐름 — 임대차 계약 현황표를 기준으로 호실별 보증금과 월세 구성을 확인할 수 있습니다.';
     }
 
     let incPt3: string;
@@ -323,14 +333,14 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
       const jUse = String(j0?.tenant ?? j0?.businessType ?? j0?.use ?? '').trim();
       const jDep = Number(j0?.depositManwon ?? j0?.deposit_manwon ?? 0);
       const jDesc = [jFloor, jUse].filter(Boolean).join(' ');
-      const jDepLabel = jDep > 0 ? `(${formatDepositManwonKoShort(jDep)})` : '';
-      incPt3 = `${jDesc || '일부 층'} 전세${jDepLabel} 계약 보유 — 만기·재계약 시 월세 전환 및 보증금 반환 조건 함께 검토`;
+      const jDepLabel = jDep > 0 ? ` ${formatDepositManwonKoShort(jDep)}` : '';
+      incPt3 = `${jDesc || '일부 층'} 전세 만기 전환 여지 — 현재 전세보증금${jDepLabel}으로 운영 중이며, 만기 재계약 시 반환 보증금과 월세 전환 조건을 함께 협의할 수 있습니다.`;
     } else if (hasVacantFloor) {
-      incPt3 = '현재 공실 층 신규 임차인 유치 시 월 임대수입 및 실투자 수익률 개선 여지';
+      incPt3 = '공실 층 신규 임차 여력 — 공실 호실의 임대 전환을 통해 연간 임대수입과 실투자 수익률을 끌어올릴 여지가 있습니다.';
     } else if (canonicalGfaPyeong > 0 && effectiveFloorsAbove > 0) {
-      incPt3 = `${effectiveFloorsBelow > 0 ? `지하 ${effectiveFloorsBelow}층~` : ''}지상 ${effectiveFloorsAbove}층(연면적 ${canonicalGfaPyeong.toLocaleString('ko-KR')}평) 규모로 층별 업종 구성 안정적`;
+      incPt3 = `연면적 ${canonicalGfaPyeong.toLocaleString('ko-KR')}평 규모와 만기 관리 — ${effectiveFloorsBelow > 0 ? `지하 ${effectiveFloorsBelow}층~` : ''}지상 ${effectiveFloorsAbove}층 각 호실의 만기 시점에 맞춰 임대 조건을 단계적으로 조정할 수 있습니다.`;
     } else {
-      incPt3 = '호실별 임대차 만기 일정 및 갱신 조건 실사 확인 권장';
+      incPt3 = '호실별 만기 및 갱신 일정 — 층별 임대차 계약 만기 분포에 맞춰 재계약 조건을 차분히 조율할 수 있습니다.';
     }
     synthesizedPoints = [incPt1, incPt2, incPt3];
   }
@@ -341,19 +351,33 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     stripLotNumbersSafe(customPoints[2] || parsedExtras?.investment_points?.[2] || synthesizedPoints[2]).trim(),
   ];
 
+  const polishCompositePoint = (rawPt: string): string => {
+    const parts = rawPt.split(/\s+—\s+/);
+    if (parts.length > 1) {
+      const h =
+        polishImCopyWithLexiconSync(parts[0]!, {
+          tenantPoolSource: earlyTenantPool,
+          isCompactHeadline: true,
+        }) || parts[0]!;
+      const b =
+        polishImCopyWithLexiconSync(parts.slice(1).join(', '), {
+          tenantPoolSource: earlyTenantPool,
+          isCompactHeadline: false,
+        }) || parts.slice(1).join(', ');
+      return `${h} — ${b}`;
+    }
+    return (
+      polishImCopyWithLexiconSync(rawPt, {
+        tenantPoolSource: earlyTenantPool,
+        isCompactHeadline: false,
+      }) || rawPt
+    );
+  };
+
   const defaultPoints: [string, string, string] = [
-    polishImCopyWithLexiconSync(rawDefaultPoints[0], {
-      tenantPoolSource: earlyTenantPool,
-      isCompactHeadline: true,
-    }) || rawDefaultPoints[0],
-    polishImCopyWithLexiconSync(rawDefaultPoints[1], {
-      tenantPoolSource: earlyTenantPool,
-      isCompactHeadline: true,
-    }) || rawDefaultPoints[1],
-    polishImCopyWithLexiconSync(rawDefaultPoints[2], {
-      tenantPoolSource: earlyTenantPool,
-      isCompactHeadline: true,
-    }) || rawDefaultPoints[2],
+    polishCompositePoint(rawDefaultPoints[0]),
+    polishCompositePoint(rawDefaultPoints[1]),
+    polishCompositePoint(rawDefaultPoints[2]),
   ];
 
   return {
@@ -444,7 +468,7 @@ export function buildInitialCard4AndSizeSignal(params: {
       hasExplicitThirdPoint
         ? defaultPoints[2]
         : grossYieldPct > 0
-          ? `연 임대수익률 ${grossYieldPct.toFixed(2)}%`
+          ? `실투자 수익률 ${grossYieldPct.toFixed(2)}%`
           : defaultPoints[2],
     ) || defaultPoints[2].slice(0, 18),
   ];
@@ -829,8 +853,8 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 총 보증금 | ${effectiveDepositManwon.toLocaleString()}만원 | 인수 보증금 합계 |`,
         `| 실투자금 (보증금 차감) | ${Math.max(0, priceNum - effectiveDepositManwon).toLocaleString()}만원 | 레버리지 전 기준 |`,
         `| 월 임대수익 / 연 임대수익 | 월 ${effectiveMonthlyRentManwon.toLocaleString()}만원 / 연 ${(effectiveMonthlyRentManwon * 12).toLocaleString()}만원 | 관리비 별도 |`,
-        `| 임대수익률 / 자본환원율(Cap Rate) | 연 ${grossYieldPct.toFixed(2)}% / Cap Rate ${capRatePct.toFixed(2)}% | 보증금 차감 총수익률 · NOI 기준 |`,
-        `| 토지 평당가 / 연면적 평당가 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 / 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 대지 ${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평 기준 |`,
+        `| 실투자 수익률 / 총수익률 | ${grossYieldPct.toFixed(2)}% / ${(facts.valuation.grossYieldOnPricePct ?? (priceNum > 0 ? ((effectiveMonthlyRentManwon * 12) / priceNum) * 100 : 0)).toFixed(2)}% | 보증금 차감 실투자금 기준 · 매매 희망가 기준 |`,
+        `| 대지 평당가 / 연면적 평당가 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 / 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 대지 ${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평 기준 |`,
       ].filter(Boolean).join('\n'),
     },
     {
@@ -928,7 +952,16 @@ export function buildSsotSummaryAndPptxSections(params: {
     ? body.axiosHighlights
     : Array.isArray(body.axios_highlights)
       ? body.axios_highlights
-      : null;
+      : defaultPoints.some((pt) => /\s+—\s+/.test(pt))
+        ? defaultPoints.map((pt, idx) => {
+            const parts = pt.split(/\s+—\s+/);
+            return {
+              headline: parts[0]?.trim() || pt,
+              brief: parts.slice(1).join(' — ').trim(),
+              tone: idx === 1 ? 'sky' : idx === 2 ? 'mint' : 'amber',
+            };
+          })
+        : null;
   const normalizedAxiosHighlights = rawAxiosSource
     ? rawAxiosSource.slice(0, 3).map((h: any, idx: number) => {
         const rawHl = String(

@@ -180,6 +180,9 @@ export function finalizeDealCardCopyLine(
   if (!/차량/.test(opts.factContext)) {
     line = line.replace(/,?\s*차량\s*접근\s*(?:편리|우수|용이)/g, '');
   }
+  if (!/방문/.test(opts.factContext)) {
+    line = line.replace(/[,·]?\s*방문(?:객)?\s*주차\s*(?:여유|편리|가능)/g, '');
+  }
   const hasMainRoadInCtx = /대로변|대로|(?<![0-9])(?:2[0-9]|[3-9]\d)\s*m/.test(opts.factContext);
   const hasSignboardInCtx = /간판/.test(opts.factContext);
   const hasGeunsaengInCtx = /근생|근린생활/.test(opts.factContext);
@@ -199,10 +202,39 @@ export function finalizeDealCardCopyLine(
   }
   if (!hasGeunsaengInCtx) {
     line = line
-      .replace(/임대형\s*근생(?:\s*빌딩)?/g, '임대형 빌딩')
-      .replace(/근생\s*빌딩/g, '임대형 빌딩')
-      .replace(/(?:올)?근생(?![가-힣])/g, '임대')
-      .replace(/임대형\s+임대형/g, '임대형');
+      .replace(/임대(?:수익)?형\s*(?:올)?근생(?:\s*빌딩)?/g, '임대수익형 빌딩')
+      .replace(/(?:올)?근생\s*빌딩/g, '임대수익형 빌딩')
+      .replace(/(?:올)?근생형(?:\s*빌딩)?/g, '임대수익형 빌딩')
+      .replace(/(?:올)?근생(?![가-힣])/g, opts.isHeadline ? '수익형 빌딩' : '임대수익형')
+      .replace(/임대(?:수익)?형\s+임대(?:수익)?형/g, '임대수익형')
+      .replace(/빌딩\s+빌딩/g, '빌딩');
+  }
+  // 3-LLM 3/3 합의: 로봇 합성 조어('업종분산 임대형') 교정 및 중심 명사('빌딩/사옥') 복원, 원문 '도보 N분' 보존
+  line = line.replace(/업종\s*분산\s*임대(?:수익)?형(?:\s*빌딩)?/g, '다층 임대수익형 빌딩');
+  if (opts.isHeadline) {
+    line = line.replace(
+      /([가-힣0-9]{2,6}역)\s+(\d{1,2}분)(?=\s|$)/g,
+      (full, st: string, minTok: string) => {
+        if (opts.factContext.includes(`${st} 도보 ${minTok}`)) {
+          const candidate = line.replace(full, `${st} 도보 ${minTok}`);
+          if (Array.from(candidate).length <= DEAL_CARD_HEADLINE_MAX) {
+            return `${st} 도보 ${minTok}`;
+          }
+        }
+        return full;
+      },
+    );
+    if (/(?:임대형|수익형|임대수익형)$/.test(line.trim())) {
+      const withHeadNoun = `${line.trim()} 빌딩`;
+      if (Array.from(withHeadNoun).length <= DEAL_CARD_HEADLINE_MAX) {
+        line = withHeadNoun;
+      }
+    } else if (/사옥형$/.test(line.trim())) {
+      const withHeadNoun = `${line.trim().replace(/사옥형$/, '단독 사옥')}`;
+      if (Array.from(withHeadNoun).length <= DEAL_CARD_HEADLINE_MAX) {
+        line = withHeadNoun;
+      }
+    }
   }
   if (hasAffiliateOnlyInCtx) {
     line = line

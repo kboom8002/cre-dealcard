@@ -11,13 +11,13 @@ import { z } from "zod";
 import { callLLM, LLMMockNotAllowedError } from "@/ai/llm-client";
 import { isDeterministicLLMMode } from "@/ai/llm-determinism";
 import { getModel } from "@/ai/model-selector";
+import { evaluateEditorialCraftHardBlocks } from "@/domain/editorial";
 import { findNumbersNotInContext } from "@/lib/magazine/ai-comment-schema";
 import { createModuleLogger } from "@/lib/logger";
 import {
   buildAuthoritativeImFactSheet,
   buildDeterministicImPointsFallback,
   buildImRepairFeedback,
-  enforceNominalBulletStyle,
   fetchDynamicImReferenceBlock,
   polishImCopyWithLexicon,
   polishImCopyWithLexiconSync,
@@ -56,6 +56,8 @@ export const imAiPointsRequestSchema = z.object({
   vacantCount: z.number().int().nonnegative().optional(),
   ownerUseCount: z.number().int().nonnegative().optional(),
   nearbyStationText: z.string().trim().max(120).optional(),
+  rentFreeAnnualDeductionManwon: z.number().nonnegative().optional(),
+  hasCornerRoad: z.boolean().optional(),
   seedHeadlines: z.array(z.string().trim().max(80)).max(3).optional(),
 });
 
@@ -104,12 +106,12 @@ function applySeedHeadlinesToFallback(
   return fallback.map((pt, idx) => {
     const rawSeed = (seedHeadlines[idx] || "").trim();
     if (!rawSeed) return pt;
-    const polishedSeed = enforceNominalBulletStyle(
-      polishImCopyWithLexiconSync(rawSeed, {
-        tenantPoolSource: tenantPoolObjects,
-        isCompactHeadline: true,
-      }),
-    ).slice(0, 28);
+    const polishedSeed = polishImCopyWithLexiconSync(rawSeed, {
+      tenantPoolSource: tenantPoolObjects,
+      isCompactHeadline: true,
+    })
+      .replace(/[.。]+$/u, "")
+      .slice(0, 28);
     return {
       title: polishedSeed || pt.title,
       body: pt.body,
@@ -125,25 +127,30 @@ function buildImAiPointsSystemPrompt(params: {
 }): string {
   const seeds = (params.seedHeadlines ?? []).map((s) => s.trim()).filter(Boolean);
   return [
-    `당신은 한국 상업용 부동산(CRE) 기관투자가·전담 중개법인 수준의 투자설명서(IM) 수석 애널리스트입니다.`,
-    `제공된 [본건 사전 연산 SSOT 팩트 시트]만을 유일한 수치 근거로 삼아, 매수 검토자의 의사결정을 돕는 핵심 투자 포인트 3가지(입지·물리 제원 / 임대·운영 또는 공간 효율 / 재무 수익성·가치개선)를 상호 배타적(MECE)으로 작성하세요.`,
+    `당신은 강남 대형 빌딩중개법인에서 30억~300억 원 상업용 빌딩 투자제안서(IM)를 총괄 집필하는 수석팀장(gpt-6.2-sol)입니다.`,
+    `이 제안서는 열람 승인을 받은 매수 검토 고객에게 전달됩니다. 제공된 [본건 사전 연산 SSOT 팩트 시트]만을 유일한 수치 근거로 삼아, 고객이 고개를 끄덕이며 검토할 핵심 장점 3가지를 작성하십시오.`,
     ``,
-    `[핵심 작성 규율 — 위반 시 즉시 폐기]`,
-    `1. 응답은 정확히 3개 항목의 JSON 배열 "points"로 반환하세요:`,
-    `   - "title": 공백 포함 24자 이내의 완결된 명사형 핵심 소제목 (마침표·말줄임표 금지)`,
-    `   - "body": 공백 포함 115자 이내의 명사형 종결 개조식 핵심 설명 (예: "...역세권 핵심 입지 확보 · ...수익성 기대"). 서술형 경어("~입니다", "~합니다", "~됩니다", "~있습니다", "~제시됩니다") 사용을 절대 금지합니다.`,
-    `2. [암산·날조 금지]: 평수, 수익률(%), 실투자금, 평당가, 거리, 연도 등 모든 숫자는 반드시 [본건 사전 연산 SSOT 팩트 시트]에 적힌 값만 그대로 인용하세요. 팩트 시트에 없는 숫자는 절대 추정하거나 계산하지 마세요.`,
-    `3. [임차인 상호 정책(D1)]: 실제 렌트롤에 확인된 우량 임차인 상호는 적극 표기하되, 렌트롤에 없는 유명 브랜드(스타벅스, 올리브영 등)는 절대 창작하지 마세요.`,
-    `4. [표준 CRE 금융 어휘 & 암묵적 페르소나]:`,
-    `   - '60대 자산가', '은퇴 부부', '법인 대표 맞춤' 같은 노골적 독자 호명을 절대 쓰지 마세요.`,
-    `   - '세입자' 대신 '임차인', '올수리' 대신 '전면 리모델링', '확실한 수익/원금 보장' 대신 '안정적인 임대 현금흐름/하방 안정성' 등 표준 CRE 용어를 사용하세요.`,
-    `5. [블라인드 주소 원칙]: 상세 지번(예: 395-12, 산12-3, 번지)·도로명 건물번호는 절대 기재하지 말고 시·구·동/역세권 단위로만 표기하세요.`,
+    `[핵심 작성 규율 — 3/3 한국 CRE 수석 편집장 표준]`,
+    `1. 응답은 정확히 3개 항목의 JSON 배열 "points"로 반환합니다:`,
+    `   - "title": 공백 포함 12~25자 이내의 명료한 핵심 소제목 (마침표 '.'·말줄임표 '…'·줄표 '—' 금지, 핵심 수치나 조건을 앞쪽에 배치)`,
+    `   - "body": 공백 포함 80~185자 이내, 2~3문장으로 구성된 **완결된 전문가 경어체 해설('~입니다 / ~습니다'로 종결)**. 명사 토막 개조식('~확보 · ~검토')이나 등기부·결재문서 말투('포괄 승계', '양면 접도 기반', '대지면적 기준으로 검토', '소재 —', '계약 보유 —', '이 자료입니다')를 절대 쓰지 마십시오.`,
+    `2. [매물 유형별 3문답 구성]:`,
+    `   - 임대수익용(income): ① 역 도보·규모·층별 비경합 임차 구성 ② 보증금(전세 포함) 차감 실투자금 기준 **'실투자 수익률 X%'** 및 무상임대 존재 시 **'렌트프리 반영 시 Y%'** 현금흐름 구조 ③ 호실별 만기 일정 또는 전세 층 만기 재계약 시 월세 전환과 보증금 반환 자금 검토`,
+    `   - 사옥용(owner_occupied): ① 명도·인도 시점(원문이 '잔금 시 전층 명도'이면 절대 '명도 완료'로 시제를 앞당기지 말 것)과 사옥 이전 일정 ② 대지·연면적 규모와 한 회사 단독 사용 공간 배치 및 대지·연면적 평당가 ③ 역 도보 통근 입지와 주차 대수`,
+    `   - 가치개선·개발용(development): 처음부터 끝까지 '신축부지'로 호칭 — ① 역세권·도로 접면(코너 부지인 경우 두 면이 도로에 접한 이점과 출입구 배치 여건) ② 대지면적과 대지 평당가 기준 가격 구성 ③ 부지 내 기존 노후 건물 철거 예산·착공 일정 검토(팩트 시트에 없는 용도지역·도로폭·용적률 숫자 창작 절대 금지)`,
+    `3. [암산·날조 0% & 헌법 §2 수익률 명칭 엄수]:`,
+    `   - 모든 숫자는 반드시 [본건 사전 연산 SSOT 팩트 시트]에 적힌 값만 그대로 인용하십시오.`,
+    `   - 수익률 명칭은 오직 **'실투자 수익률'**과 무상임대 병기용 **'렌트프리 반영 시 X%'**(임대 미적용 시 **'산출 대기'**)만 쓰십시오. '명목 수익률', '실수령 수익률', '연 임대수익률', '보증금 차감 총수익률', 'Cap Rate' 표기는 본문에서 금지합니다.`,
+    `   - 천 단위 쉼표를 반드시 찍고 '0.xx억' 표기를 금지합니다.`,
+    `4. [서술문 지번 미반복(헌법 §1) & 상호 정직성]:`,
+    `   - 상세 지번은 표지와 물건 개요 표에 이미 기재되므로, 핵심 장점 제목·본문 서술문 안에서는 지번 숫자(예: 72-1, 832-7, 12-41)를 반복하지 말고 구·동 이름과 역 이름까지만 자연스럽게 쓰십시오.`,
+    `   - 실제 렌트롤에 적힌 업종·상호만 쓰고 없는 유명 브랜드를 창작하지 마십시오. '60대 자산가', '법인 대표 맞춤' 같은 노골적 독자 호명도 금지합니다.`,
     seeds.length > 0
-      ? `\n[참고 핵심 주제 (본문에 '유지'·'부각' 같은 지시문 표현을 절대 복사하지 말 것)]\n중개인이 딜카드에서 먼저 선택한 주제입니다. 아래 각 번호의 주제에 맞춰 팩트 시트에 근거한 2~3줄 설명("body")을 작성하세요:\n${seeds.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
+      ? `\n[중개인이 딜카드에서 선택한 참고 주제 — 주제의 핵심 의도는 살리되 딜카드용 구간화 표현 대신 제안서 정밀 수치와 완결 문장으로 새로 집필할 것]\n${seeds.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
       : "",
-    params.postureOverlay ? `\n[투자 포스처 특화 지침]\n${params.postureOverlay}` : "",
+    params.postureOverlay ? `\n[투자 유형 참고]\n${params.postureOverlay}` : "",
     params.fewShotBlock
-      ? `\n[우수 IM 작성 예시 (문체·밀도만 참고하고 예시 속 수치·상호는 본건에 절대 복사 금지)]\n${params.fewShotBlock}`
+      ? `\n[참고 예시 (문장 호흡만 참고하고 예시 속 수치·상호는 본건에 절대 복사 금지)]\n${params.fewShotBlock}`
       : "",
     params.ragStyleSnippet ? `\n${params.ragStyleSnippet}` : "",
     ``,
@@ -190,15 +197,15 @@ export async function generateImPointsWithSsotFallback(
     `[본건 사전 연산 SSOT 팩트 시트]`,
     factSheet.factSheetPromptBlock || `- 소재지: ${stripLotNumberForPublicCopy(input.address) || "미상"}`,
     seedHeadlines.length > 0
-      ? `\n[승계 소제목 3선]\n${seedHeadlines.map((s, i) => `${i + 1}) ${s}`).join("\n")}`
+      ? `\n[딜카드 참고 주제 힌트 (문구는 정밀 제안서용으로 새로 작성)]\n${seedHeadlines.map((s, i) => `${i + 1}) ${s}`).join("\n")}`
       : "",
     ``,
-    `위 본건 SSOT 팩트 시트에 근거하여 핵심 장점 3가지를 JSON으로 작성하세요.`,
+    `위 본건 SSOT 팩트 시트에 근거하여 핵심 장점 3가지를 완결된 경어체 문장 JSON으로 작성하세요.`,
   ]
     .filter(Boolean)
     .join("\n");
 
-  const temperature = isDeterministicLLMMode() ? 0 : 0.35;
+  const temperature = isDeterministicLLMMode() ? 0 : 0.45;
 
   try {
     let repairFeedback = "";
@@ -213,9 +220,9 @@ export async function generateImPointsWithSsotFallback(
         {
           systemPrompt,
           userPrompt,
-          model: getModel("terra"),
+          model: getModel("sol"),
           temperature,
-          maxTokens: 1500,
+          maxTokens: 1800,
           responseFormat: "json_object",
         },
         { allowMock: false, ...(options?.timeoutMs ? { timeoutMs: options.timeoutMs } : {}) },
@@ -251,12 +258,17 @@ export async function generateImPointsWithSsotFallback(
 
       const normalizedPoints = rawPoints.slice(0, 3).map((p, idx) => ({
         title: String(
-          (seedHeadlines[idx] || "").trim() ||
-            p?.title ||
+          p?.title ||
+            (seedHeadlines[idx] || "").trim() ||
             deterministicFallback[idx]?.title ||
             `핵심 장점 ${idx + 1}`,
-        ).trim(),
-        body: String(p?.body || deterministicFallback[idx]?.body || "").trim(),
+        )
+          .replace(/\s*[—–]\s*/g, " · ")
+          .replace(/[.。]+$/u, "")
+          .trim(),
+        body: String(p?.body || deterministicFallback[idx]?.body || "")
+          .replace(/\s+[—–]\s+/g, ", ")
+          .trim(),
       }));
 
       const allUngrounded: string[] = [];
@@ -273,7 +285,7 @@ export async function generateImPointsWithSsotFallback(
         const bodyVal = validateImGeneratedCopy(pt.body, {
           numberContext: factSheet.numberAllowlistContext,
           tenantPoolSource: factSheet.tenantPoolObjects,
-          maxChars: 140,
+          maxChars: 220,
         });
         allUngrounded.push(...titleVal.ungroundedNumbers, ...bodyVal.ungroundedNumbers);
         allFabricated.push(...titleVal.fabricatedBrands, ...bodyVal.fabricatedBrands);
@@ -281,6 +293,14 @@ export async function generateImPointsWithSsotFallback(
         if (titleVal.exceedsLength || bodyVal.exceedsLength) {
           lengthExceeded = true;
         }
+      }
+
+      const craftCheck = evaluateEditorialCraftHardBlocks({
+        kind: "im",
+        highlights: normalizedPoints,
+      });
+      for (const d of craftCheck.defects) {
+        allForbidden.push(`${d.reason} ("${d.quote}")`);
       }
 
       candidatePoints = normalizedPoints;
@@ -300,7 +320,7 @@ export async function generateImPointsWithSsotFallback(
         fabricatedBrands: Array.from(new Set(allFabricated)),
         forbiddenHits: Array.from(new Set(allForbidden)),
         lengthNote: lengthExceeded
-          ? "title은 24자 이내, body는 115자 이내로 간결하게 압축하세요."
+          ? "title은 25자 이내 소제목으로, body는 80~185자 이내 '~입니다/~습니다' 완결 문장 2~3문장으로 작성하세요."
           : undefined,
       });
     }
@@ -328,20 +348,18 @@ export async function generateImPointsWithSsotFallback(
           return deterministicFallback[idx];
         }
 
-        const polishedTitle = enforceNominalBulletStyle(
+        const polishedTitle = (
           await polishImCopyWithLexicon(pt.title, {
             tenantPoolSource: factSheet.tenantPoolObjects,
             isCompactHeadline: true,
             maxChars: 28,
-          }),
-        );
-        const polishedBody = enforceNominalBulletStyle(
-          await polishImCopyWithLexicon(pt.body, {
-            tenantPoolSource: factSheet.tenantPoolObjects,
-            isCompactHeadline: false,
-            maxChars: 140,
-          }),
-        );
+          })
+        ).replace(/[.。]+$/u, "");
+        const polishedBody = await polishImCopyWithLexicon(pt.body, {
+          tenantPoolSource: factSheet.tenantPoolObjects,
+          isCompactHeadline: false,
+          maxChars: 225,
+        });
 
         const strippedSqmConversions = `${polishedTitle} ${polishedBody}`.replace(
           /\(약\s*[\d,.]+\s*㎡\)/g,

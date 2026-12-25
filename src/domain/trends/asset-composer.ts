@@ -80,9 +80,11 @@ export function composeTrendV115Card(detail: TrendAnalysisDetail): AxiosUnitIssu
   const agency = resolveAgencyAndUrl(detail.topicKey);
   const publishedAtYmd = String(detail.asOf ?? "").slice(0, 10) || "2026-12-24";
   const kpiItems = detail.kpis.slice(0, 3).map((kpi) => {
-    const compactText = kpi.deltaText
-      ? `${kpi.label} ${kpi.value} (${kpi.deltaText.slice(0, 24)})`
-      : `${kpi.label} ${kpi.value}`;
+    const flatDelta = String(kpi.deltaText ?? "").replace(/\(([^()]+)\)/g, " $1").replace(/\s+/g, " ").trim();
+    const compactText =
+      flatDelta && flatDelta.length <= 28
+        ? `${kpi.label} ${kpi.value} (${flatDelta})`
+        : `${kpi.label} ${kpi.value}`;
     return {
       text: compactText,
       tone: mapToneToV115(kpi.tone),
@@ -197,6 +199,12 @@ export function composePbKakaoBrief(
     !txRaw.synthetic &&
     txRaw.availabilityState === "no_data";
 
+  const flattenInnerParens = (raw: string): string =>
+    String(raw ?? "")
+      .replace(/\(([^()]+)\)/g, " $1")
+      .replace(/\s+/g, " ")
+      .trim();
+
   const formatVacancyBody = (v: TrendAnalysisDetail): string => {
     const kpi1 = v.kpis[0];
     const kpi2 = v.kpis[1];
@@ -208,67 +216,79 @@ export function composePbKakaoBrief(
         : rawLbl.includes("중대형 상가")
           ? "중대형 상가 공실률"
           : "공실률";
-    return `${v.periodLabel} ${assetMetric} ${kpi1?.value ?? ""}${kpi1?.deltaText ? ` (${kpi1.deltaText})` : ""}${kpi2 && kpi2.label.includes("임대") ? ` · ${kpi2.label} ${kpi2.value}` : ""}`.trim();
+    const cleanDelta = kpi1?.deltaText ? flattenInnerParens(kpi1.deltaText) : "";
+    const rentIdxClause =
+      kpi2 && kpi2.label.includes("임대") ? `, ${kpi2.label}는 ${kpi2.value}입니다.` : "입니다.";
+    return `${v.periodLabel} ${assetMetric} ${kpi1?.value ?? ""}${cleanDelta ? `(${cleanDelta})` : ""}${rentIdxClause}`.trim();
   };
 
   const formatRateBody = (r: TrendAnalysisDetail): string => {
     const kpi1 = r.kpis[0];
     const kpi2 = r.kpis[1];
     const monthPrefix = r.periodLabel && r.periodLabel !== "집계 대기" ? `${r.periodLabel} ` : "";
-    return `${monthPrefix}${kpi1?.label ?? "기업 신규 대출금리"} ${kpi1?.value ?? ""}${kpi2 ? ` · ${kpi2.label} ${kpi2.value}` : ""}`.trim();
+    if (kpi2) {
+      const cleanKpi2Lbl = flattenInnerParens(kpi2.label);
+      return `${monthPrefix}${kpi1?.label ?? "기업 신규 대출금리"}는 ${kpi1?.value ?? ""}이며, ${cleanKpi2Lbl} 부담은 약 ${kpi2.value}입니다.`.trim();
+    }
+    return `${monthPrefix}${kpi1?.label ?? "기업 신규 대출금리"}는 ${kpi1?.value ?? ""}입니다.`.trim();
   };
 
   const unnumberedLines: string[] = [];
-  let leadSummaryLine = "";
 
   if (isConfirmedZeroTx) {
-    // 무거래 권역(Claude·ChatGPT 2/3 합의 + 순차 재번호): 확정 공실 → 금리 → 확정 30일 거래 없음
+    // 무거래 권역(3/3 합의 + 순차 재번호): 확정 공실 → 금리 → 확정 30일 거래 없음(신고 시차·직전 실적 자연어 병기)
     if (vac) {
       unnumberedLines.push(`[공실·임대] ${formatVacancyBody(vac)}`);
     }
     if (rate) {
       unnumberedLines.push(`[금리·자금] ${formatRateBody(rate)}`);
     }
-    const prevHint =
+    const prevClean =
       txRaw.kpis[0]?.deltaText &&
       /직전/.test(txRaw.kpis[0].deltaText) &&
       !/0건\s*·/.test(txRaw.kpis[0].deltaText)
-        ? ` · ${txRaw.kpis[0].deltaText}`
+        ? `, ${flattenInnerParens(txRaw.kpis[0].deltaText)}`
         : "";
     unnumberedLines.push(
-      `[거래] ${txRaw.periodLabel} 동안 집계된 통건물 거래 없음 (최근 30일 계약분은 법정 신고 기한 시차 미반영${prevHint})`,
+      `[거래] ${txRaw.periodLabel} 동안 집계된 통건물 거래 없음 — 최근 30일 계약분은 법정 신고 기한 시차로 아직 반영되지 않았습니다${prevClean ? `(${prevClean.replace(/^,\s*/, "")} 기준)` : ""}.`,
     );
   } else {
     if (tx || py) {
-      const parts: string[] = [];
+      const clauses: string[] = [];
       if (tx) {
         const amtVal = tx.kpis[0]?.value ?? "";
         const amtDeltaMatch = String(tx.kpis[0]?.deltaText ?? "").match(/\(([+-][\d,]+(?:억|만)\s*원)\)/);
         const cntVal = tx.kpis[1]?.value ?? "";
         const cntDeltaMatch = String(tx.kpis[1]?.deltaText ?? "").match(/대비\s*([+-]\d+건)/);
-        const deltaChips = [
-          amtDeltaMatch ? `직전 대비 ${amtDeltaMatch[1]}` : "",
-          cntDeltaMatch ? `건수 ${cntDeltaMatch[1]}` : cntVal ? `${cntVal}` : "",
-        ].filter(Boolean);
-        parts.push(
-          `${tx.periodLabel} 통건물 거래액 ${amtVal}${deltaChips.length > 0 ? `(${deltaChips.join(", ")})` : ""}`,
-        );
+        let regimeParen = "";
         if (amtDeltaMatch && cntDeltaMatch) {
-          const amtNeg = amtDeltaMatch[1].startsWith("-");
-          const cntPos = cntDeltaMatch[1].startsWith("+") && cntDeltaMatch[1] !== "+0건";
+          const amtNeg = amtDeltaMatch[1]!.startsWith("-");
+          const amtPos = amtDeltaMatch[1]!.startsWith("+") && !/^.[0]/.test(amtDeltaMatch[1]!);
+          const cntPos = cntDeltaMatch[1]!.startsWith("+") && cntDeltaMatch[1] !== "+0건";
+          const cntNeg = cntDeltaMatch[1]!.startsWith("-");
           if (amtNeg && cntPos) {
-            leadSummaryLine =
-              "대형 거래 기저효과로 총액은 줄었으나 거래 건수는 소폭 늘며 체결이 이어졌습니다.";
+            regimeParen = `직전 대비 ${amtDeltaMatch[1]!.slice(1)} 줄었으나 계약은 ${cntDeltaMatch[1]!.slice(1)} 늘어 건당 거래 규모가 작아짐`;
+          } else if (amtPos && cntNeg) {
+            regimeParen = `계약은 ${cntDeltaMatch[1]!.slice(1)} 줄었으나 총액은 ${amtDeltaMatch[1]!.slice(1)} 늘어 중대형 위주 체결`;
+          } else {
+            regimeParen = `직전 대비 ${amtDeltaMatch[1]}, 건수 ${cntDeltaMatch[1]}`;
           }
+        } else if (cntVal) {
+          regimeParen = `총 ${cntVal} 체결`;
         }
+        clauses.push(
+          `${tx.periodLabel} 통건물 거래액은 ${amtVal}${regimeParen ? `(${regimeParen})` : ""}`,
+        );
       }
       if (py) {
         const pyLblRaw = String(py.kpis[0]?.label ?? "");
         const basisNoun = pyLblRaw.includes("대지") ? "대지 평당가" : "연면적 평당가";
-        const cleanVal = String(py.kpis[0]?.value ?? "").trim();
-        parts.push(`${basisNoun} ${cleanVal}`);
+        const cleanVal = flattenInnerParens(String(py.kpis[0]?.value ?? "").trim());
+        clauses.push(`${basisNoun} ${cleanVal} 수준입니다.`);
+      } else if (clauses.length > 0) {
+        clauses[clauses.length - 1] = `${clauses[clauses.length - 1]}입니다.`;
       }
-      unnumberedLines.push(`[거래·가격] ${parts.join(" · ")}`);
+      unnumberedLines.push(`[거래·가격] ${clauses.join(", ")}`);
     }
     if (rate) {
       unnumberedLines.push(`[금리·자금] ${formatRateBody(rate)}`);
@@ -286,8 +306,7 @@ export function composePbKakaoBrief(
 
   return [
     `[${regionLabel} 상업용 빌딩 핵심 시황]`,
-    ...(leadSummaryLine ? [leadSummaryLine] : []),
     ...numberedLines,
-    `※ 출처: 국토교통부 실거래가·한국은행 ECOS·한국부동산원 R-ONE (개별 매물 조건에 따라 상이)`,
+    `※ 출처: 국토교통부 실거래가(확정 30일) · 한국은행 ECOS · 한국부동산원 R-ONE 기준 (개별 매물은 조건에 따라 다릅니다)`,
   ].join("\n");
 }

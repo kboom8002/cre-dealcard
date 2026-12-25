@@ -13,6 +13,7 @@
  *     동점은 `eventId` ASCII 오름차순으로 결정해 입력 순서와 무관한 100% 결정론을 보장한다.
  */
 
+import { classifyRegionSovereignty } from "@/domain/editorial";
 import { CANONICAL_METRO_REGIONS, type CanonicalCreRegionKey } from "@/domain/market/region-keys";
 import { normalizeV11RegionKey } from "./fact-pack-builder";
 import type { RankedTopicSelection } from "./topic-ranker";
@@ -41,6 +42,27 @@ function isStoryAtomAsset(asset: string | undefined): boolean {
 
 function isProvincialFact(region: string | undefined): boolean {
   return normalizeV11RegionKey(region) === "provincial";
+}
+
+function classifyCandidateSovereignty(cand: RankedCandidateItem, regionKey: string) {
+  return classifyRegionSovereignty({
+    targetRegionKey: regionKey,
+    factRegionKey: cand.leadFact.region,
+    text: `${cand.leadFact.place ?? ""} ${cand.leadFact.metric ?? ""}`,
+  });
+}
+
+function isHomeSovereignCandidate(cand: RankedCandidateItem, regionKey: string): boolean {
+  const targetNorm = normalizeV11RegionKey(regionKey);
+  if (targetNorm === "all") {
+    return !isAnchorAsset(cand.leadFact.asset) && !isProvincialFact(cand.leadFact.region);
+  }
+  if (isAnchorAsset(cand.leadFact.asset)) return false;
+  if (isStoryAtomAsset(cand.leadFact.asset)) {
+    return normalizeV11RegionKey(cand.leadFact.region) === targetNorm;
+  }
+  const sov = classifyCandidateSovereignty(cand, regionKey);
+  return sov.status === "home";
 }
 
 function isDirectLocalCandidate(cand: RankedCandidateItem, regionKey: string): boolean {
@@ -111,6 +133,9 @@ export function allocateEditionsAcrossRegions(
       return true;
     });
 
+    const hasHomeLeadOption =
+      targetNorm !== "all" &&
+      eligiblePool.some((c) => isHomeSovereignCandidate(c, rk));
     const hasLocalLeadOption =
       targetNorm !== "all" &&
       eligiblePool.some((c) => isDirectLocalCandidate(c, rk));
@@ -118,10 +143,15 @@ export function allocateEditionsAcrossRegions(
     const maxAnchorsAllowed = options.cadence === "monthly" ? 1 : 1;
     const currentAnchorCount = currentCards.filter((x) => isAnchorAsset(x.leadFact.asset)).length;
     const currentMacroNationalCount = currentCards.filter((x) => isMacroOrFinanceNational(x)).length;
+    const currentAdjacentCount = currentCards.filter(
+      (x) => !isAnchorAsset(x.leadFact.asset) && !isHomeSovereignCandidate(x, rk) && isDirectLocalCandidate(x, rk),
+    ).length;
 
     const scored: Array<{ cand: RankedCandidateItem; adjScore: number }> = [];
     for (const c of eligiblePool) {
+      const isHome = isHomeSovereignCandidate(c, rk);
       const isLocal = isDirectLocalCandidate(c, rk);
+      const isAdjacentLocal = isLocal && !isHome;
       const isAnchor = isAnchorAsset(c.leadFact.asset);
       const isStoryAtom = isStoryAtomAsset(c.leadFact.asset);
       const isNational = normalizeV11RegionKey(c.leadFact.region) === "all";
@@ -134,8 +164,15 @@ export function allocateEditionsAcrossRegions(
         if (options.cadence === "daily" && currentCards.length >= 1) continue;
       }
 
-      // 제약 2: 로컬 후보(권역 뉴스·공시·StoryAtom)가 존재하면 Slot 0은 반드시 로컬 후보만 허용
-      if (slotIdx === 0 && hasLocalLeadOption && !isLocal) {
+      // 제약 2 (3/3 권역 주권): 본권역(home: 마포구/분당구 등) 후보가 존재하면 Slot 0은 반드시 본권역 후보만 허용(인접 용산구·수서동 1면 침범 차단)
+      if (slotIdx === 0 && hasHomeLeadOption && !isHome) {
+        continue;
+      }
+      if (slotIdx === 0 && !hasHomeLeadOption && hasLocalLeadOption && !isLocal) {
+        continue;
+      }
+      // 인접 권역(adjacent) 카드는 한 호 안에서 최대 1장까지만 허용
+      if (isAdjacentLocal && currentAdjacentCount >= 1) {
         continue;
       }
 
@@ -150,8 +187,8 @@ export function allocateEditionsAcrossRegions(
       const sameChannelCount = currentCards.filter((x) => x.channel === c.channel).length;
       if (sameChannelCount >= 2) continue;
 
-      // 점수 보정: 로컬 직접 사건(+18, 언론/공시 뉴스는 StoryAtom보다 +6 우선), 기노출 권역당 -14점 감점, 동일 채널 -10점
-      const localityBonus = isLocal ? (isStoryAtom ? 12 : 18) : 0;
+      // 점수 보정: 본권역(home) 뉴스(+20) > 본권역 StoryAtom(+15) > 인접(adjacent) 뉴스(+5), 기노출 권역당 -14점 감점, 동일 채널 -10점
+      const localityBonus = isHome ? (isStoryAtom ? 15 : 20) : isAdjacentLocal ? 5 : 0;
       const crossRegionPenalty = 14 * use.regionsUsed.size;
       const channelPenalty = sameChannelCount > 0 ? 10 : 0;
       const adjScore = Math.round((c.score + localityBonus - crossRegionPenalty - channelPenalty) * 10) / 10;

@@ -4,11 +4,12 @@
  * Safe, SSRF-guarded, multi-hop redirect-following HTML dossier enricher
  * for Korean economic media & primary public press releases.
  *
- * - Enforces HTTPS + private/loopback/metadata IP blocking on EVERY hop (max 3 hops).
- * - Uses `redirect: "manual"` so redirects to http:// or private hosts are always rejected.
- * - Extracts JSON-LD `articleBody`, OpenGraph/meta description, semantic article bodies
- *   (`#dic_area`, `#articleBodyContents`, `.article_body`, `<article>`), and clean `<p>` tags.
- * - Gracefully falls back to existing DB summary on any error or timeout.
+ * 3-LLM (Claude · ChatGPT · Gemini) 3/3 Consensus Upgrade:
+ * - Fixes JSON-LD short-description trap (never discards `<p>` body paragraphs when JSON-LD is only a short summary < 450 chars).
+ * - Scans up to 5,500 chars of clean article paragraphs and scores mid/late paragraphs by CRE money-causality
+ *   (매입가·대출·금리·이자·적자·RTI·LTV·공실·유찰·구분소유·공공기여·평당가) and core submarket names,
+ *   reassembling lead + high-causality paragraphs in original document order up to 2,000 chars.
+ * - Never overwrites an existing DB summary with a shorter OG/meta snippet.
  */
 
 import type { RawNewsRow } from "./fact-pack-builder";
@@ -20,6 +21,15 @@ const REDIRECT_STATUS_SET = new Set([301, 302, 303, 307, 308]);
 
 const BOILERPLATE_RE =
   /(무단\s*전재|재배포\s*금지|저작권자|copyright|구독하기|로그인|좋아요|댓글\s*남기기|기자\s*=|뉴스\s*제보|기사\s*공유|카카오톡\s*공유|페이스북\s*공유|전체메뉴|본문\s*바로가기)/i;
+
+const MONEY_CAUSALITY_KEYWORD_RE =
+  /매입가|매각가|인수가|거래대금|매매가|평당|3\.3㎡당|보증금|월세|임대료|임대수입|순수익|대출|차입|금리|이자|적자|흑자|수익률|RTI|LTV|공실|유찰|무산|구분소유|공공기여|지구단위계획|특별건축구역|만기|잔금|대환|외국인|매출/g;
+
+const NUMERIC_UNIT_DENSITY_RE =
+  /\d+(?:[.,]\d+)?\s*(?:조|억|만\s*원|%|%p|bp|평|㎡|층|회|건)/g;
+
+const SUBMARKET_ANCHOR_RE =
+  /홍대|연남|망원|서교|합정|상수|공덕|신촌|한남|성수|판교|분당|수서|역삼|청담|신사|논현|삼성|테헤란|신논현|서초|반포|여의도|당산|을지로|광화문|명동|잠실|문정/g;
 
 export function isSafePublicHttpsUrl(
   raw: string | null | undefined,
@@ -78,11 +88,12 @@ export function decodeHtmlEntities(input: string): string {
     });
 }
 
-function extractJsonLdArticleText(html: string): string {
+function extractJsonLdTexts(html: string): { articleBody: string; description: string } {
   const blocks = html.matchAll(
     /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
   );
-  const collected: string[] = [];
+  const bodies: string[] = [];
+  const descriptions: string[] = [];
   const walk = (node: unknown): void => {
     if (!node || typeof node !== "object") return;
     if (Array.isArray(node)) {
@@ -91,9 +102,10 @@ function extractJsonLdArticleText(html: string): string {
     }
     const obj = node as Record<string, unknown>;
     if (typeof obj.articleBody === "string" && obj.articleBody.trim().length >= 40) {
-      collected.push(obj.articleBody);
-    } else if (typeof obj.description === "string" && obj.description.trim().length >= 50) {
-      collected.push(obj.description);
+      bodies.push(obj.articleBody);
+    }
+    if (typeof obj.description === "string" && obj.description.trim().length >= 40) {
+      descriptions.push(obj.description);
     }
     if (obj["@graph"]) walk(obj["@graph"]);
   };
@@ -106,17 +118,27 @@ function extractJsonLdArticleText(html: string): string {
       // Ignore malformed JSON-LD blocks
     }
   }
-  return collected
-    .map((t) => decodeHtmlEntities(t.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim())
-    .filter((t) => t.length >= 40 && !BOILERPLATE_RE.test(t.slice(0, 80)))
-    .join(" ");
+  const cleanJoin = (arr: string[]) =>
+    arr
+      .map((t) =>
+        decodeHtmlEntities(t.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " "))
+          .replace(/[ \t]+/g, " ")
+          .trim(),
+      )
+      .filter((t) => t.length >= 40 && !BOILERPLATE_RE.test(t.slice(0, 80)))
+      .join("\n");
+
+  return {
+    articleBody: cleanJoin(bodies),
+    description: cleanJoin(descriptions).replace(/\s+/g, " ").trim(),
+  };
 }
 
 function extractPriorityBodyContainer(html: string): string {
   const containerPatterns = [
-    /<div[^>]+id=["'](?:dic_area|articleBodyContents|article_body|newsct_article)["'][^>]*>([\s\S]*?)<\/div>/i,
+    /<div[^>]+id=["'](?:dic_area|articleBodyContents|article_body|newsct_article|articleView|news_body_area)["'][^>]*>([\s\S]*?)<\/div>/i,
     /<article[^>]*>([\s\S]*?)<\/article>/i,
-    /<(?:div|section)[^>]+class=["'][^"']*(?:article[_-]?body|news[_-]?body|view[_-]?cont|article[_-]?txt)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section)>/i,
+    /<(?:div|section)[^>]+class=["'][^"']*(?:article[_-]?body|news[_-]?body|view[_-]?cont|article[_-]?txt|article[_-]?view)[^"']*["'][^>]*>([\s\S]*?)<\/(?:div|section)>/i,
   ];
   for (const re of containerPatterns) {
     const m = html.match(re);
@@ -125,8 +147,17 @@ function extractPriorityBodyContainer(html: string): string {
   return html;
 }
 
-export function extractReadableSnippet(html: string, maxChars = 1200): string {
-  const jsonLdText = extractJsonLdArticleText(html);
+function scoreParagraphForCreCausality(paragraph: string, index: number): number {
+  const moneyHits = paragraph.match(MONEY_CAUSALITY_KEYWORD_RE)?.length ?? 0;
+  const numHits = paragraph.match(NUMERIC_UNIT_DENSITY_RE)?.length ?? 0;
+  const submarketHits = paragraph.match(SUBMARKET_ANCHOR_RE)?.length ?? 0;
+  // Lead 2 paragraphs carry who/what/where context; mid/late paragraphs with high financial causality get promoted
+  const leadBonus = index === 0 ? 18 : index === 1 ? 10 : 0;
+  return leadBonus + moneyHits * 3 + numHits * 4 + submarketHits * 2;
+}
+
+export function extractReadableSnippet(html: string, maxChars = 2000): string {
+  const { articleBody: jsonLdBody, description: jsonLdDesc } = extractJsonLdTexts(html);
 
   const ogMatch =
     html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']{35,})["']/i) ??
@@ -146,8 +177,8 @@ export function extractReadableSnippet(html: string, maxChars = 1200): string {
   const rawParagraphs = [...bodyScope.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)].map((m) =>
     decodeHtmlEntities(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim(),
   );
-  const textBlocks =
-    rawParagraphs.filter((p) => p.length >= 30).length >= 2
+  const domBlocks =
+    rawParagraphs.filter((p) => p.length >= 28).length >= 2
       ? rawParagraphs
       : bodyScope
           .replace(/<br\s*\/?>/gi, "\n")
@@ -155,32 +186,89 @@ export function extractReadableSnippet(html: string, maxChars = 1200): string {
           .split(/\n+/)
           .map((line) => decodeHtmlEntities(line).replace(/\s+/g, " ").trim());
 
-  const cleanLines = textBlocks.filter(
-    (p) => p.length >= 30 && /[가-힣]/.test(p) && !BOILERPLATE_RE.test(p),
-  );
+  const jsonLdBlocks =
+    jsonLdBody.length >= 450
+      ? jsonLdBody
+          .split(/\n+|(?<=[.!?다])\s+(?=[가-힣"“‘0-9])/u)
+          .map((s) => s.replace(/\s+/g, " ").trim())
+      : [];
+
+  // Combine richer source first without throwing away DOM paragraphs when JSON-LD only had a short description
+  const candidateLines = [...(jsonLdBlocks.length >= 3 ? jsonLdBlocks : []), ...domBlocks];
 
   const seen = new Set<string>();
-  const ordered: string[] = [];
-  const pushUnique = (chunk: string): void => {
-    const norm = chunk.replace(/\s+/g, " ").trim();
-    if (!norm) return;
-    const key = norm.slice(0, 60);
-    if (seen.has(key)) return;
-    seen.add(key);
-    ordered.push(norm);
-  };
+  const uniqueParagraphs: string[] = [];
+  let scannedChars = 0;
 
-  if (jsonLdText.length >= 60) {
-    pushUnique(jsonLdText);
-  } else {
-    if (ogDesc && !BOILERPLATE_RE.test(ogDesc)) pushUnique(ogDesc);
-    for (const line of cleanLines.slice(0, 10)) {
-      pushUnique(line);
-      if (ordered.join(" ").length >= maxChars) break;
-    }
+  const maybeLeadSummary = jsonLdDesc.length >= ogDesc.length ? jsonLdDesc : ogDesc;
+  if (maybeLeadSummary.length >= 40 && maybeLeadSummary.length < 450 && !BOILERPLATE_RE.test(maybeLeadSummary)) {
+    const norm = maybeLeadSummary.replace(/\s+/g, " ").trim();
+    seen.add(norm.slice(0, 48));
+    uniqueParagraphs.push(norm);
+    scannedChars += norm.length;
   }
 
-  return ordered.join(" ").slice(0, maxChars).trim();
+  for (const raw of candidateLines) {
+    if (scannedChars >= 5500) break;
+    const norm = raw.replace(/\s+/g, " ").trim();
+    if (norm.length < 28 || !/[가-힣]/.test(norm) || BOILERPLATE_RE.test(norm)) continue;
+    const prefixKey = norm.slice(0, 48);
+    if (seen.has(prefixKey)) continue;
+    if (uniqueParagraphs.some((prev) => prev.includes(prefixKey) || norm.includes(prev.slice(0, 48)))) {
+      // Keep whichever version is longer if one contains the other's opening
+      const existingIdx = uniqueParagraphs.findIndex(
+        (prev) => prev.includes(prefixKey) || norm.includes(prev.slice(0, 48)),
+      );
+      if (existingIdx >= 0 && norm.length > uniqueParagraphs[existingIdx]!.length) {
+        scannedChars += norm.length - uniqueParagraphs[existingIdx]!.length;
+        uniqueParagraphs[existingIdx] = norm;
+      }
+      continue;
+    }
+    seen.add(prefixKey);
+    uniqueParagraphs.push(norm);
+    scannedChars += norm.length;
+  }
+
+  if (uniqueParagraphs.length === 0 && jsonLdBody.length >= 40) {
+    return jsonLdBody.replace(/\s+/g, " ").trim().slice(0, maxChars);
+  }
+
+  const totalJoined = uniqueParagraphs.join(" ");
+  if (totalJoined.length <= maxChars) {
+    return totalJoined.trim();
+  }
+
+  // Score paragraphs by CRE financial causality + submarket anchors, pick top paragraphs within budget,
+  // and restore original document order so narrative causality reads naturally.
+  const scored = uniqueParagraphs.map((text, idx) => ({
+    idx,
+    text,
+    score: scoreParagraphForCreCausality(text, idx),
+  }));
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+
+  const pickedIndices: number[] = [];
+  let usedChars = 0;
+  for (const item of scored) {
+    const nextCost = item.text.length + (pickedIndices.length > 0 ? 1 : 0);
+    if (usedChars + nextCost > maxChars) {
+      if (pickedIndices.length === 0) {
+        pickedIndices.push(item.idx);
+        usedChars += maxChars;
+      }
+      continue;
+    }
+    pickedIndices.push(item.idx);
+    usedChars += nextCost;
+  }
+
+  pickedIndices.sort((a, b) => a - b);
+  return pickedIndices
+    .map((i) => uniqueParagraphs[i]!)
+    .join(" ")
+    .slice(0, maxChars)
+    .trim();
 }
 
 export async function fetchHtmlFollowingSafeRedirects(
@@ -203,7 +291,7 @@ export async function fetchHtmlFollowingSafeRedirects(
       res = await fetch(currentUrl, {
         headers: {
           "User-Agent":
-            "Mozilla/5.0 (compatible; CREDealCardBot/1.1; +https://credeal.net)",
+            "Mozilla/5.0 (compatible; CREDealCardBot/1.2; +https://credeal.net)",
           Accept: "text/html,application/xhtml+xml",
         },
         redirect: "manual",
@@ -245,16 +333,16 @@ export async function enrichTopNewsSummaries(
   rows: readonly RawNewsRow[],
   options: { maxFetch?: number; timeoutMs?: number; maxChars?: number } = {},
 ): Promise<Map<string, string>> {
-  const maxFetch = Math.min(10, Math.max(0, options.maxFetch ?? 8));
-  const timeoutMs = Math.min(6000, Math.max(1000, options.timeoutMs ?? 4000));
-  const maxChars = Math.min(1500, Math.max(400, options.maxChars ?? 1100));
+  const maxFetch = Math.min(28, Math.max(0, options.maxFetch ?? 12));
+  const timeoutMs = Math.min(6000, Math.max(1000, options.timeoutMs ?? 4200));
+  const maxChars = Math.min(2400, Math.max(400, options.maxChars ?? 2000));
   const enriched = new Map<string, string>();
 
   const targets = rows
     .filter(
       (r) =>
         isSafePublicHttpsUrl(r.url, { allowPortalRedirectHost: false }) &&
-        String(r.summary ?? "").trim().length < 700,
+        String(r.summary ?? "").trim().length < 1800,
     )
     .slice(0, maxFetch);
 
@@ -262,11 +350,14 @@ export async function enrichTopNewsSummaries(
     targets.map(async (row) => {
       const idKey = `fact-news-${String(row.id ?? "")}`;
       if (!row.url || idKey === "fact-news-") return;
+      const existingSummary = String(row.summary ?? "").replace(/\s+/g, " ").trim();
       const html = await fetchHtmlFollowingSafeRedirects(row.url, timeoutMs, 3);
       if (!html) return;
       const snippet = extractReadableSnippet(html, maxChars);
-      if (snippet.length >= 80) {
+      if (snippet.length >= 80 && snippet.length >= existingSummary.length) {
         enriched.set(idKey, snippet);
+      } else if (existingSummary.length >= 80) {
+        enriched.set(idKey, existingSummary);
       }
     }),
   );

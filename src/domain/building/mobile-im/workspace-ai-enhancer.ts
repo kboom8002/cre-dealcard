@@ -54,6 +54,8 @@ export interface WorkspaceImFactInput {
   vacantCount?: number;
   ownerUseCount?: number;
   nearbyStationText?: string;
+  rentFreeAnnualDeductionManwon?: number;
+  hasCornerRoad?: boolean;
 }
 
 export interface AuthoritativeImFactSheet {
@@ -71,10 +73,13 @@ export interface AuthoritativeImFactSheet {
   totalDepositManwon: number;
   totalRentManwon: number;
   annualRentManwon: number;
+  rentFreeAnnualDeductionManwon: number;
+  rentFreeEffectiveAnnualRentManwon: number;
   netInvestmentManwon: number;
   netInvestmentEokText: string;
   grossYieldPct: number;
   netYieldPct: number;
+  rentFreeAdjustedYieldPct: number;
   landPricePerPyeongManwon: number;
   gfaPricePerPyeongManwon: number;
   officialLandCoveragePct: number;
@@ -259,11 +264,39 @@ export function buildAuthoritativeImFactSheet(
   // 단위 오기(예: 매매가 '77만원') 등으로 비정상 수익률(>25%)이 계산된 경우 AI 팩트시트 주입 차단
   const grossYieldPct = rawGrossYieldPct > 0 && rawGrossYieldPct <= 25 ? rawGrossYieldPct : 0;
   const netYieldPct = rawNetYieldPct > 0 && rawNetYieldPct <= 25 ? rawNetYieldPct : 0;
-  const rawNoiCapRatePct =
-    askingPriceManwon > 0 && annualRentManwon > 0
-      ? Math.round((((annualRentManwon * 0.95) / askingPriceManwon) * 100) * 100) / 100
+
+  // 렌트프리(무상임대) 연 차감액 및 헌법 §2 '렌트프리 반영 수익률' 결정론 산출
+  const inferredRfDeduction = (() => {
+    const explicit = parsePositiveNum(input.rentFreeAnnualDeductionManwon);
+    if (explicit > 0) return explicit;
+    const summary = String(input.rentRollSummary ?? '');
+    if (!/렌트프리|무상\s*임대|임대료\s*면제/.test(summary)) return 0;
+    let sum = 0;
+    for (const clause of summary.split(/[\/|\n;]+/)) {
+      if (!/렌트프리|무상\s*임대|임대료\s*면제/.test(clause)) continue;
+      const rm = clause.match(/월(?:세|임대료)?\s*([\d,]+)\s*만/);
+      const mm =
+        clause.match(/(?:렌트프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d{1,2})\s*개월/) ??
+        clause.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대|임대료\s*면제)/);
+      const rentVal = rm ? Number(rm[1]!.replace(/,/g, '')) : 0;
+      const monthsVal = mm ? Number(mm[1]) : 1;
+      if (rentVal > 0 && monthsVal > 0 && monthsVal < 12) {
+        sum += rentVal * monthsVal;
+      }
+    }
+    return sum;
+  })();
+  const rentFreeAnnualDeductionManwon =
+    inferredRfDeduction > 0 && inferredRfDeduction < annualRentManwon ? inferredRfDeduction : 0;
+  const rentFreeEffectiveAnnualRentManwon =
+    rentFreeAnnualDeductionManwon > 0
+      ? Math.max(0, annualRentManwon - rentFreeAnnualDeductionManwon)
+      : annualRentManwon;
+  const rawRfYieldPct =
+    rentFreeAnnualDeductionManwon > 0 && netInvestmentManwon > 0 && rentFreeEffectiveAnnualRentManwon > 0
+      ? Math.round(((rentFreeEffectiveAnnualRentManwon / netInvestmentManwon) * 100) * 100) / 100
       : 0;
-  const noiCapRatePct = rawNoiCapRatePct > 0 && rawNoiCapRatePct <= 25 ? rawNoiCapRatePct : 0;
+  const rentFreeAdjustedYieldPct = rawRfYieldPct > 0 && rawRfYieldPct <= 25 ? rawRfYieldPct : 0;
 
   const landPricePerPyeongManwon =
     askingPriceManwon > 0 && landAreaPyeong > 0
@@ -385,24 +418,28 @@ export function buildAuthoritativeImFactSheet(
       `- 보증금 차감 실투자금(레버리지 전): ${netInvestmentEokText} (${netInvestmentManwon.toLocaleString()}만원)`,
     );
   }
-  if (netYieldPct > 0 || grossYieldPct > 0 || noiCapRatePct > 0) {
+  if (canonicalPosture === 'owner_occupied' || (netYieldPct === 0 && grossYieldPct === 0)) {
+    lines.push('- 수익률(헌법 §2): 산출 대기 (전 층 사옥 실사용 또는 임대 수익 미적용 조건)');
+  } else {
     const parts: string[] = [];
     if (netYieldPct > 0) {
-      parts.push(`보증금 차감 연 수익률 ${netYieldPct.toFixed(2)}%`);
+      parts.push(`실투자 수익률(대표 지표, 보증금 차감 실투자금 기준) ${netYieldPct.toFixed(2)}%`);
+    }
+    if (rentFreeAdjustedYieldPct > 0) {
+      parts.push(
+        `렌트프리 반영 수익률 ${rentFreeAdjustedYieldPct.toFixed(2)}% (연 ${rentFreeAnnualDeductionManwon.toLocaleString()}만원 차감 후 연 실수입 ${formatManwonAsEok(rentFreeEffectiveAnnualRentManwon)} · 본문 표기: '렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%')`,
+      );
     }
     if (grossYieldPct > 0) {
-      parts.push(`총매매가 기준 연 임대수익률(운영비 차감 전) ${grossYieldPct.toFixed(2)}%`);
+      parts.push(`총수익률(산식 표 전용, 매매 희망가 기준) ${grossYieldPct.toFixed(2)}%`);
     }
-    if (noiCapRatePct > 0) {
-      parts.push(`추정 순수익률(NOI, 운영비 5% 차감) ${noiCapRatePct.toFixed(2)}%`);
-    }
-    lines.push(`- 사전 계산 수익률: ${parts.join(' / ')}`);
+    lines.push(`- 사전 계산 수익률(헌법 §2 명칭 엄수): ${parts.join(' / ')}`);
   }
   if (landPricePerPyeongManwon > 0) {
     lines.push(
-      `- 토지 평당가: 평당 ${landPricePerPyeongManwon.toLocaleString()}만원${
+      `- 대지 평당가: ${formatManwonAsEok(landPricePerPyeongManwon) && landPricePerPyeongManwon >= 10_000 ? `${formatManwonAsEok(landPricePerPyeongManwon)}/평 (${landPricePerPyeongManwon.toLocaleString()}만 원/평)` : `${landPricePerPyeongManwon.toLocaleString()}만 원/평`}${
         gfaPricePerPyeongManwon > 0
-          ? ` / 연면적 평당가: 평당 ${gfaPricePerPyeongManwon.toLocaleString()}만원`
+          ? ` / 연면적 평당가: ${gfaPricePerPyeongManwon.toLocaleString()}만 원/평`
           : ''
       }`,
     );
@@ -431,6 +468,7 @@ export function buildAuthoritativeImFactSheet(
   }
   if (input.handoverNote) lines.push(`- 명도·인도 조건: ${input.handoverNote}`);
   if (input.nearbyStationText) lines.push(`- 검증된 교통 여건: ${input.nearbyStationText}`);
+  if (input.hasCornerRoad) lines.push('- 도로 접면 특성: 코너(두 면 도로 접면) 부지');
   if (input.rentRollSummary) lines.push(`- 층별 임대 요약: ${input.rentRollSummary}`);
 
   const factSheetPromptBlock = lines.join('\n');
@@ -458,21 +496,37 @@ export function buildAuthoritativeImFactSheet(
     totalRentManwon,
     annualRentManwon,
     Math.round((annualRentManwon / 10_000) * 100) / 100,
+    Math.floor(annualRentManwon / 10_000),
+    Math.round(annualRentManwon % 10_000),
+    rentFreeAnnualDeductionManwon,
+    rentFreeEffectiveAnnualRentManwon,
+    Math.floor(rentFreeEffectiveAnnualRentManwon / 10_000),
+    Math.round(rentFreeEffectiveAnnualRentManwon % 10_000),
     netInvestmentManwon,
+    Math.floor(netInvestmentManwon / 10_000),
+    Math.round(netInvestmentManwon % 10_000),
+    Math.floor(totalDepositManwon / 10_000),
+    Math.round(totalDepositManwon % 10_000),
     Math.round((netInvestmentManwon / 10_000) * 100) / 100,
     Math.round((netInvestmentManwon / 10_000) * 10) / 10,
     grossYieldPct,
     Number(grossYieldPct.toFixed(1)),
     netYieldPct,
     Number(netYieldPct.toFixed(1)),
-    noiCapRatePct,
-    Number(noiCapRatePct.toFixed(1)),
+    rentFreeAdjustedYieldPct,
+    Number(rentFreeAdjustedYieldPct.toFixed(1)),
     landPricePerPyeongManwon,
+    Math.floor(landPricePerPyeongManwon / 10_000),
+    Math.round(landPricePerPyeongManwon % 10_000),
     Math.round((landPricePerPyeongManwon / 10_000) * 100) / 100,
     gfaPricePerPyeongManwon,
     officialLandPriceWonSqm,
     officialLandCoveragePct,
     Math.round(officialLandCoveragePct),
+    Number(input.floorsAbove ?? 0),
+    Number(input.floorsBelow ?? 0),
+    Number(input.floorsAbove ?? 0) + Number(input.floorsBelow ?? 0),
+    Number(input.parkingSpaces ?? 0),
     1,
     2,
     3,
@@ -506,10 +560,13 @@ export function buildAuthoritativeImFactSheet(
     totalDepositManwon,
     totalRentManwon,
     annualRentManwon,
+    rentFreeAnnualDeductionManwon,
+    rentFreeEffectiveAnnualRentManwon,
     netInvestmentManwon,
     netInvestmentEokText,
     grossYieldPct,
     netYieldPct,
+    rentFreeAdjustedYieldPct,
     landPricePerPyeongManwon,
     gfaPricePerPyeongManwon,
     officialLandCoveragePct,
@@ -949,6 +1006,8 @@ export function enforceNominalBulletStyle(rawText: string): string {
 
 /**
  * LLM 장애/오프라인/모의 환경에서도 502 에러 없이 즉시 반환되는 포스처 맞춤형 SSOT 결정론적 3대 장점 생성기.
+ * 3-LLM 3/3 합의: 명사 토막 개조식(enforceNominalBulletStyle)과 근거 없는 평가어(우수/유리/업사이드)를 제거하고,
+ * 사실만 정확히 말하는 품격 있는 완결 경어체 문장('~입니다.')으로 반환한다.
  */
 export function buildDeterministicImPointsFallback(
   input: WorkspaceImFactInput,
@@ -964,145 +1023,171 @@ export function buildDeterministicImPointsFallback(
     gfaPyeong,
     totalDepositManwon,
     totalRentManwon,
+    annualRentManwon,
+    rentFreeAnnualDeductionManwon,
+    rentFreeEffectiveAnnualRentManwon,
+    netInvestmentEokText,
     netYieldPct,
-    grossYieldPct,
+    rentFreeAdjustedYieldPct,
     landPricePerPyeongManwon,
+    gfaPricePerPyeongManwon,
     verifiedTenantNames,
     tenantPoolObjects,
   } = factSheet;
 
-  const zoningLabel = input.zoning || '핵심 용도지역';
-  const stationPrefix = input.nearbyStationText ? `${input.nearbyStationText} · ` : '';
+  const stationText = String(input.nearbyStationText ?? '').trim();
   const multiParcelBadge =
-    input.parcelsCount && input.parcelsCount >= 2 ? ` (${input.parcelsCount}필지 합산)` : '';
+    input.parcelsCount && input.parcelsCount >= 2 ? `(${input.parcelsCount}필지 합산)` : '';
+  const scaleLabel =
+    Number(input.floorsBelow ?? 0) > 0 && Number(input.floorsAbove ?? 0) > 0
+      ? `지하 ${input.floorsBelow}층~지상 ${input.floorsAbove}층`
+      : Number(input.floorsAbove ?? 0) > 0
+        ? `지상 ${input.floorsAbove}층`
+        : '';
 
   let rawPoints: Array<{ title: string; body: string }>;
 
   if (canonicalPosture === 'owner_occupied') {
+    const handoverClean = String(input.handoverNote ?? '').trim();
     rawPoints = [
       {
-        title: `${regionLabel} 사옥 적격 단독 건물`,
-        body: `${stationPrefix}${regionLabel} 핵심 동선 입지로 임직원 출퇴근 및 내방객 접근성 우수${
+        title: handoverClean ? `${handoverClean} 즉시 입주 사옥` : `${regionLabel} 단독 사옥 입주 여건`,
+        body: handoverClean
+          ? `${handoverClean} 조건으로 기존 임차인 퇴거 지연 없이 사옥 인테리어와 본사 이전 일정을 계획대로 진행할 수 있습니다.`
+          : `${regionLabel} 업무 동선에 자리한 단독 건물로 매도인 협의를 통해 사옥 입주 일정을 조율할 수 있습니다.`,
+      },
+      {
+        title:
+          gfaPyeong > 0
+            ? `연면적 ${Math.round(gfaPyeong).toLocaleString()}평 단독 사옥 규모`
+            : `${regionLabel} 사옥 공간 구성`,
+        body: `${
+          scaleLabel ? `${scaleLabel}, ` : ''
+        }${
           gfaSqm > 0
-            ? ` · 연면적 ${gfaSqm.toLocaleString()}㎡(약 ${gfaPyeong}평) 법인 사옥 활용 적합`
+            ? `연면적 ${gfaSqm.toLocaleString()}㎡(약 ${Math.round(gfaPyeong).toLocaleString()}평)`
+            : `${regionLabel} 단독 건물`
+        } 규모를 한 회사가 통째로 사용할 수 있습니다.${
+          askingPriceEokText && landPricePerPyeongManwon > 0
+            ? ` 매매 희망가 ${askingPriceEokText} 기준 대지 평당가는 ${landPricePerPyeongManwon.toLocaleString()}만 원/평입니다.`
             : ''
         }`,
       },
       {
-        title: `${input.handoverNote ? '명도 협의 용이' : '즉시 입주·공간 구성 유리'} · 설비 양호`,
+        title:
+          stationText && input.parkingSpaces
+            ? `${stationText}, 주차 ${input.parkingSpaces}대 확보`
+            : stationText
+              ? `${stationText} 통근 입지`
+              : `${regionLabel} 사옥 교통·주차 여건`,
         body: `${
-          input.handoverNote
-            ? `${input.handoverNote} 조건 기반 계획적 사옥 이전 일정 수립 가능`
-            : '층별 독립적 공간 구획 및 설비 구비로 사옥 입주·일부 임대 병행 유리'
+          stationText ? `${stationText} 거리에 위치해 임직원 출퇴근과 내방객 접근이 수월합니다.` : `${regionLabel} 주요 도로와 대중교통 노선에 인접해 있습니다.`
         }${
           input.parkingSpaces
-            ? ` · 자주식·전용 주차 ${input.parkingSpaces}대 확보`
+            ? ` 건물 내 차량 ${input.parkingSpaces}대 주차 공간을 갖추고 있습니다.`
             : ''
         }`,
-      },
-      {
-        title: `${zoningLabel} 토지 자산가치 확보`,
-        body: `${
-          landAreaSqm > 0
-            ? `대지면적 ${landAreaSqm.toLocaleString()}㎡(약 ${landAreaPyeong}평)${multiParcelBadge} 기반 `
-            : ''
-        }${
-          askingPriceEokText ? `매매 희망가 ${askingPriceEokText} 자산, ` : ''
-        }임차료 절감 및 중장기 기업 자산 축적 동시 충족`,
       },
     ];
   } else if (canonicalPosture === 'development') {
     rawPoints = [
       {
-        title: `${regionLabel} ${zoningLabel} 개발·가치개선 입지`,
-        body: `${stationPrefix}${zoningLabel} 내 ${
+        title: input.hasCornerRoad
+          ? `${regionLabel} 두 면 도로에 닿은 코너 신축부지`
+          : `${regionLabel} 신축부지 입지 여건`,
+        body: input.hasCornerRoad
+          ? `${stationText ? `${stationText} 인근 ` : ''}${regionLabel}에서 대지 두 면이 도로에 접한 코너 신축부지로, 설계 단계에서 보행 출입구와 차량 진입 방향을 분리해 배치할 수 있습니다.`
+          : `${stationText ? `${stationText} 인근 ` : ''}${regionLabel}에 자리한 신축부지로 토지 활용 중심으로 개발 계획을 세울 수 있습니다.`,
+      },
+      {
+        title:
+          landAreaPyeong > 0 && landPricePerPyeongManwon > 0
+            ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 대지 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원`
+            : `${regionLabel} 대지 기준 매입 단가`,
+        body: `${
           landAreaSqm > 0
-            ? `대지 ${landAreaSqm.toLocaleString()}㎡(약 ${landAreaPyeong}평)${multiParcelBadge}`
-            : '우량 필지'
-        } 확보로 리모델링·신축 개발 타당성 우수`,
-      },
-      {
-        title: `${
-          input.farPct ? `현행 용적률 ${input.farPct}% · ` : ''
-        }공간 재구조화 업사이드`,
-        body: `${
-          input.bcrPct || input.farPct
-            ? `건축물대장 기준 건폐율 ${input.bcrPct ?? '-'}%·용적률 ${input.farPct ?? '-'}% 제원, `
-            : ''
-        }외관 리노베이션 및 우량 업종 재구성(Re-tenanting)을 통한 임대료 현실화 여력 확보`,
-      },
-      {
-        title: `${
+            ? `대지면적 ${landAreaSqm.toLocaleString()}㎡(약 ${Math.round(landAreaPyeong).toLocaleString()}평)${multiParcelBadge}`
+            : '대상 필지'
+        }${
+          askingPriceEokText ? `, 매매 희망가 ${askingPriceEokText}` : ''
+        }${
           landPricePerPyeongManwon > 0
-            ? `토지 평당 ${landPricePerPyeongManwon.toLocaleString()}만원 가격 경쟁력`
-            : `${regionLabel} 핵심 상권 토지 하방 안정성`
-        }`,
-        body: `${
-          askingPriceEokText ? `매매 희망가 ${askingPriceEokText} 기준 ` : ''
-        }인근 상권 대비 합리적 토지 단가 형성으로 사업비 통제 및 향후 매각(Exit) 차익 기대`,
+            ? `으로 대지 평당가는 ${landPricePerPyeongManwon.toLocaleString()}만 원/평입니다.`
+            : ' 조건의 신축부지입니다.'
+        } 인근 개발 부지와 가격을 비교할 때도 대지면적을 기준으로 살피는 물건입니다.`,
+      },
+      {
+        title:
+          gfaSqm > 0
+            ? `기존 ${Number(input.floorsAbove ?? 0) > 0 ? `${input.floorsAbove}층 ` : ''}건물 철거 및 신축 준비`
+            : `신축 사업 예산 및 착공 일정 검토`,
+        body:
+          gfaSqm > 0
+            ? `현재 부지 위에 연면적 ${gfaSqm.toLocaleString()}㎡ 규모의 기존 노후 건물이 남아 있으므로, 토지 매입비와 별도로 철거 비용과 착공 일정을 사업 예산에 함께 반영해야 합니다.`
+            : `신축 설계 착수 전 토지이용계획확인원과 건축사 검토를 통해 허용 용적률과 건축 규모를 확정하시기 바랍니다.`,
       },
     ];
   } else {
     const tenantHighlight =
       verifiedTenantNames.length > 0
-        ? `${verifiedTenantNames.slice(0, 2).join('·')} 등 임차 운용`
-        : `${regionLabel} 핵심 상권 임차 수요 견고`;
-    const activeYield = netYieldPct > 0 ? netYieldPct : grossYieldPct;
-    const isAttractiveYield = activeYield >= 3.0;
+        ? `${verifiedTenantNames.slice(0, 3).join('·')} 층별 임차 구성`
+        : `${regionLabel} 다층 임대수익형 빌딩`;
 
     rawPoints = [
       {
-        title: `${regionLabel} 가시성·접근성 우수 입지`,
-        body: `${stationPrefix}${zoningLabel} 상권 동선 인접 ${
-          gfaSqm > 0
-            ? `연면적 ${gfaSqm.toLocaleString()}㎡(약 ${gfaPyeong}평) `
+        title: stationText
+          ? `${stationText} · ${tenantHighlight}`.slice(0, 26)
+          : tenantHighlight.slice(0, 26),
+        body: `${stationText ? `${stationText} 거리에 위치한 ` : `${regionLabel}에 위치한 `}${
+          scaleLabel ? `${scaleLabel}, ` : ''
+        }${
+          gfaSqm > 0 ? `연면적 ${gfaSqm.toLocaleString()}㎡(약 ${Math.round(gfaPyeong).toLocaleString()}평) ` : ''
+        }수익형 빌딩입니다.${
+          verifiedTenantNames.length > 0
+            ? ` ${verifiedTenantNames.slice(0, 4).join(', ')} 등 업종이 나뉘어 임대차 계약이 운영 중입니다.`
             : ''
-        }근생·업무 빌딩으로 상시 배후 유동수요 탄탄`,
-      },
-      {
-        title: tenantHighlight.slice(0, 26),
-        body: `${
-          totalRentManwon > 0
-            ? `보증금 ${totalDepositManwon.toLocaleString()}만원 · 월 임대료 ${totalRentManwon.toLocaleString()}만원(연 ${(
-                totalRentManwon * 12
-              ).toLocaleString()}만원) 규모 안정적 임대 현금흐름 확보`
-            : '다층 근린생활·업무 임차 구성으로 공실 위험 분산 및 안정적 임대 운용 가능'
         }`,
       },
       {
         title:
-          isAttractiveYield
-            ? `연 수익률 ${activeYield.toFixed(2)}% · 토지 가치 겸비`
-            : landPricePerPyeongManwon > 0
-              ? `토지 평당 ${landPricePerPyeongManwon.toLocaleString()}만원 하방 안정성`
-              : `${zoningLabel} 토지 자산가치·가치개선 여력`,
-        body: `${
-          askingPriceEokText ? `매매 희망가 ${askingPriceEokText}` : '본건 매매 조건'
-        }${
+          netYieldPct > 0
+            ? `실투자 수익률 ${netYieldPct.toFixed(2)}% 현금흐름`
+            : `계약 월세 합계 ${totalRentManwon.toLocaleString()}만 원`,
+        body:
+          totalRentManwon > 0 && netYieldPct > 0
+            ? `계약 월세 합계는 월 ${totalRentManwon.toLocaleString()}만 원(연 ${formatManwonAsEok(annualRentManwon)})이며, 총 보증금 ${formatManwonAsEok(totalDepositManwon)}을 뺀 실투자금 ${netInvestmentEokText} 기준 실투자 수익률은 ${netYieldPct.toFixed(2)}%입니다.${
+                rentFreeAdjustedYieldPct > 0
+                  ? ` 무상임대(연 ${rentFreeAnnualDeductionManwon.toLocaleString()}만 원) 차감 후 연 임대수입은 ${formatManwonAsEok(rentFreeEffectiveAnnualRentManwon)}이며 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+                  : ''
+              }`
+            : `층별 임대차 계약 현황을 기준으로 인수 직후의 임대 현금흐름을 이어받는 구조입니다.`,
+      },
+      {
+        title:
           landPricePerPyeongManwon > 0
-            ? `(토지 평당 ${landPricePerPyeongManwon.toLocaleString()}만원)`
+            ? `대지 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원과 만기 재조정 여지`
+            : `층별 임대차 만기 및 수익 재조정 여지`,
+        body: `${
+          askingPriceEokText && landPricePerPyeongManwon > 0
+            ? `매매 희망가 ${askingPriceEokText} 기준 대지 평당가는 ${landPricePerPyeongManwon.toLocaleString()}만 원/평${
+                gfaPricePerPyeongManwon > 0 ? `, 연면적 평당가는 ${gfaPricePerPyeongManwon.toLocaleString()}만 원/평` : ''
+              }입니다. `
             : ''
-        } 기준 ${
-          isAttractiveYield
-            ? '안정적 임대 현금흐름과 중장기 토지 자산가치 보존 동시 기대'
-            : '임대차 재구조화(Re-leasing) 여력 및 중장기 토지 자산가치 보존 기대'
-        }`,
+        }호실별 임대차 만기 도래 시점에 맞춰 보증금과 월세 조건을 재조정할 수 있습니다.`,
       },
     ];
   }
 
   return rawPoints.map((pt) => ({
-    title: enforceNominalBulletStyle(
-      polishImCopyWithLexiconSync(pt.title, {
-        tenantPoolSource: tenantPoolObjects,
-        isCompactHeadline: true,
-      }),
-    ).slice(0, 28),
-    body: enforceNominalBulletStyle(
-      polishImCopyWithLexiconSync(pt.body, {
-        tenantPoolSource: tenantPoolObjects,
-        isCompactHeadline: false,
-      }),
-    ).slice(0, 140),
+    title: polishImCopyWithLexiconSync(pt.title, {
+      tenantPoolSource: tenantPoolObjects,
+      isCompactHeadline: true,
+    })
+      .replace(/[.。]+$/u, '')
+      .slice(0, 28),
+    body: polishImCopyWithLexiconSync(pt.body, {
+      tenantPoolSource: tenantPoolObjects,
+      isCompactHeadline: false,
+    }).slice(0, 230),
   }));
 }

@@ -32,6 +32,7 @@ const CORE_VITEST_FILES = [
   "src/tests/qa/domain-constitution.test.ts",
   "src/tests/qa/korean-cre-editorial-standard.test.ts",
   "src/tests/qa/editorial-ssot-consistency.test.ts",
+  "src/tests/qa/editorial-craft-gate.test.ts",
   "src/tests/qa/pipeline-whitebox-consensus.test.ts",
   "src/tests/qa/trends-v2-unified-synergy.test.ts",
   "src/tests/qa/track1-trends-and-newsletter-v12.test.ts",

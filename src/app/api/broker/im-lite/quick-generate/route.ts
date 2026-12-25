@@ -12,6 +12,7 @@ import { requireBroker } from '@/lib/auth-guard';
 import { isRealProductionRuntime } from '@/lib/env';
 import { extractPureBuildingFacts } from '@/domain/building/im-core/facts';
 import { buildBasicImDocument } from '@/domain/building/im-core/basic-im-document';
+import { generateImPointsWithSsotFallback } from '@/domain/building/mobile-im/im-points-generator';
 import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication/banding-engine';
 import { type Card4Data } from '@/lib/deal-card/card4-schema';
 import { extractSellerContactFromMemo, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
@@ -534,6 +535,132 @@ export async function POST(req: NextRequest) {
     perFloorAreaSqm,
   });
 
+  // 3-LLM 3/3 합의: quick-generate의 하드코딩 우회로를 철거하고 gpt-6.2-sol 단일 IM 수석팀장 생성기(generateImPointsWithSsotFallback)로 통합
+  // 중개인이 직접 상세 본문(brief)까지 수동 편집해 제출한 경우에만 수동 편집본을 우선 보존한다.
+  let activeDefaultPoints: [string, string, string] = defaultPoints;
+  const rawSubmittedAxios = Array.isArray(body.axiosHighlights)
+    ? body.axiosHighlights
+    : Array.isArray(body.axios_highlights)
+      ? body.axios_highlights
+      : null;
+  const hasManualRichAxios =
+    Array.isArray(rawSubmittedAxios) &&
+    rawSubmittedAxios.some(
+      (h: any) => h && typeof h === 'object' && typeof h.brief === 'string' && h.brief.trim().length >= 25,
+    );
+  const hasManualCustomInvestmentPoints =
+    (Array.isArray(body.investmentPoints) &&
+      body.investmentPoints.some((p: unknown) => typeof p === 'string' && /\s+—\s+/.test(p))) ||
+    (Array.isArray(parsedExtras?.investment_points) && parsedExtras.investment_points.length > 0);
+
+  if (!isTestEnv && !hasManualRichAxios && !hasManualCustomInvestmentPoints) {
+    try {
+      const seedHints = Array.isArray(rawSubmittedAxios)
+        ? rawSubmittedAxios
+            .map((h: any) => (typeof h === 'string' ? h : String(h?.headline ?? '')).trim())
+            .filter(Boolean)
+            .slice(0, 3)
+        : Array.isArray(body.investmentPoints)
+          ? body.investmentPoints
+              .map((p: unknown) => String(p ?? '').trim())
+              .filter(Boolean)
+              .slice(0, 3)
+          : [];
+      const stationHint =
+        memoStationName && memoStationWalkMin
+          ? `${memoStationName} 도보 ${memoStationWalkMin}분`
+          : liveLocationPoi?.nearestStation?.name
+            ? `${liveLocationPoi.nearestStation.name}${
+                liveLocationPoi.nearestStation.walkMinutes
+                  ? ` 도보 ${liveLocationPoi.nearestStation.walkMinutes}분`
+                  : ''
+              }`
+            : memoStationName || undefined;
+      const rentRollLinesSummary = safeRentRollWithAreas
+        .map((r: any) => {
+          const fl = String(r?.floor ?? '').trim();
+          const useName = String(r?.tenant ?? r?.tenantName ?? r?.tenant_name ?? r?.businessType ?? '').trim();
+          const dep = Number(r?.depositManwon ?? r?.deposit_manwon ?? 0);
+          const rent = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
+          const end = String(r?.leaseEnd ?? r?.lease_end ?? '').trim();
+          const note = String(r?.note ?? r?.status ?? r?.lease_state ?? '').trim();
+          const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
+          return [
+            fl,
+            useName,
+            dep > 0 ? `보증금 ${dep.toLocaleString()}만원` : '',
+            rent > 0 ? `월세 ${rent.toLocaleString()}만원` : /전세|jeonse/i.test(note) ? '전세' : '',
+            rfM > 0 ? `연 ${rfM}개월 렌트프리` : /렌트프리|무상/.test(note) ? note : '',
+            end ? `만기 ${end}` : '',
+          ]
+            .filter(Boolean)
+            .join(' ');
+        })
+        .filter(Boolean)
+        .join(' / ');
+      const rfDeductionSum = safeRentRollWithAreas.reduce((acc: number, r: any) => {
+        const rent = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
+        const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
+        if (rent > 0 && rfM > 0 && rfM < 12) return acc + rent * rfM;
+        const note = String(r?.note ?? '');
+        const m =
+          note.match(/(?:렌트프리|무상\s*임대)\s*(?:연\s*)?(\d{1,2})\s*개월/) ??
+          note.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대)/);
+        if (rent > 0 && m) return acc + rent * Number(m[1]);
+        return acc;
+      }, 0);
+
+      const solImPoints = await generateImPointsWithSsotFallback(
+        {
+          address: cleanAddress,
+          title: resolvedTitle,
+          posture,
+          askingPriceManwon: priceNum > 0 ? priceNum : undefined,
+          gfaSqm: effectiveGfaSqm > 0 ? effectiveGfaSqm : undefined,
+          landAreaSqm: effectiveLandSqm > 0 ? effectiveLandSqm : undefined,
+          zoning: effectiveZoning || undefined,
+          completionDate: effectiveCompletionDate || undefined,
+          rentRollSummary: rentRollLinesSummary || linkedMemoText.slice(0, 800) || undefined,
+          totalDepositManwon: effectiveDepositManwon > 0 ? effectiveDepositManwon : undefined,
+          totalRentManwon: effectiveMonthlyRentManwon > 0 ? effectiveMonthlyRentManwon : undefined,
+          floorsAbove: effectiveFloorsAbove > 0 ? effectiveFloorsAbove : undefined,
+          floorsBelow: effectiveFloorsBelow >= 0 ? effectiveFloorsBelow : undefined,
+          bcrPct: bcrPct > 0 ? bcrPct : undefined,
+          farPct: farPct > 0 ? farPct : undefined,
+          parkingSpaces: effectiveParkingSpaces > 0 ? effectiveParkingSpaces : undefined,
+          elevators: elevators > 0 ? elevators : undefined,
+          officialLandPriceWonSqm:
+            effectiveOfficialLandPriceWonSqm > 0 ? effectiveOfficialLandPriceWonSqm : undefined,
+          handoverNote: effectiveHandoverNote ? String(effectiveHandoverNote) : undefined,
+          parcelsCount: Array.isArray(resolvedParcels) ? resolvedParcels.length : undefined,
+          landCategoryLabel: resolvedLandCategory || undefined,
+          nearbyStationText: stationHint,
+          rentFreeAnnualDeductionManwon: rfDeductionSum > 0 ? rfDeductionSum : undefined,
+          hasCornerRoad: /코너|각지|양면/.test(`${linkedMemoText} ${body.label ?? ''}`),
+          seedHeadlines: seedHints.length > 0 ? seedHints : undefined,
+        },
+        { timeoutMs: 12_000 },
+      );
+
+      if (solImPoints.points.length >= 3) {
+        activeDefaultPoints = [
+          `${solImPoints.points[0]!.title} — ${solImPoints.points[0]!.body}`,
+          `${solImPoints.points[1]!.title} — ${solImPoints.points[1]!.body}`,
+          `${solImPoints.points[2]!.title} — ${solImPoints.points[2]!.body}`,
+        ];
+        // 빈 brief로 넘어온 딜카드 승계 배열을 gpt-6.2-sol 완결 해설 배열로 교체
+        body.axiosHighlights = solImPoints.points.slice(0, 3).map((pt, idx) => ({
+          headline: pt.title,
+          brief: pt.body,
+          tone: idx === 1 ? 'sky' : idx === 2 ? 'mint' : 'amber',
+        }));
+        delete body.axios_highlights;
+      }
+    } catch {
+      // 비치명적 장애 시 activeDefaultPoints(완결 경어체 결정론 폴백) 유지
+    }
+  }
+
   const facts = extractPureBuildingFacts({
     id: buildingId,
     title: resolvedTitle,
@@ -558,7 +685,7 @@ export async function POST(req: NextRequest) {
     monthly_rent_total_manwon: effectiveMonthlyRentManwon,
     deposit_total_manwon: effectiveDepositManwon,
     rent_roll: safeRentRollWithAreas,
-    points: defaultPoints,
+    points: activeDefaultPoints,
     photos: defaultPhotos,
     comps: effectiveCompsForDoc,
     brokerOffice: brokerOfficeObj,
@@ -572,7 +699,7 @@ export async function POST(req: NextRequest) {
       card4Posture,
       derivedRegion,
       priceNum,
-      defaultPoints,
+      defaultPoints: activeDefaultPoints,
       grossYieldPct: basicImDoc.facts.valuation.grossYieldPct,
       totalGrossAreaPyeong: facts.building.totalGrossAreaPyeong,
       landAreaPyeong: facts.land.landAreaPyeong,
@@ -632,7 +759,7 @@ export async function POST(req: NextRequest) {
     existingEnrichment,
     facts,
     mappedFloorLeases,
-    defaultPoints,
+    defaultPoints: activeDefaultPoints,
     liveLocationPoi,
     defaultComps,
     liveDbComps,

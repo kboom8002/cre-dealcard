@@ -13,9 +13,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   assignCanonicalEventClusters,
+  classifyRegionSovereignty,
+  craftJudgeOutputSchema,
   evaluateCreArticleEligibility,
+  extractHomeRegionFragments,
   resolveEditionPeriodWindow,
   verifyArticleTemporalAndMacroIntegrity,
+  type CraftGateVerdict,
 } from "@/domain/editorial";
 import { CANONICAL_METRO_REGIONS } from "@/domain/market/region-keys";
 import { resolveTxSigunguCode } from "@/domain/trends/tx-ledger";
@@ -42,7 +46,11 @@ import { buildRegionalDataStoryAtoms } from "./story-atoms";
 import { rankAndSelectTopics, type TopicCandidate } from "./topic-ranker";
 import type { EditionArtifactV115, FactPackV11, FactV11, GateEvaluationReport, PlotV11, SourceV11 } from "./types";
 import { attachV115FieldsToEditionContent } from "./v11-ensemble-runner";
-import { llmWholeEditionOutputSchema, writeWholeEditionV115 } from "./whole-edition-writer";
+import {
+  llmWholeEditionOutputSchema,
+  pass1TerraFactLockSchema,
+  writeWholeEditionV115,
+} from "./whole-edition-writer";
 
 export interface SharedV12RegionPrep {
   fullPack: FactPackV11;
@@ -93,6 +101,7 @@ export interface RunV11LiveEditionResult {
   g01To06: GateEvaluationReport;
   g07To10: GateEvaluationReport;
   g11: GateEvaluationReport;
+  craftVerdict?: CraftGateVerdict;
   repaired: boolean;
   totalTokens: number;
   selectedEventCount: number;
@@ -156,15 +165,29 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
       const isLeadAnchor = isAnchor && f.comparisonMode === "lead";
       const factNorm = normalizeV11RegionKey(f.region);
       const isProvincial = factNorm === "provincial";
+      const sov =
+        targetNorm !== "all" && targetNorm !== "other" && !isProvincial
+          ? classifyRegionSovereignty({
+              targetRegionKey: targetNorm,
+              factRegionKey: f.region,
+              text: `${f.place ?? ""} ${f.metric ?? ""}`,
+            })
+          : null;
       const regionMatch =
         targetNorm !== "all" && factNorm === targetNorm
-          ? 1.0
+          ? sov
+            ? sov.status === "home"
+              ? 1.0
+              : sov.status === "adjacent"
+                ? 0.58
+                : 0.85
+            : 1.0
           : isProvincial && targetNorm !== "all"
             ? 0.15
             : targetNorm === "all" && factNorm === "all"
               ? 0.85
               : factNorm === "all"
-                ? 0.78
+                ? 0.72
                 : 0.35;
       const inferredChannel: TopicCandidate["channel"] =
         f.asset === "regional_anchor_tx" || f.asset === "story_atom_tx_core" || isTx
@@ -247,6 +270,19 @@ function isRegionalMatch(cand: TopicCandidate, targetNorm: string): boolean {
   return fn === targetNorm;
 }
 
+function isHomeSovereignTopic(cand: TopicCandidate, targetNorm: string): boolean {
+  if (targetNorm === "all" || targetNorm === "other") return isRegionalMatch(cand, targetNorm);
+  if (!isRegionalMatch(cand, targetNorm)) return false;
+  if (String(cand.leadFact.asset ?? "").startsWith("story_atom_")) return true;
+  return (
+    classifyRegionSovereignty({
+      targetRegionKey: targetNorm,
+      factRegionKey: cand.leadFact.region,
+      text: `${cand.leadFact.place ?? ""} ${cand.leadFact.metric ?? ""}`,
+    }).status === "home"
+  );
+}
+
 /**
  * News-First 3주기 편집 데스크 편성기 (v11.5 Journalism Overhaul):
  *  - daily (3장): 실제 CRE 뉴스·공시·정책 2~3장 + 변동 트리거(`lead`) 충족 시에만 데이터 브리핑 최대 1장
@@ -284,8 +320,9 @@ export function selectCadenceBlueprintFacts(
   };
 
   if (cadence === "daily") {
-    // Slot 1: Regional/Core breaking real news lead (prefer fresh local news before broad metro news)
-    takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
+    // Slot 1: Home-sovereign breaking real news lead first, before adjacent/metro news
+    takeFirst((c) => isNewsCand(c) && isHomeSovereignTopic(c, targetNorm)) ||
+      takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
       takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
       takeFirst((c) => isNewsCand(c));
     // Slot 2: 2nd distinct real news story (distinct channel preferred)
@@ -301,8 +338,9 @@ export function selectCadenceBlueprintFacts(
         takeFirst((c) => isAnchorCand(c) && c.leadFact.comparisonMode === "lead");
     }
   } else if (cadence === "weekly") {
-    // Weekly: 2~3 real CRE news stories (distinct channels preferred) + max 1 regional data anchor (가변 2~4장)
-    takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
+    // Weekly: Home-sovereign lead first, 2~3 real CRE news stories + max 1 regional data anchor (가변 2~4장)
+    takeFirst((c) => isNewsCand(c) && isHomeSovereignTopic(c, targetNorm)) ||
+      takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
       takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
       takeFirst((c) => isNewsCand(c));
     takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
@@ -316,8 +354,9 @@ export function selectCadenceBlueprintFacts(
         takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx");
     }
   } else {
-    // Monthly: 2–3 key real CRE news stories + 1–2 chart-paired regional anchors (가변 2~4장)
-    takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
+    // Monthly: Home-sovereign lead first, 2–3 key real CRE news stories + 1–2 chart-paired regional anchors (가변 2~4장)
+    takeFirst((c) => isNewsCand(c) && isHomeSovereignTopic(c, targetNorm)) ||
+      takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
       takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
       takeFirst((c) => isNewsCand(c));
     takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
@@ -599,7 +638,21 @@ export async function prepareSharedV12CycleContext(input: {
         latestBokBaseRatePct,
       }).ok,
   );
-  const clusteredNews = assignCanonicalEventClusters(eligibleNews) as RawNewsRow[];
+  const rawClusteredNews = assignCanonicalEventClusters(eligibleNews) as RawNewsRow[];
+  // Pre-enrich top CRE news articles ONCE per shared cycle so Region Sovereignty (`홍대 33%` inside multi-region articles)
+  // and Money-Causality ranking operate on full 2,000-char financial dossiers rather than 120-char leads.
+  const preSnippetCache = await enrichTopNewsSummaries(rawClusteredNews, {
+    maxFetch: 24,
+    timeoutMs: 4200,
+    maxChars: 2000,
+  });
+  const clusteredNews: RawNewsRow[] = rawClusteredNews.map((r) => {
+    const enr = preSnippetCache.get(`fact-news-${String(r.id ?? "")}`);
+    if (enr && enr.length > String(r.summary ?? "").length) {
+      return { ...r, summary: enr };
+    }
+    return r;
+  });
   const mergedTxRows = (txRes.data ?? []) as RawTransactionRow[];
   const macroRows: RawMacroRow[] = macroSnapshot.rows;
   const macroHistoryRows: RawMacroRow[] = macroSnapshot.historyRows ?? macroRows;
@@ -713,7 +766,7 @@ export async function prepareSharedV12CycleContext(input: {
     macroSnapshot,
     myMoneyImpact,
     regionPreps,
-    snippetCache: new Map<string, string>(),
+    snippetCache: preSnippetCache,
   };
 }
 
@@ -835,9 +888,9 @@ export async function runV11LiveEditionGeneration(
   );
   if (uncachedNewsRows.length > 0) {
     const newlyFetched = await enrichTopNewsSummaries(uncachedNewsRows, {
-      maxFetch: 8,
-      timeoutMs: 4000,
-      maxChars: 1100,
+      maxFetch: 10,
+      timeoutMs: 4200,
+      maxChars: 2000,
     });
     for (const [k, v] of newlyFetched.entries()) {
       shared.snippetCache.set(k, v);
@@ -849,7 +902,7 @@ export async function runV11LiveEditionGeneration(
     const clusterKey = String(r.event_cluster_id || `ev-news-${r.id}`);
     const body =
       shared.snippetCache.get(idKey) ??
-      String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
+      String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 1800);
     if (!body) continue;
     const list = clusterSnippets.get(clusterKey) ?? [];
     if (!list.some((existing) => existing.includes(body.slice(0, 45)))) {
@@ -861,12 +914,15 @@ export async function runV11LiveEditionGeneration(
     const idKey = f.id;
     const directSnippet = shared.snippetCache.get(idKey);
     const siblings = clusterSnippets.get(f.eventId) ?? [];
-    const dossier = siblings.join(" / ").slice(0, 1100).trim();
-    if (dossier.length >= 60) {
-      return { ...f, metric: `${f.metric}\n[원문 취재 요지] ${dossier}` };
-    }
-    if (directSnippet) {
-      return { ...f, metric: `${f.metric}\n[원문 취재 요지] ${directSnippet}` };
+    const rawDossier = (siblings.length > 0 ? siblings.join(" / ") : directSnippet ?? "").slice(0, 1850).trim();
+    if (rawDossier.length >= 60) {
+      const baseTitleOnly = String(f.metric ?? "").split("\n")[0]?.trim() || f.metric;
+      const homeFrag = extractHomeRegionFragments(input.regionKey, rawDossier, 360);
+      const homeLine =
+        homeFrag && homeFrag.length < rawDossier.length - 40
+          ? `\n[본권역 핵심 발췌] ${homeFrag}`
+          : "";
+      return { ...f, metric: `${baseTitleOnly}${homeLine}\n[원문 취재 요지] ${rawDossier}` };
     }
     return f;
   });
@@ -878,9 +934,15 @@ export async function runV11LiveEditionGeneration(
     packHash: computeCanonicalSha256(canonicalPackBase),
   };
 
-  // 3) 2-Stage Desk Plan + Reverse-order whole-edition LLM generation (reasoningEffort=medium for editorial craft)
+  // 3) 3-LLM 3/3 합의 2-Pass Architecture:
+  //    Pass 1 (`terra`, temp 0) Money-Causality & Sovereignty Lock
+  //    -> Pass 2 (`sol` / `gpt-6.2-sol`, temp 0.5) Chief Editor Desk Writing
+  //    -> Non-Compensatory Craft 4.0 Judge (`sol`, temp 0) + 1-Shot Span Repair
   let totalTokens = 0;
-  const { draft, gateReport: g01To06, repaired } = await writeWholeEditionV115({
+  const remainingMs = () =>
+    input.deadlineAtMs ? input.deadlineAtMs - Date.now() - 3_000 : 180_000;
+
+  const { draft, gateReport: g01To06, craftVerdict, repaired } = await writeWholeEditionV115({
     cadence: input.cadence,
     audience: input.audience,
     tone: input.tone,
@@ -891,26 +953,62 @@ export async function runV11LiveEditionGeneration(
     pack: canonicalPack,
     charts: monthlyCharts,
     myMoneySummary: myMoneyImpact?.summaryLine,
+    factLockLlmCall: async ({ systemPrompt, userPrompt }) => {
+      const budget = Math.min(35_000, remainingMs());
+      if (budget < 15_000) return null;
+      const { data, response } = await callMagazineJson(
+        {
+          label: `v12.1-pass1-lock-${input.cadence}-${input.regionKey}`,
+          tier: "terra",
+          reasoningEffort: "low",
+          systemPrompt,
+          userPrompt,
+          temperature: 0,
+          maxTokens: 2200,
+          timeoutMs: budget,
+        },
+        pass1TerraFactLockSchema,
+      );
+      totalTokens += response.tokens;
+      return data;
+    },
     llmCall: async ({ systemPrompt, userPrompt }) => {
-      const DEFAULT_TIMEOUT_MS = 165_000;
-      const timeoutMs = input.deadlineAtMs
-        ? Math.min(DEFAULT_TIMEOUT_MS, input.deadlineAtMs - Date.now() - 3_000)
-        : DEFAULT_TIMEOUT_MS;
+      const DEFAULT_TIMEOUT_MS = 140_000;
+      const timeoutMs = Math.min(DEFAULT_TIMEOUT_MS, remainingMs());
       if (timeoutMs < 20_000) {
         throw new Error("TIME_BUDGET_EXHAUSTED: 남은 시간 예산이 부족해 LLM 호출을 건너뜁니다.");
       }
       const { data, response } = await callMagazineJson(
         {
-          label: `v11.5-whole-edition-${input.cadence}-${input.regionKey}`,
-          tier: "terra",
+          label: `v12.1-pass2-sol-editor-${input.cadence}-${input.regionKey}`,
+          tier: "sol",
           reasoningEffort: "medium",
           systemPrompt,
           userPrompt,
-          temperature: 0.4,
-          maxTokens: 4000,
+          temperature: 0.5,
+          maxTokens: 4800,
           timeoutMs,
         },
         llmWholeEditionOutputSchema,
+      );
+      totalTokens += response.tokens;
+      return data;
+    },
+    craftJudgeLlmCall: async ({ systemPrompt, userPrompt }) => {
+      const budget = Math.min(45_000, remainingMs());
+      if (budget < 18_000) return null;
+      const { data, response } = await callMagazineJson(
+        {
+          label: `v12.1-craft-judge-${input.cadence}-${input.regionKey}`,
+          tier: "sol",
+          reasoningEffort: "low",
+          systemPrompt,
+          userPrompt,
+          temperature: 0,
+          maxTokens: 1800,
+          timeoutMs: budget,
+        },
+        craftJudgeOutputSchema,
       );
       totalTokens += response.tokens;
       return data;
@@ -953,6 +1051,7 @@ export async function runV11LiveEditionGeneration(
     g01To06: finalG16,
     g07To10,
     g11,
+    craftVerdict,
     repaired,
     totalTokens,
     selectedEventCount: selectedPoolCount,
