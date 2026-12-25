@@ -132,6 +132,8 @@ describe("Commercial Cleanroom & 5-Space Mobile UX Invariants (Rules 85~89)", ()
     const gyoseokDocs = normalizeEol(readRepoFile("docs/09-gyoseok-broker-real-listing-uat-guide-v1.html"));
     expect(gyoseokPublic).toBe(gyoseokDocs);
     expect(gyoseokPublic).toContain("/broker/w/newsletter?tab=list");
-    expect(gyoseokPublic).toContain("gyoseok@hanmail.net");
+    expect(gyoseokPublic).toContain(".net 대표 계정");
+    expect(gyoseokPublic).not.toContain("gyoseok@hanmail.net");
+    expect(gyoseokPublic).toContain('content="noindex, nofollow"');
   });
 });
