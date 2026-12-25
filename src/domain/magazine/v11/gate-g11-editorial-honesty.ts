@@ -16,6 +16,7 @@ import {
   BOILERPLATE_CAN_REFLECT_ENDING_RE,
   INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
   PROVINCIAL_NON_METRO_NEWS_RE,
+  PUBLISHED_COPY_OFF_TOPIC_LEAK_RE,
   SELF_NEGATING_DISCLAIMER_RE,
   SUB_EOK_FORBIDDEN_RE,
   UNCOMMA_4DIGIT_MONEY_RE,
@@ -26,6 +27,7 @@ import {
   getRegionEntityPattern,
   normalizeV11RegionKey,
 } from "./fact-pack-builder";
+import { evaluateGateG12 } from "./gate-g12-temporal-locality";
 import type { DraftV115, FactPackV11, GateEvaluationReport, GateFinding, GateSeverity } from "./types";
 
 const COVER_TOPIC_BUCKETS: ReadonlyArray<{ key: string; label: string; re: RegExp }> = [
@@ -259,9 +261,12 @@ export function evaluateGateG11(
     }
   }
 
-  // 1b) G11_REGIONAL_LEAD_MISMATCH (P2: protect hyper-local regional sovereignty on 7 metro regions)
+  // 1b) G11_REGIONAL_LEAD_MISMATCH (P2: protect hyper-local regional sovereignty when FactPack has regional facts)
   const normDraftRegion = normalizeV11RegionKey(draft.region);
   const regionPattern = getRegionEntityPattern(normDraftRegion);
+  const packHasRegionalFacts =
+    pack.facts.length === 0 ||
+    pack.facts.some((f) => normalizeV11RegionKey(f.region) === normDraftRegion);
   if (normDraftRegion !== "all" && normDraftRegion !== "other" && regionPattern) {
     if (PROVINCIAL_NON_METRO_RE.test(coverTitle) && !regionPattern.test(coverTitle)) {
       findings.push({
@@ -271,7 +276,7 @@ export function evaluateGateG11(
         message: `수도권 권역(${draft.region}) 호 표지가 비수도권 지방 지명을 단독 리드로 사용했습니다. 해당 권역명 또는 세부 상권명으로 표지를 재작성하세요.`,
         location: "draft.cover.title",
       });
-    } else if (!regionPattern.test(`${coverTitle} ${bodyBlobAllCards}`)) {
+    } else if (packHasRegionalFacts && !regionPattern.test(`${coverTitle} ${bodyBlobAllCards}`)) {
       findings.push({
         gate: "G11",
         severity: "BLOCK",
@@ -453,6 +458,18 @@ export function evaluateGateG11(
         location: `${card.id}.zoneA`,
       });
     }
+    const offTopicHit = `${card.headline.text} ${proseBlob} ${card.kpiItems.map((k) => k.text).join(" ")}`.match(
+      PUBLISHED_COPY_OFF_TOPIC_LEAK_RE,
+    );
+    if (offTopicHit) {
+      cardFindings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_OFF_TOPIC_COPY_LEAK",
+        message: `본문에 한국 상업용 빌딩과 직접 관련이 없는 오프토픽 키워드("${offTopicHit[0]}")가 유입됐습니다. 해당 구절을 제거하고 국내 빌딩·임대차·조달금리 사실만 서술하세요.`,
+        location: `${card.id}.zoneA`,
+      });
+    }
     if (BOILERPLATE_CAN_REFLECT_RE.test(card.zoneB.text.trim())) {
       cardFindings.push({
         gate: "G11",
@@ -545,6 +562,19 @@ export function evaluateGateG11(
         message: `동일 수치("${tok}")가 표지·브리핑·카드 제목 3곳에 모두 반복됐습니다. 브리핑에서는 해석·행동 기준으로 풀어 쓰는 편이 좋습니다.`,
         location: "draft.briefing",
       });
+    }
+  }
+
+  // 7) Gate G12 (시점 경계 · 금리 기준월 선후 · 거짓 권역 포장 · 심의 단계 과장 차단)
+  if (pack.facts.length > 0) {
+    const g12 = evaluateGateG12(draft, pack);
+    findings.push(...g12.findings);
+    for (const [cid, sev] of Object.entries(g12.cardStatuses)) {
+      const prev = cardStatuses[cid] ?? "PASS";
+      cardStatuses[cid] = worstSeverity([
+        { gate: "G11", severity: prev, code: "", message: "" },
+        { gate: "G11", severity: sev, code: "", message: "" },
+      ]);
     }
   }
 

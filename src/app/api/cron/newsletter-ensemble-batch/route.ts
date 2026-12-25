@@ -4,7 +4,10 @@ import { acquireCronIdempotencySlot, verifyCronRequest } from "@/lib/security/cr
 import { isV10EnsembleBatchEnabled, isV11NewsroomEnabled } from "@/lib/magazine/send-flags";
 import { runV10EnsembleBatchPipeline } from "@/domain/magazine/v10-ensemble-batch";
 import { recordCollectorHealth } from "@/domain/external/cadence-rollup";
-import { runV11LiveEditionGeneration } from "@/domain/magazine/v11/v11-live-batch";
+import {
+  prepareSharedV12CycleContext,
+  runV11LiveEditionGeneration,
+} from "@/domain/magazine/v11/v11-live-batch";
 import {
   normalizeV10Cadence,
   resolveCycleIdForCadence,
@@ -81,9 +84,12 @@ export async function GET(request: NextRequest) {
   const supabase = createServiceClient();
 
   try {
-    if (!force) {
-      const normalizedRegionsSlug = regionKeys ? regionKeys.join(",") : "active";
-      const slotKey = `newsletter-ensemble-batch:${phase}:${normalizedRegionsSlug}`;
+    const v11Enabled = isV11NewsroomEnabled();
+    const normalizedRegionsSlug = regionKeys ? regionKeys.join(",") : "active";
+    const slotKey = `newsletter-ensemble-batch:${phase}:${normalizedRegionsSlug}`;
+
+    // v10 폴백 경로에서만 선행 슬롯 점유; v12 경로는 기검증 행 단위로 부분 재시도를 허용하고 전체 성공 시에만 슬롯을 확정한다.
+    if (!force && (!v11Enabled || cadence === "special")) {
       const slot = await acquireCronIdempotencySlot(
         supabase,
         slotKey,
@@ -101,7 +107,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const v11Enabled = isV11NewsroomEnabled();
     if (v11Enabled && cadence !== "special") {
       if (phase === "atoms") {
         return NextResponse.json({
@@ -117,6 +122,53 @@ export async function GET(request: NextRequest) {
       const v11Targets: V10EnsembleRegionKey[] =
         regionKeys && regionKeys.length > 0 ? regionKeys.slice(0, 3) : ["gbd", "seongsu"];
       const audiences: Array<"buyer" | "owner"> = ["buyer", "owner"];
+
+      // 이미 verified된 (region_key, audience_role) 조합은 재실행 시 건너뛰어 타임아웃 부분 실패 후 안전한 복구를 보장한다.
+      const alreadyVerifiedPairs = new Set<string>();
+      if (!force) {
+        const { data: existingVerified } = await supabase
+          .from("newsletter_master_ensembles")
+          .select("region_key, audience_role")
+          .eq("cadence", cadence)
+          .eq("period_key", periodKey)
+          .in("region_key", v11Targets)
+          .in("audience_role", audiences)
+          .eq("tone_stance", "neutral")
+          .eq("quality_status", "verified");
+        for (const r of existingVerified ?? []) {
+          alreadyVerifiedPairs.add(`${r.region_key}:${r.audience_role}`);
+        }
+      }
+
+      const tasks: Array<{ rk: V10EnsembleRegionKey; audience: "buyer" | "owner" }> = [];
+      for (const rk of v11Targets) {
+        for (const audience of audiences) {
+          if (!force && alreadyVerifiedPairs.has(`${rk}:${audience}`)) continue;
+          tasks.push({ rk, audience });
+        }
+      }
+
+      if (tasks.length === 0) {
+        return NextResponse.json({
+          ok: true,
+          skipped: "ALREADY_VERIFIED_FOR_PERIOD",
+          engine: "v12-3way-consensus",
+          cadence,
+          phase,
+          periodKey,
+          regions: v11Targets,
+        });
+      }
+
+      // 8권역 EditionPlanner 공동 편성 + buyer/owner 단일 DB 스냅샷 & 단일 원문 보강 캐시 1회 준비
+      const sharedCycleContext = await prepareSharedV12CycleContext({
+        supabase,
+        cadence,
+        periodKey,
+        regionKeys: v11Targets,
+        ignoreCurrentPeriodHistory: force,
+      });
+
       const v11Results: Array<{
         regionKey: string;
         audience: "buyer" | "owner";
@@ -133,15 +185,7 @@ export async function GET(request: NextRequest) {
       let verifiedCount = 0;
       let rejectedCount = 0;
 
-      const tasks: Array<{ rk: V10EnsembleRegionKey; audience: "buyer" | "owner" }> = [];
-      for (const rk of v11Targets) {
-        for (const audience of audiences) {
-          tasks.push({ rk, audience });
-        }
-      }
-
       // 한 번에 모두 병렬 실행해 300초 한도 안에 끝낸다(슬롯당 2~3권역 × 2독자 = 4~6건).
-      // 각 생성은 마감 시각(시작 +285초) 안에서만 LLM을 기다리며, 교정 호출은 남은 예산이 있을 때만 한다.
       const CONCURRENCY = Math.max(1, tasks.length);
       const deadlineAtMs = startedAt + 285_000;
       for (let i = 0; i < tasks.length; i += CONCURRENCY) {
@@ -161,6 +205,7 @@ export async function GET(request: NextRequest) {
                 audience,
                 periodKey,
                 deadlineAtMs,
+                sharedCycleContext,
               });
               const s0Violations =
                 v11Res.g01To06.blockCount + v11Res.g07To10.blockCount + v11Res.g11.blockCount;
@@ -234,7 +279,7 @@ export async function GET(request: NextRequest) {
                       typeof v11Res.editionContentPatch.v11ArtifactMeta === "object"
                         ? (v11Res.editionContentPatch.v11ArtifactMeta as Record<string, unknown>)
                         : {}),
-                      engine: "v11.5",
+                      engine: "v12-3way-consensus",
                       g11BlockCodes,
                     }),
                     quality_status: qualityStatus,
@@ -267,6 +312,11 @@ export async function GET(request: NextRequest) {
             }
           }),
         );
+      }
+
+      // 모든 대상 슬롯이 실패 없이 verified 완료된 경우에만 멱등 슬롯을 확정한다(부분 실패 시 재시도 허용).
+      if (!force && rejectedCount === 0 && verifiedCount > 0) {
+        await acquireCronIdempotencySlot(supabase, slotKey, cycleId);
       }
 
       const durationMs = Date.now() - startedAt;

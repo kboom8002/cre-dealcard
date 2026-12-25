@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { isCreRelevantArticle } from '@/domain/magazine/news-channels';
 import { sweepStaleJobs } from '@/lib/jobs/engine';
 import { createModuleLogger } from '@/lib/logger';
 import { acquireCronIdempotencySlot, verifyCronRequest } from '@/lib/security/cron-auth';
@@ -96,10 +97,36 @@ export async function GET(req: NextRequest) {
           .in('id', staleNewsIds);
         if (!delNewsErr) purgedExternalNews = staleNewsIds.length;
       }
+      const { data: recentNewsForHygiene } = await supabase
+        .from('external_news')
+        .select('id, title, summary, topic, url')
+        .order('published_at', { ascending: false })
+        .limit(200);
+      const offTopicIds = (
+        (recentNewsForHygiene ?? []) as Array<{
+          id: string;
+          title?: string | null;
+          summary?: string | null;
+          topic?: string | null;
+          url?: string | null;
+        }>
+      )
+        .filter((row) => !isCreRelevantArticle(row))
+        .map((row) => row.id);
+      if (offTopicIds.length > 0) {
+        const { error: delOffTopicErr } = await supabase
+          .from('external_news')
+          .delete()
+          .in('id', offTopicIds);
+        if (!delOffTopicErr) {
+          results.purgedOffTopicNews = offTopicIds.length;
+        }
+      }
+
       const { data: oldHealth } = await supabase
         .from('collector_health_logs')
         .select('id')
-        .lt('created_at', oneEightyDaysAgo)
+        .lt('ran_at', oneEightyDaysAgo)
         .limit(300);
       const staleHealthIds = ((oldHealth ?? []) as Array<{ id: string }>).map((r) => r.id);
       if (staleHealthIds.length > 0) {

@@ -190,15 +190,15 @@
     },
     {
       "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=all&regions=ybd,seongsu",
-      "schedule": "30 0 1,15,28 * *"
+      "schedule": "30 0 1 * *"
     },
     {
       "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=seoul_all,songpa,bundang",
-      "schedule": "38 0 1,15,28 * *"
+      "schedule": "38 0 1 * *"
     },
     {
       "path": "/api/cron/newsletter-ensemble-batch?cadence=monthly&phase=ensembles&regions=gbd,mapo,cbd",
-      "schedule": "46 0 1,15,28 * *"
+      "schedule": "46 0 1 * *"
     }
   ]
 }

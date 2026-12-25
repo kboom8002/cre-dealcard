@@ -12,7 +12,17 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { evaluateCreArticleEligibility } from "@/domain/editorial";
+import { assignCanonicalEventClusters, evaluateCreArticleEligibility } from "@/domain/editorial";
+import {
+  RONE_REGION_KO_LABEL_SSOT,
+  RONE_SUBMARKET_KEYS_SSOT,
+  SEMAS_DB_KEYS_BY_REGION,
+  hasRoneSeriesBreakBetween,
+  isValidPositiveRoneVacancy,
+  matchCanonicalRegionsInText,
+  normalizeToExtendedRegionScope,
+  type CanonicalCreRegionKey,
+} from "@/domain/market/region-keys";
 import { R22_REGION_SCOPE_MAP, type R22CanonicalRegionKey } from "@/domain/magazine/r22-contracts";
 import { loadDiverseMacroSnapshot } from "@/domain/magazine/v11/finance-series-loader";
 import { formatKoreanWonShort, type RawMacroRow } from "@/domain/magazine/v11/fact-pack-builder";
@@ -94,46 +104,10 @@ export interface UnifiedRegionalMarketSnapshot {
   asOfIso: string;
 }
 
-const RONE_REGION_KO_LABEL: Readonly<Record<string, string>> = {
-  seoul: "서울 전체",
-  gyeonggi: "경기 전체",
-  gbd: "강남 권역",
-  gbd_apgujeong: "압구정",
-  gbd_cheongdam: "청담",
-  gbd_teheran: "테헤란로",
-  gbd_gangnamdaero: "강남대로",
-  gbd_sinsa: "신사역",
-  gbd_dosan: "도산대로",
-  seongsu: "뚝섬(성수)",
-  seongsu_wangsimni: "왕십리",
-  mapo_yongsan: "홍대·합정(공덕)",
-  mapo_yeonnam: "동교·연남",
-  mapo_mangwon: "망원역",
-  yongsan_station: "용산역",
-  yongsan_itaewon: "이태원",
-  cbd: "도심(CBD)",
-  cbd_gwanghwamun: "광화문",
-  cbd_euljiro: "을지로",
-  cbd_myeongdong: "명동",
-  ybd: "여의도(YBD)",
-  ybd_yeongdeungpo: "영등포역",
-  ybd_dangsan: "당산역",
-  songpa_gangdong: "잠실·송파",
-  gangdong_cheonho: "천호",
-  bundang_pangyo: "판교·분당",
-  bundang_station: "분당역세권",
-};
+const RONE_REGION_KO_LABEL = RONE_REGION_KO_LABEL_SSOT;
 
-const RONE_SUBMARKET_KEYS_BY_REGION: Readonly<Record<string, readonly string[]>> = {
-  gbd: ["gbd", "gbd_cheongdam", "gbd_apgujeong", "gbd_teheran", "gbd_gangnamdaero", "gbd_sinsa", "gbd_dosan"],
-  seongsu: ["seongsu", "seongsu_wangsimni"],
-  mapo: ["mapo_yongsan", "mapo_yeonnam", "mapo_mangwon", "yongsan_station", "yongsan_itaewon"],
-  cbd: ["cbd", "cbd_euljiro", "cbd_myeongdong", "cbd_gwanghwamun"],
-  ybd: ["ybd", "ybd_yeongdeungpo", "ybd_dangsan"],
-  songpa: ["songpa_gangdong", "gangdong_cheonho"],
-  bundang: ["bundang_pangyo", "bundang_station"],
-  seoul_all: ["seoul", "gbd", "cbd", "ybd", "mapo_yongsan", "songpa_gangdong"],
-};
+const RONE_SUBMARKET_KEYS_BY_REGION: Readonly<Record<string, readonly string[]>> =
+  RONE_SUBMARKET_KEYS_SSOT;
 
 const RONE_SERIES_KO_LABEL: Readonly<Record<string, string>> = {
   RONE_OFFICE_VACANCY: "오피스 공실률",
@@ -203,6 +177,7 @@ export function buildRentalRowsFromRoneMacro(
     const q = normalizeQuarterKey(String(r.period_label ?? ""));
     const val = Number(r.value);
     if (!sc || !rk || !q || !Number.isFinite(val)) continue;
+    if (sc.endsWith("_VACANCY") && !isValidPositiveRoneVacancy(sc, val)) continue;
     const key = `${sc}|${rk}`;
     const list = grouped.get(key) ?? [];
     if (!list.some((item) => item.q === q)) {
@@ -237,6 +212,7 @@ export function buildRentalRowsFromRoneMacro(
       if (series.length === 0) continue;
       const latest = series[0]!;
       const prev = series[1] ?? null;
+      const seriesBreak = prev ? hasRoneSeriesBreakBetween(sc, latest.q, prev.q) : false;
       ronePoints.push({
         regionKey: rk,
         regionLabel: RONE_REGION_KO_LABEL[rk] ?? rk,
@@ -244,8 +220,8 @@ export function buildRentalRowsFromRoneMacro(
         seriesLabel: RONE_SERIES_KO_LABEL[sc] ?? sc,
         periodLabel: latest.q,
         value: Number(latest.val.toFixed(2)),
-        previousValue: prev ? Number(prev.val.toFixed(2)) : null,
-        deltaPp: prev ? Number((latest.val - prev.val).toFixed(2)) : null,
+        previousValue: prev && !seriesBreak ? Number(prev.val.toFixed(2)) : null,
+        deltaPp: prev && !seriesBreak ? Number((latest.val - prev.val).toFixed(2)) : null,
         sourceUrl: "https://www.reb.or.kr/r-one/",
       });
     }
@@ -493,10 +469,10 @@ export async function loadUnifiedRegionalMarketSnapshot(
         .gte("published_at", newsLookbackYmd),
       supabase
         .from("external_news")
-        .select("id, title, source, url, summary, topic, regions, importance_score, published_at, created_at")
+        .select("id, title, source, url, summary, topic, regions, importance_score, published_at, created_at, event_cluster_id")
         .gte("published_at", newsLookbackYmd)
-        .order("importance_score", { ascending: false })
-        .limit(40),
+        .order("published_at", { ascending: false })
+        .limit(160),
     ]);
 
     const allTxRaw = Array.isArray(txRes.data) ? (txRes.data as TrendRawTransaction[]) : [];
@@ -542,25 +518,40 @@ export async function loadUnifiedRegionalMarketSnapshot(
       combinedRawMacro,
     );
 
-    const semasRow = combinedRawMacro.find(
-      (r) => r.series_code === "SEMAS_STORE_COUNT" && r.region_key === regionKey,
+    const semasKeys =
+      SEMAS_DB_KEYS_BY_REGION[(regionKey as CanonicalCreRegionKey) ?? "seoul_all"] ?? [regionKey];
+    const matchedSemasRows = combinedRawMacro.filter(
+      (r) =>
+        r.series_code === "SEMAS_STORE_COUNT" &&
+        semasKeys.includes(String(r.region_key ?? "")),
     );
-    const semasStoreCount = semasRow && Number.isFinite(Number(semasRow.value))
-      ? Math.round(Number(semasRow.value))
-      : null;
+    const latestSemasByRegion = new Map<string, number>();
+    for (const sr of matchedSemasRows) {
+      const rk = String(sr.region_key ?? "");
+      const v = Number(sr.value);
+      if (!latestSemasByRegion.has(rk) && Number.isFinite(v) && v > 0) {
+        latestSemasByRegion.set(rk, Math.round(v));
+      }
+    }
+    const semasStoreCount =
+      latestSemasByRegion.size > 0
+        ? [...latestSemasByRegion.values()].reduce((acc, v) => acc + v, 0)
+        : null;
 
-    const regionPattern = REGION_NEWS_RE[regionKey];
-    const newsCandidates = (newsRes.data ?? []) as Array<{
-      id?: string | number;
-      title?: string | null;
-      source?: string | null;
-      url?: string | null;
-      summary?: string | null;
-      topic?: string | null;
-      regions?: string[] | null;
-      published_at?: string | null;
-      created_at?: string | null;
-    }>;
+    const newsCandidates = assignCanonicalEventClusters(
+      (newsRes.data ?? []) as Array<{
+        id?: string | number;
+        title?: string | null;
+        source?: string | null;
+        url?: string | null;
+        summary?: string | null;
+        topic?: string | null;
+        regions?: string[] | null;
+        published_at?: string | null;
+        created_at?: string | null;
+        event_cluster_id?: string | null;
+      }>,
+    );
 
     const cleanedNews = newsCandidates.filter(
       (n) =>
@@ -571,12 +562,33 @@ export async function loadUnifiedRegionalMarketSnapshot(
         }).eligible,
     );
 
-    const scoredNews = cleanedNews
+    // 동일 사건(event_cluster_id) 중복 제거 후 권역 정확 매칭 우선 정렬
+    const seenClusters = new Set<string>();
+    const dedupedNews = cleanedNews.filter((n) => {
+      const cid = String(n.event_cluster_id ?? n.id ?? "");
+      if (cid && seenClusters.has(cid)) return false;
+      if (cid) seenClusters.add(cid);
+      return true;
+    });
+
+    const scoredNews = dedupedNews
       .map((n) => {
-        const text = `${n.title ?? ""} ${n.summary ?? ""}`;
-        const arrMatch = Array.isArray(n.regions) && n.regions.includes(regionKey);
-        const textMatch = regionPattern ? regionPattern.test(text) : false;
-        const score = arrMatch || textMatch ? 2 : Array.isArray(n.regions) && n.regions.includes("all") ? 1 : 0;
+        const normTags = Array.isArray(n.regions)
+          ? n.regions.map((r) => normalizeToExtendedRegionScope(r))
+          : [];
+        const textScopes = matchCanonicalRegionsInText(n.title, n.summary);
+        if (textScopes.length === 1 && textScopes[0] === "seoul_other" && regionKey !== "seoul_all") {
+          return { n, score: 0 };
+        }
+        const directMatch =
+          textScopes.includes(regionKey as CanonicalCreRegionKey) ||
+          normTags.includes(regionKey as CanonicalCreRegionKey);
+        const broadMatch =
+          normTags.includes("seoul_all") ||
+          normTags.includes("all") ||
+          textScopes.includes("seoul_all") ||
+          textScopes.includes("all");
+        const score = directMatch ? 2 : broadMatch ? 1 : 0;
         return { n, score };
       })
       .filter((x) => (regionKey === "seoul_all" ? true : x.score >= 1))

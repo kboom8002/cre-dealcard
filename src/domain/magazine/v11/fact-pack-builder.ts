@@ -7,6 +7,11 @@
  * and strict temporal role separation (`lead` vs `context` vs `comparison`).
  */
 
+import { resolveCanonicalStatPeriodMeta } from "@/domain/editorial";
+import {
+  matchCanonicalRegionsInText,
+  stripNewsWireDateline,
+} from "@/domain/market/region-keys";
 import { computeFactPackHash } from "./gates-g01-g06";
 import { leadIssues, wonPerPyFromSqm } from "./math-and-slots";
 import type { FactPackV11, FactV11, RuleV11, SourceV11 } from "./types";
@@ -198,18 +203,27 @@ export function resolveDistrictRegionKey(
  */
 export function resolveNewsFactRegions(row: RawNewsRow): string[] {
   const canonical = new Set<string>();
-  const rawList = Array.isArray(row.regions) ? row.regions : [];
-  for (const entry of rawList) {
-    if (typeof entry !== "string" || !entry.trim()) continue;
-    const norm = normalizeV11RegionKey(entry);
-    if (norm && norm !== "all" && norm !== "other") {
-      canonical.add(norm);
+  const textMatched = matchCanonicalRegionsInText(row.title, row.summary);
+  // 제목에 서울 비7대 외곽 자치구(강북구 미아동 등)가 명시되어 seoul_other로 판별된 경우 잘못 저장된 row.regions(송파 등)를 무시한다
+  if (textMatched.length === 1 && textMatched[0] === "seoul_other") {
+    return [];
+  }
+  if (textMatched.length === 1 && textMatched[0] === "provincial") {
+    return ["provincial"];
+  }
+  for (const tm of textMatched) {
+    if (tm !== "all" && tm !== "seoul_all" && tm !== "seoul_other") {
+      canonical.add(normalizeV11RegionKey(tm));
     }
   }
   if (canonical.size === 0) {
-    const inferred = inferStandardRegionFromText(`${row.title ?? ""} ${row.summary ?? ""}`);
-    if (inferred) {
-      canonical.add(normalizeV11RegionKey(inferred));
+    const rawList = Array.isArray(row.regions) ? row.regions : [];
+    for (const entry of rawList) {
+      if (typeof entry !== "string" || !entry.trim()) continue;
+      const norm = normalizeV11RegionKey(entry);
+      if (norm && norm !== "all" && norm !== "other") {
+        canonical.add(norm);
+      }
     }
   }
   return [...canonical];
@@ -238,14 +252,17 @@ export function getRegionEntityPattern(regionKey: string | null | undefined): Re
 export function resolveNewsFactRegion(row: RawNewsRow, targetRegion?: string): string {
   const targetNorm = targetRegion ? normalizeV11RegionKey(targetRegion) : "all";
   const matched = resolveNewsFactRegions(row);
+  if (matched.length === 1 && matched[0] === "provincial") {
+    return "provincial";
+  }
   if (targetNorm !== "all" && targetNorm !== "other" && matched.includes(targetNorm)) {
     return targetNorm;
   }
   if (matched.length > 0) {
-    return matched[0];
+    return matched[0]!;
   }
-  // 허위 권역 스탬핑 제거: 비-수도권 단독 지명은 'provincial', 전국 공통 기사는 'all'로 정직하게 분류한다.
-  if (PROVINCIAL_NON_METRO_RE.test(`${row.title ?? ""} ${row.summary ?? ""}`)) {
+  const cleanBlob = stripNewsWireDateline(`${row.title ?? ""} ${row.summary ?? ""}`);
+  if (PROVINCIAL_NON_METRO_RE.test(cleanBlob) && !/서울|수도권/.test(cleanBlob)) {
     return "provincial";
   }
   return "all";
@@ -300,8 +317,11 @@ function resolvePublisherLabel(rawSource: string | null | undefined, url: string
  */
 export function inferStandardRegionFromText(text: string): string | null {
   if (!text) return null;
-  for (const [rk, re] of Object.entries(REGION_ENTITY_PATTERNS)) {
-    if (re.test(text)) return rk;
+  const matched = matchCanonicalRegionsInText(text, "");
+  for (const rk of matched) {
+    if (rk !== "all" && rk !== "seoul_all" && rk !== "seoul_other" && rk !== "provincial") {
+      return rk;
+    }
   }
   return null;
 }
@@ -453,6 +473,14 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       normalizeV11RegionKey(input.region),
     );
 
+    const cutoffMsForTx = Date.parse(input.cutoffIso);
+    const txDateMs = Date.parse(txDateIso);
+    // 헌법 §4: 계약일 후 30일 이내 거래는 원천 is_provisional=false여도 항상 'provisional'로 분류
+    const within30DayReportingLag =
+      Number.isFinite(cutoffMsForTx) &&
+      Number.isFinite(txDateMs) &&
+      cutoffMsForTx - txDateMs < 30 * 86_400_000;
+
     const fact: FactV11 = {
       id: `fact-tx-${String(tx.id ?? facts.length)}`,
       sourceIds: [sid],
@@ -465,7 +493,7 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       metric: `${tx.district ?? ""} ${tx.dong ?? ""} ${tx.usage_type ?? "통건물"} ${formatKoreanWonShort(won)}${hasLand ? ` (대지 ${landSqm.toFixed(1)}㎡/${Math.round(landSqm / 3.305785)}평)` : ""}${landWonPerPy !== null ? `, 대지 평당 ${formatKoreanWonShort(landWonPerPy)}` : ""}`.trim(),
       denominator: hasLand ? "대지 원시 면적(㎡) 기준" : "거래금액 원화 총액 기준",
       sample: { kind: "case", n: 1, row: String(tx.id ?? "tx") },
-      status: tx.is_provisional ? "provisional" : "final",
+      status: Boolean(tx.is_provisional) || within30DayReportingLag ? "provisional" : "final",
       eventAt: txDateIso,
       firstPublicAt: txDateIso,
       contractAt: txDateIso,
@@ -491,6 +519,7 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
     const seriesCode = String(m.series_code ?? "series").trim();
     const periodLabel = String(m.period_label ?? "").trim();
     const fetchedIso = toIso(m.fetched_at, input.cutoffIso);
+    const statPeriod = resolveCanonicalStatPeriodMeta(periodLabel, fetchedIso);
     const sid = `src-macro-${provider}-${seriesCode}-${periodLabel}`.replace(/[^a-zA-Z0-9_-]/g, "_");
     const citation = String(m.source_citation ?? provider).trim();
 
@@ -501,10 +530,10 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
         : provider.toLowerCase().includes("reb") || provider.toLowerCase().includes("r-one")
           ? "https://www.reb.or.kr/r-one/"
           : "https://kosis.kr/",
-      publisher: citation,
-      publishedAt: fetchedIso,
+      publisher: `${citation} (${statPeriod.naturalPeriodKo} 기준)`,
+      publishedAt: statPeriod.periodAsOfIso,
       fetchedAt: input.cutoffIso,
-      locator: `${seriesCode} (${periodLabel})`,
+      locator: `${seriesCode} (${statPeriod.naturalPeriodKo})`,
       snapshotHash: `${sid}:${val}`,
       rights: "facts-only",
       attribution: citation,
@@ -518,13 +547,13 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       asset: "macro",
       stage: "observation",
       structure: "macro",
-      metric: `${seriesCode} (${periodLabel})`,
+      metric: `${seriesCode} (${statPeriod.naturalPeriodKo})`,
       denominator: `${m.unit ?? "%"} 공식 집계`,
       sample: { kind: "series" },
       status: m.is_provisional ? "provisional" : "final",
-      eventAt: fetchedIso,
-      firstPublicAt: fetchedIso,
-      asOf: periodLabel || fetchedIso,
+      eventAt: statPeriod.periodAsOfIso,
+      firstPublicAt: statPeriod.periodAsOfIso,
+      asOf: periodLabel || statPeriod.periodAsOfIso,
       seriesId: seriesCode,
       quantity: {
         decimal: String(val),

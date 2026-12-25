@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { verifyCronRequest } from '@/lib/security/cron-auth';
+import { isMagazineSendEnabled } from '@/lib/magazine/send-flags';
 import { processMagazineDispatchQueueBatch, WORKER_DEFAULT_BATCH_SIZE } from '@/domain/magazine/distribute-queue';
 import { DISPATCH_LEDGER_TABLE } from '@/domain/magazine/send-gate';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
@@ -441,6 +442,14 @@ function createDispatchValidatingDb(
 async function handleWorker(req: NextRequest) {
   const authFailure = verifyCronRequest(req);
   if (authFailure) return authFailure;
+
+  // 헌법 §6 발송 잠금(MAGAZINE_SEND_ENABLED=false) 중에는 일 288회 불필요한 DB 폴링을 수행하지 않고 즉시 반환한다.
+  const rawSendFlag = process.env.MAGAZINE_SEND_ENABLED;
+  const explicitlyLocked = rawSendFlag === 'false' || rawSendFlag === '0';
+  const lockedInProd = process.env.NODE_ENV === 'production' && !isMagazineSendEnabled();
+  if (explicitlyLocked || lockedInProd) {
+    return NextResponse.json({ ok: true, skipped: 'SEND_LOCKED' });
+  }
 
   // P1-2: 기본 배치는 60s 안에서 페이싱으로 소화 가능한 크기. 명시 batchSize(최대 200)도 워커의
   // 45s 시간 예산을 넘으면 남은 행을 점유하지 않고 다음 tick 으로 넘긴다.

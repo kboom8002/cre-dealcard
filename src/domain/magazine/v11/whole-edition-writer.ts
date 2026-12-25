@@ -178,6 +178,7 @@ export function materializeDraftFromLlmOutput(
     const cardTextForChannel = `${raw.headline} ${raw.zoneA} ${leadFact?.metric ?? ""}`;
     const resolvedChannel =
       leadFact?.asset === "regional_anchor_rone" ||
+      leadFact?.asset === "story_atom_rone_spread" ||
       /(?:공실률|중대형\s*상가|소규모\s*상가|임대료|상권|리테일)/.test(cardTextForChannel)
         ? "commercial_trend"
         : leadFact?.asset === "regional_anchor_finance" ||
@@ -186,6 +187,7 @@ export function materializeDraftFromLlmOutput(
           : /(?:종부세|별도합산|상속세|증여세|취득세|보유세|세법|감정평가)/.test(cardTextForChannel)
             ? "tax_wealth"
             : leadFact?.asset === "regional_anchor_tx" ||
+                leadFact?.asset === "story_atom_tx_core" ||
                 /(?:통건물|신축공사|공사\s*계약|업무시설|오피스\s*거래|대지\s*평당)/.test(cardTextForChannel)
               ? "real_estate"
               : raw.channel === "culture_lifestyle" &&

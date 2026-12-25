@@ -1,0 +1,189 @@
+/**
+ * @file src/domain/magazine/v11/edition-planner.ts
+ * @description 8개 권역 공동 편성기 (`EditionPlanner` / `allocate8Regions`)
+ *              (3-LLM 화이트박스 감사 3/3 합의 UP-05: 권역 간 거시 기사 단작화 방지 & 희소 권역 우선 배정).
+ *
+ * 핵심 제약식:
+ *  1) 최근 발송/검증된 사건(`recentSentEventIds`)은 하드 제외한다(재합류 금지).
+ *  2) 세부 권역(`gbd..bundang`)에 권역 고유 후보(권역 뉴스·1차 공시/심의·StoryAtomV12)가 1건 이상 있으면
+ *     Slot 0(표지/1번 카드)은 반드시 권역 고유 사건만 배정한다.
+ *  3) 전국 공통 사건(`region === 'all'`)은 8개 권역 전체에서 당일 최대 `maxRegionsPerNationalEvent`(기본 2개) 권역까지만 노출되고,
+ *     표지 리드(Slot 0)는 최대 1개 권역(`seoul_all` 우선)에서만 허용하며, 한 호 안에서 전국 거시 카드는 최대 1장으로 제한한다.
+ *  4) 매 슬롯 라운드(`k = 0..K-1`)마다 유효 후보 수가 가장 적은 희소 권역부터 라운드로빈으로 배정하며,
+ *     동점은 `eventId` ASCII 오름차순으로 결정해 입력 순서와 무관한 100% 결정론을 보장한다.
+ */
+
+import { CANONICAL_METRO_REGIONS, type CanonicalCreRegionKey } from "@/domain/market/region-keys";
+import { normalizeV11RegionKey } from "./fact-pack-builder";
+import type { RankedTopicSelection } from "./topic-ranker";
+
+export type RankedCandidateItem = RankedTopicSelection["selected"][number];
+
+export interface GlobalExposureState {
+  regionsUsed: Set<string>;
+  leadRegionsUsed: Set<string>;
+}
+
+export interface Allocate8RegionsOptions {
+  cadence: "daily" | "weekly" | "monthly";
+  candidatesByRegion: Readonly<Record<string, readonly RankedCandidateItem[]>>;
+  recentUsedByRegion?: Readonly<Record<string, ReadonlySet<string>>>;
+  maxRegionsPerNationalEvent?: number;
+}
+
+function isAnchorAsset(asset: string | undefined): boolean {
+  return String(asset ?? "").startsWith("regional_anchor_");
+}
+
+function isStoryAtomAsset(asset: string | undefined): boolean {
+  return String(asset ?? "").startsWith("story_atom_");
+}
+
+function isProvincialFact(region: string | undefined): boolean {
+  return normalizeV11RegionKey(region) === "provincial";
+}
+
+function isDirectLocalCandidate(cand: RankedCandidateItem, regionKey: string): boolean {
+  const targetNorm = normalizeV11RegionKey(regionKey);
+  if (targetNorm === "all") {
+    return !isAnchorAsset(cand.leadFact.asset) && !isProvincialFact(cand.leadFact.region);
+  }
+  const factNorm = normalizeV11RegionKey(cand.leadFact.region);
+  return factNorm === targetNorm && !isAnchorAsset(cand.leadFact.asset);
+}
+
+function isMacroOrFinanceNational(cand: RankedCandidateItem): boolean {
+  const factNorm = normalizeV11RegionKey(cand.leadFact.region);
+  return (
+    factNorm === "all" &&
+    (cand.channel === "economy_finance" ||
+      cand.channel === "tax_wealth" ||
+      cand.leadFact.asset === "regional_anchor_finance")
+  );
+}
+
+/**
+ * 8개 권역(또는 부분 권역 집합)의 후보 풀을 받아 교차 노출 원장(`exposureLedger`) 하에서 공동 편성한다.
+ */
+export function allocateEditionsAcrossRegions(
+  options: Allocate8RegionsOptions,
+): {
+  planByRegion: Record<string, RankedCandidateItem[]>;
+  exposureLedger: Map<string, GlobalExposureState>;
+} {
+  const maxSlots = options.cadence === "daily" ? 3 : 4;
+  const maxNationalExposure = options.maxRegionsPerNationalEvent ?? 2;
+  const regionKeys = Object.keys(options.candidatesByRegion).sort((a, b) => {
+    // seoul_all은 전국/서울 종합판이므로 세부 7개 권역이 고유 로컬 기사를 먼저 확보한 뒤 배정하거나 전국 리드를 자연스럽게 수용
+    const idxA = CANONICAL_METRO_REGIONS.indexOf(a as CanonicalCreRegionKey);
+    const idxB = CANONICAL_METRO_REGIONS.indexOf(b as CanonicalCreRegionKey);
+    return (idxA >= 0 ? idxA : 99) - (idxB >= 0 ? idxB : 99) || a.localeCompare(b);
+  });
+
+  const planByRegion: Record<string, RankedCandidateItem[]> = {};
+  for (const rk of regionKeys) planByRegion[rk] = [];
+
+  const exposureLedger = new Map<string, GlobalExposureState>();
+  const getUse = (eventId: string): GlobalExposureState =>
+    exposureLedger.get(eventId) ?? { regionsUsed: new Set(), leadRegionsUsed: new Set() };
+
+  const computeChoicesForSlot = (rk: string, slotIdx: number): Array<{ cand: RankedCandidateItem; adjScore: number }> => {
+    const currentCards = planByRegion[rk]!;
+    if (currentCards.length !== slotIdx) return [];
+
+    const targetNorm = normalizeV11RegionKey(rk);
+    const recentSet = options.recentUsedByRegion?.[rk] ?? new Set<string>();
+    const rawPool = options.candidatesByRegion[rk] ?? [];
+
+    const eligiblePool = rawPool.filter((c) => {
+      if (recentSet.has(c.eventId)) return false;
+      if (currentCards.some((x) => x.eventId === c.eventId)) return false;
+      if (targetNorm !== "other" && isProvincialFact(c.leadFact.region)) return false;
+      // 다른 세부 권역 전용 기사는 타 권역에 배정하지 않음
+      const factNorm = normalizeV11RegionKey(c.leadFact.region);
+      if (
+        targetNorm !== "all" &&
+        factNorm !== "all" &&
+        factNorm !== targetNorm
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    const hasLocalLeadOption =
+      targetNorm !== "all" &&
+      eligiblePool.some((c) => isDirectLocalCandidate(c, rk));
+
+    const maxAnchorsAllowed = options.cadence === "monthly" ? 1 : 1;
+    const currentAnchorCount = currentCards.filter((x) => isAnchorAsset(x.leadFact.asset)).length;
+    const currentMacroNationalCount = currentCards.filter((x) => isMacroOrFinanceNational(x)).length;
+
+    const scored: Array<{ cand: RankedCandidateItem; adjScore: number }> = [];
+    for (const c of eligiblePool) {
+      const isLocal = isDirectLocalCandidate(c, rk);
+      const isAnchor = isAnchorAsset(c.leadFact.asset);
+      const isStoryAtom = isStoryAtomAsset(c.leadFact.asset);
+      const isNational = normalizeV11RegionKey(c.leadFact.region) === "all";
+      const use = getUse(c.eventId);
+
+      // 제약 1: 통계 앵커(regional_anchor_*)는 Slot 0 리드 금지 및 호당 최대 1장(일간은 적격 뉴스/스토리 아톰이 없을 때만 허용)
+      if (isAnchor) {
+        if (slotIdx === 0 && eligiblePool.some((x) => !isAnchorAsset(x.leadFact.asset))) continue;
+        if (currentAnchorCount >= maxAnchorsAllowed) continue;
+        if (options.cadence === "daily" && currentCards.length >= 1) continue;
+      }
+
+      // 제약 2: 로컬 후보(권역 뉴스·공시·StoryAtom)가 존재하면 Slot 0은 반드시 로컬 후보만 허용
+      if (slotIdx === 0 && hasLocalLeadOption && !isLocal) {
+        continue;
+      }
+
+      // 제약 3: 전국 공통 사건 노출 상한 (최대 N개 권역, Slot 0 리드는 최대 1개 권역, 호당 거시 카드 최대 1장)
+      if (isNational && !isAnchor) {
+        if (use.regionsUsed.size >= maxNationalExposure) continue;
+        if (slotIdx === 0 && use.leadRegionsUsed.size >= 1) continue;
+        if (isMacroOrFinanceNational(c) && currentMacroNationalCount >= 1) continue;
+      }
+
+      // 제약 4: 한 호 내 동일 채널 최대 2장
+      const sameChannelCount = currentCards.filter((x) => x.channel === c.channel).length;
+      if (sameChannelCount >= 2) continue;
+
+      // 점수 보정: 로컬 직접 사건(+18, 언론/공시 뉴스는 StoryAtom보다 +6 우선), 기노출 권역당 -14점 감점, 동일 채널 -10점
+      const localityBonus = isLocal ? (isStoryAtom ? 12 : 18) : 0;
+      const crossRegionPenalty = 14 * use.regionsUsed.size;
+      const channelPenalty = sameChannelCount > 0 ? 10 : 0;
+      const adjScore = Math.round((c.score + localityBonus - crossRegionPenalty - channelPenalty) * 10) / 10;
+
+      scored.push({ cand: c, adjScore });
+    }
+
+    scored.sort((a, b) => b.adjScore - a.adjScore || a.cand.eventId.localeCompare(b.cand.eventId));
+    return scored;
+  };
+
+  for (let slot = 0; slot < maxSlots; slot += 1) {
+    // 희소 권역 우선(유효 선택지가 적은 세부 권역부터 배정, seoul_all은 마지막에 배정해 세부 권역의 전국 쿼터를 뺏지 않음)
+    const roundOrder = [...regionKeys].sort((a, b) => {
+      if (a === "seoul_all" && b !== "seoul_all") return 1;
+      if (b === "seoul_all" && a !== "seoul_all") return -1;
+      const ca = computeChoicesForSlot(a, slot).length;
+      const cb = computeChoicesForSlot(b, slot).length;
+      return ca - cb || a.localeCompare(b);
+    });
+
+    for (const rk of roundOrder) {
+      const choices = computeChoicesForSlot(rk, slot);
+      const winner = choices[0]?.cand;
+      if (!winner) continue;
+      planByRegion[rk]!.push(winner);
+      const u = getUse(winner.eventId);
+      u.regionsUsed.add(rk);
+      if (slot === 0) u.leadRegionsUsed.add(rk);
+      exposureLedger.set(winner.eventId, u);
+    }
+  }
+
+  return { planByRegion, exposureLedger };
+}

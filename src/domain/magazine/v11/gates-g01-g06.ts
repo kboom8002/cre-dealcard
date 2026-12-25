@@ -435,8 +435,11 @@ export function evaluateGatesG01ToG06(
         });
       }
       if (issues.includes("CONTEXT_ONLY")) {
-        // Allowed only if framed explicitly as reference/comparison/context (T07)
-        const framedAsRef = /(참고|비교|분기\s*통계|지난해|지난\s*\d+월|당시|배경|추계|기존)/.test(fullText);
+        // Allowed only if framed explicitly with its historical period or reference/comparison cue (T07 + Constitution §5)
+        const framedAsRef =
+          /(참고|비교|분기\s*통계|\d\s*분기|확정\s*(?:30일|거래|통건물)|20\d{2}년\s*\d{1,2}월|\b1?\d월\s*\d{1,2}일|지난해|지난\s*\d+월|당시|배경|추계|기존)/.test(
+            fullText,
+          );
         const claimedToday = /(오늘|어제|이번\s*주|금주)\s*(발표|발생|신규|체결|완료)/.test(
           `${card.headline.text} ${card.zoneA.text}`,
         );

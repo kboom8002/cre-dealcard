@@ -11,10 +11,17 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { evaluateCreArticleEligibility } from "@/domain/editorial";
+import {
+  assignCanonicalEventClusters,
+  evaluateCreArticleEligibility,
+  resolveEditionPeriodWindow,
+  verifyArticleTemporalAndMacroIntegrity,
+} from "@/domain/editorial";
+import { CANONICAL_METRO_REGIONS } from "@/domain/market/region-keys";
+import { resolveTxSigunguCode } from "@/domain/trends/tx-ledger";
 import { callMagazineJson } from "@/lib/magazine/llm-guard";
-import { todayKst } from "@/lib/magazine/kst";
 import { enrichTopNewsSummaries } from "./article-fact-enricher";
+import { allocateEditionsAcrossRegions, type RankedCandidateItem } from "./edition-planner";
 import {
   buildFactPackFromRows,
   normalizeV11RegionKey,
@@ -23,7 +30,7 @@ import {
   type RawNewsRow,
   type RawTransactionRow,
 } from "./fact-pack-builder";
-import { loadDiverseMacroSnapshot } from "./finance-series-loader";
+import { loadDiverseMacroSnapshot, type LatestFinanceSnapshot } from "./finance-series-loader";
 import { evaluateGateG11 } from "./gate-g11-editorial-honesty";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { evaluateGatesG07ToG10, stripIncompleteAdsAndReapprove } from "./gates-g07-g10";
@@ -31,10 +38,33 @@ import { computeCanonicalSha256 } from "./hash";
 import { widths } from "./math-and-slots";
 import { computeMyMoneyImpact, type MyMoneyImpact } from "./my-money-calculator";
 import { buildRegionalAnchorFacts } from "./regional-anchor-facts";
+import { buildRegionalDataStoryAtoms } from "./story-atoms";
 import { rankAndSelectTopics, type TopicCandidate } from "./topic-ranker";
-import type { EditionArtifactV115, FactPackV11, GateEvaluationReport, PlotV11 } from "./types";
+import type { EditionArtifactV115, FactPackV11, FactV11, GateEvaluationReport, PlotV11, SourceV11 } from "./types";
 import { attachV115FieldsToEditionContent } from "./v11-ensemble-runner";
 import { llmWholeEditionOutputSchema, writeWholeEditionV115 } from "./whole-edition-writer";
+
+export interface SharedV12RegionPrep {
+  fullPack: FactPackV11;
+  anchors: { sources: SourceV11[]; facts: FactV11[] };
+  storyAtoms: { sources: SourceV11[]; facts: FactV11[] };
+  plannedItems: RankedCandidateItem[];
+  recentUsedEventIds: Set<string>;
+}
+
+export interface SharedV12CycleContext {
+  cadence: "daily" | "weekly" | "monthly";
+  periodKey: string;
+  cutoffIso: string;
+  floorIso: string;
+  period: [string, string];
+  filteredNews: RawNewsRow[];
+  mergedTxRows: RawTransactionRow[];
+  macroSnapshot: LatestFinanceSnapshot;
+  myMoneyImpact: MyMoneyImpact | null;
+  regionPreps: Map<string, SharedV12RegionPrep>;
+  snippetCache: Map<string, string>;
+}
 
 export interface RunV11LiveEditionInput {
   supabase: SupabaseClient;
@@ -50,6 +80,8 @@ export interface RunV11LiveEditionInput {
   excludeEventIds?: ReadonlySet<string>;
   /** 크론 등 시간 예산이 있는 호출의 절대 마감 시각(ms). LLM 타임아웃을 남은 예산에 맞춘다. */
   deadlineAtMs?: number;
+  /** 8권역 공동 편성(`EditionPlanner`) 및 buyer/owner 단일 스냅샷·원문 보강 캐시 공유 컨텍스트 */
+  sharedCycleContext?: SharedV12CycleContext;
 }
 
 export interface RunV11LiveEditionResult {
@@ -68,11 +100,16 @@ export interface RunV11LiveEditionResult {
   durationMs: number;
 }
 
-function resolvePeriodBounds(cadence: "daily" | "weekly" | "monthly", kstToday: string): [string, string] {
-  const endMs = Date.parse(`${kstToday}T00:00:00.000Z`);
-  const days = cadence === "daily" ? 3 : cadence === "weekly" ? 10 : 35;
-  const start = new Date(endMs - days * 86_400_000).toISOString().slice(0, 10);
-  return [start, kstToday];
+function toKstYmd(iso: string): string {
+  const ms = Date.parse(iso);
+  const safe = Number.isFinite(ms) ? ms : Date.now();
+  return new Date(safe + 9 * 3_600_000).toISOString().slice(0, 10);
+}
+
+function shiftYmd(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, (d || 1) + deltaDays));
+  return dt.toISOString().slice(0, 10);
 }
 
 export function isHighValueCreNews(row: RawNewsRow): boolean {
@@ -110,7 +147,8 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
     .map((f) => {
       const ageDays = Math.max(0, (cutoffMs - Date.parse(f.firstPublicAt)) / 86_400_000);
       const freshness = Math.max(0.2, Math.min(1, 1 - ageDays / 35));
-      const isTx = f.structure === "assetDeal";
+      const isTx = f.structure === "assetDeal" && !String(f.asset ?? "").startsWith("story_atom_");
+      const isStoryAtom = String(f.asset ?? "").startsWith("story_atom_");
       const isAnchor =
         f.asset === "regional_anchor_tx" ||
         f.asset === "regional_anchor_rone" ||
@@ -129,11 +167,11 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
                 ? 0.78
                 : 0.35;
       const inferredChannel: TopicCandidate["channel"] =
-        f.asset === "regional_anchor_tx" || isTx
+        f.asset === "regional_anchor_tx" || f.asset === "story_atom_tx_core" || isTx
           ? "real_estate"
           : f.asset === "regional_anchor_finance" || f.structure === "financing"
             ? "economy_finance"
-            : f.asset === "regional_anchor_rone" || f.structure === "lease"
+            : f.asset === "regional_anchor_rone" || f.asset === "story_atom_rone_spread" || f.structure === "lease"
               ? "commercial_trend"
               : /(금리|국고채|은행채|대출|한국은행|일본은행|채권|리츠|PF|회사채|금융)/.test(f.metric)
                 ? "economy_finance"
@@ -145,34 +183,38 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
       const hasBigPrice =
         isTx && f.amountKrw && BigInt(f.amountKrw) >= BigInt(5_000_000_000);
       const hasConcreteNews = !isTx && /(\d+%|조|억|bp|기준금리|공실률|유찰|객실료|인상|매입|매각|신사옥|착공|심의|공시)/.test(f.metric);
-      const isSecondary = !isAnchor && !isTx && SECONDARY_INDIRECT_CRE_RE.test(f.metric);
+      const isSecondary = !isAnchor && !isStoryAtom && !isTx && SECONDARY_INDIRECT_CRE_RE.test(f.metric);
 
-      let decisionImpact = isAnchor
-        ? isLeadAnchor
-          ? 0.84
-          : 0.64
-        : !isTx
-          ? hasConcreteNews
-            ? regionMatch >= 1.0
-              ? 0.96
-              : 0.91
-            : regionMatch >= 1.0
-              ? 0.86
-              : 0.76
-          : hasBigPrice
-            ? 0.88
-            : 0.72;
-      let expectationGap = isAnchor
-        ? isLeadAnchor
-          ? 0.78
-          : 0.52
-        : !isTx
-          ? hasConcreteNews
-            ? 0.90
-            : 0.74
-          : hasBigPrice
-            ? 0.76
-            : 0.6;
+      let decisionImpact = isStoryAtom
+        ? 0.90
+        : isAnchor
+          ? isLeadAnchor
+            ? 0.84
+            : 0.64
+          : !isTx
+            ? hasConcreteNews
+              ? regionMatch >= 1.0
+                ? 0.96
+                : 0.91
+              : regionMatch >= 1.0
+                ? 0.86
+                : 0.76
+            : hasBigPrice
+              ? 0.88
+              : 0.72;
+      let expectationGap = isStoryAtom
+        ? 0.86
+        : isAnchor
+          ? isLeadAnchor
+            ? 0.78
+            : 0.52
+          : !isTx
+            ? hasConcreteNews
+              ? 0.90
+              : 0.74
+            : hasBigPrice
+              ? 0.76
+              : 0.6;
 
       if (isSecondary) {
         decisionImpact = Math.min(decisionImpact, 0.52);
@@ -190,10 +232,10 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
         decisionImpact,
         regionAudienceFit: regionMatch,
         expectationGap,
-        freshness: isAnchor ? (isLeadAnchor ? Math.max(0.7, freshness) : 0.55) : freshness,
-        evidenceQuality: isAnchor ? 0.88 : f.sourceIds.length > 0 ? 0.94 : 0.5,
-        novelty: isAnchor ? (isLeadAnchor ? 0.65 : 0.35) : Math.max(0.55, freshness),
-        visualValue: isAnchor || isTx ? 0.82 : 0.78,
+        freshness: isStoryAtom ? Math.max(0.75, freshness) : isAnchor ? (isLeadAnchor ? Math.max(0.7, freshness) : 0.55) : freshness,
+        evidenceQuality: isStoryAtom ? 0.95 : isAnchor ? 0.88 : f.sourceIds.length > 0 ? 0.94 : 0.5,
+        novelty: isStoryAtom ? 0.78 : isAnchor ? (isLeadAnchor ? 0.65 : 0.35) : Math.max(0.55, freshness),
+        visualValue: isStoryAtom || isAnchor || isTx ? 0.84 : 0.78,
         semanticTopicKey: `${inferredChannel}:${f.region}`,
       } satisfies TopicCandidate;
     });
@@ -287,10 +329,10 @@ export function selectCadenceBlueprintFacts(
       takeFirst((c) => isNewsCand(c));
   }
 
-  // 적격 뉴스가 0건인 비상 저뉴스 상황에서만 비지방(non-provincial) 확정 공공통계 앵커 1~2장으로 방어(비수도권 지엽 기사 억지 채움 금지)
-  if (chosen.length === 0) {
+  // 적격 뉴스·스토리 아톰이 0건인 비상 저뉴스 상황에서만 비지방(non-provincial) 확정 공공통계 앵커로 방어(비수도권 지엽 기사 억지 채움 금지)
+  if (!chosen.some(isNewsCand)) {
     for (const c of rankedSelected) {
-      if (chosen.length >= 2) break;
+      if (chosen.length >= target) break;
       if (usedEventIds.has(c.eventId)) continue;
       if (targetNorm !== "other" && isProvCand(c)) continue;
       chosen.push(c);
@@ -370,22 +412,30 @@ export function buildMonthlyChartsFromRows(
   macroRows: readonly RawMacroRow[],
   regionKey: string,
 ): PlotV11[] {
-  // Chart 1: Real 6-month commercial whole-building tx counts (0-origin widths, zero hardcoded mock counts)
+  // Chart 1: Real 6-month commercial whole-building tx counts (0-origin widths, NEVER silently substitute Seoul-wide rows for a sub-region!)
   const targetNorm = normalizeV11RegionKey(regionKey);
-  const scopedTx =
-    targetNorm !== "all" && targetNorm !== "other" && REGION_CHART_LABEL_MAP[targetNorm]
-      ? txRows.filter((r) => resolveDistrictRegionKey(r.district, r.sigungu_code, "other") === targetNorm)
-      : txRows;
-  const usedRegionScope =
-    targetNorm !== "all" &&
-    targetNorm !== "other" &&
-    Boolean(REGION_CHART_LABEL_MAP[targetNorm]) &&
-    scopedTx.length >= 6;
-  const sourceTx = usedRegionScope ? scopedTx : txRows;
-  const scopeTitle = usedRegionScope ? REGION_CHART_LABEL_MAP[targetNorm] : "서울 전체";
+  const isSubRegion =
+    targetNorm !== "all" && targetNorm !== "other" && Boolean(REGION_CHART_LABEL_MAP[targetNorm]);
+  const wholeBuildingTx = txRows.filter((r) => {
+    if (r.cdeal_type === "O" || (r.cdeal_type && String(r.cdeal_type).trim() !== "")) return false;
+    if (r.share_dealing_type && /지분/.test(String(r.share_dealing_type))) return false;
+    if (/집합|구분|오피스텔|아파트/.test(`${r.usage_type ?? ""} ${r.building_type ?? ""}`)) return false;
+    return true;
+  });
+  const scopedTx = isSubRegion
+    ? wholeBuildingTx.filter((r) => {
+        const resolvedSigungu = resolveTxSigunguCode({
+          sigungu_code: r.sigungu_code,
+          district: r.district,
+        });
+        return resolveDistrictRegionKey(r.district, resolvedSigungu || r.sigungu_code, "other") === targetNorm;
+      })
+    : wholeBuildingTx;
+  // 헌법 §5: 표본이 적다고 타 권역(서울 전체) 수치로 몰래 갈아끼우지 않고 해당 권역 통건물만 정직하게 집계
+  const sourceTx = isSubRegion ? scopedTx : wholeBuildingTx;
+  const scopeTitle = isSubRegion ? REGION_CHART_LABEL_MAP[targetNorm] : "서울 전체";
   const countByYm = new Map<string, number>();
   for (const r of sourceTx) {
-    if (r.cdeal_type === "O" || r.share_dealing_type === "지분") continue;
     const ym = String(r.transaction_date ?? "").slice(0, 7);
     if (/^\d{4}-\d{2}$/.test(ym)) {
       countByYm.set(ym, (countByYm.get(ym) ?? 0) + 1);
@@ -494,55 +544,66 @@ export function buildMonthlyChartsFromRows(
   return [txChart, rateChart];
 }
 
-export async function runV11LiveEditionGeneration(
-  input: RunV11LiveEditionInput,
-): Promise<RunV11LiveEditionResult> {
-  const startedAt = Date.now();
-  const cutoffIso = input.cutoffIso ?? new Date().toISOString();
-  const kstToday = todayKst();
-  const period = resolvePeriodBounds(input.cadence, kstToday);
-  const targetCardCount = input.cadence === "daily" ? 3 : 4;
+/**
+ * 8권역 공동 편성(`EditionPlanner`) 및 `buyer`/`owner` 공통 DB 스냅샷·원문 보강 캐시를 한 번에 준비한다.
+ * - `periodKey` 기반 하드 시점 경계(`floorIso ~ cutoffIso`) 적용 (2026-11 월간호에 12월 기사·지표 유입 원천 차단)
+ * - `verifyArticleTemporalAndMacroIntegrity`로 과거 금리 회고 및 현행 기준금리 불일치 기사 차단
+ * - `assignCanonicalEventClusters`로 분열된 언론 기사 클러스터 병합
+ * - `buildRegionalDataStoryAtoms`로 권역별 R-ONE `>= 5%p` 공실 격차 및 확정 30일 30억~300억 실거래 스토리 후보 주입
+ * - `allocateEditionsAcrossRegions`로 전국 공통 거시 기사의 전 권역 도배 차단 (`<= 2` 권역, 리드 `<= 1` 권역)
+ */
+export async function prepareSharedV12CycleContext(input: {
+  supabase: SupabaseClient;
+  cadence: "daily" | "weekly" | "monthly";
+  periodKey: string;
+  cutoffIso?: string;
+  regionKeys?: readonly string[];
+  /** 재생성 시 기존 같은 periodKey 발행본과의 자기 배제를 피하고 싶을 때 true */
+  ignoreCurrentPeriodHistory?: boolean;
+}): Promise<SharedV12CycleContext> {
+  const periodWindow = resolveEditionPeriodWindow(input.cadence, input.periodKey, input.cutoffIso);
+  const cutoffIso = input.cutoffIso ?? periodWindow.cutoffIso;
+  const floorIso = periodWindow.floorIso;
+  const period: [string, string] = [periodWindow.periodStartYmd, periodWindow.periodEndYmd];
+  const cutoffYmd = toKstYmd(cutoffIso);
+  const txFloorYmd = shiftYmd(cutoffYmd, -195); // 최근 6개월+ 통건물 차트 및 확정 창 전수 커버
 
-  const normalizedRegionKey = normalizeV11RegionKey(input.regionKey);
-  const regionDistricts = REGION_DISTRICTS_MAP[normalizedRegionKey] ?? [];
-
-  // 1) Load live rows from DB (solving ASCII period_label trap via loadDiverseMacroSnapshot)
-  const [newsRes, txRes, regionTxRes, macroSnapshot] = await Promise.all([
+  const [newsRes, txRes, macroSnapshot] = await Promise.all([
     input.supabase
       .from("external_news")
       .select("id, title, summary, url, source, published_at, created_at, regions, event_cluster_id, channel")
+      .lte("published_at", cutoffIso)
+      .gte("published_at", floorIso)
       .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(250),
+      .limit(350),
     input.supabase
       .from("external_transactions")
       .select("id, district, dong, address, transaction_price, building_area, land_area, transaction_date, usage_type, building_type, cdeal_type, share_dealing_type, is_provisional, sigungu_code")
+      .lte("transaction_date", cutoffYmd)
+      .gte("transaction_date", txFloorYmd)
       .order("transaction_date", { ascending: false })
-      .limit(120),
-    regionDistricts.length > 0
-      ? input.supabase
-          .from("external_transactions")
-          .select("id, district, dong, address, transaction_price, building_area, land_area, transaction_date, usage_type, building_type, cdeal_type, share_dealing_type, is_provisional, sigungu_code")
-          .in("district", [...regionDistricts])
-          .order("transaction_date", { ascending: false })
-          .limit(60)
-      : Promise.resolve({ data: [], error: null }),
-    loadDiverseMacroSnapshot(input.supabase),
+      .limit(2500),
+    loadDiverseMacroSnapshot(input.supabase, { maxPeriodYmd: cutoffYmd }),
   ]);
+
   if (newsRes.error) throw new Error(`external_news load failed: ${newsRes.error.message}`);
   if (txRes.error) throw new Error(`external_transactions load failed: ${txRes.error.message}`);
 
-  const filteredNews = ((newsRes.data ?? []) as RawNewsRow[]).filter(isHighValueCreNews);
-  const rawTxMap = new Map<string, RawTransactionRow>();
-  for (const r of [...((regionTxRes.data ?? []) as RawTransactionRow[]), ...((txRes.data ?? []) as RawTransactionRow[])]) {
-    const k = String(r.id ?? `${r.district}-${r.dong}-${r.transaction_date}-${r.transaction_price}`);
-    if (!rawTxMap.has(k)) rawTxMap.set(k, r);
-  }
-  const mergedTxRows = [...rawTxMap.values()];
+  const latestBokBaseRatePct = macroSnapshot.baseRate?.value ?? null;
+  const eligibleNews = ((newsRes.data ?? []) as RawNewsRow[]).filter(
+    (r) =>
+      isHighValueCreNews(r) &&
+      verifyArticleTemporalAndMacroIntegrity(r, {
+        floorIso,
+        cutoffIso,
+        latestBokBaseRatePct,
+      }).ok,
+  );
+  const clusteredNews = assignCanonicalEventClusters(eligibleNews) as RawNewsRow[];
+  const mergedTxRows = (txRes.data ?? []) as RawTransactionRow[];
   const macroRows: RawMacroRow[] = macroSnapshot.rows;
-
   const macroHistoryRows: RawMacroRow[] = macroSnapshot.historyRows ?? macroRows;
 
-  // Deterministic "내 돈 환산" cashflow & RTI impact (zero LLM mental math, zero hardcoded fallback rate)
   const myMoneyRatePct = macroSnapshot.corpLoanRate?.value ?? null;
   const myMoneyImpact: MyMoneyImpact | null =
     myMoneyRatePct !== null && Number.isFinite(myMoneyRatePct)
@@ -553,43 +614,189 @@ export async function runV11LiveEditionGeneration(
         })
       : null;
 
-  // P2-2: Synthesize hyper-local public-data anchor facts (TX rollup + R-ONE submarket + Finance/MyMoney)
-  const anchors = buildRegionalAnchorFacts({
-    regionKey: input.regionKey,
-    cadence: input.cadence,
-    cutoffIso,
-    txRows: mergedTxRows,
-    macroRows: macroHistoryRows,
-    myMoneyImpact,
-  });
+  // 항상 8개 정본 권역 전체를 기준으로 공동 편성해 부분 크론 슬롯에서도 전국 거시 기사 독점을 일관되게 방지
+  const planningRegions = Array.from(
+    new Set([...CANONICAL_METRO_REGIONS, ...(input.regionKeys ?? [])]),
+  );
 
-  const fullPack = buildFactPackFromRows({
-    id: `pack-v115-live-${input.cadence}-${input.regionKey}-${input.periodKey}`,
-    mode: "live",
-    cutoffIso,
-    region: input.regionKey,
-    newsRows: filteredNews,
-    txRows: mergedTxRows,
-    macroRows,
-    extraSources: anchors.sources,
-    extraFacts: anchors.facts,
-  });
+  const recentEntries = await Promise.all(
+    planningRegions.map(async (rk) => {
+      const used = input.ignoreCurrentPeriodHistory
+        ? new Set<string>()
+        : await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, rk);
+      return [rk, used] as const;
+    }),
+  );
+  const recentUsedByRegion: Record<string, ReadonlySet<string>> = Object.fromEntries(recentEntries);
 
-  // 2) Cross-cadence dedupe + P2 3-cadence blueprint selection
-  const autoExcludeIds =
-    input.excludeEventIds ??
-    (await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, input.regionKey));
-  const candidates = buildTopicCandidatesFromPack(fullPack, input.regionKey);
-  const ranked = rankAndSelectTopics(candidates, {
-    targetCount: Math.max(targetCardCount * 10, 40),
-    recentSentEventIds: autoExcludeIds,
-  });
-  const freshRanked = ranked.selected.filter((s) => !autoExcludeIds.has(s.eventId));
-  const poolMap = new Map<string, (typeof ranked.selected)[number]>();
-  for (const item of [...freshRanked, ...ranked.selected]) {
-    if (!poolMap.has(item.eventId)) poolMap.set(item.eventId, item);
+  const rawPreps = new Map<
+    string,
+    Omit<SharedV12RegionPrep, "plannedItems"> & { rankedSelected: RankedCandidateItem[] }
+  >();
+  const candidatesByRegion: Record<string, RankedCandidateItem[]> = {};
+
+  for (const rk of planningRegions) {
+    const anchors = buildRegionalAnchorFacts({
+      regionKey: rk,
+      cadence: input.cadence,
+      cutoffIso,
+      txRows: mergedTxRows,
+      macroRows: macroHistoryRows,
+      myMoneyImpact,
+    });
+    const storyAtoms = buildRegionalDataStoryAtoms({
+      regionKey: rk,
+      cutoffIso,
+      txRows: mergedTxRows,
+      macroRows: macroHistoryRows,
+    });
+    const fullPack = buildFactPackFromRows({
+      id: `pack-v12-live-${input.cadence}-${rk}-${input.periodKey}`,
+      mode: "live",
+      cutoffIso,
+      region: rk,
+      newsRows: clusteredNews,
+      txRows: mergedTxRows,
+      macroRows,
+      extraSources: [...anchors.sources, ...storyAtoms.sources],
+      extraFacts: [...anchors.facts, ...storyAtoms.facts],
+    });
+    const recentSet = recentUsedByRegion[rk] ?? new Set<string>();
+    const candidates = buildTopicCandidatesFromPack(fullPack, rk);
+    const ranked = rankAndSelectTopics(candidates, {
+      targetCount: 48,
+      recentSentEventIds: recentSet,
+    });
+    const freshOnly = ranked.selected.filter((s) => !recentSet.has(s.eventId));
+    const effectivePool = freshOnly.length > 0 ? freshOnly : ranked.selected;
+    candidatesByRegion[rk] = effectivePool;
+    rawPreps.set(rk, {
+      fullPack,
+      anchors,
+      storyAtoms,
+      recentUsedEventIds: new Set(recentSet),
+      rankedSelected: effectivePool,
+    });
   }
-  const balanced = selectCadenceBlueprintFacts([...poolMap.values()], input.cadence, input.regionKey);
+
+  const { planByRegion } = allocateEditionsAcrossRegions({
+    cadence: input.cadence,
+    candidatesByRegion,
+    recentUsedByRegion,
+    maxRegionsPerNationalEvent: 2,
+  });
+
+  const regionPreps = new Map<string, SharedV12RegionPrep>();
+  for (const [rk, prep] of rawPreps.entries()) {
+    const planned = planByRegion[rk] ?? [];
+    const fallbackIfEmpty =
+      planned.length > 0
+        ? planned
+        : selectCadenceBlueprintFacts(prep.rankedSelected, input.cadence, rk);
+    regionPreps.set(rk, {
+      fullPack: prep.fullPack,
+      anchors: prep.anchors,
+      storyAtoms: prep.storyAtoms,
+      plannedItems: fallbackIfEmpty,
+      recentUsedEventIds: prep.recentUsedEventIds,
+    });
+  }
+
+  return {
+    cadence: input.cadence,
+    periodKey: input.periodKey,
+    cutoffIso,
+    floorIso,
+    period,
+    filteredNews: clusteredNews,
+    mergedTxRows,
+    macroSnapshot,
+    myMoneyImpact,
+    regionPreps,
+    snippetCache: new Map<string, string>(),
+  };
+}
+
+export async function runV11LiveEditionGeneration(
+  input: RunV11LiveEditionInput,
+): Promise<RunV11LiveEditionResult> {
+  const startedAt = Date.now();
+  const shared =
+    input.sharedCycleContext ??
+    (await prepareSharedV12CycleContext({
+      supabase: input.supabase,
+      cadence: input.cadence,
+      periodKey: input.periodKey,
+      cutoffIso: input.cutoffIso,
+      regionKeys: [input.regionKey],
+    }));
+
+  const cutoffIso = shared.cutoffIso;
+  const period = shared.period;
+  const targetCardCount = input.cadence === "daily" ? 3 : 4;
+  const filteredNews = shared.filteredNews;
+  const mergedTxRows = shared.mergedTxRows;
+  const macroSnapshot = shared.macroSnapshot;
+  const macroRows: RawMacroRow[] = macroSnapshot.rows;
+  const myMoneyImpact = shared.myMoneyImpact;
+
+  const prep = shared.regionPreps.get(input.regionKey);
+  const anchors =
+    prep?.anchors ??
+    buildRegionalAnchorFacts({
+      regionKey: input.regionKey,
+      cadence: input.cadence,
+      cutoffIso,
+      txRows: mergedTxRows,
+      macroRows: macroSnapshot.historyRows ?? macroRows,
+      myMoneyImpact,
+    });
+  const storyAtoms =
+    prep?.storyAtoms ??
+    buildRegionalDataStoryAtoms({
+      regionKey: input.regionKey,
+      cutoffIso,
+      txRows: mergedTxRows,
+      macroRows: macroSnapshot.historyRows ?? macroRows,
+    });
+  const fullPack =
+    prep?.fullPack ??
+    buildFactPackFromRows({
+      id: `pack-v12-live-${input.cadence}-${input.regionKey}-${input.periodKey}`,
+      mode: "live",
+      cutoffIso,
+      region: input.regionKey,
+      newsRows: filteredNews,
+      txRows: mergedTxRows,
+      macroRows,
+      extraSources: [...anchors.sources, ...storyAtoms.sources],
+      extraFacts: [...anchors.facts, ...storyAtoms.facts],
+    });
+
+  // 2) 8권역 공동 편성 결과(`prep.plannedItems`) 우선 사용, 명시적 excludeEventIds 지정 시에만 개별 재선별
+  let balanced: RankedCandidateItem[];
+  let selectedPoolCount = 0;
+  let rejectedPoolCount = 0;
+  if (prep && !input.excludeEventIds) {
+    balanced = prep.plannedItems;
+    selectedPoolCount = balanced.length;
+  } else {
+    const autoExcludeIds =
+      input.excludeEventIds ??
+      prep?.recentUsedEventIds ??
+      (await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, input.regionKey));
+    const candidates = buildTopicCandidatesFromPack(fullPack, input.regionKey);
+    const ranked = rankAndSelectTopics(candidates, {
+      targetCount: Math.max(targetCardCount * 10, 40),
+      recentSentEventIds: autoExcludeIds,
+    });
+    selectedPoolCount = ranked.selected.length;
+    rejectedPoolCount = ranked.rejected.length;
+    const freshRanked = ranked.selected.filter((s) => !autoExcludeIds.has(s.eventId));
+    // 재합류 버그 수정: 신규 후보가 1건 이상 있으면 기노출 사건을 절대 다시 섞지 않는다
+    const candidatePool = freshRanked.length > 0 ? freshRanked : ranked.selected;
+    balanced = selectCadenceBlueprintFacts(candidatePool, input.cadence, input.regionKey);
+  }
   const selectedEventIds = new Set(balanced.map((s) => s.eventId));
   const focusedFacts = fullPack.facts.filter((f) => selectedEventIds.has(f.eventId));
   // Keep regional public-data anchors available as comparative benchmark context (even when NOT lead cards)
@@ -612,44 +819,47 @@ export async function runV11LiveEditionGeneration(
     facts: combinedFacts,
     rules: fullPack.rules,
   };
-  const focusedPack: FactPackV11 = {
-    ...focusedPackBase,
-    packHash: computeCanonicalSha256(focusedPackBase),
-  };
 
-  // Build real 0-origin monthly charts for monthly editions (passing full macro history for same-month base rate lookup)
+  // Build real 0-origin monthly charts for monthly editions (passing cutoff-bounded macro history & full 6m TX)
   const monthlyCharts: PlotV11[] =
     input.cadence === "monthly"
       ? buildMonthlyChartsFromRows(mergedTxRows, macroSnapshot.historyRows ?? macroRows, input.regionKey)
       : [];
 
-  // Enrich news summaries with multi-hop SSRF-safe full-article extraction + same-event cluster dossier fusion
+  // Enrich news summaries with multi-hop SSRF-safe full-article extraction + shared snippetCache across buyer/owner
   const selectedNewsRows = filteredNews.filter((r) =>
     selectedEventIds.has(String(r.event_cluster_id || `ev-news-${r.id}`)),
   );
-  const fetchedSnippets = await enrichTopNewsSummaries(selectedNewsRows, {
-    maxFetch: 8,
-    timeoutMs: 4000,
-    maxChars: 1100,
-  });
+  const uncachedNewsRows = selectedNewsRows.filter(
+    (r) => !shared.snippetCache.has(`fact-news-${String(r.id)}`),
+  );
+  if (uncachedNewsRows.length > 0) {
+    const newlyFetched = await enrichTopNewsSummaries(uncachedNewsRows, {
+      maxFetch: 8,
+      timeoutMs: 4000,
+      maxChars: 1100,
+    });
+    for (const [k, v] of newlyFetched.entries()) {
+      shared.snippetCache.set(k, v);
+    }
+  }
   const clusterSnippets = new Map<string, string[]>();
   for (const r of selectedNewsRows) {
     const idKey = `fact-news-${String(r.id)}`;
     const clusterKey = String(r.event_cluster_id || `ev-news-${r.id}`);
     const body =
-      fetchedSnippets.get(idKey) ??
+      shared.snippetCache.get(idKey) ??
       String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
     if (!body) continue;
     const list = clusterSnippets.get(clusterKey) ?? [];
-    // 본문 내 언론사명('조선비즈는 보도했습니다' 등) 유입을 막기 위해 취재 요지에는 매체명 접두사를 붙이지 않음(출처는 하단 sourceRefs로 자동 분리)
     if (!list.some((existing) => existing.includes(body.slice(0, 45)))) {
       list.push(body);
     }
     clusterSnippets.set(clusterKey, list);
   }
-  const enrichedFacts = focusedPack.facts.map((f) => {
+  const enrichedFacts = combinedFacts.map((f) => {
     const idKey = f.id;
-    const directSnippet = fetchedSnippets.get(idKey);
+    const directSnippet = shared.snippetCache.get(idKey);
     const siblings = clusterSnippets.get(f.eventId) ?? [];
     const dossier = siblings.join(" / ").slice(0, 1100).trim();
     if (dossier.length >= 60) {
@@ -660,8 +870,13 @@ export async function runV11LiveEditionGeneration(
     }
     return f;
   });
-  const promptPackBase = { ...focusedPackBase, facts: enrichedFacts };
-  const promptPack: FactPackV11 = { ...promptPackBase, packHash: focusedPack.packHash };
+
+  // 3-LLM 합의 UP-04: 본문 보강 완료 후 단일 canonicalPack과 packHash를 확정해 Writer와 G01~G12 전 게이트에 동일하게 적용
+  const canonicalPackBase = { ...focusedPackBase, facts: enrichedFacts };
+  const canonicalPack: FactPackV11 = {
+    ...canonicalPackBase,
+    packHash: computeCanonicalSha256(canonicalPackBase),
+  };
 
   // 3) 2-Stage Desk Plan + Reverse-order whole-edition LLM generation (reasoningEffort=medium for editorial craft)
   let totalTokens = 0;
@@ -673,12 +888,10 @@ export async function runV11LiveEditionGeneration(
     voicePreset: input.voicePreset,
     region: input.regionKey,
     period,
-    pack: promptPack,
+    pack: canonicalPack,
     charts: monthlyCharts,
     myMoneySummary: myMoneyImpact?.summaryLine,
     llmCall: async ({ systemPrompt, userPrompt }) => {
-      // reasoningEffort=medium 응답은 60~130초가 걸린다(2026-12-25 일간 크론 115초 타임아웃 전량 실패).
-      // 기본 165초, 마감 시각이 주어지면 남은 예산 안으로만 기다린다.
       const DEFAULT_TIMEOUT_MS = 165_000;
       const timeoutMs = input.deadlineAtMs
         ? Math.min(DEFAULT_TIMEOUT_MS, input.deadlineAtMs - Date.now() - 3_000)
@@ -704,37 +917,37 @@ export async function runV11LiveEditionGeneration(
     },
   });
 
-  // 4) Build artifact, strip any incomplete statutory ads, verify G07~G10
+  // 4) Build artifact, strip any incomplete statutory ads, verify G01~G12 against canonicalPack
   const rawArtifact: EditionArtifactV115 = {
     schemaVersion: "cre-edition/11.5",
     draft,
-    pack: focusedPack,
+    pack: canonicalPack,
     brokerNote: null,
     ads: [],
     sendAt: cutoffIso,
     channel: "web",
-    renderHash: computeCanonicalSha256({ draft, packHash: focusedPack.packHash }),
-    approvalRef: `v115-live-${input.cadence}-${input.regionKey}-${input.periodKey}`,
+    renderHash: computeCanonicalSha256({ draft, packHash: canonicalPack.packHash }),
+    approvalRef: `v12-live-${input.cadence}-${input.regionKey}-${input.periodKey}`,
     targetEnvironment: "staging",
   };
   const cleaned = stripIncompleteAdsAndReapprove(rawArtifact);
-  const finalG16 = evaluateGatesG01ToG06(cleaned.artifact.draft, focusedPack, { sendAt: cutoffIso });
+  const finalG16 = evaluateGatesG01ToG06(cleaned.artifact.draft, canonicalPack, { sendAt: cutoffIso });
   const g07To10 = evaluateGatesG07ToG10(cleaned.artifact);
-  const g11 = evaluateGateG11(cleaned.artifact.draft, focusedPack);
+  const g11 = evaluateGateG11(cleaned.artifact.draft, canonicalPack);
   const status: "verified" | "held" =
     finalG16.status !== "BLOCK" && g07To10.status !== "BLOCK" && g11.status !== "BLOCK"
       ? "verified"
       : "held";
 
   const editionContentPatch = {
-    ...attachV115FieldsToEditionContent({}, cleaned.artifact, focusedPack),
+    ...attachV115FieldsToEditionContent({}, cleaned.artifact, canonicalPack),
     ...(myMoneyImpact ? { myMoneyImpact } : {}),
   };
 
   return {
     status,
     artifact: cleaned.artifact,
-    pack: focusedPack,
+    pack: canonicalPack,
     myMoneyImpact,
     editionContentPatch,
     g01To06: finalG16,
@@ -742,8 +955,8 @@ export async function runV11LiveEditionGeneration(
     g11,
     repaired,
     totalTokens,
-    selectedEventCount: ranked.selected.length,
-    rejectedEventCount: ranked.rejected.length,
+    selectedEventCount: selectedPoolCount,
+    rejectedEventCount: rejectedPoolCount,
     durationMs: Date.now() - startedAt,
   };
 }

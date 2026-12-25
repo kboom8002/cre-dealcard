@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { crawlCreNews, ingestGlobalReports } from "@/domain/external/market-crawlers";
+import { collectOnbidCreAuctionEvents } from "@/domain/external/onbid-collector";
 import { collectOpenDartCreEvents } from "@/domain/external/opendart-cre-collector";
+import { collectBuildingPermitCreEvents } from "@/domain/external/permit-collector";
 import { collectSeoulUrbanPlanEvents } from "@/domain/external/seoul-urban-plan-collector";
 import { persistPrimaryEventsToExternalNews } from "@/domain/external/primary-events-persister";
 import { recordCollectorHealth } from "@/domain/external/cadence-rollup";
@@ -36,7 +38,7 @@ export async function GET(request: NextRequest) {
     const endDe = now.toISOString().slice(0, 10).replace(/-/g, "");
     const bgnDe = new Date(now.getTime() - 3 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
 
-    const [news, reports, dartRes, seoulPlanRes] = await Promise.all([
+    const [news, reports, dartRes, seoulPlanRes, permitRes, onbidRes] = await Promise.all([
       crawlCreNews(supabase),
       ingestGlobalReports(supabase),
       collectOpenDartCreEvents({ bgnDe, endDe }).catch((e) => ({
@@ -49,18 +51,34 @@ export async function GET(request: NextRequest) {
         events: [],
         diagnostics: [e instanceof Error ? e.message : String(e)],
       })),
+      collectBuildingPermitCreEvents({ lookbackDays: 14 }).catch((e) => ({
+        status: "error" as const,
+        events: [],
+        diagnostics: [e instanceof Error ? e.message : String(e)],
+      })),
+      collectOnbidCreAuctionEvents({ numOfRows: 30 }).catch((e) => ({
+        status: "error" as const,
+        events: [],
+        diagnostics: [e instanceof Error ? e.message : String(e)],
+      })),
     ]);
 
     const primaryPersist = await persistPrimaryEventsToExternalNews(supabase, {
       openDartEvents: dartRes.events,
       seoulPlanEvents: seoulPlanRes.events,
+      permitEvents: permitRes.events,
+      onbidEvents: onbidRes.events,
     });
 
     const durationMs = Date.now() - startedAt;
     const warnings: string[] = [];
     if (news.length < 10) warnings.push(`LOW_DAILY_INGEST: news=${news.length}`);
+    if (dartRes.status === "skipped_no_key") warnings.push(`OPENDART_MISSING_KEY: ${dartRes.diagnostics[0] ?? ""}`);
     if (dartRes.status === "error") warnings.push(`OPENDART_ERROR: ${dartRes.diagnostics[0] ?? ""}`);
+    if (seoulPlanRes.status === "skipped_no_key") warnings.push(`SEOUL_PLAN_MISSING_KEY: ${seoulPlanRes.diagnostics[0] ?? ""}`);
     if (seoulPlanRes.status === "error") warnings.push(`SEOUL_PLAN_ERROR: ${seoulPlanRes.diagnostics[0] ?? ""}`);
+    if (permitRes.status !== "ok") warnings.push(`PERMIT_${permitRes.status.toUpperCase()}: ${permitRes.diagnostics[0] ?? ""}`);
+    if (onbidRes.status !== "ok") warnings.push(`ONBID_${onbidRes.status.toUpperCase()}: ${onbidRes.diagnostics[0] ?? ""}`);
     if (primaryPersist.error) warnings.push(`PRIMARY_PERSIST_ERROR: ${primaryPersist.error.slice(0, 120)}`);
 
     await recordCollectorHealth(supabase, {
@@ -73,6 +91,10 @@ export async function GET(request: NextRequest) {
         openDartCount: dartRes.events.length,
         seoulPlanStatus: seoulPlanRes.status,
         seoulPlanCount: seoulPlanRes.events.length,
+        permitStatus: permitRes.status,
+        permitCount: permitRes.events.length,
+        onbidStatus: onbidRes.status,
+        onbidCount: onbidRes.events.length,
         persistedPrimaryCount: primaryPersist.inserted,
         slotBucket,
       },
@@ -85,6 +107,8 @@ export async function GET(request: NextRequest) {
       reports: reports.length,
       openDartCount: dartRes.events.length,
       seoulPlanCount: seoulPlanRes.events.length,
+      permitCount: permitRes.events.length,
+      onbidCount: onbidRes.events.length,
       persistedPrimaryCount: primaryPersist.inserted,
       durationMs,
     });
@@ -97,6 +121,10 @@ export async function GET(request: NextRequest) {
       openDartCount: dartRes.events.length,
       seoulPlanStatus: seoulPlanRes.status,
       seoulPlanCount: seoulPlanRes.events.length,
+      permitStatus: permitRes.status,
+      permitCount: permitRes.events.length,
+      onbidStatus: onbidRes.status,
+      onbidCount: onbidRes.events.length,
       persistedPrimaryCount: primaryPersist.inserted,
       warnings,
       durationMs,

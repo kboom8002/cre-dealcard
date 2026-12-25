@@ -6,6 +6,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveCanonicalStatPeriodMeta } from "@/domain/editorial";
 import type { RawMacroRow } from "./fact-pack-builder";
 
 export interface LatestFinanceSnapshot {
@@ -22,8 +23,8 @@ export interface LatestFinanceSnapshot {
 function normalizeSortablePeriod(label: string): string {
   const clean = label.trim();
   if (/^\d{6}$/.test(clean)) return `${clean.slice(0, 4)}-${clean.slice(4, 6)}-00`;
-  if (/^\d{4}\s*Q([1-4])$/i.test(clean)) {
-    const m = clean.match(/^(\d{4})\s*Q([1-4])$/i)!;
+  if (/^\d{4}[-\s]*Q([1-4])$/i.test(clean)) {
+    const m = clean.match(/^(\d{4})[-\s]*Q([1-4])$/i)!;
     const mm = String(Number(m[2]) * 3).padStart(2, "0");
     return `${m[1]}-${mm}-00`;
   }
@@ -32,6 +33,7 @@ function normalizeSortablePeriod(label: string): string {
 
 export async function loadDiverseMacroSnapshot(
   supabase: SupabaseClient,
+  options?: { maxPeriodYmd?: string },
 ): Promise<LatestFinanceSnapshot> {
   const { data, error } = await supabase
     .from("market_macro_series")
@@ -40,7 +42,15 @@ export async function loadDiverseMacroSnapshot(
     .limit(500);
 
   if (error) throw new Error(`market_macro_series load failed: ${error.message}`);
-  const allRows = (data ?? []) as RawMacroRow[];
+  const rawAllRows = (data ?? []) as RawMacroRow[];
+  const maxYmd = options?.maxPeriodYmd?.trim();
+  const allRows = maxYmd
+    ? rawAllRows.filter((r) => {
+        const meta = resolveCanonicalStatPeriodMeta(String(r.period_label ?? ""), `${maxYmd}T00:00:00.000Z`);
+        const asOfYmd = meta.periodAsOfIso.slice(0, 10);
+        return asOfYmd <= maxYmd;
+      })
+    : rawAllRows;
 
   // Keep latest row per (series_code, region_key) using normalized sortable period
   const latestByKey = new Map<string, RawMacroRow>();

@@ -24,13 +24,19 @@ import {
   V10_ROBOTIC_BOILERPLATE_RE,
 } from "../../src/domain/editorial/cre-editorial-lexicon-ssot";
 import { PUBLISHED_COPY_OFF_TOPIC_LEAK_RE } from "../../src/domain/editorial/cre-news-relevance-ssot";
-import { runV11LiveEditionGeneration } from "../../src/domain/magazine/v11/v11-live-batch";
+import {
+  prepareSharedV12CycleContext,
+  runV11LiveEditionGeneration,
+  type SharedV12CycleContext,
+} from "../../src/domain/magazine/v11/v11-live-batch";
 import {
   resolvePeriodKeyForCadence,
   type V10EnsembleCadence,
   type V10EnsembleRegionKey,
 } from "../../src/domain/magazine/v10-ensemble-types";
+import { collectOnbidCreAuctionEvents } from "../../src/domain/external/onbid-collector";
 import { collectOpenDartCreEvents } from "../../src/domain/external/opendart-cre-collector";
+import { collectBuildingPermitCreEvents } from "../../src/domain/external/permit-collector";
 import { collectSeoulUrbanPlanEvents } from "../../src/domain/external/seoul-urban-plan-collector";
 import { persistPrimaryEventsToExternalNews } from "../../src/domain/external/primary-events-persister";
 
@@ -194,19 +200,25 @@ async function main(): Promise<void> {
   }> = [];
 
   if (shouldRegen) {
-    console.log("=== Step 1: Primary Collectors (OpenDART / Seoul Urban Plan) ===");
+    console.log("=== Step 1: Primary Collectors (OpenDART B+I/RSS / Seoul Plan+Gosi / Seumteo Permits / Onbid) ===");
     const now = new Date();
     const endDe = now.toISOString().slice(0, 10).replace(/-/g, "");
     const bgnDe = new Date(now.getTime() - 5 * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
-    const [dartRes, seoulRes] = await Promise.all([
+    const [dartRes, seoulRes, permitRes, onbidRes] = await Promise.all([
       collectOpenDartCreEvents({ bgnDe, endDe }).catch((e) => ({ status: "error" as const, events: [], diagnostics: [String(e)] })),
       collectSeoulUrbanPlanEvents({ maxRows: 20 }).catch((e) => ({ status: "error" as const, events: [], diagnostics: [String(e)] })),
+      collectBuildingPermitCreEvents({ lookbackDays: 14 }).catch((e) => ({ status: "error" as const, events: [], diagnostics: [String(e)] })),
+      collectOnbidCreAuctionEvents({ numOfRows: 30 }).catch((e) => ({ status: "error" as const, events: [], diagnostics: [String(e)] })),
     ]);
     const persistRes = await persistPrimaryEventsToExternalNews(supabase, {
       openDartEvents: dartRes.events,
       seoulPlanEvents: seoulRes.events,
+      permitEvents: permitRes.events,
+      onbidEvents: onbidRes.events,
     });
-    console.log(`[PRIMARY] dart=${dartRes.status}(${dartRes.events.length}) seoulPlan=${seoulRes.status}(${seoulRes.events.length}) persisted=${persistRes.inserted}`);
+    console.log(
+      `[PRIMARY] dart=${dartRes.status}(${dartRes.events.length}) seoulPlan=${seoulRes.status}(${seoulRes.events.length}) permit=${permitRes.status}(${permitRes.events.length}) onbid=${onbidRes.status}(${onbidRes.events.length}) persisted=${persistRes.inserted}`,
+    );
 
     const onlyFailing = process.argv.includes("--only-failing");
     const passingKeys = new Set<string>();
@@ -231,7 +243,20 @@ async function main(): Promise<void> {
       }
     }
 
-    console.log(`=== Step 2: Regenerate News-First v11.5 Ensembles (cadences=${targetCadences.join(",")} regions=${targetRegions.join(",")} audiences=${targetAudiences.join(",")} skipClean=${passingKeys.size}) ===`);
+    console.log(`=== Step 2: Regenerate News-First v12 Ensembles with 8-Region Joint Planner (cadences=${targetCadences.join(",")} regions=${targetRegions.join(",")} audiences=${targetAudiences.join(",")} skipClean=${passingKeys.size}) ===`);
+    const sharedContextByCadence = new Map<string, SharedV12CycleContext>();
+    for (const cadence of targetCadences) {
+      const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
+      const ctx = await prepareSharedV12CycleContext({
+        supabase,
+        cadence,
+        periodKey,
+        regionKeys: targetRegions,
+        ignoreCurrentPeriodHistory: true,
+      });
+      sharedContextByCadence.set(cadence, ctx);
+    }
+
     const tasks: Array<{ cadence: "daily" | "weekly" | "monthly"; regionKey: V10EnsembleRegionKey; audience: "buyer" | "owner" }> = [];
     for (const cadence of targetCadences) {
       for (const regionKey of targetRegions) {
@@ -248,6 +273,7 @@ async function main(): Promise<void> {
       await Promise.all(
         chunk.map(async ({ cadence, regionKey, audience }) => {
           const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
+          const sharedCycleContext = sharedContextByCadence.get(cadence);
           try {
             let res = await runV11LiveEditionGeneration({
               supabase,
@@ -255,6 +281,7 @@ async function main(): Promise<void> {
               regionKey,
               audience,
               periodKey,
+              sharedCycleContext,
             });
             if (res.status !== "verified") {
               res = await runV11LiveEditionGeneration({
@@ -263,6 +290,7 @@ async function main(): Promise<void> {
                 regionKey,
                 audience,
                 periodKey,
+                sharedCycleContext,
               });
             }
             const unitIssuesSnapshot = Array.isArray(res.editionContentPatch.unitIssues)

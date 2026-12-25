@@ -130,7 +130,8 @@ async function resolveOfficialNoticeDescription(
   if (rawDesc.length >= 40 && !isGoogleWrappedOfficial) {
     return rawDesc.slice(0, 480);
   }
-  return `${feedName} 공식 발표: ${cleanTitle}`;
+  // 본문 추출이 불가능한 공식 발표는 제목만 복붙한 빈 스텁을 적재하지 않는다 (3-LLM 합의 RC-02/UP-08)
+  return "";
 }
 
 /** `<tag ...>inner</tag>` 의 inner 원문. 없으면 ''. (개행 포함 매칭) */
@@ -653,6 +654,9 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
             ? await resolveOfficialNoticeDescription(item, feed.name, cleanTitle, isGoogleWrappedOfficial)
             : item.description;
 
+          if (!effectiveDesc || effectiveDesc.trim().length < 28) {
+            continue;
+          }
           if (!hasStrongCreOrChannelSignal({ title: cleanTitle, summary: effectiveDesc })) {
             continue;
           }
@@ -670,7 +674,7 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
             defaultTopic: feed.defaultTopic,
             defaultChannel: feed.channel,
             topicPrior: feed.baseScore,
-            allowOfficialTitleStub: isGoogleWrappedOfficial,
+            allowOfficialTitleStub: false,
           });
           if (rawItems.length > beforeLen) pickedForFeed += 1;
         }

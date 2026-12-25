@@ -184,8 +184,8 @@ async function buildLiveDbEvidencePack(): Promise<Record<string, unknown>> {
       .limit(80),
     sb
       .from("collector_health_logs")
-      .select("collector_name, status, metrics, warnings, duration_ms, created_at")
-      .order("created_at", { ascending: false })
+      .select("collector_name, status, metrics, warnings, duration_ms, ran_at")
+      .order("ran_at", { ascending: false })
       .limit(12),
     sb
       .from("newsletter_master_ensembles")
@@ -336,7 +336,7 @@ async function buildLiveDbEvidencePack(): Promise<Record<string, unknown>> {
       metrics: h.metrics,
       warnings: h.warnings,
       duration_ms: h.duration_ms,
-      created_at: h.created_at,
+      ran_at: h.ran_at,
     })),
     latestMacroSeries: [...latestMacroMap.values()],
     recentWholeBuildingTxSample25: wholeBuildingTx25,

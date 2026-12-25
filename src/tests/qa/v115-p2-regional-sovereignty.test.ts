@@ -41,7 +41,7 @@ function makeDraft(region: string, coverTitle: string, cardText: string, briefin
         eventId: "ev1",
         leadFactId: "f1",
         memoTone: "sky",
-        headline: { text: coverTitle, slots: [], claims: [] },
+        headline: { text: `${region} 권역 주요 상권 공실 및 조달금리 점검`, slots: [], claims: [] },
         strip: [],
         kpiItems: [{ text: "공실률 4.10%", tone: "blue", factIds: [] }],
         zoneA: { text: cardText, slots: [], claims: [] },

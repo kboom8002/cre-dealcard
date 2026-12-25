@@ -6,6 +6,8 @@
  * 마포·용산·종로·중구·송파·강동·분당 기사가 전부 ['all']로 증발하던 결함을 영구 해소한다.
  */
 
+import { matchCanonicalRegionsInText } from "@/domain/market/region-keys";
+
 export type StandardCollectorRegionKey =
   | "gbd"
   | "seongsu"
@@ -33,7 +35,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     districtNames: ["강남구", "서초구"],
     pattern:
       /강남|서초|역삼|테헤란|논현|신사동|신사역|가로수길|압구정|청담|도산|대치|삼성동|코엑스|반포|방배|양재|교대|수서|개포|도곡|서래마을|\bGBD\b/i,
-    newsSearchQuery: "강남 서초 역삼 논현 빌딩 오피스 매매 임대",
+    newsSearchQuery: "(강남 OR 서초 OR 역삼동 OR 논현동 OR 청담동 OR 테헤란로) (빌딩 매매 OR 사옥 매입 OR 근생 빌딩 OR 공실률 OR 지구단위계획)",
   },
   {
     key: "seongsu",
@@ -42,7 +44,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     districtNames: ["성동구", "광진구"],
     pattern:
       /성수(?:동\d가|동)?|성동구?|서울숲|뚝섬|왕십리|옥수동|금호동|행당|광진구?|건대|자양동|구의동|화양동|동서울/,
-    newsSearchQuery: "성수 성동구 서울숲 광진 빌딩 상권 임대 매매",
+    newsSearchQuery: "(성수동 OR 서울숲 OR 성동구 OR 건대입구 OR 자양동) (빌딩 매매 OR 사옥 매입 OR 근생 상가 OR 공실률 OR 지구단위계획)",
   },
   {
     key: "mapo_yongsan",
@@ -51,7 +53,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     districtNames: ["마포구", "용산구"],
     pattern:
       /마포|홍대|합정|연남|서교동?|동교동?|망원|공덕|상암|용산|한남동?|이태원|신용산|삼각지|경리단|해방촌|남영|청파|효창/,
-    newsSearchQuery: "마포 홍대 연남 용산 한남 꼬마빌딩 상권 매매",
+    newsSearchQuery: "(마포 OR 홍대 OR 서교동 OR 연남동 OR 한남동 OR 이태원 OR 용산) (꼬마빌딩 OR 빌딩 매매 OR 사옥 매입 OR 상가 공실률)",
   },
   {
     key: "cbd",
@@ -60,7 +62,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     districtNames: ["종로구", "중구"],
     pattern:
       /종로|광화문|을지로|명동|충무로|시청역?|종각|소공동|회현|남대문|북촌|서촌|삼청동|익선동|신당동|세운|장충동|청계천|\bCBD\b/i,
-    newsSearchQuery: "종로 중구 광화문 을지로 명동 오피스 빌딩 개발",
+    newsSearchQuery: "(광화문 OR 을지로 OR 명동 OR 종로 OR 충무로) (오피스 빌딩 매각 OR 사옥 매입 OR 상가 공실률 OR 도시정비)",
   },
   {
     key: "ybd",
@@ -68,7 +70,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     sigunguCodes: ["11560"],
     districtNames: ["영등포구"],
     pattern: /여의도|영등포|당산|문래|양평동|신길동|선유도|타임스퀘어|\bYBD\b/i,
-    newsSearchQuery: "여의도 영등포 문래 오피스 빌딩 재건축 상업용",
+    newsSearchQuery: "(여의도 OR 영등포 OR 문래동 OR 당산동) (오피스 빌딩 매매 OR 사옥 매입 OR 근생 빌딩 OR 지구단위계획)",
   },
   {
     key: "songpa_gangdong",
@@ -77,7 +79,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     districtNames: ["송파구", "강동구"],
     pattern:
       /송파|잠실|문정(?:동|법조)?|방이동?|석촌|가락동?|풍납동?|송리단|강동구?|천호|길동|고덕|둔촌|암사|명일/,
-    newsSearchQuery: "송파 잠실 문정 강동 천호 빌딩 오피스 상권",
+    newsSearchQuery: "(송파 OR 잠실 OR 방이동 OR 문정동 OR 천호동) (빌딩 매매 OR 오피스 사옥 OR 근생 상가 OR 공실률 OR 지구단위계획)",
   },
   {
     key: "bundang_pangyo",
@@ -85,7 +87,7 @@ export const STANDARD_REGION_SPECS: readonly StandardRegionSpec[] = [
     sigunguCodes: ["41135"],
     districtNames: ["분당구"],
     pattern: /(?<!신|수인)분당(?!선)|판교(?:테크노밸리)?|정자동?|정자역|서현동?|서현역|수내동?|백현동?|삼평동?|야탑|성남\s*오피스|\bBBD\b/i,
-    newsSearchQuery: "판교 분당 오피스 빌딩 공실률 매매 사옥",
+    newsSearchQuery: "(판교 OR 분당 OR 정자동 OR 서현역 OR 삼평동) (오피스 빌딩 매매 OR 사옥 매입 OR 상가 공실률 OR 지구단위계획)",
   },
   {
     key: "seoul_other",
@@ -178,24 +180,21 @@ export function detectStandardRegions(text: string): string[] {
   const clean = String(text ?? "");
   if (!clean.trim()) return ["all"];
 
-  const nonSeoulJungGu = /(?:부산|대구|인천|대전|울산)\s*중구/.test(clean);
-  const matched: string[] = [];
-
-  for (const spec of STANDARD_REGION_SPECS) {
-    if (spec.key === "cbd" && nonSeoulJungGu) {
-      const cbdWithoutJungGu =
-        /종로|광화문|을지로|명동|충무로|시청역|소공동|회현|남대문|북촌|서촌|삼청동|익선동|신당동|세운|장충동|청계천|\bCBD\b/i;
-      if (cbdWithoutJungGu.test(clean)) {
-        matched.push(spec.key);
-      }
-      continue;
-    }
-    if (spec.pattern.test(clean)) {
-      matched.push(spec.key);
+  // 정본 단어경계 지명 매칭기 사용(강북구 미아동->송파, 수인분당선->분당, 지방이전->방이, 신사옥->신사, 강남구의->구의, (세종=연합뉴스) 오탐 방어)
+  const canonicalScopes = matchCanonicalRegionsInText(clean, "");
+  const out: string[] = [];
+  for (const sc of canonicalScopes) {
+    if (sc === "mapo") out.push("mapo_yongsan");
+    else if (sc === "songpa") out.push("songpa_gangdong");
+    else if (sc === "bundang") out.push("bundang_pangyo");
+    else if (sc === "gbd" || sc === "seongsu" || sc === "cbd" || sc === "ybd" || sc === "seoul_other") {
+      out.push(sc);
+    } else if (sc === "provincial") {
+      out.push("provincial");
     }
   }
 
-  return matched.length > 0 ? matched : ["all"];
+  return out.length > 0 ? [...new Set(out)] : ["all"];
 }
 
 const SEOUL_MACRO_CONFIRMED_RE =
