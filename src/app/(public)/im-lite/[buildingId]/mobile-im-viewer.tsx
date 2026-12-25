@@ -2102,14 +2102,14 @@ export function MobileIMViewer({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0]">
+          <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:grid-cols-2 gap-2.5 pt-2">
+            <div className="p-3 sm:p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0">
               <span className="text-sm font-semibold text-[#64748B] block">매매 희망가</span>
-              <strong className="text-xl font-extrabold text-[#0F172A] tabular-nums">
+              <strong className="text-lg sm:text-xl font-extrabold text-[#0F172A] tabular-nums whitespace-nowrap">
                 {priceLabel}
               </strong>
             </div>
-            <div className="p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0]">
+            <div className="p-3 sm:p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0">
               {(() => {
                 const nominalCoverYield = Number(
                   coverSec?.data?.grossYieldPct ?? basicDoc.facts.valuation.grossYieldPct ?? 0,
@@ -2139,7 +2139,7 @@ export function MobileIMViewer({
                         {`${nominalCoverYield.toFixed(2)}%`}
                       </strong>
                       {useEffectiveCoverYield && (
-                        <span className="block text-sm font-medium text-[#475569] tabular-nums mt-0.5 whitespace-nowrap">
+                        <span className="block text-sm font-medium text-[#475569] tabular-nums mt-0.5 break-keep">
                           {`렌트프리 반영 시 ${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                         </span>
                       )}
@@ -2150,8 +2150,8 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">토지 평당가</span>
-                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap">
-                        {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
+                      <strong className="text-base sm:text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap tracking-tight">
+                        {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}만원/평
                       </strong>
                     </>
                   );
@@ -2160,8 +2160,8 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">연면적 평당가</span>
-                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap">
-                        {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
+                      <strong className="text-base sm:text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap tracking-tight">
+                        {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}만원/평
                       </strong>
                     </>
                   );
