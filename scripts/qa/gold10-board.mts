@@ -24,11 +24,11 @@ import {
   AI_ABSTRACT_HEADLINE_ENDING_RE,
   BOILERPLATE_CAN_REFLECT_ANYWHERE_RE,
   INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
-  PUBLISHED_COPY_OFF_TOPIC_LEAK_RE,
   SELF_NEGATING_DISCLAIMER_RE,
   SUB_EOK_FORBIDDEN_RE,
   hasImBoilerplateCopy,
-} from "@/domain/editorial";
+} from "../../src/domain/editorial/cre-editorial-lexicon-ssot";
+import { PUBLISHED_COPY_OFF_TOPIC_LEAK_RE } from "../../src/domain/editorial/cre-news-relevance-ssot";
 import { buildCompactRegionalFactSheet, buildLiveTrendAnalyses } from "@/domain/trends/analysis-engine";
 import { composePbKakaoBrief } from "@/domain/trends/asset-composer";
 import { loadUnifiedRegionalMarketSnapshot } from "@/domain/trends/unified-market-snapshot";
