@@ -43,6 +43,12 @@ jobs:
     - name: Prompt Hash Staleness Gate
       run: npx tsx scripts/golden-snapshot/prompt-hash-guard.ts --check
 
+    - name: Hyper-Essentialism Static Audit (Constitution §7)
+      run: npm run qa:essentialism:audit
+
+    - name: Newsletter Editorial Gate (Constitution §3·§6)
+      run: npm run qa:newsletter:editorial
+
     - name: Type Check
       run: |
         npx tsc --noEmit

@@ -1,0 +1,25 @@
+{
+  "schema": "credeal-gold-standard/1.0",
+  "id": "dc-B",
+  "kind": "dealcard",
+  "title": "딜카드 사옥형 · 잔금 시 전층 명도",
+  "sourceBoard": "20261224-2131",
+  "approvedAt": "2026-12-25T02:08:13.200Z",
+  "scores": {
+    "broker": 4,
+    "reader": 4,
+    "editor": 4
+  },
+  "facts": {
+    "headline": "역삼동 즉시 입주 사옥형 빌딩",
+    "priceBand": "230억대",
+    "area": "연면적 900평 이상 1,000평 미만",
+    "region": "강남구 역삼동",
+    "posture": "owner_occupied"
+  },
+  "texts": {
+    "headline": "역삼동 즉시 입주 사옥형 빌딩",
+    "points": "주차 10대 이상, 방문 동선 여유\n역세권, 출퇴근 편의\n연면적 900평대, 부서 분리 운영"
+  },
+  "note": ""
+}

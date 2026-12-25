@@ -36,6 +36,7 @@ import {
   resolveCanonicalPnuAndParcels,
 } from "@/lib/im-lite/canonical-im-fields";
 import { isRawUploadFilenameCaption } from "@/lib/im-lite/photo-caption-sanitize";
+import { extractImDisclosurePolicyFromBody } from "@/domain/building/mobile-im/disclosure-policy";
 
 interface CheckResult {
   name: string;
@@ -286,7 +287,12 @@ async function auditOneBuilding(params: {
   let hasCoverPhoto = bodyPhotos.length === 0;
   let coverTitleText = "";
   let hasLocationMap = false;
-  let hasCadastralImg = !expectedSpatial.pnu;
+  // 헌법 §1: 중개인이 '동까지만 비공개'를 고른 IM은 지적도(필지 경계)를 넣지 않는 것이 정답이다.
+  // 이 경우 게이트는 "지적도 있음" 대신 "지적도 없음(비공개 정책 준수)"을 단언한다.
+  const docPolicy = extractImDisclosurePolicyFromBody(body);
+  const expectCadastral = Boolean(expectedSpatial.pnu) && !docPolicy.hideAddressDetail;
+  let hasCadastralImg = false;
+  let sawLandSlide = false;
   let hasRentRollSlide = bodyRentRoll.length === 0;
   let hasRentRollPoison = false;
   let hasGalleryPhotos = bodyPhotos.length === 0;
@@ -346,12 +352,12 @@ async function auditOneBuilding(params: {
     }
 
     if (/LAND &|토지 정보 및 공법/i.test(joined)) {
-      if (expectedSpatial.pnu) {
-        hasCadastralImg = imgs.some((fn) => {
-          const dim = mediaDims.get(fn);
-          return Boolean(dim && dim.w >= 800 && dim.format === "png");
-        });
-      }
+      sawLandSlide = true;
+      const landHasCadastral = imgs.some((fn) => {
+        const dim = mediaDims.get(fn);
+        return Boolean(dim && dim.w >= 800 && dim.format === "png");
+      });
+      hasCadastralImg = hasCadastralImg || landHasCadastral;
     }
 
     if (/RENT ROLL|렌트롤 및 스태킹/i.test(joined)) {
@@ -389,8 +395,16 @@ async function auditOneBuilding(params: {
   });
   checks.push({
     name: "PPTX 토지 지적도 (Cadastral PNG)",
-    ok: hasCadastralImg,
-    detail: hasCadastralImg ? "V-World cadastral PNG embedded" : "MISSING cadastral PNG on Land slide",
+    ok: expectCadastral ? hasCadastralImg : !hasCadastralImg || !docPolicy.hideAddressDetail,
+    detail: expectCadastral
+      ? hasCadastralImg
+        ? "V-World cadastral PNG embedded"
+        : `MISSING cadastral PNG on Land slide${sawLandSlide ? "" : " (land slide not found)"}`
+      : docPolicy.hideAddressDetail
+        ? hasCadastralImg
+          ? "LEAK: '동까지만 비공개' IM에 지적도가 들어감(헌법 §1 위반)"
+          : "동까지만 비공개 정책 — 지적도 미삽입 확인(헌법 §1)"
+        : "PNU 없음 — 지적도 대상 아님",
   });
   checks.push({
     name: "PPTX 렌트롤 (Rent roll integrity)",

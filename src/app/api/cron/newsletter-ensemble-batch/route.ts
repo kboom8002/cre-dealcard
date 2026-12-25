@@ -140,7 +140,10 @@ export async function GET(request: NextRequest) {
         }
       }
 
-      const CONCURRENCY = 3;
+      // 한 번에 모두 병렬 실행해 300초 한도 안에 끝낸다(슬롯당 2~3권역 × 2독자 = 4~6건).
+      // 각 생성은 마감 시각(시작 +285초) 안에서만 LLM을 기다리며, 교정 호출은 남은 예산이 있을 때만 한다.
+      const CONCURRENCY = Math.max(1, tasks.length);
+      const deadlineAtMs = startedAt + 285_000;
       for (let i = 0; i < tasks.length; i += CONCURRENCY) {
         if (Date.now() - startedAt > 230_000) {
           const next = tasks[i];
@@ -157,6 +160,7 @@ export async function GET(request: NextRequest) {
                 regionKey: rk,
                 audience,
                 periodKey,
+                deadlineAtMs,
               });
               const s0Violations =
                 v11Res.g01To06.blockCount + v11Res.g07To10.blockCount + v11Res.g11.blockCount;

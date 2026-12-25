@@ -47,6 +47,8 @@ export interface RunV11LiveEditionInput {
   cutoffIso?: string;
   /** 직전 주기(일간→주간→월간)에 이미 노출된 eventId 집합 — 가능하면 비중복 기사 우선 편성 */
   excludeEventIds?: ReadonlySet<string>;
+  /** 크론 등 시간 예산이 있는 호출의 절대 마감 시각(ms). LLM 타임아웃을 남은 예산에 맞춘다. */
+  deadlineAtMs?: number;
 }
 
 export interface RunV11LiveEditionResult {
@@ -695,6 +697,15 @@ export async function runV11LiveEditionGeneration(
     charts: monthlyCharts,
     myMoneySummary: myMoneyImpact?.summaryLine,
     llmCall: async ({ systemPrompt, userPrompt }) => {
+      // reasoningEffort=medium 응답은 60~130초가 걸린다(2026-12-25 일간 크론 115초 타임아웃 전량 실패).
+      // 기본 165초, 마감 시각이 주어지면 남은 예산 안으로만 기다린다.
+      const DEFAULT_TIMEOUT_MS = 165_000;
+      const timeoutMs = input.deadlineAtMs
+        ? Math.min(DEFAULT_TIMEOUT_MS, input.deadlineAtMs - Date.now() - 3_000)
+        : DEFAULT_TIMEOUT_MS;
+      if (timeoutMs < 20_000) {
+        throw new Error("TIME_BUDGET_EXHAUSTED: 남은 시간 예산이 부족해 LLM 호출을 건너뜁니다.");
+      }
       const { data, response } = await callMagazineJson(
         {
           label: `v11.5-whole-edition-${input.cadence}-${input.regionKey}`,
@@ -704,7 +715,7 @@ export async function runV11LiveEditionGeneration(
           userPrompt,
           temperature: 0.4,
           maxTokens: 4000,
-          timeoutMs: 115_000,
+          timeoutMs,
         },
         llmWholeEditionOutputSchema,
       );

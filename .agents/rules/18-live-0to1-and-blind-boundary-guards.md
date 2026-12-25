@@ -1,17 +1,21 @@
 <!-- BEGIN:cre-live-0to1-and-blind-boundary-guards -->
 # 무샌드박스 0→1 실운영 게이트 · React 19 동기 Ref · AI/PPTX 블라인드 경계 규칙 (2026-12-22 교훈)
 
+> **[부분 대체 — 헌법 §1, Wave E8 Option A-2 (2026-12-24)]** 이 모듈의 블라인드 조항(109·110)은 작성 당시 IM도 기본 블라인드였던 전제를 담고 있다. 현재 Web IM·PPTX Basic IM은 **기본 상세 공개**이며, 블라인드는 딜카드 공개 링크와 중개인이 IM에서 `동까지만 비공개`를 명시적으로 고른 경우에만 적용한다. 이 모듈을 근거로 IM 기본값을 가리는 쪽으로 바꾸지 않는다.
+
 ### 108. React 19 0건 계정 지연 업데이터 경합 금지 및 빈 초안 허위 경고 금지
 - React 19의 `setState((prev) => ...)` 업데이터는 지연 실행되므로, 0건 신규 계정에서 첫 아이템을 생성한 직후 같은 이벤트 루프 내의 `onChange` 핸들러가 `itemsRef.current`를 읽어야 하는 경우 반드시 업데이터 **바깥에서 동기적으로** `itemsRef.current = next; persistItems(next, uid); setItems(next);`를 수행한다(`d7b2fa11`, `ensureDraftItemForActiveWorkspace` 타이핑 증발 사고 재발 방지).
 - 부동산뉴스 등 초안 편집기에서 `"지난번에 쓰던 초안이에요"` 같은 미완성/구버전 복원 배너는 `headline.trim().length > 0 || briefingBody.trim().length > 0` 등 **실제 작성된 텍스트가 존재할 때만** 노출하며, 0건 신규 계정의 빈 기본 초안 상태에서는 절대 띄우지 않는다.
 
-### 109. IM AI 핵심 장점 이중 지번 누출 차단 (`stripLotNumberForPublicCopy`)
+### 109. IM AI 서술문 지번 반복 금지 (`stripLotNumberForPublicCopy`)
+- **적용 범위(헌법 §1)**: 이 조항은 IM을 가리기 위한 규칙이 아니라 **AI가 쓴 서술문의 문장 품질 규칙**이다. 지번은 주소·물건 개요 칸에서 공개 정책대로 표기되고, AI 핵심 장점 제목·본문에서는 반복하지 않는다. 주소 필드 자체를 지우는 근거로 쓰지 않는다.
 - `DC → IM` 원클릭 전환(`/api/broker/workspace/im/from-dealcard`), `im-points-generator.ts`, `workspace-ai-enhancer.ts`(`buildAuthoritativeImFactSheet`)에서 원문 상세 주소(`서교동 395-12` 등)를 다룰 때는 반드시 세 경계를 모두 정화한다(`a1914115`):
   1. `factSheetPromptBlock`의 `- 소재지:` 줄에 상세 지번을 제거한 동/권역 라벨만 주입한다.
   2. **`numberAllowlistContext`에 `JSON.stringify(input)`을 넣을 때도 `address`를 반드시 지번 제거본으로 치환**해, LLM이 지번 숫자를 허용된 수치로 에코하는 우회로를 원천 차단한다.
   3. LLM 응답 및 결정론적 폴백 반환 직전에 모든 `title`/`body`(`headline`/`brief`)에 `stripLotNumberForPublicCopy`를 적용하되, 면적(`435㎡`, `1,714.8㎡`)·도보(`6분`)·주차(`12대`)·층수 수치는 보존한다.
 
 ### 110. PPTX A06 POI 거리 접미사 보존 및 `export-leak-scanner` 0·소수점 오탐 금지
+- **적용 범위(헌법 §1)**: `export-leak-scanner`의 지번 탐지는 IM 공개 정책이 `hideAddressDetail: true`(동까지만 비공개)일 때만 반출을 막는다. 기본 상세 공개 IM에서 지번이 보이는 것은 정상이다.
 - PPTX 입지 슬라이드(`a06-diagram.ts` `addPoiLegend`)에서 긴 역명·노선 목록을 한 줄에 맞출 때는 반드시 `formatPoiLegendLabel`을 사용해 우측 거리·도보 접미사(`북동 0.8km`, `도보 4분`)를 끝까지 보존하고 노선 괄호만 축약·생략한다(`"… 북동 0."` 같은 소수점 중간 절단 절대 금지, `bad1d442`).
 - `export-leak-scanner.ts`의 `DETAIL_LOT_IN_TEXT_RE`·`DETAIL_ROAD_IN_TEXT_RE`는 한국 지번·건물번호가 `0`이나 소수점을 가질 수 없다는 불변식에 따라 `[1-9]\d*(?:-\d+)?(?!\.\d)`를 사용하여 `북동 0.6km` / `동 0.7km` / `북동 0.` 방위·거리 표현을 지번으로 오탐해 정상 블라인드 PPTX 반출을 422 차단하지 않으면서, 실제 지번(`서교동 395-12`, `대구 북동 12-3`, `와우산로 37`)은 100% 탐지해야 한다.
 

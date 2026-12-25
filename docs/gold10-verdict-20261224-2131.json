@@ -1,0 +1,76 @@
+{
+  "board": "20261224-2131",
+  "scoredAt": "2026-12-25T02:08:13.200Z",
+  "items": {
+    "nl-daily": {
+      "broker": 2,
+      "reader": 2,
+      "editor": 1,
+      "verdict": "cannot_send",
+      "redpen": "카드 1. 헤드라인 제목이 비문으로, 뜻이 전혀 전달되지 않음.\n이슈 본문도 너무 어렵고 무엇하라믄 말인지 못 알아 듣겠음.\n카드 2.카드 3.  본문이 무슨 뜻인지 난해하고 어지럽게 쓰여 모르겠고, AI 특유의 방어적 문구임. 본문에서 뉴스명을 인용하면 명시적으로 저작권 침해를 드러내는 것 같음. 뺐음 좋겠음."
+    },
+    "nl-weekly": {
+      "broker": 1,
+      "reader": 1,
+      "editor": 1,
+      "verdict": "cannot_send",
+      "redpen": "헤드라인과 1번 카드 제목이 거의 똑 같고. 비문 수준임\n세줄 브리핑도 도대체 무슨 뜻인지 모르겠고 난잡함.\n평가할 가치도 없음."
+    },
+    "nl-monthly": {
+      "broker": 2,
+      "reader": 2,
+      "editor": 2,
+      "verdict": "cannot_send",
+      "redpen": "제목은 대비는 되지만 단순 숫자 나열이라 뭐하라는 건지 모르겠음.\n3줄 요약은 숫자 나열에다, 해설에 불과함. 정보성 없음.\n카드 1. 본문이 도대체 뭘 쓴 건지 논조가 없음. 어거지를 끼워 맞춘 것 같음."
+    },
+    "trends-gbd": {
+      "broker": 4,
+      "reader": 4,
+      "editor": null,
+      "verdict": "send_as_is",
+      "redpen": "너무 간단하므로 틀린 것이 없으면 보낼 수 있을 것 같음. 그런데 정보가 너무 적은 건 아닌지 모르겠음."
+    },
+    "trends-songpa": {
+      "broker": 1,
+      "reader": 1,
+      "editor": 4,
+      "verdict": "cannot_send",
+      "redpen": "자료가 없어서, 못보냄. 에러 난 것 같음.\n드러어 카드에도 거래 규모에 거래가 없음. 단위 면적 가격에 산출 보류를 표시하는 것이 좋지 않을까? 아니면 에러 난 것 같음."
+    },
+    "dc-A": {
+      "broker": 3,
+      "reader": 3,
+      "editor": 5,
+      "verdict": "send_after_edit",
+      "redpen": "03의 일부/전새 무상 임대 조건 포함이 무슨 뜻인지 잘 모르겠음. (어떻게 건물 맥락과 연계되어 장점인지)"
+    },
+    "dc-B": {
+      "broker": 4,
+      "reader": 4,
+      "editor": 4,
+      "verdict": "send_as_is",
+      "redpen": ""
+    },
+    "im-A": {
+      "broker": 2,
+      "reader": 3,
+      "editor": 3,
+      "verdict": "send_after_edit",
+      "redpen": "전화번호 노출돼도 됨. 왜 비노출인지?\n연 실수령 수익률 (보증금 제외-무상임대 반영)-명목 2.02%가 편집이 거슬림. 폰트 크기와 표시 포맷 조정이 필요. 한국소형부동산 거래에서 증개인 이 흔히 쓰는 실투자 수익률을 표시해야하는 것 아닌가? 이전에 실투자 수익률을 대표로 표시하기로 했는데 뭔가 왜곡 된 것 같음.\n사용승인일 확인 중이 나오니 미완성 같음.\n투자 하이라이트의 3번째 항목이 부적절함. 공정 확부 확인 필요가 왜 들어가는지?"
+    },
+    "im-B": {
+      "broker": 2,
+      "reader": 3,
+      "editor": 2,
+      "verdict": "send_after_edit",
+      "redpen": "전화번호 도출되도 됨.\n토지 평당가가 줄바꿈 편집돼서 미려하지 못함.\n투자하이라이트 3번 이상."
+    },
+    "im-DEV": {
+      "broker": 2,
+      "reader": 3,
+      "editor": 2,
+      "verdict": "send_after_edit",
+      "redpen": "전화번호 도출되도 됨.\n토지 평당가가 줄바꿈 편집돼서 미려하지 못함.\n투자하이라이트 3번 이상."
+    }
+  }
+}

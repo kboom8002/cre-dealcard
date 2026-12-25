@@ -11,7 +11,7 @@
   - **사진 업로드**: `/api/broker/im/upload-photo` ↔ `/api/broker/buildings/[id]/photos/upload` (HEIC `heic-convert` 폴백, `.jfif` 허용 동시 유지)
   - **IM 미리보기·표지·지도·지적도**: `ImPreviewPane` ↔ `ImSlideVisualCard` ↔ 웹 IM `fetch-im-data.ts` ↔ PPTX `pptx-renderer.ts` / `a14-gallery.ts`
   - **작업실 목록 병합**: `mergeWorkspaceIm` ↔ `mergeQuickRecordIntoLists` ↔ `mapDocumentRowToImSummary` ↔ `quick-generate` 응답·영속화
-  - **블라인드 마스킹**: `export-leak-scanner.ts`에서 지역+일반 용도 조합(`마포구 동교동 근생빌딩` 등)을 고유 건물명으로 오인해 표지를 `"상업용 빌딩"`으로 붕괴시키지 않으며, 실제 고유 건물명(`웰빙프라자`, `더레드빌딩` 등)은 엄격 마스킹을 유지한다.
+  - **블라인드 마스킹** *(부분 대체 — 헌법 §1: IM 기본값은 상세 공개이며, 아래 마스킹은 딜카드 공개 링크와 IM `동까지만 비공개` 선택 시에만 적용)*: `export-leak-scanner.ts`에서 지역+일반 용도 조합(`마포구 동교동 근생빌딩` 등)을 고유 건물명으로 오인해 표지를 `"상업용 빌딩"`으로 붕괴시키지 않으며, 실제 고유 건물명(`웰빙프라자`, `더레드빌딩` 등)은 엄격 마스킹을 유지한다.
 
 ### 103. 실계정 DB 실물 5대 요소 파리티 게이트 선행 (`qa:im:live-parity`)
 - IM·PPTX·사진·블라인드·작업실 요약 파이프라인을 수정한 뒤 테스터에게 배포·안내하기 전에는 합성 픽스처 외에 `npm run qa:im:live-parity`(`scripts/release/im-live-parity-gate.ts`, Read-Only)를 실행한다.

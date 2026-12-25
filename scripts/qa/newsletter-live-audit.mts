@@ -74,7 +74,7 @@ async function main(): Promise<void> {
     regionsArg ? regionsArg.split(",").map((s) => s.trim()).filter(Boolean) : [...ALL_REGIONS]
   ) as V10EnsembleRegionKey[];
   const targetCadences = (
-    cadencesArg ? cadencesArg.split(",").map((s) => s.trim()).filter(Boolean) : ["daily", "weekly"]
+    cadencesArg ? cadencesArg.split(",").map((s) => s.trim()).filter(Boolean) : ["daily", "weekly", "monthly"]
   ) as Array<"daily" | "weekly" | "monthly">;
   const targetAudiences = (
     audiencesArg ? audiencesArg.split(",").map((s) => s.trim()).filter(Boolean) : ["buyer", "owner"]
@@ -238,6 +238,17 @@ async function main(): Promise<void> {
     if (error) {
       auditFailures.push(`DB query error (${cadence}/${periodKey}): ${error.message}`);
       continue;
+    }
+
+    // 발행본이 없는 주기를 "통과"로 넘기지 않는다(2026-12-25 일간 크론 전량 실패를 감사가 놓친 사례).
+    const expectedRows = targetRegions.length * targetAudiences.length;
+    const foundRows = (data ?? []).length;
+    if (foundRows === 0) {
+      auditFailures.push(`${cadence}/${periodKey}: 검증된 발행본 0건 (기대 ${expectedRows}건) — 생성 크론 실패 여부 확인 필요`);
+    } else if (foundRows < expectedRows) {
+      const have = new Set((data ?? []).map((r: { region_key: string; audience_role: string }) => `${r.region_key}/${r.audience_role}`));
+      const missing = targetRegions.flatMap((rg) => targetAudiences.map((a) => `${rg}/${a}`)).filter((k) => !have.has(k));
+      console.log(`[WARN] ${cadence}/${periodKey}: 검증된 발행본 ${foundRows}/${expectedRows}건 — 누락 ${missing.join(", ")}`);
     }
 
     for (const row of data ?? []) {

@@ -376,17 +376,21 @@ export async function writeWholeEditionV115(
       .filter((f) => f.severity === "BLOCK")
       .map((f) => `- [${f.gate}/${f.code}] (${f.location ?? "root"}) ${f.message}`)
       .join("\n")}`;
-    const secondRaw = await input.llmCall({
-      systemPrompt: WHOLE_EDITION_SYSTEM_PROMPT_V115,
-      userPrompt: repairPrompt,
-    });
-    const secondParsed = llmWholeEditionOutputSchema.parse(secondRaw);
-    draft = materializeDraftFromLlmOutput(secondParsed, input);
-    gateReport = mergeGateReports(
-      evaluateGatesG01ToG06(draft, input.pack),
-      evaluateGateG11(draft, input.pack),
-    );
-    repaired = true;
+    try {
+      const secondRaw = await input.llmCall({
+        systemPrompt: WHOLE_EDITION_SYSTEM_PROMPT_V115,
+        userPrompt: repairPrompt,
+      });
+      const secondParsed = llmWholeEditionOutputSchema.parse(secondRaw);
+      draft = materializeDraftFromLlmOutput(secondParsed, input);
+      gateReport = mergeGateReports(
+        evaluateGatesG01ToG06(draft, input.pack),
+        evaluateGateG11(draft, input.pack),
+      );
+      repaired = true;
+    } catch {
+      // 교정 호출이 시간 예산 초과·응답 실패로 끝나면 첫 초안과 차단 보고를 그대로 반환한다(결과는 보류 처리).
+    }
   }
 
   return { draft, gateReport, repaired };
