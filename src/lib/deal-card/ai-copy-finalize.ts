@@ -23,7 +23,10 @@ import {
   stripChipRepetition,
   stripUngroundedNumbers,
 } from '@/lib/deal-card/copy-limits';
-import { bandPublicSpecClauseForBlindCard } from '@/lib/deal-card/memo-pairing';
+import {
+  bandPublicSpecClauseForBlindCard,
+  sumMemoMonthlyRentManwon,
+} from '@/lib/deal-card/memo-pairing';
 import type { DealCardPointAxis } from '@/lib/deal-card/ai-copy-schema';
 
 export interface FinalizeDealCardCopyLineOptions {
@@ -73,6 +76,17 @@ export function finalizeDealCardCopyLine(
       derivedBandedTokens.push(`${step}대 이상`);
     }
   }
+  const rentSumCtx = sumMemoMonthlyRentManwon(opts.factContext);
+  if (rentSumCtx.totalMonthlyRentManwon > 0) {
+    const totalMan = rentSumCtx.totalMonthlyRentManwon;
+    derivedBandedTokens.push(`${totalMan.toLocaleString('ko-KR')}만`);
+    if (totalMan >= 10000) {
+      derivedBandedTokens.push(`${Math.floor(totalMan / 10000)}억원대`);
+    } else {
+      const b = Math.max(100, Math.floor(totalMan / 100) * 100);
+      derivedBandedTokens.push(`${b.toLocaleString('ko-KR')}만원대`);
+    }
+  }
   const augmentedFactContext =
     derivedBandedTokens.length > 0
       ? `${opts.factContext} ${derivedBandedTokens.join(' ')}`
@@ -98,22 +112,29 @@ export function finalizeDealCardCopyLine(
     isCaGatedPrimeAsset: Boolean(opts.isCaGatedPrimeAsset),
     isDevSite,
   });
-  // Policy 1-A 확정: 타일(구·동 또는 권역)과 제목/장점의 위치 수위 일치 — 특정 역명('망원역·사평역·서울숲역·한강진역·문정역') 제거
+  // Policy 1-A + 3/3 한국 CRE 합의 표준:
+  // - 구/권역 단위 블라인드(isGuOrZoneLevel/isLargeTrophyOffice)이거나 원문(factContext)에 없는 역명(예: 서교동에서 LLM이 임의 추론한 망원역)은 제거
+  // - 동 단위 공개 카드이면서 원문 메모에 역명(예: '당산역 도보 4분', '강남역 도보 6분')이 명시된 경우에는 역명과 도보 분을 보존
   const dongToken =
     effectiveRegion.match(/([가-힣0-9]{1,8}(?:동(?:\d+가)?|\d+가))$/)?.[1] || '';
   if (effectiveRegion) {
     line = line.replace(
-      /([가-힣0-9]{2,8}역)(?:\s*(?:인근|일대|초?역세권|도보\s*\d+분(?:\s*거리)?))?/g,
-      (full, stationToken: string) => {
+      /([가-힣0-9]{2,8}역)(?:\s*(?:인근|일대|초?역세권|(도보\s*\d+분)(?:\s*거리)?))?/g,
+      (full, stationToken: string, walkToken?: string) => {
         if (/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(stationToken)) {
           return full;
+        }
+        const isStationGroundedInMemo = opts.factContext.includes(stationToken);
+        if (!isGuOrZoneLevel && !isLargeTrophyOffice && isStationGroundedInMemo) {
+          return walkToken ? `${stationToken} ${walkToken}` : full;
         }
         if (opts.isHeadline) {
           if (dongToken && !line.includes(dongToken)) return dongToken;
           if (isGuOrZoneLevel && !line.includes(effectiveRegion)) return effectiveRegion;
-          return '역세권';
+          return walkToken && !isLargeTrophyOffice ? `역 ${walkToken}` : '역세권';
         }
-        return isLargeTrophyOffice ? '업무권역 대중교통' : '역세권';
+        if (isLargeTrophyOffice) return '업무권역 대중교통';
+        return walkToken ? `역 ${walkToken}` : '역세권';
       },
     );
     if (isGuOrZoneLevel) {
@@ -140,6 +161,16 @@ export function finalizeDealCardCopyLine(
   if (opts.isHeadline) {
     line = line.replace(/\d{1,2}(?:\.\d+)?m\s*(?=대로변|도로변|도로|코너)/g, '');
   }
+  // 명도 시제 엄수: 원문이 '잔금 시 명도/인도'이고 '명도 완료'가 아닌데 LLM이 '명도 완료'로 앞당긴 경우 즉시 복원
+  if (/잔금\s*시[^\n,/]*(?:명도|인도)/.test(opts.factContext) && !/명도\s*완료/.test(opts.factContext)) {
+    line = line
+      .replace(/전\s*층\s*명도\s*완료/g, '잔금 시 전층 명도')
+      .replace(/명도\s*완료/g, '잔금 시 명도');
+  }
+  // 근거 없는 평가어('입점 안정성', '사옥 활용 우수') 정화
+  line = line
+    .replace(/입점\s*안정성(?:\s*확보|\s*우수)?/g, '층별 업종 분산 운영')
+    .replace(/사옥\s*활용\s*우수/g, '단독 사옥 사용 적합');
   const hasCreditEvidence = /신용등급|연체\s*없|지급보증|신용\s*우수/.test(
     opts.factContext,
   );

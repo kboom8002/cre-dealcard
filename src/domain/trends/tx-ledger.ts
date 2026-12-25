@@ -109,6 +109,8 @@ export interface TxWindowAggregate {
   exLargestTotalKrw: number;
   areaValidCount: number;
   medianPricePerPyungKrw: number | null;
+  minPricePerPyungKrw: number | null;
+  maxPricePerPyungKrw: number | null;
   landAreaValidCount: number;
   medianLandPricePerPyungKrw: number | null;
   minLandPricePerPyungKrw: number | null;
@@ -226,8 +228,12 @@ export function aggregateLedgerWindow(params: {
   const totalKrw = prices.reduce((acc, v) => acc + v, 0);
   const largestKrw = prices.length > 0 ? Math.max(...prices) : 0;
   const exLargestTotalKrw = prices.length > 1 ? totalKrw - largestKrw : 0;
+  const sortedGfaPy = [...pricePerPyungList].sort((a, b) => a - b);
   const medianPricePerPyungKrw =
-    pricePerPyungList.length >= 3 ? medianNumber(pricePerPyungList) : null;
+    sortedGfaPy.length >= 3 ? medianNumber(sortedGfaPy) : null;
+  const minPricePerPyungKrw = sortedGfaPy.length > 0 ? sortedGfaPy[0]! : null;
+  const maxPricePerPyungKrw =
+    sortedGfaPy.length > 0 ? sortedGfaPy[sortedGfaPy.length - 1]! : null;
   const sortedLandPy = [...landPricePerPyungList].sort((a, b) => a - b);
   const medianLandPricePerPyungKrw =
     sortedLandPy.length >= 1 ? medianNumber(sortedLandPy) : null;
@@ -246,6 +252,8 @@ export function aggregateLedgerWindow(params: {
     exLargestTotalKrw,
     areaValidCount: pricePerPyungList.length,
     medianPricePerPyungKrw,
+    minPricePerPyungKrw,
+    maxPricePerPyungKrw,
     landAreaValidCount: sortedLandPy.length,
     medianLandPricePerPyungKrw,
     minLandPricePerPyungKrw,

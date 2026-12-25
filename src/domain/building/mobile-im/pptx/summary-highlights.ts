@@ -159,6 +159,8 @@ const BOILERPLATE_PATTERNS: RegExp[] = [
   /핵심\s*입지\s*자산$/,
   /안정적\s*임대수익\s*기반\s*투자\s*매물/,
   /대중교통\s*역세권\s*접근성\s*및\s*주변\s*상업\s*인프라\s*우수/,
+  /주요\s*도로\s*인접\s*입지/,
+  /사옥·가치개선\s*활용\s*검토\s*가능/,
 ];
 
 const FORBIDDEN_GUARANTEE_RE = /보장|확정|최고|유력|확실/;

@@ -12,9 +12,9 @@
 export const DEAL_CARD_HEADLINE_MAX = 24;
 export const DEAL_CARD_POINT_MAX = 28;
 export const DEAL_CARD_LINE_MAX = DEAL_CARD_POINT_MAX;
-/** 390px 모바일 딜카드 1줄 무줄바꿈 자동 생성 목표 예산 (R2~R7 위원회 검증 기준). */
-export const DEAL_CARD_ONE_LINE_HEADLINE_MAX = 20;
-export const DEAL_CARD_ONE_LINE_POINT_MAX = 22;
+/** 390px 모바일 딜카드 break-keep 기준 어절 절단 없는 자연어 생성 목표 예산 (3/3 한국 CRE 합의 표준 v1.0). */
+export const DEAL_CARD_ONE_LINE_HEADLINE_MAX = 24;
+export const DEAL_CARD_ONE_LINE_POINT_MAX = 26;
 
 /** 코드포인트 기준 글자 수 (앞뒤 공백 제외). */
 export function countDealCardChars(text: string | null | undefined): number {
@@ -283,7 +283,10 @@ function basicNormalize(raw: string): string {
     .replace(/대로변\s*접면으로/g, '대로변 입지로')
     .replace(/대로변\s*접면/g, '대로변 입지')
     .replace(/잔금\s*후\s*6\s*개월\s*(?:내\s*)?매도인\s*(?:책임\s*)?명도\s*협의/g, '잔금 후 6개월 내 매도인 명도 조건')
-    .replace(/잔금\s*시(?!\s*(?:명도|인도|입주|이전|지급|정산|협의|가능))/g, '잔금시 명도')
+    .replace(
+      /잔금\s*시(?!\s*(?:(?:전\s*층|일부\s*층|상층|저층|[1-9](?:\s*~\s*[1-9])?\s*층|전체)\s*)?(?:명도|인도|입주|이전|지급|정산|협의|가능|공실))/g,
+      '잔금시 명도',
+    )
     .replace(/(?:단독\s*사옥\s*사용\s*또는\s*층별\s*임대\s*가능|층별\s*임대·용도\s*확인\s*후\s*사옥\s*활용)/g, '사옥 직접 사용·통임대 모두 검토 가능')
     .replace(/확보한\s*업무공간/g, '확보')
     .replace(/레스토랑/g, '음식점')
@@ -568,9 +571,10 @@ export interface DealCardHeadlineSource {
 }
 
 const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
-  { re: /전\s*층\s*명도|명도\s*완료/, label: '전층 명도 완료' },
-  { re: /잔금(?:일)?\s*전\s*층\s*(?:공실\s*)?인도/, label: '잔금일 전층 인도' },
-  { re: /잔금(?:일)?\s*(?:공실\s*)?인도/, label: '잔금일 인도' },
+  { re: /잔금(?:\s*시|일)?\s*전\s*층\s*(?:명도|공실\s*인도|인도)/, label: '잔금 시 전층 명도' },
+  { re: /잔금(?:\s*시|일)?\s*(?:명도|공실\s*인도|인도)/, label: '잔금 시 인도' },
+  { re: /(?:전\s*층\s*)?명도\s*완료/, label: '전층 명도 완료' },
+  { re: /전\s*층\s*명도\s*(?:가능|예정|조건|협의)/, label: '전층 명도 가능' },
   { re: /즉시\s*(?:자가\s*사옥\s*|단독\s*사옥\s*)?입주/, label: '즉시입주' },
   { re: /[1-9]층\s*(?:1실만\s*|일부\s*)?공실|일부\s*공실/, label: '일부 공실' },
   { re: /공실.*(?:리뉴얼|신규\s*임차|신규\s*임대|수익\s*개선)|임대\s*재구성/, label: '일부 공실' },
@@ -769,9 +773,11 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
     if (rule.re.test(joined) && !features.includes(rule.label)) features.push(rule.label);
     if (features.length >= 5) break;
   }
-  if (features.includes('잔금일 전층 인도')) {
-    const i = features.indexOf('잔금일 인도');
-    if (i >= 0) features.splice(i, 1);
+  if (features.includes('잔금 시 전층 명도') || features.includes('잔금일 전층 인도')) {
+    for (const dup of ['잔금 시 인도', '잔금일 인도', '전층 명도 완료', '전층 명도 가능']) {
+      const i = features.indexOf(dup);
+      if (i >= 0) features.splice(i, 1);
+    }
   }
   if (features.includes('더블역세권')) {
     for (const dup of ['역세권', '도보권']) {
@@ -834,9 +840,20 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
       guSafeFeatures[idxAve] = '일부 공실';
     }
   }
+  const walkMatch = joined.match(/([가-힣0-9]{2,6}역)\s*도보\s*(\d{1,2})\s*분/);
+  const stationWalkAnchor =
+    !isGuOnlyBlindRegion &&
+    walkMatch &&
+    isSubwayStationAnchor &&
+    anchor === walkMatch[1]
+      ? `${walkMatch[1]} 도보 ${walkMatch[2]}분`
+      : '';
+  const effectiveAnchor = stationWalkAnchor || anchor;
+
   const nonStationFeatures = guSafeFeatures.filter(
     (f) =>
       !(isSubwayStationAnchor && f === '역세권') &&
+      !(Boolean(stationWalkAnchor) && f === '도보권') &&
       !(isDualStationAnchor && (f === '더블역세권' || f === '도보권')),
   );
   const filteredFeatures = nonStationFeatures.filter(
@@ -854,25 +871,36 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
 
   const rawCandidates: string[] = [];
 
-  // 1순위: [입지/역세권 앵커] + [핵심 강점 1~2개] + [매물 성격]
-  // 2개 강점 결합이 20자 예산을 초과해 repairDealCardLine이 말미 매물 명사(사옥·근생·빌딩 등)를 절단하는 현상 방지
-  if (anchor) {
+  // 1순위: [입지/역세권(+도보 분) 앵커] + [핵심 강점 1~2개] + [매물 성격]
+  if (effectiveAnchor) {
     if (posture === 'income' && yieldStr && nonRedundantFeatures[0]) {
-      const yieldFeatCand = `${anchor} 연 ${yieldStr} ${nonRedundantFeatures[0]} ${assetNoun}`;
+      const yieldFeatCand = `${effectiveAnchor} 연 ${yieldStr} ${nonRedundantFeatures[0]} ${assetNoun}`;
       if (countDealCardChars(yieldFeatCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
         rawCandidates.push(yieldFeatCand);
       }
     }
+    if (stationWalkAnchor && posture === 'income' && /(?:1\s*~\s*[3-9]층|전\s*층|만실|임대\s*중|카페)/.test(joined)) {
+      const incomeWalkCand = `${stationWalkAnchor} 임대수익형 ${assetNoun === '근생' ? '근생빌딩' : '빌딩'}`;
+      if (countDealCardChars(incomeWalkCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
+        rawCandidates.push(incomeWalkCand);
+      }
+    }
+    if (stationWalkAnchor && posture === 'owner_occupied' && /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(joined)) {
+      const ownerWalkCand = `${stationWalkAnchor}, 잔금 시 전층 명도 사옥`;
+      if (countDealCardChars(ownerWalkCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
+        rawCandidates.push(ownerWalkCand);
+      }
+    }
     if (nonRedundantFeatures.length >= 2) {
-      const twoFeatCand = `${anchor} ${nonRedundantFeatures[0]} ${nonRedundantFeatures[1]} ${assetNoun}`;
+      const twoFeatCand = `${effectiveAnchor} ${nonRedundantFeatures[0]} ${nonRedundantFeatures[1]} ${assetNoun}`;
       if (countDealCardChars(twoFeatCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
         rawCandidates.push(twoFeatCand);
       }
-      rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${assetNoun}`);
+      rawCandidates.push(`${effectiveAnchor} ${nonRedundantFeatures[0]} ${assetNoun}`);
     } else if (nonRedundantFeatures.length === 1) {
-      rawCandidates.push(`${anchor} ${nonRedundantFeatures[0]} ${assetNoun}`);
+      rawCandidates.push(`${effectiveAnchor} ${nonRedundantFeatures[0]} ${assetNoun}`);
     } else if (posture === 'income' && yieldStr) {
-      rawCandidates.push(`${anchor} 연 ${yieldStr} ${assetNoun}`);
+      rawCandidates.push(`${effectiveAnchor} 연 ${yieldStr} ${assetNoun}`);
     }
   }
 

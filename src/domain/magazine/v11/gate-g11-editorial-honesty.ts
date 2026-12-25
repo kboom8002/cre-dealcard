@@ -26,7 +26,7 @@ const COVER_TOPIC_BUCKETS: ReadonlyArray<{ key: string; label: string; re: RegEx
 ];
 
 const PERCENT_METRIC_CUE_RE =
-  /(?:공실률|비중|비율|상승률|하락률|변동률|성장률|증가|감소|상승|하락|올랐|내렸|금리|수익률|캡레이트|연\s*\d|전월|전년|동기|대비|지난해|작년|전체|매출|건수|점유|낙찰가율|LTV|임대율|할인|인상|인하|포인트|%p|기준|중\s*\d|이상|이하|미만|초과|수준|가중평균|유찰률|회수율|집객력)/i;
+  /(?:공실률|공실|비중|비율|상승률|하락률|변동률|성장률|증가|감소|상승|하락|올랐|내렸|금리|이자|국고채|회사채|대출|예금|수익률|캡레이트|연\s*\d|전월|전년|동기|대비|지난해|작년|전체|매출|건수|점유|낙찰가율|담보인정비율|LTV|임대율|세율|공제율|할인|인상|인하|포인트|%p|기준|중\s*\d|이상|이하|미만|초과|수준|가중평균|유찰률|회수율|집객력)/i;
 
 const RESIDENTIAL_CRET_RE = /(?:1주택|다주택|공시가격\s*(?:9억|12억))/;
 const COMMERCIAL_SEPARATE_SUM_RE = /별도합산/;
@@ -61,10 +61,23 @@ function checkUnanchoredPercent(
     // Skip `%p` percentage-point deltas which are already qualified change units
     const afterChar = text[match.index + match[0].length] ?? "";
     if (afterChar === "p" || afterChar === "P") continue;
-    const start = Math.max(0, match.index - 25);
-    const end = Math.min(text.length, match.index + match[0].length + 25);
+    const start = Math.max(0, match.index - 35);
+    const end = Math.min(text.length, match.index + match[0].length + 35);
     const window = text.slice(start, end);
-    if (!PERCENT_METRIC_CUE_RE.test(window)) {
+    // 동일 문장 내 다중 상권 열거(예: "중대형 상가 공실률은 홍대·합정 8.39%, 신촌 7.45%, 망원역 1.25%입니다") 허용
+    let sentStart = match.index;
+    while (sentStart > 0 && !/[.!?\n]/.test(text[sentStart - 1] ?? "")) {
+      // 숫자 소수점(8.39)은 문장 경계가 아님
+      sentStart -= 1;
+    }
+    if (sentStart > 0 && text[sentStart - 1] === "." && /\d/.test(text[sentStart - 2] ?? "") && /\d/.test(text[sentStart] ?? "")) {
+      sentStart = Math.max(0, sentStart - 30);
+    }
+    const fullSentence =
+      text
+        .split(/(?<![0-9])[.!?\n]+/)
+        .find((seg) => seg.includes(match![0])) ?? window;
+    if (!PERCENT_METRIC_CUE_RE.test(window) && !PERCENT_METRIC_CUE_RE.test(fullSentence)) {
       findings.push({
         gate: "G11",
         severity: "BLOCK",
@@ -145,6 +158,20 @@ function checkKoreanMoneyFormat(
 }
 
 const V10_BOILERPLATE_RE = /(?:해당\s*조건을\s*)?차분히\s*확인해\s*두셔야\s*합니다/;
+const AI_ABSTRACT_HEADLINE_ENDING_RE =
+  /(?:의\s+)(?:간극|대조|시험|변수|잣대|비교선|간격|현장\s*검증)\s*$|(?:\.\.\.|…)\s*[^.…]{0,20}(?:의\s*)?(?:간극|대조|시험|변수|잣대|비교선|현장\s*검증)\s*$/;
+const INLINE_MEDIA_OR_REPORTED_PASSIVE_RE =
+  /(?:사례가|것으로|내용이)\s*보도됐습니다|라고\s*(?:소개됐습니다|보도했습니다|전했습니다)|(?:조선비즈|뉴시스|연합뉴스|한국경제|매일경제|서울경제|이데일리|머니투데이|아시아경제|파이낸셜뉴스|헤럴드경제|중부일보|SR타임스|SRTIMES)(?:는|가|에\s*따르면|의\s*보도에\s*따르면)\s/;
+const SELF_NEGATING_DISCLAIMER_RE =
+  /(?:담보대출\s*금리와는|빌딩\s*(?:담보)?대출과는|상업용\s*빌딩과는)\s*별개입니다|주택\s*사례이므로[^.]{0,24}적용할\s*수는?\s*없습니다|일반화할\s*수는?\s*없지만/;
+const BOILERPLATE_CAN_REFLECT_RE =
+  /(?:진입가|협상|매입가|매수가)(?:나\s*협상|과\s*협상)?에\s*반영할\s*수\s*있습니다\.?\s*$/;
+
+function normalizeHeadlineForDupCheck(s: string): string {
+  return String(s ?? "")
+    .replace(/[\s·,.:;…\-—|'"“”‘’()[\]]+/g, "")
+    .toLowerCase();
+}
 
 function checkRoboticProse(
   text: string,
@@ -258,7 +285,33 @@ export function evaluateGateG11(
     });
   }
 
-  // 2) Cover & briefing checks (percent denominator + lexical/spacing + Korean money format)
+  // 2) Cover & briefing checks (percent denominator + lexical/spacing + Korean money format + 3/3 editorial standard)
+  if (AI_ABSTRACT_HEADLINE_ENDING_RE.test(coverTitle)) {
+    findings.push({
+      gate: "G11",
+      severity: "BLOCK",
+      code: "G11_AI_ABSTRACT_HEADLINE_ENDING",
+      message: `표지 제목("${coverTitle}")이 AI식 추상 명사구(간극/대조/시험/변수/현장 검증 등)로 끝납니다. 구체적 숫자와 손익 결과 또는 질문으로 다시 쓰세요.`,
+      location: "draft.cover.title",
+    });
+  }
+  const firstCardTitle = draft.cards[0]?.headline.text.trim() ?? "";
+  if (coverTitle && firstCardTitle) {
+    const normCover = normalizeHeadlineForDupCheck(coverTitle);
+    const normCard1 = normalizeHeadlineForDupCheck(firstCardTitle);
+    if (
+      normCover.length >= 10 &&
+      (normCover === normCard1 || normCover.includes(normCard1) || normCard1.includes(normCover))
+    ) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_COVER_CARD1_HEADLINE_DUP",
+        message: `표지 제목("${coverTitle}")과 1번 카드 제목("${firstCardTitle}")이 중복됩니다. 표지는 권역 전체 판도나 독자의 핵심 질문으로 분리하세요.`,
+        location: "draft.cover.title",
+      });
+    }
+  }
   checkUnanchoredPercent(coverTitle, "draft.cover.title", findings);
   checkLexicalAndSpacing(coverTitle, "draft.cover.title", true, findings);
   checkKoreanMoneyFormat(coverTitle, "draft.cover.title", findings);
@@ -297,12 +350,11 @@ export function evaluateGateG11(
       );
     }).length;
     const realNewsCardCount = draft.cards.length - anchorCardCount;
-    const requiredNews =
-      draft.cadence === "daily"
-        ? Math.min(2, availableNewsEventIds.size)
-        : draft.cadence === "weekly"
-          ? Math.min(3, availableNewsEventIds.size)
-          : Math.min(2, availableNewsEventIds.size);
+    const maxAllowedAnchors = draft.cadence === "monthly" ? 2 : 1;
+    const requiredNews = Math.min(
+      availableNewsEventIds.size,
+      Math.max(1, draft.cards.length - maxAllowedAnchors),
+    );
     if (realNewsCardCount < requiredNews) {
       findings.push({
         gate: "G11",
@@ -363,6 +415,43 @@ export function evaluateGateG11(
   // 5) Per-card checks
   for (const card of draft.cards) {
     const cardFindings: GateFinding[] = [];
+    if (AI_ABSTRACT_HEADLINE_ENDING_RE.test(card.headline.text.trim())) {
+      cardFindings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_AI_ABSTRACT_HEADLINE_ENDING",
+        message: `카드 제목("${card.headline.text}")이 추상 명사구(간극/대조/시험/변수/현장 검증 등)로 끝납니다. 숫자와 구체적 손익 결과로 종결하세요.`,
+        location: `${card.id}.headline`,
+      });
+    }
+    const proseBlob = `${card.zoneA.text} ${card.zoneB.text}`;
+    if (INLINE_MEDIA_OR_REPORTED_PASSIVE_RE.test(proseBlob)) {
+      cardFindings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_INLINE_MEDIA_OR_REPORTED_PASSIVE",
+        message: `본문에 '~보도됐습니다' 전달투 또는 언론사명 직접 언급이 포함됐습니다. 사건·숫자를 첫 문장 주어로 바로 서술하세요(출처는 하단 sourceRefs에 자동 표기됨).`,
+        location: `${card.id}.zoneA`,
+      });
+    }
+    if (SELF_NEGATING_DISCLAIMER_RE.test(proseBlob)) {
+      cardFindings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_SELF_NEGATING_DISCLAIMER",
+        message: `상업용 빌딩과 무관함을 스스로 인정하는 변명 문구('별개입니다/적용할 수 없습니다/일반화할 수는 없지만')가 감지됐습니다. 해당 카드를 제거하거나 상업용 빌딩 직결 사실만 서술하세요.`,
+        location: `${card.id}.zoneA`,
+      });
+    }
+    if (BOILERPLATE_CAN_REFLECT_RE.test(card.zoneB.text.trim())) {
+      cardFindings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_BOILERPLATE_CAN_REFLECT",
+        message: `포인트(zoneB)가 만능 상투어('~에 반영할 수 있습니다')로 끝납니다. 임대차표·대출 제안서에서 바로 확인할 구체적 행동이나 질문 1문장으로 교체하세요.`,
+        location: `${card.id}.zoneB`,
+      });
+    }
     checkUnanchoredPercent(card.headline.text, `${card.id}.headline`, cardFindings);
     checkUnanchoredPercent(card.zoneA.text, `${card.id}.zoneA`, cardFindings);
     checkLexicalAndSpacing(card.headline.text, `${card.id}.headline`, true, cardFindings);

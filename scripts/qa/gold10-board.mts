@@ -551,8 +551,19 @@ async function main() {
         checks: row
           ? [
               { label: "0.xx억 표기 없음", pass: !/(?<![\d,])0\.\d+\s*억/.test(allText), detail: "" },
-              { label: "카드 3장 이상", pass: issues.length >= 3, detail: `${issues.length}장` },
-              { label: "비부동산 노사·임금 기사 없음", pass: !/노사.*(합의|임금|협상)|임금\s*(\d+(\.\d+)?%\s*)?인상/.test(allText), detail: "" },
+              {
+                label: "가변 적격 카드 편성(1~4장)",
+                pass: issues.length >= 1 && issues.length <= 4,
+                detail: `${issues.length}장`,
+              },
+              { label: "비부동산 노사·임금·서민중금리 기사 없음", pass: !/노사.*(합의|임금|협상)|임금\s*(\d+(\.\d+)?%\s*)?인상|저축은행\s*중금리|중금리\s*대출\s*상한/.test(allText), detail: "" },
+              {
+                label: "3/3 합의 AI 냄새(보도됐습니다·별개입니다·추상종결) 없음",
+                pass:
+                  !/(?:사례가|것으로)\s*보도됐습니다|담보대출\s*금리와는\s*별개입니다/.test(allText) &&
+                  !/(?:의\s+)(?:간극|대조|시험|변수|현장\s*검증)\s*$/.test(String(row.headline ?? "").trim()),
+                detail: "",
+              },
             ]
           : [],
         facts: row ? { cadence: row.cadence, region: row.region_key, period: row.period_key, cardCount: issues.length } : {},
@@ -584,7 +595,14 @@ async function main() {
       });
       const sheet = buildCompactRegionalFactSheet(details);
       const brief = composePbKakaoBrief(sheet.regionLabel, details);
-      const cardsHtml = details
+      const isZeroTx = details.some((d) => d.topicKey === "tx_concentration" && d.availabilityState === "no_data");
+      const visibleDrawerDetails = isZeroTx
+        ? [
+            ...details.filter((d) => d.topicKey === "vacancy_compare" || d.topicKey === "bok_rates"),
+            ...details.filter((d) => d.topicKey === "tx_concentration"),
+          ]
+        : details;
+      const cardsHtml = visibleDrawerDetails
         .map(
           (d) => `<div class="tr-card"><div class="tr-top"><b>${esc(d.topicLabel)}</b><span>${esc(d.periodLabel)}</span></div>
           <div class="tr-val">${esc(d.kpis[0]?.value)}</div><div class="tr-delta">${esc(d.kpis[0]?.deltaText)}</div>
@@ -605,6 +623,7 @@ async function main() {
         checks: [
           { label: "0.xx억 표기 없음", pass: !details.some((d) => /(?<![\d,])0\.\d+\s*억/.test(`${d.headline} ${d.subHeadline} ${d.kpis.map((k) => k.value).join(" ")}`)), detail: "" },
           { label: "합성 수치 없음", pass: details.every((d) => !d.synthetic), detail: "" },
+          { label: "브리프 1) 순차 번호 시작", pass: brief.includes("1) "), detail: "" },
           { label: "브리프에 전화번호 없음", pass: !/010-\d{4}-\d{4}/.test(brief), detail: "" },
         ],
         facts: Object.fromEntries(details.map((d) => [d.topicKey, { value: d.kpis[0]?.value, state: d.availabilityState, period: d.periodLabel }])),
@@ -763,6 +782,7 @@ async function main() {
     const devIm = await createImAndCapture(sb, browser, brokerA, {
       address: DEV_IM.address,
       buildingName: DEV_IM.buildingName,
+      memoText: DEV_IM.label,
       gfaSqm: DEV_IM.gfaSqm,
       landAreaSqm: DEV_IM.landAreaSqm,
       askingPriceManwon: DEV_IM.askingPriceManwon,
@@ -788,6 +808,16 @@ async function main() {
       checks: devIm.webIm
         ? [
             { label: "헌법 §1 상세 공개: 지번 12-41 노출", pass: devIm.webIm.bodyText.includes("12-41"), detail: "" },
+            {
+              label: "3/3 합의: 신축부지 표지 명명(근생빌딩 오표기 없음)",
+              pass: String(devSnap.title ?? "").includes("신축부지") && !String(devSnap.title ?? "").includes("근생빌딩"),
+              detail: String(devSnap.title ?? ""),
+            },
+            {
+              label: "3/3 합의: 만능 상투어(주요 도로 인접/사옥·가치개선) 없음",
+              pass: !/주요\s*도로\s*인접\s*입지|사옥·가치개선\s*활용\s*검토\s*가능/.test(devPoints.join(" ")),
+              detail: "",
+            },
             { label: "가로 넘침 0px", pass: devIm.webIm.overflowPx === 0, detail: `${devIm.webIm.overflowPx}px` },
           ]
         : [{ label: "Web IM 공개", pass: false, detail: `HTTP ${devIm.httpStatus} ${devIm.errorCode} ${devIm.errorMessage}`.trim() }],

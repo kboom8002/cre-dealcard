@@ -34,8 +34,43 @@ const DEFAULT_SAMPLE_HEADLINES = new Set([
   '제3종일반주거지역 토지 가치 · 중장기 리모델링 여력',
 ]);
 
+/**
+ * 원장 기준 대지 평당가(만원/평) 단일 산식 SSOT (3/3 한국 CRE 합의 표준 §2.8 & 도메인 헌법 §3).
+ * - `im-core/facts/land.ts` + `transaction.ts`와 100% 동일한 2자리 소수 평 환산 후 원화 단가 반올림을 사용하여
+ *   표지(10,952만 원/평)와 본문·슬라이드(기존 10,953만 원/평) 간 1만 원 반올림 불일치를 원천 차단한다.
+ */
+export function computeCanonicalLandPricePerPyeongManwon(params: {
+  askingPriceManwon: number;
+  landAreaSqm: number;
+  explicitLandPyeong?: number | null;
+}): number {
+  const { askingPriceManwon, landAreaSqm, explicitLandPyeong } = params;
+  if (!Number.isFinite(askingPriceManwon) || askingPriceManwon <= 0) return 0;
+  const canonicalLandPyeong =
+    typeof explicitLandPyeong === 'number' && Number.isFinite(explicitLandPyeong) && explicitLandPyeong > 0
+      ? Math.round(explicitLandPyeong * 100) / 100
+      : landAreaSqm > 0
+        ? Math.round(m2ToPyeong(landAreaSqm) * 100) / 100
+        : 0;
+  if (canonicalLandPyeong <= 0) return 0;
+  const pricePerPyeongLandWon = Math.round((askingPriceManwon * 10000) / canonicalLandPyeong);
+  return Math.round(pricePerPyeongLandWon / 10000);
+}
+
+function formatDepositManwonKoShort(manwon: number): string {
+  const v = Math.round(manwon);
+  if (!Number.isFinite(v) || v <= 0) return '';
+  const eok = Math.floor(v / 10000);
+  const rest = v % 10000;
+  if (eok > 0 && rest > 0) return `${eok}억 ${rest.toLocaleString('ko-KR')}만 원`;
+  if (eok > 0) return `${eok}억 원`;
+  return `${rest.toLocaleString('ko-KR')}만 원`;
+}
+
 export function resolveBrokerCopyAndDefaultPoints(params: {
   body: Record<string, any>;
+  posture?: string;
+  linkedMemoText?: string;
   brokerExtras: unknown;
   existingSsot?: Record<string, any>;
   safeRentRoll: any[];
@@ -44,14 +79,23 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
   effectiveMonthlyRentManwon: number;
   effectiveDepositManwon: number;
   effectiveLandSqm: number;
+  effectiveGfaSqm?: number;
+  effectiveFloorsAbove?: number;
+  effectiveFloorsBelow?: number;
+  parkingSpaces?: number;
+  handoverNote?: unknown;
   priceNum: number;
 }): {
   parsedExtras?: BrokerExtras;
   closingLine: string;
   defaultPoints: [string, string, string];
+  memoStationName?: string;
+  memoStationWalkMin?: number;
 } {
   const {
     body,
+    posture = 'core_income',
+    linkedMemoText = '',
     brokerExtras,
     existingSsot,
     safeRentRoll,
@@ -60,13 +104,13 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     effectiveMonthlyRentManwon,
     effectiveDepositManwon,
     effectiveLandSqm,
+    effectiveGfaSqm = 0,
+    effectiveFloorsAbove = 0,
+    effectiveFloorsBelow = 0,
+    parkingSpaces = 0,
+    handoverNote,
     priceNum,
   } = params;
-
-  const estimatedYieldPct = (
-    ((effectiveMonthlyRentManwon * 12) / Math.max(1, priceNum - effectiveDepositManwon)) *
-    100
-  ).toFixed(2);
 
   let parsedExtras: BrokerExtras | undefined;
   if (brokerExtras && typeof brokerExtras === 'object') {
@@ -95,9 +139,33 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
       })
     : '';
 
-  const subjectLandPyeongEarly = Math.max(1, m2ToPyeong(effectiveLandSqm));
-  const subjectLandPricePerPyeongManwon =
-    priceNum > 0 ? Math.round(priceNum / subjectLandPyeongEarly) : 0;
+  const canonicalLandPyeong =
+    effectiveLandSqm > 0 ? Math.round(m2ToPyeong(effectiveLandSqm) * 100) / 100 : 0;
+  const canonicalGfaPyeong =
+    effectiveGfaSqm > 0 ? Math.round(m2ToPyeong(effectiveGfaSqm)) : 0;
+
+  const contextText = [
+    linkedMemoText,
+    typeof body.memoText === 'string' ? body.memoText : '',
+    typeof body.label === 'string' ? body.label : '',
+    typeof handoverNote === 'string' ? handoverNote : '',
+    typeof existingSsot?.handover_note === 'string' ? existingSsot.handover_note : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const stationWalkHit = contextText.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
+  const memoStationName =
+    stationWalkHit && !/(?:지역|권역|구역|영역|광역|전역|내역)$/.test(stationWalkHit[1])
+      ? stationWalkHit[1]
+      : undefined;
+  const memoStationWalkMin = stationWalkHit ? Number(stationWalkHit[2]) : undefined;
+  const stationWalkPhrase =
+    memoStationName && memoStationWalkMin
+      ? `${memoStationName} 도보 ${memoStationWalkMin}분`
+      : '';
+  const hasCornerCue = /코너|각지/.test(contextText);
+  const hasStationAreaCue = Boolean(stationWalkPhrase) || /역세권|초역세권|도보권/.test(contextText);
 
   const rawIncomingHighlights = Array.isArray(body.axiosHighlights)
     ? body.axiosHighlights
@@ -125,47 +193,152 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     const st = String(r?.status ?? r?.lease_state ?? r?.tenantName ?? r?.tenant_name ?? '').trim();
     return Boolean(r?.is_vacant || r?.isVacant) || /vacant|공실/i.test(st);
   });
-  const hasJeonseFloor = safeRentRoll.some((r: any) => {
+  const jeonseRows = safeRentRoll.filter((r: any) => {
     const st = String(r?.status ?? r?.lease_state ?? r?.note ?? '').trim();
     return /jeonse|전세/i.test(st);
   });
-  const hasRentFreeFloor = safeRentRoll.some((r: any) => {
+  const rentFreeRows = safeRentRoll.filter((r: any) => {
     const note = String(r?.note ?? '').trim();
-    const rfMonths = Number(r?.rentFreeMonthsPerYear ?? r?.rent_free_months ?? 0);
+    const rfMonths = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
     return rfMonths > 0 || /렌트프리|무상|면제/i.test(note);
   });
-  const hasUnconfirmedFloor = safeRentRoll.some((r: any) => {
-    const st = String(r?.status ?? r?.lease_state ?? '').trim();
-    return /unconfirmed|미확인/i.test(st) || r?.monthlyRentInputState === 'missing';
-  });
-  const leaseConditionTags = [
-    hasVacantFloor ? '일부 공실' : '',
-    hasJeonseFloor ? '전세 포함' : '',
-    hasRentFreeFloor ? '렌트프리' : '',
-    !hasVacantFloor && !hasJeonseFloor && !hasRentFreeFloor && hasUnconfirmedFloor ? '일부 확인 중' : '',
-  ].filter(Boolean);
-  const honestRentLine =
-    totalMonthlyRentManwon > 0
-      ? leaseConditionTags.length > 0
-        ? `월세 ${totalMonthlyRentManwon.toLocaleString()}만 원 · ${leaseConditionTags.slice(0, 2).join('·')}`
-        : `월세 ${totalMonthlyRentManwon.toLocaleString()}만 원 · 임대 내역 기준`
-      : '사옥·가치개선 활용 검토 가능';
-  const yieldBasisTags = ['보증금 제외', ...(hasVacantFloor ? ['일부 공실'] : hasRentFreeFloor ? ['렌트프리'] : [])].join(' · ');
+
+  const normPosture = String(posture || '').trim().toLowerCase();
+  const isDevPosture = normPosture === 'development';
+  const isOwnerPosture =
+    normPosture === 'owner_occupied' || normPosture === 'owner_occupier';
+
+  let synthesizedPoints: [string, string, string];
+
+  if (isDevPosture) {
+    const devPt1 = stationWalkPhrase && hasCornerCue
+      ? `${stationWalkPhrase} 코너 신축부지 — 진입 방향·전면 가시성 확보 유리`
+      : hasStationAreaCue && hasCornerCue
+        ? `${derivedRegion} 역세권 코너 신축부지 — 양면 접도 기반 진출입·노출 유리`
+        : hasCornerCue
+          ? `${derivedRegion} 코너 신축부지 — 전면 도로 노출 및 출입 동선 유리`
+          : hasStationAreaCue
+            ? `${stationWalkPhrase || `${derivedRegion} 역세권`} 신축 개발 부지 — 유동·출퇴근 동선 우수`
+            : `${derivedRegion} 신축 개발 부지 — 접면 도로 및 건축 여건 실사 검토 대상`;
+    const devPt2 =
+      effectiveLandSqm > 0
+        ? `대지 ${effectiveLandSqm.toLocaleString('ko-KR')}㎡(약 ${Math.round(canonicalLandPyeong).toLocaleString('ko-KR')}평) — 인근 부지 비교 시 대지면적 기준으로 검토`
+        : `${derivedRegion} 토지 중심 매입 구조 — 대지면적 확정 후 신축 규모 검토`;
+    const devPt3 =
+      effectiveGfaSqm > 0
+        ? `기존 ${effectiveFloorsAbove > 0 ? `${effectiveFloorsAbove}층 ` : ''}건물(연면적 ${effectiveGfaSqm.toLocaleString('ko-KR')}㎡) 소재 — 신축 예산 수립 시 기존 건물 철거 검토`
+        : `기존 건축물 철거 부담이 적은 부지 조건으로 사옥·근생 신축 기획 적합`;
+    synthesizedPoints = [devPt1, devPt2, devPt3];
+  } else if (isOwnerPosture) {
+    const handoverRaw = String(handoverNote || existingSsot?.handover_note || '').trim();
+    const ownerPt1 = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(`${handoverRaw} ${contextText}`)
+      ? '잔금 지급과 함께 전 층 인도 — 임차인 퇴거 지연 없이 바로 사옥 입주 가능'
+      : /명도\s*완료/.test(`${handoverRaw} ${contextText}`)
+        ? '전 층 명도 완료 상태 — 일정 조율 즉시 단독 사옥 입주 가능'
+        : handoverRaw
+          ? `인도 조건: ${handoverRaw}`
+          : '매도인 협의를 통한 전 층 사옥 입주·명도 일정 조율 가능';
+    const scaleParts: string[] = [];
+    if (effectiveFloorsBelow > 0 && effectiveFloorsAbove > 0) {
+      scaleParts.push(`지하 ${effectiveFloorsBelow}층~지상 ${effectiveFloorsAbove}층`);
+    } else if (effectiveFloorsAbove > 0) {
+      scaleParts.push(`지상 ${effectiveFloorsAbove}층`);
+    }
+    if (canonicalGfaPyeong > 0) {
+      scaleParts.push(`연면적 ${canonicalGfaPyeong.toLocaleString('ko-KR')}평`);
+    }
+    const ownerPt2 =
+      scaleParts.length > 0
+        ? `${scaleParts.join(' · ')} 전 층을 한 회사가 단독 사옥으로 사용 가능`
+        : `${derivedRegion} 단독 사옥 실사용에 적합한 층별 공간 구성`;
+    const effectiveParking =
+      parkingSpaces > 0
+        ? parkingSpaces
+        : (() => {
+            const pm = contextText.match(/주차\s*(\d{1,3})\s*대/);
+            return pm ? Number(pm[1]) : 0;
+          })();
+    const ownerPt3 =
+      stationWalkPhrase && effectiveParking > 0
+        ? `${stationWalkPhrase} 통근 거리이며 차량 ${effectiveParking}대 주차 공간 확보`
+        : stationWalkPhrase
+          ? `${stationWalkPhrase} 역세권 입지로 임직원 출퇴근 및 방문객 접근 편리`
+          : effectiveParking > 0
+            ? `${derivedRegion} 업무 권역 입지 및 차량 ${effectiveParking}대 주차 확보`
+            : `${derivedRegion} 업무 권역 내 법인 본사·사옥 이전 검토 적합`;
+    synthesizedPoints = [ownerPt1, ownerPt2, ownerPt3];
+  } else {
+    // 임대수익형 (income / core_income)
+    const distinctUses = Array.from(
+      new Set(
+        safeRentRoll
+          .filter((r: any) => !Boolean(r?.is_vacant || r?.isVacant))
+          .map((r: any) =>
+            String(r?.businessType ?? r?.use ?? r?.tenant ?? r?.tenantName ?? r?.tenant_name ?? '').trim(),
+          )
+          .filter((s: string) => s.length > 0 && !/^(?:공실|미확인|-)$/.test(s)),
+      ),
+    );
+    const usesLabel = distinctUses.slice(0, 4).join('·');
+
+    const incPt1 =
+      stationWalkPhrase && totalMonthlyRentManwon > 0
+        ? `${stationWalkPhrase} 역세권 · 계약 월세 합계 ${totalMonthlyRentManwon.toLocaleString('ko-KR')}만 원 임대차 승계`
+        : totalMonthlyRentManwon > 0
+          ? `계약 월세 합계 ${totalMonthlyRentManwon.toLocaleString('ko-KR')}만 원 현행 임대차 그대로 승계`
+          : stationWalkPhrase
+            ? `${stationWalkPhrase} 역세권 배후 수요 기반 임대수익형 빌딩`
+            : `${derivedRegion} 배후 상권 기반 임대수익형 빌딩`;
+
+    let incPt2: string;
+    if (rentFreeRows.length > 0) {
+      const firstRf = rentFreeRows[0];
+      const rfFloor = String(firstRf?.floor ?? '').replace(/F$/i, '층');
+      const rfMonths = Number(
+        firstRf?.rentFreeMonthsPerYear ?? firstRf?.rentFreeMonths ?? firstRf?.rent_free_months ?? 1,
+      );
+      const rfRent = Number(firstRf?.monthlyRentManwon ?? firstRf?.rent_manwon ?? 0);
+      const rfDeductionNote =
+        rfRent > 0
+          ? `(연 ${rfMonths}개월 면제로 연 임대수입 ${(rfRent * rfMonths).toLocaleString('ko-KR')}만 원 차감 반영)`
+          : `(연 ${rfMonths}개월 렌트프리 조건 별도 반영)`;
+      incPt2 = usesLabel
+        ? `${usesLabel} 층별 분산 운영 중 · ${rfFloor ? `${rfFloor} ` : ''}렌트프리 조건${rfDeductionNote}`
+        : `현행 임대차 계약 중 ${rfFloor ? `${rfFloor} ` : ''}렌트프리 조건${rfDeductionNote}`;
+    } else if (usesLabel) {
+      incPt2 = hasVacantFloor
+        ? `${usesLabel} 임차 운영 중 · 공실 호실 신규 임대 시 월세 추가 확보`
+        : `${usesLabel} 등 겹치지 않는 업종으로 층별 임대 구성`;
+    } else {
+      incPt2 =
+        effectiveDepositManwon > 0 && effectiveMonthlyRentManwon > 0
+          ? `총 보증금 ${formatDepositManwonKoShort(effectiveDepositManwon)} · 월세 ${effectiveMonthlyRentManwon.toLocaleString('ko-KR')}만 원 계약 구조`
+          : '층별 임대차 계약 현황 기준 현금흐름 검토 자산';
+    }
+
+    let incPt3: string;
+    if (jeonseRows.length > 0) {
+      const j0 = jeonseRows[0];
+      const jFloor = String(j0?.floor ?? '').replace(/F$/i, '층');
+      const jUse = String(j0?.tenant ?? j0?.businessType ?? j0?.use ?? '').trim();
+      const jDep = Number(j0?.depositManwon ?? j0?.deposit_manwon ?? 0);
+      const jDesc = [jFloor, jUse].filter(Boolean).join(' ');
+      const jDepLabel = jDep > 0 ? `(${formatDepositManwonKoShort(jDep)})` : '';
+      incPt3 = `${jDesc || '일부 층'} 전세${jDepLabel} 계약 보유 — 만기·재계약 시 월세 전환 및 보증금 반환 조건 함께 검토`;
+    } else if (hasVacantFloor) {
+      incPt3 = '현재 공실 층 신규 임차인 유치 시 월 임대수입 및 실투자 수익률 개선 여지';
+    } else if (canonicalGfaPyeong > 0 && effectiveFloorsAbove > 0) {
+      incPt3 = `${effectiveFloorsBelow > 0 ? `지하 ${effectiveFloorsBelow}층~` : ''}지상 ${effectiveFloorsAbove}층(연면적 ${canonicalGfaPyeong.toLocaleString('ko-KR')}평) 규모로 층별 업종 구성 안정적`;
+    } else {
+      incPt3 = '호실별 임대차 만기 일정 및 갱신 조건 실사 확인 권장';
+    }
+    synthesizedPoints = [incPt1, incPt2, incPt3];
+  }
 
   const rawDefaultPoints: [string, string, string] = [
-    customPoints[0] ||
-      parsedExtras?.investment_points?.[0] ||
-      `${derivedRegion} 주요 도로 인접 입지`,
-    customPoints[1] ||
-      parsedExtras?.investment_points?.[1] ||
-      honestRentLine,
-    customPoints[2] ||
-      parsedExtras?.investment_points?.[2] ||
-      (effectiveMonthlyRentManwon > 0 && priceNum > 0 && Number(estimatedYieldPct) >= 3.5
-        ? `연 수익률 ${estimatedYieldPct}% (${yieldBasisTags})`
-        : subjectLandPricePerPyeongManwon > 0
-          ? `토지 평당 ${subjectLandPricePerPyeongManwon.toLocaleString()}만 원`
-          : `${derivedRegion} 상업·업무 입지`),
+    stripLotNumbersSafe(customPoints[0] || parsedExtras?.investment_points?.[0] || synthesizedPoints[0]).trim(),
+    stripLotNumbersSafe(customPoints[1] || parsedExtras?.investment_points?.[1] || synthesizedPoints[1]).trim(),
+    stripLotNumbersSafe(customPoints[2] || parsedExtras?.investment_points?.[2] || synthesizedPoints[2]).trim(),
   ];
 
   const defaultPoints: [string, string, string] = [
@@ -183,7 +356,13 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     }) || rawDefaultPoints[2],
   ];
 
-  return { parsedExtras, closingLine, defaultPoints };
+  return {
+    parsedExtras,
+    closingLine,
+    defaultPoints,
+    ...(memoStationName ? { memoStationName } : {}),
+    ...(memoStationWalkMin ? { memoStationWalkMin } : {}),
+  };
 }
 
 export function formatExactEokDisplay(priceNum: number): {
@@ -524,6 +703,12 @@ export function buildSsotSummaryAndPptxSections(params: {
         : existingSsot?.building_register_source || 'manual',
   };
 
+  const posturePointLabels: [string, string, string] =
+    legacyPosture === 'development'
+      ? ['필지·접도 여건', '대지 기준 규모', '기존 건물 현황']
+      : legacyPosture === 'owner_occupier' || legacyPosture === 'owner_occupied'
+        ? ['명도·인도 조건', '단독 사용 규모', '통근 및 주차']
+        : ['입지·월세 승계', '임차 구성·조건', '수익 검토 포인트'];
   const rentTableLines = [
     '| 층 | 호수 | 임차인/업종 | 전용면적(평) | 보증금(만원) | 월임대료(만원) | 만기 | 비고 |',
     '|---|---|---|---|---|---|---|---|',
@@ -572,9 +757,9 @@ export function buildSsotSummaryAndPptxSections(params: {
             })()
           : []),
         ``,
-        `- **핵심 입지**: ${defaultPoints[0]}`,
-        `- **수익 안정성**: ${defaultPoints[1]}`,
-        `- **투자 매력**: ${defaultPoints[2]}`,
+        `- **${posturePointLabels[0]}**: ${defaultPoints[0]}`,
+        `- **${posturePointLabels[1]}**: ${defaultPoints[1]}`,
+        `- **${posturePointLabels[2]}**: ${defaultPoints[2]}`,
       ].filter(Boolean).join('\n'),
     },
     {
@@ -712,9 +897,9 @@ export function buildSsotSummaryAndPptxSections(params: {
       section_type: 'investment_thesis',
       title: '핵심 투자 포인트',
       markdown: [
-        `- **입지 경쟁력**: ${defaultPoints[0]}`,
-        `- **현금흐름 안정성**: ${defaultPoints[1]}`,
-        `- **수익률 및 가치 상승**: ${defaultPoints[2]}`,
+        `- **${posturePointLabels[0]}**: ${defaultPoints[0]}`,
+        `- **${posturePointLabels[1]}**: ${defaultPoints[1]}`,
+        `- **${posturePointLabels[2]}**: ${defaultPoints[2]}`,
       ].filter(Boolean).join('\n'),
     },
     {
@@ -784,7 +969,7 @@ export function stripLotNumbersSafe(raw: string): string {
       '$1',
     )
     .replace(
-      /(?<![가-힣0-9])(?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*번지)?(?!(?:가|동|읍|면|리|로|길|번길|호선|역|[가-힣\d]))/g,
+      /(?<![가-힣0-9.,-])(?:산\s*\d{1,5}(?:-\d{1,5})?(?:\s*번지)?|\d{1,5}-\d{1,5}(?:\s*번지)?|\d{1,5}\s*번지)(?!(?:[.,-]\d|\s*(?:㎡|m2|m²|평|%|억|천|백|만|원|층|호|대|분|초|년|개월|월|일|주|개|건|배)(?![가-힣])|가|동|읍|면|리|로|길|번길|호선|역|[가-힣\d]))/gi,
       '',
     );
 }

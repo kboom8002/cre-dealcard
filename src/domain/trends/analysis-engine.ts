@@ -629,7 +629,7 @@ export function buildLiveTrendAnalyses(
     headline: isDelayed
       ? `${regionLabel} 실거래 자료 수집이 지연되고 있습니다`
       : isNoData
-        ? `${regionLabel} ${curLabel} 통건물 실거래가 0건입니다`
+        ? `${regionLabel} ${curLabel} 통건물 거래 없음`
         : isProvisionalIncompleteWindow
           ? `${regionLabel} ${curLabel} 신고 집계 진행 중 (현재 ${c1.count}건 확인)`
           : excludeLargest
@@ -639,8 +639,8 @@ export function buildLiveTrendAnalyses(
       ? "국토교통부 실거래 연동 확인 뒤 다시 불러와 주세요."
       : isNoData
         ? p1.count > 0
-          ? `${prevLabel} 확정 ${p1.count}건(${formatEokManwon(prevDisplayKrw)}) · 계약일 기준${provNote}`
-          : `계약일 기준 · 다른 권역 수치로 채우지 않고 0건 상태를 그대로 표시합니다.${provNote}`
+          ? `${prevLabel} 확정 ${p1.count}건(${formatEokManwon(prevDisplayKrw)}) · 최근 30일 계약분은 법정 신고 기한(30일) 시차 미반영${provNote}`
+          : `최근 30일 계약분은 법정 신고 기한(30일) 시차 미반영 · 타 권역 수치로 대체하지 않음${provNote}`
         : isProvisionalIncompleteWindow
           ? `계약 후 30일 신고 기한 내 잠정 집계로 전월 대비 증감률 비교를 보류합니다 · ${prevLabel} 확정 ${p1.count}건(${formatEokManwon(prevDisplayKrw)})`
           : `${curLabel} 최고가 거래 ${formatEokManwon(c1.largestKrw)} · ${cancelledExclusionNote}${corpShareNote}${provNote}`,
@@ -823,38 +823,60 @@ export function buildLiveTrendAnalyses(
     mode: "price_per_pyeong",
     question: `${regionLabel} ${curLabel} 통건물 연면적 3.3㎡(평)당 가격 중앙값은 충분한 표본으로 산출 가능한가?`,
   });
-  const pyWithheld = ledger2.currentAgg.areaValidCount < 3;
-  const pySmallSample = ledger2.currentAgg.areaValidCount >= 3 && ledger2.currentAgg.areaValidCount <= 6;
+  const pyCount = ledger2.currentAgg.areaValidCount;
+  const pyWithheld = pyCount < 3;
+  const pyUnderFiveRange = pyCount >= 3 && pyCount < 5;
+  const pySmallSample = pyCount >= 3 && pyCount <= 6;
   const pyManwon = ledger2.currentAgg.medianPricePerPyungKrw
     ? Math.round(ledger2.currentAgg.medianPricePerPyungKrw / 10_000)
     : null;
+  const pyMinManwon = ledger2.currentAgg.minPricePerPyungKrw
+    ? Math.round(ledger2.currentAgg.minPricePerPyungKrw / 10_000)
+    : pyManwon;
+  const pyMaxManwon = ledger2.currentAgg.maxPricePerPyungKrw
+    ? Math.round(ledger2.currentAgg.maxPricePerPyungKrw / 10_000)
+    : pyManwon;
+  const landPyCount = ledger2.currentAgg.landAreaValidCount;
   const hasLandPy =
-    ledger2.currentAgg.landAreaValidCount >= 1 &&
+    landPyCount >= 1 &&
     ledger2.currentAgg.medianLandPricePerPyungKrw !== null;
-  const landPySmall = ledger2.currentAgg.landAreaValidCount < 5;
+  const landPySmall = landPyCount < 5;
   const formatUnitPy = (krw: number | null): string => {
     if (krw === null || !Number.isFinite(krw) || krw <= 0) return "보류";
     if (krw >= 100_000_000) {
       const eok = krw / 100_000_000;
-      return `${eok >= 10 ? Math.round(eok).toLocaleString("ko-KR") : eok.toFixed(1)}억/평`;
+      return `${eok >= 10 ? Math.round(eok).toLocaleString("ko-KR") : eok.toFixed(1)}억 원/평`;
     }
     return `${Math.round(krw / 10_000).toLocaleString("ko-KR")}만 원/평`;
   };
   const landPyDisplay = hasLandPy
-    ? landPySmall &&
-      ledger2.currentAgg.minLandPricePerPyungKrw !== null &&
-      ledger2.currentAgg.maxLandPricePerPyungKrw !== null &&
-      ledger2.currentAgg.landAreaValidCount >= 2
-      ? `${formatUnitPy(ledger2.currentAgg.minLandPricePerPyungKrw)}~${formatUnitPy(ledger2.currentAgg.maxLandPricePerPyungKrw)}`
-      : formatUnitPy(ledger2.currentAgg.medianLandPricePerPyungKrw)
+    ? landPyCount === 1
+      ? `${formatUnitPy(ledger2.currentAgg.medianLandPricePerPyungKrw)} (단일 1건)`
+      : landPySmall &&
+          ledger2.currentAgg.minLandPricePerPyungKrw !== null &&
+          ledger2.currentAgg.maxLandPricePerPyungKrw !== null
+        ? formatUnitPy(ledger2.currentAgg.minLandPricePerPyungKrw) ===
+          formatUnitPy(ledger2.currentAgg.maxLandPricePerPyungKrw)
+          ? `${formatUnitPy(ledger2.currentAgg.minLandPricePerPyungKrw)} (${landPyCount}건)`
+          : `${formatUnitPy(ledger2.currentAgg.minLandPricePerPyungKrw).replace(/\/평$/, "")}~${formatUnitPy(ledger2.currentAgg.maxLandPricePerPyungKrw)} (${landPyCount}건 범위)`
+        : `중앙값 ${formatUnitPy(ledger2.currentAgg.medianLandPricePerPyungKrw)} (표본 ${landPyCount}건)`
+    : null;
+  const gfaPyRangeOrMedianDisplay = !pyWithheld
+    ? pyUnderFiveRange && pyMinManwon !== null && pyMaxManwon !== null
+      ? pyMinManwon === pyMaxManwon
+        ? `${pyMinManwon.toLocaleString("ko-KR")}만 원/평 (${pyCount}건)`
+        : `${pyMinManwon.toLocaleString("ko-KR")}만~${pyMaxManwon.toLocaleString("ko-KR")}만 원/평 (${pyCount}건 범위)`
+      : `중앙값 ${pyManwon?.toLocaleString("ko-KR")}만 원/평 (표본 ${pyCount}건)`
     : null;
   const useLandAsPrimary =
-    windowPlan.mode === "settled_30d" && hasLandPy && ledger2.currentAgg.landAreaValidCount >= 1;
+    windowPlan.mode === "settled_30d" && hasLandPy && landPyCount >= 1;
   const pyFactLine = useLandAsPrimary
-    ? `${regionLabel} ${curLabel} 대지 평당가는 ${landPyDisplay}(표본 ${ledger2.currentAgg.landAreaValidCount}건${!pyWithheld && pyManwon ? ` · 연면적 중앙값 ${pyManwon.toLocaleString("ko-KR")}만 원/평` : ""})입니다.`
+    ? `${regionLabel} ${curLabel} 대지 평당가는 ${landPyDisplay}${!pyWithheld && gfaPyRangeOrMedianDisplay ? ` · 연면적 ${gfaPyRangeOrMedianDisplay}` : ""}입니다.`
     : pyWithheld
-      ? `${regionLabel} ${curLabel} 연면적 확인 거래가 ${ledger2.currentAgg.areaValidCount}건이어서 평당가 산출을 보류했습니다.`
-      : `${regionLabel} ${curLabel} 통건물 ${ledger2.currentAgg.areaValidCount}건의 연면적 평당가 중앙값은 ${pyManwon?.toLocaleString("ko-KR")}만 원입니다.`;
+      ? pyCount === 0
+        ? `${regionLabel} ${curLabel} 집계된 통건물 거래가 없어 단위면적 단가를 산출하지 않았습니다.`
+        : `${regionLabel} ${curLabel} 연면적 확인 거래가 ${pyCount}건이어서 단가 추세 판단을 보류했습니다.`
+      : `${regionLabel} ${curLabel} 통건물 연면적 평당가는 ${gfaPyRangeOrMedianDisplay}입니다.`;
 
   const pyDetail: TrendAnalysisDetail = {
     analysisId: pyAnalysisId,
@@ -866,18 +888,22 @@ export function buildLiveTrendAnalyses(
     regionLabel,
     periodLabel: curLabel,
     headline: useLandAsPrimary
-      ? `${regionLabel} ${curLabel} 대지 평당가 ${landPyDisplay}${landPySmall ? ` (${ledger2.currentAgg.landAreaValidCount}건 범위)` : ""}`
+      ? `${regionLabel} ${curLabel} 대지 평당가 ${landPyDisplay}`
       : pyWithheld
-        ? `표본 ${ledger2.currentAgg.areaValidCount}건으로는 평당가 변화를 판단하기 어렵습니다`
+        ? pyCount === 0
+          ? `${regionLabel} ${curLabel} 통건물 단가 표본 없음`
+          : `${regionLabel} ${curLabel} 연면적 확인 ${pyCount}건(단가 비교 표본 부족)`
         : pySmallSample
-          ? `${regionLabel} ${curLabel} 평당가 ${pyManwon?.toLocaleString("ko-KR")}만 원 (소표본 ${ledger2.currentAgg.areaValidCount}건 주의)`
-          : `${regionLabel} ${curLabel} 연면적 평당가 중앙값 ${pyManwon?.toLocaleString("ko-KR")}만 원`,
+          ? `${regionLabel} ${curLabel} 연면적 평당가 ${gfaPyRangeOrMedianDisplay} (소표본 ${pyCount}건 주의)`
+          : `${regionLabel} ${curLabel} 연면적 평당가 ${gfaPyRangeOrMedianDisplay}`,
     subHeadline: useLandAsPrimary
-      ? `대지 확인 ${ledger2.currentAgg.landAreaValidCount}건${!pyWithheld && pyManwon ? ` · 연면적 ${pyManwon.toLocaleString("ko-KR")}만 원/평(${ledger2.currentAgg.areaValidCount}건)` : " · 5건 미만 범위 표기"}`
+      ? `대지 확인 ${landPyCount}건(${landPyCount === 1 ? "단일 관측" : landPySmall ? "5건 미만 범위 표기" : "중앙값 기준"})${!pyWithheld && pyManwon ? ` · 연면적 ${gfaPyRangeOrMedianDisplay}` : ""}`
       : pyWithheld
-        ? `연면적 확인 표본 3건 미만 — 타 권역 값으로 대체하지 않습니다.`
-        : `연면적 확인 표본 ${ledger2.currentAgg.areaValidCount}건 · 중앙값 기준`,
-    shortTitle: useLandAsPrimary ? "대지·연면적 평당가" : "연면적 평당가와 표본 한계",
+        ? pyCount === 0
+          ? `해당 확정 구간 거래 없음 — 타 권역 수치로 대체하지 않습니다.`
+          : `연면적 확인 표본 3건 미만 — 타 권역 값으로 대체하지 않습니다.`
+        : `연면적 확인 표본 ${pyCount}건 · ${pyUnderFiveRange ? "5건 미만 범위 기준" : "중앙값 기준"}`,
+    shortTitle: useLandAsPrimary ? "대지·연면적 평당가" : "연면적 평당가와 표본 기준",
     asOf: asOfIso,
     state: useLandAsPrimary ? "verified" : pyWithheld ? "withheld" : ledger2.contract.state,
     availabilityState: useLandAsPrimary ? "ready" : pyWithheld ? "withheld" : "ready",
@@ -897,24 +923,28 @@ export function buildLiveTrendAnalyses(
           {
             label: `${curLabel} 대지 평당가`,
             value: landPyDisplay!,
-            deltaText: `대지 확인 ${ledger2.currentAgg.landAreaValidCount}건${landPySmall ? " (범위)" : " (중앙값)"}`,
+            deltaText: `대지 확인 ${landPyCount}건${landPyCount === 1 ? " (단일)" : landPySmall ? " (범위)" : " (중앙값)"}`,
             tone: landPySmall ? "warn" : "neutral",
           },
           {
             label: `${curLabel} 연면적 평당가`,
             value:
-              !pyWithheld && pyManwon
-                ? `${pyManwon.toLocaleString("ko-KR")}만 원/평`
-                : `표본 ${ledger2.currentAgg.areaValidCount}건 보류`,
-            deltaText: `연면적 확인 ${ledger2.currentAgg.areaValidCount}건`,
+              !pyWithheld && gfaPyRangeOrMedianDisplay
+                ? gfaPyRangeOrMedianDisplay
+                : `표본 ${pyCount}건`,
+            deltaText: `연면적 확인 ${pyCount}건`,
             tone: pyWithheld ? "warn" : "neutral",
           },
         ]
       : [
           {
-            label: `${curLabel} 평당가 중앙값`,
-            value: pyWithheld ? "산출 보류(표본 <3건)" : `${pyManwon?.toLocaleString("ko-KR")}만 원/평`,
-            deltaText: `연면적 확인 ${ledger2.currentAgg.areaValidCount}건`,
+            label: pyUnderFiveRange ? `${curLabel} 연면적 평당가(범위)` : `${curLabel} 연면적 평당가`,
+            value: pyWithheld
+              ? pyCount === 0
+                ? "거래 없음"
+                : `표본 ${pyCount}건(중앙값 보류)`
+              : gfaPyRangeOrMedianDisplay!,
+            deltaText: `연면적 확인 ${pyCount}건`,
             tone: pyWithheld ? "warn" : pySmallSample ? "warn" : "neutral",
           },
       {
@@ -1137,6 +1167,23 @@ export function buildLiveTrendAnalyses(
     : allowSyntheticRates
       ? "참고 분기"
       : "집계 대기";
+  const rawRentalSeries = String(latestRentalRow?.series_code ?? "").toUpperCase();
+  const rawRentalSubLabel = String(latestRentalRow?.submarket_label ?? "");
+  const vacancyAssetClassLabel =
+    rawRentalSeries.includes("OFFICE") || /오피스/.test(rawRentalSubLabel)
+      ? "오피스"
+      : rawRentalSeries.includes("SMALL") || /소규모/.test(rawRentalSubLabel)
+        ? "소규모 상가"
+        : rawRentalSeries.includes("RETAIL") ||
+            rawRentalSeries.includes("MEDIUM") ||
+            /중대형|상가/.test(rawRentalSubLabel)
+          ? "중대형 상가"
+          : regionKey === "seongsu" || regionKey === "mapo" || regionKey === "songpa"
+            ? "중대형 상가"
+            : regionKey === "gbd" || regionKey === "cbd" || regionKey === "ybd" || regionKey === "bundang"
+              ? "오피스"
+              : "";
+  const vacancyMetricNoun = vacancyAssetClassLabel ? `${vacancyAssetClassLabel} 공실률` : "공실률";
   const hasVacancyData = vacRegion !== null;
   const hasSeoulCompare = vacRegion !== null && vacSeoulRaw !== null;
   const vacDiffPp = hasSeoulCompare ? vacRegion - vacSeoulRaw : null;
@@ -1236,16 +1283,16 @@ export function buildLiveTrendAnalyses(
       ...(hasVacancyData
         ? {
             headline: hasSeoulCompare
-              ? `${regionLabel} ${rentalQuarterLabel} 공실률 ${vacRegion!.toFixed(2)}%, ${benchmarkLabel}(${vacSeoulRaw!.toFixed(2)}%)과 대조`
-              : `${regionLabel} ${rentalQuarterLabel} 공실률 ${vacRegion!.toFixed(2)}%`,
-            subHeadline: `한국부동산원 ${rentalQuarterLabel} ${latestRentalRow?.submarket_label ? `${latestRentalRow.submarket_label} 기준` : "상업용부동산 임대동향조사"}${liveRentIndex !== null ? ` · 임대가격지수 ${liveRentIndex.toFixed(2)}` : ""}${submarketContrastNote}`,
+              ? `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%, ${benchmarkLabel}(${vacSeoulRaw!.toFixed(2)}%) 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+              : `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%`,
+            subHeadline: `한국부동산원 ${rentalQuarterLabel} ${latestRentalRow?.submarket_label ? `${latestRentalRow.submarket_label} 기준` : `${vacancyAssetClassLabel || "상업용부동산"} 임대동향조사`}${liveRentIndex !== null ? ` · 임대가격지수 ${liveRentIndex.toFixed(2)}` : ""}${submarketContrastNote}`,
             shortTitle: "상권 공실률·임대지수",
             periodLabel: rentalQuarterLabel,
             kpi1: {
-              label: `${regionLabel} 공실률`,
+              label: `${regionLabel} ${vacancyMetricNoun}`,
               value: `${vacRegion!.toFixed(2)}%`,
               deltaText: hasSeoulCompare
-                ? `${benchmarkLabel} 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+                ? `동일 계열 ${benchmarkLabel}(${vacSeoulRaw!.toFixed(2)}%) 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
                 : `${rentalQuarterLabel} 실측`,
               tone: hasSeoulCompare ? (vacDiffPp! <= 0 ? ("positive" as const) : ("negative" as const)) : ("neutral" as const),
             },
@@ -1265,8 +1312,8 @@ export function buildLiveTrendAnalyses(
                 ]
               : [{ label: regionLabel, totalValue: vacRegion!, baseValue: vacRegion!, largestValue: 0, displayTotal: `${vacRegion!.toFixed(2)}%` }],
             tableColumns: hasSeoulCompare
-              ? ["권역", `${rentalQuarterLabel} 공실률`, "서울 평균", "격차"]
-              : ["권역", `${rentalQuarterLabel} 공실률`, "임대가격지수"],
+              ? ["권역", `${rentalQuarterLabel} ${vacancyMetricNoun}`, "서울 평균", "격차"]
+              : ["권역", `${rentalQuarterLabel} ${vacancyMetricNoun}`, "임대가격지수"],
             tableRows: hasSeoulCompare
               ? [
                   {
@@ -1283,9 +1330,9 @@ export function buildLiveTrendAnalyses(
                     secondaryText: liveRentIndex !== null ? liveRentIndex.toFixed(2) : "미수신",
                   },
                 ],
-            explanationBody: "표본 상권 기준 분기 통계이므로 개별 건물의 1층·상층부 체감 공실 및 임대가와 다를 수 있습니다.",
-            formulaNote: `한국부동산원 R-ONE ${rentalQuarterLabel} 권역별 실측 공실률${hasSeoulCompare ? " − 서울 평균" : ""}`,
-            factLine: `한국부동산원 ${rentalQuarterLabel} 기준 ${regionLabel} 공실률은 ${vacRegion!.toFixed(2)}%${liveRentIndex !== null ? `, 임대가격지수는 ${liveRentIndex.toFixed(2)}` : ""}로 집계됐습니다.`,
+            explanationBody: `한국부동산원 ${vacancyAssetClassLabel || "표본 상권"} 계열 분기 통계이므로 개별 건물의 1층·상층부 실제 공실 및 임대가와 다를 수 있습니다.`,
+            formulaNote: `한국부동산원 R-ONE ${rentalQuarterLabel} ${vacancyMetricNoun}${hasSeoulCompare ? " − 동일 계열 서울 평균" : ""}`,
+            factLine: `한국부동산원 ${rentalQuarterLabel} 기준 ${regionLabel} ${vacancyMetricNoun}은 ${vacRegion!.toFixed(2)}%${liveRentIndex !== null ? `, 임대가격지수는 ${liveRentIndex.toFixed(2)}` : ""}로 집계됐습니다.`,
           }
         : {
             headline: `${regionLabel} 상권 공실률 시계열 집계 대기 중`,

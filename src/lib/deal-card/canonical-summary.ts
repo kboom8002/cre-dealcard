@@ -111,6 +111,7 @@ export function isGenericAssetUse(use: unknown): boolean {
 }
 
 export function resolveCanonicalAssetUse(input: {
+  posture?: unknown;
   mainPurpose?: unknown;
   assetType?: unknown;
   existingUse?: unknown;
@@ -126,6 +127,12 @@ export function resolveCanonicalAssetUse(input: {
 
   const specific = candidates.find((c) => !isGenericAssetUse(c));
   if (specific) return specific;
+  if (isLandPriorityPosture(input.posture)) {
+    const p = String(input.posture ?? "").trim().toLowerCase();
+    if (p === "development" || p === "개발형" || p.includes("신축") || p.includes("개발") || p.includes("토지")) {
+      return "신축부지";
+    }
+  }
   if (candidates.length > 0) return candidates[0];
   return input.fallbackUse || "근린생활시설";
 }
@@ -216,6 +223,7 @@ export function resolveCanonicalDealSummary(
   input: CanonicalDealSummaryInput,
 ): CanonicalDealSummary {
   const use = resolveCanonicalAssetUse({
+    posture: input.posture,
     mainPurpose: input.mainPurpose,
     assetType: input.assetType,
     existingUse: input.existingUse,

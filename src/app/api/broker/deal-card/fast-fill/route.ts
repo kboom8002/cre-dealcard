@@ -5,6 +5,11 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { assertBuildingOwner } from '@/lib/authz/assert-owner';
 import { readBuilding } from '@/domain/building/im-core/read-building';
 import { m2ToPyeong } from '@/domain/building/im-core/facts/area';
+import {
+  bandPublicSpecClauseForBlindCard,
+  parseMemoIntoCard4,
+  sumMemoMonthlyRentManwon,
+} from '@/lib/deal-card/memo-pairing';
 import { formatPriceRange, parseLegacyBand } from '@/lib/deal-card/price-band';
 import { cleanBlindPoints, validateBlindPoints } from '@/lib/deal-card/blind-guard';
 import {
@@ -509,17 +514,20 @@ export function parseMemoFast(memo: string): {
     rawPoints.push('역세권 핵심 상권 입지 및 건물 활용성 우수');
   }
 
-  const cleaned = cleanBlindPoints(rawPoints);
+  const parsedCard4 = parseMemoIntoCard4(memo);
+  const rentSum = sumMemoMonthlyRentManwon(memo);
+  const effectiveHasPositiveYield =
+    hasPositiveYield || (!hasExplicitZeroRent && rentSum.totalMonthlyRentManwon > 0);
   return {
-    region,
-    use,
-    posture,
-    gfaPyung,
-    landAreaPyung,
-    priceBand,
-    points: [cleaned[0], cleaned[1], cleaned[2]],
+    region: parsedCard4.region || region,
+    use: parsedCard4.use || use,
+    posture: parsedCard4.posture || posture,
+    gfaPyung: parsedCard4.gfaPyung ?? gfaPyung,
+    landAreaPyung: parsedCard4.landAreaPyung ?? landAreaPyung,
+    priceBand: parsedCard4.priceBand || priceBand,
+    points: parsedCard4.points,
     capRate,
-    hasPositiveYield,
+    hasPositiveYield: effectiveHasPositiveYield,
   };
 }
 

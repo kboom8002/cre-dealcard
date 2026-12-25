@@ -170,49 +170,124 @@ function isUsableDetail(detail: TrendAnalysisDetail): boolean {
 }
 
 /**
- * 카카오톡 1클릭 복붙용 3줄 PB 시장 시황 브리프 (지번·연락처·PII 0건).
+ * 카카오톡 1클릭 복붙용 3줄 PB 시장 시황 브리프 (지번·연락처·PII 0건, 3/3 한국 CRE 합의 표준 v1.0).
+ * - 절대 '1)'을 빠뜨리고 '2)'부터 시작하지 않는다(렌더링 직전 순차 번호 부여).
+ * - 확정 30일 거래 0건(no_data) 권역에서는 확정 지표(공실·금리)를 먼저 두고 거래 없음은 한 줄로 정직하게 적는다.
+ * - '평당가 1.4억/평' 중복 단위를 금지하고 대지/연면적 분모와 건수·금액 증감을 함께 밝힌다.
  */
 export function composePbKakaoBrief(
   regionLabel: string,
   details: readonly TrendAnalysisDetail[],
 ): string {
   const usable = details.filter(isUsableDetail);
-  const find = (key: TrendAnalysisDetail["topicKey"]) => usable.find((d) => d.topicKey === key);
+  const findUsable = (key: TrendAnalysisDetail["topicKey"]) =>
+    usable.find((d) => d.topicKey === key);
+  const findRaw = (key: TrendAnalysisDetail["topicKey"]) =>
+    details.find((d) => d.topicKey === key);
 
-  const tx = find("tx_concentration");
-  const py = find("price_per_pyeong");
-  const rate = find("bok_rates");
-  const vac = find("vacancy_compare");
+  const txRaw = findRaw("tx_concentration");
+  const tx = findUsable("tx_concentration");
+  const py = findUsable("price_per_pyeong");
+  const rate = findUsable("bok_rates");
+  const vac = findUsable("vacancy_compare");
 
-  const lines: string[] = [];
-  if (tx || py) {
-    const parts: string[] = [];
-    if (tx) parts.push(`거래 ${tx.kpis[0]?.value}(${tx.periodLabel})`);
-    if (py) parts.push(`${py.kpis[0]?.label.replace(/^.*\s/, "")} ${py.kpis[0]?.value}`);
-    lines.push(`1) [거래·가격] ${regionLabel} 통건물 ${parts.join(" · ")}`);
-  }
-  if (rate) {
-    const kpi1 = rate.kpis[0];
-    const kpi2 = rate.kpis[1];
-    lines.push(
-      `2) [금리·자금] ${kpi1?.label ?? "기업 신규 대출"} ${kpi1?.value ?? ""}${kpi2 ? ` · ${kpi2.label} ${kpi2.value}` : ""}`.trim(),
+  const isConfirmedZeroTx =
+    !tx &&
+    txRaw &&
+    !txRaw.synthetic &&
+    txRaw.availabilityState === "no_data";
+
+  const formatVacancyBody = (v: TrendAnalysisDetail): string => {
+    const kpi1 = v.kpis[0];
+    const kpi2 = v.kpis[1];
+    const rawLbl = String(kpi1?.label ?? "");
+    const assetMetric = rawLbl.includes("오피스")
+      ? "오피스 공실률"
+      : rawLbl.includes("소규모 상가")
+        ? "소규모 상가 공실률"
+        : rawLbl.includes("중대형 상가")
+          ? "중대형 상가 공실률"
+          : "공실률";
+    return `${v.periodLabel} ${assetMetric} ${kpi1?.value ?? ""}${kpi1?.deltaText ? ` (${kpi1.deltaText})` : ""}${kpi2 && kpi2.label.includes("임대") ? ` · ${kpi2.label} ${kpi2.value}` : ""}`.trim();
+  };
+
+  const formatRateBody = (r: TrendAnalysisDetail): string => {
+    const kpi1 = r.kpis[0];
+    const kpi2 = r.kpis[1];
+    const monthPrefix = r.periodLabel && r.periodLabel !== "집계 대기" ? `${r.periodLabel} ` : "";
+    return `${monthPrefix}${kpi1?.label ?? "기업 신규 대출금리"} ${kpi1?.value ?? ""}${kpi2 ? ` · ${kpi2.label} ${kpi2.value}` : ""}`.trim();
+  };
+
+  const unnumberedLines: string[] = [];
+  let leadSummaryLine = "";
+
+  if (isConfirmedZeroTx) {
+    // 무거래 권역(Claude·ChatGPT 2/3 합의 + 순차 재번호): 확정 공실 → 금리 → 확정 30일 거래 없음
+    if (vac) {
+      unnumberedLines.push(`[공실·임대] ${formatVacancyBody(vac)}`);
+    }
+    if (rate) {
+      unnumberedLines.push(`[금리·자금] ${formatRateBody(rate)}`);
+    }
+    const prevHint =
+      txRaw.kpis[0]?.deltaText &&
+      /직전/.test(txRaw.kpis[0].deltaText) &&
+      !/0건\s*·/.test(txRaw.kpis[0].deltaText)
+        ? ` · ${txRaw.kpis[0].deltaText}`
+        : "";
+    unnumberedLines.push(
+      `[거래] ${txRaw.periodLabel} 동안 집계된 통건물 거래 없음 (최근 30일 계약분은 법정 신고 기한 시차 미반영${prevHint})`,
     );
-  }
-  if (vac) {
-    const kpi1 = vac.kpis[0];
-    const kpi2 = vac.kpis[1];
-    lines.push(
-      `3) [공실·임대] ${vac.periodLabel} ${kpi1?.value ?? ""}${kpi1?.deltaText ? ` (${kpi1.deltaText})` : ""}${kpi2 && kpi2.label.includes("임대") ? ` · ${kpi2.label} ${kpi2.value}` : ""}`.trim(),
-    );
+  } else {
+    if (tx || py) {
+      const parts: string[] = [];
+      if (tx) {
+        const amtVal = tx.kpis[0]?.value ?? "";
+        const amtDeltaMatch = String(tx.kpis[0]?.deltaText ?? "").match(/\(([+-][\d,]+(?:억|만)\s*원)\)/);
+        const cntVal = tx.kpis[1]?.value ?? "";
+        const cntDeltaMatch = String(tx.kpis[1]?.deltaText ?? "").match(/대비\s*([+-]\d+건)/);
+        const deltaChips = [
+          amtDeltaMatch ? `직전 대비 ${amtDeltaMatch[1]}` : "",
+          cntDeltaMatch ? `건수 ${cntDeltaMatch[1]}` : cntVal ? `${cntVal}` : "",
+        ].filter(Boolean);
+        parts.push(
+          `${tx.periodLabel} 통건물 거래액 ${amtVal}${deltaChips.length > 0 ? `(${deltaChips.join(", ")})` : ""}`,
+        );
+        if (amtDeltaMatch && cntDeltaMatch) {
+          const amtNeg = amtDeltaMatch[1].startsWith("-");
+          const cntPos = cntDeltaMatch[1].startsWith("+") && cntDeltaMatch[1] !== "+0건";
+          if (amtNeg && cntPos) {
+            leadSummaryLine =
+              "대형 거래 기저효과로 총액은 줄었으나 거래 건수는 소폭 늘며 체결이 이어졌습니다.";
+          }
+        }
+      }
+      if (py) {
+        const pyLblRaw = String(py.kpis[0]?.label ?? "");
+        const basisNoun = pyLblRaw.includes("대지") ? "대지 평당가" : "연면적 평당가";
+        const cleanVal = String(py.kpis[0]?.value ?? "").trim();
+        parts.push(`${basisNoun} ${cleanVal}`);
+      }
+      unnumberedLines.push(`[거래·가격] ${parts.join(" · ")}`);
+    }
+    if (rate) {
+      unnumberedLines.push(`[금리·자금] ${formatRateBody(rate)}`);
+    }
+    if (vac) {
+      unnumberedLines.push(`[공실·임대] ${formatVacancyBody(vac)}`);
+    }
   }
 
-  if (lines.length === 0) {
+  if (unnumberedLines.length === 0) {
     return `[${regionLabel} 상업용 빌딩 시황] 현재 공식 원천 데이터 집계 대기 중입니다. 확정 수치 수신 후 안내드리겠습니다.`;
   }
 
+  const numberedLines = unnumberedLines.map((line, idx) => `${idx + 1}) ${line}`);
+
   return [
     `[${regionLabel} 상업용 빌딩 핵심 시황]`,
-    ...lines,
-    `※ 출처: 국토부 실거래가·한국은행 ECOS·한국부동산원 R-ONE (개별 매물 조건과 상이할 수 있음)`,
+    ...(leadSummaryLine ? [leadSummaryLine] : []),
+    ...numberedLines,
+    `※ 출처: 국토교통부 실거래가·한국은행 ECOS·한국부동산원 R-ONE (개별 매물 조건에 따라 상이)`,
   ].join("\n");
 }

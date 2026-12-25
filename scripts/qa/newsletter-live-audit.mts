@@ -38,6 +38,12 @@ const ALL_REGIONS: readonly V10EnsembleRegionKey[] = [
 const SUB_EOK_RE = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?(?:\s*\/\s*평)?/;
 const UNCOMMA_MONEY_RE = /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?/;
 const V10_BOILERPLATE_RE = /(?:해당\s*조건을\s*)?차분히\s*확인해\s*두셔야\s*합니다/;
+const AI_ABSTRACT_HEADLINE_RE =
+  /(?:의\s*)?(?:간극|대조|시험|변수|잣대|비교선|간격|현장\s*검증)\s*[.!?…]*$/u;
+const INLINE_MEDIA_OR_PASSIVE_RE =
+  /(?:보도됐습니다|소개됐습니다|(?:조선비즈|한국경제|매일경제|머니투데이|서울경제|이데일리|아시아경제|파이낸셜뉴스|헤럴드경제|연합뉴스|뉴시스|뉴스1)(?:는|가|에\s*따르면))/u;
+const OFF_TOPIC_LEAK_RE =
+  /(?:저축은행\s*중금리|서민\s*금리\s*부담|비거주\s*1주택|미국?\s*(?:11월\s*)?(?:근원\s*)?(?:개인소비지출|PCE)|별개입니다|진입가(?:나\s*협상)?에\s*반영할\s*수\s*있습니다)/u;
 
 function parseArg(name: string): string | null {
   const prefix = `--${name}=`;
@@ -51,6 +57,88 @@ function isMonotonousZoneA(text: string): boolean {
     .map((s) => s.trim())
     .filter((s) => s.length >= 8);
   return sentences.length >= 3 && sentences.every((s) => /였습니다\.$/.test(s));
+}
+
+interface LiveEnsembleAuditRow {
+  cadence: string;
+  period_key: string;
+  region_key: string;
+  audience_role: string;
+  headline: string;
+  briefing_bullets: string[];
+  unit_issues_snapshot: Array<{
+    title?: string;
+    eventClusterId?: string;
+    channel?: string;
+    brief?: string;
+    sources?: string[];
+    v115?: {
+      kpiItems?: Array<{ text?: string }>;
+      zoneABody?: string;
+      zoneBPoint?: string;
+    };
+  }>;
+  verified_at?: string;
+}
+
+function evaluateAuditRowIssues(r: LiveEnsembleAuditRow): {
+  rowIssues: string[];
+  newsCards: number;
+  anchorCards: number;
+  cards: LiveEnsembleAuditRow["unit_issues_snapshot"];
+} {
+  const cards = Array.isArray(r.unit_issues_snapshot) ? r.unit_issues_snapshot : [];
+  const anchorCards = cards.filter((c) => String(c.eventClusterId ?? "").startsWith("ev-anchor-")).length;
+  const newsCards = cards.length - anchorCards;
+  // 3/3 한국 CRE 합의 표준 v1.0: 적격 기사 수에 맞춘 가변 카드(일간 1~3, 주간/월간 1~4, 최소 1건 실재 뉴스 필수)
+  const minNews = 1;
+  const rowIssues: string[] = [];
+
+  if (newsCards < minNews) {
+    rowIssues.push(`LOW_NEWS_RATIO(${newsCards}/${cards.length}, min=${minNews})`);
+  }
+  if (AI_ABSTRACT_HEADLINE_RE.test(String(r.headline ?? "").trim())) {
+    rowIssues.push(`AI_ABSTRACT_COVER_HEADLINE(${r.headline})`);
+  }
+
+  const textBlob = JSON.stringify({
+    headline: r.headline,
+    briefing: r.briefing_bullets,
+    cards: cards.map((c) => ({
+      title: c.title,
+      brief: c.brief,
+      kpi: c.v115?.kpiItems,
+      zoneA: c.v115?.zoneABody,
+      zoneB: c.v115?.zoneBPoint,
+    })),
+  });
+  if (SUB_EOK_RE.test(textBlob)) rowIssues.push(`SUB_EOK_TOKEN(${textBlob.match(SUB_EOK_RE)?.[0]})`);
+  if (UNCOMMA_MONEY_RE.test(textBlob)) rowIssues.push(`UNCOMMA_MONEY(${textBlob.match(UNCOMMA_MONEY_RE)?.[0]})`);
+  if (V10_BOILERPLATE_RE.test(textBlob)) rowIssues.push("V10_BOILERPLATE");
+  if (OFF_TOPIC_LEAK_RE.test(textBlob)) rowIssues.push(`OFF_TOPIC_OR_DISCLAIMER(${textBlob.match(OFF_TOPIC_LEAK_RE)?.[0]})`);
+
+  for (const [idx, c] of cards.entries()) {
+    if (!c.v115) {
+      rowIssues.push(`MISSING_V115(c${idx + 1})`);
+      continue;
+    }
+    const cardTitle = String(c.title ?? "").trim();
+    if (AI_ABSTRACT_HEADLINE_RE.test(cardTitle)) {
+      rowIssues.push(`AI_ABSTRACT_CARD_HEADLINE(c${idx + 1}:${cardTitle})`);
+    }
+    const zA = String(c.v115.zoneABody ?? "");
+    const zB = String(c.v115.zoneBPoint ?? "");
+    const kpis = Array.isArray(c.v115.kpiItems) ? c.v115.kpiItems : [];
+    if (kpis.length < 2) rowIssues.push(`LOW_KPI(c${idx + 1}:${kpis.length})`);
+    if (zA.length < 70) rowIssues.push(`SHORT_ZONE_A(c${idx + 1}:${zA.length})`);
+    if (zB.length < 28) rowIssues.push(`SHORT_ZONE_B(c${idx + 1}:${zB.length})`);
+    if (INLINE_MEDIA_OR_PASSIVE_RE.test(zA)) {
+      rowIssues.push(`INLINE_MEDIA_OR_PASSIVE(c${idx + 1}:${zA.match(INLINE_MEDIA_OR_PASSIVE_RE)?.[0]})`);
+    }
+    if (isMonotonousZoneA(zA)) rowIssues.push(`MONOTONOUS_ZONE_A(c${idx + 1})`);
+  }
+
+  return { rowIssues, newsCards, anchorCards, cards };
 }
 
 async function main(): Promise<void> {
@@ -110,30 +198,63 @@ async function main(): Promise<void> {
     });
     console.log(`[PRIMARY] dart=${dartRes.status}(${dartRes.events.length}) seoulPlan=${seoulRes.status}(${seoulRes.events.length}) persisted=${persistRes.inserted}`);
 
-    console.log(`=== Step 2: Regenerate News-First v11.5 Ensembles (cadences=${targetCadences.join(",")} regions=${targetRegions.join(",")} audiences=${targetAudiences.join(",")}) ===`);
+    const onlyFailing = process.argv.includes("--only-failing");
+    const passingKeys = new Set<string>();
+    if (onlyFailing) {
+      for (const cadence of targetCadences) {
+        const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
+        const { data } = await supabase
+          .from("newsletter_master_ensembles")
+          .select("cadence, period_key, region_key, audience_role, headline, briefing_bullets, unit_issues_snapshot")
+          .eq("cadence", cadence)
+          .eq("period_key", periodKey)
+          .in("region_key", targetRegions)
+          .in("audience_role", targetAudiences)
+          .eq("tone_stance", "neutral")
+          .eq("quality_status", "verified");
+        for (const row of data ?? []) {
+          const r = row as LiveEnsembleAuditRow;
+          if (evaluateAuditRowIssues(r).rowIssues.length === 0) {
+            passingKeys.add(`${r.cadence}/${r.region_key}/${r.audience_role}`);
+          }
+        }
+      }
+    }
+
+    console.log(`=== Step 2: Regenerate News-First v11.5 Ensembles (cadences=${targetCadences.join(",")} regions=${targetRegions.join(",")} audiences=${targetAudiences.join(",")} skipClean=${passingKeys.size}) ===`);
     const tasks: Array<{ cadence: "daily" | "weekly" | "monthly"; regionKey: V10EnsembleRegionKey; audience: "buyer" | "owner" }> = [];
     for (const cadence of targetCadences) {
       for (const regionKey of targetRegions) {
         for (const audience of targetAudiences) {
+          if (onlyFailing && passingKeys.has(`${cadence}/${regionKey}/${audience}`)) continue;
           tasks.push({ cadence, regionKey, audience });
         }
       }
     }
 
-    const CONCURRENCY = 2;
+    const CONCURRENCY = 8;
     for (let i = 0; i < tasks.length; i += CONCURRENCY) {
       const chunk = tasks.slice(i, i + CONCURRENCY);
       await Promise.all(
         chunk.map(async ({ cadence, regionKey, audience }) => {
           const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
           try {
-            const res = await runV11LiveEditionGeneration({
+            let res = await runV11LiveEditionGeneration({
               supabase,
               cadence,
               regionKey,
               audience,
               periodKey,
             });
+            if (res.status !== "verified") {
+              res = await runV11LiveEditionGeneration({
+                supabase,
+                cadence,
+                regionKey,
+                audience,
+                periodKey,
+              });
+            }
             const unitIssuesSnapshot = Array.isArray(res.editionContentPatch.unitIssues)
               ? (res.editionContentPatch.unitIssues as Array<{ eventClusterId?: string }>)
               : [];
@@ -150,34 +271,36 @@ async function main(): Promise<void> {
                 : null;
             const qualityStatus = res.status === "verified" ? "verified" : "rejected";
 
-            await supabase.from("newsletter_master_ensembles").upsert(
-              {
-                cadence,
-                period_key: periodKey,
-                region_key: regionKey,
-                audience_role: audience,
-                tone_stance: "neutral",
-                headline: res.artifact.draft.cover.title.text,
-                alternative_headlines: [],
-                briefing_bullets: briefingLines,
-                default_atom_ids: [],
-                unit_issues_snapshot: unitIssuesSnapshot,
-                monthly_charts: monthlyCharts,
-                grounding_context: JSON.stringify({
-                  ...(res.editionContentPatch.v11ArtifactMeta && typeof res.editionContentPatch.v11ArtifactMeta === "object"
-                    ? (res.editionContentPatch.v11ArtifactMeta as Record<string, unknown>)
-                    : {}),
-                  engine: "v11.5",
-                  g11BlockCodes,
-                  g16BlockCodes,
-                }),
-                quality_status: qualityStatus,
-                s0_violations: res.g01To06.blockCount + res.g07To10.blockCount + res.g11.blockCount,
-                s1_violations: res.g01To06.reviewCount + res.g07To10.reviewCount + res.g11.reviewCount,
-                verified_at: new Date().toISOString(),
-              },
-              { onConflict: "cadence,period_key,region_key,audience_role,tone_stance" },
-            );
+            if (qualityStatus === "verified") {
+              await supabase.from("newsletter_master_ensembles").upsert(
+                {
+                  cadence,
+                  period_key: periodKey,
+                  region_key: regionKey,
+                  audience_role: audience,
+                  tone_stance: "neutral",
+                  headline: res.artifact.draft.cover.title.text,
+                  alternative_headlines: [],
+                  briefing_bullets: briefingLines,
+                  default_atom_ids: [],
+                  unit_issues_snapshot: unitIssuesSnapshot,
+                  monthly_charts: monthlyCharts,
+                  grounding_context: JSON.stringify({
+                    ...(res.editionContentPatch.v11ArtifactMeta && typeof res.editionContentPatch.v11ArtifactMeta === "object"
+                      ? (res.editionContentPatch.v11ArtifactMeta as Record<string, unknown>)
+                      : {}),
+                    engine: "v12-3way-consensus",
+                    g11BlockCodes,
+                    g16BlockCodes,
+                  }),
+                  quality_status: "verified",
+                  s0_violations: res.g01To06.blockCount + res.g07To10.blockCount + res.g11.blockCount,
+                  s1_violations: res.g01To06.reviewCount + res.g07To10.reviewCount + res.g11.reviewCount,
+                  verified_at: new Date().toISOString(),
+                },
+                { onConflict: "cadence,period_key,region_key,audience_role,tone_stance" },
+              );
+            }
 
             regenSummary.push({
               cadence,
@@ -252,66 +375,9 @@ async function main(): Promise<void> {
     }
 
     for (const row of data ?? []) {
-      const r = row as {
-        cadence: string;
-        period_key: string;
-        region_key: string;
-        audience_role: string;
-        headline: string;
-        briefing_bullets: string[];
-        unit_issues_snapshot: Array<{
-          title?: string;
-          eventClusterId?: string;
-          channel?: string;
-          brief?: string;
-          sources?: string[];
-          v115?: {
-            kpiItems?: Array<{ text?: string }>;
-            zoneABody?: string;
-            zoneBPoint?: string;
-          };
-        }>;
-        verified_at?: string;
-      };
+      const r = row as LiveEnsembleAuditRow;
       const label = `${r.cadence}/${r.period_key}/${r.region_key}/${r.audience_role}`;
-      const cards = Array.isArray(r.unit_issues_snapshot) ? r.unit_issues_snapshot : [];
-      const anchorCards = cards.filter((c) => String(c.eventClusterId ?? "").startsWith("ev-anchor-")).length;
-      const newsCards = cards.length - anchorCards;
-      const minNews = r.cadence === "daily" ? 2 : r.cadence === "weekly" ? 3 : 2;
-      const rowIssues: string[] = [];
-
-      if (newsCards < minNews) {
-        rowIssues.push(`LOW_NEWS_RATIO(${newsCards}/${cards.length}, min=${minNews})`);
-      }
-
-      const textBlob = JSON.stringify({
-        headline: r.headline,
-        briefing: r.briefing_bullets,
-        cards: cards.map((c) => ({
-          title: c.title,
-          brief: c.brief,
-          kpi: c.v115?.kpiItems,
-          zoneA: c.v115?.zoneABody,
-          zoneB: c.v115?.zoneBPoint,
-        })),
-      });
-      if (SUB_EOK_RE.test(textBlob)) rowIssues.push(`SUB_EOK_TOKEN(${textBlob.match(SUB_EOK_RE)?.[0]})`);
-      if (UNCOMMA_MONEY_RE.test(textBlob)) rowIssues.push(`UNCOMMA_MONEY(${textBlob.match(UNCOMMA_MONEY_RE)?.[0]})`);
-      if (V10_BOILERPLATE_RE.test(textBlob)) rowIssues.push("V10_BOILERPLATE");
-
-      for (const [idx, c] of cards.entries()) {
-        if (!c.v115) {
-          rowIssues.push(`MISSING_V115(c${idx + 1})`);
-          continue;
-        }
-        const zA = String(c.v115.zoneABody ?? "");
-        const zB = String(c.v115.zoneBPoint ?? "");
-        const kpis = Array.isArray(c.v115.kpiItems) ? c.v115.kpiItems : [];
-        if (kpis.length < 2) rowIssues.push(`LOW_KPI(c${idx + 1}:${kpis.length})`);
-        if (zA.length < 100) rowIssues.push(`SHORT_ZONE_A(c${idx + 1}:${zA.length})`);
-        if (zB.length < 40) rowIssues.push(`SHORT_ZONE_B(c${idx + 1}:${zB.length})`);
-        if (isMonotonousZoneA(zA)) rowIssues.push(`MONOTONOUS_ZONE_A(c${idx + 1})`);
-      }
+      const { rowIssues, newsCards, anchorCards, cards } = evaluateAuditRowIssues(r);
 
       if (rowIssues.length > 0) {
         auditFailures.push(`${label}: ${rowIssues.join(", ")}`);

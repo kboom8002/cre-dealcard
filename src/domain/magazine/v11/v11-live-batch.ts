@@ -76,14 +76,35 @@ function resolvePeriodBounds(cadence: "daily" | "weekly" | "monthly", kstToday: 
 
 const OFF_TOPIC_NEWS_RE = /(카드사|무이자\s*할부|가스라이팅|민법\s*개정|나랏빚|세종\s*이전|반도체\s*호황|원\/달러\s*환율|증시|코스피|비트코인|노사\s*합의|노사.*임금|임금.*인상|파업\s*철회|열차\s*운행)/;
 const HARD_OFF_TOPIC_LABOR_RE = /(?:노사.*(?:합의|임금|협상|파업|교섭)|임금\s*(?:\d+(?:\.\d+)?%\s*)?인상|단체협약|호봉\s*인상|파업\s*철회|열차\s*운행)/;
+const HARD_OFF_TOPIC_PERSONAL_CREDIT_RE =
+  /(?:저축은행\s*중금리|중금리\s*대출\s*상한|서민\s*금리|서민\s*금융|햇살론|사잇돌|카드론|현금서비스|가계\s*신용대출|소액\s*생계비\s*대출|법정\s*최고금리)/;
+const HARD_OFF_TOPIC_HOUSING_TAX_ONLY_RE =
+  /(?:비거주\s*1주택|실거주\s*1주택|1주택자?\s*종부세|다주택자?\s*(?:종부세|양도세|중과)|아파트\s*(?:종부세|양도세|보유세)|주택분\s*종부세)/;
+const HARD_OFF_TOPIC_UNLINKED_FOREIGN_INFLATION_RE =
+  /(?:미\s*PCE|미국\s*PCE|미국\s*개인소비지출|미\s*소비자물가|미국\s*소비자물가|미\s*근원\s*물가|RP\s*매각|환매조건부채권\s*매각)/;
+const EXPLICIT_CRE_OVERRIDE_RE =
+  /(?:상업용\s*부동산|상업용\s*빌딩|꼬마빌딩|근생빌딩|오피스\s*(?:빌딩|매매|거래|공실|시장)|별도합산|기업\s*담보대출|사옥\s*(?:매각|매입|인수|신축|임대|거래|개발))/;
 const EXPLICIT_HQ_DEAL_RE = /사옥\s*(?:매각|매입|인수|신축|임대|거래|개발)/;
 const CRE_HIGH_SIGNAL_RE = /(빌딩|상가|오피스|호텔|공실|임대|리모델링|재건축|지구단위|매각|통건물|국고채|기준금리|일본은행|대출금리|종부세|별도합산|감정평가|상속|증여|토지|개발|복합시설|터미널|사옥|경매|공매|유찰)/;
 
 export function isHighValueCreNews(row: RawNewsRow): boolean {
-  const text = `${row.title ?? ""} ${row.summary ?? ""}`.trim();
+  const title = String(row.title ?? "").trim();
+  const text = `${title} ${row.summary ?? ""}`.trim();
   if (!text) return false;
-  // 순수 노사·임금 합의 기사는 '서울사옥'·'부동산' 부속 키워드가 있어도 무조건 차단
-  if (HARD_OFF_TOPIC_LABOR_RE.test(text) && !EXPLICIT_HQ_DEAL_RE.test(String(row.title ?? ""))) {
+  // 1) 순수 노사·임금 합의 기사는 '서울사옥'·'부동산' 부속 키워드가 있어도 무조건 차단
+  if (HARD_OFF_TOPIC_LABOR_RE.test(text) && !EXPLICIT_HQ_DEAL_RE.test(title)) {
+    return false;
+  }
+  // 2) 서민·개인 중금리 신용대출(예: 저축은행 중금리 대출 상한 15.97%) 하드 차단
+  if (HARD_OFF_TOPIC_PERSONAL_CREDIT_RE.test(text) && !EXPLICIT_CRE_OVERRIDE_RE.test(title)) {
+    return false;
+  }
+  // 3) 상업용 부속토지 별도합산과 무관한 순수 주택(1주택·아파트) 종부세·양도세 기사 하드 차단
+  if (HARD_OFF_TOPIC_HOUSING_TAX_ONLY_RE.test(text) && !EXPLICIT_CRE_OVERRIDE_RE.test(text)) {
+    return false;
+  }
+  // 4) 국내 상업용 빌딩 자금조달·수익률 직접 고리가 없는 해외 일반 물가(미 PCE 등) 단신 차단
+  if (HARD_OFF_TOPIC_UNLINKED_FOREIGN_INFLATION_RE.test(text) && !EXPLICIT_CRE_OVERRIDE_RE.test(text)) {
     return false;
   }
   if (OFF_TOPIC_NEWS_RE.test(text) && !/(빌딩|상가|오피스|호텔|공실|통건물|부동산|재건축|종부세)/.test(text)) {
@@ -240,8 +261,9 @@ export function selectCadenceBlueprintFacts(
     String(c.leadFact.asset ?? "").startsWith("regional_anchor_");
   const isProvCand = (c: (typeof rankedSelected)[number]): boolean =>
     normalizeV11RegionKey(c.leadFact.region) === "provincial";
+  // 수도권 7대 권역뿐 아니라 서울 전체(seoul_all -> all) 호에서도 비수도권 지엽 상가(세종 한솔동 등) 기사를 편성하지 않음
   const isNewsCand = (c: (typeof rankedSelected)[number]): boolean =>
-    !isAnchorCand(c) && !(targetNorm !== "all" && isProvCand(c));
+    !isAnchorCand(c) && !(targetNorm !== "other" && isProvCand(c));
 
   const takeFirst = (
     predicate: (c: (typeof rankedSelected)[number]) => boolean,
@@ -261,17 +283,17 @@ export function selectCadenceBlueprintFacts(
     // Slot 2: 2nd distinct real news story (distinct channel preferred)
     takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
       takeFirst((c) => isNewsCand(c));
-    // Slot 3: 3rd diverse real news OR 1 triggered 'lead' anchor (only when >=2 real news exist)
+    // Slot 3: 3rd diverse real news OR 1 triggered 'lead' anchor (가변 카드 원칙: 적격 뉴스가 1~2장뿐이면 억지 패딩 금지)
     if (chosen.filter(isNewsCand).length >= 2) {
       takeFirst((c) => isAnchorCand(c) && c.leadFact.comparisonMode === "lead") ||
         takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
-        takeFirst((c) => isNewsCand(c)) ||
-        takeFirst((c) => isAnchorCand(c));
+        takeFirst((c) => isNewsCand(c));
     } else {
-      takeFirst((c) => isNewsCand(c)) || takeFirst((c) => isAnchorCand(c));
+      takeFirst((c) => isNewsCand(c)) ||
+        takeFirst((c) => isAnchorCand(c) && c.leadFact.comparisonMode === "lead");
     }
   } else if (cadence === "weekly") {
-    // Weekly: 3 real CRE news stories (distinct channels preferred) + max 1 regional data anchor (or 4th news)
+    // Weekly: 2~3 real CRE news stories (distinct channels preferred) + max 1 regional data anchor (가변 2~4장)
     takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
       takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
       takeFirst((c) => isNewsCand(c));
@@ -283,11 +305,10 @@ export function selectCadenceBlueprintFacts(
       takeFirst((c) => isAnchorCand(c) && c.leadFact.comparisonMode === "lead") ||
         takeFirst((c) => isNewsCand(c) && !chosen.some((x) => x.channel === c.channel)) ||
         takeFirst((c) => isNewsCand(c)) ||
-        takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx") ||
-        takeFirst((c) => isAnchorCand(c));
+        takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx");
     }
   } else {
-    // Monthly: 2–3 key real CRE news stories + 1–2 chart-paired regional anchors
+    // Monthly: 2–3 key real CRE news stories + 1–2 chart-paired regional anchors (가변 2~4장)
     takeFirst((c) => isNewsCand(c) && isRegionalMatch(c, targetNorm)) ||
       takeFirst((c) => isNewsCand(c) && c.channel === "real_estate") ||
       takeFirst((c) => isNewsCand(c));
@@ -297,22 +318,15 @@ export function selectCadenceBlueprintFacts(
       takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx");
     takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_tx") ||
       takeFirst((c) => isAnchorCand(c) && c.leadFact.asset === "regional_anchor_finance") ||
-      takeFirst((c) => isNewsCand(c)) ||
-      takeFirst((c) => isAnchorCand(c));
+      takeFirst((c) => isNewsCand(c));
   }
 
-  // Emergency low-news floor: fill remaining slots preferring non-provincial metro/'all' facts first.
-  for (const c of rankedSelected) {
-    if (chosen.length >= target) break;
-    if (usedEventIds.has(c.eventId)) continue;
-    if (targetNorm !== "all" && isProvCand(c)) continue;
-    chosen.push(c);
-    usedEventIds.add(c.eventId);
-  }
-  if (chosen.length < 2) {
+  // 적격 뉴스가 0건인 비상 저뉴스 상황에서만 비지방(non-provincial) 확정 공공통계 앵커 1~2장으로 방어(비수도권 지엽 기사 억지 채움 금지)
+  if (chosen.length === 0) {
     for (const c of rankedSelected) {
-      if (chosen.length >= target) break;
+      if (chosen.length >= 2) break;
       if (usedEventIds.has(c.eventId)) continue;
+      if (targetNorm !== "other" && isProvCand(c)) continue;
       chosen.push(c);
       usedEventIds.add(c.eventId);
     }
@@ -661,9 +675,9 @@ export async function runV11LiveEditionGeneration(
       String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
     if (!body) continue;
     const list = clusterSnippets.get(clusterKey) ?? [];
-    const pubPrefix = r.source ? `[${r.source}] ` : "";
+    // 본문 내 언론사명('조선비즈는 보도했습니다' 등) 유입을 막기 위해 취재 요지에는 매체명 접두사를 붙이지 않음(출처는 하단 sourceRefs로 자동 분리)
     if (!list.some((existing) => existing.includes(body.slice(0, 45)))) {
-      list.push(`${pubPrefix}${body}`);
+      list.push(body);
     }
     clusterSnippets.set(clusterKey, list);
   }

@@ -74,7 +74,7 @@ export const llmWholeEditionOutputSchema = z.object({
     titleChunks: z.array(z.string().min(1)).min(1).max(3).optional(),
     lead: z.string().min(1),
   }),
-  briefing: z.array(z.string().min(1)).length(3),
+  briefing: z.array(z.string().min(1)).min(1).max(3),
   teaser: z.object({
     title: z.string().min(1),
     bullets: z.array(z.string().min(1)).min(1).max(3),
@@ -319,7 +319,6 @@ export async function writeWholeEditionV115(
           region: f.region,
           place: f.place,
           asset: f.asset,
-          publisher: src?.publisher,
           publishedDate: src?.publishedAt.slice(0, 10),
           metric: f.metric,
           denominator: f.denominator,

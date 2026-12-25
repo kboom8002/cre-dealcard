@@ -611,7 +611,11 @@ export async function POST(req: NextRequest) {
       : {}),
     ...(ledgerConflictCandidate ? { ledgerConflictCandidate } : {}),
     ledgerApplied,
-    handoverNote: "",
+    handoverNote: /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(memoText)
+      ? "잔금 시 전 층 명도"
+      : /전\s*층\s*명도\s*완료/.test(memoText)
+        ? "전 층 명도 완료"
+        : "",
     axiosHighlights,
     photoNames: [],
     rentRoll: rentRollScaffold,

@@ -51,6 +51,7 @@ export interface ExtractedMemoFacts {
   remodelingYear?: number;
   roadContact?: string;
   roadWidthMeters?: number;
+  stationName?: string;
   subwayWalkMinutes?: number;
   floorsLabel?: string;
   zoning?: string;
@@ -59,6 +60,8 @@ export interface ExtractedMemoFacts {
   hasElevator?: boolean;
   occupancyStatus?: string;
   anchorCategory?: string;
+  totalMonthlyRentManwon?: number;
+  totalMonthlyRentBand?: string;
   farPotential?: string;
   landUnitPriceHint?: string;
   memoSummary?: string;
@@ -154,7 +157,11 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     }
   }
 
+  const stationWalkMatch = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
   const walkMatch = text.match(/도보\s*(\d{1,2})\s*분/);
+  if (stationWalkMatch && !/(?:지역|권역|구역|영역|광역|전역|내역)$/.test(stationWalkMatch[1])) {
+    facts.stationName = stationWalkMatch[1];
+  }
   if (walkMatch) {
     const mins = parseInt(walkMatch[1], 10);
     if (mins > 0 && mins <= 30) {
@@ -232,10 +239,18 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.occupancyStatus = /(?:지하\s*\d+|B\d)/i.test(text) && !/지하\s*.*임대/.test(text)
       ? "지상 임대층 만실"
       : "전 층 만실";
-  } else if (/전\s*층\s*명도\s*완료|즉시\s*입주/.test(text)) {
+  } else if (/잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(text)) {
+    facts.occupancyStatus = /즉시\s*입주/.test(text)
+      ? "잔금 시 전층 명도·즉시 입주"
+      : "잔금 시 전층 명도";
+  } else if (/잔금\s*시[^\n,/]*명도/.test(text)) {
+    facts.occupancyStatus = "잔금 시 명도 조건";
+  } else if (/(?:전\s*층\s*)?명도\s*완료/.test(text)) {
     facts.occupancyStatus = "전층 명도 완료·즉시 입주";
-  } else if (/명도\s*(?:가능|협의)/.test(text)) {
+  } else if (/명도\s*(?:가능|협의|예정|조건)/.test(text)) {
     facts.occupancyStatus = "명도 조건 협의";
+  } else if (/즉시\s*입주/.test(text)) {
+    facts.occupancyStatus = "즉시 입주 가능";
   } else if (/만실|공실\s*없/.test(text)) {
     facts.occupancyStatus = /(?:지하\s*\d+|B\d)/i.test(text) && !/지하\s*.*임대/.test(text)
       ? "지상 임대층 현재 만실 운영 중"
@@ -291,8 +306,18 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     }
   }
 
+  const rentSum = sumMemoMonthlyRentManwon(text);
+  if (rentSum.totalMonthlyRentManwon > 0) {
+    facts.totalMonthlyRentManwon = rentSum.totalMonthlyRentManwon;
+    facts.totalMonthlyRentBand = formatBandedMonthlyRent(rentSum.totalMonthlyRentManwon);
+  }
+
   if (cleanedSummary) {
-    facts.memoSummary = cleanedSummary;
+    const rentSumHint =
+      rentSum.clauseCount >= 2 && facts.totalMonthlyRentBand
+        ? ` [전 층 계약 월세 합계 ${facts.totalMonthlyRentBand}]`
+        : "";
+    facts.memoSummary = `${cleanedSummary}${rentSumHint}`.trim();
   }
 
   return facts;
@@ -503,6 +528,97 @@ function formatBandedMonthlyRent(totalMan: number): string {
   }
   const fiftyMan = Math.max(100, Math.floor(totalMan / 100) * 100);
   return `${fiftyMan.toLocaleString("ko-KR")}만원대`;
+}
+
+/**
+ * 다층 임대 메모에서 모든 계약 월세(만원)를 정직하게 합산한다.
+ * - `4~5층 사무실 보증금 6천 월세 480만` 같은 묶음 층 계약은 1회만 더한다.
+ * - `3층 의원 전세 4억` 등 전세금·보증금·매매가는 월세 합산에서 엄격히 제외한다(임의 전환율 환산 금지).
+ * - 명시적인 `총 월세 / 월세 합계 / 합산 월세`가 있으면 개별 층과의 이중 합산을 막기 위해 명시 합계를 우선한다.
+ */
+export function sumMemoMonthlyRentManwon(memoText: string): {
+  clauseCount: number;
+  totalMonthlyRentManwon: number;
+  tenantCategories: string[];
+} {
+  const text = String(memoText ?? "").trim();
+  if (!text) return { clauseCount: 0, totalMonthlyRentManwon: 0, tenantCategories: [] };
+
+  const explicitTotalMatch = text.match(
+    /(?:월세\s*(?:총액|합계|총합|합산)|(?:총|합계|합산|전체)\s*(?:계약\s*)?(?:월\s*임대료|월세))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
+  );
+  const categories = new Set<string>();
+  const collectCategories = (src: string) => {
+    for (const [re, label] of [
+      [/카페|커피|베이커리/, "카페"],
+      [/학원|교습소/, "학원"],
+      [/병의원|병원|의원|치과|피부과|클리닉|약국/, "의원"],
+      [/사무실|사무소|오피스|법인/, "사무실"],
+      [/식당|음식점|레스토랑/, "식당"],
+      [/편의점|마트|소매/, "매장"],
+    ] as const) {
+      if (re.test(src)) categories.add(label);
+    }
+  };
+  collectCategories(text);
+
+  if (explicitTotalMatch) {
+    const explicitNum =
+      parseLooseKoreanAmountManwon(explicitTotalMatch[1]) ??
+      (() => {
+        const plain = parseFloat(explicitTotalMatch[1].replace(/,/g, "").trim());
+        return Number.isFinite(plain) && plain > 0 ? Math.round(plain) : null;
+      })();
+    if (explicitNum && explicitNum > 0) {
+      return {
+        clauseCount: 1,
+        totalMonthlyRentManwon: explicitNum,
+        tenantCategories: [...categories],
+      };
+    }
+  }
+
+  const segments = text
+    .split(/\n+|\/|;|,(?!\d{3}\b)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  let total = 0;
+  let clauseCount = 0;
+  for (const seg of segments) {
+    // 전세 단독 행(월세 토큰 없음) 또는 시세/예상 가정 문구는 제외
+    if (/전세/.test(seg) && !/(?:월세|월\s*임대료|보\s*[\d,.]+\s*\/\s*월)/.test(seg)) {
+      continue;
+    }
+    if (/(?:예상\s*월세|전환\s*시\s*월세|추정\s*월세)/.test(seg)) {
+      continue;
+    }
+    // 패턴 A: '보 3,000 / 월 650' 또는 '보증금 1억 월세 650만' 또는 '월세 480만'
+    const rentMatches = Array.from(
+      seg.matchAll(
+        /(?:계약\s*월세|월\s*임대료|월세|(?<=보[\d,.\s억천만]+\/\s*)월|(?<=\s|^)월(?=\s*\d[\d,.]*\s*(?:억|천|만)))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+      ),
+    );
+    for (const rm of rentMatches) {
+      const rawToken = rm[1].trim();
+      const parsed =
+        parseLooseKoreanAmountManwon(rawToken) ??
+        (() => {
+          const plain = parseFloat(rawToken.replace(/,/g, ""));
+          return Number.isFinite(plain) && plain > 0 && plain < 100000 ? Math.round(plain) : null;
+        })();
+      if (parsed && parsed > 0) {
+        total += parsed;
+        clauseCount += 1;
+      }
+    }
+  }
+
+  return {
+    clauseCount,
+    totalMonthlyRentManwon: total,
+    tenantCategories: [...categories],
+  };
 }
 
 function parseLooseKoreanAmountManwon(rawAmt: string): number | null {
@@ -1110,9 +1226,70 @@ export function parseMemoIntoCard4(
     return banded;
   };
 
+  const rentSumInfo = sumMemoMonthlyRentManwon(text);
+  const hasMultiFloorRent =
+    rentSumInfo.clauseCount >= 2 && rentSumInfo.totalMonthlyRentManwon > 0;
+  const stationWalkInMemo = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
+  const parkingInMemo = text.match(/((?:자주식|기계식)\s*)?주차\s*(?:[:：]?\s*)?(?:약\s*)?(\d{1,3})\s*대/);
+  const hasCompletionHandover = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(text);
+
   const candidatePoints: string[] = [];
+  // 1) 다층 임대 매물: 1층 월세만 읽지 않고 전 층 합산 월세 및 업종 분산·역 도보 분을 최우선 배치
+  if (hasMultiFloorRent && !isCaGatedPrimeAsset) {
+    const sumBand = formatBandedMonthlyRent(rentSumInfo.totalMonthlyRentManwon);
+    candidatePoints.push(
+      repairDealCardLine(`계약 월세 합계 ${sumBand} 임대차 승계`, {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+      }),
+    );
+    if (rentSumInfo.tenantCategories.length >= 2) {
+      const catLine = `${rentSumInfo.tenantCategories.slice(0, 4).join("·")} 업종 분산 운영`;
+      candidatePoints.push(
+        repairDealCardLine(catLine, { max: DEAL_CARD_ONE_LINE_POINT_MAX }),
+      );
+    }
+  }
+  // 2) 사옥·명도 시제 정직 보존: '잔금 시 전층 명도'를 절대 '전층 명도 완료'로 앞당기지 않음
+  if (hasCompletionHandover) {
+    candidatePoints.push(
+      repairDealCardLine("잔금 시 전층 명도, 바로 입주 가능", {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+      }),
+    );
+  }
+  // 3) 지하철역 도보 시간(분) 및 주차 대수가 뒤쪽 절(break 이후)에 있어도 누락되지 않도록 우선 보존
+  if (stationWalkInMemo && !/(?:지역|권역|구역|영역|광역|전역|내역)$/.test(stationWalkInMemo[1])) {
+    const walkLine =
+      parkingInMemo && posture === "owner_occupied"
+        ? bandPublicSpecClauseForBlindCard(
+            `${stationWalkInMemo[1]} 도보 ${stationWalkInMemo[2]}분, ${parkingInMemo[0].trim()}`,
+            { isCaGatedPrimeAsset },
+          )
+        : `${stationWalkInMemo[1]} 도보 ${stationWalkInMemo[2]}분 역세권`;
+    const repairedWalk = repairDealCardLine(walkLine, { max: DEAL_CARD_ONE_LINE_POINT_MAX });
+    if (repairedWalk && !candidatePoints.includes(repairedWalk)) {
+      candidatePoints.push(repairedWalk);
+    }
+  } else if (parkingInMemo) {
+    const bandedPark = bandPublicSpecClauseForBlindCard(parkingInMemo[0].trim(), {
+      isCaGatedPrimeAsset,
+    });
+    const repairedPark = repairDealCardLine(bandedPark, { max: DEAL_CARD_ONE_LINE_POINT_MAX });
+    if (repairedPark && !candidatePoints.includes(repairedPark)) {
+      candidatePoints.push(repairedPark);
+    }
+  }
+
   for (const rawClause of rawClauses) {
     if (/(?:입점|임차|계약)\s*(?:협의\s*중|추진\s*중|타진\s*중)/.test(rawClause)) {
+      continue;
+    }
+    // 다층 월세가 이미 합산 반영된 경우 개별 층('1층 카페 보증금 1억 월세 650만' 등) 부분 월세 조각은 건너뜀
+    if (
+      hasMultiFloorRent &&
+      /(?:[1-9]\s*(?:~\s*[1-9])?\s*층|지하\s*\d+층)/.test(rawClause) &&
+      /(?:월세|월\s*임대료|보증금|전세)/.test(rawClause)
+    ) {
       continue;
     }
     const clause = compactRentClause(rawClause);
@@ -1196,16 +1373,16 @@ export function parseMemoIntoCard4(
   const memoHasRentFree = /(?:렌트프리|무상\s*임대|임대료\s*면제)/.test(text);
   if (memoHasJeonse || memoHasRentFree) {
     const hasConstraintInCandidates = candidatePoints.some((pt) =>
-      /전세|렌트프리|무상\s*임대/.test(pt),
+      /전세|렌트프리|무상\s*임대|월세\s*전환/.test(pt),
     );
     if (!hasConstraintInCandidates) {
       const constraintLine =
         memoHasJeonse && memoHasRentFree
-          ? "일부 층 전세 및 무상임대 조건 포함"
+          ? "전세 층 월세 전환 협의·연 1개월 무상"
           : memoHasJeonse
-            ? "일부 층 전세 계약 포함 (보증금 승계)"
-            : "일부 호실 무상임대(렌트프리) 조건 포함";
-      if (candidatePoints.length >= 3) {
+            ? "전세 층 재계약 시 월세 전환 협의 여지"
+            : "일부 층 무상임대(렌트프리) 조건 반영";
+      if (candidatePoints.length >= 2) {
         candidatePoints.splice(2, 0, constraintLine);
       } else {
         candidatePoints.push(constraintLine);
@@ -2012,10 +2189,10 @@ export function ensureMemoLeaseConstraintsInPoints(
 
   const constraintLine =
     hasMemoJeonse && hasMemoRentFree
-      ? "일부 전세·무상임대 조건 포함"
+      ? "전세 층 월세 전환 협의·무상임대 조건"
       : needsJeonse
-        ? "일부 층 전세 계약 포함"
-        : "일부 호실 무상임대 조건 포함";
+        ? "전세 층 재계약 시 월세 전환 협의 여지"
+        : "일부 층 무상임대(렌트프리) 조건 반영";
 
   const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
   const jeonseIdx = nextPts.findIndex((p) => /전세/.test(p));

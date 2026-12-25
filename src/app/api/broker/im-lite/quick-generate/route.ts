@@ -361,12 +361,64 @@ export async function POST(req: NextRequest) {
     officialLandPriceWonSqm,
   } = specs;
 
-  const resolvedTitle = title || buildingName || `${derivedRegion} 근생빌딩`;
+  const earlyDcDraft = (preResolvedDealCardWs?.draftPayload as Record<string, unknown> | null) ?? null;
+  const linkedMemoText =
+    [
+      (body as Record<string, unknown>)?.memoText,
+      (body as Record<string, unknown>)?.label,
+      earlyDcDraft?.memoText,
+      earlyDcDraft?.memo,
+      earlyDcDraft?.rawMemo,
+      earlyDcDraft?.pairedMemoText,
+    ]
+      .map((s) => (typeof s === 'string' ? s.trim() : ''))
+      .find(Boolean) || '';
+
+  const fallbackImTitle = (() => {
+    const p = String(posture || '').trim().toLowerCase();
+    if (p === 'development') {
+      const hasSt = /역세권|초역세권|역\s*도보/.test(linkedMemoText);
+      const hasCr = /코너|각지/.test(linkedMemoText);
+      if (hasSt && hasCr) return `${derivedRegion} 역세권 코너 신축부지`;
+      if (hasCr) return `${derivedRegion} 코너 신축부지`;
+      if (hasSt) return `${derivedRegion} 역세권 신축부지`;
+      return `${derivedRegion} 신축부지`;
+    }
+    if (p === 'owner_occupied' || p === 'owner_occupier') {
+      return `${derivedRegion} 단독 사옥 빌딩`;
+    }
+    return `${derivedRegion} 근생빌딩`;
+  })();
+  const resolvedTitle =
+    (typeof title === 'string' && title.trim()) ||
+    (typeof buildingName === 'string' && buildingName.trim()) ||
+    fallbackImTitle;
   const effectiveMonthlyRentManwon = totalMonthlyRentManwon > 0 ? totalMonthlyRentManwon : 0;
   const effectiveDepositManwon = totalDepositManwon > 0 ? totalDepositManwon : 0;
 
-  const { parsedExtras, closingLine, defaultPoints } = resolveBrokerCopyAndDefaultPoints({
+  const memoParkingFallback = (() => {
+    const pm = linkedMemoText.match(/주차\s*(?:[:：]?\s*)?(?:약\s*)?(?:자주식\s*|기계식\s*)?(\d{1,3})\s*대/);
+    return pm ? Number(pm[1]) : 0;
+  })();
+  const effectiveParkingSpaces = parkingSpaces > 0 ? parkingSpaces : memoParkingFallback;
+  const effectiveHandoverNote =
+    (typeof handoverNote === 'string' && handoverNote.trim()) ||
+    (/잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(linkedMemoText)
+      ? '잔금 시 전 층 명도'
+      : /전\s*층\s*명도\s*완료/.test(linkedMemoText)
+        ? '전 층 명도 완료'
+        : handoverNote);
+
+  const {
+    parsedExtras,
+    closingLine,
+    defaultPoints,
+    memoStationName,
+    memoStationWalkMin,
+  } = resolveBrokerCopyAndDefaultPoints({
     body,
+    posture,
+    linkedMemoText,
     brokerExtras,
     existingSsot,
     safeRentRoll,
@@ -375,6 +427,11 @@ export async function POST(req: NextRequest) {
     effectiveMonthlyRentManwon,
     effectiveDepositManwon,
     effectiveLandSqm: specs.effectiveLandSqm,
+    effectiveGfaSqm,
+    effectiveFloorsAbove,
+    effectiveFloorsBelow,
+    parkingSpaces: effectiveParkingSpaces,
+    handoverNote: effectiveHandoverNote,
     priceNum,
   });
 
@@ -495,7 +552,7 @@ export async function POST(req: NextRequest) {
     floors_below: effectiveFloorsBelow,
     building_coverage_ratio_pct: bcrPct,
     floor_area_ratio_pct: farPct,
-    parking_spaces: parkingSpaces,
+    parking_spaces: effectiveParkingSpaces,
     elevators,
     completion_date: effectiveCompletionDate,
     monthly_rent_total_manwon: effectiveMonthlyRentManwon,
@@ -560,7 +617,7 @@ export async function POST(req: NextRequest) {
     bcrPct,
     rawFarPct,
     farPct,
-    parkingSpaces,
+    parkingSpaces: effectiveParkingSpaces,
     elevators,
     rawMainPurposeInput,
     effectiveOfficialLandPriceWonSqm,
@@ -568,7 +625,7 @@ export async function POST(req: NextRequest) {
     vacancyPct,
     capRatePct: basicImDoc.facts.valuation.capRatePct,
     grossYieldPct: basicImDoc.facts.valuation.grossYieldPct,
-    handoverNote,
+    handoverNote: effectiveHandoverNote,
     closingLine,
     legacyPosture,
     existingSsot,
@@ -581,6 +638,12 @@ export async function POST(req: NextRequest) {
     liveDbComps,
     parsedExtras,
   });
+  if (memoStationName && !ssotSummary.station_name) {
+    ssotSummary.station_name = memoStationName;
+  }
+  if (memoStationWalkMin && !ssotSummary.station_walk_min) {
+    ssotSummary.station_walk_min = memoStationWalkMin;
+  }
 
   const nowIso = new Date().toISOString();
   const mergedEnrichment =
@@ -611,7 +674,7 @@ export async function POST(req: NextRequest) {
     ssotSummary,
     mergedEnrichment,
     normalizedAxiosHighlights,
-    handoverNote,
+    handoverNote: effectiveHandoverNote,
     canonicalUse,
     derivedRegion,
     exactEokDisplay,
@@ -619,7 +682,7 @@ export async function POST(req: NextRequest) {
     effectiveLandSqm,
     effectiveGfaSqm,
     effectiveZoning,
-    parkingSpaces,
+    parkingSpaces: effectiveParkingSpaces,
     elevators,
     defaultPoints,
     defaultPhotos,

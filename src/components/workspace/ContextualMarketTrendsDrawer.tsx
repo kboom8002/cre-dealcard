@@ -300,7 +300,18 @@ export function ContextualMarketTrendsDrawer({
 
   if (!open) return null;
 
-  const displayItems = (sheet?.items ?? []).slice(0, 4);
+  const rawItems = (sheet?.items ?? []).slice(0, 4);
+  const isConfirmedZeroTxSheet = rawItems.some(
+    (it) => it.topicKey === "tx_concentration" && it.availabilityState === "no_data",
+  );
+  const displayItems = isConfirmedZeroTxSheet
+    ? [
+        ...rawItems.filter(
+          (it) => it.topicKey === "vacancy_compare" || it.topicKey === "bok_rates",
+        ),
+        ...rawItems.filter((it) => it.topicKey === "tx_concentration"),
+      ]
+    : rawItems;
   const fullTrendsHref = `/broker/w/trends?region=${encodeURIComponent(selectedRegion)}&dest=${encodeURIComponent(workspace)}`;
 
   return (
