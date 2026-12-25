@@ -1363,6 +1363,24 @@ export function ImEditorPanels({
                 >
                   {resolvedDisclosure.hideBuildingName ? "건물명: 비공개" : "건물명: 제목 공개"}
                 </button>
+                <button
+                  type="button"
+                  data-testid="im-disclosure-owner-contact-toggle"
+                  aria-pressed={Boolean(resolvedDisclosure.hideOwnerContact)}
+                  onClick={() =>
+                    onChangeDisclosurePolicy({
+                      ...resolvedDisclosure,
+                      hideOwnerContact: !resolvedDisclosure.hideOwnerContact,
+                    })
+                  }
+                  className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
+                    resolvedDisclosure.hideOwnerContact
+                      ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
+                      : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
+                  }`}
+                >
+                  {resolvedDisclosure.hideOwnerContact ? "소유주 연락처: 숨김" : "소유주 연락처 숨기기"}
+                </button>
               </div>
             </div>
           )}

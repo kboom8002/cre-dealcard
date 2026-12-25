@@ -407,7 +407,7 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
       { raw_input: '연 임대료 절감액 약 7.5억원, 자가전환 손익분기 약 4.2년' },
     );
     const metrics = summary.metrics as Array<{ label: string; value: string; sub?: string }>;
-    expect(metrics.find((m) => m.label === '대지 평당 매매가')?.value).toBe('12,757만 원/평');
+    expect(metrics.find((m) => m.label === '대지 평당 매매가')?.value).toBe('12,757\u00A0만원/평');
     expect(metrics.find((m) => m.label === '예상 초기 자기자본')?.value).toBe('약 104.7억 원');
     expect(metrics.find((m) => m.label === '예상 초기 자기자본')?.sub).toContain('LTV 60%');
     expect(metrics.filter((m) => m.value.includes('230억'))).toHaveLength(1);
@@ -451,7 +451,7 @@ describe('Wave 4 — 3-Frontier Council Consensus & Critical Remediation Immunit
     const serialized = JSON.stringify(metrics);
 
     expect(metrics.find((m) => m.label === '대지 평당 매매가')?.value).toBe(
-      `${subjectLand!.toLocaleString('ko-KR')}만 원/평`,
+      `${subjectLand!.toLocaleString('ko-KR')}\u00A0만원/평`,
     );
     expect(metrics.find((m) => m.label === '인근 실거래 평균 대비')?.value).toContain(
       `${Math.abs(a26Stats.gapPct!).toFixed(1)}% 할인`,

@@ -634,6 +634,20 @@ function hydrateQuickRecordToMobileIM(
     sizeSignal: `연면적 ${facts.building.totalGrossAreaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평)`,
     completenessScore: 85,
     broker: brokerObj,
+    sellerContact: (() => {
+      const pol = extractImDisclosurePolicyFromBody(quickRec.fullDocBody as Record<string, unknown> | null);
+      if (pol.hideOwnerContact) return null;
+      const sc = (quickRec.fullDocBody as Record<string, unknown> | null)?.sellerContact as
+        | { label?: unknown; phone?: unknown }
+        | undefined;
+      if (sc && typeof sc.phone === "string" && sc.phone.trim()) {
+        return {
+          label: typeof sc.label === "string" && sc.label.trim() ? sc.label.trim() : "소유주",
+          phone: sc.phone.trim(),
+        };
+      }
+      return null;
+    })(),
     sections: (bDoc.sections || []).map((s) => ({
       id: s.id,
       sectionId: s.id || s.sectionType,
@@ -658,9 +672,14 @@ function hydrateQuickRecordToMobileIM(
       label: "상세 투자설명서(IM) 요청",
       description: "렌트롤, 캐시플로우, 도면 등이 포함된 30페이지 분량의 Full IM은 중개인 승인 후 열람 가능합니다.",
     },
-    protectedFieldsRemoved: extractImDisclosurePolicyFromBody(quickRec.fullDocBody as Record<string, unknown> | null).hideAddressDetail
-      ? ["상세 지번", "소유주 연락처", "비공개 메모"]
-      : ["소유주 연락처", "비공개 메모"],
+    protectedFieldsRemoved: (() => {
+      const pol = extractImDisclosurePolicyFromBody(quickRec.fullDocBody as Record<string, unknown> | null);
+      return [
+        ...(pol.hideAddressDetail ? ["상세 지번"] : []),
+        ...(pol.hideOwnerContact ? ["소유주 연락처"] : []),
+        "비공개 메모",
+      ];
+    })(),
     photos: filteredPhotos,
     coordinates: resolvedCoords,
     dataQualityBadge: computeDataQualityBadge({
@@ -1687,6 +1706,20 @@ export async function fetchIMData(
       sizeSignal: ssotSummary.size_signal || "",
       completenessScore: document.body.readiness_score ?? 0,
       broker: brokerObj,
+      sellerContact: (() => {
+        const pol = extractImDisclosurePolicyFromBody(document.body as Record<string, unknown> | null);
+        if (pol.hideOwnerContact) return null;
+        const sc = (document.body as Record<string, unknown> | null)?.sellerContact as
+          | { label?: unknown; phone?: unknown }
+          | undefined;
+        if (sc && typeof sc.phone === "string" && sc.phone.trim()) {
+          return {
+            label: typeof sc.label === "string" && sc.label.trim() ? sc.label.trim() : "소유주",
+            phone: sc.phone.trim(),
+          };
+        }
+        return null;
+      })(),
       ogTitle: document.body.ogTitle || null,
       ogDescription: document.body.ogDescription || null,
       heroSubtitle: document.body.heroSubtitle || null,
@@ -1701,9 +1734,14 @@ export async function fetchIMData(
         label: "상세 투자설명서(IM) 요청",
         description: "렌트롤, 캐시플로우, 도면 등이 포함된 30페이지 분량의 Full IM은 중개인 승인 후 열람 가능합니다.",
       },
-      protectedFieldsRemoved: extractImDisclosurePolicyFromBody(document.body as Record<string, unknown> | null).hideAddressDetail
-        ? ["상세 지번", "소유주 연락처", "비공개 메모"]
-        : ["소유주 연락처", "비공개 메모"],
+      protectedFieldsRemoved: (() => {
+        const pol = extractImDisclosurePolicyFromBody(document.body as Record<string, unknown> | null);
+        return [
+          ...(pol.hideAddressDetail ? ["상세 지번"] : []),
+          ...(pol.hideOwnerContact ? ["소유주 연락처"] : []),
+          "비공개 메모",
+        ];
+      })(),
       photos: rawPhotos,
       hiddenSections: Array.from(hiddenSectionSet),
         coordinates: finalCoordinates,
@@ -1739,7 +1777,7 @@ export async function fetchIMData(
               cleanedExistingPoints = cleanedExistingPoints
                 .filter((p: string) => typeof p === 'string' && !p.startsWith('|') && !p.startsWith('>') && !p.includes('종합 가치 제안'))
                 .map((p: string) => p.replace(/\*\*/g, '').trim())
-                .filter((p: string) => p.length > 5);
+                .filter((p: string) => p.length > 5 && !/확인\s*필요|확인\s*중|공적장부|검증\s*필요|추후\s*(?:확인|안내)/.test(p));
               if (cleanedExistingPoints.length === 0) cleanedExistingPoints = undefined;
             }
             return {

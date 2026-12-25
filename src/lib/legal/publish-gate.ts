@@ -255,6 +255,14 @@ export async function assertPublishable(input: {
 
   if (!validation.ok || missingFields.length > 0) {
     const labelSummary = missingLabels.join(', ');
+    const brokerMissing = missingFields.filter((f) => !f.startsWith('im.'));
+    const imMissing = missingFields.filter((f) => f.startsWith('im.'));
+    const guidance =
+      brokerMissing.length > 0 && imMissing.length > 0
+        ? `프로필 설정에서 사무소 법정 정보를, 물건 정보에서 매물 필수 항목을 입력해 주세요.`
+        : imMissing.length > 0
+          ? `물건 정보에서 입력해 주세요.`
+          : `프로필 설정에서 중개사무소 필수 법정 정보를 입력해 주세요.`;
     return {
       ok: false,
       status: 422,
@@ -263,7 +271,7 @@ export async function assertPublishable(input: {
       missingLabels,
       message: !validation.ok && validation.completeness.isComplete
         ? validation.message
-        : `공인중개사법 표시·광고 의무 항목(${labelSummary})이 누락되어 발행할 수 없습니다. 프로필 설정에서 중개사무소 개설등록번호 등 필수 법정 정보를 입력해 주세요.`,
+        : `${labelSummary} 항목이 비어 있어 발행할 수 없습니다. ${guidance}`,
     };
   }
 

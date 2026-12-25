@@ -13,6 +13,7 @@ import {
 } from "@/domain/building/mobile-im/disclosure-policy";
 import { scrubBodyForBlindPptxExport } from "@/lib/im-lite/blind-pptx-scrubber";
 import { validateBlindPoints } from "@/lib/deal-card/blind-guard";
+import { YIELD_LABELS } from "@/domain/building/mobile-im/yield-set";
 import { formatKoreanWonShort } from "@/domain/magazine/v11/fact-pack-builder";
 import { buildLiveTrendAnalyses } from "@/domain/trends/analysis-engine";
 import { composeTrendBrokerComment } from "@/domain/trends/asset-composer";
@@ -29,9 +30,13 @@ describe("헌법 §1 공개 경계 — 딜카드는 가리고, 제안서는 보�
       hideAddressDetail: false,
       hideTenantNames: false,
       hideBuildingName: false,
+      hideOwnerContact: false,
     });
     expect(resolveImDisclosurePolicy(null)).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
     expect(resolveImDisclosurePolicy({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
+    expect(resolveImDisclosurePolicy({}).hideOwnerContact).toBe(false);
+    expect(STRICT_BLIND_IM_DISCLOSURE_POLICY.hideOwnerContact).toBe(true);
+    expect(resolveImDisclosurePolicy({ hideAddressDetail: true }).hideOwnerContact).toBe(true);
     expect(extractImDisclosurePolicyFromBody({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
   });
 
@@ -55,6 +60,13 @@ describe("헌법 §1 공개 경계 — 딜카드는 가리고, 제안서는 보�
     const res = validateBlindPoints(["역삼동 823-24 청송빌딩", "소유주 010-0000-0101"]);
     expect(res.isValid).toBe(false);
     expect(res.violations.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("헌법 §2 수익률은 이름과 분모를 함께 말한다", () => {
+  it("대표 수익률 라벨은 '실투자 수익률'이며 총수익률과 구분된다", () => {
+    expect(YIELD_LABELS.grossNetOfDeposit).toBe("실투자 수익률");
+    expect(YIELD_LABELS.grossOnPrice).toBe("총수익률");
   });
 });
 

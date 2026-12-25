@@ -153,7 +153,7 @@ export function buildBasicImDocument(
       metrics: hasRentIncome
         ? [
             { label: '매매 희망가', value: `${facts.transaction.askingPriceManwon.toLocaleString('ko-KR')}만원`, unit: '원', raw: facts.transaction.askingPriceKrw },
-            { label: '연 수익률 (보증금 제외)', value: `${facts.valuation.grossYieldPct.toFixed(2)}%`, unit: '%', raw: facts.valuation.grossYieldPct },
+            { label: '실투자 수익률', value: `${facts.valuation.grossYieldPct.toFixed(2)}%`, unit: '%', raw: facts.valuation.grossYieldPct },
             { label: '자본환원율 (Cap Rate)', value: `${facts.valuation.capRatePct.toFixed(2)}%`, unit: '%', raw: facts.valuation.capRatePct },
             { label: '연면적', value: formattedGfaLabel, unit: '평', raw: facts.building.totalGrossAreaPyeong },
             { label: '대지면적', value: formattedLandLabel, unit: '평', raw: facts.land.landAreaPyeong },
@@ -179,7 +179,7 @@ export function buildBasicImDocument(
               unit: '만원/평',
               raw: facts.transaction.pricePerPyeongGfaWon,
             },
-            { label: '연 수익률 (보증금 제외)', value: '-', unit: '%', raw: 0 },
+            { label: '실투자 수익률', value: '-', unit: '%', raw: 0 },
             { label: '연면적', value: formattedGfaLabel, unit: '평', raw: facts.building.totalGrossAreaPyeong },
             { label: '대지면적', value: formattedLandLabel, unit: '평', raw: facts.land.landAreaPyeong },
             { label: '건폐율 / 용적률', value: formattedDensityLabel, unit: '%', raw: facts.building.floorAreaRatioPct },

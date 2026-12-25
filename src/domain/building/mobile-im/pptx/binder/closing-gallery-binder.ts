@@ -4,6 +4,8 @@
  */
 import { readBrokerExtras } from '../broker-extras-slides';
 import { summarizeLeaseOccupancy } from '../../lease-vacancy';
+import { extractImDisclosurePolicyFromBody } from '../../disclosure-policy';
+import { readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
 import { GALLERY_EXCLUDE_CATEGORIES } from '../gallery-planner';
 import type { GallerySlideSpec } from '../gallery-planner';
 import type { DeckBuildContext } from './deck-build-context';
@@ -86,6 +88,14 @@ export function bindClosingSection(
       registrationNo: input.broker?.registration_no?.trim() || '',
       officeAddress: input.broker?.office_address?.trim() || '',
     };
+  }
+  // 헌법 §1 (v1.1): IM 기본 공개 시 메모에서 추출한 소유주 연락처를 표시한다.
+  const closingPolicy = extractImDisclosurePolicyFromBody(input.doc.body as Record<string, unknown> | null);
+  const closingSellerContact = !closingPolicy.hideOwnerContact
+    ? readSellerContactFromBody(input.doc.body as Record<string, unknown> | null)
+    : null;
+  if (closingSellerContact) {
+    (dataMap['closing'] as any).sellerContact = closingSellerContact;
   }
 }
 

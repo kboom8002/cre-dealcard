@@ -170,7 +170,7 @@ export function bindBuildingStandardSpecsAndPrice(
         if (roundedMan >= 10_000) {
           return `${(manwonPerPy / 10_000).toFixed(2)}억/평 (${roundedMan.toLocaleString()}만 원)`;
         }
-        return `${roundedMan.toLocaleString()}만 원/평`;
+        return `${roundedMan.toLocaleString()}\u00A0만원/평`;
       };
 
       if (Number.isFinite(askManwon) && askManwon > 0) {

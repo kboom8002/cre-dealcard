@@ -25,24 +25,27 @@ export const DISCLOSURE_DEFAULT: Record<'basic' | 'pro', DisclosurePolicy> = {
   },
 };
 
-export const IM_DISCLOSURE_POLICY_IMPL_VERSION = '2026-12-24-full-im-v3';
+export const IM_DISCLOSURE_POLICY_IMPL_VERSION = '2026-12-25-full-im-v4-seller-contact';
 
 export interface ImDisclosurePolicy {
   hideAddressDetail: boolean;
   hideTenantNames: boolean;
   hideBuildingName?: boolean;
+  hideOwnerContact?: boolean;
 }
 
 export const DEFAULT_IM_DISCLOSURE_POLICY: ImDisclosurePolicy = {
   hideAddressDetail: false,
   hideTenantNames: false,
   hideBuildingName: false,
+  hideOwnerContact: false,
 };
 
 export const STRICT_BLIND_IM_DISCLOSURE_POLICY: ImDisclosurePolicy = {
   hideAddressDetail: true,
   hideTenantNames: true,
   hideBuildingName: true,
+  hideOwnerContact: true,
 };
 
 function resolveStrictBooleanFlag(
@@ -78,7 +81,12 @@ export function resolveImDisclosurePolicy(
     obj.hide_building_name,
     hideAddressDetail,
   );
-  return { hideAddressDetail, hideTenantNames, hideBuildingName };
+  const hideOwnerContact = resolveStrictBooleanFlag(
+    obj.hideOwnerContact,
+    obj.hide_owner_contact,
+    hideAddressDetail,
+  );
+  return { hideAddressDetail, hideTenantNames, hideBuildingName, hideOwnerContact };
 }
 
 /**
@@ -183,6 +191,7 @@ export function extractExplicitImDisclosurePolicyFromBody(
     hideAddressDetail: resolved.some((r) => r.hideAddressDetail),
     hideTenantNames: resolved.some((r) => r.hideTenantNames),
     hideBuildingName: resolved.some((r) => Boolean(r.hideBuildingName)),
+    hideOwnerContact: resolved.some((r) => Boolean(r.hideOwnerContact)),
   };
 }
 
@@ -194,15 +203,16 @@ export function extractImDisclosurePolicyFromBody(
 
 export function formatImDisclosureScopeLabel(policy?: Partial<ImDisclosurePolicy> | null): string {
   const p = resolveImDisclosurePolicy(policy);
-  if (!p.hideAddressDetail && !p.hideBuildingName && !p.hideTenantNames) {
+  if (!p.hideAddressDetail && !p.hideBuildingName && !p.hideTenantNames && !p.hideOwnerContact) {
     return '상세 공개';
   }
-  if (p.hideAddressDetail && p.hideBuildingName && p.hideTenantNames) {
+  if (p.hideAddressDetail && p.hideBuildingName && p.hideTenantNames && p.hideOwnerContact) {
     return '동까지만 비공개';
   }
   const parts: string[] = [p.hideAddressDetail ? '동까지만' : '상세 번지'];
   if (p.hideBuildingName) parts.push('건물명 비공개');
   if (p.hideTenantNames) parts.push('임차상호 비공개');
+  if (p.hideOwnerContact) parts.push('소유주 연락처 숨김');
   return parts.join(' · ');
 }
 

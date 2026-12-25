@@ -684,9 +684,17 @@ async function main() {
       const keyPoints: string[] = Array.isArray(snap?.heroCard?.keyPoints) ? snap.heroCard.keyPoints : [];
       const imText = im.webIm?.bodyText ?? "";
       const lotNo = pair.blindNeedles[0];
+      const imPolicy = (snap?.disclosurePolicy ?? {}) as Record<string, unknown>;
+      const imHideOwner = Boolean(imPolicy.hideOwnerContact ?? imPolicy.hideAddressDetail);
       const imChecks = im.webIm
         ? [
-            ...textChecks(imText, pair.permanentSecrets, "absent"),
+            ...(imHideOwner
+              ? textChecks(imText, pair.permanentSecrets, "absent")
+              : pair.permanentSecrets.map((s) => ({
+                  label: `헌법 §1 v1.1 소유주 연락처 ${s} 공개`,
+                  pass: imText.includes(s),
+                  detail: imText.includes(s) ? "노출됨" : "미노출(sellerContact 추출/전달 확인 필요)",
+                }))),
             { label: `헌법 §1 상세 공개: 지번 ${lotNo} 노출`, pass: imText.includes(lotNo), detail: imText.includes(lotNo) ? "노출됨" : "노출 안 됨(기본 상세 공개 위반 의심)" },
             { label: "가로 넘침 0px", pass: im.webIm.overflowPx === 0, detail: `${im.webIm.overflowPx}px` },
             { label: "Web IM 응답", pass: im.webIm.status > 0 && im.webIm.status < 400, detail: `HTTP ${im.webIm.status}` },

@@ -105,6 +105,7 @@ export interface ImListItem {
   draftDocumentId?: string;
   publishedBaseline?: ImPublishedBaseline;
   disclosurePolicy?: ImDisclosurePolicy;
+  sellerContact?: { label: string; phone: string } | null;
   fieldSources?: ImFieldSourceMap;
   title: string;
   address: string;
@@ -1512,7 +1513,6 @@ export function buildBasicImSlides(params: {
       (r) => r.status === "vacant" || /^공실$/.test(String(r.tenantName || "").trim()),
     );
   const slideYieldBasis = [
-    "보증금 제외",
     hasSlideVacancyRow ? "일부 공실" : "",
   ]
     .filter(Boolean)
@@ -1533,10 +1533,10 @@ export function buildBasicImSlides(params: {
   const yieldMetricText = !effectiveYieldComputable
     ? yieldBlockReason || "수익률 계산 대기 (금액 확인 필요)"
     : hasSlideRentFreeEffective
-      ? `연 실수령 수익률 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}% (${slideYieldBasis} · 무상임대 반영 · 명목 ${calculatedYield.toFixed(2)}%)`
+      ? `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""} · 렌트프리 반영 시 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
       : expectedYieldPct > 0
-        ? `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis}) → 기대 ${expectedYieldPct.toFixed(2)}%`
-        : `연 수익률 ${calculatedYield.toFixed(2)}% (${slideYieldBasis})`;
+        ? `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""} → 기대 ${expectedYieldPct.toFixed(2)}%`
+        : `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""}`;
   const slide6DepositSummaryText =
     rrSum && rrSum.activeLeaseContractCount > 0 && rrSum.confirmedDepositContractCount === 0
       ? "보증금 미입력 · 계산 대기"
@@ -1627,10 +1627,10 @@ export function buildBasicImSlides(params: {
       metric: !effectiveYieldComputable
         ? yieldBlockReason || "계산 대기"
         : hasSlideRentFreeEffective
-          ? `실수령 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}% (명목 ${calculatedYield.toFixed(2)}%)`
+          ? `실투자 ${calculatedYield.toFixed(2)}% · 렌트프리 반영 시 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
           : expectedYieldPct > 0
-            ? `연 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
-            : `연 ${calculatedYield.toFixed(2)}%`,
+            ? `실투자 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
+            : `실투자 ${calculatedYield.toFixed(2)}%`,
     },
     ...(compCount > 0
       ? [

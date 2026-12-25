@@ -341,6 +341,22 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
         margin: 0,
       });
     }
+    const rawSeller = (input.data as Record<string, any>)?.sellerContact;
+    if (rawSeller && typeof rawSeller.phone === 'string' && rawSeller.phone.trim()) {
+      const sellerLabel = String(rawSeller.label || '소유주').trim();
+      slide.addText(`소유주 ${sellerLabel} · ${rawSeller.phone.trim()}`, {
+        x: leftColX,
+        y: leftPadTop + (contactLine ? 1.08 : 0.72),
+        w: leftColW,
+        h: 0.28,
+        fontFace: KR,
+        fontSize: isComfort ? 10.5 : 9.8,
+        color: bodyFg,
+        valign: 'middle',
+        shrinkText: true,
+        margin: 0,
+      });
+    }
 
     if (!hasRightLedger && statutoryPairs.length === 1) {
       slide.addText(`${statutoryPairs[0].k}: ${statutoryPairs[0].v}`, {

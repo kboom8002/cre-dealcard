@@ -207,6 +207,7 @@ function collectProperBuildingNamesFromText(text: string, out: Set<string>, dp: 
 
 function shouldDeleteKeyForPolicy(key: string, dp: ImDisclosurePolicy): boolean {
   if (PERMANENT_SECRET_KEYS_TO_DELETE.has(key)) return true;
+  if (dp.hideOwnerContact && key === 'sellerContact') return true;
   if (dp.hideAddressDetail && ADDRESS_BLIND_KEYS_TO_DELETE.has(key)) return true;
   if ((Boolean(dp.hideBuildingName) || dp.hideAddressDetail) && BUILDING_NAME_BLIND_KEYS_TO_DELETE.has(key)) {
     return true;
@@ -533,10 +534,29 @@ export function deepScrubBlindImPayloadForPublic<T>(
   const normalizedPolicy = resolveImDisclosurePolicy(dp);
   const safeSet = new Set<string>();
   collectBrokerSafeTokens(doc, safeSet, new WeakSet<object>());
+  // 헌법 §1 (v1.1): IM에서 hideOwnerContact가 꺼져 있으면 sellerContact.phone을 허용한다.
+  if (!normalizedPolicy.hideOwnerContact) {
+    const sc = (doc as Record<string, unknown>).sellerContact;
+    if (sc && typeof sc === 'object' && !Array.isArray(sc)) {
+      const scPhone = typeof (sc as Record<string, unknown>).phone === 'string'
+        ? String((sc as Record<string, unknown>).phone).trim()
+        : '';
+      if (scPhone.length >= 8) safeSet.add(scPhone);
+    }
+  }
   const brokerSafeTokens = Array.from(safeSet).sort((a, b) => b.length - a.length);
 
   const denySet = new Set<string>();
   collectDenyTokens(doc, denySet, normalizedPolicy, new WeakSet<object>());
+  if (normalizedPolicy.hideOwnerContact) {
+    const sc = (doc as Record<string, unknown>).sellerContact;
+    if (sc && typeof sc === 'object' && !Array.isArray(sc)) {
+      const scPhone = typeof (sc as Record<string, unknown>).phone === 'string'
+        ? String((sc as Record<string, unknown>).phone).trim()
+        : '';
+      if (scPhone.length >= 8) denySet.add(scPhone);
+    }
+  }
   const denyTokens = Array.from(denySet)
     .filter((t) => !safeSet.has(t))
     .sort((a, b) => b.length - a.length);

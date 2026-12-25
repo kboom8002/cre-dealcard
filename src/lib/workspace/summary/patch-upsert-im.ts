@@ -925,6 +925,7 @@ async function updateLegacyImDocumentAndBuilding(params: {
           }
         : {}),
       ...(imItem.parcels !== undefined ? { parcels: imItem.parcels } : {}),
+      ...(imItem.sellerContact ? { sellerContact: imItem.sellerContact } : {}),
       ...(resolvedClosingLine !== undefined
         ? { closingLine: resolvedClosingLine, closing_line: resolvedClosingLine }
         : {}),
@@ -1048,6 +1049,7 @@ async function updateLegacyImDocumentAndBuilding(params: {
             }
           : {}),
         ...(imItem.parcels !== undefined ? { parcels: imItem.parcels } : {}),
+      ...(imItem.sellerContact ? { sellerContact: imItem.sellerContact } : {}),
         ...(incomingPnus && incomingPnus.length > 0 ? { pnus: incomingPnus } : {}),
         ...(imItem.mainPurpose !== undefined ? { main_usage: imItem.mainPurpose } : {}),
         ...(resolvedClosingLine !== undefined ? { closing_line: resolvedClosingLine } : {}),

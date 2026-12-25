@@ -20,6 +20,7 @@ import { resolveAddress } from "@/lib/external/address-resolver";
 import { fetchBuildingRegister } from "@/lib/external/building-register-api";
 import { fetchLandUsePlan } from "@/lib/external/land-use-api";
 import { extractMemoExactAddressAndPrice } from "@/lib/deal-card/memo-pairing";
+import { extractSellerContactFromMemo } from "@/lib/deal-card/seller-contact";
 import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-floor-reconciler";
@@ -184,6 +185,15 @@ export async function POST(req: NextRequest) {
     .find(Boolean) || "";
   const memoExtracted = memoText.trim() ? extractMemoExactAddressAndPrice(memoText) : {};
   const memoLeases = parseFloorLeasesFromMemo(memoText);
+  const [{ data: brokerProfileRow }, { data: userProfileRow }] = await Promise.all([
+    supabase.from("broker_profiles").select("phone").eq("user_id", userId).maybeSingle(),
+    supabase.from("profiles").select("phone").eq("id", userId).maybeSingle(),
+  ]);
+  const brokerPhones = [
+    typeof brokerProfileRow?.phone === "string" ? brokerProfileRow.phone : null,
+    typeof userProfileRow?.phone === "string" ? userProfileRow.phone : null,
+  ].filter((p): p is string => Boolean(p && p.trim()));
+  const sellerContact = extractSellerContactFromMemo(memoText, brokerPhones);
 
   const resolvedExactAddress =
     (parsed.data.exactAddress && parsed.data.exactAddress.trim()) ||
@@ -588,6 +598,7 @@ export async function POST(req: NextRequest) {
     ...(parkingTotalNum !== undefined ? { parkingTotal: parkingTotalNum } : {}),
     ...(elevatorCountNum !== undefined ? { elevatorCount: elevatorCountNum } : {}),
     ...(registerBldName ? { internalBuildingName: registerBldName } : {}),
+    ...(sellerContact ? { sellerContact } : {}),
     ...(memoTransportNote ? { transportNote: memoTransportNote } : {}),
     ...(memoWalkGrade
       ? {

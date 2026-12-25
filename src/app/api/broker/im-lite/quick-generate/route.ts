@@ -14,6 +14,7 @@ import { extractPureBuildingFacts } from '@/domain/building/im-core/facts';
 import { buildBasicImDocument } from '@/domain/building/im-core/basic-im-document';
 import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication/banding-engine';
 import { type Card4Data } from '@/lib/deal-card/card4-schema';
+import { extractSellerContactFromMemo, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
 import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import {
@@ -632,6 +633,45 @@ export async function POST(req: NextRequest) {
   });
 
   const persistedOwnerId = existingOwnerId || userId;
+
+  // 헌법 §1 (v1.1): IM 기본 공개용 sellerContact를 요청/기존문서/연결 딜카드/메모 순으로 보존·추출한다.
+  {
+    const dcDraft = (preResolvedDealCardWs?.draftPayload as Record<string, unknown> | null) ?? null;
+    const memoCandidate = [
+      (body as Record<string, unknown>)?.memoText,
+      dcDraft?.memoText,
+      dcDraft?.memo,
+      dcDraft?.rawMemo,
+      dcDraft?.pairedMemoText,
+    ]
+      .map((s) => (typeof s === 'string' ? s.trim() : ''))
+      .find(Boolean) || '';
+    const brokerPhones = [
+      typeof brokerOfficeObj?.phone === 'string' ? brokerOfficeObj.phone : null,
+    ].filter((p): p is string => Boolean(p && p.trim()));
+
+    let resolvedSellerContact =
+      readSellerContactFromBody(body as Record<string, unknown>) ??
+      readSellerContactFromBody(existingSsot as Record<string, unknown>) ??
+      readSellerContactFromBody(dcDraft) ??
+      extractSellerContactFromMemo(memoCandidate, brokerPhones);
+
+    if (!resolvedSellerContact && preLookupSupabase && buildingId) {
+      const existingImWs = await getWorkspaceItemByAnyId(
+        preLookupSupabase,
+        buildingId,
+        'im',
+        isAdmin ? undefined : persistedOwnerId,
+      ).catch(() => null);
+      resolvedSellerContact = readSellerContactFromBody(
+        (existingImWs?.draftPayload as Record<string, unknown> | null) ?? null,
+      );
+    }
+
+    if (resolvedSellerContact) {
+      (fullDocBody as Record<string, unknown>).sellerContact = resolvedSellerContact;
+    }
+  }
 
   // R4-05: Pre-flight fail-closed gates on explicit publish BEFORE statutory/rentroll gates
   // or any memory/DB write, ensuring clear '수정 필요' / '재확인 대기' outcomes.

@@ -2133,18 +2133,14 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">
-                        {useEffectiveCoverYield
-                          ? `연 실수령 수익률 (보증금 제외 · 무상임대 반영${hasVacancyBadge ? " · 일부 공실" : ""})`
-                          : `연 수익률 (보증금 제외${hasVacancyBadge ? " · 일부 공실" : ""})`}
+                        {`실투자 수익률${hasVacancyBadge ? " · 일부 공실" : ""}`}
                       </span>
-                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums">
-                        {useEffectiveCoverYield
-                          ? `${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`
-                          : `${nominalCoverYield.toFixed(2)}%`}
+                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap">
+                        {`${nominalCoverYield.toFixed(2)}%`}
                       </strong>
                       {useEffectiveCoverYield && (
-                        <span className="block text-sm font-medium text-[#475569] tabular-nums mt-0.5">
-                          명목 {nominalCoverYield.toFixed(2)}% (연 {coverRf.maxRentFreeMonths}개월 무상임대 반영)
+                        <span className="block text-sm font-medium text-[#475569] tabular-nums mt-0.5 whitespace-nowrap">
+                          {`렌트프리 반영 시 ${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                         </span>
                       )}
                     </>
@@ -2154,8 +2150,8 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">토지 평당가</span>
-                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums">
-                        {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}만원/평
+                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap">
+                        {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
                       </strong>
                     </>
                   );
@@ -2164,8 +2160,8 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">연면적 평당가</span>
-                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums">
-                        {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}만원/평
+                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap">
+                        {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
                       </strong>
                     </>
                   );
@@ -2264,12 +2260,17 @@ export function MobileIMViewer({
           <div className="p-4 bg-[#F8FAFC] rounded-md border border-[#E2E8F0] space-y-2">
             <h3 className="text-base font-bold text-[#0F172A]">투자 포인트</h3>
             <ul className="space-y-1.5 text-base text-[#334155]">
-              {(summarySec?.data?.investmentPoints || []).map((pt: string, idx: number) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <span className="text-[#1D4ED8] font-bold">✓</span>
-                  <span>{maskImAddressInProse(pt, disclosurePolicy)}</span>
-                </li>
-              ))}
+              {(summarySec?.data?.investmentPoints || [])
+                .filter(
+                  (pt: string) =>
+                    !/확인\s*필요|확인\s*중|공적장부|검증\s*필요|추후\s*(?:확인|안내)/.test(String(pt || "")),
+                )
+                .map((pt: string, idx: number) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="text-[#1D4ED8] font-bold">✓</span>
+                    <span>{maskImAddressInProse(pt, disclosurePolicy)}</span>
+                  </li>
+                ))}
             </ul>
           </div>
         </section>
@@ -2297,12 +2298,18 @@ export function MobileIMViewer({
                 {canonicalDisplayAddress}
               </span>
             </div>
-            <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
-              <span className="text-[#64748B]">주용도</span>
-              <span className="font-bold text-[#0F172A]">
-                {overviewSec?.data?.mainUsage || basicDoc.facts.building.mainUsage}
-              </span>
-            </div>
+            {(() => {
+              const mainUseVal = String(overviewSec?.data?.mainUsage || basicDoc.facts.building.mainUsage || "").trim();
+              if (!mainUseVal || /확인\s*중|확인\s*필요|공적장부\s*확인\s*필요|^—$|^-$/.test(mainUseVal)) {
+                return null;
+              }
+              return (
+                <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
+                  <span className="text-[#64748B]">주용도</span>
+                  <span className="font-bold text-[#0F172A]">{mainUseVal}</span>
+                </div>
+              );
+            })()}
             {Number(basicDoc.facts.building.totalGrossAreaSqm || 0) > 0 && (
               <div className="flex justify-between gap-2 p-2.5 border-b border-[#F1F5F9]">
                 <span className="text-[#64748B] shrink-0">연면적</span>
@@ -2977,7 +2984,7 @@ export function MobileIMViewer({
               data-testid="mobile-im-rentfree-note"
               className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-medium text-amber-950 break-keep"
             >
-              ※ 무상임대(렌트프리) 조건이 기재되어 있어, 계약 조건을 반영한 실수령 연 임대수익은 표의 명목 합계와 달라질 수 있습니다.
+              ※ 렌트프리 조건이 있어 실제 연 임대수입은 표 합계보다 적습니다.
             </p>
           )}
 
@@ -3200,19 +3207,17 @@ export function MobileIMViewer({
                 <>
                   <div className="flex justify-between gap-3 text-base font-extrabold pt-2 border-t border-[#86EFAC]">
                     <span className="text-[#065F46]">
-                      연 수익률 (보증금 제외
+                      실투자 수익률
                       {(basicDoc.facts.rent.vacantCount ?? 0) > 0 ||
                       (basicDoc.facts.rent.occupancyRatePct > 0 &&
                         basicDoc.facts.rent.occupancyRatePct < 100)
                         ? " · 일부 공실"
                         : ""}
-                      {hasEffectiveRentFreeYield ? " · 명목 12개월" : ""}
-                      )
                     </span>
-                    <span className="text-[#065F46] tabular-nums text-right">
+                    <span className="text-[#065F46] tabular-nums text-right whitespace-nowrap">
                       {displayCurrentYieldPct > 0 && annualRentKrw > 0
                         ? `${displayCurrentYieldPct.toFixed(2)}%`
-                        : "산출 대기 (임대 내역 확인 중)"}
+                        : "산출 대기"}
                     </span>
                   </div>
                   {hasEffectiveRentFreeYield && (
@@ -3220,10 +3225,8 @@ export function MobileIMViewer({
                       data-testid="mobile-im-effective-rentfree-yield-row"
                       className="flex justify-between gap-3 text-sm font-bold text-[#047857]"
                     >
-                      <span>
-                        연 실수령 수익률 (연 {rentFreeYieldSummary.maxRentFreeMonths}개월 무상임대 반영 · 보증금 제외)
-                      </span>
-                      <span className="tabular-nums text-right">
+                      <span>렌트프리 반영 시</span>
+                      <span className="tabular-nums text-right whitespace-nowrap">
                         {rentFreeYieldSummary.effectiveYieldNetOfDeposit!.toFixed(2)}%
                       </span>
                     </div>
@@ -3256,22 +3259,22 @@ export function MobileIMViewer({
 
           {(pricePerPyeongLandWon > 0 || pricePerPyeongGfaWon > 0) && (
             <div className="grid grid-cols-2 gap-3 text-sm">
-              <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
-                <span className="text-sm font-semibold text-[#64748B] block">토지 평당 단가</span>
-                <strong className="text-base text-[#0F172A] tabular-nums">
-                  {pricePerPyeongLandWon > 0
-                    ? `${Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}만 원/평`
-                    : "확인 중"}
-                </strong>
-              </div>
-              <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
-                <span className="text-sm font-semibold text-[#64748B] block">연면적 평당 단가</span>
-                <strong className="text-base text-[#0F172A] tabular-nums">
-                  {pricePerPyeongGfaWon > 0
-                    ? `${Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}만 원/평`
-                    : "확인 중"}
-                </strong>
-              </div>
+              {pricePerPyeongLandWon > 0 && (
+                <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
+                  <span className="text-sm font-semibold text-[#64748B] block">토지 평당 단가</span>
+                  <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
+                    {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
+                  </strong>
+                </div>
+              )}
+              {pricePerPyeongGfaWon > 0 && (
+                <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
+                  <span className="text-sm font-semibold text-[#64748B] block">연면적 평당 단가</span>
+                  <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
+                    {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
+                  </strong>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -3297,14 +3300,14 @@ export function MobileIMViewer({
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                 <span className="text-sm font-semibold text-[#64748B] block">본건 토지 평당가</span>
-                <strong className="text-base text-[#0F172A] tabular-nums">
-                  {Math.round(subjectLandPricePerPyeongWon / 10000).toLocaleString()}만 원/평
+                <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
+                  {Math.round(subjectLandPricePerPyeongWon / 10000).toLocaleString()}&nbsp;만원/평
                 </strong>
               </div>
               <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                 <span className="text-sm font-semibold text-[#64748B] block">본건 연면적 평당가</span>
-                <strong className="text-base text-[#0F172A] tabular-nums">
-                  {Math.round(subjectGfaPricePerPyeongWon / 10000).toLocaleString()}만 원/평
+                <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
+                  {Math.round(subjectGfaPricePerPyeongWon / 10000).toLocaleString()}&nbsp;만원/평
                 </strong>
               </div>
             </div>
@@ -3361,7 +3364,7 @@ export function MobileIMViewer({
               data-testid="mobile-im-rentfree-note"
               className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-medium text-amber-950 break-keep"
             >
-              ※ 무상임대(렌트프리) 조건이 기재되어 있어, 계약 조건을 반영한 실수령 연 임대수익은 표의 명목 합계와 달라질 수 있습니다.
+              ※ 렌트프리 조건이 있어 실제 연 임대수입은 표 합계보다 적습니다.
             </p>
           )}
         </section>
@@ -3446,20 +3449,37 @@ export function MobileIMViewer({
               />
             }
             footerSlot={
-              isBrokerPreview && isMissingBrokerContact ? (
-                <div
-                  data-testid="mobile-im-broker-profile-nudge"
-                  className="pt-2.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm text-[#475569]"
-                >
-                  <span>중개사무소 상호·소재지·등록번호·대표자·연락처를 입력하면 고객 열람본에 자동 반영됩니다.</span>
-                  <Link
-                    href="/broker/profile"
-                    className="font-bold text-[#1D4ED8] hover:underline shrink-0"
+              <>
+                {!disclosurePolicy.hideOwnerContact &&
+                  initialDoc?.sellerContact?.phone && (
+                    <div
+                      data-testid="mobile-im-seller-contact"
+                      className="pt-2.5 border-t border-[#E2E8F0] text-sm text-[#334155] tabular-nums"
+                    >
+                      소유주 {initialDoc.sellerContact.label || "소유주"} ·{" "}
+                      <a
+                        href={`tel:${initialDoc.sellerContact.phone.replace(/[^\d+]/g, "")}`}
+                        className="font-bold text-[#1D4ED8] hover:underline"
+                      >
+                        {initialDoc.sellerContact.phone}
+                      </a>
+                    </div>
+                  )}
+                {isBrokerPreview && isMissingBrokerContact ? (
+                  <div
+                    data-testid="mobile-im-broker-profile-nudge"
+                    className="pt-2.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-sm text-[#475569]"
                   >
-                    내 프로필에서 설정하기 →
-                  </Link>
-                </div>
-              ) : null
+                    <span>중개사무소 상호·소재지·등록번호·대표자·연락처를 입력하면 고객 열람본에 자동 반영됩니다.</span>
+                    <Link
+                      href="/broker/profile"
+                      className="font-bold text-[#1D4ED8] hover:underline shrink-0"
+                    >
+                      내 프로필에서 설정하기 →
+                    </Link>
+                  </div>
+                ) : null}
+              </>
             }
           />
 

@@ -408,9 +408,9 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     const hasNetYield = Number.isFinite(grossYieldFb) && grossYieldFb > 0;
     const isPosCap = Number.isFinite(capNumFb) && capNumFb > 0;
     const yieldBullet = hasNetYield
-      ? `수익률 — 현행 임대수익률 ${grossYieldFb.toFixed(2)}% (보증금 차감 기준)`
+      ? `실투자 수익률 ${grossYieldFb.toFixed(2)}%`
       : isPosCap
-        ? `수익률 — 연 순수익률(Cap Rate) ${capNumFb}%`
+        ? `연 순수익률(Cap Rate) ${capNumFb}%`
         : '';
     const gfaSqmFb = Number(hero?.totalGrossAreaM2 ?? ssotFb.total_gross_area_sqm ?? 0);
     const landSqmFb = Number(hero?.landAreaM2 ?? ssotFb.land_area_sqm ?? 0);

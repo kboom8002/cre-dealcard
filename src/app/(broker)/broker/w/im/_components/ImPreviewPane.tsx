@@ -405,12 +405,21 @@ export function ImPreviewPane({
                       )
                     : "가격 미입력"}
                 </span>
-                <span className="text-[#065F46] text-sm font-bold break-keep">
-                  {calculatedYield > 0
-                    ? hasRentFreeEffectiveDiff
-                      ? `연 실수령 수익률 ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}% (${yieldBasisQualifier} · 무상임대 반영 · 명목 ${calculatedYield.toFixed(2)}%)`
-                      : `연 수익률 ${calculatedYield.toFixed(2)}% (${yieldBasisQualifier})`
-                    : "—"}
+                <span className="text-[#065F46] text-sm font-bold break-keep tabular-nums">
+                  {calculatedYield > 0 ? (
+                    <>
+                      <span className="whitespace-nowrap">
+                        {`실투자 수익률${hasVacancyRow ? " · 일부 공실" : ""} ${calculatedYield.toFixed(2)}%`}
+                      </span>
+                      {hasRentFreeEffectiveDiff && (
+                        <span className="block text-[#475569] font-medium whitespace-nowrap">
+                          {`렌트프리 반영 시 ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}%`}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    "—"
+                  )}
                 </span>
               </div>
             </PreviewEditableUnit>

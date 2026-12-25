@@ -273,6 +273,9 @@ function sanitizeGenericSectionDeep(
       if (/^(?:private_memo|privateMemo|internal_memo|internalMemo|owner_phone|ownerPhone)$/i.test(k)) {
         continue;
       }
+      if (policy.hideOwnerContact && k === 'sellerContact') {
+        continue;
+      }
       out[k] = sanitizeGenericSectionDeep(v, policy, tenantNames, rawAddresses, deny, k, depth + 1);
     }
     return out;
@@ -846,6 +849,9 @@ export function applyImDisclosurePolicyToDeck(
     }
     if (typeof closing.disclaimer === 'string') {
       closing.disclaimer = maskProse(closing.disclaimer);
+    }
+    if (policy.hideOwnerContact) {
+      delete closing.sellerContact;
     }
     if (typeof closing.footerText === 'string') {
       closing.footerText = maskProse(closing.footerText);

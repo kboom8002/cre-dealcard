@@ -22,17 +22,19 @@ import { buildBasicImSlideDefaults } from '@/domain/building/pptx-studio/studio-
 import { validateBlindPoints } from '@/lib/deal-card/blind-guard';
 
 describe('Wave E8 — Option A-2: Full Property Disclosure Default for IM (DealCard Remains 100% Blind)', () => {
-  it('1. DEFAULT_IM_DISCLOSURE_POLICY opens address, building name, and tenant names while STRICT_BLIND keeps all three sealed', () => {
-    expect(IM_DISCLOSURE_POLICY_IMPL_VERSION).toBe('2026-12-24-full-im-v3');
+  it('1. DEFAULT_IM_DISCLOSURE_POLICY opens address, building name, tenant names, and seller contact while STRICT_BLIND keeps all four sealed', () => {
+    expect(IM_DISCLOSURE_POLICY_IMPL_VERSION).toBe('2026-12-25-full-im-v4-seller-contact');
     expect(DEFAULT_IM_DISCLOSURE_POLICY).toEqual({
       hideAddressDetail: false,
       hideTenantNames: false,
       hideBuildingName: false,
+      hideOwnerContact: false,
     });
     expect(STRICT_BLIND_IM_DISCLOSURE_POLICY).toEqual({
       hideAddressDetail: true,
       hideTenantNames: true,
       hideBuildingName: true,
+      hideOwnerContact: true,
     });
     expect(resolveImDisclosurePolicy(undefined)).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
     expect(extractImDisclosurePolicyFromBody({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
@@ -42,16 +44,17 @@ describe('Wave E8 — Option A-2: Full Property Disclosure Default for IM (DealC
       '상세 번지 · 임차상호 비공개',
     );
     expect(formatImDisclosureScopeLabel({ hideAddressDetail: true, hideTenantNames: false, hideBuildingName: false })).toBe(
-      '동까지만',
+      '동까지만 · 소유주 연락처 숨김',
     );
 
-    // Explicit hide conflict still fails safe to true (and omitted hideBuildingName inherits hideAddressDetail)
+    // Explicit hide conflict still fails safe to true (and omitted hideBuildingName/hideOwnerContact inherit hideAddressDetail)
     expect(
       resolveImDisclosurePolicy({ hideAddressDetail: false, hide_address_detail: true } as Record<string, unknown>),
     ).toEqual({
       hideAddressDetail: true,
       hideTenantNames: false,
       hideBuildingName: true,
+      hideOwnerContact: true,
     });
   });
 
@@ -182,6 +185,28 @@ describe('Wave E8 — Option A-2: Full Property Disclosure Default for IM (DealC
     );
     expect(scrubbedBldgOnly.address).toContain('117-3');
     expect(scrubbedBldgOnly.title).not.toContain('가상타워');
+
+    // 헌법 §1 v1.1: sellerContact is preserved when hideOwnerContact=false, and stripped when hideOwnerContact=true
+    const withSeller = {
+      title: '역삼동 823-24 청송빌딩',
+      sellerContact: { label: '박사장', phone: '010-0000-0101' },
+      ownerPhone: '010-0000-0101',
+    };
+    const disclosedSellerOut = deepScrubBlindImPayloadForPublic(
+      structuredClone(withSeller),
+      '11111111-1111-4111-8111-111111111111',
+      DEFAULT_IM_DISCLOSURE_POLICY,
+    );
+    expect(disclosedSellerOut.sellerContact).toEqual({ label: '박사장', phone: '010-0000-0101' });
+    expect((disclosedSellerOut as Record<string, unknown>).ownerPhone).toBeUndefined();
+
+    const hiddenSellerOut = deepScrubBlindImPayloadForPublic(
+      structuredClone(withSeller),
+      '11111111-1111-4111-8111-111111111111',
+      { ...DEFAULT_IM_DISCLOSURE_POLICY, hideOwnerContact: true },
+    );
+    expect(hiddenSellerOut.sellerContact).toBeUndefined();
+    expect(JSON.stringify(hiddenSellerOut)).not.toContain('010-0000-0101');
   });
 
   it('5. buildBasicImSlideDefaults shows exact address, building name, cadastral map, and exact areas by default', () => {

@@ -1173,15 +1173,15 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     if (subjectLandPerPy) {
       metrics.push({
         label: '대지 평당 매매가',
-        value: `${subjectLandPerPy.toLocaleString('ko-KR')}만 원/평`,
+        value: `${subjectLandPerPy.toLocaleString('ko-KR')}\u00A0만원/평`,
       });
     }
     if (heroCard.pricePerPyeong) {
       const rawPerPy = Number(heroCard.pricePerPyeong);
       const formattedPerPy =
         Number.isFinite(rawPerPy) && rawPerPy >= 100_000
-          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}만 원/평`
-          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}만 원/평`;
+          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}\u00A0만원/평`
+          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}\u00A0만원/평`;
       metrics.push({ label: '연면적 평당 매매가', value: formattedPerPy });
     }
     // Rule 34: 중개인 메모 명시값(절감액·손익분기)이 계산기(시장임대료 가정 기반) 값보다 우선 — 출처 라벨 병기, 충돌하는 두 숫자 동시 표기 금지
@@ -1234,15 +1234,15 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     if (subjectLandPerPy) {
       metrics.push({
         label: '대지 평당 매매가',
-        value: `${subjectLandPerPy.toLocaleString('ko-KR')}만 원/평`,
+        value: `${subjectLandPerPy.toLocaleString('ko-KR')}\u00A0만원/평`,
       });
     }
     if (heroCard.pricePerPyeong) {
       const rawPerPy = Number(heroCard.pricePerPyeong);
       const formattedPerPy =
         Number.isFinite(rawPerPy) && rawPerPy >= 100_000
-          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}만 원/평`
-          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}만 원/평`;
+          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}\u00A0만원/평`
+          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}\u00A0만원/평`;
       metrics.push({ label: '연면적 평당 매매가', value: formattedPerPy });
     }
     // 한국 중소형 빌딩 시세비교 표준: A26 비교사례(대지평당가)가 있으면 A02 요약도 동일 표본·동일 괴리율 정본(computeCompsStats)으로 100% 단일화

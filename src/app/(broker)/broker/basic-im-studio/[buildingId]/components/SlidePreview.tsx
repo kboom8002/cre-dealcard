@@ -721,7 +721,7 @@ export function SlidePreview({
     const isExecutiveLayout = slide.layoutType === 'A02_EXECUTIVE';
     const kpis = [
       { key: 'askingPrice', label: '매매 희망가', value: ov.askingPrice || '상담 요망', highlight: true },
-      { key: 'grossYield', label: '연 수익률 (보증금 제외)', value: ov.grossYield || '-', highlight: true },
+      { key: 'grossYield', label: '실투자 수익률', value: ov.grossYield || '-', highlight: true },
       { key: 'stabilizedYield', label: '안정화 기대수익률', value: ov.stabilizedYield || ov.grossYield || '-', highlight: false },
       { key: 'vacancySignal', label: '임대 가동 현황', value: ov.vacancySignal || '안정 운영', highlight: false },
     ];
@@ -1849,7 +1849,7 @@ export function SlidePreview({
               style={{ backgroundColor: `#${tokens.ink}`, borderColor: `#${tokens.ink2}`, color: '#FFFFFF' }}
             >
               <div className="text-sm font-bold uppercase" style={{ color: `#${tokens.accentL}` }}>
-                연 수익률 (보증금 제외)
+                실투자 수익률
               </div>
               <div className="text-2xl font-black mt-1" style={{ color: '#FFFFFF' }}>
                 <InlineEditableText fieldKey="capRateBase" value={String(ov.capRateBase || '-')} onCommit={handleFieldCommit} />

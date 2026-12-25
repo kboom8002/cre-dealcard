@@ -92,11 +92,11 @@ export interface YieldSet {
   assumptions: YieldAssumptions;
 }
 
-/** 두 슬라이드가 공유하는 지표명 (같은 지표 = 같은 이름) */
+/** 두 슬라이드가 공유하는 지표명 (같은 지표 = 같은 이름 · 헌법 §2 v1.1) */
 export const YIELD_LABELS = {
-  grossNetOfDeposit: '임대수익률 (매매가−보증금 대비)',
-  grossOnPrice: '임대수익률 (Gross, 매매가 대비)',
-  grossInclOtherIncome: '임대수익률 (기타수입 포함, 참고)',
+  grossNetOfDeposit: '실투자 수익률',
+  grossOnPrice: '총수익률',
+  grossInclOtherIncome: '기타수입 포함 수익률 (참고)',
   noiCapRate: 'Cap Rate (NOI 기준)',
   stabilizedBrokerPlan: '기대수익률',
   stabilizedTargetRent: '기대수익률',

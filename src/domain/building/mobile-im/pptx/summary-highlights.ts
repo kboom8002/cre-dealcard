@@ -802,10 +802,16 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
       ? buildLeadSentence(facts, false)
       : candidateLead;
 
+    const TODO_HIGHLIGHT_RE = /확인\s*필요|확인\s*중|공적장부|검증\s*필요|추후\s*(?:확인|안내)/;
     return {
       lead: sanitizeImCopyLexicon(finalLead),
-      points: points.slice(0, 3).map((p) => sanitizeImCopyLexicon(p)),
-      shortHighlights: buildShortHighlights(facts).map((h) => sanitizeImCopyLexicon(h)),
+      points: points
+        .slice(0, 3)
+        .map((p) => sanitizeImCopyLexicon(p))
+        .filter((p) => !TODO_HIGHLIGHT_RE.test(p)),
+      shortHighlights: buildShortHighlights(facts)
+        .map((h) => sanitizeImCopyLexicon(h))
+        .filter((h) => !TODO_HIGHLIGHT_RE.test(h)),
       hasBrokerInput: usedBrokerInput,
       ...(warnings.length > 0 ? { warnings } : {}),
     };
@@ -854,10 +860,15 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
     pushUnique(String(ai || '').replace(/\*\*/g, '').replace(/^(?:[-•·*]+\s*|\d+[.)]\s+)/, ''), false, lead);
   }
 
+  const TODO_HIGHLIGHT_RE = /확인\s*필요|확인\s*중|공적장부|검증\s*필요|추후\s*(?:확인|안내)/;
   return {
     lead: sanitizeImCopyLexicon(lead),
-    points: points.map((p) => sanitizeImCopyLexicon(p)),
-    shortHighlights: buildShortHighlights(facts).map((h) => sanitizeImCopyLexicon(h)),
+    points: points
+      .map((p) => sanitizeImCopyLexicon(p))
+      .filter((p) => !TODO_HIGHLIGHT_RE.test(p)),
+    shortHighlights: buildShortHighlights(facts)
+      .map((h) => sanitizeImCopyLexicon(h))
+      .filter((h) => !TODO_HIGHLIGHT_RE.test(h)),
     ...(usedBrokerInput ? { hasBrokerInput: true } : {}),
     ...(warnings.length > 0 ? { warnings } : {}),
   };

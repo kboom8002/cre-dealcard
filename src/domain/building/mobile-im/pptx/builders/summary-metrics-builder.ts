@@ -75,7 +75,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
 
   if (asIsPct != null && asIsPct > 0) {
     autoStats.push({
-      label: '현행 임대수익률',
+      label: '실투자 수익률',
       value: `${asIsPct.toFixed(2)}%`,
       sub:
         stabilizedSub ??

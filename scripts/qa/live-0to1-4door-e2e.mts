@@ -831,6 +831,9 @@ async function main() {
       let webImOverflow = -1;
       let webImLeaks: string[] = [];
       let webImCtaMaxH = 0;
+      let webImDisclosedOk = false;
+      let webImHasLot = false;
+      let webImHasSellerPhone = false;
       if (imBuildingId) {
         const incogCtx = await browser.newContext({
           viewport: { width: 390, height: 760 },
@@ -845,17 +848,27 @@ async function main() {
         const res = await incogPage.goto(webImUrl, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => null);
         webImStatus = res?.status() || 0;
         await incogPage.waitForTimeout(1500);
-        // 헌법 §1: Web IM은 기본 상세 공개(번지·건물명 허용). 매도인 번호는 영구 차단.
-        // 문서에 저장된 공개 정책이 hideAddressDetail이면 번지·건물명도 없어야 한다.
-        let imHideAddressDetail = false;
+        // 헌법 §1 (v1.1): Web IM은 기본 상세 공개(번지·건물명·소유주 연락처 허용).
+        // 문서에 저장된 공개 정책이 hideAddressDetail/hideOwnerContact이면 해당 항목을 차단해야 한다.
+        let imPolicy = { hideAddressDetail: false, hideOwnerContact: false };
         if (imDocId) {
           const { data: docRow } = await sb.from('document_objects').select('body').eq('id', imDocId).maybeSingle();
-          imHideAddressDetail = Boolean(extractImDisclosurePolicyFromBody(((docRow as any)?.body || {}) as Record<string, any>).hideAddressDetail);
+          const parsedPol = extractImDisclosurePolicyFromBody(((docRow as any)?.body || {}) as Record<string, any>);
+          imPolicy = {
+            hideAddressDetail: Boolean(parsedPol.hideAddressDetail),
+            hideOwnerContact: Boolean(parsedPol.hideOwnerContact),
+          };
         }
-        const probe = await incogPage.evaluate((hideAddr: boolean) => {
+        const probe = await incogPage.evaluate((pol: { hideAddressDetail: boolean; hideOwnerContact: boolean }) => {
           const text = document.body?.innerText || '';
-          const leakRe = hideAddr ? /395-12|청림빌딩|010-9999-8888/g : /010-9999-8888/g;
-          const leaks = text.match(leakRe) || [];
+          const leaks: string[] = [];
+          if (pol.hideAddressDetail && /395-12|청림빌딩/.test(text)) leaks.push('395-12/청림빌딩');
+          if (pol.hideOwnerContact && /010-9999-8888/.test(text)) leaks.push('010-9999-8888');
+          const hasLot = /395-12/.test(text);
+          const hasSellerPhone = /010-9999-8888/.test(text);
+          const disclosedOk =
+            (pol.hideAddressDetail || hasLot) &&
+            (pol.hideOwnerContact || hasSellerPhone);
           const btns = Array.from(document.querySelectorAll('a, button')).filter((el) =>
             /전화로 물어보기|자세한 자료 받기|간편 문의|자료 요청/.test((el.textContent || '').trim()),
           );
@@ -863,12 +876,18 @@ async function main() {
           return {
             overflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
             leaks,
+            disclosedOk,
+            hasLot,
+            hasSellerPhone,
             maxH,
           };
-        }, imHideAddressDetail);
+        }, imPolicy);
         webImOverflow = probe.overflow;
         webImLeaks = probe.leaks;
         webImCtaMaxH = probe.maxH;
+        webImDisclosedOk = probe.disclosedOk;
+        webImHasLot = probe.hasLot;
+        webImHasSellerPhone = probe.hasSellerPhone;
         await incogPage.screenshot({ path: path.join(OUT_DIR, '04-public-web-im-390.png'), fullPage: false });
         await incogCtx.close();
       }
@@ -897,6 +916,7 @@ async function main() {
           webImStatus === 200 &&
           webImOverflow === 0 &&
           webImLeaks.length === 0 &&
+          webImDisclosedOk &&
           webImCtaMaxH >= 44,
         {
           handoffStatus,
@@ -920,6 +940,9 @@ async function main() {
           webImStatus,
           webImOverflow,
           webImLeaks,
+          webImDisclosedOk,
+          webImHasLot,
+          webImHasSellerPhone,
           webImCtaMaxH,
           homeImText,
         },

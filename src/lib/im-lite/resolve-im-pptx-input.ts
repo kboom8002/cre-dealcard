@@ -964,6 +964,9 @@ export async function resolveImLiteRenderRequest(
   delete projectedRenderBody.privateBrokerMemo;
   delete projectedRenderBody.owner_phone;
   delete projectedRenderBody.ownerPhone;
+  if (disclosurePolicy.hideOwnerContact) {
+    delete projectedRenderBody.sellerContact;
+  }
   if (projectedRenderBody.ssot_summary && typeof projectedRenderBody.ssot_summary === 'object') {
     const clonedSsot = { ...projectedRenderBody.ssot_summary };
     delete clonedSsot.private_memo;

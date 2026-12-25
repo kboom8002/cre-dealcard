@@ -85,6 +85,8 @@ export interface MobileIMDocument {
   sizeSignal: string;
   completenessScore: number;
   broker: MobileIMBroker;
+  /** 헌법 §1 (v1.1): 메모에서 추출된 소유주(매도인) 연락처 — 비공개 설정 시 null/undefined */
+  sellerContact?: { label: string; phone: string } | null;
   sections: MobileIMSection[];
   generatedAt: string;
   status: string;

@@ -150,7 +150,9 @@ export function bindBuildingOverviewBasicSpecs(
         ssot.building_register_source === 'manual' || !enrichment?.buildingRegister;
       dataMap['building'].left.rows = dataMap['building'].left.rows
         .filter((r: string[]) => {
-          if (isMissingSpecValue(r?.[1])) return false;
+          const rawVal = String(r?.[1] ?? '').trim();
+          if (isMissingSpecValue(rawVal)) return false;
+          if (/확인\s*중|확인\s*필요|공적장부\s*확인\s*필요|^—$|^-$/.test(rawVal)) return false;
           const grp = specGroup(String(r?.[0] ?? ''));
           // P-04: 6층 이상 건축물 또는 건축물대장 미매칭 상태에서 '승용 0대'가 포함된 구형 행은 제거하여 '주차: 총 N대'로 대체
           if (

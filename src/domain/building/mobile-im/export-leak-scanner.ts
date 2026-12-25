@@ -8,6 +8,7 @@ import {
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
 } from './disclosure-policy';
+import { normalizePhoneDigitsForCompare, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -673,6 +674,24 @@ export function buildDisclosureDenyTokens(params: {
     tenantNameSet.delete(allowed);
     ownerPhoneSet.delete(allowed);
     privateMemoSet.delete(allowed);
+  }
+
+  // 헌법 §1 (v1.1): IM에서 hideOwnerContact=false이면 sellerContact.phone 정확 일치 번호는 허용한다.
+  if (!policy.hideOwnerContact) {
+    const disclosedSeller = readSellerContactFromBody(body) ?? readSellerContactFromBody(ssot);
+    if (disclosedSeller?.phone) {
+      const allowedDigits = normalizePhoneDigitsForCompare(disclosedSeller.phone);
+      for (const tok of Array.from(ownerPhoneSet)) {
+        if (normalizePhoneDigitsForCompare(tok) === allowedDigits) {
+          ownerPhoneSet.delete(tok);
+        }
+      }
+    }
+  } else {
+    const hiddenSeller = readSellerContactFromBody(body) ?? readSellerContactFromBody(ssot);
+    if (hiddenSeller?.phone) {
+      addUniqueToken(ownerPhoneSet, hiddenSeller.phone);
+    }
   }
 
   const sortLongest = (s: Set<string>) => Array.from(s).sort((a, b) => b.length - a.length);
