@@ -248,10 +248,15 @@ describe('Pre-UAT Blocker Guards', () => {
       landAreaSqm: 518.7,
       gfaSqm: 2490.88,
     });
-    expect(sheet.factSheetPromptBlock).toContain('총매매가 기준 연 임대수익률(운영비 차감 전) 2.47%');
-    expect(sheet.factSheetPromptBlock).toContain('추정 순수익률(NOI, 운영비 5% 차감) 2.34%');
+    expect(sheet.factSheetPromptBlock).toContain(
+      '실투자 수익률(대표 지표, 보증금 차감 실투자금 기준) 2.52%',
+    );
+    expect(sheet.factSheetPromptBlock).toContain(
+      '총수익률(산식 표 전용, 매매 희망가 기준) 2.47%',
+    );
     expect(sheet.factSheetPromptBlock).not.toContain('2.47% (Cap Rate)');
-    expect(sheet.numberAllowlistContext).toContain('2.34');
+    expect(sheet.numberAllowlistContext).toContain('2.52');
+    expect(sheet.numberAllowlistContext).toContain('2.47');
   });
 
   it('Hotfix: resolveImTargetCandidates는 documentId 및 draftDocumentId로도 대상 IM을 정확히 매칭한다', () => {

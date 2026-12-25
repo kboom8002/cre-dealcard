@@ -86,12 +86,29 @@ export const llmWholeEditionOutputSchema = z.object({
     titleChunks: z.array(z.string().min(1)).min(1).max(3).optional(),
     lead: z.string().min(1),
   }),
-  briefing: z.array(z.string().min(1)).min(1).max(3),
+  briefing: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(6)
+    .transform((arr) => arr.slice(0, 3)),
   teaser: z.object({
     title: z.string().min(1),
-    bullets: z.array(z.string().min(1)).min(1).max(3),
+    bullets: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(6)
+      .transform((arr) => arr.slice(0, 3)),
   }),
-  deskPrompt: deskPromptSchema.optional(),
+  deskPrompt: z.preprocess((v) => {
+    if (!v || typeof v !== "object") return undefined;
+    const rec = v as { question?: unknown; chips?: unknown };
+    const q = String(rec.question ?? "").trim();
+    const chips = Array.isArray(rec.chips)
+      ? rec.chips.map((c) => String(c ?? "").trim()).filter(Boolean)
+      : [];
+    if (!q || chips.length < 3) return undefined;
+    return { question: q, chips: [chips[0]!, chips[1]!, chips[2]!] as [string, string, string] };
+  }, deskPromptSchema.optional()),
 });
 export type LlmWholeEditionOutput = z.infer<typeof llmWholeEditionOutputSchema>;
 
@@ -356,59 +373,75 @@ export async function writeWholeEditionV115(
     );
   });
 
-  const factPackSummaryJson = JSON.stringify(
-    {
-      cutoff: input.pack.cutoff,
-      targetRegion: input.region,
-      facts: input.pack.facts.map((f) => {
-        const displayAmount = f.amountKrw ? formatKoreanWonShort(BigInt(f.amountKrw)) : undefined;
-        const displayWonPerPy =
-          f.quantity?.unit === "KRW/land-py" || f.quantity?.unit === "KRW/gfa-py"
-            ? `${formatKoreanWonShort(BigInt(Math.round(Number(f.quantity.decimal))))}/평`
-            : undefined;
-        const displayArea = f.rawAreaSqm
-          ? `${f.rawAreaSqm.toFixed(1)}㎡ (약 ${Math.round(f.rawAreaSqm / 3.305785)}평)`
-          : undefined;
-        const src = input.pack.sources.find((s) => f.sourceIds.includes(s.id));
-        const sov =
-          f.structure === "macro"
-            ? "national"
-            : classifyRegionSovereignty({
-                targetRegionKey: input.region,
-                factRegionKey: f.region,
-                text: `${f.place ?? ""} ${f.metric ?? ""}`,
-              }).status;
-        return {
-          id: f.id,
-          eventId: f.eventId,
-          region: f.region,
-          sovereignty: sov,
-          place: f.place,
-          asset: f.asset,
-          publishedDate: src?.publishedAt.slice(0, 10),
-          metric: f.metric,
-          denominator: f.denominator,
-          stage: f.stage,
-          structure: f.structure,
-          status: f.status,
-          eventDate: f.eventAt.slice(0, 10),
-          sample: f.sample,
-          displayAmount,
-          displayWonPerPy,
-          displayArea,
-          displayMacroValue:
-            f.quantity?.unit === "pct"
-              ? `${Number(f.quantity.decimal).toFixed(2)}%`
-              : f.quantity?.unit === "bp"
-                ? `${f.quantity.decimal}bp`
-                : undefined,
-          comparisonMode: f.comparisonMode,
-        };
-      }),
-    },
-    null,
-    2,
+  // Deduplicate identical enriched dossiers across sibling facts sharing the same eventId,
+  // and bound serialized size so systemPrompt + userPrompt (including 1-shot Craft repair) never exceeds MAX_PROMPT_CHARS (30,000).
+  const seenDossierEvents = new Set<string>();
+  const perFactMetricBudget = Math.max(
+    750,
+    Math.min(1550, Math.floor(14_500 / Math.max(1, input.pack.facts.length))),
   );
+  const factPackSummaryJson = JSON.stringify({
+    cutoff: input.pack.cutoff,
+    targetRegion: input.region,
+    facts: input.pack.facts.map((f) => {
+      const displayAmount = f.amountKrw ? formatKoreanWonShort(BigInt(f.amountKrw)) : undefined;
+      const displayWonPerPy =
+        f.quantity?.unit === "KRW/land-py" || f.quantity?.unit === "KRW/gfa-py"
+          ? `${formatKoreanWonShort(BigInt(Math.round(Number(f.quantity.decimal))))}/평`
+          : undefined;
+      const displayArea = f.rawAreaSqm
+        ? `${f.rawAreaSqm.toFixed(1)}㎡ (약 ${Math.round(f.rawAreaSqm / 3.305785)}평)`
+        : undefined;
+      const src = input.pack.sources.find((s) => f.sourceIds.includes(s.id));
+      const sov =
+        f.structure === "macro"
+          ? "national"
+          : classifyRegionSovereignty({
+              targetRegionKey: input.region,
+              factRegionKey: f.region,
+              text: `${f.place ?? ""} ${f.metric ?? ""}`,
+            }).status;
+      const rawMetric = String(f.metric ?? "");
+      const hasEnrichedDossier = rawMetric.includes("[원문 취재 요지]");
+      let compactMetric = rawMetric;
+      if (hasEnrichedDossier) {
+        if (seenDossierEvents.has(f.eventId)) {
+          compactMetric = rawMetric.split("\n")[0]?.trim() || rawMetric.slice(0, 260);
+        } else {
+          seenDossierEvents.add(f.eventId);
+          compactMetric = rawMetric.slice(0, perFactMetricBudget);
+        }
+      } else if (compactMetric.length > perFactMetricBudget) {
+        compactMetric = compactMetric.slice(0, perFactMetricBudget);
+      }
+      return {
+        id: f.id,
+        eventId: f.eventId,
+        region: f.region,
+        sovereignty: sov,
+        place: f.place,
+        asset: f.asset,
+        publishedDate: src?.publishedAt.slice(0, 10),
+        metric: compactMetric,
+        denominator: f.denominator,
+        stage: f.stage,
+        structure: f.structure,
+        status: f.status,
+        eventDate: f.eventAt.slice(0, 10),
+        sample: f.sample,
+        displayAmount,
+        displayWonPerPy,
+        displayArea,
+        displayMacroValue:
+          f.quantity?.unit === "pct"
+            ? `${Number(f.quantity.decimal).toFixed(2)}%`
+            : f.quantity?.unit === "bp"
+              ? `${f.quantity.decimal}bp`
+              : undefined,
+        comparisonMode: f.comparisonMode,
+      };
+    }),
+  });
 
   // Pass 1: terra Fact & Money-Causality Lock (when injected in live pipeline)
   let pass1FactLockJson: string | undefined;
@@ -419,7 +452,7 @@ export async function writeWholeEditionV115(
         userPrompt: `권역: ${input.region} | 주기: ${input.cadence} | 독자: ${input.audience} | 기간: ${input.period[0]} ~ ${input.period[1]}\n\n[FactPack]\n${factPackSummaryJson}`,
       });
       if (lockRes && lockRes.lockedStories.length > 0) {
-        pass1FactLockJson = JSON.stringify(lockRes, null, 2);
+        pass1FactLockJson = JSON.stringify(lockRes).slice(0, 3200);
       }
     } catch {
       // Non-fatal: proceed directly to Pass 2 Chief Editor with canonical FactPack
@@ -541,12 +574,15 @@ export async function writeWholeEditionV115(
       });
 
       if (!craftVerdict.passed && !repaired && craftVerdict.defects.length > 0) {
+        const lockedFactsForRepair = (
+          pass1FactLockJson
+            ? `${pass1FactLockJson}\n${factPackSummaryJson}`
+            : factPackSummaryJson
+        ).slice(0, 15_500);
         const craftRepairUserPrompt = buildEditorialCraftRepairUserPrompt({
           kind: "newsletter",
-          lockedFactsSummary: pass1FactLockJson
-            ? `${pass1FactLockJson}\n\n${factPackSummaryJson}`
-            : factPackSummaryJson,
-          draftJson: JSON.stringify(latestParsed, null, 2),
+          lockedFactsSummary: lockedFactsForRepair,
+          draftJson: JSON.stringify(latestParsed),
           defects: craftVerdict.defects,
         });
         const repairedRaw = await input.llmCall({

@@ -117,6 +117,8 @@ export function extractBriefHeadlineClip(rawBrief: string, maxLen = 28): string 
 
 export type StaleHighlightItemKind =
   | "current_yield"
+  | "rent_free_yield"
+  | "gross_yield"
   | "cap_rate"
   | "expected_yield"
   | "unit_rent"
@@ -159,12 +161,57 @@ export interface LiveImNumericFacts {
   totalDepositManwon: number;
   totalRentManwon: number;
   calculatedYield: number;
+  rentFreeAnnualDeductionManwon?: number;
+  rentFreeAdjustedYieldPct?: number;
   capRatePct?: number;
   expectedYieldPct?: number;
   expectedRentManwon?: number;
   expectedDepositManwon?: number;
   unitFacts?: LiveImUnitFact[];
   unconfirmedUnitCount?: number;
+}
+
+export function computeRentFreeAnnualDeductionFromRentRoll(
+  rentRoll: ReadonlyArray<Record<string, unknown>> | null | undefined,
+): number {
+  if (!Array.isArray(rentRoll) || rentRoll.length === 0) return 0;
+  let sum = 0;
+  for (const r of rentRoll) {
+    if (!r || typeof r !== "object") continue;
+    const note = String((r as any).note ?? "").trim();
+    const explicitMonths = Number(
+      (r as any).rentFreeMonthsPerYear ??
+        (r as any).rentFreeMonths ??
+        (r as any).rent_free_months ??
+        0,
+    );
+    let rfMonths = Number.isFinite(explicitMonths) && explicitMonths > 0 ? explicitMonths : 0;
+    if (rfMonths <= 0 && /렌트프리|무상\s*임대|임대료\s*면제/i.test(note)) {
+      const mm =
+        note.match(/(?:렌트프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d{1,2})\s*개월/) ??
+        note.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대|임대료\s*면제)/);
+      rfMonths = mm ? Number(mm[1]) : 1;
+    }
+    if (rfMonths > 0 && rfMonths < 12) {
+      const rowRent = getRentRollRowMonthlyRentManwon(r as any);
+      if (rowRent > 0) sum += rowRent * rfMonths;
+    }
+  }
+  return Math.round(sum * 10) / 10;
+}
+
+export function computeRentFreeAdjustedYieldPct(params: {
+  askingPriceManwon: number;
+  totalDepositManwon: number;
+  totalRentManwon: number;
+  rentFreeAnnualDeductionManwon?: number;
+}): number {
+  const deduction = Number(params.rentFreeAnnualDeductionManwon ?? 0);
+  const netInv = Number(params.askingPriceManwon || 0) - Number(params.totalDepositManwon || 0);
+  const annualRent = Number(params.totalRentManwon || 0) * 12;
+  if (!(deduction > 0 && netInv > 0 && annualRent > deduction)) return 0;
+  const pct = ((annualRent - deduction) / netInv) * 100;
+  return pct > 0 && pct <= 25 ? pct : 0;
 }
 
 export function computeImLiveFactRevision(
@@ -178,7 +225,9 @@ export function computeImLiveFactRevision(
         )}:${Math.round(u.depositManwon || 0)}`,
     )
     .join(",");
-  return [
+  const rfPct =
+    facts.rentFreeAdjustedYieldPct ?? computeRentFreeAdjustedYieldPct(facts);
+  const baseParts: Array<string | number> = [
     Math.round(facts.askingPriceManwon || 0),
     Math.round(facts.totalDepositManwon || 0),
     Math.round(facts.totalRentManwon || 0),
@@ -189,7 +238,11 @@ export function computeImLiveFactRevision(
     Math.round(facts.expectedDepositManwon || 0),
     facts.unconfirmedUnitCount ?? 0,
     unitKey,
-  ].join("|");
+  ];
+  if (rfPct > 0) {
+    baseParts.push(`rf:${Number(rfPct.toFixed(2))}`);
+  }
+  return baseParts.join("|");
 }
 
 const HISTORICAL_CLAUSE_RE =
@@ -198,6 +251,10 @@ const NON_YIELD_RATIO_PREFIX_RE =
   /건폐율|용적률|공실|임대율|인상|상승|감소|증가|운영비\s*비율|지분|할인|보유세|수수료|취득세|대출|ltv/i;
 const RENEWAL_CONTEXT_RE =
   /갱신|정상화|기대\s*수익률|예상\s*수익률|인상\s*후|조정\s*후|만실\s*가정/;
+const RENT_FREE_YIELD_SHORT_PREFIX_RE =
+  /렌트프리\s*(?:반영|차감|적용)|무상\s*임대\s*(?:반영|차감|적용)|임대료\s*면제\s*(?:반영|차감|적용)|무상\s*기간\s*반영/;
+const GROSS_TOTAL_PRICE_SHORT_PREFIX_RE =
+  /(?:^|[^실투자\s])\s*총수익률|(?:총\s*)?매매가\s*(?:대비|기준)\s*(?:총)?수익률|운영비\s*차감\s*전/;
 const NOI_CAP_CONTEXT_RE =
   /순수익률|자본환원|cap\s*rate|noi|운영비\s*(?:5%|차감)|매매가\s*기준/i;
 const UNIT_OR_FLOOR_REF_RE =
@@ -322,6 +379,53 @@ function scanFieldStaleItems(
       continue;
     }
 
+    if (RENT_FREE_YIELD_SHORT_PREFIX_RE.test(shortPrefix)) {
+      const rfYield =
+        facts.rentFreeAdjustedYieldPct && facts.rentFreeAdjustedYieldPct > 0
+          ? facts.rentFreeAdjustedYieldPct
+          : computeRentFreeAdjustedYieldPct(facts);
+      if (rfYield > 0 && Math.abs(rfYield - val) > 0.04) {
+        const expectedDisplay = `${rfYield.toFixed(2)}%`;
+        items.push({
+          id: `${field}:pct:${idx}:${token}`,
+          field,
+          kind: "rent_free_yield",
+          token,
+          targetLabel: "렌트프리 반영 수익률",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: idx,
+          end: endIdx,
+        });
+      }
+      continue;
+    }
+
+    if (
+      GROSS_TOTAL_PRICE_SHORT_PREFIX_RE.test(shortPrefix) &&
+      !/(?:순수익률|noi|운영비\s*5%|cap\s*rate)/i.test(shortPrefix)
+    ) {
+      const grossAskingYield =
+        facts.askingPriceManwon > 0 && facts.totalRentManwon > 0
+          ? ((facts.totalRentManwon * 12) / facts.askingPriceManwon) * 100
+          : 0;
+      if (grossAskingYield > 0 && Math.abs(grossAskingYield - val) > 0.05) {
+        const expectedDisplay = `${grossAskingYield.toFixed(2)}%`;
+        items.push({
+          id: `${field}:pct:${idx}:${token}`,
+          field,
+          kind: "gross_yield",
+          token,
+          targetLabel: "총수익률",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: idx,
+          end: endIdx,
+        });
+      }
+      continue;
+    }
+
     if (NOI_CAP_CONTEXT_RE.test(fullClause)) {
       const grossAskingYield =
         facts.askingPriceManwon > 0 && facts.totalRentManwon > 0
@@ -388,6 +492,15 @@ function scanFieldStaleItems(
 
     const { clausePrefix, fullClause } = extractLocalClause(text, m.index, m.index + m[0].length);
     if (HISTORICAL_CLAUSE_RE.test(fullClause)) continue;
+    const rentWindow = text.slice(Math.max(0, m.index - 24), Math.min(text.length, numEnd + 18));
+    if (
+      /렌트프리|무상\s*임대|임대료\s*면제|차감/.test(rentWindow) &&
+      ((facts.rentFreeAnnualDeductionManwon &&
+        Math.abs(numVal - facts.rentFreeAnnualDeductionManwon) < 1) ||
+        (facts.unitFacts ?? []).some((u) => Math.abs((u.monthlyRentManwon || 0) - numVal) < 1))
+    ) {
+      continue;
+    }
 
     if (RENEWAL_CONTEXT_RE.test(fullClause)) {
       const expRent = facts.expectedRentManwon ?? 0;

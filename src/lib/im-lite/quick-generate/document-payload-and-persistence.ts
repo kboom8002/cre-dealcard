@@ -28,6 +28,8 @@ import { filterPersistedPhotosForDb } from './photo-storage-offload';
 import { formatCanonicalHighlightKeyPoints } from '@/lib/im-lite/axios-highlights-normalizer';
 import {
   computeImLiveFactRevision,
+  computeRentFreeAdjustedYieldPct,
+  computeRentFreeAnnualDeductionFromRentRoll,
   detectStaleHighlightNumbers,
   type LiveImNumericFacts,
 } from '@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers';
@@ -207,11 +209,22 @@ export async function evaluateQuickGeneratePublishGate(params: {
           depositManwon: getRentRollRowDepositManwon(r),
         }));
 
+      const rentFreeAnnualDeductionManwon =
+        computeRentFreeAnnualDeductionFromRentRoll(rawRentRoll);
+      const rentFreeAdjustedYieldPct = computeRentFreeAdjustedYieldPct({
+        askingPriceManwon,
+        totalDepositManwon,
+        totalRentManwon,
+        rentFreeAnnualDeductionManwon,
+      });
+
       const baseLiveFacts: Omit<LiveImNumericFacts, 'factRevision'> = {
         askingPriceManwon,
         totalDepositManwon,
         totalRentManwon,
         calculatedYield,
+        rentFreeAnnualDeductionManwon,
+        rentFreeAdjustedYieldPct,
         capRatePct,
         expectedYieldPct,
         expectedRentManwon: expSummary.totalMonthlyRentManwon,

@@ -23,6 +23,7 @@ import {
   UNCOMMA_4DIGIT_MONEY_RE,
   V10_ROBOTIC_BOILERPLATE_RE,
 } from "../../src/domain/editorial/cre-editorial-lexicon-ssot";
+import { evaluateEditorialCraftHardBlocks } from "../../src/domain/editorial/editorial-craft-gate";
 import { PUBLISHED_COPY_OFF_TOPIC_LEAK_RE } from "../../src/domain/editorial/cre-news-relevance-ssot";
 import {
   prepareSharedV12CycleContext,
@@ -154,6 +155,25 @@ function evaluateAuditRowIssues(r: LiveEnsembleAuditRow): {
     if (isMonotonousZoneA(zA)) rowIssues.push(`MONOTONOUS_ZONE_A(c${idx + 1})`);
   }
 
+  const craftRes = evaluateEditorialCraftHardBlocks({
+    kind: "newsletter",
+    regionKey: r.region_key,
+    hasHomeRegionCandidate: false,
+    coverTitle: String(r.headline ?? ""),
+    coverLead: "",
+    briefing: Array.isArray(r.briefing_bullets) ? r.briefing_bullets : [],
+    cards: cards.map((c, idx) => ({
+      id: `c${idx + 1}`,
+      headline: String(c.title ?? ""),
+      kpiItems: (c.v115?.kpiItems ?? []).map((k) => String(k.text ?? "")),
+      zoneA: String(c.v115?.zoneABody ?? ""),
+      zoneB: String(c.v115?.zoneBPoint ?? ""),
+    })),
+  });
+  for (const defect of craftRes.defects) {
+    rowIssues.push(`${defect.code}(${defect.slot})`);
+  }
+
   return { rowIssues, newsCards, anchorCards, cards };
 }
 
@@ -221,13 +241,15 @@ async function main(): Promise<void> {
     );
 
     const onlyFailing = process.argv.includes("--only-failing");
+    const staleBeforeArg = parseArg("stale-before");
+    const staleBeforeMs = staleBeforeArg ? Date.parse(staleBeforeArg) : NaN;
     const passingKeys = new Set<string>();
-    if (onlyFailing) {
+    if (onlyFailing || Number.isFinite(staleBeforeMs)) {
       for (const cadence of targetCadences) {
         const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
         const { data } = await supabase
           .from("newsletter_master_ensembles")
-          .select("cadence, period_key, region_key, audience_role, headline, briefing_bullets, unit_issues_snapshot")
+          .select("cadence, period_key, region_key, audience_role, headline, briefing_bullets, unit_issues_snapshot, verified_at")
           .eq("cadence", cadence)
           .eq("period_key", periodKey)
           .in("region_key", targetRegions)
@@ -236,7 +258,13 @@ async function main(): Promise<void> {
           .eq("quality_status", "verified");
         for (const row of data ?? []) {
           const r = row as LiveEnsembleAuditRow;
-          if (evaluateAuditRowIssues(r).rowIssues.length === 0) {
+          const isClean = evaluateAuditRowIssues(r).rowIssues.length === 0;
+          const verifiedMs = r.verified_at ? Date.parse(r.verified_at) : 0;
+          if (Number.isFinite(staleBeforeMs)) {
+            if (isClean && verifiedMs >= staleBeforeMs) {
+              passingKeys.add(`${r.cadence}/${r.region_key}/${r.audience_role}`);
+            }
+          } else if (onlyFailing && isClean) {
             passingKeys.add(`${r.cadence}/${r.region_key}/${r.audience_role}`);
           }
         }
@@ -261,7 +289,7 @@ async function main(): Promise<void> {
     for (const cadence of targetCadences) {
       for (const regionKey of targetRegions) {
         for (const audience of targetAudiences) {
-          if (onlyFailing && passingKeys.has(`${cadence}/${regionKey}/${audience}`)) continue;
+          if ((onlyFailing || Number.isFinite(staleBeforeMs)) && passingKeys.has(`${cadence}/${regionKey}/${audience}`)) continue;
           tasks.push({ cadence, regionKey, audience });
         }
       }

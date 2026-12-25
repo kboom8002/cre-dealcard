@@ -28,6 +28,12 @@ import {
   buildAuthoritativeImFactSheet,
   buildDeterministicImPointsFallback,
 } from "@/domain/building/mobile-im/workspace-ai-enhancer";
+import {
+  computeRentFreeAdjustedYieldPct,
+  computeRentFreeAnnualDeductionFromRentRoll,
+  detectStaleHighlightNumbers,
+} from "@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers";
+import { llmWholeEditionOutputSchema } from "@/domain/magazine/v11/whole-edition-writer";
 
 describe("3-LLM 합의 Craft 4.0 게이트 — Gold-10 Round 4 Before 반려 vs After 통과 보정", () => {
   it("Round 4 뉴스레터 저품질 실물(의문형 표지, '~확인했습니다' 브리핑, '~확인해 보십시오' 복붙, 마포호 한남 1면 침범)을 정확히 차단한다", () => {
@@ -281,5 +287,60 @@ describe("시장동향·딜카드·제안서(IM) 결정론 Craft 정합성", () 
     expect(imCraft.passed).toBe(true);
     expect(fbPoints[1]!.body).toContain("실투자 수익률은 2.02%입니다");
     expect(fbPoints[1]!.body).toContain("렌트프리 반영 시 1.95%입니다");
+  });
+
+  it("헌법 §2 수익률 3종(실투자 수익률 1.33% · 렌트프리 반영 시 1.27% · 총수익률 1.26%)이 IM_STALE_HIGHLIGHT_NUMBERS 검증기에서 오탐 없이 통과한다", () => {
+    const seogyoRentRoll = [
+      { floor: "1층", status: "occupied", depositManwon: 10000, monthlyRentManwon: 600, note: "렌트프리 1개월" },
+      { floor: "2층", status: "occupied", depositManwon: 5000, monthlyRentManwon: 400 },
+      { floor: "3층", status: "jeonse", depositManwon: 35000, monthlyRentManwon: 0 },
+      { floor: "4층", status: "vacant", depositManwon: 0, monthlyRentManwon: 0 },
+    ];
+    const rfDeduction = computeRentFreeAnnualDeductionFromRentRoll(seogyoRentRoll);
+    expect(rfDeduction).toBe(600);
+    const rfYield = computeRentFreeAdjustedYieldPct({
+      askingPriceManwon: 950000,
+      totalDepositManwon: 50000,
+      totalRentManwon: 1000,
+      rentFreeAnnualDeductionManwon: rfDeduction,
+    });
+    expect(Number(rfYield.toFixed(2))).toBe(1.27);
+
+    const check = detectStaleHighlightNumbers(
+      {
+        headline: "실투자 수익률 1.33% 현금흐름",
+        brief:
+          "실투자금을 기준으로 한 실투자 수익률은 1.33%(렌트프리 반영 시 1.27%)이며, 매매가 대비 총수익률은 1.26%입니다. 1층 연 1개월 무상임대(월세 600만 원 차감)가 반영되어 있습니다.",
+      },
+      {
+        askingPriceManwon: 950000,
+        totalDepositManwon: 50000,
+        totalRentManwon: 1000,
+        calculatedYield: 1.3333,
+        rentFreeAnnualDeductionManwon: rfDeduction,
+        rentFreeAdjustedYieldPct: rfYield,
+        unitFacts: [
+          { floor: "1층", unit: "", monthlyRentManwon: 600, depositManwon: 10000 },
+          { floor: "2층", unit: "", monthlyRentManwon: 400, depositManwon: 5000 },
+        ],
+      },
+    );
+    expect(check.unresolvedStale).toBe(false);
+    expect(check.staleTokens).toEqual([]);
+  });
+
+  it("4카드 주간·월간 뉴스레터에서 briefing/teaser 4원소 및 빈 deskPrompt가 스키마 오류 없이 안전하게 정규화된다", () => {
+    const parsed = llmWholeEditionOutputSchema.parse({
+      cards: [
+        { id: "c1", eventId: "e1", leadFactId: "f1", headline: "제목1", zoneA: "본문1", zoneB: "포인트1" },
+      ],
+      cover: { title: "표지 제목", lead: "리드 문장" },
+      briefing: ["줄1", "줄2", "줄3", "줄4"],
+      teaser: { title: "티저", bullets: ["b1", "b2", "b3", "b4"] },
+      deskPrompt: { question: "", chips: [] },
+    });
+    expect(parsed.briefing).toEqual(["줄1", "줄2", "줄3"]);
+    expect(parsed.teaser.bullets).toEqual(["b1", "b2", "b3"]);
+    expect(parsed.deskPrompt).toBeUndefined();
   });
 });

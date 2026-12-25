@@ -136,6 +136,8 @@ import {
 import {
   clearImResumeState,
   computeImLiveFactRevision,
+  computeRentFreeAdjustedYieldPct,
+  computeRentFreeAnnualDeductionFromRentRoll,
   detectStaleHighlightNumbers,
   readImResumeState,
   writeImResumeState,
@@ -1062,11 +1064,22 @@ function ImWorkspaceInner() {
         monthlyRentManwon: getRentRollRowMonthlyRentManwon(r),
         depositManwon: getRentRollRowDepositManwon(r),
       }));
+    const rentFreeAnnualDeductionManwon = computeRentFreeAnnualDeductionFromRentRoll(
+      rentRoll as unknown as ReadonlyArray<Record<string, unknown>>,
+    );
+    const rentFreeAdjustedYieldPct = computeRentFreeAdjustedYieldPct({
+      askingPriceManwon,
+      totalDepositManwon,
+      totalRentManwon,
+      rentFreeAnnualDeductionManwon,
+    });
     const baseFacts: Omit<LiveImNumericFacts, "factRevision"> = {
       askingPriceManwon,
       totalDepositManwon,
       totalRentManwon,
       calculatedYield,
+      rentFreeAnnualDeductionManwon,
+      rentFreeAdjustedYieldPct,
       capRatePct,
       expectedYieldPct,
       expectedRentManwon,
