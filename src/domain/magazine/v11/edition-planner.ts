@@ -13,7 +13,7 @@
  *     동점은 `eventId` ASCII 오름차순으로 결정해 입력 순서와 무관한 100% 결정론을 보장한다.
  */
 
-import { classifyRegionSovereignty } from "@/domain/editorial";
+import { classifyRegionSovereignty, extractHomeRegionFragments } from "@/domain/editorial";
 import { CANONICAL_METRO_REGIONS, type CanonicalCreRegionKey } from "@/domain/market/region-keys";
 import { normalizeV11RegionKey } from "./fact-pack-builder";
 import type { RankedTopicSelection } from "./topic-ranker";
@@ -32,6 +32,16 @@ export interface Allocate8RegionsOptions {
   maxRegionsPerNationalEvent?: number;
 }
 
+function isNonStoryLedgerFact(fact: RankedCandidateItem["leadFact"]): boolean {
+  const asset = String(fact.asset ?? "");
+  return (
+    asset.startsWith("regional_anchor_") ||
+    asset === "story_atom_tx_core" ||
+    fact.id.startsWith("fact-tx-") ||
+    /^ev-(?:tx-|anchor-|story-tx-)/.test(fact.eventId)
+  );
+}
+
 function isAnchorAsset(asset: string | undefined): boolean {
   return String(asset ?? "").startsWith("regional_anchor_");
 }
@@ -44,22 +54,40 @@ function isProvincialFact(region: string | undefined): boolean {
   return normalizeV11RegionKey(region) === "provincial";
 }
 
+function hasStandaloneHomeQuantFact(cand: RankedCandidateItem, regionKey: string): boolean {
+  const targetNorm = normalizeV11RegionKey(regionKey);
+  if (targetNorm === "all" || targetNorm === "other") return true;
+  const fullText = `${cand.leadFact.place ?? ""} ${cand.leadFact.metric ?? ""}`;
+  const firstLine = fullText.split("\n")[0] ?? "";
+  // '서울·분당 오피스 매물 15.9조' 같은 광역 합산 기사는 본권역 단독 수치 문장이 있을 때만 home 1면 자격 부여 (R6 K4)
+  if (/(?:서울\s*[·ㆍ,]\s*분당|수도권|전국|\d+대\s*(?:권역|상권))/.test(firstLine)) {
+    const homeFrag = extractHomeRegionFragments(targetNorm, fullText, 500);
+    return /\d+(?:[.,]\d+)?\s*(?:조|억|만|%|%p|평|㎡|건|층)/.test(homeFrag);
+  }
+  return true;
+}
+
 function classifyCandidateSovereignty(cand: RankedCandidateItem, regionKey: string) {
-  return classifyRegionSovereignty({
+  const base = classifyRegionSovereignty({
     targetRegionKey: regionKey,
     factRegionKey: cand.leadFact.region,
     text: `${cand.leadFact.place ?? ""} ${cand.leadFact.metric ?? ""}`,
   });
+  if (base.status === "home" && !hasStandaloneHomeQuantFact(cand, regionKey)) {
+    return { ...base, status: "national" as const, weight: 0.5 };
+  }
+  return base;
 }
 
 function isHomeSovereignCandidate(cand: RankedCandidateItem, regionKey: string): boolean {
   const targetNorm = normalizeV11RegionKey(regionKey);
   if (targetNorm === "all") {
-    return !isAnchorAsset(cand.leadFact.asset) && !isProvincialFact(cand.leadFact.region);
+    return !isNonStoryLedgerFact(cand.leadFact) && !isProvincialFact(cand.leadFact.region);
   }
-  if (isAnchorAsset(cand.leadFact.asset)) return false;
+  if (isNonStoryLedgerFact(cand.leadFact)) return false;
+  // R6 K8: R-ONE 분기 공실 격차 아톰은 실제 언론 기사가 없을 때만 예외 사용하므로 본권역 언론 기사를 밀어내지 못하게 함
   if (isStoryAtomAsset(cand.leadFact.asset)) {
-    return normalizeV11RegionKey(cand.leadFact.region) === targetNorm;
+    return false;
   }
   const sov = classifyCandidateSovereignty(cand, regionKey);
   return sov.status === "home";
@@ -118,20 +146,23 @@ export function allocateEditionsAcrossRegions(
     const rawPool = options.candidatesByRegion[rk] ?? [];
 
     const eligiblePool = rawPool.filter((c) => {
+      if (isNonStoryLedgerFact(c.leadFact)) return false;
       if (recentSet.has(c.eventId)) return false;
       if (currentCards.some((x) => x.eventId === c.eventId)) return false;
       if (targetNorm !== "other" && isProvincialFact(c.leadFact.region)) return false;
-      // 다른 세부 권역 전용 기사는 타 권역에 배정하지 않음
       const factNorm = normalizeV11RegionKey(c.leadFact.region);
-      if (
-        targetNorm !== "all" &&
-        factNorm !== "all" &&
-        factNorm !== targetNorm
-      ) {
+      if (targetNorm !== "all" && factNorm !== "all" && factNorm !== targetNorm) {
         return false;
+      }
+      // R6 K9: 세부 권역 호에서 본권역·인접권역·전국 공통이 아닌 비인접 타 권역 기사('강남 호의 명동 기사') 배정 금지
+      if (targetNorm !== "all" && targetNorm !== "other" && !isStoryAtomAsset(c.leadFact.asset)) {
+        const sov = classifyCandidateSovereignty(c, rk);
+        if (sov.status === "other") return false;
       }
       return true;
     });
+
+    const hasRealJournalismStory = eligiblePool.some((c) => !isStoryAtomAsset(c.leadFact.asset));
 
     const hasHomeLeadOption =
       targetNorm !== "all" &&
@@ -157,12 +188,9 @@ export function allocateEditionsAcrossRegions(
       const isNational = normalizeV11RegionKey(c.leadFact.region) === "all";
       const use = getUse(c.eventId);
 
-      // 제약 1: 통계 앵커(regional_anchor_*)는 Slot 0 리드 금지 및 호당 최대 1장(일간은 적격 뉴스/스토리 아톰이 없을 때만 허용)
-      if (isAnchor) {
-        if (slotIdx === 0 && eligiblePool.some((x) => !isAnchorAsset(x.leadFact.asset))) continue;
-        if (currentAnchorCount >= maxAnchorsAllowed) continue;
-        if (options.cadence === "daily" && currentCards.length >= 1) continue;
-      }
+      // 제약 1 (R6 K6~K8): 비기사 원장 행은 진입 불가, R-ONE 분기 공실 격차 아톰은 적격 언론 기사가 0건인 비상시에만 1장 허용
+      if (isAnchor) continue;
+      if (isStoryAtom && (hasRealJournalismStory || currentCards.length >= 1)) continue;
 
       // 제약 2 (3/3 권역 주권): 본권역(home: 마포구/분당구 등) 후보가 존재하면 Slot 0은 반드시 본권역 후보만 허용(인접 용산구·수서동 1면 침범 차단)
       if (slotIdx === 0 && hasHomeLeadOption && !isHome) {

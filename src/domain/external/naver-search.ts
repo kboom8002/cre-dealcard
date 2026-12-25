@@ -10,8 +10,9 @@ import {
   isCreRelevantArticle,
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
-import { detectStandardRegions } from "./collector-regions";
+import { detectStandardRegions, type StandardCollectorRegionKey } from "./collector-regions";
 import { isTruncatedHeadline, normalizePublisherSource } from "./fact-card-extractor";
+import { extractFullArticleBodyFromUrls } from "@/domain/magazine/v11/article-fact-enricher";
 import { decodeEntities, stripTags, safeHttpUrl } from "@/lib/magazine/escape";
 import { todayKst } from "@/lib/magazine/kst";
 
@@ -213,7 +214,13 @@ export async function trackNaverCommunity(supabase: SupabaseClient): Promise<any
 export interface NaverRawNewsCandidate {
   title: string;
   link: string;
+  /** 네이버 뉴스 인링크(`n.news.naver.com` — `#dic_area` 본문 직수집 폴백용) */
+  naverLink?: string;
   description: string;
+  /** 수집 시점 `originallink` / `naverLink`에서 추출한 정제 장문 본문 (500~2,400자) */
+  fullBody?: string;
+  /** 쿼리 출처 권역 힌트 (본문 지명 확인 시 보조 귀속) */
+  queryRegionHint?: StandardCollectorRegionKey;
   feedSource: string;
   publishedAt?: string;
   defaultTopic: string;
@@ -224,62 +231,157 @@ export interface NaverRawNewsCandidate {
 }
 
 /**
- * v6 5대 채널 × 표준 8대 권역 × 공공 1차(KOGL-1) 고신호 네이버 뉴스 매트릭스 쿼리
- * - Naver Search API는 공백을 엄격한 AND로 처리하므로 반드시 2~3어절 정밀 쿼리로 분리한다.
- * - 기존 7~8어절 AND 쿼리로 인해 마포·용산·여의도·송파·강동이 0~1건에 머물던 기아 현상을 원천 해소한다.
+ * R6 3-LLM 합의: 네이버 뉴스 OpenAPI(일 25,000회 쿼터 중 <1.2% 사용) 8대 권역 × 10개 + 거시·세무·IB·전문리서치 = 90개 2어절 정밀 검색 매트릭스.
+ * - Naver Search API는 공백을 엄격한 AND로 처리하므로 모든 쿼리를 `[동·역·상권 고유명] + [자산·사건어 1개]` 2어절로 구성한다.
+ * - 과거 3어절 AND('마포 서교 상가', '판교 분당 오피스')로 인해 마포·분당·여의도·송파 기사가 고갈되던 수집 기아를 원천 해소한다.
  */
 export const NAVER_CRE_NEWS_KEYWORDS: ReadonlyArray<{
   query: string;
   topic: string;
   channel: SpecificNewsChannelId;
   score: number;
+  regionHint?: StandardCollectorRegionKey;
 }> = [
-  // 1) 공공 1차·정책·통계 고신호 (KOGL-1 및 공식 기관 보도)
-  { query: "서울시 도시계획위원회", topic: "development", channel: "real_estate", score: 10 },
-  { query: "서울시 지구단위계획", topic: "development", channel: "real_estate", score: 9 },
-  { query: "한국은행 기준금리", topic: "finance", channel: "economy_finance", score: 10 },
-  { query: "한국은행 기업대출 금리", topic: "finance", channel: "economy_finance", score: 9 },
-  { query: "한국부동산원 상가 공실률", topic: "rental", channel: "real_estate", score: 10 },
-  { query: "국세청 꼬마빌딩 감정평가", topic: "tax", channel: "tax_wealth", score: 10 },
-  // 2) 6대 현업 CRE 핵심 축 (실거래/경매 · 인허가/PF · 금리/채권/리츠 · 빌딩세무/건보료 · 상권/공실 · 리모델링/명도)
+  // 1) 강남·서초 (GBD — 10개 2어절)
+  { query: "청담동 빌딩", topic: "transaction", channel: "real_estate", score: 10, regionHint: "gbd" },
+  { query: "역삼동 빌딩", topic: "transaction", channel: "real_estate", score: 10, regionHint: "gbd" },
+  { query: "테헤란로 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "gbd" },
+  { query: "신사동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "gbd" },
+  { query: "논현동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "gbd" },
+  { query: "삼성동 오피스", topic: "transaction", channel: "real_estate", score: 9, regionHint: "gbd" },
+  { query: "서초동 빌딩", topic: "development", channel: "real_estate", score: 9, regionHint: "gbd" },
+  { query: "강남역 상가", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "gbd" },
+  { query: "수서 오피스", topic: "transaction", channel: "real_estate", score: 9, regionHint: "gbd" },
+  { query: "압구정 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "gbd" },
+
+  // 2) 성수·성동·광진 (10개 2어절)
+  { query: "성수동 빌딩", topic: "transaction", channel: "real_estate", score: 10, regionHint: "seongsu" },
+  { query: "성수동 사옥", topic: "transaction", channel: "real_estate", score: 10, regionHint: "seongsu" },
+  { query: "성수동 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "seongsu" },
+  { query: "서울숲 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "seongsu" },
+  { query: "뚝섬역 오피스", topic: "development", channel: "real_estate", score: 9, regionHint: "seongsu" },
+  { query: "연무장길 상가", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "seongsu" },
+  { query: "성수 지식산업센터", topic: "rental", channel: "real_estate", score: 9, regionHint: "seongsu" },
+  { query: "성수동 지구단위계획", topic: "development", channel: "real_estate", score: 10, regionHint: "seongsu" },
+  { query: "왕십리역 개발", topic: "development", channel: "real_estate", score: 9, regionHint: "seongsu" },
+  { query: "건대입구 상권", topic: "commercial_trend", channel: "commercial_trend", score: 8, regionHint: "seongsu" },
+
+  // 3) 종로·중구 도심 (CBD — 10개 2어절)
+  { query: "광화문 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "cbd" },
+  { query: "을지로 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "cbd" },
+  { query: "을지로 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "cbd" },
+  { query: "종로 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "cbd" },
+  { query: "서울역 오피스", topic: "development", channel: "real_estate", score: 9, regionHint: "cbd" },
+  { query: "명동 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "cbd" },
+  { query: "명동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "cbd" },
+  { query: "충무로 빌딩", topic: "development", channel: "real_estate", score: 9, regionHint: "cbd" },
+  { query: "세운지구 개발", topic: "development", channel: "real_estate", score: 9, regionHint: "cbd" },
+  { query: "서소문 빌딩", topic: "development", channel: "real_estate", score: 9, regionHint: "cbd" },
+
+  // 4) 여의도·영등포 (YBD — 10개 2어절)
+  { query: "여의도 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "ybd" },
+  { query: "여의도 빌딩", topic: "transaction", channel: "real_estate", score: 10, regionHint: "ybd" },
+  { query: "여의도 사옥", topic: "transaction", channel: "real_estate", score: 10, regionHint: "ybd" },
+  { query: "여의도 공실률", topic: "rental", channel: "real_estate", score: 9, regionHint: "ybd" },
+  { query: "여의도 지구단위계획", topic: "development", channel: "real_estate", score: 9, regionHint: "ybd" },
+  { query: "영등포 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "ybd" },
+  { query: "영등포 상권", topic: "commercial_trend", channel: "commercial_trend", score: 8, regionHint: "ybd" },
+  { query: "당산동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "ybd" },
+  { query: "문래동 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "ybd" },
+  { query: "문래동 빌딩", topic: "development", channel: "real_estate", score: 8, regionHint: "ybd" },
+
+  // 5) 마포·홍대·용산 (10개 2어절)
+  { query: "서교동 빌딩", topic: "transaction", channel: "real_estate", score: 10, regionHint: "mapo_yongsan" },
+  { query: "홍대 상권", topic: "commercial_trend", channel: "commercial_trend", score: 10, regionHint: "mapo_yongsan" },
+  { query: "연남동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "mapo_yongsan" },
+  { query: "합정동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "mapo_yongsan" },
+  { query: "망원동 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "mapo_yongsan" },
+  { query: "공덕 오피스", topic: "transaction", channel: "real_estate", score: 9, regionHint: "mapo_yongsan" },
+  { query: "마포 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "mapo_yongsan" },
+  { query: "상암 오피스", topic: "rental", channel: "real_estate", score: 9, regionHint: "mapo_yongsan" },
+  { query: "한남동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "mapo_yongsan" },
+  { query: "용산 업무지구", topic: "development", channel: "real_estate", score: 9, regionHint: "mapo_yongsan" },
+
+  // 6) 송파·잠실·문정·강동 (10개 2어절)
+  { query: "잠실 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "songpa_gangdong" },
+  { query: "잠실 빌딩", topic: "transaction", channel: "real_estate", score: 10, regionHint: "songpa_gangdong" },
+  { query: "문정동 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "songpa_gangdong" },
+  { query: "방이동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "songpa_gangdong" },
+  { query: "방이동 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "songpa_gangdong" },
+  { query: "송리단길 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "songpa_gangdong" },
+  { query: "가락동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "songpa_gangdong" },
+  { query: "석촌동 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "songpa_gangdong" },
+  { query: "천호동 개발", topic: "development", channel: "real_estate", score: 9, regionHint: "songpa_gangdong" },
+  { query: "고덕비즈밸리 오피스", topic: "development", channel: "real_estate", score: 9, regionHint: "songpa_gangdong" },
+
+  // 7) 분당·판교 (10개 2어절)
+  { query: "판교 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "bundang_pangyo" },
+  { query: "판교 사옥", topic: "transaction", channel: "real_estate", score: 10, regionHint: "bundang_pangyo" },
+  { query: "판교 빌딩", topic: "transaction", channel: "real_estate", score: 9, regionHint: "bundang_pangyo" },
+  { query: "판교테크노밸리 오피스", topic: "rental", channel: "real_estate", score: 9, regionHint: "bundang_pangyo" },
+  { query: "분당 오피스", topic: "transaction", channel: "real_estate", score: 10, regionHint: "bundang_pangyo" },
+  { query: "분당 빌딩", topic: "transaction", channel: "real_estate", score: 10, regionHint: "bundang_pangyo" },
+  { query: "정자동 오피스", topic: "transaction", channel: "real_estate", score: 9, regionHint: "bundang_pangyo" },
+  { query: "서현역 상가", topic: "commercial_trend", channel: "commercial_trend", score: 9, regionHint: "bundang_pangyo" },
+  { query: "삼평동 사옥", topic: "transaction", channel: "real_estate", score: 9, regionHint: "bundang_pangyo" },
+  { query: "수내동 오피스", topic: "rental", channel: "real_estate", score: 9, regionHint: "bundang_pangyo" },
+
+  // 8) 거시·세무·경매·IB·공공심의 + 국내 CRE 전문 리서치 출처 (18개 2어절)
   { query: "꼬마빌딩 매매", topic: "transaction", channel: "real_estate", score: 10 },
-  { query: "서울 오피스 거래", topic: "transaction", channel: "real_estate", score: 10 },
-  { query: "상업용 부동산 공실률", topic: "rental", channel: "real_estate", score: 10 },
-  { query: "상가 경매 낙찰", topic: "auction", channel: "real_estate", score: 9 },
-  { query: "빌딩 리모델링 공사비", topic: "development", channel: "real_estate", score: 9 },
-  { query: "부동산 PF 대출", topic: "finance", channel: "economy_finance", score: 9 },
-  { query: "국고채 금리 대출", topic: "finance", channel: "economy_finance", score: 9 },
-  { query: "국내 리츠 자산", topic: "finance", channel: "economy_finance", score: 9 },
-  { query: "상속세 증여세 부동산", topic: "tax", channel: "tax_wealth", score: 10 },
-  { query: "종부세 양도세 개정", topic: "tax", channel: "tax_wealth", score: 9 },
-  { query: "꼬마빌딩 건보료", topic: "tax", channel: "tax_wealth", score: 10 },
-  { query: "법인 빌딩 취득세", topic: "tax", channel: "tax_wealth", score: 9 },
-  { query: "서울 상권 임대료", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
-  { query: "성수동 상권 공실", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
-  { query: "이태원 한남 상권", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
-  { query: "건축 공간 리모델링", topic: "culture", channel: "culture_lifestyle", score: 8 },
-  // 3) 8대 권역 개별 분리 쿼리 (2어절 — 기아 권역 0건 영구 해소)
-  { query: "강남 빌딩 매매", topic: "transaction", channel: "real_estate", score: 9 },
-  { query: "서초 오피스 개발", topic: "development", channel: "real_estate", score: 9 },
-  { query: "성수동 빌딩 오피스", topic: "development", channel: "real_estate", score: 9 },
-  { query: "마포 서교 상가", topic: "commercial_trend", channel: "commercial_trend", score: 9 },
-  { query: "용산 한남 빌딩", topic: "development", channel: "real_estate", score: 9 },
-  { query: "여의도 오피스 재건축", topic: "development", channel: "real_estate", score: 10 },
-  { query: "송파 문정 오피스", topic: "transaction", channel: "real_estate", score: 9 },
-  { query: "강동 천호 개발", topic: "development", channel: "real_estate", score: 9 },
-  { query: "광화문 을지로 오피스", topic: "transaction", channel: "real_estate", score: 9 },
-  { query: "판교 분당 오피스", topic: "rental", channel: "real_estate", score: 8 },
+  { query: "꼬마빌딩 경매", topic: "auction", channel: "real_estate", score: 10 },
+  { query: "꼬마빌딩 상속세", topic: "tax", channel: "tax_wealth", score: 10 },
+  { query: "꼬마빌딩 감정평가", topic: "tax", channel: "tax_wealth", score: 10 },
+  { query: "빌딩 증여세", topic: "tax", channel: "tax_wealth", score: 10 },
+  { query: "건물주 대출이자", topic: "finance", channel: "economy_finance", score: 10 },
+  { query: "사옥 매각", topic: "transaction", channel: "real_estate", score: 10 },
+  { query: "오피스 우선협상대상자", topic: "transaction", channel: "real_estate", score: 10 },
+  { query: "상가 낙찰가율", topic: "auction", channel: "real_estate", score: 9 },
+  { query: "도시건축공동위원회 수정가결", topic: "development", channel: "real_estate", score: 10 },
+  { query: "서울시 지구단위계획", topic: "development", channel: "real_estate", score: 9 },
+  { query: "한국은행 기업대출", topic: "finance", channel: "economy_finance", score: 9 },
+  { query: "집코노미 빌딩", topic: "transaction", channel: "real_estate", score: 10 },
+  { query: "땅집고 빌딩", topic: "transaction", channel: "real_estate", score: 10 },
+  { query: "알스퀘어 오피스", topic: "rental", channel: "real_estate", score: 9 },
+  { query: "부동산플래닛 빌딩", topic: "transaction", channel: "real_estate", score: 9 },
+  { query: "밸류맵 빌딩", topic: "transaction", channel: "real_estate", score: 9 },
+  { query: "지지옥션 상가", topic: "auction", channel: "real_estate", score: 9 },
 ];
+
+async function enrichNaverCandidatesWithFullBody(
+  candidates: NaverRawNewsCandidate[],
+  concurrency = 8,
+): Promise<void> {
+  for (let i = 0; i < candidates.length; i += concurrency) {
+    const batch = candidates.slice(i, i + concurrency);
+    await Promise.allSettled(
+      batch.map(async (cand) => {
+        if (cand.fullBody && cand.fullBody.length >= 550) return;
+        const body = await extractFullArticleBodyFromUrls(
+          [cand.link, cand.naverLink],
+          { timeoutMs: 4500, maxChars: 2400, minSatisfiedChars: 550 },
+        );
+        if (body.length > cand.description.length) {
+          cand.fullBody = body;
+        }
+      }),
+    );
+  }
+}
 
 /**
  * 네이버 뉴스 API에서 5대 채널 × 8대 권역 고신호 후보 기사를 수집한다.
+ * - `originallink`(언론사 출처 URL)와 `naverLink`(`n.news.naver.com` 인링크)를 함께 보존해 수집 즉시 1,500~2,400자 본문을 확보한다.
  * - 동일 사건 다중 보도는 버리지 않고 `coverageCount`와 `clusterSources`에 누적해 주간/월간 교차검증 화제성을 보존한다.
  */
-export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawNewsCandidate[]> {
+export async function fetchNaverCRENewsRaw(
+  perQueryLimit = 10,
+  options: { enrichBodies?: boolean } = {},
+): Promise<NaverRawNewsCandidate[]> {
   const clientId = process.env.NAVER_CLIENT_ID || NAVER_CLIENT_ID;
   const clientSecret = process.env.NAVER_CLIENT_SECRET || NAVER_CLIENT_SECRET;
   if (!clientId || !clientSecret) return [];
 
+  const shouldEnrichBodies = options.enrichBodies ?? process.env.VITEST !== "true";
   const collected: NaverRawNewsCandidate[] = [];
   const seenUrls = new Set<string>();
 
@@ -287,7 +389,7 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
     try {
       const url = new URL(NAVER_NEWS_URL);
       url.searchParams.set("query", kw.query);
-      url.searchParams.set("display", String(Math.max(10, perQueryLimit * 3)));
+      url.searchParams.set("display", String(Math.min(100, Math.max(30, perQueryLimit * 3))));
       url.searchParams.set("sort", "date");
 
       const res = await fetch(url.toString(), {
@@ -305,10 +407,16 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
       for (const item of json.items || []) {
         if (addedForQuery >= perQueryLimit) break;
         const title = cleanNewsText(item.title);
-        const desc = cleanNewsText(item.description).slice(0, 320);
-        const newsUrl: string = (item.originallink || item.link || "").trim();
+        const desc = cleanNewsText(item.description).slice(0, 400);
+        const rawOriginalLink = String(item.originallink || "").trim();
+        const rawNaverItemLink = String(item.link || "").trim();
+        const naverLink =
+          safeHttpUrl(rawNaverItemLink) && /news\.naver\.com/i.test(rawNaverItemLink)
+            ? rawNaverItemLink
+            : undefined;
+        const newsUrl: string = safeHttpUrl(rawOriginalLink) ? rawOriginalLink : rawNaverItemLink;
 
-        if (!safeHttpUrl(newsUrl) || !title || seenUrls.has(newsUrl)) continue;
+        if (!safeHttpUrl(newsUrl) || /news\.google\.com/i.test(newsUrl) || !title || seenUrls.has(newsUrl)) continue;
         if (isTruncatedHeadline(title)) continue;
         if (!desc || desc.length < 35) continue;
         if (!isCreRelevantArticle({ title, summary: desc, topic: kw.topic, url: newsUrl })) continue;
@@ -320,7 +428,7 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
         const resolvedPublisher = normalizePublisherSource({
           source:
             inferPublisherFromUrl(newsUrl) ||
-            inferPublisherFromUrl(item.link) ||
+            inferPublisherFromUrl(rawNaverItemLink) ||
             inferPublisherFromTextByline(desc) ||
             "경제·업계 보도",
           url: newsUrl,
@@ -337,7 +445,7 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
           if (!prevSources.some((s) => s.url === newsUrl)) {
             prevSources.push({ source: resolvedPublisher, url: newsUrl, publishedAt: publishedAt ?? null });
           }
-          // 복수 매체 병합 시 더 많은 검증 수치·풍부한 본문을 가진 스니펫을 우선 보존
+          // 복수 매체 병합 시 더 많은 검증 수치·풍부한 본문 또는 네이버 인링크를 가진 후보를 보존
           const prevNums = (prev.description.match(/\d[\d,.]*(?:%|억|조|만|건|층|배)/g) ?? []).length;
           const nextNums = (desc.match(/\d[\d,.]*(?:%|억|조|만|건|층|배)/g) ?? []).length;
           const keepNextDesc =
@@ -346,6 +454,8 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
           collected[existingIdx] = {
             ...prev,
             ...(keepNextDesc ? { description: desc } : {}),
+            naverLink: prev.naverLink ?? naverLink,
+            queryRegionHint: prev.queryRegionHint ?? kw.regionHint,
             coverageCount: Math.max((prev.coverageCount ?? 1) + 1, prevSources.length),
             clusterSources: prevSources,
           };
@@ -357,6 +467,8 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
         collected.push({
           title,
           link: newsUrl,
+          ...(naverLink ? { naverLink } : {}),
+          ...(kw.regionHint ? { queryRegionHint: kw.regionHint } : {}),
           description: desc,
           feedSource: resolvedPublisher,
           ...(publishedAt ? { publishedAt } : {}),
@@ -369,34 +481,47 @@ export async function fetchNaverCRENewsRaw(perQueryLimit = 5): Promise<NaverRawN
         addedForQuery += 1;
       }
 
-      await new Promise((r) => setTimeout(r, 100));
+      await new Promise((r) => setTimeout(r, 85));
     } catch (err) {
       log.warn(`[NaverNews] "${kw.query}" failed:`, err);
     }
   }
 
+  if (shouldEnrichBodies && collected.length > 0) {
+    await enrichNaverCandidatesWithFullBody(collected, 8);
+  }
+
   return collected;
 }
 
-// 네이버 뉴스 단독 크롤러 (직접 호출 호환 유지 — 노이즈 가드 + 5채널 쿼리 적용)
+// 네이버 뉴스 단독 크롤러 (직접 호출 호환 유지 — 90개 2어절 쿼리 + 장문 원문 직수집 적용)
 export async function crawlNaverCRENews(supabase: SupabaseClient): Promise<any[]> {
-  const candidates = await fetchNaverCRENewsRaw(3);
+  const candidates = await fetchNaverCRENewsRaw(8, { enrichBodies: true });
   if (candidates.length === 0) return [];
 
   const results: any[] = [];
   const newsMap = new Map<string, any>();
 
   for (const item of candidates) {
+    const fullContent = (
+      item.fullBody && item.fullBody.length > item.description.length
+        ? item.fullBody
+        : item.description
+    ).slice(0, 2500);
+    if (!isCreRelevantArticle({ title: item.title, summary: fullContent, topic: item.defaultTopic, url: item.link })) {
+      continue;
+    }
+
     // LLM 강화 요약 (3줄) — Mock 응답은 저장하지 않는다(allowMock:false)
-    let summary = item.description.slice(0, 150);
+    let summary = item.description.slice(0, 240);
     try {
       const aiRes = await callLLM(
         {
           systemPrompt: NEWS_SUMMARY_SYSTEM_PROMPT,
-          userPrompt: `${item.title}: ${item.description}`,
+          userPrompt: `${item.title}: ${fullContent.slice(0, 1500)}`,
           model: getModel("luna"),
           temperature: 0.2,
-          maxTokens: 200,
+          maxTokens: 220,
         },
         { allowMock: false },
       );
@@ -407,26 +532,7 @@ export async function crawlNaverCRENews(supabase: SupabaseClient): Promise<any[]
     }
 
     let sentiment = "neutral";
-    try {
-      const sentRes = await callLLM(
-        {
-          systemPrompt:
-            "상업용 부동산 시장 관점에서 이 뉴스가 호재(bullish), 악재(bearish), 중립(neutral) 중 하나만 답하세요. 단어 하나만 출력.",
-          userPrompt: `${item.title}: ${item.description}`,
-          model: getModel("luna"),
-          temperature: 0.1,
-          maxTokens: 10,
-        },
-        { allowMock: false },
-      );
-      const word = sentRes.content.trim().toLowerCase();
-      if (word.includes("bullish")) sentiment = "bullish";
-      else if (word.includes("bearish")) sentiment = "bearish";
-    } catch {
-      /* 판단 불가 → neutral */
-    }
-
-    const regions = detectRegions(`${item.title} ${item.description}`);
+    const regions = detectRegions(`${item.title} ${fullContent}`);
 
     newsMap.set(item.link, {
       url: item.link,
@@ -435,12 +541,12 @@ export async function crawlNaverCRENews(supabase: SupabaseClient): Promise<any[]
         source: item.feedSource || inferPublisherFromUrl(item.link) || "경제·업계 보도",
         url: item.link,
         title: item.title,
-        summary: item.description,
+        summary: fullContent.slice(0, 400),
       }),
       summary,
-      content: item.description,
+      content: fullContent,
       sentiment,
-      importance_score: computeNewsImportance(item.title, item.description, item.topicPrior),
+      importance_score: computeNewsImportance(item.title, fullContent, item.topicPrior),
       regions,
       topic: item.defaultTopic,
       published_at: item.publishedAt ?? new Date().toISOString(),

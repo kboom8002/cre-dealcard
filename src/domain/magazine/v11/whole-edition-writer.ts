@@ -28,7 +28,10 @@ import {
   type CraftGateVerdict,
   type CraftJudgeOutput,
 } from "@/domain/editorial";
-import { formatKoreanWonShort } from "./fact-pack-builder";
+import {
+  formatKoreanWonShort,
+  normalizeV11RegionKey,
+} from "./fact-pack-builder";
 import { evaluateGateG11 } from "./gate-g11-editorial-honesty";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { bindNumericSlots } from "./math-and-slots";
@@ -119,16 +122,27 @@ export const pass1TerraFactLockSchema = z.object({
       z.object({
         eventId: z.string(),
         leadFactId: z.string().optional().default(""),
-        sovereignty: z.enum(["home", "adjacent", "national"]).default("home"),
+        verdict: z.string().optional(),
+        archetype: z.string().optional(),
+        sovereignty: z.enum(["home", "adjacent", "national"]).catch("home"),
         actualPlace: z.string().default(""),
         homeFocusFact: z.string().nullable().optional(),
-        hedge: z.string().default("확정"),
+        homeFocus: z.string().nullable().optional(),
+        storyCore: z.string().optional(),
+        hedge: z.string().optional().default("확정"),
+        certainty: z.string().optional(),
+        nextStep: z.string().nullable().optional(),
         moneyCausalityChain: z.array(z.string()).default([]),
+        moneyChain: z.array(z.string()).optional(),
         pairedBenchmarkIds: z.array(z.string()).default([]),
-        targetDocumentAndCheck: z.string().default(""),
+        benchmarkFactId: z.string().nullable().optional(),
+        targetDocumentAndCheck: z.string().optional().default(""),
+        document: z.string().nullable().optional(),
       }),
     )
     .default([]),
+  stripOnly: z.array(z.record(z.string(), z.unknown())).optional(),
+  killed: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 export type Pass1TerraFactLockOutput = z.infer<typeof pass1TerraFactLockSchema>;
 
@@ -178,10 +192,12 @@ function splitHeadlineChunksFallback(headline: string): string[] {
 }
 
 /**
- * Pure presentation helper:
- *  1) Converts awkward sub-1억 decimal Korean money tokens (`0.54억 원` -> `5,400만 원`, `0.5억` -> `5,000만`).
- *  2) Adds thousand commas inside Korean 4+ digit `억/만/조 원` values including decimals
- *     (e.g. `3066억 원` -> `3,066억 원`, `2250.9억 원` -> `2,250.9억 원`) without touching years (`2026년`).
+ * Pure presentation helper (Constitution §3):
+ *  1) Converts awkward sub-1억 decimal Korean money tokens (`0.54억 원` -> `5,400만 원`, `0.53억/평` -> `5,300만 원/평`).
+ *  2) Converts `>= 10,000억` into `조` + integer `억` (`10,500억 원` -> `1조 500억 원`, `12,264.6억 원` -> `1조 2,265억 원`).
+ *  3) Converts `10억 ~ 9,999억` decimal `.x억` into `억 + 천만` (`91.9억 원` -> `91억 9,000만 원`, `411.3억 원` -> `411억 3,000만 원`),
+ *     while keeping `< 10억` single decimal (`1.4억 원`, `6.1억 원`) and `조` decimals (`15.9조 원`) intact.
+ *  4) Adds thousand commas inside Korean 4+ digit `억/만/조 원` values without touching years (`2026년`).
  */
 export function normalizeKoreanNumberCommas(text: string): string {
   if (!text) return "";
@@ -194,11 +210,67 @@ export function normalizeKoreanNumberCommas(text: string): string {
       return `${manwon.toLocaleString("ko-KR")}만${suffix}`;
     },
   );
-  return subEokFixed.replace(
+  const tenThousandEokFixed = subEokFixed.replace(
+    /(?<![\d,.])(\d{2,3},\d{3}|\d{5,})(?:\.(\d+))?\s*억(\s*원)?(\s*\/\s*평)?/g,
+    (_full, intRaw: string, frac: string | undefined, wonSuffix?: string, perPySuffix?: string) => {
+      const valEok = Math.round(Number(`${intRaw.replace(/,/g, "")}.${frac ?? "0"}`));
+      if (!Number.isFinite(valEok) || valEok < 10_000) return _full;
+      const jo = Math.floor(valEok / 10_000);
+      const remEok = valEok % 10_000;
+      const tail = perPySuffix ? " 원/평" : (wonSuffix ?? "");
+      return remEok > 0
+        ? `${jo.toLocaleString("ko-KR")}조 ${remEok.toLocaleString("ko-KR")}억${tail}`
+        : `${jo.toLocaleString("ko-KR")}조${tail}`;
+    },
+  );
+  const multiEokDecimalFixed = tenThousandEokFixed.replace(
+    /(?<![\d,.])(\d,\d{3}|\d{2,4})\.(\d{1,2})\s*억(\s*원)?(\s*\/\s*평)?/g,
+    (_full, intRaw: string, frac: string, wonSuffix?: string, perPySuffix?: string) => {
+      let wholeEok = Number(intRaw.replace(/,/g, ""));
+      if (!Number.isFinite(wholeEok) || wholeEok < 10) return _full;
+      let remMan = Math.round(Number(`0.${frac}`) * 10) * 1_000;
+      if (remMan >= 10_000) {
+        wholeEok += 1;
+        remMan = 0;
+      }
+      const tail = perPySuffix ? " 원/평" : (wonSuffix ?? "");
+      if (wholeEok >= 10_000) {
+        const jo = Math.floor(wholeEok / 10_000);
+        const remEok = wholeEok % 10_000;
+        return remEok > 0
+          ? `${jo.toLocaleString("ko-KR")}조 ${remEok.toLocaleString("ko-KR")}억${tail}`
+          : `${jo.toLocaleString("ko-KR")}조${tail}`;
+      }
+      return remMan > 0
+        ? `${wholeEok.toLocaleString("ko-KR")}억 ${remMan.toLocaleString("ko-KR")}만${tail}`
+        : `${wholeEok.toLocaleString("ko-KR")}억${tail}`;
+    },
+  );
+  return multiEokDecimalFixed.replace(
     /(?<![\d,.])(\d{4,6})((?:\.\d+)?)(?=\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?)/g,
     (_full, intPart: string, decPart: string) =>
       `${Number(intPart).toLocaleString("ko-KR")}${decPart}`,
   );
+}
+
+export function isPureJournalismLeadFact(
+  f: FactPackV11["facts"][number],
+  targetRegion: string,
+): boolean {
+  const asset = String(f.asset ?? "");
+  if (
+    f.structure === "macro" ||
+    asset.startsWith("regional_anchor_") ||
+    asset.startsWith("story_atom_") ||
+    f.id.startsWith("fact-tx-") ||
+    /^ev-(?:tx-|anchor-|story-)/.test(f.eventId)
+  ) {
+    return false;
+  }
+  const isProv =
+    normalizeV11RegionKey(targetRegion) !== "all" &&
+    normalizeV11RegionKey(f.region) === "provincial";
+  return !isProv;
 }
 
 export function materializeDraftFromLlmOutput(
@@ -206,11 +278,24 @@ export function materializeDraftFromLlmOutput(
   input: Pick<WriteWholeEditionInput, "cadence" | "audience" | "region" | "period" | "pack" | "charts">,
 ): DraftV115 {
   const factMap = new Map(input.pack.facts.map((f) => [f.id, f]));
+  const packHasPureJournalismLead = input.pack.facts.some((f) =>
+    isPureJournalismLeadFact(f, input.region),
+  );
+  const pureRawCards = packHasPureJournalismLead
+    ? output.cards.filter((raw) => {
+        const lf =
+          factMap.get(raw.leadFactId) ??
+          input.pack.facts.find((f) => f.eventId === raw.eventId);
+        return lf ? isPureJournalismLeadFact(lf, input.region) : false;
+      })
+    : [];
+  const selectedRawCards =
+    packHasPureJournalismLead && pureRawCards.length > 0 ? pureRawCards : output.cards;
   const allRefs = buildSourceRefsForPack(input.pack);
   const refBySourceId = new Map(input.pack.sources.map((s, i) => [s.id, allRefs[i]]));
   const defaultPointLabel = input.audience === "owner" ? "보유 포인트" : "매수 포인트";
 
-  const cards: CardV115[] = output.cards.map((raw) => {
+  const cards: CardV115[] = selectedRawCards.map((raw) => {
     const leadFact = factMap.get(raw.leadFactId);
     const linkedFactIds = Array.from(
       new Set([raw.leadFactId, ...raw.factIds].filter((id) => Boolean(id))),
@@ -362,16 +447,21 @@ export async function writeWholeEditionV115(
   craftVerdict?: CraftGateVerdict;
   repaired: boolean;
 }> {
-  const hasHomeRegionCandidate = input.pack.facts.some((f) => {
-    if (f.structure === "macro" || String(f.asset ?? "").startsWith("regional_anchor_")) return false;
-    return (
+  const pureLeadFacts = input.pack.facts.filter((f) =>
+    isPureJournalismLeadFact(f, input.region),
+  );
+  const packHasPureJournalismLead = pureLeadFacts.length > 0;
+  const pureJournalismEventIds = new Set(pureLeadFacts.map((f) => f.eventId));
+  const pureJournalismFactIds = new Set(pureLeadFacts.map((f) => f.id));
+
+  const hasHomeRegionCandidate = pureLeadFacts.some(
+    (f) =>
       classifyRegionSovereignty({
         targetRegionKey: input.region,
         factRegionKey: f.region,
         text: `${f.place ?? ""} ${f.metric ?? ""}`,
-      }).status === "home"
-    );
-  });
+      }).status === "home",
+  );
 
   // Deduplicate identical enriched dossiers across sibling facts sharing the same eventId,
   // and bound serialized size so systemPrompt + userPrompt (including 1-shot Craft repair) never exceeds MAX_PROMPT_CHARS (30,000).
@@ -402,9 +492,9 @@ export async function writeWholeEditionV115(
               text: `${f.place ?? ""} ${f.metric ?? ""}`,
             }).status;
       const rawMetric = String(f.metric ?? "");
-      const hasEnrichedDossier = rawMetric.includes("[원문 취재 요지]");
+      const hasMultilineDossier = rawMetric.includes("\n");
       let compactMetric = rawMetric;
-      if (hasEnrichedDossier) {
+      if (hasMultilineDossier) {
         if (seenDossierEvents.has(f.eventId)) {
           compactMetric = rawMetric.split("\n")[0]?.trim() || rawMetric.slice(0, 260);
         } else {
@@ -439,6 +529,9 @@ export async function writeWholeEditionV115(
               ? `${f.quantity.decimal}bp`
               : undefined,
         comparisonMode: f.comparisonMode,
+        cardLeadAllowed: packHasPureJournalismLead
+          ? isPureJournalismLeadFact(f, input.region)
+          : true,
       };
     }),
   });
@@ -452,7 +545,23 @@ export async function writeWholeEditionV115(
         userPrompt: `권역: ${input.region} | 주기: ${input.cadence} | 독자: ${input.audience} | 기간: ${input.period[0]} ~ ${input.period[1]}\n\n[FactPack]\n${factPackSummaryJson}`,
       });
       if (lockRes && lockRes.lockedStories.length > 0) {
-        pass1FactLockJson = JSON.stringify(lockRes).slice(0, 3200);
+        const filteredStories = packHasPureJournalismLead
+          ? lockRes.lockedStories.filter(
+              (s) =>
+                pureJournalismEventIds.has(s.eventId) ||
+                (Boolean(s.leadFactId) && pureJournalismFactIds.has(s.leadFactId)),
+            )
+          : lockRes.lockedStories;
+        const filteredLeadOrder = packHasPureJournalismLead
+          ? lockRes.leadOrderEventIds.filter((eid) => pureJournalismEventIds.has(eid))
+          : lockRes.leadOrderEventIds;
+        if (filteredStories.length > 0) {
+          pass1FactLockJson = JSON.stringify({
+            ...lockRes,
+            leadOrderEventIds: filteredLeadOrder,
+            lockedStories: filteredStories,
+          }).slice(0, 3200);
+        }
       }
     } catch {
       // Non-fatal: proceed directly to Pass 2 Chief Editor with canonical FactPack
@@ -492,11 +601,15 @@ export async function writeWholeEditionV115(
       regionKey: input.region,
       hasHomeRegionCandidate,
       coverTitle: d.cover.title.text,
+      coverTitleChunks: d.cover.titleChunks,
       coverLead: d.cover.lead.text,
       briefing: d.briefing.map((b) => b.text),
+      teaserTitle: d.teaser.title.text,
+      teaserBullets: d.teaser.bullets.map((b) => b.text),
       cards: d.cards.map((c) => ({
         id: c.id,
         headline: c.headline.text,
+        headlineChunks: c.headlineChunks,
         kpiItems: c.kpiItems.map((k) => k.text),
         zoneA: c.zoneA.text,
         zoneB: c.zoneB.text,
@@ -571,6 +684,7 @@ export async function writeWholeEditionV115(
         deterministicDefects: hardCraft.defects,
         judgeOutput: judgeOut,
         serializedDraftForQuoteCheck: draftForJudge,
+        requireJudgeOutput: true,
       });
 
       if (!craftVerdict.passed && !repaired && craftVerdict.defects.length > 0) {
@@ -615,11 +729,17 @@ export async function writeWholeEditionV115(
             deterministicDefects: hardCraft.defects,
             judgeOutput: reJudgeOut,
             serializedDraftForQuoteCheck: reDraftForJudge,
+            requireJudgeOutput: true,
           });
         }
       }
     } catch {
-      // Judge 타임아웃 시 결정론 Craft 결과 유지
+      // Fail-Closed: Judge 호출 예외 발생 시 무심사 통과를 허용하지 않음
+      craftVerdict = evaluateCraftJudgeVerdict({
+        deterministicDefects: hardCraft.defects,
+        judgeOutput: null,
+        requireJudgeOutput: true,
+      });
     }
   }
 

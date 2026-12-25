@@ -60,7 +60,7 @@ function getLatestPairByKey(rows: readonly MacroRow[], seriesCode: string, regio
 }
 
 function parseQuarterIndex(periodLabel: string): number | null {
-  const m = String(periodLabel ?? "").match(/^(\d{4})[-Q]?(\d)$/);
+  const m = String(periodLabel ?? "").trim().match(/^(\d{4})[\s-]*Q?([1-4])$/i);
   if (!m) return null;
   const year = Number(m[1]);
   const q = Number(m[2]);

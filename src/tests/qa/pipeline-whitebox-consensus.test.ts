@@ -373,7 +373,7 @@ describe("4. 헌법 §4 확정 창 · StoryAtomV12 · 월간 차트 무음 대�
       macroRows,
     });
     const roneAtom = atoms.facts.find((f) => f.asset === "story_atom_rone_spread")!;
-    const txAtom = atoms.facts.find((f) => f.asset === "story_atom_tx_core")!;
+    const txAtom = atoms.facts.find((f) => f.asset === "regional_anchor_tx_core")!;
 
     expect(roneAtom).toBeDefined();
     expect(roneAtom.metric).toContain("신촌·이대");
@@ -383,6 +383,7 @@ describe("4. 헌법 §4 확정 창 · StoryAtomV12 · 월간 차트 무음 대�
     expect(roneAtom.firstPublicAt).toBe("2026-09-30T00:00:00.000Z");
 
     expect(txAtom).toBeDefined();
+    expect(txAtom.comparisonMode).toBe("context");
     expect(txAtom.metric).toContain("서교동");
     expect(txAtom.metric).toContain("85억 원");
     expect(txAtom.metric).not.toContain("2,615억");

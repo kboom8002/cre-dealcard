@@ -15,6 +15,8 @@ import { Newspaper } from "lucide-react";
 import { SubscribeCard } from "@/components/magazine/SubscribeCard";
 import { SubscriberShareButton } from "@/components/magazine/SubscriberShareButton";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
+import { MarketDataStripBox } from "@/components/magazine/MarketDataStripBox";
+import type { MarketDataStripV12 } from "@/domain/magazine/v11/market-data-strip";
 import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import { MonthlySecondaryChartToggle } from "@/components/magazine/MonthlySecondaryChartToggle";
 import { ActionCardView } from "@/components/im/action-card-view";
@@ -205,9 +207,17 @@ export function MagazineView({
           .slice(0, 2)
       : [];
 
-  // ── News ──
+  // ── News & Market Data Strip ──
   const topNews = pickTopNews(data);
   const hasNewsOrUnitIssues = topNews.length > 0 || unitIssues.length > 0;
+  const rawMarketDataStrip = data.marketDataStrip ?? data.market_data_strip;
+  const marketDataStrip: MarketDataStripV12 | null =
+    rawMarketDataStrip &&
+    typeof rawMarketDataStrip === "object" &&
+    Array.isArray((rawMarketDataStrip as MarketDataStripV12).rows) &&
+    (rawMarketDataStrip as MarketDataStripV12).rows.length > 0
+      ? (rawMarketDataStrip as MarketDataStripV12)
+      : null;
 
   // ═══════════════════════════════════════════════════════════════════
   //  섹션 렌더러 (제목 + 시장브리핑 + 이슈 + 매물 + 연락처 + 뉴스레터 신청)
@@ -553,9 +563,14 @@ export function MagazineView({
       case "field_note":
         return hasFieldNote ? renderFieldNote() : null;
       case "news_curation":
-        return hasNewsOrUnitIssues ? (
+        return hasNewsOrUnitIssues || marketDataStrip ? (
           <Section>
-            <NewsSection items={topNews} unitIssues={unitIssues} cadence={editionKind} audienceRole={audienceRole} />
+            <div className="space-y-4">
+              {hasNewsOrUnitIssues && (
+                <NewsSection items={topNews} unitIssues={unitIssues} cadence={editionKind} audienceRole={audienceRole} />
+              )}
+              {marketDataStrip && <MarketDataStripBox strip={marketDataStrip} />}
+            </div>
           </Section>
         ) : null;
       case "featured_deals":

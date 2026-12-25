@@ -179,15 +179,40 @@ function parsePositiveNum(v: unknown): number {
   return 0;
 }
 
+/**
+ * 헌법 §3 금액 포매터 (만 원 단위 입력):
+ *  - 1억 원 미만(< 10,000만): `5,400만 원` (`0.xx억` 영구 금지)
+ *  - 1억~10억 원 미만: `6.1억 원` 또는 `6억 1,500만 원`
+ *  - 10억~1조 원 미만: 소수점 억 금지 -> `91억 9,000만 원`, `230억 원` (`91.9억 원` 영구 금지)
+ *  - 1조 원(10,000억) 이상: `1조 500억 원`
+ */
 function formatManwonAsEok(manwon: number): string {
-  if (manwon <= 0) return '';
-  const eok = Math.round((manwon / 10_000) * 100) / 100;
-  const wholeEok = Math.floor(manwon / 10_000);
-  const remManwon = Math.round(manwon % 10_000);
-  if (wholeEok > 0 && remManwon > 0 && eok % 1 !== 0 && remManwon % 1000 !== 0) {
-    return `${wholeEok}억 ${remManwon.toLocaleString()}만원`;
+  if (!Number.isFinite(manwon) || manwon <= 0) return '';
+  const roundedMan = Math.round(manwon);
+  if (roundedMan < 10_000) {
+    return `${roundedMan.toLocaleString('ko-KR')}만 원`;
   }
-  return `${eok}억 원`;
+  const wholeEok = Math.floor(roundedMan / 10_000);
+  const remManwon = roundedMan % 10_000;
+  if (wholeEok >= 10_000) {
+    const jo = Math.floor(wholeEok / 10_000);
+    const remEok = wholeEok % 10_000 + (remManwon >= 5_000 ? 1 : 0);
+    return remEok > 0
+      ? `${jo.toLocaleString('ko-KR')}조 ${remEok.toLocaleString('ko-KR')}억 원`
+      : `${jo.toLocaleString('ko-KR')}조 원`;
+  }
+  if (wholeEok >= 10) {
+    return remManwon > 0
+      ? `${wholeEok.toLocaleString('ko-KR')}억 ${remManwon.toLocaleString('ko-KR')}만 원`
+      : `${wholeEok.toLocaleString('ko-KR')}억 원`;
+  }
+  if (remManwon === 0) {
+    return `${wholeEok.toLocaleString('ko-KR')}억 원`;
+  }
+  if (remManwon % 1_000 === 0) {
+    return `${(wholeEok + remManwon / 10_000).toFixed(1)}억 원`;
+  }
+  return `${wholeEok.toLocaleString('ko-KR')}억 ${remManwon.toLocaleString('ko-KR')}만 원`;
 }
 
 /**

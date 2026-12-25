@@ -768,6 +768,7 @@ function assembleV115CleanPassthrough(
     dealComments,
     monthlyCharts: ensemble.cadence === "monthly" ? (ensemble.monthlyCharts ?? []) : [],
     monthlyDashboard: ensemble.cadence === "monthly" ? ensemble.monthlyDashboard : null,
+    marketDataStrip: ensemble.marketDataStrip ?? null,
     meta: {
       assembledFromEnsemble: true,
       ensembleId: ensemble.id,

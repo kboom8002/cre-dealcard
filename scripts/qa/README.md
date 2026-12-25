@@ -18,7 +18,8 @@
 |---|---|---|
 | `essentialism-audit-gate.mts` | `qa:essentialism:audit` | 초에센셜리즘 정적 감사 (4-Door·14px·단일 CTA) |
 | `newsletter-editorial-gate.mts` | `qa:newsletter:editorial` | 뉴스레터 금액 표기·로봇 문체·8권역 시장동향 스윕 |
-| `newsletter-live-audit.mts` | `qa:newsletter:live-audit` | 운영 v11.5 정본 앙상블 실물 감사 (`--regenerate`는 재생성) |
+| `newsletter-live-audit.mts` | `qa:newsletter:live-audit` | 운영 v11.5 정본 앙상블 실물 감사 (`--regenerate`는 재생성, `--crawl-news`는 전문 수집) |
+| `blind-newsroom-turing-gate.mts` | `qa:newsletter:turing` | 실존 한국 경제지 CRE 기사 15편 대 운영 R6 카드 15편 블라인드 뉴스룸 튜링 게이트 |
 | `market-freshness-gate.mts` | `qa:market:freshness` | 뉴스·실거래·금리·R-ONE 신선도 |
 | `trends-live-audit.mts` | `qa:trends:live-audit` | 8권역 시장동향 실물 감사 (`--backfill-sigungu` 백필) |
 | `live-0to1-4door-e2e.mts` | `qa:live:0to1` | 배포 후 무샌드박스 0→1 4-Door E2E |

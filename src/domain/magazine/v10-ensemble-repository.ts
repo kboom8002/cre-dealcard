@@ -75,7 +75,26 @@ function mapAtomRow(row: Record<string, unknown>): V10IssueAtomRecord {
   };
 }
 
+function extractMarketDataStripFromGrounding(raw: unknown): V10MasterEnsembleRecord["marketDataStrip"] {
+  if (typeof raw !== "string" || !raw.trim().startsWith("{")) return null;
+  try {
+    const parsed = JSON.parse(raw) as { marketDataStrip?: V10MasterEnsembleRecord["marketDataStrip"] };
+    if (
+      parsed.marketDataStrip &&
+      typeof parsed.marketDataStrip === "object" &&
+      Array.isArray(parsed.marketDataStrip.rows) &&
+      parsed.marketDataStrip.rows.length > 0
+    ) {
+      return parsed.marketDataStrip;
+    }
+  } catch {
+    // ignore legacy non-JSON grounding strings
+  }
+  return null;
+}
+
 function mapEnsembleRow(row: Record<string, unknown>): V10MasterEnsembleRecord {
+  const groundingContext = String(row.grounding_context ?? "");
   return {
     id: String(row.id ?? ""),
     cadence: String(row.cadence ?? "weekly") as V10EnsembleCadence,
@@ -101,7 +120,8 @@ function mapEnsembleRow(row: Record<string, unknown>): V10MasterEnsembleRecord {
       row.monthly_dashboard && typeof row.monthly_dashboard === "object"
         ? (row.monthly_dashboard as Record<string, unknown>)
         : null,
-    groundingContext: String(row.grounding_context ?? ""),
+    marketDataStrip: extractMarketDataStripFromGrounding(groundingContext),
+    groundingContext,
     qualityStatus: String(row.quality_status ?? "draft") as V10QualityStatus,
     s0Violations: Number(row.s0_violations ?? 0),
     s1Violations: Number(row.s1_violations ?? 0),

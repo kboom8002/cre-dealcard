@@ -14,8 +14,10 @@ import {
   AI_ABSTRACT_HEADLINE_ENDING_RE,
   BOILERPLATE_CAN_REFLECT_ANYWHERE_RE,
   INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
+  MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE,
   SELF_NEGATING_DISCLAIMER_RE,
   SUB_EOK_FORBIDDEN_RE,
+  TEN_THOUSAND_EOK_FORBIDDEN_RE,
   UNCOMMA_4DIGIT_MONEY_RE,
   V10_ROBOTIC_BOILERPLATE_RE,
 } from "./cre-editorial-lexicon-ssot";
@@ -177,6 +179,25 @@ export const QUESTION_CLICHE_HEADLINE_RE =
 export const META_REPORT_BRIEFING_RE =
   /(?:확인|정리|분석|점검|소개|살펴|알아)\s*(?:했|해\s*봤|하였|봤)습니다\.?\s*$/u;
 
+/**
+ * R6 3-LLM 교차 보정(실존 한국 CRE 기사 59선 오탐 0/59 · R5 48판 결함 98%+ 포착):
+ * 1) `CRAFT_META_SOURCE_LEAK_RE`: 입력 재료·결손 폭로 ('제시된 발췌', '원문 미기재', '몫은 미제시', '보도엔 없었다', 'FactPack')
+ * 2) `CRAFT_DEFENSIVE_CYA_DISCLAIMER_RE`: 독자가 묻지 않은 자기방어 면책문 ('다만 ~가늠할 수 없습니다', '~뜻하지는 않습니다', '약정금리가 아닙니다', '~삼기에는 무리가 있습니다')
+ * 3) `CRAFT_STATISTICIAN_HEADLINE_JARGON_RE`: 통계표 축 라벨·각주·합쇼체 제목 ('광역 표본 중앙값 웃돌아', '잠정 신고', '100억 매입 예시', '%p 차', '~는 이르다')
+ */
+export const CRAFT_META_SOURCE_LEAK_RE =
+  /(?:제시된\s*(?:발췌|자료|근거|수치|내용)|발췌(?:문|본)?(?:만으로|에는|에서|상|\s*기준)|원문(?:에는?|상|에서는?)?\s*(?:명시|기재|언급|확인|제시|없)|원문\s*(?:미기재|미제시)|(?:제공된|입력)\s*자료|팩트\s?팩|FactPack|factId|sourceRefs|leadFactId|근거\s*JSON|잠긴\s*팩트|(?:미기재|미제시|명시되지\s*않|제시되지\s*않|기재되지\s*않|드러나지\s*않)|(?:인사\s*)?(?:보도|발표|집계|공시|자료)(?:에는|엔|에선|에서는|에도)\s*[^.!?…\n]{0,30}?(?:없었|없어|없다|없습니다|없고|빠졌|빠져|제시되지)|비교할\s*근거는?\s*부족|조사에\s*담겼습니다)/iu;
+
+/** zoneA(순수 기사 본문) 안에 zoneB용 독자 행동 지침('검토할 때는 ~대조해야 합니다')이 섞여 기사 리드를 깨는 현상 차단 */
+export const CRAFT_ZONEA_ADVICE_LEAK_RE =
+  /(?:검토할\s*때는|매수할\s*때는|매입할\s*때는|재계약할\s*때는|협상할\s*때는)[^.!?\n]{0,60}?(?:대조해야|확인해야|살펴야|따져야|비교해야)\s*합니다/u;
+
+export const CRAFT_DEFENSIVE_CYA_DISCLAIMER_RE =
+  /(?:(?:뜻|의미)하(?:지|진)(?:는|도)?\s*않|뜻은\s*아니|보여\s*주(?:지|진)(?:는|도)?\s*(?:않|못)|(?:설명|대표|증명|보장|정당화|뒷받침)하(?:지|진)(?:는|도)?\s*(?:않|못)|(?:설명|대표|증명)해\s*주(?:지|진)(?:는|도)?\s*않|(?:볼|읽을|단정할|판단할|가늠할|알|대입할|적용할|삼을|잡을|예단할|말할|특정할|비교할|산출할)\s*수(?:는|도)?\s*없|(?:보기|읽기|단정하기|판단하기|가늠하기|대표하기|적용하기|대입하기|정당화하기|삼기|예단하기|설명하기|굳히기|평가하기)(?:는|에는|엔|도)?\s*(?:어렵|이릅|이르다|무리)|(?:약정금리|체결가|확정가|매매가|거래가|거래가격|체결액|출자액|매각가|손익)(?:가|는|이|도|와는)?\s*(?:아닙니다|아니며|아니고|아닌\s*(?:별도|비교|전국))|(?:참고치|비교\s*기준|비교치|비교용)일\s*뿐|별도\s*비교치|비교용이며|와는?\s*별개|그대로\s*(?:적용|대입)(?:하면|하기|할|해서는)|다만\s+[^.!?\n]{4,85}?(?:없습니다|어렵습니다|않습니다|아닙니다|이릅니다)|확정된\s*것은\s*아닙니다)/u;
+
+export const CRAFT_STATISTICIAN_HEADLINE_JARGON_RE =
+  /(?:(?:강남|서초|종로|중구|여의도|영등포|성수|성동|광진|마포|홍대|용산|송파|잠실|강동|분당|판교|서울)(?:[·ㆍ\s][가-힣]+)?(?:판|호)\s*[,:…]|(?:건물주|매수자|독자)\s*서한|광역\s*표본|중앙값|표본|통건물|권역\s*(?:평균|단가|집계|비교)|잠정\s*(?:신고|계약|단가|대지|평당|집계)|에\s*잠정\s*신고$|확정\s*(?:거래|실거래|표본|집계|\d+\s*건)|%\s*(?:p|포인트)\s*(?:차|격차|높아|낮아)|매입\s*예시|\bRTI\b|\bLTV\b|담보인정비율|이자상환비율|가로\s*활성화|(?:매물\s*추산|거래\s*추산|상향\s*제시|공급\s*전망|거래\s*전망|상승\s*예고)$|(?:상회|하회)$|(?:이르다|이릅니다|못\s*해|따로\s*필요|미정|미확정|미제시|미기재|보도엔\s*없었다|추산이다|것으로\s*추산|합산에\s*그쳤다|먼저입니다)$|(?:습니다|입니다|합니다|됩니다|십시오)\.?$)/u;
+
 /** 프롬프트 예시에서 전 권역에 복붙됐던 금지 상투 문장 */
 const BANNED_CLONED_EXAMPLE_STEMS = [
   "임대차표에서월세입금이없는층이공실인지무상임대기간인지확인해보십시오",
@@ -243,11 +264,15 @@ export interface NewsletterCraftCheckInput {
   regionKey: string;
   hasHomeRegionCandidate?: boolean;
   coverTitle: string;
+  coverTitleChunks?: readonly string[];
   coverLead: string;
   briefing: readonly string[];
+  teaserTitle?: string;
+  teaserBullets?: readonly string[];
   cards: ReadonlyArray<{
     id?: string;
     headline: string;
+    headlineChunks?: readonly string[];
     kpiItems?: readonly string[];
     zoneA: string;
     zoneB: string;
@@ -284,6 +309,82 @@ export type DeliverableCraftCheckInput =
   | DealCardCraftCheckInput
   | ImCraftCheckInput;
 
+function normalizeSurfaceForZeroSlopScan(raw: string): string {
+  return String(raw ?? "")
+    .normalize("NFKC")
+    .replace(/[\u200B-\u200D\uFEFF]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function checkNewsletterZeroSlopSlot(
+  rawText: string,
+  slot: string,
+  isHeadlineSlot: boolean,
+  defects: EditorialCraftDefect[],
+): void {
+  const s = normalizeSurfaceForZeroSlopScan(rawText);
+  if (!s) return;
+  if (CRAFT_META_SOURCE_LEAK_RE.test(s)) {
+    const hit = s.match(CRAFT_META_SOURCE_LEAK_RE)?.[0] ?? s.slice(0, 36);
+    defects.push({
+      code: "CRAFT_META_SOURCE_LEAK",
+      slot,
+      quote: hit,
+      reason: "독자 문장에 입력 자료·발췌·결손('제시된 발췌', '원문 미기재', '미제시', '보도엔 없었다')을 폭로하는 메타 표현이 노출되었습니다.",
+      suggestedPattern: "없는 항목은 '없다'고도 쓰지 말고 해당 구절·문장을 삭제해 확인된 사건과 숫자로만 서술(침묵 규칙)",
+    });
+  }
+  if (CRAFT_DEFENSIVE_CYA_DISCLAIMER_RE.test(s)) {
+    const hit = s.match(CRAFT_DEFENSIVE_CYA_DISCLAIMER_RE)?.[0] ?? s.slice(0, 48);
+    defects.push({
+      code: "CRAFT_DEFENSIVE_CYA_DISCLAIMER",
+      slot,
+      quote: hit,
+      reason: "독자가 묻지 않은 오해를 미리 방어하는 LLM 면책문('다만 ~알 수 없습니다', '~뜻하지는 않습니다', '약정금리가 아닙니다', '~무리가 있습니다')이 포함되었습니다.",
+      suggestedPattern: "방어적 부정 문장을 통째로 삭제(2문장으로 끝내도 됨)하고, 추산·심의 단계는 숫자 옆 2~4어절 표지로만 압축",
+    });
+  }
+  if (slot.endsWith(".zoneA") && CRAFT_ZONEA_ADVICE_LEAK_RE.test(s)) {
+    const hit = s.match(CRAFT_ZONEA_ADVICE_LEAK_RE)?.[0] ?? s.slice(0, 48);
+    defects.push({
+      code: "CRAFT_ZONEA_ADVICE_LEAK",
+      slot,
+      quote: hit,
+      reason: "순수 기사 본문(zoneA) 안에 독자 행동 지침('검토할 때는 ~대조해야 합니다')이 섞여 기사 리드의 완결성을 해쳤습니다.",
+      suggestedPattern: "독자 행동 조언은 zoneB로만 보내고, zoneA는 100% 시장 사건·수치·원인 서술로만 마감",
+    });
+  }
+  if (isHeadlineSlot && CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test(s)) {
+    const hit = s.match(CRAFT_STATISTICIAN_HEADLINE_JARGON_RE)?.[0] ?? s.slice(0, 36);
+    defects.push({
+      code: "CRAFT_STATISTICIAN_HEADLINE_JARGON",
+      slot,
+      quote: hit,
+      reason: "표지 또는 카드 제목에 통계표 원장 용어·결손 고백·합쇼체('중앙값', '표본', '통건물', '잠정 신고', '매입 예시', '%p 차', '~습니다')가 들어갔습니다.",
+      suggestedPattern: "[고유명 지역·주체]…[핵심 숫자 1~2개 + 능동 동사/명사 결론]의 한국 경제지 1면 제목(14~34자)으로 재작성",
+    });
+  }
+}
+
+function checkReassembledChunksZeroSlop(
+  chunks: readonly string[] | undefined,
+  primaryText: string,
+  slot: string,
+  defects: EditorialCraftDefect[],
+): void {
+  if (!chunks || chunks.length === 0) return;
+  const joinedSpace = normalizeSurfaceForZeroSlopScan(chunks.join(" "));
+  const joinedTight = normalizeSurfaceForZeroSlopScan(chunks.join(""));
+  const normPrimary = normalizeSurfaceForZeroSlopScan(primaryText);
+  if (joinedSpace && joinedSpace !== normPrimary) {
+    checkNewsletterZeroSlopSlot(joinedSpace, `${slot}Chunks`, true, defects);
+  }
+  if (joinedTight && joinedTight !== normPrimary && joinedTight !== joinedSpace) {
+    checkNewsletterZeroSlopSlot(joinedTight, `${slot}Chunks`, true, defects);
+  }
+}
+
 function checkCommonEditorialHygiene(text: string, slot: string, defects: EditorialCraftDefect[]): void {
   if (!text) return;
   if (SUB_EOK_FORBIDDEN_RE.test(text)) {
@@ -294,6 +395,26 @@ function checkCommonEditorialHygiene(text: string, slot: string, defects: Editor
       quote: hit,
       reason: "1억 원 미만 금액·단가에 금지된 '0.xx억' 소수 표기가 사용되었습니다(헌법 §3).",
       suggestedPattern: "만 원 단위(예: 7,799만 원/평, 5,400만 원)로 표기",
+    });
+  }
+  if (MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE.test(text)) {
+    const hit = text.match(MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE)?.[0] ?? text.slice(0, 24);
+    defects.push({
+      code: "CRAFT_MULTI_EOK_DECIMAL",
+      slot,
+      quote: hit,
+      reason: "10억 원 이상 금액에 소수점 억 표기가 사용되었습니다(헌법 §3: 10억 미만만 소수 1자리 허용).",
+      suggestedPattern: "'91억 9,000만 원', '411억 3,000만 원' 또는 정수 억 단위로 표기",
+    });
+  }
+  if (TEN_THOUSAND_EOK_FORBIDDEN_RE.test(text)) {
+    const hit = text.match(TEN_THOUSAND_EOK_FORBIDDEN_RE)?.[0] ?? text.slice(0, 24);
+    defects.push({
+      code: "CRAFT_TEN_THOUSAND_EOK",
+      slot,
+      quote: hit,
+      reason: "10,000억 원(1조 원) 이상 금액이 억 단위로 표기되었습니다(헌법 §3).",
+      suggestedPattern: "'1조 500억 원'처럼 조 + 정수 억 단위로 표기",
     });
   }
   if (UNCOMMA_4DIGIT_MONEY_RE.test(text)) {
@@ -320,6 +441,17 @@ export function evaluateEditorialCraftHardBlocks(
     const coverTitle = String(input.coverTitle ?? "").trim();
     checkCommonEditorialHygiene(coverTitle, "cover.title", defects);
     checkCommonEditorialHygiene(input.coverLead, "cover.lead", defects);
+    checkNewsletterZeroSlopSlot(coverTitle, "cover.title", true, defects);
+    checkReassembledChunksZeroSlop(input.coverTitleChunks, coverTitle, "cover.title", defects);
+    checkNewsletterZeroSlopSlot(input.coverLead, "cover.lead", false, defects);
+    if (input.teaserTitle) {
+      checkCommonEditorialHygiene(input.teaserTitle, "teaser.title", defects);
+      checkNewsletterZeroSlopSlot(input.teaserTitle, "teaser.title", false, defects);
+    }
+    (input.teaserBullets ?? []).forEach((tb, ti) => {
+      checkCommonEditorialHygiene(tb, `teaser.bullets[${ti}]`, defects);
+      checkNewsletterZeroSlopSlot(tb, `teaser.bullets[${ti}]`, false, defects);
+    });
 
     if (QUESTION_CLICHE_HEADLINE_RE.test(coverTitle)) {
       defects.push({
@@ -363,6 +495,7 @@ export function evaluateEditorialCraftHardBlocks(
     input.briefing.forEach((b, idx) => {
       const line = String(b ?? "").trim();
       checkCommonEditorialHygiene(line, `briefing[${idx}]`, defects);
+      checkNewsletterZeroSlopSlot(line, `briefing[${idx}]`, false, defects);
       if (META_REPORT_BRIEFING_RE.test(line)) {
         defects.push({
           code: "CRAFT_META_REPORT_BRIEFING",
@@ -385,6 +518,15 @@ export function evaluateEditorialCraftHardBlocks(
       checkCommonEditorialHygiene(hl, `cards[${idx}].headline`, defects);
       checkCommonEditorialHygiene(zA, `cards[${idx}].zoneA`, defects);
       checkCommonEditorialHygiene(zB, `cards[${idx}].zoneB`, defects);
+      checkNewsletterZeroSlopSlot(hl, `cards[${idx}].headline`, true, defects);
+      checkReassembledChunksZeroSlop(card.headlineChunks, hl, `cards[${idx}].headline`, defects);
+      checkNewsletterZeroSlopSlot(zA, `cards[${idx}].zoneA`, false, defects);
+      checkNewsletterZeroSlopSlot(zB, `cards[${idx}].zoneB`, false, defects);
+      (card.kpiItems ?? []).forEach((kpi, ki) => {
+        const kt = String(kpi ?? "").trim();
+        checkCommonEditorialHygiene(kt, `cards[${idx}].kpiItems[${ki}]`, defects);
+        checkNewsletterZeroSlopSlot(kt, `cards[${idx}].kpiItems[${ki}]`, false, defects);
+      });
 
       if (QUESTION_CLICHE_HEADLINE_RE.test(hl)) {
         defects.push({
@@ -619,36 +761,44 @@ export function evaluateEditorialCraftHardBlocks(
   };
 }
 
-// ── Layer B: 4축 비보상(Non-Compensatory) 독립 반대 심사자 (`min >= 4.0`) ──────────
+// ── Layer B: 4축 비보상(Non-Compensatory) 독립 반대 심사자 (`min >= 4.0`, 방어문·메타누출 즉시 <= 2.0 철퇴) ──
 
 export const CRAFT_JUDGE_RUBRIC_4AXES = [
   {
     axis: "C1_headlineHookAndSpecificity",
     weight: 0.3,
-    score1Ko: "의문문 클리셰('~어떨까/볼까'), 추상 명사 종결, 또는 다른 매물·권역에 그대로 바꿔 끼워도 되는 무색무취한 제목",
-    score3Ko: "지역과 수치는 있으나 '그래서 돈이나 입주 조건이 어떻게 달라지는가'가 한눈에 잡히지 않음",
-    score5Ko: "첫 호흡에 사건·입지 훅과 금전적 반전·희소성이 선명해 50~70대 빌딩 자산가와 중개팀장이 즉시 클릭할 완성도",
+    score1Ko:
+      "통계표 캡션(중앙값·표본·통건물·권역·잠정 신고·매입 예시·%p 차), 결손 고백(미제시·미정·보도엔 없었다), 독자 당부(~는 이르다·대입 못 해), 의문형·합쇼체 종결, 또는 지명만 바꾸면 다른 카드에 붙는 제목",
+    score3Ko: "고유명과 숫자는 있으나 낙차·대비·반전이 약해 '그래서 얼마가 어떻게 됐나'가 첫 호흡에 꽂히지 않음",
+    score5Ko:
+      "한경 집코노미·매경 부동산면 1면 제목 사이에 섞어도 구별되지 않음. 고유명 주어, 핵심 숫자 1~2개, 능동 동사·명사 종결, 확신 수준은 1~2어절 표지로 자연스럽게 녹아 있음",
   },
   {
     axis: "C2_causalDensityAndMoneyLogic",
     weight: 0.25,
-    score1Ko: "단문 메모 나열이거나 무관한 전국 통계를 개별 건물의 원인으로 억지 접합함",
-    score3Ko: "사실은 맞지만 매입가·대출·이자·월세·실투자금·분모 중 핵심 계산 고리 하나가 빠져 설득력이 약함",
-    score5Ko: "잠긴 팩트 안에서 돈과 조건의 인과가 한 호흡의 계산으로 읽히며 추산·잠정·시제 한계까지 정직하고 명쾌함",
+    score1Ko:
+      "입력 한계 고백('제시된 발췌', '원문 미기재', '제시되지 않아 알 수 없습니다')이나 자기방어 면책문('다만 ~가늠할 수 없습니다', '약정금리가 아닙니다', '~뜻하지는 않습니다')으로 문장을 채우거나 무관한 평균을 억지 접합함",
+    score3Ko: "사실은 맞으나 매입가·대출·이자·월세·용적률 인과 연결이 단조로움",
+    score5Ko:
+      "방어적 변명문 0건! 누가·어디서·무엇을·얼마에로 직진해 돈과 조건의 순서로 맞물리며, 불확실성은 숫자 옆 2~4어절 취재 표지('업계 추산', '심의 통과')로만 깔끔하게 귀속하고 없는 정보는 침묵함(2문장 완결 허용)",
   },
   {
     axis: "C3_naturalKoreanRhythmAndZeroCliche",
     weight: 0.25,
-    score1Ko: "프롬프트 예문 복붙, 카드 간 동일 종결 반복('~확인해 보십시오'), 공문서 한자 투('포괄 승계'), 로봇 조어('업종분산 임대형')",
-    score3Ko: "문법 오류는 없으나 문장 길이와 어미가 단조롭고 보고서 냄새가 남음",
-    score5Ko: "소리 내어 읽어도 막힘이 없고 문장 호흡과 포인트 끝맺음이 다채로우며 현업 수석팀장·경제지 1면 데스크의 품격이 살아 있음",
+    score1Ko:
+      "방어 면책문, 재료 메타 발화, 카드 간 동일 포인트 종결('~확인해 보십시오' 반복), 공문서 한자 개조식('포괄 승계'), 로봇 조어('업종분산 임대형')",
+    score3Ko: "문법 오류는 없으나 문장 호흡과 어미가 단조롭고 요약 보고서 냄새가 남음",
+    score5Ko:
+      "소리 내어 읽어도 막힘이 없고 문장마다 새 사실이 전진하며, 포인트(zoneB)의 확인 서류와 긍정 행동 끝맺음이 카드마다 다채로움",
   },
   {
     axis: "C4_clientReadySendability",
     weight: 0.2,
-    score1Ko: "번지수 오류(본권역 1면에 타 구 침범), 수익률 분모 혼동, 과장 추론 등으로 중개인이 고치지 않고는 발송 불가",
+    score1Ko:
+      "본권역 1면에 타 구·비기사(인사 PR·단일 CSV) 침범, 지표명 혼동(매출 비중→공실률), 수익률 분모 혼동, 헌법 §3 금액 표기 위반(0.xx억·10억 이상 소수), 또는 독자가 '뭐가 없다는 거냐'고 되물을 결손 문장",
     score3Ko: "사실 오류는 없으나 일반론 조언이라 중개인이 카톡에서 부연 설명을 덧붙여야 함",
-    score5Ko: "헌법 §1~§7을 100% 지키면서도 중개인이 단 한 글자 고치지 않고 VIP 고객 카톡방에 자부심 있게 즉시 전송 가능",
+    score5Ko:
+      "헌법 §1~§7을 100% 지키면서 수석 중개팀장이 단 한 글자 고치지 않고 VIP 매수자·건물주 카톡방에 즉시 전송 가능",
   },
 ] as const;
 
@@ -680,18 +830,19 @@ export const craftJudgeOutputSchema = z.object({
 
 export type CraftJudgeOutput = z.infer<typeof craftJudgeOutputSchema>;
 
-export const CRAFT_JUDGE_SYSTEM_PROMPT = `당신은 CREDEAL의 독립적인 반대 심사자(Adversarial Chief Copy Judge)입니다.
-작성자나 이전 점수를 추측하지 말고, 좋은 인상을 점수로 후하게 주지 마십시오.
-각 평가축(C1~C4)마다 원고 전체에서 **가장 약한 구절(weakest span)**을 먼저 찾아 반증 테스트를 수행하십시오:
-1. 지역명이나 건물명만 바꿔도 다른 카드에 그대로 성립하는 만능 상투문인가?
-2. 두 숫자의 주체·분모·기준 시점이 자연스럽게 맞물리는가, 아니면 무관한 통계가 끝에 겉돌며 붙었는가?
-3. 소리 내어 읽었을 때 공문서 개조식, 인턴 보고투('~확인했습니다'), 의문형 클리셰('~어떨까'), 로봇 합성어가 걸리는가?
-4. 30억~300억 빌딩을 거래하는 수석 중개팀장이 단 한 글자도 고치지 않고 VIP 고객 카톡에 바로 보낼 수 있는가?
+export const CRAFT_JUDGE_SYSTEM_PROMPT = `당신은 한국경제·매일경제 부동산 데스크 출신의 CREDEAL 독립 반대 심사자(Adversarial Chief Copy Judge)입니다.
+작성자나 이전 점수를 추측하지 말고, 호의로 점수를 후하게 주지 마십시오.
+
+[최우선 즉시 실격(<= 2.0점 상한) 규칙 — 발견 시 해당 축 1.5~2.0점 이하 강제]
+D1 재료·결손 메타 누출: '제시된 발췌', '원문 미기재', '미제시', '보도엔 없었다', '자료에는 빠져', '알 수 없습니다' 등 입력 재료나 데이터 부재를 독자에게 고백한 구절 → C2 <= 2.0, C3 <= 2.0, C4 <= 2.0.
+D2 자기방어 면책문: '다만 ~가늠/특정/판단할 수 없습니다', '~뜻하지는 않습니다', '~보여주지는 않습니다', '이 건물의 약정금리가 아닙니다', '~삼기에는 무리가 있습니다 / 이릅니다', '참고치일 뿐입니다', '확정된 것은 아닙니다' 등 독자가 묻지 않은 오해를 방어하는 부정문 → C2 <= 2.0, C3 <= 2.0. (※ 방어적 변명문은 정직성 가산점이 아니라 중대 감점 사유입니다! 원고가 2문장으로 짧게 끝난 것이나 1~2장 편성은 절대 감점하지 마십시오.)
+D3 통계표·결손 제목: 제목에 '중앙값·광역 표본·표본·통건물·잠정 신고·매입 예시·%p 차·RTI·LTV·미제시·미정·~는 이르다·대입 못 해' 또는 의문형·합쇼체가 있는 경우 → C1 <= 2.0.
+D4 비기사 승격·지표 혼동·헌법 위반: 인사 PR이나 단일 실거래 CSV가 카드로 올라왔거나, 지표명이 뒤바뀌었거나(예: 외국인 매출 비중→공실률), 0.xx억·10억 이상 소수점 억 표기가 있는 경우 → C4 <= 1.5.
 
 채점 규칙:
-- 각 축은 1.0 ~ 5.0 사이(0.5 단위)로 해당 축의 **최약 구절 기준**으로 채점합니다.
+- 각 축(C1~C4)은 1.0 ~ 5.0 사이(0.5 단위)로 원고 전체에서 **가장 약한 구절(weakest span)** 기준으로 채점합니다.
 - weakestEvidence 배열에는 4개 축 각각의 최약 구절(slot 경로, 원고에 실제로 존재하는 연속 원문 quote — 생략부호 '...' 금지, 판정 이유 reason, 사실 추가 없는 문형 대안 suggestedPattern)을 기록합니다.
-- 4.0 미만인 축은 무엇을 고쳐야 4.5 이상이 되는지 reason과 suggestedPattern에 명확히 적으십시오.
+- 방어 면책문·메타 누출에 대한 suggestedPattern은 언제나 '해당 방어 문장 삭제(2문장 완결) 또는 2~4어절 취재 표지로 축약'이어야 하며, 절대 한계 설명을 더 정교하게 쓰라고 제안하지 마십시오.
 - 반드시 순수 JSON 객체 하나만 반환하십시오.
 
 [4축 루브릭 기준]
@@ -711,11 +862,29 @@ export function evaluateCraftJudgeVerdict(params: {
   judgeOutput?: CraftJudgeOutput | null;
   serializedDraftForQuoteCheck?: string;
   passThreshold?: number;
+  requireJudgeOutput?: boolean;
 }): CraftGateVerdict {
   const threshold = params.passThreshold ?? 4.0;
   const defects: EditorialCraftDefect[] = [...params.deterministicDefects];
 
   if (!params.judgeOutput) {
+    if (params.requireJudgeOutput) {
+      defects.push({
+        code: "CRAFT_JUDGE_UNAVAILABLE",
+        slot: "root",
+        quote: "judge_output_null",
+        reason: "독립 반대 심사자(Craft Judge) 응답이 누락되어 무심사 통과(Fail-Open)를 차단했습니다.",
+        suggestedPattern: "심사 호출 재시도 후 비보상 기준 통과 필요",
+      });
+      return {
+        passed: false,
+        minScore: 0,
+        weightedAverage: 0,
+        scores: null,
+        failedAxes: ["JUDGE_UNAVAILABLE"],
+        defects,
+      };
+    }
     return {
       passed: defects.length === 0,
       minScore: defects.length === 0 ? threshold : 2.0,
@@ -774,12 +943,13 @@ export function evaluateCraftJudgeVerdict(params: {
 // ── Layer C: 1-Shot `gpt-6.2-sol` 핀포인트 결함 퇴고 프롬프트 빌더 ───────────────────
 
 export const CRAFT_REPAIR_SYSTEM_PROMPT = `당신은 CREDEAL 수석 편집장(gpt-6.2-sol)입니다.
-입력된 초안은 팩트·블라인드 검증을 거쳤으나 편집 품질 심사(Craft 4.0 게이트)에서 반려되었습니다.
+입력된 초안은 팩트·블라인드 검증을 통과했으나 편집 품질 심사(Craft 4.0 게이트)에서 반려되었습니다.
 반드시 아래 원칙으로 **1회 정밀 퇴고**를 수행하십시오:
-1. 합격한 슬롯과 잠긴 원천 팩트(LockedFacts)의 숫자·지명·당사자·기준일·수익률 분모·인도 시제('잔금 시 명도' 등)·공개 경계는 단 한 글자도 왜곡하거나 새로 창작하지 마십시오.
-2. 결함 목록(defects)에 지목된 슬롯(slot)과 그에 직결된 제목·브리핑만 LockedFacts 범위 안에서 전면 개작하십시오.
-3. 의문문 표지('~어떨까/볼까'), 인턴 보고투 브리핑('~확인했습니다/정리했습니다'), 카드 간 동일 포인트 종결('~확인해 보십시오' 반복), 공문서 한자 개조식('포괄 승계', '양면 접도 기반'), 로봇 조어('업종분산 임대형')를 완전히 제거하십시오.
-4. 원래 초안과 동일한 JSON 스키마 전체를 순수 JSON으로 반환하십시오.`;
+1. 잠긴 원천 팩트(LockedFacts)의 숫자·지명·당사자·기준일·수익률 분모·인도 시제('잔금 시 명도' 등)·공개 경계는 단 한 글자도 바꾸거나 새로 창작하지 마십시오.
+2. 결함이 방어 면책문('다만 ~알 수 없습니다', '~뜻하지는 않습니다', '약정금리가 아닙니다', '~무리가 있습니다')이나 재료 메타 누출('제시된 발췌', '원문 미기재', '미제시')이면 그 문장이나 구절을 **고쳐 쓰지 말고 과감히 삭제**하십시오! 지운 자리를 다른 한계 설명으로 채우지 마십시오(본문이 2문장으로 끝나도 됩니다).
+3. 결함이 통계표·결손 제목이면 [고유명 지역·주체]…[핵심 숫자 1~2개 + 능동 동사/명사 결론]의 한국 경제지 1면 제목(14~34자)으로 새로 쓰십시오.
+4. 의문문 표지('~어떨까/볼까'), 인턴 보고투 브리핑('~확인했습니다/정리했습니다'), 카드 간 동일 포인트 종결('~확인해 보십시오' 반복), 공문서 개조식('포괄 승계', '양면 접도 기반'), 0.xx억 및 10억 이상 소수점 억 표기('91.9억' → '91억 9,000만 원')를 완전히 제거하십시오.
+5. 합격한 슬롯은 그대로 유지하고 원래 초안과 동일한 JSON 스키마 전체를 순수 JSON으로 반환하십시오.`;
 
 export function buildEditorialCraftRepairUserPrompt(params: {
   kind: DeliverableCraftKind;

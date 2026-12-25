@@ -99,7 +99,7 @@ function makeMinimalDraft(overrides: Partial<DraftV115> = {}): DraftV115 {
       lead: { text: "최근 거래와 조달금리, 상권 공실을 함께 점검했습니다.", slots: [], claims: [] },
     },
     briefing: [
-      { text: "성수 실거래 총액은 2,250.9억 원으로 거래 선별이 뚜렷했습니다.", slots: [], claims: [] },
+      { text: "성수 실거래 총액은 2,250억 9,000만 원으로 거래 선별이 뚜렷했습니다.", slots: [], claims: [] },
       { text: "대환 시 연 4.55% 대출금리를 반영한 월 이자 여력을 먼저 확인해야 합니다.", slots: [], claims: [] },
       { text: "저층 상가와 상층 오피스 임대료 감내력을 분리해 실사하는 편이 유리합니다.", slots: [], claims: [] },
     ],
@@ -125,7 +125,7 @@ function makeMinimalDraft(overrides: Partial<DraftV115> = {}): DraftV115 {
     sourceRefs: [],
     teaser: {
       title: { text: "성수 공실률 4.37%, 매입가 협상 구간 진입", slots: [], claims: [] },
-      bullets: [{ text: "실거래 2,250.9억 원 및 금리 여력 점검", slots: [], claims: [] }],
+      bullets: [{ text: "실거래 2,250억 9,000만 원 및 금리 여력 점검", slots: [], claims: [] }],
     },
     ...overrides,
   };
@@ -213,16 +213,18 @@ function main(): void {
       : `FAIL states=${emptyDetails.map((d) => d.availabilityState).join(",")} leaks=${emptyLeaks.join(",")}`,
   });
 
-  // 3) Korean CRE money & comma formatters
+  // 3) Korean CRE money & comma formatters (헌법 §3 · R6 §0-4 대표 승인: 10억 이상 소수점 억 금지, 10,000억 이상 조 단위)
   const fmtWonBig = formatKoreanWonShort(BigInt(225_090_000_000));
+  const fmtWonJo = formatKoreanWonShort(BigInt("1050000000000"));
   const fmtWonSub = formatKoreanWonShort(BigInt(54_000_000));
   const normText = normalizeKoreanNumberCommas("평당 0.54억 원, 대지 0.53억/평, 총 2250.9억 원 (2026년 3066억 원)");
   const fmtPrice = formatPriceKo(225_090_000_000);
   const moneyOk =
-    fmtWonBig === "2,250.9억 원" &&
+    fmtWonBig === "2,250억 9,000만 원" &&
+    fmtWonJo === "1조 500억 원" &&
     fmtWonSub === "5,400만 원" &&
-    normText === "평당 5,400만 원, 대지 5,300만 원/평, 총 2,250.9억 원 (2026년 3,066억 원)" &&
-    fmtPrice === "2,250.9억";
+    normText === "평당 5,400만 원, 대지 5,300만 원/평, 총 2,250억 9,000만 원 (2026년 3,066억 원)" &&
+    fmtPrice === "2,250억 9,000만";
   checks.push({
     name: "korean_cre_money_formatters",
     passed: moneyOk,

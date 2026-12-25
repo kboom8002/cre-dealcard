@@ -40,6 +40,7 @@ import { collectOpenDartCreEvents } from "../../src/domain/external/opendart-cre
 import { collectBuildingPermitCreEvents } from "../../src/domain/external/permit-collector";
 import { collectSeoulUrbanPlanEvents } from "../../src/domain/external/seoul-urban-plan-collector";
 import { persistPrimaryEventsToExternalNews } from "../../src/domain/external/primary-events-persister";
+import { crawlCreNews } from "../../src/domain/external/market-crawlers";
 
 const ALL_REGIONS: readonly V10EnsembleRegionKey[] = [
   "gbd",
@@ -90,6 +91,7 @@ interface LiveEnsembleAuditRow {
     brief?: string;
     sources?: string[];
     v115?: {
+      headlineChunks?: string[];
       kpiItems?: Array<{ text?: string }>;
       zoneABody?: string;
       zoneBPoint?: string;
@@ -105,12 +107,17 @@ function evaluateAuditRowIssues(r: LiveEnsembleAuditRow): {
   cards: LiveEnsembleAuditRow["unit_issues_snapshot"];
 } {
   const cards = Array.isArray(r.unit_issues_snapshot) ? r.unit_issues_snapshot : [];
-  const anchorCards = cards.filter((c) => String(c.eventClusterId ?? "").startsWith("ev-anchor-")).length;
+  const anchorCards = cards.filter((c) =>
+    /^ev-(?:tx-|anchor-|story-)/.test(String(c.eventClusterId ?? "")),
+  ).length;
   const newsCards = cards.length - anchorCards;
-  // 3/3 한국 CRE 합의 표준 v1.0: 적격 기사 수에 맞춘 가변 카드(일간 1~3, 주간/월간 1~4, 최소 1건 실재 뉴스 필수)
+  // R6 §0-1: 비기사 원장·산식 행(ev-tx-*, ev-anchor-*, story_atom_tx_core)의 스토리 카드 승격 0건 강제
   const minNews = 1;
   const rowIssues: string[] = [];
 
+  if (anchorCards > 0) {
+    rowIssues.push(`NON_STORY_LEDGER_CARD(${anchorCards})`);
+  }
   if (newsCards < minNews) {
     rowIssues.push(`LOW_NEWS_RATIO(${newsCards}/${cards.length}, min=${minNews})`);
   }
@@ -146,8 +153,9 @@ function evaluateAuditRowIssues(r: LiveEnsembleAuditRow): {
     const zA = String(c.v115.zoneABody ?? "");
     const zB = String(c.v115.zoneBPoint ?? "");
     const kpis = Array.isArray(c.v115.kpiItems) ? c.v115.kpiItems : [];
-    if (kpis.length < 2) rowIssues.push(`LOW_KPI(c${idx + 1}:${kpis.length})`);
-    if (zA.length < 70) rowIssues.push(`SHORT_ZONE_A(c${idx + 1}:${zA.length})`);
+    // R6 Silence-Over-Apology: 값 있는 KPI만 1~3개 허용('미기재'로 2개 억지 채움 금지), 2문장 완결 zoneA(>= 65자) 허용
+    if (kpis.length < 1) rowIssues.push(`LOW_KPI(c${idx + 1}:${kpis.length})`);
+    if (zA.length < 65) rowIssues.push(`SHORT_ZONE_A(c${idx + 1}:${zA.length})`);
     if (zB.length < 28) rowIssues.push(`SHORT_ZONE_B(c${idx + 1}:${zB.length})`);
     if (INLINE_MEDIA_OR_PASSIVE_RE.test(zA)) {
       rowIssues.push(`INLINE_MEDIA_OR_PASSIVE(c${idx + 1}:${zA.match(INLINE_MEDIA_OR_PASSIVE_RE)?.[0]})`);
@@ -165,6 +173,7 @@ function evaluateAuditRowIssues(r: LiveEnsembleAuditRow): {
     cards: cards.map((c, idx) => ({
       id: `c${idx + 1}`,
       headline: String(c.title ?? ""),
+      headlineChunks: c.v115?.headlineChunks,
       kpiItems: (c.v115?.kpiItems ?? []).map((k) => String(k.text ?? "")),
       zoneA: String(c.v115?.zoneABody ?? ""),
       zoneB: String(c.v115?.zoneBPoint ?? ""),
@@ -220,6 +229,18 @@ async function main(): Promise<void> {
   }> = [];
 
   if (shouldRegen) {
+    if (process.argv.includes("--crawl-news")) {
+      console.log("=== Step 0: R6 90-Query 2-Word Naver + Direct RSS Full-Body Crawl (500~2,400 chars) ===");
+      const crawled = await crawlCreNews(supabase);
+      const bodyLens = crawled.map((r: { content?: string; summary?: string }) =>
+        String(r.content || r.summary || "").length,
+      );
+      const avgBodyLen =
+        bodyLens.length > 0
+          ? Math.round(bodyLens.reduce((a: number, b: number) => a + b, 0) / bodyLens.length)
+          : 0;
+      console.log(`[CRAWL_NEWS] upserted=${crawled.length} avgContentChars=${avgBodyLen}`);
+    }
     console.log("=== Step 1: Primary Collectors (OpenDART B+I/RSS / Seoul Plan+Gosi / Seumteo Permits / Onbid) ===");
     const now = new Date();
     const endDe = now.toISOString().slice(0, 10).replace(/-/g, "");
@@ -279,7 +300,7 @@ async function main(): Promise<void> {
         supabase,
         cadence,
         periodKey,
-        regionKeys: targetRegions,
+        regionKeys: [...ALL_REGIONS],
         ignoreCurrentPeriodHistory: true,
       });
       sharedContextByCadence.set(cadence, ctx);
@@ -325,7 +346,7 @@ async function main(): Promise<void> {
               ? (res.editionContentPatch.unitIssues as Array<{ eventClusterId?: string }>)
               : [];
             const anchorCards = unitIssuesSnapshot.filter((u) =>
-              String(u.eventClusterId ?? "").startsWith("ev-anchor-"),
+              /^ev-(?:tx-|anchor-|story-)/.test(String(u.eventClusterId ?? "")),
             ).length;
             const newsCards = unitIssuesSnapshot.length - anchorCards;
             const g11BlockCodes = res.g11.findings.filter((f) => f.severity === "BLOCK").map((f) => f.code);
@@ -358,6 +379,7 @@ async function main(): Promise<void> {
                     engine: "v12-3way-consensus",
                     g11BlockCodes,
                     g16BlockCodes,
+                    marketDataStrip: res.artifact.draft.marketDataStrip ?? null,
                   }),
                   quality_status: "verified",
                   s0_violations: res.g01To06.blockCount + res.g07To10.blockCount + res.g11.blockCount,
@@ -437,7 +459,7 @@ async function main(): Promise<void> {
     } else if (foundRows < expectedRows) {
       const have = new Set((data ?? []).map((r: { region_key: string; audience_role: string }) => `${r.region_key}/${r.audience_role}`));
       const missing = targetRegions.flatMap((rg) => targetAudiences.map((a) => `${rg}/${a}`)).filter((k) => !have.has(k));
-      console.log(`[WARN] ${cadence}/${periodKey}: 검증된 발행본 ${foundRows}/${expectedRows}건 — 누락 ${missing.join(", ")}`);
+      auditFailures.push(`${cadence}/${periodKey}: 검증된 발행본 ${foundRows}/${expectedRows}건 — 누락 ${missing.join(", ")}`);
     }
 
     for (const row of data ?? []) {
@@ -480,6 +502,7 @@ async function main(): Promise<void> {
   );
 
   console.log(`Audited ${auditRows.length} live verified ensembles. Report -> ${reportPath}`);
+  await new Promise((resolve) => setTimeout(resolve, 350));
   if (auditRows.length === 0) {
     console.error("LIVE_AUDIT_FAIL: 0 verified rows matched");
     process.exit(1);

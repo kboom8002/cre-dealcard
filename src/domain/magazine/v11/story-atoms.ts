@@ -243,7 +243,7 @@ export function buildRegionalDataStoryAtoms(input: {
       eventId: `ev-story-tx-core-${targetNorm}-${settledEndYmd}`,
       region: targetNorm,
       place: String(pick.tx.dong ?? regionLabel).trim(),
-      asset: "story_atom_tx_core",
+      asset: "regional_anchor_tx_core",
       stage: "contract",
       structure: "assetDeal",
       metric: `${regionLabel} 확정 30일(${settledStartYmd}~${settledEndYmd}) 30억~300억 통건물 실거래에서 ${pick.tx.district ?? ""} ${pick.tx.dong ?? ""} ${pick.tx.usage_type ?? "통건물"}이 ${formatKoreanWonShort(pick.won)}${landPart}에 체결됐습니다(${cohortStat}).`,
@@ -263,7 +263,8 @@ export function buildRegionalDataStoryAtoms(input: {
       asOf: `${settledStartYmd}~${settledEndYmd}`,
       amountKrw: pick.won.toString(),
       cause: null,
-      comparisonMode: "lead",
+      // R6 K6: 단일 실거래 CSV 행은 전광판 및 관련 기사의 비교 근거로만 사용하며 독립 스토리 카드 승격을 금지한다.
+      comparisonMode: "context",
     });
   }
 

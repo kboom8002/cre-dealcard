@@ -70,8 +70,9 @@ describe("Track 1 — Sub-1억/평 Source Format & News-First Blueprint", () => 
     expect(txAnchor.metric).toContain("만 원/평");
     expect(txAnchor.metric).toContain("범위"); // n=2 < 5 preserves G04 range rule
 
+    // 헌법 §3 · R6 §0-4 대표 승인 (2026-12-26): 1억 미만은 만 원, 10억 이상은 소수점 억 금지(9,221억 1,000만 원)
     expect(normalizeKoreanNumberCommas("대지 평당 0.53억/평, 총 9221.1억 원")).toBe(
-      "대지 평당 5,300만 원/평, 총 9,221.1억 원",
+      "대지 평당 5,300만 원/평, 총 9,221억 1,000만 원",
     );
   });
 

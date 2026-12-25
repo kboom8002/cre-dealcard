@@ -203,7 +203,11 @@ export function resolveDistrictRegionKey(
  */
 export function resolveNewsFactRegions(row: RawNewsRow): string[] {
   const canonical = new Set<string>();
-  const textMatched = matchCanonicalRegionsInText(row.title, row.summary);
+  const bestBody =
+    String(row.content ?? "").trim().length >= String(row.summary ?? "").trim().length
+      ? row.content
+      : row.summary;
+  const textMatched = matchCanonicalRegionsInText(row.title, bestBody);
   // 제목에 서울 비7대 외곽 자치구(강북구 미아동 등)가 명시되어 seoul_other로 판별된 경우 잘못 저장된 row.regions(송파 등)를 무시한다
   if (textMatched.length === 1 && textMatched[0] === "seoul_other") {
     return [];
@@ -285,7 +289,18 @@ function resolvePublisherLabel(rawSource: string | null | undefined, url: string
   const urlHost = hostFrom(url);
   const host = rawHost && rawHost !== "news.google.com" ? rawHost : urlHost !== "news.google.com" ? urlHost : "";
 
-  if (host.includes("chosun")) return "조선비즈";
+  if (host.includes("chosun")) return host.includes("realty") ? "땅집고" : "조선비즈";
+  if (host.includes("sedaily")) return "서울경제";
+  if (host.includes("edaily")) return "이데일리";
+  if (host.includes("thebell")) return "더벨";
+  if (host.includes("mt.co.kr")) return "머니투데이";
+  if (host.includes("dealsite")) return "딜사이트";
+  if (host.includes("bizwatch")) return "비즈워치";
+  if (host.includes("heraldk")) return "헤럴드경제";
+  if (host.includes("newsis")) return "뉴시스";
+  if (host.includes("sbs.co.kr")) return "SBS Biz";
+  if (host.includes("seoul.go.kr")) return "서울특별시";
+  if (host.includes("molit.go.kr")) return "국토교통부";
   if (host.includes("asiae")) return "아시아경제";
   if (host.includes("mk.co.kr")) return "매일경제";
   if (host.includes("fnnews")) return "파이낸셜뉴스";
@@ -326,14 +341,53 @@ export function inferStandardRegionFromText(text: string): string | null {
   return null;
 }
 
+/**
+ * 헌법 §3 금액 표준 포매터:
+ *  - 1억 원 미만: `만 원` 단위 (`5,400만 원`, `0.xx억` 금지)
+ *  - 1억 원 이상 ~ 10억 원 미만: 소수 1자리 허용 (`1.4억 원`, `6.1억 원`, 정수면 `5억 원`)
+ *  - 10억 원 이상 ~ 1조 원 미만: 소수점 억 금지 (`91억 9,000만 원`, `411억 3,000만 원`, 정수면 `230억 원`)
+ *  - 1조 원(10,000억 원) 이상: `조 + 정수 억` 변환 (`1조 500억 원`, `2조 원`)
+ */
 export function formatKoreanWonShort(won: bigint): string {
   const abs = won < BigInt(0) ? -won : won;
   const sign = won < BigInt(0) ? "-" : "";
+  const JO = BigInt("1000000000000");
+  const TEN_EOK = BigInt("1000000000");
   const EOK = BigInt(100_000_000);
   const MAN = BigInt(10_000);
+
+  if (abs >= JO) {
+    const totalEokRounded = Math.round(Number(abs) / 100_000_000);
+    const jo = Math.floor(totalEokRounded / 10_000);
+    const remEok = totalEokRounded % 10_000;
+    return remEok > 0
+      ? `${sign}${jo.toLocaleString("ko-KR")}조 ${remEok.toLocaleString("ko-KR")}억 원`
+      : `${sign}${jo.toLocaleString("ko-KR")}조 원`;
+  }
+
+  if (abs >= TEN_EOK) {
+    // Round to nearest 1,000만 원 (0.1억) so 91.9억 -> 91억 9,000만 원, 9999.96억 -> 1조 원
+    const totalCheonMan = Math.round(Number(abs) / 10_000_000);
+    if (totalCheonMan >= 100_000) {
+      const jo = Math.floor(totalCheonMan / 100_000);
+      const remEok = Math.round((totalCheonMan % 100_000) / 10);
+      return remEok > 0
+        ? `${sign}${jo.toLocaleString("ko-KR")}조 ${remEok.toLocaleString("ko-KR")}억 원`
+        : `${sign}${jo.toLocaleString("ko-KR")}조 원`;
+    }
+    const eokInt = Math.floor(totalCheonMan / 10);
+    const remMan = (totalCheonMan % 10) * 1_000;
+    return remMan > 0
+      ? `${sign}${eokInt.toLocaleString("ko-KR")}억 ${remMan.toLocaleString("ko-KR")}만 원`
+      : `${sign}${eokInt.toLocaleString("ko-KR")}억 원`;
+  }
+
   if (abs >= EOK) {
     const eokNum = Number(abs) / 100_000_000;
     const rounded1 = Math.round(eokNum * 10) / 10;
+    if (rounded1 >= 10) {
+      return `${sign}10억 원`;
+    }
     const formatted =
       Number.isInteger(rounded1) || Math.abs(eokNum - Math.round(eokNum)) < 0.05
         ? Math.round(eokNum).toLocaleString("ko-KR")
@@ -343,10 +397,11 @@ export function formatKoreanWonShort(won: bigint): string {
           });
     return `${sign}${formatted}억 원`;
   }
+
   if (abs >= MAN) {
     return `${sign}${Math.round(Number(abs) / 10_000).toLocaleString("ko-KR")}만 원`;
   }
-  return `${sign}${abs.toString()}원`;
+  return `${sign}${abs.toLocaleString("ko-KR")}원`;
 }
 
 /**
@@ -417,6 +472,14 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
     });
 
     const inferredRegion = resolveNewsFactRegion(row, input.region);
+    const rawBodyForFact =
+      String(row.content ?? "").trim().length >= String(row.summary ?? "").trim().length
+        ? String(row.content ?? "").replace(/\s+/g, " ").trim()
+        : String(row.summary ?? "").replace(/\s+/g, " ").trim();
+    const enrichedMetric =
+      rawBodyForFact.length > title.length + 12 && !title.includes(rawBodyForFact)
+        ? `${title}\n${rawBodyForFact.slice(0, 2200)}`
+        : title;
 
     const fact: FactV11 = {
       id: `fact-news-${String(row.id ?? facts.length)}`,
@@ -426,7 +489,7 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       asset: String(row.channel ?? "commercial"),
       stage: "observation",
       structure: "other",
-      metric: title,
+      metric: enrichedMetric,
       denominator: "보도 사실 원문 기준",
       sample: { kind: "event" },
       status: "final",
@@ -505,9 +568,9 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
         : { decimal: won.toString(), unit: "KRW" },
       parties: "third-party",
       cause: null,
+      // R6 K6: 취재 맥락 없는 단일 실거래 CSV 행은 독립 스토리 카드 리드 승격을 금지하고 전광판·비교 맥락으로만 사용한다.
+      comparisonMode: "context",
     };
-    const issues = leadIssues(fact, input.cutoffIso, Boolean(input.lowNews));
-    fact.comparisonMode = issues.length === 0 ? "lead" : "context";
     facts.push(fact);
   }
 

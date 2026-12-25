@@ -39,7 +39,7 @@ function makeDraft(overrides: Partial<DraftV115> = {}): DraftV115 {
       lead: { text: "실거래와 금리, 상권을 종합했습니다.", slots: [], claims: [] },
     },
     briefing: [
-      { text: "성수 통건물 실거래 합계는 2,250.9억 원으로 선별 매수가 이어졌습니다.", slots: [], claims: [] },
+      { text: "성수 통건물 실거래 합계는 2,250억 9,000만 원으로 선별 매수가 이어졌습니다.", slots: [], claims: [] },
       { text: "대환 시 연 4.55% 기준 월 이자 부담을 먼저 비교해야 합니다.", slots: [], claims: [] },
       { text: "저층 상가와 상층 오피스 임대 조건을 분리해 실사하는 편이 유리합니다.", slots: [], claims: [] },
     ],
@@ -64,7 +64,7 @@ function makeDraft(overrides: Partial<DraftV115> = {}): DraftV115 {
     sourceRefs: [],
     teaser: {
       title: { text: "성수 공실률 4.37%, 협상 구간 진입", slots: [], claims: [] },
-      bullets: [{ text: "실거래 2,250.9억 원 및 금리 여력 점검", slots: [], claims: [] }],
+      bullets: [{ text: "실거래 2,250억 9,000만 원 및 금리 여력 점검", slots: [], claims: [] }],
     },
     ...overrides,
   };
@@ -171,17 +171,18 @@ describe("Track 1 — Market Trends 4-Pillar Live Rolling Truth Engine", () => {
 
 describe("Track 1 — Newsletter v11.5 Korean Money, Zero-Echo & Atomic Hook Guards", () => {
   it("formats Korean CRE amounts with thousand commas and 만 원 under 1억 across all sibling paths", () => {
-    expect(formatKoreanWonShort(BigInt(225_090_000_000))).toBe("2,250.9억 원");
+    expect(formatKoreanWonShort(BigInt(225_090_000_000))).toBe("2,250억 9,000만 원");
     expect(formatKoreanWonShort(BigInt(54_000_000))).toBe("5,400만 원");
     expect(formatKoreanWonShort(BigInt(306_600_000_000))).toBe("3,066억 원");
 
-    expect(formatPriceKo(225_090_000_000)).toBe("2,250.9억");
+    expect(formatPriceKo(225_090_000_000)).toBe("2,250억 9,000만");
     expect(formatPriceKo(120_000_000_000)).toBe("1,200억");
+    expect(formatPriceKo(610_000_000)).toBe("6.1억");
     expect(formatPriceKo(54_000_000)).toBe("5,400만");
 
     expect(
       normalizeKoreanNumberCommas("평당 0.54억 원(0.5억), 총 2250.9억 원, 2026년 3066억 원"),
-    ).toBe("평당 5,400만 원(5,000만), 총 2,250.9억 원, 2026년 3,066억 원");
+    ).toBe("평당 5,400만 원(5,000만), 총 2,250억 9,000만 원, 2026년 3,066억 원");
   });
 
   it("enforces G11_KOREAN_MONEY_FORMAT and G11_CROSS_SLOT_STAT_ECHO in evaluateGateG11", () => {
@@ -198,7 +199,7 @@ describe("Track 1 — Newsletter v11.5 Korean Money, Zero-Echo & Atomic Hook Gua
       }),
       makePack(),
     );
-    expect(badMoney.findings.filter((f) => f.code === "G11_KOREAN_MONEY_FORMAT")).toHaveLength(2);
+    expect(badMoney.findings.filter((f) => f.code === "G11_KOREAN_MONEY_FORMAT")).toHaveLength(3);
 
     const fourSlotEcho = evaluateGateG11(
       makeDraft({

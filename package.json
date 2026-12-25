@@ -47,6 +47,8 @@
     "qa:newsletter:live-audit": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/newsletter-live-audit.mts",
     "qa:pipeline:whitebox-kit": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/export-pipeline-whitebox-kit.mts",
     "qa:editorial:craft-kit": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/export-copy-craft-council-kit.mts",
+    "qa:editorial:journalism-ref-kit": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/export-journalism-ref-council-kit.mts",
+    "qa:newsletter:turing": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/blind-newsroom-turing-gate.mts",
     "qa:essentialism:audit": "npx tsx scripts/qa/essentialism-audit-gate.mts",
     "qa:essentialism:audit:live": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/essentialism-audit-gate.mts --live",
     "qa:essentialism:pack": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/essentialism-populated-pack.mts",

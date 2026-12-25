@@ -11,6 +11,13 @@
  */
 
 import { z } from "zod";
+import {
+  marketDataStripSchema,
+  type MarketDataStripRowV12,
+  type MarketDataStripV12,
+} from "./market-data-strip";
+
+export type { MarketDataStripRowV12, MarketDataStripV12 };
 
 export type Id = string;
 export type NonEmpty<T> = readonly [T, ...T[]];
@@ -354,9 +361,10 @@ export const draftV115Schema = z.object({
     titleChunks: z.array(z.string().min(1)).min(1).max(3).optional(),
     lead: copyBlockSchema,
   }),
-  briefing: z.array(copyBlockSchema).length(3),
+  briefing: z.array(copyBlockSchema).min(1).max(3),
   cards: z.array(cardV115Schema).min(1).max(4),
   charts: z.array(plotSchema).max(2),
+  marketDataStrip: marketDataStripSchema.optional(),
   l3: z.array(copyBlockSchema).default([]),
   sourceRefs: z.array(sourceRefLinkSchema).default([]),
   deskPrompt: deskPromptSchema.optional(),

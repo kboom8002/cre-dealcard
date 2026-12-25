@@ -707,6 +707,7 @@ export const MULTI_CHANNEL_RSS_FEEDS: readonly ChannelRssFeedSpec[] = [
   { name: "서울경제 부동산", url: "https://www.sedaily.com/RSS/RealEstate", channel: "real_estate", defaultTopic: "transaction", baseScore: 8 },
   { name: "파이낸셜뉴스 부동산", url: "https://www.fnnews.com/rss/r20/fn_realnews_realestate.xml", channel: "real_estate", defaultTopic: "market_trend", baseScore: 8 },
   { name: "아시아경제 부동산", url: "https://www.asiae.co.kr/rss/realestate.htm", channel: "real_estate", defaultTopic: "transaction", baseScore: 8 },
+  { name: "세계일보 경제·부동산", url: "https://www.segye.com/Articles/RSSList/segye_economy.xml", channel: "real_estate", defaultTopic: "transaction", baseScore: 8 },
   // 2. 경제·금리·금융 (5개 주요 경제지·통신사 실측 검증 완료)
   { name: "한국경제 경제·금융", url: "https://www.hankyung.com/feed/economy", channel: "economy_finance", defaultTopic: "economy", baseScore: 8 },
   { name: "매일경제 경제", url: "https://www.mk.co.kr/rss/30100041/", channel: "economy_finance", defaultTopic: "finance", baseScore: 8 },
@@ -782,7 +783,7 @@ export const OFFICIAL_PUBLIC_RSS_FEEDS: readonly ChannelRssFeedSpec[] = [
   },
   {
     name: "한국은행 공식 보도자료",
-    url: "https://news.google.com/rss/search?q=site%3Abok.or.kr+(%EA%B8%B0%EC%A4%80%EA%B8%88%EB%A6%AC+OR+%EB%8C%80%EC%B6%9C%EA%B8%88%EB%A6%AC+OR+%EA%B8%88%EC%9C%B5%EC%95%88%EC%A0%95+OR+%EA%B2%BD%EC%A0%9C%EC%A0%84%EB%A7%9D)+when%3A14d&hl=ko&gl=KR&ceid=KR:ko",
+    url: "https://www.bok.or.kr/portal/bbs/B0000245/news.rss?menuNo=200141",
     channel: "economy_finance",
     defaultTopic: "rate",
     baseScore: 10,

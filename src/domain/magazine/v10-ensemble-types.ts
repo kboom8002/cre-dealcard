@@ -8,6 +8,7 @@ import { mapPreferredRegionsToStandardCodes } from "@/domain/external/collector-
 import { isoWeekLabel, previousMonthKst, todayKst } from "@/lib/magazine/kst";
 import type { SpecificNewsChannelId } from "./news-channels";
 import type { AxiosUnitIssue, MonthlyRegionalChart, PostItTone } from "./types";
+import type { MarketDataStripV12 } from "./v11/market-data-strip";
 
 export type V10EnsembleCadence = "daily" | "weekly" | "monthly" | "special";
 
@@ -78,6 +79,7 @@ export interface V10MasterEnsembleRecord {
   unitIssuesSnapshot: AxiosUnitIssue[];
   monthlyCharts: MonthlyRegionalChart[] | null;
   monthlyDashboard: Record<string, unknown> | null;
+  marketDataStrip?: MarketDataStripV12 | null;
   groundingContext: string;
   qualityStatus: V10QualityStatus;
   s0Violations: number;
@@ -95,6 +97,7 @@ export interface V10AssembledEdition {
   dealComments: Record<string, string>;
   monthlyCharts: MonthlyRegionalChart[];
   monthlyDashboard: Record<string, unknown> | null;
+  marketDataStrip?: MarketDataStripV12 | null;
   meta: {
     assembledFromEnsemble: true;
     ensembleId: string;

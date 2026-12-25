@@ -15,10 +15,12 @@ import {
   AI_ABSTRACT_HEADLINE_ENDING_RE,
   BOILERPLATE_CAN_REFLECT_ENDING_RE,
   INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
+  MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE,
   PROVINCIAL_NON_METRO_NEWS_RE,
   PUBLISHED_COPY_OFF_TOPIC_LEAK_RE,
   SELF_NEGATING_DISCLAIMER_RE,
   SUB_EOK_FORBIDDEN_RE,
+  TEN_THOUSAND_EOK_FORBIDDEN_RE,
   UNCOMMA_4DIGIT_MONEY_RE,
   V10_ROBOTIC_BOILERPLATE_RE,
 } from "@/domain/editorial";
@@ -38,7 +40,7 @@ const COVER_TOPIC_BUCKETS: ReadonlyArray<{ key: string; label: string; re: RegEx
 ];
 
 const PERCENT_METRIC_CUE_RE =
-  /(?:공실률|공실|비중|비율|상승률|하락률|변동률|성장률|증가|감소|상승|하락|올랐|내렸|금리|이자|국고채|회사채|대출|예금|수익률|캡레이트|연\s*\d|전월|전년|동기|대비|지난해|작년|전체|매출|건수|점유|낙찰가율|담보인정비율|LTV|임대율|세율|공제율|할인|인상|인하|포인트|%p|기준|중\s*\d|이상|이하|미만|초과|수준|가중평균|유찰률|회수율|집객력)/i;
+  /(?:공실률|공실|용적률|건폐율|전용률|지분율?|자본환원율|공정률|분양률|가동률|수수료율?|배당률?|계약금|중도금|잔금|자기자본|에쿼티|차입금?|선순위|중순위|후순위|출자|보유|주주|의결권|찬성|반대|만기|유동화|비중|비율|상승률|하락률|변동률|성장률|증가|감소|상승|하락|올랐|내렸|완화|상향|차지|임차|금리|이자|국고채|회사채|대출|예금|수익률|캡레이트|연\s*\d|전월|전년|동기|대비|지난해|작년|전체|매출|건수|점유|낙찰가율|담보인정비율|LTV|임대율|세율|공제율|할인|인상|인하|포인트|%p|기준|중\s*\d|이상|이하|미만|초과|수준|가중평균|유찰률|회수율|집객력)/i;
 
 const RESIDENTIAL_CRET_RE = /(?:1주택|다주택|공시가격\s*(?:9억|12억))/;
 const COMMERCIAL_SEPARATE_SUM_RE = /별도합산/;
@@ -157,15 +159,102 @@ function checkKoreanMoneyFormat(
       location,
     });
   }
+  const multiEokDecRe = new RegExp(MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE.source, "g");
+  while ((m = multiEokDecRe.exec(text)) !== null) {
+    findings.push({
+      gate: "G11",
+      severity: "BLOCK",
+      code: "G11_KOREAN_MONEY_FORMAT",
+      message: `10억 원 이상 소수점 억 표기("${m[0]}")는 헌법 §3 위반입니다(10억 미만만 소수 1자리 허용, 예: 91억 9,000만 원).`,
+      location,
+    });
+  }
+  const tenThousandEokRe = new RegExp(TEN_THOUSAND_EOK_FORBIDDEN_RE.source, "g");
+  while ((m = tenThousandEokRe.exec(text)) !== null) {
+    findings.push({
+      gate: "G11",
+      severity: "BLOCK",
+      code: "G11_KOREAN_MONEY_FORMAT",
+      message: `10,000억 원 이상 금액("${m[0]}")은 조 단위로 표기해야 합니다(예: 1조 500억 원).`,
+      location,
+    });
+  }
   const uncommaRe = new RegExp(UNCOMMA_4DIGIT_MONEY_RE.source, "g");
   while ((m = uncommaRe.exec(text)) !== null) {
     findings.push({
       gate: "G11",
       severity: "BLOCK",
       code: "G11_KOREAN_MONEY_FORMAT",
-      message: `천 단위 콤마가 누락된 금액("${m[0]}")이 감지되었습니다(예: 2,250.9억 원).`,
+      message: `천 단위 콤마가 누락된 금액("${m[0]}")이 감지되었습니다(예: 2,250억 원).`,
       location,
     });
+  }
+}
+
+const DISJOINT_METRIC_FAMILIES: ReadonlyArray<{
+  id: string;
+  labelKo: string;
+  nounRe: RegExp;
+}> = [
+  { id: "vacancy", labelKo: "공실률", nounRe: /공실률/ },
+  {
+    id: "sales_share",
+    labelKo: "매출·결제 비중",
+    nounRe: /(?:(?:외국인\s*)?(?:매출|결제|소비)\s*(?:비중|비율|몫)|매출[^\n.%]{0,16}\d+(?:\.\d+)?%\s*가?\s*(?:외국인|해외)|외국인\s*(?:카드\s*)?(?:매출|결제))/,
+  },
+  { id: "winning_bid_rate", labelKo: "낙찰가율", nounRe: /낙찰가율/ },
+  { id: "interest_rate", labelKo: "금리", nounRe: /(?:기준|대출|국고채|회사채|조달)\s*금리/ },
+  { id: "yield_cap", labelKo: "수익률·자본환원율", nounRe: /(?:실투자\s*|총|렌트프리\s*반영\s*|임대\s*)?수익률|자본환원율|캡레이트/ },
+];
+
+function extractMetricFamiliesForPctInText(sourceBlob: string, pctNumStr: string): Set<string> {
+  const families = new Set<string>();
+  if (!sourceBlob) return families;
+  const escaped = pctNumStr.replace(/\./g, "\\.");
+  const pctRe = new RegExp(`(?<!\\d)${escaped}\\s*%(?!p|P)`, "g");
+  let m: RegExpExecArray | null;
+  while ((m = pctRe.exec(sourceBlob)) !== null) {
+    const window = sourceBlob.slice(Math.max(0, m.index - 42), Math.min(sourceBlob.length, m.index + m[0].length + 28));
+    for (const fam of DISJOINT_METRIC_FAMILIES) {
+      if (fam.nounRe.test(window)) {
+        families.add(fam.id);
+      }
+    }
+  }
+  return families;
+}
+
+/**
+ * R6 K5 지표명 왜곡 차단 (예: 원문 '외국인 매출 비중 33%'를 '홍대 공실률 33%'로 치환하는 환각 차단).
+ */
+function checkMetricNounFidelity(
+  text: string,
+  location: string,
+  sourceCorpus: string,
+  findings: GateFinding[],
+): void {
+  if (!text || !sourceCorpus) return;
+  const pctRe = /(?<!\d)(\d+(?:\.\d+)?)\s*%(?!p|P)/g;
+  let m: RegExpExecArray | null;
+  while ((m = pctRe.exec(text)) !== null) {
+    const pctNum = m[1]!;
+    const clause = text.slice(Math.max(0, m.index - 28), Math.min(text.length, m.index + m[0].length + 18));
+    const claimedFamilies = DISJOINT_METRIC_FAMILIES.filter((f) => f.nounRe.test(clause));
+    if (claimedFamilies.length !== 1) continue;
+    const claimed = claimedFamilies[0]!;
+    const sourceFamilies = extractMetricFamiliesForPctInText(sourceCorpus, pctNum);
+    if (sourceFamilies.size > 0 && !sourceFamilies.has(claimed.id)) {
+      const actualLabels = DISJOINT_METRIC_FAMILIES.filter((f) => sourceFamilies.has(f.id))
+        .map((f) => f.labelKo)
+        .join("/");
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_METRIC_NOUN_SWAP",
+        message: `수치 "${pctNum}%"의 원문 지표는 "${actualLabels}"인데 "${claimed.labelKo}"로 잘못 표기했습니다.`,
+        location,
+      });
+    }
   }
 }
 
@@ -343,39 +432,41 @@ export function evaluateGateG11(
     checkRoboticProse(b.text, `draft.briefing[${idx}]`, false, findings);
   });
 
-  // 2b) G11_NEWS_RATIO_FLOOR: Prevent stat-anchor takeover when real news facts exist in FactPack
+  // 2b) G11_NEWS_RATIO_FLOOR & G11_NON_STORY_CARD:
+  //     R6 §0-1: 원장·산식 행(ev-tx-*, ev-anchor-*, regional_anchor_*, story_atom_tx_core)의 스토리 카드 승격 원천 차단
   const factMap = new Map(pack.facts.map((f) => [f.id, f]));
+  const isPureJournalismFact = (f: FactPackV11["facts"][number]): boolean => {
+    const asset = String(f.asset ?? "");
+    if (
+      f.structure === "macro" ||
+      asset.startsWith("regional_anchor_") ||
+      asset.startsWith("story_atom_") ||
+      f.id.startsWith("fact-tx-") ||
+      /^ev-(?:tx-|anchor-|story-)/.test(f.eventId)
+    ) {
+      return false;
+    }
+    const isProv =
+      normalizeV11RegionKey(draft.region) !== "all" &&
+      normalizeV11RegionKey(f.region) === "provincial";
+    return !isProv;
+  };
   const availableNewsEventIds = new Set(
-    pack.facts
-      .filter((f) => {
-        const isAnchorFact = String(f.asset ?? "").startsWith("regional_anchor_");
-        const isProv =
-          normalizeV11RegionKey(draft.region) !== "all" &&
-          normalizeV11RegionKey(f.region) === "provincial";
-        return !isAnchorFact && f.structure !== "macro" && !isProv;
-      })
-      .map((f) => f.eventId),
+    pack.facts.filter(isPureJournalismFact).map((f) => f.eventId),
   );
   if (availableNewsEventIds.size > 0 && draft.cards.length > 0) {
-    const anchorCardCount = draft.cards.filter((c) => {
+    const nonJournalismCardCount = draft.cards.filter((c) => {
       const leadFact = factMap.get(c.leadFactId);
-      return (
-        c.eventId.startsWith("ev-anchor-") ||
-        String(leadFact?.asset ?? "").startsWith("regional_anchor_")
-      );
+      return !leadFact || !isPureJournalismFact(leadFact);
     }).length;
-    const realNewsCardCount = draft.cards.length - anchorCardCount;
-    const maxAllowedAnchors = draft.cadence === "monthly" ? 2 : 1;
-    const requiredNews = Math.min(
-      availableNewsEventIds.size,
-      Math.max(1, draft.cards.length - maxAllowedAnchors),
-    );
+    const realNewsCardCount = draft.cards.length - nonJournalismCardCount;
+    const requiredNews = Math.min(availableNewsEventIds.size, draft.cards.length);
     if (realNewsCardCount < requiredNews) {
       findings.push({
         gate: "G11",
         severity: "BLOCK",
         code: "G11_NEWS_RATIO_FLOOR",
-        message: `${draft.cadence} 호는 실제 뉴스·공시 카드가 최소 ${requiredNews}장 필요합니다(현재 ${realNewsCardCount}장 / 통계 앵커 ${anchorCardCount}장).`,
+        message: `적격 취재·공시 기사가 ${availableNewsEventIds.size}건 존재하므로 비기사 통계·실거래 카드(${nonJournalismCardCount}장)로 대체할 수 없습니다(실제 기사 ${realNewsCardCount}/${requiredNews}장 필요).`,
         location: "draft.cards",
       });
     }
@@ -428,8 +519,32 @@ export function evaluateGateG11(
   }
 
   // 5) Per-card checks
+  const fullPackMetricCorpus = pack.facts.map((f) => f.metric).join("\n");
+  checkMetricNounFidelity(coverTitle, "draft.cover.title", fullPackMetricCorpus, findings);
+
   for (const card of draft.cards) {
     const cardFindings: GateFinding[] = [];
+    const cardLeadFact = factMap.get(card.leadFactId);
+    const cardLeadAsset = String(cardLeadFact?.asset ?? "");
+    if (
+      /^ev-(?:tx-|anchor-|story-tx-)/.test(card.eventId) ||
+      card.leadFactId.startsWith("fact-tx-") ||
+      cardLeadAsset.startsWith("regional_anchor_") ||
+      cardLeadAsset === "story_atom_tx_core"
+    ) {
+      cardFindings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_NON_STORY_CARD",
+        message: `취재 맥락 없는 단일 실거래·통계 원장·금리 산식 행("${card.eventId}")은 독립 스토리 카드로 발행할 수 없으며 권역 데이터 전광판(Market Data Strip)으로만 제공해야 합니다.`,
+        location: `${card.id}.eventId`,
+      });
+    }
+    checkMetricNounFidelity(card.headline.text, `${card.id}.headline`, fullPackMetricCorpus, cardFindings);
+    checkMetricNounFidelity(card.zoneA.text, `${card.id}.zoneA`, fullPackMetricCorpus, cardFindings);
+    card.kpiItems.forEach((k, ki) => {
+      checkMetricNounFidelity(k.text, `${card.id}.kpiItems[${ki}]`, fullPackMetricCorpus, cardFindings);
+    });
     if (AI_ABSTRACT_HEADLINE_ENDING_RE.test(card.headline.text.trim())) {
       cardFindings.push({
         gate: "G11",

@@ -33,6 +33,7 @@ import {
   normalizePublisherSource,
   type ClusterSourceEntry,
 } from "./fact-card-extractor";
+import { extractFullArticleBodyFromUrls } from "@/domain/magazine/v11/article-fact-enricher";
 import { crawlYoutubeTrends } from "./youtube-crawler";
 
 import { createModuleLogger } from '@/lib/logger';
@@ -113,6 +114,14 @@ async function resolveOfficialNoticeDescription(
     !/news\.google\.com/i.test(targetUrl)
   ) {
     try {
+      const fullOfficialBody = await extractFullArticleBodyFromUrls([targetUrl], {
+        timeoutMs: 4200,
+        maxChars: 2300,
+        minSatisfiedChars: 450,
+      });
+      if (fullOfficialBody.length >= 60) {
+        return fullOfficialBody;
+      }
       const res = await fetch(targetUrl, {
         headers: { "User-Agent": "CREDealCard-Bot/1.0" },
         signal: AbortSignal.timeout(3500),
@@ -250,6 +259,9 @@ async function fetchBigKindsNews(): Promise<Array<RssItem & { provider?: string 
 interface RawNewsItem {
   title: string;
   link: string;
+  naverLink?: string;
+  fullBody?: string;
+  queryRegionHint?: string;
   description: string;
   feedSource: string;
   pubDate?: string;
@@ -264,6 +276,9 @@ interface RawNewsItem {
 export interface ScoredNews {
   title: string;
   link: string;
+  naverLink?: string;
+  fullBody?: string;
+  queryRegionHint?: string;
   description: string;
   feedSource: string;
   publishedAt?: string;
@@ -294,14 +309,22 @@ function ruleBasedScore(item: RawNewsItem): ScoredNews {
     source: item.feedSource,
   });
   const publishedAt = item.publishedAt ?? toIsoPublishedAt(item.pubDate);
+  const detRegions = detectRegions(`${item.title} ${item.description}`);
+  const hintedRegions =
+    detRegions.includes("all") && item.queryRegionHint
+      ? [item.queryRegionHint]
+      : detRegions;
   return {
     title: item.title,
     link: item.link,
+    ...(item.naverLink ? { naverLink: item.naverLink } : {}),
+    ...(item.fullBody ? { fullBody: item.fullBody } : {}),
+    ...(item.queryRegionHint ? { queryRegionHint: item.queryRegionHint } : {}),
     description: item.description,
     feedSource: item.feedSource,
     ...(publishedAt ? { publishedAt } : {}),
     score: computeNewsImportance(item.title, item.description, item.topicPrior ?? 6),
-    regions: detectRegions(`${item.title} ${item.description}`),
+    regions: hintedRegions,
     topic,
     channel,
     sentiment: "neutral",
@@ -312,14 +335,14 @@ function ruleBasedScore(item: RawNewsItem): ScoredNews {
 }
 
 /**
- * v6 5대 채널 × 8대 권역 균형 선별기 (최대 maxTotal건 — 기본 70건)
- * - 절단 제목(`...`)·경쟁사 PR 차단 + 8대 권역 최소 4건씩 우선 확보 + 5대 채널 쿼터 + 다중보도 우선
+ * R6 5대 채널 × 8대 권역 균형 선별기 (최대 maxTotal건 — 기본 160건, 상한 240건)
+ * - 절단 제목(`...`)·경쟁사 PR·불투명 Google News 스텁 차단 + 8대 권역 쿼터 우선 확보 + 다중보도 우선
  */
 export function selectBalancedTopNews(
   scored: readonly ScoredNews[],
-  maxTotal = 70,
+  maxTotal = 160,
 ): ScoredNews[] {
-  const effectiveMax = Math.min(80, Math.max(1, Math.floor(maxTotal)));
+  const effectiveMax = Math.min(240, Math.max(1, Math.floor(maxTotal)));
   const relevant = scored
     .filter((item) => {
       const isOfficial =
@@ -373,8 +396,8 @@ export function selectBalancedTopNews(
     return true;
   };
 
-  // 1단계: 핵심 7대 권역별 최소 4건씩 우선 확보 (강남 편중·타 권역 0건 영구 해소)
-  const regionQuota = effectiveMax >= 50 ? 4 : 2;
+  // 1단계: 핵심 7대 권역별 균형 쿼터 우선 확보 (강남 편중·타 권역 기아 영구 해소)
+  const regionQuota = effectiveMax >= 120 ? 14 : effectiveMax >= 50 ? 4 : 2;
   const priorityRegions = [
     "gbd",
     "seongsu",
@@ -469,11 +492,20 @@ async function scoreNewsChunk(items: RawNewsItem[]): Promise<ScoredNews[]> {
         ? s.regions.filter((r): r is string => typeof r === "string" && r.trim().length > 0)
         : [];
       const mergedRegions = Array.from(
-        new Set([...detRegions, ...llmRegions].filter((r) => r !== "all")),
+        new Set(
+          [
+            ...detRegions,
+            ...llmRegions,
+            ...(detRegions.includes("all") && item.queryRegionHint ? [item.queryRegionHint] : []),
+          ].filter((r) => r !== "all"),
+        ),
       );
       return {
         title: item.title,
         link: item.link,
+        ...(item.naverLink ? { naverLink: item.naverLink } : {}),
+        ...(item.fullBody ? { fullBody: item.fullBody } : {}),
+        ...(item.queryRegionHint ? { queryRegionHint: item.queryRegionHint } : {}),
         description: item.description,
         feedSource: item.feedSource,
         ...(publishedAt ? { publishedAt } : {}),
@@ -561,6 +593,8 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
 
   const pushCandidate = (cand: RawNewsItem & { allowOfficialTitleStub?: boolean }) => {
     if (!cand.title || !cand.link || seenUrls.has(cand.link)) return;
+    // R6 3-LLM 합의: news.google.com 불투명 리디렉션 스텁은 본문 추출이 불가능하므로 저장 원천 차단
+    if (/news\.google\.com/i.test(cand.link)) return;
     // 입수 하드 게이트: 절단 제목(`...`), 35자 미만 빈 스텁, 35일 초과 구기사 차단
     if (isTruncatedHeadline(cand.title)) return;
     const trimmedDesc = String(cand.description ?? "").trim();
@@ -598,8 +632,21 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
       const nextCoverage = Math.max((prev.coverageCount ?? 1) + 1, mergedSources.length);
       const candRich = trimmedDesc.length > (prev.description?.length ?? 0) + 25;
       rawItems[existingIdx] = candRich
-        ? { ...cand, publishedAt: pubIso ?? prev.publishedAt, coverageCount: nextCoverage, clusterSources: mergedSources }
-        : { ...prev, coverageCount: nextCoverage, clusterSources: mergedSources };
+        ? {
+            ...cand,
+            naverLink: cand.naverLink ?? prev.naverLink,
+            queryRegionHint: cand.queryRegionHint ?? prev.queryRegionHint,
+            publishedAt: pubIso ?? prev.publishedAt,
+            coverageCount: nextCoverage,
+            clusterSources: mergedSources,
+          }
+        : {
+            ...prev,
+            naverLink: prev.naverLink ?? cand.naverLink,
+            queryRegionHint: prev.queryRegionHint ?? cand.queryRegionHint,
+            coverageCount: nextCoverage,
+            clusterSources: mergedSources,
+          };
       seenUrls.add(cand.link);
       return;
     }
@@ -748,8 +795,10 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
     })),
   ];
 
-  await Promise.allSettled(
-    googleTargets.map(async (target) => {
+  // Phase 1-B: Google News RSS는 불투명 protobuf URL(65자 스텁)만 반환하므로 네이버 OpenAPI 키가 없을 때만 비상 실행
+  if (!process.env.NAVER_CLIENT_ID) {
+    await Promise.allSettled(
+      googleTargets.map(async (target) => {
       const items = await fetchGoogleNewsRssQuery(target.query, 4, target.windowDays ?? 21);
       for (const item of items) {
         const parts = item.title.split(/\s+-\s+/);
@@ -795,7 +844,8 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         });
       }
     }),
-  );
+    );
+  }
 
   // Phase 2: BigKinds API (키 보유 시)
   if (BIGKINDS_ACCESS_KEY) {
@@ -813,9 +863,9 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
     }
   }
 
-  // Phase 3: 네이버 뉴스 (v6 28개 2~3어절 정밀 쿼리 — 8대 권역 × 5대 채널 × 공공 1차)
+  // Phase 3: 네이버 뉴스 (R6 90개 2어절 정밀 매트릭스 — 선별 후 원문 2,400자 일괄 직수집)
   try {
-    const naverCandidates = await fetchNaverCRENewsRaw(6);
+    const naverCandidates = await fetchNaverCRENewsRaw(10, { enrichBodies: false });
     for (const item of naverCandidates) {
       pushCandidate(item);
     }
@@ -826,12 +876,12 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
   // ── LLM 배치 적합성 판단 (전 소스 통합 게이트) ───────────────────────────────
   const scoredItems = await scoreNewsBatch(rawItems);
 
-  // ── v6 5대 채널 × 8대 권역 균형 상위 70건 선별 + 동일 사건·경쟁사 PR 배제 ──────
-  const topItems = selectBalancedTopNews(scoredItems, 70);
+  // ── R6 5대 채널 × 8대 권역 균형 상위 160건 선별 + 동일 사건·경쟁사 PR 배제 ──────
+  const topItems = selectBalancedTopNews(scoredItems, 160);
 
-  // ── 공공 1차(gov_notice_fact)만 강화 요약, 언론(publisher_link_only)은 비저작성 Fact-Atom 구조화 + DB 저장 ──
+  // ── 수집 시점 원문 HTML 직수집(originallink → naverInlink 폴백, 최대 2,400자) + DB 저장 ──
   const newsMap = new Map<string, { full: Record<string, unknown>; base: Record<string, unknown> }>();
-  const SUMMARIZE_CONCURRENCY = 5;
+  const SUMMARIZE_CONCURRENCY = 8;
   for (let i = 0; i < topItems.length; i += SUMMARIZE_CONCURRENCY) {
     const batch = topItems.slice(i, i + SUMMARIZE_CONCURRENCY);
     const enrichedBatch = await Promise.all(
@@ -839,16 +889,32 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         if (!item.link) return null;
         const publishedAt = item.publishedAt ?? null;
         const title = item.feedSource === "BigKinds" ? `[BigKinds] ${item.title}` : item.title;
+        const extractedFullBody =
+          item.fullBody && item.fullBody.length >= 550
+            ? item.fullBody
+            : await extractFullArticleBodyFromUrls([item.link, item.naverLink], {
+                timeoutMs: 4500,
+                maxChars: 2400,
+                minSatisfiedChars: 550,
+              });
+        const fullContent = (
+          extractedFullBody.length > item.description.length
+            ? extractedFullBody
+            : item.description
+        ).slice(0, 2500);
+        if (!isCreRelevantArticle({ title, summary: fullContent, topic: item.topic, url: item.link })) {
+          return null;
+        }
         const canonicalSource = normalizePublisherSource({
           source: item.feedSource,
           url: item.link,
           title,
-          summary: item.description,
+          summary: fullContent.slice(0, 450),
         });
         const preFactCard = evaluateArticleFactCard({
           title,
           summary: item.description,
-          content: item.description,
+          content: fullContent,
           source: canonicalSource,
           url: item.link,
           topic: item.topic,
@@ -858,24 +924,27 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         if (preFactCard.licenseKind === "kogl_type4_restricted" || preFactCard.isCompetitorPr) {
           return null;
         }
-        // 저작권 준법: 공공 1차(KOGL-1)만 원문 요약 허용, 언론 기사는 정형 fact_atoms로 격리
+        // 저작권 준법: 공공 1차(KOGL-1)만 원문 요약 허용, 언론 기사는 내부 사실 추출용 content + 정형 fact_atoms 격리
         const summary =
           preFactCard.licenseKind === "gov_notice_fact" && item.score >= 7
-            ? await enhancedSummarize(item.title, item.description)
-            : item.description.slice(0, 220);
+            ? await enhancedSummarize(item.title, fullContent.slice(0, 1800))
+            : item.description.slice(0, 240);
         const factCard = evaluateArticleFactCard({
           title,
           summary,
-          content: item.description,
+          content: fullContent,
           source: canonicalSource,
           url: item.link,
           topic: item.topic,
           channel: item.channel,
           publishedAt,
         });
-        const mergedRegions = Array.from(
-          new Set([...item.regions, ...factCard.regions].filter((r) => r !== "all")),
-        );
+        // 장문 본문이 확보된 경우 본문 지명 매칭을 최우선으로 삼아 쿼리 힌트 오매핑을 방지한다
+        const bodyDetectedRegions = detectRegions(`${title} ${fullContent}`).filter((r) => r !== "all");
+        const mergedRegions =
+          bodyDetectedRegions.length > 0
+            ? Array.from(new Set([...bodyDetectedRegions, ...factCard.regions].filter((r) => r !== "all")))
+            : Array.from(new Set([...item.regions, ...factCard.regions].filter((r) => r !== "all")));
         const finalRegions = mergedRegions.length > 0 ? mergedRegions : ["all"];
         const clusterSources: ClusterSourceEntry[] = (
           item.clusterSources && item.clusterSources.length > 0
@@ -891,7 +960,7 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
           title,
           source: canonicalSource,
           summary,
-          content: item.description.slice(0, 500),
+          content: fullContent,
           sentiment: item.sentiment,
           importance_score: item.score,
           regions: finalRegions,

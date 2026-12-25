@@ -32,6 +32,14 @@ export const WORKSPACE_FORBIDDEN_UI_JARGON = [
 /** 헌법 §3: 1억 원 미만 `0.xx억` 비관용 표기 금지 정규식 */
 export const SUB_EOK_FORBIDDEN_RE = /(?<![\d,.])0\.\d+\s*억(?:\s*원)?(?:\s*\/\s*평)?/;
 
+/** 헌법 §3: 10억 원 이상 `91.9억` · `411.3억` · `9,221.1억` 소수점 억 표기 금지 정규식 (`10억 미만만 소수 1자리`) */
+export const MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE =
+  /(?<![\d,.])(?:\d{1,3}(?:,\d{3})+|\d{2,4})\.\d+\s*억(?:\s*원)?(?:\s*\/\s*평)?/;
+
+/** 헌법 §3: 1조 원(10,000억 원) 이상을 `10,500억` · `12,265억`으로 표기 금지 (`1조 500억 원` 변환 필수) */
+export const TEN_THOUSAND_EOK_FORBIDDEN_RE =
+  /(?<![\d,.])(?:\d{2,3},\d{3}|\d{5,})(?:\.\d+)?\s*억(?:\s*원)?/;
+
 /** 헌법 §3: 4자리 이상 억/만/조 단위의 천 단위 쉼표 누락 금지 정규식 */
 export const UNCOMMA_4DIGIT_MONEY_RE =
   /(?<![\d,.])\d{4,}(?:\.\d+)?\s*(?:억|만|조)(?:\s*원)?(?:\s*\/\s*평)?/;

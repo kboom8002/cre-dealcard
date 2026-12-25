@@ -29,8 +29,11 @@ function withComma(n: number): string {
 }
 
 /**
- * 금액(원) → 독자 표기. 소수가 필요 없으면 `65억`, 필요하면 `65.5억`, 1억 미만은 `4,500만`.
- * 숫자로 해석되지 않는 문자열(이미 `10억` 같은 표기)은 그대로 돌려주고, 없으면 `-`.
+ * 금액(원) → 독자 표기 (헌법 §3 단일 규칙):
+ * - 1억 미만: `5,400만` (`0.xx억` 영구 금지)
+ * - 1억 이상 ~ 10억 미만: 소수 1자리 허용 (`6.1억`, `6억`)
+ * - 10억 이상 ~ 1조(10,000억) 미만: 소수점 억 금지 (`2,250억 9,000만`, `1,200억`)
+ * - 1조(10,000억) 이상: `조` 단위 변환 (`1조 500억`, `2조`)
  */
 export function formatPriceKo(won: unknown): string {
   if (typeof won === 'string') {
@@ -40,8 +43,35 @@ export function formatPriceKo(won: unknown): string {
   }
   const n = typeof won === 'number' ? won : Number(won);
   if (!Number.isFinite(n) || n <= 0) return '-';
+  if (n >= 1_000_000_000_000) {
+    const totalEok = Math.round(n / 100_000_000);
+    const jo = Math.floor(totalEok / 10_000);
+    const remEok = totalEok % 10_000;
+    return remEok > 0
+      ? `${jo.toLocaleString('ko-KR')}조 ${remEok.toLocaleString('ko-KR')}억`
+      : `${jo.toLocaleString('ko-KR')}조`;
+  }
+  if (n >= 1_000_000_000) {
+    let wholeEok = Math.floor(n / 100_000_000);
+    let remMan = Math.round((n - wholeEok * 100_000_000) / 10_000_000) * 1_000;
+    if (remMan >= 10_000) {
+      wholeEok += 1;
+      remMan = 0;
+    }
+    if (wholeEok >= 10_000) {
+      const jo = Math.floor(wholeEok / 10_000);
+      const remEok = wholeEok % 10_000;
+      return remEok > 0
+        ? `${jo.toLocaleString('ko-KR')}조 ${remEok.toLocaleString('ko-KR')}억`
+        : `${jo.toLocaleString('ko-KR')}조`;
+    }
+    return remMan > 0
+      ? `${wholeEok.toLocaleString('ko-KR')}억 ${remMan.toLocaleString('ko-KR')}만`
+      : `${wholeEok.toLocaleString('ko-KR')}억`;
+  }
   if (n >= 100_000_000) {
     const eok = Math.round((n / 100_000_000) * 10) / 10;
+    if (eok >= 10) return '10억';
     return `${
       Number.isInteger(eok)
         ? eok.toLocaleString('ko-KR')

@@ -95,6 +95,7 @@ export function attachV115FieldsToEditionContent(
       artifact.draft.cadence === "monthly" && artifact.draft.charts.length > 0
         ? mapPlotsToMonthlyCharts(artifact.draft.charts, artifact.draft.region)
         : base.monthlyCharts,
+    marketDataStrip: artifact.draft.marketDataStrip ?? base.marketDataStrip ?? null,
     deskPrompt: artifact.draft.deskPrompt ?? null,
     sourceRefs: artifact.draft.sourceRefs,
     v11ArtifactMeta: {

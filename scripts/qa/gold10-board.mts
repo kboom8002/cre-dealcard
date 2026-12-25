@@ -24,10 +24,16 @@ import {
   AI_ABSTRACT_HEADLINE_ENDING_RE,
   BOILERPLATE_CAN_REFLECT_ANYWHERE_RE,
   INLINE_MEDIA_OR_REPORTED_PASSIVE_RE,
+  MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE,
   SELF_NEGATING_DISCLAIMER_RE,
   SUB_EOK_FORBIDDEN_RE,
   hasImBoilerplateCopy,
 } from "../../src/domain/editorial/cre-editorial-lexicon-ssot";
+import {
+  CRAFT_DEFENSIVE_CYA_DISCLAIMER_RE,
+  CRAFT_META_SOURCE_LEAK_RE,
+  CRAFT_STATISTICIAN_HEADLINE_JARGON_RE,
+} from "../../src/domain/editorial/editorial-craft-gate";
 import { PUBLISHED_COPY_OFF_TOPIC_LEAK_RE } from "../../src/domain/editorial/cre-news-relevance-ssot";
 import { buildCompactRegionalFactSheet, buildLiveTrendAnalyses } from "@/domain/trends/analysis-engine";
 import { composePbKakaoBrief } from "@/domain/trends/asset-composer";
@@ -241,6 +247,17 @@ function parsePriceBandEok(band: unknown): { min: number; max: number } | null {
 function renderNewsletterHtml(row: Record<string, any>): string {
   const bullets: string[] = Array.isArray(row.briefing_bullets) ? row.briefing_bullets : [];
   const issues: any[] = Array.isArray(row.unit_issues_snapshot) ? row.unit_issues_snapshot : [];
+  let strip: { regionLabel?: string; rows?: Array<{ label: string; primaryValue: string; secondaryDetail?: string; asOfBadge: string; provisionalBadge?: string }>; sourceCaption?: string } | null = null;
+  if (typeof row.grounding_context === "string" && row.grounding_context.trim().startsWith("{")) {
+    try {
+      const parsed = JSON.parse(row.grounding_context);
+      if (parsed?.marketDataStrip && Array.isArray(parsed.marketDataStrip.rows)) {
+        strip = parsed.marketDataStrip;
+      }
+    } catch {
+      // ignore
+    }
+  }
   const cards = issues
     .map((iss, idx) => {
       const v = iss?.v115 ?? {};
@@ -255,8 +272,13 @@ function renderNewsletterHtml(row: Record<string, any>): string {
         <div class="nl-src">${refs.map((r) => `${esc(r?.publisher)} ${esc(r?.publishedAtYmd)}`).join(" · ")}</div></div>`;
     })
     .join("");
+  const stripHtml = strip
+    ? `<div class="nl-card" style="background:#F8FAFC;border-color:#CBD5E1;"><div class="nl-card-no">${esc(strip.regionLabel)} 실거래 · 공실 · 조달 기준선 (Data Strip)</div>
+      ${(strip.rows ?? []).map((sr) => `<div style="padding:6px 0;border-bottom:1px solid #E2E8F0;font-size:14px;"><b>${esc(sr.label)}</b> <span style="color:#475569;font-size:13px;">[${esc(sr.asOfBadge)}]</span><br/><span>${esc(sr.primaryValue)}</span>${sr.secondaryDetail ? `<br/><span style="color:#475569;">${esc(sr.secondaryDetail)}</span>` : ""}${sr.provisionalBadge ? `<br/><span style="color:#92400E;">· ${esc(sr.provisionalBadge)}</span>` : ""}</div>`).join("")}
+      <div class="nl-src" style="margin-top:6px;">${esc(strip.sourceCaption ?? "")}</div></div>`
+    : "";
   return `<div class="nl"><h3 class="nl-headline">${esc(row.headline)}</h3>
-    <ul class="nl-brief">${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>${cards}</div>`;
+    <ul class="nl-brief">${bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>${cards}${stripHtml}</div>`;
 }
 
 async function cleanupUser(sb: SupabaseClient, userId: string, brokerSlug: string, buildingIds: Set<string>): Promise<number> {
@@ -535,7 +557,7 @@ async function main() {
     for (const spec of nlSpecs) {
       let q = sb
         .from("newsletter_master_ensembles")
-        .select("cadence, period_key, region_key, audience_role, tone_stance, headline, briefing_bullets, unit_issues_snapshot, verified_at")
+        .select("cadence, period_key, region_key, audience_role, tone_stance, headline, briefing_bullets, unit_issues_snapshot, grounding_context, verified_at")
         .eq("cadence", spec.cadence)
         .eq("tone_stance", "neutral")
         .eq("quality_status", "verified")
@@ -559,16 +581,27 @@ async function main() {
         textHtml: row ? renderNewsletterHtml(row) : "",
         checks: row
           ? [
-              { label: "0.xx억 표기 없음", pass: !SUB_EOK_FORBIDDEN_RE.test(allText), detail: "" },
               {
-                label: "가변 적격 카드 편성(1~4장)",
-                pass: issues.length >= 1 && issues.length <= 4,
+                label: "헌법 §3 금액 표기(0.xx억·10억 이상 소수점 억) 위반 0건",
+                pass: !SUB_EOK_FORBIDDEN_RE.test(allText) && !MULTI_DIGIT_EOK_DECIMAL_FORBIDDEN_RE.test(allText),
+                detail: "",
+              },
+              {
+                label: "가변 적격 취재 카드 편성(1~4장, 비기사 CSV 0건)",
+                pass:
+                  issues.length >= 1 &&
+                  issues.length <= 4 &&
+                  issues.every((i) => !/^ev-(?:tx-|anchor-|story-tx-)/.test(String(i?.eventClusterId ?? ""))),
                 detail: `${issues.length}장`,
               },
-              { label: "비부동산 노사·임금·서민중금리 기사 없음", pass: !PUBLISHED_COPY_OFF_TOPIC_LEAK_RE.test(allText), detail: "" },
+              { label: "비부동산 노사·임금·인사PR·서민중금리 기사 없음", pass: !PUBLISHED_COPY_OFF_TOPIC_LEAK_RE.test(allText), detail: "" },
               {
-                label: "3/3 합의 AI 냄새(보도됐습니다·별개입니다·추상종결) 없음",
+                label: "R6 제로-슬롭(메타 누출·방어 면책문·통계 캡션 제목·추상 종결) 0건",
                 pass:
+                  !CRAFT_META_SOURCE_LEAK_RE.test(allText) &&
+                  !CRAFT_DEFENSIVE_CYA_DISCLAIMER_RE.test(allText) &&
+                  !CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test(String(row.headline ?? "").trim()) &&
+                  issues.every((i) => !CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test(String(i?.title ?? "").trim())) &&
                   !INLINE_MEDIA_OR_REPORTED_PASSIVE_RE.test(allText) &&
                   !SELF_NEGATING_DISCLAIMER_RE.test(allText) &&
                   !BOILERPLATE_CAN_REFLECT_ANYWHERE_RE.test(allText) &&

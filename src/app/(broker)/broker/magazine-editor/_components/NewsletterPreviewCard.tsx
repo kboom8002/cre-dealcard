@@ -9,7 +9,9 @@ import {
 } from "@/components/workspace/preview-sync";
 import type { AssignableDealItem } from "@/components/magazine-editor/DealSlotAssigner";
 import { AxiosGlassIssueCard } from "@/components/magazine/AxiosGlassIssueCard";
+import { MarketDataStripBox } from "@/components/magazine/MarketDataStripBox";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
+import type { MarketDataStripV12 } from "@/domain/magazine/v11/market-data-strip";
 import {
   MONTHLY_REGION_PRESETS,
   type MonthlyRegionKey,
@@ -67,6 +69,7 @@ export interface NewsletterPreviewCardProps {
   cadence: NewsletterCadence;
   monthlyRegion: MonthlyRegionKey;
   monthlyCharts: MonthlyRegionalChart[];
+  marketDataStrip?: MarketDataStripV12 | null;
   formattedPreviewBriefing: string;
   unitIssues: AxiosUnitIssue[];
   selectedDeals: AssignableDealItem[];
@@ -98,6 +101,7 @@ export function NewsletterPreviewCard({
   cadence,
   monthlyRegion,
   monthlyCharts,
+  marketDataStrip = null,
   formattedPreviewBriefing,
   unitIssues,
   selectedDeals,
@@ -490,6 +494,8 @@ export function NewsletterPreviewCard({
           </div>
         </section>
       )}
+
+      {marketDataStrip && <MarketDataStripBox strip={marketDataStrip} />}
 
       {isSectionEnabled("featured_deals") && selectedDeals.length > 0 && (
         <section
