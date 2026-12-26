@@ -108,7 +108,7 @@ export function CTALadder({
         return (
         <div
           data-testid="public-dealcard-micro-actions"
-          className={`grid gap-2 pt-0.5 ${isMobilePhone ? "grid-cols-2" : "grid-cols-1"}`}
+          className={`grid gap-2 pt-0 ${isMobilePhone ? "grid-cols-2" : "grid-cols-1"}`}
         >
           {isMobilePhone && (
           <a
@@ -151,7 +151,7 @@ export function CTALadder({
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky bottom-0 z-40 -mx-3.5 mt-1.5 border-t border-slate-300/90 bg-white/95 backdrop-blur-md px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 ${
+        className={`sticky bottom-0 z-40 -mx-3.5 mt-2 border-t border-slate-300 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >

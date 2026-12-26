@@ -2444,7 +2444,11 @@ export function MobileIMViewer({
                 {formatImPublicTitle(
                   maskImAddressInProse(legacyLocationContent, disclosurePolicy),
                   resolvedDisplayPolicy
-                )}
+                )
+                  .replace(/\.\s*·\s*/g, ". ")
+                  .replace(/\s*·\s*·\s*/g, " · ")
+                  .replace(/(?:\s*·\s*)+$/g, "")
+                  .trim()}
               </p>
             )}
             {locationPoiList.length > 0 && (
@@ -2742,9 +2746,49 @@ export function MobileIMViewer({
               ) : cadastralImgFailed ? (
                 <div
                   data-testid="mobile-im-cadastral-fallback"
-                  className="rounded border border-[#E2E8F0] bg-white px-4 py-6 text-center text-sm text-[#64748B]"
+                  className="rounded-md border border-[#CBD5E1] bg-white p-4 space-y-2.5 text-left"
                 >
-                  지적도 이미지를 불러올 수 없습니다. 토지이음 또는 등기·건축물대장으로 필지 경계를 확인해 주세요.
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
+                    <span className="text-sm font-extrabold text-[#0F172A]">공적장부 필지 대조 요약</span>
+                    <span className="text-sm font-semibold text-[#1D4ED8] whitespace-nowrap">도면 연계 대기</span>
+                  </div>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                    {!disclosurePolicy.hideAddressDetail && canonicalDisplayAddress && (
+                      <div className="flex items-baseline justify-between gap-2 sm:col-span-2">
+                        <dt className="text-[#64748B] shrink-0">소재지</dt>
+                        <dd className="font-bold text-[#0F172A] text-right break-keep">{canonicalDisplayAddress}</dd>
+                      </div>
+                    )}
+                    {Number(landAreaSqm) > 0 && (
+                      <div className="flex items-baseline justify-between gap-2">
+                        <dt className="text-[#64748B] shrink-0">대지면적</dt>
+                        <dd className="font-bold text-[#0F172A] tabular-nums">
+                          {disclosurePolicy.hideAddressDetail
+                            ? formatBlindAreaBand(landAreaSqm)
+                            : `${Number(landAreaSqm).toLocaleString("ko-KR")}㎡`}
+                        </dd>
+                      </div>
+                    )}
+                    {landZoning && !/확인\s*(?:필요|중|예정)|미확인|^-$/.test(String(landZoning).trim()) && (
+                      <div className="flex items-baseline justify-between gap-2">
+                        <dt className="text-[#64748B] shrink-0">용도지역</dt>
+                        <dd className="font-bold text-[#0F172A] text-right">{landZoning}</dd>
+                      </div>
+                    )}
+                    {officialLandPriceWonSqm > 0 && (
+                      <div className="flex items-baseline justify-between gap-2 sm:col-span-2">
+                        <dt className="text-[#64748B] shrink-0">개별공시지가</dt>
+                        <dd className="font-bold text-[#0F172A] tabular-nums">
+                          {disclosurePolicy.hideAddressDetail
+                            ? formatBlindOfficialLandPriceBand(officialLandPriceWonSqm)
+                            : `㎡당 ${officialLandPriceWonSqm.toLocaleString("ko-KR")}원`}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  <p className="text-sm text-[#475569] leading-snug pt-1 border-t border-[#F1F5F9] break-keep">
+                    지적도 도면은 토지이음(eum.go.kr)에서 실시간 필지 경계로 확인하실 수 있습니다.
+                  </p>
                 </div>
               ) : (
                 <img

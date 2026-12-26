@@ -92,13 +92,13 @@ export function AdvisorSignatureCard({
     <div
       data-testid={containerTestId}
       className={`bg-white border border-slate-300 border-t-[3px] border-t-[#0F172A] rounded-2xl flex flex-col shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere] ${
-        compact ? 'p-3 sm:p-4 gap-2' : 'p-4 sm:p-5 gap-3.5'
+        compact ? 'p-2.5 sm:p-3.5 gap-1.5' : 'p-4 sm:p-5 gap-3.5'
       }`}
     >
       {/* Top Eyebrow & Credential Row */}
       <div
         className={`flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 ${
-          compact ? 'pb-1.5' : 'pb-2.5'
+          compact ? 'pb-1' : 'pb-2.5'
         }`}
       >
         <span className="text-[15px] font-bold text-slate-700 tracking-tight">
@@ -119,12 +119,12 @@ export function AdvisorSignatureCard({
               <img
                 src={brokerAvatarUrl}
                 alt={safeBrokerName}
-                className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full object-cover border-2 border-[#0F172A] shadow-xs`}
+                className={`${compact ? 'w-9 h-9' : 'w-12 h-12'} rounded-full object-cover border-2 border-[#0F172A] shadow-xs`}
               />
             ) : (
               <div
                 aria-hidden="true"
-                className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full bg-[#0F172A] border-2 border-[#FBBF24] flex items-center justify-center shadow-xs`}
+                className={`${compact ? 'w-9 h-9' : 'w-12 h-12'} rounded-full bg-[#0F172A] border-2 border-[#FBBF24] flex items-center justify-center shadow-xs`}
               >
                 <span className="text-base font-extrabold text-white tracking-tight">
                   {monogram}
@@ -174,10 +174,10 @@ export function AdvisorSignatureCard({
       )}
 
       {hasExplicitStatutoryTrigger && statutory.hasAny && (
-        <div className={`rounded-xl bg-[#F8FAFC] border border-slate-200 ${compact ? 'px-3 py-2' : 'px-3.5 py-3'}`}>
+        <div className={`rounded-xl bg-[#F8FAFC] border border-slate-200 ${compact ? 'px-2.5 py-1.5' : 'px-3.5 py-3'}`}>
           <dl
             data-testid={statutoryTestId}
-            className={`grid grid-cols-1 ${compact ? 'gap-y-1' : 'gap-y-2'} text-[15px] text-slate-900 tabular-nums`}
+            className={`grid grid-cols-1 ${compact ? 'gap-y-0.5' : 'gap-y-2'} text-[15px] text-slate-900 tabular-nums`}
           >
             {(statutory.phone
               ? statutory.items

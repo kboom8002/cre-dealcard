@@ -53,7 +53,7 @@ async function resolveCentroidByPnu(
         `&attrFilter=pnu:=:${pnu}`;
       const res = await fetch(url, {
         headers: { Referer: referer },
-        signal: AbortSignal.timeout(5_000),
+        signal: AbortSignal.timeout(7_000),
       });
       if (!res.ok) continue;
       const json = await res.json().catch(() => null);
@@ -125,23 +125,28 @@ export async function GET(request: NextRequest) {
     const rawBuildingId = (sp.get('buildingId') || '').trim();
     if (
       !PNU_RE.test(rawPnu) &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawBuildingId)
+      /^[a-zA-Z0-9_-]{6,80}$/.test(rawBuildingId)
     ) {
       const { createServiceClient } = await import('@/lib/supabase/service');
       const svc = createServiceClient();
-      const { data: bldRow } = await svc
-        .from('buildings')
-        .select('pnu, layers')
-        .eq('id', rawBuildingId)
-        .maybeSingle();
-      const bldPnu =
-        (typeof (bldRow as any)?.pnu === 'string' && (bldRow as any).pnu.trim()) ||
-        (typeof (bldRow as any)?.layers?.location?.pnu === 'string' &&
-          (bldRow as any).layers.location.pnu.trim()) ||
-        '';
-      if (PNU_RE.test(bldPnu)) {
-        rawPnu = bldPnu;
-      } else {
+      const isUuidId =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawBuildingId);
+      if (isUuidId) {
+        const { data: bldRow } = await svc
+          .from('buildings')
+          .select('pnu, layers')
+          .eq('id', rawBuildingId)
+          .maybeSingle();
+        const bldPnu =
+          (typeof (bldRow as any)?.pnu === 'string' && (bldRow as any).pnu.trim()) ||
+          (typeof (bldRow as any)?.layers?.location?.pnu === 'string' &&
+            (bldRow as any).layers.location.pnu.trim()) ||
+          '';
+        if (PNU_RE.test(bldPnu)) {
+          rawPnu = bldPnu;
+        }
+      }
+      if (!PNU_RE.test(rawPnu)) {
         const { data: docRow } = await svc
           .from('document_objects')
           .select('body')
@@ -155,6 +160,19 @@ export async function GET(request: NextRequest) {
         ).trim();
         if (PNU_RE.test(docPnu)) {
           rawPnu = docPnu;
+        }
+      }
+      if (!PNU_RE.test(rawPnu)) {
+        const { data: liteRow } = await svc
+          .from('building_ssot_lite')
+          .select('pnu, raw_payload')
+          .eq('id', rawBuildingId)
+          .maybeSingle();
+        const litePnu = String(
+          (liteRow as any)?.pnu ?? (liteRow as any)?.raw_payload?.pnu ?? '',
+        ).trim();
+        if (PNU_RE.test(litePnu)) {
+          rawPnu = litePnu;
         }
       }
     }

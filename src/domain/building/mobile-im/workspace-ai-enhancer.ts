@@ -1116,7 +1116,11 @@ export function buildDeterministicImPointsFallback(
               ? `${stationText} 역세권 통근 입지`
               : `${regionLabel} 교통·주차 여건`,
         body: `${
-          stationText ? `${stationText} 도보권` : `${regionLabel} 주요 교통축`
+          stationText
+            ? /(?:도보|역세권)/.test(stationText)
+              ? stationText
+              : `${stationText} 도보권`
+            : `${regionLabel} 주요 교통축`
         }${
           input.parkingSpaces
             ? `이며 차량 ${input.parkingSpaces}대 주차 설비를 갖춘 통근 입지입니다.`

@@ -86,6 +86,7 @@
     "release:verify:prod": "npx tsx scripts/release/release-gate.mts --tier=prod",
     "qa:gold10:board": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/gold10-board.mts",
     "qa:gold10:ingest": "npx tsx scripts/qa/gold10-ingest.mts",
+    "qa:deliverables:visual-pack": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/deliverable-visual-pack.mts",
     "qa:nl:style-board": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/newsletter-style-board.mts",
     "qa:nl:style-ingest": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/newsletter-style-ingest.mts",
     "qa:live:0to1": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/live-0to1-4door-e2e.mts",

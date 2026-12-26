@@ -1875,7 +1875,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           return dp.length > 0 ? (
             <div
               data-testid="public-dealcard-points"
-              className="rounded-2xl bg-white border border-slate-300 px-3 py-2 space-y-1 shadow-xs tabular-nums"
+              className="rounded-2xl bg-white border border-slate-300 px-2.5 py-1.5 space-y-1 shadow-xs tabular-nums"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-0.5">
                 <p className="text-base font-extrabold text-[#0F172A] tracking-tight leading-tight">
@@ -1903,7 +1903,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                     <li
                       key={i}
                       data-testid={`public-dealcard-postit-${i}`}
-                      className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-slate-900 flex items-baseline justify-between gap-2"
+                      className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-slate-900 flex items-baseline justify-between gap-2"
                     >
                       <div className="flex items-baseline gap-2 min-w-0 flex-1">
                         <span className="text-[0.9375rem] font-extrabold text-[#64748B] tracking-tight shrink-0 tabular-nums leading-snug">
@@ -1932,9 +1932,9 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         {/* ①-B 블라인드 정보 보호 안내 (정밀 면적·층수·준공·용적률·임대료는 IM 전용으로 이관해 주소 역추적 차단) */}
         <section
           data-testid="public-dealcard-blind-spec-notice"
-          className="rounded-2xl bg-white border border-slate-300 px-3 py-2 shadow-xs text-[#0F172A] break-keep"
+          className="rounded-2xl bg-white border border-slate-300 px-3 py-1.5 shadow-xs text-[#0F172A] break-keep"
         >
-          <p className="text-[15px] font-semibold text-slate-700 leading-relaxed">
+          <p className="text-[15px] font-semibold text-slate-700 leading-snug">
             🔒 상세 면적과 층별 임대 현황, 건물 정보는 <strong className="font-extrabold text-[#0F172A]">상세 자료 요청 시</strong> 확인 후 안내해 드립니다.
           </p>
         </section>

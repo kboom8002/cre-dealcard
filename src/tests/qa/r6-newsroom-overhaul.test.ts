@@ -722,4 +722,56 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
     );
     expect(strataRetail.eligible).toBe(false);
   });
+
+  it("Stage 9 (Track A-1 Deliverable Visual Pre-Fixes): opaque sticky CTA, cadastral editorial fallback, . · cleanup, and no duplicate 도보권", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+
+    // 1) CTALadder keeps sticky bottom-0 with opaque white chrome (no translucent backdrop-blur bleed)
+    const ctaSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/teaser/CTALadder.tsx"),
+      "utf8",
+    );
+    expect(ctaSrc).toContain("sticky bottom-0");
+    expect(ctaSrc).not.toContain("bg-white/95 backdrop-blur-md");
+    expect(ctaSrc).toContain("border-t border-slate-300 bg-white");
+
+    // 2) Web IM viewer renders editorial parcel summary card on cadastral image failure & cleans '. · '
+    const viewerSrc = fs.readFileSync(
+      path.resolve(
+        process.cwd(),
+        "src/app/(public)/im-lite/[buildingId]/mobile-im-viewer.tsx",
+      ),
+      "utf8",
+    );
+    expect(viewerSrc).toContain('data-testid="mobile-im-cadastral-fallback"');
+    expect(viewerSrc).toContain("공적장부 필지 대조 요약");
+    expect(viewerSrc).not.toContain("지적도 이미지를 불러올 수 없습니다");
+    expect(viewerSrc).toContain('.replace(/\\.\\s*·\\s*/g, ". ")');
+
+    // 3) workspace-ai-enhancer never emits duplicate '도보 6분 도보권'
+    const { buildDeterministicImPointsFallback, buildAuthoritativeImFactSheet } = await import(
+      "@/domain/building/mobile-im/workspace-ai-enhancer"
+    );
+    const ownerInput = {
+      address: "서울특별시 강남구 역삼동 832-7",
+      title: "한빛타워",
+      posture: "owner_occupied" as const,
+      askingPriceManwon: 2300000,
+      landAreaSqm: 694.2,
+      gfaSqm: 3239.7,
+      floorsAbove: 8,
+      floorsBelow: 2,
+      parkingSpaces: 12,
+      nearbyStationText: "강남역 도보 6분",
+      handoverNote: "잔금 시 전층 명도",
+    };
+    const ownerPts = buildDeterministicImPointsFallback(
+      ownerInput,
+      buildAuthoritativeImFactSheet(ownerInput),
+    );
+    const joinedOwnerPts = ownerPts.map((p) => `${p.title} ${p.body}`).join(" ");
+    expect(joinedOwnerPts).toContain("강남역 도보 6분");
+    expect(joinedOwnerPts).not.toContain("도보 6분 도보권");
+  });
 });
