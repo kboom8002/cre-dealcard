@@ -1500,20 +1500,7 @@ export function ImEditorPanels({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-bold text-[#1E293B]">
-                    발표자료(PPTX · PDF) 지면 구성
-                  </div>
-                  <div className="text-sm text-[#475569] break-keep">
-                    {layoutProfile === "v2.5"
-                      ? normalizedPosture === "owner_occupied"
-                        ? "매물 유형 맞춤 구성: 사옥 점유·인도 및 공간 활용 + 헤리티지 스타일 기본 적용"
-                        : normalizedPosture === "development"
-                          ? "매물 유형 맞춤 구성: 개발 규모·필지·명도 안내 + 스위스 모던 스타일 기본 적용"
-                          : normalizedPosture === "trading"
-                            ? "매물 유형 맞춤 구성: 매각 가격 근거·가치 제고 검토 통합 + 딜시트 스타일 기본 적용"
-                            : normalizedPosture === "operating"
-                              ? "매물 유형 맞춤 구성: 운영 실적·구조 안내 + 모노그래프 스타일 기본 적용"
-                              : "매물 유형 맞춤 구성: 9면 구성 유지 · 임대 안정성 및 공실 비교 반영"
-                      : "표준 구성: 기본 제안서 표준 면 구성으로 생성"}
+                    발표자료 지면 구성
                   </div>
                 </div>
                 <div
@@ -1945,19 +1932,16 @@ export function ImEditorPanels({
                 >
                   <div className="min-w-0">
                     <span className="font-bold text-amber-950">
-                      ⚠ 메모 건물명과 건축물대장 명칭({ledgerBuildingNameHint})이 다릅니다
-                    </span>
-                    <span className="ml-1.5 text-slate-600">
-                      · 동일 건물인지 확인해 주세요. 실제 건물명(간판명)이 다르면 원하는 표지 제목을 그대로 유지·입력하세요.
+                      ⚠ 건축물대장 명칭: {ledgerBuildingNameHint}
                     </span>
                   </div>
                   <button
                     type="button"
                     data-testid="im-apply-ledger-name-btn"
                     onClick={() => onChangeTitle(ledgerBuildingNameHint)}
-                    className="shrink-0 rounded border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                    className="shrink-0 min-h-[44px] rounded border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-800 hover:bg-slate-100 cursor-pointer"
                   >
-                    표제부 명칭 적용
+                    대장 명칭 적용
                   </button>
                 </div>
               )}
@@ -2825,8 +2809,8 @@ export function ImEditorPanels({
                 핵심 장점 3가지 · 담당 중개사 안내
               </span>
               {!allAxiosHighlightsEmpty && (
-                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A]">
-                  딜카드 장점 자동 반영됨
+                <span className="text-sm font-bold px-2 py-0.5 rounded-md bg-blue-50 border border-blue-200 text-[#1E3A8A]">
+                  딜카드 장점 반영됨
                 </span>
               )}
             </span>
@@ -3393,9 +3377,9 @@ export function ImEditorPanels({
                 className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left cursor-pointer"
               >
                 <span className="text-sm font-bold text-[#92400E]">
-                  비공개 브로커 메모{" "}
+                  비공개 메모{" "}
                   <span className="font-semibold text-[#B45309]">
-                    (인쇄·PPTX·PDF·공개 링크 절대 제외)
+                    (공개 제외)
                   </span>
                 </span>
                 <span className="text-sm font-semibold text-[#92400E] shrink-0">
@@ -4714,7 +4698,7 @@ export function ImEditorPanels({
                       onClick={() => onChangeExportEditionScope("draft")}
                       className={`min-h-[44px] px-3 py-1.5 rounded-md border text-sm font-bold cursor-pointer ${
                         exportEditionScope === "draft"
-                          ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                          ? "bg-[#0F172A] text-white border-[#0F172A]"
                           : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-slate-50"
                       }`}
                     >
@@ -4744,7 +4728,7 @@ export function ImEditorPanels({
                 disabled={isGenerating}
                 aria-busy={isGenerating}
                 onClick={onQuickGenerate}
-                className="w-full min-h-[53px] px-4 py-2.5 rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-base font-bold transition-colors cursor-pointer disabled:opacity-50"
+                className="xl:hidden w-full min-h-[56px] px-4 py-2.5 rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-bold transition-colors cursor-pointer disabled:opacity-50"
               >
                 {generateButtonLabel}
               </button>

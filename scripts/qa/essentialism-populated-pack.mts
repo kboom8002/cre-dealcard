@@ -26,7 +26,27 @@ const BASE = (process.env.CREDEAL_BASE_URL || "https://www.credeal.net").replace
 const OUT_DIR = path.resolve(ROOT, ".data/qa-essentialism-r2-pack");
 const FORBIDDEN_UI_WORDS = ["포스처", "필터", "발행", "티저", "게이트", "트랙"] as const;
 const DEALCARD_BLIND_NEEDLES = ["395-12", "청림빌딩", "010-9999-8888"] as const;
-const IM_PERMANENT_SECRET_NEEDLES = ["010-9999-8888"] as const;
+// Domain Constitution §1 v1.1: IM defaults to full disclosure (owner contact from memo is disclosed unless hidden);
+// permanent secrets are internal canary / private broker notes.
+const IM_PERMANENT_SECRET_NEEDLES = ["TEST-PRIVATE-", "QA-SECRET-"] as const;
+
+async function computePixelDiffPct(pathA: string, pathB: string): Promise<number> {
+  const [imgA, imgB] = await Promise.all([
+    sharp(pathA).resize(480, 480, { fit: "fill" }).raw().toBuffer(),
+    sharp(pathB).resize(480, 480, { fit: "fill" }).raw().toBuffer(),
+  ]);
+  const pixels = 480 * 480;
+  const channels = Math.max(3, Math.floor(imgA.length / pixels));
+  let diffPixels = 0;
+  for (let i = 0; i < pixels; i++) {
+    const off = i * channels;
+    const dr = Math.abs((imgA[off] ?? 0) - (imgB[off] ?? 0));
+    const dg = Math.abs((imgA[off + 1] ?? 0) - (imgB[off + 1] ?? 0));
+    const db = Math.abs((imgA[off + 2] ?? 0) - (imgB[off + 2] ?? 0));
+    if (dr + dg + db > 24) diffPixels += 1;
+  }
+  return Math.round((diffPixels / pixels) * 1000) / 10;
+}
 
 interface CellMetric {
   cellId: string;
@@ -120,11 +140,26 @@ async function measureAndCapture(params: {
         openModals.length > 0
           ? openModals[openModals.length - 1]
           : document.querySelector("main") || document.body;
+      const isChromeOrNavControl = (el: Element): boolean => {
+        if (el.closest("[data-testid='workspace-topbar'], [data-testid='workspace-bottom-nav'], header, nav")) {
+          return true;
+        }
+        const tid = el.getAttribute("data-testid") || "";
+        if (/back|rail|collapse-rail|open-trends-drawer|mobile-home-pill|nav-/i.test(tid)) {
+          return true;
+        }
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (/^(?:‹\s*)?목록(?:으로)?$|^보관함|^시장동향/.test(txt)) {
+          return true;
+        }
+        return false;
+      };
       const taskControls = Array.from(
         mainRoot.querySelectorAll(
-          "textarea, input:not([type='hidden']), [data-testid='approve-gate-primary-btn'], [data-testid^='broker-home-door-'], [data-testid='home-door-grid'] a",
+          "textarea, input:not([type='hidden']), [data-testid='approve-gate-primary-btn'], [data-testid='approve-grace-undo-btn'], [data-testid^='home-door-'], [data-testid^='broker-home-door-'], [data-testid='home-doors-grid'] a, [data-testid='im-4line-accordion'] button, [data-testid='magazine-quick-draft-card'] button, [data-testid='dealcard-memo-collapse-btn']",
         ),
       ).filter((el) => {
+        if (isChromeOrNavControl(el)) return false;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return false;
         const cs = getComputedStyle(el);
@@ -133,6 +168,7 @@ async function measureAndCapture(params: {
       const fallbackActionEls = Array.from(
         mainRoot.querySelectorAll("textarea, input[type='text'], button, a[href]"),
       ).filter((el) => {
+        if (isChromeOrNavControl(el)) return false;
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return false;
         const cs = getComputedStyle(el);
@@ -409,14 +445,14 @@ async function main() {
     userId = created.user.id;
     console.log(`🆕 Created disposable R2 pack broker: ${testEmail} (${userId})`);
 
-    // Start WITHOUT office_reg_number so we can capture B1 Just-in-Time Statutory Disclosure Modal!
+    // Start with 4/5 statutory fields filled and ONLY office_reg_number missing so B1 reliably triggers Just-in-Time Statutory Disclosure Modal!
     await sb.from("profiles").upsert(
       {
         id: userId,
         role: "broker",
         display_name: "박서준",
-        company: "",
-        phone: "",
+        company: "가상성산빌딩중개법인",
+        phone: "02-555-0199",
       },
       { onConflict: "id" },
     );
@@ -429,6 +465,23 @@ async function main() {
       viewport: { width: 1440, height: 900 },
       fontScale: "normal",
     });
+
+    const partialProfPayload = {
+      display_name: "박서준",
+      company: "가상성산빌딩중개법인",
+      representative_name: "박서준",
+      office_reg_number: "",
+      office_address: "서울특별시 마포구 양화로 45",
+      phone: "02-555-0199",
+      tagline: "마포·강남 중소형 빌딩 전담",
+    };
+    let partialRes = await page.request.put(`${BASE}/api/broker/profile`, { data: partialProfPayload });
+    if (partialRes.status() === 405) {
+      partialRes = await page.request.patch(`${BASE}/api/broker/profile`, { data: partialProfPayload });
+    }
+    if (partialRes.status() >= 400) {
+      await page.request.post(`${BASE}/api/broker/profile`, { data: partialProfPayload });
+    }
 
     // ------------------------------------------------------------------
     // 1. DealCard Memo -> Redaction Chips (A4) -> B1 Statutory Just-in-Time -> Save Profile -> B2 Dark Airlock -> Publish
@@ -476,6 +529,20 @@ async function main() {
       .catch(() => {});
     await page.waitForTimeout(2600);
 
+    // Ensure memo redaction chips are visible in A4 before capturing
+    const redactChipsLoc = page.locator('[data-testid="memo-redaction-chips"]').first();
+    if (!(await redactChipsLoc.isVisible().catch(() => false))) {
+      const expandMemoBtn = page.locator('[data-testid="dealcard-memo-collapse-btn"]').first();
+      if (await expandMemoBtn.isVisible().catch(() => false)) {
+        await expandMemoBtn.click();
+        await page.waitForTimeout(300);
+      }
+    }
+    const visibleChipCount = await page.locator('[data-testid^="memo-redaction-chip-"]').count();
+    if (visibleChipCount < 2) {
+      throw new Error(`[A4] Invalid evidence cell: expected >= 2 memo-redaction-chip elements, got ${visibleChipCount}`);
+    }
+
     // Capture A4: Populated DealCard with Memo Redaction Vault + Preview
     const cellA4 = await measureAndCapture({
       page,
@@ -492,21 +559,37 @@ async function main() {
       .first();
     if (await openAirlockBtn.isVisible().catch(() => false)) {
       await openAirlockBtn.click();
-      await page.waitForTimeout(900);
+      await page.waitForTimeout(1000);
     }
 
-    const retrySaveInAirlock = page.locator('button:has-text("다시 저장")').first();
-    if (await retrySaveInAirlock.isVisible().catch(() => false)) {
-      await retrySaveInAirlock.click().catch(() => {});
-      await page.waitForTimeout(1800);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const retrySaveInAirlock = page.locator('button:has-text("다시 저장")').first();
+      if (await retrySaveInAirlock.isVisible().catch(() => false)) {
+        await retrySaveInAirlock.click().catch(() => {});
+        await page.waitForTimeout(1800);
+      } else {
+        break;
+      }
     }
 
-    // Click statutory recovery button inside airlock to open Just-in-Time Statutory Modal
-    const statBtn = page
+    // Click statutory recovery button (or attempt copy link when statutory incomplete) to open Just-in-Time Statutory Modal
+    let statBtn = page
       .locator(
         '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기"), button:has-text("법정 표시사항")',
       )
       .first();
+    if (!(await statBtn.isVisible().catch(() => false))) {
+      const tryCopyForStat = page.locator('[data-testid="presend-copy-btn"]').first();
+      if (await tryCopyForStat.isVisible().catch(() => false)) {
+        await tryCopyForStat.click().catch(() => {});
+        await page.waitForTimeout(1200);
+      }
+      statBtn = page
+        .locator(
+          '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기"), button:has-text("법정 표시사항")',
+        )
+        .first();
+    }
     if (await statBtn.isVisible().catch(() => false)) {
       await statBtn.click().catch(() => {});
       await page
@@ -515,6 +598,13 @@ async function main() {
         .waitFor({ state: "visible", timeout: 5_000 })
         .catch(() => {});
       await page.waitForTimeout(700);
+    }
+    const b1HasStatutoryForm = await page.evaluate(() => {
+      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'));
+      return dialogs.some((d) => /등록번호|개설등록|대표자/.test(d.innerText || "") && d.querySelectorAll("input").length >= 2);
+    });
+    if (!b1HasStatutoryForm) {
+      throw new Error("[B1] Invalid evidence cell: Just-in-Time statutory disclosure form did not open (save-lock or missing modal)");
     }
 
     const cellB1 = await measureAndCapture({
@@ -734,11 +824,17 @@ async function main() {
       handoffJson?.buildingId || handoffJson?.im?.buildingId || dealcardBuildingId;
     if (imBuildingId) createdBuildingIds.add(imBuildingId);
 
-    const jpegBuf = await sharp({
-      create: { width: 800, height: 600, channels: 3, background: { r: 64, g: 96, b: 138 } },
-    })
-      .jpeg({ quality: 85 })
-      .toBuffer();
+    const artifactFixturePng = "C:/Users/User/.gemini/antigravity/brain/6f19b32f-36fc-4a86-a2e7-0c747e8a3e84/im_fixture_income.png";
+    const jpegBuf = fs.existsSync(artifactFixturePng)
+      ? await sharp(artifactFixturePng)
+          .resize({ width: 1200, height: 1600, fit: "cover" })
+          .jpeg({ quality: 86 })
+          .toBuffer()
+      : await sharp({
+          create: { width: 800, height: 600, channels: 3, background: { r: 64, g: 96, b: 138 } },
+        })
+          .jpeg({ quality: 85 })
+          .toBuffer();
 
     const uploadRes = await page.request.post(`${BASE}/api/broker/im/upload-photo`, {
       multipart: {
@@ -838,12 +934,18 @@ async function main() {
         rentRoll: validRentRoll,
         ...(uploadJson?.url ? { photos: [{ url: uploadJson.url, caption: "건물 외관" }] } : {}),
       },
-      timeout: 90_000,
+      timeout: 120_000,
     });
     const quickGenJson = (await quickGenRes.json().catch(() => ({}))) as {
       buildingId?: string;
       shareToken?: string;
+      error?: string;
     };
+    if (quickGenRes.status() >= 400) {
+      throw new Error(
+        `[IM quick-generate] HTTP ${quickGenRes.status()}: ${JSON.stringify(quickGenJson).slice(0, 400)}`,
+      );
+    }
     if (quickGenJson?.buildingId) {
       imBuildingId = quickGenJson.buildingId;
       createdBuildingIds.add(imBuildingId);
@@ -957,14 +1059,32 @@ async function main() {
     const priceEokInput = page
       .locator('[data-testid="im-price-eok-input"], #im-price-eok-input')
       .first();
-    if (await priceEokInput.isVisible().catch(() => false)) {
-      await priceEokInput.click();
-      await priceEokInput.fill("97");
-      await page
-        .locator('[data-testid="preview-causality-bar"][data-lifecycle="published_dirty"]')
-        .waitFor({ state: "visible", timeout: 5_000 })
-        .catch(() => {});
-      await page.waitForTimeout(700);
+    if (!(await priceEokInput.isVisible().catch(() => false))) {
+      const firstAccBtn = page.locator('[data-testid="im-4line-accordion"] button').first();
+      if (await firstAccBtn.isVisible().catch(() => false)) {
+        await firstAccBtn.click();
+        await page.waitForTimeout(350);
+      }
+    }
+    await priceEokInput.waitFor({ state: "visible", timeout: 8_000 });
+    await priceEokInput.click();
+    await priceEokInput.fill("97");
+    await page
+      .locator('[data-testid="preview-causality-bar"][data-lifecycle="published_dirty"], [data-testid="im-quick-generate-btn"]:has-text("다시 올리기")')
+      .first()
+      .waitFor({ state: "visible", timeout: 6_000 })
+      .catch(() => {});
+    await page.waitForTimeout(700);
+    const b6HasRepublish = await page.evaluate(() => {
+      const bar = document.querySelector('[data-testid="preview-causality-bar"]');
+      const btn = document.querySelector('[data-testid="im-quick-generate-btn"]');
+      return (
+        bar?.getAttribute("data-lifecycle") === "published_dirty" ||
+        ((btn?.textContent || "").includes("다시 올리기") && !btn?.className.includes("sr-only"))
+      );
+    });
+    if (!b6HasRepublish) {
+      throw new Error("[B6] Invalid evidence cell: IM did not transition to published_dirty ([다시 올리기]) after price edit");
     }
     const cellB6 = await measureAndCapture({
       page,
@@ -974,6 +1094,11 @@ async function main() {
       fontScale: "normal",
       metrics,
     });
+    const diffA5B6 = await computePixelDiffPct(cellA5, cellB6);
+    console.log(`   ↳ A5 vs B6 pixelDiff = ${diffA5B6}% (require >= 1.0%)`);
+    if (diffA5B6 < 1.0) {
+      throw new Error(`[B6] Invalid evidence cell: pixelDiff(A5, B6) = ${diffA5B6}% (< 1.0%)`);
+    }
 
     // ------------------------------------------------------------------
     // 5. Submit Fictional Customer Gate Request -> A2 (Home State C), A6 (Inbox 2-Zone), B5 (10s Grace Bar)
@@ -1027,6 +1152,16 @@ async function main() {
       .catch(() => {});
     await waitSettled(page);
     await page.waitForTimeout(1000);
+    const approveBtn = page
+      .locator('[data-testid="approve-gate-primary-btn"]')
+      .first();
+    if (!(await approveBtn.isVisible().catch(() => false))) {
+      const firstPendingRow = page.locator('[data-testid^="inbox-thread-row-"]').first();
+      if (await firstPendingRow.isVisible().catch(() => false)) {
+        await firstPendingRow.click();
+        await page.waitForTimeout(500);
+      }
+    }
     const cellA6 = await measureAndCapture({
       page,
       cellId: "A6-inbox-2zone-pending",
@@ -1037,17 +1172,20 @@ async function main() {
     });
 
     // Click Approve ([김민준 님 열람 승인]) to trigger B5: 10-second cancelable dark grace bar (then cancel so request stays pending for Mobile Sheet C!)
-    const approveBtn = page
-      .locator('[data-testid="approve-gate-primary-btn"]')
-      .first();
-    if (await approveBtn.isVisible().catch(() => false)) {
-      await approveBtn.click();
-      await page
-        .locator('[data-testid="approve-grace-bar"]')
-        .waitFor({ state: "visible", timeout: 5_000 })
-        .catch(() => {});
-      await page.waitForTimeout(350);
+    await approveBtn.waitFor({ state: "visible", timeout: 8_000 });
+    if (await approveBtn.isDisabled()) {
+      const guardReason = await page
+        .locator('[data-testid="inbox-pending-approval-guard"], [data-testid="inbox-pending-missing-building-guard"]')
+        .first()
+        .innerText()
+        .catch(() => "unknown disabled reason");
+      throw new Error(`[B5] approve-gate-primary-btn is disabled: ${guardReason}`);
     }
+    await approveBtn.click();
+    await page
+      .locator('[data-testid="approve-grace-bar"]')
+      .waitFor({ state: "visible", timeout: 5_000 });
+    await page.waitForTimeout(300);
     const cellB5 = await measureAndCapture({
       page,
       cellId: "B5-inbox-10s-grace-bar",
@@ -1056,13 +1194,16 @@ async function main() {
       fontScale: "normal",
       metrics,
     });
+    const diffA6B5 = await computePixelDiffPct(cellA6, cellB5);
+    console.log(`   ↳ A6 vs B5 pixelDiff = ${diffA6B5}% (require >= 1.0%)`);
+    if (diffA6B5 < 1.0) {
+      throw new Error(`[B5] Invalid evidence cell: pixelDiff(A6, B5) = ${diffA6B5}% (< 1.0%)`);
+    }
     const cancelGraceBtn = page
       .locator('[data-testid="approve-grace-undo-btn"], [data-testid="approve-grace-bar"] button:has-text("취소")')
       .first();
-    if (await cancelGraceBtn.isVisible().catch(() => false)) {
-      await cancelGraceBtn.click().catch(() => {});
-      await page.waitForTimeout(400);
-    }
+    await cancelGraceBtn.click();
+    await page.waitForTimeout(400);
 
     await deskCtx.close();
 
@@ -1233,6 +1374,13 @@ async function main() {
     }`;
     await incogPage.goto(webImUrl, { waitUntil: "networkidle", timeout: 45_000 }).catch(() => {});
     await waitSettled(incogPage);
+    const isNotFoundIm = await incogPage
+      .locator('[data-testid="im-notfound-screen"]')
+      .isVisible()
+      .catch(() => false);
+    if (isNotFoundIm) {
+      throw new Error(`[D2] Invalid evidence cell: /im-lite rendered im-notfound-screen at ${webImUrl}`);
+    }
     const cellD2 = await measureAndCapture({
       page: incogPage,
       cellId: "D2-public-web-im-cover-390x760",
@@ -1244,21 +1392,19 @@ async function main() {
       metrics,
     });
 
-    const rentrollChip = incogPage.locator('[data-testid="chip-06_rentroll"]').first();
-    if (await rentrollChip.isVisible().catch(() => false)) {
-      await rentrollChip.click().catch(() => {});
-      await incogPage.waitForTimeout(650);
-    }
     await incogPage.evaluate(() => {
       const sec =
         document.getElementById("06_rentroll") ||
-        document.querySelector('[data-section-id="06_rentroll"]');
+        document.querySelector('[data-section-id="06_rentroll"]') ||
+        document.querySelector('[data-testid="mobile-im-section-06_rentroll"]');
       if (sec) {
-        const y = sec.getBoundingClientRect().top + window.scrollY - 108;
+        const y = sec.getBoundingClientRect().top + window.scrollY - 96;
         window.scrollTo({ top: Math.max(0, y), behavior: "instant" });
+      } else {
+        window.scrollTo({ top: Math.round(document.body.scrollHeight * 0.45), behavior: "instant" });
       }
     });
-    await incogPage.waitForTimeout(500);
+    await incogPage.waitForTimeout(600);
     const cellD3 = await measureAndCapture({
       page: incogPage,
       cellId: "D3-public-web-im-rentroll-390x760",
@@ -1269,6 +1415,11 @@ async function main() {
       blindNeedles: IM_PERMANENT_SECRET_NEEDLES,
       metrics,
     });
+    const diffD2D3 = await computePixelDiffPct(cellD2, cellD3);
+    console.log(`   ↳ D2 vs D3 pixelDiff = ${diffD2D3}% (require >= 15.0%)`);
+    if (diffD2D3 < 15.0) {
+      throw new Error(`[D3] Invalid evidence cell: pixelDiff(D2, D3) = ${diffD2D3}% (< 15.0%)`);
+    }
 
     if (publicNlUrl) {
       await incogPage

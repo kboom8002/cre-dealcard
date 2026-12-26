@@ -535,20 +535,20 @@ export function resolveSendCompletionBanner(params: {
     return {
       tone: "success",
       message:
-        "뉴스레터 웹 발행 완료 · 카카오톡 공유 창에서 구독자를 선택해 전달해 주세요.",
+        "뉴스레터 웹 공개 완료 · 카카오톡 공유 창에서 구독자를 선택해 전달해 주세요.",
     };
   }
   if (shareResult === "copied") {
     return {
       tone: "success",
       message:
-        "뉴스레터 웹 발행 완료 · 공유 링크가 복사되었습니다. 카톡·문자에 붙여넣어 전달해 주세요.",
+        "뉴스레터 웹 공개 완료 · 공유 링크가 복사되었습니다. 카톡·문자에 붙여넣어 전달해 주세요.",
     };
   }
   return {
     tone: "warning",
     message:
-      "뉴스레터 웹 발행은 완료되었으나 자동 복사에 실패했습니다. 아래 공개 링크를 직접 복사해 전달해 주세요.",
+      "뉴스레터 웹 공개는 완료되었으나 자동 복사에 실패했습니다. 아래 공개 링크를 직접 복사해 전달해 주세요.",
     fallbackUrl: publicUrl,
   };
 }

@@ -102,11 +102,11 @@ export function CTALadder({
         </p>
       )}
 
-      {/* Strictly Two Sticky Primary Buttons placed in natural flow immediately after TrustLine so statutory info is NEVER occluded; stacks full-width at 21px xlarge */}
+      {/* Strictly Two Primary Buttons placed in natural document flow immediately after TrustLine so statutory info is NEVER occluded at any viewport height (390x760 or 390x844); stacks full-width at 21px xlarge */}
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky bottom-0 z-40 -mx-3.5 mt-1.5 border-t border-slate-300 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
+        className={`sticky z-40 mt-2.5 pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-white transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >

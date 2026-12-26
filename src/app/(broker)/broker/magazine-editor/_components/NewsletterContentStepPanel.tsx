@@ -542,7 +542,7 @@ export function NewsletterContentStepPanel({
           className="rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-bold text-amber-950 flex flex-wrap items-center justify-between gap-3"
         >
           <span>
-            현재 &apos;시장 브리핑&apos; 코너가 꺼져 있어 발행본에 표시되지 않습니다.
+            현재 &apos;시장 브리핑&apos; 코너가 꺼져 있어 공개본에 표시되지 않습니다.
           </span>
           <button
             type="button"
@@ -759,7 +759,7 @@ export function NewsletterContentStepPanel({
                 }
                 className="h-4 w-4 rounded border-amber-400"
               />
-              <span>시장 반대 근거 및 필수 소식 확인 완료 (발행 서명)</span>
+              <span>시장 반대 근거 및 필수 소식 확인 완료</span>
             </label>
           )}
         </div>
@@ -854,9 +854,6 @@ export function NewsletterContentStepPanel({
                   <p className="font-bold">
                     IM에서 보낸 대기 매물 {pendingBridgeDeals.length}건이 있어요
                   </p>
-                  <p className="text-xs font-medium text-[#3730A3]">
-                    원클릭으로 이번 호 추천 매물 슬롯에 바로 첨부할 수 있습니다.
-                  </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {pendingBridgeDeals.map((pd) => (
@@ -868,7 +865,7 @@ export function NewsletterContentStepPanel({
                         setDealsExpanded(true);
                         onToggleDeal(pd.id);
                       }}
-                      className="inline-flex min-h-[38px] items-center rounded-md border border-indigo-400 bg-white px-3 py-1.5 text-xs font-bold text-[#3730A3] hover:bg-indigo-100 cursor-pointer"
+                      className="inline-flex min-h-[44px] items-center rounded-md border border-indigo-400 bg-white px-3 py-1.5 text-sm font-bold text-[#3730A3] hover:bg-indigo-100 cursor-pointer"
                     >
                       + {pd.title} 첨부
                     </button>
@@ -1103,7 +1100,7 @@ export function NewsletterContentStepPanel({
           type="button"
           data-testid="next-to-send-btn"
           onClick={onNextToSend}
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
+          className="inline-flex min-h-[56px] items-center gap-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-2.5 text-base font-bold text-white transition cursor-pointer"
         >
           <span>다음: 보내기</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />

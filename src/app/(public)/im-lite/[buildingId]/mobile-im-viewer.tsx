@@ -2177,7 +2177,7 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">대지 평당가</span>
-                      <strong className="text-xl sm:text-2xl font-black text-[#065F46] tabular-nums whitespace-nowrap tracking-tight leading-tight mt-0.5">
+                      <strong className="text-[18px] sm:text-[22px] font-black text-[#065F46] tabular-nums break-keep tracking-tight leading-tight mt-0.5">
                         {fmtUnitManwonPerPy(Math.round(pricePerPyeongLandWon / 10000))}
                       </strong>
                     </>
@@ -2187,7 +2187,7 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">연면적 평당가</span>
-                      <strong className="text-xl sm:text-2xl font-black text-[#065F46] tabular-nums whitespace-nowrap tracking-tight leading-tight mt-0.5">
+                      <strong className="text-[18px] sm:text-[22px] font-black text-[#065F46] tabular-nums break-keep tracking-tight leading-tight mt-0.5">
                         {fmtUnitManwonPerPy(Math.round(pricePerPyeongGfaWon / 10000))}
                       </strong>
                     </>

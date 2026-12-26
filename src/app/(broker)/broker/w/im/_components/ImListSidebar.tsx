@@ -161,7 +161,7 @@ export function ImListSidebar({
             type="button"
             data-testid="im-create-new-btn"
             onClick={onCreateNew}
-            className="w-full min-h-[48px] xl:min-h-[44px] px-4 py-2 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8] xl:bg-white xl:hover:bg-slate-50 xl:text-[#0F172A] xl:border-[#64748B] border rounded-[10px] font-bold text-base xl:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+            className="w-full min-h-[48px] xl:min-h-[44px] px-4 py-2 max-xl:bg-[#1D4ED8] max-xl:hover:bg-[#1E40AF] max-xl:text-white max-xl:border-[#1D4ED8] xl:bg-white xl:hover:bg-slate-50 xl:text-[#0F172A] xl:border-[#64748B] border rounded-[10px] font-bold text-base xl:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
           >
             <span>+ 새 제안서(IM) 만들기</span>
           </button>

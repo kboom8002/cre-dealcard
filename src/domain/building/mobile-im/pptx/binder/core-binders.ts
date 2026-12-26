@@ -97,7 +97,12 @@ export function bindFromIMCore(core: IMCore, templateId?: string, body?: Record<
           ['소재지', core.address.raw],
           ['대지면적', core.physical.landAreaSqm ? `${core.physical.landAreaSqm}㎡ (${fmtFixed(sqmToPyeong(core.physical.landAreaSqm), 1)}평)` : '-'],
           ['연면적(총)', core.physical.totalGrossAreaSqm ? `${core.physical.totalGrossAreaSqm}㎡ (${fmtFixed(sqmToPyeong(core.physical.totalGrossAreaSqm), 1)}평)` : '-'], // D30 BL-5
-          ['층수', `지하 ${core.physical.floorsBelow ?? 0}층 / 지상 ${core.physical.floorsAbove ?? 0}층`],
+          [
+            '층수',
+            (core.physical.floorsBelow ?? 0) > 0
+              ? `지하 ${core.physical.floorsBelow}층 / 지상 ${core.physical.floorsAbove ?? 0}층`
+              : `지상 ${core.physical.floorsAbove ?? 0}층`,
+          ],
           ['준공연도', core.physical.completionYear ? `${core.physical.completionYear}년` : '-'],
         ];
         // Phase 2: 표준 제원 보강

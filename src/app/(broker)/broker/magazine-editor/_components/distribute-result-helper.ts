@@ -195,14 +195,14 @@ export function formatDistributeOutcomeBanner(
 
   const fallbackMsg =
     reasonText
-      ? `웹 발행은 완료되었으나 자동 발송은 실행되지 않았습니다. (사유: ${reasonText})`
+      ? `웹 공개는 완료되었으나 자동 발송은 실행되지 않았습니다. (사유: ${reasonText})`
       : failed > 0
         ? `발송 중 실패 ${failed}건이 발생하여 자동 발송이 완료되지 않았습니다.${publicUrl ? ' 필요 시 아래 링크를 직접 전달해 주세요.' : ''}`
-        : '웹 발행은 완료되었으나 발송 가능한 활성 수신 동의 구독자가 없어 0건 처리되었습니다.';
+        : '웹 공개는 완료되었으나 발송 가능한 활성 수신 동의 구독자가 없어 0건 처리되었습니다.';
 
   return {
     tone: 'warning',
-    title: '웹 발행 완료 · 자동 발송 0건(차단/미발송)',
+    title: '웹 공개 완료 · 자동 발송 0건(차단/미발송)',
     message: fallbackMsg,
     sent: 0,
     queued: 0,

@@ -167,13 +167,13 @@ export function DealCardPreviewColumn({
           badge=""
           title={
             hasMemoText
-              ? "메모 입력을 확인했어요 · [메모로 딜카드 초안 만들기]를 눌러 주세요"
-              : "메모를 붙여 넣고 초안 만들기를 누르면 카톡 카드가 여기 나와요"
+              ? "[메모로 딜카드 초안 만들기]를 눌러 주세요"
+              : "메모로 초안을 만들면 카톡 카드가 표시됩니다"
           }
           description={
             hasMemoText
-              ? "주소와 연락처를 가린 카톡 카드를 만들어 드려요. 바로 보내지는 않아요."
-              : "메모로 초안을 만들거나 지역·용도·면적·가격 4칸을 채우면 번지·상호를 가린 미리보기가 나타납니다."
+              ? "번지·연락처를 가린 초안만 생성됩니다."
+              : "지역·용도·면적·가격 4칸 기준 블라인드 카드"
           }
           checklist={[
             {
@@ -224,7 +224,7 @@ export function DealCardPreviewColumn({
           publishedTitle={publishedHeadline}
           draftTitle={effectiveCard4.headline}
           fieldDiffs={fieldDiffs}
-          channelScopeNote="반영 버튼을 누르면 고객 링크 화면(/dc/...)에 바로 반영됩니다. 이미 카톡에 붙여 넣은 텍스트는 자동 변경되지 않습니다."
+          channelScopeNote="반영 시 고객 링크 화면(/dc/...)에 즉시 적용됩니다."
           onResyncPublished={onResyncPublished}
           resyncButtonLabel="수정한 내용 고객 화면에 반영하기"
           liveUrl={liveUrl}

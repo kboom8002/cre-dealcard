@@ -200,7 +200,7 @@ describe("Wave E0 — 6 Live Defects & P0 Customer Approval Safety", () => {
       const approveBtn = container.querySelector(
         '[data-testid="approve-gate-primary-btn"]',
       ) as HTMLButtonElement;
-      expect(approveBtn.textContent).toBe("이정민 님에게 열기");
+      expect(approveBtn.textContent).toBe("이정민 님 열람 승인");
       expect(container.textContent).not.toContain("승인하고 고객에게 제안서 열어주기");
 
       // Click starts 10s cancelable grace countdown — does NOT call API immediately
@@ -295,7 +295,7 @@ describe("Wave E1 — Hyper-Essentialism 4-Door Home & Quiet Shell", () => {
       );
     });
 
-    expect(container.querySelectorAll('[data-testid^="home-door-"]')).toHaveLength(4);
+    expect(container.querySelectorAll('a[data-testid^="home-door-"]')).toHaveLength(4);
     expect(container.querySelectorAll('[data-solid-button="true"]')).toHaveLength(1);
     const text = container.textContent ?? "";
     expect(text).not.toContain("오늘의 중개 업무");

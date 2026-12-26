@@ -1150,6 +1150,8 @@ async function main(): Promise<void> {
       }
       const pptxPath = path.join(PPTX_DIR, `im-${spec.key}.pptx`);
       const outDir = path.join(PPTX_DIR, spec.key);
+      fs.rmSync(outDir, { recursive: true, force: true });
+      fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(pptxPath, buf);
       comJobs.push({ pptxPath, outDir, spec });
     }

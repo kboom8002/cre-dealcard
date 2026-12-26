@@ -64,6 +64,18 @@ export function MarketDataStripBox({
                     })}
                   </dd>
                 </>
+              ) : String(row.primaryValue || "").length > 16 ? (
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                    <dt className="text-[15px] font-bold text-slate-800">{row.label}</dt>
+                    <span className="text-[14px] font-medium text-slate-500 tabular-nums">
+                      {row.asOfBadge}
+                    </span>
+                  </div>
+                  <dd className="text-[16.5px] sm:text-[17px] font-extrabold text-slate-950 leading-snug break-keep tabular-nums">
+                    {row.primaryValue}
+                  </dd>
+                </div>
               ) : (
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
                   <div className="min-w-0">
@@ -72,7 +84,7 @@ export function MarketDataStripBox({
                       {row.asOfBadge}
                     </span>
                   </div>
-                  <dd className="text-[17px] font-extrabold text-slate-950 text-right leading-snug tabular-nums">
+                  <dd className="text-[17px] font-extrabold text-slate-950 text-right leading-snug tabular-nums whitespace-nowrap">
                     {row.primaryValue}
                   </dd>
                 </div>

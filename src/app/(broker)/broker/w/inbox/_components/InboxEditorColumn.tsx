@@ -1791,7 +1791,7 @@ export function InboxEditorColumn({
                         type="button"
                         data-testid="inbox-apply-ai-candidate-btn"
                         onClick={() => onApplyAiCandidate?.()}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#1E40AF] px-3 py-1.5 text-sm font-bold text-white hover:bg-[#1E3A8A] cursor-pointer"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[#1E293B] px-3 py-1.5 text-sm font-bold text-white hover:bg-[#0F172A] cursor-pointer"
                       >
                         추천 문구 적용
                       </button>
@@ -1985,7 +1985,7 @@ export function InboxEditorColumn({
                   data-testid="inbox-send-email-btn"
                   disabled={Boolean(busyAction) || !isEmailValid}
                   onClick={() => onSendInboxEmail?.()}
-                  className="inline-flex min-h-[56px] w-full items-center justify-center rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] px-4 py-3 text-center text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="inline-flex min-h-[56px] w-full items-center justify-center rounded-[10px] bg-[#1E293B] hover:bg-[#0F172A] px-4 py-3 text-center text-base font-bold text-white transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   이메일로 보내기
                 </button>

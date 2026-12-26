@@ -276,7 +276,7 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     }
 
     const doorOrder = Array.from(
-      container.querySelectorAll('[data-testid^="home-door-"]:not([data-testid^="home-door-badge-"])'),
+      container.querySelectorAll('a[data-testid^="home-door-"]'),
     ).map((el) => el.getAttribute("data-testid"));
     expect(doorOrder).toEqual([
       "home-door-magazine",
@@ -307,7 +307,7 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     });
 
     const doorLinks = Array.from(
-      container.querySelectorAll('[data-testid^="home-door-"]:not([data-testid^="home-door-badge-"])'),
+      container.querySelectorAll('a[data-testid^="home-door-"]'),
     );
     expect(doorLinks).toHaveLength(4);
     for (const door of doorLinks) {
@@ -456,21 +456,17 @@ describe("CRE DealCard R5-HOME Unit & Contract Tests (H01~H18, H25, H26)", () =>
     expect(pageSrc).toContain(`subtitle: "${expectedSubtitles.inbox}"`);
   });
 
-  it("H09: HOME_DOOR_MINI_SUBTITLE stays concise (<=9 chars) and Home doors omit noisy subtitles", async () => {
-    const miniMap = (HomeMod as Record<string, unknown>).HOME_DOOR_MINI_SUBTITLE as
-      | Record<"magazine" | "dealcards" | "im" | "inbox", string>
-      | undefined;
-    expect(miniMap).toBeDefined();
-
-    for (const id of ["magazine", "dealcards", "im", "inbox"] as const) {
-      expect(miniMap![id].length).toBeLessThanOrEqual(9);
-      expect(miniMap![id].replace(/\s+/g, "").length).toBeLessThanOrEqual(8);
-    }
+  it("H09: removes HOME_DOOR_MINI_SUBTITLE completely so Home doors render strictly icon + noun title + badge", async () => {
+    expect((HomeMod as Record<string, unknown>).HOME_DOOR_MINI_SUBTITLE).toBeUndefined();
 
     await act(async () => {
       root.render(<BrokerHome4Doors data={makeHomeData("resume")} />);
     });
     const text = container.textContent || "";
+    expect(text).not.toContain("고객 뉴스 쓰기");
+    expect(text).not.toContain("주소 가린 카드");
+    expect(text).not.toContain("제안서 만들기");
+    expect(text).not.toContain("요청 확인하기");
     expect(text).not.toContain("오늘의 중개 업무");
     expect(text).not.toContain("다른 최근 작업");
     expect(text).not.toContain("보유 31건");

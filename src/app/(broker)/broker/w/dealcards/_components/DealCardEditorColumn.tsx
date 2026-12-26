@@ -491,7 +491,7 @@ export function DealCardEditorColumn({
           managementName.trim() ||
           activeItem.title ||
           effectiveCard4.region ||
-          "발행된 매물";
+          "공개 매물";
         const revisitHeadline = (effectiveCard4.headline || "").trim();
         return (
           <div
@@ -765,7 +765,7 @@ export function DealCardEditorColumn({
                         ? ` · ${activeItem.deliveryLogs[0].recipientNote}`
                         : ""
                     })`
-                  : "아직 직접 남긴 전달 기록이 없습니다 (링크 발행과 별도)"}
+                  : "직접 남긴 전달 기록 없음 (링크 공개와 별도)"}
               </div>
               {!showDeliveryForm ? (
                 <button

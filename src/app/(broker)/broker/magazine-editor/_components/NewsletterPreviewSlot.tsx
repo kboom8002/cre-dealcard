@@ -341,7 +341,7 @@ export function NewsletterPrimaryActionButton({
   const executeWebOnlyFailClosed = () => {
     if (!onPublishWebOnly) {
       setMissingHandlerError(
-        "웹 공개 처리기가 연결되지 않아 발행을 중단했습니다. 이메일이나 예약 발송으로 넘어가지 않습니다.",
+        "웹 공개 처리기가 연결되지 않아 공개를 중단했습니다. 이메일이나 예약 발송으로 넘어가지 않습니다.",
       );
       return;
     }

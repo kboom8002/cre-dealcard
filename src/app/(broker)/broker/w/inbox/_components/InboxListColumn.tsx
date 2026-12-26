@@ -607,7 +607,7 @@ export function InboxListColumn({
             onClick={() => onToggleHotOnly?.()}
             className={`inline-flex min-h-[44px] items-center gap-1 rounded border px-3 py-1 text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
               hotOnly
-                ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
                 : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-slate-50"
             }`}
           >

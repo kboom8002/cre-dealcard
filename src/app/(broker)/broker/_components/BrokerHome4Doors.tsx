@@ -117,15 +117,6 @@ export function splitDoorBadgeResponsivePrefix(label: string): {
   return { desktopOnlyPrefix: "", coreLabel: trimmed };
 }
 
-export const HOME_DOOR_MINI_SUBTITLE: Readonly<
-  Record<"magazine" | "dealcards" | "im" | "inbox", string>
-> = {
-  magazine: "고객 뉴스 쓰기",
-  dealcards: "주소 가린 카드",
-  im: "제안서 만들기",
-  inbox: "요청 확인하기",
-};
-
 export function resolveResumeIdentityId(
   kind: HomeMaterialKind,
 ): "magazine" | "dealcards" | "im" {

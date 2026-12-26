@@ -196,36 +196,62 @@ export function PairedMemoTopCard({
       }
       bodyClassName={isCaptureMode ? "p-4 space-y-3" : "p-3.5 space-y-2.5"}
     >
-      {/* Collapsed 1-line summary */}
+      {/* Collapsed 1-line summary + persistent redaction chips */}
       {!isCaptureMode && isCollapsed ? (
         <div
           data-testid="paired-memo-collapsed-summary"
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-0.5"
+          className="space-y-2 pt-0.5"
         >
-          <p className="min-h-[44px] w-full sm:flex-1 min-w-0 items-center flex text-left text-sm font-medium text-[#334155] truncate">
-            {hasMemo
-              ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
-              : "번지·소유주·특약 메모를 남겨두세요."}
-          </p>
-          <div className="flex flex-col items-start sm:items-end gap-0.5 shrink-0">
-            <GenerativeActionButton
-              testId="dealcard-reparse-memo-btn"
-              variant="secondary"
-              disabled={!hasMemo}
-              busy={isGenerating}
-              busyLabel="다시 채우는 중…"
-              title="현재 제원·장점을 메모 기준으로 다시 채웁니다 (실행 취소 가능)"
-              icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
-              onClick={onGenerateFromMemo}
-            >
-              메모로 다시 채우기
-            </GenerativeActionButton>
-            {hasMemo && (
-              <span className="sr-only">
-                되돌리기 가능
-              </span>
-            )}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="min-h-[44px] w-full sm:flex-1 min-w-0 items-center flex text-left text-sm font-medium text-[#334155] truncate">
+              {hasMemo
+                ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
+                : "번지·소유주·특약 메모"}
+            </p>
+            <div className="flex flex-col items-start sm:items-end gap-0.5 shrink-0">
+              <GenerativeActionButton
+                testId="dealcard-reparse-memo-btn"
+                variant="secondary"
+                disabled={!hasMemo}
+                busy={isGenerating}
+                busyLabel="다시 채우는 중…"
+                title="현재 제원·장점을 메모 기준으로 다시 채웁니다 (실행 취소 가능)"
+                icon={<RotateCw className="h-4 w-4" aria-hidden="true" />}
+                onClick={onGenerateFromMemo}
+              >
+                메모로 다시 채우기
+              </GenerativeActionButton>
+              {hasMemo && (
+                <span className="sr-only">
+                  되돌리기 가능
+                </span>
+              )}
+            </div>
           </div>
+          {redactionChips.length > 0 && (
+            <div data-testid="memo-redaction-chips" className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-bold text-[#334155] mr-0.5 whitespace-nowrap">
+                자동 가림
+              </span>
+              {redactionChips.map((chip, idx) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  data-testid={`memo-redaction-chip-${idx}`}
+                  aria-pressed={chip.active}
+                  onClick={() => toggleRedactionChip(chip.key)}
+                  className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 py-1 text-sm font-bold transition-colors cursor-pointer ${
+                    chip.active
+                      ? "bg-[#0F172A] text-white hover:bg-[#1E293B]"
+                      : "border border-slate-300 bg-white text-slate-600 line-through hover:bg-slate-100"
+                  }`}
+                >
+                  <span aria-hidden="true">{chip.active ? "🔒" : "○"}</span>
+                  <span>{`${chip.kindLabel}: ${chip.token}`}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <div
@@ -295,9 +321,6 @@ export function PairedMemoTopCard({
                 >
                   메모로 딜카드 초안 만들기
                 </GenerativeActionButton>
-                <p className="mt-1 text-sm font-medium text-[#515154]">
-                  고객 미전달 · 초안만 생성
-                </p>
               </div>
 
               {(onSaveMemoOnly || onFillSample || onSkipMemoManual) && (
@@ -315,7 +338,7 @@ export function PairedMemoTopCard({
                       onClick={onSaveMemoOnly}
                       className="min-h-[44px] px-2 py-1 rounded text-[#475569] hover:text-[#0F172A] hover:bg-slate-100 font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                     >
-                      메모만 저장하기 (나만 봐요)
+                      메모만 저장
                     </button>
                   )}
                   {onFillSample && (

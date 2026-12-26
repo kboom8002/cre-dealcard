@@ -74,12 +74,20 @@ export function normalizeSummaryLabel(label: string): string {
   return label.replace(/,\s*기준:.*?\)/, ')');
 }
 
-/** B1/F10, B2/12F 등 비표준 층수 축약을 'B1F / 10F' 표준 표기로 정규화 */
+/** B1/F10, B2/12F, 지하 0층/지상 N층, 환산 잔여 소수 평(980.01평 → 980평) 등 요약 카드 표기 정규화 */
 export function normalizeFloorScaleDisplay(rawVal: string): string {
-  return String(rawVal || '').replace(
-    /\bB(\d+)F?\s*\/\s*F?(\d+)F?\b/gi,
-    (_m, below, above) => `B${below}F / ${above}F`,
-  );
+  return String(rawVal || '')
+    .replace(/\bB0F?\s*\/\s*F?(\d+)F?\b/gi, (_m, above) => `지상 ${above}층`)
+    .replace(/\bB(\d+)F?\s*\/\s*F?(\d+)F?\b/gi, (_m, below, above) => `B${below}F / ${above}F`)
+    .replace(/지하\s*0층\s*\/\s*지상\s*(\d+층)/g, '지상 $1')
+    .replace(/(\d[\d,]*\.\d{2,})(\s*평)/g, (m, num: string, suf: string) => {
+      const v = Number(num.replace(/,/g, ''));
+      if (!Number.isFinite(v) || v <= 0) return m;
+      if (Math.abs(v - Math.round(v)) <= 0.05) {
+        return `${Math.round(v).toLocaleString('ko-KR')}${suf}`;
+      }
+      return m;
+    });
 }
 
 /**
