@@ -1748,7 +1748,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
   }
 
   return (
-    <main className="min-h-screen bg-[#F3F2EE] text-slate-900 pb-36">
+    <main className="min-h-screen bg-[#F3F2EE] text-slate-900 pb-2">
       <TeaserEventTracker teaserConfigId={card.teaserConfigId} />
       <PostureMeta input={card.postureWidget} />
 
@@ -1941,6 +1941,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
 
         {/* ② 담당 중개사 프로필 & 전화하기 단추 (TrustLine) */}
         <TrustLine
+          compact
           brokerName={broker.displayName}
           brokerPhone={broker.phone ?? undefined}
           brokerSlug={broker.slug ?? undefined}

@@ -1523,18 +1523,26 @@ export function MobileIMViewer({
       landSec?.data?.zoning || basicDoc.facts.land.zoning || ""
     ).trim();
     const hasUnconfirmedZoning =
-      !rawZoning || rawZoning === "공적장부 확인 필요" || rawZoning === "미확인";
+      !rawZoning || rawZoning === "공적장부 확인 필요" || rawZoning === "미확인" || rawZoning === "-";
+    const hasLandUsePlan =
+      !hasUnconfirmedZoning &&
+      Boolean(
+        (initialDoc as any)?.enrichment?.landUsePlan ||
+          (ssotData as any)?.enrichment?.landUsePlan ||
+          hasValidPnu,
+      );
     const verified =
       !hasOnlyUnconfirmedRentRows &&
-      Boolean(hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps) &&
+      Boolean(hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps || hasLandUsePlan) &&
       !(!hasBuildingRegister && hasUnconfirmedZoning);
     if (!verified) {
-      return { verified: false, summary: "" };
+      return { verified: false, hasBuildingRegister, summary: "" };
     }
 
     const sources: string[] = [];
     if (hasBuildingRegister) sources.push("건축물대장");
     if (hasValidPnu) sources.push("토지대장");
+    if (hasLandUsePlan) sources.push("토지이용계획");
     if (hasOfficialLandPrice) sources.push("공시지가");
     if (hasVerifiedComps) sources.push("인근 실거래");
 
@@ -1560,6 +1568,7 @@ export function MobileIMViewer({
     const sourceText = sources.length > 0 ? `${sources.join("·")} 대조` : "공적장부 대조";
     return {
       verified: true,
+      hasBuildingRegister,
       hasVerifiedComps,
       summary: formattedDate ? `${sourceText} (${formattedDate} 기준)` : sourceText,
     };
@@ -2368,7 +2377,12 @@ export function MobileIMViewer({
                 <>
                   {(resolvedBcr > 0 || resolvedFar > 0) && (
                     <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
-                      <span className="text-[#64748B]">건폐율 / 용적률</span>
+                      <span className="text-[#64748B]">
+                        {!verifiedLedgerBasis.hasBuildingRegister ||
+                        /development/i.test(String(basicDoc.posture || ""))
+                          ? "법정 건폐율 / 용적률 (상한)"
+                          : "건폐율 / 용적률"}
+                      </span>
                       <span className="font-bold text-[#0F172A] tabular-nums">
                         {resolvedBcr > 0 ? `${resolvedBcr}%` : "-"} /{" "}
                         {resolvedFar > 0 ? `${resolvedFar}%` : "-"}
@@ -2416,7 +2430,9 @@ export function MobileIMViewer({
           <h2 className="text-xl font-extrabold text-[#0F172A]">교통 및 입지 환경</h2>
           <div className="p-4 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] space-y-2.5">
             <p className="text-base font-semibold text-[#0F172A] break-keep">
-              {canonicalDisplayAddress} · {locationTransport}
+              {String(locationTransport || "").includes(String(canonicalDisplayAddress || ""))
+                ? locationTransport
+                : `${canonicalDisplayAddress} · ${locationTransport}`}
             </p>
             {locationRoad && (
               <p className="text-sm text-[#334155]">

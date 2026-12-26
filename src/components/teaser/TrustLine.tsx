@@ -14,6 +14,7 @@ export interface TrustLineProps {
   responseGuaranteeHours?: number | null;
   closedDeals?: number | null;
   isLicensed?: boolean;
+  compact?: boolean;
 }
 
 function TrustLineBase({
@@ -28,6 +29,7 @@ function TrustLineBase({
   responseGuaranteeHours,
   closedDeals,
   isLicensed = false,
+  compact = false,
 }: TrustLineProps) {
   return (
     <AdvisorSignatureCard
@@ -45,6 +47,7 @@ function TrustLineBase({
       responseGuaranteeHours={responseGuaranteeHours}
       closedDeals={closedDeals}
       isLicensed={isLicensed}
+      compact={compact}
     />
   );
 }

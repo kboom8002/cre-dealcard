@@ -256,19 +256,25 @@ export function buildTopicCandidatesFromPack(pack: FactPackV11, regionKey: strin
       const bodyDensityBoost = bodyLen >= 800 ? 0.04 : bodyLen >= 450 ? 0.02 : 0;
       const hasConcreteNews = /(\d+%|조|억|bp|기준금리|공실률|유찰|객실료|인상|매입|매각|신사옥|착공|심의|공시)/.test(f.metric);
       const isSecondary = !isStoryAtom && SECONDARY_INDIRECT_CRE_RE.test(f.metric);
+      const firstLineMetric = String(f.metric ?? "").split("\n")[0] ?? "";
+      const isSingleStoreOrTowerPr =
+        !isStoryAtom &&
+        !/(?:매각|매입|인수|낙찰|유찰|수정가결|종상향|지구단위)/.test(firstLineMetric) &&
+        /(?:AK플라자|롯데월드타워|백화점|아울렛|쇼핑몰|굿즈\s*특화|무신사|이구홈|올리브영|킥스|전문매장|플래그십|1호점|편집숍|팝업\s*스토어)/.test(
+          firstLineMetric,
+        );
 
       let decisionImpact = isStoryAtom
         ? 0.78
         : Math.min(
             0.99,
             (hasConcreteNews ? (regionMatch >= 1.0 ? 0.96 : 0.90) : regionMatch >= 1.0 ? 0.86 : 0.76) +
-              bodyDensityBoost,
+              bodyDensityBoost -
+              (isSingleStoreOrTowerPr ? 0.24 : 0),
           );
       let expectationGap = isStoryAtom
         ? 0.74
-        : hasConcreteNews
-          ? 0.90
-          : 0.74;
+        : (hasConcreteNews ? 0.90 : 0.74) - (isSingleStoreOrTowerPr ? 0.20 : 0);
 
       if (isSecondary) {
         decisionImpact = Math.min(decisionImpact, 0.52);
@@ -388,21 +394,25 @@ async function loadRecentUsedEventIdsForCadence(
   supabase: SupabaseClient,
   cadence: "daily" | "weekly" | "monthly",
   regionKey: string,
+  excludeCurrentPeriodKey?: string,
 ): Promise<Set<string>> {
   const out = new Set<string>();
-  // 각 주기(일간/주간/월간) 구독자는 해당 주기만 받아보므로 동일 주기 과거 호와만 중복 배제(일간호가 주간호 1면 대형 딜을 박탈하지 않도록 격리)
+  // 각 주기(일간/주간/월간) 구독자는 해당 주기만 받아보므로 동일 주기 과거 호와만 중복 배제(현재 period_key 자기 자신은 제외하여 재발행 시 1면 대표 기사가 누락되지 않게 보호)
   const sourceCadences = [cadence];
   const lookbackDays = cadence === "daily" ? 5 : cadence === "weekly" ? 14 : 30;
   const sinceIso = new Date(Date.now() - lookbackDays * 86_400_000).toISOString();
   try {
-    const { data } = await supabase
+    let q = supabase
       .from("newsletter_master_ensembles")
       .select("unit_issues_snapshot")
       .in("cadence", sourceCadences)
       .eq("region_key", regionKey)
       .eq("quality_status", "verified")
-      .gte("verified_at", sinceIso)
-      .limit(24);
+      .gte("verified_at", sinceIso);
+    if (excludeCurrentPeriodKey) {
+      q = q.neq("period_key", excludeCurrentPeriodKey);
+    }
+    const { data } = await q.limit(24);
     for (const row of data ?? []) {
       const issues = Array.isArray((row as { unit_issues_snapshot?: unknown }).unit_issues_snapshot)
         ? ((row as { unit_issues_snapshot: Array<{ eventClusterId?: unknown }> }).unit_issues_snapshot)
@@ -692,7 +702,7 @@ export async function prepareSharedV12CycleContext(input: {
     planningRegions.map(async (rk) => {
       const used = input.ignoreCurrentPeriodHistory
         ? new Set<string>()
-        : await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, rk);
+        : await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, rk, input.periodKey);
       return [rk, used] as const;
     }),
   );
@@ -853,7 +863,12 @@ export async function runV11LiveEditionGeneration(
     const autoExcludeIds =
       input.excludeEventIds ??
       prep?.recentUsedEventIds ??
-      (await loadRecentUsedEventIdsForCadence(input.supabase, input.cadence, input.regionKey));
+      (await loadRecentUsedEventIdsForCadence(
+        input.supabase,
+        input.cadence,
+        input.regionKey,
+        input.periodKey,
+      ));
     const candidates = buildTopicCandidatesFromPack(fullPack, input.regionKey);
     const ranked = rankAndSelectTopics(candidates, {
       targetCount: Math.max(targetCardCount * 10, 40),
@@ -871,6 +886,7 @@ export async function runV11LiveEditionGeneration(
   // Keep regional public-data anchors & non-selected R-ONE spreads available ONLY as comparative benchmark context
   const supportingAnchorFacts = [...anchors.facts, ...storyAtoms.facts]
     .filter((f) => !selectedEventIds.has(f.eventId))
+    .slice(0, 6)
     .map((f) => ({ ...f, comparisonMode: "context" as const }));
   // Include diverse macro facts as context (KTB 3Y daily, base rate, corp loan) without crowding out lead cards
   const preferredMacroCodes = new Set(["BOK_KTB_3Y_DAILY", "BOK_CORP_BOND_AA3Y_DAILY", "BOK_BASE_RATE", "BOK_CORP_LOAN_NEW"]);
@@ -930,7 +946,7 @@ export async function runV11LiveEditionGeneration(
     const idKey = f.id;
     const directSnippet = shared.snippetCache.get(idKey);
     const siblings = clusterSnippets.get(f.eventId) ?? [];
-    const rawDossier = (siblings.length > 0 ? siblings.join(" / ") : directSnippet ?? "").slice(0, 1850).trim();
+    const rawDossier = (siblings.length > 0 ? siblings.join(" / ") : directSnippet ?? "").slice(0, 1500).trim();
     if (rawDossier.length >= 60) {
       const baseTitleOnly = String(f.metric ?? "").split("\n")[0]?.trim() || f.metric;
       const homeFrag = extractHomeRegionFragments(input.regionKey, rawDossier, 380);

@@ -1085,18 +1085,20 @@ export function buildDeterministicImPointsFallback(
   let rawPoints: Array<{ title: string; body: string }>;
 
   if (canonicalPosture === 'owner_occupied') {
-    const handoverClean = String(input.handoverNote ?? '').trim();
+    const handoverClean = String(input.handoverNote ?? '')
+      .replace(/전\s+층/g, '전층')
+      .trim();
     rawPoints = [
       {
-        title: handoverClean ? `${handoverClean} 즉시 입주 사옥` : `${regionLabel} 단독 사옥 입주 여건`,
+        title: handoverClean ? `${handoverClean} 조건` : `${regionLabel} 단독 사옥 입주 여건`,
         body: handoverClean
-          ? `${handoverClean} 조건이어서 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 즉시 본사 이전이 가능합니다.`
-          : `${regionLabel} 업무 동선에 자리한 단독 건물로 희망 시점에 맞춰 사옥 입주 일정을 조율할 수 있습니다.`,
+          ? `${handoverClean} 조건이어서 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 사옥 입주를 준비하는 구조입니다.`
+          : `${regionLabel} 업무 동선에 자리한 단독 건물로 매도인 협의를 통해 사옥 인도 일정을 조율합니다.`,
       },
       {
         title:
           gfaPyeong > 0
-            ? `연면적 ${Math.round(gfaPyeong).toLocaleString()}평 독립 사옥 규모`
+            ? `${scaleLabel ? `${scaleLabel} · ` : ''}${Math.round(gfaPyeong).toLocaleString()}평 단독 사옥`
             : `${regionLabel} 독립 사옥 공간`,
         body: `${
           scaleLabel ? `${scaleLabel}, ` : ''
@@ -1104,7 +1106,7 @@ export function buildDeterministicImPointsFallback(
           gfaPyeong > 0
             ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평`
             : `${regionLabel} 단독 건물`
-        } 규모로 한 기업이 전 층을 독립 사옥으로 넓게 활용하기에 유리합니다.`,
+        } 전체를 한 회사가 전층 단독 사옥으로 사용하는 규모입니다.`,
       },
       {
         title:
@@ -1112,31 +1114,39 @@ export function buildDeterministicImPointsFallback(
             ? `${stationText} · 주차 ${input.parkingSpaces}대`
             : stationText
               ? `${stationText} 역세권 통근 입지`
-              : `${regionLabel} 교통·주차 편의`,
+              : `${regionLabel} 교통·주차 여건`,
         body: `${
-          stationText ? `${stationText} 역세권 입지` : `${regionLabel} 주요 교통축 입지`
+          stationText ? `${stationText} 도보권` : `${regionLabel} 주요 교통축`
         }${
           input.parkingSpaces
-            ? `에 주차 ${input.parkingSpaces}대를 갖춰 임직원 출퇴근과 방문 차량 응대가 모두 편리합니다.`
-            : `로 임직원 통근과 외부 비즈니스 미팅 접근성이 우수합니다.`
+            ? `이며 차량 ${input.parkingSpaces}대 주차 설비를 갖춘 통근 입지입니다.`
+            : `에 위치해 임직원 출퇴근과 방문객 이동이 편리한 입지입니다.`
         }`,
       },
     ];
   } else if (canonicalPosture === 'development') {
+    const zoningClean =
+      input.zoning && !/확인/.test(input.zoning) && input.zoning !== '-' ? input.zoning.trim() : '';
+    const farCeilingNote =
+      zoningClean && Number(input.farPct ?? 0) > 0
+        ? `${zoningClean}(법정 용적률 상한 ${Number(input.farPct)}%)`
+        : zoningClean;
     rawPoints = [
       {
         title: input.hasCornerRoad
           ? `${stationText || regionLabel} 양면 코너 신축부지`
           : `${stationText || regionLabel} 신축부지 입지`,
         body: input.hasCornerRoad
-          ? `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 양면 도로 코너 신축부지로 전면 가시성과 진출입 동선 설계에 유리합니다.`
-          : `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 신축부지로 토지 활용도를 높인 개발 기획에 적합합니다.`,
+          ? `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 양면 도로 코너 신축부지로 출입구와 저층 전면 동선을 분리해 배치할 입지입니다.`
+          : `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 신축부지로 접면 도로 여건에 맞춰 건축 계획을 세울 입지입니다.`,
       },
       {
         title:
-          landAreaPyeong > 0 && landPricePerPyeongManwon > 0
-            ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 평당 ${formatManwonAsEok(landPricePerPyeongManwon)}`
-            : `${regionLabel} 토지 중심 개발 여건`,
+          farCeilingNote
+            ? farCeilingNote
+            : landAreaPyeong > 0 && landPricePerPyeongManwon > 0
+              ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 평당 ${formatManwonAsEok(landPricePerPyeongManwon)}`
+              : `${regionLabel} 토지 개발 제원`,
         body: `${
           landAreaPyeong > 0
             ? `대지 약 ${Math.round(landAreaPyeong).toLocaleString()}평${multiParcelBadge}`
@@ -1145,24 +1155,28 @@ export function buildDeterministicImPointsFallback(
           landPricePerPyeongManwon > 0
             ? `(대지 평당가 ${formatManwonAsEok(landPricePerPyeongManwon)}/평)`
             : ''
-        } 규모의 토지 자산으로 신축 기획을 통한 가치 개선 여지가 분명합니다.`,
+        } 필지로, 전면 도로 폭과 지구단위계획 제한을 대조해 실제 신축 규모를 산정합니다.`,
       },
       {
         title:
           gfaSqm > 0
-            ? `소규모 기존 ${Number(input.floorsAbove ?? 0) > 0 ? `${input.floorsAbove}층 ` : ''}건물 · 빠른 신축 전환`
-            : `철거 부담 없는 신속 착공 여건`,
+            ? `기존 ${Number(input.floorsAbove ?? 0) > 0 ? `지상 ${input.floorsAbove}층 ` : ''}건물(연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평)`
+            : `기존 건물 현황 및 착공 일정`,
         body:
           gfaSqm > 0
-            ? `기존 건물이 연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 소규모여서 철거 부담이 적고 명도 후 빠르게 신축 착공으로 전환하기 좋습니다.`
-            : `기존 노후 건물 철거 부담이 없어 인허가 후 신속하게 신축 착공 일정을 추진할 수 있습니다.`,
+            ? `대지 위 기존 건물은 ${Number(input.floorsAbove ?? 0) > 0 ? `지상 ${input.floorsAbove}층·` : ''}연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 규모이며, 철거 견적과 명도 일정을 확인해 신축 계획을 수립합니다.`
+            : `현장 기존 시설물 현황과 인허가 일정을 확인한 뒤 신축 착공 일정을 수립하는 부지입니다.`,
       },
     ];
   } else {
     const tenantHighlight =
       verifiedTenantNames.length > 0
-        ? `${verifiedTenantNames.slice(0, 3).join('·')} 분산 임차`
+        ? `${verifiedTenantNames.slice(0, 3).join('·')} 층별 임차`
         : `${regionLabel} 다층 임대수익형`;
+    const jeonseDepMatch = String(input.rentRollSummary ?? '').match(
+      /전세(?:보증금)?\s*(\d[\d,.]*\s*(?:억(?:\s*[\d,.]+\s*만)?|천만?|만))(?:\s*원)?/,
+    );
+    const jeonseFloorMatch = String(input.rentRollSummary ?? '').match(/([1-9]층)\s*[^/\n]*?전세/);
 
     rawPoints = [
       {
@@ -1173,35 +1187,37 @@ export function buildDeterministicImPointsFallback(
           gfaPyeong > 0 ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 ` : ''
         }빌딩으로${
           verifiedTenantNames.length > 0
-            ? ` ${verifiedTenantNames.slice(0, 4).join('·')} 업종이 층별로 분산돼 안정적인 임차 수요를 확보했습니다.`
-            : ' 다층 임차 구성이 안정적으로 유지되고 있습니다.'
+            ? ` ${verifiedTenantNames.slice(0, 4).join('·')} 업종이 층별로 입점해 있는 임대 구성입니다.`
+            : ' 다층 임차 구성으로 운영 중인 빌딩입니다.'
         }`,
       },
       {
         title:
           totalRentManwon > 0
-            ? `잔금일부터 월세 ${formatManwonAsEok(totalRentManwon)} 수령`
-            : `인수 직후 월 임대 현금흐름`,
+            ? rentFreeAdjustedYieldPct > 0
+              ? `계약 월세 합계 ${formatManwonAsEok(totalRentManwon)} · 무상임대 반영`
+              : `계약 월세 합계 ${formatManwonAsEok(totalRentManwon)} 승계`
+            : `현행 임대차 계약 승계 구조`,
         body:
           totalRentManwon > 0 && netYieldPct > 0
             ? `실투자금 ${netInvestmentEokText} 기준 실투자 수익률은 ${netYieldPct.toFixed(2)}%입니다.${
                 rentFreeAdjustedYieldPct > 0
-                  ? ` 1층 무상임대를 감안해도 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-                  : ' 잔금 직후 안정적인 월 임대수입을 확보할 수 있습니다.'
+                  ? ` 무상임대 조건을 반영하면 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+                  : ' 현행 임대차 계약을 승계하는 현금흐름 구조입니다.'
               }`
-            : `기존 임대차 조건을 이어받아 인수 직후부터 안정적인 월 임대 현금흐름을 확보할 수 있습니다.`,
+            : `기존 임대차 계약을 승계하며 호실별 정산 기준은 임대차계약서로 확인하는 구조입니다.`,
       },
       {
         title: /전세/.test(String(input.rentRollSummary ?? ''))
-          ? `전세 층의 향후 월세 전환 여지`
+          ? `${jeonseFloorMatch?.[1] ? `${jeonseFloorMatch[1]} ` : ''}전세${jeonseDepMatch?.[1] ? ` ${jeonseDepMatch[1].trim()} 원`.replace(/원\s*원/, '원') : ' 계약'} 구성`
           : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
-            ? `분산된 만기와 재계약 수익 여지`
-            : `층별 업종 재구성을 통한 수익 여지`,
+            ? `층별 만기 일정과 재계약 검토`
+            : `층별 임대 조건 재계약 검토`,
         body: /전세/.test(String(input.rentRollSummary ?? ''))
-          ? `전세 계약 층을 향후 만기 시점에 월세로 전환하면 건물 전체 임대수입과 수익률을 추가로 높일 수 있습니다.`
+          ? `만기 시 전세보증금${jeonseDepMatch?.[1] ? `(${jeonseDepMatch[1].trim()} 원)`.replace(/원\)/, '원)') : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
           : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
-            ? `확인된 층별 계약 만기 시점에 맞춰 임대 조건을 단계적으로 조정하며 임대수입을 높일 수 있습니다.`
-            : `향후 재계약 시점에 인근 시세에 맞춰 임대 조건을 조정하며 임대수입을 높일 수 있습니다.`,
+            ? `확인된 층별 계약 만기 시점에 맞춰 인근 시세와 임대 조건을 대조해 재계약을 협의할 수 있습니다.`
+            : `향후 재계약 시점에 인근 임대 시세와 대조해 임대 조건 조정을 협의할 수 있습니다.`,
       },
     ];
   }

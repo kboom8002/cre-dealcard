@@ -458,7 +458,7 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
       "당산동1가 98억 / 1층 카페 월세 650만 렌트프리 1개월 / 3층 의원 전세 4억",
       ["계약 월세 합계 1,500만원대 임대차 승계", "카페·학원·의원·사무실 업종 분산 운영", "지하1~지상5층"],
     );
-    expect(dcAPts[2]).toBe("전세 층 포함, 만기 후 월세 전환 여지");
+    expect(dcAPts[2]).toBe("보증금·전세 4억대, 전세·월세 혼재");
 
     const dcBParsed = parseMemoIntoCard4(
       "서울 강남구 역삼동 832-7 한빛타워 / 매매 230억 / 대지 210평 연면적 980평 / 지하2층~지상8층 / 잔금 시 전층 명도 / 사옥용 즉시 입주 가능 / 강남역 도보 6분 / 주차 12대 / 소유주 010-5555-3434",
@@ -638,5 +638,88 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
     );
     expect(polishedArea).not.toContain("(330.6㎡)(330.6㎡)");
     expect(polishedArea).not.toContain("(198.3㎡)(198.3㎡)");
+  });
+
+  it("Stage 8 (R6.3 Graduation Seal): blocks 3-LLM Round 8 newsletter/IM overclaims & preserves Constitution §2 cover metrics", async () => {
+    // 1) Newsletter Round 8 craft guards: 과반 넘다, 심의 안건 9건, 괄호 각주, 미제공 대조표, 무조건 매출 연동 임대료
+    const nlBad = evaluateEditorialCraftHardBlocks({
+      kind: "newsletter",
+      regionKey: "songpa",
+      hasHomeRegionCandidate: true,
+      coverTitle: "송파 노후 빌딩 거래 비중 과반 넘었다",
+      coverLead: "송파·잠실 일대 빌딩 거래 흐름입니다.",
+      briefing: ["송파 일대 노후 빌딩 매매 비중이 높아졌습니다."],
+      cards: [
+        {
+          headline: "송파 빌딩 매매, 준공 30년 이상 절반 차지",
+          zoneA:
+            "위원회는 이날 심의한 안건 9건을 모두 수정가결했으며 송파역 직결 오피스가 주목받았습니다(롯데물산 2025년 실적·전체 오피스 면적 기준).",
+          zoneB: "실거래·호가 대조표에서 매출 연동 임대료의 정산 주기를 대조하십시오.",
+        },
+      ],
+    });
+    expect(nlBad.passed).toBe(false);
+    const nlCodes = nlBad.defects.map((d) => d.code);
+    expect(nlCodes).toContain("CRAFT_PLEONASM_GWABAN");
+    expect(nlCodes).toContain("CRAFT_ADMIN_AGENDA_COUNT_FILLER");
+    expect(nlCodes).toContain("CRAFT_INLINE_PAREN_FOOTNOTE");
+    expect(nlCodes).toContain("CRAFT_UNPROVIDED_TABLE_REFERENCE");
+    expect(nlCodes).toContain("CRAFT_UNQUALIFIED_TURNOVER_RENT");
+
+    // 2) IM Round 8 craft guards: 지상 2층 약 60평 신축부지, 확인된 용적률, 철거 부담 낮음, 렌트프리 잔금일 전액 수령 단정
+    const imBad = evaluateEditorialCraftHardBlocks({
+      kind: "im",
+      hasRentFree: true,
+      highlights: [
+        {
+          title: "잔금일부터 월세 1,550만 원 수령",
+          body: "실투자금 기준 실투자 수익률은 2.02%입니다.",
+        },
+        {
+          title: "일반상업지역 용적률 800%",
+          body: "확인된 용적률을 바탕으로 신축 규모를 기획할 수 있습니다.",
+        },
+        {
+          title: "지상 2층 약 60평 신축부지",
+          body: "기존 건물이 작아 철거 부담이 비교적 낮고 신축 전환이 수월합니다.",
+        },
+      ],
+    });
+    expect(imBad.passed).toBe(false);
+    const imCodes = imBad.defects.map((d) => d.code);
+    expect(imCodes).toContain("CRAFT_IM_RENTFREE_RECEIPT_OVERCLAIM");
+    expect(imCodes).toContain("CRAFT_IM_FAR_OVERCLAIM");
+    expect(imCodes).toContain("CRAFT_IM_DEV_TEARDOWN_MISLABEL");
+    expect(imCodes).toContain("CRAFT_IM_DEMOLITION_COST_OVERCLAIM");
+
+    // 3) Basic IM 02_summary 6-KPI grid uses '보증금 합계' instead of '총수익률' (Constitution §2: 총수익률은 산식 표에서만 쓴다)
+    const { extractPureBuildingFacts } = await import("@/domain/building/im-core/facts");
+    const { buildBasicImDocument } = await import("@/domain/building/im-core/basic-im-document");
+    const facts = extractPureBuildingFacts({
+      title: "금강빌딩",
+      address: "서울특별시 영등포구 당산동1가 72-1",
+      posture: "core_income",
+      asking_price_manwon: 980000,
+      land_area_sqm: 479.3,
+      total_gross_area_sqm: 1719.0,
+      deposit_total_manwon: 61000,
+      monthly_rent_total_manwon: 1550,
+    });
+    const doc = buildBasicImDocument(facts);
+    const summarySec = doc.sections.find((s) => s.id === "02_summary");
+    const metricLabels = (summarySec?.data?.metrics ?? []).map((m: { label: string }) => m.label);
+    expect(metricLabels).toContain("실투자 수익률");
+    expect(metricLabels).toContain("보증금 합계");
+    expect(metricLabels).not.toContain("총수익률");
+
+    // 4) Apartment complex reconstruction strata retail is blocked from CRE whole-building news
+    const strataRetail = evaluateCreArticleEligibility(
+      {
+        title: "상가 15개 묶어 36% 깎아도 안 팔렸다…재건축 조합의 고민",
+        summary: "아파트 재건축 조합이 단지 내 상가 통매각에 나섰으나 유찰됐다.",
+      },
+      { targetRegionKey: "songpa", requireHighSignal: true },
+    );
+    expect(strataRetail.eligible).toBe(false);
   });
 });

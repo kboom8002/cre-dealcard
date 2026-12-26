@@ -175,7 +175,12 @@ export function buildBasicImDocument(
     ? [
         { label: '매매 희망가', value: formatManwonAmountKo(facts.transaction.askingPriceManwon), unit: '원', raw: facts.transaction.askingPriceKrw },
         { label: '실투자 수익률', value: `${facts.valuation.grossYieldPct.toFixed(2)}%`, unit: '%', raw: facts.valuation.grossYieldPct },
-        { label: '총수익률', value: `${(grossOnPriceYieldPct || facts.valuation.grossYieldPct).toFixed(2)}%`, unit: '%', raw: grossOnPriceYieldPct },
+        {
+          label: '보증금 합계',
+          value: facts.rent.depositTotalManwon > 0 ? formatManwonAmountKo(facts.rent.depositTotalManwon) : '없음',
+          unit: '원',
+          raw: facts.rent.depositTotalKrw,
+        },
         { label: '월 임대수익', value: formatManwonAmountKo(facts.rent.monthlyRentTotalManwon), unit: '만원', raw: facts.rent.monthlyRentTotalKrw },
         { label: '대지면적', value: formattedLandLabel, unit: '평', raw: cleanLandPy },
         { label: '연면적', value: formattedGfaLabel, unit: '평', raw: cleanGfaPy },
@@ -322,20 +327,20 @@ export function buildBasicImDocument(
   // 4. Location & Transport (A06)
   const locationPoiByPosture = isOwnerPosture
     ? [
-        ...(facts.stationWalkNote ? [] : ['역세권 및 간선도로 연계 출퇴근 동선 확보']),
-        '임직원 통근 및 내방객 접근이 편리한 업무 권역',
-        '전면 도로 가시성을 갖춘 단독 사옥 입지',
+        ...(facts.stationWalkNote ? [facts.stationWalkNote] : []),
+        ...(facts.building.parkingSpaces > 0 ? [`주차 ${facts.building.parkingSpaces}대 설비 보유`] : []),
+        '업무·상업 권역 단독 사옥 입지',
       ]
     : isDevPosture
       ? [
-          ...(facts.stationWalkNote ? [] : ['역세권 및 전면 도로 연계 유동 동선 확보']),
-          '역세권 유동 동선과 도로 접면을 활용한 신축 기획 입지',
-          '저층부 상가 및 상층부 업무·근생 복합 배치 유리',
+          ...(facts.stationWalkNote ? [facts.stationWalkNote] : []),
+          ...(facts.land.zoning && facts.land.zoning !== '공적장부 확인 필요' ? [facts.land.zoning] : []),
+          '도로 접면 및 유동 동선 기반 신축 검토 부지',
         ]
       : [
-          ...(facts.stationWalkNote ? [] : ['인근 대중교통 노선 및 간선도로 접근성 확보']),
-          '근린상업 및 업무시설 밀집 권역 내 배후 임차 수요 형성',
-          '전면 도로 접면 가시성을 활용한 근생·오피스 임차 선호 구조',
+          ...(facts.stationWalkNote ? [facts.stationWalkNote] : []),
+          ...(facts.land.zoning && facts.land.zoning !== '공적장부 확인 필요' ? [facts.land.zoning] : []),
+          '상업·업무 배후 권역 다층 임대 입지',
         ];
   const locationSection: BasicImSection = {
     id: '04_location',
@@ -347,8 +352,8 @@ export function buildBasicImDocument(
     data: {
       roadConditions: facts.land.roadConditions,
       transportAccessibility: facts.stationWalkNote
-        ? `${facts.stationWalkNote} 역세권 및 주요 간선도로 연계`
-        : '인근 대중교통 동선 및 주요 간선도로 연계 여건 확보',
+        ? `${facts.stationWalkNote} 역세권 입지`
+        : '대중교통 및 간선도로 연계 입지',
       poiList: locationPoiByPosture,
     },
   };

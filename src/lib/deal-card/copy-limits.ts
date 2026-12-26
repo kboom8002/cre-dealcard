@@ -882,9 +882,16 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
       }
     }
     if (stationWalkAnchor && posture === 'income' && /(?:1\s*~\s*[3-9]층|전\s*층|만실|임대\s*중|카페)/.test(joined)) {
-      const hasMultiCategory = /업종\s*분산/.test(joined);
+      const rentBandHit = joined.match(/월세(?:\s*합계)?\s*(\d[\d,]*만원대|\d+억원대)/)?.[1];
+      const rentWalkCand = rentBandHit
+        ? `${stationWalkAnchor} 월세 ${rentBandHit} ${assetNoun === '근생' ? '근생' : '빌딩'}`
+        : '';
+      if (rentWalkCand && countDealCardChars(rentWalkCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
+        rawCandidates.push(rentWalkCand);
+      }
+      const hasMultiCategory = /(?:업종\s*분산|층별\s*임차)/.test(joined);
       const incomeWalkCand = hasMultiCategory
-        ? `${stationWalkAnchor} 다업종 분산 ${assetNoun === '근생' ? '근생빌딩' : '빌딩'}`
+        ? `${stationWalkAnchor} 다층 수익형 ${assetNoun === '근생' ? '근생빌딩' : '빌딩'}`
         : `${stationWalkAnchor} 역세권 ${assetNoun === '근생' ? '근생빌딩' : '빌딩'}`;
       if (countDealCardChars(incomeWalkCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
         rawCandidates.push(incomeWalkCand);

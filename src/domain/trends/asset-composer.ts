@@ -205,6 +205,24 @@ export function composePbKakaoBrief(
       .replace(/\s+/g, " ")
       .trim();
 
+  const extractSettledRangeBadge = (d: TrendAnalysisDetail | undefined): string => {
+    const rawTablePeriod = String(d?.tableRows?.[1]?.periodLabel ?? "").trim();
+    if (
+      rawTablePeriod &&
+      /\d{1,2}[./-]\d{1,2}\s*~\s*\d{1,2}[./-]\d{1,2}/.test(rawTablePeriod)
+    ) {
+      return rawTablePeriod;
+    }
+    return "";
+  };
+  const settledRange = extractSettledRangeBadge(tx ?? txRaw);
+
+  const humanizePpDelta = (rawDelta: string): string =>
+    rawDelta
+      .replace(/대비\s*\+(\d+(?:\.\d+)?%p)/g, "보다 $1 높으며")
+      .replace(/대비\s*-(\d+(?:\.\d+)?%p)/g, "보다 $1 낮으며")
+      .replace(/대비\s*0(?:\.0+)?%p/g, "와 같으며");
+
   const formatVacancyBody = (v: TrendAnalysisDetail): string => {
     const kpi1 = v.kpis[0];
     const kpi2 = v.kpis[1];
@@ -217,13 +235,22 @@ export function composePbKakaoBrief(
           ? "중대형 상가 공실률"
           : "공실률";
     const submarketPrefix =
-      rawLbl.includes("잠실·송파") && regionLabel.includes("송파") ? "잠실·송파 기준, " : "";
+      rawLbl.includes("잠실·송파") && regionLabel.includes("송파") ? "잠실·송파 " : "";
     const cleanDelta = kpi1?.deltaText
       ? flattenInnerParens(kpi1.deltaText).replace(/^동일\s*계열\s*/, "")
       : "";
+    const naturalDelta = cleanDelta ? humanizePpDelta(cleanDelta) : "";
+    const hasComparisonPredicate = /높으며|낮으며|같으며/.test(naturalDelta);
     const rentIdxClause =
-      kpi2 && kpi2.label.includes("임대") ? `, ${kpi2.label}는 ${kpi2.value}입니다.` : "입니다.";
-    return `${v.periodLabel} ${assetMetric} ${kpi1?.value ?? ""}${cleanDelta ? `(${submarketPrefix}${cleanDelta})` : ""}${rentIdxClause}`.trim();
+      kpi2 && kpi2.label.includes("임대")
+        ? `${hasComparisonPredicate ? ", " : "이며, "}${kpi2.label}는 ${kpi2.value}(2024년 4분기=100)입니다.`
+        : hasComparisonPredicate
+          ? `${naturalDelta.replace(/으며$/, "습니다.")}`
+          : "입니다.";
+    if (hasComparisonPredicate && kpi2 && kpi2.label.includes("임대")) {
+      return `${v.periodLabel} ${submarketPrefix}${assetMetric} ${kpi1?.value ?? ""}로 ${naturalDelta}${rentIdxClause}`.trim();
+    }
+    return `${v.periodLabel} ${submarketPrefix}${assetMetric} ${kpi1?.value ?? ""}${cleanDelta ? `(${cleanDelta})` : ""}${kpi2 && kpi2.label.includes("임대") ? `, ${kpi2.label}는 ${kpi2.value}(2024년 4분기=100)입니다.` : "입니다."}`.trim();
   };
 
   const formatRateBody = (r: TrendAnalysisDetail): string => {
@@ -239,7 +266,7 @@ export function composePbKakaoBrief(
   const unnumberedLines: string[] = [];
 
   if (isConfirmedZeroTx) {
-    // 무거래 권역(3/3 합의 + 순차 재번호): 확정 공실 → 금리 → 확정 30일 거래 없음(직전 확정·최근 잠정 신고 자연어 병기)
+    // 무거래 권역(3/3 합의 + 순차 재번호): 확정 공실 → 금리 → 확정 30일 거래 없음(직전 확정·최근 잠정 신고 완결 문장 병기)
     if (vac) {
       unnumberedLines.push(`[공실·임대] ${formatVacancyBody(vac)}`);
     }
@@ -256,45 +283,49 @@ export function composePbKakaoBrief(
       tailSentences.push(`직전 30일 확정 거래는 ${prevMatch[1]}·${prevMatch[2]}`);
     }
     if (provMatch) {
-      tailSentences.push(`최근 30일 잠정 신고 ${provMatch[1]}·${provMatch[2]} 별도 접수`);
+      tailSentences.push(`최근 30일 잠정 신고는 ${provMatch[1]}·${provMatch[2]}`);
     }
+    const rangeClause = settledRange ? `(${settledRange}) ` : "";
     const tailText =
-      tailSentences.length > 0 ? ` (${tailSentences.join(", ")}).` : ".";
+      tailSentences.length > 0
+        ? ` — ${rangeClause}${tailSentences.join(", ")}입니다.`
+        : rangeClause
+          ? `(${settledRange} 기준)입니다.`
+          : ".";
     unnumberedLines.push(
       `[거래] ${txRaw.periodLabel} 동안 집계된 통건물 거래 없음${tailText}`,
     );
   } else {
     if (tx || py) {
-      const clauses: string[] = [];
+      const sentences: string[] = [];
       if (tx) {
         const amtVal = tx.kpis[0]?.value ?? "";
         const amtDeltaMatch = String(tx.kpis[0]?.deltaText ?? "").match(/\(([+-][\d,]+(?:억|만)\s*원)\)/);
         const cntVal = tx.kpis[1]?.value ?? "";
         const cntDeltaMatch = String(tx.kpis[1]?.deltaText ?? "").match(/대비\s*([+-]\d+건)/);
-        let regimeClause = "";
+        const periodWithRange = settledRange ? `${tx.periodLabel}(${settledRange})` : tx.periodLabel;
+        const cntParen = cntVal ? `(${cntVal})` : "";
         if (amtDeltaMatch && cntDeltaMatch) {
           const amtNeg = amtDeltaMatch[1]!.startsWith("-");
           const amtPos = amtDeltaMatch[1]!.startsWith("+") && !/^.[0]/.test(amtDeltaMatch[1]!);
           const cntPos = cntDeltaMatch[1]!.startsWith("+") && cntDeltaMatch[1] !== "+0건";
           const cntNeg = cntDeltaMatch[1]!.startsWith("-");
           if (amtNeg && cntPos) {
-            regimeClause = `으로 직전보다 ${amtDeltaMatch[1]!.slice(1)} 줄었으나 계약은 ${cntDeltaMatch[1]!.slice(1)} 늘어 건당 거래 규모가 작아졌으며`;
+            sentences.push(
+              `${periodWithRange} 통건물 거래액은 ${amtVal}${cntParen}으로 직전보다 ${amtDeltaMatch[1]!.slice(1)} 줄었으나 계약은 ${cntDeltaMatch[1]!.slice(1)} 늘어 건당 거래 규모가 작아졌습니다.`,
+            );
           } else if (amtPos && cntNeg) {
-            regimeClause = `으로 계약은 ${cntDeltaMatch[1]!.slice(1)} 줄었으나 총액은 ${amtDeltaMatch[1]!.slice(1)} 늘어 중대형 거래가 중심이었으며`;
+            sentences.push(
+              `${periodWithRange} 통건물 거래액은 ${amtVal}${cntParen}으로 계약은 ${cntDeltaMatch[1]!.slice(1)} 줄었으나 총액은 ${amtDeltaMatch[1]!.slice(1)} 늘어 중대형 거래가 중심이었습니다.`,
+            );
           } else {
-            regimeClause = `(직전 대비 ${amtDeltaMatch[1]}, 건수 ${cntDeltaMatch[1]})`;
+            sentences.push(
+              `${periodWithRange} 통건물 거래액은 ${amtVal}(직전 대비 ${amtDeltaMatch[1]}, 건수 ${cntDeltaMatch[1]})입니다.`,
+            );
           }
-        } else if (cntVal) {
-          regimeClause = `(총 ${cntVal} 체결)`;
-        }
-        if (py) {
-          clauses.push(`${tx.periodLabel} 통건물 거래액은 ${amtVal}${regimeClause}`);
         } else {
-          const standaloneEnd = regimeClause.endsWith("으며")
-            ? `${regimeClause.slice(0, -2)}습니다.`
-            : "입니다.";
-          clauses.push(
-            `${tx.periodLabel} 통건물 거래액은 ${amtVal}${regimeClause.endsWith("으며") ? standaloneEnd : `${regimeClause}${standaloneEnd}`}`,
+          sentences.push(
+            `${periodWithRange} 통건물 거래액은 ${amtVal}${cntVal ? `(총 ${cntVal} 체결)` : ""}입니다.`,
           );
         }
       }
@@ -303,12 +334,12 @@ export function composePbKakaoBrief(
         const basisNoun = pyLblRaw.includes("대지") ? "대지 평당가" : "연면적 평당가";
         const rawPyVal = String(py.kpis[0]?.value ?? "").trim().replace(/\s+\(/g, "(");
         if (rawPyVal.startsWith("중앙값 ")) {
-          clauses.push(`${basisNoun} 중앙값은 ${rawPyVal.slice("중앙값 ".length)}입니다.`);
+          sentences.push(`${basisNoun} 중앙값은 ${rawPyVal.slice("중앙값 ".length)}입니다.`);
         } else {
-          clauses.push(`${basisNoun}는 ${rawPyVal}입니다.`);
+          sentences.push(`${basisNoun}는 ${rawPyVal}입니다.`);
         }
       }
-      unnumberedLines.push(`[거래·가격] ${clauses.join(", ")}`);
+      unnumberedLines.push(`[거래·가격] ${sentences.join(" ")}`);
     }
     if (rate) {
       unnumberedLines.push(`[금리·자금] ${formatRateBody(rate)}`);

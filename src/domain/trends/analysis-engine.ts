@@ -845,6 +845,20 @@ export function buildLiveTrendAnalyses(
     ledger2.currentAgg.medianLandPricePerPyungKrw !== null;
   const landPySmall = landPyCount < 5;
   const formatUnitPy = (krw: number | null): string => formatCrePyUnitPriceFromKrw(krw);
+  const prevLandPyCount = ledger2.previousAgg.landAreaValidCount;
+  const prevLandPyDisplay =
+    prevLandPyCount >= 1 && ledger2.previousAgg.medianLandPricePerPyungKrw !== null
+      ? prevLandPyCount === 1
+        ? `${formatUnitPy(ledger2.previousAgg.medianLandPricePerPyungKrw)} (단일 1건)`
+        : prevLandPyCount < 5 &&
+            ledger2.previousAgg.minLandPricePerPyungKrw !== null &&
+            ledger2.previousAgg.maxLandPricePerPyungKrw !== null
+          ? formatUnitPy(ledger2.previousAgg.minLandPricePerPyungKrw) ===
+            formatUnitPy(ledger2.previousAgg.maxLandPricePerPyungKrw)
+            ? `${formatUnitPy(ledger2.previousAgg.minLandPricePerPyungKrw)} (${prevLandPyCount}건)`
+            : `${formatUnitPy(ledger2.previousAgg.minLandPricePerPyungKrw).replace(/\/평$/, "")}~${formatUnitPy(ledger2.previousAgg.maxLandPricePerPyungKrw)} (${prevLandPyCount}건 범위)`
+          : `중앙값 ${formatUnitPy(ledger2.previousAgg.medianLandPricePerPyungKrw)} (표본 ${prevLandPyCount}건)`
+      : null;
   const landPyDisplay = hasLandPy
     ? landPyCount === 1
       ? `${formatUnitPy(ledger2.currentAgg.medianLandPricePerPyungKrw)} (단일 1건)`
@@ -896,7 +910,9 @@ export function buildLiveTrendAnalyses(
       ? `대지 확인 ${landPyCount}건(${landPyCount === 1 ? "단일 관측" : landPySmall ? "5건 미만 범위 표기" : "중앙값 기준"})${!pyWithheld && pyManwon ? ` · 연면적 ${gfaPyRangeOrMedianDisplay}` : ""}`
       : pyWithheld
         ? pyCount === 0
-          ? `해당 확정 구간 거래 없음 — 타 권역 수치로 대체하지 않습니다.`
+          ? prevLandPyDisplay
+            ? `해당 확정 구간 거래 없음 · ${prevSettledLabel} 대지 평당가 참고: ${prevLandPyDisplay}`
+            : `해당 확정 구간 거래 없음 — 타 권역 수치로 대체하지 않습니다.`
           : `연면적 확인 표본 3건 미만 — 타 권역 값으로 대체하지 않습니다.`
         : `연면적 확인 표본 ${pyCount}건 · ${pyUnderFiveRange ? "5건 미만 범위 기준" : "중앙값 기준"}`,
     shortTitle: useLandAsPrimary ? "대지·연면적 평당가" : "연면적 평당가와 표본 기준",
@@ -944,12 +960,17 @@ export function buildLiveTrendAnalyses(
             tone: pyWithheld ? "warn" : pySmallSample ? "warn" : "neutral",
           },
       {
-        label: `${prevLabel} 평당가`,
+        label: prevLandPyDisplay && pyCount === 0 ? `${prevSettledLabel} 대지 평당가` : `${prevLabel} 평당가`,
         value:
-          ledger2.previousAgg.areaValidCount >= 3 && ledger2.previousAgg.medianPricePerPyungKrw
-            ? `${Math.round(ledger2.previousAgg.medianPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만 원/평`
-            : "표본 <3건 보류",
-        deltaText: `${prevLabel} 표본 ${ledger2.previousAgg.areaValidCount}건`,
+          prevLandPyDisplay && pyCount === 0
+            ? prevLandPyDisplay
+            : ledger2.previousAgg.areaValidCount >= 3 && ledger2.previousAgg.medianPricePerPyungKrw
+              ? `${Math.round(ledger2.previousAgg.medianPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만 원/평`
+              : "표본 <3건 보류",
+        deltaText:
+          prevLandPyDisplay && pyCount === 0
+            ? `${prevLabel} 대지 확인 ${prevLandPyCount}건`
+            : `${prevLabel} 표본 ${ledger2.previousAgg.areaValidCount}건`,
         tone: "neutral",
       },
     ],
@@ -1102,7 +1123,7 @@ export function buildLiveTrendAnalyses(
   const ktbNote = latestKtb3y ? ` · 국고채 3년 연 ${latestKtb3y.value.toFixed(2)}%` : "";
   const corpBondNote = latestCorpBondAa ? ` · 회사채(AA-) 연 ${latestCorpBondAa.value.toFixed(2)}%` : "";
   const rtiNote = myMoney
-    ? ` · 월 이자의 1.5배(RTI 1.5배 기준) 해당 월 임대료 약 ${myMoney.rti15MinMonthlyRentPer100EokLabel}`
+    ? ` · 월 이자의 1.5배(RTI 1.5배 기준) 필요 월 임대료 약 ${myMoney.rti15MinMonthlyRentPer100EokLabel}`
     : "";
   const baseNoticeNote =
     latestBaseEntry && latestLoanYm && latestBaseEntry[0] > latestLoanYm

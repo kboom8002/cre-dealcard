@@ -84,6 +84,19 @@ function formatSlide6PreviewTenantLabel(
   return maskImTenantDisplay(row, policy, "임대");
 }
 
+function formatCompactDepositOrRentKo(manwon: number): string {
+  const v = Math.round(Number(manwon) || 0);
+  if (v <= 0) return "0만";
+  if (v >= 10_000) {
+    const eok = Math.floor(v / 10_000);
+    const rem = v % 10_000;
+    return rem > 0
+      ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만`
+      : `${eok.toLocaleString("ko-KR")}억`;
+  }
+  return `${v.toLocaleString("ko-KR")}만`;
+}
+
 function formatSlide6PreviewAmountLabel(row: RentRollRowItem): string {
   const rowSt = resolveEffectiveRentRollStatus(row);
   if (rowSt === "unconfirmed") return "미확인";
@@ -94,7 +107,7 @@ function formatSlide6PreviewAmountLabel(row: RentRollRowItem): string {
   if (rowSt === "jeonse") {
     const depVal =
       resolveRentRollRowAmountState(row, "deposit") === "entered"
-        ? `${(row.depositManwon ?? 0).toLocaleString("ko-KR")}만`
+        ? formatCompactDepositOrRentKo(row.depositManwon ?? 0)
         : "미입력";
     return `전세 ${depVal}`;
   }
@@ -103,13 +116,18 @@ function formatSlide6PreviewAmountLabel(row: RentRollRowItem): string {
   if (depState !== "entered" && rentState !== "entered") {
     return "금액 미입력";
   }
+  const depVal = row.depositManwon ?? 0;
   const depText =
-    depState === "entered" ? `${(row.depositManwon ?? 0).toLocaleString("ko-KR")}` : "미입력";
+    depState === "entered"
+      ? depVal >= 10_000
+        ? formatCompactDepositOrRentKo(depVal)
+        : `${depVal.toLocaleString("ko-KR")}`
+      : "미입력";
   const rentText =
     rentState === "entered"
-      ? `${(row.monthlyRentManwon ?? 0).toLocaleString("ko-KR")}`
+      ? `${(row.monthlyRentManwon ?? 0).toLocaleString("ko-KR")}만`
       : "미입력";
-  return `${depText}/${rentText}만`;
+  return `${depText}/${rentText}`;
 }
 
 function formatSlide6ModalDepositCell(row: RentRollRowItem): string {
@@ -911,7 +929,7 @@ export function ImSlideVisualCard({
             >
               {slide.summary}
             </p>
-            {(semanticId === "03" ||
+            {((semanticId === "03" && !/연면적/.test(String(slide.summary || ""))) ||
               (semanticId === "05" && Boolean(zoning)) ||
               semanticId === "07") && (
               <div className="flex items-center gap-1.5 pt-0.5">

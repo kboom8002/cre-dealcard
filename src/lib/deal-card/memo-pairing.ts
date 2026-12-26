@@ -621,6 +621,34 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
   };
 }
 
+export function sumMemoDepositAndJeonseManwon(memoText: string): number {
+  const text = String(memoText ?? "").trim();
+  if (!text) return 0;
+  const segments = text
+    .split(/\n+|\/|;|,(?!\d{3}\b)/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  let total = 0;
+  for (const seg of segments) {
+    const depMatches = Array.from(
+      seg.matchAll(
+        /(?:전세보증금|임대보증금|보증금|전세|(?<=\s|^)보(?=\s*\d))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+      ),
+    );
+    for (const dm of depMatches) {
+      const rawToken = dm[1].trim();
+      const parsed =
+        parseLooseKoreanAmountManwon(rawToken) ??
+        (() => {
+          const plain = parseFloat(rawToken.replace(/,/g, ""));
+          return Number.isFinite(plain) && plain > 0 && plain < 1000000 ? Math.round(plain) : null;
+        })();
+      if (parsed && parsed > 0) total += parsed;
+    }
+  }
+  return total;
+}
+
 function parseLooseKoreanAmountManwon(rawAmt: string): number | null {
   const s = rawAmt.replace(/,/g, "").trim();
   let total = 0;
@@ -1234,16 +1262,22 @@ export function parseMemoIntoCard4(
   const hasCompletionHandover = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(text);
 
   const candidatePoints: string[] = [];
-  // 1) 다층 임대 매물: 1층 월세만 읽지 않고 전 층 합산 월세 및 업종 분산·역 도보 분을 최우선 배치
+  const hasRentFreeInMemo = /렌트프리|무상\s*임대|임대료\s*면제/.test(text);
+  // 1) 다층 임대 매물: 1층 월세만 읽지 않고 전 층 합산 월세 및 업종 분산·역 도보 분을 최우선 배치 (렌트프리 존재 시 잔금일 전액 수령 단정 금지)
   if (hasMultiFloorRent && !isCaGatedPrimeAsset) {
     const sumBand = formatBandedMonthlyRent(rentSumInfo.totalMonthlyRentManwon);
     candidatePoints.push(
-      repairDealCardLine(`잔금일부터 계약 월세 합계 ${sumBand} 수령`, {
-        max: DEAL_CARD_ONE_LINE_POINT_MAX,
-      }),
+      repairDealCardLine(
+        hasRentFreeInMemo
+          ? `계약 월세 합계 ${sumBand}, 일부 무상임대`
+          : `계약 월세 합계 ${sumBand}`,
+        {
+          max: DEAL_CARD_ONE_LINE_POINT_MAX,
+        },
+      ),
     );
     if (rentSumInfo.tenantCategories.length >= 2) {
-      const catLine = `${rentSumInfo.tenantCategories.slice(0, 4).join("·")} 업종 분산 운영`;
+      const catLine = `${rentSumInfo.tenantCategories.slice(0, 4).join("·")} 층별 임차 운영`;
       candidatePoints.push(
         repairDealCardLine(catLine, { max: DEAL_CARD_ONE_LINE_POINT_MAX }),
       );
@@ -1301,7 +1335,7 @@ export function parseMemoIntoCard4(
       }
     }
     if (hasCompletionHandover) {
-      const immediateUseLine = repairDealCardLine("퇴거 대기 없이 사옥 즉시 입주 가능", {
+      const immediateUseLine = repairDealCardLine("잔금 시 전층 인도 조건", {
         max: DEAL_CARD_ONE_LINE_POINT_MAX,
       });
       if (immediateUseLine && !candidatePoints.includes(immediateUseLine)) {
@@ -1400,12 +1434,19 @@ export function parseMemoIntoCard4(
       };
 
   const memoHasJeonse = /전세\s*[\d,.]+\s*(?:억|만)/.test(text);
+  const totalDepositAndJeonseMan = sumMemoDepositAndJeonseManwon(text);
   if (memoHasJeonse) {
     const hasJeonseInCandidates = candidatePoints.some((pt) =>
       /전세|월세\s*전환/.test(pt),
     );
     if (!hasJeonseInCandidates) {
-      const constraintLine = "전세 층 포함, 만기 후 월세 전환 여지";
+      const depBand =
+        totalDepositAndJeonseMan >= 10000
+          ? formatBandedDeposit(totalDepositAndJeonseMan)
+          : "";
+      const constraintLine = depBand
+        ? `보증금·전세 ${depBand}, 전세·월세 혼재`
+        : "전세와 월세 계약 혼재";
       if (candidatePoints.length >= 2) {
         candidatePoints.splice(2, 0, constraintLine);
       } else {
@@ -1553,7 +1594,7 @@ export function parseMemoIntoCard4(
       next = /^주차\s*\d+대(?:\s*이상)?$/.test(rest) ? `${rest} 확보` : rest;
     }
     if (hHasFullHandover && /^잔금\s*시\s*전\s*층\s*명도/.test(next)) {
-      return "퇴거 대기 없이 사옥 즉시 입주 가능";
+      return "잔금 시 전층 인도 조건";
     }
     return next;
   };
@@ -2224,7 +2265,11 @@ export function ensureMemoLeaseConstraintsInPoints(
     return nextPts;
   }
 
-  const constraintLine = "전세 층 포함, 만기 후 월세 전환 여지";
+  const depSum = sumMemoDepositAndJeonseManwon(text);
+  const depBand = depSum >= 10000 ? formatBandedDeposit(depSum) : "";
+  const constraintLine = depBand
+    ? `보증금·전세 ${depBand}, 전세·월세 혼재`
+    : "전세와 월세 계약 혼재";
   const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
   if (bareScaleIdx >= 0) {
     nextPts[bareScaleIdx] = constraintLine;

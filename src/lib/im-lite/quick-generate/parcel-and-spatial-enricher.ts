@@ -122,7 +122,10 @@ export async function enrichParcelsAndSpatialContext(params: {
     candidateAllPnus.length === 1 &&
     resolvedPnu &&
     /^\d{19}$/.test(resolvedPnu) &&
-    (hasExplicitMultiLotHint || (process.env.NODE_ENV !== 'test' && !process.env.VITEST))
+    (hasExplicitMultiLotHint ||
+      (!(Number(landAreaSqmInput) > 0) &&
+        process.env.NODE_ENV !== 'test' &&
+        !process.env.VITEST))
   ) {
     try {
       const { fetchBuildingAttachedLots } = await import('@/lib/external/building-register-api');
@@ -405,7 +408,7 @@ export async function enrichParcelsAndSpatialContext(params: {
             }
           })().catch(() => {}),
         ]),
-        new Promise((resolve) => setTimeout(resolve, 3000)),
+        new Promise((resolve) => setTimeout(resolve, 4500)),
       ]);
     } catch {
       // Non-blocking spatial/comparable micro-enrichment fallback

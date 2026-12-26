@@ -92,15 +92,69 @@ export function CTALadder({
 
   return (
     <>
-      {/* Strictly Two Fixed Primary Buttons: [전화로 물어보기] [자세한 제안서 받아보기] */}
+      {isVerified && (
+        <p
+          role="status"
+          data-testid="public-dealcard-request-receipt"
+          className="mt-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-[max(15px,0.875rem)] font-bold text-emerald-900 break-keep"
+        >
+          자료 요청을 접수했어요. 담당 중개사가 확인할 예정입니다.
+        </p>
+      )}
+
+      {hasValidPhone && (() => {
+        const phoneDigits = cleanPhone.replace(/\D/g, "");
+        const isMobilePhone = /^01[016789]\d{7,8}$/.test(phoneDigits);
+        return (
+        <div
+          data-testid="public-dealcard-micro-actions"
+          className={`grid gap-2 pt-0.5 ${isMobilePhone ? "grid-cols-2" : "grid-cols-1"}`}
+        >
+          {isMobilePhone && (
+          <a
+            href={`sms:${cleanPhone}`}
+            data-testid="public-dealcard-sms-link"
+            onClick={() =>
+              trackTeaserCta(teaserConfigId, fp, "cta_click", {
+                action: "sms_inquiry",
+              })
+            }
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
+          >
+            <span>💬 문자 문의 남기기</span>
+          </a>
+          )}
+          <button
+            type="button"
+            data-testid="public-dealcard-copy-phone-btn"
+            onClick={async () => {
+              trackTeaserCta(teaserConfigId, fp, "cta_click", {
+                action: "copy_phone",
+              });
+              const formatted = formatKrPhoneInput(cleanPhone);
+              const ok = await copyText(formatted);
+              if (ok) {
+                toast.success(`담당 중개사 연락처(${formatted})를 복사했습니다.`);
+              } else {
+                toast.error(COPY_FAILED_MESSAGE);
+              }
+            }}
+            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
+          >
+            <span>📋 연락처 복사</span>
+          </button>
+        </div>
+        );
+      })()}
+
+      {/* Strictly Two Sticky Primary Buttons placed in natural flow after TrustLine so statutory info is NEVER occluded */}
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`fixed bottom-0 left-0 right-0 z-40 border-t border-slate-300/90 bg-white/95 backdrop-blur-md px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.12)] transition-all duration-200 ${
+        className={`sticky bottom-0 z-40 -mx-3.5 mt-1.5 border-t border-slate-300/90 bg-white/95 backdrop-blur-md px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.10)] transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >
-        <div className="max-w-[420px] mx-auto grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
         {hasValidPhone ? (
           <PhoneActionButton
             phone={brokerPhone}
@@ -148,63 +202,7 @@ export function CTALadder({
             <span>자세한 제안서 받아보기</span>
           </button>
         )}
-        </div>
       </div>
-
-      {isVerified && (
-        <p
-          role="status"
-          data-testid="public-dealcard-request-receipt"
-          className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center text-[max(15px,0.875rem)] font-bold text-emerald-900 break-keep"
-        >
-          자료 요청을 접수했어요. 담당 중개사가 확인할 예정입니다.
-        </p>
-      )}
-
-      {hasValidPhone && (() => {
-        const phoneDigits = cleanPhone.replace(/\D/g, "");
-        const isMobilePhone = /^01[016789]\d{7,8}$/.test(phoneDigits);
-        return (
-        <div
-          data-testid="public-dealcard-micro-actions"
-          className={`grid gap-2 pt-2 ${isMobilePhone ? "grid-cols-2" : "grid-cols-1"}`}
-        >
-          {isMobilePhone && (
-          <a
-            href={`sms:${cleanPhone}`}
-            data-testid="public-dealcard-sms-link"
-            onClick={() =>
-              trackTeaserCta(teaserConfigId, fp, "cta_click", {
-                action: "sms_inquiry",
-              })
-            }
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
-          >
-            <span>💬 문자 문의 남기기</span>
-          </a>
-          )}
-          <button
-            type="button"
-            data-testid="public-dealcard-copy-phone-btn"
-            onClick={async () => {
-              trackTeaserCta(teaserConfigId, fp, "cta_click", {
-                action: "copy_phone",
-              });
-              const formatted = formatKrPhoneInput(cleanPhone);
-              const ok = await copyText(formatted);
-              if (ok) {
-                toast.success(`담당 중개사 연락처(${formatted})를 복사했습니다.`);
-              } else {
-                toast.error(COPY_FAILED_MESSAGE);
-              }
-            }}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-2 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
-          >
-            <span>📋 연락처 복사</span>
-          </button>
-        </div>
-        );
-      })()}
 
       {/* Lightweight Contact Gate Modal */}
       <ContactGateModal

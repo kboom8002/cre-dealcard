@@ -400,11 +400,11 @@ export async function POST(req: NextRequest) {
   })();
   const effectiveParkingSpaces = parkingSpaces > 0 ? parkingSpaces : memoParkingFallback;
   const effectiveHandoverNote =
-    (typeof handoverNote === 'string' && handoverNote.trim()) ||
+    (typeof handoverNote === 'string' && handoverNote.trim().replace(/전\s+층/g, '전층')) ||
     (/잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(linkedMemoText)
-      ? '잔금 시 전 층 명도'
+      ? '잔금 시 전층 명도'
       : /전\s*층\s*명도\s*완료/.test(linkedMemoText)
-        ? '전 층 명도 완료'
+        ? '전층 명도 완료'
         : handoverNote);
 
   const {
@@ -472,7 +472,7 @@ export async function POST(req: NextRequest) {
       const { resolveAddress } = await import('@/lib/external/address-resolver');
       const liveGeo = await Promise.race([
         resolveAddress(cleanPrimaryAddr),
-        new Promise<null>((r) => setTimeout(() => r(null), 2000)),
+        new Promise<null>((r) => setTimeout(() => r(null), 4500)),
       ]);
       if (liveGeo) {
         if (!resolvedPnu && liveGeo.pnu) resolvedPnu = liveGeo.pnu;

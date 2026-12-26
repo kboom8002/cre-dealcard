@@ -22,6 +22,7 @@ export interface AdvisorSignatureCardProps {
   containerTestId?: string;
   statutoryTestId?: string;
   officeAddressTestId?: string;
+  compact?: boolean;
   actionSlot?: React.ReactNode;
   footerSlot?: React.ReactNode;
 }
@@ -49,6 +50,7 @@ export function AdvisorSignatureCard({
   containerTestId,
   statutoryTestId = 'broker-statutory-disclosure',
   officeAddressTestId,
+  compact = false,
   actionSlot,
   footerSlot,
 }: AdvisorSignatureCardProps) {
@@ -89,10 +91,16 @@ export function AdvisorSignatureCard({
   return (
     <div
       data-testid={containerTestId}
-      className="bg-white border border-slate-300 border-t-[3px] border-t-[#0F172A] rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5 shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere]"
+      className={`bg-white border border-slate-300 border-t-[3px] border-t-[#0F172A] rounded-2xl flex flex-col shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere] ${
+        compact ? 'p-3 sm:p-4 gap-2' : 'p-4 sm:p-5 gap-3.5'
+      }`}
     >
       {/* Top Eyebrow & Credential Row */}
-      <div className="flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 pb-2.5">
+      <div
+        className={`flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 ${
+          compact ? 'pb-1.5' : 'pb-2.5'
+        }`}
+      >
         <span className="text-[15px] font-bold text-slate-700 tracking-tight">
           {eyebrowLabel}
         </span>
@@ -104,19 +112,19 @@ export function AdvisorSignatureCard({
       </div>
 
       {/* Advisor Seal + Identity */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="relative shrink-0">
             {brokerAvatarUrl ? (
               <img
                 src={brokerAvatarUrl}
                 alt={safeBrokerName}
-                className="w-12 h-12 rounded-full object-cover border-2 border-[#0F172A] shadow-xs"
+                className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full object-cover border-2 border-[#0F172A] shadow-xs`}
               />
             ) : (
               <div
                 aria-hidden="true"
-                className="w-12 h-12 rounded-full bg-[#0F172A] border-2 border-[#FBBF24] flex items-center justify-center shadow-xs"
+                className={`${compact ? 'w-10 h-10' : 'w-12 h-12'} rounded-full bg-[#0F172A] border-2 border-[#FBBF24] flex items-center justify-center shadow-xs`}
               >
                 <span className="text-base font-extrabold text-white tracking-tight">
                   {monogram}
@@ -126,16 +134,16 @@ export function AdvisorSignatureCard({
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="text-lg font-extrabold text-[#0F172A] tracking-tight break-keep">
+            <p className={`${compact ? 'text-base' : 'text-lg'} font-extrabold text-[#0F172A] tracking-tight break-keep leading-tight`}>
               {safeBrokerName}
             </p>
             {safeOfficeName && (
-              <p className="text-[15px] font-semibold text-slate-700 mt-0.5 break-keep">
+              <p className="text-[15px] font-semibold text-slate-700 mt-0.5 break-keep leading-tight">
                 {safeOfficeName}
               </p>
             )}
             {cleanSpecialty && (
-              <p className="text-[15px] text-slate-600 mt-0.5 break-keep font-medium">
+              <p className="text-[15px] text-slate-600 mt-0.5 break-keep font-medium leading-tight">
                 {cleanSpecialty}
               </p>
             )}
@@ -146,13 +154,13 @@ export function AdvisorSignatureCard({
       </div>
 
       {closingLine && closingLine.trim().length > 0 && (
-        <p className="rounded-xl bg-[#F8FAFC] border-l-[3px] border-l-[#0F172A] px-3.5 py-2.5 text-[15px] font-medium text-slate-800 leading-relaxed break-keep">
+        <p className="rounded-xl bg-[#F8FAFC] border-l-[3px] border-l-[#0F172A] px-3.5 py-2 text-[15px] font-medium text-slate-800 leading-relaxed break-keep">
           {closingLine.trim()}
         </p>
       )}
 
       {hasVerifiedStats && (
-        <div className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-slate-700 pt-2 border-t border-slate-200 tabular-nums">
+        <div className="flex flex-wrap items-center gap-2 text-[15px] font-medium text-slate-700 pt-1.5 border-t border-slate-200 tabular-nums">
           {showResponseGuarantee && (
             <span>평균 {responseGuaranteeHours}시간 내 답변</span>
           )}
@@ -166,10 +174,10 @@ export function AdvisorSignatureCard({
       )}
 
       {hasExplicitStatutoryTrigger && statutory.hasAny && (
-        <div className="rounded-xl bg-[#F8FAFC] border border-slate-200 px-3.5 py-3">
+        <div className={`rounded-xl bg-[#F8FAFC] border border-slate-200 ${compact ? 'px-3 py-2' : 'px-3.5 py-3'}`}>
           <dl
             data-testid={statutoryTestId}
-            className="grid grid-cols-1 gap-y-2 text-[15px] text-slate-900 tabular-nums"
+            className={`grid grid-cols-1 ${compact ? 'gap-y-1' : 'gap-y-2'} text-[15px] text-slate-900 tabular-nums`}
           >
             {(statutory.phone
               ? statutory.items

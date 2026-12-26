@@ -297,6 +297,7 @@ export interface DealCardCraftCheckInput {
 export interface ImCraftCheckInput {
   kind: "im";
   coverTitle?: string;
+  hasRentFree?: boolean;
   highlights: ReadonlyArray<{
     title: string;
     body: string;
@@ -353,6 +354,60 @@ function checkNewsletterZeroSlopSlot(
       quote: hit,
       reason: "순수 기사 본문(zoneA) 안에 독자 행동 지침('검토할 때는 ~대조해야 합니다')이 섞여 기사 리드의 완결성을 해쳤습니다.",
       suggestedPattern: "독자 행동 조언은 zoneB로만 보내고, zoneA는 100% 시장 사건·수치·원인 서술로만 마감",
+    });
+  }
+  if (/과반(?:을|이)?\s*넘/u.test(s)) {
+    const hit = s.match(/과반(?:을|이)?\s*넘[었는어다습가-힣]*/u)?.[0] ?? "과반을 넘";
+    defects.push({
+      code: "CRAFT_PLEONASM_GWABAN",
+      slot,
+      quote: hit,
+      reason: "'과반'에 이미 '절반을 넘는다'는 뜻이 들어 있어 '과반을 넘다'는 한국어 겹말입니다.",
+      suggestedPattern: "'절반을 넘었다', '62.0%를 차지했다', 또는 '과반을 차지했다'로 표기",
+    });
+  }
+  if (/심의한\s*안건\s*\d+\s*건을?\s*모두\s*(?:수정)?가결/u.test(s)) {
+    const hit = s.match(/심의한\s*안건\s*\d+\s*건을?\s*모두\s*(?:수정)?가결/u)?.[0] ?? s.slice(0, 32);
+    defects.push({
+      code: "CRAFT_ADMIN_AGENDA_COUNT_FILLER",
+      slot,
+      quote: hit,
+      reason: "독자의 투자 판단과 무관한 위원회 전체 안건 수('심의한 안건 9건을 모두 수정가결') 행정 사족이 들어갔습니다.",
+      suggestedPattern: "행정 안건 총수 대신 해당 사업지의 연면적·용적률·공공기여·준공 목표 등 핵심 사업 수치를 서술",
+    });
+  }
+  if (slot.endsWith(".zoneA") && /\([^()\n]{12,60}\s*기준\)\s*[.。]/u.test(s)) {
+    const hit = s.match(/\([^()\n]{12,60}\s*기준\)\s*[.。]/u)?.[0] ?? s.slice(-40);
+    defects.push({
+      code: "CRAFT_INLINE_PAREN_FOOTNOTE",
+      slot,
+      quote: hit,
+      reason: "기사 문장 끝에 긴 괄호 각주('(... 실적·면적 기준).')가 붙어 신문 문장 호흡을 해쳤습니다.",
+      suggestedPattern: "괄호 각주 대신 '롯데물산 집계 기준 2025년 오피스 공실률은 0%대였습니다'처럼 자연스러운 본문 주어·관형절로 풀어서 서술",
+    });
+  }
+  if (slot.endsWith(".zoneB") && /실거래[·ㆍ\s]*호가\s*대조표에서/u.test(s)) {
+    const hit = s.match(/실거래[·ㆍ\s]*호가\s*대조표에서/u)?.[0] ?? "실거래·호가 대조표에서";
+    defects.push({
+      code: "CRAFT_UNPROVIDED_TABLE_REFERENCE",
+      slot,
+      quote: hit,
+      reason: "독자가 갖고 있지 않은 '실거래·호가 대조표에서' 확인하라고 지시해 바로 실행하기 어렵습니다.",
+      suggestedPattern: "'중개인에게 인근 유사 규모 실거래 내역을 요청해 ~을 비교하십시오' 또는 실제 공적 서류(지구단위계획 결정도서·임대차계약서)를 지정",
+    });
+  }
+  if (
+    slot.endsWith(".zoneB") &&
+    /매출\s*연동\s*임대(?:료|차)/u.test(s) &&
+    !/(?:조항|특약|조건|방식)이\s*있(?:다면|는\s*경우)/u.test(s)
+  ) {
+    const hit = s.match(/[^.!?]{0,20}매출\s*연동\s*임대(?:료|차)[^.!?]{0,20}/u)?.[0] ?? "매출 연동 임대료";
+    defects.push({
+      code: "CRAFT_UNQUALIFIED_TURNOVER_RENT",
+      slot,
+      quote: hit,
+      reason: "30억~300억 일반 상가·근생 빌딩은 확정 보증금·고정 월세가 대부분인데 단서 없이 백화점·쇼핑몰식 '매출 연동 임대료'를 전제했습니다.",
+      suggestedPattern: "1~2층 리테일 업종의 고정 월세 부담 능력·외국인 유입 동선을 점검하거나, 반드시 '매출 연동 특약이 있는 매장이라면' 단서를 명시",
     });
   }
   if (isHeadlineSlot && CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test(s)) {
@@ -471,6 +526,29 @@ export function evaluateEditorialCraftHardBlocks(
         suggestedPattern: "구체적 손익·수급 변화 동사 또는 실물 결과로 종결",
       });
     }
+    const WEAK_CAPTION_OR_TENTATIVE_TAIL_RE =
+      /(?:(?:비중|거래액|매출)[^…,:]*%\s*기록|일괄\s*매각도?\s*검토|(?:공실률|비중|점유율)\s*\d+(?:\.\d+)?%(?:대)?|%\s*로\s*가장\s*많았다)$/;
+    if (WEAK_CAPTION_OR_TENTATIVE_TAIL_RE.test(coverTitle)) {
+      defects.push({
+        code: "CRAFT_WEAK_CAPTION_HEADLINE_TAIL",
+        slot: "cover.title",
+        quote: coverTitle,
+        reason: "표지 제목이 실적표 캡션('~% 기록')이나 곁가지 유보어('~일괄 매각도 검토')로 약하게 닫혔습니다.",
+        suggestedPattern: "본사건 중심 능동 동사·명사 마감(예: '절반 넘었다', '두 동 한꺼번에 매물로')",
+      });
+    }
+    input.cards.forEach((c, ci) => {
+      const ch = String(c.headline ?? "").trim();
+      if (WEAK_CAPTION_OR_TENTATIVE_TAIL_RE.test(ch)) {
+        defects.push({
+          code: "CRAFT_WEAK_CAPTION_HEADLINE_TAIL",
+          slot: `cards[${ci}].headline`,
+          quote: ch,
+          reason: "카드 제목이 실적표 캡션('~% 기록')이나 곁가지 유보어('~일괄 매각도 검토')로 약하게 닫혔습니다.",
+          suggestedPattern: "본사건 중심 능동 동사·명사 마감(예: '절반 넘었다', '준공 전 매물로')",
+        });
+      }
+    });
 
     // R6.2: 표지 vs 1번 카드 첫머리 중복·이중 말줄임표 차단 + 제목 수치 본문 증명
     const extractQuantTokens = (s: string): string[] => {
@@ -888,7 +966,52 @@ export function evaluateEditorialCraftHardBlocks(
           slot: `highlights[${idx}].body`,
           quote: body.slice(-36),
           reason: "투자 포인트 카드가 매물 장점 대신 매수자에게 숙제를 떠넘기는 문장('~검토해야 합니다/~필요합니다')으로 끝났습니다.",
-          suggestedPattern: "'~임차 수요를 확보했습니다', '~수익을 더 높일 수 있습니다', '~철거 부담이 적어 신축 전환에 유리합니다'처럼 장점 결론으로 마감",
+          suggestedPattern: "'~임차 구성입니다', '~수익을 더 높일 수 있습니다', '~신축 계획을 수립합니다'처럼 완결 설명문으로 마감",
+        });
+      }
+      if (/지상\s*\d+\s*층[^.·—\n]{0,16}신축부지/u.test(title)) {
+        defects.push({
+          code: "CRAFT_IM_DEV_TEARDOWN_MISLABEL",
+          slot: `highlights[${idx}].title`,
+          quote: title,
+          reason: "철거 대상 기존 건물의 층수·연면적을 '지상 N층 약 M평 신축부지'로 적어 부지 면적이나 신축 규모로 오독됩니다.",
+          suggestedPattern: "'기존 지상 2층 건물(연면적 약 60평)'처럼 철거 대상 기존 건물 현황임을 명확히 표기",
+        });
+      }
+      if (/확인된\s*용적률/u.test(`${title} ${body}`)) {
+        defects.push({
+          code: "CRAFT_IM_FAR_OVERCLAIM",
+          slot: `highlights[${idx}].body`,
+          quote: "확인된 용적률",
+          reason: "용도지역의 법정 용적률 상한을 필지별 도로·일조·지구단위계획 검증 없이 '확인된 용적률'로 단정했습니다.",
+          suggestedPattern: "'일반상업지역(법정 용적률 상한 800%)'으로 표기하고 전면 도로 폭·지구단위계획 제한 대조 안내",
+        });
+      }
+      if (/철거\s*부담이?\s*(?:비교적\s*)?(?:낮|적|없|가볍)/u.test(`${title} ${body}`)) {
+        const hit =
+          `${title} ${body}`.match(/철거\s*부담이?\s*(?:비교적\s*)?(?:낮|적|없|가볍)[가-힣]*/u)?.[0] ??
+          "철거 부담";
+        defects.push({
+          code: "CRAFT_IM_DEMOLITION_COST_OVERCLAIM",
+          slot: `highlights[${idx}].body`,
+          quote: hit,
+          reason: "철거 견적서 없이 기존 건물의 철거 비용·부담이 낮다고 임의 단정했습니다.",
+          suggestedPattern: "기존 건물의 층수·연면적 사실만 적고 철거 견적과 명도 일정을 확인해 신축 계획을 세운다고 서술",
+        });
+      }
+      if (
+        input.hasRentFree &&
+        /잔금일(?:부터|과\s*동시에)[^.]{0,32}(?:수령|수취|입금)/u.test(`${title} ${body}`)
+      ) {
+        const hit =
+          `${title} ${body}`.match(/잔금일(?:부터|과\s*동시에)[^.]{0,32}(?:수령|수취|입금)/u)?.[0] ??
+          title;
+        defects.push({
+          code: "CRAFT_IM_RENTFREE_RECEIPT_OVERCLAIM",
+          slot: `highlights[${idx}].title`,
+          quote: hit,
+          reason: "무상임대(렌트프리) 조건이 포함된 매물인데 잔금일부터 계약 월세 전액을 수령한다고 단정했습니다.",
+          suggestedPattern: "'계약 월세 합계 X원 · 무상임대 N개월'로 표기하고 실투자 수익률과 렌트프리 반영 시 수익률을 함께 안내",
         });
       }
     });
@@ -1099,7 +1222,7 @@ export function buildEditorialCraftRepairUserPrompt(params: {
   return [
     `[산출물 종류] ${params.kind}`,
     `\n[잠긴 원천 팩트 (여기 없는 숫자·지명·당사자·조건 추가 절대 금지)]\n${params.lockedFactsSummary}`,
-    `\n[Craft 4.0 반려 결함 목록 — 아래 슬롯을 집중 개작하십시오]\n${JSON.stringify(params.defects, null, 2)}`,
+    `\n[Craft 4.0 반려 결함 목록 — 아래 슬롯을 집중 개작하십시오]\n${JSON.stringify(params.defects)}`,
     `\n[현재 초안 JSON]\n${params.draftJson}`,
     `\n위 결함을 모두 해소한 최종 JSON만 반환하십시오.`,
   ].join("\n");

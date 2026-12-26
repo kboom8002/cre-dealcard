@@ -25,6 +25,7 @@ import {
 } from '@/lib/deal-card/copy-limits';
 import {
   bandPublicSpecClauseForBlindCard,
+  sumMemoDepositAndJeonseManwon,
   sumMemoMonthlyRentManwon,
 } from '@/lib/deal-card/memo-pairing';
 import type { DealCardPointAxis } from '@/lib/deal-card/ai-copy-schema';
@@ -86,6 +87,11 @@ export function finalizeDealCardCopyLine(
       const b = Math.max(100, Math.floor(totalMan / 100) * 100);
       derivedBandedTokens.push(`${b.toLocaleString('ko-KR')}만원대`);
     }
+  }
+  const depSumCtx = sumMemoDepositAndJeonseManwon(opts.factContext);
+  if (depSumCtx >= 10000) {
+    const depEok = Math.floor(depSumCtx / 10000);
+    derivedBandedTokens.push(`${depEok}억대`);
   }
   const augmentedFactContext =
     derivedBandedTokens.length > 0
@@ -209,8 +215,21 @@ export function finalizeDealCardCopyLine(
       .replace(/임대(?:수익)?형\s+임대(?:수익)?형/g, '임대수익형')
       .replace(/빌딩\s+빌딩/g, '빌딩');
   }
-  // 3-LLM 3/3 합의: 로봇 합성 조어('업종분산 임대형') 교정 및 중심 명사('빌딩/사옥') 복원, 원문 '도보 N분' 보존
-  line = line.replace(/업종\s*분산\s*임대(?:수익)?형(?:\s*빌딩)?/g, '다층 임대수익형 빌딩');
+  // 3-LLM 3/3 합의: 로봇 합성 조어('업종분산 임대형', '다업종 분산 빌딩') 교정 및 중심 명사('빌딩/사옥') 복원, 원문 '도보 N분' 보존
+  line = line
+    .replace(/업종\s*분산\s*임대(?:수익)?형(?:\s*빌딩)?/g, '다층 임대수익형 빌딩')
+    .replace(/다업종\s*분산\s*(빌딩|근생빌딩|근생)/g, '다층 수익형 $1');
+  if (!opts.isHeadline && /렌트프리|무상\s*임대|임대료\s*면제/.test(opts.factContext)) {
+    line = line
+      .replace(/^잔금일(?:부터|과\s*동시에)\s*/g, '')
+      .replace(/\s*수령$/g, '');
+    if (/계약\s*월세|월\s*임대료|월세/.test(line) && !/무상\s*임대|렌트프리/.test(line)) {
+      const withRf = `${line}, 일부 무상임대`;
+      if (Array.from(withRf).length <= DEAL_CARD_LINE_MAX) {
+        line = withRf;
+      }
+    }
+  }
   if (opts.isHeadline) {
     line = line.replace(
       /([가-힣0-9]{2,6}역)\s+(\d{1,2}분)(?=\s|$)/g,

@@ -227,22 +227,22 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
             : `${derivedRegion} 신축부지 — 접면 도로 여건과 허용 건축 규모를 중심으로 신축 기획을 진행할 부지입니다.`;
     const devPt2 =
       effectiveLandSqm > 0
-        ? `대지 약 ${Math.round(canonicalLandPyeong).toLocaleString('ko-KR')}평${devLandPerPy > 0 ? `(평당 ${devLandPerPy.toLocaleString('ko-KR')}만 원)` : ''} — 토지 가치 중심으로 매입해 신축을 통한 자산 가치 상승을 기대할 수 있습니다.`
-        : `${derivedRegion} 토지 중심 매입 구조 — 신축 기획을 통해 토지 활용 가치를 극대화하기 좋습니다.`;
+        ? `대지 ${effectiveLandSqm.toLocaleString('ko-KR')}㎡(약 ${Math.round(canonicalLandPyeong).toLocaleString('ko-KR')}평${devLandPerPy > 0 ? ` · 평당 ${devLandPerPy.toLocaleString('ko-KR')}만 원` : ''}) — 전면 도로 폭과 지구단위계획 기준을 대조해 허용 건축 규모를 산정하는 토지 매물입니다.`
+        : `${derivedRegion} 토지 중심 매입 구조 — 용도지역과 접면 도로 조건을 기준으로 신축 규모를 산정하는 부지입니다.`;
     const devPt3 =
       effectiveGfaSqm > 0
-        ? `소규모 기존 ${effectiveFloorsAbove > 0 ? `${effectiveFloorsAbove}층 ` : ''}건물(${effectiveGfaSqm.toLocaleString('ko-KR')}㎡) — 기존 건물 규모가 작아 철거 부담이 적고 명도 후 빠르게 신축 착공으로 전환하기 유리합니다.`
-        : `철거 부담이 적은 신축부지 — 인허가 직후 신속하게 신축 착공 일정을 추진할 수 있습니다.`;
+        ? `기존 ${effectiveFloorsAbove > 0 ? `지상 ${effectiveFloorsAbove}층 ` : ''}건물(연면적 ${effectiveGfaSqm.toLocaleString('ko-KR')}㎡) — 기존 건물 철거 견적과 명도 일정을 확인한 뒤 신축 착공 일정을 세우는 구성입니다.`
+        : `기존 건물 현황 및 명도 일정 확인 — 철거 범위와 인허가 일정을 함께 점검해 신축 계획을 수립합니다.`;
     synthesizedPoints = [devPt1, devPt2, devPt3];
   } else if (isOwnerPosture) {
     const handoverRaw = String(handoverNote || existingSsot?.handover_note || '').trim();
     const ownerPt1 = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(`${handoverRaw} ${contextText}`)
-      ? '잔금 지급과 동시에 전 층 인도 — 기존 임차인 퇴거 지연 없이 잔금일에 맞춰 사옥 입주 일정을 잡을 수 있습니다.'
+      ? '잔금 시 전층 명도 조건 — 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 사옥 입주 일정을 잡는 조건입니다.'
       : /명도\s*완료/.test(`${handoverRaw} ${contextText}`)
-        ? '전 층 명도 완료 사옥 — 일정 조율 직후 단독 사옥 인테리어와 입주를 진행할 수 있습니다.'
+        ? '전층 명도 완료 사옥 — 일정 조율 직후 단독 사옥 인테리어와 입주를 진행할 수 있습니다.'
         : handoverRaw
-          ? `사옥 인도 조건(${handoverRaw}) — 매도인과 합의된 인도 시점에 맞춰 본사 이전 일정을 계획할 수 있습니다.`
-          : '전 층 사옥 입주 일정 협의 — 매도인 협의를 통해 사옥 이전과 명도 일정을 조율할 수 있습니다.';
+          ? `사옥 인도 조건(${handoverRaw}) — 매도인과 합의된 인도 시점에 맞춰 본사 이전 일정을 계획하는 조건입니다.`
+          : '전층 사옥 입주 일정 협의 — 매도인 협의를 통해 사옥 이전과 명도 일정을 조율할 수 있습니다.';
     const scaleParts: string[] = [];
     if (effectiveFloorsBelow > 0 && effectiveFloorsAbove > 0) {
       scaleParts.push(`지하 ${effectiveFloorsBelow}층~지상 ${effectiveFloorsAbove}층`);
@@ -254,8 +254,8 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     }
     const ownerPt2 =
       scaleParts.length > 0
-        ? `${scaleParts.join(' · ')} 단독 사옥 규모 — 건물 전체를 한 회사가 단독으로 사용하며 업무·회의 공간을 독립적으로 배치할 수 있습니다.`
-        : `${derivedRegion} 단독 사옥 공간 구성 — 법인 본사 실사용에 맞춰 층별 업무 공간을 독립적으로 구성할 수 있습니다.`;
+        ? `${scaleParts.join(' · ')} 단독 사옥 규모 — 건물 전체를 한 회사가 단독으로 사용하며 업무·회의 공간을 독립적으로 배치하는 규모입니다.`
+        : `${derivedRegion} 단독 사옥 공간 구성 — 법인 본사 실사용에 맞춰 층별 업무 공간을 독립적으로 구성합니다.`;
     const effectiveParking =
       parkingSpaces > 0
         ? parkingSpaces
@@ -265,7 +265,7 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
           })();
     const ownerPt3 =
       stationWalkPhrase && effectiveParking > 0
-        ? `${stationWalkPhrase}, 주차 ${effectiveParking}대 확보 — 역세권 도보 통근 여건과 함께 사옥 운영을 위한 차량 ${effectiveParking}대 주차 설비를 갖추고 있습니다.`
+        ? `${stationWalkPhrase} · 주차 ${effectiveParking}대 — 역세권 도보 통근 여건과 차량 ${effectiveParking}대 주차 설비를 함께 갖춘 입지입니다.`
         : stationWalkPhrase
           ? `${stationWalkPhrase} 통근 입지 — 지하철 도보권에 위치해 임직원 출퇴근과 외부 고객 내방 동선이 편리합니다.`
           : effectiveParking > 0
@@ -717,7 +717,13 @@ export function buildSsotSummaryAndPptxSections(params: {
     elevator_count: elevators,
     main_usage:
       rawMainPurposeInput ||
-      (canonicalUse === '신축부지' ? (effectiveGfaSqm > 0 ? '기존 건물 (신축 검토 대상)' : '') : canonicalUse) ||
+      (canonicalUse === '신축부지'
+        ? effectiveGfaSqm > 0
+          ? '기존 건물 (신축 검토 대상)'
+          : ''
+        : legacyPosture === 'owner_occupier' || legacyPosture === 'owner_occupied' || /사옥/.test(canonicalUse)
+          ? '업무시설'
+          : canonicalUse) ||
       '근린생활시설',
     ...(memoStationName && memoStationWalkMin
       ? { station_walk_note: `${memoStationName} 도보 ${memoStationWalkMin}분` }
@@ -807,13 +813,22 @@ export function buildSsotSummaryAndPptxSections(params: {
           Boolean(memoStationName && memoStationWalkMin) &&
           (!liveLocationPoi?.nearestStation?.name ||
             String(liveLocationPoi.nearestStation.name).includes(String(memoStationName).replace(/역$/, '')));
+        const memoWalkMaxDistM =
+          memoStationWalkMin && Number(memoStationWalkMin) > 0
+            ? Number(memoStationWalkMin) * 80
+            : 0;
+        const rawPoiDistM = Number(liveLocationPoi?.nearestStation?.distanceM ?? 0);
+        const showConsistentStraightDist =
+          hasSameStationMemo &&
+          rawPoiDistM > 0 &&
+          (memoWalkMaxDistM <= 0 || rawPoiDistM <= memoWalkMaxDistM);
         const transitLine =
           memoStationName && memoStationWalkMin
             ? `- **대중교통 접근성**: ${memoStationName} 도보 ${memoStationWalkMin}분${
-                hasSameStationMemo && liveLocationPoi?.nearestStation?.distanceM != null
-                  ? ` (직선 약 ${Number(liveLocationPoi.nearestStation.distanceM).toLocaleString()}m)`
+                showConsistentStraightDist
+                  ? ` (직선 약 ${rawPoiDistM.toLocaleString()}m)`
                   : ''
-              } 역세권 동선으로 출퇴근 및 방문 접근성이 우수합니다.`
+              } 역세권 동선입니다.`
             : liveLocationPoi?.nearestStation?.name
               ? `- **대중교통 접근성**: ${liveLocationPoi.nearestStation.name}${
                   liveLocationPoi.nearestStation.distanceM != null
@@ -823,17 +838,17 @@ export function buildSsotSummaryAndPptxSections(params: {
                   liveLocationPoi.nearestStation.walkMinutes
                     ? ` (도보 약 ${liveLocationPoi.nearestStation.walkMinutes}분)`
                     : ''
-                } 역세권 동선으로 출퇴근 및 방문 접근성이 우수합니다.`
-              : `- **대중교통 접근성**: 주요 간선도로 및 대중교통 노선 연계 입지로 이동 동선이 편리합니다.`;
+                } 역세권 동선입니다.`
+              : `- **대중교통 접근성**: 주요 간선도로 및 대중교통 노선 연계 입지입니다.`;
         const cleanRoadSuffix =
           resolvedRoadAddress && resolvedRoadAddress !== cleanAddress && !cleanAddress.includes(resolvedRoadAddress)
             ? ` (${resolvedRoadAddress})`
             : '';
         const commercialTail = isOwnerSec
-          ? '업무·편의 인프라가 갖춰져 임직원 출퇴근 및 내방객 맞이에 유리합니다.'
+          ? '업무·편의 인프라가 형성된 권역입니다.'
           : isDevSec
-            ? '유동 동선과 도로 접면을 활용한 신축 상가·업무시설 기획에 유리합니다.'
-            : '임차 수요가 견고합니다.';
+            ? '유동 동선과 도로 접면을 갖춘 상업·업무 권역입니다.'
+            : '근린생활·업무 임차 업종이 형성된 권역입니다.';
         const hinterlandLine =
           liveLocationPoi?.poiCounts &&
           Number(liveLocationPoi.poiCounts.cafe || 0) +

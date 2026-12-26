@@ -580,9 +580,11 @@ export async function loadUnifiedRegionalMarketSnapshot(
       return true;
     });
 
-    const normalizeNewsSourceKo = (raw: string | null | undefined): string => {
+    const normalizeNewsSourceKo = (
+      raw: string | null | undefined,
+      articleUrl?: string | null,
+    ): string => {
       const s = String(raw ?? "").trim();
-      if (!s) return "언론 보도";
       const key = s.toUpperCase().replace(/\s+/g, "");
       const map: Record<string, string> = {
         BREAKNEWS: "브레이크뉴스",
@@ -601,8 +603,65 @@ export async function loadUnifiedRegionalMarketSnapshot(
         STRAIGHTNEWS: "스트레이트뉴스",
         HANSBIZ: "한스경제",
         SHINAILBO: "신아일보",
+        MT: "머니투데이",
+        NEWS1: "뉴스1",
+        DEALSITE: "딜사이트",
+        BIZWATCH: "비즈워치",
+        DNEWS: "대한경제",
+        CSTIMES: "컨슈머타임스",
+        NEWSTOF: "뉴스톱",
+        WIKILEAKSKR: "위키리크스한국",
       };
-      return map[key] ?? s;
+      if (map[key]) return map[key]!;
+      const isGenericLabel = !s || /경제[·ㆍ\s]*업계\s*보도|언론\s*보도|^NAVER$/i.test(s);
+      if (isGenericLabel && articleUrl) {
+        try {
+          const host = new URL(articleUrl).hostname.toLowerCase().replace(/^www\./, "");
+          const domainMap: ReadonlyArray<[RegExp, string]> = [
+            [/hankyung\.com/, "한국경제"],
+            [/mk\.co\.kr/, "매일경제"],
+            [/sedaily\.com/, "서울경제"],
+            [/edaily\.co\.kr/, "이데일리"],
+            [/mt\.co\.kr/, "머니투데이"],
+            [/fnnews\.com/, "파이낸셜뉴스"],
+            [/asiae\.co\.kr/, "아시아경제"],
+            [/chosun\.com|chosunbiz\.com/, "조선비즈"],
+            [/heraldcorp\.com|heraldk\.com/, "헤럴드경제"],
+            [/yna\.co\.kr/, "연합뉴스"],
+            [/newsis\.com/, "뉴시스"],
+            [/news1\.kr/, "뉴스1"],
+            [/dealsite\.co\.kr/, "딜사이트"],
+            [/bizwatch\.co\.kr/, "비즈워치"],
+            [/dnews\.co\.kr/, "대한경제"],
+            [/sbs\.co\.kr/, "SBS Biz"],
+            [/segye\.com/, "세계일보"],
+            [/hani\.co\.kr/, "한겨레"],
+            [/joins\.com|joongang\.co\.kr/, "중앙일보"],
+            [/donga\.com/, "동아일보"],
+            [/kmib\.co\.kr/, "국민일보"],
+            [/munhwa\.com/, "문화일보"],
+            [/cstimes\.com/, "컨슈머타임스"],
+            [/newstof\.com/, "뉴스톱"],
+            [/wikileaks-kr\.org/, "위키리크스한국"],
+            [/breaknews\.com/, "브레이크뉴스"],
+            [/hansbiz\.co\.kr/, "한스경제"],
+            [/shinailbo\.co\.kr/, "신아일보"],
+            [/straightnews\.co\.kr/, "스트레이트뉴스"],
+            [/pinpointnews\.co\.kr/, "핀포인트뉴스"],
+            [/ajunews\.com/, "아주경제"],
+            [/etoday\.co\.kr/, "이투데이"],
+            [/Seoul\.go\.kr/i, "서울시"],
+            [/molit\.go\.kr/i, "국토교통부"],
+            [/bok\.or\.kr/i, "한국은행"],
+          ];
+          for (const [re, koName] of domainMap) {
+            if (re.test(host)) return koName;
+          }
+        } catch {
+          // ignore malformed URL
+        }
+      }
+      return s || "언론 보도";
     };
 
     const scoredNews = dedupedNews
@@ -642,7 +701,7 @@ export async function loadUnifiedRegionalMarketSnapshot(
       .map(({ n }) => ({
         id: String(n.id ?? ""),
         title: String(n.title ?? "").trim(),
-        source: normalizeNewsSourceKo(n.source),
+        source: normalizeNewsSourceKo(n.source, n.url),
         url: n.url ? String(n.url) : null,
         summary: String(n.summary ?? "").trim().slice(0, 140),
         publishedAt: String(n.published_at ?? n.created_at ?? asOfIso).slice(0, 10),
