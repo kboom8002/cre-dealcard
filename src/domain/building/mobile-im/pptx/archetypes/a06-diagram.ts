@@ -461,7 +461,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     const targetAddress = input.data?.address || input.data?.resolved_address || areaOrAddress;
     const hasLocationSignal = Boolean(coords || (targetAddress && targetAddress !== '서울'));
     let autoTransitLabels: MacroTransitLabel[] | null = null;
-    if (!mapImg && hasLocationSignal) {
+    if (!mapImg && hasLocationSignal && L.THEME_META.presetId !== 'credeal_basic') {
       try {
         const { generateMacroTransitDiagram } = await import('@/services/macro-transit-engine');
         const transitResult = await generateMacroTransitDiagram({

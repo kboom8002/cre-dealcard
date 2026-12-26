@@ -157,26 +157,30 @@ export function bindBuildingStandardSpecsAndPrice(
       });
       const rawLandPy = Number(ssotBldg.land_area_pyeong || 0);
       const landPy = resolvedUnitAreas.landSqm
-        ? sqmToPyeong(resolvedUnitAreas.landSqm)
-        : (Number.isFinite(rawLandPy) && rawLandPy > 0 ? rawLandPy : 0);
+        ? Math.round(sqmToPyeong(resolvedUnitAreas.landSqm) * 100) / 100
+        : (Number.isFinite(rawLandPy) && rawLandPy > 0 ? Math.round(rawLandPy * 100) / 100 : 0);
       const rawGfaPy = Number(ssotBldg.total_gross_area_pyeong || input.building?.total_area_pyeong || 0);
       const gfaPy = resolvedUnitAreas.gfaSqm
-        ? sqmToPyeong(resolvedUnitAreas.gfaSqm)
-        : (Number.isFinite(rawGfaPy) && rawGfaPy > 0 ? rawGfaPy : 0);
+        ? Math.round(sqmToPyeong(resolvedUnitAreas.gfaSqm) * 100) / 100
+        : (Number.isFinite(rawGfaPy) && rawGfaPy > 0 ? Math.round(rawGfaPy * 100) / 100 : 0);
 
       const fmtPerPy = (manwonPerPy: number): string => {
         if (!Number.isFinite(manwonPerPy) || manwonPerPy <= 0) return '';
         const roundedMan = Math.round(manwonPerPy);
         if (roundedMan >= 10_000) {
-          return `${(manwonPerPy / 10_000).toFixed(2)}억/평 (${roundedMan.toLocaleString()}만 원)`;
+          const eok = Math.floor(roundedMan / 10_000);
+          const rem = roundedMan % 10_000;
+          return rem > 0
+            ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원/평`
+            : `${eok.toLocaleString('ko-KR')}억 원/평`;
         }
-        return `${roundedMan.toLocaleString()}\u00A0만원/평`;
+        return `${roundedMan.toLocaleString('ko-KR')}만 원/평`;
       };
 
       if (Number.isFinite(askManwon) && askManwon > 0) {
         const ssotLandPerPy = subjectLandPricePerPyeongManwon(ssotBldg, input.doc.body);
-        const unitPrice = ssotLandPerPy ?? (landPy > 0 ? Math.round(askManwon / landPy) : 0);
-        const gfaUnitPrice = gfaPy > 0 ? Math.round(askManwon / gfaPy) : 0;
+        const unitPrice = ssotLandPerPy ?? (landPy > 0 ? Math.round(Math.round((askManwon * 10_000) / landPy) / 10_000) : 0);
+        const gfaUnitPrice = gfaPy > 0 ? Math.round(Math.round((askManwon * 10_000) / gfaPy) / 10_000) : 0;
         // Rule 34 & Rule 75: 개발형(development)이거나 면적 결측으로 계산 불가할 때만 중개인 메모 토지평당가 오버라이드 허용.
         // 매각차익형(trading)·수익형·사옥형은 매매가÷대지면적(㎡ 정본) 단일 산식으로 A02·A04·A26·A27 전 구간 1원 단위까지 일치시킨다.
         const bldgPosture = String(

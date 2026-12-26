@@ -30,19 +30,19 @@ const PUBLIC_OG_DOC_STATUSES = new Set<string>(['published', ...PUBLIC_IM_DOC_ST
 export const runtime = 'nodejs';
 
 const QUADRANT_TEXT_BASE_STYLE = {
-  fontSize: '72px',
+  fontSize: '64px',
   fontWeight: 800,
-  lineHeight: 1.1,
+  lineHeight: 1.12,
   wordBreak: 'keep-all' as const,
   letterSpacing: '-0.025em',
 };
 
 const QUADRANT_LABEL_STYLE = {
-  fontSize: '58px',
-  fontWeight: 800,
-  letterSpacing: '0.01em',
-  color: '#F8FAFC',
-  marginBottom: '4px',
+  fontSize: '36px',
+  fontWeight: 600,
+  letterSpacing: '0.02em',
+  color: '#94A3B8',
+  marginBottom: '8px',
 };
 
 function compactOgAreaLabel(raw: string): string {
@@ -60,8 +60,8 @@ function getQuadrantFontSize(text: string, defaultSize: 64 | 68 = 64): string {
   if (len > 14) return '44px';
   if (len > 11) return '50px';
   if (len > 8) return '58px';
-  if (len > 6) return '64px';
-  return defaultSize === 68 ? '74px' : '70px';
+  if (len > 6) return defaultSize === 68 ? '68px' : '64px';
+  return defaultSize === 68 ? '78px' : '70px';
 }
 
 function extractRegion(address?: string | null): string {
@@ -604,6 +604,18 @@ export async function GET(
   const displayUse = sanitizeV2Text(use, '-');
   const displayArea = sanitizeV2Text(compactOgAreaLabel(areaLabel), '-');
   const displayPriceBand = sanitizeV2Text(priceBand, '-');
+  const secondaryLandOg = (() => {
+    if (effectiveAreaCard4.disclosurePolicy?.areaMode === 'hidden') return '';
+    if (!/^연면적/.test(displayArea)) return '';
+    const landBandRaw = resolveCard4AreaLabel({
+      posture: 'value_add',
+      landAreaPyung: effectiveAreaCard4.landAreaPyung,
+      disclosurePolicy: { regionLevel: 'dong', areaMode: 'band' },
+    });
+    if (!landBandRaw) return '';
+    const compact = compactOgAreaLabel(landBandRaw).replace(/^(?:토지면적|토지|대지면적)\s*/, '대지 ');
+    return sanitizeV2Text(compact, '');
+  })();
 
   return new ImageResponse(
     (
@@ -614,7 +626,7 @@ export async function GET(
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '20px 26px',
+          padding: '28px 32px',
           backgroundColor: '#0B1220',
           backgroundImage: 'radial-gradient(circle at 50% 0%, #172554 0%, #0B1220 75%)',
           color: '#FFFFFF',
@@ -733,6 +745,19 @@ export async function GET(
               >
                 {displayArea}
               </span>
+              {secondaryLandOg ? (
+                <span
+                  style={{
+                    fontSize: '28px',
+                    fontWeight: 600,
+                    color: '#94A3B8',
+                    marginTop: '6px',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {secondaryLandOg}
+                </span>
+              ) : null}
             </div>
 
             {/* Quadrant 4: 금액구간 */}

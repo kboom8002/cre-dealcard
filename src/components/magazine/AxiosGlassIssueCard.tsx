@@ -67,12 +67,12 @@ const SIZE_CLASS: Record<AxiosGlassCardSize, { pad: string; title: string; brief
     brief: "text-sm leading-[1.6]",
     chip: "text-sm",
   },
-  // 고객 뷰어: 17/18px 2줄 제목(44자 한도) + 15px 3줄 상세 해설(74자 한도) · 모바일 여백 절약
+  // 고객 뷰어: --reader-font-size 및 rem(21px 시니어 확대) 연동 비례 스케일링으로 제목 > 핵심숫자 > 본문 위계 영구 고정
   viewer: {
-    pad: "p-4 sm:p-5",
-    title: "text-[17px] sm:text-[18px] leading-[1.4]",
-    brief: "text-[15px] leading-[1.58]",
-    chip: "text-sm",
+    pad: "p-4 sm:p-5 lg:p-6",
+    title: "text-[max(18.5px,1.18rem)] sm:text-[max(20px,1.22rem)] lg:text-[23px] leading-[1.36]",
+    brief: "text-[15.5px] lg:text-[18px] leading-[1.62]",
+    chip: "text-[14px]",
   },
 };
 
@@ -198,12 +198,12 @@ export function AxiosGlassIssueCard({
           {v115.kpiItems.length > 0 && (
             <div
               data-testid="v115-micro-kpi"
-              className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 leading-[1.35]"
+              className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 leading-[1.38]"
             >
               {v115.kpiItems.map((k, kIdx) => (
                 <span
                   key={kIdx}
-                  className="pl-2 text-sm font-bold text-slate-900 tabular-nums"
+                  className="pl-2 text-[max(14.5px,0.92rem)] lg:text-[16.5px] font-bold text-slate-900 tabular-nums"
                   style={{ borderLeft: `3px solid ${kpiBorderColor(k.tone)}` }}
                 >
                   {applyWordJoinerGuard(k.text)}

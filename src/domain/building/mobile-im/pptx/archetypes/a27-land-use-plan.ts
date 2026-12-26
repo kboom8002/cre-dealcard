@@ -951,7 +951,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     plainTextForSim: nationalLawText,
     plainLen: nationalLawText.length,
     weight: 1.05,
-    fontSize: isComfort ? 11.0 : nationalLawText.length > 80 ? 9.6 : 10.0,
+    fontSize: isComfort ? 11.0 : nationalLawText.length > 80 ? 9.3 : nationalLawText.length > 36 ? 9.4 : 10.0,
     bold: true,
   });
 
@@ -1046,7 +1046,8 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     });
   }
 
-  const planValSafeW = (leftW - 1.98 - 0.30) / 1.08;
+  const planLabelColW = 1.86;
+  const planValSafeW = (leftW - planLabelColW - 0.24) / 1.08;
   const maxPlanBottomY = planEntries.length >= 3 ? 5.38 : 5.20;
   const availPlanH = Math.max(1.12, maxPlanBottomY - planTableY);
   let planBottomActual = planTableY;
@@ -1082,7 +1083,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             border: cellBorder,
             align: 'left' as const,
             valign: 'middle' as const,
-            margin: [4, 7, 4, 7] as [number, number, number, number],
+            margin: [4, 6, 4, 6] as [number, number, number, number],
           },
         },
         {
@@ -1096,8 +1097,8 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             border: cellBorder,
             align: 'left' as const,
             valign: 'middle' as const,
-            lineSpacingMultiple: 1.45,
-            margin: [6, 11, 6, 11] as [number, number, number, number],
+            lineSpacingMultiple: 1.40,
+            margin: [5, 8, 5, 8] as [number, number, number, number],
           },
         },
       ];
@@ -1107,7 +1108,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       x: leftX,
       y: planTableY,
       w: leftW,
-      colW: [1.98, leftW - 1.98],
+      colW: [planLabelColW, leftW - planLabelColW],
       rowH: rowHeights,
     });
   }
@@ -1355,10 +1356,60 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
   });
 
   // ─────────────────────────────────────────────────────────────
-  // 우측: 지적도·용도지역도 이미지 + 조건부 복합용도 비율 콜아웃 + 하단 범례
+  // 우측: 지적도·용도지역도 이미지 + 지도 하단 분리형 복합용도 비율 패널 + 하단 범례 (지적도 폴리곤·20m 축척 가림 0%)
   // ─────────────────────────────────────────────────────────────
+  const resolvedShares = normalizeZoningShares(
+    d.zoningShares ||
+      d.landUseConfirm?.zoningShares ||
+      d.body?.landUseConfirm?.zoningShares ||
+      d.enrichment?.landUsePlan?.zoningShares,
+    Number(
+      d.ssot?.land_area_sqm ||
+        d.building?.land_area_sqm ||
+        d.enrichment?.landUsePlan?.landArea ||
+        0,
+    ) || undefined,
+  );
+  let shareCalloutLines: string[] = [];
+  if (resolvedShares && resolvedShares.length >= 2) {
+    const shareLines = resolvedShares.slice(0, 3).map((z: ZoningShareItem) => {
+      const pctStr = Number(z.sharePct).toFixed(1);
+      if (z.totalAreaSqm && z.totalAreaSqm > 0) {
+        const partArea = fmtNum(Math.round((z.totalAreaSqm * Number(z.sharePct)) / 100), 0);
+        return `• ${z.zone}: 총 대지면적 ${fmtNum(z.totalAreaSqm, 0)}㎡ 중 ${pctStr}% 구성 (${partArea}㎡)`;
+      }
+      return `• ${z.zone}: ${pctStr}%`;
+    });
+    const rawParcelsForBox = Array.isArray(d.body?.parcels) ? (d.body.parcels as any[]) : [];
+    const parcelBreakdown = rawParcelsForBox.length >= 2
+      ? `필지 구성: ${rawParcelsForBox.slice(0, 4).map((p: any) => {
+          const a = Number(p?.areaSqm ?? p?.areaM2 ?? 0);
+          const z = String(p?.zoning ?? '').replace(/지역$/, '');
+          return a > 0 ? `${Math.round(a)}㎡${z ? `(${z})` : ''}` : '';
+        }).filter(Boolean).join(' · ')}`
+      : '';
+    const ratioSummary = resolvedShares
+      .slice(0, 3)
+      .map((z: ZoningShareItem) => `${z.zone} ${Number(z.sharePct).toFixed(1)}%`)
+      .join(' / ');
+    const baseCalloutLines =
+      rawParcelsForBox.length >= 2 && parcelBreakdown
+        ? [...shareLines, parcelBreakdown]
+        : [...shareLines, `비율 구성: ${ratioSummary}`];
+    shareCalloutLines = d.article84Note?.summary
+      ? [...baseCalloutLines, String(d.article84Note.summary)]
+      : baseCalloutLines;
+  }
+
   const mapY = 1.48;
-  const mapH = 4.46;
+  const sharePanelH =
+    shareCalloutLines.length > 0
+      ? Math.min(1.02, 0.18 + shareCalloutLines.length * 0.18)
+      : 0;
+  const mapH =
+    sharePanelH > 0
+      ? Number((4.46 - sharePanelH - 0.08).toFixed(2))
+      : 4.46;
 
   s.addShape(input.pres.ShapeType.rect, {
     x: rightX,
@@ -1476,70 +1527,36 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     });
   }
 
-  // 조건부: 2개 이상 용도지역에 걸친 필지일 때만 비율 콜아웃 표시
-  const resolvedShares = normalizeZoningShares(
-    d.zoningShares ||
-      d.landUseConfirm?.zoningShares ||
-      d.body?.landUseConfirm?.zoningShares ||
-      d.enrichment?.landUsePlan?.zoningShares,
-    Number(
-      d.ssot?.land_area_sqm ||
-        d.building?.land_area_sqm ||
-        d.enrichment?.landUsePlan?.landArea ||
-        0,
-    ) || undefined,
-  );
-  if (resolvedShares && resolvedShares.length >= 2) {
-    const shareLines = resolvedShares.slice(0, 3).map((z: ZoningShareItem) => {
-      const pctStr = Number(z.sharePct).toFixed(1);
-      if (z.totalAreaSqm && z.totalAreaSqm > 0) {
-        const partArea = fmtNum(Math.round((z.totalAreaSqm * Number(z.sharePct)) / 100), 0);
-        return `• ${z.zone}: 총 대지면적 ${fmtNum(z.totalAreaSqm, 0)}㎡ 중 ${pctStr}% 구성 (${partArea}㎡)`;
-      }
-      return `• ${z.zone}: ${pctStr}%`;
-    });
-    const rawParcelsForBox = Array.isArray(d.body?.parcels) ? (d.body.parcels as any[]) : [];
-    const parcelBreakdown = rawParcelsForBox.length >= 2
-      ? `필지 구성: ${rawParcelsForBox.slice(0, 4).map((p: any) => {
-          const a = Number(p?.areaSqm ?? p?.areaM2 ?? 0);
-          const z = String(p?.zoning ?? '').replace(/지역$/, '');
-          return a > 0 ? `${Math.round(a)}㎡${z ? `(${z})` : ''}` : '';
-        }).filter(Boolean).join(' · ')}`
-      : '';
-    const ratioSummary = resolvedShares
-      .slice(0, 3)
-      .map((z: ZoningShareItem) => `${z.zone} ${Number(z.sharePct).toFixed(1)}%`)
-      .join(' / ');
-    const baseCalloutLines =
-      rawParcelsForBox.length >= 2 && parcelBreakdown
-        ? [...shareLines, parcelBreakdown]
-        : [...shareLines, `비율 구성: ${ratioSummary}`];
-    const calloutLines = d.article84Note?.summary
-      ? [...baseCalloutLines, String(d.article84Note.summary)]
-      : baseCalloutLines;
-    const boxW = Math.min(rightW - 0.28, 4.35);
-    const boxH = Math.min(mapH * 0.44, 0.24 + calloutLines.length * 0.20);
-    const boxX = rightX + rightW - boxW - 0.14;
-    const boxY = mapY + mapH - boxH - 0.12;
-
+  // 조건부: 2개 이상 용도지역에 걸친 필지일 때 지도 캔버스 하단 외부 전용 스트립에 배치 (필지·축척 가림 0%)
+  if (shareCalloutLines.length > 0 && sharePanelH > 0) {
+    const boxY = Number((mapY + mapH + 0.08).toFixed(2));
     s.addShape(input.pres.ShapeType.rect, {
-      x: boxX,
+      x: rightX,
       y: boxY,
-      w: boxW,
-      h: boxH,
+      w: rightW,
+      h: sharePanelH,
       fill: { color: edSpec.surfaceHex },
-      line: { color: C.brass, width: 1.0 },
+      line: { color: C.brass, width: 0.9 },
     });
-    s.addText(calloutLines.join('\n'), {
-      x: boxX + 0.10,
+    s.addShape(input.pres.ShapeType.rect, {
+      x: rightX,
+      y: boxY,
+      w: 0.05,
+      h: sharePanelH,
+      fill: { color: C.brass },
+      line: { color: C.brass, width: 0 },
+    });
+    s.addText(shareCalloutLines.join('\n'), {
+      x: rightX + 0.14,
       y: boxY + 0.04,
-      w: boxW - 0.20,
-      h: boxH - 0.08,
+      w: rightW - 0.24,
+      h: sharePanelH - 0.08,
       fontFace: KR,
       fontSize: isComfort ? 9.8 : 9.0,
       bold: true,
       color: C.ink,
       valign: 'middle',
+      shrinkText: true,
       margin: 0,
     });
   }

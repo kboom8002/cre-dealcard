@@ -469,17 +469,39 @@ export function MagazineView({
               data-testid="monthly-regional-charts-section"
               className="space-y-3"
             >
-              {validMonthlyCharts.length > 0 && (
+              {validMonthlyCharts.length > 0 && (() => {
+                const isLowSampleChart = (c: MonthlyRegionalChart): boolean => {
+                  if (!String(c.chartType || "").startsWith("molit_")) return false;
+                  const pts = Array.isArray(c.series) ? c.series : [];
+                  if (pts.length < 4) return false;
+                  const closed = pts.filter((pt) => !/잠정/.test(pt.label));
+                  const validClosed = closed.filter(
+                    (pt) =>
+                      pt.primaryValue >= 3 &&
+                      Boolean(pt.displaySecondary) &&
+                      !/부족|없음|미산출/.test(pt.displaySecondary ?? ""),
+                  ).length;
+                  return validClosed <= 2 || closed.length - validClosed >= 4;
+                };
+                const drawnGraphCount = validMonthlyCharts.filter((c) => !isLowSampleChart(c)).length;
+                const firstIsLowSample = isLowSampleChart(validMonthlyCharts[0]!);
+                const monthlyHeading =
+                  drawnGraphCount === validMonthlyCharts.length
+                    ? `이달의 주요 시장 그래프 ${validMonthlyCharts.length}선`
+                    : drawnGraphCount > 0
+                      ? `이달의 주요 시장 지표 · 그래프 ${drawnGraphCount}선`
+                      : "이달의 주요 시장 지표 요약";
+                return (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-base font-extrabold text-slate-900">
-                      이달의 주요 시장 그래프 {validMonthlyCharts.length}선
+                      {monthlyHeading}
                     </h2>
                     <span className="text-sm font-semibold text-slate-700">
                       {formatStatRegionLabel(validMonthlyCharts[0]?.regionLabel) || "주요 권역"}
                     </span>
                   </div>
-                  <div className="space-y-3.5">
+                  <div className="space-y-3">
                     {validMonthlyCharts.map((chart, idx) => {
                       const cardEl = (
                         <MonthlyGlassStatCard
@@ -492,7 +514,7 @@ export function MagazineView({
                           sourceTestId={`viewer-monthly-chart-source-${idx}`}
                         />
                       );
-                      if (idx === 1) {
+                      if (idx === 1 && !firstIsLowSample) {
                         const compactHint = chart.highlightMetric?.value
                           ? ` (${chart.highlightMetric.value})`
                           : "";
@@ -510,7 +532,8 @@ export function MagazineView({
                     })}
                   </div>
                 </>
-              )}
+                );
+              })()}
               {data.monthlyDashboard && typeof data.monthlyDashboard === "object" && (
                 <div
                   data-testid="monthly-dashboard-checklist"
@@ -530,9 +553,9 @@ export function MagazineView({
                         <li key={row.categoryCode} className="py-2 flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <span className="font-extrabold text-slate-900">{row.categoryLabel}</span>
-                            <p className="text-slate-700 text-xs mt-0.5">{row.summaryText}</p>
+                            <p className="text-slate-700 text-sm mt-0.5">{row.summaryText}</p>
                           </div>
-                          <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-bold text-slate-900">
+                          <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-sm font-bold text-slate-900">
                             {row.status}{row.metricValue ? ` · ${row.metricValue}` : ""}
                           </span>
                         </li>
@@ -542,8 +565,8 @@ export function MagazineView({
                   {Array.isArray((data.monthlyDashboard as { upcomingSchedule?: unknown }).upcomingSchedule) &&
                     ((data.monthlyDashboard as { upcomingSchedule: Array<{ id: string; dateYmd: string; title: string; certainty?: string }> }).upcomingSchedule).length > 0 && (
                       <div className="border-t border-slate-200 pt-2">
-                        <p className="text-xs font-extrabold text-slate-700 mb-1">앞으로의 일정</p>
-                        <ul className="space-y-1 text-xs text-slate-700">
+                        <p className="text-sm font-extrabold text-slate-700 mb-1">앞으로의 일정</p>
+                        <ul className="space-y-1 text-sm text-slate-700">
                           {((data.monthlyDashboard as { upcomingSchedule: Array<{ id: string; dateYmd: string; title: string; certainty?: string }> }).upcomingSchedule).map((sch) => (
                             <li key={sch.id}>
                               • {sch.dateYmd}: {sch.title}
@@ -698,15 +721,15 @@ export function MagazineView({
       className="min-h-screen w-full bg-[#FAF9F5] text-slate-900"
       style={{ "--accent": accent, "--foreground": "#0F172A" } as React.CSSProperties}
     >
-      <Wrapper id={preview ? undefined : "magazine-main"} data-magazine-viewer-root="" className="mx-auto max-w-[440px] px-4 pb-12 break-keep [overflow-wrap:anywhere] tabular-nums">
+      <Wrapper id={preview ? undefined : "magazine-main"} data-magazine-viewer-root="" className="mx-auto max-w-[440px] md:max-w-[620px] lg:max-w-[700px] px-4 lg:px-6 pb-12 break-keep [overflow-wrap:anywhere] tabular-nums lg:[--reader-font-size:18px] lg:[--reader-line-height:1.68]">
         <style>{`@media print { body, #magazine-main { background: #ffffff !important; color: #000000 !important; max-width: 100% !important; } .no-print { display: none !important; } a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 11px; color: #334155; } }`}</style>
 
-        {/* ── HERO / COVER (PB 웰스 레터 마스트헤드 · 발행주기 · 날짜 · 자연 줄바꿈 제목) ─────────────────── */}
+        {/* ── HERO / COVER (PB 웰스 레터 마스트헤드 · 발행주기 · 날짜 · 글자크기 일체형 유틸리티 바) ─────────────────── */}
         <header
           className={
             coverImageUrl
-              ? "relative mb-5 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-5 pt-7 text-white"
-              : "relative mb-4 overflow-hidden border-b-2 border-[#0F172A] bg-[#FAF9F5] px-1 pb-5 pt-7 text-slate-900"
+              ? "relative mb-4 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-4 pt-5 text-white"
+              : "relative mb-3.5 overflow-hidden border-b-2 border-[#0F172A] bg-[#FAF9F5] px-1 pb-4 pt-5 text-slate-900"
           }
           data-section-id="cover"
         >
@@ -719,27 +742,30 @@ export function MagazineView({
             </>
           )}
 
-          {/* Editorial Masthead Bar */}
-          <div className="relative mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/70 pb-2.5">
-            <span
-              className={
-                coverImageUrl
-                  ? "inline-flex items-center rounded-md bg-white/15 px-2.5 py-0.5 text-sm font-extrabold text-amber-300"
-                  : "inline-flex items-center rounded-md bg-[#0F172A] px-2.5 py-0.5 text-sm font-extrabold text-white"
-              }
-            >
-              {cadenceMastheadLabel}
-            </span>
-            <time
-              dateTime={date}
-              className={
-                coverImageUrl
-                  ? "text-sm font-semibold text-slate-200 tabular-nums"
-                  : "text-sm font-semibold text-slate-700 tabular-nums"
-              }
-            >
-              {dateLabel}
-            </time>
+          {/* Editorial Masthead Bar (날짜 + 글자크기 토글 단일 유틸리티 행 통합) */}
+          <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/70 pb-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span
+                className={
+                  coverImageUrl
+                    ? "inline-flex items-center rounded-md bg-white/15 px-2.5 py-0.5 text-sm font-extrabold text-amber-300 whitespace-nowrap"
+                    : "inline-flex items-center rounded-md bg-[#0F172A] px-2.5 py-0.5 text-sm font-extrabold text-white whitespace-nowrap"
+                }
+              >
+                {cadenceMastheadLabel}
+              </span>
+              <time
+                dateTime={date}
+                className={
+                  coverImageUrl
+                    ? "text-sm font-semibold text-slate-200 tabular-nums whitespace-nowrap"
+                    : "text-sm font-semibold text-slate-700 tabular-nums whitespace-nowrap"
+                }
+              >
+                {dateLabel}
+              </time>
+            </div>
+            {!preview && <ReaderFontScaleToggle inline />}
           </div>
 
           {/* Clean Break-Keep Title + Market Stance */}
@@ -763,8 +789,8 @@ export function MagazineView({
               title={title}
               className={
                 coverImageUrl
-                  ? "mb-4 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-white"
-                  : "mb-4 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-xl sm:text-2xl font-extrabold leading-snug tracking-tight text-[#0F172A]"
+                  ? "mb-3 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(22px,1.42rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.32] tracking-tight text-white"
+                  : "mb-3 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(22px,1.42rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.32] tracking-tight text-[#0F172A]"
               }
             >
               {Array.isArray(data.coverTitleChunks) && data.coverTitleChunks.length > 0
@@ -774,7 +800,7 @@ export function MagazineView({
                       {cIdx < arr.length - 1 ? " " : null}
                     </React.Fragment>
                   ))
-                : title}
+                : <KoreanSafeText text={title} />}
             </h1>
             {typeof data.coverLead === "string" && data.coverLead.trim().length > 0 && (
               <p
@@ -838,8 +864,6 @@ export function MagazineView({
             )}
           </div>
         </header>
-
-        {!preview && <ReaderFontScaleToggle />}
 
         {isSubscribedViewer && !preview && personalizedInsert && personalizedInsert.trim().length > 0 && (
           <aside

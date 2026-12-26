@@ -65,6 +65,7 @@ export function resolveTenantAndUse(
   },
   opts: { maskSeq?: number } = {},
 ): { tenant: string; use: string; isVacant: boolean; isMasked: boolean } {
+  void opts;
   const clean = (v: unknown) => (v == null ? '' : String(v).trim());
   let name = clean(l.tenant_name) || clean(l.tenant);
   let explicitUse = clean(l.use);
@@ -232,6 +233,37 @@ export function normalizeLeaseExpiryDisplay(raw: unknown): string {
   return s;
 }
 
+const PURE_FLOOR_TOKEN_RE =
+  /^(?:B\s*\d{1,2}|지하\s*\d{1,2}\s*층?|\d{1,2}\s*(?:F|층)?)(?:\s*[~～\-–]\s*(?:B\s*\d{1,2}|지하\s*\d{1,2}\s*층?|\d{1,2}\s*(?:F|층)?))?\s*(?:F|층)?$/i;
+
+function canonFloorToken(s: string): string {
+  return s
+    .replace(/\s+/g, '')
+    .replace(/지하(\d+)층?/gi, 'B$1')
+    .replace(/(\d+)(?:F|층)/gi, '$1F')
+    .replace(/[～–\-]/g, '~')
+    .toUpperCase();
+}
+
+function mergeFloorAndUnitLabel(flr: string, unit: string): string {
+  if (!flr) return unit || '-';
+  if (!unit || flr.includes(unit)) return flr;
+  if (PURE_FLOOR_TOKEN_RE.test(flr) && PURE_FLOOR_TOKEN_RE.test(unit) && /(?:F|층)$/i.test(unit)) {
+    const cf = canonFloorToken(flr);
+    const cu = canonFloorToken(unit);
+    if (cf === cu) {
+      return /층$/.test(unit) ? unit : flr;
+    }
+    if (cu.includes('~') && cu.startsWith(`${cf.replace(/F$/, '')}~`)) {
+      return unit;
+    }
+    if (cf.includes('~') && cf.startsWith(`${cu.replace(/F$/, '')}~`)) {
+      return /층$/.test(flr) ? flr : flr.replace(/F$/i, '층');
+    }
+  }
+  return `${flr} ${unit}`;
+}
+
 export function bindRentRollTable(
   doc: { body: Record<string, any> },
   cleanMarkdown: string,
@@ -273,10 +305,6 @@ export function bindRentRollTable(
       const n = toAmountNum(v);
       return Number.isFinite(n) && n > 0;
     };
-    const isFiniteNonNeg = (v: any) => {
-      const n = toAmountNum(v);
-      return Number.isFinite(n) && n >= 0;
-    };
 
     // 통합계약(계약그룹): 금액은 대표 행에만 기입하므로, 같은 그룹의 금액 없는 행은 '〃'(위와 동일 계약)로 표기해 공란 오독을 막는다.
     // 합계는 '〃' 셀을 숫자로 읽지 않으므로 대표 행 금액만 합산된다 (중복 집계 없음).
@@ -300,7 +328,7 @@ export function bindRentRollTable(
       const hasExplicitFloorPrefix = /^(B\d{1,2}(?!\d)|지하\s*\d{1,2}\s*층|지상|\d{1,2}\s*(?:F|층)|옥탑|옥상|RF|PH)/i.test(rawFlr);
       const floor = (!hasExplicitFloorPrefix && resolvedFlr.unitLabel && resolvedFlr.floor !== '-')
         ? resolvedFlr.combinedLabel
-        : (rawUnit && rawFlr && !rawFlr.includes(rawUnit) ? `${rawFlr} ${rawUnit}` : (rawFlr || rawUnit || '-'));
+        : mergeFloorAndUnitLabel(rawFlr, rawUnit);
       // Pro(7열 '면적' 칼럼): 입력 단위 단일 값 + 단위 꼬리표 ('209.60㎡' / '63.40평'). 면적이 없으면 '-'
       const proArea = formatLeaseAreaFromRow({ sqm: l.area_sqm, pyeong: l.area_pyeong }, areaUnit);
       const areaPyeong = proArea === '-' ? '-' : `${proArea}${stackingAreaSuffix(areaUnit)}`;
@@ -381,7 +409,7 @@ export function bindRentRollTable(
         { sqm: l.exclusive_area_sqm, pyeong: l.exclusive_area_pyeong },
         areaUnit,
       );
-      
+
       return isBasicPreset
         ? [
             floor,
@@ -415,13 +443,23 @@ export function bindRentRollTable(
     const askingManwon = ssot.asking_price_manwon ?? doc.body?.asking_price_manwon;
     const vacancySignal = ssot.vacancy_signal || ssot.vacancy_status;
 
+    const isOwnerOccupiedPosture =
+      doc.body?.identity?.investmentPosture === 'owner_occupied' ||
+      doc.body?.posture === 'owner_occupied' ||
+      doc.body?.posture === 'owner_occupier' ||
+      doc.body?.investment_posture === 'owner_occupied' ||
+      doc.body?.investment_posture === 'owner_occupier';
     const hasConfirmedDeposit =
       depositManwon !== undefined &&
       depositManwon !== null &&
       depositManwon !== '' &&
       Number.isFinite(Number(depositManwon));
-    // ssot에 월세 또는 확인된 보증금(확정 0원 포함) 데이터가 있으면 합성 가능
-    if (monthlyRentKrw || hasConfirmedDeposit) {
+    const hasPositiveIncomeOrDeposit =
+      Boolean(monthlyRentKrw && Number(monthlyRentKrw) > 0) ||
+      (hasConfirmedDeposit && Number(depositManwon) > 0);
+
+    // ssot에 월세 또는 확인된 보증금(사옥형이 아닌 경우 확정 0원 포함) 데이터가 있으면 합성 가능
+    if (hasPositiveIncomeOrDeposit || (!isOwnerOccupiedPosture && hasConfirmedDeposit)) {
       const monthlyRentManwon = monthlyRentKrw ? Math.round(monthlyRentKrw / 10000) : 0;
       const annualRentEok = monthlyRentKrw ? Number((monthlyRentKrw * 12 / 100000000).toFixed(2)) : '-';
       const depNum = hasConfirmedDeposit ? Number(depositManwon) : NaN;
@@ -457,32 +495,48 @@ export function bindRentRollTable(
         result['rentRoll'].tables = [{ headers: ['항목', '금액', '항목', '금액'], rows: summaryRows }];
       }
     }
-    // D45 M-2: 사옥형(owner_occupied)은 월세/보증금 0이어도 공실 현황 합성
-    else if (
-      doc.body?.identity?.investmentPosture === 'owner_occupied' ||
-      doc.body?.posture === 'owner_occupied' ||
-      doc.body?.posture === 'owner_occupier' ||
-      doc.body?.investment_posture === 'owner_occupied' ||
-      doc.body?.investment_posture === 'owner_occupier'
-    ) {
-      const vacantMatch = cleanMarkdown.match(/(\d+)\s*개?\s*층?\s*공실/);
-      const vacantCount = vacantMatch ? parseInt(vacantMatch[1]) : 0;
-      const floorLeases = doc.body?.floor_leases ?? [];
-      const totalFloors = floorLeases.length || parseInt(String(ssot.floors_above ?? 0)) || 0;
-      const occupiedFloors = totalFloors - vacantCount;
-
-      const summaryRows: string[][] = [
-        ['사용 현황', '자가 사용 (사옥)', '총 층수', `${totalFloors}개 층`],
-        ['자가 사용', `${occupiedFloors}개 층`, '공실', vacancySignal || `${vacantCount}개 층`],
+    // D45 M-2: 사옥형(owner_occupied)은 5열 사옥 점유 표와 정합되는 R2 10열 단일 전 층 행으로 합성 (4열 요약 표 오정렬 원천 차단)
+    else if (isOwnerOccupiedPosture) {
+      const flAbove = parseInt(String(ssot.floors_above ?? 0), 10) || 0;
+      const flBelow = parseInt(String(ssot.floors_below ?? 0), 10) || 0;
+      const floorRangeLabel =
+        flAbove > 0
+          ? flBelow > 0
+            ? `전 층 (B${flBelow}~${flAbove}F)`
+            : `전 층 (1~${flAbove}F)`
+          : floorLeases.length > 0
+            ? `전 층 (${floorLeases.length}개 층)`
+            : '전 층';
+      const gfaSqmVal = Number(ssot.total_gross_area_sqm ?? doc.body?.total_gross_area_sqm ?? 0);
+      const useVal = String(ssot.main_usage || ssot.asset_type || '업무·근린생활시설').trim();
+      const ownerRow: string[] = [
+        floorRangeLabel,
+        '매도인 자가사용',
+        useVal,
+        Number.isFinite(gfaSqmVal) && gfaSqmVal > 0 ? gfaSqmVal.toFixed(2) : '-',
+        '-',
+        '-',
+        '-',
+        '-',
+        '-',
+        '-',
       ];
-      if (askingManwon) {
-        summaryRows.push(['매각 희망가', `${Number((askingManwon / 10000).toFixed(2))}억 원`, '비고', '즉시 명도 가능']);
-      }
-
-      result['rentRoll'].tableRows = summaryRows;
-      result['rentRoll'].tableHead = ['항목', '내용', '항목', '내용'];
+      const ownerHeaders = [
+        '층',
+        '임차인',
+        '용도',
+        '임대면적(㎡)',
+        '전용면적(㎡)',
+        '보증금(만원)',
+        '월임대료(만원)',
+        '관리비(만원)',
+        '월합계(만원)',
+        '만기일',
+      ];
+      result['rentRoll'].tableRows = [ownerRow];
+      result['rentRoll'].tableHead = ownerHeaders;
       if (!result['rentRoll'].tables?.length) {
-        result['rentRoll'].tables = [{ headers: ['항목', '내용', '항목', '내용'], rows: summaryRows }];
+        result['rentRoll'].tables = [{ headers: ownerHeaders, rows: [ownerRow] }];
       }
     }
   }

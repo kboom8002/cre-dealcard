@@ -388,12 +388,18 @@ export class MobileImPptxRenderer {
           hasCommercialDistrict: !!(enrichment.commercialDistrict),
           hasCadastralMap: !!(enrichment.cadastralMapImage),
           hasFloorPlan: false,
-          hasRentRoll: !!(
-            input.doc.body?.floor_leases?.length 
-            || input.doc.body?.ssot_summary?.monthly_rent_total_krw
-            || input.doc.body?.ssot_summary?.total_deposit_manwon
-            || input.doc.sections?.some((s: any) => s.section_type === 'lease_status')
-          ),
+          hasRentRoll: posture === 'income'
+            ? !!(
+                input.doc.body?.floor_leases?.length
+                || input.doc.body?.ssot_summary?.monthly_rent_total_krw
+                || input.doc.body?.ssot_summary?.total_deposit_manwon
+                || input.doc.sections?.some((s: any) => s.section_type === 'lease_status')
+              )
+            : !!(
+                input.doc.body?.floor_leases?.length
+                || Number(input.doc.body?.ssot_summary?.monthly_rent_total_krw ?? 0) > 0
+                || Number(input.doc.body?.ssot_summary?.total_deposit_manwon ?? 0) > 0
+              ),
           hasStackingPlan: !!(input.doc.body?.floor_leases?.length || input.doc.body?.stackingPlan?.length),
           // 명도 분석(추정): Pro·개발형 전용 — 명도 대상(임대 중 호실)이 있을 때만. Basic 시퀀서는 이 플래그를 읽지 않는다.
           hasEvictionEstimate: posture === 'development' && buildProEvictionData(input.doc.body) !== null,
@@ -577,10 +583,29 @@ export class MobileImPptxRenderer {
           dataMap['cover'].title = sanitizeCoverTitleText(dataMap['cover'].title);
         }
         const rawCoverAsk = Number(ssotCover.asking_price_manwon);
+        const formatCoverAskKo = (manwon: number): string => {
+          const v = Math.round(manwon);
+          if (!Number.isFinite(v) || v <= 0) return '';
+          if (v >= 10_000) {
+            const eok = Math.floor(v / 10_000);
+            const rem = v % 10_000;
+            if (eok >= 10) {
+              return rem > 0
+                ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원`
+                : `${eok.toLocaleString('ko-KR')}억 원`;
+            }
+            return rem > 0
+              ? `${Number((v / 10_000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 원`
+              : `${eok.toLocaleString('ko-KR')}억 원`;
+          }
+          return `${v.toLocaleString('ko-KR')}만 원`;
+        };
         const safeCoverAsk = (Number.isFinite(rawCoverAsk) && rawCoverAsk > 0)
-          ? `${Number((rawCoverAsk / 10000).toFixed(2)).toLocaleString('ko-KR', { maximumFractionDigits: 2 })}억 원`
+          ? formatCoverAskKo(rawCoverAsk)
           : (ssotCover.price_band && !String(ssotCover.price_band).includes('Infinity') ? ssotCover.price_band : '');
         dataMap['cover'].askingPrice = safeCoverAsk;
+        (dataMap['cover'] as any).posture = posture;
+        (dataMap['cover'] as any).cadastralImage = enrichment?.cadastralMapImage ?? input.doc.body?.cadastralImage ?? null;
         const kstTodayIso = new Date(Date.now() + 9 * 3600_000).toISOString();
         const rawDocDate =
           input.doc.body?.approved_at ??

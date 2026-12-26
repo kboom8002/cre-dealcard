@@ -10,6 +10,7 @@ import { formatPyeong, formatSqm } from '@/lib/utils/area-conversion';
 const AREA_LABEL = /면적/;
 const FULL_AREA_VALUE = /^\s*(\d[\d,]*\.\d{3,})\s*㎡\s*\(\s*(?:약\s*)?\d[\d,.]*\s*평\s*\)\s*$/;
 const LONG_DECIMAL_SQM = /(\d[\d,]*\.\d{3,})\s*㎡/g;
+const TWO_DECIMAL_PYEONG_IN_PARENS = /(\(\s*(?:약\s*)?)(\d[\d,]*\.\d{2,})(\s*평\s*\))/g;
 
 export function normalizeAreaValuePrecision(value: string): string {
   const full = FULL_AREA_VALUE.exec(value);
@@ -17,10 +18,19 @@ export function normalizeAreaValuePrecision(value: string): string {
     const v = Number(full[1].replace(/,/g, ''));
     if (Number.isFinite(v) && v > 0) return `${formatSqm(v)}㎡ (${formatPyeong(v, 1)}평)`;
   }
-  return value.replace(LONG_DECIMAL_SQM, (_m, num: string) => {
-    const v = Number(num.replace(/,/g, ''));
-    return Number.isFinite(v) ? `${formatSqm(v)}㎡` : _m;
-  });
+  return value
+    .replace(LONG_DECIMAL_SQM, (_m, num: string) => {
+      const v = Number(num.replace(/,/g, ''));
+      return Number.isFinite(v) ? `${formatSqm(v)}㎡` : _m;
+    })
+    .replace(TWO_DECIMAL_PYEONG_IN_PARENS, (m, pre: string, num: string, suf: string) => {
+      const v = Number(num.replace(/,/g, ''));
+      if (!Number.isFinite(v) || v <= 0) return m;
+      if (Math.abs(v - Math.round(v)) <= 0.05) {
+        return `${pre}${Math.round(v).toLocaleString('ko-KR')}${suf}`;
+      }
+      return m;
+    });
 }
 
 type Row = [string, string, ...unknown[]];

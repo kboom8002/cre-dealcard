@@ -295,7 +295,7 @@ export function deriveBrokerAvailability(body: unknown): BrokerAvailability {
 // 결정론 계산 — 인근 시세 비교
 // ──────────────────────────────────────────────────────────────────
 
-/** 본건 환산 토지평당가(만원/평) = 매매가(만원) ÷ 대지평수. Rule 75에 따라 ㎡ 원천을 최우선 정본으로 변환하여 A02·A04·A26·A27 전 슬라이드 일치 보장. */
+/** 본건 환산 토지평당가(만원/평) = 매매가(만원) ÷ 대지평수(소수 2자리 정본). Rule 75 & 헌법 §3에 따라 Web IM(im-core/facts)과 100% 동일한 산식으로 전 슬라이드·웹 일치 보장. */
 export function subjectLandPricePerPyeongManwon(
   ssot: Record<string, unknown> | null | undefined,
   body?: Record<string, unknown> | null,
@@ -304,9 +304,12 @@ export function subjectLandPricePerPyeongManwon(
   const ask = posNum(s.asking_price_manwon) ?? posNum(body?.asking_price_manwon);
   const sqm = posNum(s.land_area_sqm) ?? posNum((body as any)?.heroCard?.landAreaM2);
   const py = posNum(s.land_area_pyeong);
-  const landPy = (sqm !== undefined ? sqmToPyeong(sqm) : undefined) ?? py;
-  if (ask === undefined || landPy === undefined) return undefined;
-  const unit = Math.round(ask / landPy);
+  const rawLandPy = (sqm !== undefined ? sqmToPyeong(sqm) : undefined) ?? py;
+  if (ask === undefined || rawLandPy === undefined) return undefined;
+  const canonicalLandPy = Math.round(rawLandPy * 100) / 100;
+  if (canonicalLandPy <= 0) return undefined;
+  const unitWon = Math.round((ask * 10_000) / canonicalLandPy);
+  const unit = Math.round(unitWon / 10_000);
   return Number.isFinite(unit) && unit > 0 ? unit : undefined;
 }
 

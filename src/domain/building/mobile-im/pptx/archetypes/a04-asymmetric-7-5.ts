@@ -385,7 +385,16 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
     const photoH = (boxH > 0 ? boxY - 0.15 : boxBottom) - photoTop;
     rightBottomForAlign = boxBottom;
 
-    // 우측 컬럼 전체 높이 기준 건축 매트 프레임 (세로형 사진에서도 좌·우 컬럼 상하단 베이스라인 완벽 일치)
+    // 우측 컬럼 전체 높이 기준 건축 매트 프레임 (캡션 바는 이미지 하단 바깥에 분리 배치하여 이미지 하단 덮임 0px 보장)
+    const effectivePhotoCaption =
+      typeof input.data.photoCaption === 'string' && input.data.photoCaption.trim()
+        ? input.data.photoCaption.trim()
+        : THEME_META.presetId === 'credeal_basic'
+          ? input.data?.isV25
+            ? '대상 자산 외관 현황'
+            : '대상 자산 외관 및 도로 접면 현황'
+          : '';
+    const capBarH = effectivePhotoCaption ? 0.32 : 0;
     const photoBox = { x: rx, y: photoTop, w: rw, h: photoH };
     slide.addShape('rect', {
       x: photoBox.x,
@@ -395,7 +404,13 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       fill: { color: C.tint },
       line: { color: C.line, width: 0.75 },
     });
-    const fitPlan = addImageFit(slide, photoImg.base64, photoBox, photoImg.width, photoImg.height, 'auto');
+    const imgSlot = {
+      x: photoBox.x,
+      y: photoBox.y,
+      w: photoBox.w,
+      h: Math.max(1.8, photoBox.h - capBarH),
+    };
+    const fitPlan = addImageFit(slide, photoImg.base64, imgSlot, photoImg.width, photoImg.height, 'auto');
     slide.addShape('rect', {
       x: fitPlan.drawn.x,
       y: fitPlan.drawn.y,
@@ -403,28 +418,21 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       h: fitPlan.drawn.h,
       line: { color: C.line, width: 0.75 },
     });
-    const effectivePhotoCaption =
-      typeof input.data.photoCaption === 'string' && input.data.photoCaption.trim()
-        ? input.data.photoCaption.trim()
-        : THEME_META.presetId === 'credeal_basic'
-          ? input.data?.isV25
-            ? '대상 자산 외관 현황'
-            : '대상 자산 외관 및 도로 접면 현황'
-          : '';
     if (effectivePhotoCaption) {
       const capFs = editionId === 'heritage_comfort' ? 9.8 : 8.5;
+      const capY = Math.min(photoBox.y + photoBox.h - capBarH, fitPlan.drawn.y + fitPlan.drawn.h);
       slide.addShape('rect', {
         x: fitPlan.drawn.x,
-        y: fitPlan.drawn.y + fitPlan.drawn.h - 0.32,
+        y: capY,
         w: fitPlan.drawn.w,
-        h: 0.32,
-        fill: { color: '0F172A', transparency: 16 },
+        h: capBarH,
+        fill: { color: '0F172A' },
       });
       slide.addText(effectivePhotoCaption, {
         x: fitPlan.drawn.x + 0.12,
-        y: fitPlan.drawn.y + fitPlan.drawn.h - 0.32,
+        y: capY,
         w: Math.max(0.5, fitPlan.drawn.w - 0.24),
-        h: 0.32,
+        h: capBarH,
         fontFace: KR, fontSize: capFs, bold: true, color: 'FFFFFF', valign: 'middle', shrinkText: true, margin: 0,
       });
     }

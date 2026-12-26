@@ -168,7 +168,7 @@ export function computeLocationFourGrades(params: {
     aptHouseholds > 0 ? `${aptHouseholds.toLocaleString('ko-KR')}세대 배후` : '',
   ].filter(Boolean);
   const commercialBasis =
-    commercialParts.slice(0, 2).join(' · ') || '상권·배후 자료 미확보 (현장 확인)';
+    commercialParts.slice(0, 2).join(' · ') || '반경 500m 상권·배후 현장 실사 대상';
   if (commercialPoiCount >= 120 || aptHouseholds >= 2500) commercialAuto = '우수';
   else if (commercialPoiCount >= 35 || aptHouseholds >= 800) commercialAuto = '양호';
   else if (commercialPoiCount > 0 || aptHouseholds > 0) commercialAuto = '보통';
@@ -176,7 +176,7 @@ export function computeLocationFourGrades(params: {
 
   // 4번째 축: 권역 지가·시장 시그널 (한국부동산원 R-ONE 지가변동률 → V-World 개별공시지가 CAGR → 미조회 보수적 안내)
   let marketAuto: LocationGradeLevel = '보통';
-  let marketBasis = '권역 지가 통계 미확보 (실사 확인)';
+  let marketBasis = '권역 공시지가·실거래 현장 대조 대상';
   const roneSeries =
     pnu || sigunguCode || address
       ? getRegionalLandPriceRateSeries({
@@ -228,7 +228,7 @@ export function computeLocationFourGrades(params: {
       else marketAuto = '보완 필요';
     }
   } else {
-    marketBasis = '권역 지가 통계 미확보 (실사 확인)';
+    marketBasis = '권역 공시지가·실거래 현장 대조 대상';
     marketAuto = '확인 필요';
   }
 
@@ -626,8 +626,25 @@ export function buildBasicLocationRightData(
   );
 
   let transitVal = '';
+  const memoWalkNote = String(ssot?.station_walk_note || '').trim();
+  const memoWalkMatch = memoWalkNote.match(/^([가-힣0-9]+역)\s*도보\s*(\d{1,2})\s*분$/);
+  const memoStName = String(ssot?.station_name || memoWalkMatch?.[1] || '').trim();
+  const memoStMin = Number(ssot?.station_walk_min || memoWalkMatch?.[2] || 0);
   if (mergedStations.length > 0) {
     const primary = mergedStations[0];
+    const isSameMemoStation =
+      Boolean(memoStName && memoStMin > 0) &&
+      primary.baseName.replace(/역$/, '') === memoStName.replace(/역$/, '');
+    if (isSameMemoStation) {
+      primary.walkMinutes = memoStMin;
+      const lineTag = primary.lines.length > 0 ? `(${primary.lines.join('·')})` : '';
+      const maxConsistentDist = memoStMin * 80;
+      const distTail =
+        primary.distanceM > 0 && primary.distanceM <= maxConsistentDist
+          ? ` (약 ${Math.round(primary.distanceM)}m)`
+          : '';
+      primary.formattedLabel = `${primary.baseName}${lineTag} 도보 ${memoStMin}분${distTail}`;
+    }
     const parts = [primary.formattedLabel];
     if (mergedStations.length >= 2) {
       const secondary = mergedStations[1];
@@ -636,6 +653,8 @@ export function buildBasicLocationRightData(
       }
     }
     transitVal = parts.join(' · ');
+  } else if (memoStName && memoStMin > 0) {
+    transitVal = `${memoStName} 도보 ${memoStMin}분`;
   }
 
   // 3) 도로·접근성

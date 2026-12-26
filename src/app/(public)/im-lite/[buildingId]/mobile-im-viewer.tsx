@@ -1917,13 +1917,13 @@ export function MobileIMViewer({
 
   return (
     <div
-      className="min-h-screen bg-[#F3F2EE] text-[#0F172A] font-sans selection:bg-[#1D4ED8] selection:text-white pb-36 overflow-x-hidden"
+      className="min-h-screen bg-[#F3F2EE] text-[#0F172A] font-sans selection:bg-[#1D4ED8] selection:text-white pb-[calc(116px+env(safe-area-inset-bottom))] scroll-pb-28 overflow-x-hidden"
       data-testid="mobile-im-viewer"
     >
       {/* ── Top Header Bar & Version Switcher ── */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#CBD5E1] shadow-xs no-print">
-        <div className="max-w-2xl mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="max-w-2xl mx-auto px-3 sm:px-4 py-2 flex flex-nowrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {isBrokerPreview ? (
               <>
                 <Link
@@ -1932,19 +1932,19 @@ export function MobileIMViewer({
                 >
                   ‹ IM
                 </Link>
-                <span className="text-[#CBD5E1]">|</span>
+                <span className="text-[#CBD5E1] shrink-0">|</span>
               </>
             ) : (
-              <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-2.5 py-1 rounded-lg border border-[#BFDBFE] shrink-0">
-                매물 제안서
+              <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-2 py-0.5 rounded-lg border border-[#BFDBFE] shrink-0 whitespace-nowrap">
+                제안서
               </span>
             )}
-            <span className="text-sm font-extrabold text-[#0F172A] truncate max-w-[165px] sm:max-w-[280px]">
+            <span className="text-sm font-extrabold text-[#0F172A] truncate min-w-0 flex-1">
               {headerDisplayTitle}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+          <div className="flex items-center gap-1.5 shrink-0">
             <ReaderFontScaleToggle variant="light" />
 
             {/* Version Switcher Dropdown (Broker Preview Only when real previousVersion exists) */}
@@ -2083,42 +2083,48 @@ export function MobileIMViewer({
           {/* Cover photo or prestige dark slate box locked to dark theme */}
           <div
             data-theme-lock="dark"
-            className="relative w-full min-h-[212px] bg-[#0F172A] border-t-4 border-t-[#FBBF24] rounded-xl flex flex-col items-center justify-center text-white p-6 text-center overflow-hidden tabular-nums"
+            className="relative w-full min-h-[208px] bg-[#0F172A] border-t-4 border-t-[#FBBF24] rounded-xl flex flex-col items-center justify-center text-white px-5 py-6 text-center overflow-hidden tabular-nums"
           >
             {hasRenderableCoverPhoto && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={String(coverPhotoUrl)}
-                alt=""
-                aria-hidden="true"
-                onError={() => setCoverImgFailed(true)}
-                className="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none"
-              />
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={String(coverPhotoUrl)}
+                  alt=""
+                  aria-hidden="true"
+                  onError={() => setCoverImgFailed(true)}
+                  className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-[#0F172A] via-[#0F172A]/82 to-[#0F172A]/68 pointer-events-none"
+                />
+              </>
             )}
             <div className="relative z-10 flex flex-col items-center justify-center max-w-full">
               <span className="inline-flex items-center rounded-md border border-amber-400/45 bg-slate-900/90 px-3 py-0.5 text-sm font-bold tracking-wider text-[#FBBF24] mb-3">
                 매물 제안서
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black leading-snug text-white break-keep [overflow-wrap:anywhere] tabular-nums">
+              <h1 className="text-2xl sm:text-3xl font-black leading-snug text-white break-keep text-balance [overflow-wrap:anywhere] tabular-nums">
                 {coverDisplayTitle}
               </h1>
               {canonicalDisplayAddress &&
                 !String(coverDisplayTitle || "").startsWith(String(canonicalDisplayAddress).trim()) && (
-                  <p className="text-base text-[#CBD5E1] mt-1.5 break-keep [overflow-wrap:anywhere]">
+                  <p className="text-base text-[#E2E8F0] mt-1.5 break-keep [overflow-wrap:anywhere]">
                     {canonicalDisplayAddress}
                   </p>
                 )}
             </div>
           </div>
 
-          <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] sm:grid-cols-2 gap-2.5 pt-2">
-            <div className="p-3 sm:p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-2 gap-2.5 pt-2">
+            <div className="p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0 flex flex-col justify-between">
               <span className="text-sm font-semibold text-[#64748B] block">매매 희망가</span>
-              <strong className="text-lg sm:text-xl font-extrabold text-[#0F172A] tabular-nums whitespace-nowrap">
+              <strong className="text-2xl sm:text-[26px] font-black text-[#0F172A] tabular-nums whitespace-nowrap leading-tight mt-0.5">
                 {priceLabel}
               </strong>
             </div>
-            <div className="p-3 sm:p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0">
+            <div className="p-3.5 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0 flex flex-col justify-between">
               {(() => {
                 const nominalCoverYield = Number(
                   coverSec?.data?.grossYieldPct ?? basicDoc.facts.valuation.grossYieldPct ?? 0,
@@ -2144,11 +2150,11 @@ export function MobileIMViewer({
                       <span className="text-sm font-semibold text-[#64748B] block">
                         {`실투자 수익률${hasVacancyBadge ? " · 일부 공실" : ""}`}
                       </span>
-                      <strong className="text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap">
+                      <strong className="text-2xl sm:text-[26px] font-black text-[#065F46] tabular-nums whitespace-nowrap leading-tight mt-0.5">
                         {`${nominalCoverYield.toFixed(2)}%`}
                       </strong>
                       {useEffectiveCoverYield && (
-                        <span className="block text-sm font-medium text-[#475569] tabular-nums mt-0.5 break-keep">
+                        <span className="block text-[15px] font-bold text-[#047857] tabular-nums mt-1 break-keep">
                           {`렌트프리 반영 시 ${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                         </span>
                       )}
@@ -2171,7 +2177,7 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">대지 평당가</span>
-                      <strong className="text-base sm:text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap tracking-tight">
+                      <strong className="text-xl sm:text-2xl font-black text-[#065F46] tabular-nums whitespace-nowrap tracking-tight leading-tight mt-0.5">
                         {fmtUnitManwonPerPy(Math.round(pricePerPyeongLandWon / 10000))}
                       </strong>
                     </>
@@ -2181,7 +2187,7 @@ export function MobileIMViewer({
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">연면적 평당가</span>
-                      <strong className="text-base sm:text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap tracking-tight">
+                      <strong className="text-xl sm:text-2xl font-black text-[#065F46] tabular-nums whitespace-nowrap tracking-tight leading-tight mt-0.5">
                         {fmtUnitManwonPerPy(Math.round(pricePerPyeongGfaWon / 10000))}
                       </strong>
                     </>
@@ -2428,8 +2434,8 @@ export function MobileIMViewer({
           </div>
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">교통 및 입지 환경</h2>
-          <div className="p-4 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] space-y-2.5">
-            <p className="text-base font-semibold text-[#0F172A] break-keep">
+          <div className="space-y-2.5 border-b border-[#E2E8F0] pb-3.5">
+            <p className="text-base font-semibold text-[#0F172A] break-keep leading-relaxed">
               {String(locationTransport || "").includes(String(canonicalDisplayAddress || ""))
                 ? locationTransport
                 : `${canonicalDisplayAddress} · ${locationTransport}`}
@@ -2453,14 +2459,17 @@ export function MobileIMViewer({
             )}
             {locationPoiList.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {locationPoiList.map((poi, idx) => (
-                  <span
-                    key={idx}
-                    className="px-2.5 py-1 rounded-md bg-white border border-[#CBD5E1] text-sm font-semibold text-[#0F172A]"
-                  >
-                    📍 {poi}
-                  </span>
-                ))}
+                {locationPoiList.map((poi, idx) => {
+                  const isFacilityTag = /주차|승강기|엘리베이터|층|세대/.test(String(poi));
+                  return (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-md bg-[#FAF9F5] border border-[#CBD5E1] text-sm font-semibold text-[#0F172A]"
+                    >
+                      {isFacilityTag ? poi : `📍 ${poi}`}
+                    </span>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2729,39 +2738,43 @@ export function MobileIMViewer({
 
           {cadastralImageUrl && (
             <div
-              className="rounded-md border border-[#CBD5E1] bg-[#FAF9F5] p-3 space-y-2"
+              className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 space-y-2.5"
               data-testid="mobile-im-cadastral-map"
             >
-              <div className="flex items-center justify-between text-sm font-semibold text-[#475569]">
-                <span>지적도 · 토지이용계획</span>
-                <span>{disclosurePolicy.hideAddressDetail ? "비공개 보호" : "토지이음 · V-World"}</span>
+              <div className="flex flex-col min-[420px]:flex-row [[data-font-scale=xlarge]_&]:flex-col min-[420px]:items-center min-[420px]:justify-between gap-1 text-sm font-semibold text-[#475569]">
+                <span className="font-bold text-[#0F172A]">지적도 · 토지이용계획</span>
+                <span className="whitespace-nowrap">{disclosurePolicy.hideAddressDetail ? "비공개 보호" : "토지이음 · V\u2011World"}</span>
               </div>
               {disclosurePolicy.hideAddressDetail ? (
                 <div
                   data-testid="mobile-im-cadastral-blind-notice"
-                  className="rounded border border-slate-300 bg-white px-4 py-6 text-center text-sm font-semibold text-slate-700 break-keep"
+                  className="rounded-lg border border-slate-300 bg-[#FAF9F5] px-4 py-6 text-center text-sm font-semibold text-slate-700 break-keep"
                 >
                   🔒 상세 번지와 원본 지적도는 역추적 방지를 위해 전용 열람 승인 후 제공됩니다.
                 </div>
               ) : cadastralImgFailed ? (
                 <div
                   data-testid="mobile-im-cadastral-fallback"
-                  className="rounded-md border border-[#CBD5E1] bg-white p-4 space-y-2.5 text-left"
+                  className="rounded-lg border border-[#E2E8F0] bg-[#FAF9F5] p-3.5 space-y-3 text-left"
                 >
-                  <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
-                    <span className="text-sm font-extrabold text-[#0F172A]">공적장부 필지 대조 요약</span>
-                    <span className="text-sm font-semibold text-[#1D4ED8] whitespace-nowrap">도면 연계 대기</span>
+                  <div className="flex flex-col items-start gap-1.5 border-b border-[#E2E8F0] pb-2.5">
+                    <span className="inline-flex items-center rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-sm font-bold text-[#1D4ED8] whitespace-nowrap">
+                      도면 연계 대기
+                    </span>
+                    <span className="text-base font-extrabold text-[#0F172A] break-keep">
+                      공적장부 필지 대조 요약
+                    </span>
                   </div>
-                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
                     {!disclosurePolicy.hideAddressDetail && canonicalDisplayAddress && (
-                      <div className="flex items-baseline justify-between gap-2 sm:col-span-2">
-                        <dt className="text-[#64748B] shrink-0">소재지</dt>
-                        <dd className="font-bold text-[#0F172A] text-right break-keep">{canonicalDisplayAddress}</dd>
+                      <div className="flex flex-col gap-0.5 sm:col-span-2">
+                        <dt className="text-[#64748B] font-semibold">소재지</dt>
+                        <dd className="font-bold text-[#0F172A] break-keep">{canonicalDisplayAddress}</dd>
                       </div>
                     )}
                     {Number(landAreaSqm) > 0 && (
-                      <div className="flex items-baseline justify-between gap-2">
-                        <dt className="text-[#64748B] shrink-0">대지면적</dt>
+                      <div className="flex flex-col gap-0.5">
+                        <dt className="text-[#64748B] font-semibold">대지면적</dt>
                         <dd className="font-bold text-[#0F172A] tabular-nums">
                           {disclosurePolicy.hideAddressDetail
                             ? formatBlindAreaBand(landAreaSqm)
@@ -2770,14 +2783,14 @@ export function MobileIMViewer({
                       </div>
                     )}
                     {landZoning && !/확인\s*(?:필요|중|예정)|미확인|^-$/.test(String(landZoning).trim()) && (
-                      <div className="flex items-baseline justify-between gap-2">
-                        <dt className="text-[#64748B] shrink-0">용도지역</dt>
-                        <dd className="font-bold text-[#0F172A] text-right">{landZoning}</dd>
+                      <div className="flex flex-col gap-0.5">
+                        <dt className="text-[#64748B] font-semibold">용도지역</dt>
+                        <dd className="font-bold text-[#0F172A] break-keep">{landZoning}</dd>
                       </div>
                     )}
                     {officialLandPriceWonSqm > 0 && (
-                      <div className="flex items-baseline justify-between gap-2 sm:col-span-2">
-                        <dt className="text-[#64748B] shrink-0">개별공시지가</dt>
+                      <div className="flex flex-col gap-0.5 sm:col-span-2">
+                        <dt className="text-[#64748B] font-semibold">개별공시지가</dt>
                         <dd className="font-bold text-[#0F172A] tabular-nums">
                           {disclosurePolicy.hideAddressDetail
                             ? formatBlindOfficialLandPriceBand(officialLandPriceWonSqm)
@@ -2786,7 +2799,7 @@ export function MobileIMViewer({
                       </div>
                     )}
                   </dl>
-                  <p className="text-sm text-[#475569] leading-snug pt-1 border-t border-[#F1F5F9] break-keep">
+                  <p className="text-sm text-[#475569] leading-relaxed pt-2 border-t border-[#E2E8F0] break-keep">
                     지적도 도면은 토지이음(eum.go.kr)에서 실시간 필지 경계로 확인하실 수 있습니다.
                   </p>
                 </div>
@@ -2973,22 +2986,27 @@ export function MobileIMViewer({
                           </div>
                           {row.rentFreeBadge && (
                             <div>
-                              <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-950">
+                              <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-bold text-amber-950">
                                 {row.rentFreeBadge}
                               </span>
                             </div>
                           )}
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <div className="grid grid-cols-2 items-baseline gap-2 pt-0.5 text-sm tabular-nums">
                             <span className="text-[#475569]">
                               보증금 <strong className="text-[#0F172A]">{row.depCellText === "확인 중" || row.depCellText === "-" ? row.depCellText : `${row.depCellText}만`}</strong>
                             </span>
-                            <span className="text-[#475569]">
-                              월세 <strong className="text-[#1D4ED8]">{row.rentCellText === "확인 중" || row.rentCellText === "-" || row.rentCellText.includes("전세") ? row.rentCellText : `${row.rentCellText}만`}</strong>
+                            <span className="text-[#475569] text-right">
+                              월세{" "}
+                              {row.rentCellText.includes("전세") ? (
+                                <strong className="text-[#0F172A]">— <span className="inline-flex items-center rounded border border-slate-300 bg-slate-100 px-1.5 py-0.2 text-sm font-semibold text-slate-700">전세</span></strong>
+                              ) : (
+                                <strong className="text-[#0F172A]">{row.rentCellText === "확인 중" || row.rentCellText === "-" ? row.rentCellText : `${row.rentCellText}만`}</strong>
+                              )}
                             </span>
-                            {row.expiryLabel !== "-" && (
-                              <span className="text-[#64748B]">만기 {row.expiryLabel}</span>
-                            )}
                           </div>
+                          {row.expiryLabel !== "-" && (
+                            <div className="text-sm text-[#64748B] tabular-nums">만기 {row.expiryLabel}</div>
+                          )}
                         </div>
                       );
                     })
@@ -3033,7 +3051,7 @@ export function MobileIMViewer({
                               <td className="py-2 px-2.5 sm:px-3 text-[#334155] break-keep [overflow-wrap:anywhere]">
                                 <span>{row.useLabel}</span>
                                 {row.rentFreeBadge && (
-                                  <span className="ml-1.5 inline-flex items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-amber-950 whitespace-nowrap">
+                                  <span className="ml-1.5 inline-flex items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950 whitespace-nowrap">
                                     {row.rentFreeBadge}
                                   </span>
                                 )}
@@ -3041,8 +3059,8 @@ export function MobileIMViewer({
                               <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
                                 {row.depCellText}
                               </td>
-                              <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-bold text-[#1D4ED8] whitespace-nowrap">
-                                {row.rentCellText}
+                              <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-bold text-[#0F172A] whitespace-nowrap">
+                                {row.rentCellText.includes("전세") ? "— (전세)" : row.rentCellText}
                               </td>
                               <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums text-[#475569] whitespace-nowrap">{row.expiryLabel}</td>
                             </tr>
@@ -3548,7 +3566,11 @@ export function MobileIMViewer({
                       data-testid="mobile-im-seller-contact"
                       className="pt-2.5 border-t border-[#E2E8F0] text-sm text-[#334155] tabular-nums"
                     >
-                      소유주 {initialDoc.sellerContact.label || "소유주"} ·{" "}
+                      {(() => {
+                        const rawSellerLbl = String(initialDoc.sellerContact.label || "").trim();
+                        if (!rawSellerLbl || rawSellerLbl === "소유주") return "소유주";
+                        return /^소유주/.test(rawSellerLbl) ? rawSellerLbl : `소유주 ${rawSellerLbl}`;
+                      })()}{" "}·{" "}
                       <a
                         href={`tel:${initialDoc.sellerContact.phone.replace(/[^\d+]/g, "")}`}
                         className="font-bold text-[#1D4ED8] hover:underline"

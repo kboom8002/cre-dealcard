@@ -77,7 +77,13 @@ export async function bindLocationSections(
   }
 
   if (dataMap['location']) {
-    dataMap['location'].coordinates = input.doc.body?.coordinates ?? null;
+    const resolvedLocCoords =
+      input.doc.body?.coordinates ??
+      input.doc.body?.ssot_summary?.coordinates ??
+      (input.building?.lat && input.building?.lng
+        ? { lat: Number(input.building.lat), lng: Number(input.building.lng) }
+        : null);
+    dataMap['location'].coordinates = resolvedLocCoords;
     dataMap['location'].mapImageUrl = input.doc.body?.mapImageUrl ?? null;
     dataMap['location'].address = input.doc.body?.ssot_summary?.address ?? input.doc.body?.resolved_address ?? input.doc.body?.address;
     dataMap['location'].areaSignal = input.building?.area_signal ?? input.doc.body?.ssot_summary?.area_signal ?? input.doc.body?.areaSignal;

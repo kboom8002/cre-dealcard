@@ -115,7 +115,7 @@ export function renderVerticalLandPriceChart(
     const barH = Math.max(0.16, plotH * ratio);
     const barY = plotBottom - barH;
     const isLatest = idx === pts.length - 1;
-    const barColor = pt.isNegative ? '94A3B8' : isLatest ? C.brass : (C.navy || C.brand || '1E3A8A');
+    const barColor = pt.isNegative ? '94A3B8' : isLatest ? (C.navy || C.brand || '1E3A8A') : '475569';
 
     slide.addShape('roundRect', {
       x: barX, y: barY, w: barW, h: barH,
@@ -126,7 +126,7 @@ export function renderVerticalLandPriceChart(
 
     slide.addText(pt.formattedLabel, {
       x: slotX + cellPad, y: Math.max(y + 0.22, barY - valLabelH - barLabelGap), w: Math.max(0.18, slotW - cellPad * 2), h: valLabelH,
-      fontFace: NUM, fontSize: valFontSize, bold: true, color: isLatest ? C.brass : C.ink,
+      fontFace: NUM, fontSize: valFontSize, bold: true, color: isLatest ? (C.navy || C.ink) : C.ink,
       align: 'center', valign: 'bottom', shrinkText: true, margin: 0,
     });
 
@@ -373,15 +373,23 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const fmtManwon = (v: number) => {
     if (!isFinite(v) || isNaN(v)) return '0원';
     if (v === 0 && hasExplicitUserNoi) return '0원';
+    const man = Math.round(v / 10_000);
+    if (man >= 100_000) {
+      const eok = Math.floor(man / 10_000);
+      const rem = man % 10_000;
+      return rem > 0
+        ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원`
+        : `${eok.toLocaleString('ko-KR')}억 원`;
+    }
     if (v >= 100_000_000) {
-      const eokRounded = Math.round((v / 100_000_000) * 100) / 100;
+      const eokRounded = Math.round((v / 100_000_000) * 10) / 10;
       const isWholeEok = Math.abs(eokRounded - Math.round(eokRounded)) < 1e-6;
       return `${eokRounded.toLocaleString('ko-KR', {
         minimumFractionDigits: isWholeEok ? 0 : 1,
-        maximumFractionDigits: isWholeEok ? 0 : 2,
+        maximumFractionDigits: isWholeEok ? 0 : 1,
       })}억 원`;
     }
-    return `${Math.round(v / 10000).toLocaleString()}만 원`;
+    return `${man.toLocaleString('ko-KR')}만 원`;
   };
 
   // ── 0으로 나누기 방어 ──
@@ -525,12 +533,21 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const formulaSubH = planSummary ? 0.22 : 0;
   const secondaryRowH = 0.28;
   const captionH = stabCaption ? 0.34 : 0;
+  const rawRentFreePct = Number(d.rentFreeEffectiveYieldPct ?? 0);
+  const hasRentFreeYield =
+    !isDualYield &&
+    !hasTrueStabilized &&
+    Number.isFinite(rawRentFreePct) &&
+    rawRentFreePct > 0 &&
+    numCapRate > 0 &&
+    Math.abs(rawRentFreePct - numCapRate) >= 0.01;
   const heroCostSubH = !isDualYield && !hasTrueStabilized ? 0.18 : 0;
   const yieldBgH =
     boxPad * 2 +
     primaryRowH +
     formulaSubH +
     heroCostSubH +
+    (hasRentFreeYield ? secondaryRowH : 0) +
     (hasExplicitUserNoi ? secondaryRowH : 0) +
     (inclOther != null ? secondaryRowH : 0) +
     (hasStabilized ? secondaryRowH + captionH : 0);
@@ -716,6 +733,19 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       yRowY += heroCostSubH;
     }
 
+    if (hasRentFreeYield) {
+      slide.addText('렌트프리 반영 시', {
+        x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
+        color: 'E2E8F0', fontFace: KR, fontSize: isComfort ? 10.2 : 9.8, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+      });
+      slide.addText(fmtFixed(rawRentFreePct, 2, '%'), {
+        x: yValX, y: yRowY, w: yValW, h: secondaryRowH,
+        color: 'F8FAFC', fontFace: NUM, fontSize: 15, bold: true,
+        align: 'right', valign: 'middle', margin: 0,
+      });
+      yRowY += secondaryRowH;
+    }
+
     if (hasExplicitUserNoi) {
       slide.addText('순영업소득 환원율 (운영비 차감)', {
         x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
@@ -788,10 +818,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const fmtPyeongPrice = (wonPerPyeong: number): string => {
     if (!Number.isFinite(wonPerPyeong) || wonPerPyeong <= 0) return '-';
     const manPerPy = Math.round(wonPerPyeong / 10_000);
-    if (wonPerPyeong >= 100_000_000) {
-      return `${(wonPerPyeong / 100_000_000).toFixed(2)}억/평 (${manPerPy.toLocaleString()}만 원)`;
+    if (manPerPy >= 10_000) {
+      const eok = Math.floor(manPerPy / 10_000);
+      const rem = manPerPy % 10_000;
+      return rem > 0
+        ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원/평`
+        : `${eok.toLocaleString('ko-KR')}억 원/평`;
     }
-    return `${manPerPy.toLocaleString()}만 원/평`;
+    return `${manPerPy.toLocaleString('ko-KR')}만 원/평`;
   };
 
   // ── 좌측 카드 하단 요약 스트립: 실투자금 비중 · 연면적 평당가/회수배수 (좌·우 카드 내부 밀도 완벽 균형) ──
@@ -979,7 +1013,8 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     });
 
     // ── 상단 KPI 2셀: 대지 평당 매매가 + 권역 최근 5년 지가변동률 ──
-    const askingPerLandPyeong = landAreaSqm > 0 && askingPrice > 0 ? (askingPrice / landAreaSqm) * SQM_RATIO : 0;
+    const canonLandPyForStrip = landAreaSqm > 0 ? Math.round((landAreaSqm / SQM_RATIO) * 100) / 100 : 0;
+    const askingPerLandPyeong = canonLandPyForStrip > 0 && askingPrice > 0 ? Math.round(askingPrice / canonLandPyForStrip) : 0;
     const blindLandDisp = typeof d.blindLandUnitLabel === 'string' && d.blindLandUnitLabel.trim() ? d.blindLandUnitLabel.trim() : '';
     const stripY = chartY + 0.40;
     const stripH = 0.56;

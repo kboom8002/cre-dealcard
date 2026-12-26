@@ -2,7 +2,7 @@
  * 수익률(yieldFormula)·요약(summary) 섹션 데이터 바인더
  * W4: prepareDeck 에서 원문 그대로 이동(로직 변경 없음). 호출 순서는 pptx-renderer.ts 의 prepareDeck 이 보장한다.
  */
-import { buildYieldSetFromBody } from '../../yield-set';
+import { buildYieldSetFromBody, computeRentFreeEffectiveYield } from '../../yield-set';
 import { summarizeLeaseOccupancy } from '../../lease-vacancy';
 import { summarizeParcels } from '../../parcel-input';
 import { resolveDisplayAreas } from './display-areas';
@@ -66,6 +66,19 @@ export function bindYieldFormulaSection(
 
     const capRateAsIs = yieldSet.grossYieldNetOfDeposit ?? (hasSsotYield ? fin!.grossYieldOnEquity : fallbackCapRateAsIs);
     const capRateStabilized = yieldSet.stabilized?.value;
+    const rfSummaryForYield = computeRentFreeEffectiveYield({
+      floorLeases: leasesForYield,
+      askingPriceKrw: askKrw,
+      depositKrw: rawDepositKrw,
+      nominalAnnualRentKrw: effectiveAnnualRentKrw,
+    });
+    const rentFreeEffectiveYieldPct =
+      rfSummaryForYield.hasRentFree &&
+      rfSummaryForYield.effectiveYieldNetOfDeposit !== null &&
+      capRateAsIs > 0 &&
+      Math.abs(rfSummaryForYield.effectiveYieldNetOfDeposit - capRateAsIs) >= 0.01
+        ? rfSummaryForYield.effectiveYieldNetOfDeposit
+        : undefined;
 
     dataMap['yieldFormula'] = {
       title: '투자수익률 분석',
@@ -85,6 +98,7 @@ export function bindYieldFormulaSection(
       confirmedAnnualRentKrw,
       capRateAsIs,
       capRateStabilized,
+      ...(rentFreeEffectiveYieldPct !== undefined ? { rentFreeEffectiveYieldPct } : {}),
       isV25: layoutCtx.isV25,
       isSyntheticSample: resolveDataProvenance(enrichment, input.doc.body).isSyntheticLandPrice,
       // D10: 목표임대료 계산이 실제로 뒷받침할 때만 캡션 존재 (공실충당 기준(참고)에는 캡션 없음)

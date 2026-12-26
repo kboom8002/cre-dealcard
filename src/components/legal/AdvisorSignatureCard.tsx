@@ -97,15 +97,15 @@ export function AdvisorSignatureCard({
     >
       {/* Top Eyebrow & Credential Row */}
       <div
-        className={`flex items-center justify-between gap-2 flex-wrap border-b border-slate-200 ${
+        className={`flex items-center justify-between gap-2 border-b border-slate-200 ${
           compact ? 'pb-1' : 'pb-2.5'
         }`}
       >
-        <span className="text-[15px] font-bold text-slate-700 tracking-tight">
+        <span className="min-w-0 flex-1 text-[15px] font-bold text-slate-700 tracking-tight break-keep">
           {eyebrowLabel}
         </span>
         {(isLicensed || Boolean(statutory.officeRegNumber)) && (
-          <span className="text-[15px] shrink-0 text-emerald-800 font-bold">
+          <span className="text-[14px] shrink-0 whitespace-nowrap text-emerald-800 font-bold">
             ✓ 공인중개사
           </span>
         )}
@@ -142,7 +142,7 @@ export function AdvisorSignatureCard({
                 {safeOfficeName}
               </p>
             )}
-            {cleanSpecialty && (
+            {cleanSpecialty && (!compact || !safeOfficeName) && (
               <p className="text-[15px] text-slate-600 mt-0.5 break-keep font-medium leading-tight">
                 {cleanSpecialty}
               </p>
@@ -197,18 +197,18 @@ export function AdvisorSignatureCard({
               return (
                 <div
                   key={item.key}
-                  className="flex items-baseline gap-2.5 break-keep"
+                  className="grid grid-cols-[4.75rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 items-baseline gap-x-2.5 gap-y-0.5 break-keep min-w-0"
                 >
-                  <dt className="w-20 shrink-0 font-bold text-slate-600 whitespace-nowrap">
+                  <dt className="font-bold text-slate-600 break-keep">
                     {item.label}
                   </dt>
                   <dd
                     data-testid={
                       item.key === 'office_address' ? officeAddressTestId : undefined
                     }
-                    className={`min-w-0 flex-1 font-semibold text-[#0F172A] ${
+                    className={`min-w-0 font-semibold text-[#0F172A] ${
                       isNumericCode
-                        ? 'tabular-nums whitespace-nowrap'
+                        ? 'tabular-nums [overflow-wrap:anywhere]'
                         : 'break-keep [overflow-wrap:anywhere]'
                     }`}
                   >

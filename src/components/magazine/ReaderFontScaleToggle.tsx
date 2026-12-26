@@ -60,7 +60,7 @@ function resolveScaleFromHostAttr(attr: string | null): ReaderFontScale | null {
   return null;
 }
 
-export function ReaderFontScaleToggle() {
+export function ReaderFontScaleToggle({ inline = false }: { inline?: boolean } = {}) {
   const [scale, setScale] = useState<ReaderFontScale>("base");
 
   useEffect(() => {
@@ -114,14 +114,14 @@ export function ReaderFontScaleToggle() {
   return (
     <div
       data-testid="reader-font-scale-controls"
-      className="no-print mb-3 flex items-center justify-end"
+      className={inline ? "no-print flex items-center shrink-0" : "no-print mb-3 flex items-center justify-end"}
     >
       <button
         type="button"
         data-testid="reader-font-scale-toggle"
         onClick={handleCycle}
         aria-label={`글자 크기 전환 (현재 ${current.badge})`}
-        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#0F172A] shadow-2xs hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
+        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-[#0F172A] shadow-2xs hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
       >
         <span aria-hidden="true">가+</span>
         <span>{current.label}</span>

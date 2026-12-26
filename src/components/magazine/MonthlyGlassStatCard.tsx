@@ -185,56 +185,29 @@ export function MonthlyGlassStatCard({
       data-low-sample={isLowSampleCompact ? "true" : undefined}
       data-valid-months={isMolitTxChart ? String(validClosedMonthsCount) : undefined}
       data-has-inline-table={!isHorizontalComparison && !isLowSampleCompact && series.length > 0 ? "true" : undefined}
-      className="relative isolate overflow-hidden rounded-3xl border"
+      className="relative isolate overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xs"
       style={{
-        background: theme.glassBackground,
-        borderColor: theme.glassBorder,
-        boxShadow: theme.glassGlow,
+        borderLeftWidth: "4px",
+        borderLeftColor: theme.accent,
         color: "#0F172A",
       }}
     >
-      {/* 상단 하이라이트 라인 & 코너 소프트 오로라 오브 */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 top-0 h-28 w-28 rounded-full opacity-18 blur-2xl"
-        style={{ background: theme.accent }}
-      />
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px"
-        style={{
-          background:
-            "linear-gradient(90deg, rgba(255,255,255,0.2), rgba(255,255,255,0.95), rgba(255,255,255,0.2))",
-        }}
-      />
-
       <div
-        className={`monthly-stat-inner relative m-[3px] rounded-[1.35rem] backdrop-blur-xl ${
-          isPreview ? "space-y-2.5 p-3.5" : "space-y-3 p-5"
+        className={`monthly-stat-inner relative ${
+          isPreview ? "space-y-2 p-3.5" : isLowSampleCompact ? "space-y-2 p-4" : "space-y-3 p-4 sm:p-5"
         }`}
-        style={{
-          backgroundColor: "rgba(255, 255, 255, 0.62)",
-          boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.94)",
-        }}
       >
-        {/* 1. 상단 칩 & 출처 */}
+        {/* 1. 상단 1줄 메타 캡션 (과도한 이중 알약·글로우 제거) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[14px] font-bold text-slate-600">
             <span
-              className="monthly-stat-pill inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-black leading-snug break-keep tracking-[0.04em]"
-              style={{
-                backgroundColor: theme.pillBg,
-                borderColor: theme.pillBorder,
-                color: theme.pillInk,
-              }}
+              className="monthly-stat-pill inline-flex items-center gap-1.5 font-extrabold tracking-[0.02em]"
+              style={{ color: theme.pillInk }}
             >
               <span
                 aria-hidden="true"
                 className="h-2 w-2 shrink-0 rounded-full"
-                style={{
-                  background: theme.accent,
-                  boxShadow: `0 0 6px ${theme.accent}66`,
-                }}
+                style={{ background: theme.accent }}
               />
               <span className="whitespace-nowrap">
                 {chart.sourceMode === "reference_benchmark" ? "참고" : "통계"} {statNo} ·{" "}
@@ -242,39 +215,39 @@ export function MonthlyGlassStatCard({
               </span>
             </span>
             {sourceBadge && (
-              <span
-                className="monthly-stat-source-badge rounded-full border px-2.5 py-0.5 text-sm font-bold whitespace-nowrap"
-                style={{
-                  backgroundColor: "rgba(255, 255, 255, 0.88)",
-                  borderColor: "rgba(15, 23, 42, 0.12)",
-                  color: "#1E293B",
-                }}
-              >
-                {sourceBadge}
+              <span className="monthly-stat-source-badge text-[14px] font-semibold text-slate-500 whitespace-nowrap">
+                · {sourceBadge}
               </span>
             )}
             {(chart.completenessStatus === "partial" || chart.completenessStatus === "missing") && (
               <span
                 data-testid={cardTestId ? `${cardTestId}-completeness` : undefined}
-                className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-sm font-bold text-amber-950"
+                className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[14px] font-bold text-amber-950"
               >
                 {chart.completenessStatus === "partial" ? "일부 구간 수집" : "표본 수집 미완료"}
               </span>
             )}
           </div>
+          {isLowSampleCompact && (
+            <span
+              data-testid="monthly-stat-low-sample-badge"
+              className="inline-flex items-center whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[14px] font-bold text-amber-950"
+            >
+              표본 부족 (월 3건 미만)
+            </span>
+          )}
         </div>
 
-        {/* 2. 제목 & 대표 핵심 지표 박스 (max-w-[440px] 매거진 단일 컬럼에서는 데스크톱 새창 포함 항상 상하 적층으로 줄깨짐 원천 차단) */}
-        <div className="flex flex-col gap-2.5">
-          <div className="min-w-0 flex-1 space-y-1">
+        {/* 2. 제목 & 대표 핵심 지표 */}
+        <div className="flex flex-col gap-2">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <h3
               className={`monthly-stat-title break-keep text-balance font-extrabold leading-snug text-slate-900 ${
-                isPreview ? "text-base" : "text-lg"
+                isPreview ? "text-base" : isLowSampleCompact ? "text-base sm:text-[17px]" : "text-lg"
               }`}
               style={{
                 color: "#0F172A",
                 wordBreak: "keep-all",
-                textShadow: TITLE_SHADOW,
               }}
             >
               {chart.title ? (
@@ -289,7 +262,7 @@ export function MonthlyGlassStatCard({
                 />
               ) : null}
             </h3>
-            {chart.subtitle && (
+            {chart.subtitle && !isLowSampleCompact && (
               <>
                 <p
                   className="monthly-stat-subtitle-chart break-keep text-sm font-medium"
@@ -311,14 +284,9 @@ export function MonthlyGlassStatCard({
             )}
           </div>
 
-          {chart.highlightMetric && (
+          {chart.highlightMetric && !isLowSampleCompact && (
             <div
-              className="monthly-stat-summary-box shrink-0 rounded-2xl border px-3 py-2 backdrop-blur-md flex flex-col gap-0.5 w-full"
-              style={{
-                backgroundColor: "rgba(255, 255, 255, 0.86)",
-                borderColor: theme.pillBorder,
-                boxShadow: "0 2px 8px -4px rgba(15, 23, 42, 0.08)",
-              }}
+              className="monthly-stat-summary-box shrink-0 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 flex flex-col gap-0.5 w-full"
             >
               <span
                 className="block text-sm font-semibold break-keep"
@@ -340,9 +308,9 @@ export function MonthlyGlassStatCard({
                   })()}
                 />
               </span>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span
-                  className="block text-base font-extrabold tabular-nums break-keep"
+                  className="block text-xl font-extrabold tabular-nums break-keep"
                   style={{ color: "#0F172A" }}
                 >
                   <KoreanSafeText text={chart.highlightMetric.value} />
@@ -387,14 +355,39 @@ export function MonthlyGlassStatCard({
           )}
         </div>
 
-        {/* 3. 막대 비교 그래픽 */}
+        {/* 3. 막대 비교 그래픽 (저표본 모드는 중첩 빈 상자 없이 1단 요약 스트립으로 즉시 압축) */}
         {series.length > 0 ? (
+          isLowSampleCompact ? (
+            <div
+              data-testid="monthly-stat-low-sample-summary"
+              className="monthly-stat-low-sample-grid grid grid-cols-2 gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 border border-slate-200"
+            >
+              <div className="flex flex-col">
+                <span className="text-[14px] font-semibold text-slate-600">
+                  {chart.highlightMetric?.value ? "최근 월 · 3개월 합산" : "최근 3개월 확정"}
+                </span>
+                <strong className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">
+                  {chart.highlightMetric?.value
+                    ? `${chart.highlightMetric.value} · 확정 ${recent3mTotalDeals}건`
+                    : `합산 ${recent3mTotalDeals}건`}
+                </strong>
+                <span className="mt-0.5 text-[14px] text-slate-600 tabular-nums">
+                  6개월 누적 {sixMonthTotalDeals}건
+                </span>
+              </div>
+              <div className="monthly-stat-low-sample-right flex flex-col border-l border-slate-200 pl-3">
+                <span className="text-[14px] font-semibold text-slate-600">3개월 참고 중앙값</span>
+                <strong className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">
+                  {compactRefMedianLabel ?? "추세선 생략"}
+                </strong>
+                <span className="mt-0.5 text-[14px] text-slate-600 break-keep">
+                  확정 표본 부족으로 그래프 생략
+                </span>
+              </div>
+            </div>
+          ) : (
           <div
-            className="rounded-2xl border px-3 py-3.5 space-y-2.5"
-            style={{
-              backgroundColor: "rgba(255, 255, 255, 0.80)",
-              borderColor: "rgba(15, 23, 42, 0.10)",
-            }}
+            className="rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-3 space-y-2.5"
           >
             {chart.referenceLine && !(isLiveBokRateSeries && Boolean(chart.highlightMetric)) && (() => {
               const isOfficialRef = /공식|한은|한국은행/.test(chart.referenceLine.label);
@@ -591,40 +584,6 @@ export function MonthlyGlassStatCard({
                   );
                 })()}
               </div>
-            ) : isLowSampleCompact ? (
-              <div
-                data-testid="monthly-stat-low-sample-summary"
-                className="space-y-2.5"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    data-testid="monthly-stat-low-sample-badge"
-                    className="inline-flex items-center whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-sm font-extrabold text-amber-950"
-                  >
-                    표본 부족 (월 3건 미만)
-                  </span>
-                </div>
-                <div className="monthly-stat-low-sample-grid grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/90 p-3">
-                  <div className="flex flex-col">
-                    <span className="text-xs font-semibold text-slate-500">최근 3개월 실거래</span>
-                    <strong className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900 whitespace-nowrap">
-                      합산 {recent3mTotalDeals}건
-                    </strong>
-                    <span className="mt-0.5 text-xs text-slate-500 whitespace-nowrap">
-                      6개월 누적 {sixMonthTotalDeals}건
-                    </span>
-                  </div>
-                  <div className="monthly-stat-low-sample-right flex flex-col border-l border-slate-200 pl-2.5">
-                    <span className="text-xs font-semibold text-slate-500">3개월 참고 중앙값</span>
-                    <strong className="mt-0.5 text-base font-extrabold tabular-nums text-slate-900 whitespace-nowrap">
-                      {compactRefMedianLabel ?? "산출 보류"}
-                    </strong>
-                    <span className="mt-0.5 text-xs text-slate-500 break-keep">
-                      단독 월 시세 단정 주의
-                    </span>
-                  </div>
-                </div>
-              </div>
             ) : (
               <div
                 className={`monthly-stat-bars-vertical grid items-end pt-2 ${
@@ -689,9 +648,7 @@ export function MonthlyGlassStatCard({
                       }`}
                     >
                       <span
-                        className={`monthly-stat-v-val max-w-full break-keep text-center font-extrabold tabular-nums leading-tight ${
-                          colCount >= 5 ? "text-xs" : "text-sm"
-                        }`}
+                        className="monthly-stat-v-val max-w-full break-keep text-center font-extrabold tabular-nums leading-tight text-sm"
                         style={{ color: isProvisionalBar ? "#64748B" : isFocal ? theme.pillInk : "#0F172A" }}
                       >
                         {primaryText}
@@ -715,9 +672,7 @@ export function MonthlyGlassStatCard({
                       </div>
                       <span
                         title={pt.label}
-                        className={`monthly-stat-v-lbl mt-0.5 max-w-full whitespace-nowrap text-center font-bold leading-tight ${
-                          colCount >= 5 ? "text-[11px]" : "text-sm"
-                        }`}
+                        className="monthly-stat-v-lbl mt-0.5 max-w-full whitespace-nowrap text-center font-bold leading-tight text-[14px]"
                         style={{ color: isProvisionalBar ? "#64748B" : "#1E293B" }}
                       >
                         {compactLabel}
@@ -728,14 +683,14 @@ export function MonthlyGlassStatCard({
                             data-testid="monthly-stat-low-sample-dot"
                             title="표본 부족 (월 3건 미만)"
                             aria-label="표본 부족 (월 3건 미만)"
-                            className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-dashed border-slate-400 text-[9px] font-bold text-slate-500"
+                            className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-dashed border-slate-400 text-[14px] leading-none font-bold text-slate-500"
                           >
                             ○
                           </span>
                         ) : (
                           <span
                             title={rawSecondaryText}
-                            className="monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-bold tabular-nums leading-tight text-xs text-slate-500"
+                            className="monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-bold tabular-nums leading-tight text-[14px] text-slate-500"
                           >
                             표본 부족
                           </span>
@@ -743,9 +698,7 @@ export function MonthlyGlassStatCard({
                       ) : secondaryText ? (
                         <span
                           title={rawSecondaryText}
-                          className={`monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-bold tabular-nums leading-tight ${
-                            colCount >= 5 ? "text-[11px] tracking-tight" : "text-sm"
-                          }`}
+                          className="monthly-stat-v-sub max-w-full whitespace-nowrap text-center font-bold tabular-nums leading-tight text-[14px] tracking-tight"
                           style={{ color: isProvisionalBar ? "#475569" : isFocal ? theme.focalLabelInk : "#374151" }}
                         >
                           {secondaryText}
@@ -758,9 +711,9 @@ export function MonthlyGlassStatCard({
                   series.some((pt) => /표본\s*부족/.test(pt.displaySecondary || "")) && (
                     <div
                       data-testid="monthly-stat-low-sample-legend"
-                      className="col-span-full mt-1 flex items-center justify-end gap-1.5 text-xs font-semibold text-slate-500"
+                      className="col-span-full mt-1 flex items-center justify-end gap-1.5 text-[14px] font-semibold text-slate-500"
                     >
-                      <span className="inline-flex h-3 w-3 items-center justify-center rounded-full border border-dashed border-slate-400 text-[8px]">
+                      <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border border-dashed border-slate-400 text-[14px] leading-none">
                         ○
                       </span>
                       <span>표본 부족 (월 3건 미만 · 단월 중앙값 미산출)</span>
@@ -769,6 +722,7 @@ export function MonthlyGlassStatCard({
               </div>
             )}
           </div>
+          )
         ) : chart.completenessStatus === "missing" ? (
           <div
             data-testid="monthly-stat-missing-notice"
@@ -814,7 +768,7 @@ export function MonthlyGlassStatCard({
                 />
               </p>
               {String(chart.chartType).startsWith("molit_") && series.some((pt) => /잠정/.test(pt.label)) && (
-                <p className="m-0 text-xs text-slate-600">
+                <p className="m-0 text-[14px] text-slate-600">
                   <KoreanSafeText text="*잠정치(30일 신고 기한 집계 중)" />
                 </p>
               )}
@@ -852,7 +806,7 @@ export function MonthlyGlassStatCard({
                     </tbody>
                   </table>
                 </div>
-                <div className="space-y-1 border-t border-slate-100 pt-1.5 text-xs leading-snug text-slate-600 break-keep">
+                <div className="space-y-1 border-t border-slate-100 pt-1.5 text-[14px] leading-snug text-slate-600 break-keep">
                   {authorityLines.slice(1).map((line, lIdx) => (
                     <p key={lIdx} className="m-0">
                       <KoreanSafeText text={/^참고/.test(line) ? line : `참고 · ${line}`} />

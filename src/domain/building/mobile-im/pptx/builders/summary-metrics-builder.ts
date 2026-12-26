@@ -37,15 +37,45 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
   const normReg = normalizeBuildingRegister(enrichment?.buildingRegister);
   const autoStats: SummaryAutoStat[] = [];
 
+  const fmtManwonSummary = (manwon: number): string => {
+    const eokSuffix = isV25 ? '억 원' : '억원';
+    const manSuffix = isV25 ? '만 원' : '만원';
+    if (manwon >= 100_000) {
+      const eok = Math.floor(manwon / 10_000);
+      const rem = Math.round(manwon % 10_000);
+      return rem > 0
+        ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}${manSuffix}`
+        : `${eok.toLocaleString('ko-KR')}${eokSuffix}`;
+    }
+    if (manwon >= 10_000) {
+      const isWhole = manwon % 10_000 === 0;
+      return `${Number((manwon / 10_000).toFixed(isWhole ? 0 : 1)).toLocaleString('ko-KR', {
+        maximumFractionDigits: isWhole ? 0 : 1,
+      })}${eokSuffix}`;
+    }
+    return `${Math.round(manwon).toLocaleString('ko-KR')}${manSuffix}`;
+  };
+  const fmtUnitManwonPerPyeong = (askManwon: number, areaSqm: number): { unitMan: number; display: string } => {
+    const canonPy = Math.round(sqmToPyeong(areaSqm) * 100) / 100;
+    const unitMan = canonPy > 0 ? Math.round(Math.round((askManwon * 10_000) / canonPy) / 10_000) : 0;
+    if (unitMan >= 10_000) {
+      const eok = Math.floor(unitMan / 10_000);
+      const rem = unitMan % 10_000;
+      return {
+        unitMan,
+        display: rem > 0
+          ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원/평`
+          : `${eok.toLocaleString('ko-KR')}억 원/평`,
+      };
+    }
+    return { unitMan, display: `${unitMan.toLocaleString('ko-KR')}만 원/평` };
+  };
+
   if (ssot.price_band) {
     autoStats.push({ label: '매매 희망가', value: ssot.price_band });
   } else if (ssot.asking_price_manwon) {
     const val = Number(ssot.asking_price_manwon);
-    const formatted =
-      val >= 10000
-        ? `${Number((val / 10000).toFixed(val % 10000 === 0 ? 0 : 1)).toLocaleString('ko-KR', { maximumFractionDigits: val % 10000 === 0 ? 0 : 1 })}${isV25 ? '억 원' : '억원'}`
-        : `${val.toLocaleString()}${isV25 ? '만 원' : '만원'}`;
-    autoStats.push({ label: '매매 희망가', value: formatted });
+    autoStats.push({ label: '매매 희망가', value: fmtManwonSummary(val) });
   }
 
   const autoYs = buildYieldSetFromBody((body ?? {}) as Record<string, any>);
@@ -125,10 +155,10 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
   if (posture === 'development') {
     const askForDev = Number(ssot.asking_price_manwon ?? body?.asking_price_manwon ?? 0);
     if (askForDev > 0 && landNum > 0) {
-      const devLandPyMan = Math.round(askForDev / sqmToPyeong(landNum));
+      const { display } = fmtUnitManwonPerPyeong(askForDev, landNum);
       autoStats.push({
         label: '토지 평당 매매가',
-        value: devLandPyMan >= 10_000 ? `${(devLandPyMan / 10_000).toFixed(2)}억/평` : `${devLandPyMan.toLocaleString('ko-KR')}만 원/평`,
+        value: display,
       });
     }
     const parcelsArr = Array.isArray(body?.parcels) ? body.parcels : [];
@@ -255,10 +285,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     const eqMan = askMan - depMan;
     autoStats.push({
       label: isV25 ? '보증금 승계 후 실투입액' : '보증금 차감 매입가',
-      value:
-        eqMan >= 10000
-          ? `${Number((eqMan / 10000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}${isV25 ? '억 원' : '억원'}`
-          : `${eqMan.toLocaleString()}${isV25 ? '만 원' : '만원'}`,
+      value: fmtManwonSummary(eqMan),
     });
   }
 
@@ -287,15 +314,15 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
 
   const askForLandUnit = Number(ssot.asking_price_manwon ?? body?.asking_price_manwon ?? 0);
   if (autoStats.length < 6 && posture !== 'trading' && askForLandUnit > 0 && landNum > 0 && !autoStats.some((s) => s.label.includes('평당'))) {
-    const landPyMan = Math.round(askForLandUnit / sqmToPyeong(landNum));
+    const { display } = fmtUnitManwonPerPyeong(askForLandUnit, landNum);
     autoStats.push({
       label: '토지 평당 매매가',
-      value: landPyMan >= 10_000 ? `${(landPyMan / 10_000).toFixed(2)}억/평` : `${landPyMan.toLocaleString('ko-KR')}만 원/평`,
+      value: display,
     });
   }
 
   if (posture === 'trading' && askForLandUnit > 0 && landNum > 0) {
-    const landPyManTr = Math.round(askForLandUnit / sqmToPyeong(landNum));
+    const { unitMan: landPyManTr, display: landPyDisplayTr } = fmtUnitManwonPerPyeong(askForLandUnit, landNum);
     const compsGapTr = String(brokerCompsSummaryCards?.find?.((c) => c.label === '괴리율')?.value || '').trim();
     const trAskStat = autoStats.find((s) => s.label === '매매 희망가');
     const trLandAreaStat = autoStats.find((s) => s.label === '대지면적');
@@ -303,7 +330,7 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     const trYieldStat = autoStats.find((s) => s.label.includes('수익률'));
     const trLandUnitStat: SummaryAutoStat = {
       label: '토지 평당 매매가',
-      value: landPyManTr >= 10_000 ? `${(landPyManTr / 10_000).toFixed(2)}억/평` : `${landPyManTr.toLocaleString('ko-KR')}만 원/평`,
+      value: landPyDisplayTr,
       sub: `${landPyManTr.toLocaleString('ko-KR')}만 원/평`,
     };
     const trCompsStat: SummaryAutoStat | null = compsGapTr

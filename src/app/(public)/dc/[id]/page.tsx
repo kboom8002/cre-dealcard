@@ -1752,7 +1752,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       <TeaserEventTracker teaserConfigId={card.teaserConfigId} />
       <PostureMeta input={card.postureWidget} />
 
-      <div className="max-w-[420px] mx-auto px-3.5 pt-1 space-y-1.5">
+      <div className="max-w-[420px] mx-auto px-3.5 pt-1 space-y-1">
         {data.correctionNotice?.message ? (
           <section
             role="status"
@@ -1786,7 +1786,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         <section
           data-testid="public-dealcard-4fact-header"
           data-theme-lock="dark"
-          className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] px-3 py-2 space-y-1 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
+          className="rounded-2xl bg-[#0F172A] border border-slate-700 border-t-[4px] border-t-[#FBBF24] px-3 py-1.5 space-y-1 shadow-sm text-white break-keep [overflow-wrap:anywhere] tabular-nums"
         >
           <div className="flex items-center justify-between gap-2 pb-0.5 border-b border-slate-700/80">
             <span className="text-[0.9375rem] font-extrabold text-[#93C5FD] leading-tight">
@@ -1932,10 +1932,10 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         {/* ①-B 블라인드 정보 보호 안내 (정밀 면적·층수·준공·용적률·임대료는 IM 전용으로 이관해 주소 역추적 차단) */}
         <section
           data-testid="public-dealcard-blind-spec-notice"
-          className="rounded-2xl bg-white border border-slate-300 px-3 py-1.5 shadow-xs text-[#0F172A] break-keep"
+          className="rounded-xl bg-white border border-slate-300 px-3 py-1 shadow-xs text-[#0F172A] break-keep"
         >
-          <p className="text-[15px] font-semibold text-slate-700 leading-snug">
-            🔒 상세 면적과 층별 임대 현황, 건물 정보는 <strong className="font-extrabold text-[#0F172A]">상세 자료 요청 시</strong> 확인 후 안내해 드립니다.
+          <p className="text-[14px] font-semibold text-slate-700 leading-snug">
+            🔒 상세 면적·임대 현황은 <strong className="font-extrabold text-[#0F172A]">제안서 요청 시</strong> 안내해 드립니다.
           </p>
         </section>
 

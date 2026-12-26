@@ -102,13 +102,70 @@ export function CTALadder({
         </p>
       )}
 
+      {/* Strictly Two Sticky Primary Buttons placed in natural flow immediately after TrustLine so statutory info is NEVER occluded; stacks full-width at 21px xlarge */}
+      <div
+        data-testid="public-dealcard-sticky-cta"
+        data-keyboard-hidden={isCtaHidden ? "true" : "false"}
+        className={`sticky bottom-0 z-40 -mx-3.5 mt-1.5 border-t border-slate-300 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
+          isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
+        }`}
+      >
+        {hasValidPhone ? (
+          <PhoneActionButton
+            phone={brokerPhone}
+            variant="compact"
+            showCopyButton={false}
+            callTestId="public-dealcard-call-btn"
+            onCallClick={() =>
+              trackTeaserCta(teaserConfigId, fp, "cta_click", {
+                action: "phone_call",
+              })
+            }
+            className="flex w-full min-w-0"
+            callClassName="w-full min-h-[56px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            renderCallContent={<span>전화로 물어보기</span>}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={handleCallPhoneUnavailable}
+            data-testid="public-dealcard-call-btn"
+            className="min-h-[56px] w-full min-w-0 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+          >
+            <span>전화로 물어보기</span>
+          </button>
+        )}
+
+        {isVerified ? (
+          <button
+            type="button"
+            onClick={() => setShowContactModal(true)}
+            data-testid="public-dealcard-im-request-btn"
+            data-cta-action="상세 자료 요청 접수됨"
+            className="min-h-[56px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+          >
+            <span>✅ 상세 자료 요청 접수됨</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleProImRequest}
+            data-testid="public-dealcard-im-request-btn"
+            data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
+            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+          >
+            <span>자세한 제안서 받아보기</span>
+          </button>
+        )}
+      </div>
+
       {hasValidPhone && (() => {
         const phoneDigits = cleanPhone.replace(/\D/g, "");
         const isMobilePhone = /^01[016789]\d{7,8}$/.test(phoneDigits);
         return (
         <div
           data-testid="public-dealcard-micro-actions"
-          className={`grid gap-2 pt-0 ${isMobilePhone ? "grid-cols-2" : "grid-cols-1"}`}
+          className={`grid gap-2 pt-1 ${isMobilePhone ? "grid-cols-2" : "grid-cols-1"}`}
         >
           {isMobilePhone && (
           <a
@@ -146,63 +203,6 @@ export function CTALadder({
         </div>
         );
       })()}
-
-      {/* Strictly Two Sticky Primary Buttons placed in natural flow after TrustLine so statutory info is NEVER occluded */}
-      <div
-        data-testid="public-dealcard-sticky-cta"
-        data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky bottom-0 z-40 -mx-3.5 mt-2 border-t border-slate-300 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_rgba(15,23,42,0.08)] transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 ${
-          isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
-        }`}
-      >
-        {hasValidPhone ? (
-          <PhoneActionButton
-            phone={brokerPhone}
-            variant="compact"
-            showCopyButton={false}
-            callTestId="public-dealcard-call-btn"
-            onCallClick={() =>
-              trackTeaserCta(teaserConfigId, fp, "cta_click", {
-                action: "phone_call",
-              })
-            }
-            className="flex w-full min-w-0"
-            callClassName="w-full min-h-[56px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
-            renderCallContent={<span>전화로 물어보기</span>}
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={handleCallPhoneUnavailable}
-            data-testid="public-dealcard-call-btn"
-            className="min-h-[56px] w-full min-w-0 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            <span>전화로 물어보기</span>
-          </button>
-        )}
-
-        {isVerified ? (
-          <button
-            type="button"
-            onClick={() => setShowContactModal(true)}
-            data-testid="public-dealcard-im-request-btn"
-            data-cta-action="상세 자료 요청 접수됨"
-            className="min-h-[56px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
-          >
-            <span>✅ 상세 자료 요청 접수됨</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleProImRequest}
-            data-testid="public-dealcard-im-request-btn"
-            data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
-            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9rem)] font-extrabold leading-tight py-2 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer break-keep"
-          >
-            <span>자세한 제안서 받아보기</span>
-          </button>
-        )}
-      </div>
 
       {/* Lightweight Contact Gate Modal */}
       <ContactGateModal

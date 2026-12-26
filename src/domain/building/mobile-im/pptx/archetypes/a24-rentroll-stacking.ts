@@ -586,18 +586,18 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   const hasV25IncomePanel = Boolean(data.v25IncomePanel) && !isOwnerOccupiedOnly;
   const maxRowH = hasV25IncomePanel
     ? (totalRenderRows <= 4 ? 0.42 : totalRenderRows <= 6 ? 0.38 : totalRenderRows <= 8 ? 0.34 : 0.255)
-    : (totalRenderRows <= 9 ? 0.45 : 0.36);
+    : (totalRenderRows <= 6 ? 0.50 : totalRenderRows <= 9 ? 0.45 : 0.36);
   const rowH = hasTable ? Math.max(0.22, Math.min(maxRowH, tableBudgetH / totalRenderRows)) : 0.32;
   const bodyFontSize = isComfort
     ? (rowH >= 0.34 ? 11.0 : 10.2)
     : hideStackingPlan
-      ? (rowH >= 0.34 ? 10.5 : rowH >= 0.28 ? 9.5 : rowH >= 0.24 ? 8.5 : 8)
-      : (rowH >= 0.32 ? 8.5 : rowH >= 0.28 ? 8 : rowH >= 0.25 ? 7.5 : 7);
+      ? (rowH >= 0.42 ? 11.0 : rowH >= 0.34 ? 10.5 : rowH >= 0.28 ? 9.5 : rowH >= 0.24 ? 8.5 : 8)
+      : (rowH >= 0.42 ? 9.5 : rowH >= 0.32 ? 8.5 : rowH >= 0.28 ? 8 : rowH >= 0.25 ? 7.5 : 7);
   const headerFontSize = isComfort
     ? 11.0
     : hideStackingPlan
-      ? (rowH >= 0.30 ? 10.5 : bodyFontSize + 0.5)
-      : (rowH >= 0.30 ? 9 : bodyFontSize + 0.5);
+      ? (rowH >= 0.42 ? 11.2 : rowH >= 0.30 ? 10.5 : bodyFontSize + 0.5)
+      : (rowH >= 0.42 ? 10.0 : rowH >= 0.30 ? 9 : bodyFontSize + 0.5);
   const minCellPt = isComfort ? 9.6 : rowH >= 0.32 ? 8.0 : 7.0;
   const summaryInDisplay = hasTable && isSummaryRowOf(displayRows[displayRows.length - 1]);
   const bodyRowCount = displayRows.length - (summaryInDisplay ? 1 : 0);
@@ -1313,6 +1313,62 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       });
     }
     const v25Panel = data.v25IncomePanel as IncomeRentrollPanelVm | undefined;
+    const leaseConditionCards: Array<{ title: string; body: string }> = Array.isArray(data.leaseConditionCards)
+      ? data.leaseConditionCards.filter((c: any) => c && typeof c.title === 'string' && typeof c.body === 'string')
+      : [];
+    if (!isOwnerOccupiedOnly && !isExpectedSlide && !v25Panel && leaseConditionCards.length > 0) {
+      const lcY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.38 : 0.24);
+      const availLcH = bottomLimit - lcY;
+      if (availLcH >= 1.15) {
+        const cards = leaseConditionCards.slice(0, 2);
+        const cardH = Math.min(1.42, availLcH - 0.06);
+        const colGap = 0.22;
+        const colWCard = cards.length === 2 ? Number(((tbW - colGap) / 2).toFixed(2)) : tbW;
+        cards.forEach((card, ci) => {
+          const cx = tbX + ci * (colWCard + colGap);
+          slide.addShape('rect', {
+            x: cx,
+            y: lcY,
+            w: colWCard,
+            h: cardH,
+            fill: { color: isDark ? edSpec.surfaceHex : C.tint },
+            line: { color: C.line, width: 0.7 },
+          });
+          slide.addShape('rect', {
+            x: cx,
+            y: lcY,
+            w: colWCard,
+            h: 0.04,
+            fill: { color: ci === 0 ? C.brass : C.ink },
+          });
+          slide.addText(card.title, {
+            x: cx + 0.16,
+            y: lcY + 0.12,
+            w: colWCard - 0.32,
+            h: 0.26,
+            fontFace: KR,
+            fontSize: isComfort ? 11.0 : 10.4,
+            bold: true,
+            color: C.ink,
+            margin: 0,
+            shrinkText: true,
+          });
+          slide.addText(card.body, {
+            x: cx + 0.16,
+            y: lcY + 0.44,
+            w: colWCard - 0.32,
+            h: Math.max(0.40, cardH - 0.56),
+            fontFace: KR,
+            fontSize: isComfort ? 10.2 : 9.6,
+            color: C.body,
+            margin: 0,
+            valign: 'top',
+            lineSpacingMultiple: 1.25,
+            shrinkText: true,
+          });
+        });
+      }
+    }
     if (!isOwnerOccupiedOnly && !isExpectedSlide && v25Panel) {
       const pY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.36 : 0.18);
       const availH = bottomLimit - pY;

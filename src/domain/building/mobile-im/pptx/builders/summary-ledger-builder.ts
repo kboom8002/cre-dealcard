@@ -26,6 +26,32 @@ export function buildSummaryComplementaryLedgerRows(
   const gfaL = Number(ssotL.total_gross_area_sqm ?? bldgL.total_gross_area_sqm ?? bldgL.total_area_sqm ?? 0);
   const compRows: Array<[string, string]> = [];
 
+  const fmtLedgerMoney = (manwon: number): string => {
+    if (manwon >= 100_000) {
+      const eok = Math.floor(manwon / 10_000);
+      const rem = Math.round(manwon % 10_000);
+      return rem > 0
+        ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원`
+        : `${eok.toLocaleString('ko-KR')}억 원`;
+    }
+    if (manwon >= 10_000) {
+      return `${Number((manwon / 10_000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 원`;
+    }
+    return `${Math.round(manwon).toLocaleString('ko-KR')}만 원`;
+  };
+  const fmtLedgerUnitPerPy = (askManwon: number, areaSqm: number): string => {
+    const canonPy = Math.round(sqmToPyeong(areaSqm) * 100) / 100;
+    const uMan = canonPy > 0 ? Math.round(Math.round((askManwon * 10_000) / canonPy) / 10_000) : 0;
+    if (uMan >= 10_000) {
+      const eok = Math.floor(uMan / 10_000);
+      const rem = uMan % 10_000;
+      return rem > 0
+        ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원/평`
+        : `${eok.toLocaleString('ko-KR')}억 원/평`;
+    }
+    return `${uMan.toLocaleString('ko-KR')}만 원/평`;
+  };
+
   if (posture === 'trading') {
     const autoYsComp = buildYieldSetFromBody((body ?? {}) as Record<string, any>);
     const depManComp = Math.round(autoYsComp.assumptions.depositKrw / 10_000);
@@ -33,14 +59,11 @@ export function buildSummaryComplementaryLedgerRows(
       const eqManComp = askL - depManComp;
       compRows.push([
         isV25 ? '보증금 승계 후 실투입액' : '보증금 차감 매입가',
-        eqManComp >= 10_000
-          ? `${Number((eqManComp / 10_000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 원`
-          : `${eqManComp.toLocaleString('ko-KR')}만 원`,
+        fmtLedgerMoney(eqManComp),
       ]);
     }
     if (askL > 0 && gfaL > 0) {
-      const gpy = Math.round(askL / sqmToPyeong(gfaL));
-      compRows.push(['연면적 평당 매매가', `${gpy.toLocaleString('ko-KR')}만 원/평`]);
+      compRows.push(['연면적 평당 매매가', fmtLedgerUnitPerPy(askL, gfaL)]);
     }
     const bcrVal = Number(ssotL.bcr_pct ?? bldgL.bcr_pct ?? 0);
     const farVal = Number(ssotL.far_pct ?? bldgL.far_pct ?? 0);
@@ -73,9 +96,7 @@ export function buildSummaryComplementaryLedgerRows(
           : partialPctTr > 0
             ? `(임대 ${Math.round(leasedSqmTr).toLocaleString('ko-KR')}㎡·${partialPctTr}%)`
             : '';
-        const depEokStr = summed.depositManwon >= 10000
-          ? `${Number((summed.depositManwon / 10000).toFixed(2)).toLocaleString('ko-KR')}억 원`
-          : `${summed.depositManwon.toLocaleString('ko-KR')}만 원`;
+        const depEokStr = fmtLedgerMoney(summed.depositManwon);
         compRows.push([
           '현행 임대차',
           `${occTr.leased}개 호실${leaseScopeStr} · 보증금 ${depEokStr} · 월 ${summed.monthlyRentManwon.toLocaleString('ko-KR')}만 원`,
@@ -90,15 +111,10 @@ export function buildSummaryComplementaryLedgerRows(
     }
   } else {
     if (askL > 0 && landL > 0) {
-      const lpy = Math.round(askL / sqmToPyeong(landL));
-      compRows.push([
-        '토지 평당 매매가',
-        lpy >= 10_000 ? `${(lpy / 10_000).toFixed(2)}억/평 (${lpy.toLocaleString('ko-KR')}만 원)` : `${lpy.toLocaleString('ko-KR')}만 원/평`,
-      ]);
+      compRows.push(['토지 평당 매매가', fmtLedgerUnitPerPy(askL, landL)]);
     }
     if (askL > 0 && gfaL > 0) {
-      const gpy = Math.round(askL / sqmToPyeong(gfaL));
-      compRows.push(['연면적 평당 매매가', `${gpy.toLocaleString('ko-KR')}만 원/평`]);
+      compRows.push(['연면적 평당 매매가', fmtLedgerUnitPerPy(askL, gfaL)]);
     }
     const bcrVal = Number(ssotL.bcr_pct ?? bldgL.bcr_pct ?? 0);
     const farVal = Number(ssotL.far_pct ?? bldgL.far_pct ?? 0);
@@ -117,9 +133,7 @@ export function buildSummaryComplementaryLedgerRows(
       const occS = summarizeLeaseOccupancy(leaseArr.filter(Boolean));
       if (occS.leased > 0) {
         const summed = sumLeasedRentRoll(leaseArr.filter(Boolean));
-        const depEokStr = summed.depositManwon >= 10000
-          ? `${Number((summed.depositManwon / 10000).toFixed(2)).toLocaleString('ko-KR')}억 원`
-          : `${summed.depositManwon.toLocaleString('ko-KR')}만 원`;
+        const depEokStr = fmtLedgerMoney(summed.depositManwon);
         compRows.push([
           '현행 임대차',
           `${occS.leased}개 호실 · 보증금 ${depEokStr} · 월 ${summed.monthlyRentManwon.toLocaleString('ko-KR')}만 원`,

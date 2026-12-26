@@ -228,6 +228,55 @@ export function bindBrokerExtrasLandAndRentRoll(
       if (isBasicPreset && input.doc.body?.show_stacking_plan !== true) {
         rrData.hideStackingPlan = true;
       }
+      if (Array.isArray(input.doc.body?.floor_leases) && input.doc.body.floor_leases.length > 0) {
+        const leaseHighlights: Array<{ title: string; body: string }> = [];
+        const rfItems = (input.doc.body.floor_leases as any[]).filter(
+          (fl) => fl && Number(fl.rent_free_months ?? fl.rentFreeMonths ?? 0) > 0,
+        );
+        if (rfItems.length > 0) {
+          const rfSummary = rfItems
+            .slice(0, 2)
+            .map((fl) => {
+              const flLbl = String(fl.unit_label || fl.floor || '').replace(/^(\d+)F$/i, '$1층').trim() || '해당 층';
+              const mos = Math.round(Number(fl.rent_free_months ?? fl.rentFreeMonths ?? 1));
+              const rentMan = Number(fl.rent_manwon ?? fl.monthly_rent_manwon ?? fl.monthlyRentManwon ?? 0);
+              return rentMan > 0
+                ? `${flLbl} 연 ${mos}개월 무상임대 (연 ${(rentMan * mos).toLocaleString('ko-KR')}만 원 차감 반영)`
+                : `${flLbl} 연 ${mos}개월 무상임대 약정 반영`;
+            })
+            .join(' · ');
+          leaseHighlights.push({
+            title: '무상임대(렌트프리) 조건 확인',
+            body: `${rfSummary} — 실수령 현금흐름 산정 시 약정 기간을 함께 대조합니다.`,
+          });
+        }
+        const jeonseItems = (input.doc.body.floor_leases as any[]).filter(
+          (fl) => fl && (fl.status === 'jeonse' || fl.lease_state === '전세'),
+        );
+        if (jeonseItems.length > 0) {
+          const jSummary = jeonseItems
+            .slice(0, 2)
+            .map((fl) => {
+              const flLbl = String(fl.unit_label || fl.floor || '').replace(/^(\d+)F$/i, '$1층').trim() || '전세 호실';
+              const depMan = Number(fl.deposit_manwon ?? fl.depositManwon ?? 0);
+              const depTxt =
+                depMan >= 10_000
+                  ? `${Math.floor(depMan / 10_000).toLocaleString('ko-KR')}억${depMan % 10_000 > 0 ? ` ${(depMan % 10_000).toLocaleString('ko-KR')}만` : ''} 원`
+                  : depMan > 0
+                    ? `${depMan.toLocaleString('ko-KR')}만 원`
+                    : '';
+              return `${flLbl}${depTxt ? ` 전세보증금 ${depTxt}` : ' 전세 계약'}`;
+            })
+            .join(' · ');
+          leaseHighlights.push({
+            title: '전세 호실 만기 및 전환 검토',
+            body: `${jSummary} — 만기 재계약 시 보증금 반환 규모와 월세 전환 조건을 협의할 수 있습니다.`,
+          });
+        }
+        if (leaseHighlights.length > 0) {
+          rrData.leaseConditionCards = leaseHighlights;
+        }
+      }
       if (posture === 'owner_occupied' && Array.isArray(input.doc.body?.floor_leases)) {
         const ownerOcc = summarizeLeaseOccupancy((input.doc.body.floor_leases as any[]).filter(Boolean));
         if (ownerOcc.leased === 0 && ownerOcc.vacant === 0) {
@@ -236,14 +285,11 @@ export function bindBrokerExtrasLandAndRentRoll(
           rrData.overrideHeaderTitle = true;
           rrData.isOwnerOccupiedOnly = true;
           rrData.summaryUnitCountLabel = '전 층 매도인 자가사용 (인도 협의)';
-          const ooPark = Number(input.building?.parking_spaces ?? input.doc.body?.ssot_summary?.parking_spaces ?? 0);
+          const ooPark = Number(input.building?.parking_spaces ?? input.doc.body?.ssot_summary?.parking_spaces ?? input.doc.body?.ssot_summary?.parking_total ?? input.doc.body?.ssot_summary?.parking_count ?? 0);
           const ooElev = Number(input.building?.elevators ?? input.doc.body?.ssot_summary?.elevators ?? input.building?.elevator_count ?? input.doc.body?.ssot_summary?.elevator_count ?? 0);
-          const ooFloorAbove = Number(input.building?.floors_above ?? input.doc.body?.ssot_summary?.floors_above ?? 0);
-          const ooFloorBelow = Number(input.building?.floors_below ?? input.doc.body?.ssot_summary?.floors_below ?? 0);
           const ooParts = [
-            ooPark > 0 ? `주차 ${ooPark}대` : '',
-            ooElev > 0 ? `승강기 ${ooElev}대` : '',
-            ooFloorAbove > 0 ? `${ooFloorBelow > 0 ? `지하 ${ooFloorBelow}층~` : ''}지상 ${ooFloorAbove}층` : '',
+            ooPark > 0 ? `총 ${ooPark}대 주차` : '',
+            ooElev > 0 ? `승강기 ${ooElev}대` : '승강기 대수 및 자주식·기계식 입출고 동선 현장 확인',
           ].filter(Boolean);
           if (ooParts.length > 0) rrData.ownerSpecSummary = ooParts.join(' · ');
         }

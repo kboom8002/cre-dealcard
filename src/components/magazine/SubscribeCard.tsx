@@ -289,9 +289,9 @@ export function SubscribeCard({
               >
                 {(
                   [
-                    { key: 'email', label: '이메일로 받기' },
-                    { key: 'kakao', label: '휴대폰으로 받기' },
-                    { key: 'both', label: '둘 다 받기' },
+                    { key: 'email', short: '이메일', srTail: '로 받기' },
+                    { key: 'kakao', short: '휴대폰', srTail: '으로 받기' },
+                    { key: 'both', short: '둘 다', srTail: ' 받기' },
                   ] as const
                 ).map((item) => {
                   const active = channel === item.key;
@@ -305,13 +305,14 @@ export function SubscribeCard({
                         setStatus('idle');
                         setErrorMsg('');
                       }}
-                      className={`min-h-[44px] rounded-lg px-2 py-1.5 text-[14px] font-bold transition-all cursor-pointer break-keep ${
+                      className={`min-h-[44px] rounded-lg px-2 py-1.5 text-[14px] font-bold transition-all cursor-pointer whitespace-nowrap ${
                         active
                           ? 'bg-slate-900 text-white shadow-sm'
                           : 'text-slate-800 hover:bg-slate-200'
                       }`}
                     >
-                      {item.label}
+                      <span>{item.short}</span>
+                      <span className="sr-only">{item.srTail}</span>
                     </button>
                   );
                 })}

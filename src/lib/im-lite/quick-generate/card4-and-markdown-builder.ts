@@ -725,8 +725,16 @@ export function buildSsotSummaryAndPptxSections(params: {
           ? '업무시설'
           : canonicalUse) ||
       '근린생활시설',
-    ...(memoStationName && memoStationWalkMin
-      ? { station_walk_note: `${memoStationName} 도보 ${memoStationWalkMin}분` }
+    ...(memoStationName
+      ? {
+          station_name: memoStationName,
+          ...(memoStationWalkMin
+            ? {
+                station_walk_min: memoStationWalkMin,
+                station_walk_note: `${memoStationName} 도보 ${memoStationWalkMin}분`,
+              }
+            : {}),
+        }
       : {}),
     structure: '철근콘크리트구조',
     official_land_price_per_sqm: effectiveOfficialLandPriceWonSqm,
@@ -759,6 +767,25 @@ export function buildSsotSummaryAndPptxSections(params: {
     ),
   ].join('\n');
 
+  const fmtCleanPyeong = (rawPy: unknown): string => {
+    const py = Number(rawPy);
+    if (!Number.isFinite(py) || py <= 0) return '0';
+    if (Math.abs(py - Math.round(py)) <= 0.05) {
+      return Math.round(py).toLocaleString('ko-KR');
+    }
+    return py.toLocaleString('ko-KR', { maximumFractionDigits: 2 });
+  };
+  const cleanLandPyDisplay = fmtCleanPyeong(facts.land.landAreaPyeong);
+  const cleanGfaPyDisplay = fmtCleanPyeong(facts.building.totalGrossAreaPyeong);
+  const buildingScaleOverviewDisplay =
+    effectiveFloorsBelow > 0
+      ? `지하 ${effectiveFloorsBelow}층 / 지상 ${effectiveFloorsAbove}층`
+      : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
+  const buildingScaleCompsDisplay =
+    effectiveFloorsBelow > 0
+      ? `지상 ${effectiveFloorsAbove}층 / 지하 ${effectiveFloorsBelow}층`
+      : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
+
   const pptxSections: Array<{ section_type: string; title: string; markdown: string }> = [
     {
       section_type: 'property_overview',
@@ -767,10 +794,10 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 항목 | 내용 |`,
         `|---|---|`,
         `| 소재지 | ${cleanAddress} |`,
-        `| 대지면적 | ${effectiveLandSqm.toLocaleString()}㎡ (${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평) |`,
-        `| 연면적 | ${effectiveGfaSqm.toLocaleString()}㎡ (${Number(facts.building.totalGrossAreaPyeong).toLocaleString('ko-KR')}평) |`,
+        `| 대지면적 | ${effectiveLandSqm.toLocaleString()}㎡ (${cleanLandPyDisplay}평) |`,
+        `| 연면적 | ${effectiveGfaSqm.toLocaleString()}㎡ (${cleanGfaPyDisplay}평) |`,
         `| 용도지역 | ${effectiveZoning} |`,
-        `| 건축규모 | 지하 ${effectiveFloorsBelow}층 / 지상 ${effectiveFloorsAbove}층 |`,
+        `| 건축규모 | ${buildingScaleOverviewDisplay} |`,
         ...(bcrPct > 0 || farPct > 0
           ? [
               `| 건폐율 / 용적률 | ${bcrPct > 0 ? `${bcrPct}%` : '-'} / ${farPct > 0 ? `${farPct}%` : '-'} |`,
@@ -882,7 +909,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 항목 | 내용 |`,
         `|---|---|`,
         `| 지번주소 | ${resolvedJibunAddress} |`,
-        `| 지목 / 대지면적 | ${resolvedLandCategory} / ${effectiveLandSqm.toLocaleString()}㎡ (${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평) |`,
+        `| 지목 / 대지면적 | ${resolvedLandCategory} / ${effectiveLandSqm.toLocaleString()}㎡ (${cleanLandPyDisplay}평) |`,
         `| 용도지역 | ${effectiveZoning} |`,
         `| 개별공시지가 | ${effectiveOfficialLandPriceWonSqm > 0 ? `㎡당 ${effectiveOfficialLandPriceWonSqm.toLocaleString()}원` : '국토교통부 개별공시지가 고시 기준'} |`,
       ].filter(Boolean).join('\n'),
@@ -909,7 +936,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 실투자금 (보증금 차감) | ${Math.max(0, priceNum - effectiveDepositManwon).toLocaleString()}만원 | 레버리지 전 기준 |`,
         `| 월 임대수익 / 연 임대수익 | 월 ${effectiveMonthlyRentManwon.toLocaleString()}만원 / 연 ${(effectiveMonthlyRentManwon * 12).toLocaleString()}만원 | 관리비 별도 |`,
         `| 실투자 수익률 / 총수익률 | ${grossYieldPct.toFixed(2)}% / ${(facts.valuation.grossYieldOnPricePct ?? (priceNum > 0 ? ((effectiveMonthlyRentManwon * 12) / priceNum) * 100 : 0)).toFixed(2)}% | 보증금 차감 실투자금 기준 · 매매 희망가 기준 |`,
-        `| 대지 평당가 / 연면적 평당가 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 / 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 대지 ${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평 기준 |`,
+        `| 대지 평당가 / 연면적 평당가 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 / 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 대지 ${cleanLandPyDisplay}평 기준 |`,
       ].filter(Boolean).join('\n'),
     },
     {
@@ -945,8 +972,8 @@ export function buildSsotSummaryAndPptxSections(params: {
             : [
                 `| 구분 | 산출 지표 | 단가 / 배율 | 기준 내역 |`,
                 `|---|---|---|---|`,
-                `| 본건 토지 단가 | 대지 ${Number(facts.land.landAreaPyeong).toLocaleString('ko-KR')}평 기준 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 | ${effectiveZoning || '공적장부 기준'} |`,
-                `| 본건 건물 단가 | 연면적 ${Number(facts.building.totalGrossAreaPyeong).toLocaleString('ko-KR')}평 기준 | 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 지상 ${effectiveFloorsAbove}층 / 지하 ${effectiveFloorsBelow}층 |`,
+                `| 본건 토지 단가 | 대지 ${cleanLandPyDisplay}평 기준 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 | ${effectiveZoning || '공적장부 기준'} |`,
+                `| 본건 건물 단가 | 연면적 ${cleanGfaPyDisplay}평 기준 | 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | ${buildingScaleCompsDisplay} |`,
                 ...(effectiveOfficialLandPriceWonSqm > 0
                   ? [
                       `| 공시지가 대비 배율 | 개별공시지가 ${Math.round(pyeongToM2(effectiveOfficialLandPriceWonSqm) / 10000).toLocaleString()}만원/평 | ${(

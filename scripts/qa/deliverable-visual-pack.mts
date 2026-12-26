@@ -127,6 +127,7 @@ interface VisualMetric {
   viewport: string;
   fontScale: string;
   overflowPx: number;
+  boxOverflowCount: number;
   rootFontPx: number;
   sub14TextCount: number;
   minFontPx: number | null;
@@ -194,28 +195,17 @@ async function computePixelDiffRatio(pathA: string, pathB: string): Promise<numb
   return Math.round((diffPixels / pixels) * 1000) / 10;
 }
 
-async function makeArchitecturalPhotoJpeg(accentHex: { r: number; g: number; b: number }, label: string): Promise<Buffer> {
-  // Clean geometric architectural facade placeholder (zero real building photo PII, zero CJK SVG <text>)
-  const svg = `
-    <svg width="1200" height="800" xmlns="http://www.w3.org/2000/svg">
-      <rect width="1200" height="800" fill="#E8EEF5"/>
-      <rect x="0" y="610" width="1200" height="190" fill="#CBD5E1"/>
-      <rect x="260" y="130" width="680" height="490" rx="8" fill="rgb(${accentHex.r},${accentHex.g},${accentHex.b})"/>
-      <rect x="260" y="130" width="680" height="24" fill="#0F172A"/>
-      <rect x="310" y="190" width="110" height="90" fill="#BFDBFE" opacity="0.88"/>
-      <rect x="460" y="190" width="110" height="90" fill="#DBEAFE" opacity="0.88"/>
-      <rect x="610" y="190" width="110" height="90" fill="#BFDBFE" opacity="0.88"/>
-      <rect x="760" y="190" width="110" height="90" fill="#DBEAFE" opacity="0.88"/>
-      <rect x="310" y="315" width="110" height="90" fill="#DBEAFE" opacity="0.82"/>
-      <rect x="460" y="315" width="110" height="90" fill="#BFDBFE" opacity="0.82"/>
-      <rect x="610" y="315" width="110" height="90" fill="#DBEAFE" opacity="0.82"/>
-      <rect x="760" y="315" width="110" height="90" fill="#BFDBFE" opacity="0.82"/>
-      <rect x="310" y="440" width="260" height="180" fill="#F8FAFC" opacity="0.92"/>
-      <rect x="610" y="440" width="260" height="180" fill="#E2E8F0" opacity="0.92"/>
-      <rect x="395" y="490" width="90" height="130" fill="#1E293B"/>
-      <text x="600" y="715" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#334155">${label}</text>
-    </svg>`;
-  return sharp(Buffer.from(svg)).jpeg({ quality: 88 }).toBuffer();
+async function loadArchitecturalPhotoFixtureJpeg(
+  fixturePngPath: string | null,
+): Promise<Buffer | null> {
+  if (!fixturePngPath) return null;
+  if (fs.existsSync(fixturePngPath)) {
+    return sharp(fixturePngPath)
+      .resize({ width: 1200, height: 1600, fit: "cover" })
+      .jpeg({ quality: 88 })
+      .toBuffer();
+  }
+  return null;
 }
 
 async function loginContext(params: {
@@ -373,10 +363,12 @@ async function probeDomVisualMetrics(
   options: {
     checkBlindNeedles?: readonly string[];
     checkTrustLineOverlap?: boolean;
+    checkWebImCtaOverlap?: "none" | "bottom";
     checkImDisclosure?: { addressLot: string; ownerPhone: string };
   },
 ): Promise<{
   overflowPx: number;
+  boxOverflowCount: number;
   rootFontPx: number;
   sub14TextCount: number;
   minFontPx: number | null;
@@ -397,6 +389,26 @@ async function probeDomVisualMetrics(
       Math.round(document.documentElement.scrollWidth - window.innerWidth),
     );
     const rootFontPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+    // Box-level horizontal overflow probe (catches nested cards/tables overflowing their own border box)
+    let boxOverflowCount = 0;
+    const boxCandidates = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'dl, dd, section, header, footer, button, [data-testid*="statutory"], [data-testid*="trustline"], [data-testid*="cadastral-fallback"]',
+      ),
+    );
+    for (const box of boxCandidates) {
+      const cs = getComputedStyle(box);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
+      if (box.closest(".sr-only")) continue;
+      if (cs.overflowX === "auto" || cs.overflowX === "scroll" || cs.overflowX === "hidden") continue;
+      if (cs.textOverflow === "ellipsis") continue;
+      const rect = box.getBoundingClientRect();
+      if (rect.width <= 4 || rect.height <= 4) continue;
+      if (box.scrollWidth > box.clientWidth + 3) {
+        boxOverflowCount += 1;
+      }
+    }
 
     let sub14TextCount = 0;
     let minFontPx: number | null = null;
@@ -446,6 +458,24 @@ async function probeDomVisualMetrics(
         stickyCtaTopPx = Math.round(cRect.top);
         trustLineStickyOverlapPx = Math.max(0, Math.round(tRect.bottom - cRect.top));
       }
+    } else if (opts.checkWebImCtaOverlap) {
+      const ctaEl = document.querySelector<HTMLElement>('[data-testid="floating-action-bar"]');
+      if (ctaEl) {
+        const cRect = ctaEl.getBoundingClientRect();
+        stickyCtaTopPx = Math.round(cRect.top);
+        if (opts.checkWebImCtaOverlap === "bottom") {
+          const contactEl = document.querySelector<HTMLElement>('[data-testid="mobile-im-section-10_contact"]');
+          if (contactEl) {
+            const tRect = contactEl.getBoundingClientRect();
+            trustLineBottomPx = Math.round(tRect.bottom);
+            trustLineStickyOverlapPx = Math.max(0, Math.round(tRect.bottom - cRect.top));
+          } else {
+            trustLineStickyOverlapPx = 0;
+          }
+        } else {
+          trustLineStickyOverlapPx = 0;
+        }
+      }
     }
 
     const doubleSeparatorHits = (bodyText.match(/\.\s*·\s*|·\s*·/g) || []).length;
@@ -467,6 +497,7 @@ async function probeDomVisualMetrics(
 
     return {
       overflowPx,
+      boxOverflowCount,
       rootFontPx,
       sub14TextCount,
       minFontPx,
@@ -567,8 +598,7 @@ async function createPublishedIm(
   s: BrokerSession,
   input: Record<string, unknown>,
   fromDealcardId: string | null,
-  photoColor: { r: number; g: number; b: number },
-  photoLabel: string,
+  fixturePhotoPath: string | null,
 ): Promise<{ buildingId: string; docId: string; shareToken: string; previewSlideCount: number | null }> {
   const page = s.page!;
   let buildingId = "";
@@ -592,9 +622,9 @@ async function createPublishedIm(
     }
   }
 
-  const jpeg = await makeArchitecturalPhotoJpeg(photoColor, photoLabel);
+  const jpeg = await loadArchitecturalPhotoFixtureJpeg(fixturePhotoPath);
   let photos: Array<{ url: string; caption: string }> = [];
-  if (buildingId) {
+  if (buildingId && jpeg) {
     const up = await page.request.post(`${BASE}/api/broker/im/upload-photo`, {
       multipart: { buildingId, file: { name: "exterior.jpg", mimeType: "image/jpeg", buffer: jpeg } },
     });
@@ -911,7 +941,9 @@ async function main(): Promise<void> {
     v1Cells.v1_4 = await captureV1(incogMobPage, "V1-4-monthly-cover-390x760-17px", "월간(송파) 표지 390×760 (17px)", "normal");
 
     await incogMobPage.evaluate(() => {
-      const stripEl = document.querySelector('[data-testid="market-data-strip-box"]');
+      const stripEl =
+        document.querySelector('[data-testid="market-data-strip-v12"]') ||
+        document.querySelector('[data-testid="market-data-strip-box"]');
       if (stripEl) {
         const y = stripEl.getBoundingClientRect().top + window.scrollY - 24;
         window.scrollTo({ top: Math.max(0, y), behavior: "instant" });
@@ -986,11 +1018,24 @@ async function main(): Promise<void> {
     v2Cells.v2_5 = await captureDealcard(dcB.publicUrl, "V2-5-dcB-390x844-17px", "dc-B 표준 390×844 (17px 첫화면)", { width: 390, height: 844 }, "normal", PAIRS[1]!.blindNeedles, false);
     v2Cells.v2_6 = await captureDealcard(dcB.publicUrl, "V2-6-dcB-390x844-21px", "dc-B 시니어 390×844 (21px 하단)", { width: 390, height: 844 }, "xlarge", PAIRS[1]!.blindNeedles, true);
 
-    // ── 5) Create & Publish IM-A, IM-B, IM-DEV ──
-    console.log("🏢 Creating IM-A (income), IM-B (owner), IM-DEV (development)...");
-    const imA = await createPublishedIm(sb, brokerA, PAIRS[0]!.im, dcA.buildingId, { r: 30, g: 58, b: 138 }, "INCOME BUILDING");
-    const imB = await createPublishedIm(sb, brokerB, PAIRS[1]!.im, dcB.buildingId, { r: 15, g: 23, b: 42 }, "HQ TOWER");
-    const imDev = await createPublishedIm(sb, brokerA, DEV_IM, null, { r: 71, g: 85, b: 105 }, "DEVELOPMENT SITE");
+    // ── 5) Create & Publish IM-A (real photo), IM-B (real photo), IM-DEV (0-photo clean path) ──
+    console.log("🏢 Creating IM-A (income), IM-B (owner), IM-DEV (development, 0 photos)...");
+    const artifactFixtureDir = "C:/Users/User/.gemini/antigravity/brain/6f19b32f-36fc-4a86-a2e7-0c747e8a3e84";
+    const imA = await createPublishedIm(
+      sb,
+      brokerA,
+      PAIRS[0]!.im,
+      dcA.buildingId,
+      path.resolve(artifactFixtureDir, "im_fixture_income.png"),
+    );
+    const imB = await createPublishedIm(
+      sb,
+      brokerB,
+      PAIRS[1]!.im,
+      dcB.buildingId,
+      path.resolve(artifactFixtureDir, "im_fixture_hq.png"),
+    );
+    const imDev = await createPublishedIm(sb, brokerA, DEV_IM, null, null);
 
     // ── 6) V3: Web IM 3 Postures × 3 Crops (9 cells) ──
     const v3Cells: string[] = [];
@@ -1032,28 +1077,35 @@ async function main(): Promise<void> {
 
       const c1 = path.join(CELLS_DIR, `V3-${tag}1-cover-17px.png`);
       await incogMobPage.screenshot({ path: c1, fullPage: false });
-      const m1 = await probeDomVisualMetrics(incogMobPage, { checkImDisclosure: disclosure });
+      const m1 = await probeDomVisualMetrics(incogMobPage, { checkImDisclosure: disclosure, checkWebImCtaOverlap: "none" });
       metrics.push({ cellId: `V3-${tag}1`, sheet: "V3", title: `${tag} 표지·6-KPI (17px)`, url, viewport: "390x844", fontScale: "normal", ...m1 });
-      console.log(`📸 [V3-${tag}1] overflow=${m1.overflowPx}px sub14=${m1.sub14TextCount} dblSep=${m1.doubleSeparatorHits} dupWalk=${m1.duplicateWalkHits} cad=${m1.cadastralState} addrOk=${m1.imDisclosedAddressOk} phoneOk=${m1.imDisclosedOwnerPhoneOk}`);
+      console.log(`📸 [V3-${tag}1] overflow=${m1.overflowPx}px boxOv=${m1.boxOverflowCount} sub14=${m1.sub14TextCount} dblSep=${m1.doubleSeparatorHits} dupWalk=${m1.duplicateWalkHits} cad=${m1.cadastralState} addrOk=${m1.imDisclosedAddressOk} phoneOk=${m1.imDisclosedOwnerPhoneOk}`);
 
       await scrollToSectionId(incogMobPage, midSectionId, 0.45);
       const c2 = path.join(CELLS_DIR, `V3-${tag}2-${midSectionId}-17px.png`);
       await incogMobPage.screenshot({ path: c2, fullPage: false });
-      const m2 = await probeDomVisualMetrics(incogMobPage, {});
+      const m2 = await probeDomVisualMetrics(incogMobPage, { checkWebImCtaOverlap: "none" });
       metrics.push({ cellId: `V3-${tag}2`, sheet: "V3", title: `${tag} ${midLabel} (17px)`, url, viewport: "390x844", fontScale: "normal", ...m2 });
       const diff12 = await computePixelDiffRatio(c1, c2);
-      console.log(`📸 [V3-${tag}2] ${midLabel} | diffVsCover=${diff12}% overflow=${m2.overflowPx}px`);
+      console.log(`📸 [V3-${tag}2] ${midLabel} | diffVsCover=${diff12}% overflow=${m2.overflowPx}px boxOv=${m2.boxOverflowCount}`);
       if (diff12 < 15) {
         throw new Error(`V3-${tag}2 (${midSectionId}) pixelDiff vs cover too low (${diff12}% < 15%)`);
       }
 
       await applyReaderFontScale(incogMobPage, "xlarge");
-      await scrollToSectionId(incogMobPage, thirdSectionId, 0.85);
+      if (thirdSectionId === "10_contact") {
+        await incogMobPage.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+        await incogMobPage.waitForTimeout(450);
+      } else {
+        await scrollToSectionId(incogMobPage, thirdSectionId, 0.85);
+      }
       const c3 = path.join(CELLS_DIR, `V3-${tag}3-${thirdSectionId}-21px.png`);
       await incogMobPage.screenshot({ path: c3, fullPage: false });
-      const m3 = await probeDomVisualMetrics(incogMobPage, {});
+      const m3 = await probeDomVisualMetrics(incogMobPage, {
+        checkWebImCtaOverlap: thirdSectionId === "10_contact" ? "bottom" : "none",
+      });
       metrics.push({ cellId: `V3-${tag}3`, sheet: "V3", title: `${tag} ${thirdLabel} (21px 시니어)`, url, viewport: "390x844", fontScale: "xlarge", ...m3 });
-      console.log(`📸 [V3-${tag}3] ${thirdLabel} (21px) | overflow=${m3.overflowPx}px sub14=${m3.sub14TextCount} cad=${m3.cadastralState}`);
+      console.log(`📸 [V3-${tag}3] ${thirdLabel} (21px) | overflow=${m3.overflowPx}px boxOv=${m3.boxOverflowCount} overlap=${m3.trustLineStickyOverlapPx ?? 0}px sub14=${m3.sub14TextCount} cad=${m3.cadastralState}`);
 
       v3Cells.push(c1, c2, c3);
     };
@@ -1222,11 +1274,11 @@ async function main(): Promise<void> {
       `- 데이터 격리: 100% 가상화 일회용 계정 (\`CC-05\` 준수, 종료 즉시 전량 삭제)`,
       "",
       "## 1. 웹 산출물 DOM·기하 계측표 (`V1 뉴스레터` · `V2 딜카드` · `V3 Web IM`)",
-      "| Cell | Sheet | 설명 | Viewport | Scale | Overflow | MinFont | `<14px` | BrokenImg | Overlap | DblSep | DupWalk | Cadastral | Leak |",
-      "|:---|:---:|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|:---|:---|",
+      "| Cell | Sheet | 설명 | Viewport | Scale | Overflow | BoxOv | MinFont | `<14px` | BrokenImg | Overlap | DblSep | DupWalk | Cadastral | Leak |",
+      "|:---|:---:|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|:---|:---|",
       ...metrics.map(
         (m) =>
-          `| \`${m.cellId}\` | ${m.sheet} | ${m.title} | ${m.viewport} | ${m.fontScale} | ${m.overflowPx}px | ${m.minFontPx ?? "-"}px | ${m.sub14TextCount} | ${m.brokenImageCount} | ${m.trustLineStickyOverlapPx ?? "-"} | ${m.doubleSeparatorHits ?? 0} | ${m.duplicateWalkHits ?? 0} | ${m.cadastralState ?? "-"} | ${m.blindLeakHits.join(",") || "-"} |`,
+          `| \`${m.cellId}\` | ${m.sheet} | ${m.title} | ${m.viewport} | ${m.fontScale} | ${m.overflowPx}px | ${m.boxOverflowCount ?? 0} | ${m.minFontPx ?? "-"}px | ${m.sub14TextCount} | ${m.brokenImageCount} | ${m.trustLineStickyOverlapPx ?? 0}px | ${m.doubleSeparatorHits ?? 0} | ${m.duplicateWalkHits ?? 0} | ${m.cadastralState ?? "-"} | ${m.blindLeakHits.join(",") || "-"} |`,
       ),
       "",
       "## 2. 실제 다운로드 PPTX 바이너리 · 슬라이드 수 파리티",
@@ -1244,15 +1296,23 @@ async function main(): Promise<void> {
 
     // ── 9) Summary & hard assertions ──
     const overflowHits = metrics.filter((m) => m.overflowPx > 0).length;
+    const boxOverflowHits = metrics.filter((m) => (m.boxOverflowCount ?? 0) > 0).length;
     const blindLeaks = metrics.filter((m) => m.blindLeakHits.length > 0).length;
     const overlapHits = metrics.filter((m) => (m.trustLineStickyOverlapPx ?? 0) > 0).length;
     const sub14Hits = metrics.filter((m) => m.sub14TextCount > 0).length;
     const pptxParityMismatches = pptxAudits.filter((p) => p.slideCountParityOk === false).length;
 
     console.log(
-      `\n✅ Track A-1 Visual Council Pack ready -> ${OUT_DIR}\n   cells=${metrics.length} overflowHits=${overflowHits} blindLeaks=${blindLeaks} overlapHits=${overlapHits} sub14Hits=${sub14Hits} pptxParityMismatches=${pptxParityMismatches}`,
+      `\n✅ Track A-2 Visual Council Pack ready -> ${OUT_DIR}\n   cells=${metrics.length} overflowHits=${overflowHits} boxOverflowHits=${boxOverflowHits} blindLeaks=${blindLeaks} overlapHits=${overlapHits} sub14Hits=${sub14Hits} pptxParityMismatches=${pptxParityMismatches}`,
     );
-    if (overflowHits > 0 || blindLeaks > 0) {
+    if (
+      overflowHits > 0 ||
+      boxOverflowHits > 0 ||
+      blindLeaks > 0 ||
+      overlapHits > 0 ||
+      sub14Hits > 0 ||
+      pptxParityMismatches > 0
+    ) {
       exitWithError = true;
     }
   } finally {

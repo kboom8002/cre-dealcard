@@ -1128,6 +1128,50 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
     } catch {
       warnings.push('Basic 표지 외관 사진 최적화 실패, 건축 기하학 그래픽 폴백 사용');
     }
+  }
+  if (
+    isBasicPreset &&
+    !imgAdded &&
+    input.data?.cadastralImage &&
+    (input.data?.posture === 'development' || input.data?.posture === 'trading')
+  ) {
+    try {
+      const cadSrc = String(input.data.cadastralImage);
+      const isInlinePng = /^data:image\/png;base64,/i.test(cadSrc);
+      const cadOpt = isInlinePng ? null : await optimizeImageForPptx(cadSrc, 1400, 90);
+      const cadData = isInlinePng
+        ? cadSrc.replace(/^data:/, '')
+        : cadOpt?.base64;
+      if (cadData) {
+        slide.addShape('rect', {
+          x: 8.32, y: 0, w: W - 8.32, h: 7.5,
+          fill: { color: C.ink || '132A3A' },
+        });
+        slide.addShape('line', {
+          x: 8.32, y: 0.44, w: 0, h: 6.62,
+          line: { color: C.brass, width: 0.9 },
+        });
+        const frameX = 8.60;
+        const frameY = 0.62;
+        const frameW = 4.12;
+        const frameH = 5.92;
+        slide.addShape('rect', {
+          x: frameX, y: frameY, w: frameW, h: frameH,
+          fill: { color: '081119' },
+          line: { color: C.brass, width: 0.85 },
+        });
+        const mapSlot = { x: frameX + 0.08, y: frameY + 0.08, w: frameW - 0.16, h: frameH - 0.46 };
+        addImageFit(slide, cadData, mapSlot, cadOpt?.width, cadOpt?.height, 'cover');
+        slide.addText('대상 토지 지적·경계 현황  |  CADASTRAL PARCEL MAP', {
+          x: frameX + 0.14, y: frameY + frameH - 0.34, w: frameW - 0.28, h: 0.28,
+          fontFace: KR, fontSize: 8.5, bold: true, color: CD.body || 'E2E8F0',
+          valign: 'middle', align: 'right', shrinkText: true, margin: 0,
+        });
+        imgAdded = true;
+      }
+    } catch {
+      // keep clean geometric fallback
+    }
   } else if (!isBasicPreset) {
     if (input.data?.coverImageUrl) {
       try {
