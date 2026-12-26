@@ -992,12 +992,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (preResolvedDealCardWs) {
+    if (preResolvedDealCardWs?.publishedAt) {
       const preLinkedCard4 =
-        ((preResolvedDealCardWs.draftPayload as Record<string, unknown> | null)?.card4 as
+        ((preResolvedDealCardWs.publishedSnapshot as Record<string, unknown> | null)?.card4 as
           | Partial<Card4Data>
           | undefined) ??
-        ((preResolvedDealCardWs.publishedSnapshot as Record<string, unknown> | null)?.card4 as
+        ((preResolvedDealCardWs.draftPayload as Record<string, unknown> | null)?.card4 as
           | Partial<Card4Data>
           | undefined);
       if (preLinkedCard4) {
@@ -1175,7 +1175,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (preResolvedDealCardWs) {
+    if (preResolvedDealCardWs?.publishedAt) {
       if (companionAreaReconcile.blocked || companionAreaReconcile.verificationPending) {
         return NextResponse.json(
           {
@@ -1192,18 +1192,6 @@ export async function POST(req: NextRequest) {
             areaResult: companionAreaReconcile,
           },
           { status: 422 },
-        );
-      }
-      if (!dealCardContentGate.ok) {
-        return NextResponse.json(
-          {
-            ok: false,
-            gateOutcome: '수정 필요',
-            editTargetPath: `/broker/w/dealcards/${encodeURIComponent(preResolvedDealCardWs.id)}?focus=dc-unit-points`,
-            code: dealCardContentGate.code,
-            error: dealCardContentGate.error,
-          },
-          { status: dealCardContentGate.status },
         );
       }
     }

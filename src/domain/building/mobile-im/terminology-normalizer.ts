@@ -40,6 +40,10 @@ const FUNCTIONAL_REPLACEMENTS: Record<string, (match: string, ...groups: string[
       if (/(?:㎡|m2|m²)\s*(?:[·,/(\s]|약)*$/i.test(before)) {
         return match;
       }
+      const after = fullStr.slice(offset + match.length, offset + match.length + 28);
+      if (/^\s*\((?:약\s*)?[\d,.]+\s*(?:㎡|m2|m²)\)/i.test(after)) {
+        return match;
+      }
     }
     const pyeong = parseFloat(String(num).replace(/,/g, ''));
     if (!Number.isFinite(pyeong) || pyeong <= 0) {
@@ -101,7 +105,7 @@ export const HARDCODED_TERM_RULES: ReplacementRule[] = [
 
   {
     id: 'hardcoded_pyeongToSqm',
-    pattern: /(?<![\d,.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*평(?!\s*\(약|당)/gi,
+    pattern: /(?<![\d,.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*평(?!\s*\((?:약\s*)?[\d,.]+\s*(?:㎡|m2|m²)|\s*\(약|당)/gi,
     replacement: FUNCTIONAL_REPLACEMENTS['fn:pyeongToSqm'],
     category: '면적',
   },

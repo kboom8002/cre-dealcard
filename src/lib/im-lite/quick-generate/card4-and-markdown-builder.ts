@@ -22,6 +22,7 @@ import {
   sqmToRoundedPyeong,
 } from '@/lib/deal-card/canonical-summary';
 import { repairDealCardLine } from '@/lib/deal-card/copy-limits';
+import { bandPublicSpecClauseForBlindCard } from '@/lib/deal-card/memo-pairing';
 import { formatPriceRange, validateBlindPriceBand } from '@/lib/deal-card/price-band';
 import { DEALCARD_PLACEHOLDER_REGION } from '@/lib/deal-card/publish-content-gate';
 import type { WorkspaceItemRecord } from '@/lib/workspace/workspace-repository';
@@ -1152,7 +1153,7 @@ export function buildPublicSanitizedCard4(params: {
   const { body, card4, cleanAddress, priceNum, safePublicRegion, stripBlindIdentifiers } = params;
 
   const cleanedPointsTuple = card4.points.map((pt, idx) => {
-    const stripped = stripBlindIdentifiers(pt);
+    const stripped = bandPublicSpecClauseForBlindCard(stripBlindIdentifiers(pt));
     const repaired = repairDealCardLine(stripped) || stripped.slice(0, 22).trim();
     if (repaired) return repaired;
     return idx === 0

@@ -625,5 +625,18 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
     expect(JSON.stringify(hqSlides)).not.toContain("수익률 계산 대기");
     expect(JSON.stringify(hqSlides)).not.toContain("사용승인일 확인 중");
     expect(JSON.stringify(hqSlides)).toContain("3,239.7㎡");
+
+    // 6) DealCard blind-guard never misclassifies generic '다업종 분산 빌딩' as a proper building name
+    const { validateBlindPoints } = await import("@/lib/deal-card/blind-guard");
+    const blindRes = validateBlindPoints(["당산역 도보 4분 다업종 분산 빌딩"]);
+    expect(blindRes.isValid).toBe(true);
+
+    // 7) Terminology normalizer never duplicates existing '(330.6㎡)' suffix into '(330.6㎡)(330.6㎡)'
+    const { polishImCopyWithLexiconSync } = await import("@/domain/building/mobile-im/workspace-ai-enhancer");
+    const polishedArea = polishImCopyWithLexiconSync(
+      "대지 약 100평(330.6㎡) 규모이며 기존 건물은 연면적 약 60평(198.3㎡)입니다.",
+    );
+    expect(polishedArea).not.toContain("(330.6㎡)(330.6㎡)");
+    expect(polishedArea).not.toContain("(198.3㎡)(198.3㎡)");
   });
 });
