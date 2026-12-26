@@ -13,7 +13,14 @@ import {
 import {
   matchCanonicalRegionsInText,
 } from "@/domain/market/region-keys";
-import { buildAuthoritativeImFactSheet } from "@/domain/building/mobile-im/workspace-ai-enhancer";
+import {
+  buildAuthoritativeImFactSheet,
+  buildDeterministicImPointsFallback,
+} from "@/domain/building/mobile-im/workspace-ai-enhancer";
+import {
+  ensureMemoLeaseConstraintsInPoints,
+  parseMemoIntoCard4,
+} from "@/lib/deal-card/memo-pairing";
 import {
   buildFactPackFromRows,
   formatKoreanWonShort,
@@ -439,5 +446,91 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
 
     expect(CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test("종로·중구판, 포항 1층 점포 50여 곳 임대 문의")).toBe(true);
     expect(CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test("종로·중구 건물주 서한…포항 1층 50여 곳 임대 안내")).toBe(true);
+  });
+
+  it("R6.1 Redpen Immunization (20261226-0433): blocks ambiguous '114m 업무복합', DealCard '·연 1개월' & '~인근 업무용 빌딩', and overlong/homework IM cards", () => {
+    // 1) nl-daily redpen: naked '약 114m' & clipped '업무복합' blocked; clear floor/building headline passes
+    expect(CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test("고속터미널역 인근… 약 114m 업무복합 심의 넘었다")).toBe(true);
+    expect(CRAFT_STATISTICIAN_HEADLINE_JARGON_RE.test("고속터미널역 앞, 지상 20층 업무·상업 복합빌딩 들어선다")).toBe(false);
+
+    // 2) dc-A & dc-B redpen: no '·연 1개월' truncation and no '~인근 업무용 빌딩' non-benefit header
+    const dcAPts = ensureMemoLeaseConstraintsInPoints(
+      "당산동1가 98억 / 1층 카페 월세 650만 렌트프리 1개월 / 3층 의원 전세 4억",
+      ["계약 월세 합계 1,500만원대 임대차 승계", "카페·학원·의원·사무실 업종 분산 운영", "지하1~지상5층"],
+    );
+    expect(dcAPts[2]).toBe("전세 층 월세 전환 여력(일부 무상임대)");
+
+    const dcBParsed = parseMemoIntoCard4(
+      "서울 강남구 역삼동 832-7 한빛타워 / 매매 230억 / 대지 210평 연면적 980평 / 지하2층~지상8층 / 잔금 시 전층 명도 / 사옥용 즉시 입주 가능 / 강남역 도보 6분 / 주차 12대 / 소유주 010-5555-3434",
+    );
+    expect(dcBParsed.points.join(" | ")).not.toContain("인근 업무용 빌딩");
+    expect(dcBParsed.points).toContain("지하 2층~지상 8층 전 층 단독 사용");
+
+    const badDcCraft = evaluateEditorialCraftHardBlocks({
+      kind: "dealcard",
+      headline: "강남역 도보 6분, 잔금 시 전층 명도 사옥",
+      points: [
+        "잔금 시 전층 명도, 바로 입주 가능",
+        "전세 층 월세 전환 협의·연 1개월",
+        "서울 강남구 역삼동 인근 업무용 빌딩",
+      ],
+    });
+    expect(badDcCraft.passed).toBe(false);
+    expect(badDcCraft.defects.map((d) => d.code)).toEqual(
+      expect.arrayContaining(["CRAFT_DEALCARD_TRUNCATED_CLAUSE", "CRAFT_DEALCARD_NON_BENEFIT_HEADER"]),
+    );
+
+    // 3) im-A / im-B / im-DEV redpen: clean integer pyeong (980평, 100평) + concise <=110 char Benefit-First points
+    const imBSheet = buildAuthoritativeImFactSheet({
+      address: "서울특별시 강남구 역삼동 832-7",
+      title: "한빛타워",
+      posture: "owner_occupied",
+      askingPriceManwon: 2300000,
+      landAreaSqm: 694.2,
+      gfaSqm: 3239.7,
+    });
+    expect(imBSheet.gfaPyeong).toBe(980);
+    expect(imBSheet.landAreaPyeong).toBe(210);
+
+    const overlongHomeworkIm = evaluateEditorialCraftHardBlocks({
+      kind: "im",
+      highlights: [
+        {
+          title: "호실별 분산 만기와 전세 전환 검토",
+          body: "4·5층은 2027.09, 2층은 2027.12, 3층은 2028.03, 1층은 2028.06으로 만기가 분산되어 재계약 일정을 순차적으로 검토할 수 있습니다. 전세인 3층 의원은 보증금 반환 자금을 함께 검토해야 합니다.",
+        },
+      ],
+    });
+    expect(overlongHomeworkIm.passed).toBe(false);
+    expect(overlongHomeworkIm.defects.map((d) => d.code)).toEqual(
+      expect.arrayContaining(["CRAFT_IM_OVERLONG_FACT_DUMP", "CRAFT_IM_HOMEWORK_ENDING"]),
+    );
+
+    const fbImPts = buildDeterministicImPointsFallback(
+      {
+        address: "서울특별시 마포구 대흥동 12-41",
+        posture: "development",
+        askingPriceManwon: 780000,
+        landAreaSqm: 330.6,
+        gfaSqm: 198.3,
+        floorsAbove: 2,
+        hasCornerRoad: true,
+        nearbyStationText: "이대역 도보 4분",
+      },
+      buildAuthoritativeImFactSheet({
+        address: "서울특별시 마포구 대흥동 12-41",
+        posture: "development",
+        askingPriceManwon: 780000,
+        landAreaSqm: 330.6,
+        gfaSqm: 198.3,
+        floorsAbove: 2,
+        hasCornerRoad: true,
+        nearbyStationText: "이대역 도보 4분",
+      }),
+    );
+    expect(evaluateEditorialCraftHardBlocks({ kind: "im", highlights: fbImPts }).passed).toBe(true);
+    for (const p of fbImPts) {
+      expect(Array.from(p.body).length).toBeLessThanOrEqual(110);
+    }
   });
 });

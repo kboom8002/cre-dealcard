@@ -1,0 +1,76 @@
+{
+  "board": "20261226-0433",
+  "scoredAt": "2026-12-26T00:14:16.759Z",
+  "items": {
+    "nl-daily": {
+      "broker": 2,
+      "reader": 3,
+      "editor": 3,
+      "verdict": "send_after_edit",
+      "redpen": "카드1. \"약 114m 업무복합 심의 넘었다\" 문장이 뜻이 전달되지 않음. 무엇이 114m라는 것이고 114m 업무복합 심의가 이어지지 않음"
+    },
+    "nl-weekly": {
+      "broker": 3,
+      "reader": 3,
+      "editor": 3,
+      "verdict": "send_after_edit",
+      "redpen": "본문이 매끄럽게 연결되어 읽히지 않음. "
+    },
+    "nl-monthly": {
+      "broker": 4,
+      "reader": 4,
+      "editor": 4,
+      "verdict": "send_as_is",
+      "redpen": ""
+    },
+    "trends-gbd": {
+      "broker": 4,
+      "reader": 4,
+      "editor": 5,
+      "verdict": "send_as_is",
+      "redpen": ""
+    },
+    "trends-songpa": {
+      "broker": 5,
+      "reader": 4,
+      "editor": 5,
+      "verdict": "send_as_is",
+      "redpen": ""
+    },
+    "dc-A": {
+      "broker": 3,
+      "reader": 4,
+      "editor": 5,
+      "verdict": "send_after_edit",
+      "redpen": "전세 층 월세 전환 협의·연 1개월<-- 무슨 뜻인지 모르겠음"
+    },
+    "dc-B": {
+      "broker": 4,
+      "reader": 4,
+      "editor": 5,
+      "verdict": "send_after_edit",
+      "redpen": "서울 강남구 역삼동 인근 업무용 빌딩<--장점인지 모르겠음"
+    },
+    "im-A": {
+      "broker": 4,
+      "reader": 4,
+      "editor": 3,
+      "verdict": "send_after_edit",
+      "redpen": "투자 포인트 카드 문장이 너무 김. 장점 위주로 적으면 좋겠는데 카피가 사실 위주임. 조금더 장점화하여 적을 필요가 있음."
+    },
+    "im-B": {
+      "broker": 4,
+      "reader": 4,
+      "editor": 3,
+      "verdict": null,
+      "redpen": "투자 포인트 카드 문장이 너무 김"
+    },
+    "im-DEV": {
+      "broker": 4,
+      "reader": 4,
+      "editor": 3,
+      "verdict": null,
+      "redpen": "투자 포인트 카드 문장이 너무 김. 장점 위주로 적으면 좋겠는데 카피가 사실 위주임. 조금더 장점화로 적을 필요가 있음"
+    }
+  }
+}

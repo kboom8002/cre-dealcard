@@ -324,6 +324,7 @@ export function finalizeDealCardCopyLine(
     })
     .replace(/\s*등기부(?:상)?\s*(?:근저당|권리관계|열람)?\s*확인\s*(?:완료|요망|필요)?/g, '')
     .replace(/\s+,/g, ',')
+    .replace(/(?<![0-9]),(?=[가-힣A-Za-z])/g, ', ')
     .replace(/\s+/g, ' ')
     .trim();
 

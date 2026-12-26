@@ -40,6 +40,7 @@ import { collectOpenDartCreEvents } from "../../src/domain/external/opendart-cre
 import { collectBuildingPermitCreEvents } from "../../src/domain/external/permit-collector";
 import { collectSeoulUrbanPlanEvents } from "../../src/domain/external/seoul-urban-plan-collector";
 import { persistPrimaryEventsToExternalNews } from "../../src/domain/external/primary-events-persister";
+import { recordCollectorHealth } from "../../src/domain/external/cadence-rollup";
 import { crawlCreNews } from "../../src/domain/external/market-crawlers";
 
 const ALL_REGIONS: readonly V10EnsembleRegionKey[] = [
@@ -511,6 +512,29 @@ async function main(): Promise<void> {
     console.error(`LIVE_AUDIT_FAIL: ${auditFailures.length} rows failed:`);
     for (const f of auditFailures) console.error(`  - ${f}`);
     process.exit(1);
+  }
+  if (shouldRegen) {
+    for (const cadence of targetCadences) {
+      const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
+      const verifiedForCadence = auditRows.filter((r) =>
+        String(r.label ?? "").startsWith(`${cadence}/${periodKey}/`),
+      ).length;
+      if (verifiedForCadence >= targetRegions.length * targetAudiences.length) {
+        await recordCollectorHealth(supabase, {
+          collectorName: `v11-ensemble-batch-${cadence}`,
+          status: "ok",
+          metrics: {
+            cadence,
+            periodKey,
+            verifiedCount: verifiedForCadence,
+            rejectedCount: 0,
+            source: "newsletter-live-audit",
+          },
+          warnings: [],
+          durationMs: 0,
+        });
+      }
+    }
   }
   console.log(`LIVE_AUDIT_PASS: ${auditRows.length}/${auditRows.length} rows passed all journalism checks`);
   process.exit(0);

@@ -226,12 +226,12 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
             : `${derivedRegion} 신축부지 — 접면 도로 여건과 허용 건축 규모를 중심으로 신축 기획을 진행할 부지입니다.`;
     const devPt2 =
       effectiveLandSqm > 0
-        ? `대지 ${effectiveLandSqm.toLocaleString('ko-KR')}㎡(약 ${Math.round(canonicalLandPyeong).toLocaleString('ko-KR')}평)${devLandPerPy > 0 ? `, 대지 평당 ${devLandPerPy.toLocaleString('ko-KR')}만 원` : ''} — 인근 개발 부지와 가격을 견줄 때 건물 연면적 대신 대지면적을 기준으로 비교하는 물건입니다.`
-        : `${derivedRegion} 토지 중심 매입 구조 — 대지면적 확정 후 허용 건축 규모와 사업비를 산정할 수 있습니다.`;
+        ? `대지 약 ${Math.round(canonicalLandPyeong).toLocaleString('ko-KR')}평${devLandPerPy > 0 ? `(평당 ${devLandPerPy.toLocaleString('ko-KR')}만 원)` : ''} — 토지 가치 중심으로 매입해 신축을 통한 자산 가치 상승을 기대할 수 있습니다.`
+        : `${derivedRegion} 토지 중심 매입 구조 — 신축 기획을 통해 토지 활용 가치를 극대화하기 좋습니다.`;
     const devPt3 =
       effectiveGfaSqm > 0
-        ? `신축 전 철거할 기존 ${effectiveFloorsAbove > 0 ? `${effectiveFloorsAbove}층 ` : ''}건물 — 현재 연면적 ${effectiveGfaSqm.toLocaleString('ko-KR')}㎡의 노후 건물이 남아 있어 매입비와 별도로 철거 비용을 예산에 반영해야 합니다.`
-        : `철거 부담이 적은 신축부지 — 토지이용계획확인원과 건축사 검토로 신축 일정을 바로 수립할 수 있습니다.`;
+        ? `소규모 기존 ${effectiveFloorsAbove > 0 ? `${effectiveFloorsAbove}층 ` : ''}건물(${effectiveGfaSqm.toLocaleString('ko-KR')}㎡) — 기존 건물 규모가 작아 철거 부담이 적고 명도 후 빠르게 신축 착공으로 전환하기 유리합니다.`
+        : `철거 부담이 적은 신축부지 — 인허가 직후 신속하게 신축 착공 일정을 추진할 수 있습니다.`;
     synthesizedPoints = [devPt1, devPt2, devPt3];
   } else if (isOwnerPosture) {
     const handoverRaw = String(handoverNote || existingSsot?.handover_note || '').trim();

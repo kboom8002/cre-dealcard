@@ -69,13 +69,19 @@ function main(): void {
 
   for (const item of manifest.items) {
     const v = verdicts.items[item.id];
+    const scoreLine = `중개인 ${v?.broker ?? "-"} · 독자 ${v?.reader ?? "-"} · 편집자 ${v?.editor ?? "-"}`;
     if (!v || !v.verdict) {
+      if (v?.redpen?.trim()) {
+        redpen.push(`## #${item.no} ${item.title} — 미판정(붉은펜 기록)`);
+        redpen.push(`- 점수: ${scoreLine}`);
+        redpen.push(`- 붉은펜: ${v.redpen.trim().replace(/\n/g, "\n  ")}`);
+        redpen.push("");
+      }
       unscored.push(`#${item.no} ${item.title}`);
       continue;
     }
-    const scoreLine = `중개인 ${v.broker ?? "-"} · 독자 ${v.reader ?? "-"} · 편집자 ${v.editor ?? "-"}`;
     if (v.verdict === "send_as_is") {
-      const names = [String(item.facts?.buildingName ?? "")];
+      const names = [String(item.facts?.buildingName ?? ""), String(item.facts?.title ?? "")];
       const fixture = {
         schema: "credeal-gold-standard/1.0",
         id: item.id,
@@ -90,8 +96,8 @@ function main(): void {
       };
       const out = path.join(FIXTURE_DIR, `${item.id}.json`);
       if (fs.existsSync(out) && !allowOverwrite) {
-        console.error(`기존 기준 픽스처가 있어 중단합니다(헌법 §8): ${path.relative(ROOT, out)} — 대표 승인 후 --allow-overwrite`);
-        process.exit(1);
+        console.log(`  ↺ 기존 기준 픽스처 보호 유지(헌법 §8): ${path.relative(ROOT, out)} (${scoreLine})`);
+        continue;
       }
       if (!dryRun) fs.writeFileSync(out, `${JSON.stringify(fixture, null, 2)}\n`);
       accepted.push(`#${item.no} ${item.title} → ${path.relative(ROOT, out)} (${scoreLine})`);

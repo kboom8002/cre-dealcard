@@ -27,6 +27,15 @@ import { humanizeSeniorBrokerTone } from './broker-sales-tone-lexicon';
 
 const PYEONG_FACTOR = 3.305785;
 
+function roundCleanPyeong(sqm: number): number {
+  if (!(sqm > 0)) return 0;
+  const raw = sqm / PYEONG_FACTOR;
+  if (Math.abs(raw - Math.round(raw)) < 0.05) {
+    return Math.round(raw);
+  }
+  return Math.round(raw * 10) / 10;
+}
+
 export interface WorkspaceImFactInput {
   address?: string;
   title?: string;
@@ -263,11 +272,10 @@ export function buildAuthoritativeImFactSheet(
   const buildingTitle = String(input.title || '').trim() || `${regionLabel} 근생·업무 빌딩`;
 
   const landAreaSqm = Math.round(parsePositiveNum(input.landAreaSqm) * 100) / 100;
-  const landAreaPyeong =
-    landAreaSqm > 0 ? Math.round((landAreaSqm / PYEONG_FACTOR) * 100) / 100 : 0;
+  const landAreaPyeong = roundCleanPyeong(landAreaSqm);
 
   const gfaSqm = Math.round(parsePositiveNum(input.gfaSqm) * 100) / 100;
-  const gfaPyeong = gfaSqm > 0 ? Math.round((gfaSqm / PYEONG_FACTOR) * 100) / 100 : 0;
+  const gfaPyeong = roundCleanPyeong(gfaSqm);
 
   const totalDepositManwon = parsePositiveNum(input.totalDepositManwon);
   const totalRentManwon = parsePositiveNum(input.totalRentManwon);
@@ -1078,39 +1086,35 @@ export function buildDeterministicImPointsFallback(
       {
         title: handoverClean ? `${handoverClean} 즉시 입주 사옥` : `${regionLabel} 단독 사옥 입주 여건`,
         body: handoverClean
-          ? `${handoverClean} 조건으로 기존 임차인 퇴거 지연 없이 사옥 인테리어와 본사 이전 일정을 계획대로 진행할 수 있습니다.`
-          : `${regionLabel} 업무 동선에 자리한 단독 건물로 매도인 협의를 통해 사옥 입주 일정을 조율할 수 있습니다.`,
+          ? `${handoverClean} 조건이어서 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 즉시 본사 이전이 가능합니다.`
+          : `${regionLabel} 업무 동선에 자리한 단독 건물로 희망 시점에 맞춰 사옥 입주 일정을 조율할 수 있습니다.`,
       },
       {
         title:
           gfaPyeong > 0
-            ? `연면적 ${Math.round(gfaPyeong).toLocaleString()}평 단독 사옥 규모`
-            : `${regionLabel} 사옥 공간 구성`,
+            ? `연면적 ${Math.round(gfaPyeong).toLocaleString()}평 독립 사옥 규모`
+            : `${regionLabel} 독립 사옥 공간`,
         body: `${
           scaleLabel ? `${scaleLabel}, ` : ''
         }${
-          gfaSqm > 0
-            ? `연면적 ${gfaSqm.toLocaleString()}㎡(약 ${Math.round(gfaPyeong).toLocaleString()}평)`
+          gfaPyeong > 0
+            ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평`
             : `${regionLabel} 단독 건물`
-        } 규모를 한 회사가 통째로 사용할 수 있습니다.${
-          askingPriceEokText && landPricePerPyeongManwon > 0
-            ? ` 매매 희망가 ${askingPriceEokText} 기준 대지 평당가는 ${landPricePerPyeongManwon.toLocaleString()}만 원/평입니다.`
-            : ''
-        }`,
+        } 규모로 한 기업이 전 층을 독립 사옥으로 넓게 활용하기에 유리합니다.`,
       },
       {
         title:
           stationText && input.parkingSpaces
-            ? `${stationText}, 주차 ${input.parkingSpaces}대 확보`
+            ? `${stationText} · 주차 ${input.parkingSpaces}대`
             : stationText
-              ? `${stationText} 통근 입지`
-              : `${regionLabel} 사옥 교통·주차 여건`,
+              ? `${stationText} 역세권 통근 입지`
+              : `${regionLabel} 교통·주차 편의`,
         body: `${
-          stationText ? `${stationText} 거리에 위치해 임직원 출퇴근과 내방객 접근이 수월합니다.` : `${regionLabel} 주요 도로와 대중교통 노선에 인접해 있습니다.`
+          stationText ? `${stationText} 역세권 입지` : `${regionLabel} 주요 교통축 입지`
         }${
           input.parkingSpaces
-            ? ` 건물 내 차량 ${input.parkingSpaces}대 주차 공간을 갖추고 있습니다.`
-            : ''
+            ? `에 주차 ${input.parkingSpaces}대를 갖춰 임직원 출퇴근과 방문 차량 응대가 모두 편리합니다.`
+            : `로 임직원 통근과 외부 비즈니스 미팅 접근성이 우수합니다.`
         }`,
       },
     ];
@@ -1118,87 +1122,77 @@ export function buildDeterministicImPointsFallback(
     rawPoints = [
       {
         title: input.hasCornerRoad
-          ? `${regionLabel} 두 면 도로에 닿은 코너 신축부지`
-          : `${regionLabel} 신축부지 입지 여건`,
+          ? `${stationText || regionLabel} 양면 코너 신축부지`
+          : `${stationText || regionLabel} 신축부지 입지`,
         body: input.hasCornerRoad
-          ? `${stationText ? `${stationText} 인근 ` : ''}${regionLabel}에서 대지 두 면이 도로에 접한 코너 신축부지로, 설계 단계에서 보행 출입구와 차량 진입 방향을 분리해 배치할 수 있습니다.`
-          : `${stationText ? `${stationText} 인근 ` : ''}${regionLabel}에 자리한 신축부지로 토지 활용 중심으로 개발 계획을 세울 수 있습니다.`,
+          ? `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 양면 도로 코너 신축부지로 전면 가시성과 진출입 동선 설계에 유리합니다.`
+          : `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 신축부지로 토지 활용도를 높인 개발 기획에 적합합니다.`,
       },
       {
         title:
           landAreaPyeong > 0 && landPricePerPyeongManwon > 0
-            ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 대지 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원`
-            : `${regionLabel} 대지 기준 매입 단가`,
+            ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원`
+            : `${regionLabel} 토지 가치 기반 매물`,
         body: `${
-          landAreaSqm > 0
-            ? `대지면적 ${landAreaSqm.toLocaleString()}㎡(약 ${Math.round(landAreaPyeong).toLocaleString()}평)${multiParcelBadge}`
-            : '대상 필지'
-        }${
-          askingPriceEokText ? `, 매매 희망가 ${askingPriceEokText}` : ''
+          landAreaPyeong > 0
+            ? `대지 약 ${Math.round(landAreaPyeong).toLocaleString()}평${multiParcelBadge}`
+            : '대상 토지'
         }${
           landPricePerPyeongManwon > 0
-            ? `으로 대지 평당가는 ${landPricePerPyeongManwon.toLocaleString()}만 원/평입니다.`
-            : ' 조건의 신축부지입니다.'
-        } 인근 개발 부지와 가격을 비교할 때도 대지면적을 기준으로 살피는 물건입니다.`,
+            ? `(대지 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원/평)`
+            : ''
+        } 규모의 토지 중심 자산으로 신축을 통한 자산 가치 상승 여력이 뚜렷합니다.`,
       },
       {
         title:
           gfaSqm > 0
-            ? `기존 ${Number(input.floorsAbove ?? 0) > 0 ? `${input.floorsAbove}층 ` : ''}건물 철거 및 신축 준비`
-            : `신축 사업 예산 및 착공 일정 검토`,
+            ? `소규모 기존 ${Number(input.floorsAbove ?? 0) > 0 ? `${input.floorsAbove}층 ` : ''}건물 · 빠른 신축 전환`
+            : `철거 부담 없는 신속 착공 여건`,
         body:
           gfaSqm > 0
-            ? `현재 부지 위에 연면적 ${gfaSqm.toLocaleString()}㎡ 규모의 기존 노후 건물이 남아 있으므로, 토지 매입비와 별도로 철거 비용과 착공 일정을 사업 예산에 함께 반영해야 합니다.`
-            : `신축 설계 착수 전 토지이용계획확인원과 건축사 검토를 통해 허용 용적률과 건축 규모를 확정하시기 바랍니다.`,
+            ? `기존 건물이 연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 소규모여서 철거 부담이 적고 명도 후 빠르게 신축 착공으로 전환하기 좋습니다.`
+            : `기존 노후 건물 철거 부담이 없어 인허가 후 신속하게 신축 착공 일정을 추진할 수 있습니다.`,
       },
     ];
   } else {
     const tenantHighlight =
       verifiedTenantNames.length > 0
-        ? `${verifiedTenantNames.slice(0, 3).join('·')} 층별 임차 구성`
-        : `${regionLabel} 다층 임대수익형 빌딩`;
+        ? `${verifiedTenantNames.slice(0, 3).join('·')} 분산 임차`
+        : `${regionLabel} 다층 임대수익형`;
 
     rawPoints = [
       {
         title: stationText
           ? `${stationText} · ${tenantHighlight}`.slice(0, 26)
           : tenantHighlight.slice(0, 26),
-        body: `${stationText ? `${stationText} 거리에 위치한 ` : `${regionLabel}에 위치한 `}${
-          scaleLabel ? `${scaleLabel}, ` : ''
-        }${
-          gfaSqm > 0 ? `연면적 ${gfaSqm.toLocaleString()}㎡(약 ${Math.round(gfaPyeong).toLocaleString()}평) ` : ''
-        }수익형 빌딩입니다.${
+        body: `${stationText ? `${stationText} 역세권의 ` : `${regionLabel}의 `}${
+          gfaPyeong > 0 ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 ` : ''
+        }빌딩으로${
           verifiedTenantNames.length > 0
-            ? ` ${verifiedTenantNames.slice(0, 4).join(', ')} 등 업종이 나뉘어 임대차 계약이 운영 중입니다.`
-            : ''
+            ? ` ${verifiedTenantNames.slice(0, 4).join('·')} 업종이 층별로 분산돼 안정적인 임차 수요를 확보했습니다.`
+            : ' 다층 임차 구성이 안정적으로 유지되고 있습니다.'
         }`,
       },
       {
         title:
           netYieldPct > 0
             ? `실투자 수익률 ${netYieldPct.toFixed(2)}% 현금흐름`
-            : `계약 월세 합계 ${totalRentManwon.toLocaleString()}만 원`,
+            : `월 임대료 ${totalRentManwon.toLocaleString()}만 원 현금흐름`,
         body:
           totalRentManwon > 0 && netYieldPct > 0
-            ? `계약 월세 합계는 월 ${totalRentManwon.toLocaleString()}만 원(연 ${formatManwonAsEok(annualRentManwon)})이며, 총 보증금 ${formatManwonAsEok(totalDepositManwon)}을 뺀 실투자금 ${netInvestmentEokText} 기준 실투자 수익률은 ${netYieldPct.toFixed(2)}%입니다.${
+            ? `실투자금 ${netInvestmentEokText} 기준 실투자 수익률은 ${netYieldPct.toFixed(2)}%입니다.${
                 rentFreeAdjustedYieldPct > 0
-                  ? ` 무상임대(연 ${rentFreeAnnualDeductionManwon.toLocaleString()}만 원) 차감 후 연 임대수입은 ${formatManwonAsEok(rentFreeEffectiveAnnualRentManwon)}이며 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-                  : ''
+                  ? ` 1층 무상임대를 감안해도 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
+                  : ' 인수 직후 안정적인 월 임대 현금흐름이 발생합니다.'
               }`
-            : `층별 임대차 계약 현황을 기준으로 인수 직후의 임대 현금흐름을 이어받는 구조입니다.`,
+            : `기존 임대차 계약을 승계해 인수 직후부터 흔들림 없는 월 임대 현금흐름을 확보할 수 있습니다.`,
       },
       {
         title:
           landPricePerPyeongManwon > 0
-            ? `대지 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원과 만기 재조정 여지`
-            : `층별 임대차 만기 및 수익 재조정 여지`,
-        body: `${
-          askingPriceEokText && landPricePerPyeongManwon > 0
-            ? `매매 희망가 ${askingPriceEokText} 기준 대지 평당가는 ${landPricePerPyeongManwon.toLocaleString()}만 원/평${
-                gfaPricePerPyeongManwon > 0 ? `, 연면적 평당가는 ${gfaPricePerPyeongManwon.toLocaleString()}만 원/평` : ''
-              }입니다. `
-            : ''
-        }호실별 임대차 만기 도래 시점에 맞춰 보증금과 월세 조건을 재조정할 수 있습니다.`,
+            ? `만기 분산과 임대수익 상승 여력`
+            : `임대차 재조정 수익 상승 여력`,
+        body: `층별 만기가 고르게 분산돼 일시 공실 위험이 낮고, 만기 재계약 및 전세 호실 월세 전환으로 임대수익을 더 높일 수 있습니다.`,
       },
     ];
   }

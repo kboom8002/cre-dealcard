@@ -191,6 +191,16 @@ export function evaluateCreNewsHardOffTopic(
     return { blocked: true, reason: "general_off_topic" };
   }
 
+  // R6 K4b: 실제 사옥·빌딩 매매/신축 제목이 아닌 의류·어패럴 업계 매장 매출 동향(어패럴뉴스/APPARELNEWS 등) 배제
+  if (
+    /(?:어패럴뉴스|APPARELNEWS|디스이즈네버댓|코이세이오)/i.test(
+      `${item.source ?? ""} ${title} ${summary}`,
+    ) &&
+    !EXPLICIT_HQ_DEAL_TITLE_RE.test(title)
+  ) {
+    return { blocked: true, reason: "general_off_topic" };
+  }
+
   if (
     GENERAL_OFF_TOPIC_NEWS_RE.test(combined) &&
     !/(?:빌딩|상가|오피스|호텔|공실|통건물|부동산|재건축|종부세)/.test(combined)

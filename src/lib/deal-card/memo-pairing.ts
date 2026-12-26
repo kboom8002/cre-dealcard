@@ -1279,6 +1279,19 @@ export function parseMemoIntoCard4(
       candidatePoints.push(repairedPark);
     }
   }
+  // 3b) 사옥형(owner_occupied) 전 층 규모 이점: 단순 주소 헤더 대신 '지하 N층~지상 M층 전 층 단독 사용' 실익을 3번째 핵심 장점으로 보존
+  if (posture === "owner_occupied") {
+    const fullScaleMatch = text.match(/지하\s*(\d+)\s*층\s*[~/·-]\s*지상\s*(\d+)\s*층/);
+    if (fullScaleMatch) {
+      const scaleAdvantage = repairDealCardLine(
+        `지하 ${fullScaleMatch[1]}층~지상 ${fullScaleMatch[2]}층 전 층 단독 사용`,
+        { max: DEAL_CARD_ONE_LINE_POINT_MAX },
+      );
+      if (scaleAdvantage && !candidatePoints.includes(scaleAdvantage)) {
+        candidatePoints.push(scaleAdvantage);
+      }
+    }
+  }
 
   for (const rawClause of rawClauses) {
     if (/(?:입점|임차|계약)\s*(?:협의\s*중|추진\s*중|타진\s*중)/.test(rawClause)) {
@@ -1331,7 +1344,7 @@ export function parseMemoIntoCard4(
       /^(?:서울|경기|인천|부산|대구|광주|대전|울산|세종|[가-힣]{2,6}(?:시|도|구|군|동|읍|면)).*(?:매각|매매가|매매\s*희망가|매각\s*희망가|희망가|매가)\s*[\d,.]+\s*(?:억|조)/.test(
         cleaned
       ) ||
-      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|도심|중심|프라임|대형|중소형|수익\s*개선형|임대\s*재구성|리모델링|밸류애드|신축부지|개발부지|근린생활시설|근생빌딩|근생|상업\s*빌딩|업무시설|업무\s*빌딩|오피스빌딩|오피스|사옥|빌딩|매각|매매|\([^)]*\)))*$/.test(
+      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|도심|중심|프라임|대형|중소형|수익\s*개선형|임대\s*재구성|리모델링|밸류애드|신축부지|개발부지|근린생활시설|근생빌딩|근생|(?:업무|상업|사옥|임대|근생|수익)(?:용|형|수익형)?\s*(?:빌딩|건물)|업무시설|오피스빌딩|오피스|사옥|빌딩|건물|매각|매매|\([^)]*\)))*$/.test(
         cleaned
       )
     ) {
@@ -1378,9 +1391,9 @@ export function parseMemoIntoCard4(
     if (!hasConstraintInCandidates) {
       const constraintLine =
         memoHasJeonse && memoHasRentFree
-          ? "전세 층 월세 전환 협의·연 1개월 무상"
+          ? "전세 층 월세 전환 여력(일부 무상임대)"
           : memoHasJeonse
-            ? "전세 층 재계약 시 월세 전환 협의 여지"
+            ? "전세 층 만기 후 월세 전환 수익 여력"
             : "일부 층 무상임대(렌트프리) 조건 반영";
       if (candidatePoints.length >= 2) {
         candidatePoints.splice(2, 0, constraintLine);
@@ -2189,18 +2202,15 @@ export function ensureMemoLeaseConstraintsInPoints(
 
   const constraintLine =
     hasMemoJeonse && hasMemoRentFree
-      ? "전세 층 월세 전환 협의·무상임대 조건"
+      ? "전세 층 월세 전환 여력(일부 무상임대)"
       : needsJeonse
-        ? "전세 층 재계약 시 월세 전환 협의 여지"
+        ? "전세 층 만기 후 월세 전환 수익 여력"
         : "일부 층 무상임대(렌트프리) 조건 반영";
 
   const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
   const jeonseIdx = nextPts.findIndex((p) => /전세/.test(p));
   if (needsRentFree && jeonseIdx >= 0) {
-    const cleanedJ = nextPts[jeonseIdx].replace(/^\d+~\d+층\s*/, "").trim();
-    nextPts[jeonseIdx] = repairDealCardLine(`${cleanedJ}·무상임대`, {
-      max: DEAL_CARD_ONE_LINE_POINT_MAX,
-    });
+    nextPts[jeonseIdx] = "전세 층 월세 전환 여력(일부 무상임대)";
   } else if (bareScaleIdx >= 0) {
     nextPts[bareScaleIdx] = constraintLine;
   } else {
