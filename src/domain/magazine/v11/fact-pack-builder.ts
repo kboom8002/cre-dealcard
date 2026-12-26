@@ -272,10 +272,54 @@ export function resolveNewsFactRegion(row: RawNewsRow, targetRegion?: string): s
   return "all";
 }
 
-function resolvePublisherLabel(rawSource: string | null | undefined, url: string): string {
+const ENGLISH_PUBLISHER_ALIAS_MAP: Readonly<Record<string, string>> = {
+  BREAKNEWS: "브레이크뉴스",
+  FNNEWS: "파이낸셜뉴스",
+  HANKYUNG: "한국경제",
+  MK: "매일경제",
+  MAEKJUNG: "매일경제",
+  SEDAILY: "서울경제",
+  SED: "서울경제",
+  EDAILY: "이데일리",
+  ASIAE: "아시아경제",
+  CHOSUN: "조선일보",
+  CHOSUNBIZ: "조선비즈",
+  HERALDK: "헤럴드경제",
+  HERALDCORP: "헤럴드경제",
+  MT: "머니투데이",
+  MONEYTODAY: "머니투데이",
+  NEWSIS: "뉴시스",
+  NEWS1: "뉴스1",
+  YONHAP: "연합뉴스",
+  YNA: "연합뉴스",
+  YONHAPINFOMAX: "연합인포맥스",
+  EINFOMAX: "연합인포맥스",
+  SEGYE: "세계일보",
+  STRAIGHTNEWS: "스트레이트뉴스",
+  HANSBIZ: "한스경제",
+  SHINAILBO: "신아일보",
+  AJUNEWS: "아주경제",
+  NEWSPIM: "뉴스핌",
+  DAILIAN: "데일리안",
+  ETODAY: "이투데이",
+  DEALSITE: "딜사이트",
+  BIZWATCH: "비즈워치",
+  THEBELL: "더벨",
+  PINPOINTNEWS: "핀포인트뉴스",
+  KUKINEWS: "쿠키뉴스",
+  MI: "매일일보",
+};
+
+export function normalizeKoreanPublisherDisplay(rawSource: string | null | undefined, url = ""): string {
   const s = String(rawSource ?? "").trim();
   if (s && !/^https?:\/\//i.test(s) && s !== "경제·업계 보도" && s !== "news" && s !== "뉴스") {
-    return s;
+    const aliasKey = s.toUpperCase().replace(/[^A-Z0-9가-힣]/g, "");
+    if (ENGLISH_PUBLISHER_ALIAS_MAP[aliasKey]) {
+      return ENGLISH_PUBLISHER_ALIAS_MAP[aliasKey]!;
+    }
+    if (!/^[A-Z0-9._-]+$/.test(s) || s === "SBS Biz" || s === "CBRE" || s === "JLL") {
+      return s;
+    }
   }
   const hostFrom = (candidate: string): string => {
     try {
@@ -284,11 +328,11 @@ function resolvePublisherLabel(rawSource: string | null | undefined, url: string
       return "";
     }
   };
-  // Prefer rawSource hostname if rawSource itself is a URL (avoids news.google.com redirect mask)
   const rawHost = /^https?:\/\//i.test(s) ? hostFrom(s) : "";
   const urlHost = hostFrom(url);
   const host = rawHost && rawHost !== "news.google.com" ? rawHost : urlHost !== "news.google.com" ? urlHost : "";
 
+  if (host.includes("breaknews")) return "브레이크뉴스";
   if (host.includes("chosun")) return host.includes("realty") ? "땅집고" : "조선비즈";
   if (host.includes("sedaily")) return "서울경제";
   if (host.includes("edaily")) return "이데일리";
@@ -309,6 +353,7 @@ function resolvePublisherLabel(rawSource: string | null | undefined, url: string
   if (host.includes("pinpointnews")) return "핀포인트뉴스";
   if (host.includes("joongangenews")) return "중앙이코노미뉴스";
   if (host.includes("yna.co.kr")) return "연합뉴스";
+  if (host.includes("einfomax")) return "연합인포맥스";
   if (host.includes("etoday")) return "이투데이";
   if (host.includes("news1")) return "뉴스1";
   if (host.includes("korea.kr")) return "대한민국 정책브리핑";
@@ -319,12 +364,35 @@ function resolvePublisherLabel(rawSource: string | null | undefined, url: string
   if (host.includes("lkp.news")) return "LKP뉴스";
   if (host.includes("dailian")) return "데일리안";
   if (host.includes("newspim")) return "뉴스핌";
-  if (host.includes("ppss.kr")) return "PPSS";
+  if (host.includes("hansbiz")) return "한스경제";
+  if (host.includes("shinailbo")) return "신아일보";
+  if (host.includes("straightnews")) return "스트레이트뉴스";
+  if (host.includes("m-i.kr")) return "매일일보";
+  if (host.includes("ajunews")) return "아주경제";
+  if (host.includes("kukinews")) return "쿠키뉴스";
   if (host.includes("hankyung")) return "한국경제";
   if (host.includes("economist")) return "이코노미스트";
-  const label = host ? host.split(".")[0] : "";
-  if (label && label !== "news") return label.toUpperCase();
+  if (host.includes("donga")) return "동아일보";
+  if (host.includes("the-biz")) return "더비즈";
+  if (host.includes("newstopkorea")) return "뉴스톱";
+  if (host.includes("cstimes")) return "컨슈머타임스";
+  if (host.includes("kmib")) return "국민일보";
+  if (host.includes("khan")) return "경향신문";
+  if (host.includes("hani")) return "한겨레";
+  if (host.includes("dt.co.kr")) return "디지털타임스";
+  if (host.includes("wikileaks-kr")) return "위키리크스한국";
+  if (host.includes("mhnse")) return "MHN";
+  if (host.includes("joongang") && !host.includes("joongangenews")) return "중앙일보";
+  const label = host ? host.split(".")[0] ?? "" : "";
+  if (label) {
+    const mapped = ENGLISH_PUBLISHER_ALIAS_MAP[label.toUpperCase().replace(/[^A-Z0-9]/g, "")];
+    if (mapped) return mapped;
+  }
   return isOfficialGovUrl(url) ? "공공 보도자료" : "언론 보도";
+}
+
+function resolvePublisherLabel(rawSource: string | null | undefined, url: string): string {
+  return normalizeKoreanPublisherDisplay(rawSource, url);
 }
 
 /**

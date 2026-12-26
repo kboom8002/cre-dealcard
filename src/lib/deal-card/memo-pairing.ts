@@ -1238,7 +1238,7 @@ export function parseMemoIntoCard4(
   if (hasMultiFloorRent && !isCaGatedPrimeAsset) {
     const sumBand = formatBandedMonthlyRent(rentSumInfo.totalMonthlyRentManwon);
     candidatePoints.push(
-      repairDealCardLine(`계약 월세 합계 ${sumBand} 임대차 승계`, {
+      repairDealCardLine(`잔금일부터 계약 월세 합계 ${sumBand} 수령`, {
         max: DEAL_CARD_ONE_LINE_POINT_MAX,
       }),
     );
@@ -1270,6 +1270,15 @@ export function parseMemoIntoCard4(
     if (repairedWalk && !candidatePoints.includes(repairedWalk)) {
       candidatePoints.push(repairedWalk);
     }
+    if (parkingInMemo && posture === "owner_occupied") {
+      const standalonePark = repairDealCardLine(
+        `${bandPublicSpecClauseForBlindCard(parkingInMemo[0].trim(), { isCaGatedPrimeAsset })} 확보`,
+        { max: DEAL_CARD_ONE_LINE_POINT_MAX },
+      );
+      if (standalonePark && !candidatePoints.includes(standalonePark)) {
+        candidatePoints.push(standalonePark);
+      }
+    }
   } else if (parkingInMemo) {
     const bandedPark = bandPublicSpecClauseForBlindCard(parkingInMemo[0].trim(), {
       isCaGatedPrimeAsset,
@@ -1279,16 +1288,24 @@ export function parseMemoIntoCard4(
       candidatePoints.push(repairedPark);
     }
   }
-  // 3b) 사옥형(owner_occupied) 전 층 규모 이점: 단순 주소 헤더 대신 '지하 N층~지상 M층 전 층 단독 사용' 실익을 3번째 핵심 장점으로 보존
+  // 3b) 사옥형(owner_occupied) 전층 규모 이점: 단순 주소 헤더 대신 '지하 N층~지상 M층 전층 단독 사용' 실익을 핵심 장점으로 보존
   if (posture === "owner_occupied") {
     const fullScaleMatch = text.match(/지하\s*(\d+)\s*층\s*[~/·-]\s*지상\s*(\d+)\s*층/);
     if (fullScaleMatch) {
       const scaleAdvantage = repairDealCardLine(
-        `지하 ${fullScaleMatch[1]}층~지상 ${fullScaleMatch[2]}층 전 층 단독 사용`,
+        `지하 ${fullScaleMatch[1]}층~지상 ${fullScaleMatch[2]}층 전층 단독 사용`,
         { max: DEAL_CARD_ONE_LINE_POINT_MAX },
       );
       if (scaleAdvantage && !candidatePoints.includes(scaleAdvantage)) {
         candidatePoints.push(scaleAdvantage);
+      }
+    }
+    if (hasCompletionHandover) {
+      const immediateUseLine = repairDealCardLine("퇴거 대기 없이 사옥 즉시 입주 가능", {
+        max: DEAL_CARD_ONE_LINE_POINT_MAX,
+      });
+      if (immediateUseLine && !candidatePoints.includes(immediateUseLine)) {
+        candidatePoints.push(immediateUseLine);
       }
     }
   }
@@ -1383,18 +1400,12 @@ export function parseMemoIntoCard4(
       };
 
   const memoHasJeonse = /전세\s*[\d,.]+\s*(?:억|만)/.test(text);
-  const memoHasRentFree = /(?:렌트프리|무상\s*임대|임대료\s*면제)/.test(text);
-  if (memoHasJeonse || memoHasRentFree) {
-    const hasConstraintInCandidates = candidatePoints.some((pt) =>
-      /전세|렌트프리|무상\s*임대|월세\s*전환/.test(pt),
+  if (memoHasJeonse) {
+    const hasJeonseInCandidates = candidatePoints.some((pt) =>
+      /전세|월세\s*전환/.test(pt),
     );
-    if (!hasConstraintInCandidates) {
-      const constraintLine =
-        memoHasJeonse && memoHasRentFree
-          ? "전세 층 월세 전환 여력(일부 무상임대)"
-          : memoHasJeonse
-            ? "전세 층 만기 후 월세 전환 수익 여력"
-            : "일부 층 무상임대(렌트프리) 조건 반영";
+    if (!hasJeonseInCandidates) {
+      const constraintLine = "전세 층 포함, 만기 후 월세 전환 여지";
       if (candidatePoints.length >= 2) {
         candidatePoints.splice(2, 0, constraintLine);
       } else {
@@ -1532,14 +1543,32 @@ export function parseMemoIntoCard4(
       .sort()
       .join("|");
   const headlineBag = toBagKey(headline);
-  if (headlineBag && points.some((pt) => toBagKey(pt) === headlineBag)) {
-    const dedupedRaw = mergedRawPoints.filter((pt) => toBagKey(pt) !== headlineBag);
-    points = repairDealCardPoints(dedupedRaw, {
-      max: DEAL_CARD_ONE_LINE_POINT_MAX,
-      fillEmpty: true,
-      fallbacks: fallbackByPosture[posture],
-    });
-  }
+  const hStationWalk = headline.match(/([가-힣0-9]{2,8}역\s*도보\s*\d+\s*분)/)?.[1] ?? "";
+  const hHasFullHandover = /잔금\s*시\s*전\s*층\s*명도/.test(headline);
+  const stripHeadlineEchoFromPoint = (pt: string): string => {
+    let next = pt;
+    if (hStationWalk && next.startsWith(hStationWalk)) {
+      const rest = next.slice(hStationWalk.length).replace(/^[\s,·]+/, "").trim();
+      if (!rest || /^역세권$/.test(rest)) return "";
+      next = /^주차\s*\d+대(?:\s*이상)?$/.test(rest) ? `${rest} 확보` : rest;
+    }
+    if (hHasFullHandover && /^잔금\s*시\s*전\s*층\s*명도/.test(next)) {
+      return "퇴거 대기 없이 사옥 즉시 입주 가능";
+    }
+    return next;
+  };
+  const dedupedRaw = Array.from(
+    new Set(
+      mergedRawPoints
+        .map(stripHeadlineEchoFromPoint)
+        .filter((pt) => Boolean(pt) && (!headlineBag || toBagKey(pt) !== headlineBag)),
+    ),
+  );
+  points = repairDealCardPoints(dedupedRaw, {
+    max: DEAL_CARD_ONE_LINE_POINT_MAX,
+    fillEmpty: true,
+    fallbacks: fallbackByPosture[posture],
+  });
 
   // 원문에 전세 또는 렌트프리(무상임대) 조건이 포함된 경우 공개 카드 요약 줄에 금액 노출 없이 정직하게 병기
   points = ensureMemoLeaseConstraintsInPoints(text, points);
@@ -2181,8 +2210,7 @@ export function ensureMemoLeaseConstraintsInPoints(
 ): [string, string, string] {
   const text = String(memoText || "");
   const hasMemoJeonse = /전세\s*[\d,.]+\s*(?:억|만)|일부\s*전세|층\s*전세/.test(text);
-  const hasMemoRentFree = /렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free/i.test(text);
-  if (!hasMemoJeonse && !hasMemoRentFree) {
+  if (!hasMemoJeonse) {
     return points;
   }
 
@@ -2192,26 +2220,13 @@ export function ensureMemoLeaseConstraintsInPoints(
     points[2] ?? "",
   ];
   const hasJeonseHint = nextPts.some((p) => /전세/.test(p));
-  const hasRentFreeHint = nextPts.some((p) => /렌트\s*프리|무상\s*임대|임대료\s*면제/i.test(p));
-
-  const needsJeonse = hasMemoJeonse && !hasJeonseHint;
-  const needsRentFree = hasMemoRentFree && !hasRentFreeHint;
-  if (!needsJeonse && !needsRentFree) {
+  if (hasJeonseHint) {
     return nextPts;
   }
 
-  const constraintLine =
-    hasMemoJeonse && hasMemoRentFree
-      ? "전세 층 월세 전환 여력(일부 무상임대)"
-      : needsJeonse
-        ? "전세 층 만기 후 월세 전환 수익 여력"
-        : "일부 층 무상임대(렌트프리) 조건 반영";
-
+  const constraintLine = "전세 층 포함, 만기 후 월세 전환 여지";
   const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
-  const jeonseIdx = nextPts.findIndex((p) => /전세/.test(p));
-  if (needsRentFree && jeonseIdx >= 0) {
-    nextPts[jeonseIdx] = "전세 층 월세 전환 여력(일부 무상임대)";
-  } else if (bareScaleIdx >= 0) {
+  if (bareScaleIdx >= 0) {
     nextPts[bareScaleIdx] = constraintLine;
   } else {
     nextPts[2] = constraintLine;

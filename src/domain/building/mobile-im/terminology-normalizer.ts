@@ -46,7 +46,7 @@ const FUNCTIONAL_REPLACEMENTS: Record<string, (match: string, ...groups: string[
       return match;
     }
     const sqm = Math.round(pyeongToSqm(pyeong) * 10) / 10;
-    return `${num}평(약 ${sqm}㎡)`;
+    return `${num}평(${sqm.toLocaleString('ko-KR')}㎡)`;
   },
   'fn:conjugateLease': (_match: string, suffix: string) => {
     const map: Record<string, string> = { '다': '하다', '고': '하고', '은': '한', '을': '할', '는': '하는' };

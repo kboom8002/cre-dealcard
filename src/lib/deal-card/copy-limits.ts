@@ -296,6 +296,8 @@ function basicNormalize(raw: string): string {
     .replace(ELLIPSIS_RE, ' ')
     .replace(/["“”'‘’「」『』]/g, '')
     .replace(/^\s*(?:[-•·*▶▷✔✓]|\d+[.)])\s*/, '')
+    .replace(/(?<![0-9]),(?=[가-힣A-Za-z0-9])/g, ', ')
+    .replace(/전\s+층(?=\s*(?:명도|단독|사용|사옥|임대|공실|인도))/g, '전층')
     .replace(/\s+/g, ' ')
     .trim();
   s = s.replace(/[\s.,!?~;:·、。]+$/u, '').replace(/^[\s,·]+/, '').trim();
@@ -880,7 +882,10 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
       }
     }
     if (stationWalkAnchor && posture === 'income' && /(?:1\s*~\s*[3-9]층|전\s*층|만실|임대\s*중|카페)/.test(joined)) {
-      const incomeWalkCand = `${stationWalkAnchor} 임대수익형 ${assetNoun === '근생' ? '근생빌딩' : '빌딩'}`;
+      const hasMultiCategory = /업종\s*분산/.test(joined);
+      const incomeWalkCand = hasMultiCategory
+        ? `${stationWalkAnchor} 다업종 분산 ${assetNoun === '근생' ? '근생빌딩' : '빌딩'}`
+        : `${stationWalkAnchor} 역세권 ${assetNoun === '근생' ? '근생빌딩' : '빌딩'}`;
       if (countDealCardChars(incomeWalkCand) <= DEAL_CARD_ONE_LINE_HEADLINE_MAX) {
         rawCandidates.push(incomeWalkCand);
       }

@@ -36,6 +36,8 @@ export interface ParcelAndSpatialEnrichmentResult {
     comparisonDiffPct: number;
   }>;
   liveLocationPoi: Record<string, any> | null;
+  liveLandUsePlan: Record<string, any> | null;
+  liveBuildingRegister: Record<string, any> | null;
   liveDbComps: LiveDbCompItem[];
   effectiveCompsForDoc: Array<{
     distance: string;
@@ -245,6 +247,14 @@ export async function enrichParcelsAndSpatialContext(params: {
     existingEnrichment?.locationPoi && typeof existingEnrichment.locationPoi === 'object'
       ? existingEnrichment.locationPoi
       : null;
+  let liveLandUsePlan: Record<string, any> | null =
+    existingEnrichment?.landUsePlan && typeof existingEnrichment.landUsePlan === 'object'
+      ? existingEnrichment.landUsePlan
+      : null;
+  let liveBuildingRegister: Record<string, any> | null =
+    existingEnrichment?.buildingRegister && typeof existingEnrichment.buildingRegister === 'object'
+      ? existingEnrichment.buildingRegister
+      : null;
   let liveDbComps: LiveDbCompItem[] = [];
 
   if (process.env.NODE_ENV !== 'test' && !process.env.VITEST) {
@@ -257,6 +267,49 @@ export async function enrichParcelsAndSpatialContext(params: {
               const poi = await fetchLocationPoi(resolvedCoords.lat, resolvedCoords.lng);
               if (poi) {
                 liveLocationPoi = poi as unknown as Record<string, any>;
+              }
+            }
+          })().catch(() => {}),
+          (async () => {
+            if (!liveLandUsePlan && resolvedPnu && /^\d{19}$/.test(resolvedPnu)) {
+              const { fetchLandUsePlan } = await import('@/lib/external/land-use-api');
+              const lup = await fetchLandUsePlan(resolvedPnu);
+              if (lup) {
+                liveLandUsePlan = lup as unknown as Record<string, any>;
+                if (
+                  effectiveOfficialLandPriceWonSqm <= 0 &&
+                  typeof lup.pblntfPclnd === 'number' &&
+                  lup.pblntfPclnd > 0
+                ) {
+                  effectiveOfficialLandPriceWonSqm = Math.round(lup.pblntfPclnd);
+                }
+                if (
+                  lup.lndcgrCodeNm &&
+                  (!parcelSummary.landCategoryLabel || resolvedLandCategory === '대')
+                ) {
+                  resolvedLandCategory = lup.lndcgrCodeNm;
+                }
+              }
+            }
+          })().catch(() => {}),
+          (async () => {
+            if (!liveBuildingRegister && resolvedPnu && /^\d{19}$/.test(resolvedPnu)) {
+              const { fetchBuildingRegister } = await import('@/lib/external/building-register-api');
+              const sigunguCd = resolvedPnu.slice(0, 5);
+              const bjdongCd = resolvedPnu.slice(5, 10);
+              const platGbCd = resolvedPnu[10] === '2' ? '1' : '0';
+              const bun = resolvedPnu.slice(11, 15);
+              const ji = resolvedPnu.slice(15, 19);
+              const bldReg = await fetchBuildingRegister(
+                sigunguCd,
+                bjdongCd,
+                bun,
+                ji,
+                undefined,
+                platGbCd,
+              );
+              if (bldReg) {
+                liveBuildingRegister = bldReg as unknown as Record<string, any>;
               }
             }
           })().catch(() => {}),
@@ -352,7 +405,7 @@ export async function enrichParcelsAndSpatialContext(params: {
             }
           })().catch(() => {}),
         ]),
-        new Promise((resolve) => setTimeout(resolve, 2200)),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
       ]);
     } catch {
       // Non-blocking spatial/comparable micro-enrichment fallback
@@ -387,6 +440,8 @@ export async function enrichParcelsAndSpatialContext(params: {
     resolvedParcels,
     defaultComps,
     liveLocationPoi,
+    liveLandUsePlan,
+    liveBuildingRegister,
     liveDbComps,
     effectiveCompsForDoc,
   };

@@ -546,7 +546,9 @@ export function assembleQuickGenerateFullDocBody(params: {
           axiosHighlights: normalizedAxiosHighlights,
         }
       : {}),
-    ...(handoverNote ? { handover_note: String(handoverNote) } : {}),
+    ...(handoverNote
+      ? { handover_note: String(handoverNote), handoverNote: String(handoverNote) }
+      : {}),
     heroCard: {
       assetType: canonicalUse,
       areaSignal: derivedRegion,
@@ -884,6 +886,13 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
       : {}),
     title: resolvedTitle,
     address: cleanAddress,
+    investmentPosture: posture,
+    ...(dbDocBody?.handoverNote || dbDocBody?.handover_note
+      ? {
+          handoverNote: String(dbDocBody.handoverNote ?? dbDocBody.handover_note),
+          handover_note: String(dbDocBody.handover_note ?? dbDocBody.handoverNote),
+        }
+      : {}),
     askingPriceManwon: priceNum,
     gfaSqm: effectiveGfaSqm,
     landAreaSqm: effectiveLandSqm,

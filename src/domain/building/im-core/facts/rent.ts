@@ -308,10 +308,11 @@ export function extractRentFacts(raw: Record<string, any>): PureRentFacts {
         status === 'unconfirmed'
           ? '확인 중'
           : status === 'jeonse'
-          ? u.tenant_name || u.tenantName || '전세'
+          ? u.tenant_name || u.tenantName || u.tenant || u.businessType || u.use || '전세'
           : u.tenant_name ||
               u.tenantName ||
               u.tenant ||
+              u.businessType ||
               u.use ||
               u.tenant_type ||
               u.tenantOrUse ||

@@ -1018,7 +1018,47 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
   if (results.length === 0) {
     log.warn("[crawlCreNews] All news sources returned empty — no dummy fallback");
   }
+
+  // R6.2 SSoT 위생 동기화: 오프토픽 차단 규칙 강화 이전에 적재된 최근 14일 비적격 기사를 정리해 원장 순도를 100% 유지한다
+  await purgeIneligibleRecentExternalNews(supabase);
+
   return results;
+}
+
+export async function purgeIneligibleRecentExternalNews(
+  supabase: SupabaseClient,
+  limit = 100,
+): Promise<number> {
+  try {
+    const { data, error } = await supabase
+      .from("external_news")
+      .select("id, title, summary, content, topic, url")
+      .order("published_at", { ascending: false })
+      .limit(limit);
+    if (error || !data || data.length === 0) return 0;
+    const badIds = data
+      .filter(
+        (r) =>
+          r.id &&
+          !isCreRelevantArticle({
+            title: r.title,
+            summary: r.summary || r.content,
+            topic: r.topic,
+            url: r.url,
+          }),
+      )
+      .map((r) => r.id);
+    if (badIds.length === 0) return 0;
+    const delRes = await supabase.from("external_news").delete().in("id", badIds);
+    if (delRes.error) {
+      log.warn("[purgeIneligibleRecentExternalNews] delete failed:", delRes.error);
+      return 0;
+    }
+    return badIds.length;
+  } catch (err) {
+    log.warn("[purgeIneligibleRecentExternalNews] unexpected error:", err);
+    return 0;
+  }
 }
 
 export const CRE_RESEARCH_REPORT_RE =

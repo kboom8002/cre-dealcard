@@ -975,7 +975,12 @@ export function ImPreviewPane({
                   "담당 공인중개사 안내"}
               </p>
               <p className="text-sm text-slate-600 break-keep">
-                {handoverNote || "명도 일정 협의 가능"}
+                {handoverNote ||
+                  (/사옥/.test(String(postureKoreanLabel || ""))
+                    ? "잔금 시 전층 명도 조건"
+                    : /개발|신축|가치/.test(String(postureKoreanLabel || ""))
+                      ? "현황 인도 조건 · 철거 및 인허가 일정 협의"
+                      : "기존 임대차 계약 승계 조건")}
               </p>
             </PreviewEditableUnit>
           </div>

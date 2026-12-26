@@ -606,12 +606,14 @@ export function buildLiveTrendAnalyses(
         ? `해제 ${totalCancelledExcluded}건 자동 제외`
         : "해제 거래 없음";
 
+  const curSettledLabel = curLabel.includes("확정") ? curLabel : `${curLabel} 확정`;
+  const prevSettledLabel = prevLabel.includes("확정") ? prevLabel : `${prevLabel} 확정`;
   const txFactLine = isDelayed
     ? `${regionLabel} ${curLabel} 실거래 원장 수집이 지연돼 현재 집계를 보류했습니다.`
     : isNoData
       ? p1.count > 0
-        ? `${regionLabel} ${popShort} 구간에서 ${curLabel} 확정 통건물 거래는 없었습니다(${prevLabel} ${p1.count}건·${formatEokManwon(prevDisplayKrw)}).`
-        : `${regionLabel} ${popShort} 구간에서 ${prevLabel}·${curLabel} 확정 통건물 거래가 확인되지 않았습니다.`
+        ? `${regionLabel} ${popShort} 구간에서 ${curSettledLabel} 통건물 거래는 없었습니다(${prevLabel} ${p1.count}건·${formatEokManwon(prevDisplayKrw)}).`
+        : `${regionLabel} ${popShort} 구간에서 ${prevLabel}·${curSettledLabel} 통건물 거래가 확인되지 않았습니다.`
       : isProvisionalIncompleteWindow
         ? `${regionLabel} ${curLabel}은 신고 기한(계약 후 30일) 내 잠정 집계 중(현재 확인 ${c1.count}건)이며, ${prevLabel} 확정 거래는 ${prevEok.toLocaleString("ko-KR")}억 원(${p1.count}건)입니다.`
         : excludeLargest
@@ -683,8 +685,8 @@ export function buildLiveTrendAnalyses(
           ? "재조회 필요"
           : isNoData
             ? p1.count > 0
-              ? `${prevLabel} 확정 ${p1.count}건(${formatEokManwon(prevDisplayKrw)})`
-              : `${prevLabel} 0건 · ${curLabel} 0건`
+              ? `${prevSettledLabel} ${p1.count}건(${formatEokManwon(prevDisplayKrw)})${provisionalAgg && provisionalAgg.count > 0 ? ` · 최근 30일 잠정 신고 ${provisionalAgg.count}건(${formatEokManwon(provisionalAgg.totalKrw)})` : ""}`
+              : `${prevLabel} 0건 · ${curLabel} 0건${provisionalAgg && provisionalAgg.count > 0 ? ` · 최근 30일 잠정 신고 ${provisionalAgg.count}건(${formatEokManwon(provisionalAgg.totalKrw)})` : ""}`
             : isProvisionalIncompleteWindow
               ? `30일 신고 기한 내 잠정치 (${prevLabel} 확정 ${formatEokManwon(prevDisplayKrw)})`
               : excludeLargest
@@ -885,7 +887,7 @@ export function buildLiveTrendAnalyses(
       ? `${regionLabel} ${curLabel} 대지 평당가 ${landPyDisplay}`
       : pyWithheld
         ? pyCount === 0
-          ? `${regionLabel} ${curLabel} 확정 거래가 없어 평당가 산출 보류`
+          ? `${regionLabel} ${curSettledLabel} 거래가 없어 평당가 산출 보류`
           : `${regionLabel} ${curLabel} 연면적 확인 ${pyCount}건(단가 비교 표본 부족)`
         : pySmallSample
           ? `${regionLabel} ${curLabel} 연면적 평당가 ${gfaPyRangeOrMedianDisplay} (소표본 ${pyCount}건 주의)`
@@ -1099,7 +1101,9 @@ export function buildLiveTrendAnalyses(
   const monthlyInterestManwon60Eok = Math.round((6_000_000_000 * (loanOct / 100)) / 12 / 10_000);
   const ktbNote = latestKtb3y ? ` · 국고채 3년 연 ${latestKtb3y.value.toFixed(2)}%` : "";
   const corpBondNote = latestCorpBondAa ? ` · 회사채(AA-) 연 ${latestCorpBondAa.value.toFixed(2)}%` : "";
-  const rtiNote = myMoney ? ` · RTI 1.5배 손익분기 월 임대료 ${myMoney.rti15MinMonthlyRentPer100EokLabel}` : "";
+  const rtiNote = myMoney
+    ? ` · 월 이자의 1.5배(RTI 1.5배 기준) 해당 월 임대료 약 ${myMoney.rti15MinMonthlyRentPer100EokLabel}`
+    : "";
   const baseNoticeNote =
     latestBaseEntry && latestLoanYm && latestBaseEntry[0] > latestLoanYm
       ? ` · ${Number(latestBaseEntry[0].slice(5, 7))}월 기준금리(연 ${latestBaseEntry[1].toFixed(2)}%) 반영 전 통계`
@@ -1181,15 +1185,47 @@ export function buildLiveTrendAnalyses(
   const hasVacancyData = vacRegion !== null;
   const hasSeoulCompare = vacRegion !== null && vacSeoulRaw !== null;
   const vacDiffPp = hasSeoulCompare ? vacRegion - vacSeoulRaw : null;
-  const benchmarkLabel = regionKey === "bundang" ? "경기 평균" : "서울 평균";
+  const benchmarkRegionPrefix = regionKey === "bundang" ? "경기" : "서울";
+  const benchmarkLabel = vacancyAssetClassLabel
+    ? `${benchmarkRegionPrefix} ${vacancyAssetClassLabel} 평균`
+    : `${benchmarkRegionPrefix} 평균`;
+  const expectedVacancySeriesCode =
+    rawRentalSeries && rawRentalSeries.endsWith("_VACANCY")
+      ? rawRentalSeries
+      : vacancyAssetClassLabel === "오피스"
+        ? "RONE_OFFICE_VACANCY"
+        : vacancyAssetClassLabel === "소규모 상가"
+          ? "RONE_SMALL_RETAIL_VACANCY"
+          : vacancyAssetClassLabel === "중대형 상가"
+            ? "RONE_RETAIL_VACANCY"
+            : "";
+  const normalizeQKey = (q: string | null | undefined): string => {
+    const m = String(q ?? "").match(/(\d{4})[-Q\s]*([1-4])/i);
+    return m ? `${m[1]}-Q${m[2]}` : String(q ?? "").trim();
+  };
+  const targetVacQuarter = normalizeQKey(latestRentalRow?.quarter);
   const submarketContrastNote = (() => {
-    const pts = (input.ronePoints ?? []).filter((p) => p.seriesCode.endsWith("_VACANCY"));
+    const sameSeriesPts = (input.ronePoints ?? []).filter((p) =>
+      expectedVacancySeriesCode
+        ? p.seriesCode.toUpperCase() === expectedVacancySeriesCode
+        : p.seriesCode.endsWith("_VACANCY"),
+    );
+    const quarterPts =
+      targetVacQuarter && sameSeriesPts.some((p) => normalizeQKey(p.periodLabel) === targetVacQuarter)
+        ? sameSeriesPts.filter((p) => normalizeQKey(p.periodLabel) === targetVacQuarter)
+        : sameSeriesPts;
+    const nonAggregatePts = quarterPts.filter((p) => p.regionKey !== regionKey);
+    const pts = nonAggregatePts.length >= 2 ? nonAggregatePts : quarterPts;
     if (pts.length < 2) return "";
     const sorted = [...pts].sort((a, b) => b.value - a.value);
     const high = sorted[0]!;
     const low = sorted[sorted.length - 1]!;
     if (high.regionKey === low.regionKey) return "";
-    return ` · 권역 내 ${high.regionLabel} ${high.value.toFixed(1)}% vs ${low.regionLabel} ${low.value.toFixed(1)}%`;
+    const fmtSub = (pt: (typeof pts)[number]) =>
+      regionKey === "songpa" && pt.regionKey === "gangdong_cheonho"
+        ? `인접 ${pt.regionLabel}`
+        : pt.regionLabel;
+    return ` · 권역 내 ${vacancyAssetClassLabel ? `${vacancyAssetClassLabel} ` : ""}${fmtSub(high)} ${high.value.toFixed(1)}% vs ${fmtSub(low)} ${low.value.toFixed(1)}%`;
   })();
 
   const extraSpecs: Array<{
@@ -1227,12 +1263,12 @@ export function buildLiveTrendAnalyses(
       eligibleCadences: ["weekly", "monthly"],
       ...(hasLiveBokRates
         ? {
-            headline: `기업 신규 대출금리 연 ${loanOct.toFixed(2)}%, ${latestLoanMonthNum}월 기준금리 차 ${(spreadBp / 100).toFixed(2)}%p`,
-            subHeadline: `${prevLoanMonthNum}월(연 ${loanSep.toFixed(2)}%) 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p · 100억(LTV 60%) 월 이자 약 ${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원${ktbNote}${corpBondNote}${rtiNote}${baseNoticeNote}`,
+            headline: `${latestLoanMonthNum}월 기업 신규 대출금리 연 ${loanOct.toFixed(2)}% (당월 기준금리 ${baseOct.toFixed(2)}% 대비 ${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p)`,
+            subHeadline: `${prevLoanMonthNum}월(연 ${loanSep.toFixed(2)}%) 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p · 100억 원 매입(대출 60%) 월 이자 약 ${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원${ktbNote}${corpBondNote}${rtiNote}${baseNoticeNote}`,
             shortTitle: "기업대출·기준금리 격차",
             periodLabel: `${latestLoanMonthNum}월`,
             kpi1: { label: "기업 신규 대출금리", value: `연 ${loanOct.toFixed(2)}%`, deltaText: `전월 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p`, tone: "neutral" as const },
-            kpi2: { label: "100억(LTV 60%) 월 이자", value: `${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원`, deltaText: `기준금리 차 ${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`, tone: "neutral" as const },
+            kpi2: { label: "100억 원 매입(대출 60%) 월 이자", value: `${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원`, deltaText: `${latestLoanMonthNum}월 기준금리(${baseOct.toFixed(2)}%) 차 ${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`, tone: "neutral" as const },
             unit: "%",
             bars: [
               { label: `${prevLoanMonthNum}월`, totalValue: loanSep, baseValue: loanSep, largestValue: 0, displayTotal: `연 ${loanSep.toFixed(2)}%` },
@@ -1283,10 +1319,10 @@ export function buildLiveTrendAnalyses(
             shortTitle: "상권 공실률·임대지수",
             periodLabel: rentalQuarterLabel,
             kpi1: {
-              label: `${regionLabel} ${vacancyMetricNoun}`,
+              label: `${regionKey === "songpa" && latestRentalRow?.submarket_label ? latestRentalRow.submarket_label : regionLabel} ${vacancyMetricNoun}`,
               value: `${vacRegion!.toFixed(2)}%`,
               deltaText: hasSeoulCompare
-                ? `동일 계열 ${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+                ? `${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
                 : `${rentalQuarterLabel} 실측`,
               tone: hasSeoulCompare ? (vacDiffPp! <= 0 ? ("positive" as const) : ("negative" as const)) : ("neutral" as const),
             },

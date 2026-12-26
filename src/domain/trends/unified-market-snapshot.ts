@@ -400,7 +400,7 @@ export function detectTrendMarketSignals(input: {
     }
   }
 
-  // 4) 동일 권역 내 서브마켓 공실률 격차 (>= 5%p)
+  // 4) 동일 권역 내 서브마켓 공실률 격차 (>= 5%p, 동일 분기·세부 상권끼리만 비교)
   const vacPoints = input.ronePoints.filter((p) => p.seriesCode.endsWith("_VACANCY"));
   const bySeries = new Map<string, UnifiedRoneSubmarketPoint[]>();
   for (const p of vacPoints) {
@@ -408,19 +408,27 @@ export function detectTrendMarketSignals(input: {
     arr.push(p);
     bySeries.set(p.seriesCode, arr);
   }
-  for (const [seriesCode, pts] of bySeries.entries()) {
+  for (const [seriesCode, rawPts] of bySeries.entries()) {
+    const topPeriod = [...rawPts].sort((a, b) => b.periodLabel.localeCompare(a.periodLabel))[0]?.periodLabel;
+    const sameQuarterPts = topPeriod ? rawPts.filter((p) => p.periodLabel === topPeriod) : rawPts;
+    const childPts = sameQuarterPts.filter((p) => p.regionKey !== regionKey);
+    const pts = childPts.length >= 2 ? childPts : sameQuarterPts;
     if (pts.length < 2) continue;
     const sorted = [...pts].sort((a, b) => b.value - a.value);
     const high = sorted[0]!;
     const low = sorted[sorted.length - 1]!;
     const gap = Number((high.value - low.value).toFixed(2));
     if (gap >= 5) {
+      const fmtSubLabel = (pt: UnifiedRoneSubmarketPoint) =>
+        regionKey === "songpa" && pt.regionKey === "gangdong_cheonho"
+          ? `인접 ${pt.regionLabel}`
+          : pt.regionLabel;
       signals.push({
         signalId: `sig:${regionKey}:vac_gap:${seriesCode}:${high.periodLabel}`,
         kind: "vacancy_gap",
         regionKey,
         severity: gap >= 10 ? "high" : "medium",
-        headline: `${high.regionLabel} ${high.value.toFixed(1)}% vs ${low.regionLabel} ${low.value.toFixed(1)}%`,
+        headline: `${high.seriesLabel} ${fmtSubLabel(high)} ${high.value.toFixed(1)}% vs ${fmtSubLabel(low)} ${low.value.toFixed(1)}%`,
         evidenceLine: `${high.seriesLabel} 기준 권역 내 ${gap.toFixed(1)}%p 격차(${high.periodLabel})`,
         factValue: `${gap.toFixed(1)}%p 격차`,
         periodLabel: high.periodLabel,
@@ -469,7 +477,7 @@ export async function loadUnifiedRegionalMarketSnapshot(
         .gte("published_at", newsLookbackYmd),
       supabase
         .from("external_news")
-        .select("id, title, source, url, summary, topic, regions, importance_score, published_at, created_at, event_cluster_id")
+        .select("id, title, source, url, summary, content, topic, regions, importance_score, published_at, created_at, event_cluster_id")
         .gte("published_at", newsLookbackYmd)
         .order("published_at", { ascending: false })
         .limit(160),
@@ -550,6 +558,7 @@ export async function loadUnifiedRegionalMarketSnapshot(
         published_at?: string | null;
         created_at?: string | null;
         event_cluster_id?: string | null;
+        content?: string | null;
       }>,
     );
 
@@ -571,33 +580,69 @@ export async function loadUnifiedRegionalMarketSnapshot(
       return true;
     });
 
+    const normalizeNewsSourceKo = (raw: string | null | undefined): string => {
+      const s = String(raw ?? "").trim();
+      if (!s) return "언론 보도";
+      const key = s.toUpperCase().replace(/\s+/g, "");
+      const map: Record<string, string> = {
+        BREAKNEWS: "브레이크뉴스",
+        FNNEWS: "파이낸셜뉴스",
+        HANKYUNG: "한국경제",
+        MK: "매일경제",
+        SEDAILY: "서울경제",
+        EDAILY: "이데일리",
+        ASIAE: "아시아경제",
+        CHOSUNBIZ: "조선비즈",
+        HERALDK: "헤럴드경제",
+        HERALDCORP: "헤럴드경제",
+        NEWSIS: "뉴시스",
+        YONHAP: "연합뉴스",
+        YNA: "연합뉴스",
+        STRAIGHTNEWS: "스트레이트뉴스",
+        HANSBIZ: "한스경제",
+        SHINAILBO: "신아일보",
+      };
+      return map[key] ?? s;
+    };
+
     const scoredNews = dedupedNews
       .map((n) => {
         const normTags = Array.isArray(n.regions)
           ? n.regions.map((r) => normalizeToExtendedRegionScope(r))
           : [];
-        const textScopes = matchCanonicalRegionsInText(n.title, n.summary);
-        if (textScopes.length === 1 && textScopes[0] === "seoul_other" && regionKey !== "seoul_all") {
+        const bestLead = String(n.content ?? "").trim() || String(n.summary ?? "").trim();
+        const textScopes = matchCanonicalRegionsInText(n.title, bestLead);
+        if (
+          regionKey !== "seoul_all" &&
+          (textScopes.includes("seoul_other") || textScopes.includes("provincial")) &&
+          !textScopes.includes(regionKey as CanonicalCreRegionKey)
+        ) {
           return { n, score: 0 };
         }
+        const specificTextScopes = textScopes.filter(
+          (s) => s !== "all" && s !== "seoul_all" && s !== "seoul_other" && s !== "provincial",
+        );
+        // 제목·리드 역피라미드에서 특정 세부 권역이 확정된 경우 구형 DB 다중 태그보다 텍스트 권역 주권을 우선한다.
         const directMatch =
-          textScopes.includes(regionKey as CanonicalCreRegionKey) ||
-          normTags.includes(regionKey as CanonicalCreRegionKey);
+          specificTextScopes.length > 0
+            ? (specificTextScopes as string[]).includes(regionKey)
+            : (normTags as string[]).includes(regionKey);
         const broadMatch =
-          normTags.includes("seoul_all") ||
-          normTags.includes("all") ||
-          textScopes.includes("seoul_all") ||
-          textScopes.includes("all");
+          specificTextScopes.length === 0 &&
+          (normTags.includes("seoul_all") ||
+            normTags.includes("all") ||
+            textScopes.includes("seoul_all") ||
+            textScopes.includes("all"));
         const score = directMatch ? 2 : broadMatch ? 1 : 0;
         return { n, score };
       })
-      .filter((x) => (regionKey === "seoul_all" ? true : x.score >= 1))
+      .filter((x) => (regionKey === "seoul_all" ? x.score >= 1 : x.score === 2))
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
       .map(({ n }) => ({
         id: String(n.id ?? ""),
         title: String(n.title ?? "").trim(),
-        source: String(n.source ?? "언론 보도").trim(),
+        source: normalizeNewsSourceKo(n.source),
         url: n.url ? String(n.url) : null,
         summary: String(n.summary ?? "").trim().slice(0, 140),
         publishedAt: String(n.published_at ?? n.created_at ?? asOfIso).slice(0, 10),

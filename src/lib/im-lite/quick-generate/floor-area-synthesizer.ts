@@ -441,7 +441,10 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             ) || undefined;
           const rawUse = String(
             r.use ||
+              r.businessType ||
+              r.business_type ||
               r.tenant_type ||
+              r.tenant ||
               r.tenantName ||
               r.tenant_name ||
               (isVacant
@@ -476,7 +479,9 @@ export function buildMappedFloorLeasesAndVacancy(params: {
               ? rawFloorStr
               : `${rawFloorStr}호`
             : rawUnitStr || String(prevFl.unit_label || prevFl.unit || '');
-          const explicitTenantName = String(r.tenantName || r.tenant_name || '').trim();
+          const explicitTenantName = String(
+            r.tenantName || r.tenant_name || r.tenant || r.businessType || r.business_type || '',
+          ).trim();
           const resolvedTenantName = isVacant
             ? '공실'
             : isUnconfirmed

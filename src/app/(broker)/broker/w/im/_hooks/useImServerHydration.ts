@@ -639,6 +639,9 @@ export function useImServerHydration({
                 const resolvedHandoverNote = hasLocalEdits
                   ? local?.handoverNote
                   : srv.handoverNote || local?.handoverNote;
+                const srvIsNonIncome = /^(?:owner_occup|development)/i.test(
+                  String(srv.investmentPosture || ""),
+                );
                 const baseRentRoll =
                   hasLocalEdits &&
                   Array.isArray(local?.rentRoll) &&
@@ -646,6 +649,8 @@ export function useImServerHydration({
                     ? local.rentRoll
                     : Array.isArray(srv.rentRoll) && srv.rentRoll.length > 0
                     ? srv.rentRoll
+                    : srvIsNonIncome
+                    ? []
                     : generateFloorScaffolding(3, 1);
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 const cleanedRentRoll = baseRentRoll.map((r: any, idx: number) => {

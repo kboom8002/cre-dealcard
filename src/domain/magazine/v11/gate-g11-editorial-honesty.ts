@@ -403,19 +403,86 @@ export function evaluateGateG11(
   if (coverTitle && firstCardTitle) {
     const normCover = normalizeHeadlineForDupCheck(coverTitle);
     const normCard1 = normalizeHeadlineForDupCheck(firstCardTitle);
+    const coverLeadClause = coverTitle.split(/[,…·:]/)[0]?.replace(/\s+/g, "") ?? "";
+    const card1LeadClause = firstCardTitle.split(/[,…·:]/)[0]?.replace(/\s+/g, "") ?? "";
+    const hasIdenticalLeadClause =
+      coverLeadClause.length >= 4 && coverLeadClause === card1LeadClause;
+    const hasDualEllipsis = coverTitle.includes("…") && firstCardTitle.includes("…");
     if (
-      normCover.length >= 10 &&
-      (normCover === normCard1 || normCover.includes(normCard1) || normCard1.includes(normCover))
+      (normCover.length >= 10 &&
+        (normCover === normCard1 || normCover.includes(normCard1) || normCard1.includes(normCover))) ||
+      hasIdenticalLeadClause ||
+      hasDualEllipsis
     ) {
       findings.push({
         gate: "G11",
         severity: "BLOCK",
         code: "G11_COVER_CARD1_HEADLINE_DUP",
-        message: `표지 제목("${coverTitle}")과 1번 카드 제목("${firstCardTitle}")이 중복됩니다. 표지는 권역 전체 판도나 독자의 핵심 질문으로 분리하세요.`,
+        message: hasDualEllipsis
+          ? `표지 제목("${coverTitle}")과 1번 카드 제목("${firstCardTitle}")이 모두 말줄임표(…) 경첩을 중복 사용했습니다. 하나는 쉼표나 직결 서술형으로 분리하세요.`
+          : `표지 제목("${coverTitle}")과 1번 카드 제목("${firstCardTitle}")의 첫머리 구절이 중복됩니다. 표지와 1번 카드의 주어·구도를 분리하세요.`,
         location: "draft.cover.title",
       });
     }
   }
+
+  // R6.2: 표지·카드 제목에 박은 모든 정량 수치(%, 억/만/조, 층, ㎡/평)는 반드시 본문(zoneA)에서 근거·분모와 함께 확인되어야 한다.
+  const extractHeadlineQuantTokens = (headlineText: string): string[] => {
+    const tokens: string[] = [];
+    const re =
+      /(?<![0-9.])(\d[\d,]*(?:\.\d+)?)\s*(?:(%p|%|㎡)(?![0-9A-Za-z])|(퍼센트|조(?:\s*원)?|억(?:\s*원)?|만\s*원|층|평)(?![0-9]|당|균|별|사|성|정))/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(headlineText)) !== null) {
+      const num = m[1]!.replace(/,/g, "");
+      const rawUnit = (m[2] ?? m[3] ?? "").replace(/\s+/g, "");
+      const unit = rawUnit
+        .replace("퍼센트", "%")
+        .replace("조원", "조")
+        .replace("억원", "억")
+        .replace("만원", "만");
+      tokens.push(`${num}${unit}`);
+    }
+    return [...new Set(tokens)];
+  };
+  const normalizeBodyForQuantMatch = (bodyText: string): string =>
+    String(bodyText ?? "")
+      .replace(/,/g, "")
+      .replace(/퍼센트\s*포인트/g, "%p")
+      .replace(/퍼센트/g, "%")
+      .replace(/(\d+(?:\.\d+)?)\s*(조|억|만)\s*원/g, "$1$2")
+      .replace(/(\d+(?:\.\d+)?)\s*(%p|%|조|억|만|층|㎡|평)/g, "$1$2");
+  const hasQuantTokenInNormBody = (normBody: string, qt: string): boolean => {
+    const escQt = qt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const tailGuard = qt.endsWith("%") && !qt.endsWith("%p") ? "(?![0-9]|p)" : "(?![0-9])";
+    return new RegExp(`(?<![0-9.])${escQt}${tailGuard}`).test(normBody);
+  };
+  const allZoneANorm = normalizeBodyForQuantMatch(draft.cards.map((c) => c.zoneA.text).join(" "));
+  for (const qt of extractHeadlineQuantTokens(coverTitle)) {
+    if (!hasQuantTokenInNormBody(allZoneANorm, qt)) {
+      findings.push({
+        gate: "G11",
+        severity: "BLOCK",
+        code: "G11_HEADLINE_STAT_UNSUBSTANTIATED",
+        message: `표지 제목("${coverTitle}")에 제시한 수치("${qt}")가 카드 본문(zoneA) 어디에도 설명되지 않았습니다. 제목에 쓴 숫자는 반드시 본문에서 분모·맥락과 함께 확인되어야 합니다.`,
+        location: "draft.cover.title",
+      });
+    }
+  }
+  draft.cards.forEach((c, ci) => {
+    const cardHead = c.headline.text.trim();
+    const cardZoneANorm = normalizeBodyForQuantMatch(c.zoneA.text);
+    for (const qt of extractHeadlineQuantTokens(cardHead)) {
+      if (!hasQuantTokenInNormBody(cardZoneANorm, qt)) {
+        findings.push({
+          gate: "G11",
+          severity: "BLOCK",
+          code: "G11_HEADLINE_STAT_UNSUBSTANTIATED",
+          message: `카드 ${ci + 1} 제목("${cardHead}")에 제시한 수치("${qt}")가 해당 카드 본문(zoneA)에 등장하지 않습니다.`,
+          location: `draft.cards[${ci}].headline`,
+        });
+      }
+    }
+  });
   checkUnanchoredPercent(coverTitle, "draft.cover.title", findings);
   checkLexicalAndSpacing(coverTitle, "draft.cover.title", true, findings);
   checkKoreanMoneyFormat(coverTitle, "draft.cover.title", findings);

@@ -171,7 +171,7 @@ export function buildMarketDataStripV12(input: {
       label: "통건물 실거래",
       primaryValue: `${settledTx.length}건 · 총 ${formatKoreanWonShort(totalWon)}${landUnitText ? ` · ${landUnitText}` : ""}`,
       secondaryDetail: `대표 체결: ${repDetail}`,
-      asOfBadge: `확정 30일 (${settledStartYmd.slice(5)}~${settledEndYmd.slice(5)})`,
+      asOfBadge: `확정 30일 (${settledStartYmd.slice(5)}~${settledEndYmd.slice(5)} 신고 확정분)`,
       ...(flashTx.length > 0 ? { provisionalBadge: `최근 30일 잠정 신고 ${flashTx.length}건 별도` } : {}),
     });
   } else {
@@ -179,7 +179,7 @@ export function buildMarketDataStripV12(input: {
       kind: "transactions",
       label: "통건물 실거래",
       primaryValue: "확정 30일 통건물 거래 없음",
-      asOfBadge: `확정 30일 (${settledStartYmd.slice(5)}~${settledEndYmd.slice(5)})`,
+      asOfBadge: `확정 30일 (${settledStartYmd.slice(5)}~${settledEndYmd.slice(5)} 신고 확정분)`,
       ...(flashTx.length > 0 ? { provisionalBadge: `최근 30일 잠정 신고 ${flashTx.length}건 별도` } : {}),
     });
   }
@@ -214,13 +214,15 @@ export function buildMarketDataStripV12(input: {
     const sameQuarter = latestList.filter((r) => String(r.period_label ?? "").trim() === topPeriod);
     const statPeriod = resolveCanonicalStatPeriodMeta(topPeriod, input.cutoffIso);
 
-    // Prefer series with >= 2 submarkets in the same quarter so reader sees submarket spread cleanly
+    // Prefer series with >= 2 submarkets in the same quarter (excluding aggregate parent key when sub-districts exist)
     let chosenSeries = "";
     let chosenItems: RawMacroRow[] = [];
     for (const sc of ["RONE_OFFICE_VACANCY", "RONE_RETAIL_VACANCY", "RONE_SMALL_RETAIL_VACANCY"]) {
-      const list = sameQuarter
+      const allForSeries = sameQuarter
         .filter((r) => r.series_code === sc)
         .sort((a, b) => Number(a.value) - Number(b.value));
+      const subOnly = allForSeries.filter((r) => String(r.region_key ?? "") !== lookupCanon);
+      const list = subOnly.length >= 2 ? subOnly : allForSeries;
       if (list.length >= 2) {
         chosenSeries = sc;
         chosenItems = list;
@@ -255,12 +257,27 @@ export function buildMarketDataStripV12(input: {
     }
   }
 
-  // ── 3) 한국은행 조달금리 및 100억 LTV 60% 월 이자 기준선 행 ──
+  // ── 3) 한국은행 조달금리 및 100억 LTV 60% 월 이자 기준선 행 (마감월 상한 준수) ──
+  const cutoffYmCompact = cutoffYmd.slice(0, 7).replace("-", "");
+  const isAtOrBeforeCutoffYm = (rawPeriod: string): boolean => {
+    const digits = String(rawPeriod ?? "").replace(/[^0-9]/g, "").slice(0, 6);
+    return digits.length !== 6 || digits <= cutoffYmCompact;
+  };
   const loanRows = input.macroRows
-    .filter((m) => String(m.series_code ?? "") === "BOK_CORP_LOAN_NEW" && Number.isFinite(Number(m.value)))
+    .filter(
+      (m) =>
+        String(m.series_code ?? "") === "BOK_CORP_LOAN_NEW" &&
+        Number.isFinite(Number(m.value)) &&
+        isAtOrBeforeCutoffYm(String(m.period_label ?? "")),
+    )
     .sort((a, b) => String(b.period_label ?? "").localeCompare(String(a.period_label ?? "")));
   const baseRows = input.macroRows
-    .filter((m) => String(m.series_code ?? "") === "BOK_BASE_RATE" && Number.isFinite(Number(m.value)))
+    .filter(
+      (m) =>
+        String(m.series_code ?? "") === "BOK_BASE_RATE" &&
+        Number.isFinite(Number(m.value)) &&
+        isAtOrBeforeCutoffYm(String(m.period_label ?? "")),
+    )
     .sort((a, b) => String(b.period_label ?? "").localeCompare(String(a.period_label ?? "")));
 
   const latestLoan = loanRows[0];

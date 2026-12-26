@@ -425,6 +425,16 @@ export function isPointRedundantWithHeadline(headline: string, pointText: string
       p,
     );
 
+  const hCompact = h.replace(/\s+/g, '');
+  const pCompact = p.replace(/\s+/g, '');
+  // 제목에 이미 '전층 명도'나 '<역명> 도보 <N>분'이 있을 때 동일 구절로 시작하는 중복 포인트 차단
+  if (hCompact.includes('전층명도') && pCompact.includes('전층명도')) {
+    return true;
+  }
+  if (hStation && pStation && hStation === pStation && new RegExp(`^${pStation}\\s*도보`).test(p)) {
+    return true;
+  }
+
   // 제목에 이미 역명이 들어갔는데 장점이 같은 역명+도보/접근성만 말하는 경우 후순위화
   if (hStation && pStation && hStation === pStation && !addsHighValueSpec) {
     return true;
@@ -549,7 +559,18 @@ export function selectNonRedundantDealCardPoints<
       recordPicked(idx, c);
     }
   }
-  // Pass 3: 축 비중복 (제목 중복 허용 보충)
+  // Pass 3: 축 비중복 + 제목 비중복 보충
+  candidatePool.forEach((c, idx) => {
+    if (pickedIndices.length >= 3) return;
+    if (
+      !pickedIndices.includes(idx) &&
+      !pickedAxes.has(c.axis) &&
+      !isPointRedundantWithHeadline(headline, c.text)
+    ) {
+      recordPicked(idx, c);
+    }
+  });
+  // Pass 4: 최후 보충 (후보가 3개 미만일 때만 제목 중복 허용)
   candidatePool.forEach((c, idx) => {
     if (pickedIndices.length >= 3) return;
     if (!pickedIndices.includes(idx) && !pickedAxes.has(c.axis)) {

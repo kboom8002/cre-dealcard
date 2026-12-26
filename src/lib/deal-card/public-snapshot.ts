@@ -80,6 +80,21 @@ export function buildSanitizedDealCardPublicSnapshot(
     }
     if (isRestrictedAreaMode) {
       nextCard4.area = projected.area || rawCard4.area;
+      const rawLandPy = Number(rawCard4.landAreaPyung ?? sanitized.landAreaPyung ?? NaN);
+      if (
+        Number.isFinite(rawLandPy) &&
+        rawLandPy > 0 &&
+        !/^(?:토지|대지)/.test(String(nextCard4.area ?? '').trim())
+      ) {
+        if (rawLandPy < 50) {
+          nextCard4.landAreaBand = '대지 50평 미만';
+        } else if (rawLandPy < 100) {
+          nextCard4.landAreaBand = '대지 50평 이상 100평 미만';
+        } else {
+          const lo = Math.floor(rawLandPy / 100) * 100;
+          nextCard4.landAreaBand = `대지 ${lo.toLocaleString('ko-KR')}평 이상 ${(lo + 100).toLocaleString('ko-KR')}평 미만`;
+        }
+      }
       delete nextCard4.gfaPyung;
       delete nextCard4.landAreaPyung;
       delete sanitized.gfaPyung;

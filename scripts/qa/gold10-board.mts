@@ -109,11 +109,10 @@ const PAIRS: PairSpec[] = [
       floorsAbove: 5,
       floorsBelow: 1,
       rentRoll: [
-        { id: "a1", floor: "1F", unit: "101호", tenant: "카페", businessType: "카페", areaPyeong: 90, depositManwon: 10000, monthlyRentManwon: 650, rentFreeMonths: 1, leaseEnd: "2028.06", status: "occupied" },
-        { id: "a2", floor: "2F", unit: "201호", tenant: "학원", businessType: "학원", areaPyeong: 90, depositManwon: 5000, monthlyRentManwon: 420, leaseEnd: "2027.12", status: "occupied" },
-        { id: "a3", floor: "3F", unit: "301호", tenant: "의원", businessType: "병의원", areaPyeong: 90, depositManwon: 40000, monthlyRentManwon: 0, leaseEnd: "2028.03", status: "jeonse" },
-        { id: "a4", floor: "4F", unit: "401호", tenant: "사무실", businessType: "사무소", areaPyeong: 90, depositManwon: 3000, monthlyRentManwon: 240, leaseEnd: "2027.09", status: "occupied" },
-        { id: "a5", floor: "5F", unit: "501호", tenant: "사무실", businessType: "사무소", areaPyeong: 90, depositManwon: 3000, monthlyRentManwon: 240, leaseEnd: "2027.09", status: "occupied" },
+        { id: "a1", floor: "1F", unit: "1층", tenant: "카페", businessType: "카페", areaPyeong: 90, depositManwon: 10000, monthlyRentManwon: 650, rentFreeMonths: 1, status: "occupied" },
+        { id: "a2", floor: "2F", unit: "2층", tenant: "학원", businessType: "학원", areaPyeong: 90, depositManwon: 5000, monthlyRentManwon: 420, status: "occupied" },
+        { id: "a3", floor: "3F", unit: "3층", tenant: "의원", businessType: "의원", areaPyeong: 90, depositManwon: 40000, monthlyRentManwon: 0, status: "jeonse" },
+        { id: "a4", floor: "4~5F", unit: "4~5층", tenant: "사무실", businessType: "사무실", areaPyeong: 180, depositManwon: 6000, monthlyRentManwon: 480, status: "occupied" },
       ],
     },
   },
@@ -265,7 +264,7 @@ function renderNewsletterHtml(row: Record<string, any>): string {
       const kpis: any[] = Array.isArray(v.kpiItems) ? v.kpiItems : [];
       const refs: any[] = Array.isArray(v.sourceRefs) ? v.sourceRefs : [];
       return `<div class="nl-card"><div class="nl-card-no">카드 ${idx + 1}</div>
-        <div class="nl-card-head">${chunks.map((c) => `<span>${esc(c)}</span>`).join(" ")}</div>
+        <div class="nl-card-head">${esc(chunks.reduce((acc, c) => (!acc ? c : acc.endsWith("…") ? `${acc}${c}` : `${acc} ${c}`), ""))}</div>
         <div class="nl-kpis">${kpis.map((k) => `<span class="kpi kpi-${esc(k?.tone)}">${esc(k?.text)}</span>`).join("")}</div>
         <p class="nl-body">${esc(v.zoneABody ?? iss?.canonicalBody ?? iss?.brief ?? "")}</p>
         ${v.zoneBPoint ? `<p class="nl-point"><b>${esc(v.pointLabel ?? "포인트")}</b> ${esc(v.zoneBPoint)}</p>` : ""}
@@ -697,8 +696,15 @@ async function main() {
         await page.locator('[data-testid="contextual-trends-drawer"]').waitFor({ state: "visible", timeout: 12_000 }).catch(() => {});
         for (const region of ["gbd", "songpa"] as const) {
           await page.locator('[data-testid="trends-drawer-region-select"]').selectOption(region).catch(() => {});
+          const minExpectedCards = region === "songpa" ? 3 : 4;
           await page
-            .waitForFunction(() => !document.querySelector('[data-testid="trends-drawer-loading"]') && document.querySelectorAll('[data-testid^="trends-drawer-card-"]').length >= 4, { timeout: 25_000 })
+            .waitForFunction(
+              (minC) =>
+                !document.querySelector('[data-testid="trends-drawer-loading"]') &&
+                document.querySelectorAll('[data-testid^="trends-drawer-card-"]').length >= minC,
+              minExpectedCards,
+              { timeout: 15_000 },
+            )
             .catch(() => {});
           await page.waitForTimeout(600);
           const drawer = page.locator('[data-testid="contextual-trends-drawer"]').first();
@@ -792,24 +798,40 @@ async function main() {
         note: "IM 매매가가 딜카드 가격대 안에 있어야 함",
       });
       const imGfaPy = snap.gfaSqm ? Number(snap.gfaSqm) / SQM_PER_PY : null;
-      const dcGfaPy = Number(card4.gfaPyung ?? NaN);
+      const dcGfaPy = Number(card4.gfaPyung ?? dc.row?.draft_payload?.card4?.gfaPyung ?? NaN);
+      const dcGfaBand = String(card4.area ?? "");
+      const gfaBandMatch = dcGfaBand.match(/(\d[\d,]*)평\s*이상\s*(\d[\d,]*)평\s*미만/);
       parity.push({
         pair: pair.key,
         field: "연면적(평)",
-        dealcard: Number.isFinite(dcGfaPy) ? `${dcGfaPy}평 (${String(card4.area ?? "")})` : String(card4.area ?? "-"),
+        dealcard: dcGfaBand || (Number.isFinite(dcGfaPy) ? `${dcGfaPy}평` : "-"),
         im: imGfaPy !== null ? `${Math.round(imGfaPy)}평` : "-",
-        pass: Number.isFinite(dcGfaPy) && imGfaPy !== null ? Math.abs(imGfaPy - dcGfaPy) / Math.max(1, dcGfaPy) <= 0.03 : null,
-        note: "±3% 이내",
+        pass:
+          imGfaPy !== null && gfaBandMatch
+            ? Math.round(imGfaPy) >= Number(gfaBandMatch[1]!.replace(/,/g, "")) &&
+              Math.round(imGfaPy) < Number(gfaBandMatch[2]!.replace(/,/g, ""))
+            : Number.isFinite(dcGfaPy) && imGfaPy !== null
+              ? Math.abs(imGfaPy - dcGfaPy) / Math.max(1, dcGfaPy) <= 0.03
+              : null,
+        note: gfaBandMatch ? "IM 연면적이 딜카드 면적 구간 안에 있어야 함" : "±3% 이내",
       });
       const imLandPy = snap.landAreaSqm ? Number(snap.landAreaSqm) / SQM_PER_PY : null;
-      const dcLandPy = Number(card4.landAreaPyung ?? NaN);
+      const dcLandPy = Number(card4.landAreaPyung ?? dc.row?.draft_payload?.card4?.landAreaPyung ?? NaN);
+      const dcLandBand = String(card4.landAreaBand ?? "");
+      const landBandMatch = dcLandBand.match(/(\d[\d,]*)평\s*이상\s*(\d[\d,]*)평\s*미만/);
       parity.push({
         pair: pair.key,
         field: "대지(평)",
-        dealcard: Number.isFinite(dcLandPy) ? `${dcLandPy}평` : "-",
+        dealcard: dcLandBand || (Number.isFinite(dcLandPy) ? `${dcLandPy}평` : "-"),
         im: imLandPy !== null ? `${Math.round(imLandPy)}평` : "-",
-        pass: Number.isFinite(dcLandPy) && imLandPy !== null ? Math.abs(imLandPy - dcLandPy) / Math.max(1, dcLandPy) <= 0.03 : null,
-        note: "±3% 이내",
+        pass:
+          imLandPy !== null && landBandMatch
+            ? Math.round(imLandPy) >= Number(landBandMatch[1]!.replace(/,/g, "")) &&
+              Math.round(imLandPy) < Number(landBandMatch[2]!.replace(/,/g, ""))
+            : Number.isFinite(dcLandPy) && imLandPy !== null
+              ? Math.abs(imLandPy - dcLandPy) / Math.max(1, dcGfaPy || dcLandPy) <= 0.03
+              : null,
+        note: landBandMatch ? "IM 대지면적이 딜카드 대지 구간 안에 있어야 함" : "±3% 이내",
       });
       parity.push({
         pair: pair.key,

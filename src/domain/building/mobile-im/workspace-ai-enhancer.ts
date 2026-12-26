@@ -331,13 +331,17 @@ export function buildAuthoritativeImFactSheet(
       : 0;
   const rentFreeAdjustedYieldPct = rawRfYieldPct > 0 && rawRfYieldPct <= 25 ? rawRfYieldPct : 0;
 
+  const canonicalLandPyeong2Dec =
+    landAreaSqm > 0 ? Math.round((landAreaSqm * 0.3025) * 100) / 100 : 0;
   const landPricePerPyeongManwon =
-    askingPriceManwon > 0 && landAreaPyeong > 0
-      ? Math.round(askingPriceManwon / landAreaPyeong)
+    askingPriceManwon > 0 && canonicalLandPyeong2Dec > 0
+      ? Math.round(Math.round((askingPriceManwon * 10_000) / canonicalLandPyeong2Dec) / 10_000)
       : 0;
+  const canonicalGfaPyeong2Dec =
+    gfaSqm > 0 ? Math.round((gfaSqm * 0.3025) * 100) / 100 : 0;
   const gfaPricePerPyeongManwon =
-    askingPriceManwon > 0 && gfaPyeong > 0
-      ? Math.round(askingPriceManwon / gfaPyeong)
+    askingPriceManwon > 0 && canonicalGfaPyeong2Dec > 0
+      ? Math.round(Math.round((askingPriceManwon * 10_000) / canonicalGfaPyeong2Dec) / 10_000)
       : 0;
 
   const officialLandPriceWonSqm = parsePositiveNum(input.officialLandPriceWonSqm);
@@ -1131,17 +1135,17 @@ export function buildDeterministicImPointsFallback(
       {
         title:
           landAreaPyeong > 0 && landPricePerPyeongManwon > 0
-            ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원`
-            : `${regionLabel} 토지 가치 기반 매물`,
+            ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 평당 ${formatManwonAsEok(landPricePerPyeongManwon)}`
+            : `${regionLabel} 토지 중심 개발 여건`,
         body: `${
           landAreaPyeong > 0
             ? `대지 약 ${Math.round(landAreaPyeong).toLocaleString()}평${multiParcelBadge}`
             : '대상 토지'
         }${
           landPricePerPyeongManwon > 0
-            ? `(대지 평당 ${landPricePerPyeongManwon.toLocaleString()}만 원/평)`
+            ? `(대지 평당가 ${formatManwonAsEok(landPricePerPyeongManwon)}/평)`
             : ''
-        } 규모의 토지 중심 자산으로 신축을 통한 자산 가치 상승 여력이 뚜렷합니다.`,
+        } 규모의 토지 자산으로 신축 기획을 통한 가치 개선 여지가 분명합니다.`,
       },
       {
         title:
@@ -1175,24 +1179,29 @@ export function buildDeterministicImPointsFallback(
       },
       {
         title:
-          netYieldPct > 0
-            ? `실투자 수익률 ${netYieldPct.toFixed(2)}% 현금흐름`
-            : `월 임대료 ${totalRentManwon.toLocaleString()}만 원 현금흐름`,
+          totalRentManwon > 0
+            ? `잔금일부터 월세 ${formatManwonAsEok(totalRentManwon)} 수령`
+            : `인수 직후 월 임대 현금흐름`,
         body:
           totalRentManwon > 0 && netYieldPct > 0
             ? `실투자금 ${netInvestmentEokText} 기준 실투자 수익률은 ${netYieldPct.toFixed(2)}%입니다.${
                 rentFreeAdjustedYieldPct > 0
                   ? ` 1층 무상임대를 감안해도 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
-                  : ' 인수 직후 안정적인 월 임대 현금흐름이 발생합니다.'
+                  : ' 잔금 직후 안정적인 월 임대수입을 확보할 수 있습니다.'
               }`
-            : `기존 임대차 계약을 승계해 인수 직후부터 흔들림 없는 월 임대 현금흐름을 확보할 수 있습니다.`,
+            : `기존 임대차 조건을 이어받아 인수 직후부터 안정적인 월 임대 현금흐름을 확보할 수 있습니다.`,
       },
       {
-        title:
-          landPricePerPyeongManwon > 0
-            ? `만기 분산과 임대수익 상승 여력`
-            : `임대차 재조정 수익 상승 여력`,
-        body: `층별 만기가 고르게 분산돼 일시 공실 위험이 낮고, 만기 재계약 및 전세 호실 월세 전환으로 임대수익을 더 높일 수 있습니다.`,
+        title: /전세/.test(String(input.rentRollSummary ?? ''))
+          ? `전세 층의 향후 월세 전환 여지`
+          : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
+            ? `분산된 만기와 재계약 수익 여지`
+            : `층별 업종 재구성을 통한 수익 여지`,
+        body: /전세/.test(String(input.rentRollSummary ?? ''))
+          ? `전세 계약 층을 향후 만기 시점에 월세로 전환하면 건물 전체 임대수입과 수익률을 추가로 높일 수 있습니다.`
+          : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
+            ? `확인된 층별 계약 만기 시점에 맞춰 임대 조건을 단계적으로 조정하며 임대수입을 높일 수 있습니다.`
+            : `향후 재계약 시점에 인근 시세에 맞춰 임대 조건을 조정하며 임대수입을 높일 수 있습니다.`,
       },
     ];
   }

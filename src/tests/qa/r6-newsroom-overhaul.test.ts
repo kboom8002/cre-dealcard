@@ -458,13 +458,13 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
       "당산동1가 98억 / 1층 카페 월세 650만 렌트프리 1개월 / 3층 의원 전세 4억",
       ["계약 월세 합계 1,500만원대 임대차 승계", "카페·학원·의원·사무실 업종 분산 운영", "지하1~지상5층"],
     );
-    expect(dcAPts[2]).toBe("전세 층 월세 전환 여력(일부 무상임대)");
+    expect(dcAPts[2]).toBe("전세 층 포함, 만기 후 월세 전환 여지");
 
     const dcBParsed = parseMemoIntoCard4(
       "서울 강남구 역삼동 832-7 한빛타워 / 매매 230억 / 대지 210평 연면적 980평 / 지하2층~지상8층 / 잔금 시 전층 명도 / 사옥용 즉시 입주 가능 / 강남역 도보 6분 / 주차 12대 / 소유주 010-5555-3434",
     );
     expect(dcBParsed.points.join(" | ")).not.toContain("인근 업무용 빌딩");
-    expect(dcBParsed.points).toContain("지하 2층~지상 8층 전 층 단독 사용");
+    expect(dcBParsed.points).toContain("지하 2층~지상 8층 전층 단독 사용");
 
     const badDcCraft = evaluateEditorialCraftHardBlocks({
       kind: "dealcard",
@@ -532,5 +532,98 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
     for (const p of fbImPts) {
       expect(Array.from(p.body).length).toBeLessThanOrEqual(110);
     }
+  });
+
+  it("R6.2 3-LLM Round 7 Immunization — blocks unsubstantiated headline stats, dual ellipsis/prefix overlap, cross-series R-ONE mix, Juso dual bldNm, and empty non-income IM rent-roll slides", async () => {
+    // 1) Headline stat ('19%') missing from zoneA + dual ellipsis ('홍대 상권…') blocked by Craft Gate
+    const unsubstantiatedNl = evaluateEditorialCraftHardBlocks({
+      kind: "newsletter",
+      regionKey: "mapo",
+      coverTitle: "홍대 상권…대만 결제 비중 19%로 선두",
+      coverLead: "마포 상권 외국인 카드 소비 분석",
+      briefing: ["홍대 상권의 외국인 카드 매출 비중이 높아졌습니다."],
+      cards: [
+        {
+          headline: "홍대 상권…매출 33% 해외 발급 카드서 나왔다",
+          zoneA: "홍대 상권의 전체 매출 중 해외 발급 카드 비중은 33%를 기록했습니다.",
+          zoneB: "점포 매출자료에서 해외 카드 결제 비중의 계절 편차를 비교하십시오.",
+        },
+      ],
+    });
+    expect(unsubstantiatedNl.passed).toBe(false);
+    expect(unsubstantiatedNl.defects.map((d) => d.code)).toEqual(
+      expect.arrayContaining([
+        "CRAFT_COVER_CARD1_PREFIX_ECHO",
+        "CRAFT_DUAL_ELLIPSIS_HEADLINE",
+        "CRAFT_HEADLINE_STAT_UNSUBSTANTIATED",
+      ]),
+    );
+
+    // 2) Korean publisher normalization ('BREAKNEWS' -> '브레이크뉴스')
+    const { normalizeKoreanPublisherDisplay } = await import("@/domain/magazine/v11/fact-pack-builder");
+    expect(normalizeKoreanPublisherDisplay("BREAKNEWS", "http://www.breaknews.com/1263996")).toBe("브레이크뉴스");
+
+    // 3) R-ONE Vacancy submarket contrast never mixes retail ('청담 26.4%') into an office ('오피스 5.61%') card
+    const { buildLiveTrendAnalyses } = await import("@/domain/trends/analysis-engine");
+    const gbdDetails = buildLiveTrendAnalyses({
+      regionKey: "gbd",
+      windowMode: "settled_30d",
+      asOfIso: "2026-12-26T00:00:00.000Z",
+      transactionsOverride: [],
+      rentalRows: [{ region: "gbd", quarter: "2026-Q3", vacancy_rate: 5.61, rental_index: 100.44, series_code: "RONE_OFFICE_VACANCY" }],
+      seoulRentalRows: [{ region: "seoul", quarter: "2026-Q3", vacancy_rate: 5.38, rental_index: 100.2, series_code: "RONE_OFFICE_VACANCY" }],
+      ronePoints: [
+        { regionKey: "gbd", regionLabel: "강남 권역", seriesCode: "RONE_OFFICE_VACANCY", seriesLabel: "오피스 공실률", periodLabel: "2026-Q3", value: 5.61, previousValue: null, deltaPp: null, sourceUrl: "" },
+        { regionKey: "gbd_teheran", regionLabel: "테헤란로", seriesCode: "RONE_OFFICE_VACANCY", seriesLabel: "오피스 공실률", periodLabel: "2026-Q3", value: 3.9, previousValue: null, deltaPp: null, sourceUrl: "" },
+        { regionKey: "gbd_nonhyeon_dosan", regionLabel: "논현·도산대로", seriesCode: "RONE_OFFICE_VACANCY", seriesLabel: "오피스 공실률", periodLabel: "2026-Q3", value: 9.28, previousValue: null, deltaPp: null, sourceUrl: "" },
+        { regionKey: "gbd_cheongdam", regionLabel: "청담", seriesCode: "RONE_RETAIL_VACANCY", seriesLabel: "중대형 상가 공실률", periodLabel: "2026-Q3", value: 26.4, previousValue: null, deltaPp: null, sourceUrl: "" },
+        { regionKey: "gbd_teheran", regionLabel: "테헤란로", seriesCode: "RONE_SMALL_RETAIL_VACANCY", seriesLabel: "소규모 상가 공실률", periodLabel: "2026-Q3", value: 2.98, previousValue: null, deltaPp: null, sourceUrl: "" },
+      ],
+      syntheticFallbackAllowed: false,
+    });
+    const vacCard = gbdDetails.find((d) => d.topicKey === "vacancy_compare")!;
+    expect(vacCard.subHeadline).toContain("논현·도산대로 9.3%");
+    expect(vacCard.subHeadline).toContain("테헤란로 3.9%");
+    expect(vacCard.subHeadline).not.toContain("26.4%");
+    expect(vacCard.subHeadline).not.toContain("3.0%");
+
+    // 4) Juso dual building-name stripping ('황화빌딩', '이대역스타힐스')
+    const { resolveDualLineAddress } = await import("@/domain/building/mobile-im/pptx/address-display");
+    const dualB = resolveDualLineAddress({
+      jibunAddress: "서울특별시 강남구 역삼동 832-7 황화빌딩",
+      roadAddress: "서울특별시 강남구 강남대로 320",
+      parcelCount: 4,
+    });
+    expect(dualB.singleLine).not.toContain("황화빌딩");
+    expect(dualB.singleLine).toContain("역삼동 832-7 외 3필지");
+
+    // 5) Non-income Basic IM slide deck omits empty rent-roll (06) and yield-pending (07) slides
+    const { buildBasicImSlides } = await import("@/app/(broker)/broker/w/im/_components/im-workspace-types");
+    const hqSlides = buildBasicImSlides({
+      cleanCoverTitle: "한빛타워",
+      address: "서울특별시 강남구 역삼동 832-7",
+      askingPriceManwon: 2300000,
+      postureKoreanLabel: "사옥용",
+      axiosHighlights: [{ headline: "잔금 즉시 전층 입주", brief: "퇴거 대기 없이 입주합니다.", tone: "amber" }],
+      calculatedYield: 0,
+      gfaSqm: "3239.7",
+      completionDate: "",
+      rentRollLength: 0,
+      landAreaSqm: "694.2",
+      zoning: "일반상업지역",
+      totalDepositManwon: 0,
+      totalRentManwon: 0,
+      photoEntries: [],
+      handoverNote: "",
+      brokerageName: "가상중개법인",
+      brokerName: "이서연",
+      brokerPhone: "02-555-0101",
+      rentRoll: [],
+      isYieldComputable: false,
+    });
+    expect(hqSlides.some((s) => s.id === "06" || s.id === "07")).toBe(false);
+    expect(JSON.stringify(hqSlides)).not.toContain("수익률 계산 대기");
+    expect(JSON.stringify(hqSlides)).not.toContain("사용승인일 확인 중");
+    expect(JSON.stringify(hqSlides)).toContain("3,239.7㎡");
   });
 });

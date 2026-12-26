@@ -42,9 +42,9 @@ export const REGION_SOVEREIGNTY_SPECS: Readonly<Record<string, RegionSovereignty
   gbd: {
     displayLabel: "강남·서초",
     homeRe:
-      /(?:강남구|서초구|테헤란로|강남대로|도산대로|영동대로|논현로|언주로|역삼동?|청담동?|신사동?|논현동?|삼성동|대치동?|압구정|도곡동?|서초동?|반포동?|잠원동?|양재동?|방배동?|신논현역?|강남역|선릉역|역삼역|언주역|학동역|교대역)/u,
-    adjacentRe: /(?:수서동?|수서역|자곡동|세곡동|율현동|과천|위례)/u,
-    adjacentOnlyLeadGuardRe: /^(?:수서|자곡|세곡|과천)/u,
+      /(?:강남구|서초구|테헤란로|강남대로|도산대로|영동대로|논현로|언주로|역삼동?|청담동?|신사동?|논현동?|삼성동|대치동?|압구정|도곡동?|개포동?|일원동?|수서동?|수서역(?:세권)?|자곡동?|세곡동?|서초동?|반포동?|잠원동?|양재동?|방배동?|신논현역?|강남역|선릉역|역삼역|언주역|학동역|교대역|고속터미널역?)/u,
+    adjacentRe: /(?:과천시?|과천|위례|분당|판교)/u,
+    adjacentOnlyLeadGuardRe: /^(?:과천|위례|분당|판교)/u,
   },
   cbd: {
     displayLabel: "도심(종로·중구)",
@@ -472,6 +472,88 @@ export function evaluateEditorialCraftHardBlocks(
       });
     }
 
+    // R6.2: 표지 vs 1번 카드 첫머리 중복·이중 말줄임표 차단 + 제목 수치 본문 증명
+    const extractQuantTokens = (s: string): string[] => {
+      const out: string[] = [];
+      const re =
+        /(?<![0-9.])(\d[\d,]*(?:\.\d+)?)\s*(?:(%p|%|㎡)(?![0-9A-Za-z])|(퍼센트|조(?:\s*원)?|억(?:\s*원)?|만\s*원|층|평)(?![0-9]|당|균|별|사|성|정))/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(s)) !== null) {
+        const num = m[1]!.replace(/,/g, "");
+        const rawUnit = (m[2] ?? m[3] ?? "").replace(/\s+/g, "");
+        const unit = rawUnit
+          .replace("퍼센트", "%")
+          .replace("조원", "조")
+          .replace("억원", "억")
+          .replace("만원", "만");
+        out.push(`${num}${unit}`);
+      }
+      return [...new Set(out)];
+    };
+    const normQuantBody = (s: string): string =>
+      String(s ?? "")
+        .replace(/,/g, "")
+        .replace(/퍼센트\s*포인트/g, "%p")
+        .replace(/퍼센트/g, "%")
+        .replace(/(\d+(?:\.\d+)?)\s*(조|억|만)\s*원/g, "$1$2")
+        .replace(/(\d+(?:\.\d+)?)\s*(%p|%|조|억|만|층|㎡|평)/g, "$1$2");
+    const hasQuantInBody = (normBody: string, qt: string): boolean => {
+      const escQt = qt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const tailGuard = qt.endsWith("%") && !qt.endsWith("%p") ? "(?![0-9]|p)" : "(?![0-9])";
+      return new RegExp(`(?<![0-9.])${escQt}${tailGuard}`).test(normBody);
+    };
+
+    if (input.cards.length > 0) {
+      const c0Head = String(input.cards[0]!.headline ?? "").trim();
+      const covLead = coverTitle.split(/[,…·:]/)[0]?.replace(/\s+/g, "") ?? "";
+      const c0Lead = c0Head.split(/[,…·:]/)[0]?.replace(/\s+/g, "") ?? "";
+      if (covLead.length >= 4 && covLead === c0Lead) {
+        defects.push({
+          code: "CRAFT_COVER_CARD1_PREFIX_ECHO",
+          slot: "cover.title",
+          quote: `${coverTitle} / ${c0Head}`,
+          reason: "표지 제목과 1번 카드 제목이 동일한 첫머리 구절로 시작해 지면이 겹칩니다.",
+          suggestedPattern: "표지와 1번 카드의 첫머리 주어·각도를 서로 다르게 구성",
+        });
+      }
+      if (coverTitle.includes("…") && c0Head.includes("…")) {
+        defects.push({
+          code: "CRAFT_DUAL_ELLIPSIS_HEADLINE",
+          slot: "cover.title",
+          quote: `${coverTitle} / ${c0Head}`,
+          reason: "표지 제목과 1번 카드 제목이 모두 말줄임표('…') 경첩을 연달아 사용해 지면이 단조롭습니다.",
+          suggestedPattern: "표지 또는 카드 제목 중 최소 하나는 쉼표(,)나 직결 서술형으로 작성",
+        });
+      }
+      const allBodiesNorm = normQuantBody(input.cards.map((c) => c.zoneA).join(" "));
+      for (const qt of extractQuantTokens(coverTitle)) {
+        if (!hasQuantInBody(allBodiesNorm, qt)) {
+          defects.push({
+            code: "CRAFT_HEADLINE_STAT_UNSUBSTANTIATED",
+            slot: "cover.title",
+            quote: qt,
+            reason: `표지 제목에 쓴 수치('${qt}')가 카드 본문(zoneA)에서 분모·맥락과 함께 설명되지 않았습니다.`,
+            suggestedPattern: "제목에 제시한 모든 숫자는 반드시 본문(zoneA)에 정확한 지표명·분모와 함께 수록",
+          });
+        }
+      }
+      input.cards.forEach((c, ci) => {
+        const ch = String(c.headline ?? "").trim();
+        const cbNorm = normQuantBody(c.zoneA);
+        for (const qt of extractQuantTokens(ch)) {
+          if (!hasQuantInBody(cbNorm, qt)) {
+            defects.push({
+              code: "CRAFT_HEADLINE_STAT_UNSUBSTANTIATED",
+              slot: `cards[${ci}].headline`,
+              quote: qt,
+              reason: `카드 ${ci + 1} 제목의 수치('${qt}')가 본문(zoneA)에 등장하지 않습니다.`,
+              suggestedPattern: "카드 제목의 핵심 수치를 zoneA 첫 문장에 분모와 함께 직결 서술",
+            });
+          }
+        }
+      });
+    }
+
     // 권역 주권 검사 (본권역 후보가 존재할 때 표지·1번 카드에 인접 구 단독 주어 침범 차단)
     const rk = String(input.regionKey ?? "").trim().toLowerCase();
     const spec = REGION_SOVEREIGNTY_SPECS[rk];
@@ -578,6 +660,18 @@ export function evaluateEditorialCraftHardBlocks(
           quote: zB,
           reason: "포인트에 금지된 만능 회피 상투어가 사용되었습니다.",
           suggestedPattern: "해당 카드의 실무 서류(자금수지표·렌트롤 입금내역·지구단위계획·관리규약) + 구체 행동 1가지로 종결",
+        });
+      }
+      if (
+        /(?:매각\s*희망가|희망\s*매각가)를?\s*(?:확인|대조|비교|올려|조회)|희망가를\s*대조표에\s*올려/u.test(zB) &&
+        !/(?:매각\s*)?희망가/u.test(zA)
+      ) {
+        defects.push({
+          code: "CRAFT_UNDISCLOSED_PRICE_ACTION",
+          slot: `cards[${idx}].zoneB`,
+          quote: zB,
+          reason: "기사 본문(zoneA)에 공개된 매각 희망가가 없는데 독자에게 매각 희망가를 확인·대조하라고 지시해 실행할 수 없습니다.",
+          suggestedPattern: "본문에 확인된 거론 평당가 구간·준공 전 선매각 일정·개별 대 일괄 매각 구조가 인근 중소형 빌딩 시세·수요에 미치는 영향을 점검하도록 서술",
         });
       }
 
@@ -758,6 +852,15 @@ export function evaluateEditorialCraftHardBlocks(
           quote: body.slice(-45),
           reason: "제안서(IM) 핵심 장점 본문이 명사 토막 개조식으로 끊겨 설득력과 가독성이 떨어집니다.",
           suggestedPattern: "'~입니다/~습니다'로 완결되는 2~3문장 전문가 경어체 해설로 작성",
+        });
+      }
+      if (/하방을?\s*(?:탄탄히\s*)?지지|바닥을?\s*보장/u.test(`${title} ${body}`)) {
+        defects.push({
+          code: "CRAFT_IM_DOWNSIDE_OVERCLAIM",
+          slot: `highlights[${idx}].body`,
+          quote: body,
+          reason: "공시지가 비율 등을 근거로 시세 하방을 지지·보장한다고 과장 단정했습니다.",
+          suggestedPattern: "용도지역·법정 용적률·대지 평당가 등 객관적 토지 개발 제원으로 담백하게 서술",
         });
       }
       if (FORBIDDEN_IM_YIELD_LABEL_RE.test(`${title} ${body}`)) {

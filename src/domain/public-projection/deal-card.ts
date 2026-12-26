@@ -90,6 +90,7 @@ export const PublicDealCardSchema = z.object({
     bandedPrice: z.string(),
     bandedCapRate: z.string(),
     bandedArea: z.string(),
+    bandedLandArea: z.string().nullable().optional(),
     vacancyLabel: z.string().nullable(),
     urgencyTag: z.enum(['urgent', 'reviewing', 'flexible']).nullable(),
   }).strict(),
@@ -744,6 +745,13 @@ export function toPublicDealCard(input: ToPublicDealCardInput): PublicDealCard {
       bandedPrice: resolvedBandedPrice,
       bandedCapRate: str(teaserView.bandedCapRate),
       bandedArea: resolvedHeroArea,
+      bandedLandArea:
+        card4Disclosure?.areaMode === 'hidden' || /^(?:토지|대지)/.test(resolvedHeroArea)
+          ? null
+          : strOrNull((card4 as Record<string, unknown>).landAreaBand) ??
+            (rawLandPyung
+              ? (formatPublicBlindAreaBand(rawLandPyung, '토지') || '').replace(/^토지/, '대지') || null
+              : null),
       vacancyLabel: strOrNull(teaserView.vacancyLabel),
       urgencyTag,
     },

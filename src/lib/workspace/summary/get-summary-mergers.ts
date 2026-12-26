@@ -297,6 +297,20 @@ export function mergeWorkspaceIm(
     hasVerifiedBuildingId,
     title: String(imObj.title || wsItem.title || "매물 IM"),
     address: String(imObj.address || wsItem.address || "서울시 핵심 상권"),
+    ...(imObj.investmentPosture || imObj.investment_posture || imObj.posture || payload.investmentPosture
+      ? {
+          investmentPosture: String(
+            imObj.investmentPosture ?? imObj.investment_posture ?? imObj.posture ?? payload.investmentPosture,
+          ),
+        }
+      : {}),
+    ...(imObj.handoverNote || imObj.handover_note || payload.handoverNote || payload.handover_note
+      ? {
+          handoverNote: String(
+            imObj.handoverNote ?? imObj.handover_note ?? payload.handoverNote ?? payload.handover_note,
+          ),
+        }
+      : {}),
     askingPriceManwon: Number(imObj.askingPriceManwon ?? 0),
     grossYieldPct: Number(imObj.grossYieldPct ?? 0),
     status: wsItem.status === "published" || wsItem.status === "sent" ? "published" : "draft",

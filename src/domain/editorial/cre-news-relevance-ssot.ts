@@ -86,7 +86,7 @@ export const GENERAL_OFF_TOPIC_NEWS_RE =
 
 /** 상업용 부동산 고신호 키워드 */
 export const CRE_HIGH_SIGNAL_RE =
-  /(?:꼬마빌딩|빌딩|상가|오피스|근생|근린|호텔|공실|임대|리모델링|재건축|지구단위|매각|통건물|국고채|기준금리|일본은행|대출금리|종부세|별도합산|감정평가|상속|증여|토지|개발|복합시설|터미널|사옥|경매|공매|유찰|지식산업센터)/i;
+  /(?:꼬마빌딩|빌딩|상가|상권|오피스|근생|근린|호텔|공실|임대|리모델링|재건축|지구단위|매각|통건물|국고채|기준금리|일본은행|대출금리|종부세|별도합산|감정평가|상속|증여|토지|개발|복합시설|터미널|사옥|경매|공매|유찰|지식산업센터)/i;
 
 /** 산출물 본문 감사(Audit Blob Scan)에서 절대 검출되어서는 안 되는 하드 오프토픽 누출 정규식 */
 export const PUBLISHED_COPY_OFF_TOPIC_LEAK_RE =
@@ -163,7 +163,13 @@ export function evaluateCreNewsHardOffTopic(
     return { blocked: true, reason: "corporate_hr_pr" };
   }
 
-  // R6 K2: 제목이 순수 공동주택 공급이고 상업·업무·호텔·상업지역 상향 구체 근거가 없으면 차단
+  // R6 K2: 제목이 순수 공동주택·주택 공급('719가구', '주택 공급' 등)이거나, 본문 리드가 순수 공동주택 공급인데 상업·업무·상업지역 상향 근거가 없으면 차단
+  if (
+    /(?:[\d,]+\s*(?:가구|세대)|주택\s*공급|공공주택\s*공급|청년주택)/u.test(title) &&
+    !/(?:오피스|빌딩|상가|사옥|업무복합|상업시설|판매시설|업무시설|근린생활|꼬마빌딩|상업지역)/u.test(title)
+  ) {
+    return { blocked: true, reason: "pure_residential_supply" };
+  }
   if (
     HARD_OFF_TOPIC_PURE_RESIDENTIAL_SUPPLY_RE.test(`${title} ${lead240}`) &&
     !COMMERCIAL_MIXED_USE_OVERRIDE_RE.test(combined)

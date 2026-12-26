@@ -348,19 +348,16 @@ export async function POST(req: NextRequest) {
     effectiveFloorsAbove,
     effectiveFloorsBelow,
     effectiveGfaSqm,
-    effectiveZoning,
-    effectiveCompletionDate,
     totalFloorsCount,
     perFloorAreaSqm,
     rawBcrPct,
-    bcrPct,
     rawFarPct,
-    farPct,
     parkingSpaces,
     elevators,
     rawOfficialLandPrice,
     officialLandPriceWonSqm,
   } = specs;
+  let { effectiveZoning, effectiveCompletionDate, bcrPct, farPct } = specs;
 
   const earlyDcDraft = (preResolvedDealCardWs?.draftPayload as Record<string, unknown> | null) ?? null;
   const linkedMemoText =
@@ -486,7 +483,9 @@ export async function POST(req: NextRequest) {
           resolvedRoadAddress = liveGeo.roadAddress;
         }
         if (!resolvedJibunAddress && liveGeo.jibunAddress) {
-          resolvedJibunAddress = liveGeo.jibunAddress;
+          resolvedJibunAddress = String(liveGeo.jibunAddress)
+            .replace(/^(.+?\d+(?:-\d+)?(?:\s*번지)?)(?:\s+[가-힣A-Za-z0-9()·\s]+)$/, '$1')
+            .trim();
         }
       }
     } catch {
@@ -504,6 +503,8 @@ export async function POST(req: NextRequest) {
     resolvedParcels,
     defaultComps,
     liveLocationPoi,
+    liveLandUsePlan,
+    liveBuildingRegister,
     liveDbComps,
     effectiveCompsForDoc,
   } = await enrichParcelsAndSpatialContext({
@@ -525,6 +526,69 @@ export async function POST(req: NextRequest) {
     priceNum,
     parsedExtras,
   });
+
+  // V-World 토지이용계획(용도지역·법정 건폐율/용적률 상한) 및 건축물대장(Policy 1-A 정합 시에만) 반영
+  if (liveLandUsePlan) {
+    if (
+      (!effectiveZoning || /확인/.test(effectiveZoning) || effectiveZoning === '-') &&
+      typeof liveLandUsePlan.zoningDistrict === 'string' &&
+      liveLandUsePlan.zoningDistrict.trim()
+    ) {
+      effectiveZoning = liveLandUsePlan.zoningDistrict.trim();
+    }
+    const isDevPosture = String(posture || '').toLowerCase().includes('development');
+    if (
+      (isDevPosture || bcrPct <= 0) &&
+      typeof liveLandUsePlan.buildingCoverageMax === 'number' &&
+      liveLandUsePlan.buildingCoverageMax > 0
+    ) {
+      bcrPct = Number(liveLandUsePlan.buildingCoverageMax);
+    }
+    if (
+      (isDevPosture || farPct <= 0) &&
+      typeof liveLandUsePlan.floorAreaRatioMax === 'number' &&
+      liveLandUsePlan.floorAreaRatioMax > 0
+    ) {
+      farPct = Number(liveLandUsePlan.floorAreaRatioMax);
+    }
+  }
+  if (liveBuildingRegister && !String(posture || '').toLowerCase().includes('development')) {
+    const regTotalArea = Number(liveBuildingRegister.totalArea ?? 0);
+    const regFloorsAbove = Number(liveBuildingRegister.floorsAbove ?? 0);
+    const hasGfaConflict =
+      effectiveGfaSqm > 0 &&
+      regTotalArea > 0 &&
+      Math.abs(regTotalArea - effectiveGfaSqm) / Math.max(1, effectiveGfaSqm) >= 0.3;
+    const hasFloorConflict =
+      effectiveFloorsAbove > 0 &&
+      regFloorsAbove > 0 &&
+      Math.abs(regFloorsAbove - effectiveFloorsAbove) >= 2;
+    if (!hasGfaConflict && !hasFloorConflict) {
+      if (!effectiveCompletionDate && typeof liveBuildingRegister.useAprDay === 'string') {
+        const d = liveBuildingRegister.useAprDay.replace(/[^0-9]/g, '');
+        if (d.length >= 6) {
+          effectiveCompletionDate = `${d.slice(0, 4)}.${d.slice(4, 6)}`;
+        }
+      }
+      if (bcrPct <= 0 && Number(liveBuildingRegister.bcRat ?? 0) > 0) {
+        bcrPct = Number(liveBuildingRegister.bcRat);
+      }
+      if (farPct <= 0 && Number(liveBuildingRegister.vlRat ?? 0) > 0) {
+        farPct = Number(liveBuildingRegister.vlRat);
+      }
+    }
+  }
+
+  const canonicalStationWalkNote =
+    memoStationName && memoStationWalkMin
+      ? `${memoStationName} 도보 ${memoStationWalkMin}분`
+      : liveLocationPoi?.nearestStation?.name
+        ? `${liveLocationPoi.nearestStation.name}${
+            liveLocationPoi.nearestStation.walkMinutes
+              ? ` 도보 약 ${liveLocationPoi.nearestStation.walkMinutes}분`
+              : ''
+          }`
+        : memoStationName || '';
 
   const safeRentRollWithAreas = synthesizeRentRollFloorAreas({
     safeRentRoll,
@@ -686,6 +750,8 @@ export async function POST(req: NextRequest) {
     deposit_total_manwon: effectiveDepositManwon,
     rent_roll: safeRentRollWithAreas,
     points: activeDefaultPoints,
+    ...(canonicalStationWalkNote ? { station_walk_note: canonicalStationWalkNote } : {}),
+    ...(effectiveHandoverNote ? { handover_note: String(effectiveHandoverNote) } : {}),
     photos: defaultPhotos,
     comps: effectiveCompsForDoc,
     brokerOffice: brokerOfficeObj,
@@ -761,6 +827,8 @@ export async function POST(req: NextRequest) {
     mappedFloorLeases,
     defaultPoints: activeDefaultPoints,
     liveLocationPoi,
+    memoStationName,
+    memoStationWalkMin,
     defaultComps,
     liveDbComps,
     parsedExtras,

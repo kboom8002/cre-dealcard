@@ -365,7 +365,7 @@ export function ContextualMarketTrendsDrawer({
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto overscroll-y-contain p-4 space-y-3">
+        <div className="flex-1 overflow-y-auto overscroll-y-contain p-3 space-y-2">
           {lastInsertedLabel && onUndoLastInsert && (
             <div
               data-testid="trends-drawer-undo-bar"
@@ -423,7 +423,7 @@ export function ContextualMarketTrendsDrawer({
           )}
 
           {status === "ready" && displayItems.length > 0 && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {displayItems.map((item) => {
                 const unavailable = isFactItemUnavailable(
                   item,
@@ -437,11 +437,17 @@ export function ContextualMarketTrendsDrawer({
                 const isWithheldSample =
                   item.availabilityState === "withheld" ||
                   /산출\s*보류/.test(item.primaryMetric || "");
+                const isConfirmedZeroTxItem =
+                  item.topicKey === "tx_concentration" &&
+                  item.availabilityState === "no_data" &&
+                  /거래\s*없음/.test(item.primaryMetric || "");
                 const unavailableBadgeLabel = isProvisionalAgg
                   ? "신고 집계 중"
                   : isWithheldSample
                     ? "산출 보류"
-                    : "자료 없음";
+                    : isConfirmedZeroTxItem
+                      ? "확정 거래 0건"
+                      : "자료 없음";
                 const isProvisional30d =
                   Boolean((item as { provisional?: boolean }).provisional) ||
                   /최근\s*30일/.test(String(item.periodLabel || ""));
@@ -449,7 +455,7 @@ export function ContextualMarketTrendsDrawer({
                   <article
                     key={item.topicKey}
                     data-testid={`trends-drawer-card-${item.topicKey}`}
-                    className="rounded-xl border border-[#CBD5E1] bg-white p-3.5 flex flex-col gap-2 tabular-nums"
+                    className="rounded-xl border border-[#CBD5E1] bg-white p-3 flex flex-col gap-1.5 tabular-nums"
                   >
                     {/* 1행: 토픽 라벨 + 기간 배지 (좁은 420px 서랍에서 세로 찌그러짐 방지) */}
                     <div className="flex items-center justify-between gap-2 min-w-0">
@@ -463,46 +469,48 @@ export function ContextualMarketTrendsDrawer({
 
                     {/* 2행: 핵심 수치 + 변동/비교 */}
                     {unavailable ? (
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="space-y-1">
                         <span
                           data-testid={`trends-drawer-nodata-${item.topicKey}`}
-                          className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-1 text-sm font-bold text-[#475569]"
+                          className="inline-flex shrink-0 items-center rounded-md border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-0.5 text-sm font-bold text-[#475569]"
                         >
                           {unavailableBadgeLabel}
                         </span>
-                        {(isProvisionalAgg || isWithheldSample) && item.deltaText && (
-                          <p className="text-sm font-medium text-[#64748B] break-keep">
+                        {(isProvisionalAgg || isWithheldSample || isConfirmedZeroTxItem) && item.deltaText && (
+                          <p className="text-sm font-medium text-[#475569] break-keep leading-snug">
                             {item.deltaText}
                           </p>
                         )}
                       </div>
                     ) : (
                       <div className="space-y-0.5 min-w-0">
-                        <p className="text-lg font-extrabold leading-snug text-[#0F172A] break-keep">
+                        <p className="text-base font-extrabold leading-snug text-[#0F172A] break-keep">
                           {item.primaryMetric}
                         </p>
                         {item.deltaText && (
-                          <p className="text-sm font-semibold text-[#1D4ED8] break-keep leading-relaxed">
+                          <p className="text-sm font-semibold text-[#1D4ED8] break-keep leading-snug">
                             {item.deltaText}
                           </p>
                         )}
                       </div>
                     )}
 
-                    {/* 3행: 자연어 출처·기준일(독립 행) + 우측 정렬 액션 버튼 */}
-                    <div className="flex flex-col gap-2 pt-2 border-t border-[#F1F5F9]">
-                      <span className="text-sm font-medium text-[#64748B] break-keep">
+                    {/* 3행: 자연어 출처·기준일 + 우측 정렬 액션 버튼 (4카드 첫 화면 수용) */}
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9]">
+                      <span className="text-sm font-medium text-[#64748B] break-keep min-w-0">
                         {unavailable
                           ? isProvisionalAgg
                             ? "신고 기한(30일) 내 잠정"
                             : isWithheldSample
                               ? "표본 3건 미만 보류"
-                              : "확인된 실거래·지표 없음"
+                              : isConfirmedZeroTxItem
+                                ? "국토교통부 실거래가 확정 30일 집계"
+                                : "확인된 실거래·지표 없음"
                           : isProvisional30d
                             ? `${item.naturalCitation ?? dateStampLabel} · 신고 기한 내 잠정`
                             : item.naturalCitation ?? dateStampLabel}
                       </span>
-                      <div className="flex items-center justify-end gap-1.5">
+                      <div className="flex items-center justify-end gap-1.5 shrink-0">
                         {workspace === "magazine" && !unavailable && (
                           <button
                             type="button"

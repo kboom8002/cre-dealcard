@@ -2146,22 +2146,34 @@ export function MobileIMViewer({
                     </>
                   );
                 }
+                const fmtUnitManwonPerPy = (manwon: number): string => {
+                  const v = Math.round(manwon);
+                  if (v >= 10_000) {
+                    const eok = Math.floor(v / 10_000);
+                    const rem = v % 10_000;
+                    return rem > 0
+                      ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원/평`
+                      : `${eok.toLocaleString("ko-KR")}억 원/평`;
+                  }
+                  return `${v.toLocaleString("ko-KR")}만 원/평`;
+                };
+                const isDevViewer = /development/i.test(String(basicDoc.posture || ""));
                 if (pricePerPyeongLandWon > 0) {
                   return (
                     <>
-                      <span className="text-sm font-semibold text-[#64748B] block">토지 평당가</span>
+                      <span className="text-sm font-semibold text-[#64748B] block">대지 평당가</span>
                       <strong className="text-base sm:text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap tracking-tight">
-                        {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}만원/평
+                        {fmtUnitManwonPerPy(Math.round(pricePerPyeongLandWon / 10000))}
                       </strong>
                     </>
                   );
                 }
-                if (pricePerPyeongGfaWon > 0) {
+                if (pricePerPyeongGfaWon > 0 && !isDevViewer) {
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#64748B] block">연면적 평당가</span>
                       <strong className="text-base sm:text-xl font-extrabold text-[#065F46] tabular-nums whitespace-nowrap tracking-tight">
-                        {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}만원/평
+                        {fmtUnitManwonPerPy(Math.round(pricePerPyeongGfaWon / 10000))}
                       </strong>
                     </>
                   );
@@ -2316,7 +2328,11 @@ export function MobileIMViewer({
                 <span className="font-bold text-[#0F172A] tabular-nums text-right">
                   {disclosurePolicy.hideAddressDetail
                     ? formatBlindAreaBand(basicDoc.facts.building.totalGrossAreaSqm)
-                    : `${Number(basicDoc.facts.building.totalGrossAreaSqm).toLocaleString("ko-KR")}㎡ (${Number(basicDoc.facts.building.totalGrossAreaPyeong || 0).toLocaleString("ko-KR")}평)`}
+                    : (() => {
+                        const rawPy = Number(basicDoc.facts.building.totalGrossAreaPyeong || 0);
+                        const snappedPy = Math.abs(rawPy - Math.round(rawPy)) < 0.05 ? Math.round(rawPy) : Math.round(rawPy * 10) / 10;
+                        return `${Number(basicDoc.facts.building.totalGrossAreaSqm).toLocaleString("ko-KR")}㎡ (${snappedPy.toLocaleString("ko-KR")}평)`;
+                      })()}
                 </span>
               </div>
             )}
@@ -2324,7 +2340,9 @@ export function MobileIMViewer({
               <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
                 <span className="text-[#64748B]">층수</span>
                 <span className="font-bold text-[#0F172A] tabular-nums">
-                  {`지상 ${basicDoc.facts.building.floorsAbove}층 / 지하 ${basicDoc.facts.building.floorsBelow}층`}
+                  {basicDoc.facts.building.floorsBelow > 0
+                    ? `지상 ${basicDoc.facts.building.floorsAbove}층 / 지하 ${basicDoc.facts.building.floorsBelow}층`
+                    : `지상 ${basicDoc.facts.building.floorsAbove}층 (지하 없음)`}
                 </span>
               </div>
             )}
@@ -2559,7 +2577,11 @@ export function MobileIMViewer({
                 <strong className="text-base text-[#0F172A] tabular-nums">
                   {disclosurePolicy.hideAddressDetail
                     ? formatBlindAreaBand(landAreaSqm)
-                    : `${Number(landAreaSqm).toLocaleString("ko-KR")}㎡ (${Number(landAreaPyeong).toLocaleString("ko-KR")}평)`}
+                    : (() => {
+                        const rawLandPy = Number(landAreaPyeong || 0);
+                        const snappedLandPy = Math.abs(rawLandPy - Math.round(rawLandPy)) < 0.05 ? Math.round(rawLandPy) : Math.round(rawLandPy * 10) / 10;
+                        return `${Number(landAreaSqm).toLocaleString("ko-KR")}㎡ (${snappedLandPy.toLocaleString("ko-KR")}평)`;
+                      })()}
                 </strong>
               </div>
             )}
@@ -3257,21 +3279,31 @@ export function MobileIMViewer({
             )}
           </div>
 
-          {(pricePerPyeongLandWon > 0 || pricePerPyeongGfaWon > 0) && (
+          {(pricePerPyeongLandWon > 0 || (pricePerPyeongGfaWon > 0 && !/development/i.test(String(basicDoc.posture || "")))) && (
             <div className="grid grid-cols-2 gap-3 text-sm">
               {pricePerPyeongLandWon > 0 && (
                 <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
-                  <span className="text-sm font-semibold text-[#64748B] block">토지 평당 단가</span>
+                  <span className="text-sm font-semibold text-[#64748B] block">대지 평당가</span>
                   <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
-                    {Math.round(pricePerPyeongLandWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
+                    {(() => {
+                      const v = Math.round(pricePerPyeongLandWon / 10000);
+                      return v >= 10_000
+                        ? `${Math.floor(v / 10_000).toLocaleString("ko-KR")}억 ${v % 10_000 > 0 ? `${(v % 10_000).toLocaleString("ko-KR")}만 ` : ""}원/평`
+                        : `${v.toLocaleString("ko-KR")}만 원/평`;
+                    })()}
                   </strong>
                 </div>
               )}
-              {pricePerPyeongGfaWon > 0 && (
+              {pricePerPyeongGfaWon > 0 && !/development/i.test(String(basicDoc.posture || "")) && (
                 <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
-                  <span className="text-sm font-semibold text-[#64748B] block">연면적 평당 단가</span>
+                  <span className="text-sm font-semibold text-[#64748B] block">연면적 평당가</span>
                   <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
-                    {Math.round(pricePerPyeongGfaWon / 10000).toLocaleString("ko-KR")}&nbsp;만원/평
+                    {(() => {
+                      const v = Math.round(pricePerPyeongGfaWon / 10000);
+                      return v >= 10_000
+                        ? `${Math.floor(v / 10_000).toLocaleString("ko-KR")}억 ${v % 10_000 > 0 ? `${(v % 10_000).toLocaleString("ko-KR")}만 ` : ""}원/평`
+                        : `${v.toLocaleString("ko-KR")}만 원/평`;
+                    })()}
                   </strong>
                 </div>
               )}

@@ -611,6 +611,8 @@ export function buildSsotSummaryAndPptxSections(params: {
   mappedFloorLeases: any[];
   defaultPoints: [string, string, string];
   liveLocationPoi: Record<string, any> | null;
+  memoStationName?: string;
+  memoStationWalkMin?: number | null;
   defaultComps: Array<{
     distance: string;
     dealDate: string;
@@ -670,6 +672,8 @@ export function buildSsotSummaryAndPptxSections(params: {
     mappedFloorLeases,
     defaultPoints,
     liveLocationPoi,
+    memoStationName,
+    memoStationWalkMin,
     defaultComps,
     liveDbComps,
     parsedExtras,
@@ -710,7 +714,13 @@ export function buildSsotSummaryAndPptxSections(params: {
     parking_total: parkingSpaces,
     parking_count: parkingSpaces,
     elevator_count: elevators,
-    main_usage: rawMainPurposeInput || canonicalUse || '근린생활시설',
+    main_usage:
+      rawMainPurposeInput ||
+      (canonicalUse === '신축부지' ? (effectiveGfaSqm > 0 ? '기존 건물 (신축 검토 대상)' : '') : canonicalUse) ||
+      '근린생활시설',
+    ...(memoStationName && memoStationWalkMin
+      ? { station_walk_note: `${memoStationName} 도보 ${memoStationWalkMin}분` }
+      : {}),
     structure: '철근콘크리트구조',
     official_land_price_per_sqm: effectiveOfficialLandPriceWonSqm,
     ...(resolvedParcels ? { parcels: resolvedParcels } : {}),
@@ -789,36 +799,65 @@ export function buildSsotSummaryAndPptxSections(params: {
     {
       section_type: 'location_access',
       title: '입지 및 교통 여건',
-      markdown: [
-        `- **소재지**: ${cleanAddress} (${resolvedRoadAddress})`,
-        liveLocationPoi?.nearestStation?.name
-          ? `- **대중교통 접근성**: ${liveLocationPoi.nearestStation.name}${
-              liveLocationPoi.nearestStation.distanceM != null
-                ? ` 약 ${Number(liveLocationPoi.nearestStation.distanceM).toLocaleString()}m`
-                : ''
-            }${
-              liveLocationPoi.nearestStation.walkMinutes
-                ? ` (도보 약 ${liveLocationPoi.nearestStation.walkMinutes}분)`
-                : ''
-            } 역세권 동선으로 출퇴근 및 방문객 접근성이 우수합니다.`
-          : `- **대중교통 접근성**: 주요 지하철역 및 간선 대중교통 노선 인접 입지로 직장인·상권 유동인구 유입이 원활합니다.`,
-        liveLocationPoi?.roadCondition
-          ? `- **도로 및 가시성**: ${String(liveLocationPoi.roadCondition).trim()}`
-          : '',
-        liveLocationPoi?.poiCounts &&
-        Number(liveLocationPoi.poiCounts.cafe || 0) +
-          Number(liveLocationPoi.poiCounts.restaurant || 0) >
-          0
-          ? `- **배후 상권**: 반경 500m 내 음식점·카페 ${
-              Number(liveLocationPoi.poiCounts.restaurant || 0) +
-              Number(liveLocationPoi.poiCounts.cafe || 0)
-            }개소${
-              Number(liveLocationPoi.poiCounts.busStop || 0) > 0
-                ? `, 버스정류장 ${Number(liveLocationPoi.poiCounts.busStop)}개소`
-                : ''
-            }가 밀집된 활성 상권으로 임차 수요가 견고합니다.`
-          : `- **배후 상권**: 업무·상업·주거 배후수요가 결합된 권역으로 임차 수요가 견고합니다.`,
-      ].filter(Boolean).join('\n'),
+      markdown: (() => {
+        const isOwnerSec = /owner|사옥/i.test(String(legacyPosture || canonicalUse || ''));
+        const isDevSec = /development|신축/i.test(String(legacyPosture || canonicalUse || ''));
+        const hasSameStationMemo =
+          Boolean(memoStationName && memoStationWalkMin) &&
+          (!liveLocationPoi?.nearestStation?.name ||
+            String(liveLocationPoi.nearestStation.name).includes(String(memoStationName).replace(/역$/, '')));
+        const transitLine =
+          memoStationName && memoStationWalkMin
+            ? `- **대중교통 접근성**: ${memoStationName} 도보 ${memoStationWalkMin}분${
+                hasSameStationMemo && liveLocationPoi?.nearestStation?.distanceM != null
+                  ? ` (직선 약 ${Number(liveLocationPoi.nearestStation.distanceM).toLocaleString()}m)`
+                  : ''
+              } 역세권 동선으로 출퇴근 및 방문 접근성이 우수합니다.`
+            : liveLocationPoi?.nearestStation?.name
+              ? `- **대중교통 접근성**: ${liveLocationPoi.nearestStation.name}${
+                  liveLocationPoi.nearestStation.distanceM != null
+                    ? ` 약 ${Number(liveLocationPoi.nearestStation.distanceM).toLocaleString()}m`
+                    : ''
+                }${
+                  liveLocationPoi.nearestStation.walkMinutes
+                    ? ` (도보 약 ${liveLocationPoi.nearestStation.walkMinutes}분)`
+                    : ''
+                } 역세권 동선으로 출퇴근 및 방문 접근성이 우수합니다.`
+              : `- **대중교통 접근성**: 주요 간선도로 및 대중교통 노선 연계 입지로 이동 동선이 편리합니다.`;
+        const cleanRoadSuffix =
+          resolvedRoadAddress && resolvedRoadAddress !== cleanAddress && !cleanAddress.includes(resolvedRoadAddress)
+            ? ` (${resolvedRoadAddress})`
+            : '';
+        const commercialTail = isOwnerSec
+          ? '업무·편의 인프라가 갖춰져 임직원 출퇴근 및 내방객 맞이에 유리합니다.'
+          : isDevSec
+            ? '유동 동선과 도로 접면을 활용한 신축 상가·업무시설 기획에 유리합니다.'
+            : '임차 수요가 견고합니다.';
+        const hinterlandLine =
+          liveLocationPoi?.poiCounts &&
+          Number(liveLocationPoi.poiCounts.cafe || 0) +
+            Number(liveLocationPoi.poiCounts.restaurant || 0) >
+            0
+            ? `- **주변 환경**: 반경 500m 내 음식점·카페 ${
+                Number(liveLocationPoi.poiCounts.restaurant || 0) +
+                Number(liveLocationPoi.poiCounts.cafe || 0)
+              }개소${
+                Number(liveLocationPoi.poiCounts.busStop || 0) > 0
+                  ? `, 버스정류장 ${Number(liveLocationPoi.poiCounts.busStop)}개소`
+                  : ''
+              }가 밀집된 권역으로 ${commercialTail}`
+            : `- **주변 환경**: 업무·상업 배후 여건이 결합된 권역으로 ${commercialTail}`;
+        return [
+          `- **소재지**: ${cleanAddress}${cleanRoadSuffix}`,
+          transitLine,
+          liveLocationPoi?.roadCondition
+            ? `- **도로 및 가시성**: ${String(liveLocationPoi.roadCondition).trim()}`
+            : '',
+          hinterlandLine,
+        ]
+          .filter(Boolean)
+          .join('\n');
+      })(),
     },
     {
       section_type: 'site_analysis',

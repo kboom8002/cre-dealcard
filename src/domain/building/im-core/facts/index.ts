@@ -63,6 +63,8 @@ export interface PureBuildingFacts {
     order?: number;
   }>;
   points?: string[];
+  stationWalkNote?: string;
+  handoverNote?: string;
   comps?: Array<Record<string, any>>;
   brokerOffice?: {
     name: string;
@@ -229,6 +231,15 @@ export function extractPureBuildingFacts(raw: Record<string, any>): PureBuilding
     address: rawBrokerObj?.address || undefined,
   };
 
+  const stationWalkNote =
+    typeof (rawBody?.station_walk_note ?? raw?.station_walk_note ?? ssot?.station_walk_note) === 'string'
+      ? String(rawBody?.station_walk_note ?? raw?.station_walk_note ?? ssot?.station_walk_note).trim() || undefined
+      : undefined;
+  const handoverNote =
+    typeof (rawBody?.handoverNote ?? rawBody?.handover_note ?? raw?.handoverNote ?? raw?.handover_note ?? ssot?.handover_note) === 'string'
+      ? String(rawBody?.handoverNote ?? rawBody?.handover_note ?? raw?.handoverNote ?? raw?.handover_note ?? ssot?.handover_note).trim() || undefined
+      : undefined;
+
   return {
     buildingId: raw?.id ?? raw?.building_id,
     title,
@@ -242,6 +253,8 @@ export function extractPureBuildingFacts(raw: Record<string, any>): PureBuilding
     valuation,
     photos,
     points,
+    ...(stationWalkNote ? { stationWalkNote } : {}),
+    ...(handoverNote ? { handoverNote } : {}),
     comps,
     brokerOffice,
   };

@@ -691,7 +691,7 @@ export function ImSlideVisualCard({
               <p
                 data-single-line-title="true"
                 title={slide.summary}
-                className="text-sm font-extrabold text-[#0F172A] leading-snug line-clamp-2 break-keep"
+                className="text-sm font-extrabold text-[#0F172A] leading-tight break-keep"
               >
                 {slide.summary}
               </p>
@@ -825,7 +825,7 @@ export function ImSlideVisualCard({
               <p
                 data-single-line-title="true"
                 title={slide.summary}
-                className="text-sm font-extrabold text-[#0F172A] leading-snug line-clamp-2 break-keep"
+                className="text-sm font-extrabold text-[#0F172A] leading-tight break-keep"
               >
                 {slide.summary}
               </p>
@@ -883,7 +883,7 @@ export function ImSlideVisualCard({
               <p
                 data-single-line-title="true"
                 title={slide.summary}
-                className="text-sm font-extrabold text-[#0F172A] leading-snug line-clamp-2 break-keep"
+                className="text-sm font-extrabold text-[#0F172A] leading-tight break-keep"
               >
                 {slide.summary}
               </p>
@@ -917,7 +917,12 @@ export function ImSlideVisualCard({
               <div className="flex items-center gap-1.5 pt-0.5">
                 <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate">
                   {semanticId === "03"
-                    ? `연면적: ${gfaSqm || "—"}㎡`
+                    ? `연면적: ${
+                        Number.isFinite(Number(String(gfaSqm || "").replace(/,/g, ""))) &&
+                        Number(String(gfaSqm || "").replace(/,/g, "")) > 0
+                          ? Number(String(gfaSqm || "").replace(/,/g, "")).toLocaleString("ko-KR")
+                          : gfaSqm || "—"
+                      }㎡`
                     : semanticId === "05"
                     ? `용도지역: ${zoning}`
                     : !isRentTotalConfirmed

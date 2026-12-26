@@ -288,10 +288,12 @@ export function resolveDualLineAddress(input: DualLineAddressInput): DualLineAdd
       : (roadInferredCount ?? jibunInferredCount ?? 1);
 
   const adminPrefix = extractAdminPrefix(rawFullJibunSource) || extractAdminPrefix(roadLine);
+  // Juso API의 jibunAddr 끝에 붙는 기존 공부 건물명('역삼동 832-7 황화빌딩', '대흥동 12-41 이대역스타힐스')이
+  // 중개인 지정 표지 건물명('한빛타워'·'신축부지')과 충돌하지 않도록 항상 순수 행정구역+번지(resolvedJibun)로 조립한다.
   const fullJibunBase = resolvedJibun
-    ? (rawFullJibunSource && extractAdminPrefix(rawFullJibunSource)
-        ? rawFullJibunSource
-        : (adminPrefix ? `${adminPrefix} ${resolvedJibun}` : resolvedJibun))
+    ? adminPrefix
+      ? `${adminPrefix} ${resolvedJibun}`
+      : resolvedJibun
     : null;
 
   // 지번과 도로명이 모두 존재하고 서로 다른 경우 → 지적도 기준: `지번주소 (도로명)`

@@ -765,7 +765,15 @@ function ImWorkspaceInner() {
         ? (item.askingPriceManwon * 10000).toLocaleString("ko-KR")
         : ""
     );
-    const nextRentRoll = item.rentRoll || generateFloorScaffolding(3, 1);
+    const itemIsNonIncome = /^(?:owner_occup|development)/i.test(
+      String(item.investmentPosture || ""),
+    );
+    const nextRentRoll =
+      Array.isArray(item.rentRoll) && item.rentRoll.length > 0
+        ? item.rentRoll
+        : itemIsNonIncome
+          ? []
+          : generateFloorScaffolding(3, 1);
     latestRentRollRef.current = nextRentRoll;
     setRentRoll(nextRentRoll);
     setPendingLedgerFloorMerge(null);

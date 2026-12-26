@@ -1717,6 +1717,13 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       : areaDisplayRaw
   ).replace(/^약\s+(\d[\d,]*평대)$/, "$1");
   const areaDisplayParts = splitSemanticAreaRangeLabel(areaDisplay);
+  const rawBandedLandArea = (hero.bandedLandArea || "").trim();
+  const secondaryLandBandDisplay = (() => {
+    if (!rawBandedLandArea || isLandArea || isHiddenInquiryArea) return "";
+    const stripped = rawBandedLandArea.replace(/^(?:토지면적|토지|대지면적|대지)\s*/, "").trim();
+    const m = stripped.match(/^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/);
+    return m ? `대지 ${m[1]}~${m[2]}평` : `대지 ${stripped}`;
+  })();
   const resolvedHeroTitle =
     repairDealCardLine(og.title || hero.title, { max: DEAL_CARD_HEADLINE_MAX }) ||
     og.title ||
@@ -1741,7 +1748,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
   }
 
   return (
-    <main className="min-h-screen bg-[#F3F2EE] text-slate-900 pb-28">
+    <main className="min-h-screen bg-[#F3F2EE] text-slate-900 pb-36">
       <TeaserEventTracker teaserConfigId={card.teaserConfigId} />
       <PostureMeta input={card.postureWidget} />
 
@@ -1820,6 +1827,14 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                     areaDisplay
                   )}
                 </span>
+                {secondaryLandBandDisplay ? (
+                  <span
+                    data-testid="public-dealcard-land-area-value"
+                    className="block text-[0.875rem] font-bold text-slate-300 mt-0.5 leading-tight tabular-nums"
+                  >
+                    {secondaryLandBandDisplay}
+                  </span>
+                ) : null}
               </div>
             ) : null}
             <div
@@ -1883,9 +1898,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                       ? "추정 · 중개사 계산"
                       : provKey === "public" && isLedgerFact && !isSubjectivePoint
                         ? "공적장부 확인"
-                        : isSubjectivePoint
-                          ? "중개사 설명"
-                          : null;
+                        : null;
                   return (
                     <li
                       key={i}
@@ -1919,7 +1932,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         {/* ①-B 블라인드 정보 보호 안내 (정밀 면적·층수·준공·용적률·임대료는 IM 전용으로 이관해 주소 역추적 차단) */}
         <section
           data-testid="public-dealcard-blind-spec-notice"
-          className="rounded-2xl bg-white border border-slate-300 px-4 py-3.5 shadow-xs text-[#0F172A] break-keep"
+          className="rounded-2xl bg-white border border-slate-300 px-3 py-2 shadow-xs text-[#0F172A] break-keep"
         >
           <p className="text-[15px] font-semibold text-slate-700 leading-relaxed">
             🔒 상세 면적과 층별 임대 현황, 건물 정보는 <strong className="font-extrabold text-[#0F172A]">상세 자료 요청 시</strong> 확인 후 안내해 드립니다.

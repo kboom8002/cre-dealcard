@@ -1530,8 +1530,36 @@ export function buildBasicImSlides(params: {
       calculatedYield > 0 &&
       Math.abs(slideRfSummary.effectiveYieldPct - calculatedYield) >= 0.01,
   );
+  const isOwnerOccupiedDeck = /사옥/.test(String(postureKoreanLabel || ""));
+  const isDevelopmentDeck = /개발|신축|가치/.test(String(postureKoreanLabel || ""));
+  const hasEnteredActiveLeases = Boolean(rrSum && rrSum.activeLeaseContractCount > 0);
+  const omitEmptyLeaseAndYieldSlides =
+    (isOwnerOccupiedDeck || isDevelopmentDeck) && !hasEnteredActiveLeases;
+
+  const formatSqmComma = (rawSqm: string): string => {
+    const clean = String(rawSqm || "").replace(/,/g, "").trim();
+    const num = Number(clean);
+    return Number.isFinite(num) && num > 0 ? `${num.toLocaleString("ko-KR")}㎡` : "";
+  };
+  const formattedSlideGfa = formatSqmComma(gfaSqm);
+  const formattedSlideLand = formatSqmComma(landAreaSqm);
+  const cleanLandPyNum = (() => {
+    const num = Number(String(landAreaSqm || "").replace(/,/g, ""));
+    if (!Number.isFinite(num) || num <= 0) return 0;
+    const rawPy = num * 0.3025;
+    return Math.abs(rawPy - Math.round(rawPy)) < 0.05 ? Math.round(rawPy) : Math.round(rawPy * 10) / 10;
+  })();
+
   const yieldMetricText = !effectiveYieldComputable
-    ? yieldBlockReason || "수익률 계산 대기 (금액 확인 필요)"
+    ? isOwnerOccupiedDeck
+      ? handoverNote || "잔금 시 전층 명도 · 사옥 단독 사용"
+      : isDevelopmentDeck
+        ? zoning
+          ? `${zoning} · 신축부지 검토`
+          : cleanLandPyNum > 0
+            ? `대지 ${cleanLandPyNum.toLocaleString("ko-KR")}평 · 신축부지 검토`
+            : "신축 개발 검토"
+        : yieldBlockReason || "수익률 계산 대기 (금액 확인 필요)"
     : hasSlideRentFreeEffective
       ? `실투자 수익률 ${calculatedYield.toFixed(2)}%${slideYieldBasis ? ` · ${slideYieldBasis}` : ""} · 렌트프리 반영 시 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
       : expectedYieldPct > 0
@@ -1574,8 +1602,20 @@ export function buildBasicImSlides(params: {
       id: "03",
       unitId: "im-unit-building",
       title: "물건 개요",
-      summary: `연면적 ${gfaSqm ? `${gfaSqm}㎡` : "확인 중"} · 사용승인일 ${completionDate || "확인 중"}`,
-      metric: rentRollLength > 0 ? `${rentRollLength}개 층 구분` : "임대 내역 확인 중",
+      summary: [
+        formattedSlideGfa ? `연면적 ${formattedSlideGfa}` : "연면적 확인 중",
+        completionDate ? `사용승인일 ${completionDate}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      metric:
+        rentRollLength > 0
+          ? `${rentRollLength}개 층 구분`
+          : isOwnerOccupiedDeck
+            ? "전층 단독 사옥 구성"
+            : isDevelopmentDeck
+              ? "기존 건물 현황 · 신축 검토"
+              : "건물 제원 요약",
     },
     {
       id: "04",
@@ -1588,21 +1628,29 @@ export function buildBasicImSlides(params: {
       id: "05",
       unitId: "im-unit-land",
       title: "토지 정보",
-      summary: `대지면적 ${landAreaSqm ? `${landAreaSqm}㎡` : "확인 중"}`,
-      metric: zoning || (landAreaSqm ? `${Math.round(Number(String(landAreaSqm).replace(/,/g, "")) / 3.3058)}평` : "토지 제원 확인 중"),
+      summary: `대지면적 ${formattedSlideLand || "확인 중"}`,
+      metric:
+        zoning ||
+        (cleanLandPyNum > 0
+          ? `약 ${cleanLandPyNum.toLocaleString("ko-KR")}평`
+          : "토지 제원 확인 중"),
     },
-    {
-      id: "06",
-      unitId: "im-unit-rentroll",
-      title: "층별 임대차 현황",
-      summary: slide6DepositSummaryText,
-      metric: slide6RentMetricText,
-    },
+    ...(omitEmptyLeaseAndYieldSlides
+      ? []
+      : [
+          {
+            id: "06",
+            unitId: "im-unit-rentroll" as const,
+            title: "층별 임대차 현황",
+            summary: slide6DepositSummaryText,
+            metric: slide6RentMetricText,
+          },
+        ]),
     ...(expectedRentRollLength > 0
       ? [
           {
             id: "06-2",
-            unitId: "im-unit-rentroll",
+            unitId: "im-unit-rentroll" as const,
             title: "기대수익률 임대차 현황",
             summary: `정상화 가정 ${expectedRentRollLength}개 호실 기준`,
             metric:
@@ -1612,26 +1660,30 @@ export function buildBasicImSlides(params: {
           },
         ]
       : []),
-    {
-      id: "07",
-      unitId: "im-unit-yield",
-      title: "수익률 분석",
-      summary:
-        askingPriceManwon > 0 && askingPriceManwon <= totalDepositManwon
-          ? "매매가 ≤ 보증금 · 실투자금 분모 확인 필요"
-          : `보증금 차감 실투자금 ${
-              formatKoreanCurrencyReadout(
-                Math.max(0, (askingPriceManwon || 0) - totalDepositManwon)
-              ).replace(/^=\s*/, "") || "0원"
-            }`,
-      metric: !effectiveYieldComputable
-        ? yieldBlockReason || "계산 대기"
-        : hasSlideRentFreeEffective
-          ? `실투자 ${calculatedYield.toFixed(2)}% · 렌트프리 반영 시 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
-          : expectedYieldPct > 0
-            ? `실투자 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
-            : `실투자 ${calculatedYield.toFixed(2)}%`,
-    },
+    ...(omitEmptyLeaseAndYieldSlides
+      ? []
+      : [
+          {
+            id: "07",
+            unitId: "im-unit-yield" as const,
+            title: "수익률 분석",
+            summary:
+              askingPriceManwon > 0 && askingPriceManwon <= totalDepositManwon
+                ? "매매가 ≤ 보증금 · 실투자금 분모 확인 필요"
+                : `보증금 차감 실투자금 ${
+                    formatKoreanCurrencyReadout(
+                      Math.max(0, (askingPriceManwon || 0) - totalDepositManwon)
+                    ).replace(/^=\s*/, "") || "0원"
+                  }`,
+            metric: !effectiveYieldComputable
+              ? yieldBlockReason || "계산 대기"
+              : hasSlideRentFreeEffective
+                ? `실투자 ${calculatedYield.toFixed(2)}% · 렌트프리 반영 시 ${slideRfSummary!.effectiveYieldPct!.toFixed(2)}%`
+                : expectedYieldPct > 0
+                  ? `실투자 ${calculatedYield.toFixed(2)}% · 기대 ${expectedYieldPct.toFixed(2)}%`
+                  : `실투자 ${calculatedYield.toFixed(2)}%`,
+          },
+        ]),
     ...(compCount > 0
       ? [
           {
@@ -1720,9 +1772,15 @@ export function buildBasicImSlides(params: {
       id: "10",
       unitId: "im-unit-broker",
       title: "문의 및 유의사항",
-      summary: closingLine
-        ? `${closingLine} · ${handoverNote}`
-        : handoverNote || "명도 일정 협의 가능",
+      summary: (() => {
+        const defaultHandoverByPosture = isOwnerOccupiedDeck
+          ? "잔금 시 전층 명도 조건"
+          : isDevelopmentDeck
+            ? "현황 인도 조건 · 철거 및 인허가 일정 협의"
+            : "기존 임대차 계약 승계 조건";
+        const effectiveNote = handoverNote || defaultHandoverByPosture;
+        return closingLine ? `${closingLine} · ${effectiveNote}` : effectiveNote;
+      })(),
       metric:
         Array.from(
           new Set([brokerageName, brokerName, brokerPhone].map((v) => String(v || "").trim()).filter(Boolean))
@@ -1733,7 +1791,12 @@ export function buildBasicImSlides(params: {
   const cleanRegionTokens = String(maskedSlideAddress || "")
     .replace(/^(?:서울특별시|서울시|서울|경기도|경기|부산광역시|부산|대구광역시|대구|인천광역시|인천|광주광역시|광주|대전광역시|대전|울산광역시|울산|세종특별자치시|세종)\s+/, "")
     .trim();
-  const dongOnlyToken = cleanRegionTokens.split(/\s+/).pop() || "";
+  const dongOnlyToken =
+    cleanRegionTokens
+      .split(/\s+/)
+      .find((tok) => /[가-힣0-9]+(?:동(?:\d+가)?|읍|면|가)$/.test(tok)) ||
+    cleanRegionTokens.split(/\s+/).pop() ||
+    "";
   const titleAlreadyHasRegion = Boolean(
     publicSlideCoverTitle &&
       maskedSlideAddress &&
