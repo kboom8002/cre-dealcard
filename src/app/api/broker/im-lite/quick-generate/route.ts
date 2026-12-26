@@ -994,10 +994,10 @@ export async function POST(req: NextRequest) {
 
     if (preResolvedDealCardWs?.publishedAt) {
       const preLinkedCard4 =
-        ((preResolvedDealCardWs.publishedSnapshot as Record<string, unknown> | null)?.card4 as
+        ((preResolvedDealCardWs.draftPayload as Record<string, unknown> | null)?.card4 as
           | Partial<Card4Data>
           | undefined) ??
-        ((preResolvedDealCardWs.draftPayload as Record<string, unknown> | null)?.card4 as
+        ((preResolvedDealCardWs.publishedSnapshot as Record<string, unknown> | null)?.card4 as
           | Partial<Card4Data>
           | undefined);
       if (preLinkedCard4) {
