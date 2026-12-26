@@ -36,7 +36,20 @@ export function mapArtifactToUnitIssues(artifact: EditionArtifactV115): AxiosUni
   }));
 }
 
+const CHART_REGION_LABEL_MAP: Readonly<Record<string, string>> = {
+  gbd: "강남·서초",
+  seongsu: "성수·광진",
+  cbd: "종로·중구",
+  ybd: "여의도·영등포",
+  mapo: "마포·용산",
+  songpa: "송파·강동",
+  bundang: "분당·판교",
+  seoul_all: "서울 전체",
+  all: "서울 전체",
+};
+
 export function mapPlotsToMonthlyCharts(plots: readonly PlotV11[], regionKey: string): MonthlyRegionalChart[] {
+  const regionLabel = CHART_REGION_LABEL_MAP[regionKey.toLowerCase()] ?? regionKey;
   return plots.slice(0, 2).map((p, idx) => {
     const first = p.series[0];
     const values = first?.values ?? [];
@@ -50,15 +63,15 @@ export function mapPlotsToMonthlyCharts(plots: readonly PlotV11[], regionKey: st
     return {
       id: p.id ?? `v115-chart-${idx + 1}`,
       regionKey,
-      regionLabel: regionKey,
+      regionLabel,
       chartType: idx === 0 ? "molit_tx_price_trend" : "bok_loan_rate_cap_spread",
-      title: p.title.text,
+      title: p.title.text.replace(/\s*\(0-?기점\s*비례축\)/g, ""),
       subtitle: p.caption.text,
-      authorityLabel: p.authorityLabel ?? "공공 DB 실측 집계",
+      authorityLabel: p.authorityLabel ?? "공공 통계 집계",
       asOf: p.asOfLabel ?? "",
       unit: "",
       highlightMetric: {
-        label: p.title.text.slice(0, 14),
+        label: idx === 0 ? "최근 월 통건물 거래" : "기업 신규 대출금리",
         value: displayValues[displayValues.length - 1] ?? "",
         deltaText: provFlags[provFlags.length - 1] ? "잠정" : "",
         tone: "neutral",

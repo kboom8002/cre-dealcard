@@ -919,7 +919,7 @@ export function NewsletterContentStepPanel({
                       ? "중개사 직접 입력"
                       : monthlyLiveDbAvailable ||
                           monthlyCharts.some((c) => c.sourceMode === "public_db")
-                        ? "공공 DB 실측 집계"
+                        ? "공공 통계 집계"
                         : "참고 지표"}
             </span>
           </div>

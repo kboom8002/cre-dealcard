@@ -13,12 +13,27 @@ import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import { formatReferenceLineLegend } from "@/domain/magazine/visual-budget-v9";
 import { PULSE_REGION_LABELS_KO, type PulseRegionCode } from "@/lib/magazine/period-label";
 
-function formatStatRegionLabel(raw?: string | null): string {
+const CANONICAL_STAT_REGION_LABELS_KO: Readonly<Record<string, string>> = {
+  gbd: "강남·서초",
+  seongsu: "성수·광진",
+  cbd: "종로·중구",
+  ybd: "여의도·영등포",
+  mapo: "마포·용산",
+  songpa: "송파·강동",
+  bundang: "분당·판교",
+  seoul_all: "서울 전체",
+  all: "서울 전체",
+};
+
+export function formatStatRegionLabel(raw?: string | null): string {
   const cleaned = String(raw ?? "")
     .replace(/\s*\([A-Z]{2,4}\)/g, "")
     .trim();
   if (!cleaned) return "";
   const lower = cleaned.toLowerCase();
+  if (lower in CANONICAL_STAT_REGION_LABELS_KO) {
+    return CANONICAL_STAT_REGION_LABELS_KO[lower]!;
+  }
   if (lower in PULSE_REGION_LABELS_KO) {
     return PULSE_REGION_LABELS_KO[lower as PulseRegionCode]
       .replace(/\s*\([^)]*\)/g, "")
@@ -70,7 +85,7 @@ const STAT_THEMES = [
 ] as const;
 
 const SOURCE_BADGE_LABEL: Record<string, string> = {
-  public_db: "공공 DB 실측 집계",
+  public_db: "공공 통계 집계",
   reference_benchmark: "시장 기준 참고치",
   broker_custom: "중개사 직접 입력",
 };
@@ -104,7 +119,7 @@ export function MonthlyGlassStatCard({
     chart.chartType === "bok_loan_rate_cap_spread" && chart.sourceMode === "public_db";
   const sourceBadge =
     isLiveBokRateSeries && chart.referenceLine && /당사\s*예시|참고/.test(chart.referenceLine.label)
-      ? "공공 DB + 당사 예시"
+      ? "공공 통계 · 참고 기준"
       : chart.sourceMode
         ? SOURCE_BADGE_LABEL[chart.sourceMode]
         : null;
@@ -268,7 +283,9 @@ export function MonthlyGlassStatCard({
                     chart.regionLabel && chart.title.startsWith(`${chart.regionLabel} `)
                       ? chart.title.slice(chart.regionLabel.length + 1)
                       : chart.title
-                  ).replace(/\s+·\s+/g, "\u00A0· ")}
+                  )
+                    .replace(/\s*\(0-?기점\s*비례축\)/g, "")
+                    .replace(/\s+·\s+/g, "\u00A0· ")}
                 />
               ) : null}
             </h3>
@@ -307,7 +324,21 @@ export function MonthlyGlassStatCard({
                 className="block text-sm font-semibold break-keep"
                 style={{ color: "#475569" }}
               >
-                <KoreanSafeText text={chart.highlightMetric.label} />
+                <KoreanSafeText
+                  text={(() => {
+                    const rawLbl = String(chart.highlightMetric.label ?? "").trim();
+                    const rawTitle = String(chart.title ?? "").trim();
+                    if (
+                      rawTitle &&
+                      rawLbl.length >= 10 &&
+                      rawTitle.startsWith(rawLbl) &&
+                      rawLbl.length < rawTitle.length
+                    ) {
+                      return isMolitTxChart ? "최근 월 통건물 거래" : "최신 기준 수치";
+                    }
+                    return rawLbl;
+                  })()}
+                />
               </span>
               <div className="flex flex-col gap-0.5">
                 <span

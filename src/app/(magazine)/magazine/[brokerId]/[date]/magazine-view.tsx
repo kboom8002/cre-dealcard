@@ -14,7 +14,7 @@ import React from "react";
 import { Newspaper } from "lucide-react";
 import { SubscribeCard } from "@/components/magazine/SubscribeCard";
 import { SubscriberShareButton } from "@/components/magazine/SubscriberShareButton";
-import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
+import { MonthlyGlassStatCard, formatStatRegionLabel } from "@/components/magazine/MonthlyGlassStatCard";
 import { MarketDataStripBox } from "@/components/magazine/MarketDataStripBox";
 import type { MarketDataStripV12 } from "@/domain/magazine/v11/market-data-strip";
 import { KoreanSafeText } from "@/components/common/KoreanSafeText";
@@ -476,7 +476,7 @@ export function MagazineView({
                       이달의 주요 시장 그래프 {validMonthlyCharts.length}선
                     </h2>
                     <span className="text-sm font-semibold text-slate-700">
-                      {validMonthlyCharts[0]?.regionLabel ?? "주요 권역"}
+                      {formatStatRegionLabel(validMonthlyCharts[0]?.regionLabel) || "주요 권역"}
                     </span>
                   </div>
                   <div className="space-y-3.5">

@@ -227,6 +227,7 @@ async function loginContext(params: {
   const { data, error } = await params.sb.auth.admin.generateLink({
     type: "magiclink",
     email: params.email,
+    options: { redirectTo: `${BASE}/auth/callback?next=/broker` },
   });
   if (error || !data?.properties?.hashed_token) {
     throw new Error(`generateLink failed: ${error?.message ?? "no token"}`);
@@ -237,11 +238,14 @@ async function loginContext(params: {
     locale: "ko-KR",
   });
   const page = await ctx.newPage();
-  const verifyUrl = `${BASE}/auth/confirm?token_hash=${encodeURIComponent(
+  const verifyUrl = `${BASE}/auth/callback?token_hash=${encodeURIComponent(
     data.properties.hashed_token,
-  )}&type=magiclink&next=%2Fbroker`;
+  )}&type=magiclink&next=/broker`;
   await page.goto(verifyUrl, { waitUntil: "networkidle", timeout: 45_000 }).catch(() => {});
   await waitSettled(page);
+  if (page.url().includes("/login")) {
+    throw new Error(`login failed: redirected to ${page.url()}`);
+  }
   return { ctx, page };
 }
 
@@ -784,7 +788,11 @@ async function main(): Promise<void> {
       });
       const draftJson = (await draftRes.json().catch(() => ({}))) as any;
       const editionId = String(draftJson?.edition?.id || draftJson?.id || "");
-      if (!editionId) throw new Error(`Failed to create newsletter draft for ${nl.cadence}`);
+      if (!editionId) {
+        throw new Error(
+          `Failed to create newsletter draft for ${nl.cadence} (HTTP ${draftRes.status()}): ${JSON.stringify(draftJson).slice(0, 300)}`,
+        );
+      }
 
       const content = {
         kind: nl.cadence,
@@ -794,8 +802,11 @@ async function main(): Promise<void> {
         briefing: Array.isArray(nl.row.briefing_bullets) ? nl.row.briefing_bullets.join("\n") : "",
         briefing_bullets: Array.isArray(nl.row.briefing_bullets) ? nl.row.briefing_bullets : [],
         unit_issues: Array.isArray(nl.row.unit_issues_snapshot) ? nl.row.unit_issues_snapshot : [],
+        unitIssues: Array.isArray(nl.row.unit_issues_snapshot) ? nl.row.unit_issues_snapshot : [],
         monthly_charts: Array.isArray(nl.row.monthly_charts) ? nl.row.monthly_charts : [],
+        monthlyCharts: Array.isArray(nl.row.monthly_charts) ? nl.row.monthly_charts : [],
         marketDataStrip,
+        market_data_strip: marketDataStrip,
         top_news: [],
         broker: {
           name: "김도윤",
@@ -817,10 +828,27 @@ async function main(): Promise<void> {
         data: { skipEmail: true, dryRun: true },
       });
       const pubJson = (await pubRes.json().catch(() => ({}))) as any;
-      const issueDate = String(
-        pubJson?.issue_date || pubJson?.issueDate || pubJson?.published_date || new Date().toISOString().slice(0, 10),
+      if (pubRes.status() >= 400 || pubJson?.ok === false) {
+        throw new Error(
+          `Newsletter publish failed for ${nl.cadence} (HTTP ${pubRes.status()}): ${JSON.stringify(pubJson).slice(0, 300)}`,
+        );
+      }
+      let issueDate = String(
+        pubJson?.issue_date || pubJson?.issueDate || pubJson?.published_date || "",
       );
-      return `${BASE}/magazine/${brokerA.slug}/${issueDate}`;
+      if (!issueDate) {
+        const { data: issueRow } = await sb
+          .from("magazine_issues")
+          .select("issue_date")
+          .eq("broker_id", brokerA.slug)
+          .order("issue_date", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        issueDate = String((issueRow as { issue_date?: string } | null)?.issue_date || new Date().toISOString().slice(0, 10));
+      }
+      const targetUrl = `${BASE}/magazine/${brokerA.slug}/${issueDate}?_v=${Date.now()}`;
+      console.log(`   ↳ published ${nl.cadence} (${nl.region}) -> ${targetUrl} (HTTP ${pubRes.status()})`);
+      return targetUrl;
     };
 
     const incogDeskCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, locale: "ko-KR" });
@@ -829,6 +857,12 @@ async function main(): Promise<void> {
     const incogMobPage = await incogMobCtx.newPage();
 
     const captureV1 = async (page: Page, cellId: string, title: string, fontScale: "normal" | "xlarge") => {
+      const notPublished = await page
+        .evaluate(() => /아직 발행되지 않은 매거진입니다/.test(document.body?.innerText || ""))
+        .catch(() => false);
+      if (notPublished) {
+        throw new Error(`[${cellId}] rendered '아직 발행되지 않은 매거진입니다' instead of live edition`);
+      }
       const outPath = path.join(CELLS_DIR, `${cellId}.png`);
       await page.screenshot({ path: outPath, fullPage: false });
       const m = await probeDomVisualMetrics(page, {});
@@ -842,6 +876,11 @@ async function main(): Promise<void> {
     const dailyUrl = await publishAndOpenNlUrl(nlRows[0]!);
     await incogDeskPage.goto(dailyUrl, { waitUntil: "networkidle", timeout: 45_000 }).catch(() => {});
     await waitSettled(incogDeskPage);
+    if (await incogDeskPage.evaluate(() => /아직 발행되지 않은/.test(document.body?.innerText || ""))) {
+      await incogDeskPage.waitForTimeout(1500);
+      await incogDeskPage.reload({ waitUntil: "networkidle", timeout: 30_000 }).catch(() => {});
+      await waitSettled(incogDeskPage);
+    }
     v1Cells.v1_1 = await captureV1(incogDeskPage, "V1-1-daily-desk-1280", "일간(강남·서초) PC 1280×900", "normal");
     await incogDeskPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await incogDeskPage.waitForTimeout(450);
@@ -872,19 +911,19 @@ async function main(): Promise<void> {
     v1Cells.v1_4 = await captureV1(incogMobPage, "V1-4-monthly-cover-390x760-17px", "월간(송파) 표지 390×760 (17px)", "normal");
 
     await incogMobPage.evaluate(() => {
-      const target =
-        document.querySelector('[data-testid="market-data-strip-box"]') ||
-        Array.from(document.querySelectorAll("section, div")).find((el) =>
-          /기준선|주요 시장 그래프|실거래/.test(el.textContent || "") && (el as HTMLElement).offsetHeight > 120,
-        );
-      if (target) {
-        const y = target.getBoundingClientRect().top + window.scrollY - 24;
-        window.scrollTo(0, Math.max(0, y));
+      const stripEl = document.querySelector('[data-testid="market-data-strip-box"]');
+      if (stripEl) {
+        const y = stripEl.getBoundingClientRect().top + window.scrollY - 24;
+        window.scrollTo({ top: Math.max(0, y), behavior: "instant" });
       } else {
-        window.scrollTo(0, Math.round(document.body.scrollHeight * 0.52));
+        const target = Math.max(
+          850,
+          Math.round((document.documentElement.scrollHeight - window.innerHeight) * 0.62),
+        );
+        window.scrollTo({ top: target, behavior: "instant" });
       }
     });
-    await incogMobPage.waitForTimeout(500);
+    await incogMobPage.waitForTimeout(550);
     v1Cells.v1_5 = await captureV1(incogMobPage, "V1-5-monthly-charts-strip-390x760", "월간 전광판·차트 390×760 (스크롤)", "normal");
     const v1Diff = await computePixelDiffRatio(v1Cells.v1_4, v1Cells.v1_5);
     console.log(`   ↳ V1-4 vs V1-5 pixelDiff = ${v1Diff}% (require >= 10%)`);

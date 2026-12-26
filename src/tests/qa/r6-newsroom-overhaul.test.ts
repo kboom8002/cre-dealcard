@@ -773,5 +773,20 @@ describe("R6 Newsroom Overhaul — Stage 1~3 Invariants", () => {
     const joinedOwnerPts = ownerPts.map((p) => `${p.title} ${p.body}`).join(" ");
     expect(joinedOwnerPts).toContain("강남역 도보 6분");
     expect(joinedOwnerPts).not.toContain("도보 6분 도보권");
+
+    // 4) Track A-1b: '매물로' headline ending passes publish gate, English region keys map to Korean, and chart jargon removed
+    const { isDanglingKoreanWord } = await import("@/domain/magazine/issue-clustering");
+    expect(isDanglingKoreanWord("매물로")).toBe(false);
+    expect(isDanglingKoreanWord("에서")).toBe(true);
+
+    const { formatStatRegionLabel } = await import("@/components/magazine/MonthlyGlassStatCard");
+    expect(formatStatRegionLabel("songpa")).toBe("송파·강동");
+    expect(formatStatRegionLabel("bundang")).toBe("분당·판교");
+
+    const statCardSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/magazine/MonthlyGlassStatCard.tsx"),
+      "utf8",
+    );
+    expect(statCardSrc).not.toContain("공공 DB 실측 집계");
   });
 });
