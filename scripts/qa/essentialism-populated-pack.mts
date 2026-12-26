@@ -140,26 +140,22 @@ async function measureAndCapture(params: {
         openModals.length > 0
           ? openModals[openModals.length - 1]
           : document.querySelector("main") || document.body;
-      const isChromeOrNavControl = (el: Element): boolean => {
-        if (el.closest("[data-testid='workspace-topbar'], [data-testid='workspace-bottom-nav'], header, nav")) {
-          return true;
-        }
-        const tid = el.getAttribute("data-testid") || "";
-        if (/back|rail|collapse-rail|open-trends-drawer|mobile-home-pill|nav-/i.test(tid)) {
-          return true;
-        }
-        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
-        if (/^(?:‹\s*)?목록(?:으로)?$|^보관함|^시장동향/.test(txt)) {
-          return true;
-        }
-        return false;
-      };
       const taskControls = Array.from(
         mainRoot.querySelectorAll(
           "textarea, input:not([type='hidden']), [data-testid='approve-gate-primary-btn'], [data-testid='approve-grace-undo-btn'], [data-testid^='home-door-'], [data-testid^='broker-home-door-'], [data-testid='home-doors-grid'] a, [data-testid='im-4line-accordion'] button, [data-testid='magazine-quick-draft-card'] button, [data-testid='dealcard-memo-collapse-btn']",
         ),
       ).filter((el) => {
-        if (isChromeOrNavControl(el)) return false;
+        if (el.closest("[data-testid='workspace-topbar'], [data-testid='workspace-bottom-nav'], header, nav")) {
+          return false;
+        }
+        const tid = el.getAttribute("data-testid") || "";
+        if (/back|rail|collapse-rail|open-trends-drawer|mobile-home-pill|nav-/i.test(tid)) {
+          return false;
+        }
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (/^(?:‹\s*)?목록(?:으로)?$|^보관함|^시장동향/.test(txt)) {
+          return false;
+        }
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return false;
         const cs = getComputedStyle(el);
@@ -168,7 +164,17 @@ async function measureAndCapture(params: {
       const fallbackActionEls = Array.from(
         mainRoot.querySelectorAll("textarea, input[type='text'], button, a[href]"),
       ).filter((el) => {
-        if (isChromeOrNavControl(el)) return false;
+        if (el.closest("[data-testid='workspace-topbar'], [data-testid='workspace-bottom-nav'], header, nav")) {
+          return false;
+        }
+        const tid = el.getAttribute("data-testid") || "";
+        if (/back|rail|collapse-rail|open-trends-drawer|mobile-home-pill|nav-/i.test(tid)) {
+          return false;
+        }
+        const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (/^(?:‹\s*)?목록(?:으로)?$|^보관함|^시장동향/.test(txt)) {
+          return false;
+        }
         const rect = el.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return false;
         const cs = getComputedStyle(el);
@@ -529,7 +535,13 @@ async function main() {
       .catch(() => {});
     await page.waitForTimeout(2600);
 
-    // Ensure memo redaction chips are visible in A4 before capturing
+    // Reset scroll containers so PairedMemoTopCard + memo-redaction-chips are visibly in frame at the top of A4
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>("*"))) {
+        if (el.scrollTop > 0) el.scrollTop = 0;
+      }
+    });
     const redactChipsLoc = page.locator('[data-testid="memo-redaction-chips"]').first();
     if (!(await redactChipsLoc.isVisible().catch(() => false))) {
       const expandMemoBtn = page.locator('[data-testid="dealcard-memo-collapse-btn"]').first();
@@ -538,6 +550,8 @@ async function main() {
         await page.waitForTimeout(300);
       }
     }
+    await redactChipsLoc.scrollIntoViewIfNeeded().catch(() => {});
+    await page.waitForTimeout(250);
     const visibleChipCount = await page.locator('[data-testid^="memo-redaction-chip-"]').count();
     if (visibleChipCount < 2) {
       throw new Error(`[A4] Invalid evidence cell: expected >= 2 memo-redaction-chip elements, got ${visibleChipCount}`);
@@ -557,54 +571,59 @@ async function main() {
     const openAirlockBtn = page
       .getByRole("button", { name: /카톡으로 보낼 카드 확인하기|보내기 전에 확인하기/ })
       .first();
-    if (await openAirlockBtn.isVisible().catch(() => false)) {
-      await openAirlockBtn.click();
-      await page.waitForTimeout(1000);
-    }
+    await openAirlockBtn.waitFor({ state: "visible", timeout: 10_000 });
+    await openAirlockBtn.click();
+    await page
+      .locator('[data-testid="presend-confirmation-sheet"]')
+      .waitFor({ state: "visible", timeout: 10_000 });
 
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const retrySaveInAirlock = page.locator('button:has-text("다시 저장")').first();
+    // Wait for PreSend async flush to settle into either statutory block, retry save, or auto-mask
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await page.waitForTimeout(1000);
+      const retrySaveInAirlock = page.locator('[data-testid="presend-confirmation-sheet"] button:has-text("다시 저장")').first();
       if (await retrySaveInAirlock.isVisible().catch(() => false)) {
         await retrySaveInAirlock.click().catch(() => {});
         await page.waitForTimeout(1800);
-      } else {
-        break;
+        continue;
       }
+      const autoMaskInAirlock = page.locator('[data-testid="presend-confirmation-sheet"] button:has-text("안전한 문구로 바꾸기")').first();
+      if (await autoMaskInAirlock.isVisible().catch(() => false)) {
+        await autoMaskInAirlock.click().catch(() => {});
+        await page.waitForTimeout(900);
+        continue;
+      }
+      const statReady = await page
+        .locator('[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"]')
+        .first()
+        .isVisible()
+        .catch(() => false);
+      if (statReady) break;
     }
 
-    // Click statutory recovery button (or attempt copy link when statutory incomplete) to open Just-in-Time Statutory Modal
-    let statBtn = page
+    const statBtn = page
       .locator(
-        '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기"), button:has-text("법정 표시사항")',
+        '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기")',
       )
       .first();
-    if (!(await statBtn.isVisible().catch(() => false))) {
-      const tryCopyForStat = page.locator('[data-testid="presend-copy-btn"]').first();
-      if (await tryCopyForStat.isVisible().catch(() => false)) {
-        await tryCopyForStat.click().catch(() => {});
-        await page.waitForTimeout(1200);
-      }
-      statBtn = page
-        .locator(
-          '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기"), button:has-text("법정 표시사항")',
-        )
-        .first();
-    }
-    if (await statBtn.isVisible().catch(() => false)) {
-      await statBtn.click().catch(() => {});
-      await page
-        .locator('[role="dialog"][aria-modal="true"]')
-        .last()
-        .waitFor({ state: "visible", timeout: 5_000 })
-        .catch(() => {});
-      await page.waitForTimeout(700);
-    }
-    const b1HasStatutoryForm = await page.evaluate(() => {
-      const dialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'));
-      return dialogs.some((d) => /등록번호|개설등록|대표자/.test(d.innerText || "") && d.querySelectorAll("input").length >= 2);
+    await statBtn.waitFor({ state: "visible", timeout: 10_000 });
+    await statBtn.scrollIntoViewIfNeeded().catch(() => {});
+    await statBtn.click();
+    await page
+      .locator('[data-testid="statutory-recovery-modal"] input')
+      .first()
+      .waitFor({ state: "visible", timeout: 12_000 });
+    await page.waitForTimeout(350);
+
+    const b1Check = await page.evaluate(() => {
+      const modal = document.querySelector<HTMLElement>('[data-testid="statutory-recovery-modal"]');
+      const inputs = modal ? modal.querySelectorAll("input").length : 0;
+      const text = (modal?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 200);
+      return { ok: Boolean(modal && inputs >= 2 && /등록번호|개설등록|대표자/.test(text)), inputs, text };
     });
-    if (!b1HasStatutoryForm) {
-      throw new Error("[B1] Invalid evidence cell: Just-in-Time statutory disclosure form did not open (save-lock or missing modal)");
+    if (!b1Check.ok) {
+      throw new Error(
+        `[B1] Invalid evidence cell: Just-in-Time statutory disclosure form did not open (inputs=${b1Check.inputs}, text="${b1Check.text}")`,
+      );
     }
 
     const cellB1 = await measureAndCapture({
@@ -661,23 +680,28 @@ async function main() {
       metrics,
     });
 
-    // Unlock blind/autosave guard inside Airlock if present, then publish DealCard
-    const safeRewriteBtn = page
-      .locator('button:has-text("안전한 문구로 바꾸기"), button:has-text("다시 저장")')
+    // Unlock blind/autosave guard inside Airlock ONLY if presend-copy-btn is still disabled, scoped strictly inside the Airlock dialog
+    let copyBtn = page
+      .locator('[data-testid="presend-confirmation-sheet"] [data-testid="presend-copy-btn"]:not([disabled])')
       .first();
-    if (await safeRewriteBtn.isVisible().catch(() => false)) {
-      await safeRewriteBtn.click().catch(() => {});
-      await page.waitForTimeout(1400);
-    }
-    const safeRewriteBtn2 = page
-      .locator('button:has-text("안전한 문구로 바꾸기"), button:has-text("다시 저장")')
-      .first();
-    if (await safeRewriteBtn2.isVisible().catch(() => false)) {
-      await safeRewriteBtn2.click().catch(() => {});
-      await page.waitForTimeout(1400);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (await copyBtn.isVisible().catch(() => false)) break;
+      const safeRewriteBtn = page
+        .locator(
+          '[data-testid="presend-confirmation-sheet"] button:has-text("다시 저장"), [data-testid="presend-confirmation-sheet"] button:has-text("안전한 문구로 바꾸기")',
+        )
+        .first();
+      if (await safeRewriteBtn.isVisible().catch(() => false)) {
+        await safeRewriteBtn.click().catch(() => {});
+        await page.waitForTimeout(1500);
+      } else {
+        await page.waitForTimeout(800);
+      }
+      copyBtn = page
+        .locator('[data-testid="presend-confirmation-sheet"] [data-testid="presend-copy-btn"]:not([disabled])')
+        .first();
     }
 
-    const copyBtn = page.locator('[data-testid="presend-copy-btn"]:not([disabled])').first();
     if (await copyBtn.isVisible().catch(() => false)) {
       await copyBtn.click().catch(() => {});
       await page
@@ -685,7 +709,7 @@ async function main() {
         .first()
         .waitFor({ state: "visible", timeout: 15_000 })
         .catch(() => {});
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(1200);
     }
 
     const { data: dcRow } = await sb
@@ -791,7 +815,7 @@ async function main() {
       metrics,
     });
 
-    // Open Newsletter Trends Drawer (B4)
+    // Open Newsletter Trends Drawer (B4) and wait for live 4-pillar trends payload to render
     const nlTrendsBtn = page.locator('[data-testid="newsletter-open-trends-drawer-btn"]').first();
     if (await nlTrendsBtn.isVisible().catch(() => false)) {
       await nlTrendsBtn.click();
@@ -799,7 +823,16 @@ async function main() {
         .locator('[data-testid="contextual-trends-drawer"]')
         .waitFor({ state: "visible", timeout: 10_000 })
         .catch(() => {});
-      await page.waitForTimeout(1200);
+      await page
+        .waitForFunction(
+          () => {
+            const txt = document.querySelector('[data-testid="contextual-trends-drawer"]')?.textContent || "";
+            return txt.length > 40 && !/시장동향 불러오는 중/.test(txt);
+          },
+          { timeout: 15_000 },
+        )
+        .catch(() => {});
+      await page.waitForTimeout(500);
     }
     const cellB4 = await measureAndCapture({
       page,
@@ -1039,7 +1072,16 @@ async function main() {
         .locator('[data-testid="contextual-trends-drawer"]')
         .waitFor({ state: "visible", timeout: 10_000 })
         .catch(() => {});
-      await page.waitForTimeout(1200);
+      await page
+        .waitForFunction(
+          () => {
+            const txt = document.querySelector('[data-testid="contextual-trends-drawer"]')?.textContent || "";
+            return txt.length > 40 && !/시장동향 불러오는 중/.test(txt);
+          },
+          { timeout: 15_000 },
+        )
+        .catch(() => {});
+      await page.waitForTimeout(500);
     }
     const cellB3 = await measureAndCapture({
       page,

@@ -1709,10 +1709,10 @@ export function InboxEditorColumn({
                   {onGenerateAiReply ? (
                     <GenerativeActionButton
                       testId="inbox-ai-reply-btn"
+                      variant="secondary"
                       busy={aiReplyLoading}
                       busyLabel="AI 작성 중…"
                       disabled={busyAction !== null}
-                      icon={<Sparkles className="h-4 w-4 text-white/90" aria-hidden="true" />}
                       onClick={() => void onGenerateAiReply(activeThread)}
                     >
                       {aiReplyCount > 0 ? "AI 다시 쓰기" : "AI 답장 쓰기"}
