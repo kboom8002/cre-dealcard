@@ -910,23 +910,37 @@ async function main() {
     });
     const uploadJson = (await uploadRes.json().catch(() => ({}))) as { url?: string };
 
-    // Align dealcard area band in DB so quick-generate publishes cleanly without 422 area mismatch
+    // Align dealcard area band in DB (both draft & published snapshot) so quick-generate publishes cleanly without artificial dirty mismatch
     if (dcRow?.id) {
       const prevC4 = ((dcRow.draft_payload as Record<string, unknown>)?.card4 || {}) as Record<
         string,
         unknown
       >;
+      const prevPub = (dcRow.published_snapshot || {}) as Record<string, unknown>;
+      const prevPubC4 = ((prevPub.card4 as Record<string, unknown>) || prevC4) as Record<
+        string,
+        unknown
+      >;
+      const alignedC4Patch = {
+        region: "마포구",
+        area: "연면적 500평 이상 600평 미만",
+      };
       await sb
         .from("workspace_items")
         .update({
           draft_payload: {
             ...(dcRow.draft_payload as Record<string, unknown>),
-            card4: {
-              ...prevC4,
-              region: "마포구",
-              area: "연면적 500평 이상 600평 미만",
-            },
+            card4: { ...prevC4, ...alignedC4Patch },
           },
+          ...(dcRow.published_snapshot
+            ? {
+                published_snapshot: {
+                  ...prevPub,
+                  card4: { ...prevPubC4, ...alignedC4Patch },
+                  area: alignedC4Patch.area,
+                },
+              }
+            : {}),
         })
         .eq("id", dcRow.id);
     }

@@ -1928,24 +1928,33 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                   );
                 })}
               </ul>
+              <div
+                data-testid="public-dealcard-blind-spec-notice"
+                className="mt-1 pt-1 border-t border-slate-200/80 text-[#0F172A] break-keep"
+              >
+                <p className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-600 leading-snug">
+                  <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-500" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
+                  </svg>
+                  <span>
+                    상세 면적·임대 현황은 <strong className="font-extrabold text-[#0F172A]">제안서 요청 시</strong> 안내해 드립니다.
+                  </span>
+                </p>
+              </div>
             </div>
-          ) : null;
+          ) : (
+            <section
+              data-testid="public-dealcard-blind-spec-notice"
+              className="rounded-xl bg-white border border-slate-300 px-3 py-1 shadow-xs text-[#0F172A] break-keep"
+            >
+              <p className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-700 leading-snug">
+                <span>
+                  상세 면적·임대 현황은 <strong className="font-extrabold text-[#0F172A]">제안서 요청 시</strong> 안내해 드립니다.
+                </span>
+              </p>
+            </section>
+          );
         })()}
-
-        {/* ①-B 블라인드 정보 보호 안내 (정밀 면적·층수·준공·용적률·임대료는 IM 전용으로 이관해 주소 역추적 차단) */}
-        <section
-          data-testid="public-dealcard-blind-spec-notice"
-          className="rounded-xl bg-white border border-slate-300 px-3 py-1 shadow-xs text-[#0F172A] break-keep"
-        >
-          <p className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-700 leading-snug">
-            <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-600" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
-            </svg>
-            <span>
-              상세 면적·임대 현황은 <strong className="font-extrabold text-[#0F172A]">제안서 요청 시</strong> 안내해 드립니다.
-            </span>
-          </p>
-        </section>
 
         {/* ② 담당 중개사 프로필 & 전화하기 단추 (TrustLine) */}
         <TrustLine

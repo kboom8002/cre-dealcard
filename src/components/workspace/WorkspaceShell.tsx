@@ -2277,7 +2277,9 @@ export function WorkspaceShell({
                 {!isCompactEditorLayout && editorHeaderActions && (
                   <div
                     data-testid="ws-editor-header-actions"
-                    className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full"
+                    className={`${
+                      !hidePreviewColumn ? "hidden sm:flex" : "flex"
+                    } flex-wrap items-center gap-1.5 min-w-0 max-w-full`}
                   >
                     {editorHeaderActions}
                   </div>

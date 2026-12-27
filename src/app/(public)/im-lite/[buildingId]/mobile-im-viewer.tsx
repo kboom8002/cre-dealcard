@@ -2071,19 +2071,19 @@ export function MobileIMViewer({
       )}
 
       {/* ── Continuous 10-Section Scroll Content (WP-P4b-01 & WP-P4b-02) ── */}
-      <main className="max-w-2xl mx-auto px-3.5 sm:px-4 py-4 sm:py-6 space-y-5" data-testid="continuous-scroll-content">
+      <main className="max-w-2xl mx-auto px-3.5 sm:px-4 py-2.5 sm:py-6 space-y-4 sm:space-y-5" data-testid="continuous-scroll-content">
         {/* Section 01: Cover (A01) */}
         <section
           id="01_cover"
           data-section-id="01_cover"
           data-testid="mobile-im-section-01_cover"
           data-doc-hash={docHash}
-          className="bg-white rounded-xl border border-[#CBD5E1] p-4 sm:p-6 shadow-xs space-y-3"
+          className="bg-white rounded-xl border border-[#CBD5E1] p-3.5 sm:p-6 shadow-xs space-y-2.5"
         >
           {/* Cover photo or prestige dark slate box locked to dark theme */}
           <div
             data-theme-lock="dark"
-            className="relative w-full min-h-[168px] bg-[#0F172A] rounded-xl flex flex-col items-center justify-center text-white px-4 py-4 sm:py-5 text-center overflow-hidden tabular-nums"
+            className="relative w-full min-h-[140px] sm:min-h-[168px] bg-[#0F172A] rounded-xl flex flex-col items-center justify-center text-white px-4 py-3 sm:py-5 text-center overflow-hidden tabular-nums"
           >
             <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-[#FBBF24] z-20" />
             {hasRenderableCoverPhoto && (
@@ -2118,14 +2118,14 @@ export function MobileIMViewer({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-2 gap-2 pt-1">
-            <div className="p-3 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0 flex flex-col justify-start gap-1">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-2 gap-2 pt-0.5">
+            <div className="p-2.5 sm:p-3 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0 flex flex-col justify-start gap-1">
               <span className="text-sm font-semibold text-[#475569] block">매매 희망가</span>
               <strong className="text-[22px] sm:text-[26px] font-black text-[#0F172A] tabular-nums whitespace-nowrap leading-tight">
                 {priceLabel}
               </strong>
             </div>
-            <div className="p-3 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0 flex flex-col justify-start gap-1">
+            <div className="p-2.5 sm:p-3 bg-[#FAF9F5] rounded-xl border border-[#E2E8F0] min-w-0 flex flex-col justify-start gap-1">
               {(() => {
                 const nominalCoverYield = Number(
                   coverSec?.data?.grossYieldPct ?? basicDoc.facts.valuation.grossYieldPct ?? 0,

@@ -457,25 +457,23 @@ export function ContextualMarketTrendsDrawer({
                     data-testid={`trends-drawer-card-${item.topicKey}`}
                     className="rounded-xl border border-[#CBD5E1] bg-white p-3 flex flex-col gap-1.5 tabular-nums"
                   >
-                    {/* 1행: 토픽 라벨 + R-ONE 조사 표본 배지 + 기간 배지 */}
+                    {/* 1행: 토픽 라벨 + 기간 배지 */}
                     <div className="flex items-center justify-between gap-2 min-w-0">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <p className="text-sm font-bold text-[#475569] truncate">
-                          {item.label}
-                        </p>
-                        {item.scopeBadge && (
-                          <span
-                            data-testid={`trends-drawer-scope-${item.topicKey}`}
-                            className="truncate rounded bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-sm font-semibold text-[#334155]"
-                          >
-                            {item.scopeBadge}
-                          </span>
-                        )}
-                      </div>
+                      <p className="text-sm font-bold text-[#475569] truncate">
+                        {item.label}
+                      </p>
                       <span className="shrink-0 rounded-md bg-[#F1F5F9] px-2 py-0.5 text-sm font-semibold text-[#334155]">
                         {item.periodLabel}
                       </span>
                     </div>
+                    {item.scopeBadge && (
+                      <p
+                        data-testid={`trends-drawer-scope-${item.topicKey}`}
+                        className="text-sm font-semibold text-[#334155] break-keep leading-tight"
+                      >
+                        표본: {item.scopeBadge}
+                      </p>
+                    )}
 
                     {/* 2행: 핵심 수치 + 변동/비교 */}
                     {unavailable ? (

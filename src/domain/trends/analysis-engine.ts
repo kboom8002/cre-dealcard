@@ -291,15 +291,15 @@ export function buildCompactRegionalFactSheet(
         if (d.topicKey !== "vacancy_compare" && d.topicKey !== "rent_index") {
           return undefined;
         }
-        const subMatch = String(d.subHeadline || "").match(
-          /한국부동산원\s+\S+\s+(.+?)(?:\s*·|\s*임대동향조사|$)/,
-        );
-        if (subMatch?.[1]) {
-          const cleaned = subMatch[1].replace(/\s*기준$/, "").trim();
-          if (cleaned) return `R-ONE ${cleaned}`;
-        }
+        const cleaned = String(d.subHeadline || "")
+          .replace(/^한국부동산원(?:\s+R-ONE)?\s*/i, "")
+          .replace(/^\d{4}(?:년|\.)\s*\d?\s*(?:분기|Q)\s*/i, "")
+          .split(/\s*·\s*/)[0]
+          .replace(/\s*(?:임대동향조사|기준)\s*$/g, "")
+          .trim();
+        if (cleaned) return `${cleaned} 표본`;
         const kpiLabel = String(d.kpis[0]?.label || "").trim();
-        return kpiLabel ? `R-ONE ${kpiLabel}` : undefined;
+        return kpiLabel ? `${kpiLabel} 표본` : undefined;
       })();
       return {
         topicKey: d.topicKey,

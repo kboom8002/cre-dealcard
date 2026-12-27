@@ -137,7 +137,7 @@ export function AdvisorSignatureCard({
             <p className={`${compact ? 'text-base' : 'text-lg'} font-extrabold text-[#0F172A] tracking-tight break-keep leading-tight`}>
               {safeBrokerName}
             </p>
-            {safeOfficeName && (
+            {safeOfficeName && !compact && (
               <p className="text-[15px] font-semibold text-slate-700 mt-0.5 break-keep leading-tight">
                 {safeOfficeName}
               </p>

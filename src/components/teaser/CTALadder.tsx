@@ -106,7 +106,7 @@ export function CTALadder({
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky z-40 mt-2.5 pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-white transition-all duration-200 grid grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
+        className={`sticky z-40 mt-1.5 pt-1.5 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-white transition-all duration-200 grid grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >
