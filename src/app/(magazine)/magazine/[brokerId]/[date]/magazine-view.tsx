@@ -590,11 +590,15 @@ export function MagazineView({
                         {activeChecklistRows.map((row) => {
                           const cleanLabel =
                             row.categoryLabel.match(/^\[([^\]]+)\]/)?.[1]?.trim() || row.categoryLabel;
+                          const cleanSummaryText = String(row.summaryText || "")
+                            .replace(/기업\s*신규\s*대출금리\s*vs\s*기준금리\s*비교/g, "기업 대출금리와 기준금리")
+                            .replace(/\s*\((?:0-?기점\s*비례축|\d+(?:\.\d+)?~\d+(?:\.\d+)?%?\s*축)\)/g, "")
+                            .trim();
                           return (
                             <li key={row.categoryCode} className="py-2 flex items-start justify-between gap-2">
                               <div className="min-w-0 flex-1">
                                 <span className="font-extrabold text-slate-900">{cleanLabel}</span>
-                                <p className="text-slate-700 text-sm mt-0.5">{row.summaryText}</p>
+                                <p className="text-slate-700 text-sm mt-0.5">{cleanSummaryText}</p>
                               </div>
                               <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-sm font-bold text-slate-900">
                                 {row.status}{row.metricValue ? ` · ${row.metricValue}` : ""}

@@ -268,9 +268,13 @@ export function deriveDashboardRowsFromIssues(input: {
     };
   }
 
-  // 차트 기반 C2·C3·C5·C7 보조 충전 (이슈 카드가 커버하지 못한 분류 보강, 톤 불변)
+  // 차트 기반 C2·C3·C5·C7 보조 충전 (이슈 카드가 커버하지 못한 분류 보강)
   for (const chart of input.monthlyCharts ?? []) {
     const cType = String(chart.chartType ?? '');
+    const cleanChartTitle = String(chart.title ?? '')
+      .replace(/기업\s*신규\s*대출금리\s*vs\s*기준금리\s*비교/g, '기업 대출금리와 기준금리')
+      .replace(/\s*\((?:0-?기점\s*비례축|\d+(?:\.\d+)?~\d+(?:\.\d+)?%?\s*축)\)/g, '')
+      .trim();
     const metricVal = String(chart.highlightMetric?.value ?? '').trim();
     const deltaText = String(chart.highlightMetric?.deltaText ?? '').trim();
     if (!metricVal || /준비\s*중/.test(metricVal)) continue;
@@ -280,19 +284,19 @@ export function deriveDashboardRowsFromIssues(input: {
       const hasDrop = /-|인하|하락/.test(deltaText);
       rows.C5 = {
         status: hasRise ? '부담 커짐' : hasDrop ? '부담 줄어듦' : '지켜볼 것',
-        summaryText: `${chart.title ? `${chart.title}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''} 기준 조달 여건을 점검하십시오.`.slice(0, 90),
+        summaryText: `${cleanChartTitle ? `${cleanChartTitle}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''} 기준 조달 여건을 점검하십시오.`.slice(0, 90),
         metricValue: metricVal,
       };
     } else if (!rows.C2 && (cType === 'reb_vacancy_cap_spread' || cType === 'vacancy_cap_spread' || cType === 'reb_core3_trend')) {
       rows.C2 = {
         status: '지켜볼 것',
-        summaryText: `${chart.title ? `${chart.title}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''}`.slice(0, 90),
+        summaryText: `${cleanChartTitle ? `${cleanChartTitle}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''}`.slice(0, 90),
         metricValue: metricVal,
       };
     } else if (!rows.C3 && (cType === 'kosis_commercial_vitality' || cType === 'commercial_vitality')) {
       rows.C3 = {
         status: '지켜볼 것',
-        summaryText: `${chart.title ? `${chart.title}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''}`.slice(0, 90),
+        summaryText: `${cleanChartTitle ? `${cleanChartTitle}: ` : ''}${metricVal}${deltaText ? ` (${deltaText})` : ''}`.slice(0, 90),
         metricValue: metricVal,
       };
     } else if (!rows.C7 && (cType === 'reference_cost_financing' || cType === 'construction_cost')) {
