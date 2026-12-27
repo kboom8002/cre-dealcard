@@ -88,7 +88,7 @@
       padding: 18px 14px 72px;
     }
     .hero {
-      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      background: #0f172a;
       color: #ffffff;
       border-radius: 18px;
       padding: 24px 20px;
@@ -312,13 +312,13 @@
       margin-top: 8px;
     }
     .sym-chip {
-      min-height: 36px;
-      padding: 4px 10px;
+      min-height: 44px;
+      padding: 4px 12px;
       border-radius: 999px;
       border: 1px solid var(--line);
       background: #f8fafc;
       color: #475569;
-      font-size: 0.8em;
+      font-size: 0.82em;
       font-weight: 700;
       cursor: pointer;
     }
@@ -364,8 +364,8 @@
     .rating-label { font-weight: 700; font-size: 0.9em; flex: 1 1 180px; }
     .stars { display: flex; gap: 5px; }
     .star-btn {
-      min-width: 40px;
-      min-height: 40px;
+      min-width: 44px;
+      min-height: 44px;
       border-radius: 10px;
       border: 1px solid var(--line);
       background: #fff;
@@ -388,7 +388,7 @@
     }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .btn-dark { background: #0f172a; border-color: #0f172a; color: #fff; }
-    .btn-ghost { background: #f1f5f9; border-color: #cbd5e1; color: #334155; padding: 6px 10px; min-height: 38px; font-size: 0.82em; }
+    .btn-ghost { background: #f1f5f9; border-color: #cbd5e1; color: #334155; padding: 6px 12px; min-height: 44px; font-size: 0.82em; }
     .preview-box {
       width: 100%;
       min-height: 170px;
@@ -600,9 +600,9 @@
             },
             {
               id: "NL-3",
-              title: "제목·내용 편집이 단순하고, [전체 초안 쓰기]로 쓰기 편한가요?",
-              action: "왼쪽 편집 영역에서 [전체 초안 쓰기] 또는 제목·브리핑 한 줄 수정을 해 보고, 오른쪽 고객 화면 미리보기에 바로 반영되는지 확인해 보세요.",
-              expect: "헷갈리는 개발용 버튼 없이 왼쪽(내 편집)·오른쪽(고객 화면) 한 흐름으로 자연스럽게 이어집니다."
+              title: "표지 제목·내용 편집이 단순하고, [AI 초안]으로 쓰기 편한가요?",
+              action: "왼쪽 최상단 [표지 제목]을 바로 고쳐 보거나 아래 [AI 초안 · 다시 쓰기 ▾]를 눌러 보고, 오른쪽 고객 화면 미리보기에 바로 반영되는지 확인해 보세요.",
+              expect: "헷갈리는 부수 버튼 없이 왼쪽(내 편집)·오른쪽(고객 화면) 한 흐름으로 자연스럽게 이어집니다."
             }
           ]
         },
@@ -616,8 +616,8 @@
           items: [
             {
               id: "IN-1",
-              title: "고객 소통 화면에서 먼저 챙길 사람과 [열람 허용]·10초 취소가 한눈에 보이나요?",
-              action: "왼쪽 목록과 오른쪽 한 사람 상세 화면 배치를 확인해 보세요. (고객 발송 전이라 목록이 비어 있어도 정상이며, 요청이 있다면 [열람 허용] 후 하단 10초 취소 안전망 바가 뜨는 흐름을 봐 주세요.)",
+              title: "고객 소통 화면에서 먼저 챙길 사람과 [열람 승인]·10초 취소가 한눈에 보이나요?",
+              action: "왼쪽 목록과 오른쪽 한 사람 상세 화면 배치를 확인해 보세요. (고객 발송 전이라 목록이 비어 있어도 정상이며, 요청이 있다면 [고객명 열람 승인] 후 상단 10초 취소 안전망 바가 뜨는 흐름을 봐 주세요.)",
               expect: "목록이 가려지거나 중복 버튼 없이 화면 구성이 깔끔하고, 실수 시 바로 되돌릴 수 있어 안심됩니다."
             },
             {
