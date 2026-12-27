@@ -243,4 +243,92 @@ describe("Phase 2 — Zero-Chrome In-Place Preview Editing & Broker-Only < 80% A
       mounted.unmount();
     }
   });
+
+  it("V-P2-04: NewsletterPreviewCard in pre_generation (empty headline) still surfaces < 80% fallback attention banner and enables inline click-to-edit", () => {
+    const onChangeHeadline = vi.fn();
+    const onUpdateIssue = vi.fn();
+
+    const fallbackIssues = [
+      {
+        id: "curated-re-1",
+        isCuratedFallback: true,
+        title: "역세권 중소형 빌딩, 실사용과 안정 임대 찾는 매수자 늘어",
+        brief:
+          "강남·성수·마포 역세권 중소형 빌딩으로 법인 사옥 겸 안정적 임대 목적의 실수요 매수 문의가 꾸준히 이어지고 있습니다.",
+        memoTone: "sky" as const,
+        channel: "real_estate",
+        sources: ["참고 예시"],
+      },
+    ];
+
+    const mounted = mountDom(
+      <NewsletterPreviewCard
+        previewLifecycle="pre_generation"
+        activeUnitId={null}
+        onFocusEditorUnit={() => {}}
+        yearMonthLabel="2026년 12월 4주차"
+        issueDate="2026-12-27"
+        marketTemp={null}
+        headline=""
+        brokerName="검증중개사"
+        brokerOffice="검증중개법인"
+        brokerPhone="02-555-0188"
+        cadence="weekly"
+        monthlyRegion="gbd"
+        monthlyCharts={[]}
+        formattedPreviewBriefing=""
+        unitIssues={fallbackIssues}
+        selectedDeals={[]}
+        dealComments={{}}
+        isSectionEnabled={() => true}
+        editionEntityId="ed-pre-gen-1"
+        onInlineChangeHeadline={onChangeHeadline}
+        onInlineUpdateIssue={onUpdateIssue}
+      />,
+    );
+
+    try {
+      const banner0 = mounted.container.querySelector(
+        '[data-testid="nl-confidence-banner-0"]',
+      );
+      expect(banner0?.textContent).toContain("확인 권장 · 참고 예시 문구");
+
+      const coverEditable = mounted.container.querySelector(
+        '[data-testid="nl-inline-cover-headline"]',
+      ) as HTMLElement;
+      expect(coverEditable).not.toBeNull();
+      act(() => {
+        coverEditable.click();
+      });
+      const coverInput = mounted.container.querySelector(
+        '[data-testid="nl-inline-cover-headline-input"]',
+      ) as HTMLInputElement;
+      expect(coverInput).not.toBeNull();
+      act(() => {
+        const setter = Object.getOwnPropertyDescriptor(
+          window.HTMLInputElement.prototype,
+          "value",
+        )?.set;
+        setter?.call(coverInput, "강남 수서 오피스…두 곳 일괄매각 길 열었다");
+        coverInput.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      act(() => {
+        (
+          mounted.container.querySelector(
+            '[data-testid="nl-inline-cover-headline-save-btn"]',
+          ) as HTMLButtonElement
+        ).click();
+      });
+      expect(onChangeHeadline).toHaveBeenCalledWith(
+        "강남 수서 오피스…두 곳 일괄매각 길 열었다",
+      );
+
+      const cardTitle0 = mounted.container.querySelector(
+        '[data-testid="nl-inline-card-title-0"]',
+      ) as HTMLElement;
+      expect(cardTitle0).not.toBeNull();
+    } finally {
+      mounted.unmount();
+    }
+  });
 });

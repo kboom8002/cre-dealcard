@@ -122,6 +122,7 @@ function MagazineEditorWorkspace() {
     hasUserEditedDraft: s.hasUserEditedDraft,
   });
 
+  const preferredRegionsKey = s.preferredRegions.join(",");
   // 실브라우저 초기 진입 및 미저장 새 주기 전환 시 검증된 v11.5 마스터 앙상블(또는 실시간 뉴스)을 백그라운드로 즉시 적재한다
   useEffect(() => {
     if (!s.isWorkspaceHydrated) return;
@@ -130,7 +131,7 @@ function MagazineEditorWorkspace() {
       void curation.handleRefreshLiveChannel("all", { backgroundMount: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.isWorkspaceHydrated, s.cadence, s.editionId]);
+  }, [s.isWorkspaceHydrated, s.cadence, s.editionId, preferredRegionsKey]);
 
   const selectedDeals = useMemo(() => {
     const ordered: typeof s.deals = [];

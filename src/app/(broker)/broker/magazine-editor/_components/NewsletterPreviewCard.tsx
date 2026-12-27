@@ -226,7 +226,7 @@ export function NewsletterPreviewCard({
             data-single-line-title="true"
             className="break-keep text-balance leading-snug text-xl font-extrabold text-slate-900"
           >
-            {onInlineChangeHeadline && previewLifecycle !== "pre_generation" ? (
+            {onInlineChangeHeadline ? (
               <PreviewInlineEditableText
                 value={headline.trim()}
                 singleLine
@@ -330,7 +330,7 @@ export function NewsletterPreviewCard({
                           •
                         </span>
                         <span className="break-keep flex-1 min-w-0">
-                          {onInlineChangeBriefing && previewLifecycle !== "pre_generation" ? (
+                          {onInlineChangeBriefing ? (
                             <PreviewInlineEditableText
                               value={item}
                               singleLine
@@ -364,7 +364,7 @@ export function NewsletterPreviewCard({
                       </li>
                     ))}
                   </ul>
-                ) : onInlineChangeBriefing && previewLifecycle !== "pre_generation" ? (
+                ) : onInlineChangeBriefing ? (
                   <PreviewInlineEditableText
                     as="div"
                     value={formattedPreviewBriefing.trim()}
@@ -558,13 +558,12 @@ export function NewsletterPreviewCard({
                 url: issue.url,
               });
               const confSlotKey = `card.${idx}`;
-              const confEval =
-                onInlineUpdateIssue && previewLifecycle !== "pre_generation"
-                  ? evaluateNewsletterIssueConfidence(issue, {
-                      slotKey: confSlotKey,
-                      acknowledgedSlotKeys: ackedSlotKeys,
-                    })
-                  : null;
+              const confEval = onInlineUpdateIssue
+                ? evaluateNewsletterIssueConfidence(issue, {
+                    slotKey: confSlotKey,
+                    acknowledgedSlotKeys: ackedSlotKeys,
+                  })
+                : null;
               return (
                 <PreviewEditableUnit
                   key={issue.id || idx}
@@ -613,7 +612,7 @@ export function NewsletterPreviewCard({
                         });
                       }}
                       onInlineEditIssue={
-                        onInlineUpdateIssue && previewLifecycle !== "pre_generation"
+                        onInlineUpdateIssue
                           ? (field, nextVal, m) => {
                               markSlotAcked(confSlotKey);
                               if (field === "title") {
