@@ -804,66 +804,65 @@ describe("UX-11 (P1): 전체 고객 보기의 목적지와 활성 필터 정합�
     ).toContain("일치하지 않아");
 
     // 4) Switch to pending request where server ownership/permission check rejects (403)
-    await act(async () => {
-      (
-        container.querySelector(
-          '[data-testid="inbox-thread-row-req_foreign_owner"]',
-        ) as HTMLElement
-      ).click();
-    });
-    const foreignApproveBtn = container.querySelector(
-      '[data-testid="approve-gate-primary-btn"]',
-    ) as HTMLButtonElement;
-    await act(async () => {
-      foreignApproveBtn.click();
-    });
-    const foreignConfirmBtn = container.querySelector(
-      '[data-testid="approve-grace-now-btn"]',
-    ) as HTMLButtonElement | null;
-    if (foreignConfirmBtn) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
       await act(async () => {
-        foreignConfirmBtn.click();
+        (
+          container.querySelector(
+            '[data-testid="inbox-thread-row-req_foreign_owner"]',
+          ) as HTMLElement
+        ).click();
       });
-    }
-    // Server rejected 403 -> pendingCount MUST remain 4 and button immediately locks with permission guard!
-    expect(
-      container.querySelector('[data-testid="inbox-todo-summary-filter-btn"]')
-        ?.textContent,
-    ).toContain("상세자료 요청 4건");
-    expect(
-      (
-        container.querySelector(
-          '[data-testid="approve-gate-primary-btn"]',
-        ) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true);
-    expect(
-      container.querySelector('[data-testid="inbox-pending-approval-guard"]')
-        ?.textContent,
-    ).toContain("권한");
+      const foreignApproveBtn = container.querySelector(
+        '[data-testid="approve-gate-primary-btn"]',
+      ) as HTMLButtonElement;
+      await act(async () => {
+        foreignApproveBtn.click();
+      });
+      for (let tick = 0; tick < 11; tick += 1) {
+        await act(async () => {
+          vi.advanceTimersByTime(1_000);
+        });
+      }
+      // Server rejected 403 -> pendingCount MUST remain 4 and button immediately locks with permission guard!
+      expect(
+        container.querySelector('[data-testid="inbox-todo-summary-filter-btn"]')
+          ?.textContent,
+      ).toContain("승인 대기 4건");
+      expect(
+        (
+          container.querySelector(
+            '[data-testid="approve-gate-primary-btn"]',
+          ) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true);
+      expect(
+        container.querySelector('[data-testid="inbox-pending-approval-guard"]')
+          ?.textContent,
+      ).toContain("권한");
 
-    // 5) Switch to valid matching pending request (갑 · b-A · hasIm:true · broker owns b-A)
-    await act(async () => {
-      (
-        container.querySelector(
-          '[data-testid="inbox-thread-row-req_valid_gap"]',
-        ) as HTMLElement
-      ).click();
-    });
-    const validApproveBtn = container.querySelector(
-      '[data-testid="approve-gate-primary-btn"]',
-    ) as HTMLButtonElement;
-    expect(validApproveBtn.disabled).toBe(false);
-    await act(async () => {
-      validApproveBtn.click();
-    });
-    const validConfirmBtn = container.querySelector(
-      '[data-testid="approve-grace-now-btn"]',
-    ) as HTMLButtonElement | null;
-    if (validConfirmBtn) {
+      // 5) Switch to valid matching pending request (갑 · b-A · hasIm:true · broker owns b-A)
       await act(async () => {
-        validConfirmBtn.click();
+        (
+          container.querySelector(
+            '[data-testid="inbox-thread-row-req_valid_gap"]',
+          ) as HTMLElement
+        ).click();
       });
+      const validApproveBtn = container.querySelector(
+        '[data-testid="approve-gate-primary-btn"]',
+      ) as HTMLButtonElement;
+      expect(validApproveBtn.disabled).toBe(false);
+      await act(async () => {
+        validApproveBtn.click();
+      });
+      for (let tick = 0; tick < 11; tick += 1) {
+        await act(async () => {
+          vi.advanceTimersByTime(1_000);
+        });
+      }
+    } finally {
+      vi.useRealTimers();
     }
 
     // Pending count decrements by exactly 1 (4 -> 3) after server 200 confirmation, and honest non-delivery link card shows
@@ -875,7 +874,7 @@ describe("UX-11 (P1): 전체 고객 보기의 목적지와 활성 필터 정합�
     expect(
       container.querySelector('[data-testid="inbox-todo-summary-filter-btn"]')
         ?.textContent,
-    ).toContain("상세자료 요청 3건");
+    ).toContain("승인 대기 3건");
     expect(
       container.querySelector('[data-testid="inbox-approved-share-url"]')
         ?.textContent,

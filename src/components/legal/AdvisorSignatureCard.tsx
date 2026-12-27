@@ -94,7 +94,7 @@ export function AdvisorSignatureCard({
       className="overflow-hidden bg-white border border-slate-300 rounded-2xl flex flex-col shadow-xs text-[#0F172A] break-keep [overflow-wrap:anywhere]"
     >
       <div aria-hidden="true" className="h-1 w-full bg-[#0F172A]" />
-      <div className={`flex flex-col ${compact ? 'p-2.5 sm:p-3.5 gap-1.5' : 'p-4 sm:p-5 gap-3'}`}>
+      <div className={`flex flex-col ${compact ? 'p-2 sm:p-3 gap-1' : 'p-4 sm:p-5 gap-3'}`}>
       {/* Top Eyebrow & Credential Row */}
       <div
         className={`flex items-center justify-between gap-2 border-b border-slate-200 ${
@@ -174,10 +174,10 @@ export function AdvisorSignatureCard({
       )}
 
       {hasExplicitStatutoryTrigger && statutory.hasAny && (
-        <div className={`rounded-xl bg-[#F8FAFC] ${compact ? 'px-2.5 py-1.5' : 'px-3.5 py-2.5'}`}>
+        <div className={`rounded-xl bg-[#F8FAFC] ${compact ? 'px-2.5 py-1' : 'px-3.5 py-2.5'}`}>
           <dl
             data-testid={statutoryTestId}
-            className={`grid grid-cols-1 ${compact ? 'gap-y-1' : 'gap-y-1.5'} text-[15px] text-slate-900 tabular-nums`}
+            className={`grid grid-cols-1 ${compact ? 'gap-y-0.5' : 'gap-y-1.5'} text-[15px] text-slate-900 tabular-nums`}
           >
             {(statutory.phone
               ? statutory.items

@@ -21,6 +21,7 @@ export interface ImBottomActionBarProps {
   isBlocked?: boolean;
   previewLifecycle: PreviewLifecycleState;
   generateButtonLabel: string;
+  fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
   selectedEdition?: EditorialEditionId;
   onChangeEdition?: (edition: EditorialEditionId) => void;
   onQuickGenerate: () => void;
@@ -49,6 +50,7 @@ export function ImBottomActionBar({
   isBlocked = false,
   previewLifecycle,
   generateButtonLabel,
+  fieldDiffs = [],
   selectedEdition = "institutional_standard",
   onChangeEdition,
   onQuickGenerate,
@@ -73,11 +75,31 @@ export function ImBottomActionBar({
     return null;
   }
 
+  const visibleDiffs = fieldDiffs.filter(
+    (d) => (d.liveValue || "").trim() !== (d.draftValue || "").trim(),
+  );
+  const firstDiffSummary =
+    visibleDiffs.length > 0
+      ? `${visibleDiffs[0].label} ${visibleDiffs[0].liveValue || "—"} → ${visibleDiffs[0].draftValue || "—"}${
+          visibleDiffs.length > 1 ? ` 외 ${visibleDiffs.length - 1}건` : ""
+        }`
+      : "";
+
   return (
     <div
       data-testid="im-bottom-action-bar"
       className="w-full space-y-1.5 md:space-y-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-0"
     >
+      {previewLifecycle === "published_dirty" && !isGenerating && (
+        <p
+          data-testid="im-dirty-diff-summary"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-sm font-bold text-amber-950 leading-snug break-keep tabular-nums"
+        >
+          {firstDiffSummary
+            ? `변경 대기: ${firstDiffSummary} · 기존 공유 링크에 반영`
+            : "변경 대기 · 반영 시 기존 공유 링크 화면이 갱신됩니다"}
+        </p>
+      )}
       <div
         className={
           showPostGenerateCopyBtn && !(previewLifecycle === "published_clean" && !isGenerating)
@@ -110,7 +132,7 @@ export function ImBottomActionBar({
             data-testid="im-save-visibility-caption"
             className="text-sm font-medium text-[#475569] leading-snug break-keep text-center"
           >
-            링크 보유 고객 열람 · 언제든 비공개 전환
+            승인·전달한 고객 열람 · 언제든 잠금 가능
           </p>
         )}
 
@@ -140,7 +162,7 @@ export function ImBottomActionBar({
                   : "링크 복사됨"
                 : previewLifecycle === "published_dirty"
                   ? "이전 공개본 링크 복사"
-                  : "제안서(IM) 링크 복사"}
+                  : "승인 고객용 링크 복사"}
             </span>
           </button>
         )}

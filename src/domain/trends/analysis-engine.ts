@@ -242,6 +242,7 @@ export interface TrendRentalRow {
 export interface CompactRegionalFactItem {
   topicKey: TrendTopicKey;
   label: string;
+  scopeBadge?: string;
   headline: string;
   primaryMetric: string;
   deltaText: string;
@@ -286,9 +287,24 @@ export function buildCompactRegionalFactSheet(
         latestTablePeriod && /^\d{4}-\d{2}$/.test(latestTablePeriod)
           ? latestTablePeriod
           : d.asOf;
+      const scopeBadge = (() => {
+        if (d.topicKey !== "vacancy_compare" && d.topicKey !== "rent_index") {
+          return undefined;
+        }
+        const subMatch = String(d.subHeadline || "").match(
+          /한국부동산원\s+\S+\s+(.+?)(?:\s*·|\s*임대동향조사|$)/,
+        );
+        if (subMatch?.[1]) {
+          const cleaned = subMatch[1].replace(/\s*기준$/, "").trim();
+          if (cleaned) return `R-ONE ${cleaned}`;
+        }
+        const kpiLabel = String(d.kpis[0]?.label || "").trim();
+        return kpiLabel ? `R-ONE ${kpiLabel}` : undefined;
+      })();
       return {
         topicKey: d.topicKey,
         label: d.topicLabel,
+        ...(scopeBadge ? { scopeBadge } : {}),
         headline: d.headline,
         primaryMetric: d.kpis[0]?.value ?? "확인 중",
         deltaText: d.kpis[0]?.deltaText ?? "",

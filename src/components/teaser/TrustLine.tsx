@@ -35,7 +35,7 @@ function TrustLineBase({
     <AdvisorSignatureCard
       containerTestId="public-dealcard-trustline"
       statutoryTestId="broker-statutory-disclosure"
-      eyebrowLabel="담당 중개사 · 법정 표시사항"
+      eyebrowLabel="담당 공인중개사 · 사무소 정보"
       brokerName={brokerName}
       brokerPhone={brokerPhone}
       brokerAvatarUrl={brokerAvatarUrl}

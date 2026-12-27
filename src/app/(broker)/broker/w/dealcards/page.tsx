@@ -5566,7 +5566,7 @@ function DealCardsWorkspaceInner() {
         type="button"
         data-testid="dealcard-open-trends-drawer-btn"
         onClick={() => setTrendsDrawerOpen(true)}
-        className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+        className="hidden sm:inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors cursor-pointer whitespace-nowrap shrink-0"
       >
         <TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />
         <span>시장동향</span>
@@ -5706,6 +5706,17 @@ function DealCardsWorkspaceInner() {
         listSlot={listSlot}
         editorSlot={editorSlot}
         editorHeaderActions={editorHeaderActions}
+        compactOverflowActions={
+          <button
+            type="button"
+            data-close-overflow-menu="true"
+            onClick={() => setTrendsDrawerOpen(true)}
+            className="flex w-full min-h-[48px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-2 text-sm font-bold text-[#0F172A] cursor-pointer"
+          >
+            <TrendingUp className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+            <span>시장동향 서랍 열기</span>
+          </button>
+        }
         previewSlot={previewSlot}
         primaryActionSlot={primaryActionSlot}
         saveState={

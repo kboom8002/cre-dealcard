@@ -310,51 +310,58 @@ export function DealCardEditorColumn({
               }`}
             >
               {previewLifecycle === "published_dirty" ? (
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-bold leading-snug">
                       수정본 미반영
                     </p>
-                    {onResyncPublished && (
-                      <button
-                        type="button"
-                        data-testid="dealcard-inline-resync-btn"
-                        onClick={onResyncPublished}
-                        className="min-h-[44px] rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-slate-800 cursor-pointer shrink-0"
-                      >
-                        다시 올리기
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {onResyncPublished && (
+                        <button
+                          type="button"
+                          data-testid="dealcard-inline-resync-btn"
+                          onClick={onResyncPublished}
+                          className="min-h-[44px] rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-extrabold text-white transition hover:bg-slate-800 cursor-pointer shrink-0"
+                        >
+                          다시 올리기
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {(publishedHeadline?.trim() || effectiveCard4.headline?.trim() || (fieldDiffs && fieldDiffs.length > 0)) && (
-                    <div
-                      data-testid="dealcard-inline-title-diff"
-                      className="rounded-lg border border-amber-300/90 bg-white/90 px-2.5 py-1.5 text-sm leading-snug text-slate-900 space-y-0.5"
-                    >
-                      {publishedHeadline?.trim() && (
-                        <p className="break-keep">
-                          <span className="font-bold text-emerald-800">공개본:</span>{" "}
-                          <span className="font-extrabold">「{publishedHeadline.trim()}」</span>
-                        </p>
-                      )}
-                      {effectiveCard4.headline?.trim() &&
-                        effectiveCard4.headline.trim() !== publishedHeadline?.trim() && (
+                    <details className="group">
+                      <summary className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-amber-900 hover:underline cursor-pointer list-none select-none">
+                        <span>공개본과 차이 보기 ▾</span>
+                      </summary>
+                      <div
+                        data-testid="dealcard-inline-title-diff"
+                        className="mt-1 rounded-lg border border-amber-300/90 bg-white/90 px-2.5 py-1.5 text-sm leading-snug text-slate-900 space-y-0.5"
+                      >
+                        {publishedHeadline?.trim() && (
                           <p className="break-keep">
-                            <span className="font-bold text-amber-900">수정본:</span>{" "}
-                            <span className="font-extrabold">「{effectiveCard4.headline.trim()}」</span>
+                            <span className="font-bold text-emerald-800">공개본:</span>{" "}
+                            <span className="font-extrabold">「{publishedHeadline.trim()}」</span>
                           </p>
                         )}
-                      {(fieldDiffs || [])
-                        .filter((d) => d.label !== "한 줄 제목")
-                        .map((diff) => (
-                          <p key={diff.label} className="break-keep">
-                            <span className="font-bold text-slate-800">{diff.label}:</span>{" "}
-                            <span className="text-emerald-800 font-semibold">{diff.liveValue || "(비어 있음)"}</span>{" "}
-                            <span aria-hidden="true">→</span>{" "}
-                            <span className="text-amber-900 font-extrabold">{diff.draftValue || "(비어 있음)"}</span>
-                          </p>
-                        ))}
-                    </div>
+                        {effectiveCard4.headline?.trim() &&
+                          effectiveCard4.headline.trim() !== publishedHeadline?.trim() && (
+                            <p className="break-keep">
+                              <span className="font-bold text-amber-900">수정본:</span>{" "}
+                              <span className="font-extrabold">「{effectiveCard4.headline.trim()}」</span>
+                            </p>
+                          )}
+                        {(fieldDiffs || [])
+                          .filter((d) => d.label !== "한 줄 제목")
+                          .map((diff) => (
+                            <p key={diff.label} className="break-keep">
+                              <span className="font-bold text-slate-800">{diff.label}:</span>{" "}
+                              <span className="text-emerald-800 font-semibold">{diff.liveValue || "(비어 있음)"}</span>{" "}
+                              <span aria-hidden="true">→</span>{" "}
+                              <span className="text-amber-900 font-extrabold">{diff.draftValue || "(비어 있음)"}</span>
+                            </p>
+                          ))}
+                      </div>
+                    </details>
                   )}
                 </div>
               ) : (
@@ -496,7 +503,9 @@ export function DealCardEditorColumn({
         return (
           <div
             data-testid="dealcard-revisit-overview"
-            className="rounded-[10px] border border-[#64748B] bg-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
+            className={`${
+              showInlineStatusStrip ? "hidden xl:flex" : "flex"
+            } rounded-[10px] border border-[#64748B] bg-white px-3.5 py-2 flex-wrap items-center justify-between gap-2`}
           >
             <div className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-bold text-[#0F172A] truncate">

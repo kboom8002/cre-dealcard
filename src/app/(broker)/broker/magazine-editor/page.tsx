@@ -564,7 +564,7 @@ function MagazineEditorWorkspace() {
                       data-ai-action="true"
                       disabled={s.isAiClustering}
                       onClick={() => void curation.handleAiClusterIssues()}
-                      className="inline-flex min-h-[44px] items-center rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-3 py-1.5 text-sm font-extrabold text-[#312E81] disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+                      className="inline-flex min-h-[44px] items-center rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-50 px-3 py-1.5 text-sm font-extrabold text-[#0F172A] disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
                     >
                       {s.isAiClustering ? "바꾸는 중…" : "오늘 소식으로 바꿔 쓰기"}
                     </button>
@@ -644,7 +644,11 @@ function MagazineEditorWorkspace() {
         {s.isPublished && activeReaderPreviewUrl && s.activeStep !== "send" && (
           <div
             data-testid="newsletter-inline-live-bar"
-            className="xl:hidden flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5"
+            className={`${
+              dispatch.originState === "published_clean"
+                ? "hidden sm:flex xl:hidden"
+                : "xl:hidden flex"
+            } flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5`}
           >
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="text-sm font-bold text-[#1D1D1F]">

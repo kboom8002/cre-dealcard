@@ -957,10 +957,10 @@ export function ImEditorPanels({
           Boolean(h.headline?.trim() || h.brief?.trim())
         ).length;
         const highlightsSummary =
-          filledHighlightsCount > 0 ? `장점 ${filledHighlightsCount}건` : "입력 전";
+          filledHighlightsCount > 0 ? `${filledHighlightsCount}건` : "입력 전";
 
         const photoCount = Math.max(photoEntries.length, photoNames.length);
-        const photoSummary = photoCount > 0 ? `사진 ${photoCount}장` : "없음";
+        const photoSummary = photoCount > 0 ? `${photoCount}장` : "없음";
 
         const accordionSteps: ReadonlyArray<{
           key: ImEditorTabKey;
@@ -1064,7 +1064,19 @@ export function ImEditorPanels({
                           isActive ? "text-[#1D4ED8]" : "text-[#475569]"
                         }`}
                       >
-                        {step.summary}
+                        {step.key === "axios_brief" && filledHighlightsCount > 0 ? (
+                          <>
+                            <span className="sr-only">장점 </span>
+                            {step.summary}
+                          </>
+                        ) : step.key === "media_publish" && photoCount > 0 ? (
+                          <>
+                            <span className="sr-only">사진 </span>
+                            {step.summary}
+                          </>
+                        ) : (
+                          step.summary
+                        )}
                       </span>
                       <span className="text-sm font-bold text-[#64748B]" aria-hidden="true">
                         {isActive ? "▴" : "▾"}
@@ -1778,7 +1790,7 @@ export function ImEditorPanels({
 
         {/* 카드 4: 건축물대장 면적 · 층수 (주소 조회 시 자동 채움) */}
         <EditorSectionCard title="건축물대장 면적 · 층수" bodyClassName="p-4">
-          <FieldGroupWell label="면적 · 용도지역 · 준공일" data-testid="im-building-specs-section">
+          <div data-testid="im-building-specs-section" className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>
                 <div className="min-h-[26px] flex flex-wrap items-center justify-between gap-1 mb-1">
@@ -1905,7 +1917,7 @@ export function ImEditorPanels({
                   </button>
                 </div>
               )}
-          </FieldGroupWell>
+          </div>
         </EditorSectionCard>
 
         {/* 카드 4: 표지 제목 */}

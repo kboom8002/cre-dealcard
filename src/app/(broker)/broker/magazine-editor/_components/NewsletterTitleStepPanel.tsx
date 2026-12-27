@@ -168,8 +168,9 @@ export function NewsletterTitleStepPanel({
       ? `[자문 제${Math.floor(issueSerialNumber)}호]`
       : "";
   const coreSubject = headline.trim() || yearMonthLabel;
-  const emailSubjectPreview = `(광고) ${coreSubject}${serialBadge ? ` · ${serialBadge}` : ""}`;
-  const kakaoSubjectPreview = `(광고) ${brokerName?.trim() || "공인중개사"} · ${coreSubject}`;
+  const emailSubjectPreview = `${coreSubject}${serialBadge ? ` · ${serialBadge}` : ""}`;
+  const kakaoSubjectPreview = `${brokerName?.trim() || "공인중개사"} · ${coreSubject}`;
+  const coreGauge = measureMobileSubjectFit(coreSubject, 28);
   const mobileGauge = measureMobileSubjectFit(emailSubjectPreview, 28);
   const kakaoGauge = measureMobileSubjectFit(kakaoSubjectPreview, 28);
 
@@ -468,68 +469,47 @@ export function NewsletterTitleStepPanel({
           aiAlternativeHeadlines={aiAlternativeHeadlines}
         />
         {headline.trim().length > 0 && (() => {
-          const hasSubjectFitWarning = !mobileGauge.fitsFirstLine || !kakaoGauge.fitsFirstLine;
+          const hasSubjectFitWarning = !coreGauge.fitsFirstLine;
           if (!hasSubjectFitWarning && !isSubjectFitOpen) {
             return null;
           }
-          const showSubjectFitDetails = isSubjectFitOpen || hasSubjectFitWarning;
-          const maxLen = Math.max(mobileGauge.length, kakaoGauge.length);
-          const overBy = Math.max(1, maxLen - 28);
+          const showSubjectFitDetails = isSubjectFitOpen;
+          const overBy = Math.max(1, coreGauge.length - 28);
           return (
             <div
               data-testid="mobile-subject-fit-gauge"
-              className="mt-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-sm space-y-1.5"
+              className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm space-y-1.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span className="font-bold text-[#B45309]">
-                    {hasSubjectFitWarning ? `${overBy}자 줄이면 휴대폰 한 줄로 보입니다` : `${maxLen}/28자`}
-                  </span>
-                </div>
+                <span className="font-semibold text-[#334155] tabular-nums">
+                  {hasSubjectFitWarning
+                    ? `제목 ${coreGauge.length}/28자 (${overBy}자 초과)`
+                    : `제목 ${coreGauge.length}/28자`}
+                </span>
                 <button
                   type="button"
                   data-testid="toggle-subject-fit-btn"
                   aria-expanded={showSubjectFitDetails}
                   onClick={() => setIsSubjectFitOpen((prev) => !prev)}
-                  className="min-h-[44px] rounded-md px-2.5 py-1.5 text-sm font-bold text-[#334155] hover:bg-slate-200/70 cursor-pointer shrink-0"
+                  className="min-h-[44px] rounded-md px-2.5 py-1 text-sm font-bold text-[#334155] hover:bg-slate-200/70 cursor-pointer shrink-0"
                 >
-                  {showSubjectFitDetails ? "접기 ▴" : "미리보기 ▾"}
+                  {showSubjectFitDetails ? "접기 ▴" : "채널별 보기 ▾"}
                 </button>
               </div>
               <div
                 className={
                   showSubjectFitDetails
-                    ? "space-y-2 border-t border-slate-200/80 pt-2"
+                    ? "space-y-1.5 border-t border-slate-200/80 pt-2 text-sm text-slate-700 tabular-nums"
                     : "hidden"
                 }
               >
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="min-w-0 break-words font-semibold text-slate-700">
-                    이메일 첫 줄(28자): <span className="text-slate-900">{mobileGauge.previewText}</span>
-                  </span>
-                  <span
-                    className={`shrink-0 text-sm font-bold ${
-                      mobileGauge.fitsFirstLine ? "text-[#047857]" : "text-[#B45309]"
-                    }`}
-                  >
-                    {mobileGauge.fitsFirstLine
-                      ? `적정 (${mobileGauge.length}/28자)`
-                      : `주의 · 줄바꿈 (${mobileGauge.length}/28자)`}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate">이메일: {mobileGauge.previewText}</span>
+                  <span className="shrink-0 font-bold">{mobileGauge.length}/28자</span>
                 </div>
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-t border-slate-200/80 pt-2">
-                  <span className="min-w-0 break-words font-semibold text-slate-700">
-                    알림톡 첫 줄(28자): <span className="text-slate-900">{kakaoGauge.previewText}</span>
-                  </span>
-                  <span
-                    className={`shrink-0 text-sm font-bold ${
-                      kakaoGauge.fitsFirstLine ? "text-[#047857]" : "text-[#B45309]"
-                    }`}
-                  >
-                    {kakaoGauge.fitsFirstLine
-                      ? `적정 (${kakaoGauge.length}/28자)`
-                      : `주의 · 줄바꿈 (${kakaoGauge.length}/28자)`}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate">카톡: {kakaoGauge.previewText}</span>
+                  <span className="shrink-0 font-bold">{kakaoGauge.length}/28자</span>
                 </div>
               </div>
             </div>
@@ -542,7 +522,7 @@ export function NewsletterTitleStepPanel({
           type="button"
           data-testid="next-to-content-btn"
           onClick={onNextToContent}
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-5 py-2.5 text-base font-bold text-white transition cursor-pointer"
+          className="inline-flex w-full sm:w-auto min-h-[56px] items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-3 text-base font-extrabold text-white shadow-xs transition cursor-pointer"
         >
           <span>다음: 내용 다듬기</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />

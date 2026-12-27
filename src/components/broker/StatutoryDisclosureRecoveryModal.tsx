@@ -186,22 +186,19 @@ export function StatutoryDisclosureRecoveryModal({
         data-testid="statutory-recovery-modal"
         className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-[#CBD5E1] bg-white p-4 sm:p-5 shadow-2xl space-y-3"
       >
-        <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
-          <div className="space-y-1 min-w-0">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] break-keep">
               사무소 법정 정보 보완
             </h2>
-            <p className="text-sm font-medium text-[#475569] break-keep">
-              저장 후 검수 화면으로 돌아갑니다.
-            </p>
             {missingLabels.length > 0 && (
-              <div className="flex flex-wrap gap-1 pt-1" data-testid="statutory-recovery-missing-badges">
+              <div className="flex flex-wrap gap-1" data-testid="statutory-recovery-missing-badges">
                 {missingLabels.map((label) => (
                   <span
                     key={label}
-                    className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-sm font-bold text-amber-950"
+                    className="inline-flex items-center rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 text-sm font-bold text-slate-800"
                   >
-                    누락: {label}
+                    미입력 · {label}
                   </span>
                 ))}
               </div>
@@ -231,7 +228,8 @@ export function StatutoryDisclosureRecoveryModal({
         ) : (
           <QuickStatutorySetupCard
             statutory={statutory}
-            submitLabel="저장 후 검수 화면으로 돌아가기"
+            justInTimeCompact
+            submitLabel="저장하고 계속"
             dismissLabel="닫기"
             onCompleted={() => {
               onClose();

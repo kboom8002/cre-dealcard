@@ -404,8 +404,8 @@ describe('Wave 2 — WP-06: Mobile IM ↔ PPTX IM SSoT Unification, Placeholder 
       expect(container.textContent).not.toContain('2027-12');
       expect(container.textContent).not.toContain('27.12');
 
-      // SSoT Leased Rent Sum excludes 14F ('공실') AND 15F ('본사 사옥') -> 13 * 100 = 1,300만원
-      expect(rentSec.textContent).toContain('월 수익 합계: 1,300만원');
+      // SSoT Leased Rent Sum excludes 14F ('공실') AND 15F ('본사 사옥') -> 13 * 100 = 1,300만 원
+      expect(rentSec.textContent).toContain('계약 월세 합계: 1,300만 원');
 
       // SSoT Cap Rate & NOI match FinancialCalculator / heroCard (3.91%, 46,920만 원)
       const yieldSec = container.querySelector('[data-section-id="07_yield"]')!;

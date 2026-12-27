@@ -2874,6 +2874,18 @@ export function MobileIMViewer({
             </span>
             <span className="text-sm text-[#065F46] font-bold tabular-nums">
               {(() => {
+                const formatRentHeaderManwon = (manwon: number): string => {
+                  const rounded = Math.round(manwon);
+                  if (!Number.isFinite(rounded) || rounded <= 0) return "0원";
+                  const eok = Math.floor(rounded / 10_000);
+                  const rem = rounded % 10_000;
+                  if (eok > 0) {
+                    return rem > 0
+                      ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+                      : `${eok.toLocaleString("ko-KR")}억 원`;
+                  }
+                  return `${rounded.toLocaleString("ko-KR")}만 원`;
+                };
                 const confirmedCount = rentRows.filter((r: any) => {
                   const rawSt = String(r?.status || "").trim().toLowerCase();
                   if (rawSt === "unconfirmed") return false;
@@ -2888,6 +2900,9 @@ export function MobileIMViewer({
                 if (rentRows.length > 0 && confirmedCount === 0 && monthlyRentDisplayManwon <= 0) {
                   return "임대 내역 확인 중";
                 }
+                const vacantCount = rentRows.filter(
+                  (r: any) => String(r?.status || "").trim().toLowerCase() === "vacant",
+                ).length;
                 const hasUnconfirmedRows = rentRows.some((r: any) => {
                   const rawSt = String(r?.status || "").trim().toLowerCase();
                   if (rawSt === "unconfirmed") return true;
@@ -2897,14 +2912,14 @@ export function MobileIMViewer({
                   return dep <= 0 && rent <= 0;
                 });
                 const occPart =
-                  !hasUnconfirmedRows &&
-                  typeof occupancyRatePct === "number" &&
-                  confirmedCount > 0
-                    ? ` · 임대율 ${occupancyRatePct.toFixed(1).replace(/\.0$/, "")}%`
+                  !hasUnconfirmedRows && confirmedCount > 0
+                    ? vacantCount > 0
+                      ? ` · 공실 ${vacantCount}개 호실`
+                      : " · 전 호실 임대중"
                     : hasUnconfirmedRows && confirmedCount > 0
                     ? ` · 확인 ${confirmedCount}/${rentRows.length}호실`
                     : "";
-                return `월 수익 합계: ${monthlyRentDisplayManwon.toLocaleString()}만원${occPart}`;
+                return `계약 월세 합계: ${formatRentHeaderManwon(monthlyRentDisplayManwon)}${occPart}`;
               })()}
             </span>
           </div>
@@ -2950,6 +2965,18 @@ export function MobileIMViewer({
                       rentManwon === 0 &&
                       r.depositInputState !== "entered" &&
                       r.monthlyRentInputState !== "entered")));
+              const formatRowManwonKo = (manwon: number): string => {
+                const rounded = Math.round(manwon);
+                if (!Number.isFinite(rounded) || rounded <= 0) return "0원";
+                const eok = Math.floor(rounded / 10_000);
+                const rem = rounded % 10_000;
+                if (eok > 0) {
+                  return rem > 0
+                    ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+                    : `${eok.toLocaleString("ko-KR")}억 원`;
+                }
+                return `${rounded.toLocaleString("ko-KR")}만 원`;
+              };
               const useLabel = isUnconfirmedRow
                 ? "확인 중"
                 : rawRowStatus === "vacant"
@@ -2959,7 +2986,7 @@ export function MobileIMViewer({
                   ? String(r.use)
                   : "자가사용"
                 : isJeonseRow
-                ? "전세"
+                ? maskImTenantDisplay(r, disclosurePolicy, "전세")
                 : maskImTenantDisplay(r, disclosurePolicy, "임대중");
               const depCellText = isUnconfirmedRow
                 ? "확인 중"
@@ -2967,14 +2994,14 @@ export function MobileIMViewer({
                 ? "-"
                 : !hasExplicitDep
                 ? "확인 중"
-                : depManwon.toLocaleString();
+                : formatRowManwonKo(depManwon);
               const rentCellText = isUnconfirmedRow
                 ? "확인 중"
                 : rawRowStatus === "vacant" || (rawRowStatus === "owner" && rentManwon === 0)
                 ? "-"
                 : isJeonseRow
-                ? "전세 (월세 없음)"
-                : rentManwon.toLocaleString();
+                ? "전세"
+                : formatRowManwonKo(rentManwon);
               const rawExpiry = String(
                 r.leaseExpiry ?? r.expiryDate ?? r.expiry_date ?? r.lease_end ?? ""
               ).trim();
@@ -3033,19 +3060,21 @@ export function MobileIMViewer({
                               </span>
                             </div>
                           )}
-                          <div className="grid grid-cols-2 items-baseline gap-2 pt-0.5 text-sm tabular-nums">
-                            <span className="text-[#475569]">
-                              보증금 <strong className="text-[#0F172A]">{row.depCellText === "확인 중" || row.depCellText === "-" ? row.depCellText : `${row.depCellText}만`}</strong>
-                            </span>
-                            <span className="text-[#475569] text-right">
-                              월세{" "}
-                              {row.rentCellText.includes("전세") ? (
-                                <strong className="text-[#0F172A]">— <span className="inline-flex items-center rounded border border-slate-300 bg-slate-100 px-1.5 py-0.2 text-sm font-semibold text-slate-700">전세</span></strong>
-                              ) : (
-                                <strong className="text-[#0F172A]">{row.rentCellText === "확인 중" || row.rentCellText === "-" ? row.rentCellText : `${row.rentCellText}만`}</strong>
-                              )}
-                            </span>
-                          </div>
+                          {row.useLabel === "공실" && row.depCellText === "-" && row.rentCellText === "-" ? null : row.rentCellText === "전세" ? (
+                            <div className="flex items-baseline justify-between gap-2 pt-0.5 text-sm tabular-nums">
+                              <span className="text-[#475569]">전세 보증금</span>
+                              <strong className="text-[#0F172A]">{row.depCellText}</strong>
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-2 items-baseline gap-2 pt-0.5 text-sm tabular-nums">
+                              <span className="text-[#475569]">
+                                보증금 <strong className="text-[#0F172A]">{row.depCellText}</strong>
+                              </span>
+                              <span className="text-[#475569] text-right">
+                                월세 <strong className="text-[#0F172A]">{row.rentCellText}</strong>
+                              </span>
+                            </div>
+                          )}
                           {row.expiryLabel !== "-" && (
                             <div className="text-sm text-[#64748B] tabular-nums">만기 {row.expiryLabel}</div>
                           )}
@@ -3064,8 +3093,8 @@ export function MobileIMViewer({
                         <th className="py-2.5 px-2.5 sm:px-3">
                           {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
                         </th>
-                        <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
-                        <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
+                        <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">보증금</th>
+                        <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">월세</th>
                         <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">만기</th>
                       </tr>
                     </thead>

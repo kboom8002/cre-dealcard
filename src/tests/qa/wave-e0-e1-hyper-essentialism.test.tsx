@@ -220,17 +220,19 @@ describe("Wave E0 — 6 Live Defects & P0 Customer Approval Safety", () => {
       });
       expect(onApprove).not.toHaveBeenCalled();
 
-      // Re-click and press 바로 열기 executes immediately
+      // Re-click: no instant-bypass button (prevents accidental double-tap); commits after 10s countdown
       const approveBtn2 = container.querySelector(
         '[data-testid="approve-gate-primary-btn"]',
       ) as HTMLButtonElement;
       await act(async () => {
         approveBtn2.click();
       });
-      const nowBtn = container.querySelector('[data-testid="approve-grace-now-btn"]') as HTMLButtonElement;
-      await act(async () => {
-        nowBtn.click();
-      });
+      expect(container.querySelector('[data-testid="approve-grace-now-btn"]')).toBeNull();
+      for (let tick = 0; tick < 11; tick += 1) {
+        await act(async () => {
+          vi.advanceTimersByTime(1_000);
+        });
+      }
       expect(onApprove).toHaveBeenCalledTimes(1);
 
       await act(async () => root.unmount());

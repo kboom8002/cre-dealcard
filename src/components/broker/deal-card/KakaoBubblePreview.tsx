@@ -421,11 +421,7 @@ export function KakaoBubblePreview({
                 '고객이 카톡 말풍선을 눌렀을 때 열리는 상세 화면입니다.'
               );
             }}
-            className={
-              hideModeTabs
-                ? "text-sm font-bold text-slate-800 hover:text-[#1D4ED8] underline underline-offset-2 cursor-pointer min-h-[44px] px-2"
-                : "sr-only"
-            }
+            className="sr-only"
           >
             고객이 누르면 열리는 상세 화면 보기 →
           </button>

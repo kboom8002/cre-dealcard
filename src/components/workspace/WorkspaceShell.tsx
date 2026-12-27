@@ -2203,13 +2203,15 @@ export function WorkspaceShell({
                     onClick={handleMobileBackToList}
                     className="lg:hidden px-2.5 sm:px-3 min-h-[44px] sm:min-h-[48px] rounded-md bg-white border border-[#CBD5E1] text-sm sm:text-base font-semibold text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    ‹ 목록으로
+                    ‹ 목록<span className="max-sm:sr-only">으로</span>
                   </button>
                 )}
                 <h2
                   ref={editorHeadingRef}
                   tabIndex={-1}
-                  className="text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate focus:outline-none"
+                  className={`${
+                    !isEmptyCollection && !hidePreviewColumn ? "max-sm:sr-only " : ""
+                  }text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate focus:outline-none`}
                 >
                   {resolvedEditorTitle}
                 </h2>
@@ -2353,7 +2355,7 @@ export function WorkspaceShell({
           >
             <div
               className={`${
-                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "p-3 sm:p-5 pb-8 space-y-3"
+                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "px-3 py-2 sm:p-5 pb-8 space-y-2.5 sm:space-y-3"
               } ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto`}
             >
               {(isCompactEditorLayout || isStreamlinedImMobile) &&

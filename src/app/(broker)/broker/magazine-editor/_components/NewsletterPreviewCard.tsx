@@ -178,9 +178,9 @@ export function NewsletterPreviewCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               data-testid="preview-ad-disclosure"
-              className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-sm font-extrabold text-blue-900"
+              className="rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-sm font-extrabold text-slate-800"
             >
-              (광고) {issueBadgeLabel} 부동산뉴스
+              {issueBadgeLabel} · 부동산뉴스
             </span>
             {scopeBadgeLabel && (
               <span

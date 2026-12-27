@@ -120,5 +120,17 @@ export function extractMemoRedactionChips(
     }
   }
 
-  return chips;
+  // Deduplicate same-kind substring overlaps (e.g. "395-12" inside "서교동 395-12 외 1필지")
+  // so multi-parcel or dong+jibun phrases are never double-counted as two separate items.
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, "");
+  return chips.filter(
+    (chip, idx) =>
+      !chips.some(
+        (other, otherIdx) =>
+          otherIdx !== idx &&
+          other.kind === chip.kind &&
+          norm(other.token).length > norm(chip.token).length &&
+          norm(other.token).includes(norm(chip.token)),
+      ),
+  );
 }

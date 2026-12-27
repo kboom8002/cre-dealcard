@@ -642,6 +642,15 @@ export function ImSlideVisualCard({
     ? "border-[#007AFF] ring-2 ring-[#007AFF]"
     : "border-slate-300 hover:border-[#007AFF]";
 
+  const isCoverSlide = semanticId === "01" || slide.no === "표지";
+  const numericGfaSqm = Number(String(gfaSqm || "").replace(/,/g, ""));
+  const formattedGfaLabel =
+    Number.isFinite(numericGfaSqm) && numericGfaSqm > 0
+      ? `${numericGfaSqm.toLocaleString("ko-KR")}㎡ (약 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평)`
+      : gfaSqm
+        ? `${gfaSqm}㎡`
+        : "건축물대장 기준";
+
   const slideFrameEl = (
     <div
       role="button"
@@ -662,64 +671,100 @@ export function ImSlideVisualCard({
         }
       }}
       title="클릭하면 해당 편집 칸으로 이동합니다"
-      className={`group/slide relative aspect-video w-full bg-white hover:bg-[#FAF9F5] text-[#0F172A] overflow-hidden flex flex-col justify-between cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1D4ED8] ${
+      data-theme-lock={isCoverSlide ? "dark" : undefined}
+      className={`group/slide relative aspect-video w-full ${
+        isCoverSlide
+          ? "bg-[#0F172A] text-white"
+          : "bg-white hover:bg-[#FAF9F5] text-[#0F172A]"
+      } overflow-hidden flex flex-col justify-between cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1D4ED8] ${
         hasRentRollFooter
           ? ""
           : `rounded-xl border shadow-sm ${borderRingClass}`
       }`}
     >
-      <div
-        data-theme-lock="dark"
-        className="bg-[#0F172A] text-white px-3 py-1.5 flex items-center justify-between gap-2 shrink-0"
-      >
-        <span className="text-sm font-extrabold text-[#93C5FD] truncate">
-          {slide.no === "표지" ? "표지" : slide.title}
-        </span>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span
-            data-testid={`im-slide-active-pill-${semanticId}`}
-            aria-hidden="true"
-            className={`pointer-events-none items-center px-2 py-0.5 rounded-full text-sm font-bold transition-opacity whitespace-nowrap shrink-0 ${
-              isSlideActive
-                ? "inline-flex opacity-100 bg-[#0055D4] text-white border border-[#93C5FD]/50"
-                : "sr-only group-hover/slide:not-sr-only group-hover/slide:inline-flex group-focus-visible/slide:not-sr-only group-focus-visible/slide:inline-flex bg-white/95 text-[#0040DD] border border-[#007AFF]/45"
-            }`}
-          >
-            {isSlideActive ? `${displaySlideNo}면 편집 중` : `${displaySlideNo}면 수정`}
-          </span>
-          <span className="text-sm text-slate-300 font-mono shrink-0">
-            {slidePageLabel}
-          </span>
+      {isCoverSlide ? (
+        <div className="shrink-0">
+          <div aria-hidden="true" className="h-1 w-full bg-[#D4A853]" />
+          <div className="px-3.5 pt-2 pb-1 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center rounded bg-white/10 border border-white/15 px-2 py-0.5 text-sm font-bold text-[#FDE68A]">
+              {postureKoreanLabel}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span
+                data-testid={`im-slide-active-pill-${semanticId}`}
+                aria-hidden="true"
+                className={`pointer-events-none items-center px-2 py-0.5 rounded-full text-sm font-bold transition-opacity whitespace-nowrap shrink-0 ${
+                  isSlideActive
+                    ? "inline-flex opacity-100 bg-[#0055D4] text-white border border-[#93C5FD]/50"
+                    : "sr-only group-hover/slide:not-sr-only group-hover/slide:inline-flex group-focus-visible/slide:not-sr-only group-focus-visible/slide:inline-flex bg-white/95 text-[#0040DD] border border-[#007AFF]/45"
+                }`}
+              >
+                {isSlideActive ? `${displaySlideNo}면 편집 중` : `${displaySlideNo}면 수정`}
+              </span>
+              <span className="text-sm text-slate-300 font-mono shrink-0">
+                {slidePageLabel}
+              </span>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="bg-[#F8FAFC] border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span aria-hidden="true" className="inline-block h-3.5 w-1 rounded-full bg-[#0F172A] shrink-0" />
+            <span className="text-sm font-extrabold text-[#0F172A] truncate">
+              {slide.title}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span
+              data-testid={`im-slide-active-pill-${semanticId}`}
+              aria-hidden="true"
+              className={`pointer-events-none items-center px-2 py-0.5 rounded-full text-sm font-bold transition-opacity whitespace-nowrap shrink-0 ${
+                isSlideActive
+                  ? "inline-flex opacity-100 bg-[#0055D4] text-white border border-[#93C5FD]/50"
+                  : "sr-only group-hover/slide:not-sr-only group-hover/slide:inline-flex group-focus-visible/slide:not-sr-only group-focus-visible/slide:inline-flex bg-white text-[#0040DD] border border-[#007AFF]/45"
+              }`}
+            >
+              {isSlideActive ? `${displaySlideNo}면 편집 중` : `${displaySlideNo}면 수정`}
+            </span>
+            <span className="text-sm text-slate-500 font-mono shrink-0">
+              {slidePageLabel}
+            </span>
+          </div>
+        </div>
+      )}
 
       <div
-        className={`px-3 flex-1 min-h-0 flex flex-col overflow-hidden ${
+        className={`px-3.5 flex-1 min-h-0 flex flex-col overflow-hidden ${
           isRentRollSlide
             ? "py-1 justify-start gap-1"
             : "py-2 justify-center gap-1.5"
         }`}
       >
-        {semanticId === "01" && coverSrc ? (
-          <div className="grid grid-cols-5 gap-2 items-center h-full min-h-0">
-            <div className="col-span-3 space-y-1 min-w-0">
-              <span className="inline-block text-sm font-bold text-[#1D4ED8] bg-[#EFF6FF] px-2 py-0.5 rounded">
-                {postureKoreanLabel}
-              </span>
+        {isCoverSlide ? (
+          <div className="grid grid-cols-5 gap-2.5 items-center h-full min-h-0">
+            <div className={`${coverSrc ? "col-span-3" : "col-span-5"} space-y-1.5 min-w-0`}>
               <p
                 data-single-line-title="true"
                 title={slide.summary}
-                className="text-sm font-extrabold text-[#0F172A] leading-tight break-keep"
+                className="text-base font-extrabold text-white leading-snug break-keep"
               >
                 {slide.summary}
               </p>
+              {address && !resolvedDisclosure.hideAddressDetail && (
+                <p className="text-sm font-medium text-slate-300 leading-tight break-keep">
+                  {address}
+                </p>
+              )}
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={coverSrc}
-              alt="표지 슬라이드 사진"
-              className="col-span-2 w-full h-16 object-cover rounded-lg border border-slate-200"
-            />
+            {coverSrc && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coverSrc}
+                alt="표지 슬라이드 사진"
+                className="col-span-2 w-full h-20 object-cover rounded-lg border border-slate-700"
+              />
+            )}
           </div>
         ) : semanticId === "02" ? (
           <div className="space-y-1">
@@ -892,6 +937,31 @@ export function ImSlideVisualCard({
               className="col-span-2 w-full h-16 object-cover rounded-lg border border-slate-200 bg-slate-100"
             />
           </div>
+        ) : semanticId === "03" ? (
+          <div className="grid grid-cols-2 gap-1.5 tabular-nums">
+            <div className="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
+              <span className="block text-sm font-semibold text-slate-500 leading-tight">연면적</span>
+              <span
+                data-single-line-title="true"
+                title={slide.summary}
+                className="block text-sm font-extrabold text-[#0F172A] leading-snug break-keep"
+              >
+                {formattedGfaLabel}
+              </span>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
+              <span className="block text-sm font-semibold text-slate-500 leading-tight">용도지역</span>
+              <span className="block text-sm font-extrabold text-[#0F172A] leading-snug break-keep">
+                {zoning || postureKoreanLabel}
+              </span>
+            </div>
+            <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 flex items-center justify-between gap-2 text-sm">
+              <span className="font-semibold text-slate-600 break-keep">{slide.summary}</span>
+              <span className="font-bold text-[#0F172A] shrink-0">
+                {rentRoll.length > 0 ? `임대 구성 ${rentRoll.length}개 층·호실` : postureKoreanLabel}
+              </span>
+            </div>
+          </div>
         ) : semanticId === "05" &&
           !resolvedDisclosure.hideAddressDetail &&
           cadastralImageUrl &&
@@ -906,7 +976,7 @@ export function ImSlideVisualCard({
                 {slide.summary}
               </p>
               {zoning && (
-                <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate max-w-full">
+                <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-800 break-keep leading-tight">
                   용도지역: {zoning}
                 </span>
               )}
@@ -929,19 +999,10 @@ export function ImSlideVisualCard({
             >
               {slide.summary}
             </p>
-            {((semanticId === "03" && !/연면적/.test(String(slide.summary || ""))) ||
-              (semanticId === "05" && Boolean(zoning)) ||
-              semanticId === "07") && (
+            {((semanticId === "05" && Boolean(zoning)) || semanticId === "07") && (
               <div className="flex items-center gap-1.5 pt-0.5">
-                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate">
-                  {semanticId === "03"
-                    ? `연면적: ${
-                        Number.isFinite(Number(String(gfaSqm || "").replace(/,/g, ""))) &&
-                        Number(String(gfaSqm || "").replace(/,/g, "")) > 0
-                          ? Number(String(gfaSqm || "").replace(/,/g, "")).toLocaleString("ko-KR")
-                          : gfaSqm || "—"
-                      }㎡`
-                    : semanticId === "05"
+                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-800 break-keep">
+                  {semanticId === "05"
                     ? `용도지역: ${zoning}`
                     : !isRentTotalConfirmed
                     ? "월세 미입력 · 계산 대기"
@@ -991,11 +1052,17 @@ export function ImSlideVisualCard({
       </div>
 
       {!hasRentRollFooter && (
-        <div className="px-3 py-1.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-sm shrink-0">
-          <span className="text-[#065F46] font-extrabold break-keep">
+        <div
+          className={`px-3.5 py-1 border-t flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-sm shrink-0 ${
+            isCoverSlide
+              ? "bg-slate-900/90 border-slate-800 text-slate-200"
+              : "bg-slate-50/80 border-slate-200"
+          }`}
+        >
+          <span className={`${isCoverSlide ? "text-[#FDE68A]" : "text-[#065F46]"} font-extrabold break-keep`}>
             {slide.metric}
           </span>
-          <span className="text-slate-600 text-sm text-right break-keep">
+          <span className={`${isCoverSlide ? "text-slate-300" : "text-slate-600"} text-sm text-right break-keep`}>
             {brokerageName || "전담 중개사무소"}
           </span>
         </div>

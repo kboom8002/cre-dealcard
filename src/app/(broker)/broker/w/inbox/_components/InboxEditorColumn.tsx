@@ -891,36 +891,22 @@ export function InboxEditorColumn({
                       data-theme-lock="dark"
                       role="status"
                       aria-live="polite"
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1E293B] px-3.5 py-2.5 text-white"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1E293B] px-3.5 py-2 text-white"
                     >
                       <span className="text-sm font-bold tabular-nums">
-                        {rawShortName} 님 열람 허용 · {pendingApproveGrace.secondsLeft}초 후 확정
+                        {rawShortName} 님 열람 승인 · {pendingApproveGrace.secondsLeft}초 후 확정
                       </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          data-testid="approve-grace-undo-btn"
-                          onClick={() => {
-                            pendingApproveThreadRef.current = null;
-                            setPendingApproveGrace(null);
-                          }}
-                          className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-white px-4 py-2 text-sm font-extrabold text-[#0F172A] hover:bg-slate-100 cursor-pointer"
-                        >
-                          취소
-                        </button>
-                        <button
-                          type="button"
-                          data-testid="approve-grace-now-btn"
-                          onClick={() => {
-                            pendingApproveThreadRef.current = null;
-                            setPendingApproveGrace(null);
-                            onApproveAndSendIm(activeThread);
-                          }}
-                          className="inline-flex min-h-[48px] items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2 text-sm font-bold text-white cursor-pointer"
-                        >
-                          바로 허용
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        data-testid="approve-grace-undo-btn"
+                        onClick={() => {
+                          pendingApproveThreadRef.current = null;
+                          setPendingApproveGrace(null);
+                        }}
+                        className="inline-flex min-h-[56px] items-center justify-center rounded-lg bg-white px-5 py-2.5 text-base font-extrabold text-[#0F172A] hover:bg-slate-100 cursor-pointer shrink-0"
+                      >
+                        취소
+                      </button>
                     </div>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">

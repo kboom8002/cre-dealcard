@@ -14,6 +14,7 @@ interface QuickStatutorySetupCardProps {
   onDismiss: () => void;
   submitLabel?: string;
   dismissLabel?: string;
+  justInTimeCompact?: boolean;
   onDraftProgressChange?: (status: {
     filledCount: number;
     totalCount: number;
@@ -47,6 +48,7 @@ export function QuickStatutorySetupCard({
   onDismiss,
   submitLabel = "✓ 저장하고 4대 업무 바로 시작하기",
   dismissLabel = "먼저 둘러보기",
+  justInTimeCompact = false,
   onDraftProgressChange,
 }: QuickStatutorySetupCardProps) {
   const router = useRouter();
@@ -68,6 +70,7 @@ export function QuickStatutorySetupCard({
   const [phone, setPhone] = useState(init.phone || sessionDraft?.phone || "");
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showAllFieldsInCompact, setShowAllFieldsInCompact] = useState(false);
 
   const effectiveRepresentative = isSelfRepresentative
     ? displayName.trim() || representativeName.trim()
@@ -238,32 +241,76 @@ export function QuickStatutorySetupCard({
 
   const filledCount = liveCheck.completeness.filledCount;
   const isReady = liveCheck.ok && liveCheck.completeness.isComplete;
+  const hasPartialPrefill = Boolean(
+    justInTimeCompact && statutory.filledCount >= 1 && !statutory.isComplete,
+  );
+  const hideFilledInCompact = hasPartialPrefill && !showAllFieldsInCompact;
+  const initDisplayFilled = Boolean(init.displayName?.trim());
+  const initCompanyFilled = Boolean(init.company?.trim());
+  const initRegFilled = Boolean(init.officeRegNumber?.trim());
+  const initRepFilled = Boolean(
+    init.representativeName?.trim() || (isSelfRepresentative && initDisplayFilled),
+  );
+  const initAddrFilled = Boolean(init.officeAddress?.trim());
+  const initPhoneFilled = Boolean(init.phone?.trim());
+  const prefilledSummaryText = [
+    company.trim(),
+    effectiveRepresentative ? `대표 ${effectiveRepresentative}` : "",
+    phone.trim(),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <section
       data-testid="home-quick-statutory-setup-card"
-      className="rounded-3xl border-2 border-amber-400/70 bg-white/95 backdrop-blur-xl p-5 sm:p-6 shadow-[0_12px_32px_-8px_rgba(217,119,6,0.16)] space-y-4"
+      className={
+        justInTimeCompact
+          ? "space-y-3"
+          : "rounded-3xl border-2 border-amber-400/70 bg-white/95 backdrop-blur-xl p-5 sm:p-6 shadow-[0_12px_32px_-8px_rgba(217,119,6,0.16)] space-y-4"
+      }
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="text-lg sm:text-xl font-extrabold text-[#1D1D1F] tracking-tight">
-            🏛️ 첫 시작 60초 설정 · 법정 중개사무소 5항목
-          </h2>
-          <p className="text-sm sm:text-base text-[#3A3A3C] leading-snug">
-            딜카드·제안서(IM)·부동산뉴스 공개에 법적으로 꼭 필요한 5가지만 먼저 입력해 두세요.
-          </p>
+      {!justInTimeCompact && (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#1D1D1F] tracking-tight">
+              🏛️ 첫 시작 60초 설정 · 법정 중개사무소 5항목
+            </h2>
+            <p className="text-sm sm:text-base text-[#3A3A3C] leading-snug">
+              딜카드·제안서(IM)·부동산뉴스 공개에 법적으로 꼭 필요한 5가지만 먼저 입력해 두세요.
+            </p>
+          </div>
+          <span
+            data-testid="quick-setup-progress-pill"
+            className={`inline-flex items-center px-3.5 py-1.5 rounded-full text-sm font-extrabold border whitespace-nowrap ${
+              isReady
+                ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                : "bg-amber-50 text-amber-900 border-amber-300"
+            }`}
+          >
+            {filledCount} / 5 완료
+          </span>
         </div>
-        <span
-          data-testid="quick-setup-progress-pill"
-          className={`inline-flex items-center px-3.5 py-1.5 rounded-full text-sm font-extrabold border whitespace-nowrap ${
-            isReady
-              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-              : "bg-amber-50 text-amber-900 border-amber-300"
-          }`}
+      )}
+
+      {hasPartialPrefill && prefilledSummaryText && (
+        <div
+          data-testid="quick-setup-prefilled-summary"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2 text-sm"
         >
-          {filledCount} / 5 완료
-        </span>
-      </div>
+          <span className="font-semibold text-[#334155] break-keep min-w-0 flex-1">
+            저장됨({statutory.filledCount}/5): <strong className="text-[#0F172A]">{prefilledSummaryText}</strong>
+          </span>
+          <button
+            type="button"
+            data-testid="quick-setup-toggle-all-fields-btn"
+            onClick={() => setShowAllFieldsInCompact((v) => !v)}
+            className="inline-flex min-h-[44px] items-center rounded-lg border border-[#CBD5E1] bg-white px-3 py-1 text-sm font-bold text-[#334155] hover:bg-slate-50 cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            {showAllFieldsInCompact ? "미입력 항목만 보기 ▴" : "전체 항목 수정 ▾"}
+          </button>
+        </div>
+      )}
 
       {errorMessage && (
         <div
@@ -275,10 +322,10 @@ export function QuickStatutorySetupCard({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {/* 담당자 성함 */}
-          <div className="space-y-1.5 md:col-span-2">
+          <div className={hideFilledInCompact && initDisplayFilled ? "hidden" : "space-y-1.5 md:col-span-2"}>
             <label htmlFor="quick-setup-display-name" className="block text-sm font-bold text-[#1D1D1F]">
               담당자 성함 <span className="text-rose-600">*</span>
             </label>
@@ -301,9 +348,9 @@ export function QuickStatutorySetupCard({
           </div>
 
           {/* 1. 중개사무소 명칭 */}
-          <div className="space-y-1.5">
+          <div className={hideFilledInCompact && initCompanyFilled ? "hidden" : "space-y-1.5"}>
             <label htmlFor="quick-setup-company" className="block text-sm font-bold text-[#1D1D1F]">
-              1. 중개사무소 명칭 <span className="text-rose-600">*</span>
+              {hideFilledInCompact ? "중개사무소 명칭" : "1. 중개사무소 명칭"} <span className="text-rose-600">*</span>
             </label>
             <input
               id="quick-setup-company"
@@ -318,10 +365,10 @@ export function QuickStatutorySetupCard({
             />
           </div>
 
-          {/* 3. 중개사무소 개설등록번호 */}
-          <div className="space-y-1.5">
+          {/* 2. 중개사무소 개설등록번호 */}
+          <div className={hideFilledInCompact && initRegFilled ? "hidden" : `space-y-1.5 ${hideFilledInCompact ? "md:col-span-2" : ""}`}>
             <label htmlFor="quick-setup-reg" className="block text-sm font-bold text-[#1D1D1F]">
-              2. 중개사무소 개설등록번호 <span className="text-rose-600">*</span>
+              {hideFilledInCompact ? "중개사무소 개설등록번호" : "2. 중개사무소 개설등록번호"} <span className="text-rose-600">*</span>
             </label>
             <input
               id="quick-setup-reg"
@@ -336,8 +383,8 @@ export function QuickStatutorySetupCard({
             />
           </div>
 
-          {/* 2. 개업공인중개사(대표자) 성명 */}
-          <div className="space-y-2 md:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+          {/* 3. 개업공인중개사(대표자) 성명 */}
+          <div className={hideFilledInCompact && initRepFilled ? "hidden" : "space-y-2 md:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5"}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="quick-setup-rep" className="block text-sm font-bold text-[#1D1D1F]">
                 3. 개업공인중개사(대표자) 성명 <span className="text-rose-600">*</span>
@@ -391,9 +438,9 @@ export function QuickStatutorySetupCard({
           </div>
 
           {/* 4. 중개사무소 소재지 */}
-          <div className="space-y-1.5">
+          <div className={hideFilledInCompact && initAddrFilled ? "hidden" : "space-y-1.5"}>
             <label htmlFor="quick-setup-address" className="block text-sm font-bold text-[#1D1D1F]">
-              4. 중개사무소 소재지 (도로명 주소) <span className="text-rose-600">*</span>
+              {hideFilledInCompact ? "중개사무소 소재지 (도로명 주소)" : "4. 중개사무소 소재지 (도로명 주소)"} <span className="text-rose-600">*</span>
             </label>
             <input
               id="quick-setup-address"
@@ -409,9 +456,9 @@ export function QuickStatutorySetupCard({
           </div>
 
           {/* 5. 직통·사무소 연락처 */}
-          <div className="space-y-1.5">
+          <div className={hideFilledInCompact && initPhoneFilled ? "hidden" : "space-y-1.5"}>
             <label htmlFor="quick-setup-phone" className="block text-sm font-bold text-[#1D1D1F]">
-              5. 직통·사무소 연락처 <span className="text-rose-600">*</span>
+              {hideFilledInCompact ? "직통·사무소 연락처" : "5. 직통·사무소 연락처"} <span className="text-rose-600">*</span>
             </label>
             <input
               id="quick-setup-phone"
@@ -437,21 +484,23 @@ export function QuickStatutorySetupCard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <button
-            type="button"
-            data-testid="quick-setup-dismiss-btn"
-            onClick={onDismiss}
-            disabled={saving}
-            className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-bold text-[#3A3A3C] transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {dismissLabel}
-          </button>
+        <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
+          {!justInTimeCompact && (
+            <button
+              type="button"
+              data-testid="quick-setup-dismiss-btn"
+              onClick={onDismiss}
+              disabled={saving}
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-bold text-[#3A3A3C] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {dismissLabel}
+            </button>
+          )}
           <button
             type="submit"
             data-testid="quick-setup-submit-btn"
             disabled={saving}
-            className="inline-flex flex-1 sm:flex-none min-h-[48px] items-center justify-center rounded-xl bg-blue-700 hover:bg-blue-800 px-6 py-2.5 text-base font-extrabold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            className="inline-flex w-full sm:w-auto flex-1 min-h-[56px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-3 text-base font-extrabold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-60"
           >
             {saving ? "저장 중..." : submitLabel}
           </button>

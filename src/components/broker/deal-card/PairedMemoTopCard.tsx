@@ -133,7 +133,11 @@ export function PairedMemoTopCard({
           )}
           <span
             data-testid={!isCaptureMode ? "paired-memo-save-status" : undefined}
-            className="text-sm font-medium text-[#64748B]"
+            className={
+              memoSaveStatus === "saving"
+                ? "text-sm font-medium text-[#64748B]"
+                : "sr-only"
+            }
           >
             {isCaptureMode
               ? "· 나만 보는 비공개"

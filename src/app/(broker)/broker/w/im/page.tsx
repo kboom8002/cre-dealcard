@@ -4879,7 +4879,7 @@ function ImWorkspaceInner() {
                     type="button"
                     data-testid="im-mobile-step-primary-btn"
                     onClick={cfg.onClick}
-                    className="w-full min-h-[53px] px-[14px] py-[10px] rounded-[10px] bg-[#1E40AF] hover:bg-[#1E3A8A] text-white text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap truncate"
+                    className="w-full min-h-[56px] px-[14px] py-[10px] rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap truncate"
                   >
                     {cfg.label}
                   </button>
@@ -4894,7 +4894,7 @@ function ImWorkspaceInner() {
           if (awaitingExplicitSelection && !currentItem) return "제안서 목록에서 선택해 주세요";
           const baseVerb =
             currentItem && (currentItem.status === "published" || hasMeaningfulImInput)
-              ? "제안서(IM) 고치기"
+              ? "제안서(IM)"
               : "제안서(IM) 만들기";
           const titleToken =
             currentItem?.title && currentItem.title !== "새 IM"
@@ -4908,10 +4908,10 @@ function ImWorkspaceInner() {
             currentItem?.status === "published"
               ? currentItem.hasUnpublishedEdits || currentItem.isDirty
                 ? "수정 초안"
-                : "고객 공개본"
+                : "공개 중"
               : currentItem?.versionLabel || "";
           const metaParts = [titleToken, priceToken, versionToken].filter(Boolean);
-          return metaParts.length > 0 ? `${baseVerb} · ${metaParts.join(" · ")}` : baseVerb;
+          return metaParts.length > 0 ? metaParts.join(" · ") : baseVerb;
         })()}
         previewTitle={TERMS.customerPreviewTitle}
         editorHeaderActions={
@@ -5825,6 +5825,7 @@ function ImWorkspaceInner() {
               isShareLinkCopied={isShareLinkCopied}
               previewLifecycle={previewLifecycle}
               generateButtonLabel={generateButtonLabel}
+              fieldDiffs={publishedFieldDiffs}
               selectedEdition={selectedPptxEdition}
               onChangeEdition={(ed) => {
                 setEditionExplicitlyChosen(true);

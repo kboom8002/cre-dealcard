@@ -353,7 +353,7 @@ export function BrokerHome4Doors({
       {/* ── Minimal Borderless Top Utility Bar ── */}
       <header
         data-testid="home-minimal-topbar"
-        className="flex flex-wrap items-center justify-between gap-3 mb-10 sm:mb-20"
+        className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-20"
       >
         <div className="flex items-center gap-3 min-w-0">
           <Link
@@ -401,11 +401,11 @@ export function BrokerHome4Doors({
       {/* ── Center 1×4 Pure White Borderless Door Grid (Mobile 2×2) ── */}
       <section
         aria-label="핵심 업무"
-        className="flex-1 flex flex-col justify-center gap-7 sm:gap-10 pb-8 sm:pb-16"
+        className="flex-1 flex flex-col justify-start sm:justify-center gap-4 sm:gap-10 pb-4 sm:pb-16"
       >
         <div
           data-testid="home-doors-grid"
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-6"
         >
           {ORDERED_DOOR_IDS.map((doorId) => {
             const spec = WORKSPACE_IDENTITY[doorId];
@@ -424,7 +424,7 @@ export function BrokerHome4Doors({
                 href={href}
                 prefetch={false}
                 data-testid={`home-door-${doorId}`}
-                className="group relative flex flex-col items-start justify-center gap-4 rounded-[20px] bg-white px-5 py-6 sm:px-7 sm:py-8 min-h-[132px] lg:min-h-[168px] shadow-[0_6px_24px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_12px_32px_rgba(15,23,42,0.09)] hover:-translate-y-0.5 transition-all focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E9EEF5]"
+                className="group relative flex flex-col items-start justify-center gap-2.5 sm:gap-4 rounded-[20px] bg-white px-4 py-4 sm:px-7 sm:py-8 min-h-[108px] sm:min-h-[132px] lg:min-h-[168px] shadow-[0_6px_24px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-[0_12px_32px_rgba(15,23,42,0.09)] hover:-translate-y-0.5 transition-all focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E9EEF5]"
               >
                 {showInboxBadge && (
                   <span
@@ -462,7 +462,7 @@ export function BrokerHome4Doors({
         {/* ── Single Polymorphic Context Bar (ONLY solid #1D4ED8 CTA on Home) ── */}
         <div
           data-testid="home-primary-context-bar"
-          className="mx-auto w-full max-w-[780px] rounded-[20px] bg-white px-5 py-4 sm:px-6 sm:py-5 shadow-[0_6px_24px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+          className="mx-auto w-full max-w-[780px] rounded-[20px] bg-white px-4 py-3.5 sm:px-6 sm:py-5 shadow-[0_6px_24px_rgba(15,23,42,0.045),0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4"
         >
           {fetchError ? (
             <>

@@ -722,7 +722,7 @@ export function PreSendConfirmationSheet({
               data-testid="presend-blind-scope-summary"
               className="max-sm:sr-only text-sm font-medium text-slate-300 mt-1 break-keep"
             >
-              상세 번지·소유주 연락처·임차인 상호·비공개 메모 비노출
+              상세 번지·건물명·소유주 연락처·임차 상호·비공개 메모 비노출
             </p>
           </div>
           <button
@@ -1050,7 +1050,7 @@ export function PreSendConfirmationSheet({
                 </div>
               ) : (
                 <p className="font-medium break-keep">
-                  번지·소유주 연락처·임차 상호·내 메모 비노출
+                  번지·건물명·소유주 연락처·임차 상호·내 메모 비노출
                 </p>
               )}
             </div>
@@ -1432,26 +1432,40 @@ export function PreSendConfirmationSheet({
             <button
               ref={primaryBtnRef}
               type="button"
-              data-testid="presend-kakao-btn"
-              onClick={handleKakaoSend}
+              data-testid="presend-copy-btn"
+              onClick={handleCopy}
               disabled={!isAllValid || isSubmitting}
-              className="w-full min-h-[56px] px-5 py-2.5 rounded-[12px] bg-[#FEE500] hover:bg-[#FACC15] text-[#0F172A] text-base font-black transition active:scale-[0.98] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:border disabled:border-slate-700 disabled:opacity-100 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
+              className="w-full min-h-[56px] px-5 py-2.5 rounded-[12px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-extrabold transition active:scale-[0.98] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:border disabled:border-slate-700 disabled:opacity-100 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-2 text-center break-keep cursor-pointer"
             >
               <span>
                 {isSubmitting
                   ? '공개 링크 확인 중…'
                   : isPublished
-                  ? '카톡에서 대상 선택해 다시 전달'
-                  : '카톡에서 대상 선택해 전달'}
+                  ? '공개 링크 다시 복사'
+                  : '공개하고 링크 복사'}
               </span>
               {effectivePublishedSummary.isPublished && (
-                <span className="rounded-[4px] bg-slate-900/10 px-1.5 py-0.5 text-sm font-bold">
-                  현재 공개본
+                <span className="rounded-[4px] bg-white/15 px-1.5 py-0.5 text-sm font-bold">
+                  v{publishedVersion}
                 </span>
               )}
             </button>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="presend-kakao-btn"
+                onClick={handleKakaoSend}
+                disabled={!isAllValid || isSubmitting}
+                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] bg-[#FEE500] hover:bg-[#FACC15] text-[#0F172A] text-base font-extrabold transition active:scale-[0.98] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:border disabled:border-slate-700 disabled:opacity-100 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+              >
+                <span>
+                  {isPublished
+                    ? '카톡에서 대상 선택해 다시 전달'
+                    : '공개하고 카톡에서 대상 선택해 전달'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 data-testid="presend-copy-summary-btn"
@@ -1460,24 +1474,8 @@ export function PreSendConfirmationSheet({
                 className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-slate-600 bg-slate-800 hover:bg-slate-700 text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>
-                  {isPublished ? '요약+링크 다시 복사' : '요약+링크 복사'}
+                  {isPublished ? '요약+링크 다시 복사' : '공개하고 요약+링크 복사'}
                 </span>
-                {effectivePublishedSummary.isPublished && (
-                  <span className="text-sm font-bold text-slate-300">(v{publishedVersion})</span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                data-testid="presend-copy-btn"
-                onClick={handleCopy}
-                disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 text-base font-semibold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
-              >
-                <span>{isPublished ? '링크 다시 복사' : '링크 복사'}</span>
-                {effectivePublishedSummary.isPublished && (
-                  <span className="text-sm font-bold text-slate-300">(v{publishedVersion})</span>
-                )}
               </button>
             </div>
         </div>

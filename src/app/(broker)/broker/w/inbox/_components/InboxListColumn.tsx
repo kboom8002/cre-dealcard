@@ -244,62 +244,43 @@ export function InboxListColumn({
     <>
       <p
         data-testid="inbox-purpose-subtitle"
-        className="text-sm font-semibold text-[#475569] leading-snug break-keep"
+        className="hidden"
       >
         오늘 연락할 고객 · 보낼 자료
       </p>
 
-      {/* 1열 최상단 트리아지 요약: 회신할 요청 / 오늘 다시 연락 / 익명으로 본 매물 (INBOX-08, INBOX-20) */}
-      {scopeThreads.length > 0 && (() => {
-        const hasActionable = effectivePendingCount > 0 || dueCallbackCount > 0;
-        return (
-          <div
-            data-testid="inbox-triage-summary"
-            className={`grid grid-cols-3 gap-1 rounded-xl p-1 text-center ${
-              hasActionable
-                ? "bg-amber-50/60"
-                : "bg-[#F8FAFC]"
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => onFilterChange("todo")}
-              className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] hover:bg-slate-50 cursor-pointer flex flex-wrap items-center justify-center gap-x-1"
-            >
-              <span className="font-semibold text-[#475569] whitespace-nowrap">회신 대기</span>
-              <span
-                className={`font-extrabold tabular-nums whitespace-nowrap ${
-                  effectivePendingCount > 0 ? "text-[#B45309]" : "text-[#475569]"
-                }`}
-              >
-                {effectivePendingCount}건
-              </span>
-            </button>
-            {dueCallbackCount > 0 && (
-              <div className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] flex flex-wrap items-center justify-center gap-x-1">
-                <span className="font-semibold text-[#475569] whitespace-nowrap">오늘 연락</span>
-                <span className="font-extrabold tabular-nums whitespace-nowrap text-[#1E40AF]">
-                  {dueCallbackCount}건
-                </span>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => onFilterChange("anonymous")}
-              className="min-h-[44px] rounded-md bg-white px-1 py-1 text-sm font-bold leading-tight text-[#0F172A] hover:bg-slate-50 cursor-pointer flex flex-wrap items-center justify-center gap-x-1"
-            >
-              <span className="font-semibold text-[#475569] whitespace-nowrap">익명 열람</span>
-              <span className="font-extrabold tabular-nums text-[#334155] whitespace-nowrap">{anonymousCount}건</span>
-            </button>
-          </div>
-        );
-      })()}
+      {/* 1열 트리아지 요약 DOM (시각 중복 제거 · 하단 3분할 탭과 통합) */}
+      {scopeThreads.length > 0 && (
+        <div
+          data-testid="inbox-triage-summary"
+          className="hidden"
+        >
+          <button type="button" onClick={() => onFilterChange("todo")}>
+            <span>회신 대기</span>
+            <span>{effectivePendingCount}건</span>
+          </button>
+          {dueCallbackCount > 0 && (
+            <div>
+              <span>오늘 연락</span>
+              <span>{dueCallbackCount}건</span>
+            </div>
+          )}
+          <button type="button" onClick={() => onFilterChange("anonymous")}>
+            <span>익명 열람</span>
+            <span>{anonymousCount}건</span>
+          </button>
+        </div>
+      )}
 
-      {/* 1열 최상단 긴급 트리아지: 승인 대기 요약 (현재 선택된 고객과 다를 때만 빠른 전환 줄 표시) */}
+      {/* 1열 긴급 트리아지: 승인 대기 요약 (이미 todo 필터일 때는 중복 배너 숨김) */}
       {effectivePendingCount > 0 && (
         <div
           data-testid="inbox-todo-summary-card"
-          className="flex min-h-[44px] flex-col gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5"
+          className={
+            activeFilter === "todo"
+              ? "hidden"
+              : "flex min-h-[44px] flex-col gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1"
+          }
         >
           <button
             type="button"
@@ -475,18 +456,6 @@ export function InboxListColumn({
         </div>
       )}
 
-      {/* 단일 [+ 고객 등록] 버튼 (모달에서 직접/엑셀 통합) */}
-      <div>
-        <button
-          type="button"
-          onClick={onOpenNewClientModal}
-          data-testid="open-new-client-modal-btn"
-          className="inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-[#CBD5E1] bg-white px-4 py-1.5 text-base font-bold text-[#334155] transition-colors hover:bg-slate-50 cursor-pointer whitespace-nowrap"
-        >
-          + 고객 등록
-        </button>
-      </div>
-
       {/* 1열 기본 3분할 탭: 등록 고객 · 익명 열람 · 전체 (INBOX-04) */}
       <div
         role="tablist"
@@ -535,8 +504,43 @@ export function InboxListColumn({
         등록 고객 {registeredCount}명 · 익명 열람 {anonymousCount}건
       </p>
 
-      {/* 오늘 할 일 우선 필터 칩 (V-I01) + 컴팩트 검색창 */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+      {/* 검색창 + 단일 [+ 고객 등록] 1행 통합 */}
+      <div className="flex items-center gap-1.5">
+        <div className="relative flex-1 min-w-0">
+          <label htmlFor="inbox-search-input" className="sr-only">
+            고객명, 연락처, 회사명, 매물명 또는 상담 메모 검색
+          </label>
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
+            aria-hidden="true"
+          />
+          <input
+            id="inbox-search-input"
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="이름·매물 검색"
+            className="min-h-[44px] w-full rounded-md border border-[#CBD5E1] hover:border-[#334155] bg-white pl-8 pr-2.5 py-1 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={onOpenNewClientModal}
+          data-testid="open-new-client-modal-btn"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+        >
+          + 고객 등록
+        </button>
+      </div>
+
+      {/* 오늘 할 일 우선 필터 칩 (콜백 예정이 있거나 선택 중일 때만 노출) */}
+      <div
+        className={
+          dueCallbackCount > 0 || activeFilter === "action_queue"
+            ? "flex flex-wrap items-center justify-between gap-1.5"
+            : "hidden"
+        }
+      >
         <button
           type="button"
           data-testid="inbox-filter-chip-action-queue"
@@ -578,27 +582,8 @@ export function InboxListColumn({
         </button>
       </div>
 
-      {/* 검색창 */}
-      <div className="relative">
-        <label htmlFor="inbox-search-input" className="sr-only">
-          고객명, 연락처, 회사명, 매물명 또는 상담 메모 검색
-        </label>
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500"
-          aria-hidden="true"
-        />
-        <input
-          id="inbox-search-input"
-          type="search"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="이름·회사·연락처·매물 검색"
-          className="min-h-[44px] w-full rounded-md border border-[#64748B] hover:border-[#334155] bg-white pl-9 pr-3 py-1 text-base font-medium text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
-        />
-      </div>
-
       {/* 컴팩트 1행 컨트롤 바: 관심 높음 토글(1건 이상일 때만) + 표시 건수 */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
+      <div className={hotCount > 0 || hotOnly ? "flex flex-wrap items-center justify-between gap-1.5" : "sr-only"}>
         {(hotCount > 0 || hotOnly) && (
           <button
             type="button"
@@ -632,8 +617,16 @@ export function InboxListColumn({
         </div>
       </div>
 
-      {/* 접이식 필터(필터 ▾) + 간단히/자세히 보기 통일 */}
-      <div className={mobileExtraOpen ? "block" : "hidden lg:block"}>
+      {/* 접이식 필터(필터 ▾) — 고객 4건 이상이거나 세부 CRM 칩 활성 시에만 노출 */}
+      <div
+        className={
+          mobileExtraOpen
+            ? "block"
+            : threads.length >= 4 || Boolean(activeCrmChip)
+              ? "hidden lg:block"
+              : "hidden"
+        }
+      >
         <ListToolbar
           viewMode={viewMode}
           onViewModeChange={onViewModeChange}
