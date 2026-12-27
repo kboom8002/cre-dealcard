@@ -15,6 +15,7 @@ import {
   STRICT_BLIND_IM_DISCLOSURE_POLICY,
   extractImDisclosurePolicyFromBody,
   formatImDisclosureScopeLabel,
+  resolveImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
 import {
@@ -48,6 +49,12 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
 
     expect(formatImDisclosureScopeLabel(DEFAULT_IM_DISCLOSURE_POLICY)).toBe("상세 공개");
     expect(formatImDisclosureScopeLabel(STRICT_BLIND_IM_DISCLOSURE_POLICY)).toBe("동까지만 비공개");
+    expect(
+      resolveImDisclosurePolicy({
+        hideAddressDetail: true,
+        hideOwnerContact: false,
+      }).hideOwnerContact
+    ).toBe(true);
 
     const extracted = extractImDisclosurePolicyFromBody({
       disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,

@@ -445,6 +445,10 @@ export function NewsletterPreviewCard({
                 </PreviewEditableUnit>
               );
               if (collapseSecondaryChart && idx === 1) {
+                const cleanSecondaryTitle = String(chart.title || "")
+                  .replace(/기업\s*신규\s*대출금리\s*vs\s*기준금리\s*비교/g, "기업 대출금리와 기준금리")
+                  .replace(/\s*\((?:0-?기점\s*비례축|\d+(?:\.\d+)?~\d+(?:\.\d+)?%?\s*축)\)/g, "")
+                  .trim();
                 const compactHint = chart.highlightMetric?.value
                   ? ` (${chart.highlightMetric.value})`
                   : "";
@@ -455,7 +459,7 @@ export function NewsletterPreviewCard({
                     className="rounded-2xl border border-slate-300 bg-slate-50/90 px-3.5 py-3"
                   >
                     <summary className="cursor-pointer font-extrabold text-slate-900 break-keep">
-                      <KoreanSafeText text={`추가 참고 지표 펼쳐보기 · ${chart.title}${compactHint}`} />
+                      <KoreanSafeText text={`추가 참고 지표 펼쳐보기 · ${cleanSecondaryTitle}${compactHint}`} />
                     </summary>
                     <div className="pt-3">{cardNode}</div>
                   </details>

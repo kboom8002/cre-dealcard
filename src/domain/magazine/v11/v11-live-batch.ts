@@ -492,7 +492,7 @@ export function buildMonthlyChartsFromRows(
     id: "v115-live-m-tx",
     kind: "bars",
     title: {
-      text: `${scopeTitle} 월별 통건물 실거래 건수 (0-기점 비례축)`,
+      text: `${scopeTitle} 월별 통건물 실거래 건수`,
       slots: [],
       claims: [],
     },
@@ -560,7 +560,7 @@ export function buildMonthlyChartsFromRows(
   const rateChart: PlotV11 = {
     id: "v115-live-m-rate",
     kind: "bars",
-    title: { text: `기업 신규 대출금리 vs 기준금리 비교 (0~${axisCeiling}% 축)`, slots: [], claims: [] },
+    title: { text: "기업 대출금리와 기준금리", slots: [], claims: [] },
     caption: {
       text: "낮은 과거 금리를 대입하면 이자가 적게 잡혀 흑자 착시가 생길 수 있으므로 최신 금리로 현금흐름을 점검하시기 바랍니다.",
       slots: [],

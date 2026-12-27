@@ -217,6 +217,13 @@ export function MagazineView({
               c.series.length > 0,
           )
           .slice(0, 2)
+          .map((c) => ({
+            ...c,
+            title: c.title
+              .replace(/기업\s*신규\s*대출금리\s*vs\s*기준금리\s*비교/g, "기업 대출금리와 기준금리")
+              .replace(/\s*\((?:0-?기점\s*비례축|\d+(?:\.\d+)?~\d+(?:\.\d+)?%?\s*축)\)/g, "")
+              .trim(),
+          }))
       : [];
 
   // ── News & Market Data Strip ──

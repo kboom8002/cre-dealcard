@@ -81,11 +81,13 @@ export function resolveImDisclosurePolicy(
     obj.hide_building_name,
     hideAddressDetail,
   );
-  const hideOwnerContact = resolveStrictBooleanFlag(
-    obj.hideOwnerContact,
-    obj.hide_owner_contact,
-    hideAddressDetail || Boolean(DEFAULT_IM_DISCLOSURE_POLICY.hideOwnerContact),
-  );
+  const hideOwnerContact = hideAddressDetail
+    ? true
+    : resolveStrictBooleanFlag(
+        obj.hideOwnerContact,
+        obj.hide_owner_contact,
+        Boolean(DEFAULT_IM_DISCLOSURE_POLICY.hideOwnerContact),
+      );
   return { hideAddressDetail, hideTenantNames, hideBuildingName, hideOwnerContact };
 }
 
