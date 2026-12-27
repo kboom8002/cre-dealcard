@@ -4,16 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>크리딜 통합 클릭스루 점검 가이드 (이상은 · 이상덕 · 서교석 공통)</title>
+  <title>크리딜 3인 통합 클릭스루 점검 가이드 (이상은 · 이상덕 · 서교석)</title>
   <style>
     :root {
-      --bg: #f3f5f8;
+      --bg: #f4f6f9;
       --surface: #ffffff;
       --soft: #f8fafc;
+      --warm-soft: #fbf7ee;
+      --warm-line: #e6d5b2;
+      --warm-ink: #6b480f;
       --ink: #0f172a;
       --ink-sub: #334155;
       --muted: #475569;
       --line: #cbd5e1;
+      --line-soft: #e2e8f0;
       --navy: #0f172a;
       --accent: #1d4ed8;
       --accent-dark: #1e40af;
@@ -27,20 +31,23 @@
       --radius: 16px;
       --font-base: 16px;
     }
-    body.large-font { --font-base: 19px; }
+    body.large-font { --font-base: 19.5px; }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
+    html, body { overflow-x: hidden; }
     body {
       margin: 0;
-      padding: 0 0 96px;
+      padding: 0 0 calc(88px + env(safe-area-inset-bottom, 0px));
       background: var(--bg);
       color: var(--ink);
       font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: var(--font-base);
-      line-height: 1.6;
+      line-height: 1.62;
       word-break: keep-all;
       -webkit-font-smoothing: antialiased;
     }
+
+    /* Opaque sticky topbar (iOS safe-area & zero bleed) */
     .topbar {
       position: sticky;
       top: 0;
@@ -50,7 +57,7 @@
       padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
     }
     .topbar-inner {
-      max-width: 820px;
+      max-width: 860px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
@@ -62,7 +69,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      min-width: 200px;
+      min-width: 190px;
       flex: 1;
     }
     .progress-track {
@@ -79,98 +86,144 @@
       transition: width 0.2s ease;
     }
     .progress-text {
-      font-size: 0.88em;
+      font-size: 0.86em;
       font-weight: 800;
       color: var(--ink);
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
+    .top-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .font-btn {
+      min-width: 44px;
       min-height: 44px;
       padding: 0 12px;
       border-radius: 10px;
       border: 1px solid var(--line);
       background: var(--surface);
       color: var(--ink);
-      font-size: 0.85em;
-      font-weight: 700;
+      font-family: inherit;
+      font-size: 0.84em;
+      font-weight: 800;
       cursor: pointer;
+      white-space: nowrap;
     }
-    .wrap {
-      max-width: 820px;
-      margin: 0 auto;
-      padding: 18px 14px 40px;
-    }
-    .hero {
-      background: #0f172a;
+    .font-btn[aria-pressed="true"] {
+      background: var(--navy);
+      border-color: var(--navy);
       color: #ffffff;
-      border-radius: var(--radius);
-      padding: 24px 22px;
+    }
+
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 18px 14px 36px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(140deg, #0f172a 0%, #172554 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 26px 22px 22px;
       margin-bottom: 16px;
-      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
     }
     .eyebrow {
       display: inline-block;
-      background: rgba(59, 130, 246, 0.22);
+      background: rgba(59, 130, 246, 0.24);
       border: 1px solid rgba(147, 197, 253, 0.5);
       color: #dbeafe;
       font-size: 0.8em;
-      font-weight: 700;
+      font-weight: 800;
       padding: 4px 11px;
       border-radius: 999px;
       margin-bottom: 10px;
     }
     .hero h1 {
       margin: 0 0 8px;
-      font-size: 1.45em;
-      line-height: 1.35;
-      font-weight: 800;
+      font-size: 1.48em;
+      line-height: 1.34;
+      font-weight: 900;
       letter-spacing: -0.02em;
     }
     .hero p {
       margin: 0;
       color: #e2e8f0;
-      font-size: 0.96em;
+      font-size: 0.95em;
+    }
+    .hero-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .hero-pillar {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.84em;
+      line-height: 1.48;
+      color: #e2e8f0;
+    }
+    .hero-pillar strong {
+      display: block;
+      color: #fde68a;
+      font-size: 0.95em;
+      margin-bottom: 2px;
     }
     .safe-note {
-      margin-top: 14px;
+      margin-top: 12px;
       background: rgba(16, 185, 129, 0.16);
       border: 1px solid rgba(110, 231, 183, 0.45);
       border-radius: 12px;
       padding: 10px 13px;
-      font-size: 0.88em;
+      font-size: 0.86em;
       font-weight: 600;
       color: #d1fae5;
     }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius);
-      padding: 18px 18px;
+      padding: 20px 18px;
       margin-bottom: 16px;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      scroll-margin-top: 74px;
     }
     .card h2 {
       margin: 0 0 6px;
-      font-size: 1.15em;
+      font-size: 1.18em;
       font-weight: 800;
       color: var(--ink);
+      letter-spacing: -0.01em;
     }
     .lead {
       margin: 0 0 12px;
       color: var(--muted);
       font-size: 0.92em;
     }
+
+    /* Tester selector & role focus banner */
     .tester-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
     }
-    @media (max-width: 600px) {
-      .tester-grid { grid-template-columns: 1fr; }
-    }
     .tester-btn {
-      min-height: 56px;
+      min-height: 60px;
       border-radius: 12px;
       border: 1.5px solid var(--line);
       background: var(--soft);
@@ -187,8 +240,195 @@
       background: var(--accent-soft);
       border-color: var(--accent);
       color: #1e3a8a;
+      box-shadow: 0 0 0 1px var(--accent);
     }
-    .tester-btn.active span { color: #1d4ed8; }
+    .tester-btn.active span { color: #1d4ed8; font-weight: 700; }
+
+    .role-brief {
+      display: none;
+      margin-top: 12px;
+      padding: 14px 15px;
+      border-radius: 13px;
+      background: var(--warm-soft);
+      border: 1px solid var(--warm-line);
+      color: var(--ink);
+    }
+    .role-brief.visible { display: block; }
+    .role-brief-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .role-brief-head strong {
+      font-size: 0.96em;
+      color: var(--warm-ink);
+    }
+    .role-brief ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88em;
+      color: var(--ink-sub);
+    }
+    .role-brief li { margin-bottom: 3px; }
+    .role-brief-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .filter-chip {
+      min-height: 44px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--warm-line);
+      background: #ffffff;
+      color: var(--warm-ink);
+      font-family: inherit;
+      font-size: 0.84em;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .filter-chip.active {
+      background: var(--warm-ink);
+      border-color: var(--warm-ink);
+      color: #ffffff;
+    }
+
+    .flow-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .flow-chip {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      color: var(--ink-sub);
+      font-size: 0.82em;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .flow-chip:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    /* Collapsible 2x Retina Visual Preview Showcase */
+    details.visual-tour {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    details.visual-tour > summary {
+      list-style: none;
+      cursor: pointer;
+      min-height: 56px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1em;
+    }
+    details.visual-tour > summary::-webkit-details-marker { display: none; }
+    .summary-hint {
+      font-size: 0.82em;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .tour-body {
+      padding: 0 18px 18px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .space-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 14px 0 12px;
+    }
+    .space-tab {
+      min-height: 44px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 0.84em;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .space-tab[aria-selected="true"] {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+    .space-panel { display: none; }
+    .space-panel.active { display: block; }
+    .space-caption {
+      margin: 0 0 10px;
+      font-size: 0.9em;
+      color: var(--ink-sub);
+    }
+    .shot-btn {
+      position: relative;
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #e2e8f0;
+      cursor: zoom-in;
+      text-align: left;
+    }
+    .shot-btn img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .zoom-chip {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #ffffff;
+      font-size: 0.76em;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .dual-shot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .mobile-shot-box {
+      max-width: 320px;
+      margin: 0 auto;
+    }
+
     .kit-box {
       background: var(--soft);
       border: 1px solid var(--line);
@@ -236,27 +476,18 @@
       color: #ffffff;
     }
     .btn-dark:hover { background: #1e293b; }
-    .flow-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
+    .btn-light-hero {
+      background: #ffffff;
+      border-color: #ffffff;
+      color: var(--navy);
+      font-weight: 800;
     }
-    .flow-chip {
-      padding: 6px 11px;
-      border-radius: 999px;
-      background: var(--soft);
-      border: 1px solid var(--line);
-      color: var(--ink-sub);
-      font-size: 0.82em;
-      font-weight: 700;
-      text-decoration: none;
+    .btn-ghost-hero {
+      background: transparent;
+      border-color: rgba(255, 255, 255, 0.36);
+      color: #ffffff;
     }
-    .flow-chip:hover {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--accent-dark);
-    }
+
     .section-head {
       display: flex;
       flex-wrap: wrap;
@@ -264,7 +495,7 @@
       justify-content: space-between;
       gap: 8px;
       padding-bottom: 12px;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid var(--line-soft);
       margin-bottom: 14px;
     }
     .section-badge {
@@ -279,7 +510,7 @@
     }
     .open-link {
       min-height: 44px;
-      padding: 6px 12px;
+      padding: 6px 13px;
       border-radius: 10px;
       border: 1px solid var(--accent);
       background: var(--accent-soft);
@@ -291,14 +522,19 @@
       align-items: center;
       white-space: nowrap;
     }
+
     .check-item {
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--line-soft);
       border-radius: 14px;
-      padding: 14px 14px;
+      padding: 14px;
       margin-bottom: 12px;
       background: #fcfdff;
     }
     .check-item:last-child { margin-bottom: 0; }
+    .check-item.is-priority {
+      border-color: #93c5fd;
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
     .check-item.status-pass { border-color: #6ee7b7; background: #f0fdf4; }
     .check-item.status-warn { border-color: #fcd34d; background: #fffbeb; }
     .check-item.status-fail { border-color: #fca5a5; background: #fef2f2; }
@@ -307,6 +543,10 @@
       font-weight: 800;
       color: var(--ink);
       margin: 0 0 6px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
     }
     .check-code {
       display: inline-block;
@@ -315,9 +555,27 @@
       color: var(--accent-dark);
       background: var(--accent-soft);
       border-radius: 6px;
-      padding: 1px 6px;
-      margin-right: 6px;
+      padding: 1px 7px;
       font-variant-numeric: tabular-nums;
+    }
+    .priority-pill {
+      display: inline-block;
+      font-size: 0.74em;
+      font-weight: 800;
+      color: var(--warm-ink);
+      background: var(--warm-soft);
+      border: 1px solid var(--warm-line);
+      border-radius: 999px;
+      padding: 1px 8px;
+    }
+    .new-pill {
+      display: inline-block;
+      font-size: 0.74em;
+      font-weight: 800;
+      color: #065f46;
+      background: #d1fae5;
+      border-radius: 999px;
+      padding: 1px 8px;
     }
     .guide-lines {
       margin: 0 0 10px;
@@ -326,11 +584,12 @@
       font-size: 0.9em;
       color: var(--ink-sub);
     }
-    .guide-lines li { margin-bottom: 3px; }
+    .guide-lines li { margin-bottom: 4px; }
     .guide-lines b { color: var(--ink); }
+
     .verdict-row {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 6px;
       margin-bottom: 8px;
     }
@@ -350,12 +609,12 @@
     .vbtn.fail.active { background: var(--bad); border-color: var(--bad); color: #ffffff; }
     .note-input {
       width: 100%;
-      min-height: 42px;
+      min-height: 44px;
       border-radius: 10px;
       border: 1px solid var(--line);
       background: var(--surface);
       color: var(--ink);
-      padding: 8px 11px;
+      padding: 9px 11px;
       font-family: inherit;
       font-size: 0.9em;
     }
@@ -383,6 +642,31 @@
       border-color: #1e293b;
       color: #ffffff;
     }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 8px 0 14px;
+    }
+    .choice-btn {
+      min-height: 48px;
+      border: 1.5px solid var(--line);
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 0.88em;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .choice-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
     .rating-grid {
       display: grid;
       grid-template-columns: 1fr;
@@ -396,7 +680,7 @@
       gap: 8px;
       padding: 10px 12px;
       background: var(--soft);
-      border: 1px solid #e2e8f0;
+      border: 1px solid var(--line-soft);
       border-radius: 12px;
     }
     .rating-label { font-size: 0.92em; font-weight: 800; color: var(--ink); }
@@ -407,19 +691,19 @@
       border-radius: 10px;
       border: 1px solid var(--line);
       background: var(--surface);
-      color: #94a3b8;
-      font-size: 1.1em;
+      color: #64748b;
+      font-size: 1em;
+      font-weight: 800;
       cursor: pointer;
     }
     .star-btn.on {
       background: #fef3c7;
       border-color: #f59e0b;
       color: #b45309;
-      font-weight: 800;
     }
     .result-pre {
       width: 100%;
-      min-height: 150px;
+      min-height: 160px;
       border-radius: 12px;
       border: 1px solid var(--line);
       background: var(--soft);
@@ -430,9 +714,101 @@
       line-height: 1.5;
       resize: vertical;
     }
+
+    /* Presentation Lightbox v2 (96vw + 1x/1.5x/2x + wheel/drag + ←/→ + Esc) */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.95);
+      padding: 12px 16px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-bar {
+      max-width: 96vw;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #f8fafc;
+    }
+    .lightbox-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .lb-counter {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.25);
+      border: 1px solid rgba(147, 197, 253, 0.55);
+      color: #dbeafe;
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .lightbox-title { font-weight: 800; font-size: 0.95rem; color: #f8fafc; }
+    .lb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .lb-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 0 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lb-btn:hover { background: #334155; }
+    .lb-btn.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .lightbox-stage {
+      flex: 1;
+      max-width: 96vw;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.6);
+      touch-action: none;
+    }
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: calc(100vh - 140px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #ffffff;
+      transform-origin: center center;
+      transition: transform 0.14s ease-out;
+      user-select: none;
+      -webkit-user-drag: none;
+      cursor: zoom-in;
+    }
+    .lightbox-stage.is-zoomed img { cursor: grab; transition: none; }
+    .lightbox-stage.is-dragging img { cursor: grabbing; }
+    .lightbox-foot {
+      max-width: 96vw;
+      width: 100%;
+      margin: 0 auto;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
     .toast {
       position: fixed;
-      top: 66px;
+      top: 70px;
       left: 50%;
       transform: translateX(-50%);
       background: #0f172a;
@@ -442,8 +818,10 @@
       font-size: 0.88em;
       font-weight: 700;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
-      z-index: 100;
+      z-index: 130;
       display: none;
+      max-width: 92vw;
+      text-align: center;
     }
     .toast.show { display: block; }
     .footer-note {
@@ -452,18 +830,27 @@
       font-size: 0.82em;
       margin-top: 20px;
     }
+
+    @media (max-width: 720px) {
+      .hero-pillars { grid-template-columns: 1fr; }
+      .tester-grid { grid-template-columns: 1fr; }
+      .dual-shot-grid { grid-template-columns: 1fr; }
+      .choice-grid { grid-template-columns: 1fr; }
+      .hero { padding: 20px 16px; }
+      .card { padding: 18px 14px; }
+    }
   </style>
 </head>
 <body>
   <div class="topbar">
     <div class="topbar-inner">
       <div class="progress-wrap">
-        <span class="progress-text" id="progressText">진행 0 / 18</span>
+        <span class="progress-text" id="progressText">진행 0 / 20</span>
         <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
         <span class="progress-text" id="summaryText">좋음 0 · 다듬기 0 · 오류 0</span>
       </div>
-      <div class="btn-row">
-        <button type="button" class="font-btn" id="fontToggle">글자 크게</button>
+      <div class="top-btn-row">
+        <button type="button" class="font-btn" id="fontToggle" aria-pressed="false">글자 크게</button>
         <button type="button" class="font-btn" id="resetBtn">초기화</button>
       </div>
     </div>
@@ -471,58 +858,153 @@
 
   <div class="wrap">
     <header class="hero">
-      <span class="eyebrow">CREDEAL 통합 클릭스루 점검서 v1.0 · 약 15분</span>
-      <h1>한 권으로 끝내는 크리딜 6개 영역 점검 가이드</h1>
-      <p>이 화면을 왼쪽에 두고, 오른쪽 창에서 크리딜을 순서대로 눌러 보시면 됩니다. UI/UX·딜카드·제안서(IM)·부동산뉴스·고객 소통·시장동향과 산출물 품질을 한 번에 점검합니다.</p>
-      <div class="safe-note">안심 안내: 점검 중 고객에게 실제 이메일이나 카카오톡은 발송되지 않습니다. 공유 확인은 본인 카카오톡으로만 진행해 주세요.</div>
+      <span class="eyebrow">크리딜 3인 통합 클릭스루 점검서 v2.0 · 약 15분</span>
+      <h1>4대 업무 공간부터 실제 고객 산출물까지 한 권으로 점검합니다</h1>
+      <p>이 안내서를 왼쪽(또는 휴대폰)에 두고 오른쪽 창에서 <strong>크리딜(credeal.net)</strong>을 순서대로 눌러 보시면 됩니다. 이번 개선판에서는 <strong>미리보기 화면을 눌러 바로 문구를 고치는 기능</strong>, <strong>확인이 필요한 항목의 노란 주의 배지</strong>, <strong>매도인 직거래 방지를 위한 소유주 연락처 기본 비공개</strong>까지 함께 확인합니다.</p>
+      <div class="hero-pillars">
+        <div class="hero-pillar">
+          <strong>공개 경계 자동 분리</strong>
+          딜카드는 지번·건물명·상호·소유주 연락처를 항상 가리고, 승인 고객용 제안서(IM)는 지번·건물명·지적도·상호를 보여주되 <strong>소유주 연락처는 기본 비공개</strong>로 보호합니다.
+        </div>
+        <div class="hero-pillar">
+          <strong>미리보기 클릭 즉시 수정</strong>
+          오른쪽 고객 화면 미리보기의 제목·부제·본문·핵심 장점을 마우스로 바로 눌러 고칠 수 있으며, 확인이 필요한 카드에는 <strong>확인 권장</strong> 배지가 뜹니다.
+        </div>
+        <div class="hero-pillar">
+          <strong>고객 화면 100% 일치</strong>
+          편집기에서 본 미리보기와 실제 고객이 여는 링크(딜카드 · 웹 제안서 · 발표자료 · 부동산뉴스)의 문구와 수치가 일치합니다.
+        </div>
+      </div>
+      <div class="safe-note">안심 안내: 점검 중 외부 고객에게 실제 이메일이나 카카오톡이 자동 발송되지 않습니다. 링크 열람 시험은 본인 카카오톡(‘나와의 채팅’) 또는 새 시크릿 창에서 안심하고 진행해 주세요.</div>
+      <div class="hero-actions">
+        <a class="btn btn-light-hero" href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">크리딜 바로 열기 ↗</a>
+        <a class="btn btn-ghost-hero" href="https://www.credeal.net/uat/credeal-uat10-intro-guide.html" target="_blank" rel="noopener noreferrer">전체 소개 안내서 보기 ↗</a>
+      </div>
     </header>
 
-    <!-- 1. 테스터 선택 -->
+    <!-- 1. 테스터 선택 & 역할별 맞춤 포커스 -->
     <section class="card">
-      <h2>1. 점검하는 분을 선택해 주세요</h2>
-      <p class="lead">각자의 점검 기록은 브라우저에 자동 저장되며, 세 분 모두 똑같은 항목으로 비교할 수 있습니다.</p>
+      <h2>1. 점검하는 분을 먼저 선택해 주세요</h2>
+      <p class="lead">성함을 누르면 역할별 중점 확인 항목이 자동 표시되고, 점검 기록은 이 브라우저에 안전하게 자동 저장됩니다.</p>
       <div class="tester-grid" id="testerGrid">
-        <button type="button" class="tester-btn" data-tester="이상은">
-          <strong>이상은 테스터</strong>
-          <span>개발·총괄 점검 · 안내 계정</span>
+        <button type="button" class="tester-btn" data-tester="서교석">
+          <strong>서교석 테스터</strong>
+          <span>현업 중개인 실무 · 고객 발송성 점검</span>
         </button>
         <button type="button" class="tester-btn" data-tester="이상덕">
           <strong>이상덕 테스터</strong>
-          <span>기획·UX 흐름 점검 · 안내 계정</span>
+          <span>기획 · UX 흐름 · 공개 경계 점검</span>
         </button>
-        <button type="button" class="tester-btn" data-tester="서교석">
-          <strong>서교석 테스터</strong>
-          <span>현업 중개인 실무 점검 · .net 대표 계정</span>
+        <button type="button" class="tester-btn" data-tester="이상은">
+          <strong>이상은 테스터</strong>
+          <span>총괄 · 사실 정합성 · 산출물 마감 점검</span>
         </button>
       </div>
+
+      <div id="roleBriefBox" class="role-brief" aria-live="polite"></div>
+
       <div class="flow-bar">
-        <a class="flow-chip" href="#sec-ux">① 공통·홈·도움말</a>
-        <a class="flow-chip" href="#sec-dc">② 딜카드</a>
-        <a class="flow-chip" href="#sec-im">③ 제안서(IM·렌트프리)</a>
-        <a class="flow-chip" href="#sec-nl">④ 부동산뉴스</a>
-        <a class="flow-chip" href="#sec-inbox">⑤ 고객 소통</a>
-        <a class="flow-chip" href="#sec-trends">⑥ 시장동향</a>
-        <a class="flow-chip" href="#sec-submit">⑦ 만족도·결과 제출</a>
+        <a class="flow-chip" href="#sec-ux">① 홈·글자 크기·사용법</a>
+        <a class="flow-chip" href="#sec-dc">② 딜카드·인라인 수정</a>
+        <a class="flow-chip" href="#sec-im">③ 제안서(IM)·공개 범위</a>
+        <a class="flow-chip" href="#sec-nl">④ 부동산뉴스·주의 배지</a>
+        <a class="flow-chip" href="#sec-inbox">⑤ 고객 소통·10초 취소</a>
+        <a class="flow-chip" href="#sec-trends">⑥ 시장동향 서랍</a>
+        <a class="flow-chip" href="#sec-submit">⑦ 총평·결과 전달</a>
       </div>
     </section>
 
+    <!-- 1.5 접이식 2x Retina 실제 화면 미리보기 -->
+    <details class="visual-tour" id="visualTour">
+      <summary>
+        <span>시작 전 30초 화면 둘러보기 (실제 고해상도 화면 7장 · 눌러서 확대)</span>
+        <span class="summary-hint">화면 미리보기 열기 ▾</span>
+      </summary>
+      <div class="tour-body">
+        <div class="space-tabs" role="tablist" aria-label="크리딜 주요 화면 미리보기">
+          <button class="space-tab" type="button" role="tab" data-tab="home" aria-selected="true">홈 (4대 업무)</button>
+          <button class="space-tab" type="button" role="tab" data-tab="dealcards" aria-selected="false">딜카드</button>
+          <button class="space-tab" type="button" role="tab" data-tab="im" aria-selected="false">제안서(IM)</button>
+          <button class="space-tab" type="button" role="tab" data-tab="newsletter" aria-selected="false">부동산뉴스</button>
+          <button class="space-tab" type="button" role="tab" data-tab="inbox-trends" aria-selected="false">고객 소통·시장동향</button>
+          <button class="space-tab" type="button" role="tab" data-tab="mobile" aria-selected="false">모바일 화면</button>
+        </div>
+
+        <div class="space-panel active" data-panel="home">
+          <p class="space-caption">로그인 직후 <strong>부동산뉴스 · 딜카드 · 제안서(IM) · 고객 소통</strong> 4개 업무 카드와 하단 1줄 진행 바만 단정하게 표시됩니다.</p>
+          <button class="shot-btn" type="button" data-caption="크리딜 홈 화면 — 4대 업무 카드와 상단 글자 크기 조절(가- / 표준 / 가+)">
+            <img data-rel="/uat/assets/uat-10/01-home-desktop.webp?v=2x5" src="/uat/assets/uat-10/01-home-desktop.webp?v=2x5" alt="크리딜 홈 화면 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="dealcards">
+          <p class="space-caption">왼쪽에 거친 메모를 넣으면 연락처·지번·건물명이 <strong>자동 가림</strong>으로 분리되고, 오른쪽 미리보기가 실제 고객 화면과 똑같이 표시됩니다.</p>
+          <button class="shot-btn" type="button" data-caption="딜카드 작업실 — 원본 메모 자동 가림 칩과 우측 카톡·고객 화면 미리보기">
+            <img data-rel="/uat/assets/uat-10/02-dealcards-desktop.webp?v=2x5" src="/uat/assets/uat-10/02-dealcards-desktop.webp?v=2x5" alt="딜카드 작업실 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="im">
+          <p class="space-caption"><strong>주소 · 임대 · 장점 · 사진</strong> 4줄 접이식 편집과 <strong>공개: 상세 ▾</strong> 설정으로 모바일 웹 제안서와 발표자료(PPTX·PDF)를 함께 만듭니다.</p>
+          <button class="shot-btn" type="button" data-caption="제안서(IM) 작업실 — 4줄 접이식 편집, 공개 범위 설정, 실투자 수익률(렌트프리 반영 병기)">
+            <img data-rel="/uat/assets/uat-10/03-im-workspace-desktop.webp?v=2x5" src="/uat/assets/uat-10/03-im-workspace-desktop.webp?v=2x5" alt="제안서 작업실 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="newsletter">
+          <p class="space-caption">최상단 <strong>표지 제목</strong>과 <strong>AI 초안</strong>으로 권역 브리핑을 구성하고, 오른쪽 고객 화면 미리보기를 눌러 제목·한 줄 부제·본문을 바로 다듬습니다.</p>
+          <button class="shot-btn" type="button" data-caption="부동산뉴스 작업실 — 표지 제목, AI 초안, 우측 고객 화면 미리보기">
+            <img data-rel="/uat/assets/uat-10/04-newsletter-desktop.webp?v=2x5" src="/uat/assets/uat-10/04-newsletter-desktop.webp?v=2x5" alt="부동산뉴스 작업실 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="inbox-trends">
+          <p class="space-caption">상세자료 요청을 <strong>10초 취소 안전망</strong>과 함께 승인하고, 작업실 우측 <strong>[시장동향] 서랍</strong>에서 확정 30일 실거래 카드를 바로 넣습니다.</p>
+          <div class="dual-shot-grid">
+            <button class="shot-btn" type="button" data-caption="고객 소통 — 실명 열람 승인 버튼과 익명 열람 구분, 상담 메모">
+              <img data-rel="/uat/assets/uat-10/05-inbox-desktop.webp?v=2x5" src="/uat/assets/uat-10/05-inbox-desktop.webp?v=2x5" alt="고객 소통 화면 미리보기" />
+              <span class="zoom-chip">확대</span>
+            </button>
+            <button class="shot-btn" type="button" data-caption="우측 시장동향 서랍 — 확정 30일 실거래·임대·금리 수치와 원클릭 [넣기]">
+              <img data-rel="/uat/assets/uat-10/06-trends-desktop.webp?v=2x5" src="/uat/assets/uat-10/06-trends-desktop.webp?v=2x5" alt="시장동향 서랍 미리보기" />
+              <span class="zoom-chip">확대</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-panel" data-panel="mobile">
+          <p class="space-caption">스마트폰(폭 390px) 및 <strong>아주 크게</strong> 글자 모드에서도 가로 잘림 없이 위아래 한 방향으로 편하게 조작됩니다.</p>
+          <div class="mobile-shot-box">
+            <button class="shot-btn" type="button" data-caption="모바일 홈 화면 (390×844) — 큰 글씨 조절과 한 손 터치 동선">
+              <img data-rel="/uat/assets/uat-10/07-home-mobile.webp?v=2x5" src="/uat/assets/uat-10/07-home-mobile.webp?v=2x5" alt="모바일 홈 화면 미리보기" />
+              <span class="zoom-chip">크게 보기</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </details>
+
     <!-- 2. 검증용 실전 기준 매물 -->
     <section class="card">
-      <h2>2. 함께 쓸 검증용 매물 (복사 버튼 한 번이면 끝납니다)</h2>
-      <p class="lead">실제 건축물대장과 임대료 합계가 검증된 공통 기준 매물 1건으로 통일했습니다.</p>
+      <h2>2. 공통 검증용 매물 키트 (복사 버튼 한 번으로 붙여넣기)</h2>
+      <p class="lead">세 분이 같은 기준으로 비교하실 수 있도록 건축물대장·층별 임대료·소유주 비공개 번호까지 포함된 검증용 매물 메모를 준비했습니다. (서교석 대표님께서는 본인 실매물로 시험하셔도 좋습니다.)</p>
       <div class="kit-box">
         <p class="kit-meta">
-          <strong>동교동 THE.PARK빌딩</strong> · 서울시 마포구 동교동 189-6 · 매매 희망가 <strong>77억 원</strong><br />
-          대지 137.20㎡ (41.50평) / 연면적 426.11㎡ (128.90평) · 보증금 <strong>2억 2,000만 원</strong> · 월 임대료 합계 <strong>1,817만 원</strong> (6개 호실 전층 만실, B1·B2 통합계약)
+          <strong>동교동 더파크빌딩</strong> · 서울시 마포구 동교동 189-6 · 매매 희망가 <strong>77억 원</strong><br />
+          대지 137.20㎡ (41.50평) / 연면적 426.11㎡ (128.90평) · 보증금 <strong>2억 2,000만 원</strong> · 월 임대료 합계 <strong>1,817만 원</strong> (6개 호실 만실, B1·B2 통합계약 · 가상 소유주 연락처 포함)
         </p>
         <div class="btn-row">
           <button type="button" class="btn btn-primary" id="copyMemoBtn">실전 매물 메모 복사</button>
-          <button type="button" class="btn" id="copyTsvBtn">층별 렌트롤(TSV) 복사</button>
-          <button type="button" class="btn" id="copyRfNoteBtn">렌트프리 예시 복사 (24개월/2개월)</button>
+          <button type="button" class="btn" id="copyTsvBtn">층별 임대현황 표 복사</button>
+          <button type="button" class="btn" id="copyRfNoteBtn">렌트프리 예시 복사 (연 1개월)</button>
         </div>
       </div>
-      <p class="lead" style="margin:10px 0 0;font-size:0.84em;">
-        빨간펜으로 그림을 그릴 필요는 없습니다. 아래 항목마다 <strong>[좋음 / 다듬기 / 오류]</strong>를 누르고, 불편했다면 <strong>증상 칩</strong>과 한 줄 메모만 남겨 주세요.
+      <p class="lead" style="margin:10px 0 0;font-size:0.85em;">
+        각 항목을 눌러 보신 뒤 <strong>[좋음 / 다듬기 / 오류]</strong>만 선택해 주세요. 어색하거나 막힌 곳이 있을 때만 아래 증상 칩과 한 줄 메모를 남겨 주시면 됩니다.
       </p>
     </section>
 
@@ -532,34 +1014,71 @@
     <section class="card" id="sec-submit">
       <div class="section-head">
         <div>
-          <span class="section-badge">STEP 7 · 마무리</span>
-          <h2 style="margin:0;">영역별 체감 만족도 및 결과 보내기</h2>
+          <span class="section-badge">STEP 7 · 종합 평가 및 전달</span>
+          <h2 style="margin:0;">산출물 발송 준비도 · 만족도 · 한 줄 의견 보내기</h2>
         </div>
       </div>
-      <p class="lead">각 영역을 1점(사용하기 어려움)부터 5점(고객에게 바로 보여줘도 됨) 사이로 가볍게 눌러 주세요.</p>
+
+      <p style="font-weight:800;font-size:0.95em;margin:0 0 6px;">오늘 확인하신 산출물(딜카드 · 제안서 · 부동산뉴스)을 실제 매수 고객께 보내실 수 있겠습니까?</p>
+      <div class="choice-grid" id="sendIntentGrid">
+        <button type="button" class="choice-btn" data-intent="바로 고객께 보낼 수 있음">바로 고객께 보낼 수 있음</button>
+        <button type="button" class="choice-btn" data-intent="조금 다듬으면 보낼 수 있음">조금 다듬으면 보낼 수 있음</button>
+        <button type="button" class="choice-btn" data-intent="아직 더 손봐야 함">아직 더 손봐야 함</button>
+      </div>
+
+      <p class="lead">각 영역을 1점(쓰기 어렵다)부터 5점(고객에게 바로 보여줘도 좋다) 사이로 가볍게 눌러 주세요.</p>
       <div class="rating-grid" id="ratingGrid"></div>
 
       <div style="margin-top:14px;">
-        <label for="overallComment" style="display:block;font-weight:800;font-size:0.92em;margin-bottom:6px;">
-          가장 먼저 고쳤으면 하는 점 1~2가지 (선택)
+        <label for="redpenCopy" style="display:block;font-weight:800;font-size:0.92em;margin-bottom:6px;">
+          어색했던 문장이나 표기 → 이렇게 고치면 더 자연스러움 (선택)
         </label>
-        <textarea id="overallComment" class="note-input" rows="3" placeholder="예: 모바일에서 글자가 작거나 헷갈렸던 버튼, 말투가 어색했던 뉴스레터 문구 등"></textarea>
+        <textarea id="redpenCopy" class="note-input" rows="2" placeholder="예: 뉴스 제목의 ‘~한 축 차지’보다 ‘외국인 카드 매출 33% 돌파’처럼 숫자가 바로 보이면 좋겠음"></textarea>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label for="overallComment" style="display:block;font-weight:800;font-size:0.92em;margin-bottom:6px;">
+          가장 먼저 개선했으면 하는 점 또는 좋았던 점 1~2가지 (선택)
+        </label>
+        <textarea id="overallComment" class="note-input" rows="3" placeholder="예: 미리보기를 바로 눌러 고치는 기능이 편했음 / 모바일에서 ○○ 버튼 위치를 찾기 어려웠음"></textarea>
       </div>
 
       <div class="btn-row" style="margin-top:14px;">
         <button type="button" class="btn btn-primary" id="sendServerBtn">결과 요약 서버로 바로 보내기</button>
-        <button type="button" class="btn btn-dark" id="copyReportBtn">카톡 전달용 요약 복사</button>
+        <button type="button" class="btn btn-dark" id="copyReportBtn">카톡·이메일 전달용 요약 복사</button>
         <button type="button" class="btn" id="downloadMdBtn">결과 파일(.md) 저장</button>
       </div>
       <p id="sendStatus" style="font-size:0.88em;font-weight:700;color:var(--ok);margin:10px 0 0;"></p>
 
       <div style="margin-top:14px;">
-        <label for="reportPreview" style="display:block;font-weight:800;font-size:0.85em;color:var(--muted);margin-bottom:6px;">자동 생성된 점검 결과 요약 (복사·저장 내용)</label>
+        <label for="reportPreview" style="display:block;font-weight:800;font-size:0.85em;color:var(--muted);margin-bottom:6px;">자동 생성된 점검 결과 요약 (복사·전송 내용 미리보기)</label>
         <textarea id="reportPreview" class="result-pre" readonly></textarea>
       </div>
     </section>
 
-    <p class="footer-note">CREDEAL Unified Click-Through UAT Guide v1.0 · 개인정보(고객 전화·이메일·실제 계약서)는 메모에 적지 말아 주세요.</p>
+    <p class="footer-note">크리딜(credeal.net) 3인 통합 클릭스루 점검 가이드 v2.0 · 실제 고객의 개인 연락처나 민감 계약 정보는 메모란에 적지 말아 주세요.</p>
+  </div>
+
+  <!-- Presentation Lightbox v2 -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="lightbox-bar">
+      <div class="lightbox-meta">
+        <span id="lbCounter" class="lb-counter">1 / 7</span>
+        <span id="lightboxTitle" class="lightbox-title">화면 확대 보기</span>
+      </div>
+      <div class="lb-controls">
+        <button id="lbPrev" class="lb-btn" type="button">← 이전</button>
+        <button id="lbNext" class="lb-btn" type="button">다음 →</button>
+        <button class="lb-btn lb-zoom is-active" type="button" data-zoom="1">맞춤</button>
+        <button class="lb-btn lb-zoom" type="button" data-zoom="1.5">150%</button>
+        <button class="lb-btn lb-zoom" type="button" data-zoom="2">200%</button>
+        <button id="lightboxClose" class="lb-btn" type="button">닫기 ✕</button>
+      </div>
+    </div>
+    <div id="lightboxStage" class="lightbox-stage">
+      <img id="lightboxImg" src="" alt="" />
+    </div>
+    <div class="lightbox-foot">이미지 클릭·마우스 휠로 확대/축소 · 확대 상태에서 드래그해 이동 · ←/→ 화면 넘김 · Esc 닫기</div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -569,9 +1088,50 @@
       const STORAGE_PREFIX = "credeal-unified-uat-v1:";
       const BASE_ORIGIN = "https://www.credeal.net";
 
+      // Resolve relative screenshot assets cleanly even when opened locally as file://
+      if (location.protocol === "file:") {
+        document.querySelectorAll("img[data-rel]").forEach((img) => {
+          img.src = BASE_ORIGIN + img.getAttribute("data-rel");
+        });
+      }
+
+      const ROLE_CONFIG = {
+        "서교석": {
+          title: "서교석 대표님 맞춤 점검 안내 (현업 중개인 · 실무 효율 & 고객 발송 품질)",
+          bullets: [
+            "로그인 계정: 기존 .com 계정이 아닌 안내드린 <strong>.net 대표 계정</strong>으로 로그인해 주세요. (법정 사무소 필수 5항목이 이미 완료되어 있습니다.)",
+            "중점 확인: ① 거친 매물 메모를 넣었을 때 지번·소유주 번호가 안전하게 가려지는지, ② 제안서(IM)와 발표자료(PPTX)를 손대지 않고 매수 고객께 바로 보내실 만한지, ③ 부동산뉴스 문체가 전문 중개인 브리핑처럼 자연스러운지 봐 주세요.",
+            "본인 실매물 1건으로 바로 시험해 보시려면 아래 <strong>[내 실매물 전용 점검서 열기]</strong>를 이용하셔도 됩니다."
+          ],
+          priorities: ["D1", "D2", "D3", "I1", "I3", "I4", "I5", "N3"],
+          extraLinkUrl: BASE_ORIGIN + "/uat/gyoseok-broker-real-listing-uat-v1.html",
+          extraLinkLabel: "서교석 대표님 전용 실매물 점검서 열기 ↗"
+        },
+        "이상덕": {
+          title: "이상덕 테스터님 맞춤 점검 안내 (기획 · 무마찰 UX 흐름 · 공개 경계 & 모바일 큰 글씨)",
+          bullets: [
+            "로그인 계정: 기존 안내드린 계정으로 바로 로그인하시면 법정 필수 5항목과 기존 작업본이 준비되어 있습니다.",
+            "중점 확인: ① 홈 4대 업무 카드 + 우측 단일 [시장동향] 서랍 동선의 일관성, ② 오른쪽 미리보기 클릭 즉시 수정 및 노란 [확인 권장] 배지의 직관성, ③ 제안서 [공개: 상세 ▾] ↔ [동까지만 비공개] 전환 반영과 고객 소통 10초 승인 취소 안전망, ④ 모바일·[아주 크게] 글자 모드에서 잘림이 없는지 집중 점검해 주세요."
+          ],
+          priorities: ["U1", "U3", "D2", "D3", "I1", "I4", "I5", "N2", "B1", "T2"],
+          extraLinkUrl: BASE_ORIGIN + "/uat/credeal-uat10-intro-guide.html",
+          extraLinkLabel: "10인 파일럿 소개 안내서 함께 보기 ↗"
+        },
+        "이상은": {
+          title: "이상은 테스터님 맞춤 점검 안내 (총괄 · 사실 무결성 · 화면 일치 & 진화 피드백)",
+          bullets: [
+            "중점 확인: ① 편집기 ↔ 미리보기 ↔ 실제 고객 링크(딜카드 · 웹 제안서 · 발표자료 · 뉴스 독자 화면)의 수치·문구 100% 일치 여부, ② 확정 30일 실거래와 수익률 명칭(실투자 수익률 · 렌트프리 반영 시 X%) 정합성, ③ 미리보기 인라인 수정 후 원복·저장 흐름을 점검합니다."
+          ],
+          priorities: ["D2", "I3", "I4", "I5", "N2", "N3", "T1"],
+          extraLinkUrl: "",
+          extraLinkLabel: ""
+        }
+      };
+
       const MEMO_TEXT = [
         "[매물명] THE.PARK Building (더파크빌딩)",
         "[소재지] 서울시 마포구 동교동 189-6 (도로명: 서울시 마포구 와우산로37길 9)",
+        "[소유주 비공개 메모] 박회장 02-555-0198 (직거래 주의 · 고객 노출 금지)",
         "[용도지역] 제2종 일반주거지역",
         "[대지면적] 137.20㎡ (41.50평) / [연면적] 426.11㎡ (128.90평)",
         "[규모/주용도] 지하 2층 ~ 지상 4층 (공원 기준 지하 1층 ~ 지상 5층) / 근린생활시설",
@@ -580,7 +1140,7 @@
         "[임대현황 요약] 전층 100% 만실. 총 보증금 2억 2,000만원 / 월 임대료 1,817만원 / 월 관리비 수입 124만원",
         "[핵심 투자포인트]",
         "1. 홍대 경의선 숲길 공원을 정면으로 접한 전층 근린생활시설 빌딩",
-        "2. 공부상 지하1~2층이 공원 레벨에서는 지상 1층·지하 1층으로 직접 진출입 (실질 사업용적률 310.58%)",
+        "2. 공부상 지하1~2층이 공원 레벨에서는 지상 1층·지하 1층으로 직접 진출입",
         "3. B1~1F 그랑핸드 등 우량 임차인 전층 만실 운영 중"
       ].join("\n");
 
@@ -588,138 +1148,148 @@
         "층\t호수\t용도\t임차인\t면적(㎡)\t면적(평)\t보증금(만원)\t월임대료(만원)\t월관리비(만원)\t만기일\t임대상태\t비고",
         "4F\t401호\t2종근생\t돌디 스튜디오\t57.67\t17.45\t3000\t190\t17.5\t2026-12-01\t임대중\t공원기준 5F",
         "3F\t301호\t2종근생\t연을담다 미용실\t57.67\t17.45\t2000\t231\t10\t2027-10-05\t임대중\t공원기준 4F",
-        "2F\t201호\t1종근생\t마음쉼표 정신건강의학과\t78.96\t23.89\t3000\t309\t23\t2027-01-19\t임대중\t공원기준 3F",
+        "2F\t201호\t1종근생\t마음쉼표 의원\t78.96\t23.89\t3000\t309\t23\t2027-01-19\t임대중\t연 1개월 렌트프리",
         "1F\t101호\t2종근생\t그랑핸드\t65.96\t19.95\t3000\t315\t23\t2026-08-08\t임대중\t공원기준 2F",
         "B1F\tB101호\t1종근생\t그랑핸드 (B1~B2 통합)\t77.24\t23.36\t11000\t772\t50\t2027-01-19\t임대중\t공원기준 1F (합산)",
         "B2F\tB201호\t1종근생\t그랑핸드 (B1 통합포함)\t88.61\t26.80\t0\t0\t0\t2027-01-19\t임대중\tB1에 금액합산"
       ].join("\n");
 
-      const RF_NOTE = "계약기간 24개월 / 렌트프리 2개월 (예: 월세 309만 원 → 실질 월 283.3만 원)";
+      const RF_NOTE = "연 1개월 렌트프리 (예: 2층 월세 309만 원 적용 시 렌트프리 반영 수익률 자동 병기)";
 
-      const SYMPTOMS = ["글자 안 보임", "값 입력 불가", "화면 멈춤", "수치 이상", "문장 어색", "기타"];
+      const SYMPTOMS = ["글자·버튼 잘림", "버튼 찾기 어려움", "화면 불일치", "수치·단위 이상", "문장 어색함", "속도·멈춤"];
 
       const SECTIONS = [
         {
           id: "sec-ux",
-          badge: "STEP 1 · 공통 UI/UX",
-          title: "① 홈 화면 · 글자 가독성 · 사용법 안내",
-          desc: "처음 열었을 때 답답하지 않고, 길을 잃지 않는지 확인합니다.",
+          badge: "STEP 1 · 공통 홈 · 큰 글씨",
+          title: "① 홈 4대 업무 공간 · 글자 크기 · 모바일 가독성",
+          desc: "처음 열었을 때 군더더기 없이 무엇을 누를지 3초 안에 들어오는지 확인합니다.",
           linkLabel: "중개사 홈 열기 ↗",
           linkUrl: BASE_ORIGIN + "/broker",
           items: [
             {
               id: "U1",
-              title: "홈 4대 업무 카드 첫인상과 속도",
-              action: "홈을 새로고침해 보세요. 가운데 4대 업무 카드(부동산뉴스 · 딜카드 · 제안서(IM) · 고객 소통)와 하단 1줄 이어쓰기·메모 바를 훑어봅니다.",
-              expect: "2~3초 안에 열리고, 불필요한 부제나 내부 관리 기호가 보이지 않습니다."
+              title: "홈 4대 업무 카드 첫인상과 상단 글자 크기 조절",
+              action: "홈에서 4대 업무 카드(부동산뉴스 · 딜카드 · 제안서(IM) · 고객 소통)와 상단 [가- / 표준 / 가+] 글자 크기 버튼을 눌러 봅니다.",
+              expect: "불필요한 홍보 문구나 영어 내부 용어 없이 깔끔하게 열리고, [가+]로 ‘아주 크게’까지 키워도 글자가 겹치지 않습니다."
             },
             {
               id: "U2",
-              title: "상단 [사용법] 서랍 가독성",
-              action: "오른쪽 위 [사용법]을 열고, [핵심 3단계 · 자주 묻는 질문 · 용어 안내] 탭을 눌러 봅니다.",
-              expect: "배경과 글자 대비가 선명해 흰 배경에 흰 글씨로 사라지는 문장이 없습니다."
+              title: "상단 [사용법] 안내 서랍과 내 프로필 5항목",
+              action: "오른쪽 위 [사용법]을 열어 안내를 확인하고, [설정]에서 사무소 법정 필수 5항목(상호·대표자·등록번호·소재지·연락처)을 훑어봅니다.",
+              expect: "글자 대비가 또렷하고, 서랍을 열었을 때 다른 패널과 겹치지 않고 한 번에 하나씩만 깔끔하게 열립니다."
             },
             {
               id: "U3",
-              title: "모바일·작은 창 화면 깨짐 점검",
-              action: "스마트폰(또는 좁은 창)에서 메뉴와 버튼이 눌리는지 확인합니다.",
-              expect: "화면이 옆으로 밀리거나, 하단 버튼이 알림 창에 가려지지 않습니다."
+              title: "모바일 · 작은 창(390px) 및 큰 글씨 화면 무절단",
+              action: "스마트폰(또는 좁은 창)에서 홈과 작업실을 열어 [아주 크게] 글자 크기로 바꿔 위아래로 스크롤해 봅니다.",
+              expect: "화면이 좌우로 밀리지 않고, 하단 주행동 파란 버튼이 잘리거나 가려지지 않습니다."
             }
           ]
         },
         {
           id: "sec-dc",
-          badge: "STEP 2 · 딜카드",
-          title: "② 딜카드 작성 · 미리보기 · 공개 링크",
-          desc: "비공개 메모가 안전하게 가려지고, 중개인이 본 화면과 고객이 본 화면이 같은지 확인합니다.",
+          badge: "STEP 2 · 블라인드 딜카드",
+          title: "② 딜카드 자동 가림 · 미리보기 클릭 수정 · 고객 화면 일치",
+          desc: "비공개 정보가 안전하게 가려지고, 미리보기와 실제 고객 링크 화면이 똑같은지 확인합니다.",
           linkLabel: "딜카드 열기 ↗",
           linkUrl: BASE_ORIGIN + "/broker/w/dealcards",
           items: [
             {
               id: "D1",
-              title: "메모 붙여넣기 및 안내 토스트",
-              action: "위에서 복사한 [실전 매물 메모]로 새 딜카드를 만들어 보세요.",
-              expect: "완료 알림이 화면 상단 가운데에 2~3초 떴다가 사라지며 작업을 가리지 않습니다."
+              title: "실전 메모 붙여넣기와 비공개 정보 [자동 가림] 칩",
+              action: "위 [실전 매물 메모 복사]를 붙여 넣어 딜카드 초안을 만든 뒤, 메모 아래 어두운 [자동 가림] 칩(연락처·지번·건물명)을 확인합니다.",
+              expect: "박회장 연락처(02-555-0198)·지번(189-6)·건물명(더파크빌딩)·상호(그랑핸드)가 공개 카드에서 자동으로 빠집니다."
             },
             {
               id: "D2",
-              title: "편집기 · 확인 모달 · 공개 링크(/dc/) 일치",
-              action: "오른쪽 [받는 화면], [카톡으로 보낼 카드 확인하기], 실제 링크를 나란히 비교합니다.",
-              expect: "4칸 제원(지역·용도·면적·가격대)과 상태 배지(수정본 반영 전 / 고객 화면과 동일)가 서로 일치합니다."
+              isNew: true,
+              title: "미리보기 클릭 즉시 수정 · [확인 권장] 배지 · 공개 링크(/dc/) 일치",
+              action: "오른쪽 미리보기 카드의 제목이나 포인트를 직접 클릭해 한 글자 고쳐 보고, [카톡으로 보낼 카드 확인하기] → 공개 링크(/dc/)를 열어 비교합니다. (가격을 비워 보면 ‘확인 권장 · 가격 미기재’ 안내가 뜨는지도 확인해 보세요.)",
+              expect: "미리보기에서 바로 문구를 고칠 수 있고, 미리보기의 4칸 제원·버튼(전화로 물어보기 / 제안서 요청)·법정 표시사항이 실제 /dc/ 화면과 똑같습니다."
             },
             {
               id: "D3",
-              title: "법정 표시사항 정렬과 비공개 보호",
-              action: "공개 화면 하단의 상호·대표자·등록번호·소재지·연락처와 본문을 확인합니다.",
-              expect: "등록번호와 전화번호가 한 줄로 깔끔하게 보이고, 지번(189-6)·소유주 연락처가 노출되지 않습니다."
+              title: "짙은 남색 전송 전 확인 창과 법정 표시사항 정렬",
+              action: "[카톡으로 보낼 카드 확인하기] 어두운 확인 창에서 제외 항목을 확인하고, 공개 화면 하단 법정 표시 5항목과 [제안서 요청] 버튼을 확인합니다.",
+              expect: "지번·정확한 매매가(77억)·소유주 번호 유출이 0건이고, 모바일 큰 글씨에서도 버튼과 등록번호가 깔끔하게 정렬됩니다."
             },
             {
               id: "D4",
-              title: "삭제 후 복귀 흐름",
-              action: "불필요한 임시 카드 1건을 삭제해 보세요. (실매물은 건드리지 마세요.)",
-              expect: "‘이 매물을 찾을 수 없습니다’ 같은 엉뚱한 경고 없이 다음 카드로 자연스럽게 이동합니다."
+              title: "임시 카드 삭제 후 자연스러운 목록 복귀",
+              action: "상단 [복제·삭제 ▾]에서 시험용 임시 카드 1건을 삭제해 봅니다. (보유 중이신 기존 실매물 카드는 삭제하지 마세요.)",
+              expect: "오류 페이지로 튕기지 않고 다음 카드 또는 목록으로 매끄럽게 이어집니다."
             }
           ]
         },
         {
           id: "sec-im",
-          badge: "STEP 3 · 제안서(IM)",
-          title: "③ 제안서(IM) 연결 · 렌트롤 · 렌트프리 · 산출물 품질",
-          desc: "딜카드 정보가 끊김 없이 넘어오고, 모바일에서도 숫자를 편하게 고칠 수 있는지 확인합니다.",
+          badge: "STEP 3 · 제안서(IM) · 발표자료",
+          title: "③ 제안서(IM) 연결 · 소유주 번호 보호 · 공개 범위 · PPTX",
+          desc: "딜카드 제원이 다시 입력 없이 이어지고, 공개 범위 스위치와 수익률·발표자료가 정확한지 확인합니다.",
           linkLabel: "제안서(IM) 열기 ↗",
           linkUrl: BASE_ORIGIN + "/broker/w/im",
           items: [
             {
               id: "I1",
-              title: "딜카드 → 제안서(IM) 자동 연결",
-              action: "딜카드 아래 [제안서(IM) 만들기 →] 버튼을 눌러 넘어갑니다.",
-              expect: "빈 화면이 열리지 않고 주소·메모가 그대로 이어지며, 목록에 ‘날짜 없음’ 항목이 쌓이지 않습니다."
+              title: "딜카드 → 제안서(IM) 무재입력 연결 (4줄 접이식)",
+              action: "딜카드 우측 [이 매물로 제안서(IM) 만들기 →]를 눌러 이동한 뒤, [주소 · 임대 · 장점 · 사진] 4줄 접이식 항목에 제원이 채워졌는지 확인합니다.",
+              expect: "주소·희망가·면적을 다시 치지 않아도 그대로 이어지고, 한 번에 필요한 한 줄만 펼쳐 깔끔하게 편집됩니다."
             },
             {
               id: "I2",
-              title: "렌트롤 입력 · [미확인] 해제 안내",
-              action: "[2. 임대현황]에서 호실을 하나씩 눌러 보고, B2 통합계약(0원) 처리도 확인합니다.",
-              expect: "미확인 호실이면 [임대 중으로 바꾸고 입력] 안내가 뜨고, B2 0원을 공실로 오해하지 않습니다."
+              title: "임대현황 1클릭 정리 ([전세로 확정] / [미확인으로 전환])",
+              action: "[임대] 줄을 펼쳐 층별 임대료를 확인하거나, 보증금만 넣고 월세를 비운 호실에서 상단 복구 버튼([전세로 확정] 또는 [미확인으로 전환])을 눌러 봅니다.",
+              expect: "막다른 오류 대신 클릭 한 번으로 전세·미확인·통합계약(0원)이 정직하게 정리되고 [되돌리기]도 바로 동작합니다."
             },
             {
               id: "I3",
-              title: "렌트프리(개월) 실질 월 임대료 계산",
-              action: "임대 중 호실의 [렌트프리 반영]에 계약 24개월·렌트프리 2개월을 넣어 봅니다.",
-              expect: "실질 월 임대료와 연 환산 감액 금액이 바로 계산되며 화면이 멈추지 않습니다."
+              title: "실투자 수익률 대표 표기 및 렌트프리 반영 수익률 병기",
+              action: "호실 비고에 ‘연 1개월 렌트프리’를 넣거나 위 [층별 임대현황 표]를 적용한 뒤 표지와 수익 분석의 숫자를 확인합니다.",
+              expect: "대표 수익률은 ‘실투자 수익률’로 통일되고 바로 아래 한 줄로 ‘렌트프리 반영 시 X%’가 어색한 내부 문구 없이 깔끔하게 계산됩니다."
             },
             {
               id: "I4",
-              title: "IM 산출물(웹 미리보기) 품질",
-              action: "핵심 장점·면적·수익률을 실제 고객에게 보낸다는 마음으로 읽어 봅니다.",
-              expect: "승강기 0대 명시, 수치 단위(㎡/평/만 원) 일치, 어색한 기계 번역투가 없습니다."
+              isNew: true,
+              title: "고객 공개 범위([공개: 상세 ▾] ↔ [동까지만 비공개]) 및 소유주 연락처 보호",
+              action: "기본 [공개: 상세] 상태에서 [승인 고객용 링크 복사]로 새 시크릿 창에서 열어 지번·지적도는 보이고 소유주 연락처(02-555-0198)는 숨겨지는지 본 뒤, [공개: 동까지만]으로 바꾸고 [다시 올리기] 후 같은 고객 링크를 새로고침해 봅니다.",
+              expect: "기본 상태에서도 직거래 방지를 위해 소유주 연락처는 숨겨지고, ‘동까지만’으로 다시 올리면 전달된 고객 링크에서도 지번·건물명·지적도·임차 상호가 즉시 가려집니다."
+            },
+            {
+              id: "I5",
+              isNew: true,
+              title: "미리보기 클릭 수정(화면 흔들림 없음) · 발표자료(PPTX·PDF) 완성도",
+              action: "오른쪽 [모바일 IM] 미리보기 표지 제목을 눌러 바로 고쳐 보고(바깥 화면이 위아래로 튀지 않는지 확인), [발표자료 9면] 탭과 [PPTX · PDF 발표자료 받기]로 실제 파일을 열어 봅니다.",
+              expect: "표지 클릭 시 화면 점프 없이 그 자리에서 고쳐지고, 슬라이드 미리보기 카드의 용도지역 등이 말줄임표로 잘리지 않으며 PPTX 지면이 고객 브리핑용으로 단정합니다."
             }
           ]
         },
         {
           id: "sec-nl",
           badge: "STEP 4 · 부동산뉴스",
-          title: "④ 부동산뉴스 · 표지 제목 · AI 초안 · 산출물 품질",
-          desc: "단일 지면 편집기와 생성된 일간·주간·월간 뉴스의 카피 품질을 확인합니다.",
+          title: "④ 부동산뉴스 · 부제 일치 · 미리보기 수정 · [확인 권장] 배지",
+          desc: "편집창과 미리보기가 100% 같고, 경제지 1면 수준으로 자연스럽게 읽히는지 확인합니다.",
           linkLabel: "부동산뉴스 열기 ↗",
           linkUrl: BASE_ORIGIN + "/broker/w/newsletter?tab=list",
           items: [
             {
               id: "N1",
-              title: "저장 오류·과잉 경고 해소 확인",
-              action: "일간·주간·월간 호를 차례로 열고 [제목] → [내용] → [공유 준비] 단계로 이동합니다. (실제 발송은 잠겨 있습니다.)",
-              expect: "건수 불일치 오탐 경고나 ‘저장 안 됨’ 배너 없이 매끄럽게 전환됩니다."
+              title: "권역 초안 열기 및 [제목 → 내용 → 공유 준비] 흐름",
+              action: "열려 있는 오늘의 권역 초안을 보거나(왼쪽 [내 부동산뉴스 ▶]에 저장본이 없어도 상단 [바꾸기 ▾]에서 권역·주기를 골라 [전체 초안 쓰기]로 바로 생성 가능), [제목] → [내용] → [공유 준비] 순서로 이동해 봅니다.",
+              expect: "‘저장 안 됨’ 같은 불필요한 경고 없이 부드럽게 전환되고, 구독 안내도 현재 발송 상태에 맞게 정직하게 안내됩니다."
             },
             {
               id: "N2",
-              title: "표지 제목 최상단 배치 및 AI 초안 접힘·펼침",
-              action: "[제목] 화면 최상단의 [표지 제목] 입력칸과 아래 [AI 초안 · 다시 쓰기 ▾]의 거래 온도·말투 설정, [내용] 화면의 이슈 카드·출처 배지 일치를 확인합니다.",
-              expect: "표지 제목을 바로 고칠 수 있고, 출처 매체명과 기준일이 명확합니다."
+              isNew: true,
+              title: "한 줄 부제 일치 · 미리보기 클릭 즉시 수정 · [확인 권장] 주의 배지",
+              action: "[내용] 단계에서 각 이슈 카드의 제목·한 줄 부제·상세 해설이 오른쪽 [고객 화면 미리보기]와 똑같이 나오는지 보고, 오른쪽 미리보기에서 제목·부제·본문을 직접 눌러 고쳐 봅니다. (노란 [확인 권장] 배지가 있는 카드가 있다면 [확인함]을 눌러 해제해 보세요.)",
+              expect: "편집창과 미리보기의 부제·본문이 빠짐없이 일치하며, 미리보기에서 바로 고치고 원복할 수 있어 검수 시간이 크게 줄어듭니다."
             },
             {
               id: "N3",
-              title: "뉴스 산출물 품질 (고객 발송 가능 수준)",
-              action: "표지 제목, 핵심 브리핑(1~3줄), 이슈 카드 본문·출처·수치를 직접 소리 내어 읽어 봅니다.",
-              expect: "경제지 1면처럼 읽히고 천 단위 쉼표(2,000억 원), 매체명, 쉬운 용어가 자연스럽습니다."
+              title: "뉴스 헤드라인 · 브리핑 · 본문 문체 품질 (독자 화면 포함)",
+              action: "표지 제목, 핵심 브리핑(1~3줄), 각 카드 본문(완결된 경어체 해설)과 매체·날짜 출처를 소리 내어 읽어 보고 공개 독자 화면도 열어 봅니다.",
+              expect: "‘(톤 불변)’·‘(0~6% 축)’·‘S08’ 같은 내부 기호가 전혀 없고, 50~70대 건물주·매수인이 경제지 부동산면처럼 신뢰하고 읽을 만한 완성도입니다."
             }
           ]
         },
@@ -727,71 +1297,90 @@
           id: "sec-inbox",
           badge: "STEP 5 · 고객 소통",
           title: "⑤ 고객 소통 · 열람 승인 · 10초 취소 안전망",
-          desc: "누가 자료를 봤고 어떤 요청이 들어왔는지 오해 없이 파악되는지 확인합니다.",
+          desc: "실명 자료 요청과 익명 열람이 명확히 구분되고, 실수로 승인해도 즉시 되돌릴 수 있는지 확인합니다.",
           linkLabel: "고객 소통 열기 ↗",
           linkUrl: BASE_ORIGIN + "/broker/w/inbox",
           items: [
             {
               id: "B1",
-              title: "열람 현황 · 실명 열람 승인 · 10초 취소 바",
-              action: "고객 소통 화면의 대기 요청([고객명 열람 승인] 직후 10초 취소 유예 바)·열람 기록·상담 메모 영역을 차례로 확인합니다.",
-              expect: "익명 열람 횟수와 실명 요청이 분명히 구분되고, 승인·취소·상담 메모 저장이 깔끔하게 동작합니다."
+              title: "실명 [열람 승인] · 10초 승인 취소 안전망 바 · 본인 열람 제외",
+              action: "고객 소통에서 승인 대기 요청이 있으면 [고객명 님 열람 승인]을 눌러 상단 10초 취소 유예 바와 [승인 취소] 동작을 확인합니다. (딜카드 공개 화면에서 시험 요청을 1건 남겨 보셔도 좋습니다.)",
+              expect: "승인 직후 10초 동안 바로 취소할 수 있어 안심되고, 중개인 본인이 열어 본 횟수는 익명 열람 수에 섞이지 않습니다."
             },
             {
               id: "B2",
-              title: "목록 전환 및 응답 안정성",
-              action: "서로 다른 항목을 번갈아 눌러 보고(또는 빈 목록 안내를 확인하고) 오류 메시지를 확인합니다.",
-              expect: "화면이 멈추거나 빈 에러 페이지로 튕기지 않으며 로딩이 매끄럽습니다."
+              title: "고객 목록 전환 · 빈 화면 안내 · 상담 메모 저장",
+              action: "왼쪽 [승인 대기 / 등록 고객 / 익명 열람] 필터를 눌러 보거나 상담 메모를 한 줄 저장해 봅니다.",
+              expect: "요청이 없을 때도 친절한 빈 화면 안내가 나오며, 멈춤이나 오류 없이 즉시 저장됩니다."
             }
           ]
         },
         {
           id: "sec-trends",
           badge: "STEP 6 · 시장동향 서랍",
-          title: "⑥ 작업실 우측 [시장동향] 서랍 · 확정 30일 점검",
-          desc: "확정 30일 실거래·임대·금리 수치가 정확히 표기되고, 클릭 한 번으로 업무 화면에 들어가는지 확인합니다.",
+          title: "⑥ 우측 [시장동향] 서랍 · 확정 30일 실거래 · 원클릭 [넣기]",
+          desc: "확정 30일 기준 권역 수치가 정직하게 표시되고, 작업 중인 뉴스·제안서에 바로 들어가는지 확인합니다.",
           linkLabel: "뉴스에서 [시장동향] 열기 ↗",
           linkUrl: BASE_ORIGIN + "/broker/w/newsletter",
           items: [
             {
               id: "T1",
-              title: "우측 [시장동향] 서랍 열기 · 확정 30일 숫자 표기",
-              action: "부동산뉴스 또는 제안서(IM) 작업실 우측 상단 [시장동향] 버튼을 눌러 서랍을 열고 권역을 바꿔 봅니다.",
-              expect: "확정 30일 기준 `1,424억 원`처럼 쉼표와 단위가 정확하고, 무거래 권역은 0원이 아닌 ‘거래 없음’으로 정직하게 표시됩니다."
+              title: "우측 [시장동향] 서랍 8대 권역 전환 · 확정 30일 숫자 정직성",
+              action: "작업실 우측 상단 [시장동향] 버튼을 눌러 서랍을 열고 강남·서초, 마포·홍대, 송파, 분당·판교 등 권역을 바꿔 봅니다.",
+              expect: "확정 30일 실거래 금액·평당가·금리·공실률의 쉼표와 출처가 명확하고, 거래가 없는 구간은 0원이 아니라 ‘거래 없음’으로 정직하게 표시됩니다."
             },
             {
               id: "T2",
-              title: "원클릭 [넣기] 및 [되돌리기] 연동",
-              action: "서랍 카드 우측의 [넣기] 또는 하단 [카톡 3줄 시황 복사]를 눌러 봅니다.",
-              expect: "왼쪽 보관함과 겹치지 않고 서랍 하나만 깔끔하게 열리며, 넣은 직후 [되돌리기]로 즉시 원복할 수 있습니다."
+              title: "단일 서랍 열림 · 원클릭 [넣기] 및 [되돌리기] · 카톡 3줄 복사",
+              action: "시장동향 카드 우측 [넣기]를 누른 뒤 바로 뜨는 [되돌리기]를 확인하고, 하단 [카톡 3줄 시황 복사]도 눌러 봅니다.",
+              expect: "왼쪽 보관함과 겹치지 않고 서랍 하나만 깔끔하게 열리며, 넣기와 되돌리기·3줄 시황 복사가 한 번에 동작합니다."
             }
           ]
         }
       ];
 
       const RATINGS = [
-        { id: "uiux", label: "전체 UI/UX · 가독성 · 속도" },
-        { id: "im", label: "딜카드 · 제안서(IM) 산출물 품질" },
-        { id: "nl", label: "부동산뉴스 카피·사실 품질" },
-        { id: "inbox", label: "고객 소통 (Inbox) 명확성" },
-        { id: "trends", label: "시장동향 (Trends) 활용성" }
+        { id: "uiux", label: "전체 화면 단순성 · 큰 글씨 가독성 · 속도" },
+        { id: "dc", label: "블라인드 딜카드 자동 가림 · 미리보기 일치" },
+        { id: "im", label: "제안서(IM) · 공개 범위 · 발표자료(PPTX) 완성도" },
+        { id: "nl", label: "부동산뉴스 문장 품질 · 미리보기 즉시 수정" },
+        { id: "inbox_trends", label: "고객 소통(10초 취소) · 시장동향 서랍 활용성" }
       ];
 
       const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
 
-      let currentTester = localStorage.getItem(STORAGE_PREFIX + "lastTester") || "";
-      let state = currentTester ? loadState(currentTester) : defaultState();
+      // URL query pre-selection (?tester=gyoseok | sangdeok | sangeun | 서교석 | 이상덕 | 이상은)
+      const PARAM_MAP = {
+        gyoseok: "서교석",
+        "서교석": "서교석",
+        sangdeok: "이상덕",
+        "이상덕": "이상덕",
+        sangeun: "이상은",
+        "이상은": "이상은"
+      };
+      const urlTesterRaw = new URLSearchParams(location.search).get("tester") || "";
+      const preselectedTester = PARAM_MAP[urlTesterRaw.trim().toLowerCase()] || PARAM_MAP[urlTesterRaw.trim()] || "";
 
-      function ensureTesterSelected() {
-        if (currentTester) return true;
-        showToast("먼저 위에서 점검하는 분을 선택해 주세요.");
-        document.getElementById("testerGrid")?.scrollIntoView({ behavior: "smooth", block: "center" });
-        return false;
+      let currentTester = preselectedTester || localStorage.getItem(STORAGE_PREFIX + "lastTester") || "";
+      let priorityOnly = false;
+      let state = currentTester ? loadState(currentTester) : defaultState();
+      if (preselectedTester) {
+        try { localStorage.setItem(STORAGE_PREFIX + "lastTester", preselectedTester); } catch {}
       }
 
       function defaultState() {
-        return { verdicts: {}, notes: {}, symptoms: {}, ratings: {}, overallComment: "" };
+        return {
+          verdicts: {},
+          notes: {},
+          symptoms: {},
+          ratings: {},
+          sendIntent: "",
+          redpenCopy: "",
+          overallComment: "",
+          largeFont: false
+        };
       }
+
       function loadState(name) {
         try {
           const raw = localStorage.getItem(STORAGE_PREFIX + name);
@@ -801,6 +1390,7 @@
           return defaultState();
         }
       }
+
       function saveState() {
         if (!currentTester) {
           updateSummary();
@@ -812,13 +1402,22 @@
         } catch {}
         updateSummary();
       }
+
+      function ensureTesterSelected() {
+        if (currentTester) return true;
+        showToast("먼저 1번에서 점검하시는 분 성함을 선택해 주세요.");
+        document.getElementById("testerGrid")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return false;
+      }
+
       function showToast(msg) {
         const el = document.getElementById("toast");
         el.textContent = msg;
         el.classList.add("show");
         clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => el.classList.remove("show"), 2000);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
       }
+
       async function copyToClipboard(text, okMsg) {
         try {
           await navigator.clipboard.writeText(text);
@@ -834,10 +1433,58 @@
         }
       }
 
+      function escapeAttr(str) {
+        return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function getRolePriorities() {
+        return (ROLE_CONFIG[currentTester] && ROLE_CONFIG[currentTester].priorities) || [];
+      }
+
+      function renderRoleBrief() {
+        const box = document.getElementById("roleBriefBox");
+        const cfg = ROLE_CONFIG[currentTester];
+        if (!cfg) {
+          box.classList.remove("visible");
+          box.innerHTML = "";
+          return;
+        }
+        box.classList.add("visible");
+        box.innerHTML = `
+          <div class="role-brief-head">
+            <strong>${cfg.title}</strong>
+          </div>
+          <ul>
+            ${cfg.bullets.map((b) => `<li>${b}</li>`).join("")}
+          </ul>
+          <div class="role-brief-actions">
+            <button type="button" class="filter-chip ${priorityOnly ? "active" : ""}" id="togglePriorityFilterBtn">
+              ${priorityOnly ? `전체 ${ALL_ITEMS.length}개 항목 모두 보기` : `중점 확인 항목(${cfg.priorities.length}개)만 모아 보기`}
+            </button>
+            ${cfg.extraLinkUrl ? `<a class="open-link" href="${cfg.extraLinkUrl}" target="_blank" rel="noopener noreferrer">${cfg.extraLinkLabel}</a>` : ""}
+          </div>
+        `;
+        const filterBtn = document.getElementById("togglePriorityFilterBtn");
+        if (filterBtn) {
+          filterBtn.addEventListener("click", () => {
+            priorityOnly = !priorityOnly;
+            renderRoleBrief();
+            renderSections();
+          });
+        }
+      }
+
       function renderSections() {
         const root = document.getElementById("sectionsRoot");
         root.innerHTML = "";
+        const priorities = new Set(getRolePriorities());
+
         SECTIONS.forEach((sec) => {
+          const visibleItems = priorityOnly
+            ? sec.items.filter((it) => priorities.has(it.id))
+            : sec.items;
+          if (visibleItems.length === 0) return;
+
           const card = document.createElement("section");
           card.className = "card";
           card.id = sec.id;
@@ -851,15 +1498,25 @@
               <a class="open-link" href="${sec.linkUrl}" target="_blank" rel="noopener noreferrer">${sec.linkLabel}</a>
             </div>
           `;
-          sec.items.forEach((it) => {
+
+          visibleItems.forEach((it) => {
             const v = state.verdicts[it.id] || "";
             const n = state.notes[it.id] || "";
             const syms = state.symptoms[it.id] || [];
+            const isPrio = priorities.has(it.id);
             const div = document.createElement("div");
-            div.className = "check-item" + (v ? " status-" + v : "");
+            div.className =
+              "check-item" +
+              (isPrio ? " is-priority" : "") +
+              (v ? " status-" + v : "");
             div.dataset.id = it.id;
             div.innerHTML = `
-              <p class="check-title"><span class="check-code">${it.id}</span>${it.title}</p>
+              <p class="check-title">
+                <span class="check-code">${it.id}</span>
+                <span>${it.title}</span>
+                ${isPrio ? `<span class="priority-pill">맞춤 중점</span>` : ""}
+                ${it.isNew ? `<span class="new-pill">신규 개선</span>` : ""}
+              </p>
               <ul class="guide-lines">
                 <li><b>이렇게 해 보세요:</b> ${it.action}</li>
                 <li><b>이러면 통과입니다:</b> ${it.expect}</li>
@@ -869,13 +1526,14 @@
                 <button type="button" class="vbtn warn ${v === "warn" ? "active" : ""}" data-v="warn">다듬기</button>
                 <button type="button" class="vbtn fail ${v === "fail" ? "active" : ""}" data-v="fail">오류</button>
               </div>
-              <input type="text" class="note-input" placeholder="불편하거나 좋았던 점을 짧게 적어 주세요 (선택)" value="${escapeAttr(n)}" />
+              <input type="text" class="note-input" placeholder="불편하거나 좋았던 점을 한 줄로 적어 주세요 (선택)" value="${escapeAttr(n)}" />
               <div class="symptom-row">
                 ${SYMPTOMS.map((s) => `<button type="button" class="sym-chip ${syms.includes(s) ? "active" : ""}" data-s="${s}">${s}</button>`).join("")}
               </div>
             `;
             div.querySelectorAll(".vbtn").forEach((btn) => {
               btn.addEventListener("click", () => {
+                if (!ensureTesterSelected()) return;
                 const next = btn.dataset.v;
                 state.verdicts[it.id] = state.verdicts[it.id] === next ? "" : next;
                 saveState();
@@ -888,6 +1546,7 @@
             });
             div.querySelectorAll(".sym-chip").forEach((chip) => {
               chip.addEventListener("click", () => {
+                if (!ensureTesterSelected()) return;
                 const tag = chip.dataset.s;
                 const list = new Set(state.symptoms[it.id] || []);
                 if (list.has(tag)) list.delete(tag); else list.add(tag);
@@ -902,7 +1561,17 @@
         });
       }
 
-      function renderRatings() {
+      function renderIntentAndRatings() {
+        document.querySelectorAll("#sendIntentGrid .choice-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.intent === state.sendIntent);
+          btn.onclick = () => {
+            if (!ensureTesterSelected()) return;
+            state.sendIntent = state.sendIntent === btn.dataset.intent ? "" : btn.dataset.intent;
+            saveState();
+            renderIntentAndRatings();
+          };
+        });
+
         const grid = document.getElementById("ratingGrid");
         grid.innerHTML = "";
         RATINGS.forEach((r) => {
@@ -917,9 +1586,10 @@
           `;
           row.querySelectorAll(".star-btn").forEach((b) => {
             b.addEventListener("click", () => {
+              if (!ensureTesterSelected()) return;
               state.ratings[r.id] = Number(b.dataset.n);
               saveState();
-              renderRatings();
+              renderIntentAndRatings();
             });
           });
           grid.appendChild(row);
@@ -932,10 +1602,11 @@
         const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
         const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
         const lines = [
-          `# 크리딜 통합 클릭스루 점검 결과 (${currentTester || "테스터 미선택"})`,
+          `# 크리딜 3인 통합 클릭스루 점검 결과 (${currentTester || "테스터 미선택"})`,
           `- 점검일: ${new Date().toISOString().slice(0, 10)}`,
-          `- 기준 매물: 동교동 THE.PARK빌딩 (서울 마포구 동교동 189-6 · 77억 원)`,
+          `- 기준 매물: 동교동 더파크빌딩 (서울 마포구 동교동 189-6 · 77억 원)`,
           `- 진행 현황: ${done}/${ALL_ITEMS.length} (좋음 ${pass} · 다듬기 ${warn} · 오류 ${fail})`,
+          `- 실제 고객 발송 준비도: ${state.sendIntent || "미선택"}`,
           "",
           "## 영역별 만족도 (5점 만점)",
           ...RATINGS.map((r) => `- ${r.label}: ${state.ratings[r.id] ? state.ratings[r.id] + "점" : "미입력"}`),
@@ -949,8 +1620,11 @@
           const note = (state.notes[it.id] || "").trim();
           lines.push(`- [${label}] ${it.id} ${it.title}${syms ? " (" + syms + ")" : ""}${note ? " — " + note : ""}`);
         });
+        if ((state.redpenCopy || "").trim()) {
+          lines.push("", "## 문장·표기 다듬기 제안 (수정 전 → 수정 후)", state.redpenCopy.trim());
+        }
         if ((state.overallComment || "").trim()) {
-          lines.push("", "## 우선 개선 의견", state.overallComment.trim());
+          lines.push("", "## 우선 개선 또는 좋았던 의견", state.overallComment.trim());
         }
         return lines.join("\n");
       }
@@ -972,34 +1646,45 @@
         });
       }
 
-      function escapeAttr(str) {
-        return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      function applyFont(large) {
+        document.body.classList.toggle("large-font", Boolean(large));
+        const btn = document.getElementById("fontToggle");
+        btn.setAttribute("aria-pressed", large ? "true" : "false");
+        btn.textContent = large ? "글자 보통" : "글자 크게";
       }
 
       document.querySelectorAll(".tester-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           currentTester = btn.dataset.tester;
+          priorityOnly = false;
           state = loadState(currentTester);
+          document.getElementById("redpenCopy").value = state.redpenCopy || "";
           document.getElementById("overallComment").value = state.overallComment || "";
+          applyFont(Boolean(state.largeFont));
           renderTesterButtons();
+          renderRoleBrief();
           renderSections();
-          renderRatings();
+          renderIntentAndRatings();
           updateSummary();
-          showToast(`${currentTester} 테스터 기록을 불러왔습니다.`);
+          showToast(`${currentTester} 테스터 맞춤 점검 항목을 불러왔습니다.`);
         });
       });
 
+      document.getElementById("redpenCopy").addEventListener("input", (e) => {
+        state.redpenCopy = e.target.value;
+        saveState();
+      });
       document.getElementById("overallComment").addEventListener("input", (e) => {
         state.overallComment = e.target.value;
         saveState();
       });
 
       document.getElementById("copyMemoBtn").addEventListener("click", () => copyToClipboard(MEMO_TEXT, "실전 매물 메모를 복사했습니다."));
-      document.getElementById("copyTsvBtn").addEventListener("click", () => copyToClipboard(TSV_TEXT, "층별 렌트롤(TSV)을 복사했습니다."));
-      document.getElementById("copyRfNoteBtn").addEventListener("click", () => copyToClipboard(RF_NOTE, "렌트프리 예시 값을 복사했습니다."));
+      document.getElementById("copyTsvBtn").addEventListener("click", () => copyToClipboard(TSV_TEXT, "층별 임대현황 표를 복사했습니다."));
+      document.getElementById("copyRfNoteBtn").addEventListener("click", () => copyToClipboard(RF_NOTE, "렌트프리 예시 문구를 복사했습니다."));
       document.getElementById("copyReportBtn").addEventListener("click", () => {
         if (!ensureTesterSelected()) return;
-        copyToClipboard(buildMarkdown(), "카톡 전달용 결과 요약을 복사했습니다.");
+        copyToClipboard(buildMarkdown(), "결과 요약을 복사했습니다. 카톡이나 이메일로 붙여 넣어 주세요.");
       });
 
       document.getElementById("downloadMdBtn").addEventListener("click", () => {
@@ -1007,7 +1692,7 @@
         const blob = new Blob([buildMarkdown()], { type: "text/markdown;charset=utf-8" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `크리딜_통합점검_${currentTester}_${new Date().toISOString().slice(0, 10)}.md`;
+        a.download = `크리딜_3인통합점검_${currentTester}_${new Date().toISOString().slice(0, 10)}.md`;
         a.click();
         URL.revokeObjectURL(a.href);
       });
@@ -1015,6 +1700,10 @@
       document.getElementById("sendServerBtn").addEventListener("click", async () => {
         if (!ensureTesterSelected()) return;
         const statusEl = document.getElementById("sendStatus");
+        if (location.protocol === "file:") {
+          statusEl.textContent = "파일로 직접 여신 경우 [카톡·이메일 전달용 요약 복사]를 이용해 주세요.";
+          return;
+        }
         const pass = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "pass").length;
         const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
         const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
@@ -1031,38 +1720,152 @@
               kind: "tester_symptom",
               route: "/uat/unified-clickthrough-uat-v1.html",
               viewport: `${window.innerWidth}x${window.innerHeight}`,
-              symptomTag: `unified_uat:${pass}/${warn}/${fail}`,
-              errorMessage: `${currentTester} | ${badTags || "all_pass"} | ${(state.overallComment || "").slice(0, 80)}`.slice(0, 200)
+              symptomTag: `unified_v2:${pass}/${warn}/${fail}`,
+              errorMessage: `${currentTester} | ${state.sendIntent || "미선택"} | ${badTags || "all_pass"} | ${(state.redpenCopy || state.overallComment || "").slice(0, 60)}`.slice(0, 200)
             })
           });
           if (!res.ok) throw new Error("HTTP " + res.status);
-          statusEl.textContent = "서버에 정상 접수되었습니다. 카톡 요약 복사도 함께 활용해 주세요.";
+          statusEl.textContent = "서버에 정상 접수되었습니다. 카톡·이메일 요약 복사도 함께 보내 주시면 더욱 정확히 반영됩니다.";
           showToast("결과가 서버에 접수되었습니다.");
         } catch {
-          statusEl.textContent = "서버 전송이 잠시 지연되었습니다. [카톡 전달용 요약 복사]를 이용해 주세요.";
+          statusEl.textContent = "전송이 잠시 지연되었습니다. [카톡·이메일 전달용 요약 복사]를 이용해 주세요.";
         }
       });
 
-      document.getElementById("fontToggle").addEventListener("click", (e) => {
-        document.body.classList.toggle("large-font");
-        e.target.textContent = document.body.classList.contains("large-font") ? "글자 보통" : "글자 크게";
+      document.getElementById("fontToggle").addEventListener("click", () => {
+        state.largeFont = !document.body.classList.contains("large-font");
+        applyFont(state.largeFont);
+        saveState();
       });
 
       document.getElementById("resetBtn").addEventListener("click", () => {
         if (!ensureTesterSelected()) return;
         if (!confirm(`${currentTester} 테스터의 현재 체크 기록을 모두 지울까요?`)) return;
         state = defaultState();
+        document.getElementById("redpenCopy").value = "";
         document.getElementById("overallComment").value = "";
+        applyFont(false);
         saveState();
         renderSections();
-        renderRatings();
+        renderIntentAndRatings();
         showToast("초기화되었습니다.");
       });
 
+      // Visual tour tabs
+      const tourTabs = Array.from(document.querySelectorAll(".space-tab"));
+      const tourPanels = Array.from(document.querySelectorAll(".space-panel"));
+      tourTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.dataset.tab;
+          tourTabs.forEach((t) => t.setAttribute("aria-selected", t === tab ? "true" : "false"));
+          tourPanels.forEach((p) => p.classList.toggle("active", p.dataset.panel === target));
+        });
+      });
+
+      // Presentation Lightbox v2
+      const lightbox = document.getElementById("lightbox");
+      const lbStage = document.getElementById("lightboxStage");
+      const lightboxTitle = document.getElementById("lightboxTitle");
+      const lbCounter = document.getElementById("lbCounter");
+      const lightboxImg = document.getElementById("lightboxImg");
+      const lightboxClose = document.getElementById("lightboxClose");
+      const lbZoomBtns = Array.from(document.querySelectorAll(".lb-zoom"));
+      const shotButtons = Array.from(document.querySelectorAll(".shot-btn"));
+      let lbIdx = 0;
+      let zoom = 1;
+      let panX = 0;
+      let panY = 0;
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+
+      function applyTransform() {
+        if (zoom <= 1) { panX = 0; panY = 0; }
+        lightboxImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+        lbStage.classList.toggle("is-zoomed", zoom > 1);
+        lbZoomBtns.forEach((b) => b.classList.toggle("is-active", Number(b.dataset.zoom) === zoom));
+      }
+      function setZoom(next) {
+        zoom = Math.max(1, Math.min(3, next));
+        if (zoom === 1) { panX = 0; panY = 0; }
+        applyTransform();
+      }
+      function showAt(i) {
+        lbIdx = (i + shotButtons.length) % shotButtons.length;
+        const btn = shotButtons[lbIdx];
+        const thumb = btn.querySelector("img");
+        lightboxTitle.textContent = btn.dataset.caption || "화면 확대 보기";
+        lbCounter.textContent = `${lbIdx + 1} / ${shotButtons.length}`;
+        lightboxImg.src = thumb ? (thumb.currentSrc || thumb.src) : "";
+        lightboxImg.alt = btn.dataset.caption || "확대 화면";
+        setZoom(1);
+      }
+      function closeLightbox() {
+        lightbox.classList.remove("open");
+        lightboxImg.removeAttribute("src");
+        lightboxImg.alt = "";
+        setZoom(1);
+      }
+      shotButtons.forEach((btn, i) => {
+        btn.addEventListener("click", () => {
+          showAt(i);
+          lightbox.classList.add("open");
+          lightboxClose.focus();
+        });
+      });
+      document.getElementById("lbPrev").addEventListener("click", () => showAt(lbIdx - 1));
+      document.getElementById("lbNext").addEventListener("click", () => showAt(lbIdx + 1));
+      lbZoomBtns.forEach((b) => b.addEventListener("click", () => setZoom(Number(b.dataset.zoom))));
+      lightboxClose.addEventListener("click", closeLightbox);
+      lbStage.addEventListener("click", (e) => { if (e.target === lbStage) closeLightbox(); });
+      lightboxImg.addEventListener("click", (e) => {
+        if (isDragging) return;
+        e.stopPropagation();
+        setZoom(zoom >= 1.5 ? 1 : 1.5);
+      });
+      lbStage.addEventListener("wheel", (e) => {
+        if (!lightbox.classList.contains("open")) return;
+        e.preventDefault();
+        setZoom(e.deltaY < 0 ? Math.min(2.5, Number((zoom + 0.25).toFixed(2))) : Math.max(1, Number((zoom - 0.25).toFixed(2))));
+      }, { passive: false });
+      lightboxImg.addEventListener("pointerdown", (e) => {
+        if (zoom <= 1) return;
+        isDragging = false;
+        startX = e.clientX - panX;
+        startY = e.clientY - panY;
+        lbStage.classList.add("is-dragging");
+        lightboxImg.setPointerCapture(e.pointerId);
+      });
+      lightboxImg.addEventListener("pointermove", (e) => {
+        if (!lbStage.classList.contains("is-dragging")) return;
+        isDragging = true;
+        panX = e.clientX - startX;
+        panY = e.clientY - startY;
+        applyTransform();
+      });
+      lightboxImg.addEventListener("pointerup", (e) => {
+        if (lbStage.classList.contains("is-dragging")) {
+          lbStage.classList.remove("is-dragging");
+          try { lightboxImg.releasePointerCapture(e.pointerId); } catch (_) {}
+          setTimeout(() => { isDragging = false; }, 20);
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (!lightbox.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        else if (e.key === "ArrowRight") { e.preventDefault(); showAt(lbIdx + 1); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); showAt(lbIdx - 1); }
+        else if (e.key === "+" || e.key === "=") { e.preventDefault(); setZoom(zoom < 1.5 ? 1.5 : 2); }
+        else if (e.key === "-" || e.key === "0") { e.preventDefault(); setZoom(1); }
+      });
+
+      document.getElementById("redpenCopy").value = state.redpenCopy || "";
       document.getElementById("overallComment").value = state.overallComment || "";
+      applyFont(Boolean(state.largeFont));
       renderTesterButtons();
+      renderRoleBrief();
       renderSections();
-      renderRatings();
+      renderIntentAndRatings();
       updateSummary();
     })();
   </script>
