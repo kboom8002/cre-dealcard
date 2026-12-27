@@ -895,19 +895,41 @@ function attachInboxGovernanceOverlay(
       ]
         .filter(Boolean)
         .join(" ");
-      const canonicalAddr = String(
+      const baseAddr = String(
         ssotObj.address || ssotObj.raw_address || (doc as any).address || "",
       ).trim();
+      const roadAddr = String(
+        (doc as any).roadAddress ||
+          (doc as any).road_address ||
+          ssotObj.road_address ||
+          ssotObj.roadAddress ||
+          enrichObj.roadAddress ||
+          enrichObj.geocoding?.roadAddress ||
+          "",
+      ).trim();
+      const canonicalAddr =
+        roadAddr && baseAddr && !baseAddr.includes(roadAddr)
+          ? `${baseAddr} (${roadAddr})`
+          : baseAddr || roadAddr;
+      const resolvedLandUsePlan =
+        enrichObj.landUsePlan ??
+        enrichObj.landUse ??
+        sourceMeta?.enrichment?.landUsePlan ??
+        sourceMeta?.enrichment?.landUse ??
+        ((doc as any).zoning || ssotObj.zoning
+          ? { zoningDistrict: String((doc as any).zoning || ssotObj.zoning) }
+          : null);
       const builtLoc = buildBasicLocationRightData({
         twoLineAddress: canonicalAddr || undefined,
         ssot: ssotObj,
         building: {
-          address: canonicalAddr,
+          address: baseAddr || canonicalAddr,
+          road_address: roadAddr || undefined,
           pnu: (doc as any).pnu || ssotObj.pnu,
         },
         externalPoi: externalPoiObj,
         landmarkPool: enrichObj.landmarkPool ?? null,
-        landUsePlan: enrichObj.landUsePlan ?? null,
+        landUsePlan: resolvedLandUsePlan,
         buildingRegister: enrichObj.buildingRegister ?? null,
         locationFacts: enrichObj.locationFacts ?? null,
         landPriceHistory: enrichObj.landPriceHistory ?? ssotObj.landPriceHistory ?? null,

@@ -496,11 +496,15 @@ async function probeDomVisualMetrics(
     }
 
     const webImLocationGrades: Record<string, string> = {};
-    const locSec = document.querySelector<HTMLElement>('[data-testid="mobile-im-section-04_location"]');
+    const locSec =
+      document.querySelector<HTMLElement>('[data-testid="mobile-im-location-signal-grid"]') ||
+      document.querySelector<HTMLElement>('[data-testid="mobile-im-section-04_location"]') ||
+      document.body;
     if (locSec) {
       const locText = (locSec.innerText || "").replace(/\s+/g, " ");
-      for (const axis of ["대중교통", "상권활력", "배후수요", "가시성"]) {
-        const m = locText.match(new RegExp(`${axis}\\s*(우수|양호|보통)`));
+      for (const axis of ["역세권 · 도보", "도로 · 광역망", "배후 · 상권수요", "권역 지가 · 시장"]) {
+        const escaped = axis.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const m = locText.match(new RegExp(`${escaped}\\s*(우수|양호|보통)`));
         if (m?.[1]) webImLocationGrades[axis] = m[1];
       }
     }
@@ -1235,8 +1239,9 @@ async function main(): Promise<void> {
 
       const expectedGrades = webImGradesByPosture[job.spec.key];
       const pptxGrades: Record<string, string> = {};
-      for (const axis of ["대중교통", "상권활력", "배후수요", "가시성"]) {
-        const gm = allDeckPlainText.match(new RegExp(`${axis}\\s*(우수|양호|보통)`));
+      for (const axis of ["역세권 · 도보", "도로 · 광역망", "배후 · 상권수요", "권역 지가 · 시장"]) {
+        const escaped = axis.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const gm = allDeckPlainText.match(new RegExp(`${escaped}\\s*(우수|양호|보통)`));
         if (gm?.[1]) pptxGrades[axis] = gm[1];
       }
       const gradeAxes = Object.keys(expectedGrades);

@@ -606,6 +606,12 @@ export class MobileImPptxRenderer {
         dataMap['cover'].askingPrice = safeCoverAsk;
         (dataMap['cover'] as any).posture = posture;
         (dataMap['cover'] as any).cadastralImage = enrichment?.cadastralMapImage ?? input.doc.body?.cadastralImage ?? null;
+        (dataMap['cover'] as any).ssot_summary = ssotCover;
+        (dataMap['cover'] as any).zoning =
+          (enrichment as any)?.landUsePlan?.zoningDistrict ??
+          (enrichment as any)?.landUsePlan?.zoning ??
+          ssotCover?.zoning ??
+          '';
         const kstTodayIso = new Date(Date.now() + 9 * 3600_000).toISOString();
         const rawDocDate =
           input.doc.body?.approved_at ??

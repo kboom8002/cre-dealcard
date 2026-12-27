@@ -101,23 +101,23 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
 
     // 번호 원
     slide.addShape('ellipse', {
-      x: x + 0.14, y: stepY + (stepH - 0.50) / 2, w: 0.50, h: 0.50,
+      x: x + 0.12, y: stepY + (stepH - 0.46) / 2, w: 0.46, h: 0.46,
       fill: { color: circleFill },
     });
     slide.addText(s.num, {
-      x: x + 0.14, y: stepY + (stepH - 0.50) / 2, w: 0.50, h: 0.50,
+      x: x + 0.12, y: stepY + (stepH - 0.46) / 2, w: 0.46, h: 0.46,
       align: 'center', valign: 'middle',
-      fontFace: NUM, fontSize: 14.5, bold: true, color: circleTextFg, margin: 0,
+      fontFace: NUM, fontSize: 13.8, bold: true, color: circleTextFg, margin: 0,
     });
 
     // 타이틀 + 설명 (번호 옆에 인라인, 1음절 고아 줄바꿈 '니다/령/수' 원천 방지)
     slide.addText(s.title, {
-      x: x + 0.72, y: stepY + 0.10, w: stepW - 0.82, h: 0.28,
-      fontFace: KR, fontSize: isComfort ? 13.8 : 13.4, bold: true, color: primaryFg, margin: 0,
+      x: x + 0.66, y: stepY + 0.12, w: stepW - 0.76, h: 0.28,
+      fontFace: KR, fontSize: isComfort ? 13.8 : 13.2, bold: true, color: primaryFg, margin: 0,
     });
     slide.addText(L.bindKoreanDisplayTokens(s.desc), {
-      x: x + 0.72, y: stepY + 0.40, w: stepW - 0.82, h: 0.38,
-      fontFace: KR, fontSize: isComfort ? 11.0 : 10.6, color: useLightClosing ? C.body : 'E2E8F0', margin: 0, valign: 'top', lineSpacingMultiple: 1.18, shrinkText: true,
+      x: x + 0.66, y: stepY + 0.42, w: stepW - 0.76, h: 0.34,
+      fontFace: KR, fontSize: isComfort ? 10.2 : 9.7, color: useLightClosing ? C.body : 'E2E8F0', margin: 0, valign: 'middle', lineSpacingMultiple: 1.15, shrinkText: true,
     });
 
     // 화살표 (마지막 제외)
