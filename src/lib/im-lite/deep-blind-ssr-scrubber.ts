@@ -263,7 +263,11 @@ function collectDenyTokens(
           }
         } else if (
           dp.hideTenantNames &&
-          (k === 'tenant_name' || k === 'tenantName' || k === 'brandName' || k === 'brand_name')
+          (k === 'tenant' ||
+            k === 'tenant_name' ||
+            k === 'tenantName' ||
+            k === 'brandName' ||
+            k === 'brand_name')
         ) {
           const cleanTenant = v.trim();
           if (cleanTenant.length >= 2 && !GENERIC_TENANT_OR_USE_RE.test(cleanTenant)) {
@@ -355,7 +359,11 @@ function scrubStringValue(
 
   if (
     hideTenant &&
-    (key === 'tenant_name' || key === 'tenantName' || key === 'brandName' || key === 'brand_name')
+    (key === 'tenant' ||
+      key === 'tenant_name' ||
+      key === 'tenantName' ||
+      key === 'brandName' ||
+      key === 'brand_name')
   ) {
     if (trimmedRaw && !GENERIC_TENANT_OR_USE_RE.test(trimmedRaw)) {
       return '상호 비공개';

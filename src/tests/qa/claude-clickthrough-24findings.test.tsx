@@ -86,6 +86,8 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
         buildingName: "청송코너빌딩",
         areaSignal: "영등포구 양평동4가",
         assetType: "근린생활시설",
+        rentRoll: [{ floor: "2F", tenant: "올리브영", businessType: "소매" }],
+        highlights: ["2층 올리브영 장기 입점 중"],
       },
       "6149bc03-d55a-4e80-842c-c5007357208d",
       STRICT_BLIND_IM_DISCLOSURE_POLICY
@@ -93,6 +95,7 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
     expect(properBldgDoc.blindName).not.toContain("청송코너빌딩");
     expect(properBldgDoc.blindName).not.toBe("빌딩");
     expect(properBldgDoc.blindName).toContain("양평동4가");
+    expect(JSON.stringify(properBldgDoc)).not.toContain("올리브영");
   });
 
   it("F-02, F-12, F-15: unifies DealCard preview with /dc, strips phone cleanly, and flags blank price", () => {
