@@ -10,9 +10,9 @@ import {
   formatImPublicTitle,
   maskImAddressToDong,
   resolveImDisclosurePolicy,
+  stripLotNumberForPublicCopy,
   type ImDisclosurePolicy,
 } from '@/domain/building/mobile-im/disclosure-policy';
-import { stripLotNumberForPublicCopy } from '@/domain/building/mobile-im/workspace-ai-enhancer';
 
 const PERMANENT_SECRET_KEYS_TO_DELETE = new Set([
   'private_memo',
@@ -232,6 +232,7 @@ function shouldDeleteKeyForPolicy(key: string, dp: ImDisclosurePolicy): boolean 
 function collectDenyTokens(
   node: unknown,
   out: Set<string>,
+  tenantOut: Set<string>,
   dp: ImDisclosurePolicy,
   seen: WeakSet<object>,
   depth = 0,
@@ -242,7 +243,7 @@ function collectDenyTokens(
     seen.add(node);
     if (Array.isArray(node)) {
       for (const item of node) {
-        collectDenyTokens(item, out, dp, seen, depth + 1);
+        collectDenyTokens(item, out, tenantOut, dp, seen, depth + 1);
       }
       return;
     }
@@ -272,6 +273,7 @@ function collectDenyTokens(
           const cleanTenant = v.trim();
           if (cleanTenant.length >= 2 && !GENERIC_TENANT_OR_USE_RE.test(cleanTenant)) {
             out.add(cleanTenant);
+            tenantOut.add(cleanTenant);
           }
         } else if (dp.hideAddressDetail && k === 'pnu' && /^\d{19}$/.test(v.trim())) {
           out.add(v.trim());
@@ -326,7 +328,7 @@ function collectDenyTokens(
           collectProperBuildingNamesFromText(v, out, dp);
         }
       } else if (v && typeof v === 'object') {
-        collectDenyTokens(v, out, dp, seen, depth + 1);
+        collectDenyTokens(v, out, tenantOut, dp, seen, depth + 1);
       }
     }
   }
@@ -348,6 +350,7 @@ function scrubStringValue(
   buildingId: string,
   dp: ImDisclosurePolicy,
   denyTokens: readonly string[],
+  tenantDenySet: ReadonlySet<string>,
   brokerSafeTokens: readonly string[] = [],
 ): string {
   if (!raw) return raw;
@@ -356,6 +359,11 @@ function scrubStringValue(
   const hideAddr = dp.hideAddressDetail;
   const hideBldg = Boolean(dp.hideBuildingName);
   const hideTenant = dp.hideTenantNames;
+  const replacementForDenyToken = (tok: string): string => {
+    if (KOREAN_PHONE_RE.test(tok)) return '비공개';
+    if (tenantDenySet.has(tok)) return '상호 비공개';
+    return '빌딩';
+  };
 
   if (
     hideTenant &&
@@ -413,7 +421,7 @@ function scrubStringValue(
   // First scrub explicit denyTokens (owner phone, tenant brand, proper building name, exact lot)
   for (const tok of denyTokens) {
     if (!tok || brokerSafeTokens.includes(tok)) continue;
-    preCleaned = preCleaned.replace(new RegExp(escapeRegExp(tok), 'g'), KOREAN_PHONE_RE.test(tok) ? '비공개' : '빌딩');
+    preCleaned = preCleaned.replace(new RegExp(escapeRegExp(tok), 'g'), replacementForDenyToken(tok));
   }
 
   // Protect known broker safe tokens (office addresses, reg numbers, broker phones) + non-denied reg/phone patterns
@@ -463,12 +471,23 @@ function scrubStringValue(
 
   for (const tok of denyTokens) {
     if (!tok || brokerSafeTokens.includes(tok)) continue;
-    next = next.replace(new RegExp(escapeRegExp(tok), 'g'), KOREAN_PHONE_RE.test(tok) ? '비공개' : '빌딩');
+    next = next.replace(new RegExp(escapeRegExp(tok), 'g'), replacementForDenyToken(tok));
   }
   if (protectedTokens.length > 0) {
     next = next.replace(/__CRE_SAFE_TOK_(\d+)__/g, (_m, i) => protectedTokens[Number(i)] ?? '');
   }
-  next = next.replace(/빌딩(?:\s+빌딩)+/g, '빌딩').replace(/·\s*·/g, '·');
+  next = next
+    .replace(/빌딩(?:\s+빌딩)+/g, '빌딩')
+    .replace(/상호 비공개(?:\s+상호 비공개)+/g, '상호 비공개')
+    .replace(/상호 비공개이(?=\s|$|[.,])/g, '상호 비공개가')
+    .replace(/상호 비공개은(?=\s|$|[.,])/g, '상호 비공개는')
+    .replace(/상호 비공개을(?=\s|$|[.,])/g, '상호 비공개를')
+    .replace(/상호 비공개과(?=\s|$|[.,])/g, '상호 비공개와')
+    .replace(/빌딩가(?=\s|$|[.,])/g, '빌딩이')
+    .replace(/빌딩는(?=\s|$|[.,])/g, '빌딩은')
+    .replace(/빌딩를(?=\s|$|[.,])/g, '빌딩을')
+    .replace(/빌딩와(?=\s|$|[.,])/g, '빌딩과')
+    .replace(/·\s*·/g, '·');
 
   // Only normalize whitespace when single-line to preserve markdown newlines
   if (!next.includes('\n')) {
@@ -483,13 +502,14 @@ function scrubNodeRecursive(
   buildingId: string,
   dp: ImDisclosurePolicy,
   denyTokens: readonly string[],
+  tenantDenySet: ReadonlySet<string>,
   brokerSafeTokens: readonly string[],
-  seen: WeakSet<object>,
+  memo: WeakMap<object, Map<string, unknown>>,
   depth = 0,
 ): unknown {
   if (depth > 14 || node === null || node === undefined) return node;
   if (typeof node === 'string') {
-    return scrubStringValue(key, node, buildingId, dp, denyTokens, brokerSafeTokens);
+    return scrubStringValue(key, node, buildingId, dp, denyTokens, tenantDenySet, brokerSafeTokens);
   }
   if (typeof node === 'number') {
     if (dp.hideAddressDetail && COORD_KEYS.has(key) && Number.isFinite(node)) {
@@ -499,45 +519,82 @@ function scrubNodeRecursive(
   }
   if (typeof node !== 'object') return node;
   if (node instanceof Date) return node;
-  if (seen.has(node)) return node;
-  seen.add(node);
+
+  const modeKey = Array.isArray(node)
+    ? key === 'parcels'
+      ? 'parcels'
+      : dp.hideAddressDetail && (key === 'photos' || key === 'photos_v2')
+        ? 'photos'
+        : 'array'
+    : 'object';
+  let byMode = memo.get(node);
+  if (byMode?.has(modeKey)) {
+    return byMode.get(modeKey);
+  }
+  if (!byMode) {
+    byMode = new Map<string, unknown>();
+    memo.set(node, byMode);
+  }
 
   if (Array.isArray(node)) {
+    const outArr: unknown[] = [];
+    byMode.set(modeKey, outArr);
     if (key === 'parcels') {
-      return node.map((p: any, idx: number) => {
-        if (!p || typeof p !== 'object') return p;
+      for (let idx = 0; idx < node.length; idx++) {
+        const p = node[idx];
+        if (!p || typeof p !== 'object') {
+          outArr.push(p);
+          continue;
+        }
         const next: Record<string, any> = {};
         for (const [pk, pv] of Object.entries(p)) {
           if (shouldDeleteKeyForPolicy(pk, dp)) continue;
           if (dp.hideAddressDetail && (pk === 'jibun' || pk === 'address')) {
             next[pk] = `필지 ${idx + 1}`;
           } else {
-            next[pk] = scrubNodeRecursive(pv, pk, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1);
+            next[pk] = scrubNodeRecursive(
+              pv,
+              pk,
+              buildingId,
+              dp,
+              denyTokens,
+              tenantDenySet,
+              brokerSafeTokens,
+              memo,
+              depth + 1,
+            );
           }
         }
-        return next;
-      });
+        outArr.push(next);
+      }
+      return outArr;
     }
     if (dp.hideAddressDetail && (key === 'photos' || key === 'photos_v2')) {
-      return node
-        .filter((p: any) => {
-          if (!p) return false;
-          if (typeof p === 'string') return !p.includes('/api/public/map/cadastral');
-          const cat = String(p.type || p.category || '').toLowerCase();
-          const u = String(p.url || p.dataUrl || p.previewUrl || '').toLowerCase();
-          if (cat === 'cadastral' || u.includes('/api/public/map/cadastral')) return false;
-          return true;
-        })
-        .map((item) =>
-          scrubNodeRecursive(item, key, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1),
+      for (const p of node) {
+        if (!p) continue;
+        if (typeof p === 'string') {
+          if (p.includes('/api/public/map/cadastral')) continue;
+        } else {
+          const cat = String((p as any).type || (p as any).category || '').toLowerCase();
+          const u = String((p as any).url || (p as any).dataUrl || (p as any).previewUrl || '').toLowerCase();
+          if (cat === 'cadastral' || u.includes('/api/public/map/cadastral')) continue;
+        }
+        outArr.push(
+          scrubNodeRecursive(p, key, buildingId, dp, denyTokens, tenantDenySet, brokerSafeTokens, memo, depth + 1),
         );
+      }
+      return outArr;
     }
-    return node.map((item) =>
-      scrubNodeRecursive(item, key, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1),
-    );
+    for (const item of node) {
+      outArr.push(
+        scrubNodeRecursive(item, key, buildingId, dp, denyTokens, tenantDenySet, brokerSafeTokens, memo, depth + 1),
+      );
+    }
+    return outArr;
   }
 
   const obj = node as Record<string, unknown>;
+  byMode.set(modeKey, obj);
   for (const k of Object.keys(obj)) {
     if (shouldDeleteKeyForPolicy(k, dp)) {
       delete obj[k];
@@ -546,7 +603,17 @@ function scrubNodeRecursive(
     if (BROKER_SAFE_SUBTREE_KEYS.has(k) || BROKER_SAFE_LEAF_KEYS.has(k)) {
       continue;
     }
-    obj[k] = scrubNodeRecursive(obj[k], k, buildingId, dp, denyTokens, brokerSafeTokens, seen, depth + 1);
+    obj[k] = scrubNodeRecursive(
+      obj[k],
+      k,
+      buildingId,
+      dp,
+      denyTokens,
+      tenantDenySet,
+      brokerSafeTokens,
+      memo,
+      depth + 1,
+    );
   }
   return obj;
 }
@@ -555,6 +622,7 @@ export function deepScrubBlindImPayloadForPublic<T>(
   doc: T,
   buildingId: string,
   dp: ImDisclosurePolicy,
+  extraDenySources: readonly unknown[] = [],
 ): T {
   if (!doc || typeof doc !== 'object') {
     return doc;
@@ -575,7 +643,14 @@ export function deepScrubBlindImPayloadForPublic<T>(
   const brokerSafeTokens = Array.from(safeSet).sort((a, b) => b.length - a.length);
 
   const denySet = new Set<string>();
-  collectDenyTokens(doc, denySet, normalizedPolicy, new WeakSet<object>());
+  const tenantDenySet = new Set<string>();
+  const collectSeen = new WeakSet<object>();
+  collectDenyTokens(doc, denySet, tenantDenySet, normalizedPolicy, collectSeen);
+  for (const extra of extraDenySources) {
+    if (extra && typeof extra === 'object') {
+      collectDenyTokens(extra, denySet, tenantDenySet, normalizedPolicy, collectSeen);
+    }
+  }
   if (normalizedPolicy.hideOwnerContact) {
     const sc = (doc as Record<string, unknown>).sellerContact;
     if (sc && typeof sc === 'object' && !Array.isArray(sc)) {
@@ -594,8 +669,9 @@ export function deepScrubBlindImPayloadForPublic<T>(
     buildingId,
     normalizedPolicy,
     denyTokens,
+    tenantDenySet,
     brokerSafeTokens,
-    new WeakSet<object>(),
+    new WeakMap<object, Map<string, unknown>>(),
   ) as T;
 
   if (scrubbed && typeof scrubbed === 'object' && !Array.isArray(scrubbed)) {

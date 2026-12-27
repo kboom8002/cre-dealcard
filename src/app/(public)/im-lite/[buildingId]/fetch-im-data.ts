@@ -2567,7 +2567,7 @@ export async function fetchIMData(
   // Option A-2: 항상 소유주 연락처·비공개 메모·테스트 카나리를 제거하고,
   // 동까지만 비공개/건물명 비공개/임차상호 비공개 토글이 켜진 항목만 선택적으로 추가 마스킹한다.
   const dp = extractImDisclosurePolicyFromBody(resolvedDoc as Record<string, any>);
-  deepScrubBlindImPayloadForPublic(resolvedDoc, buildingId, dp);
+  deepScrubBlindImPayloadForPublic(resolvedDoc, buildingId, dp, [wsGuard]);
 
   return resolvedDoc;
 }

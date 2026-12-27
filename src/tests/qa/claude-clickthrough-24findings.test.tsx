@@ -80,6 +80,9 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
     );
     expect(genericRegionDoc.blindName).toBe("마포구 동교동 근생빌딩");
 
+    const sharedInvestmentPoints = [
+      "역삼역 도보 5분 · 올리브영 임차 — 2호선 역세권에서 1·2층을 올리브영이 함께 사용하는 단일 임차 구성입니다.",
+    ];
     const properBldgDoc = deepScrubBlindImPayloadForPublic(
       {
         blindName: "청송코너빌딩",
@@ -88,6 +91,17 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
         assetType: "근린생활시설",
         rentRoll: [{ floor: "2F", tenant: "올리브영", businessType: "소매" }],
         highlights: ["2층 올리브영 장기 입점 중"],
+        basicImDocument: {
+          facts: {
+            narrative: {
+              investmentPoints: sharedInvestmentPoints,
+            },
+          },
+          sections: [
+            { id: "01_cover", data: {} },
+            { id: "02_summary", data: { investmentPoints: sharedInvestmentPoints } },
+          ],
+        },
       },
       "6149bc03-d55a-4e80-842c-c5007357208d",
       STRICT_BLIND_IM_DISCLOSURE_POLICY
@@ -96,6 +110,9 @@ describe("Claude Live Click-Through Audit — 24 Findings Regression Gate (F-01 
     expect(properBldgDoc.blindName).not.toBe("빌딩");
     expect(properBldgDoc.blindName).toContain("양평동4가");
     expect(JSON.stringify(properBldgDoc)).not.toContain("올리브영");
+    expect(
+      properBldgDoc.basicImDocument.sections[1].data.investmentPoints[0]
+    ).toContain("상호 비공개");
   });
 
   it("F-02, F-12, F-15: unifies DealCard preview with /dc, strips phone cleanly, and flags blank price", () => {
