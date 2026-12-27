@@ -278,7 +278,8 @@ export function computeRentRollColumnWidths(
     for (const r of rows) w = Math.max(w, textWidthIn(r[c] ?? '', bodyPt, true));
     // 한 열(긴 임차인명 등)이 표 폭을 독식하지 않도록 상한. D7: 텍스트 열(임차인·용도·업종·비고)은 0.30, 숫자 열은 0.24
     const cap = (h === '임차인' || h === '용도' || h === '업종' || h === RENTROLL_NOTE_HEADER) ? 0.30 : 0.24;
-    return Math.min(totalW * cap, Math.max(0.42, w + pad));
+    const minW = h === RENTROLL_NOTE_HEADER ? 1.24 : 0.42;
+    return Math.min(totalW * cap, Math.max(minW, w + pad));
   });
   const sum = need.reduce((a, b) => a + b, 0);
   const raw = sum <= totalW
@@ -553,6 +554,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           ? `${totalLeasableCnt}개 호실 (${confirmedSummaryRentCnt}/${occupiedSummaryRows.length} 확인)`
           : `${totalLeasableCnt}개 호실`;
 
+      const hasExtraNoteCol = rawRows.some((r: any) => Array.isArray(r) && r.length >= 11);
       rawRows.push([
         data.summaryRowLabel || '합계',
         String(data.summaryUnitCountLabel || '').trim() || computedUnitCountLabel,
@@ -563,7 +565,8 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         money(sums.rent, seen.rent),
         money(sums.mgmt, seen.mgmt),
         money(totalMonthlySum, seen.month || seen.rent || seen.mgmt),
-        '-'
+        '-',
+        ...(hasExtraNoteCol ? [''] : []),
       ]);
     }
 
@@ -586,19 +589,21 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
   const hasV25IncomePanel = Boolean(data.v25IncomePanel) && !isOwnerOccupiedOnly;
   const maxRowH = hasV25IncomePanel
     ? (totalRenderRows <= 4 ? 0.42 : totalRenderRows <= 6 ? 0.38 : totalRenderRows <= 8 ? 0.34 : 0.255)
-    : (totalRenderRows <= 6 ? 0.50 : totalRenderRows <= 9 ? 0.45 : 0.36);
+    : hideStackingPlan
+      ? (totalRenderRows <= 6 ? 0.54 : totalRenderRows <= 9 ? 0.46 : 0.36)
+      : (totalRenderRows <= 6 ? 0.50 : totalRenderRows <= 9 ? 0.45 : 0.36);
   const rowH = hasTable ? Math.max(0.22, Math.min(maxRowH, tableBudgetH / totalRenderRows)) : 0.32;
   const bodyFontSize = isComfort
-    ? (rowH >= 0.34 ? 11.0 : 10.2)
+    ? (rowH >= 0.34 ? 11.4 : 10.4)
     : hideStackingPlan
-      ? (rowH >= 0.42 ? 11.0 : rowH >= 0.34 ? 10.5 : rowH >= 0.28 ? 9.5 : rowH >= 0.24 ? 8.5 : 8)
-      : (rowH >= 0.42 ? 9.5 : rowH >= 0.32 ? 8.5 : rowH >= 0.28 ? 8 : rowH >= 0.25 ? 7.5 : 7);
+      ? (rowH >= 0.44 ? 11.8 : rowH >= 0.36 ? 11.0 : rowH >= 0.28 ? 9.8 : rowH >= 0.24 ? 8.8 : 8.2)
+      : (rowH >= 0.42 ? 9.8 : rowH >= 0.32 ? 8.8 : rowH >= 0.28 ? 8.2 : rowH >= 0.25 ? 7.8 : 7.5);
   const headerFontSize = isComfort
-    ? 11.0
+    ? 11.4
     : hideStackingPlan
-      ? (rowH >= 0.42 ? 11.2 : rowH >= 0.30 ? 10.5 : bodyFontSize + 0.5)
-      : (rowH >= 0.42 ? 10.0 : rowH >= 0.30 ? 9 : bodyFontSize + 0.5);
-  const minCellPt = isComfort ? 9.6 : rowH >= 0.32 ? 8.0 : 7.0;
+      ? (rowH >= 0.44 ? 11.6 : rowH >= 0.32 ? 10.8 : bodyFontSize + 0.4)
+      : (rowH >= 0.42 ? 10.2 : rowH >= 0.30 ? 9.2 : bodyFontSize + 0.4);
+  const minCellPt = isComfort ? 9.8 : rowH >= 0.32 ? 8.5 : 7.5;
   const summaryInDisplay = hasTable && isSummaryRowOf(displayRows[displayRows.length - 1]);
   const bodyRowCount = displayRows.length - (summaryInDisplay ? 1 : 0);
 
@@ -1005,6 +1010,9 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
                 .replace(/^\d+\s*F\s+(\d+\s*[~～\-–]\s*\d+\s*층)$/i, '$1')
                 .replace(/^(\d+)\s*F\s*[~～\-–]\s*(\d+)\s*(?:F|층)$/i, '$1~$2층');
             }
+            if (HEADERS[k] === RENTROLL_NOTE_HEADER && (text === '-' || text === '—')) {
+              return '';
+            }
             if (!isSummaryRowOf(row) && text === '0 (전세)' && HEADERS.includes(RENTROLL_NOTE_HEADER)) {
               return '—';
             }
@@ -1178,6 +1186,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           !isSummary &&
           HEADERS[cIdx] === RENTROLL_NOTE_HEADER &&
           /렌트\s*프리|무상\s*임대/.test(text);
+        const isJeonseNoteCell =
+          !isSummary &&
+          HEADERS[cIdx] === RENTROLL_NOTE_HEADER &&
+          !isRentFreeNoteCell &&
+          /전세/.test(text);
         return {
           text: fitted.text,
           options: {
@@ -1185,19 +1198,23 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
               ? (isDark ? '292313' : 'FDF8EC')
               : isRentFreeNoteCell
                 ? (isDark ? '292313' : 'FFFBEB')
-                : fill,
+                : isJeonseNoteCell
+                  ? (isDark ? '172554' : 'EFF6FF')
+                  : fill,
             color: isDiff
               ? (isDark ? 'FBBF24' : '8E6A20')
               : isRentFreeNoteCell
                 ? (isDark ? 'FBBF24' : '92400E')
-                : color,
-            fontSize: fitted.fontSize,
-            bold: bold || isRentFreeNoteCell,
+                : isJeonseNoteCell
+                  ? (isDark ? '93C5FD' : '1E3A8A')
+                  : color,
+            fontSize: isSummary && hideStackingPlan && rowH >= 0.42 ? Math.max(fitted.fontSize, 12.2) : fitted.fontSize,
+            bold: bold || isRentFreeNoteCell || isJeonseNoteCell,
             ...(isDiff ? { italic: true } : {}),
             border: [
-              { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : 0.55 },
+              { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 1.25 : 0.55 },
               noSideBorder,
-              { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : (isComfort ? 0.65 : 0.5) },
+              { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 1.0 : (isComfort ? 0.65 : 0.55) },
               noSideBorder,
             ],
             align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : (!isOwnerOccupiedOnly && (cIdx === 1 || HEADERS[cIdx] === RENTROLL_NOTE_HEADER) ? 'left' : 'center'),
@@ -1217,8 +1234,8 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     });
 
     // 단위 표기 (binder가 ㎡·만원으로 확정한 R2 표일 때만) — 좌측 공통 비고 상자(0~62% 폭)와 겹치지 않도록 우측 36% 폭에만 배치
-    const captionFs = isComfort ? 9.6 : 8.5;
-    const captionMinFs = isComfort ? 9.6 : 8.0;
+    const captionFs = isComfort ? 10.0 : 9.4;
+    const captionMinFs = isComfort ? 9.8 : 9.0;
     if (isR2BinderTable || Boolean(data.blindAreaColumnHeader)) {
       const rrCaptionText = resolveRentRollUnitCaption({ isOwnerOccupiedOnly, areaUnit });
       slide.addText(rrCaptionText, {
@@ -1338,52 +1355,54 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       ? data.leaseConditionCards.filter((c: any) => c && typeof c.title === 'string' && typeof c.body === 'string')
       : [];
     if (!isOwnerOccupiedOnly && !isExpectedSlide && !v25Panel && leaseConditionCards.length > 0) {
-      const lcY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.36 : 0.20);
+      const lcY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.38 : 0.24);
       const availLcH = bottomLimit - lcY;
       if (availLcH >= 0.78) {
         const cards = leaseConditionCards.slice(0, 2);
-        const cardH = Math.min(0.88, availLcH - 0.06);
-        const colGap = 0.22;
+        const cardH = Math.min(1.12, availLcH - 0.06);
+        const colGap = 0.24;
         const colWCard = cards.length === 2 ? Number(((tbW - colGap) / 2).toFixed(2)) : tbW;
         cards.forEach((card, ci) => {
           const cx = tbX + ci * (colWCard + colGap);
-          slide.addShape('rect', {
+          slide.addShape('roundRect', {
             x: cx,
             y: lcY,
             w: colWCard,
             h: cardH,
+            rectRadius: 0.05,
             fill: { color: isDark ? edSpec.surfaceHex : C.tint },
+            line: { color: C.line, width: 0.65 },
           });
           slide.addShape('rect', {
             x: cx,
-            y: lcY,
+            y: lcY + 0.08,
             w: 0.045,
-            h: cardH,
+            h: cardH - 0.16,
             fill: { color: ci === 0 ? C.brass : C.ink },
           });
           slide.addText(card.title, {
-            x: cx + 0.16,
-            y: lcY + 0.08,
-            w: colWCard - 0.28,
-            h: 0.24,
+            x: cx + 0.18,
+            y: lcY + 0.10,
+            w: colWCard - 0.30,
+            h: 0.26,
             fontFace: KR,
-            fontSize: isComfort ? 11.2 : 10.6,
+            fontSize: isComfort ? 12.0 : 11.6,
             bold: true,
             color: C.ink,
             margin: 0,
             shrinkText: true,
           });
-          slide.addText(card.body, {
-            x: cx + 0.16,
-            y: lcY + 0.34,
-            w: colWCard - 0.28,
-            h: Math.max(0.36, cardH - 0.42),
+          slide.addText(L.bindKoreanDisplayTokens(card.body), {
+            x: cx + 0.18,
+            y: lcY + 0.40,
+            w: colWCard - 0.30,
+            h: Math.max(0.38, cardH - 0.48),
             fontFace: KR,
-            fontSize: isComfort ? 10.4 : 10.0,
+            fontSize: isComfort ? 11.0 : 10.6,
             color: C.body,
             margin: 0,
             valign: 'top',
-            lineSpacingMultiple: 1.24,
+            lineSpacingMultiple: 1.26,
             shrinkText: true,
           });
         });

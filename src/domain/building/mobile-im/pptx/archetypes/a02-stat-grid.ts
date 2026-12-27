@@ -532,17 +532,58 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       }
     }
     const isAreaMainCard = /대지면적|연면적|건축면적/.test(cleanLabel) && /\d/.test(rawCardSub);
-    const normCardVal = normalizeFloorScaleDisplay(
+    let finalCardVal = normalizeFloorScaleDisplay(
       isAreaMainCard ? rawCardVal : enrichBareSqmWithPyeong(rawCardVal),
     );
-    const normCardSub = normalizeFloorScaleDisplay(
+    let finalCardSub = normalizeFloorScaleDisplay(
       isAreaMainCard ? rawCardSub : enrichBareSqmWithPyeong(rawCardSub),
     );
+    if (
+      editionId === 'institutional_standard' &&
+      /^(?:현황\s*)?(?:대지면적|연면적)$/.test(cleanLabel) &&
+      finalCardVal &&
+      finalCardVal !== '-'
+    ) {
+      const ssotAreaRef = (input.data?.ssot_summary || {}) as Record<string, any>;
+      const isLandLbl = /대지/.test(cleanLabel);
+      const exactSqmRef = Number(
+        isLandLbl
+          ? ssotAreaRef.land_area_sqm ?? ssotAreaRef.plat_area_sqm ?? 0
+          : ssotAreaRef.total_gross_area_sqm ?? 0,
+      );
+      const combinedMatch = finalCardVal.match(/^([\d,.]+)\s*평\s*\(([\d,.]+)\s*㎡\)$/);
+      const barePyMatch = finalCardVal.match(/^([\d,.]+)\s*평$/);
+      const bareSqmMatch = finalCardVal.match(/^([\d,.]+)\s*㎡$/);
+      if (combinedMatch) {
+        const sqmStr = exactSqmRef > 0
+          ? `${Number(exactSqmRef.toFixed(1)).toLocaleString('ko-KR')}㎡`
+          : `${combinedMatch[2]}㎡`;
+        finalCardVal = sqmStr;
+        finalCardSub = finalCardSub && !finalCardSub.includes('평')
+          ? `${combinedMatch[1]}평 · ${finalCardSub}`
+          : `${combinedMatch[1]}평`;
+      } else if (barePyMatch) {
+        const pyNum = Number(barePyMatch[1].replace(/,/g, ''));
+        const sqmVal = exactSqmRef > 0 ? exactSqmRef : pyNum * 3.305785;
+        if (Number.isFinite(sqmVal) && sqmVal > 0) {
+          finalCardVal = `${Number(sqmVal.toFixed(1)).toLocaleString('ko-KR')}㎡`;
+          finalCardSub = finalCardSub && !finalCardSub.includes('평')
+            ? `${barePyMatch[1]}평 · ${finalCardSub}`
+            : `${barePyMatch[1]}평`;
+        }
+      } else if (bareSqmMatch && !finalCardSub.includes('평')) {
+        const sqmNum = Number(bareSqmMatch[1].replace(/,/g, ''));
+        if (Number.isFinite(sqmNum) && sqmNum > 0) {
+          const pyDisp = formatPyeong(sqmNum, 1);
+          finalCardSub = finalCardSub ? `${pyDisp}평 · ${finalCardSub}` : `${pyDisp}평`;
+        }
+      }
+    }
     return {
       cleanLabel,
-      normCardVal: normCardVal || '-',
+      normCardVal: finalCardVal || '-',
       unit: String(m.unit || ''),
-      normCardSub,
+      normCardSub: finalCardSub,
     };
   });
   const nonEmptyMetrics = preparedMetrics.filter((pm) => pm.normCardVal !== '-' && pm.normCardVal !== '');
@@ -1102,18 +1143,18 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
   const kpiEndY = startY + kpiRows * (cardH + gap);
   const hlStartY = Math.max(kpiEndY + 0.10, 3.50);
 
-  const hlMaxBottom = hasBrokerInput ? 6.34 : 6.52;
+  const hlMaxBottom = hasBrokerInput ? 6.36 : 6.56;
   const availableH = hlMaxBottom - hlStartY - 0.34;
   const numPoints = Math.min(3, keyPoints.length);
-  const maxRowH = Math.min(0.74, availableH / Math.max(1, numPoints) - 0.05);
-  const rowH = Math.max(0.48, maxRowH);
-  const rowGap = Math.max(0.05, Math.min(0.11, (availableH - numPoints * rowH) / Math.max(1, numPoints - 1)));
+  const maxRowH = Math.min(0.78, availableH / Math.max(1, numPoints) - 0.05);
+  const rowH = Math.max(0.50, maxRowH);
+  const rowGap = Math.max(0.06, Math.min(0.12, (availableH - numPoints * rowH) / Math.max(1, numPoints - 1)));
 
   if (keyPoints.length > 0 && hlStartY < 5.8) {
     L.sub(slide, M, hlStartY, CW, '핵심 투자 포인트');
 
-    const headFontSize = rowH < 0.54 ? 11.4 : 12.2;
-    const detailFontSize = rowH < 0.54 ? 10.4 : 11.0;
+    const headFontSize = rowH < 0.56 ? 12.0 : 12.8;
+    const detailFontSize = rowH < 0.56 ? 11.0 : 11.6;
 
     keyPoints.slice(0, 3).forEach((pt, idx) => {
       const ry = hlStartY + 0.34 + idx * (rowH + rowGap);

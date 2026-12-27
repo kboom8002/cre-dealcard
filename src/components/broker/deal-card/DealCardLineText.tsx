@@ -34,6 +34,30 @@ export interface DealCardLineTextProps {
   preRepaired?: boolean;
   /** 글자수 상한 (기본값: DEAL_CARD_LINE_MAX=28, 한 줄 제목은 DEAL_CARD_HEADLINE_MAX=24) */
   max?: number;
+  /** 금액·임대 조건·인도 조건 핵심 토큰 시각 강조 (textContent 100% 불변) */
+  highlightFinancialTokens?: boolean;
+}
+
+const FINANCIAL_EMPHASIS_SPLIT_RE =
+  /(일부\s*무상임대|무상임대|렌트프리(?:\s*\d+개월)?|전세·월세\s*혼재|전\s*층\s*명도|즉시\s*입주|\d[\d,.]*\s*(?:억|천만|백만|만)\s*원?대?|\d+(?:\.\d+)?%)/g;
+const FINANCIAL_EMPHASIS_EXACT_RE =
+  /^(?:일부\s*무상임대|무상임대|렌트프리(?:\s*\d+개월)?|전세·월세\s*혼재|전\s*층\s*명도|즉시\s*입주|\d[\d,.]*\s*(?:억|천만|백만|만)\s*원?대?|\d+(?:\.\d+)?%)$/;
+
+function renderSegmentWithEmphasis(seg: string, enable: boolean): React.ReactNode {
+  if (!enable) return <KoreanSafeText text={seg} />;
+  const parts = seg.split(FINANCIAL_EMPHASIS_SPLIT_RE).filter(Boolean);
+  return parts.map((part, idx) =>
+    FINANCIAL_EMPHASIS_EXACT_RE.test(part) ? (
+      <strong
+        key={idx}
+        className="font-extrabold text-[#1E3A8A] underline decoration-amber-400/90 decoration-2 underline-offset-[3px]"
+      >
+        <KoreanSafeText text={part} />
+      </strong>
+    ) : (
+      <KoreanSafeText key={idx} text={part} />
+    ),
+  );
 }
 
 export function DealCardLineText({
@@ -44,6 +68,7 @@ export function DealCardLineText({
   testId,
   preRepaired = false,
   max,
+  highlightFinancialTokens = false,
 }: DealCardLineTextProps) {
   const value = (preRepaired ? String(text ?? '').trim() : repairDealCardLine(text, max)) || placeholder;
   const Tag = as;
@@ -71,14 +96,14 @@ export function DealCardLineText({
       {useClauseSplit && splitParts ? (
         <>
           <span className="inline-block">
-            <KoreanSafeText text={splitParts[0]} />
+            {renderSegmentWithEmphasis(splitParts[0], highlightFinancialTokens)}
           </span>{' '}
           <span className="inline-block">
-            <KoreanSafeText text={splitParts[1]} />
+            {renderSegmentWithEmphasis(splitParts[1], highlightFinancialTokens)}
           </span>
         </>
       ) : (
-        <KoreanSafeText text={value} />
+        renderSegmentWithEmphasis(value, highlightFinancialTokens)
       )}
     </Tag>
   );

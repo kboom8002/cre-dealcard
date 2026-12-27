@@ -1751,24 +1751,25 @@ export function watermark(
 export function bindKoreanDisplayTokens(raw: string): string {
   if (!raw) return '';
   return String(raw)
-    .replace(/(도보|차량|반경|직선|약)\s+(\d[\d,.]*\s*(?:분|시간|km|m|평|㎡|층|대|필지))/g, '$1\u00A0$2')
-    .replace(/(\d[\d,.]*)\s+(분|층|대|실|호실|필지|km|m|평|㎡)(?=[\s),·/]|$)/g, '$1\u00A0$2')
+    .replace(/(도보|차량|반경|직선|약|지상|지하|총)\s+(\d[\d,.]*\s*(?:분|시간|개월|년|km|m|평|㎡|층|대|필지|호실))/g, '$1\u00A0$2')
+    .replace(/(\d[\d,.]*)\s+(분|시간|개월|년|층|대|실|호실|필지|km|m|평|㎡)(?=[\s),·/]|$)/g, '$1\u00A0$2')
     .replace(/(최고높이|행위|고도|개발행위)\s+(제한지역|허가구역)/g, '$1\u00A0$2')
-    .replace(/(확인)\s+(필요|중)/g, '$1\u00A0$2')
+    .replace(/(공적장부|인허가|실사)\s+(확인)/g, '$1\u00A0$2')
+    .replace(/(확인|대조)\s+(필요|중)/g, '$1\u00A0$2')
     .replace(/([가-힣0-9]+(?:로|길))\s+(\d+(?:-\d+)?)(?=[\s),·]|$)/g, '$1\u00A0$2');
 }
 
 /** §8.1 편집 디자인 5단계 타이포그래피 위계 정본 (IM_EDITORIAL_SCALE) */
 export const IM_EDITORIAL_SCALE = {
   L1_TITLE: 22.0,
-  L2_SUBHEAD: 12.5,
-  L3_KPI_VALUE: 20.5,
-  L3_HEADLINE: 12.0,
-  L4_SPEC_LABEL: 10.5,
-  L4_SPEC_VALUE: 11.0,
-  L4_MIN_FLOOR: 9.8,
-  L5_CAPTION: 9.0,
-  L5_MIN_FLOOR: 8.8,
+  L2_SUBHEAD: 13.0,
+  L3_KPI_VALUE: 20,
+  L3_HEADLINE: 12.2,
+  L4_SPEC_LABEL: 11.0,
+  L4_SPEC_VALUE: 11.5,
+  L4_MIN_FLOOR: 10.2,
+  L5_CAPTION: 9.4,
+  L5_MIN_FLOOR: 9.0,
 } as const;
 
 /** §8.1 섹션 소제목 h=0.28 (관공서식 ■ 기호 자동 제거 + PDF .sec-sub-label 동일 브래스 세로 바) */

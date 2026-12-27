@@ -26,10 +26,10 @@ export function TrackingNotice({ className = '' }: { className?: string }) {
         </a>
       </p>
       <details className="mt-1">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-sm font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950">
           수집 거부 · 삭제 문의 안내 보기
         </summary>
-        <p className="mt-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+        <p className="mt-1 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
           {TRACKING_OPTOUT_TEXT}
         </p>
       </details>

@@ -7,6 +7,39 @@ import { addImageFit } from '../utils/image-fit';
 import { coverCropRatio, CROP_WARN_THRESHOLD } from '../utils/layout-physics';
 import { sanitizeCoverTitleText } from '../pptx-renderer';
 import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
+import { centerCropToAspect } from '@/lib/external/map-overlay-meta';
+
+async function cropBase64ImageToSlot(
+  rawBase64: string,
+  slotW: number,
+  slotH: number,
+  keepPng = false,
+): Promise<{ data: string; width?: number; height?: number }> {
+  try {
+    const sharpMod = (await import('sharp')).default;
+    const stripped = rawBase64.includes(',') ? rawBase64.slice(rawBase64.indexOf(',') + 1) : rawBase64;
+    const buf = Buffer.from(stripped, 'base64');
+    const meta = await sharpMod(buf).metadata();
+    if (meta.width && meta.height && meta.width > 0 && meta.height > 0) {
+      const targetAspect = slotW / Math.max(0.1, slotH);
+      const crop = centerCropToAspect(meta.width, meta.height, targetAspect);
+      const pipeline = sharpMod(buf)
+        .extract(crop)
+        .resize({ width: Math.min(1800, crop.width), withoutEnlargement: true });
+      if (keepPng || meta.format === 'png') {
+        const out = await pipeline.png({ compressionLevel: 6 }).toBuffer();
+        return { data: `image/png;base64,${out.toString('base64')}`, width: crop.width, height: crop.height };
+      }
+      const out = await pipeline.jpeg({ quality: 88 }).toBuffer();
+      return { data: `image/jpeg;base64,${out.toString('base64')}`, width: crop.width, height: crop.height };
+    }
+  } catch {
+    // graceful fallback to original buffer
+  }
+  return {
+    data: rawBase64.startsWith('data:') ? rawBase64.replace(/^data:/, '') : rawBase64,
+  };
+}
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -1082,9 +1115,9 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
 
   if (isBasicPreset && input.data?.coverImageUrl) {
     try {
-      const img = await optimizeImageForPptx(String(input.data.coverImageUrl), 1800, 86, 900);
+      const img = await optimizeImageForPptx(String(input.data.coverImageUrl), 1800, 88, 1200);
       if (img && !isNonPhotoGraphic(img)) {
-        // 우측 건축 프레임 배경 패널
+        // 우측 건축 프레임 배경 패널 (3대 포스처 V4a·V4b·V4c 동일 기하 규격)
         slide.addShape('rect', {
           x: 8.32, y: 0, w: W - 8.32, h: 7.5,
           fill: { color: C.ink || '132A3A' },
@@ -1093,35 +1126,34 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
           x: 8.32, y: 0.44, w: 0, h: 6.62,
           line: { color: C.brass, width: 0.9 },
         });
-        const frameX = 8.60;
-        const frameY = 0.62;
-        const frameW = 4.12;
-        const frameH = 5.92;
+        const frameX = 8.58;
+        const frameY = 0.64;
+        const frameW = 4.14;
+        const frameH = 5.90;
         slide.addShape('rect', {
           x: frameX, y: frameY, w: frameW, h: frameH,
           fill: { color: '081119' },
           line: { color: C.brass, width: 0.85 },
         });
 
-        const photoSlot = { x: frameX + 0.08, y: frameY + 0.08, w: frameW - 0.16, h: frameH - 0.46 };
-        const isPortraitPhoto = img.width && img.height ? img.height / img.width > 1.38 : false;
-        addImageFit(
-          slide,
-          img.base64,
-          photoSlot,
-          img.width,
-          img.height,
-          isPortraitPhoto ? 'contain' : 'auto',
-        );
+        const photoSlot = { x: frameX + 0.09, y: frameY + 0.09, w: frameW - 0.18, h: frameH - 0.48 };
+        const cropped = await cropBase64ImageToSlot(img.base64, photoSlot.w, photoSlot.h, false);
+        slide.addImage({
+          data: cropped.data,
+          x: photoSlot.x,
+          y: photoSlot.y,
+          w: photoSlot.w,
+          h: photoSlot.h,
+        });
         const rawCap = sanitizeCoverPhotoBadgeCaption(input.data?.coverPhotoCaption);
         const capLabel =
           rawCap && rawCap !== '건물 외관'
             ? `${rawCap}  |  PROPERTY EXTERIOR`
             : '대상 자산 외관 전경  |  PROPERTY EXTERIOR';
         slide.addText(capLabel, {
-          x: frameX + 0.14, y: frameY + frameH - 0.34, w: frameW - 0.28, h: 0.28,
-          fontFace: KR, fontSize: 9.2, bold: true, color: CD.body || 'E2E8F0',
-          valign: 'middle', align: 'right', shrinkText: true, margin: 0,
+          x: frameX + 0.14, y: frameY + frameH - 0.35, w: frameW - 0.28, h: 0.28,
+          fontFace: KR, fontSize: 9.4, bold: true, color: CD.body || 'E2E8F0',
+          valign: 'middle', align: 'left', shrinkText: true, margin: 0,
         });
         imgAdded = true;
       }
@@ -1149,7 +1181,7 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
         const pngBuf = Buffer.from(rawB64, 'base64');
         if (pngBuf.length >= 24 && pngBuf[0] === 0x89 && pngBuf[1] === 0x50 && pngBuf[2] === 0x4e && pngBuf[3] === 0x47) {
           cadWidth = pngBuf.readUInt32BE(16);
-          cadHeight = pngBuf.readUInt32BE(20);
+          cadHeight = pngBuf.readUInt32BE(16 + 4);
         }
         try {
           const sharpMod = (await import('sharp')).default;
@@ -1171,28 +1203,81 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
           x: 8.32, y: 0.44, w: 0, h: 6.62,
           line: { color: C.brass, width: 0.9 },
         });
-        // 지적도 원본(4:3 가로형)의 필지 형상·방위표·20m 축척자를 0% 왜곡으로 보존하는 4:3 도면 액자 (수직 중앙 정렬)
-        const srcAspect =
-          cadWidth && cadHeight && cadWidth > 0 && cadHeight > 0
-            ? cadWidth / cadHeight
-            : 4 / 3;
-        const slotW = 4.20;
-        const slotH = Math.min(4.80, Math.max(2.90, Number((slotW / srcAspect).toFixed(3))));
-        const frameW = Number((slotW + 0.18).toFixed(3));
-        const frameH = Number((slotH + 0.56).toFixed(3));
-        const frameX = Number((8.32 + (W - 8.32 - frameW) / 2).toFixed(3));
-        const frameY = Number(((7.5 - frameH) / 2 - 0.10).toFixed(3));
+        // V4a·V4b와 100% 동일한 외곽 프레임 규격(8.58, 0.64, 4.14, 5.90) + 상단 4:3 무왜곡 지적도 + 하단 다크 네이비 토지 핵심 제원 패널
+        const frameX = 8.58;
+        const frameY = 0.64;
+        const frameW = 4.14;
+        const frameH = 5.90;
         slide.addShape('rect', {
           x: frameX, y: frameY, w: frameW, h: frameH,
           fill: { color: '081119' },
-          line: { color: C.brass, width: 0.9 },
+          line: { color: C.brass, width: 0.85 },
         });
+        const slotW = frameW - 0.18; // 3.96"
+        const slotH = 2.97;          // 4:3 exact aspect lock (3.96 / 2.97 = 1.3333)
         const mapSlot = { x: frameX + 0.09, y: frameY + 0.09, w: slotW, h: slotH };
         addImageFit(slide, cadData, mapSlot, cadWidth || 1120, cadHeight || 840, 'contain');
+
+        const metaTopY = frameY + 0.09 + slotH + 0.14;
+        slide.addShape('line', {
+          x: frameX + 0.14, y: metaTopY, w: frameW - 0.28, h: 0,
+          line: { color: '2E4659', width: 0.75 },
+        });
+        slide.addText('PARCEL BRIEF  ·  토지 핵심 제원', {
+          x: frameX + 0.16, y: metaTopY + 0.10, w: frameW - 0.32, h: 0.22,
+          fontFace: KR, fontSize: 9.4, bold: true, color: C.brass, charSpacing: 1.0, margin: 0,
+        });
+
+        const ssotCov = (input.data?.ssot_summary || {}) as Record<string, any>;
+        const summaryCov: Array<{ label: string; value: string }> = Array.isArray(input.data?.coverSummaryItems)
+          ? input.data.coverSummaryItems
+          : [];
+        const landM2Cov = Number(ssotCov.land_area_sqm ?? 0);
+        const landPyCov = landM2Cov > 0 ? Math.round(landM2Cov / 3.305785) : 0;
+        const askManCov = Number(ssotCov.asking_price_manwon ?? input.data?.asking_price_manwon ?? 0);
+        const landUnitManCov = landPyCov > 0 && askManCov > 0 ? Math.round(askManCov / landPyCov) : 0;
+        const zoningCov = String(ssotCov.zoning || input.data?.zoning || '').trim();
+        const addrCov = String(ssotCov.address || input.data?.address || '')
+          .replace(/^서울특별시\s*/, '')
+          .trim();
+
+        const parcelMetaRows: Array<[string, string]> = [];
+        if (addrCov) parcelMetaRows.push(['대상 소재지', addrCov]);
+        if (landM2Cov > 0) {
+          parcelMetaRows.push(['대지면적', `${Number(landM2Cov.toFixed(1)).toLocaleString('ko-KR')}㎡ (약 ${landPyCov.toLocaleString('ko-KR')}평)`]);
+        }
+        if (zoningCov && !/확인\s*필요/.test(zoningCov)) {
+          parcelMetaRows.push(['용도지역', zoningCov]);
+        }
+        if (landUnitManCov > 0) {
+          parcelMetaRows.push(['대지 평당가', `${landUnitManCov.toLocaleString('ko-KR')}만 원/평`]);
+        }
+        for (const item of summaryCov) {
+          if (parcelMetaRows.length >= 4) break;
+          if (item?.label && item?.value && !parcelMetaRows.some(([k]) => k.includes(item.label))) {
+            parcelMetaRows.push([String(item.label), String(item.value)]);
+          }
+        }
+
+        const rowStart = metaTopY + 0.38;
+        const rowPitch = 0.42;
+        parcelMetaRows.slice(0, 4).forEach(([mk, mv], idx) => {
+          const ry = rowStart + idx * rowPitch;
+          slide.addText(mk, {
+            x: frameX + 0.16, y: ry, w: 1.18, h: 0.34,
+            fontFace: KR, fontSize: 10.0, bold: true, color: '94A3B8', valign: 'middle', margin: 0,
+          });
+          slide.addText(L.bindKoreanDisplayTokens(mv), {
+            x: frameX + 1.36, y: ry, w: frameW - 1.52, h: 0.34,
+            fontFace: KR, fontSize: 10.8, bold: true, color: idx === parcelMetaRows.length - 1 ? 'FDE68A' : 'F8FAFC',
+            align: 'right', valign: 'middle', shrinkText: true, margin: 0,
+          });
+        });
+
         slide.addText('대상 토지 지적·경계 현황  |  CADASTRAL PARCEL MAP', {
-          x: frameX + 0.14, y: frameY + frameH - 0.38, w: frameW - 0.28, h: 0.30,
-          fontFace: KR, fontSize: 9.2, bold: true, color: CD.body || 'E2E8F0',
-          valign: 'middle', align: 'right', shrinkText: true, margin: 0,
+          x: frameX + 0.14, y: frameY + frameH - 0.35, w: frameW - 0.28, h: 0.28,
+          fontFace: KR, fontSize: 9.4, bold: true, color: CD.body || 'E2E8F0',
+          valign: 'middle', align: 'left', shrinkText: true, margin: 0,
         });
         imgAdded = true;
       }

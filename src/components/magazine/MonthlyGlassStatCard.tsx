@@ -355,36 +355,43 @@ export function MonthlyGlassStatCard({
           )}
         </div>
 
-        {/* 3. 막대 비교 그래픽 (저표본 모드는 기간-수치 정렬 표 + 점선 빈 축 안내로 명확히 분리) */}
+        {/* 3. 막대 비교 그래픽 (저표본 모드는 중첩 박스 없이 헤어라인 수치표 + 단일 안내 캡션으로 간결히 표기) */}
         {series.length > 0 ? (
           isLowSampleCompact ? (
             <div
               data-testid="monthly-stat-low-sample-summary"
-              className="space-y-2"
+              className="space-y-1.5 pt-0.5"
             >
-              <dl className="divide-y divide-slate-200/80 rounded-xl border border-slate-200 bg-slate-50/90 px-3.5 py-1.5 tabular-nums">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5">
-                  <dt className="text-[14.5px] font-semibold text-slate-600">최근 월 확정 거래</dt>
-                  <dd className="text-[17px] font-extrabold text-slate-950 text-right">
-                    {chart.highlightMetric?.value || `${closedSeriesPoints[closedSeriesPoints.length - 1]?.primaryValue ?? 0}건`}
+              <dl className="divide-y divide-slate-200 border-y border-slate-200 tabular-nums">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-2">
+                  <dt className="text-[14.5px] font-semibold text-slate-700">최근 마감월 확정 거래</dt>
+                  <dd className="text-[17px] font-extrabold text-slate-950 text-right whitespace-nowrap">
+                    {(() => {
+                      const latestVal =
+                        chart.highlightMetric?.value ||
+                        `${closedSeriesPoints[closedSeriesPoints.length - 1]?.primaryValue ?? 0}건`;
+                      return /^0\s*건$/.test(latestVal.trim())
+                        ? "0건 (신고 확정분 없음)"
+                        : latestVal;
+                    })()}
                   </dd>
                 </div>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5">
-                  <dt className="text-[14.5px] font-semibold text-slate-600">최근 3개월 확정 합산</dt>
-                  <dd className="text-[16px] font-extrabold text-slate-900 text-right">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-2">
+                  <dt className="text-[14.5px] font-semibold text-slate-700">직전 3개월 확정 합산</dt>
+                  <dd className="text-[16px] font-extrabold text-slate-900 text-right whitespace-nowrap">
                     {`${recent3mTotalDeals}건${compactRefMedianLabel ? ` · 참고 중앙 ${compactRefMedianLabel}` : ""}`}
                   </dd>
                 </div>
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5">
-                  <dt className="text-[14.5px] font-semibold text-slate-600">최근 6개월 누적</dt>
-                  <dd className="text-[15.5px] font-bold text-slate-700 text-right">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-2">
+                  <dt className="text-[14.5px] font-semibold text-slate-700">최근 6개월 누적 거래</dt>
+                  <dd className="text-[15.5px] font-bold text-slate-800 text-right whitespace-nowrap">
                     {`${sixMonthTotalDeals}건`}
                   </dd>
                 </div>
               </dl>
-              <div className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-center text-[14px] font-medium text-slate-600 break-keep">
-                확정 표본 부족(월 3건 미만)으로 월별 추세선은 생략합니다
-              </div>
+              <p className="m-0 pt-0.5 text-[14px] font-medium text-slate-600 break-keep leading-snug">
+                ※ 월 확정 거래 3건 미만 구간은 추세선을 생략하고 확정 건수만 표기합니다.
+              </p>
             </div>
           ) : (
           <div

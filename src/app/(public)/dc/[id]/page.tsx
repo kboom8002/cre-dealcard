@@ -1791,7 +1791,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           <div aria-hidden="true" className="h-1 w-full bg-[#FBBF24]" />
           <div className="px-3.5 py-1.5 space-y-1">
             <div className="flex items-center justify-between gap-2 pb-0.5 border-b border-slate-700/80">
-              <span className="text-[0.9375rem] font-extrabold text-[#93C5FD] leading-tight">
+              <span className="text-[0.9375rem] font-extrabold text-[#FDE68A] leading-tight">
                 {hero.postureLabel || "블라인드 매물"}
               </span>
             </div>
@@ -1916,6 +1916,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                           testId={`public-dealcard-postit-text-${i}`}
                           text={cleanTitle}
                           preRepaired
+                          highlightFinancialTokens
                           className="text-base font-bold text-[#0F172A] leading-snug tabular-nums"
                         />
                       </div>

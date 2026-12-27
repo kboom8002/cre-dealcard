@@ -863,16 +863,14 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     }
   }
 
-  const isSingleColumnNoMap = !preparedMapData && !d.isBlind;
+  const isNoMapVerificationMode = !preparedMapData && !d.isBlind;
+  const isSingleColumnNoMap = false;
 
   let leftX = M;
   let leftW = 5.80;
   let rightX = 6.68;
   let rightW = 6.03;
-  if (isSingleColumnNoMap) {
-    leftX = mx;
-    leftW = cw;
-  } else if (editionId !== 'institutional_standard' || isCadastralFocus) {
+  if (editionId !== 'institutional_standard' || isCadastralFocus) {
     const colGap = editionId === 'deal_sheet_compact' ? 0.24 : 0.26;
     const leftRatio = isCadastralFocus
       ? 0.44
@@ -917,20 +915,18 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
   }
 
   const overviewLabelColW = isSingleColumnNoMap ? 2.15 : 1.72;
-  const overviewTableY = 1.78;
+  const overviewTableY = 1.80;
   const overviewValSafeW = (leftW - overviewLabelColW - 0.28) / 1.08;
   const overviewRowHeights: number[] = overviewRows.map(([, val]) => {
     const cleanV = String(val).replace(/\s*\n\s*/g, ' ').trim();
-    const simPt = isComfort ? 11.4 : isSingleColumnNoMap ? 11.2 : cleanV.length > 34 ? 10.2 : 10.8;
+    const simPt = isComfort ? 11.6 : cleanV.length > 36 ? 10.6 : 11.4;
     const sim = L.simulateTextWrap(cleanV, overviewValSafeW, simPt);
     const lines = Math.max(1, sim.lines.length);
     return lines >= 2
-      ? Number((lines * (isComfort ? 0.23 : 0.21) + 0.09).toFixed(2))
-      : isSingleColumnNoMap
-        ? 0.34
-        : isComfort
-          ? 0.32
-          : 0.30;
+      ? Number((lines * (isComfort ? 0.24 : 0.22) + 0.10).toFixed(2))
+      : isComfort
+        ? 0.35
+        : 0.33;
   });
   const overviewTotalH = overviewRowHeights.reduce((acc, h) => acc + h, 0);
 
@@ -945,17 +941,15 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         );
       }
       const boundVal = L.bindKoreanDisplayTokens(valText);
-      const isPendingVal = /공적장부\s*확인\s*필요|확인\s*필요/.test(valText);
+      const isPendingVal = /공적장부[\s\u00A0]*확인[\s\u00A0]*필요|확인[\s\u00A0]*필요/.test(valText);
       const isPrimaryBold = !isPendingVal && (label === '소재지' || label === '면적' || label === '지목');
       const valueFontSize = isComfort
-        ? 11.4
-        : isSingleColumnNoMap
-          ? 11.2
-          : valText.length > 46
-            ? L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR
-            : valText.length > 34
-              ? 10.2
-              : 10.8;
+        ? 11.6
+        : valText.length > 46
+          ? L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR
+          : valText.length > 36
+            ? 10.6
+            : 11.4;
       const cellBorder = makeOpenRowBorders(rIdx, totalOvRows);
       return [
         {
@@ -1278,11 +1272,11 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             : '건축 밀도 · 공법 한도 대비 현황';
         s.addText(densityBoxHeader, {
           x: leftX + 0.16,
-          y: densityY + 0.05,
+          y: densityY + 0.06,
           w: leftW - 0.28,
           h: 0.20,
           fontFace: KR,
-          fontSize: isComfort ? 9.8 : 9.2,
+          fontSize: isComfort ? 10.2 : 9.8,
           bold: true,
           color: C.ink2,
           valign: 'middle',
@@ -1306,11 +1300,11 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         if (d.blindDensityLabel) {
           s.addText(String(d.blindDensityLabel), {
             x: leftX + 0.16,
-            y: densityY + 0.27,
+            y: densityY + 0.28,
             w: leftW - 0.32,
             h: 0.24,
             fontFace: KR,
-            fontSize: isComfort ? 10.0 : 9.6,
+            fontSize: isComfort ? 11.0 : 10.6,
             bold: true,
             color: C.ink,
             valign: 'middle',
@@ -1320,7 +1314,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         } else {
         metricItems.forEach((mItem, idx) => {
           const mx = leftX + 0.16 + idx * (halfW + 0.14);
-          const my = densityY + 0.27;
+          const my = densityY + 0.28;
           const valDisplay = mItem.now
             ? mItem.max
               ? `${fmtPct(mItem.now)} / 법정 ${fmtPct(mItem.max)}`
@@ -1332,9 +1326,9 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             x: mx,
             y: my,
             w: halfW,
-            h: 0.22,
+            h: 0.24,
             fontFace: KR,
-            fontSize: isComfort ? 10.0 : 9.6,
+            fontSize: isComfort ? 11.0 : 10.6,
             bold: true,
             color: C.ink,
             valign: 'middle',
@@ -1483,128 +1477,111 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       .join(' / ');
     const baseCalloutLines =
       rawParcelsForBox.length >= 2 && parcelBreakdown
-        ? [...shareLines, parcelBreakdown]
-        : [...shareLines, `비율 구성: ${ratioSummary}`];
+        ? [...shareLines, `• ${parcelBreakdown}`]
+        : [...shareLines, `• 비율 구성: ${ratioSummary}`];
     shareCalloutLines = d.article84Note?.summary
-      ? [...baseCalloutLines, String(d.article84Note.summary)]
+      ? [...baseCalloutLines, `• ${String(d.article84Note.summary).replace(/^[•·\-]\s*/, '')}`]
       : baseCalloutLines;
   }
 
   const sharePanelH =
     shareCalloutLines.length > 0
-      ? Math.min(1.06, 0.22 + shareCalloutLines.length * 0.20)
+      ? Math.min(1.22, 0.24 + shareCalloutLines.length * 0.22)
       : 0;
 
-  if (isSingleColumnNoMap) {
-    // 1단 전폭 레이아웃: 우측 50% 빈 도면 플레이스홀더 제거 + 하단 복합용도 콜아웃(해당 시) + 건축 밀도/공적장부 대조 스트립
-    let nextSingleY = Number((planBottomActual + 0.12).toFixed(2));
+  if (isNoMapVerificationMode) {
+    // 도면 미확보 폴백: 반쯤 빈 1단 표 대신 좌(토지개요·토지이용계획·밀도·출처) : 우(공적장부 실사 체크포인트 4단 카드) 2단 균형 레이아웃 (y=1.48~6.34 정밀 정렬)
+    let rightCurY = 1.48;
     if (shareCalloutLines.length > 0 && sharePanelH > 0) {
-      const availForShare = Math.max(0.44, Number((6.06 - nextSingleY).toFixed(2)));
-      const fitShareH = Math.min(sharePanelH, availForShare);
       s.addShape(input.pres.ShapeType.rect, {
-        x: leftX,
-        y: nextSingleY,
-        w: leftW,
-        h: fitShareH,
+        x: rightX,
+        y: rightCurY,
+        w: rightW,
+        h: sharePanelH,
         fill: { color: 'FFFDF7' },
         line: { color: C.brass, width: 1.0 },
       });
       s.addShape(input.pres.ShapeType.rect, {
-        x: leftX,
-        y: nextSingleY,
+        x: rightX,
+        y: rightCurY,
         w: 0.05,
-        h: fitShareH,
+        h: sharePanelH,
         fill: { color: C.brass },
         line: { color: C.brass, width: 0 },
       });
       s.addText(shareCalloutLines.map((ln) => L.bindKoreanDisplayTokens(ln)).join('\n'), {
-        x: leftX + 0.16,
-        y: nextSingleY + 0.04,
-        w: leftW - 0.28,
-        h: Math.max(0.32, fitShareH - 0.08),
+        x: rightX + 0.18,
+        y: rightCurY + 0.08,
+        w: rightW - 0.30,
+        h: sharePanelH - 0.16,
         fontFace: KR,
         fontSize: isComfort ? 10.6 : 10.2,
         bold: false,
         color: C.ink,
         valign: 'middle',
-        lineSpacingMultiple: 1.22,
+        lineSpacingMultiple: 1.26,
         shrinkText: true,
         margin: 0,
       });
-      nextSingleY = Number((nextSingleY + fitShareH + 0.10).toFixed(2));
+      rightCurY = Number((rightCurY + sharePanelH + 0.14).toFixed(2));
     }
 
-    const remainStripH = Number((6.04 - nextSingleY).toFixed(2));
-    if (remainStripH >= 0.46) {
-      const densitySummaryParts = [
-        densitySpecs.bcrNow
-          ? `건폐율 ${fmtPct(densitySpecs.bcrNow)}${densitySpecs.bcrMax ? ` (법정 ${fmtPct(densitySpecs.bcrMax)})` : ''}`
-          : densitySpecs.bcrMax
-            ? `법정 건폐율 상한 ${fmtPct(densitySpecs.bcrMax)}`
-            : '',
-        densitySpecs.farNow
-          ? `용적률 ${fmtPct(densitySpecs.farNow)}${densitySpecs.farMax ? ` (법정 ${fmtPct(densitySpecs.farMax)})` : ''}`
-          : densitySpecs.farMax
-            ? `법정 용적률 상한 ${fmtPct(densitySpecs.farMax)}`
-            : '',
-      ].filter(Boolean);
-      const stripItems =
-        densitySummaryParts.length > 0
-          ? [
-              ['01  건축 밀도 · 공법 한도', densitySummaryParts.join('  ·  ')],
-              ['02  지적 경계 · 행위제한', '토지이음(eum.go.kr) 토지이용계획확인원 및 토지대장 합산 면적·접도 폭원 대조'],
-            ]
-          : [
-              ['01  용도지역 · 행위제한', '토지이음(eum.go.kr) 토지이용계획확인원 상 용도지역·지구 및 지구단위계획 대조'],
-              ['02  지적 경계 · 접도 폭원', '토지대장·지적도상 합산 면적, 도로접면 폭원 및 건축선 후퇴 여부 현장 실사'],
-            ];
-      const stripGap = 0.22;
-      const cardW = Number(((leftW - stripGap) / 2).toFixed(2));
-      const cardH = Math.min(0.86, remainStripH);
-      stripItems.forEach(([head, desc], idx) => {
-        const cx = Number((leftX + idx * (cardW + stripGap)).toFixed(2));
-        s.addShape(input.pres.ShapeType.rect, {
-          x: cx,
-          y: nextSingleY,
-          w: cardW,
-          h: cardH,
-          fill: { color: C.tint },
-          line: { color: C.line, width: 0.5 },
-        });
-        s.addShape(input.pres.ShapeType.rect, {
-          x: cx,
-          y: nextSingleY,
-          w: 0.04,
-          h: cardH,
-          fill: { color: idx === 0 ? C.brass : C.ink },
-          line: { color: idx === 0 ? C.brass : C.ink, width: 0 },
-        });
-        s.addText(
-          [
-            {
-              text: `${L.bindKoreanDisplayTokens(head)}\n`,
-              options: { fontFace: KR, fontSize: 10.8, bold: true, color: C.ink },
-            },
-            {
-              text: L.bindKoreanDisplayTokens(desc),
-              options: { fontFace: KR, fontSize: 10.0, bold: false, color: C.body },
-            },
-          ],
-          {
-            x: cx + 0.16,
-            y: nextSingleY + 0.04,
-            w: cardW - 0.26,
-            h: cardH - 0.08,
-            valign: 'middle',
-            lineSpacingMultiple: 1.20,
-            shrinkText: true,
-            margin: 0,
-          },
-        );
+    L.sub(s, rightX, rightCurY, rightW, '공적장부 · 필지 경계 실사 확인 항목');
+    const cardTop = Number((rightCurY + 0.34).toFixed(2));
+    const cardBottom = 6.34;
+    const landChecks: Array<[string, string]> = [
+      ['01  토지이용계획원문 열람', '토지이음(eum.go.kr) 발급본으로 세부 지구·구역 및 건축 행위제한 여부 확인'],
+      ['02  지적 경계 · 대장 대조', '토지대장·지적도 등본 기준 경계선, 지목 일치 여부 및 인접 필지 침범 점검'],
+      ['03  접도 폭원 · 건축선 후퇴', '전면·측면 도로 실제 폭원, 가각전제 및 정북 방향 일조사선 영향 실측'],
+      ['04  자치구 조례 · 개발 한도', '해당 지자체 도시계획조례상 건폐율·용적률 상한 및 주차장 부설 기준 대조'],
+    ];
+    const visibleChecks = cardBottom - cardTop >= 3.20 ? landChecks : landChecks.slice(0, 3);
+    const cGap = 0.14;
+    const cH = Number(((cardBottom - cardTop - cGap * (visibleChecks.length - 1)) / visibleChecks.length).toFixed(3));
+    visibleChecks.forEach(([head, desc], idx) => {
+      const cy = Number((cardTop + idx * (cH + cGap)).toFixed(3));
+      s.addShape(input.pres.ShapeType.roundRect, {
+        x: rightX,
+        y: cy,
+        w: rightW,
+        h: cH,
+        rectRadius: 0.05,
+        fill: { color: C.tint },
+        line: { color: C.line, width: 0.65 },
       });
-    }
+      s.addShape(input.pres.ShapeType.rect, {
+        x: rightX,
+        y: cy + 0.08,
+        w: 0.045,
+        h: cH - 0.16,
+        fill: { color: idx === 0 ? C.brass : C.ink },
+        line: { color: idx === 0 ? C.brass : C.ink, width: 0 },
+      });
+      s.addText(
+        [
+          {
+            text: `${L.bindKoreanDisplayTokens(head)}\n`,
+            options: { fontFace: KR, fontSize: 11.8, bold: true, color: C.ink },
+          },
+          {
+            text: L.bindKoreanDisplayTokens(desc),
+            options: { fontFace: KR, fontSize: 10.6, bold: false, color: C.body },
+          },
+        ],
+        {
+          x: rightX + 0.18,
+          y: cy + 0.05,
+          w: rightW - 0.28,
+          h: cH - 0.10,
+          valign: 'middle',
+          lineSpacingMultiple: 1.24,
+          shrinkText: true,
+          margin: 0,
+        },
+      );
+    });
   } else {
-    // 2단 레이아웃 우측: 복합용도 비율 카드를 최상단(y=1.48)에 배치하여 법적 판단 기준을 먼저 고지하고, 지적도를 그 아래에 배치
+    // 2단 레이아웃 우측: 복합용도 비율 카드를 최상단(y=1.48)에 여유 패딩·간격(0.14")으로 배치하고 지적도를 그 아래에 배치
     let mapY = 1.48;
     let mapH = 4.46;
     if (shareCalloutLines.length > 0 && sharePanelH > 0) {
@@ -1626,21 +1603,21 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         line: { color: C.brass, width: 0 },
       });
       s.addText(shareCalloutLines.map((ln) => L.bindKoreanDisplayTokens(ln)).join('\n'), {
-        x: rightX + 0.16,
-        y: boxY + 0.05,
-        w: rightW - 0.26,
-        h: sharePanelH - 0.10,
+        x: rightX + 0.18,
+        y: boxY + 0.08,
+        w: rightW - 0.30,
+        h: sharePanelH - 0.16,
         fontFace: KR,
-        fontSize: isComfort ? 10.4 : 10.0,
+        fontSize: isComfort ? 10.6 : 10.2,
         bold: false,
         color: C.ink,
         valign: 'middle',
-        lineSpacingMultiple: 1.24,
+        lineSpacingMultiple: 1.26,
         shrinkText: true,
         margin: 0,
       });
-      mapY = Number((1.48 + sharePanelH + 0.08).toFixed(2));
-      mapH = Number((4.46 - sharePanelH - 0.08).toFixed(2));
+      mapY = Number((1.48 + sharePanelH + 0.14).toFixed(2));
+      mapH = Number((5.94 - mapY).toFixed(2));
     }
 
     s.addShape(input.pres.ShapeType.rect, {

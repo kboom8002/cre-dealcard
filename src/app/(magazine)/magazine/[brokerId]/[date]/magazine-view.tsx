@@ -488,8 +488,9 @@ export function MagazineView({
                 };
                 const drawnGraphCount = validMonthlyCharts.filter((c) => !isLowSampleChart(c)).length;
                 const firstIsLowSample = isLowSampleChart(validMonthlyCharts[0]!);
-                const monthlyHeading =
-                  drawnGraphCount === validMonthlyCharts.length
+                const monthlyHeading = firstIsLowSample
+                  ? "이달의 주요 시장 지표"
+                  : drawnGraphCount === validMonthlyCharts.length
                     ? `이달의 주요 시장 그래프 ${validMonthlyCharts.length}선`
                     : drawnGraphCount > 0
                       ? `이달의 주요 시장 지표 · 그래프 ${drawnGraphCount}선`
@@ -721,18 +722,30 @@ export function MagazineView({
       editionId={data.id ?? `${brokerId}-${date}`}
       brokerId={brokerId}
       preview={preview}
-      className="min-h-screen w-full bg-[#FAF9F5] text-slate-900"
+      className={
+        preview
+          ? "min-h-screen w-full bg-[#FAF9F5] text-slate-900"
+          : "min-h-screen w-full bg-[#FAF9F5] lg:bg-[#EFECE6] lg:py-5 text-slate-900"
+      }
       style={{ "--accent": accent, "--foreground": "#0F172A" } as React.CSSProperties}
     >
-      <Wrapper id={preview ? undefined : "magazine-main"} data-magazine-viewer-root="" className="mx-auto max-w-[440px] md:max-w-[620px] lg:max-w-[700px] px-4 lg:px-6 pb-12 break-keep [overflow-wrap:anywhere] tabular-nums lg:[--reader-font-size:18px] lg:[--reader-line-height:1.68]">
+      <Wrapper
+        id={preview ? undefined : "magazine-main"}
+        data-magazine-viewer-root=""
+        className={
+          preview
+            ? "mx-auto max-w-[440px] md:max-w-[620px] lg:max-w-[700px] px-4 lg:px-6 pb-12 break-keep [overflow-wrap:anywhere] tabular-nums lg:[--reader-font-size:18px] lg:[--reader-line-height:1.68]"
+            : "mx-auto max-w-[440px] md:max-w-[620px] lg:max-w-[720px] px-4 lg:px-9 lg:pt-6 pb-12 lg:rounded-3xl lg:border lg:border-slate-300/85 lg:bg-[#FAF9F5] lg:shadow-xs break-keep [overflow-wrap:anywhere] tabular-nums lg:[--reader-font-size:18px] lg:[--reader-line-height:1.7]"
+        }
+      >
         <style>{`@media print { body, #magazine-main { background: #ffffff !important; color: #000000 !important; max-width: 100% !important; } .no-print { display: none !important; } a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 11px; color: #334155; } }`}</style>
 
         {/* ── HERO / COVER (PB 웰스 레터 마스트헤드 · 발행주기 · 날짜 · 글자크기 일체형 유틸리티 바) ─────────────────── */}
         <header
           className={
             coverImageUrl
-              ? "relative mb-3 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-3.5 pt-4 text-white"
-              : "relative mb-2.5 overflow-hidden border-b-2 border-[#0F172A] bg-[#FAF9F5] px-1 pb-3 pt-3.5 text-slate-900"
+              ? "relative mb-3 [[data-font-scale=xlarge]_&]:mb-2 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-3.5 pt-4 [[data-font-scale=xlarge]_&]:pb-2.5 [[data-font-scale=xlarge]_&]:pt-2.5 text-white"
+              : "relative mb-2.5 [[data-font-scale=xlarge]_&]:mb-2 overflow-hidden border-b border-slate-200/90 bg-[#FAF9F5] px-1 pb-2.5 pt-3 [[data-font-scale=xlarge]_&]:pb-2 [[data-font-scale=xlarge]_&]:pt-2 text-slate-900"
           }
           data-section-id="cover"
         >
@@ -746,13 +759,13 @@ export function MagazineView({
           )}
 
           {/* Editorial Masthead Bar (날짜 + 글자크기 토글 단일 유틸리티 행 통합) */}
-          <div className="relative mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-300/70 pb-1.5">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <div className="relative mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-300/70 pb-1.5 [[data-font-scale=xlarge]_&]:pb-1">
+            <div className="flex flex-wrap items-center gap-2 [[data-font-scale=xlarge]_&]:gap-1.5 min-w-0">
               <span
                 className={
                   coverImageUrl
-                    ? "inline-flex items-center rounded-md bg-white/15 px-2.5 py-0.5 text-sm font-extrabold text-amber-300 whitespace-nowrap"
-                    : "inline-flex items-center rounded-md bg-[#0F172A] px-2.5 py-0.5 text-sm font-extrabold text-white whitespace-nowrap"
+                    ? "inline-flex items-center rounded-md bg-white/15 px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-0.5 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-extrabold text-amber-300 whitespace-nowrap"
+                    : "inline-flex items-center rounded-md bg-[#0F172A] px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-0.5 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-extrabold text-white whitespace-nowrap"
                 }
               >
                 {cadenceMastheadLabel}
@@ -761,8 +774,8 @@ export function MagazineView({
                 dateTime={date}
                 className={
                   coverImageUrl
-                    ? "text-sm font-semibold text-slate-200 tabular-nums whitespace-nowrap"
-                    : "text-sm font-semibold text-slate-700 tabular-nums whitespace-nowrap"
+                    ? "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-200 tabular-nums whitespace-nowrap"
+                    : "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-700 tabular-nums whitespace-nowrap"
                 }
               >
                 {dateLabel}
@@ -792,8 +805,8 @@ export function MagazineView({
               title={title}
               className={
                 coverImageUrl
-                  ? "mb-2 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(21px,1.32rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.28] tracking-tight text-white"
-                  : "mb-2 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(21px,1.32rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.28] tracking-tight text-[#0F172A]"
+                  ? "mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(21px,1.32rem)] [[data-font-scale=xlarge]_&]:text-[24.5px] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.28] [[data-font-scale=xlarge]_&]:leading-[1.25] tracking-tight text-white"
+                  : "mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(21px,1.32rem)] [[data-font-scale=xlarge]_&]:text-[24.5px] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.28] [[data-font-scale=xlarge]_&]:leading-[1.25] tracking-tight text-[#0F172A]"
               }
             >
               {Array.isArray(data.coverTitleChunks) && data.coverTitleChunks.length > 0

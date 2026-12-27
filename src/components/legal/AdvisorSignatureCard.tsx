@@ -174,10 +174,18 @@ export function AdvisorSignatureCard({
       )}
 
       {hasExplicitStatutoryTrigger && statutory.hasAny && (
-        <div className={`rounded-xl bg-[#F8FAFC] ${compact ? 'px-2.5 py-1' : 'px-3.5 py-2.5'}`}>
+        <div
+          className={`rounded-xl bg-[#F8FAFC] ${
+            compact
+              ? 'px-2.5 py-1.5 [[data-font-scale=xlarge]_&]:px-2.5 [[data-font-scale=xlarge]_&]:py-2'
+              : 'px-3.5 py-2.5 [[data-font-scale=xlarge]_&]:px-3 [[data-font-scale=xlarge]_&]:py-2.5'
+          }`}
+        >
           <dl
             data-testid={statutoryTestId}
-            className={`grid grid-cols-1 ${compact ? 'gap-y-0.5' : 'gap-y-1.5'} text-[15px] text-slate-900 tabular-nums`}
+            className={`grid grid-cols-1 ${
+              compact ? 'gap-y-1' : 'gap-y-1.5'
+            } [[data-font-scale=xlarge]_&]:gap-y-2.5 text-[15px] text-slate-900 tabular-nums`}
           >
             {(statutory.phone
               ? statutory.items
@@ -201,25 +209,25 @@ export function AdvisorSignatureCard({
               return (
                 <div
                   key={item.key}
-                  className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-0.5 break-keep min-w-0"
+                  className="grid grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-[5.25rem_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-0.5 break-keep min-w-0"
                 >
-                  <dt className="font-bold text-[#374151] break-keep">
+                  <dt className="font-bold text-[#374151] [[data-font-scale=xlarge]_&]:text-[15px] [[data-font-scale=xlarge]_&]:text-slate-600 break-keep whitespace-nowrap">
                     {item.label}
                   </dt>
                   <dd
                     data-testid={
                       item.key === 'office_address' ? officeAddressTestId : undefined
                     }
-                    className={`min-w-0 font-semibold text-[#0F172A] ${
+                    className={`min-w-0 font-semibold text-[#0F172A] [[data-font-scale=xlarge]_&]:leading-snug ${
                       isNumericCode
-                        ? 'tabular-nums [overflow-wrap:anywhere]'
+                        ? 'tabular-nums whitespace-nowrap'
                         : 'break-keep [overflow-wrap:anywhere]'
                     }`}
                   >
                     {isDialablePhone ? (
                       <a
                         href={`tel:${item.value.replace(/[^0-9+]/g, '')}`}
-                        className="font-bold text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums"
+                        className="font-bold text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums whitespace-nowrap"
                       >
                         {displayValue}
                       </a>

@@ -4,6 +4,7 @@ import { C, M, CW, KR } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
 import { optimizeImagesForPptx, isNonPhotoGraphic, type OptimizedImage } from '../utils/image-optimizer';
 import { addImageFit } from '../utils/image-fit';
+import { centerCropToAspect } from '@/lib/external/map-overlay-meta';
 import type { PhotoMeta } from '../../types';
 import type { GalleryLayoutType } from '../gallery-planner';
 import { PHOTO_CATEGORY_LABELS } from '../../photo-url-transformer';
@@ -112,69 +113,61 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
     const fbCw = L.getContentW();
     const slide = L.light(input.pres);
     L.head(slide, input.slideNum, 'SITE INSPECTION', '현장 실사 안내');
-    const panelY = 1.48;
-    const panelH = 5.02;
-    slide.addShape('roundRect', {
-      x: fbMx, y: panelY, w: fbCw, h: panelH,
-      rectRadius: 0.06, fill: { color: C.bg }, line: { color: C.line, width: 0.8 },
-    });
-    slide.addShape('rect', {
-      x: fbMx, y: panelY, w: fbCw, h: 0.06,
-      fill: { color: C.brass }, line: { color: C.brass, width: 0 },
-    });
+    const headerY = 1.46;
     const isBlindFb = Boolean(input.data?.isBlind);
     const fbVm = buildGalleryFallbackViewModel({ isBlind: isBlindFb });
+    slide.addShape('rect', {
+      x: fbMx, y: headerY, w: 0.92, h: 0.045,
+      fill: { color: C.brass }, line: { color: C.brass, width: 0 },
+    });
     slide.addText(
       fbVm.eyebrow,
       {
-        x: fbMx + 0.30, y: panelY + 0.20, w: fbCw - 0.60, h: 0.24,
-        fontFace: KR, fontSize: 10.2, bold: true, color: C.brass, charSpacing: 1.4, margin: 0,
+        x: fbMx, y: headerY + 0.12, w: fbCw, h: 0.24,
+        fontFace: KR, fontSize: 10.4, bold: true, color: C.brassD || C.brass, charSpacing: 1.3, margin: 0,
       },
     );
     slide.addText(
       fbVm.headline,
       {
-        x: fbMx + 0.30, y: panelY + 0.46, w: fbCw - 0.60, h: 0.36,
+        x: fbMx, y: headerY + 0.38, w: fbCw, h: 0.36,
         fontFace: KR, fontSize: 16.5, bold: true, color: C.ink, shrinkText: true, margin: 0,
       },
     );
     slide.addText(L.bindKoreanDisplayTokens(fbVm.subtitle), {
-      x: fbMx + 0.30, y: panelY + 0.84, w: fbCw - 0.60, h: 0.26,
-      fontFace: KR, fontSize: 11.4, color: C.body, shrinkText: true, margin: 0,
+      x: fbMx, y: headerY + 0.76, w: fbCw, h: 0.26,
+      fontFace: KR, fontSize: 11.8, color: C.body, shrinkText: true, margin: 0,
     });
 
-    const cards = fbVm.cards.map((c) => ({
-      ...c,
-      accent: c.accentKind === 'brass' ? C.brass : C.ink,
-    }));
-    const gridGap = 0.20;
-    const gridW = (fbCw - 0.60 - gridGap) / 2;
-    const gridTop = panelY + 1.24;
-    const gridH = (panelH - 1.50 - gridGap) / 2;
+    const cards = fbVm.cards;
+    const gridGap = 0.24;
+    const gridW = Number(((fbCw - gridGap) / 2).toFixed(3));
+    const gridTop = headerY + 1.18;
+    const gridH = Number(((6.44 - gridTop - gridGap) / 2).toFixed(3));
     cards.forEach((c, idx) => {
       const col = idx % 2;
       const row = Math.floor(idx / 2);
-      const cx = fbMx + 0.30 + col * (gridW + gridGap);
+      const cx = fbMx + col * (gridW + gridGap);
       const cy = gridTop + row * (gridH + gridGap);
       slide.addShape('roundRect', {
         x: cx, y: cy, w: gridW, h: gridH,
-        rectRadius: 0.05, fill: { color: C.tint }, line: { color: C.line, width: 0.65 },
+        rectRadius: 0.05, fill: { color: C.tint }, line: { color: C.line, width: 0.7 },
       });
       slide.addShape('rect', {
-        x: cx, y: cy + 0.08, w: 0.04, h: gridH - 0.16,
-        fill: { color: c.accent }, line: { color: c.accent, width: 0 },
+        x: cx, y: cy + 0.10, w: 0.05, h: gridH - 0.20,
+        fill: { color: C.brass }, line: { color: C.brass, width: 0 },
       });
       slide.addText(c.no, {
-        x: cx + 0.22, y: cy + 0.14, w: gridW - 0.36, h: 0.24,
-        fontFace: KR, fontSize: 11.2, bold: true, color: c.accent, margin: 0,
+        x: cx + 0.24, y: cy + 0.16, w: gridW - 0.40, h: 0.24,
+        fontFace: KR, fontSize: 11.6, bold: true, color: C.brassD || C.brass, margin: 0,
       });
       slide.addText(L.bindKoreanDisplayTokens(c.head), {
-        x: cx + 0.22, y: cy + 0.40, w: gridW - 0.36, h: 0.34,
-        fontFace: KR, fontSize: 14.5, bold: true, color: C.ink, shrinkText: true, margin: 0,
+        x: cx + 0.24, y: cy + 0.44, w: gridW - 0.40, h: 0.36,
+        fontFace: KR, fontSize: 15.0, bold: true, color: C.ink, shrinkText: true, margin: 0,
       });
       slide.addText(L.bindKoreanDisplayTokens(c.body), {
-        x: cx + 0.22, y: cy + 0.78, w: gridW - 0.36, h: gridH - 0.90,
-        fontFace: KR, fontSize: 11.5, color: C.body, valign: 'top', lineSpacingMultiple: 1.28, shrinkText: true, margin: 0,
+        x: cx + 0.24, y: cy + 0.84, w: gridW - 0.40, h: gridH - 0.98,
+        fontFace: KR, fontSize: 12.0, color: C.body, valign: 'top', lineSpacingMultiple: 1.30, shrinkText: true, margin: 0,
       });
     });
     if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
@@ -321,21 +314,52 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
     if (input.data.suppressOnEmpty) {
       renderPhotoCard(optimized[0], 0, mx, startY, cw, maxAvailableH);
     } else {
-      // 단일 건물 사진 2단 브리핑 스프레드 (좌측 52% 외관 사진 + 하단 비오버레이 캡션 / 우측 45% 제원·실사 체크포인트)
-      const colGap = 0.28;
-      const leftPhotoW = Number((cw * 0.52).toFixed(2));
+      // 단일 건물 사진 2단 브리핑 스프레드 (좌측 46% 무왜곡 외관 사진 + 하단 캡션 / 우측 51% 제원·실사 체크포인트)
+      const colGap = 0.32;
+      const leftPhotoW = Number((cw * 0.46).toFixed(2));
       const rightInfoX = Number((mx + leftPhotoW + colGap).toFixed(2));
       const rightInfoW = Number((cw - leftPhotoW - colGap).toFixed(2));
       const photoFrameH = Number((maxAvailableH - 0.34).toFixed(2));
 
-      addImageFit(
-        slide,
-        optimized[0].base64,
-        { x: mx, y: startY, w: leftPhotoW, h: photoFrameH },
-        optimized[0].width,
-        optimized[0].height,
-        'cover',
-      );
+      let croppedSinglePhoto: string | null = null;
+      try {
+        const sharpMod = (await import('sharp')).default;
+        const rawB64 = optimized[0].base64.includes(',')
+          ? optimized[0].base64.slice(optimized[0].base64.indexOf(',') + 1)
+          : optimized[0].base64;
+        const buf = Buffer.from(rawB64, 'base64');
+        const md = await sharpMod(buf).metadata();
+        if (md.width && md.height && md.width > 0 && md.height > 0) {
+          const crop = centerCropToAspect(md.width, md.height, leftPhotoW / photoFrameH);
+          const out = await sharpMod(buf)
+            .extract(crop)
+            .resize({ width: Math.min(1600, crop.width), withoutEnlargement: true })
+            .jpeg({ quality: 88 })
+            .toBuffer();
+          croppedSinglePhoto = `image/jpeg;base64,${out.toString('base64')}`;
+        }
+      } catch {
+        croppedSinglePhoto = null;
+      }
+
+      if (croppedSinglePhoto) {
+        slide.addImage({
+          data: croppedSinglePhoto,
+          x: mx,
+          y: startY,
+          w: leftPhotoW,
+          h: photoFrameH,
+        });
+      } else {
+        addImageFit(
+          slide,
+          optimized[0].base64,
+          { x: mx, y: startY, w: leftPhotoW, h: photoFrameH },
+          optimized[0].width,
+          optimized[0].height,
+          'contain',
+        );
+      }
       slide.addShape('rect', {
         x: mx,
         y: startY,
@@ -354,7 +378,7 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
         w: leftPhotoW,
         h: 0.24,
         fontFace: KR,
-        fontSize: 10.2,
+        fontSize: 10.5,
         bold: true,
         color: C.slate,
         valign: 'middle',
@@ -377,13 +401,13 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       let checkStartY = startY;
       if (rawSpecRows.length > 0) {
         L.sub(slide, rightInfoX, startY, rightInfoW, '외관·물리 제원 요약');
-        const specRowH = 0.36;
-        L.rows(slide, rightInfoX, startY + 0.32, rightInfoW, rawSpecRows, {
-          labRatio: 0.30,
+        const specRowH = 0.39;
+        L.rows(slide, rightInfoX, startY + 0.34, rightInfoW, rawSpecRows, {
+          labRatio: 0.29,
           rh: specRowH,
-          fs: 11.0,
+          fs: 11.6,
         });
-        checkStartY = Number((startY + 0.32 + rawSpecRows.length * specRowH + 0.24).toFixed(2));
+        checkStartY = Number((startY + 0.34 + rawSpecRows.length * specRowH + 0.24).toFixed(2));
       }
 
       const isOwnerPosture = /owner/i.test(String(input.data.posture || ''));
@@ -402,9 +426,9 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       const remainH = Number((startY + maxAvailableH - checkStartY).toFixed(2));
       if (remainH >= 1.35) {
         L.sub(slide, rightInfoX, checkStartY, rightInfoW, '현장 실사 체크포인트');
-        const listY = checkStartY + 0.32;
-        const availListH = Math.max(0.95, remainH - 0.34);
-        const itemGap = 0.10;
+        const listY = checkStartY + 0.34;
+        const availListH = Math.max(0.95, remainH - 0.36);
+        const itemGap = 0.12;
         const maxItems = availListH >= 2.15 ? 3 : 2;
         const visibleChecks = checkpoints.slice(0, maxItems);
         const itemH = Number(((availListH - itemGap * (visibleChecks.length - 1)) / visibleChecks.length).toFixed(2));
@@ -417,12 +441,12 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
             w: rightInfoW,
             h: itemH,
             fill: { color: C.tint },
-            line: { color: C.line, width: 0.5 },
+            line: { color: C.line, width: 0.6 },
           });
           slide.addShape('rect', {
             x: rightInfoX,
             y: iy,
-            w: 0.04,
+            w: 0.045,
             h: itemH,
             fill: { color: cIdx === 0 ? C.brass : C.ink },
             line: { color: cIdx === 0 ? C.brass : C.ink, width: 0 },
@@ -431,20 +455,20 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
             [
               {
                 text: `${L.bindKoreanDisplayTokens(head)}\n`,
-                options: { fontFace: KR, fontSize: 11.2, bold: true, color: C.ink },
+                options: { fontFace: KR, fontSize: 12.2, bold: true, color: C.ink },
               },
               {
                 text: L.bindKoreanDisplayTokens(desc),
-                options: { fontFace: KR, fontSize: 10.4, bold: false, color: C.body },
+                options: { fontFace: KR, fontSize: 11.2, bold: false, color: C.body },
               },
             ],
             {
-              x: rightInfoX + 0.16,
+              x: rightInfoX + 0.18,
               y: iy + 0.05,
-              w: rightInfoW - 0.26,
+              w: rightInfoW - 0.28,
               h: itemH - 0.10,
               valign: 'middle',
-              lineSpacingMultiple: 1.22,
+              lineSpacingMultiple: 1.24,
               shrinkText: true,
               margin: 0,
             },

@@ -573,6 +573,13 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     const legalBasisVal = r.legalBasis || (r as any).legal_basis;
     const firstContractVal =
       String(r.firstContractDate || (r as any).first_contract_date || '').trim() || undefined;
+    const rfMonths = Number(
+      (r as any).rentFreeMonthsPerYear ??
+        r.rentFreeMonths ??
+        (r as any).rent_free_months ??
+        0,
+    );
+    const isJeonseRow = !isVac && !isOwn && r.status === 'jeonse';
     return {
       floor: r.floor || `${idx + 1}F`,
       unit_label: r.unit || `${idx + 1}01호`,
@@ -587,10 +594,14 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
       ...(contractGroupVal ? { contract_group: contractGroupVal } : {}),
       ...(legalBasisVal ? { legal_basis: legalBasisVal } : {}),
       ...(firstContractVal ? { first_contract_date: firstContractVal } : {}),
+      ...(Number.isFinite(rfMonths) && rfMonths > 0
+        ? { rent_free_months: rfMonths, rentFreeMonths: rfMonths }
+        : {}),
       deposit_manwon: isVac ? 0 : Number(r.depositManwon || 0),
       deposit_krw: isVac ? 0 : Number(r.depositManwon || 0) * 10000,
-      rent_manwon: isVac ? 0 : Number(r.monthlyRentManwon || 0),
-      rent_krw: isVac ? 0 : Number(r.monthlyRentManwon || 0) * 10000,
+      rent_manwon: isVac || isJeonseRow ? 0 : Number(r.monthlyRentManwon || 0),
+      rent_krw: isVac || isJeonseRow ? 0 : Number(r.monthlyRentManwon || 0) * 10000,
+      ...(isJeonseRow ? { monthly_rent_input_state: 'entered' } : {}),
       mgmt_fee_manwon: isVac ? 0 : Number(r.maintenanceManwon || 0),
       lease_state: isVac
         ? '공실'
@@ -745,7 +756,7 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 대지면적 | ${params.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평) |`,
         `| 연면적 | ${params.gfaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평) |`,
         `| 용도지역 | ${params.zoning} |`,
-        `| 건축규모 | 지하 ${floorsBelow}층 / 지상 ${floorsAbove}층 |`,
+        `| 건축규모 | ${floorsBelow > 0 ? `지하 ${floorsBelow}층 / 지상 ${floorsAbove}층` : `지상 ${floorsAbove}층`} |`,
         ...(bcrPct > 0 || farPct > 0
           ? [`| 건폐율 / 용적률 | ${bcrPct > 0 ? `${bcrPct}%` : '-'} / ${farPct > 0 ? `${farPct}%` : '-'} |`]
           : []),
@@ -826,7 +837,7 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 구분 | 산출 지표 | 단가 / 배율 | 기준 내역 |`,
         `|---|---|---|---|`,
         `| 본건 토지 단가 | 대지 ${facts.land.landAreaPyeong}평 기준 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 | ${params.zoning} |`,
-        `| 본건 건물 단가 | 연면적 ${facts.building.totalGrossAreaPyeong}평 기준 | 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 지상 ${floorsAbove}층 / 지하 ${floorsBelow}층 |`,
+        `| 본건 건물 단가 | 연면적 ${facts.building.totalGrossAreaPyeong}평 기준 | 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | ${floorsBelow > 0 ? `지상 ${floorsAbove}층 / 지하 ${floorsBelow}층` : `지상 ${floorsAbove}층`} |`,
         ...(officialLandPriceWonSqm > 0
           ? [
               `| 공시지가 대비 배율 | 개별공시지가 ${Math.round((officialLandPriceWonSqm * SQM_RATIO) / 10000).toLocaleString()}만원/평 | ${(
@@ -1306,12 +1317,11 @@ export function synthesizeQuickRecordFromImItem(
             : isUnconfirmed
             ? 'unconfirmed'
             : 'occupied';
+          const rawRfVal = Number(
+            r.rentFreeMonthsPerYear ?? r.rentFreeMonths ?? r.rent_free_months ?? 0,
+          );
           const rentFreeMonths =
-            typeof r.rentFreeMonths === 'number' && Number.isFinite(r.rentFreeMonths) && r.rentFreeMonths > 0
-              ? r.rentFreeMonths
-              : typeof r.rent_free_months === 'number' && Number.isFinite(r.rent_free_months) && r.rent_free_months > 0
-              ? r.rent_free_months
-              : undefined;
+            Number.isFinite(rawRfVal) && rawRfVal > 0 ? rawRfVal : undefined;
           const rawUseStr = String(
             r.use ||
               r.usage ||

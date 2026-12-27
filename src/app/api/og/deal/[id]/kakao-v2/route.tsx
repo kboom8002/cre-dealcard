@@ -32,17 +32,17 @@ export const runtime = 'nodejs';
 const QUADRANT_TEXT_BASE_STYLE = {
   fontSize: '64px',
   fontWeight: 800,
-  lineHeight: 1.12,
+  lineHeight: 1.14,
   wordBreak: 'keep-all' as const,
   letterSpacing: '-0.025em',
 };
 
 const QUADRANT_LABEL_STYLE = {
-  fontSize: '28px',
-  fontWeight: 600,
+  fontSize: '33px',
+  fontWeight: 700,
   letterSpacing: '0.02em',
-  color: '#C9D4E5',
-  marginBottom: '10px',
+  color: '#CBD5E1',
+  marginBottom: '12px',
 };
 
 function compactOgAreaLabel(raw: string): string {
@@ -57,11 +57,11 @@ function compactOgAreaLabel(raw: string): string {
 
 function getQuadrantFontSize(text: string, defaultSize: 64 | 68 = 64): string {
   const len = text.trim().length;
-  if (len > 14) return '44px';
-  if (len > 11) return '50px';
-  if (len > 8) return '58px';
-  if (len > 6) return defaultSize === 68 ? '68px' : '64px';
-  return defaultSize === 68 ? '78px' : '70px';
+  if (len > 14) return '46px';
+  if (len > 10) return '52px';
+  if (len > 7) return '58px';
+  if (len > 5) return defaultSize === 68 ? '72px' : '66px';
+  return defaultSize === 68 ? '82px' : '74px';
 }
 
 function extractRegion(address?: string | null): string {
@@ -642,9 +642,9 @@ export async function GET(
             flexDirection: 'column',
             backgroundColor: '#0F172A',
             borderRadius: '28px',
-            border: '2px solid rgba(148, 163, 184, 0.32)',
-            borderTop: '10px solid #FBBF24',
-            padding: '12px 18px',
+            border: '2px solid rgba(148, 163, 184, 0.28)',
+            borderTop: '12px solid #FBBF24',
+            padding: '10px 18px',
             overflow: 'hidden',
           }}
         >
@@ -654,7 +654,7 @@ export async function GET(
               display: 'flex',
               flex: 1,
               width: '100%',
-              borderBottom: '2px solid rgba(148, 163, 184, 0.24)',
+              borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
             }}
           >
             {/* Quadrant 1: 권역 */}
@@ -665,9 +665,9 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'flex-start',
-                padding: '32px 24px 18px',
-                borderRight: '2px solid rgba(148, 163, 184, 0.24)',
+                justifyContent: 'center',
+                padding: '18px 26px',
+                borderRight: '1px solid rgba(148, 163, 184, 0.16)',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}
@@ -692,8 +692,8 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'flex-start',
-                padding: '32px 24px 18px',
+                justifyContent: 'center',
+                padding: '18px 26px',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}
@@ -702,7 +702,7 @@ export async function GET(
               <span
                 style={{
                   ...QUADRANT_TEXT_BASE_STYLE,
-                  fontSize: displayUse.trim().length > 10 ? '46px' : displayUse.trim().length > 7 ? '52px' : '58px',
+                  fontSize: displayUse.trim().length > 10 ? '48px' : displayUse.trim().length > 7 ? '54px' : '64px',
                   color: '#F8FAFC',
                 }}
               >
@@ -727,9 +727,9 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'flex-start',
-                padding: '30px 24px 16px',
-                borderRight: '2px solid rgba(148, 163, 184, 0.24)',
+                justifyContent: 'center',
+                padding: '18px 26px',
+                borderRight: '1px solid rgba(148, 163, 184, 0.16)',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}
@@ -748,9 +748,9 @@ export async function GET(
               {secondaryLandOg ? (
                 <span
                   style={{
-                    fontSize: '26px',
-                    fontWeight: 600,
-                    color: '#94A3B8',
+                    fontSize: '30px',
+                    fontWeight: 700,
+                    color: '#CBD5E1',
                     marginTop: '8px',
                     fontVariantNumeric: 'tabular-nums',
                   }}
@@ -768,8 +768,8 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'flex-start',
-                padding: '30px 24px 16px',
+                justifyContent: 'center',
+                padding: '18px 26px',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}

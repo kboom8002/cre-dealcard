@@ -136,11 +136,13 @@ interface VisualMetric {
   trustLineStickyOverlapPx?: number | null;
   trustLineBottomPx?: number | null;
   stickyCtaTopPx?: number | null;
+  stickyCtaHeightPx?: number | null;
   doubleSeparatorHits?: number;
   duplicateWalkHits?: number;
   imDisclosedAddressOk?: boolean;
   imDisclosedOwnerPhoneOk?: boolean;
   cadastralState?: "image" | "editorial_fallback" | "absent";
+  webImLocationGrades?: Record<string, string>;
 }
 
 interface PptxAuditResult {
@@ -151,6 +153,8 @@ interface PptxAuditResult {
   pptxSlideCount: number;
   previewSlideCount: number | null;
   slideCountParityOk: boolean | null;
+  locationGradeParityOk: boolean | null;
+  rentFreeParityOk: boolean | null;
   pngCount: number;
   poisonTokens: string[];
   brokenGlyphs: string[];
@@ -385,11 +389,13 @@ async function probeDomVisualMetrics(
   trustLineStickyOverlapPx: number | null;
   trustLineBottomPx: number | null;
   stickyCtaTopPx: number | null;
+  stickyCtaHeightPx: number | null;
   doubleSeparatorHits: number;
   duplicateWalkHits: number;
   imDisclosedAddressOk?: boolean;
   imDisclosedOwnerPhoneOk?: boolean;
   cadastralState: "image" | "editorial_fallback" | "absent";
+  webImLocationGrades?: Record<string, string>;
 }> {
   return page.evaluate((opts) => {
     const overflowPx = Math.max(
@@ -456,6 +462,7 @@ async function probeDomVisualMetrics(
     let trustLineStickyOverlapPx: number | null = null;
     let trustLineBottomPx: number | null = null;
     let stickyCtaTopPx: number | null = null;
+    let stickyCtaHeightPx: number | null = null;
     if (opts.checkTrustLineOverlap) {
       const trustEl = document.querySelector<HTMLElement>('[data-testid="public-dealcard-trustline"]');
       const ctaEl = document.querySelector<HTMLElement>('[data-testid="public-dealcard-sticky-cta"]');
@@ -464,6 +471,7 @@ async function probeDomVisualMetrics(
         const cRect = ctaEl.getBoundingClientRect();
         trustLineBottomPx = Math.round(tRect.bottom);
         stickyCtaTopPx = Math.round(cRect.top);
+        stickyCtaHeightPx = Math.round(cRect.height);
         trustLineStickyOverlapPx = Math.max(0, Math.round(tRect.bottom - cRect.top));
       }
     } else if (opts.checkWebImCtaOverlap) {
@@ -471,6 +479,7 @@ async function probeDomVisualMetrics(
       if (ctaEl) {
         const cRect = ctaEl.getBoundingClientRect();
         stickyCtaTopPx = Math.round(cRect.top);
+        stickyCtaHeightPx = Math.round(cRect.height);
         if (opts.checkWebImCtaOverlap === "bottom") {
           const contactEl = document.querySelector<HTMLElement>('[data-testid="mobile-im-section-10_contact"]');
           if (contactEl) {
@@ -483,6 +492,16 @@ async function probeDomVisualMetrics(
         } else {
           trustLineStickyOverlapPx = 0;
         }
+      }
+    }
+
+    const webImLocationGrades: Record<string, string> = {};
+    const locSec = document.querySelector<HTMLElement>('[data-testid="mobile-im-section-04_location"]');
+    if (locSec) {
+      const locText = (locSec.innerText || "").replace(/\s+/g, " ");
+      for (const axis of ["대중교통", "상권활력", "배후수요", "가시성"]) {
+        const m = locText.match(new RegExp(`${axis}\\s*(우수|양호|보통)`));
+        if (m?.[1]) webImLocationGrades[axis] = m[1];
       }
     }
 
@@ -514,11 +533,13 @@ async function probeDomVisualMetrics(
       trustLineStickyOverlapPx,
       trustLineBottomPx,
       stickyCtaTopPx,
+      stickyCtaHeightPx,
       doubleSeparatorHits,
       duplicateWalkHits,
       imDisclosedAddressOk,
       imDisclosedOwnerPhoneOk,
       cadastralState,
+      ...(Object.keys(webImLocationGrades).length > 0 ? { webImLocationGrades } : {}),
     };
   }, options);
 }
@@ -1180,6 +1201,12 @@ async function main(): Promise<void> {
       { stdio: "inherit", timeout: 180_000 },
     );
 
+    const webImGradesByPosture: Record<"income" | "owner" | "dev", Record<string, string>> = {
+      income: metrics.find((m) => m.cellId === "V3-A1")?.webImLocationGrades ?? {},
+      owner: metrics.find((m) => m.cellId === "V3-B1")?.webImLocationGrades ?? {},
+      dev: metrics.find((m) => m.cellId === "V3-D1")?.webImLocationGrades ?? {},
+    };
+
     const overviewSlides: string[] = [];
     for (const job of comJobs) {
       const zip = new AdmZip(job.pptxPath);
@@ -1189,8 +1216,15 @@ async function main(): Promise<void> {
         .sort((a, b) => a.entryName.localeCompare(b.entryName, undefined, { numeric: true }));
       const poisonTokens: string[] = [];
       const brokenGlyphs: string[] = [];
+      let allDeckPlainText = "";
       for (const e of slideEntries) {
         const xml = e.getData().toString("utf8");
+        const plain = Array.from(xml.matchAll(/<a:t[^>]*>([\s\S]*?)<\/a:t>/g))
+          .map((m) => m[1])
+          .join(" ")
+          .replace(/\u00a0/g, " ")
+          .replace(/\s+/g, " ");
+        allDeckPlainText += ` ${plain}`;
         for (const t of PPTX_POISON_TOKENS) {
           if (xml.includes(t)) poisonTokens.push(`${e.entryName}:${t}`);
         }
@@ -1198,6 +1232,23 @@ async function main(): Promise<void> {
           brokenGlyphs.push(e.entryName);
         }
       }
+
+      const expectedGrades = webImGradesByPosture[job.spec.key];
+      const pptxGrades: Record<string, string> = {};
+      for (const axis of ["대중교통", "상권활력", "배후수요", "가시성"]) {
+        const gm = allDeckPlainText.match(new RegExp(`${axis}\\s*(우수|양호|보통)`));
+        if (gm?.[1]) pptxGrades[axis] = gm[1];
+      }
+      const gradeAxes = Object.keys(expectedGrades);
+      const locationGradeParityOk =
+        gradeAxes.length === 0
+          ? null
+          : gradeAxes.every((ax) => pptxGrades[ax] === expectedGrades[ax]);
+      const rentFreeParityOk =
+        job.spec.key === "income"
+          ? allDeckPlainText.includes("렌트프리 1개월") &&
+            allDeckPlainText.includes("렌트프리 반영 시")
+          : null;
 
       const pngFiles = fs
         .readdirSync(job.outDir)
@@ -1231,13 +1282,15 @@ async function main(): Promise<void> {
         pptxSlideCount: slideEntries.length,
         previewSlideCount: job.spec.info.previewSlideCount,
         slideCountParityOk: parityOk,
+        locationGradeParityOk,
+        rentFreeParityOk,
         pngCount: pngFiles.length,
         poisonTokens,
         brokenGlyphs,
         sheetFile: job.spec.sheetFile,
       });
       console.log(
-        `📊 PPTX [${job.spec.key}] slides=${slideEntries.length} preview=${job.spec.info.previewSlideCount ?? "?"} parity=${parityOk} pngs=${pngFiles.length} poison=[${poisonTokens.join(",")}] brokenGlyphs=[${brokenGlyphs.join(",")}]`,
+        `📊 PPTX [${job.spec.key}] slides=${slideEntries.length} preview=${job.spec.info.previewSlideCount ?? "?"} parity=${parityOk} locGradeParity=${locationGradeParityOk} rentFreeParity=${rentFreeParityOk} pngs=${pngFiles.length} poison=[${poisonTokens.join(",")}] brokenGlyphs=[${brokenGlyphs.join(",")}]`,
       );
     }
 
@@ -1279,25 +1332,25 @@ async function main(): Promise<void> {
     );
 
     const evidenceMd = [
-      "# CREDEAL Track A-3 — 산출물 4종 지면·실PPTX 계측 보고서",
+      "# CREDEAL Track A-4 — 산출물 4종 지면·실PPTX 계측 보고서",
       `- 생성 시각: ${generatedAt}`,
       `- 실서버 기준: ${BASE}`,
       `- 데이터 격리: 100% 가상화 일회용 계정 (\`CC-05\` 준수, 종료 즉시 전량 삭제)`,
       "",
       "## 1. 웹 산출물 DOM·기하 계측표 (`V1 뉴스레터` · `V2 딜카드` · `V3 Web IM`)",
-      "| Cell | Sheet | 설명 | Viewport | Scale | Overflow | BoxOv | MinFont | `<14px` | BrokenImg | Overlap | DblSep | DupWalk | Cadastral | Leak |",
-      "|:---|:---:|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|:---|:---|",
+      "| Cell | Sheet | 설명 | Viewport | Scale | Overflow | BoxOv | MinFont | `<14px` | BrokenImg | Overlap | StickyH | DblSep | DupWalk | Cadastral | Leak |",
+      "|:---|:---:|:---|:---|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|:---|:---|",
       ...metrics.map(
         (m) =>
-          `| \`${m.cellId}\` | ${m.sheet} | ${m.title} | ${m.viewport} | ${m.fontScale} | ${m.overflowPx}px | ${m.boxOverflowCount ?? 0} | ${m.minFontPx ?? "-"}px | ${m.sub14TextCount} | ${m.brokenImageCount} | ${m.trustLineStickyOverlapPx ?? 0}px | ${m.doubleSeparatorHits ?? 0} | ${m.duplicateWalkHits ?? 0} | ${m.cadastralState ?? "-"} | ${m.blindLeakHits.join(",") || "-"} |`,
+          `| \`${m.cellId}\` | ${m.sheet} | ${m.title} | ${m.viewport} | ${m.fontScale} | ${m.overflowPx}px | ${m.boxOverflowCount ?? 0} | ${m.minFontPx ?? "-"}px | ${m.sub14TextCount} | ${m.brokenImageCount} | ${m.trustLineStickyOverlapPx ?? 0}px | ${m.stickyCtaHeightPx ? `${m.stickyCtaHeightPx}px` : "-"} | ${m.doubleSeparatorHits ?? 0} | ${m.duplicateWalkHits ?? 0} | ${m.cadastralState ?? "-"} | ${m.blindLeakHits.join(",") || "-"} |`,
       ),
       "",
-      "## 2. 실제 다운로드 PPTX 바이너리 · 슬라이드 수 파리티",
-      "| 포스처 | 파일 크기 | 실PPTX 면수 | 웹 미리보기 면수 | 일치 | PNG 수 | Poison | 깨진 글리프 | 시트 파일 |",
-      "|:---|---:|---:|---:|:---:|---:|:---|:---|:---|",
+      "## 2. 실제 다운로드 PPTX 바이너리 · 슬라이드 수 · 입지등급 · 렌트프리 파리티",
+      "| 포스처 | 파일 크기 | 실PPTX 면수 | 웹 미리보기 면수 | 면수 일치 | 입지등급 일치 | 렌트프리 일치 | PNG 수 | Poison | 깨진 글리프 | 시트 파일 |",
+      "|:---|---:|---:|---:|:---:|:---:|:---:|---:|:---|:---|:---|",
       ...pptxAudits.map(
         (p) =>
-          `| ${p.label} | ${Math.round(p.bytes / 1024).toLocaleString()}KB | ${p.pptxSlideCount} | ${p.previewSlideCount ?? "-"} | ${p.slideCountParityOk === null ? "-" : p.slideCountParityOk ? "PASS" : "MISMATCH"} | ${p.pngCount} | ${p.poisonTokens.join(",") || "0"} | ${p.brokenGlyphs.join(",") || "0"} | \`${p.sheetFile}\` |`,
+          `| ${p.label} | ${Math.round(p.bytes / 1024).toLocaleString()}KB | ${p.pptxSlideCount} | ${p.previewSlideCount ?? "-"} | ${p.slideCountParityOk === null ? "-" : p.slideCountParityOk ? "PASS" : "MISMATCH"} | ${p.locationGradeParityOk === null ? "-" : p.locationGradeParityOk ? "PASS" : "MISMATCH"} | ${p.rentFreeParityOk === null ? "-" : p.rentFreeParityOk ? "PASS" : "MISMATCH"} | ${p.pngCount} | ${p.poisonTokens.join(",") || "0"} | ${p.brokenGlyphs.join(",") || "0"} | \`${p.sheetFile}\` |`,
       ),
       "",
     ].join("\n");
@@ -1310,19 +1363,27 @@ async function main(): Promise<void> {
     const boxOverflowHits = metrics.filter((m) => (m.boxOverflowCount ?? 0) > 0).length;
     const blindLeaks = metrics.filter((m) => m.blindLeakHits.length > 0).length;
     const overlapHits = metrics.filter((m) => (m.trustLineStickyOverlapPx ?? 0) > 0).length;
+    const webImStickyOver92Hits = metrics.filter(
+      (m) => m.sheet === "V3" && typeof m.stickyCtaHeightPx === "number" && m.stickyCtaHeightPx > 92,
+    ).length;
     const sub14Hits = metrics.filter((m) => m.sub14TextCount > 0).length;
     const pptxParityMismatches = pptxAudits.filter((p) => p.slideCountParityOk === false).length;
+    const locationGradeParityMismatches = pptxAudits.filter((p) => p.locationGradeParityOk === false).length;
+    const rentFreeParityMismatches = pptxAudits.filter((p) => p.rentFreeParityOk === false).length;
 
     console.log(
-      `\n✅ Track A-3 Visual Council Pack ready -> ${OUT_DIR}\n   cells=${metrics.length} overflowHits=${overflowHits} boxOverflowHits=${boxOverflowHits} blindLeaks=${blindLeaks} overlapHits=${overlapHits} sub14Hits=${sub14Hits} pptxParityMismatches=${pptxParityMismatches}`,
+      `\n✅ Track A-4 Visual Council Pack ready -> ${OUT_DIR}\n   cells=${metrics.length} overflowHits=${overflowHits} boxOverflowHits=${boxOverflowHits} blindLeaks=${blindLeaks} overlapHits=${overlapHits} webImStickyOver92Hits=${webImStickyOver92Hits} sub14Hits=${sub14Hits} pptxParityMismatches=${pptxParityMismatches} locationGradeParityMismatches=${locationGradeParityMismatches} rentFreeParityMismatches=${rentFreeParityMismatches}`,
     );
     if (
       overflowHits > 0 ||
       boxOverflowHits > 0 ||
       blindLeaks > 0 ||
       overlapHits > 0 ||
+      webImStickyOver92Hits > 0 ||
       sub14Hits > 0 ||
-      pptxParityMismatches > 0
+      pptxParityMismatches > 0 ||
+      locationGradeParityMismatches > 0 ||
+      rentFreeParityMismatches > 0
     ) {
       exitWithError = true;
     }

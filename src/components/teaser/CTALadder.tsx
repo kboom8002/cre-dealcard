@@ -176,7 +176,7 @@ export function CTALadder({
                 action: "sms_inquiry",
               })
             }
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
+            className="min-h-[44px] rounded-xl border border-slate-200/80 bg-transparent hover:bg-slate-100 px-3 py-1.5 text-[14px] [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-600 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
           >
             <span>문자 문의 남기기</span>
           </a>
@@ -196,7 +196,7 @@ export function CTALadder({
                 toast.error(COPY_FAILED_MESSAGE);
               }
             }}
-            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
+            className="min-h-[44px] rounded-xl border border-slate-200/80 bg-transparent hover:bg-slate-100 px-3 py-1.5 text-[14px] [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-600 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
           >
             <span>연락처 복사</span>
           </button>

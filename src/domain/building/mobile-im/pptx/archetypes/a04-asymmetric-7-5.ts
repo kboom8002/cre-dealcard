@@ -5,6 +5,7 @@ import type { ProvenanceKind } from '../imlib';
 import { stripMarkdown } from '../data-binder';
 import { generateStaticMapPlaceholder, optimizeImageForPptx, isNonPhotoGraphic, type OptimizedImage } from '../utils/image-optimizer';
 import { addImageFit, planImageFit } from '../utils/image-fit';
+import { centerCropToAspect } from '@/lib/external/map-overlay-meta';
 import { prioritizeSpecRows } from '../spec-row-priority';
 import { verifiedLegalLimitsFromSsot } from '../binder/legal-limits';
 
@@ -107,10 +108,10 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       const curated = prioritizeSpecRows(rowEntries, maxRows);
       const rowHeight =
         devPlanRows.length > 0
-          ? 0.285
+          ? 0.295
           : editionId === 'heritage_comfort'
-            ? (curated.length <= 7 ? 0.42 : 0.37)
-            : (rowEntries.length <= 6 ? 0.42 : rowEntries.length <= 9 ? 0.35 : 0.30);
+            ? (curated.length <= 7 ? 0.44 : 0.38)
+            : (curated.length <= 6 ? 0.44 : curated.length <= 8 ? 0.40 : curated.length <= 9 ? 0.36 : 0.31);
       const fontSize = devPlanRows.length > 0 ? Math.min(scale.L4_SPEC_VALUE, 10.5) : scale.L4_SPEC_VALUE;
       leftContentBottom = L.rows(slide, specX, 1.82, lw, curated, {
         rh: rowHeight,
@@ -263,17 +264,26 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
     };
   }
   let rightBottomForAlign: number | undefined;
-
-  // 수직 구분선
-  slide.addShape('line', {
-    x: dividerX, y: 1.50, w: 0, h: 5.00,
-    line: { color: editionId === 'swiss_minimal_modern' ? C.line : C.brass, width: 0.7 },
-  });
+  let actualLeftPriceBottom = leftColumnBottom;
+  if (drawPriceBox) {
+    const origDrawPriceBox = drawPriceBox;
+    drawPriceBox = (alignBottom?: number) => {
+      const hasPrice2 = !!input.data.priceTable2;
+      const priceBoxH = hasPrice2 ? 1.06 : 0.58;
+      const pyDefault = Math.min(Math.max(leftContentBottom + 0.12, 4.40), 6.52 - priceBoxH);
+      const py = alignBottom != null
+        ? Math.min(6.52 - priceBoxH, Math.max(pyDefault, alignBottom - priceBoxH))
+        : pyDefault;
+      actualLeftPriceBottom = py + priceBoxH;
+      origDrawPriceBox(alignBottom);
+    };
+  }
 
   // ── 우측: 사진 + 콜아웃 (사진 우선) ──
   const isSafePptxBase64 = (s: unknown): s is string =>
     typeof s === 'string' && /^(?:data:)?image\/(?:png|jpeg|jpg);base64,/i.test(s);
   const photoCandidate = input.data.photoUrl || right.photoUrl;
+  const usedSynthesizedCoordFallback = !photoCandidate && Boolean((input.data as any).fallbackLocationCoords);
   let photoImg: { base64: string; width?: number; height?: number } | null = null;
   const candidateUrls: string[] = [];
   const pushCandidateUrl = (u: unknown) => {
@@ -302,26 +312,8 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
     }
   }
   if (!photoImg && (input.data as any).fallbackLocationCoords) {
-    try {
-      const fbCoords = (input.data as any).fallbackLocationCoords as { lat: number; lng: number };
-      const fbAddr = String((input.data as any).fallbackLocationAddress || '서울');
-      const locStatic = await generateStaticMapPlaceholder(fbAddr, 1120, 840, fbCoords);
-      if (locStatic?.base64) {
-        photoImg = { base64: locStatic.base64, width: 1120, height: 840 };
-      }
-    } catch {
-      // fall through to fallbackCadastralUrl if static map unavailable
-    }
-    if (!photoImg && typeof (input.data as any).fallbackCadastralUrl === 'string' && (input.data as any).fallbackCadastralUrl) {
-      const cadUrl = String((input.data as any).fallbackCadastralUrl);
-      const optCad = await optimizeImageForPptx(cadUrl, 1200, 85, 850);
-      if (optCad) {
-        photoImg = optCad;
-      } else if (isSafePptxBase64(cadUrl)) {
-        photoImg = { base64: cadUrl.replace(/^data:/i, ''), width: 1120, height: 840 };
-      }
-      input.data.photoCaption = '대상 필지 지적 및 주변 도로 현황';
-    }
+    // 0-사진 개발형·토지 매물(명시적 photoUrl 없음): 03면 위치도와 동일한 지도를 중복 합성하지 않고 플레이스홀더 마커만 두어 우측 '부지·개발 밀도 요약' 패널로 분기
+    photoImg = { base64: '', width: 1120, height: 840 };
   }
   if (!photoImg && Array.isArray(input.data.photos) && input.data.photos.length > 0) {
     const kickerLower = (input.data.kicker || '').toLowerCase();
@@ -425,17 +417,110 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
           ? 4 / 3
           : rw / Math.max(1.8, photoH - capBarH);
 
-    if (isMapFallbackMedia && calloutLines.length === 0) {
-      // 가로형(4:3) 위치도/지적도 대체 시: 도면 비율에 딱 맞는 프레임 + 하단 현장 접도·건축 실사 요약 카드 배치로 회색 레터박스 0px 달성
+    if (usedSynthesizedCoordFallback && calloutLines.length === 0) {
+      // 0-사진 개발형·토지 매물: 03면(위치도)·04면(지적도)과의 도면 중복을 제거하고,
+      // 좌측 제원표·가격박스와 상하단(1.50" ~ boxBottom)이 1:1 정렬되는 '부지 · 개발 밀도 요약 + 현장 실사 체크리스트' 배치
+      const ssotRight = (input.data.ssot_summary ?? input.data.heroCard ?? {}) as Record<string, any>;
+      const landM2R = Number(ssotRight.land_area_sqm ?? ssotRight.landAreaM2 ?? 0);
+      const landPyR = landM2R > 0 ? Math.round(landM2R / 3.305785) : 0;
+      const gfaM2R = Number(ssotRight.total_gross_area_sqm ?? ssotRight.totalArea ?? 0);
+      const zoningR = String(ssotRight.zoning ?? input.data.zoning ?? '').trim();
+      const bcrR = Number(ssotRight.bcr_pct ?? 0);
+      const farR = Number(ssotRight.far_pct ?? 0);
+      const flAboveR = Number(ssotRight.floors_above ?? 0);
+      const flBelowR = Number(ssotRight.floors_below ?? 0);
+
+      L.sub(slide, rx, photoTop, rw, '대상 부지 · 개발 밀도 요약');
+      const tileTop = photoTop + 0.34;
+      const tileGap = 0.14;
+      const tileW = Number(((rw - tileGap) / 2).toFixed(3));
+      const tileH = 0.94;
+      const summaryTiles: Array<{ label: string; val: string; sub: string }> = [
+        {
+          label: '대지 규모',
+          val: landPyR > 0 ? `약 ${landPyR.toLocaleString('ko-KR')}평` : '공부 확인',
+          sub: landM2R > 0 ? `${Number(landM2R.toFixed(1)).toLocaleString('ko-KR')}㎡` : '토지대장 기준',
+        },
+        {
+          label: '용도지역',
+          val: zoningR && !/확인\s*필요/.test(zoningR) ? zoningR.replace(/지역$/, '') : '토지이음 확인',
+          sub: bcrR > 0 && farR > 0 ? `건폐율 ${bcrR}% · 용적률 ${farR}%` : '조례 상한 실사 대조',
+        },
+        {
+          label: '기축 건축물 현황',
+          val: flAboveR > 0 ? (flBelowR > 0 ? `B${flBelowR}F / ${flAboveR}F` : `지상 ${flAboveR}층`) : '현황 확인',
+          sub: gfaM2R > 0 ? `연면적 ${Number(gfaM2R.toFixed(1)).toLocaleString('ko-KR')}㎡` : '철거·리모델링 검토',
+        },
+        {
+          label: '검토 방향',
+          val: /development|value_add/i.test(String(ssotRight.investment_posture || '')) ? '신축 · 밸류애드' : '현장 실사 검토',
+          sub: '명도·철거 및 인허가 일정 점검',
+        },
+      ];
+      summaryTiles.forEach((t, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const tx = Number((rx + col * (tileW + tileGap)).toFixed(3));
+        const ty = Number((tileTop + row * (tileH + tileGap)).toFixed(3));
+        slide.addShape('rect', {
+          x: tx, y: ty, w: tileW, h: tileH,
+          fill: { color: C.tint },
+          line: { color: C.line, width: 0.7 },
+        });
+        slide.addShape('rect', {
+          x: tx, y: ty, w: tileW, h: 0.04,
+          fill: { color: idx === 0 ? C.brass : C.ink },
+          line: { color: idx === 0 ? C.brass : C.ink, width: 0 },
+        });
+        slide.addText(t.label, {
+          x: tx + 0.14, y: ty + 0.10, w: tileW - 0.28, h: 0.20,
+          fontFace: KR, fontSize: 10.0, bold: true, color: C.slate, valign: 'middle', margin: 0,
+        });
+        slide.addText(L.bindKoreanDisplayTokens(t.val), {
+          x: tx + 0.14, y: ty + 0.32, w: tileW - 0.28, h: 0.32,
+          fontFace: KR, fontSize: 13.8, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
+        });
+        slide.addText(L.bindKoreanDisplayTokens(t.sub), {
+          x: tx + 0.14, y: ty + 0.65, w: tileW - 0.28, h: 0.22,
+          fontFace: KR, fontSize: 9.8, color: C.mute, valign: 'middle', shrinkText: true, margin: 0,
+        });
+      });
+
+      const remainY = Number((tileTop + tileH * 2 + tileGap + 0.20).toFixed(2));
+      const targetBot = Math.max(boxBottom, remainY + 1.50);
+      rightBottomForAlign = Math.min(6.48, targetBot);
+      const remainH = Number((rightBottomForAlign - remainY).toFixed(2));
+      if (remainH >= 1.10) {
+        slide.addShape('rect', {
+          x: rx, y: remainY, w: rw, h: remainH,
+          fill: { color: C.bg },
+          line: { color: C.line, width: 0.75 },
+        });
+        slide.addShape('rect', {
+          x: rx, y: remainY, w: 0.05, h: remainH,
+          fill: { color: C.brass },
+          line: { color: C.brass, width: 0 },
+        });
+        slide.addText('현장 접도 · 신축 여건 실사 체크리스트', {
+          x: rx + 0.18, y: remainY + 0.12, w: rw - 0.30, h: 0.26,
+          fontFace: KR, fontSize: 11.6, bold: true, color: C.ink, valign: 'middle', margin: 0,
+        });
+        const checkText =
+          '• 전면·측면 도로 접면 폭원, 가각전제 및 차량 진출입 동선 현장 대조\n' +
+          '• 인접 필지 고저차·정북 일조사선 및 대지 경계 현황측량 필요 여부 점검\n' +
+          '• 기존 건축물 명도·철거 범위와 지구단위계획·건축심의 대상 여부 확인';
+        slide.addText(checkText, {
+          x: rx + 0.18, y: remainY + 0.44, w: rw - 0.30, h: Math.max(0.50, remainH - 0.54),
+          fontFace: KR, fontSize: 10.8, color: C.body, valign: 'top', lineSpacingMultiple: 1.32, shrinkText: true, margin: 0,
+        });
+      }
+    } else if (isMapFallbackMedia && calloutLines.length === 0) {
+      // 명시적 위치도/지적도 대체 이미지(photoUrl 직접 지정 시): 4:3 도면 프레임 + 캡션 바 + 하단 실사 요약
       const tightImgH = Math.min(Math.max(2.20, photoH - capBarH), Number((rw / naturalAspect).toFixed(2)));
       const tightFrameH = tightImgH + capBarH;
       slide.addShape('rect', {
-        x: rx,
-        y: photoTop,
-        w: rw,
-        h: tightFrameH,
-        fill: { color: C.bg },
-        line: { color: C.line, width: 0.75 },
+        x: rx, y: photoTop, w: rw, h: tightFrameH,
+        fill: { color: C.bg }, line: { color: C.line, width: 0.75 },
       });
       addImageFit(
         slide,
@@ -446,19 +531,13 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         'cover',
       );
       if (effectivePhotoCaption) {
-        const capFs = editionId === 'heritage_comfort' ? 10.0 : 9.2;
+        const capFs = editionId === 'heritage_comfort' ? 10.2 : 9.6;
         slide.addShape('rect', {
-          x: rx,
-          y: photoTop + tightImgH,
-          w: rw,
-          h: capBarH,
+          x: rx, y: photoTop + tightImgH, w: rw, h: capBarH,
           fill: { color: '0F172A' },
         });
         slide.addText(effectivePhotoCaption, {
-          x: rx + 0.14,
-          y: photoTop + tightImgH,
-          w: Math.max(0.5, rw - 0.28),
-          h: capBarH,
+          x: rx + 0.14, y: photoTop + tightImgH, w: Math.max(0.5, rw - 0.28), h: capBarH,
           fontFace: KR, fontSize: capFs, bold: true, color: 'FFFFFF', valign: 'middle', shrinkText: true, margin: 0,
         });
       }
@@ -466,37 +545,23 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       const remainH = boxBottom - remainY;
       if (remainH >= 0.86) {
         slide.addShape('rect', {
-          x: rx,
-          y: remainY,
-          w: rw,
-          h: remainH,
-          fill: { color: C.tint },
-          line: { color: C.line, width: 0.7 },
+          x: rx, y: remainY, w: rw, h: remainH,
+          fill: { color: C.tint }, line: { color: C.line, width: 0.7 },
         });
         slide.addShape('rect', {
-          x: rx,
-          y: remainY,
-          w: 0.05,
-          h: remainH,
-          fill: { color: C.brass },
-          line: { color: C.brass, width: 0 },
+          x: rx, y: remainY, w: 0.05, h: remainH,
+          fill: { color: C.brass }, line: { color: C.brass, width: 0 },
         });
         slide.addText('현장 접도 · 건축 여건 실사 확인 포인트', {
-          x: rx + 0.18,
-          y: remainY + 0.10,
-          w: rw - 0.30,
-          h: 0.24,
-          fontFace: KR, fontSize: 10.5, bold: true, color: C.ink, valign: 'middle', margin: 0,
+          x: rx + 0.18, y: remainY + 0.10, w: rw - 0.30, h: 0.24,
+          fontFace: KR, fontSize: 10.8, bold: true, color: C.ink, valign: 'middle', margin: 0,
         });
         const checkText =
           '• 전면·측면 도로 접면 폭원 및 차량 진출입 동선 현장 대조\n' +
           '• 인접 대지 고저차·일조사선 및 기존 건축물 철거·명도 여건 점검';
         slide.addText(checkText, {
-          x: rx + 0.18,
-          y: remainY + 0.38,
-          w: rw - 0.30,
-          h: Math.max(0.36, remainH - 0.46),
-          fontFace: KR, fontSize: 9.8, color: C.body, valign: 'top', lineSpacingMultiple: 1.25, shrinkText: true, margin: 0,
+          x: rx + 0.18, y: remainY + 0.38, w: rw - 0.30, h: Math.max(0.36, remainH - 0.46),
+          fontFace: KR, fontSize: 10.2, color: C.body, valign: 'top', lineSpacingMultiple: 1.25, shrinkText: true, margin: 0,
         });
       }
     } else {
@@ -515,14 +580,44 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         w: photoBox.w,
         h: Math.max(1.8, photoBox.h - capBarH),
       };
-      addImageFit(
-        slide,
-        photoImg.base64,
-        imgSlot,
-        photoImg.width,
-        photoImg.height,
-        photoImg.width && photoImg.height ? 'cover' : 'auto',
-      );
+      let croppedOverviewPhoto: string | null = null;
+      try {
+        const sharpMod = (await import('sharp')).default;
+        const rawB64 = photoImg.base64.includes(',')
+          ? photoImg.base64.slice(photoImg.base64.indexOf(',') + 1)
+          : photoImg.base64;
+        const buf = Buffer.from(rawB64, 'base64');
+        const md = await sharpMod(buf).metadata();
+        if (md.width && md.height && md.width > 0 && md.height > 0) {
+          const crop = centerCropToAspect(md.width, md.height, imgSlot.w / imgSlot.h);
+          const out = await sharpMod(buf)
+            .extract(crop)
+            .resize({ width: Math.min(1400, crop.width), withoutEnlargement: true })
+            .jpeg({ quality: 88 })
+            .toBuffer();
+          croppedOverviewPhoto = `image/jpeg;base64,${out.toString('base64')}`;
+        }
+      } catch {
+        croppedOverviewPhoto = null;
+      }
+      if (croppedOverviewPhoto) {
+        slide.addImage({
+          data: croppedOverviewPhoto,
+          x: imgSlot.x,
+          y: imgSlot.y,
+          w: imgSlot.w,
+          h: imgSlot.h,
+        });
+      } else {
+        addImageFit(
+          slide,
+          photoImg.base64,
+          imgSlot,
+          photoImg.width,
+          photoImg.height,
+          'contain',
+        );
+      }
       slide.addShape('rect', {
         x: photoBox.x,
         y: photoBox.y,
@@ -531,7 +626,7 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         line: { color: C.line, width: 0.75 },
       });
       if (effectivePhotoCaption) {
-        const capFs = editionId === 'heritage_comfort' ? 10.0 : 9.2;
+        const capFs = editionId === 'heritage_comfort' ? 10.2 : 9.8;
         const capY = photoBox.y + photoBox.h - capBarH;
         slide.addShape('rect', {
           x: photoBox.x,
@@ -652,6 +747,22 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
   }
   
   if (drawPriceBox) drawPriceBox(rightBottomForAlign);
+
+  const dividerEnd = Math.min(
+    6.52,
+    Math.max(
+      drawPriceBox ? actualLeftPriceBottom : leftColumnBottom,
+      rightBottomForAlign ?? leftColumnBottom,
+      4.20,
+    ),
+  );
+  slide.addShape('line', {
+    x: dividerX,
+    y: 1.50,
+    w: 0,
+    h: Math.max(2.40, Number((dividerEnd - 1.50).toFixed(2))),
+    line: { color: editionId === 'swiss_minimal_modern' ? C.line : C.brass, width: 0.75 },
+  });
 
   if (input.watermarkText) L.watermark(slide, input.watermarkText, false);
   L.foot(slide, input.slideNum, input.docno);

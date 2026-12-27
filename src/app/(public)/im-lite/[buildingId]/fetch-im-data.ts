@@ -845,17 +845,29 @@ function attachInboxGovernanceOverlay(
   (doc as any).isOwner = Boolean(isOwner);
 
   // Wave 1 (Slide 6 parity): Hydrate `pptx_sections.location.right.locationGrades` via the
-  // exact same `buildBasicLocationRightData` builder used by PPTX/PDF Slide 03 so mobile IM
-  // never shows `확인 필요 ○○○○` when PDF already computed `우수 ●●●●` from enrichment/POI.
+  // exact same `buildBasicLocationRightData` builder + `locationPoi` key used by PPTX/PDF Slide 03
+  // so Web IM and PPTX always display 100% identical 4-axis location grades.
   try {
-    const existingGrades = (doc as any).pptx_sections?.location?.right?.locationGrades;
-    if (!Array.isArray(existingGrades) || existingGrades.length !== 4) {
-      const enrichObj = ((doc as any).enrichment || sourceMeta?.enrichment || {}) as Record<string, any>;
-      const ssotObj = ((doc as any).ssotSummary || sourceMeta?.ssot_summary || {}) as Record<string, any>;
-      const externalPoiObj = enrichObj.externalPoi ?? enrichObj.poi ?? sourceMeta?.externalPoi ?? {};
-      const hasPoiQueried = Boolean(
+    const enrichObj = ((doc as any).enrichment || sourceMeta?.enrichment || {}) as Record<string, any>;
+    const ssotObj = ((doc as any).ssotSummary || sourceMeta?.ssot_summary || {}) as Record<string, any>;
+    const externalPoiObj =
+      enrichObj.locationPoi ??
+      enrichObj.externalPoi ??
+      enrichObj.poi ??
+      sourceMeta?.enrichment?.locationPoi ??
+      sourceMeta?.externalPoi ??
+      (doc as any).external_data?.locationPoi ??
+      {};
+    const hasRichPoiData = Boolean(
+      externalPoiObj?.nearestStation ||
+        externalPoiObj?.poiCounts ||
         (Array.isArray(externalPoiObj?.keySpots) && externalPoiObj.keySpots.length > 0) ||
-          (Array.isArray(externalPoiObj?.candidateSpots) && externalPoiObj.candidateSpots.length > 0) ||
+        (Array.isArray(externalPoiObj?.candidateSpots) && externalPoiObj.candidateSpots.length > 0),
+    );
+    const existingGrades = (doc as any).pptx_sections?.location?.right?.locationGrades;
+    if (!Array.isArray(existingGrades) || existingGrades.length !== 4 || hasRichPoiData) {
+      const hasPoiQueried = Boolean(
+        hasRichPoiData ||
           (Array.isArray(enrichObj.landmarkPool?.candidates) && enrichObj.landmarkPool.candidates.length > 0)
       );
       const secTexts = Array.isArray((doc as any).sections)
@@ -883,10 +895,14 @@ function attachInboxGovernanceOverlay(
       ]
         .filter(Boolean)
         .join(" ");
+      const canonicalAddr = String(
+        ssotObj.address || ssotObj.raw_address || (doc as any).address || "",
+      ).trim();
       const builtLoc = buildBasicLocationRightData({
+        twoLineAddress: canonicalAddr || undefined,
         ssot: ssotObj,
         building: {
-          address: ssotObj.address || ssotObj.raw_address || (doc as any).address,
+          address: canonicalAddr,
           pnu: (doc as any).pnu || ssotObj.pnu,
         },
         externalPoi: externalPoiObj,

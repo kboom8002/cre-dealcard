@@ -741,7 +741,8 @@ function selectAndPlacePois(
   center: { lat: number; lng: number },
   options?: LocationMapOptions,
 ): PlacedPoi[] {
-  const margin = POI_MARKER_R + 8;
+  const safeInset = POI_MARKER_R + 24;
+  const margin = safeInset;
   const inViewPx = (px: number, py: number): boolean =>
     px >= view.x0 + margin && px <= view.x1 - margin && py >= view.y0 + margin && py <= view.y1 - margin;
   const isPlaceable = (c: PoiCandidate): boolean => {
@@ -772,6 +773,7 @@ function selectAndPlacePois(
     view,
     target,
     [...inside.map(r => ({ px: r.px, py: r.py })), { px: target.cx, py: target.cy - Math.round(TARGET_PIN.tipY / 2) }, ...reservedCorners],
+    safeInset,
   );
   return raw.map((r): PlacedPoi => {
     if (inViewPx(r.px, r.py)) return { poi: r.poi, px: r.px, py: r.py };
@@ -909,7 +911,7 @@ export async function generateStaticMapPlaceholder(
         const zoom = chooseLocationZoom(
           options?.zoom ?? 1.5, kakaoW, kakaoH,
           nearestStationOffset(candidatePool, coordLat, coordLng),
-          48,
+          92,
           anchorLandmarkOffsets(candidatePool, coordLat, coordLng, options),
         );
         const metersPerPx = 1 / zoom;

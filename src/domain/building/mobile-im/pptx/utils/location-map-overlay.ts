@@ -376,8 +376,8 @@ export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number,
     <svg width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}" xmlns="http://www.w3.org/2000/svg">
       <circle cx="${cx}" cy="${cy}" r="${radiusPx}" fill="rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.07)" stroke="#${accent}" stroke-width="1.8" stroke-dasharray="8,5"/>
       ${innerCircleSvg}
-      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="#${accent}" opacity="0.92"/>
-      <g fill="none" stroke="#FFFFFF" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="#${accent}" stroke="#FFFFFF" stroke-width="2" opacity="0.96"/>
+      <g fill="none" stroke="#FFFFFF" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
         ${pieces.join('')}
       </g>
     </svg>

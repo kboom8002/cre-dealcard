@@ -221,11 +221,11 @@ function addPoiLegend(
   if (cells.length === 0) return;
   const isHeritage = L.getEditionId() === 'heritage_comfort';
   const isDarkCanvas = L.isDarkCanvasEdition();
-  const minPoiFs = isHeritage ? 10.0 : 9.4;
-  const maxPoiFs = isHeritage ? 10.6 : 10.0;
+  const minPoiFs = isHeritage ? 10.2 : 9.8;
+  const maxPoiFs = isHeritage ? 10.8 : 10.5;
   const cols = 2;
   const colW = w / cols;
-  const rowH = isHeritage ? 0.25 : 0.23;
+  const rowH = isHeritage ? 0.25 : 0.24;
   cells.slice(0, 6).forEach((cell, i) => {
     const cx = x + (i % cols) * colW;
     const cy = y + Math.floor(i / cols) * rowH;
@@ -323,18 +323,19 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   const gap = editionId === 'deal_sheet_compact' ? 0.28 : 0.36;
   const mapW =
     editionId === 'institutional_standard'
-      ? (isTransitFocus ? 6.45 : 5.95)
+      ? (isTransitFocus ? 6.25 : 5.66)
       : isTransitFocus
-        ? Math.round((cw - gap) * 0.56 * 1000) / 1000
+        ? Math.round((cw - gap) * 0.54 * 1000) / 1000
         : editionId === 'swiss_minimal_modern' || editionId === 'editorial_monograph'
-          ? 5.95
+          ? 5.75
           : editionId === 'deal_sheet_compact'
-            ? 5.45
-            : 5.95;
+            ? 5.35
+            : 5.66;
   let textX = Math.round((mx + mapW + gap) * 1000) / 1000;
   let textW = Math.round((cw - mapW - gap) * 1000) / 1000;
   const mapX = mx;
   let useSingleColEditorialFallback = false;
+  let hasDrawnLeftMap = false;
 
   // ── 좌측: 지도 ──
   let poiLegendRendered = false;
@@ -385,6 +386,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 9, color: C.mute, margin: 0, valign: 'middle',
       });
       brokerMapDrawn = true;
+      hasDrawnLeftMap = true;
     } else {
       warnings.push('[D4] 중개인 위치도 이미지 로딩 실패 — 자동 지도로 대체');
     }
@@ -400,6 +402,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     if (safeMacroData) {
       const slot = { x: mapX, y: MAP_Y, w: mapW, h: MAP_H };
       slide.addImage({ data: safeMacroData, ...slot });
+      hasDrawnLeftMap = true;
       let labelsToDraw = explicitMacroLabels;
       if (!labelsToDraw) {
         try {
@@ -420,10 +423,11 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     }
   } else if (input.data?.cadastralImage) {
     await placeCadastralImage(slide, String(input.data.cadastralImage), { x: mapX, y: MAP_Y, w: mapW, h: MAP_H });
+    hasDrawnLeftMap = true;
   } else if (input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도')) {
     useSingleColEditorialFallback = true;
     textX = mx;
-    textW = cw;
+    textW = Number(((cw - gap) * 0.52).toFixed(3));
     warnings.push('[BL-2] 지적도 API 연동 실패로 대체 실사 카드 삽입됨');
   } else {
     let mapImg: { base64: string; overlayMeta?: LocationMapOverlayMeta } | null = null;
@@ -479,6 +483,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     if (mapImg) {
       const slot = { x: mapX, y: MAP_Y, w: mapW, h: MAP_H };
       slide.addImage({ data: mapImg.base64, ...slot });
+      hasDrawnLeftMap = true;
 
       const isLocationSlide = Boolean(
         input.data.title?.includes('입지') ||
@@ -533,7 +538,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     } else {
       useSingleColEditorialFallback = true;
       textX = mx;
-      textW = cw;
+      textW = Number(((cw - gap) * 0.52).toFixed(3));
       warnings.push('[BL-E] 지도 미확보 — 입지 실사 대체 카드 삽입');
     }
   }
@@ -631,12 +636,12 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     }
 
     y = L.rows(slide, textX, y, textW, safeRows, {
-      rh: rowH,
-      fs: useSingleColEditorialFallback ? Math.max(11.2, fs) : fs,
-      labRatio: useSingleColEditorialFallback ? 0.20 : 0.30,
+      rh: useSingleColEditorialFallback ? Math.max(rowH, 0.48) : rowH,
+      fs: useSingleColEditorialFallback ? Math.max(11.6, fs) : fs,
+      labRatio: useSingleColEditorialFallback ? 0.26 : 0.28,
       openTableStyle: true,
     });
-    y += 0.18;
+    y += 0.20;
   }
 
   if (rightRows.length === 0) {
@@ -855,58 +860,64 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     }
   }
 
-  if (useSingleColEditorialFallback && y <= 5.65) {
-    // 지도 부재 시 50% 빈 회색 박스 대신 하단 전폭 2×2 현장 실사 체크포인트 띠 배치
-    const stripY = Math.max(y + 0.10, 4.92);
-    const stripH = Math.min(1.18, 6.26 - stripY);
-    if (stripH >= 0.84) {
-      const isLandFb = Boolean(input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도'));
-      const fbTitle = isLandFb ? '공적장부 · 필지 경계 현장 확인 프로토콜' : '현장 입지 · 교통 접근성 실사 체크포인트';
-      const fbItems = isLandFb
-        ? [
-            '토지이용계획확인원 용도지역·지구 및 행위제한 대조',
-            '지적공부(토지대장·지적도) 지목·면적 및 필지 경계 확인',
-            '건축선 후퇴·전면 도로 폭원 및 일조사선 규제 점검',
-            '지구단위계획구역 여부 및 지자체 도시계획조례 확인',
-          ]
-        : [
-            '최근접 지하철역 출구~주출입구 실측 도보 동선 및 경사도 확인',
-            '전면·측면 도로 폭원, 보차 분리 및 차량 주차 진출입 동선 점검',
-            '주변 앵커 상업·업무시설 집객 동선 및 주·야간 유동 수요 확인',
-            '인근 도시계획·교통망 확충 및 가로 활성화 호재 현장 대조',
-          ];
-      slide.addShape('rect', {
-        x: mx, y: stripY, w: cw, h: stripH,
-        fill: { color: C.tint },
+  if (useSingleColEditorialFallback) {
+    // 지도 부재 시: 전폭 2행 빈 표 대신 좌(52% 제원·시그널) : 우(48% 현장 실사 체크포인트 4단 카드) 균형 2단 레이아웃으로 y=1.50~6.18 밀도 완성
+    const rightFbX = Number((mx + textW + gap).toFixed(3));
+    const rightFbW = Number((cw - textW - gap).toFixed(3));
+    const isLandFb = Boolean(input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도'));
+    const fbTitle = isLandFb ? '공적장부 · 필지 경계 현장 확인 항목' : '현장 입지 · 교통 접근성 실사 체크포인트';
+    const fbCards: Array<[string, string]> = isLandFb
+      ? [
+          ['01  토지이용계획확인원 원문 대조', '용도지역·지구 및 개별 법령에 따른 행위제한·지구단위계획 여부 확인'],
+          ['02  지적공부 · 합산 면적 확인', '토지대장·지적도상 지목, 필지 구성 및 실제 경계선 측량 정합성 점검'],
+          ['03  도로 접면 · 건축선 후퇴', '전면·측면 도로 폭원, 막다른 도로 여부 및 일조사선 적용 범위 확인'],
+          ['04  지자체 도시계획조례 한도', '해당 자치구 조례상 건폐율·용적률 상한 및 주차장 설치 기준 대조'],
+        ]
+      : [
+          ['01  역세권 실측 도보 동선', '최근접 지하철역 출구부터 주출입구까지 실제 보행 시간·횡단보도·경사도 확인'],
+          ['02  전면 접도 · 차량 진출입', '전면·측면 도로 폭원, 보차 분리 여부 및 주차장 입출차 회전 반경 점검'],
+          ['03  앵커 시설 · 상권 유동 수요', '주변 주요 업무·상업·의료시설 집객 동선과 평일·주말 시간대별 수요 대조'],
+          ['04  주변 개발 · 교통망 변화', '인근 역세권 정비사업, 가로 활성화 계획 및 광역 교통망 확충 일정 확인'],
+        ];
+    L.sub(slide, rightFbX, 1.50, rightFbW, fbTitle);
+    const listTop = 1.84;
+    const listBottom = 6.14;
+    const cardGap = 0.14;
+    const cardH = Number(((listBottom - listTop - cardGap * (fbCards.length - 1)) / fbCards.length).toFixed(3));
+    fbCards.forEach(([head, desc], idx) => {
+      const cy = Number((listTop + idx * (cardH + cardGap)).toFixed(3));
+      slide.addShape('roundRect', {
+        x: rightFbX, y: cy, w: rightFbW, h: cardH,
+        rectRadius: 0.05, fill: { color: C.tint }, line: { color: C.line, width: 0.65 },
       });
       slide.addShape('rect', {
-        x: mx, y: stripY, w: 0.05, h: stripH,
-        fill: { color: C.brass },
+        x: rightFbX, y: cy + 0.08, w: 0.045, h: cardH - 0.16,
+        fill: { color: idx === 0 ? C.brass : C.ink },
+        line: { color: idx === 0 ? C.brass : C.ink, width: 0 },
       });
-      slide.addText(fbTitle, {
-        x: mx + 0.20, y: stripY + 0.08, w: cw - 0.36, h: 0.24,
-        fontFace: KR, fontSize: 11.2, bold: true, color: C.ink, valign: 'middle', margin: 0,
-      });
-      const colW2 = (cw - 0.56) / 2;
-      const itemRowH = Math.max(0.24, (stripH - 0.40) / 2);
-      fbItems.forEach((it, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        slide.addText(`• ${L.bindKoreanDisplayTokens(it)}`, {
-          x: mx + 0.20 + col * (colW2 + 0.16),
-          y: stripY + 0.35 + row * itemRowH,
-          w: colW2,
-          h: itemRowH,
-          fontFace: KR,
-          fontSize: 10.2,
-          color: C.body,
+      slide.addText(
+        [
+          {
+            text: `${L.bindKoreanDisplayTokens(head)}\n`,
+            options: { fontFace: KR, fontSize: 11.8, bold: true, color: C.ink },
+          },
+          {
+            text: L.bindKoreanDisplayTokens(desc),
+            options: { fontFace: KR, fontSize: 10.6, bold: false, color: C.body },
+          },
+        ],
+        {
+          x: rightFbX + 0.18,
+          y: cy + 0.05,
+          w: rightFbW - 0.28,
+          h: cardH - 0.10,
           valign: 'middle',
+          lineSpacingMultiple: 1.24,
           shrinkText: true,
           margin: 0,
-        });
-      });
-      y = stripY + stripH + 0.06;
-    }
+        },
+      );
+    });
   }
 
   const rawLocSource = String(left.source || '').trim();
@@ -914,10 +925,18 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     (usedSyntheticDiagram || Boolean(macroTransitImg)) && !brokerMapDrawn && !/^※\s*비식별/.test(rawLocSource)
       ? '※ 위치 개념도(자체 작성 · 축척 없음)'
       : left.source;
-  if (locSourceOut && y <= 6.40) {
-    const noteY = Math.max(y + 0.04, 6.12);
-    if (noteY <= 6.45) {
-      L.note(slide, textX, noteY, textW, locSourceOut);
+  if (locSourceOut) {
+    if (hasDrawnLeftMap) {
+      const leftNoteY = poiLegendRendered ? 6.46 : MAP_Y + MAP_H + 0.10;
+      slide.addText(locSourceOut, {
+        x: mapX, y: Math.min(6.48, leftNoteY), w: mapW, h: 0.22,
+        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 9.2, color: C.mute, valign: 'middle', margin: 0,
+      });
+    } else if (y <= 6.40) {
+      const noteY = Math.max(y + 0.04, 6.18);
+      if (noteY <= 6.45) {
+        L.note(slide, textX, noteY, textW, locSourceOut);
+      }
     }
   }
 
