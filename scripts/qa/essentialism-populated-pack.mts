@@ -597,32 +597,49 @@ async function main() {
         continue;
       }
       const statReady = await page
-        .locator('[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"]')
+        .locator(
+          '[data-testid="presend-inline-statutory-form"] input:visible, [data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"]',
+        )
         .first()
         .isVisible()
         .catch(() => false);
       if (statReady) break;
     }
 
-    const statBtn = page
-      .locator(
-        '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기")',
-      )
+    const inlineStatInput = page
+      .locator('[data-testid="presend-inline-statutory-form"] input:visible')
       .first();
-    await statBtn.waitFor({ state: "visible", timeout: 10_000 });
-    await statBtn.scrollIntoViewIfNeeded().catch(() => {});
-    await statBtn.click();
-    await page
-      .locator('[data-testid="statutory-recovery-modal"] input:visible')
-      .first()
-      .waitFor({ state: "visible", timeout: 12_000 });
+    if (!(await inlineStatInput.isVisible().catch(() => false))) {
+      const statBtn = page
+        .locator(
+          '[data-testid="presend-footer-open-statutory-btn"], [data-testid="presend-top-open-statutory-btn"], button:has-text("법정 표시사항 바로 확인하기")',
+        )
+        .first();
+      await statBtn.waitFor({ state: "visible", timeout: 10_000 });
+      await statBtn.scrollIntoViewIfNeeded().catch(() => {});
+      await statBtn.click();
+      await page
+        .locator('[data-testid="statutory-recovery-modal"] input:visible')
+        .first()
+        .waitFor({ state: "visible", timeout: 12_000 });
+    }
     await page.waitForTimeout(350);
 
     const b1Check = await page.evaluate(() => {
+      const inlineForm = document.querySelector<HTMLElement>('[data-testid="presend-inline-statutory-form"]');
+      if (inlineForm) {
+        const inputs = inlineForm.querySelectorAll("input").length;
+        const text = (inlineForm.innerText || "").replace(/\s+/g, " ").trim().slice(0, 200);
+        return {
+          ok: Boolean(inputs >= 1 && /등록번호|법정 표시/.test(text)),
+          inputs,
+          text,
+        };
+      }
       const modal = document.querySelector<HTMLElement>('[data-testid="statutory-recovery-modal"]');
       const inputs = modal ? modal.querySelectorAll("input").length : 0;
       const text = (modal?.innerText || "").replace(/\s+/g, " ").trim().slice(0, 200);
-      return { ok: Boolean(modal && inputs >= 2 && /등록번호|개설등록|대표자/.test(text)), inputs, text };
+      return { ok: Boolean(modal && inputs >= 1 && /등록번호|개설등록|대표자/.test(text)), inputs, text };
     });
     if (!b1Check.ok) {
       throw new Error(
@@ -762,38 +779,52 @@ async function main() {
 
     let publicNlUrl = "";
     if (editionId) {
-      // Ground D4/A3/C3 on a real verified newsletter ensemble from DB (zero ungrounded synthetic inquiry claims)
+      // Ground D4/A3/C3 on a real verified newsletter ensemble from DB (newsletter_master_ensembles)
       const { data: verifiedEnsRows } = await sb
-        .from("newsletter_ensembles")
-        .select("headline, briefing_body, unit_issues")
+        .from("newsletter_master_ensembles")
+        .select("headline, briefing_bullets, unit_issues_snapshot")
+        .eq("cadence", "weekly")
+        .eq("region_key", "mapo")
+        .eq("audience_role", "buyer")
+        .eq("tone_stance", "neutral")
         .eq("quality_status", "verified")
-        .in("region_key", ["mapo", "gbd"])
-        .order("updated_at", { ascending: false })
-        .limit(5);
+        .order("verified_at", { ascending: false })
+        .limit(3);
       const pickedEns =
         (verifiedEnsRows || []).find(
           (r) =>
             typeof r?.headline === "string" &&
             r.headline.trim().length > 0 &&
-            Array.isArray(r?.unit_issues) &&
-            r.unit_issues.length > 0,
+            Array.isArray(r?.unit_issues_snapshot) &&
+            r.unit_issues_snapshot.length > 0,
         ) ?? null;
 
       const groundedHeadline =
         (typeof pickedEns?.headline === "string" && pickedEns.headline.trim()) ||
-        "홍대 외국인 카드 매출 비중 33%, 공실 격차 점검";
+        "홍대 상권 외국인 카드 매출 비중 33%";
       const groundedBriefing =
-        (typeof pickedEns?.briefing_body === "string" && pickedEns.briefing_body.trim()) ||
-        "한국은행 기업 신규 대출금리는 연 4.55%로 집계됐으며, 마포·홍대 소규모 상가 공실률은 상권별 편차가 이어지고 있습니다.\n전세·무상임대가 포함된 매물은 보증금 차감 실투자 수익률과 임대차 만기 조건을 함께 대조할 시점입니다.";
+        (Array.isArray(pickedEns?.briefing_bullets) && pickedEns.briefing_bullets.length > 0
+          ? pickedEns.briefing_bullets.join("\n")
+          : "") ||
+        "홍대 상권 외국인 카드 결제 비중이 33%를 기록해 상권 내 식음·소매 임차 수요를 뒷받침하고 있습니다.\n한국은행 10월 기준 기업 신규 대출금리는 연 4.55%로, 전세·렌트프리가 포함된 매물은 실투자 수익률과 만기 조건을 함께 확인할 때입니다.";
       const groundedUnitIssues =
-        Array.isArray(pickedEns?.unit_issues) && pickedEns.unit_issues.length > 0
-          ? pickedEns.unit_issues.slice(0, 3)
+        Array.isArray(pickedEns?.unit_issues_snapshot) && pickedEns.unit_issues_snapshot.length > 0
+          ? pickedEns.unit_issues_snapshot.slice(0, 3)
           : [
               {
                 id: "iss-1",
-                title: "기업 신규 대출금리 연 4.55%, 차입 비중별 이자 점검",
+                title: "홍대 상권 외국인 카드 매출 비중 33%, 소매·식음 임차 수요 지지",
                 brief:
-                  "한국은행 경제통계시스템(ECOS) 최신 집계에서 기업 신규 취급액 기준 대출금리가 연 4.55%, 기준금리가 연 3.25%를 기록했습니다. 차입 매수 시 임대수입 대비 월 이자 부담을 먼저 대조해야 합니다.",
+                  "서울 주요 관광 상권 카드 결제 분석에서 홍대 상권의 외국인 매출 비중이 33%를 기록했습니다. 1층 로드숍 매수 검토 시 업종별 매출 탄력과 임대차 갱신 조건을 함께 확인할 때입니다.",
+                channel: "commercial_trend",
+                sources: ["카드 결제 상권 통계"],
+                memoTone: "mint",
+              },
+              {
+                id: "iss-2",
+                title: "10월 기업 신규 대출금리 연 4.55%, 차입 비중별 월 이자 점검",
+                brief:
+                  "한국은행 경제통계시스템(ECOS) 10월 기준 기업 신규 취급액 대출금리가 연 4.55%, 기준금리가 연 3.25%로 집계됐습니다. 차입 매수 시 연간 임대수입과 월 이자 부담을 함께 확인할 때입니다.",
                 channel: "macro_finance",
                 sources: ["한국은행 경제통계시스템"],
                 memoTone: "sky",

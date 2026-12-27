@@ -1121,22 +1121,24 @@ export function ImEditorPanels({
           </div>
         ) : null}
 
-        {/* 카드 1: 주소 */}
+        {/* 카드 1: 주소 (상단 1 주소 아코디언과 머리글 중복 제거, 접근성 라벨 유지) */}
         <EditorSectionCard
-          title={
+          bodyClassName="p-3.5 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="im-address-input"
               tabIndex={-1}
               data-editor-step-heading="true"
               data-testid="im-step-heading-specs"
-              className="focus:outline-none cursor-pointer"
+              className="sr-only"
             >
               주소
             </label>
-          }
-          headerAction={renderFieldSourceBadge("address")}
-          bodyClassName="p-3.5 space-y-2"
-        >
+            {renderFieldSourceBadge("address") ? (
+              <div className="ml-auto">{renderFieldSourceBadge("address")}</div>
+            ) : null}
+          </div>
           <div data-testid="im-address-section" className="space-y-2">
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
@@ -1327,10 +1329,10 @@ export function ImEditorPanels({
                 className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1.5 text-left cursor-pointer"
               >
                 <span className="font-bold text-[#334155]">
-                  고객 공개 범위 ({formatImDisclosureScopeLabel(resolvedDisclosure)})
+                  공개: {formatImDisclosureScopeLabel(resolvedDisclosure).replace(/\s*공개$/, "")}
                 </span>
-                <span className="text-sm font-semibold text-[#475569] shrink-0">
-                  {isDisclosureOpen ? "접기 ▴" : "설정 ▾"}
+                <span className="text-sm font-semibold text-[#475569] shrink-0" aria-hidden="true">
+                  {isDisclosureOpen ? "▴" : "▾"}
                 </span>
               </button>
               <div className={isDisclosureOpen ? "flex flex-wrap items-center gap-1.5" : "hidden"}>
@@ -1505,16 +1507,17 @@ export function ImEditorPanels({
           </div>
 
           {onChangeLayoutProfile && (
-            <div
+            <details
               data-testid="im-layout-profile-toggle"
-              className="mt-3 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2.5 space-y-2"
+              className="mt-2.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="text-sm font-bold text-[#1E293B]">
-                    발표자료 지면 구성
-                  </div>
-                </div>
+              <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-sm font-bold text-[#334155] list-none select-none">
+                <span>
+                  발표자료 구성 ({layoutProfile === "v2.5" ? "유형 맞춤" : "표준"})
+                </span>
+                <span aria-hidden="true">▾</span>
+              </summary>
+              <div className="pt-1.5 pb-2 flex flex-wrap items-center justify-end gap-2 border-t border-[#E2E8F0]">
                 <div
                   className="inline-flex rounded-[8px] border border-[#64748B] bg-white p-0.5 shrink-0"
                   role="group"
@@ -1522,8 +1525,8 @@ export function ImEditorPanels({
                 >
                   {(
                     [
-                      { id: "v2.0", label: "표준 구성" },
-                      { id: "v2.5", label: "매물 유형 맞춤 구성" },
+                      { id: "v2.0", label: "표준" },
+                      { id: "v2.5", label: "유형 맞춤" },
                     ] as const
                   ).map((opt) => {
                     const active = layoutProfile === opt.id;
@@ -1546,7 +1549,7 @@ export function ImEditorPanels({
                   })}
                 </div>
               </div>
-            </div>
+            </details>
           )}
         </EditorSectionCard>
 

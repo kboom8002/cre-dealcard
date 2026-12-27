@@ -189,7 +189,7 @@ export function StatutoryDisclosureRecoveryModal({
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             <h2 className="text-base sm:text-lg font-extrabold text-[#0F172A] break-keep">
-              사무소 법정 정보 보완
+              사무소 법정 정보 확인 후 공개 링크 만들기
             </h2>
             {missingLabels.length > 0 && (
               <div className="flex flex-wrap gap-1" data-testid="statutory-recovery-missing-badges">
@@ -229,7 +229,7 @@ export function StatutoryDisclosureRecoveryModal({
           <QuickStatutorySetupCard
             statutory={statutory}
             justInTimeCompact
-            submitLabel="저장하고 계속"
+            submitLabel="저장하고 카드 확인으로 돌아가기"
             dismissLabel="닫기"
             onCompleted={() => {
               onClose();

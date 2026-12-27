@@ -106,7 +106,7 @@ export function CTALadder({
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky z-40 mt-1.5 pt-1.5 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-white transition-all duration-200 grid grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
+        className={`sticky bottom-0 z-40 mt-1 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-[#F3F2EE]/95 backdrop-blur-xs transition-all duration-200 grid grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >
@@ -154,7 +154,7 @@ export function CTALadder({
             data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
             className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <span>자세한 자료 받기</span>
+            <span>제안서 요청</span>
           </button>
         )}
       </div>

@@ -80,11 +80,26 @@ export function PairedMemoTopCard({
   textareaRef,
   selectiveApplyPrompt = null,
 }: PairedMemoTopCardProps) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
+    mode === "paired" &&
+    memoText.trim().length > 0 &&
+    typeof window !== "undefined" &&
+    window.innerWidth < 640,
+  );
   const [releasedRedactionKeys, setReleasedRedactionKeys] = useState<Set<string>>(() => new Set());
   const prevModeRef = useRef(mode);
+  const mobileAutoCollapsedRef = useRef(false);
   useEffect(() => {
     if (prevModeRef.current === "capture" && mode === "paired" && memoText.trim().length > 0) {
+      setIsCollapsed(true);
+    } else if (
+      !mobileAutoCollapsedRef.current &&
+      mode === "paired" &&
+      memoText.trim().length > 0 &&
+      typeof window !== "undefined" &&
+      window.innerWidth < 640
+    ) {
+      mobileAutoCollapsedRef.current = true;
       setIsCollapsed(true);
     }
     prevModeRef.current = mode;
@@ -204,15 +219,20 @@ export function PairedMemoTopCard({
       {!isCaptureMode && isCollapsed ? (
         <div
           data-testid="paired-memo-collapsed-summary"
-          className="space-y-2 pt-0.5"
+          className="space-y-1.5 pt-0.5"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <p className="min-h-[44px] w-full sm:flex-1 min-w-0 items-center flex text-left text-sm font-medium text-[#334155] truncate">
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-h-[36px] flex-1 min-w-0 items-center flex text-left text-sm font-medium text-[#334155] truncate">
               {hasMemo
                 ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
                 : "번지·소유주·특약 메모"}
             </p>
-            <div className="flex flex-col items-start sm:items-end gap-0.5 shrink-0">
+            {redactionChips.length > 0 && (
+              <span className="sm:hidden shrink-0 rounded-full bg-[#0F172A] px-2.5 py-0.5 text-sm font-bold text-white whitespace-nowrap">
+                {`🔒 가림 ${redactionChips.length}`}
+              </span>
+            )}
+            <div className="hidden sm:flex flex-col items-start sm:items-end gap-0.5 shrink-0">
               <GenerativeActionButton
                 testId="dealcard-reparse-memo-btn"
                 variant="secondary"
@@ -233,7 +253,7 @@ export function PairedMemoTopCard({
             </div>
           </div>
           {redactionChips.length > 0 && (
-            <div data-testid="memo-redaction-chips" className="flex flex-wrap items-center gap-1.5">
+            <div data-testid="memo-redaction-chips" className="hidden sm:flex flex-wrap items-center gap-1.5">
               <span className="text-sm font-bold text-[#334155] mr-0.5 whitespace-nowrap">
                 자동 가림
               </span>

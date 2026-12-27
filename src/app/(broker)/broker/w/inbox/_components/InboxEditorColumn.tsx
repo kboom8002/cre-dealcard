@@ -822,13 +822,17 @@ export function InboxEditorColumn({
                 return (
                 <div
                   data-testid="inbox-pending-gate-card"
-                  className="rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 space-y-2.5"
+                  className="rounded-xl border border-amber-300 bg-amber-50/90 p-2.5 sm:p-3.5 space-y-2"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="inline-flex items-center rounded bg-amber-200 px-2 py-0.5 text-sm font-extrabold text-amber-950">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span className="inline-flex items-center rounded bg-amber-200 px-2 py-0.5 text-sm font-extrabold text-amber-950 whitespace-nowrap">
                         승인 대기
                       </span>
+                      <span className="text-sm font-extrabold text-[#0F172A] whitespace-nowrap">
+                        {rawShortName}
+                      </span>
+                      <span aria-hidden="true" className="text-amber-700 font-bold">·</span>
                       <span
                         data-testid="inbox-pending-gate-target"
                         className="text-sm font-extrabold text-[#0F172A] break-keep"
@@ -844,24 +848,15 @@ export function InboxEditorColumn({
                         </span>
                       )}
                     </div>
-                    <span className="text-sm font-semibold text-amber-900">
-                      {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white px-3 py-2">
-                    <p className="text-sm font-medium text-[#1D1D1F] break-keep">
-                      {reqMsg}
-                    </p>
                     <div
                       data-testid="inbox-requested-material-chips"
-                      className="flex flex-wrap items-center gap-1.5 shrink-0"
+                      className="flex flex-wrap items-center gap-1 shrink-0"
                     >
                       {requestedChips.map((chip) => (
                         <span
                           key={chip}
                           data-testid={`inbox-material-chip-${chip === "렌트롤" ? "rentroll" : "im"}`}
-                          className="inline-flex items-center rounded-md bg-[#F8FAFC] border border-[#CBD5E1] px-2 py-0.5 text-sm font-bold text-[#334155]"
+                          className="inline-flex items-center rounded-md bg-white border border-amber-300 px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap"
                         >
                           {chip}
                         </span>
@@ -894,7 +889,7 @@ export function InboxEditorColumn({
                       className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#1E293B] px-3.5 py-2 text-white"
                     >
                       <span className="text-sm font-bold tabular-nums">
-                        {rawShortName} 님 열람 승인 · {pendingApproveGrace.secondsLeft}초 후 확정
+                        {rawShortName} 님 승인 예정 · {pendingApproveGrace.secondsLeft}초 후 열람 권한 확정
                       </span>
                       <button
                         type="button"
@@ -909,7 +904,7 @@ export function InboxEditorColumn({
                       </button>
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         data-testid="approve-gate-primary-btn"
@@ -920,7 +915,7 @@ export function InboxEditorColumn({
                           pendingApproveThreadRef.current = activeThread;
                           setPendingApproveGrace({ threadId: activeThread.id, secondsLeft: 10 });
                         }}
-                        className="inline-flex min-h-[56px] flex-1 min-w-[190px] items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer"
+                        className="inline-flex min-h-[56px] flex-1 min-w-0 items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2.5 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         {busyAction === `approve:${activeThread.id}`
                           ? "승인 처리 중…"
@@ -931,7 +926,7 @@ export function InboxEditorColumn({
                         data-testid="reject-gate-btn"
                         disabled={Boolean(busyAction)}
                         onClick={() => onRejectRequest(activeThread)}
-                        className="inline-flex min-h-[56px] items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-bold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer"
+                        className="inline-flex min-h-[56px] shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm font-bold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         거절
                       </button>
@@ -940,6 +935,15 @@ export function InboxEditorColumn({
                       </span>
                     </div>
                   )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white px-3 py-1.5">
+                    <p className="text-sm font-medium text-[#1D1D1F] break-keep">
+                      {reqMsg}
+                    </p>
+                    <span className="text-sm font-semibold text-amber-900 shrink-0">
+                      {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
+                    </span>
+                  </div>
                 </div>
                 );
               })() : activeThread.status === "revoked" ? (
@@ -1069,7 +1073,7 @@ export function InboxEditorColumn({
                       {disambiguator}
                     </span>
                   )}
-                  {statusBadge && (
+                  {statusBadge && activeThread.status !== "pending_gate" && (
                     <span
                       data-testid="inbox-editor-status-badge"
                       className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold whitespace-nowrap shrink-0 ${statusBadge.cls}`}
@@ -1529,7 +1533,7 @@ export function InboxEditorColumn({
             const outboundSectionCard = (
               <EditorSectionCard
                 data-testid="inbox-outbound-channel-bar"
-                title="자료 선택 · 안내 작성 · 보내기"
+                title="보내기"
                 bodyClassName="p-4 pt-3.5 space-y-4 scroll-mt-20"
               >
             {/* STEP 1. 보낼 자료 고르기 & 전용 링크 확인 */}
@@ -2072,7 +2076,23 @@ export function InboxEditorColumn({
             )}
               </EditorSectionCard>
             );
-            if (!isAnon) return outboundSectionCard;
+            if (!isAnon) {
+              if (activeThread.status === "pending_gate") {
+                return (
+                  <details
+                    data-testid="inbox-pending-outbound-drawer"
+                    className="rounded-[12px] border border-[#CBD5E1] bg-white px-4 py-2"
+                  >
+                    <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-sm font-bold text-[#334155] list-none select-none">
+                      <span>보내기 (승인 후 열람 링크 전달)</span>
+                      <span aria-hidden="true">▾</span>
+                    </summary>
+                    <div className="pt-3 pb-2">{outboundSectionCard}</div>
+                  </details>
+                );
+              }
+              return outboundSectionCard;
+            }
             return (
               <div className="space-y-4">
                 <div

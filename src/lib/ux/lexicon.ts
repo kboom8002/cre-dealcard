@@ -18,7 +18,7 @@ export const POSTURE_LABELS = {
     subtitle: '안정 월세 · 만실 수익',
     shortBadge: '임대수익용',
     areaRuleNote: '연면적 표시',
-    areaFieldLabel: '면적 (연면적)',
+    areaFieldLabel: '연면적',
     areaPlaceholder: '예: 연면적 440평',
   },
   owner_occupied: {
@@ -26,7 +26,7 @@ export const POSTURE_LABELS = {
     subtitle: '직접 입주 · 가시성 · 주차',
     shortBadge: '사옥용',
     areaRuleNote: '연면적 표시',
-    areaFieldLabel: '면적 (연면적)',
+    areaFieldLabel: '연면적',
     areaPlaceholder: '예: 연면적 440평',
   },
   value_add: {
@@ -34,7 +34,7 @@ export const POSTURE_LABELS = {
     subtitle: '리모델링 · 신축 · 토지가치',
     shortBadge: '신축·개발용',
     areaRuleNote: '토지면적 표시',
-    areaFieldLabel: '면적 (토지면적)',
+    areaFieldLabel: '토지면적',
     areaPlaceholder: '예: 토지면적 130평',
   },
 } as const;
@@ -64,7 +64,7 @@ export const TERMS = {
   postureSectionTitle: '매물 유형',
   thumbnailSectionTitle: '카톡 썸네일 · 한 줄 제목',
   pointsSectionTitle: '장점 3줄',
-  regionLabel: '지역 (동 또는 구)',
+  regionLabel: '지역',
   useLabel: '용도',
   priceLabel: '가격',
   headlineLabel: '한 줄 제목',

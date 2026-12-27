@@ -1445,7 +1445,7 @@ export function parseMemoIntoCard4(
           ? formatBandedDeposit(totalDepositAndJeonseMan)
           : "";
       const constraintLine = depBand
-        ? `보증금·전세 ${depBand}, 전세·월세 혼재`
+        ? `보증금 합계 ${depBand} · 전세 포함`
         : "전세와 월세 계약 혼재";
       if (candidatePoints.length >= 2) {
         candidatePoints.splice(2, 0, constraintLine);

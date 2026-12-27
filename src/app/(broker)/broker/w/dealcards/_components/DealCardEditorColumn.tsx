@@ -257,8 +257,12 @@ export function DealCardEditorColumn({
     />
   );
 
+  const isUrgentStatusStrip = Boolean(
+    previewLifecycle === "published_dirty" || publishError
+  );
+
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3 sm:gap-4">
       {pendingTrendApply && (
         <TrendIncomingBanner
           payload={pendingTrendApply}
@@ -299,7 +303,9 @@ export function DealCardEditorColumn({
       {showInlineStatusStrip && (
         <div
           data-testid="dealcard-inline-status-strip"
-          className="xl:hidden space-y-2.5"
+          className={`xl:hidden space-y-2 ${
+            isUrgentStatusStrip ? "order-0" : "order-2 sm:order-0"
+          }`}
         >
           {(activeItem?.status === "sent" || previewLifecycle === "published_dirty") && (
             <div
@@ -366,14 +372,48 @@ export function DealCardEditorColumn({
                 </div>
               ) : (
                 <>
+                  <details className="sm:hidden w-full group">
+                    <summary className="flex min-h-[38px] items-center justify-between gap-2 text-sm font-bold cursor-pointer list-none select-none">
+                      <span
+                        data-testid="dealcard-inline-published-clean-label"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                      >
+                        <span className="inline-block h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
+                        <span>공개 중 · 링크로 열람</span>
+                      </span>
+                      <span className="text-emerald-800 font-bold" aria-hidden="true">▾</span>
+                    </summary>
+                    <div className="pt-2 flex flex-wrap items-center gap-1.5">
+                      {liveUrl && (
+                        <>
+                          <a
+                            href={liveUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-900 hover:bg-slate-100 whitespace-nowrap"
+                          >
+                            열기 ↗
+                          </a>
+                          {onCopyLiveUrl && (
+                            <button
+                              type="button"
+                              onClick={() => onCopyLiveUrl(liveUrl)}
+                              className="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-900 hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+                            >
+                              링크 복사
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </details>
                   <span
-                    data-testid="dealcard-inline-published-clean-label"
-                    className="inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap"
+                    className="hidden sm:inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap"
                   >
                     <span className="inline-block h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
                     <span>공개 중 · 링크로 열람</span>
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="hidden sm:flex flex-wrap items-center gap-1.5">
                     {liveUrl && (
                       <>
                         <a

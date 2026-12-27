@@ -76,7 +76,7 @@ export { mergeAddedDealId, planFeaturedDealAdditions, resolveNewsletterSendDecis
 const PRIMARY_STEP_TABS: readonly { key: Exclude<NewsletterStepKey, "history">; label: string; shortDesc: string }[] = [
   { key: "title", label: "제목", shortDesc: "AI 초안 생성 및 표지 제목" },
   { key: "content", label: "내용", shortDesc: "시장 브리핑과 추천 매물" },
-  { key: "send", label: "보내기", shortDesc: "카톡 전달 및 이메일 발송" },
+  { key: "send", label: "공유 준비", shortDesc: "카톡 전달 및 이메일 발송" },
 ] as const;
 
 const HISTORY_STEP_TAB = {
@@ -482,7 +482,7 @@ function MagazineEditorWorkspace() {
                   role="tablist"
                   aria-label="뉴스레터 작성 단계"
                   data-testid="newsletter-step-bar"
-                  className="grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
+                  className="grid w-full grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
                 >
                   {PRIMARY_STEP_TABS.map((tab) => {
                     const selected = s.activeStep === tab.key;
@@ -494,7 +494,9 @@ function MagazineEditorWorkspace() {
                         : tab.key === "content"
                           ? isAllEnabledContentAuthored && !isStaleContentDraft
                           : tab.key === "send"
-                            ? s.isPublished && s.saveState === "saved"
+                            ? s.isPublished &&
+                              s.saveState === "saved" &&
+                              dispatch.historyDistributions.length > 0
                             : false;
                     return (
                       <button
@@ -510,7 +512,7 @@ function MagazineEditorWorkspace() {
                           sync.cancelPendingFocus();
                           s.handleSelectStep(tab.key);
                         }}
-                        className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                        className={`min-h-[44px] rounded-md px-1.5 sm:px-2 py-1 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-0.5 sm:gap-1 cursor-pointer ${
                           selected
                             ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
                             : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
@@ -541,13 +543,14 @@ function MagazineEditorWorkspace() {
                       sync.cancelPendingFocus();
                       s.handleSelectStep(HISTORY_STEP_TAB.key);
                     }}
-                    className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                    className={`min-h-[44px] rounded-md px-1.5 sm:px-2 py-1 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                       s.activeStep === "history"
                         ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
                         : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
                     }`}
                   >
-                    <span className="whitespace-nowrap">{HISTORY_STEP_TAB.label}</span>
+                    <span className="sm:hidden whitespace-nowrap">기록</span>
+                    <span className="hidden sm:inline whitespace-nowrap">{HISTORY_STEP_TAB.label}</span>
                   </button>
                 </div>
                 {isContentStaleBanner && s.activeStep === "content" && (
@@ -646,7 +649,7 @@ function MagazineEditorWorkspace() {
             data-testid="newsletter-inline-live-bar"
             className={`${
               dispatch.originState === "published_clean"
-                ? "hidden sm:flex xl:hidden"
+                ? "hidden"
                 : "xl:hidden flex"
             } flex-wrap items-center justify-between gap-2 rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5`}
           >
@@ -738,6 +741,8 @@ function MagazineEditorWorkspace() {
 
         {s.activeStep === "title" && (
           <NewsletterTitleStepPanel
+            isPublished={s.isPublished}
+            publicReaderUrl={activeReaderPreviewUrl}
             issueYear={s.issueYear}
             issueMonth={s.issueMonth}
             cadence={s.cadence}
@@ -1197,6 +1202,29 @@ function MagazineEditorWorkspace() {
     </div>
   );
 
+  const mobileEditorPrimaryActionSlot =
+    s.activeStep === "title" ? (
+      <button
+        type="button"
+        data-testid="mobile-next-to-content-btn"
+        onClick={() => s.handleSelectStep("content")}
+        className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-3 text-base font-extrabold text-white shadow-xs transition cursor-pointer"
+      >
+        <span>다음: 내용 다듬기 →</span>
+      </button>
+    ) : s.activeStep === "content" ? (
+      <button
+        type="button"
+        data-testid="mobile-next-to-send-btn"
+        onClick={() => s.handleSelectStep("send")}
+        className="w-full inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-3 text-base font-extrabold text-white shadow-xs transition cursor-pointer"
+      >
+        <span>다음: 공유 준비 →</span>
+      </button>
+    ) : (
+      primaryActionSlot
+    );
+
   const editorHeaderActions = (
     <div className="flex flex-wrap items-center gap-1.5">
       <button
@@ -1287,6 +1315,7 @@ function MagazineEditorWorkspace() {
         isSyncing={s.isManualSyncing}
         editorHeaderActions={editorHeaderActions}
         primaryActionSlot={primaryActionSlot}
+        mobileEditorPrimaryActionSlot={mobileEditorPrimaryActionSlot}
         listSlot={listSlot}
         editorSlot={editorSlot}
         previewSlot={previewSlot}

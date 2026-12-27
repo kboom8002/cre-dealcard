@@ -166,7 +166,26 @@ export function KakaoBubblePreview({
   const publicDisplay = projectPublicDealCardDisplay(card4);
   const regionText = publicDisplay.region || '—';
   const useText = publicDisplay.use || '—';
-  const resolvedArea = publicDisplay.area;
+  const resolvedAreaRaw = (publicDisplay.area || '').trim();
+  const areaCellLabel = /^대지/.test(resolvedAreaRaw)
+    ? '대지'
+    : /^토지/.test(resolvedAreaRaw)
+    ? '토지'
+    : /^연면적/.test(resolvedAreaRaw)
+    ? '연면적'
+    : TERMS.areaLabel;
+  const resolvedAreaStripped =
+    areaCellLabel !== TERMS.areaLabel
+      ? resolvedAreaRaw.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, '').trim()
+      : resolvedAreaRaw;
+  const compactRangeMatch = resolvedAreaStripped.match(
+    /^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/,
+  );
+  const resolvedArea = (
+    compactRangeMatch
+      ? `${compactRangeMatch[1]}~${compactRangeMatch[2]}평`
+      : resolvedAreaStripped
+  ).replace(/^약\s+(\d[\d,]*평대)$/, '$1');
   const areaText = resolvedArea || '—';
   const areaParts = splitSemanticAreaRangeLabel(resolvedArea);
   const priceText = publicDisplay.priceBand || normalizePriceBandInput(card4.priceBand) || '—';
@@ -321,7 +340,7 @@ export function KakaoBubblePreview({
                   testId="og-quadrant-area"
                   className="min-w-0 flex flex-col items-center justify-center p-3 border-r border-slate-700/80 text-center"
                 >
-                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.areaLabel}</span>
+                  <span className="text-sm font-bold text-slate-300 leading-none">{areaCellLabel}</span>
                   <span
                     className={`font-extrabold text-white leading-tight mt-1 tabular-nums break-keep ${
                       areaParts.secondaryLine ? 'text-[14px]' : 'text-base'
@@ -342,7 +361,7 @@ export function KakaoBubblePreview({
                   data-testid="og-quadrant-area"
                   className="min-w-0 flex flex-col items-center justify-center p-3 border-r border-slate-700/80 text-center"
                 >
-                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.areaLabel}</span>
+                  <span className="text-sm font-bold text-slate-300 leading-none">{areaCellLabel}</span>
                   <span
                     className={`font-extrabold text-white leading-tight mt-1 tabular-nums break-keep ${
                       areaParts.secondaryLine ? 'text-[14px]' : 'text-base'
@@ -485,7 +504,7 @@ export function KakaoBubblePreview({
                       areaParts.isCompoundRange ? 'col-span-2' : ''
                     }`}
                   >
-                    <span className="text-sm font-bold text-slate-300">면적</span>
+                    <span className="text-sm font-bold text-slate-300">{areaCellLabel}</span>
                     {areaParts.secondaryLine ? (
                       <span className="text-sm font-extrabold text-white leading-snug break-keep text-center">
                         <span className="block">{areaParts.primaryLine}</span>{' '}

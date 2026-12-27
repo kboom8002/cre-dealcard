@@ -29,6 +29,7 @@ import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText
 import { copyText, COPY_FAILED_MESSAGE } from '@/lib/ux/clipboard';
 import { getSiteOrigin, shareKakaoFeed } from '@/lib/kakao/share';
 import { formatRelativeKo, TERMS } from '@/lib/ux/lexicon';
+import { validateBrokerStatutoryFields } from '@/lib/legal/broker-statutory-disclosure';
 import { StatutoryDisclosureRecoveryModal } from '@/components/broker/StatutoryDisclosureRecoveryModal';
 
 export interface PreSendPublishError {
@@ -163,6 +164,19 @@ export function PreSendConfirmationSheet({
   redactedMemoTokens = [],
 }: PreSendConfirmationSheetProps) {
   const [statutoryModalOpen, setStatutoryModalOpen] = useState(false);
+  const [inlineStatDone, setInlineStatDone] = useState(false);
+  const [inlineStatLoading, setInlineStatLoading] = useState(false);
+  const [inlineStatSaving, setInlineStatSaving] = useState(false);
+  const [inlineStatError, setInlineStatError] = useState<string | null>(null);
+  const [inlineStatShowAll, setInlineStatShowAll] = useState(false);
+  const [inlineStatForm, setInlineStatForm] = useState({
+    displayName: '',
+    company: '',
+    representativeName: '',
+    officeRegNumber: '',
+    officeAddress: '',
+    phone: '',
+  });
   const [isSyncingArea, setIsSyncingArea] = useState(false);
   const [flushResult, setFlushResult] = useState<{
     target: Card4Data;
@@ -202,8 +216,59 @@ export function PreSendConfirmationSheet({
     if (!isOpen) {
       setPublishedShareUrl(null);
       setLastCopyPayload(null);
+      setInlineStatDone(false);
+      setInlineStatError(null);
+      setInlineStatShowAll(false);
     }
   }, [isOpen, dealId]);
+
+  const rawHasStatutoryBlock =
+    !isPublished &&
+    !inlineStatDone &&
+    (statutoryMissingLabels.some((s) => Boolean(s && s.trim())) ||
+      publishError?.code === 'STATUTORY_DISCLOSURE_INCOMPLETE');
+
+  useEffect(() => {
+    if (!isOpen || !rawHasStatutoryBlock) return;
+    let cancelled = false;
+    setInlineStatLoading(true);
+    setInlineStatError(null);
+    fetch('/api/broker/profile', {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: Record<string, unknown> | null) => {
+        if (cancelled || !json) return;
+        const raw = ((json.profile ?? json.data ?? json) || {}) as Record<string, unknown>;
+        const brokerSub = (raw.broker && typeof raw.broker === 'object' ? raw.broker : {}) as Record<string, unknown>;
+        const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+        const disp = str(raw.display_name);
+        setInlineStatForm({
+          displayName: disp,
+          company: str(raw.company ?? raw.office_name ?? brokerSub.office_name),
+          representativeName: str(raw.representative_name ?? brokerSub.representative_name) || disp,
+          officeRegNumber: str(
+            raw.office_reg_number ??
+              brokerSub.office_reg_number ??
+              raw.license_number ??
+              brokerSub.license_number,
+          ),
+          officeAddress: str(raw.office_address ?? brokerSub.office_address),
+          phone: str(raw.phone),
+        });
+      })
+      .catch(() => {
+        // user can enter directly
+      })
+      .finally(() => {
+        if (!cancelled) setInlineStatLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, rawHasStatutoryBlock]);
 
   const readiness = evaluateDealCardReadiness(card4);
   const { blindResult, missingRequired } = readiness;
@@ -345,7 +410,26 @@ export function PreSendConfirmationSheet({
   const publicDisplay = projectPublicDealCardDisplay(card4);
   const resolvedRegion = publicDisplay.region;
   const resolvedUse = publicDisplay.use;
-  const resolvedArea = publicDisplay.area;
+  const resolvedAreaRaw = (publicDisplay.area || '').trim();
+  const areaCellLabel = /^대지/.test(resolvedAreaRaw)
+    ? '대지'
+    : /^토지/.test(resolvedAreaRaw)
+    ? '토지'
+    : /^연면적/.test(resolvedAreaRaw)
+    ? '연면적'
+    : TERMS.areaLabel;
+  const resolvedAreaStripped =
+    areaCellLabel !== TERMS.areaLabel
+      ? resolvedAreaRaw.replace(/^(?:연면적|토지면적|대지면적|토지|대지)\s*/, '').trim()
+      : resolvedAreaRaw;
+  const compactAreaRangeMatch = resolvedAreaStripped.match(
+    /^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/,
+  );
+  const resolvedArea = (
+    compactAreaRangeMatch
+      ? `${compactAreaRangeMatch[1]}~${compactAreaRangeMatch[2]}평`
+      : resolvedAreaStripped
+  ).replace(/^약\s+(\d[\d,]*평대)$/, '$1');
   const resolvedPriceBand = publicDisplay.priceBand;
   const resolvedPoints = publicDisplay.points
     .map((p) => (p || '').trim())
@@ -497,8 +581,60 @@ export function PreSendConfirmationSheet({
   const effectiveStatutoryMissing = statutoryMissingLabels.filter((s) => Boolean(s && s.trim()));
   const hasStatutoryBlock =
     !isPublished &&
+    !inlineStatDone &&
     (effectiveStatutoryMissing.length > 0 ||
       publishError?.code === 'STATUTORY_DISCLOSURE_INCOMPLETE');
+
+  const handleInlineStatutorySave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (inlineStatSaving) return;
+    setInlineStatError(null);
+    const check = validateBrokerStatutoryFields({
+      company: inlineStatForm.company,
+      office_address: inlineStatForm.officeAddress,
+      phone: inlineStatForm.phone,
+      office_reg_number: inlineStatForm.officeRegNumber,
+      representative_name: inlineStatForm.representativeName || inlineStatForm.displayName,
+      display_name: inlineStatForm.displayName || inlineStatForm.representativeName,
+    });
+    if (!check.ok) {
+      setInlineStatShowAll(true);
+      setInlineStatError(check.message);
+      return;
+    }
+    if (!check.completeness.isComplete) {
+      setInlineStatShowAll(true);
+      setInlineStatError(`미입력 항목: ${check.completeness.missingLabels.join(', ')}`);
+      return;
+    }
+    setInlineStatSaving(true);
+    try {
+      const res = await fetch('/api/broker/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          display_name: (inlineStatForm.displayName || inlineStatForm.representativeName).trim() || undefined,
+          company: inlineStatForm.company.trim(),
+          representative_name: (inlineStatForm.representativeName || inlineStatForm.displayName).trim(),
+          office_reg_number: inlineStatForm.officeRegNumber.trim(),
+          office_address: inlineStatForm.officeAddress.trim(),
+          phone: inlineStatForm.phone.trim(),
+        }),
+      });
+      if (!res.ok) {
+        setInlineStatError('법정 표시사항을 저장하지 못했습니다. 입력값을 확인해 주세요.');
+        return;
+      }
+      setInlineStatDone(true);
+      onClearPublishError?.();
+      onStatutoryCompleted?.();
+    } catch {
+      setInlineStatError('네트워크 오류로 저장하지 못했습니다.');
+    } finally {
+      setInlineStatSaving(false);
+    }
+  };
   const isAllValid =
     Boolean(dealId) &&
     saveStepState === 'done' &&
@@ -801,27 +937,135 @@ export function PreSendConfirmationSheet({
                   : '▲ 면적 확인 필요'}
               </span>
             ) : hasStatutoryBlock ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-amber-100">
-                <span className="break-keep">
-                  ⚠ 공인중개사법 필수 표시사항(
-                  {effectiveStatutoryMissing.length > 0
-                    ? effectiveStatutoryMissing.join(', ')
-                    : '대표자 성명 등'}
-                  ) 확인 후 공개 링크를 만들 수 있어요
-                </span>
+              <form
+                data-testid="presend-inline-statutory-form"
+                onSubmit={(e) => void handleInlineStatutorySave(e)}
+                className="space-y-2.5 text-slate-100"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-extrabold text-amber-200">
+                    법정 표시 보완 · {effectiveStatutoryMissing.join(', ') || '개설등록번호'}
+                  </span>
+                  {(inlineStatForm.company || inlineStatForm.phone) && (
+                    <button
+                      type="button"
+                      data-testid="presend-inline-statutory-toggle-all"
+                      onClick={() => setInlineStatShowAll((v) => !v)}
+                      className="min-h-[44px] px-2.5 py-1 rounded-md border border-slate-600 bg-slate-900/80 text-sm font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer"
+                    >
+                      {inlineStatShowAll ? '접기 ▴' : '전체 항목 ▾'}
+                    </button>
+                  )}
+                </div>
+                {(inlineStatForm.company || inlineStatForm.representativeName || inlineStatForm.phone) && !inlineStatShowAll && (
+                  <p className="text-sm font-medium text-slate-300 break-keep">
+                    {[
+                      inlineStatForm.company,
+                      inlineStatForm.representativeName ? `대표 ${inlineStatForm.representativeName}` : '',
+                      inlineStatForm.phone,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+                {inlineStatLoading ? (
+                  <p className="text-sm font-semibold text-slate-300">사무소 정보 확인 중…</p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-2">
+                    {(inlineStatShowAll || !inlineStatForm.company.trim()) && (
+                      <div className="space-y-1">
+                        <label htmlFor="presend-inline-company-input" className="block text-sm font-bold text-slate-200">
+                          중개사무소 명칭
+                        </label>
+                        <input
+                          id="presend-inline-company-input"
+                          type="text"
+                          value={inlineStatForm.company}
+                          onChange={(e) => setInlineStatForm((p) => ({ ...p, company: e.target.value }))}
+                          placeholder="예: 한강부동산중개법인"
+                          className="w-full min-h-[48px] rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-base font-semibold text-white placeholder:text-slate-400"
+                        />
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <label htmlFor="presend-inline-reg-input" className="block text-sm font-bold text-slate-200">
+                        중개사무소 등록번호
+                      </label>
+                      <input
+                        id="presend-inline-reg-input"
+                        data-testid="presend-inline-reg-input"
+                        type="text"
+                        value={inlineStatForm.officeRegNumber}
+                        onChange={(e) => setInlineStatForm((p) => ({ ...p, officeRegNumber: e.target.value }))}
+                        placeholder="예: 11440-2026-00088"
+                        className="w-full min-h-[48px] rounded-lg border border-slate-500 bg-[#0F172A] px-3 py-2 text-base font-semibold text-white placeholder:text-slate-400 focus:border-sky-400 focus:outline-none"
+                      />
+                    </div>
+                    {(inlineStatShowAll || !inlineStatForm.representativeName.trim()) && (
+                      <div className="space-y-1">
+                        <label htmlFor="presend-inline-rep-input" className="block text-sm font-bold text-slate-200">
+                          대표자 성명
+                        </label>
+                        <input
+                          id="presend-inline-rep-input"
+                          type="text"
+                          value={inlineStatForm.representativeName}
+                          onChange={(e) => setInlineStatForm((p) => ({ ...p, representativeName: e.target.value }))}
+                          placeholder="예: 박서준"
+                          className="w-full min-h-[48px] rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-base font-semibold text-white placeholder:text-slate-400"
+                        />
+                      </div>
+                    )}
+                    {(inlineStatShowAll || !inlineStatForm.officeAddress.trim()) && (
+                      <div className="space-y-1">
+                        <label htmlFor="presend-inline-addr-input" className="block text-sm font-bold text-slate-200">
+                          사무소 소재지
+                        </label>
+                        <input
+                          id="presend-inline-addr-input"
+                          type="text"
+                          value={inlineStatForm.officeAddress}
+                          onChange={(e) => setInlineStatForm((p) => ({ ...p, officeAddress: e.target.value }))}
+                          placeholder="예: 서울특별시 마포구 양화로 45"
+                          className="w-full min-h-[48px] rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-base font-semibold text-white placeholder:text-slate-400"
+                        />
+                      </div>
+                    )}
+                    {(inlineStatShowAll || !inlineStatForm.phone.trim()) && (
+                      <div className="space-y-1">
+                        <label htmlFor="presend-inline-phone-input" className="block text-sm font-bold text-slate-200">
+                          사무소 연락처
+                        </label>
+                        <input
+                          id="presend-inline-phone-input"
+                          type="tel"
+                          value={inlineStatForm.phone}
+                          onChange={(e) => setInlineStatForm((p) => ({ ...p, phone: e.target.value }))}
+                          placeholder="예: 02-555-0199"
+                          className="w-full min-h-[48px] rounded-lg border border-slate-600 bg-[#0F172A] px-3 py-2 text-base font-semibold text-white placeholder:text-slate-400"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+                {inlineStatError && (
+                  <p role="alert" className="text-sm font-bold text-rose-300">
+                    ⚠ {inlineStatError}
+                  </p>
+                )}
                 <button
-                  type="button"
-                  data-testid="presend-top-open-statutory-btn"
-                  onClick={() => setStatutoryModalOpen(true)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[8px] bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-1.5 text-sm font-extrabold text-white transition cursor-pointer shrink-0"
+                  type="submit"
+                  disabled={inlineStatSaving || inlineStatLoading}
+                  data-testid="presend-inline-statutory-save-btn"
+                  className="w-full min-h-[56px] rounded-[12px] bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 px-5 py-2.5 text-base font-extrabold text-white transition cursor-pointer"
                 >
-                  법정 표시사항 바로 확인하기
+                  {inlineStatSaving ? '저장 중…' : '저장 후 검수'}
                 </button>
-              </div>
+              </form>
             ) : isAllValid ? (
-              <span>보낼 준비 완료 (아직 고객에게 공개되지 않았어요)</span>
+              <span>미공개 · 검수 완료</span>
             ) : (
-              <span>작성 중 (저장 후 공개 준비 완료)</span>
+              <span>저장 후 검수 대기</span>
             )}
           </div>
 
@@ -915,18 +1159,25 @@ export function PreSendConfirmationSheet({
                       <button
                         type="button"
                         data-testid="presend-422-open-statutory-modal-btn"
-                        onClick={() => setStatutoryModalOpen(true)}
-                        className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-[#1E40AF] hover:bg-[#1D4ED8] px-4 py-2 text-sm font-extrabold text-white transition cursor-pointer"
+                        onClick={() => {
+                          const inlineInput = document.getElementById('presend-inline-reg-input');
+                          if (inlineInput) {
+                            inlineInput.focus();
+                          } else {
+                            setStatutoryModalOpen(true);
+                          }
+                        }}
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] border border-slate-600 bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-bold text-slate-100 transition cursor-pointer"
                       >
-                        지금 바로 30초 입력하고 계속
+                        위 칸에 등록번호 입력
                       </button>
                       <Link
                         href="/broker/profile"
                         data-testid="presend-profile-link"
                         onClick={handleClose}
-                        className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-extrabold text-white transition"
+                        className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] border border-slate-600 bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-bold text-slate-100 transition"
                       >
-                        중개사 프로필 완성하기 →
+                        중개사 프로필 열기 →
                       </Link>
                     </div>
                   )}
@@ -971,7 +1222,7 @@ export function PreSendConfirmationSheet({
                     data-testid="presend-area-chip"
                     className="min-w-0 p-3.5 text-center border-r border-slate-700/80"
                   >
-                    <p className="text-sm font-bold text-slate-300">{TERMS.areaLabel}</p>
+                    <p className="text-sm font-bold text-slate-300">{areaCellLabel}</p>
                     <p
                       className={`text-lg font-extrabold mt-0.5 leading-snug tabular-nums break-keep ${
                         resolvedArea ? 'text-white' : 'text-slate-400'
@@ -1377,7 +1628,7 @@ export function PreSendConfirmationSheet({
               </div>
             )}
 
-            {!isAllValid && (
+            {!isAllValid && !hasStatutoryBlock && (
               <div
                 role="alert"
                 data-testid="presend-footer-block-reason"
@@ -1392,12 +1643,6 @@ export function PreSendConfirmationSheet({
                     ? `⚠ 필수 항목(${missingRequired.join(', ')})을 입력해 주세요.`
                     : hasAreaBlock
                     ? '⚠ 연결된 제안서(IM)와 면적 구간이 다릅니다.'
-                    : hasStatutoryBlock
-                    ? `⚠ 법정 필수 표시사항(${
-                        effectiveStatutoryMissing.length > 0
-                          ? effectiveStatutoryMissing.join(', ')
-                          : '대표자 성명 등'
-                      }) 확인 후 공개할 수 있어요.`
                     : '⚠ 위 안내 항목을 먼저 확인해 주세요.'}
                 </span>
                 {hasSaveFailed ? (
@@ -1416,15 +1661,6 @@ export function PreSendConfirmationSheet({
                   >
                     안전한 문구로 바꾸기
                   </button>
-                ) : hasStatutoryBlock ? (
-                  <button
-                    type="button"
-                    data-testid="presend-footer-open-statutory-btn"
-                    onClick={() => setStatutoryModalOpen(true)}
-                    className="min-h-[44px] px-3.5 py-1.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer shrink-0"
-                  >
-                    법정 표시사항 바로 확인하기
-                  </button>
                 ) : null}
               </div>
             )}
@@ -1441,8 +1677,8 @@ export function PreSendConfirmationSheet({
                 {isSubmitting
                   ? '공개 링크 확인 중…'
                   : isPublished
-                  ? '공개 링크 다시 복사'
-                  : '공개하고 링크 복사'}
+                  ? '공개 링크 복사'
+                  : '카드 공개 · 링크 복사'}
               </span>
               {effectivePublishedSummary.isPublished && (
                 <span className="rounded-[4px] bg-white/15 px-1.5 py-0.5 text-sm font-bold">
@@ -1457,12 +1693,12 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-kakao-btn"
                 onClick={handleKakaoSend}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] bg-[#FEE500] hover:bg-[#FACC15] text-[#0F172A] text-base font-extrabold transition active:scale-[0.98] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:border disabled:border-slate-700 disabled:opacity-100 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 text-base font-bold transition active:scale-[0.98] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:border-slate-700 disabled:opacity-100 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>
                   {isPublished
                     ? '카톡에서 대상 선택해 다시 전달'
-                    : '공개하고 카톡에서 대상 선택해 전달'}
+                    : '카톡에서 대상 선택해 전달'}
                 </span>
               </button>
 
@@ -1471,10 +1707,10 @@ export function PreSendConfirmationSheet({
                 data-testid="presend-copy-summary-btn"
                 onClick={handleCopySummary}
                 disabled={!isAllValid || isSubmitting}
-                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-slate-600 bg-slate-800 hover:bg-slate-700 text-white text-base font-bold transition active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 rounded-[10px] border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-100 text-base font-bold transition active:scale-[0.98] disabled:bg-[#1E293B] disabled:text-[#64748B] disabled:border-slate-700 disabled:opacity-100 disabled:cursor-not-allowed flex flex-wrap items-center justify-center gap-1.5 text-center break-keep cursor-pointer"
               >
                 <span>
-                  {isPublished ? '요약+링크 다시 복사' : '공개하고 요약+링크 복사'}
+                  {isPublished ? '요약+링크 다시 복사' : '요약+링크 복사'}
                 </span>
               </button>
             </div>

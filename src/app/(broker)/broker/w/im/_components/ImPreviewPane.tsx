@@ -409,8 +409,13 @@ export function ImPreviewPane({
                   {calculatedYield > 0 ? (
                     <>
                       <span className="whitespace-nowrap">
-                        {`실투자 수익률${hasVacancyRow ? " · 일부 공실" : ""} ${calculatedYield.toFixed(2)}%`}
+                        {`실투자 수익률 ${calculatedYield.toFixed(2)}%`}
                       </span>
+                      {hasVacancyRow && (
+                        <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-sm font-semibold text-[#475569] whitespace-nowrap">
+                          일부 공실
+                        </span>
+                      )}
                       {hasRentFreeEffectiveDiff && (
                         <span className="block text-[#475569] font-medium whitespace-nowrap">
                           {`렌트프리 반영 시 ${rentFreeSummary.effectiveYieldPct!.toFixed(2)}%`}
@@ -429,14 +434,14 @@ export function ImPreviewPane({
               <PreviewEditableUnit
                 testId="im-mobile-section-02"
                 unitId="im-unit-highlights"
-                label={`${secNo("02")} 핵심 장점`}
+                label={`${secNo("02")} 투자 포인트`}
                 isActive={activeUnitId === "im-unit-highlights"}
                 onActivate={onFocusEditorUnit}
                 className="bg-white rounded-xl p-3.5 border border-[#CBD5E1] space-y-2.5"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-bold text-[#515154] bg-slate-100 px-2.5 py-0.5 rounded">
-                    {secNo("02")} 핵심 장점
+                    {secNo("02")} 투자 포인트
                   </span>
                 </div>
                 <div className="space-y-2 pt-0.5" data-testid="im-preview-axios-list">

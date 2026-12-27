@@ -168,7 +168,6 @@ export function AxiosGlassIssueCard({
                   }}
                 >
                   <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: meta.glassAccent }} />
-                  {channelEmoji && <span aria-hidden="true">{channelEmoji}</span>}
                   <span>{`${categoryText}${indexBadgeSuffix}`}</span>
                 </span>
               )}
@@ -384,7 +383,6 @@ export function AxiosGlassIssueCard({
                     background: meta.glassAccent,
                   }}
                 />
-                {channelEmoji && <span aria-hidden="true">{channelEmoji}</span>}
                 <span>{`${categoryText}${indexBadgeSuffix}`}</span>
               </span>
             )}

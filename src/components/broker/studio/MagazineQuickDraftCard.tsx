@@ -136,6 +136,25 @@ export function MagazineQuickDraftCard({
   const [localTone, setLocalTone] = useState<NewsletterToneStance>("neutral");
   const [voicePreset, setVoicePreset] = useState<NewsletterVoicePresetUi>("calm_advisor");
   const [isToneOpen, setIsToneOpen] = useState(false);
+  const hasPopulatedDraft = Boolean(
+    currentDraft.headline.trim().length > 0 &&
+      (currentDraft.briefingBody.trim().length > 0 || currentUnitIssues.length > 0),
+  );
+  const [isMobileCollapsed, setIsMobileCollapsed] = useState<boolean>(() =>
+    hasPopulatedDraft && typeof window !== "undefined" && window.innerWidth < 1024,
+  );
+  const autoMobileCollapseAppliedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (
+      !autoMobileCollapseAppliedRef.current &&
+      hasPopulatedDraft &&
+      typeof window !== "undefined" &&
+      window.innerWidth < 1024
+    ) {
+      autoMobileCollapseAppliedRef.current = true;
+      setIsMobileCollapsed(true);
+    }
+  }, [hasPopulatedDraft]);
   const effectiveToneStance: NewsletterToneStance = onChangeToneStance
     ? (toneStance ?? "neutral")
     : (toneStance ?? localTone);
@@ -408,13 +427,28 @@ export function MagazineQuickDraftCard({
       aria-label="AI로 뉴스레터 초안 쓰기"
       className="rounded-xl border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
     >
-      <div className="p-4 space-y-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-          <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
-            {headingLabel}
-          </h3>
+      <div className={isMobileCollapsed ? "px-3.5 py-2" : "p-4 space-y-3"}>
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+            <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
+              {headingLabel}
+            </h3>
+          </div>
+          {hasPopulatedDraft && (
+            <button
+              type="button"
+              data-testid="toggle-quick-draft-collapse-btn"
+              aria-expanded={!isMobileCollapsed}
+              onClick={() => setIsMobileCollapsed((prev) => !prev)}
+              className="lg:hidden inline-flex min-h-[44px] items-center rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1 text-sm font-bold text-[#334155] cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              {isMobileCollapsed ? "다시 쓰기 ▾" : "접기 ▴"}
+            </button>
+          )}
         </div>
+
+        <div className={isMobileCollapsed ? "hidden" : "space-y-3"}>
 
         {!suppressStaleNotice &&
           (isStaleDraft ||
@@ -498,9 +532,10 @@ export function MagazineQuickDraftCard({
             )}
           </button>
         </div>
+        </div>
       </div>
 
-      <div className="border-t border-[#E2E8F0] bg-[#F8FAFC]/70 px-4 py-2 space-y-2.5">
+      <div className={isMobileCollapsed ? "hidden" : "border-t border-[#E2E8F0] bg-[#F8FAFC]/70 px-4 py-2 space-y-2.5"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"

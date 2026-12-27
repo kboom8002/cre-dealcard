@@ -34,6 +34,8 @@ const MARKET_TEMP_LIST: readonly MarketTemperature[] = [
 ] as const;
 
 export interface NewsletterTitleStepPanelProps {
+  isPublished?: boolean;
+  publicReaderUrl?: string | null;
   issueYear: number;
   issueMonth: number;
   cadence: NewsletterCadence;
@@ -97,6 +99,8 @@ export interface NewsletterTitleStepPanelProps {
 }
 
 export function NewsletterTitleStepPanel({
+  isPublished = false,
+  publicReaderUrl = null,
   issueYear,
   issueMonth,
   cadence,
@@ -203,6 +207,26 @@ export function NewsletterTitleStepPanel({
                 <span className="text-[#515154] font-medium break-keep">
                   {preferredRegions.slice(0, 2).join(" · ")}
                 </span>
+              )}
+              {isPublished && (
+                publicReaderUrl ? (
+                  <a
+                    href={publicReaderUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="newsletter-top-published-chip"
+                    className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-sm font-bold text-[#047857] hover:bg-emerald-100 whitespace-nowrap"
+                  >
+                    공개됨 ↗
+                  </a>
+                ) : (
+                  <span
+                    data-testid="newsletter-top-published-chip"
+                    className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-sm font-bold text-[#047857] whitespace-nowrap"
+                  >
+                    공개됨
+                  </span>
+                )
               )}
             </div>
           </div>
@@ -517,7 +541,7 @@ export function NewsletterTitleStepPanel({
         })()}
       </div>
 
-      <div className="flex justify-end">
+      <div className="hidden xl:flex justify-end">
         <button
           type="button"
           data-testid="next-to-content-btn"

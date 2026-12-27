@@ -61,14 +61,13 @@ export function formatSlidePageLabel(slideNo: string, totalSlides: number): stri
 export function formatManwonTotalWithEokHint(manwon: number): string {
   const rounded = Math.round((Number(manwon) || 0) * 10) / 10;
   if (rounded <= 0) return "0만 원";
-  const base = `${rounded.toLocaleString("ko-KR")}만 원`;
   if (rounded >= 10_000) {
     const readout = formatKoreanCurrencyReadout(rounded).replace(/^=\s*/, "").trim();
-    if (readout && readout !== base) {
-      return `${base} (${readout})`;
+    if (readout) {
+      return readout.endsWith("원") ? readout : `${readout} 원`;
     }
   }
-  return base;
+  return `${rounded.toLocaleString("ko-KR")}만 원`;
 }
 
 function formatSlide6PreviewTenantLabel(
@@ -753,7 +752,18 @@ export function ImSlideVisualCard({
               </p>
               {address && !resolvedDisclosure.hideAddressDetail && (
                 <p className="text-sm font-medium text-slate-300 leading-tight break-keep">
-                  {address}
+                  {address
+                    .split(/(\s+산?\d+(?:-\d+)?(?=\s|$|·|\)))/)
+                    .map((seg, i) =>
+                      /^\s+산?\d+(?:-\d+)?$/.test(seg) ? (
+                        <React.Fragment key={i}>
+                          {" "}
+                          <span className="whitespace-nowrap">{seg.trim()}</span>
+                        </React.Fragment>
+                      ) : (
+                        <React.Fragment key={i}>{seg}</React.Fragment>
+                      ),
+                    )}
                 </p>
               )}
             </div>
@@ -775,6 +785,17 @@ export function ImSlideVisualCard({
             >
               {slide.summary}
             </p>
+            <div className="grid grid-cols-3 gap-1 pb-0.5 tabular-nums">
+              <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 truncate text-sm font-extrabold text-[#0F172A]">
+                {slide.metric || postureKoreanLabel}
+              </div>
+              <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 truncate text-sm font-bold text-slate-700">
+                {numericGfaSqm > 0 ? `연 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평` : postureKoreanLabel}
+              </div>
+              <div className="rounded border border-emerald-200 bg-emerald-50/70 px-1.5 py-0.5 truncate text-sm font-extrabold text-[#065F46]">
+                {totalRentManwon > 0 ? `월 ${formatManwonTotalWithEokHint(totalRentManwon)}` : "수익 요약"}
+              </div>
+            </div>
             {(() => {
               const filled = axiosHighlights
                 .slice(0, 3)

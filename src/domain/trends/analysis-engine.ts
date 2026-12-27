@@ -1162,12 +1162,30 @@ export function buildLiveTrendAnalyses(
     const rows = (input.seoulRentalRows ?? []).filter(
       (r) => typeof r.vacancy_rate === "number" && Number.isFinite(r.vacancy_rate),
     );
-    if (rows.length === 0) return undefined;
-    if (latestRentalRow?.quarter) {
-      const exact = rows.find((r) => r.quarter === latestRentalRow.quarter);
+    if (rows.length === 0 || !latestRentalRow) return undefined;
+    const regionSeries = String(latestRentalRow.series_code ?? "").trim().toUpperCase();
+    const classifySeries = (code: string, sub?: string): "office" | "small_retail" | "medium_retail" | "unknown" => {
+      const c = code.toUpperCase();
+      const s = String(sub ?? "");
+      if (c.includes("OFFICE") || /오피스/.test(s)) return "office";
+      if (c.includes("SMALL") || /소규모/.test(s)) return "small_retail";
+      if (c.includes("RETAIL") || c.includes("MEDIUM") || /중대형|상가/.test(s)) return "medium_retail";
+      return "unknown";
+    };
+    const regionClass = classifySeries(regionSeries, latestRentalRow.submarket_label);
+    const sameClassRows = rows.filter((r) => {
+      const candSeries = String(r.series_code ?? "").trim().toUpperCase();
+      if (regionSeries && candSeries) return candSeries === regionSeries;
+      const candClass = classifySeries(candSeries, r.submarket_label);
+      if (regionClass === "unknown" && candClass === "unknown") return true;
+      return regionClass !== "unknown" && candClass === regionClass;
+    });
+    if (sameClassRows.length === 0) return undefined;
+    if (latestRentalRow.quarter) {
+      const exact = sameClassRows.find((r) => r.quarter === latestRentalRow.quarter);
       if (exact) return exact;
     }
-    return [...rows].sort((a, b) => String(b.quarter ?? "").localeCompare(String(a.quarter ?? "")))[0];
+    return [...sameClassRows].sort((a, b) => String(b.quarter ?? "").localeCompare(String(a.quarter ?? "")))[0];
   })();
   const hasLiveVacancy = typeof latestRentalRow?.vacancy_rate === "number";
   const vacRegionFallback =
@@ -1188,7 +1206,7 @@ export function buildLiveTrendAnalyses(
   const vacSeoulRaw =
     typeof matchingSeoulRow?.vacancy_rate === "number"
       ? Number(matchingSeoulRow.vacancy_rate)
-      : allowSyntheticRates
+      : !hasLiveVacancy && allowSyntheticRates
         ? regionKey === "seongsu" || regionKey === "mapo" || regionKey === "songpa"
           ? 9.9
           : 5.38

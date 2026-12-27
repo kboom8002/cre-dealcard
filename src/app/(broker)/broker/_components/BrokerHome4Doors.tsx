@@ -18,7 +18,14 @@ import type {
   BrokerHomeResumeItem,
 } from "@/domain/broker/home-aggregated";
 import { WORKSPACE_IDENTITY } from "@/lib/ux/workspace-identity";
-import { FontScaleToggle } from "@/components/workspace/FontScaleToggle";
+import {
+  FontScaleToggle,
+  applyAndPersistFontScale,
+  getFontScaleServerSnapshot,
+  getFontScaleSnapshot,
+  subscribeFontScale,
+  type UiFontScale,
+} from "@/components/workspace/FontScaleToggle";
 import { WorkspaceHelpButton } from "@/components/workspace/WorkspaceHelpButton";
 
 interface BrokerHome4DoorsProps {
@@ -244,6 +251,38 @@ function resolveBrokerShortName(raw?: string | null): string {
   return clean.slice(0, 6);
 }
 
+const HOME_FONT_CYCLE_ORDER: readonly UiFontScale[] = ["compact", "normal", "large", "xlarge"];
+const HOME_FONT_SHORT_LABELS: Record<UiFontScale, string> = {
+  compact: "작게",
+  normal: "표준",
+  large: "크게",
+  xlarge: "최대",
+};
+
+function MobileHomeFontCycleButton() {
+  const fontScale = useSyncExternalStore(
+    subscribeFontScale,
+    getFontScaleSnapshot,
+    getFontScaleServerSnapshot,
+  );
+  const idx = Math.max(0, HOME_FONT_CYCLE_ORDER.indexOf(fontScale));
+  return (
+    <button
+      type="button"
+      data-testid="home-mobile-font-cycle-btn"
+      aria-label={`글자 크기 ${HOME_FONT_SHORT_LABELS[fontScale]} (누르면 변경)`}
+      onClick={() =>
+        applyAndPersistFontScale(
+          HOME_FONT_CYCLE_ORDER[(idx + 1) % HOME_FONT_CYCLE_ORDER.length],
+        )
+      }
+      className="sm:hidden inline-flex items-center justify-center min-h-[44px] rounded-full bg-white hover:bg-[#F8FAFC] px-3 py-1.5 text-sm font-bold text-[#0F172A] shadow-[0_1px_3px_rgba(15,23,42,0.06)] whitespace-nowrap shrink-0 cursor-pointer"
+    >
+      {`가 · ${HOME_FONT_SHORT_LABELS[fontScale]}`}
+    </button>
+  );
+}
+
 /**
  * Hyper-Essentialism 4-Door Home (`AD-01` / `AD-02` / `AD-08`).
  * Matches 서교석 중개인's target sketch: borderless cool-slate canvas (#E9EEF5),
@@ -350,17 +389,17 @@ export function BrokerHome4Doors({
       data-home-state={activeBar.state}
       className="mx-auto flex w-full max-w-[1040px] flex-col px-4 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-10 min-h-[calc(100vh-3rem)]"
     >
-      {/* ── Minimal Borderless Top Utility Bar ── */}
+      {/* ── Minimal Borderless Top Utility Bar (1-row 52px on mobile @ 21px so TaskY <= 96px) ── */}
       <header
         data-testid="home-minimal-topbar"
-        className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-20"
+        className="flex flex-nowrap sm:flex-wrap items-center justify-between gap-1.5 sm:gap-3 mb-3 sm:mb-20"
       >
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
           <Link
             href="/broker"
             prefetch={false}
             data-testid="home-brand-logo"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F172A] px-3.5 py-2 min-h-[44px] text-sm font-extrabold text-white whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0F172A] px-3 sm:px-3.5 py-1.5 sm:py-2 min-h-[44px] text-sm font-extrabold text-white whitespace-nowrap shrink-0"
           >
             <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>크리딜</span>
@@ -368,19 +407,22 @@ export function BrokerHome4Doors({
           {todayLabel && (
             <span
               data-testid="home-today-date"
-              className="hidden sm:inline text-sm font-semibold text-[#475569] whitespace-nowrap"
+              className="hidden md:inline text-sm font-semibold text-[#475569] whitespace-nowrap"
             >
               {todayLabel}
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 max-w-full">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 shrink-0">
+          <MobileHomeFontCycleButton />
           <FontScaleToggle
             variant="stepper"
-            className="inline-flex items-center bg-white/80 p-0.5 rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.06)] gap-0.5 shrink-0"
+            className="hidden sm:inline-flex items-center bg-white/80 p-0.5 rounded-full shadow-[0_1px_3px_rgba(15,23,42,0.06)] gap-0.5 shrink-0"
           />
-          <WorkspaceHelpButton workspace="common" />
+          <span className="hidden sm:inline-flex shrink-0">
+            <WorkspaceHelpButton workspace="common" />
+          </span>
           <Link
             href="/broker/profile"
             prefetch={false}
@@ -390,9 +432,9 @@ export function BrokerHome4Doors({
                 ? `${(data.profile as { companyName?: string | null }).companyName} · 사무소 설정`
                 : "사무소 설정"
             }
-            className="inline-flex items-center gap-1.5 min-h-[44px] rounded-full bg-white hover:bg-[#F8FAFC] px-3.5 py-2 text-sm font-bold text-[#0F172A] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 sm:gap-1.5 min-h-[44px] rounded-full bg-white hover:bg-[#F8FAFC] px-3 sm:px-3.5 py-1.5 sm:py-2 text-sm font-bold text-[#0F172A] shadow-[0_2px_8px_rgba(15,23,42,0.05)] transition-colors whitespace-nowrap shrink-0"
           >
-            <span>{brokerShortName}</span>
+            <span className="truncate max-w-[4.75rem] sm:max-w-none">{brokerShortName}</span>
             <Settings className="h-4 w-4 text-[#475569] shrink-0" aria-hidden="true" />
           </Link>
         </div>

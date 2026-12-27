@@ -5801,10 +5801,7 @@ function ImWorkspaceInner() {
         }
         previewTabSlot={
           isTargetBlocked || isZeroImOnboarding ? undefined : (
-            <div className="flex w-full items-center justify-between gap-2">
-              <span className="hidden xl:inline text-sm font-bold text-[#1D1D1F] whitespace-nowrap">
-                고객 화면 미리보기
-              </span>
+            <div className="flex w-full items-center justify-end gap-2">
               <ImPreviewTabSwitcher
                 previewTab={previewTab}
                 onChangePreviewTab={setPreviewTab}

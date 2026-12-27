@@ -93,11 +93,11 @@ export function ImBottomActionBar({
       {previewLifecycle === "published_dirty" && !isGenerating && (
         <p
           data-testid="im-dirty-diff-summary"
-          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-sm font-bold text-amber-950 leading-snug break-keep tabular-nums"
+          className="rounded-lg border border-amber-400 bg-amber-50 px-2.5 py-1.5 text-sm font-extrabold text-[#78350F] leading-snug break-keep tabular-nums"
         >
           {firstDiffSummary
-            ? `변경 대기: ${firstDiffSummary} · 기존 공유 링크에 반영`
-            : "변경 대기 · 반영 시 기존 공유 링크 화면이 갱신됩니다"}
+            ? `공개 링크 즉시 갱신 · ${firstDiffSummary}`
+            : "공개 링크 즉시 갱신 · 전달된 고객 화면에 반영됩니다"}
         </p>
       )}
       <div

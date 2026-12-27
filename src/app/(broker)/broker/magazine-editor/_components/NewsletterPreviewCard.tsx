@@ -178,9 +178,9 @@ export function NewsletterPreviewCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span
               data-testid="preview-ad-disclosure"
-              className="rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-sm font-extrabold text-slate-800"
+              className="rounded-md bg-[#0F172A] px-2.5 py-1 text-sm font-extrabold text-white"
             >
-              {issueBadgeLabel} · 부동산뉴스
+              부동산뉴스 · {issueBadgeLabel}
             </span>
             {scopeBadgeLabel && (
               <span
@@ -392,12 +392,12 @@ export function NewsletterPreviewCard({
                       <li key={row.categoryCode} className="py-2 space-y-1">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="font-extrabold text-slate-900 whitespace-nowrap">{cleanLabel}</span>
-                          <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-xs font-bold text-slate-900">
+                          <span className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-sm font-bold text-slate-900">
                             {row.status}
                           </span>
                         </div>
                         {row.metricValue && (
-                          <p className="text-xs font-bold text-slate-800 break-keep">
+                          <p className="text-sm font-bold text-slate-800 break-keep">
                             <KoreanSafeText text={row.metricValue} />
                           </p>
                         )}

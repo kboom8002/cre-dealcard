@@ -223,14 +223,7 @@ export function MagazineView({
   //  섹션 렌더러 (제목 + 시장브리핑 + 이슈 + 매물 + 연락처 + 뉴스레터 신청)
   // ═══════════════════════════════════════════════════════════════════
 
-  const cadenceMastheadLabel =
-    editionKind === "daily"
-      ? "일간 데스크 브리프"
-      : editionKind === "monthly"
-      ? "월간 자산관리 리포트"
-      : editionKind === "special"
-      ? "정책·세무 스페셜 브리프"
-      : "주간 자산관리 레터";
+  const cadenceMastheadLabel = "부동산뉴스";
 
   const renderAiBriefing = () => (
     <Section>
@@ -758,27 +751,28 @@ export function MagazineView({
             </>
           )}
 
-          {/* Editorial Masthead Bar (날짜 + 글자크기 토글 단일 유틸리티 행 통합) */}
-          <div className="relative mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-300/70 pb-1.5 [[data-font-scale=xlarge]_&]:pb-1">
-            <div className="flex flex-wrap items-center gap-2 [[data-font-scale=xlarge]_&]:gap-1.5 min-w-0">
+          {/* Editorial Masthead Bar (제호 + 간결 날짜 + 글자크기 토글 1줄 통합) */}
+          <div className="relative mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 flex items-center justify-between gap-1.5 border-b border-slate-300/70 pb-1.5 [[data-font-scale=xlarge]_&]:pb-1">
+            <div className="flex items-center gap-2 [[data-font-scale=xlarge]_&]:gap-1.5 min-w-0">
               <span
                 className={
                   coverImageUrl
-                    ? "inline-flex items-center rounded-md bg-white/15 px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-0.5 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-extrabold text-amber-300 whitespace-nowrap"
-                    : "inline-flex items-center rounded-md bg-[#0F172A] px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-0.5 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-extrabold text-white whitespace-nowrap"
+                    ? "inline-flex items-center rounded-md bg-white/15 px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-0.5 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-extrabold text-amber-300 whitespace-nowrap shrink-0"
+                    : "inline-flex items-center rounded-md bg-[#0F172A] px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-0.5 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-extrabold text-white whitespace-nowrap shrink-0"
                 }
               >
                 {cadenceMastheadLabel}
               </span>
               <time
                 dateTime={date}
+                title={dateLabel}
                 className={
                   coverImageUrl
-                    ? "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-200 tabular-nums whitespace-nowrap"
-                    : "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-700 tabular-nums whitespace-nowrap"
+                    ? "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-200 tabular-nums whitespace-nowrap truncate"
+                    : "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-700 tabular-nums whitespace-nowrap truncate"
                 }
               >
-                {dateLabel}
+                {/^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replace(/-/g, ".") : dateLabel}
               </time>
             </div>
             {!preview && <ReaderFontScaleToggle inline />}
@@ -863,7 +857,7 @@ export function MagazineView({
                   <a
                     href={`tel:${brokerPhone.replace(/\D/g, "")}`}
                     data-testid="magazine-broker-call-btn"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-bold text-white whitespace-nowrap transition-colors"
+                    className="inline-flex min-h-[56px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap transition-colors"
                   >
                     전화 문의
                   </a>
@@ -871,7 +865,7 @@ export function MagazineView({
                   <a
                     href="#section-subscribe_cta"
                     data-testid="magazine-broker-inquiry-link"
-                    className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-bold text-white whitespace-nowrap transition-colors"
+                    className="inline-flex min-h-[56px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap transition-colors"
                   >
                     이 소식 문의하기
                   </a>

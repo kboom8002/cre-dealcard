@@ -1790,12 +1790,24 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
         >
           <div aria-hidden="true" className="h-1 w-full bg-[#FBBF24]" />
           <div className="px-3.5 py-1.5 space-y-1">
-            <div className="flex items-center justify-between gap-2 pb-0.5 border-b border-slate-700/80">
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-700/80">
               <span className="text-[0.9375rem] font-extrabold text-[#FDE68A] leading-tight">
                 {hero.postureLabel || "블라인드 매물"}
               </span>
             </div>
-            <div className="grid grid-cols-2 border-b border-slate-700/80 text-left tabular-nums">
+            {/* 한 줄 제목: 다크 카드 상단 대표 헤드라인으로 배치 (지역+용도와 동일할 때만 sr-only) */}
+            <DealCardLineText
+              as="h1"
+              testId="public-dealcard-title"
+              text={resolvedHeroTitle}
+              preRepaired
+              className={
+                isDuplicateRegionUseTitle
+                  ? "sr-only"
+                  : "py-0.5 border-b border-slate-700/80 text-[18px] sm:text-[19px] font-extrabold text-white text-left leading-snug tabular-nums"
+              }
+            />
+            <div className="grid grid-cols-2 text-left tabular-nums">
               <div className="min-w-0 py-1 pr-2.5 border-b border-r border-slate-700/80 break-keep">
                 <span className="block text-[0.9375rem] font-semibold text-slate-300 leading-tight">지역</span>
                 <span className="block text-[1.0625rem] font-extrabold text-[#F8FAFC] mt-0.5 leading-tight">
@@ -1856,18 +1868,6 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                 </span>
               </div>
             </div>
-            {/* 한 줄 제목: 지역+용도와 완전히 동일할 때는 화면 중복을 숨기고(sr-only) 고유 카피일 때만 노출 */}
-            <DealCardLineText
-              as="h1"
-              testId="public-dealcard-title"
-              text={resolvedHeroTitle}
-              preRepaired
-              className={
-                isDuplicateRegionUseTitle
-                  ? "sr-only"
-                  : "pt-0.5 text-base font-extrabold text-white text-center leading-tight tabular-nums"
-              }
-            />
           </div>
         </section>
 
@@ -1931,15 +1931,10 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               </ul>
               <div
                 data-testid="public-dealcard-blind-spec-notice"
-                className="mt-1 pt-1 border-t border-slate-200/80 text-[#0F172A] break-keep"
+                className="sr-only"
               >
-                <p className="flex items-center gap-1.5 text-[14px] font-semibold text-slate-600 leading-snug">
-                  <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-slate-500" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clipRule="evenodd" />
-                  </svg>
-                  <span>
-                    상세 면적·임대 현황은 <strong className="font-extrabold text-[#0F172A]">제안서 요청 시</strong> 안내해 드립니다.
-                  </span>
+                <p>
+                  상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다.
                 </p>
               </div>
             </div>

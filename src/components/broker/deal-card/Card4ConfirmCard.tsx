@@ -1371,10 +1371,12 @@ export function Card4ConfirmCard({
                 htmlFor="card4-area-input"
                 className={WORKBENCH_V4.fieldLabel}
               >
-                {/^(?:토지|대지)/.test(currentArea.trim())
-                  ? "면적 (토지)"
+                {/^대지/.test(currentArea.trim())
+                  ? "대지면적"
+                  : /^토지/.test(currentArea.trim())
+                  ? "토지면적"
                   : /^연면적/.test(currentArea.trim())
-                  ? "면적 (연면적)"
+                  ? "연면적"
                   : postureInfo.areaFieldLabel}
               </label>
               <input

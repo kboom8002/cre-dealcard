@@ -471,7 +471,7 @@ export function ContextualMarketTrendsDrawer({
                         data-testid={`trends-drawer-scope-${item.topicKey}`}
                         className="text-sm font-semibold text-[#334155] break-keep leading-tight"
                       >
-                        표본: {item.scopeBadge}
+                        {`표본 상권 · ${item.scopeBadge.replace(/\s*표본$/, "").trim()}`}
                       </p>
                     )}
 
@@ -503,20 +503,32 @@ export function ContextualMarketTrendsDrawer({
                       </div>
                     )}
 
-                    {/* 3행: 자연어 출처·기준일 + 우측 정렬 액션 버튼 (4카드 첫 화면 수용) */}
+                    {/* 3행: 자연어 출처·기준일 + 우측 정렬 액션 버튼 (상단 기간 배지와 중복 제거) */}
                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#F1F5F9]">
                       <span className="text-sm font-medium text-[#64748B] break-keep min-w-0">
-                        {unavailable
-                          ? isProvisionalAgg
-                            ? "신고 기한(30일) 내 잠정"
-                            : isWithheldSample
-                              ? "표본 3건 미만 보류"
-                              : isConfirmedZeroTxItem
-                                ? "국토교통부 실거래가 확정 30일 집계"
-                                : "확인된 실거래·지표 없음"
-                          : isProvisional30d
-                            ? `${item.naturalCitation ?? dateStampLabel} · 신고 기한 내 잠정`
-                            : item.naturalCitation ?? dateStampLabel}
+                        {(() => {
+                          const stripDupPeriod = (rawCit: string): string => {
+                            const p = (item.periodLabel || "").trim();
+                            if (!p) return rawCit;
+                            const escaped = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                            return rawCit
+                              .replace(new RegExp(`\\s+${escaped}\\s*기준$`), "")
+                              .trim() || rawCit;
+                          };
+                          if (unavailable) {
+                            return isProvisionalAgg
+                              ? "신고 기한(30일) 내 잠정"
+                              : isWithheldSample
+                                ? "표본 3건 미만 보류"
+                                : isConfirmedZeroTxItem
+                                  ? "국토교통부 실거래가"
+                                  : "확인된 실거래·지표 없음";
+                          }
+                          const compactCit = stripDupPeriod(item.naturalCitation ?? dateStampLabel);
+                          return isProvisional30d
+                            ? `${compactCit} · 신고 기한 내 잠정`
+                            : compactCit;
+                        })()}
                       </span>
                       <div className="flex items-center justify-end gap-1.5 shrink-0">
                         {workspace === "magazine" && !unavailable && (

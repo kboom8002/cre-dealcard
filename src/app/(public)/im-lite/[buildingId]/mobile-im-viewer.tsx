@@ -2080,7 +2080,7 @@ export function MobileIMViewer({
       )}
 
       {/* ── Continuous 10-Section Scroll Content (WP-P4b-01 & WP-P4b-02) ── */}
-      <main className="max-w-2xl mx-auto px-3.5 sm:px-4 py-2.5 sm:py-6 space-y-4 sm:space-y-5" data-testid="continuous-scroll-content">
+      <main className="max-w-2xl mx-auto px-3.5 sm:px-4 pt-2.5 pb-24 sm:py-6 sm:pb-24 space-y-4 sm:space-y-5" data-testid="continuous-scroll-content">
         {/* Section 01: Cover (A01) */}
         <section
           id="01_cover"
@@ -2157,18 +2157,22 @@ export function MobileIMViewer({
                 if (nominalCoverYield > 0) {
                   return (
                     <>
-                      <span className="text-sm font-semibold text-[#475569] block">
-                        {`실투자 수익률${hasVacancyBadge ? " · 일부 공실" : ""}`}
-                      </span>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-sm font-semibold text-[#475569] whitespace-nowrap">
+                          실투자 수익률
+                        </span>
+                        {hasVacancyBadge && (
+                          <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[14px] font-bold text-[#334155] whitespace-nowrap leading-none">
+                            일부 공실
+                          </span>
+                        )}
+                      </div>
                       <strong className="text-[22px] sm:text-[26px] font-black text-[#065F46] tabular-nums whitespace-nowrap leading-tight">
                         {`${nominalCoverYield.toFixed(2)}%`}
                       </strong>
                       {useEffectiveCoverYield && (
-                        <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-sm font-bold text-[#047857] tabular-nums leading-tight">
-                          <span className="whitespace-nowrap">렌트프리 반영 시</span>
-                          <strong className="text-[16.5px] sm:text-[18.5px] font-black text-[#065F46] whitespace-nowrap">
-                            {`${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
-                          </strong>
+                        <span className="mt-0.5 block text-[14px] font-bold text-[#047857] tabular-nums leading-tight whitespace-nowrap">
+                          {`렌트프리 반영 시 ${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                         </span>
                       )}
                     </>
@@ -2230,8 +2234,8 @@ export function MobileIMViewer({
                 data-testid="public-ledger-verified-badge"
               >
                 {verifiedLedgerBasis.hasVerifiedComps
-                  ? "✓ 공적장부·실거래 검증필"
-                  : "✓ 공적장부 대조 확인"}
+                  ? "✓ 토지·실거래 공부 대조"
+                  : "✓ 토지·건축물대장 대조"}
               </span>
             ) : (
               <span
@@ -2318,7 +2322,7 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["02_summary"] ?? "01"} 투자 하이라이트
+              {sectionNoById["02_summary"] ?? "01"} 투자 포인트
             </span>
             <span className="text-sm font-bold text-[#475569]">핵심 요약</span>
           </div>
@@ -3012,7 +3016,7 @@ export function MobileIMViewer({
                         noteStr.match(/(?:연\s*)?(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)/);
                       return m ? Number(m[1]) : 0;
                     })();
-              const rentFreeBadge = rfVal > 0 ? `무상임대 ${rfVal}개월` : "";
+              const rentFreeBadge = rfVal > 0 ? `렌트프리 ${rfVal}개월` : "";
               const isCollapsedOnScreen = idx >= 10 && !showAllRentRows;
               return {
                 floorLabel,
@@ -3143,14 +3147,42 @@ export function MobileIMViewer({
             rentRows.some(
               (r: any) =>
                 Number(r?.rentFreeMonths ?? 0) > 0 || /렌트\s*프리/.test(String(r?.note || "")),
-            )) && (
-            <p
-              data-testid="mobile-im-rentfree-note"
-              className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-medium text-amber-950 break-keep"
-            >
-              ※ 렌트프리 조건이 있어 실제 연 임대수입은 표 합계보다 적습니다.
-            </p>
-          )}
+            )) && (() => {
+            const rfCompare = computeRentFreeEffectiveYield({
+              floorLeases: rentRows,
+              askingPriceKrw: basicDoc.facts.transaction.askingPriceKrw,
+              depositKrw: basicDoc.facts.rent.depositTotalKrw,
+              nominalAnnualRentKrw: annualRentKrw,
+            });
+            const fmtAnnualMan = (man: number): string => {
+              const rounded = Math.round(man);
+              if (rounded >= 10_000) {
+                const eok = Math.floor(rounded / 10_000);
+                const rem = rounded % 10_000;
+                return rem > 0
+                  ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+                  : `${eok.toLocaleString("ko-KR")}억 원`;
+              }
+              return `${rounded.toLocaleString("ko-KR")}만 원`;
+            };
+            const nominalAnnualMan = Math.round((Number(annualRentKrw) || 0) / 10_000);
+            const effAnnualMan =
+              typeof rfCompare.effectiveAnnualRentKrw === "number"
+                ? Math.round(rfCompare.effectiveAnnualRentKrw / 10_000)
+                : nominalAnnualMan;
+            const hasExactAnnualDiff =
+              nominalAnnualMan > 0 && effAnnualMan > 0 && nominalAnnualMan > effAnnualMan;
+            return (
+              <p
+                data-testid="mobile-im-rentfree-note"
+                className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-semibold text-amber-950 break-keep tabular-nums"
+              >
+                {hasExactAnnualDiff
+                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → 렌트프리 반영 연 ${fmtAnnualMan(effAnnualMan)}`
+                  : "※ 렌트프리 약정 기간을 반영하면 연간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
+              </p>
+            );
+          })()}
 
           {rentRows.length > 10 && (
             <button
@@ -3533,14 +3565,42 @@ export function MobileIMViewer({
             rentRows.some(
               (r: any) =>
                 Number(r?.rentFreeMonths ?? 0) > 0 || /렌트\s*프리/.test(String(r?.note || "")),
-            )) && (
-            <p
-              data-testid="mobile-im-rentfree-note"
-              className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-medium text-amber-950 break-keep"
-            >
-              ※ 렌트프리 조건이 있어 실제 연 임대수입은 표 합계보다 적습니다.
-            </p>
-          )}
+            )) && (() => {
+            const rfCompare = computeRentFreeEffectiveYield({
+              floorLeases: rentRows,
+              askingPriceKrw: basicDoc.facts.transaction.askingPriceKrw,
+              depositKrw: basicDoc.facts.rent.depositTotalKrw,
+              nominalAnnualRentKrw: annualRentKrw,
+            });
+            const fmtAnnualMan = (man: number): string => {
+              const rounded = Math.round(man);
+              if (rounded >= 10_000) {
+                const eok = Math.floor(rounded / 10_000);
+                const rem = rounded % 10_000;
+                return rem > 0
+                  ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+                  : `${eok.toLocaleString("ko-KR")}억 원`;
+              }
+              return `${rounded.toLocaleString("ko-KR")}만 원`;
+            };
+            const nominalAnnualMan = Math.round((Number(annualRentKrw) || 0) / 10_000);
+            const effAnnualMan =
+              typeof rfCompare.effectiveAnnualRentKrw === "number"
+                ? Math.round(rfCompare.effectiveAnnualRentKrw / 10_000)
+                : nominalAnnualMan;
+            const hasExactAnnualDiff =
+              nominalAnnualMan > 0 && effAnnualMan > 0 && nominalAnnualMan > effAnnualMan;
+            return (
+              <p
+                data-testid="mobile-im-rentfree-note"
+                className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-semibold text-amber-950 break-keep tabular-nums"
+              >
+                {hasExactAnnualDiff
+                  ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → 렌트프리 반영 연 ${fmtAnnualMan(effAnnualMan)}`
+                  : "※ 렌트프리 약정 기간을 반영하면 연간 임대수입이 계약 월세 12개월분보다 줄어듭니다."}
+              </p>
+            );
+          })()}
         </section>
         )}
 
@@ -3938,7 +3998,7 @@ export function MobileIMViewer({
               onClick={() => setShowInquiry(true)}
               className="w-full min-w-0 min-h-[56px] px-3 [[data-font-scale=xlarge]_&]:px-2 py-2 bg-white hover:bg-[#EFF6FF] text-[#1D4ED8] border-2 border-[#1D4ED8] font-extrabold rounded-xl flex items-center justify-center gap-1 transition-colors cursor-pointer text-sm [[data-font-scale=xlarge]_&]:text-[16.5px] sm:text-base whitespace-nowrap leading-snug text-center"
             >
-              <span>자세한 자료 받기</span>
+              <span>방문·간편 문의</span>
             </button>
           )}
         </div>

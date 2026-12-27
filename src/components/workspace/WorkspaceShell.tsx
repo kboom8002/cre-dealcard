@@ -2192,7 +2192,7 @@ export function WorkspaceShell({
             data-compact-editor={isCompactEditorLayout ? "true" : "false"}
             className={`${
               isStreamlinedImMobile ? "hidden lg:flex" : "flex"
-            } min-h-[48px] py-1.5 border-b border-[#CBD5E1] px-3 sm:px-5 items-center shrink-0 bg-[#E8EEF5] relative z-20 shadow-[0_1px_2px_rgba(15,23,42,0.03)]`}
+            } min-h-[44px] sm:min-h-[48px] py-1 sm:py-1.5 border-b border-[#CBD5E1] px-2.5 sm:px-5 items-center shrink-0 bg-[#E8EEF5] relative z-20 shadow-[0_1px_2px_rgba(15,23,42,0.03)]`}
           >
             <div className={`w-full ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0`}>
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -2210,7 +2210,7 @@ export function WorkspaceShell({
                   ref={editorHeadingRef}
                   tabIndex={-1}
                   className={`${
-                    !isEmptyCollection && !hidePreviewColumn ? "max-sm:sr-only " : ""
+                    !isEmptyCollection ? "max-sm:sr-only " : ""
                   }text-base sm:text-lg font-bold text-[#0F172A] tracking-tight whitespace-nowrap truncate focus:outline-none`}
                 >
                   {resolvedEditorTitle}
@@ -2357,7 +2357,7 @@ export function WorkspaceShell({
           >
             <div
               className={`${
-                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "px-3 py-2 sm:p-5 pb-8 space-y-2.5 sm:space-y-3"
+                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "px-3 pt-1.5 pb-6 sm:p-5 sm:pb-8 space-y-2 sm:space-y-3"
               } ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto`}
             >
               {(isCompactEditorLayout || isStreamlinedImMobile) &&
@@ -2409,7 +2409,9 @@ export function WorkspaceShell({
                 </div>
               ) : (
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <div className="flex-1 min-w-0">{primaryActionSlot}</div>
+                  <div className="flex-1 min-w-0">
+                    {mobileEditorPrimaryActionSlot ?? primaryActionSlot}
+                  </div>
                 </div>
               )}
             </div>
