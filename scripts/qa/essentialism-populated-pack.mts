@@ -613,7 +613,7 @@ async function main() {
     await statBtn.scrollIntoViewIfNeeded().catch(() => {});
     await statBtn.click();
     await page
-      .locator('[data-testid="statutory-recovery-modal"] input')
+      .locator('[data-testid="statutory-recovery-modal"] input:visible')
       .first()
       .waitFor({ state: "visible", timeout: 12_000 });
     await page.waitForTimeout(350);
