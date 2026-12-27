@@ -7,6 +7,7 @@ import {
 } from "@/components/workspace/FontScaleToggle";
 
 export const READER_FONT_SCALE_STORAGE_KEY = "credeal-reader-font-scale-v1";
+const MAGAZINE_READER_FONT_SCALE_KEY = "cre_mag_font_scale";
 const READER_FONT_SCALE_EVENT = "credeal:reader-font-scale-change";
 
 export interface ReaderFontScaleToggleProps {
@@ -51,16 +52,21 @@ export function ReaderFontScaleToggle({
     prevWorkspaceScaleRef.current = htmlEl.dataset.fontScale;
     let resolved: UiFontScale = "normal";
 
-    if (isValidFontScale(htmlEl.dataset.fontScale)) {
-      resolved = htmlEl.dataset.fontScale;
-    } else {
-      try {
-        const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
-        if (isValidFontScale(saved)) {
-          resolved = saved;
-        }
-      } catch {
-        // ignore storage failure
+    try {
+      const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
+      const magSaved = window.localStorage.getItem(MAGAZINE_READER_FONT_SCALE_KEY);
+      if (isValidFontScale(saved)) {
+        resolved = saved;
+      } else if (magSaved === "xlarge" || magSaved === "large") {
+        resolved = magSaved;
+      } else if (magSaved === "base") {
+        resolved = "normal";
+      } else if (isValidFontScale(htmlEl.dataset.fontScale)) {
+        resolved = htmlEl.dataset.fontScale;
+      }
+    } catch {
+      if (isValidFontScale(htmlEl.dataset.fontScale)) {
+        resolved = htmlEl.dataset.fontScale;
       }
     }
 
@@ -106,6 +112,10 @@ export function ReaderFontScaleToggle({
     if (typeof window !== "undefined") {
       try {
         window.localStorage.setItem(READER_FONT_SCALE_STORAGE_KEY, next);
+        window.localStorage.setItem(
+          MAGAZINE_READER_FONT_SCALE_KEY,
+          next === "xlarge" ? "xlarge" : next === "large" ? "large" : "base"
+        );
       } catch {
         // ignore storage failure
       }

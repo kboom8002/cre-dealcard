@@ -37,6 +37,7 @@ import {
 } from "@/components/magazine/viewer-sections";
 import type { AxiosUnitIssue, MonthlyRegionalChart } from "@/domain/magazine/types";
 import { resolveEditionPublicDateAndHeader } from "@/lib/magazine/edition-public-date";
+import { isMagazineSendEnabled } from "@/lib/magazine/send-flags";
 import {
   resolveCanonicalAreaLabel,
   resolveCanonicalAssetUse,
@@ -160,12 +161,23 @@ export function MagazineView({
     fieldNote.comment = cleanScoreText(data.brokerDeskComment.trim(), scoreEvidence) as string;
   }
   const normBriefing = briefingText.replace(/\s+/g, " ").trim();
-  const hasFieldNote = !!(
+  const normFieldComment = String(fieldNote.comment ?? "").replace(/\s+/g, " ").trim();
+  const hasOtherFieldNoteRows = !!(
     String(fieldNote.question ?? "").trim() ||
     String(fieldNote.buyerReaction ?? "").trim() ||
     String(fieldNote.sellerReaction ?? "").trim() ||
-    String(fieldNote.marketJudgment ?? "").trim() ||
-    String(fieldNote.comment ?? "").trim()
+    String(fieldNote.marketJudgment ?? "").trim()
+  );
+  const isDuplicateSingleCommentNote =
+    !hasOtherFieldNoteRows &&
+    Boolean(normFieldComment) &&
+    Boolean(normBriefing) &&
+    (normBriefing === normFieldComment ||
+      normBriefing.includes(normFieldComment) ||
+      normFieldComment.includes(normBriefing));
+  const hasFieldNote = !!(
+    hasOtherFieldNoteRows ||
+    (normFieldComment && !isDuplicateSingleCommentNote)
   );
 
   // ── Deals ──
@@ -286,7 +298,7 @@ export function MagazineView({
             )}
           </div>
           <p className="mt-1.5 text-sm font-medium text-slate-700 break-keep [overflow-wrap:anywhere]">
-            위 시장 흐름에 맞춰 공적장부와 임대 조건을 검증한 블라인드 선별 매물입니다.
+            위 시장 흐름과 함께 살펴보실 수 있는 담당 중개사무소 추천 매물입니다.
           </p>
         </div>
 
@@ -471,10 +483,13 @@ export function MagazineView({
                   const pts = Array.isArray(c.series) ? c.series : [];
                   if (pts.length < 4) return false;
                   const closed = pts.filter((pt) => !/잠정/.test(pt.label));
+                  const hasLow = closed.some(
+                    (pt) => pt.primaryValue < 3 || /부족|미산출/.test(pt.displaySecondary ?? ""),
+                  );
+                  if (!hasLow) return false;
                   const validClosed = closed.filter(
                     (pt) =>
                       pt.primaryValue >= 3 &&
-                      Boolean(pt.displaySecondary) &&
                       !/부족|없음|미산출/.test(pt.displaySecondary ?? ""),
                   ).length;
                   return validClosed <= 2 || closed.length - validClosed >= 4;
@@ -507,6 +522,7 @@ export function MagazineView({
                           chart={chart}
                           size="viewer"
                           audienceRole={audienceRole}
+                          previousInsightText={idx > 0 ? validMonthlyCharts[idx - 1]?.buyerImplication : undefined}
                           cardTestId={`viewer-monthly-chart-card-${idx}`}
                           sourceTestId={`viewer-monthly-chart-source-${idx}`}
                         />
@@ -531,40 +547,61 @@ export function MagazineView({
                 </>
                 );
               })()}
-              {data.monthlyDashboard && typeof data.monthlyDashboard === "object" && (
-                <div
-                  data-testid="monthly-dashboard-checklist"
-                  className="rounded-2xl border border-slate-300 bg-white p-4 space-y-3"
-                >
-                  <h3 className="text-base font-extrabold text-slate-900">
-                    이달의 전 분류 점검표 (톤 불변)
-                  </h3>
-                  {typeof (data.monthlyDashboard as { flowSummary?: unknown }).flowSummary === "string" && (
-                    <p className="text-sm leading-relaxed text-slate-800">
-                      {(data.monthlyDashboard as { flowSummary: string }).flowSummary}
-                    </p>
-                  )}
-                  {Array.isArray((data.monthlyDashboard as { checklistRows?: unknown }).checklistRows) && (
-                    <ul className="divide-y divide-slate-200 text-sm">
-                      {((data.monthlyDashboard as { checklistRows: Array<{ categoryCode: string; categoryLabel: string; status: string; summaryText: string; metricValue?: string }> }).checklistRows).map((row) => (
-                        <li key={row.categoryCode} className="py-2 flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <span className="font-extrabold text-slate-900">{row.categoryLabel}</span>
-                            <p className="text-slate-700 text-sm mt-0.5">{row.summaryText}</p>
-                          </div>
-                          <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-sm font-bold text-slate-900">
-                            {row.status}{row.metricValue ? ` · ${row.metricValue}` : ""}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {Array.isArray((data.monthlyDashboard as { upcomingSchedule?: unknown }).upcomingSchedule) &&
-                    ((data.monthlyDashboard as { upcomingSchedule: Array<{ id: string; dateYmd: string; title: string; certainty?: string }> }).upcomingSchedule).length > 0 && (
+              {data.monthlyDashboard && typeof data.monthlyDashboard === "object" && (() => {
+                const rawChecklistRows = Array.isArray((data.monthlyDashboard as { checklistRows?: unknown }).checklistRows)
+                  ? ((data.monthlyDashboard as {
+                      checklistRows: Array<{
+                        categoryCode: string;
+                        categoryLabel: string;
+                        status: string;
+                        summaryText: string;
+                        metricValue?: string;
+                      }>;
+                    }).checklistRows)
+                  : [];
+                const activeChecklistRows = rawChecklistRows.filter(
+                  (row) => row.status !== "소식 없음" && !/확정\s*소식이\s*없었습니다/.test(String(row.summaryText || "")),
+                );
+                const upcomingSchedule = Array.isArray((data.monthlyDashboard as { upcomingSchedule?: unknown }).upcomingSchedule)
+                  ? ((data.monthlyDashboard as {
+                      upcomingSchedule: Array<{ id: string; dateYmd: string; title: string; certainty?: string }>;
+                    }).upcomingSchedule)
+                  : [];
+                if (activeChecklistRows.length === 0 && upcomingSchedule.length === 0) {
+                  return null;
+                }
+                return (
+                  <div
+                    data-testid="monthly-dashboard-checklist"
+                    className="rounded-2xl border border-slate-300 bg-white p-4 space-y-3"
+                  >
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      이달의 분야별 점검
+                    </h3>
+                    {activeChecklistRows.length > 0 && (
+                      <ul className="divide-y divide-slate-200 text-sm">
+                        {activeChecklistRows.map((row) => {
+                          const cleanLabel =
+                            row.categoryLabel.match(/^\[([^\]]+)\]/)?.[1]?.trim() || row.categoryLabel;
+                          return (
+                            <li key={row.categoryCode} className="py-2 flex items-start justify-between gap-2">
+                              <div className="min-w-0 flex-1">
+                                <span className="font-extrabold text-slate-900">{cleanLabel}</span>
+                                <p className="text-slate-700 text-sm mt-0.5">{row.summaryText}</p>
+                              </div>
+                              <span className="shrink-0 rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-sm font-bold text-slate-900">
+                                {row.status}{row.metricValue ? ` · ${row.metricValue}` : ""}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    {upcomingSchedule.length > 0 && (
                       <div className="border-t border-slate-200 pt-2">
                         <p className="text-sm font-extrabold text-slate-700 mb-1">앞으로의 일정</p>
                         <ul className="space-y-1 text-sm text-slate-700">
-                          {((data.monthlyDashboard as { upcomingSchedule: Array<{ id: string; dateYmd: string; title: string; certainty?: string }> }).upcomingSchedule).map((sch) => (
+                          {upcomingSchedule.map((sch) => (
                             <li key={sch.id}>
                               • {sch.dateYmd}: {sch.title}
                               {sch.certainty === "expected" && !sch.title.includes("예상") ? " (예상)" : ""}
@@ -573,8 +610,9 @@ export function MagazineView({
                         </ul>
                       </div>
                     )}
-                </div>
-              )}
+                  </div>
+                );
+              })()}
             </div>
           </Section>
         ) : null;
@@ -638,7 +676,13 @@ export function MagazineView({
         return (
           <Section>
             <div className={preview ? "pointer-events-none select-none" : undefined} aria-hidden={preview || undefined}>
-              <SubscribeCard brokerId={brokerId} source="magazine" accentColor={accent} variant="minimal" />
+              <SubscribeCard
+                brokerId={brokerId}
+                source="magazine"
+                accentColor={accent}
+                variant="minimal"
+                autoEmailEnabled={isMagazineSendEnabled()}
+              />
             </div>
           </Section>
         );
@@ -752,8 +796,8 @@ export function MagazineView({
           )}
 
           {/* Editorial Masthead Bar (제호 + 간결 날짜 + 글자크기 토글 1줄 통합; 21px 시니어에서는 좌측 2단 적층으로 날짜 무절단 보장) */}
-          <div className="relative mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 flex items-center justify-between gap-2 border-b border-slate-300/70 pb-1.5 [[data-font-scale=xlarge]_&]:pb-1.5">
-            <div className="flex items-center [[data-font-scale=xlarge]_&]:flex-col [[data-font-scale=xlarge]_&]:items-start gap-2 [[data-font-scale=xlarge]_&]:gap-0.5 min-w-0">
+          <div className="relative mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 flex items-center justify-between gap-3.5 border-b border-slate-300/70 pb-1.5 [[data-font-scale=xlarge]_&]:pb-1.5">
+            <div className="flex items-center [[data-font-scale=xlarge]_&]:flex-col [[data-font-scale=xlarge]_&]:items-start gap-2.5 [[data-font-scale=xlarge]_&]:gap-0.5 min-w-0">
               <span
                 className={
                   coverImageUrl
@@ -923,7 +967,6 @@ export function MagazineView({
               <ul className="mt-2 space-y-1.5 border-t border-slate-100 pt-2.5 text-sm leading-relaxed">
                 {(data.sourceRefs as Array<{ code: string; publisher: string; publishedAtYmd: string; title: string; url?: string }>).map((ref) => (
                   <li key={ref.code}>
-                    <span className="font-bold text-slate-900">{ref.code}</span>{" "}
                     {ref.url && /^https?:\/\//i.test(ref.url) ? (
                       <a href={ref.url} target="_blank" rel="noopener noreferrer" className="text-sky-800 underline underline-offset-2">
                         {ref.publisher} ({ref.publishedAtYmd}) · {ref.title}
@@ -943,6 +986,7 @@ export function MagazineView({
             representativeName={brokerRepresentativeName}
             displayName={brokerName}
             phone={brokerPhone}
+            hasFeaturedDeals={featuredDeals.length > 0}
           />
           {(!renderedIdSet.has("subscribe_cta") || isSubscribedViewer) && <TrackingNotice />}
           <div className="pt-1">

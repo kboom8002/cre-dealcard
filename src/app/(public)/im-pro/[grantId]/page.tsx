@@ -912,7 +912,7 @@ export default function ProIMViewerPage({ params }: { params: Promise<{ grantId:
           if (!bp) return null;
           return (
             <AdvisorSignatureCard
-              eyebrowLabel="전담 매각자문 · 중개사무소 법정 표시사항"
+              eyebrowLabel="중개사무소 법정 표시사항"
               brokerName={bp.displayName || bp.display_name || bp.representativeName || '담당 공인중개사'}
               brokerPhone={bp.phone}
               officeName={bp.company || bp.officeName}

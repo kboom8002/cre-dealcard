@@ -22,13 +22,13 @@ import { buildBasicImSlideDefaults } from '@/domain/building/pptx-studio/studio-
 import { validateBlindPoints } from '@/lib/deal-card/blind-guard';
 
 describe('Wave E8 — Option A-2: Full Property Disclosure Default for IM (DealCard Remains 100% Blind)', () => {
-  it('1. DEFAULT_IM_DISCLOSURE_POLICY opens address, building name, tenant names, and seller contact while STRICT_BLIND keeps all four sealed', () => {
-    expect(IM_DISCLOSURE_POLICY_IMPL_VERSION).toBe('2026-12-25-full-im-v4-seller-contact');
+  it('1. DEFAULT_IM_DISCLOSURE_POLICY opens address, building name, and tenant names while hiding seller contact by default (and STRICT_BLIND seals all four)', () => {
+    expect(IM_DISCLOSURE_POLICY_IMPL_VERSION).toBe('2026-12-27-full-im-v5-seller-contact-hidden-default');
     expect(DEFAULT_IM_DISCLOSURE_POLICY).toEqual({
       hideAddressDetail: false,
       hideTenantNames: false,
       hideBuildingName: false,
-      hideOwnerContact: false,
+      hideOwnerContact: true,
     });
     expect(STRICT_BLIND_IM_DISCLOSURE_POLICY).toEqual({
       hideAddressDetail: true,
@@ -39,12 +39,15 @@ describe('Wave E8 — Option A-2: Full Property Disclosure Default for IM (DealC
     expect(resolveImDisclosurePolicy(undefined)).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
     expect(extractImDisclosurePolicyFromBody({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
     expect(formatImDisclosureScopeLabel(DEFAULT_IM_DISCLOSURE_POLICY)).toBe('상세 공개');
+    expect(formatImDisclosureScopeLabel({ ...DEFAULT_IM_DISCLOSURE_POLICY, hideOwnerContact: false })).toBe(
+      '상세 공개 · 소유주 연락처 포함',
+    );
     expect(formatImDisclosureScopeLabel(STRICT_BLIND_IM_DISCLOSURE_POLICY)).toBe('동까지만 비공개');
     expect(formatImDisclosureScopeLabel({ hideAddressDetail: false, hideTenantNames: true, hideBuildingName: false })).toBe(
       '상세 번지 · 임차상호 비공개',
     );
     expect(formatImDisclosureScopeLabel({ hideAddressDetail: true, hideTenantNames: false, hideBuildingName: false })).toBe(
-      '동까지만 · 소유주 연락처 숨김',
+      '번지만 비공개',
     );
 
     // Explicit hide conflict still fails safe to true (and omitted hideBuildingName/hideOwnerContact inherit hideAddressDetail)
@@ -186,27 +189,27 @@ describe('Wave E8 — Option A-2: Full Property Disclosure Default for IM (DealC
     expect(scrubbedBldgOnly.address).toContain('117-3');
     expect(scrubbedBldgOnly.title).not.toContain('가상타워');
 
-    // 헌법 §1 v1.1: sellerContact is preserved when hideOwnerContact=false, and stripped when hideOwnerContact=true
+    // 헌법 §1 (2026-12-27 개정): sellerContact is hidden by default (hideOwnerContact=true), and preserved only when hideOwnerContact=false
     const withSeller = {
       title: '역삼동 823-24 청송빌딩',
       sellerContact: { label: '박사장', phone: '010-0000-0101' },
       ownerPhone: '010-0000-0101',
     };
-    const disclosedSellerOut = deepScrubBlindImPayloadForPublic(
+    const defaultHiddenSellerOut = deepScrubBlindImPayloadForPublic(
       structuredClone(withSeller),
       '11111111-1111-4111-8111-111111111111',
       DEFAULT_IM_DISCLOSURE_POLICY,
     );
-    expect(disclosedSellerOut.sellerContact).toEqual({ label: '박사장', phone: '010-0000-0101' });
-    expect((disclosedSellerOut as Record<string, unknown>).ownerPhone).toBeUndefined();
+    expect(defaultHiddenSellerOut.sellerContact).toBeUndefined();
+    expect(JSON.stringify(defaultHiddenSellerOut)).not.toContain('010-0000-0101');
 
-    const hiddenSellerOut = deepScrubBlindImPayloadForPublic(
+    const explicitDisclosedSellerOut = deepScrubBlindImPayloadForPublic(
       structuredClone(withSeller),
       '11111111-1111-4111-8111-111111111111',
-      { ...DEFAULT_IM_DISCLOSURE_POLICY, hideOwnerContact: true },
+      { ...DEFAULT_IM_DISCLOSURE_POLICY, hideOwnerContact: false },
     );
-    expect(hiddenSellerOut.sellerContact).toBeUndefined();
-    expect(JSON.stringify(hiddenSellerOut)).not.toContain('010-0000-0101');
+    expect(explicitDisclosedSellerOut.sellerContact).toEqual({ label: '박사장', phone: '010-0000-0101' });
+    expect((explicitDisclosedSellerOut as Record<string, unknown>).ownerPhone).toBeUndefined();
   });
 
   it('5. buildBasicImSlideDefaults shows exact address, building name, cadastral map, and exact areas by default', () => {

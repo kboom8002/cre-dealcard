@@ -298,6 +298,7 @@ export interface NewsletterPrimaryActionButtonProps {
   onSelectSendStep: () => void;
   onSendSelected: (opts?: { scheduleMorning?: boolean }) => void;
   onPublishWebOnly?: (opts?: { scheduleMorning?: boolean }) => void;
+  onCopyLink?: () => void;
   onOpenConflictCompare?: () => void;
 }
 
@@ -321,6 +322,7 @@ export function NewsletterPrimaryActionButton({
   onSelectSendStep,
   onSendSelected,
   onPublishWebOnly,
+  onCopyLink,
   onOpenConflictCompare,
 }: NewsletterPrimaryActionButtonProps) {
   const [missingHandlerError, setMissingHandlerError] = React.useState<string | null>(null);
@@ -400,7 +402,12 @@ export function NewsletterPrimaryActionButton({
                     : onSendSelected()
               : activeStep !== "send"
                 ? onSelectSendStep
-                : handleModeDispatch
+                : isPublished &&
+                    previewLifecycle === "published_clean" &&
+                    effectiveSendMode === "web_only" &&
+                    onCopyLink
+                  ? onCopyLink
+                  : handleModeDispatch
       }
       disabled={isPrimaryDisabled}
       aria-busy={sending || saveState === "saving"}
@@ -460,10 +467,17 @@ export function NewsletterPrimaryActionButton({
           <span>{sendDecision.primarySendStepLabel}</span>
         </>
       ) : effectiveSendMode === "web_only" ? (
-        <>
-          <Link2 className="h-5 w-5" aria-hidden="true" />
-          <span>웹에만 공개 · 이메일 0명</span>
-        </>
+        isPublished && previewLifecycle === "published_clean" ? (
+          <>
+            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+            <span>공개 중 · 링크 복사</span>
+          </>
+        ) : (
+          <>
+            <Link2 className="h-5 w-5" aria-hidden="true" />
+            <span>웹에만 공개 · 이메일 0명</span>
+          </>
+        )
       ) : isSendActionBlocked ? (
         <>
           <Send className="h-5 w-5" aria-hidden="true" />

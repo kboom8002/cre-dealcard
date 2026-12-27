@@ -106,7 +106,7 @@ export function CTALadder({
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky bottom-0 z-40 mt-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-[#F3F2EE]/95 backdrop-blur-xs transition-all duration-200 grid grid-cols-[1.14fr_1fr] gap-2 ${
+        className={`sticky bottom-0 z-40 mt-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-[#F3F2EE]/95 backdrop-blur-xs transition-all duration-200 grid grid-cols-[1.14fr_1fr] [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >
@@ -142,9 +142,9 @@ export function CTALadder({
             onClick={() => setShowContactModal(true)}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action="상세 자료 요청 접수됨"
-            className="min-h-[56px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2.5 px-3 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer break-keep"
           >
-            <span>✓ 상세 자료 요청 접수됨</span>
+            <span>요청 접수됨</span>
           </button>
         ) : (
           <button

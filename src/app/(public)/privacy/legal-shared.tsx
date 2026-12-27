@@ -51,10 +51,10 @@ export function LegalContextNav({ current }: { current: 'terms' | 'privacy' }) {
       className="flex flex-wrap items-center gap-2.5"
     >
       <Link
-        href="/magazine"
+        href="/"
         className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-[16px] font-bold text-slate-900 shadow-xs transition hover:bg-slate-100"
       >
-        ← 매거진으로 돌아가기
+        ← 처음으로 돌아가기
       </Link>
       <Link
         href="/signup"

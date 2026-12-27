@@ -5,6 +5,7 @@
  */
 
 import { NextResponse, after } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { brokerExtrasToForm, type BrokerExtras } from '@/domain/building/mobile-im/broker-extras';
 import { resolveImDisclosurePolicy } from '@/domain/building/mobile-im/disclosure-policy';
 import { indexIMSections } from '@/domain/building/mobile-im/im-embedding-indexer';
@@ -729,6 +730,7 @@ export function buildQuickImRecordPayload(params: {
       specialtyAssets: dbBrokerProfile?.specialtyAssets,
       bio: dbBrokerProfile?.bio,
     },
+    ...(fullDocBody?.disclosurePolicy ? { disclosurePolicy: fullDocBody.disclosurePolicy } : {}),
     ...(fullDocBody?.preservePublishedSnapshot ? { preservePublishedSnapshot: true } : {}),
     fullDocBody,
     createdAt: nowIso,
@@ -1102,6 +1104,11 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
     '@/lib/supabase/prune-document-objects'
   );
   await pruneSupersededDocumentObjects(supabase, buildingId, 'mobile_im', 2);
+  try {
+    revalidatePath(`/im-lite/${buildingId}`);
+  } catch {
+    // Non-blocking outside Next.js request context (e.g. unit tests)
+  }
 
   if (!dErr) {
     const fullMarkdownForRag = pptxSections.map((s) => `[${s.title}]\n${s.markdown}`).join('\n\n');

@@ -192,25 +192,30 @@ export function evaluateDealCardConfidence(input: {
   const areaStr = String(input.area ?? "").trim();
   const nonEmptyPoints = (input.points ?? []).filter((p) => String(p ?? "").trim().length >= 4);
 
-  const missingPrice = !priceStr || priceStr === "-" || /가격\s*협의|미정|확인\s*중/.test(priceStr);
+  const missingPrice =
+    !priceStr || priceStr === "-" || priceStr === "—" || /가격\s*협의|미정|확인\s*중|미입력/.test(priceStr);
   const missingArea =
-    !areaStr || areaStr === "-" || /규모\s*상세확인|면적\s*확인\s*중|미확인/.test(areaStr);
+    !areaStr || areaStr === "-" || areaStr === "—" || /규모\s*상세확인|면적\s*확인\s*중|미확인/.test(areaStr);
 
   const reasons: ConfidenceReasonCode[] = [];
   let score = 92;
   if (missingPrice || missingArea || nonEmptyPoints.length < 2) {
     reasons.push("dealcard_missing_core_spec");
-    score = 72;
+    score = missingPrice ? 68 : 72;
   }
 
   const needsAttention = score < CONFIDENCE_ATTENTION_THRESHOLD_PCT && !input.acknowledged;
+  const specificDealCardLabel = missingPrice
+    ? "확인 권장 · 가격 미기재"
+    : reasons[0]
+      ? CONFIDENCE_REASON_BROKER_LABELS[reasons[0]]
+      : null;
   return {
     slotKey,
     confidencePct: score,
     reasons,
     needsAttention,
-    attentionLabel:
-      needsAttention && reasons[0] ? CONFIDENCE_REASON_BROKER_LABELS[reasons[0]] : null,
+    attentionLabel: needsAttention ? specificDealCardLabel : null,
   };
 }
 

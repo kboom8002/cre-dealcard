@@ -335,13 +335,20 @@ export function PairedMemoTopCard({
               <div>
                 <GenerativeActionButton
                   size="lg"
-                  variant={hasMemo ? "primary" : "secondary"}
+                  variant="primary"
                   testId="dealcard-generate-from-memo-btn"
-                  disabled={!hasMemo}
+                  disabled={isGenerating}
                   busy={isGenerating}
                   busyLabel="메모로 딜카드 만드는 중…"
                   icon={<Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                  onClick={onGenerateFromMemo}
+                  className="w-full"
+                  onClick={() => {
+                    if (!hasMemo) {
+                      textareaRef?.current?.focus();
+                      return;
+                    }
+                    onGenerateFromMemo();
+                  }}
                 >
                   메모로 딜카드 초안 만들기
                 </GenerativeActionButton>

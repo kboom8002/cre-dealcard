@@ -25,16 +25,17 @@ import { MOBILE_BOTTOM_NAV_SERVICE_IDS, WORKSPACE_IDENTITY_ORDER } from "@/lib/u
 const AS_OF = "2026-12-24T00:00:00.000Z";
 
 describe("헌법 §1 공개 경계 — 딜카드는 가리고, 제안서는 보여준다", () => {
-  it("IM 기본 공개 정책은 상세 공개(전 항목 false)이며, 정책이 없거나 비어도 가리는 쪽으로 기울지 않는다", () => {
+  it("IM 기본 공개 정책은 지번·건물명·임차상호 공개 + 매도인 직거래 방지용 소유주 연락처 기본 비공개(hideOwnerContact: true)이며, 정책이 비어도 지번·건물명을 가리지 않는다", () => {
     expect(DEFAULT_IM_DISCLOSURE_POLICY).toEqual({
       hideAddressDetail: false,
       hideTenantNames: false,
       hideBuildingName: false,
-      hideOwnerContact: false,
+      hideOwnerContact: true,
     });
     expect(resolveImDisclosurePolicy(null)).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
     expect(resolveImDisclosurePolicy({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);
-    expect(resolveImDisclosurePolicy({}).hideOwnerContact).toBe(false);
+    expect(resolveImDisclosurePolicy({}).hideOwnerContact).toBe(true);
+    expect(resolveImDisclosurePolicy({ hideOwnerContact: false }).hideOwnerContact).toBe(false);
     expect(STRICT_BLIND_IM_DISCLOSURE_POLICY.hideOwnerContact).toBe(true);
     expect(resolveImDisclosurePolicy({ hideAddressDetail: true }).hideOwnerContact).toBe(true);
     expect(extractImDisclosurePolicyFromBody({})).toEqual(DEFAULT_IM_DISCLOSURE_POLICY);

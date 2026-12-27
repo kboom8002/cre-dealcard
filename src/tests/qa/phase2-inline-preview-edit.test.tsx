@@ -202,11 +202,11 @@ describe("Phase 2 — Zero-Chrome In-Place Preview Editing & Broker-Only < 80% A
     );
 
     try {
-      // Price is '가격 협의' -> < 80% confidence banner renders
+      // Price is '가격 협의' -> < 80% confidence banner renders specific F-12 label
       const dcBanner = mounted.container.querySelector(
         '[data-testid="dc-confidence-banner"]',
       );
-      expect(dcBanner?.textContent).toContain("확인 권장 · 메모 수치 일부 미기재");
+      expect(dcBanner?.textContent).toContain("확인 권장 · 가격 미기재");
 
       // Click point 0 to edit inline and attempt to enter a phone number (blind-guard must strip!)
       const pt0 = mounted.container.querySelector(

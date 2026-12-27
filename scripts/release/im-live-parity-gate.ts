@@ -198,6 +198,10 @@ async function auditOneBuilding(params: {
     }
   }
 
+  // 헌법 §1: 중개인이 '동까지만 비공개'를 고른 IM은 Web IM과 PPTX 모두 지적도(필지 경계)를 노출하지 않는 것이 정답이다.
+  const docPolicy = extractImDisclosurePolicyFromBody(body);
+  const expectCadastral = Boolean(expectedSpatial.pnu) && !docPolicy.hideAddressDetail;
+
   // 3. Web IM (/im-lite/[buildingId]) Hydration
   const webIm: any = await fetchIMData(
     buildingId,
@@ -209,19 +213,22 @@ async function auditOneBuilding(params: {
     .map((p) => String(p?.caption || p?.label || "").trim())
     .filter((c) => c && isRawUploadFilenameCaption(c));
   const webCoordsOk = isValidKoreaCoord(webIm?.coordinates?.lat, webIm?.coordinates?.lng);
-  const webCadOk = !expectedSpatial.pnu || Boolean(webIm?.cadastralMapImage || webIm?.enrichment?.cadastralMapImage);
+  const hasWebCad = Boolean(webIm?.cadastralMapImage || webIm?.enrichment?.cadastralMapImage);
+  const webCadOk = expectCadastral ? hasWebCad : !hasWebCad || !docPolicy.hideAddressDetail;
   const webTitle = String(webIm?.blindName || "").trim();
   const webOk =
     Boolean(webIm) &&
     Boolean(webTitle) &&
+    webTitle.length >= 4 &&
     webTitle !== "상업용 빌딩" &&
+    webTitle !== "빌딩" &&
     webCoordsOk &&
     webCadOk &&
     webBadCaptions.length === 0;
   checks.push({
     name: "Web IM (/im-lite) 5-element parity",
     ok: webOk,
-    detail: `title="${webTitle}", coords=${webCoordsOk}, cad=${webCadOk}, photos=${webPhotos.length}, badCaptions=${JSON.stringify(webBadCaptions)}`,
+    detail: `title="${webTitle}", coords=${webCoordsOk}, cad=${hasWebCad} (expect=${expectCadastral}), photos=${webPhotos.length}, badCaptions=${JSON.stringify(webBadCaptions)}`,
   });
 
   // 4. Real PPTX Render + ZIP XML/Media 5-Element Completeness
@@ -287,10 +294,6 @@ async function auditOneBuilding(params: {
   let hasCoverPhoto = bodyPhotos.length === 0;
   let coverTitleText = "";
   let hasLocationMap = false;
-  // 헌법 §1: 중개인이 '동까지만 비공개'를 고른 IM은 지적도(필지 경계)를 넣지 않는 것이 정답이다.
-  // 이 경우 게이트는 "지적도 있음" 대신 "지적도 없음(비공개 정책 준수)"을 단언한다.
-  const docPolicy = extractImDisclosurePolicyFromBody(body);
-  const expectCadastral = Boolean(expectedSpatial.pnu) && !docPolicy.hideAddressDetail;
   let hasCadastralImg = false;
   let sawLandSlide = false;
   let hasRentRollSlide = bodyRentRoll.length === 0;

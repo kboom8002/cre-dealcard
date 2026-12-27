@@ -144,10 +144,10 @@ describe('Wave 3 SOTA Mobile Reader & Calculator Enhancements', () => {
       expect(html).toContain('data-testid="newsletter-dealcard-thumb"');
       expect(html).toContain('bg-[#0F172A]');
 
-      // 금액 구간(120~140억), 연면적 평수, 용도, 1줄 특징
-      expect(html).toContain('120~140억');
+      // 금액 구간(120억대), 연면적 평수, 용도, 1줄 특징
+      expect(html).toContain('120억대');
       expect(html).toContain('450평');
-      expect(html).toContain('테헤란로 이면 코너 입지, 전 층 사옥 임차 수요 최상');
+      expect(html.replace(/<[^>]+>/g, '')).toContain('테헤란로 이면 코너 입지, 전 층 사옥 임차 수요 최상');
       expect(html).toContain('딜카드 보기');
 
       // 뉴스레터 내 IM 직결 링크·긴 세부 스펙 제거, 딜카드 상세(/dc/[id])로 이동
@@ -185,18 +185,19 @@ describe('Wave 3 SOTA Mobile Reader & Calculator Enhancements', () => {
       const matches = html.match(/data-testid="tracking-notice"/g) ?? [];
       expect(matches).toHaveLength(1);
 
-      // PoweredByBadge는 subtle/compact 형태 (공적장부 검증 매물이 있을 때만 교차검증 표기)
-      expect(html).toContain('CREDEAL 안심 매거진 · 공적장부 교차검증');
+      // PoweredByBadge는 과장 신뢰 문구('공적장부 교차검증') 없이 정직한 제작 표시만 노출
+      expect(html).toContain('크리딜로 만든 부동산뉴스');
+      expect(html).not.toContain('공적장부 교차검증');
     });
 
-    it('매물·공공 DB 통계가 없는 순수 브리핑 호수는 과장 없이 CREDEAL 안심 매거진만 표시한다', () => {
+    it('매물·공공 DB 통계가 없는 순수 브리핑 호수는 과장 없이 크리딜로 만든 부동산뉴스만 표시한다', () => {
       const html = renderMagazine({
         headline: '일간 뉴스 브리핑',
         briefing: '매물 없이 핵심 뉴스만 요약한 호수입니다.',
         featured_deals: [],
       });
 
-      expect(html).toContain('CREDEAL 안심 매거진');
+      expect(html).toContain('크리딜로 만든 부동산뉴스');
       expect(html).not.toContain('공적장부 교차검증');
     });
   });
@@ -226,7 +227,7 @@ describe('Wave 3 SOTA Mobile Reader & Calculator Enhancements', () => {
         }),
       );
       expect(minimalHtml).toContain('data-testid="minimal-subscribe-optin"');
-      expect(minimalHtml).toContain('뉴스레터 신청');
+      expect(minimalHtml).toContain('부동산뉴스 받아보기');
       expect(minimalHtml).not.toContain('카카오톡으로 받기');
 
       const fullHtml = renderToStaticMarkup(
@@ -236,7 +237,7 @@ describe('Wave 3 SOTA Mobile Reader & Calculator Enhancements', () => {
           variant: 'full',
         }),
       );
-      expect(fullHtml).toContain('부동산 소식지 구독하기');
+      expect(fullHtml).toContain('부동산뉴스 구독하기');
       expect(fullHtml).toContain('이메일로 받기');
       expect(fullHtml).toContain('카카오톡');
     });

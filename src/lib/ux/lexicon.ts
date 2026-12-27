@@ -51,7 +51,7 @@ export const IM_POSTURE_LABELS: Record<string, string> = {
 
 export const TERMS = {
   // 딜카드
-  kakaoThumbnail: '카톡 썸네일',
+  kakaoThumbnail: '미리보기 카드',
   oneLineTitle: '한 줄 제목',
   threeStrengths: '장점 3줄',
   region: '지역',
@@ -62,7 +62,7 @@ export const TERMS = {
   gfa: '연면적',
   landArea: '토지면적',
   postureSectionTitle: '매물 유형',
-  thumbnailSectionTitle: '카톡 썸네일 · 한 줄 제목',
+  thumbnailSectionTitle: '미리보기 카드 · 한 줄 제목',
   pointsSectionTitle: '장점 3줄',
   regionLabel: '지역',
   useLabel: '용도',
@@ -72,8 +72,8 @@ export const TERMS = {
   aiWriting: 'AI 작성 중…',
   sendKakao: '카톡으로 보내기',
   copyLink: '링크 복사',
-  recipientCallCta: '전화하기',
-  recipientImRequestCta: '상세 제안서(IM) 요청',
+  recipientCallCta: '전화로 물어보기',
+  recipientImRequestCta: '제안서 요청',
   previewBubbleTab: '카톡 말풍선',
   previewRecipientTab: '받는 화면',
   statusSent: '보냄',

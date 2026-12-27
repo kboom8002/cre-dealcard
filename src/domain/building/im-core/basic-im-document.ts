@@ -325,23 +325,18 @@ export function buildBasicImDocument(
   };
 
   // 4. Location & Transport (A06)
-  const locationPoiByPosture = isOwnerPosture
-    ? [
-        ...(facts.stationWalkNote ? [facts.stationWalkNote] : []),
-        ...(facts.building.parkingSpaces > 0 ? [`주차 ${facts.building.parkingSpaces}대 설비 보유`] : []),
-        '업무·상업 권역 단독 사옥 입지',
-      ]
-    : isDevPosture
-      ? [
-          ...(facts.stationWalkNote ? [facts.stationWalkNote] : []),
-          ...(facts.land.zoning && facts.land.zoning !== '공적장부 확인 필요' ? [facts.land.zoning] : []),
-          '도로 접면 및 유동 동선 기반 신축 검토 부지',
-        ]
-      : [
-          ...(facts.stationWalkNote ? [facts.stationWalkNote] : []),
-          ...(facts.land.zoning && facts.land.zoning !== '공적장부 확인 필요' ? [facts.land.zoning] : []),
-          '상업·업무 배후 권역 다층 임대 입지',
-        ];
+  const locationPoiByPosture = (() => {
+    const concrete = [
+      ...(facts.stationWalkNote ? [facts.stationWalkNote] : []),
+      ...(isOwnerPosture && facts.building.parkingSpaces > 0
+        ? [`주차 ${facts.building.parkingSpaces}대 설비 보유`]
+        : []),
+      ...(!isOwnerPosture && facts.land.zoning && facts.land.zoning !== '공적장부 확인 필요'
+        ? [facts.land.zoning]
+        : []),
+    ];
+    return concrete;
+  })();
   const locationSection: BasicImSection = {
     id: '04_location',
     order: 4,

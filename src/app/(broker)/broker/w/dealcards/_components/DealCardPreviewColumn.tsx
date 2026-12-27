@@ -177,7 +177,7 @@ export function DealCardPreviewColumn({
           description={
             hasMemoText
               ? "번지·연락처를 가린 초안만 생성됩니다."
-              : "지역·용도·면적·가격 4칸 기준 블라인드 카드"
+              : "지역·용도·면적·가격 4칸 기준 주소 보호 카드"
           }
           checklist={[
             {

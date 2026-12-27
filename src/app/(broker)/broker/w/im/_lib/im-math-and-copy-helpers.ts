@@ -1,4 +1,5 @@
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
+import type { ImDisclosurePolicy } from "@/domain/building/mobile-im/disclosure-policy";
 import { normalizeFloorName } from "@/lib/rent-roll/tsv-parser";
 import {
   getRentRollRowContractGroupKey,
@@ -33,6 +34,7 @@ export interface ImPublishedBaseline {
   totalDepositManwon?: number;
   rentRollCount?: number;
   photoCount?: number;
+  disclosurePolicy?: ImDisclosurePolicy;
   publishedAt?: string;
 }
 
@@ -607,6 +609,58 @@ function scanFieldStaleItems(
         start: m.index,
         end: m.index + m[0].length,
       });
+    }
+  }
+
+  // 5) F-03: Banded DealCard shorthand ('보 5억 미만', '월 800만원대') inside IM highlights where exact rent-roll numbers exist
+  const bandedDepositRe = /(?:보증금|(?<![가-힣])보)\s*(\d+(?:\.\d+)?)\s*억\s*(미만|대)/g;
+  while ((m = bandedDepositRe.exec(text)) !== null) {
+    const boundEok = Number(m[1]);
+    const suffix = m[2];
+    const token = m[0].trim();
+    const { clausePrefix } = extractLocalClause(text, m.index, m.index + m[0].length);
+    const floorMatch = clausePrefix.match(/(\d+(?:~\d+)?)\s*(?:층|F)/i);
+    let actualDepMan = facts.totalDepositManwon;
+    let targetLabel = "임대보증금";
+    if (floorMatch && Array.isArray(facts.unitFacts) && facts.unitFacts.length > 0) {
+      const normF = normalizeFloorName(`${floorMatch[1]}F`);
+      const matched = facts.unitFacts.filter(
+        (u) =>
+          normalizeFloorName(u.floor || "") === normF ||
+          String(u.floor || "").includes(floorMatch[1]),
+      );
+      if (matched.length > 0) {
+        actualDepMan = matched.reduce((s, u) => s + (u.depositManwon || 0), 0);
+        targetLabel = `${floorMatch[1]}층 보증금`;
+      }
+    }
+    if (actualDepMan > 0) {
+      const actualEok = actualDepMan / 10000;
+      const isDistorted =
+        suffix === "미만"
+          ? boundEok >= actualEok * 1.5 || actualEok >= boundEok
+          : Math.floor(actualEok) !== Math.floor(boundEok);
+      if (isDistorted || suffix === "미만") {
+        const eokPart = Math.floor(actualDepMan / 10000);
+        const remMan = Math.round(actualDepMan % 10000);
+        const exactDepStr =
+          eokPart > 0
+            ? remMan > 0
+              ? `보증금 ${eokPart.toLocaleString()}억 ${remMan.toLocaleString()}만 원`
+              : `보증금 ${eokPart.toLocaleString()}억 원`
+            : `보증금 ${Math.round(actualDepMan).toLocaleString()}만 원`;
+        items.push({
+          id: `${field}:band_dep:${m.index}:${token}`,
+          field,
+          kind: "unit_rent",
+          token,
+          targetLabel,
+          expectedDisplay: exactDepStr,
+          replacementText: exactDepStr,
+          start: m.index,
+          end: m.index + m[0].length,
+        });
+      }
     }
   }
 

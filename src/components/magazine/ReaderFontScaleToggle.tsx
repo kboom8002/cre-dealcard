@@ -5,6 +5,13 @@ import React, { useEffect, useState } from "react";
 export type ReaderFontScale = "base" | "large" | "xlarge";
 
 export const READER_FONT_SCALE_STORAGE_KEY = "cre_mag_font_scale";
+const SHARED_READER_FONT_SCALE_KEY = "credeal-reader-font-scale-v1";
+
+function toSharedUiFontScale(scale: ReaderFontScale): "normal" | "large" | "xlarge" {
+  if (scale === "xlarge") return "xlarge";
+  if (scale === "large") return "large";
+  return "normal";
+}
 
 const SCALE_CONFIG: Record<
   ReaderFontScale,
@@ -39,6 +46,10 @@ const NEXT_SCALE: Record<ReaderFontScale, ReaderFontScale> = {
 function applyFontScaleToDom(scale: ReaderFontScale) {
   if (typeof document === "undefined") return;
   const cfg = SCALE_CONFIG[scale];
+  const hostScale = toSharedUiFontScale(scale);
+  if (document.documentElement.dataset.fontScale !== hostScale) {
+    document.documentElement.dataset.fontScale = hostScale;
+  }
   const targets = [
     document.documentElement,
     document.getElementById("magazine-main"),
@@ -66,20 +77,25 @@ export function ReaderFontScaleToggle({ inline = false }: { inline?: boolean } =
 
   useEffect(() => {
     try {
+      const sharedSaved = resolveScaleFromHostAttr(
+        window.localStorage.getItem(SHARED_READER_FONT_SCALE_KEY)
+      );
+      const legacySaved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
       const hostScale = resolveScaleFromHostAttr(
         document.documentElement.getAttribute("data-font-scale")
       );
-      if (hostScale) {
+      if (sharedSaved) {
+        setScale(sharedSaved);
+        applyFontScaleToDom(sharedSaved);
+      } else if (legacySaved === "base" || legacySaved === "large" || legacySaved === "xlarge") {
+        setScale(legacySaved);
+        applyFontScaleToDom(legacySaved);
+        window.localStorage.setItem(SHARED_READER_FONT_SCALE_KEY, toSharedUiFontScale(legacySaved));
+      } else if (hostScale) {
         setScale(hostScale);
         applyFontScaleToDom(hostScale);
       } else {
-        const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
-        if (saved === "base" || saved === "large" || saved === "xlarge") {
-          setScale(saved);
-          applyFontScaleToDom(saved);
-        } else {
-          applyFontScaleToDom("base");
-        }
+        applyFontScaleToDom("base");
       }
     } catch {
       applyFontScaleToDom("base");
@@ -105,6 +121,7 @@ export function ReaderFontScaleToggle({ inline = false }: { inline?: boolean } =
     applyFontScaleToDom(next);
     try {
       window.localStorage.setItem(READER_FONT_SCALE_STORAGE_KEY, next);
+      window.localStorage.setItem(SHARED_READER_FONT_SCALE_KEY, toSharedUiFontScale(next));
     } catch {
       // ignore private browsing quota errors
     }

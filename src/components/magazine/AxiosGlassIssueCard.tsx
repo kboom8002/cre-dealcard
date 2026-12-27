@@ -159,6 +159,32 @@ export function AxiosGlassIssueCard({
         ? widths(miniBars.map((b) => Math.max(0, b.numericValue)))
         : [];
     const chunks = v115.headlineChunks?.length ? v115.headlineChunks : [title];
+    const cleanZoneBPoint = String(v115.zoneBPoint ?? "")
+      .replace(
+        /(?:담당\s*)?중개인에게\s*(.+?)\s*요청해\s*(.+?)십시오([.!?]?)$/g,
+        "$1 함께 $2보시길 권합니다$3",
+      )
+      .replace(
+        /(?:담당\s*)?중개인에게\s*(.+?)\s*요청하십시오([.!?]?)$/g,
+        "$1 안내해 드리겠습니다$2",
+      );
+    const financingExcessNote = (() => {
+      const combined = `${v115.kpiItems.map((k) => k.text).join(" ")} ${v115.zoneABody}`;
+      if (/부대비용|운전자금|거래비용|예비비/.test(combined)) return null;
+      const parseEok = (re: RegExp): number => {
+        const m = combined.match(re);
+        if (!m?.[1]) return 0;
+        const n = Number(m[1].replace(/,/g, ""));
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      };
+      const acq = parseEok(/(?:인수가|매입가)\s*([\d,]+)\s*억/);
+      const eq = parseEok(/(?:지분펀드|에쿼티|지분\s*투자)\s*([\d,]+)\s*억/);
+      const debt = parseEok(/(?:대주단|선순위\s*대출|담보대출)\s*([\d,]+)\s*억/);
+      if (acq > 0 && eq > 0 && debt > 0 && eq + debt > acq) {
+        return `※ 조달 합계(${(eq + debt).toLocaleString("ko-KR")}억\u00A0원)에는 인수가 외 취득 부대비용·운전자금이 포함됩니다.`;
+      }
+      return null;
+    })();
 
     return (
       <li
@@ -287,6 +313,15 @@ export function AxiosGlassIssueCard({
             )}
           </div>
 
+          {financingExcessNote && (
+            <p
+              data-testid="v115-financing-gap-note"
+              className="mt-2 text-sm font-medium text-slate-600 break-keep leading-snug"
+            >
+              {financingExcessNote}
+            </p>
+          )}
+
           {miniBars.length > 0 && (
             <div
               data-testid="v115-mini-price-bars"
@@ -338,7 +373,7 @@ export function AxiosGlassIssueCard({
             <span className="font-extrabold text-[#0C4A6E]">{v115.pointLabel} · </span>
             {isBrokerPreviewEditable ? (
               <PreviewInlineEditableText
-                value={v115.zoneBPoint}
+                value={cleanZoneBPoint}
                 singleLine
                 maxLength={140}
                 ariaLabel={`이슈 ${index + 1} ${v115.pointLabel}`}
@@ -346,28 +381,37 @@ export function AxiosGlassIssueCard({
                 displayClassName="font-medium text-slate-900"
                 onCommit={(nextVal, m) => onInlineEditIssue!("point", nextVal, m)}
               >
-                {applyWordJoinerGuard(v115.zoneBPoint)}
+                {applyWordJoinerGuard(cleanZoneBPoint)}
               </PreviewInlineEditableText>
             ) : (
-              <span className="font-medium text-slate-900">{applyWordJoinerGuard(v115.zoneBPoint)}</span>
+              <span className="font-medium text-slate-900">{applyWordJoinerGuard(cleanZoneBPoint)}</span>
             )}
           </div>
 
           {(v115.sourceRefs?.length || safeUrl) && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2">
               <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-sm text-slate-600">
-                {(v115.sourceRefs ?? []).slice(0, 3).map((ref) => (
-                  <a
-                    key={ref.code}
-                    href={ref.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-track="news_click"
-                    className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-2 hover:text-slate-900"
-                  >
-                    {ref.code} {ref.publisher}
-                  </a>
-                ))}
+                {Array.from(
+                  new Map(
+                    (v115.sourceRefs ?? []).map((ref) => [
+                      `${String(ref.publisher || "").trim()}::${String(ref.url || "").trim()}`,
+                      ref,
+                    ]),
+                  ).values(),
+                )
+                  .slice(0, 3)
+                  .map((ref) => (
+                    <a
+                      key={ref.code}
+                      href={ref.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-track="news_click"
+                      className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-2 hover:text-slate-900"
+                    >
+                      {ref.publisher}
+                    </a>
+                  ))}
               </div>
               {safeUrl && (
                 <a

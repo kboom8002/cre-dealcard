@@ -1717,13 +1717,8 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
       : areaDisplayRaw
   ).replace(/^약\s+(\d[\d,]*평대)$/, "$1");
   const areaDisplayParts = splitSemanticAreaRangeLabel(areaDisplay);
-  const rawBandedLandArea = (hero.bandedLandArea || "").trim();
-  const secondaryLandBandDisplay = (() => {
-    if (!rawBandedLandArea || isLandArea || isHiddenInquiryArea) return "";
-    const stripped = rawBandedLandArea.replace(/^(?:토지면적|토지|대지면적|대지)\s*/, "").trim();
-    const m = stripped.match(/^(\d[\d,]*)\s*평\s*이상\s*(\d[\d,]*)\s*평\s*미만$/);
-    return m ? `대지 ${m[1]}~${m[2]}평` : `대지 ${stripped}`;
-  })();
+  // F-02: 딜카드 편집기는 지역·용도·연면적(또는 토지)·가격 4칸만 편집하므로, 연면적 기준 카드에 미편집 대지 면적대를 임의로 덧붙이지 않는다.
+  const secondaryLandBandDisplay = "";
   const resolvedHeroTitle =
     repairDealCardLine(og.title || hero.title, { max: DEAL_CARD_HEADLINE_MAX }) ||
     og.title ||
@@ -1792,7 +1787,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
           <div className="px-3.5 py-1.5 space-y-1">
             <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-700/80">
               <span className="text-[0.9375rem] font-extrabold text-[#FDE68A] leading-tight">
-                {hero.postureLabel || "블라인드 매물"}
+                {hero.postureLabel || "매물 요약"}
               </span>
             </div>
             {/* 한 줄 제목: 다크 카드 상단 대표 헤드라인으로 배치 (지역+용도와 동일할 때만 sr-only) */}
@@ -1804,7 +1799,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               className={
                 isDuplicateRegionUseTitle
                   ? "sr-only"
-                  : "py-0.5 border-b border-slate-700/80 text-[18px] sm:text-[19px] font-extrabold text-white text-left leading-snug tabular-nums"
+                  : "py-0.5 border-b border-slate-700/80 text-[1.125rem] sm:text-[1.1875rem] font-extrabold text-white text-left leading-snug tabular-nums"
               }
             />
             <div className="grid grid-cols-2 text-left tabular-nums">
@@ -1881,7 +1876,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
               className="rounded-2xl bg-white border border-slate-300 px-3.5 py-1.5 shadow-xs tabular-nums"
             >
               <div className="flex items-center justify-between border-b border-slate-200 pb-0.5">
-                <p className="text-[15px] font-extrabold text-[#0F172A] tracking-tight leading-tight">
+                <p className="text-[0.9375rem] font-extrabold text-[#0F172A] tracking-tight leading-tight">
                   핵심 투자 포인트
                 </p>
               </div>
@@ -1921,7 +1916,7 @@ export default async function DealCardShortPage({ params, searchParams }: PagePr
                         />
                       </div>
                       {rowStatusNote && (
-                        <span className="text-[14px] font-semibold text-slate-600 shrink-0 leading-snug">
+                        <span className="text-sm font-semibold text-slate-600 shrink-0 leading-snug">
                           {rowStatusNote}
                         </span>
                       )}

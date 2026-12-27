@@ -40,6 +40,8 @@ import {
 import { isMissingRelationOrColumnError } from "@/lib/workspace/workspace-repository";
 import { sanitizePhotoCaption } from "@/lib/im-lite/photo-caption-sanitize";
 import {
+  DEFAULT_IM_DISCLOSURE_POLICY,
+  extractExplicitImDisclosurePolicyFromBody,
   extractImDisclosurePolicyFromBody,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
@@ -734,6 +736,11 @@ function hydrateQuickRecordToMobileIM(
   (doc as any).rentRoll = quickRec.rentRoll;
   (doc as any).floor_leases = quickRec.fullDocBody?.floor_leases || quickRec.rentRoll;
   (doc as any).ssotSummary = quickRec.fullDocBody?.ssot_summary;
+  (doc as any).disclosurePolicy = extractImDisclosurePolicyFromBody(
+    (quickRec.fullDocBody as Record<string, unknown> | null) ?? (quickRec as unknown as Record<string, unknown>),
+  );
+  if (quickRec.address) (doc as any).rawAddress = quickRec.address;
+  if (quickRec.buildingName) (doc as any).buildingName = quickRec.buildingName;
   const resolvedQuickParcels =
     quickRec.parcels ||
     quickRec.specs?.parcels ||
@@ -843,6 +850,17 @@ function attachInboxGovernanceOverlay(
     : null;
   (doc as any).correctionNotice = correctionNotice;
   (doc as any).isOwner = Boolean(isOwner);
+  const resolvedDocPolicy =
+    extractExplicitImDisclosurePolicyFromBody(doc as unknown as Record<string, unknown>) ??
+    extractExplicitImDisclosurePolicyFromBody(sourceMeta as Record<string, unknown> | null) ??
+    extractExplicitImDisclosurePolicyFromBody(
+      (sourceMeta as { fullDocBody?: Record<string, unknown> } | undefined)?.fullDocBody ?? null,
+    ) ??
+    { ...DEFAULT_IM_DISCLOSURE_POLICY };
+  (doc as any).disclosurePolicy = resolvedDocPolicy;
+  if (resolvedDocPolicy.hideOwnerContact) {
+    doc.sellerContact = null;
+  }
 
   // Wave 1 (Slide 6 parity): Hydrate `pptx_sections.location.right.locationGrades` via the
   // exact same `buildBasicLocationRightData` builder + `locationPoi` key used by PPTX/PDF Slide 03
@@ -1546,6 +1564,7 @@ export async function fetchIMData(
       .eq("building_id", buildingId)
       .in("document_type", ["mobile_im", "im_lite", "im_lite_draft", "blind_teaser"])
       .in("status", allowedStatuses)
+      .order("updated_at", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -2065,6 +2084,17 @@ export async function fetchIMData(
 
     if (wsOverlayItem?.imItem) {
       const it = wsOverlayItem.imItem;
+      const overlayPolicy =
+        extractExplicitImDisclosurePolicyFromBody(it as Record<string, unknown>) ??
+        extractExplicitImDisclosurePolicyFromBody(wsSnap as Record<string, unknown> | null);
+      if (overlayPolicy) {
+        (mappedResult as any).disclosurePolicy = overlayPolicy;
+        if (overlayPolicy.hideOwnerContact) {
+          mappedResult.sellerContact = null;
+        }
+      }
+      if (it.address) (mappedResult as any).rawAddress = String(it.address);
+      if (it.buildingName) (mappedResult as any).buildingName = String(it.buildingName);
       if (it.title) {
         mappedResult.blindName = String(it.title);
         mappedResult.fullName = String(it.title);

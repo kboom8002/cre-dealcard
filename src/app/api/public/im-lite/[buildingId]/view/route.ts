@@ -14,6 +14,7 @@ import {
 } from '@/lib/security/share-link-tokens';
 import { isAllowedPublicDemoIm, isDemoSeedDisabledForProd } from '@/lib/im-lite/im-public-guard';
 import { checkRateLimit } from '@/lib/rate-limiter';
+import { getServerViewer } from '@/lib/server-viewer';
 import { createHash } from 'node:crypto';
 
 import { createModuleLogger } from '@/lib/logger';
@@ -139,6 +140,38 @@ export async function POST(
   try {
     const supabase = createServiceClient();
     const isBldUuid = isUuid(buildingId);
+
+    // F-22: Exclude the owning broker's own logged-in session from customer view statistics
+    const cookieHeader = req.headers.get('cookie') ?? '';
+    if (cookieHeader.includes('sb-')) {
+      const viewer = await getServerViewer().catch(() => null);
+      const viewerUid = viewer?.userId ?? null;
+      if (viewerUid) {
+        if (verifiedBrokerId && viewerUid === verifiedBrokerId) {
+          return NextResponse.json({ ok: true, recorded: false, reason: 'OWNER_SESSION_IGNORED' });
+        }
+        if (isBldUuid) {
+          const { data: ownBld } = await supabase
+            .from('building_ssot_lite')
+            .select('owner_id')
+            .eq('id', buildingId)
+            .maybeSingle();
+          if (ownBld?.owner_id && ownBld.owner_id === viewerUid) {
+            return NextResponse.json({ ok: true, recorded: false, reason: 'OWNER_SESSION_IGNORED' });
+          }
+        }
+        const { data: ownWs } = await supabase
+          .from('workspace_items')
+          .select('owner_id')
+          .eq('owner_id', viewerUid)
+          .or(`building_id.eq.${buildingId},legacy_id.eq.${buildingId}`)
+          .limit(1)
+          .maybeSingle();
+        if (ownWs?.owner_id === viewerUid) {
+          return NextResponse.json({ ok: true, recorded: false, reason: 'OWNER_SESSION_IGNORED' });
+        }
+      }
+    }
     const entityId = isBldUuid ? buildingId : null;
     const safeDwell =
       typeof dwellSeconds === 'number' && Number.isFinite(dwellSeconds)

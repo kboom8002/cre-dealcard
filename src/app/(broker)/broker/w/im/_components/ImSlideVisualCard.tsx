@@ -671,7 +671,7 @@ export function ImSlideVisualCard({
       }}
       title="클릭하면 해당 편집 칸으로 이동합니다"
       data-theme-lock={isCoverSlide ? "dark" : undefined}
-      className={`group/slide relative aspect-video w-full ${
+      className={`group/slide relative ${semanticId === "02" ? "min-h-[188px]" : "aspect-video"} w-full ${
         isCoverSlide
           ? "bg-[#0F172A] text-white"
           : "bg-white hover:bg-[#FAF9F5] text-[#0F172A]"
@@ -960,7 +960,7 @@ export function ImSlideVisualCard({
           </div>
         ) : semanticId === "03" ? (
           <div className="grid grid-cols-2 gap-1.5 tabular-nums">
-            <div className="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
+            <div className={`${zoning?.trim() ? "" : "col-span-2"} rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5`}>
               <span className="block text-sm font-semibold text-slate-500 leading-tight">연면적</span>
               <span
                 data-single-line-title="true"
@@ -970,12 +970,14 @@ export function ImSlideVisualCard({
                 {formattedGfaLabel}
               </span>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
-              <span className="block text-sm font-semibold text-slate-500 leading-tight">용도지역</span>
-              <span className="block text-sm font-extrabold text-[#0F172A] leading-snug break-keep">
-                {zoning || postureKoreanLabel}
-              </span>
-            </div>
+            {zoning?.trim() ? (
+              <div className="rounded-lg border border-slate-200 bg-slate-50/90 px-2.5 py-1.5">
+                <span className="block text-sm font-semibold text-slate-500 leading-tight">용도지역</span>
+                <span className="block text-sm font-extrabold text-[#0F172A] leading-snug break-keep">
+                  {zoning.trim()}
+                </span>
+              </div>
+            ) : null}
             <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1 flex items-center justify-between gap-2 text-sm">
               <span className="font-semibold text-slate-600 break-keep">{slide.summary}</span>
               <span className="font-bold text-[#0F172A] shrink-0">

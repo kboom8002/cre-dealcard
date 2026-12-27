@@ -84,6 +84,15 @@ describe("Phase 1 — Calibrated < 80% Confidence Engine & PII-Scrubbed Before/A
         area: "200~300평",
         points: ["역 도보 3분", "전 층 만실"],
       }).attentionLabel,
+    ).toBe("확인 권장 · 가격 미기재");
+
+    expect(
+      evaluateDealCardConfidence({
+        headline: "강남 역세권 빌딩",
+        price: "80억대",
+        area: "규모 상세확인",
+        points: ["역 도보 3분", "전 층 만실"],
+      }).attentionLabel,
     ).toBe("확인 권장 · 메모 수치 일부 미기재");
 
     expect(

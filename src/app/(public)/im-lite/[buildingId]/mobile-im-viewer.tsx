@@ -76,6 +76,7 @@ import {
   maskImAddressToDong,
   maskImTenantDisplay,
   resolveImDisclosurePolicy,
+  stripLotNumberForPublicCopy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 
 export { isInAppWebView, buildKakaoExternalOpenUrl };
@@ -243,8 +244,8 @@ export function MobileIMViewer({
       (typeof window !== "undefined"
         ? new URLSearchParams(window.location.search).get("token")?.trim() || undefined
         : undefined);
-    // Avoid recording owner self-preview clicks unless visiting with an issued recipient share token
-    if (isBroker && !resolvedToken) return;
+    // F-22: Never record the owning broker's own logged-in visits (even with ?token=...) as customer interest
+    if (isBroker) return;
 
     const viewKey = `${buildingId}::${resolvedToken ?? ""}`;
     if (sentInitialViewKeyRef.current !== viewKey) {
@@ -1144,7 +1145,7 @@ export function MobileIMViewer({
   const formattedEok = Number(eok.toFixed(1)).toLocaleString("ko-KR", {
     maximumFractionDigits: 1,
   });
-  const priceLabel = `${formattedEok}억 원`;
+  const priceLabel = `${formattedEok}억\u00A0원`;
 
   const coverPhotoUrl =
     coverSec?.data?.primaryPhotoUrl || basicDoc.facts.photos?.[0]?.url;
@@ -1165,7 +1166,32 @@ export function MobileIMViewer({
     basicDoc.facts.rent.units ||
     [];
   const rentRows = useMemo(() => {
-    if (!Array.isArray(rawRentRows) || rawRentRows.length <= 1) return rawRentRows;
+    if (!Array.isArray(rawRentRows)) return [];
+    const filtered = isBrokerPreview
+      ? rawRentRows
+      : rawRentRows.filter((r: any) => {
+          if (!r) return false;
+          const rawSt = String(r.status || "").trim().toLowerCase();
+          if (rawSt === "unconfirmed") return false;
+          if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse") return true;
+          const hasDep =
+            (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
+            (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "") ||
+            (r.depositKrw !== undefined && r.depositKrw !== null && r.depositKrw !== "");
+          const hasRent =
+            (r.monthlyRentManwon !== undefined && r.monthlyRentManwon !== null && r.monthlyRentManwon !== "") ||
+            (r.monthly_rent_manwon !== undefined && r.monthly_rent_manwon !== null && r.monthly_rent_manwon !== "") ||
+            (r.rentKrw !== undefined && r.rentKrw !== null && r.rentKrw !== "");
+          const depVal = Number(r.depositManwon ?? r.deposit_manwon ?? (Number(r.depositKrw) || 0) / 10000);
+          const rentVal = Number(r.monthlyRentManwon ?? r.monthly_rent_manwon ?? (Number(r.rentKrw) || 0) / 10000);
+          const hasEnteredZero =
+            r.depositInputState === "entered" || r.monthlyRentInputState === "entered";
+          if ((!hasDep && !hasRent) || (depVal <= 0 && rentVal <= 0 && !hasEnteredZero)) {
+            return false;
+          }
+          return true;
+        });
+    if (filtered.length <= 1) return filtered;
     const rankFloor = (raw: unknown): number => {
       const s = String(raw ?? "").trim().toUpperCase();
       if (!s || /합계|총계|소계/.test(s)) return -9999;
@@ -1178,10 +1204,10 @@ export function MobileIMViewer({
       if (ab) return Number(ab[1]);
       return -500;
     };
-    return [...rawRentRows].sort(
+    return [...filtered].sort(
       (a: any, b: any) => rankFloor(b?.floor) - rankFloor(a?.floor),
     );
-  }, [rawRentRows]);
+  }, [rawRentRows, isBrokerPreview]);
 
   // [A4-05] Location, Land, Yield, Comps, Photos section data bindings
   const legacyLocationContent = useMemo(() => {
@@ -1204,7 +1230,12 @@ export function MobileIMViewer({
         (line: string) =>
           line.length > 6 &&
           !line.startsWith("|") &&
+          !/^소재지\s*[:：]/.test(line) &&
           !/^(?:입지\s*설명|교통\s*및\s*입지(?:\s*환경)?)$/.test(line),
+      )
+      .map((line: string) =>
+        stripLotNumberForPublicCopy(line)
+          .replace(/권역으로\s+([^.]+?)\s*형성된\s*권역입니다/g, "권역으로 $1 형성된 입지입니다"),
       )
       .slice(0, 3)
       .join(" · ");
@@ -2162,16 +2193,16 @@ export function MobileIMViewer({
                           실투자 수익률
                         </span>
                         {hasVacancyBadge && (
-                          <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[14px] font-bold text-[#334155] whitespace-nowrap leading-none">
+                          <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap leading-none">
                             일부 공실
                           </span>
                         )}
                       </div>
-                      <strong className="text-[22px] sm:text-[26px] font-black text-[#065F46] tabular-nums whitespace-nowrap leading-tight">
+                      <strong className="text-[1.375rem] sm:text-[1.625rem] font-black text-[#065F46] tabular-nums whitespace-nowrap leading-tight">
                         {`${nominalCoverYield.toFixed(2)}%`}
                       </strong>
                       {useEffectiveCoverYield && (
-                        <span className="mt-1.5 pt-1 border-t border-slate-200/90 block text-[15px] font-extrabold text-[#0F172A] tabular-nums leading-tight whitespace-nowrap">
+                        <span className="mt-1.5 pt-1 border-t border-slate-200/90 block text-[0.9375rem] font-extrabold text-[#0F172A] tabular-nums leading-tight whitespace-nowrap">
                           {`렌트프리 반영 시 ${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                         </span>
                       )}
@@ -2244,7 +2275,7 @@ export function MobileIMViewer({
                 className="text-sm font-medium text-[#64748B]"
                 data-testid="public-ledger-pending-badge"
               >
-                중개사 제공 · 공부 대조 전
+                중개사 제공 · 공적장부 확인 전
               </span>
             )}
           </div>
@@ -2324,14 +2355,10 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["02_summary"] ?? "01"} 투자 포인트
+              {sectionNoById["02_summary"] ?? "01"} 핵심 장점
             </span>
             <span className="text-sm font-bold text-[#475569]">핵심 요약</span>
           </div>
-
-          <h2 className="text-xl font-extrabold text-[#0F172A]">
-            한눈에 보는 핵심 숫자 6가지
-          </h2>
 
           <div className="grid grid-cols-1 min-[440px]:grid-cols-2 sm:grid-cols-3 gap-3">
             {(summarySec?.data?.metrics || []).map((m: any, idx: number) => {
@@ -2390,7 +2417,18 @@ export function MobileIMViewer({
               </span>
             </div>
             {(() => {
-              const mainUseVal = String(overviewSec?.data?.mainUsage || basicDoc.facts.building.mainUsage || "").trim();
+              const explicitMainUse = String(
+                (initialDoc as any)?.mainPurpose ||
+                  (initialDoc as any)?.specs?.mainPurpose ||
+                  (ssotData as any)?.main_purpose ||
+                  "",
+              ).trim();
+              const mainUseVal = String(
+                explicitMainUse ||
+                  (verifiedLedgerBasis.hasBuildingRegister
+                    ? overviewSec?.data?.mainUsage || basicDoc.facts.building.mainUsage || ""
+                    : ""),
+              ).trim();
               if (!mainUseVal || /확인\s*중|확인\s*필요|공적장부\s*확인\s*필요|^—$|^-$/.test(mainUseVal)) {
                 return null;
               }
@@ -2727,7 +2765,11 @@ export function MobileIMViewer({
             </div>
           )}
 
-          {multiParcels.length >= 2 && !disclosurePolicy.hideAddressDetail && (
+          {multiParcels.length >= 2 && !disclosurePolicy.hideAddressDetail && (() => {
+            const hasAnyParcelOfficialPrice = multiParcels.some(
+              (p: any) => typeof p?.officialPricePerM2 === "number" && p.officialPricePerM2 > 0,
+            );
+            return (
             <div
               data-testid="mobile-im-multiparcel-table"
               className="rounded-md border border-[#CBD5E1]"
@@ -2754,12 +2796,14 @@ export function MobileIMViewer({
                             ? `${Number(p.areaM2).toLocaleString()}㎡`
                             : "-"}
                         </span>
-                        <span className="text-[#334155]">
-                          공시지가:{" "}
-                          {typeof p?.officialPricePerM2 === "number" && p.officialPricePerM2 > 0
-                            ? `${Math.round(p.officialPricePerM2).toLocaleString()}원/㎡`
-                            : "-"}
-                        </span>
+                        {hasAnyParcelOfficialPrice && (
+                          <span className="text-[#334155]">
+                            공시지가:{" "}
+                            {typeof p?.officialPricePerM2 === "number" && p.officialPricePerM2 > 0
+                              ? `${Math.round(p.officialPricePerM2).toLocaleString()}원/㎡`
+                              : "-"}
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
@@ -2772,7 +2816,9 @@ export function MobileIMViewer({
                       <th className="py-2 px-3">필지(지번)</th>
                       <th className="py-2 px-3">지목</th>
                       <th className="py-2 px-3 text-right">면적</th>
-                      <th className="py-2 px-3 text-right">공시지가(㎡)</th>
+                      {hasAnyParcelOfficialPrice && (
+                        <th className="py-2 px-3 text-right">공시지가(㎡)</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
@@ -2792,11 +2838,13 @@ export function MobileIMViewer({
                               ? `${Number(p.areaM2).toLocaleString()}㎡`
                               : "-"}
                           </td>
-                          <td className="py-2 px-3 text-right tabular-nums text-[#334155]">
-                            {typeof p?.officialPricePerM2 === "number" && p.officialPricePerM2 > 0
-                              ? `${Math.round(p.officialPricePerM2).toLocaleString()}원`
-                              : "-"}
-                          </td>
+                          {hasAnyParcelOfficialPrice && (
+                            <td className="py-2 px-3 text-right tabular-nums text-[#334155]">
+                              {typeof p?.officialPricePerM2 === "number" && p.officialPricePerM2 > 0
+                                ? `${Math.round(p.officialPricePerM2).toLocaleString()}원`
+                                : "-"}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}
@@ -2804,9 +2852,10 @@ export function MobileIMViewer({
                 </table>
               </div>
             </div>
-          )}
+            );
+          })()}
 
-          {cadastralImageUrl && (
+          {cadastralImageUrl && (disclosurePolicy.hideAddressDetail || isBrokerPreview || !cadastralImgFailed) && (
             <div
               className="border-t border-[#E2E8F0] pt-3 space-y-2"
               data-testid="mobile-im-cadastral-map"
@@ -2835,11 +2884,6 @@ export function MobileIMViewer({
                       도면 원장 열람
                     </span>
                   </div>
-                  {!disclosurePolicy.hideAddressDetail && canonicalDisplayAddress && (
-                    <p className="text-sm font-semibold text-[#1E293B] break-keep">
-                      {`대상 필지: ${canonicalDisplayAddress.replace(/\s+(산?\d+(?:-\d+)?)(?=\s|$|·|\))/g, "\u00A0$1")}`}
-                    </p>
-                  )}
                   <p className="text-sm text-[#475569] leading-relaxed break-keep">
                     필지 경계선과 세부 용도지구 지정 내역은 토지이음(eum.go.kr) 지적도 원문으로 대조하실 수 있습니다.
                   </p>
@@ -2847,7 +2891,7 @@ export function MobileIMViewer({
               ) : (
                 <img
                   src={cadastralImageUrl}
-                  alt="본건 지적도 및 토지이용계획"
+                  alt=""
                   onError={() => setCadastralImgFailed(true)}
                   className="w-full max-h-[320px] object-contain rounded border border-[#E2E8F0] bg-white"
                 />
@@ -2875,15 +2919,15 @@ export function MobileIMViewer({
               {(() => {
                 const formatRentHeaderManwon = (manwon: number): string => {
                   const rounded = Math.round(manwon);
-                  if (!Number.isFinite(rounded) || rounded <= 0) return "0원";
+                  if (!Number.isFinite(rounded) || rounded <= 0) return "0\u00A0원";
                   const eok = Math.floor(rounded / 10_000);
                   const rem = rounded % 10_000;
                   if (eok > 0) {
                     return rem > 0
-                      ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
-                      : `${eok.toLocaleString("ko-KR")}억 원`;
+                      ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만\u00A0원`
+                      : `${eok.toLocaleString("ko-KR")}억\u00A0원`;
                   }
-                  return `${rounded.toLocaleString("ko-KR")}만 원`;
+                  return `${rounded.toLocaleString("ko-KR")}만\u00A0원`;
                 };
                 const confirmedCount = rentRows.filter((r: any) => {
                   const rawSt = String(r?.status || "").trim().toLowerCase();
@@ -2966,17 +3010,17 @@ export function MobileIMViewer({
                       r.monthlyRentInputState !== "entered")));
               const formatRowManwonKo = (manwon: number): string => {
                 const rounded = Math.round(manwon);
-                if (!Number.isFinite(rounded) || rounded <= 0) return "0원";
+                if (!Number.isFinite(rounded) || rounded <= 0) return "0\u00A0원";
                 const eok = Math.floor(rounded / 10_000);
                 const rem = rounded % 10_000;
                 if (eok > 0) {
                   return rem > 0
-                    ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
-                    : `${eok.toLocaleString("ko-KR")}억 원`;
+                    ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만\u00A0원`
+                    : `${eok.toLocaleString("ko-KR")}억\u00A0원`;
                 }
-                return `${rounded.toLocaleString("ko-KR")}만 원`;
+                return `${rounded.toLocaleString("ko-KR")}만\u00A0원`;
               };
-              const useLabel = isUnconfirmedRow
+              const rawUseLabel = isUnconfirmedRow
                 ? "확인 중"
                 : rawRowStatus === "vacant"
                 ? "공실"
@@ -2986,7 +3030,12 @@ export function MobileIMViewer({
                   : "자가사용"
                 : isJeonseRow
                 ? maskImTenantDisplay(r, disclosurePolicy, "전세")
-                : maskImTenantDisplay(r, disclosurePolicy, "임대중");
+                : maskImTenantDisplay(r, disclosurePolicy, "임대 중");
+              const useLabel = String(rawUseLabel)
+                .replace(/임대\s*\(메모\s*반영\)/g, "임대 중")
+                .replace(/전세\s*\(메모\s*반영\)/g, "전세")
+                .replace(/\s*\(메모\s*반영\)/g, "")
+                .trim() || rawUseLabel;
               const depCellText = isUnconfirmedRow
                 ? "확인 중"
                 : rawRowStatus === "vacant" || (rawRowStatus === "owner" && depManwon === 0)
@@ -3090,7 +3139,7 @@ export function MobileIMViewer({
                       <tr>
                         <th className="sticky left-0 z-10 bg-[#FAF9F5] py-2.5 px-2.5 sm:px-3 whitespace-nowrap">층</th>
                         <th className="py-2.5 px-2.5 sm:px-3">
-                          {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                          {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종"}
                         </th>
                         <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">보증금</th>
                         <th className="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap">월세</th>
@@ -3162,10 +3211,10 @@ export function MobileIMViewer({
                 const eok = Math.floor(rounded / 10_000);
                 const rem = rounded % 10_000;
                 return rem > 0
-                  ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
-                  : `${eok.toLocaleString("ko-KR")}억 원`;
+                  ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만\u00A0원`
+                  : `${eok.toLocaleString("ko-KR")}억\u00A0원`;
               }
-              return `${rounded.toLocaleString("ko-KR")}만 원`;
+              return `${rounded.toLocaleString("ko-KR")}만\u00A0원`;
             };
             const nominalAnnualMan = Math.round((Number(annualRentKrw) || 0) / 10_000);
             const effAnnualMan =
@@ -3218,7 +3267,7 @@ export function MobileIMViewer({
                     <tr>
                       <th className="py-2 px-2 sm:px-3 whitespace-nowrap">층</th>
                       <th className="py-2 px-2 sm:px-3">
-                        {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                        {disclosurePolicy.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종"}
                       </th>
                       <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">보증금(만)</th>
                       <th className="py-2 px-2 sm:px-3 text-right whitespace-nowrap">월세(만)</th>
@@ -3314,22 +3363,35 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["07_yield"] ?? "06"} 수지 분석
+              {sectionNoById["07_yield"] ?? "06"} 수지 및 수익률 분석
             </span>
           </div>
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">수익률 산출 내역</h2>
+          {(() => {
+            const fmtSectionMan = (man: number): string => {
+              const rounded = Math.round(man);
+              if (!Number.isFinite(rounded) || rounded <= 0) return "0\u00A0원";
+              if (rounded >= 10_000) {
+                const eokPart = Math.floor(rounded / 10_000);
+                const remPart = rounded % 10_000;
+                return remPart > 0
+                  ? `${eokPart.toLocaleString("ko-KR")}억 ${remPart.toLocaleString("ko-KR")}만\u00A0원`
+                  : `${eokPart.toLocaleString("ko-KR")}억\u00A0원`;
+              }
+              return `${rounded.toLocaleString("ko-KR")}만\u00A0원`;
+            };
+            const askingPriceKrwVal = Number(basicDoc.facts.transaction.askingPriceKrw || 0);
+            const grossTotalYieldPct =
+              annualRentKrw > 0 && askingPriceKrwVal > 0
+                ? (annualRentKrw / askingPriceKrwVal) * 100
+                : 0;
+            return (
           <div className="p-4 bg-[#F0FDF4] rounded-md border border-[#BBF7D0] space-y-2">
             <div className="flex justify-between text-base">
               <span className="text-[#334155]">연간 총 임대수익</span>
-              <strong className="text-[#0F172A] tabular-nums">
-                {(annualRentKrw / 10000).toLocaleString()}만 원
-              </strong>
-            </div>
-            <div className="flex justify-between text-base">
-              <span className="text-[#334155]">연간 순임대수익</span>
-              <strong className="text-[#0F172A] tabular-nums">
-                {(netAnnualOperatingIncomeKrw / 10000).toLocaleString()}만 원
+              <strong className="text-[#0F172A] tabular-nums whitespace-nowrap">
+                {fmtSectionMan(annualRentKrw / 10000)}
               </strong>
             </div>
             {(() => {
@@ -3350,36 +3412,25 @@ export function MobileIMViewer({
               const totalDepLabel = !hasConfirmedTotalDep
                 ? "미확인"
                 : totalDepManwonVal === 0
-                ? "0원"
-                : `${totalDepManwonVal.toLocaleString()}만 원`;
+                ? "0\u00A0원"
+                : fmtSectionMan(totalDepManwonVal);
               return (
                 <div className="flex justify-between text-base" data-testid="mobile-im-deposit-summary-row">
                   <span className="text-[#334155]">임대보증금 총액</span>
-                  <strong className="text-[#0F172A] tabular-nums">{totalDepLabel}</strong>
+                  <strong className="text-[#0F172A] tabular-nums whitespace-nowrap">{totalDepLabel}</strong>
                 </div>
               );
             })()}
-            {!isIncomeSectionLocked && typeof estimatedEquityKrw === "number" && estimatedEquityKrw > 0 && (() => {
-              const eqMan = Math.round(estimatedEquityKrw / 10000);
-              const eqEok = Math.floor(eqMan / 10000);
-              const eqRemMan = eqMan % 10000;
-              const formattedEq =
-                eqEok > 0
-                  ? eqRemMan > 0
-                    ? `${eqEok.toLocaleString("ko-KR")}억 ${eqRemMan.toLocaleString("ko-KR")}만 원`
-                    : `${eqEok.toLocaleString("ko-KR")}억 원`
-                  : `${eqMan.toLocaleString("ko-KR")}만 원`;
-              return (
-                <div className="flex justify-between gap-3 text-base">
-                  <span className="text-[#334155]">
-                    예상 자기자본 (실투자금 추정 · 대출 60%·보증금 차감 가정)
-                  </span>
-                  <strong className="text-[#0F172A] tabular-nums text-right">
-                    {formattedEq}
-                  </strong>
-                </div>
-              );
-            })()}
+            {!isIncomeSectionLocked && typeof estimatedEquityKrw === "number" && estimatedEquityKrw > 0 && (
+              <div className="flex justify-between gap-3 text-base">
+                <span className="text-[#334155]">
+                  대출 60% 가정 시 필요 자금
+                </span>
+                <strong className="text-[#0F172A] tabular-nums text-right whitespace-nowrap">
+                  {fmtSectionMan(estimatedEquityKrw / 10000)}
+                </strong>
+              </div>
+            )}
             {(() => {
               const displayCurrentYieldPct =
                 Number(
@@ -3387,9 +3438,9 @@ export function MobileIMViewer({
                     basicDoc.facts.valuation.grossYieldPct ??
                     0
                 ) || capRatePct;
-              const showCapRateSub =
-                capRatePct > 0 &&
-                Math.abs(capRatePct - displayCurrentYieldPct) >= 0.02;
+              const showGrossTotalSub =
+                grossTotalYieldPct > 0 &&
+                Math.abs(grossTotalYieldPct - displayCurrentYieldPct) >= 0.02;
               const rentFreeYieldSummary = computeRentFreeEffectiveYield({
                 floorLeases: rentRows,
                 askingPriceKrw: basicDoc.facts.transaction.askingPriceKrw,
@@ -3421,7 +3472,7 @@ export function MobileIMViewer({
                   {hasEffectiveRentFreeYield && (
                     <div
                       data-testid="mobile-im-effective-rentfree-yield-row"
-                      className="flex justify-between gap-3 text-sm font-bold text-[#047857]"
+                      className="flex justify-between gap-3 text-base font-bold text-[#047857]"
                     >
                       <span>렌트프리 반영 시</span>
                       <span className="tabular-nums text-right whitespace-nowrap">
@@ -3429,15 +3480,11 @@ export function MobileIMViewer({
                       </span>
                     </div>
                   )}
-                  {showCapRateSub && (
+                  {showGrossTotalSub && (
                     <div className="flex justify-between text-sm text-[#475569]">
-                      <span>
-                        {ssotYieldSet?.assumptions.opexSource === "user"
-                          ? "순영업소득 환원율 (NOI 기준)"
-                          : "순수익률 (운영비 차감 추정)"}
-                      </span>
-                      <span className="font-semibold tabular-nums">
-                        {capRatePct.toFixed(2)}%
+                      <span>총수익률 (매매가 기준)</span>
+                      <span className="font-semibold tabular-nums whitespace-nowrap">
+                        {grossTotalYieldPct.toFixed(2)}%
                       </span>
                     </div>
                   )}
@@ -3454,6 +3501,8 @@ export function MobileIMViewer({
               </div>
             )}
           </div>
+            );
+          })()}
 
           {(pricePerPyeongLandWon > 0 || (pricePerPyeongGfaWon > 0 && !/development/i.test(String(basicDoc.posture || "")))) && (
             <div className="grid grid-cols-2 gap-3 text-sm">
@@ -3580,10 +3629,10 @@ export function MobileIMViewer({
                 const eok = Math.floor(rounded / 10_000);
                 const rem = rounded % 10_000;
                 return rem > 0
-                  ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
-                  : `${eok.toLocaleString("ko-KR")}억 원`;
+                  ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만\u00A0원`
+                  : `${eok.toLocaleString("ko-KR")}억\u00A0원`;
               }
-              return `${rounded.toLocaleString("ko-KR")}만 원`;
+              return `${rounded.toLocaleString("ko-KR")}만\u00A0원`;
             };
             const nominalAnnualMan = Math.round((Number(annualRentKrw) || 0) / 10_000);
             const effAnnualMan =
@@ -3616,14 +3665,16 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["09_photos"] ?? "07"} 매각 조건 및 사진
+              {sectionNoById["09_photos"] ?? "07"} {disclosurePolicy.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도"}
             </span>
           </div>
 
-          <h2 className="text-xl font-extrabold text-[#0F172A]">거래 조건 및 갤러리</h2>
-          <div className="p-4 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] text-base text-[#334155]">
-            매각 방식: {handoverCondition}
-          </div>
+          <h2 className="text-xl font-extrabold text-[#0F172A]">거래 조건 및 현장 사진</h2>
+          {String(handoverCondition || "").trim() ? (
+            <div className="p-4 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] text-base text-[#334155]">
+              매각 방식: {String(handoverCondition).trim()}
+            </div>
+          ) : null}
 
           {galleryPhotos.length > 0 ? (
             <div className="pt-2">
@@ -3660,7 +3711,7 @@ export function MobileIMViewer({
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">담당 중개사무소</h2>
           <AdvisorSignatureCard
-            eyebrowLabel="전담 매각자문 · 중개사무소 법정 표시사항"
+            eyebrowLabel="중개사무소 법정 표시사항"
             brokerName={realBrokerAssignee || realBrokerRepresentative || brokerOfficeName || "담당 공인중개사"}
             brokerPhone={realBrokerPhone || undefined}
             officeName={realBrokerOfficeName || brokerOfficeName || undefined}
@@ -3697,12 +3748,9 @@ export function MobileIMViewer({
                         if (!rawSellerLbl || rawSellerLbl === "소유주") return "소유주";
                         return /^소유주/.test(rawSellerLbl) ? rawSellerLbl : `소유주 ${rawSellerLbl}`;
                       })()}{" "}·{" "}
-                      <a
-                        href={`tel:${initialDoc.sellerContact.phone.replace(/[^\d+]/g, "")}`}
-                        className="font-bold text-[#1D4ED8] hover:underline"
-                      >
+                      <span className="font-semibold text-[#334155]">
                         {initialDoc.sellerContact.phone}
-                      </a>
+                      </span>
                     </div>
                   )}
                 {isBrokerPreview && isMissingBrokerContact ? (
@@ -3724,7 +3772,7 @@ export function MobileIMViewer({
           />
 
           <p className="text-[14.5px] [[data-font-scale=xlarge]_&]:text-[16.5px] text-[#475569] leading-relaxed pt-1.5">
-            {contactDisclaimer}
+            {String(contactDisclaimer || "").replace(/본\s*투자\s*검토\s*보고서는/g, "본 제안서는")}
           </p>
         </section>
 

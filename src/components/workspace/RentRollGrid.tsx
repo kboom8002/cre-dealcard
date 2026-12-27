@@ -4149,10 +4149,10 @@ export function RentRollGrid({
               {totals.grossYieldPct !== null ? (
                 <span
                   data-testid="rent-roll-gross-yield-readout"
-                  title="임대수익률(Gross Yield, 실투자금 기준) = 연간 임대료 ÷ (매매가 − 보증금), 운영비 차감 전"
+                  title="실투자 수익률 = 연간 임대수입 ÷ (매매가 − 보증금)"
                   className="text-sm font-bold text-[#065F46] tabular-nums"
                 >
-                  · 임대수익률(실투자금 기준) {totals.grossYieldPct.toFixed(2)}%
+                  · 실투자 수익률 {totals.grossYieldPct.toFixed(2)}%
                 </span>
               ) : totals.yieldBlockReason ? (
                 <span
@@ -4162,15 +4162,14 @@ export function RentRollGrid({
                   · {totals.yieldBlockReason}
                 </span>
               ) : null}
-              {totals.noiCapRatePct !== null && (
+              {askingPriceManwon && askingPriceManwon > 0 && totals.annualRent > 0 ? (
                 <span
-                  title="NOI Cap Rate(자본환원율, 매매가 기준) = 연간 순영업소득(표준 운영비 5% 차감) ÷ 매매가"
+                  title="총수익률 = 연간 임대수입 ÷ 매매가"
                   className="text-sm font-bold text-[#1E40AF] tabular-nums"
                 >
-                  · 순수익률(매매가 기준 · 운영비 5% 차감) {totals.noiCapRatePct.toFixed(2)}%
-                  <span className="sr-only"> (NOI Cap Rate)</span>
+                  · 총수익률(매매가 기준) {((totals.annualRent / askingPriceManwon) * 100).toFixed(2)}%
                 </span>
-              )}
+              ) : null}
             </div>
             <span className="text-sm sm:text-sm font-extrabold text-[#334155] tabular-nums">
               {totals.totalAreaSqm > 0 && (

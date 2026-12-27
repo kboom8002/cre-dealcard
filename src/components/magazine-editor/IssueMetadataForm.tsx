@@ -360,10 +360,10 @@ export function IssueMetadataForm({
           </div>
           <p data-testid="cadence-guidance-text" className="text-sm font-medium text-[#515154]">
             {cadence === "daily"
-              ? "일간 브리핑 안내: 당일 시장 브리핑과 핵심 이슈 5선을 짧고 빠르게 공개합니다."
+              ? "일간 브리핑 안내: 당일 시장 브리핑과 검증된 핵심 이슈를 짧고 빠르게 공개합니다."
               : cadence === "weekly"
                 ? "주간 브리핑 안내: 월~일 한 주 핵심 이슈와 추천 매물을 정리해 정기 발송에 적합합니다."
-                : "월간 뉴스레터 안내: 월간 통계 2선과 핵심 이슈·추천 매물을 종합 리포트로 공개합니다."}
+                : "월간 부동산뉴스 안내: 월간 통계 2선과 핵심 이슈·추천 매물을 종합 리포트로 공개합니다."}
           </p>
 
           <div className={isScheduleOpen ? "space-y-3 pt-1" : "hidden"}>

@@ -49,6 +49,7 @@ export interface MonthlyGlassStatCardProps {
   chart: MonthlyRegionalChart;
   size?: MonthlyGlassStatSize;
   audienceRole?: "buyer" | "owner";
+  previousInsightText?: string;
   cardTestId?: string;
   sourceTestId?: string;
 }
@@ -97,6 +98,7 @@ export function MonthlyGlassStatCard({
   chart,
   size = "viewer",
   audienceRole = "buyer",
+  previousInsightText,
   cardTestId,
   sourceTestId,
 }: MonthlyGlassStatCardProps) {
@@ -145,20 +147,31 @@ export function MonthlyGlassStatCard({
   // 6행 빈 표 + 8줄 해설 박스를 접고 3개월 합산·참고 중앙값 컴팩트 요약 카드로 전환한다.
   const isMolitTxChart = String(chart.chartType).startsWith("molit_");
   const closedSeriesPoints = series.filter((pt) => !/잠정/.test(pt.label));
+  const provisionalSeriesPoint = isMolitTxChart
+    ? series.find((pt) => /잠정/.test(pt.label)) ?? null
+    : null;
   const validClosedMonthsCount = isMolitTxChart
     ? closedSeriesPoints.filter(
         (pt) =>
           pt.primaryValue >= 3 &&
-          Boolean(pt.displaySecondary) &&
           !/부족|없음|미산출/.test(pt.displaySecondary ?? ""),
       ).length
     : series.length;
+  const hasActualLowSampleMonth =
+    isMolitTxChart &&
+    closedSeriesPoints.some(
+      (pt) => pt.primaryValue < 3 || /부족|미산출/.test(pt.displaySecondary ?? ""),
+    );
   const isLowSampleCompact =
     isMolitTxChart &&
     series.length >= 4 &&
+    hasActualLowSampleMonth &&
     (validClosedMonthsCount <= 2 || closedSeriesPoints.length - validClosedMonthsCount >= 4);
-  const sixMonthTotalDeals = isMolitTxChart
-    ? series.reduce((acc, pt) => acc + (Number.isFinite(pt.primaryValue) ? pt.primaryValue : 0), 0)
+  const closedTotalDeals = isMolitTxChart
+    ? closedSeriesPoints.reduce(
+        (acc, pt) => acc + (Number.isFinite(pt.primaryValue) ? pt.primaryValue : 0),
+        0,
+      )
     : 0;
   const recent3mClosedPoints = closedSeriesPoints.slice(-3);
   const recent3mTotalDeals = recent3mClosedPoints.reduce(
@@ -173,7 +186,47 @@ export function MonthlyGlassStatCard({
     const raw = String(chart.buyerImplication ?? "").trim();
     if (!raw) return "";
     const firstSentence = raw.split(/(?<=[.!?])\s+/)[0] ?? raw;
+    if (
+      previousInsightText &&
+      firstSentence.replace(/\s+/g, " ").trim() ===
+        previousInsightText.split(/(?<=[.!?])\s+/)[0]?.replace(/\s+/g, " ").trim()
+    ) {
+      return "";
+    }
     return firstSentence;
+  })();
+  const isNationalBokChart = chart.chartType === "bok_loan_rate_cap_spread";
+  const effectiveRegionPillLabel = isNationalBokChart
+    ? "전국"
+    : formatStatRegionLabel(chart.regionLabel);
+  const effectiveHighlightMetric = (() => {
+    if (!chart.highlightMetric) return null;
+    if (isNationalBokChart && series.length > 0) {
+      const latestPt = series[series.length - 1]!;
+      const loanValNum = latestPt.primaryValue;
+      const loanDisplay =
+        latestPt.displayPrimary ||
+        (typeof loanValNum === "number" && Number.isFinite(loanValNum)
+          ? `연 ${loanValNum.toFixed(2)}%`
+          : chart.highlightMetric.value);
+      const baseRateNum =
+        typeof latestPt.secondaryValue === "number"
+          ? latestPt.secondaryValue
+          : chart.referenceLine?.value;
+      const baseRateDisplay =
+        typeof baseRateNum === "number" && Number.isFinite(baseRateNum)
+          ? `한국은행 기준금리 연 ${baseRateNum.toFixed(2)}%`
+          : chart.referenceLine?.displayValue
+            ? `한국은행 기준금리 ${chart.referenceLine.displayValue}`
+            : chart.highlightMetric.deltaText;
+      return {
+        ...chart.highlightMetric,
+        label: `기업 신규 대출금리 (${latestPt.label || "최신"})`,
+        value: loanDisplay,
+        deltaText: baseRateDisplay,
+      };
+    }
+    return chart.highlightMetric;
   })();
 
   return (
@@ -211,7 +264,7 @@ export function MonthlyGlassStatCard({
               />
               <span className="whitespace-nowrap">
                 {chart.sourceMode === "reference_benchmark" ? "참고" : "통계"} {statNo} ·{" "}
-                {formatStatRegionLabel(chart.regionLabel)}
+                {effectiveRegionPillLabel}
               </span>
             </span>
             {sourceBadge && (
@@ -249,7 +302,8 @@ export function MonthlyGlassStatCard({
                       ? chart.title.slice(chart.regionLabel.length + 1)
                       : chart.title
                   )
-                    .replace(/\s*\(0-?기점\s*비례축\)/g, "")
+                    .replace(/기업\s*신규\s*대출금리\s*vs\s*기준금리\s*비교/g, "기업 대출금리와 기준금리")
+                    .replace(/\s*\((?:0-?기점\s*비례축|\d+(?:\.\d+)?~\d+(?:\.\d+)?%?\s*축)\)/g, "")
                     .replace(/\s+·\s+/g, "\u00A0· ")}
                 />
               ) : null}
@@ -276,7 +330,7 @@ export function MonthlyGlassStatCard({
             )}
           </div>
 
-          {chart.highlightMetric && !isLowSampleCompact && (
+          {effectiveHighlightMetric && !isLowSampleCompact && (
             <div
               className="monthly-stat-summary-box shrink-0 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 flex flex-col gap-0.5 w-full"
             >
@@ -286,7 +340,7 @@ export function MonthlyGlassStatCard({
               >
                 <KoreanSafeText
                   text={(() => {
-                    const rawLbl = String(chart.highlightMetric.label ?? "").trim();
+                    const rawLbl = String(effectiveHighlightMetric.label ?? "").trim();
                     const rawTitle = String(chart.title ?? "").trim();
                     if (
                       rawTitle &&
@@ -305,18 +359,18 @@ export function MonthlyGlassStatCard({
                   className="block text-xl font-extrabold tabular-nums break-keep"
                   style={{ color: "#0F172A" }}
                 >
-                  <KoreanSafeText text={chart.highlightMetric.value} />
+                  <KoreanSafeText text={effectiveHighlightMetric.value} />
                 </span>
-                {chart.highlightMetric.deltaText && (() => {
-                  const deltaParts = chart.highlightMetric.deltaText
+                {effectiveHighlightMetric.deltaText && (() => {
+                  const deltaParts = effectiveHighlightMetric.deltaText
                     .split(/\s+·\s+/)
                     .map((p) => p.trim())
                     .filter(Boolean);
                   const deltaColor =
-                    chart.highlightMetric.tone === "caution" ||
-                    /(?:-\d+\s*건|감소)/.test(chart.highlightMetric.deltaText)
+                    effectiveHighlightMetric.tone === "caution" ||
+                    /(?:-\d+\s*건|감소)/.test(effectiveHighlightMetric.deltaText)
                       ? "#B91C1C"
-                      : chart.highlightMetric.tone === "neutral"
+                      : effectiveHighlightMetric.tone === "neutral"
                         ? "#475569"
                         : "#047857";
                   if (deltaParts.length >= 2) {
@@ -338,7 +392,7 @@ export function MonthlyGlassStatCard({
                       className="block text-sm font-semibold break-keep"
                       style={{ color: deltaColor }}
                     >
-                      <KoreanSafeText text={chart.highlightMetric.deltaText} />
+                      <KoreanSafeText text={effectiveHighlightMetric.deltaText} />
                     </span>
                   );
                 })()}
@@ -375,18 +429,32 @@ export function MonthlyGlassStatCard({
                   </dd>
                 </div>
                 <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-2">
-                  <dt className="text-[14.5px] font-semibold text-slate-700">최근 6개월 누적 거래</dt>
+                  <dt className="text-[14.5px] font-semibold text-slate-700">
+                    {`확정 구간 누적 (${closedSeriesPoints.length}개월)`}
+                  </dt>
                   <dd className="text-[15.5px] font-bold text-slate-800 text-right whitespace-nowrap">
-                    {`${sixMonthTotalDeals}건`}
+                    {`${closedTotalDeals}건`}
                   </dd>
                 </div>
+                {provisionalSeriesPoint && (
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-2 bg-slate-50/70 px-2 -mx-2 rounded">
+                    <dt className="text-[14px] font-semibold text-slate-600">
+                      당월 잠정 집계 (30일 신고 진행 중)
+                    </dt>
+                    <dd className="text-[15px] font-bold text-slate-700 text-right whitespace-nowrap">
+                      {provisionalSeriesPoint.displayPrimary || `${provisionalSeriesPoint.primaryValue}건`}
+                    </dd>
+                  </div>
+                )}
               </dl>
-              <p
-                data-testid="monthly-stat-low-sample-badge"
-                className="m-0 mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[14px] font-medium text-amber-950 break-keep leading-snug"
-              >
-                ※ 일부 월 확정 거래 3건 미만 구간(표본 부족) 포함으로 추세선을 생략하고 확정 건수만 표기합니다.
-              </p>
+              {hasActualLowSampleMonth && (
+                <p
+                  data-testid="monthly-stat-low-sample-badge"
+                  className="m-0 mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[14px] font-medium text-amber-950 break-keep leading-snug"
+                >
+                  ※ 일부 월 확정 거래 3건 미만 구간(표본 부족) 포함으로 추세선을 생략하고 확정 건수만 표기합니다.
+                </p>
+              )}
             </div>
           ) : (
           <div
@@ -770,7 +838,9 @@ export function MonthlyGlassStatCard({
                   }
                 />
               </p>
-              {String(chart.chartType).startsWith("molit_") && series.some((pt) => /잠정/.test(pt.label)) && (
+              {!isLowSampleCompact &&
+                String(chart.chartType).startsWith("molit_") &&
+                series.some((pt) => /잠정/.test(pt.label)) && (
                 <p className="m-0 text-[14px] text-slate-600">
                   <KoreanSafeText text="*잠정치(30일 신고 기한 집계 중)" />
                 </p>

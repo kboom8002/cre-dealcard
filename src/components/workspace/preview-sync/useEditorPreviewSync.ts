@@ -258,15 +258,36 @@ function adjustScrollWithinSafeZone(targetEl: HTMLElement): void {
 }
 
 function scrollIntoSafeVisibleZone(targetEl: HTMLElement): void {
-  if (typeof targetEl.scrollIntoView === "function") {
-    // Immediate positioning ensures synchronous & next-frame obstacle measurement uses real post-scroll geometry
-    targetEl.scrollIntoView({ behavior: "auto", block: "center" });
+  const scrollParent =
+    typeof targetEl.closest === "function"
+      ? targetEl.closest<HTMLElement>(".overflow-y-auto")
+      : null;
+
+  if (scrollParent) {
+    // F-11: Never call native targetEl.scrollIntoView() inside a fixed 100vh shell,
+    // because Chromium scrolls outer overflow-hidden / document ancestors and leaves a 140px blank band.
+    const parentRect = scrollParent.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    if (parentRect.height > 0 && targetRect.height > 0) {
+      const centerDelta =
+        targetRect.top - parentRect.top - (parentRect.height - targetRect.height) / 2;
+      scrollParent.scrollTop += centerDelta;
+    }
+    if (typeof window !== "undefined" && window.scrollY !== 0 && typeof window.scrollTo === "function") {
+      window.scrollTo(0, 0);
+    }
+  } else if (typeof window !== "undefined" && typeof window.scrollBy === "function") {
+    const viewportHeight = window.innerHeight || 844;
+    const targetRect = targetEl.getBoundingClientRect();
+    if (targetRect.height > 0) {
+      const centerDelta = targetRect.top - (viewportHeight - targetRect.height) / 2;
+      window.scrollBy(0, centerDelta);
+    }
   }
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
   adjustScrollWithinSafeZone(targetEl);
 
-  const scrollParent = targetEl.closest<HTMLElement>(".overflow-y-auto");
   let userScrolledAfterJump = false;
   const markUserScrolled = () => {
     userScrolledAfterJump = true;
@@ -597,21 +618,16 @@ export function useEditorPreviewSync<TTab extends string = string>({
           `[data-preview-unit-id="${unitId}"]`
         );
         if (!previewUnit || previewUnit.closest(".hidden")) return;
-        if (typeof previewUnit.scrollIntoView !== "function") return;
 
         const scrollParent = previewUnit.closest<HTMLElement>(".overflow-y-auto");
-        if (!scrollParent) {
-          previewUnit.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          return;
-        }
+        if (!scrollParent) return;
         const parentRect = scrollParent.getBoundingClientRect();
         const unitRect = previewUnit.getBoundingClientRect();
         if (parentRect.height > 0) {
-          const outOfView =
-            unitRect.top < parentRect.top + 24 ||
-            unitRect.bottom > parentRect.bottom - 24;
-          if (outOfView) {
-            previewUnit.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          if (unitRect.top < parentRect.top + 24) {
+            scrollParent.scrollTop += unitRect.top - (parentRect.top + 24);
+          } else if (unitRect.bottom > parentRect.bottom - 24) {
+            scrollParent.scrollTop += unitRect.bottom - (parentRect.bottom - 24);
           }
         }
       };

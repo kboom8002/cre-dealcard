@@ -459,7 +459,7 @@ export function InboxListColumn({
       {/* 1열 기본 3분할 탭: 등록 고객 · 익명 열람 · 전체 (INBOX-04) */}
       <div
         role="tablist"
-        aria-label="고객 소통함 분류"
+        aria-label="고객 소통 분류"
         data-testid="inbox-filter-tabs"
         className="ios-segmented-track flex flex-wrap items-stretch gap-1 rounded-md border border-[#CBD5E1] bg-slate-100 p-1"
       >

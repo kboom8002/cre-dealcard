@@ -438,6 +438,7 @@ export function NewsletterPreviewCard({
                     chart={chart}
                     size="preview"
                     audienceRole={audienceRole}
+                    previousInsightText={idx > 0 ? monthlyCharts[idx - 1]?.buyerImplication : undefined}
                     cardTestId={`preview-monthly-chart-card-${idx}`}
                     sourceTestId={`preview-monthly-chart-source-${idx}`}
                   />
@@ -481,7 +482,7 @@ export function NewsletterPreviewCard({
               >
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-sm font-extrabold text-slate-900">
-                    이달의 핵심 분야 요약
+                    이달의 분야별 점검
                   </h4>
                 </div>
                 <ul className="divide-y divide-slate-200 text-sm">

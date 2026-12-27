@@ -202,19 +202,19 @@ export function KakaoBubblePreview({
   ).replace(/^약\s+(\d[\d,]*평대)$/, '$1');
   const areaText = resolvedArea || '—';
   const areaParts = splitSemanticAreaRangeLabel(resolvedArea);
-  const priceText = publicDisplay.priceBand || normalizePriceBandInput(card4.priceBand) || '—';
-  const cleanBrokerName = brokerName?.trim() || '중개사 프로필 미설정';
-  const hasConfiguredBroker =
-    Boolean(cleanBrokerName) &&
-    cleanBrokerName !== '중개사 프로필 미설정' &&
-    !/미설정|미입력|미등록/.test(cleanBrokerName);
-
+  const rawPriceText = publicDisplay.priceBand || normalizePriceBandInput(card4.priceBand) || '';
   const hasCardContent = Boolean(
     card4.region?.trim() ||
       card4.use?.trim() ||
       card4.priceBand?.trim() ||
       card4.points?.some((p) => p?.trim())
   );
+  const priceText = rawPriceText || (hasCardContent ? '가격 협의' : '—');
+  const cleanBrokerName = brokerName?.trim() || '중개사 프로필 미설정';
+  const hasConfiguredBroker =
+    Boolean(cleanBrokerName) &&
+    cleanBrokerName !== '중개사 프로필 미설정' &&
+    !/미설정|미입력|미등록/.test(cleanBrokerName);
 
   // SSOT: 편집기 "한 줄 제목" 입력값(card4.headline)을 그대로 24자 교정해 쓴다.
   // 비어 있을 때만 편집기의 "AI 추천"과 같은 파생 제목을 보여준다 (조용한 불일치 금지).
@@ -474,7 +474,14 @@ export function KakaoBubblePreview({
                     ariaLabel="딜카드 한 줄 제목"
                     testId="dc-inline-headline"
                     onCommit={(nextVal, m) => {
-                      const blindSafe = cleanBlindPoints([nextVal])[0] || nextVal;
+                      const blindSafe = (cleanBlindPoints([nextVal])[0] || nextVal)
+                        .replace(/(?:문의|연락처|전화)?\s*\[(?:연락처|이메일)\s*비공개\]/g, '')
+                        .replace(/\bOO(?:번지|-OO)\b/g, '')
+                        .replace(/\s{2,}/g, ' ')
+                        .trim();
+                      if (blindSafe !== nextVal.trim()) {
+                        showPreviewHint('고객 보호를 위해 연락처·지번을 뺐어요.');
+                      }
                       const repaired =
                         repairDealCardLine(blindSafe, DEAL_CARD_HEADLINE_MAX) || blindSafe;
                       setConfAcked(true);
@@ -669,7 +676,14 @@ export function KakaoBubblePreview({
                               ariaLabel={`딜카드 핵심 포인트 ${idx + 1}`}
                               testId={`dc-inline-point-${idx}`}
                               onCommit={(nextVal, m) => {
-                                const blindSafe = cleanBlindPoints([nextVal])[0] || nextVal;
+                                const blindSafe = (cleanBlindPoints([nextVal])[0] || nextVal)
+                                  .replace(/(?:문의|연락처|전화)?\s*\[(?:연락처|이메일)\s*비공개\]/g, '')
+                                  .replace(/\bOO(?:번지|-OO)\b/g, '')
+                                  .replace(/\s{2,}/g, ' ')
+                                  .trim();
+                                if (blindSafe !== nextVal.trim()) {
+                                  showPreviewHint('고객 보호를 위해 연락처·지번을 뺐어요.');
+                                }
                                 const repaired = repairDealCardLine(blindSafe) || blindSafe;
                                 setConfAcked(true);
                                 onInlineChangePoint(idx, repaired);
@@ -726,9 +740,9 @@ export function KakaoBubblePreview({
                     <span className="text-base font-extrabold text-slate-950 break-keep">
                       {cleanBrokerName}
                     </span>
-                    {hasConfiguredBroker && !cleanBrokerName.includes('공인중개사') && (
-                      <span className="text-sm px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold shrink-0">
-                        공인중개사
+                    {hasConfiguredBroker && brokerRegNumber && (
+                      <span className="text-sm px-2 py-0.5 rounded bg-slate-50 text-slate-700 border border-slate-300 font-bold shrink-0">
+                        등록번호 표시
                       </span>
                     )}
                   </div>
@@ -769,19 +783,19 @@ export function KakaoBubblePreview({
                 data-testid="preview-cta-call-btn"
                 className="min-h-[48px] py-3 px-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-extrabold flex items-center justify-center whitespace-nowrap shadow-sm cursor-pointer"
               >
-                <span>{TERMS.recipientCallCta}</span>
+                <span>전화로 물어보기</span>
               </a>
               <button
                 type="button"
                 data-testid="preview-cta-im-request-btn"
                 onClick={() =>
                   showPreviewHint(
-                    '미리보기 화면입니다 — 실제 고객이 누르면 소통함에 상세 자료(IM) 요청이 도착합니다.'
+                    '미리보기 화면입니다 — 실제 고객이 누르면 고객 소통에 제안서 요청이 도착합니다.'
                   )
                 }
-                className="min-h-[48px] py-3 px-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-sm font-extrabold flex items-center justify-center whitespace-nowrap shadow-sm cursor-pointer"
+                className="min-h-[48px] py-3 px-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold flex items-center justify-center whitespace-nowrap shadow-sm cursor-pointer"
               >
-                <span>{TERMS.recipientImRequestCta}</span>
+                <span>제안서 요청</span>
               </button>
             </div>
             {caNotice && (
@@ -796,7 +810,7 @@ export function KakaoBubblePreview({
               data-testid="preview-private-proposal-notice"
               className="text-sm leading-snug text-slate-600 text-center break-keep"
             >
-              1:1 맞춤 비공개 제안 자료 · 정식 중개대상물 상세 제원은 상담 및 IM 단계에서 제공됩니다.
+              상세 면적·임대 현황은 제안서 요청 시 안내해 드립니다.
             </p>
             {previewHint && (
               <p

@@ -8,6 +8,7 @@ import { FieldCoachBanner } from '@/components/help/FieldCoachBanner';
 import { SeniorTermTooltip } from '@/components/help/SeniorTermTooltip';
 import { validateBrokerStatutoryFields } from '@/lib/legal/broker-statutory-disclosure';
 import { formatKrPhoneInput } from '@/lib/format/phone';
+import { toast } from 'sonner';
 
 /* ─── Tag option constants ─── */
 
@@ -413,7 +414,8 @@ export default function BrokerProfilePage() {
       // 저장 후 서버 데이터로 동기화하여 필드 초기화 방지
       await fetchProfile();
       setSaved(true);
-      setTimeout(() => setSaved(false), 3000);
+      toast.success('중개사무소 설정이 저장되었습니다.');
+      setTimeout(() => setSaved(false), 4000);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -580,30 +582,10 @@ export default function BrokerProfilePage() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">내 프로필 · 중개사무소 설정</h1>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">중개사무소 설정</h1>
             <p className="text-base text-muted-foreground font-medium">
-              {loading ? '저장된 중개사무소 정보를 불러오는 중입니다...' : (
-                <>
-                  로그인 계정: {profile?.email}
-                  {profile?.broker?.is_verified && (
-                    <span className="ml-2 inline-flex items-center rounded-full bg-success/10 text-success border border-success/20 px-2.5 py-0.5 text-sm font-bold">
-                      ✓ 공인중개사 인증됨
-                    </span>
-                  )}
-                </>
-              )}
+              {loading ? '저장된 중개사무소 정보를 불러오는 중입니다...' : `로그인 계정: ${profile?.email ?? ''}`}
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={loading || saving}
-              className="bg-primary hover:bg-primary/90 active:scale-[0.98] active:translate-y-[1px] active:brightness-95 text-primary-foreground font-extrabold rounded-xl px-5 py-3 min-h-[46px] text-base shadow-sm transition-all disabled:opacity-60 cursor-pointer"
-              data-testid="save-profile-top-btn"
-            >
-              {saving ? '저장 중...' : '💾 변경사항 저장'}
-            </button>
           </div>
         </div>
 
@@ -691,15 +673,15 @@ export default function BrokerProfilePage() {
         >
           <summary className="cursor-pointer list-none px-4 py-3 text-sm font-extrabold text-amber-950 flex items-center justify-between min-h-[44px]">
             <span>🏛️ 중개사무소 정보 인쇄 위치 및 명함 등록 안내</span>
-            <span className="text-xs font-bold text-amber-800">펼치기 / 접기</span>
+            <span className="text-sm font-bold text-amber-800">펼치기 / 접기</span>
           </summary>
           <div className="px-2 pb-2">
             <FieldCoachBanner
               headline="인쇄·표시 위치 안내"
               guidance={
                 <ul className="space-y-1 text-sm text-slate-800 leading-relaxed">
-                  <li>• <strong>PPTX Slide 01 표지 &amp; Slide 10 문의/유의사항</strong>: 대표자 성함, 소재지, 직통 연락처, 상호, 개설등록번호 자동 인쇄</li>
-                  <li>• <strong>카카오톡 딜카드 하단 명함 &amp; 고객 소식지 하단</strong>: 법정 5대 중개사무소 표시정보와 직통 전화 연결 배지로 표시</li>
+                  <li>• <strong>제안서(IM) 표지 및 하단 안내면</strong>: 대표자 성명, 소재지, 직통 연락처, 상호, 개설등록번호 자동 표시</li>
+                  <li>• <strong>카카오톡 딜카드 하단 명함 &amp; 부동산뉴스 하단</strong>: 법정 5대 중개사무소 표시정보와 직통 전화 연결로 표시</li>
                   <li>• 한 번만 정확히 등록해 두시면 모든 제안서와 고객용 화면에 법정 표시 규격으로 자동 반영됩니다.</li>
                 </ul>
               }
@@ -743,7 +725,7 @@ export default function BrokerProfilePage() {
           <div className="space-y-1.5 mt-2">
             <div className="flex items-center justify-between">
               <label htmlFor="profile-display-name" className="block text-base font-bold">
-                담당자 성함 (직함 포함 가능) <span className="text-rose-500">*</span>
+                담당자 표시 이름 (선택 · 미입력 시 대표자 성명 사용)
               </label>
               <SeniorTermTooltip termKey="대표자 성함 인쇄 위치" />
             </div>
@@ -987,9 +969,9 @@ export default function BrokerProfilePage() {
               onClick={handleSave}
               disabled={loading || saving}
               data-testid="save-statutory-section-btn"
-              className="flex-1 sm:flex-none bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold rounded-xl px-6 py-3 min-h-[48px] text-base shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+              className="flex-1 sm:flex-none bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-extrabold rounded-xl px-6 py-3 min-h-[56px] text-base shadow-sm transition-all disabled:opacity-60 cursor-pointer"
             >
-              {saving ? '저장 중...' : '💾 필수 5항목 저장'}
+              {saving ? '저장 중...' : '중개사무소 설정 저장'}
             </button>
           </div>
         </section>

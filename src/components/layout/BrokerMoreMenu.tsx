@@ -34,8 +34,8 @@ const SECTIONS = [
       {
         href: "/broker/w/inbox",
         icon: Users,
-        title: "고객 소통함 · 구독자 명단",
-        desc: "소식지 받는 고객 관리 · 연락처 · 문의 이력",
+        title: "고객 소통 · 구독자 명단",
+        desc: "부동산뉴스 받는 고객 관리 · 연락처 · 문의 이력",
         color: "text-blue-600",
         bg: "bg-blue-50",
       },
@@ -138,8 +138,8 @@ const SECTIONS = [
       {
         href: "/broker/profile",
         icon: UserCircle,
-        title: "내 프로필 · 사무소 정보",
-        desc: "이름 · 상호 · 연락처 · 사진 편집",
+        title: "중개사무소 설정",
+        desc: "이름 · 상호 · 등록번호 · 연락처 편집",
         color: "text-slate-700",
         bg: "bg-slate-100",
       },

@@ -234,14 +234,11 @@ export function ContactGateModal({
         {showConfirmationState ? (
           <div className="space-y-4 py-2" data-testid="contact-gate-submitted">
             <div className="space-y-2 pr-8">
-              <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                ✓ 신청 접수 완료
-              </span>
               <h3 id="contact-gate-modal-title" className="text-xl font-extrabold text-slate-950 break-keep">
-                상세 자료 요청이 접수되었습니다
+                제안서 요청이 접수되었습니다
               </h3>
               <p className="text-sm text-slate-700 leading-relaxed break-keep">
-                요청이 정상 접수되었습니다. 담당 중개사가 확인 후 카톡·문자로 승인 전용 IM 링크를 보내드립니다.
+                담당 중개사가 확인 후 카톡·문자로 제안서 링크를 보내드립니다.
               </p>
               {phone.trim() ? (
                 <p className="text-sm font-semibold text-slate-800 break-keep">
@@ -375,7 +372,7 @@ export function ContactGateModal({
                   id="contact-gate-message"
                   data-testid="contact-gate-message"
                   type="text"
-                  placeholder="예: 투심위 상정용 임대 현황 및 상세 IM 요청드립니다"
+                  placeholder="예: 층별 임대 현황 및 상세 제안서 요청드립니다"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   className="w-full min-h-[48px] bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-[16px] text-slate-950 focus:outline-none focus:border-amber-600"

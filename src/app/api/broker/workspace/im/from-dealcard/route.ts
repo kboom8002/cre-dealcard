@@ -457,9 +457,68 @@ export async function POST(req: NextRequest) {
       ? Math.round(dcPayload.exactAskingPriceManwon)
       : 0);
 
+  const formatExactManwonKo = (man: number): string => {
+    const rounded = Math.round(man);
+    if (!Number.isFinite(rounded) || rounded <= 0) return "0원";
+    const eok = Math.floor(rounded / 10_000);
+    const rem = rounded % 10_000;
+    if (eok > 0) {
+      return rem > 0
+        ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+        : `${eok.toLocaleString("ko-KR")}억 원`;
+    }
+    return `${rounded.toLocaleString("ko-KR")}만 원`;
+  };
+
+  // F-03: 딜카드 구간 표현('보 5억 미만 월 800만원대' 등)은 딜카드 전용이므로, 제안서(IM)로 넘길 때 렌트롤 실제 값으로 복원한다.
+  const rewriteBandedSeedHeadlineToExactIm = (rawSeed: string): string => {
+    let s = rawSeed.trim();
+    if (!s) return s;
+    s = s.replace(
+      /^(\d+\s*층)\s*(.+?)\s*(입점\s*문의\s*중)\s*공실$/,
+      "$1 공실 · $2 입점 문의 중",
+    );
+    for (const row of memoLeases.rows) {
+      const rawFl = String(row.floor || "").trim();
+      if (!rawFl) continue;
+      const flNumMatch = rawFl.match(/^(\d+(?:~\d+)?)F$/i);
+      const flCandidates = [
+        rawFl,
+        ...(flNumMatch ? [`${flNumMatch[1]}층`] : []),
+      ];
+      if (!flCandidates.some((fc) => s.includes(fc))) continue;
+      const koFloor = flNumMatch ? `${flNumMatch[1]}층` : rawFl;
+      if (row.status === "occupied" && (row.depositManwon > 0 || row.monthlyRentManwon > 0)) {
+        const hasBandToken = /(?:미만|억대|만원대|만\s*원대)/.test(s);
+        if (hasBandToken) {
+          const parts: string[] = [];
+          if (row.depositManwon > 0) parts.push(`보증금 ${formatExactManwonKo(row.depositManwon)}`);
+          if (row.monthlyRentManwon > 0) parts.push(`월 ${formatExactManwonKo(row.monthlyRentManwon)}`);
+          if (parts.length > 0) {
+            return `${koFloor} ${parts.join(" · ")}`;
+          }
+        }
+      }
+    }
+    if (
+      /(?:계약\s*월세|월\s*임대료|월세)/.test(s) &&
+      /(?:만원대|만\s*원대|억원대|억대)/.test(s) &&
+      memoLeases.totalMonthlyRentManwon > 0
+    ) {
+      s = s.replace(
+        /(계약\s*월세(?:\s*합계)?|월\s*임대료(?:\s*합계)?|월세(?:\s*합계)?)\s*[\d,]+\s*(?:억\s*원?대|만\s*원?대)/g,
+        `$1 ${formatExactManwonKo(memoLeases.totalMonthlyRentManwon)}`,
+      );
+    }
+    return s;
+  };
+
   // Generate 3 IM highlights anchoring DealCard's points as headlines & auto-expanding briefs
   const seedHeadlines = Array.isArray(card4.points)
-    ? card4.points.map((p) => (typeof p === "string" ? p.trim() : "")).filter(Boolean).slice(0, 3)
+    ? card4.points
+        .map((p) => (typeof p === "string" ? rewriteBandedSeedHeadlineToExactIm(p) : ""))
+        .filter(Boolean)
+        .slice(0, 3)
     : [];
 
   const blindRegionAddress =

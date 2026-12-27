@@ -691,7 +691,7 @@ export function DealCardEditorColumn({
           const resolvedImStatus =
             imTargetStatus ?? (linkedImSummary ? "linked" : "none");
           const openImLabel = isCreatingIm
-            ? "공부·장점 불러오는 중…"
+            ? "공적장부·장점 불러오는 중…"
             : resolvedImStatus === "linked"
               ? "연결된 제안서(IM) 열기 →"
               : resolvedImStatus === "ambiguous"

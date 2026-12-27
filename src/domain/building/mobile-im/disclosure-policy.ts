@@ -25,7 +25,7 @@ export const DISCLOSURE_DEFAULT: Record<'basic' | 'pro', DisclosurePolicy> = {
   },
 };
 
-export const IM_DISCLOSURE_POLICY_IMPL_VERSION = '2026-12-25-full-im-v4-seller-contact';
+export const IM_DISCLOSURE_POLICY_IMPL_VERSION = '2026-12-27-full-im-v5-seller-contact-hidden-default';
 
 export interface ImDisclosurePolicy {
   hideAddressDetail: boolean;
@@ -38,7 +38,7 @@ export const DEFAULT_IM_DISCLOSURE_POLICY: ImDisclosurePolicy = {
   hideAddressDetail: false,
   hideTenantNames: false,
   hideBuildingName: false,
-  hideOwnerContact: false,
+  hideOwnerContact: true,
 };
 
 export const STRICT_BLIND_IM_DISCLOSURE_POLICY: ImDisclosurePolicy = {
@@ -84,7 +84,7 @@ export function resolveImDisclosurePolicy(
   const hideOwnerContact = resolveStrictBooleanFlag(
     obj.hideOwnerContact,
     obj.hide_owner_contact,
-    hideAddressDetail,
+    hideAddressDetail || Boolean(DEFAULT_IM_DISCLOSURE_POLICY.hideOwnerContact),
   );
   return { hideAddressDetail, hideTenantNames, hideBuildingName, hideOwnerContact };
 }
@@ -203,16 +203,16 @@ export function extractImDisclosurePolicyFromBody(
 
 export function formatImDisclosureScopeLabel(policy?: Partial<ImDisclosurePolicy> | null): string {
   const p = resolveImDisclosurePolicy(policy);
-  if (!p.hideAddressDetail && !p.hideBuildingName && !p.hideTenantNames && !p.hideOwnerContact) {
-    return '상세 공개';
+  if (!p.hideAddressDetail && !p.hideBuildingName && !p.hideTenantNames) {
+    return p.hideOwnerContact ? '상세 공개' : '상세 공개 · 소유주 연락처 포함';
   }
   if (p.hideAddressDetail && p.hideBuildingName && p.hideTenantNames && p.hideOwnerContact) {
     return '동까지만 비공개';
   }
-  const parts: string[] = [p.hideAddressDetail ? '동까지만' : '상세 번지'];
+  const parts: string[] = [p.hideAddressDetail ? '번지만 비공개' : '상세 번지'];
   if (p.hideBuildingName) parts.push('건물명 비공개');
   if (p.hideTenantNames) parts.push('임차상호 비공개');
-  if (p.hideOwnerContact) parts.push('소유주 연락처 숨김');
+  if (!p.hideOwnerContact) parts.push('소유주 연락처 포함');
   return parts.join(' · ');
 }
 
@@ -486,5 +486,26 @@ export function formatBlindOfficialLandPriceBand(wonSqmInput: number | string | 
   const pyStep = pyMan >= 1000 ? 100 : pyMan >= 100 ? 50 : 10;
   const roundedPyMan = Math.max(pyStep, Math.floor(pyMan / pyStep) * pyStep);
   return `㎡당 약 ${roundedSqmMan.toLocaleString('ko-KR')}만 원대 (평당 약 ${roundedPyMan.toLocaleString('ko-KR')}만 원대)`;
+}
+
+/**
+ * 공개 카피(IM 핵심 장점·AI 팩트시트·서술문)에서 상세 지번/번지/외 N필지를 제거합니다.
+ * 면적(435㎡)·층수·주차·도보·가격·연도 수치는 보존합니다. (브라우저·서버 공용 순수 함수)
+ */
+export function stripLotNumberForPublicCopy(raw?: string | null): string {
+  const input = String(raw ?? '');
+  if (!input) return '';
+  return input
+    .replace(
+      /([가-힣0-9]+(?:동|로)\s*\d+가|[가-힣]+(?:동|읍|면|리|대로|번길|로|길))\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)*(?:\s*외\s*\d*\s*필지)?/g,
+      '$1',
+    )
+    .replace(
+      /(?<![가-힣0-9.,])(?:산\s*)?\d{1,5}-\d{1,5}(?:\s*번지)?(?!\s*(?:층|평|억|만|원|%|년|월|일|호|대|개월|m|㎡))/g,
+      '',
+    )
+    .replace(/(?<![가-힣0-9])(?:산\s*)?\d{1,5}\s*번지/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 

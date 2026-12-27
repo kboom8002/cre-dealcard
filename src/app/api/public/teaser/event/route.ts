@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createTeaserEvent, inferIntentFromEvents } from '@/domain/deal/teaser/teaser-insight';
 import { createServiceClient } from '@/lib/supabase/service';
 import { checkRateLimit } from '@/lib/rate-limiter';
+import { getServerViewer } from '@/lib/server-viewer';
 import { isUuid } from '@/lib/im-lite/quick-generate-store';
 import {
   extractShareTokenFromInput,
@@ -192,6 +193,45 @@ export async function POST(request: Request) {
     }
 
     const supabase = createServiceClient();
+
+    // F-22: Exclude the owning broker's own logged-in browser visits from customer view/dwell telemetry
+    const isPassiveViewEvent =
+      eventType === 'view' ||
+      eventType === 'dwell' ||
+      eventType === 'teaser_view' ||
+      eventType === 'teaser_dwell' ||
+      eventType === 'deal_card_view' ||
+      eventType === 'deal_card_dwell';
+    const cookieHeader = request.headers.get('cookie') ?? '';
+    if (isPassiveViewEvent && buildingId && cookieHeader.includes('sb-')) {
+      const viewer = await getServerViewer().catch(() => null);
+      const viewerUid = viewer?.userId ?? null;
+      if (viewerUid) {
+        const bIdStr = String(buildingId);
+        let isOwnerSession = false;
+        if (isUuid(bIdStr)) {
+          const { data: ownBld } = await supabase
+            .from('building_ssot_lite')
+            .select('owner_id')
+            .eq('id', bIdStr)
+            .maybeSingle();
+          if (ownBld?.owner_id === viewerUid) isOwnerSession = true;
+        }
+        if (!isOwnerSession) {
+          const { data: ownWs } = await supabase
+            .from('workspace_items')
+            .select('owner_id')
+            .eq('owner_id', viewerUid)
+            .or(`building_id.eq.${bIdStr},legacy_id.eq.${bIdStr}`)
+            .limit(1)
+            .maybeSingle();
+          if (ownWs?.owner_id === viewerUid) isOwnerSession = true;
+        }
+        if (isOwnerSession) {
+          return NextResponse.json({ ok: true, recorded: false, reason: 'OWNER_SESSION_IGNORED' });
+        }
+      }
+    }
 
     // Save event to teaser_events table (gracefully ignoring Postgres 22P02 when IDs are non-UUID in local/legacy fixtures)
     try {

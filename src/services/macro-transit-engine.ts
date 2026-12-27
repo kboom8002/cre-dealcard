@@ -904,7 +904,7 @@ function buildMacroTransitSvgCore(options?: MacroTransitOptions): {
     <line x1="60" y1="543" x2="90" y2="543" stroke="#10B981" stroke-width="3" stroke-dasharray="4,2"/>
     <text x="100" y="547" font-family="'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" font-size="9.5" fill="#CBD5E1">광역버스 · 연계 교통축</text>
     <line x1="60" y1="567" x2="90" y2="567" stroke="#E8DEC8" stroke-width="1.5" stroke-dasharray="4,3"/>
-    <text x="100" y="571" font-family="'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" font-size="9.5" fill="#CBD5E1">반경 0.5km · 1.0km (우측 표 참조)</text>
+    <text x="100" y="571" font-family="'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif" font-size="9.5" fill="#CBD5E1">반경 0.5km · 1.0km 도보·차량 권역</text>
   </svg>`;
 
     return { svg, district: 'generic', futureLines, coreDistrictArrows, stations };

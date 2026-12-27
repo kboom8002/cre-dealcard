@@ -51,26 +51,24 @@ export function getFieldStrengthTagsForPosture(
   memoText?: string | null,
 ): readonly FieldStrengthTag[] {
   const base = POSTURE_FIELD_TAGS[posture] ?? POSTURE_FIELD_TAGS.income;
-  const text = String(memoText ?? '');
+  const text = String(memoText ?? '').trim();
   if (!text) return base;
   const noElevator =
     /(?:승강기|엘리베이터|E\/V)\s*[:：]?\s*(?:0\s*대|없음|없다|미설치|×|X)/i.test(text);
   const noParking = /(?:주차|자주식)\s*[:：]?\s*(?:0\s*대|불가|없음|없다|미확보)/i.test(text);
   const hasVacancy = /공실/.test(text) && !/공실\s*(?:없|0|제로)/.test(text);
-  if (!noElevator && !noParking && !hasVacancy) return base;
-
-  const replacementTag: FieldStrengthTag = /공원|숲길|테라스/.test(text)
-    ? { id: 'loc_park', label: '공원·숲길 전면 입지', axis: 'location' }
-    : { id: 'ext_glass', label: '통창·전면 가시성', axis: 'exterior' };
+  const hasExteriorDesign = /통창|석재|커튼월|유리\s*외관/.test(text);
+  const hasSouthLot = /남향|정방형/.test(text);
+  const hasRemodel = /리모델링|올수리|대수선|신축급/.test(text);
+  const hasCorner = /코너|각지|양면\s*도로/.test(text);
 
   const out: FieldStrengthTag[] = [];
   for (const tag of base) {
-    if (noElevator && tag.id === 'cond_elev') {
-      if (!out.some((t) => t.id === replacementTag.id)) {
-        out.push(replacementTag);
-      }
-      continue;
-    }
+    if (tag.id === 'ext_design' && !hasExteriorDesign) continue;
+    if (tag.id === 'land_south' && !hasSouthLot) continue;
+    if (tag.id === 'cond_remodel' && !hasRemodel) continue;
+    if (tag.id === 'loc_corner' && !hasCorner) continue;
+    if (noElevator && tag.id === 'cond_elev') continue;
     if (noParking && tag.id === 'cond_parking') continue;
     if (hasVacancy && tag.id === 'inc_full') continue;
     if (

@@ -228,22 +228,8 @@ function formatManwonAsEok(manwon: number): string {
  * 공개 카피(IM 핵심 장점·AI 팩트시트·프롬프트)에서 상세 지번/번지/외 N필지를 제거해
  * 시·구·동/역세권 수준으로 블라인드화합니다. 면적(435㎡)·층수·주차·도보·가격·연도 수치는 보존합니다.
  */
-export function stripLotNumberForPublicCopy(raw?: string | null): string {
-  const input = String(raw ?? '');
-  if (!input) return '';
-  return input
-    .replace(
-      /([가-힣0-9]+(?:동|로)\s*\d+가|[가-힣]+(?:동|읍|면|리|대로|번길|로|길))\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)*(?:\s*외\s*\d*\s*필지)?/g,
-      '$1',
-    )
-    .replace(
-      /(?<![가-힣0-9.,])(?:산\s*)?\d{1,5}-\d{1,5}(?:\s*번지)?(?!\s*(?:층|평|억|만|원|%|년|월|일|호|대|개월|m|㎡))/g,
-      '',
-    )
-    .replace(/(?<![가-힣0-9])(?:산\s*)?\d{1,5}\s*번지/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-}
+import { stripLotNumberForPublicCopy } from './disclosure-policy';
+export { stripLotNumberForPublicCopy };
 
 function extractRegionFromAddress(address?: string): string {
   const clean = String(address ?? '').trim();

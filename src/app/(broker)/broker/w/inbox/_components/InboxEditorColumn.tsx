@@ -308,16 +308,16 @@ export interface InboxEditorColumnProps {
   onRequestDeleteCustomClient?: () => void;
 }
 
-export type RequestedMaterialChip = "제안서" | "렌트롤";
+export type RequestedMaterialChip = "제안서" | "임대 현황";
 
 /**
  * Resolves exact material scope chips requested by a customer inquiry (Wave E0 Defect #5).
- * Ensures a rent-roll request explicitly surfaces `렌트롤` alongside `제안서` instead of hiding it.
+ * Ensures a rent-roll request explicitly surfaces `임대 현황` alongside `제안서` instead of hiding it.
  */
 export function resolveRequestedMaterials(message: string | null | undefined): RequestedMaterialChip[] {
   const clean = String(message ?? "").trim();
   const asksRentRoll = /렌트롤|임대\s*현황|임대차\s*내역|임차\s*내역/i.test(clean);
-  if (asksRentRoll) return ["제안서", "렌트롤"];
+  if (asksRentRoll) return ["제안서", "임대 현황"];
   return ["제안서"];
 }
 
@@ -855,7 +855,7 @@ export function InboxEditorColumn({
                       {requestedChips.map((chip) => (
                         <span
                           key={chip}
-                          data-testid={`inbox-material-chip-${chip === "렌트롤" ? "rentroll" : "im"}`}
+                          data-testid={`inbox-material-chip-${chip === "임대 현황" ? "rentroll" : "im"}`}
                           className="inline-flex items-center rounded-md bg-white border border-amber-300 px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap"
                         >
                           {chip}

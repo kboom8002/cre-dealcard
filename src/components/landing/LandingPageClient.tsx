@@ -6,6 +6,10 @@ import Link from "next/link";
 import { COMPANY_LEGAL_CONFIG } from "@/config/company-legal";
 import { useHaptic } from "@/hooks/useHaptic";
 import {
+  consumeLogoutPurgeSignal,
+  purgeWorkspaceClientStorage,
+} from "@/lib/workspace/storage-namespace";
+import {
   ChevronRight,
   Building2,
   FileSpreadsheet,
@@ -22,15 +26,15 @@ const WORKSPACE_DOORS = [
     id: "newsletter",
     icon: Newspaper,
     emoji: "📰",
-    title: "주간/월간 빌딩 뉴스레터",
+    title: "일간·주간·월간 부동산뉴스",
     tabLabel: "부동산뉴스",
-    subtitle: "중개사 실명 브랜드로 정기 시장 브리핑 발송",
+    subtitle: "중개사무소 실명으로 정기 시장 브리핑 전달",
     description:
-      "권역 실거래 동향과 추천 매물을 엮어\n이메일 웹 매거진으로 전달합니다.",
+      "권역 실거래 동향과 추천 매물을 엮어\n모바일 웹 소식지로 전달합니다.",
     gradient: "from-emerald-500 via-teal-500 to-cyan-500",
     glowColor: "rgba(16,185,129,0.16)",
     accentText: "text-emerald-800",
-    tag: "DOOR 1 · 부동산뉴스",
+    tag: "부동산뉴스",
   },
   {
     id: "dealcards",
@@ -38,41 +42,41 @@ const WORKSPACE_DOORS = [
     emoji: "⚡",
     title: "매물 딜카드",
     tabLabel: "딜카드",
-    subtitle: "현장 메모 한 줄 → 블라인드 딜카드 즉시 발행",
+    subtitle: "현장 메모 한 줄 → 주소 보호 딜카드 완성",
     description:
-      "주소와 현장 메모만 입력하면 공적장부 규격과\n핵심 투자 포인트를 정리한 공유 링크를 만듭니다.",
+      "주소와 현장 메모만 입력하면 핵심 요약과\n매수 포인트를 정리한 공유 링크를 만듭니다.",
     gradient: "from-amber-400 via-orange-400 to-rose-400",
     glowColor: "rgba(245,158,11,0.16)",
     accentText: "text-amber-800",
-    tag: "DOOR 2 · 딜카드",
+    tag: "딜카드",
   },
   {
     id: "im",
     icon: FileSpreadsheet,
     emoji: "📄",
-    title: "10섹션 모바일/PPTX IM",
-    tabLabel: "IM",
-    subtitle: "Basic IM 투자설명서 원클릭 제작",
+    title: "제안서(IM) · 발표자료",
+    tabLabel: "제안서(IM)",
+    subtitle: "웹 제안서와 발표자료 원클릭 제작",
     description:
-      "투자 포스처에 맞춘 10섹션 모바일 웹 IM과\n고품격 PPTX 투자설명서를 빠르게 완성합니다.",
+      "매물 성격에 맞춘 모바일 웹 제안서와\n대면 브리핑용 발표자료를 빠르게 완성합니다.",
     gradient: "from-blue-500 via-indigo-500 to-violet-500",
     glowColor: "rgba(99,102,241,0.16)",
     accentText: "text-blue-800",
-    tag: "DOOR 3 · IM",
+    tag: "제안서(IM)",
   },
   {
     id: "inbox",
     icon: Inbox,
     emoji: "📬",
-    title: "고객 소통함",
+    title: "고객 소통",
     tabLabel: "고객 소통",
-    subtitle: "열람 요청 · NDA 승인 · 구독 고객 통합 관리",
+    subtitle: "자료 요청 승인 · 열람 반응 · 구독 고객 관리",
     description:
-      "블라인드 딜카드·IM 문의와 열람 승인 요청,\n매거진 구독 고객을 한 화면에서 응대합니다.",
+      "딜카드·제안서 문의와 열람 승인 요청,\n부동산뉴스 구독 고객을 한 화면에서 응대합니다.",
     gradient: "from-violet-500 via-purple-500 to-fuchsia-500",
     glowColor: "rgba(139,92,246,0.16)",
     accentText: "text-violet-800",
-    tag: "DOOR 4 · 고객 소통",
+    tag: "고객 소통",
   },
 ] as const;
 
@@ -111,6 +115,11 @@ export function LandingPageClient() {
       setProgress(0);
     }, AUTO_PLAY_MS);
   }, [isPaused, stopTimers]);
+
+  useEffect(() => {
+    consumeLogoutPurgeSignal();
+    purgeWorkspaceClientStorage();
+  }, []);
 
   useEffect(() => {
     startTimers();
@@ -160,7 +169,7 @@ export function LandingPageClient() {
         }}
       />
 
-      <div className="w-full max-w-md z-10 flex flex-col items-center py-6">
+      <div className="w-full max-w-2xl z-10 flex flex-col items-center py-6">
         {/* ── Brand Header + Topbar Quick Login (375×660 First-Screen Reachable) ── */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -194,7 +203,7 @@ export function LandingPageClient() {
           transition={{ delay: 0.2, duration: 0.5 }}
           className="text-sm text-slate-700 text-center font-medium mb-6 leading-relaxed break-keep"
         >
-          주간/월간 빌딩 뉴스레터 · 매물 딜카드 · 10섹션 모바일/PPTX IM · 고객 소통함
+          부동산뉴스 · 딜카드 · 제안서(IM) · 고객 소통
         </motion.p>
 
         {/* ── 4-Door Feature Carousel ── */}
@@ -385,7 +394,7 @@ export function LandingPageClient() {
             onClick={() => haptic.light()}
             className="w-full min-h-[50px] flex items-center justify-center gap-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-900 text-[16px] font-semibold py-3 rounded-2xl transition-colors"
           >
-            무료 얼리액세스 회원가입
+            무료 중개사 회원가입
           </Link>
         </motion.div>
 

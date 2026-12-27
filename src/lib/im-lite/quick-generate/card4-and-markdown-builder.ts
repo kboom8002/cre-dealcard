@@ -872,10 +872,10 @@ export function buildSsotSummaryAndPptxSections(params: {
             ? ` (${resolvedRoadAddress})`
             : '';
         const commercialTail = isOwnerSec
-          ? '업무·편의 인프라가 형성된 권역입니다.'
+          ? '업무·편의 인프라가 형성되어 있습니다.'
           : isDevSec
-            ? '유동 동선과 도로 접면을 갖춘 상업·업무 권역입니다.'
-            : '근린생활·업무 임차 업종이 형성된 권역입니다.';
+            ? '유동 동선과 도로 접면을 갖춘 상업·업무 입지입니다.'
+            : '근린생활·업무 임차 수요가 형성된 입지입니다.';
         const hinterlandLine =
           liveLocationPoi?.poiCounts &&
           Number(liveLocationPoi.poiCounts.cafe || 0) +
@@ -891,7 +891,6 @@ export function buildSsotSummaryAndPptxSections(params: {
               }가 밀집된 권역으로 ${commercialTail}`
             : `- **주변 환경**: 업무·상업 배후 여건이 결합된 권역으로 ${commercialTail}`;
         return [
-          `- **소재지**: ${cleanAddress}${cleanRoadSuffix}`,
           transitLine,
           liveLocationPoi?.roadCondition
             ? `- **도로 및 가시성**: ${String(liveLocationPoi.roadCondition).trim()}`

@@ -32,9 +32,8 @@ export function PoweredByBadge({
   if (isMagazineReader) {
     return (
       <div className={`flex items-center justify-center py-2 ${className}`}>
-        <span className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-sm font-semibold text-emerald-800">
-          <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
-          <span>{hasVerifiedLedger ? 'CREDEAL 안심 매거진 · 공적장부 교차검증' : 'CREDEAL 안심 매거진'}</span>
+        <span className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-semibold text-slate-700">
+          <span>크리딜로 만든 부동산뉴스</span>
         </span>
       </div>
     );
@@ -54,9 +53,7 @@ export function PoweredByBadge({
           href={href}
           className="inline-flex min-h-12 items-center gap-1.5 text-sm text-slate-600 hover:text-slate-900 transition-colors group"
         >
-          <ShieldCheck className="w-4 h-4 text-emerald-700 group-hover:text-emerald-800 shrink-0" />
-          <span>Data Verified by</span>
-          <span className="font-semibold text-slate-900 group-hover:text-blue-700">CREDEAL</span>
+          <span>크리딜(CREDEAL)로 만든 매물 자료</span>
         </Link>
       </div>
     );
@@ -70,20 +67,14 @@ export function PoweredByBadge({
       >
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4 text-emerald-700" />
-            </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-sm font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  공적장부 교차검증
-                </span>
                 <span className="text-sm font-bold text-slate-700">
-                  Data Verified by <span className="text-slate-900 font-extrabold">CREDEAL</span>
+                  크리딜(<span className="text-slate-900 font-extrabold">CREDEAL</span>)로 만든 매물 자료
                 </span>
               </div>
               <p className="text-sm text-slate-600 truncate mt-1">
-                나도 60초 만에 기관급 딜카드·매거진 만들기
+                공인중개사 업무 제작 도구 크리딜 알아보기
               </p>
             </div>
           </div>

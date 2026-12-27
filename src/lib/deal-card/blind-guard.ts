@@ -1037,7 +1037,7 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
 }
 
 const LEASE_OR_NON_ASKING_PREFIX_RE =
-  /(?:보증금|월세|임대료|임대\s*수익|관리비|전세(?:금)?|융자|대출|평당|연\s*수익|수익률?|매출|감정(?:가)?|공시(?:지가)?|시세|약정|계약금|중도금|잔금)(?:은|는|이|가)?\s*[:：]?\s*$/;
+  /(?:보증금|(?<![가-힣])보|월세|(?<![가-힣])월|임대료|임대\s*수익|관리비|전세(?:금)?|융자|대출|평당|연\s*수익|수익률?|매출|감정(?:가)?|공시(?:지가)?|시세|약정|계약금|중도금|잔금)(?:은|는|이|가)?\s*[:：]?\s*$/;
 
 const LABELED_EXACT_ASKING_RE =
   /(?:매매\s*희망가|매각\s*희망가|총\s*매매가|매매가|매각가|매가|희망가|호가)\s*[:：]?\s*(?:약\s*)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|억(?:\s*\d+(?:,\d{3})*\s*천|\s*\d+(?:,\d{3})*\s*만)?|천\s*만)(?:\s*원)?(?![~-]|(?:\s*(?:[~-]|대|이상|미만|부터|까지)))/g;
@@ -1254,11 +1254,15 @@ export function cleanBlindPoints(points: string[]): string[] {
   return points.map((text) => {
     let cleaned = text;
 
-    // Mask phone numbers and emails BEFORE hyphenated parcel checks
+    // Mask phone numbers and emails BEFORE hyphenated parcel checks (strip preceding '문의/연락/전화' label cleanly so '[연락처 비공개]' never leaks into customer copy)
+    cleaned = cleaned
+      .replace(/(?:[,·\s]*(?:문의|연락처|직통|전화)\s*[:：]?\s*)?01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/g, '')
+      .replace(/(?:[,·\s]*(?:문의|연락처|직통|전화)\s*[:：]?\s*)?0(?:2|[3-6][1-5])[-\s.]?\d{3,4}[-\s.]?\d{4}/g, '');
     PHONE_PII_RE.lastIndex = 0;
-    cleaned = cleaned.replace(PHONE_PII_RE, '[연락처 비공개]');
+    cleaned = cleaned.replace(PHONE_PII_RE, '');
     EMAIL_PII_RE.lastIndex = 0;
-    cleaned = cleaned.replace(EMAIL_PII_RE, '[이메일 비공개]');
+    cleaned = cleaned.replace(EMAIL_PII_RE, '');
+    cleaned = cleaned.replace(/\s{2,}/g, ' ').replace(/^[,·\s]+|[,·\s]+$/g, '');
 
     // Mask dong + single or multi-parcel numbers FIRST so secondary comma-separated jibuns
     // (including integer-only jibuns like "양평동4가 117, 134 외 1필지" or "성수동 1가 656")

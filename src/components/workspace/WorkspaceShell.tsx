@@ -36,17 +36,17 @@ const FONT_SCALE_ORDER: readonly UiFontScale[] = [
 ];
 
 const FONT_SCALE_LABELS: Record<UiFontScale, string> = {
-  compact: "표준 글씨",
-  normal: "큰글씨",
-  large: "더 크게",
+  compact: "작게",
+  normal: "표준",
+  large: "크게",
   xlarge: "아주 크게",
 };
 
 const FONT_SCALE_SHORT_LABELS: Record<UiFontScale, string> = {
-  compact: "표준",
-  normal: "큰",
-  large: "더크게",
-  xlarge: "최대",
+  compact: "작게",
+  normal: "표준",
+  large: "크게",
+  xlarge: "아주 크게",
 };
 
 function EnsureUndoToastProvider({ children }: { children: React.ReactNode }) {
@@ -69,9 +69,16 @@ function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
     getFontScaleSnapshot,
     getFontScaleServerSnapshot,
   );
+  const [isDesktopXl, setIsDesktopXl] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;
+    const updateViewport = () => {
+      setIsDesktopXl(window.innerWidth >= 1280);
+    };
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+
     const htmlEl = document.documentElement;
     let resolved: UiFontScale | null = null;
     try {
@@ -87,6 +94,9 @@ function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
     if (resolved && htmlEl.dataset.fontScale !== resolved) {
       htmlEl.dataset.fontScale = resolved;
     }
+    return () => {
+      window.removeEventListener("resize", updateViewport);
+    };
   }, []);
 
   const handleCycleFontScale = useCallback(() => {
@@ -94,6 +104,10 @@ function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
     const nextScale = FONT_SCALE_ORDER[(idx + 1) % FONT_SCALE_ORDER.length];
     applyAndPersistFontScale(nextScale);
   }, [fontScale]);
+
+  if (isDesktopXl) {
+    return null;
+  }
 
   const currentLabel = FONT_SCALE_LABELS[fontScale];
   const shortLabel = FONT_SCALE_SHORT_LABELS[fontScale];
@@ -107,10 +121,10 @@ function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
       aria-label={`글자 크기 조절 (현재: ${currentLabel})`}
       title={`글자 크기 조절 (현재: ${currentLabel})`}
       className={`xl:hidden inline-flex items-center justify-center gap-0.5 py-1.5 min-h-[44px] min-w-[44px] rounded-xl ios-glass-pill bg-white/78 hover:bg-white/95 border border-slate-900/[0.08] text-sm font-bold text-[#1D1D1F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_2px_rgba(15,23,42,0.04)] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-        compact ? "px-1.5" : "px-2"
+        compact ? "px-2" : "px-2.5"
       }`}
     >
-      <span>{compact ? `가·${shortLabel}` : `글씨: ${currentLabel}`}</span>
+      <span>{compact ? shortLabel : `글씨: ${currentLabel}`}</span>
     </button>
   );
 }

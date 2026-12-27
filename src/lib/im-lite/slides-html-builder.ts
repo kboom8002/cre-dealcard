@@ -1009,7 +1009,7 @@ export function buildSlidesHtmlExport(params: {
         }
         <div class="kpi-box" style="display:flex;justify-content:space-between;align-items:center;border-top:4px solid #0F172A;">
           <div style="display:flex;flex-direction:column;gap:6px;">
-            <div class="lbl">전담 매각자문 · 중개사무소 법정 표시사항</div>
+            <div class="lbl">중개사무소 법정 표시사항</div>
             <div class="val" style="font-size:26px;margin-bottom:4px;">${escapeHtml(brokerInfo.displayName)}</div>
             <p class="sub-note" style="font-size:15px;color:#0F172A;">${escapeHtml(
               [

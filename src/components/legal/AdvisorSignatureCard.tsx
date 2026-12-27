@@ -46,7 +46,7 @@ export function AdvisorSignatureCard({
   closedDeals,
   isLicensed = false,
   closingLine,
-  eyebrowLabel = '전담 매각·매입 자문 공인중개사',
+  eyebrowLabel = '담당 공인중개사 · 법정 표시사항',
   containerTestId,
   statutoryTestId = 'broker-statutory-disclosure',
   officeAddressTestId,
@@ -104,9 +104,9 @@ export function AdvisorSignatureCard({
         <span className="min-w-0 flex-1 text-[15px] font-bold text-slate-700 tracking-tight break-keep">
           {eyebrowLabel}
         </span>
-        {(isLicensed || Boolean(statutory.officeRegNumber)) && (
-          <span className="text-[14px] shrink-0 whitespace-nowrap text-emerald-800 font-bold">
-            ✓ 공인중개사
+        {Boolean(statutory.officeRegNumber) && (
+          <span className="text-[14px] shrink-0 whitespace-nowrap text-slate-600 font-semibold">
+            등록번호 표시
           </span>
         )}
       </div>

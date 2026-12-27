@@ -618,8 +618,8 @@ export function NewsletterContentStepPanel({
               }}
               label={
                 briefingBody.trim().length > 0
-                  ? "3줄 요약으로 다듬기"
-                  : "AI로 3줄 요약 써 보기"
+                  ? "브리핑 다듬기"
+                  : "AI로 브리핑 써 보기"
               }
             />
           </div>
@@ -660,7 +660,7 @@ export function NewsletterContentStepPanel({
                     htmlFor="newsletter-briefing-body"
                     className="block text-sm font-bold text-[#334155]"
                   >
-                    브리핑 내용 (3줄 요약 · 한 줄 {effectiveLineMax}자 이내)
+                    브리핑 내용 (1~3줄 핵심 요약 · 한 줄 {effectiveLineMax}자 이내)
                   </label>
                   <div className="flex items-center gap-1.5">
                     <span

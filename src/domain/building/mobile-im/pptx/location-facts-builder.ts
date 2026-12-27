@@ -193,7 +193,13 @@ export function computeLocationFourGrades(params: {
     const stats = computeLandPriceRateStats(last5);
     const rate = stats.geometricMeanPct;
     const shortRegion = roneSeries.regionName.replace(/^서울(?:특별시)?\s+/, '');
-    marketBasis = `${shortRegion} 지가 연 ${fmtSignedPct(rate, 2)}`;
+    const firstPeriod = String(last5[0]?.year ?? '').trim();
+    const lastPeriod = String(last5[last5.length - 1]?.year ?? '').trim();
+    const periodHint =
+      firstPeriod && lastPeriod
+        ? `${firstPeriod}~${lastPeriod} 한국부동산원`
+        : '한국부동산원 최근 5년';
+    marketBasis = `${shortRegion} 지가 연 ${fmtSignedPct(rate, 2)} (${periodHint})`;
     if (rate >= 3.0) marketAuto = '우수';
     else if (rate >= 1.5) marketAuto = '양호';
     else if (rate >= 0) marketAuto = '보통';

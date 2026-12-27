@@ -764,6 +764,7 @@ export function BrokerStatutoryFooter({
   representativeName,
   displayName,
   phone,
+  hasFeaturedDeals = false,
 }: {
   company?: string | null;
   officeAddress?: string | null;
@@ -771,6 +772,7 @@ export function BrokerStatutoryFooter({
   representativeName?: string | null;
   displayName?: string | null;
   phone?: string | null;
+  hasFeaturedDeals?: boolean;
 }) {
   const trimmedDisplay = typeof displayName === "string" ? displayName.trim() : "";
   const cleanDisplayName = sanitizeStatutoryField(
@@ -808,8 +810,8 @@ export function BrokerStatutoryFooter({
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-bold text-[#0F172A]">중개사무소 법정 표시사항</p>
         {statutory.officeRegNumber && (
-          <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-sm font-bold text-emerald-900">
-            공인중개사
+          <span className="rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 text-sm font-bold text-slate-700">
+            등록번호 표시
           </span>
         )}
       </div>
@@ -844,7 +846,9 @@ export function BrokerStatutoryFooter({
         )}
       </div>
       <p className="mt-2.5 border-t border-slate-100 pt-2 text-sm text-[#374151]">
-        본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다. 거래 전 전문가와 확인하시기 바랍니다.
+        {hasFeaturedDeals
+          ? "(광고) 본 추천 매물은 구독 고객 대상 주소 보호 요약 안내이며, 상세 소재지·면적·사용승인일 등 법정 명시사항은 IM 열람 시 제공됩니다 · 수신거부는 작성 중개사 연락처로 요청하실 수 있습니다."
+          : "(광고) 중개사무소에서 보내드리는 부동산뉴스입니다 · 시황 정보 제공용 · 수신거부 및 문의는 위 연락처로 요청하실 수 있습니다."}
       </p>
       </div>
     </section>

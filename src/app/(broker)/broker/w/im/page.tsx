@@ -21,6 +21,7 @@ import { UndoToastProvider, useUndoToast } from "@/components/workspace/UndoConf
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import {
+  formatImDisclosureScopeLabel,
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
@@ -3648,6 +3649,7 @@ function ImWorkspaceInner() {
                 totalDepositManwon,
                 rentRollCount: reqRentRoll.length,
                 photoCount: syncedPhotos.length,
+                disclosurePolicy: { ...disclosurePolicy },
                 publishedAt: generatedAtIso,
               }
             : undefined;
@@ -4329,6 +4331,22 @@ function ImWorkspaceInner() {
         draftValue: `${photoEntries.length}장`,
       });
     }
+    if (base.disclosurePolicy) {
+      const bp = resolveImDisclosurePolicy(base.disclosurePolicy);
+      const dp = resolveImDisclosurePolicy(disclosurePolicy);
+      if (
+        bp.hideAddressDetail !== dp.hideAddressDetail ||
+        bp.hideBuildingName !== dp.hideBuildingName ||
+        bp.hideTenantNames !== dp.hideTenantNames ||
+        bp.hideOwnerContact !== dp.hideOwnerContact
+      ) {
+        diffs.push({
+          label: "공개 범위",
+          liveValue: formatImDisclosureScopeLabel(bp),
+          draftValue: formatImDisclosureScopeLabel(dp),
+        });
+      }
+    }
     return diffs;
   }, [
     currentItem,
@@ -4340,6 +4358,7 @@ function ImWorkspaceInner() {
     calculatedYield,
     rentRoll.length,
     photoEntries.length,
+    disclosurePolicy,
   ]);
 
   const rentRollSlideNo = useMemo(
@@ -4879,7 +4898,7 @@ function ImWorkspaceInner() {
                     type="button"
                     data-testid="im-mobile-step-primary-btn"
                     onClick={cfg.onClick}
-                    className="w-full min-h-[56px] px-[14px] py-[10px] rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[15px] font-bold transition-colors cursor-pointer whitespace-nowrap truncate"
+                    className="w-full min-h-[56px] px-[14px] py-[10px] rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-base font-bold transition-colors cursor-pointer whitespace-nowrap truncate"
                   >
                     {cfg.label}
                   </button>

@@ -304,7 +304,8 @@ describe('Layer B · 뉴스레터 8대 골든 × 4종 산출물 콘텐츠 적합
     expect(ogModel).not.toBeNull();
     // 크로스-패리티: 제목, 월간 주기 문구, 5대 법정 표기, (광고), 지번 동단위 마스킹
     expect(viewerHtml).toContain('11월 강남·서초 중소형 빌딩 월간 자산관리 리포트');
-    expect(viewerHtml).toContain('CREDEAL 안심 매거진 · 공적장부 교차검증');
+    expect(viewerHtml).toContain('크리딜로 만든 부동산뉴스');
+    expect(viewerHtml).not.toContain('공적장부 교차검증');
     expect(email.subject).toContain('(광고)');
     expect(email.subject).toContain('11월 강남·서초 중소형 빌딩 월간 자산관리 리포트');
     expect(email.html).toContain('월간 부동산 브리핑');
@@ -428,7 +429,7 @@ describe('Layer B · 뉴스레터 8대 골든 × 4종 산출물 콘텐츠 적합
     });
 
     // 무매물 + 공공 DB 차트 없음 → "공적장부 교차검증" 절대 미노출
-    expect(viewerHtml).toContain('CREDEAL 안심 매거진');
+    expect(viewerHtml).toContain('크리딜로 만든 부동산뉴스');
     expect(viewerHtml).not.toContain('공적장부 교차검증');
     expect(email.html).toContain('일간 부동산 브리핑');
     expect(email.html).not.toContain('이번 호 주목 매물');

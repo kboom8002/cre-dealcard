@@ -768,7 +768,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           return;
         }
         if (!res.ok) {
-          setLoadError("고객 소통함 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
+          setLoadError("고객 소통 목록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
           return;
         }
         const data = await res.json().catch(() => null);
@@ -776,7 +776,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           return;
         }
         if (!data) {
-          setLoadError("고객 소통함 응답을 처리하지 못했습니다. 다시 시도해 주세요.");
+          setLoadError("고객 소통 응답을 처리하지 못했습니다. 다시 시도해 주세요.");
           return;
         }
         setLoadError(null);
@@ -961,7 +961,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         }
       } catch {
         if (reqSeq === listFetchSeqRef.current) {
-          setLoadError("서버에 연결할 수 없어 고객 소통함을 불러오지 못했습니다. 다시 시도해 주세요.");
+          setLoadError("서버에 연결할 수 없어 고객 소통을 불러오지 못했습니다. 다시 시도해 주세요.");
         }
       } finally {
         if (reqSeq === listFetchSeqRef.current) {
@@ -4161,7 +4161,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         onImported={async (res) => {
           await refreshInboxFromServer({ switchToAllOnImport: true });
           showUndoToast({
-            message: `명단 ${res.importedCount + res.updatedCount}건을 고객 소통함에 등록했습니다.`,
+            message: `명단 ${res.importedCount + res.updatedCount}건을 고객 소통에 등록했습니다.`,
             variant: "success",
           });
         }}
@@ -4236,7 +4236,7 @@ export default function InboxWorkspacePage(props: InboxWorkspacePageProps = {}) 
       <Suspense
         fallback={
           <div className="p-8 text-center text-base text-slate-500">
-            고객 소통함을 불러오는 중...
+            고객 소통을 불러오는 중...
           </div>
         }
       >

@@ -181,36 +181,40 @@ export function PreviewInlineEditableText({
           className={`w-full rounded-lg border-2 border-slate-700 bg-white p-2.5 text-base font-medium leading-relaxed text-slate-900 shadow-xs focus:outline-none resize-y ${inputClassName}`}
         />
       )}
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
-        {canRestoreBaseline && (
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="min-w-0">
+          {canRestoreBaseline ? (
+            <button
+              type="button"
+              data-testid={testId ? `${testId}-restore-btn` : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => commitDraft(baselineText)}
+              className="min-h-[44px] whitespace-nowrap rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700 cursor-pointer"
+            >
+              AI 원문 복원
+            </button>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 ml-auto">
           <button
             type="button"
-            data-testid={testId ? `${testId}-restore-btn` : undefined}
+            data-testid={testId ? `${testId}-cancel-btn` : undefined}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => commitDraft(baselineText)}
-            className="min-h-[44px] rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700 cursor-pointer"
+            onClick={cancelEdit}
+            className="min-h-[44px] whitespace-nowrap rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1 text-sm font-bold text-slate-700 cursor-pointer"
           >
-            AI 원문 복원
+            취소
           </button>
-        )}
-        <button
-          type="button"
-          data-testid={testId ? `${testId}-cancel-btn` : undefined}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={cancelEdit}
-          className="min-h-[44px] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1 text-sm font-bold text-slate-700 cursor-pointer"
-        >
-          취소
-        </button>
-        <button
-          type="button"
-          data-testid={testId ? `${testId}-save-btn` : undefined}
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => commitDraft(draft)}
-          className="min-h-[44px] rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-1 text-sm font-bold text-white cursor-pointer"
-        >
-          적용
-        </button>
+          <button
+            type="button"
+            data-testid={testId ? `${testId}-save-btn` : undefined}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => commitDraft(draft)}
+            className="min-h-[44px] whitespace-nowrap rounded-lg bg-slate-900 hover:bg-slate-800 px-3.5 py-1 text-sm font-bold text-white cursor-pointer"
+          >
+            적용
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -111,28 +111,65 @@ async function wipePersonaCreatedData(
     .maybeSingle();
   const brokerKeys = Array.from(new Set([userId, bpRow?.slug].filter(Boolean))) as string[];
 
-  const [{ data: bldLite }, { data: bldMain }] = await Promise.all([
-    sb.from('building_ssot_lite').select('id').eq('owner_id', userId),
-    sb.from('buildings').select('id').eq('owner_id', userId),
-  ]);
+  const [{ data: bldLite }, { data: bldMain }, { data: wsRows }, { data: edRowsByUser }, { data: edRowsByKey }] =
+    await Promise.all([
+      sb.from('building_ssot_lite').select('id').eq('owner_id', userId),
+      sb.from('buildings').select('id').eq('owner_id', userId),
+      sb.from('workspace_items').select('id, building_id, legacy_id').eq('owner_id', userId),
+      sb.from('magazine_editions').select('id').eq('broker_user_id', userId),
+      brokerKeys.length > 0
+        ? sb.from('magazine_editions').select('id').in('broker_id', brokerKeys)
+        : Promise.resolve({ data: [] as Array<{ id: string }> }),
+    ]);
   const bldIds = Array.from(
-    new Set([...(bldLite || []).map((r) => r.id), ...(bldMain || []).map((r) => r.id)].filter(Boolean)),
+    new Set(
+      [
+        ...(bldLite || []).map((r) => r.id),
+        ...(bldMain || []).map((r) => r.id),
+        ...(wsRows || []).flatMap((r: any) => [r.building_id, r.legacy_id, r.id]),
+      ].filter(Boolean),
+    ),
   );
+  const edIds = Array.from(
+    new Set([...(edRowsByUser || []).map((r) => r.id), ...(edRowsByKey || []).map((r) => r.id)].filter(Boolean)),
+  );
+  const ownedEntityIds = Array.from(new Set([...bldIds, ...edIds, ...brokerKeys].filter(Boolean)));
 
   if (bldIds.length > 0) {
     await sb.from('im_share_links').delete().in('building_id', bldIds);
     await sb.from('im_pro_grants').delete().in('building_id', bldIds);
     await sb.from('gate_requests').delete().in('building_id', bldIds);
+    await sb.from('im_inquiry_requests').delete().in('building_id', bldIds);
     await sb.from('document_objects').delete().in('building_id', bldIds);
+    const { data: tcRows } = await sb.from('teaser_configs').select('id').in('building_id', bldIds);
+    const tcIds = (tcRows || []).map((r: any) => r.id).filter(Boolean);
+    if (tcIds.length > 0) {
+      await sb.from('teaser_events').delete().in('teaser_config_id', tcIds);
+    }
+    await sb.from('teaser_configs').delete().in('building_id', bldIds);
+    for (const bid of bldIds) {
+      await sb.from('activity_events').delete().eq('metadata->>building_id', bid);
+    }
+  }
+  if (ownedEntityIds.length > 0) {
+    await sb.from('activity_events').delete().in('entity_id', ownedEntityIds);
   }
   await sb.from('im_share_links').delete().eq('broker_id', userId);
   await sb.from('gate_requests').delete().eq('requester_id', userId);
+  await sb.from('im_inquiry_requests').delete().eq('broker_user_id', userId);
+  await sb.from('broker_clients').delete().eq('broker_id', userId);
+  await sb.from('in_app_notifications').delete().eq('user_id', userId);
+  await sb.from('ai_revision_diffs').delete().eq('broker_id', userId);
   await sb.from('magazine_issues').delete().in('broker_id', brokerKeys);
   await sb.from('magazine_editions').delete().in('broker_id', brokerKeys);
   await sb.from('magazine_editions').delete().eq('broker_user_id', userId);
   await sb.from('magazine_subscribers').delete().in('broker_id', brokerKeys);
   await sb.from('workspace_items').delete().eq('owner_id', userId);
-  await sb.from('activity_events').delete().or(`actor_id.eq.${userId},broker_id.eq.${userId}`);
+  await sb.from('activity_events').delete().eq('actor_id', userId);
+  await sb.from('activity_events').delete().eq('metadata->>broker_id', userId);
+  for (const bk of brokerKeys) {
+    await sb.from('activity_events').delete().eq('metadata->>broker_id', bk);
+  }
   await sb.from('broker_memos').delete().eq('user_id', userId);
   await sb.from('building_ssot_lite').delete().eq('owner_id', userId);
   await sb.from('buildings').delete().eq('owner_id', userId);
@@ -143,15 +180,24 @@ async function wipePersonaCreatedData(
     await sb.auth.admin.deleteUser(userId);
   }
 
-  const [rWs, rBld, rEd, rBp, rPr] = await Promise.all([
+  const [rWs, rBld, rEd, rCli, rInq, rAct, rBp, rPr] = await Promise.all([
     sb.from('workspace_items').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
     sb.from('building_ssot_lite').select('id', { count: 'exact', head: true }).eq('owner_id', userId),
     sb.from('magazine_editions').select('id', { count: 'exact', head: true }).eq('broker_user_id', userId),
+    sb.from('broker_clients').select('id', { count: 'exact', head: true }).eq('broker_id', userId),
+    sb.from('im_inquiry_requests').select('id', { count: 'exact', head: true }).eq('broker_user_id', userId),
+    sb.from('activity_events').select('id', { count: 'exact', head: true }).or(`actor_id.eq.${userId},metadata->>broker_id.eq.${userId}`),
     sb.from('broker_profiles').select('user_id', { count: 'exact', head: true }).eq('user_id', userId),
     sb.from('profiles').select('id', { count: 'exact', head: true }).eq('id', userId),
   ]);
 
-  const dataResidual = (rWs.count || 0) + (rBld.count || 0) + (rEd.count || 0);
+  const dataResidual =
+    (rWs.count || 0) +
+    (rBld.count || 0) +
+    (rEd.count || 0) +
+    (rCli.count || 0) +
+    (rInq.count || 0) +
+    (rAct.count || 0);
   if (opts.deleteProfileAndAuth) {
     return dataResidual + (rBp.count || 0) + (rPr.count || 0);
   }

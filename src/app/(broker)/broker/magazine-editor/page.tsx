@@ -1217,6 +1217,7 @@ function MagazineEditorWorkspace() {
         onSelectSendStep={() => s.handleSelectStep("send")}
         onSendSelected={(opts) => void dispatch.handleSendSelected(opts)}
         onPublishWebOnly={() => void dispatch.handlePublishWebOnly()}
+        onCopyLink={() => void dispatch.handleCopyLink()}
         onOpenConflictCompare={openConflictCompareModal}
       />
     </div>
@@ -1614,17 +1615,20 @@ function MagazineEditorWorkspace() {
             role="dialog"
             aria-modal="true"
             aria-label="웹 공개 확인"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4"
           >
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl space-y-4">
-              <h2 className="text-lg font-extrabold text-slate-900">
+            <div
+              data-theme-lock="dark"
+              className="w-full max-w-md rounded-2xl border border-slate-700 bg-[#0F172A] p-5 shadow-2xl space-y-4 text-white"
+            >
+              <h2 className="text-lg font-extrabold text-white">
                 {isStaleDailyConfirm
                   ? "오늘 날짜가 아닙니다 — 그대로 보내시겠어요?"
                   : dispatch.pendingPublishConfirm.isRepublishDirty
                     ? "수정한 내용을 공개본에 반영할까요?"
                     : "웹에 공개할까요?"}
               </h2>
-              <p className="text-sm font-medium text-slate-700 leading-relaxed break-keep">
+              <p className="text-sm font-medium text-slate-200 leading-relaxed break-keep">
                 {isStaleDailyConfirm
                   ? `현재 일간호 기준일은 ${s.issueDateStr}이며 오늘은 ${todayDate}입니다. 오늘 날짜로 맞춰 공개·공유하거나 기존 날짜 그대로 전달할 수 있습니다.`
                   : "링크를 아는 사람이 볼 수 있습니다. 이메일은 발송되지 않습니다."}
@@ -1636,7 +1640,7 @@ function MagazineEditorWorkspace() {
                     data-testid="w04-publish-confirm-today-btn"
                     disabled={dispatch.sending}
                     onClick={() => void dispatch.confirmPendingPublish({ refreshPublishDate: true })}
-                    className="inline-flex min-h-[52px] w-full items-center justify-center rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[52px] w-full items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
                   >
                     {dispatch.sending ? "처리 중…" : `오늘 날짜(${todayDate})로 맞춰 공유 (권장)`}
                   </button>
@@ -1645,7 +1649,7 @@ function MagazineEditorWorkspace() {
                     data-testid="w04-publish-confirm-submit-btn"
                     disabled={dispatch.sending}
                     onClick={() => void dispatch.confirmPendingPublish({ refreshPublishDate: false })}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 px-4 py-2 text-sm font-bold text-slate-900 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[46px] w-full items-center justify-center rounded-lg border border-slate-600 bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-bold text-slate-100 disabled:opacity-50 cursor-pointer"
                   >
                     기존 날짜({s.issueDateStr}) 그대로 공유
                   </button>
@@ -1653,7 +1657,7 @@ function MagazineEditorWorkspace() {
                     type="button"
                     data-testid="w04-publish-confirm-cancel-btn"
                     onClick={dispatch.cancelPendingPublish}
-                    className="min-h-[44px] w-full rounded-lg border border-transparent bg-white px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    className="min-h-[44px] w-full rounded-lg border border-transparent bg-transparent px-4 py-2 text-sm font-bold text-slate-300 hover:bg-slate-800 cursor-pointer"
                   >
                     취소
                   </button>
@@ -1664,7 +1668,7 @@ function MagazineEditorWorkspace() {
                     type="button"
                     data-testid="w04-publish-confirm-cancel-btn"
                     onClick={dispatch.cancelPendingPublish}
-                    className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="min-h-[44px] rounded-lg border border-slate-600 bg-slate-800 px-4 py-2 text-sm font-bold text-slate-100 hover:bg-slate-700 cursor-pointer"
                   >
                     취소
                   </button>
@@ -1673,7 +1677,7 @@ function MagazineEditorWorkspace() {
                     data-testid="w04-publish-confirm-submit-btn"
                     disabled={dispatch.sending}
                     onClick={() => void dispatch.confirmPendingPublish()}
-                    className="inline-flex min-h-[56px] items-center justify-center rounded-lg bg-[#1E40AF] hover:bg-[#1E3A8A] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
+                    className="inline-flex min-h-[56px] items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-5 py-2.5 text-base font-extrabold text-white disabled:opacity-50 cursor-pointer"
                   >
                     {dispatch.sending ? "공개 중…" : "웹에만 공개하기"}
                   </button>

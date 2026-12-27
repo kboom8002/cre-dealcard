@@ -893,15 +893,12 @@ export function PreSendConfirmationSheet({
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span>
-                    현재 고객에게 보이는 판 · 고객 공개 중
-                    {typeof effectivePublishedSummary.version === 'number'
-                      ? ` (v${effectivePublishedSummary.version})`
-                      : ''}
+                    현재 고객 공개 중
                     {hasAreaBlock
                       ? ' · 수정본 면적 확인 필요'
                       : effectivePublishedSummary.hasUnpublishedEdits
                       ? ' · 수정 중인 초안 반영 전'
-                      : ' · 최신 판 반영'}
+                      : ' · 최신 공개본'}
                   </span>
                   {effectivePublishedSummary.publishedAt && (
                     <span className="text-sm font-semibold opacity-80">
@@ -987,7 +984,7 @@ export function PreSendConfirmationSheet({
                     <div className="space-y-1">
                       <label
                         htmlFor="presend-inline-reg-input"
-                        className={inlineStatShowAll ? 'block text-sm font-bold text-slate-200' : 'sr-only'}
+                        className="block text-sm font-bold text-slate-200"
                       >
                         중개사무소 등록번호
                       </label>
@@ -1059,13 +1056,13 @@ export function PreSendConfirmationSheet({
                   data-testid="presend-inline-statutory-save-btn"
                   className="w-full min-h-[56px] rounded-[12px] bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 px-5 py-2.5 text-base font-extrabold text-white transition cursor-pointer"
                 >
-                  {inlineStatSaving ? '저장 중…' : '저장 후 검수'}
+                  {inlineStatSaving ? '저장 중…' : '저장 후 확인'}
                 </button>
               </form>
             ) : isAllValid ? (
               <span>공개 전 확인</span>
             ) : (
-              <span>저장 후 검수 대기</span>
+              <span>필수 항목 확인</span>
             )}
           </div>
 
@@ -1186,128 +1183,7 @@ export function PreSendConfirmationSheet({
             </div>
           )}
 
-          {/* 3 Clear Preview Blocks (COMMON-08): 1. 카톡 말풍선 / 2. 복사될 요약문+상세 / 3. 숨기는 비공개 정보 */}
-          <div className="space-y-4">
-            <div data-testid="presend-block-bubble" className="space-y-1.5">
-              <p className="text-sm font-extrabold text-slate-100">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
-              {effectivePublishedSummary.hasUnpublishedEdits && (
-                <p
-                  data-testid="presend-unpublished-diff-note"
-                  className="rounded-lg border border-amber-600/70 bg-amber-950/70 px-3 py-1.5 text-sm font-bold text-amber-100 break-keep"
-                >
-                  아직 반영 전 수정본입니다. 아래 전달·복사를 누르면 고객 화면에도 똑같이 반영됩니다.
-                </p>
-              )}
-              <div
-                data-theme-lock="dark"
-                className="rounded-2xl overflow-hidden border border-slate-700 bg-[#0F172A] text-white shadow-sm"
-              >
-                <div className="h-1.5 bg-gradient-to-r from-[#D4A853] via-[#F3EBDA] to-[#B98A2E]" />
-                <div className="grid grid-cols-2 border-b border-slate-700/80">
-                  <div className="min-w-0 p-3.5 border-r border-slate-700/80 text-center">
-                    <p className="text-sm font-bold text-slate-300">{TERMS.regionLabel}</p>
-                    <p className="text-lg font-extrabold text-white mt-0.5 break-keep">
-                      {resolvedRegion || '—'}
-                    </p>
-                  </div>
-                  <div className="min-w-0 p-3.5 text-center">
-                    <p className="text-sm font-bold text-slate-300">{TERMS.useLabel}</p>
-                    <p className="text-lg font-extrabold text-sky-300 mt-0.5 break-keep">
-                      {resolvedUse || '—'}
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2">
-                  <div
-                    data-testid="presend-area-chip"
-                    className="min-w-0 p-3.5 text-center border-r border-slate-700/80"
-                  >
-                    <p className="text-sm font-bold text-slate-300">{areaCellLabel}</p>
-                    <p
-                      className={`text-lg font-extrabold mt-0.5 leading-snug tabular-nums break-keep ${
-                        resolvedArea ? 'text-white' : 'text-slate-400'
-                      }`}
-                    >
-                      {resolvedArea ? (
-                        areaParts.secondaryLine ? (
-                          <>
-                            <span className="block sm:inline">{areaParts.primaryLine}</span>{' '}
-                            <span className="block sm:inline">{areaParts.secondaryLine}</span>
-                          </>
-                        ) : (
-                          resolvedArea
-                        )
-                      ) : (
-                        '— (미입력)'
-                      )}
-                    </p>
-                  </div>
-                  <div className="min-w-0 p-3.5 text-center">
-                    <p className="text-sm font-bold text-slate-300">{TERMS.priceLabel}</p>
-                    <p className="text-lg font-extrabold text-[#F3D28B] mt-0.5 tabular-nums break-keep whitespace-nowrap">
-                      {resolvedPriceBand || '—'}
-                    </p>
-                  </div>
-                </div>
-                <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200" style={{ color: '#0F172A' }}>
-                  <DealCardLineText
-                    text={headlineDisplay}
-                    preRepaired
-                    className="text-base font-extrabold"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div
-              data-testid="presend-block-summary"
-              className="rounded-2xl border border-slate-700 bg-[#1E293B] p-3.5 space-y-2"
-            >
-              <p className="text-sm font-extrabold text-slate-100">2. 복사될 요약문 + 받는 화면 상세</p>
-              {resolvedPoints.length > 0 ? (
-                <ul className="space-y-1 text-sm font-medium text-slate-200">
-                  {resolvedPoints.map((pt, idx) => (
-                    <li key={idx} className="break-keep">
-                      {idx + 1}. {pt}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-slate-300">장점 3줄이 아직 비어 있습니다.</p>
-              )}
-            </div>
-
-            <div
-              data-testid="presend-block-private"
-              className="rounded-2xl border border-emerald-700/60 bg-emerald-950/60 p-3.5 space-y-2 text-sm text-emerald-100"
-            >
-              <p className="font-extrabold">
-                3. 비공개 제외 항목{redactedMemoTokens.length > 0 ? ` (${redactedMemoTokens.length}건)` : ''}
-              </p>
-              {redactedMemoTokens.length > 0 ? (
-                <div
-                  data-testid="presend-redacted-token-chips"
-                  className="flex flex-wrap gap-1.5 pt-0.5"
-                >
-                  {redactedMemoTokens.map((tok, idx) => (
-                    <span
-                      key={`${tok}-${idx}`}
-                      className="inline-flex items-center gap-1 rounded-full border border-emerald-600/70 bg-emerald-900/60 px-2.5 py-0.5 text-sm font-bold text-emerald-100"
-                    >
-                      <span aria-hidden="true">🔒</span>
-                      <span>{tok}</span>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="font-medium break-keep">
-                  번지·건물명·소유주 연락처·임차 상호·내 메모 비노출
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Consolidated Pre-Send Check Summary (replaces multi-card alert stacking) */}
+          {/* F-12: Consolidated Pre-Send Check Summary hoisted to TOP of Airlock so missing-price / blocker reasons and [입력칸으로 이동] appear on the very first screen without scrolling */}
           {(() => {
             const hasPriceConflict = readiness.priceConflicts.length > 0;
             const hasPriceBandError = !readiness.priceBandValid;
@@ -1522,6 +1398,127 @@ export function PreSendConfirmationSheet({
             );
           })()}
 
+          {/* 3 Clear Preview Blocks (COMMON-08): 1. 카톡 말풍선 / 2. 복사될 요약문+상세 / 3. 숨기는 비공개 정보 */}
+          <div className="space-y-4">
+            <div data-testid="presend-block-bubble" className="space-y-1.5">
+              <p className="text-sm font-extrabold text-slate-100">1. 카톡 말풍선 (썸네일 · 한 줄 제목)</p>
+              {effectivePublishedSummary.hasUnpublishedEdits && (
+                <p
+                  data-testid="presend-unpublished-diff-note"
+                  className="rounded-lg border border-amber-600/70 bg-amber-950/70 px-3 py-1.5 text-sm font-bold text-amber-100 break-keep"
+                >
+                  아직 반영 전 수정본입니다. 아래 전달·복사를 누르면 고객 화면에도 똑같이 반영됩니다.
+                </p>
+              )}
+              <div
+                data-theme-lock="dark"
+                className="rounded-2xl overflow-hidden border border-slate-700 bg-[#0F172A] text-white shadow-sm"
+              >
+                <div className="h-1.5 bg-gradient-to-r from-[#D4A853] via-[#F3EBDA] to-[#B98A2E]" />
+                <div className="grid grid-cols-2 border-b border-slate-700/80">
+                  <div className="min-w-0 p-3.5 border-r border-slate-700/80 text-center">
+                    <p className="text-sm font-bold text-slate-300">{TERMS.regionLabel}</p>
+                    <p className="text-lg font-extrabold text-white mt-0.5 break-keep">
+                      {resolvedRegion || '—'}
+                    </p>
+                  </div>
+                  <div className="min-w-0 p-3.5 text-center">
+                    <p className="text-sm font-bold text-slate-300">{TERMS.useLabel}</p>
+                    <p className="text-lg font-extrabold text-sky-300 mt-0.5 break-keep">
+                      {resolvedUse || '—'}
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2">
+                  <div
+                    data-testid="presend-area-chip"
+                    className="min-w-0 p-3.5 text-center border-r border-slate-700/80"
+                  >
+                    <p className="text-sm font-bold text-slate-300">{areaCellLabel}</p>
+                    <p
+                      className={`text-lg font-extrabold mt-0.5 leading-snug tabular-nums break-keep ${
+                        resolvedArea ? 'text-white' : 'text-slate-400'
+                      }`}
+                    >
+                      {resolvedArea ? (
+                        areaParts.secondaryLine ? (
+                          <>
+                            <span className="block sm:inline">{areaParts.primaryLine}</span>{' '}
+                            <span className="block sm:inline">{areaParts.secondaryLine}</span>
+                          </>
+                        ) : (
+                          resolvedArea
+                        )
+                      ) : (
+                        '— (미입력)'
+                      )}
+                    </p>
+                  </div>
+                  <div className="min-w-0 p-3.5 text-center">
+                    <p className="text-sm font-bold text-slate-300">{TERMS.priceLabel}</p>
+                    <p className="text-lg font-extrabold text-[#F3D28B] mt-0.5 tabular-nums break-keep whitespace-nowrap">
+                      {resolvedPriceBand || '—'}
+                    </p>
+                  </div>
+                </div>
+                <div className="bg-white text-slate-900 px-4 py-3 border-t border-slate-200" style={{ color: '#0F172A' }}>
+                  <DealCardLineText
+                    text={headlineDisplay}
+                    preRepaired
+                    className="text-base font-extrabold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div
+              data-testid="presend-block-summary"
+              className="rounded-2xl border border-slate-700 bg-[#1E293B] p-3.5 space-y-2"
+            >
+              <p className="text-sm font-extrabold text-slate-100">2. 복사될 요약문 + 받는 화면 상세</p>
+              {resolvedPoints.length > 0 ? (
+                <ul className="space-y-1 text-sm font-medium text-slate-200">
+                  {resolvedPoints.map((pt, idx) => (
+                    <li key={idx} className="break-keep">
+                      {idx + 1}. {pt}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-slate-300">장점 3줄이 아직 비어 있습니다.</p>
+              )}
+            </div>
+
+            <div
+              data-testid="presend-block-private"
+              className="rounded-2xl border border-emerald-700/60 bg-emerald-950/60 p-3.5 space-y-2 text-sm text-emerald-100"
+            >
+              <p className="font-extrabold">
+                3. 비공개 제외 항목{redactedMemoTokens.length > 0 ? ` (${redactedMemoTokens.length}건)` : ''}
+              </p>
+              {redactedMemoTokens.length > 0 ? (
+                <div
+                  data-testid="presend-redacted-token-chips"
+                  className="flex flex-wrap gap-1.5 pt-0.5"
+                >
+                  {redactedMemoTokens.map((tok, idx) => (
+                    <span
+                      key={`${tok}-${idx}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-600/70 bg-emerald-900/60 px-2.5 py-0.5 text-sm font-bold text-emerald-100"
+                    >
+                      <span aria-hidden="true">🔒</span>
+                      <span>{tok}</span>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="font-medium break-keep">
+                  번지·건물명·소유주 연락처·임차 상호·내 메모 비노출
+                </p>
+              )}
+            </div>
+          </div>
+
           {saveStepState === 'flushing' && (
             <p className="text-sm font-semibold text-slate-300" role="status">
               변경 내용을 저장하고 있어요…
@@ -1680,11 +1677,6 @@ export function PreSendConfirmationSheet({
                   ? '공개 링크 복사'
                   : '공개 후 링크 복사'}
               </span>
-              {effectivePublishedSummary.isPublished && (
-                <span className="rounded-[4px] bg-white/15 px-1.5 py-0.5 text-sm font-bold">
-                  v{publishedVersion}
-                </span>
-              )}
             </button>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

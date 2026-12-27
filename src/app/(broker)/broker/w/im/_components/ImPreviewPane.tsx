@@ -444,6 +444,8 @@ export function ImPreviewPane({
               >
                 {onInlineChangeCoverTitle ? (
                   <PreviewInlineEditableText
+                    as="div"
+                    displayClassName="block w-full"
                     value={
                       (askingPriceManwon > 0
                         ? maskedCoverTitle.replace(/\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g, "").trim()
@@ -797,7 +799,7 @@ export function ImPreviewPane({
                     <tr>
                       <th className="py-1.5 px-2">층</th>
                       <th className="py-1.5 px-2">
-                        {resolvedDisclosure.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                        {resolvedDisclosure.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종"}
                       </th>
                       <th className="py-1.5 px-2 text-right">보증금/월세(만)</th>
                     </tr>
@@ -888,7 +890,7 @@ export function ImPreviewPane({
                       <tr>
                         <th className="py-1.5 px-2">층</th>
                         <th className="py-1.5 px-2">
-                          {resolvedDisclosure.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종 (상호 공개)"}
+                          {resolvedDisclosure.hideTenantNames ? "업종 (상호 비공개)" : "임차인·업종"}
                         </th>
                         <th className="py-1.5 px-2 text-right">보증금/월세(만)</th>
                       </tr>
@@ -941,7 +943,7 @@ export function ImPreviewPane({
                   </strong>
                 </div>
                 <div className="flex justify-between font-extrabold text-[#065F46] pt-1 border-t border-emerald-200/80">
-                  <span>현행 임대수익률 (보증금 차감 실투자금 기준)</span>
+                  <span>실투자 수익률</span>
                   <span>
                     {calculatedYield > 0
                       ? `${calculatedYield.toFixed(2)}%`

@@ -29,6 +29,8 @@ interface SubscribeCardProps {
   variant?: 'full' | 'minimal';
   /** 발행 주기 (없으면 중립 '부동산 소식지' / '이번 호' 문구 사용) */
   cadence?: 'daily' | 'weekly' | 'monthly';
+  /** 이메일 자동 발송 스위치(MAGAZINE_SEND_ENABLED) 활성 여부 — 비활성 시 '즉시 자동 발송' 약속을 숨긴다 */
+  autoEmailEnabled?: boolean;
 }
 
 /** 채널 토글 라벨: '둘 다' 로 통일 (T2-20). 이모지 없는 짧은 CTA. */
@@ -68,6 +70,7 @@ export function SubscribeCard({
   brokerPhone,
   variant,
   cadence,
+  autoEmailEnabled = true,
 }: SubscribeCardProps) {
   const safeButtonBg = resolveAccessibleButtonBg(accentColor);
   const effectiveVariant = variant ?? (source === 'magazine' ? 'minimal' : 'full');
@@ -243,7 +246,7 @@ export function SubscribeCard({
         : cadence === 'monthly'
           ? '매월 '
           : '';
-  const publicationTitle = cadenceLabel ? `${cadenceLabel} 매거진` : '부동산 소식지';
+  const publicationTitle = cadenceLabel ? `${cadenceLabel} 부동산뉴스` : '부동산뉴스';
   const sendScheduleLabel =
     cadence === 'daily'
       ? '매일 아침'
@@ -253,8 +256,13 @@ export function SubscribeCard({
             ? '매월 정기적으로'
             : '새 호 공개 시마다';
 
-  const channelHelperText =
-    channel === 'email'
+  const channelHelperText = !autoEmailEnabled
+    ? channel === 'email'
+      ? '이메일 주소를 남겨주시면 새 호 공개 시 담당 중개사무소에서 확인 후 보내드립니다.'
+      : channel === 'kakao'
+        ? '휴대폰 번호를 남겨주시면 새 호 공개 시 담당 중개사무소에서 확인 후 안내해 드립니다.'
+        : '연락처를 남겨주시면 새 호 공개 시 담당 중개사무소에서 확인 후 안내해 드립니다.'
+    : channel === 'email'
       ? `이메일로 신청하시면 확인 링크 클릭 즉시 ${cadenceAdv}자동 발송됩니다.`
       : channel === 'kakao'
         ? '휴대폰 번호 신청 시 담당 중개사가 확인 후 안내해 드리며, 이메일을 함께 등록하시면 즉시 자동 구독됩니다.'
@@ -640,10 +648,14 @@ export function SubscribeCard({
         >
           <div className="space-y-1.5">
             <h3 className="text-[18px] sm:text-[19px] font-extrabold text-slate-900 leading-snug break-keep">
-              🎉 구독 신청이 접수되었습니다! (이메일을 함께 남겨주시면 {cadenceAdv}공개 즉시 자동 발송됩니다)
+              {autoEmailEnabled
+                ? `🎉 구독 신청이 접수되었습니다! (이메일을 함께 남겨주시면 ${cadenceAdv}공개 즉시 자동 발송됩니다)`
+                : '🎉 구독 신청이 접수되었습니다! (이메일을 함께 남겨주시면 새 호 공개 시 확인 후 보내드립니다)'}
             </h3>
             <p className="text-[15px] leading-relaxed text-emerald-900 break-keep">
-              전화번호로 신청이 안전하게 완료되었습니다. 이메일 주소를 함께 남겨주시면 {cadenceAdv}공개 즉시 기다림 없이 자동으로 전달됩니다.
+              {autoEmailEnabled
+                ? `전화번호로 신청이 안전하게 완료되었습니다. 이메일 주소를 함께 남겨주시면 ${cadenceAdv}공개 즉시 기다림 없이 자동으로 전달됩니다.`
+                : '전화번호로 신청이 안전하게 완료되었습니다. 이메일 주소를 함께 남겨주시면 담당 중개사무소에서 새 호 공개 시 확인 후 보내드립니다.'}
             </p>
           </div>
           {done.notice && (
@@ -675,7 +687,7 @@ export function SubscribeCard({
               type="submit"
               className="w-full min-h-[52px] rounded-xl bg-emerald-700 hover:bg-emerald-800 px-4 py-3 text-[17px] font-bold text-white shadow-sm transition-colors"
             >
-              📧 이메일 함께 등록하고 자동 발송 받기
+              {autoEmailEnabled ? '📧 이메일 함께 등록하고 자동 발송 받기' : '📧 이메일 주소 함께 등록하기'}
             </button>
           </form>
           <PhoneActionButton

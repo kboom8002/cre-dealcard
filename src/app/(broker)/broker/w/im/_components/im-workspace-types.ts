@@ -1809,14 +1809,11 @@ export function buildBasicImSlides(params: {
     no: "표지",
     unitId: "im-unit-cover",
     title: "표지",
-    summary: titleAlreadyHasRegion
-      ? publicSlideCoverTitle
-      : `${publicSlideCoverTitle || "매물"} · ${maskedSlideAddress || "주소 미입력"}`,
-    metric: `${
+    summary: publicSlideCoverTitle || maskedSlideAddress || "매물 제안서",
+    metric:
       askingPriceManwon > 0
         ? formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")
-        : "가격 미입력"
-    } (${postureKoreanLabel})`,
+        : "가격 협의",
   };
 
   return [

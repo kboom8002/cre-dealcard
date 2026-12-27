@@ -693,7 +693,7 @@ export function bandPublicSpecClauseForBlindCard(
       return `${normLabel}${particle ?? ""} ${eokStr}억원대`;
     },
   );
-  const depMatch = c.match(/보증금\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))(?!(?:\s*원)?\s*(?:대|이상|내외|수준|선))(?:\s*원)?/);
+  const depMatch = c.match(/(?:보증금|(?<![가-힣])보)\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))(?!(?:\s*원)?\s*(?:대|이상|내외|수준|선))(?:\s*원)?/);
   const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세|월)\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만))(?!(?:\s*[\d,]*\s*(?:천|만)|\s*(?:원)?\s*(?:원?대|이상|내외|수준|선)))(?:\s*원)?/);
   if (depMatch && rentMatch) {
     if (opts?.isCaGatedPrimeAsset) {
@@ -702,8 +702,10 @@ export function bandPublicSpecClauseForBlindCard(
     const depMan = parseLooseKoreanAmountManwon(depMatch[1]);
     const rentMan = parseLooseKoreanAmountManwon(rentMatch[1]);
     if (depMan && rentMan) {
-      const rentPrefix = rentMan >= 10000 ? "계약 월세" : "월 임대료";
-      return `보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
+      const floorLead =
+        c.match(/^((?:지하\s*\d+\s*층|\d+(?:\s*[~,-]\s*\d+)?\s*층|상층부|저층부|중층부|전\s*층)\s*)/)?.[1] ?? "";
+      const rentPrefix = rentMan >= 10000 ? "계약 월세" : "월";
+      return `${floorLead}보증금 ${formatBandedDeposit(depMan)}·${rentPrefix} ${formatBandedMonthlyRent(rentMan)}`;
     }
   }
   c = c.replace(/[2-9]\s*필지\s*(?:합산\s*)?/g, "");
