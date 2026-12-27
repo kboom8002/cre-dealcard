@@ -1160,26 +1160,28 @@ export function ImEditorPanels({
                   placeholder="예: 서초구 잠원동 26-14"
                   className={`w-full sm:min-w-[200px] sm:flex-1 ${WORKBENCH_V4.inputWell}`}
                 />
-                <GenerativeActionButton
-                  testId="im-address-lookup-btn"
-                  variant="secondary"
-                  busy={isLookingUpAddress}
-                  busyLabel="불러오는 중…"
-                  onClick={() => onLookupAddress()}
-                >
-                  자동 채우기
-                </GenerativeActionButton>
-                <button
-                  type="button"
-                  data-testid="im-add-subparcel-toggle-btn"
-                  onClick={() => {
-                    setSubLotHintError(null);
-                    setIsAddSubLotOpen((prev) => !prev);
-                  }}
-                  className={WORKBENCH_V4.tier3Utility}
-                >
-                  {isAddSubLotOpen ? "닫기" : "+ 필지"}
-                </button>
+                <div className="grid grid-cols-[1fr_auto] gap-2 sm:contents">
+                  <GenerativeActionButton
+                    testId="im-address-lookup-btn"
+                    variant="secondary"
+                    busy={isLookingUpAddress}
+                    busyLabel="불러오는 중…"
+                    onClick={() => onLookupAddress()}
+                  >
+                    자동 채우기
+                  </GenerativeActionButton>
+                  <button
+                    type="button"
+                    data-testid="im-add-subparcel-toggle-btn"
+                    onClick={() => {
+                      setSubLotHintError(null);
+                      setIsAddSubLotOpen((prev) => !prev);
+                    }}
+                    className={WORKBENCH_V4.tier3Utility}
+                  >
+                    {isAddSubLotOpen ? "닫기" : "+ 필지"}
+                  </button>
+                </div>
               </div>
 
               {isAddSubLotOpen && (
@@ -1558,7 +1560,13 @@ export function ImEditorPanels({
           data-testid="im-price-section"
           title={
             <>
-              희망 매매가 <span className="text-[#991B1B] font-bold">(필수)</span>
+              희망 매매가
+              {askingPriceManwon <= 0 && (
+                <>
+                  {" "}
+                  <span className="text-[#991B1B] font-bold">(필수)</span>
+                </>
+              )}
             </>
           }
           headerAction={

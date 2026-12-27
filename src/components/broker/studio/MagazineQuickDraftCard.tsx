@@ -141,20 +141,24 @@ export function MagazineQuickDraftCard({
       (currentDraft.briefingBody.trim().length > 0 || currentUnitIssues.length > 0),
   );
   const [isMobileCollapsed, setIsMobileCollapsed] = useState<boolean>(() =>
-    hasPopulatedDraft && typeof window !== "undefined" && window.innerWidth < 1024,
+    hasPopulatedDraft &&
+    !isStaleDraft &&
+    typeof window !== "undefined" &&
+    window.innerWidth !== 1024,
   );
   const autoMobileCollapseAppliedRef = React.useRef(false);
   React.useEffect(() => {
     if (
       !autoMobileCollapseAppliedRef.current &&
       hasPopulatedDraft &&
+      !isStaleDraft &&
       typeof window !== "undefined" &&
-      window.innerWidth < 1024
+      window.innerWidth !== 1024
     ) {
       autoMobileCollapseAppliedRef.current = true;
       setIsMobileCollapsed(true);
     }
-  }, [hasPopulatedDraft]);
+  }, [hasPopulatedDraft, isStaleDraft]);
   const effectiveToneStance: NewsletterToneStance = onChangeToneStance
     ? (toneStance ?? "neutral")
     : (toneStance ?? localTone);
@@ -441,7 +445,7 @@ export function MagazineQuickDraftCard({
               data-testid="toggle-quick-draft-collapse-btn"
               aria-expanded={!isMobileCollapsed}
               onClick={() => setIsMobileCollapsed((prev) => !prev)}
-              className="lg:hidden inline-flex min-h-[44px] items-center rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1 text-sm font-bold text-[#334155] cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex min-h-[44px] items-center rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1 text-sm font-bold text-[#334155] cursor-pointer shrink-0 whitespace-nowrap"
             >
               {isMobileCollapsed ? "다시 쓰기 ▾" : "접기 ▴"}
             </button>

@@ -111,7 +111,16 @@ export function AdvisorSignatureCard({
         )}
       </div>
 
-      {/* Advisor Seal + Identity */}
+      {/* Advisor Seal + Identity (deduplicated in compact statutory footer when broker === representative) */}
+      {!(
+        compact &&
+        !actionSlot &&
+        hasExplicitStatutoryTrigger &&
+        statutory.hasAny &&
+        safeOfficeName &&
+        statutory.representativeName &&
+        safeBrokerName === statutory.representativeName
+      ) && (
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="flex items-center gap-3 min-w-0">
           <div className="relative shrink-0">
@@ -137,13 +146,13 @@ export function AdvisorSignatureCard({
             <p className={`${compact ? 'text-base' : 'text-lg'} font-extrabold text-[#0F172A] tracking-tight break-keep leading-tight`}>
               {safeBrokerName}
             </p>
-            {safeOfficeName && !compact && (
-              <p className="text-[15px] font-semibold text-slate-700 mt-0.5 break-keep leading-tight">
+            {safeOfficeName && (
+              <p className="text-[0.95rem] font-semibold text-slate-700 mt-0.5 break-keep leading-tight">
                 {safeOfficeName}
               </p>
             )}
-            {cleanSpecialty && (!compact || !safeOfficeName) && (
-              <p className="text-[15px] text-slate-600 mt-0.5 break-keep font-medium leading-tight">
+            {cleanSpecialty && (
+              <p className="text-[0.95rem] text-slate-600 mt-0.5 break-keep font-medium leading-tight">
                 {cleanSpecialty}
               </p>
             )}
@@ -152,6 +161,7 @@ export function AdvisorSignatureCard({
 
         {actionSlot ? <div className="shrink-0 pt-0.5 sm:pt-0">{actionSlot}</div> : null}
       </div>
+      )}
 
       {closingLine && closingLine.trim().length > 0 && (
         <p className="rounded-xl bg-[#F8FAFC] border-l-[3px] border-l-[#0F172A] px-3.5 py-2 text-[15px] font-medium text-slate-800 leading-relaxed break-keep">
@@ -185,7 +195,7 @@ export function AdvisorSignatureCard({
             data-testid={statutoryTestId}
             className={`grid grid-cols-1 ${
               compact ? 'gap-y-1' : 'gap-y-1.5'
-            } [[data-font-scale=xlarge]_&]:gap-y-2.5 text-[15px] text-slate-900 tabular-nums`}
+            } [[data-font-scale=xlarge]_&]:gap-y-2 text-[max(15px,0.95rem)] [[data-font-scale=xlarge]_&]:text-[19px] text-slate-900 tabular-nums`}
           >
             {(statutory.phone
               ? statutory.items
@@ -209,9 +219,13 @@ export function AdvisorSignatureCard({
               return (
                 <div
                   key={item.key}
-                  className="grid grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-[5.25rem_minmax(0,1fr)] items-baseline gap-x-2.5 gap-y-0.5 break-keep min-w-0"
+                  className={`grid ${
+                    item.key === 'office_address'
+                      ? 'grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-[5.25rem_minmax(0,1fr)]'
+                      : 'grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-[4.6em_minmax(0,1fr)]'
+                  } items-baseline gap-x-2.5 gap-y-0.5 break-keep min-w-0`}
                 >
-                  <dt className="font-bold text-[#374151] [[data-font-scale=xlarge]_&]:text-[15px] [[data-font-scale=xlarge]_&]:text-slate-600 break-keep whitespace-nowrap">
+                  <dt className="font-bold text-[#374151] [[data-font-scale=xlarge]_&]:text-[16.5px] [[data-font-scale=xlarge]_&]:text-slate-600 break-keep whitespace-nowrap">
                     {item.label}
                   </dt>
                   <dd
@@ -227,7 +241,7 @@ export function AdvisorSignatureCard({
                     {isDialablePhone ? (
                       <a
                         href={`tel:${item.value.replace(/[^0-9+]/g, '')}`}
-                        className="font-bold text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums whitespace-nowrap"
+                        className="inline-flex min-h-[44px] -my-1.5 items-center font-extrabold text-[max(15.5px,1.02rem)] [[data-font-scale=xlarge]_&]:text-[20px] text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums whitespace-nowrap"
                       >
                         {displayValue}
                       </a>

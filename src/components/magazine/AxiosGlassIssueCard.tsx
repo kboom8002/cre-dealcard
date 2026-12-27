@@ -266,9 +266,8 @@ export function AxiosGlassIssueCard({
 
           <div
             data-testid="v115-zone-b"
-            className="mt-3 rounded-xl border-l-[3px] px-3.5 py-2.5 break-keep [text-wrap:pretty] [overflow-wrap:anywhere] text-[14.5px] leading-[1.55] text-slate-900"
+            className="mt-3 border-l-[3px] pl-3 py-1 break-keep [text-wrap:pretty] [overflow-wrap:anywhere] text-[14.5px] leading-[1.55] text-slate-900"
             style={{
-              backgroundColor: "#F0F7FF",
               borderLeftColor: "#0369A1",
               fontSize: "var(--reader-font-size, 14.5px)",
             }}
@@ -278,8 +277,8 @@ export function AxiosGlassIssueCard({
           </div>
 
           {(v115.sourceRefs?.length || safeUrl) && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
-              <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-sm text-slate-600">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2">
+              <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-sm text-slate-600">
                 {(v115.sourceRefs ?? []).slice(0, 3).map((ref) => (
                   <a
                     key={ref.code}
@@ -287,7 +286,7 @@ export function AxiosGlassIssueCard({
                     target="_blank"
                     rel="noopener noreferrer"
                     data-track="news_click"
-                    className="font-semibold underline underline-offset-2 hover:text-slate-900"
+                    className="inline-flex min-h-[44px] items-center font-semibold underline underline-offset-2 hover:text-slate-900"
                   >
                     {ref.code} {ref.publisher}
                   </a>

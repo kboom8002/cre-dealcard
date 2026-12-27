@@ -5467,7 +5467,7 @@ function DealCardsWorkspaceInner() {
             return (
               <p
                 data-testid="dealcard-presend-blind-reassurance"
-                className="text-center text-sm font-bold text-[#475569] tabular-nums"
+                className="sr-only"
               >
                 {hiddenCount > 0 ? `비공개 가림 ${hiddenCount}건` : "번지·연락처·상호 비공개"}
               </p>

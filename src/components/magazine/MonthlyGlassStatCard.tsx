@@ -228,14 +228,6 @@ export function MonthlyGlassStatCard({
               </span>
             )}
           </div>
-          {isLowSampleCompact && (
-            <span
-              data-testid="monthly-stat-low-sample-badge"
-              className="inline-flex items-center whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[14px] font-bold text-amber-950"
-            >
-              표본 부족 (월 3건 미만)
-            </span>
-          )}
         </div>
 
         {/* 2. 제목 & 대표 핵심 지표 */}
@@ -389,8 +381,11 @@ export function MonthlyGlassStatCard({
                   </dd>
                 </div>
               </dl>
-              <p className="m-0 pt-0.5 text-[14px] font-medium text-slate-600 break-keep leading-snug">
-                ※ 월 확정 거래 3건 미만 구간은 추세선을 생략하고 확정 건수만 표기합니다.
+              <p
+                data-testid="monthly-stat-low-sample-badge"
+                className="m-0 mt-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-[14px] font-medium text-amber-950 break-keep leading-snug"
+              >
+                ※ 일부 월 확정 거래 3건 미만 구간(표본 부족) 포함으로 추세선을 생략하고 확정 건수만 표기합니다.
               </p>
             </div>
           ) : (

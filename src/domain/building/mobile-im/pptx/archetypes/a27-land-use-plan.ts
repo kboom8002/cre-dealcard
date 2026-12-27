@@ -526,8 +526,8 @@ export function buildBasicLandSlideData(params: {
   if (showParcelLegend) {
     zoningLegend.push({
       label: '본건 필지 경계',
-      fillColor: 'FEE2E2',
-      borderColor: 'EF4444',
+      fillColor: 'FFFFFF',
+      borderColor: 'DC2626',
     });
   }
   if (mapMeta?.hasUrbanRoadLayer === true) {
@@ -1581,9 +1581,9 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       );
     });
   } else {
-    // 2단 레이아웃 우측: 복합용도 비율 카드를 최상단(y=1.48)에 여유 패딩·간격(0.14")으로 배치하고 지적도를 그 아래에 배치
-    let mapY = 1.48;
-    let mapH = 4.46;
+    // 2단 레이아웃 우측: 좌측 '토지개요'(y=1.48)와 동일한 상단 소제목 기준선을 맞추고, 복합용도 비율 카드 유무에 따라 지적도를 정밀 배치
+    let mapY = 1.80;
+    let mapH = 4.14;
     if (shareCalloutLines.length > 0 && sharePanelH > 0) {
       const boxY = 1.48;
       s.addShape(input.pres.ShapeType.rect, {
@@ -1618,6 +1618,8 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       });
       mapY = Number((1.48 + sharePanelH + 0.14).toFixed(2));
       mapH = Number((5.94 - mapY).toFixed(2));
+    } else {
+      L.sub(s, rightX, 1.48, rightW, '지적도 · 용도지역');
     }
 
     s.addShape(input.pres.ShapeType.rect, {
@@ -1707,13 +1709,17 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         const itemGap = isDenseLegend ? 0.12 : 0.18;
         const badgeW = swatchW + 0.06 + labelW;
         if (curX + badgeW > maxLegendRight) break;
+        const isParcelBoundarySwatch = item.label === '본건 필지 경계';
         s.addShape(input.pres.ShapeType.rect, {
           x: curX,
           y: swatchY,
           w: swatchW,
           h: swatchH,
-          fill: { color: item.fillColor },
-          line: { color: item.borderColor || C.line, width: 0.75 },
+          fill: { color: isParcelBoundarySwatch ? 'FFFFFF' : item.fillColor },
+          line: {
+            color: isParcelBoundarySwatch ? 'DC2626' : (item.borderColor || C.line),
+            width: isParcelBoundarySwatch ? 1.8 : 0.75,
+          },
         });
         s.addText(item.label, {
           x: curX + swatchW + 0.06,

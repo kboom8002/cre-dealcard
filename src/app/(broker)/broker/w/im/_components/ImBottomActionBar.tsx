@@ -137,34 +137,44 @@ export function ImBottomActionBar({
         )}
 
         {showPostGenerateCopyBtn && (
-          <button
-            type="button"
-            data-testid="im-copy-share-link-btn"
-            disabled={isProvisioningSheet || isGenerating}
-            onClick={onCopyShareLink}
-            title={
-              previewLifecycle === "published_dirty" && !isGenerating
-                ? "수정 내용을 고객 화면에 반영하려면 먼저 위 [다시 올리기]를 눌러 주세요"
-                : undefined
-            }
-            className={`w-full min-h-[56px] px-3 py-2 rounded-lg font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
-              isShareLinkCopied
-                ? "bg-[#047857] text-white border-[#047857]"
-                : previewLifecycle === "published_clean" && !isGenerating
-                  ? "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]"
-                  : "bg-white text-[#1D1D1F] border-[#64748B] hover:bg-[#F8FAFC]"
-            }`}
-          >
-            <span>
-              {isShareLinkCopied
-                ? previewLifecycle === "published_dirty"
-                  ? "이전 링크 복사됨"
-                  : "링크 복사됨"
-                : previewLifecycle === "published_dirty"
-                  ? "이전 공개본 링크 복사"
-                  : "승인 고객용 링크 복사"}
-            </span>
-          </button>
+          <div className="space-y-1">
+            {previewLifecycle === "published_clean" && !isGenerating && (
+              <p
+                data-testid="im-approved-link-scope-caption"
+                className="text-center text-sm font-semibold text-[#475569] break-keep"
+              >
+                공개 설정 기준 · 승인 고객 열람 링크
+              </p>
+            )}
+            <button
+              type="button"
+              data-testid="im-copy-share-link-btn"
+              disabled={isProvisioningSheet || isGenerating}
+              onClick={onCopyShareLink}
+              title={
+                previewLifecycle === "published_dirty" && !isGenerating
+                  ? "수정 내용을 고객 화면에 반영하려면 먼저 위 [다시 올리기]를 눌러 주세요"
+                  : undefined
+              }
+              className={`w-full min-h-[56px] px-3 py-2 rounded-lg font-bold text-sm leading-tight break-keep text-center transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
+                isShareLinkCopied
+                  ? "bg-[#047857] text-white border-[#047857]"
+                  : previewLifecycle === "published_clean" && !isGenerating
+                    ? "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border-[#1D4ED8]"
+                    : "bg-white text-[#1D1D1F] border-[#64748B] hover:bg-[#F8FAFC]"
+              }`}
+            >
+              <span>
+                {isShareLinkCopied
+                  ? previewLifecycle === "published_dirty"
+                    ? "이전 링크 복사됨"
+                    : "링크 복사됨"
+                  : previewLifecycle === "published_dirty"
+                    ? "이전 공개본 링크 복사"
+                    : "승인 고객용 링크 복사"}
+              </span>
+            </button>
+          </div>
         )}
       </div>
 

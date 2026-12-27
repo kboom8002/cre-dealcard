@@ -1093,11 +1093,18 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         ? C.bg
         : edSpec.tableHeaderFg;
     const noSideBorder = { type: 'none' as const, pt: 0, color: C.bg };
+    const noteLeftBorder = { type: 'solid' as const, color: C.line, pt: 0.65 };
     tableData.push(HEADERS.map((h, cIdx) => {
+      const isNoteCol = h === RENTROLL_NOTE_HEADER;
       const fitted = fitSingleLine(h, usable(colW[cIdx] ?? 0.8), headerFontSize, minCellPt, true);
       const headerAlign = isNumericRentRollHeader(h)
         ? 'right'
-        : (!isOwnerOccupiedOnly && (cIdx === 1 || h === RENTROLL_NOTE_HEADER) ? 'left' : 'center');
+        : (!isOwnerOccupiedOnly && (cIdx === 1 || isNoteCol) ? 'left' : 'center');
+      const hdrMargin: [number, number, number, number] = isNoteCol
+        ? [cellMargin[0], cellMargin[1], cellMargin[2], Math.max(10, cellMargin[3] + 5)]
+        : isNumericRentRollHeader(h) && HEADERS[cIdx + 1] === RENTROLL_NOTE_HEADER
+          ? [cellMargin[0], Math.max(9, cellMargin[1] + 4), cellMargin[2], cellMargin[3]]
+          : cellMargin;
       return {
         text: fitted.text,
         options: {
@@ -1107,19 +1114,19 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           bold: true,
           align: headerAlign,
           fontFace: KR,
-          margin: cellMargin,
+          margin: hdrMargin,
           border: isSwiss
             ? [
                 { type: 'solid' as const, color: C.ink, pt: 1.0 },
                 noSideBorder,
                 { type: 'solid' as const, color: C.ink, pt: 1.0 },
-                noSideBorder,
+                isNoteCol ? noteLeftBorder : noSideBorder,
               ]
             : [
                 { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
                 noSideBorder,
                 { type: 'solid' as const, color: C.line, pt: isComfort ? 0.75 : 0.5 },
-                noSideBorder,
+                isNoteCol ? noteLeftBorder : noSideBorder,
               ],
         }
       };
@@ -1191,6 +1198,12 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           HEADERS[cIdx] === RENTROLL_NOTE_HEADER &&
           !isRentFreeNoteCell &&
           /전세/.test(text);
+        const isNoteCol = HEADERS[cIdx] === RENTROLL_NOTE_HEADER;
+        const bodyCellMargin: [number, number, number, number] = isNoteCol
+          ? [cellMargin[0], cellMargin[1], cellMargin[2], Math.max(10, cellMargin[3] + 5)]
+          : isNumericRentRollHeader(HEADERS[cIdx]) && HEADERS[cIdx + 1] === RENTROLL_NOTE_HEADER
+            ? [cellMargin[0], Math.max(9, cellMargin[1] + 4), cellMargin[2], cellMargin[3]]
+            : cellMargin;
         return {
           text: fitted.text,
           options: {
@@ -1215,11 +1228,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
               { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 1.25 : 0.55 },
               noSideBorder,
               { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 1.0 : (isComfort ? 0.65 : 0.55) },
-              noSideBorder,
+              isNoteCol ? noteLeftBorder : noSideBorder,
             ],
-            align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : (!isOwnerOccupiedOnly && (cIdx === 1 || HEADERS[cIdx] === RENTROLL_NOTE_HEADER) ? 'left' : 'center'),
+            align: isNumericRentRollHeader(HEADERS[cIdx]) ? 'right' : (!isOwnerOccupiedOnly && (cIdx === 1 || isNoteCol) ? 'left' : 'center'),
             fontFace: KR,
-            margin: cellMargin,
+            margin: bodyCellMargin,
           }
         };
       });
@@ -1393,16 +1406,16 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             shrinkText: true,
           });
           slide.addText(L.bindKoreanDisplayTokens(card.body), {
-            x: cx + 0.18,
-            y: lcY + 0.40,
-            w: colWCard - 0.30,
-            h: Math.max(0.38, cardH - 0.48),
+            x: cx + 0.16,
+            y: lcY + 0.39,
+            w: colWCard - 0.24,
+            h: Math.max(0.40, cardH - 0.46),
             fontFace: KR,
-            fontSize: isComfort ? 11.0 : 10.6,
+            fontSize: isComfort ? 10.8 : 10.2,
             color: C.body,
             margin: 0,
             valign: 'top',
-            lineSpacingMultiple: 1.26,
+            lineSpacingMultiple: 1.24,
             shrinkText: true,
           });
         });

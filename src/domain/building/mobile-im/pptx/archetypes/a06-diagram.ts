@@ -35,9 +35,9 @@ export interface ArchetypeOutput {
   suppress?: boolean;
 }
 
-/** 좌측 지도 슬롯 (인치) — 하단 3행 POI 범례가 SAFE_BOTTOM(6.65") 이내에 안착하도록 4.20" 적용 */
+/** 좌측 지도 슬롯 (인치) — 하단 3행 POI 범례와 위치 개념도 캡션이 겹침 없이 SAFE_BOTTOM(6.65") 이내에 안착하도록 4.08" 적용 */
 const MAP_Y = 1.56;
-const MAP_H = 4.20;
+const MAP_H = 4.08;
 
 /** 범례 행에서 제거할 keySpots 파생 랜드마크 라벨 (지도 번호 범례로 대체 — Rule 4 중복 방지) */
 const POI_DERIVED_ROW_LABELS = new Set(['의료시설', '교육시설', '상업시설', '주요시설', '공공기관']);
@@ -627,18 +627,18 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
     const numRows = safeRows.length;
     const hasBottomBlock = hasFourSignalButtons || Boolean(right.callout);
-    let rowH = editionId === 'heritage_comfort' ? 0.44 : 0.44;
+    let rowH = editionId === 'heritage_comfort' ? 0.46 : 0.46;
     const fs = scale.L4_SPEC_VALUE;
     if (numRows >= 6 || (numRows >= 5 && hasBottomBlock)) {
-      rowH = 0.36;
+      rowH = 0.39;
     } else if (numRows >= 4 && hasBottomBlock) {
-      rowH = 0.40;
+      rowH = 0.45;
     }
 
     y = L.rows(slide, textX, y, textW, safeRows, {
-      rh: useSingleColEditorialFallback ? Math.max(rowH, 0.48) : rowH,
+      rh: useSingleColEditorialFallback ? Math.max(rowH, 0.50) : rowH,
       fs: useSingleColEditorialFallback ? Math.max(11.6, fs) : fs,
-      labRatio: useSingleColEditorialFallback ? 0.26 : 0.28,
+      labRatio: useSingleColEditorialFallback ? 0.24 : 0.24,
       openTableStyle: true,
     });
     y += 0.20;
@@ -861,10 +861,66 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   }
 
   if (useSingleColEditorialFallback) {
-    // 지도 부재 시: 전폭 2행 빈 표 대신 좌(52% 제원·시그널) : 우(48% 현장 실사 체크포인트 4단 카드) 균형 2단 레이아웃으로 y=1.50~6.18 밀도 완성
+    // 지도 부재 시: 좌측 열 하단 잔여 여백(y < 5.05)을 실사 요약 패널로 균형 마감하여 좌·우 하단 기준선(y=6.14) 정합
+    const isLandFb = Boolean(input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도'));
+    if (y + 0.12 <= 5.10) {
+      const leftPadY = Number((y + 0.12).toFixed(3));
+      const leftPadH = Number((6.14 - leftPadY).toFixed(3));
+      slide.addShape('roundRect', {
+        x: textX,
+        y: leftPadY,
+        w: textW,
+        h: leftPadH,
+        rectRadius: 0.05,
+        fill: { color: C.tint },
+        line: { color: C.line, width: 0.65 },
+      });
+      slide.addShape('rect', {
+        x: textX,
+        y: leftPadY + 0.08,
+        w: 0.045,
+        h: Math.max(0.20, leftPadH - 0.16),
+        fill: { color: C.brass },
+        line: { color: C.brass, width: 0 },
+      });
+      const leftSummaryTitle = isLandFb ? '공부 원문 대조 안내' : '입지 · 접근성 검토 기준';
+      const leftSummaryLines = isLandFb
+        ? [
+            '• 본 면은 공적장부 원장 연동 전 확보된 소재지·면적 기준 요약입니다.',
+            '• 매수 의향 검토 시 토지이용계획확인원·지적도 등본으로 경계와 행위제한을 최종 대조합니다.',
+          ]
+        : [
+            '• 본 면은 확보된 소재지·역세권 정보를 기준으로 정리한 입지 요약입니다.',
+            '• 현장 방문 시 주출입구 보행 동선, 전면 도로 차량 진·출입 여건 및 시간대별 유동 수요를 함께 점검하시기 바랍니다.',
+          ];
+      slide.addText(
+        [
+          {
+            text: `${leftSummaryTitle}\n`,
+            options: { fontFace: KR, fontSize: 11.4, bold: true, color: C.ink },
+          },
+          {
+            text: L.bindKoreanDisplayTokens(leftSummaryLines.join('\n')),
+            options: { fontFace: KR, fontSize: 10.2, bold: false, color: C.body },
+          },
+        ],
+        {
+          x: textX + 0.18,
+          y: leftPadY + 0.08,
+          w: textW - 0.30,
+          h: leftPadH - 0.16,
+          valign: 'middle',
+          lineSpacingMultiple: 1.28,
+          shrinkText: true,
+          margin: 0,
+        },
+      );
+      y = 6.16;
+    }
+
+    // 좌(52% 제원·시그널·검토 기준) : 우(48% 현장 실사 체크포인트 4단 카드) 균형 2단 레이아웃으로 y=1.50~6.14 밀도 완성
     const rightFbX = Number((mx + textW + gap).toFixed(3));
     const rightFbW = Number((cw - textW - gap).toFixed(3));
-    const isLandFb = Boolean(input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도'));
     const fbTitle = isLandFb ? '공적장부 · 필지 경계 현장 확인 항목' : '현장 입지 · 교통 접근성 실사 체크포인트';
     const fbCards: Array<[string, string]> = isLandFb
       ? [
@@ -929,7 +985,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     if (hasDrawnLeftMap) {
       const leftNoteY = poiLegendRendered ? 6.46 : MAP_Y + MAP_H + 0.10;
       slide.addText(locSourceOut, {
-        x: mapX, y: Math.min(6.48, leftNoteY), w: mapW, h: 0.22,
+        x: mapX, y: Math.min(6.50, leftNoteY), w: mapW, h: 0.22,
         fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 9.2, color: C.mute, valign: 'middle', margin: 0,
       });
     } else if (y <= 6.40) {

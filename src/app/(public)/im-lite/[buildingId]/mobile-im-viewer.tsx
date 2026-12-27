@@ -2027,7 +2027,7 @@ export function MobileIMViewer({
         {/* ── Sticky Top Section Navigation Chips (WP-P4b-01) ── */}
         <div className="relative bg-[#FAF9F5] border-t border-[#E2E8F0]">
           <div
-            className="flex items-center gap-1.5 pl-3.5 pr-9 sm:px-4 py-2 overflow-x-auto scrollbar-none"
+            className="flex items-center gap-1.5 pl-3.5 pr-9 sm:px-4 py-2 overflow-x-auto scrollbar-none [mask-image:linear-gradient(to_right,#000_86%,transparent_100%)] sm:[mask-image:none]"
             data-testid="section-chips-bar"
             role="navigation"
             aria-label="IM 섹션 바로가기"
@@ -2171,7 +2171,7 @@ export function MobileIMViewer({
                         {`${nominalCoverYield.toFixed(2)}%`}
                       </strong>
                       {useEffectiveCoverYield && (
-                        <span className="mt-0.5 block text-[14px] font-bold text-[#047857] tabular-nums leading-tight whitespace-nowrap">
+                        <span className="mt-1.5 pt-1 border-t border-slate-200/90 block text-[15px] font-extrabold text-[#0F172A] tabular-nums leading-tight whitespace-nowrap">
                           {`렌트프리 반영 시 ${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
                         </span>
                       )}
@@ -2230,12 +2230,14 @@ export function MobileIMViewer({
           <div className="flex flex-wrap items-center justify-between gap-2">
             {hasVerifiedPublicLedger ? (
               <span
-                className="text-sm font-bold text-[#065F46]"
+                className="text-sm font-bold text-[#065F46] break-keep"
                 data-testid="public-ledger-verified-badge"
               >
-                {verifiedLedgerBasis.hasVerifiedComps
-                  ? "✓ 토지·실거래 공부 대조"
-                  : "✓ 토지·건축물대장 대조"}
+                {verifiedLedgerBasis.summary
+                  ? `✓ 공적장부 확인 · ${verifiedLedgerBasis.summary}`
+                  : verifiedLedgerBasis.hasVerifiedComps
+                  ? "✓ 공적장부 확인 · 토지·실거래 공부"
+                  : "✓ 공적장부 확인 · 토지·건축물대장"}
               </span>
             ) : (
               <span
@@ -2249,7 +2251,7 @@ export function MobileIMViewer({
           {hasVerifiedPublicLedger && verifiedLedgerBasis.summary && (
             <p
               data-testid="public-ledger-verified-basis"
-              className="text-sm text-[#475569] leading-snug break-keep"
+              className="sr-only"
             >
               {verifiedLedgerBasis.summary}
             </p>
@@ -3175,7 +3177,7 @@ export function MobileIMViewer({
             return (
               <p
                 data-testid="mobile-im-rentfree-note"
-                className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-semibold text-amber-950 break-keep tabular-nums"
+                className="rounded-lg border border-slate-200 border-l-[3px] border-l-[#0F172A] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] break-keep tabular-nums"
               >
                 {hasExactAnnualDiff
                   ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → 렌트프리 반영 연 ${fmtAnnualMan(effAnnualMan)}`
@@ -3593,7 +3595,7 @@ export function MobileIMViewer({
             return (
               <p
                 data-testid="mobile-im-rentfree-note"
-                className="rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2 text-sm font-semibold text-amber-950 break-keep tabular-nums"
+                className="rounded-lg border border-slate-200 border-l-[3px] border-l-[#0F172A] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0F172A] break-keep tabular-nums"
               >
                 {hasExactAnnualDiff
                   ? `※ 연간 계약 월세 ${fmtAnnualMan(nominalAnnualMan)} → 렌트프리 반영 연 ${fmtAnnualMan(effAnnualMan)}`
@@ -3672,9 +3674,9 @@ export function MobileIMViewer({
                 phone={realBrokerPhone}
                 variant="compact"
                 showFormattedNumber={false}
-                className="inline-flex flex-wrap items-center gap-2"
-                callClassName="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-sm font-extrabold text-[#0F172A] hover:bg-slate-100 tabular-nums"
-                copyClassName="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
+                className="inline-flex flex-nowrap items-center gap-2 max-w-full"
+                callClassName="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-extrabold text-[#0F172A] hover:bg-slate-100 tabular-nums whitespace-nowrap"
+                copyClassName="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
                 renderCallContent={<span className="tabular-nums">📞 {realBrokerPhone}</span>}
                 fallbackLabel={
                   <span className="text-[#64748B] font-semibold">문의 시 안내</span>
@@ -3721,7 +3723,7 @@ export function MobileIMViewer({
             }
           />
 
-          <p className="text-sm text-[#374151] leading-relaxed pt-1.5">
+          <p className="text-[14.5px] [[data-font-scale=xlarge]_&]:text-[16.5px] text-[#475569] leading-relaxed pt-1.5">
             {contactDisclaimer}
           </p>
         </section>

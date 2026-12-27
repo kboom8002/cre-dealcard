@@ -435,8 +435,7 @@ export function NewsletterPrimaryActionButton({
         </>
       ) : isPublished && previewLifecycle === "published_clean" && activeStep !== "send" ? (
         <>
-          <CheckCircle2 className="h-5 w-5 text-[#047857]" aria-hidden="true" />
-          <span>공개됨 · 공유하기</span>
+          <span>공유 준비</span>
         </>
       ) : activeStep !== "send" ? (
         <>

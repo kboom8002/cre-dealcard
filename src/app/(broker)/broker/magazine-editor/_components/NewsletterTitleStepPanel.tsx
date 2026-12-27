@@ -422,45 +422,50 @@ export function NewsletterTitleStepPanel({
         </div>
       </div>
 
-      {/* 1. AI 초안 쓰기 — 첫 화면 1순위 주 행동 */}
-      <div onFocusCapture={() => onNotifyEditorFocus("nl-unit-ai-draft")}>
-        <MagazineQuickDraftCard
-          monthLabel={yearMonthLabel}
-          cadence={cadence}
-          regionFocus={regionFocus}
-          onChangeRegionFocus={onChangeRegionFocus}
-          toneStance={toneStance}
-          onChangeToneStance={onChangeToneStance}
-          onReclusterWithTone={onReclusterWithTone}
-          isReclustering={isAiClustering}
-          preferredRegions={preferredRegions}
-          preferredChannels={preferredChannels}
-          dealTitles={selectedDealTitles}
-          newsTitles={unitIssueTitles}
-          dealSummaries={selectedDealSummaries}
-          newsEvidence={unitIssueEvidence}
-          selectedIssues={selectedIssues}
-          monthlyStatsSummary={monthlyStatsSummary}
-          issueDate={issueDateStr}
-          isLowSampleMonthlyTx={isLowSampleMonthlyTx}
-          audienceRole={audienceRole}
-          isStaleDraft={isStaleDraft}
-          suppressStaleNotice={suppressStaleNotice}
-          currentDraft={{
-            headline,
-            summary,
-            briefingTitle,
-            briefingBody,
-          }}
-          currentUnitIssues={currentUnitIssues}
-          onApplyDraft={onApplyDraft}
-          onApplyFullEdition={onApplyFullEdition}
-        />
-      </div>
+      <div className="flex flex-col gap-4">
+        {/* 1. AI 초안 쓰기 — 빈 초안(0→1)에서는 최상단, 이미 채워진 초안에서는 제목 입력 아래(order-2)로 이동 */}
+        <div
+          className={headline.trim().length > 0 ? "order-2" : "order-1"}
+          onFocusCapture={() => onNotifyEditorFocus("nl-unit-ai-draft")}
+        >
+          <MagazineQuickDraftCard
+            monthLabel={yearMonthLabel}
+            cadence={cadence}
+            regionFocus={regionFocus}
+            onChangeRegionFocus={onChangeRegionFocus}
+            toneStance={toneStance}
+            onChangeToneStance={onChangeToneStance}
+            onReclusterWithTone={onReclusterWithTone}
+            isReclustering={isAiClustering}
+            preferredRegions={preferredRegions}
+            preferredChannels={preferredChannels}
+            dealTitles={selectedDealTitles}
+            newsTitles={unitIssueTitles}
+            dealSummaries={selectedDealSummaries}
+            newsEvidence={unitIssueEvidence}
+            selectedIssues={selectedIssues}
+            monthlyStatsSummary={monthlyStatsSummary}
+            issueDate={issueDateStr}
+            isLowSampleMonthlyTx={isLowSampleMonthlyTx}
+            audienceRole={audienceRole}
+            isStaleDraft={isStaleDraft}
+            suppressStaleNotice={suppressStaleNotice}
+            currentDraft={{
+              headline,
+              summary,
+              briefingTitle,
+              briefingBody,
+            }}
+            currentUnitIssues={currentUnitIssues}
+            onApplyDraft={onApplyDraft}
+            onApplyFullEdition={onApplyFullEdition}
+          />
+        </div>
 
-      {/* 2. 표지 제목 다듬기 + AI 대안 제목 제안 (정형 4종 칩 비노출) */}
-      <div
-        onFocusCapture={(e) => {
+        {/* 2. 표지 제목 다듬기 — 채워진 초안에서는 최상단(order-1, TaskY ≤ 160px) */}
+        <div
+          className={headline.trim().length > 0 ? "order-1" : "order-2"}
+          onFocusCapture={(e) => {
           const target = e.target as HTMLElement | null;
           if (target?.id === "newsletter-headline-input") {
             onNotifyEditorFocus("nl-unit-cover");
@@ -539,6 +544,7 @@ export function NewsletterTitleStepPanel({
             </div>
           );
         })()}
+        </div>
       </div>
 
       <div className="hidden xl:flex justify-end">

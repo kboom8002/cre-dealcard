@@ -206,14 +206,14 @@ export function InboxDispatchTimeline({
       <div>
         <label
           htmlFor="inbox-call-note-input"
-          className="mb-1 block text-sm font-bold text-[#334155]"
+          className="mb-1.5 block text-sm font-bold text-[#334155]"
         >
-          {isAnon ? "✍️ 이 매물의 내부 메모 남기기" : "✍️ 통화 · 상담 메모 남기기"}
+          {isAnon ? "내부 메모" : "상담 메모"}
         </label>
         <p
           id={noteSubjectId}
           data-testid="inbox-call-note-subject"
-          className="mb-1.5 text-sm font-semibold text-[#1E3A8A] break-words"
+          className="sr-only"
         >
           {noteSubjectText}
         </p>
@@ -246,7 +246,7 @@ export function InboxDispatchTimeline({
             onClick={onSaveCallNote}
             className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-4 py-2 text-sm font-bold text-[#0F172A] shadow-2xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
-            메모 저장
+            저장
           </button>
         </div>
         {noteSaveFailure && (

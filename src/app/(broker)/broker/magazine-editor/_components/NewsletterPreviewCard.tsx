@@ -646,20 +646,20 @@ export function NewsletterPreviewCard({
             </span>
           )}
         </div>
-        <p className="text-sm font-medium text-slate-600 leading-relaxed break-keep">
-          {selectedDeals.length === 0
-            ? "본 부동산뉴스는 시황 정보 제공 목적으로 작성되었습니다. 안내 사무소 확인 및 관련 문의는 위 연락처로 요청하실 수 있습니다."
-            : audienceRole === "owner"
+        {selectedDeals.length > 0 && (
+          <p className="text-sm font-medium text-slate-600 leading-relaxed break-keep">
+            {audienceRole === "owner"
               ? "보유 건물 임대·세무 현황이나 시세·임대차 비교 자료가 필요하시면 위 연락처로 문의해 주세요."
               : "추천 매물 상세 자료(IM) 열람이나 매수·임대·자산관리 상담이 필요하시면 위 연락처로 문의해 주세요."}
-        </p>
+          </p>
+        )}
         <p
           data-testid="preview-statutory-footer"
           className="border-t border-slate-200/80 pt-2 text-sm leading-snug text-slate-500 break-keep"
         >
           {selectedDeals.length > 0
             ? "(광고) 본 추천 매물은 구독 고객 대상 주소 보호 요약 안내이며, 상세 소재지·면적·사용승인일 등 법정 명시사항은 IM 열람 시 제공됩니다 · 수신거부는 작성 중개사 연락처로 요청하실 수 있습니다."
-            : "(광고) 중개사무소에서 보내드리는 부동산뉴스입니다 · 수신거부(구독 해지)는 위 연락처로 언제든 요청하실 수 있습니다."}
+            : "(광고) 중개사무소에서 보내드리는 부동산뉴스입니다 · 시황 정보 제공용 · 수신거부 및 문의는 위 연락처로 요청하실 수 있습니다."}
         </p>
       </PreviewEditableUnit>
 

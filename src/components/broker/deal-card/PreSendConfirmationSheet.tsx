@@ -828,9 +828,6 @@ export function PreSendConfirmationSheet({
               >
                 고객에게 보일 내용 확인
               </h2>
-              <span className="inline-flex items-center rounded-full bg-slate-800 border border-slate-600 px-2.5 py-0.5 text-sm font-bold text-slate-200 whitespace-nowrap">
-                외부 전달 검수
-              </span>
             </div>
             <p
               data-testid="presend-target-identity"
@@ -988,7 +985,10 @@ export function PreSendConfirmationSheet({
                       </div>
                     )}
                     <div className="space-y-1">
-                      <label htmlFor="presend-inline-reg-input" className="block text-sm font-bold text-slate-200">
+                      <label
+                        htmlFor="presend-inline-reg-input"
+                        className={inlineStatShowAll ? 'block text-sm font-bold text-slate-200' : 'sr-only'}
+                      >
                         중개사무소 등록번호
                       </label>
                       <input
@@ -1063,7 +1063,7 @@ export function PreSendConfirmationSheet({
                 </button>
               </form>
             ) : isAllValid ? (
-              <span>미공개 · 검수 완료</span>
+              <span>공개 전 확인</span>
             ) : (
               <span>저장 후 검수 대기</span>
             )}
@@ -1678,7 +1678,7 @@ export function PreSendConfirmationSheet({
                   ? '공개 링크 확인 중…'
                   : isPublished
                   ? '공개 링크 복사'
-                  : '카드 공개 · 링크 복사'}
+                  : '공개 후 링크 복사'}
               </span>
               {effectivePublishedSummary.isPublished && (
                 <span className="rounded-[4px] bg-white/15 px-1.5 py-0.5 text-sm font-bold">

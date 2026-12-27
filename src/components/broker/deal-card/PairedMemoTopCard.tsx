@@ -141,6 +141,11 @@ export function PairedMemoTopCard({
       title={isCaptureMode ? "매물 메모로 30초 만에 만들기" : "원본 매물 메모"}
       meta={
         <>
+          {!isCaptureMode && isCollapsed && redactionChips.length > 0 && (
+            <span className="sm:hidden inline-flex items-center rounded-full bg-[#0F172A] px-2 py-0.5 text-sm font-bold text-white whitespace-nowrap">
+              {`🔒 ${redactionChips.length}`}
+            </span>
+          )}
           {!isCaptureMode && generationSource === "manual" && (
             <span data-testid="paired-memo-origin-badge" className="sr-only">
               직접 작성
@@ -221,17 +226,12 @@ export function PairedMemoTopCard({
           data-testid="paired-memo-collapsed-summary"
           className="space-y-1.5 pt-0.5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <p className="min-h-[36px] flex-1 min-w-0 items-center flex text-left text-sm font-medium text-[#334155] truncate">
+          <div className="flex items-start sm:items-center justify-between gap-2">
+            <p className="min-h-[36px] flex-1 min-w-0 text-left text-sm font-medium text-[#334155] line-clamp-2 sm:truncate sm:flex sm:items-center break-keep">
               {hasMemo
                 ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
                 : "번지·소유주·특약 메모"}
             </p>
-            {redactionChips.length > 0 && (
-              <span className="sm:hidden shrink-0 rounded-full bg-[#0F172A] px-2.5 py-0.5 text-sm font-bold text-white whitespace-nowrap">
-                {`🔒 가림 ${redactionChips.length}`}
-              </span>
-            )}
             <div className="hidden sm:flex flex-col items-start sm:items-end gap-0.5 shrink-0">
               <GenerativeActionButton
                 testId="dealcard-reparse-memo-btn"

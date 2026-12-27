@@ -827,7 +827,7 @@ export function InboxEditorColumn({
                   <div className="flex flex-nowrap sm:flex-wrap items-center justify-between gap-1.5 min-w-0">
                     <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 min-w-0 overflow-hidden">
                       <span className="inline-flex items-center rounded bg-amber-200 px-2 py-0.5 text-sm font-extrabold text-amber-950 whitespace-nowrap shrink-0">
-                        승인 대기
+                        {isGraceActive ? "승인 유예" : "승인 대기"}
                       </span>
                       <span className="text-sm font-extrabold text-[#0F172A] whitespace-nowrap shrink-0">
                         {rawShortName}
@@ -1262,7 +1262,7 @@ export function InboxEditorColumn({
                       el?.focus?.();
                     }
                   }}
-                  className={WORKBENCH_V4.tier3Utility}
+                  className="sr-only"
                 >
                   통화 메모
                 </button>
@@ -2098,7 +2098,7 @@ export function InboxEditorColumn({
                     className="rounded-[12px] border border-[#CBD5E1] bg-white px-4 py-2"
                   >
                     <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-sm font-bold text-[#334155] list-none select-none">
-                      <span>보내기 (승인 후 열람 링크 전달)</span>
+                      <span>보내기</span>
                       <span aria-hidden="true">▾</span>
                     </summary>
                     <div className="pt-3 pb-2">{outboundSectionCard}</div>

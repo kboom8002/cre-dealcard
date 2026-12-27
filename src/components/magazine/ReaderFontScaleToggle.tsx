@@ -124,10 +124,10 @@ export function ReaderFontScaleToggle({ inline = false }: { inline?: boolean } =
         aria-pressed={scale !== "base"}
         onClick={handleCycle}
         aria-label={`글자 크기 전환 (현재 ${current.badge})`}
-        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-sm font-extrabold text-[#0F172A] shadow-2xs hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
+        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1.5 [[data-font-scale=xlarge]_&]:gap-1 rounded-xl border border-slate-300 bg-white px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-1 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-extrabold text-[#0F172A] shadow-2xs hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
       >
         <span aria-hidden="true">가+</span>
-        <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-1.5 py-0.5 text-sm font-extrabold text-[#1D4ED8]">
+        <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-1.5 [[data-font-scale=xlarge]_&]:px-1 py-0.5 text-sm [[data-font-scale=xlarge]_&]:text-[14.5px] font-extrabold text-[#1D4ED8]">
           {current.badge}
         </span>
         <span className="sr-only">{current.label}</span>

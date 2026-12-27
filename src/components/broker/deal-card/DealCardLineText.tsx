@@ -43,17 +43,29 @@ const FINANCIAL_EMPHASIS_SPLIT_RE =
 const FINANCIAL_EMPHASIS_EXACT_RE =
   /^(?:일부\s*무상임대|무상임대|렌트프리(?:\s*\d+개월)?|전세·월세\s*혼재|전\s*층\s*명도|즉시\s*입주|\d[\d,.]*\s*(?:억|천만|백만|만)\s*원?대?|\d+(?:\.\d+)?%)$/;
 
+const CONDITION_CHIP_EXACT_RE =
+  /^(?:일부\s*무상임대|무상임대|렌트프리(?:\s*\d+개월)?|전세·월세\s*혼재|전\s*층\s*명도|즉시\s*입주)$/;
+
 function renderSegmentWithEmphasis(seg: string, enable: boolean): React.ReactNode {
   if (!enable) return <KoreanSafeText text={seg} />;
   const parts = seg.split(FINANCIAL_EMPHASIS_SPLIT_RE).filter(Boolean);
   return parts.map((part, idx) =>
     FINANCIAL_EMPHASIS_EXACT_RE.test(part) ? (
-      <strong
-        key={idx}
-        className="font-extrabold text-[#1E3A8A] underline decoration-amber-400/90 decoration-2 underline-offset-[3px]"
-      >
-        <KoreanSafeText text={part} />
-      </strong>
+      CONDITION_CHIP_EXACT_RE.test(part) ? (
+        <strong
+          key={idx}
+          className="inline-block rounded-xs bg-[#FEF3C7] px-1.5 py-0.5 font-extrabold text-[#78350F] whitespace-nowrap"
+        >
+          <KoreanSafeText text={part} />
+        </strong>
+      ) : (
+        <strong
+          key={idx}
+          className="font-extrabold text-[#0F172A] [background:linear-gradient(transparent_64%,#FDE68A_64%)] px-0.5"
+        >
+          <KoreanSafeText text={part} />
+        </strong>
+      )
     ) : (
       <KoreanSafeText key={idx} text={part} />
     ),

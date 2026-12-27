@@ -768,8 +768,8 @@ export function MagazineView({
                 title={dateLabel}
                 className={
                   coverImageUrl
-                    ? "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-200 tabular-nums whitespace-nowrap truncate"
-                    : "text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-semibold text-slate-700 tabular-nums whitespace-nowrap truncate"
+                    ? "text-sm [[data-font-scale=xlarge]_&]:text-[15.5px] font-semibold text-slate-200 tabular-nums whitespace-nowrap shrink-0"
+                    : "text-sm [[data-font-scale=xlarge]_&]:text-[15.5px] font-semibold text-slate-700 tabular-nums whitespace-nowrap shrink-0"
                 }
               >
                 {/^\d{4}-\d{2}-\d{2}$/.test(date) ? date.replace(/-/g, ".") : dateLabel}
@@ -827,7 +827,7 @@ export function MagazineView({
           </div>
 
           {/* Advisor Byline Row */}
-          <div className="relative flex flex-wrap items-center justify-between gap-2.5 pt-1">
+          <div className="relative flex flex-wrap [[data-font-scale=xlarge]_&]:flex-col [[data-font-scale=xlarge]_&]:items-stretch items-center justify-between gap-2.5 pt-1">
             <div className="flex items-center gap-2.5 min-w-0">
               {broker.photoUrl && /^https?:\/\//i.test(broker.photoUrl) ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -852,12 +852,12 @@ export function MagazineView({
               </div>
             </div>
             {!preview && (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0 [[data-font-scale=xlarge]_&]:w-full">
                 {brokerPhone ? (
                   <a
                     href={`tel:${brokerPhone.replace(/\D/g, "")}`}
                     data-testid="magazine-broker-call-btn"
-                    className="inline-flex min-h-[56px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap transition-colors"
+                    className="inline-flex min-h-[56px] [[data-font-scale=xlarge]_&]:w-full items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap transition-colors"
                   >
                     전화 문의
                   </a>
@@ -865,7 +865,7 @@ export function MagazineView({
                   <a
                     href="#section-subscribe_cta"
                     data-testid="magazine-broker-inquiry-link"
-                    className="inline-flex min-h-[56px] items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap transition-colors"
+                    className="inline-flex min-h-[56px] [[data-font-scale=xlarge]_&]:w-full items-center justify-center rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-sm font-bold text-white whitespace-nowrap transition-colors"
                   >
                     이 소식 문의하기
                   </a>

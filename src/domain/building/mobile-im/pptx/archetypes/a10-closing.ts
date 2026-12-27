@@ -495,7 +495,7 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     // ── Basic IM: 하단 면책 안내 (기준일 명시 및 고대비 가독성 확보) ──
     const rawAsOf = String((input.data as any)?.documentDate || todayKstDot).trim();
     const singleLineDisclaimer =
-      `※ 면책 안내: 본 자료는 기준일(${rawAsOf}) 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.`;
+      `※ 면책 안내: 본 자료는 기준일(${rawAsOf}) 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다.\n최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.`;
     slide.addText(singleLineDisclaimer, {
       x: mx,
       y: Math.max(6.02, afterBrokerY + 0.06),
