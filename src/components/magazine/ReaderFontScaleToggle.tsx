@@ -57,6 +57,7 @@ function applyFontScaleToDom(scale: ReaderFontScale) {
 function resolveScaleFromHostAttr(attr: string | null): ReaderFontScale | null {
   if (attr === "xlarge") return "xlarge";
   if (attr === "large") return "large";
+  if (attr === "normal" || attr === "compact" || attr === "base") return "base";
   return null;
 }
 
@@ -119,12 +120,17 @@ export function ReaderFontScaleToggle({ inline = false }: { inline?: boolean } =
       <button
         type="button"
         data-testid="reader-font-scale-toggle"
+        data-font-scale-step={scale}
+        aria-pressed={scale !== "base"}
         onClick={handleCycle}
         aria-label={`글자 크기 전환 (현재 ${current.badge})`}
-        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-[#0F172A] shadow-2xs hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
+        className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-sm font-extrabold text-[#0F172A] shadow-2xs hover:bg-slate-50 active:bg-slate-100 cursor-pointer"
       >
         <span aria-hidden="true">가+</span>
-        <span>{current.label}</span>
+        <span className="rounded-md border border-[#BFDBFE] bg-[#EFF6FF] px-1.5 py-0.5 text-sm font-extrabold text-[#1D4ED8]">
+          {current.badge}
+        </span>
+        <span className="sr-only">{current.label}</span>
       </button>
     </div>
   );

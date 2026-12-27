@@ -38,11 +38,11 @@ const QUADRANT_TEXT_BASE_STYLE = {
 };
 
 const QUADRANT_LABEL_STYLE = {
-  fontSize: '36px',
+  fontSize: '28px',
   fontWeight: 600,
   letterSpacing: '0.02em',
-  color: '#94A3B8',
-  marginBottom: '8px',
+  color: '#C9D4E5',
+  marginBottom: '10px',
 };
 
 function compactOgAreaLabel(raw: string): string {
@@ -665,8 +665,8 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'center',
-                padding: '16px 24px',
+                justifyContent: 'flex-start',
+                padding: '32px 24px 18px',
                 borderRight: '2px solid rgba(148, 163, 184, 0.24)',
                 textAlign: 'center',
                 overflow: 'hidden',
@@ -692,18 +692,18 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'center',
-                padding: '16px 24px',
+                justifyContent: 'flex-start',
+                padding: '32px 24px 18px',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}
             >
-              <span style={{ ...QUADRANT_LABEL_STYLE, color: '#7DD3FC' }}>용도</span>
+              <span style={QUADRANT_LABEL_STYLE}>용도</span>
               <span
                 style={{
                   ...QUADRANT_TEXT_BASE_STYLE,
-                  fontSize: getQuadrantFontSize(displayUse, 64),
-                  color: '#38BDF8',
+                  fontSize: displayUse.trim().length > 10 ? '46px' : displayUse.trim().length > 7 ? '52px' : '58px',
+                  color: '#F8FAFC',
                 }}
               >
                 {displayUse}
@@ -727,8 +727,8 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'center',
-                padding: '16px 24px',
+                justifyContent: 'flex-start',
+                padding: '30px 24px 16px',
                 borderRight: '2px solid rgba(148, 163, 184, 0.24)',
                 textAlign: 'center',
                 overflow: 'hidden',
@@ -748,10 +748,10 @@ export async function GET(
               {secondaryLandOg ? (
                 <span
                   style={{
-                    fontSize: '28px',
+                    fontSize: '26px',
                     fontWeight: 600,
                     color: '#94A3B8',
-                    marginTop: '6px',
+                    marginTop: '8px',
                     fontVariantNumeric: 'tabular-nums',
                   }}
                 >
@@ -768,8 +768,8 @@ export async function GET(
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                justifyContent: 'center',
-                padding: '16px 24px',
+                justifyContent: 'flex-start',
+                padding: '30px 24px 16px',
                 textAlign: 'center',
                 overflow: 'hidden',
               }}

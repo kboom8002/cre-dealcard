@@ -41,17 +41,43 @@ export function bindBuildingPhotoLandCalloutCadastral(
         dataMap['building'].photoCaption = SYNTHETIC_PHOTO_CAPTION;
       }
     } else if (isBasicPreset) {
-      const fallbackMapUrl =
+      // 0-사진 매물(개발형 등): 표지·04면 지적도와의 3회 동일 도면 반복을 피하기 위해 위치도를 1순위로 사용하고 내부 시스템 문구를 제거한다.
+      const locMapUrl =
+        input.doc.body?.mapImageUrl
+        || dataMap['location']?.left?.mapImageUrl
+        || dataMap['location']?.mapImageUrl
+        || null;
+      const cadFallbackRaw =
         enrichment?.cadastralMapImage
         || input.doc.body?.cadastralImage
-        || input.doc.body?.mapImageUrl
-        || dataMap['location']?.left?.mapImageUrl
         || dataMap['land']?.cadastralImage
         || null;
-      if (fallbackMapUrl) {
-        dataMap['building'].photoUrl = fallbackMapUrl;
+      const cadFallbackUrl =
+        typeof cadFallbackRaw === 'object' && cadFallbackRaw !== null
+          ? (cadFallbackRaw as any).base64 ?? null
+          : cadFallbackRaw;
+      const bldgCoords =
+        dataMap['location']?.coordinates
+        || enrichment?.coordinates
+        || input.doc.body?.coordinates
+        || (Number.isFinite(Number(input.building?.lat)) && Number.isFinite(Number(input.building?.lng)) && Number(input.building?.lat) > 0
+          ? { lat: Number(input.building?.lat), lng: Number(input.building?.lng) }
+          : null);
+      if (locMapUrl) {
+        dataMap['building'].photoUrl = locMapUrl;
         dataMap['building'].allowMapFallbackPhoto = true;
-        dataMap['building'].photoCaption = '지적·위성 위치도 (건물 사진 미등록 시 자동 대체)';
+        dataMap['building'].photoCaption = '대상지 위치 및 주변 도로 현황';
+      } else if (bldgCoords) {
+        (dataMap['building'] as any).fallbackLocationCoords = bldgCoords;
+        (dataMap['building'] as any).fallbackLocationAddress =
+          dataMap['location']?.address || input.doc.body?.ssot_summary?.address || input.building?.address || '서울';
+        (dataMap['building'] as any).fallbackCadastralUrl = cadFallbackUrl;
+        dataMap['building'].allowMapFallbackPhoto = true;
+        dataMap['building'].photoCaption = '대상지 위치 및 주변 도로 현황';
+      } else if (cadFallbackUrl) {
+        dataMap['building'].photoUrl = cadFallbackUrl;
+        dataMap['building'].allowMapFallbackPhoto = true;
+        dataMap['building'].photoCaption = '대상 필지 지적 및 주변 도로 현황';
       }
     }
   }

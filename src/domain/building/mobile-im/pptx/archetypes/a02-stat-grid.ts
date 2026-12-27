@@ -187,10 +187,10 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     }
 
     if (editionId !== 'editorial_monograph') {
-      const minLeadFs = editionId === 'heritage_comfort' ? 12.2 : 11.5;
-      const maxLeadFs = editionId === 'heritage_comfort' ? 14.0 : 13.5;
-      const leadFit = L.fitTextToBox(leadSentence, cw * 0.90, 0.52, { minFontSize: minLeadFs, maxFontSize: maxLeadFs, targetLines: 2 });
-      const leadH = Math.max(0.30, (leadFit.lines.length * leadFit.fontSize * 1.32) / 72);
+      const minLeadFs = editionId === 'heritage_comfort' ? 13.0 : 12.6;
+      const maxLeadFs = editionId === 'heritage_comfort' ? 14.5 : 14.0;
+      const leadFit = L.fitTextToBox(leadSentence, cw * 0.90, 0.54, { minFontSize: minLeadFs, maxFontSize: maxLeadFs, targetLines: 2 });
+      const leadH = Math.max(0.32, (leadFit.lines.length * leadFit.fontSize * 1.32) / 72);
       slide.addText(leadFit.displayText, {
         x: mx, y: 1.26, w: cw, h: leadH,
         color: C.ink2, fontFace: KR, fontSize: leadFit.fontSize, bold: true,
@@ -471,13 +471,66 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     }
   }
 
+  const normalizeUnitPriceDisplay = (valStr: string): string => {
+    const m = valStr.match(/^(약\s*)?(\d[\d,]*)[\s\u00A0]*만\s*원\/평$/);
+    if (!m) return valStr;
+    const prefix = m[1] ? '약 ' : '';
+    const man = Number(m[2].replace(/,/g, ''));
+    if (!Number.isFinite(man) || man <= 0) return valStr;
+    if (man >= 10_000) {
+      const eok = Math.floor(man / 10_000);
+      const rem = man % 10_000;
+      return rem > 0
+        ? `${prefix}${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만\u00A0원/평`
+        : `${prefix}${eok.toLocaleString('ko-KR')}억\u00A0원/평`;
+    }
+    return `${prefix}${man.toLocaleString('ko-KR')}만\u00A0원/평`;
+  };
+  const rawSummaryZoningShares: any[] =
+    (Array.isArray((input.data as any).zoningShares) && (input.data as any).zoningShares) ||
+    (Array.isArray(input.data?.enrichment?.landUsePlan?.zoningShares) && input.data.enrichment.landUsePlan.zoningShares) ||
+    [];
+  const mixedZoningSubSummary =
+    rawSummaryZoningShares.length >= 2
+      ? `${rawSummaryZoningShares
+          .slice(0, 2)
+          .map((z: any) => {
+            const zn = String(z?.zone || z?.zoneName || '')
+              .replace(/^제(\d+종)/, '$1')
+              .replace(/일반주거지역$/, '일반주거')
+              .replace(/전용주거지역$/, '전용주거')
+              .replace(/지역$/, '')
+              .trim();
+            const pct = Number(z?.sharePct ?? z?.ratioPct ?? 0);
+            return zn && pct > 0 ? `${zn} ${pct.toFixed(1)}%` : '';
+          })
+          .filter(Boolean)
+          .join(' · ')} (개별 적용)`
+      : '';
+  const summaryRfYieldPct = Number((input.data as any).rentFreeEffectiveYieldPct ?? 0);
+
   let preparedMetrics = metrics.slice(0, 8).filter(Boolean).map((m: any) => {
     const cleanLabel = normalizeSummaryLabel(String(m.label || ''));
-    const rawCardVal = String(m.value || '').replace(/\s*\([^()]*미기재[^()]*\)/g, '').trim();
-    const rawCardSub = String(m.sub || '')
+    const rawCardVal = normalizeUnitPriceDisplay(
+      String(m.value || '').replace(/\s*\([^()]*미기재[^()]*\)/g, '').trim(),
+    );
+    let rawCardSub = String(m.sub || '')
       .replace(/\s*\([^()]*미기재[^()]*\)/g, '')
       .replace(/^[^()]*미기재[^()]*$/, '')
       .trim();
+    if (mixedZoningSubSummary && /용도지역/.test(cleanLabel) && !/%/.test(rawCardSub)) {
+      rawCardSub = mixedZoningSubSummary;
+    }
+    if (
+      summaryRfYieldPct > 0 &&
+      /실투자\s*수익률|임대수익률/.test(cleanLabel) &&
+      !/렌트프리/.test(rawCardSub)
+    ) {
+      const mainNum = parseFloat(rawCardVal.replace(/[^0-9.-]/g, ''));
+      if (Number.isFinite(mainNum) && Math.abs(mainNum - summaryRfYieldPct) >= 0.01) {
+        rawCardSub = `렌트프리 반영 시 ${summaryRfYieldPct.toFixed(2)}% · 보증금 승계`;
+      }
+    }
     const isAreaMainCard = /대지면적|연면적|건축면적/.test(cleanLabel) && /\d/.test(rawCardSub);
     const normCardVal = normalizeFloorScaleDisplay(
       isAreaMainCard ? rawCardVal : enrichBareSqmWithPyeong(rawCardVal),
@@ -1049,22 +1102,22 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
   const kpiEndY = startY + kpiRows * (cardH + gap);
   const hlStartY = Math.max(kpiEndY + 0.10, 3.50);
 
-  const hlMaxBottom = hasBrokerInput ? 6.32 : 6.48;
+  const hlMaxBottom = hasBrokerInput ? 6.34 : 6.52;
   const availableH = hlMaxBottom - hlStartY - 0.34;
   const numPoints = Math.min(3, keyPoints.length);
-  const maxRowH = Math.min(0.66, availableH / Math.max(1, numPoints) - 0.06);
-  const rowH = Math.max(0.44, maxRowH);
-  const rowGap = Math.max(0.05, Math.min(0.12, (availableH - numPoints * rowH) / Math.max(1, numPoints - 1)));
+  const maxRowH = Math.min(0.74, availableH / Math.max(1, numPoints) - 0.05);
+  const rowH = Math.max(0.48, maxRowH);
+  const rowGap = Math.max(0.05, Math.min(0.11, (availableH - numPoints * rowH) / Math.max(1, numPoints - 1)));
 
   if (keyPoints.length > 0 && hlStartY < 5.8) {
     L.sub(slide, M, hlStartY, CW, '핵심 투자 포인트');
 
-    const headFontSize = rowH < 0.50 ? 11.0 : L.IM_EDITORIAL_SCALE.L3_HEADLINE;
-    const detailFontSize = rowH < 0.50 ? 9.8 : 10.2;
+    const headFontSize = rowH < 0.54 ? 11.4 : 12.2;
+    const detailFontSize = rowH < 0.54 ? 10.4 : 11.0;
 
     keyPoints.slice(0, 3).forEach((pt, idx) => {
       const ry = hlStartY + 0.34 + idx * (rowH + rowGap);
-      if (ry + rowH <= (hasBrokerInput ? 6.36 : 6.56)) {
+      if (ry + rowH <= (hasBrokerInput ? 6.38 : 6.58)) {
         slide.addShape('roundRect', {
           x: M, y: ry, w: CW, h: rowH,
           rectRadius: 0.05,
@@ -1077,7 +1130,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
           line: { color: idx === 0 ? C.brass : C.ink, width: 0 },
         });
 
-        const tagH = Math.min(rowH - 0.16, 0.34);
+        const tagH = Math.min(rowH - 0.18, 0.34);
         slide.addShape('roundRect', {
           x: M + 0.16, y: ry + (rowH - tagH) / 2, w: 0.44, h: tagH,
           rectRadius: 0.04,
@@ -1086,32 +1139,41 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         });
         slide.addText(`0${idx + 1}`, {
           x: M + 0.16, y: ry + (rowH - tagH) / 2, w: 0.44, h: tagH,
-          fontSize: 10, bold: true, color: 'FFFFFF', fontFace: NUM,
+          fontSize: 10.5, bold: true, color: 'FFFFFF', fontFace: NUM,
           align: 'center', valign: 'middle', margin: 0,
         });
 
-        const ptFit = L.fitTextToBox(pt, (CW - 0.88) * 0.86, rowH - 0.06, {
-          minFontSize: L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR,
+        const { head, tail } = splitHighlightHierarchy(pt);
+        const cleanTail = tail.replace(/^\s*·\s*/, '').trim();
+        const useTwoLineStack = Boolean(cleanTail) && rowH >= 0.58;
+        const ptFit = L.fitTextToBox(pt, (CW - 0.88) * 0.88, rowH - 0.06, {
+          minFontSize: 10.4,
           maxFontSize: headFontSize,
           targetLines: 2,
           allowTruncate: false,
         });
-        const effectiveHeadFs = Math.max(L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR, ptFit.fontSize);
-        const effectiveDetailFs = Math.max(L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR, Math.min(detailFontSize, effectiveHeadFs - 0.8));
-        const { head, tail } = splitHighlightHierarchy(pt);
+        const effectiveHeadFs = useTwoLineStack ? headFontSize : Math.max(10.6, ptFit.fontSize);
+        const effectiveDetailFs = useTwoLineStack
+          ? detailFontSize
+          : Math.max(10.2, Math.min(detailFontSize, effectiveHeadFs - 0.6));
 
-        const textRuns = tail
-          ? [
-              { text: head, options: { fontFace: KR, fontSize: effectiveHeadFs, bold: true, color: C.ink } },
-              { text: tail, options: { fontFace: KR, fontSize: effectiveDetailFs, bold: false, color: C.body } },
-            ]
+        const textRuns = cleanTail
+          ? useTwoLineStack
+            ? [
+                { text: `${L.bindKoreanDisplayTokens(head)}\n`, options: { fontFace: KR, fontSize: effectiveHeadFs, bold: true, color: C.ink } },
+                { text: L.bindKoreanDisplayTokens(cleanTail), options: { fontFace: KR, fontSize: effectiveDetailFs, bold: false, color: C.body } },
+              ]
+            : [
+                { text: L.bindKoreanDisplayTokens(head), options: { fontFace: KR, fontSize: effectiveHeadFs, bold: true, color: C.ink } },
+                { text: `  ·  ${L.bindKoreanDisplayTokens(cleanTail)}`, options: { fontFace: KR, fontSize: effectiveDetailFs, bold: false, color: C.body } },
+              ]
           : [
-              { text: head, options: { fontFace: KR, fontSize: effectiveHeadFs, bold: true, color: C.ink } },
+              { text: L.bindKoreanDisplayTokens(head), options: { fontFace: KR, fontSize: effectiveHeadFs, bold: true, color: C.ink } },
             ];
 
         slide.addText(textRuns, {
           x: M + 0.72, y: ry + 0.03, w: CW - 0.86, h: rowH - 0.06,
-          margin: 0, valign: 'middle', shrinkText: true, lineSpacingMultiple: 1.15,
+          margin: 0, valign: 'middle', shrinkText: true, lineSpacingMultiple: 1.22,
         });
       }
     });
@@ -1122,7 +1184,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         : '● 중개인입력 · 일부 지표(시세 비교·임차 경과연수·전환 가정)는 중개인 제공 자료를 포함합니다.';
       slide.addText(provNote, {
         x: M, y: 6.40, w: CW, h: 0.22,
-        color: C.mute, fontFace: KR, fontSize: 8.5,
+        color: C.mute, fontFace: KR, fontSize: 9.0,
         margin: 0, valign: 'middle',
       });
     }

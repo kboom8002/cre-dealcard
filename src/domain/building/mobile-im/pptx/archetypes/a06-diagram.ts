@@ -221,11 +221,11 @@ function addPoiLegend(
   if (cells.length === 0) return;
   const isHeritage = L.getEditionId() === 'heritage_comfort';
   const isDarkCanvas = L.isDarkCanvasEdition();
-  const minPoiFs = isHeritage ? 9.6 : 8.0;
-  const maxPoiFs = isHeritage ? 10.0 : 8.8;
+  const minPoiFs = isHeritage ? 10.0 : 9.4;
+  const maxPoiFs = isHeritage ? 10.6 : 10.0;
   const cols = 2;
   const colW = w / cols;
-  const rowH = isHeritage ? 0.24 : 0.21;
+  const rowH = isHeritage ? 0.25 : 0.23;
   cells.slice(0, 6).forEach((cell, i) => {
     const cx = x + (i % cols) * colW;
     const cy = y + Math.floor(i / cols) * rowH;
@@ -320,20 +320,21 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
   L.head(slide, input.slideNum, input.data.kicker || 'SECTION', input.data.title || '제목');
 
-  const gap = editionId === 'deal_sheet_compact' ? 0.30 : 0.40;
+  const gap = editionId === 'deal_sheet_compact' ? 0.28 : 0.36;
   const mapW =
     editionId === 'institutional_standard'
-      ? (isTransitFocus ? 6.45 : 5.60)
+      ? (isTransitFocus ? 6.45 : 5.95)
       : isTransitFocus
         ? Math.round((cw - gap) * 0.56 * 1000) / 1000
         : editionId === 'swiss_minimal_modern' || editionId === 'editorial_monograph'
-          ? 5.85
+          ? 5.95
           : editionId === 'deal_sheet_compact'
-            ? 5.30
-            : 5.60;
-  const textX = Math.round((mx + mapW + gap) * 1000) / 1000;
-  const textW = Math.round((cw - mapW - gap) * 1000) / 1000;
+            ? 5.45
+            : 5.95;
+  let textX = Math.round((mx + mapW + gap) * 1000) / 1000;
+  let textW = Math.round((cw - mapW - gap) * 1000) / 1000;
   const mapX = mx;
+  let useSingleColEditorialFallback = false;
 
   // ── 좌측: 지도 ──
   let poiLegendRendered = false;
@@ -420,19 +421,9 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   } else if (input.data?.cadastralImage) {
     await placeCadastralImage(slide, String(input.data.cadastralImage), { x: mapX, y: MAP_Y, w: mapW, h: MAP_H });
   } else if (input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도')) {
-    L.fallbackCard(slide, mapX, MAP_Y, mapW, MAP_H, {
-      badge: '공적장부 열람 대상',
-      badgeKind: 'brass',
-      title: '지적 및 토지이용계획 열람 안내',
-      leadText: '본 자산의 지적경계 및 용도지역 지정 현황은 토지이음 및 부동산종합공부시스템 원장을 기반으로 대조·확인합니다.',
-      checklist: [
-        '토지이용계획확인원 상 용도지역·지구 행위제한 정합성 실사',
-        '지적공부(토지대장·지적도)상 지목, 면적 및 필지 경계 실측 대조',
-        '건축선 후퇴, 도로접면 조건(진입로 폭원) 및 일조사선 규제 점검',
-        '지구단위계획구역 여부 및 지자체 도시계획조례 추가 완화 가능성 검토',
-      ],
-      icon: 'map',
-    });
+    useSingleColEditorialFallback = true;
+    textX = mx;
+    textW = cw;
     warnings.push('[BL-2] 지적도 API 연동 실패로 대체 실사 카드 삽입됨');
   } else {
     let mapImg: { base64: string; overlayMeta?: LocationMapOverlayMeta } | null = null;
@@ -540,19 +531,9 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         });
       }
     } else {
-      L.fallbackCard(slide, mapX, MAP_Y, mapW, MAP_H, {
-        badge: '권역 입지 분석',
-        badgeKind: 'info',
-        title: '교통망 및 입지 인프라 실사 안내',
-        leadText: '대상 자산의 대중교통 접근성 및 반경 1km 내 비즈니스·상업 인프라 집적도를 현장 조사 기준으로 검증합니다.',
-        checklist: [
-          '주요 간선도로 및 광역 대중교통(지하철·버스) 환승 노선 접근성 실사',
-          '도보 5분~10분 반경 유동인구 집객 동선 및 배후 수요층 집중도 평가',
-          '주변 주요 앵커 오피스 및 핵심 상업시설 인지도·집객 영향력 분석',
-          '향후 인근 도시교통계획망 신설 및 도로 확장 개발 호재 영향 점검',
-        ],
-        icon: 'map',
-      });
+      useSingleColEditorialFallback = true;
+      textX = mx;
+      textW = cw;
       warnings.push('[BL-E] 지도 미확보 — 입지 실사 대체 카드 삽입');
     }
   }
@@ -646,7 +627,8 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
     y = L.rows(slide, textX, y, textW, safeRows, {
       rh: rowH,
-      fs,
+      fs: useSingleColEditorialFallback ? Math.max(11.2, fs) : fs,
+      labRatio: useSingleColEditorialFallback ? 0.20 : 0.30,
       openTableStyle: true,
     });
     y += 0.18;
@@ -707,10 +689,10 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
             '확인 필요': { bg: 'F8FAFC', border: 'CBD5E1', bar: '64748B', pillBg: '475569', pillFg: 'FFFFFF', dots: '—', ratio: 0.0 },
           };
 
-    const axisTitleFs = editionId === 'heritage_comfort' ? 11.0 : 10.2;
-    const pillFs = editionId === 'heritage_comfort' ? 9.8 : 9.5;
-    const dotFs = editionId === 'heritage_comfort' ? 9.6 : 8.8;
-    const basisFs = editionId === 'heritage_comfort' ? 9.8 : 9.5;
+    const axisTitleFs = editionId === 'heritage_comfort' ? 11.2 : 10.6;
+    const pillFs = editionId === 'heritage_comfort' ? 10.0 : 9.8;
+    const dotFs = editionId === 'heritage_comfort' ? 9.8 : 9.2;
+    const basisFs = editionId === 'heritage_comfort' ? 10.2 : 10.0;
 
     renderGrades.forEach((item, idx) => {
       const colIdx = idx % 2;
@@ -820,10 +802,10 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       footerNotes.push(input.data.lodgingDemandNote.trim());
     }
     if (footerNotes.length > 0 && y <= 6.20) {
-      const noteBlockH = Math.min(0.46, footerNotes.length * (editionId === 'heritage_comfort' ? 0.22 : 0.19));
+      const noteBlockH = Math.min(0.48, footerNotes.length * (editionId === 'heritage_comfort' ? 0.23 : 0.21));
       slide.addText(footerNotes.join('\n'), {
         x: textX, y, w: textW, h: noteBlockH,
-        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.6 : 8.4, color: C.body, margin: 0, valign: 'top', lineSpacingMultiple: 1.15, shrinkText: true,
+        fontFace: KR, fontSize: editionId === 'heritage_comfort' ? 9.8 : 9.2, color: C.body, margin: 0, valign: 'top', lineSpacingMultiple: 1.18, shrinkText: true,
       });
       y += noteBlockH + 0.04;
     }
@@ -865,6 +847,60 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         L.callout(slide, textX, y, textW, finalH, c.kind ?? 'info', effectiveCalloutTitle, body);
         y += finalH + 0.08;
       }
+    }
+  }
+
+  if (useSingleColEditorialFallback && y <= 5.65) {
+    // 지도 부재 시 50% 빈 회색 박스 대신 하단 전폭 2×2 현장 실사 체크포인트 띠 배치
+    const stripY = Math.max(y + 0.10, 4.92);
+    const stripH = Math.min(1.18, 6.26 - stripY);
+    if (stripH >= 0.84) {
+      const isLandFb = Boolean(input.data.title?.includes('토지') || input.data.kicker?.includes('토지') || input.data.title?.includes('지적도'));
+      const fbTitle = isLandFb ? '공적장부 · 필지 경계 현장 확인 프로토콜' : '현장 입지 · 교통 접근성 실사 체크포인트';
+      const fbItems = isLandFb
+        ? [
+            '토지이용계획확인원 용도지역·지구 및 행위제한 대조',
+            '지적공부(토지대장·지적도) 지목·면적 및 필지 경계 확인',
+            '건축선 후퇴·전면 도로 폭원 및 일조사선 규제 점검',
+            '지구단위계획구역 여부 및 지자체 도시계획조례 확인',
+          ]
+        : [
+            '최근접 지하철역 출구~주출입구 실측 도보 동선 및 경사도 확인',
+            '전면·측면 도로 폭원, 보차 분리 및 차량 주차 진출입 동선 점검',
+            '주변 앵커 상업·업무시설 집객 동선 및 주·야간 유동 수요 확인',
+            '인근 도시계획·교통망 확충 및 가로 활성화 호재 현장 대조',
+          ];
+      slide.addShape('rect', {
+        x: mx, y: stripY, w: cw, h: stripH,
+        fill: { color: C.tint },
+      });
+      slide.addShape('rect', {
+        x: mx, y: stripY, w: 0.05, h: stripH,
+        fill: { color: C.brass },
+      });
+      slide.addText(fbTitle, {
+        x: mx + 0.20, y: stripY + 0.08, w: cw - 0.36, h: 0.24,
+        fontFace: KR, fontSize: 11.2, bold: true, color: C.ink, valign: 'middle', margin: 0,
+      });
+      const colW2 = (cw - 0.56) / 2;
+      const itemRowH = Math.max(0.24, (stripH - 0.40) / 2);
+      fbItems.forEach((it, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        slide.addText(`• ${L.bindKoreanDisplayTokens(it)}`, {
+          x: mx + 0.20 + col * (colW2 + 0.16),
+          y: stripY + 0.35 + row * itemRowH,
+          w: colW2,
+          h: itemRowH,
+          fontFace: KR,
+          fontSize: 10.2,
+          color: C.body,
+          valign: 'middle',
+          shrinkText: true,
+          margin: 0,
+        });
+      });
+      y = stripY + stripH + 0.06;
     }
   }
 

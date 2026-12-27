@@ -141,14 +141,14 @@ export function resolveTenantAndUse(
  * 공실·자가사용 행에는 붙이지 않는다. 중개인 비고에 이미 같은 사실이 있으면 중복 표기하지 않는다 (Rule 4).
  */
 export function resolveLeaseFlags(
-  l: { rent_free_months?: unknown; payment_status?: unknown; lease_state?: unknown; is_vacant?: unknown },
+  l: { rent_free_months?: unknown; rentFreeMonths?: unknown; payment_status?: unknown; lease_state?: unknown; is_vacant?: unknown },
   existingNote = '',
 ): string[] {
   const state = l.lease_state == null ? '' : String(l.lease_state).trim();
   if (l.is_vacant === true || state === '공실' || state === '자가사용') return [];
   const flags: string[] = [];
-  const months = Number(l.rent_free_months);
-  if (Number.isFinite(months) && months > 0 && !/렌트\s*프리/.test(existingNote)) {
+  const months = Number(l.rent_free_months ?? l.rentFreeMonths);
+  if (Number.isFinite(months) && months > 0 && !/렌트\s*프리|무상\s*임대/.test(existingNote)) {
     flags.push(`렌트프리 ${Math.round(months)}개월`);
   }
   const pay = l.payment_status == null ? '' : String(l.payment_status).trim();
@@ -245,20 +245,24 @@ function canonFloorToken(s: string): string {
     .toUpperCase();
 }
 
+function normalizeRangeFloorUnit(label: string): string {
+  return label.replace(/^(\d+)\s*F\s*[~～\-–]\s*(\d+)\s*(?:F|층)$/i, '$1~$2층');
+}
+
 function mergeFloorAndUnitLabel(flr: string, unit: string): string {
-  if (!flr) return unit || '-';
-  if (!unit || flr.includes(unit)) return flr;
+  if (!flr) return normalizeRangeFloorUnit(unit || '-');
+  if (!unit || flr.includes(unit)) return normalizeRangeFloorUnit(flr);
   if (PURE_FLOOR_TOKEN_RE.test(flr) && PURE_FLOOR_TOKEN_RE.test(unit) && /(?:F|층)$/i.test(unit)) {
     const cf = canonFloorToken(flr);
     const cu = canonFloorToken(unit);
     if (cf === cu) {
-      return /층$/.test(unit) ? unit : flr;
+      return normalizeRangeFloorUnit(/층$/.test(unit) ? unit : flr);
     }
     if (cu.includes('~') && cu.startsWith(`${cf.replace(/F$/, '')}~`)) {
-      return unit;
+      return normalizeRangeFloorUnit(unit);
     }
     if (cf.includes('~') && cf.startsWith(`${cu.replace(/F$/, '')}~`)) {
-      return /층$/.test(flr) ? flr : flr.replace(/F$/i, '층');
+      return normalizeRangeFloorUnit(/층$/.test(flr) ? flr : flr.replace(/F$/i, '층'));
     }
   }
   return `${flr} ${unit}`;

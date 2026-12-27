@@ -110,14 +110,14 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       fontFace: NUM, fontSize: 14, bold: true, color: circleTextFg, margin: 0,
     });
 
-    // 타이틀 + 설명 (번호 옆에 인라인, 고아 음절 줄바꿈 방지 및 가독성 확대)
+    // 타이틀 + 설명 (번호 옆에 인라인, 고아 음절 줄바꿈 방지 및 다크 슬라이드 고대비 확보)
     slide.addText(s.title, {
-      x: x + 0.70, y: stepY + 0.09, w: stepW - 0.80, h: 0.26,
-      fontFace: KR, fontSize: isComfort ? 12.0 : 11.5, bold: true, color: primaryFg, margin: 0,
+      x: x + 0.70, y: stepY + 0.08, w: stepW - 0.80, h: 0.27,
+      fontFace: KR, fontSize: isComfort ? 12.6 : 12.2, bold: true, color: primaryFg, margin: 0,
     });
-    slide.addText(s.desc, {
-      x: x + 0.70, y: stepY + 0.37, w: stepW - 0.80, h: 0.34,
-      fontFace: KR, fontSize: isComfort ? 10.5 : 10.0, color: muteFg, margin: 0, valign: 'top', shrinkText: true,
+    slide.addText(L.bindKoreanDisplayTokens(s.desc), {
+      x: x + 0.70, y: stepY + 0.36, w: stepW - 0.80, h: 0.34,
+      fontFace: KR, fontSize: isComfort ? 11.0 : 10.6, color: useLightClosing ? C.body : 'CBD5E1', margin: 0, valign: 'top', shrinkText: true,
     });
 
     // 화살표 (마지막 제외)
@@ -247,7 +247,16 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     } else if (hasBrokerInfo) {
     L.sub(slide, mx, brokerSectionY, cw, '담당 매각자문 · 중개사무소 법정 표시사항', !useLightClosing);
     const contactY = brokerSectionY + 0.34;
-    const contactH = isBasicClosing ? (closingLine ? 2.10 : 2.52) : 1.55;
+    const rawSellerEarly = (input.data as Record<string, any>)?.sellerContact;
+    const hasSellerPhone = Boolean(rawSellerEarly && typeof rawSellerEarly.phone === 'string' && rawSellerEarly.phone.trim());
+    const hasEmailLine = Boolean(broker.email);
+    const contactH = isBasicClosing
+      ? closingLine
+        ? 2.10
+        : hasSellerPhone || hasEmailLine
+          ? 2.48
+          : 2.16
+      : 1.55;
 
     // Outer Advisor Signature Card container
     slide.addShape(isComfort || isSwiss ? 'rect' : 'roundRect', {
@@ -298,14 +307,14 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
     const rightColW = hasRightLedger ? Math.max(2.8, usableTotalW - leftColW - 0.30) : 0;
 
     // Left Column: Advisor Seal & Direct Contact
-    const leftPadTop = contactY + (isBasicClosing ? 0.26 : 0.20);
+    const leftPadTop = contactY + (isBasicClosing ? 0.22 : 0.18);
     slide.addText(roleBadgeText, {
       x: leftColX,
       y: leftPadTop,
       w: leftColW,
       h: 0.26,
       fontFace: KR,
-      fontSize: isComfort ? 11.0 : 10.5,
+      fontSize: isComfort ? 11.5 : 11.0,
       bold: true,
       color: accentFg,
       valign: 'middle',
@@ -317,9 +326,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       x: leftColX,
       y: leftPadTop + 0.28,
       w: leftColW,
-      h: 0.46,
+      h: 0.44,
       fontFace: KR,
-      fontSize: isComfort ? 19.5 : 18.5,
+      fontSize: isComfort ? 21.0 : 20.0,
       bold: true,
       color: primaryFg,
       valign: 'middle',
@@ -327,39 +336,61 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       margin: 0,
     });
 
-    const contactBlockH = contactLines.length >= 2 ? 0.62 : 0.38;
-    if (contactLine) {
-      slide.addText(contactLine, {
+    let leftCursorY = leftPadTop + 0.76;
+    if (broker.phone) {
+      slide.addText(`대표 문의  ${broker.phone}`, {
         x: leftColX,
-        y: leftPadTop + 0.78,
+        y: leftCursorY,
         w: leftColW,
-        h: contactBlockH,
+        h: 0.38,
         fontFace: KR,
-        fontSize: isComfort ? 14.0 : 13.0,
+        fontSize: isComfort ? 18.5 : 17.5,
         bold: true,
-        color: bodyFg,
+        color: primaryFg,
         valign: 'middle',
-        lineSpacingMultiple: 1.32,
         shrinkText: true,
         margin: 0,
       });
+      leftCursorY += 0.38;
+    }
+    if (broker.email) {
+      slide.addText(`이메일  ${broker.email}`, {
+        x: leftColX,
+        y: leftCursorY,
+        w: leftColW,
+        h: 0.28,
+        fontFace: KR,
+        fontSize: isComfort ? 12.2 : 11.6,
+        color: useLightClosing ? C.body : 'CBD5E1',
+        valign: 'middle',
+        shrinkText: true,
+        margin: 0,
+      });
+      leftCursorY += 0.28;
     }
     const rawSeller = (input.data as Record<string, any>)?.sellerContact;
     if (rawSeller && typeof rawSeller.phone === 'string' && rawSeller.phone.trim()) {
+      slide.addShape('line', {
+        x: leftColX,
+        y: leftCursorY + 0.06,
+        w: Math.min(leftColW - 0.16, 4.20),
+        h: 0,
+        line: { color: useLightClosing ? C.line : '334155', width: 0.6 },
+      });
       const cleanedSellerLabel = String(rawSeller.label || '')
         .trim()
         .replace(/^소유주\s*[:：·-]?\s*/, '')
         .trim();
-      const sellerPrefix = cleanedSellerLabel ? `소유주(${cleanedSellerLabel})` : '소유주';
-      slide.addText(`${sellerPrefix} · ${rawSeller.phone.trim()}`, {
+      const sellerPrefix = cleanedSellerLabel ? `소유주(${cleanedSellerLabel})` : '소유주 연락처';
+      slide.addText(`${sellerPrefix}  ·  ${rawSeller.phone.trim()}`, {
         x: leftColX,
-        y: leftPadTop + (contactLine ? 0.78 + contactBlockH + 0.06 : 0.78),
+        y: leftCursorY + 0.13,
         w: leftColW,
-        h: 0.30,
+        h: 0.32,
         fontFace: KR,
-        fontSize: isComfort ? 11.8 : 11.2,
+        fontSize: isComfort ? 12.6 : 12.0,
         bold: true,
-        color: bodyFg,
+        color: useLightClosing ? C.ink : 'FDE68A',
         valign: 'middle',
         shrinkText: true,
         margin: 0,
@@ -392,9 +423,9 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
         line: { color: useLightClosing ? C.line : '334155', width: 0 },
       });
 
-      const stepH = Math.min(0.42, (contactH - 0.36) / statutoryPairs.length);
-      const ledgerStartY = contactY + Math.max(0.18, (contactH - statutoryPairs.length * stepH) / 2);
-      const labelW = isComfort ? 0.90 : 0.84;
+      const stepH = Math.min(0.44, (contactH - 0.34) / statutoryPairs.length);
+      const ledgerStartY = contactY + Math.max(0.16, (contactH - statutoryPairs.length * stepH) / 2);
+      const labelW = isComfort ? 0.94 : 0.88;
       statutoryPairs.forEach((pair, idx) => {
         const ry = ledgerStartY + idx * stepH;
         slide.addText(pair.k, {
@@ -403,19 +434,19 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
           w: labelW,
           h: Math.max(0.24, stepH - 0.02),
           fontFace: KR,
-          fontSize: isComfort ? 11.2 : 10.8,
+          fontSize: isComfort ? 11.8 : 11.4,
           bold: true,
-          color: muteFg,
+          color: useLightClosing ? C.slate : 'CBD5E1',
           valign: 'middle',
           margin: 0,
         });
-        slide.addText(pair.v, {
+        slide.addText(L.bindKoreanDisplayTokens(pair.v), {
           x: rightColX + labelW,
           y: ry,
           w: Math.max(1.5, rightColW - labelW),
           h: Math.max(0.24, stepH - 0.02),
           fontFace: KR,
-          fontSize: isComfort ? 12.0 : 11.5,
+          fontSize: isComfort ? 12.6 : 12.2,
           bold: pair.k === '상호' || pair.k === '등록번호',
           color: primaryFg,
           valign: 'middle',
@@ -460,15 +491,15 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       `※ 면책 안내: 본 자료는 기준일(${rawAsOf}) 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.`;
     slide.addText(singleLineDisclaimer, {
       x: mx,
-      y: 6.10,
+      y: 6.08,
       w: cw,
-      h: 0.54,
+      h: 0.56,
       fontFace: KR,
-      fontSize: isComfort ? 11.0 : 10.6,
+      fontSize: isComfort ? 11.2 : 11.0,
       color: useLightClosing ? C.body : 'E2E8F0',
       align: 'left',
       valign: 'middle',
-      lineSpacingMultiple: 1.22,
+      lineSpacingMultiple: 1.25,
       shrinkText: true,
       margin: 0,
     });

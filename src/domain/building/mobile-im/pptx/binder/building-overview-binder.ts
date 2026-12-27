@@ -40,13 +40,22 @@ export function bindBuildingOverviewBasicSpecs(
       { building: bldg, core: input.core?.physical, memo: parseBuildingSpecMemoFacts(brokerMemoTextOf(input.doc.body, bldg)) },
     );
     const overviewSpecRows = buildOverviewSpecRows(overviewSpecs);
+    const rawZoningShares =
+      enrichment?.landUsePlan?.zoningShares ??
+      input.doc.body?.landUseConfirm?.zoningShares ??
+      input.doc.body?.enrichment?.landUsePlan?.zoningShares;
+    const hasMixedZoningParcel = Array.isArray(rawZoningShares) && rawZoningShares.length >= 2;
     const specHeadRows = overviewSpecRows
       .filter(([k]) => k !== '주용도' && k !== '주구조')
-      .map(([k, v]) =>
-        posture === 'development' && /^건폐율\s*\/\s*용적률/.test(k)
-          ? [`기존 건물 ${k}`, v] as [string, string]
-          : [k, v] as [string, string],
-      );
+      .map(([k, v]) => {
+        const nextVal =
+          hasMixedZoningParcel && /^건폐율\s*\/\s*용적률/.test(k) && !/혼재|04면/.test(v)
+            ? `${v}  ※ 혼재 필지 (04면 참조)`
+            : v;
+        return posture === 'development' && /^건폐율\s*\/\s*용적률/.test(k)
+          ? ([`기존 건물 ${k}`, nextVal] as [string, string])
+          : ([k, nextVal] as [string, string]);
+      });
     const specTailRows = overviewSpecRows.filter(([k]) => k === '주용도' || k === '주구조');
 
     const enrichedRows: [string, string][] = [

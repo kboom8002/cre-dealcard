@@ -355,34 +355,35 @@ export function MonthlyGlassStatCard({
           )}
         </div>
 
-        {/* 3. 막대 비교 그래픽 (저표본 모드는 중첩 빈 상자 없이 1단 요약 스트립으로 즉시 압축) */}
+        {/* 3. 막대 비교 그래픽 (저표본 모드는 기간-수치 정렬 표 + 점선 빈 축 안내로 명확히 분리) */}
         {series.length > 0 ? (
           isLowSampleCompact ? (
             <div
               data-testid="monthly-stat-low-sample-summary"
-              className="monthly-stat-low-sample-grid grid grid-cols-2 gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 border border-slate-200"
+              className="space-y-2"
             >
-              <div className="flex flex-col">
-                <span className="text-[14px] font-semibold text-slate-600">
-                  {chart.highlightMetric?.value ? "최근 월 · 3개월 합산" : "최근 3개월 확정"}
-                </span>
-                <strong className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">
-                  {chart.highlightMetric?.value
-                    ? `${chart.highlightMetric.value} · 확정 ${recent3mTotalDeals}건`
-                    : `합산 ${recent3mTotalDeals}건`}
-                </strong>
-                <span className="mt-0.5 text-[14px] text-slate-600 tabular-nums">
-                  6개월 누적 {sixMonthTotalDeals}건
-                </span>
-              </div>
-              <div className="monthly-stat-low-sample-right flex flex-col border-l border-slate-200 pl-3">
-                <span className="text-[14px] font-semibold text-slate-600">3개월 참고 중앙값</span>
-                <strong className="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">
-                  {compactRefMedianLabel ?? "추세선 생략"}
-                </strong>
-                <span className="mt-0.5 text-[14px] text-slate-600 break-keep">
-                  확정 표본 부족으로 그래프 생략
-                </span>
+              <dl className="divide-y divide-slate-200/80 rounded-xl border border-slate-200 bg-slate-50/90 px-3.5 py-1.5 tabular-nums">
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5">
+                  <dt className="text-[14.5px] font-semibold text-slate-600">최근 월 확정 거래</dt>
+                  <dd className="text-[17px] font-extrabold text-slate-950 text-right">
+                    {chart.highlightMetric?.value || `${closedSeriesPoints[closedSeriesPoints.length - 1]?.primaryValue ?? 0}건`}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5">
+                  <dt className="text-[14.5px] font-semibold text-slate-600">최근 3개월 확정 합산</dt>
+                  <dd className="text-[16px] font-extrabold text-slate-900 text-right">
+                    {`${recent3mTotalDeals}건${compactRefMedianLabel ? ` · 참고 중앙 ${compactRefMedianLabel}` : ""}`}
+                  </dd>
+                </div>
+                <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 py-1.5">
+                  <dt className="text-[14.5px] font-semibold text-slate-600">최근 6개월 누적</dt>
+                  <dd className="text-[15.5px] font-bold text-slate-700 text-right">
+                    {`${sixMonthTotalDeals}건`}
+                  </dd>
+                </div>
+              </dl>
+              <div className="rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-center text-[14px] font-medium text-slate-600 break-keep">
+                확정 표본 부족(월 3건 미만)으로 월별 추세선은 생략합니다
               </div>
             </div>
           ) : (
@@ -743,9 +744,9 @@ export function MonthlyGlassStatCard({
           </div>
         )}
 
-        {/* M6.2 동일 수치 HTML 표 + 산출 기준(접이식) · 1줄 핵심 출처 상시 노출 (모바일 스크롤 밀도 최적화) */}
+        {/* M6.2 동일 수치 HTML 표 + 산출 기준(접이식) · 1줄 핵심 출처 상시 노출 (중첩 박스 제거, 상단 실선 구분) */}
         {series.length > 0 && (
-          <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white/95 p-2.5 text-sm text-slate-800">
+          <div className="space-y-1.5 border-t border-slate-200 pt-2.5 text-sm text-slate-800">
             <div
               data-testid={sourceTestId}
               className="monthly-stat-footnote space-y-0.5 text-sm leading-snug text-slate-600 break-keep"

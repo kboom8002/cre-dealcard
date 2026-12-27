@@ -1700,7 +1700,7 @@ export function foot(
         : `${THEME_META.companyName || 'CREDEAL'}`;
       s.addText(classicText, {
         x: M, y: 6.98, w: 8, h: 0.24,
-        fontSize: 8.5, color: textColor, fontFace: KR, margin: 0,
+        fontSize: 9.0, color: textColor, fontFace: KR, margin: 0,
       });
       if (showPage) {
         s.addText(pageText.padStart(2, '0'), {
@@ -1743,17 +1743,32 @@ export function watermark(
   });
 }
 
+/**
+ * 한글 조판 비분리 바인딩 헬퍼:
+ * PowerPoint COM 렌더링에서 숫자+단위('도보 5\n분'), 복합 법령명('최고높이 제\n한지역'),
+ * 확인 문구('인허가 확\n인 필요'), 도로명 번지('국제금융로\n10')가 음절 중간에서 끊기는 현상을 방지한다.
+ */
+export function bindKoreanDisplayTokens(raw: string): string {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/(도보|차량|반경|직선|약)\s+(\d[\d,.]*\s*(?:분|시간|km|m|평|㎡|층|대|필지))/g, '$1\u00A0$2')
+    .replace(/(\d[\d,.]*)\s+(분|층|대|실|호실|필지|km|m|평|㎡)(?=[\s),·/]|$)/g, '$1\u00A0$2')
+    .replace(/(최고높이|행위|고도|개발행위)\s+(제한지역|허가구역)/g, '$1\u00A0$2')
+    .replace(/(확인)\s+(필요|중)/g, '$1\u00A0$2')
+    .replace(/([가-힣0-9]+(?:로|길))\s+(\d+(?:-\d+)?)(?=[\s),·]|$)/g, '$1\u00A0$2');
+}
+
 /** §8.1 편집 디자인 5단계 타이포그래피 위계 정본 (IM_EDITORIAL_SCALE) */
 export const IM_EDITORIAL_SCALE = {
   L1_TITLE: 22.0,
-  L2_SUBHEAD: 12.0,
-  L3_KPI_VALUE: 20.0,
-  L3_HEADLINE: 11.5,
-  L4_SPEC_LABEL: 10.0,
-  L4_SPEC_VALUE: 10.5,
-  L4_MIN_FLOOR: 9.5,
-  L5_CAPTION: 8.5,
-  L5_MIN_FLOOR: 8.0,
+  L2_SUBHEAD: 12.5,
+  L3_KPI_VALUE: 20.5,
+  L3_HEADLINE: 12.0,
+  L4_SPEC_LABEL: 10.5,
+  L4_SPEC_VALUE: 11.0,
+  L4_MIN_FLOOR: 9.8,
+  L5_CAPTION: 9.0,
+  L5_MIN_FLOOR: 8.8,
 } as const;
 
 /** §8.1 섹션 소제목 h=0.28 (관공서식 ■ 기호 자동 제거 + PDF .sec-sub-label 동일 브래스 세로 바) */
@@ -1983,7 +1998,8 @@ export function stat(
   const valY = labelY + labelH + 0.01;
 
   const safeValue = normalizedVal != null ? String(normalizedVal) : '';
-  const hasKoreanVal = /[\uAC00-\uD7AF]/.test(safeValue);
+  // CJK 호환 단위(㎡ U+33A1, ㎢ U+33A2 등)가 포함된 수치도 반드시 KR(Pretendard) 산세리프로 렌더링하여 세리프 폴백을 원천 차단
+  const hasKoreanVal = /[\uAC00-\uD7AF\u3130-\u318F\u3200-\u33FF㎡㎢]/.test(safeValue);
   const valLen = safeValue.length;
   const dynamicVs =
     valLen <= 10
@@ -2220,24 +2236,26 @@ export function rows(
         shrinkText: true,
       });
 
-      const hasExplicitNewline = value.includes('\n');
+      const boundValue = bindKoreanDisplayTokens(value);
+      const isPendingPlaceholderVal = /^(?:공적장부[\s\u00A0]*)?확인[\s\u00A0]*(?:필요|중)$/.test(boundValue.trim());
+      const hasExplicitNewline = boundValue.includes('\n');
       const valMaxFs = hasExplicitNewline
-        ? Math.min(fs, editionId === 'heritage_comfort' ? 11.2 : 10.2)
+        ? Math.min(fs, editionId === 'heritage_comfort' ? 11.4 : 10.8)
         : Math.min(fs, scale.L4_SPEC_VALUE + 0.5);
-      const valLineSpacing = hasExplicitNewline ? 1.12 : (editionId === 'heritage_comfort' ? 1.12 : 1.15);
-      const valPadX = useInset ? 0.16 : 0.06;
-      const valEffectiveW = valW - valPadX - 0.08;
+      const valLineSpacing = hasExplicitNewline ? 1.15 : (editionId === 'heritage_comfort' ? 1.15 : 1.18);
+      const valPadX = useInset ? 0.12 : 0.06;
+      const valEffectiveW = valW - valPadX - 0.06;
       const valOpts = { minFontSize: minSpecFs, maxFontSize: valMaxFs, targetLines: 2, lineSpacingMultiple: valLineSpacing };
-      let valFit = fitTextToBox(value, valEffectiveW, rowH, { ...valOpts, allowTruncate: true });
+      let valFit = fitTextToBox(boundValue, valEffectiveW, rowH, { ...valOpts, allowTruncate: true });
       if (valFit.wasTruncated) {
-        for (let budget = value.length - 1; budget >= 8; budget -= 4) {
-          const cand = shortenWithoutEllipsis(value, budget);
+        for (let budget = boundValue.length - 1; budget >= 8; budget -= 4) {
+          const cand = shortenWithoutEllipsis(boundValue, budget);
           if (!cand) continue;
           const f = fitTextToBox(cand, valEffectiveW, rowH, { ...valOpts, allowTruncate: false });
           if (f.lines.length <= 2 && f.requiredHeight <= rowH + 0.01) { valFit = f; break; }
         }
-        const financialTokens = value.match(/(?:월\s*[\d,]+(?:\.\d+)?\s*(?:만\s*원|억)|보증금\s*[\d,]+(?:\.\d+)?\s*(?:만\s*원|억)|[\d,]+(?:\.\d+)?\s*억(?:\s*원)?|[\d,]+(?:\.\d+)?\s*만\s*원)/g);
-        if (financialTokens && valFit.displayText.length < value.length) {
+        const financialTokens = boundValue.match(/(?:월\s*[\d,]+(?:\.\d+)?\s*(?:만\s*원|억)|보증금\s*[\d,]+(?:\.\d+)?\s*(?:만\s*원|억)|[\d,]+(?:\.\d+)?\s*억(?:\s*원)?|[\d,]+(?:\.\d+)?\s*만\s*원)/g);
+        if (financialTokens && valFit.displayText.length < boundValue.length) {
           const dropped = financialTokens.filter((tok) => !valFit.displayText.includes(tok.trim()));
           if (dropped.length > 0) {
             console.warn(`[IMLIB-TRUNCATED] label="${label}" dropped financial token(s): ${dropped.join(', ')} -> "${valFit.displayText}"`);
@@ -2247,8 +2265,11 @@ export function rows(
       const alignRight = isNoBoxSwiss || isIcZebra;
       s.addText(valFit.displayText, {
         x: x + labW + valPadX, y: ry, w: valW - valPadX - (alignRight ? 0.06 : 0), h: rowH,
-        fontSize: valFit.fontSize, bold: true, color: valCol ?? valColor, fontFace: KR,
-        align: alignRight && !hasExplicitNewline && value.length <= 26 ? 'right' : 'left',
+        fontSize: valFit.fontSize,
+        bold: !isPendingPlaceholderVal,
+        color: valCol ?? (isPendingPlaceholderVal ? (useDark ? CD.mute : C.mute) : valColor),
+        fontFace: KR,
+        align: alignRight && !hasExplicitNewline && boundValue.length <= 26 ? 'right' : 'left',
         valign: 'middle', margin: 0, lineSpacingMultiple: valLineSpacing,
         shrinkText: true,
       });
@@ -2947,28 +2968,28 @@ export function fallbackCard(
   s.addText(badgeText, {
     x: x + padX, y: y + padY, w: badgeW, h: badgeH,
     align: 'center', valign: 'middle',
-    fontSize: getEditionId() === 'heritage_comfort' ? 9.6 : 8.5, bold: true, color: badgeFg,
+    fontSize: getEditionId() === 'heritage_comfort' ? 10.0 : 9.2, bold: true, color: badgeFg,
     fontFace: KR, margin: 0,
   });
 
   // 3. 타이틀
   const titleY = y + padY + badgeH + 0.08;
-  const titleH = 0.30;
+  const titleH = 0.32;
   const cleanTitle = (opts.title || '').trim();
   s.addText(cleanTitle, {
     x: x + padX, y: titleY, w: innerW, h: titleH,
-    fontSize: getEditionId() === 'heritage_comfort' ? 13 : 12, bold: true, color: isDark && !isDarkCanvasEdition() ? 'FFFFFF' : C.ink,
+    fontSize: getEditionId() === 'heritage_comfort' ? 14 : 13.2, bold: true, color: isDark && !isDarkCanvasEdition() ? 'FFFFFF' : C.ink,
     fontFace: TITLE_KR, margin: 0, valign: 'middle',
   });
 
   // 4. 설명 리드문
   const leadY = titleY + titleH + 0.04;
-  const leadH = Math.min(0.50, Math.max(0.30, h * 0.10));
-  const cleanLead = (opts.leadText || '').trim();
+  const leadH = Math.min(0.52, Math.max(0.32, h * 0.11));
+  const cleanLead = bindKoreanDisplayTokens((opts.leadText || '').trim());
   s.addText(cleanLead, {
     x: x + padX, y: leadY, w: innerW, h: leadH,
-    fontSize: getEditionId() === 'heritage_comfort' ? 10.2 : 9.5, color: isDark && !isDarkCanvasEdition() ? CD.mute : C.slate,
-    fontFace: KR, margin: 0, valign: 'top', lineSpacingMultiple: 1.15,
+    fontSize: getEditionId() === 'heritage_comfort' ? 10.8 : 10.4, color: isDark && !isDarkCanvasEdition() ? CD.mute : C.slate,
+    fontFace: KR, margin: 0, valign: 'top', lineSpacingMultiple: 1.22,
   });
 
   // 5. 구분선 (인쇄 안전 ≥ 0.5pt)
@@ -2997,11 +3018,11 @@ export function fallbackCard(
 
     // 항목 텍스트
     const textW = innerW - 0.24;
-    const itemBoxH = Math.max(0.22, itemSlotH - 0.04);
-    s.addText(cleanItem, {
+    const itemBoxH = Math.max(0.24, itemSlotH - 0.04);
+    s.addText(bindKoreanDisplayTokens(cleanItem), {
       x: x + padX + 0.18, y: itemY, w: textW, h: itemBoxH,
-      fontSize: getEditionId() === 'heritage_comfort' ? 10.0 : 9.2, color: isDark && !isDarkCanvasEdition() ? CD.body : C.body,
-      fontFace: KR, margin: 0, valign: 'top', lineSpacingMultiple: 1.12,
+      fontSize: getEditionId() === 'heritage_comfort' ? 10.6 : 10.2, color: isDark && !isDarkCanvasEdition() ? CD.body : C.body,
+      fontFace: KR, margin: 0, valign: 'top', lineSpacingMultiple: 1.18,
     });
   });
 }

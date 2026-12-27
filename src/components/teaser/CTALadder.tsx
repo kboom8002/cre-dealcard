@@ -102,11 +102,11 @@ export function CTALadder({
         </p>
       )}
 
-      {/* Strictly Two Primary Buttons placed in natural document flow immediately after TrustLine so statutory info is NEVER occluded at any viewport height (390x760 or 390x844); stacks full-width at 21px xlarge */}
+      {/* Strictly Two Equal 1:1 Buttons placed in natural document flow immediately after TrustLine so statutory info is NEVER occluded at any viewport height (390x760 or 390x844); stacks full-width at 21px xlarge */}
       <div
         data-testid="public-dealcard-sticky-cta"
         data-keyboard-hidden={isCtaHidden ? "true" : "false"}
-        className={`sticky z-40 mt-2.5 pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-white transition-all duration-200 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
+        className={`sticky z-40 mt-2.5 pt-2 pb-[max(0.25rem,env(safe-area-inset-bottom))] border-t border-slate-200 bg-white transition-all duration-200 grid grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 ${
           isCtaHidden ? "opacity-0 pointer-events-none translate-y-full" : ""
         }`}
       >
@@ -122,7 +122,7 @@ export function CTALadder({
               })
             }
             className="flex w-full min-w-0"
-            callClassName="w-full min-h-[56px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            callClassName="w-full min-h-[56px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
             renderCallContent={<span>전화로 물어보기</span>}
           />
         ) : (
@@ -130,7 +130,7 @@ export function CTALadder({
             type="button"
             onClick={handleCallPhoneUnavailable}
             data-testid="public-dealcard-call-btn"
-            className="min-h-[56px] w-full min-w-0 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.95rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
           >
             <span>전화로 물어보기</span>
           </button>
@@ -142,9 +142,9 @@ export function CTALadder({
             onClick={() => setShowContactModal(true)}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action="상세 자료 요청 접수됨"
-            className="min-h-[56px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 text-[max(15px,0.9rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <span>✅ 상세 자료 요청 접수됨</span>
+            <span>✓ 상세 자료 요청 접수됨</span>
           </button>
         ) : (
           <button
@@ -152,9 +152,9 @@ export function CTALadder({
             onClick={handleProImRequest}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
-            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9rem)] font-extrabold leading-tight py-2.5 px-3.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
           >
-            <span>자세한 제안서 받아보기</span>
+            <span>자세한 자료 받기</span>
           </button>
         )}
       </div>
@@ -178,7 +178,7 @@ export function CTALadder({
             }
             className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
           >
-            <span>💬 문자 문의 남기기</span>
+            <span>문자 문의 남기기</span>
           </a>
           )}
           <button
@@ -198,7 +198,7 @@ export function CTALadder({
             }}
             className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-sm font-bold text-slate-800 flex items-center justify-center gap-1.5 text-center transition cursor-pointer"
           >
-            <span>📋 연락처 복사</span>
+            <span>연락처 복사</span>
           </button>
         </div>
         );

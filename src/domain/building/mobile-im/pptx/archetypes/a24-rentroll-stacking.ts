@@ -1001,6 +1001,10 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             if (ci === 0 && !isSummaryRowOf(row)) {
               const fm = text.match(/^\d+F\s*\((\d+~\d+층)\)$/);
               if (fm) text = fm[1];
+              text = text.replace(/^(\d+)\s*F\s*[~～\-–]\s*(\d+)\s*(?:F|층)$/i, '$1~$2층');
+            }
+            if (!isSummaryRowOf(row) && text === '0 (전세)' && HEADERS.includes(RENTROLL_NOTE_HEADER)) {
+              return '—';
             }
             if (isSummaryRowOf(row)) {
               const rawSummaryLbl = String(row?.[0] ?? '').trim();
@@ -1081,6 +1085,9 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
     const noSideBorder = { type: 'none' as const, pt: 0, color: C.bg };
     tableData.push(HEADERS.map((h, cIdx) => {
       const fitted = fitSingleLine(h, usable(colW[cIdx] ?? 0.8), headerFontSize, minCellPt, true);
+      const headerAlign = isNumericRentRollHeader(h)
+        ? 'right'
+        : (!isOwnerOccupiedOnly && (cIdx === 1 || h === RENTROLL_NOTE_HEADER) ? 'left' : 'center');
       return {
         text: fitted.text,
         options: {
@@ -1088,7 +1095,7 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           color: tblHeaderFg,
           fontSize: fitted.fontSize,
           bold: true,
-          align: 'center',
+          align: headerAlign,
           fontFace: KR,
           margin: cellMargin,
           border: isSwiss
@@ -1165,13 +1172,25 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         };
         const isDiff = !isSummary && cIdx > 0 && Boolean(matchedBaseline) && !areCellsEquivalent(text, matchedBaseline![cIdx]);
         if (isDiff) hasAnyDiff = true;
+        const isRentFreeNoteCell =
+          !isSummary &&
+          HEADERS[cIdx] === RENTROLL_NOTE_HEADER &&
+          /렌트\s*프리|무상\s*임대/.test(text);
         return {
           text: fitted.text,
           options: {
-            fill: isDiff ? (isDark ? '292313' : 'FDF8EC') : fill,
-            color: isDiff ? (isDark ? 'FBBF24' : '8E6A20') : color,
+            fill: isDiff
+              ? (isDark ? '292313' : 'FDF8EC')
+              : isRentFreeNoteCell
+                ? (isDark ? '292313' : 'FFFBEB')
+                : fill,
+            color: isDiff
+              ? (isDark ? 'FBBF24' : '8E6A20')
+              : isRentFreeNoteCell
+                ? (isDark ? 'FBBF24' : '92400E')
+                : color,
             fontSize: fitted.fontSize,
-            bold,
+            bold: bold || isRentFreeNoteCell,
             ...(isDiff ? { italic: true } : {}),
             border: [
               { type: 'solid' as const, color: isSummary ? C.ink : C.line, pt: isSummary ? 0.85 : 0.55 },
@@ -1317,11 +1336,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
       ? data.leaseConditionCards.filter((c: any) => c && typeof c.title === 'string' && typeof c.body === 'string')
       : [];
     if (!isOwnerOccupiedOnly && !isExpectedSlide && !v25Panel && leaseConditionCards.length > 0) {
-      const lcY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.38 : 0.24);
+      const lcY = topY + totalRenderRows * rowH + (prominentReconcileNote ? 0.36 : 0.20);
       const availLcH = bottomLimit - lcY;
-      if (availLcH >= 1.15) {
+      if (availLcH >= 0.78) {
         const cards = leaseConditionCards.slice(0, 2);
-        const cardH = Math.min(1.42, availLcH - 0.06);
+        const cardH = Math.min(0.88, availLcH - 0.06);
         const colGap = 0.22;
         const colWCard = cards.length === 2 ? Number(((tbW - colGap) / 2).toFixed(2)) : tbW;
         cards.forEach((card, ci) => {
@@ -1332,22 +1351,21 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             w: colWCard,
             h: cardH,
             fill: { color: isDark ? edSpec.surfaceHex : C.tint },
-            line: { color: C.line, width: 0.7 },
           });
           slide.addShape('rect', {
             x: cx,
             y: lcY,
-            w: colWCard,
-            h: 0.04,
+            w: 0.045,
+            h: cardH,
             fill: { color: ci === 0 ? C.brass : C.ink },
           });
           slide.addText(card.title, {
             x: cx + 0.16,
-            y: lcY + 0.12,
-            w: colWCard - 0.32,
-            h: 0.26,
+            y: lcY + 0.08,
+            w: colWCard - 0.28,
+            h: 0.24,
             fontFace: KR,
-            fontSize: isComfort ? 11.0 : 10.4,
+            fontSize: isComfort ? 11.2 : 10.6,
             bold: true,
             color: C.ink,
             margin: 0,
@@ -1355,15 +1373,15 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           });
           slide.addText(card.body, {
             x: cx + 0.16,
-            y: lcY + 0.44,
-            w: colWCard - 0.32,
-            h: Math.max(0.40, cardH - 0.56),
+            y: lcY + 0.34,
+            w: colWCard - 0.28,
+            h: Math.max(0.36, cardH - 0.42),
             fontFace: KR,
-            fontSize: isComfort ? 10.2 : 9.6,
+            fontSize: isComfort ? 10.4 : 10.0,
             color: C.body,
             margin: 0,
             valign: 'top',
-            lineSpacingMultiple: 1.25,
+            lineSpacingMultiple: 1.24,
             shrinkText: true,
           });
         });

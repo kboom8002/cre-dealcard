@@ -707,10 +707,12 @@ export function BrokerProfileSection({
 
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-300 border-t-[3px] border-t-[#0F172A] bg-white px-4 py-3.5 shadow-xs break-keep [overflow-wrap:anywhere]"
+      className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xs break-keep [overflow-wrap:anywhere]"
       style={{ wordBreak: "keep-all" }}
     >
-      <h2 className="sr-only">담당 중개사</h2>
+      <div aria-hidden="true" className="h-1 w-full bg-[#0F172A]" />
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <h2 className="sr-only">담당 중개사</h2>
       <div className="flex items-center gap-3 min-w-0">
         <div
           aria-hidden="true"
@@ -749,6 +751,7 @@ export function BrokerProfileSection({
           />
         </div>
       ) : null}
+      </div>
     </div>
   );
 }
@@ -797,9 +800,11 @@ export function BrokerStatutoryFooter({
     <section
       data-testid="magazine-broker-statutory-disclosure"
       aria-label="중개사무소 법정 표시사항"
-      className="rounded-2xl border border-slate-300 border-t-[3px] border-t-[#0F172A] bg-white px-4 py-3.5 text-sm text-slate-700 break-keep [overflow-wrap:anywhere] tabular-nums"
+      className="overflow-hidden rounded-2xl border border-slate-300 bg-white text-sm text-slate-700 break-keep [overflow-wrap:anywhere] tabular-nums"
       style={{ wordBreak: "keep-all" }}
     >
+      <div aria-hidden="true" className="h-1 w-full bg-[#0F172A]" />
+      <div className="px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-bold text-[#0F172A]">중개사무소 법정 표시사항</p>
         {statutory.officeRegNumber && (
@@ -811,17 +816,23 @@ export function BrokerStatutoryFooter({
       <div className="mt-2.5 border-t border-slate-200 pt-2.5">
         {statutory.hasAny || cleanDisplayName ? (
           <dl className="space-y-1.5 text-sm tabular-nums">
-            {statutory.items.map((item) => (
-              <div key={item.key} className="flex flex-wrap items-baseline gap-x-2.5">
-                <dt className="w-16 shrink-0 font-bold text-slate-600">{item.label}</dt>
-                <dd className="min-w-0 flex-1 font-semibold text-[#0F172A] break-keep [overflow-wrap:anywhere] tabular-nums">
-                  {item.value}
-                </dd>
-              </div>
-            ))}
+            {statutory.items.map((item) => {
+              const val =
+                item.key === "office_address"
+                  ? item.value.replace(/\s+(\d+(?:-\d+)?)$/, "\u00A0$1")
+                  : item.value;
+              return (
+                <div key={item.key} className="flex flex-wrap items-baseline gap-x-2.5">
+                  <dt className="w-16 shrink-0 font-bold text-[#374151]">{item.label}</dt>
+                  <dd className="min-w-0 flex-1 font-semibold text-[#0F172A] break-keep [overflow-wrap:anywhere] tabular-nums">
+                    {val}
+                  </dd>
+                </div>
+              );
+            })}
             {cleanDisplayName && cleanDisplayName !== statutory.representativeName && (
               <div className="flex flex-wrap items-baseline gap-x-2.5">
-                <dt className="w-16 shrink-0 font-bold text-slate-600">담당</dt>
+                <dt className="w-16 shrink-0 font-bold text-[#374151]">담당</dt>
                 <dd className="min-w-0 flex-1 font-semibold text-[#0F172A]">{cleanDisplayName}</dd>
               </div>
             )}
@@ -832,9 +843,10 @@ export function BrokerStatutoryFooter({
           </p>
         )}
       </div>
-      <p className="mt-2.5 border-t border-slate-100 pt-2 text-sm text-slate-600">
+      <p className="mt-2.5 border-t border-slate-100 pt-2 text-sm text-[#374151]">
         본 소식지는 정보 제공 목적이며, 개별 투자·세무 자문이 아닙니다. 거래 전 전문가와 확인하시기 바랍니다.
       </p>
+      </div>
     </section>
   );
 }

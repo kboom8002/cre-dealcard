@@ -3,7 +3,7 @@ import * as L from '../imlib';
 import { C, M, CW, KR, THEME_META } from '../imlib';
 import type { ProvenanceKind } from '../imlib';
 import { stripMarkdown } from '../data-binder';
-import { optimizeImageForPptx, isNonPhotoGraphic, type OptimizedImage } from '../utils/image-optimizer';
+import { generateStaticMapPlaceholder, optimizeImageForPptx, isNonPhotoGraphic, type OptimizedImage } from '../utils/image-optimizer';
 import { addImageFit, planImageFit } from '../utils/image-fit';
 import { prioritizeSpecRows } from '../spec-row-priority';
 import { verifiedLegalLimitsFromSsot } from '../binder/legal-limits';
@@ -301,6 +301,28 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       photoImg = { base64: photoCandidate };
     }
   }
+  if (!photoImg && (input.data as any).fallbackLocationCoords) {
+    try {
+      const fbCoords = (input.data as any).fallbackLocationCoords as { lat: number; lng: number };
+      const fbAddr = String((input.data as any).fallbackLocationAddress || '서울');
+      const locStatic = await generateStaticMapPlaceholder(fbAddr, 1120, 840, fbCoords);
+      if (locStatic?.base64) {
+        photoImg = { base64: locStatic.base64, width: 1120, height: 840 };
+      }
+    } catch {
+      // fall through to fallbackCadastralUrl if static map unavailable
+    }
+    if (!photoImg && typeof (input.data as any).fallbackCadastralUrl === 'string' && (input.data as any).fallbackCadastralUrl) {
+      const cadUrl = String((input.data as any).fallbackCadastralUrl);
+      const optCad = await optimizeImageForPptx(cadUrl, 1200, 85, 850);
+      if (optCad) {
+        photoImg = optCad;
+      } else if (isSafePptxBase64(cadUrl)) {
+        photoImg = { base64: cadUrl.replace(/^data:/i, ''), width: 1120, height: 840 };
+      }
+      input.data.photoCaption = '대상 필지 지적 및 주변 도로 현황';
+    }
+  }
   if (!photoImg && Array.isArray(input.data.photos) && input.data.photos.length > 0) {
     const kickerLower = (input.data.kicker || '').toLowerCase();
     const titleLower = (input.data.title || '').toLowerCase();
@@ -385,7 +407,7 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
     const photoH = (boxH > 0 ? boxY - 0.15 : boxBottom) - photoTop;
     rightBottomForAlign = boxBottom;
 
-    // 우측 컬럼 전체 높이 기준 건축 매트 프레임 (캡션 바는 이미지 하단 바깥에 분리 배치하여 이미지 하단 덮임 0px 보장)
+    // 우측 컬럼 전체 높이 기준 건축 매트 프레임 (필러박스·레터박스 0px 및 프레임 100% 폭 캡션 바 정합)
     const effectivePhotoCaption =
       typeof input.data.photoCaption === 'string' && input.data.photoCaption.trim()
         ? input.data.photoCaption.trim()
@@ -394,47 +416,138 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
             ? '대상 자산 외관 현황'
             : '대상 자산 외관 및 도로 접면 현황'
           : '';
-    const capBarH = effectivePhotoCaption ? 0.32 : 0;
-    const photoBox = { x: rx, y: photoTop, w: rw, h: photoH };
-    slide.addShape('rect', {
-      x: photoBox.x,
-      y: photoBox.y,
-      w: photoBox.w,
-      h: photoBox.h,
-      fill: { color: C.tint },
-      line: { color: C.line, width: 0.75 },
-    });
-    const imgSlot = {
-      x: photoBox.x,
-      y: photoBox.y,
-      w: photoBox.w,
-      h: Math.max(1.8, photoBox.h - capBarH),
-    };
-    const fitPlan = addImageFit(slide, photoImg.base64, imgSlot, photoImg.width, photoImg.height, 'auto');
-    slide.addShape('rect', {
-      x: fitPlan.drawn.x,
-      y: fitPlan.drawn.y,
-      w: fitPlan.drawn.w,
-      h: fitPlan.drawn.h,
-      line: { color: C.line, width: 0.75 },
-    });
-    if (effectivePhotoCaption) {
-      const capFs = editionId === 'heritage_comfort' ? 9.8 : 8.5;
-      const capY = Math.min(photoBox.y + photoBox.h - capBarH, fitPlan.drawn.y + fitPlan.drawn.h);
+    const capBarH = effectivePhotoCaption ? 0.34 : 0;
+    const isMapFallbackMedia = Boolean(input.data.allowMapFallbackPhoto);
+    const naturalAspect =
+      photoImg.width && photoImg.height && photoImg.width > 0 && photoImg.height > 0
+        ? photoImg.width / photoImg.height
+        : isMapFallbackMedia
+          ? 4 / 3
+          : rw / Math.max(1.8, photoH - capBarH);
+
+    if (isMapFallbackMedia && calloutLines.length === 0) {
+      // 가로형(4:3) 위치도/지적도 대체 시: 도면 비율에 딱 맞는 프레임 + 하단 현장 접도·건축 실사 요약 카드 배치로 회색 레터박스 0px 달성
+      const tightImgH = Math.min(Math.max(2.20, photoH - capBarH), Number((rw / naturalAspect).toFixed(2)));
+      const tightFrameH = tightImgH + capBarH;
       slide.addShape('rect', {
-        x: fitPlan.drawn.x,
-        y: capY,
-        w: fitPlan.drawn.w,
-        h: capBarH,
-        fill: { color: '0F172A' },
+        x: rx,
+        y: photoTop,
+        w: rw,
+        h: tightFrameH,
+        fill: { color: C.bg },
+        line: { color: C.line, width: 0.75 },
       });
-      slide.addText(effectivePhotoCaption, {
-        x: fitPlan.drawn.x + 0.12,
-        y: capY,
-        w: Math.max(0.5, fitPlan.drawn.w - 0.24),
-        h: capBarH,
-        fontFace: KR, fontSize: capFs, bold: true, color: 'FFFFFF', valign: 'middle', shrinkText: true, margin: 0,
+      addImageFit(
+        slide,
+        photoImg.base64,
+        { x: rx, y: photoTop, w: rw, h: tightImgH },
+        photoImg.width || 1120,
+        photoImg.height || 840,
+        'cover',
+      );
+      if (effectivePhotoCaption) {
+        const capFs = editionId === 'heritage_comfort' ? 10.0 : 9.2;
+        slide.addShape('rect', {
+          x: rx,
+          y: photoTop + tightImgH,
+          w: rw,
+          h: capBarH,
+          fill: { color: '0F172A' },
+        });
+        slide.addText(effectivePhotoCaption, {
+          x: rx + 0.14,
+          y: photoTop + tightImgH,
+          w: Math.max(0.5, rw - 0.28),
+          h: capBarH,
+          fontFace: KR, fontSize: capFs, bold: true, color: 'FFFFFF', valign: 'middle', shrinkText: true, margin: 0,
+        });
+      }
+      const remainY = photoTop + tightFrameH + 0.14;
+      const remainH = boxBottom - remainY;
+      if (remainH >= 0.86) {
+        slide.addShape('rect', {
+          x: rx,
+          y: remainY,
+          w: rw,
+          h: remainH,
+          fill: { color: C.tint },
+          line: { color: C.line, width: 0.7 },
+        });
+        slide.addShape('rect', {
+          x: rx,
+          y: remainY,
+          w: 0.05,
+          h: remainH,
+          fill: { color: C.brass },
+          line: { color: C.brass, width: 0 },
+        });
+        slide.addText('현장 접도 · 건축 여건 실사 확인 포인트', {
+          x: rx + 0.18,
+          y: remainY + 0.10,
+          w: rw - 0.30,
+          h: 0.24,
+          fontFace: KR, fontSize: 10.5, bold: true, color: C.ink, valign: 'middle', margin: 0,
+        });
+        const checkText =
+          '• 전면·측면 도로 접면 폭원 및 차량 진출입 동선 현장 대조\n' +
+          '• 인접 대지 고저차·일조사선 및 기존 건축물 철거·명도 여건 점검';
+        slide.addText(checkText, {
+          x: rx + 0.18,
+          y: remainY + 0.38,
+          w: rw - 0.30,
+          h: Math.max(0.36, remainH - 0.46),
+          fontFace: KR, fontSize: 9.8, color: C.body, valign: 'top', lineSpacingMultiple: 1.25, shrinkText: true, margin: 0,
+        });
+      }
+    } else {
+      const photoBox = { x: rx, y: photoTop, w: rw, h: photoH };
+      slide.addShape('rect', {
+        x: photoBox.x,
+        y: photoBox.y,
+        w: photoBox.w,
+        h: photoBox.h,
+        fill: { color: C.tint },
+        line: { color: C.line, width: 0.75 },
       });
+      const imgSlot = {
+        x: photoBox.x,
+        y: photoBox.y,
+        w: photoBox.w,
+        h: Math.max(1.8, photoBox.h - capBarH),
+      };
+      addImageFit(
+        slide,
+        photoImg.base64,
+        imgSlot,
+        photoImg.width,
+        photoImg.height,
+        photoImg.width && photoImg.height ? 'cover' : 'auto',
+      );
+      slide.addShape('rect', {
+        x: photoBox.x,
+        y: photoBox.y,
+        w: photoBox.w,
+        h: photoBox.h,
+        line: { color: C.line, width: 0.75 },
+      });
+      if (effectivePhotoCaption) {
+        const capFs = editionId === 'heritage_comfort' ? 10.0 : 9.2;
+        const capY = photoBox.y + photoBox.h - capBarH;
+        slide.addShape('rect', {
+          x: photoBox.x,
+          y: capY,
+          w: photoBox.w,
+          h: capBarH,
+          fill: { color: '0F172A' },
+        });
+        slide.addText(effectivePhotoCaption, {
+          x: photoBox.x + 0.14,
+          y: capY,
+          w: Math.max(0.5, photoBox.w - 0.28),
+          h: capBarH,
+          fontFace: KR, fontSize: capFs, bold: true, color: 'FFFFFF', valign: 'middle', shrinkText: true, margin: 0,
+        });
+      }
     }
 
     if (boxH > 0) {

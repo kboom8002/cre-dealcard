@@ -342,20 +342,28 @@ async function cleanupUser(
 
 async function applyReaderFontScale(page: Page, scale: "normal" | "xlarge"): Promise<void> {
   await page.evaluate((s) => {
+    const magScale = s === "xlarge" ? "xlarge" : "base";
     try {
       window.localStorage.setItem("credeal-reader-font-scale-v1", s);
       window.localStorage.setItem("credeal-font-scale", s);
+      window.localStorage.setItem("cre_mag_font_scale", magScale);
     } catch {
       // ignore
     }
     document.documentElement.dataset.fontScale = s;
+    document.documentElement.setAttribute("data-reader-scale", magScale);
     if (s === "xlarge") {
       document.documentElement.style.fontSize = "21px";
     } else {
       document.documentElement.style.fontSize = "17px";
     }
+    try {
+      window.dispatchEvent(new CustomEvent("credeal:reader-font-scale-change", { detail: s }));
+    } catch {
+      // ignore
+    }
   }, scale);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(260);
 }
 
 async function probeDomVisualMetrics(
@@ -911,6 +919,7 @@ async function main(): Promise<void> {
       await incogDeskPage.reload({ waitUntil: "networkidle", timeout: 30_000 }).catch(() => {});
       await waitSettled(incogDeskPage);
     }
+    await applyReaderFontScale(incogDeskPage, "normal");
     v1Cells.v1_1 = await captureV1(incogDeskPage, "V1-1-daily-desk-1280", "일간(강남·서초) PC 1280×900", "normal");
     await incogDeskPage.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await incogDeskPage.waitForTimeout(450);
@@ -1270,7 +1279,7 @@ async function main(): Promise<void> {
     );
 
     const evidenceMd = [
-      "# CREDEAL Track A-1 — 산출물 4종 지면·실PPTX 계측 보고서",
+      "# CREDEAL Track A-3 — 산출물 4종 지면·실PPTX 계측 보고서",
       `- 생성 시각: ${generatedAt}`,
       `- 실서버 기준: ${BASE}`,
       `- 데이터 격리: 100% 가상화 일회용 계정 (\`CC-05\` 준수, 종료 즉시 전량 삭제)`,
@@ -1305,7 +1314,7 @@ async function main(): Promise<void> {
     const pptxParityMismatches = pptxAudits.filter((p) => p.slideCountParityOk === false).length;
 
     console.log(
-      `\n✅ Track A-2 Visual Council Pack ready -> ${OUT_DIR}\n   cells=${metrics.length} overflowHits=${overflowHits} boxOverflowHits=${boxOverflowHits} blindLeaks=${blindLeaks} overlapHits=${overlapHits} sub14Hits=${sub14Hits} pptxParityMismatches=${pptxParityMismatches}`,
+      `\n✅ Track A-3 Visual Council Pack ready -> ${OUT_DIR}\n   cells=${metrics.length} overflowHits=${overflowHits} boxOverflowHits=${boxOverflowHits} blindLeaks=${blindLeaks} overlapHits=${overlapHits} sub14Hits=${sub14Hits} pptxParityMismatches=${pptxParityMismatches}`,
     );
     if (
       overflowHits > 0 ||

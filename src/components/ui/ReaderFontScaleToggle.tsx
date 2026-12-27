@@ -51,13 +51,17 @@ export function ReaderFontScaleToggle({
     prevWorkspaceScaleRef.current = htmlEl.dataset.fontScale;
     let resolved: UiFontScale = "normal";
 
-    try {
-      const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
-      if (isValidFontScale(saved)) {
-        resolved = saved;
+    if (isValidFontScale(htmlEl.dataset.fontScale)) {
+      resolved = htmlEl.dataset.fontScale;
+    } else {
+      try {
+        const saved = window.localStorage.getItem(READER_FONT_SCALE_STORAGE_KEY);
+        if (isValidFontScale(saved)) {
+          resolved = saved;
+        }
+      } catch {
+        // ignore storage failure
       }
-    } catch {
-      // ignore storage failure
     }
 
     setScale(resolved);
@@ -71,7 +75,19 @@ export function ReaderFontScaleToggle({
     };
     window.addEventListener(READER_FONT_SCALE_EVENT, onSync);
 
+    const obs =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            const attr = htmlEl.dataset.fontScale;
+            if (isValidFontScale(attr)) {
+              setScale((prev) => (prev === attr ? prev : attr));
+            }
+          })
+        : null;
+    obs?.observe(htmlEl, { attributes: true, attributeFilter: ["data-font-scale"] });
+
     return () => {
+      obs?.disconnect();
       window.removeEventListener(READER_FONT_SCALE_EVENT, onSync);
       if (prevWorkspaceScaleRef.current && isValidFontScale(prevWorkspaceScaleRef.current)) {
         htmlEl.dataset.fontScale = prevWorkspaceScaleRef.current;
@@ -121,15 +137,16 @@ export function ReaderFontScaleToggle({
       onClick={handleCycle}
       data-testid="reader-font-scale-toggle"
       data-font-scale-step={scale}
+      aria-pressed={scale !== "normal"}
       aria-label={`글자 크기 조절 (현재: ${stepLabel})`}
-      className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 min-[410px]:px-3 py-1.5 rounded-xl border text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 no-print ${toneClasses} ${className}`}
+      className={`inline-flex items-center gap-1.5 min-h-[44px] px-2.5 py-1.5 rounded-xl border text-sm font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 no-print ${toneClasses} ${className}`}
     >
       <span>
-        가+ 글자<span className="hidden min-[410px]:inline"> 크기</span>
+        가+<span className="sr-only"> 글자 크기</span>
       </span>
       <span
         data-testid="reader-font-scale-label"
-        className={`px-1.5 min-[410px]:px-2 py-0.5 rounded-md text-sm font-extrabold ${badgeClasses}`}
+        className={`px-1.5 py-0.5 rounded-md text-sm font-extrabold ${badgeClasses}`}
       >
         {stepLabel}
       </span>

@@ -81,27 +81,31 @@ export function KakaoStaticMap({
         )}
       </div>
 
-      {/* 지도 바로가기 오버레이 (카카오맵 / 네이버 지도) */}
-      <div className="absolute bottom-0 inset-x-0 z-20 p-2.5 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex gap-2">
+      {/* 지도 바로가기 오버레이 (절제된 화이트 아웃라인 + 미니 브랜드 배지) */}
+      <div className="absolute bottom-0 inset-x-0 z-20 p-2.5 bg-gradient-to-t from-slate-950/70 via-slate-950/25 to-transparent flex gap-2">
         <a
           href={kakaoMapLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#FEE500] hover:bg-[#FDD835] text-[#3C1E1E] text-sm leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
+          className="flex-1 min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-white/95 hover:bg-white border border-slate-300 text-[#0F172A] text-sm leading-none font-bold rounded-xl transition-all shadow-sm active:scale-95 whitespace-nowrap"
         >
-          <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C6.48 2 2 5.82 2 10.5c0 2.95 1.95 5.55 4.88 7.04-.15.57-.78 2.96-.81 3.13 0 0-.02.12.06.17.08.04.17.01.17.01.22-.03 2.58-1.71 3.66-2.43.64.09 1.33.14 2.04.14 5.52 0 10-3.82 10-8.56C22 5.82 17.52 2 12 2z" />
-          </svg>
-          {effectiveBlind ? "카카오맵 보기" : "카카오맵 길찾기"}
+          <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded bg-[#FEE500] text-[#3C1E1E] shrink-0">
+            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2C6.48 2 2 5.82 2 10.5c0 2.95 1.95 5.55 4.88 7.04-.15.57-.78 2.96-.81 3.13 0 0-.02.12.06.17.08.04.17.01.17.01.22-.03 2.58-1.71 3.66-2.43.64.09 1.33.14 2.04.14 5.52 0 10-3.82 10-8.56C22 5.82 17.52 2 12 2z" />
+            </svg>
+          </span>
+          <span>{effectiveBlind ? "카카오맵 보기" : "카카오맵 길찾기"}</span>
         </a>
         <a
           href={naverMapLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-2 bg-[#03C75A] hover:bg-[#02B351] text-white text-sm leading-none font-bold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
+          className="flex-1 min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-white/95 hover:bg-white border border-slate-300 text-[#0F172A] text-sm leading-none font-bold rounded-xl transition-all shadow-sm active:scale-95 whitespace-nowrap"
         >
-          <span className="font-extrabold text-sm leading-none shrink-0">N</span>
-          {effectiveBlind ? "네이버지도 보기" : "네이버 지도"}
+          <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded bg-[#03C75A] text-white font-extrabold text-[11px] leading-none shrink-0">
+            N
+          </span>
+          <span>{effectiveBlind ? "네이버지도 보기" : "네이버 지도"}</span>
         </a>
       </div>
     </div>

@@ -362,9 +362,9 @@ function buildPolygonSvgOverlay(
     for (const points of ringPointsList) {
       polygonPaths.push(`<polygon points="${points}" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linejoin="round" />`);
     }
-    // 2. 고대비 적색 테두리 + 반투명 채움 + 다필지 내부 점선 구분선 (Rule 64)
+    // 2. 고대비 적색 테두리 + 옅은 반투명 채움(내부 혼재 용도지역 색상 식별성 보존) + 다필지 내부 점선 구분선 (Rule 64)
     for (const points of ringPointsList) {
-      polygonPaths.push(`<polygon points="${points}" fill="rgba(220, 38, 38, 0.18)" stroke="#DC2626" stroke-width="5.0" stroke-linejoin="round" />`);
+      polygonPaths.push(`<polygon points="${points}" fill="rgba(220, 38, 38, 0.09)" stroke="#DC2626" stroke-width="4.2" stroke-linejoin="round" />`);
       if (ringPointsList.length > 1) {
         polygonPaths.push(`<polygon points="${points}" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-dasharray="5,4" stroke-opacity="0.78" stroke-linejoin="round" />`);
       }

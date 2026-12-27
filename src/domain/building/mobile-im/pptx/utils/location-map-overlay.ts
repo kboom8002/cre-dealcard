@@ -12,8 +12,8 @@ import type { PoiClass, SelectedPoi } from '../location-poi-selector';
 /** 본건 핀 SVG 캔버스 (핀 끝 = (40, 72)) */
 export const TARGET_PIN = { w: 80, h: 85, tipX: 40, tipY: 72, topY: 6 } as const;
 
-/** 마커 반경 (px) */
-export const POI_MARKER_R = 14;
+/** 마커 반경 (px) — 노트북·태블릿 브리핑 가독성 확보 */
+export const POI_MARKER_R = 16;
 
 /** 카테고리별 번호 마커 색상 (네이티브 범례와 동일 색상 사용) */
 export function poiMarkerFill(kind: SelectedPoi['kind'], poiClass?: PoiClass): string {
@@ -88,19 +88,19 @@ export function chooseNiceScaleBarM(
   return { meters: best, barPx, label };
 }
 
-/** 우상단 방위표 (N + 북향 삼각 화살표, 폰트 비의존 벡터 SVG — Rule 66) */
+/** 우상단 방위표 (도면용 라이트 나침반 배지 — 웹 조작 버튼 오인 방지 + 폰트 비의존 벡터 SVG, Rule 66) */
 export function buildNorthArrowSvg(canvasW: number, canvasH: number): Buffer {
-  const badgeW = 34;
-  const badgeH = 44;
+  const badgeW = 32;
+  const badgeH = 42;
   const bx = Math.max(8, Math.round(canvasW - badgeW - 14));
   const by = 14;
   const cx = bx + badgeW / 2;
   return Buffer.from(
     `<svg width="${canvasW}" height="${canvasH}" viewBox="0 0 ${canvasW} ${canvasH}" xmlns="http://www.w3.org/2000/svg">` +
-      `<rect x="${bx}" y="${by}" width="${badgeW}" height="${badgeH}" rx="6" fill="rgba(15,23,42,0.72)" stroke="#FFFFFF" stroke-width="1.2" stroke-opacity="0.7"/>` +
-      `<g transform="translate(${(cx - 3.6).toFixed(1)} ${(by + 6).toFixed(1)}) scale(1.2)" fill="none" stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">${EXTRA_GLYPHS.N}</g>` +
-      `<polygon points="${cx.toFixed(1)},${by + 20} ${(cx - 5.5).toFixed(1)},${by + 36} ${cx.toFixed(1)},${by + 32}" fill="#FFFFFF"/>` +
-      `<polygon points="${cx.toFixed(1)},${by + 20} ${(cx + 5.5).toFixed(1)},${by + 36} ${cx.toFixed(1)},${by + 32}" fill="#CBD5E1"/>` +
+      `<rect x="${bx}" y="${by}" width="${badgeW}" height="${badgeH}" rx="16" fill="rgba(255,255,255,0.92)" stroke="#94A3B8" stroke-width="1"/>` +
+      `<g transform="translate(${(cx - 3.3).toFixed(1)} ${(by + 5.5).toFixed(1)}) scale(1.1)" fill="none" stroke="#0F172A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${EXTRA_GLYPHS.N}</g>` +
+      `<polygon points="${cx.toFixed(1)},${by + 19} ${(cx - 5.2).toFixed(1)},${by + 35} ${cx.toFixed(1)},${by + 31}" fill="#DC2626"/>` +
+      `<polygon points="${cx.toFixed(1)},${by + 19} ${(cx + 5.2).toFixed(1)},${by + 35} ${cx.toFixed(1)},${by + 31}" fill="#64748B"/>` +
       `</svg>`,
   );
 }
@@ -150,7 +150,7 @@ export function buildScaleBarSvg(canvasW: number, canvasH: number, metersPerPx: 
 
 /** 번호 마커 1개 (원 + 벡터 숫자) SVG 조각 */
 export function numberedMarkerSvg(cx: number, cy: number, n: number, fill: string): string {
-  const s = 1.5; // 글리프 9×15px
+  const s = 1.65; // 글리프 약 10×16.5px
   const gx = cx - 3 * s;
   const gy = cy - 5 * s;
   return `<g>`

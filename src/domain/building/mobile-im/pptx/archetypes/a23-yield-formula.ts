@@ -81,14 +81,14 @@ export function renderVerticalLandPriceChart(
   const pts = params.points.slice(-10);
   const isDense = pts.length > 6;
   slide.addText(title, {
-    x, y, w, h: 0.22,
-    fontFace: KR, fontSize: isComfort ? 9.8 : 9.0, bold: true, color: C.ink2, valign: 'middle', margin: 0,
+    x, y, w, h: 0.24,
+    fontFace: KR, fontSize: isComfort ? 10.8 : 10.2, bold: true, color: C.ink2, valign: 'middle', margin: 0,
   });
 
-  const footerH = isComfort ? 0.22 : 0.20;
+  const footerH = isComfort ? 0.24 : 0.22;
   const xLabelH = 0.24;
-  const valLabelH = 0.22;
-  const barLabelGap = 0.125; // 12px gap between bar top and data number (96 DPI)
+  const valLabelH = 0.24;
+  const barLabelGap = 0.11;
   const plotTop = y + 0.26 + valLabelH + barLabelGap;
   const plotBottom = y + h - footerH - xLabelH - 0.04;
   const plotH = Math.max(0.70, plotBottom - plotTop);
@@ -103,9 +103,9 @@ export function renderVerticalLandPriceChart(
 
   const maxAbs = Math.max(0.5, ...pts.map((p) => Math.abs(p.value)));
   const slotW = w / pts.length;
-  const barW = Math.min(0.62, slotW * (isDense ? 0.56 : 0.50));
-  const valFontSize = isDense ? 7.4 : isComfort ? 9.6 : 8.8;
-  const yrFontSize = isDense ? 7.4 : isComfort ? 9.6 : 8.8;
+  const barW = Math.min(0.58, slotW * (isDense ? 0.52 : 0.45));
+  const valFontSize = isDense ? 8.8 : isComfort ? 10.5 : 10.0;
+  const yrFontSize = isDense ? 8.8 : isComfort ? 10.5 : 10.0;
   const cellPad = isDense ? 0.01 : 0.02;
 
   pts.forEach((pt, idx) => {
@@ -115,7 +115,7 @@ export function renderVerticalLandPriceChart(
     const barH = Math.max(0.16, plotH * ratio);
     const barY = plotBottom - barH;
     const isLatest = idx === pts.length - 1;
-    const barColor = pt.isNegative ? '94A3B8' : isLatest ? (C.navy || C.brand || '1E3A8A') : '475569';
+    const barColor = pt.isNegative ? '94A3B8' : '475569';
 
     slide.addShape('roundRect', {
       x: barX, y: barY, w: barW, h: barH,
@@ -126,7 +126,7 @@ export function renderVerticalLandPriceChart(
 
     slide.addText(pt.formattedLabel, {
       x: slotX + cellPad, y: Math.max(y + 0.22, barY - valLabelH - barLabelGap), w: Math.max(0.18, slotW - cellPad * 2), h: valLabelH,
-      fontFace: NUM, fontSize: valFontSize, bold: true, color: isLatest ? (C.navy || C.ink) : C.ink,
+      fontFace: NUM, fontSize: valFontSize, bold: true, color: C.ink,
       align: 'center', valign: 'bottom', shrinkText: true, margin: 0,
     });
 
@@ -139,7 +139,7 @@ export function renderVerticalLandPriceChart(
 
   slide.addText(sourceText, {
     x, y: y + h - footerH, w, h: footerH,
-    fontSize: isComfort ? 9.6 : 8.5, color: C.mute, fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
+    fontSize: isComfort ? 9.8 : 9.0, color: C.mute, fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
   });
 }
 
@@ -418,14 +418,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   const layoutVariant = String(d.layoutVariant || '').trim();
   const isDualYield = layoutVariant === 'dual_yield' || layoutVariant === 'A23_DUAL_YIELD';
 
-  // ── 좌우 패널 분할 (상단 카드: y = 1.45..5.31, 하단 밴드: y = 5.40..6.34, 각주: y = 6.42..6.66) ──
+  // ── 좌우 패널 분할 (좌측 수익·현금흐름 약 52% 비중 확대, 우측 권역 지표 약 48%) ──
   const gap = editionId === 'deal_sheet_compact' ? 0.24 : 0.28;
   const leftW =
     editionId === 'institutional_standard' && !isDualYield
-      ? 5.55
+      ? 6.10
       : isDualYield
-        ? Number(((cw - gap) * 0.50).toFixed(2))
-        : Number(((cw - gap) * 0.465).toFixed(2));
+        ? Number(((cw - gap) * 0.52).toFixed(2))
+        : Number(((cw - gap) * 0.52).toFixed(2));
   const rightX = Number((mx + leftW + gap).toFixed(2));
   const rightW = Number((cw - leftW - gap).toFixed(2));
 
@@ -541,13 +541,14 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     rawRentFreePct > 0 &&
     numCapRate > 0 &&
     Math.abs(rawRentFreePct - numCapRate) >= 0.01;
-  const heroCostSubH = !isDualYield && !hasTrueStabilized ? 0.18 : 0;
+  const rentFreePrimaryRowH = 0.38;
+  const heroCostSubH = !isDualYield && !hasTrueStabilized ? 0.20 : 0;
   const yieldBgH =
     boxPad * 2 +
     primaryRowH +
     formulaSubH +
+    (hasRentFreeYield ? rentFreePrimaryRowH : 0) +
     heroCostSubH +
-    (hasRentFreeYield ? secondaryRowH : 0) +
     (hasExplicitUserNoi ? secondaryRowH : 0) +
     (inclOther != null ? secondaryRowH : 0) +
     (hasStabilized ? secondaryRowH + captionH : 0);
@@ -709,14 +710,31 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           : fmtFixed(numCapRate, 2, '%');
     slide.addText(heroLabelText, {
       x: yLabelX, y: yRowY, w: yLabelW, h: primaryRowH,
-      color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 11.0 : 10.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+      color: 'FFFFFF', fontFace: KR, fontSize: isComfort ? 12.2 : 11.8, bold: true, valign: 'middle', shrinkText: true, margin: 0,
     });
     slide.addText(heroValText, {
       x: yValX, y: yRowY, w: yValW, h: primaryRowH,
-      color: heroGoldOnDark, fontFace: isTextHeroVal ? KR : NUM, fontSize: isTextHeroVal ? 17 : 24, bold: true,
+      color: heroGoldOnDark, fontFace: isTextHeroVal ? KR : NUM, fontSize: isTextHeroVal ? 17 : 25, bold: true,
       align: 'right', valign: 'middle', shrinkText: true, margin: 0,
     });
     yRowY += primaryRowH;
+
+    if (hasRentFreeYield) {
+      slide.addShape('line', {
+        x: yLabelX, y: yRowY, w: boxW - 0.34, h: 0,
+        line: { color: '334155', width: 0.6 },
+      });
+      slide.addText('렌트프리 반영 시', {
+        x: yLabelX, y: yRowY + 0.02, w: yLabelW, h: rentFreePrimaryRowH - 0.02,
+        color: 'FDE68A', fontFace: KR, fontSize: isComfort ? 12.0 : 11.5, bold: true, valign: 'middle', shrinkText: true, margin: 0,
+      });
+      slide.addText(fmtFixed(rawRentFreePct, 2, '%'), {
+        x: yValX, y: yRowY + 0.02, w: yValW, h: rentFreePrimaryRowH - 0.02,
+        color: 'F8FAFC', fontFace: NUM, fontSize: 20.5, bold: true,
+        align: 'right', valign: 'middle', margin: 0,
+      });
+      yRowY += rentFreePrimaryRowH;
+    }
 
     if (heroCostSubH > 0) {
       const heroCostSubText = isAskingPriceMissing
@@ -728,22 +746,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
             : '운영비·제세공과금·금융비용 차감 전 (보증금 승계 기준)';
       slide.addText(heroCostSubText, {
         x: yLabelX, y: yRowY, w: boxW - 0.34, h: heroCostSubH,
-        color: 'CBD5E1', fontFace: KR, fontSize: isComfort ? 9.5 : 8.5, valign: 'middle', shrinkText: true, margin: 0,
+        color: 'CBD5E1', fontFace: KR, fontSize: isComfort ? 9.8 : 9.2, valign: 'middle', shrinkText: true, margin: 0,
       });
       yRowY += heroCostSubH;
-    }
-
-    if (hasRentFreeYield) {
-      slide.addText('렌트프리 반영 시', {
-        x: yLabelX, y: yRowY, w: yLabelW, h: secondaryRowH,
-        color: 'E2E8F0', fontFace: KR, fontSize: isComfort ? 10.2 : 9.8, bold: true, valign: 'middle', shrinkText: true, margin: 0,
-      });
-      slide.addText(fmtFixed(rawRentFreePct, 2, '%'), {
-        x: yValX, y: yRowY, w: yValW, h: secondaryRowH,
-        color: 'F8FAFC', fontFace: NUM, fontSize: 15, bold: true,
-        align: 'right', valign: 'middle', margin: 0,
-      });
-      yRowY += secondaryRowH;
     }
 
     if (hasExplicitUserNoi) {
@@ -787,9 +792,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
 
   // ── 핵심 재무 지표 행 ──
   let rowY = yieldBgY + yieldBgH + afterYield;
-  const labelX = mx + 0.28;
-  const valueX = mx + leftW - 2.65;
-  const rowFs = isComfort ? 11.0 : rowH < 0.30 ? 9.5 : 10.5;
+  const labelX = mx + 0.24;
+  const valueX = mx + leftW - 2.68;
+  const rowFs = isComfort ? 11.5 : rowH < 0.27 ? 10.4 : 11.2;
 
   for (let rowIdx = 0; rowIdx < kpiRows.length; rowIdx++) {
     const [lbl, value, highlight] = kpiRows[rowIdx];
@@ -797,10 +802,10 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       x: labelX, y: rowY, w: Math.max(2.2, leftW - 2.98), h: rowH,
       color: C.mute, fontFace: KR, fontSize: rowFs, valign: 'middle', shrinkText: true, margin: 0,
     });
-    const hasKoreanGlyph = /[가-힣]/.test(value);
+    const hasKoreanGlyph = /[가-힣㎡]/.test(value);
     slide.addText(value, {
-      x: valueX, y: rowY, w: 2.40, h: rowH,
-      color: highlight ? C.brass : C.ink, fontFace: hasKoreanGlyph ? KR : NUM, fontSize: rowFs + 0.5, bold: highlight,
+      x: valueX, y: rowY, w: 2.44, h: rowH,
+      color: highlight ? C.brass : C.ink, fontFace: hasKoreanGlyph ? KR : NUM, fontSize: rowFs + 0.6, bold: highlight || true,
       align: 'right', valign: 'middle', shrinkText: true, margin: 0,
     });
     if (rowIdx < kpiRows.length - 1) {
@@ -889,24 +894,24 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
               },
     ];
 
+    // 보조 지표 2칸: 중첩 테두리 상자를 없애고 1px 상단 구분선 + 세로 구분선으로 여백 확보
+    slide.addShape('line', {
+      x: boxX, y: leftStripY, w: boxW, h: 0,
+      line: { color: C.line, width: 0.7 },
+    });
+    slide.addShape('line', {
+      x: boxX + sCellW + sGap / 2, y: leftStripY + 0.08, w: 0, h: leftStripH - 0.14,
+      line: { color: C.line, width: 0.6 },
+    });
     leftStripCells.forEach((sc, idx) => {
       const scX = boxX + idx * (sCellW + sGap);
-      slide.addShape(isSwiss || isComfort ? 'rect' : 'roundRect', {
-        x: scX,
-        y: leftStripY,
-        w: sCellW,
-        h: leftStripH,
-        fill: { color: C.tint },
-        line: { color: C.line, width: 0.6 },
-        ...(isSwiss || isComfort ? {} : { rectRadius: 0.05 }),
-      });
       slide.addText(sc.label, {
-        x: scX + 0.10,
-        y: leftStripY + 0.06,
-        w: sCellW - 0.20,
+        x: scX + 0.04,
+        y: leftStripY + 0.05,
+        w: sCellW - 0.08,
         h: 0.20,
         fontFace: KR,
-        fontSize: isComfort ? 9.6 : 8.8,
+        fontSize: isComfort ? 9.8 : 9.2,
         bold: true,
         color: C.slate,
         valign: 'middle',
@@ -914,12 +919,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         margin: 0,
       });
       slide.addText(sc.value, {
-        x: scX + 0.10,
-        y: leftStripY + 0.27,
-        w: sCellW - 0.20,
+        x: scX + 0.04,
+        y: leftStripY + 0.26,
+        w: sCellW - 0.08,
         h: 0.28,
         fontFace: KR,
-        fontSize: isComfort ? 11.5 : 11.2,
+        fontSize: isComfort ? 11.8 : 11.5,
         bold: true,
         color: C.ink,
         valign: 'middle',
@@ -927,12 +932,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         margin: 0,
       });
       slide.addText(sc.sub, {
-        x: scX + 0.10,
-        y: leftStripY + leftStripH - 0.24,
-        w: sCellW - 0.20,
+        x: scX + 0.04,
+        y: leftStripY + leftStripH - 0.23,
+        w: sCellW - 0.08,
         h: 0.20,
         fontFace: KR,
-        fontSize: isComfort ? 9.6 : 8.3,
+        fontSize: isComfort ? 9.8 : 9.0,
         color: C.mute,
         valign: 'middle',
         shrinkText: true,
@@ -1142,14 +1147,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   // 하단 브리핑 밴드: 상단 수치 단순 복붙을 배제하고 '월 현금흐름 · 밸류업' ↔ '실투자가치 · 권역 시장성' 해석 제공
   // ══════════════════════════════════════════════════════════════
   if (hasStabilized || numCapRate > 0 || askingPrice > 0) {
-    slide.addShape(isSwiss || isComfort ? 'rect' : 'roundRect', {
+    slide.addShape('rect', {
       x: mx, y: bandY, w: cw, h: bandH,
       fill: { color: C.tint },
-      line: { color: C.line, width: 0.9 },
-      ...(isSwiss || isComfort ? {} : { rectRadius: 0.08 }),
     });
     slide.addShape('rect', {
-      x: mx, y: bandY + 0.10, w: 0.05, h: bandH - 0.20,
+      x: mx, y: bandY, w: 0.05, h: bandH,
       fill: { color: isDark ? C.brass : C.ink },
       line: { color: isDark ? C.brass : C.ink, width: 0 },
     });
@@ -1157,7 +1160,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     const leftBoxW = Number(((cw - 0.53) * 0.48).toFixed(2));
     const rightBoxX = mx + leftBoxW + 0.35;
     const rightBoxW = cw - leftBoxW - 0.53;
-    const bandSubFs = isComfort ? 10.0 : 9.5;
+    const bandSubFs = isComfort ? 10.4 : 10.0;
 
     slide.addShape('line', {
       x: mx + leftBoxW + 0.17, y: bandY + 0.14, w: 0, h: bandH - 0.28,
@@ -1300,7 +1303,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         : rawFootNote;
   slide.addText(footnoteText, {
     x: mx, y: footY, w: cw, h: FOOTNOTE_H,
-    fontSize: isComfort ? 9.6 : 8.5, color: C.mute, fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
+    fontSize: isComfort ? 9.8 : 9.2, color: C.mute, fontFace: KR, valign: 'middle', shrinkText: true, margin: 0,
   });
 
   if (input.watermarkText) L.watermark(slide, input.watermarkText, false);

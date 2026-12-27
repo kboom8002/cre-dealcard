@@ -104,7 +104,13 @@ export function bindGallerySections(
   ctx: DeckBuildContext,
   gallerySpecs: GallerySlideSpec[],
 ): void {
-  const { input, dataMap } = ctx;
+  const { input, posture, dataMap } = ctx;
+  const specRowsForSinglePhoto = Array.isArray(dataMap['building']?.left?.rows)
+    ? dataMap['building'].left.rows
+    : [];
+  const rentSummaryRowsForSinglePhoto = Array.isArray(dataMap['rentRoll']?.tableRows)
+    ? dataMap['rentRoll'].tableRows
+    : [];
   // ── 갤러리 데이터 (v0.6.0: 동적 멀티 슬라이드 바인딩) ──
   if (gallerySpecs.length > 0) {
     gallerySpecs.forEach((spec) => {
@@ -118,6 +124,9 @@ export function bindGallerySections(
         photoUrls: spec.photos.map(p => p.url),
         layout: spec.layout,
         group: spec.group,
+        posture,
+        specRows: specRowsForSinglePhoto,
+        rentRollRows: rentSummaryRowsForSinglePhoto,
       };
     });
   }
@@ -140,5 +149,8 @@ export function bindGallerySections(
     photoUrls: galUrls,
     photos: galPhotos,
     layout: gallerySpecs[0]?.layout,
+    posture,
+    specRows: specRowsForSinglePhoto,
+    rentRollRows: rentSummaryRowsForSinglePhoto,
   };
 }

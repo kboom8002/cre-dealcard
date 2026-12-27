@@ -19,7 +19,7 @@ import { resolveDisplayAreas } from "./display-areas";
 import { verifiedLegalLimits } from "./legal-limits";
 import { formatLeaseAreaCompact, areaUnitFromHeader } from "./lease-area-format";
 import { resolveAreaInputUnit, PYEONG_TO_SQM_V15, type AreaInputUnit } from "../../rentroll-meta";
-import { buildYieldSetFromBody, YIELD_LABELS, summaryCapRateSub } from "../../yield-set";
+import { buildYieldSetFromBody, computeRentFreeEffectiveYield, YIELD_LABELS, summaryCapRateSub } from "../../yield-set";
 import { splitFloorAndUnit } from "../../floor-unit-resolver";
 import {
   computeCompsStats,
@@ -1100,10 +1100,24 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
       });
     } else if (v04 != null && Number.isFinite(v04) && v04 > 0) {
       summaryYield = { value: v04, basis: 'GPI', deductions: [], denominator: 'net_of_deposit' };
+      const leasesForSummaryRf = Array.isArray(body?.floor_leases) ? body.floor_leases.filter(Boolean) : [];
+      const summaryAskKrw = Number(ssotB.asking_price_manwon ?? body?.asking_price_manwon ?? 0) * 10_000;
+      const summaryRf = computeRentFreeEffectiveYield({
+        floorLeases: leasesForSummaryRf,
+        askingPriceKrw: summaryAskKrw,
+        depositKrw: basicYieldSet.assumptions.depositKrw,
+        nominalAnnualRentKrw: basicYieldSet.annualRentKrw,
+      });
+      const hasDistinctRf =
+        summaryRf.hasRentFree &&
+        summaryRf.effectiveYieldNetOfDeposit !== null &&
+        Math.abs(summaryRf.effectiveYieldNetOfDeposit - v04) >= 0.01;
       metrics.push({
         label: YIELD_LABELS.grossNetOfDeposit,
         value: `${v04.toFixed(2)}%`,
-        sub: '운영비 차감 전 · 보증금 차감 매입가 기준',
+        sub: hasDistinctRf
+          ? `렌트프리 반영 시 ${summaryRf.effectiveYieldNetOfDeposit!.toFixed(2)}% · 보증금 승계`
+          : '운영비 차감 전 · 보증금 차감 매입가 기준',
       });
     } else if (yieldObj && Number.isFinite(yieldObj.value) && yieldObj.value > 0) {
       summaryYield = yieldObj;
@@ -1169,19 +1183,33 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     }
     } else if (posture === 'owner_occupied') {
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
+    const fmtManwonPerPyCard = (manVal: number, approx = false): string => {
+      const rounded = Math.round(manVal);
+      const prefix = approx ? '약 ' : '';
+      if (rounded >= 10_000) {
+        const eok = Math.floor(rounded / 10_000);
+        const rem = rounded % 10_000;
+        return rem > 0
+          ? `${prefix}${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만\u00A0원/평`
+          : `${prefix}${eok.toLocaleString('ko-KR')}억\u00A0원/평`;
+      }
+      return `${prefix}${rounded.toLocaleString('ko-KR')}만\u00A0원/평`;
+    };
     const subjectLandPerPy = subjectLandPricePerPyeongManwon(body?.ssot_summary, body);
     if (subjectLandPerPy) {
       metrics.push({
         label: '대지 평당 매매가',
-        value: `${subjectLandPerPy.toLocaleString('ko-KR')}\u00A0만원/평`,
+        value: fmtManwonPerPyCard(subjectLandPerPy),
       });
     }
     if (heroCard.pricePerPyeong) {
       const rawPerPy = Number(heroCard.pricePerPyeong);
       const formattedPerPy =
         Number.isFinite(rawPerPy) && rawPerPy >= 100_000
-          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}\u00A0만원/평`
-          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}\u00A0만원/평`;
+          ? fmtManwonPerPyCard(Math.round(rawPerPy / 10_000), true)
+          : Number.isFinite(rawPerPy) && rawPerPy > 0
+            ? fmtManwonPerPyCard(rawPerPy)
+            : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}만\u00A0원/평`;
       metrics.push({ label: '연면적 평당 매매가', value: formattedPerPy });
     }
     // Rule 34: 중개인 메모 명시값(절감액·손익분기)이 계산기(시장임대료 가정 기반) 값보다 우선 — 출처 라벨 병기, 충돌하는 두 숫자 동시 표기 금지
@@ -1230,19 +1258,33 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     }
     } else if (posture === 'trading') {
     if (askPrice) metrics.push({ label: '매매 희망가', value: String(askPrice) });
+    const fmtManwonPerPyCard = (manVal: number, approx = false): string => {
+      const rounded = Math.round(manVal);
+      const prefix = approx ? '약 ' : '';
+      if (rounded >= 10_000) {
+        const eok = Math.floor(rounded / 10_000);
+        const rem = rounded % 10_000;
+        return rem > 0
+          ? `${prefix}${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만\u00A0원/평`
+          : `${prefix}${eok.toLocaleString('ko-KR')}억\u00A0원/평`;
+      }
+      return `${prefix}${rounded.toLocaleString('ko-KR')}만\u00A0원/평`;
+    };
     const subjectLandPerPy = subjectLandPricePerPyeongManwon(body?.ssot_summary, body);
     if (subjectLandPerPy) {
       metrics.push({
         label: '대지 평당 매매가',
-        value: `${subjectLandPerPy.toLocaleString('ko-KR')}\u00A0만원/평`,
+        value: fmtManwonPerPyCard(subjectLandPerPy),
       });
     }
     if (heroCard.pricePerPyeong) {
       const rawPerPy = Number(heroCard.pricePerPyeong);
       const formattedPerPy =
         Number.isFinite(rawPerPy) && rawPerPy >= 100_000
-          ? `약 ${Math.round(rawPerPy / 10_000).toLocaleString('ko-KR')}\u00A0만원/평`
-          : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}\u00A0만원/평`;
+          ? fmtManwonPerPyCard(Math.round(rawPerPy / 10_000), true)
+          : Number.isFinite(rawPerPy) && rawPerPy > 0
+            ? fmtManwonPerPyCard(rawPerPy)
+            : `${Number(heroCard.pricePerPyeong).toLocaleString('ko-KR')}만\u00A0원/평`;
       metrics.push({ label: '연면적 평당 매매가', value: formattedPerPy });
     }
     // 한국 중소형 빌딩 시세비교 표준: A26 비교사례(대지평당가)가 있으면 A02 요약도 동일 표본·동일 괴리율 정본(computeCompsStats)으로 100% 단일화

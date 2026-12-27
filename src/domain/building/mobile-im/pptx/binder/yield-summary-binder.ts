@@ -175,6 +175,16 @@ export function bindSummarySection(
   dataMap['summary'].station_walk_min = input.doc.body?.ssot_summary?.station_walk_min ?? (enrichment?.locationPoi?.nearestStation?.walkMinutes);
   dataMap['summary'].asking_price_manwon = input.doc.body?.ssot_summary?.asking_price_manwon ?? input.doc.body?.asking_price_manwon;
   dataMap['summary'].askingPrice = dataMap['cover']?.askingPrice ?? dataMap['building']?.priceTable?.value;
+  if ((dataMap['yieldFormula'] as any)?.rentFreeEffectiveYieldPct != null) {
+    (dataMap['summary'] as any).rentFreeEffectiveYieldPct = (dataMap['yieldFormula'] as any).rentFreeEffectiveYieldPct;
+  }
+  const summaryZoningShares =
+    enrichment?.landUsePlan?.zoningShares ??
+    input.doc.body?.landUseConfirm?.zoningShares ??
+    input.doc.body?.enrichment?.landUsePlan?.zoningShares;
+  if (Array.isArray(summaryZoningShares) && summaryZoningShares.length >= 2) {
+    (dataMap['summary'] as any).zoningShares = summaryZoningShares;
+  }
 
   // 2026-10-05: Basic IM 요약 — 실데이터 기반 리드 문장 / 3대 투자 포인트 / 물건 개요 하이라이트
   //   - 템플릿 상투 문구(premium-template-engine 폴백) 대체, 리드 == 포인트01 중복 제거 (Rule 4)

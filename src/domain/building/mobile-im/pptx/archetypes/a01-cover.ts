@@ -1120,7 +1120,7 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
             : '대상 자산 외관 전경  |  PROPERTY EXTERIOR';
         slide.addText(capLabel, {
           x: frameX + 0.14, y: frameY + frameH - 0.34, w: frameW - 0.28, h: 0.28,
-          fontFace: KR, fontSize: 8.5, bold: true, color: CD.body || 'E2E8F0',
+          fontFace: KR, fontSize: 9.2, bold: true, color: CD.body || 'E2E8F0',
           valign: 'middle', align: 'right', shrinkText: true, margin: 0,
         });
         imgAdded = true;
@@ -1139,9 +1139,29 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
       const cadSrc = String(input.data.cadastralImage);
       const isInlinePng = /^data:image\/png;base64,/i.test(cadSrc);
       const cadOpt = isInlinePng ? null : await optimizeImageForPptx(cadSrc, 1400, 90);
-      const cadData = isInlinePng
+      let cadData = isInlinePng
         ? cadSrc.replace(/^data:/, '')
         : cadOpt?.base64;
+      let cadWidth = cadOpt?.width;
+      let cadHeight = cadOpt?.height;
+      if (isInlinePng) {
+        const rawB64 = cadSrc.replace(/^data:image\/png;base64,/i, '');
+        const pngBuf = Buffer.from(rawB64, 'base64');
+        if (pngBuf.length >= 24 && pngBuf[0] === 0x89 && pngBuf[1] === 0x50 && pngBuf[2] === 0x4e && pngBuf[3] === 0x47) {
+          cadWidth = pngBuf.readUInt32BE(16);
+          cadHeight = pngBuf.readUInt32BE(20);
+        }
+        try {
+          const sharpMod = (await import('sharp')).default;
+          const tonedBuf = await sharpMod(pngBuf)
+            .modulate({ saturation: 0.72, brightness: 0.98 })
+            .png()
+            .toBuffer();
+          cadData = `image/png;base64,${tonedBuf.toString('base64')}`;
+        } catch {
+          // keep original inline PNG buffer if sharp unavailable
+        }
+      }
       if (cadData) {
         slide.addShape('rect', {
           x: 8.32, y: 0, w: W - 8.32, h: 7.5,
@@ -1151,20 +1171,27 @@ export async function buildA01Cover(input: ArchetypeInput): Promise<ArchetypeOut
           x: 8.32, y: 0.44, w: 0, h: 6.62,
           line: { color: C.brass, width: 0.9 },
         });
-        const frameX = 8.60;
-        const frameY = 0.62;
-        const frameW = 4.12;
-        const frameH = 5.92;
+        // 지적도 원본(4:3 가로형)의 필지 형상·방위표·20m 축척자를 0% 왜곡으로 보존하는 4:3 도면 액자 (수직 중앙 정렬)
+        const srcAspect =
+          cadWidth && cadHeight && cadWidth > 0 && cadHeight > 0
+            ? cadWidth / cadHeight
+            : 4 / 3;
+        const slotW = 4.20;
+        const slotH = Math.min(4.80, Math.max(2.90, Number((slotW / srcAspect).toFixed(3))));
+        const frameW = Number((slotW + 0.18).toFixed(3));
+        const frameH = Number((slotH + 0.56).toFixed(3));
+        const frameX = Number((8.32 + (W - 8.32 - frameW) / 2).toFixed(3));
+        const frameY = Number(((7.5 - frameH) / 2 - 0.10).toFixed(3));
         slide.addShape('rect', {
           x: frameX, y: frameY, w: frameW, h: frameH,
           fill: { color: '081119' },
-          line: { color: C.brass, width: 0.85 },
+          line: { color: C.brass, width: 0.9 },
         });
-        const mapSlot = { x: frameX + 0.08, y: frameY + 0.08, w: frameW - 0.16, h: frameH - 0.46 };
-        addImageFit(slide, cadData, mapSlot, cadOpt?.width, cadOpt?.height, 'cover');
+        const mapSlot = { x: frameX + 0.09, y: frameY + 0.09, w: slotW, h: slotH };
+        addImageFit(slide, cadData, mapSlot, cadWidth || 1120, cadHeight || 840, 'contain');
         slide.addText('대상 토지 지적·경계 현황  |  CADASTRAL PARCEL MAP', {
-          x: frameX + 0.14, y: frameY + frameH - 0.34, w: frameW - 0.28, h: 0.28,
-          fontFace: KR, fontSize: 8.5, bold: true, color: CD.body || 'E2E8F0',
+          x: frameX + 0.14, y: frameY + frameH - 0.38, w: frameW - 0.28, h: 0.30,
+          fontFace: KR, fontSize: 9.2, bold: true, color: CD.body || 'E2E8F0',
           valign: 'middle', align: 'right', shrinkText: true, margin: 0,
         });
         imgAdded = true;

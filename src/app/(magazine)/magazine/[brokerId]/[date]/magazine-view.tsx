@@ -236,9 +236,12 @@ export function MagazineView({
     <Section>
       <div
         data-testid="viewer-market-briefing"
-        className="overflow-hidden rounded-2xl border border-slate-300 border-t-[3px] border-t-[#0F172A] bg-white p-4 sm:p-5 shadow-xs break-keep [overflow-wrap:anywhere] tabular-nums"
+        className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-xs break-keep [overflow-wrap:anywhere] tabular-nums"
       >
-        <RichBriefing text={briefingText} />
+        <div aria-hidden="true" className="h-1 w-full bg-[#0F172A]" />
+        <div className="p-3.5 sm:p-5">
+          <RichBriefing text={briefingText} />
+        </div>
       </div>
     </Section>
   );
@@ -728,8 +731,8 @@ export function MagazineView({
         <header
           className={
             coverImageUrl
-              ? "relative mb-4 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-4 pt-5 text-white"
-              : "relative mb-3.5 overflow-hidden border-b-2 border-[#0F172A] bg-[#FAF9F5] px-1 pb-4 pt-5 text-slate-900"
+              ? "relative mb-3 overflow-hidden rounded-2xl bg-slate-900 px-4 pb-3.5 pt-4 text-white"
+              : "relative mb-2.5 overflow-hidden border-b-2 border-[#0F172A] bg-[#FAF9F5] px-1 pb-3 pt-3.5 text-slate-900"
           }
           data-section-id="cover"
         >
@@ -743,7 +746,7 @@ export function MagazineView({
           )}
 
           {/* Editorial Masthead Bar (날짜 + 글자크기 토글 단일 유틸리티 행 통합) */}
-          <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/70 pb-2">
+          <div className="relative mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-300/70 pb-1.5">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span
                 className={
@@ -771,7 +774,7 @@ export function MagazineView({
           {/* Clean Break-Keep Title + Market Stance */}
           <div className="relative">
             {showMarketTempBadge && (
-              <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+              <p className="mb-1.5 flex flex-wrap items-center gap-2 text-sm">
                 <span
                   data-testid="viewer-market-temp-badge"
                   className={
@@ -789,8 +792,8 @@ export function MagazineView({
               title={title}
               className={
                 coverImageUrl
-                  ? "mb-3 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(22px,1.42rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.32] tracking-tight text-white"
-                  : "mb-3 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(22px,1.42rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.32] tracking-tight text-[#0F172A]"
+                  ? "mb-2 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(21px,1.32rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.28] tracking-tight text-white"
+                  : "mb-2 break-keep [overflow-wrap:anywhere] [text-wrap:balance] tabular-nums text-[max(21px,1.32rem)] sm:text-[max(25px,1.5rem)] lg:text-[32px] font-extrabold leading-[1.28] tracking-tight text-[#0F172A]"
               }
             >
               {Array.isArray(data.coverTitleChunks) && data.coverTitleChunks.length > 0
