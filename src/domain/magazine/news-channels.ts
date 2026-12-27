@@ -899,7 +899,7 @@ const RAW_CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
     cardTitle: "역세권 중소형 빌딩, 실사용과 안정 임대 찾는 매수자 늘어",
     cardBrief: "단순 월세 수익률보다 세입자 계약 상태와 건물 수리 여건을 따져 고르면 가치가 오래갑니다.",
     summary:
-      "강남·성수·마포 역세권 빌딩에 법인 사옥 겸 임대용 매수 문의가 모이고 있습니다. 기존 세입자 계약 조건과 건물 수리 여건을 먼저 확인해 보시기 바랍니다.",
+      "강남·성수·마포 역세권 중소형 빌딩으로 법인 사옥 겸 안정적 임대 목적의 실수요 매수 문의가 꾸준히 이어지고 있습니다. 매수 검토 단계에서는 공실 위험을 줄이도록 기존 임차인의 잔여 계약 조건과 설비 보수 필요 범위를 먼저 확인해 보시기 바랍니다.",
     source: "한경 부동산·CRE 리포트",
     url: "https://www.hankyung.com/realestate",
     sentiment: "bullish",
@@ -943,7 +943,7 @@ const RAW_CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
     cardTitle: "시중은행 빌딩 담보대출 금리 완화, 매수 이자 부담 줄어드나",
     cardBrief: "대출 이자가 내려가면 내 돈 대비 실제 남는 수익이 커져 매수를 결정하기가 한결 수월해집니다.",
     summary:
-      "기준금리 인하 기대와 함께 우량 빌딩의 은행 담보대출 조건이 점차 나아지고 있습니다. 대출 이자 부담이 줄면 매달 들어오는 월세 중 실제로 남는 수익이 그만큼 커집니다.",
+      "기준금리 인하 논의가 이어지면서 우량 중소형 빌딩을 담보로 한 시중은행 기업시설자금 대출 여건이 완만하게 나아지고 있습니다. 금융비용 부담이 낮아지면 매달 들어오는 임대료에서 이자를 제외하고 실제로 남는 현금 수익이 그만큼 커집니다.",
     source: "한국경제 금융·거시",
     url: "https://www.hankyung.com/economy",
     sentiment: "bullish",

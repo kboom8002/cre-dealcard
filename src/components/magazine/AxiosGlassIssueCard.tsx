@@ -12,6 +12,11 @@
 import React from "react";
 import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import {
+  PreviewConfidenceBanner,
+  PreviewInlineEditableText,
+} from "@/components/workspace/preview-sync";
+import type { RevisionFeedbackTag } from "@/lib/flywheel/scrub-revision-diff";
+import {
   AXIOS_BRIEF_MAX_CHARS,
   AXIOS_TITLE_MAX_CHARS,
   POST_IT_TONE_META,
@@ -57,6 +62,16 @@ export interface AxiosGlassIssueCardProps {
   titleAs?: "h3" | "h4";
   /** v11.5 Unified 전용 렌더링 슬롯 (있으면 2-Zone + 3px 좌측바 KPI + 미니 단가 바 레이아웃으로 렌더) */
   v115?: V115IssueCardViewModel;
+  /** 중개인 미리보기 전용(size === 'preview'): < 80% 확인 권장 라벨 */
+  confidenceSlotKey?: string;
+  confidenceAttentionLabel?: string | null;
+  onAcknowledgeConfidence?: (slotKey: string, feedbackTag?: RevisionFeedbackTag) => void;
+  /** 중개인 미리보기 전용(size === 'preview'): 지면 인라인 수정 콜백 */
+  onInlineEditIssue?: (
+    field: "title" | "body" | "point",
+    nextValue: string,
+    meta: { beforeBaseline: string },
+  ) => void;
 }
 
 const SIZE_CLASS: Record<AxiosGlassCardSize, { pad: string; title: string; brief: string; chip: string }> = {
@@ -107,7 +122,14 @@ export function AxiosGlassIssueCard({
   channelBadgeTestId,
   titleAs = "h3",
   v115,
+  confidenceSlotKey,
+  confidenceAttentionLabel = null,
+  onAcknowledgeConfidence,
+  onInlineEditIssue,
 }: AxiosGlassIssueCardProps) {
+  const isBrokerPreviewEditable = size === "preview" && Boolean(onInlineEditIssue);
+  const showBrokerConfidenceBanner =
+    size === "preview" && Boolean(confidenceAttentionLabel && confidenceSlotKey);
   const meta = POST_IT_TONE_META[tone] ?? POST_IT_TONE_META.amber;
   const s = SIZE_CLASS[size];
   const TitleTag = titleAs;
@@ -155,6 +177,16 @@ export function AxiosGlassIssueCard({
         }}
       >
         <div className={`relative rounded-[0.95rem] ${s.pad}`} style={{ backgroundColor: "#FFFFFF" }}>
+          {showBrokerConfidenceBanner && confidenceSlotKey && (
+            <div className="mb-2.5">
+              <PreviewConfidenceBanner
+                slotKey={confidenceSlotKey}
+                attentionLabel={confidenceAttentionLabel}
+                onAcknowledge={onAcknowledgeConfidence}
+                testId={`nl-confidence-banner-${index}`}
+              />
+            </div>
+          )}
           <div className="axios-card-header-row flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="flex items-center gap-1.5 min-w-0">
               {categoryText && (
@@ -186,12 +218,30 @@ export function AxiosGlassIssueCard({
             className={`mt-2.5 mb-2.5 break-keep [text-wrap:balance] [overflow-wrap:break-word] tabular-nums font-extrabold tracking-[-0.02em] leading-[1.36] text-slate-900 ${s.title}`}
             style={{ color: meta.titleColor, wordBreak: "keep-all", textShadow: TITLE_TEXT_SHADOW }}
           >
-            {chunks.map((chunk, cIdx) => (
-              <React.Fragment key={cIdx}>
-                <span className="inline-block">{chunk}</span>
-                {cIdx < chunks.length - 1 ? " " : null}
-              </React.Fragment>
-            ))}
+            {isBrokerPreviewEditable ? (
+              <PreviewInlineEditableText
+                value={title}
+                singleLine
+                maxLength={80}
+                ariaLabel={`이슈 ${index + 1} 제목`}
+                testId={`nl-inline-card-title-${index}`}
+                onCommit={(nextVal, m) => onInlineEditIssue!("title", nextVal, m)}
+              >
+                {chunks.map((chunk, cIdx) => (
+                  <React.Fragment key={cIdx}>
+                    <span className="inline-block">{chunk}</span>
+                    {cIdx < chunks.length - 1 ? " " : null}
+                  </React.Fragment>
+                ))}
+              </PreviewInlineEditableText>
+            ) : (
+              chunks.map((chunk, cIdx) => (
+                <React.Fragment key={cIdx}>
+                  <span className="inline-block">{chunk}</span>
+                  {cIdx < chunks.length - 1 ? " " : null}
+                </React.Fragment>
+              ))
+            )}
           </TitleTag>
 
           {v115.kpiItems.length > 0 && (
@@ -211,7 +261,7 @@ export function AxiosGlassIssueCard({
             </div>
           )}
 
-          <p
+          <div
             data-testid={briefTestId}
             className={`break-keep [text-wrap:pretty] [overflow-wrap:anywhere] tabular-nums font-medium text-slate-800 ${s.brief}`}
             style={{
@@ -221,8 +271,21 @@ export function AxiosGlassIssueCard({
               lineHeight: "var(--reader-line-height, 1.58)",
             }}
           >
-            {applyWordJoinerGuard(v115.zoneABody)}
-          </p>
+            {isBrokerPreviewEditable ? (
+              <PreviewInlineEditableText
+                as="div"
+                value={v115.zoneABody}
+                maxLength={360}
+                ariaLabel={`이슈 ${index + 1} 본문 해설`}
+                testId={`nl-inline-card-body-${index}`}
+                onCommit={(nextVal, m) => onInlineEditIssue!("body", nextVal, m)}
+              >
+                {applyWordJoinerGuard(v115.zoneABody)}
+              </PreviewInlineEditableText>
+            ) : (
+              applyWordJoinerGuard(v115.zoneABody)
+            )}
+          </div>
 
           {miniBars.length > 0 && (
             <div
@@ -273,7 +336,21 @@ export function AxiosGlassIssueCard({
             }}
           >
             <span className="font-extrabold text-[#0C4A6E]">{v115.pointLabel} · </span>
-            <span className="font-medium text-slate-900">{applyWordJoinerGuard(v115.zoneBPoint)}</span>
+            {isBrokerPreviewEditable ? (
+              <PreviewInlineEditableText
+                value={v115.zoneBPoint}
+                singleLine
+                maxLength={140}
+                ariaLabel={`이슈 ${index + 1} ${v115.pointLabel}`}
+                testId={`nl-inline-card-point-${index}`}
+                displayClassName="font-medium text-slate-900"
+                onCommit={(nextVal, m) => onInlineEditIssue!("point", nextVal, m)}
+              >
+                {applyWordJoinerGuard(v115.zoneBPoint)}
+              </PreviewInlineEditableText>
+            ) : (
+              <span className="font-medium text-slate-900">{applyWordJoinerGuard(v115.zoneBPoint)}</span>
+            )}
           </div>
 
           {(v115.sourceRefs?.length || safeUrl) && (
@@ -316,12 +393,6 @@ export function AxiosGlassIssueCard({
     rawSubtitle && (!primaryText || findUnitNumberDivergence(primaryText, rawSubtitle).length === 0)
       ? rawSubtitle
       : "";
-  const cleanBullets = Array.isArray(bullets)
-    ? bullets
-        .map((b) => String(b ?? "").trim())
-        .filter((b) => Boolean(b) && (!primaryText || findUnitNumberDivergence(primaryText, b).length === 0))
-        .slice(0, 3)
-    : [];
   const hasBrief = Boolean(brief && brief.trim().length > 0);
   const structuredNarrativeText = [what, meaning, check].filter(Boolean).join(" ").trim();
   const showStructuredColumns =
@@ -363,6 +434,16 @@ export function AxiosGlassIssueCard({
           backgroundColor: "#FFFFFF",
         }}
       >
+        {showBrokerConfidenceBanner && confidenceSlotKey && (
+          <div className="mb-2.5">
+            <PreviewConfidenceBanner
+              slotKey={confidenceSlotKey}
+              attentionLabel={confidenceAttentionLabel}
+              onAcknowledge={onAcknowledgeConfidence}
+              testId={`nl-confidence-banner-${index}`}
+            />
+          </div>
+        )}
         <div className="axios-card-header-row flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="flex items-center gap-1.5 min-w-0">
             {categoryText && (
@@ -409,10 +490,23 @@ export function AxiosGlassIssueCard({
             textShadow: TITLE_TEXT_SHADOW,
           }}
         >
-          <KoreanSafeText text={title} />
+          {isBrokerPreviewEditable ? (
+            <PreviewInlineEditableText
+              value={title}
+              singleLine
+              maxLength={80}
+              ariaLabel={`이슈 ${index + 1} 제목`}
+              testId={`nl-inline-card-title-${index}`}
+              onCommit={(nextVal, m) => onInlineEditIssue!("title", nextVal, m)}
+            >
+              <KoreanSafeText text={title} />
+            </PreviewInlineEditableText>
+          ) : (
+            <KoreanSafeText text={title} />
+          )}
         </TitleTag>
 
-        {/* 저널리즘 1줄 핵심 부제 ("비티의 인사이트 노트" 스타일 컬러 부제) */}
+        {/* 저널리즘 1줄 핵심 부제 (편집기 '핵심 부제' 입력칸과 1:1 대응) */}
         {cleanSubtitle && (
           <p
             data-testid="axios-postit-subtitle"
@@ -424,21 +518,6 @@ export function AxiosGlassIssueCard({
           >
             {cleanSubtitle}
           </p>
-        )}
-
-        {/* 수치·주체 중심 3줄 핵심 팩트 불릿 */}
-        {cleanBullets.length >= 2 && (
-          <ul
-            data-testid="axios-postit-bullets"
-            className="mt-2 space-y-1 border-l-2 pl-2.5 text-sm font-medium leading-[1.5] text-slate-700"
-            style={{ borderColor: meta.glassPillBorder }}
-          >
-            {cleanBullets.map((line, bIdx) => (
-              <li key={bIdx} className="break-keep [overflow-wrap:anywhere] tabular-nums">
-                {line}
-              </li>
-            ))}
-          </ul>
         )}
 
         {/* 3칸 Bottom-Up 정본(pb_advisory_6070) 또는 AXIOS 부제형 상세 해설 — 잘림 없음 */}
@@ -470,11 +549,11 @@ export function AxiosGlassIssueCard({
             )}
           </div>
         ) : (safeCanonicalBody || brief) ? (
-          <p
+          <div
             data-testid={briefTestId}
             data-axios-brief-lines="3"
             data-max-chars={AXIOS_BRIEF_MAX_CHARS}
-            className={`${cleanBullets.length >= 2 ? "mt-2 pt-1.5 border-t border-slate-100" : "mt-2"} break-keep [overflow-wrap:anywhere] tabular-nums font-medium text-slate-800 ${s.brief}`}
+            className={`mt-2 break-keep [overflow-wrap:anywhere] tabular-nums font-medium text-slate-800 ${s.brief}`}
             style={{
               color: meta.bodyColor,
               wordBreak: "keep-all",
@@ -483,7 +562,18 @@ export function AxiosGlassIssueCard({
               lineHeight: "var(--reader-line-height, undefined)",
             }}
           >
-            {safeCanonicalBody ? (
+            {isBrokerPreviewEditable ? (
+              <PreviewInlineEditableText
+                as="div"
+                value={safeCanonicalBody || brief}
+                maxLength={360}
+                ariaLabel={`이슈 ${index + 1} 본문 해설`}
+                testId={`nl-inline-card-body-${index}`}
+                onCommit={(nextVal, m) => onInlineEditIssue!("body", nextVal, m)}
+              >
+                <KoreanSafeText text={safeCanonicalBody || brief} />
+              </PreviewInlineEditableText>
+            ) : safeCanonicalBody ? (
               <KoreanSafeText text={safeCanonicalBody} />
             ) : soWhatSentence ? (
               <>
@@ -497,7 +587,7 @@ export function AxiosGlassIssueCard({
             ) : (
               <KoreanSafeText text={brief} />
             )}
-          </p>
+          </div>
         ) : null}
 
         {safeUrl && (

@@ -21,7 +21,15 @@ import {
 } from '@/lib/deal-card/copy-limits';
 import { POSTIT_TONE_STYLES } from '@/components/broker/deal-card/Card4ConfirmCard';
 import { DealCardLineText } from '@/components/broker/deal-card/DealCardLineText';
-import { PreviewEditableUnit } from '@/components/workspace/preview-sync/PreviewEditableUnit';
+import {
+  PreviewConfidenceBanner,
+  PreviewEditableUnit,
+  PreviewInlineEditableText,
+} from '@/components/workspace/preview-sync';
+import { evaluateDealCardConfidence } from '@/domain/editorial/grounding-confidence';
+import { cleanBlindPoints } from '@/lib/deal-card/blind-guard';
+import { postFlywheelInlineSignal } from '@/lib/flywheel/client-signal';
+import type { RevisionFeedbackTag } from '@/lib/flywheel/scrub-revision-diff';
 import { normalizePriceBandInput } from '@/lib/deal-card/price-band';
 import {
   projectPublicDealCardDisplay,
@@ -109,6 +117,8 @@ export interface KakaoBubblePreviewProps {
   lifecycle?: 'pre_generation' | 'live_draft' | 'published_clean' | 'published_dirty';
   caNotice?: string | null;
   className?: string;
+  onInlineChangeHeadline?: (nextHeadline: string) => void;
+  onInlineChangePoint?: (pointIdx: 0 | 1 | 2, nextPoint: string) => void;
 }
 
 const DEFAULT_TONES: [DealCardPointTone, DealCardPointTone, DealCardPointTone] = [
@@ -119,6 +129,7 @@ const DEFAULT_TONES: [DealCardPointTone, DealCardPointTone, DealCardPointTone] =
 
 export function KakaoBubblePreview({
   card4,
+  dealId,
   brokerName = '중개사 프로필 미설정',
   brokerOffice,
   brokerRegNumber,
@@ -133,7 +144,10 @@ export function KakaoBubblePreview({
   lifecycle,
   caNotice,
   className = '',
+  onInlineChangeHeadline,
+  onInlineChangePoint,
 }: KakaoBubblePreviewProps) {
+  const [confAcked, setConfAcked] = useState(false);
   const [internalViewFilter, setInternalViewFilter] =
     useState<DealCardPreviewViewFilter>('all');
   const viewFilter = controlledViewFilter ?? internalViewFilter;
@@ -209,6 +223,19 @@ export function KakaoBubblePreview({
     repairDealCardLine(card4.headline, DEAL_CARD_HEADLINE_MAX) ||
     (hasCardContent ? deriveDealCardHeadline(card4) : '한 줄 제목을 입력해 주세요');
 
+  const isInlineEditable =
+    lifecycle !== 'pre_generation' && Boolean(onInlineChangeHeadline || onInlineChangePoint);
+  const dcConfEval =
+    isInlineEditable && hasCardContent
+      ? evaluateDealCardConfidence({
+          headline: bubbleTitle,
+          price: priceText,
+          area: areaText,
+          points: card4.points,
+          acknowledged: confAcked,
+        })
+      : null;
+
   const wrapUnit = (
     unitId: string,
     label: string,
@@ -252,6 +279,30 @@ export function KakaoBubblePreview({
       {!hideModeTabs && (
         <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
           <DealCardPreviewModeTabs viewFilter={viewFilter} onChange={setViewFilter} />
+        </div>
+      )}
+
+      {dcConfEval?.attentionLabel && (
+        <div className="w-full">
+          <PreviewConfidenceBanner
+            slotKey="dealcard.summary"
+            attentionLabel={dcConfEval.attentionLabel}
+            testId="dc-confidence-banner"
+            onAcknowledge={(_slotK, feedbackTag: RevisionFeedbackTag | undefined) => {
+              setConfAcked(true);
+              postFlywheelInlineSignal({
+                surface: 'dealcard',
+                entityId: dealId || 'draft-dealcard',
+                slotKey: 'dealcard.headline',
+                confidencePct: dcConfEval.confidencePct,
+                reasons: dcConfEval.reasons,
+                beforeText: bubbleTitle,
+                afterText: bubbleTitle,
+                feedbackTag: feedbackTag ?? null,
+                editOrigin: 'confidence_ack',
+              });
+            }}
+          />
         </div>
       )}
 
@@ -415,13 +466,48 @@ export function KakaoBubblePreview({
               {wrapUnit(
                 'dc-unit-headline',
                 '한 줄 제목',
-                <DealCardLineText
-                  as="h4"
-                  testId="kakao-bubble-og-title"
-                  text={bubbleTitle}
-                  preRepaired
-                  className="font-extrabold text-slate-900 text-base"
-                />,
+                onInlineChangeHeadline && lifecycle !== 'pre_generation' ? (
+                  <PreviewInlineEditableText
+                    value={card4.headline?.trim() || bubbleTitle}
+                    singleLine
+                    maxLength={DEAL_CARD_HEADLINE_MAX + 12}
+                    ariaLabel="딜카드 한 줄 제목"
+                    testId="dc-inline-headline"
+                    onCommit={(nextVal, m) => {
+                      const blindSafe = cleanBlindPoints([nextVal])[0] || nextVal;
+                      const repaired =
+                        repairDealCardLine(blindSafe, DEAL_CARD_HEADLINE_MAX) || blindSafe;
+                      setConfAcked(true);
+                      onInlineChangeHeadline(repaired);
+                      postFlywheelInlineSignal({
+                        surface: 'dealcard',
+                        entityId: dealId || 'draft-dealcard',
+                        slotKey: 'dealcard.headline',
+                        confidencePct: dcConfEval?.confidencePct ?? 90,
+                        reasons: dcConfEval?.reasons ?? [],
+                        beforeText: m.beforeBaseline,
+                        afterText: repaired,
+                        editOrigin: 'inline_preview',
+                      });
+                    }}
+                  >
+                    <DealCardLineText
+                      as="h4"
+                      testId="kakao-bubble-og-title"
+                      text={bubbleTitle}
+                      preRepaired
+                      className="font-extrabold text-slate-900 text-base"
+                    />
+                  </PreviewInlineEditableText>
+                ) : (
+                  <DealCardLineText
+                    as="h4"
+                    testId="kakao-bubble-og-title"
+                    text={bubbleTitle}
+                    preRepaired
+                    className="font-extrabold text-slate-900 text-base"
+                  />
+                ),
                 {
                   testId: 'preview-unit-headline',
                   badgePosition: 'inside',
@@ -573,12 +659,48 @@ export function KakaoBubblePreview({
                         >
                           0{idx + 1}
                         </span>
-                        <DealCardLineText
-                          testId={`dealcard-postit-preview-text-${idx}`}
-                          text={ptTitle}
-                          preRepaired
-                          className="flex-1 text-base font-extrabold text-slate-950"
-                        />
+                        {onInlineChangePoint && lifecycle !== 'pre_generation' ? (
+                          <div className="flex-1 min-w-0">
+                            <PreviewInlineEditableText
+                              value={card4.points[idx]?.trim() || (ptTitle === '—' ? '' : ptTitle)}
+                              singleLine
+                              maxLength={48}
+                              placeholder={`핵심 포인트 ${idx + 1} 입력`}
+                              ariaLabel={`딜카드 핵심 포인트 ${idx + 1}`}
+                              testId={`dc-inline-point-${idx}`}
+                              onCommit={(nextVal, m) => {
+                                const blindSafe = cleanBlindPoints([nextVal])[0] || nextVal;
+                                const repaired = repairDealCardLine(blindSafe) || blindSafe;
+                                setConfAcked(true);
+                                onInlineChangePoint(idx, repaired);
+                                postFlywheelInlineSignal({
+                                  surface: 'dealcard',
+                                  entityId: dealId || 'draft-dealcard',
+                                  slotKey: `dealcard.point.${idx}`,
+                                  confidencePct: dcConfEval?.confidencePct ?? 90,
+                                  reasons: dcConfEval?.reasons ?? [],
+                                  beforeText: m.beforeBaseline,
+                                  afterText: repaired,
+                                  editOrigin: 'inline_preview',
+                                });
+                              }}
+                            >
+                              <DealCardLineText
+                                testId={`dealcard-postit-preview-text-${idx}`}
+                                text={ptTitle}
+                                preRepaired
+                                className="flex-1 text-base font-extrabold text-slate-950"
+                              />
+                            </PreviewInlineEditableText>
+                          </div>
+                        ) : (
+                          <DealCardLineText
+                            testId={`dealcard-postit-preview-text-${idx}`}
+                            text={ptTitle}
+                            preRepaired
+                            className="flex-1 text-base font-extrabold text-slate-950"
+                          />
+                        )}
                       </div>,
                       {
                         badgeText: '✎ 눌러서 수정',

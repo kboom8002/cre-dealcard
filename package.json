@@ -90,6 +90,7 @@
     "qa:nl:style-board": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/newsletter-style-board.mts",
     "qa:nl:style-ingest": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/newsletter-style-ingest.mts",
     "qa:live:0to1": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/live-0to1-4door-e2e.mts",
+    "qa:flywheel:digest": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/flywheel-evolution-digest.mts",
     "qa:l9:provision": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/provision-l9-browser-uat.mts --action=provision",
     "qa:l9:reset": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/provision-l9-browser-uat.mts --action=reset",
     "qa:l9:cleanup": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/provision-l9-browser-uat.mts --action=cleanup",

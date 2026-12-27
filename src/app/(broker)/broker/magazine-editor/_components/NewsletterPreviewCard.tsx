@@ -1,12 +1,16 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Building2 } from "lucide-react";
 import { KoreanSafeText } from "@/components/common/KoreanSafeText";
 import {
   PreviewEditableUnit,
+  PreviewInlineEditableText,
   type PreviewLifecycleState,
 } from "@/components/workspace/preview-sync";
+import { evaluateNewsletterIssueConfidence } from "@/domain/editorial/grounding-confidence";
+import { postFlywheelInlineSignal } from "@/lib/flywheel/client-signal";
+import type { RevisionFeedbackTag } from "@/lib/flywheel/scrub-revision-diff";
 import type { AssignableDealItem } from "@/components/magazine-editor/DealSlotAssigner";
 import { AxiosGlassIssueCard } from "@/components/magazine/AxiosGlassIssueCard";
 import { MarketDataStripBox } from "@/components/magazine/MarketDataStripBox";
@@ -78,6 +82,10 @@ export interface NewsletterPreviewCardProps {
   collapseSecondaryChart?: boolean;
   scopeBadgeLabel?: string | null;
   isSectionEnabled: (id: string) => boolean;
+  editionEntityId?: string | null;
+  onInlineChangeHeadline?: (nextHeadline: string) => void;
+  onInlineChangeBriefing?: (nextBriefing: string) => void;
+  onInlineUpdateIssue?: (idx: number, patch: Partial<AxiosUnitIssue>) => void;
 }
 
 export function NewsletterPreviewCard({
@@ -110,7 +118,16 @@ export function NewsletterPreviewCard({
   collapseSecondaryChart = false,
   scopeBadgeLabel = null,
   isSectionEnabled,
+  editionEntityId = null,
+  onInlineChangeHeadline,
+  onInlineChangeBriefing,
+  onInlineUpdateIssue,
 }: NewsletterPreviewCardProps) {
+  const [ackedSlotKeys, setAckedSlotKeys] = useState<string[]>([]);
+  const entityKey = editionEntityId || `draft-${cadence}-${monthlyRegion}`;
+  const markSlotAcked = (slotKey: string) => {
+    setAckedSlotKeys((prev) => (prev.includes(slotKey) ? prev : [...prev, slotKey]));
+  };
   const isPublishedPreview =
     Boolean(publishedAt) ||
     previewLifecycle === "published_clean" ||
@@ -209,7 +226,37 @@ export function NewsletterPreviewCard({
             data-single-line-title="true"
             className="break-keep text-balance leading-snug text-xl font-extrabold text-slate-900"
           >
-            {headline.trim() ? (
+            {onInlineChangeHeadline && previewLifecycle !== "pre_generation" ? (
+              <PreviewInlineEditableText
+                value={headline.trim()}
+                singleLine
+                maxLength={80}
+                placeholder="(표지 제목 입력 전)"
+                ariaLabel="표지 제목"
+                testId="nl-inline-cover-headline"
+                onCommit={(nextVal, m) => {
+                  onInlineChangeHeadline(nextVal);
+                  postFlywheelInlineSignal({
+                    surface: "newsletter",
+                    entityId: entityKey,
+                    slotKey: "cover.headline",
+                    beforeText: m.beforeBaseline,
+                    afterText: nextVal,
+                    editOrigin: "inline_preview",
+                    cadenceOrPosture: cadence,
+                    regionKey: monthlyRegion,
+                  });
+                }}
+              >
+                {headline.trim() ? (
+                  <KoreanSafeText text={headline.trim()} />
+                ) : (
+                  <span className="text-base font-semibold text-slate-400">
+                    (표지 제목 입력 전)
+                  </span>
+                )}
+              </PreviewInlineEditableText>
+            ) : headline.trim() ? (
               headline.includes(", ") ? (
                 (() => {
                   const parts = headline.trim().split(/,\s+/);
@@ -282,12 +329,65 @@ export function NewsletterPreviewCard({
                         >
                           •
                         </span>
-                        <span className="break-keep">
-                          <KoreanSafeText text={item} />
+                        <span className="break-keep flex-1 min-w-0">
+                          {onInlineChangeBriefing && previewLifecycle !== "pre_generation" ? (
+                            <PreviewInlineEditableText
+                              value={item}
+                              singleLine
+                              maxLength={140}
+                              ariaLabel={`시장 브리핑 ${bIdx + 1}번째 줄`}
+                              testId={`nl-inline-briefing-bullet-${bIdx}`}
+                              onCommit={(nextVal, m) => {
+                                const nextItems = parsedBriefing.items.map((it, i) =>
+                                  i === bIdx ? nextVal : it,
+                                );
+                                const joined = nextItems.map((it) => `• ${it}`).join("\n");
+                                onInlineChangeBriefing(joined);
+                                postFlywheelInlineSignal({
+                                  surface: "newsletter",
+                                  entityId: entityKey,
+                                  slotKey: `briefing.${bIdx}`,
+                                  beforeText: m.beforeBaseline,
+                                  afterText: nextVal,
+                                  editOrigin: "inline_preview",
+                                  cadenceOrPosture: cadence,
+                                  regionKey: monthlyRegion,
+                                });
+                              }}
+                            >
+                              <KoreanSafeText text={item} />
+                            </PreviewInlineEditableText>
+                          ) : (
+                            <KoreanSafeText text={item} />
+                          )}
                         </span>
                       </li>
                     ))}
                   </ul>
+                ) : onInlineChangeBriefing && previewLifecycle !== "pre_generation" ? (
+                  <PreviewInlineEditableText
+                    as="div"
+                    value={formattedPreviewBriefing.trim()}
+                    maxLength={400}
+                    ariaLabel="시장 브리핑"
+                    testId="nl-inline-briefing-plain"
+                    displayClassName="whitespace-pre-line break-keep"
+                    onCommit={(nextVal, m) => {
+                      onInlineChangeBriefing(nextVal);
+                      postFlywheelInlineSignal({
+                        surface: "newsletter",
+                        entityId: entityKey,
+                        slotKey: "briefing",
+                        beforeText: m.beforeBaseline,
+                        afterText: nextVal,
+                        editOrigin: "inline_preview",
+                        cadenceOrPosture: cadence,
+                        regionKey: monthlyRegion,
+                      });
+                    }}
+                  >
+                    <KoreanSafeText text={formattedPreviewBriefing.trim()} />
+                  </PreviewInlineEditableText>
                 ) : (
                   <p className="whitespace-pre-line break-keep">
                     <KoreanSafeText text={formattedPreviewBriefing.trim()} />
@@ -457,6 +557,14 @@ export function NewsletterPreviewCard({
                 sources: issue.sources,
                 url: issue.url,
               });
+              const confSlotKey = `card.${idx}`;
+              const confEval =
+                onInlineUpdateIssue && previewLifecycle !== "pre_generation"
+                  ? evaluateNewsletterIssueConfidence(issue, {
+                      slotKey: confSlotKey,
+                      acknowledgedSlotKeys: ackedSlotKeys,
+                    })
+                  : null;
               return (
                 <PreviewEditableUnit
                   key={issue.id || idx}
@@ -486,6 +594,56 @@ export function NewsletterPreviewCard({
                       briefTestId={`preview-postit-brief-${idx}`}
                       titleAs="h4"
                       v115={issue.v115}
+                      confidenceSlotKey={confSlotKey}
+                      confidenceAttentionLabel={confEval?.attentionLabel ?? null}
+                      onAcknowledgeConfidence={(slotK, feedbackTag: RevisionFeedbackTag | undefined) => {
+                        markSlotAcked(slotK);
+                        postFlywheelInlineSignal({
+                          surface: "newsletter",
+                          entityId: entityKey,
+                          slotKey: `${slotK}.body`,
+                          confidencePct: confEval?.confidencePct ?? 75,
+                          reasons: confEval?.reasons ?? [],
+                          beforeText: cleanBrief,
+                          afterText: cleanBrief,
+                          feedbackTag: feedbackTag ?? null,
+                          editOrigin: "confidence_ack",
+                          cadenceOrPosture: cadence,
+                          regionKey: monthlyRegion,
+                        });
+                      }}
+                      onInlineEditIssue={
+                        onInlineUpdateIssue && previewLifecycle !== "pre_generation"
+                          ? (field, nextVal, m) => {
+                              markSlotAcked(confSlotKey);
+                              if (field === "title") {
+                                onInlineUpdateIssue(idx, { title: nextVal });
+                              } else if (field === "point" && issue.v115) {
+                                onInlineUpdateIssue(idx, {
+                                  v115: { ...issue.v115, zoneBPoint: nextVal },
+                                });
+                              } else if (issue.v115) {
+                                onInlineUpdateIssue(idx, {
+                                  v115: { ...issue.v115, zoneABody: nextVal },
+                                });
+                              } else {
+                                onInlineUpdateIssue(idx, { brief: nextVal });
+                              }
+                              postFlywheelInlineSignal({
+                                surface: "newsletter",
+                                entityId: entityKey,
+                                slotKey: `card.${idx}.${field}`,
+                                confidencePct: confEval?.confidencePct ?? 85,
+                                reasons: confEval?.reasons ?? [],
+                                beforeText: m.beforeBaseline,
+                                afterText: nextVal,
+                                editOrigin: "inline_preview",
+                                cadenceOrPosture: cadence,
+                                regionKey: monthlyRegion,
+                              });
+                            }
+                          : undefined
+                      }
                     />
                   </ul>
                 </PreviewEditableUnit>

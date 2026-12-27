@@ -103,6 +103,72 @@ export function reconcileManualIssueEdit(
   const next: AxiosUnitIssue = { ...prevIssue, ...patch };
   const editedBrief = patch.brief !== undefined && patch.brief !== prevIssue.brief;
   const editedTitle = patch.title !== undefined && patch.title !== prevIssue.title;
+  const editedSubtitle = 'subtitle' in patch && patch.subtitle !== prevIssue.subtitle;
+  const editedV115 = patch.v115 !== undefined;
+
+  if (next.v115) {
+    let nextV115 = { ...next.v115 };
+    if (editedTitle && (!editedV115 || patch.v115?.headlineChunks === prevIssue.v115?.headlineChunks)) {
+      nextV115 = {
+        ...nextV115,
+        headlineChunks: next.title ? [next.title] : [],
+      };
+    }
+    if (editedV115) {
+      next.canonicalBody = nextV115.zoneABody;
+      next.brief = [nextV115.zoneABody, nextV115.zoneBPoint]
+        .map((s) => (typeof s === 'string' ? s.trim() : ''))
+        .filter(Boolean)
+        .join(' ');
+    } else if (editedBrief) {
+      nextV115 = {
+        ...nextV115,
+        zoneABody: next.brief ?? '',
+      };
+      next.canonicalBody = next.brief;
+    }
+
+    if (editedSubtitle) {
+      const subRaw = typeof next.subtitle === 'string' ? next.subtitle.trim() : '';
+      if (!subRaw) {
+        nextV115 = { ...nextV115, kpiItems: [] };
+      } else {
+        const parts = subRaw
+          .split(/\s*(?:·|\|)\s*/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        nextV115 = {
+          ...nextV115,
+          kpiItems: parts.map((text, idx) => ({
+            text,
+            tone: prevIssue.v115?.kpiItems?.[idx]?.tone ?? 'neutral',
+          })),
+        };
+      }
+    }
+
+    const primaryV115Text = `${next.title ?? ''} ${nextV115.zoneABody ?? ''} ${nextV115.zoneBPoint ?? ''}`.trim();
+    if (primaryV115Text && Array.isArray(nextV115.kpiItems) && nextV115.kpiItems.length > 0 && !editedSubtitle) {
+      const filteredKpis = nextV115.kpiItems.filter(
+        (k) => findUnitNumberDivergence(primaryV115Text, k.text).length === 0,
+      );
+      if (filteredKpis.length !== nextV115.kpiItems.length) {
+        nextV115 = { ...nextV115, kpiItems: filteredKpis };
+        next.subtitle = filteredKpis.length > 0 ? filteredKpis.map((k) => k.text).join(' · ') : undefined;
+      }
+    }
+
+    next.v115 = nextV115;
+    next.bullets = undefined;
+    if (
+      next.subtitle &&
+      !editedSubtitle &&
+      findUnitNumberDivergence(primaryV115Text, next.subtitle).length > 0
+    ) {
+      next.subtitle = undefined;
+    }
+    return next;
+  }
 
   if (editedBrief) {
     next.bullets = undefined;

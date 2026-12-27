@@ -5398,6 +5398,21 @@ function DealCardsWorkspaceInner() {
       viewFilter={previewViewFilter}
       onViewFilterChange={setPreviewViewFilter}
       hideModeTabs={true}
+      onInlineChangeHeadline={(nextHeadline) => {
+        handleHeadlineOnlyChangeFor(editorTargetId, nextHeadline);
+      }}
+      onInlineChangePoint={(pointIdx, nextPoint) => {
+        const nextPoints: [string, string, string] = [
+          effectiveCard4.points[0] || "",
+          effectiveCard4.points[1] || "",
+          effectiveCard4.points[2] || "",
+        ];
+        nextPoints[pointIdx] = nextPoint;
+        handleCardChangeFor(editorTargetId, {
+          ...effectiveCard4,
+          points: nextPoints,
+        });
+      }}
       imTargetHref={linkedImTarget.href}
       imTargetStatus={linkedImTarget.status}
       isCreatingIm={isCreatingLinkedIm}

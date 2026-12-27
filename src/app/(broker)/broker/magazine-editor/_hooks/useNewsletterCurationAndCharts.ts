@@ -33,6 +33,7 @@ import type { StatusBannerState } from "../_components/magazine-workspace-types"
 import {
   applyMonthlyChartFieldPatch,
   requestAiNewsClusterIssues,
+  requestV10AssembledEdition,
 } from "../_lib/edition-helpers";
 import {
   filterNonFallbackIssues,
@@ -767,6 +768,73 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
       const snap = { ...latestContextRef.current };
 
       try {
+        // V-P0-01: 미저장·미편집 초기 진입(또는 새 주기 전환) 시 구형 참고 예시 대신
+        // DB 사전 검증 v11.5 마스터 앙상블을 1순위로 즉시 적재한다 (< 300ms, LLM 0회).
+        if (
+          opts?.backgroundMount &&
+          !editionId &&
+          !hasUserEditedDraft &&
+          shouldAutoHydrateFallbackIssues({
+            currentIssues: latestUnitIssuesRef.current as unknown as Record<string, unknown>[],
+            incomingLiveCandidates: [{ id: "v115-probe" }],
+            userEditedIssues: hasUserEditedDraft,
+          })
+        ) {
+          let v10Fast = await requestV10AssembledEdition({
+            cadence,
+            preferredRegions,
+            preferredChannels,
+            toneStance,
+            audienceRole,
+          });
+          if (
+            !v10Fast.assembled &&
+            v10Fast.reason === "NO_VERIFIED_ENSEMBLE" &&
+            v10Fast.alternatives &&
+            v10Fast.alternatives.length > 0
+          ) {
+            const bestAlt = v10Fast.alternatives[0]!;
+            v10Fast = await requestV10AssembledEdition({
+              cadence,
+              preferredRegions,
+              preferredChannels,
+              toneStance: bestAlt.toneStance,
+              audienceRole: bestAlt.audienceRole,
+            });
+          }
+          if (
+            !controller.signal.aborted &&
+            !isStaleContext(snap) &&
+            v10Fast.assembled &&
+            Array.isArray(v10Fast.unitIssues) &&
+            v10Fast.unitIssues.length > 0 &&
+            shouldAutoHydrateFallbackIssues({
+              currentIssues: latestUnitIssuesRef.current as unknown as Record<string, unknown>[],
+              incomingLiveCandidates: v10Fast.unitIssues as unknown as Record<string, unknown>[],
+              userEditedIssues: hasUserEditedDraft,
+            })
+          ) {
+            setUnitIssues(v10Fast.unitIssues);
+            if (typeof v10Fast.headline === "string" && v10Fast.headline.trim() && setHeadline) {
+              setHeadline((prev) => (prev.trim() ? prev : v10Fast.headline!.trim()));
+            }
+            if (Array.isArray(v10Fast.alternativeHeadlines) && setAiAlternativeHeadlines) {
+              setAiAlternativeHeadlines(v10Fast.alternativeHeadlines);
+            }
+            if (
+              typeof v10Fast.briefingBody === "string" &&
+              v10Fast.briefingBody.trim() &&
+              setBriefingBody
+            ) {
+              setBriefingBody((prev) => (prev.trim() ? prev : v10Fast.briefingBody!.trim()));
+            }
+            if (Array.isArray(v10Fast.monthlyCharts) && v10Fast.monthlyCharts.length > 0) {
+              setMonthlyCharts(v10Fast.monthlyCharts);
+            }
+            return;
+          }
+        }
+
         const qs = new URLSearchParams({
           channel,
           cadence,
@@ -810,6 +878,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
             preferredChannels,
             dealKeywords: activeDealTitles,
             toneStance,
+            editorFullBrief: true,
           });
           setCandidateIssues(nextCandidates);
 
@@ -822,7 +891,7 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
             ) as unknown as AxiosUnitIssue[];
             if (
               shouldAutoHydrateFallbackIssues({
-                currentIssues: unitIssues as unknown as Record<string, unknown>[],
+                currentIssues: latestUnitIssuesRef.current as unknown as Record<string, unknown>[],
                 incomingLiveCandidates: liveOnlyCandidates as unknown as Record<string, unknown>[],
                 userEditedIssues: hasUserEditedDraft,
               })

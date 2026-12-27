@@ -462,6 +462,7 @@ export function useNewsletterStudioDraftState() {
       preferredChannels: DEFAULT_PREFERRED_CHANNELS,
       toneStance: "neutral",
       allowCuratedFill: true,
+      editorFullBrief: true,
     }),
   );
   const [previousIssuesSnapshot, setPreviousIssuesSnapshot] = useState<AxiosUnitIssue[] | null>(
@@ -1699,6 +1700,7 @@ export function useNewsletterStudioDraftState() {
                       preferredChannels: normPrefs.preferredChannels,
                       toneStance: activeToneStanceRef.current,
                       allowCuratedFill: !useLivePool,
+                      editorFullBrief: true,
                     },
                   );
                 });
@@ -2541,6 +2543,7 @@ export function useNewsletterStudioDraftState() {
           allowCuratedFill: newsPool.every((n) =>
             Boolean(n.isCuratedFallback || /^curated-/i.test(String(n.id ?? ""))),
           ),
+          editorFullBrief: true,
         }),
       );
       setIsPublished(false);
@@ -2695,6 +2698,7 @@ export function useNewsletterStudioDraftState() {
             allowCuratedFill: newsPool.every((n) =>
               Boolean(n.isCuratedFallback || /^curated-/i.test(String(n.id ?? ""))),
             ),
+            editorFullBrief: true,
           });
           setUnitIssues(nextIssues);
           persistLocalDraft(

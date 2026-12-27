@@ -29,6 +29,15 @@ import type { Card4Data } from "@/lib/deal-card/card4-schema";
 import { getWorkspaceItemByAnyId, type WorkspaceItemRecord } from "@/lib/workspace/workspace-repository";
 import { getQuickImRecord } from "@/lib/im-lite/quick-generate-store";
 import { mergeLiveBrokerIntoEditionContent } from "@/lib/magazine/sync-draft-broker-profile";
+import {
+  buildAiBaselineSnapshot,
+  extractNewsletterSlots,
+  type AiBaselineSnapshot,
+} from "@/lib/flywheel/scrub-revision-diff";
+import {
+  buildRevisionDiffPayloads,
+  persistRevisionDiffRowsFailOpen,
+} from "@/lib/flywheel/record-revision-diffs";
 
 const CANARY_TOKEN_RE = /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi;
 
@@ -832,6 +841,38 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           baselineContent: edition.content,
           publishedContent: content,
         });
+      }
+
+      // Phase 1 Flywheel: 발행 확정 시 AI 초안 기준선(_aiBaseline) 대비 슬롯별 Before->After 및 <80% 확인 신호 적재
+      const existingContentRec =
+        edition.content && typeof edition.content === "object" && !Array.isArray(edition.content)
+          ? (edition.content as Record<string, unknown>)
+          : null;
+      const resolvedBaseline: AiBaselineSnapshot | null =
+        (existingContentRec?._aiBaseline as AiBaselineSnapshot | undefined) ??
+        (existingContentRec
+          ? buildAiBaselineSnapshot(
+              extractNewsletterSlots(existingContentRec, String(edition.title ?? "")),
+              { cadenceOrPosture: String(edition.edition_type ?? "weekly") },
+            )
+          : null);
+      if (resolvedBaseline && content && typeof content === "object") {
+        const finalSlots = extractNewsletterSlots(
+          content as Record<string, unknown>,
+          String(payloadColumns.title ?? edition.title ?? ""),
+        );
+        const publishDiffRows = buildRevisionDiffPayloads({
+          brokerUserId: ctx.userId,
+          surface: "newsletter",
+          entityId: edition.id,
+          baseline: resolvedBaseline,
+          currentSlots: finalSlots,
+          editOrigin: "publish",
+          cadenceOrPosture: String(edition.edition_type ?? "weekly"),
+        });
+        if (publishDiffRows.length > 0) {
+          void persistRevisionDiffRowsFailOpen(supabase, publishDiffRows);
+        }
       }
     }
 

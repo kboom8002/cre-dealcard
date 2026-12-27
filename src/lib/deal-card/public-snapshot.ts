@@ -31,6 +31,8 @@ const DEALCARD_PUBLIC_FORBIDDEN_KEYS = new Set([
   'internalNotes',
   'managementName',
   'internalCode',
+  '_aiBaseline',
+  '_confidenceAcks',
 ]);
 
 function stripDealCardPrivateKeys(val: unknown, depth = 0): unknown {

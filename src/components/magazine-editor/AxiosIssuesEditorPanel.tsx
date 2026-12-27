@@ -415,9 +415,13 @@ export function AxiosIssuesEditorPanel({
             const toneMeta = POST_IT_TONE_META[issue.memoTone] ?? POST_IT_TONE_META.amber;
             const isSwapping = swappingIndex === idx;
             const isToolsOpen = expandedToolsIdx === idx || isSwapping;
+            const hasV115 = Boolean(issue.v115);
+            const effectiveTitleMax = hasV115 ? 56 : AXIOS_TITLE_MAX_CHARS;
+            const activeBodyValue = hasV115 ? issue.v115!.zoneABody : issue.brief;
+            const activePointValue = hasV115 ? issue.v115!.zoneBPoint : "";
             const titleLen = charLength(issue.title);
-            const briefLen = charLength(issue.brief);
-            const titleOver = titleLen > AXIOS_TITLE_MAX_CHARS;
+            const briefLen = charLength(activeBodyValue);
+            const titleOver = titleLen > effectiveTitleMax;
             const briefOver = briefLen > AXIOS_BRIEF_MAX_CHARS;
             const channelForIssue = resolveNewsChannel({
               title: issue.title,
@@ -621,37 +625,23 @@ export function AxiosIssuesEditorPanel({
                         <span>카드 제외</span>
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const refined = formatAxiosTwoLineBrief(issue.brief, {
-                          title: issue.title,
-                          channel: channelForIssue,
-                        });
-                        handleUpdateIssue(idx, { brief: refined });
-                        editorToast.success(`${AXIOS_BRIEF_MAX_CHARS}자 이내 상세 해설로 읽기 쉽게 정돈했습니다.`);
-                      }}
-                      className="min-h-[44px] px-3 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-sm font-bold text-white cursor-pointer"
-                    >
-                      ✨ {AXIOS_BRIEF_MAX_CHARS}자 다듬기
-                    </button>
                   </div>
                 </div>
 
-                {/* 이슈 제목 입력 (2줄 권장 · 44자 예산) */}
+                {/* 이슈 제목 입력 */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label
                       htmlFor={`axios-issue-title-${idx}`}
                       className="text-sm font-bold text-[#334155]"
                     >
-                      이슈 제목 ({AXIOS_TITLE_MAX_CHARS}자 이내)
+                      이슈 제목 ({effectiveTitleMax}자 이내)
                     </label>
                     <span
                       data-testid={`axios-issue-title-count-${idx}`}
                       className={`text-sm font-bold tabular-nums ${titleOver ? "text-[#991B1B]" : "text-[#515154]"}`}
                     >
-                      {titleLen}/{AXIOS_TITLE_MAX_CHARS}자
+                      {titleLen}/{effectiveTitleMax}자
                     </span>
                   </div>
                   <input
@@ -666,12 +656,12 @@ export function AxiosIssuesEditorPanel({
                       })
                     }
                     onBlur={() => {
-                      if (titleOver) {
+                      if (!hasV115 && titleOver) {
                         handleUpdateIssue(idx, { title: formatAxiosCardTitle(issue.title) });
                         editorToast.success(`제목을 ${AXIOS_TITLE_MAX_CHARS}자 이내 완결된 문장으로 다듬었습니다.`);
                       }
                     }}
-                    placeholder={`쉬운 제목 (${AXIOS_TITLE_MAX_CHARS}자 이내)`}
+                    placeholder={`쉬운 제목 (${effectiveTitleMax}자 이내)`}
                     className={`w-full min-h-[48px] rounded-md border bg-white px-3.5 py-2 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
                       titleOver
                         ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20"
@@ -680,7 +670,7 @@ export function AxiosIssuesEditorPanel({
                   />
                   {titleOver && (
                     <p role="status" className="text-sm font-bold text-[#991B1B]">
-                      {AXIOS_TITLE_MAX_CHARS}자를 넘으면 3줄 이상으로 길어질 수 있어요.
+                      {effectiveTitleMax}자를 넘으면 3줄 이상으로 길어질 수 있어요.
                     </p>
                   )}
                 </div>
@@ -693,7 +683,7 @@ export function AxiosIssuesEditorPanel({
                         htmlFor={`axios-issue-subtitle-${idx}`}
                         className="text-sm font-bold text-[#334155]"
                       >
-                        핵심 부제 (선택 · 32자 이내)
+                        {hasV115 ? "핵심 수치 칩 (선택 · ' · '로 구분)" : "핵심 부제 (선택 · 32자 이내)"}
                       </label>
                       <button
                         type="button"
@@ -736,14 +726,14 @@ export function AxiosIssuesEditorPanel({
                   </div>
                 )}
 
-                {/* 상세 해설 입력 (3줄 권장 · 74자 예산) */}
+                {/* 본문 해설 입력 (미리보기와 1:1 직결) */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor={`axios-issue-brief-${idx}`}
                       className="text-sm font-bold text-[#334155]"
                     >
-                      상세 해설 ({EDITOR_BRIEF_MAX_CHARS}자 이내 · 짧은 요약은 위 [{AXIOS_BRIEF_MAX_CHARS}자 다듬기])
+                      본문 해설 ({EDITOR_BRIEF_MAX_CHARS}자 이내)
                     </label>
                     <span
                       data-testid={`axios-issue-brief-count-${idx}`}
@@ -756,23 +746,64 @@ export function AxiosIssuesEditorPanel({
                     id={`axios-issue-brief-${idx}`}
                     rows={3}
                     data-v4-input="true"
-                    value={issue.brief}
+                    value={activeBodyValue}
                     aria-invalid={briefLen > EDITOR_BRIEF_MAX_CHARS}
-                    onChange={(e) => handleUpdateIssue(idx, { brief: e.target.value })}
-                    onBlur={() => {
-                      if (briefLen > EDITOR_BRIEF_MAX_CHARS) {
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (hasV115 && issue.v115) {
                         handleUpdateIssue(idx, {
-                          brief: issue.brief.slice(0, EDITOR_BRIEF_MAX_CHARS),
+                          v115: { ...issue.v115, zoneABody: val },
                         });
+                      } else {
+                        handleUpdateIssue(idx, { brief: val });
                       }
                     }}
-                    placeholder={`매수자에게 어떤 의미인지 간결하게 적어 주세요 (${EDITOR_BRIEF_MAX_CHARS}자 이내)`}
+                    onBlur={() => {
+                      if (briefLen > EDITOR_BRIEF_MAX_CHARS) {
+                        const clipped = activeBodyValue.slice(0, EDITOR_BRIEF_MAX_CHARS);
+                        if (hasV115 && issue.v115) {
+                          handleUpdateIssue(idx, {
+                            v115: { ...issue.v115, zoneABody: clipped },
+                          });
+                        } else {
+                          handleUpdateIssue(idx, { brief: clipped });
+                        }
+                      }
+                    }}
+                    placeholder={`핵심 사실과 배경을 적어 주세요 (${EDITOR_BRIEF_MAX_CHARS}자 이내)`}
                     className={`w-full rounded-md border bg-white p-3 text-base font-medium leading-relaxed text-[#1D1D1F] placeholder:text-slate-400 focus:outline-none focus:ring-2 resize-y ${
                       briefLen > EDITOR_BRIEF_MAX_CHARS
                         ? "border-rose-500 focus:border-rose-600 focus:ring-rose-500/20"
                         : "border-[#94A3B8] focus:border-[#1D4ED8] focus:ring-[#1D4ED8]/15"
                     }`}
                   />
+                  {hasV115 && issue.v115 && (
+                    <div className="pt-1.5 space-y-1">
+                      <label
+                        htmlFor={`axios-issue-point-${idx}`}
+                        className="text-sm font-bold text-[#0C4A6E]"
+                      >
+                        {issue.v115.pointLabel || "매수·보유 포인트"}
+                      </label>
+                      <input
+                        id={`axios-issue-point-${idx}`}
+                        type="text"
+                        data-testid={`axios-issue-point-${idx}`}
+                        data-v4-input="true"
+                        value={activePointValue}
+                        onChange={(e) =>
+                          handleUpdateIssue(idx, {
+                            v115: {
+                              ...issue.v115!,
+                              zoneBPoint: e.target.value.replace(/[\r\n]+/g, " "),
+                            },
+                          })
+                        }
+                        placeholder="실사·계약 시 확인할 한 줄 포인트"
+                        className="w-full min-h-[44px] rounded-md border border-sky-200 bg-sky-50/40 px-3 py-1.5 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+                      />
+                    </div>
+                  )}
                   {(() => {
                     const titleBriefDiv = findUnitNumberDivergence(issue.title, issue.brief);
                     const derivedText = [

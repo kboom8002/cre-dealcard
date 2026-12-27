@@ -14,10 +14,15 @@ import {
 } from "@/lib/rent-roll/summarize-contracts";
 import {
   PreviewCausalityBar,
+  PreviewConfidenceBanner,
   PreviewPregenerationCard,
   PreviewEditableUnit,
+  PreviewInlineEditableText,
   type PreviewLifecycleState,
 } from "@/components/workspace/preview-sync";
+import { evaluateImConfidence } from "@/domain/editorial/grounding-confidence";
+import { postFlywheelInlineSignal } from "@/lib/flywheel/client-signal";
+import type { RevisionFeedbackTag } from "@/lib/flywheel/scrub-revision-diff";
 import { m2ToPyeong } from "@/domain/building/im-core/facts/area";
 import {
   LOCATION_SIGNAL_META,
@@ -163,6 +168,11 @@ export interface ImPreviewPaneProps {
   publishedTitle?: string | null;
   draftTitle?: string | null;
   fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
+  onInlineChangeCoverTitle?: (nextTitle: string) => void;
+  onInlineChangeHighlight?: (
+    idx: number,
+    patch: { headline?: string; brief?: string },
+  ) => void;
 }
 
 export function ImPreviewPane({
@@ -212,7 +222,16 @@ export function ImPreviewPane({
   publishedTitle,
   draftTitle,
   fieldDiffs,
+  onInlineChangeCoverTitle,
+  onInlineChangeHighlight,
 }: ImPreviewPaneProps) {
+  const [imConfAcked, setImConfAcked] = React.useState(false);
+  const imEntityKey = currentItem?.documentId || currentItem?.buildingId || currentItem?.id || "draft-im";
+  const stripNarrativeLot = (raw: string) =>
+    raw
+      .replace(/([가-힣0-9]{1,10}(?:동|가|리))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*번지)?/g, "$1")
+      .replace(/\s{2,}/g, " ")
+      .trim();
   const resolvedDisclosure = resolveImDisclosurePolicy(disclosurePolicy);
   const maskedPreviewAddress = maskImAddressToDong(address, resolvedDisclosure);
   const maskedCoverTitle = formatImPublicTitle(cleanCoverTitle, resolvedDisclosure);
@@ -319,6 +338,19 @@ export function ImPreviewPane({
   );
   const resolvedCoverPhoto = pickCanonicalCoverPhoto(photoEntries);
   const isCompactLiveDraft = previewLifecycle === "live_draft";
+  const unconfirmedRentRollCount =
+    contractSummary.unconfirmedUnitCount + contractSummary.unenteredOccupiedCount;
+  const imConfEval =
+    (onInlineChangeCoverTitle || onInlineChangeHighlight) &&
+    previewLifecycle !== "pre_generation"
+      ? evaluateImConfidence({
+          ledgerLinked: Boolean(currentItem?.pnu || cadastralImageUrl),
+          unconfirmedRentRollCount,
+          askingPriceManwon,
+          gfaSqm,
+          acknowledged: imConfAcked,
+        })
+      : null;
 
   return (
     <div className="w-full min-w-0 max-w-sm mx-auto space-y-2.5 overflow-x-hidden" data-testid="im-preview-slot">
@@ -349,6 +381,27 @@ export function ImPreviewPane({
           className="bg-[#F8FAFC] rounded-[16px] border-2 border-[#334155] p-3 pt-4 shadow-md flex flex-col"
         >
           <div data-testid="im-mobile-preview-scroll" className="space-y-4">
+            {imConfEval?.attentionLabel && (
+              <PreviewConfidenceBanner
+                slotKey="im.summary"
+                attentionLabel={imConfEval.attentionLabel}
+                testId="im-confidence-banner"
+                onAcknowledge={(_slotK, feedbackTag: RevisionFeedbackTag | undefined) => {
+                  setImConfAcked(true);
+                  postFlywheelInlineSignal({
+                    surface: "im",
+                    entityId: imEntityKey,
+                    slotKey: "im.cover.title",
+                    confidencePct: imConfEval.confidencePct,
+                    reasons: imConfEval.reasons,
+                    beforeText: maskedCoverTitle,
+                    afterText: maskedCoverTitle,
+                    feedbackTag: feedbackTag ?? null,
+                    editOrigin: "confidence_ack",
+                  });
+                }}
+              />
+            )}
             {/* Section Cover */}
             <PreviewEditableUnit
               testId="im-mobile-section-01"
@@ -389,9 +442,38 @@ export function ImPreviewPane({
                 title={maskedCoverTitle}
                 className="text-lg font-extrabold text-[#0F172A] break-keep tabular-nums"
               >
-                {(askingPriceManwon > 0
-                  ? maskedCoverTitle.replace(/\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g, "").trim()
-                  : maskedCoverTitle) || "표지 제목을 입력해 주세요"}
+                {onInlineChangeCoverTitle ? (
+                  <PreviewInlineEditableText
+                    value={
+                      (askingPriceManwon > 0
+                        ? maskedCoverTitle.replace(/\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g, "").trim()
+                        : maskedCoverTitle) || ""
+                    }
+                    singleLine
+                    maxLength={80}
+                    placeholder="표지 제목을 입력해 주세요"
+                    ariaLabel="제안서 표지 제목"
+                    testId="im-inline-cover-title"
+                    onCommit={(nextVal, m) => {
+                      setImConfAcked(true);
+                      onInlineChangeCoverTitle(nextVal);
+                      postFlywheelInlineSignal({
+                        surface: "im",
+                        entityId: imEntityKey,
+                        slotKey: "im.cover.title",
+                        confidencePct: imConfEval?.confidencePct ?? 90,
+                        reasons: imConfEval?.reasons ?? [],
+                        beforeText: m.beforeBaseline,
+                        afterText: nextVal,
+                        editOrigin: "inline_preview",
+                      });
+                    }}
+                  />
+                ) : (
+                  (askingPriceManwon > 0
+                    ? maskedCoverTitle.replace(/\s*\([^)]*?\d[\d,.]*\s*억[^)]*\)/g, "").trim()
+                    : maskedCoverTitle) || "표지 제목을 입력해 주세요"
+                )}
               </h3>
               <p className="text-sm text-[#475569] break-keep">
                 {maskedPreviewAddress || "주소 미입력"}
@@ -469,12 +551,64 @@ export function ImPreviewPane({
                             title={cleanHeadline}
                             className="text-base font-extrabold text-slate-950 break-keep"
                           >
-                            {cleanHeadline || `핵심 장점 ${idx + 1}`}
+                            {onInlineChangeHighlight ? (
+                              <PreviewInlineEditableText
+                                value={cleanHeadline}
+                                singleLine
+                                maxLength={64}
+                                placeholder={`핵심 장점 ${idx + 1}`}
+                                ariaLabel={`투자 포인트 ${idx + 1} 제목`}
+                                testId={`im-inline-highlight-title-${idx}`}
+                                onCommit={(nextVal, m) => {
+                                  const clean = stripNarrativeLot(nextVal);
+                                  setImConfAcked(true);
+                                  onInlineChangeHighlight(idx, { headline: clean });
+                                  postFlywheelInlineSignal({
+                                    surface: "im",
+                                    entityId: imEntityKey,
+                                    slotKey: `im.highlight.${idx}.title`,
+                                    confidencePct: imConfEval?.confidencePct ?? 90,
+                                    reasons: imConfEval?.reasons ?? [],
+                                    beforeText: m.beforeBaseline,
+                                    afterText: clean,
+                                    editOrigin: "inline_preview",
+                                  });
+                                }}
+                              />
+                            ) : (
+                              cleanHeadline || `핵심 장점 ${idx + 1}`
+                            )}
                           </p>
-                          {cleanBrief ? (
-                            <p className="text-sm text-slate-700 leading-snug break-keep">
-                              {cleanBrief}
-                            </p>
+                          {cleanBrief || onInlineChangeHighlight ? (
+                            <div className="text-sm text-slate-700 leading-snug break-keep">
+                              {onInlineChangeHighlight ? (
+                                <PreviewInlineEditableText
+                                  as="div"
+                                  value={cleanBrief}
+                                  maxLength={220}
+                                  placeholder="투자 포인트 설명을 입력해 주세요"
+                                  ariaLabel={`투자 포인트 ${idx + 1} 설명`}
+                                  testId={`im-inline-highlight-brief-${idx}`}
+                                  onCommit={(nextVal, m) => {
+                                    const clean = stripNarrativeLot(nextVal);
+                                    setImConfAcked(true);
+                                    onInlineChangeHighlight(idx, { brief: clean });
+                                    postFlywheelInlineSignal({
+                                      surface: "im",
+                                      entityId: imEntityKey,
+                                      slotKey: `im.highlight.${idx}.body`,
+                                      confidencePct: imConfEval?.confidencePct ?? 90,
+                                      reasons: imConfEval?.reasons ?? [],
+                                      beforeText: m.beforeBaseline,
+                                      afterText: clean,
+                                      editOrigin: "inline_preview",
+                                    });
+                                  }}
+                                />
+                              ) : (
+                                cleanBrief
+                              )}
+                            </div>
                           ) : null}
                         </div>
                       </PreviewEditableUnit>

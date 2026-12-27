@@ -639,7 +639,10 @@ const DANGLING_COMPARISON_PREV_RE =
   /(?:전년|전월|전분기|동기|연초|작년|지난해|직전|감정가|공시가|호가|시세)$/;
 /** 관형형·연결형·보조용언 선행형(축약형 '~해선/~돼선/~보단/~치곤/~할순' 포함)으로 끝나 뒤 어절이 필요한 어미 */
 const DANGLING_MODIFIER_SUFFIX_RE =
-  /(?:따른|위한|대한|인한|통한|관한|향한|앞둔|맞은|하는|되는|있는|없는|이는|라는|이라는|하던|되던|에서의|으로의|와의|과의|하고|하며|하면서|되며|되고|되면서|이며|이고|이자|돼|면서|지만|는데|해선|돼선|해서는|돼서는|와선|가선|봐선|서선|에선|로선|으로선|만으론|만으로는|에겐|한테선|보단|치곤|라곤|하긴|되긴|있긴|없긴|할순|될순|볼순|갈순|하면|되면|오면|가면|보면|크면|높으면|낮으면|해야|돼야|해봐야|하다간|했다간|않아|않고|않은|않는|못해|못한|못할|말고|말아야|없이|아닌|같은)$/;
+  /(?:따른|위한|대한|인한|통한|관한|향한|앞둔|맞은|하는|되는|있는|없는|이는|라는|이라는|하던|되던|에서의|으로의|와의|과의|하고|하며|하면서|되며|되고|되면서|이며|이고|이자|돼|면서|지만|는데|해선|돼선|해서는|돼서는|와선|가선|봐선|서선|에선|로선|으로선|만으론|만으로는|에겐|한테선|보단|치곤|라곤|하긴|되긴|있긴|없긴|할순|될순|볼순|갈순|하면|되면|오면|가면|보면|크면|높으면|낮으면|해야|돼야|해봐야|하다간|했다간|않아|않고|않은|않는|못해|못한|못할|말고|말아야|없이|아닌|같은|려는|하려는|살려는|사려는)$/;
+/** 보조용언·후속 동사가 잘린 단독 부사형 연결 동사 어절 ('새로 짓거나 고쳐 [쓰려는]', '건물을 빌려 [쓰는]') */
+const DANGLING_BARE_CONNECTIVE_VERB_RE =
+  /^(?:고쳐|살펴|늘려|줄여|빌려|챙겨|따져|높여|낮춰|맞춰|갖춰|바꿔|나눠)$/;
 /** 관형형 1음절 어미 (명사 예외는 별도 처리) */
 const DANGLING_ADNOMINAL_RE = /(?:한|된|할|될|던|의)$/;
 const ADNOMINAL_NOUN_EXCEPTION_RE =
@@ -679,6 +682,7 @@ export function isDanglingKoreanWord(word: string): boolean {
   const core = stripWordPunct(word);
   if (!core) return true;
   if (DANGLING_STANDALONE_RE.test(core)) return true;
+  if (DANGLING_BARE_CONNECTIVE_VERB_RE.test(core)) return true;
   if (charLength(core) >= 2 && DANGLING_MODIFIER_SUFFIX_RE.test(core)) return true;
   if (
     charLength(core) >= 2 &&
@@ -759,14 +763,21 @@ function tidyTitleTail(text: string, minChars = 8): string {
         continue;
       }
     }
-    // 부사·보조연결 용언 조각('먼저', '나눠', '꼭', '함께' 등)이 뒤에 매달린 경우 제거 후 선행 목적격 조사 정리
-    if (/^(?:먼저|꼭|반드시|함께|미리|나눠|살펴|따져)$/.test(core) && words.length >= 3) {
-      const next = words.slice(0, -1);
-      const prevIdx = next.length - 1;
-      next[prevIdx] = next[prevIdx].replace(/([가-힣])(?:을|를)$/, '$1');
-      if (charLength(next.join(' ')) >= minChars) {
-        words = next;
-        continue;
+    // 부사·보조연결 용언 조각('먼저', '나눠', '꼭', '함께', '고쳐' 등) 또는 합성 술어 절단('서비스가 자리 [잡고]', '~려는 분들') 정리
+    if (
+      (/^(?:먼저|꼭|반드시|함께|미리|나눠|살펴|따져|고쳐|빌려)$/.test(core) && words.length >= 3) ||
+      (core === '자리' && words.length >= 2 && endsWithSubjectParticle(stripWordPunct(words[words.length - 2] ?? ''))) ||
+      (core === '분들' && words.length >= 2 && /(?:려는|하는|되는|있는)$/.test(stripWordPunct(words[words.length - 2] ?? '')))
+    ) {
+      const dropCount = core === '자리' || core === '분들' ? 2 : 1;
+      const next = words.slice(0, -dropCount);
+      if (next.length > 0) {
+        const prevIdx = next.length - 1;
+        next[prevIdx] = next[prevIdx].replace(/([가-힣])(?:을|를)$/, '$1');
+        if (charLength(next.join(' ')) >= minChars) {
+          words = next;
+          continue;
+        }
       }
     }
     // 비교 기준 후치사 '전년 대비 / 전월 대비'처럼 뒤에 변동 수치가 잘린 경우에만 '전년 대비' 두 어절을 함께 정리 ('재원 대비' 등 서술 명사는 보존!)
@@ -1099,7 +1110,13 @@ function nominalizeBriefingClause(raw: string): string {
     [/(?:완화되고\s*있습니다|완화되었습니다|완화됩니다)$/, '완화'],
     [/(?:개선되고\s*있습니다|개선되었습니다|개선됩니다)$/, '개선'],
     [/(?:확대되고\s*있습니다|확대되었습니다|확대됩니다)$/, '확대'],
-    [/(?:나아지고\s*있습니다|수월해졌습니다|수월해집니다)$/, '여건 개선'],
+    [/고쳐\s*쓰려는\s*검토가\s*활발합니다$/, '리모델링 검토 활발'],
+    [/([가-힣]+)(?:을|를)\s*사는\s*방법을\s*검토합니다$/, '$1 매수 방식 검토'],
+    [/사는\s*방법을\s*검토합니다$/, '매수 방식 검토'],
+    [/자리\s*잡고\s*(?:있습니다|있음)$|자리\s*잡았습니다$/, '정착'],
+    [/(?:점차|완만하게|조금씩)\s*나아지고\s*(?:있습니다|있음)$/, '점차 개선'],
+    [/나아지고\s*(?:있습니다|있음)$/, '개선'],
+    [/(?:한결\s*)?(?:수월해졌습니다|수월해집니다)$/, '수월'],
     [/활발합니다$|활발한\s*편입니다$/, '활발'],
     [/유리합니다$/, '유리'],
     [/중요합니다$/, '중요'],
@@ -1798,7 +1815,10 @@ export function formatAxiosTwoLineBrief(
   const opts = typeof optsOrTitle === 'string' ? { title: optsOrTitle } : optsOrTitle;
   // v5: 2문장 LLM 해설이 명시적 예산(예: 132자)을 전달한 경우 96자 하드 클램프로 2번째 문장이 삭제돼
   // 상투 폴백 꼬리가 접합되는 구조적 결함을 제거한다 (미전달 시 기본 96자 유지).
-  const maxTotalChars = Math.min(opts.maxTotalChars ?? AXIOS_BRIEF_MAX_CHARS, 136);
+  const maxTotalChars = Math.min(
+    opts.maxTotalChars ?? AXIOS_BRIEF_MAX_CHARS,
+    opts.maxTotalChars && opts.maxTotalChars > 136 ? opts.maxTotalChars : 136,
+  );
   const raw = typeof rawSummary === 'string' ? humanizeBuyerCopy(decodeBasicEntities(rawSummary)).trim() : '';
   const normalizeRepeatKey = (t: string) =>
     t
@@ -1911,7 +1931,7 @@ export function preserveOrFormatAxiosBrief(
 }
 
 export const AXIOS_SUBTITLE_MAX_CHARS = 32;
-export const AXIOS_BULLET_MAX_CHARS = 46;
+export const AXIOS_BULLET_MAX_CHARS = 68;
 
 const PREACHY_BULLET_RE =
   /(?:검토하세요|확인하세요|활용하세요|제안하세요|안내하세요|확인\s*후\s*중개|점검\s*권장|살필\s*시점|브리핑에\s*활용)/;
@@ -2087,6 +2107,8 @@ export interface ClusterIssuesOptions {
   referenceNowMs?: number;
   /** 적합 기사 부족 시 억지 저점수/중복 채널 채우기 대신 가변 슬롯(daily 2~3, weekly/monthly 3~5) 마감 허용 */
   allowVariableCount?: boolean;
+  /** 에디터 실사용 모드: 96자 단문 절삭 대신 3~4문장(160~260자) 완결 해설을 유지 */
+  editorFullBrief?: boolean;
   /** allowVariableCount 활성 시 최소 발행 허용 점수 (기본 22) */
   minPublishableScore?: number;
 }
@@ -2900,11 +2922,22 @@ export function clusterArticlesIntoFiveIssues(
     const title =
       formatAxiosCardTitle(primary.cardTitle || primary.title) ||
       `핵심 상업용 부동산 이슈 #${idx + 1}`;
-    const brief = formatAxiosTwoLineBrief(primary.cardBrief || primary.summary, {
-      secondarySummary: related[0]?.cardBrief || related[0]?.summary,
-      title,
-      channel,
-    });
+    const rawPrimaryBriefSource = opts.editorFullBrief
+      ? isCurated && primary.summary && primary.cardBrief
+        ? `${primary.summary.trim()} ${primary.cardBrief.trim()}`
+        : primary.summary || primary.cardBrief
+      : primary.cardBrief || primary.summary;
+    const brief = opts.editorFullBrief
+      ? preserveOrFormatAxiosBrief(rawPrimaryBriefSource, {
+          secondarySummary: related[0]?.summary || related[0]?.cardBrief,
+          title,
+          channel,
+        })
+      : formatAxiosTwoLineBrief(rawPrimaryBriefSource, {
+          secondarySummary: related[0]?.cardBrief || related[0]?.summary,
+          title,
+          channel,
+        });
     const rawExplicitSubtitle = (primary as { cardSubtitle?: string }).cardSubtitle;
     const subtitle = rawExplicitSubtitle
       ? formatAxiosIssueSubtitle(rawExplicitSubtitle, title, AXIOS_SUBTITLE_MAX_CHARS, brief)
@@ -2996,25 +3029,40 @@ export function resolveUnitIssuesFromData(
       const raw = data.unitIssues[i];
       if (!raw || typeof raw !== 'object') continue;
       const r = raw as Record<string, unknown>;
-      const title = formatAxiosCardTitle(r.title);
+      const rawV115 =
+        r.v115 && typeof r.v115 === 'object' && !Array.isArray(r.v115)
+          ? (r.v115 as AxiosUnitIssue['v115'])
+          : undefined;
+      const hasV115 = Boolean(rawV115 && typeof rawV115.zoneABody === 'string');
+      const rawTitleStr = typeof r.title === 'string' ? r.title.replace(/[\r\n]+/g, ' ').trim() : '';
+      const title = hasV115 ? rawTitleStr || formatAxiosCardTitle(r.title) : formatAxiosCardTitle(r.title);
       if (!title) continue;
-      if (!isCreRelevantArticle({ title, summary: typeof r.brief === 'string' ? r.brief : '' })) {
+      const effectiveSummaryForCheck = hasV115
+        ? `${rawV115?.zoneABody ?? ''} ${rawV115?.zoneBPoint ?? ''}`.trim()
+        : typeof r.brief === 'string'
+          ? r.brief
+          : '';
+      if (!hasV115 && !isCreRelevantArticle({ title, summary: effectiveSummaryForCheck })) {
         continue;
       }
       const channel = resolveNewsChannel({
         title,
-        summary: typeof r.brief === 'string' ? r.brief : '',
+        summary: effectiveSummaryForCheck,
         topic: typeof r.topic === 'string' ? r.topic : '',
         channel: typeof r.channel === 'string' ? r.channel : '',
       });
-      const brief = preserveOrFormatAxiosBrief(r.brief ?? r.summary, { title, channel });
-      const subtitle =
-        typeof r.subtitle === 'string' && r.subtitle.trim()
+      const brief = hasV115
+        ? (typeof r.brief === 'string' && r.brief.trim()
+            ? r.brief.trim()
+            : `${rawV115?.zoneABody ?? ''} ${rawV115?.zoneBPoint ?? ''}`.trim())
+        : preserveOrFormatAxiosBrief(r.brief ?? r.summary, { title, channel });
+      const subtitle = hasV115
+        ? typeof r.subtitle === 'string' && r.subtitle.trim()
+          ? r.subtitle.trim()
+          : undefined
+        : typeof r.subtitle === 'string' && r.subtitle.trim()
           ? formatAxiosIssueSubtitle(r.subtitle, title, AXIOS_SUBTITLE_MAX_CHARS, brief)
           : undefined;
-      const bullets = Array.isArray(r.bullets)
-        ? formatAxiosIssueBullets(r.bullets, { title, maxBullets: 3 })
-        : undefined;
       const toneRaw = typeof r.memoTone === 'string' ? r.memoTone : '';
       const memoTone: PostItTone = (POST_IT_TONES as readonly string[]).includes(toneRaw)
         ? (toneRaw as PostItTone)
@@ -3026,13 +3074,26 @@ export function resolveUnitIssuesFromData(
         : typeof r.source === 'string' && r.source.trim()
           ? [r.source.trim()]
           : [];
+      const publishedAt =
+        typeof r.publishedAt === 'string' && r.publishedAt.trim() ? r.publishedAt.trim() : undefined;
+      const publishedAtYmd =
+        typeof r.publishedAtYmd === 'string' && r.publishedAtYmd.trim()
+          ? r.publishedAtYmd.trim()
+          : undefined;
 
       valid.push({
         id: typeof r.id === 'string' && r.id.trim() ? r.id.trim() : `issue-${valid.length + 1}`,
+        ...(typeof r.eventClusterId === 'string' && r.eventClusterId.trim()
+          ? { eventClusterId: r.eventClusterId.trim() }
+          : {}),
         title,
         ...(subtitle ? { subtitle } : {}),
-        ...(bullets && bullets.length > 0 ? { bullets } : {}),
         brief,
+        ...(typeof r.canonicalBody === 'string' && r.canonicalBody.trim()
+          ? { canonicalBody: r.canonicalBody.trim() }
+          : hasV115 && rawV115?.zoneABody
+            ? { canonicalBody: rawV115.zoneABody }
+            : {}),
         memoTone,
         channel,
         topic: typeof r.topic === 'string' ? r.topic : channel,
@@ -3041,6 +3102,12 @@ export function resolveUnitIssuesFromData(
         ...(typeof r.url === 'string' && /^https?:\/\//i.test(r.url.trim())
           ? { url: r.url.trim() }
           : {}),
+        ...(publishedAt ? { publishedAt } : {}),
+        ...(publishedAtYmd ? { publishedAtYmd } : {}),
+        ...(r.isCuratedFallback === true ? { isCuratedFallback: true } : {}),
+        ...(r.mustCarry === true ? { mustCarry: true } : {}),
+        ...(Array.isArray(r.claimFactIds) ? { claimFactIds: r.claimFactIds.map(String) } : {}),
+        ...(rawV115 ? { v115: rawV115 } : {}),
         articleCount:
           typeof r.articleCount === 'number' && r.articleCount >= 1
             ? r.articleCount

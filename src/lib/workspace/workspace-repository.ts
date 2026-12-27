@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
 import { isRealProductionRuntime } from '@/lib/env';
 import { buildSanitizedDealCardPublicSnapshot } from '@/lib/deal-card/public-snapshot';
+import {
+  buildAiBaselineSnapshot,
+  extractWorkspaceItemSlots,
+  type AiBaselineSnapshot,
+} from '@/lib/flywheel/scrub-revision-diff';
+import {
+  buildRevisionDiffPayloads,
+  persistRevisionDiffRowsFailOpen,
+} from '@/lib/flywheel/record-revision-diffs';
 
 export type WorkspaceItemKind = 'dealcard' | 'im';
 export type WorkspaceItemStatus = 'draft' | 'published' | 'sent' | 'revoked' | 'archived';
@@ -636,6 +645,51 @@ export async function upsertWorkspaceItem(
     existing?.legacyId ??
     (input.legacyId || (input.id && !isUuidStr(input.id) ? String(input.id) : null));
   const nowIso = new Date().toISOString();
+  const existingDraftRec =
+    existing?.draftPayload && typeof existing.draftPayload === 'object'
+      ? existing.draftPayload
+      : null;
+  const resetBaselineRequested = input.draftPayload._resetAiBaseline === true;
+  const effectiveDraftPayload: Record<string, unknown> = { ...input.draftPayload };
+  delete effectiveDraftPayload._resetAiBaseline;
+
+  const currentSlots = extractWorkspaceItemSlots(
+    input.kind,
+    effectiveDraftPayload,
+    input.title,
+  );
+  const existingBaseline = !resetBaselineRequested
+    ? ((effectiveDraftPayload._aiBaseline ?? existingDraftRec?._aiBaseline) as
+        | AiBaselineSnapshot
+        | undefined)
+    : undefined;
+
+  let activeBaseline: AiBaselineSnapshot | undefined = existingBaseline;
+  if (
+    (!activeBaseline || !activeBaseline.slots || Object.keys(activeBaseline.slots).length === 0) &&
+    currentSlots.length > 0
+  ) {
+    activeBaseline = buildAiBaselineSnapshot(currentSlots, {
+      cadenceOrPosture: String(
+        effectiveDraftPayload.posture ?? effectiveDraftPayload.archetype ?? input.kind,
+      ),
+    });
+    effectiveDraftPayload._aiBaseline = activeBaseline;
+  } else if (activeBaseline) {
+    effectiveDraftPayload._aiBaseline = activeBaseline;
+  }
+
+  const stripInternalFlywheelKeys = (
+    snap: Record<string, unknown> | null | undefined,
+  ): Record<string, unknown> | null => {
+    if (!snap || typeof snap !== 'object') return null;
+    const copy = { ...snap };
+    delete copy._aiBaseline;
+    delete copy._confidenceAcks;
+    delete copy._resetAiBaseline;
+    return copy;
+  };
+
   const existingIsPublished =
     existing?.status === 'published' || existing?.status === 'sent';
   const isExplicitPublishStatus =
@@ -648,16 +702,34 @@ export async function upsertWorkspaceItem(
     input.publishedSnapshot !== undefined
       ? input.publishedSnapshot
       : isExplicitPublishStatus
-      ? input.draftPayload
+      ? effectiveDraftPayload
       : existingIsPublished
       ? existing!.publishedSnapshot
       : nextStatus === 'published' || nextStatus === 'sent'
-      ? input.draftPayload
+      ? effectiveDraftPayload
       : existing?.publishedSnapshot ?? null;
   const nextPublishedSnapshot =
     input.kind === 'dealcard' && rawPublishedSnapshot
       ? buildSanitizedDealCardPublicSnapshot(rawPublishedSnapshot)
-      : rawPublishedSnapshot;
+      : stripInternalFlywheelKeys(rawPublishedSnapshot);
+
+  if (existingBaseline?.slots && currentSlots.length > 0) {
+    const ownerUuid = String(existing?.ownerId || input.ownerId);
+    const diffRows = buildRevisionDiffPayloads({
+      brokerUserId: ownerUuid,
+      surface: input.kind,
+      entityId: canonicalId,
+      baseline: existingBaseline,
+      currentSlots,
+      editOrigin: isExplicitPublishStatus ? 'publish' : 'form_save',
+      cadenceOrPosture: String(
+        effectiveDraftPayload.posture ?? existingBaseline.cadenceOrPosture ?? input.kind,
+      ),
+    });
+    if (diffRows.length > 0) {
+      void persistRevisionDiffRowsFailOpen(db, diffRows);
+    }
+  }
 
   const isNonPublishUpdate =
     Boolean(existing) && !isExplicitPublishStatus && nextStatus !== 'archived';
@@ -671,7 +743,7 @@ export async function upsertWorkspaceItem(
     title: input.title,
     address: input.address ?? existing?.address ?? '',
     price_band: input.priceBand ?? existing?.priceBand ?? null,
-    draft_payload: input.draftPayload,
+    draft_payload: effectiveDraftPayload,
     ...(isNonPublishUpdate && input.publishedSnapshot === undefined
       ? {}
       : {

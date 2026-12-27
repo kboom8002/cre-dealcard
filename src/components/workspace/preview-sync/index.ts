@@ -19,3 +19,11 @@ export {
   PreviewEditableUnit,
   type PreviewEditableUnitProps,
 } from "./PreviewEditableUnit";
+export {
+  PreviewInlineEditableText,
+  type PreviewInlineEditableTextProps,
+} from "./PreviewInlineEditableText";
+export {
+  PreviewConfidenceBanner,
+  type PreviewConfidenceBannerProps,
+} from "./PreviewConfidenceBanner";

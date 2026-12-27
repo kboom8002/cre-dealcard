@@ -23,6 +23,15 @@ import { hashEmailForSuppression } from "@/lib/legal/email-suppression";
 import { enforceBrokerAiQuota } from "@/lib/ai-quota-guard";
 import { mergeLiveBrokerIntoEditionContent } from "@/lib/magazine/sync-draft-broker-profile";
 import { mergePreservedDraftContent } from "@/lib/magazine/edition-save";
+import {
+  buildAiBaselineSnapshot,
+  extractNewsletterSlots,
+  type AiBaselineSnapshot,
+} from "@/lib/flywheel/scrub-revision-diff";
+import {
+  buildRevisionDiffPayloads,
+  persistRevisionDiffRowsFailOpen,
+} from "@/lib/flywheel/record-revision-diffs";
 
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('route');
@@ -1059,10 +1068,41 @@ export async function PATCH(request: NextRequest) {
       typeof updates.content === "object" &&
       !Array.isArray(updates.content)
     ) {
-      updates.content = mergePreservedDraftContent(
+      const mergedContent = mergePreservedDraftContent(
         existing.content,
         updates.content as Record<string, unknown>,
       );
+      const effectiveTitle =
+        typeof updates.title === "string" ? updates.title : null;
+      const currentSlots = extractNewsletterSlots(mergedContent, effectiveTitle);
+      const existingRec =
+        existing.content && typeof existing.content === "object" && !Array.isArray(existing.content)
+          ? (existing.content as Record<string, unknown>)
+          : null;
+      const prevBaseline = (mergedContent._aiBaseline ?? existingRec?._aiBaseline) as
+        | AiBaselineSnapshot
+        | undefined;
+      if ((!prevBaseline || !prevBaseline.slots || Object.keys(prevBaseline.slots).length === 0) && currentSlots.length > 0) {
+        mergedContent._aiBaseline = buildAiBaselineSnapshot(currentSlots, {
+          cadenceOrPosture: String(mergedContent.kind ?? "weekly"),
+          regionKey: String(mergedContent.monthlyRegion ?? mergedContent.regionFocus ?? ""),
+        });
+      } else if (prevBaseline?.slots && currentSlots.length > 0) {
+        const diffRows = buildRevisionDiffPayloads({
+          brokerUserId: ctx.userId,
+          surface: "newsletter",
+          entityId: id,
+          baseline: prevBaseline,
+          currentSlots,
+          editOrigin: "form_save",
+          cadenceOrPosture: String(mergedContent.kind ?? prevBaseline.cadenceOrPosture ?? "weekly"),
+          regionKey: String(mergedContent.monthlyRegion ?? prevBaseline.regionKey ?? ""),
+        });
+        if (diffRows.length > 0) {
+          void persistRevisionDiffRowsFailOpen(supabase, diffRows);
+        }
+      }
+      updates.content = mergedContent;
     }
 
     // 상태 전이 검증: 발행본은 PATCH로 draft 복귀 불가 (정정 발행은 Wave 2)

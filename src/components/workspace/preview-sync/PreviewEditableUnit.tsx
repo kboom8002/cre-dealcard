@@ -32,8 +32,10 @@ export function PreviewEditableUnit({
   const handleClick = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement | null;
     if (target) {
-      // Allow nested links or standalone action buttons to keep working normally
-      const interactiveChild = target.closest("a[href], button:not([data-preview-unit-id])");
+      // Allow nested links, inline editors, confidence banners, or standalone action buttons to keep working normally
+      const interactiveChild = target.closest(
+        "a[href], button:not([data-preview-unit-id]), textarea, input, [data-inline-editable='true'], [data-confidence-banner='true']",
+      );
       if (interactiveChild && interactiveChild !== e.currentTarget) {
         return;
       }

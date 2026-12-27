@@ -58,6 +58,7 @@ import {
   NewsletterPrimaryActionButton,
 } from "./_components/NewsletterPreviewSlot";
 import { buildNewsletterEditorSyncUnits } from "./_lib/edition-helpers";
+import { reconcileManualIssueEdit } from "@/lib/magazine/issue-reconcile";
 import { resolveNewsletterSendDecision } from "./_lib/edition-dispatch";
 import {
   matchCandidateDeal,
@@ -121,13 +122,15 @@ function MagazineEditorWorkspace() {
     hasUserEditedDraft: s.hasUserEditedDraft,
   });
 
-  // 실브라우저 진입 시 최신 수집 뉴스(external_news)를 백그라운드로 1회 적재한다
+  // 실브라우저 초기 진입 및 미저장 새 주기 전환 시 검증된 v11.5 마스터 앙상블(또는 실시간 뉴스)을 백그라운드로 즉시 적재한다
   useEffect(() => {
+    if (!s.isWorkspaceHydrated) return;
+    if (s.editionId || s.hasUserEditedDraft) return;
     if (typeof navigator !== "undefined" && !/jsdom/i.test(navigator.userAgent || "")) {
       void curation.handleRefreshLiveChannel("all", { backgroundMount: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [s.isWorkspaceHydrated, s.cadence, s.editionId]);
 
   const selectedDeals = useMemo(() => {
     const ordered: typeof s.deals = [];
@@ -1151,6 +1154,22 @@ function MagazineEditorWorkspace() {
         isSectionEnabled={isSectionEnabled}
         activeStep={s.activeStep}
         briefingBody={s.briefingBody}
+        editionEntityId={s.editionId}
+        onInlineChangeHeadline={(nextHeadline) => {
+          s.setHeadline(nextHeadline);
+          s.persistLocalDraft({ headline: nextHeadline });
+        }}
+        onInlineChangeBriefing={(nextBriefing) => {
+          s.setBriefingBody(nextBriefing);
+          s.persistLocalDraft({ briefingBody: nextBriefing });
+        }}
+        onInlineUpdateIssue={(idx, patch) => {
+          const nextIssues = s.unitIssues.map((iss, i) =>
+            i === idx ? reconcileManualIssueEdit(iss, patch) : iss,
+          );
+          s.setUnitIssues(nextIssues);
+          s.persistLocalDraft({ unitIssues: nextIssues });
+        }}
         selectedDealCount={s.selectedDealIds.length}
         onJumpToStep={(step) => s.handleSelectStep(step)}
       />

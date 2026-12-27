@@ -25,6 +25,7 @@
 | `live-0to1-4door-e2e.mts` | `qa:live:0to1` | 배포 후 무샌드박스 0→1 4-Door E2E |
 | `gold10-board.mts` | `qa:gold10:board` | 골든 10선 실물 품평 보드 생성 (일회용 테스트 계정) |
 | `gold10-ingest.mts` | `qa:gold10:ingest` | 품평 결과 JSON → 익명화 기준 픽스처 고정 |
+| `flywheel-evolution-digest.mts` | `qa:flywheel:digest` | 비식별 Before→After 수정 원장(`ai_revision_diffs`) 및 `<80%` 확신도 보정·골든 후보 다이제스트 |
 
 `scripts/release/im-live-parity-gate.ts`(`qa:im:live-parity`)도 정본 게이트입니다.
 

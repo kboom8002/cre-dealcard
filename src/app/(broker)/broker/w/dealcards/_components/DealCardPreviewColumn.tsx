@@ -48,6 +48,8 @@ export interface DealCardPreviewColumnProps {
   onFillSample: () => void;
   onActivateUnit: (unitId: string) => void;
   onEnsureCanonicalId?: () => Promise<string | null>;
+  onInlineChangeHeadline?: (nextHeadline: string) => void;
+  onInlineChangePoint?: (pointIdx: 0 | 1 | 2, nextPoint: string) => void;
 }
 
 export function DealCardPreviewColumn({
@@ -82,6 +84,8 @@ export function DealCardPreviewColumn({
   onFillSample,
   onActivateUnit,
   onEnsureCanonicalId,
+  onInlineChangeHeadline,
+  onInlineChangePoint,
 }: DealCardPreviewColumnProps) {
   const attemptedPromoIdsRef = useRef<Set<string>>(new Set());
   const onEnsureCanonicalIdRef = useRef(onEnsureCanonicalId);
@@ -201,6 +205,12 @@ export function DealCardPreviewColumn({
           onViewFilterChange={onViewFilterChange}
           hideModeTabs={hideModeTabs}
           lifecycle={previewVersionMode === "live" ? "published_clean" : lifecycle}
+          onInlineChangeHeadline={
+            previewVersionMode === "live" ? undefined : onInlineChangeHeadline
+          }
+          onInlineChangePoint={
+            previewVersionMode === "live" ? undefined : onInlineChangePoint
+          }
         />
       )}
 

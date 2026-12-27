@@ -38,6 +38,10 @@ const CORE_VITEST_FILES = [
   "src/tests/qa/track1-trends-and-newsletter-v12.test.ts",
   "src/tests/qa/wave-e3-newsletter-im-trends-drawer.test.tsx",
   "src/tests/qa/wave-e8-im-full-disclosure-policy.test.tsx",
+  "src/tests/qa/phase0-newsletter-wysiwyg-and-no-truncation.test.tsx",
+  "src/tests/qa/phase1-confidence-and-revision-diff.test.ts",
+  "src/tests/qa/phase2-inline-preview-edit.test.tsx",
+  "src/tests/qa/phase3-flywheel-digest.test.ts",
   "src/tests/r22/r22-trends-ui-u01-u12.test.tsx",
 ];
 

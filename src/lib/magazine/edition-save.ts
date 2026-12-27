@@ -828,6 +828,8 @@ const PRESERVED_SERVER_CONTENT_KEYS = [
   'audience_role',
   'schemaVersion',
   'format',
+  '_aiBaseline',
+  '_confidenceAcks',
 ] as const;
 
 /**

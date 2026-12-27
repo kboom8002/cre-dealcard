@@ -5796,6 +5796,23 @@ function ImWorkspaceInner() {
               publishedTitle={activeBaseline?.title ?? null}
               draftTitle={cleanCoverTitle || imTitle || null}
               fieldDiffs={publishedFieldDiffs}
+              onInlineChangeCoverTitle={(nextTitle) => {
+                setImTitle(nextTitle);
+                syncCurrentItemPatch({ title: nextTitle });
+              }}
+              onInlineChangeHighlight={(idx, patch) => {
+                const nextHighlights = axiosHighlights.map((hl, i) =>
+                  i === idx
+                    ? {
+                        ...hl,
+                        ...(patch.headline !== undefined ? { headline: patch.headline } : {}),
+                        ...(patch.brief !== undefined ? { brief: patch.brief } : {}),
+                      }
+                    : hl,
+                );
+                setAxiosHighlights(nextHighlights);
+                syncCurrentItemPatch({ axiosHighlights: nextHighlights });
+              }}
             />
           )
         }

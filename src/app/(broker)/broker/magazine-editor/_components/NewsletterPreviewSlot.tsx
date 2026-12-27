@@ -69,6 +69,10 @@ export interface NewsletterPreviewBodyProps {
   briefingBody: string;
   selectedDealCount: number;
   onJumpToStep: (step: NewsletterStepKey) => void;
+  editionEntityId?: string | null;
+  onInlineChangeHeadline?: (nextHeadline: string) => void;
+  onInlineChangeBriefing?: (nextBriefing: string) => void;
+  onInlineUpdateIssue?: (idx: number, patch: Partial<AxiosUnitIssue>) => void;
 }
 
 /**
@@ -106,6 +110,10 @@ export function NewsletterPreviewBody({
   briefingBody,
   selectedDealCount,
   onJumpToStep,
+  editionEntityId = null,
+  onInlineChangeHeadline,
+  onInlineChangeBriefing,
+  onInlineUpdateIssue,
 }: NewsletterPreviewBodyProps) {
   return (
     <>
@@ -145,6 +153,10 @@ export function NewsletterPreviewBody({
         selectedDeals={selectedDeals}
         dealComments={dealComments}
         isSectionEnabled={isSectionEnabled}
+        editionEntityId={editionEntityId}
+        onInlineChangeHeadline={onInlineChangeHeadline}
+        onInlineChangeBriefing={onInlineChangeBriefing}
+        onInlineUpdateIssue={onInlineUpdateIssue}
       />
 
       {activeStep !== "send" && activeStep !== "history" && previewLifecycle !== "pre_generation" && (

@@ -147,6 +147,7 @@ export function parseHydratedDraftData(
           preferredChannels: parsedPrefs.preferredChannels,
           toneStance: "neutral",
           allowCuratedFill: true,
+          editorFullBrief: true,
         }),
         markRestored: false,
       },
@@ -199,6 +200,7 @@ export function parseHydratedDraftData(
           preferredChannels: parsedPrefs.preferredChannels,
           toneStance: resolvedToneStance,
           allowCuratedFill: true,
+          editorFullBrief: true,
         }),
         markRestored: true,
       };
