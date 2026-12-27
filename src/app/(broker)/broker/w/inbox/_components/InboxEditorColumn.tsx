@@ -822,27 +822,27 @@ export function InboxEditorColumn({
                 return (
                 <div
                   data-testid="inbox-pending-gate-card"
-                  className="rounded-xl border border-amber-300 bg-amber-50/90 p-2.5 sm:p-3.5 space-y-2"
+                  className="rounded-xl border border-amber-300 bg-amber-50/90 p-[8px] sm:p-3.5 space-y-[6px] sm:space-y-2"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="inline-flex items-center rounded bg-amber-200 px-2 py-0.5 text-sm font-extrabold text-amber-950 whitespace-nowrap">
+                  <div className="flex flex-nowrap sm:flex-wrap items-center justify-between gap-1.5 min-w-0">
+                    <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 min-w-0 overflow-hidden">
+                      <span className="inline-flex items-center rounded bg-amber-200 px-2 py-0.5 text-sm font-extrabold text-amber-950 whitespace-nowrap shrink-0">
                         승인 대기
                       </span>
-                      <span className="text-sm font-extrabold text-[#0F172A] whitespace-nowrap">
+                      <span className="text-sm font-extrabold text-[#0F172A] whitespace-nowrap shrink-0">
                         {rawShortName}
                       </span>
-                      <span aria-hidden="true" className="text-amber-700 font-bold">·</span>
+                      <span aria-hidden="true" className="text-amber-700 font-bold shrink-0">·</span>
                       <span
                         data-testid="inbox-pending-gate-target"
-                        className="text-sm font-extrabold text-[#0F172A] break-keep"
+                        className="text-sm font-extrabold text-[#0F172A] truncate sm:whitespace-normal sm:break-keep"
                       >
                         {cleanPendingBuildingTitle || "매물 미연결"}
                       </span>
                       {activeThread.clientCompany && (
                         <span
                           data-testid="inbox-pending-gate-company-badge"
-                          className="inline-flex items-center rounded border border-[#CBD5E1] bg-white px-2 py-0.5 text-sm font-bold text-[#334155]"
+                          className="hidden sm:inline-flex items-center rounded border border-[#CBD5E1] bg-white px-2 py-0.5 text-sm font-bold text-[#334155]"
                         >
                           {activeThread.clientCompany}
                         </span>
@@ -850,7 +850,7 @@ export function InboxEditorColumn({
                     </div>
                     <div
                       data-testid="inbox-requested-material-chips"
-                      className="flex flex-wrap items-center gap-1 shrink-0"
+                      className="hidden sm:flex flex-wrap items-center gap-1 shrink-0"
                     >
                       {requestedChips.map((chip) => (
                         <span
@@ -936,13 +936,27 @@ export function InboxEditorColumn({
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-white px-3 py-1.5">
-                    <p className="text-sm font-medium text-[#1D1D1F] break-keep">
-                      {reqMsg}
-                    </p>
-                    <span className="text-sm font-semibold text-amber-900 shrink-0">
-                      {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
-                    </span>
+                  <div className="space-y-1.5 rounded-md border border-amber-200 bg-white px-3 py-1.5">
+                    {requestedChips.length > 0 && (
+                      <div className="flex sm:hidden flex-wrap items-center gap-1">
+                        {requestedChips.map((chip) => (
+                          <span
+                            key={`m-${chip}`}
+                            className="inline-flex items-center rounded bg-amber-50 border border-amber-300 px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap"
+                          >
+                            {chip}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-[#1D1D1F] break-keep">
+                        {reqMsg}
+                      </p>
+                      <span className="text-sm font-semibold text-amber-900 shrink-0">
+                        {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 );

@@ -291,14 +291,20 @@ export function buildCompactRegionalFactSheet(
         if (d.topicKey !== "vacancy_compare" && d.topicKey !== "rent_index") {
           return undefined;
         }
+        const kpiLabel = String(d.kpis[0]?.label || "").trim();
+        const assetMatch = kpiLabel.match(/(오피스|중대형\s*상가|소규모\s*상가)/);
+        const assetTag = assetMatch ? assetMatch[1]!.replace(/\s+/g, " ") : "";
         const cleaned = String(d.subHeadline || "")
           .replace(/^한국부동산원(?:\s+R-ONE)?\s*/i, "")
           .replace(/^\d{4}(?:년|\.)\s*\d?\s*(?:분기|Q)\s*/i, "")
           .split(/\s*·\s*/)[0]
           .replace(/\s*(?:임대동향조사|기준)\s*$/g, "")
           .trim();
-        if (cleaned) return `${cleaned} 표본`;
-        const kpiLabel = String(d.kpis[0]?.label || "").trim();
+        if (cleaned) {
+          const withAsset =
+            assetTag && !cleaned.includes(assetTag) ? `${cleaned} · ${assetTag}` : cleaned;
+          return `${withAsset} 표본`;
+        }
         return kpiLabel ? `${kpiLabel} 표본` : undefined;
       })();
       return {

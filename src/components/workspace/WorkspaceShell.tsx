@@ -1823,7 +1823,7 @@ export function WorkspaceShell({
           className={
             isStreamlinedImMobile
               ? "sticky top-0 lg:relative min-h-[calc(52px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E9EEF5] px-[8px] flex items-center justify-between gap-[4px] z-30"
-              : "sticky top-0 lg:relative min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E9EEF5] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30"
+              : "sticky top-0 lg:relative min-h-[calc(48px+env(safe-area-inset-top,0px))] sm:min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] shrink-0 bg-[#E9EEF5] px-2.5 sm:px-4 flex items-center justify-between gap-1.5 sm:gap-2 z-30"
           }
         >
           {isStreamlinedImMobile && compactStepNav ? (
@@ -2192,7 +2192,7 @@ export function WorkspaceShell({
             data-compact-editor={isCompactEditorLayout ? "true" : "false"}
             className={`${
               isStreamlinedImMobile ? "hidden lg:flex" : "flex"
-            } min-h-[44px] sm:min-h-[48px] py-1 sm:py-1.5 border-b border-[#CBD5E1] px-2.5 sm:px-5 items-center shrink-0 bg-[#E8EEF5] relative z-20 shadow-[0_1px_2px_rgba(15,23,42,0.03)]`}
+            } min-h-[44px] sm:min-h-[48px] py-[2px] sm:py-1.5 border-b border-[#CBD5E1] px-2.5 sm:px-5 items-center shrink-0 bg-[#E8EEF5] relative z-20 shadow-[0_1px_2px_rgba(15,23,42,0.03)]`}
           >
             <div className={`w-full ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0`}>
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -2357,7 +2357,7 @@ export function WorkspaceShell({
           >
             <div
               className={`${
-                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "px-3 pt-1.5 pb-6 sm:p-5 sm:pb-8 space-y-2 sm:space-y-3"
+                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "px-3 pt-[4px] pb-6 sm:p-5 sm:pb-8 space-y-2 sm:space-y-3"
               } ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto`}
             >
               {(isCompactEditorLayout || isStreamlinedImMobile) &&

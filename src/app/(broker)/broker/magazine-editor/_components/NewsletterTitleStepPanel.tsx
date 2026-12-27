@@ -215,7 +215,7 @@ export function NewsletterTitleStepPanel({
                     target="_blank"
                     rel="noopener noreferrer"
                     data-testid="newsletter-top-published-chip"
-                    className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-sm font-bold text-[#047857] hover:bg-emerald-100 whitespace-nowrap"
+                    className="inline-flex min-h-[44px] items-center rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-sm font-bold text-[#047857] hover:bg-emerald-100 whitespace-nowrap"
                   >
                     공개됨 ↗
                   </a>

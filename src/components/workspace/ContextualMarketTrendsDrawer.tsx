@@ -471,7 +471,7 @@ export function ContextualMarketTrendsDrawer({
                         data-testid={`trends-drawer-scope-${item.topicKey}`}
                         className="text-sm font-semibold text-[#334155] break-keep leading-tight"
                       >
-                        {`표본 상권 · ${item.scopeBadge.replace(/\s*표본$/, "").trim()}`}
+                        {`표본 · ${item.scopeBadge.replace(/\s*표본$/, "").trim()}`}
                       </p>
                     )}
 

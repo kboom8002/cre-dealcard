@@ -91,7 +91,7 @@ interface Props {
 
 const CANONICAL_SECTION_CHIPS = [
   { id: "01_cover", label: "표지" },
-  { id: "02_summary", label: "투자 하이라이트" },
+  { id: "02_summary", label: "투자 포인트" },
   { id: "03_overview", label: "건축물 개요" },
   { id: "04_location", label: "입지 분석" },
   { id: "05_land", label: "토지·도시계획" },
