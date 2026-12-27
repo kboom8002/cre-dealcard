@@ -187,15 +187,19 @@ export function AdvisorSignatureCard({
         <div
           className={`rounded-xl bg-[#F8FAFC] ${
             compact
-              ? 'px-2.5 py-1.5 [[data-font-scale=xlarge]_&]:px-2.5 [[data-font-scale=xlarge]_&]:py-2'
+              ? 'px-2.5 py-1 [[data-font-scale=xlarge]_&]:px-2.5 [[data-font-scale=xlarge]_&]:py-1.5'
               : 'px-3.5 py-2.5 [[data-font-scale=xlarge]_&]:px-3 [[data-font-scale=xlarge]_&]:py-2.5'
           }`}
         >
           <dl
             data-testid={statutoryTestId}
             className={`grid grid-cols-1 ${
-              compact ? 'gap-y-1' : 'gap-y-1.5'
-            } [[data-font-scale=xlarge]_&]:gap-y-2 text-[max(15px,0.95rem)] [[data-font-scale=xlarge]_&]:text-[19px] text-slate-900 tabular-nums`}
+              compact ? 'gap-y-0.5' : 'gap-y-1.5'
+            } [[data-font-scale=xlarge]_&]:gap-y-1.5 text-[max(15px,0.95rem)] ${
+              compact
+                ? '[[data-font-scale=xlarge]_&]:text-[18.5px]'
+                : '[[data-font-scale=xlarge]_&]:text-[18px]'
+            } text-slate-900 tabular-nums`}
           >
             {(statutory.phone
               ? statutory.items
@@ -216,16 +220,17 @@ export function AdvisorSignatureCard({
                 item.key === 'office_address'
                   ? item.value.replace(/\s+(\d+(?:-\d+)?)$/, '\u00A0$1')
                   : item.value;
+              const rowGridCols = !compact
+                ? 'grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-[5.25rem_minmax(0,1fr)]'
+                : item.key === 'office_address'
+                  ? 'grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-[5.25rem_minmax(0,1fr)]'
+                  : 'grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-[4.3em_minmax(0,1fr)]';
               return (
                 <div
                   key={item.key}
-                  className={`grid ${
-                    item.key === 'office_address'
-                      ? 'grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-[5.25rem_minmax(0,1fr)]'
-                      : 'grid-cols-[4.5rem_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-[4.6em_minmax(0,1fr)]'
-                  } items-baseline gap-x-2.5 gap-y-0.5 break-keep min-w-0`}
+                  className={`grid ${rowGridCols} items-baseline gap-x-2.5 gap-y-0.5 break-keep min-w-0`}
                 >
-                  <dt className="font-bold text-[#374151] [[data-font-scale=xlarge]_&]:text-[16.5px] [[data-font-scale=xlarge]_&]:text-slate-600 break-keep whitespace-nowrap">
+                  <dt className="font-bold text-[#374151] [[data-font-scale=xlarge]_&]:text-[15.5px] [[data-font-scale=xlarge]_&]:text-slate-600 break-keep whitespace-nowrap">
                     {item.label}
                   </dt>
                   <dd
@@ -234,14 +239,16 @@ export function AdvisorSignatureCard({
                     }
                     className={`min-w-0 font-semibold text-[#0F172A] [[data-font-scale=xlarge]_&]:leading-snug ${
                       isNumericCode
-                        ? 'tabular-nums whitespace-nowrap'
+                        ? 'tabular-nums whitespace-nowrap [[data-font-scale=xlarge]_&]:whitespace-normal [overflow-wrap:anywhere]'
                         : 'break-keep [overflow-wrap:anywhere]'
                     }`}
                   >
                     {isDialablePhone ? (
                       <a
                         href={`tel:${item.value.replace(/[^0-9+]/g, '')}`}
-                        className="inline-flex min-h-[44px] -my-1.5 items-center font-extrabold text-[max(15.5px,1.02rem)] [[data-font-scale=xlarge]_&]:text-[20px] text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums whitespace-nowrap"
+                        className={`inline-flex min-h-[44px] ${
+                          compact ? '-my-2.5' : '-my-1.5'
+                        } items-center font-extrabold text-[max(15.5px,1.02rem)] [[data-font-scale=xlarge]_&]:text-[19px] text-[#0F172A] underline decoration-slate-400 underline-offset-4 hover:text-blue-800 tabular-nums whitespace-nowrap`}
                       >
                         {displayValue}
                       </a>

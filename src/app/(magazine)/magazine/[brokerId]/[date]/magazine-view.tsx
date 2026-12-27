@@ -751,9 +751,9 @@ export function MagazineView({
             </>
           )}
 
-          {/* Editorial Masthead Bar (제호 + 간결 날짜 + 글자크기 토글 1줄 통합) */}
-          <div className="relative mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 flex items-center justify-between gap-1.5 border-b border-slate-300/70 pb-1.5 [[data-font-scale=xlarge]_&]:pb-1">
-            <div className="flex items-center gap-2 [[data-font-scale=xlarge]_&]:gap-1.5 min-w-0">
+          {/* Editorial Masthead Bar (제호 + 간결 날짜 + 글자크기 토글 1줄 통합; 21px 시니어에서는 좌측 2단 적층으로 날짜 무절단 보장) */}
+          <div className="relative mb-2 [[data-font-scale=xlarge]_&]:mb-1.5 flex items-center justify-between gap-2 border-b border-slate-300/70 pb-1.5 [[data-font-scale=xlarge]_&]:pb-1.5">
+            <div className="flex items-center [[data-font-scale=xlarge]_&]:flex-col [[data-font-scale=xlarge]_&]:items-start gap-2 [[data-font-scale=xlarge]_&]:gap-0.5 min-w-0">
               <span
                 className={
                   coverImageUrl

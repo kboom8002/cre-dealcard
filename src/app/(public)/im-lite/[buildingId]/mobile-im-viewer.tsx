@@ -3674,9 +3674,9 @@ export function MobileIMViewer({
                 phone={realBrokerPhone}
                 variant="compact"
                 showFormattedNumber={false}
-                className="inline-flex flex-nowrap items-center gap-2 max-w-full"
-                callClassName="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1.5 text-sm font-extrabold text-[#0F172A] hover:bg-slate-100 tabular-nums whitespace-nowrap"
-                copyClassName="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex flex-wrap items-center gap-1.5 max-w-full"
+                callClassName="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-1.5 text-sm [[data-font-scale=xlarge]_&]:text-[15.5px] font-extrabold text-[#0F172A] hover:bg-slate-100 tabular-nums whitespace-nowrap"
+                copyClassName="inline-flex min-h-[44px] items-center gap-1 rounded-xl border border-[#CBD5E1] bg-white px-2.5 [[data-font-scale=xlarge]_&]:px-2 py-1 text-sm [[data-font-scale=xlarge]_&]:text-[15px] font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
                 renderCallContent={<span className="tabular-nums">📞 {realBrokerPhone}</span>}
                 fallbackLabel={
                   <span className="text-[#64748B] font-semibold">문의 시 안내</span>

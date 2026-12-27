@@ -1405,13 +1405,13 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             margin: 0,
             shrinkText: true,
           });
-          slide.addText(L.bindKoreanDisplayTokens(card.body), {
+          slide.addText(L.bindKoreanDisplayTokens(card.body.replace(/\s+—\s+/, '\n')), {
             x: cx + 0.16,
             y: lcY + 0.39,
             w: colWCard - 0.24,
             h: Math.max(0.40, cardH - 0.46),
             fontFace: KR,
-            fontSize: isComfort ? 10.8 : 10.2,
+            fontSize: isComfort ? 10.6 : 10.0,
             color: C.body,
             margin: 0,
             valign: 'top',

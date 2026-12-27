@@ -1022,7 +1022,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     plainTextForSim: nationalLawRaw,
     plainLen: nationalLawRaw.length,
     weight: 1.05,
-    fontSize: isComfort ? 11.2 : isSingleColumnNoMap ? 10.8 : nationalLawRaw.length > 80 ? 9.8 : 10.4,
+    fontSize: isComfort ? 11.2 : isSingleColumnNoMap ? 10.8 : nationalLawRaw.length > 52 ? 9.7 : 10.4,
     bold: true,
   });
 
