@@ -848,13 +848,30 @@ function attachInboxGovernanceOverlay(
   // exact same `buildBasicLocationRightData` builder + `locationPoi` key used by PPTX/PDF Slide 03
   // so Web IM and PPTX always display 100% identical 4-axis location grades.
   try {
-    const enrichObj = ((doc as any).enrichment || sourceMeta?.enrichment || {}) as Record<string, any>;
-    const ssotObj = ((doc as any).ssotSummary || sourceMeta?.ssot_summary || {}) as Record<string, any>;
+    const enrichObj = (
+      (doc as any).enrichment ||
+      sourceMeta?.enrichment ||
+      sourceMeta?.fullDocBody?.enrichment ||
+      {}
+    ) as Record<string, any>;
+    const ssotObj = (
+      (doc as any).ssotSummary ||
+      sourceMeta?.ssot_summary ||
+      sourceMeta?.fullDocBody?.ssot_summary ||
+      {}
+    ) as Record<string, any>;
+    const basicFacts = (
+      (doc as any).basicImDocument?.facts ||
+      sourceMeta?.basicImDoc?.facts ||
+      sourceMeta?.basicImDocument?.facts ||
+      {}
+    ) as Record<string, any>;
     const externalPoiObj =
       enrichObj.locationPoi ??
       enrichObj.externalPoi ??
       enrichObj.poi ??
       sourceMeta?.enrichment?.locationPoi ??
+      sourceMeta?.fullDocBody?.enrichment?.locationPoi ??
       sourceMeta?.externalPoi ??
       (doc as any).external_data?.locationPoi ??
       {};
@@ -901,30 +918,49 @@ function attachInboxGovernanceOverlay(
       const roadAddr = String(
         (doc as any).roadAddress ||
           (doc as any).road_address ||
+          basicFacts.roadAddress ||
           ssotObj.road_address ||
           ssotObj.roadAddress ||
           enrichObj.roadAddress ||
           enrichObj.geocoding?.roadAddress ||
+          enrichObj.geocoding?.road_address ||
           "",
       ).trim();
       const canonicalAddr =
         roadAddr && baseAddr && !baseAddr.includes(roadAddr)
           ? `${baseAddr} (${roadAddr})`
           : baseAddr || roadAddr;
+      const resolvedRoadCondition =
+        ssotObj.road_condition ||
+        basicFacts.land?.roadConditions ||
+        enrichObj.landUsePlan?.roadAccess ||
+        enrichObj.landUse?.roadAccess ||
+        undefined;
       const resolvedLandUsePlan =
         enrichObj.landUsePlan ??
         enrichObj.landUse ??
         sourceMeta?.enrichment?.landUsePlan ??
+        sourceMeta?.fullDocBody?.enrichment?.landUsePlan ??
         sourceMeta?.enrichment?.landUse ??
         ((doc as any).zoning || ssotObj.zoning
-          ? { zoningDistrict: String((doc as any).zoning || ssotObj.zoning) }
-          : null);
+          ? {
+              zoningDistrict: String((doc as any).zoning || ssotObj.zoning),
+              ...(resolvedRoadCondition ? { roadAccess: String(resolvedRoadCondition) } : {}),
+            }
+          : resolvedRoadCondition
+            ? { roadAccess: String(resolvedRoadCondition) }
+            : null);
       const builtLoc = buildBasicLocationRightData({
         twoLineAddress: canonicalAddr || undefined,
-        ssot: ssotObj,
+        ssot: {
+          ...ssotObj,
+          ...(canonicalAddr ? { address: canonicalAddr } : {}),
+          ...(resolvedRoadCondition ? { road_condition: resolvedRoadCondition } : {}),
+        },
         building: {
-          address: baseAddr || canonicalAddr,
+          address: canonicalAddr || baseAddr,
           road_address: roadAddr || undefined,
+          ...(resolvedRoadCondition ? { road_condition: resolvedRoadCondition } : {}),
           pnu: (doc as any).pnu || ssotObj.pnu,
         },
         externalPoi: externalPoiObj,

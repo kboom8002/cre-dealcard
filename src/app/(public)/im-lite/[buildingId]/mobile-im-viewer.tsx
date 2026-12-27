@@ -2559,6 +2559,7 @@ export function MobileIMViewer({
             )
               .map((sig: any) => {
                 if (
+                  !prebuiltGrades &&
                   hasLocationDemandEvidence &&
                   sig.grade === "확인 필요" &&
                   (sig.key === "commercial" || /배후|상권/.test(String(sig.label || "")))
