@@ -1001,7 +1001,9 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
             if (ci === 0 && !isSummaryRowOf(row)) {
               const fm = text.match(/^\d+F\s*\((\d+~\d+층)\)$/);
               if (fm) text = fm[1];
-              text = text.replace(/^(\d+)\s*F\s*[~～\-–]\s*(\d+)\s*(?:F|층)$/i, '$1~$2층');
+              text = text
+                .replace(/^\d+\s*F\s+(\d+\s*[~～\-–]\s*\d+\s*층)$/i, '$1')
+                .replace(/^(\d+)\s*F\s*[~～\-–]\s*(\d+)\s*(?:F|층)$/i, '$1~$2층');
             }
             if (!isSummaryRowOf(row) && text === '0 (전세)' && HEADERS.includes(RENTROLL_NOTE_HEADER)) {
               return '—';

@@ -516,6 +516,14 @@ export function buildMappedFloorLeasesAndVacancy(params: {
                     : isMergedSecondary
                       ? '통합계약'
                       : '임대중';
+          const rfMonths = Number(
+            r.rentFreeMonthsPerYear ??
+              r.rentFreeMonths ??
+              r.rent_free_months ??
+              prevFl.rent_free_months ??
+              prevFl.rentFreeMonths ??
+              0,
+          );
           return {
             floor: normFloor,
             unit_label: normUnit,
@@ -531,6 +539,7 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             ...(parentContractIdVal ? { parent_contract_id: parentContractIdVal } : {}),
             ...(legalBasisVal ? { legal_basis: legalBasisVal } : {}),
             ...(firstContractVal ? { first_contract_date: firstContractVal } : {}),
+            ...(rfMonths > 0 ? { rent_free_months: rfMonths, rentFreeMonths: rfMonths } : {}),
             deposit_manwon: depMan,
             deposit_krw: depMan * 10000,
             ...(r.depositInputState || r.deposit_input_state

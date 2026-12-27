@@ -2249,14 +2249,14 @@ export function MobileIMViewer({
               className="rounded-xl bg-[#F8FAFC] px-3 py-2 text-sm text-[#334155] leading-snug break-keep [overflow-wrap:anywhere] tabular-nums space-y-0.5"
             >
               {(realBrokerOfficeName || realBrokerRepresentative || realBrokerAssignee) && (
-                <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-2">
-                  <dt className="font-bold text-[#475569]">중개사무소</dt>
+                <div className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-2">
+                  <dt className="font-bold text-[#475569] whitespace-nowrap">사무소</dt>
                   <dd className="font-semibold text-[#0F172A]">
                     {[
                       realBrokerOfficeName,
-                      realBrokerRepresentative ? `대표 ${realBrokerRepresentative}` : "",
+                      realBrokerRepresentative ? `대표\u00A0${realBrokerRepresentative}` : "",
                       realBrokerAssignee && realBrokerAssignee !== realBrokerRepresentative
-                        ? `담당 ${realBrokerAssignee}`
+                        ? `담당\u00A0${realBrokerAssignee}`
                         : "",
                     ]
                       .filter(Boolean)
@@ -2265,16 +2265,24 @@ export function MobileIMViewer({
                 </div>
               )}
               {(realBrokerRegistrationNo || realBrokerPhone) && (
-                <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-2">
-                  <dt className="font-bold text-[#475569]">등록·전화</dt>
-                  <dd className="font-semibold text-[#0F172A]">
-                    {[realBrokerRegistrationNo, realBrokerPhone].filter(Boolean).join(" · ")}
+                <div className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-2">
+                  <dt className="font-bold text-[#475569] whitespace-nowrap">등록·전화</dt>
+                  <dd className="font-semibold text-[#0F172A] flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                    {realBrokerRegistrationNo && (
+                      <span className="whitespace-nowrap">{realBrokerRegistrationNo}</span>
+                    )}
+                    {realBrokerRegistrationNo && realBrokerPhone && (
+                      <span aria-hidden="true" className="text-slate-400">·</span>
+                    )}
+                    {realBrokerPhone && (
+                      <span className="whitespace-nowrap">{realBrokerPhone}</span>
+                    )}
                   </dd>
                 </div>
               )}
               {realBrokerOfficeAddress && (
-                <div className="grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-2">
-                  <dt className="font-bold text-[#475569]">소재지</dt>
+                <div className="grid grid-cols-[3.75rem_minmax(0,1fr)] items-baseline gap-2">
+                  <dt className="font-bold text-[#475569] whitespace-nowrap">소재지</dt>
                   <dd className="font-medium text-[#1E293B]">
                     {realBrokerOfficeAddress.replace(/\s+(\d+(?:-\d+)?)$/, "\u00A0$1")}
                   </dd>

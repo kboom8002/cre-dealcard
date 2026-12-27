@@ -102,8 +102,10 @@ export function KakaoStaticMap({
           rel="noopener noreferrer"
           className="flex-1 min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-white/95 hover:bg-white border border-slate-300 text-[#0F172A] text-sm leading-none font-bold rounded-xl transition-all shadow-sm active:scale-95 whitespace-nowrap"
         >
-          <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded bg-[#03C75A] text-white font-extrabold text-[11px] leading-none shrink-0">
-            N
+          <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded bg-[#03C75A] text-white shrink-0" aria-hidden="true">
+            <svg className="w-2.5 h-2.5" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M3 2h3.1l3.8 6.4V2H13v12H9.9L6.1 7.6V14H3V2z" />
+            </svg>
           </span>
           <span>{effectiveBlind ? "네이버지도 보기" : "네이버 지도"}</span>
         </a>

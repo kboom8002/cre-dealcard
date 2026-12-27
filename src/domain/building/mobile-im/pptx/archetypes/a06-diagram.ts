@@ -611,7 +611,12 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
       let l = cleanMarkdownDeep(stripMarkdown(origLabel)).replace(/^[•·\-*]\s*/, '').trim();
       if (LABEL_SYNONYM_MAP[l]) l = LABEL_SYNONYM_MAP[l];
       let v = cleanMarkdownDeep(stripMarkdown(origValue));
-      v = v.replace(/…|\.{2,}$/g, '').trim();
+      v = L.bindKoreanDisplayTokens(
+        v
+          .replace(/…|\.{2,}$/g, '')
+          .replace(/\s+\)/g, ')')
+          .trim(),
+      );
       return [l, v, ...rest];
     }) as RowEntry[];
 

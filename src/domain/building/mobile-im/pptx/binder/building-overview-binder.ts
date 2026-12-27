@@ -179,6 +179,9 @@ export function bindBuildingOverviewBasicSpecs(
           if (grp === '#준공' && /^\d{4}-01-01$/.test(valStr) && isManualUnverifiedRegister) {
             return [r[0], `${valStr.slice(0, 4)}년`];
           }
+          if (grp === '#건폐용적' && hasMixedZoningParcel && valStr && !valStr.includes('혼재 필지')) {
+            return [r[0], `${valStr}  ※ 혼재 필지 (04면 참조)`];
+          }
           return r;
         });
       // Rule 4: 제원 표에는 제원만 — LLM 이 '**자산 하이라이트**: • …' 같은 서술형 항목을 key-value 로 써서

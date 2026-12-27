@@ -110,14 +110,14 @@ export async function buildA10Closing(input: ArchetypeInput): Promise<ArchetypeO
       fontFace: NUM, fontSize: 14, bold: true, color: circleTextFg, margin: 0,
     });
 
-    // 타이틀 + 설명 (번호 옆에 인라인, 고아 음절 줄바꿈 방지 및 다크 슬라이드 고대비 확보)
+    // 타이틀 + 설명 (번호 옆에 인라인, 1음절 고아 줄바꿈 '니다/령/수' 원천 방지)
     slide.addText(s.title, {
-      x: x + 0.70, y: stepY + 0.08, w: stepW - 0.80, h: 0.27,
-      fontFace: KR, fontSize: isComfort ? 12.6 : 12.2, bold: true, color: primaryFg, margin: 0,
+      x: x + 0.66, y: stepY + 0.08, w: stepW - 0.74, h: 0.27,
+      fontFace: KR, fontSize: isComfort ? 12.6 : 12.0, bold: true, color: primaryFg, margin: 0,
     });
     slide.addText(L.bindKoreanDisplayTokens(s.desc), {
-      x: x + 0.70, y: stepY + 0.36, w: stepW - 0.80, h: 0.34,
-      fontFace: KR, fontSize: isComfort ? 11.0 : 10.6, color: useLightClosing ? C.body : 'CBD5E1', margin: 0, valign: 'top', shrinkText: true,
+      x: x + 0.66, y: stepY + 0.36, w: stepW - 0.74, h: 0.34,
+      fontFace: KR, fontSize: isComfort ? 10.4 : 9.8, color: useLightClosing ? C.body : 'CBD5E1', margin: 0, valign: 'top', shrinkText: true,
     });
 
     // 화살표 (마지막 제외)
