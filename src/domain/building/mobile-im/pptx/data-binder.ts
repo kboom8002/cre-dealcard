@@ -398,7 +398,9 @@ export function bindSectionData(
         const computedRows: [string, string][] = [
           ['공실 현황', vacantSpaces === 0 ? `공실 없음 (${totalSpaces}구획 중 ${occupiedSpaces}구획 임대중)` : `${vacantSpaces}구획 공실 (공실률 ${vacancyRate}%)`],
           ['월 임대료 합계', `${monthlyRent.toLocaleString()}만 원/월`],
-          ['연 임대 수입', `약 ${(annualRent / 10000).toFixed(1)}억 원/년`],
+          ['연 임대 수입', annualRent >= 10_000
+            ? `${Math.floor(annualRent / 10_000).toLocaleString('ko-KR')}억${Math.round(annualRent % 10_000) > 0 ? ` ${Math.round(annualRent % 10_000).toLocaleString('ko-KR')}만` : ''} 원/년`
+            : `${Math.round(annualRent).toLocaleString('ko-KR')}만 원/년`],
           ['임차인 구성', activeLeases.filter((l: any) => l.tenant_name).map((l: any) => `${l.floor} ${l.tenant_name}`).join(', ') || '-'],
         ];
 

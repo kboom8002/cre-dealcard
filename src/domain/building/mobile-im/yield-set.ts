@@ -749,10 +749,12 @@ export function computeRentFreeEffectiveYield(params: {
           (Number(r.rentKrw ?? r.monthly_rent_krw ?? r.rent_krw) || 0) / 10_000,
       ) || 0;
     if (rentMan <= 0) continue;
-    const explicitRf = Number(r.rentFreeMonths ?? r.rent_free_months ?? 0);
+    const explicitRf = Number(
+      r.rentFreeMonths ?? r.rent_free_months ?? r.rentFreeMonthsPerYear ?? 0,
+    );
     let rfMonths = Number.isFinite(explicitRf) && explicitRf > 0 ? explicitRf : 0;
     if (rfMonths <= 0) {
-      const noteBlob = [r.note, r.remarks, r.specialTerms, r.special_terms, r.lease_note]
+      const noteBlob = [r.note, r.memo, r.remark, r.remarks, r.specialTerms, r.special_terms, r.lease_note]
         .filter((v) => typeof v === 'string')
         .join(' ');
       const m =

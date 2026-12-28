@@ -424,7 +424,10 @@ export function buildBasicLandSlideData(params: {
       ? parcels.slice(0, 5).map((p: BrokerParcel, idx: number) => ({
           jibun: hideParcelJibun
             ? `필지 ${idx + 1}`
-            : formatParcelJibun((p as any).jibun || p.pnu, idx),
+            : formatParcelJibun(
+                (p as any).jibun || (p as any).address || (p as any).lot || p.pnu,
+                idx,
+              ),
           jimok: p.landCategory || '-',
           areaText:
             typeof p.areaM2 === 'number' && p.areaM2 > 0
@@ -906,7 +909,11 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
     const pRows: ParcelRowItem[] = d.parcelRows.slice(0, 5);
     const compactParcels = pRows
       .map((r) => {
-        const shortLot = String(r.jibun || '').replace(/^.*?(\d+(?:-\d+)?(?:번지)?)$/, '$1');
+        const rawJ = String(r.jibun || '').trim();
+        const lotMatch = /^필지\s*\d+$/.test(rawJ)
+          ? null
+          : rawJ.match(/((?:산\s*)?\d+(?:-\d+)?(?:번지)?)\s*$/);
+        const shortLot = lotMatch ? lotMatch[1] : rawJ;
         return r.areaText && r.areaText !== '-' ? `${shortLot}(${r.areaText})` : shortLot;
       })
       .join(' · ');

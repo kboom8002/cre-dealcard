@@ -138,11 +138,12 @@ export function bindBuildingStandardSpecsAndPrice(
     const safeHeroAsk = typeof rawHeroAsk === 'string' && !rawHeroAsk.includes('Infinity') && !rawHeroAsk.includes('NaN') ? rawHeroAsk : '';
     const askStr = askFmt(askManwon) || safeHeroAsk;
 
-    // 매각가 테이블 (하단 별도 표)
+    // 매각가 테이블 (하단 별도 표) — VAT 조건은 명시된 경우에만 표기 (ChatGPT P03 Audit F-20)
     if (askStr) {
+      const explicitVat = String(ssotBldg.vat_note ?? input.doc.body?.vatNote ?? '').trim();
       dataMap['building'].priceTable = {
         label: '매매 희망가',
-        value: `${askStr} (VAT 별도)`,
+        value: explicitVat ? `${askStr} (${explicitVat})` : askStr,
       };
 
       // 토지평당가 + 연면적평당가 병기 (VIM-M04 한국 중개인 1순위 검토 지표 · Rule 74 단일 면적 해석기 준수)

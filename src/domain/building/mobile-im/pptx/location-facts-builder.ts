@@ -200,8 +200,9 @@ export function computeLocationFourGrades(params: {
         ? `${firstPeriod}~${lastPeriod} 한국부동산원`
         : '한국부동산원 최근 5년';
     marketBasis = `${shortRegion} 지가 연 ${fmtSignedPct(rate, 2)} (${periodHint})`;
-    if (rate >= 3.0) marketAuto = '우수';
-    else if (rate >= 1.5) marketAuto = '양호';
+    // ChatGPT P03 Audit F-20: 각주 기준(우수: 연 +4.0% 이상)과 등급 임계값을 단일 기준으로 통일
+    if (rate >= 4.0) marketAuto = '우수';
+    else if (rate >= 2.0) marketAuto = '양호';
     else if (rate >= 0) marketAuto = '보통';
     else marketAuto = '보완 필요';
   } else if (cagrVal !== null) {

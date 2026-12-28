@@ -131,12 +131,13 @@ export function resolveDynamicTxWindows(params: {
 }): DynamicTxWindowPlan {
   const anchorYmd = toKstYmd(params.asOfIso);
   if (params.windowMode === "settled_30d") {
+    // ChatGPT P03 Audit F-22: 최근 30일 잠정 창(D-29~D-0)과 확정 30일 창(D-59~D-30)을 1일 공백 없이 연속 정렬
     const provStart = addDaysYmd(anchorYmd, -29);
     const provEndExclusive = addDaysYmd(anchorYmd, 1);
-    const curStart = addDaysYmd(anchorYmd, -60);
-    const curEndExclusive = addDaysYmd(anchorYmd, -30);
+    const curStart = addDaysYmd(anchorYmd, -59);
+    const curEndExclusive = addDaysYmd(anchorYmd, -29);
     const curEndInclusive = addDaysYmd(curEndExclusive, -1);
-    const prevStart = addDaysYmd(anchorYmd, -90);
+    const prevStart = addDaysYmd(anchorYmd, -89);
     const prevEndExclusive = curStart;
     const prevEndInclusive = addDaysYmd(prevEndExclusive, -1);
     return {
@@ -601,7 +602,7 @@ export function buildLiveTrendAnalyses(
       : null;
   const totalPctStr =
     totalPctVal !== null
-      ? `${totalPctVal > 0 ? "+" : ""}${totalPctVal.toFixed(1)}%`
+      ? `${totalPctVal > 0 ? "+" : ""}${totalPctVal.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
       : "비교 불가";
   const isNoData =
     (c1.count === 0 && p1.count === 0) ||
@@ -986,9 +987,13 @@ export function buildLiveTrendAnalyses(
         value:
           prevLandPyDisplay && pyCount === 0
             ? prevLandPyDisplay
-            : ledger2.previousAgg.areaValidCount >= 3 && ledger2.previousAgg.medianPricePerPyungKrw
+            : ledger2.previousAgg.areaValidCount >= 5 && ledger2.previousAgg.medianPricePerPyungKrw
               ? `${Math.round(ledger2.previousAgg.medianPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만 원/평`
-              : "표본 <3건 보류",
+              : ledger2.previousAgg.areaValidCount >= 1 &&
+                  ledger2.previousAgg.minPricePerPyungKrw &&
+                  ledger2.previousAgg.maxPricePerPyungKrw
+                ? `${Math.round(ledger2.previousAgg.minPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만~${Math.round(ledger2.previousAgg.maxPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만 원/평 (${ledger2.previousAgg.areaValidCount}건 범위)`
+                : "거래 없음",
         deltaText:
           prevLandPyDisplay && pyCount === 0
             ? `${prevLabel} 대지 확인 ${prevLandPyCount}건`
@@ -996,48 +1001,83 @@ export function buildLiveTrendAnalyses(
         tone: "neutral",
       },
     ],
-    chartTitle: pyWithheld ? "연면적 확인 표본 건수" : `${chartUnitPrefix} 연면적 평당가 중앙값`,
-    unit: pyWithheld ? "건" : "만 원/평",
-    bars: [
-      {
-        label: prevLabel,
-        totalValue: pyWithheld
-          ? ledger2.previousAgg.areaValidCount
-          : Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000),
-        baseValue: pyWithheld
-          ? ledger2.previousAgg.areaValidCount
-          : Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000),
-        largestValue: 0,
-        displayTotal: pyWithheld
-          ? `${ledger2.previousAgg.areaValidCount}건`
-          : `${Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000).toLocaleString("ko-KR")}만 원`,
-      },
-      {
-        label: curLabel,
-        totalValue: pyWithheld ? ledger2.currentAgg.areaValidCount : (pyManwon ?? 0),
-        baseValue: pyWithheld ? ledger2.currentAgg.areaValidCount : (pyManwon ?? 0),
-        largestValue: 0,
-        displayTotal: pyWithheld
-          ? `${ledger2.currentAgg.areaValidCount}건`
-          : `${(pyManwon ?? 0).toLocaleString("ko-KR")}만 원`,
-      },
+    // ChatGPT P03 Audit F-11 / 헌법 §3: 표본 5건 미만이면 차트·표 어디에도 중앙값을 노출하지 않는다.
+    chartTitle:
+      pyWithheld || pyCount < 5 || ledger2.previousAgg.areaValidCount < 5
+        ? "연면적 확인 표본 건수"
+        : `${chartUnitPrefix} 연면적 평당가 중앙값`,
+    unit: pyWithheld || pyCount < 5 || ledger2.previousAgg.areaValidCount < 5 ? "건" : "만 원/평",
+    bars: (() => {
+      const useCountBars = pyWithheld || pyCount < 5 || ledger2.previousAgg.areaValidCount < 5;
+      return [
+        {
+          label: prevLabel,
+          totalValue: useCountBars
+            ? ledger2.previousAgg.areaValidCount
+            : Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000),
+          baseValue: useCountBars
+            ? ledger2.previousAgg.areaValidCount
+            : Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000),
+          largestValue: 0,
+          displayTotal: useCountBars
+            ? `${ledger2.previousAgg.areaValidCount}건`
+            : `${Math.round((ledger2.previousAgg.medianPricePerPyungKrw ?? 0) / 10_000).toLocaleString("ko-KR")}만 원`,
+        },
+        {
+          label: curLabel,
+          totalValue: useCountBars ? ledger2.currentAgg.areaValidCount : (pyManwon ?? 0),
+          baseValue: useCountBars ? ledger2.currentAgg.areaValidCount : (pyManwon ?? 0),
+          largestValue: 0,
+          displayTotal: useCountBars
+            ? `${ledger2.currentAgg.areaValidCount}건`
+            : `${(pyManwon ?? 0).toLocaleString("ko-KR")}만 원`,
+        },
+      ];
+    })(),
+    tableColumns: [
+      "기간",
+      "유효 표본",
+      pyCount < 5 || ledger2.previousAgg.areaValidCount < 5
+        ? "평당가 (5건 미만 범위)"
+        : "평당가 중앙값",
+      "판정",
     ],
-    tableColumns: ["기간", "유효 표본", "평당가 중앙값", "판정"],
     tableRows: [
       {
         periodLabel: prevTableLabel,
         primaryText: `${ledger2.previousAgg.areaValidCount}건`,
         secondaryText:
-          ledger2.previousAgg.areaValidCount >= 3 && ledger2.previousAgg.medianPricePerPyungKrw
+          ledger2.previousAgg.areaValidCount >= 5 && ledger2.previousAgg.medianPricePerPyungKrw
             ? `${Math.round(ledger2.previousAgg.medianPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만 원/평`
-            : "보류(<3건)",
-        tertiaryText: ledger2.previousAgg.areaValidCount < 3 ? "산출 보류" : "산출 완료",
+            : ledger2.previousAgg.areaValidCount >= 1 &&
+                ledger2.previousAgg.minPricePerPyungKrw &&
+                ledger2.previousAgg.maxPricePerPyungKrw
+              ? `${Math.round(ledger2.previousAgg.minPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만~${Math.round(ledger2.previousAgg.maxPricePerPyungKrw / 10_000).toLocaleString("ko-KR")}만 원/평 (${ledger2.previousAgg.areaValidCount}건 범위)`
+              : "거래 없음",
+        tertiaryText:
+          ledger2.previousAgg.areaValidCount < 3
+            ? "산출 보류"
+            : ledger2.previousAgg.areaValidCount < 5
+              ? "범위 표기(<5건)"
+              : "산출 완료",
       },
       {
         periodLabel: curTableLabel,
         primaryText: `${ledger2.currentAgg.areaValidCount}건`,
-        secondaryText: pyWithheld ? "보류(<3건)" : `${(pyManwon ?? 0).toLocaleString("ko-KR")}만 원/평`,
-        tertiaryText: pyWithheld ? "산출 보류" : pySmallSample ? "소표본 주의(3~6건)" : "정상",
+        secondaryText: pyWithheld
+          ? pyCount === 0
+            ? "거래 없음"
+            : "보류(<3건)"
+          : pyCount < 5 && pyMinManwon && pyMaxManwon
+            ? `${pyMinManwon.toLocaleString("ko-KR")}만~${pyMaxManwon.toLocaleString("ko-KR")}만 원/평 (${pyCount}건 범위)`
+            : `${(pyManwon ?? 0).toLocaleString("ko-KR")}만 원/평`,
+        tertiaryText: pyWithheld
+          ? "산출 보류"
+          : pyCount < 5
+            ? "범위 표기(<5건)"
+            : pySmallSample
+              ? "소표본 주의(5~6건)"
+              : "정상",
       },
     ],
     explanationHeading: pyWithheld ? "가격을 표시하지 않는 이유" : "평당가 해석 시 유의점",

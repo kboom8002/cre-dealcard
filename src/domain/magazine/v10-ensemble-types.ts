@@ -9,6 +9,7 @@ import { isoWeekLabel, previousMonthKst, todayKst } from "@/lib/magazine/kst";
 import type { SpecificNewsChannelId } from "./news-channels";
 import type { AxiosUnitIssue, MonthlyRegionalChart, PostItTone } from "./types";
 import type { MarketDataStripV12 } from "./v11/market-data-strip";
+import type { OutlinkHeadlineV115 } from "./v11/types";
 
 export type V10EnsembleCadence = "daily" | "weekly" | "monthly" | "special";
 
@@ -80,6 +81,7 @@ export interface V10MasterEnsembleRecord {
   monthlyCharts: MonthlyRegionalChart[] | null;
   monthlyDashboard: Record<string, unknown> | null;
   marketDataStrip?: MarketDataStripV12 | null;
+  outlinkHeadlines?: OutlinkHeadlineV115[];
   groundingContext: string;
   qualityStatus: V10QualityStatus;
   s0Violations: number;
@@ -98,6 +100,7 @@ export interface V10AssembledEdition {
   monthlyCharts: MonthlyRegionalChart[];
   monthlyDashboard: Record<string, unknown> | null;
   marketDataStrip?: MarketDataStripV12 | null;
+  outlinkHeadlines?: OutlinkHeadlineV115[];
   meta: {
     assembledFromEnsemble: true;
     ensembleId: string;

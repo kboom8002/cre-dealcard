@@ -112,7 +112,7 @@ export function formatImPublicTitle(
     // Strip parenthesized proper building names like "(웰빙프라자)", "(동아빌딩)" while preserving asset-type hints like "(근생, 58억)"
     masked = masked.replace(/\(\s*([^()]+?)\s*\)/g, (full, inner: string) => {
       const cleanInner = inner.trim();
-      if (/(?:억|만|평|㎡|근생|오피스|사옥|호텔|상가|매각|임대|수익형|개발)/.test(cleanInner)) {
+      if (/(?:억|만|평|㎡|근생|오피스|사옥|호텔|상가|매각|임대|수익형|개발|상호\s*비공개|비공개|무상|렌트프리|전세|공실)/.test(cleanInner)) {
         return full;
       }
       if (/(?:빌딩|프라자|타워|스퀘어|센터|하우스|펠리스|팰리스|호텔|파크|몰|회관|플라자|plaza|tower|building|park)$/i.test(cleanInner) || /^[A-Za-z0-9\s가-힣]{2,14}$/.test(cleanInner)) {

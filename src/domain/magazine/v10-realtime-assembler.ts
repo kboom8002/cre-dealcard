@@ -769,6 +769,7 @@ function assembleV115CleanPassthrough(
     monthlyCharts: ensemble.cadence === "monthly" ? (ensemble.monthlyCharts ?? []) : [],
     monthlyDashboard: ensemble.cadence === "monthly" ? ensemble.monthlyDashboard : null,
     marketDataStrip: ensemble.marketDataStrip ?? null,
+    outlinkHeadlines: ensemble.outlinkHeadlines ?? [],
     meta: {
       assembledFromEnsemble: true,
       ensembleId: ensemble.id,
@@ -1338,6 +1339,8 @@ export function assembleBrokerEditionFromEnsemble(
     dealComments,
     monthlyCharts: ensemble.cadence === "monthly" ? (ensemble.monthlyCharts ?? []) : [],
     monthlyDashboard: syncedMonthlyDashboard,
+    marketDataStrip: ensemble.marketDataStrip ?? null,
+    outlinkHeadlines: ensemble.outlinkHeadlines ?? [],
     meta: {
       assembledFromEnsemble: true,
       ensembleId: ensemble.id,

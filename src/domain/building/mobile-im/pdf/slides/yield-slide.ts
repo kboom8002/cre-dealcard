@@ -439,7 +439,7 @@ export function renderYieldSlide(
                   <small>${vacantCountHtml > 0 ? `${vacantCountHtml}개 호실 · 즉시 입주 가능` : '신규 임차 구성 가능'}</small>
                 </div>`
               : `<div class="yld-sub-box">
-                  <span>매매가 대비 단순 수익률</span>
+                  <span>총수익률</span>
                   <b>${askingPrice > 0 && annualRent > 0 ? `연 ${((annualRent / askingPrice) * 100).toFixed(2)}%` : '-'}</b>
                   <small>보증금 미차감 · 운영비 차감 전</small>
                 </div>`
@@ -575,7 +575,7 @@ export function renderYieldSlide(
           <div style="font-size:13.5px;font-weight:900;color:var(--ink);margin-top:2px;">${esc(data.occupancySummaryValue || `월 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 임대 중`)}</div>
         </div>
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
-          <div style="font-size:11px;color:var(--mute);font-weight:700;">${esc(data.facilitySummaryLabel || (expAnnualKrw > annualRent ? '공실 해소 시 월 증분' : '매매가 대비 단순 수익률'))}</div>
+          <div style="font-size:11px;color:var(--mute);font-weight:700;">${esc(data.facilitySummaryLabel || (expAnnualKrw > annualRent ? '공실 해소 시 월 증분' : '총수익률'))}</div>
           <div style="font-size:13.5px;font-weight:900;color:var(--brassInk);margin-top:2px;">${esc(data.facilitySummaryValue || (expAnnualKrw > annualRent ? `+월 ${(monthlyExpMan - monthlyAsIsMan).toLocaleString('ko-KR')}만 원 (+${deltaPct.toFixed(2)}%p)` : `연 ${grossYieldOnAskPct}% (미차감)`))}</div>
         </div>
         <div style="background:var(--tint);border:1px solid var(--line);border-radius:6px;padding:8px 11px;">
@@ -699,7 +699,7 @@ export function renderYieldSlide(
               isAllVacantNoDeposit
                 ? esc(yieldLabels.vacantCashSub)
                 : !(deltaPct > 0.01) && !data.stabilizedAssumption && annualRent > 0 && netAsIs > 0 && capAsIs > 0
-                  ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ ${isV25Yield ? '실투입액' : '보증금 차감 매입가'} ${(netAsIs / 1e8).toFixed(1)}억 원 = ${capAsIs.toFixed(2)}% (운영비·제세 차감 전)`
+                  ? `연 ${(() => { const m = Math.round(annualRent / 10_000); if (m >= 10_000) { const e = Math.floor(m / 10_000); const r = m % 10_000; return r > 0 ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : `${e.toLocaleString('ko-KR')}억 원`; } return `${m.toLocaleString('ko-KR')}만 원`; })()} ÷ ${isV25Yield ? '실투입액' : '보증금 차감 매입가'} ${(() => { const m = Math.round(netAsIs / 10_000); if (m >= 10_000) { const e = Math.floor(m / 10_000); const r = m % 10_000; return r > 0 ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : `${e.toLocaleString('ko-KR')}억 원`; } return `${m.toLocaleString('ko-KR')}만 원`; })()} = ${capAsIs.toFixed(2)}% (운영비·제세 차감 전)`
                   : esc(cleanAssumption)
             }</div>
           </div>
@@ -720,7 +720,7 @@ export function renderYieldSlide(
                     ? `보증금 0원 기준 매매가 ${askEokBandHtml} 원 투입 · 기대 임대료 별도 산정`
                     : '보증금 0원 기준 매매가 전액 투입 · 기대 임대료 별도 산정')
                 : hasRoneData
-                  ? '임대 현금흐름과 중장기 토지 자본가치 하방 경직성을 동시에 확보'
+                  ? '확정 임대차 현금흐름과 공시지가·인근 실거래 추이를 함께 검토'
                   : `※ 보증금 ${depEokBandHtml} 원은 향후 반환의무가 존속하는 승계 채무 (취득세·금융비용 별도)`
             }</div>
           </div>

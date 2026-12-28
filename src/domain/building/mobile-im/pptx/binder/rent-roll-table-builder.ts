@@ -329,7 +329,7 @@ export function bindRentRollTable(
       const rawFlr = String(l.floor || '').trim();
       const rawUnit = String(l.unit_label || l.unit || '').trim();
       const resolvedFlr = splitFloorAndUnit(rawFlr || rawUnit, rawFlr ? rawUnit : undefined);
-      const hasExplicitFloorPrefix = /^(B\d{1,2}(?!\d)|지하\s*\d{1,2}\s*층|지상|\d{1,2}\s*(?:F|층)|옥탑|옥상|RF|PH)/i.test(rawFlr);
+      const hasExplicitFloorPrefix = /^(B\d{1,2}(?:F)?(?:\s*[~,\-–]\s*\d{1,2})?(?:F|층)?(?!\d)|지하\s*\d{1,2}(?:\s*[~,\-–]\s*\d{1,2})?\s*층|지상|\d{1,2}(?:F|층)?(?:\s*[~,\-–]\s*\d{1,2})?\s*(?:F|층)|옥탑|옥상|RF|PH)/i.test(rawFlr);
       const floor = (!hasExplicitFloorPrefix && resolvedFlr.unitLabel && resolvedFlr.floor !== '-')
         ? resolvedFlr.combinedLabel
         : mergeFloorAndUnitLabel(rawFlr, rawUnit);

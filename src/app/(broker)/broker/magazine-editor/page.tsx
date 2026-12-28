@@ -57,7 +57,12 @@ import {
   NewsletterPreviewBody,
   NewsletterPrimaryActionButton,
 } from "./_components/NewsletterPreviewSlot";
-import { buildNewsletterEditorSyncUnits } from "./_lib/edition-helpers";
+import {
+  buildNewsletterEditorSyncUnits,
+  requestV10AssembledEdition,
+} from "./_lib/edition-helpers";
+import type { MarketDataStripV12 } from "@/domain/magazine/v11/market-data-strip";
+import type { OutlinkHeadlineV115 } from "@/domain/magazine/v11/types";
 import { reconcileManualIssueEdit } from "@/lib/magazine/issue-reconcile";
 import { resolveNewsletterSendDecision } from "./_lib/edition-dispatch";
 import {
@@ -90,6 +95,8 @@ function MagazineEditorWorkspace() {
   const newsletterSearchParams = useSearchParams();
   const s = useNewsletterStudioDraftState();
 
+  const [outlinkHeadlines, setOutlinkHeadlines] = useState<OutlinkHeadlineV115[]>([]);
+  const [marketDataStrip, setMarketDataStrip] = useState<MarketDataStripV12 | null>(null);
   const curation = useNewsletterCurationAndCharts({
     editionId: s.editionId,
     editionGenerationRef: s.editionGenerationRef,
@@ -99,6 +106,8 @@ function MagazineEditorWorkspace() {
     monthlyPairId: s.monthlyPairId, setMonthlyPairId: s.setMonthlyPairId,
     monthlyCharts: s.monthlyCharts, setMonthlyCharts: s.setMonthlyCharts,
     setMonthlyLiveDbAvailable: s.setMonthlyLiveDbAvailable,
+    setOutlinkHeadlines,
+    setMarketDataStrip: setMarketDataStrip as React.Dispatch<React.SetStateAction<Record<string, unknown> | null>>,
     deals: s.deals,
     audienceRole: s.targetSegment === "seller" ? "owner" : "buyer",
     selectedDealIds: s.selectedDealIds, setSelectedDealIds: s.setSelectedDealIds,
@@ -324,6 +333,8 @@ function MagazineEditorWorkspace() {
     briefingBody: s.briefingBody, regionFocus: s.regionFocus,
     marketTemp: s.marketTemp, toneStance: s.toneStance, showMarketTempBadge: s.showMarketTempBadge,
     monthlyRegion: s.monthlyRegion, monthlyPairId: s.monthlyPairId, monthlyCharts: s.monthlyCharts,
+    marketDataStrip: marketDataStrip as Record<string, unknown> | null,
+    outlinkHeadlines,
     deals: s.deals, selectedDealIds: s.selectedDealIds, dealComments: s.dealComments,
     unitIssues: s.unitIssues, preferredRegions: s.preferredRegions, preferredChannels: s.preferredChannels,
     sections: s.sections, isSectionEnabled, targetSegment: s.targetSegment, sendMode: s.sendMode,
@@ -1033,7 +1044,35 @@ function MagazineEditorWorkspace() {
             enabledNewsCount={isSectionEnabled("news_curation") ? s.unitIssues.length : 0}
             briefingEnabled={isSectionEnabled("field_note")} dealsEnabled={isSectionEnabled("featured_deals")}
             newsEnabled={isSectionEnabled("news_curation")} targetSegment={s.targetSegment}
-            onChangeTargetSegment={(nextSeg) => { s.setTargetSegment(nextSeg); s.persistLocalDraft({ targetSegment: nextSeg }); }}
+            onChangeTargetSegment={(nextSeg) => {
+              const prevRole: "buyer" | "owner" = s.targetSegment === "seller" ? "owner" : "buyer";
+              const nextRole: "buyer" | "owner" = nextSeg === "seller" ? "owner" : "buyer";
+              s.setTargetSegment(nextSeg);
+              s.persistLocalDraft({ targetSegment: nextSeg });
+              if (prevRole !== nextRole) {
+                void requestV10AssembledEdition({
+                  cadence: s.cadence,
+                  preferredRegions: s.preferredRegions,
+                  preferredChannels: s.preferredChannels,
+                  toneStance: s.toneStance,
+                  audienceRole: nextRole,
+                }).then((res) => {
+                  if (res.assembled && Array.isArray(res.unitIssues) && res.unitIssues.length > 0) {
+                    s.setUnitIssues(res.unitIssues);
+                    if (res.headline) s.setHeadline(res.headline);
+                    if (res.briefingBody) s.setBriefingBody(res.briefingBody);
+                    if (Array.isArray(res.outlinkHeadlines)) setOutlinkHeadlines(res.outlinkHeadlines);
+                    if (res.marketDataStrip) setMarketDataStrip(res.marketDataStrip as unknown as MarketDataStripV12);
+                    s.persistLocalDraft({
+                      targetSegment: nextSeg,
+                      unitIssues: res.unitIssues,
+                      ...(res.headline ? { headline: res.headline } : {}),
+                      ...(res.briefingBody ? { briefingBody: res.briefingBody } : {}),
+                    });
+                  }
+                });
+              }
+            }}
             sendMode={
               s.subscriberCount > 0 &&
               (selectedAudienceCount === 0 || eligibleAudienceCount === 0) &&
@@ -1147,6 +1186,8 @@ function MagazineEditorWorkspace() {
         cadence={s.cadence}
         monthlyRegion={s.monthlyRegion}
         monthlyCharts={s.monthlyCharts}
+        marketDataStrip={marketDataStrip}
+        outlinkHeadlines={outlinkHeadlines}
         monthlyStatsError={curation.monthlyStatsError}
         formattedPreviewBriefing={formattedPreviewBriefing}
         unitIssues={s.unitIssues}

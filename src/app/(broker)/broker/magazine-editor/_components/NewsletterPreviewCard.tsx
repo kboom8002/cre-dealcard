@@ -16,6 +16,7 @@ import { AxiosGlassIssueCard } from "@/components/magazine/AxiosGlassIssueCard";
 import { MarketDataStripBox } from "@/components/magazine/MarketDataStripBox";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
 import type { MarketDataStripV12 } from "@/domain/magazine/v11/market-data-strip";
+import type { OutlinkHeadlineV115 } from "@/domain/magazine/v11/types";
 import {
   MONTHLY_REGION_PRESETS,
   type MonthlyRegionKey,
@@ -74,6 +75,7 @@ export interface NewsletterPreviewCardProps {
   monthlyRegion: MonthlyRegionKey;
   monthlyCharts: MonthlyRegionalChart[];
   marketDataStrip?: MarketDataStripV12 | null;
+  outlinkHeadlines?: OutlinkHeadlineV115[];
   formattedPreviewBriefing: string;
   unitIssues: AxiosUnitIssue[];
   selectedDeals: AssignableDealItem[];
@@ -110,6 +112,7 @@ export function NewsletterPreviewCard({
   monthlyRegion,
   monthlyCharts,
   marketDataStrip = null,
+  outlinkHeadlines = [],
   formattedPreviewBriefing,
   unitIssues,
   selectedDeals,
@@ -663,6 +666,41 @@ export function NewsletterPreviewCard({
 
       {marketDataStrip && <MarketDataStripBox strip={marketDataStrip} />}
 
+      {Array.isArray(outlinkHeadlines) && outlinkHeadlines.length > 0 && (
+        <section
+          data-testid="preview-outlink-headlines"
+          aria-label="함께 볼 주요 언론 보도"
+          className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800"
+        >
+          <p className="mb-1.5 text-sm font-extrabold text-slate-900">
+            함께 볼 주요 언론 보도
+          </p>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {outlinkHeadlines
+              .filter((item) => item && item.title && /^https?:\/\//i.test(String(item.url ?? "")))
+              .slice(0, 3)
+              .map((item, idx) => (
+                <li key={`${item.url}-${idx}`}>
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-[44px] items-center justify-between gap-2 py-1.5 text-slate-800 hover:text-sky-900"
+                  >
+                    <span className="min-w-0 flex-1 font-medium leading-snug break-keep">
+                      <span className="mr-1.5 font-extrabold text-slate-900">[{item.publisher}]</span>
+                      {item.title}
+                    </span>
+                    <span aria-hidden="true" className="shrink-0 text-sm font-bold text-sky-800">
+                      원문 ↗
+                    </span>
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
+
       {isSectionEnabled("featured_deals") && selectedDeals.length > 0 && (
         <section
           data-testid="preview-featured-deals-section"
@@ -790,7 +828,7 @@ export function NewsletterPreviewCard({
                   : brokerName.trim() || "담당 공인중개사"}
               </h3>
               <span className="rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-sm font-bold text-blue-900">
-                문의 · 상담
+                전화 문의
               </span>
             </div>
             {brokerOffice.trim() && (
@@ -806,11 +844,16 @@ export function NewsletterPreviewCard({
               </p>
             )}
           </div>
-          {brokerPhone.trim() && (
-            <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-extrabold text-emerald-900">
-              전화 {brokerPhone.trim()}
+          <div className="flex flex-wrap items-center gap-2">
+            {brokerPhone.trim() && (
+              <span className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-extrabold text-emerald-900">
+                전화 {brokerPhone.trim()}
+              </span>
+            )}
+            <span className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-800">
+              부동산뉴스 받아보기
             </span>
-          )}
+          </div>
         </div>
         {selectedDeals.length > 0 && (
           <p className="text-sm font-medium text-slate-600 leading-relaxed break-keep">

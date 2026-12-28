@@ -93,6 +93,26 @@ function extractMarketDataStripFromGrounding(raw: unknown): V10MasterEnsembleRec
   return null;
 }
 
+function extractOutlinkHeadlinesFromGrounding(raw: unknown): V10MasterEnsembleRecord["outlinkHeadlines"] {
+  if (typeof raw !== "string" || !raw.trim().startsWith("{")) return [];
+  try {
+    const parsed = JSON.parse(raw) as { outlinkHeadlines?: unknown };
+    if (!Array.isArray(parsed.outlinkHeadlines)) return [];
+    return parsed.outlinkHeadlines.filter(
+      (item): item is NonNullable<V10MasterEnsembleRecord["outlinkHeadlines"]>[number] =>
+        Boolean(
+          item &&
+            typeof item === "object" &&
+            typeof (item as Record<string, unknown>).title === "string" &&
+            typeof (item as Record<string, unknown>).publisher === "string" &&
+            /^https?:\/\//i.test(String((item as Record<string, unknown>).url ?? "")),
+        ),
+    );
+  } catch {
+    return [];
+  }
+}
+
 function mapEnsembleRow(row: Record<string, unknown>): V10MasterEnsembleRecord {
   const groundingContext = String(row.grounding_context ?? "");
   return {
@@ -121,6 +141,7 @@ function mapEnsembleRow(row: Record<string, unknown>): V10MasterEnsembleRecord {
         ? (row.monthly_dashboard as Record<string, unknown>)
         : null,
     marketDataStrip: extractMarketDataStripFromGrounding(groundingContext),
+    outlinkHeadlines: extractOutlinkHeadlinesFromGrounding(groundingContext),
     groundingContext,
     qualityStatus: String(row.quality_status ?? "draft") as V10QualityStatus,
     s0Violations: Number(row.s0_violations ?? 0),

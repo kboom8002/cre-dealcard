@@ -1945,9 +1945,9 @@ export function WorkspaceShell({
                   prefetch={false}
                   data-testid={`workspace-nav-${workspace}`}
                   aria-current="page"
-                  className="inline-flex items-center px-2 py-1.5 min-h-[44px] rounded-md bg-slate-100 border border-[#CBD5E1] text-sm font-bold text-[#0F172A] whitespace-nowrap truncate"
+                  className="inline-flex items-center px-2 py-1.5 min-h-[44px] rounded-md bg-slate-100 border border-[#CBD5E1] text-sm font-bold text-[#0F172A] whitespace-nowrap shrink-0"
                 >
-                  <span className="truncate">
+                  <span>
                     {workspace !== "common"
                       ? WORKSPACE_IDENTITY[workspace]?.label || resolvedEditorTitle
                       : resolvedEditorTitle}
@@ -2730,10 +2730,12 @@ export function WorkspaceShell({
                 <div
                   data-testid="workspace-overflow-extra-actions"
                   className="border-t border-slate-200 pt-2 space-y-1.5"
-                  onClickCapture={(e) => {
+                  onClick={(e) => {
                     const target = e.target as HTMLElement | null;
                     if (target?.closest('[data-close-overflow-menu="true"]')) {
-                      closeTopbarMenu({ restoreFocus: false });
+                      window.setTimeout(() => {
+                        closeTopbarMenu({ restoreFocus: false });
+                      }, 0);
                     }
                   }}
                 >

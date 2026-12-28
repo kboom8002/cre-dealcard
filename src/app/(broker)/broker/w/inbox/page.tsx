@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useMemo, useRef, useCallback, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Archive, Pencil, Trash2 } from "lucide-react";
+import { Archive, Pencil, Trash2, TrendingUp } from "lucide-react";
+import { ContextualMarketTrendsDrawer } from "@/components/workspace/ContextualMarketTrendsDrawer";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { EditorHeaderActionButton } from "@/components/workspace/list/WorkspaceList";
 import {
@@ -433,6 +434,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
 
   // Modals: Bulk Import, New Client, Edit Client, Confirm Delete
   const [bulkImportOpen, setBulkImportOpen] = useState(false);
+  const [trendsDrawerOpen, setTrendsDrawerOpen] = useState(false);
   const [showNewClientModal, setShowNewClientModal] = useState(false);
   const [newClientForm, setNewClientForm] =
     useState<InboxClientFormValues>(INITIAL_CLIENT_FORM);
@@ -3977,7 +3979,32 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
         listTitle="고객 목록"
         editorTitle="고객 응대"
         previewTitle="고객 정보 · 상담 기록"
-        editorHeaderActions={editorHeaderActions}
+        editorHeaderActions={
+          <>
+            <button
+              type="button"
+              data-testid="inbox-open-trends-drawer-btn"
+              onClick={() => setTrendsDrawerOpen(true)}
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-sm font-bold text-[#0F172A] hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <TrendingUp className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>시장동향</span>
+            </button>
+            {editorHeaderActions}
+          </>
+        }
+        compactOverflowActions={
+          <button
+            type="button"
+            data-testid="inbox-overflow-trends-drawer-btn"
+            data-close-overflow-menu="true"
+            onClick={() => setTrendsDrawerOpen(true)}
+            className="flex w-full min-h-[44px] items-center gap-2 rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-sm font-bold text-[#0F172A] hover:bg-slate-50 cursor-pointer"
+          >
+            <TrendingUp className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+            <span>시장동향 서랍 열기</span>
+          </button>
+        }
         listSlot={
           <InboxListColumn
             threads={threads}
@@ -4225,6 +4252,20 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
           setNewClientDialogTitle("신규 고객 등록");
         }}
         onSubmit={handleCreateCustomClient}
+      />
+
+      <ContextualMarketTrendsDrawer
+        open={trendsDrawerOpen}
+        onClose={() => setTrendsDrawerOpen(false)}
+        workspace="inbox"
+        contextHintText={activeThread?.preferredRegion || ""}
+        onInsertFact={(payload) => {
+          void copyText(payload.formattedSnippet);
+          showUndoToast({
+            message: `[${payload.regionLabel} · ${payload.label}] 시황 문구를 복사했습니다.`,
+            variant: "success",
+          });
+        }}
       />
     </>
   );

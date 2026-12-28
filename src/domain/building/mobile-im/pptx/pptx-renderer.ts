@@ -312,9 +312,24 @@ export class MobileImPptxRenderer {
       let enrichment = input.doc.body?.enrichment ?? {} as any;
 
       // D45: 좌표 있지만 지적도 또는 공시지가 미제공 시 자동 enrichment (프로덕션 폴백)
-      const coords = input.doc.body?.coordinates 
+      let coords = input.doc.body?.coordinates 
         ?? input.doc.body?.ssot_summary?.coordinates
         ?? (input.building?.lat && input.building?.lng ? { lat: Number(input.building.lat), lng: Number(input.building.lng) } : undefined);
+      const rawPnuForCentroid = String(
+        input.doc.body?.ssot_summary?.pnu
+        ?? input.doc.body?.pnu
+        ?? input.building?.pnu
+        ?? ''
+      ).trim();
+      if ((!coords?.lat || !coords?.lng) && /^\d{19}$/.test(rawPnuForCentroid)) {
+        try {
+          const { resolveCentroidByPnu } = await import('@/lib/external/vworld-pnu-centroid');
+          const resolvedPt = await resolveCentroidByPnu(rawPnuForCentroid);
+          if (resolvedPt) coords = resolvedPt;
+        } catch {
+          // non-fatal centroid lookup fallback
+        }
+      }
       // 다필지: handler 단계의 지적도는 대표 PNU 1개만 하이라이트하므로, 2필지 이상이면 전 필지 기준으로 재생성한다.
       const multiPnus: string[] = (input.doc.body?.ssot_summary?.pnus ?? input.doc.body?.pnus ?? []) as string[];
       const candidateAddrForParcel = String(

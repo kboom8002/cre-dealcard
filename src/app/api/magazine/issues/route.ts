@@ -94,6 +94,8 @@ const IssueBodySchema = z.object({
   monthlyRegion: z.string().max(40).optional(),
   monthlyPairId: z.string().max(40).optional(),
   monthlyCharts: z.array(z.record(z.string(), z.unknown())).max(6).optional(),
+  marketDataStrip: z.record(z.string(), z.unknown()).nullable().optional(),
+  outlinkHeadlines: z.array(z.record(z.string(), z.unknown())).max(10).optional(),
   preferredRegions: z.array(z.string().max(40)).max(8).optional(),
   preferredChannels: z.array(z.string().max(40)).max(5).optional(),
   sections: z
@@ -926,6 +928,20 @@ export async function POST(request: NextRequest) {
       }),
     );
 
+    const resolvedMarketDataStrip =
+      data.marketDataStrip ??
+      (sanitizedExistingContent.marketDataStrip &&
+      typeof sanitizedExistingContent.marketDataStrip === "object"
+        ? (sanitizedExistingContent.marketDataStrip as Record<string, unknown>)
+        : undefined);
+    const resolvedOutlinkHeadlines =
+      Array.isArray(data.outlinkHeadlines) && data.outlinkHeadlines.length > 0
+        ? data.outlinkHeadlines
+        : Array.isArray(sanitizedExistingContent.outlinkHeadlines) &&
+            sanitizedExistingContent.outlinkHeadlines.length > 0
+          ? (sanitizedExistingContent.outlinkHeadlines as Array<Record<string, unknown>>)
+          : undefined;
+
     const rawContentForNormalize: Record<string, unknown> = {
       ...sanitizedExistingContent,
       engineVersion:
@@ -963,6 +979,8 @@ export async function POST(request: NextRequest) {
       ...(populatedMonthlyCharts.length > 0
         ? { monthlyCharts: populatedMonthlyCharts, monthly_charts: populatedMonthlyCharts }
         : { monthlyCharts: undefined, monthly_charts: undefined }),
+      ...(resolvedMarketDataStrip ? { marketDataStrip: resolvedMarketDataStrip } : {}),
+      ...(resolvedOutlinkHeadlines ? { outlinkHeadlines: resolvedOutlinkHeadlines } : {}),
       ...(newsExplicitlyEnabled && resolvedUnitIssues.length > 0
         ? { unitIssues: resolvedUnitIssues, unit_issues: resolvedUnitIssues }
         : {}),
@@ -1180,6 +1198,8 @@ export async function POST(request: NextRequest) {
       ...(populatedMonthlyCharts.length > 0
         ? { monthlyCharts: populatedMonthlyCharts, monthly_charts: populatedMonthlyCharts }
         : { monthlyCharts: undefined, monthly_charts: undefined }),
+      ...(resolvedMarketDataStrip ? { marketDataStrip: resolvedMarketDataStrip } : {}),
+      ...(resolvedOutlinkHeadlines ? { outlinkHeadlines: resolvedOutlinkHeadlines } : {}),
       ...(newsExplicitlyEnabled && resolvedUnitIssues.length > 0
         ? { unitIssues: resolvedUnitIssues, unit_issues: resolvedUnitIssues }
         : { unitIssues: undefined, unit_issues: undefined }),

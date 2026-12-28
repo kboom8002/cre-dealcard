@@ -389,20 +389,12 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (!isFinite(v) || isNaN(v)) return '0원';
     if (v === 0 && hasExplicitUserNoi) return '0원';
     const man = Math.round(v / 10_000);
-    if (man >= 100_000) {
+    if (man >= 10_000) {
       const eok = Math.floor(man / 10_000);
       const rem = man % 10_000;
       return rem > 0
         ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원`
         : `${eok.toLocaleString('ko-KR')}억 원`;
-    }
-    if (v >= 100_000_000) {
-      const eokRounded = Math.round((v / 100_000_000) * 10) / 10;
-      const isWholeEok = Math.abs(eokRounded - Math.round(eokRounded)) < 1e-6;
-      return `${eokRounded.toLocaleString('ko-KR', {
-        minimumFractionDigits: isWholeEok ? 0 : 1,
-        maximumFractionDigits: isWholeEok ? 0 : 1,
-      })}억 원`;
     }
     return `${man.toLocaleString('ko-KR')}만 원`;
   };
@@ -872,7 +864,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           }
         : askingPrice > 0 && annualRent > 0
           ? {
-              label: '매매가 대비 단순 수익률',
+              label: '총수익률',
               value: `연 ${((annualRent / askingPrice) * 100).toFixed(2)}%`,
               sub: '보증금 미차감 · 운영비 차감 전',
             }
@@ -1111,7 +1103,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         w: innerW,
         h: verticalChartH,
         points: vPoints,
-        title: `${roneSeries.regionName} 연간 지가변동률 최근 ${vPoints.length}개년 (X축=연도)`,
+        title: `${roneSeries.regionName} 연간 지가변동률 최근 ${vPoints.length}개년`,
         sourceText: `※ 출처: 한국부동산원 전국지가변동률조사(${roneSeries.statblId}) 기준`,
       });
     } else if (hasLandHistory && landHistoryPoints.length > 0) {
@@ -1225,7 +1217,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           ? '잔여 공실 호실 신규 임대 완료 시 추가 현금흐름·수익률 상승 여력 보유'
           : monthlyRentMan > 0
             ? (netInvestment > 0 && annualRent > 0 && numCapRate > 0
-                ? `연 ${(annualRent / 1e8).toFixed(2)}억 원 ÷ ${isV25Deck ? '실투입액' : '보증금 차감 매입가'} ${(netInvestment / 1e8).toFixed(1)}억 원 = ${numCapRate.toFixed(2)}% · 운영비·제세 차감 전`
+                ? `연 ${fmtManwon(annualRent)} ÷ ${isV25Deck ? '실투입액' : '보증금 차감 매입가'} ${fmtManwon(netInvestment)} = ${numCapRate.toFixed(2)}% · 운영비·제세 차감 전`
                 : `${isV25Deck ? '보증금 승계 후 실투입액' : '승계 보증금 차감 매입가'} 기준 현행 임대수익 구조`)
             : isFullyVacant
               ? leftBandLabels.vacantCashSub
@@ -1273,7 +1265,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         x: rightBoxX, y: bandY + 0.34, w: rightBoxW, h: 0.28,
         fontFace: KR, fontSize: 12.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
       });
-      slide.addText('임대 현금흐름과 중장기 토지 자본가치 하방 경직성을 동시에 확보', {
+      slide.addText('확정 임대차 현금흐름과 공시지가·인근 실거래 추이를 함께 검토', {
         x: rightBoxX, y: bandY + 0.62, w: rightBoxW, h: 0.24,
         fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
       });

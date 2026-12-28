@@ -325,9 +325,10 @@ export function detectTrendMarketSignals(input: {
   const anchorYmd = toKstYmd(input.asOfIso);
 
   // 1) 확정 30일(D-60..D-31) vs 이전 30일(D-90..D-61) 거래 급증/급감 탐지
-  const curStart = addDaysYmd(anchorYmd, -60);
-  const curEnd = addDaysYmd(anchorYmd, -30);
-  const prevStart = addDaysYmd(anchorYmd, -90);
+  // ChatGPT P03 Audit F-22: 확정 30일 창과 최근 30일 잠정 창(D-29~D-0)을 1일 누락 없이 연속 정렬
+  const curStart = addDaysYmd(anchorYmd, -59);
+  const curEnd = addDaysYmd(anchorYmd, -29);
+  const prevStart = addDaysYmd(anchorYmd, -89);
   const prevEnd = curStart;
   const curAgg = aggregateLedgerWindow({
     rows: input.transactions,
@@ -353,9 +354,9 @@ export function detectTrendMarketSignals(input: {
         kind: "tx_surge",
         regionKey,
         severity: Math.abs(pct) >= 40 ? "high" : "medium",
-        headline: `${regionLabel} 통건물 확정 거래액 ${pct >= 0 ? `+${pct.toFixed(0)}%` : `${pct.toFixed(0)}%`} 변동`,
+        headline: `${regionLabel} 통건물 확정 거래액 ${pct >= 0 ? `+${Math.round(pct).toLocaleString("ko-KR")}%` : `${Math.round(pct).toLocaleString("ko-KR")}%`} 변동`,
         evidenceLine: `확정 30일(${curStart.slice(5)}~${addDaysYmd(curEnd, -1).slice(5)}) ${curAgg.count}건 · ${formatKoreanWonShort(BigInt(Math.round(curAgg.totalKrw)))}`,
-        factValue: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`,
+        factValue: `${pct >= 0 ? "+" : ""}${pct.toLocaleString("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
         periodLabel: "확정 30일",
         sourceAgency: "국토교통부 실거래가",
       });

@@ -2885,7 +2885,7 @@ export function MobileIMViewer({
                     </span>
                   </div>
                   <p className="text-sm text-[#475569] leading-relaxed break-keep">
-                    필지 경계선과 세부 용도지구 지정 내역은 토지이음(eum.go.kr) 지적도 원문으로 대조하실 수 있습니다.
+                    공적장부 필지 경계 미조회 — 소재지 지번 기준 토지이음(eum.go.kr)·지적도 원문 대조 권장
                   </p>
                 </div>
               ) : (
@@ -3197,7 +3197,15 @@ export function MobileIMViewer({
             basicDoc.facts.rent.rentFreeSummary ||
             rentRows.some(
               (r: any) =>
-                Number(r?.rentFreeMonths ?? 0) > 0 || /렌트\s*프리/.test(String(r?.note || "")),
+                Number(
+                  r?.rentFreeMonths ??
+                    r?.rent_free_months ??
+                    r?.rentFreeMonthsPerYear ??
+                    0,
+                ) > 0 ||
+                /렌트\s*프리|무상\s*임대|임대료\s*면제/.test(
+                  `${String(r?.note || "")} ${String(r?.memo || "")} ${String(r?.remark || "")}`,
+                ),
             )) && (() => {
             const rfCompare = computeRentFreeEffectiveYield({
               floorLeases: rentRows,
@@ -3482,7 +3490,7 @@ export function MobileIMViewer({
                   )}
                   {showGrossTotalSub && (
                     <div className="flex justify-between text-sm text-[#475569]">
-                      <span>총수익률 (매매가 기준)</span>
+                      <span>총수익률</span>
                       <span className="font-semibold tabular-nums whitespace-nowrap">
                         {grossTotalYieldPct.toFixed(2)}%
                       </span>
@@ -3505,7 +3513,7 @@ export function MobileIMViewer({
           })()}
 
           {(pricePerPyeongLandWon > 0 || (pricePerPyeongGfaWon > 0 && !/development/i.test(String(basicDoc.posture || "")))) && (
-            <div className="grid grid-cols-2 gap-3 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 gap-3 text-sm">
               {pricePerPyeongLandWon > 0 && (
                 <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                   <span className="text-sm font-semibold text-[#64748B] block">대지 평당가</span>
@@ -3615,7 +3623,15 @@ export function MobileIMViewer({
             basicDoc.facts.rent.rentFreeSummary ||
             rentRows.some(
               (r: any) =>
-                Number(r?.rentFreeMonths ?? 0) > 0 || /렌트\s*프리/.test(String(r?.note || "")),
+                Number(
+                  r?.rentFreeMonths ??
+                    r?.rent_free_months ??
+                    r?.rentFreeMonthsPerYear ??
+                    0,
+                ) > 0 ||
+                /렌트\s*프리|무상\s*임대|임대료\s*면제/.test(
+                  `${String(r?.note || "")} ${String(r?.memo || "")} ${String(r?.remark || "")}`,
+                ),
             )) && (() => {
             const rfCompare = computeRentFreeEffectiveYield({
               floorLeases: rentRows,

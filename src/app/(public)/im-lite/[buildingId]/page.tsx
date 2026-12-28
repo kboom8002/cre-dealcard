@@ -143,9 +143,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const fallbackTitle = "모바일 매물 제안서 | 크리딜";
   const fallbackDesc =
     "승인 전용 모바일 매물 제안서 — 담당 중개사 승인 후 열람하실 수 있습니다.";
+  // ChatGPT P03 Audit F-01: 무토큰(승인 전) IM은 OG 이미지에도 매물 정보(지역·제목·가격대·장점)를 절대 노출하지 않는다.
   const fallbackOgImage =
     denyReason === "token_required"
-      ? `${siteUrl}/api/og/deal/${buildingId}?type=im`
+      ? `${siteUrl}/og-default.png?v=3`
       : `${siteUrl}/og-default.png?v=2`;
 
   return {

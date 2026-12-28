@@ -1918,7 +1918,7 @@ export function SlidePreview({
               {hasRoneSeries
                 ? `한국부동산원 R-ONE 최근 ${ronePoints.length}개년 지가변동률 (%)`
                 : hasRealLandHistory
-                ? `최근 ${rawHistory.length}개년 공시지가 열람 기준 (X축=연도)`
+                ? `최근 ${rawHistory.length}개년 공시지가 열람 기준`
                 : '한국부동산원 R-ONE 권역 지가변동률 추이'}
             </div>
           </div>

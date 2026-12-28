@@ -27,7 +27,7 @@ export interface WorkspaceTabItem {
 export const DEFAULT_WORKSPACE_TABS: WorkspaceTabItem[] =
   MOBILE_BOTTOM_NAV_SERVICE_IDS.map((id) => ({
     id,
-    label: WORKSPACE_IDENTITY[id].shortMobileLabel,
+    label: WORKSPACE_IDENTITY[id].label,
     href: WORKSPACE_IDENTITY[id].href,
     icon: WORKSPACE_IDENTITY[id].icon,
   }));
@@ -67,7 +67,7 @@ export function WorkspaceBottomNav({
   activeTabId,
   className = "",
 }: WorkspaceBottomNavProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
 
   if (hideOnDetail) {
     return null;
@@ -114,7 +114,7 @@ export function WorkspaceBottomNav({
               data-testid={`workspace-tab-${tab.id}`}
               data-active={isActive ? "true" : undefined}
               aria-current={isActive ? "page" : undefined}
-              className={`relative flex-1 flex flex-col items-center justify-center min-h-[53px] min-w-0 overflow-hidden rounded-2xl transition-colors px-1 pt-1.5 pb-1 ${
+              className={`relative flex-1 flex flex-col items-center justify-center min-h-[53px] min-w-0 rounded-2xl transition-colors px-0.5 pt-1.5 pb-1 ${
                 isActive
                   ? activeClass
                   : "text-[#475569] hover:text-[#0F172A] hover:bg-black/[0.04] font-semibold"
@@ -136,7 +136,7 @@ export function WorkspaceBottomNav({
                 )}
               </div>
 
-              <span className="text-[clamp(0.875rem,3.6vw,1.0625rem)] leading-tight tracking-tight text-center whitespace-nowrap mt-1 max-w-full">
+              <span className="text-[14px] leading-tight tracking-tight text-center whitespace-normal break-keep mt-1 max-w-full">
                 {tab.label}
               </span>
             </Link>

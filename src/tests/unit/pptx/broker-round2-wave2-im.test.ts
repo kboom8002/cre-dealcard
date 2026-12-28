@@ -180,7 +180,8 @@ describe('Round 2 Wave 2 — IM 표지·표스타일·렌트롤·입지4등급·
     expect(xml).not.toContain('(추정수익률)');
     expect(xml).toContain('4.50%');
     expect(xml).toContain('대지 평당 매매가');
-    expect(xml).toContain('X축=연도');
+    // ChatGPT P03 Audit F-24 승인: 제작 지시문 '(X축=연도)' 제거 검증
+    expect(xml).not.toContain('X축=연도');
     expect(xml).not.toContain('토지 공시지가 (평당)');
     expect(xml).not.toContain('단순 합산 기대수익률');
 

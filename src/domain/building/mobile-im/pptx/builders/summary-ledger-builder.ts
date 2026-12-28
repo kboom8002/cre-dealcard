@@ -27,15 +27,12 @@ export function buildSummaryComplementaryLedgerRows(
   const compRows: Array<[string, string]> = [];
 
   const fmtLedgerMoney = (manwon: number): string => {
-    if (manwon >= 100_000) {
+    if (manwon >= 10_000) {
       const eok = Math.floor(manwon / 10_000);
       const rem = Math.round(manwon % 10_000);
       return rem > 0
         ? `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원`
         : `${eok.toLocaleString('ko-KR')}억 원`;
-    }
-    if (manwon >= 10_000) {
-      return `${Number((manwon / 10_000).toFixed(1)).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}억 원`;
     }
     return `${Math.round(manwon).toLocaleString('ko-KR')}만 원`;
   };

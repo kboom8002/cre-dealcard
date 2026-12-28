@@ -122,7 +122,7 @@ export function CTALadder({
               })
             }
             className="flex w-full min-w-0"
-            callClassName="w-full min-h-[56px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            callClassName="w-full min-h-[56px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 text-center shadow-sm active:scale-95 cursor-pointer whitespace-normal break-keep"
             renderCallContent={<span>전화로 물어보기</span>}
           />
         ) : (
@@ -130,7 +130,7 @@ export function CTALadder({
             type="button"
             onClick={handleCallPhoneUnavailable}
             data-testid="public-dealcard-call-btn"
-            className="min-h-[56px] w-full min-w-0 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 text-center shadow-sm active:scale-95 cursor-pointer whitespace-normal break-keep"
           >
             <span>전화로 물어보기</span>
           </button>
@@ -152,7 +152,7 @@ export function CTALadder({
             onClick={handleProImRequest}
             data-testid="public-dealcard-im-request-btn"
             data-cta-action={hasImDoc ? "상세 IM 신청하기" : "담당 중개사에게 상세 자료 요청"}
-            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-nowrap"
+            className="min-h-[56px] w-full min-w-0 bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-[max(15px,0.9375rem)] font-extrabold leading-tight py-2.5 px-2.5 rounded-xl transition-all shadow-xs flex items-center justify-center gap-1 text-center active:scale-95 cursor-pointer whitespace-normal break-keep"
           >
             <span>제안서 요청</span>
           </button>

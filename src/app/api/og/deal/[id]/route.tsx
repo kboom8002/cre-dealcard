@@ -206,10 +206,81 @@ export async function GET(
   }
 
   let type: string | null = null;
+  let shareToken: string | null = null;
   try {
-    type = new URL(request.url).searchParams.get("type");
+    const parsedUrl = new URL(request.url);
+    type = parsedUrl.searchParams.get("type");
+    shareToken = parsedUrl.searchParams.get("token")?.trim() || null;
   } catch {
     type = null;
+    shareToken = null;
+  }
+
+  // ChatGPT P03 Audit F-01: 승인 전(유효한 token 없음) IM OG 이미지 요청은 매물 정보 0건의 중립 보호 안내 카드를 반환한다.
+  if (type === "im") {
+    let tokenAllowed = false;
+    if (shareToken) {
+      try {
+        const { verifyShareLinkToken } = await import("@/lib/security/share-link-tokens");
+        const vt = await verifyShareLinkToken({ token: shareToken, buildingId: id });
+        tokenAllowed = Boolean(vt?.valid);
+      } catch {
+        tokenAllowed = false;
+      }
+    }
+    if (!tokenAllowed) {
+      const fontData = await loadOgFonts();
+      const fonts = fontData.fonts.map((f) => ({
+        name: f.name,
+        data: f.data,
+        weight: f.weight,
+        style: f.style,
+      }));
+      const safeText = makeSafeOgText(fontData.glyphs);
+      return new ImageResponse(
+        (
+          <div
+            style={{
+              width: "1200px",
+              height: "630px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              padding: "56px 68px",
+              background: "linear-gradient(135deg, #0F172A 0%, #1E293B 100%)",
+              color: "#FFFFFF",
+              fontFamily: '"Noto Sans KR", sans-serif',
+              boxSizing: "border-box",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", fontSize: 28, fontWeight: 800, color: "#FCD34D" }}>
+              {safeText("전용 열람 링크 필요 · 보호 자료", "PROTECTED DOCUMENT")}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+              <div style={{ fontSize: 54, fontWeight: 900, lineHeight: 1.2, display: "flex" }}>
+                {safeText("모바일 매물 제안서", "Private Mobile IM")}
+              </div>
+              <div style={{ fontSize: 30, fontWeight: 500, color: "#CBD5E1", display: "flex" }}>
+                {safeText("담당 공인중개사의 열람 승인 후 상세 정보를 확인하실 수 있습니다.", "Approval required to view details.")}
+              </div>
+            </div>
+            <div style={{ display: "flex", justifyContent: "space-between", borderTop: "1px solid rgba(148,163,184,0.3)", paddingTop: "22px", fontSize: 24, color: "#94A3B8" }}>
+              <span>{safeText("크리딜 (CREDEAL)", "CREDEAL")}</span>
+              <span>www.credeal.net</span>
+            </div>
+          </div>
+        ),
+        {
+          width: 1200,
+          height: 630,
+          fonts: fonts.length > 0 ? fonts : undefined,
+          headers: {
+            "Cache-Control": "no-store, max-age=0",
+            "X-Robots-Tag": "noindex, nofollow",
+          },
+        }
+      );
+    }
   }
 
   let building: Record<string, any> | null = null;

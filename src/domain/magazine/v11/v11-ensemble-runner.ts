@@ -60,6 +60,11 @@ export function mapPlotsToMonthlyCharts(plots: readonly PlotV11[], regionKey: st
         ? widths(values)
         : [];
 
+    const isRateChart = idx !== 0 || /금리|loan|rate/i.test(String(p.id ?? p.title.text));
+    const maxValForAxis =
+      first.axisCeiling && first.axisCeiling > 0
+        ? first.axisCeiling
+        : Math.max(...values, 0.001);
     return {
       id: p.id ?? `v115-chart-${idx + 1}`,
       regionKey,
@@ -69,18 +74,21 @@ export function mapPlotsToMonthlyCharts(plots: readonly PlotV11[], regionKey: st
       subtitle: p.caption.text,
       authorityLabel: p.authorityLabel ?? "공공 통계 집계",
       asOf: p.asOfLabel ?? "",
-      unit: "",
+      unit: isRateChart ? "%" : "",
       highlightMetric: {
         label: idx === 0 ? "최근 월 통건물 거래" : "기업 신규 대출금리",
-        value: displayValues[displayValues.length - 1] ?? "",
+        value: isRateChart ? (displayValues[0] ?? "") : (displayValues[displayValues.length - 1] ?? ""),
         deltaText: provFlags[provFlags.length - 1] ? "잠정" : "",
         tone: "neutral",
       },
+      // ChatGPT P03 Audit F-10: 막대 폭 비율(widthsPct, 예: 71.43%)을 금리 필드(secondaryValue)에 절대 넣지 않는다.
       series: values.map((v, i) => ({
         label: `${first.points[i] ?? i + 1}${provFlags[i] ? "(잠정)" : ""}`,
         primaryValue: v,
         displayPrimary: displayValues[i] ?? String(v),
-        secondaryValue: normalizedWidths[i],
+        ...(isRateChart
+          ? { barWidthPct: Math.max(0, Math.min(100, (v / maxValForAxis) * 100)) }
+          : { secondaryValue: normalizedWidths[i] }),
       })),
       buyerImplication: p.caption.text,
       sourceMode: "public_db",

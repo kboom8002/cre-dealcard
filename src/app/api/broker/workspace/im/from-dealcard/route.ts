@@ -16,6 +16,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireBroker } from "@/lib/auth-guard";
+import { deriveSecondaryParcelPnu } from "@/lib/external/vworld-pnu-centroid";
 import { resolveAddress } from "@/lib/external/address-resolver";
 import { fetchBuildingRegister } from "@/lib/external/building-register-api";
 import { fetchLandUsePlan } from "@/lib/external/land-use-api";
@@ -252,8 +253,12 @@ export async function POST(req: NextRequest) {
         floorsBelow?: number;
         buildingName?: string;
         mainUsage?: string;
+        zoningDistrict?: string;
       }
     | undefined;
+  const memoExplicitZoning = String(memoExtracted.zoning || "").trim();
+  const memoExplicitBuildingName = String(memoExtracted.buildingName || "").trim();
+  const memoIndicatesOldHouseOrDev = /(?:노후\s*단독주택|단독주택|다가구|철거\s*후\s*신축|신축\s*부지|나대지)/.test(memoText);
   const stationWalkMatch = memoText.match(/([가-힣0-9]+역)\s*(?:도보\s*)?(\d{1,2})\s*분/);
   const memoWalkMinutes = stationWalkMatch ? Number(stationWalkMatch[2]) : 0;
   const memoWalkGrade: "우수" | "양호" | "보통" | "보완 필요" | undefined =
@@ -303,10 +308,18 @@ export async function POST(req: NextRequest) {
             new Promise<[null, null]>((r) => setTimeout(() => r([null, null]), 5500)),
           ]);
 
+          const normZone = (z: string) => z.replace(/\s+/g, "").replace(/지역$/, "");
+          const hasZoningConflict = Boolean(
+            memoExplicitZoning &&
+              landUse?.zoningDistrict?.trim() &&
+              normZone(memoExplicitZoning) !== normZone(landUse.zoningDistrict.trim()),
+          );
+
           if (bldReg) {
             if (bldReg.platArea > 0) registerPlatAreaSqm = Math.round(bldReg.platArea * 100) / 100;
-            // Wave 8B (Policy 1-A): 메모에 명시된 연면적/층수와 건축물대장 조회 결과가 ≥30% 또는 ≥2층
-            // 차이 날 경우, 메모 수치를 초기 기본값으로 유지하고 거짓 '검증필' 배지를 차단한다.
+            // Wave 8B (Policy 1-A) + ChatGPT P03 Audit F-09:
+            // 메모에 명시된 연면적/층수/용도지역/단독주택·신축부지 성격이 건축물대장·토지이용계획과
+            // 충돌할 경우, 메모 값을 초기 기본값으로 유지하고 거짓 '검증필' 배지를 차단한다.
             const hasGfaConflict =
               Boolean(memoExtracted.gfaSqm && memoExtracted.gfaSqm > 0) &&
               bldReg.totalArea > 0 &&
@@ -317,7 +330,15 @@ export async function POST(req: NextRequest) {
               parsedMemoFloorsAbove > 0 &&
               bldReg.floorsAbove > 0 &&
               Math.abs(bldReg.floorsAbove - parsedMemoFloorsAbove) >= 2;
-            const hasRegisterConflict = hasGfaConflict || hasFloorConflict;
+            const regMainPurpose = String(bldReg.mainPurpose || "").trim();
+            const hasUsageConflict = Boolean(
+              memoIndicatesOldHouseOrDev &&
+                regMainPurpose &&
+                /(?:업무시설|오피스|공동주택|근린생활)/.test(regMainPurpose) &&
+                !/(?:단독|다가구)/.test(regMainPurpose),
+            );
+            const hasRegisterConflict =
+              hasGfaConflict || hasFloorConflict || hasZoningConflict || hasUsageConflict;
 
             if (hasRegisterConflict) {
               ledgerApplied = false;
@@ -327,16 +348,16 @@ export async function POST(req: NextRequest) {
                 ...(bldReg.floorsAbove > 0 ? { floorsAbove: bldReg.floorsAbove } : {}),
                 ...(bldReg.floorsBelow > 0 ? { floorsBelow: bldReg.floorsBelow } : {}),
                 ...(bldReg.buildingName?.trim() ? { buildingName: bldReg.buildingName.trim() } : {}),
-                ...(bldReg.mainPurpose?.trim() ? { mainUsage: bldReg.mainPurpose.trim() } : {}),
+                ...(regMainPurpose ? { mainUsage: regMainPurpose } : {}),
+                ...(landUse?.zoningDistrict?.trim() ? { zoningDistrict: landUse.zoningDistrict.trim() } : {}),
               };
               if (memoExtracted.gfaSqm && memoExtracted.gfaSqm > 0) {
                 gfaSqmNum = Math.round(memoExtracted.gfaSqm * 100) / 100;
               }
               if (parsedMemoFloorsAbove > 0) floorsAboveNum = parsedMemoFloorsAbove;
               if (parsedMemoFloorsBelow > 0) floorsBelowNum = parsedMemoFloorsBelow;
-              if (bldReg.buildingName && bldReg.buildingName.trim()) {
-                registerBldName = bldReg.buildingName.trim();
-              }
+              // 충돌 시에는 메모 고유 건물명을 보존하고 타 건물 추정 대장명으로 덮어쓰지 않는다.
+              registerBldName = memoExplicitBuildingName || "";
               registerFloorsRaw = undefined;
             } else {
               ledgerApplied = true;
@@ -355,15 +376,22 @@ export async function POST(req: NextRequest) {
               if (typeof bldReg.elevatorCount === "number" && bldReg.elevatorCount > 0) {
                 elevatorCountNum = bldReg.elevatorCount;
               }
-              if (bldReg.buildingName && bldReg.buildingName.trim()) {
+              if (memoExplicitBuildingName) {
+                registerBldName = memoExplicitBuildingName;
+              } else if (bldReg.buildingName && bldReg.buildingName.trim()) {
                 registerBldName = bldReg.buildingName.trim();
               }
               if (Array.isArray(bldReg.floors) && bldReg.floors.length > 0) {
                 registerFloorsRaw = bldReg.floors;
               }
             }
+          } else if (hasZoningConflict && landUse?.zoningDistrict?.trim()) {
+            ledgerApplied = false;
+            ledgerConflictCandidate = {
+              zoningDistrict: landUse.zoningDistrict.trim(),
+            };
           }
-          if (landUse?.zoningDistrict && landUse.zoningDistrict.trim()) {
+          if (!hasZoningConflict && landUse?.zoningDistrict && landUse.zoningDistrict.trim()) {
             zoningStr = landUse.zoningDistrict.trim();
           }
           if (!landAreaSqmNum && landUse?.landArea && landUse.landArea > 0) {
@@ -576,8 +604,11 @@ export async function POST(req: NextRequest) {
                 ? Math.round(pyeongToM2(areaVal) * 100) / 100
                 : Math.round(areaVal * 100) / 100
               : 0;
+          const subJibun = `${dongPart} ${em[1]}`;
+          const derivedSubPnu = deriveSecondaryParcelPnu(resolvedPnuOut, subJibun);
           extraParcels.push({
-            jibun: `${dongPart} ${em[1]}`,
+            jibun: subJibun,
+            ...(derivedSubPnu ? { pnu: derivedSubPnu } : {}),
             landCategory: em[2] || "대",
             ...(subAreaM2 > 0 ? { areaM2: subAreaM2, areaSqm: subAreaM2 } : {}),
             source: "memo_extracted",
@@ -656,7 +687,24 @@ export async function POST(req: NextRequest) {
     ...(farPctNum ? { farPct: farPctNum } : {}),
     ...(parkingTotalNum !== undefined ? { parkingTotal: parkingTotalNum } : {}),
     ...(elevatorCountNum !== undefined ? { elevatorCount: elevatorCountNum } : {}),
-    ...(registerBldName ? { internalBuildingName: registerBldName } : {}),
+    ...(registerBldName
+      ? {
+          internalBuildingName: registerBldName,
+          properBuildingName: registerBldName,
+          fullName: registerBldName,
+        }
+      : {}),
+    ...(extraParcels.length > 1
+      ? {
+          pnus: Array.from(
+            new Set(
+              [resolvedPnuOut, ...extraParcels.map((p) => String(p.pnu || "").trim())].filter(
+                (p) => /^\d{19}$/.test(p),
+              ),
+            ),
+          ),
+        }
+      : {}),
     ...(sellerContact ? { sellerContact } : {}),
     ...(memoTransportNote ? { transportNote: memoTransportNote } : {}),
     ...(memoWalkGrade

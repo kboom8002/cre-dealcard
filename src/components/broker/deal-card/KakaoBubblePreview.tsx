@@ -635,7 +635,7 @@ export function KakaoBubblePreview({
             {/* 핵심 포인트 */}
             <div className="space-y-2.5">
               <span className="block text-sm font-extrabold text-amber-900 px-0.5">
-                핵심 포인트
+                핵심 투자 포인트
               </span>
 
               {([0, 1, 2] as const).map((idx) => {
@@ -768,7 +768,7 @@ export function KakaoBubblePreview({
             {/* 하단 두 버튼 고정: [전화하기] [상세 제안서(IM) 요청] — 40:60 비례로 390px 1행 고정 */}
             <div
               data-testid="preview-bottom-cta-group"
-              className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 pt-1"
+              className="grid grid-cols-[minmax(0,1.14fr)_minmax(0,1fr)] [[data-font-scale=xlarge]_&]:grid-cols-1 gap-2 pt-1"
             >
               <a
                 href={brokerPhone ? `tel:${brokerPhone.replace(/[^0-9]/g, '')}` : '#call'}
@@ -781,7 +781,7 @@ export function KakaoBubblePreview({
                   }
                 }}
                 data-testid="preview-cta-call-btn"
-                className="min-h-[48px] py-3 px-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-extrabold flex items-center justify-center whitespace-nowrap shadow-sm cursor-pointer"
+                className="min-h-[48px] py-3 px-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1D4ED8] text-sm font-extrabold flex items-center justify-center text-center whitespace-normal break-keep shadow-sm cursor-pointer"
               >
                 <span>전화로 물어보기</span>
               </a>
@@ -793,7 +793,7 @@ export function KakaoBubblePreview({
                     '미리보기 화면입니다 — 실제 고객이 누르면 고객 소통에 제안서 요청이 도착합니다.'
                   )
                 }
-                className="min-h-[48px] py-3 px-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-extrabold flex items-center justify-center whitespace-nowrap shadow-sm cursor-pointer"
+                className="min-h-[48px] py-3 px-2.5 rounded-xl bg-white hover:bg-blue-50 text-[#1D4ED8] border-2 border-[#1D4ED8] text-sm font-extrabold flex items-center justify-center text-center whitespace-normal break-keep shadow-sm cursor-pointer"
               >
                 <span>제안서 요청</span>
               </button>

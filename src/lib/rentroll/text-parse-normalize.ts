@@ -43,7 +43,7 @@ export interface TextParsedRentRoll {
   vacancyPct: number;
 }
 
-const LEASE_STATES = ['임대중', '공실', '자가사용'];
+const LEASE_STATES = ['임대중', '전세', '공실', '자가사용'];
 
 export function normalizeTextParsedRentRoll(parsed: TextParsedRentRoll): TextParsedRentRoll {
   const rows = parsed.floorLeases

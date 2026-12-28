@@ -371,6 +371,8 @@ export function rewriteDealCardBlindPlaceholders(raw: string): string {
     .replace(/OO빌딩|○○빌딩/g, '근생 빌딩')
     .replace(/OO타워|○○타워/g, '업무용 빌딩')
     .replace(/관계자\s*사옥/g, '사옥형 빌딩')
+    .replace(/\s*[/·,]\s*관계자(?=\s*$|[/·,])/g, '')
+    .replace(/\b관계자\b/g, '')
     .replace(/(사옥형\s*빌딩)\s+빌딩/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();

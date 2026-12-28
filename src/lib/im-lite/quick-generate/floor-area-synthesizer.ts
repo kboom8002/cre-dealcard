@@ -323,25 +323,26 @@ export function synthesizeRentRollFloorAreas(params: {
     );
     const fk = normalizeRentFloorKey(String(r.floor || `${idx + 1}F`));
     const unitsOnFloor = Math.max(1, floorUnitCounts.get(fk) || 1);
+    // ChatGPT P03 Audit F-08: 사용자가 직접 입력하거나 대장에 확인된 면적이 없는 계약 행에
+    // 연면적 균등 분할 가짜 면적(예: 187.33㎡)을 확정 면적처럼 찍지 않고 area_sqm_is_proxy로 정직 표시한다.
+    const hasConfirmedArea = explicitM2 > 0 || explicitPy > 0;
     const computedM2 =
       explicitM2 > 0
         ? explicitM2
         : explicitPy > 0
           ? Math.round(pyeongToM2(explicitPy) * 100) / 100
-          : isAuxRow
-            ? 0
-            : Math.round((floorBudgetSqm / unitsOnFloor) * 100) / 100;
+          : 0;
     const computedPy =
       explicitM2 > 0
         ? Math.round(m2ToPyeong(computedM2) * 10) / 10
         : explicitPy > 0
           ? explicitPy
-          : computedM2 > 0
-            ? Math.round(m2ToPyeong(computedM2) * 10) / 10
-            : 0;
+          : 0;
     const contractGroupVal =
       String(r.contract_group ?? r.contractGroup ?? prevFl.contract_group ?? '').trim() || undefined;
-    const isProxyVal = Boolean(r.area_sqm_is_proxy ?? r.areaSqmIsProxy ?? prevFl.area_sqm_is_proxy);
+    const isProxyVal = Boolean(
+      !hasConfirmedArea || r.area_sqm_is_proxy || r.areaSqmIsProxy || prevFl.area_sqm_is_proxy,
+    );
     const legalBasisVal = r.legal_basis ?? r.legalBasis ?? prevFl.legal_basis;
     const firstContractVal =
       String(
@@ -354,7 +355,7 @@ export function synthesizeRentRollFloorAreas(params: {
       areaSqm: computedM2,
       area_pyeong: computedPy,
       areaPyeong: computedPy,
-      ...(isProxyVal ? { area_sqm_is_proxy: true, areaSqmIsProxy: true } : {}),
+      ...(isProxyVal && !isAuxRow ? { area_sqm_is_proxy: true, areaSqmIsProxy: true } : {}),
       ...(contractGroupVal ? { contract_group: contractGroupVal, contractGroup: contractGroupVal } : {}),
       ...(legalBasisVal ? { legal_basis: legalBasisVal, legalBasis: legalBasisVal } : {}),
       ...(firstContractVal

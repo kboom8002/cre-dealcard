@@ -2269,14 +2269,26 @@ export function ensureMemoLeaseConstraintsInPoints(
 
   const depSum = sumMemoDepositAndJeonseManwon(text);
   const depBand = depSum >= 10000 ? formatBandedDeposit(depSum) : "";
+  const hasRentFreeInMemo = /렌트\s*프리|무상\s*임대/.test(text);
   const constraintLine = depBand
-    ? `보증금·전세 ${depBand}, 전세·월세 혼재`
-    : "전세와 월세 계약 혼재";
+    ? hasRentFreeInMemo
+      ? `보증금 ${depBand}·전세 포함·일부 무상임대`
+      : `보증금 ${depBand}, 전세·월세 혼재`
+    : hasRentFreeInMemo
+      ? "전세·월세 혼재, 일부 무상임대"
+      : "전세와 월세 계약 혼재";
   const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
   if (bareScaleIdx >= 0) {
     nextPts[bareScaleIdx] = constraintLine;
   } else {
-    nextPts[2] = constraintLine;
+    const existingRfIdx = nextPts.findIndex((p) => /무상\s*임대|렌트\s*프리/.test(p));
+    if (existingRfIdx >= 0 && hasRentFreeInMemo) {
+      nextPts[existingRfIdx] = nextPts[existingRfIdx].includes("전세")
+        ? nextPts[existingRfIdx]
+        : constraintLine;
+    } else {
+      nextPts[2] = constraintLine;
+    }
   }
   return nextPts;
 }

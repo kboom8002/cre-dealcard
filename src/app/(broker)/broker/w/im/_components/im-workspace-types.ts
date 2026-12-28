@@ -148,6 +148,20 @@ export interface ImListItem {
   brokerExtras?: Record<string, any>;
   brokerExtrasForm?: BrokerExtrasFormState;
   axiosHighlights?: ImAxiosHighlight[];
+  ledgerApplied?: boolean;
+  ledgerConflictCandidate?: {
+    buildingName?: string;
+    mainUsage?: string;
+    mainPurpose?: string;
+    zoningDistrict?: string;
+    platAreaSqm?: number;
+    landAreaSqm?: number;
+    gfaSqm?: number;
+    floorsAbove?: number;
+    floorsBelow?: number;
+    source?: string;
+  } | null;
+  properBuildingName?: string;
   isDirty?: boolean;
   hasUnpublishedEdits?: boolean;
   ownerUserId?: string;
@@ -1750,7 +1764,12 @@ export function buildBasicImSlides(params: {
         {
           id: "09",
           unitId: "im-unit-photos",
-          title: resolvedSlidePolicy.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도",
+          title:
+            photoEntries.length === 0
+              ? "현장 실사 안내"
+              : resolvedSlidePolicy.hideAddressDetail
+                ? "현장 사진"
+                : "현장 사진 및 지적도",
           summary:
             photoEntries.length > 0
               ? allCaptions.length > 0

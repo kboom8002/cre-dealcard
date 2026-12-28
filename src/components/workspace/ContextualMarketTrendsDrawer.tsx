@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { Check, Copy, RotateCcw, TrendingUp, X } from "lucide-react";
 import type { AxiosUnitIssue } from "@/domain/magazine/types";
 import type {
@@ -89,8 +88,8 @@ export interface ContextualMarketTrendsDrawerProps {
   onClose: () => void;
   initialRegionKey?: string | null;
   contextHintText?: string | null;
-  workspace: "magazine" | "im" | "dealcards";
-  onInsertFact: (payload: ContextualTrendInsertPayload) => void;
+  workspace: "magazine" | "im" | "dealcards" | "inbox";
+  onInsertFact?: (payload: ContextualTrendInsertPayload) => void;
   onUndoLastInsert?: (() => void) | null;
   lastInsertedLabel?: string | null;
 }
@@ -168,6 +167,7 @@ export function ContextualMarketTrendsDrawer({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [briefCopied, setBriefCopied] = useState(false);
+  const [isExpandedWidth, setIsExpandedWidth] = useState(false);
 
   const wasOpenRef = useRef(false);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -263,7 +263,7 @@ export function ContextualMarketTrendsDrawer({
       if (!sheet || isFactItemUnavailable(item, Boolean(sheet.synthetic))) return;
       const { sourceCitation, formattedSnippet } = buildFactSnippet(item, sheet.asOf);
       const regionEntry = TREND_DRAWER_REGIONS.find((r) => r.key === selectedRegion);
-      onInsertFact({
+      onInsertFact?.({
         regionKey: selectedRegion,
         regionLabel: sheet.regionLabel || regionEntry?.label || "강남·서초",
         topicKey: item.topicKey,
@@ -312,7 +312,6 @@ export function ContextualMarketTrendsDrawer({
         ...rawItems.filter((it) => it.topicKey === "tx_concentration"),
       ]
     : rawItems;
-  const fullTrendsHref = `/broker/w/trends?region=${encodeURIComponent(selectedRegion)}&dest=${encodeURIComponent(workspace)}`;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" data-testid="contextual-trends-drawer-root">
@@ -327,7 +326,10 @@ export function ContextualMarketTrendsDrawer({
         aria-modal="true"
         aria-label="시장동향 근거 서랍"
         data-testid="contextual-trends-drawer"
-        className="relative z-10 flex h-full w-full max-w-[420px] flex-col bg-white border-l border-[#CBD5E1] shadow-2xl"
+        data-expanded={isExpandedWidth ? "true" : "false"}
+        className={`relative z-10 flex h-full w-full flex-col bg-white border-l border-[#CBD5E1] shadow-2xl transition-[max-width] duration-200 ${
+          isExpandedWidth ? "max-w-[760px]" : "max-w-[420px]"
+        }`}
       >
         <header className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] px-4 py-3 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -446,7 +448,7 @@ export function ContextualMarketTrendsDrawer({
                   : isWithheldSample
                     ? "산출 보류"
                     : isConfirmedZeroTxItem
-                      ? "확정 거래 0건"
+                      ? "거래 없음"
                       : "자료 없음";
                 const isProvisional30d =
                   Boolean((item as { provisional?: boolean }).provisional) ||
@@ -585,13 +587,15 @@ export function ContextualMarketTrendsDrawer({
               )}
             </button>
           )}
-          <Link
-            href={fullTrendsHref}
-            onClick={handleClose}
-            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#1E293B] hover:bg-slate-50"
+          <button
+            type="button"
+            data-testid="trends-drawer-expand-btn"
+            aria-expanded={isExpandedWidth}
+            onClick={() => setIsExpandedWidth((prev) => !prev)}
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-bold text-[#1E293B] hover:bg-slate-50 cursor-pointer"
           >
-            전체 시장동향 보기 ↗
-          </Link>
+            {isExpandedWidth ? "기본 폭으로 줄이기" : "전체 시장동향 펼쳐보기"}
+          </button>
         </footer>
       </aside>
     </div>

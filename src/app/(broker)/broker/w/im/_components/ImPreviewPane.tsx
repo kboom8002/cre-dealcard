@@ -950,6 +950,38 @@ export function ImPreviewPane({
                       : "산출 대기 (임대 내역 확인 중)"}
                   </span>
                 </div>
+                {hasRentFreeEffectiveDiff && (
+                  <div
+                    data-testid="im-preview-effective-rentfree-yield-row"
+                    className="flex justify-between font-bold text-[#047857]"
+                  >
+                    <span>렌트프리 반영 시</span>
+                    <span className="tabular-nums whitespace-nowrap">
+                      {rentFreeSummary.effectiveYieldPct!.toFixed(2)}%
+                    </span>
+                  </div>
+                )}
+                {askingPriceManwon > 0 && askingPriceManwon * 0.4 > 0 && (
+                  <div
+                    data-testid="im-preview-equity-assumption-row"
+                    className="flex justify-between gap-2 text-slate-700 pt-1 border-t border-emerald-200/60"
+                  >
+                    <span>대출 60% 가정 시 필요 자금</span>
+                    <strong className="text-slate-900 tabular-nums whitespace-nowrap">
+                      {(() => {
+                        const eqMan = Math.round(askingPriceManwon * 0.4);
+                        if (eqMan >= 10_000) {
+                          const eok = Math.floor(eqMan / 10_000);
+                          const rem = eqMan % 10_000;
+                          return rem > 0
+                            ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+                            : `${eok.toLocaleString("ko-KR")}억 원`;
+                        }
+                        return `${eqMan.toLocaleString("ko-KR")}만 원`;
+                      })()}
+                    </strong>
+                  </div>
+                )}
                 {hasExpectedRentRoll && expectedYieldPct > 0 && (
                   <>
                     <div className="flex justify-between text-sm text-slate-600 pt-1 border-t border-emerald-200/60">

@@ -71,8 +71,10 @@ export const RENT_ROLL_TEXT_SYSTEM_PROMPT = `당신은 상업용 부동산 렌�
 - "보증금/월세" 형식: 괄호 안 (보증금/월세)
 - 관리비가 명시되지 않으면 mgmt_fee_manwon 필드를 생략 (0 으로 채우지 말 것 — 명시적 "관리비 0/없음"만 0)
 
-## 공실 판별 (중요)
+## 공실 · 전세 · 무상임대 판별 (중요)
 - 입력에 "공실", "비어있음", "vacant" 이 **명시된** 호실만 is_vacant: true, lease_state: "공실"
+- "전세"(예: "4층 디자인스튜디오 전세 4.5억")는 **반드시** lease_state: "전세", is_vacant: false, deposit_manwon: 45000, rent_manwon: 0 으로 분류 (임대중으로 두지 말 것!)
+- "연 N개월 렌트프리" / "무상임대 N개월" 표기가 있으면 **반드시** rent_free_months: N (정수), note: "연 N개월 무상임대" 로 보존
 - 월세 0원/금액 미기재만으로 공실로 판단하지 말 것. 아래는 공실이 **아니다**:
   - 자가사용: "자가", "사옥", "직영", "본사", "오너" 표기 호실 → lease_state: "자가사용", is_vacant: false
   - 통합계약: "○○(통합계약)" 처럼 같은 임차인이 여러 호실/층을 하나의 계약으로 쓰고 금액은 대표 행에만 적힌 후행 호실 → is_vacant: false, lease_state: "임대중", 임차인 상호는 대표 행과 동일하게 tenant_name 에 기재, 통합계약 그룹명이 있으면 contract_group 에 기재
@@ -96,7 +98,7 @@ export const RENT_ROLL_TEXT_SYSTEM_PROMPT = `당신은 상업용 부동산 렌�
       "rent_manwon": 월세(만원),
       "mgmt_fee_manwon": 관리비(만원, 미기재 시 생략),
       "is_vacant": true/false,
-      "lease_state": "임대중" | "공실" | "자가사용",
+      "lease_state": "임대중" | "전세" | "공실" | "자가사용",
       "area_sqm": 임대면적(㎡, 미기재 시 생략),
       "exclusive_area_sqm": 전용면적(㎡, 미기재 시 생략),
       "contract_group": "통합계약 그룹명 (미기재 시 생략)",
@@ -245,10 +247,41 @@ export async function parseRentRollTextWithServerPipeline(params: {
 
     const parsed = JSON.parse(jsonStr);
     const validated = ParseResultSchema.parse(parsed);
+    // ChatGPT P03 Audit F-04/F-05: LLM이 전세나 렌트프리 개월 수를 누락한 경우 원문 줄 대조로 결정론 보정
+    const rawClauses = trimmedText.split(/[\n/;]+/).map((c) => c.trim()).filter(Boolean);
+    const hydratedLeases = validated.floorLeases.map((row) => {
+      const flNorm = String(row.floor || '').replace(/\s+/g, '').replace(/F$/i, '').toUpperCase();
+      const matchedClause = rawClauses.find((c) => {
+        const cNorm = c.replace(/\s+/g, '').toUpperCase();
+        return flNorm && (cNorm.startsWith(`${flNorm}층`) || cNorm.startsWith(`${flNorm}F`));
+      });
+      if (!matchedClause) return row;
+      const next = { ...row };
+      if (/전세/.test(matchedClause) && (!next.rent_manwon || next.rent_manwon === 0)) {
+        next.lease_state = '전세';
+        next.is_vacant = false;
+        next.rent_manwon = 0;
+      }
+      if (!next.rent_free_months) {
+        const rfM = matchedClause.match(
+          /(?:렌트\s*프리|무상\s*임대)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월|(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/i,
+        );
+        if (rfM) {
+          const rfVal = parseFloat(rfM[1] || rfM[2] || '0');
+          if (Number.isFinite(rfVal) && rfVal > 0 && rfVal <= 24) {
+            next.rent_free_months = rfVal;
+            if (!next.note || !/렌트\s*프리|무상\s*임대/.test(next.note)) {
+              next.note = [next.note, `연 ${rfVal}개월 무상임대(렌트프리)`].filter(Boolean).join(' · ');
+            }
+          }
+        }
+      }
+      return next;
+    });
     return {
       ok: true,
       source: "llm",
-      data: normalizeTextParsedRentRoll(validated),
+      data: normalizeTextParsedRentRoll({ ...validated, floorLeases: hydratedLeases }),
     };
   } catch (err: any) {
     log.error("[rent-roll/parse] Error:", err);

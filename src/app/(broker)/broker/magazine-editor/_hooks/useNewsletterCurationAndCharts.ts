@@ -10,6 +10,7 @@ import {
   MONTHLY_REGION_PRESETS,
   type MonthlyRegionKey,
 } from "@/domain/magazine/monthly-stats-charts";
+import type { OutlinkHeadlineV115 } from "@/domain/magazine/v11/types";
 import {
   buildDefaultMonthlyGraphicPair,
   type MonthlyChartPairId,
@@ -83,6 +84,8 @@ export interface UseNewsletterCurationAndChartsParams {
   monthlyCharts: MonthlyRegionalChart[];
   setMonthlyCharts: React.Dispatch<React.SetStateAction<MonthlyRegionalChart[]>>;
   setMonthlyLiveDbAvailable: React.Dispatch<React.SetStateAction<boolean>>;
+  setOutlinkHeadlines?: React.Dispatch<React.SetStateAction<OutlinkHeadlineV115[]>>;
+  setMarketDataStrip?: React.Dispatch<React.SetStateAction<Record<string, unknown> | null>>;
   deals: AssignableDealItem[];
   audienceRole?: "buyer" | "owner";
   selectedDealIds: string[];
@@ -137,6 +140,8 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     setMonthlyPairId,
     setMonthlyCharts,
     setMonthlyLiveDbAvailable,
+    setOutlinkHeadlines,
+    setMarketDataStrip,
     deals,
     audienceRole = "buyer",
     selectedDealIds,
@@ -305,7 +310,12 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
             )
             .slice(0, 2);
           if (validCharts.length > 0) {
+            const activeRegionShortLabel =
+              MONTHLY_REGION_PRESETS.find((r) => r.key === monthlyRegion)?.shortLabel ??
+              monthlyRegion.toUpperCase();
             const enriched = validCharts.map((c) => {
+              const isNationalBok = c.chartType === "bok_loan_rate_cap_spread";
+              const syncedRegionLabel = isNationalBok ? "전국" : activeRegionShortLabel;
               const effectiveStatus =
                 c.completenessStatus ??
                 (String(c.chartType).startsWith("molit_")
@@ -314,6 +324,8 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
               if (effectiveStatus === "missing") {
                 return {
                   ...c,
+                  regionKey: monthlyRegion,
+                  regionLabel: syncedRegionLabel,
                   completenessStatus: "missing" as const,
                   isPlaceholder: true,
                   series: [],
@@ -322,7 +334,12 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
                     "자료를 불러오지 못했습니다. 0건으로 단정하지 않고 미집계 상태로 표시합니다.",
                 };
               }
-              return effectiveStatus ? { ...c, completenessStatus: effectiveStatus } : c;
+              return {
+                ...c,
+                regionKey: monthlyRegion,
+                regionLabel: syncedRegionLabel,
+                ...(effectiveStatus ? { completenessStatus: effectiveStatus } : {}),
+              };
             });
             setMonthlyCharts((prev) => {
               if (prev.some((c) => c.sourceMode === "broker_custom")) return prev;
@@ -354,6 +371,8 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
     isStaleContext,
     setMonthlyCharts,
     setMonthlyLiveDbAvailable,
+    setOutlinkHeadlines,
+    setMarketDataStrip,
   ]);
 
   const handleChangeMonthlyRegion = useCallback(
@@ -830,6 +849,12 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
             }
             if (Array.isArray(v10Fast.monthlyCharts) && v10Fast.monthlyCharts.length > 0) {
               setMonthlyCharts(v10Fast.monthlyCharts);
+            }
+            if (Array.isArray(v10Fast.outlinkHeadlines) && setOutlinkHeadlines) {
+              setOutlinkHeadlines(v10Fast.outlinkHeadlines);
+            }
+            if (v10Fast.marketDataStrip && setMarketDataStrip) {
+              setMarketDataStrip(v10Fast.marketDataStrip);
             }
             return;
           }

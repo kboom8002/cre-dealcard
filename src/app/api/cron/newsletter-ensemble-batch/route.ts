@@ -282,6 +282,7 @@ export async function GET(request: NextRequest) {
                       engine: "v12-3way-consensus",
                       g11BlockCodes,
                       marketDataStrip: v11Res.artifact.draft.marketDataStrip ?? null,
+                      outlinkHeadlines: v11Res.artifact.draft.outlinkHeadlines ?? [],
                     }),
                     quality_status: qualityStatus,
                     s0_violations: s0Violations,

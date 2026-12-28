@@ -736,7 +736,10 @@ export function buildSsotSummaryAndPptxSections(params: {
             : {}),
         }
       : {}),
-    structure: '철근콘크리트구조',
+    structure:
+      (typeof body.structure === 'string' && body.structure.trim()) ||
+      existingSsot?.structure ||
+      '',
     official_land_price_per_sqm: effectiveOfficialLandPriceWonSqm,
     ...(resolvedParcels ? { parcels: resolvedParcels } : {}),
     vacancy_pct: vacancyPct,
@@ -988,7 +991,11 @@ export function buildSsotSummaryAndPptxSections(params: {
       title: '거래 조건 및 실사 체크포인트',
       markdown: [
         `- **명도 및 인도 조건**: ${handoverNote || '현 임대차 승계 또는 잔금 일정 협의 가능'}`,
-        `- **공적장부 정합성**: 건축물대장 및 토지이용계획확인원 기준 면적·용도지역 정합 확인 완료`,
+        `- **공적장부 정합성**: ${
+          body.ledgerApplied === true && !body.ledgerConflictCandidate
+            ? '건축물대장 및 토지이용계획확인원 기준 면적·용도지역 정합 확인 완료'
+            : '중개인 입력 기준 초안 (계약 전 건축물대장·토지이용계획확인원 원본 대조 권장)'
+        }`,
         parkingSpaces > 0 && elevators > 0
           ? `- **시설 및 실사 체크**: 주차 ${parkingSpaces}대 · 승강기 ${elevators}대 설비 확보 (현장 실사 시 작동·정기검사 이력 점검)`
           : parkingSpaces > 0

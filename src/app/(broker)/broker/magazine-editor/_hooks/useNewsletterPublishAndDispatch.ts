@@ -168,6 +168,13 @@ export interface UseNewsletterPublishAndDispatchParams {
   monthlyRegion: MonthlyRegionKey;
   monthlyPairId: MonthlyChartPairId;
   monthlyCharts: MonthlyRegionalChart[];
+  marketDataStrip?: Record<string, unknown> | null;
+  outlinkHeadlines?: Array<{
+    title: string;
+    publisher: string;
+    publishedAtYmd?: string;
+    url: string;
+  }>;
   deals: AssignableDealItem[];
   selectedDealIds: string[];
   dealComments: Record<string, string>;
@@ -268,6 +275,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
     monthlyRegion,
     monthlyPairId,
     monthlyCharts,
+    marketDataStrip,
+    outlinkHeadlines,
     deals,
     selectedDealIds,
     dealComments,
@@ -712,6 +721,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             monthlyRegion,
             monthlyPairId,
             populatedMonthlyCharts,
+            marketDataStrip,
+            outlinkHeadlines,
             selectedDealIds,
             selectedDealSnapshots,
             dealComments,
@@ -754,6 +765,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             monthlyRegion,
             monthlyPairId,
             populatedMonthlyCharts,
+            marketDataStrip,
+            outlinkHeadlines,
             selectedDealIds,
             dealComments,
             preferredRegions,
@@ -848,6 +861,8 @@ export function useNewsletterPublishAndDispatch(p: UseNewsletterPublishAndDispat
             monthlyRegion,
             monthlyPairId,
             populatedMonthlyCharts,
+            marketDataStrip,
+            outlinkHeadlines,
             selectedDealIds,
             dealComments,
             unitIssues,

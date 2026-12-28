@@ -44,6 +44,7 @@ const CORE_VITEST_FILES = [
   "src/tests/qa/phase2-inline-preview-edit.test.tsx",
   "src/tests/qa/phase3-flywheel-digest.test.ts",
   "src/tests/qa/claude-clickthrough-24findings.test.tsx",
+  "src/tests/qa/chatgpt-p03-clickthrough-24findings.test.tsx",
   "src/tests/r22/r22-trends-ui-u01-u12.test.tsx",
 ];
 

@@ -12,6 +12,7 @@ export function mapTextParsedFloorLeasesToRentRollRows(
       Boolean(fl.is_vacant) || fl.lease_state === "공실" || fl.tenant_type === "공실";
     const isOwner = !isVac && (fl.lease_state === "자가사용" || fl.lease_state === "자가");
     const isFree = !isVac && (fl.lease_state === "무상임대" || fl.lease_state === "무상");
+    const isJeonse = !isVac && !isOwner && fl.lease_state === "전세";
     const isMerged =
       !isVac &&
       (fl.lease_state === "통합계약" || fl.lease_state === "다른 호실 통합계약");
@@ -22,6 +23,8 @@ export function mapTextParsedFloorLeasesToRentRollRows(
       ? "vacant"
       : isOwner
       ? "owner"
+      : isJeonse
+      ? "jeonse"
       : isFree
       ? "free"
       : isMerged
@@ -45,6 +48,16 @@ export function mapTextParsedFloorLeasesToRentRollRows(
     const firstContractStr =
       fl.first_contract_date != null ? String(fl.first_contract_date).trim() : "";
     const isProxyArea = Boolean(fl.area_sqm_is_proxy ?? fl.areaSqmIsProxy);
+    const rfMonthsNum = Number(fl.rent_free_months ?? fl.rentFreeMonths ?? 0);
+    const rfFromNote =
+      !Number.isFinite(rfMonthsNum) || rfMonthsNum <= 0
+        ? (() => {
+            const m = noteStr.match(
+              /(?:렌트\s*프리|무상\s*임대)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월|(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/i,
+            );
+            return m ? parseFloat(m[1] || m[2] || "0") : 0;
+          })()
+        : rfMonthsNum;
 
     return {
       id: `rr-${idPrefix}-${Date.now()}-${idx}`,
@@ -58,8 +71,12 @@ export function mapTextParsedFloorLeasesToRentRollRows(
       ...(contractGroupStr ? { contractGroup: contractGroupStr } : {}),
       ...(legalBasisStr ? { legalBasis: legalBasisStr } : {}),
       ...(firstContractStr ? { firstContractDate: firstContractStr } : {}),
+      ...(Number.isFinite(rfFromNote) && rfFromNote > 0
+        ? { rentFreeMonths: rfFromNote, rentFreeMonthsPerYear: rfFromNote }
+        : {}),
       depositManwon: Number(fl.deposit_manwon) || 0,
-      monthlyRentManwon: isVac ? 0 : Number(fl.rent_manwon) || 0,
+      monthlyRentManwon: isVac || isJeonse ? 0 : Number(fl.rent_manwon) || 0,
+      ...(isJeonse ? { monthlyRentInputState: "entered" as const } : {}),
       maintenanceManwon: isVac ? 0 : Number(fl.mgmt_fee_manwon) || 0,
       leaseExpiry: rawExpiry,
       normalizedExpiry: parsedExp.normalized,

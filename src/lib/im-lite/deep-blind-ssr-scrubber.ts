@@ -334,14 +334,26 @@ function collectDenyTokens(
   }
 }
 
-function rewriteCadastralUrl(raw: string, buildingId: string): string {
-  if (UUID_RE.test(buildingId)) {
-    return `/api/public/map/cadastral?buildingId=${encodeURIComponent(buildingId)}`;
-  }
-  return raw
-    .replace(/([?&])(?:pnu|pnus|lat|lng|latitude|longitude)=[^&]*&?/gi, '$1')
-    .replace(/[?&]+$/, '')
-    .replace(/\?&/, '?');
+function formatBlindAreaBandFromSqm(rawSqm: number): string {
+  const py = rawSqm / 3.305785;
+  if (!Number.isFinite(py) || py <= 0) return '면적 협의';
+  if (py < 50) return '50평 미만';
+  if (py < 100) return '50~100평';
+  if (py < 150) return '100~150평';
+  if (py < 200) return '150~200평';
+  const low = Math.floor(py / 100) * 100;
+  return `${low.toLocaleString('ko-KR')}~${(low + 100).toLocaleString('ko-KR')}평`;
+}
+
+function bandExactAreaTokensInText(text: string): string {
+  return text.replace(
+    /([\d,]+(?:\.\d+)?)\s*(?:㎡|m2|m²)(?:\s*\(\s*(?:약\s*)?[\d,]+(?:\.\d+)?\s*평\s*\))?/gi,
+    (_m, numRaw: string) => {
+      const sqm = parseFloat(String(numRaw).replace(/,/g, ''));
+      if (!Number.isFinite(sqm) || sqm < 20) return _m;
+      return `약 ${formatBlindAreaBandFromSqm(sqm)}`;
+    },
+  );
 }
 
 function scrubStringValue(
@@ -361,7 +373,7 @@ function scrubStringValue(
   const hideTenant = dp.hideTenantNames;
   const replacementForDenyToken = (tok: string): string => {
     if (KOREAN_PHONE_RE.test(tok)) return '비공개';
-    if (tenantDenySet.has(tok)) return '상호 비공개';
+    if (tenantDenySet.has(tok)) return '임차인(상호 비공개)';
     return '빌딩';
   };
 
@@ -469,6 +481,11 @@ function scrubStringValue(
     next = next.replace(PNU_19_RE, '');
   }
 
+  // ChatGPT P03 Audit F-15: 동까지만 비공개 시 표지·개요·토지 전 섹션의 정밀 면적을 동일 구간 면적으로 통일한다.
+  if (hideAddr) {
+    next = bandExactAreaTokensInText(next);
+  }
+
   for (const tok of denyTokens) {
     if (!tok || brokerSafeTokens.includes(tok)) continue;
     next = next.replace(new RegExp(escapeRegExp(tok), 'g'), replacementForDenyToken(tok));
@@ -478,11 +495,17 @@ function scrubStringValue(
   }
   next = next
     .replace(/빌딩(?:\s+빌딩)+/g, '빌딩')
+    .replace(/임차인\(상호 비공개\)(?:\s+임차인\(상호 비공개\))+/g, '임차인(상호 비공개)')
     .replace(/상호 비공개(?:\s+상호 비공개)+/g, '상호 비공개')
-    .replace(/상호 비공개이(?=\s|$|[.,])/g, '상호 비공개가')
-    .replace(/상호 비공개은(?=\s|$|[.,])/g, '상호 비공개는')
-    .replace(/상호 비공개을(?=\s|$|[.,])/g, '상호 비공개를')
-    .replace(/상호 비공개과(?=\s|$|[.,])/g, '상호 비공개와')
+    .replace(/임차인\(상호 비공개\)가(?=\s|$|[.,])/g, '임차인(상호 비공개)이')
+    .replace(/임차인\(상호 비공개\)는(?=\s|$|[.,])/g, '임차인(상호 비공개)은')
+    .replace(/임차인\(상호 비공개\)를(?=\s|$|[.,])/g, '임차인(상호 비공개)을')
+    .replace(/임차인\(상호 비공개\)와(?=\s|$|[.,])/g, '임차인(상호 비공개)과')
+    .replace(/상호 비공개가(?=\s|$|[.,])/g, '임차인(상호 비공개)이')
+    .replace(/상호 비공개는(?=\s|$|[.,])/g, '임차인(상호 비공개)은')
+    .replace(/상호 비공개를(?=\s|$|[.,])/g, '임차인(상호 비공개)을')
+    .replace(/상호 비공개와(?=\s|$|[.,])/g, '임차인(상호 비공개)과')
+    .replace(/상호 비공개이(?=\s|$|[.,])/g, '임차인(상호 비공개)이')
     .replace(/빌딩가(?=\s|$|[.,])/g, '빌딩이')
     .replace(/빌딩는(?=\s|$|[.,])/g, '빌딩은')
     .replace(/빌딩를(?=\s|$|[.,])/g, '빌딩을')

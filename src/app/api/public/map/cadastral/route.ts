@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchCadastralMapImage, isVWorldMaintenanceActive } from '@/lib/external/vworld-wms-cadastral';
 import {
-  getVWorldApiKey,
-  getVWorldDomain,
-  getVWorldReferer,
-} from '@/lib/external/vworld-config';
+  deriveSecondaryParcelPnu,
+  isValidKoreanCoord,
+  resolveCentroidByPnu,
+} from '@/lib/external/vworld-pnu-centroid';
+import { extractImDisclosurePolicyFromBody } from '@/domain/building/mobile-im/disclosure-policy';
 import { checkRateLimit } from '@/lib/rate-limiter';
 import { clientIp, isFirstPartyMapRequest } from '@/lib/security/public-map-guard';
 
@@ -15,88 +16,6 @@ export const dynamic = 'force-dynamic';
 const MAP_RATE_LIMIT_PER_MINUTE = 60;
 
 const PNU_RE = /^\d{19}$/;
-
-function isValidKoreanCoord(lat: number, lng: number): boolean {
-  return (
-    Number.isFinite(lat) &&
-    Number.isFinite(lng) &&
-    lat >= 33 &&
-    lat <= 43 &&
-    lng >= 124 &&
-    lng <= 132
-  );
-}
-
-/**
- * Resolve WGS84 centroid for a 19-digit PNU via V-World Data API when lat/lng
- * query parameters are omitted.
- */
-async function resolveCentroidByPnu(
-  pnu: string,
-): Promise<{ lat: number; lng: number } | null> {
-  const apiKey = getVWorldApiKey();
-  if (!apiKey) return null;
-
-  const isBonbun = pnu.slice(15) === '0000';
-  const layerOrder = isBonbun
-    ? ['LP_PA_CBND_BONBUN', 'LP_PA_CBND_BUBUN']
-    : ['LP_PA_CBND_BUBUN', 'LP_PA_CBND_BONBUN'];
-  const domain = getVWorldDomain();
-  const referer = getVWorldReferer();
-
-  for (const layer of layerOrder) {
-    try {
-      const url =
-        `https://api.vworld.kr/req/data?service=data&request=GetFeature` +
-        `&data=${layer}&key=${apiKey}&domain=${encodeURIComponent(domain)}` +
-        `&format=json&geometry=true&attribute=true&crs=EPSG:4326` +
-        `&attrFilter=pnu:=:${pnu}`;
-      const res = await fetch(url, {
-        headers: { Referer: referer },
-        signal: AbortSignal.timeout(7_000),
-      });
-      if (!res.ok) continue;
-      const json = await res.json().catch(() => null);
-      const features = json?.response?.result?.featureCollection?.features;
-      if (!Array.isArray(features) || features.length === 0) continue;
-
-      let sumLng = 0;
-      let sumLat = 0;
-      let count = 0;
-      for (const feat of features) {
-        const geom = feat?.geometry;
-        const ring: unknown =
-          geom?.type === 'Polygon'
-            ? geom.coordinates?.[0]
-            : geom?.type === 'MultiPolygon'
-              ? geom.coordinates?.[0]?.[0]
-              : null;
-        if (!Array.isArray(ring)) continue;
-        for (const pt of ring) {
-          if (
-            Array.isArray(pt) &&
-            Number.isFinite(pt[0]) &&
-            Number.isFinite(pt[1])
-          ) {
-            sumLng += Number(pt[0]);
-            sumLat += Number(pt[1]);
-            count += 1;
-          }
-        }
-      }
-      if (count > 0) {
-        const lat = sumLat / count;
-        const lng = sumLng / count;
-        if (isValidKoreanCoord(lat, lng)) {
-          return { lat, lng };
-        }
-      }
-    } catch {
-      // ignore and fall through to next layer
-    }
-  }
-  return null;
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -122,6 +41,7 @@ export async function GET(request: NextRequest) {
 
     const sp = request.nextUrl.searchParams;
     let rawPnu = (sp.get('pnu') || '').trim();
+    const derivedSecondaryPnus: string[] = [];
     const rawBuildingId = (sp.get('buildingId') || '').trim();
     if (
       !PNU_RE.test(rawPnu) &&
@@ -132,18 +52,64 @@ export async function GET(request: NextRequest) {
       const isUuidId =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawBuildingId);
       if (isUuidId) {
-        const { data: bldRow } = await svc
-          .from('buildings')
-          .select('pnu, layers')
-          .eq('id', rawBuildingId)
+        const { data: wsRow } = await svc
+          .from('workspace_items')
+          .select('published_snapshot, draft_payload')
+          .eq('building_id', rawBuildingId)
+          .eq('kind', 'im')
+          .order('updated_at', { ascending: false })
+          .limit(1)
           .maybeSingle();
-        const bldPnu =
-          (typeof (bldRow as any)?.pnu === 'string' && (bldRow as any).pnu.trim()) ||
-          (typeof (bldRow as any)?.layers?.location?.pnu === 'string' &&
-            (bldRow as any).layers.location.pnu.trim()) ||
-          '';
-        if (PNU_RE.test(bldPnu)) {
-          rawPnu = bldPnu;
+        const wsPayload = ((wsRow as any)?.published_snapshot ??
+          (wsRow as any)?.draft_payload ??
+          null) as Record<string, any> | null;
+        if (wsPayload) {
+          const dp = extractImDisclosurePolicyFromBody(wsPayload);
+          if (dp.hideAddressDetail) {
+            return new NextResponse(null, {
+              status: 204,
+              headers: {
+                'Cache-Control': 'no-store',
+                'X-Cadastral-Status': 'blind-policy',
+              },
+            });
+          }
+          const wsPnu = String(
+            wsPayload.pnu ?? wsPayload.ssot_summary?.pnu ?? wsPayload.enrichment?.pnu ?? '',
+          ).trim();
+          if (PNU_RE.test(wsPnu)) {
+            rawPnu = wsPnu;
+          }
+          const wsParcels = Array.isArray(wsPayload.parcels)
+            ? wsPayload.parcels
+            : Array.isArray(wsPayload.ssot_summary?.parcels)
+              ? wsPayload.ssot_summary.parcels
+              : [];
+          if (PNU_RE.test(rawPnu)) {
+            for (const p of wsParcels) {
+              const pPnu = typeof p?.pnu === 'string' && PNU_RE.test(p.pnu.trim())
+                ? p.pnu.trim()
+                : deriveSecondaryParcelPnu(rawPnu, p?.jibun || p?.address || '');
+              if (pPnu && pPnu !== rawPnu && !derivedSecondaryPnus.includes(pPnu)) {
+                derivedSecondaryPnus.push(pPnu);
+              }
+            }
+          }
+        }
+
+        if (!PNU_RE.test(rawPnu)) {
+          const { data: bldRow } = await svc
+            .from('buildings')
+            .select('layers')
+            .eq('id', rawBuildingId)
+            .maybeSingle();
+          const bldPnu =
+            (typeof (bldRow as any)?.layers?.location?.pnu === 'string' &&
+              (bldRow as any).layers.location.pnu.trim()) ||
+            '';
+          if (PNU_RE.test(bldPnu)) {
+            rawPnu = bldPnu;
+          }
         }
       }
       if (!PNU_RE.test(rawPnu)) {
@@ -184,16 +150,17 @@ export async function GET(request: NextRequest) {
     }
 
     const rawPnusParam = (sp.get('pnus') || '').trim();
-    const additionalPnus = rawPnusParam
-      ? Array.from(
-          new Set(
-            rawPnusParam
+    const additionalPnus = Array.from(
+      new Set([
+        ...(rawPnusParam
+          ? rawPnusParam
               .split(',')
               .map((s) => s.trim())
-              .filter((s) => PNU_RE.test(s) && s !== rawPnu),
-          ),
-        ).slice(0, 5)
-      : [];
+              .filter((s) => PNU_RE.test(s) && s !== rawPnu)
+          : []),
+        ...derivedSecondaryPnus,
+      ]),
+    ).slice(0, 5);
 
     const rawLat = sp.get('lat');
     const rawLng = sp.get('lng');

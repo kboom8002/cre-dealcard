@@ -1100,9 +1100,9 @@ export function NewsletterContentStepPanel({
           type="button"
           data-testid="next-to-send-btn"
           onClick={onNextToSend}
-          className="inline-flex min-h-[56px] items-center gap-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-2.5 text-base font-bold text-white transition cursor-pointer"
+          className="hidden lg:inline-flex min-h-[56px] items-center gap-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-2.5 text-base font-bold text-white transition cursor-pointer"
         >
-          <span>다음: 보내기</span>
+          <span>다음: 공유 준비</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>

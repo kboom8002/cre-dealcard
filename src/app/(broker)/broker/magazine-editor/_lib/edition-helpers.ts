@@ -21,6 +21,7 @@ import type {
   MonthlyRegionalChart,
 } from "@/domain/magazine/types";
 import type { V10AlternativeCombo } from "@/domain/magazine/v10-alternative-combos";
+import type { OutlinkHeadlineV115 } from "@/domain/magazine/v11/types";
 import { todayKst } from "@/lib/magazine/kst";
 import {
   deriveCadenceIssueMeta,
@@ -571,6 +572,8 @@ export async function requestV10AssembledEdition(params: {
   briefingBody?: string;
   unitIssues?: AxiosUnitIssue[];
   monthlyCharts?: MonthlyRegionalChart[];
+  marketDataStrip?: Record<string, unknown> | null;
+  outlinkHeadlines?: OutlinkHeadlineV115[];
   reason?: string;
   alternatives?: V10AlternativeCombo[];
 }> {
@@ -602,6 +605,8 @@ export async function requestV10AssembledEdition(params: {
         briefingBody?: string;
         unitIssues?: AxiosUnitIssue[];
         monthlyCharts?: MonthlyRegionalChart[];
+        marketDataStrip?: Record<string, unknown> | null;
+        outlinkHeadlines?: OutlinkHeadlineV115[];
       };
     } | null;
     if (res.ok && json?.ok && json.assembled && json.edition?.unitIssues?.length) {
@@ -616,6 +621,10 @@ export async function requestV10AssembledEdition(params: {
         monthlyCharts: Array.isArray(json.edition.monthlyCharts)
           ? json.edition.monthlyCharts
           : undefined,
+        ...(json.edition.marketDataStrip ? { marketDataStrip: json.edition.marketDataStrip } : {}),
+        ...(Array.isArray(json.edition.outlinkHeadlines) && json.edition.outlinkHeadlines.length > 0
+          ? { outlinkHeadlines: json.edition.outlinkHeadlines }
+          : {}),
       };
     }
     if (res.ok && json?.ok && json.assembled === false && json.reason === "NO_VERIFIED_ENSEMBLE") {
@@ -651,6 +660,8 @@ export async function requestAiNewsClusterIssues(params: {
   alternativeHeadlines?: string[];
   briefingBody?: string;
   monthlyCharts?: MonthlyRegionalChart[];
+  marketDataStrip?: Record<string, unknown> | null;
+  outlinkHeadlines?: OutlinkHeadlineV115[];
   /** 미검증 조합 정책(옵션 3): 검증본이 없어 원고를 바꾸지 않았을 때 설정된다. */
   blockedReason?: "NO_VERIFIED_ENSEMBLE";
   alternatives?: V10AlternativeCombo[];
@@ -675,6 +686,8 @@ export async function requestAiNewsClusterIssues(params: {
       ...(v10Fast.alternativeHeadlines ? { alternativeHeadlines: v10Fast.alternativeHeadlines } : {}),
       ...(v10Fast.briefingBody ? { briefingBody: v10Fast.briefingBody } : {}),
       ...(v10Fast.monthlyCharts?.length ? { monthlyCharts: v10Fast.monthlyCharts } : {}),
+      ...(v10Fast.marketDataStrip ? { marketDataStrip: v10Fast.marketDataStrip } : {}),
+      ...(v10Fast.outlinkHeadlines?.length ? { outlinkHeadlines: v10Fast.outlinkHeadlines } : {}),
     };
   }
   // 검증 파이프라인이 켜져 있는데 요청 조합만 검증본이 없으면, 미검증 실시간 생성·규칙 클러스터로 대체하지 않고

@@ -1980,7 +1980,18 @@ export function ImEditorPanels({
 
             {Number(gfaSqm) > 0 &&
               Number(landAreaSqm) > 0 &&
-              Number(gfaSqm) < Number(landAreaSqm) && (
+              Number(gfaSqm) < Number(landAreaSqm) &&
+              normalizedPosture !== "development" &&
+              !/신축부지|개발부지|철거|단독주택/.test(`${imTitle} ${address} ${mainPurpose}`) &&
+              !(() => {
+                const flrAbove =
+                  (currentItem?.floorsAbove && currentItem.floorsAbove > 0
+                    ? currentItem.floorsAbove
+                    : (buildingFloors ?? []).filter(
+                        (f) => !/지하|B\d/i.test(String(f.flrGbCdNm || f.flrGb || f.floorName || "")),
+                      ).length) || 0;
+                return flrAbove > 0 && flrAbove <= 2;
+              })() && (
                 <div
                   data-testid="im-area-swap-warning"
                   className="p-3 rounded-md bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-2 text-sm text-amber-950 font-semibold"
@@ -2038,6 +2049,62 @@ export function ImEditorPanels({
                   </button>
                 </div>
               )}
+              {currentItem?.ledgerConflictCandidate &&
+                (currentItem.ledgerConflictCandidate.zoningDistrict ||
+                  currentItem.ledgerConflictCandidate.buildingName ||
+                  currentItem.ledgerConflictCandidate.mainUsage ||
+                  currentItem.ledgerConflictCandidate.mainPurpose) && (
+                  <div
+                    data-testid="im-ledger-conflict-banner"
+                    role="alert"
+                    className="mt-2 rounded-md border border-amber-400 bg-amber-50 px-3 py-2.5 text-sm text-amber-950 space-y-2"
+                  >
+                    <p className="font-bold break-keep">
+                      공적장부 값과 메모가 다릅니다 — 채택할 값을 선택하세요
+                    </p>
+                    <p className="text-sm text-amber-900 break-keep">
+                      {[
+                        currentItem.ledgerConflictCandidate.buildingName
+                          ? `건물명: ${currentItem.ledgerConflictCandidate.buildingName}`
+                          : "",
+                        currentItem.ledgerConflictCandidate.zoningDistrict
+                          ? `용도지역: ${currentItem.ledgerConflictCandidate.zoningDistrict}`
+                          : "",
+                        (currentItem.ledgerConflictCandidate.mainUsage ||
+                          currentItem.ledgerConflictCandidate.mainPurpose)
+                          ? `주용도: ${currentItem.ledgerConflictCandidate.mainUsage || currentItem.ledgerConflictCandidate.mainPurpose}`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        data-testid="im-ledger-conflict-keep-memo-btn"
+                        onClick={() => {
+                          onNotifyEditorFocus("im-unit-cover");
+                        }}
+                        className="min-h-[44px] rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-bold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                      >
+                        메모 값 유지
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="im-ledger-conflict-apply-btn"
+                        onClick={() => {
+                          const cand = currentItem.ledgerConflictCandidate;
+                          if (!cand) return;
+                          if (cand.buildingName) onChangeTitle(cand.buildingName);
+                          if (cand.zoningDistrict) onChangeZoning(cand.zoningDistrict);
+                        }}
+                        className="min-h-[44px] rounded-md bg-amber-700 px-3 py-1.5 text-sm font-bold text-white hover:bg-amber-800 cursor-pointer"
+                      >
+                        공적장부 값 채택
+                      </button>
+                    </div>
+                  </div>
+                )}
             </FieldGroupWell>
           </div>
         </EditorSectionCard>

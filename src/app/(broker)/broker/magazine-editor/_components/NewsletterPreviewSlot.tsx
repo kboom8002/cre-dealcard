@@ -18,6 +18,8 @@ import {
   PreviewPregenerationCard,
   type PreviewLifecycleState,
 } from "@/components/workspace/preview-sync";
+import type { MarketDataStripV12 } from "@/domain/magazine/v11/market-data-strip";
+import type { OutlinkHeadlineV115 } from "@/domain/magazine/v11/types";
 import type { MonthlyRegionKey } from "@/domain/magazine/monthly-stats-charts";
 import type {
   AxiosUnitIssue,
@@ -58,6 +60,8 @@ export interface NewsletterPreviewBodyProps {
   cadence: NewsletterCadence;
   monthlyRegion: MonthlyRegionKey;
   monthlyCharts: MonthlyRegionalChart[];
+  marketDataStrip?: MarketDataStripV12 | null;
+  outlinkHeadlines?: OutlinkHeadlineV115[];
   monthlyStatsError?: string | null;
   collapseSecondaryChart?: boolean;
   formattedPreviewBriefing: string;
@@ -99,6 +103,8 @@ export function NewsletterPreviewBody({
   cadence,
   monthlyRegion,
   monthlyCharts,
+  marketDataStrip = null,
+  outlinkHeadlines = [],
   monthlyStatsError = null,
   collapseSecondaryChart = false,
   formattedPreviewBriefing,
@@ -147,6 +153,8 @@ export function NewsletterPreviewBody({
         cadence={cadence}
         monthlyRegion={monthlyRegion}
         monthlyCharts={monthlyCharts}
+        marketDataStrip={marketDataStrip}
+        outlinkHeadlines={outlinkHeadlines}
         collapseSecondaryChart={collapseSecondaryChart}
         formattedPreviewBriefing={formattedPreviewBriefing}
         unitIssues={unitIssues}

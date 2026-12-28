@@ -281,6 +281,13 @@ export interface ServerSavePayloadInput {
   monthlyRegion: MonthlyRegionKey;
   monthlyPairId: MonthlyChartPairId;
   populatedMonthlyCharts: MonthlyRegionalChart[];
+  marketDataStrip?: Record<string, unknown> | null;
+  outlinkHeadlines?: Array<{
+    title: string;
+    publisher: string;
+    publishedAtYmd?: string;
+    url: string;
+  }>;
   selectedDealIds: string[];
   selectedDealSnapshots: SelectedDealSnapshot[];
   dealComments: Record<string, string>;
@@ -317,6 +324,10 @@ export function buildIssueRequestBody(input: ServerSavePayloadInput): Record<str
     monthlyRegion: input.monthlyRegion,
     monthlyPairId: input.monthlyPairId,
     monthlyCharts: input.populatedMonthlyCharts,
+    ...(input.marketDataStrip ? { marketDataStrip: input.marketDataStrip } : {}),
+    ...(Array.isArray(input.outlinkHeadlines) && input.outlinkHeadlines.length > 0
+      ? { outlinkHeadlines: input.outlinkHeadlines }
+      : {}),
     featuredDealIds: input.selectedDealIds,
     featuredDeals: input.selectedDealSnapshots,
     dealComments: input.dealComments,
@@ -368,6 +379,10 @@ export function buildPublishPatchBody(
         monthlyRegion: input.monthlyRegion,
         monthlyPairId: input.monthlyPairId,
         monthlyCharts: input.populatedMonthlyCharts,
+        ...(input.marketDataStrip ? { marketDataStrip: input.marketDataStrip } : {}),
+        ...(Array.isArray(input.outlinkHeadlines) && input.outlinkHeadlines.length > 0
+          ? { outlinkHeadlines: input.outlinkHeadlines }
+          : {}),
         sections: input.sections,
         target_segment: input.targetSegment,
       },
@@ -399,6 +414,13 @@ export function parseServerSaveSuccess(params: {
   monthlyRegion: MonthlyRegionKey;
   monthlyPairId: MonthlyChartPairId;
   populatedMonthlyCharts: MonthlyRegionalChart[];
+  marketDataStrip?: Record<string, unknown> | null;
+  outlinkHeadlines?: Array<{
+    title: string;
+    publisher: string;
+    publishedAtYmd?: string;
+    url: string;
+  }>;
   selectedDealIds: string[];
   dealComments: Record<string, string>;
   preferredRegions: string[];
