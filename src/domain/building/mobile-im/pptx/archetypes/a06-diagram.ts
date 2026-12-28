@@ -339,10 +339,11 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
   // ── 좌측: 지도 ──
   let poiLegendRendered = false;
-  const coords = input.data?.coordinates ?? null;
-  const mapImageUrl = input.data?.mapImageUrl ?? null;
+  const isBlindLocation = Boolean(input.data?.isBlind);
+  const coords = isBlindLocation ? null : (input.data?.coordinates ?? null);
+  const mapImageUrl = isBlindLocation ? null : (input.data?.mapImageUrl ?? null);
   const areaOrAddress = input.data?.left?.source || input.data?.areaSignal || '서울';
-  const poiSpots: MapPoiSpot[] = input.data?.poiSpots ?? [];
+  const poiSpots: MapPoiSpot[] = isBlindLocation ? [] : (input.data?.poiSpots ?? []);
 
   // 0-1차: 광역 대중교통망 벡터 다이어그램 (최우선 벡터 맵)
   const targetAddrForDistrict = String(
@@ -371,10 +372,12 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     ? null
     : rawExplicitMacroLabels;
 
-  // D4: 중개인 제공 위치도(location_map) — 있으면 자동 생성 지도 대신 좌측 슬롯에 비율 보존 배치 (로딩 실패 시 기존 자동 지도로 폴백)
+  // D4: 중개인 제공 위치도(location_map) — 있으면 자동 생성 지도 대신 좌측 슬롯에 비율 보존 배치 (비공개 모드에서는 차단)
   let brokerMapDrawn = false;
   let usedSyntheticDiagram = Boolean(macroTransitImg);
-  const brokerMapUrl = typeof input.data?.brokerMapImage === 'string' ? input.data.brokerMapImage : '';
+  const brokerMapUrl = isBlindLocation
+    ? ''
+    : (typeof input.data?.brokerMapImage === 'string' ? input.data.brokerMapImage : '');
   if (brokerMapUrl) {
     const optBroker = await optimizeImageForPptx(brokerMapUrl, 1600, 85);
     if (optBroker) {
@@ -443,7 +446,10 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
             mentionTexts: Array.isArray(input.data?.mentionTexts) ? input.data.mentionTexts : null,
           },
         );
-        if (mapImg) usedSyntheticDiagram = true;
+        if (mapImg) {
+          // 카카오맵/정적 타일과 축척 막대가 포함된 지도는 '자체 작성 · 축척 없음'으로 오표기하지 않는다 (P01 F-23).
+          usedSyntheticDiagram = !mapImg.overlayMeta;
+        }
       } catch (err) {
         log.warn('[a06-diagram] generateStaticMapPlaceholder failed:', err);
       }
@@ -456,14 +462,14 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     const targetAddress = input.data?.address || input.data?.resolved_address || areaOrAddress;
     const hasLocationSignal = Boolean(coords || (targetAddress && targetAddress !== '서울'));
     let autoTransitLabels: MacroTransitLabel[] | null = null;
-    if (!mapImg && hasLocationSignal && L.THEME_META.presetId !== 'credeal_basic') {
+    if (!mapImg && hasLocationSignal && (isBlindLocation || L.THEME_META.presetId !== 'credeal_basic')) {
       try {
         const { generateMacroTransitDiagram } = await import('@/services/macro-transit-engine');
         const transitResult = await generateMacroTransitDiagram({
           address: targetAddress,
-          propertyName: input.data?.propertyName || input.data?.buildingName || '본건 자산',
+          propertyName: isBlindLocation ? '권역 중심(개략)' : (input.data?.propertyName || input.data?.buildingName || '본건 자산'),
           district: resolveSafeMacroTransitDistrict(targetAddress, String(input.data?.areaSignal || '')),
-          coordinates: coords,
+          coordinates: isBlindLocation ? null : coords,
         });
         if (transitResult?.base64) {
           autoTransitLabels = transitResult.labels ?? null;
@@ -473,7 +479,9 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
             (/^(?:data:)?image\/(?:png|jpeg|jpg);base64,/i.test(transitResult.base64)
               ? { base64: transitResult.base64 }
               : null);
-          if (mapImg) usedSyntheticDiagram = true;
+          if (mapImg) {
+            usedSyntheticDiagram = true;
+          }
         }
       } catch (err) {
         log.warn('[a06-diagram] Auto-generation of macro transit diagram failed:', err);
@@ -482,7 +490,8 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
     if (mapImg) {
       const slot = { x: mapX, y: MAP_Y, w: mapW, h: MAP_H };
-      slide.addImage({ data: mapImg.base64, ...slot });
+      // P01 F-23: 원본 4:3(1.333) 이미지가 1.387 슬롯에서 가로 4% 늘어나지 않도록 종횡비 보존 배치
+      addImageFit(slide, mapImg.base64, slot, 1120, 840, 'contain');
       hasDrawnLeftMap = true;
 
       const isLocationSlide = Boolean(
@@ -978,9 +987,13 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
 
   const rawLocSource = String(left.source || '').trim();
   const locSourceOut =
-    (usedSyntheticDiagram || Boolean(macroTransitImg)) && !brokerMapDrawn && !/^※\s*비식별/.test(rawLocSource)
-      ? '※ 위치 개념도(자체 작성 · 축척 없음)'
-      : left.source;
+    isBlindLocation
+      ? '※ 비식별 권역 개략도 · 실제 위치·정밀 자료는 NDA 체결 후 제공'
+      : !usedSyntheticDiagram && hasDrawnLeftMap && !brokerMapDrawn && !input.data?.cadastralImage
+        ? '※ 위치 안내도 (카카오맵 기반 · 반경 약 300m)'
+        : (usedSyntheticDiagram || Boolean(macroTransitImg)) && !brokerMapDrawn && !/^※\s*비식별/.test(rawLocSource)
+          ? '※ 위치 개념도(자체 작성 · 축척 없음)'
+          : left.source;
   if (locSourceOut) {
     if (hasDrawnLeftMap) {
       const leftNoteY = poiLegendRendered ? 6.46 : MAP_Y + MAP_H + 0.10;

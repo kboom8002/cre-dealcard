@@ -786,8 +786,8 @@ export function NewsletterPreviewCard({
                             <KoreanSafeText
                               text={
                                 dealComments[deal.id]?.trim() ||
-                                (deal.yield && deal.yield !== "-"
-                                  ? `연 수익률 ${deal.yield} · 핵심 상권 추천 매물`
+                                (deal.yield && deal.yield !== "-" && !String(deal.yield).includes("NaN")
+                                  ? `실투자 수익률 ${deal.yield} · 딜카드에서 세부 특징 확인`
                                   : "핵심 상권 매물 · 딜카드에서 세부 특징 확인")
                               }
                             />

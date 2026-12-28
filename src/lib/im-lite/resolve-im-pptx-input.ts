@@ -728,7 +728,9 @@ export async function resolveImLiteRenderRequest(
 
   const ownerId = doc?.broker_id ?? doc?.owner_id ?? building?.owner_id;
   const { fetchBrokerContact, toPptxBrokerInput } = await import('@/domain/broker/broker-contact');
-  const rawDbBroker = toPptxBrokerInput(await fetchBrokerContact(supabase, ownerId));
+  const rawDbBroker = toPptxBrokerInput(
+    await fetchBrokerContact(supabase, ownerId, { authEmailFallback: false }),
+  );
   const quickBrokerContact = quickRec?.fullDocBody?.broker_contact;
   const broker = quickBrokerContact
     ? {
@@ -948,6 +950,18 @@ export async function resolveImLiteRenderRequest(
     policy: disclosurePolicy,
   });
 
+  const rawPnuForInternalEnrichment = String(
+    renderBody?.ssot_summary?.pnu ||
+      renderBody?.pnu ||
+      building?.pnu ||
+      '',
+  ).trim();
+  const rawPnusForInternalEnrichment = Array.isArray(renderBody?.ssot_summary?.pnus ?? renderBody?.pnus)
+    ? ((renderBody?.ssot_summary?.pnus ?? renderBody?.pnus) as unknown[])
+        .map((p) => String(p || '').trim())
+        .filter((p) => /^\d{19}$/.test(p))
+    : undefined;
+
   // Strip raw internal-only fields (including private_broker_memo) from renderBody copy before passing to renderer
   const rawProjectedRenderBody: Record<string, any> = stripPrivateBrokerMemoFromBody(renderBody);
   const projectedRenderBody: Record<string, any> = scrubBodyForBlindPptxExport(
@@ -1057,6 +1071,11 @@ export async function resolveImLiteRenderRequest(
       : undefined,
     provenance: body.provenance ?? {},
     supabase: quickRec?.fullDocBody ? undefined : supabase,
+    internalEnrichmentPnu: /^\d{19}$/.test(rawPnuForInternalEnrichment) ? rawPnuForInternalEnrichment : undefined,
+    internalEnrichmentPnus:
+      rawPnusForInternalEnrichment && rawPnusForInternalEnrichment.length > 0
+        ? rawPnusForInternalEnrichment
+        : undefined,
   };
 
   return {

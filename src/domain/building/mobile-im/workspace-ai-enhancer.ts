@@ -1074,25 +1074,32 @@ export function buildDeterministicImPointsFallback(
     const handoverClean = String(input.handoverNote ?? '')
       .replace(/전\s+층/g, '전층')
       .trim();
+    // P07 G-03 · G-05: 1층 임대 승계·타 층 임대 운영이 섞인 혼합 사옥에는 '전층 단독 사옥'·'전층 명도' 문구를 금지한다.
+    const isHybridHandover = /(?:승계|임대차|자가\s*사용|일부|부분|명도\s*협의)/.test(handoverClean);
     rawPoints = [
       {
-        title: handoverClean ? `${handoverClean} 조건` : `${regionLabel} 단독 사옥 입주 여건`,
-        body: handoverClean
-          ? `${handoverClean} 조건이어서 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 사옥 입주를 준비하는 구조입니다.`
-          : `${regionLabel} 업무 동선에 자리한 단독 건물로 매도인 협의를 통해 사옥 인도 일정을 조율합니다.`,
+        title: handoverClean ? `${handoverClean}` : `${regionLabel} 사옥 입주 여건`,
+        body: isHybridHandover
+          ? `${handoverClean} 조건으로 기존 임대차 승계 범위와 명도·입주 가능 층을 구분해 계획하는 구조입니다.`
+          : handoverClean
+            ? `${handoverClean} 조건이어서 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 사옥 입주를 준비하는 구조입니다.`
+            : `${regionLabel} 업무 동선에 자리한 건물로 매도인 협의를 통해 사옥 인도 일정을 조율합니다.`,
       },
       {
-        title:
-          gfaPyeong > 0
+        title: isHybridHandover
+          ? gfaPyeong > 0
+            ? `${scaleLabel ? `${scaleLabel} · ` : ''}${Math.round(gfaPyeong).toLocaleString()}평 임대·사옥 복합`
+            : `${regionLabel} 임대·사옥 복합 공간`
+          : gfaPyeong > 0
             ? `${scaleLabel ? `${scaleLabel} · ` : ''}${Math.round(gfaPyeong).toLocaleString()}평 단독 사옥`
             : `${regionLabel} 독립 사옥 공간`,
-        body: `${
-          scaleLabel ? `${scaleLabel}, ` : ''
-        }${
-          gfaPyeong > 0
-            ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평`
-            : `${regionLabel} 단독 건물`
-        } 전체를 한 회사가 전층 단독 사옥으로 사용하는 규모입니다.`,
+        body: isHybridHandover
+          ? `${scaleLabel ? `${scaleLabel}, ` : ''}${
+              gfaPyeong > 0 ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평` : `${regionLabel} 건물`
+            } 규모로, 기존 임대 층의 현금흐름과 실사용 층의 사옥 활용을 함께 검토하는 구성입니다.`
+          : `${scaleLabel ? `${scaleLabel}, ` : ''}${
+              gfaPyeong > 0 ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평` : `${regionLabel} 단독 건물`
+            } 전체를 한 회사가 전층 단독 사옥으로 사용하는 규모입니다.`,
       },
       {
         title:

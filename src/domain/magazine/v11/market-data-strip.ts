@@ -114,8 +114,9 @@ export function buildMarketDataStripV12(input: {
       : CANONICAL_REGION_DISPLAY_LABEL[lookupCanon] ?? input.regionKey;
 
   const cutoffYmd = toKstYmdFromIso(input.cutoffIso);
-  const settledStartYmd = shiftYmd(cutoffYmd, -60);
-  const settledEndYmd = shiftYmd(cutoffYmd, -31);
+  // P01 F-07: 시장동향 엔진(analysis-engine.ts)과 동일한 연속 30일 확정 창(D-59~D-30, 속보 D-29~D-0, 공백 0일) SSoT 사용
+  const settledStartYmd = shiftYmd(cutoffYmd, -59);
+  const settledEndYmd = shiftYmd(cutoffYmd, -30);
   const flashStartYmd = shiftYmd(cutoffYmd, -29);
 
   const rows: MarketDataStripRowV12[] = [];

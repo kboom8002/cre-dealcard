@@ -82,12 +82,12 @@ export function KakaoStaticMap({
       </div>
 
       {/* 지도 바로가기 오버레이 (절제된 화이트 아웃라인 + 미니 브랜드 배지) */}
-      <div className="absolute bottom-0 inset-x-0 z-20 p-2.5 bg-gradient-to-t from-slate-950/70 via-slate-950/25 to-transparent flex gap-2">
+      <div className="absolute bottom-0 inset-x-0 z-20 p-2 bg-gradient-to-t from-slate-950/70 via-slate-950/25 to-transparent flex flex-col min-[420px]:flex-row [[data-font-scale=xlarge]_&]:flex-col gap-1.5">
         <a
           href={kakaoMapLink}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex-1 min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-2.5 bg-white/95 hover:bg-white border border-slate-300 text-[#0F172A] text-sm leading-none font-bold rounded-xl transition-all shadow-sm active:scale-95 whitespace-nowrap"
+          className="flex-1 min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 py-2 px-2 bg-white/95 hover:bg-white border border-slate-300 text-[#0F172A] text-sm leading-none font-bold rounded-xl transition-all shadow-sm active:scale-95 whitespace-nowrap"
         >
           <span className="inline-flex h-4.5 w-4.5 items-center justify-center rounded bg-[#FEE500] text-[#3C1E1E] shrink-0">
             <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">

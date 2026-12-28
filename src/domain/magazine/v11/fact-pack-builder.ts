@@ -214,6 +214,22 @@ export function resolveDistrictRegionKey(
  */
 export function resolveNewsFactRegions(row: RawNewsRow): string[] {
   const canonical = new Set<string>();
+  const titleMatched = matchCanonicalRegionsInText(row.title, "");
+  if (titleMatched.length === 1 && titleMatched[0] === "seoul_other") {
+    return [];
+  }
+  if (titleMatched.length === 1 && titleMatched[0] === "provincial") {
+    return ["provincial"];
+  }
+  for (const tm of titleMatched) {
+    if (tm !== "all" && tm !== "seoul_all" && tm !== "seoul_other" && tm !== "provincial") {
+      canonical.add(normalizeV11RegionKey(tm));
+    }
+  }
+  if (canonical.size > 0) {
+    return [...canonical];
+  }
+
   const bestBody =
     String(row.content ?? "").trim().length >= String(row.summary ?? "").trim().length
       ? row.content
@@ -274,6 +290,18 @@ export function resolveNewsFactRegion(row: RawNewsRow, targetRegion?: string): s
     return targetNorm;
   }
   if (matched.length > 0) {
+    const titleOnly = matchCanonicalRegionsInText(row.title, "").filter(
+      (r) => r !== "all" && r !== "seoul_all" && r !== "seoul_other" && r !== "provincial",
+    );
+    if (
+      titleOnly.length === 0 &&
+      (matched.length >= 2 ||
+        /(?:서울\s*[·ㆍ,]\s*분당|수도권|전국|공공기관\s*지방|공유오피스|개발앵커리츠|오피스\s*매물|오피스\s*시장|상업용\s*부동산)/.test(
+          String(row.title ?? ""),
+        ))
+    ) {
+      return "all";
+    }
     return matched[0]!;
   }
   const cleanBlob = stripNewsWireDateline(`${row.title ?? ""} ${row.summary ?? ""}`);

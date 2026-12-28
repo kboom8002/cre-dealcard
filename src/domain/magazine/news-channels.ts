@@ -1186,7 +1186,7 @@ const RAW_CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = [
 ] as const;
 
 export const CURATED_CHANNEL_POOL: readonly CuratedChannelNewsItem[] = RAW_CURATED_CHANNEL_POOL.map(
-  (item) => ({ ...item, isCuratedFallback: true }),
+  (item) => ({ ...item, source: "예시 구성 (생성 전)", isCuratedFallback: true }),
 );
 
 const TOPIC_TO_CHANNEL: Readonly<Record<string, SpecificNewsChannelId>> = {

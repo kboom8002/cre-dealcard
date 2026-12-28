@@ -4167,7 +4167,7 @@ export function RentRollGrid({
                   title="총수익률 = 연간 임대수입 ÷ 매매가"
                   className="text-sm font-bold text-[#1E40AF] tabular-nums"
                 >
-                  · 총수익률(매매가 기준) {((totals.annualRent / askingPriceManwon) * 100).toFixed(2)}%
+                  · 총수익률 {((totals.annualRent / askingPriceManwon) * 100).toFixed(2)}%
                 </span>
               ) : null}
             </div>

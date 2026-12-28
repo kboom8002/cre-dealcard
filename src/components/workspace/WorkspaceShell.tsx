@@ -63,6 +63,17 @@ function EnsureUndoToastProvider({ children }: { children: React.ReactNode }) {
   return <UndoToastProvider>{children}</UndoToastProvider>;
 }
 
+function getResponsiveBreakpointsPx(): { lgPx: number; xlPx: number } {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { lgPx: 1024, xlPx: 1280 };
+  }
+  const rootFs = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+  return {
+    lgPx: 64 * rootFs,
+    xlPx: 80 * rootFs,
+  };
+}
+
 function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
   const fontScale = useSyncExternalStore(
     subscribeFontScale,
@@ -73,12 +84,6 @@ function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof document === "undefined") return;
-    const updateViewport = () => {
-      setIsDesktopXl(window.innerWidth >= 1280);
-    };
-    updateViewport();
-    window.addEventListener("resize", updateViewport);
-
     const htmlEl = document.documentElement;
     let resolved: UiFontScale | null = null;
     try {
@@ -94,10 +99,17 @@ function MobileFontScaleButton({ compact = false }: { compact?: boolean }) {
     if (resolved && htmlEl.dataset.fontScale !== resolved) {
       htmlEl.dataset.fontScale = resolved;
     }
+    const updateViewport = () => {
+      // Tailwind xl: = 80rem (1280px @ 16px, 1360px @ 17px, 1680px @ 21px) — F-27 / G-10
+      const { xlPx } = getResponsiveBreakpointsPx();
+      setIsDesktopXl(window.innerWidth >= xlPx);
+    };
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
     return () => {
       window.removeEventListener("resize", updateViewport);
     };
-  }, []);
+  }, [fontScale]);
 
   const handleCycleFontScale = useCallback(() => {
     const idx = FONT_SCALE_ORDER.indexOf(fontScale);
@@ -1167,12 +1179,17 @@ export function WorkspaceShell({
 
   const openPreviewDrawer = useCallback(
     (opts?: { triggerEl?: HTMLElement | null; focusSelector?: string }) => {
-      if (typeof window !== "undefined" && (window.innerWidth < 1024 || window.innerWidth >= 1280)) {
-        return;
+      if (typeof window !== "undefined") {
+        const { lgPx, xlPx } = getResponsiveBreakpointsPx();
+        if (window.innerWidth < lgPx || window.innerWidth >= xlPx) {
+          return;
+        }
+        if (!isPreviewDrawerOpen) {
+          onBeforeEnterPreview?.();
+        }
       }
-      if (typeof window !== "undefined" && window.innerWidth >= 1024 && !isPreviewDrawerOpen) {
-        onBeforeEnterPreview?.();
-      }
+      // P01 F-27: 집중 편집(확장) 상태에서 미리보기 열기 시 미리보기가 hidden에 갇히지 않도록 자동 해제
+      setIsEditorFocusExpanded(false);
       if (typeof document !== "undefined") {
         const candidateTrigger =
           opts?.triggerEl ??

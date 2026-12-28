@@ -10,6 +10,8 @@ export interface PureTransactionFacts {
   pricePerPyeongLandWon: number;
   pricePerPyeongGfaWon: number;
   expectedLoanKrw?: number;
+  /** 대출 60% 가정 시 필요 자금 (보증금 차감 전 순수 매매가 × 40%, P01 F-05 · P07 G-02 단일 SSoT) */
+  loan60RequiredFundsKrw?: number;
   estimatedEquityKrw?: number;
   acquisitionTaxEstimateKrw?: number;
 }
@@ -76,6 +78,10 @@ export function extractTransactionFacts(
       ? Math.round(Number(hero.equityRequiredBil) * 1e8)
       : null);
 
+  // 대출 60% 가정 시 필요 자금 = 매매가 × 40% (보증금 차감 전 기준)
+  const loan60RequiredFundsKrw =
+    askingPriceKrw > 0 ? Math.round(askingPriceKrw * 0.4) : undefined;
+
   // 실투자금 = 매매가 - 보증금 - 대출금 (FinancialCalculator SSoT 우선)
   const estimatedEquityKrw =
     explicitEquityKrw != null && explicitEquityKrw >= 0
@@ -104,6 +110,7 @@ export function extractTransactionFacts(
     pricePerPyeongLandWon,
     pricePerPyeongGfaWon,
     expectedLoanKrw,
+    loan60RequiredFundsKrw,
     estimatedEquityKrw,
     acquisitionTaxEstimateKrw,
   };

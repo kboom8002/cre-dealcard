@@ -1,4 +1,7 @@
 import {
+  formatCanonicalBlindAreaBand,
+  formatBlindOfficialLandPriceBand,
+  getCanonicalBlindAreaBoundsPy,
   maskImAddressInProse,
   maskImAddressToDong,
   maskImTenantCellPair,
@@ -435,7 +438,16 @@ export function applyImDisclosurePolicyToDeck(
     const loc = asRecord(dataMap[locKey]);
     if (!loc || antiTriangulatedSections.has(loc)) continue;
     if (policy.hideAddressDetail) {
+      // P01 F-01: 동까지만 비공개 시 실제 핀 지도 좌표/이미지/근접 상점 POI를 무조건 제거
       loc.isBlind = true;
+      delete loc.coordinates;
+      delete loc.mapImageUrl;
+      delete loc.brokerMapImage;
+      delete loc.brokerMapCaption;
+      delete loc.poiSpots;
+      delete loc.poiCandidates;
+      delete loc.macroTransitImage;
+      delete loc.macroTransitLabels;
     }
     if (loc.address) {
       loc.address = maskAddressTextInString(String(loc.address), policy, rawAddresses, deny);
@@ -898,6 +910,13 @@ export function applyImDisclosurePolicyToDeck(
       docBody?.blind,
   );
   if (isBlindMode) {
+    // Strip explicit '건물명' row from building overview when building name is hidden
+    const bldgSec = dataMap.building as { left?: { rows?: unknown[] } } | undefined;
+    if ((rawPolicy as Record<string, unknown> | null | undefined)?.hideBuildingName && Array.isArray(bldgSec?.left?.rows)) {
+      bldgSec.left.rows = bldgSec.left.rows.filter(
+        (r: unknown) => !(Array.isArray(r) && String(r[0] ?? '').replace(/\s+/g, '') === '건물명'),
+      );
+    }
     applyBlindAntiTriangulation(dataMap, docBody, building);
   }
 }
@@ -909,15 +928,8 @@ function bracketSqmRange(sqm: number, step = 10): string {
 }
 
 function bracketPyeongLabel(sqm: number): string {
-  const py = sqm * 0.3025;
-  if (py < 150) {
-    const { lo: sqLo, hi: sqHi } = bracketSqmBounds(sqm);
-    const pyLo = Math.round(sqLo * 0.3025);
-    const pyHi = Math.max(pyLo + 1, Math.round(sqHi * 0.3025));
-    return `약 ${pyLo}~${pyHi}평`;
-  }
-  const lo = Math.floor(py / 10) * 10;
-  return `약 ${lo}~${lo + 10}평`;
+  const b = getCanonicalBlindAreaBoundsPy(sqm);
+  return b ? b.label : formatCanonicalBlindAreaBand(sqm);
 }
 
 function roundToNearestFive(n: number): number {
@@ -954,13 +966,10 @@ function bracketYearDecadeLabel(yr: number): string {
 }
 
 function bracketPyeongBounds(sqm: number): { label: string; minPy: number; maxPy: number } {
-  const py = sqm * 0.3025;
-  if (py < 150) {
-    const { lo: sqLo, hi: sqHi } = bracketSqmBounds(sqm);
-    return { label: bracketPyeongLabel(sqm), minPy: sqLo * 0.3025, maxPy: sqHi * 0.3025 };
-  }
-  const lo = Math.floor(py / 10) * 10;
-  return { label: `약 ${lo}~${lo + 10}평`, minPy: lo, maxPy: lo + 10 };
+  const b = getCanonicalBlindAreaBoundsPy(sqm);
+  if (b) return { label: b.label, minPy: b.minPy, maxPy: b.maxPy };
+  const py = Math.max(10, sqm / 3.305785);
+  return { label: '상세 공개 시 제공', minPy: py, maxPy: py };
 }
 
 function extractFirstNumber(raw: string): number {
@@ -1247,43 +1256,69 @@ function applyBlindAntiTriangulation(
   for (const locKey of ['location', 'commute']) {
     const loc = asRecord(dataMap[locKey]);
     if (!loc || antiTriangulatedSections.has(loc)) continue;
+    // P01 F-01: 동까지만 비공개 시 실제 건물 핀 좌표·카카오 정적 지도·중개인 제공 위치도·초근접 상점 POI를
+    // 완전히 제거하여 상세 공개본과 SHA-256 동일한 핀 지도가 삽입되는 것을 원천 차단한다.
+    loc.isBlind = true;
+    delete loc.coordinates;
+    delete loc.mapImageUrl;
+    delete loc.brokerMapImage;
+    delete loc.brokerMapCaption;
+    delete loc.poiSpots;
+    delete loc.poiCandidates;
+    delete loc.macroTransitImage;
+    delete loc.macroTransitLabels;
     const locLeft = asRecord(loc.left);
     if (locLeft) {
-      locLeft.source = '※ 비식별 위치 개념도 · 실제 위치·정밀 자료는 NDA 체결 후 제공';
+      locLeft.source = '※ 비식별 권역 개략도 · 실제 위치·정밀 자료는 NDA 체결 후 제공';
     }
     const locRight = asRecord(loc.right);
     if (locRight) {
       if (Array.isArray(locRight.rows)) {
-        locRight.rows = (locRight.rows as KvRow[]).map(([k, v]) => {
-          const key = String(k ?? '');
-          const val = String(v ?? '');
-          if (/배후|상권/.test(key)) {
-            const hhMatch = val.replace(/,/g, '').match(/아파트\s*(\d+)\s*세대/);
-            const totMatch = val.match(/총\s*(\d+)\s*곳/);
-            const hh = hhMatch ? Number(hhMatch[1]) : 0;
-            const tot = totMatch ? Number(totMatch[1]) : 0;
-            const parts: string[] = [];
-            if (hh > 0) {
-              const hhFloor = Math.max(500, Math.floor(hh / 500) * 500);
-              parts.push(`반경 1km 아파트 ${hhFloor.toLocaleString('ko-KR')}세대 이상`);
+        locRight.rows = (locRight.rows as KvRow[])
+          .filter(([k, v]) => {
+            const key = String(k ?? '');
+            const val = String(v ?? '');
+            // 초근접 상점 도보 분(예: '라성마트 도보 3분')은 위치 삼각측량 단서이므로 비공개 제거
+            if (/주요시설|랜드마크|편의시설/.test(key) && /도보\s*[1-5]분/.test(val)) return false;
+            return true;
+          })
+          .map(([k, v]) => {
+            const key = String(k ?? '');
+            const val = String(v ?? '');
+            if (/공시지가/.test(key)) {
+              const rawNum = Number(val.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/)?.[1] || 0);
+              if (rawNum >= 100_000) {
+                const banded = formatBlindOfficialLandPriceBand(rawNum);
+                if (banded) return [key, banded];
+              }
             }
-            if (tot > 0) {
-              const totBand = Math.max(10, Math.floor(tot / 10) * 10);
+            if (/배후|상권/.test(key)) {
+              const hhMatch = val.replace(/,/g, '').match(/아파트\s*(\d+)\s*세대/);
+              const totMatch = val.match(/총\s*(\d+)\s*곳/);
+              const hh = hhMatch ? Number(hhMatch[1]) : 0;
+              const tot = totMatch ? Number(totMatch[1]) : 0;
+              const parts: string[] = [];
+              if (hh > 0) {
+                const hhFloor = Math.max(500, Math.floor(hh / 500) * 500);
+                parts.push(`반경 1km 아파트 ${hhFloor.toLocaleString('ko-KR')}세대 이상`);
+              }
+            const totBand = tot >= 10 ? Math.floor(tot / 10) * 10 : tot;
+            if (totBand > 0) {
               parts.push(`반경 500m 상가 약 ${totBand}곳 내외`);
             }
-            return [key, parts.length > 0 ? parts.join(' · ') : '배후 상권 세부 현황은 NDA 후 제공'];
-          }
-          if (/주요시설|랜드마크/.test(key)) {
-            const cleanName =
-              val
-                .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
-                .replace(/\s*도보\s*\d+분.*$/, '')
-                .replace(/^인근\s+/, '')
-                .trim() || '주요 의료시설';
-            return [key, cleanName.endsWith('인접') ? cleanName : `${cleanName} 인접`];
-          }
-          return [key, val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim() || val];
-        });
+              return [key, parts.length > 0 ? parts.join(' · ') : '배후 상권 세부 현황은 NDA 후 제공'];
+            }
+            if (/주요시설|랜드마크/.test(key)) {
+              const cleanName =
+                val
+                  .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
+                  .replace(/\s*도보\s*\d+분.*$/, '')
+                  .replace(/^인근\s+/, '')
+                  .trim() || '주요 시설';
+              return [key, cleanName.endsWith('인접') ? cleanName : `${cleanName} 인접`];
+            }
+            return [key, val.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim() || val];
+          });
       }
       if (Array.isArray(locRight.locationGrades)) {
         locRight.locationGrades = (locRight.locationGrades as UnknownRecord[]).map((g) => {
@@ -1338,6 +1373,13 @@ function applyBlindAntiTriangulation(
       land.overviewRows = (land.overviewRows as KvRow[]).map(([k, v]) => {
         const key = String(k ?? '');
         const val = String(v ?? '');
+        if (/공시지가/.test(key)) {
+          const rawNum = Number(val.replace(/,/g, '').match(/(\d+(?:\.\d+)?)/)?.[1] || 0);
+          if (rawNum >= 100_000) {
+            const banded = formatBlindOfficialLandPriceBand(rawNum);
+            if (banded) return [key, banded];
+          }
+        }
         if (val.includes('~') || val.includes('평대')) return [k, v];
         if (/면적/.test(key)) {
           const sqm = knownLandSqm || extractFirstNumber(val);

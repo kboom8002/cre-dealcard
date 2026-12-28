@@ -58,6 +58,21 @@ export function bindBuildingOverviewBasicSpecs(
       });
     const specTailRows = overviewSpecRows.filter(([k]) => k === '주용도' || k === '주구조');
 
+    const rawExplicitBldgName = String(
+      ssot.proper_building_name ||
+        ssot.building_name ||
+        input.doc.body?.properBuildingName ||
+        input.doc.body?.building_name ||
+        bldg.building_name ||
+        br.bldNm ||
+        '',
+    ).trim();
+    const isGenericBldgName =
+      !rawExplicitBldgName ||
+      /^(?:빌딩|근린생활시설|업무시설|단독주택|다가구주택|신축부지|나대지|미상|미확인|건물명 비공개|-)$/.test(
+        rawExplicitBldgName,
+      );
+
     const enrichedRows: [string, string][] = [
       ['소재지', (() => {
         if (dualAddrForDeck.twoLine) return dualAddrForDeck.twoLine;
@@ -65,6 +80,7 @@ export function bindBuildingOverviewBasicSpecs(
         const cnt = Number(ssot.parcel_count ?? (Array.isArray(input.doc.body?.parcels) ? input.doc.body.parcels.length : 0));
         return addr === '-' ? addr : withParcelCountSuffix(String(addr), cnt);
       })()],
+      ...(!isGenericBldgName ? ([['건물명', rawExplicitBldgName]] as [string, string][]) : []),
       ['대지면적', fmtArea(ssot.land_area_sqm || br.platArea || heroCard.landAreaM2 || bldg.land_area_sqm)],
       ['지목', ssot.land_category || br.jimok || '-'],
       ['건축면적', fmtArea(overviewSpecs.archArea)],

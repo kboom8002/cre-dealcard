@@ -3929,19 +3929,27 @@ function DealCardsWorkspaceInner() {
         (typeof memoTextareaRef.current?.value === "string" &&
           memoTextareaRef.current.value.trim()) ||
         "";
-      const res = await fetch("/api/broker/workspace/im/from-dealcard", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          dealcardId: currentItem?.canonicalId || currentItem?.id || cardId,
-          buildingId: currentItem?.buildingId || currentItem?.id || cardId,
-          ...(currentItem?.exactAddress?.trim()
-            ? { exactAddress: currentItem.exactAddress.trim() }
-            : {}),
-          ...(currentItem?.pnu?.trim() ? { pnu: currentItem.pnu.trim() } : {}),
-          ...(activeMemoText ? { memoText: activeMemoText } : {}),
-        }),
-      });
+      const imAbortController = new AbortController();
+      const imTimeoutId = window.setTimeout(() => imAbortController.abort(), 25_000);
+      let res: Response;
+      try {
+        res = await fetch("/api/broker/workspace/im/from-dealcard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: imAbortController.signal,
+          body: JSON.stringify({
+            dealcardId: currentItem?.canonicalId || currentItem?.id || cardId,
+            buildingId: currentItem?.buildingId || currentItem?.id || cardId,
+            ...(currentItem?.exactAddress?.trim()
+              ? { exactAddress: currentItem.exactAddress.trim() }
+              : {}),
+            ...(currentItem?.pnu?.trim() ? { pnu: currentItem.pnu.trim() } : {}),
+            ...(activeMemoText ? { memoText: activeMemoText } : {}),
+          }),
+        });
+      } finally {
+        window.clearTimeout(imTimeoutId);
+      }
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok || !data?.redirectHref) {
         setImCreateError(

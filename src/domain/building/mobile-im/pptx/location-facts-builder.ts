@@ -642,15 +642,12 @@ export function buildBasicLocationRightData(
     const isSameMemoStation =
       Boolean(memoStName && memoStMin > 0) &&
       primary.baseName.replace(/역$/, '') === memoStName.replace(/역$/, '');
-    if (isSameMemoStation) {
+    // P01 F-23: 지도 범례(walkMinutesOf(distanceM))와 우측 표 도보 시간을 단일 산식으로 통일한다.
+    // 실측 좌표 거리(distanceM > 0)가 있으면 메모 도보 분으로 덮어쓰지 않고, 거리 미상일 때만 메모를 사용한다.
+    if (isSameMemoStation && !(primary.distanceM > 0)) {
       primary.walkMinutes = memoStMin;
       const lineTag = primary.lines.length > 0 ? `(${primary.lines.join('·')})` : '';
-      const maxConsistentDist = memoStMin * 80;
-      const distTail =
-        primary.distanceM > 0 && primary.distanceM <= maxConsistentDist
-          ? ` (약 ${Math.round(primary.distanceM)}m)`
-          : '';
-      primary.formattedLabel = `${primary.baseName}${lineTag} 도보 ${memoStMin}분${distTail}`;
+      primary.formattedLabel = `${primary.baseName}${lineTag} 도보 ${memoStMin}분`;
     }
     const parts = [primary.formattedLabel];
     if (mergedStations.length >= 2) {

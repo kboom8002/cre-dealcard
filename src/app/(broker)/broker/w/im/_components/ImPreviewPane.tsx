@@ -32,7 +32,8 @@ import {
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
 import {
-  formatBlindAreaBand,
+  formatCanonicalBlindAreaBand,
+  formatCanonicalBlindUnitPriceRangePerPy,
   formatImPublicTitle,
   maskImAddressToDong,
   maskImTenantDisplay,
@@ -633,12 +634,27 @@ export function ImPreviewPane({
                 {secNo("03")} 건축물 개요
               </span>
               <div className="grid grid-cols-2 gap-2 text-sm">
+                {!resolvedDisclosure.hideBuildingName &&
+                  currentItem?.properBuildingName?.trim() &&
+                  !/^(?:빌딩|근린생활시설|업무시설|단독주택|다가구주택|신축부지|나대지|미상|미확인|-)$/.test(
+                    currentItem.properBuildingName.trim(),
+                  ) && (
+                    <div
+                      data-testid="im-preview-overview-building-name"
+                      className="col-span-2 p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]"
+                    >
+                      <span className="text-sm text-[#515154] block">건물명</span>
+                      <strong className="text-[#1D1D1F] break-keep">
+                        {currentItem.properBuildingName.trim()}
+                      </strong>
+                    </div>
+                  )}
                 <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
                   <span className="text-sm text-[#515154] block">연면적</span>
                   <strong className="text-[#1D1D1F]">
                     {gfaSqm
                       ? resolvedDisclosure.hideAddressDetail
-                        ? formatBlindAreaBand(gfaSqm)
+                        ? formatCanonicalBlindAreaBand(gfaSqm)
                         : `${gfaSqm}㎡ (약 ${Math.round(
                             m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
                           )}평)`
@@ -742,16 +758,23 @@ export function ImPreviewPane({
                   <span className="text-sm text-[#515154] block">대지면적</span>
                   <strong className="text-[#1D1D1F]">
                     {landAreaSqm
-                      ? `${landAreaSqm}㎡ (약 ${Math.round(
-                          m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
-                        )}평)`
+                      ? resolvedDisclosure.hideAddressDetail
+                        ? formatCanonicalBlindAreaBand(landAreaSqm)
+                        : `${landAreaSqm}㎡ (약 ${Math.round(
+                            m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
+                          )}평)`
                       : "—"}
                   </strong>
                 </div>
                 <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
                   <span className="text-sm text-[#515154] block">용도지역</span>
                   <strong className="text-[#1D1D1F] block break-keep">
-                    {zoning || "—"}
+                    {zoning
+                      ? currentItem?.ledgerConflictCandidate?.zoningDistrict &&
+                        !/공부\s*대조/.test(String(zoning))
+                        ? `${zoning} (메모 기준 · 공부 대조 확인 필요)`
+                        : zoning
+                      : "—"}
                   </strong>
                 </div>
               </div>
@@ -793,8 +816,8 @@ export function ImPreviewPane({
                     : `총 ${rentRoll.length}개 호실`}
                 </span>
               </div>
-              <div className="rounded-lg border border-slate-200 overflow-hidden">
-                <table className="w-full text-sm text-left">
+              <div className="rounded-lg border border-slate-200 overflow-x-auto">
+                <table className="w-full text-sm text-left tabular-nums">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
                     <tr>
                       <th className="py-1.5 px-2">층</th>
@@ -884,8 +907,8 @@ export function ImPreviewPane({
                     {expectedRentRoll.length}개 호실 가정
                   </span>
                 </div>
-                <div className="rounded-lg border border-amber-200 overflow-hidden">
-                  <table className="w-full text-sm text-left">
+                <div className="rounded-lg border border-amber-200 overflow-x-auto">
+                  <table className="w-full text-sm text-left tabular-nums">
                     <thead className="bg-amber-50/70 border-b border-amber-200 text-amber-950 font-bold">
                       <tr>
                         <th className="py-1.5 px-2">층</th>
@@ -935,11 +958,18 @@ export function ImPreviewPane({
                 {secNo("07")} 수지 및 수익률 분석
               </span>
               <div className="p-3 bg-emerald-50/70 rounded-lg border border-emerald-200 space-y-1.5 text-sm">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span className="text-slate-700">현행 보증금 / 확인분 월합계</span>
-                  <strong className="text-slate-900">
-                    {totalDepositManwon.toLocaleString()}만 /{" "}
-                    {totalRentManwon.toLocaleString()}만
+                  <strong className="text-slate-900 tabular-nums text-right">
+                    {`${
+                      totalDepositManwon > 0
+                        ? formatKoreanCurrencyReadout(totalDepositManwon).replace(/^=\s*/, "")
+                        : "0원"
+                    } / ${
+                      totalRentManwon > 0
+                        ? formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "")
+                        : "0원"
+                    }`}
                   </strong>
                 </div>
                 <div className="flex justify-between font-extrabold text-[#065F46] pt-1 border-t border-emerald-200/80">
@@ -961,27 +991,45 @@ export function ImPreviewPane({
                     </span>
                   </div>
                 )}
-                {askingPriceManwon > 0 && askingPriceManwon * 0.4 > 0 && (
-                  <div
-                    data-testid="im-preview-equity-assumption-row"
-                    className="flex justify-between gap-2 text-slate-700 pt-1 border-t border-emerald-200/60"
-                  >
-                    <span>대출 60% 가정 시 필요 자금</span>
-                    <strong className="text-slate-900 tabular-nums whitespace-nowrap">
-                      {(() => {
-                        const eqMan = Math.round(askingPriceManwon * 0.4);
-                        if (eqMan >= 10_000) {
-                          const eok = Math.floor(eqMan / 10_000);
-                          const rem = eqMan % 10_000;
-                          return rem > 0
-                            ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
-                            : `${eok.toLocaleString("ko-KR")}억 원`;
-                        }
-                        return `${eqMan.toLocaleString("ko-KR")}만 원`;
-                      })()}
-                    </strong>
-                  </div>
-                )}
+                {askingPriceManwon > 0 && askingPriceManwon * 0.4 > 0 && (() => {
+                  const fmtManKo = (rawMan: number) => {
+                    const eqMan = Math.round(rawMan);
+                    if (eqMan >= 10_000) {
+                      const eok = Math.floor(eqMan / 10_000);
+                      const rem = eqMan % 10_000;
+                      return rem > 0
+                        ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+                        : `${eok.toLocaleString("ko-KR")}억 원`;
+                    }
+                    return `${eqMan.toLocaleString("ko-KR")}만 원`;
+                  };
+                  const loan60ReqMan = Math.round(askingPriceManwon * 0.4);
+                  const equityAfterDepMan = Math.max(0, loan60ReqMan - Math.round(totalDepositManwon || 0));
+                  return (
+                    <>
+                      <div
+                        data-testid="im-preview-equity-assumption-row"
+                        className="flex justify-between gap-2 text-slate-700 pt-1 border-t border-emerald-200/60"
+                      >
+                        <span>대출 60% 가정 시 필요 자금</span>
+                        <strong className="text-slate-900 tabular-nums whitespace-nowrap">
+                          {fmtManKo(loan60ReqMan)}
+                        </strong>
+                      </div>
+                      {totalDepositManwon > 0 && equityAfterDepMan > 0 && equityAfterDepMan !== loan60ReqMan && (
+                        <div
+                          data-testid="im-preview-equity-after-deposit-row"
+                          className="flex justify-between gap-2 text-sm text-slate-600"
+                        >
+                          <span>보증금 승계 반영 실투입 자금</span>
+                          <strong className="text-slate-800 tabular-nums whitespace-nowrap">
+                            {fmtManKo(equityAfterDepMan)}
+                          </strong>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
                 {hasExpectedRentRoll && expectedYieldPct > 0 && (
                   <>
                     <div className="flex justify-between text-sm text-slate-600 pt-1 border-t border-emerald-200/60">
@@ -992,7 +1040,7 @@ export function ImPreviewPane({
                       </strong>
                     </div>
                     <div className="flex justify-between font-extrabold text-[#B45309]">
-                      <span>갱신·정상화 가정 기대수익률 (실투자금 기준)</span>
+                      <span>기대수익률</span>
                       <span>
                         {expectedYieldPct.toFixed(2)}%
                         {calculatedYield > 0 && expectedYieldPct > calculatedYield
@@ -1149,7 +1197,8 @@ export function ImPreviewPane({
               </p>
               <p className="text-sm text-slate-600 break-keep">
                 {handoverNote ||
-                  (/사옥/.test(String(postureKoreanLabel || ""))
+                  (/사옥/.test(String(postureKoreanLabel || "")) &&
+                  !rentRoll.some((r) => r.status === "occupied" || r.status === "jeonse")
                     ? "잔금 시 전층 명도 조건"
                     : /개발|신축|가치/.test(String(postureKoreanLabel || ""))
                       ? "현황 인도 조건 · 철거 및 인허가 일정 협의"

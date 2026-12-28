@@ -460,8 +460,47 @@ export function maskImTenantCellPair(
 }
 
 /**
+ * 단일 표준 비공개 면적 구간 경계(평) — Web IM · 편집기 미리보기 · PPTX 공통 SSoT (P01 F-16 · P07 G-01)
+ * - 50평 미만: `50평 미만` (10~50평)
+ * - 50~200평: 50평 단위 (`50~100평`, `100~150평`, `150~200평`)
+ * - 200평 이상: 100평 단위 (`200~300평`, `300~400평`, `400~500평` …)
+ */
+export function getCanonicalBlindAreaBoundsPy(sqmInput: number | string | null | undefined): {
+  label: string;
+  minPy: number;
+  maxPy: number;
+  sqmLabel: string;
+} | null {
+  const sqm = Number(String(sqmInput ?? '').replace(/,/g, ''));
+  if (!Number.isFinite(sqm) || sqm <= 0) return null;
+  const py = sqm / 3.305785;
+  let minPy: number;
+  let maxPy: number;
+  let label: string;
+  if (py < 50) {
+    minPy = Math.max(10, Math.floor(py / 10) * 10);
+    maxPy = 50;
+    label = '약 50평 미만';
+  } else if (py < 200) {
+    minPy = Math.floor(py / 50) * 50;
+    maxPy = minPy + 50;
+    label = `약 ${minPy.toLocaleString('ko-KR')}~${maxPy.toLocaleString('ko-KR')}평`;
+  } else {
+    minPy = Math.floor(py / 100) * 100;
+    maxPy = minPy + 100;
+    label = `약 ${minPy.toLocaleString('ko-KR')}~${maxPy.toLocaleString('ko-KR')}평`;
+  }
+  const sqmStep = sqm >= 1000 ? 100 : sqm >= 100 ? 50 : 10;
+  const sqmLo = Math.max(sqmStep, Math.floor(sqm / sqmStep) * sqmStep);
+  const sqmHi = sqmLo + sqmStep;
+  const sqmLabel = `약 ${sqmLo.toLocaleString('ko-KR')}~${sqmHi.toLocaleString('ko-KR')}㎡`;
+  return { label, minPy, maxPy, sqmLabel };
+}
+
+/**
  * Formats an exact area in sqm into a blind-safe rounded range so `'동까지만 공개'`
  * mode never exposes exact cadastral decimal figures (e.g. `4,593.1㎡` -> `약 4,500㎡대 (약 1,300평대)`).
+ * Preserves locked legacy contract (`wave-e7-graduation-seal.test.tsx`).
  */
 export function formatBlindAreaBand(sqmInput: number | string | null | undefined): string {
   const sqm = Number(String(sqmInput ?? '').replace(/,/g, ''));
@@ -472,6 +511,102 @@ export function formatBlindAreaBand(sqmInput: number | string | null | undefined
   const pyStep = py >= 1000 ? 100 : py >= 300 ? 50 : 10;
   const roundedPy = Math.max(pyStep, Math.floor(py / pyStep) * pyStep);
   return `약 ${roundedSqm.toLocaleString('ko-KR')}㎡대 (약 ${roundedPy.toLocaleString('ko-KR')}평대)`;
+}
+
+/**
+ * Formats an exact area in sqm into the canonical 50/100-pyeong blind range
+ * (`약 100~150평`, `약 300~400평`) shared across Web IM, Editor Preview, and PPTX (P01 F-16 · P07 G-01).
+ */
+export function formatCanonicalBlindAreaBand(sqmInput: number | string | null | undefined): string {
+  const b = getCanonicalBlindAreaBoundsPy(sqmInput);
+  return b ? b.label : '';
+}
+
+/**
+ * Formats an exact area in pyeong into the canonical 50/100-pyeong blind range.
+ */
+export function formatBlindAreaBandFromPy(pyInput: number | string | null | undefined): string {
+  const py = Number(String(pyInput ?? '').replace(/,/g, ''));
+  if (!Number.isFinite(py) || py <= 0) return '';
+  return formatCanonicalBlindAreaBand(py * 3.305785);
+}
+
+/**
+ * Formats a blind-safe unit price range per pyeong from askingPrice (KRW or manwon)
+ * and exact area (sqm), preventing back-calculation of exact land/GFA area.
+ */
+export function formatCanonicalBlindUnitPriceRangePerPy(
+  askingPriceManwon: number | string | null | undefined,
+  sqmInput: number | string | null | undefined,
+): string {
+  const askMan = Number(String(askingPriceManwon ?? '').replace(/,/g, ''));
+  const bounds = getCanonicalBlindAreaBoundsPy(sqmInput);
+  if (!Number.isFinite(askMan) || askMan <= 0 || !bounds || bounds.minPy <= 0 || bounds.maxPy < bounds.minPy) {
+    return '상세 공개 시 제공';
+  }
+  const rawLo = askMan / bounds.maxPy;
+  const rawHi = askMan / bounds.minPy;
+  const fmtBound = (v: number, mode: 'floor' | 'ceil'): string => {
+    if (v >= 10_000) {
+      const eok = mode === 'floor' ? Math.floor((v / 10_000) * 10) / 10 : Math.ceil((v / 10_000) * 10) / 10;
+      const whole = Math.floor(eok);
+      const remMan = Math.round((eok - whole) * 10) * 1000;
+      return remMan > 0 ? `${whole.toLocaleString('ko-KR')}억 ${remMan.toLocaleString('ko-KR')}만` : `${whole.toLocaleString('ko-KR')}억`;
+    }
+    const man = mode === 'floor' ? Math.max(100, Math.floor(v / 100) * 100) : Math.max(200, Math.ceil(v / 100) * 100);
+    return `${man.toLocaleString('ko-KR')}만`;
+  };
+  return `약 ${fmtBound(rawLo, 'floor')}~${fmtBound(rawHi, 'ceil')} 원/평`;
+}
+
+/**
+ * Scrubs compound and standalone exact area tokens (`약 360평(1,190.08㎡)`,
+ * `396.69㎡ (약 120평)`, `연면적 약 420평`, `연 360평`, `1,388.43㎡`) into the single
+ * canonical blind area band without leaving duplicate preceding `약 N평`.
+ */
+export function scrubExactAreasInProse(text: string): string {
+  let out = String(text || '');
+  if (!out) return out;
+  const sqmBand = (numRaw: string): string | null => {
+    const sqm = parseFloat(String(numRaw).replace(/,/g, ''));
+    if (!Number.isFinite(sqm) || sqm < 20) return null;
+    return formatCanonicalBlindAreaBand(sqm) || null;
+  };
+  const pyBand = (numRaw: string): string | null => {
+    const py = parseFloat(String(numRaw).replace(/,/g, ''));
+    if (!Number.isFinite(py) || py < 5) return null;
+    return formatBlindAreaBandFromPy(py) || null;
+  };
+
+  // 1) "약 360평(1,190.08㎡)" or "약 420평(약 400~500평)"
+  out = out.replace(
+    /(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평\s*\(\s*(?:약\s*)?(?:[\d,]+(?:\.\d+)?\s*(?:㎡|m2|m²)|[\d,]+\s*~\s*[\d,]+\s*평(?:\s*대)?)\s*\)/gi,
+    (_m, pyNum: string) => pyBand(pyNum) ?? _m,
+  );
+  // 2) "396.69㎡ (약 120평)" or "1,388.43㎡(420평)"
+  out = out.replace(
+    /(?:약\s*)?([\d,]+(?:\.\d+)?)\s*(?:㎡|m2|m²)\s*\(\s*(?:약\s*)?[\d,]+(?:\.\d+)?\s*평\s*\)/gi,
+    (_m, sqmNum: string) => sqmBand(sqmNum) ?? _m,
+  );
+  // 3) Standalone "1,388.43㎡"
+  out = out.replace(
+    /(?:약\s*)?([\d,]+(?:\.\d+)?)\s*(?:㎡|m2|m²)(?!\s*[~])/gi,
+    (_m, sqmNum: string) => sqmBand(sqmNum) ?? _m,
+  );
+  // 4) Standalone "연면적 약 420평", "대지 120평", "연 360평", "약 360평" (skip ranges like "300~400평" or "400평대")
+  out = out.replace(
+    /(연면적|대지면적|대지|연)?(\s*)(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평(?!\s*(?:[~대]|당))/gi,
+    (_m, prefix: string | undefined, sp: string, pyNum: string, offset: number, full: string) => {
+      const prevChar = offset > 0 ? full[offset - 1] : '';
+      if (prevChar === '~' || prevChar === '-') return _m;
+      const b = pyBand(pyNum);
+      if (!b) return _m;
+      return `${prefix || ''}${sp || ''}${b}`;
+    },
+  );
+  return out
+    .replace(/(\b약\s*[\d,]+\s*~\s*[\d,]+\s*평)\s*\(\s*\1\s*\)/g, '$1')
+    .replace(/약\s+약\s+/g, '약 ');
 }
 
 /**

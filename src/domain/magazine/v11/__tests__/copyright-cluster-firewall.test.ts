@@ -1,15 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { evaluateCreStoryNewsworthiness } from "@/domain/editorial/cre-news-relevance-ssot";
+import {
+  evaluateCreArticleEligibility,
+  evaluateCreStoryNewsworthiness,
+} from "@/domain/editorial/cre-news-relevance-ssot";
 import {
   classifyClusterCopyrightClearance,
   synthesizeEventDossiers,
 } from "@/domain/magazine/event-dossier";
+import { isPublicRecordOrResearchEventFact } from "@/domain/magazine/fact-atoms";
 import {
   enrichTopNewsSummaries,
   extractFullArticleBodyFromUrls,
   isAllowedFullBodyFetchUrl,
 } from "@/domain/magazine/v11/article-fact-enricher";
-import { buildFactPackFromRows } from "@/domain/magazine/v11/fact-pack-builder";
+import {
+  buildFactPackFromRows,
+  resolveNewsFactRegions,
+} from "@/domain/magazine/v11/fact-pack-builder";
 import { hydrateClusterWithPrimaryLedgers } from "@/domain/magazine/v11/cluster-ledger-hydrator";
 import { evaluateGateG13CopyrightFirewall } from "@/domain/magazine/v11/gate-g13-copyright-firewall";
 import type { DraftV115, FactPackV11 } from "@/domain/magazine/v11/types";
@@ -386,5 +393,107 @@ describe("V-CR-01 ~ V-CR-05 Copyright-Safe Multi-Source Cluster & Primary Ledger
     });
     expect(passReport.status).toBe("PASS");
     expect(passReport.blockCount).toBe(0);
+  });
+
+  it("blocks retail bond promos & student officetel complaints, scopes headline region strictly, and clears public-record/research dossiers only", () => {
+    // 1) Off-topic hard blocks
+    const bondPromo = evaluateCreArticleEligibility(
+      {
+        title: "iM증권, 연 5% 국고채 300억 한도 특판 행사",
+        summary: "개인 투자자 대상 연 5% 국고채 300억 원 한도 특판 행사를 진행한다.",
+      },
+      { requireHighSignal: true },
+    );
+    expect(bondPromo.eligible).toBe(false);
+
+    const studentOfficetel = evaluateCreArticleEligibility(
+      {
+        title: "“엄마, 돈 좀 더 보내줄 수 있을까”…자취생들 ‘비명’ 지르게 만든 오피스텔 월세",
+        summary: "대학가 오피스텔 월세 부담이 커지며 자취생 주거비가 상승했다.",
+      },
+      { requireHighSignal: true },
+    );
+    expect(studentOfficetel.eligible).toBe(false);
+
+    const overseasSf = evaluateCreArticleEligibility(
+      {
+        title: "AI가 살린 샌프란시스코…사무실 공실 줄고 상권 회복",
+        summary: "CBRE에 따르면 올해 3분기 샌프란시스코의 사무실 공실률은 27.7%로 하락했다.",
+      },
+      { requireHighSignal: true },
+    );
+    expect(overseasSf.eligible).toBe(false);
+
+    // 2) Headline region takes precedence over incidental body mention
+    expect(
+      resolveNewsFactRegions({
+        title: "SK하이닉스, 강남에 신사옥 짓는다…11년 만 복귀 추진",
+        summary: "분당 본사 인력 일부도 강남구 역삼동 신사옥 이전 검토 대상이다.",
+        regions: ["gbd", "bundang_pangyo", "cbd"],
+      }),
+    ).toEqual(["gbd"]);
+
+    // 3) Public-record municipal zoning & CRE research-house stats pass non-prose dossier clearance,
+    //    while single-outlet private commercial articles and [단독] scoops remain blocked.
+    expect(
+      isPublicRecordOrResearchEventFact({
+        title: "잠실 방이동 상업·업무 기능 강화…건폐율·높이 규제 완화",
+        summary: "서울시 지구단위계획 변경으로 건폐율 60% 완화와 최고 높이 상향이 추진된다.",
+        source: "서울신문",
+        url: "https://www.seoul.co.kr/news/2026122801",
+      }),
+    ).toBe(true);
+
+    expect(
+      isPublicRecordOrResearchEventFact({
+        title: "'K뷰티 성지' 된 홍대 큰길··· 뒷골목 상가 공실률은 3배 '눈물'",
+        summary: "홍대 상권 소규모 상가 공실률 격차가 3배로 벌어졌다.",
+        source: "Cushman & Wakefield",
+        url: "https://www.cushmanwakefield.com/ko-kr/insights/20261228",
+      }),
+    ).toBe(true);
+
+    expect(
+      isPublicRecordOrResearchEventFact({
+        title: "지방이전 난리통에…기보 480억 여의도 사옥 매입",
+        summary: "기술보증기금이 480억 원 규모 여의도 사옥 매입을 추진한다.",
+        source: "딜사이트",
+        url: "https://dealsite.co.kr/articles/2026122801",
+      }),
+    ).toBe(true);
+
+    expect(
+      isPublicRecordOrResearchEventFact({
+        title: "수서역세권 오피스 두 동 매물로",
+        summary: "연면적 9만 5,200㎡ 규모 오피스 두 동이 매물로 나왔다.",
+        source: "한국경제",
+        url: "https://www.hankyung.com/article/2026122201",
+      }),
+    ).toBe(false);
+
+    expect(
+      isPublicRecordOrResearchEventFact({
+        title: "[단독] 잠실 방이동 지구단위계획 건폐율 60% 완화",
+        summary: "단독 입수한 계획안에 따르면 건폐율 60% 완화가 포함됐다.",
+        source: "아시아경제",
+        url: "https://view.asiae.co.kr/article/2026122899",
+      }),
+    ).toBe(false);
+
+    const zoningDossiers = synthesizeEventDossiers([
+      {
+        id: "z-1",
+        eventClusterId: "evt-bangi-zoning",
+        title: "잠실 방이동 상업·업무 기능 강화…건폐율·높이 규제 완화",
+        summary: "서울시 지구단위계획 변경으로 건폐율 60% 완화와 최고 높이 상향이 추진된다.",
+        source: "서울신문",
+        url: "https://www.seoul.co.kr/news/2026122801",
+        publishedAt: "2026-12-28T06:00:00.000Z",
+        regions: ["songpa"],
+        licenseKind: "publisher_link_only",
+      },
+    ]);
+    expect(classifyClusterCopyrightClearance(zoningDossiers[0]!).clearance).toBe("OFFICIAL_PRIMARY");
+    expect(classifyClusterCopyrightClearance(zoningDossiers[0]!).cardLeadAllowed).toBe(true);
   });
 });

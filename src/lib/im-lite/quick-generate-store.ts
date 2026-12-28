@@ -541,13 +541,10 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     );
     const fk = normalizeStoreFloorKey(String(r.floor || `${idx + 1}F`));
     const unitsOnFloor = Math.max(1, floorUnitCounts.get(fk) || 1);
-    const areaSqm =
-      explicitAreaSqm > 0
-        ? explicitAreaSqm
-        : isAuxRow
-        ? 0
-        : Math.round((floorBudgetSqm / unitsOnFloor) * 100) / 100;
-    const areaPy = areaSqm > 0 ? Math.round(m2ToPyeong(areaSqm) * 10) / 10 : perFloorAreaPy;
+    // P01 F-04: 중개인이 층별 면적을 입력하지 않은 경우 총 연면적을 층수로 균등 분할(예: 231.40㎡)하여
+    // 가짜 임대면적·면적 기준 공실률(25.0%)을 만들어내지 않는다.
+    const areaSqm = explicitAreaSqm > 0 ? explicitAreaSqm : 0;
+    const areaPy = areaSqm > 0 ? Math.round(m2ToPyeong(areaSqm) * 10) / 10 : 0;
     const exclusiveAreaSqm =
       Number(r.exclusiveAreaSqm ?? (r as any).exclusive_area_sqm ?? 0) || undefined;
     const rawUse = String(r.use || '').trim();

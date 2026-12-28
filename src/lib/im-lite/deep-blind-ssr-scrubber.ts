@@ -9,7 +9,9 @@
 import {
   formatImPublicTitle,
   maskImAddressToDong,
+  maskImTenantDisplay,
   resolveImDisclosurePolicy,
+  scrubExactAreasInProse,
   stripLotNumberForPublicCopy,
   type ImDisclosurePolicy,
 } from '@/domain/building/mobile-im/disclosure-policy';
@@ -334,26 +336,34 @@ function collectDenyTokens(
   }
 }
 
-function formatBlindAreaBandFromSqm(rawSqm: number): string {
-  const py = rawSqm / 3.305785;
-  if (!Number.isFinite(py) || py <= 0) return '면적 협의';
-  if (py < 50) return '50평 미만';
-  if (py < 100) return '50~100평';
-  if (py < 150) return '100~150평';
-  if (py < 200) return '150~200평';
-  const low = Math.floor(py / 100) * 100;
-  return `${low.toLocaleString('ko-KR')}~${(low + 100).toLocaleString('ko-KR')}평`;
+function inferBusinessSectorFromTenantName(rawName: string): string {
+  const s = String(rawName || '').trim();
+  if (!s) return '';
+  if (/(?:피부과|성형외과|치과|내과|정형외과|한의원|의원|병원|약국)/.test(s)) {
+    const m = s.match(/(피부과의원|성형외과의원|치과의원|내과의원|정형외과의원|한의원|의원|병원|약국)/);
+    return m ? m[1] : '병의원';
+  }
+  if (/(?:스타벅스|투썸|블루보틀|메가커피|컴포즈|이디야|할리스|폴바셋|커피빈|카페|커피|베이커리|빵집)/.test(s)) {
+    return '카페';
+  }
+  if (/(?:올리브영|다이소|무신사|편의점|CU|GS25|세븐일레븐|이마트24|마트|리테일|스토어|스튜디오)/i.test(s)) {
+    if (/스튜디오/.test(s)) return '스튜디오';
+    if (/올리브영|다이소/.test(s)) return '리테일';
+    if (/CU|GS25|세븐일레븐|이마트24|편의점/i.test(s)) return '편의점';
+    return '소매·리테일';
+  }
+  if (/(?:필라테스|헬스|피트니스|요가|PT)/i.test(s)) return '피트니스';
+  if (/(?:건축사사무소|법무법인|세무법인|회계법인|노무법인|사무소|오피스|컨설팅|파트너스|자산운용|투자)/.test(s)) {
+    return '오피스';
+  }
+  if (/(?:식당|음식점|레스토랑|베이글|브런치|이자카야|카페테리아)/.test(s)) return '음식점';
+  if (/(?:학원|교습소|어학원|스터디)/.test(s)) return '학원';
+  if (/(?:은행|증권|보험)/.test(s)) return '금융';
+  return '';
 }
 
 function bandExactAreaTokensInText(text: string): string {
-  return text.replace(
-    /([\d,]+(?:\.\d+)?)\s*(?:㎡|m2|m²)(?:\s*\(\s*(?:약\s*)?[\d,]+(?:\.\d+)?\s*평\s*\))?/gi,
-    (_m, numRaw: string) => {
-      const sqm = parseFloat(String(numRaw).replace(/,/g, ''));
-      if (!Number.isFinite(sqm) || sqm < 20) return _m;
-      return `약 ${formatBlindAreaBandFromSqm(sqm)}`;
-    },
-  );
+  return scrubExactAreasInProse(text);
 }
 
 function scrubStringValue(
@@ -494,6 +504,9 @@ function scrubStringValue(
     next = next.replace(/__CRE_SAFE_TOK_(\d+)__/g, (_m, i) => protectedTokens[Number(i)] ?? '');
   }
   next = next
+    .replace(/\s*·?\s*주변\s*상가\s*곳(?:\s*내외)?/g, '')
+    .replace(/빌딩으로\s+다층\s+빌딩입니다/g, '다층 빌딩입니다')
+    .replace(/([가-힣0-9]+(?:동(?:\d+가)?|가))\s+빌딩(?:\s+빌딩)+/g, '$1 빌딩')
     .replace(/빌딩(?:\s+빌딩)+/g, '빌딩')
     .replace(/임차인\(상호 비공개\)(?:\s+임차인\(상호 비공개\))+/g, '임차인(상호 비공개)')
     .replace(/상호 비공개(?:\s+상호 비공개)+/g, '상호 비공개')
@@ -618,6 +631,51 @@ function scrubNodeRecursive(
 
   const obj = node as Record<string, unknown>;
   byMode.set(modeKey, obj);
+  // P01 F-15: 임대차 행의 상호(블루보틀, 서울성수피부과의원, 무신사스튜디오)를 '상호 비공개'로 가리기 전에
+  // 업종(카페, 피부과의원, 스튜디오)을 먼저 추론·보존하여 '업종 (상호 비공개)' 열에 '임차인'이 아닌 업종이 나오게 한다.
+  if (
+    dp.hideTenantNames &&
+    (key === 'floor_leases' ||
+      key === 'rent_roll' ||
+      key === 'rentRoll' ||
+      key === 'expected_rent_roll' ||
+      key === 'expectedRentRoll' ||
+      key === 'rows')
+  ) {
+    const rawTenantVal = String(obj.tenantName ?? obj.tenant_name ?? obj.tenant ?? '').trim();
+    const rawUseVal = String(obj.use ?? obj.tenant_type ?? obj.business_type ?? obj.businessType ?? '').trim();
+    const rowStatus = String(obj.status ?? obj.lease_state ?? '').trim().toLowerCase();
+    const isVacOrOwn = rowStatus === 'vacant' || rowStatus === 'owner' || rawTenantVal === '공실' || rawTenantVal === '자가사용';
+    if (!isVacOrOwn && rawTenantVal) {
+      const cleanedSector = maskImTenantDisplay(
+        {
+          tenantName: rawTenantVal,
+          use: rawUseVal && rawUseVal !== '임차인' ? rawUseVal : '',
+          status: rowStatus,
+        },
+        dp,
+        '',
+      );
+      const inferred =
+        (cleanedSector && cleanedSector !== '임대중' && cleanedSector !== '임차인' && !cleanedSector.includes('비공개')
+          ? cleanedSector
+          : '') || inferBusinessSectorFromTenantName(rawTenantVal);
+      if (inferred) {
+        if (!rawUseVal || rawUseVal === rawTenantVal || rawUseVal === '임차인' || rawUseVal === '임대중' || rawUseVal.includes('비공개')) {
+          obj.use = inferred;
+        }
+        if ('tenant_type' in obj && (!obj.tenant_type || obj.tenant_type === rawTenantVal || obj.tenant_type === '임차인')) {
+          obj.tenant_type = inferred;
+        }
+        if ('business_type' in obj && (!obj.business_type || obj.business_type === rawTenantVal || obj.business_type === '임차인')) {
+          obj.business_type = inferred;
+        }
+        if ('businessType' in obj && (!obj.businessType || obj.businessType === rawTenantVal || obj.businessType === '임차인')) {
+          obj.businessType = inferred;
+        }
+      }
+    }
+  }
   for (const k of Object.keys(obj)) {
     if (shouldDeleteKeyForPolicy(k, dp)) {
       delete obj[k];

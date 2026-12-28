@@ -1132,11 +1132,11 @@ export function brokerExtrasToForm(x?: BrokerExtras | null): BrokerExtrasFormSta
 export const BROKER_EXTRAS_SOURCE_TAG = '중개인 입력';
 
 export const BROKER_EXTRAS_HEADINGS = {
-  investmentPoints: `### 투자 포인트 (${BROKER_EXTRAS_SOURCE_TAG})`,
-  regulatory: `### 규제·계획 (${BROKER_EXTRAS_SOURCE_TAG})`,
-  marketComps: `### 인근 시세 비교 (${BROKER_EXTRAS_SOURCE_TAG})`,
-  locationNote: `### 입지 설명 (${BROKER_EXTRAS_SOURCE_TAG})`,
-  postAcquisitionPlan: `### 매입 후 전략 (${BROKER_EXTRAS_SOURCE_TAG})`,
+  investmentPoints: `### 투자 포인트`,
+  regulatory: `### 규제·계획`,
+  marketComps: `### 인근 시세 비교`,
+  locationNote: `### 입지 설명`,
+  postAcquisitionPlan: `### 매입 후 전략`,
 } as const;
 
 /** 마크다운 표 셀 이스케이프 (파이프·줄바꿈) */

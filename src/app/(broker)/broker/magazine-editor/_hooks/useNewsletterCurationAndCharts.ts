@@ -354,6 +354,9 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
                     c.series.length > 0,
                 );
               if (hasLockedPublicDbPair) return prev;
+              if (userChangedMonthlyTargetRef.current) {
+                persistLocalDraft({ monthlyRegion, monthlyCharts: enriched });
+              }
               return enriched;
             });
           }
@@ -499,16 +502,47 @@ export function useNewsletterCurationAndCharts(p: UseNewsletterCurationAndCharts
           ? prev.length > 1
             ? prev.filter((r) => r !== regionLabel)
             : prev
-          : [...prev, regionLabel].slice(0, 5);
+          : cadence === "monthly"
+            ? [regionLabel]
+            : [...prev, regionLabel].slice(0, 5);
         const nextFocus = next.join(", ");
         setRegionFocus(nextFocus);
         setPrefsPendingRecluster(true);
         persistLocalDraft({ preferredRegions: next, regionFocus: nextFocus });
+        if (cadence === "monthly" && next[0]) {
+          const matchedPreset = MONTHLY_REGION_PRESETS.find(
+            (r) =>
+              r.shortLabel === next[0] ||
+              next[0].includes(r.shortLabel.split("·")[0] || ""),
+          );
+          if (matchedPreset && matchedPreset.key !== monthlyRegion) {
+            userChangedMonthlyTargetRef.current = true;
+            setMonthlyRegion(matchedPreset.key);
+            setMonthlyLiveDbAvailable(false);
+            const nextCharts = buildDefaultMonthlyGraphicPair(
+              matchedPreset.key,
+              monthlyPairId,
+            );
+            setMonthlyCharts(nextCharts);
+            persistLocalDraft({
+              preferredRegions: next,
+              regionFocus: nextFocus,
+              monthlyRegion: matchedPreset.key,
+              monthlyCharts: nextCharts,
+            });
+          }
+        }
         return next;
       });
     },
     [
+      cadence,
+      monthlyPairId,
+      monthlyRegion,
       persistLocalDraft,
+      setMonthlyCharts,
+      setMonthlyLiveDbAvailable,
+      setMonthlyRegion,
       setPreferredRegions,
       setRegionFocus,
     ],

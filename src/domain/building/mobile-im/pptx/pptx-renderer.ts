@@ -316,7 +316,8 @@ export class MobileImPptxRenderer {
         ?? input.doc.body?.ssot_summary?.coordinates
         ?? (input.building?.lat && input.building?.lng ? { lat: Number(input.building.lat), lng: Number(input.building.lng) } : undefined);
       const rawPnuForCentroid = String(
-        input.doc.body?.ssot_summary?.pnu
+        input.internalEnrichmentPnu
+        ?? input.doc.body?.ssot_summary?.pnu
         ?? input.doc.body?.pnu
         ?? input.building?.pnu
         ?? ''
@@ -352,11 +353,17 @@ export class MobileImPptxRenderer {
       ) {
         try {
           const { enrichForBasicIm } = await import('./basic-im-enrichment');
-          const pnu = input.doc.body?.ssot_summary?.pnu
+          const pnu = input.internalEnrichmentPnu
+            ?? input.doc.body?.ssot_summary?.pnu
             ?? input.doc.body?.pnu
             ?? input.building?.pnu;
-          const pnus = input.doc.body?.ssot_summary?.pnus
+          const pnus = input.internalEnrichmentPnus
+            ?? input.doc.body?.ssot_summary?.pnus
             ?? input.doc.body?.pnus;
+          const isBlindDeckForEnrich = Boolean(
+            input.disclosurePolicy?.hideAddressDetail
+            ?? extractExplicitImDisclosurePolicyFromBody(input.doc.body as Record<string, unknown> | undefined)?.hideAddressDetail,
+          );
           const autoEnrichment = await enrichForBasicIm(coords, {
             pnu,
             pnus,
@@ -365,6 +372,7 @@ export class MobileImPptxRenderer {
             posture,
             assetType: input.building?.asset_type ?? input.doc.body?.ssot_summary?.asset_type,
             landmarkPoolFixture: input.landmarkPoolFixture ?? null,
+            isBlind: isBlindDeckForEnrich,
           });
           enrichment = {
             ...enrichment,

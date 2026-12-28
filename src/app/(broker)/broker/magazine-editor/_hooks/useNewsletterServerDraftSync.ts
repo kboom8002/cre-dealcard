@@ -57,6 +57,8 @@ export interface UseNewsletterServerDraftSyncOptions {
   deskPrompt?: import("@/domain/magazine/v11/types").DeskPrompt | null;
   brokerDeskComment?: string;
   myMoneyImpact?: import("@/domain/magazine/v11/my-money-calculator").MyMoneyImpact | null;
+  marketDataStrip?: Record<string, unknown> | null;
+  outlinkHeadlines?: import("@/domain/magazine/v11/types").OutlinkHeadlineV115[];
   initialUpdatedAt: string | null;
   onDraftBootstrapped: (result: {
     editionId: string;
@@ -103,6 +105,8 @@ export function useNewsletterServerDraftSync(
     deskPrompt,
     brokerDeskComment,
     myMoneyImpact,
+    marketDataStrip,
+    outlinkHeadlines,
     initialUpdatedAt,
     onDraftBootstrapped,
     onServerSynced,
@@ -182,6 +186,12 @@ export function useNewsletterServerDraftSync(
     if (myMoneyImpact) {
       content.myMoneyImpact = myMoneyImpact;
     }
+    if (marketDataStrip && typeof marketDataStrip === "object") {
+      content.marketDataStrip = marketDataStrip;
+    }
+    if (Array.isArray(outlinkHeadlines) && outlinkHeadlines.length > 0) {
+      content.outlinkHeadlines = outlinkHeadlines;
+    }
 
     return {
       title: headline.trim(),
@@ -227,6 +237,8 @@ export function useNewsletterServerDraftSync(
     deskPrompt,
     brokerDeskComment,
     myMoneyImpact,
+    marketDataStrip,
+    outlinkHeadlines,
   ]);
 
   const signature = useMemo(
@@ -251,6 +263,8 @@ export function useNewsletterServerDraftSync(
         sections,
         targetSegment,
         brokerDeskComment ?? "",
+        marketDataStrip ?? null,
+        outlinkHeadlines ?? [],
       ]),
     [
       cadence,

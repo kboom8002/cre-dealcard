@@ -30,6 +30,7 @@ import {
 } from "@/domain/magazine/event-dossier";
 import {
   classifyNewsLicenseKind,
+  extractStructuredFactAtoms,
   type ClusterSourceEntry,
   type StructuredFactAtoms,
 } from "@/domain/magazine/fact-atoms";
@@ -749,10 +750,28 @@ export async function prepareSharedV12CycleContext(input: {
   const poolItems: NewsPoolItem[] = officialHydratedRows.map((r, idx) => {
     const idStr = String(r.id ?? `row-${idx}`);
     rowById.set(idStr, r);
-    const parsedAtoms =
+    const cachedAtoms =
       r.fact_atoms && typeof r.fact_atoms === "object" && "version" in r.fact_atoms
         ? (r.fact_atoms as unknown as StructuredFactAtoms)
         : undefined;
+    const freshAtoms = extractStructuredFactAtoms({
+      title: String(r.title ?? "").trim(),
+      summary: String(r.summary ?? "").trim(),
+      source: normalizeKoreanPublisherDisplay(r.source, String(r.url ?? "")),
+      url: String(r.url ?? "").trim(),
+      channel: r.channel ?? undefined,
+      publishedAt: r.published_at ?? r.created_at ?? cutoffIso,
+      explicitLicenseKind: (r.license_kind as StructuredFactAtoms["licenseKind"]) ?? undefined,
+    });
+    const parsedAtoms: StructuredFactAtoms = cachedAtoms
+      ? {
+          ...freshAtoms,
+          legalStage: freshAtoms.legalStage ?? cachedAtoms.legalStage,
+          regionTokens: Array.from(new Set([...freshAtoms.regionTokens, ...(cachedAtoms.regionTokens ?? [])])).slice(0, 6),
+          roleBindings: Array.from(new Set([...freshAtoms.roleBindings, ...(cachedAtoms.roleBindings ?? [])])).slice(0, 6),
+          scopeNotes: Array.from(new Set([...freshAtoms.scopeNotes, ...(cachedAtoms.scopeNotes ?? [])])).slice(0, 5),
+        }
+      : freshAtoms;
     const csList: ClusterSourceEntry[] | undefined = Array.isArray(r.cluster_sources)
       ? r.cluster_sources
           .filter((cs): cs is NonNullable<typeof cs> => Boolean(cs && cs.url))
@@ -813,7 +832,10 @@ export async function prepareSharedV12CycleContext(input: {
           : nonProseDossier,
         url: dossier.representativeUrl || repRow.url,
       },
-      { distinctPublisherCount: dossier.sourceCount },
+      {
+        distinctPublisherCount: dossier.sourceCount,
+        isPublicOrResearchDossier: Boolean(dossier.hasPublicRecordOrResearchFact),
+      },
     );
     if (!worth.isStoryEligible) continue;
 

@@ -418,6 +418,7 @@ export function InboxEditorColumn({
     threadId: string;
     secondsLeft: number;
   } | null>(null);
+  const [rejectCooldownActive, setRejectCooldownActive] = React.useState(false);
   const pendingApproveThreadRef = React.useRef<InboxThreadItem | null>(null);
 
   React.useEffect(() => {
@@ -897,6 +898,8 @@ export function InboxEditorColumn({
                         onClick={() => {
                           pendingApproveThreadRef.current = null;
                           setPendingApproveGrace(null);
+                          setRejectCooldownActive(true);
+                          window.setTimeout(() => setRejectCooldownActive(false), 600);
                         }}
                         className="inline-flex min-h-[56px] items-center justify-center rounded-lg bg-white px-5 py-2.5 text-base font-extrabold text-[#0F172A] hover:bg-slate-100 cursor-pointer shrink-0"
                       >
@@ -924,8 +927,11 @@ export function InboxEditorColumn({
                       <button
                         type="button"
                         data-testid="reject-gate-btn"
-                        disabled={Boolean(busyAction)}
-                        onClick={() => onRejectRequest(activeThread)}
+                        disabled={Boolean(busyAction) || rejectCooldownActive}
+                        onClick={() => {
+                          if (rejectCooldownActive) return;
+                          onRejectRequest(activeThread);
+                        }}
                         className="inline-flex min-h-[56px] shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm font-bold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         거절

@@ -236,13 +236,23 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     synthesizedPoints = [devPt1, devPt2, devPt3];
   } else if (isOwnerPosture) {
     const handoverRaw = String(handoverNote || existingSsot?.handover_note || '').trim();
-    const ownerPt1 = /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(`${handoverRaw} ${contextText}`)
-      ? '잔금 시 전층 명도 조건 — 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 사옥 입주 일정을 잡는 조건입니다.'
-      : /명도\s*완료/.test(`${handoverRaw} ${contextText}`)
-        ? '전층 명도 완료 사옥 — 일정 조율 직후 단독 사옥 인테리어와 입주를 진행할 수 있습니다.'
-        : handoverRaw
-          ? `사옥 인도 조건(${handoverRaw}) — 매도인과 합의된 인도 시점에 맞춰 본사 이전 일정을 계획하는 조건입니다.`
-          : '전층 사옥 입주 일정 협의 — 매도인 협의를 통해 사옥 이전과 명도 일정을 조율할 수 있습니다.';
+    const hasLeasedOrJeonseRow = safeRentRoll.some((r: any) => {
+      const st = String(r?.status ?? r?.lease_state ?? '').trim().toLowerCase();
+      if (st === 'vacant' || st === 'owner' || st === 'unconfirmed') return false;
+      const dep = Number(r?.depositManwon ?? r?.deposit_manwon ?? r?.depositKrw ?? 0);
+      const rent = Number(r?.monthlyRentManwon ?? r?.monthly_rent_manwon ?? r?.rentKrw ?? 0);
+      return st === 'occupied' || st === 'jeonse' || dep > 0 || rent > 0;
+    });
+    const isHybridOwner =
+      hasLeasedOrJeonseRow || /(?:승계|임대차|자가\s*사용|일부|부분|명도\s*협의)/.test(handoverRaw);
+    const ownerPt1 =
+      !isHybridOwner && /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(`${handoverRaw} ${contextText}`)
+        ? '잔금 시 전층 명도 조건 — 기존 임차인 퇴거 대기 없이 잔금일에 맞춰 사옥 입주 일정을 잡는 조건입니다.'
+        : !isHybridOwner && /명도\s*완료/.test(`${handoverRaw} ${contextText}`)
+          ? '전층 명도 완료 사옥 — 일정 조율 직후 단독 사옥 인테리어와 입주를 진행할 수 있습니다.'
+          : handoverRaw
+            ? `사옥 인도 조건(${handoverRaw}) — 기존 임대 승계 층과 명도·실사용 가능 층을 구분해 이전 일정을 계획하는 조건입니다.`
+            : '사옥 입주 일정 협의 — 매도인 협의를 통해 명도 범위와 입주 일정을 조율할 수 있습니다.';
     const scaleParts: string[] = [];
     if (effectiveFloorsBelow > 0 && effectiveFloorsAbove > 0) {
       scaleParts.push(`지하 ${effectiveFloorsBelow}층~지상 ${effectiveFloorsAbove}층`);
@@ -252,8 +262,11 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
     if (canonicalGfaPyeong > 0) {
       scaleParts.push(`연면적 ${canonicalGfaPyeong.toLocaleString('ko-KR')}평`);
     }
-    const ownerPt2 =
-      scaleParts.length > 0
+    const ownerPt2 = isHybridOwner
+      ? scaleParts.length > 0
+        ? `${scaleParts.join(' · ')} 임대·사옥 복합 규모 — 기존 임대차 승계 층의 수익과 실사용 가능 층의 사옥 활용을 함께 검토하는 구성입니다.`
+        : `${derivedRegion} 임대·사옥 복합 구성 — 기존 임대차와 실사용 공간을 함께 운영하는 구성입니다.`
+      : scaleParts.length > 0
         ? `${scaleParts.join(' · ')} 단독 사옥 규모 — 건물 전체를 한 회사가 단독으로 사용하며 업무·회의 공간을 독립적으로 배치하는 규모입니다.`
         : `${derivedRegion} 단독 사옥 공간 구성 — 법인 본사 실사용에 맞춰 층별 업무 공간을 독립적으로 구성합니다.`;
     const effectiveParking =

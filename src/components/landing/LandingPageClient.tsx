@@ -437,9 +437,16 @@ export function LandingPageClient() {
 
           <p className="text-sm text-slate-600 leading-relaxed">
             {COMPANY_LEGAL_CONFIG.companyName} · {COMPANY_LEGAL_CONFIG.address}
-            {COMPANY_LEGAL_CONFIG.businessRegNumber
-              ? ` · 사업자등록번호 ${COMPANY_LEGAL_CONFIG.businessRegNumber}`
-              : ""}
+            {COMPANY_LEGAL_CONFIG.businessRegNumber ? (
+              <>
+                {" · 사업자등록번호 "}
+                <span className="whitespace-nowrap tabular-nums">
+                  {COMPANY_LEGAL_CONFIG.businessRegNumber}
+                </span>
+              </>
+            ) : (
+              ""
+            )}
             <br />
             고객지원: {COMPANY_LEGAL_CONFIG.supportEmail} · 개인정보문의:{" "}
             {COMPANY_LEGAL_CONFIG.privacyContactEmail}

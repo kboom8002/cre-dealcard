@@ -76,6 +76,8 @@ export async function enrichForBasicIm(
     assetType?: string | null;
     /** 오프라인/골든: 주입 시 네트워크·캐시 없이 이 풀을 사용 */
     landmarkPoolFixture?: LandmarkPool | null;
+    /** 동까지만 비공개 모드: true 이면 PNU 미전달 시 동 이름만으로 임의 대표 필지를 역조회하지 않음 (P01 F-10) */
+    isBlind?: boolean;
   },
 ): Promise<EnrichmentResult> {
   const result: EnrichmentResult = {
@@ -103,7 +105,8 @@ export async function enrichForBasicIm(
   let additionalPnus: string[] | undefined = pnus.length > 1 ? pnus.filter(p => p !== pnu) : undefined;
 
   // PNU가 없는 경우 주소로부터 PNU 자동 조회 (다필지 부속 지번 allPnus 동시 추출)
-  if (!pnu && options?.address) {
+  // 단, 비공개(isBlind) 모드에서는 동 이름만으로 임의 대표 필지를 역조회하지 않는다 (P01 F-10).
+  if (!pnu && options?.address && !options?.isBlind) {
     try {
       const { resolveAddress } = await import('@/lib/external/address-resolver');
       const resolved = await resolveAddress(options.address);

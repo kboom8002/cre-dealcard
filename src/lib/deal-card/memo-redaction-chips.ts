@@ -104,20 +104,45 @@ export function extractMemoRedactionChips(
   }
 
   // 4. Building names & tenant brands via SSOT blind-guard (preserves whitelist)
+  // Expand substring hits (e.g. "무신사" inside "무신사스튜디오") to full contiguous compound tokens.
+  const expandCompoundToken = (kw: string): string => {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const mExpand = source.match(new RegExp(`[가-힣A-Za-z0-9]{0,12}${escaped}[가-힣A-Za-z0-9]{0,12}`));
+    if (mExpand && mExpand[0].length <= 24) {
+      const cleaned = mExpand[0]
+        .replace(/(?:은|는|이|가|을|를|의|에|에서|로|으로|와|과|입점|사용|임차|운영|직영|명의)$/, "")
+        .trim();
+      if (cleaned.length >= kw.length) return cleaned;
+    }
+    return kw;
+  };
   const blindResult = validateBlindPoints([source]);
   for (const v of blindResult.violations) {
-    const kw = (v.keyword || "").trim();
-    if (!kw || kw === "조합 단서") continue;
+    const rawKw = (v.keyword || "").trim();
+    if (!rawKw || rawKw === "조합 단서") continue;
+    const kw = expandCompoundToken(rawKw);
     const reasonText = v.reason || "";
     if (/전화|연락처|핸드폰|휴대폰/.test(reasonText)) {
-      pushChip("phone", kw);
+      pushChip("phone", rawKw);
     } else if (/지번|번지|도로명|주소/.test(reasonText)) {
-      pushChip("jibun", kw);
+      pushChip("jibun", rawKw);
     } else if (/임차|브랜드|상호|프랜차이즈|테넌트|입점/.test(reasonText)) {
       pushChip("tenant", kw);
     } else if (/건물|빌딩|타워|고유명|명칭/.test(reasonText)) {
       pushChip("building", kw);
     }
+  }
+
+  // 5. Explicit owner/landlord contact person names adjacent to role keywords (e.g. "소유주 한원장 010-...")
+  const OWNER_NAME_RE = /(?:주인|소유주|건물주|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)\s*(?:01[016789]|02|0[3-6][1-5])/g;
+  while ((m = OWNER_NAME_RE.exec(source)) !== null) {
+    const nameTok = (m[1] || "").replace(/님$/, "").trim();
+    if (nameTok.length >= 2) pushChip("phone", nameTok);
+  }
+  const OWNER_BEFORE_ROLE_RE = /([가-힣]{2,4}(?:원장|회장|대표|사장))\s*(?:01[016789]|02|0[3-6][1-5])/g;
+  while ((m = OWNER_BEFORE_ROLE_RE.exec(source)) !== null) {
+    const nameTok = (m[1] || "").trim();
+    if (nameTok.length >= 2) pushChip("phone", nameTok);
   }
 
   // Deduplicate same-kind substring overlaps (e.g. "395-12" inside "서교동 395-12 외 1필지")

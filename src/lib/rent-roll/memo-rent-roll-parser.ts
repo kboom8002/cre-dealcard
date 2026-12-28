@@ -182,9 +182,10 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
   // Pattern 3: Floor-scoped explicit vacancy (e.g. "1층(38평) 공실", "5층 공실(입점 협의 중)", "B1 공실")
   const floorVacantRe =
     /((?:지하\s*|B)\d+(?:\s*~\s*\d+)?층?|\d+(?:\s*~\s*\d+)?층)(?=[\s(/,;·]|$)[^/;\n]{0,40}?공실(?:\s*\(([^)]{1,40})\))?/i;
-  // Pattern 4: Floor-scoped owner-use / immediate occupancy handover (e.g. "1~4층 매수자 사옥 즉시 입주 가능(명도협의 완료)")
+  // Pattern 4: Floor-scoped owner-use / self-use / immediate occupancy handover
+  // e.g. "1~4층 매수자 사옥 즉시 입주 가능(명도협의 완료)", "4층 건물주 직영 사무실(자가사용, 잔금 시 명도 협의)", "2~6층 잔금 시 명도 완료"
   const floorHandoverOwnerRe =
-    /((?:지하\s*|B)\d+(?:\s*~\s*\d+)?층?|\d+(?:\s*~\s*\d+)?층)(?=[\s(/,;·]|$)[^/;\n]{0,48}?(?:즉시\s*입주|사옥\s*(?:즉시\s*)?입주|명도\s*(?:협의\s*)?(?:완료|가능)|공실\s*인도)/i;
+    /((?:지하\s*|B)\d+(?:\s*~\s*(?:지하\s*|B)?\d+)?층?|\d+(?:\s*~\s*\d+)?(?:층|F))(?=[\s(/,;·:]|$)[^/;\n]{0,60}?(?:자가\s*사용|건물주\s*(?:직영|사용|사옥)|직영\s*(?:사무실|매장|사옥|운영|사용)|사옥\s*(?:사용|직영|입주)|즉시\s*입주|잔금\s*시\s*(?:명도|인도)(?:\s*(?:협의|완료|가능))?|명도\s*(?:협의\s*)?(?:완료|가능|협의)|공실\s*인도)/i;
 
   for (const clause of clauses) {
     const fm = clause.match(floorMonthlyRe);
@@ -268,12 +269,21 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
     const fh = clause.match(floorHandoverOwnerRe);
     if (fh) {
       const floor = normalizeMemoFloorLabel(fh[1]);
+      const isSelfUse = /자가\s*사용|건물주\s*(?:직영|사용)|직영\s*(?:사무실|매장|사옥|운영|사용)/.test(clause);
+      const hasHandoverNeg = /명도\s*협의|잔금\s*시\s*명도\s*협의/.test(clause);
+      const hasHandoverDone = /명도\s*(?:협의\s*)?완료/.test(clause);
       if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
         rows.push({
           id: `memo-owner-${rowSeq++}`,
           floor,
-          unit: `${floor} 입주 가능`,
-          use: '매수자 입주 가능(명도 협의)',
+          unit: isSelfUse ? `${floor} 자가사용` : `${floor} 입주 가능`,
+          use: isSelfUse
+            ? hasHandoverNeg
+              ? '자가사용 (잔금 시 명도 협의)'
+              : '자가사용 (건물주 직영)'
+            : hasHandoverDone
+              ? '매수자 입주 가능 (명도 완료)'
+              : '매수자 입주 가능 (명도 협의)',
           depositManwon: 0,
           monthlyRentManwon: 0,
           maintenanceManwon: 0,
@@ -281,7 +291,13 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
           monthlyRentInputState: 'entered',
           leaseExpiry: '',
           status: 'owner',
-          note: '명도 협의 · 직접 입주 가능',
+          note: isSelfUse
+            ? hasHandoverNeg
+              ? '자가사용 · 잔금 시 명도 협의 (공실률 제외)'
+              : '건물주 자가사용 (공실률 제외)'
+            : hasHandoverDone
+              ? '잔금 시 명도 · 직접 입주 가능'
+              : '명도 협의 · 직접 입주 가능',
         });
         continue;
       }

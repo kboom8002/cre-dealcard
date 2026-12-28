@@ -25,6 +25,7 @@ export interface WholeEditionPromptInput {
   pass1FactLockJson?: string;
   myMoneySummary?: string;
   publishedIndexSummary?: string;
+  hasHomeRegionCandidate?: boolean;
 }
 
 export const PASS1_TERRA_FACT_LOCK_SYSTEM_PROMPT = `당신은 CREDEAL 뉴스 데스크의 취사선택 데스크(Assignment Editor & Fact Locker)입니다.
@@ -32,7 +33,7 @@ export const PASS1_TERRA_FACT_LOCK_SYSTEM_PROMPT = `당신은 CREDEAL 뉴스 데
 
 [1단계 — 데스크 폐기(KILL_STORY) 및 전광판 분리(STRIP_ONLY)]
 - K1 인사·홍보 폐기: 임원 인사·승진·전진배치·선임·조직개편·수상·단순 MOU·세미나·분양 홍보가 주제인 글(과거 빌딩 매각 이력이 한 줄 언급된 인사 기사 포함) → KILL_STORY.
-- K2 사건 3요소 결손: 주체(고유명)·장소(동/역/상권/건물)·정량 수치(금액·면적·비율·층수 중 2개 이상, 공식 심의는 1개 이상)가 갖춰지지 않은 단신 → KILL_STORY.
+- K2 사건 3요소 결손: 주체(고유명)·장소(동/역/상권/건물)·정량 수치(금액·면적·비율·층수 중 2개 이상, 공식 심의는 1개 이상)가 갖춰지지 않은 단신 → KILL_STORY. 단, 수도권·전국 단위 CRE 시장조사·공급 전망·정책 통계 기사(예: ‘오피스 매물 15.9조·기관 122곳’, ‘공유오피스 데이터 475건·2년 새 2배’)처럼 정량 수치 2개 이상을 갖춘 광역 기사는 단일 건물·단일 동 지명이 없어도 STORY로 유지하십시오.
 - K3 비관련 거시·순수 주거: 환율·해외 증시·해외 오피스 단신 또는 상업·업무시설/상업지역 상향이 없는 순수 공동주택 공급 → KILL_STORY.
 - S1 원장·통계·산식 분리: cardLeadAllowed=false 인 모든 보조 통계 팩트(단일 국토부 실거래 ev-tx-*, ev-anchor-*, 상권 공실 격차 통계 ev-story-*/story_atom_*, 거시 금리 macro)는 절대 단독 STORY 카드로 잠그지 말고 STRIP_ONLY(또는 STORY 사건의 pairedBenchmarkIds 비교 팩트)로만 분류하십시오.
 
@@ -166,6 +167,11 @@ export function buildWholeEditionUserPromptV115(input: WholeEditionPromptInput):
       : "",
     input.pass1FactLockJson
       ? `\n[Pass 1 데스크 잠금 재료 — STORY 사건만 카드로 작성하고, 잠긴 주권·인과 고리·서류 배정을 그대로 따르십시오]\n${input.pass1FactLockJson}`
+      : "",
+    input.hasHomeRegionCandidate === false &&
+    input.region !== "all" &&
+    input.region !== "seoul_all"
+      ? `\n※ [헌법 §6 전국 기사 보충 모드] 이번 호는 본권역 단독 신규 기사가 없어 검증된 수도권·전국 CRE 기사를 리드로 보충합니다(빈 배열 반환 금지). 전국 기사를 해당 권역 단독 사건으로 과장하지 말고 사실 그대로 서술하되, 함께 제공된 해당 권역 1차 공공 원장(공실률·확정 실거래) 지표를 비교 맥락으로 자연스럽게 연결하십시오.`
       : "",
     `\n[서버 검증 팩트 묶음 — cardLeadAllowed=true 인 취재·공시 사건만 메인 카드(leadFactId)로 쓰고, cardLeadAllowed=false 비교 통계(comparisonMode="context")는 직접 맞물릴 때만 본문 1구절로 인용하십시오(단독 카드 생성 절대 금지). 없는 정보를 '제시되지 않았다/미기재'라고 쓰는 메타·방어 문장 절대 금지]\n${input.factPackSummaryJson}`,
     `\n출력 JSON 스키마(필드명 정확히 준수, 통계표 캡션 제목·메타 누출·자기방어 면책문·동일 포인트 종결 반복 절대 금지): { "editorialPlan": { "coverStoryEventId": "", "coverAngle": "", "crossCardNarrative": "", "regionalBenchmarkLink": "" }, "factTable": [{ "factId": "fact id", "what": "", "value_unit": "", "denominator": "", "event_date": "YYYY-MM-DD", "place": "", "sample": "", "parties": "", "cause": null, "role": "lead|context|comparison" }], "cards": [{ "id": "c1", "eventId": "", "leadFactId": "", "channel": "real_estate|economy_finance|tax_wealth|commercial_trend|culture_lifestyle", "memoTone": "amber|sky|mint|lavender|peach", "headline": "", "headlineChunks": ["앞 덩어리…", "뒤 덩어리"], "kpiItems": [{ "text": "", "tone": "red|blue|green|neutral", "factIds": [] }], "zoneA": "", "zoneB": "", "pointLabel": "매수 포인트|보유 포인트", "factIds": [] }], "cover": { "title": "", "titleChunks": ["", ""], "lead": "" }, "briefing": ["핵심 판도 변화 1", "핵심 판도 변화 2"], "teaser": { "title": "", "bullets": ["핵심1", "핵심2"] }, "deskPrompt": { "question": "", "chips": ["칩1", "칩2", "칩3"] } }`,

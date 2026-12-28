@@ -250,5 +250,32 @@ export function allocateEditionsAcrossRegions(
     }
   }
 
+  // 헌법 §6 희소 권역 0건 구제: 로컬/정규 슬롯이 모두 비어 0장이 된 권역에만 검증된 전국 CRE 기사 1건으로 보충
+  for (const rk of regionKeys) {
+    if (planByRegion[rk]!.length > 0) continue;
+    const targetNorm = normalizeV11RegionKey(rk);
+    const rawPool = options.candidatesByRegion[rk] ?? [];
+    const rescuePool = rawPool
+      .filter((c) => {
+        if (isNonStoryLedgerFact(c.leadFact)) return false;
+        if (isStoryAtomAsset(c.leadFact.asset)) return false;
+        if (targetNorm !== "other" && isProvincialFact(c.leadFact.region)) return false;
+        const factNorm = normalizeV11RegionKey(c.leadFact.region);
+        return factNorm === "all" || factNorm === targetNorm;
+      })
+      .sort((a, b) => {
+        const ua = getUse(a.eventId).regionsUsed.size;
+        const ub = getUse(b.eventId).regionsUsed.size;
+        return ua - ub || b.score - a.score || a.eventId.localeCompare(b.eventId);
+      });
+    const rescueWinner = rescuePool[0];
+    if (!rescueWinner) continue;
+    planByRegion[rk]!.push(rescueWinner);
+    const u = getUse(rescueWinner.eventId);
+    u.regionsUsed.add(rk);
+    u.leadRegionsUsed.add(rk);
+    exposureLedger.set(rescueWinner.eventId, u);
+  }
+
   return { planByRegion, exposureLedger };
 }

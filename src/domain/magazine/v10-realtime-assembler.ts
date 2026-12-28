@@ -696,15 +696,72 @@ function assembleV115CleanPassthrough(
   stdRegions: readonly string[],
 ): V10AssembledEdition {
   const { ensemble } = input;
-  const baseIssues: AxiosUnitIssue[] = (ensemble.unitIssuesSnapshot ?? [])
+  const rawBaseIssues: AxiosUnitIssue[] = (ensemble.unitIssuesSnapshot ?? [])
     .filter((u) => ensemble.cadence !== "daily" || u.channel !== "culture_lifestyle")
-    .slice(0, desiredCount)
     .map((u) => ({
       ...u,
       memoTone:
         (u.channel && CHANNEL_FIXED_TONE[u.channel as SpecificNewsChannelId]) ||
         u.memoTone,
     }));
+
+  // P01 F-20 & P07 G-09: 단일 매체·90자 미만 단문 카드를 본문 카드에서 하단 '함께 볼 주요 언론 보도' 아웃링크로 자동 격리
+  // (단, 최소 1개의 대표 카드는 항상 본문에 남겨 호 전체가 비어 보이지 않도록 보호)
+  const isWeakSingleOrShortCard = (u: AxiosUnitIssue): boolean => {
+    const ext = u as AxiosUnitIssue & { clusterCount?: number };
+    const bodyText = String(u.v115?.zoneABody ?? u.brief ?? "").trim();
+    const isShortBody = bodyText.length > 0 && bodyText.length < 90;
+    const distinctSources = new Set(
+      (Array.isArray(u.sources) ? u.sources : [])
+        .map((s) => String(s ?? "").trim())
+        .filter(Boolean),
+    );
+    const hasPublicSynthesis = Boolean(
+      (u.v115?.kpiItems && u.v115.kpiItems.length > 0) ||
+        /한국은행|국토부|국토교통부|한국부동산원|서울시|통계청/.test(
+          `${u.sources?.join(" ") ?? ""} ${bodyText}`,
+        ),
+    );
+    const isSingleOutletOnly =
+      distinctSources.size === 1 && !hasPublicSynthesis && !(ext.clusterCount && ext.clusterCount >= 2);
+    return isShortBody || isSingleOutletOnly;
+  };
+
+  const strongIssues: AxiosUnitIssue[] = [];
+  const quarantinedOutlinks: Array<{ title: string; publisher: string; publishedAtYmd: string; url: string }> = [];
+  const fallbackYmd = /^\d{4}-\d{2}-\d{2}/.test(String(ensemble.periodKey ?? ""))
+    ? String(ensemble.periodKey).slice(0, 10)
+    : new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+  for (const cand of rawBaseIssues) {
+    const extCand = cand as AxiosUnitIssue & { safeUrl?: string; url?: string };
+    const rawUrl = String(extCand.safeUrl ?? extCand.url ?? "").trim();
+    const safeUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : "";
+    if (isWeakSingleOrShortCard(cand) && safeUrl) {
+      quarantinedOutlinks.push({
+        title: String(cand.title ?? "").trim(),
+        publisher: String(cand.sources?.[0] ?? "주요 언론").trim(),
+        publishedAtYmd: fallbackYmd,
+        url: safeUrl,
+      });
+    } else {
+      strongIssues.push(cand);
+    }
+  }
+  const baseIssues: AxiosUnitIssue[] =
+    strongIssues.length > 0
+      ? strongIssues.slice(0, desiredCount)
+      : rawBaseIssues.slice(0, Math.min(1, desiredCount));
+  const mergedOutlinkHeadlines = (() => {
+    const baseOutlinks = Array.isArray(ensemble.outlinkHeadlines) ? [...ensemble.outlinkHeadlines] : [];
+    const seenUrls = new Set(baseOutlinks.map((o) => String(o.url ?? "").trim()));
+    for (const q of quarantinedOutlinks) {
+      if (!seenUrls.has(q.url)) {
+        seenUrls.add(q.url);
+        baseOutlinks.push(q);
+      }
+    }
+    return baseOutlinks;
+  })();
 
   // Optionally blend at most 1 non-lead v11.5 card from secondary region without touching copy
   if (
@@ -769,7 +826,7 @@ function assembleV115CleanPassthrough(
     monthlyCharts: ensemble.cadence === "monthly" ? (ensemble.monthlyCharts ?? []) : [],
     monthlyDashboard: ensemble.cadence === "monthly" ? ensemble.monthlyDashboard : null,
     marketDataStrip: ensemble.marketDataStrip ?? null,
-    outlinkHeadlines: ensemble.outlinkHeadlines ?? [],
+    outlinkHeadlines: mergedOutlinkHeadlines,
     meta: {
       assembledFromEnsemble: true,
       ensembleId: ensemble.id,

@@ -430,7 +430,20 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
       const flAboveR = Number(ssotRight.floors_above ?? 0);
       const flBelowR = Number(ssotRight.floors_below ?? 0);
 
-      L.sub(slide, rx, photoTop, rw, '대상 부지 · 개발 밀도 요약');
+      const postureStrR = String(ssotRight.investment_posture ?? input.data.posture ?? '').toLowerCase();
+      const isDevPostureR = /development|value_add/.test(postureStrR);
+      const isOwnerPostureR = /owner/.test(postureStrR);
+      L.sub(
+        slide,
+        rx,
+        photoTop,
+        rw,
+        isDevPostureR
+          ? '대상 부지 · 개발 밀도 요약'
+          : isOwnerPostureR
+            ? '대상 사옥 · 규모 및 실사 요약'
+            : '대상 건물 · 운영 현황 요약',
+      );
       const tileTop = photoTop + 0.34;
       const tileGap = 0.14;
       const tileW = Number(((rw - tileGap) / 2).toFixed(3));
@@ -444,17 +457,30 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         {
           label: '용도지역',
           val: zoningR && !/확인\s*필요/.test(zoningR) ? zoningR.replace(/지역$/, '') : '토지이음 확인',
-          sub: bcrR > 0 && farR > 0 ? `건폐율 ${bcrR}% · 용적률 ${farR}%` : '조례 상한 실사 대조',
+          sub: bcrR > 0 && farR > 0 ? `법정 상한 건폐율 ${bcrR}% · 용적률 ${farR}%` : '조례 상한 실사 대조',
         },
         {
-          label: '기축 건축물 현황',
+          label: isDevPostureR ? '기축 건축물 현황' : '건축물 규모',
           val: flAboveR > 0 ? (flBelowR > 0 ? `B${flBelowR}F / ${flAboveR}F` : `지상 ${flAboveR}층`) : '현황 확인',
-          sub: gfaM2R > 0 ? `연면적 ${Number(gfaM2R.toFixed(1)).toLocaleString('ko-KR')}㎡` : '철거·리모델링 검토',
+          sub:
+            gfaM2R > 0
+              ? `연면적 ${Number(gfaM2R.toFixed(1)).toLocaleString('ko-KR')}㎡`
+              : isDevPostureR
+                ? '철거·리모델링 검토'
+                : '건축물대장 연면적 확인',
         },
         {
-          label: '검토 방향',
-          val: /development|value_add/i.test(String(ssotRight.investment_posture || '')) ? '신축 · 밸류애드' : '현장 실사 검토',
-          sub: '명도·철거 및 인허가 일정 점검',
+          label: isDevPostureR ? '검토 방향' : '실사 핵심 항목',
+          val: isDevPostureR
+            ? '신축 · 밸류애드'
+            : isOwnerPostureR
+              ? '입주 · 명도 확인'
+              : '임대차 승계 확인',
+          sub: isDevPostureR
+            ? '명도·철거 및 인허가 일정 점검'
+            : isOwnerPostureR
+              ? '명도 일정·층별 레이아웃·주차 점검'
+              : '임대차 계약서·보증금·관리비 정산 점검',
         },
       ];
       summaryTiles.forEach((t, idx) => {

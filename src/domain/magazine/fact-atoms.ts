@@ -151,7 +151,7 @@ const KNOWN_ACTORS: ReadonlyArray<{ label: string; re: RegExp }> = [
 ];
 
 const REGION_TOKEN_RE =
-  /(강남구|서초구|송파구|강동구|성동구|광진구|마포구|용산구|종로구|중구|영등포구|분당구|강남권|도심권|여의도권|성수동\d가|성수동|성수|서울숲|논현동|역삼동|삼성동|대치동|반포동|방배동|수서|압구정|청담|신사동|서교동|연남동|합정|홍대|한남동|이태원|여의도|문래|문정동|잠실|풍납동|천호동|북촌|서촌|경희궁길|신당동|광화문|을지로|명동|판교|분당|서울|수도권|전국)/g;
+  /(강남구|서초구|송파구|강동구|성동구|광진구|마포구|용산구|종로구|중구|영등포구|분당구|강남권|도심권|여의도권|성수동\d가|성수동|성수|서울숲|논현동|역삼동|삼성동|대치동|반포동|방배동|수서|압구정|청담|신사동|서교동|연남동|합정|홍대|한남동|이태원|여의도|문래|문정동|잠실|풍납동|방이동|천호동|고덕역|명일동|고덕동|북촌|서촌|경희궁길|신당동|광화문|을지로|명동|판교|분당|서울|수도권|전국)/g;
 
 const PERIOD_RE =
   /(?:내년부터\s*\d+년간|향후\s*\d+년간|20[12]\d년\s*(?:1[0-2]|[1-9])월(?:\s*\d{1,2}일)?|20[12]\d년\s*[1-4]분기|20[12]\d년\s*잠정치|20[12]\d년|올해\s*(?:1[0-2]|[1-9])월까지|올해|지난\s*(?:1[0-2]|[1-9])월|(?:1[0-2]|[1-9])월|전월\s*대비|전년\s*대비|전분기\s*대비|역대\s*최대(?:인\s*20\d{2}년)?)/g;
@@ -159,7 +159,7 @@ const PERIOD_RE =
 const LEGAL_STAGE_ATOMS: ReadonlyArray<{ stage: string; re: RegExp }> = [
   { stage: "조건부 가결", re: /조건부\s*가결/ },
   { stage: "수정가결", re: /수정\s*가결/ },
-  { stage: "결정·고시", re: /결정\s*고시|구역\s*지정\s*결정|정비구역\s*결정|실시계획\s*인가/ },
+  { stage: "결정·고시", re: /결정\s*고시|최종\s*고시|지구단위계획\s*결정(?:\(변경\))?|구역\s*지정\s*결정|정비구역\s*결정|실시계획\s*인가/ },
   { stage: "공람", re: /열람공고|주민공람|공람/ },
   { stage: "본PF·착공", re: /본\s*PF[^.\n]{0,16}(?:마무리|조달|착공)|착공\s*(?:돌입|신고|나섰)/ },
   { stage: "준공", re: /준공\s*(?:인가|완료)|사용승인/ },
@@ -319,6 +319,21 @@ export function extractStructuredFactAtoms(params: {
   if (perPyBandMatch) {
     roleBindings.push(`단가 범위: ${perPyBandMatch[0].replace(/\s+/g, " ").trim()}`);
   }
+  if (/최대\s*개발\s*규모[^.\n]{0,16}폐지/.test(combined)) {
+    roleBindings.push("규제 변경: 최대 개발 규모 규제 폐지");
+  }
+  if (/공동개발\s*규제[^.\n]{0,16}폐지/.test(combined)) {
+    roleBindings.push("규제 변경: 공동개발 규제 폐지");
+  }
+  if (/(?:건축물\s*)?높이\s*제한[^.\n]{0,16}완화/.test(combined)) {
+    roleBindings.push("규제 변경: 건축물 높이 제한 완화");
+  }
+  if (/건폐율[^.\n]{0,16}완화/.test(combined)) {
+    roleBindings.push("규제 변경: 건폐율 규제 완화");
+  }
+  if (/(?:상업용지|일반상업지역)[^.\n]{0,20}지구단위계획/.test(combined)) {
+    roleBindings.push("대상 용지: 상업용지 지구단위계획");
+  }
 
   const eventProposition = title
     .replace(/^\[[^\]]+\]\s*/g, "")
@@ -337,7 +352,7 @@ export function extractStructuredFactAtoms(params: {
     metrics,
     legalStage,
     scopeNotes: scopeNotes.slice(0, 5),
-    roleBindings: roleBindings.slice(0, 4),
+    roleBindings: roleBindings.slice(0, 6),
     sourceTier,
     licenseKind,
   };
@@ -418,4 +433,72 @@ export function findVerbatimCopyOverlap(
     }
   }
   return null;
+}
+
+const PUBLIC_RECORD_EXCLUSIVE_TITLE_RE = /^\s*\[?\s*(?:단독|르포|심층|기획|탐사)\s*\]/;
+const PUBLIC_RECORD_EXCLUSIVE_BODY_RE = /단독\s*(?:입수|취재|확인|보도)/;
+const PUBLIC_RECORD_QUANT_RE =
+  /\d+(?:[.,]\d+)?\s*(?:조|억|만\s*원|만원|%|%p|%포인트|bp|평|㎡|층|호(?!선)|건|배|곳)/;
+const PUBLIC_RECORD_MUNICIPAL_ZONING_RE =
+  /(?:도시[·ㆍ\s]*건축공동위|도시계획위|건축위원회|지구단위계획|특별계획구역|역세권\s*활성화|(?:건폐율|용적률|높이\s*규제|개발\s*규제)[^.\n]{0,20}(?:완화|상향)|결정\s*고시|수정\s*가결|조건부\s*가결|종상향|일반상업지역(?:으로)?\s*(?:상향|전환|변경))/;
+const PUBLIC_RECORD_INSTITUTION_RE =
+  /(?:기술보증기금|신용보증기금|국민연금|한국은행|한국자산관리공사|캠코|공공기관|(?<![가-힣])(?:기보|신보)(?:는|가|의|에|도|를|을|로|에서|[\s,·…()\[\]"']|$))/;
+const PUBLIC_RECORD_DISCLOSURE_RE =
+  /(?:전자공시|\[공시\]|주요사항보고서|유형자산\s*(?:양수|양도|취득|처분))/;
+const PUBLIC_RECORD_REGISTRY_AUCTION_RE =
+  /(?:등기부(?:등본)?|법원\s*경매|온비드|공매\s*(?:낙찰|유찰)|경매\s*(?:낙찰|유찰))/;
+
+/**
+ * 비문장 팩트 도시에로 편성 가능한 공공·지자체 의결, 법정 공시, 공공기관 사옥 거래,
+ * 등기/경매 공적 기록 또는 CRE 리서치 하우스 통계 발표 여부를 판정한다.
+ * - `[단독]`/`[르포]`/`단독 입수` 보도와 경쟁사 홍보(PM 수주 등)는 항상 `false` 반환.
+ * - 민간 언론 URL이라도 HTML 크롤링 금지(`V-CR-01`) 및 `content: null`(`V-CR-02`),
+ *   G13 6어절 직복제 차단(`V-CR-05`)은 그대로 유지된다.
+ */
+export function isPublicRecordOrResearchEventFact(params: {
+  title?: string | null;
+  summary?: string | null;
+  source?: string | null;
+  url?: string | null;
+}): boolean {
+  const title = String(params.title ?? "").trim();
+  const summary = String(params.summary ?? "").trim();
+  const source = String(params.source ?? "").trim();
+  const combined = `${title} ${summary}`.trim();
+  if (!combined) return false;
+  if (PUBLIC_RECORD_EXCLUSIVE_TITLE_RE.test(title)) return false;
+  if (PUBLIC_RECORD_EXCLUSIVE_BODY_RE.test(combined)) return false;
+  if (detectCompetitorPrArticle(params)) return false;
+  if (!PUBLIC_RECORD_QUANT_RE.test(combined)) return false;
+
+  // 1) CRE 리서치 하우스 통계 발표
+  if (
+    RESEARCH_HOUSE_RE.test(source) ||
+    (RESEARCH_HOUSE_RE.test(combined) &&
+      /(?:공실률|임대료|거래액|거래대금|거래량|매물|공급|수익률)/.test(combined))
+  ) {
+    return true;
+  }
+
+  // 2) 공식 지자체/도시계획/규제 완화 결정 사실
+  if (PUBLIC_RECORD_MUNICIPAL_ZONING_RE.test(combined)) {
+    return true;
+  }
+
+  // 3) 공공기관 사옥 매입·매각·이전, 상장사 공시, 등기부/법원경매/온비드 공적 기록
+  if (
+    PUBLIC_RECORD_INSTITUTION_RE.test(combined) &&
+    /(?:사옥|빌딩|오피스)/.test(combined) &&
+    /(?:매입|매각|인수|신축|이전|매물|공급)/.test(combined)
+  ) {
+    return true;
+  }
+  if (PUBLIC_RECORD_DISCLOSURE_RE.test(combined)) {
+    return true;
+  }
+  if (PUBLIC_RECORD_REGISTRY_AUCTION_RE.test(combined)) {
+    return true;
+  }
+
+  return false;
 }

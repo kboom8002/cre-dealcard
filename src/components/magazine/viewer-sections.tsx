@@ -39,6 +39,7 @@ import {
   preserveOrFormatAxiosBrief,
 } from "@/domain/magazine/issue-clustering";
 import type { AxiosUnitIssue, MonthlyRegionalChart, PostItTone } from "@/domain/magazine/types";
+import type { OutlinkHeadlineV115 } from "@/domain/magazine/v11/types";
 import {
   extractSanitizedStatutoryItems,
   sanitizeStatutoryField,
@@ -313,11 +314,13 @@ export function MonthlyRegionalChartsSection({
 export function NewsSection({
   items,
   unitIssues,
+  outlinkHeadlines = [],
   cadence: _cadence = "weekly",
   audienceRole = "buyer",
 }: {
   items: NewsItemView[];
   unitIssues?: AxiosUnitIssue[];
+  outlinkHeadlines?: OutlinkHeadlineV115[];
   cadence?: string;
   audienceRole?: "buyer" | "owner";
 }) {
@@ -327,9 +330,14 @@ export function NewsSection({
   const validItems = Array.isArray(items)
     ? items.filter((n) => isCreRelevantArticle({ title: n.title, summary: n.summary }))
     : [];
+  const validOutlinks = Array.isArray(outlinkHeadlines)
+    ? outlinkHeadlines
+        .filter((item) => item && item.title && /^https?:\/\//i.test(String(item.url ?? "")))
+        .slice(0, 5)
+    : [];
 
   const hasExplicitUnitIssues = validUnitIssues.length > 0;
-  if (!hasExplicitUnitIssues && validItems.length === 0) return null;
+  if (!hasExplicitUnitIssues && validItems.length === 0 && validOutlinks.length === 0) return null;
 
   // unitIssues가 있으면 우선 사용하고, 없으면 items를 AXIOS 카드뉴스 포스트잇 형식으로 변환
   const cards = hasExplicitUnitIssues
@@ -461,6 +469,37 @@ export function NewsSection({
           />
         ))}
       </ul>
+      {validOutlinks.length > 0 && (
+        <section
+          data-testid="viewer-outlink-headlines"
+          aria-label="함께 볼 주요 언론 보도"
+          className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800"
+        >
+          <p className="mb-1.5 text-sm font-extrabold text-slate-900">
+            함께 볼 주요 언론 보도
+          </p>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {validOutlinks.slice(0, 3).map((item, idx) => (
+              <li key={`${item.url}-${idx}`}>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex min-h-[44px] items-center justify-between gap-2 py-1.5 text-slate-800 hover:text-sky-900"
+                >
+                  <span className="min-w-0 flex-1 font-medium leading-snug break-keep">
+                    <span className="mr-1.5 font-extrabold text-slate-900">[{item.publisher}]</span>
+                    {item.title}
+                  </span>
+                  <span aria-hidden="true" className="shrink-0 text-sm font-bold text-sky-800">
+                    원문 ↗
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -720,10 +759,10 @@ export function BrokerProfileSection({
         >
           {monogram}
         </div>
-        <div className="min-w-0">
-          <p className="text-body font-extrabold text-[#0F172A] leading-snug">{name}</p>
+        <div className="min-w-0 flex-1">
+          <p className="text-body font-extrabold text-[#0F172A] leading-snug break-keep [overflow-wrap:anywhere]">{name}</p>
           {safeCompany && (
-            <p className="text-sm font-semibold text-slate-700 leading-snug">{safeCompany}</p>
+            <p className="text-sm font-semibold text-slate-700 leading-snug break-keep [overflow-wrap:anywhere]">{safeCompany}</p>
           )}
         </div>
       </div>

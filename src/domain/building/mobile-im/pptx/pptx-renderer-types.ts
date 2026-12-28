@@ -77,6 +77,9 @@ export interface MobileImPptxInput {
   docId?: string;
   revisionKey?: string;
   grantScope?: string;
+  /** 내부 공부 조회 전용(슬라이드 미노출): 동까지만 비공개 시 엉뚱한 대표필지 오조회 방지 (P01 F-10) */
+  internalEnrichmentPnu?: string;
+  internalEnrichmentPnus?: string[];
 }
 
 export interface PreparedSlideDeck {

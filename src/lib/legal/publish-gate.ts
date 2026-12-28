@@ -271,7 +271,7 @@ export async function assertPublishable(input: {
       missingLabels,
       message: !validation.ok && validation.completeness.isComplete
         ? validation.message
-        : `${labelSummary} 항목이 비어 있어 발행할 수 없습니다. ${guidance}`,
+        : `${labelSummary} 항목이 비어 있어 공개할 수 없습니다. ${guidance}`,
     };
   }
 

@@ -18,6 +18,7 @@ import {
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
 import {
+  formatCanonicalBlindAreaBand,
   maskImTenantDisplay,
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
@@ -790,7 +791,11 @@ export function ImSlideVisualCard({
                 {slide.metric || postureKoreanLabel}
               </div>
               <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 truncate text-sm font-bold text-slate-700">
-                {numericGfaSqm > 0 ? `연 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평` : postureKoreanLabel}
+                {numericGfaSqm > 0
+                  ? resolvedDisclosure.hideAddressDetail
+                    ? formatCanonicalBlindAreaBand(numericGfaSqm)
+                    : `연 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평`
+                  : postureKoreanLabel}
               </div>
               <div className="rounded border border-emerald-200 bg-emerald-50/70 px-1.5 py-0.5 truncate text-sm font-extrabold text-[#065F46]">
                 {totalRentManwon > 0 ? `월 ${formatManwonTotalWithEokHint(totalRentManwon)}` : "수익 요약"}
@@ -811,7 +816,11 @@ export function ImSlideVisualCard({
                     </p>
                     <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate max-w-full">
                       {[
-                        gfaSqm ? `연면적 ${gfaSqm}㎡` : "",
+                        gfaSqm
+                          ? resolvedDisclosure.hideAddressDetail
+                            ? `연면적 ${formatCanonicalBlindAreaBand(numericGfaSqm)}`
+                            : `연면적 ${gfaSqm}㎡`
+                          : "",
                         totalRentManwon > 0 ? `월세 ${totalRentManwon.toLocaleString()}만 원` : "",
                       ]
                         .filter(Boolean)

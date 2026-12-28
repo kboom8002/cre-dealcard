@@ -95,8 +95,7 @@ function MagazineEditorWorkspace() {
   const newsletterSearchParams = useSearchParams();
   const s = useNewsletterStudioDraftState();
 
-  const [outlinkHeadlines, setOutlinkHeadlines] = useState<OutlinkHeadlineV115[]>([]);
-  const [marketDataStrip, setMarketDataStrip] = useState<MarketDataStripV12 | null>(null);
+  const { outlinkHeadlines, setOutlinkHeadlines, marketDataStrip, setMarketDataStrip } = s;
   const curation = useNewsletterCurationAndCharts({
     editionId: s.editionId,
     editionGenerationRef: s.editionGenerationRef,

@@ -501,12 +501,16 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       : fmtManwon(annualRent);
   const askingPriceKpiValue = isAskingPriceMissing ? '협의(미정)' : fmtManwon(askingPrice);
   const netInvestKpiValue = isAskingPriceMissing ? '매매가 확인 후 산출' : fmtManwon(netInvestment);
+  const loan60RequiredKrw = !isAskingPriceMissing && askingPrice > 0 ? Math.round(askingPrice * 0.4) : 0;
   const kpiRows: Array<[string, string, boolean]> = planSummary
     ? [
         ['연간 임대수입 (현행 → 기대)', `${annualRentKpiValue} → ${fmtManwon(planSummary.newAnnualRentKrw)}`, false],
         ...(userNoiBaseKrw > 0 ? ([['연간 순영업소득', fmtManwon(userNoiBaseKrw), false]] as Array<[string, string, boolean]>) : []),
         ['임대보증금 총액 (현행 → 기대)', `${fmtManwon(totalDeposit)} → ${fmtManwon(planSummary.newDepositKrw)}`, false],
         ['매매 희망가', askingPriceKpiValue, false],
+        ...(loan60RequiredKrw > 0
+          ? ([['대출 60% 가정 시 필요 자금', fmtManwon(loan60RequiredKrw), false]] as Array<[string, string, boolean]>)
+          : []),
         ['실투자금 (매매가−보증금)', isAskingPriceMissing ? '매매가 확인 후 산출' : `${fmtManwon(netInvestment)} → ${fmtManwon(planSummary.newNetPurchaseKrw)}`, true],
       ]
     : [
@@ -514,6 +518,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         ...(userNoiBaseKrw > 0 ? ([['연간 순영업소득', fmtManwon(userNoiBaseKrw), false]] as Array<[string, string, boolean]>) : []),
         ['승계 보증금', totalDeposit <= 0 && isNoIncomeNoDepositInit ? zeroStr : fmtManwon(totalDeposit)],
         ['매매 희망가', askingPriceKpiValue],
+        ...(loan60RequiredKrw > 0 && !isNoIncomeNoDepositInit
+          ? ([['대출 60% 가정 시 필요 자금', fmtManwon(loan60RequiredKrw), false]] as Array<[string, string, boolean]>)
+          : []),
         [
           isNoIncomeNoDepositInit ? '임대 가능 규모' : netInvestRowLabel,
           isNoIncomeNoDepositInit
@@ -1025,8 +1032,24 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     });
 
     // ── 상단 KPI 2셀: 대지 평당 매매가 + 권역 최근 5년 지가변동률 ──
-    const canonLandPyForStrip = landAreaSqm > 0 ? Math.round((landAreaSqm / SQM_RATIO) * 100) / 100 : 0;
-    const askingPerLandPyeong = canonLandPyForStrip > 0 && askingPrice > 0 ? Math.round(askingPrice / canonLandPyForStrip) : 0;
+    const resolvedLandSqmForStrip =
+      landAreaSqm > 0
+        ? landAreaSqm
+        : Number(
+            d.ssot?.land_area_sqm ??
+              d.ssot?.plat_area_sqm ??
+              d.building?.land_area_sqm ??
+              d.building?.plat_area_sqm ??
+              0,
+          );
+    const canonLandPyForStrip =
+      resolvedLandSqmForStrip > 0
+        ? Math.round((resolvedLandSqmForStrip / SQM_RATIO) * 100) / 100
+        : 0;
+    const askingPerLandPyeong =
+      canonLandPyForStrip > 0 && askingPrice > 0
+        ? Math.round(askingPrice / canonLandPyForStrip)
+        : 0;
     const blindLandDisp = typeof d.blindLandUnitLabel === 'string' && d.blindLandUnitLabel.trim() ? d.blindLandUnitLabel.trim() : '';
     const stripY = chartY + 0.40;
     const stripH = 0.56;
@@ -1214,7 +1237,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
               : '사옥 실사용 · 신규 임대 구성 협의 가능';
       const cashSub =
         monthlyRentMan > 0 && vacNum > 0
-          ? '잔여 공실 호실 신규 임대 완료 시 추가 현금흐름·수익률 상승 여력 보유'
+          ? '공실 호실은 별도 임차 조건 협의 후 현행 임대수익에 합산 검토'
           : monthlyRentMan > 0
             ? (netInvestment > 0 && annualRent > 0 && numCapRate > 0
                 ? `연 ${fmtManwon(annualRent)} ÷ ${isV25Deck ? '실투입액' : '보증금 차감 매입가'} ${fmtManwon(netInvestment)} = ${numCapRate.toFixed(2)}% · 운영비·제세 차감 전`
@@ -1256,7 +1279,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
           ? `${isV25Deck ? '보증금 승계 토지' : '보증금 차감 토지'} ${fmtPyeongPrice(netLandPyeongPrice)}`
           : gfaPyeongPrice > 0
             ? `연면적 평당 ${fmtPyeongPrice(gfaPyeongPrice)}`
-            : '권역 핵심 상업·업무 입지';
+            : '해당 권역 입지';
       const trendLabel =
         posCount === bandLast5.length
           ? `최근 ${bandLast5.length}년 연속 지가 상승 권역`

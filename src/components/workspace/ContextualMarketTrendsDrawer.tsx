@@ -493,7 +493,7 @@ export function ContextualMarketTrendsDrawer({
                         )}
                       </div>
                     ) : (
-                      <div className="space-y-0.5 min-w-0">
+                      <div className="space-y-1.5 min-w-0">
                         <p className="text-base font-extrabold leading-snug text-[#0F172A] break-keep">
                           {item.primaryMetric}
                         </p>
@@ -501,6 +501,22 @@ export function ContextualMarketTrendsDrawer({
                           <p className="text-sm font-semibold text-[#1D4ED8] break-keep leading-snug">
                             {item.deltaText}
                           </p>
+                        )}
+                        {isExpandedWidth && item.factLine && (
+                          <div
+                            data-testid={`trends-drawer-expanded-detail-${item.topicKey}`}
+                            className="mt-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-sm text-[#334155] space-y-1"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                              <span className="font-bold text-[#0F172A]">기간·기준</span>
+                              <span className="tabular-nums font-medium text-[#475569]">
+                                {item.periodLabel || dateStampLabel}
+                              </span>
+                            </div>
+                            <p className="text-sm leading-relaxed break-keep">
+                              {item.factLine}
+                            </p>
+                          </div>
                         )}
                       </div>
                     )}

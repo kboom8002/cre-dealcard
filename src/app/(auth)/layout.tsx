@@ -20,7 +20,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             </span>
           </Link>
           <div className="mt-3 hidden sm:flex flex-wrap items-center justify-center gap-1.5" aria-label="핵심 4대 메뉴">
-            {['부동산뉴스', '딜카드', 'IM', '고객 소통'].map((label) => (
+            {['부동산뉴스', '딜카드', '제안서(IM)', '고객 소통'].map((label) => (
               <span
                 key={label}
                 className="inline-flex items-center rounded-full border border-slate-300/80 bg-white/90 px-3 py-1 text-sm font-semibold text-slate-700 shadow-2xs"

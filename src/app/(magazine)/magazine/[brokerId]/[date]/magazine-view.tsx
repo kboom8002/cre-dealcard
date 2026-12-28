@@ -237,6 +237,11 @@ export function MagazineView({
     (rawMarketDataStrip as MarketDataStripV12).rows.length > 0
       ? (rawMarketDataStrip as MarketDataStripV12)
       : null;
+  const outlinkHeadlines = Array.isArray(data.outlinkHeadlines)
+    ? data.outlinkHeadlines
+    : Array.isArray(data.outlink_headlines)
+      ? data.outlink_headlines
+      : [];
 
   // ═══════════════════════════════════════════════════════════════════
   //  섹션 렌더러 (제목 + 시장브리핑 + 이슈 + 매물 + 연락처 + 뉴스레터 신청)
@@ -632,11 +637,17 @@ export function MagazineView({
       case "field_note":
         return hasFieldNote ? renderFieldNote() : null;
       case "news_curation":
-        return hasNewsOrUnitIssues || marketDataStrip ? (
+        return hasNewsOrUnitIssues || outlinkHeadlines.length > 0 || marketDataStrip ? (
           <Section>
             <div className="space-y-4">
-              {hasNewsOrUnitIssues && (
-                <NewsSection items={topNews} unitIssues={unitIssues} cadence={editionKind} audienceRole={audienceRole} />
+              {(hasNewsOrUnitIssues || outlinkHeadlines.length > 0) && (
+                <NewsSection
+                  items={topNews}
+                  unitIssues={unitIssues}
+                  outlinkHeadlines={outlinkHeadlines}
+                  cadence={editionKind}
+                  audienceRole={audienceRole}
+                />
               )}
               {marketDataStrip && <MarketDataStripBox strip={marketDataStrip} />}
             </div>
@@ -966,7 +977,9 @@ export function MagazineView({
 
         {/* ── Footer: 단독·단일 보도 원문 바로가기(요약 0자) + 원문 근거 서랍(L3) + 법정 표시의무 + 추적·개인정보 고지 + 브랜딩 ── */}
         <footer className="mt-6 space-y-3">
-          {Array.isArray(data.outlinkHeadlines) && data.outlinkHeadlines.length > 0 && (
+          {!rendered.some((r) => r.id === "news_curation") &&
+            Array.isArray(data.outlinkHeadlines) &&
+            data.outlinkHeadlines.length > 0 && (
             <section
               data-testid="viewer-outlink-headlines"
               aria-label="함께 볼 주요 언론 보도"

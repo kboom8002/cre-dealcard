@@ -1235,6 +1235,8 @@ export function useNewsletterStudioDraftState() {
 
   const [brokerDeskComment, setBrokerDeskComment] = useState<string>("");
   const [generatedMyMoneyImpact, setGeneratedMyMoneyImpact] = useState<import("@/domain/magazine/v11/my-money-calculator").MyMoneyImpact | null>(null);
+  const [marketDataStrip, setMarketDataStrip] = useState<import("@/domain/magazine/v11/market-data-strip").MarketDataStripV12 | null>(null);
+  const [outlinkHeadlines, setOutlinkHeadlines] = useState<import("@/domain/magazine/v11/types").OutlinkHeadlineV115[]>([]);
   const activeSavedEditionForDesk = editionId ? editions.find((e) => e.id === editionId) ?? null : null;
   const deskPrompt = activeSavedEditionForDesk?.deskPrompt ?? null;
   const myMoneyImpact = generatedMyMoneyImpact ?? activeSavedEditionForDesk?.myMoneyImpact ?? null;
@@ -1242,7 +1244,14 @@ export function useNewsletterStudioDraftState() {
   useEffect(() => {
     setBrokerDeskComment(activeSavedEditionForDesk?.brokerDeskComment ?? "");
     setGeneratedMyMoneyImpact(null);
-  }, [editionId, activeSavedEditionForDesk?.brokerDeskComment]);
+    const savedRec = activeSavedEditionForDesk as (Record<string, unknown> | null);
+    if (savedRec?.marketDataStrip && typeof savedRec.marketDataStrip === "object") {
+      setMarketDataStrip(savedRec.marketDataStrip as import("@/domain/magazine/v11/market-data-strip").MarketDataStripV12);
+    }
+    if (Array.isArray(savedRec?.outlinkHeadlines) && savedRec.outlinkHeadlines.length > 0) {
+      setOutlinkHeadlines(savedRec.outlinkHeadlines as import("@/domain/magazine/v11/types").OutlinkHeadlineV115[]);
+    }
+  }, [editionId, activeSavedEditionForDesk?.brokerDeskComment, activeSavedEditionForDesk]);
 
   const autosave = useNewsletterServerDraftSync({
     hydrated: isWorkspaceHydrated, hasUserEdited: hasUserEditedDraft, userEditGeneration, editionId, brokerId,
@@ -1250,6 +1259,8 @@ export function useNewsletterStudioDraftState() {
     briefingBody, regionFocus, marketTemp, toneStance, showMarketTempBadge, monthlyRegion, monthlyPairId,
     monthlyCharts, selectedDealIds, dealComments, unitIssues, preferredRegions,
     preferredChannels, sections, targetSegment, deskPrompt, brokerDeskComment, myMoneyImpact,
+    marketDataStrip: marketDataStrip as Record<string, unknown> | null,
+    outlinkHeadlines,
     initialUpdatedAt: currentServerEditionUpdatedAt,
     onDraftBootstrapped: handleServerDraftBootstrapped,
     onServerSynced: handleServerDraftSynced,
@@ -3262,5 +3273,9 @@ export function useNewsletterStudioDraftState() {
     setBrokerDeskComment,
     myMoneyImpact,
     setMyMoneyImpact: setGeneratedMyMoneyImpact,
+    marketDataStrip,
+    setMarketDataStrip,
+    outlinkHeadlines,
+    setOutlinkHeadlines,
   };
 }

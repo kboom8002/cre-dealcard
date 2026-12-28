@@ -1310,11 +1310,24 @@ export function extractSummaryFacts(input: ExtractFactsInput): SummaryFacts {
         hotelResolved.operator_name),
   );
 
+  const hasUnresolvedLedgerConflict = Boolean(
+    body.ledger_conflict_candidate ||
+      body.ledgerConflictCandidate ||
+      ssot.ledger_conflict_candidate ||
+      ssot.ledgerConflictCandidate,
+  );
+  const rawAssetTypeForLead = ssot.asset_type ?? bldg.asset_type ?? hero.assetType;
+  const resolvedAssetTypeForLead =
+    (hasUnresolvedLedgerConflict || (!nbr.mainPurpose && !ssot.main_purpose)) &&
+    (!rawAssetTypeForLead || /^근린생활시설$|^근생$|^기타$|^미분류$/.test(String(rawAssetTypeForLead).trim()))
+      ? '빌딩'
+      : rawAssetTypeForLead;
+
   return {
     isV25: resolveBasicImLayoutProfile(body) === 'v2.5',
     isBlind: Boolean(body.blind || body.is_blind),
     posture: input.posture,
-    assetType: ssot.asset_type ?? bldg.asset_type ?? hero.assetType,
+    assetType: resolvedAssetTypeForLead,
     areaSignal: bldg.area_signal ?? ssot.area_signal ?? hero.areaSignal,
     stationName: st.name,
     stationLine: st.line,

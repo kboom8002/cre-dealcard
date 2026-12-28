@@ -259,6 +259,10 @@ export function normalizeKoreanNumberCommas(text: string): string {
   );
 }
 
+function stripHydratedLedgerSuffix(metric: string | undefined): string {
+  return String(metric ?? "").split("\n1차 원장 교차 지표:")[0] ?? "";
+}
+
 export function isPureJournalismLeadFact(
   f: FactPackV11["facts"][number],
   targetRegion: string,
@@ -269,7 +273,8 @@ export function isPureJournalismLeadFact(
     asset.startsWith("regional_anchor_") ||
     asset.startsWith("story_atom_") ||
     f.id.startsWith("fact-tx-") ||
-    /^ev-(?:tx-|anchor-|story-)/.test(f.eventId)
+    f.id.startsWith("fact-hyd-") ||
+    /^ev-(?:tx-|anchor-|story-|hyd-)/.test(f.eventId)
   ) {
     return false;
   }
@@ -465,7 +470,7 @@ export async function writeWholeEditionV115(
       classifyRegionSovereignty({
         targetRegionKey: input.region,
         factRegionKey: f.region,
-        text: `${f.place ?? ""} ${f.metric ?? ""}`,
+        text: `${f.place ?? ""} ${stripHydratedLedgerSuffix(f.metric)}`,
       }).status === "home",
   );
 
@@ -498,7 +503,7 @@ export async function writeWholeEditionV115(
               : classifyRegionSovereignty({
                   targetRegionKey: input.region,
                   factRegionKey: f.region,
-                  text: `${f.place ?? ""} ${f.metric ?? ""}`,
+                  text: `${f.place ?? ""} ${stripHydratedLedgerSuffix(f.metric)}`,
                 }).status;
           const rawMetric = String(f.metric ?? "");
           const metricBudget = cardLeadAllowed ? leadBudget : Math.min(280, leadBudget);
@@ -560,9 +565,13 @@ export async function writeWholeEditionV115(
   let pass1FactLockJson: string | undefined;
   if (input.factLockLlmCall) {
     try {
+      const nationalFallbackNote =
+        !hasHomeRegionCandidate && input.region !== "all" && input.region !== "seoul_all"
+          ? `\n※ [헌법 §6 전국 기사 보충 모드] 본권역(${input.region}) 단독 신규 기사가 없는 회차입니다. 검증된 수도권·전국 CRE 시장·정책 기사는 단일 동/건물 지명이 없더라도 K2로 폐기하지 말고 sovereignty="national" STORY로 잠그십시오.`
+          : "";
       const lockRes = await input.factLockLlmCall({
         systemPrompt: PASS1_TERRA_FACT_LOCK_SYSTEM_PROMPT,
-        userPrompt: `권역: ${input.region} | 주기: ${input.cadence} | 독자: ${input.audience} | 기간: ${input.period[0]} ~ ${input.period[1]}\n\n[FactPack]\n${factPackSummaryJson}`,
+        userPrompt: `권역: ${input.region} | 주기: ${input.cadence} | 독자: ${input.audience} | 기간: ${input.period[0]} ~ ${input.period[1]}${nationalFallbackNote}\n\n[FactPack]\n${factPackSummaryJson}`,
       });
       if (lockRes && lockRes.lockedStories.length > 0) {
         const filteredStories = packHasPureJournalismLead
@@ -606,6 +615,7 @@ export async function writeWholeEditionV115(
     pass1FactLockJson,
     myMoneySummary: input.myMoneySummary?.slice(0, 360),
     publishedIndexSummary: input.publishedIndexSummary?.slice(0, 1100),
+    hasHomeRegionCandidate,
   });
 
   const firstRaw = await input.llmCall({

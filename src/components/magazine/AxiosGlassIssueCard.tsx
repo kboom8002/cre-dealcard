@@ -370,22 +370,34 @@ export function AxiosGlassIssueCard({
               fontSize: "var(--reader-font-size, 14.5px)",
             }}
           >
-            <span className="font-extrabold text-[#0C4A6E]">{v115.pointLabel} · </span>
-            {isBrokerPreviewEditable ? (
-              <PreviewInlineEditableText
-                value={cleanZoneBPoint}
-                singleLine
-                maxLength={140}
-                ariaLabel={`이슈 ${index + 1} ${v115.pointLabel}`}
-                testId={`nl-inline-card-point-${index}`}
-                displayClassName="font-medium text-slate-900"
-                onCommit={(nextVal, m) => onInlineEditIssue!("point", nextVal, m)}
-              >
-                {applyWordJoinerGuard(cleanZoneBPoint)}
-              </PreviewInlineEditableText>
-            ) : (
-              <span className="font-medium text-slate-900">{applyWordJoinerGuard(cleanZoneBPoint)}</span>
-            )}
+            {(() => {
+              const displayPointLabel =
+                audienceRole === "owner"
+                  ? "보유 포인트"
+                  : audienceRole === "buyer"
+                    ? "매수 포인트"
+                    : v115.pointLabel;
+              return (
+                <>
+                  <span className="font-extrabold text-[#0C4A6E]">{displayPointLabel} · </span>
+                  {isBrokerPreviewEditable ? (
+                    <PreviewInlineEditableText
+                      value={cleanZoneBPoint}
+                      singleLine
+                      maxLength={140}
+                      ariaLabel={`이슈 ${index + 1} ${displayPointLabel}`}
+                      testId={`nl-inline-card-point-${index}`}
+                      displayClassName="font-medium text-slate-900"
+                      onCommit={(nextVal, m) => onInlineEditIssue!("point", nextVal, m)}
+                    >
+                      {applyWordJoinerGuard(cleanZoneBPoint)}
+                    </PreviewInlineEditableText>
+                  ) : (
+                    <span className="font-medium text-slate-900">{applyWordJoinerGuard(cleanZoneBPoint)}</span>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           {(v115.sourceRefs?.length || safeUrl) && (

@@ -70,6 +70,21 @@ import {
   repairDealCardPoints,
 } from "@/lib/deal-card/copy-limits";
 import { cleanBlindPoints, stripSubjectiveNumericSpin } from "@/lib/deal-card/blind-guard";
+import { scrubExactAreasInProse } from "@/domain/building/mobile-im/disclosure-policy";
+
+function sanitizeGeneratedDealCardLine(raw: string): string {
+  const withoutPrivateParens = String(raw || "")
+    .replace(/\([^)]*(?:구두\s*메모|공부\s*확인|확인\s*요망|비공개|내부\s*메모|직거래\s*주의|소유주\s*직통|연락처\s*주의)[^)]*\)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const areaBanded = scrubExactAreasInProse(withoutPrivateParens);
+  const cleaned = stripSubjectiveNumericSpin(areaBanded).trim();
+  // Drop degenerate fragments like "성수동2가 인근" that convey zero investment attribute
+  if (cleaned.length < 10 && /^[가-힣0-9\s]+(?:인근|주변|일대|부근)\.?$/.test(cleaned)) {
+    return "";
+  }
+  return cleaned;
+}
 
 
 export interface BrokerDealCardFromMemoInput {
@@ -350,11 +365,15 @@ export async function brokerDealCardFromMemo(
       blindTeaser.card4Points && blindTeaser.card4Points.length > 0
         ? blindTeaser.card4Points
         : blindTeaser.dealPoints || [],
-    ).map((pt) => stripSubjectiveNumericSpin(pt)),
+    )
+      .map((pt) => sanitizeGeneratedDealCardLine(pt))
+      .filter(Boolean),
     { fillEmpty: true },
   );
   const rawCandidateHeadline = repairDealCardLine(
-    cleanBlindPoints([blindTeaser.card4Headline || ""])[0],
+    sanitizeGeneratedDealCardLine(
+      cleanBlindPoints([blindTeaser.card4Headline || ""])[0] || "",
+    ),
     { max: DEAL_CARD_HEADLINE_MAX },
   );
   const card4Headline =

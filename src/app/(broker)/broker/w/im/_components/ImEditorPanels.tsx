@@ -1047,7 +1047,7 @@ export function ImEditorPanels({
                           step.done
                             ? "bg-emerald-100 text-emerald-800"
                             : isActive
-                              ? "bg-[#1D4ED8] text-white"
+                              ? "bg-[#0F172A] text-white"
                               : "bg-[#F1F5F9] text-[#475569]"
                         }`}
                         aria-hidden="true"
@@ -2589,8 +2589,8 @@ export function ImEditorPanels({
                         {formatKoreanCurrencyReadout(computedExpectedRent).replace(/^=\s*/, "") ||
                           "0원"}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#047857]">
-                        기대 연 {computedExpectedYield.toFixed(2)}% (실투자금 기준)
+                      <span className="px-2 py-0.5 rounded bg-white border border-emerald-200 text-[#047857]">
+                        기대수익률 {computedExpectedYield.toFixed(2)}%
                       </span>
                     </>
                   ) : (
@@ -2609,7 +2609,7 @@ export function ImEditorPanels({
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#047857]">
                         {isActualYieldComputable
-                          ? `연 ${calculatedYield.toFixed(2)}% (실투자금 기준)`
+                          ? `실투자 수익률 ${calculatedYield.toFixed(2)}%`
                           : actualYieldPendingReason || "수익률 계산 대기 (임대료 미입력)"}
                       </span>
                     </>
@@ -2682,7 +2682,7 @@ export function ImEditorPanels({
                         type="button"
                         data-testid="im-ledger-floor-merge-apply-btn"
                         onClick={onApplyLedgerFloorMerge}
-                        className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+                        className="min-h-[44px] px-3 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-bold cursor-pointer"
                       >
                         층 구성 맞추기
                       </button>
@@ -2816,7 +2816,7 @@ export function ImEditorPanels({
                           const sim = simulateJeonseToMonthlyConversion(baseRows, rateVal);
                           onChangeExpectedRentRoll(sim.nextRows);
                         }}
-                        className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 text-sm font-extrabold text-white transition cursor-pointer whitespace-nowrap"
+                        className="inline-flex min-h-[44px] items-center justify-center rounded-md bg-[#0F172A] hover:bg-[#1E293B] px-3.5 py-2 text-sm font-extrabold text-white transition cursor-pointer whitespace-nowrap"
                       >
                         {`전세 ${jeonseSummary.jeonseUnitCount}개 호실 월세 전환 시뮬레이션 채우기`}
                       </button>
@@ -3153,7 +3153,7 @@ export function ImEditorPanels({
                               onRegenerateSingleHighlight(idx);
                               onDismissPostureMismatch?.();
                             }}
-                            className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer"
+                            className="min-h-[44px] px-3 rounded-md bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-bold cursor-pointer"
                           >
                             유형에 맞게 다시 쓰기
                           </button>
@@ -4351,7 +4351,7 @@ export function ImEditorPanels({
                                   type="button"
                                   data-testid={`im-photo-retry-${idx}`}
                                   onClick={() => onRetryPhotoAtIndex(entry, idx)}
-                                  className="min-h-[44px] px-3 rounded-md bg-[#1D4ED8] text-white text-sm font-bold hover:bg-[#1E40AF] cursor-pointer"
+                                  className="min-h-[44px] px-3 rounded-md bg-[#0F172A] text-white text-sm font-bold hover:bg-[#1E293B] cursor-pointer"
                                 >
                                   재시도
                                 </button>

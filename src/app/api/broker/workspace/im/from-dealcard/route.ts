@@ -275,6 +275,27 @@ export async function POST(req: NextRequest) {
     ? `${stationWalkMatch[1]} 도보 약 ${stationWalkMatch[2]}분 (중개인 메모 기준)`
     : "";
 
+  const normalizeBldgNameForConflict = (s: string) =>
+    String(s || "")
+      .toLowerCase()
+      .replace(/\s+/g, "")
+      .replace(/(?:빌딩|타워|오피스|건물|플라자|프라자|센터)$/g, "");
+  const stripTrailingJusoBuildingName = (addr: string, regName?: string): string => {
+    let out = String(addr || "").trim();
+    if (!out) return out;
+    if (regName && regName.trim()) {
+      const compactReg = regName.trim().replace(/\s+/g, "\\s*");
+      out = out.replace(new RegExp(`\\s+${compactReg}$`, "i"), "").trim();
+    }
+    // Strip trailing Juso-appended proper building names right after a jibun/road number
+    // e.g. "서울특별시 성동구 성수동2가 315-4 MG빌딩" -> "서울특별시 성동구 성수동2가 315-4"
+    out = out.replace(
+      /(\b(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)\s+(?!외\s*\d+\s*필지|[가-힣]+(?:동|가|읍|면|리|로|길)\b|\()([A-Za-z0-9가-힣][A-Za-z0-9가-힣\s\-]{1,24})$/,
+      "$1",
+    );
+    return out.trim();
+  };
+
   if (resolvedExactAddress) {
     try {
       const addrResolved = await Promise.race([
@@ -282,8 +303,9 @@ export async function POST(req: NextRequest) {
         new Promise<null>((r) => setTimeout(() => r(null), 4500)),
       ]);
       if (addrResolved) {
-        resolvedAddressOut =
+        const rawResolvedAddr =
           addrResolved.jibunAddress || addrResolved.roadAddress || resolvedExactAddress;
+        resolvedAddressOut = stripTrailingJusoBuildingName(rawResolvedAddr);
         if (!resolvedPnuOut && addrResolved.pnu) {
           resolvedPnuOut = addrResolved.pnu;
         }
@@ -308,6 +330,13 @@ export async function POST(req: NextRequest) {
             new Promise<[null, null]>((r) => setTimeout(() => r([null, null]), 5500)),
           ]);
 
+          if (bldReg?.buildingName?.trim()) {
+            resolvedAddressOut = stripTrailingJusoBuildingName(
+              rawResolvedAddr,
+              bldReg.buildingName.trim(),
+            );
+          }
+
           const normZone = (z: string) => z.replace(/\s+/g, "").replace(/지역$/, "");
           const hasZoningConflict = Boolean(
             memoExplicitZoning &&
@@ -317,8 +346,8 @@ export async function POST(req: NextRequest) {
 
           if (bldReg) {
             if (bldReg.platArea > 0) registerPlatAreaSqm = Math.round(bldReg.platArea * 100) / 100;
-            // Wave 8B (Policy 1-A) + ChatGPT P03 Audit F-09:
-            // 메모에 명시된 연면적/층수/용도지역/단독주택·신축부지 성격이 건축물대장·토지이용계획과
+            // Wave 8B (Policy 1-A) + ChatGPT P03 Audit F-09 + P01 F-06 / P07 G-04:
+            // 메모에 명시된 연면적/층수/용도지역/건물명/단독주택·신축부지 성격이 건축물대장·토지이용계획과
             // 충돌할 경우, 메모 값을 초기 기본값으로 유지하고 거짓 '검증필' 배지를 차단한다.
             const hasGfaConflict =
               Boolean(memoExtracted.gfaSqm && memoExtracted.gfaSqm > 0) &&
@@ -337,8 +366,19 @@ export async function POST(req: NextRequest) {
                 /(?:업무시설|오피스|공동주택|근린생활)/.test(regMainPurpose) &&
                 !/(?:단독|다가구)/.test(regMainPurpose),
             );
+            const regBldNameTrimmed = String(bldReg.buildingName || "").trim();
+            const hasBuildingNameConflict = Boolean(
+              memoExplicitBuildingName &&
+                regBldNameTrimmed &&
+                normalizeBldgNameForConflict(memoExplicitBuildingName) !==
+                  normalizeBldgNameForConflict(regBldNameTrimmed),
+            );
             const hasRegisterConflict =
-              hasGfaConflict || hasFloorConflict || hasZoningConflict || hasUsageConflict;
+              hasGfaConflict ||
+              hasFloorConflict ||
+              hasZoningConflict ||
+              hasUsageConflict ||
+              hasBuildingNameConflict;
 
             if (hasRegisterConflict) {
               ledgerApplied = false;
@@ -595,7 +635,18 @@ export async function POST(req: NextRequest) {
       if (subLotGroupMatch?.[1]) {
         const subEntries = subLotGroupMatch[1].split(/[,/·]/);
         for (const rawEntry of subEntries) {
-          const em = rawEntry.match(/(산?\d+(?:-\d+)?)(?:\s+([대답전임도구잡]))?(?:\s+([\d,.]+)\s*(평|㎡|m2))?/i);
+          // P01 F-03 · P07 G-05: '성수동2가 315-3 대 60평', '당산동4가 32-2 대 45평'에서
+          // 법정동명('2가'/'4가')의 숫자를 본번으로 오인하지 않도록 행정구역·동 접두어를 먼저 제거한다.
+          const strippedEntry = rawEntry
+            .trim()
+            .replace(
+              /^(?:[가-힣]+(?:특별시|광역시|시|도)\s+)?(?:[가-힣]+(?:구|군|시)\s+)?[가-힣0-9]+(?:동(?:\d+가)?|로\d+가|읍|면|리)\s+/,
+              "",
+            )
+            .trim();
+          const em = strippedEntry.match(
+            /^(산?\d+(?:-\d+)?)(?:\s+([대답전임도구잡]))?(?:\s*(?:면적\s*)?([\d,.]+)\s*(평|㎡|m2|m²))?/i,
+          );
           if (!em || em[1] === primaryLot) continue;
           const areaVal = em[3] ? parseFloat(em[3].replace(/,/g, "")) : 0;
           const subAreaM2 =
@@ -718,11 +769,39 @@ export async function POST(req: NextRequest) {
       : {}),
     ...(ledgerConflictCandidate ? { ledgerConflictCandidate } : {}),
     ledgerApplied,
-    handoverNote: /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(memoText)
-      ? "잔금 시 전 층 명도"
-      : /전\s*층\s*명도\s*완료/.test(memoText)
-        ? "전 층 명도 완료"
-        : "",
+    handoverNote: (() => {
+      const hasLeasedOrJeonse = rentRollScaffold.some(
+        (r: any) =>
+          (r.status === "occupied" || r.status === "jeonse") &&
+          String(r.floor || "") !== "전층 합계",
+      );
+      const ownerRows = rentRollScaffold.filter((r: any) => r.status === "owner");
+      if (/전\s*층\s*명도\s*완료/.test(memoText) && !hasLeasedOrJeonse) {
+        return "전 층 명도 완료";
+      }
+      if (/잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(memoText) && !hasLeasedOrJeonse) {
+        return "잔금 시 전 층 명도";
+      }
+      if (hasLeasedOrJeonse && ownerRows.length > 0) {
+        const leasedFloors = rentRollScaffold
+          .filter((r: any) => r.status === "occupied" || r.status === "jeonse")
+          .map((r: any) => String(r.floor || "").trim())
+          .filter(Boolean);
+        const ownerFloors = ownerRows
+          .map((r: any) => String(r.floor || "").trim())
+          .filter(Boolean);
+        const ownerAction = /잔금\s*시\s*명도\s*완료/.test(memoText)
+          ? "잔금 시 명도"
+          : /자가\s*사용|건물주\s*직영/.test(memoText)
+            ? "자가사용(명도 협의)"
+            : "명도 협의";
+        return `${leasedFloors.join("·")} 임대차 승계 · ${ownerFloors.join("·")} ${ownerAction}`;
+      }
+      if (hasLeasedOrJeonse) {
+        return "기존 임대차 계약 승계 조건";
+      }
+      return "";
+    })(),
     axiosHighlights,
     photoNames: [],
     rentRoll: rentRollScaffold,

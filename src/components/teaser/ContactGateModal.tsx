@@ -274,7 +274,7 @@ export function ContactGateModal({
           <>
             <div className="space-y-1.5 pr-10">
               <h3 id="contact-gate-modal-title" className="text-xl font-extrabold text-slate-950">
-                {hasImDoc ? "상세 투자설명서(IM) 요청하기" : "상세 자료 요청하기"}
+                {hasImDoc ? "제안서(IM) 요청하기" : "상세 자료 요청하기"}
               </h3>
               <p className="text-sm text-slate-700 leading-relaxed break-keep">
                 성함과 연락처를 남겨 주시면 담당 중개사가 확인 후 상세 자료를 보내드립니다.

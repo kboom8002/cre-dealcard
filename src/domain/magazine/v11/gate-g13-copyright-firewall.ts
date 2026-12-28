@@ -11,7 +11,11 @@
  *     단일 민간 매체(`distinctCommercialPublishers < 2`) 또는 단일사 `[단독]` 원천만으로 본문 카드가 편성되면 즉시 `BLOCK`.
  */
 
-import { classifyNewsLicenseKind, findVerbatimCopyOverlap } from "../fact-atoms";
+import {
+  classifyNewsLicenseKind,
+  findVerbatimCopyOverlap,
+  isPublicRecordOrResearchEventFact,
+} from "../fact-atoms";
 import { isAllowedFullBodyFetchUrl } from "./article-fact-enricher";
 import type {
   DraftV115,
@@ -141,7 +145,15 @@ export function evaluateGateG13CopyrightFirewall(
         url: s.url,
         title: s.locator,
       });
-      return lk === "gov_notice_fact" || lk === "public_stat_open" || lk === "publisher_contracted";
+      if (lk === "gov_notice_fact" || lk === "public_stat_open" || lk === "publisher_contracted") {
+        return true;
+      }
+      return isPublicRecordOrResearchEventFact({
+        source: s.publisher,
+        url: s.url,
+        title: s.locator,
+        summary: leadFact.metric,
+      });
     });
 
     if (hasOfficialBacking) continue;

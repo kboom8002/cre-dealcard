@@ -11,6 +11,7 @@
 
 import {
   extractStructuredFactAtoms,
+  isPublicRecordOrResearchEventFact,
   type ClusterSourceEntry,
   type FactAtomMetric,
   type NewsLicenseKind,
@@ -54,6 +55,7 @@ export interface EventDossier {
   clusterSources: ClusterSourceEntry[];
   sourceCount: number;
   hasOfficialSource: boolean;
+  hasPublicRecordOrResearchFact?: boolean;
   isExclusiveScoop: boolean;
   licenseKind: NewsLicenseKind;
   confirmedMetrics: string[];
@@ -276,6 +278,16 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
     const isExclusiveScoop =
       !hasOfficialSource &&
       sorted.some((it) => EXCLUSIVE_SCOOP_TITLE_RE.test(String(it.title ?? "")));
+    const hasPublicRecordOrResearchFact =
+      !isExclusiveScoop &&
+      sorted.some((it) =>
+        isPublicRecordOrResearchEventFact({
+          title: it.title,
+          summary: it.summary,
+          source: it.source,
+          url: it.url,
+        }),
+      );
 
     const memoParts: string[] = [];
     if (sourceCount >= 2) {
@@ -317,6 +329,7 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
       clusterSources,
       sourceCount,
       hasOfficialSource,
+      hasPublicRecordOrResearchFact,
       isExclusiveScoop,
       licenseKind: repLicense,
       confirmedMetrics,
@@ -342,12 +355,18 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
 export function classifyClusterCopyrightClearance(
   dossier: Pick<
     EventDossier,
-    "hasOfficialSource" | "licenseKind" | "sourceCount" | "representativeTitle" | "isExclusiveScoop"
+    | "hasOfficialSource"
+    | "hasPublicRecordOrResearchFact"
+    | "licenseKind"
+    | "sourceCount"
+    | "representativeTitle"
+    | "isExclusiveScoop"
   >,
   options: { hasMatchedPrimaryOfficialEvent?: boolean } = {},
 ): ClusterCopyrightClearance {
   if (
     dossier.hasOfficialSource ||
+    dossier.hasPublicRecordOrResearchFact ||
     dossier.licenseKind === "gov_notice_fact" ||
     dossier.licenseKind === "public_stat_open" ||
     dossier.licenseKind === "publisher_contracted" ||
@@ -356,7 +375,7 @@ export function classifyClusterCopyrightClearance(
     return {
       clearance: "OFFICIAL_PRIMARY",
       cardLeadAllowed: true,
-      reasonKo: "공공누리 제1유형·법정 공시·1차 공공 원장 기반 사실",
+      reasonKo: "공공누리 제1유형·법정 공시·공적 기록·리서치 통계 기반 사실",
     };
   }
 

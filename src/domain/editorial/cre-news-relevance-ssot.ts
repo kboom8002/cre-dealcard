@@ -50,7 +50,7 @@ export const EXPLICIT_HQ_DEAL_TITLE_RE =
 
 /** 서민·개인 중금리 신용대출 및 소비자 금융 단신 (예: 저축은행 중금리 15.97%) */
 export const HARD_OFF_TOPIC_PERSONAL_CREDIT_RE =
-  /(?:저축은행.*적자|페퍼저축은행|카드사.*실적|저축은행\s*중금리|중금리\s*대출\s*상한|서민\s*금리|서민\s*금융|햇살론|사잇돌|카드론|현금서비스|가계\s*신용대출|소액\s*생계비\s*대출|법정\s*최고금리)/i;
+  /(?:저축은행.*적자|페퍼저축은행|카드사.*실적|저축은행\s*중금리|중금리\s*대출\s*상한|서민\s*금리|서민\s*금융|햇살론|사잇돌|카드론|현금서비스|가계\s*신용대출|소액\s*생계비\s*대출|법정\s*최고금리|특판\s*행사|한도\s*특판|(?:국고채|RP|채권|예금|적금)[^.\n]{0,16}특판|특판\s*(?:RP|채권|예금|적금))/i;
 
 /** 상업용 부속토지 별도합산과 무관한 순수 주택(1주택·다주택·아파트) 종부세·양도세 단신 */
 export const HARD_OFF_TOPIC_HOUSING_TAX_ONLY_RE =
@@ -58,7 +58,7 @@ export const HARD_OFF_TOPIC_HOUSING_TAX_ONLY_RE =
 
 /** 국내 빌딩 조달금리·수익률 직접 고리가 없는 해외 물가·환율·해외 오피스 단신 및 한은 단기 유동성 조절(RP매각) */
 export const HARD_OFF_TOPIC_UNLINKED_MACRO_RE =
-  /(?:미\s*PCE|미국\s*PCE|미국\s*개인소비지출|미\s*소비자물가|미국\s*소비자물가|미국?\s*물가\s*상승률|미\s*근원\s*물가|RP\s*매각|환매조건부채권\s*매각|달러\s*인덱스|원[·/]달러\s*환율\s*(?:급등|급락|마감|돌파)|(?:샌프란시스코|맨해튼|런던)\s*(?:오피스|사무실))/i;
+  /(?:미\s*PCE|미국\s*PCE|미국\s*개인소비지출|미\s*소비자물가|미국\s*소비자물가|미국?\s*물가\s*상승률|미\s*근원\s*물가|RP\s*매각|환매조건부채권\s*매각|달러\s*인덱스|원[·/]달러\s*환율\s*(?:급등|급락|마감|돌파)|(?:샌프란시스코|맨해튼|런던)[^.\n]{0,16}(?:오피스|사무실))/i;
 
 /**
  * R6 K1 기업 정기 임원인사·승진·전진배치·조직개편·단순 MOU·세미나 홍보 PR
@@ -86,7 +86,7 @@ export const GENERAL_OFF_TOPIC_NEWS_RE =
 
 /** 상업용 부동산 고신호 키워드 */
 export const CRE_HIGH_SIGNAL_RE =
-  /(?:꼬마빌딩|빌딩|상가|상권|오피스|근생|근린|호텔|공실|임대|리모델링|재건축|지구단위|매각|통건물|국고채|기준금리|일본은행|대출금리|종부세|별도합산|감정평가|상속|증여|토지|개발|복합시설|터미널|사옥|경매|공매|유찰|지식산업센터)/i;
+  /(?:꼬마빌딩|빌딩|상가|상권|오피스(?!텔)|근생|근린|호텔|공실|임대|리모델링|재건축|지구단위|매각|통건물|국고채|기준금리|일본은행|대출금리|종부세|별도합산|감정평가|상속|증여|토지|개발|복합시설|터미널|사옥|경매|공매|유찰|지식산업센터|유형자산\s*(?:양수|양도|취득|처분)|건폐율|용적률)/i;
 
 /** 산출물 본문 감사(Audit Blob Scan)에서 절대 검출되어서는 안 되는 하드 오프토픽 누출 정규식 */
 export const PUBLISHED_COPY_OFF_TOPIC_LEAK_RE =
@@ -185,6 +185,16 @@ export function evaluateCreNewsHardOffTopic(
     return { blocked: true, reason: "pure_residential_supply" };
   }
 
+  // R6 K2b: 대학가/1인 자취생 오피스텔·원룸 월세 단신 및 HUG 공공지원 민간임대리츠(순수 주거) 차단
+  if (
+    /(?:자취생|대학가\s*원룸|원룸\s*월세|오피스텔\s*월세|전월세\s*부담|엄마[^.\n]{0,16}돈\s*좀|공공지원\s*민간임대|(?:HUG|주택도시보증공사)[^.\n]{0,30}임대\s*리츠)/iu.test(
+      `${title} ${lead240}`,
+    ) &&
+    !COMMERCIAL_MIXED_USE_OVERRIDE_RE.test(title)
+  ) {
+    return { blocked: true, reason: "pure_residential_supply" };
+  }
+
   if (HARD_OFF_TOPIC_PERSONAL_CREDIT_RE.test(combined) && !EXPLICIT_CRE_OVERRIDE_RE.test(title)) {
     return { blocked: true, reason: "personal_credit" };
   }
@@ -276,7 +286,7 @@ export function evaluateCreArticleEligibility(
 }
 
 const CRE_STORY_QUANT_TOKEN_RE =
-  /\d+(?:[.,]\d+)?\s*(?:조|억|만\s*원|%|%p|bp|평|㎡|층|실|호|건|년|개월|배)/g;
+  /\d+(?:[.,]\d+)?\s*(?:조|억|만\s*원|만원|%|%p|%포인트|bp|평|㎡|층|실|호(?!선)|건|개월|배|곳)/g;
 
 const OFFICIAL_PUBLIC_NOTICE_RE =
   /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|dart\.fss\.or\.kr)(?:\/|$)|^\[(?:공시|서울시\s*심의)\]/i;
@@ -294,6 +304,7 @@ export function evaluateCreStoryNewsworthiness(
     minStoryChars?: number;
     minLeadChars?: number;
     distinctPublisherCount?: number;
+    isPublicOrResearchDossier?: boolean;
   } = {},
 ): {
   isStoryEligible: boolean;
@@ -345,17 +356,20 @@ export function evaluateCreStoryNewsworthiness(
 
   const isOfficial = OFFICIAL_PUBLIC_NOTICE_RE.test(url) || OFFICIAL_PUBLIC_NOTICE_RE.test(title);
   const isMultiOutletConsensus = (options.distinctPublisherCount ?? 1) >= 2;
+  const isDossierRelaxed = isMultiOutletConsensus || Boolean(options.isPublicOrResearchDossier);
   const minStory = isOfficial
     ? Math.min(120, options.minStoryChars ?? 420)
-    : isMultiOutletConsensus
-      ? Math.min(80, options.minStoryChars ?? 120)
-      : (options.minStoryChars ?? 420);
+    : options.isPublicOrResearchDossier
+      ? Math.min(60, options.minStoryChars ?? 120)
+      : isMultiOutletConsensus
+        ? Math.min(80, options.minStoryChars ?? 120)
+        : (options.minStoryChars ?? 420);
   const minLead = isOfficial
     ? Math.min(200, options.minLeadChars ?? 650)
-    : isMultiOutletConsensus
+    : isDossierRelaxed
       ? Math.min(120, options.minLeadChars ?? 200)
       : (options.minLeadChars ?? 650);
-  const minQuants = isOfficial ? 1 : 2;
+  const minQuants = isOfficial || Boolean(options.isPublicOrResearchDossier) ? 1 : 2;
 
   if (bodyChars < minStory || quantCount < minQuants) {
     return {
@@ -369,7 +383,7 @@ export function evaluateCreStoryNewsworthiness(
 
   return {
     isStoryEligible: true,
-    isLeadEligible: bodyChars >= minLead || (isMultiOutletConsensus && quantCount >= 2),
+    isLeadEligible: bodyChars >= minLead || (isDossierRelaxed && quantCount >= (isMultiOutletConsensus ? 2 : 1)),
     bodyChars,
     quantCount,
     reason: null,

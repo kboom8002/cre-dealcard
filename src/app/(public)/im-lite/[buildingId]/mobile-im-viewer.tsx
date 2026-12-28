@@ -71,11 +71,14 @@ import {
   extractImDisclosurePolicyFromBody,
   formatBlindAreaBand,
   formatBlindOfficialLandPriceBand,
+  formatCanonicalBlindAreaBand,
+  formatCanonicalBlindUnitPriceRangePerPy,
   formatImPublicTitle,
   maskImAddressInProse,
   maskImAddressToDong,
   maskImTenantDisplay,
   resolveImDisclosurePolicy,
+  scrubExactAreasInProse,
   stripLotNumberForPublicCopy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 
@@ -94,7 +97,7 @@ const CANONICAL_SECTION_CHIPS = [
   { id: "01_cover", label: "표지" },
   { id: "02_summary", label: "투자 포인트" },
   { id: "03_overview", label: "건축물 개요" },
-  { id: "04_location", label: "입지 분석" },
+  { id: "04_location", label: "입지 및 교통" },
   { id: "05_land", label: "토지·도시계획" },
   { id: "06_rentroll", label: "층별 임대차" },
   { id: "07_yield", label: "수익률" },
@@ -1562,7 +1565,13 @@ export function MobileIMViewer({
           (ssotData as any)?.enrichment?.landUsePlan ||
           hasValidPnu,
       );
+    const hasUnresolvedLedgerConflict = Boolean(
+      (initialDoc as any)?.ledgerConflictCandidate ||
+        (initialDoc as any)?.body?.ledgerConflictCandidate ||
+        (ssotData as any)?.ledgerConflictCandidate,
+    );
     const verified =
+      !hasUnresolvedLedgerConflict &&
       !hasOnlyUnconfirmedRentRows &&
       Boolean(hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps || hasLandUsePlan) &&
       !(!hasBuildingRegister && hasUnconfirmedZoning);
@@ -2202,8 +2211,11 @@ export function MobileIMViewer({
                         {`${nominalCoverYield.toFixed(2)}%`}
                       </strong>
                       {useEffectiveCoverYield && (
-                        <span className="mt-1.5 pt-1 border-t border-slate-200/90 block text-[0.9375rem] font-extrabold text-[#0F172A] tabular-nums leading-tight whitespace-nowrap">
-                          {`렌트프리 반영 시 ${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
+                        <span className="mt-1.5 pt-1 border-t border-slate-200/90 block text-[0.9375rem] font-extrabold text-[#0F172A] tabular-nums leading-tight break-keep">
+                          {`렌트프리 반영 시 `}
+                          <span className="whitespace-nowrap">
+                            {`${coverRf.effectiveYieldNetOfDeposit!.toFixed(2)}%`}
+                          </span>
                         </span>
                       )}
                     </>
@@ -2234,12 +2246,18 @@ export function MobileIMViewer({
                   );
                 };
                 const isDevViewer = /development/i.test(String(basicDoc.posture || ""));
+                const askManForBlind = Math.round((Number(basicDoc.facts.transaction.askingPriceKrw) || 0) / 10_000);
                 if (pricePerPyeongLandWon > 0) {
                   return (
                     <>
                       <span className="text-sm font-semibold text-[#475569] block">대지 평당가</span>
                       <strong className="text-[18px] sm:text-[22px] font-black text-[#065F46] tabular-nums break-keep tracking-tight leading-tight">
-                        {renderUnitPricePerPy(Math.round(pricePerPyeongLandWon / 10000))}
+                        {disclosurePolicy.hideAddressDetail
+                          ? formatCanonicalBlindUnitPriceRangePerPy(
+                              askManForBlind,
+                              basicDoc.facts.land.landAreaSqm,
+                            )
+                          : renderUnitPricePerPy(Math.round(pricePerPyeongLandWon / 10000))}
                       </strong>
                     </>
                   );
@@ -2249,7 +2267,12 @@ export function MobileIMViewer({
                     <>
                       <span className="text-sm font-semibold text-[#475569] block">연면적 평당가</span>
                       <strong className="text-[18px] sm:text-[22px] font-black text-[#065F46] tabular-nums break-keep tracking-tight leading-tight">
-                        {renderUnitPricePerPy(Math.round(pricePerPyeongGfaWon / 10000))}
+                        {disclosurePolicy.hideAddressDetail
+                          ? formatCanonicalBlindUnitPriceRangePerPy(
+                              askManForBlind,
+                              basicDoc.facts.building.totalGrossAreaSqm,
+                            )
+                          : renderUnitPricePerPy(Math.round(pricePerPyeongGfaWon / 10000))}
                       </strong>
                     </>
                   );
@@ -2355,7 +2378,7 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["02_summary"] ?? "01"} 핵심 장점
+              {sectionNoById["02_summary"] ?? "01"} 투자 포인트
             </span>
             <span className="text-sm font-bold text-[#475569]">핵심 요약</span>
           </div>
@@ -2417,6 +2440,37 @@ export function MobileIMViewer({
               </span>
             </div>
             {(() => {
+              if (disclosurePolicy.hideBuildingName) return null;
+              const explicitProperName = String(
+                (initialDoc as any)?.properBuildingName ||
+                  (initialDoc as any)?.body?.properBuildingName ||
+                  (ssotData as any)?.proper_building_name ||
+                  (ssotData as any)?.building_name ||
+                  (initialDoc as any)?.buildingName ||
+                  (basicDoc.facts.building as any)?.buildingName ||
+                  "",
+              ).trim();
+              if (
+                !explicitProperName ||
+                /^(?:빌딩|근린생활시설|업무시설|단독주택|다가구주택|신축부지|나대지|미상|미확인|건물명 비공개|-)$/.test(
+                  explicitProperName,
+                )
+              ) {
+                return null;
+              }
+              return (
+                <div
+                  data-testid="mobile-im-overview-building-name-row"
+                  className="flex justify-between gap-3 p-2.5 border-b border-[#F1F5F9]"
+                >
+                  <span className="text-[#64748B] shrink-0">건물명</span>
+                  <span className="font-bold text-[#0F172A] text-right break-keep">
+                    {explicitProperName}
+                  </span>
+                </div>
+              );
+            })()}
+            {(() => {
               const explicitMainUse = String(
                 (initialDoc as any)?.mainPurpose ||
                   (initialDoc as any)?.specs?.mainPurpose ||
@@ -2444,7 +2498,7 @@ export function MobileIMViewer({
                 <span className="text-[#64748B] shrink-0">연면적</span>
                 <span className="font-bold text-[#0F172A] tabular-nums text-right">
                   {disclosurePolicy.hideAddressDetail
-                    ? formatBlindAreaBand(basicDoc.facts.building.totalGrossAreaSqm)
+                    ? formatCanonicalBlindAreaBand(basicDoc.facts.building.totalGrossAreaSqm)
                     : (() => {
                         const rawPy = Number(basicDoc.facts.building.totalGrossAreaPyeong || 0);
                         const snappedPy = Math.abs(rawPy - Math.round(rawPy)) < 0.05 ? Math.round(rawPy) : Math.round(rawPy * 10) / 10;
@@ -2531,7 +2585,7 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["04_location"] ?? "03"} 입지 분석
+              {sectionNoById["04_location"] ?? "03"} 입지 및 교통
             </span>
           </div>
 
@@ -2547,18 +2601,26 @@ export function MobileIMViewer({
                 도로 여건: <strong className="text-[#0F172A]">{locationRoad}</strong>
               </p>
             )}
-            {legacyLocationContent && (
-              <p className="text-sm text-[#475569] leading-relaxed">
-                {formatImPublicTitle(
-                  maskImAddressInProse(legacyLocationContent, disclosurePolicy),
-                  resolvedDisplayPolicy
-                )
-                  .replace(/\.\s*·\s*/g, ". ")
-                  .replace(/\s*·\s*·\s*/g, " · ")
-                  .replace(/(?:\s*·\s*)+$/g, "")
-                  .trim()}
-              </p>
-            )}
+            {legacyLocationContent && (() => {
+              const cleanedLocProse = formatImPublicTitle(
+                maskImAddressInProse(legacyLocationContent, disclosurePolicy),
+                resolvedDisplayPolicy
+              )
+                .replace(/#{1,6}\s*(?:입지\s*설명|규제·계획|투자\s*포인트|인근\s*시세\s*비교|매입\s*후\s*전략)\s*(?:\(\s*중개인\s*입력\s*\))?/g, "")
+                .replace(/(?:^|\.\s*)(?:입지\s*설명|규제·계획)\s*\(\s*중개인\s*입력\s*\)/g, "")
+                .replace(/\(\s*중개인\s*입력\s*\)/g, "")
+                .replace(/\s*·?\s*주변\s*상가\s*곳(?:\s*내외)?/g, "")
+                .replace(/\.\s*·\s*/g, ". ")
+                .replace(/\s*·\s*·\s*/g, " · ")
+                .replace(/(?:\s*·\s*)+$/g, "")
+                .trim();
+              if (!cleanedLocProse) return null;
+              return (
+                <p className="text-sm text-[#475569] leading-relaxed break-keep">
+                  {cleanedLocProse}
+                </p>
+              );
+            })()}
             {locationPoiList.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {locationPoiList.map((poi, idx) => {
@@ -2625,7 +2687,7 @@ export function MobileIMViewer({
             return (
               <div
                 data-testid="mobile-im-location-signal-grid"
-                className="grid grid-cols-2 gap-2.5"
+                className="grid grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 sm:[[data-font-scale=xlarge]_&]:grid-cols-2 gap-2.5"
               >
                 {viewerSignals.map((sig: any) => {
                   const meta =
@@ -2639,7 +2701,7 @@ export function MobileIMViewer({
                         backgroundColor: meta.cardBg,
                         borderColor: meta.cardBorder,
                       }}
-                      className="rounded-lg border p-3 flex flex-col gap-1"
+                      className="min-w-0 rounded-lg border p-3 flex flex-col gap-1"
                     >
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
                         <span className="text-sm font-extrabold text-[#0F172A]">
@@ -2708,7 +2770,7 @@ export function MobileIMViewer({
                 </span>
                 <strong className="text-base text-[#0F172A] tabular-nums">
                   {disclosurePolicy.hideAddressDetail
-                    ? formatBlindAreaBand(landAreaSqm)
+                    ? formatCanonicalBlindAreaBand(landAreaSqm)
                     : (() => {
                         const rawLandPy = Number(landAreaPyeong || 0);
                         const snappedLandPy = Math.abs(rawLandPy - Math.round(rawLandPy)) < 0.05 ? Math.round(rawLandPy) : Math.round(rawLandPy * 10) / 10;
@@ -2720,7 +2782,19 @@ export function MobileIMViewer({
             {landZoning && !/확인\s*(?:필요|중|예정)|미확인|^-$/.test(String(landZoning).trim()) && (
               <div className="p-3 bg-[#FAF9F5] rounded-lg">
                 <span className="text-sm font-semibold text-[#64748B] block">용도지역</span>
-                <strong className="text-base text-[#0F172A]">{landZoning}</strong>
+                <strong className="text-base text-[#0F172A]">
+                  {(() => {
+                    const conflictObj =
+                      (initialDoc as any)?.ledgerConflictCandidate ||
+                      (initialDoc as any)?.body?.ledgerConflictCandidate ||
+                      (ssotData as any)?.ledgerConflictCandidate;
+                    const hasZoningConflict = Boolean(conflictObj?.zoningDistrict);
+                    if (hasZoningConflict && !/공부\s*대조/.test(String(landZoning))) {
+                      return `${landZoning} (메모 기준 · 공부 대조 확인 필요)`;
+                    }
+                    return landZoning;
+                  })()}
+                </strong>
               </div>
             )}
             {(multiParcels.length >= 2
@@ -2913,7 +2987,7 @@ export function MobileIMViewer({
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["06_rentroll"] ?? "05"} 층별 임대차 상세
+              {sectionNoById["06_rentroll"] ?? "05"} 층별 임대차 현황
             </span>
             <span className="text-sm text-[#065F46] font-bold tabular-nums">
               {(() => {
@@ -3170,9 +3244,12 @@ export function MobileIMViewer({
                               <td className="py-2 px-2.5 sm:px-3 text-[#334155] break-keep [overflow-wrap:anywhere]">
                                 <span>{row.useLabel}</span>
                                 {row.rentFreeBadge && (
-                                  <span className="ml-1.5 inline-flex items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950 whitespace-nowrap">
-                                    {row.rentFreeBadge}
-                                  </span>
+                                  <>
+                                    {" "}
+                                    <span className="ml-1 inline-flex items-center rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-sm font-bold text-amber-950 whitespace-nowrap">
+                                      {row.rentFreeBadge}
+                                    </span>
+                                  </>
                                 )}
                               </td>
                               <td className="py-2 px-2.5 sm:px-3 text-right tabular-nums font-semibold text-[#0F172A] whitespace-nowrap">
@@ -3429,16 +3506,37 @@ export function MobileIMViewer({
                 </div>
               );
             })()}
-            {!isIncomeSectionLocked && typeof estimatedEquityKrw === "number" && estimatedEquityKrw > 0 && (
-              <div className="flex justify-between gap-3 text-base">
-                <span className="text-[#334155]">
-                  대출 60% 가정 시 필요 자금
-                </span>
-                <strong className="text-[#0F172A] tabular-nums text-right whitespace-nowrap">
-                  {fmtSectionMan(estimatedEquityKrw / 10000)}
-                </strong>
-              </div>
-            )}
+            {!isIncomeSectionLocked && (() => {
+              const askingKrwNum = Number(basicDoc.facts.transaction.askingPriceKrw) || 0;
+              const loan60ReqKrw =
+                basicDoc.facts.transaction.loan60RequiredFundsKrw ??
+                (askingKrwNum > 0 ? Math.round(askingKrwNum * 0.4) : 0);
+              const depositKrwNum = Number(basicDoc.facts.rent.depositTotalKrw) || 0;
+              return (
+                <>
+                  {loan60ReqKrw > 0 && (
+                    <div className="flex justify-between gap-3 text-base" data-testid="mobile-im-loan60-required-row">
+                      <span className="text-[#334155]">
+                        대출 60% 가정 시 필요 자금
+                      </span>
+                      <strong className="text-[#0F172A] tabular-nums text-right whitespace-nowrap">
+                        {fmtSectionMan(loan60ReqKrw / 10000)}
+                      </strong>
+                    </div>
+                  )}
+                  {depositKrwNum > 0 && typeof estimatedEquityKrw === "number" && estimatedEquityKrw > 0 && estimatedEquityKrw !== loan60ReqKrw && (
+                    <div className="flex justify-between gap-3 text-sm" data-testid="mobile-im-equity-after-deposit-row">
+                      <span className="text-[#475569]">
+                        보증금 승계 반영 실투입 자금
+                      </span>
+                      <strong className="text-[#334155] tabular-nums text-right whitespace-nowrap">
+                        {fmtSectionMan(estimatedEquityKrw / 10000)}
+                      </strong>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
             {(() => {
               const displayCurrentYieldPct =
                 Number(
@@ -3512,36 +3610,49 @@ export function MobileIMViewer({
             );
           })()}
 
-          {(pricePerPyeongLandWon > 0 || (pricePerPyeongGfaWon > 0 && !/development/i.test(String(basicDoc.posture || "")))) && (
+          {(pricePerPyeongLandWon > 0 || (pricePerPyeongGfaWon > 0 && !/development/i.test(String(basicDoc.posture || "")))) && (() => {
+            const askManSection = Math.round((Number(basicDoc.facts.transaction.askingPriceKrw) || 0) / 10_000);
+            return (
             <div className="grid grid-cols-1 sm:grid-cols-2 [[data-font-scale=xlarge]_&]:grid-cols-1 gap-3 text-sm">
               {pricePerPyeongLandWon > 0 && (
                 <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                   <span className="text-sm font-semibold text-[#64748B] block">대지 평당가</span>
-                  <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
-                    {(() => {
-                      const v = Math.round(pricePerPyeongLandWon / 10000);
-                      return v >= 10_000
-                        ? `${Math.floor(v / 10_000).toLocaleString("ko-KR")}억 ${v % 10_000 > 0 ? `${(v % 10_000).toLocaleString("ko-KR")}만 ` : ""}원/평`
-                        : `${v.toLocaleString("ko-KR")}만 원/평`;
-                    })()}
+                  <strong className="text-base text-[#0F172A] tabular-nums break-keep">
+                    {disclosurePolicy.hideAddressDetail
+                      ? formatCanonicalBlindUnitPriceRangePerPy(
+                          askManSection,
+                          basicDoc.facts.land.landAreaSqm,
+                        )
+                      : (() => {
+                          const v = Math.round(pricePerPyeongLandWon / 10000);
+                          return v >= 10_000
+                            ? `${Math.floor(v / 10_000).toLocaleString("ko-KR")}억 ${v % 10_000 > 0 ? `${(v % 10_000).toLocaleString("ko-KR")}만 ` : ""}원/평`
+                            : `${v.toLocaleString("ko-KR")}만 원/평`;
+                        })()}
                   </strong>
                 </div>
               )}
               {pricePerPyeongGfaWon > 0 && !/development/i.test(String(basicDoc.posture || "")) && (
                 <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                   <span className="text-sm font-semibold text-[#64748B] block">연면적 평당가</span>
-                  <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
-                    {(() => {
-                      const v = Math.round(pricePerPyeongGfaWon / 10000);
-                      return v >= 10_000
-                        ? `${Math.floor(v / 10_000).toLocaleString("ko-KR")}억 ${v % 10_000 > 0 ? `${(v % 10_000).toLocaleString("ko-KR")}만 ` : ""}원/평`
-                        : `${v.toLocaleString("ko-KR")}만 원/평`;
-                    })()}
+                  <strong className="text-base text-[#0F172A] tabular-nums break-keep">
+                    {disclosurePolicy.hideAddressDetail
+                      ? formatCanonicalBlindUnitPriceRangePerPy(
+                          askManSection,
+                          basicDoc.facts.building.totalGrossAreaSqm,
+                        )
+                      : (() => {
+                          const v = Math.round(pricePerPyeongGfaWon / 10000);
+                          return v >= 10_000
+                            ? `${Math.floor(v / 10_000).toLocaleString("ko-KR")}억 ${v % 10_000 > 0 ? `${(v % 10_000).toLocaleString("ko-KR")}만 ` : ""}원/평`
+                            : `${v.toLocaleString("ko-KR")}만 원/평`;
+                        })()}
                   </strong>
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
         </section>
 
         {/* Section 08: Comps / Trade Area (A26) */}
@@ -3561,22 +3672,29 @@ export function MobileIMViewer({
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">인근 시장 거래 시세</h2>
 
-          {(subjectLandPricePerPyeongWon > 0 || subjectGfaPricePerPyeongWon > 0) && (
+          {(subjectLandPricePerPyeongWon > 0 || subjectGfaPricePerPyeongWon > 0) && (() => {
+            const askManComp = Math.round((Number(basicDoc.facts.transaction.askingPriceKrw) || 0) / 10_000);
+            return (
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                 <span className="text-sm font-semibold text-[#64748B] block">본건 토지 평당가</span>
-                <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
-                  {Math.round(subjectLandPricePerPyeongWon / 10000).toLocaleString()}&nbsp;만원/평
+                <strong className="text-base text-[#0F172A] tabular-nums break-keep">
+                  {disclosurePolicy.hideAddressDetail
+                    ? formatCanonicalBlindUnitPriceRangePerPy(askManComp, basicDoc.facts.land.landAreaSqm)
+                    : `${Math.round(subjectLandPricePerPyeongWon / 10000).toLocaleString()}\u00A0만원/평`}
                 </strong>
               </div>
               <div className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0]">
                 <span className="text-sm font-semibold text-[#64748B] block">본건 연면적 평당가</span>
-                <strong className="text-base text-[#0F172A] tabular-nums whitespace-nowrap">
-                  {Math.round(subjectGfaPricePerPyeongWon / 10000).toLocaleString()}&nbsp;만원/평
+                <strong className="text-base text-[#0F172A] tabular-nums break-keep">
+                  {disclosurePolicy.hideAddressDetail
+                    ? formatCanonicalBlindUnitPriceRangePerPy(askManComp, basicDoc.facts.building.totalGrossAreaSqm)
+                    : `${Math.round(subjectGfaPricePerPyeongWon / 10000).toLocaleString()}\u00A0만원/평`}
                 </strong>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           <div className="overflow-x-auto rounded-md border border-[#CBD5E1]">
             <table className="w-full text-left text-sm">
@@ -3721,7 +3839,7 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["10_contact"] ?? "08"} 담당자 및 면책조항
+              {sectionNoById["10_contact"] ?? "08"} 거래 조건 및 담당 중개인
             </span>
           </div>
 

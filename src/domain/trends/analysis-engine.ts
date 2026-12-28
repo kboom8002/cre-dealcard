@@ -52,6 +52,13 @@ function formatEokManwon(krw: number | null): string {
   if (krw === null || !Number.isFinite(krw)) return "산출 보류";
   const abs = Math.abs(krw);
   const sign = krw < 0 ? "-" : "";
+  if (abs >= 1_000_000_000_000) {
+    const jo = Math.floor(abs / 1_000_000_000_000);
+    const remEok = Math.round((abs % 1_000_000_000_000) / 100_000_000);
+    return remEok > 0
+      ? `${sign}${jo.toLocaleString("ko-KR")}조 ${remEok.toLocaleString("ko-KR")}억 원`
+      : `${sign}${jo.toLocaleString("ko-KR")}조 원`;
+  }
   if (abs >= 100_000_000) {
     const eok = abs / 100_000_000;
     if (eok >= 10) {
@@ -897,7 +904,7 @@ export function buildLiveTrendAnalyses(
   const gfaPyRangeOrMedianDisplay = !pyWithheld
     ? pyUnderFiveRange && pyMinManwon !== null && pyMaxManwon !== null
       ? pyMinManwon === pyMaxManwon
-        ? `${pyMinManwon.toLocaleString("ko-KR")}만 원/평 (${pyCount}건)`
+        ? `${pyMinManwon.toLocaleString("ko-KR")}만 원/평 (${pyCount === 1 ? "단일 1건" : `${pyCount}건`})`
         : `${pyMinManwon.toLocaleString("ko-KR")}만~${pyMaxManwon.toLocaleString("ko-KR")}만 원/평 (${pyCount}건 범위)`
       : `중앙값 ${pyManwon?.toLocaleString("ko-KR")}만 원/평 (표본 ${pyCount}건)`
     : null;

@@ -202,14 +202,20 @@ export function MonthlyGlassStatCard({
   const effectiveHighlightMetric = (() => {
     if (!chart.highlightMetric) return null;
     if (isNationalBokChart && series.length > 0) {
-      // ChatGPT P03 Audit F-10: 가로 비교 막대(기업 신규대출 4.55% · 동월 기준금리 3.00% · 최신 기준금리 3.25%)를
-      // 정확히 지표명 매칭으로 분리하고, 구 데이터에 섞인 막대 폭 비율(예: 71.43% > 20%)은 금리로 절대 표시하지 않는다.
-      const loanPt =
-        series.find((pt) => /기업\s*(?:신규\s*)?대출/.test(String(pt.label ?? ""))) ??
-        series[0]!;
-      const basePt =
-        series.find((pt) => /최신\s*기준금리/.test(String(pt.label ?? ""))) ??
-        series.find((pt) => /기준금리/.test(String(pt.label ?? "")));
+      // ChatGPT P03 Audit F-10 + P01 F-21 + P07 G-08:
+      // 1) 월별 오름차순 시계열('5월'..'10월')이면 가장 최신월(series[series.length - 1])을 선택한다.
+      // 2) 가로 비교 막대('기업 신규대출' vs '기준금리')이면 지표명으로 정확히 분리하고, 20% 초과 폭 비율은 금리로 표시하지 않는다.
+      const isMonthlyTimeSeries = series.every((pt) =>
+        /(?:^\d{1,2}월|20\d{2}[.-]\d{1,2})/.test(String(pt.label ?? "").trim()),
+      );
+      const loanPt = isMonthlyTimeSeries
+        ? series[series.length - 1]!
+        : (series.find((pt) => /기업\s*(?:신규\s*)?대출/.test(String(pt.label ?? ""))) ??
+          series[series.length - 1]!);
+      const basePt = isMonthlyTimeSeries
+        ? undefined
+        : (series.find((pt) => /최신\s*기준금리/.test(String(pt.label ?? ""))) ??
+          series.find((pt) => /기준금리/.test(String(pt.label ?? ""))));
       const loanValNum = loanPt.primaryValue;
       const loanDisplay =
         loanPt.displayPrimary ||
@@ -219,15 +225,21 @@ export function MonthlyGlassStatCard({
       const rawSecondary =
         basePt && typeof basePt.primaryValue === "number" && Number.isFinite(basePt.primaryValue)
           ? basePt.primaryValue
-          : typeof series[series.length - 1]?.secondaryValue === "number" &&
-              (series[series.length - 1]!.secondaryValue as number) <= 20
-            ? series[series.length - 1]!.secondaryValue
-            : chart.referenceLine?.value;
+          : typeof loanPt.secondaryValue === "number" && loanPt.secondaryValue <= 20
+            ? loanPt.secondaryValue
+            : typeof series[series.length - 1]?.secondaryValue === "number" &&
+                (series[series.length - 1]!.secondaryValue as number) <= 20
+              ? series[series.length - 1]!.secondaryValue
+              : chart.referenceLine?.value;
       const baseRateNum =
         typeof rawSecondary === "number" && Number.isFinite(rawSecondary) && rawSecondary <= 20
           ? rawSecondary
           : undefined;
-      const baseLabel = basePt?.label ? String(basePt.label).replace(/\(잠정\)/g, "").trim() : "한국은행 기준금리";
+      const baseLabel = isMonthlyTimeSeries
+        ? `${String(loanPt.label ?? "").replace(/\(잠정\)/g, "").trim()} 동월 기준금리`
+        : basePt?.label
+          ? String(basePt.label).replace(/\(잠정\)/g, "").trim()
+          : "한국은행 기준금리";
       const baseRateDisplay =
         baseRateNum !== undefined
           ? `${/기준금리/.test(baseLabel) ? baseLabel : `한국은행 기준금리`} 연 ${baseRateNum.toFixed(2)}%`
@@ -236,7 +248,11 @@ export function MonthlyGlassStatCard({
             : "";
       return {
         ...chart.highlightMetric,
-        label: loanPt.label ? String(loanPt.label) : "기업 신규 대출금리",
+        label: isMonthlyTimeSeries
+          ? `${String(loanPt.label ?? "").trim()} 기업 신규 대출금리`
+          : loanPt.label
+            ? String(loanPt.label)
+            : "기업 신규 대출금리",
         value: /^연\s/.test(loanDisplay) ? loanDisplay : `연 ${loanDisplay}`,
         deltaText: baseRateDisplay,
       };
