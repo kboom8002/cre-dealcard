@@ -23,6 +23,8 @@ export interface ExternalNewsInsertRow {
   regions: string[];
   channel: string;
   event_cluster_id: string;
+  license_kind?: "gov_notice_fact" | "public_stat_open";
+  source_tier?: "official_kogl1";
 }
 
 const DART_STAGE_KO: Readonly<Record<OpenDartCreEvent["stage"], string>> = {
@@ -67,6 +69,8 @@ export function buildExternalNewsRowsFromPrimaryEvents(input: {
       regions,
       channel: "real_estate",
       event_cluster_id: `ev-dart-${ev.rceptNo}`,
+      license_kind: "gov_notice_fact",
+      source_tier: "official_kogl1",
     });
   }
 
@@ -94,6 +98,8 @@ export function buildExternalNewsRowsFromPrimaryEvents(input: {
       regions,
       channel: "real_estate",
       event_cluster_id: `ev-seoulplan-${ev.datasetId}-${ev.meetingDateYmd}-${ev.district}`,
+      license_kind: "gov_notice_fact",
+      source_tier: "official_kogl1",
     });
   }
 
@@ -118,6 +124,8 @@ export function buildExternalNewsRowsFromPrimaryEvents(input: {
       regions,
       channel: "real_estate",
       event_cluster_id: `ev-permit-${ev.permitKey}`,
+      license_kind: "gov_notice_fact",
+      source_tier: "official_kogl1",
     });
   }
 
@@ -140,6 +148,8 @@ export function buildExternalNewsRowsFromPrimaryEvents(input: {
       regions,
       channel: "real_estate",
       event_cluster_id: `ev-onbid-${ev.cltrNo}`,
+      license_kind: "gov_notice_fact",
+      source_tier: "official_kogl1",
     });
   }
 

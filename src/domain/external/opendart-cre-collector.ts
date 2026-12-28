@@ -129,6 +129,95 @@ async function fetchOpenDartTodayRssFallback(): Promise<{
   }
 }
 
+function formatDartKrwAmount(rawPrc: unknown): string | null {
+  const digits = String(rawPrc ?? "").replace(/[^0-9]/g, "");
+  if (!digits) return null;
+  const krw = Number(digits);
+  if (!Number.isFinite(krw) || krw <= 0) return null;
+  if (krw >= 1_000_000_000_000) {
+    const totalEok = Math.round(krw / 100_000_000);
+    const jo = Math.floor(totalEok / 10_000);
+    const remEok = totalEok % 10_000;
+    return remEok > 0
+      ? `${jo.toLocaleString("ko-KR")}조 ${remEok.toLocaleString("ko-KR")}억 원`
+      : `${jo.toLocaleString("ko-KR")}조 원`;
+  }
+  if (krw >= 1_000_000_000) {
+    const totalCheonMan = Math.round(krw / 10_000_000);
+    const eok = Math.floor(totalCheonMan / 10);
+    const remMan = (totalCheonMan % 10) * 1_000;
+    return remMan > 0
+      ? `${eok.toLocaleString("ko-KR")}억 ${remMan.toLocaleString("ko-KR")}만 원`
+      : `${eok.toLocaleString("ko-KR")}억 원`;
+  }
+  if (krw >= 100_000_000) {
+    const eok1 = Math.round((krw / 100_000_000) * 10) / 10;
+    return `${Number.isInteger(eok1) ? eok1 : eok1.toFixed(1)}억 원`;
+  }
+  return `${Math.round(krw / 10_000).toLocaleString("ko-KR")}만 원`;
+}
+
+async function enrichOpenDartTangibleDetails(params: {
+  apiKey: string;
+  bgnDe: string;
+  endDe: string;
+  targets: Array<{ event: OpenDartCreEvent; corpCode: string }>;
+}): Promise<void> {
+  await Promise.allSettled(
+    params.targets.slice(0, 12).map(async ({ event, corpCode }) => {
+      const isAcquisition = /양수|취득|매입/.test(event.reportName);
+      const isDisposal = /양도|처분|매각/.test(event.reportName);
+      if (!corpCode || (!isAcquisition && !isDisposal)) return;
+      const endpoint = isAcquisition ? "tgastInhDecsn.json" : "tgastTrfDecsn.json";
+      const qs = new URLSearchParams({
+        crtfc_key: params.apiKey,
+        corp_code: corpCode,
+        bgn_de: params.bgnDe,
+        end_de: params.endDe,
+      });
+      const res = await fetch(`https://opendart.fss.or.kr/api/${endpoint}?${qs.toString()}`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        status?: string;
+        list?: Array<Record<string, unknown>>;
+      };
+      if (json.status !== "000" || !Array.isArray(json.list) || json.list.length === 0) return;
+      const matched =
+        json.list.find((item) => String(item.rcept_no ?? "").trim() === event.rceptNo) ??
+        json.list[0]!;
+      const astSen = String(matched.ast_sen ?? "").trim();
+      const astNm = String(matched.ast_nm ?? "").trim();
+      if (NON_CRE_TANGIBLE_ASSET_RE.test(`${astSen} ${astNm}`)) {
+        event.detailSummary = "__EXCLUDE_NON_CRE__";
+        return;
+      }
+      const priceLabel = formatDartKrwAmount(
+        isAcquisition ? matched.inhdtl_inhprc : matched.trfdtl_trfprc,
+      );
+      const purpose = String((isAcquisition ? matched.inh_pp : matched.trf_pp) ?? "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const counterparty = String(matched.dlptn_cmpnm ?? "").replace(/\s+/g, " ").trim();
+      const targetDate = String(
+        (isAcquisition ? matched.inh_prd_inh_std : matched.trf_prd_trf_std) ?? "",
+      ).trim();
+
+      const parts: string[] = [];
+      if (astNm || astSen) parts.push(`대상 자산: ${[astSen, astNm].filter(Boolean).join(" · ")}`);
+      if (priceLabel) parts.push(`${isAcquisition ? "양수금액" : "양도금액"} ${priceLabel}`);
+      if (purpose) parts.push(`목적: ${purpose.slice(0, 90)}`);
+      if (counterparty && counterparty !== "-") parts.push(`거래상대방: ${counterparty.slice(0, 50)}`);
+      if (targetDate && targetDate !== "-") parts.push(`기준일: ${targetDate}`);
+      if (parts.length > 0) {
+        event.detailSummary = parts.join(", ");
+        event.regionHint = `${astNm} ${purpose}`;
+      }
+    }),
+  );
+}
+
 export async function collectOpenDartCreEvents(options: {
   bgnDe: string; // YYYYMMDD
   endDe: string; // YYYYMMDD
@@ -136,7 +225,7 @@ export async function collectOpenDartCreEvents(options: {
   pageCount?: number;
   maxPagesPerType?: number;
 }): Promise<OpenDartCollectResult> {
-  const apiKey = options.apiKey ?? process.env.OPENDART_API_KEY ?? "";
+  const apiKey = (options.apiKey ?? process.env.OPENDART_API_KEY ?? "").trim();
   if (!apiKey) {
     const rss = await fetchOpenDartTodayRssFallback();
     return {
@@ -154,6 +243,7 @@ export async function collectOpenDartCreEvents(options: {
   const pblntfTypes: ReadonlyArray<"B" | "I"> = ["B", "I"];
   const seenRceptNos = new Set<string>();
   const events: OpenDartCreEvent[] = [];
+  const enrichTargets: Array<{ event: OpenDartCreEvent; corpCode: string }> = [];
   const diagnostics: string[] = [];
 
   for (const pblntfTy of pblntfTypes) {
@@ -181,6 +271,7 @@ export async function collectOpenDartCreEvents(options: {
           total_page?: number;
           list?: Array<{
             rcept_no?: string;
+            corp_code?: string;
             corp_name?: string;
             report_nm?: string;
             rcept_dt?: string;
@@ -208,7 +299,7 @@ export async function collectOpenDartCreEvents(options: {
 
           seenRceptNos.add(rceptNo);
           const ymd = `${rceptDt.slice(0, 4)}-${rceptDt.slice(4, 6)}-${rceptDt.slice(6, 8)}`;
-          events.push({
+          const evObj: OpenDartCreEvent = {
             rceptNo,
             corpName,
             reportName,
@@ -217,7 +308,12 @@ export async function collectOpenDartCreEvents(options: {
             stage: classified.stage,
             pblntfTy,
             sourceUrl: `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(rceptNo)}`,
-          });
+          };
+          events.push(evObj);
+          const corpCode = String(row.corp_code ?? "").trim();
+          if (corpCode && pblntfTy === "B") {
+            enrichTargets.push({ event: evObj, corpCode });
+          }
         }
       }
     } catch (err) {
@@ -227,9 +323,19 @@ export async function collectOpenDartCreEvents(options: {
     }
   }
 
+  if (enrichTargets.length > 0) {
+    await enrichOpenDartTangibleDetails({
+      apiKey,
+      bgnDe: options.bgnDe,
+      endDe: options.endDe,
+      targets: enrichTargets,
+    });
+  }
+  const filteredEvents = events.filter((e) => e.detailSummary !== "__EXCLUDE_NON_CRE__");
+
   return {
-    status: events.length > 0 || diagnostics.length === 0 ? "ok" : "error",
-    events,
+    status: filteredEvents.length > 0 || diagnostics.length === 0 ? "ok" : "error",
+    events: filteredEvents,
     diagnostics,
   };
 }
