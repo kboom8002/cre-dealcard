@@ -288,6 +288,25 @@ export function renderStaticEmailHtmlV115(
       </table>`
     : "";
 
+  const outlinksHtml =
+    draft.outlinkHeadlines && draft.outlinkHeadlines.length > 0
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;">
+        <tr>
+          <td style="padding:12px 14px;font-size:${fsMicro}px;line-height:1.55;color:#1e293b;font-family:${fontStack};">
+            <div style="font-weight:800;color:#0f172a;margin-bottom:6px;">함께 볼 주요 언론 보도</div>
+            ${draft.outlinkHeadlines
+              .slice(0, 3)
+              .map((item) => {
+                const href = safeHref(item.url);
+                const label = `[${escapeHtml(item.publisher)}] ${escapeHtml(item.title)} ↗`;
+                return `<div style="padding:3px 0;">${href ? `<a href="${href}" style="color:#0369a1;text-decoration:underline;font-weight:600;">${label}</a>` : label}</div>`;
+              })
+              .join("")}
+          </td>
+        </tr>
+      </table>`
+      : "";
+
   const l3Html = draft.sourceRefs.length
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
         <tr>
@@ -347,6 +366,7 @@ export function renderStaticEmailHtmlV115(
               ${cardsHtml}
               ${brokerNoteHtml}
               ${adsHtml}
+              ${outlinksHtml}
               ${l3Html}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px;">
                 <tr>

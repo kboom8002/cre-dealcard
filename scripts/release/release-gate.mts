@@ -29,6 +29,7 @@ interface Step {
 }
 
 const CORE_VITEST_FILES = [
+  "src/domain/magazine/v11/__tests__/copyright-cluster-firewall.test.ts",
   "src/tests/qa/domain-constitution.test.ts",
   "src/tests/qa/korean-cre-editorial-standard.test.ts",
   "src/tests/qa/editorial-ssot-consistency.test.ts",

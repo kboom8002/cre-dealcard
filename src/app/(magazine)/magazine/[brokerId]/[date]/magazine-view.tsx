@@ -964,8 +964,50 @@ export function MagazineView({
           </div>
         )}
 
-        {/* ── Footer: 원문 근거 서랍(L3) + 법정 표시의무 + 추적·개인정보 고지 + 브랜딩 ── */}
+        {/* ── Footer: 단독·단일 보도 원문 바로가기(요약 0자) + 원문 근거 서랍(L3) + 법정 표시의무 + 추적·개인정보 고지 + 브랜딩 ── */}
         <footer className="mt-6 space-y-3">
+          {Array.isArray(data.outlinkHeadlines) && data.outlinkHeadlines.length > 0 && (
+            <section
+              data-testid="viewer-outlink-headlines"
+              aria-label="함께 볼 주요 언론 보도"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-800"
+            >
+              <p className="mb-1.5 text-sm font-extrabold text-slate-900">
+                함께 볼 주요 언론 보도
+              </p>
+              <ul className="divide-y divide-slate-100 text-sm">
+                {(
+                  data.outlinkHeadlines as Array<{
+                    title: string;
+                    publisher: string;
+                    publishedAtYmd?: string;
+                    url: string;
+                  }>
+                )
+                  .filter((item) => item && item.title && /^https?:\/\//i.test(String(item.url ?? "")))
+                  .slice(0, 3)
+                  .map((item, idx) => (
+                    <li key={`${item.url}-${idx}`}>
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-track="news_click"
+                        className="flex min-h-[44px] items-center justify-between gap-2 py-1.5 text-slate-800 hover:text-sky-900"
+                      >
+                        <span className="min-w-0 flex-1 font-medium leading-snug break-keep">
+                          <span className="mr-1.5 font-extrabold text-slate-900">[{item.publisher}]</span>
+                          {item.title}
+                        </span>
+                        <span aria-hidden="true" className="shrink-0 text-sm font-bold text-sky-800">
+                          원문 ↗
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          )}
           {Array.isArray(data.sourceRefs) && data.sourceRefs.length > 0 && (
             <details
               data-testid="viewer-l3-source-drawer"

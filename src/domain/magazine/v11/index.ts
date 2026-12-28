@@ -13,3 +13,5 @@ export * from "./v11-live-batch";
 export * from "./my-money-calculator";
 export * from "./finance-series-loader";
 export * from "./article-fact-enricher";
+export * from "./cluster-ledger-hydrator";
+export * from "./gate-g13-copyright-firewall";

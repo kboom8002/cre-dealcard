@@ -28,6 +28,17 @@ export interface RawNewsRow {
   regions?: string[] | null;
   event_cluster_id?: string | null;
   channel?: string | null;
+  license_kind?: string | null;
+  coverage_count?: number | null;
+  fact_atoms?: Record<string, unknown> | null;
+  cluster_sources?: ReadonlyArray<{
+    source?: string | null;
+    url?: string | null;
+    publishedAt?: string | null;
+    licenseKind?: string | null;
+  }> | null;
+  /** V-CR-03: 다매체 클러스터에서 원문 서술문 없이 합성된 비문장 팩트 도시에 */
+  dossier_override?: string | null;
 }
 
 export interface RawTransactionRow {
@@ -539,19 +550,57 @@ export function buildFactPackFromRows(input: BuildFactPackInput): FactPackV11 {
       attribution: publisher,
     });
 
+    const factSourceIds: string[] = [sid];
+    if (Array.isArray(row.cluster_sources) && row.cluster_sources.length > 1) {
+      const seenPubUrls = new Set<string>([`${publisher}::${url}`]);
+      let extraIdx = 2;
+      for (const cs of row.cluster_sources) {
+        if (factSourceIds.length >= 3) break;
+        const csUrl = String(cs?.url ?? "").trim();
+        if (!csUrl) continue;
+        const csPub = resolvePublisherLabel(cs?.source ?? null, csUrl);
+        if (csPub === "언론 보도") continue;
+        const dedupeKey = `${csPub}::${csUrl}`;
+        if (seenPubUrls.has(dedupeKey)) continue;
+        seenPubUrls.add(dedupeKey);
+        const csSid = `${sid}-c${extraIdx}`;
+        extraIdx += 1;
+        const csPubIso = toIso(cs?.publishedAt ?? row.published_at ?? row.created_at, input.cutoffIso);
+        addSource({
+          id: csSid,
+          url: csUrl,
+          publisher: csPub,
+          publishedAt: csPubIso,
+          fetchedAt: input.cutoffIso,
+          locator: title.slice(0, 80),
+          snapshotHash: `${csSid}:${csPubIso.slice(0, 10)}`,
+          rights: "facts-only",
+          attribution: csPub,
+        });
+        factSourceIds.push(csSid);
+      }
+    }
+
     const inferredRegion = resolveNewsFactRegion(row, input.region);
+    const isOfficialRow =
+      row.license_kind === "gov_notice_fact" ||
+      row.license_kind === "public_stat_open" ||
+      isOfficialGovUrl(url);
+    // V-CR-02: 민간 언론 기사는 절대 row.content 장문 본문을 읽지 않으며, 다매체 비문장 dossier_override 우선 사용
     const rawBodyForFact =
-      String(row.content ?? "").trim().length >= String(row.summary ?? "").trim().length
-        ? String(row.content ?? "").replace(/\s+/g, " ").trim()
-        : String(row.summary ?? "").replace(/\s+/g, " ").trim();
+      typeof row.dossier_override === "string" && row.dossier_override.trim().length > 0
+        ? row.dossier_override.trim()
+        : isOfficialRow && String(row.content ?? "").trim().length >= String(row.summary ?? "").trim().length
+          ? String(row.content ?? "").replace(/\s+/g, " ").trim()
+          : String(row.summary ?? "").replace(/\s+/g, " ").trim();
     const enrichedMetric =
-      rawBodyForFact.length > title.length + 12 && !title.includes(rawBodyForFact)
+      rawBodyForFact.length > 0 && !title.includes(rawBodyForFact)
         ? `${title}\n${rawBodyForFact.slice(0, 2200)}`
         : title;
 
     const fact: FactV11 = {
       id: `fact-news-${String(row.id ?? facts.length)}`,
-      sourceIds: [sid],
+      sourceIds: factSourceIds,
       eventId: String(row.event_cluster_id || `ev-news-${row.id ?? facts.length}`),
       region: inferredRegion,
       asset: String(row.channel ?? "commercial"),

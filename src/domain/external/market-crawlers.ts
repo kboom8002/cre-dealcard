@@ -32,8 +32,12 @@ import {
   isTruncatedHeadline,
   normalizePublisherSource,
   type ClusterSourceEntry,
+  type StructuredFactAtoms,
 } from "./fact-card-extractor";
-import { extractFullArticleBodyFromUrls } from "@/domain/magazine/v11/article-fact-enricher";
+import {
+  extractFullArticleBodyFromUrls,
+  isAllowedFullBodyFetchUrl,
+} from "@/domain/magazine/v11/article-fact-enricher";
 import { crawlYoutubeTrends } from "./youtube-crawler";
 
 import { createModuleLogger } from '@/lib/logger';
@@ -271,6 +275,7 @@ interface RawNewsItem {
   topicPrior?: number;
   coverageCount?: number;
   clusterSources?: ClusterSourceEntry[];
+  mergedFactAtoms?: StructuredFactAtoms;
 }
 
 export interface ScoredNews {
@@ -290,6 +295,7 @@ export interface ScoredNews {
   summary: string;
   coverageCount?: number;
   clusterSources?: ClusterSourceEntry[];
+  mergedFactAtoms?: StructuredFactAtoms;
 }
 
 function toIsoPublishedAt(raw?: string): string | undefined {
@@ -331,6 +337,7 @@ function ruleBasedScore(item: RawNewsItem): ScoredNews {
     summary: item.description.slice(0, 180),
     coverageCount: item.coverageCount ?? 1,
     clusterSources: item.clusterSources,
+    ...(item.mergedFactAtoms ? { mergedFactAtoms: item.mergedFactAtoms } : {}),
   };
 }
 
@@ -515,6 +522,7 @@ async function scoreNewsChunk(items: RawNewsItem[]): Promise<ScoredNews[]> {
         channel,
         sentiment: s.sentiment || "neutral",
         summary: item.description.slice(0, 180),
+        ...(item.mergedFactAtoms ? { mergedFactAtoms: item.mergedFactAtoms } : {}),
         coverageCount: item.coverageCount ?? 1,
         clusterSources: item.clusterSources,
       };
@@ -879,7 +887,7 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
   // ── R6 5대 채널 × 8대 권역 균형 상위 160건 선별 + 동일 사건·경쟁사 PR 배제 ──────
   const topItems = selectBalancedTopNews(scoredItems, 160);
 
-  // ── 수집 시점 원문 HTML 직수집(originallink → naverInlink 폴백, 최대 2,400자) + DB 저장 ──
+  // ── V-CR-01 / V-CR-02: 공공누리 제1유형(KOGL-1)만 본문 직수집 허용, 민간 언론 기사는 content = null 무보관 ──
   const newsMap = new Map<string, { full: Record<string, unknown>; base: Record<string, unknown> }>();
   const SUMMARIZE_CONCURRENCY = 8;
   for (let i = 0; i < topItems.length; i += SUMMARIZE_CONCURRENCY) {
@@ -889,32 +897,34 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         if (!item.link) return null;
         const publishedAt = item.publishedAt ?? null;
         const title = item.feedSource === "BigKinds" ? `[BigKinds] ${item.title}` : item.title;
-        const extractedFullBody =
-          item.fullBody && item.fullBody.length >= 550
+        const allowOfficialFullBody = isAllowedFullBodyFetchUrl(item.link);
+        const extractedFullBody = allowOfficialFullBody
+          ? item.fullBody && item.fullBody.length >= 450
             ? item.fullBody
-            : await extractFullArticleBodyFromUrls([item.link, item.naverLink], {
+            : await extractFullArticleBodyFromUrls([item.link], {
                 timeoutMs: 4500,
                 maxChars: 2400,
-                minSatisfiedChars: 550,
-              });
-        const fullContent = (
-          extractedFullBody.length > item.description.length
+                minSatisfiedChars: 450,
+              })
+          : "";
+        const workingText = (
+          allowOfficialFullBody && extractedFullBody.length > item.description.length
             ? extractedFullBody
             : item.description
         ).slice(0, 2500);
-        if (!isCreRelevantArticle({ title, summary: fullContent, topic: item.topic, url: item.link })) {
+        if (!isCreRelevantArticle({ title, summary: workingText, topic: item.topic, url: item.link })) {
           return null;
         }
         const canonicalSource = normalizePublisherSource({
           source: item.feedSource,
           url: item.link,
           title,
-          summary: fullContent.slice(0, 450),
+          summary: workingText.slice(0, 300),
         });
         const preFactCard = evaluateArticleFactCard({
           title,
           summary: item.description,
-          content: fullContent,
+          content: allowOfficialFullBody ? workingText : undefined,
           source: canonicalSource,
           url: item.link,
           topic: item.topic,
@@ -924,23 +934,60 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
         if (preFactCard.licenseKind === "kogl_type4_restricted" || preFactCard.isCompetitorPr) {
           return null;
         }
-        // 저작권 준법: 공공 1차(KOGL-1)만 원문 요약 허용, 언론 기사는 내부 사실 추출용 content + 정형 fact_atoms 격리
+        const isOfficialNotice =
+          preFactCard.licenseKind === "gov_notice_fact" ||
+          preFactCard.licenseKind === "public_stat_open";
+        // 저작권 준법(V-CR-02): 공공 1차(KOGL-1)만 원문 저장·요약 허용, 민간 언론 기사는 content = null + 200자 이내 단문 메타만 단기 유지
         const summary =
-          preFactCard.licenseKind === "gov_notice_fact" && item.score >= 7
-            ? await enhancedSummarize(item.title, fullContent.slice(0, 1800))
-            : item.description.slice(0, 240);
+          isOfficialNotice && item.score >= 7
+            ? await enhancedSummarize(item.title, workingText.slice(0, 1800))
+            : item.description.slice(0, 200);
+        const persistedContent: string | null = isOfficialNotice ? workingText : null;
         const factCard = evaluateArticleFactCard({
           title,
           summary,
-          content: fullContent,
+          content: persistedContent ?? undefined,
           source: canonicalSource,
           url: item.link,
           topic: item.topic,
           channel: item.channel,
           publishedAt,
         });
-        // 장문 본문이 확보된 경우 본문 지명 매칭을 최우선으로 삼아 쿼리 힌트 오매핑을 방지한다
-        const bodyDetectedRegions = detectRegions(`${title} ${fullContent}`).filter((r) => r !== "all");
+        const mergedFactAtoms =
+          "mergedFactAtoms" in item && item.mergedFactAtoms
+            ? {
+                ...factCard.factAtoms,
+                actor: factCard.factAtoms.actor ?? item.mergedFactAtoms.actor ?? null,
+                legalStage: factCard.factAtoms.legalStage ?? item.mergedFactAtoms.legalStage ?? null,
+                regionTokens: Array.from(
+                  new Set([
+                    ...(factCard.factAtoms.regionTokens ?? []),
+                    ...(item.mergedFactAtoms.regionTokens ?? []),
+                  ]),
+                ).slice(0, 8),
+                metrics: Array.from(
+                  new Map(
+                    [
+                      ...(factCard.factAtoms.metrics ?? []),
+                      ...(item.mergedFactAtoms.metrics ?? []),
+                    ].map((m) => [`${m.raw}:${m.unit}`, m]),
+                  ).values(),
+                ).slice(0, 12),
+                roleBindings: Array.from(
+                  new Set([
+                    ...(factCard.factAtoms.roleBindings ?? []),
+                    ...(item.mergedFactAtoms.roleBindings ?? []),
+                  ]),
+                ).slice(0, 6),
+                scopeNotes: Array.from(
+                  new Set([
+                    ...(factCard.factAtoms.scopeNotes ?? []),
+                    ...(item.mergedFactAtoms.scopeNotes ?? []),
+                  ]),
+                ).slice(0, 6),
+              }
+            : factCard.factAtoms;
+        const bodyDetectedRegions = detectRegions(`${title} ${workingText}`).filter((r) => r !== "all");
         const mergedRegions =
           bodyDetectedRegions.length > 0
             ? Array.from(new Set([...bodyDetectedRegions, ...factCard.regions].filter((r) => r !== "all")))
@@ -955,12 +1002,13 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
           source: normalizePublisherSource({ source: s.source, url: s.url, title }),
           licenseKind: s.licenseKind ?? factCard.licenseKind,
         }));
+        const distinctPublisherCount = new Set(clusterSources.map((s) => s.source)).size;
         const base = {
           url: item.link,
           title,
           source: canonicalSource,
           summary,
-          content: fullContent,
+          content: persistedContent,
           sentiment: item.sentiment,
           importance_score: item.score,
           regions: finalRegions,
@@ -971,13 +1019,13 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
           ...base,
           is_truncated_title: factCard.isTruncatedTitle,
           event_cluster_id: factCard.eventClusterId,
-          coverage_count: Math.max(item.coverageCount ?? 1, clusterSources.length),
+          coverage_count: Math.max(item.coverageCount ?? 1, distinctPublisherCount, clusterSources.length),
           source_tier: factCard.sourceTier,
           completeness_score: factCard.completenessScore,
           channel: factCard.channel,
           fact_card: factCard,
           license_kind: factCard.licenseKind,
-          fact_atoms: factCard.factAtoms,
+          fact_atoms: mergedFactAtoms,
           cluster_sources: clusterSources,
           is_competitor_pr: factCard.isCompetitorPr,
         };
@@ -1019,10 +1067,52 @@ export async function crawlCreNews(supabase: SupabaseClient): Promise<any[]> {
     log.warn("[crawlCreNews] All news sources returned empty — no dummy fallback");
   }
 
-  // R6.2 SSoT 위생 동기화: 오프토픽 차단 규칙 강화 이전에 적재된 최근 14일 비적격 기사를 정리해 원장 순도를 100% 유지한다
+  // R6.2 SSoT 위생 동기화 + V-CR-02 저작권 단기 휘발(14일 경과 민간 스니펫 비움)
   await purgeIneligibleRecentExternalNews(supabase);
+  await purgeExpiredPublisherSnippets(supabase, 14);
 
   return results;
+}
+
+/**
+ * V-CR-02 저작권 DB 무보관 위생 루틴:
+ * - 민간 기사(`publisher_link_only`)에 혹시 남아 있는 `content`를 즉시 `NULL`로 비운다.
+ * - `retentionDays`(기본 14일)가 지난 민간 기사의 `summary` 스니펫도 `NULL`로 휘발시켜
+ *   서지 링크 메타(`title`, `source`, `url`, `published_at`)와 비저작성 `fact_atoms`만 남긴다.
+ */
+export async function purgeExpiredPublisherSnippets(
+  supabase: SupabaseClient,
+  retentionDays = 14,
+): Promise<number> {
+  try {
+    const cutoffIso = new Date(Date.now() - Math.max(7, retentionDays) * 86_400_000).toISOString();
+    const clearContentRes = await supabase
+      .from("external_news")
+      .update({ content: null })
+      .eq("license_kind", "publisher_link_only")
+      .not("content", "is", null);
+    if (clearContentRes.error && !isMissingNewNewsColError(clearContentRes.error)) {
+      log.warn("[purgeExpiredPublisherSnippets] content clear failed:", clearContentRes.error);
+    }
+
+    const expireSummaryRes = await supabase
+      .from("external_news")
+      .update({ summary: null, content: null })
+      .eq("license_kind", "publisher_link_only")
+      .lt("published_at", cutoffIso)
+      .not("summary", "is", null)
+      .select("id");
+    if (expireSummaryRes.error) {
+      if (!isMissingNewNewsColError(expireSummaryRes.error)) {
+        log.warn("[purgeExpiredPublisherSnippets] summary TTL clear failed:", expireSummaryRes.error);
+      }
+      return 0;
+    }
+    return expireSummaryRes.data?.length ?? 0;
+  } catch (err) {
+    log.warn("[purgeExpiredPublisherSnippets] unexpected error:", err);
+    return 0;
+  }
 }
 
 export async function purgeIneligibleRecentExternalNews(

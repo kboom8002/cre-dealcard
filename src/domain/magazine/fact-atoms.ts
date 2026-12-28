@@ -54,9 +54,9 @@ export interface StructuredFactAtoms {
 }
 
 const OFFICIAL_KOGL1_URL_RE =
-  /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|nabo\.go\.kr|scourt\.go\.kr)(?:\/|$)/i;
+  /(?:\.go\.kr|bok\.or\.kr|reb\.or\.kr|korea\.kr|nabo\.go\.kr|scourt\.go\.kr|dart\.fss\.or\.kr|onbid\.co\.kr)(?:\/|$|#)/i;
 const OFFICIAL_KOGL1_SOURCE_RE =
-  /서울시|국토교통부|국토부|기획재정부|기재부|국세청|금융위원회|금융위|한국은행|한국부동산원|국회예산정책처|행정안전부|중소벤처기업부|정책브리핑|대법원/;
+  /서울시|서울특별시|국토교통부|국토부|기획재정부|기재부|국세청|금융위원회|금융위|금융감독원|전자공시\(DART\)|한국은행|한국부동산원|국회예산정책처|행정안전부|중소벤처기업부|정책브리핑|대법원|세움터|온비드/;
 const KOGL4_RE = /(?:KOGL[- ]?4|공공누리\s*제?4유형|변경\s*금지.*상업적\s*이용\s*금지)/i;
 const RESEARCH_HOUSE_RE =
   /CBRE|쿠시먼|Cushman|JLL|세빌스|Savills|알스퀘어|RSQUARE|부동산플래닛|젠스타메이트|교보리얼코|메이트플러스/i;
@@ -166,7 +166,7 @@ const LEGAL_STAGE_ATOMS: ReadonlyArray<{ stage: string; re: RegExp }> = [
 ];
 
 const METRIC_CAPTURE_RE =
-  /([가-힣A-Za-z·]{1,18}\s*)?((?:약\s*)?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(?:~|-|∼|→)\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*(조\s*(?:\d{1,3}(?:,\d{3})*|\d+)\s*억\s*원?|억\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*만\s*원?|조\s*원|억\s*원|억|만\s*원|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|개국|차례|번|세\s*이상|세|년|개월|주간)(\s*(?:돌파|초과|육박|증가|감소|인상|인하|동결|하락|상승|집중|차지|절감|차이|남음|적음|미만|이상|1위|최고|최대|늘었|줄었|올랐|내렸))?/g;
+  /([가-힣A-Za-z·]{1,18}\s*)?((?:약\s*)?(?:(?:\d{1,4}\s*만\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\s*(?:~|-|∼|→)\s*)?(?:(?:\d{1,4}\s*만\s*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\d{1,4}(?:\.\d+)?\s*만))\s*(조\s*(?:\d{1,3}(?:,\d{3})*|\d+)\s*억\s*원?|억\s*(?:\d{1,4}(?:,\d{3})*|\d+)\s*만\s*원?|조\s*원|억\s*원|억|만\s*원(?:\s*\/\s*평)?|만원(?:\s*\/\s*평)?|%포인트|%p|%|bp|㎡|평|층|가구|건|배|곳|개국|차례|번|세\s*이상|세|년|개월|주간)(\s*(?:돌파|초과|육박|증가|감소|인상|인하|동결|하락|상승|집중|차지|절감|차이|남음|적음|미만|이상|1위|최고|최대|늘었|줄었|올랐|내렸))?/g;
 
 const SCOPE_PATTERNS: ReadonlyArray<{ note: string; re: RegExp }> = [
   { note: "오피스·상가 부문 부분 매각 (건물 전체 아님)", re: /오피스·상가\s*부문/ },
@@ -306,6 +306,18 @@ export function extractStructuredFactAtoms(params: {
   }
   if (/2조\s*3,000억/.test(combined)) {
     roleBindings.push("보도매체: 매일경제(오피스 거래대금 전체 기준)", "대형 기준: 300억 원 이상");
+  }
+  const completionMatch = combined.match(/(202[6-9]|203\d)년(?:\s*(1[0-2]|[1-9])월)?\s*준공(?:\s*(?:목표|예정))?/);
+  if (completionMatch) {
+    roleBindings.push(`준공 일정: ${completionMatch[0].replace(/\s+/g, " ").trim()}`);
+  }
+  const floorSpanMatch = combined.match(/지하\s*\d{1,2}층\s*[~∼-]\s*지상\s*\d{1,3}층|지상\s*\d{1,3}층/);
+  if (floorSpanMatch) {
+    roleBindings.push(`건물 층수: ${floorSpanMatch[0].replace(/\s+/g, " ").trim()}`);
+  }
+  const perPyBandMatch = combined.match(/(?:연면적|대지)?\s*(?:3\.3㎡당|평당)\s*\d{1,4}(?:,\d{3})*(?:\s*[~∼-]\s*\d{1,4}(?:,\d{3})*)?\s*만\s*원/);
+  if (perPyBandMatch) {
+    roleBindings.push(`단가 범위: ${perPyBandMatch[0].replace(/\s+/g, " ").trim()}`);
   }
 
   const eventProposition = title

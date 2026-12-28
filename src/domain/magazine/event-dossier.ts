@@ -11,6 +11,7 @@
 
 import {
   extractStructuredFactAtoms,
+  type ClusterSourceEntry,
   type FactAtomMetric,
   type NewsLicenseKind,
   type StructuredFactAtoms,
@@ -22,15 +23,38 @@ import {
   type SpecificNewsChannelId,
 } from "./news-channels";
 
+export interface OutlinkHeadlineItem {
+  title: string;
+  publisher: string;
+  publishedAtYmd: string;
+  url: string;
+  region?: string;
+}
+
+export type ClusterCopyrightClearanceKind =
+  | "OFFICIAL_PRIMARY"
+  | "MULTI_OUTLET_CONSENSUS"
+  | "SINGLE_OUTLET_OUTLINK_ONLY";
+
+export interface ClusterCopyrightClearance {
+  clearance: ClusterCopyrightClearanceKind;
+  cardLeadAllowed: boolean;
+  reasonKo: string;
+}
+
 export interface EventDossier {
   clusterId: string;
   channel: SpecificNewsChannelId;
   representativeId: string;
   representativeTitle: string;
+  representativeUrl: string;
+  publishedAtIso?: string;
   regions: string[];
   sourceNames: string[];
+  clusterSources: ClusterSourceEntry[];
   sourceCount: number;
   hasOfficialSource: boolean;
+  isExclusiveScoop: boolean;
   licenseKind: NewsLicenseKind;
   confirmedMetrics: string[];
   allMetrics: string[];
@@ -39,11 +63,16 @@ export interface EventDossier {
   periodRefs: string[];
   legalStage?: string;
   scopeNotes: string[];
+  roleBindings: string[];
   uniqueAngles: string[];
   dossierMemo: string;
 }
 
+const EXCLUSIVE_SCOOP_TITLE_RE = /^\s*\[?\s*(?:단독|르포|심층|기획|탐사)\s*\]/;
+
 const GENERIC_SOURCE_RE = /^(?:네이버뉴스|구글뉴스|경제·업계\s*보도|언론\s*보도|공공·정책\s*보도|뉴스)$/;
+const TIER1_ECON_DAILY_RE =
+  /^(?:한국경제|매일경제|서울경제|머니투데이|조선비즈|조선일보|땅집고|아시아경제|파이낸셜뉴스|이데일리|헤럴드경제|연합뉴스|연합인포맥스|뉴시스|뉴스1|딜사이트|더벨|비즈워치|SBS\s*Biz)$/;
 
 function normalizeMetricKey(raw: string): string {
   return String(raw ?? "")
@@ -119,10 +148,12 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
     const sorted = [...group.items].sort((a, b) => {
       const tierRank = (x: NewsPoolItem) =>
         x.licenseKind === "public_stat_open" || x.licenseKind === "gov_notice_fact"
-          ? 3
+          ? 4
           : x.sourceTier === "research_house"
-            ? 2
-            : 1;
+            ? 3
+            : TIER1_ECON_DAILY_RE.test(resolveCleanSourceName(x))
+              ? 2
+              : 1;
       const td = tierRank(b) - tierRank(a);
       if (td !== 0) return td;
       const cd = (b.completenessScore ?? 0) - (a.completenessScore ?? 0);
@@ -132,6 +163,7 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
     const rep = sorted[0];
 
     const sourceNamesSet = new Set<string>();
+    const clusterSourcesMap = new Map<string, ClusterSourceEntry>();
     const regionSet = new Set<string>();
     const metricSources = new Map<
       string,
@@ -140,6 +172,7 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
     const entitySet = new Set<string>();
     const periodSet = new Set<string>();
     const scopeSet = new Set<string>();
+    const roleSet = new Set<string>();
     const uniqueAngles: string[] = [];
     let legalStage: string | undefined;
     let hasOfficialSource = false;
@@ -147,10 +180,34 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
     for (const item of sorted) {
       const srcName = resolveCleanSourceName(item);
       sourceNamesSet.add(srcName);
+      if (item.url) {
+        const key = `${srcName}::${item.url}`;
+        if (!clusterSourcesMap.has(key)) {
+          clusterSourcesMap.set(key, {
+            source: srcName,
+            url: item.url,
+            publishedAt: item.publishedAt ?? null,
+            licenseKind: item.licenseKind ?? "publisher_link_only",
+          });
+        }
+      }
       if (Array.isArray(item.clusterSources)) {
         for (const cs of item.clusterSources) {
           const csName = resolveCleanSourceName({ source: cs.source, url: cs.url });
-          if (csName && !GENERIC_SOURCE_RE.test(csName)) sourceNamesSet.add(csName);
+          if (csName && !GENERIC_SOURCE_RE.test(csName)) {
+            sourceNamesSet.add(csName);
+            if (cs.url) {
+              const csKey = `${csName}::${cs.url}`;
+              if (!clusterSourcesMap.has(csKey)) {
+                clusterSourcesMap.set(csKey, {
+                  source: csName,
+                  url: cs.url,
+                  publishedAt: cs.publishedAt ?? item.publishedAt ?? null,
+                  licenseKind: cs.licenseKind ?? item.licenseKind ?? "publisher_link_only",
+                });
+              }
+            }
+          }
         }
       }
       if (Array.isArray(item.regions)) {
@@ -174,6 +231,7 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
         if (rTok) entitySet.add(rTok);
       }
       for (const s of atoms.scopeNotes ?? []) scopeSet.add(s);
+      for (const rb of atoms.roleBindings ?? []) roleSet.add(rb);
 
       const newMetricsForThisSource: string[] = [];
       for (const m of atoms.metrics ?? []) {
@@ -205,31 +263,40 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
     }
 
     const sourceNames = Array.from(sourceNamesSet).slice(0, 5);
+    const clusterSources = Array.from(clusterSourcesMap.values()).slice(0, 5);
+    const distinctPubCount = sourceNamesSet.size;
     const sourceCount = Math.max(
-      sourceNames.length,
+      distinctPubCount,
       ...sorted.map((s) => Math.max(1, Number(s.coverageCount) || 1)),
     );
-    const entities = Array.from(entitySet).slice(0, 6);
+    const entities = Array.from(entitySet).slice(0, 8);
     const periodRefs = Array.from(periodSet).slice(0, 4);
-    const scopeNotes = Array.from(scopeSet).slice(0, 4);
+    const scopeNotes = Array.from(scopeSet).slice(0, 5);
+    const roleBindings = Array.from(roleSet).slice(0, 6);
+    const isExclusiveScoop =
+      !hasOfficialSource &&
+      sorted.some((it) => EXCLUSIVE_SCOOP_TITLE_RE.test(String(it.title ?? "")));
 
     const memoParts: string[] = [];
     if (sourceCount >= 2) {
-      memoParts.push(`다중출처(${sourceCount}건: ${sourceNames.slice(0, 3).join("·")})`);
+      memoParts.push(`교차보도(${sourceCount}곳: ${sourceNames.slice(0, 3).join("·")})`);
     } else if (sourceNames[0]) {
-      memoParts.push(`출처: ${sourceNames[0]}`);
+      memoParts.push(`공표기관: ${sourceNames[0]}`);
     }
     if (entities.length > 0) memoParts.push(`주체·지역: ${entities.join(", ")}`);
     if (confirmedMetrics.length > 0) {
-      memoParts.push(`교차확인 수치: ${confirmedMetrics.slice(0, 4).join(", ")}`);
+      memoParts.push(`교차확인 수치: ${confirmedMetrics.slice(0, 5).join(", ")}`);
     }
     const extraMetrics = allMetrics.filter((m) => !confirmedMetrics.includes(m));
     if (extraMetrics.length > 0) {
-      memoParts.push(`핵심 수치: ${extraMetrics.slice(0, 5).join(", ")}`);
+      memoParts.push(`핵심 수치: ${extraMetrics.slice(0, 6).join(", ")}`);
+    }
+    if (roleBindings.length > 0) {
+      memoParts.push(`조건·구조: ${roleBindings.join(" / ")}`);
     }
     if (periodRefs.length > 0) memoParts.push(`기준시점: ${periodRefs.join(", ")}`);
     if (legalStage) memoParts.push(`절차단계: ${legalStage}`);
-    if (scopeNotes.length > 0) memoParts.push(`범위·분모 주의: ${scopeNotes.slice(0, 2).join(" / ")}`);
+    if (scopeNotes.length > 0) memoParts.push(`적용범위: ${scopeNotes.slice(0, 2).join(" / ")}`);
     if (uniqueAngles.length > 0) memoParts.push(uniqueAngles.slice(0, 2).join(" | "));
 
     const repLicense: NewsLicenseKind = hasOfficialSource
@@ -243,22 +310,112 @@ export function synthesizeEventDossiers(pool: readonly NewsPoolItem[]): EventDos
       channel: (rep.channel ?? "real_estate") as SpecificNewsChannelId,
       representativeId: String(rep.id ?? group.clusterId),
       representativeTitle: rep.title,
+      representativeUrl: String(rep.url ?? ""),
+      publishedAtIso: rep.publishedAt,
       regions: regionSet.size > 0 ? Array.from(regionSet) : ["all"],
       sourceNames,
+      clusterSources,
       sourceCount,
       hasOfficialSource,
+      isExclusiveScoop,
       licenseKind: repLicense,
       confirmedMetrics,
-      allMetrics: allMetrics.slice(0, 8),
-      allMetricAtoms: allMetricAtoms.slice(0, 8),
+      allMetrics: allMetrics.slice(0, 10),
+      allMetricAtoms: allMetricAtoms.slice(0, 10),
       entities,
       periodRefs,
       ...(legalStage ? { legalStage } : {}),
       scopeNotes,
+      roleBindings,
       uniqueAngles: uniqueAngles.slice(0, 4),
       dossierMemo: memoParts.join(" | "),
     };
   });
+}
+
+/**
+ * V-CR-03: 사건 클러스터의 저작권 안전 등급 및 본문 카드(`zoneA`) 편성 허용 여부를 판정한다.
+ *  1) `OFFICIAL_PRIMARY`: 공공누리 제1유형(KOGL-1)·법정 공시(DART)·서울시 심의/고시·세움터·온비드 또는 1차 원장 교차 확인 → `cardLeadAllowed: true`
+ *  2) `MULTI_OUTLET_CONSENSUS`: 서로 다른 2개 이상 매체가 교차 보도한 객관 시사 사실(저작권법 §7⑤) → `cardLeadAllowed: true`
+ *  3) `SINGLE_OUTLET_OUTLINK_ONLY`: 단일 민간 매체(`sourceCount < 2`) 또는 타사 `[단독]` 보도 → AI 재서술 금지, 하단 1줄 원문 아웃링크로 분리
+ */
+export function classifyClusterCopyrightClearance(
+  dossier: Pick<
+    EventDossier,
+    "hasOfficialSource" | "licenseKind" | "sourceCount" | "representativeTitle" | "isExclusiveScoop"
+  >,
+  options: { hasMatchedPrimaryOfficialEvent?: boolean } = {},
+): ClusterCopyrightClearance {
+  if (
+    dossier.hasOfficialSource ||
+    dossier.licenseKind === "gov_notice_fact" ||
+    dossier.licenseKind === "public_stat_open" ||
+    dossier.licenseKind === "publisher_contracted" ||
+    options.hasMatchedPrimaryOfficialEvent
+  ) {
+    return {
+      clearance: "OFFICIAL_PRIMARY",
+      cardLeadAllowed: true,
+      reasonKo: "공공누리 제1유형·법정 공시·1차 공공 원장 기반 사실",
+    };
+  }
+
+  const isSingleScoop =
+    Boolean(dossier.isExclusiveScoop) ||
+    EXCLUSIVE_SCOOP_TITLE_RE.test(String(dossier.representativeTitle ?? ""));
+
+  if (dossier.sourceCount >= 2 && !(isSingleScoop && dossier.sourceCount < 3)) {
+    return {
+      clearance: "MULTI_OUTLET_CONSENSUS",
+      cardLeadAllowed: true,
+      reasonKo: `${dossier.sourceCount}개 매체 교차 확인 시사 사실(비문장 팩트 도시에)`,
+    };
+  }
+
+  return {
+    clearance: "SINGLE_OUTLET_OUTLINK_ONLY",
+    cardLeadAllowed: false,
+    reasonKo: "단일 매체·단독 취재 보도 — AI 본문 재서술 제외 및 1줄 원문 아웃링크 전환",
+  };
+}
+
+/**
+ * 민간 원문 문장을 단 한 줄도 포함하지 않는 비문장형 사건 팩트 시트(`FactV11.metric` 주입용)를 직렬화한다.
+ */
+export function formatClusterFactDossierForV11(dossier: EventDossier): string {
+  const cleanEventHeadline = String(dossier.representativeTitle ?? "")
+    .replace(/^\s*\[[^\]]+\]\s*/g, "")
+    .replace(/[“”"'‘’]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const lines: string[] = [cleanEventHeadline];
+  const slots: string[] = [];
+  if (dossier.entities.length > 0) {
+    slots.push(`관련 주체·지역: ${dossier.entities.join(", ")}`);
+  }
+  if (dossier.confirmedMetrics.length > 0) {
+    slots.push(`복수 매체 확인 수치: ${dossier.confirmedMetrics.join(", ")}`);
+  }
+  const extra = dossier.allMetrics.filter((m) => !dossier.confirmedMetrics.includes(m));
+  if (extra.length > 0) {
+    slots.push(`세부 수치: ${extra.join(", ")}`);
+  }
+  if (dossier.roleBindings.length > 0) {
+    slots.push(`구조·일정: ${dossier.roleBindings.join(" / ")}`);
+  }
+  if (dossier.legalStage) {
+    slots.push(`행정·거래 단계: ${dossier.legalStage}`);
+  }
+  if (dossier.periodRefs.length > 0) {
+    slots.push(`시점: ${dossier.periodRefs.join(", ")}`);
+  }
+  if (dossier.scopeNotes.length > 0) {
+    slots.push(`적용 범위: ${dossier.scopeNotes.join(" / ")}`);
+  }
+  if (slots.length > 0) {
+    lines.push(slots.join(" · "));
+  }
+  return lines.join("\n");
 }
 
 /**

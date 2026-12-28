@@ -33,6 +33,10 @@ import {
   normalizeV11RegionKey,
 } from "./fact-pack-builder";
 import { evaluateGateG11 } from "./gate-g11-editorial-honesty";
+import {
+  evaluateGateG13CopyrightFirewall,
+  type EvaluateGateG13Options,
+} from "./gate-g13-copyright-firewall";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { bindNumericSlots } from "./math-and-slots";
 import type {
@@ -158,6 +162,8 @@ export interface WriteWholeEditionInput {
   charts?: PlotV11[];
   myMoneySummary?: string;
   publishedIndexSummary?: string;
+  /** V-CR-05: 저작권 방화벽(G13 연속 6어절 직복제 차단 & 다매체 교차 검증) 옵션 */
+  copyrightGuard?: EvaluateGateG13Options;
   llmCall: (args: {
     systemPrompt: string;
     userPrompt: string;
@@ -508,6 +514,13 @@ export async function writeWholeEditionV115(
           } else if (compactMetric.length > metricBudget) {
             compactMetric = compactMetric.slice(0, metricBudget);
           }
+          const promptSample = f.sample
+            ? {
+                kind: f.sample.kind,
+                ...("n" in f.sample && f.sample.n !== undefined ? { n: f.sample.n } : {}),
+                ...("cohort" in f.sample && f.sample.cohort ? { cohort: f.sample.cohort } : {}),
+              }
+            : undefined;
           return {
             id: f.id,
             eventId: f.eventId,
@@ -522,7 +535,7 @@ export async function writeWholeEditionV115(
             structure: f.structure,
             status: f.status,
             eventDate: f.eventAt.slice(0, 10),
-            sample: f.sample || undefined,
+            sample: promptSample,
             displayAmount,
             displayWonPerPy,
             displayArea,
@@ -541,7 +554,7 @@ export async function writeWholeEditionV115(
     }
     return serialized;
   };
-  const factPackSummaryJson = buildBoundedFactPackSummaryJson(13_200);
+  const factPackSummaryJson = buildBoundedFactPackSummaryJson(10_200);
 
   // Pass 1: terra Fact & Money-Causality Lock (when injected in live pipeline)
   let pass1FactLockJson: string | undefined;
@@ -599,12 +612,21 @@ export async function writeWholeEditionV115(
     systemPrompt: WHOLE_EDITION_SYSTEM_PROMPT_V115,
     userPrompt,
   });
+  const evaluateAllWriterGates = (d: DraftV115): GateEvaluationReport => {
+    const base = mergeGateReports(
+      evaluateGatesG01ToG06(d, input.pack),
+      evaluateGateG11(d, input.pack),
+    );
+    if (!input.copyrightGuard) return base;
+    return mergeGateReports(
+      base,
+      evaluateGateG13CopyrightFirewall(d, input.pack, input.copyrightGuard),
+    );
+  };
+
   let latestParsed = llmWholeEditionOutputSchema.parse(firstRaw);
   let draft = materializeDraftFromLlmOutput(latestParsed, input);
-  let gateReport = mergeGateReports(
-    evaluateGatesG01ToG06(draft, input.pack),
-    evaluateGateG11(draft, input.pack),
-  );
+  let gateReport = evaluateAllWriterGates(draft);
   let repaired = false;
 
   const evalDraftCraftHardBlocks = (d: DraftV115) =>
@@ -649,10 +671,7 @@ export async function writeWholeEditionV115(
       });
       latestParsed = llmWholeEditionOutputSchema.parse(secondRaw);
       draft = materializeDraftFromLlmOutput(latestParsed, input);
-      gateReport = mergeGateReports(
-        evaluateGatesG01ToG06(draft, input.pack),
-        evaluateGateG11(draft, input.pack),
-      );
+      gateReport = evaluateAllWriterGates(draft);
       hardCraft = evalDraftCraftHardBlocks(draft);
       repaired = true;
     } catch {
@@ -719,10 +738,7 @@ export async function writeWholeEditionV115(
         });
         const candidateParsed = llmWholeEditionOutputSchema.parse(repairedRaw);
         const candidateDraft = materializeDraftFromLlmOutput(candidateParsed, input);
-        const candidateGate = mergeGateReports(
-          evaluateGatesG01ToG06(candidateDraft, input.pack),
-          evaluateGateG11(candidateDraft, input.pack),
-        );
+        const candidateGate = evaluateAllWriterGates(candidateDraft);
         const candidateHardCraft = evalDraftCraftHardBlocks(candidateDraft);
         // 퇴고본이 정확성 게이트(G01~G11)를 통과하고 결정론 결함이 줄어들거나 0건일 때만 채택
         if (

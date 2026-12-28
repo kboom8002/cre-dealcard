@@ -300,6 +300,15 @@ export const sourceRefLinkSchema = z.object({
 });
 export type SourceRefLink = z.infer<typeof sourceRefLinkSchema>;
 
+export const outlinkHeadlineSchema = z.object({
+  title: z.string().min(1),
+  publisher: z.string().min(1),
+  publishedAtYmd: z.string().min(1),
+  url: z.string().min(1),
+  region: z.string().optional(),
+});
+export type OutlinkHeadlineV115 = z.infer<typeof outlinkHeadlineSchema>;
+
 export const cardV115Schema = z.object({
   id: z.string().min(1),
   eventId: z.string().min(1),
@@ -367,6 +376,7 @@ export const draftV115Schema = z.object({
   marketDataStrip: marketDataStripSchema.optional(),
   l3: z.array(copyBlockSchema).default([]),
   sourceRefs: z.array(sourceRefLinkSchema).default([]),
+  outlinkHeadlines: z.array(outlinkHeadlineSchema).max(5).optional(),
   deskPrompt: deskPromptSchema.optional(),
 });
 export type DraftV115 = z.infer<typeof draftV115Schema>;
@@ -448,7 +458,8 @@ export type GateId =
   | "G08"
   | "G09"
   | "G10"
-  | "G11";
+  | "G11"
+  | "G13";
 
 export type GateSeverity = "PASS" | "REVIEW" | "BLOCK";
 

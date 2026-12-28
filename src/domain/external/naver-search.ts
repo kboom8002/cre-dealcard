@@ -11,8 +11,17 @@ import {
   type SpecificNewsChannelId,
 } from "@/domain/magazine/news-channels";
 import { detectStandardRegions, type StandardCollectorRegionKey } from "./collector-regions";
-import { isTruncatedHeadline, normalizePublisherSource } from "./fact-card-extractor";
-import { extractFullArticleBodyFromUrls } from "@/domain/magazine/v11/article-fact-enricher";
+import {
+  extractStructuredFactAtoms,
+  isTruncatedHeadline,
+  normalizePublisherSource,
+  type StructuredFactAtoms,
+} from "./fact-card-extractor";
+import type { FactAtomMetric } from "@/domain/magazine/fact-atoms";
+import {
+  extractFullArticleBodyFromUrls,
+  isAllowedFullBodyFetchUrl,
+} from "@/domain/magazine/v11/article-fact-enricher";
 import { decodeEntities, stripTags, safeHttpUrl } from "@/lib/magazine/escape";
 import { todayKst } from "@/lib/magazine/kst";
 
@@ -214,10 +223,10 @@ export async function trackNaverCommunity(supabase: SupabaseClient): Promise<any
 export interface NaverRawNewsCandidate {
   title: string;
   link: string;
-  /** 네이버 뉴스 인링크(`n.news.naver.com` — `#dic_area` 본문 직수집 폴백용) */
+  /** 네이버 뉴스 원본 링크 메타(참고용, 민간 본문 크롤링 금지) */
   naverLink?: string;
   description: string;
-  /** 수집 시점 `originallink` / `naverLink`에서 추출한 정제 장문 본문 (500~2,400자) */
+  /** 공공누리 제1유형(KOGL-1) 도메인에 한해 추출한 공식 발표문 (민간 기사는 항상 undefined) */
   fullBody?: string;
   /** 쿼리 출처 권역 힌트 (본문 지명 확인 시 보조 귀속) */
   queryRegionHint?: StandardCollectorRegionKey;
@@ -228,6 +237,49 @@ export interface NaverRawNewsCandidate {
   topicPrior: number;
   coverageCount?: number;
   clusterSources?: Array<{ source: string; url: string; publishedAt?: string | null }>;
+  /** 동일 사건 N개 매체 공식 OpenAPI 제목·리드에서 원문 문장 없이 합집합 누적한 정형 팩트 원자 */
+  mergedFactAtoms?: StructuredFactAtoms;
+}
+
+function mergeStructuredFactAtomsUnion(
+  base: StructuredFactAtoms,
+  incoming: StructuredFactAtoms,
+): StructuredFactAtoms {
+  const metricMap = new Map<string, FactAtomMetric>();
+  for (const m of [...(base.metrics ?? []), ...(incoming.metrics ?? [])]) {
+    if (!m || typeof m.raw !== "string") continue;
+    const normKey = `${m.raw.replace(/[\s,]/g, "").toLowerCase()}:${m.unit}`;
+    if (!metricMap.has(normKey)) {
+      metricMap.set(normKey, m);
+    }
+  }
+  return {
+    ...base,
+    actor: base.actor ?? incoming.actor ?? null,
+    period: base.period ?? incoming.period ?? null,
+    legalStage: base.legalStage ?? incoming.legalStage ?? null,
+    regionTokens: Array.from(
+      new Set([...(base.regionTokens ?? []), ...(incoming.regionTokens ?? [])]),
+    ).slice(0, 8),
+    metrics: Array.from(metricMap.values()).slice(0, 12),
+    scopeNotes: Array.from(
+      new Set([...(base.scopeNotes ?? []), ...(incoming.scopeNotes ?? [])]),
+    ).slice(0, 6),
+    roleBindings: Array.from(
+      new Set([...(base.roleBindings ?? []), ...(incoming.roleBindings ?? [])]),
+    ).slice(0, 6),
+    comparisonNotes: Array.from(
+      new Set([...(base.comparisonNotes ?? []), ...(incoming.comparisonNotes ?? [])]),
+    ).slice(0, 6),
+    sourceTier:
+      base.sourceTier === "official_kogl1" || incoming.sourceTier === "official_kogl1"
+        ? "official_kogl1"
+        : base.sourceTier,
+    licenseKind:
+      base.licenseKind === "gov_notice_fact" || incoming.licenseKind === "gov_notice_fact"
+        ? "gov_notice_fact"
+        : base.licenseKind,
+  };
 }
 
 /**
@@ -351,15 +403,18 @@ async function enrichNaverCandidatesWithFullBody(
   candidates: NaverRawNewsCandidate[],
   concurrency = 8,
 ): Promise<void> {
-  for (let i = 0; i < candidates.length; i += concurrency) {
-    const batch = candidates.slice(i, i + concurrency);
+  // V-CR-01: 민간 언론사 및 네이버 인링크(#dic_area) 크롤링 전면 금지 — 공공누리 1유형 공식 도메인만 본문 추출
+  const officialTargets = candidates.filter((cand) => isAllowedFullBodyFetchUrl(cand.link));
+  for (let i = 0; i < officialTargets.length; i += concurrency) {
+    const batch = officialTargets.slice(i, i + concurrency);
     await Promise.allSettled(
       batch.map(async (cand) => {
         if (cand.fullBody && cand.fullBody.length >= 550) return;
-        const body = await extractFullArticleBodyFromUrls(
-          [cand.link, cand.naverLink],
-          { timeoutMs: 4500, maxChars: 2400, minSatisfiedChars: 550 },
-        );
+        const body = await extractFullArticleBodyFromUrls([cand.link], {
+          timeoutMs: 4500,
+          maxChars: 2400,
+          minSatisfiedChars: 450,
+        });
         if (body.length > cand.description.length) {
           cand.fullBody = body;
         }
@@ -381,31 +436,51 @@ export async function fetchNaverCRENewsRaw(
   const clientSecret = process.env.NAVER_CLIENT_SECRET || NAVER_CLIENT_SECRET;
   if (!clientId || !clientSecret) return [];
 
-  const shouldEnrichBodies = options.enrichBodies ?? process.env.VITEST !== "true";
+  const shouldEnrichBodies = options.enrichBodies ?? false;
   const collected: NaverRawNewsCandidate[] = [];
   const seenUrls = new Set<string>();
+  const NAVER_QUERY_CONCURRENCY = 4;
 
-  for (const kw of NAVER_CRE_NEWS_KEYWORDS) {
-    try {
-      const url = new URL(NAVER_NEWS_URL);
-      url.searchParams.set("query", kw.query);
-      url.searchParams.set("display", String(Math.min(100, Math.max(30, perQueryLimit * 3))));
-      url.searchParams.set("sort", "date");
+  const queryResults: Array<{
+    kw: (typeof NAVER_CRE_NEWS_KEYWORDS)[number];
+    items: any[];
+  }> = [];
 
-      const res = await fetch(url.toString(), {
-        headers: {
-          "X-Naver-Client-Id": clientId,
-          "X-Naver-Client-Secret": clientSecret,
-        },
-        signal: AbortSignal.timeout(8000),
-      });
+  for (let qi = 0; qi < NAVER_CRE_NEWS_KEYWORDS.length; qi += NAVER_QUERY_CONCURRENCY) {
+    const kwBatch = NAVER_CRE_NEWS_KEYWORDS.slice(qi, qi + NAVER_QUERY_CONCURRENCY);
+    const batchFetched = await Promise.all(
+      kwBatch.map(async (kw) => {
+        try {
+          const url = new URL(NAVER_NEWS_URL);
+          url.searchParams.set("query", kw.query);
+          url.searchParams.set("display", String(Math.min(100, Math.max(30, perQueryLimit * 3))));
+          url.searchParams.set("sort", "date");
 
-      if (!res.ok) continue;
-      const json = await res.json();
+          const res = await fetch(url.toString(), {
+            headers: {
+              "X-Naver-Client-Id": clientId,
+              "X-Naver-Client-Secret": clientSecret,
+            },
+            signal: AbortSignal.timeout(4500),
+          });
+          if (!res.ok) return { kw, items: [] };
+          const json = await res.json();
+          return { kw, items: Array.isArray(json.items) ? json.items : [] };
+        } catch (err) {
+          log.warn(`[NaverNews] "${kw.query}" failed:`, err);
+          return { kw, items: [] };
+        }
+      }),
+    );
+    queryResults.push(...batchFetched);
+    if (qi + NAVER_QUERY_CONCURRENCY < NAVER_CRE_NEWS_KEYWORDS.length) {
+      await new Promise((r) => setTimeout(r, 360));
+    }
+  }
 
-      let addedForQuery = 0;
-      for (const item of json.items || []) {
-        if (addedForQuery >= perQueryLimit) break;
+  for (const { kw, items } of queryResults) {
+    let addedForQuery = 0;
+    for (const item of items) {
         const title = cleanNewsText(item.title);
         const desc = cleanNewsText(item.description).slice(0, 400);
         const rawOriginalLink = String(item.originallink || "").trim();
@@ -436,6 +511,16 @@ export async function fetchNaverCRENewsRaw(
           summary: desc,
         });
 
+        const itemAtoms = extractStructuredFactAtoms({
+          title,
+          summary: desc,
+          source: resolvedPublisher,
+          url: newsUrl,
+          channel: kw.channel,
+          publishedAt,
+        });
+
+        // 추가 API 호출 0회: 이미 응답받은 30개 items 전체에서 기존 사건의 타 매체 교차 보도를 끝까지 스캔·합성한다
         const existingIdx = collected.findIndex((prev) => areArticlesSameEvent(prev.title, title));
         if (existingIdx >= 0) {
           const prev = collected[existingIdx];
@@ -445,7 +530,18 @@ export async function fetchNaverCRENewsRaw(
           if (!prevSources.some((s) => s.url === newsUrl)) {
             prevSources.push({ source: resolvedPublisher, url: newsUrl, publishedAt: publishedAt ?? null });
           }
-          // 복수 매체 병합 시 더 많은 검증 수치·풍부한 본문 또는 네이버 인링크를 가진 후보를 보존
+          const prevBaseAtoms =
+            prev.mergedFactAtoms ??
+            extractStructuredFactAtoms({
+              title: prev.title,
+              summary: prev.description,
+              source: prev.feedSource,
+              url: prev.link,
+              channel: prev.defaultChannel,
+              publishedAt: prev.publishedAt,
+            });
+          const mergedFactAtoms = mergeStructuredFactAtomsUnion(prevBaseAtoms, itemAtoms);
+          const distinctPublishers = new Set(prevSources.map((s) => s.source)).size;
           const prevNums = (prev.description.match(/\d[\d,.]*(?:%|억|조|만|건|층|배)/g) ?? []).length;
           const nextNums = (desc.match(/\d[\d,.]*(?:%|억|조|만|건|층|배)/g) ?? []).length;
           const keepNextDesc =
@@ -453,15 +549,18 @@ export async function fetchNaverCRENewsRaw(
             (nextNums === prevNums && desc.length > prev.description.length + 20);
           collected[existingIdx] = {
             ...prev,
-            ...(keepNextDesc ? { description: desc } : {}),
+            ...(keepNextDesc ? { description: desc.slice(0, 200) } : {}),
             naverLink: prev.naverLink ?? naverLink,
             queryRegionHint: prev.queryRegionHint ?? kw.regionHint,
-            coverageCount: Math.max((prev.coverageCount ?? 1) + 1, prevSources.length),
+            coverageCount: Math.max((prev.coverageCount ?? 1) + 1, distinctPublishers, prevSources.length),
             clusterSources: prevSources,
+            mergedFactAtoms,
           };
           seenUrls.add(newsUrl);
           continue;
         }
+
+        if (addedForQuery >= perQueryLimit) continue;
 
         seenUrls.add(newsUrl);
         collected.push({
@@ -469,7 +568,7 @@ export async function fetchNaverCRENewsRaw(
           link: newsUrl,
           ...(naverLink ? { naverLink } : {}),
           ...(kw.regionHint ? { queryRegionHint: kw.regionHint } : {}),
-          description: desc,
+          description: desc.slice(0, 200),
           feedSource: resolvedPublisher,
           ...(publishedAt ? { publishedAt } : {}),
           defaultTopic: kw.topic,
@@ -477,14 +576,10 @@ export async function fetchNaverCRENewsRaw(
           topicPrior: kw.score,
           coverageCount: 1,
           clusterSources: [{ source: resolvedPublisher, url: newsUrl, publishedAt: publishedAt ?? null }],
+          mergedFactAtoms: itemAtoms,
         });
         addedForQuery += 1;
       }
-
-      await new Promise((r) => setTimeout(r, 85));
-    } catch (err) {
-      log.warn(`[NaverNews] "${kw.query}" failed:`, err);
-    }
   }
 
   if (shouldEnrichBodies && collected.length > 0) {
@@ -494,45 +589,47 @@ export async function fetchNaverCRENewsRaw(
   return collected;
 }
 
-// 네이버 뉴스 단독 크롤러 (직접 호출 호환 유지 — 90개 2어절 쿼리 + 장문 원문 직수집 적용)
+// 네이버 뉴스 단독 크롤러 (직접 호출 호환 유지 — 90개 2어절 쿼리 + V-CR-01/02 저작권 무보관 준수)
 export async function crawlNaverCRENews(supabase: SupabaseClient): Promise<any[]> {
-  const candidates = await fetchNaverCRENewsRaw(8, { enrichBodies: true });
+  const candidates = await fetchNaverCRENewsRaw(8, { enrichBodies: false });
   if (candidates.length === 0) return [];
 
   const results: any[] = [];
   const newsMap = new Map<string, any>();
 
   for (const item of candidates) {
-    const fullContent = (
-      item.fullBody && item.fullBody.length > item.description.length
+    const isOfficial = isAllowedFullBodyFetchUrl(item.link);
+    const workingText = (
+      isOfficial && item.fullBody && item.fullBody.length > item.description.length
         ? item.fullBody
         : item.description
     ).slice(0, 2500);
-    if (!isCreRelevantArticle({ title: item.title, summary: fullContent, topic: item.defaultTopic, url: item.link })) {
+    if (!isCreRelevantArticle({ title: item.title, summary: workingText, topic: item.defaultTopic, url: item.link })) {
       continue;
     }
 
-    // LLM 강화 요약 (3줄) — Mock 응답은 저장하지 않는다(allowMock:false)
-    let summary = item.description.slice(0, 240);
-    try {
-      const aiRes = await callLLM(
-        {
-          systemPrompt: NEWS_SUMMARY_SYSTEM_PROMPT,
-          userPrompt: `${item.title}: ${fullContent.slice(0, 1500)}`,
-          model: getModel("luna"),
-          temperature: 0.2,
-          maxTokens: 220,
-        },
-        { allowMock: false },
-      );
-      const cleaned = cleanNewsText(aiRes.content);
-      if (cleaned) summary = cleaned;
-    } catch {
-      /* LLM 불가 시 원문 발췌 사용 */
+    let summary = item.description.slice(0, 200);
+    if (isOfficial) {
+      try {
+        const aiRes = await callLLM(
+          {
+            systemPrompt: NEWS_SUMMARY_SYSTEM_PROMPT,
+            userPrompt: `${item.title}: ${workingText.slice(0, 1500)}`,
+            model: getModel("luna"),
+            temperature: 0.2,
+            maxTokens: 220,
+          },
+          { allowMock: false },
+        );
+        const cleaned = cleanNewsText(aiRes.content);
+        if (cleaned) summary = cleaned;
+      } catch {
+        /* LLM 불가 시 원문 발췌 사용 */
+      }
     }
 
-    let sentiment = "neutral";
-    const regions = detectRegions(`${item.title} ${fullContent}`);
+    const sentiment = "neutral";
+    const regions = detectRegions(`${item.title} ${workingText}`);
 
     newsMap.set(item.link, {
       url: item.link,
@@ -541,12 +638,16 @@ export async function crawlNaverCRENews(supabase: SupabaseClient): Promise<any[]
         source: item.feedSource || inferPublisherFromUrl(item.link) || "경제·업계 보도",
         url: item.link,
         title: item.title,
-        summary: fullContent.slice(0, 400),
+        summary: workingText.slice(0, 200),
       }),
       summary,
-      content: fullContent,
+      content: isOfficial ? workingText : null,
+      license_kind: isOfficial ? "gov_notice_fact" : "publisher_link_only",
+      coverage_count: item.coverageCount ?? 1,
+      cluster_sources: item.clusterSources ?? [],
+      fact_atoms: item.mergedFactAtoms ?? {},
       sentiment,
-      importance_score: computeNewsImportance(item.title, fullContent, item.topicPrior),
+      importance_score: computeNewsImportance(item.title, workingText, item.topicPrior),
       regions,
       topic: item.defaultTopic,
       published_at: item.publishedAt ?? new Date().toISOString(),

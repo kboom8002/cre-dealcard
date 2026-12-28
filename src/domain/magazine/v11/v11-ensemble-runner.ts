@@ -111,6 +111,9 @@ export function attachV115FieldsToEditionContent(
     marketDataStrip: artifact.draft.marketDataStrip ?? base.marketDataStrip ?? null,
     deskPrompt: artifact.draft.deskPrompt ?? null,
     sourceRefs: artifact.draft.sourceRefs,
+    ...(artifact.draft.outlinkHeadlines && artifact.draft.outlinkHeadlines.length > 0
+      ? { outlinkHeadlines: artifact.draft.outlinkHeadlines }
+      : {}),
     v11ArtifactMeta: {
       schemaVersion: artifact.schemaVersion,
       packId: pack.id,

@@ -23,20 +23,41 @@ import {
   type CraftGateVerdict,
 } from "@/domain/editorial";
 import { CANONICAL_METRO_REGIONS } from "@/domain/market/region-keys";
+import {
+  classifyClusterCopyrightClearance,
+  formatClusterFactDossierForV11,
+  synthesizeEventDossiers,
+} from "@/domain/magazine/event-dossier";
+import {
+  classifyNewsLicenseKind,
+  type ClusterSourceEntry,
+  type StructuredFactAtoms,
+} from "@/domain/magazine/fact-atoms";
+import type { NewsPoolItem, SpecificNewsChannelId } from "@/domain/magazine/news-channels";
 import { resolveTxSigunguCode } from "@/domain/trends/tx-ledger";
 import { callMagazineJson } from "@/lib/magazine/llm-guard";
-import { enrichTopNewsSummaries } from "./article-fact-enricher";
+import {
+  enrichTopNewsSummaries,
+  isAllowedFullBodyFetchUrl,
+} from "./article-fact-enricher";
+import { hydrateClusterWithPrimaryLedgers } from "./cluster-ledger-hydrator";
 import { allocateEditionsAcrossRegions, type RankedCandidateItem } from "./edition-planner";
 import {
   buildFactPackFromRows,
+  normalizeKoreanPublisherDisplay,
   normalizeV11RegionKey,
   resolveDistrictRegionKey,
+  resolveNewsFactRegion,
   type RawMacroRow,
   type RawNewsRow,
   type RawTransactionRow,
 } from "./fact-pack-builder";
 import { loadDiverseMacroSnapshot, type LatestFinanceSnapshot } from "./finance-series-loader";
 import { evaluateGateG11 } from "./gate-g11-editorial-honesty";
+import {
+  evaluateGateG13CopyrightFirewall,
+  type RawPublisherSnippetForG13,
+} from "./gate-g13-copyright-firewall";
 import { evaluateGatesG01ToG06 } from "./gates-g01-g06";
 import { evaluateGatesG07ToG10, stripIncompleteAdsAndReapprove } from "./gates-g07-g10";
 import { computeCanonicalSha256 } from "./hash";
@@ -46,7 +67,15 @@ import { computeMyMoneyImpact, type MyMoneyImpact } from "./my-money-calculator"
 import { buildRegionalAnchorFacts } from "./regional-anchor-facts";
 import { buildRegionalDataStoryAtoms } from "./story-atoms";
 import { rankAndSelectTopics, type TopicCandidate } from "./topic-ranker";
-import type { EditionArtifactV115, FactPackV11, FactV11, GateEvaluationReport, PlotV11, SourceV11 } from "./types";
+import type {
+  EditionArtifactV115,
+  FactPackV11,
+  FactV11,
+  GateEvaluationReport,
+  OutlinkHeadlineV115,
+  PlotV11,
+  SourceV11,
+} from "./types";
 import { attachV115FieldsToEditionContent } from "./v11-ensemble-runner";
 import {
   llmWholeEditionOutputSchema,
@@ -74,6 +103,8 @@ export interface SharedV12CycleContext {
   myMoneyImpact: MyMoneyImpact | null;
   regionPreps: Map<string, SharedV12RegionPrep>;
   snippetCache: Map<string, string>;
+  rawPublisherSnippets: RawPublisherSnippetForG13[];
+  outlinkHeadlinesPool: OutlinkHeadlineV115[];
 }
 
 export interface RunV11LiveEditionInput {
@@ -103,6 +134,7 @@ export interface RunV11LiveEditionResult {
   g01To06: GateEvaluationReport;
   g07To10: GateEvaluationReport;
   g11: GateEvaluationReport;
+  g13?: GateEvaluationReport;
   craftVerdict?: CraftGateVerdict;
   repaired: boolean;
   totalTokens: number;
@@ -609,14 +641,30 @@ export async function prepareSharedV12CycleContext(input: {
   const cutoffYmd = toKstYmd(cutoffIso);
   const txFloorYmd = shiftYmd(cutoffYmd, -195); // 최근 6개월+ 통건물 차트 및 확정 창 전수 커버
 
-  const [newsRes, txRes, macroSnapshot] = await Promise.all([
-    input.supabase
+  const loadNewsWithFallback = async () => {
+    const full = await input.supabase
       .from("external_news")
-      .select("id, title, summary, content, url, source, published_at, created_at, regions, event_cluster_id, channel")
+      .select(
+        "id, title, summary, content, url, source, published_at, created_at, regions, event_cluster_id, channel, license_kind, coverage_count, fact_atoms, cluster_sources",
+      )
       .lte("published_at", cutoffIso)
       .gte("published_at", floorIso)
       .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(500),
+      .limit(500);
+    if (!full.error) return full;
+    return input.supabase
+      .from("external_news")
+      .select(
+        "id, title, summary, content, url, source, published_at, created_at, regions, event_cluster_id, channel",
+      )
+      .lte("published_at", cutoffIso)
+      .gte("published_at", floorIso)
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .limit(500);
+  };
+
+  const [newsRes, txRes, macroSnapshot] = await Promise.all([
+    loadNewsWithFallback(),
     input.supabase
       .from("external_transactions")
       .select("id, district, dong, address, transaction_price, building_area, land_area, transaction_date, usage_type, building_type, cdeal_type, share_dealing_type, is_provisional, sigungu_code")
@@ -631,17 +679,34 @@ export async function prepareSharedV12CycleContext(input: {
   if (txRes.error) throw new Error(`external_transactions load failed: ${txRes.error.message}`);
 
   const latestBokBaseRatePct = macroSnapshot.baseRate?.value ?? null;
-  // R6: 수집 시점 external_news.content에 적재된 1,500~2,400자 장문 본문을 summary로 즉시 승격하고, news.google.com 불투명 65자 스텁을 제거한다.
-  const hydratedNewsRows: RawNewsRow[] = ((newsRes.data ?? []) as RawNewsRow[]).map((r) => {
-    const contentText = String(r.content ?? "").replace(/\s+/g, " ").trim();
+  // V-CR-01 / V-CR-02: 공공누리 1유형(KOGL-1)·법정 공시 행만 본문(content)을 허용하며, 민간 기사는 content를 절대 읽지 않고 단문 공식 메타만 사용한다.
+  const sanitizedNewsRows: RawNewsRow[] = ((newsRes.data ?? []) as RawNewsRow[]).map((r) => {
+    const urlStr = String(r.url ?? "").trim();
+    const inferredLicense = classifyNewsLicenseKind({
+      source: r.source,
+      url: urlStr,
+      title: r.title,
+      summary: r.summary,
+      explicitLicenseKind: r.license_kind,
+    });
+    const isOfficial =
+      inferredLicense === "gov_notice_fact" ||
+      inferredLicense === "public_stat_open" ||
+      isAllowedFullBodyFetchUrl(urlStr);
+    const contentText = isOfficial ? String(r.content ?? "").replace(/\s+/g, " ").trim() : "";
     const summaryText = String(r.summary ?? "").replace(/\s+/g, " ").trim();
-    return contentText.length > summaryText.length
-      ? { ...r, summary: contentText, content: contentText }
-      : r;
+    return {
+      ...r,
+      license_kind: inferredLicense,
+      content: isOfficial && contentText ? contentText : null,
+      summary: isOfficial && contentText.length > summaryText.length ? contentText : summaryText.slice(0, 320),
+    };
   });
-  const eligibleNews = hydratedNewsRows.filter(
+
+  const eligibleNews = sanitizedNewsRows.filter(
     (r) =>
       !(String(r.url ?? "").includes("news.google.com") && String(r.summary ?? "").length < 450) &&
+      r.license_kind !== "kogl_type4_restricted" &&
       isHighValueCreNews(r) &&
       verifyArticleTemporalAndMacroIntegrity(r, {
         floorIso,
@@ -649,36 +714,124 @@ export async function prepareSharedV12CycleContext(input: {
         latestBokBaseRatePct,
       }).ok,
   );
-  // 장문 본문 직수집이 완료된 기사가 충분히 있으면 400자 미만 단신 스텁을 스토리 후보에서 배제한다 (R6 K3)
-  const fullBodyStoryNews = eligibleNews.filter(
-    (r) => evaluateCreStoryNewsworthiness(r, { minStoryChars: 400 }).isStoryEligible,
-  );
-  const candidateNewsForClustering =
-    fullBodyStoryNews.length >= 12 ? fullBodyStoryNews : eligibleNews;
-  const rawClusteredNews = assignCanonicalEventClusters(candidateNewsForClustering) as RawNewsRow[];
+
+  // Gate G13 직복제 검사용 민간 언론 원문 스니펫 수집 (LLM에는 절대 전달하지 않고 G13 검증기로만 전달)
+  const rawPublisherSnippets: RawPublisherSnippetForG13[] = eligibleNews
+    .filter((r) => (r.license_kind ?? "publisher_link_only") === "publisher_link_only")
+    .map((r) => ({
+      source: normalizeKoreanPublisherDisplay(r.source, String(r.url ?? "")),
+      licenseKind: "publisher_link_only",
+      text: `${String(r.title ?? "").trim()} ${String(r.summary ?? "").trim()}`.trim(),
+    }))
+    .filter((s) => s.text.length >= 24);
+
+  const rawClusteredNews = assignCanonicalEventClusters(eligibleNews) as RawNewsRow[];
   const preSnippetCache = new Map<string, string>();
-  for (const r of rawClusteredNews) {
-    const existingBody = String(r.content ?? r.summary ?? "").replace(/\s+/g, " ").trim();
-    if (r.id !== undefined && existingBody.length >= 450) {
-      preSnippetCache.set(`fact-news-${String(r.id)}`, existingBody.slice(0, 2300));
-    }
-  }
-  const newlyEnrichedMap = await enrichTopNewsSummaries(rawClusteredNews, {
-    maxFetch: 28,
-    timeoutMs: 4500,
-    maxChars: 2300,
+  // 공공누리 1유형(KOGL-1) 공식 발표문만 선택적으로 본문 보강 (민간 언론 크롤링 0건)
+  const officialEnrichedMap = await enrichTopNewsSummaries(rawClusteredNews, {
+    maxFetch: 16,
+    timeoutMs: 4200,
+    maxChars: 2200,
   });
-  for (const [k, v] of newlyEnrichedMap.entries()) {
-    const prev = preSnippetCache.get(k) ?? "";
-    if (v.length > prev.length) preSnippetCache.set(k, v);
+  for (const [k, v] of officialEnrichedMap.entries()) {
+    preSnippetCache.set(k, v);
   }
-  const clusteredNews: RawNewsRow[] = rawClusteredNews.map((r) => {
+  const officialHydratedRows: RawNewsRow[] = rawClusteredNews.map((r) => {
     const enr = preSnippetCache.get(`fact-news-${String(r.id ?? "")}`);
-    if (enr && enr.length > String(r.summary ?? "").length) {
+    if (enr && isAllowedFullBodyFetchUrl(r.url) && enr.length > String(r.summary ?? "").length) {
       return { ...r, summary: enr, content: enr };
     }
     return r;
   });
+
+  // V-CR-03: 동일 사건 N개 매체를 EventDossier로 합성하고 단일 매체·[단독] 민간 기사는 1줄 원문 아웃링크로 분리
+  const rowById = new Map<string, RawNewsRow>();
+  const poolItems: NewsPoolItem[] = officialHydratedRows.map((r, idx) => {
+    const idStr = String(r.id ?? `row-${idx}`);
+    rowById.set(idStr, r);
+    const parsedAtoms =
+      r.fact_atoms && typeof r.fact_atoms === "object" && "version" in r.fact_atoms
+        ? (r.fact_atoms as unknown as StructuredFactAtoms)
+        : undefined;
+    const csList: ClusterSourceEntry[] | undefined = Array.isArray(r.cluster_sources)
+      ? r.cluster_sources
+          .filter((cs): cs is NonNullable<typeof cs> => Boolean(cs && cs.url))
+          .map((cs) => ({
+            source: normalizeKoreanPublisherDisplay(cs.source ?? null, String(cs.url ?? "")),
+            url: String(cs.url ?? ""),
+            publishedAt: cs.publishedAt ?? r.published_at ?? null,
+            licenseKind: (cs.licenseKind as StructuredFactAtoms["licenseKind"]) ?? "publisher_link_only",
+          }))
+      : undefined;
+    return {
+      id: idStr,
+      title: String(r.title ?? "").trim(),
+      summary: String(r.summary ?? "").trim(),
+      source: normalizeKoreanPublisherDisplay(r.source, String(r.url ?? "")),
+      url: String(r.url ?? "").trim(),
+      publishedAt: r.published_at ?? r.created_at ?? cutoffIso,
+      regions: Array.isArray(r.regions) ? r.regions : ["all"],
+      channel: (r.channel || "real_estate") as SpecificNewsChannelId,
+      eventClusterId: String(r.event_cluster_id || `ev-news-${idStr}`),
+      coverageCount: Math.max(1, Number(r.coverage_count) || (csList?.length ?? 1)),
+      licenseKind: (r.license_kind as StructuredFactAtoms["licenseKind"]) ?? "publisher_link_only",
+      ...(parsedAtoms ? { factAtoms: parsedAtoms } : {}),
+      ...(csList && csList.length > 0 ? { clusterSources: csList } : {}),
+    };
+  });
+
+  const synthesizedDossiers = synthesizeEventDossiers(poolItems);
+  const clusteredNews: RawNewsRow[] = [];
+  const outlinkHeadlinesPool: OutlinkHeadlineV115[] = [];
+  const seenOutlinkUrls = new Set<string>();
+
+  for (const dossier of synthesizedDossiers) {
+    const repRow = rowById.get(dossier.representativeId) ?? officialHydratedRows[0];
+    if (!repRow) continue;
+    const clearance = classifyClusterCopyrightClearance(dossier);
+    if (!clearance.cardLeadAllowed) {
+      const cleanUrl = String(dossier.representativeUrl || repRow.url || "").trim();
+      if (cleanUrl && /^https?:\/\//i.test(cleanUrl) && !seenOutlinkUrls.has(cleanUrl)) {
+        seenOutlinkUrls.add(cleanUrl);
+        outlinkHeadlinesPool.push({
+          title: dossier.representativeTitle,
+          publisher: dossier.sourceNames[0] ?? normalizeKoreanPublisherDisplay(repRow.source, cleanUrl),
+          publishedAtYmd: String(dossier.publishedAtIso ?? repRow.published_at ?? cutoffIso).slice(0, 10),
+          url: cleanUrl,
+          region: resolveNewsFactRegion(repRow),
+        });
+      }
+      continue;
+    }
+
+    const nonProseDossier = formatClusterFactDossierForV11(dossier);
+    const worth = evaluateCreStoryNewsworthiness(
+      {
+        title: dossier.representativeTitle,
+        summary: dossier.hasOfficialSource
+          ? `${String(repRow.summary ?? "")}\n${nonProseDossier}`
+          : nonProseDossier,
+        url: dossier.representativeUrl || repRow.url,
+      },
+      { distinctPublisherCount: dossier.sourceCount },
+    );
+    if (!worth.isStoryEligible) continue;
+
+    clusteredNews.push({
+      ...repRow,
+      id: dossier.representativeId,
+      event_cluster_id: dossier.clusterId,
+      coverage_count: dossier.sourceCount,
+      license_kind: dossier.licenseKind,
+      cluster_sources: dossier.clusterSources,
+      regions: dossier.regions,
+      // 민간 다매체 클러스터는 원문 문장을 완전히 배제한 비문장 팩트 도시에만 주입한다
+      content: dossier.hasOfficialSource ? repRow.content : null,
+      dossier_override: dossier.hasOfficialSource
+        ? `${String(repRow.summary ?? "").trim()}\n${nonProseDossier}`.trim()
+        : nonProseDossier,
+    });
+  }
   const mergedTxRows = (txRes.data ?? []) as RawTransactionRow[];
   const macroRows: RawMacroRow[] = macroSnapshot.rows;
   const macroHistoryRows: RawMacroRow[] = macroSnapshot.historyRows ?? macroRows;
@@ -793,6 +946,8 @@ export async function prepareSharedV12CycleContext(input: {
     myMoneyImpact,
     regionPreps,
     snippetCache: preSnippetCache,
+    rawPublisherSnippets,
+    outlinkHeadlinesPool,
   };
 }
 
@@ -911,57 +1066,55 @@ export async function runV11LiveEditionGeneration(
       ? buildMonthlyChartsFromRows(mergedTxRows, macroSnapshot.historyRows ?? macroRows, input.regionKey)
       : [];
 
-  // Enrich news summaries with multi-hop SSRF-safe full-article extraction + shared snippetCache across buyer/owner
-  const selectedNewsRows = filteredNews.filter((r) =>
-    selectedEventIds.has(String(r.event_cluster_id || `ev-news-${r.id}`)),
-  );
-  const uncachedNewsRows = selectedNewsRows.filter(
-    (r) => !shared.snippetCache.has(`fact-news-${String(r.id)}`),
-  );
-  if (uncachedNewsRows.length > 0) {
-    const newlyFetched = await enrichTopNewsSummaries(uncachedNewsRows, {
-      maxFetch: 10,
-      timeoutMs: 4200,
-      maxChars: 2000,
-    });
-    for (const [k, v] of newlyFetched.entries()) {
-      shared.snippetCache.set(k, v);
-    }
-  }
-  const clusterSnippets = new Map<string, string[]>();
-  for (const r of selectedNewsRows) {
-    const idKey = `fact-news-${String(r.id)}`;
-    const clusterKey = String(r.event_cluster_id || `ev-news-${r.id}`);
-    const body =
-      shared.snippetCache.get(idKey) ??
-      String(r.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 1800);
-    if (!body) continue;
-    const list = clusterSnippets.get(clusterKey) ?? [];
-    if (!list.some((existing) => existing.includes(body.slice(0, 45)))) {
-      list.push(body);
-    }
-    clusterSnippets.set(clusterKey, list);
-  }
+  // V-CR-04: 선택된 각 뉴스 클러스터에 해당 법정동 국토부 확정 실거래 · 상권 R-ONE 공실률 · 한은 대출금리 수지 팩트를 1:1 교차 결합
+  const extraHydratedSources: SourceV11[] = [];
+  const extraHydratedFacts: FactV11[] = [];
+  const seenHydSourceIds = new Set(focusedPackBase.sources.map((s) => s.id));
+  const seenHydFactIds = new Set(combinedFacts.map((f) => f.id));
+
   const enrichedFacts = combinedFacts.map((f) => {
-    const idKey = f.id;
-    const directSnippet = shared.snippetCache.get(idKey);
-    const siblings = clusterSnippets.get(f.eventId) ?? [];
-    const rawDossier = (siblings.length > 0 ? siblings.join(" / ") : directSnippet ?? "").slice(0, 1500).trim();
-    if (rawDossier.length >= 60) {
-      const baseTitleOnly = String(f.metric ?? "").split("\n")[0]?.trim() || f.metric;
-      const homeFrag = extractHomeRegionFragments(input.regionKey, rawDossier, 380);
-      const homeLine =
-        homeFrag && homeFrag.length < rawDossier.length - 40
-          ? `\n${homeFrag}`
-          : "";
-      // R6 Toxin-1 제거: '[본권역 핵심 발췌]' / '[원문 취재 요지]' 내부 라벨을 붙이지 않아 모델이 '제시된 발췌'를 에코하는 현상을 원천 차단
-      return { ...f, metric: `${baseTitleOnly}${homeLine}\n${rawDossier}` };
+    if (!selectedEventIds.has(f.eventId) || !f.id.startsWith("fact-news-")) {
+      return f;
     }
-    return f;
+    const hydrated = hydrateClusterWithPrimaryLedgers({
+      clusterId: f.eventId,
+      regionKey: input.regionKey,
+      cutoffIso,
+      textHint: f.metric,
+      txRows: mergedTxRows,
+      macroRows: macroSnapshot.historyRows ?? macroRows,
+      corpLoanRatePct: macroSnapshot.corpLoanRate?.value ?? null,
+    });
+    for (const hs of hydrated.sources) {
+      if (!seenHydSourceIds.has(hs.id)) {
+        seenHydSourceIds.add(hs.id);
+        extraHydratedSources.push(hs);
+      }
+    }
+    for (const hf of hydrated.facts) {
+      if (!seenHydFactIds.has(hf.id)) {
+        seenHydFactIds.add(hf.id);
+        extraHydratedFacts.push(hf);
+      }
+    }
+    const homeFrag = extractHomeRegionFragments(input.regionKey, f.metric, 340);
+    const homeLine =
+      homeFrag && homeFrag.length < f.metric.length - 40 && !f.metric.startsWith(homeFrag)
+        ? `\n${homeFrag}`
+        : "";
+    const ledgerLine = hydrated.summaryBlock ? `\n1차 원장 교차 지표: ${hydrated.summaryBlock}` : "";
+    return {
+      ...f,
+      metric: `${f.metric}${homeLine}${ledgerLine}`.slice(0, 2200),
+    };
   });
 
-  // 3-LLM 합의 UP-04: 본문 보강 완료 후 단일 canonicalPack과 packHash를 확정해 Writer와 G01~G12 전 게이트에 동일하게 적용
-  const canonicalPackBase = { ...focusedPackBase, facts: enrichedFacts };
+  // 3-LLM 합의 UP-04 + V-CR-04: 1차 원장 결합 완료 후 단일 canonicalPack과 packHash를 확정
+  const canonicalPackBase = {
+    ...focusedPackBase,
+    sources: [...focusedPackBase.sources, ...extraHydratedSources],
+    facts: [...enrichedFacts, ...extraHydratedFacts],
+  };
   const canonicalPack: FactPackV11 = {
     ...canonicalPackBase,
     packHash: computeCanonicalSha256(canonicalPackBase),
@@ -986,6 +1139,10 @@ export async function runV11LiveEditionGeneration(
     pack: canonicalPack,
     charts: monthlyCharts,
     myMoneySummary: myMoneyImpact?.summaryLine,
+    copyrightGuard: {
+      rawPublisherSnippets: shared.rawPublisherSnippets,
+      enforceMultiOutletLead: true,
+    },
     factLockLlmCall: async ({ systemPrompt, userPrompt }) => {
       const budget = Math.min(35_000, remainingMs());
       if (budget < 15_000) return null;
@@ -1048,7 +1205,7 @@ export async function runV11LiveEditionGeneration(
     },
   });
 
-  // 4) Attach server-owned MarketDataStripV12, build artifact, strip incomplete statutory ads, verify G01~G12
+  // 4) Attach server-owned MarketDataStripV12 + quarantined single-outlet outlinkHeadlines, verify G01~G13
   const marketDataStrip = buildMarketDataStripV12({
     regionKey: input.regionKey,
     cutoffIso,
@@ -1056,7 +1213,26 @@ export async function runV11LiveEditionGeneration(
     macroRows: macroSnapshot.historyRows ?? macroRows,
     myMoneyImpact,
   });
-  const draftWithStrip = marketDataStrip ? { ...draft, marketDataStrip } : draft;
+  const normTargetRegion = normalizeV11RegionKey(input.regionKey);
+  const usedUrlsInDraft = new Set(draft.sourceRefs.map((r) => r.url));
+  const matchedOutlinks = shared.outlinkHeadlinesPool
+    .filter((item) => !usedUrlsInDraft.has(item.url))
+    .filter((item) => {
+      if (normTargetRegion === "all") return true;
+      return item.region === normTargetRegion || item.region === "all";
+    })
+    .sort((a, b) => {
+      const aHome = a.region === normTargetRegion ? 1 : 0;
+      const bHome = b.region === normTargetRegion ? 1 : 0;
+      return bHome - aHome || b.publishedAtYmd.localeCompare(a.publishedAtYmd);
+    })
+    .slice(0, 3);
+
+  const draftWithStrip = {
+    ...draft,
+    ...(marketDataStrip ? { marketDataStrip } : {}),
+    ...(matchedOutlinks.length > 0 ? { outlinkHeadlines: matchedOutlinks } : {}),
+  };
 
   const rawArtifact: EditionArtifactV115 = {
     schemaVersion: "cre-edition/11.5",
@@ -1074,6 +1250,10 @@ export async function runV11LiveEditionGeneration(
   const finalG16 = evaluateGatesG01ToG06(cleaned.artifact.draft, canonicalPack, { sendAt: cutoffIso });
   const g07To10 = evaluateGatesG07ToG10(cleaned.artifact);
   const g11 = evaluateGateG11(cleaned.artifact.draft, canonicalPack);
+  const g13 = evaluateGateG13CopyrightFirewall(cleaned.artifact.draft, canonicalPack, {
+    rawPublisherSnippets: shared.rawPublisherSnippets,
+    enforceMultiOutletLead: true,
+  });
   const deterministicCraftPassed =
     !craftVerdict ||
     craftVerdict.defects.every((d) => d.code.startsWith("JUDGE_") || d.code === "CRAFT_JUDGE_UNAVAILABLE");
@@ -1081,6 +1261,7 @@ export async function runV11LiveEditionGeneration(
     finalG16.status !== "BLOCK" &&
     g07To10.status !== "BLOCK" &&
     g11.status !== "BLOCK" &&
+    g13.status !== "BLOCK" &&
     deterministicCraftPassed
       ? "verified"
       : "held";
@@ -1099,6 +1280,7 @@ export async function runV11LiveEditionGeneration(
     g01To06: finalG16,
     g07To10,
     g11,
+    g13,
     craftVerdict,
     repaired,
     totalTokens,

@@ -40,6 +40,26 @@ const NUMERIC_UNIT_DENSITY_RE =
 const SUBMARKET_ANCHOR_RE =
   /홍대|연남|망원|서교|합정|상수|공덕|상암|신촌|한남|이태원|용산|성수|서울숲|뚝섬|왕십리|건대|판교|분당|정자|서현|수내|삼평|야탑|수서|역삼|청담|신사|논현|신논현|삼성|테헤란|서초|반포|방배|여의도|영등포|당산|문래|을지로|광화문|명동|종로|충무로|서울역|서소문|무교|북촌|서촌|세운|잠실|송파|문정|방이|가락|석촌|천호|고덕/g;
 
+/**
+ * 저작권 방화벽(V-CR-01): 원문 HTML 본문 전문 추출이 법적으로 허용되는
+ * 공공누리 제1유형(KOGL-1)·법정 전자공시·공공기관 공식 도메인 화이트리스트.
+ * 민간 언론사 및 포털 뉴스 인링크(n.news.naver.com 등)는 하드 차단한다.
+ */
+export const OFFICIAL_KOGL1_ALLOWLIST_HOST_RE =
+  /(?:^|\.)(?:go\.kr|korea\.kr|bok\.or\.kr|reb\.or\.kr|dart\.fss\.or\.kr|onbid\.co\.kr)$/i;
+
+export function isAllowedFullBodyFetchUrl(raw: string | null | undefined): boolean {
+  if (!isSafePublicHttpsUrl(raw, { allowPortalRedirectHost: false, allowHttp: true })) {
+    return false;
+  }
+  try {
+    const host = new URL(String(raw)).hostname.toLowerCase();
+    return OFFICIAL_KOGL1_ALLOWLIST_HOST_RE.test(host);
+  } catch {
+    return false;
+  }
+}
+
 export function isSafePublicHttpsUrl(
   raw: string | null | undefined,
   options: { allowPortalRedirectHost?: boolean; allowHttp?: boolean } = {},
@@ -421,12 +441,16 @@ export async function fetchHtmlFollowingSafeRedirects(
   startUrl: string,
   timeoutMs = 4500,
   maxHops = 4,
+  options: { enforceOfficialAllowlist?: boolean } = {},
 ): Promise<string | null> {
   let currentUrl = startUrl;
   const deadline = Date.now() + timeoutMs;
 
   for (let hop = 0; hop <= maxHops; hop += 1) {
     if (!isSafePublicHttpsUrl(currentUrl, { allowPortalRedirectHost: false, allowHttp: true })) {
+      return null;
+    }
+    if (options.enforceOfficialAllowlist && !isAllowedFullBodyFetchUrl(currentUrl)) {
       return null;
     }
     const remainingMs = deadline - Date.now();
@@ -459,6 +483,9 @@ export async function fetchHtmlFollowingSafeRedirects(
       if (!isSafePublicHttpsUrl(currentUrl, { allowPortalRedirectHost: false, allowHttp: true })) {
         return null;
       }
+      if (options.enforceOfficialAllowlist && !isAllowedFullBodyFetchUrl(currentUrl)) {
+        return null;
+      }
       continue;
     }
 
@@ -478,9 +505,9 @@ export async function fetchHtmlFollowingSafeRedirects(
 }
 
 /**
- * `[originallink, naverInlink]` 순서로 원문 본문 직수집을 시도해 가장 밀도 높은 정제 본문(최대 `maxChars`, 기본 2,300자)을 반환한다.
- * - `originallink`가 500자 이상 정제 본문을 반환하면 즉시 채택한다.
- * - `originallink`가 차단·동적 렌더링·스텁(< 500자)일 때 `naverInlink`(`n.news.naver.com` `#dic_area`)가 있으면 폴백 추출해 더 긴 쪽을 채택한다.
+ * 저작권 방화벽(V-CR-01):
+ * 오직 `OFFICIAL_KOGL1_ALLOWLIST_HOST_RE`(공공누리 제1유형·법정 공시·공공기관 도메인)에 한해서만
+ * 원문 HTML 본문 추출을 수행하며, 민간 언론사 및 네이버 인링크(`n.news.naver.com`)는 네트워크 호출 없이 즉시 `""`를 반환한다.
  */
 export async function extractFullArticleBodyFromUrls(
   candidateUrls: readonly (string | null | undefined)[],
@@ -496,8 +523,10 @@ export async function extractFullArticleBodyFromUrls(
     const url = String(rawUrl ?? "").trim();
     if (!url || seen.has(url)) continue;
     seen.add(url);
-    if (!isSafePublicHttpsUrl(url, { allowPortalRedirectHost: false, allowHttp: true })) continue;
-    const html = await fetchHtmlFollowingSafeRedirects(url, timeoutMs, 4);
+    if (!isAllowedFullBodyFetchUrl(url)) continue;
+    const html = await fetchHtmlFollowingSafeRedirects(url, timeoutMs, 4, {
+      enforceOfficialAllowlist: true,
+    });
     if (!html) continue;
     const extracted = extractReadableSnippet(html, maxChars);
     if (extracted.length > best.length) {
@@ -525,17 +554,14 @@ export async function enrichTopNewsSummaries(
         String(r.content ?? "").trim().length,
         String(r.summary ?? "").trim().length,
       );
-      return (
-        isSafePublicHttpsUrl(r.url, { allowPortalRedirectHost: false, allowHttp: true }) &&
-        existingLen < 1200
-      );
+      return isAllowedFullBodyFetchUrl(r.url) && existingLen < 1200;
     })
     .slice(0, maxFetch);
 
   await Promise.allSettled(
     targets.map(async (row) => {
       const idKey = `fact-news-${String(row.id ?? "")}`;
-      if (!row.url || idKey === "fact-news-") return;
+      if (!row.url || idKey === "fact-news-" || !isAllowedFullBodyFetchUrl(row.url)) return;
       const existingBest =
         String(row.content ?? "").trim().length >= String(row.summary ?? "").trim().length
           ? String(row.content ?? "").replace(/\s+/g, " ").trim()

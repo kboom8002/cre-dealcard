@@ -293,6 +293,7 @@ export function evaluateCreStoryNewsworthiness(
     targetRegionKey?: string | null;
     minStoryChars?: number;
     minLeadChars?: number;
+    distinctPublisherCount?: number;
   } = {},
 ): {
   isStoryEligible: boolean;
@@ -343,8 +344,17 @@ export function evaluateCreStoryNewsworthiness(
   }
 
   const isOfficial = OFFICIAL_PUBLIC_NOTICE_RE.test(url) || OFFICIAL_PUBLIC_NOTICE_RE.test(title);
-  const minStory = isOfficial ? Math.min(240, options.minStoryChars ?? 420) : (options.minStoryChars ?? 420);
-  const minLead = isOfficial ? Math.min(360, options.minLeadChars ?? 650) : (options.minLeadChars ?? 650);
+  const isMultiOutletConsensus = (options.distinctPublisherCount ?? 1) >= 2;
+  const minStory = isOfficial
+    ? Math.min(120, options.minStoryChars ?? 420)
+    : isMultiOutletConsensus
+      ? Math.min(80, options.minStoryChars ?? 120)
+      : (options.minStoryChars ?? 420);
+  const minLead = isOfficial
+    ? Math.min(200, options.minLeadChars ?? 650)
+    : isMultiOutletConsensus
+      ? Math.min(120, options.minLeadChars ?? 200)
+      : (options.minLeadChars ?? 650);
   const minQuants = isOfficial ? 1 : 2;
 
   if (bodyChars < minStory || quantCount < minQuants) {
@@ -359,7 +369,7 @@ export function evaluateCreStoryNewsworthiness(
 
   return {
     isStoryEligible: true,
-    isLeadEligible: bodyChars >= minLead,
+    isLeadEligible: bodyChars >= minLead || (isMultiOutletConsensus && quantCount >= 2),
     bodyChars,
     quantCount,
     reason: null,
