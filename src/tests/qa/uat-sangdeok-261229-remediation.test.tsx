@@ -360,6 +360,8 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
       "utf8"
     );
     expect(autosaveSrc).toContain("prevEditionIdRef");
+    expect(autosaveSrc).toContain("hasAuthoritativeServerStampRef");
+    expect(syncSrc).toContain("autosave.lastServerUpdatedAt");
     expect(syncSrc).toContain("markClean(sigBeforePatch)");
     expect(editorSrc).toContain("conflict-issue-diffs");
   });

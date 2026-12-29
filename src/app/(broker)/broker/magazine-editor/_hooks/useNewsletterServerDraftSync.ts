@@ -317,7 +317,7 @@ export function useNewsletterServerDraftSync(
       return;
     }
     if (autosave.status === "saved") {
-      onServerSynced?.(autosave.lastSavedAt ?? new Date());
+      onServerSynced?.(autosave.lastServerUpdatedAt ?? autosave.lastSavedAt ?? new Date());
       return;
     }
     if (autosave.status === "conflict") {

@@ -54,6 +54,8 @@ export interface UseEditionAutosaveOptions {
 export interface UseEditionAutosaveResult {
   status: AutosaveStatus;
   lastSavedAt: Date | null;
+  /** 서버 DB가 반환한 정본 updated_at 타임스탬프 (클라이언트 시계 오차로 인한 동일 탭 허위 409 방지) */
+  lastServerUpdatedAt: string | null;
   errorKind: SaveFailureKind | null;
   errorMessage: string | null;
   conflictInfo: AutosaveConflictInfo | null;
@@ -84,6 +86,7 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
 
   const [status, setStatus] = useState<AutosaveStatus>('idle');
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [lastServerUpdatedAt, setLastServerUpdatedAt] = useState<string | null>(initialUpdatedAt);
   const [errorKind, setErrorKind] = useState<SaveFailureKind | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [conflictInfo, setConflictInfo] = useState<AutosaveConflictInfo | null>(null);
@@ -97,6 +100,7 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
   const userEditGenerationRef = useRef(userEditGeneration);
   const baselineEditGenRef = useRef<number>(userEditGeneration ?? 0);
   const updatedAtRef = useRef<string | null>(initialUpdatedAt);
+  const hasAuthoritativeServerStampRef = useRef(false);
   const savedSignatureRef = useRef<string | null>(null);
   const inFlightRef = useRef<Promise<boolean> | null>(null);
   const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -145,6 +149,7 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
       savedSignatureRef.current === signatureRef.current ||
       statusRef.current === 'conflict' ||
       statusRef.current === 'locked' ||
+      statusRef.current === 'saving' ||
       (!hadPendingTimer && statusRef.current === 'error') ||
       lastUnloadedSignatureRef.current === signatureRef.current
     ) {
@@ -202,6 +207,8 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
     } else {
       savedSignatureRef.current = null;
       updatedAtRef.current = initialUpdatedAt;
+      hasAuthoritativeServerStampRef.current = false;
+      if (mountedRef.current) setLastServerUpdatedAt(initialUpdatedAt);
     }
     lastUnloadedSignatureRef.current = null;
     inFlightRef.current = null;
@@ -214,9 +221,9 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
     setStatusBoth(isBootstrapPromotion ? 'saved' : 'idle');
   }, [editionId, initialUpdatedAt, setStatusBoth]);
 
-  // 초기/백그라운드 updated_at 반영 (dirty·saving·error·conflict·locked 중에는 절대 덮어쓰지 않음)
+  // 초기/백그라운드 updated_at 반영 (dirty·saving·error·conflict·locked 중이거나 이미 서버 PATCH 정본 시각을 확보한 뒤에는 클라이언트 시계 파생 prop으로 덮어쓰지 않음)
   useEffect(() => {
-    if (!initialUpdatedAt) return;
+    if (!initialUpdatedAt || hasAuthoritativeServerStampRef.current) return;
     const isCleanStatus = statusRef.current === 'idle' || statusRef.current === 'saved';
     const isCleanSig =
       savedSignatureRef.current === null || savedSignatureRef.current === signatureRef.current;
@@ -287,10 +294,12 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
           if (res.ok) {
             const next = json.edition?.updated_at ?? null;
             updatedAtRef.current = next;
+            hasAuthoritativeServerStampRef.current = true;
             savedSignatureRef.current = sigAtStart;
             lastUnloadedSignatureRef.current = null;
             if (mountedRef.current) {
               setConflictInfo(null);
+              setLastServerUpdatedAt(next);
               setLastSavedAt(new Date());
             }
             if (signatureRef.current === sigAtStart) {
@@ -360,6 +369,8 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
 
   const syncUpdatedAt = useCallback((updatedAt: string | null) => {
     updatedAtRef.current = updatedAt;
+    hasAuthoritativeServerStampRef.current = Boolean(updatedAt);
+    if (mountedRef.current) setLastServerUpdatedAt(updatedAt);
   }, []);
 
   const acceptServerState = useCallback(
@@ -369,6 +380,8 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
         pendingTimerRef.current = null;
       }
       updatedAtRef.current = serverUpdatedAt;
+      hasAuthoritativeServerStampRef.current = Boolean(serverUpdatedAt);
+      if (mountedRef.current) setLastServerUpdatedAt(serverUpdatedAt);
       if (nextSignature !== undefined) {
         savedSignatureRef.current = nextSignature;
       } else {
@@ -504,6 +517,7 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
     () => ({
       status,
       lastSavedAt,
+      lastServerUpdatedAt,
       errorKind,
       errorMessage,
       conflictInfo,
@@ -518,6 +532,7 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
     [
       status,
       lastSavedAt,
+      lastServerUpdatedAt,
       errorKind,
       errorMessage,
       conflictInfo,

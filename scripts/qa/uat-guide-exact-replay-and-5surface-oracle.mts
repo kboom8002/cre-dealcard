@@ -83,6 +83,25 @@ function attachDiagnostics(page: Page, tag: string) {
   });
 }
 
+async function withSocketRetry<T>(label: string, fn: () => Promise<T>, retries = 2): Promise<T> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      lastErr = err;
+      const msg = String(err?.message || err);
+      if (attempt < retries && /ECONNRESET|ETIMEDOUT|EPIPE|socket hang up|fetch failed/i.test(msg)) {
+        console.warn(`⚠️ [${label}] transient socket error (${msg}), retrying (${attempt + 1}/${retries})...`);
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastErr;
+}
+
 async function waitLoadingDone(page: Page, maxLoops = 18) {
   for (let i = 0; i < maxLoops; i++) {
     const busy = await page
@@ -315,9 +334,18 @@ async function main() {
       // U3: Switch to 390x844 + activate 아주 크게 (21px) and assert 0px horizontal overflow
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(600);
+      const mobileFontCycleBtn = page.locator('[data-testid="workspace-mobile-font-scale-btn"]:visible').first();
       const xlargeBtn = page.locator('[data-testid="workspace-font-scale-xlarge"]:visible').first();
       const incBtn = page.locator('[data-testid="workspace-font-scale-inc"]:visible').first();
-      if (await xlargeBtn.isVisible().catch(() => false)) {
+      if (await mobileFontCycleBtn.isVisible().catch(() => false)) {
+        // normal -> large -> xlarge
+        for (let step = 0; step < 4; step++) {
+          const curScale = await page.evaluate(() => document.documentElement.dataset.fontScale || "normal");
+          if (curScale === "xlarge") break;
+          await mobileFontCycleBtn.click().catch(() => {});
+          await page.waitForTimeout(220);
+        }
+      } else if (await xlargeBtn.isVisible().catch(() => false)) {
         await xlargeBtn.click().catch(() => {});
         await page.waitForTimeout(350);
       } else if (await incBtn.isVisible().catch(() => false)) {
@@ -338,14 +366,23 @@ async function main() {
       await page.screenshot({ path: path.join(PACK_DIR, "u3-home-390x844-21px.png"), fullPage: false });
 
       // Reset font size & restore 1363x936 desktop viewport
-      const normalBtn = page.locator('[data-testid="workspace-font-scale-normal"]:visible').first();
-      const decBtn = page.locator('[data-testid="workspace-font-scale-dec"]:visible').first();
-      if (await normalBtn.isVisible().catch(() => false)) {
-        await normalBtn.click().catch(() => {});
-      } else if (await decBtn.isVisible().catch(() => false)) {
-        await decBtn.click().catch(() => {});
-        await page.waitForTimeout(150);
-        await decBtn.click().catch(() => {});
+      if (await mobileFontCycleBtn.isVisible().catch(() => false)) {
+        for (let step = 0; step < 4; step++) {
+          const curScale = await page.evaluate(() => document.documentElement.dataset.fontScale || "normal");
+          if (curScale === "normal") break;
+          await mobileFontCycleBtn.click().catch(() => {});
+          await page.waitForTimeout(180);
+        }
+      } else {
+        const normalBtn = page.locator('[data-testid="workspace-font-scale-normal"]:visible').first();
+        const decBtn = page.locator('[data-testid="workspace-font-scale-dec"]:visible').first();
+        if (await normalBtn.isVisible().catch(() => false)) {
+          await normalBtn.click().catch(() => {});
+        } else if (await decBtn.isVisible().catch(() => false)) {
+          await decBtn.click().catch(() => {});
+          await page.waitForTimeout(150);
+          await decBtn.click().catch(() => {});
+        }
       }
       await page.setViewportSize({ width: 1363, height: 936 });
       await page.waitForTimeout(400);
@@ -673,28 +710,30 @@ async function main() {
       });
 
       // Publish Detailed IM (Option A-2 default: lot/building/tenants shown, owner phone hidden!)
-      let qgRes = await page.request.post(`${BASE}/api/broker/im-lite/quick-generate`, {
-        data: {
-          buildingId: imBuildingId,
-          address: "서울특별시 마포구 동교동 189-6",
-          buildingName: "더파크빌딩",
-          gfaSqm: ORACLE.gfaSqm,
-          landAreaSqm: ORACLE.landAreaSqm,
-          askingPriceManwon: ORACLE.askingPriceManwon,
-          zoning: "제2종일반주거지역",
-          floorsBelow: 2,
-          floorsAbove: 4,
-          completionYear: 2019,
-          parkingCount: 3,
-          elevatorCount: 0,
-          sellerPhone: "02-555-0198",
-          investmentPosture: "core_income",
-          publishStatus: "published",
-          rentRoll: exactGuideRentRoll,
-          ...(uploadJson?.url ? { photos: [{ url: uploadJson.url, caption: "건물 외관" }] } : {}),
-        },
-        timeout: 90000,
-      });
+      let qgRes = await withSocketRetry("quick-generate-detailed", () =>
+        page.request.post(`${BASE}/api/broker/im-lite/quick-generate`, {
+          data: {
+            buildingId: imBuildingId,
+            address: "서울특별시 마포구 동교동 189-6",
+            buildingName: "더파크빌딩",
+            gfaSqm: ORACLE.gfaSqm,
+            landAreaSqm: ORACLE.landAreaSqm,
+            askingPriceManwon: ORACLE.askingPriceManwon,
+            zoning: "제2종일반주거지역",
+            floorsBelow: 2,
+            floorsAbove: 4,
+            completionYear: 2019,
+            parkingCount: 3,
+            elevatorCount: 0,
+            sellerPhone: "02-555-0198",
+            investmentPosture: "core_income",
+            publishStatus: "published",
+            rentRoll: exactGuideRentRoll,
+            ...(uploadJson?.url ? { photos: [{ url: uploadJson.url, caption: "건물 외관" }] } : {}),
+          },
+          timeout: 90000,
+        })
+      );
       let qgJson: any = await qgRes.json().catch(() => ({}));
       if (
         qgRes.status() === 422 &&
@@ -857,9 +896,11 @@ async function main() {
       // Surface 4a: Detailed PPTX binary download & per-slide XML extraction
       const binQuery = new URLSearchParams({ direct: "1" });
       if (imDocId) binQuery.set("doc_id", imDocId);
-      const pptxRes = await page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pptx?${binQuery.toString()}`, {
-        timeout: 90000,
-      });
+      const pptxRes = await withSocketRetry("pptx-detailed", () =>
+        page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pptx?${binQuery.toString()}`, {
+          timeout: 90000,
+        })
+      );
       const pptxBuf = pptxRes.status() === 200 ? await pptxRes.body() : Buffer.alloc(0);
       if (pptxBuf.length > 0) {
         fs.writeFileSync(path.join(PACK_DIR, "i5-detailed-im.pptx"), pptxBuf);
@@ -870,9 +911,11 @@ async function main() {
       const pptxYieldSlide = pptxSlides.find((s) => /투자수익률|총수익률/.test(s.text) && s.slideNum >= 5)?.text || "";
 
       // Surface 5a: Detailed PDF binary download & per-page text extraction
-      const pdfRes = await page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pdf?${binQuery.toString()}`, {
-        timeout: 120000,
-      });
+      const pdfRes = await withSocketRetry("pdf-detailed", () =>
+        page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pdf?${binQuery.toString()}`, {
+          timeout: 120000,
+        })
+      );
       const pdfBuf = pdfRes.status() === 200 ? await pdfRes.body() : Buffer.alloc(0);
       if (pdfBuf.length > 0) {
         fs.writeFileSync(path.join(PACK_DIR, "i5-detailed-im.pdf"), pdfBuf);
@@ -888,29 +931,31 @@ async function main() {
       const pdfYieldPage = pdfPages.find((p) => /투자수익률|총수익률/.test(p.text) && p.pageNum >= 5)?.text || "";
 
       // I4: Switch to STRICT_BLIND_IM_DISCLOSURE_POLICY ('동까지만 비공개') -> republish -> verify same token URL + PPTX + PDF have 0 leaks!
-      const blindQgRes = await page.request.post(`${BASE}/api/broker/im-lite/quick-generate`, {
-        data: {
-          buildingId: imBuildingId,
-          address: "서울특별시 마포구 동교동 189-6",
-          buildingName: "더파크빌딩",
-          gfaSqm: ORACLE.gfaSqm,
-          landAreaSqm: ORACLE.landAreaSqm,
-          askingPriceManwon: ORACLE.askingPriceManwon,
-          zoning: "제2종일반주거지역",
-          floorsBelow: 2,
-          floorsAbove: 4,
-          completionYear: 2019,
-          parkingCount: 3,
-          elevatorCount: 0,
-          sellerPhone: "02-555-0198",
-          investmentPosture: "core_income",
-          publishStatus: "published",
-          disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
-          rentRoll: exactGuideRentRoll,
-          ...(uploadJson?.url ? { photos: [{ url: uploadJson.url, caption: "건물 외관" }] } : {}),
-        },
-        timeout: 90000,
-      });
+      const blindQgRes = await withSocketRetry("quick-generate-blind", () =>
+        page.request.post(`${BASE}/api/broker/im-lite/quick-generate`, {
+          data: {
+            buildingId: imBuildingId,
+            address: "서울특별시 마포구 동교동 189-6",
+            buildingName: "더파크빌딩",
+            gfaSqm: ORACLE.gfaSqm,
+            landAreaSqm: ORACLE.landAreaSqm,
+            askingPriceManwon: ORACLE.askingPriceManwon,
+            zoning: "제2종일반주거지역",
+            floorsBelow: 2,
+            floorsAbove: 4,
+            completionYear: 2019,
+            parkingCount: 3,
+            elevatorCount: 0,
+            sellerPhone: "02-555-0198",
+            investmentPosture: "core_income",
+            publishStatus: "published",
+            disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+            rentRoll: exactGuideRentRoll,
+            ...(uploadJson?.url ? { photos: [{ url: uploadJson.url, caption: "건물 외관" }] } : {}),
+          },
+          timeout: 90000,
+        })
+      );
       const blindQgJson: any = await blindQgRes.json().catch(() => ({}));
       const blindDocId = blindQgJson?.documentId || imDocId;
 
@@ -928,8 +973,12 @@ async function main() {
       const blindBinQuery = new URLSearchParams({ direct: "1" });
       if (blindDocId) blindBinQuery.set("doc_id", blindDocId);
       const [blindPptxRes, blindPdfRes] = await Promise.all([
-        page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pptx?${blindBinQuery.toString()}`, { timeout: 90000 }),
-        page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pdf?${blindBinQuery.toString()}`, { timeout: 120000 }),
+        withSocketRetry("pptx-blind", () =>
+          page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pptx?${blindBinQuery.toString()}`, { timeout: 90000 })
+        ),
+        withSocketRetry("pdf-blind", () =>
+          page.request.get(`${BASE}/api/public/im-lite/${imBuildingId}/pdf?${blindBinQuery.toString()}`, { timeout: 120000 })
+        ),
       ]);
       const blindPptxBuf = blindPptxRes.status() === 200 ? await blindPptxRes.body() : Buffer.alloc(0);
       const blindPdfBuf = blindPdfRes.status() === 200 ? await blindPdfRes.body() : Buffer.alloc(0);
@@ -1382,6 +1431,7 @@ async function main() {
     console.log("\n=== UAT EXACT-REPLAY & 5-SURFACE ORACLE SUMMARY ===");
     console.log(`Stages passed: ${results.filter((r) => r.ok).length}/${results.length}`);
     console.log(`pageErrors=${pageErrors.length}, consoleErrors=${consoleErrors.length}, http409=${http409Hits.length}`);
+    if (http409Hits.length > 0) console.log("409 HITS:", JSON.stringify(http409Hits));
     console.log(`5-Surface Pack -> ${PACK_DIR}`);
     if (results.some((r) => !r.ok)) {
       process.exitCode = 1;
