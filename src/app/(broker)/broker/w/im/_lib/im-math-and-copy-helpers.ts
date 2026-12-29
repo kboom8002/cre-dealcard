@@ -260,13 +260,103 @@ const NON_YIELD_RATIO_PREFIX_RE =
 const RENEWAL_CONTEXT_RE =
   /갱신|정상화|기대\s*수익률|예상\s*수익률|인상\s*후|조정\s*후|만실\s*가정/;
 const RENT_FREE_YIELD_SHORT_PREFIX_RE =
-  /렌트프리\s*(?:반영|차감|적용)|무상\s*임대\s*(?:반영|차감|적용)|임대료\s*면제\s*(?:반영|차감|적용)|무상\s*기간\s*반영/;
+  /렌트\s*프리\s*(?:반영|차감|적용)|무상\s*임대\s*(?:반영|차감|적용)|임대료\s*면제\s*(?:반영|차감|적용)|무상\s*기간\s*반영/;
+const RENT_FREE_NOUN_RE = /렌트\s*프리|무상\s*임대|임대료\s*면제|무상\s*기간/;
+const RENT_FREE_NEGATION_RE =
+  /(?:렌트\s*프리|무상\s*임대|임대료\s*면제|무상\s*기간)\s*(?:미반영|제외\s*전|차감\s*전|반영\s*전)|계약\s*(?:월세|임대료)\s*기준\s*실투자\s*수익률/;
+const RENT_FREE_APPLY_CLAUSE_RE =
+  /(?:렌트\s*프리|무상\s*임대|임대료\s*면제|무상\s*기간)[^.\n]{0,56}?(?:반영|차감|적용|감안|고려|제외|산출|환산|기준|조건|수익률|실수입|실질)|(?:반영|차감|적용|감안)\s*(?:시|후|하면|한|할\s*때|기준)?[^.\n]{0,24}?(?:수익률|연\s*실수입)?/;
+const RENT_FREE_ANAPHORA_APPLY_RE =
+  /(?:이를|이\s*조건을?|해당\s*(?:조건|기간)을?|면제분?을?)\s*(?:반영|차감|적용|감안|고려)|(?:차감|반영)\s*(?:시|후|하면|한)\s*(?:연간?\s*실수입|실질\s*수익률|수익률)|연간?\s*실수입[^.\n]{0,24}?수익률/;
 const GROSS_TOTAL_PRICE_SHORT_PREFIX_RE =
-  /(?:^|[^실투자\s])\s*총수익률|(?:총\s*)?매매가\s*(?:대비|기준)\s*(?:총)?수익률|운영비\s*차감\s*전/;
+  /(?<!실투자\s*)총\s*수익률|(?:총\s*)?매매(?:희망)?가\s*(?:대비|기준)\s*(?:총\s*)?수익률|운영비\s*차감\s*전/;
+const GROSS_TOTAL_PRICE_CLAUSE_RE =
+  /(?<!실투자\s*)총\s*수익률|(?:총\s*)?매매(?:희망)?가[^,·|\n]{0,36}?(?:대비|기준)\s*(?:총\s*)?수익률|운영비\s*차감\s*전/;
 const NOI_CAP_CONTEXT_RE =
   /순수익률|자본환원|cap\s*rate|noi|운영비\s*(?:5%|차감)|매매가\s*기준/i;
 const UNIT_OR_FLOOR_REF_RE =
   /(B\d+\s*호?|\d{1,4}\s*호|지하\s*\d+\s*층|\d+\s*층|\d+\s*F)/i;
+
+function extractYieldContextWindow(
+  text: string,
+  idx: number,
+  endIdx: number,
+): {
+  sentencePrefix: string;
+  immediateSubClausePrefix: string;
+  immediateParenSuffix: string;
+} {
+  const before = text.slice(0, idx);
+  let sentenceStart = Math.max(0, idx - 96);
+
+  // Stop at the most recent previous yield-scale percentage (<20%, excluding `%p` and `운영비 5%`)
+  const prevPctRe = /(\d+(?:\.\d+)?)\s*%/g;
+  let pm: RegExpExecArray | null;
+  while ((pm = prevPctRe.exec(before)) !== null) {
+    const pVal = Number(pm[1]);
+    const pEnd = pm.index + pm[0].length;
+    const pSuffix = text.slice(pEnd, pEnd + 4);
+    if (/^\s*p\b/i.test(pSuffix)) continue;
+    const pPre = before.slice(Math.max(0, pm.index - 10), pm.index);
+    if (/운영비\s*$/.test(pPre)) continue;
+    if (Number.isFinite(pVal) && pVal > 0 && pVal < 20) {
+      sentenceStart = Math.max(sentenceStart, pEnd);
+    }
+  }
+
+  // Also stop at newline, semicolon, or non-decimal sentence period
+  for (let i = before.length - 1; i >= sentenceStart; i--) {
+    const ch = before[i];
+    if (ch === "\n" || ch === ";") {
+      sentenceStart = i + 1;
+      break;
+    }
+    if (ch === "." && !(i > 0 && /\d/.test(before[i - 1]) && /\d/.test(before[i + 1] || ""))) {
+      sentenceStart = i + 1;
+      break;
+    }
+  }
+
+  const sentencePrefix = before.slice(sentenceStart);
+
+  // Build immediateSubClausePrefix while skipping balanced (...) pairs
+  let parenDepth = 0;
+  let subStart = 0;
+  for (let i = sentencePrefix.length - 1; i >= 0; i--) {
+    const ch = sentencePrefix[i];
+    if (ch === ")") {
+      parenDepth++;
+      continue;
+    }
+    if (ch === "(") {
+      if (parenDepth > 0) {
+        parenDepth--;
+        continue;
+      }
+      // Unclosed '(' enclosing `idx` (e.g. `1.33%(렌트프리 반영 시 1.27%)` or `연 실수입 1억 1,400만 원(수익률 1.27%)`)
+      const inner = sentencePrefix.slice(i + 1);
+      if (/(?:렌트\s*프리|무상\s*임대|임대료\s*면제|총\s*수익률|순수익률|실투자)/.test(inner)) {
+        subStart = i + 1;
+        break;
+      }
+      continue;
+    }
+    if (parenDepth === 0 && (ch === "," || ch === "·" || ch === "|")) {
+      subStart = i + 1;
+      break;
+    }
+  }
+
+  const immediateSubClausePrefix = sentencePrefix.slice(subStart);
+  const parenAfterMatch = text.slice(endIdx, endIdx + 42).match(/^\s*\(([^)%\n]{1,36})\)/);
+  const immediateParenSuffix = parenAfterMatch ? parenAfterMatch[1] : "";
+
+  return {
+    sentencePrefix,
+    immediateSubClausePrefix,
+    immediateParenSuffix,
+  };
+}
 
 function extractLocalClause(text: string, idx: number, endIdx: number): {
   clausePrefix: string;
@@ -387,7 +477,20 @@ function scanFieldStaleItems(
       continue;
     }
 
-    if (RENT_FREE_YIELD_SHORT_PREFIX_RE.test(shortPrefix)) {
+    const {
+      sentencePrefix,
+      immediateSubClausePrefix,
+      immediateParenSuffix,
+    } = extractYieldContextWindow(text, idx, endIdx);
+    const immediateRfContext = `${immediateSubClausePrefix} ${immediateParenSuffix}`;
+    const hasNegatedRf = RENT_FREE_NEGATION_RE.test(immediateRfContext);
+    const isImmediateRentFreeYield =
+      !hasNegatedRf &&
+      (RENT_FREE_YIELD_SHORT_PREFIX_RE.test(shortPrefix) ||
+        (RENT_FREE_NOUN_RE.test(immediateRfContext) &&
+          RENT_FREE_APPLY_CLAUSE_RE.test(immediateRfContext)));
+
+    if (isImmediateRentFreeYield) {
       const rfYield =
         facts.rentFreeAdjustedYieldPct && facts.rentFreeAdjustedYieldPct > 0
           ? facts.rentFreeAdjustedYieldPct
@@ -409,9 +512,48 @@ function scanFieldStaleItems(
       continue;
     }
 
+    const isSentenceOrAnaphoricRentFreeYield =
+      !hasNegatedRf &&
+      ((RENT_FREE_NOUN_RE.test(sentencePrefix) &&
+        RENT_FREE_APPLY_CLAUSE_RE.test(sentencePrefix)) ||
+        (RENT_FREE_NOUN_RE.test(text.slice(0, idx)) &&
+          RENT_FREE_ANAPHORA_APPLY_RE.test(sentencePrefix)));
+
+    if (isSentenceOrAnaphoricRentFreeYield) {
+      const rfYield =
+        facts.rentFreeAdjustedYieldPct && facts.rentFreeAdjustedYieldPct > 0
+          ? facts.rentFreeAdjustedYieldPct
+          : computeRentFreeAdjustedYieldPct(facts);
+      if (rfYield > 0) {
+        if (Math.abs(rfYield - val) <= 0.04) {
+          continue;
+        }
+        const matchesNominalCurrent =
+          Number.isFinite(facts.calculatedYield) &&
+          facts.calculatedYield > 0 &&
+          Math.abs(facts.calculatedYield - val) <= 0.03;
+        if (!matchesNominalCurrent) {
+          const expectedDisplay = `${rfYield.toFixed(2)}%`;
+          items.push({
+            id: `${field}:pct:${idx}:${token}`,
+            field,
+            kind: "rent_free_yield",
+            token,
+            targetLabel: "렌트프리 반영 수익률",
+            expectedDisplay,
+            replacementText: expectedDisplay,
+            start: idx,
+            end: endIdx,
+          });
+          continue;
+        }
+      }
+    }
+
     if (
-      GROSS_TOTAL_PRICE_SHORT_PREFIX_RE.test(shortPrefix) &&
-      !/(?:순수익률|noi|운영비\s*5%|cap\s*rate)/i.test(shortPrefix)
+      (GROSS_TOTAL_PRICE_SHORT_PREFIX_RE.test(shortPrefix) ||
+        GROSS_TOTAL_PRICE_CLAUSE_RE.test(immediateSubClausePrefix)) &&
+      !/(?:순수익률|noi|운영비\s*5%|cap\s*rate)/i.test(immediateSubClausePrefix)
     ) {
       const grossAskingYield =
         facts.askingPriceManwon > 0 && facts.totalRentManwon > 0

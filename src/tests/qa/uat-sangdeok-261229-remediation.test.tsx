@@ -631,5 +631,52 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
       buildAuthoritativeImFactSheet(longStInput as never)
     );
     expect(pts[0]?.title).not.toMatch(/동교$/);
+
+    // 10) detectStaleHighlightNumbers accepts natural Korean rent-free yield phrasing (1.27%) across particles, commas, parens, and sentence anaphora while still catching stale yields
+    const seogyoFacts = {
+      askingPriceManwon: 950_000,
+      totalDepositManwon: 50_000,
+      totalRentManwon: 1_000,
+      calculatedYield: 1.3333,
+      rentFreeAnnualDeductionManwon: 600,
+      rentFreeAdjustedYieldPct: 1.2667,
+      unitFacts: [
+        { floor: "1F", unit: "101호", monthlyRentManwon: 600, depositManwon: 10_000 },
+        { floor: "2F", unit: "201호", monthlyRentManwon: 400, depositManwon: 5_000 },
+      ],
+    };
+    for (const validBrief of [
+      "실투자 수익률은 1.33%이며, 1층 연 1개월 렌트프리를 반영한 실질 수익률은 1.27%입니다.",
+      "1층 연 1개월 무상임대(월세 600만 원 차감)를 반영하면, 연 실수입 1억 1,400만 원 기준 수익률은 1.27%입니다.",
+      "보증금 5억 원을 제외한 실투자 수익률은 1.33%입니다. 1층에 연 1개월 렌트프리 조건이 포함되어 있습니다. 이를 반영한 연간 실수입은 1억 1,400만 원으로 수익률은 1.27%입니다.",
+      "실투자 수익률 1.33% · 연 1.27%(무상임대 1개월 반영 시)이며 총수익률(연 임대수입 1억 2,000만 원 ÷ 매매가 95억 원)은 1.26%입니다.",
+    ]) {
+      const okRes = detectStaleHighlightNumbers(
+        { headline: "실투자 수익률 1.33% 임대수익 구조", brief: validBrief },
+        seogyoFacts
+      );
+      expect(okRes.unresolvedStale).toBe(false);
+      expect(okRes.staleTokens).toEqual([]);
+    }
+
+    const staleRfRes = detectStaleHighlightNumbers(
+      {
+        headline: "실투자 수익률 1.33% 임대수익 구조",
+        brief: "1층 연 1개월 렌트프리를 반영하면, 수익률은 1.55%입니다.",
+      },
+      seogyoFacts
+    );
+    expect(staleRfRes.unresolvedStale).toBe(true);
+    expect(staleRfRes.staleTokens).toContain("1.55%");
+
+    const unlabeledRfRes = detectStaleHighlightNumbers(
+      {
+        headline: "실투자 수익률 1.27%",
+        brief: "보증금 차감 실투자금 기준 실투자 수익률은 1.27%입니다.",
+      },
+      seogyoFacts
+    );
+    expect(unlabeledRfRes.unresolvedStale).toBe(true);
+    expect(unlabeledRfRes.staleTokens).toContain("1.27%");
   });
 });
