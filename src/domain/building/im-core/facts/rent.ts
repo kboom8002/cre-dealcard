@@ -9,6 +9,8 @@ import { m2ToPyeong, pyeongToM2 } from './area';
 export interface PureRentUnit {
   floor: string;
   tenantName?: string;
+  use?: string;
+  contractScope?: string;
   rentKrw: number;
   depositKrw: number;
   maintenanceFeeKrw?: number;
@@ -325,6 +327,12 @@ export function extractRentFacts(raw: Record<string, any>): PureRentFacts {
       areaPyeong: areaPyeong > 0 ? areaPyeong : undefined,
       status,
       expiryDate: u.expiry_date || u.lease_expiry || u.lease_end || u.leaseExpiry || u.expiryDate || undefined,
+      ...(cleanRentStr(u.use ?? u.tenant_type ?? u.business_type ?? u.businessType)
+        ? { use: cleanRentStr(u.use ?? u.tenant_type ?? u.business_type ?? u.businessType) }
+        : {}),
+      ...(cleanRentStr(u.contract_scope ?? u.contractScope ?? u.contract_group ?? u.contractGroup)
+        ? { contractScope: cleanRentStr(u.contract_scope ?? u.contractScope ?? u.contract_group ?? u.contractGroup) }
+        : {}),
       ...(rentFreeMonths > 0 ? { rentFreeMonths } : {}),
       ...(rawNoteClean ? { note: rawNoteClean } : {}),
     };

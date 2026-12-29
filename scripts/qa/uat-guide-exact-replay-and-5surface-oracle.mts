@@ -1143,6 +1143,7 @@ async function main() {
         blindZeroNetLandUnitPrice: !/보증금\s*차감\s*토지\s*1억\s*8,02/.test(allBlindText),
         blindWebImZeroTenantSectorBleed: !/스튜디오|의원/.test(webImBlind.text.match(/임대차\s*현황[\s\S]{0,1200}/)?.[0] || ""),
         blindWebImKeepsMergedScope: /통합/.test(webImBlind.text),
+        blindPdfPage6Has5Contracts: !blindPdfText.includes("6개 호실 · 4계약") && blindPdfText.includes("6개 호실 · 5계약"),
         blindDocNoSuffixB: /-B\b/.test(blindPptxText) && /-B\b/.test(blindPdfText),
         detailedPptxMediaCount,
         blindPptxMediaCount,
@@ -1221,6 +1222,7 @@ async function main() {
         crossOracle.blindZeroNetLandUnitPrice &&
         crossOracle.blindWebImZeroTenantSectorBleed &&
         crossOracle.blindWebImKeepsMergedScope &&
+        crossOracle.blindPdfPage6Has5Contracts &&
         crossOracle.blindDocNoSuffixB &&
         crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&

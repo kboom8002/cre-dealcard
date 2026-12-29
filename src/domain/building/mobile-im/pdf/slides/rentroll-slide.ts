@@ -388,7 +388,7 @@ export function renderRentRollSlide(
                 ? `${wholeEok.toLocaleString('ko-KR')}억 ${remMan.toLocaleString('ko-KR')}만 원`
                 : `${wholeEok.toLocaleString('ko-KR')}억 원`;
             };
-            const mergedCnt = leasedSumRows.filter((r) => r.some((c) => /통합\s*포함|통합\s*계약|금액\s*합산|〃/.test(String(c || '')))).length;
+            const mergedCnt = leasedSumRows.filter((r) => r.some((c) => /통합\s*포함|금액\s*합산|〃/.test(String(c || '')))).length;
             const activeCnt = leasedSumRows.filter((r) => !r.slice(0, 3).some((c) => /공실|자가사용/.test(String(c || '')))).length;
             const sumRoomLabel = String(sumRow[1] ?? '').trim();
             const roomStatusText =

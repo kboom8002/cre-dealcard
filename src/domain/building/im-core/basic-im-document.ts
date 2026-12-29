@@ -398,7 +398,8 @@ export function buildBasicImDocument(
       rows: facts.rent.units.map((u) => ({
         floor: u.floor,
         tenantName: u.tenantName,
-        use: u.tenantName,
+        use: u.use || u.tenantName,
+        ...(u.contractScope ? { contract_scope: u.contractScope } : {}),
         depositKrw: u.status === 'unconfirmed' ? null : u.depositKrw,
         depositManwon: u.status === 'unconfirmed' ? null : Math.round(u.depositKrw / 10000),
         rentKrw: u.status === 'unconfirmed' ? null : u.rentKrw,
