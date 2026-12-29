@@ -143,6 +143,10 @@ export function renderRentRollSlide(
           );
           const confirmedRentCnt = rentColOrig >= 0
             ? occupiedRowsForCnt.filter((r) => {
+                const joinedRow = r.map((x) => String(x || '')).join(' ');
+                if (/통합\s*포함|통합\s*계약|금액\s*합산|에\s*합산|전세|〃/.test(joinedRow)) {
+                  return true;
+                }
                 const s = String(r?.[rentColOrig] ?? '').trim();
                 if (!s || s === '-' || s === '—' || /^(?:미입력|확인\s*중|협의)$/.test(s)) return false;
                 return Number.isFinite(Number(s.replace(/,/g, '')));
@@ -364,13 +368,17 @@ export function renderRentRollSlide(
             const rentIdx = rawHeaders.findIndex((hdr) => /월임대료|월세|임대료/.test(String(hdr || '')));
             const depSum = depIdx >= 0 ? leasedSumRows.reduce((acc, r) => acc + parseNum(r?.[depIdx]), 0) : 0;
             const rentSum = rentIdx >= 0 ? leasedSumRows.reduce((acc, r) => acc + parseNum(r?.[rentIdx]), 0) : 0;
-            const fmtManwon = (v: number) =>
-              v <= 0
-                ? '-'
-                : v >= 10000
-                  ? `${(v / 10000).toFixed(v % 10000 === 0 ? 0 : 2)}억 원`
-                  : `${Math.round(v).toLocaleString('ko-KR')}만 원`;
-            const mergedCnt = leasedSumRows.filter((r) => r.some((c) => /통합계약|〃/.test(String(c || '')))).length;
+            const fmtManwon = (v: number) => {
+              if (v <= 0) return '-';
+              const rounded = Math.round(v);
+              if (rounded < 10_000) return `${rounded.toLocaleString('ko-KR')}만 원`;
+              const wholeEok = Math.floor(rounded / 10_000);
+              const remMan = rounded % 10_000;
+              return remMan > 0
+                ? `${wholeEok.toLocaleString('ko-KR')}억 ${remMan.toLocaleString('ko-KR')}만 원`
+                : `${wholeEok.toLocaleString('ko-KR')}억 원`;
+            };
+            const mergedCnt = leasedSumRows.filter((r) => r.some((c) => /통합\s*포함|통합\s*계약|금액\s*합산|〃/.test(String(c || '')))).length;
             const activeCnt = leasedSumRows.filter((r) => !r.slice(0, 3).some((c) => /공실|자가사용/.test(String(c || '')))).length;
             const sumRoomLabel = String(sumRow[1] ?? '').trim();
             const roomStatusText = /호실/.test(sumRoomLabel)

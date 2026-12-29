@@ -599,9 +599,9 @@ export function scrubExactAreasInProse(text: string): string {
     /(?:약\s*)?([\d,]+(?:\.\d+)?)\s*(?:㎡|m2|m²)(?!\s*[~])/gi,
     (_m, sqmNum: string) => sqmBand(sqmNum) ?? _m,
   );
-  // 4) Standalone "연면적 약 420평", "대지 120평", "연 360평", "약 360평" (skip ranges like "300~400평" or "400평대")
+  // 4) Standalone "연면적 약 420평", "대지 120평", "연 360평", "약 360평" (skip ranges/bounds like "300~400평", "400평대", "50평 미만")
   out = out.replace(
-    /(연면적|대지면적|대지|연)?(\s*)(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평(?!\s*(?:[~대]|당))/gi,
+    /(연면적|대지면적|대지|연)?(\s*)(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평(?!\s*(?:[~대]|당|미만|이상|초과|이하))/gi,
     (_m, prefix: string | undefined, sp: string, pyNum: string, offset: number, full: string) => {
       const prevChar = offset > 0 ? full[offset - 1] : '';
       if (prevChar === '~' || prevChar === '-') return _m;

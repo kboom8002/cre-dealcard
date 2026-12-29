@@ -1,5 +1,5 @@
 import { computeLandPriceRateStats, getRegionalLandPriceRateSeries } from '@/lib/external/rone-api';
-import { formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
+import { SQM_RATIO, formatPyeong, sqmToPyeong } from '@/lib/utils/area-conversion';
 import { buildYieldSharedLabels } from '../../viewmodel';
 import { computeDisplayedLandPriceMetrics, fmtSignedPct } from '../../land-price-metrics';
 import type { VacancySplitVm } from '../../viewmodel/posture-v25/vacancy-split-vm';
@@ -257,24 +257,34 @@ export function renderYieldSlide(
     : '보증금 차감 매입가 (매매가−보증금)';
   const fmtEok = (krw: number) => {
     if (krw <= 0) return '0원';
-    if (krw >= 100_000_000) {
-      const eokVal = krw / 100_000_000;
-      const isWholeEok = Math.abs(eokVal - Math.round(eokVal)) < 1e-6;
-      const frac = isWholeEok ? 0 : Math.round(eokVal * 100) % 10 === 0 ? 1 : 2;
-      return `${Number(eokVal.toFixed(frac)).toLocaleString('ko-KR', {
-        minimumFractionDigits: frac,
-        maximumFractionDigits: frac,
-      })}억 원`;
+    const man = Math.round(krw / 10_000);
+    if (man < 10_000) {
+      return `${man.toLocaleString('ko-KR')}만 원`;
     }
-    return `${Math.round(krw / 10_000).toLocaleString('ko-KR')}만 원`;
+    const wholeEok = Math.floor(man / 10_000);
+    const remMan = man % 10_000;
+    return remMan > 0
+      ? `${wholeEok.toLocaleString('ko-KR')}억 ${remMan.toLocaleString('ko-KR')}만 원`
+      : `${wholeEok.toLocaleString('ko-KR')}억 원`;
+  };
+  const fmtPerPyeongMan = (manPerPy: number) => {
+    if (manPerPy <= 0) return '-';
+    const rounded = Math.round(manPerPy);
+    if (rounded < 10_000) return `${rounded.toLocaleString('ko-KR')}만 원/평`;
+    const wholeEok = Math.floor(rounded / 10_000);
+    const remMan = rounded % 10_000;
+    return remMan > 0
+      ? `${wholeEok.toLocaleString('ko-KR')}억 ${remMan.toLocaleString('ko-KR')}만 원/평`
+      : `${wholeEok.toLocaleString('ko-KR')}억 원/평`;
   };
 
   const netAsIs = askingPrice - totalDeposit;
   const netExp = askingPrice - (expDepKrw > 0 ? expDepKrw : totalDeposit);
   const deltaPct = capStab > 0 && capAsIs > 0 ? capStab - capAsIs : 0;
 
-  const gfaPy = gfaSqm > 0 ? sqmToPyeong(gfaSqm) : 0;
-  const landPy = landSqm > 0 ? sqmToPyeong(landSqm) : 0;
+  const gfaPy = gfaSqm > 0 ? Math.round((gfaSqm / SQM_RATIO) * 100) / 100 : 0;
+  const landPy = landSqm > 0 ? Math.round((landSqm / SQM_RATIO) * 100) / 100 : 0;
+  const rawLandPy = landSqm > 0 ? landSqm / SQM_RATIO : 0;
   const gfaPerPyMan = gfaPy > 0 && askingPrice > 0 ? Math.round(askingPrice / 10_000 / gfaPy) : 0;
   const landPerPyMan = landPy > 0 && askingPrice > 0 ? Math.round(askingPrice / 10_000 / landPy) : 0;
 
@@ -657,11 +667,11 @@ export function renderYieldSlide(
     isFullyVacant: isAllVacantNoDeposit,
     isSyntheticSample: Boolean(data.isSyntheticSample) || data.landPriceHistory?.source === 'synthetic_sample',
   });
-  const netLandPerPyMan = landPy > 0 && netAsIs > 0 ? Math.round(netAsIs / 10_000 / landPy) : landPerPyMan;
+  const netLandPerPyMan = rawLandPy > 0 && netAsIs > 0 ? Math.round(netAsIs / 10_000 / rawLandPy) : landPerPyMan;
   const kpiBoxesHtml = `<div class="yld-land-kpis">
       <div class="yl-box neutral">
         <span>${esc(yieldLabels.askingLandUnitLabel)}</span>
-        <b>${blindLandDispHtml || (landPerPyMan >= 10000 ? `${(landPerPyMan / 10000).toFixed(2)}억/평 (${landPerPyMan.toLocaleString('ko-KR')}만 원)` : landPerPyMan > 0 ? `${landPerPyMan.toLocaleString('ko-KR')}만 원/평` : '-')}</b>
+        <b>${blindLandDispHtml || (landPerPyMan > 0 ? fmtPerPyeongMan(landPerPyMan) : '-')}</b>
       </div>
       <div class="yl-box${hasRoneData || hasLphData ? ' warm' : ''}">
         <span>${isInstitutionalPrimeOffice ? '연면적 평당 매매가' : hasRoneData ? `${esc(roneSeries?.regionName || '권역')} 5년 연평균 지가변동` : hasLphData ? esc(lphMetrics.kpiLabel) : '연면적 평당 매매가'}</span>
@@ -687,15 +697,11 @@ export function renderYieldSlide(
   const rightBadgeText = yieldLabels.rightBadgeText;
 
   const useUnifiedRightCard = !isInstitutionalPrimeOffice && (hasRoneData || hasLphData);
-  const netLandDisp = netLandPerPyMan >= 10000
-    ? `${(netLandPerPyMan / 10000).toFixed(2)}억/평 (${netLandPerPyMan.toLocaleString('ko-KR')}만 원)`
-    : netLandPerPyMan > 0
-      ? `${netLandPerPyMan.toLocaleString('ko-KR')}만 원/평`
-      : '-';
+  const netLandDisp = netLandPerPyMan > 0 ? fmtPerPyeongMan(netLandPerPyMan) : '-';
 
-  const askEokBandHtml = askingPrice > 0 ? `${(askingPrice / 1e8).toFixed(1)}억` : '-';
-  const depEokBandHtml = totalDeposit > 0 ? `${(totalDeposit / 1e8).toFixed(1)}억` : '0억';
-  const netEokBandHtml = netAsIs > 0 ? `${(netAsIs / 1e8).toFixed(1)}억 원` : '-';
+  const askEokBandHtml = askingPrice > 0 ? fmtEok(askingPrice).replace(/\s*원$/, '') : '-';
+  const depEokBandHtml = totalDeposit > 0 ? fmtEok(totalDeposit).replace(/\s*원$/, '') : '0원';
+  const netEokBandHtml = netAsIs > 0 ? fmtEok(netAsIs) : '-';
 
   const bottomBandHtml =
     useUnifiedRightCard || isAllVacantNoDeposit

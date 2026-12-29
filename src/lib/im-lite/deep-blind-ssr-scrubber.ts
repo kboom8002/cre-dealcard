@@ -216,7 +216,12 @@ function collectProperBuildingNamesFromText(text: string, out: Set<string>, dp: 
     const base = candidate
       .replace(/\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i, '')
       .trim();
-    if (!base || GENERIC_PROPER_BLDG_PREFIX_RE.test(base) || ADMIN_REGION_BLDG_PREFIX_RE.test(base)) {
+    if (
+      !base ||
+      GENERIC_PROPER_BLDG_PREFIX_RE.test(base) ||
+      ADMIN_REGION_BLDG_PREFIX_RE.test(base) ||
+      /^(?:약\s*)?\d[\d,.\s~-]*(?:평|평대|㎡|m2|m²|층|호|동|필지|년|년대|억|억대|만|만원|분|m|km)?$/i.test(base)
+    ) {
       continue;
     }
     out.add(candidate);
@@ -402,6 +407,15 @@ function scrubStringValue(
   const replacementForDenyToken = (tok: string): string => {
     if (KOREAN_PHONE_RE.test(tok)) return '비공개';
     if (tenantDenySet.has(tok)) return '임차인(상호 비공개)';
+    if (
+      /(?:대로|번길|로|길)(?:\s+\d+(?:-\d+)?)?$/.test(tok) &&
+      !/(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i.test(tok)
+    ) {
+      return '';
+    }
+    if (/^(?:산\s*)?\d{1,4}-\d{1,4}$/.test(tok)) {
+      return '';
+    }
     return '빌딩';
   };
 
@@ -546,7 +560,9 @@ function scrubStringValue(
     .replace(/빌딩는(?=\s|$|[.,])/g, '빌딩은')
     .replace(/빌딩를(?=\s|$|[.,])/g, '빌딩을')
     .replace(/빌딩와(?=\s|$|[.,])/g, '빌딩과')
-    .replace(/·\s*·/g, '·');
+    .replace(/·\s*·+/g, '·')
+    .replace(/(?:^\s*·\s*|\s*·\s*$)/g, '')
+    .replace(/\(\s*\)/g, '');
 
   // Only normalize whitespace when single-line to preserve markdown newlines
   if (!next.includes('\n')) {

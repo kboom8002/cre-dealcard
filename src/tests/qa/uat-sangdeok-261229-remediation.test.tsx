@@ -678,5 +678,64 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     );
     expect(unlabeledRfRes.unresolvedStale).toBe(true);
     expect(unlabeledRfRes.staleTokens).toContain("1.27%");
+
+    // 11) 5-Surface Whitebox Polish: double-pass blind scrubber idempotency ('약 50평 미만', '약 100~150평 빌딩으로', '2개 노선 환승') & PDF Constitution §3 parity
+    const preBandedDoc = {
+      disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+      address: "서울특별시 마포구 동교동 189-6",
+      road_address: "서울특별시 마포구 와우산로37길 9",
+      buildingName: "더파크빌딩",
+      sections: [
+        {
+          id: "02_summary",
+          data: {
+            metrics: [
+              { label: "대지면적", value: "약 50평 미만" },
+              { label: "연면적", value: "약 100~150평" },
+            ],
+            investmentPoints: [
+              "홍대입구역 경의중앙선 도보 4분 — 홍대입구역 경의중앙선 도보 4분 역세권의 연면적 약 100~150평 빌딩으로 층별 다업종 임차로 운영 중입니다.",
+            ],
+          },
+        },
+        {
+          id: "04_location",
+          data: {
+            roadAccessDetail: "2개 노선 환승 · 와우산로37길",
+          },
+        },
+      ],
+    };
+    const scrubbedPreBanded = deepScrubBlindImPayloadForPublic(
+      preBandedDoc,
+      "bldg-idemp",
+      STRICT_BLIND_IM_DISCLOSURE_POLICY
+    );
+    expect(scrubbedPreBanded.sections[0].data.metrics[0].value).toBe("약 50평 미만");
+    expect(scrubbedPreBanded.sections[0].data.investmentPoints[0]).toContain("약 100~150평 빌딩으로");
+    expect(scrubbedPreBanded.sections[0].data.investmentPoints[0]).not.toContain("약 100~빌딩");
+    expect(scrubbedPreBanded.sections[1].data.roadAccessDetail).toBe("2개 노선 환승");
+
+    const pdfYieldCheck = renderYieldSlide(
+      7,
+      "YIELD",
+      "수익률",
+      {
+        askingPrice: 7_700_000_000,
+        totalDeposit: 220_000_000,
+        annualRent: 218_040_000,
+        capRateAsIs: 2.91,
+        rentFreeEffectiveYieldPct: 2.87,
+        landAreaSqm: 137.2,
+        grossFloorAreaSqm: 426.11,
+        address: "서울특별시 마포구 동교동",
+      },
+      "IM-TEST",
+      ""
+    );
+    expect(pdfYieldCheck).toContain("74억 8,000만 원");
+    expect(pdfYieldCheck).toContain("2억 1,804만 원");
+    expect(pdfYieldCheck).toContain("1억 8,554만 원/평");
+    expect(pdfYieldCheck).not.toMatch(/74\.8억|2\.18억|1\.86억\/평/);
   });
 });

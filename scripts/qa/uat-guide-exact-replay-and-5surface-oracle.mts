@@ -1073,8 +1073,10 @@ async function main() {
         pdfYieldHas283: pdfYieldPage.includes("2.83%"),
         pdfYieldHas291: pdfYieldPage.includes("2.91%"),
         pdfYieldHas287: pdfYieldPage.includes("2.87%"),
-        pdfYieldZeroMissingRent: !/미입력\s*1건/.test(pdfYieldPage),
+        pdfYieldZeroMissingRent: !/미입력\s*1건|5\/6\s*확인/.test(pdfFullText),
+        pdfConstitutionMoneyClean: !/74\.8억|2\.20억|2\.18억|1\.86억\/평/.test(pdfFullText),
         blindWebImLeaks: webImBlind.leaks,
+        blindWebImProseClean: !/약\s*100~빌딩|약\s*50~100평\s*미만|노선\s*환승\s*·\s*빌딩/.test(webImBlind.text),
         blindPptxStatus: blindPptxRes.status(),
         blindPdfStatus: blindPdfRes.status(),
         blindPptxLeaks,
@@ -1113,6 +1115,8 @@ async function main() {
         crossOracle.pptxYieldHas287 &&
         crossOracle.pptxYieldZeroMissingRent &&
         crossOracle.pdfStatus === 200 &&
+        crossOracle.pdfConstitutionMoneyClean &&
+        crossOracle.blindWebImProseClean &&
         crossOracle.pdfPage2Net291 &&
         crossOracle.pdfPage2Rf287 &&
         crossOracle.pdfNo269Anywhere &&
