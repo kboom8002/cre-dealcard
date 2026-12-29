@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Save, RotateCcw, TrendingUp } from "lucide-react";
 import { reconcileEditionSurfaceCount } from "@/lib/magazine/issue-reconcile";
@@ -129,6 +129,9 @@ function MagazineEditorWorkspace() {
     setStatusBanner: s.setStatusBanner, persistLocalDraft: s.persistLocalDraft,
     hasUserEditedDraft: s.hasUserEditedDraft,
   });
+
+  const latestUnitIssuesRef = useRef(s.unitIssues);
+  latestUnitIssuesRef.current = s.unitIssues;
 
   const preferredRegionsKey = s.preferredRegions.join(",");
   // 실브라우저 초기 진입 및 미저장 새 주기 전환 시 검증된 v11.5 마스터 앙상블(또는 실시간 뉴스)을 백그라운드로 즉시 적재한다
@@ -893,7 +896,15 @@ function MagazineEditorWorkspace() {
             onApplyFullEdition={(next: FullEditionDraftSnapshot) => {
               const nextHeadline = formatSingleLineTitle(next.headline, 50);
               const nextBriefing = formatMarketBriefingThreeBullets(next.briefingBody);
+              const nextIssueDate =
+                typeof next.resolvedIssueDate === "string" &&
+                /^\d{4}-\d{2}-\d{2}$/.test(next.resolvedIssueDate)
+                  ? next.resolvedIssueDate
+                  : undefined;
               s.setPreviousIssuesSnapshot(s.unitIssues);
+              if (nextIssueDate) {
+                s.setIssueDateStr(nextIssueDate);
+              }
               s.setHeadline(nextHeadline);
               s.setAiAlternativeHeadlines(
                 Array.isArray(next.alternativeHeadlines) ? next.alternativeHeadlines : [],
@@ -911,6 +922,7 @@ function MagazineEditorWorkspace() {
                 briefingTitle: "",
                 briefingBody: nextBriefing,
                 unitIssues: next.unitIssues,
+                ...(nextIssueDate ? { issueDate: nextIssueDate } : {}),
                 ...(s.cadence === "monthly" && Array.isArray(next.monthlyCharts) && next.monthlyCharts.length > 0
                   ? { monthlyCharts: next.monthlyCharts }
                   : {}),
@@ -1205,9 +1217,10 @@ function MagazineEditorWorkspace() {
           s.persistLocalDraft({ briefingBody: nextBriefing });
         }}
         onInlineUpdateIssue={(idx, patch) => {
-          const nextIssues = s.unitIssues.map((iss, i) =>
+          const nextIssues = latestUnitIssuesRef.current.map((iss, i) =>
             i === idx ? reconcileManualIssueEdit(iss, patch) : iss,
           );
+          latestUnitIssuesRef.current = nextIssues;
           s.setUnitIssues(nextIssues);
           s.persistLocalDraft({ unitIssues: nextIssues });
         }}

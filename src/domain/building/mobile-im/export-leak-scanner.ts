@@ -193,9 +193,9 @@ const TEST_PRIVATE_CANARY_RE =
 const PHONE_IN_MEMO_RE = /(?:\+?82[- ]?)?0\d{1,2}[-.\s]\d{3,4}[-.\s]\d{4}/g;
 
 const NON_ADMIN_MYEON_OR_GA =
-  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래|상|자|단|호)가(?![가-힣A-Za-z0-9]))';
+  '(?!(?:대지|연|건축|전용|공용|임대|계약|바닥|전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래|상|자|단|호)가(?![가-힣A-Za-z0-9]))(?!(?:렌트프|프|관|수|권|금|복|유|불|정|처|분|심|원|합|세|감|영|대|격|괴|성)리(?![가-힣A-Za-z0-9]))';
 const NON_UNIT_AFTER_NUM =
-  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대|곳|개소|건|실|명|세대|필지))';
+  '(?![0-9.,-]*(?:F|f|m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대|곳|개소|건|실|명|세대|필지))';
 const NON_ROAD_COMMON_SUFFIX =
   '(?!(?:[0-9]+차로|왕복[0-9]*차로|일방통행로|진입로|보행로|산책로|출입로|이면도로)(?![가-힣A-Za-z0-9]))';
 
@@ -1311,7 +1311,7 @@ async function resolvePdfJsWorkerSrcUrl(): Promise<string | null> {
   return null;
 }
 
-async function extractPdfPagesText(
+export async function extractPdfPagesText(
   buf: Buffer,
 ): Promise<{ extractedPages: string[]; pageCount: number }> {
   ensurePdfJsNodeGlobals();

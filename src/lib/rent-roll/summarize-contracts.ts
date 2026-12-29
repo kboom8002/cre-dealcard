@@ -260,7 +260,9 @@ export function resolveEffectiveRentRollStatus(
   const rawStatus = typeof row.status === 'string' ? row.status.trim() : '';
   const rawLeaseState = typeof row.lease_state === 'string' ? row.lease_state.trim() : '';
   const rawUse = typeof row.use === 'string' ? row.use.trim() : '';
-  const rawTenant = String(row.tenantName ?? row.tenant_name ?? '').trim();
+  const rawTenant = String(
+    row.tenantName ?? row.tenant_name ?? (row as { tenant?: string }).tenant ?? '',
+  ).trim();
   const rawNote = typeof row.note === 'string' ? row.note.trim() : '';
 
   if (row.is_vacant === true || rawStatus === 'vacant' || rawLeaseState === '공실' || rawUse === '공실') {
@@ -281,7 +283,10 @@ export function resolveEffectiveRentRollStatus(
   if (
     rawStatus === 'merged_contract' ||
     rawLeaseState === '통합계약' ||
-    rawLeaseState === '다른 호실 통합계약'
+    rawLeaseState === '다른 호실 통합계약' ||
+    (getRentRollRowDepositManwon(row) === 0 &&
+      getRentRollRowMonthlyRentManwon(row) === 0 &&
+      /(?:통합\s*포함|금액\s*합산|합산\s*반영됨)/.test(`${rawTenant} ${rawNote}`))
   ) {
     return 'merged_contract';
   }

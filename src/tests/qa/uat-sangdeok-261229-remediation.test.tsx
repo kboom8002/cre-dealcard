@@ -20,6 +20,10 @@ import { verifyArticleTemporalAndMacroIntegrity, extractArticleUrlYmd } from "@/
 import { findUnitNumberDivergence } from "@/lib/magazine/issue-reconcile";
 import { AxiosGlassIssueCard } from "@/components/magazine/AxiosGlassIssueCard";
 import { synthesizeQuickRecordFromImItem } from "@/lib/im-lite/quick-generate-store";
+import { buildMappedFloorLeasesAndVacancy } from "@/lib/im-lite/quick-generate/floor-area-synthesizer";
+import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
+import { buildDisclosureDenyTokens, scanHtmlForLeaks } from "@/domain/building/mobile-im/export-leak-scanner";
+import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
 
 // Mock Supabase service & server-viewer for B1/T-04 route tests
 const teaserInsertMock = vi.fn();
@@ -58,10 +62,21 @@ vi.mock("@/lib/supabase/service", () => ({
       if (table === "workspace_items") {
         return {
           select: () => ({
-            eq: () => ({
+            eq: (_col: string, val: string) => ({
               or: () => ({
                 limit: () => ({
                   maybeSingle: async () => ({ data: null, error: null }),
+                }),
+              }),
+              eq: (col2: string, val2: string) => ({
+                limit: () => ({
+                  maybeSingle: async () => ({
+                    data:
+                      val === "owner-broker-1" && col2 === "legacy_id" && val2 === "bld-1798513578853-x4wr"
+                        ? { owner_id: "owner-broker-1" }
+                        : null,
+                    error: null,
+                  }),
                 }),
               }),
             }),
@@ -374,6 +389,12 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     );
     expect(noFalseAlarm).toEqual([]);
 
+    const noFalseAlarmLiveBokCard = findUnitNumberDivergence(
+      "한국은행 10월 전국 기업 신규 대출금리는 연 4.55%로 전월 대비 +0.06%p 변동했습니다. 100억 원 매입 시 월 이자는 약 2,275만 원입니다.",
+      "기업 신규 대출금리 연 4.55% (전월 대비 +0.06%p) · 100억 원 매입(대출 60%) 월 이자 2,275만 원 (10월 기준금리 3.00% 차 +1.55%p)"
+    );
+    expect(noFalseAlarmLiveBokCard).toEqual([]);
+
     const realMismatch = findUnitNumberDivergence(
       "전월 대비 +0.06%p 상승",
       "전월 대비 +0.18%p 상승"
@@ -433,5 +454,76 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     const json2 = await res2.json();
     expect(json2).toEqual({ ok: true, recorded: false, reason: "OWNER_SESSION_IGNORED" });
     expect(activityInsertMock).not.toHaveBeenCalled();
+
+    // Non-UUID legacy DealCard ID ("bld-..."): owner session must also exclude without Postgres 22P02
+    mockGetServerViewer.mockResolvedValueOnce({ userId: "owner-broker-1" });
+    const req3 = new NextRequest("https://www.credeal.net/api/public/teaser/event", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "sb-vwbmaulavgjwezffbxgi-auth-token=fake",
+      },
+      body: JSON.stringify({ eventType: "deal_card_view", buildingId: "bld-1798513578853-x4wr" }),
+    });
+    const res3 = await POST(req3);
+    const json3 = await res3.json();
+    expect(json3).toEqual({ ok: true, recorded: false, reason: "OWNER_SESSION_IGNORED" });
+  });
+
+  it("5-Surface Oracle Guards: preserves B2 merged_contract in quick-generate, avoids '렌트프리 1F' false 422, preserves 137.20㎡, and keeps blind IM prose intact", () => {
+    // 1) DealCard blind-guard must never mistake '대지면 137.20㎡' for township + lot 137
+    const [cleanedArea] = cleanBlindPoints(["대지면 137.20㎡ (약 40평대)"]);
+    expect(cleanedArea).toContain("137.20㎡");
+
+    // 2) quick-generate floor_leases mapper preserves status: 'merged_contract' and 0 missing rent
+    const mapped = buildMappedFloorLeasesAndVacancy({
+      safeRentRollWithAreas: SANGDEOK_FLOOR_LEASES as never[],
+      existingFloorLeases: [],
+    });
+    expect(mapped.unconfirmedUnitsCount).toBe(0);
+    expect(mapped.mappedFloorLeases[5]?.status).toBe("merged_contract");
+    expect(mapped.mappedFloorLeases[5]?.lease_state).toBe("통합계약");
+    const mappedSummary = summarizeRentRollContracts(mapped.mappedFloorLeases as never[]);
+    expect(mappedSummary.missingRentContractCount).toBe(0);
+
+    // 3) Dong-only blind export leak scanner must NOT trigger detailLotPattern on '연 1개월 렌트프리 1F 101호'
+    const deny = buildDisclosureDenyTokens({
+      docBody: {
+        address: "서울특별시 마포구 동교동 189-6",
+        road_address: "서울특별시 마포구 와우산로37길 9",
+        buildingName: "더파크빌딩",
+      },
+      policy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+    });
+    const scanRes = scanHtmlForLeaks(
+      "<div>2027.01.19 연 1개월 렌트프리 1F 101호 상호 비공개 2종근생 약 70㎡</div>",
+      deny,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY
+    );
+    expect(scanRes.ok).toBe(true);
+    expect(scanRes.hits).toEqual([]);
+
+    // 4) Dong-only blind Web IM SSR scrubber keeps '약 100~150평 빌딩으로' intact and masks '와우산로37길'
+    const scrubbed = deepScrubBlindImPayloadForPublic(
+      {
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+        address: "서울특별시 마포구 동교동 189-6",
+        road_address: "서울특별시 마포구 와우산로37길 9",
+        buildingName: "더파크빌딩",
+        enrichment: { locationFacts: { roadName: "와우산로37길" } },
+        axiosHighlights: [
+          {
+            headline: "홍대입구역 도보 4분",
+            brief: "홍대입구역 도보 4분 역세권의 연면적 128.9평(426.11㎡) 빌딩으로 다층 임차 구성으로 운영 중인 빌딩입니다. 2개 노선 환승 · 와우산로37길",
+          },
+        ],
+      },
+      "bldg-test",
+      STRICT_BLIND_IM_DISCLOSURE_POLICY
+    );
+    const briefAfter = scrubbed.axiosHighlights[0].brief;
+    expect(briefAfter).toContain("약 100~150평 빌딩으로");
+    expect(briefAfter).not.toContain("약 100~다층");
+    expect(briefAfter).not.toContain("와우산로37길");
   });
 });

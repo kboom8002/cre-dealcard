@@ -50,15 +50,18 @@ export function PreviewInlineEditableText({
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const handledEditCycleRef = useRef(false);
 
   useEffect(() => {
     if (!isEditing) {
       setDraft(value);
+      handledEditCycleRef.current = false;
     }
   }, [value, isEditing]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
+      handledEditCycleRef.current = false;
       const el = inputRef.current;
       el.focus();
       const len = el.value.length;
@@ -75,6 +78,8 @@ export function PreviewInlineEditableText({
   }
 
   const commitDraft = (rawNext: string) => {
+    if (handledEditCycleRef.current) return;
+    handledEditCycleRef.current = true;
     const cleaned = singleLine
       ? rawNext.replace(/[\r\n]+/g, " ").trim()
       : rawNext.trim();
@@ -87,6 +92,7 @@ export function PreviewInlineEditableText({
   };
 
   const cancelEdit = () => {
+    handledEditCycleRef.current = true;
     setDraft(value);
     setIsEditing(false);
   };

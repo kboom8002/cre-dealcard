@@ -1416,7 +1416,10 @@ export function useNewsletterStudioDraftState() {
   useEffect(() => {
     let mounted = true;
     const initialUrlEditionId =
-      searchParams?.get?.("editionId") || searchParams?.get?.("buildingId") || null;
+      searchParams?.get?.("editionId") ||
+      searchParams?.get?.("edition") ||
+      searchParams?.get?.("buildingId") ||
+      null;
     const initialUrlCadence = searchParams?.get?.("cadence") || null;
     const initialScopeUid = scopeUidRef.current;
     const skipDraftResumeOnMount = initialNewParamRef.current;
@@ -1816,7 +1819,7 @@ export function useNewsletterStudioDraftState() {
                       Boolean(draftSavedAt) &&
                       (!serverUpdatedAt || draftSavedAt >= serverUpdatedAt);
 
-                    if (draftIsDirty || !draftIsNewerOrSame) {
+                    if (!draftIsNewerOrSame) {
                       applyEditionToEditorState(matchedServerEd, {
                         syncUrl: false,
                         effectiveSlugOverride: currentBrokerSlug,
@@ -1824,6 +1827,13 @@ export function useNewsletterStudioDraftState() {
                       });
                     } else {
                       restoredLocalIssuesRef.current = true;
+                      if (draftIsDirty) {
+                        userEditGenerationRef.current += 1;
+                        setUserEditGeneration(userEditGenerationRef.current);
+                        setHasUserEditedDraft(true);
+                        setLocalStorageMode("local_only");
+                        setSaveState("dirty");
+                      }
                       if (typeof initialDraft?.regionFocus !== "string") {
                         const srvRf = serverRegionFocusByIdRef.current.get(matchedServerEd.id) ?? "";
                         if (srvRf) {
@@ -1952,7 +1962,8 @@ export function useNewsletterStudioDraftState() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const urlEditionId = searchParams?.get?.("editionId") ?? null;
+  const urlEditionId =
+    searchParams?.get?.("editionId") ?? searchParams?.get?.("edition") ?? null;
   const urlCadence = searchParams?.get?.("cadence") ?? null;
   useEffect(() => {
     let cancelled = false;

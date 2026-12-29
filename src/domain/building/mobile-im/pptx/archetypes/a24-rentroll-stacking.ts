@@ -548,7 +548,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
           !isNonLeasableTableRow(r) &&
           !/공실|자가사용|비임대|기계실|설비실/.test(r.map((x: unknown) => String(x || '')).join(' ')),
       );
-      const confirmedSummaryRentCnt = occupiedSummaryRows.filter((r: unknown[]) => !isNaN(num(r[6]))).length;
+      const confirmedSummaryRentCnt = occupiedSummaryRows.filter((r: unknown[]) => {
+        if (!isNaN(num(r[6]))) return true;
+        const rowJoined = r.map((x: unknown) => String(x || '')).join(' ');
+        return /〃|전세|통합\s*포함|금액\s*합산|합산\s*반영|통합\s*계약|일괄\s*계약|무상\s*임대/.test(rowJoined);
+      }).length;
       const computedUnitCountLabel =
         occupiedSummaryRows.length > 0 && confirmedSummaryRentCnt < occupiedSummaryRows.length
           ? `${totalLeasableCnt}개 호실 (${confirmedSummaryRentCnt}/${occupiedSummaryRows.length} 확인)`

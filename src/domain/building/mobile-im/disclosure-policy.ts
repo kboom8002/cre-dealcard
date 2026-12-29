@@ -123,8 +123,9 @@ export function formatImPublicTitle(
 
     // Mask standalone proper building names before generic type/price tokens (e.g. "동아빌딩", "청림빌딩", "THE PARK 빌딩")
     const GENERIC_BLDG_PREFIXES =
-      /^(?:올근생|근생|꼬마|신축|신축급|수익형|수익|상업용|업무용|업무시설|오피스|사옥형|사옥용|임대형|개발형|투자형|밸류애드|리모델링|코너|역세권|초역세권|역도보권|대로변|소형|중소형|대형|메디컬|근린생활|근린생활시설|근린상가|상가|매각|임대|공실|일부공실|전층공실|부분공실|만실|명도|단독|복합|구축|주거용|다세대|해당|본건|샘플|예시|테스트)$/;
+      /^(?:올근생|근생|꼬마|신축|신축급|수익형|수익|상업용|업무용|업무시설|오피스|사옥형|사옥용|임대형|임대수익형|개발형|투자형|밸류애드|리모델링|코너|역세권|초역세권|역도보권|대로변|소형|중소형|대형|메디컬|근린생활|근린생활시설|근린상가|상가|매각|임대|공실|일부공실|전층공실|부분공실|만실|명도|단독|복합|구축|주거용|다세대|다층|해당|본건|샘플|예시|테스트|중인|운영중인|임대중인|위치한|인접한|구성된|자리한|확보된|마련된|완비된|준공된|신축된)$/;
     const ADMIN_REGION_PREFIX_RE = /^[가-힣0-9]{1,10}(?:동(?:\d+가)?|구|시|군|읍|면|리|역|역세권|도보권)$/;
+    const NUMERIC_UNIT_PREFIX_RE = /^\d[\d,.~-]*(?:평|평대|㎡|m2|m²|층|F|억|만|원|년|년대|호|대|%)?$/i;
     masked = masked.replace(
       /(?<![가-힣])(?:(?:THE|The)[\s.]+)?[A-Za-z가-힣0-9.·-]{2,14}\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)/gi,
       (match) => {
@@ -132,7 +133,12 @@ export function formatImPublicTitle(
         const base = match
           .replace(/\s*(?:빌딩|프라자|플라자|타워|스퀘어|센터|하우스|펠리스|팰리스|캐슬|맨션|파크|몰|회관)$/i, '')
           .trim();
-        if (!base || GENERIC_BLDG_PREFIXES.test(base) || ADMIN_REGION_PREFIX_RE.test(base)) {
+        if (
+          !base ||
+          GENERIC_BLDG_PREFIXES.test(base) ||
+          ADMIN_REGION_PREFIX_RE.test(base) ||
+          NUMERIC_UNIT_PREFIX_RE.test(base)
+        ) {
           return match;
         }
         return suffixMatch && /오피스텔/.test(suffixMatch[1]) ? '오피스텔' : '빌딩';
@@ -219,9 +225,9 @@ export function formatImDisclosureScopeLabel(policy?: Partial<ImDisclosurePolicy
 }
 
 const NON_ADMIN_MYEON_OR_GA =
-  '(?!(?:전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래|상|자|단|호)가(?![가-힣A-Za-z0-9]))';
+  '(?!(?:대지|연|건축|전용|공용|임대|계약|바닥|전|측|이|후|양|정|배|단|평|방|표|지|도|화)면(?![가-힣A-Za-z0-9]))(?!(?:매매|평당|분양|감정|공시지|실거래|상|자|단|호)가(?![가-힣A-Za-z0-9]))(?!(?:렌트프|프|관|수|권|금|복|유|불|정|처|분|심|원|합|세|감|영|대|격|괴|성)리(?![가-힣A-Za-z0-9]))';
 const NON_UNIT_AFTER_NUM =
-  '(?![0-9.,-]*(?:m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대|곳|개소|건|실|명|세대|필지))';
+  '(?![0-9.,-]*(?:F|f|m|cm|mm|km|㎡|평|차선|차로|층|호|분|초|%|년|월|일|억|만|원|배|개|대|곳|개소|건|실|명|세대|필지))';
 const NON_ROAD_COMMON_SUFFIX =
   '(?!(?:[0-9]+차로|왕복[0-9]*차로|일방통행로|진입로|보행로|산책로|출입로|이면도로)(?![가-힣A-Za-z0-9]))';
 

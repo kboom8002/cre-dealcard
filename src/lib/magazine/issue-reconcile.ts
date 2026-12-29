@@ -50,12 +50,18 @@ const BENCHMARK_COMPARE_RE =
 type DeltaBasisKind = 'mom' | 'yoy' | 'wow' | 'qoq' | 'spread' | 'unknown';
 
 function classifyPercentBasis(text: string, matchIndex: number): DeltaBasisKind {
-  const ctx = text.slice(Math.max(0, matchIndex - 22), Math.min(text.length, matchIndex + 16));
+  const ctx = text.slice(Math.max(0, matchIndex - 32), Math.min(text.length, matchIndex + 16));
   if (/전월\s*대비|전월비|전달\s*대비|한\s*달\s*전/.test(ctx)) return 'mom';
   if (/전년\s*대비|전년\s*동월|전년\s*동기|전년비/.test(ctx)) return 'yoy';
   if (/전주\s*대비|한\s*주\s*전/.test(ctx)) return 'wow';
   if (/전분기\s*대비|직전\s*분기/.test(ctx)) return 'qoq';
-  if (/기준금리\s*대비|국고채\s*대비|금리\s*격차|격차|스프레드|차이/.test(ctx)) return 'spread';
+  if (
+    /기준금리[^%]{0,18}%\s*(?:대비|차)|기준금리\s*(?:대비|차)|국고채[^%]{0,18}%\s*(?:대비|차)|국고채\s*(?:대비|차)|금리\s*격차|격차|스프레드|차이/.test(
+      ctx,
+    )
+  ) {
+    return 'spread';
+  }
   return 'unknown';
 }
 

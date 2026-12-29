@@ -400,9 +400,22 @@ export function buildMappedFloorLeasesAndVacancy(params: {
 
           const rawDepMan = Number(r.depositManwon ?? r.deposit_manwon ?? r.deposit ?? 0);
           const rawRentMan = Number(
-            r.monthlyRentManwon ?? r.rent_manwon ?? r.monthlyRent ?? r.rent ?? 0,
+            r.monthlyRentManwon ??
+              r.monthly_rent_manwon ??
+              r.rent_manwon ??
+              r.monthlyRent ??
+              r.rent ??
+              0,
           );
-          const rawMgmtMan = Number(r.maintenanceManwon ?? r.mgmt_fee_manwon ?? r.maintenance ?? 0);
+          const rawMgmtMan = Number(
+            r.maintenanceManwon ??
+              r.managementFeeManwon ??
+              r.mgmt_fee_manwon ??
+              r.maintenance_fee_manwon ??
+              r.management_fee_manwon ??
+              r.maintenance ??
+              0,
+          );
 
           const contractGroupVal =
             String(r.contract_group ?? r.contractGroup ?? prevFl.contract_group ?? '').trim() ||
@@ -526,11 +539,13 @@ export function buildMappedFloorLeasesAndVacancy(params: {
               0,
           );
           return {
+            ...(r.id ? { id: String(r.id) } : {}),
             floor: normFloor,
             unit_label: normUnit,
             tenant_name: resolvedTenantName,
             tenant_type: isVacant ? '공실' : isUnconfirmed ? '미확인' : splitUse,
             use: isVacant ? '공실' : isUnconfirmed ? '미확인' : splitUse,
+            status: effectiveStatus,
             area_sqm: areaM2,
             area_m2: areaM2,
             area_pyeong: areaPy,

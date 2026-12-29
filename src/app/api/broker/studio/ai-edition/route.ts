@@ -345,6 +345,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         ok: true,
         assembled: true,
+        resolvedIssueDate: /^\d{4}-\d{2}-\d{2}$/.test(ensemble.periodKey)
+          ? ensemble.periodKey
+          : todayKst(),
         appliedPreferredRegions: preferredRegions,
         headline: sanitizedV10.headline,
         alternativeHeadlines: assembled.alternativeHeadlines,
@@ -412,6 +415,7 @@ export async function POST(req: NextRequest) {
       preferredRegions,
     });
     return NextResponse.json({
+      resolvedIssueDate: issueDate,
       appliedPreferredRegions: preferredRegions,
       headline: sanitizedUnified.headline,
       briefingBody: result.briefingBody,

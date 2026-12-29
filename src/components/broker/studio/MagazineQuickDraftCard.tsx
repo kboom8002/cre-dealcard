@@ -41,6 +41,7 @@ export interface FullEditionDraftSnapshot extends MagazineDraftSnapshot {
   monthlyCharts?: MonthlyRegionalChart[];
   l0P0Count?: number;
   usedHolisticDesk?: boolean;
+  resolvedIssueDate?: string;
 }
 
 export type NewsletterVoicePresetUi = "calm_advisor" | "field_broker" | "yield_focused";
@@ -312,6 +313,7 @@ export function MagazineQuickDraftCard({
       briefingTitle: currentDraft.briefingTitle,
       briefingBody: currentDraft.briefingBody,
       unitIssues: [...currentUnitIssues],
+      resolvedIssueDate: issueDate,
     };
 
     try {
@@ -350,6 +352,7 @@ export function MagazineQuickDraftCard({
             monthlyCharts?: MonthlyRegionalChart[];
             l0P0Count?: number;
             usedHolisticDesk?: boolean;
+            resolvedIssueDate?: string;
             error?: string | { message?: string };
           }
         | null;
@@ -400,6 +403,10 @@ export function MagazineQuickDraftCard({
         monthlyCharts: Array.isArray(json.monthlyCharts) ? json.monthlyCharts : undefined,
         l0P0Count: json.l0P0Count,
         usedHolisticDesk: json.usedHolisticDesk,
+        resolvedIssueDate:
+          typeof json.resolvedIssueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(json.resolvedIssueDate)
+            ? json.resolvedIssueDate
+            : undefined,
       };
 
       onApplyFullEdition(nextSnapshot);

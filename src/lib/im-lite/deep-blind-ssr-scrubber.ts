@@ -40,6 +40,8 @@ const ADDRESS_BLIND_KEYS_TO_DELETE = new Set([
   'jibunAddress',
   'road_address',
   'roadAddress',
+  'roadName',
+  'road_name',
   'resolved_address',
   'resolvedAddress',
   'cadastralMapImage',
@@ -310,6 +312,10 @@ function collectDenyTokens(
           k === 'jibunAddress' ||
           k === 'road_address' ||
           k === 'roadAddress' ||
+          k === 'roadName' ||
+          k === 'road_name' ||
+          k === 'newPlatPlc' ||
+          k === 'platPlc' ||
           k === 'resolved_address' ||
           k === 'resolvedAddress'
         ) {
@@ -319,6 +325,18 @@ function collectDenyTokens(
               // Skip phone prefixes / dates like 2026-12 or 010-0000
               if (tok.length >= 3 && !/^20\d{2}-\d{1,2}$/.test(tok) && !/^0\d{1,2}-\d{3,4}$/.test(tok)) {
                 out.add(tok);
+              }
+            }
+            for (const rm of v.matchAll(/(?<![가-힣A-Za-z0-9])([가-힣]{2,12}\d*(?:대로|번길|로|길))(?:\s+\d+(?:-\d+)?)?/g)) {
+              const roadOnly = (rm[1] || '').trim();
+              if (
+                roadOnly.length >= 3 &&
+                !/^(?:도로|대로|차로|진입로|보행로|산책로|출입로|일방통행로|이면도로)$/.test(roadOnly)
+              ) {
+                out.add(roadOnly);
+              }
+              if (rm[0].trim().length >= 4) {
+                out.add(rm[0].trim());
               }
             }
             for (const m of v.matchAll(PNU_19_RE)) {
@@ -479,7 +497,12 @@ function scrubStringValue(
       : stripLotNumberForPublicCopy(shielded)
     : shielded;
 
-  if ((hideBldg || hideAddr) && !BROKER_SAFE_SUBTREE_KEYS.has(key) && !BROKER_SAFE_LEAF_KEYS.has(key)) {
+  if (
+    (hideBldg || hideAddr) &&
+    BUILDING_TITLE_MASK_KEYS.has(key) &&
+    !BROKER_SAFE_SUBTREE_KEYS.has(key) &&
+    !BROKER_SAFE_LEAF_KEYS.has(key)
+  ) {
     next = formatImPublicTitle(next, dp);
   }
 

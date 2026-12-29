@@ -145,7 +145,6 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
       savedSignatureRef.current === signatureRef.current ||
       statusRef.current === 'conflict' ||
       statusRef.current === 'locked' ||
-      statusRef.current === 'saving' ||
       (!hadPendingTimer && statusRef.current === 'error') ||
       lastUnloadedSignatureRef.current === signatureRef.current
     ) {

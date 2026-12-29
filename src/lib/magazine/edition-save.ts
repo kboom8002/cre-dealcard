@@ -22,7 +22,7 @@ import { computeKoreanTokenJaccard } from '@/domain/magazine/editorial-copy-cont
 
 // ── 상수 ───────────────────────────────────────────────────────────
 /** 입력 후 이 시간 동안 추가 입력이 없으면 저장 (debounce) */
-export const AUTOSAVE_DEBOUNCE_MS = 3_000;
+export const AUTOSAVE_DEBOUNCE_MS = 1_200;
 /** 변경분이 있을 때만 이 주기로 재시도/저장 */
 export const AUTOSAVE_INTERVAL_MS = 30_000;
 /** 뉴스 큐레이션 최대 선택 수 (T1-14a) */

@@ -256,11 +256,13 @@ export async function POST(request: Request) {
           if (ownBld?.owner_id === viewerUid) isOwnerSession = true;
         }
         if (!isOwnerSession) {
-          const { data: ownWs } = await supabase
+          const wsQuery = supabase
             .from('workspace_items')
             .select('owner_id')
-            .eq('owner_id', viewerUid)
-            .or(`building_id.eq.${bIdStr},legacy_id.eq.${bIdStr}`)
+            .eq('owner_id', viewerUid);
+          const { data: ownWs } = await (isUuid(bIdStr)
+            ? wsQuery.or(`id.eq.${bIdStr},building_id.eq.${bIdStr},legacy_id.eq.${bIdStr}`)
+            : wsQuery.eq('legacy_id', bIdStr))
             .limit(1)
             .maybeSingle();
           if (ownWs?.owner_id === viewerUid) isOwnerSession = true;
