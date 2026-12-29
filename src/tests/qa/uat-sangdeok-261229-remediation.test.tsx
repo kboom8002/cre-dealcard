@@ -27,6 +27,7 @@ import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/d
 import { applyImDisclosurePolicyToDeck } from "@/domain/building/mobile-im/pptx/apply-disclosure-policy";
 import { buildDisclosureDenyTokens, scanHtmlForLeaks } from "@/domain/building/mobile-im/export-leak-scanner";
 import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
+import { mergeSubwayLinesFromSpots } from "@/domain/building/mobile-im/pptx/location-poi-selector";
 
 // Mock Supabase service & server-viewer for B1/T-04 route tests
 const teaserInsertMock = vi.fn();
@@ -737,5 +738,131 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     expect(pdfYieldCheck).toContain("2억 1,804만 원");
     expect(pdfYieldCheck).toContain("1억 8,554만 원/평");
     expect(pdfYieldCheck).not.toMatch(/74\.8억|2\.18억|1\.86억\/평/);
+  });
+
+  it("12) 3-LLM 5-surface consensus regressions: blind net-land mask, denominator parity, statutory ㎡-first, subway split, photo/use scrub & non-tautology points", () => {
+    // 1. PDF Slide 7 detailed: unified denominator (41.50평 -> 1억 8,554만 / 1억 8,024만) + '실투자 수익률' label
+    const detailedYieldHtml = renderYieldSlide(
+      7,
+      "YIELD",
+      "수익률",
+      {
+        askingPrice: 7_700_000_000,
+        totalDeposit: 220_000_000,
+        annualRent: 218_040_000,
+        capRateAsIs: 2.91,
+        rentFreeEffectiveYieldPct: 2.87,
+        landAreaSqm: 137.2,
+        grossFloorAreaSqm: 426.11,
+        address: "서울특별시 마포구 동교동",
+      },
+      "IM-DET",
+      ""
+    );
+    expect(detailedYieldHtml).toContain("실투자 수익률");
+    expect(detailedYieldHtml).not.toContain("현행 임대수익률");
+    expect(detailedYieldHtml).toContain("1억 8,554만 원/평");
+    expect(detailedYieldHtml).toContain("1억 8,024만 원/평");
+
+    // 2. PDF Slide 7 blind: omits net-land unit price that enables exact area reverse-engineering
+    const blindYieldHtml = renderYieldSlide(
+      7,
+      "YIELD",
+      "수익률",
+      {
+        isBlind: true,
+        askingPrice: 7_700_000_000,
+        totalDeposit: 220_000_000,
+        annualRent: 218_040_000,
+        capRateAsIs: 2.91,
+        rentFreeEffectiveYieldPct: 2.87,
+        landAreaSqm: 137.2,
+        grossFloorAreaSqm: 426.11,
+        address: "서울특별시 마포구 동교동",
+      },
+      "IM-DET-B",
+      ""
+    );
+    expect(blindYieldHtml).not.toContain("보증금 차감 토지 1억 8,024만");
+    expect(blindYieldHtml).not.toContain("보증금 차감 토지 1억 8,023만");
+
+    // 3. PDF Slide 2 summary: legal ㎡ primary with 2 decimals + 평 sub
+    const summaryHtmlSqm = renderSummarySlide(
+      2,
+      "SUMMARY",
+      "핵심 요약",
+      {
+        metrics: [
+          { label: "대지면적", value: "137.2㎡", sub: "" },
+          { label: "연면적", value: "426.11㎡", sub: "" },
+        ],
+        investmentPoints: [],
+      },
+      "DOC-SQM",
+      ""
+    );
+    expect(summaryHtmlSqm).toContain("137.20㎡");
+    expect(summaryHtmlSqm).toContain("426.11㎡");
+    expect(summaryHtmlSqm).not.toContain("426.1㎡");
+    expect(summaryHtmlSqm).toContain("41.5평");
+    expect(summaryHtmlSqm).toContain("128.9평");
+
+    // 4. mergeSubwayLinesFromSpots: keeps separate stations > 250m apart distinct (Line 2 vs Gyeongui-Jungang Sinchon)
+    const stations = mergeSubwayLinesFromSpots(
+      { name: "홍대입구역 2호선", distanceM: 327 },
+      [
+        { name: "신촌역 2호선", distanceM: 450, category: "subway" },
+        { name: "신촌역 경의중앙선", distanceM: 820, category: "subway" },
+      ]
+    );
+    const sinchonEntries = stations.filter((s) => s.baseName === "신촌역");
+    expect(sinchonEntries).toHaveLength(2);
+    expect(sinchonEntries.some((s) => s.formattedName === "신촌역(2호선·경의중앙선)")).toBe(false);
+
+    // 5. deepScrubBlindImPayloadForPublic: strips exterior photos & avoids tenant-name sector bleed into statutory use
+    const blindScrubbed = deepScrubBlindImPayloadForPublic(
+      {
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+        address: "서울특별시 마포구 동교동 189-6",
+        buildingName: "더파크빌딩",
+        primaryPhotoUrl: "https://cdn.example.com/facade.jpg",
+        photos: [{ url: "https://cdn.example.com/facade.jpg", caption: "건물 외관" }],
+        photos_v2: [{ url: "https://cdn.example.com/facade2.jpg", caption: "전면" }],
+        rentRoll: [
+          { floor: "1F", tenantName: "스튜디오 알파", use: "2종근생", status: "occupied", depositManwon: 5000, monthlyRentManwon: 400 },
+          { floor: "2F", tenantName: "마음쉼표 의원", use: "1종근생", status: "occupied", depositManwon: 3000, monthlyRentManwon: 300 },
+        ],
+      },
+      "bldg-blind-strip",
+      STRICT_BLIND_IM_DISCLOSURE_POLICY
+    );
+    expect(blindScrubbed.primaryPhotoUrl).toBeUndefined();
+    expect(blindScrubbed.photos).toEqual([]);
+    expect(blindScrubbed.photos_v2).toEqual([]);
+    expect(blindScrubbed.rentRoll[0].use).toBe("2종근생");
+    expect(blindScrubbed.rentRoll[1].use).toBe("1종근생");
+    expect(JSON.stringify(blindScrubbed.rentRoll)).not.toMatch(/스튜디오|의원/);
+
+    // 6. buildDeterministicImPointsFallback: zero rent-free tautology + flags expired lease dates
+    const ptsInput = {
+      address: "서울특별시 마포구 동교동 189-6",
+      title: "홍대입구역 경의선 숲길 공원 정면 공원 레벨 진출입 빌딩",
+      askingPriceManwon: 770000,
+      depositManwon: 22000,
+      monthlyRentManwon: 1817,
+      gfaSqm: 426.11,
+      landAreaSqm: 137.2,
+      zoning: "제2종일반주거지역",
+      nearestStation: "홍대입구역 도보 4분",
+      rentRollSummary: "2F 월 309만(연 1개월 렌트프리, 만기 2025.06) / 3F 월 400만(만기 2028.05)",
+    };
+    const ptsOut = buildDeterministicImPointsFallback(
+      ptsInput as never,
+      buildAuthoritativeImFactSheet(ptsInput as never)
+    );
+    const ptsText = JSON.stringify(ptsOut);
+    expect(ptsText).not.toContain("무상임대 조건을 반영하면 렌트프리 반영 시");
+    expect(ptsText).toContain("만기");
+    expect(ptsText).toContain("갱신");
   });
 });

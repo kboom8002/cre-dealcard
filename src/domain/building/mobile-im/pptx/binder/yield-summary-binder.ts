@@ -80,6 +80,17 @@ export function bindYieldFormulaSection(
         ? rfSummaryForYield.effectiveYieldNetOfDeposit
         : undefined;
 
+    const todayKst = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+    const expiredLeaseCount = leasesForYield.filter((fl: any) => {
+      if (!fl || fl.is_vacant) return false;
+      const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
+      if (st === 'merged_contract' || st === '통합계약' || fl.parent_contract_id || fl.parentContractId) return false;
+      const expRaw = String(fl.expiryDate ?? fl.expiry_date ?? fl.contract_end ?? fl.lease_end ?? '').trim();
+      const m = expRaw.match(/^(\d{4})[./-](\d{2})[./-](\d{2})/);
+      if (!m) return false;
+      return `${m[1]}-${m[2]}-${m[3]}` < todayKst;
+    }).length;
+
     dataMap['yieldFormula'] = {
       title: '투자수익률 분석',
       kicker: 'Yield',
@@ -96,6 +107,7 @@ export function bindYieldFormulaSection(
       missingRentCount,
       confirmedRentCount,
       confirmedAnnualRentKrw,
+      expiredLeaseCount,
       capRateAsIs,
       capRateStabilized,
       ...(rentFreeEffectiveYieldPct !== undefined ? { rentFreeEffectiveYieldPct } : {}),

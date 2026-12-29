@@ -210,8 +210,22 @@ export function bindBrokerExtrasLandAndRentRoll(
       if (factsNote) rrData.rentrollFactsNote = factsNote;
       if (Array.isArray(input.doc.body?.floor_leases)) {
         const expCounts = new Map<string, number>();
+        let mergedChildCnt = 0;
+        let totalActiveLeasableCnt = 0;
         for (const fl of input.doc.body.floor_leases as any[]) {
           if (!fl || fl.is_vacant || isNonLeasableLeaseRow(fl)) continue;
+          totalActiveLeasableCnt += 1;
+          const stRaw = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
+          const joinedMeta = `${fl.tenant_name ?? fl.tenant ?? ''} ${fl.lease_state ?? ''} ${fl.note ?? fl.remark ?? ''}`;
+          const isMergedChild =
+            stRaw === 'merged_contract' ||
+            stRaw === '통합계약' ||
+            Boolean(fl.parent_contract_id || fl.parentContractId) ||
+            /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(joinedMeta);
+          if (isMergedChild) {
+            mergedChildCnt += 1;
+            continue;
+          }
           const rawExp = String(fl.expiryDate ?? fl.expiry_date ?? fl.contract_end ?? fl.lease_end ?? '').trim();
           const mYr = rawExp.match(/^(20\d{2})/);
           if (mYr) expCounts.set(mYr[1], (expCounts.get(mYr[1]) ?? 0) + 1);
@@ -221,10 +235,13 @@ export function bindBrokerExtrasLandAndRentRoll(
             .sort((a, b) => a[0].localeCompare(b[0]))
             .map(([yr, cnt]) => `${yr}년 ${cnt}건`)
             .join(' · ');
-          rrData.expiryDistributionNote = `만기 분포: ${distSummary}`;
+          const contractCnt = Math.max(1, totalActiveLeasableCnt - mergedChildCnt);
+          const mergedSuffix =
+            mergedChildCnt > 0 ? ` (${totalActiveLeasableCnt}개 호실 · ${contractCnt}계약)` : '';
+          rrData.expiryDistributionNote = `만기 분포: ${distSummary}${mergedSuffix}`;
           rrData.rentrollFactsNote = rrData.rentrollFactsNote
-            ? `${rrData.rentrollFactsNote} · 만기 분포: ${distSummary}`
-            : `만기 분포: ${distSummary}`;
+            ? `${rrData.rentrollFactsNote} · 만기 분포: ${distSummary}${mergedSuffix}`
+            : `만기 분포: ${distSummary}${mergedSuffix}`;
         }
       }
       if (isV25Rr && !rrData.summaryUnitCountLabel && Array.isArray(input.doc.body?.floor_leases)) {

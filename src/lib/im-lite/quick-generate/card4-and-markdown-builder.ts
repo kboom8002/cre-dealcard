@@ -608,6 +608,9 @@ export function buildSsotSummaryAndPptxSections(params: {
   bcrPct: number;
   rawFarPct: number;
   farPct: number;
+  bcrMaxPct?: number;
+  farMaxPct?: number;
+  bcrFarIsStatutoryLimit?: boolean;
   parkingSpaces: number;
   elevators: number;
   rawMainPurposeInput: string;
@@ -669,6 +672,9 @@ export function buildSsotSummaryAndPptxSections(params: {
     bcrPct,
     rawFarPct,
     farPct,
+    bcrMaxPct,
+    farMaxPct,
+    bcrFarIsStatutoryLimit,
     parkingSpaces,
     elevators,
     rawMainPurposeInput,
@@ -725,6 +731,9 @@ export function buildSsotSummaryAndPptxSections(params: {
     floors_below: effectiveFloorsBelow,
     bcr_pct: bcrPct,
     far_pct: farPct,
+    ...(bcrMaxPct && bcrMaxPct > 0 ? { bcr_max_pct: bcrMaxPct } : {}),
+    ...(farMaxPct && farMaxPct > 0 ? { far_max_pct: farMaxPct } : {}),
+    ...(bcrFarIsStatutoryLimit ? { bcr_far_is_statutory_limit: true } : {}),
     parking_total: parkingSpaces,
     parking_count: parkingSpaces,
     elevator_count: elevators,
@@ -816,7 +825,9 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 건축규모 | ${buildingScaleOverviewDisplay} |`,
         ...(bcrPct > 0 || farPct > 0
           ? [
-              `| 건폐율 / 용적률 | ${bcrPct > 0 ? `${bcrPct}%` : '-'} / ${farPct > 0 ? `${farPct}%` : '-'} |`,
+              bcrFarIsStatutoryLimit
+                ? `| 법정 건폐율 / 용적률 (상한) | ${bcrPct > 0 ? `${bcrPct}% 이하` : '-'} / ${farPct > 0 ? `${farPct}% 이하` : '-'} |`
+                : `| 건폐율 / 용적률 | ${bcrPct > 0 ? `${bcrPct}%` : '-'} / ${farPct > 0 ? `${farPct}%` : '-'} |`,
             ]
           : []),
         `| 사용승인일 | ${effectiveCompletionDate} |`,

@@ -676,7 +676,7 @@ export function buildA04Props(tables: ParsedTable[], lines: string[]): Record<st
               : [];
     const mergedCallouts = [...leadCallout, ...callouts].slice(0, 2);
     return {
-    left: { sub: sub || '건축물 개요 및 물리 스펙', rows: leftRows },
+    left: { sub: sub || '건축물 개요', rows: leftRows },
     right: { sub: '', callouts: mergedCallouts },
     };
 }
@@ -1002,7 +1002,7 @@ export function buildVacancyCompact(floorLeases: any, unit: AreaInputUnit = 'sqm
     return 0;
   };
   const vacants = leases.filter(isVacant);
-  if (vacants.length === 0) return '만실 운영 (공실 0%)';
+  if (vacants.length === 0) return '공실 없음 (공실률 0%)';
   const vacArea = vacants.reduce((s: number, fl: any) => s + areaSqm(fl), 0);
   // 분모 = 임대 가능 면적 (비임대 공용·설비, 자가사용 제외 — summarizeLeaseOccupancy 공실률 정의와 동일)
   const totalArea = leases
@@ -1067,10 +1067,18 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
       brokerGfaSqm: Number(ssotB.total_gross_area_sqm) || pyToSqm(heroCard.totalGrossAreaPyeong ?? ssotB.total_gross_area_pyeong),
       register: body?.enrichment?.buildingRegister ?? null,
     });
+    const fmtExactSqmVal = (n: number): string =>
+      Number.isInteger(n)
+        ? `${n.toLocaleString('ko-KR')}㎡`
+        : `${n.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`;
     const landAreaPy = dispAreas.landSqm ? Math.round(sqmToPyeong(dispAreas.landSqm) * 10) / 10 : undefined;
-    if (landAreaPy) metrics.push({ label: '대지면적', value: `${Number(landAreaPy).toLocaleString()}평` });
+    if (dispAreas.landSqm && dispAreas.landSqm > 0 && landAreaPy) {
+      metrics.push({ label: '대지면적', value: fmtExactSqmVal(dispAreas.landSqm), sub: `${Number(landAreaPy).toLocaleString('ko-KR')}평` });
+    }
     const gfaPy = dispAreas.gfaSqm ? Math.round(sqmToPyeong(dispAreas.gfaSqm) * 10) / 10 : undefined;
-    if (gfaPy) metrics.push({ label: '연면적', value: `${Number(gfaPy).toLocaleString()}평` });
+    if (dispAreas.gfaSqm && dispAreas.gfaSqm > 0 && gfaPy) {
+      metrics.push({ label: '연면적', value: fmtExactSqmVal(dispAreas.gfaSqm), sub: `${Number(gfaPy).toLocaleString('ko-KR')}평` });
+    }
     const floorsAbove = ssotB.floors_above ?? heroCard.floorsAbove;
     const floorsBelow = ssotB.floors_below ?? heroCard.floorsBelow;
     if (floorsAbove) {
@@ -1146,7 +1154,7 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     const vacInfo = vacCompact
       ?? (vacDisplayRaw ? shortenVacancyText(vacDisplayRaw) : null)
       ?? (vacSignalRaw ? shortenVacancyText(vacSignalRaw) : null)
-      ?? (Array.isArray(body?.floor_leases) && !hasAnyVacant ? '만실 운영 (공실 0%)' : '만실 운영');
+      ?? (Array.isArray(body?.floor_leases) && !hasAnyVacant ? '공실 없음 (공실률 0%)' : '만실 운영');
     if (vacInfo) {
       const vacMetric: { label: string; value: string; unit?: string; sub?: string } = { label: '공실 현황', value: vacInfo };
       // 원문 문장은 값 대신 sub(보조 문구)로 보존 — 값 칸 '…' 절단 방지

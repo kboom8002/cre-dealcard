@@ -928,7 +928,7 @@ export function mergeSubwayLinesFromSpots(
     }
   }
 
-  const byBase = new Map<
+  const byKey = new Map<
     string,
     { baseName: string; lines: Set<string>; minDistanceM: number; explicitWalkMin?: number }
   >();
@@ -939,12 +939,24 @@ export function mergeSubwayLinesFromSpots(
     const dist = Number(spot?.distanceM);
     const validDist = Number.isFinite(dist) && dist > 0 ? Math.round(dist) : Infinity;
 
-    const existing = byBase.get(parsed.baseName);
-    if (!existing) {
-      const lineSet = new Set<string>(parsed.lines);
-      byBase.set(parsed.baseName, {
+    // 동일 역명이라도 실측 거리가 250m 넘게 떨어져 있으면(예: 2호선 신촌역 vs 경의중앙선 신촌역) 별도 역으로 유지
+    let matchedKey: string | null = null;
+    for (const [k, entry] of byKey.entries()) {
+      if (entry.baseName !== parsed.baseName) continue;
+      const bothHaveDist = Number.isFinite(validDist) && Number.isFinite(entry.minDistanceM);
+      if (bothHaveDist && Math.abs(validDist - entry.minDistanceM) > 250) continue;
+      matchedKey = k;
+      break;
+    }
+
+    if (!matchedKey) {
+      const bucketKey = Number.isFinite(validDist)
+        ? `${parsed.baseName}#${validDist}`
+        : parsed.baseName;
+      const finalKey = byKey.has(bucketKey) ? `${bucketKey}#${byKey.size}` : bucketKey;
+      byKey.set(finalKey, {
         baseName: parsed.baseName,
-        lines: lineSet,
+        lines: new Set<string>(parsed.lines),
         minDistanceM: validDist,
         explicitWalkMin:
           Number.isFinite(Number(spot?.walkMinutes)) && Number(spot.walkMinutes) > 0
@@ -952,6 +964,7 @@ export function mergeSubwayLinesFromSpots(
             : undefined,
       });
     } else {
+      const existing = byKey.get(matchedKey)!;
       for (const l of parsed.lines) existing.lines.add(l);
       if (validDist < existing.minDistanceM) {
         existing.minDistanceM = validDist;
@@ -965,7 +978,7 @@ export function mergeSubwayLinesFromSpots(
   }
 
   const merged: MergedSubwayStation[] = [];
-  for (const entry of byBase.values()) {
+  for (const entry of byKey.values()) {
     const lines = Array.from(entry.lines).sort((a, b) =>
       a.localeCompare(b, 'ko', { numeric: true }),
     );

@@ -174,10 +174,20 @@ export function renderRentRollSlide(
           const sum = leasedSumRows.reduce((acc, r) => acc + parseNum(r?.[origCi]), 0);
           if (sum <= 0) return '-';
           const isArea = /면적/.test(String(h || ''));
-          return sum.toLocaleString('en-US', {
-            minimumFractionDigits: isArea ? 2 : 0,
-            maximumFractionDigits: isArea ? 2 : 0,
-          });
+          if (isArea) {
+            return sum.toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            });
+          }
+          const rounded1 = Math.round(sum * 10) / 10;
+          if (Math.abs(rounded1 - Math.round(rounded1)) > 1e-4) {
+            return rounded1.toLocaleString('en-US', {
+              minimumFractionDigits: 1,
+              maximumFractionDigits: 1,
+            });
+          }
+          return Math.round(rounded1).toLocaleString('en-US');
         }
         return '-';
       });
@@ -381,9 +391,12 @@ export function renderRentRollSlide(
             const mergedCnt = leasedSumRows.filter((r) => r.some((c) => /통합\s*포함|통합\s*계약|금액\s*합산|〃/.test(String(c || '')))).length;
             const activeCnt = leasedSumRows.filter((r) => !r.slice(0, 3).some((c) => /공실|자가사용/.test(String(c || '')))).length;
             const sumRoomLabel = String(sumRow[1] ?? '').trim();
-            const roomStatusText = /호실/.test(sumRoomLabel)
-              ? sumRoomLabel
-              : `${activeCnt}개 호실${mergedCnt > 0 ? ` (통합 ${mergedCnt})` : ''}`;
+            const roomStatusText =
+              mergedCnt > 0 && activeCnt > mergedCnt
+                ? `${activeCnt}개 호실 · ${activeCnt - mergedCnt}계약`
+                : /호실/.test(sumRoomLabel)
+                  ? sumRoomLabel
+                  : `${activeCnt}개 호실`;
             return `<div class="rr-compact-summary" style="margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
               <div style="background:var(--tint);border:1px solid var(--line);border-top:3px solid var(--brass);border-radius:6px;padding:10px 14px;">
                 <div style="font-size:11px;font-weight:800;color:var(--mute);">보증금 합계</div>

@@ -644,20 +644,7 @@ function scrubNodeRecursive(
       }
       return outArr;
     }
-    if (dp.hideAddressDetail && (key === 'photos' || key === 'photos_v2')) {
-      for (const p of node) {
-        if (!p) continue;
-        if (typeof p === 'string') {
-          if (p.includes('/api/public/map/cadastral')) continue;
-        } else {
-          const cat = String((p as any).type || (p as any).category || '').toLowerCase();
-          const u = String((p as any).url || (p as any).dataUrl || (p as any).previewUrl || '').toLowerCase();
-          if (cat === 'cadastral' || u.includes('/api/public/map/cadastral')) continue;
-        }
-        outArr.push(
-          scrubNodeRecursive(p, key, buildingId, dp, denyTokens, tenantDenySet, brokerSafeTokens, memo, depth + 1),
-        );
-      }
+    if ((dp.hideAddressDetail || dp.hideBuildingName) && (key === 'photos' || key === 'photos_v2')) {
       return outArr;
     }
     for (const item of node) {
@@ -686,36 +673,48 @@ function scrubNodeRecursive(
     const rowStatus = String(obj.status ?? obj.lease_state ?? '').trim().toLowerCase();
     const isVacOrOwn = rowStatus === 'vacant' || rowStatus === 'owner' || rawTenantVal === '공실' || rawTenantVal === '자가사용';
     if (!isVacOrOwn && rawTenantVal) {
-      const cleanedSector = maskImTenantDisplay(
-        {
-          tenantName: rawTenantVal,
-          use: rawUseVal && rawUseVal !== '임차인' ? rawUseVal : '',
-          status: rowStatus,
-        },
-        dp,
-        '',
-      );
-      const inferred =
-        (cleanedSector && cleanedSector !== '임대중' && cleanedSector !== '임차인' && !cleanedSector.includes('비공개')
-          ? cleanedSector
-          : '') || inferBusinessSectorFromTenantName(rawTenantVal);
-      if (inferred) {
-        if (!rawUseVal || rawUseVal === rawTenantVal || rawUseVal === '임차인' || rawUseVal === '임대중' || rawUseVal.includes('비공개')) {
-          obj.use = inferred;
-        }
-        if ('tenant_type' in obj && (!obj.tenant_type || obj.tenant_type === rawTenantVal || obj.tenant_type === '임차인')) {
-          obj.tenant_type = inferred;
-        }
-        if ('business_type' in obj && (!obj.business_type || obj.business_type === rawTenantVal || obj.business_type === '임차인')) {
-          obj.business_type = inferred;
-        }
-        if ('businessType' in obj && (!obj.businessType || obj.businessType === rawTenantVal || obj.businessType === '임차인')) {
-          obj.businessType = inferred;
+      const hasValidStatutoryUse =
+        Boolean(rawUseVal) &&
+        !['임차인', '임대중', '임대', '-', '—'].includes(rawUseVal) &&
+        !rawUseVal.includes('비공개') &&
+        rawUseVal !== rawTenantVal &&
+        !denyTokens.includes(rawUseVal);
+      if (!hasValidStatutoryUse) {
+        const cleanedSector = maskImTenantDisplay(
+          {
+            tenantName: rawTenantVal,
+            use: rawUseVal && rawUseVal !== '임차인' ? rawUseVal : '',
+            status: rowStatus,
+          },
+          dp,
+          '',
+        );
+        const inferred =
+          (cleanedSector && cleanedSector !== '임대중' && cleanedSector !== '임차인' && !cleanedSector.includes('비공개')
+            ? cleanedSector
+            : '') || inferBusinessSectorFromTenantName(rawTenantVal);
+        if (inferred) {
+          if (!rawUseVal || rawUseVal === rawTenantVal || rawUseVal === '임차인' || rawUseVal === '임대중' || rawUseVal.includes('비공개')) {
+            obj.use = inferred;
+          }
+          if ('tenant_type' in obj && (!obj.tenant_type || obj.tenant_type === rawTenantVal || obj.tenant_type === '임차인')) {
+            obj.tenant_type = inferred;
+          }
+          if ('business_type' in obj && (!obj.business_type || obj.business_type === rawTenantVal || obj.business_type === '임차인')) {
+            obj.business_type = inferred;
+          }
+          if ('businessType' in obj && (!obj.businessType || obj.businessType === rawTenantVal || obj.businessType === '임차인')) {
+            obj.businessType = inferred;
+          }
         }
       }
     }
   }
   for (const k of Object.keys(obj)) {
+    if ((dp.hideAddressDetail || dp.hideBuildingName) && (k === 'primaryPhotoUrl' || k === 'coverImageUrl' || k === 'photoUrl' || k === 'photoUrls')) {
+      delete obj[k];
+      continue;
+    }
     if (shouldDeleteKeyForPolicy(k, dp)) {
       delete obj[k];
       continue;

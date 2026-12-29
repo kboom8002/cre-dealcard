@@ -199,7 +199,7 @@ export function resolveEffectiveBuildingSpecs(params: {
         (Number(existingEnrichment?.buildingRegister?.far) > 0
           ? Number(existingEnrichment?.buildingRegister?.far)
           : Number(existingSsot?.far_pct || 0));
-  const rawParkingSpaces = body.parkingSpaces ?? body.parkingTotal;
+  const rawParkingSpaces = body.parkingSpaces ?? body.parkingTotal ?? body.parkingCount;
   const parkingSpaces =
     rawParkingSpaces !== undefined &&
     rawParkingSpaces !== null &&
@@ -217,7 +217,7 @@ export function resolveEffectiveBuildingSpecs(params: {
     rawElevators !== null &&
     rawElevators !== '' &&
     Number.isFinite(Number(rawElevators)) &&
-    (Number(rawElevators) > 0 || !knownMatch?.elevators)
+    (Number(rawElevators) > 0 || Number(rawElevators) === 0 || !knownMatch?.elevators)
       ? Number(rawElevators)
       : knownMatch?.elevators !== undefined
         ? knownMatch.elevators

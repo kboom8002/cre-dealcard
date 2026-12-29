@@ -528,6 +528,9 @@ export async function POST(req: NextRequest) {
   });
 
   // V-World 토지이용계획(용도지역·법정 건폐율/용적률 상한) 및 건축물대장(Policy 1-A 정합 시에만) 반영
+  let bcrFarIsStatutoryLimit = false;
+  let bcrMaxPct = 0;
+  let farMaxPct = 0;
   if (liveLandUsePlan) {
     if (
       (!effectiveZoning || /확인/.test(effectiveZoning) || effectiveZoning === '-') &&
@@ -536,22 +539,15 @@ export async function POST(req: NextRequest) {
     ) {
       effectiveZoning = liveLandUsePlan.zoningDistrict.trim();
     }
-    const isDevPosture = String(posture || '').toLowerCase().includes('development');
-    if (
-      (isDevPosture || bcrPct <= 0) &&
-      typeof liveLandUsePlan.buildingCoverageMax === 'number' &&
-      liveLandUsePlan.buildingCoverageMax > 0
-    ) {
-      bcrPct = Number(liveLandUsePlan.buildingCoverageMax);
+    if (typeof liveLandUsePlan.buildingCoverageMax === 'number' && liveLandUsePlan.buildingCoverageMax > 0) {
+      bcrMaxPct = Number(liveLandUsePlan.buildingCoverageMax);
     }
-    if (
-      (isDevPosture || farPct <= 0) &&
-      typeof liveLandUsePlan.floorAreaRatioMax === 'number' &&
-      liveLandUsePlan.floorAreaRatioMax > 0
-    ) {
-      farPct = Number(liveLandUsePlan.floorAreaRatioMax);
+    if (typeof liveLandUsePlan.floorAreaRatioMax === 'number' && liveLandUsePlan.floorAreaRatioMax > 0) {
+      farMaxPct = Number(liveLandUsePlan.floorAreaRatioMax);
     }
   }
+  const hasExplicitInputBcrFar = rawBcrPct > 0 || rawFarPct > 0;
+  let hasRegisterBcrFar = false;
   if (liveBuildingRegister && !String(posture || '').toLowerCase().includes('development')) {
     const regTotalArea = Number(liveBuildingRegister.totalArea ?? 0);
     const regFloorsAbove = Number(liveBuildingRegister.floorsAbove ?? 0);
@@ -566,16 +562,37 @@ export async function POST(req: NextRequest) {
     if (!hasGfaConflict && !hasFloorConflict) {
       if (!effectiveCompletionDate && typeof liveBuildingRegister.useAprDay === 'string') {
         const d = liveBuildingRegister.useAprDay.replace(/[^0-9]/g, '');
-        if (d.length >= 6) {
+        if (d.length >= 8) {
+          effectiveCompletionDate = `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}`;
+        } else if (d.length >= 6) {
           effectiveCompletionDate = `${d.slice(0, 4)}.${d.slice(4, 6)}`;
         }
       }
       if (bcrPct <= 0 && Number(liveBuildingRegister.bcRat ?? 0) > 0) {
         bcrPct = Number(liveBuildingRegister.bcRat);
+        hasRegisterBcrFar = true;
       }
       if (farPct <= 0 && Number(liveBuildingRegister.vlRat ?? 0) > 0) {
         farPct = Number(liveBuildingRegister.vlRat);
+        hasRegisterBcrFar = true;
       }
+    }
+  }
+  if (liveLandUsePlan) {
+    const isDevPosture = String(posture || '').toLowerCase().includes('development');
+    if (bcrPct <= 0 && bcrMaxPct > 0) {
+      bcrPct = bcrMaxPct;
+      if (!hasExplicitInputBcrFar && !hasRegisterBcrFar) bcrFarIsStatutoryLimit = true;
+    } else if (isDevPosture && bcrMaxPct > 0) {
+      bcrPct = bcrMaxPct;
+      if (!hasExplicitInputBcrFar) bcrFarIsStatutoryLimit = true;
+    }
+    if (farPct <= 0 && farMaxPct > 0) {
+      farPct = farMaxPct;
+      if (!hasExplicitInputBcrFar && !hasRegisterBcrFar) bcrFarIsStatutoryLimit = true;
+    } else if (isDevPosture && farMaxPct > 0) {
+      farPct = farMaxPct;
+      if (!hasExplicitInputBcrFar) bcrFarIsStatutoryLimit = true;
     }
   }
 
@@ -810,6 +827,9 @@ export async function POST(req: NextRequest) {
     bcrPct,
     rawFarPct,
     farPct,
+    bcrMaxPct,
+    farMaxPct,
+    bcrFarIsStatutoryLimit,
     parkingSpaces: effectiveParkingSpaces,
     elevators,
     rawMainPurposeInput,

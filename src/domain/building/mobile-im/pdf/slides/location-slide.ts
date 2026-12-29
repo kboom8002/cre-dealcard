@@ -75,7 +75,14 @@ export function renderLocationSlide(
         ? Math.max(8, Math.min(88, overlayMeta.target.y * 100 - 8))
         : 44;
 
-  const mapBoxContent = brokerMapUri
+  const isBlindLoc = Boolean(data.isBlind);
+  const mapBoxContent = isBlindLoc
+    ? `<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:24px;background:var(--tint);border:1px solid var(--line);border-radius:6px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--brassInk);">AREA ACCESS OVERVIEW</div>
+        <div style="font-size:16px;font-weight:900;color:var(--ink);">일대 교통 · 접근성 안내</div>
+        <div style="font-size:12.5px;color:var(--body);line-height:1.6;">정확한 위치·필지 핀 및 반경 상세 지도는 비밀유지계약 체결 후 별도 제공합니다.</div>
+      </div>`
+    : brokerMapUri
     ? `<img class="fit-contain" src="${esc(brokerMapUri)}" alt="중개인 제공 위치도" />`
     : macroUri
       ? `<img src="${esc(macroUri)}" alt="권역 교통 접근성 약도" />${macroLabels

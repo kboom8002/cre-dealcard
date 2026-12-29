@@ -288,7 +288,9 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       const gfaM2 = parseFloat(String(hero.totalGrossAreaM2 || '').replace(/,/g, '')) || regGfa;
       const gfa = hero.totalGrossAreaPyeong
         ? `${hero.totalGrossAreaPyeong}평`
-        : (Number.isFinite(gfaM2) && gfaM2 > 0 ? `${Number(gfaM2.toFixed(1)).toLocaleString()}㎡` : '-');
+        : (Number.isFinite(gfaM2) && gfaM2 > 0
+            ? `${Number.isInteger(gfaM2) ? gfaM2.toLocaleString('ko-KR') : gfaM2.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
+            : '-');
       metrics.push({ label: '연면적', value: gfa });
     }
     if (!metrics.some((m: any) => m.label && m.label.includes('대지면적'))) {
@@ -297,7 +299,9 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       const landM2 = parseFloat(String(hero.landAreaM2 || '').replace(/,/g, '')) || regLand;
       const site = hero.landAreaPyeong
         ? `${hero.landAreaPyeong}평`
-        : (Number.isFinite(landM2) && landM2 > 0 ? `${Number(landM2.toFixed(1)).toLocaleString()}㎡` : '-');
+        : (Number.isFinite(landM2) && landM2 > 0
+            ? `${Number.isInteger(landM2) ? landM2.toLocaleString('ko-KR') : landM2.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
+            : '-');
       metrics.push({ label: '대지면적', value: site });
     }
     if (!metrics.some((m: any) => m.label && m.label.includes('공실'))) {
@@ -574,9 +578,13 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       const combinedMatch = finalCardVal.match(/^([\d,.]+)\s*평\s*\(([\d,.]+)\s*㎡\)$/);
       const barePyMatch = finalCardVal.match(/^([\d,.]+)\s*평$/);
       const bareSqmMatch = finalCardVal.match(/^([\d,.]+)\s*㎡$/);
+      const fmtExactSqm = (n: number): string =>
+        Number.isInteger(n)
+          ? `${n.toLocaleString('ko-KR')}㎡`
+          : `${n.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`;
       if (combinedMatch) {
         const sqmStr = exactSqmRef > 0
-          ? `${Number(exactSqmRef.toFixed(1)).toLocaleString('ko-KR')}㎡`
+          ? fmtExactSqm(exactSqmRef)
           : `${combinedMatch[2]}㎡`;
         finalCardVal = sqmStr;
         finalCardSub = finalCardSub && !finalCardSub.includes('평')
@@ -586,7 +594,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         const pyNum = Number(barePyMatch[1].replace(/,/g, ''));
         const sqmVal = exactSqmRef > 0 ? exactSqmRef : pyNum * 3.305785;
         if (Number.isFinite(sqmVal) && sqmVal > 0) {
-          finalCardVal = `${Number(sqmVal.toFixed(1)).toLocaleString('ko-KR')}㎡`;
+          finalCardVal = fmtExactSqm(sqmVal);
           finalCardSub = finalCardSub && !finalCardSub.includes('평')
             ? `${barePyMatch[1]}평 · ${finalCardSub}`
             : `${barePyMatch[1]}평`;
@@ -595,6 +603,7 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
         const sqmNum = Number(bareSqmMatch[1].replace(/,/g, ''));
         if (Number.isFinite(sqmNum) && sqmNum > 0) {
           const pyDisp = formatPyeong(sqmNum, 1);
+          finalCardVal = fmtExactSqm(exactSqmRef > 0 ? exactSqmRef : sqmNum);
           finalCardSub = finalCardSub ? `${pyDisp}평 · ${finalCardSub}` : `${pyDisp}평`;
         }
       }

@@ -513,7 +513,14 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         const tot = num(r[8]); if (!isNaN(tot)) { sums.month += tot; seen.month = true; }
       }
       const totalMonthlySum = (sums.month > 0 ? sums.month : (sums.rent + sums.mgmt));
-      const money = (v: number, isSeen: boolean) => (isSeen ? Math.round(v).toLocaleString('en-US') : '-');
+      const money = (v: number, isSeen: boolean) => {
+        if (!isSeen) return '-';
+        const rounded1 = Math.round(v * 10) / 10;
+        if (Math.abs(rounded1 - Math.round(rounded1)) > 1e-4) {
+          return rounded1.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+        }
+        return Math.round(rounded1).toLocaleString('en-US');
+      };
       // 합계 면적 = **행에 표기된 값(입력 단위)의 합** (평 모드에서도 같은 단위, '(N평)' 병기 없음 — §9.1)
       // 정밀도: 행 면적 셀의 소수 자리(binder 표는 2자리, 레거시 표는 1자리)를 따른다.
       const areaDec = Math.min(2, Math.max(1, ...rawRows.flatMap((r: any[]) => [r[3], r[4]]).map((c: any) => {

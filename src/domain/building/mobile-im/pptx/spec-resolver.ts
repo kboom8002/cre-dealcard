@@ -177,13 +177,22 @@ export function resolveOverviewSpecs(
     .filter((x): x is string => !!x);
   const zoningOverlap = overlapList.length > 0 ? overlapList.join(', ') : undefined;
 
-  // ── 건폐율/용적률: 현황(대장) > ssot > hero > building ──
-  const bcrNow = firstPos(nbr.bcRat, s.bcr_pct, h.bcrPct, bldg.bcr_pct);
-  const farNow = firstPos(nbr.vlRat, s.far_pct, h.farPct, bldg.far_pct);
+  // ── 건폐율/용적률: 현황(대장) > ssot > hero > building (단, 조례 상한 폴백 플래그 시 현황에서 제외하고 법정 상한으로 분류) ──
+  const isStatutoryLimitFallback = Boolean(s.bcr_far_is_statutory_limit === true);
+  const bcrNow = nbr.bcRat
+    ? pos(nbr.bcRat)
+    : isStatutoryLimitFallback
+      ? undefined
+      : firstPos(s.bcr_pct, h.bcrPct, bldg.bcr_pct);
+  const farNow = nbr.vlRat
+    ? pos(nbr.vlRat)
+    : isStatutoryLimitFallback
+      ? undefined
+      : firstPos(s.far_pct, h.farPct, bldg.far_pct);
   // 법정 상한: 공식 조회값만 (legal-limits.ts — 용도지역명 추정치는 숨김). 필지별 용도지역이 서로 다르면 단일 상한 불성립 → 생략
   const verified = multi.length > 1 ? {} : verifiedLegalLimits(lup);
-  const bcrMax = verified.bcrMax;
-  const farMax = verified.farMax;
+  const bcrMax = verified.bcrMax ?? (isStatutoryLimitFallback ? firstPos(s.bcr_max_pct, s.bcr_pct) : undefined);
+  const farMax = verified.farMax ?? (isStatutoryLimitFallback ? firstPos(s.far_max_pct, s.far_pct) : undefined);
 
   // ── 사용승인일 ──
   const memo = fallback.memo ?? {};

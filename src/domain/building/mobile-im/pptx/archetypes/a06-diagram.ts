@@ -462,14 +462,40 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     const targetAddress = input.data?.address || input.data?.resolved_address || areaOrAddress;
     const hasLocationSignal = Boolean(coords || (targetAddress && targetAddress !== '서울'));
     let autoTransitLabels: MacroTransitLabel[] | null = null;
-    if (!mapImg && hasLocationSignal && (isBlindLocation || L.THEME_META.presetId !== 'credeal_basic')) {
+    if (!mapImg && isBlindLocation) {
+      slide.addShape('roundRect', {
+        x: mapX, y: MAP_Y, w: mapW, h: MAP_H,
+        rectRadius: 0.06,
+        fill: { color: C.tint },
+        line: { color: C.line, width: 0.8 },
+      });
+      slide.addShape('rect', {
+        x: mapX, y: MAP_Y, w: mapW, h: 0.06,
+        fill: { color: C.brass },
+        line: { color: C.brass, width: 0 },
+      });
+      slide.addText('AREA ACCESS OVERVIEW', {
+        x: mapX + 0.36, y: MAP_Y + 1.22, w: mapW - 0.72, h: 0.26,
+        fontFace: KR, fontSize: 10.5, bold: true, color: C.brassD || C.brass, charSpacing: 1.2, margin: 0,
+      });
+      const safeDongLabel = resolveSafeMacroTransitDistrict(targetAddress, String(input.data?.areaSignal || ''));
+      slide.addText(`${safeDongLabel ? `${safeDongLabel} 일대 ` : ''}교통 · 접근성 안내`, {
+        x: mapX + 0.36, y: MAP_Y + 1.54, w: mapW - 0.72, h: 0.42,
+        fontFace: KR, fontSize: 17.5, bold: true, color: C.ink, shrinkText: true, margin: 0,
+      });
+      slide.addText('정확한 위치와 필지 핀·상세 지도는 비밀유지계약 체결 후 별도 제공합니다.', {
+        x: mapX + 0.36, y: MAP_Y + 2.04, w: mapW - 0.72, h: 0.62,
+        fontFace: KR, fontSize: 12.2, color: C.body, valign: 'top', lineSpacingMultiple: 1.45, shrinkText: true, margin: 0,
+      });
+      hasDrawnLeftMap = true;
+    } else if (!mapImg && hasLocationSignal && L.THEME_META.presetId !== 'credeal_basic') {
       try {
         const { generateMacroTransitDiagram } = await import('@/services/macro-transit-engine');
         const transitResult = await generateMacroTransitDiagram({
           address: targetAddress,
-          propertyName: isBlindLocation ? '권역 중심(개략)' : (input.data?.propertyName || input.data?.buildingName || '본건 자산'),
+          propertyName: input.data?.propertyName || input.data?.buildingName || '본건 자산',
           district: resolveSafeMacroTransitDistrict(targetAddress, String(input.data?.areaSignal || '')),
-          coordinates: isBlindLocation ? null : coords,
+          coordinates: coords,
         });
         if (transitResult?.base64) {
           autoTransitLabels = transitResult.labels ?? null;
@@ -988,7 +1014,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
   const rawLocSource = String(left.source || '').trim();
   const locSourceOut =
     isBlindLocation
-      ? '※ 비식별 권역 개략도 · 실제 위치·정밀 자료는 NDA 체결 후 제공'
+      ? rawLocSource || '※ 정확한 위치는 비밀유지계약 체결 후 안내합니다.'
       : !usedSyntheticDiagram && hasDrawnLeftMap && !brokerMapDrawn && !input.data?.cadastralImage
         ? '※ 위치 안내도 (카카오맵 기반 · 반경 약 300m)'
         : (usedSyntheticDiagram || Boolean(macroTransitImg)) && !brokerMapDrawn && !/^※\s*비식별/.test(rawLocSource)

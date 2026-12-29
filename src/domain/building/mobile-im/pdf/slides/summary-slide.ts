@@ -22,16 +22,19 @@ export function formatSummaryCardMetricHtml(m: any): {
     .trim();
   const unit = String(m?.unit || '').trim();
 
-  // 평 주단위 + ㎡ 보조단위 병기 규칙 (PPTX L.stat / enrichBareSqmWithPyeong 와 동일)
-  if (/대지면적|연면적|건축면적/.test(cleanLabel) && rawVal.includes('㎡') && !rawVal.includes('평')) {
+  // 법정 단위 ㎡ 주단위 + 평 보조단위 병기 (PPTX a02-stat-grid 와 1:1 정합)
+  if (/대지면적|연면적|건축면적/.test(cleanLabel) && rawVal.includes('㎡')) {
     const sqmMatch = rawVal.match(/([\d,.]+)\s*㎡/);
     if (sqmMatch) {
       const sqmNum = Number(sqmMatch[1].replace(/,/g, ''));
       if (Number.isFinite(sqmNum) && sqmNum > 0) {
-        const bareSqm = `${sqmMatch[1]}㎡`;
-        rawVal = `${formatPyeong(sqmNum, 1)}평`;
-        if (!rawSub) rawSub = bareSqm;
-        else if (!rawSub.includes('㎡')) rawSub = `${bareSqm} · ${rawSub}`;
+        rawVal = Number.isInteger(sqmNum)
+          ? `${sqmNum.toLocaleString('ko-KR')}㎡`
+          : `${sqmNum.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`;
+        if (!rawVal.includes('평') && !rawSub.includes('평')) {
+          const pyDisp = formatPyeong(sqmNum, 1);
+          rawSub = rawSub ? `${pyDisp}평 · ${rawSub}` : `${pyDisp}평`;
+        }
       }
     }
   } else {

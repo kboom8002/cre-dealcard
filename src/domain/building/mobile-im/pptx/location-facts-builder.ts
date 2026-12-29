@@ -136,22 +136,33 @@ export function computeLocationFourGrades(params: {
   const walkableStations = mergedStations.filter((s) =>
     Number.isFinite(s.distanceM) && s.distanceM > 0 ? s.distanceM <= 1000 : s.walkMinutes <= 12,
   );
+  const roadSafeRaw = String(roadSummaryShort || '');
+  const roadSafeDisplay = roadSafeRaw
+    .replace(/세로한면\s*\(\s*가\s*\)/g, '폭 8m 미만 소로(세로한면)')
+    .replace(/세로한면\s*·\s*가/g, '폭 8m 미만 소로(세로한면)')
+    .replace(/\(([^)]+)\)/g, ' · $1')
+    .replace(/\s+·\s+/g, ' · ')
+    .trim();
   const transitParts = [
     lineCount >= 2
       ? `${lineCount}개 노선 환승`
       : walkableStations.length >= 2
         ? `${walkableStations.length}개 역세권`
         : '',
-    roadSummaryShort ? roadSummaryShort.replace(/\(([^)]+)\)/g, ' · $1').replace(/\s+·\s+/g, ' · ').trim() : '',
+    roadSafeDisplay,
     arterialSummary ? arterialSummary.replace(/\s*진입\s*용이$/, '') : icSpotName || '',
   ].filter(Boolean);
   const transitBasis = transitParts.slice(0, 2).join(' · ') || '간선도로·버스 연계';
-  const roadSafe = String(roadSummaryShort || '');
+  const roadSafe = roadSafeRaw;
   const widthMatch = roadSafe.match(/(\d+(?:\.\d+)?)\s*m/i);
   const roadWidthM = widthMatch ? Number(widthMatch[1]) : 0;
+  const isNarrowRoad = /(?:세로한면|소로한면|맹지)/.test(roadSafe);
   const hasHighGradeRoad =
     roadWidthM >= 20 || /각지|양면|왕복\s*[4-9]차선|대로변/.test(roadSafe);
-  if (
+  if (isNarrowRoad && !hasHighGradeRoad) {
+    // 좁은 소로·세로한면 접면 필지는 복수 역세권이라도 도로·광역망 등급을 '우수'로 과대 평가하지 않음
+    transitAuto = lineCount >= 2 || walkableStations.length >= 2 ? '양호' : '보통';
+  } else if (
     (lineCount >= 2 && (arterialSummary || icSpotName || roadSummaryShort)) ||
     walkableStations.length >= 2 ||
     hasHighGradeRoad
@@ -330,7 +341,7 @@ function extractArterialRoads(
   const textPool = [
     String(brokerNote || ''),
     ...spots
-      .filter((s) => s && Number(s.distanceM) > 0 && Number(s.distanceM) <= 1500)
+      .filter((s) => s && Number(s.distanceM) > 0 && Number(s.distanceM) <= 800)
       .map((s) => String(s.name || '')),
   ].join(' ');
 
@@ -477,7 +488,7 @@ function extractApartmentComplexNames(spots: any[]): string[] {
 
 function selectMajorFacilityLabels(spots: any[]): string[] {
   const FACILITY_NOISE_RE =
-    /(주차장|출입구|진출입로|입구|출구|모텔|오피스텔|빌라|아파트|래미안|아이파크|자이|푸르지오|힐스테이트|롯데캐슬|인터넷쇼핑몰|통신판매|중고차|밧데리|배터리|타이어|카센터|공업사|정비|세차|철물|건재|열쇠|축산|편의점|약국|의원|치과|한의원|내과|피부과|안과|소아과|성형외과|클리닉|동물병원|노인정|경로당|어린이집|유치원|공인중개|부동산|세탁|카페|커피|스타벅스|투썸|이디야|메가MGC|음식점|식당|베이커리|주유소|충전소|우체통|ATM|무인)/i;
+    /(주차장|출입구|진출입로|입구|출구|모텔|오피스텔|빌라|아파트|래미안|아이파크|자이|푸르지오|힐스테이트|롯데캐슬|인터넷쇼핑몰|통신판매|중고차|밧데리|배터리|타이어|카센터|공업사|정비|세차|철물|건재|열쇠|축산|편의점|약국|의원|치과|한의원|내과|피부과|안과|소아과|성형외과|클리닉|동물병원|노인정|경로당|어린이집|유치원|공인중개|부동산|세탁|카페|커피|스타벅스|투썸|이디야|메가MGC|음식점|식당|베이커리|주유소|충전소|우체통|ATM|무인|사업부|본부|지사|지점|영업소|콜센터|경제지주|사무국)/i;
 
   const candidates = spots.filter((s) => {
     if (!s || typeof s !== 'object') return false;
@@ -783,7 +794,12 @@ export function buildBasicLocationRightData(
   }
 
   const roadAndFacilityTokens: string[] = [];
-  if (roadSummaryShort) roadAndFacilityTokens.push(`${roadSummaryShort} 접면`);
+  if (roadSummaryShort) {
+    const cleanRoadShort = roadSummaryShort
+      .replace(/세로한면\s*\(\s*가\s*\)/g, '폭 8m 미만 소로(세로한면)')
+      .replace(/세로한면\s*·\s*가/g, '폭 8m 미만 소로(세로한면)');
+    roadAndFacilityTokens.push(`${cleanRoadShort} 접면`);
+  }
   if (arterialSummary) roadAndFacilityTokens.push(arterialSummary);
   else if (icSpotName) roadAndFacilityTokens.push(`${icSpotName} 차량 진출입 용이`);
   if (facilityLabels.length > 0) {

@@ -496,7 +496,7 @@ export class MobileImPptxRenderer {
 
       // cover/closing 데이터 보강
       const companyName = input.broker?.company_name ?? '';
-      const docno = input.docno ?? '';
+      const rawDocno = input.docno ?? '';
 
       // Basic IM 프리셋: 표지 건물 사진 차단 → 추상 기하학 커버 자동 적용 (basic-im-guide.md §2 #1)
 
@@ -506,6 +506,16 @@ export class MobileImPptxRenderer {
         : extractExplicitImDisclosurePolicyFromBody(
             input.doc.body as Record<string, unknown> | undefined,
           );
+      const isBlindDeckForDocno = Boolean(
+        deckDisclosurePolicy?.hideAddressDetail ||
+          deckDisclosurePolicy?.hideBuildingName ||
+          input.doc.body?.is_blind ||
+          input.doc.body?.blind,
+      );
+      const docno =
+        rawDocno && isBlindDeckForDocno && !rawDocno.endsWith('-B')
+          ? `${rawDocno}-B`
+          : rawDocno;
 
       if (isBasicPreset) {
         const forbidden: Set<string> = new Set(BASIC_IM_EXCLUSION);

@@ -19,15 +19,15 @@ export function bindClosingSection(
   const { input, posture, layoutCtx, isBasicPreset, dataMap } = ctx;
   // 면책 조항과 provenance 배지 설명은 법적 고정 텍스트 (§10, §18)
   // 사용자 입력이 있으면 우선 적용, 없으면 기본값 사용
-  const disclaimerText = input.doc.body?.disclaimer
-    ?? input.doc.body?.closingDisclaimer
-    ?? '본 자료는 투자 권유가 아니며, 기재된 정보의 정확성을 보증하지 않습니다.';
-
   const coverDocDate =
     typeof (dataMap['cover'] as any)?.documentDate === 'string' &&
     String((dataMap['cover'] as any).documentDate).trim()
       ? String((dataMap['cover'] as any).documentDate).trim()
       : new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10).replace(/-/g, '.');
+
+  const disclaimerText = input.doc.body?.disclaimer
+    ?? input.doc.body?.closingDisclaimer
+    ?? `본 자료는 기준일(${coverDocDate}) 현재 확보 자료 기반 매수 검토 참고용이며 투자 권유가 아닙니다. 최종 조건은 공부 및 현장 실사 결과에 따라 달라질 수 있으며 무단 복제·배포를 금합니다.`;
 
   dataMap['closing'] = {
     title: input.doc.body?.closingTitle ?? '표기 기준 및 면책',
@@ -111,6 +111,15 @@ export function bindGallerySections(
   const rentSummaryRowsForSinglePhoto = Array.isArray(dataMap['rentRoll']?.tableRows)
     ? dataMap['rentRoll'].tableRows
     : [];
+  const rawElevGallery =
+    input.doc.body?.ssot_summary?.elevator_count ??
+    input.doc.body?.ssot_summary?.elevators ??
+    input.building?.elevator_count ??
+    input.building?.elevators;
+  const galleryElevatorCount =
+    rawElevGallery !== undefined && rawElevGallery !== null && rawElevGallery !== '' && Number.isFinite(Number(rawElevGallery))
+      ? Number(rawElevGallery)
+      : undefined;
   // ── 갤러리 데이터 (v0.6.0: 동적 멀티 슬라이드 바인딩) ──
   if (gallerySpecs.length > 0) {
     gallerySpecs.forEach((spec) => {
@@ -125,6 +134,7 @@ export function bindGallerySections(
         layout: spec.layout,
         group: spec.group,
         posture,
+        ...(galleryElevatorCount !== undefined ? { elevatorCount: galleryElevatorCount } : {}),
         specRows: specRowsForSinglePhoto,
         rentRollRows: rentSummaryRowsForSinglePhoto,
       };

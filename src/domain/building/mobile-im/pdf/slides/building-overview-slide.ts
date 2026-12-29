@@ -20,7 +20,7 @@ export function renderBuildingOverviewSlide(
     : [];
 
   const leftHtml = `<div class="bldg-left">
-    <div class="sec-sub-label">${esc(data.left?.sub || '건축물 개요 및 물리 스펙')}</div>
+    <div class="sec-sub-label">${esc(data.left?.sub || '건축물 개요')}</div>
     <table class="kv-clean${devPlanRows.length > 0 ? ' compact' : ''}">
       <tbody>
         ${rows

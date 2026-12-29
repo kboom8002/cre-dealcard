@@ -318,7 +318,11 @@ export function buildBasicLandSlideData(params: {
       effectiveParcelCount > 1
         ? ` · ${effectiveParcelCount}필지 합계`
         : '';
-    areaText = `${fmtNum(effectiveAreaSqm, 1)}㎡ (${formatPyeong(effectiveAreaSqm, 1)}평)${multiSuffix}`;
+    const fmtAreaSqmExact = (n: number): string =>
+      Number.isInteger(n)
+        ? n.toLocaleString('ko-KR')
+        : n.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    areaText = `${fmtAreaSqmExact(effectiveAreaSqm)}㎡ (${formatPyeong(effectiveAreaSqm, 1)}평)${multiSuffix}`;
   }
 
   // 4) 개별공시지가(㎡당)
@@ -1217,6 +1221,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
   const densityY = Math.max(5.12, planBottomActual + 0.14);
   const densityH = densityTargetBottom - densityY;
 
+  const hasBlindDensity = Boolean(d.blindDensityLabel);
   if (!isSingleColumnNoMap && densityH >= 0.48) {
     s.addShape(input.pres.ShapeType.roundRect, {
       x: leftX,
@@ -1236,7 +1241,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
       line: { color: C.ink, width: 0 },
     });
 
-    if (densitySpecs.bcrNow || densitySpecs.farNow) {
+    if (densitySpecs.bcrNow || densitySpecs.farNow || hasBlindDensity) {
       if (densityH < 0.60) {
         // 컴팩트 1줄 모드 (토지이용계획 행이 길어졌을 때 겹침 없이 깔끔하게 1줄 배너로 표시)
         const inlineParts = d.blindDensityLabel
@@ -1272,11 +1277,13 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             densitySpecs.farMax &&
             densitySpecs.farNow > densitySpecs.farMax + 0.5,
         );
-        const densityBoxHeader = !hasAnyStatutoryMax
-          ? '건축 밀도 · 건축물대장 현황'
-          : isExistingOverMaxFar
-            ? '건축 밀도 · 공법 한도 대비 현황 (현황 초과 — 허가 당시 기준 확인 필요)'
-            : '건축 밀도 · 공법 한도 대비 현황';
+        const densityBoxHeader = hasBlindDensity
+          ? '건축 밀도 · 용도지역 법정 상한'
+          : !hasAnyStatutoryMax
+            ? '건축 밀도 · 건축물대장 현황'
+            : isExistingOverMaxFar
+              ? '건축 밀도 · 공법 한도 대비 현황 (현황 초과 — 허가 당시 기준 확인 필요)'
+              : '건축 밀도 · 공법 한도 대비 현황';
         s.addText(densityBoxHeader, {
           x: leftX + 0.16,
           y: densityY + 0.06,

@@ -47,7 +47,10 @@ export function renderGallerySlide(
             .join('')}
         </div>`
       : (() => {
-          const fbVm = buildGalleryFallbackViewModel({ isBlind: Boolean(data.isBlind) });
+          const fbVm = buildGalleryFallbackViewModel({
+            isBlind: Boolean(data.isBlind),
+            elevatorCount: typeof data.elevatorCount === 'number' ? data.elevatorCount : undefined,
+          });
           return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--surface);border:1px solid var(--line);border-top:3.5px solid var(--brass);border-radius:6px;padding:22px 26px;">
           <div>
             <div style="font-size:12px;font-weight:800;color:var(--brassInk);letter-spacing:0.08em;margin-bottom:6px;">${esc(fbVm.eyebrow)}</div>
@@ -122,8 +125,8 @@ export function renderClosingSlide(
               <div class="cp-role">개업공인중개사 · 매각자문</div>
               <div class="cp-name">${esc(bc.name || bc.company || '담당 공인중개사')}</div>
               <div class="cp-direct">
-                ${bc.phone ? `<span>☎ ${esc(bc.phone)}</span>` : ''}
-                ${bc.email ? `<span>✉ ${esc(bc.email)}</span>` : ''}
+                ${bc.phone ? `<span>전화 ${esc(bc.phone)}</span>` : ''}
+                ${bc.email ? `<span>이메일 ${esc(bc.email)}</span>` : ''}
               </div>
               ${data.closingLine ? `<div class="cp-note">${esc(data.closingLine)}</div>` : ''}
             </div>
@@ -153,7 +156,7 @@ export function renderClosingSlide(
         const asOf = String(data.documentDate || '2026.12.01').trim();
         const rawD = String(
           data.disclaimer ||
-            '본 자료는 기준일 현재 확보 자료 기반 매수 검토 참고용이며 정확성·완전성을 보증하지 않습니다. 최종 조건은 공부·실사 결과에 따라 변경될 수 있으며 무단 복제·배포를 금합니다.',
+            `본 자료는 기준일(${asOf}) 현재 확보 자료 기반 매수 검토 참고용이며 투자 권유가 아닙니다. 최종 조건은 공부 및 현장 실사 결과에 따라 달라질 수 있으며 무단 복제·배포를 금합니다.`,
         ).trim();
         return rawD.includes('기준일') && !/\d{4}[.-]\d{2}[.-]\d{2}/.test(rawD)
           ? rawD.replace('기준일', `기준일(${asOf})`)

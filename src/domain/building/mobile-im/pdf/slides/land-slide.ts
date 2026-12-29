@@ -15,11 +15,13 @@ export function renderLandSlide(
     ? data.overviewRows
     : [];
   const confirm = data.landUseConfirm || {};
-  const bcrActual = Number(data.ssot?.bcr_pct ?? data.enrichment?.buildingRegister?.bcRat ?? 0) || 0;
-  const farActual = Number(data.ssot?.far_pct ?? data.enrichment?.buildingRegister?.vlRat ?? 0) || 0;
-  const bcrMax = Number(data.legalLimits?.bcrMax ?? 0) || 0;
-  const farMax = Number(data.legalLimits?.farMax ?? 0) || 0;
-  const cadUri = data.resolvedCadastralDataUri || data.cadastralImage || '';
+  const isStatutoryLimitOnly = Boolean(data.ssot?.bcr_far_is_statutory_limit === true) && !(Number(data.enrichment?.buildingRegister?.bcRat ?? 0) > 0);
+  const bcrActual = isStatutoryLimitOnly ? 0 : (Number(data.ssot?.bcr_pct ?? data.enrichment?.buildingRegister?.bcRat ?? 0) || 0);
+  const farActual = isStatutoryLimitOnly ? 0 : (Number(data.ssot?.far_pct ?? data.enrichment?.buildingRegister?.vlRat ?? 0) || 0);
+  const bcrMax = Number(data.legalLimits?.bcrMax ?? (isStatutoryLimitOnly ? (data.ssot?.bcr_max_pct ?? data.ssot?.bcr_pct ?? 0) : 0)) || 0;
+  const farMax = Number(data.legalLimits?.farMax ?? (isStatutoryLimitOnly ? (data.ssot?.far_max_pct ?? data.ssot?.far_pct ?? 0) : 0)) || 0;
+  const isBlindLand = Boolean(data.isBlind);
+  const cadUri = isBlindLand ? '' : (data.resolvedCadastralDataUri || data.cadastralImage || '');
   const legend: Array<{ label: string; fillColor: string; borderColor: string }> = Array.isArray(
     data.zoningLegend,
   )
@@ -98,12 +100,12 @@ export function renderLandSlide(
     ${
       typeof data.blindDensityLabel === 'string' && data.blindDensityLabel.trim()
         ? `<div class="land-density">
-            <div class="sec-sub-label">건축 밀도 · 개략 안내</div>
+            <div class="sec-sub-label">건축 밀도 · 용도지역 법정 상한</div>
             <div class="density-bars"><div style="font-size:12px;font-weight:700;color:var(--ink2);">${esc(data.blindDensityLabel.trim())}</div></div>
           </div>`
         : bcrActual > 0 || farActual > 0
           ? `<div class="land-density">
-              <div class="sec-sub-label">${bcrMax > 0 || farMax > 0 ? '건축 밀도 · 공법 한도 대비 현황' : '건축 밀도 · 건축물대장 현황'}</div>
+              <div class="sec-sub-label">${bcrMax > 0 || farMax > 0 ? '건축 밀도 · 공법 한도 대비 현황' : '건축 밀도 · 건축물대장 실측'}</div>
               <div class="density-bars">
                 ${
                   bcrActual > 0
@@ -126,6 +128,14 @@ export function renderLandSlide(
                 ${ordRefLabel ? `<div class="ord-note">※ ${esc(ordRefLabel)}</div>` : ''}
               </div>
             </div>`
+          : bcrMax > 0 || farMax > 0
+            ? `<div class="land-density">
+                <div class="sec-sub-label">건축 밀도 · 용도지역 법정 상한</div>
+                <div class="density-bars">
+                  <div style="font-size:12px;font-weight:700;color:var(--ink);">건폐율 ${bcrMax > 0 ? `${bcrMax}% 이하` : '확인 필요'} · 용적률 ${farMax > 0 ? `${farMax}% 이하` : '확인 필요'}</div>
+                  <div class="ord-note">※ 서울시 도시계획조례 기준 법정 상한 · 건축물대장 실측치 및 지구단위계획 별도 확인</div>
+                </div>
+              </div>`
           : ordRefLabel
             ? `<div class="land-density">
                 <div class="sec-sub-label">건축 밀도 · 조례 참고</div>
@@ -154,20 +164,29 @@ export function renderLandSlide(
         </div>`
       : '';
 
-  const rightHtml = `<div class="land-right">
+  const rightHtml = isBlindLand
+    ? `<div class="land-right" style="justify-content:center;">
+        <div class="cad-map-box" style="display:flex;align-items:center;justify-content:center;padding:24px;background:var(--tint);border:1px solid var(--line);">
+          <div style="text-align:center;color:var(--body);font-size:13px;line-height:1.6;">
+            <strong style="display:block;color:var(--ink);font-size:14.5px;margin-bottom:6px;">상세 위치 · 지적도 비공개</strong>
+            지번과 필지 경계선이 표시된 지적도는 비밀유지계약 체결 후 별도 안내합니다.
+          </div>
+        </div>
+      </div>`
+    : `<div class="land-right">
     <div class="cad-map-box">
       ${
         cadUri
-          ? `<img src="${esc(cadUri)}" alt="다필지 지적도" />
+          ? `<img src="${esc(cadUri)}" alt="${nativeLotBadge.includes('외 ') ? '다필지 지적도' : '본건 지적도'}" />
              <div class="cad-pin" style="left:${badgeLeftPct.toFixed(1)}%;top:${badgeTopPct.toFixed(1)}%;">본건</div>
              ${nativeLotBadge && nativeLotBadge.length <= 24 ? `<div class="cad-lot-pill" style="left:${badgeLeftPct.toFixed(1)}%;top:${Math.min(88, badgeTopPct + 6.5).toFixed(1)}%;">${esc(nativeLotBadge)}</div>` : ''}
              ${!data.enrichment?.cadastralMapImage && !data.body?.cadastralImage ? '<div style="position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.92);border:1px solid var(--line);border-radius:4px;padding:3px 8px;font-size:10.5px;font-weight:700;color:var(--ink2);">위치 모식도 · 공적 지적도 원문은 실사 단계에서 확인</div>' : ''}
              ${calloutHtml}`
-          : `<div class="photo-empty">※ 용도지역 개념도 (공적 지적도 원문 실사 확인 필요)</div>`
+          : `<div class="photo-empty">지적도는 비밀유지계약 체결 후 제공합니다.</div>`
       }
     </div>
     ${
-      legend.length > 0
+      cadUri && legend.length > 0
         ? `<div class="cad-legend">
             ${legend
               .slice(0, 5)

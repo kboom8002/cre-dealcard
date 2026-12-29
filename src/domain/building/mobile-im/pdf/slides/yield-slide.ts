@@ -284,7 +284,6 @@ export function renderYieldSlide(
 
   const gfaPy = gfaSqm > 0 ? Math.round((gfaSqm / SQM_RATIO) * 100) / 100 : 0;
   const landPy = landSqm > 0 ? Math.round((landSqm / SQM_RATIO) * 100) / 100 : 0;
-  const rawLandPy = landSqm > 0 ? landSqm / SQM_RATIO : 0;
   const gfaPerPyMan = gfaPy > 0 && askingPrice > 0 ? Math.round(askingPrice / 10_000 / gfaPy) : 0;
   const landPerPyMan = landPy > 0 && askingPrice > 0 ? Math.round(askingPrice / 10_000 / landPy) : 0;
 
@@ -409,7 +408,7 @@ export function renderYieldSlide(
           : isInstitutionalPrimeOffice
             ? '매매가 대비 임대수익률 (임대료 기준 · 운영비 차감 전)'
             : capAsIs > 0
-              ? '현행 임대수익률 (매매가−보증금 대비)'
+              ? '실투자 수익률'
               : '기대수익률 (임대 전환 가정)';
   const isGenuineVacantHtml =
     isAllVacantNoDeposit &&
@@ -667,7 +666,7 @@ export function renderYieldSlide(
     isFullyVacant: isAllVacantNoDeposit,
     isSyntheticSample: Boolean(data.isSyntheticSample) || data.landPriceHistory?.source === 'synthetic_sample',
   });
-  const netLandPerPyMan = rawLandPy > 0 && netAsIs > 0 ? Math.round(netAsIs / 10_000 / rawLandPy) : landPerPyMan;
+  const netLandPerPyMan = landPy > 0 && netAsIs > 0 ? Math.round(netAsIs / 10_000 / landPy) : landPerPyMan;
   const kpiBoxesHtml = `<div class="yld-land-kpis">
       <div class="yl-box neutral">
         <span>${esc(yieldLabels.askingLandUnitLabel)}</span>
@@ -734,6 +733,8 @@ export function renderYieldSlide(
                 ? esc(yieldLabels.vacantFallbackHeadline)
                 : isAskingPriceMissing
                   ? `매매 희망가 협의(미정) · 승계 보증금 ${depEokBandHtml} 원`
+                  : hasRoneData && data.isBlind
+                    ? `승계 보증금 ${totalDeposit > 0 ? fmtEok(totalDeposit) : '0원'} · 보증금 차감 매입가 ${netEokBandHtml}`
                   : hasRoneData && netLandPerPyMan > 0
                     ? `${isV25Yield ? '보증금 승계 토지' : '보증금 차감 토지'} ${netLandDisp} · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
                     : `초기 지급액 ${netEokBandHtml} (매매가 ${askEokBandHtml} − 보증금 ${depEokBandHtml})`
@@ -743,8 +744,12 @@ export function renderYieldSlide(
                 ? (askingPrice > 0
                     ? `보증금 0원 기준 매매가 ${askEokBandHtml} 원 투입 · 기대 임대료 별도 산정`
                     : '보증금 0원 기준 매매가 전액 투입 · 기대 임대료 별도 산정')
+                : hasRoneData && data.isBlind
+                  ? `최근 ${ronePts.length}년 중 ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역 · 정밀 단가는 NDA 체결 후 안내`
                 : hasRoneData
-                  ? '확정 임대차 현금흐름과 공시지가·인근 실거래 추이를 함께 검토'
+                  ? Number(data.expiredLeaseCount ?? 0) > 0
+                    ? `입력된 임대차 자료 기준 (만기 경과 ${Number(data.expiredLeaseCount)}건 갱신 여부 및 계약서 실사 확인 필요)`
+                    : '입력된 임대차 자료 기준 현금흐름과 공시지가 추이를 함께 검토'
                   : `※ 보증금 ${depEokBandHtml} 원은 향후 반환의무가 존속하는 승계 채무 (취득세·금융비용 별도)`
             }</div>
           </div>
@@ -789,8 +794,8 @@ export function renderYieldSlide(
   const footNote = isAllVacantNoDeposit
     ? '※ 현행 전 층 공실 기준(승계 보증금 0원)이며, 신규 임대 조건 및 운영비·제세공과금은 실사 후 별도 산정합니다.'
     : capStab > 0
-      ? '※ 보증금 승계 가정. 임대수익률은 운영비 차감 전(제세공과금 포함) 기준, 기대수익률은 공실·자가사용 임대 전환 가정치입니다.'
-      : '※ 보증금 승계 가정. 임대수익률은 운영비 차감 전 기준입니다(제세공과금·금융비용 별도).';
+      ? '※ 보증금 승계 가정. 실투자 수익률은 운영비·제세공과금·금융비용 차감 전 기준, 기대수익률은 공실·자가사용 임대 전환 가정치입니다.'
+      : '※ 보증금 승계 가정. 실투자 수익률은 운영비·제세공과금·금융비용 차감 전 기준입니다.';
 
   const effectiveKicker =
     !hasRoneData && !hasLphData && (!kicker || kicker === 'YIELD & VALUATION')

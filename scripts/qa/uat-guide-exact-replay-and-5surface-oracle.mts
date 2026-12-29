@@ -678,12 +678,38 @@ async function main() {
       const imWsId = handoffJson?.canonicalId || handoffJson?.workspaceItemId || handoffJson?.im?.canonicalId || imBuildingId;
       if (imBuildingId) createdBuildingIds.add(imBuildingId);
 
-      // Upload synthetic exterior photo
-      const jpegBuf = await sharp({
-        create: { width: 960, height: 720, channels: 3, background: { r: 35, g: 64, b: 102 } },
-      })
-        .jpeg({ quality: 88 })
-        .toBuffer();
+      // Upload high-variance synthetic exterior facade photo (window grid, floor bands, signage band)
+      const facadeSvg = Buffer.from(`
+        <svg width="960" height="720" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#87b5e5"/>
+              <stop offset="100%" stop-color="#dcebfa"/>
+            </linearGradient>
+          </defs>
+          <rect width="960" height="720" fill="url(#sky)"/>
+          <rect x="0" y="610" width="960" height="110" fill="#4b5563"/>
+          <rect x="190" y="80" width="580" height="540" fill="#d6d3cd" stroke="#374151" stroke-width="6"/>
+          <rect x="190" y="80" width="580" height="28" fill="#334155"/>
+          <rect x="220" y="130" width="110" height="90" fill="#1e3a5f" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="355" y="130" width="110" height="90" fill="#254c7a" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="490" y="130" width="110" height="90" fill="#1e3a5f" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="625" y="130" width="110" height="90" fill="#2c5c8f" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="220" y="250" width="110" height="90" fill="#2c5c8f" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="355" y="250" width="110" height="90" fill="#1e3a5f" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="490" y="250" width="110" height="90" fill="#254c7a" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="625" y="250" width="110" height="90" fill="#1e3a5f" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="220" y="370" width="245" height="90" fill="#1e3a5f" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="490" y="370" width="245" height="90" fill="#254c7a" stroke="#f8fafc" stroke-width="4"/>
+          <rect x="190" y="485" width="580" height="36" fill="#991b1b"/>
+          <text x="480" y="510" font-family="sans-serif" font-size="22" font-weight="700" fill="#fef3c7" text-anchor="middle">CAFE SIGNAGE · FACADE 1F</text>
+          <rect x="220" y="535" width="160" height="85" fill="#111827" stroke="#e5e7eb" stroke-width="4"/>
+          <rect x="405" y="535" width="330" height="85" fill="#0f172a" stroke="#e5e7eb" stroke-width="4"/>
+          <rect x="0" y="560" width="190" height="60" fill="#166534"/>
+          <rect x="770" y="540" width="190" height="80" fill="#15803d"/>
+        </svg>
+      `);
+      const jpegBuf = await sharp(facadeSvg).jpeg({ quality: 90 }).toBuffer();
       const uploadRes = await page.request.post(`${BASE}/api/broker/im/upload-photo`, {
         multipart: {
           buildingId: imBuildingId,
@@ -1030,14 +1056,35 @@ async function main() {
       if (blindPptxBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-dong-only-blind-im.pptx"), blindPptxBuf);
       if (blindPdfBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-dong-only-blind-im.pdf"), blindPdfBuf);
 
-      const blindPptxText = blindPptxBuf.length > 100
-        ? extractPptxSlidesPlainText(blindPptxBuf).map((s) => s.text).join(" ")
-        : "";
-      const blindPdfText = blindPdfBuf.length > 100
-        ? (await extractPdfPagesText(blindPdfBuf)).extractedPages.join(" ").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, " ")
-        : "";
+      const blindPptxSlides = blindPptxBuf.length > 100 ? extractPptxSlidesPlainText(blindPptxBuf) : [];
+      const blindPptxText = blindPptxSlides.map((s) => `[Slide ${s.slideNum}] ${s.text}`).join("\n");
+      const blindPdfExtracted =
+        blindPdfBuf.length > 100 ? await extractPdfPagesText(blindPdfBuf) : { extractedPages: [] as string[], pageCount: 0 };
+      const blindPdfPages = blindPdfExtracted.extractedPages.map((t, i) => ({
+        pageNum: i + 1,
+        text: t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, " ").replace(/\s+/g, " ").trim(),
+      }));
+      const blindPdfText = blindPdfPages.map((p) => `[Page ${p.pageNum}] ${p.text}`).join("\n");
       const blindPptxLeaks = blindTokensToBlock.filter((tok) => blindPptxText.toLowerCase().includes(tok.toLowerCase()));
       const blindPdfLeaks = blindTokensToBlock.filter((tok) => blindPdfText.toLowerCase().includes(tok.toLowerCase()));
+
+      const countPptxImages = (buf: Buffer): number => {
+        if (buf.length <= 100) return 0;
+        const zip = new AdmZip(buf);
+        return zip
+          .getEntries()
+          .filter((e) => /^ppt\/media\/.+\.(?:jpe?g|png|webp)$/i.test(e.entryName) && !e.isDirectory).length;
+      };
+      const detailedPptxMediaCount = countPptxImages(pptxBuf);
+      const blindPptxMediaCount = countPptxImages(blindPptxBuf);
+      const pptxRentRollSlide = pptxSlides.find((s) => /임대차/.test(s.text) && s.slideNum >= 5)?.text || "";
+      const pdfRentRollPage = pdfPages.find((p) => /임대차/.test(p.text) && p.pageNum >= 5)?.text || "";
+      const pptxGallerySlide = pptxSlides.find((s) => s.slideNum === 8 || /현장 사진|외관·건물/.test(s.text))?.text || "";
+      const pptxOverviewSlide = pptxSlides.find((s) => s.slideNum === 3 || /건축물 개요/.test(s.text))?.text || "";
+      const pptxLandSlide = pptxSlides.find((s) => s.slideNum === 5 || /토지이용계획/.test(s.text))?.text || "";
+      const pdfLandPage = pdfPages.find((p) => p.pageNum === 5 || /토지이용계획/.test(p.text))?.text || "";
+      const allDetailedText = `${webImDetailed.text}\n${pptxFullText}\n${pdfFullText}`;
+      const allBlindText = `${webImBlind.text}\n${blindPptxText}\n${blindPdfText}`;
 
       const crossOracle = {
         handoffMs,
@@ -1056,27 +1103,49 @@ async function main() {
         pptxSlideCount: pptxSlides.length,
         pptxSlide2Net291: pptxSummarySlide.includes("2.91%"),
         pptxSlide2Rf287: pptxSummarySlide.includes("2.87%"),
+        pptxSlide2ExactAreas: pptxSummarySlide.includes("426.11㎡") && pptxSummarySlide.includes("137.20㎡") && !pptxSummarySlide.includes("426.1㎡"),
         pptxNo269Anywhere: !pptxFullText.includes("2.69%"),
         pptxNo426_4Anywhere: !pptxFullText.includes("426.4"),
         pptxNoSellerPhone: !pptxFullText.includes("02-555-0198"),
         pptxYieldHas283: pptxYieldSlide.includes("2.83%"),
         pptxYieldHas291: pptxYieldSlide.includes("2.91%"),
         pptxYieldHas287: pptxYieldSlide.includes("2.87%"),
+        pptxYieldDenominatorMatch: pptxYieldSlide.includes("1억 8,554만") && pptxYieldSlide.includes("1억 8,024만"),
         pptxYieldZeroMissingRent: !/미입력\s*1건/.test(pptxYieldSlide),
+        pptxRentRollExpiryNoDoubleCount: !/2027년\s*4건/.test(pptxRentRollSlide),
+        pptxRentRollDecimals: pptxRentRollSlide.includes("123.5") && pptxRentRollSlide.includes("1,940.5"),
+        pptxOverviewNoElevator2019: pptxOverviewSlide.includes("승강기 없음") && pptxOverviewSlide.includes("2019.05.30"),
+        pptxNoStatutoryMislabeledAsRegister: !/건축물대장\s*현황/.test(`${pptxOverviewSlide} ${pptxLandSlide}`),
+        pptxGalleryZeroElevatorAging: !/승강기\s*노후도/.test(pptxGallerySlide),
         pdfStatus: pdfRes.status(),
         pdfPageCount: pdfPages.length,
         pdfPage2Net291: pdfSummaryPage.includes("2.91%"),
         pdfPage2Rf287: pdfSummaryPage.includes("2.87%"),
+        pdfPage2HasSqm: pdfSummaryPage.includes("㎡") && !pdfSummaryPage.includes("426.1㎡"),
         pdfNo269Anywhere: !pdfFullText.includes("2.69%"),
         pdfNo426_4Anywhere: !pdfFullText.includes("426.4"),
         pdfNoSellerPhone: !pdfFullText.includes("02-555-0198"),
         pdfYieldHas283: pdfYieldPage.includes("2.83%"),
         pdfYieldHas291: pdfYieldPage.includes("2.91%"),
         pdfYieldHas287: pdfYieldPage.includes("2.87%"),
+        pdfYieldUsesNetYieldLabel: pdfYieldPage.includes("실투자 수익률") && !pdfYieldPage.includes("현행 임대수익률"),
+        pdfYieldDenominatorMatch: pdfYieldPage.includes("1억 8,554만") && pdfYieldPage.includes("1억 8,024만"),
         pdfYieldZeroMissingRent: !/미입력\s*1건|5\/6\s*확인/.test(pdfFullText),
+        pdfRentRollExpiryNoDoubleCount: !/2027년\s*4건/.test(pdfRentRollPage),
+        pdfRentRollDecimals: pdfRentRollPage.includes("123.5") && pdfRentRollPage.includes("1,940.5"),
+        pdfNoStatutoryMislabeledAsRegister: !/건축물대장\s*현황/.test(pdfLandPage),
         pdfConstitutionMoneyClean: !/74\.8억|2\.20억|2\.18억|1\.86억\/평/.test(pdfFullText),
+        detailedProseClean: !/\(\(|\)\)|\(동교동\)|무상임대\s*조건을\s*반영하면\s*렌트프리\s*반영|농협경제지주\s*온라인사업부/.test(allDetailedText),
+        noMergedSinchonStation: !/신촌역\s*\(\s*2호선\s*·\s*경의중앙선\s*\)/.test(allDetailedText),
         blindWebImLeaks: webImBlind.leaks,
-        blindWebImProseClean: !/약\s*100~빌딩|약\s*50~100평\s*미만|노선\s*환승\s*·\s*빌딩/.test(webImBlind.text),
+        blindWebImProseClean: !/약\s*100~빌딩|약\s*50~100평\s*미만|노선\s*환승\s*·\s*빌딩|410~440㎡|500세대\s*이상/.test(allBlindText),
+        blindZeroNetLandUnitPrice: !/보증금\s*차감\s*토지\s*1억\s*8,02/.test(allBlindText),
+        blindWebImZeroTenantSectorBleed: !/스튜디오|의원/.test(webImBlind.text.match(/임대차\s*현황[\s\S]{0,1200}/)?.[0] || ""),
+        blindWebImKeepsMergedScope: /통합/.test(webImBlind.text),
+        blindDocNoSuffixB: /-B\b/.test(blindPptxText) && /-B\b/.test(blindPdfText),
+        detailedPptxMediaCount,
+        blindPptxMediaCount,
+        blindStrippedExteriorPhotos: detailedPptxMediaCount > blindPptxMediaCount,
         blindPptxStatus: blindPptxRes.status(),
         blindPdfStatus: blindPdfRes.status(),
         blindPptxLeaks,
@@ -1088,9 +1157,13 @@ async function main() {
       surfaceExtracts.surface5_pdfDetailedPages = pdfPages;
       surfaceExtracts.surface3b_4b_5b_dongOnlyBlind = {
         webImLeaks: webImBlind.leaks,
-        webImTextExcerpt: webImBlind.text.slice(0, 1200),
+        webImText: webImBlind.text,
+        pptxSlides: blindPptxSlides,
         pptxLeaks: blindPptxLeaks,
+        pdfPages: blindPdfPages,
         pdfLeaks: blindPdfLeaks,
+        detailedPptxMediaCount,
+        blindPptxMediaCount,
       };
       surfaceExtracts.crossSurfaceOracleVerdict = crossOracle;
 
@@ -1107,26 +1180,47 @@ async function main() {
         crossOracle.webImNet291 &&
         crossOracle.pptxStatus === 200 &&
         crossOracle.pptxSlide2Net291 &&
+        crossOracle.pptxSlide2Rf287 &&
+        crossOracle.pptxSlide2ExactAreas &&
         crossOracle.pptxNo269Anywhere &&
         crossOracle.pptxNo426_4Anywhere &&
         crossOracle.pptxNoSellerPhone &&
         crossOracle.pptxYieldHas283 &&
         crossOracle.pptxYieldHas291 &&
         crossOracle.pptxYieldHas287 &&
+        crossOracle.pptxYieldDenominatorMatch &&
         crossOracle.pptxYieldZeroMissingRent &&
+        crossOracle.pptxRentRollExpiryNoDoubleCount &&
+        crossOracle.pptxRentRollDecimals &&
+        crossOracle.pptxOverviewNoElevator2019 &&
+        crossOracle.pptxNoStatutoryMislabeledAsRegister &&
+        crossOracle.pptxGalleryZeroElevatorAging &&
         crossOracle.pdfStatus === 200 &&
         crossOracle.pdfConstitutionMoneyClean &&
-        crossOracle.blindWebImProseClean &&
         crossOracle.pdfPage2Net291 &&
         crossOracle.pdfPage2Rf287 &&
+        crossOracle.pdfPage2HasSqm &&
         crossOracle.pdfNo269Anywhere &&
         crossOracle.pdfNo426_4Anywhere &&
         crossOracle.pdfNoSellerPhone &&
         crossOracle.pdfYieldHas283 &&
         crossOracle.pdfYieldHas291 &&
         crossOracle.pdfYieldHas287 &&
+        crossOracle.pdfYieldUsesNetYieldLabel &&
+        crossOracle.pdfYieldDenominatorMatch &&
         crossOracle.pdfYieldZeroMissingRent &&
+        crossOracle.pdfRentRollExpiryNoDoubleCount &&
+        crossOracle.pdfRentRollDecimals &&
+        crossOracle.pdfNoStatutoryMislabeledAsRegister &&
+        crossOracle.detailedProseClean &&
+        crossOracle.noMergedSinchonStation &&
         crossOracle.blindWebImLeaks.length === 0 &&
+        crossOracle.blindWebImProseClean &&
+        crossOracle.blindZeroNetLandUnitPrice &&
+        crossOracle.blindWebImZeroTenantSectorBleed &&
+        crossOracle.blindWebImKeepsMergedScope &&
+        crossOracle.blindDocNoSuffixB &&
+        crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&
         crossOracle.blindPdfStatus === 200 &&
         crossOracle.blindPptxLeaks.length === 0 &&
@@ -1408,11 +1502,21 @@ async function main() {
       `## Surface 5a · 다운로드 PDF 전 페이지 추출 텍스트 (${s5.length}면)`,
       ...s5.map((pg) => `### PDF Page ${pg.pageNum}\n\`\`\`text\n${pg.text}\n\`\`\``),
       ``,
-      `## Surface 3b/4b/5b · \`동까지만 비공개\` 재발행 후 동일 고객 링크 · PPTX · PDF 누출 검사`,
-      `- Web IM 누출: \`${JSON.stringify(sBlind.webImLeaks ?? [])}\` | PPTX 누출: \`${JSON.stringify(sBlind.pptxLeaks ?? [])}\` | PDF 누출: \`${JSON.stringify(sBlind.pdfLeaks ?? [])}\``,
+      `## Surface 3b · \`동까지만 비공개\` 승인 Web IM (전체 원문)`,
+      `- Web IM 누출: \`${JSON.stringify(sBlind.webImLeaks ?? [])}\` | PPTX 누출: \`${JSON.stringify(sBlind.pptxLeaks ?? [])}\` | PDF 누출: \`${JSON.stringify(sBlind.pdfLeaks ?? [])}\` | PPTX 미디어 수(상세/비공개): \`${sBlind.detailedPptxMediaCount ?? 0} / ${sBlind.blindPptxMediaCount ?? 0}\``,
       "```text",
-      sBlind.webImTextExcerpt ?? "",
+      sBlind.webImText ?? "",
       "```",
+      ``,
+      `## Surface 4b · \`동까지만 비공개\` PPTX 전 슬라이드 추출 텍스트 (${(sBlind.pptxSlides ?? []).length}면)`,
+      ...((sBlind.pptxSlides ?? []) as Array<{ slideNum: number; text: string }>).map(
+        (sl) => `### Blind PPTX Slide ${sl.slideNum}\n\`\`\`text\n${sl.text}\n\`\`\``
+      ),
+      ``,
+      `## Surface 5b · \`동까지만 비공개\` PDF 전 페이지 추출 텍스트 (${(sBlind.pdfPages ?? []).length}면)`,
+      ...((sBlind.pdfPages ?? []) as Array<{ pageNum: number; text: string }>).map(
+        (pg) => `### Blind PDF Page ${pg.pageNum}\n\`\`\`text\n${pg.text}\n\`\`\``
+      ),
       ``,
       `## 부록 · 부동산뉴스 인라인 부제 수정 · 3연속 편집 무충돌(409=0) · %p 비교 기준 검증`,
       `- 허위 수치 불일치 배너: \`${nlSurf.hasFalseDivergenceBanner}\` | 부제 인라인 입력창 활성: \`${nlSurf.subtitleInlineInputOpened}\` | 409 발생 건수: \`${nlSurf.new409Count}\` | 새로고침 후 3항목 보존: \`${Boolean(nlSurf.afterReloadProbe?.persistedSubtitle && nlSurf.afterReloadProbe?.persistedTitle && nlSurf.afterReloadProbe?.persistedBody)}\``,

@@ -1255,11 +1255,17 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       });
     }
 
+    const canonLandPyForNet =
+      landAreaSqm > 0
+        ? Math.round((landAreaSqm / SQM_RATIO) * 100) / 100
+        : 0;
     const netLandPyeongPrice =
-      landAreaSqm > 0 && netInvestment > 0 ? (netInvestment / landAreaSqm) * SQM_RATIO : 0;
+      canonLandPyForNet > 0 && netInvestment > 0 ? Math.round(netInvestment / canonLandPyForNet) : 0;
     const gfaSqmVal = Number(d.gfaSqm ?? d.totalGrossAreaSqm ?? d.ssot?.total_gross_area_sqm ?? 0);
+    const canonGfaPyForStrip =
+      gfaSqmVal > 0 ? Math.round((gfaSqmVal / SQM_RATIO) * 100) / 100 : 0;
     const gfaPyeongPrice =
-      gfaSqmVal > 0 && askingPrice > 0 ? (askingPrice / gfaSqmVal) * SQM_RATIO : 0;
+      canonGfaPyForStrip > 0 && askingPrice > 0 ? Math.round(askingPrice / canonGfaPyForStrip) : 0;
 
     const isEmptyRentNoDepBand = annualRent <= 0 && totalDeposit <= 0 && !hasTrueStabilized;
     const rightBandLabels = buildYieldSharedLabels({ hasRoneSeries, isFullyVacant: isEmptyRentNoDepBand });
@@ -1274,8 +1280,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
     if (roneSeries && roneSeries.points.length >= 2) {
       const bandLast5 = roneSeries.points.slice(-5);
       const posCount = bandLast5.filter((p) => p.ratePct > 0).length;
-      const unitCompare =
-        netLandPyeongPrice > 0
+      const unitCompare = d.isBlind
+        ? `승계 보증금 ${fmtManwon(totalDeposit)} · 보증금 차감 매입가 ${fmtManwon(netInvestment)}`
+        : netLandPyeongPrice > 0
           ? `${isV25Deck ? '보증금 승계 토지' : '보증금 차감 토지'} ${fmtPyeongPrice(netLandPyeongPrice)}`
           : gfaPyeongPrice > 0
             ? `연면적 평당 ${fmtPyeongPrice(gfaPyeongPrice)}`
@@ -1284,11 +1291,17 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         posCount === bandLast5.length
           ? `최근 ${bandLast5.length}년 연속 지가 상승 권역`
           : `최근 ${bandLast5.length}년 중 ${posCount}개년 상승 권역`;
-      slide.addText(`${unitCompare} · ${trendLabel}`, {
+      slide.addText(d.isBlind ? unitCompare : `${unitCompare} · ${trendLabel}`, {
         x: rightBoxX, y: bandY + 0.34, w: rightBoxW, h: 0.28,
         fontFace: KR, fontSize: 12.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,
       });
-      slide.addText('확정 임대차 현금흐름과 공시지가·인근 실거래 추이를 함께 검토', {
+      const expiredCnt = Number(d.expiredLeaseCount ?? 0);
+      const bottomRightSub = d.isBlind
+        ? `최근 ${bandLast5.length}년 중 ${posCount}개년 지가 상승 권역 · 정밀 단가는 NDA 체결 후 안내`
+        : expiredCnt > 0
+          ? `입력된 임대차 자료 기준 (만기 경과 ${expiredCnt}건 갱신 여부 및 계약서 실사 확인 필요)`
+          : '입력된 임대차 자료 기준 현금흐름과 공시지가 추이를 함께 검토';
+      slide.addText(bottomRightSub, {
         x: rightBoxX, y: bandY + 0.62, w: rightBoxW, h: 0.24,
         fontFace: KR, fontSize: bandSubFs, bold: false, color: C.body, valign: 'middle', shrinkText: true, margin: 0,
       });

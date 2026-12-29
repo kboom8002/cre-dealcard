@@ -198,9 +198,10 @@ async function auditOneBuilding(params: {
     }
   }
 
-  // 헌법 §1: 중개인이 '동까지만 비공개'를 고른 IM은 Web IM과 PPTX 모두 지적도(필지 경계)를 노출하지 않는 것이 정답이다.
+  // 헌법 §1: 중개인이 '동까지만 비공개'를 고른 IM은 Web IM과 PPTX 모두 지적도(필지 경계) 및 외관 사진을 노출하지 않는 것이 정답이다.
   const docPolicy = extractImDisclosurePolicyFromBody(body);
   const expectCadastral = Boolean(expectedSpatial.pnu) && !docPolicy.hideAddressDetail;
+  const expectPhotos = bodyPhotos.length > 0 && !docPolicy.hideAddressDetail;
 
   // 3. Web IM (/im-lite/[buildingId]) Hydration
   const webIm: any = await fetchIMData(
@@ -291,14 +292,15 @@ async function auditOneBuilding(params: {
   }
 
   let hasCoverTitle = false;
-  let hasCoverPhoto = bodyPhotos.length === 0;
+  let hasCoverPhoto = false;
   let coverTitleText = "";
   let hasLocationMap = false;
+  let hasBlindLocationOverview = false;
   let hasCadastralImg = false;
   let sawLandSlide = false;
   let hasRentRollSlide = bodyRentRoll.length === 0;
   let hasRentRollPoison = false;
-  let hasGalleryPhotos = bodyPhotos.length === 0;
+  let hasGalleryPhotos = false;
   const galleryBadCaptions: string[] = [];
   const signCorruptions: string[] = [];
   let yieldChartSpanOk = true;
@@ -345,13 +347,12 @@ async function auditOneBuilding(params: {
         Boolean(coverTitleText) &&
         coverTitleText !== "상업용 빌딩" &&
         !hasInvertedCityOrder;
-      if (bodyPhotos.length > 0) {
-        hasCoverPhoto = imgs.some((fn) => (mediaDims.get(fn)?.w ?? 0) >= 400);
-      }
+      hasCoverPhoto = imgs.some((fn) => (mediaDims.get(fn)?.w ?? 0) >= 400);
     }
 
     if (/LOCATION|입지 및 교통/i.test(joined)) {
       hasLocationMap = imgs.some((fn) => (mediaDims.get(fn)?.w ?? 0) >= 800);
+      hasBlindLocationOverview = /AREA ACCESS OVERVIEW|교통\s*·\s*접근성\s*안내|비밀유지계약/.test(joined);
     }
 
     if (/LAND &|토지 정보 및 공법/i.test(joined)) {
@@ -388,13 +389,29 @@ async function auditOneBuilding(params: {
 
   checks.push({
     name: "PPTX 표지 (Cover title & photo)",
-    ok: hasCoverTitle && hasCoverPhoto,
-    detail: `title="${coverTitleText}", coverPhoto=${hasCoverPhoto}, slides=${rendered.slideCount}, size=${Math.round(rendered.fileSizeBytes / 1024)}KB`,
+    ok: hasCoverTitle && (expectPhotos ? hasCoverPhoto : docPolicy.hideAddressDetail ? !hasCoverPhoto : true),
+    detail: expectPhotos
+      ? `title="${coverTitleText}", coverPhoto=${hasCoverPhoto}, slides=${rendered.slideCount}, size=${Math.round(rendered.fileSizeBytes / 1024)}KB`
+      : docPolicy.hideAddressDetail
+        ? hasCoverPhoto
+          ? `LEAK: '동까지만 비공개' IM 표지에 외관 사진이 들어감(헌법 §1 위반) title="${coverTitleText}"`
+          : `title="${coverTitleText}", 동까지만 비공개 정책 — 표지 외관 사진 미삽입 확인(헌법 §1), slides=${rendered.slideCount}`
+        : `title="${coverTitleText}", coverPhoto=${hasCoverPhoto}, slides=${rendered.slideCount}, size=${Math.round(rendered.fileSizeBytes / 1024)}KB`,
   });
   checks.push({
     name: "PPTX 입지 지도 (Location map)",
-    ok: hasLocationMap,
-    detail: hasLocationMap ? "1120x840 static map + POI overlay embedded" : "MISSING map image on Location slide",
+    ok: docPolicy.hideAddressDetail
+      ? !hasLocationMap && hasBlindLocationOverview
+      : hasLocationMap,
+    detail: docPolicy.hideAddressDetail
+      ? hasLocationMap
+        ? "LEAK: '동까지만 비공개' IM 입지 슬라이드에 핀/상세 지도 래스터가 들어감(헌법 §1 위반)"
+        : hasBlindLocationOverview
+          ? "동까지만 비공개 정책 — 비식별 교통·접근성 안내 카드 확인(핀 지도 미삽입, 헌법 §1)"
+          : "MISSING blind AREA ACCESS OVERVIEW card on Location slide"
+      : hasLocationMap
+        ? "1120x840 static map + POI overlay embedded"
+        : "MISSING map image on Location slide",
   });
   checks.push({
     name: "PPTX 토지 지적도 (Cadastral PNG)",
@@ -416,8 +433,16 @@ async function auditOneBuilding(params: {
   });
   checks.push({
     name: "PPTX 사진 갤러리 (Photos & clean captions)",
-    ok: hasGalleryPhotos && galleryBadCaptions.length === 0,
-    detail: `photosEmbedded=${hasGalleryPhotos}, badCaptions=${JSON.stringify(galleryBadCaptions)}`,
+    ok:
+      galleryBadCaptions.length === 0 &&
+      (expectPhotos ? hasGalleryPhotos : docPolicy.hideAddressDetail ? !hasGalleryPhotos : true),
+    detail: expectPhotos
+      ? `photosEmbedded=${hasGalleryPhotos}, badCaptions=${JSON.stringify(galleryBadCaptions)}`
+      : docPolicy.hideAddressDetail
+        ? hasGalleryPhotos
+          ? `LEAK: '동까지만 비공개' IM 갤러리에 외관 사진이 들어감(헌법 §1 위반)`
+          : `동까지만 비공개 정책 — 외관 사진 미삽입 확인(헌법 §1), badCaptions=${JSON.stringify(galleryBadCaptions)}`
+        : `photosEmbedded=${hasGalleryPhotos}, badCaptions=${JSON.stringify(galleryBadCaptions)}`,
   });
   checks.push({
     name: "PPTX 차트·수치 기간 정합 & 부호 무결성 (Chart-KPI & Sign Honesty)",

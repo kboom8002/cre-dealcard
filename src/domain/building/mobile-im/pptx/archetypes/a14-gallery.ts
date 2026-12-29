@@ -115,7 +115,10 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
     L.head(slide, input.slideNum, 'SITE INSPECTION', '현장 실사 안내');
     const headerY = 1.46;
     const isBlindFb = Boolean(input.data?.isBlind);
-    const fbVm = buildGalleryFallbackViewModel({ isBlind: isBlindFb });
+    const fbVm = buildGalleryFallbackViewModel({
+      isBlind: isBlindFb,
+      elevatorCount: typeof input.data?.elevatorCount === 'number' ? input.data.elevatorCount : undefined,
+    });
     slide.addShape('rect', {
       x: fbMx, y: headerY, w: 0.92, h: 0.045,
       fill: { color: C.brass }, line: { color: C.brass, width: 0 },
@@ -400,7 +403,7 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
 
       let checkStartY = startY;
       if (rawSpecRows.length > 0) {
-        L.sub(slide, rightInfoX, startY, rightInfoW, '외관·물리 제원 요약');
+        L.sub(slide, rightInfoX, startY, rightInfoW, '외관·건물 개요 요약');
         const specRowH = 0.39;
         L.rows(slide, rightInfoX, startY + 0.34, rightInfoW, rawSpecRows, {
           labRatio: 0.29,
@@ -411,15 +414,28 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
       }
 
       const isOwnerPosture = /owner/i.test(String(input.data.posture || ''));
+      const noElevator =
+        input.data.elevatorCount === 0 ||
+        rawSpecRows.some((r) => /승강기/.test(String(r?.[0] ?? '')) && /없음|^0/.test(String(r?.[1] ?? '')));
       const checkpoints = isOwnerPosture
         ? [
             ['01  전면 가시성 · 출입 동선', '주출입구 로비 동선, 기업 사인물 설치 위치 및 방문객 진입 여건 확인'],
-            ['02  주차장 진·출입 및 설비', '자주식·기계식 주차 실제 수용 차종, 승강기 운행 상태 및 공조 설비 점검'],
+            [
+              '02  주차장 진·출입 및 설비',
+              noElevator
+                ? '자주식·기계식 주차 실제 수용 차종, 계단실 동선 및 공조 설비 점검'
+                : '자주식·기계식 주차 실제 수용 차종, 승강기 운행 상태 및 공조 설비 점검',
+            ],
             ['03  전 층 명도 · 인테리어 상태', '잔금일 전 층 인도 일정, 천장고·바닥 하중 및 원상복구 범위 현장 대조'],
           ]
         : [
             ['01  1층 전면 가시성 · 접도', '전면 도로 보행 유동 동선, 1층 상가 전면 폭 및 간판 노출 각도 확인'],
-            ['02  외벽 · 공용부 유지관리', '외장재 마감 상태, 로비·계단실·승강기 노후도 및 최근 수선 이력 점검'],
+            [
+              '02  외벽 · 공용부 유지관리',
+              noElevator
+                ? '외장재 마감 상태, 출입구·계단실 공용부 상태 및 최근 수선 이력 점검 (입력 자료상 승강기 없음)'
+                : '외장재 마감 상태, 로비·계단실·승강기 노후도 및 최근 수선 이력 점검',
+            ],
             ['03  임차 업종 · 주차 운영', '층별 실제 영업 현황, 주차 대수 배분 및 추가 시설 투자(CAPEX) 필요 여부'],
           ];
 
