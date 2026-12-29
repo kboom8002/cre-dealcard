@@ -62,7 +62,12 @@ export function LiveDealCardPreviewCard({
   const displayDesc = cleanBlindPoints([rawDesc])[0] || "AI가 분석한 상업용 부동산 투자 기회";
   const safeRegionLabel = cleanBlindPoints([areaSignal || "주요 권역"])[0] || "주요 권역";
   const safeAssetLabel = cleanBlindPoints([assetType || "상업용 매물"])[0] || "상업용 매물";
-  const safePriceLabel = cleanBlindPoints([priceBand || "가격 협의"])[0] || "가격 협의";
+  const isPriceMissing = !priceBand?.trim();
+  const safePriceLabel = isPriceMissing
+    ? isPublished
+      ? "가격 협의"
+      : "가격 입력 필요"
+    : cleanBlindPoints([priceBand!])[0] || "가격 협의";
 
   // Kakao SDK 초기화
   useEffect(() => {
@@ -238,7 +243,12 @@ export function LiveDealCardPreviewCard({
                   </span>
                 </div>
                 <div className="flex items-center justify-center p-3 text-center">
-                  <span className="text-base sm:text-lg font-extrabold text-amber-400 break-keep tabular-nums">
+                  <span
+                    data-price-missing={isPriceMissing && !isPublished ? "true" : undefined}
+                    className={`text-base sm:text-lg font-extrabold break-keep tabular-nums ${
+                      isPriceMissing && !isPublished ? "text-rose-200" : "text-amber-400"
+                    }`}
+                  >
                     {safePriceLabel}
                   </span>
                 </div>

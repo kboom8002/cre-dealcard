@@ -193,7 +193,7 @@ export function evaluateDealCardConfidence(input: {
   const nonEmptyPoints = (input.points ?? []).filter((p) => String(p ?? "").trim().length >= 4);
 
   const missingPrice =
-    !priceStr || priceStr === "-" || priceStr === "—" || /가격\s*협의|미정|확인\s*중|미입력/.test(priceStr);
+    !priceStr || priceStr === "-" || priceStr === "—" || /가격\s*협의|미정|확인\s*중|미입력|입력\s*필요/.test(priceStr);
   const missingArea =
     !areaStr || areaStr === "-" || areaStr === "—" || /규모\s*상세확인|면적\s*확인\s*중|미확인/.test(areaStr);
 

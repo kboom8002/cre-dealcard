@@ -9,6 +9,10 @@ import {
   isNonLeasableLeaseRow,
   resolveLeaseOccupancy,
 } from "@/domain/building/mobile-im/lease-vacancy";
+import {
+  resolveEffectiveRentRollStatus,
+  summarizeRentRollContracts,
+} from "@/lib/rent-roll/summarize-contracts";
 import { isRealProductionRuntime } from "@/lib/env";
 import { stripHeavyBase64ForDb } from "@/lib/supabase/jsonb-diet";
 import { assertPublishable } from "@/lib/legal/publish-gate";
@@ -126,14 +130,23 @@ export function computeGrossYieldPct(
 }
 
 function toLeaseVacancyCandidate(r: Record<string, any>): Record<string, any> {
+  const effectiveStatus = resolveEffectiveRentRollStatus(r);
   const explicitState =
     r.lease_state ??
     r.leaseState ??
-    (r.status === "vacant"
+    (effectiveStatus === "vacant"
       ? "공실"
-      : r.status === "owner"
+      : effectiveStatus === "owner"
       ? "자가사용"
-      : r.status === "occupied"
+      : effectiveStatus === "merged_contract"
+      ? "통합계약"
+      : effectiveStatus === "jeonse"
+      ? "전세"
+      : effectiveStatus === "free"
+      ? "무상임대"
+      : effectiveStatus === "unconfirmed"
+      ? "미확인"
+      : effectiveStatus === "occupied"
       ? "임대중"
       : undefined);
   const rawEnd = String(r.lease_end ?? r.contract_end ?? r.leaseExpiry ?? r.lease_expiry ?? "").trim();
@@ -358,27 +371,29 @@ export async function handlePatchWorkspaceImUpsert(
     (photosTouched && incomingRealPhotos.length === 0);
 
   const rawRentRoll = Array.isArray(imItem.rentRoll) ? imItem.rentRoll : [];
-  let monthlyRentTotalManwon = 0;
-  let totalDepositManwon = 0;
+  const rrContractSummary = summarizeRentRollContracts(rawRentRoll);
   let vacantCount = 0;
   let leasableCount = 0;
   for (const r of rawRentRoll) {
     if (!r || typeof r !== "object") continue;
     const candidate = toLeaseVacancyCandidate(r);
     if (isNonLeasableLeaseRow(candidate)) continue;
-    const occupancy = resolveLeaseOccupancy(candidate);
-    if (occupancy === "공실") {
+    const effStatus = resolveEffectiveRentRollStatus(r);
+    if (effStatus === "vacant") {
       leasableCount++;
       vacantCount++;
-    } else if (occupancy === "임대중") {
+    } else if (
+      effStatus === "occupied" ||
+      effStatus === "jeonse" ||
+      effStatus === "merged_contract" ||
+      effStatus === "free"
+    ) {
       leasableCount++;
-      totalDepositManwon += Number(r?.depositManwon ?? r?.deposit_manwon ?? 0);
-      monthlyRentTotalManwon += Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
     }
-    // Rule 76: 자가사용('자가사용')은 공실 분모(leasableCount) 및 임대료 합계에서 모두 제외
+    // Rule 76: 자가사용('자가사용') 및 미확인('unconfirmed')은 공실 분모에서 제외
   }
-  totalDepositManwon = Math.round(totalDepositManwon * 10) / 10;
-  monthlyRentTotalManwon = Math.round(monthlyRentTotalManwon * 10) / 10;
+  const totalDepositManwon = Math.round(rrContractSummary.totalDepositManwon * 10) / 10;
+  const monthlyRentTotalManwon = Math.round(rrContractSummary.totalMonthlyRentManwon * 10) / 10;
   const vacancyPct =
     leasableCount > 0
       ? Number(((vacantCount / leasableCount) * 100).toFixed(1))
@@ -768,13 +783,19 @@ async function updateLegacyImDocumentAndBuilding(params: {
       ? imItem.rentRoll.map((r: any, idx: number) => {
           const prevFl = prevFloorLeases[idx] || {};
           const mergedCandidate = toLeaseVacancyCandidate({ ...prevFl, ...r });
+          const effectiveStatus = resolveEffectiveRentRollStatus(r);
           const isNonLeasable = isNonLeasableLeaseRow(mergedCandidate);
-          const occupancy = isNonLeasable ? "자가사용" : resolveLeaseOccupancy(mergedCandidate);
-          const isVac = !isNonLeasable && occupancy === "공실";
-          const isOwn = !isVac && (r?.status === "owner" || r?.lease_state === "자가사용" || r?.use === "자가사용" || r?.use === "자가" || occupancy === "자가사용");
-          const depMan = Number(r?.depositManwon ?? r?.deposit_manwon ?? prevFl.deposit_manwon ?? 0);
-          const rentMan = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? prevFl.rent_manwon ?? 0);
-          const mgmtMan = Number(r?.maintenanceManwon ?? r?.mgmt_fee_manwon ?? prevFl.mgmt_fee_manwon ?? 0);
+          const isVac = effectiveStatus === "vacant";
+          const isOwn = !isVac && effectiveStatus === "owner";
+          const isMerged = !isVac && !isOwn && effectiveStatus === "merged_contract";
+          const isJeonse = !isVac && !isOwn && !isMerged && effectiveStatus === "jeonse";
+          const isFree = !isVac && !isOwn && !isMerged && !isJeonse && effectiveStatus === "free";
+          const isUnconfirmed =
+            !isVac && !isOwn && !isMerged && !isJeonse && !isFree && effectiveStatus === "unconfirmed";
+          const zeroAmounts = isVac || isMerged || isFree || isUnconfirmed;
+          const depMan = zeroAmounts ? 0 : Number(r?.depositManwon ?? r?.deposit_manwon ?? prevFl.deposit_manwon ?? 0);
+          const rentMan = zeroAmounts || isJeonse ? 0 : Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? prevFl.rent_manwon ?? 0);
+          const mgmtMan = isVac || isMerged || isUnconfirmed ? 0 : Number(r?.maintenanceManwon ?? r?.mgmt_fee_manwon ?? prevFl.mgmt_fee_manwon ?? 0);
           const rawAreaM2 = Number(r?.areaSqm ?? r?.area_sqm ?? r?.area_m2 ?? prevFl.area_sqm ?? 0);
           const rawAreaPy = Number(r?.areaPyeong ?? r?.area_pyeong ?? 0);
           const areaM2 = rawAreaM2 > 0 && Math.abs(rawAreaM2 - 2.45) > 0.05 ? rawAreaM2 : rawAreaPy > 0 ? Math.round(pyeongToM2(rawAreaPy) * 100) / 100 : 0;
@@ -782,7 +803,10 @@ async function updateLegacyImDocumentAndBuilding(params: {
           const rawUseStr = String(r?.use || prevFl.use || prevFl.tenant_type || prevFl.tenant_name || "").trim();
           const slashParts = rawUseStr.split(/\s*\/\s*/).map((s) => s.trim()).filter(Boolean);
           const splitTenantType =
-            slashParts.length >= 2 ? slashParts[0] : rawUseStr || (isVac ? "공실" : isOwn ? "자가사용" : "임차인 미상");
+            slashParts.length >= 2
+              ? slashParts[0]
+              : rawUseStr ||
+                (isVac ? "공실" : isOwn ? "자가사용" : isUnconfirmed ? "미확인" : isFree ? "무상임대" : "임차인 미상");
           const splitTenantName =
             slashParts.length >= 2
               ? slashParts[0] === slashParts[1]
@@ -790,17 +814,53 @@ async function updateLegacyImDocumentAndBuilding(params: {
                 : slashParts.slice(1).join(" / ")
               : undefined;
           const explicitTenantName = String(r?.tenantName || r?.tenant_name || "").trim();
-          const resolvedTenantName = isVac ? "공실" : isOwn ? explicitTenantName || splitTenantName || "자가사용" : explicitTenantName || splitTenantName || prevFl.tenant_name || splitTenantType;
-          const resolvedTenantType = isVac ? "공실" : splitTenantType;
+          const resolvedTenantName = isVac
+            ? "공실"
+            : isOwn
+            ? explicitTenantName || splitTenantName || "자가사용"
+            : isUnconfirmed
+            ? explicitTenantName || "미확인"
+            : isFree
+            ? explicitTenantName || splitTenantName || "무상임대"
+            : explicitTenantName || splitTenantName || prevFl.tenant_name || splitTenantType;
+          const resolvedTenantType = isVac ? "공실" : isUnconfirmed ? "미확인" : splitTenantType;
           const rawFlStr = String(r?.floor || prevFl.floor || `${idx + 1}F`).trim();
           const roomNumMatch = rawFlStr.match(/^(B|지하\s*)?(\d{1,2})(\d{2})\s*호$/i);
           const normFloor = roomNumMatch ? (roomNumMatch[1] ? `B${parseInt(roomNumMatch[2], 10)}` : `${parseInt(roomNumMatch[2], 10)}F`) : rawFlStr;
           const normUnit = roomNumMatch ? `${roomNumMatch[1] ? "B" : ""}${roomNumMatch[2]}${roomNumMatch[3]}호` : String(r?.unit || r?.unit_label || prevFl.unit_label || "");
           const rowNote = r?.note !== undefined && String(r.note).trim().length > 0 ? String(r.note).trim() : prevFl.note;
           const contractGroupVal = String(r?.contract_group ?? r?.contractGroup ?? prevFl.contract_group ?? "").trim() || undefined;
+          const parentContractIdVal = String(r?.parent_contract_id ?? r?.parentContractId ?? prevFl.parent_contract_id ?? "").trim() || undefined;
           const isProxyVal = Boolean(r?.area_sqm_is_proxy ?? r?.areaSqmIsProxy ?? prevFl.area_sqm_is_proxy);
           const legalBasisVal = r?.legal_basis ?? r?.legalBasis ?? prevFl.legal_basis;
           const firstContractVal = String(r?.first_contract_date ?? r?.firstContractDate ?? prevFl.first_contract_date ?? "").trim() || undefined;
+          const rfMonthsVal = Number(
+            r?.rentFreeMonthsPerYear ??
+              r?.rentFreeMonths ??
+              r?.rent_free_months ??
+              prevFl.rent_free_months ??
+              prevFl.rentFreeMonths ??
+              0
+          );
+          const leaseStateLabel = isVac
+            ? "공실"
+            : isOwn
+            ? "자가사용"
+            : isMerged
+            ? "통합계약"
+            : isJeonse
+            ? "전세"
+            : isFree
+            ? "무상임대"
+            : isUnconfirmed
+            ? "미확인"
+            : isNonLeasable
+            ? "자가사용"
+            : "임대중";
+          const depositInputState = r?.depositInputState ?? r?.deposit_input_state;
+          const monthlyRentInputState = isJeonse
+            ? "entered"
+            : r?.monthlyRentInputState ?? r?.monthly_rent_input_state;
           return {
             ...prevFl,
             floor: normFloor,
@@ -808,20 +868,25 @@ async function updateLegacyImDocumentAndBuilding(params: {
             tenant_name: resolvedTenantName,
             tenant_type: resolvedTenantType,
             use: resolvedTenantType,
+            status: effectiveStatus,
             ...(areaM2 > 0 ? { area_sqm: areaM2, area_m2: areaM2, area_pyeong: Math.round(m2ToPyeong(areaM2) * 10) / 10 } : {}),
             ...(exclM2 > 0 ? { exclusive_area_sqm: exclM2 } : {}),
             ...(isProxyVal ? { area_sqm_is_proxy: true } : {}),
-            ...(contractGroupVal ? { contract_group: contractGroupVal } : {}),
+            ...(contractGroupVal ? { contract_group: contractGroupVal, contractGroup: contractGroupVal } : {}),
+            ...(parentContractIdVal ? { parent_contract_id: parentContractIdVal, parentContractId: parentContractIdVal } : {}),
             ...(legalBasisVal ? { legal_basis: legalBasisVal } : {}),
             ...(firstContractVal ? { first_contract_date: firstContractVal } : {}),
-            deposit_manwon: isVac ? 0 : depMan,
-            deposit_krw: isVac ? 0 : depMan * 10000,
-            rent_manwon: isVac ? 0 : rentMan,
-            rent_krw: isVac ? 0 : rentMan * 10000,
-            mgmt_fee_manwon: isVac ? 0 : mgmtMan,
-            lease_state: isVac ? "공실" : isOwn ? "자가사용" : "임대중",
+            ...(rfMonthsVal > 0 ? { rent_free_months: rfMonthsVal, rentFreeMonths: rfMonthsVal } : {}),
+            ...(depositInputState ? { deposit_input_state: depositInputState } : {}),
+            ...(monthlyRentInputState ? { monthly_rent_input_state: monthlyRentInputState } : {}),
+            deposit_manwon: depMan,
+            deposit_krw: depMan * 10000,
+            rent_manwon: rentMan,
+            rent_krw: rentMan * 10000,
+            mgmt_fee_manwon: mgmtMan,
+            lease_state: leaseStateLabel,
             is_vacant: isVac,
-            lease_end: String(r?.leaseExpiry || r?.lease_end || prevFl.lease_end || "-"),
+            lease_end: isVac || isUnconfirmed ? "-" : String(r?.leaseExpiry || r?.lease_end || prevFl.lease_end || "-"),
             ...(rowNote ? { note: rowNote, remark: rowNote } : {}),
             source: prevFl.source || "broker",
           };
@@ -976,8 +1041,19 @@ async function updateLegacyImDocumentAndBuilding(params: {
       heroCard: {
         ...prevHero,
         posture: imItem.investmentPosture || prevHero.posture,
+        grossYieldPct: nextGrossYieldPct || prevHero.grossYieldPct,
         capRateBase: nextCapRatePct || prevHero.capRateBase,
-        ...(explicitDocNoiManwon !== null ? { opexSource: "user" } : {}),
+        ...(nextCapRatePct > 0
+          ? explicitDocNoiManwon !== null
+            ? { yieldBasis: "NOI", opexSource: "user" }
+            : {
+                yieldBasis: "NOI",
+                opexPct: prevHero.opexPct ?? 5,
+                opexSource: prevHero.opexSource ?? "assumed",
+              }
+          : explicitDocNoiManwon !== null
+            ? { opexSource: "user" }
+            : {}),
         keyPoints: cleanKeyPoints && cleanKeyPoints.length > 0 ? cleanKeyPoints : prevHero.keyPoints,
         ...(imItem.parkingTotal !== undefined ? { parkingCount: Number(imItem.parkingTotal) } : {}),
         ...(imItem.elevatorCount !== undefined ? { elevatorCount: Number(imItem.elevatorCount) } : {}),

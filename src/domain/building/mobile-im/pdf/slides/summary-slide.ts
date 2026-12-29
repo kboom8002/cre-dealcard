@@ -93,6 +93,7 @@ export function renderSummarySlide(
         )}</div>`
       : '';
 
+  const summaryRfYieldPct = Number(data?.rentFreeEffectiveYieldPct ?? 0);
   const renderKpiCard = (pm: { label: string; val: string; unit: string; sub: string }, extraCls = '') => {
     const valStr = `${pm.val}${pm.unit ? ` ${pm.unit}` : ''}`.trim();
     const isAccent = /수익률|매매|희망가|Cap/i.test(pm.label);
@@ -102,10 +103,21 @@ export function renderSummarySlide(
       valStr.length >= 5 &&
       !/\d+(?:\.\d+)?(?:%|억)/.test(valStr);
     const valCls = [isAccent ? 'accent' : '', isKoreanCompactSw ? 'kr-compact' : ''].filter(Boolean).join(' ');
+    let effectiveSub = pm.sub;
+    if (
+      summaryRfYieldPct > 0 &&
+      /실투자\s*수익률|임대수익률/.test(pm.label) &&
+      !/렌트프리/.test(effectiveSub)
+    ) {
+      const mainNum = parseFloat(valStr.replace(/[^0-9.-]/g, ''));
+      if (Number.isFinite(mainNum) && Math.abs(mainNum - summaryRfYieldPct) >= 0.01) {
+        effectiveSub = `렌트프리 반영 시 ${summaryRfYieldPct.toFixed(2)}% · 보증금 승계`;
+      }
+    }
     return `<div class="sum-kpi ${extraCls}" style="display:flex;flex-direction:column;justify-content:center;padding-bottom:12px;">
       <div class="sk-lbl">${esc(pm.label)}</div>
       <div class="sk-val${valCls ? ` ${valCls}` : ''}">${esc(valStr)}</div>
-      ${pm.sub ? `<div class="sk-sub">${esc(pm.sub)}</div>` : ''}
+      ${effectiveSub ? `<div class="sk-sub">${esc(effectiveSub)}</div>` : ''}
     </div>`;
   };
 

@@ -228,7 +228,15 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       };
       if (hero.askingPriceDisplay) metrics.push({ label: '매매 희망가', value: hero.askingPriceDisplay });
       if (isFinitePos(hero.equityRequiredBil)) metrics.push({ label: '필요 실투자금', value: `약 ${parseFloat(String(hero.equityRequiredBil).replace(/[^0-9.-]/g, ''))}억 원` });
-      if (isFinitePos(hero.capRateBase)) metrics.push({ label: '연 수익률(Cap Rate, 기준: NOI)', value: fmtFixed(parseFloat(String(hero.capRateBase).replace(/[^0-9.-]/g, '')), 2, '%'), sub: summaryCapRateSub(hero) });
+      if (L.THEME_META.presetId === 'credeal_basic' && isFinitePos(hero.grossYieldPct)) {
+        metrics.push({
+          label: YIELD_LABELS.grossNetOfDeposit,
+          value: fmtFixed(parseFloat(String(hero.grossYieldPct).replace(/[^0-9.-]/g, '')), 2, '%'),
+          sub: '운영비 차감 전 · 보증금 승계',
+        });
+      } else if (isFinitePos(hero.capRateBase)) {
+        metrics.push({ label: '연 수익률(Cap Rate, 기준: NOI)', value: fmtFixed(parseFloat(String(hero.capRateBase).replace(/[^0-9.-]/g, '')), 2, '%'), sub: summaryCapRateSub(hero) });
+      }
       const levNum = parseFloat(String(hero.leveragedYieldPct ?? '').replace(/[^0-9.-]/g, ''));
       if (isFiniteNum(hero.leveragedYieldPct) && levNum > -100 && levNum < 1000) {
         metrics.push({ label: '자기자본수익률', value: `${levNum}%` });
@@ -248,13 +256,25 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
       metrics.unshift({ label: '매매 희망가', value: ask });
     }
     if (!metrics.some((m: any) => m.label && (m.label.includes('수익률') || m.label.includes('Cap Rate')))) {
+      const ssotGrossNum = parseFloat(
+        String(hero.grossYieldPct ?? input.data.ssot_summary?.gross_yield_pct ?? '').replace(/[^0-9.-]/g, ''),
+      );
       const capNum = parseFloat(String(hero.capRateBase ?? '').replace(/[^0-9.-]/g, ''));
+      const isPosGross = Number.isFinite(ssotGrossNum) && ssotGrossNum > 0;
       const isPosCap = Number.isFinite(capNum) && capNum > 0;
-      const cap = isPosCap ? fmtFixed(capNum, 2, '%') : (hero.grossYieldDisplay && !String(hero.grossYieldDisplay).includes('Infinity') ? hero.grossYieldDisplay : '-');
-      // capRateBase = NOI(base) ÷ 매매가 (FinancialCalculator). grossYieldDisplay는 기준 불명 → 일반 라벨
-      metrics.push(isPosCap
-        ? { label: YIELD_LABELS.noiCapRate, value: cap, sub: summaryCapRateSub(hero) }
-        : { label: '연 수익률', value: cap });
+      if (L.THEME_META.presetId === 'credeal_basic' && isPosGross) {
+        metrics.push({
+          label: YIELD_LABELS.grossNetOfDeposit,
+          value: fmtFixed(ssotGrossNum, 2, '%'),
+          sub: '운영비 차감 전 · 보증금 승계',
+        });
+      } else {
+        const cap = isPosCap ? fmtFixed(capNum, 2, '%') : (hero.grossYieldDisplay && !String(hero.grossYieldDisplay).includes('Infinity') ? hero.grossYieldDisplay : '-');
+        // capRateBase = NOI(base) ÷ 매매가 (FinancialCalculator). grossYieldDisplay는 기준 불명 → 일반 라벨
+        metrics.push(isPosCap
+          ? { label: YIELD_LABELS.noiCapRate, value: cap, sub: summaryCapRateSub(hero) }
+          : { label: '연 수익률', value: cap });
+      }
     }
     if (!metrics.some((m: any) => m.label && m.label.includes('실투자금'))) {
       const eqNum = parseFloat(String(hero.equityRequiredBil ?? '').replace(/[^0-9.-]/g, ''));

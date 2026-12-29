@@ -358,11 +358,13 @@ export function useNewsletterServerDraftSync(
 
   // 2) Brand-new unsaved draft on an authenticated broker session -> bootstrap draft row & PATCH
   const latestBuildPayloadRef = useRef(buildPatchPayload);
+  const latestSigRef = useRef(signature);
   const latestCallbacksRef = useRef({ onDraftBootstrapped, onServerSynced });
   const bootstrapInFlightRef = useRef(false);
 
   useEffect(() => {
     latestBuildPayloadRef.current = buildPatchPayload;
+    latestSigRef.current = signature;
     latestCallbacksRef.current = { onDraftBootstrapped, onServerSynced };
   });
 
@@ -420,6 +422,7 @@ export function useNewsletterServerDraftSync(
             return;
           }
 
+          const sigBeforePatch = latestSigRef.current;
           const payload = latestBuildPayloadRef.current();
           const patchRes = await fetch("/api/magazine/editions", {
             method: "PATCH",
@@ -440,7 +443,7 @@ export function useNewsletterServerDraftSync(
             draftJson?.edition?.edition_label?.trim() || effectiveSlotSlug;
 
           autosave.syncUpdatedAt(nextUpdatedAt);
-          autosave.markClean();
+          autosave.markClean(sigBeforePatch);
           latestCallbacksRef.current.onDraftBootstrapped({
             editionId: newId,
             editionLabel: resolvedLabel,

@@ -47,10 +47,40 @@ export function extractTrackedUnitNumbers(text: string): Map<string, Set<string>
 const BENCHMARK_COMPARE_RE =
   /(평균|대비|전망|전국|서울|강남|분당|판교|전월|전주|전년|이전|종전|인상\s*전|인하\s*전|변경\s*전|에서\s*[\d,.]+|올렸|내렸|→|~|↔)/;
 
+type DeltaBasisKind = 'mom' | 'yoy' | 'wow' | 'qoq' | 'spread' | 'unknown';
+
+function classifyPercentBasis(text: string, matchIndex: number): DeltaBasisKind {
+  const ctx = text.slice(Math.max(0, matchIndex - 22), Math.min(text.length, matchIndex + 16));
+  if (/전월\s*대비|전월비|전달\s*대비|한\s*달\s*전/.test(ctx)) return 'mom';
+  if (/전년\s*대비|전년\s*동월|전년\s*동기|전년비/.test(ctx)) return 'yoy';
+  if (/전주\s*대비|한\s*주\s*전/.test(ctx)) return 'wow';
+  if (/전분기\s*대비|직전\s*분기/.test(ctx)) return 'qoq';
+  if (/기준금리\s*대비|국고채\s*대비|금리\s*격차|격차|스프레드|차이/.test(ctx)) return 'spread';
+  return 'unknown';
+}
+
+function extractUnitBasisMap(text: string): Map<string, Array<{ num: string; basis: DeltaBasisKind }>> {
+  const map = new Map<string, Array<{ num: string; basis: DeltaBasisKind }>>();
+  if (!text) return map;
+  TRACKED_NUMBER_UNIT_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = TRACKED_NUMBER_UNIT_RE.exec(text)) !== null) {
+    const unitNorm = normalizeUnit(match[2]);
+    if (unitNorm !== '%p' && unitNorm !== '%') continue;
+    const numNorm = normalizeNumberToken(match[1]);
+    const basis = classifyPercentBasis(text, match.index);
+    const list = map.get(unitNorm) ?? [];
+    list.push({ num: numNorm, basis });
+    map.set(unitNorm, list);
+  }
+  return map;
+}
+
 /**
  * 기준 문구(primaryText)와 파생 문구(secondaryText) 사이에 동일 단위의 숫자가 어긋나는지 검사한다.
  * - 연도(1900~2100년)와 기간(1~99년)은 같은 '년' 단위로 오인하지 않도록 분리한다.
  * - 비교 문맥(서울 평균 vs 권역 등)에서 공존하는 다른 대상 수치는 오탐으로 경보하지 않는다.
+ * - `%p` / `%` 는 비교 기준 표지어(전월 대비 변동폭 vs 기준금리 대비 격차/스프레드)가 다른 경우 이종 지표로 분리해 오탐을 차단한다.
  */
 export function findUnitNumberDivergence(
   primaryText: string,
@@ -58,6 +88,8 @@ export function findUnitNumberDivergence(
 ): UnitNumberDivergence[] {
   const pMap = extractTrackedUnitNumbers(primaryText);
   const sMap = extractTrackedUnitNumbers(secondaryText);
+  const pBasisMap = extractUnitBasisMap(primaryText);
+  const sBasisMap = extractUnitBasisMap(secondaryText);
   const isCompareContext =
     BENCHMARK_COMPARE_RE.test(primaryText) || BENCHMARK_COMPARE_RE.test(secondaryText);
   const divergences: UnitNumberDivergence[] = [];
@@ -72,6 +104,21 @@ export function findUnitNumberDivergence(
         const val = Number(n);
         if (pHasOnlyDurations && val >= 1900 && val <= 2100) return false;
         if (pHasOnlyYears && val > 0 && val < 100) return false;
+        return true;
+      });
+    }
+    // N3-B: %p / % 에서 비교 기준이 서로 다른 지표(예: 전월 대비 +0.06%p vs 기준금리 대비 격차 1.55%p)는 오탐 제외
+    if ((unit === '%p' || unit === '%') && mismatches.length > 0) {
+      const pEntries = pBasisMap.get(unit) ?? [];
+      const sEntries = sBasisMap.get(unit) ?? [];
+      mismatches = mismatches.filter((misNum) => {
+        const sBases = sEntries.filter((e) => e.num === misNum).map((e) => e.basis);
+        if (sBases.length === 0 || sBases.every((b) => b === 'unknown')) return true;
+        const knownSBases = new Set<string>(sBases.filter((b) => b !== 'unknown'));
+        const hasSameBasisInPrimary = pEntries.some((pe) => knownSBases.has(pe.basis));
+        if (!hasSameBasisInPrimary && pEntries.some((pe) => pe.basis !== 'unknown')) {
+          return false;
+        }
         return true;
       });
     }

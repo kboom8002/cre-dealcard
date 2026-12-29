@@ -1181,7 +1181,11 @@ export function buildDeterministicImPointsFallback(
           ? `${stationText} · ${tenantHighlight}`.slice(0, 26)
           : tenantHighlight.slice(0, 26),
         body: `${stationText ? `${stationText} 역세권의 ` : `${regionLabel}의 `}${
-          gfaPyeong > 0 ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 ` : ''
+          gfaSqm > 0
+            ? `연면적 ${(Math.round(gfaSqm * 0.3025 * 10) / 10).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}평(${gfaSqm.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}㎡) `
+            : gfaPyeong > 0
+              ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 `
+              : ''
         }빌딩으로${
           verifiedTenantNames.length > 0
             ? ` ${verifiedTenantNames.slice(0, 4).join('·')} 업종이 층별로 입점해 있는 임대 구성입니다.`

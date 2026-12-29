@@ -1483,6 +1483,69 @@ function MagazineEditorWorkspace() {
               </div>
             </div>
 
+            {(() => {
+              const rawSrvContent = (s.autosave.conflictInfo?.currentEdition?.content ?? {}) as Record<string, any>;
+              const srvIssues: Array<Record<string, any>> = Array.isArray(rawSrvContent.unit_issues)
+                ? rawSrvContent.unit_issues
+                : Array.isArray(rawSrvContent.unitIssues)
+                  ? rawSrvContent.unitIssues
+                  : Array.isArray(rawSrvContent.cards)
+                    ? rawSrvContent.cards
+                    : [];
+              const maxLen = Math.max(srvIssues.length, s.unitIssues.length);
+              if (maxLen === 0) return null;
+              const issueDiffRows = Array.from({ length: maxLen }, (_, idx) => {
+                const srv = srvIssues[idx] ?? {};
+                const loc = s.unitIssues[idx];
+                const srvTitle = String(srv.title ?? srv.headline ?? "").trim();
+                const locTitle = String(loc?.title ?? "").trim();
+                const srvSub = String(
+                  srv.subtitle ??
+                    (Array.isArray(srv.v115?.kpiItems)
+                      ? srv.v115.kpiItems.map((k: any) => k?.text).filter(Boolean).join(" · ")
+                      : ""),
+                ).trim();
+                const locSub = String(
+                  loc?.subtitle ??
+                    (Array.isArray(loc?.v115?.kpiItems)
+                      ? loc!.v115!.kpiItems.map((k) => k?.text).filter(Boolean).join(" · ")
+                      : ""),
+                ).trim();
+                const srvBody = String(srv.v115?.zoneABody ?? srv.brief ?? srv.body ?? "").trim();
+                const locBody = String(loc?.v115?.zoneABody ?? loc?.brief ?? "").trim();
+                const hasDiff = srvTitle !== locTitle || srvSub !== locSub || srvBody !== locBody;
+                return { idx, srvTitle, locTitle, srvSub, locSub, srvBody, locBody, hasDiff };
+              });
+              const changedRows = issueDiffRows.filter((r) => r.hasDiff);
+              if (changedRows.length === 0) return null;
+              return (
+                <div
+                  data-testid="conflict-issue-diffs"
+                  className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5"
+                >
+                  <p className="text-sm font-extrabold text-slate-800">
+                    이슈별 변경 비교 ({changedRows.length}건 차이)
+                  </p>
+                  {changedRows.map((row) => (
+                    <div key={row.idx} className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm border-t border-slate-200 pt-2 first:border-t-0 first:pt-0">
+                      <div className="rounded-lg bg-white p-2 border border-slate-200 space-y-1">
+                        <p className="font-extrabold text-slate-600">이슈 {String(row.idx + 1).padStart(2, "0")} · 서버본</p>
+                        <p className="font-bold text-slate-900">{row.srvTitle || "(없음)"}</p>
+                        {row.srvSub && <p className="text-slate-600 font-semibold">{row.srvSub}</p>}
+                        {row.srvBody && <p className="text-slate-700 whitespace-pre-wrap">{row.srvBody}</p>}
+                      </div>
+                      <div className="rounded-lg bg-blue-50/60 p-2 border border-blue-200 space-y-1">
+                        <p className="font-extrabold text-blue-800">이슈 {String(row.idx + 1).padStart(2, "0")} · 내 원고</p>
+                        <p className="font-bold text-slate-900">{row.locTitle || "(없음)"}</p>
+                        {row.locSub && <p className="text-slate-700 font-semibold">{row.locSub}</p>}
+                        {row.locBody && <p className="text-slate-800 whitespace-pre-wrap">{row.locBody}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 pt-3">
               <button
                 type="button"

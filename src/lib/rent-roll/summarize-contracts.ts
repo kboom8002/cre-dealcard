@@ -29,6 +29,7 @@ export interface RentRollContractRowLike {
   deposit_manwon?: number | null;
   deposit?: number | null;
   monthlyRentManwon?: number | null;
+  monthly_rent_manwon?: number | null;
   rent_manwon?: number | null;
   monthlyRent?: number | null;
   rent?: number | null;
@@ -107,7 +108,7 @@ export function resolveRentRollRowAmountState(
     field === 'deposit'
       ? row.depositManwon ?? row.deposit_manwon ?? row.deposit
       : field === 'monthlyRent'
-        ? row.monthlyRentManwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent
+        ? row.monthlyRentManwon ?? row.monthly_rent_manwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent
         : row.maintenanceManwon ?? row.mgmt_fee_manwon ?? row.maintenance;
   if (raw === null || raw === undefined) return 'missing';
   if (String(raw).trim() === '') return 'missing';
@@ -141,7 +142,7 @@ export function resolveCanonicalRentRollAmountState(
     field === 'deposit'
       ? row.depositManwon ?? row.deposit_manwon ?? row.deposit
       : field === 'monthlyRent'
-        ? row.monthlyRentManwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent
+        ? row.monthlyRentManwon ?? row.monthly_rent_manwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent
         : row.maintenanceManwon ?? row.mgmt_fee_manwon ?? row.maintenance;
   const num = Number(raw);
   if (!Number.isFinite(num) || num < 0) return 'invalid';
@@ -219,7 +220,7 @@ export function getRentRollRowDepositManwon(row: RentRollContractRowLike): numbe
 
 export function getRentRollRowMonthlyRentManwon(row: RentRollContractRowLike): number {
   const raw = Number(
-    row.monthlyRentManwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent ?? 0,
+    row.monthlyRentManwon ?? row.monthly_rent_manwon ?? row.rent_manwon ?? row.monthlyRent ?? row.rent ?? 0,
   );
   return Number.isFinite(raw) && raw > 0 ? raw : 0;
 }

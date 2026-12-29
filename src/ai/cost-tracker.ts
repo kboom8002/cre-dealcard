@@ -137,6 +137,8 @@ export function resolveSplitTokenCounts(usage: {
   };
 }
 
+const TRANSIENT_NET_ERR_RE = /UND_ERR_SOCKET|fetch failed|ECONNRESET|ETIMEDOUT|socket/i;
+
 export async function logGenerationCost(params: {
   buildingId?: string | null;
   brokerId?: string;
@@ -148,29 +150,51 @@ export async function logGenerationCost(params: {
   jobId?: string | null;
 }) {
   const costUsd = calculateCost(params.modelName, params.inputTokens, params.outputTokens);
+  const payload = {
+    job_id: toNullableUuid(params.jobId),
+    building_id: toNullableUuid(params.buildingId),
+    section_type: params.sectionType ?? 'unknown',
+    model_name: params.modelName,
+    input_tokens: params.inputTokens,
+    output_tokens: params.outputTokens,
+    ...(typeof params.latencyMs === 'number' && Number.isFinite(params.latencyMs)
+      ? { latency_ms: Math.max(0, Math.round(params.latencyMs)) }
+      : {}),
+    cost_usd: costUsd,
+    outcome: 'completed',
+  };
 
   try {
     const { createServiceClient } = await import('@/lib/supabase/service');
     const supabase = createServiceClient();
-    // Phase 1: im_generation_cost_log → im_generation_metrics 변경
-    const { error } = await supabase.from('im_generation_metrics').insert({
-      job_id: toNullableUuid(params.jobId),
-      building_id: toNullableUuid(params.buildingId),
-      section_type: params.sectionType ?? 'unknown',
-      model_name: params.modelName,
-      input_tokens: params.inputTokens,
-      output_tokens: params.outputTokens,
-      ...(typeof params.latencyMs === 'number' && Number.isFinite(params.latencyMs)
-        ? { latency_ms: Math.max(0, Math.round(params.latencyMs)) }
-        : {}),
-      cost_usd: costUsd,
-      outcome: 'completed',
-    });
-    if (error) {
-      log.error({ error }, '[cost-tracker] Failed to insert generation cost into im_generation_metrics');
+    // Phase 1: im_generation_cost_log → im_generation_metrics 변경 (+ transient socket 1회 재시도)
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const { error } = await supabase.from('im_generation_metrics').insert(payload);
+        if (!error) return;
+        lastError = error;
+        const msg = `${String((error as { code?: unknown }).code ?? '')} ${String(error.message ?? '')}`;
+        if (attempt === 0 && TRANSIENT_NET_ERR_RE.test(msg)) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          continue;
+        }
+        break;
+      } catch (err) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err ?? '');
+        if (attempt === 0 && TRANSIENT_NET_ERR_RE.test(msg)) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          continue;
+        }
+        break;
+      }
+    }
+    if (lastError) {
+      log.warn({ error: lastError }, '[cost-tracker] Failed to insert generation cost into im_generation_metrics');
     }
   } catch (error) {
-    log.error({ error }, '[cost-tracker] Failed to log generation cost');
+    log.warn({ error }, '[cost-tracker] Failed to log generation cost');
   }
 }
 

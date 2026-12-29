@@ -127,6 +127,7 @@ export type StaleHighlightItemKind =
   | "expected_rent"
   | "total_rent"
   | "asking_price"
+  | "gfa_area"
   | "unconfirmed_occupancy";
 
 export interface StaleHighlightMatchItem {
@@ -163,6 +164,8 @@ export interface LiveImNumericFacts {
   totalDepositManwon: number;
   totalRentManwon: number;
   calculatedYield: number;
+  gfaSqm?: number;
+  landAreaSqm?: number;
   rentFreeAnnualDeductionManwon?: number;
   rentFreeAdjustedYieldPct?: number;
   capRatePct?: number;
@@ -243,6 +246,9 @@ export function computeImLiveFactRevision(
   ];
   if (rfPct > 0) {
     baseParts.push(`rf:${Number(rfPct.toFixed(2))}`);
+  }
+  if (facts.gfaSqm && facts.gfaSqm > 0) {
+    baseParts.push(`gfa:${Number(facts.gfaSqm.toFixed(2))}`);
   }
   return baseParts.join("|");
 }
@@ -657,6 +663,57 @@ function scanFieldStaleItems(
           targetLabel,
           expectedDisplay: exactDepStr,
           replacementText: exactDepStr,
+          start: m.index,
+          end: m.index + m[0].length,
+        });
+      }
+    }
+  }
+
+  // 6) I1: 정본 연면적(gfaSqm)이 확정되었을 때 메모 역산 오차 면적(예: 129평 → 426.4㎡ vs 정본 426.11㎡) 탐지
+  if (facts.gfaSqm && Number.isFinite(facts.gfaSqm) && facts.gfaSqm > 0) {
+    const liveGfa = Number(facts.gfaSqm);
+    const liveGfaPy = Math.round((liveGfa * 0.3025) * 10) / 10;
+    const gfaPairRe = /연면적\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*평\s*\(\s*([\d,]+(?:\.\d+)?)\s*(?:㎡|m²|m2)\s*\)/gi;
+    while ((m = gfaPairRe.exec(text)) !== null) {
+      const statedSqm = Number(m[2].replace(/,/g, ""));
+      if (Number.isFinite(statedSqm) && statedSqm > 0 && Math.abs(statedSqm - liveGfa) >= 0.15) {
+        const expectedDisplay = `연면적 ${liveGfaPy.toLocaleString("ko-KR", { maximumFractionDigits: 1 })}평(${liveGfa.toLocaleString("ko-KR", { minimumFractionDigits: liveGfa % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })}㎡)`;
+        items.push({
+          id: `${field}:gfa:${m.index}:${m[0]}`,
+          field,
+          kind: "gfa_area",
+          token: `${m[2]}㎡`,
+          targetLabel: "연면적 정본",
+          expectedDisplay,
+          replacementText: expectedDisplay,
+          start: m.index,
+          end: m.index + m[0].length,
+        });
+      }
+    }
+    const gfaSqmOnlyRe = /연면적\s*(?:약\s*)?([\d,]+(?:\.\d+)?)\s*(?:㎡|m²|m2)/gi;
+    while ((m = gfaSqmOnlyRe.exec(text)) !== null) {
+      const statedSqm = Number(m[1].replace(/,/g, ""));
+      if (
+        Number.isFinite(statedSqm) &&
+        statedSqm > 0 &&
+        Math.abs(statedSqm - liveGfa) >= 0.15 &&
+        !items.some((it) => it.kind === "gfa_area" && m!.index >= it.start && m!.index < it.end)
+      ) {
+        const sqmFmt = liveGfa.toLocaleString("ko-KR", {
+          minimumFractionDigits: liveGfa % 1 === 0 ? 0 : 2,
+          maximumFractionDigits: 2,
+        });
+        const expectedDisplay = `연면적 ${sqmFmt}㎡`;
+        items.push({
+          id: `${field}:gfa_sqm:${m.index}:${m[0]}`,
+          field,
+          kind: "gfa_area",
+          token: `${m[1]}㎡`,
+          targetLabel: "연면적 정본",
+          expectedDisplay,
+          replacementText: expectedDisplay,
           start: m.index,
           end: m.index + m[0].length,
         });

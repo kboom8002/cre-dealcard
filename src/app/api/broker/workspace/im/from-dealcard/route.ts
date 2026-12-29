@@ -611,7 +611,7 @@ export async function POST(req: NextRequest) {
       ...(elevatorCountNum ? { elevators: elevatorCountNum } : {}),
       ...(seedHeadlines.length > 0 ? { seedHeadlines } : {}),
     },
-    { timeoutMs: 8000 },
+    { timeoutMs: 18000 },
   );
 
   const tones = ["amber", "sky", "mint"] as const;

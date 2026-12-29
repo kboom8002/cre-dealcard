@@ -20,6 +20,7 @@ import { verifiedLegalLimits } from "./legal-limits";
 import { formatLeaseAreaCompact, areaUnitFromHeader } from "./lease-area-format";
 import { resolveAreaInputUnit, PYEONG_TO_SQM_V15, type AreaInputUnit } from "../../rentroll-meta";
 import { buildYieldSetFromBody, computeRentFreeEffectiveYield, YIELD_LABELS, summaryCapRateSub } from "../../yield-set";
+import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
 import { splitFloorAndUnit } from "../../floor-unit-resolver";
 import {
   computeCompsStats,
@@ -1078,12 +1079,20 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
     }
     // v1.5 Q1 / R2: Basic IM 의 수익률 헤드라인 — 안정화 수익률이 산출되고 summary_yield_basis !== 'current' 이면
     // '안정화 기대수익률' 카드로 승격하고 부제에 현행 임대수익률을 병기한다. Cap Rate(NOI)는 Basic 에서 배제(R10).
+    const leasesForSummaryCheck = Array.isArray(body?.floor_leases) ? body.floor_leases.filter(Boolean) : [];
+    const summaryRentCheck = leasesForSummaryCheck.length > 0 ? summarizeRentRollContracts(leasesForSummaryCheck) : null;
+    const hasIncompleteSummaryLeases = Boolean(
+      summaryRentCheck &&
+        summaryRentCheck.activeLeaseContractCount > 0 &&
+        !summaryRentCheck.isYieldComputable,
+    );
     const yieldObj = buildYieldFromHeroCard(heroCard);
     const basicYieldSet = buildYieldSetFromBody(body);
     const v04 = basicYieldSet.grossYieldNetOfDeposit;
     const summaryBasis = body?.broker_extras?.summary_yield_basis ?? 'auto';
     const stab = basicYieldSet.stabilized;
-    if (summaryBasis !== 'current' && stab && stab.kind !== 'reserve_excluded' && Number.isFinite(stab.value) && stab.value > 0) {
+    const explicitHeroGrossPct = Number(heroCard.grossYieldPct ?? ssotB.gross_yield_pct ?? 0);
+    if (!hasIncompleteSummaryLeases && summaryBasis !== 'current' && stab && stab.kind !== 'reserve_excluded' && Number.isFinite(stab.value) && stab.value > 0) {
       summaryYield = { value: stab.value, basis: 'GPI', deductions: [], denominator: 'net_of_deposit' };
       const stabSub =
         v04 != null && Number.isFinite(v04) && v04 > 0
@@ -1098,12 +1107,11 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
         value: `${stab.value.toFixed(2)}%`,
         sub: stabSub,
       });
-    } else if (v04 != null && Number.isFinite(v04) && v04 > 0) {
+    } else if (!hasIncompleteSummaryLeases && v04 != null && Number.isFinite(v04) && v04 > 0) {
       summaryYield = { value: v04, basis: 'GPI', deductions: [], denominator: 'net_of_deposit' };
-      const leasesForSummaryRf = Array.isArray(body?.floor_leases) ? body.floor_leases.filter(Boolean) : [];
       const summaryAskKrw = Number(ssotB.asking_price_manwon ?? body?.asking_price_manwon ?? 0) * 10_000;
       const summaryRf = computeRentFreeEffectiveYield({
-        floorLeases: leasesForSummaryRf,
+        floorLeases: leasesForSummaryCheck,
         askingPriceKrw: summaryAskKrw,
         depositKrw: basicYieldSet.assumptions.depositKrw,
         nominalAnnualRentKrw: basicYieldSet.annualRentKrw,
@@ -1119,7 +1127,14 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
           ? `렌트프리 반영 시 ${summaryRf.effectiveYieldNetOfDeposit!.toFixed(2)}% · 보증금 승계`
           : '운영비 차감 전 · 보증금 차감 매입가 기준',
       });
-    } else if (yieldObj && Number.isFinite(yieldObj.value) && yieldObj.value > 0) {
+    } else if (!hasIncompleteSummaryLeases && Number.isFinite(explicitHeroGrossPct) && explicitHeroGrossPct > 0) {
+      summaryYield = { value: explicitHeroGrossPct, basis: 'GPI', deductions: [], denominator: 'net_of_deposit' };
+      metrics.push({
+        label: YIELD_LABELS.grossNetOfDeposit,
+        value: `${explicitHeroGrossPct.toFixed(2)}%`,
+        sub: '운영비 차감 전 · 보증금 차감 매입가 기준',
+      });
+    } else if (!hasIncompleteSummaryLeases && yieldObj && Number.isFinite(yieldObj.value) && yieldObj.value > 0 && yieldObj.basis !== 'NOI') {
       summaryYield = yieldObj;
       metrics.push(yieldSummaryMetric(yieldObj, heroCard));
     }

@@ -34,7 +34,7 @@ export interface QuickImRentRollRow {
   rentFreeMonths?: number;
   leaseExpiry?: string;
   note?: string;
-  status: 'occupied' | 'vacant' | 'owner' | 'jeonse' | 'unconfirmed';
+  status: 'occupied' | 'vacant' | 'owner' | 'jeonse' | 'unconfirmed' | 'free' | 'merged_contract';
 }
 
 export interface SeedSpec {
@@ -1298,9 +1298,25 @@ export function synthesizeQuickRecordFromImItem(
               ? r.monthlyRentInputState
               : undefined;
           const rowHintText = `${r.use || ''} ${r.usage || ''} ${r.tenant || ''} ${r.tenantName || ''} ${r.tenant_name || ''} ${r.note || ''}`;
+          const isMergedContract =
+            !isVac &&
+            !isOwn &&
+            (rawSt === 'merged_contract' ||
+              rawSt === '통합계약' ||
+              rawSt === '다른 호실 통합계약' ||
+              r.lease_state === '통합계약' ||
+              r.lease_state === '다른 호실 통합계약' ||
+              /(?:통합\s*포함|금액\s*합산|합산\s*반영됨|다른\s*호실\s*통합)/.test(rowHintText));
+          const isFree =
+            !isVac &&
+            !isOwn &&
+            !isMergedContract &&
+            (rawSt === 'free' || rawSt === '무상임대' || rawSt === '무상' || r.lease_state === '무상임대');
           const isJeonse =
             !isVac &&
             !isOwn &&
+            !isMergedContract &&
+            !isFree &&
             (rawSt === 'jeonse' ||
               rawSt === '전세' ||
               /전세/.test(rowHintText) ||
@@ -1308,6 +1324,8 @@ export function synthesizeQuickRecordFromImItem(
           const isUnconfirmed =
             !isVac &&
             !isOwn &&
+            !isMergedContract &&
+            !isFree &&
             !isJeonse &&
             (rawSt === 'unconfirmed' ||
               rawSt === '미확인' ||
@@ -1319,6 +1337,10 @@ export function synthesizeQuickRecordFromImItem(
             ? 'vacant'
             : isOwn
             ? 'owner'
+            : isMergedContract
+            ? 'merged_contract'
+            : isFree
+            ? 'free'
             : isJeonse
             ? 'jeonse'
             : isUnconfirmed

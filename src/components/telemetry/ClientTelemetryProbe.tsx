@@ -41,33 +41,34 @@ function sendTelemetry(payload: TelemetryPayload): void {
 export function ClientTelemetryProbe() {
   const pathname = usePathname() || "/broker";
   const lastErrorAtRef = useRef<number>(0);
-  const reportedLoadRef = useRef<Set<string>>(new Set());
+  const hasReportedInitialLoadRef = useRef<boolean>(false);
+  const initialRouteRef = useRef<string>(pathname);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (hasReportedInitialLoadRef.current) return;
+    hasReportedInitialLoadRef.current = true;
     const viewport = `${window.innerWidth}x${window.innerHeight}`;
+    const route = initialRouteRef.current;
 
-    if (!reportedLoadRef.current.has(pathname)) {
-      reportedLoadRef.current.add(pathname);
-      const timer = window.setTimeout(() => {
-        try {
-          const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-          if (nav && nav.loadEventEnd > 0) {
-            sendTelemetry({
-              kind: "page_load",
-              route: pathname,
-              durationMs: Math.round(nav.loadEventEnd - nav.startTime),
-              ttfbMs: Math.round(nav.responseStart - nav.startTime),
-              viewport,
-            });
-          }
-        } catch {
-          // ignore
+    const timer = window.setTimeout(() => {
+      try {
+        const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+        if (nav && nav.loadEventEnd > 0) {
+          sendTelemetry({
+            kind: "page_load",
+            route,
+            durationMs: Math.round(nav.loadEventEnd - nav.startTime),
+            ttfbMs: Math.round(nav.responseStart - nav.startTime),
+            viewport,
+          });
         }
-      }, 400);
-      return () => window.clearTimeout(timer);
-    }
-  }, [pathname]);
+      } catch {
+        // ignore
+      }
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

@@ -17,6 +17,44 @@ const log = createModuleLogger('route');
 const MAX_TEASER_EVENT_BODY_BYTES = 16 * 1024;
 const TEASER_EVENT_RATE_LIMIT_PER_MIN = 60;
 
+type TeaserTableEventType =
+  | 'view'
+  | 'dwell'
+  | 'slider_interact'
+  | 'cta_click'
+  | 'gate_request'
+  | 'share';
+
+function normalizeTeaserTableEventType(eventType: string): TeaserTableEventType {
+  switch (eventType) {
+    case 'view':
+    case 'teaser_view':
+    case 'deal_card_view':
+    case 'article_read':
+    case 'magazine_read':
+      return 'view';
+    case 'dwell':
+    case 'teaser_dwell':
+    case 'deal_card_dwell':
+      return 'dwell';
+    case 'slider_interact':
+      return 'slider_interact';
+    case 'cta_click':
+    case 'teaser_cta_click':
+      return 'cta_click';
+    case 'share':
+    case 'teaser_share':
+      return 'share';
+    case 'gate_request':
+    case 'intent.pro_request':
+    case 'intent.pro_im_request':
+    case 'inquiry_submitted':
+      return 'gate_request';
+    default:
+      return 'view';
+  }
+}
+
 const PUBLIC_TEASER_ALLOWED_EVENT_TYPES = new Set([
   'view',
   'dwell',
@@ -233,12 +271,13 @@ export async function POST(request: Request) {
       }
     }
 
-    // Save event to teaser_events table (gracefully ignoring Postgres 22P02 when IDs are non-UUID in local/legacy fixtures)
+    // Save event to teaser_events table (normalize event_type to DB check constraint & gracefully ignore non-UUID 22P02 / legacy-FK 23503)
+    const teaserTableEventType = normalizeTeaserTableEventType(eventType);
     try {
       const { error: insertError } = await supabase.from('teaser_events').insert({
         teaser_config_id: effectiveConfigId,
         visitor_fp: effectiveVisitorFp,
-        event_type: eventType,
+        event_type: teaserTableEventType,
         event_data: effectiveEventData,
       });
 
@@ -247,6 +286,8 @@ export async function POST(request: Request) {
         const errMsg = String(insertError.message || '');
         if (errCode === '22P02' || /invalid input syntax for type uuid/i.test(errMsg)) {
           log.debug('[teaser-event] skipped non-UUID teaser_events insert:', errMsg);
+        } else if (errCode === '23503' || /foreign key constraint/i.test(errMsg)) {
+          log.debug('[teaser-event] skipped legacy teaser_configs FK insert:', errMsg);
         } else {
           log.warn('[teaser-event] teaser_events insert skipped:', errMsg);
         }

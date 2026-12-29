@@ -68,7 +68,7 @@ export interface AxiosGlassIssueCardProps {
   onAcknowledgeConfidence?: (slotKey: string, feedbackTag?: RevisionFeedbackTag) => void;
   /** 중개인 미리보기 전용(size === 'preview'): 지면 인라인 수정 콜백 */
   onInlineEditIssue?: (
-    field: "title" | "body" | "point",
+    field: "title" | "subtitle" | "body" | "point",
     nextValue: string,
     meta: { beforeBaseline: string },
   ) => void;
@@ -274,16 +274,40 @@ export function AxiosGlassIssueCard({
             <div
               data-testid="v115-micro-kpi"
               className="mb-3 flex flex-wrap gap-x-3 gap-y-1.5 leading-[1.38]"
+              onClick={isBrokerPreviewEditable ? (e) => e.stopPropagation() : undefined}
             >
-              {v115.kpiItems.map((k, kIdx) => (
-                <span
-                  key={kIdx}
-                  className="pl-2 text-[max(14.5px,0.92rem)] lg:text-[16.5px] font-bold text-slate-900 tabular-nums"
-                  style={{ borderLeft: `3px solid ${kpiBorderColor(k.tone)}` }}
+              {isBrokerPreviewEditable ? (
+                <PreviewInlineEditableText
+                  as="div"
+                  value={v115.kpiItems.map((k) => k.text).join(" · ")}
+                  singleLine
+                  maxLength={140}
+                  ariaLabel={`이슈 ${index + 1} 부제`}
+                  testId={`nl-inline-card-subtitle-${index}`}
+                  displayClassName="flex flex-wrap gap-x-3 gap-y-1.5 leading-[1.38]"
+                  onCommit={(nextVal, m) => onInlineEditIssue!("subtitle", nextVal, m)}
                 >
-                  {applyWordJoinerGuard(k.text)}
-                </span>
-              ))}
+                  {v115.kpiItems.map((k, kIdx) => (
+                    <span
+                      key={kIdx}
+                      className="pl-2 text-[max(14.5px,0.92rem)] lg:text-[16.5px] font-bold text-slate-900 tabular-nums"
+                      style={{ borderLeft: `3px solid ${kpiBorderColor(k.tone)}` }}
+                    >
+                      {applyWordJoinerGuard(k.text)}
+                    </span>
+                  ))}
+                </PreviewInlineEditableText>
+              ) : (
+                v115.kpiItems.map((k, kIdx) => (
+                  <span
+                    key={kIdx}
+                    className="pl-2 text-[max(14.5px,0.92rem)] lg:text-[16.5px] font-bold text-slate-900 tabular-nums"
+                    style={{ borderLeft: `3px solid ${kpiBorderColor(k.tone)}` }}
+                  >
+                    {applyWordJoinerGuard(k.text)}
+                  </span>
+                ))
+              )}
             </div>
           )}
 
@@ -571,8 +595,22 @@ export function AxiosGlassIssueCard({
               color: meta.metaColor,
               wordBreak: "keep-all",
             }}
+            onClick={isBrokerPreviewEditable ? (e) => e.stopPropagation() : undefined}
           >
-            {cleanSubtitle}
+            {isBrokerPreviewEditable ? (
+              <PreviewInlineEditableText
+                value={cleanSubtitle}
+                singleLine
+                maxLength={140}
+                ariaLabel={`이슈 ${index + 1} 부제`}
+                testId={`nl-inline-card-subtitle-${index}`}
+                onCommit={(nextVal, m) => onInlineEditIssue!("subtitle", nextVal, m)}
+              >
+                {cleanSubtitle}
+              </PreviewInlineEditableText>
+            ) : (
+              cleanSubtitle
+            )}
           </p>
         )}
 

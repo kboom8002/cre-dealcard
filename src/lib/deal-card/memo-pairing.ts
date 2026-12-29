@@ -547,6 +547,28 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
   const explicitTotalMatch = text.match(
     /(?:월세\s*(?:총액|합계|총합|합산)|(?:총|합계|합산|전체)\s*(?:계약\s*)?(?:월\s*임대료|월세))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
   );
+  // 건물 전체 요약 줄("보증금 2억 2,000만원 / 월 임대료 1,817만원" 등 층 접두어 없는 총괄 임대 조건) 인식
+  const summaryRentMatch = (() => {
+    const cleanedForSummary = text.replace(/\([^)]*\)/g, ' ');
+    for (const rawLine of cleanedForSummary.split(/\n+/)) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (/(?:^|\s)(?:B\d+|지하\s*\d+\s*층|\d+\s*(?:[~,-]\s*\d+\s*)?층|\d{3,4}\s*호)/.test(line)) {
+        continue;
+      }
+      if (/(?:예\s*[:：]|예시|적용\s*시|가정\s*시|렌트프리|무상\s*임대)/.test(line)) {
+        continue;
+      }
+      const hasDepositPair = /(?:보증금|(?<![가-힣])보)\s*[\d,.]+\s*(?:억|천|만)/.test(line);
+      const lineRent = line.match(
+        /(?:월\s*임대료|계약\s*월세|월세)\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
+      );
+      if (hasDepositPair && lineRent) {
+        return lineRent;
+      }
+    }
+    return null;
+  })();
   const categories = new Set<string>();
   const collectCategories = (src: string) => {
     for (const [re, label] of [
@@ -562,11 +584,12 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
   };
   collectCategories(text);
 
-  if (explicitTotalMatch) {
+  const preferredTotalMatch = explicitTotalMatch ?? summaryRentMatch;
+  if (preferredTotalMatch) {
     const explicitNum =
-      parseLooseKoreanAmountManwon(explicitTotalMatch[1]) ??
+      parseLooseKoreanAmountManwon(preferredTotalMatch[1]) ??
       (() => {
-        const plain = parseFloat(explicitTotalMatch[1].replace(/,/g, "").trim());
+        const plain = parseFloat(preferredTotalMatch[1].replace(/,/g, "").trim());
         return Number.isFinite(plain) && plain > 0 ? Math.round(plain) : null;
       })();
     if (explicitNum && explicitNum > 0) {
@@ -578,7 +601,12 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     }
   }
 
-  const segments = text
+  // 예시·가정·렌트프리 괄호 절 안의 월세 금액은 총액 합산에서 제외
+  const textWithoutExamples = text.replace(
+    /\([^)]*(?:예\s*[:：]|예시|적용\s*시|가정\s*시|차감\s*시|렌트프리|무상\s*임대)[^)]*\)/g,
+    " ",
+  );
+  const segments = textWithoutExamples
     .split(/\n+|\/|;|,(?!\d{3}\b)/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -590,7 +618,7 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     if (/전세/.test(seg) && !/(?:월세|월\s*임대료|보\s*[\d,.]+\s*\/\s*월)/.test(seg)) {
       continue;
     }
-    if (/(?:예상\s*월세|전환\s*시\s*월세|추정\s*월세)/.test(seg)) {
+    if (/(?:예상\s*월세|전환\s*시\s*월세|추정\s*월세|예\s*[:：]|예시|적용\s*시|가정\s*시|차감\s*시)/.test(seg)) {
       continue;
     }
     // 패턴 A: '보 3,000 / 월 650' 또는 '보증금 1억 월세 650만' 또는 '월세 480만'
@@ -1170,6 +1198,16 @@ export function parseMemoIntoCard4(
 
   // 6. 장점 3줄 추출 (블라인드 정제 + 천단위 쉼표·괄호 보존 + 18자 어절 경계 교정)
   const sanitizedForClauses = text
+    // 내부 메모·검증용 표식 라인 원천 제거 (D1: [검증용 임시 메모 UAT-...], [관계자 비공개 메모] ...)
+    .replace(
+      /^\[?(?:검증용|테스트|시험용|임시|관계자|소유주|내부|비공개)\s*(?:임시\s*)?(?:비공개\s*)?(?:메모|노트|표식|참고|안내)[^\n]*$/gm,
+      ""
+    )
+    .replace(
+      /\[[^\]]*(?:검증용|임시\s*메모|비공개\s*메모|관계자\s*비공개|UAT|TEST-PRIVATE|QA-(?:PRIVATE|SECRET|HIDDEN|EXIF))[^\]]*\]/gi,
+      ""
+    )
+    .replace(/\b(?:UAT|TEST-PRIVATE|QA-PRIVATE)-[A-Za-z0-9가-힣-]+/gi, "")
     // 대괄호 섹션 라벨([매물명], [소재지], [용도지역] 등) 제거 — H1 PLACEHOLDER 오탐 및 노출 오염 방지
     .replace(
       /\[(?:매물명|건물명|소재지|주소|용도지역|지목|매매가|매각가|매매\s*금액|매각\s*금액|희망가|호가|대지면적|토지면적|연면적|건축규모|규모|준공연도?|준공일?|임대현황|임대조건|수익률|특장점|핵심\s*포인트|투자\s*포인트|매물\s*특징|요약|개요|비고|참고)\]\s*[:：-]?\s*/g,

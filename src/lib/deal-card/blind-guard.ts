@@ -756,6 +756,27 @@ const DONG_PARCEL_RE =
 const BUILDING_NAME_RE =
   /(?:([가-힣A-Za-z0-9]{1,8})\s+)?([A-Za-z]|[가-힣A-Za-z0-9]{2,15})(\s*)(빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션|빌라|오피스텔|파크|몰|회관|사옥)(?=(?:에서|으로|부터|까지|[은는이가을를의에로과와도만·,/])|[^\w가-힣]|$)/g;
 
+const ENGLISH_BUILDING_NAME_RE =
+  /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9.&'-]{1,24}(?:\s+[A-Za-z0-9.&'-]{1,16}){0,2})\s+(Building|Tower|Plaza|Center|Centre|Square|House|B\/D|BD)(?![A-Za-z0-9])/gi;
+
+const SAFE_ENGLISH_BUILDING_PREFIX_RE =
+  /^(?:office|commercial|retail|medical|smart|modern|new|old|main|small|large|business|corner|prime|core|grade\s*[ab]|a|b|c)$/i;
+
+const INTERNAL_MEMO_META_LINE_RE =
+  /^\[?(?:검증용|테스트|시험용|임시|관계자|소유주|내부|비공개)\s*(?:임시\s*)?(?:비공개\s*)?(?:메모|노트|표식|참고|안내)[^\n]*$/gm;
+
+const INTERNAL_MEMO_BRACKET_RE =
+  /\[[^\]]*(?:검증용|임시\s*메모|비공개\s*메모|관계자\s*비공개|UAT|TEST-PRIVATE|QA-(?:PRIVATE|SECRET|HIDDEN|EXIF))[^\]]*\]/gi;
+
+const INTERNAL_UAT_TOKEN_RE = /\b(?:UAT|TEST-PRIVATE|QA-PRIVATE)-[A-Za-z0-9가-힣-]+/gi;
+
+function isSafeEnglishBuildingPrefix(prefix: string): boolean {
+  const norm = prefix.replace(/\s+/g, ' ').trim();
+  if (!norm) return true;
+  if (SAFE_ENGLISH_BUILDING_PREFIX_RE.test(norm)) return true;
+  return false;
+}
+
 const COMPOUND_FIRST_TOKEN_RE = /^(?:더|뉴|라|르|그)$/;
 
 function isSafeBuildingPrefix(token2: string, hasSpace: boolean): boolean {
@@ -826,7 +847,44 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
   const violations: BlindViolation[] = [];
   if (!text || typeof text !== 'string') return violations;
 
-  // 0. Phone numbers and emails BEFORE hyphenated parcel checks
+  // 0. Phone numbers, emails, and internal UAT/private memo markers BEFORE hyphenated parcel checks
+  INTERNAL_MEMO_BRACKET_RE.lastIndex = 0;
+  let internalBrMatch: RegExpExecArray | null;
+  while ((internalBrMatch = INTERNAL_MEMO_BRACKET_RE.exec(text)) !== null) {
+    violations.push({
+      pointIndex,
+      pointText: text,
+      reason: '내부 메모·검증 표식은 고객 화면에 노출할 수 없어요.',
+      keyword: internalBrMatch[0],
+      severity: 'error',
+    });
+  }
+  INTERNAL_UAT_TOKEN_RE.lastIndex = 0;
+  let uatTokMatch: RegExpExecArray | null;
+  while ((uatTokMatch = INTERNAL_UAT_TOKEN_RE.exec(text)) !== null) {
+    if (!violations.some((v) => v.keyword && v.keyword.includes(uatTokMatch![0]))) {
+      violations.push({
+        pointIndex,
+        pointText: text,
+        reason: '내부 검증 식별자는 고객 화면에 노출할 수 없어요.',
+        keyword: uatTokMatch[0],
+        severity: 'error',
+      });
+    }
+  }
+  if (/(?:검증용|임시)\s*메모|관계자\s*비공개\s*메모/.test(text)) {
+    const metaHit = text.match(/(?:검증용|임시)\s*메모|관계자\s*비공개\s*메모/)![0];
+    if (!violations.some((v) => v.keyword && v.keyword.includes(metaHit))) {
+      violations.push({
+        pointIndex,
+        pointText: text,
+        reason: '내부 메모 문구는 고객 화면에 노출할 수 없어요.',
+        keyword: metaHit,
+        severity: 'error',
+      });
+    }
+  }
+
   const phoneSpans: Array<[number, number]> = [];
   PHONE_PII_RE.lastIndex = 0;
   let phoneMatch: RegExpExecArray | null;
@@ -927,7 +985,7 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
     }
   }
 
-  // 3. Building names: e.g. "호산당빌딩", "더 레드 빌딩", "W타워", "삼원 타워", "대성스퀘어"
+  // 3. Building names: e.g. "호산당빌딩", "더 레드 빌딩", "W타워", "삼원 타워", "대성스퀘어", "THE.PARK Building"
   BUILDING_NAME_RE.lastIndex = 0;
   let bMatch: RegExpExecArray | null;
   while ((bMatch = BUILDING_NAME_RE.exec(text)) !== null) {
@@ -947,6 +1005,23 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
         keyword: fullWord,
         severity: 'error',
       });
+    }
+  }
+  ENGLISH_BUILDING_NAME_RE.lastIndex = 0;
+  let ebMatch: RegExpExecArray | null;
+  while ((ebMatch = ENGLISH_BUILDING_NAME_RE.exec(text)) !== null) {
+    const prefix = ebMatch[1] || '';
+    if (!isSafeEnglishBuildingPrefix(prefix)) {
+      const fullWord = ebMatch[0].trim();
+      if (!violations.some((v) => v.keyword && (v.keyword === fullWord || fullWord.includes(v.keyword)))) {
+        violations.push({
+          pointIndex,
+          pointText: text,
+          reason: `영문 건물 고유 명칭(${fullWord})은 위치가 드러나므로 적을 수 없어요.`,
+          keyword: fullWord,
+          severity: 'error',
+        });
+      }
     }
   }
 
@@ -1264,6 +1339,15 @@ export function cleanBlindPoints(points: string[]): string[] {
   return points.map((text) => {
     let cleaned = text;
 
+    // Strip internal UAT/private memo markers BEFORE other masking passes
+    cleaned = cleaned
+      .replace(INTERNAL_MEMO_META_LINE_RE, '')
+      .replace(INTERNAL_MEMO_BRACKET_RE, '')
+      .replace(INTERNAL_UAT_TOKEN_RE, '')
+      .replace(/(?:검증용|임시)\s*메모\s*[:：]?/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/^[,·\s]+|[,·\s]+$/g, '');
+
     // Mask phone numbers and emails BEFORE hyphenated parcel checks (strip preceding '문의/연락/전화' label cleanly so '[연락처 비공개]' never leaks into customer copy)
     cleaned = cleaned
       .replace(/(?:[,·\s]*(?:문의|연락처|직통|전화)\s*[:：]?\s*)?01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/g, '')
@@ -1337,6 +1421,12 @@ export function cleanBlindPoints(points: string[]): string[] {
         }
         return token1 ? `${token1} OO${suffix}` : `OO${suffix}`;
       },
+    );
+    ENGLISH_BUILDING_NAME_RE.lastIndex = 0;
+    cleaned = cleaned.replace(
+      ENGLISH_BUILDING_NAME_RE,
+      (match, prefix: string) =>
+        isSafeEnglishBuildingPrefix(prefix) ? match : '상업용 빌딩',
     );
 
     // Mask named clinics/pharmacies (e.g. "고은약국" -> "약국", "로뎀나무내과" -> "내과", never "의원")

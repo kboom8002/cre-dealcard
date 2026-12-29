@@ -209,7 +209,12 @@ export function KakaoBubblePreview({
       card4.priceBand?.trim() ||
       card4.points?.some((p) => p?.trim())
   );
-  const priceText = rawPriceText || (hasCardContent ? '가격 협의' : '—');
+  const isEditorPreview = Boolean(
+    onActivateUnit || onInlineChangeHeadline || onInlineChangePoint
+  );
+  const isPriceMissingInEditor = !rawPriceText && hasCardContent && isEditorPreview;
+  const priceText =
+    rawPriceText || (hasCardContent ? (isEditorPreview ? '가격 입력 필요' : '가격 협의') : '—');
   const cleanBrokerName = brokerName?.trim() || '중개사 프로필 미설정';
   const hasConfiguredBroker =
     Boolean(cleanBrokerName) &&
@@ -444,7 +449,12 @@ export function KakaoBubblePreview({
                   className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
                   <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>
-                  <span className="font-extrabold text-[#F3D28B] leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap">
+                  <span
+                    data-price-missing={isPriceMissingInEditor ? 'true' : undefined}
+                    className={`font-extrabold leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap ${
+                      isPriceMissingInEditor ? 'text-rose-200' : 'text-[#F3D28B]'
+                    }`}
+                  >
                     {priceText}
                   </span>
                 </PreviewEditableUnit>
@@ -454,7 +464,12 @@ export function KakaoBubblePreview({
                   className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
                   <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>
-                  <span className="font-extrabold text-[#F3D28B] leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap">
+                  <span
+                    data-price-missing={isPriceMissingInEditor ? 'true' : undefined}
+                    className={`font-extrabold leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap ${
+                      isPriceMissingInEditor ? 'text-rose-200' : 'text-[#F3D28B]'
+                    }`}
+                  >
                     {priceText}
                   </span>
                 </div>
@@ -617,7 +632,12 @@ export function KakaoBubblePreview({
                   }`}
                 >
                   <span className="text-sm font-bold text-amber-200">매매 희망가</span>
-                  <span className="text-sm font-extrabold text-amber-400 leading-snug break-keep whitespace-nowrap">
+                  <span
+                    data-price-missing={isPriceMissingInEditor ? 'true' : undefined}
+                    className={`text-sm font-extrabold leading-snug break-keep whitespace-nowrap ${
+                      isPriceMissingInEditor ? 'text-rose-200' : 'text-amber-400'
+                    }`}
+                  >
                     {priceText}
                   </span>
                 </div>

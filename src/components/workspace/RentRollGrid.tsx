@@ -3268,7 +3268,7 @@ export function RentRollGrid({
         ref={gridRef}
         role="grid"
         aria-label="층별 임대차 현황 입력표"
-        className="overflow-visible rounded-lg border border-[#CBD5E1] bg-white"
+        className="relative z-10 isolate overflow-visible rounded-lg border border-[#CBD5E1] bg-white"
       >
         <div data-testid="rent-roll-scroll-container" className="overflow-x-auto">
           <table className={`w-full ${showAllColumns ? "min-w-[1080px]" : "min-w-[680px]"} border-collapse text-sm`}>
@@ -4133,6 +4133,32 @@ export function RentRollGrid({
                       </span>
                       <span aria-hidden="true">→</span>
                     </button>
+                    {(() => {
+                      const target = totals.firstMissingFieldTarget;
+                      if (!target || target.field !== "monthlyRentManwon") return null;
+                      const targetRow = rows[target.rowIndex];
+                      if (!targetRow || (targetRow.depositManwon ?? 0) <= 0) return null;
+                      return (
+                        <>
+                          <button
+                            type="button"
+                            data-testid="rent-roll-quick-jeonse-btn"
+                            onClick={() => handleStatusChange(target.rowIndex, "jeonse")}
+                            className="min-h-[44px] px-2.5 py-1 rounded-lg border border-sky-400 bg-sky-50 text-sm font-extrabold text-sky-950 hover:bg-sky-100 cursor-pointer inline-flex items-center"
+                          >
+                            전세로 확정
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="rent-roll-quick-unconfirmed-btn"
+                            onClick={() => handleStatusChange(target.rowIndex, "unconfirmed")}
+                            className="min-h-[44px] px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-100 cursor-pointer inline-flex items-center"
+                          >
+                            미확인으로 전환
+                          </button>
+                        </>
+                      );
+                    })()}
                   </>
                 ) : null}
                 <button

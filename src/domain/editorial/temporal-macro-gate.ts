@@ -143,12 +143,38 @@ const FORECAST_CUE_RE = /(?:전망|예상|예측|관측|가능성|오를\s*것|�
 const FOREIGN_BANK_CUE_RE = /(?:미국|미\s*연준|연준|Fed|FOMC|일본은행|BOJ|유럽중앙은행|ECB)/i;
 
 /**
+ * 한국 주요 언론사 기사 URL에 포함된 발행일 스탬프(YYYYMMDD 또는 /YYYY/MM/DD/)를 추출해 `YYYY-MM-DD`로 반환한다.
+ * - 예: `.../article/2026122414771`, `.../view/20261221162105886`, `articleId=A202612210100`, `.../2026/12/24/...`
+ */
+export function extractArticleUrlYmd(url: string | null | undefined): string | null {
+  const raw = String(url ?? "").trim();
+  if (!raw) return null;
+  const slashMatch = raw.match(/\/(20\d{2})\/(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])(?:\/|$|[?#])/);
+  if (slashMatch) {
+    return `${slashMatch[1]}-${slashMatch[2]}-${slashMatch[3]}`;
+  }
+  const compactMatch = raw.match(
+    /(?:\/(?:article|view|news|read|newsView)\/|[?&](?:articleId|news_id|idxno)=A?)(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{0,12}/i,
+  );
+  if (compactMatch) {
+    const [, y, m, d] = compactMatch;
+    const candidate = `${y}-${m}-${d}`;
+    const parsed = new Date(`${candidate}T00:00:00Z`);
+    if (Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === candidate) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+/**
  * 수집 기사의 발행 시점과 본문 내 한국 기준금리 현행 주장을 DB `BOK_BASE_RATE` 실측치와 결정론적으로 교차검증한다.
  */
 export function verifyArticleTemporalAndMacroIntegrity(
   article: {
     title?: string | null;
     summary?: string | null;
+    url?: string | null;
     published_at?: string | null;
     created_at?: string | null;
   },
@@ -158,11 +184,23 @@ export function verifyArticleTemporalAndMacroIntegrity(
     latestBokBaseRatePct?: number | null;
   },
 ): { ok: boolean; verdict: MacroClaimVerdict; reason: string | null } {
+  const cutoffMs = Date.parse(context.cutoffIso);
+  const cutoffKstYmd = Number.isFinite(cutoffMs)
+    ? new Date(cutoffMs + 9 * 3_600_000).toISOString().slice(0, 10)
+    : context.cutoffIso.slice(0, 10);
+  const urlYmd = extractArticleUrlYmd(article.url);
+  if (urlYmd && cutoffKstYmd && urlYmd > cutoffKstYmd) {
+    return {
+      ok: false,
+      verdict: "REJECT_OUTSIDE_PERIOD",
+      reason: `기사 URL 발행일(${urlYmd})이 호 마감일(${cutoffKstYmd}) 이후입니다.`,
+    };
+  }
+
   const pubRaw = String(article.published_at ?? article.created_at ?? "").trim();
   if (pubRaw) {
     const pubMs = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(pubRaw) ? `${pubRaw}T00:00:00+09:00` : pubRaw);
     const floorMs = Date.parse(context.floorIso);
-    const cutoffMs = Date.parse(context.cutoffIso);
     if (Number.isFinite(pubMs) && Number.isFinite(cutoffMs) && pubMs > cutoffMs + 60_000) {
       return {
         ok: false,

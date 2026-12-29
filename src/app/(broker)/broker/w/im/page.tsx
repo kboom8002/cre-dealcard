@@ -1082,11 +1082,15 @@ function ImWorkspaceInner() {
       totalRentManwon,
       rentFreeAnnualDeductionManwon,
     });
+    const parsedGfaSqm = Number(String(gfaSqm || "").replace(/,/g, ""));
+    const parsedLandSqm = Number(String(landAreaSqm || "").replace(/,/g, ""));
     const baseFacts: Omit<LiveImNumericFacts, "factRevision"> = {
       askingPriceManwon,
       totalDepositManwon,
       totalRentManwon,
       calculatedYield,
+      ...(Number.isFinite(parsedGfaSqm) && parsedGfaSqm > 0 ? { gfaSqm: parsedGfaSqm } : {}),
+      ...(Number.isFinite(parsedLandSqm) && parsedLandSqm > 0 ? { landAreaSqm: parsedLandSqm } : {}),
       rentFreeAnnualDeductionManwon,
       rentFreeAdjustedYieldPct,
       capRatePct,
@@ -1105,6 +1109,8 @@ function ImWorkspaceInner() {
     totalDepositManwon,
     totalRentManwon,
     calculatedYield,
+    gfaSqm,
+    landAreaSqm,
     expectedYieldPct,
     expectedRentManwon,
     expectedDepositManwon,
@@ -4633,19 +4639,40 @@ function ImWorkspaceInner() {
   const [trendsDrawerOpen, setTrendsDrawerOpen] = useState(false);
   const [lastDrawerInsertLabel, setLastDrawerInsertLabel] = useState<string | null>(null);
   const [imDrawerTrendNote, setImDrawerTrendNote] = useState<string>("");
+  const [trendUndoNonce, setTrendUndoNonce] = useState(0);
   const [drawerPrevSnapshot, setDrawerPrevSnapshot] = useState<{
     axiosHighlights: ImAxiosHighlight[];
     imDrawerTrendNote: string;
   } | null>(null);
 
-  const handleUndoDrawerTrendIm = useCallback(() => {
-    if (!drawerPrevSnapshot) return;
-    setAxiosHighlights(drawerPrevSnapshot.axiosHighlights);
-    setImDrawerTrendNote(drawerPrevSnapshot.imDrawerTrendNote);
+  useEffect(() => {
+    setImDrawerTrendNote("");
     setLastDrawerInsertLabel(null);
     setDrawerPrevSnapshot(null);
-    syncCurrentItemPatch({ axiosHighlights: drawerPrevSnapshot.axiosHighlights });
-  }, [drawerPrevSnapshot, syncCurrentItemPatch]);
+  }, [selectedId]);
+
+  const handleUndoDrawerTrendIm = useCallback(() => {
+    const snippetToStrip = imDrawerTrendNote;
+    const restored = drawerPrevSnapshot
+      ? drawerPrevSnapshot.axiosHighlights.map((h) => {
+          const filteredBullets = snippetToStrip
+            ? (h.bullets || []).filter((b) => b !== snippetToStrip)
+            : [...(h.bullets || [])];
+          return { ...h, bullets: filteredBullets };
+        })
+      : axiosHighlights.map((h) => ({
+          ...h,
+          bullets: snippetToStrip
+            ? (h.bullets || []).filter((b) => b !== snippetToStrip)
+            : [...(h.bullets || [])],
+        }));
+    setAxiosHighlights(restored);
+    setImDrawerTrendNote("");
+    setLastDrawerInsertLabel(null);
+    setDrawerPrevSnapshot(null);
+    setTrendUndoNonce((n) => n + 1);
+    syncCurrentItemPatch({ axiosHighlights: restored });
+  }, [axiosHighlights, drawerPrevSnapshot, imDrawerTrendNote, syncCurrentItemPatch]);
 
   const handleInsertTrendToIm = useCallback(
     (payload: ContextualTrendInsertPayload) => {
@@ -4698,9 +4725,10 @@ function ImWorkspaceInner() {
         undoLabel: "되돌리기",
         undoAction: () => {
           setAxiosHighlights(prevHighlights);
-          setImDrawerTrendNote(prevNote);
+          setImDrawerTrendNote("");
           setLastDrawerInsertLabel(null);
           setDrawerPrevSnapshot(null);
+          setTrendUndoNonce((n) => n + 1);
           syncCurrentItemPatch({ axiosHighlights: prevHighlights });
         },
       });
@@ -5231,6 +5259,7 @@ function ImWorkspaceInner() {
             <ImEditorPanels
             currentItem={currentItem}
             selectedId={selectedId}
+            externalTrendUndoNonce={trendUndoNonce}
             activeEditorTab={activeEditorTab}
             onChangeEditorTab={(tab, reason = "direct") => navigateToStep(tab, reason)}
             useStreamlinedMobileChrome

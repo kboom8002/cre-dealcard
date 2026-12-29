@@ -183,27 +183,41 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
 
   // 에디션 전환 시 타이머·기준선·충돌 상태 즉시 초기화
   useEffect(() => {
-    if (prevEditionIdRef.current === editionId) return;
+    const prevId = prevEditionIdRef.current;
+    if (prevId === editionId) return;
     prevEditionIdRef.current = editionId;
     if (pendingTimerRef.current) {
       clearTimeout(pendingTimerRef.current);
       pendingTimerRef.current = null;
     }
-    savedSignatureRef.current = null;
+    // 신규 초안 부트스트랩 승격(null → uuid) 시에는 방금 syncUpdatedAt으로 반영한 서버 시각을
+    // 아직 null인 initialUpdatedAt prop으로 덮어쓰지 않는다 (단일 탭 허위 409 근절).
+    const isBootstrapPromotion = prevId === null && editionId !== null;
+    if (isBootstrapPromotion) {
+      if (initialUpdatedAt) {
+        updatedAtRef.current = initialUpdatedAt;
+      }
+      if (savedSignatureRef.current === null) {
+        savedSignatureRef.current = signatureRef.current;
+      }
+    } else {
+      savedSignatureRef.current = null;
+      updatedAtRef.current = initialUpdatedAt;
+    }
     lastUnloadedSignatureRef.current = null;
     inFlightRef.current = null;
-    updatedAtRef.current = initialUpdatedAt;
     baselineEditGenRef.current = userEditGenerationRef.current ?? 0;
     if (mountedRef.current) {
       setErrorKind(null);
       setErrorMessage(null);
       setConflictInfo(null);
     }
-    setStatusBoth('idle');
+    setStatusBoth(isBootstrapPromotion ? 'saved' : 'idle');
   }, [editionId, initialUpdatedAt, setStatusBoth]);
 
   // 초기/백그라운드 updated_at 반영 (dirty·saving·error·conflict·locked 중에는 절대 덮어쓰지 않음)
   useEffect(() => {
+    if (!initialUpdatedAt) return;
     const isCleanStatus = statusRef.current === 'idle' || statusRef.current === 'saved';
     const isCleanSig =
       savedSignatureRef.current === null || savedSignatureRef.current === signatureRef.current;

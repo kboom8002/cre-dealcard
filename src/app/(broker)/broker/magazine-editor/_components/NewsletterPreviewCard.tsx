@@ -629,6 +629,8 @@ export function NewsletterPreviewCard({
                               markSlotAcked(confSlotKey);
                               if (field === "title") {
                                 onInlineUpdateIssue(idx, { title: nextVal });
+                              } else if (field === "subtitle") {
+                                onInlineUpdateIssue(idx, { subtitle: nextVal });
                               } else if (field === "point" && issue.v115) {
                                 onInlineUpdateIssue(idx, {
                                   v115: { ...issue.v115, zoneBPoint: nextVal },

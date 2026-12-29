@@ -296,6 +296,7 @@ export interface ImEditorPanelsProps {
   onChangeTargetRent?: (next: string) => void;
   privateBrokerMemo?: PrivateBrokerMemo;
   onChangePrivateBrokerMemo?: (next: PrivateBrokerMemo) => void;
+  externalTrendUndoNonce?: number;
 }
 
 export function ImEditorPanels({
@@ -461,6 +462,7 @@ export function ImEditorPanels({
   onChangeTargetRent,
   privateBrokerMemo,
   onChangePrivateBrokerMemo,
+  externalTrendUndoNonce = 0,
 }: ImEditorPanelsProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -658,6 +660,15 @@ export function ImEditorPanels({
     trendBridge.clearUndoSnapshot();
   };
 
+  useEffect(() => {
+    if (!externalTrendUndoNonce) return;
+    setImMarketNote("");
+    setPrevImMarketNote(null);
+    setTrendAppliedDone(false);
+    trendBridge.clearUndoSnapshot();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalTrendUndoNonce]);
+
   const showSampleBanner = isSampleSeedImItem(
     currentItem ? { ...currentItem, address } : null
   );
@@ -725,11 +736,15 @@ export function ImEditorPanels({
       totalRentManwon,
       rentFreeAnnualDeductionManwon,
     });
+    const parsedGfaSqm = Number(String(gfaSqm || "").replace(/,/g, ""));
+    const parsedLandSqm = Number(String(landAreaSqm || "").replace(/,/g, ""));
     const baseFacts: Omit<LiveImNumericFacts, "factRevision"> = {
       askingPriceManwon,
       totalDepositManwon,
       totalRentManwon,
       calculatedYield,
+      ...(Number.isFinite(parsedGfaSqm) && parsedGfaSqm > 0 ? { gfaSqm: parsedGfaSqm } : {}),
+      ...(Number.isFinite(parsedLandSqm) && parsedLandSqm > 0 ? { landAreaSqm: parsedLandSqm } : {}),
       rentFreeAnnualDeductionManwon,
       rentFreeAdjustedYieldPct,
       capRatePct,
@@ -748,6 +763,8 @@ export function ImEditorPanels({
     totalDepositManwon,
     totalRentManwon,
     calculatedYield,
+    gfaSqm,
+    landAreaSqm,
     computedExpectedYield,
     computedExpectedRent,
     computedExpectedDeposit,
@@ -940,10 +957,20 @@ export function ImEditorPanels({
         const specsSummary = [shortAddressToken, priceToken].filter(Boolean).join(" · ") || "입력 전";
 
         const rrSummary = summarizeRentRollContracts(rentRoll);
-        const filledUnitCount =
-          rrSummary.occupiedUnitCount + rrSummary.jeonseUnitCount + rrSummary.ownerUnitCount;
+        const activeOrMergedUnits =
+          rrSummary.occupiedUnitCount +
+          rrSummary.jeonseUnitCount +
+          rrSummary.ownerUnitCount +
+          rrSummary.mergedContractUnitCount;
         const rentParts: string[] = [];
-        if (filledUnitCount > 0) rentParts.push(`${filledUnitCount}실`);
+        if (activeOrMergedUnits > 0) {
+          if (rrSummary.mergedContractUnitCount > 0 && rrSummary.confirmedContractCount > 0) {
+            rentParts.push(`${rrSummary.totalUnitCount}호실`);
+            rentParts.push(`${rrSummary.confirmedContractCount}계약`);
+          } else {
+            rentParts.push(`${activeOrMergedUnits}실`);
+          }
+        }
         if (rrSummary.totalMonthlyRentManwon > 0) {
           rentParts.push(`월 ${Math.round(rrSummary.totalMonthlyRentManwon).toLocaleString("ko-KR")}만`);
         }
@@ -1018,7 +1045,7 @@ export function ImEditorPanels({
             aria-label="IM 작성 단계"
             className={`${
               useStreamlinedMobileChrome ? "hidden lg:block" : ""
-            } sticky top-0 z-20 rounded-xl border border-[#CBD5E1] bg-white/95 backdrop-blur-sm p-1.5 shadow-sm`}
+            } sticky top-0 z-30 rounded-xl border border-[#CBD5E1] bg-white/95 backdrop-blur-sm p-1.5 shadow-sm`}
           >
             <div data-testid="im-4line-accordion" className="grid grid-cols-1 gap-1">
               {accordionSteps.map((step) => {
