@@ -112,6 +112,35 @@ async function waitLoadingDone(page: Page, maxLoops = 18) {
   }
 }
 
+async function safeScreenshot(page: Page, outPath: string, fullPage: boolean) {
+  await page
+    .evaluate(() =>
+      Promise.race([
+        (document as any).fonts?.ready ?? Promise.resolve(),
+        new Promise((r) => setTimeout(r, 1500)),
+      ])
+    )
+    .catch(() => {});
+  try {
+    await page.screenshot({
+      path: outPath,
+      fullPage,
+      animations: "disabled",
+      timeout: 15000,
+    });
+  } catch (err: any) {
+    console.warn(`⚠️ [safeScreenshot] fallback viewport capture for ${path.basename(outPath)} (${err?.message || err})`);
+    await page
+      .screenshot({
+        path: outPath,
+        fullPage: false,
+        animations: "disabled",
+        timeout: 10000,
+      })
+      .catch(() => {});
+  }
+}
+
 function extractPptxSlidesPlainText(buf: Buffer): Array<{ slideNum: number; entryName: string; text: string }> {
   const zip = new AdmZip(buf);
   const entries = zip
@@ -334,15 +363,20 @@ async function main() {
       // U3: Switch to 390x844 + activate 아주 크게 (21px) and assert 0px horizontal overflow
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(600);
+      const homeFontCycleBtn = page.locator('[data-testid="home-mobile-font-cycle-btn"]:visible').first();
       const mobileFontCycleBtn = page.locator('[data-testid="workspace-mobile-font-scale-btn"]:visible').first();
       const xlargeBtn = page.locator('[data-testid="workspace-font-scale-xlarge"]:visible').first();
       const incBtn = page.locator('[data-testid="workspace-font-scale-inc"]:visible').first();
-      if (await mobileFontCycleBtn.isVisible().catch(() => false)) {
-        // normal -> large -> xlarge
+      const cycleTarget = (await homeFontCycleBtn.isVisible().catch(() => false))
+        ? homeFontCycleBtn
+        : (await mobileFontCycleBtn.isVisible().catch(() => false))
+          ? mobileFontCycleBtn
+          : null;
+      if (cycleTarget) {
         for (let step = 0; step < 4; step++) {
           const curScale = await page.evaluate(() => document.documentElement.dataset.fontScale || "normal");
           if (curScale === "xlarge") break;
-          await mobileFontCycleBtn.click().catch(() => {});
+          await cycleTarget.click().catch(() => {});
           await page.waitForTimeout(220);
         }
       } else if (await xlargeBtn.isVisible().catch(() => false)) {
@@ -363,14 +397,14 @@ async function main() {
             (document.body?.innerText || "").includes(d)
           ),
       }));
-      await page.screenshot({ path: path.join(PACK_DIR, "u3-home-390x844-21px.png"), fullPage: false });
+      await safeScreenshot(page, path.join(PACK_DIR, "u3-home-390x844-21px.png"), false);
 
       // Reset font size & restore 1363x936 desktop viewport
-      if (await mobileFontCycleBtn.isVisible().catch(() => false)) {
+      if (cycleTarget) {
         for (let step = 0; step < 4; step++) {
           const curScale = await page.evaluate(() => document.documentElement.dataset.fontScale || "normal");
           if (curScale === "normal") break;
-          await mobileFontCycleBtn.click().catch(() => {});
+          await cycleTarget.click().catch(() => {});
           await page.waitForTimeout(180);
         }
       } else {
@@ -482,7 +516,7 @@ async function main() {
         await page.waitForTimeout(800);
       }
 
-      await page.screenshot({ path: path.join(PACK_DIR, "d1-dealcard-editor-1363.png"), fullPage: false });
+      await safeScreenshot(page, path.join(PACK_DIR, "d1-dealcard-editor-1363.png"), false);
       await page.waitForTimeout(2500);
 
       // Publish via dark PreSend Airlock (D3)
@@ -498,7 +532,7 @@ async function main() {
             .first()
             .waitFor({ state: "visible", timeout: 15000 })
             .catch(() => {});
-          await page.screenshot({ path: path.join(PACK_DIR, "d3-dealcard-presend-airlock.png"), fullPage: false });
+          await safeScreenshot(page, path.join(PACK_DIR, "d3-dealcard-presend-airlock.png"), false);
         }
       }
 
@@ -568,7 +602,7 @@ async function main() {
           };
         }, [...ORACLE.blindForbiddenTokens, "77억"]);
         pubDcProbe = { status: res?.status() || 0, ...p };
-        await incogPage.screenshot({ path: path.join(PACK_DIR, "d2-public-dc-390x844.png"), fullPage: true });
+        await safeScreenshot(incogPage, path.join(PACK_DIR, "d2-public-dc-390x844.png"), true);
         await incogCtx.close();
       }
 
@@ -587,11 +621,17 @@ async function main() {
         ? blankPricePreviewText.includes("가격 입력 필요") && !blankPricePreviewText.includes("가격 협의")
         : true;
 
+      const hasDealCardCopyArtifacts =
+        /(?:^|\s)20㎡|137\.20㎡|426\.11㎡|일반주거지역\s*전면|상업용\s*빌딩\s*\(근생\s*빌딩\)/.test(
+          `${editorPreviewProbe.text} ${pubDcProbe.text}`
+        );
+
       record(
         "STAGE_2_D1_D3_B1_DEALCARD_REPLAY_AND_BLIND_PARITY",
         Boolean(dealcardId) &&
           editorPreviewProbe.leaks.length === 0 &&
           !editorPreviewProbe.hasWrong2100 &&
+          !hasDealCardCopyArtifacts &&
           d2BlankOk &&
           pubDcProbe.status === 200 &&
           pubDcProbe.overflow === 0 &&
@@ -604,6 +644,7 @@ async function main() {
           dealcardId,
           editorLeaks: editorPreviewProbe.leaks,
           editorHasWrong2100: editorPreviewProbe.hasWrong2100,
+          hasDealCardCopyArtifacts,
           blankPricePreviewText,
           blankPriceMissingAttr,
           pubDcStatus: pubDcProbe.status,
@@ -819,7 +860,7 @@ async function main() {
           hitTag: topEl ? `${topEl.tagName}.${(topEl.className || "").toString().slice(0, 40)}` : "null",
         };
       });
-      await page.screenshot({ path: path.join(PACK_DIR, "i2-im-rentroll-scroll-1363.png"), fullPage: false });
+      await safeScreenshot(page, path.join(PACK_DIR, "i2-im-rentroll-scroll-1363.png"), false);
 
       // Chaos #2b (T1~T2): Open Market Trends drawer -> check bundang '거래 없음' -> switch mapo -> [넣기] -> [되돌리기] -> close -> F5 reload -> 0 residual banner!
       let trendsBundangHonest = true;
@@ -891,7 +932,7 @@ async function main() {
           hasRf287: /2\.87%/.test(text),
         };
       });
-      await incogImPage.screenshot({ path: path.join(PACK_DIR, "i5-web-im-detailed-390x844.png"), fullPage: true });
+      await safeScreenshot(incogImPage, path.join(PACK_DIR, "i5-web-im-detailed-390x844.png"), true);
 
       // Surface 4a: Detailed PPTX binary download & per-slide XML extraction
       const binQuery = new URLSearchParams({ direct: "1" });
@@ -967,7 +1008,7 @@ async function main() {
         const leaks = denyList.filter((tok) => text.toLowerCase().includes(tok.toLowerCase()));
         return { text, leaks };
       }, blindTokensToBlock);
-      await incogImPage.screenshot({ path: path.join(PACK_DIR, "i4-web-im-dong-only-blind-390x844.png"), fullPage: true });
+      await safeScreenshot(incogImPage, path.join(PACK_DIR, "i4-web-im-dong-only-blind-390x844.png"), true);
       await incogImCtx.close();
 
       const blindBinQuery = new URLSearchParams({ direct: "1" });
@@ -981,7 +1022,11 @@ async function main() {
         ),
       ]);
       const blindPptxBuf = blindPptxRes.status() === 200 ? await blindPptxRes.body() : Buffer.alloc(0);
+      const blindPptxErrBody = blindPptxRes.status() !== 200 ? (await blindPptxRes.text().catch(() => "")).slice(0, 500) : "";
       const blindPdfBuf = blindPdfRes.status() === 200 ? await blindPdfRes.body() : Buffer.alloc(0);
+      const blindPdfErrBody = blindPdfRes.status() !== 200 ? (await blindPdfRes.text().catch(() => "")).slice(0, 500) : "";
+      if (blindPptxErrBody) console.warn("BLIND PPTX ERR BODY:", blindPptxErrBody);
+      if (blindPdfErrBody) console.warn("BLIND PDF ERR BODY:", blindPdfErrBody);
       if (blindPptxBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-dong-only-blind-im.pptx"), blindPptxBuf);
       if (blindPdfBuf.length > 0) fs.writeFileSync(path.join(PACK_DIR, "i4-dong-only-blind-im.pdf"), blindPdfBuf);
 
@@ -1224,10 +1269,21 @@ async function main() {
 
       // Wait for autosave settle, then F5 reload
       await page.waitForTimeout(3500);
-      await page.screenshot({ path: path.join(PACK_DIR, "n2-newsletter-editor-after-3edits.png"), fullPage: false });
+      await safeScreenshot(page, path.join(PACK_DIR, "n2-newsletter-editor-after-3edits.png"), false);
       await page.reload({ waitUntil: "networkidle", timeout: 45000 }).catch(() => {});
       await waitLoadingDone(page);
       await page.waitForTimeout(1500);
+
+      const { data: savedNlRow } = await sb
+        .from("magazine_editions")
+        .select("id, updated_at, content")
+        .eq("id", nlEditionId)
+        .maybeSingle();
+      const dbFirstIssueJson = JSON.stringify((savedNlRow?.content as any)?.unitIssues?.[0] ?? {});
+      const dbPersistedAll3 =
+        dbFirstIssueJson.includes("전액 현금 확정") &&
+        dbFirstIssueJson.includes("신논현 비제바노 빌딩, 2,550억 원 전액 현금 인수") &&
+        dbFirstIssueJson.includes("추가 임대료는 월 4,000만 원 조건입니다");
 
       const afterReloadProbe = await page.evaluate(() => {
         const text = (document.body?.innerText || "").replace(/[\u2060\u200B\uFEFF]/g, "").replace(/\s+/g, " ").trim();
@@ -1246,6 +1302,7 @@ async function main() {
         hasFalseDivergenceBanner,
         subtitleInlineInputOpened,
         new409Count,
+        dbPersistedAll3,
         afterReloadProbe,
       };
 
@@ -1255,6 +1312,7 @@ async function main() {
           !hasFalseDivergenceBanner &&
           subtitleInlineInputOpened &&
           new409Count === 0 &&
+          dbPersistedAll3 &&
           !afterReloadProbe.hasConflictAlert &&
           afterReloadProbe.persistedSubtitle &&
           afterReloadProbe.persistedTitle &&
@@ -1264,6 +1322,7 @@ async function main() {
           hasFalseDivergenceBanner,
           subtitleInlineInputOpened,
           new409Count,
+          dbPersistedAll3,
           afterReloadProbe: {
             hasConflictAlert: afterReloadProbe.hasConflictAlert,
             persistedSubtitle: afterReloadProbe.persistedSubtitle,

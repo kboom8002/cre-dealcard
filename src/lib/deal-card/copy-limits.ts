@@ -295,7 +295,7 @@ function basicNormalize(raw: string): string {
   s = s
     .replace(ELLIPSIS_RE, ' ')
     .replace(/["“”'‘’「」『』]/g, '')
-    .replace(/^\s*(?:[-•·*▶▷✔✓]|\d+[.)])\s*/, '')
+    .replace(/^\s*(?:[-•·*▶▷✔✓]\s*|\d{1,2}(?:\.(?!\d)\s*|\)\s*))/, '')
     .replace(/(?<![0-9]),(?=[가-힣A-Za-z0-9])/g, ', ')
     .replace(/전\s+층(?=\s*(?:명도|단독|사용|사옥|임대|공실|인도))/g, '전층')
     .replace(/\s+/g, ' ')
@@ -327,6 +327,9 @@ export function compressBrokerPhraseLossless(input: string, maxChars: number = D
     [/임직원\s*출퇴근(?:이)?\s*편리(?:한)?/g, '출퇴근 편리'],
     [/즉시\s*입주\s*가능한?\s*단독\s*사옥/g, '즉시 입주 단독사옥'],
     [/명도\s*협의\s*완료(?:\s*건물|\s*매물)?/g, '명도 협의 완료'],
+    [/공원을?\s*정면으로\s*접한/g, '공원 정면'],
+    [/정면으로\s*접한/g, '정면'],
+    [/근린생활시설\s*(빌딩|건물)/g, '근생 $1'],
     [/엘리베이터/g, '승강기'],
     [/(\d)\s+(분|초|층|평|㎡|억|만|원|년|대|호|실|%)/g, '$1$2'],
   ];
@@ -588,7 +591,11 @@ const FEATURE_RULES: ReadonlyArray<{ re: RegExp; label: string }> = [
     label: '임대차 승계 코너',
   },
   { re: /메인\s*(?:거리|상권)\s*(?:전면\s*)?코너/, label: '메인상권 코너' },
-  { re: /경의선\s*숲길|연무장길|가로수길/, label: '전면 코너' },
+  {
+    re: /(?:경의선\s*숲길|연무장길|가로수길).*(?:코너|각지)|(?:코너|각지).*(?:경의선\s*숲길|연무장길|가로수길)/,
+    label: '전면 코너',
+  },
+  { re: /경의선\s*숲길|연무장길|가로수길/, label: '상권 전면' },
   { re: /테헤란로\s*코어|코어\s*대형|프라임\s*(?:대형\s*)?오피스|대형\s*오피스/, label: '대로변 코너' },
   { re: /([2-9])\s*필지.*코너|코너.*([2-9])\s*필지/, label: '대로변 코너' },
   { re: /카페·병의원|음식점·병의원|의원·약국/, label: '카페·병의원 임차' },
@@ -652,7 +659,11 @@ function extractHeadlineLocationAnchor(region?: string | null, contextText?: str
   // 시/군 + 동(경기도 부천 심곡동, 용인 보정동 등) 또는 구를 뺀 핵심 동/권역 추출
   if (corridorMatch && corridorMatch[1] === '테헤란로') return '테헤란로';
   if (dualStationMatch) return dualStationMatch[1];
-  if (stationMatch && !/^(?:지하철역|전철역)$/.test(stationMatch[1])) {
+  if (
+    stationMatch &&
+    !/^(?:지하철역|전철역)$/.test(stationMatch[1]) &&
+    !/(?:지역|권역|구역|영역|광역|전역|내역|무역|검역|방역|면역|번역|통역)$/.test(stationMatch[1])
+  ) {
     const st = stationMatch[1];
     if (cleanReg && /^(?:용인|부천|성남|수원)(?!구)/.test(cleanReg)) {
       const city = cleanReg.split(/\s+/)[0];

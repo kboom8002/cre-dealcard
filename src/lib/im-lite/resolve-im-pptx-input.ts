@@ -1046,7 +1046,9 @@ export async function resolveImLiteRenderRequest(
     doc: {
       title: safeDocTitle,
       body: projectedRenderBody,
-      sections: body.sections,
+      sections: Array.isArray(projectedRenderBody.sections)
+        ? projectedRenderBody.sections
+        : body.sections,
       created_at:
         body.approved_at ||
         body.as_of_date ||

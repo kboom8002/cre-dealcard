@@ -7,6 +7,8 @@ import { NextRequest } from "next/server";
 
 import { checkSensitivePoint, cleanBlindPoints } from "@/lib/deal-card/blind-guard";
 import { sumMemoMonthlyRentManwon, parseMemoIntoCard4 } from "@/lib/deal-card/memo-pairing";
+import { repairDealCardLine } from "@/lib/deal-card/copy-limits";
+import { applyServerDraftSyncedUpdate } from "@/app/(broker)/broker/magazine-editor/_lib/edition-payload";
 import { evaluateDealCardConfidence } from "@/domain/editorial/grounding-confidence";
 import { KakaoBubblePreview } from "@/components/broker/deal-card/KakaoBubblePreview";
 import { buildAuthoritativeImFactSheet, buildDeterministicImPointsFallback } from "@/domain/building/mobile-im/workspace-ai-enhancer";
@@ -527,5 +529,51 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     expect(briefAfter).toContain("약 100~150평 빌딩으로");
     expect(briefAfter).not.toContain("약 100~다층");
     expect(briefAfter).not.toContain("와우산로37길");
+
+    // 5) repairDealCardLine never strips leading integer+decimal ('137.') from '137.20㎡'
+    expect(repairDealCardLine("137.20㎡ (41.50평)")).toContain("137.20㎡");
+
+    // 6) Exact UAT guide memo produces clean buyer selling points (no '20㎡', no '일반주거지역 전면 코너', no metadata echoes)
+    const guideHtml = readFileSync(
+      path.join(process.cwd(), "public/uat/unified-clickthrough-uat-v1.html"),
+      "utf8"
+    );
+    const memoArr = JSON.parse(guideHtml.match(/const\s+MEMO_TEXT\s*=\s*(\[[\s\S]*?\])\.join\("\\n"\);/)![1]) as string[];
+    const rfNote = JSON.parse(guideHtml.match(/const\s+RF_NOTE\s*=\s*("[^"]+");/)![1]) as string;
+    const guideParsed = parseMemoIntoCard4(`[검증용 임시 메모 - 발송 금지] UAT-1229\n${memoArr.join("\n")}\n[특이사항] ${rfNote}`);
+    expect(guideParsed.headline).not.toMatch(/일반주거지역|코너/);
+    const joinedPts = guideParsed.points.join(" | ");
+    expect(joinedPts).not.toMatch(/(?:^|\s)20㎡|137\.20㎡|426\.11㎡|상업용 빌딩 \(근생 빌딩\)|^서울시 마포구 동교동$/);
+
+    // 7) applyServerDraftSyncedUpdate preserves authoritative Postgres updated_at when isoStr is null
+    const preserved = applyServerDraftSyncedUpdate(
+      [
+        {
+          id: "ed-1",
+          slug: "2026-12-21",
+          title: "원래 제목",
+          status: "draft",
+          updatedAt: "2026-12-29T06:19:21.858641+00:00",
+          publishedAt: null,
+          dealCount: 0,
+          hasBriefing: true,
+        },
+      ],
+      {
+        editionId: "ed-1",
+        isoStr: null,
+        headline: "수정 제목",
+        summary: "",
+        briefingTitle: "",
+        briefingBody: "브리핑",
+        marketTemp: null,
+        selectedDealIds: [],
+        dealComments: {},
+        unitIssues: [],
+        sections: [],
+        targetSegment: "all",
+      }
+    );
+    expect(preserved[0]?.updatedAt).toBe("2026-12-29T06:19:21.858641+00:00");
   });
 });

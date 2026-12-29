@@ -1106,14 +1106,13 @@ export function useNewsletterStudioDraftState() {
       editionLabel: string;
       updatedAt: string | null;
     }) => {
-      const nowIso = bootstrapped.updatedAt ?? new Date().toISOString();
       setEditionId(bootstrapped.editionId);
       setDraftSlotSlugOverride(null);
       setEditions((prev) =>
         upsertBootstrappedDraftSummary(prev, {
           editionId: bootstrapped.editionId,
           editionLabel: bootstrapped.editionLabel,
-          nowIso,
+          nowIso: bootstrapped.updatedAt,
           headline,
           yearMonthLabel: autoMeta.yearMonthLabel,
           summary,
@@ -1144,17 +1143,16 @@ export function useNewsletterStudioDraftState() {
   );
 
   const handleServerDraftSynced = useCallback(
-    (syncedAt: Date | string) => {
-      const isoStr =
-        typeof syncedAt === "string" ? syncedAt : syncedAt.toISOString();
+    (serverUpdatedAt: string | null) => {
+      const uiIsoStr = serverUpdatedAt || new Date().toISOString();
       setLocalStorageMode("none");
       setSaveState("saved");
-      setLastSavedAt(syncedAt);
+      setLastSavedAt(uiIsoStr);
       if (editionId) {
         setEditions((prev) =>
           applyServerDraftSyncedUpdate(prev, {
             editionId,
-            isoStr,
+            isoStr: serverUpdatedAt,
             headline,
             summary,
             briefingTitle,
@@ -1178,7 +1176,7 @@ export function useNewsletterStudioDraftState() {
           editionId,
           cadence,
           effectiveSlotSlug,
-          isoStr,
+          isoStr: uiIsoStr,
         });
       } catch {
         // ignore storage errors

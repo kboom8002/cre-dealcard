@@ -1208,9 +1208,16 @@ export function parseMemoIntoCard4(
       ""
     )
     .replace(/\b(?:UAT|TEST-PRIVATE|QA-PRIVATE)-[A-Za-z0-9가-힣-]+/gi, "")
-    // 대괄호 섹션 라벨([매물명], [소재지], [용도지역] 등) 제거 — H1 PLACEHOLDER 오탐 및 노출 오염 방지
+    // 단독 메타 헤더 라인([매물명] ..., [핵심 투자포인트])은 셀링포인트 후보에서 선행 제외하고,
+    // 스펙 라벨([소재지], [대지면적], [연면적], [매매금액] 등)은 대괄호만 벗겨 아래 스펙 필터가 정확히 식별·제거하게 한다.
+    .replace(/^\s*\[(?:매물명|건물명)\]\s*[:：-]?\s*[^\n]*$/gm, "")
+    .replace(/^\s*\[(?:핵심\s*투자\s*포인트|핵심\s*포인트|투자\s*포인트|특장점|매물\s*특징)\]\s*[:：-]?\s*$/gm, "")
     .replace(
-      /\[(?:매물명|건물명|소재지|주소|용도지역|지목|매매가|매각가|매매\s*금액|매각\s*금액|희망가|호가|대지면적|토지면적|연면적|건축규모|규모|준공연도?|준공일?|임대현황|임대조건|수익률|특장점|핵심\s*포인트|투자\s*포인트|매물\s*특징|요약|개요|비고|참고)\]\s*[:：-]?\s*/g,
+      /\[((?:소재지|주소|용도지역|지목|매매가|매각가|매매\s*금액|매각\s*금액|희망가|호가|대지면적|토지면적|연면적|건축규모|사용승인일?|준공연도?|준공일?|승강기))\]\s*[:：-]?\s*/g,
+      "$1: "
+    )
+    .replace(
+      /\[(?:규모(?:\/주용도)?|주차|임대현황(?:\s*요약)?|임대조건|수익률|특장점|핵심\s*투자\s*포인트|핵심\s*포인트|투자\s*포인트|매물\s*특징|특이사항|요약|개요|비고|참고)\]\s*[:：-]?\s*/g,
       ""
     )
     // 괄호 안 연락처·소유주 비공개 메모 제거 (앞부분 핵심 장점 문구는 살림)
@@ -1228,9 +1235,14 @@ export function parseMemoIntoCard4(
     /(보증금\s*\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만)\s*원?)\s*[\/·]\s*((?:계약\s*월세|월\s*임대료|월세)\s*\d)/g,
     "$1·$2",
   );
-  const preCleanedForSplit = cleanBlindPoints([pairedDepositRentForSplit])[0] ?? pairedDepositRentForSplit;
+  const preCleanedLines = cleanBlindPoints(
+    pairedDepositRentForSplit
+      .split(/\n+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+  );
   const rawClauses: string[] = [];
-  for (const rawLine of preCleanedForSplit.split(/\n+/)) {
+  for (const rawLine of preCleanedLines) {
     const trimmedLine = rawLine.trim();
     if (trimmedLine.length < 3) continue;
     const isConciseSingleBullet =
@@ -1449,7 +1461,12 @@ export function parseMemoIntoCard4(
       !repaired.includes("OO-OO") &&
       !repaired.includes("OO번지") &&
       !isDisqualifiedDealCardStrength(repaired, sanitizedForClauses) &&
-      !/^(?:근생\s*꼬마빌딩|근린생활시설|근생빌딩|꼬마빌딩|사옥형\s*빌딩)$/.test(repaired) &&
+      !/^(?:근생\s*꼬마빌딩|근린생활시설|근생빌딩|꼬마빌딩|사옥형\s*빌딩|(?:상업용|업무용|사옥형|임대형|수익형|근생)\s*빌딩(?:\s*\([^)]*빌딩\))?)$/.test(repaired) &&
+      !/^(?:약\s*)?[\d,.]+\s*(?:㎡|m2|평)(?:\s*\([^)]*\))?$/i.test(repaired) &&
+      !/^(?:사용승인일?\s*[:：]?\s*)?\d{4}[./-]\d{1,2}[./-]\d{1,2}$/.test(repaired) &&
+      !/^승강기\s*(?:[:：]?\s*)?없음(?:\s*\(0대\))?$/.test(repaired) &&
+      !/^(?:월\s*)?관리비(?:\s*수입)?\s*[:：]?\s*[\d,.]+\s*만(?:\s*원)?(?:대)?$/.test(repaired) &&
+      !/^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?)(?:\s+[가-힣0-9]{2,8}(?:시|구|군|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?$/.test(repaired) &&
       repaired !== region &&
       repaired !== use &&
       !candidatePoints.includes(repaired)

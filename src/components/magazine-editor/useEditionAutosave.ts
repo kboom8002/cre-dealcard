@@ -194,12 +194,17 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
       clearTimeout(pendingTimerRef.current);
       pendingTimerRef.current = null;
     }
-    // 신규 초안 부트스트랩 승격(null → uuid) 시에는 방금 syncUpdatedAt으로 반영한 서버 시각을
-    // 아직 null인 initialUpdatedAt prop으로 덮어쓰지 않는다 (단일 탭 허위 409 근절).
-    const isBootstrapPromotion = prevId === null && editionId !== null;
+    // 신규 초안 부트스트랩 승격(null → uuid, syncUpdatedAt 선행 호출됨) 시에만 방금 반영한 서버 시각을
+    // 보존하고 'saved'로 전환한다. 기존 서버 초안을 최초 로드할 때는 'idle' 및 initialUpdatedAt을 그대로 유지해
+    // onServerSynced(new Date())가 DB updated_at을 클라이언트 시각으로 덮어쓰는 단일 탭 허위 409를 원천 차단한다.
+    const isBootstrapPromotion =
+      prevId === null && editionId !== null && hasAuthoritativeServerStampRef.current;
     if (isBootstrapPromotion) {
-      if (initialUpdatedAt) {
+      if (initialUpdatedAt && !updatedAtRef.current) {
         updatedAtRef.current = initialUpdatedAt;
+      }
+      if (mountedRef.current && updatedAtRef.current) {
+        setLastServerUpdatedAt(updatedAtRef.current);
       }
       if (savedSignatureRef.current === null) {
         savedSignatureRef.current = signatureRef.current;
@@ -229,6 +234,7 @@ export function useEditionAutosave(opts: UseEditionAutosaveOptions): UseEditionA
       savedSignatureRef.current === null || savedSignatureRef.current === signatureRef.current;
     if (isCleanStatus && isCleanSig) {
       updatedAtRef.current = initialUpdatedAt;
+      if (mountedRef.current) setLastServerUpdatedAt(initialUpdatedAt);
     }
   }, [initialUpdatedAt]);
 

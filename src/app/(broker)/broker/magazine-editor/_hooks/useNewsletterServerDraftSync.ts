@@ -65,7 +65,7 @@ export interface UseNewsletterServerDraftSyncOptions {
     editionLabel: string;
     updatedAt: string | null;
   }) => void;
-  onServerSynced: (updatedAt: Date | string) => void;
+  onServerSynced: (serverUpdatedAt: string | null) => void;
   onSavingStatus?: (status: HonestSaveState) => void;
   onStatusBanner?: (banner: StatusBannerState | null) => void;
 }
@@ -317,7 +317,7 @@ export function useNewsletterServerDraftSync(
       return;
     }
     if (autosave.status === "saved") {
-      onServerSynced?.(autosave.lastServerUpdatedAt ?? autosave.lastSavedAt ?? new Date());
+      onServerSynced?.(autosave.lastServerUpdatedAt);
       return;
     }
     if (autosave.status === "conflict") {
@@ -449,7 +449,7 @@ export function useNewsletterServerDraftSync(
             editionLabel: resolvedLabel,
             updatedAt: nextUpdatedAt,
           });
-          latestCallbacksRef.current.onServerSynced(nextUpdatedAt ?? new Date());
+          latestCallbacksRef.current.onServerSynced(nextUpdatedAt);
         } catch {
           // Gracefully preserve local_only draft on offline / 401 / 404 unit test mocks
         } finally {

@@ -631,7 +631,7 @@ export function upsertBootstrappedDraftSummary(
   params: {
     editionId: string;
     editionLabel: string;
-    nowIso: string;
+    nowIso: string | null;
     headline: string;
     yearMonthLabel: string;
     summary: string;
@@ -691,7 +691,7 @@ export function applyServerDraftSyncedUpdate(
   prev: readonly SavedEditionSummary[],
   params: {
     editionId: string;
-    isoStr: string;
+    isoStr: string | null;
     headline: string;
     summary: string;
     briefingTitle: string;
@@ -711,7 +711,7 @@ export function applyServerDraftSyncedUpdate(
       ? {
           ...e,
           title: params.headline.trim() || e.title,
-          updatedAt: params.isoStr,
+          updatedAt: params.isoStr ?? e.updatedAt,
           dealCount: params.selectedDealIds.length,
           hasBriefing: Boolean(params.briefingBody.trim() || params.summary.trim()),
           summary: params.summary.trim(),
