@@ -559,22 +559,37 @@ export function selectLocationPois(
     .sort(canonicalCompare)
     .filter(c => inView(c) && placeable(c));
 
-  // ── 1. 역: 동일 역명(base) 병합 → 노선 합치기 ──
-  const stationMap = new Map<string, { c: PoiCandidate; lines: string[] }>();
+  // ── 1. 역: 동일 역명(base) 병합 → 노선 합치기 (노선별 최소 거리 보존해 도보 시간 과장 방지) ──
+  const stationMap = new Map<string, { c: PoiCandidate; lines: string[]; lineMinDist: Map<string, number> }>();
   for (const c of pool) {
     if (classifyPoi(c) !== 'station' || c.distanceM > maxStationM) continue;
     const { base, line } = parseStation(c);
     const cur = stationMap.get(base);
     if (!cur) {
-      stationMap.set(base, { c, lines: line ? [line] : [] });
+      const lineMinDist = new Map<string, number>();
+      if (line) lineMinDist.set(line, c.distanceM);
+      stationMap.set(base, { c, lines: line ? [line] : [], lineMinDist });
     } else {
       if (c.distanceM < cur.c.distanceM) cur.c = c;
-      if (line && !cur.lines.includes(line)) cur.lines.push(line);
+      if (line) {
+        if (!cur.lines.includes(line)) cur.lines.push(line);
+        const prevD = cur.lineMinDist.get(line);
+        if (prevD === undefined || c.distanceM < prevD) cur.lineMinDist.set(line, c.distanceM);
+      }
     }
   }
   const stations = [...stationMap.entries()]
     .map(([base, v]) => ({ base, ...v }))
     .sort((a, b) => a.c.distanceM - b.c.distanceM || cmpStr(a.base, b.base));
+
+  const formatLineGroup = (ls: string[]): string => {
+    const sorted = [...ls].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+    if (sorted.length === 0) return '';
+    const allNumbered = sorted.every(l => /^\d+호선$/.test(l));
+    return allNumbered
+      ? `${sorted.map(l => l.replace(/호선$/, '')).join('·')}호선`
+      : sorted.join('·');
+  };
 
   const picked: Array<Omit<SelectedPoi, 'index'>> = [];
   const coveredLines = new Set<string>();
@@ -589,26 +604,36 @@ export function selectLocationPois(
       || (newLines.length > 0 && s.c.distanceM <= secondStationMaxM)
       || s.c.distanceM <= 500;
     if (!allowed) continue;
-    const sortedLines = [...s.lines].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
-    const allNumbered = sortedLines.length > 0 && sortedLines.every(l => /^\d+호선$/.test(l));
-    const lineLabel = sortedLines.length === 0
-      ? ''
-      : allNumbered
-        ? `(${sortedLines.map(l => l.replace(/호선$/, '')).join('·')}호선)`
-        : `(${sortedLines.join('·')})`;
+    const nearLines: string[] = [];
+    const farLines: string[] = [];
+    let farMinDist = Infinity;
+    for (const l of s.lines) {
+      const ld = s.lineMinDist.get(l) ?? s.c.distanceM;
+      if (ld > s.c.distanceM + 250) {
+        farLines.push(l);
+        if (ld < farMinDist) farMinDist = ld;
+      } else {
+        nearLines.push(l);
+      }
+    }
+    const lineLabel = s.lines.length === 0 ? '' : `(${formatLineGroup(s.lines)})`;
     const displayName = `${s.base}${lineLabel}`;
     const distanceLabel = formatDistanceLabel(s.c.distanceM);
+    const label =
+      farLines.length > 0 && nearLines.length > 0 && Number.isFinite(farMinDist)
+        ? `${s.base}(${formatLineGroup(nearLines)}) ${distanceLabel} · ${formatLineGroup(farLines)} ${formatDistanceLabel(farMinDist)}`
+        : `${displayName} ${distanceLabel}`;
     picked.push({
       kind: 'station',
       poiClass: 'station',
-      displayName,
+      displayName: farLines.length > 0 && nearLines.length > 0 ? `${s.base}(${formatLineGroup(nearLines)})` : displayName,
       name: s.c.name,
       lat: s.c.lat,
       lng: s.c.lng,
       distanceM: s.c.distanceM,
       walkMinutes: walkMinutesOf(s.c.distanceM),
       distanceLabel,
-      label: `${displayName} ${distanceLabel}`,
+      label,
       reason: isFirst ? '최근접 지하철역' : `추가 노선(${newLines.join('·') || '인접 역'})`,
     });
     s.lines.forEach(l => coveredLines.add(l));

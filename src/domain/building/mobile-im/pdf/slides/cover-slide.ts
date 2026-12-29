@@ -94,7 +94,7 @@ export function renderCoverSlide(
                 </div>`
               : `<div class="abstract-sub">${esc(data.subtitle || data.assetType || '상업용 부동산')}</div>`
           }
-          <div style="font-size:11px;color:rgba(255,255,255,0.68);line-height:1.45;">※ 매도인 요청에 따라 외관 사진은 비공개로 운영되며 현장 실사 및 개별 요청 시 외관·도면 자료를 제공합니다.</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.68);line-height:1.45;">※ 외관 사진과 도면은 비공개 자료이며, 비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다.</div>
         </div>
       </div>`;
 

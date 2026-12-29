@@ -102,7 +102,7 @@ const CANONICAL_SECTION_CHIPS = [
   { id: "06_rentroll", label: "층별 임대차" },
   { id: "07_yield", label: "수익률" },
   { id: "08_comps", label: "인근 실거래" },
-  { id: "09_photos", label: "사진·조건" },
+  { id: "09_photos", label: "현장 사진" },
   { id: "10_contact", label: "문의" },
 ] as const;
 
@@ -1187,8 +1187,13 @@ export function MobileIMViewer({
       : rawRentRows.filter((r: any) => {
           if (!r) return false;
           const rawSt = String(r.status || "").trim().toLowerCase();
-          if (rawSt === "unconfirmed") return false;
           if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse") return true;
+          const joinedMeta = `${String(r.tenantName || r.tenant_name || "")} ${String(r.note || r.remarks || "")} ${String(r.contract_scope || r.contractScope || "")} ${String(r.use || "")}`;
+          const isMergedChildRow =
+            rawSt === "merged_contract" ||
+            /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(joinedMeta);
+          if (isMergedChildRow && String(r.floor || "").trim()) return true;
+          if (rawSt === "unconfirmed") return false;
           const hasDep =
             (r.depositManwon !== undefined && r.depositManwon !== null && r.depositManwon !== "") ||
             (r.deposit_manwon !== undefined && r.deposit_manwon !== null && r.deposit_manwon !== "") ||
@@ -1599,18 +1604,29 @@ export function MobileIMViewer({
     if (hasVerifiedComps) sources.push("인근 실거래");
 
     const rawDateCandidates = [
-      basicDoc.metadata.generatedAt,
+      (initialDoc as any)?.approvedAt,
       (initialDoc as any)?.updatedAt,
       (initialDoc as any)?.updated_at,
+      (initialDoc as any)?.generatedAt,
+      (initialDoc as any)?.createdAt,
+      (initialDoc as any)?.created_at,
+      basicDoc.metadata.generatedAt,
     ];
     let formattedDate = "";
     for (const candidate of rawDateCandidates) {
       if (typeof candidate === "string" && candidate.trim()) {
-        const parsed = new Date(candidate.trim());
+        const trimmed = candidate.trim();
+        const bare = trimmed.match(/^(\d{4})[.\-/](\d{2})[.\-/](\d{2})$/);
+        if (bare) {
+          formattedDate = `${bare[1]}.${bare[2]}.${bare[3]}`;
+          break;
+        }
+        const parsed = new Date(trimmed);
         if (!Number.isNaN(parsed.getTime())) {
-          const yyyy = parsed.getUTCFullYear();
-          const mm = String(parsed.getUTCMonth() + 1).padStart(2, "0");
-          const dd = String(parsed.getUTCDate()).padStart(2, "0");
+          const kst = new Date(parsed.getTime() + 9 * 3600_000);
+          const yyyy = kst.getUTCFullYear();
+          const mm = String(kst.getUTCMonth() + 1).padStart(2, "0");
+          const dd = String(kst.getUTCDate()).padStart(2, "0");
           formattedDate = `${yyyy}.${mm}.${dd}`;
           break;
         }
@@ -2564,14 +2580,20 @@ export function MobileIMViewer({
                   ""
               ).trim();
               const d8 = rawApr.replace(/[^0-9]/g, "");
-              const aprDisplay =
-                d8.length === 8
+              const yearNum = d8.length >= 4 ? Number(d8.slice(0, 4)) : 0;
+              const aprDisplay = disclosurePolicy.hideAddressDetail
+                ? yearNum >= 1900 && yearNum <= 2100
+                  ? `${Math.floor(yearNum / 10) * 10}년대 ${
+                      yearNum % 10 >= 7 ? "후반" : yearNum % 10 >= 4 ? "중반" : "초반"
+                    }`
+                  : ""
+                : d8.length === 8
                   ? `${d8.slice(0, 4)}.${d8.slice(4, 6)}.${d8.slice(6, 8)}`
                   : d8.length === 4
-                  ? `${d8}년`
-                  : rawApr && rawApr !== "-" && !/확인|미상/.test(rawApr)
-                  ? rawApr
-                  : "";
+                    ? `${d8}년`
+                    : rawApr && rawApr !== "-" && !/확인|미상/.test(rawApr)
+                      ? rawApr
+                      : "";
               if (!aprDisplay) return null;
               return (
                 <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
@@ -2630,8 +2652,9 @@ export function MobileIMViewer({
                           : "건폐율 / 용적률"}
                       </span>
                       <span className="font-bold text-[#0F172A] tabular-nums">
-                        {resolvedBcr > 0 ? `${resolvedBcr}%` : "-"} /{" "}
-                        {resolvedFar > 0 ? `${resolvedFar}%` : "-"}
+                        {disclosurePolicy.hideAddressDetail
+                          ? `${resolvedBcr > 0 ? `약 ${Math.round(resolvedBcr / 10) * 10}%` : "-"} / ${resolvedFar > 0 ? `약 ${Math.round(resolvedFar / 10) * 10}%` : "-"}`
+                          : `${resolvedBcr > 0 ? `${resolvedBcr}%` : "-"} / ${resolvedFar > 0 ? `${resolvedFar}%` : "-"}`}
                       </span>
                     </div>
                   )}
@@ -2713,6 +2736,19 @@ export function MobileIMViewer({
                 ? cleanedLocProseBase
                     .replace(/\s*\(\s*약\s*\d[\d,]*\s*m\s*\)/g, "")
                     .replace(/약\s*\d[\d,]*\s*m/g, "도보권")
+                    .replace(/음식점·카페\s*([\d,]+)\s*(?:개소|곳)(?:가\s*밀집된\s*권역으로[^\n.]*)?/g, (_m, num) => {
+                      const n = Number(String(num).replace(/,/g, ""));
+                      const band = n > 0 ? Math.max(10, Math.round(n / 10) * 10) : 0;
+                      return band > 0
+                        ? `주변에 음식점·카페 등 생활편의시설 약 ${band.toLocaleString("ko-KR")}곳 내외가 분포해 있습니다`
+                        : "주변에 음식점과 카페 등 생활편의시설이 모여 있습니다";
+                    })
+                    .replace(/(\d[\d,]*)\s*(?:개소|곳)/g, (_m, num) => {
+                      const n = Number(String(num).replace(/,/g, ""));
+                      if (!Number.isFinite(n) || n <= 0) return _m;
+                      return `약 ${Math.max(10, Math.round(n / 10) * 10).toLocaleString("ko-KR")}곳 내외`;
+                    })
+                    .replace(/도보\s*(\d+)\s*분/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
                     .replace(/\s{2,}/g, " ")
                     .trim()
                 : cleanedLocProseBase;
@@ -2821,7 +2857,23 @@ export function MobileIMViewer({
                       </div>
                       {sig.basis && (
                         <span className="text-sm font-semibold text-[#334155]">
-                          {sig.basis}
+                          {disclosurePolicy.hideAddressDetail
+                            ? String(sig.basis)
+                                .replace(/(?:폭\s*8m\s*미만\s*소로[^·]*·\s*)?세로한면\s*·?\s*(?:\([가-힣]\)|[가-힣])?/g, "상세 접도 비공개")
+                                .replace(/폭\s*8m\s*미만\s*소로[^·]*/g, "상세 접도 비공개")
+                                .replace(/주변\s*상가\s*([\d,]+)\s*곳/g, (_m, num) => {
+                                  const n = Number(String(num).replace(/,/g, ""));
+                                  const band = Math.max(10, Math.floor(n / 10) * 10);
+                                  return `주변 상가 약 ${band.toLocaleString("ko-KR")}곳 내외`;
+                                })
+                                .replace(/도보\s*(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
+                                .replace(/[가-힣0-9]+(?:대로|로|길)\s*/g, (match) =>
+                                  /^(?:도보|세로|소로|광역|간선)/.test(match) ? match : ""
+                                )
+                                .replace(/(상세 접도 비공개)(?:\s*·\s*\1)+/g, "$1")
+                                .replace(/\s*·\s*·\s*/g, " · ")
+                                .trim()
+                            : sig.basis}
                         </span>
                       )}
                     </div>
@@ -2830,10 +2882,31 @@ export function MobileIMViewer({
               </div>
             );
           })()}
-          {Number.isFinite(Number(initialDoc?.coordinates?.lat)) &&
+          {disclosurePolicy.hideAddressDetail ? (
+            <div
+              data-testid="mobile-im-location-blind-card"
+              className="rounded-lg border border-[#CBD5E1] bg-[#FAF9F5] p-5 space-y-1.5 text-center"
+            >
+              <span className="text-sm font-extrabold tracking-wider text-[#92400E] block">
+                AREA ACCESS OVERVIEW
+              </span>
+              <strong className="text-base font-extrabold text-[#0F172A] block">
+                {(() => {
+                  const toks = String(canonicalDisplayAddress || "").split(/[\s,()]+/).filter(Boolean);
+                  for (let i = toks.length - 1; i >= 0; i -= 1) {
+                    if (/[가-힣0-9]+(?:동|가|읍|면)$/.test(toks[i])) return `${toks[i]} 일대 교통 · 접근성 안내`;
+                  }
+                  return "권역 교통 · 접근성 안내";
+                })()}
+              </strong>
+              <p className="text-sm text-[#475569] leading-relaxed break-keep">
+                정확한 위치와 상세 지도는 비밀유지계약 체결 후 별도 제공합니다.
+              </p>
+            </div>
+          ) : Number.isFinite(Number(initialDoc?.coordinates?.lat)) &&
             Number.isFinite(Number(initialDoc?.coordinates?.lng)) &&
             Number(initialDoc?.coordinates?.lat) > 0 &&
-            Number(initialDoc?.coordinates?.lng) > 0 && (
+            Number(initialDoc?.coordinates?.lng) > 0 ? (
               <div
                 className="h-[200px] sm:h-[230px] rounded-md overflow-hidden border border-[#CBD5E1]"
                 data-testid="mobile-im-location-map"
@@ -2842,11 +2915,11 @@ export function MobileIMViewer({
                   lat={Number(initialDoc.coordinates.lat)}
                   lng={Number(initialDoc.coordinates.lng)}
                   name={coverDisplayTitle || canonicalDisplayAddress || "본건"}
-                  addressQuery={disclosurePolicy.hideAddressDetail ? canonicalDisplayAddress : verifiedMapAddressQuery}
-                  isBlind={disclosurePolicy.hideAddressDetail}
+                  addressQuery={verifiedMapAddressQuery}
+                  isBlind={false}
                 />
               </div>
-            )}
+            ) : null}
         </section>
 
         {/* Section 05: Land & Zoning (A27) */}
@@ -2940,15 +3013,27 @@ export function MobileIMViewer({
             const rawConfirm =
               (initialDoc as any)?.landUseConfirm ||
               (initialDoc as any)?.body?.landUseConfirm ||
+              (initialDoc as any)?.pptx_sections?.land?.landUseConfirm ||
               (ssotData as any)?.landUseConfirm;
             const lup =
               (initialDoc as any)?.enrichment?.landUsePlan ||
+              (initialDoc as any)?.body?.enrichment?.landUsePlan ||
               (ssotData as any)?.enrichment?.landUsePlan ||
               {};
             const overlapArr: string[] = Array.isArray(lup?.zoningOverlap)
               ? lup.zoningOverlap.map((s: any) => String(s || "").trim()).filter(Boolean)
               : [];
-            const itemNames: string[] = [];
+            const splitRegTokens = (raw: unknown): string[] =>
+              String(raw || "")
+                .split(/[,·/\n]+/)
+                .map((s) => s.replace(/<[^>]+>/g, "").trim())
+                .filter(Boolean);
+            const itemNames: string[] = [
+              ...splitRegTokens(rawConfirm?.nationalLaw),
+              ...splitRegTokens(rawConfirm?.otherLaws),
+              ...splitRegTokens(lup?.otherLaws),
+              ...splitRegTokens(lup?.zoningDistrict),
+            ];
             for (const key of ["nationalItems", "otherItems", "localItems"] as const) {
               const list = rawConfirm?.[key];
               if (Array.isArray(list)) {
@@ -2960,10 +3045,10 @@ export function MobileIMViewer({
             }
             const combined = Array.from(new Set([...overlapArr, ...itemNames]));
             const keyRegs = combined.filter((nm) =>
-              /(지구단위계획|특정개발진흥|토지거래허가|가로구역|고도지구|경관지구|방화지구|정비구역|재개발|재건축)/.test(nm) &&
+              /(지구단위계획|특정개발진흥|토지거래(?:계약에관한)?허가|가로구역|고도지구|경관지구|방화지구|정비구역|재개발|재건축)/.test(nm) &&
               !/^도시지역$/.test(nm),
             );
-            const hasPermitZone = keyRegs.some((nm) => /토지거래허가/.test(nm));
+            const hasPermitZone = keyRegs.some((nm) => /토지거래(?:계약에관한)?허가/.test(nm));
             if (keyRegs.length === 0) return null;
             return (
               <div
@@ -2976,7 +3061,7 @@ export function MobileIMViewer({
                     <span
                       key={i}
                       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-sm font-semibold break-keep ${
-                        /토지거래허가/.test(reg)
+                        /토지거래(?:계약에관한)?허가/.test(reg)
                           ? "border-amber-300 bg-amber-50 text-amber-950"
                           : "border-[#CBD5E1] bg-white text-[#334155]"
                       }`}
@@ -2986,8 +3071,8 @@ export function MobileIMViewer({
                   ))}
                 </div>
                 {hasPermitZone && (
-                  <p className="text-xs text-[#64748B] leading-snug break-keep">
-                    ※ 토지거래허가구역 포함 필지는 지목·용도·면적에 따라 허가 대상 여부가 달라질 수 있어 관할 구청 확인이 필요합니다.
+                  <p className="text-sm text-[#64748B] leading-snug break-keep">
+                    ※ 토지거래허가구역 포함 필지는 지목·용도(근린생활시설 등)·면적에 따라 허가 대상 여부가 달라질 수 있어 관할 구청 확인이 필요합니다.
                   </p>
                 )}
               </div>
@@ -3207,6 +3292,33 @@ export function MobileIMViewer({
 
           <h2 className="text-xl font-extrabold text-[#0F172A]">층별 임대차 현황</h2>
 
+          {rentRows.length > 0 && (() => {
+            const mergedChildCount = rentRows.filter((r: any) => {
+              if (!r) return false;
+              const st = String(r.status || "").trim().toLowerCase();
+              const jm = `${String(r.tenantName || r.tenant_name || "")} ${String(r.note || r.remarks || "")} ${String(r.contract_scope || r.contractScope || "")} ${String(r.use || "")}`;
+              return st === "merged_contract" || /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(jm);
+            }).length;
+            const contractCount = Math.max(1, rentRows.length - mergedChildCount);
+            const totalMgmtManwon = rentRows.reduce((acc: number, r: any) => {
+              const fee =
+                r?.maintenanceFeeKrw != null
+                  ? Number(r.maintenanceFeeKrw) / 10000
+                  : Number(r?.managementFeeManwon ?? r?.mgmt_fee_manwon ?? 0);
+              return acc + (Number.isFinite(fee) && fee > 0 ? fee : 0);
+            }, 0);
+            return (
+              <p className="text-sm font-semibold text-[#475569] tabular-nums -mt-2">
+                {mergedChildCount > 0
+                  ? `${rentRows.length}개 호실 · ${contractCount}계약 (통합계약 1건 금액 합산)`
+                  : `${rentRows.length}개 호실`}
+                {totalMgmtManwon > 0
+                  ? ` · 월 관리비 합계 ${Number(totalMgmtManwon.toFixed(1)).toLocaleString("ko-KR")}만 원`
+                  : ""}
+              </p>
+            );
+          })()}
+
           {(() => {
             const normalizeViewerRentRow = (r: any, idx: number) => {
               const floorLabel = r.floor || "-";
@@ -3236,16 +3348,21 @@ export function MobileIMViewer({
                   rawRowStatus !== "unconfirmed" &&
                   (/전세/.test(String(r.note || r.use || r.unit || "")) ||
                     (depManwon > 0 && rentManwon === 0 && r.monthlyRentInputState === "entered")));
+              const joinedMetaForRow = `${String(r.tenantName || r.tenant_name || "")} ${String(r.note || r.remarks || "")} ${String(r.contract_scope || r.contractScope || "")} ${String(r.use || "")}`;
+              const isMergedChildRow =
+                rawRowStatus === "merged_contract" ||
+                /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(joinedMetaForRow);
               const isUnconfirmedRow =
-                rawRowStatus === "unconfirmed" ||
-                (!isJeonseRow &&
-                  rawRowStatus !== "vacant" &&
-                  rawRowStatus !== "owner" &&
-                  ((!hasExplicitDep && !hasExplicitRent) ||
-                    (depManwon === 0 &&
-                      rentManwon === 0 &&
-                      r.depositInputState !== "entered" &&
-                      r.monthlyRentInputState !== "entered")));
+                !isMergedChildRow &&
+                (rawRowStatus === "unconfirmed" ||
+                  (!isJeonseRow &&
+                    rawRowStatus !== "vacant" &&
+                    rawRowStatus !== "owner" &&
+                    ((!hasExplicitDep && !hasExplicitRent) ||
+                      (depManwon === 0 &&
+                        rentManwon === 0 &&
+                        r.depositInputState !== "entered" &&
+                        r.monthlyRentInputState !== "entered"))));
               const formatRowManwonKo = (manwon: number): string => {
                 const rounded = Math.round(manwon);
                 if (!Number.isFinite(rounded) || rounded <= 0) return "0\u00A0원";
@@ -3286,20 +3403,35 @@ export function MobileIMViewer({
                 mergedScopeTag && !baseUseLabel.includes("통합")
                   ? `${baseUseLabel} (${mergedScopeTag})`
                   : baseUseLabel;
-              const depCellText = isUnconfirmedRow
-                ? "확인 중"
-                : rawRowStatus === "vacant" || (rawRowStatus === "owner" && depManwon === 0)
+              const depCellText = isMergedChildRow
                 ? "-"
-                : !hasExplicitDep
-                ? "확인 중"
-                : formatRowManwonKo(depManwon);
-              const rentCellText = isUnconfirmedRow
-                ? "확인 중"
-                : rawRowStatus === "vacant" || (rawRowStatus === "owner" && rentManwon === 0)
-                ? "-"
-                : isJeonseRow
-                ? "전세"
-                : formatRowManwonKo(rentManwon);
+                : isUnconfirmedRow
+                  ? "확인 중"
+                  : rawRowStatus === "vacant" || (rawRowStatus === "owner" && depManwon === 0)
+                    ? "-"
+                    : !hasExplicitDep
+                      ? "확인 중"
+                      : formatRowManwonKo(depManwon);
+              const rentCellText = isMergedChildRow
+                ? "B1에 금액합산"
+                : isUnconfirmedRow
+                  ? "확인 중"
+                  : rawRowStatus === "vacant" || (rawRowStatus === "owner" && rentManwon === 0)
+                    ? "-"
+                    : isJeonseRow
+                      ? "전세"
+                      : formatRowManwonKo(rentManwon);
+              const rawUnitSqm = Number(r.areaSqm ?? r.area_sqm ?? r.leasedAreaSqm ?? 0);
+              const unitAreaLabel =
+                rawUnitSqm > 0
+                  ? disclosurePolicy.hideAddressDetail
+                    ? `약 ${Math.max(10, Math.round(rawUnitSqm / 10) * 10)}㎡`
+                    : `${rawUnitSqm.toFixed(2)}㎡`
+                  : "";
+              const parkNoteMatch = !disclosurePolicy.hideAddressDetail
+                ? String(r.note || r.remarks || "").match(/공원\s*기준\s*B?\d+F?(?:\s*\(합산\))?/)
+                : null;
+              const parkNoteLabel = parkNoteMatch ? parkNoteMatch[0] : "";
               const rawExpiry = String(
                 r.leaseExpiry ?? r.expiryDate ?? r.expiry_date ?? r.lease_end ?? ""
               ).trim();
@@ -3326,6 +3458,8 @@ export function MobileIMViewer({
                 rentCellText,
                 expiryLabel,
                 rentFreeBadge,
+                unitAreaLabel,
+                parkNoteLabel,
                 isCollapsedOnScreen,
               };
             };
@@ -3348,8 +3482,16 @@ export function MobileIMViewer({
                           className={row.isCollapsedOnScreen ? "hidden p-3 space-y-1.5" : "p-3 space-y-1.5"}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-extrabold text-[#0F172A]">{row.floorLabel}</span>
-                            <span className="text-sm font-semibold text-[#334155] break-keep">{row.useLabel}</span>
+                            <span className="font-extrabold text-[#0F172A]">
+                              {row.floorLabel}
+                              {row.unitAreaLabel ? (
+                                <span className="ml-1.5 font-semibold text-[#64748B] tabular-nums">{row.unitAreaLabel}</span>
+                              ) : null}
+                            </span>
+                            <span className="text-sm font-semibold text-[#334155] break-keep">
+                              {row.useLabel}
+                              {row.parkNoteLabel ? ` · ${row.parkNoteLabel}` : ""}
+                            </span>
                           </div>
                           {row.rentFreeBadge && (
                             <div>
@@ -3416,9 +3558,19 @@ export function MobileIMViewer({
                                   : "hover:bg-[#F8FAFC]"
                               }
                             >
-                              <td className="sticky left-0 z-10 bg-white py-2 px-2.5 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap tabular-nums">{row.floorLabel}</td>
+                              <td className="sticky left-0 z-10 bg-white py-2 px-2.5 sm:px-3 font-bold text-[#0F172A] whitespace-nowrap tabular-nums">
+                                {row.floorLabel}
+                                {row.unitAreaLabel ? (
+                                  <span className="block text-sm font-medium text-[#64748B]">{row.unitAreaLabel}</span>
+                                ) : null}
+                              </td>
                               <td className="py-2 px-2.5 sm:px-3 text-[#334155] break-keep [overflow-wrap:anywhere]">
-                                <span>{row.useLabel}</span>
+                                <span>
+                                  {row.useLabel}
+                                  {row.parkNoteLabel ? (
+                                    <span className="ml-1 text-sm text-[#64748B]">({row.parkNoteLabel})</span>
+                                  ) : null}
+                                </span>
                                 {row.rentFreeBadge && (
                                   <>
                                     {" "}
@@ -3995,11 +4147,13 @@ export function MobileIMViewer({
         >
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[#1D4ED8] bg-[#EFF6FF] px-3 py-1 rounded-full border border-[#BFDBFE]">
-              {sectionNoById["09_photos"] ?? "07"} {disclosurePolicy.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도"}
+              {sectionNoById["09_photos"] ?? "07"} {disclosurePolicy.hideAddressDetail ? "현장 실사 안내" : "현장 사진"}
             </span>
           </div>
 
-          <h2 className="text-xl font-extrabold text-[#0F172A]">현장 사진</h2>
+          <h2 className="text-xl font-extrabold text-[#0F172A]">
+            {disclosurePolicy.hideAddressDetail ? "현장 실사 안내" : "현장 사진"}
+          </h2>
           {String(handoverCondition || "").trim() ? (
             <div className="p-4 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] text-base text-[#334155]">
               매각 방식: {String(handoverCondition).trim()}
@@ -4020,7 +4174,9 @@ export function MobileIMViewer({
               data-testid="mobile-im-photos-empty"
               className="rounded-md border border-dashed border-[#CBD5E1] bg-[#FAF9F5] px-4 py-5 text-center text-sm font-medium text-[#64748B]"
             >
-              등록된 현장 사진이 없습니다 (문의 시 매물 사진 별도 제공).
+              {disclosurePolicy.hideAddressDetail
+                ? "외관 사진과 도면은 비공개 자료이며, 비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다."
+                : "등록된 현장 사진이 없습니다 (실사 시 별도 제공)."}
             </p>
           )}
         </section>

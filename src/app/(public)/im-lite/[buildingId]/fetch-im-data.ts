@@ -948,12 +948,26 @@ function attachInboxGovernanceOverlay(
         roadAddr && baseAddr && !baseAddr.includes(roadAddr)
           ? `${baseAddr} (${roadAddr})`
           : baseAddr || roadAddr;
-      const resolvedRoadCondition =
+      let resolvedRoadCondition =
         ssotObj.road_condition ||
+        ssotObj.road_side ||
         basicFacts.land?.roadConditions ||
         enrichObj.landUsePlan?.roadAccess ||
+        enrichObj.landUsePlan?.roadSide ||
+        enrichObj.landCharacteristics?.roadSide ||
         enrichObj.landUse?.roadAccess ||
+        enrichObj.landUse?.roadSide ||
+        sourceMeta?.enrichment?.landUsePlan?.roadAccess ||
+        sourceMeta?.enrichment?.landUsePlan?.roadSide ||
+        sourceMeta?.enrichment?.landCharacteristics?.roadSide ||
         undefined;
+      if (!(doc as any).landUseConfirm) {
+        const inheritedConfirm =
+          sourceMeta?.landUseConfirm || sourceMeta?.fullDocBody?.landUseConfirm;
+        if (inheritedConfirm) {
+          (doc as any).landUseConfirm = inheritedConfirm;
+        }
+      }
       const resolvedLandUsePlan =
         enrichObj.landUsePlan ??
         enrichObj.landUse ??
@@ -1031,6 +1045,97 @@ function attachInboxGovernanceOverlay(
  * Owners (building_ssot_lite.owner_id or document.owner_id) and admins keep full preview.
  */
 export async function fetchIMData(
+  buildingId: string,
+  docId?: string,
+  viewer?: Viewer | null,
+  tokenOrOptions?:
+    | string
+    | {
+        token?: string | null;
+        enforceShareToken?: boolean;
+        onDeny?: (reason: PublicImDenyReason) => void;
+      }
+): Promise<MobileIMDocument | null> {
+  const doc = await fetchIMDataImpl(buildingId, docId, viewer, tokenOrOptions);
+  if (!doc || (doc as any).isRevoked) return doc;
+  try {
+    const enrichObj = ((doc as any).enrichment || {}) as Record<string, any>;
+    const ssotObj = ((doc as any).ssotSummary || {}) as Record<string, any>;
+    const basicFacts = ((doc as any).basicImDocument?.facts || {}) as Record<string, any>;
+    const pnuForLookup = String(
+      (doc as any).pnu || ssotObj.pnu || enrichObj.pnu || basicFacts.land?.pnu || "",
+    ).trim();
+    const existingRoad =
+      ssotObj.road_condition ||
+      ssotObj.road_side ||
+      basicFacts.land?.roadConditions ||
+      enrichObj.landUsePlan?.roadAccess ||
+      enrichObj.landUsePlan?.roadSide ||
+      enrichObj.landCharacteristics?.roadSide ||
+      enrichObj.landUse?.roadAccess ||
+      enrichObj.landUse?.roadSide ||
+      undefined;
+    const needPlan = !existingRoad && /^\d{19}$/.test(pnuForLookup);
+    const needRegs = !(doc as any).landUseConfirm && /^\d{19}$/.test(pnuForLookup);
+    if (needPlan || needRegs) {
+      const { fetchLandUsePlan, fetchLandUseRegulations } = await import("@/lib/external/land-use-api");
+      const withTimeout = <T,>(p: Promise<T>, ms = 4000): Promise<T> =>
+        Promise.race([
+          p,
+          new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
+        ]);
+      const [planRes, regsRes] = await Promise.allSettled([
+        needPlan ? withTimeout(fetchLandUsePlan(pnuForLookup)) : Promise.resolve(null),
+        needRegs ? withTimeout(fetchLandUseRegulations(pnuForLookup)) : Promise.resolve(null),
+      ]);
+      let nextRoad = existingRoad ? String(existingRoad) : "";
+      let nextLandUsePlan = enrichObj.landUsePlan || null;
+      if (planRes.status === "fulfilled" && planRes.value && typeof planRes.value === "object") {
+        const pv = planRes.value as Record<string, any>;
+        if (pv.roadAccess) nextRoad = String(pv.roadAccess);
+        nextLandUsePlan = { ...(enrichObj.landUsePlan || {}), ...pv };
+        (doc as any).enrichment = { ...enrichObj, landUsePlan: nextLandUsePlan };
+      }
+      if (regsRes.status === "fulfilled" && regsRes.value && typeof regsRes.value === "object") {
+        (doc as any).landUseConfirm = regsRes.value;
+      }
+      if (nextRoad && nextRoad !== existingRoad) {
+        const externalPoiObj = enrichObj.locationPoi ?? enrichObj.externalPoi ?? enrichObj.poi ?? {};
+        const baseAddr = String(ssotObj.address || ssotObj.raw_address || (doc as any).address || "").trim();
+        const roadAddr = String((doc as any).roadAddress || ssotObj.road_address || basicFacts.roadAddress || "").trim();
+        const canonicalAddr =
+          roadAddr && baseAddr && !baseAddr.includes(roadAddr) ? `${baseAddr} (${roadAddr})` : baseAddr || roadAddr;
+        const builtLoc = buildBasicLocationRightData({
+          twoLineAddress: canonicalAddr || undefined,
+          ssot: { ...ssotObj, ...(canonicalAddr ? { address: canonicalAddr } : {}), road_condition: nextRoad },
+          building: { address: canonicalAddr || baseAddr, road_address: roadAddr || undefined, road_condition: nextRoad, pnu: pnuForLookup },
+          externalPoi: externalPoiObj,
+          landmarkPool: enrichObj.landmarkPool ?? null,
+          landUsePlan: nextLandUsePlan,
+          buildingRegister: enrichObj.buildingRegister ?? null,
+          locationFacts: enrichObj.locationFacts ?? null,
+          landPriceHistory: enrichObj.landPriceHistory ?? ssotObj.landPriceHistory ?? null,
+          apartmentHouseholds: enrichObj.apartmentHouseholds ?? null,
+          brokerExtras: (doc as any).broker_extras ?? null,
+        });
+        if (Array.isArray(builtLoc.locationGrades) && builtLoc.locationGrades.length === 4) {
+          const prevPptx = ((doc as any).pptx_sections || {}) as Record<string, any>;
+          const prevLoc = (prevPptx.location || {}) as Record<string, any>;
+          const prevRight = (prevLoc.right || {}) as Record<string, any>;
+          (doc as any).pptx_sections = {
+            ...prevPptx,
+            location: { ...prevLoc, right: { ...prevRight, locationGrades: builtLoc.locationGrades } },
+          };
+        }
+      }
+    }
+  } catch {
+    // Non-blocking fallback
+  }
+  return doc;
+}
+
+async function fetchIMDataImpl(
   buildingId: string,
   docId?: string,
   viewer?: Viewer | null,
@@ -2065,6 +2170,11 @@ export async function fetchIMData(
     (mappedResult as any).enrichment = resolvedCadastralMapImage
       ? { ...(baseEnrichment || {}), cadastralMapImage: resolvedCadastralMapImage }
       : baseEnrichment;
+    if (document.body.landUseConfirm) {
+      (mappedResult as any).landUseConfirm = document.body.landUseConfirm;
+    }
+    (mappedResult as any).updatedAt =
+      document.updated_at || document.body.updated_at || document.created_at || mappedResult.generatedAt;
     if (resolvedCadastralMapImage) {
       (mappedResult as any).cadastralMapImage = resolvedCadastralMapImage;
     }

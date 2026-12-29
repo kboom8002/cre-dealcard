@@ -156,7 +156,7 @@ export function renderClosingSlide(
         const asOf = String(data.documentDate || '2026.12.01').trim();
         const rawD = String(
           data.disclaimer ||
-            `본 자료는 기준일(${asOf}) 현재 확보 자료 기반 매수 검토 참고용이며 투자 권유가 아닙니다. 최종 조건은 공부 및 현장 실사 결과에 따라 달라질 수 있으며 무단 복제·배포를 금합니다.`,
+            `본 자료는 작성일(${asOf}) 현재 확보한 자료를 바탕으로 한 매수 검토 참고용이며 투자 권유가 아닙니다. 정확성과 완전성을 보증하지 않으며, 최종 조건은 공부와 현장 실사 결과에 따라 달라질 수 있습니다. 무단 복제·배포를 금합니다.`,
         ).trim();
         return rawD.includes('기준일') && !/\d{4}[.-]\d{2}[.-]\d{2}/.test(rawD)
           ? rawD.replace('기준일', `기준일(${asOf})`)

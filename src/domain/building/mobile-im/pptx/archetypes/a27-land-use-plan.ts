@@ -540,8 +540,8 @@ export function buildBasicLandSlideData(params: {
   if (mapMeta?.hasUrbanRoadLayer === true) {
     zoningLegend.push({
       label: '도시계획도로',
-      fillColor: 'FFFFFF',
-      borderColor: 'DC2626',
+      fillColor: 'FEF3C7',
+      borderColor: 'D97706',
     });
   }
   if (mapMeta?.hasDistrictPlanLayer === true) {
@@ -1073,7 +1073,27 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         },
       });
     }
-    const simPlain = [triagedOther.primaryText, compactSecondary].filter(Boolean).join('\n');
+    const hasPermitZoneNote = /토지거래(?:계약에관한)?허가/.test(
+      `${triagedOther.primaryText} ${compactSecondary} ${String(confirm?.otherLaws || '')}`,
+    );
+    if (hasPermitZoneNote) {
+      runs.push({
+        text: `\n※ 비주택(근린생활시설 등) 매매의 허가 대상 여부는 관할 구청 확인 필요`,
+        options: {
+          fontFace: KR,
+          fontSize: isComfort ? 10.2 : L.IM_EDITORIAL_SCALE.L4_MIN_FLOOR,
+          bold: false,
+          color: C.mute,
+        },
+      });
+    }
+    const simPlain = [
+      triagedOther.primaryText,
+      compactSecondary,
+      hasPermitZoneNote ? '※ 비주택(근린생활시설 등) 매매의 허가 대상 여부는 관할 구청 확인 필요' : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
     planEntries.push({
       label: '다른 법령 등에 따른\n지역·지구등',
       cellContent: runs,
@@ -1663,7 +1683,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
         badgeKind: 'brass',
         title: '동 단위 위치 안내 · 필지 경계 비공개',
         leadText:
-          '상세 번지와 필지 경계선은 매도인 보호 원칙에 따라 비공개 처리되었으며, 승인된 매수 검토 고객에게 원장을 제공합니다.',
+          '상세 지번과 필지 경계는 비공개 자료이며, 비밀유지계약 체결 후 담당 중개사가 지적도·토지대장 등 제공 가능한 서류를 안내합니다.',
         checklist: [
           '토지이용계획확인원 상 용도지역·지구 및 행위제한 정합성 대조',
           '지적공부(토지대장·지적도)상 지목·합산 면적 및 필지 구성 실사',

@@ -58,12 +58,29 @@ export function renderLocationSlide(
     return { cls: 'g-warn', dots: '●○○○' };
   };
 
+  const isBlindLoc = Boolean(data.isBlind);
+  const blindDongLabel = (() => {
+    const explicit = String(data.blindDongLabel || '').trim();
+    if (explicit) return explicit;
+    const addrRow = rows.find(([k]) => /소재지|위치|주소/.test(String(k || '')));
+    const addrVal = String(addrRow?.[1] || '');
+    const tokens = addrVal.split(/[\s,()]+/).filter(Boolean);
+    for (let i = tokens.length - 1; i >= 0; i -= 1) {
+      if (/[가-힣0-9]+(?:동|가|읍|면)$/.test(tokens[i])) return tokens[i];
+    }
+    return '권역';
+  })();
+
   const rawLocSrc = String(data.left?.source || '').trim();
-  const locSourceText = brokerMapUri
-    ? String(data.brokerMapCaption || '● 위치도 (중개인 제공)')
-    : (macroUri || data.isSyntheticMap) && !/^※\s*비식별/.test(rawLocSrc)
-      ? '※ 위치 개념도(자체 작성 · 축척 없음)'
-      : rawLocSrc;
+  const locSourceText = isBlindLoc
+    ? `※ ${blindDongLabel} 일대 교통 안내 · 정확한 위치는 비밀유지계약 체결 후 안내합니다.`
+    : brokerMapUri
+      ? String(data.brokerMapCaption || '● 위치도 (중개인 제공)')
+      : (macroUri || data.isSyntheticMap) && !/^※\s*비식별/.test(rawLocSrc)
+        ? '※ 위치 개념도(자체 작성 · 축척 없음)'
+        : rawLocSrc && /카카오맵/.test(rawLocSrc) && !/직선거리/.test(rawLocSrc)
+          ? `${rawLocSrc.replace(/\)\s*$/, '')} · 거리는 직선거리 추정치)`
+          : rawLocSrc;
 
   const badgeX = overlayMeta?.target
     ? Math.max(8, Math.min(92, overlayMeta.target.x * 100))
@@ -75,12 +92,31 @@ export function renderLocationSlide(
         ? Math.max(8, Math.min(88, overlayMeta.target.y * 100 - 8))
         : 44;
 
-  const isBlindLoc = Boolean(data.isBlind);
+  const blindChecklist = [
+    ['01', '역세권 실측 도보 동선', '최근접 지하철역 출구부터 주출입구까지 실제 보행 시간·횡단보도·경사도 확인'],
+    ['02', '전면 접도 · 차량 진출입', '전면·측면 도로 폭원, 보차 분리 여부 및 주차장 입출차 회전 반경 점검'],
+    ['03', '앵커 시설 · 상권 유동 수요', '주변 주요 업무·상업·의료시설 집객 동선과 평일·주말 시간대별 수요 대조'],
+    ['04', '주변 개발 · 교통망 변화', '인근 역세권 정비사업, 가로 활성화 계획 및 광역 교통망 확충 일정 확인'],
+  ];
+
   const mapBoxContent = isBlindLoc
-    ? `<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:24px;background:var(--tint);border:1px solid var(--line);border-radius:6px;">
-        <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--brassInk);">AREA ACCESS OVERVIEW</div>
-        <div style="font-size:16px;font-weight:900;color:var(--ink);">일대 교통 · 접근성 안내</div>
-        <div style="font-size:12.5px;color:var(--body);line-height:1.6;">정확한 위치·필지 핀 및 반경 상세 지도는 비밀유지계약 체결 후 별도 제공합니다.</div>
+    ? `<div style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:22px;background:var(--tint);border:1px solid var(--line);border-radius:6px;">
+        <div>
+          <div style="font-size:11px;font-weight:800;letter-spacing:0.06em;color:var(--brassInk);">AREA ACCESS OVERVIEW</div>
+          <div style="font-size:16.5px;font-weight:900;color:var(--ink);margin-top:4px;">${esc(blindDongLabel)} 일대 교통 · 접근성 안내</div>
+          <div style="font-size:12px;color:var(--body);line-height:1.5;margin-top:4px;">정확한 위치와 필지 핀·상세 지도는 비밀유지계약 체결 후 별도 제공합니다.</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;">
+          ${blindChecklist
+            .map(
+              ([no, head, desc]) =>
+                `<div style="background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:5px;padding:9px 11px;display:flex;flex-direction:column;justify-content:center;gap:3px;">
+                  <div style="font-size:10.5px;font-weight:900;color:var(--brassInk);">${no} · ${esc(head)}</div>
+                  <div style="font-size:11px;color:var(--body);line-height:1.4;">${esc(desc)}</div>
+                </div>`,
+            )
+            .join('')}
+        </div>
       </div>`
     : brokerMapUri
     ? `<img class="fit-contain" src="${esc(brokerMapUri)}" alt="중개인 제공 위치도" />`

@@ -361,6 +361,18 @@ export function renderYieldSlide(
           expDepKrw > 0 && expDepKrw !== totalDeposit ? `${fmtEok(totalDeposit)} → ${fmtEok(expDepKrw)}` : fmtEok(totalDeposit),
         ],
         ['매매 희망가', askingPriceDisplay],
+        ...(!isAskingPriceMissing && askingPrice > 0
+          ? (() => {
+              const loan60Req = Math.round(askingPrice * 0.4);
+              const eqAfterDep = totalDeposit > 0 ? Math.max(0, loan60Req - totalDeposit) : 0;
+              return [[
+                '대출 60% 가정 시 필요 자금',
+                eqAfterDep > 0
+                  ? `${fmtEok(loan60Req)} (보증금 승계 시 ${fmtEok(eqAfterDep)})`
+                  : fmtEok(loan60Req),
+              ] as [string, string]];
+            })()
+          : []),
         [
           netInvestLabel,
           netInvestDisplay,
@@ -716,7 +728,7 @@ export function renderYieldSlide(
                     ? confirmedAnnualRentKrw > 0
                       ? `확인 월 임대료 ${Math.round(confirmedAnnualRentKrw / 12 / 10_000).toLocaleString('ko-KR')}만 원 (미입력 ${missingRentCount}건 제외)`
                       : '상세 임대료 실사 확인 후 산출'
-                    : `월 임대료 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 (현행 계약 기준)`
+                    : `월 임대료 합계 ${monthlyAsIsMan.toLocaleString('ko-KR')}만 원 (임대차 명부 기준)`
             }</div>
             <div class="ybb-sub">${
               isAllVacantNoDeposit
@@ -733,10 +745,8 @@ export function renderYieldSlide(
                 ? esc(yieldLabels.vacantFallbackHeadline)
                 : isAskingPriceMissing
                   ? `매매 희망가 협의(미정) · 승계 보증금 ${depEokBandHtml} 원`
-                  : hasRoneData && data.isBlind
+                  : hasRoneData
                     ? `승계 보증금 ${totalDeposit > 0 ? fmtEok(totalDeposit) : '0원'} · 보증금 차감 매입가 ${netEokBandHtml}`
-                  : hasRoneData && netLandPerPyMan > 0
-                    ? `${isV25Yield ? '보증금 승계 토지' : '보증금 차감 토지'} ${netLandDisp} · ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역`
                     : `초기 지급액 ${netEokBandHtml} (매매가 ${askEokBandHtml} − 보증금 ${depEokBandHtml})`
             }</div>
             <div class="ybb-sub">${
@@ -744,12 +754,18 @@ export function renderYieldSlide(
                 ? (askingPrice > 0
                     ? `보증금 0원 기준 매매가 ${askEokBandHtml} 원 투입 · 기대 임대료 별도 산정`
                     : '보증금 0원 기준 매매가 전액 투입 · 기대 임대료 별도 산정')
-                : hasRoneData && data.isBlind
-                  ? `최근 ${ronePts.length}년 중 ${ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length}개년 지가 상승 권역 · 정밀 단가는 NDA 체결 후 안내`
                 : hasRoneData
-                  ? Number(data.expiredLeaseCount ?? 0) > 0
-                    ? `입력된 임대차 자료 기준 (만기 경과 ${Number(data.expiredLeaseCount)}건 갱신 여부 및 계약서 실사 확인 필요)`
-                    : '입력된 임대차 자료 기준 현금흐름과 공시지가 추이를 함께 검토'
+                  ? (() => {
+                      const posCnt = ronePts.filter((p: any) => Number(p.ratePct ?? p.value ?? 0) > 0).length;
+                      const trendLbl = posCnt === ronePts.length
+                        ? `${ronePts.length}년 연속 지가 상승 권역`
+                        : `최근 ${ronePts.length}년 중 ${posCnt}개년 지가 상승 권역`;
+                      const expCnt = Number(data.expiredLeaseCount ?? 0);
+                      const expTxt = expCnt > 0 ? ` · 만기 경과 ${expCnt}건 갱신 확인 필요` : '';
+                      return data.isBlind
+                        ? `${trendLbl} · 정밀 단가는 NDA 체결 후 안내${expTxt}`
+                        : `${netLandPerPyMan > 0 ? `보증금 차감 토지 ${netLandDisp} · ` : ''}${trendLbl}${expTxt || ' · 임대차 명부 기준'}`;
+                    })()
                   : `※ 보증금 ${depEokBandHtml} 원은 향후 반환의무가 존속하는 승계 채무 (취득세·금융비용 별도)`
             }</div>
           </div>

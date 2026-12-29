@@ -706,6 +706,12 @@ export async function POST(req: NextRequest) {
           zoning: effectiveZoning || undefined,
           completionDate: effectiveCompletionDate || undefined,
           rentRollSummary: rentRollLinesSummary || linkedMemoText.slice(0, 800) || undefined,
+          memoHighlights: linkedMemoText
+            ? linkedMemoText
+                .replace(/(?:0\d{1,2})[-.\s]\d{3,4}[-.\s]\d{4}/g, '')
+                .replace(/(?:박회장|김회장|이회장|정회장|최회장)\s*/g, '')
+                .slice(0, 700)
+            : undefined,
           totalDepositManwon: effectiveDepositManwon > 0 ? effectiveDepositManwon : undefined,
           totalRentManwon: effectiveMonthlyRentManwon > 0 ? effectiveMonthlyRentManwon : undefined,
           floorsAbove: effectiveFloorsAbove > 0 ? effectiveFloorsAbove : undefined,

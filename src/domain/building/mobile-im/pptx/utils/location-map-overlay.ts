@@ -337,15 +337,15 @@ const WALK_MIN_LETTER_GLYPHS: Record<'m' | 'i' | 'n', string> = {
   n: '<path d="M0.8 9.6 L0.8 2.8 M0.8 4.4 C1.8 2.6 4.6 2.6 5.0 4.6 L5.0 9.6"/>',
 };
 
-/** 도보 반경 원 SVG (폰트 비의존 벡터 스트로크 라벨 "Nmin", Rule 66 준수) */
+/** 도보 반경 원 SVG (폰트 비의존 벡터 스트로크 라벨 "240m" 등, 영문 "3min" 배제 · Rule 66 준수) */
 export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number, cy: number, radiusPx: number, minutes: number, accent = 'B8860B'): Buffer {
   const rgb = [0, 2, 4].map((i) => parseInt(accent.slice(i, i + 2), 16));
   const safeMin = Math.max(1, Math.min(99, Math.round(minutes)));
-  const digits = String(safeMin).split('').map((ch) => Number(ch));
-  // 각 글리프는 높이 10px 기준 scale=1.05; 숫자폭 ~7.5px, m ~8px, i ~4.5px, n ~6.5px
+  const radiusM = safeMin * 80;
+  const digits = String(radiusM).split('').map((ch) => Number(ch));
   const scale = 1.05;
   const digitW = 7.5;
-  const totalContentW = digits.length * digitW + 2 + 8 + 4.2 + 6.2;
+  const totalContentW = digits.length * digitW + 2 + 8;
   const pillW = Math.max(54, Math.ceil(totalContentW + 16));
   const pillH = 20;
   const pillX = Math.round(cx - pillW / 2);
@@ -361,10 +361,6 @@ export function buildWalkCircleSvg(canvasW: number, canvasH: number, cx: number,
   }
   cursorX += 2.0;
   pieces.push(`<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.m}</g>`);
-  cursorX += 8.0;
-  pieces.push(`<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.i}</g>`);
-  cursorX += 4.2;
-  pieces.push(`<g transform="translate(${cursorX.toFixed(1)} ${baselineY.toFixed(1)}) scale(${scale})">${WALK_MIN_LETTER_GLYPHS.n}</g>`);
 
   const innerWalkR = Math.round(radiusPx * 0.6);
   const innerCircleSvg =

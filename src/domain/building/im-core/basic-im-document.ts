@@ -348,7 +348,7 @@ export function buildBasicImDocument(
       roadConditions: facts.land.roadConditions,
       transportAccessibility: facts.stationWalkNote
         ? `${facts.stationWalkNote} 역세권 입지`
-        : '대중교통 및 간선도로 연계 입지',
+        : '대중교통 이용권 입지',
       poiList: locationPoiByPosture,
     },
   };
@@ -400,6 +400,8 @@ export function buildBasicImDocument(
         tenantName: u.tenantName,
         use: u.use || u.tenantName,
         ...(u.contractScope ? { contract_scope: u.contractScope } : {}),
+        ...(typeof u.areaSqm === 'number' && u.areaSqm > 0 ? { areaSqm: u.areaSqm } : {}),
+        ...(typeof u.areaPyeong === 'number' && u.areaPyeong > 0 ? { areaPyeong: u.areaPyeong } : {}),
         depositKrw: u.status === 'unconfirmed' ? null : u.depositKrw,
         depositManwon: u.status === 'unconfirmed' ? null : Math.round(u.depositKrw / 10000),
         rentKrw: u.status === 'unconfirmed' ? null : u.rentKrw,
@@ -485,7 +487,7 @@ export function buildBasicImDocument(
     data: {
       brokerOffice: facts.brokerOffice,
       disclaimer:
-        '본 투자 검토 보고서는 공적장부 및 중개인 입력 자료를 기초로 작성되었으며, 매매 계약 체결 전 현장 실사 및 법적·세무적 세부 검토가 수반되어야 합니다.',
+        '본 투자 검토 보고서는 공적장부 및 매도인 제공 자료·중개법인 확인 내역을 기초로 작성되었으며, 매매 계약 체결 전 현장 실사 및 법적·세무적 세부 검토가 수반되어야 합니다.',
     },
   };
 

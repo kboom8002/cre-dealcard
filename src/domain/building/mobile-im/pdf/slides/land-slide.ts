@@ -52,6 +52,15 @@ export function renderLandSlide(
     !bcrMax && !farMax && !data.blindDensityLabel && data.ordinanceReference?.referenceLabel
       ? String(data.ordinanceReference.referenceLabel)
       : '';
+  const ordCapMatch = ordRefLabel.match(/(\d+(?:\.\d+)?)\s*%\s*\/\s*(\d+(?:\.\d+)?)\s*%/);
+  const effectiveBcrMax =
+    bcrMax > 0
+      ? bcrMax
+      : Number(data.ordinanceReference?.bcrMax ?? (ordCapMatch ? ordCapMatch[1] : 0)) || 0;
+  const effectiveFarMax =
+    farMax > 0
+      ? farMax
+      : Number(data.ordinanceReference?.farMax ?? (ordCapMatch ? ordCapMatch[2] : 0)) || 0;
 
   const zoningShares: Array<{ zone: string; areaSqm?: number; totalAreaSqm?: number; sharePct: number }> =
     Array.isArray(data.zoningShares) && data.zoningShares.length >= 2 ? data.zoningShares : [];
@@ -83,6 +92,11 @@ export function renderLandSlide(
             <td>
               ${otherLawsHtml}
               ${
+                /토지거래(?:계약에관한)?허가/.test(`${triagedOther.primaryText} ${triagedOther.secondaryText} ${String(confirm.otherLaws || '')}`)
+                  ? `<div class="sub-extra">※ 비주택(근린생활시설 등) 매매의 허가 대상 여부는 관할 구청 확인 필요</div>`
+                  : ''
+              }
+              ${
                 confirm.otherLawsExtraNote
                   ? `<div class="sub-extra">${esc(confirm.otherLawsExtraNote)}</div>`
                   : ''
@@ -105,14 +119,14 @@ export function renderLandSlide(
           </div>`
         : bcrActual > 0 || farActual > 0
           ? `<div class="land-density">
-              <div class="sec-sub-label">${bcrMax > 0 || farMax > 0 ? '건축 밀도 · 공법 한도 대비 현황' : '건축 밀도 · 건축물대장 실측'}</div>
+              <div class="sec-sub-label">${bcrMax > 0 || farMax > 0 ? '건축 밀도 · 공법 한도 대비 현황' : '건축 밀도 · 건축물대장 현황'}</div>
               <div class="density-bars">
                 ${
                   bcrActual > 0
                     ? `<div class="db-row">
                         <span class="db-lbl">건폐율</span>
-                        <div class="db-track"><div class="db-fill" style="width:${Math.min(100, Math.round(bcrActual))}%"></div></div>
-                        <span class="db-val">${bcrActual.toFixed(1)}%${bcrMax > 0 ? ` / ${bcrMax}%` : ''}</span>
+                        <div class="db-track"><div class="db-fill" style="width:${Math.min(100, Math.round((bcrActual / (effectiveBcrMax > 0 ? effectiveBcrMax : 100)) * 100))}%"></div></div>
+                        <span class="db-val">${bcrActual.toFixed(2)}%${effectiveBcrMax > 0 ? ` / 상한 ${effectiveBcrMax}%` : ''}</span>
                       </div>`
                     : ''
                 }
@@ -120,8 +134,8 @@ export function renderLandSlide(
                   farActual > 0
                     ? `<div class="db-row">
                         <span class="db-lbl">용적률</span>
-                        <div class="db-track"><div class="db-fill brass" style="width:${Math.min(100, Math.round((farActual / (farMax > 0 ? farMax : Math.max(farActual, 500))) * 100))}%"></div></div>
-                        <span class="db-val">${farActual.toFixed(1)}%${farMax > 0 ? ` / ${farMax}%` : ''}</span>
+                        <div class="db-track"><div class="db-fill brass" style="width:${Math.min(100, Math.round((farActual / (effectiveFarMax > 0 ? effectiveFarMax : Math.max(farActual, 500))) * 100))}%"></div></div>
+                        <span class="db-val">${farActual.toFixed(2)}%${effectiveFarMax > 0 ? ` / 상한 ${effectiveFarMax}%` : ''}</span>
                       </div>`
                     : ''
                 }
@@ -133,7 +147,7 @@ export function renderLandSlide(
                 <div class="sec-sub-label">건축 밀도 · 용도지역 법정 상한</div>
                 <div class="density-bars">
                   <div style="font-size:12px;font-weight:700;color:var(--ink);">건폐율 ${bcrMax > 0 ? `${bcrMax}% 이하` : '확인 필요'} · 용적률 ${farMax > 0 ? `${farMax}% 이하` : '확인 필요'}</div>
-                  <div class="ord-note">※ 서울시 도시계획조례 기준 법정 상한 · 건축물대장 실측치 및 지구단위계획 별도 확인</div>
+                  <div class="ord-note">※ 서울시 도시계획조례 기준 법정 상한 · 건축물대장 기재값 및 지구단위계획 별도 확인</div>
                 </div>
               </div>`
           : ordRefLabel

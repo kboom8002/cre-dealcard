@@ -654,11 +654,20 @@ export class MobileImPptxRenderer {
           (input.doc as any)?.updated_at ??
           (input.doc as any)?.created_at ??
           kstTodayIso;
-        const parsedDocDate = new Date(rawDocDate);
-        const safeDocDate = Number.isNaN(parsedDocDate.getTime())
-          ? new Date(kstTodayIso)
-          : parsedDocDate;
-        dataMap['cover'].documentDate = safeDocDate.toISOString().slice(0, 10).replace(/-/g, '.');
+        const rawDocStr = String(rawDocDate || '').trim();
+        const bareDateMatch = rawDocStr.match(/^(\d{4})[.\-/](\d{2})[.\-/](\d{2})$/);
+        if (bareDateMatch) {
+          dataMap['cover'].documentDate = `${bareDateMatch[1]}.${bareDateMatch[2]}.${bareDateMatch[3]}`;
+        } else {
+          const parsedDocDate = new Date(rawDocStr);
+          const safeDocDate = Number.isNaN(parsedDocDate.getTime())
+            ? new Date(Date.now())
+            : parsedDocDate;
+          dataMap['cover'].documentDate = new Date(safeDocDate.getTime() + 9 * 3600_000)
+            .toISOString()
+            .slice(0, 10)
+            .replace(/-/g, '.');
+        }
         (dataMap['cover'] as any).isBasicIm = true;
         (dataMap['cover'] as any).brokerPhone = input.broker?.phone ?? '';
         (dataMap['cover'] as any).brokerEmail = input.broker?.email ?? '';

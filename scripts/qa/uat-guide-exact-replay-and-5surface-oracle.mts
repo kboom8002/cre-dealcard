@@ -557,7 +557,23 @@ async function main() {
       let ogBytes = 0;
       let ownerTeaserRes: any = null;
       let buyerTeaserStatus = 0;
+      let cookielessDcHtmlLeaks: string[] = [];
+      let cookielessDcHtmlStatus = 0;
       if (dealcardPublicUrl && dealcardId) {
+        const cookielessRes = await fetch(dealcardPublicUrl, { headers: { Cookie: "" } });
+        cookielessDcHtmlStatus = cookielessRes.status;
+        if (cookielessRes.status === 200) {
+          const rawDcHtml = await cookielessRes.text();
+          const ogContent = Array.from(
+            rawDcHtml.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:[^"']+|twitter:[^"']+|description)["'][^>]*content=["']([^"']*)["'][^>]*>/gi)
+          )
+            .map((m) => m[1])
+            .join(" ");
+          const visiblePlusMeta = `${ogContent} ${rawDcHtml.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ")}`;
+          cookielessDcHtmlLeaks = [...ORACLE.blindForbiddenTokens, "77억"].filter((tok) =>
+            visiblePlusMeta.toLowerCase().includes(tok.toLowerCase())
+          );
+        }
         const ogRes = await fetch(`${BASE}/api/og/deal/${dealcardId}/kakao-v2`);
         if (ogRes.status === 200) {
           const ogBuf = Buffer.from(await ogRes.arrayBuffer());
@@ -610,6 +626,8 @@ async function main() {
       surfaceExtracts.surface2_publicDealcard = {
         url: dealcardPublicUrl,
         ogBytes,
+        cookielessDcHtmlStatus,
+        cookielessDcHtmlLeaks,
         blankPricePreviewText,
         blankPriceMissingAttr,
         ownerTeaserRes,
@@ -636,6 +654,8 @@ async function main() {
           pubDcProbe.status === 200 &&
           pubDcProbe.overflow === 0 &&
           pubDcProbe.leaks.length === 0 &&
+          cookielessDcHtmlStatus === 200 &&
+          cookielessDcHtmlLeaks.length === 0 &&
           !pubDcProbe.hasWrong2100 &&
           ogBytes > 10_000 &&
           ownerTeaserRes?.reason === "OWNER_SESSION_IGNORED" &&
@@ -650,6 +670,8 @@ async function main() {
           pubDcStatus: pubDcProbe.status,
           pubDcOverflow: pubDcProbe.overflow,
           pubDcLeaks: pubDcProbe.leaks,
+          cookielessDcHtmlStatus,
+          cookielessDcHtmlLeaks,
           ogBytes,
           ownerTeaserReason: ownerTeaserRes?.reason ?? null,
           buyerTeaserStatus,
@@ -1116,7 +1138,9 @@ async function main() {
         pptxRentRollDecimals: pptxRentRollSlide.includes("123.5") && pptxRentRollSlide.includes("1,940.5"),
         pptxOverviewNoElevator2019: pptxOverviewSlide.includes("승강기 없음") && pptxOverviewSlide.includes("2019.05.30"),
         pptxNoStatutoryMislabeledAsRegister: !/건축물대장\s*(?:현황|실측)[^%]{0,40}60(?:\.0)?%[^%]{0,30}200(?:\.0)?%/.test(`${pptxOverviewSlide} ${pptxLandSlide}`),
-        pptxSummaryExpiredCount2: pptxSummarySlide.includes("만기일이 지난 호실이 2건"),
+        pptxSummaryExpiredCount2:
+          /만기\s*경과\s*2건|만기일이\s*지난\s*호실이\s*2건/.test(pptxSummarySlide) &&
+          /30일\s*내\s*만기|단기\s*만기\s*2건/.test(pptxSummarySlide),
         pptxGalleryZeroElevatorAging: !/승강기\s*노후도/.test(pptxGallerySlide),
         pdfStatus: pdfRes.status(),
         pdfPageCount: pdfPages.length,
@@ -1147,9 +1171,33 @@ async function main() {
         detailedLandAreaAll2Decimals: !pptxFullText.includes("137.2㎡") && !pdfFullText.includes("137.2㎡") && pptxOverviewSlide.includes("137.20㎡"),
         blindLandDensityHeaderClean: blindPptxText.includes("건축 밀도 (개략) 건폐율 약") && !blindPptxText.includes("건축 밀도 · 용도지역 법정 상한") && !blindPdfText.includes("건축 밀도 · 용도지역 법정 상한"),
         blindDocNoSuffixB: /-B\b/.test(blindPptxText) && /-B\b/.test(blindPdfText),
+        blindPptxZeroMedia: blindPptxMediaCount === 0,
+        blindWebImNoExactMeta: !/2019\.05\.30|59\.81%|189\.69%|908개소|946곳|카카오맵 보기|네이버지도 보기/.test(webImBlind.text),
+        webImRoadGradeMatchesPptx:
+          /도로\s*·\s*광역망\s*양호/.test(webImDetailed.text) &&
+          !/도로\s*·\s*광역망\s*우수/.test(webImDetailed.text) &&
+          /도로\s*·\s*광역망\s*양호/.test(webImBlind.text) &&
+          !/도로\s*·\s*광역망\s*우수/.test(webImBlind.text),
+        webImHasLandRegulations:
+          webImDetailed.text.includes("지구단위계획구역") &&
+          webImDetailed.text.includes("토지거래계약에관한허가구역"),
+        webImRentRollHasB2And6Units:
+          webImDetailed.text.includes("B2") && webImDetailed.text.includes("6개 호실 · 5계약"),
+        blindPdfPage3And4Clean:
+          !blindPdfText.includes("현장 외관 이미지") &&
+          !blindPdfText.includes("위치 개념도") &&
+          blindPdfText.includes("동교동 일대 교통"),
+        detailedPdfLandBar2DecAndNoSilcheuk:
+          pdfLandPage.includes("59.81%") &&
+          pdfLandPage.includes("189.69%") &&
+          !pdfLandPage.includes("건축물대장 실측"),
+        detailedHighlightsNoLabelInversion:
+          !pptxSummarySlide.includes("무상임대 반영 — 실투자금") &&
+          pptxSummarySlide.includes("보증금 승계") &&
+          pptxSummarySlide.includes("경의선 숲길"),
         detailedPptxMediaCount,
         blindPptxMediaCount,
-        blindStrippedExteriorPhotos: detailedPptxMediaCount > blindPptxMediaCount,
+        blindStrippedExteriorPhotos: detailedPptxMediaCount > 0 && blindPptxMediaCount === 0,
         blindPptxStatus: blindPptxRes.status(),
         blindPdfStatus: blindPdfRes.status(),
         blindPptxLeaks,
@@ -1228,6 +1276,14 @@ async function main() {
         crossOracle.detailedLandAreaAll2Decimals &&
         crossOracle.blindLandDensityHeaderClean &&
         crossOracle.blindDocNoSuffixB &&
+        crossOracle.blindPptxZeroMedia &&
+        crossOracle.blindWebImNoExactMeta &&
+        crossOracle.webImRoadGradeMatchesPptx &&
+        crossOracle.webImHasLandRegulations &&
+        crossOracle.webImRentRollHasB2And6Units &&
+        crossOracle.blindPdfPage3And4Clean &&
+        crossOracle.detailedPdfLandBar2DecAndNoSilcheuk &&
+        crossOracle.detailedHighlightsNoLabelInversion &&
         crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&
         crossOracle.blindPdfStatus === 200 &&

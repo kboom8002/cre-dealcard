@@ -1018,7 +1018,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
     isBlindLocation
       ? rawLocSource || '※ 정확한 위치는 비밀유지계약 체결 후 안내합니다.'
       : !usedSyntheticDiagram && hasDrawnLeftMap && !brokerMapDrawn && !input.data?.cadastralImage
-        ? '※ 위치 안내도 (카카오맵 기반 · 반경 약 300m)'
+        ? '※ 위치 안내도 (카카오맵 기반 · 반경 약 300m · 거리는 직선거리 추정치)'
         : (usedSyntheticDiagram || Boolean(macroTransitImg)) && !brokerMapDrawn && !/^※\s*비식별/.test(rawLocSource)
           ? '※ 위치 개념도(자체 작성 · 축척 없음)'
           : left.source;

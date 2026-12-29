@@ -132,7 +132,16 @@ export function computeLocationFourGrades(params: {
   }
 
   let transitAuto: LocationGradeLevel = '보통';
-  const lineCount = primarySt?.lines?.length ?? 0;
+  const sameBaseLines = primarySt
+    ? Array.from(
+        new Set(
+          mergedStations
+            .filter((s) => s.baseName === primarySt.baseName)
+            .flatMap((s) => s.lines),
+        ),
+      )
+    : [];
+  const lineCount = sameBaseLines.length;
   const walkableStations = mergedStations.filter((s) =>
     Number.isFinite(s.distanceM) && s.distanceM > 0 ? s.distanceM <= 1000 : s.walkMinutes <= 12,
   );
@@ -145,7 +154,7 @@ export function computeLocationFourGrades(params: {
     .trim();
   const transitParts = [
     lineCount >= 2
-      ? `${lineCount}개 노선 환승`
+      ? `${lineCount}개 노선 환승역`
       : walkableStations.length >= 2
         ? `${walkableStations.length}개 역세권`
         : '',
@@ -173,16 +182,17 @@ export function computeLocationFourGrades(params: {
   }
 
   const commercialPoiCount = foodCount + cafeCount + convCount;
+  const safeAptHouseholds = aptHouseholds >= 100 ? aptHouseholds : 0;
   let commercialAuto: LocationGradeLevel = '보통';
   const commercialParts = [
     commercialPoiCount > 0 ? `주변 상가 ${commercialPoiCount.toLocaleString('ko-KR')}곳` : '',
-    aptHouseholds > 0 ? `${aptHouseholds.toLocaleString('ko-KR')}세대 배후` : '',
+    safeAptHouseholds > 0 ? `${safeAptHouseholds.toLocaleString('ko-KR')}세대 배후` : '',
   ].filter(Boolean);
   const commercialBasis =
     commercialParts.slice(0, 2).join(' · ') || '반경 500m 상권·배후 현장 실사 대상';
-  if (commercialPoiCount >= 120 || aptHouseholds >= 2500) commercialAuto = '우수';
-  else if (commercialPoiCount >= 35 || aptHouseholds >= 800) commercialAuto = '양호';
-  else if (commercialPoiCount > 0 || aptHouseholds > 0) commercialAuto = '보통';
+  if (commercialPoiCount >= 120 || safeAptHouseholds >= 2500) commercialAuto = '우수';
+  else if (commercialPoiCount >= 35 || safeAptHouseholds >= 800) commercialAuto = '양호';
+  else if (commercialPoiCount > 0 || safeAptHouseholds > 0) commercialAuto = '보통';
   else commercialAuto = '확인 필요';
 
   // 4번째 축: 권역 지가·시장 시그널 (한국부동산원 R-ONE 지가변동률 → V-World 개별공시지가 CAGR → 미조회 보수적 안내)
@@ -675,7 +685,9 @@ export function buildBasicLocationRightData(
   // 3) 도로·접근성
   const roadSideRaw =
     landUsePlan?.roadAccess ||
+    landUsePlan?.roadSide ||
     ssot?.road_condition ||
+    ssot?.road_side ||
     building?.road_condition ||
     null;
   const {
@@ -724,13 +736,19 @@ export function buildBasicLocationRightData(
     ? `${leadComplex.name.replace(/\s+/g, '')}(${Number(leadComplex.households).toLocaleString('ko-KR')}세대)`
     : '';
 
-  if (aptHouseholds > 0) {
+  const hasTrustworthyAptCatchment =
+    aptHouseholds >= 100 && (aptComplexes !== 1 || aptHouseholds >= 150);
+  if (hasTrustworthyAptCatchment) {
     const complexTag = aptComplexes > 0 ? ` (${aptComplexes}개 단지)` : '';
-    const leadPrefix = leadComplexLabel ? `${leadComplexLabel} 등 ` : '';
+    const leadPrefix = leadComplexLabel
+      ? aptComplexes === 1
+        ? `${leadComplexLabel} `
+        : `${leadComplexLabel} 등 `
+      : '';
     catchmentParts.push(
       `${leadPrefix}반경 1km 아파트 ${aptHouseholds.toLocaleString('ko-KR')}세대${complexTag}`,
     );
-  } else if (aptNames.length > 0) {
+  } else if (aptHouseholds === 0 && aptNames.length > 0) {
     catchmentParts.push(`${aptNames.join('·')} 등 주거단지 인접`);
   }
 
@@ -810,11 +828,11 @@ export function buildBasicLocationRightData(
     bulletLines.push(`• 가로·편의성: ${roadAndFacilityTokens.join(', ')}`);
   }
 
-  if (aptHouseholds > 0 || aptNames.length > 0 || foodCount > 0) {
+  if (hasTrustworthyAptCatchment || (aptHouseholds === 0 && aptNames.length > 0) || foodCount > 0) {
     const aptPart =
-      aptHouseholds > 0
-        ? `${leadComplexLabel ? `${leadComplexLabel} 등 ` : ''}반경 1km ${aptHouseholds.toLocaleString('ko-KR')}세대 주거배후`
-        : aptNames.length > 0
+      hasTrustworthyAptCatchment
+        ? `${leadComplexLabel ? (aptComplexes === 1 ? `${leadComplexLabel} ` : `${leadComplexLabel} 등 `) : ''}반경 1km ${aptHouseholds.toLocaleString('ko-KR')}세대 주거배후`
+        : aptHouseholds === 0 && aptNames.length > 0
           ? `${aptNames.join('·')} 배후 주거수요`
           : '';
     const bizPart =
@@ -852,7 +870,7 @@ export function buildBasicLocationRightData(
     foodCount,
     cafeCount,
     convCount,
-    aptHouseholds,
+    aptHouseholds: hasTrustworthyAptCatchment ? aptHouseholds : 0,
     facilityLabels,
     address: roadAddress || jibunAddress || twoLineAddress || '',
     pnu: resolvedPnu || undefined,

@@ -1117,13 +1117,13 @@ export function ImPreviewPane({
             <PreviewEditableUnit
               testId="im-mobile-section-09"
               unitId="im-unit-photos"
-              label={`${secNo("09")} ${resolvedDisclosure.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도"}`}
+              label={`${secNo("09")} ${resolvedDisclosure.hideAddressDetail ? "현장 실사 안내" : "현장 사진"}`}
               isActive={activeUnitId === "im-unit-photos"}
               onActivate={onFocusEditorUnit}
               className="bg-white rounded-xl p-3.5 border border-[#CBD5E1] space-y-2"
             >
               <span className="text-sm font-bold text-[#515154] bg-slate-100 px-2.5 py-0.5 rounded inline-block">
-                {secNo("09")} {resolvedDisclosure.hideAddressDetail ? "현장 사진" : "현장 사진 및 지적도"}
+                {secNo("09")} {resolvedDisclosure.hideAddressDetail ? "현장 실사 안내" : "현장 사진"}
               </span>
               <p className="text-sm text-slate-700">
                 {photoEntries.length > 0

@@ -448,7 +448,7 @@ export function KakaoBubblePreview({
                   testId="og-quadrant-price"
                   className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
-                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>{' '}
                   <span
                     data-price-missing={isPriceMissingInEditor ? 'true' : undefined}
                     className={`font-extrabold leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap ${
@@ -463,7 +463,7 @@ export function KakaoBubblePreview({
                   data-testid="og-quadrant-price"
                   className="min-w-0 flex flex-col items-center justify-center p-3 text-center"
                 >
-                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>
+                  <span className="text-sm font-bold text-slate-300 leading-none">{TERMS.priceLabel}</span>{' '}
                   <span
                     data-price-missing={isPriceMissingInEditor ? 'true' : undefined}
                     className={`font-extrabold leading-tight text-base mt-1 tabular-nums break-keep whitespace-nowrap ${

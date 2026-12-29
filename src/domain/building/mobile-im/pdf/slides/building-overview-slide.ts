@@ -65,16 +65,26 @@ export function renderBuildingOverviewSlide(
     }
   </div>`;
 
-  const rightHtml = `<div class="bldg-right">
-    <div class="bldg-photo-wrap">
-      ${
-        photoUri
-          ? `<img src="${esc(photoUri)}" alt="${esc(data.photoCaption || '대상 자산 외관')}" />`
-          : `<div class="photo-empty">현장 외관 이미지</div>`
-      }
-      <div class="photo-cap">${esc(data.photoCaption || (data.isV25 ? '대상 자산 외관 현황' : '대상 자산 외관 및 도로 접면 현황'))}</div>
-    </div>
-  </div>`;
+  const isBlindOverview = Boolean(data.isBlind);
+  const rightHtml = isBlindOverview
+    ? `<div class="bldg-right">
+        <div class="bldg-photo-wrap" style="display:flex;align-items:center;justify-content:center;padding:24px;background:var(--tint);border:1px solid var(--line);border-radius:6px;">
+          <div style="text-align:center;color:var(--body);font-size:13px;line-height:1.65;">
+            <strong style="display:block;color:var(--ink);font-size:15px;margin-bottom:8px;">외관 사진 · 도면 비공개</strong>
+            외관 사진과 도면은 비공개 자료이며,<br/>비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다.
+          </div>
+        </div>
+      </div>`
+    : `<div class="bldg-right">
+        <div class="bldg-photo-wrap">
+          ${
+            photoUri
+              ? `<img src="${esc(photoUri)}" alt="${esc(data.photoCaption || '건물 외관')}" />`
+              : `<div class="photo-empty">외관 사진 등록 대기 (실사 시 별도 제공)</div>`
+          }
+          ${photoUri ? `<div class="photo-cap">${esc(data.photoCaption || '건물 외관')}</div>` : ''}
+        </div>
+      </div>`;
 
   return renderSlideChrome(
     slideNum,

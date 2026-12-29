@@ -38,7 +38,7 @@ export function buildGalleryFallbackViewModel(opts: {
         ? {
             no: '02 · 기계·전기 설비',
             head: '기계·전기 설비 및 공용부 유지관리',
-            body: '수배전반·냉난방·급배수 설비 유지관리 이력 및 교체 주기 확인 (입력 자료상 승강기 없음)',
+            body: '수배전반·냉난방·급배수 설비 유지관리 이력 및 교체 주기 확인 (승강기 미설치)',
             accentKind: 'ink',
           }
         : {

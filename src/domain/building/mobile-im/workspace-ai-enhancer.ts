@@ -65,6 +65,8 @@ export interface WorkspaceImFactInput {
   nearbyStationText?: string;
   rentFreeAnnualDeductionManwon?: number;
   hasCornerRoad?: boolean;
+  memoHighlights?: string;
+  seedHeadlines?: string[];
 }
 
 export interface AuthoritativeImFactSheet {
@@ -1195,14 +1197,16 @@ export function buildDeterministicImPointsFallback(
       return trimAtWordBoundary(stationText, 26);
     })();
 
-    const rawContextText = `${input.title ?? ''} ${input.rentRollSummary ?? ''} ${input.address ?? ''}`;
-    const hasParkFront = /경의선\s*숲길\s*(?:공원\s*)?정면|숲길\s*정면|공원\s*정면/.test(rawContextText);
-    const hasParkLevelAccess = /공원\s*레벨\s*(?:진출입|접근|출입)/.test(rawContextText);
+    const rawContextText = `${input.title ?? ''} ${input.rentRollSummary ?? ''} ${input.address ?? ''} ${input.memoHighlights ?? ''} ${(input.seedHeadlines ?? []).join(' ')}`;
+    const hasParkFront = /경의선\s*숲길\s*(?:공원\s*)?정면|숲길\s*정면|공원\s*정면|경의선\s*숲길/.test(rawContextText);
+    const hasParkLevelAccess = /공원\s*레벨[\s\S]*?(?:지상\s*1층|진출입|접근|출입)|공원\s*기준\s*1F|공부상\s*지하\s*1[\s\S]*?지상\s*1층/i.test(rawContextText);
     const parkHighlight = hasParkFront
       ? hasParkLevelAccess
-        ? '경의선 숲길 공원 정면·공원 레벨 진출입 여건을 갖춘 '
+        ? '경의선 숲길 공원에 정면 접해 대지 단차로 공부상 지하 1층이 공원 레벨 지상 1층으로 직접 출입되는 '
         : '경의선 숲길 공원 정면에 접한 '
-      : '';
+      : hasParkLevelAccess
+        ? '대지 단차로 공부상 지하 1층이 외부 지상 1층 레벨로 직접 출입되는 '
+        : '';
     const rfDetailMatch = String(input.rentRollSummary ?? '').match(
       /(지하\s*\d+층|\d+층|B\d+|\d+F)[^/\n]*?(?:연\s*)?(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)|(\d+)\s*개월\s*(?:렌트프리|무상\s*임대)[^/\n]*?(지하\s*\d+층|\d+층|B\d+|\d+F)/,
     );
@@ -1211,35 +1215,54 @@ export function buildDeterministicImPointsFallback(
     );
     const rfMonthsVal = Number(rfDetailMatch?.[2] || rfDetailMatch?.[3] || rfMonthsMatch?.[1] || rfMonthsMatch?.[2] || 0);
     const rfFloorLabel = (rfDetailMatch?.[1] || rfDetailMatch?.[4] || '').trim();
-    const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const kstNowMs = Date.now() + 9 * 60 * 60 * 1000;
+    const kstNow = new Date(kstNowMs);
     const kstTodayYmd = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}-${String(kstNow.getUTCDate()).padStart(2, '0')}`;
-    const expiredExpiryCount = String(input.rentRollSummary ?? '')
-      .split(/\s*\/\s*|\n+/)
-      .filter((seg) => !/\[통합포함\]|통합\s*포함|금액\s*합산|merged_contract/i.test(seg))
-      .reduce((cnt, seg) => {
-        const m = seg.match(/만기\s*(20\d{2})[.\-/](\d{1,2})(?:[.\-/](\d{1,2}))?/);
-        if (!m) return cnt;
-        const ymd = `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3] || '31')).padStart(2, '0')}`;
-        return ymd < kstTodayYmd ? cnt + 1 : cnt;
-      }, 0);
-    const point1BodyLead = stationText
-      ? `제목의 ${stationText.replace(/\s*도보\s*\d+분.*$/, '')} 도보권에 자리한 ${parkHighlight}`
-      : `${regionLabel}의 ${parkHighlight}`;
-    const point1Body = `${
-      stationText && !hasParkFront
-        ? `역세권에 자리한 `
-        : point1BodyLead
-    }${
+    const kstPlus30 = new Date(kstNowMs + 30 * 86_400_000);
+    const kstPlus30Ymd = `${kstPlus30.getUTCFullYear()}-${String(kstPlus30.getUTCMonth() + 1).padStart(2, '0')}-${String(kstPlus30.getUTCDate()).padStart(2, '0')}`;
+    let expiredExpiryCount = 0;
+    let expiringSoonCount = 0;
+    let riskRentManwon = 0;
+    let parsedAnyRentInSeg = false;
+    for (const seg of String(input.rentRollSummary ?? '').split(/\s*\/\s*|\n+/)) {
+      if (/\[통합포함\]|통합\s*포함|금액\s*합산|merged_contract/i.test(seg)) continue;
+      const m = seg.match(/만기\s*(20\d{2})[.\-/](\d{1,2})(?:[.\-/](\d{1,2}))?/);
+      if (!m) continue;
+      const ymd = `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3] || '31')).padStart(2, '0')}`;
+      const rentMatch = seg.match(/월(?:세|임대료)?\s*([\d,.]+)\s*만/);
+      const segRent = rentMatch ? Number(rentMatch[1].replace(/,/g, '')) : 0;
+      if (segRent > 0) parsedAnyRentInSeg = true;
+      if (ymd < kstTodayYmd) {
+        expiredExpiryCount += 1;
+        riskRentManwon += segRent;
+      } else if (ymd <= kstPlus30Ymd) {
+        expiringSoonCount += 1;
+        riskRentManwon += segRent;
+      }
+    }
+    const riskRentSharePct =
+      parsedAnyRentInSeg && totalRentManwon > 0 && riskRentManwon > 0
+        ? Math.min(100, Math.round((riskRentManwon / totalRentManwon) * 100))
+        : 0;
+    const gfaClause =
       gfaSqm > 0
         ? `연면적 ${(Math.round(gfaSqm * 0.3025 * 10) / 10).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}평(${gfaSqm.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}㎡) `
         : gfaPyeong > 0
           ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 `
-          : ''
-    }빌딩으로${
-      verifiedTenantNames.length > 0
-        ? ` ${verifiedTenantNames.slice(0, 4).join('·')} 업종이 층별로 입점해 있는 임대 구성입니다.`
-        : ' 층별 다업종 임차로 운영 중입니다.'
-    }`;
+          : '';
+    const effectivePoint1Title = hasParkFront
+      ? trimAtWordBoundary(
+          stationText ? `경의선 숲길 정면 · ${stationText.replace(/\s*도보\s*\d+분.*$/, '')} 도보권` : '경의선 숲길 공원 정면 근생',
+          26,
+        )
+      : point1Title;
+    const point1Body = hasParkFront || hasParkLevelAccess
+      ? `${stationText ? `${stationText} 거리에 있는 ` : `${regionLabel}의 `}${parkHighlight}${gfaClause}근린생활시설 빌딩입니다.`
+      : `${stationText ? '역세권에 자리한 ' : `${regionLabel}의 `}${gfaClause}빌딩이며, ${
+          verifiedTenantNames.length > 0
+            ? `${verifiedTenantNames.slice(0, 4).join('·')} 업종이 임대차 명부에 기재돼 있습니다.`
+            : '임대차 명부상 층별 임차인이 기재돼 있습니다.'
+        }`;
     const rfClause =
       rentFreeAdjustedYieldPct > 0
         ? rfMonthsVal > 0
@@ -1249,15 +1272,13 @@ export function buildDeterministicImPointsFallback(
 
     rawPoints = [
       {
-        title: point1Title,
+        title: effectivePoint1Title,
         body: point1Body,
       },
       {
         title:
           totalRentManwon > 0
-            ? rentFreeAdjustedYieldPct > 0
-              ? `계약 월세 합계 ${formatManwonAsEok(totalRentManwon)} · 무상임대 반영`
-              : `계약 월세 합계 ${formatManwonAsEok(totalRentManwon)} 승계`
+            ? `계약 월세 합계 ${formatManwonAsEok(totalRentManwon)} · 보증금 승계`
             : `현행 임대차 계약 승계 구조`,
         body:
           totalRentManwon > 0 && netYieldPct > 0
@@ -1267,18 +1288,26 @@ export function buildDeterministicImPointsFallback(
       {
         title: /전세/.test(String(input.rentRollSummary ?? ''))
           ? `${jeonseFloorMatch?.[1] ? `${jeonseFloorMatch[1]} ` : ''}전세${jeonseDepMatch?.[1] ? ` ${jeonseDepMatch[1].trim()} 원`.replace(/원\s*원/, '원') : ' 계약'} 구성`
-          : expiredExpiryCount > 0
-            ? `만기 경과 호실 갱신 여부 확인`
-            : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
-              ? `층별 만기 일정과 재계약 검토`
-              : `층별 임대 조건 재계약 검토`,
+          : expiredExpiryCount > 0 && expiringSoonCount > 0
+            ? `만기 경과 ${expiredExpiryCount}건 · 단기 만기 ${expiringSoonCount}건 확인`
+            : expiredExpiryCount > 0
+              ? `만기 경과 호실 갱신 여부 확인`
+              : expiringSoonCount > 0
+                ? `단기 만기 ${expiringSoonCount}건 갱신 여부 확인`
+                : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
+                  ? `층별 만기 일정과 재계약 검토`
+                  : `층별 임대 조건 재계약 검토`,
         body: /전세/.test(String(input.rentRollSummary ?? ''))
           ? `만기 시 전세보증금${jeonseDepMatch?.[1] ? `(${jeonseDepMatch[1].trim()} 원)`.replace(/원\)/, '원)') : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
-          : expiredExpiryCount > 0
-            ? `임대차 명부상 만기일이 지난 호실이 ${expiredExpiryCount}건 포함되어 있어 잔금 전 갱신·재계약 및 조건 변경 여부를 확인해야 합니다.`
-            : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
-              ? `확인된 층별 계약 만기 시점에 맞춰 인근 시세와 임대 조건을 대조해 재계약을 협의할 수 있습니다.`
-              : `향후 재계약 시점에 인근 임대 시세와 대조해 임대 조건 조정을 협의할 수 있습니다.`,
+          : expiredExpiryCount > 0 && expiringSoonCount > 0
+            ? `임대차 명부상 만기 경과 ${expiredExpiryCount}건과 30일 내 만기 도래 ${expiringSoonCount}건${riskRentSharePct > 0 ? `(월세의 약 ${riskRentSharePct}%)` : ''}이 포함되어 있어 잔금 전 갱신·재계약 조건을 확인해야 합니다.`
+            : expiredExpiryCount > 0
+              ? `임대차 명부상 만기일이 지난 호실이 ${expiredExpiryCount}건 포함되어 있어 잔금 전 갱신·재계약 및 조건 변경 여부를 확인해야 합니다.`
+              : expiringSoonCount > 0
+                ? `임대차 명부상 30일 내 만기 도래 호실이 ${expiringSoonCount}건 포함되어 있어 잔금 전 재계약 여부를 확인해야 합니다.`
+                : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
+                  ? `확인된 층별 계약 만기 시점에 맞춰 인근 시세와 임대 조건을 대조해 재계약을 협의할 수 있습니다.`
+                  : `향후 재계약 시점에 인근 임대 시세와 대조해 임대 조건 조정을 협의할 수 있습니다.`,
       },
     ];
   }

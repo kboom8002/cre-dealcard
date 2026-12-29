@@ -930,7 +930,18 @@ export function applyImDisclosurePolicyToDeck(
   );
   if (isBlindMode) {
     // Strip explicit '건물명' row from building overview & remove real exterior photos (signage/facade leak prevention, Constitution §1)
-    const bldgSec = dataMap.building as { left?: { rows?: unknown[] }; photoUrl?: unknown; candidatePhotoUrls?: unknown; allowMapFallbackPhoto?: unknown; photoCaption?: unknown } | undefined;
+    const bldgSec = dataMap.building as {
+      isBlind?: boolean;
+      left?: { rows?: unknown[] };
+      right?: Record<string, unknown>;
+      photoUrl?: unknown;
+      candidatePhotoUrls?: unknown;
+      allowMapFallbackPhoto?: unknown;
+      photoCaption?: unknown;
+      photos?: unknown;
+      resolvedPhotoUri?: unknown;
+      fallbackLocationCoords?: unknown;
+    } | undefined;
     if ((rawPolicy as Record<string, unknown> | null | undefined)?.hideBuildingName && Array.isArray(bldgSec?.left?.rows)) {
       bldgSec.left.rows = bldgSec.left.rows.filter(
         (r: unknown) => !(Array.isArray(r) && String(r[0] ?? '').replace(/\s+/g, '') === '건물명'),
@@ -944,10 +955,20 @@ export function applyImDisclosurePolicyToDeck(
       delete covForPhoto.primaryPhotoUrl;
     }
     if (bldgSec) {
+      bldgSec.isBlind = true;
       delete bldgSec.photoUrl;
       delete bldgSec.candidatePhotoUrls;
       delete bldgSec.allowMapFallbackPhoto;
       delete bldgSec.photoCaption;
+      delete bldgSec.photos;
+      delete bldgSec.resolvedPhotoUri;
+      delete bldgSec.fallbackLocationCoords;
+      if (bldgSec.right && typeof bldgSec.right === 'object') {
+        delete bldgSec.right.photoUrl;
+        delete bldgSec.right.imageUrl;
+        delete bldgSec.right.photoCaption;
+        delete bldgSec.right.photos;
+      }
     }
     applyBlindAntiTriangulation(dataMap, docBody, building);
     // Sync single-photo gallery slides (gallery / gallery_0..N) with post-anti-triangulation building.left.rows & rentRoll.tableRows
@@ -1436,10 +1457,14 @@ function applyBlindAntiTriangulation(
             .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
             .replace(/도보\s*(\d+)분\s*내외/g, '도보 $1분 이내')
             .trim();
-          const finalBasis =
-            g.key === 'walk' && /도보\s*\d+분$/.test(basisClean)
-              ? `${basisClean} 이내`
-              : basisClean;
+          let finalBasis = basisClean;
+          if (g.key === 'walk') {
+            const wm = basisClean.match(/도보\s*(\d+)\s*분/);
+            if (wm) {
+              const bucketMin = Math.ceil(Number(wm[1]) / 5) * 5;
+              finalBasis = basisClean.replace(/도보\s*\d+\s*분(?:\s*이내)?/, `도보 ${bucketMin}분 이내`);
+            }
+          }
           return finalBasis && finalBasis !== g.basis ? { ...g, basis: finalBasis } : g;
         });
       }
@@ -1496,8 +1521,8 @@ function applyBlindAntiTriangulation(
     const bcrFinal = knownBcrApprox > 0 ? knownBcrApprox : (fallbackBcr > 0 ? roundToNearestFive(fallbackBcr) : 0);
     const farFinal = knownFarApprox > 0 ? knownFarApprox : (fallbackFar > 0 ? Math.round(fallbackFar / 10) * 10 : 0);
     land.blindDensityLabel = bcrFinal > 0 && farFinal > 0
-      ? `건폐율 약 ${bcrFinal}% / 용적률 약 ${farFinal}% (건축물대장 실측치 별도 확인)`
-      : '법정 상한 및 실측치는 비밀유지계약 후 안내';
+      ? `건폐율 약 ${bcrFinal}% / 용적률 약 ${farFinal}% (건축물대장 기재값 별도 확인)`
+      : '법정 상한 및 기재값은 비밀유지계약 후 안내';
     if (land.brokerRegulationText) {
       const curSrc = String(land.source || LIVE_LAND_SOURCE_LABEL).trim();
       if (!curSrc.includes('중개인 제공 항목 제외') && !curSrc.includes('중개인 제기 규제 별도')) {
@@ -1548,8 +1573,18 @@ function applyBlindAntiTriangulation(
       sec.summaryUnitCountLabel = `${dataRowCount}개 호실`;
       sec.blindAreaColumnHeader = '계약면적(㎡)';
       sec.blindTotalAreaLabel = '비공개';
-    } else if (rawTotalArea > 0) {
-      sec.blindTotalAreaLabel = bracketSqmRange(rawTotalArea).replace(/㎡$/, '');
+    } else {
+      if (rawTotalArea > 0) {
+        sec.blindTotalAreaLabel = bracketSqmRange(rawTotalArea).replace(/㎡$/, '');
+      }
+      if (!sec.summaryUnitCountLabel && dataRowCount > 0) {
+        const mergedCnt = sourceRowsForSum.filter((r) => {
+          const joined = r.map((cell) => String(cell ?? '')).join(' ');
+          return /통합\s*포함|금액\s*합산|에\s*합산|〃|merged_contract/i.test(joined);
+        }).length;
+        const contractCnt = Math.max(1, dataRowCount - mergedCnt);
+        sec.summaryUnitCountLabel = mergedCnt > 0 ? `${dataRowCount}개 호실 · ${contractCnt}계약` : `${dataRowCount}개 호실`;
+      }
     }
     const noteColIdx = hdrList.findIndex((h) => /비고/.test(h));
     const maskRowBlind = (r: unknown, rIdx: number): unknown => {

@@ -1002,7 +1002,19 @@ export function buildVacancyCompact(floorLeases: any, unit: AreaInputUnit = 'sqm
     return 0;
   };
   const vacants = leases.filter(isVacant);
-  if (vacants.length === 0) return '공실 없음 (공실률 0%)';
+  if (vacants.length === 0) {
+    const kstTodayStr = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+    const expiredCnt = leases.filter((fl: any) => {
+      if (!fl || isNonLeasableLeaseRow(fl) || isOwnerUseLeaseRow(fl)) return false;
+      const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
+      const joined = `${fl.tenant_name ?? fl.tenant ?? ''} ${fl.note ?? fl.remark ?? ''}`;
+      if (st === 'merged_contract' || st === '통합계약' || /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(joined)) return false;
+      const expRaw = String(fl.expiryDate ?? fl.expiry_date ?? fl.contract_end ?? fl.lease_end ?? '').trim();
+      const m = expRaw.match(/^(\d{4})[./-](\d{2})[./-](\d{2})/);
+      return Boolean(m && `${m[1]}-${m[2]}-${m[3]}` < kstTodayStr);
+    }).length;
+    return expiredCnt > 0 ? `공실 없음 (명부 기준 · 만기 경과 ${expiredCnt}건)` : '공실 없음 (공실률 0%)';
+  }
   const vacArea = vacants.reduce((s: number, fl: any) => s + areaSqm(fl), 0);
   // 분모 = 임대 가능 면적 (비임대 공용·설비, 자가사용 제외 — summarizeLeaseOccupancy 공실률 정의와 동일)
   const totalArea = leases

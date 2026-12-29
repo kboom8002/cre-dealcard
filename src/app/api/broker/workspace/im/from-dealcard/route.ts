@@ -609,6 +609,15 @@ export async function POST(req: NextRequest) {
       ...(farPctNum ? { farPct: farPctNum } : {}),
       ...(parkingTotalNum ? { parkingSpaces: parkingTotalNum } : {}),
       ...(elevatorCountNum ? { elevators: elevatorCountNum } : {}),
+      ...(memoText
+        ? {
+            memoHighlights: stripLotNumberForPublicCopy(
+              memoText
+                .replace(/(?:0\d{1,2})[-.\s]\d{3,4}[-.\s]\d{4}/g, '')
+                .replace(/\[소유주[^\]]*\][^\n]*/g, ''),
+            ).slice(0, 700),
+          }
+        : {}),
       ...(seedHeadlines.length > 0 ? { seedHeadlines } : {}),
     },
     { timeoutMs: 18000 },

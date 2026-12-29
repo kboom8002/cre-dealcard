@@ -58,6 +58,7 @@ export const imAiPointsRequestSchema = z.object({
   nearbyStationText: z.string().trim().max(120).optional(),
   rentFreeAnnualDeductionManwon: z.number().nonnegative().optional(),
   hasCornerRoad: z.boolean().optional(),
+  memoHighlights: z.string().trim().max(900).optional(),
   seedHeadlines: z.array(z.string().trim().max(80)).max(3).optional(),
 });
 
@@ -204,6 +205,9 @@ export async function generateImPointsWithSsotFallback(
   const baseUserPrompt = [
     `[본건 사전 연산 SSOT 팩트 시트]`,
     factSheet.factSheetPromptBlock || `- 소재지: ${stripLotNumberForPublicCopy(input.address) || "미상"}`,
+    input.memoHighlights
+      ? `\n[중개 메모 핵심 특장점 (지번·연락처 제거 원문 — 입지/단차/공원 정면 등 고유 사실만 선별 반영)]\n${stripLotNumberForPublicCopy(input.memoHighlights).slice(0, 700)}`
+      : "",
     seedHeadlines.length > 0
       ? `\n[딜카드 참고 주제 힌트 (문구는 정밀 제안서용으로 새로 작성)]\n${seedHeadlines.map((s, i) => `${i + 1}) ${s}`).join("\n")}`
       : "",

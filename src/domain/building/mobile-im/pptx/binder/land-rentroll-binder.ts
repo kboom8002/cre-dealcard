@@ -210,13 +210,20 @@ export function bindBrokerExtrasLandAndRentRoll(
       if (factsNote) rrData.rentrollFactsNote = factsNote;
       if (Array.isArray(input.doc.body?.floor_leases)) {
         const expCounts = new Map<string, number>();
+        const kstNowMs = Date.now() + 9 * 3600_000;
+        const kstTodayStr = new Date(kstNowMs).toISOString().slice(0, 10);
+        const kstPlus30Str = new Date(kstNowMs + 30 * 86_400_000).toISOString().slice(0, 10);
+        let expiredCnt = 0;
+        let soonCnt = 0;
         let mergedChildCnt = 0;
         let totalActiveLeasableCnt = 0;
+        let hasParkLevelRemark = false;
         for (const fl of input.doc.body.floor_leases as any[]) {
           if (!fl || fl.is_vacant || isNonLeasableLeaseRow(fl)) continue;
           totalActiveLeasableCnt += 1;
           const stRaw = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
           const joinedMeta = `${fl.tenant_name ?? fl.tenant ?? ''} ${fl.lease_state ?? ''} ${fl.note ?? fl.remark ?? ''}`;
+          if (/공원\s*기준/.test(joinedMeta)) hasParkLevelRemark = true;
           const isMergedChild =
             stRaw === 'merged_contract' ||
             stRaw === '통합계약' ||
@@ -227,14 +234,30 @@ export function bindBrokerExtrasLandAndRentRoll(
             continue;
           }
           const rawExp = String(fl.expiryDate ?? fl.expiry_date ?? fl.contract_end ?? fl.lease_end ?? '').trim();
-          const mYr = rawExp.match(/^(20\d{2})/);
-          if (mYr) expCounts.set(mYr[1], (expCounts.get(mYr[1]) ?? 0) + 1);
+          const mFull = rawExp.match(/^(20\d{2})[.\-/](\d{2})[.\-/](\d{2})/);
+          if (mFull) {
+            const ymd = `${mFull[1]}-${mFull[2]}-${mFull[3]}`;
+            if (ymd < kstTodayStr) {
+              expiredCnt += 1;
+            } else if (ymd <= kstPlus30Str) {
+              soonCnt += 1;
+            } else {
+              const bucket = `${mFull[1]}.${mFull[2]}`;
+              expCounts.set(bucket, (expCounts.get(bucket) ?? 0) + 1);
+            }
+          } else {
+            const mYr = rawExp.match(/^(20\d{2})/);
+            if (mYr) expCounts.set(`${mYr[1]}년`, (expCounts.get(`${mYr[1]}년`) ?? 0) + 1);
+          }
         }
-        if (expCounts.size > 0) {
-          const distSummary = Array.from(expCounts.entries())
-            .sort((a, b) => a[0].localeCompare(b[0]))
-            .map(([yr, cnt]) => `${yr}년 ${cnt}건`)
-            .join(' · ');
+        const distParts: string[] = [];
+        if (expiredCnt > 0) distParts.push(`만기 경과 ${expiredCnt}건`);
+        if (soonCnt > 0) distParts.push(`30일 내 만기 ${soonCnt}건`);
+        for (const [label, cnt] of Array.from(expCounts.entries()).sort((a, b) => a[0].localeCompare(b[0]))) {
+          distParts.push(label.endsWith('년') ? `${label} ${cnt}건` : `${label} 만기 ${cnt}건`);
+        }
+        if (distParts.length > 0) {
+          const distSummary = distParts.join(' · ');
           const contractCnt = Math.max(1, totalActiveLeasableCnt - mergedChildCnt);
           const mergedSuffix =
             mergedChildCnt > 0 ? ` (${totalActiveLeasableCnt}개 호실 · ${contractCnt}계약)` : '';
@@ -242,6 +265,12 @@ export function bindBrokerExtrasLandAndRentRoll(
           rrData.rentrollFactsNote = rrData.rentrollFactsNote
             ? `${rrData.rentrollFactsNote} · 만기 분포: ${distSummary}${mergedSuffix}`
             : `만기 분포: ${distSummary}${mergedSuffix}`;
+        }
+        if (hasParkLevelRemark) {
+          const parkNote = '※ 공원기준: 경사지 단차에 따른 공원 출입 레벨 기준 층수(공부상 층수와 상이)';
+          rrData.rentrollFactsNote = rrData.rentrollFactsNote
+            ? `${rrData.rentrollFactsNote} · ${parkNote}`
+            : parkNote;
         }
       }
       if (isV25Rr && !rrData.summaryUnitCountLabel && Array.isArray(input.doc.body?.floor_leases)) {

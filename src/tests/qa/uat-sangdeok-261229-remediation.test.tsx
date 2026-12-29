@@ -28,6 +28,10 @@ import { applyImDisclosurePolicyToDeck } from "@/domain/building/mobile-im/pptx/
 import { buildDisclosureDenyTokens, scanHtmlForLeaks } from "@/domain/building/mobile-im/export-leak-scanner";
 import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
 import { mergeSubwayLinesFromSpots } from "@/domain/building/mobile-im/pptx/location-poi-selector";
+import { computeLocationFourGrades } from "@/domain/building/mobile-im/pptx/location-facts-builder";
+import { renderBuildingOverviewSlide } from "@/domain/building/mobile-im/pdf/slides/building-overview-slide";
+import { renderLocationSlide } from "@/domain/building/mobile-im/pdf/slides/location-slide";
+import { renderLandSlide } from "@/domain/building/mobile-im/pdf/slides/land-slide";
 
 // Mock Supabase service & server-viewer for B1/T-04 route tests
 const teaserInsertMock = vi.fn();
@@ -864,5 +868,141 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     expect(ptsText).not.toContain("무상임대 조건을 반영하면 렌트프리 반영 시");
     expect(ptsText).toContain("만기");
     expect(ptsText).toContain("갱신");
+  });
+
+  it("13) 3-LLM CONDITIONAL_GO closure: blind PPTX Slide 3 photo strip, blind PDF notice parity, FAR bar scaling, 3-line Hongdae & memo selling points", () => {
+    // 1. Blind PPTX disclosure strips building.right.photoUrl & building.photos and sets isBlind=true
+    const blindDeckData: Record<string, any> = {
+      cover: { title: "더파크빌딩", coverImageUrl: "https://cdn.example.com/cover.jpg" },
+      building: {
+        left: { rows: [["소재지", "서울특별시 마포구 동교동 189-6"], ["건물명", "더파크빌딩"]] },
+        photoUrl: "https://cdn.example.com/ext.jpg",
+        photos: [{ url: "https://cdn.example.com/ext2.jpg" }],
+        right: { photoUrl: "https://cdn.example.com/right-ext.jpg", photoCaption: "외관" },
+      },
+      rentRoll: {
+        tableHead: ["층", "임차인", "용도", "임대면적(㎡)", "보증금", "월임대료", "관리비", "월합계", "만기일", "비고"],
+        tableRows: [
+          ["B1 B101호", "그랑핸드", "1종근생", "77.24", "11,000", "772", "50", "822", "2027.01.19", "(합산)"],
+          ["B2 B201호", "그랑핸드", "1종근생", "88.61", "-", "-", "-", "-", "2027.01.19", "B1에 금액합산"],
+          ["1F 101호", "그랑핸드", "2종근생", "65.96", "3,000", "315", "23", "338", "2026.08.08", ""],
+          ["2F 201호", "의원", "1종근생", "78.96", "3,000", "309", "23", "332", "2027.01.19", ""],
+          ["3F 301호", "미용실", "2종근생", "57.67", "2,000", "231", "10", "241", "2027.10.05", ""],
+          ["4F 401호", "스튜디오", "2종근생", "57.67", "3,000", "190", "17.5", "207.5", "2026.12.01", ""],
+        ],
+      },
+      land: { overviewRows: [["면적", "137.20㎡ (41.5평)"]], buildingCoverageRatio: 59.81, floorAreaRatio: 189.69 },
+    };
+    applyImDisclosurePolicyToDeck(
+      blindDeckData,
+      STRICT_BLIND_IM_DISCLOSURE_POLICY,
+      { is_blind: true, address: "서울특별시 마포구 동교동 189-6" },
+      { name: "더파크빌딩", address: "서울특별시 마포구 동교동 189-6" }
+    );
+    expect(blindDeckData.building.isBlind).toBe(true);
+    expect(blindDeckData.building.photoUrl).toBeUndefined();
+    expect(blindDeckData.building.photos).toBeUndefined();
+    expect(blindDeckData.building.right.photoUrl).toBeUndefined();
+    expect(blindDeckData.land.blindDensityLabel).toContain("건축물대장 기재값");
+    expect(blindDeckData.rentRoll.summaryUnitCountLabel).toBe("6개 호실 · 5계약");
+
+    // 2. Blind PDF Overview & Location slides drop placeholders & restore dong label
+    const blindOverviewHtml = renderBuildingOverviewSlide(
+      3,
+      "OVERVIEW",
+      "물건 개요",
+      { isBlind: true, left: { rows: [["소재지", "서울특별시 마포구 동교동"]] } },
+      "IM-B",
+      ""
+    );
+    expect(blindOverviewHtml).toContain("외관 사진 · 도면 비공개");
+    expect(blindOverviewHtml).not.toContain("현장 외관 이미지");
+
+    const blindLocHtml = renderLocationSlide(
+      4,
+      "LOCATION",
+      "입지 정보",
+      { isBlind: true, right: { rows: [["소재지", "서울특별시 마포구 동교동"]], locationGrades: [] } },
+      "IM-B",
+      ""
+    );
+    expect(blindLocHtml).toContain("동교동 일대 교통 · 접근성 안내");
+    expect(blindLocHtml).not.toContain("위치 개념도");
+    expect(blindLocHtml).toContain("역세권 실측 도보 동선");
+
+    // 3. Detailed PDF Land slide scales FAR bar against ordinance cap 200% (~95%), 2 decimals, no '실측'
+    const landHtml = renderLandSlide(
+      5,
+      "LAND",
+      "토지 정보",
+      {
+        ssot: { bcr_pct: 59.81, far_pct: 189.69 },
+        ordinanceReference: { referenceLabel: "조례 기준 60% / 200% (서울시 도시계획조례)", bcrMax: 60, farMax: 200 },
+        landUseConfirm: { otherLaws: "토지거래계약에관한허가구역" },
+      },
+      "IM-DET",
+      ""
+    );
+    expect(landHtml).toContain("건축물대장 현황");
+    expect(landHtml).not.toContain("건축물대장 실측");
+    expect(landHtml).toContain("59.81% / 상한 60%");
+    expect(landHtml).toContain("189.69% / 상한 200%");
+    expect(landHtml).toContain("width:95%");
+    expect(landHtml).toContain("비주택(근린생활시설 등)");
+
+    // 4. computeLocationFourGrades counts 3-line transfer across split Hongdae entries & grades narrow road '양호'
+    const splitHongdae = mergeSubwayLinesFromSpots(
+      { name: "홍대입구역 경의중앙선", distanceM: 327 },
+      [
+        { name: "홍대입구역 공항철도", distanceM: 340, category: "subway" },
+        { name: "홍대입구역 2호선", distanceM: 587, category: "subway" },
+      ],
+      [],
+      []
+    );
+    const grades = computeLocationFourGrades({
+      mergedStations: splitHongdae,
+      roadSummaryShort: "와우산로37길(세로한면(가))",
+      foodCount: 644,
+      cafeCount: 264,
+      convCount: 38,
+      aptHouseholds: 39,
+    });
+    const transitGrade = grades.find((g) => g.key === "transit");
+    expect(transitGrade?.grade).toBe("양호");
+    expect(transitGrade?.basis).toContain("3개 노선 환승역");
+    const commGrade = grades.find((g) => g.key === "commercial");
+    expect(commGrade?.basis).not.toContain("39세대");
+
+    // 5. Highlights preserve memoHighlights (경의선 숲길 · 공원 레벨), fix Highlight 02 title, flag expired + near-term
+    const ptsWithMemo = {
+      address: "서울특별시 마포구 동교동 189-6",
+      title: "마포구 동교동 근린생활시설",
+      posture: "income",
+      askingPriceManwon: 770000,
+      totalDepositManwon: 22000,
+      totalRentManwon: 1817,
+      gfaSqm: 426.11,
+      landAreaSqm: 137.2,
+      zoning: "제2종일반주거지역",
+      nearbyStationText: "홍대입구역 도보 4분",
+      rentRollSummary:
+        "1F 월세 315만 만기 2026-08-08 / 2F 월세 309만 연 1개월 렌트프리 만기 2027-01-19 / 3F 월세 231만 만기 2027-10-05 / 4F 월세 190만 만기 2026-12-01 / B1 월세 772만 만기 2027-01-19",
+      memoHighlights:
+        "1. 홍대 경의선 숲길 공원을 정면으로 접한 전층 근린생활시설 빌딩\n2. 공부상 지하1~2층이 공원 레벨에서는 지상 1층·지하 1층으로 직접 진출입",
+    };
+    const fb = buildDeterministicImPointsFallback(
+      ptsWithMemo as never,
+      buildAuthoritativeImFactSheet(ptsWithMemo as never)
+    );
+    expect(fb[0]!.body).toContain("경의선 숲길 공원");
+    expect(fb[0]!.body).toContain("지상 1층");
+    expect(fb[1]!.title).toContain("보증금 승계");
+    expect(fb[1]!.title).not.toContain("무상임대 반영");
+    expect(fb[1]!.body).toContain("2.91%");
+    expect(fb[1]!.body).toContain("2.87%");
+    expect(fb[2]!.title).toContain("만기 경과 2건");
+    expect(fb[2]!.title).toContain("단기 만기 2건");
+    expect(fb[2]!.body).toContain("87%");
   });
 });

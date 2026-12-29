@@ -545,7 +545,7 @@ html, body {
 .gal-grid.gal-3x2 { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; }
 .gal-card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
 .gal-img-wrap { flex: 1; min-height: 0; background: var(--tint); overflow: hidden; }
-.gal-img-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; display: block; }
+.gal-img-wrap img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 .gal-card figcaption { padding: 8px 12px; font-size: 12.5px; font-weight: 800; color: var(--ink2); border-top: 1px solid var(--line); text-align: center; }
 
 /* Closing */
