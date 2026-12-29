@@ -666,13 +666,36 @@ function scrubNodeRecursive(
       key === 'rentRoll' ||
       key === 'expected_rent_roll' ||
       key === 'expectedRentRoll' ||
-      key === 'rows')
+      key === 'rows' ||
+      key === 'units')
   ) {
     const rawTenantVal = String(obj.tenantName ?? obj.tenant_name ?? obj.tenant ?? '').trim();
+    const rawNoteVal = String(obj.note ?? obj.remark ?? obj.remarks ?? '').trim();
+    const candidateUseFields = [obj.use, obj.tenant_type, obj.business_type, obj.businessType];
+    const statutoryUseVal = candidateUseFields
+      .map((v) => String(v ?? '').trim())
+      .find((s) =>
+        /(?:^[12]종\s*근생$|근린생활시설|업무시설|판매시설|교육연구시설|숙박시설|위락시설|의료시설|노유자시설|창고시설|공장)/.test(s),
+      );
+    const scopeProbe = `${rawTenantVal} ${rawNoteVal} ${String(obj.use ?? '')}`;
+    if (/통합\s*계약|통합\s*포함|금액\s*합산|B\d+\s*[~·+]\s*B\d+\s*통합|merged_contract/i.test(scopeProbe)) {
+      const m = scopeProbe.match(/(B\d+\s*[~·+]\s*B\d+|지하\s*\d+층\s*[~·+]\s*\d+층)/i);
+      const isChild = /통합\s*포함|금액\s*합산|merged_contract/i.test(scopeProbe) && Number(obj.depositManwon ?? obj.deposit_manwon ?? 0) === 0 && Number(obj.monthlyRentManwon ?? obj.rent_manwon ?? 0) === 0;
+      if (m) {
+        obj.contract_scope = `${m[1].replace(/\s+/g, '')} ${isChild ? '통합포함' : '통합계약'}`;
+      } else if (!obj.contract_scope) {
+        obj.contract_scope = isChild ? '통합포함' : '통합계약';
+      }
+    }
     const rawUseVal = String(obj.use ?? obj.tenant_type ?? obj.business_type ?? obj.businessType ?? '').trim();
     const rowStatus = String(obj.status ?? obj.lease_state ?? '').trim().toLowerCase();
     const isVacOrOwn = rowStatus === 'vacant' || rowStatus === 'owner' || rawTenantVal === '공실' || rawTenantVal === '자가사용';
-    if (!isVacOrOwn && rawTenantVal) {
+    if (!isVacOrOwn && statutoryUseVal) {
+      obj.use = statutoryUseVal;
+      if ('tenant_type' in obj) obj.tenant_type = statutoryUseVal;
+      if ('business_type' in obj) obj.business_type = statutoryUseVal;
+      if ('businessType' in obj) obj.businessType = statutoryUseVal;
+    } else if (!isVacOrOwn && rawTenantVal) {
       const hasValidStatutoryUse =
         Boolean(rawUseVal) &&
         !['임차인', '임대중', '임대', '-', '—'].includes(rawUseVal) &&

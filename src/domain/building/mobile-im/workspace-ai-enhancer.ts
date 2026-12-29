@@ -1211,14 +1211,17 @@ export function buildDeterministicImPointsFallback(
     );
     const rfMonthsVal = Number(rfDetailMatch?.[2] || rfDetailMatch?.[3] || rfMonthsMatch?.[1] || rfMonthsMatch?.[2] || 0);
     const rfFloorLabel = (rfDetailMatch?.[1] || rfDetailMatch?.[4] || '').trim();
-    const kstTodayYm = (() => {
-      const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
-      return `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}`;
-    })();
-    const expiryMatches = Array.from(
-      String(input.rentRollSummary ?? '').matchAll(/만기\s*(20\d{2})[.\-/](\d{1,2})/g),
-    ).map((m) => `${m[1]}-${String(Number(m[2])).padStart(2, '0')}`);
-    const expiredExpiryCount = expiryMatches.filter((ym) => ym < kstTodayYm).length;
+    const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    const kstTodayYmd = `${kstNow.getUTCFullYear()}-${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}-${String(kstNow.getUTCDate()).padStart(2, '0')}`;
+    const expiredExpiryCount = String(input.rentRollSummary ?? '')
+      .split(/\s*\/\s*|\n+/)
+      .filter((seg) => !/\[통합포함\]|통합\s*포함|금액\s*합산|merged_contract/i.test(seg))
+      .reduce((cnt, seg) => {
+        const m = seg.match(/만기\s*(20\d{2})[.\-/](\d{1,2})(?:[.\-/](\d{1,2}))?/);
+        if (!m) return cnt;
+        const ymd = `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3] || '31')).padStart(2, '0')}`;
+        return ymd < kstTodayYmd ? cnt + 1 : cnt;
+      }, 0);
     const point1BodyLead = stationText
       ? `제목의 ${stationText.replace(/\s*도보\s*\d+분.*$/, '')} 도보권에 자리한 ${parkHighlight}`
       : `${regionLabel}의 ${parkHighlight}`;

@@ -1115,7 +1115,8 @@ async function main() {
         pptxRentRollExpiryNoDoubleCount: !/2027년\s*4건/.test(pptxRentRollSlide),
         pptxRentRollDecimals: pptxRentRollSlide.includes("123.5") && pptxRentRollSlide.includes("1,940.5"),
         pptxOverviewNoElevator2019: pptxOverviewSlide.includes("승강기 없음") && pptxOverviewSlide.includes("2019.05.30"),
-        pptxNoStatutoryMislabeledAsRegister: !/건축물대장\s*현황/.test(`${pptxOverviewSlide} ${pptxLandSlide}`),
+        pptxNoStatutoryMislabeledAsRegister: !/건축물대장\s*(?:현황|실측)[^%]{0,40}60(?:\.0)?%[^%]{0,30}200(?:\.0)?%/.test(`${pptxOverviewSlide} ${pptxLandSlide}`),
+        pptxSummaryExpiredCount2: pptxSummarySlide.includes("만기일이 지난 호실이 2건"),
         pptxGalleryZeroElevatorAging: !/승강기\s*노후도/.test(pptxGallerySlide),
         pdfStatus: pdfRes.status(),
         pdfPageCount: pdfPages.length,
@@ -1133,12 +1134,12 @@ async function main() {
         pdfYieldZeroMissingRent: !/미입력\s*1건|5\/6\s*확인/.test(pdfFullText),
         pdfRentRollExpiryNoDoubleCount: !/2027년\s*4건/.test(pdfRentRollPage),
         pdfRentRollDecimals: pdfRentRollPage.includes("123.5") && pdfRentRollPage.includes("1,940.5"),
-        pdfNoStatutoryMislabeledAsRegister: !/건축물대장\s*현황/.test(pdfLandPage),
+        pdfNoStatutoryMislabeledAsRegister: !/건축물대장\s*(?:현황|실측)[^%]{0,40}60(?:\.0)?%[^%]{0,30}200(?:\.0)?%/.test(pdfLandPage),
         pdfConstitutionMoneyClean: !/74\.8억|2\.20억|2\.18억|1\.86억\/평/.test(pdfFullText),
         detailedProseClean: !/\(\(|\)\)|\(동교동\)|무상임대\s*조건을\s*반영하면\s*렌트프리\s*반영|농협경제지주\s*온라인사업부/.test(allDetailedText),
         noMergedSinchonStation: !/신촌역\s*\(\s*2호선\s*·\s*경의중앙선\s*\)/.test(allDetailedText),
         blindWebImLeaks: webImBlind.leaks,
-        blindWebImProseClean: !/약\s*100~빌딩|약\s*50~100평\s*미만|노선\s*환승\s*·\s*빌딩|410~440㎡|500세대\s*이상/.test(allBlindText),
+        blindWebImProseClean: !/약\s*100~빌딩|약\s*50~100평\s*미만|노선\s*환승\s*·\s*빌딩|410~440㎡|500세대\s*이상|generic\s*일대|상세\s*접도\s*비공개\s*·\s*상세\s*접도\s*비공개|약\s*327\s*m/.test(allBlindText),
         blindZeroNetLandUnitPrice: !/보증금\s*차감\s*토지\s*1억\s*8,02/.test(allBlindText),
         blindWebImZeroTenantSectorBleed: !/스튜디오|의원/.test(webImBlind.text.match(/임대차\s*현황[\s\S]{0,1200}/)?.[0] || ""),
         blindWebImKeepsMergedScope: /통합/.test(webImBlind.text),
@@ -1194,6 +1195,7 @@ async function main() {
         crossOracle.pptxRentRollDecimals &&
         crossOracle.pptxOverviewNoElevator2019 &&
         crossOracle.pptxNoStatutoryMislabeledAsRegister &&
+        crossOracle.pptxSummaryExpiredCount2 &&
         crossOracle.pptxGalleryZeroElevatorAging &&
         crossOracle.pdfStatus === 200 &&
         crossOracle.pdfConstitutionMoneyClean &&

@@ -63,9 +63,11 @@ function snapToRegister(value: string, ref: number, force = false): string {
   if (!m) return value;
   const v = Number(m[1].replace(/,/g, ''));
   if (!Number.isFinite(v) || v <= 0) return value;
-  if (Math.abs(v - ref) < 1e-9) return value;
   if (!force && Math.abs(v - ref) / ref > SNAP_TOLERANCE) return value;
-  return `${formatSqm(ref)}㎡ (${formatPyeong(ref, 1)}평)`;
+  const sqmStr = Number.isInteger(ref)
+    ? ref.toLocaleString('ko-KR')
+    : ref.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${sqmStr}㎡ (${formatPyeong(ref, 1)}평)`;
 }
 
 function normalizeRows(rows: unknown, reg?: RegisterAreas): void {

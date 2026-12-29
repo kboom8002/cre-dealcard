@@ -663,8 +663,12 @@ export async function POST(req: NextRequest) {
           const useName = String(r?.tenant ?? r?.tenantName ?? r?.tenant_name ?? r?.businessType ?? '').trim();
           const dep = Number(r?.depositManwon ?? r?.deposit_manwon ?? 0);
           const rent = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
-          const end = String(r?.leaseEnd ?? r?.lease_end ?? '').trim();
+          const end = String(
+            r?.leaseExpiry ?? r?.expiryDate ?? r?.expiry_date ?? r?.leaseEnd ?? r?.lease_end ?? ''
+          ).trim();
           const note = String(r?.note ?? r?.status ?? r?.lease_state ?? '').trim();
+          const isMergedChild =
+            /merged_contract|통합\s*포함|금액\s*합산|〃/.test(`${note} ${useName}`);
           const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
           return [
             fl,
@@ -672,7 +676,7 @@ export async function POST(req: NextRequest) {
             dep > 0 ? `보증금 ${dep.toLocaleString()}만원` : '',
             rent > 0 ? `월세 ${rent.toLocaleString()}만원` : /전세|jeonse/i.test(note) ? '전세' : '',
             rfM > 0 ? `연 ${rfM}개월 렌트프리` : /렌트프리|무상/.test(note) ? note : '',
-            end ? `만기 ${end}` : '',
+            isMergedChild ? '[통합포함]' : end ? `만기 ${end}` : '',
           ]
             .filter(Boolean)
             .join(' ');

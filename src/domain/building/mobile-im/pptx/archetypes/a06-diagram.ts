@@ -478,8 +478,10 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         x: mapX + 0.36, y: MAP_Y + 1.22, w: mapW - 0.72, h: 0.26,
         fontFace: KR, fontSize: 10.5, bold: true, color: C.brassD || C.brass, charSpacing: 1.2, margin: 0,
       });
-      const safeDongLabel = resolveSafeMacroTransitDistrict(targetAddress, String(input.data?.areaSignal || ''));
-      slide.addText(`${safeDongLabel ? `${safeDongLabel} 일대 ` : ''}교통 · 접근성 안내`, {
+      const dongMatch = String(targetAddress || '').match(/([가-힣0-9]{1,8}(?:동\d*가?|읍|면|가))(?=\s|$)/);
+      const guMatch = String(targetAddress || '').match(/([가-힣]{1,6}(?:구|군|시))(?=\s|$)/);
+      const safeDongLabel = dongMatch?.[1] || guMatch?.[1] || '대상 권역';
+      slide.addText(`${safeDongLabel} 일대 교통 · 접근성 안내`, {
         x: mapX + 0.36, y: MAP_Y + 1.54, w: mapW - 0.72, h: 0.42,
         fontFace: KR, fontSize: 17.5, bold: true, color: C.ink, shrinkText: true, margin: 0,
       });

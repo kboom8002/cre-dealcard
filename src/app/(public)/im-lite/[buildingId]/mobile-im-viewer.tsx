@@ -629,7 +629,13 @@ export function MobileIMViewer({
             !isOwner &&
             !isJeonse &&
             (u.is_unconfirmed === true || u.lease_state === "미확인");
+          const statutoryUse = [u.use, u.tenant_type, u.business_type, u.businessType]
+            .map((v) => String(v ?? "").trim())
+            .find((s) =>
+              /(?:^[12]종\s*근생$|근린생활시설|업무시설|판매시설|교육연구시설|숙박시설|위락시설|의료시설|노유자시설|창고시설|공장)/.test(s),
+            );
           const label =
+            statutoryUse ||
             u.use ||
             [u.tenantName || u.tenant_name, u.tenant_type].filter(Boolean).join(" / ") ||
             u.tenant ||
@@ -642,10 +648,16 @@ export function MobileIMViewer({
               : isUnconfirmed
               ? "확인 중"
               : "임대중");
+          const rawScope = String(
+            u.contract_scope ?? u.contractScope ?? u.contract_group ?? u.contractGroup ?? ""
+          ).trim();
+          const rowNote = String(u.note ?? u.remark ?? u.remarks ?? "").trim();
           return {
             floor: u.floor,
-            tenant_name: label,
+            tenant_name: u.tenantName || u.tenant_name || u.tenant || label,
             use: label,
+            ...(rawScope ? { contract_scope: rawScope } : {}),
+            ...(rowNote ? { note: rowNote } : {}),
             area_sqm:
               Number(
                 u.area_sqm ??
@@ -2384,8 +2396,12 @@ export function MobileIMViewer({
 
           <div className="grid grid-cols-1 min-[440px]:grid-cols-2 sm:grid-cols-3 gap-3">
             {(summarySec?.data?.metrics || []).map((m: any, idx: number) => {
+              const rawMetricVal =
+                m.label === "매매 희망가" && askingManwon > 0 ? priceLabel : String(m.value ?? "");
               const displayMetricVal =
-                m.label === "매매 희망가" && askingManwon > 0 ? priceLabel : m.value;
+                !disclosurePolicy.hideAddressDetail && /면적/.test(String(m.label ?? ""))
+                  ? rawMetricVal.replace(/(\d[\d,]*\.\d)(?=\s*㎡)/g, "$10")
+                  : rawMetricVal;
               return (
                 <div key={idx} className="p-3 bg-[#FAF9F5] rounded-md border border-[#E2E8F0] text-center min-w-0">
                   <span className="text-sm font-semibold text-[#64748B] block mb-0.5 break-keep">{m.label}</span>
@@ -2605,9 +2621,11 @@ export function MobileIMViewer({
                   {(resolvedBcr > 0 || resolvedFar > 0) && (
                     <div className="flex justify-between p-2.5 border-b border-[#F1F5F9]">
                       <span className="text-[#64748B]">
-                        {!verifiedLedgerBasis.hasBuildingRegister ||
-                        /development/i.test(String(basicDoc.posture || "")) ||
-                        Boolean((initialDoc as any)?.ssotSummary?.bcr_far_is_statutory_limit)
+                        {(/development/i.test(String(basicDoc.posture || "")) ||
+                          Boolean((initialDoc as any)?.ssotSummary?.bcr_far_is_statutory_limit) ||
+                          (!verifiedLedgerBasis.hasBuildingRegister &&
+                            Number.isInteger(resolvedBcr) &&
+                            Number.isInteger(resolvedFar)))
                           ? "법정 건폐율 / 용적률 (상한)"
                           : "건폐율 / 용적률"}
                       </span>
@@ -2679,7 +2697,7 @@ export function MobileIMViewer({
               </p>
             )}
             {legacyLocationContent && (() => {
-              const cleanedLocProse = formatImPublicTitle(
+              const cleanedLocProseBase = formatImPublicTitle(
                 maskImAddressInProse(legacyLocationContent, disclosurePolicy),
                 resolvedDisplayPolicy
               )
@@ -2691,6 +2709,13 @@ export function MobileIMViewer({
                 .replace(/\s*·\s*·\s*/g, " · ")
                 .replace(/(?:\s*·\s*)+$/g, "")
                 .trim();
+              const cleanedLocProse = disclosurePolicy.hideAddressDetail
+                ? cleanedLocProseBase
+                    .replace(/\s*\(\s*약\s*\d[\d,]*\s*m\s*\)/g, "")
+                    .replace(/약\s*\d[\d,]*\s*m/g, "도보권")
+                    .replace(/\s{2,}/g, " ")
+                    .trim()
+                : cleanedLocProseBase;
               if (!cleanedLocProse) return null;
               return (
                 <p className="text-sm text-[#475569] leading-relaxed break-keep">
@@ -3245,8 +3270,8 @@ export function MobileIMViewer({
                 ? maskImTenantDisplay(r, disclosurePolicy, "전세")
                 : maskImTenantDisplay(r, disclosurePolicy, "임대 중");
               const mergedScopeTag = (() => {
-                const noteTxt = `${String(r.note || "")} ${String(r.remarks || "")} ${String(r.unit || "")}`;
-                if (/통합\s*계약|통합\s*포함|금액\s*합산|merged_contract/i.test(noteTxt)) {
+                const noteTxt = `${String(r.contract_scope || r.contractScope || "")} ${String(r.contract_group || r.contractGroup || "")} ${String(r.note || "")} ${String(r.remarks || "")} ${String(r.tenantName || r.tenant_name || "")} ${String(r.unit || "")}`;
+                if (/통합\s*계약|통합\s*포함|B\d+\s*[~·+]\s*B\d+\s*통합|금액\s*합산|merged_contract|\(합산\)/i.test(noteTxt)) {
                   const scopeMatch = noteTxt.match(/(B\d+\s*[·+~]\s*B\d+|지하\s*\d+층\s*[·+~]\s*\d+층)/i);
                   return scopeMatch ? `${scopeMatch[1].replace(/\s+/g, "")} 통합계약` : "통합계약";
                 }

@@ -1421,12 +1421,15 @@ function applyBlindAntiTriangulation(
             return { ...g, basis: parts.length > 0 ? parts.join(' · ') : '상권 현황 비공개' };
           }
           if (g.key === 'transit') {
+            const cleanedTransitBasis = String(g.basis || '')
+              .replace(/(?:폭\s*8m\s*미만\s*소로[^·]*·\s*)?세로한면\s*·?\s*(?:\([가-힣]\)|[가-힣])?/g, '상세 접도 비공개')
+              .replace(/폭\s*8m\s*미만\s*소로[^·]*/g, '상세 접도 비공개')
+              .replace(/(상세 접도 비공개)(?:\s*·\s*\1)+/g, '$1')
+              .replace(/\s*·\s*·\s*/g, ' · ')
+              .trim();
             return {
               ...g,
-              basis: String(g.basis || '')
-                .replace(/세로한면\s*·?\s*(?:\([가-힣]\)|[가-힣])?/g, '상세 접도 비공개')
-                .replace(/폭\s*8m\s*미만\s*소로[^·]*/g, '상세 접도 비공개')
-                .trim() || '광역 교통 접근성 안내',
+              basis: cleanedTransitBasis || '광역 교통 접근성 안내',
             };
           }
           const basisClean = String(g.basis || '')
@@ -1493,7 +1496,7 @@ function applyBlindAntiTriangulation(
     const bcrFinal = knownBcrApprox > 0 ? knownBcrApprox : (fallbackBcr > 0 ? roundToNearestFive(fallbackBcr) : 0);
     const farFinal = knownFarApprox > 0 ? knownFarApprox : (fallbackFar > 0 ? Math.round(fallbackFar / 10) * 10 : 0);
     land.blindDensityLabel = bcrFinal > 0 && farFinal > 0
-      ? `법정 상한 건폐율 약 ${bcrFinal}% / 용적률 약 ${farFinal}% (건축물대장 실측치 별도 확인)`
+      ? `건축 밀도 (개략) 건폐율 약 ${bcrFinal}% / 용적률 약 ${farFinal}% (건축물대장 실측치 별도 확인)`
       : '법정 상한 및 실측치는 비밀유지계약 후 안내';
     if (land.brokerRegulationText) {
       const curSrc = String(land.source || LIVE_LAND_SOURCE_LABEL).trim();
@@ -1573,10 +1576,15 @@ function applyBlindAntiTriangulation(
         }
       }
       if (noteColIdx >= 0 && noteColIdx < copy.length) {
-        copy[noteColIdx] = String(copy[noteColIdx] ?? '')
-          .replace(/공원\s*기준\s*B?\d+F?(?:\s*\([^)]*\))?/gi, '')
+        const rawNoteStr = String(copy[noteColIdx] ?? '');
+        const cleanedNote = rawNoteStr
+          .replace(/공원\s*기준\s*B?\d+F?\s*/gi, '')
           .replace(/^\s*·\s*|\s*·\s*$/g, '')
-          .trim() || '-';
+          .trim();
+        copy[noteColIdx] =
+          cleanedNote === '(합산)' && /^B1/i.test(head)
+            ? 'B1·B2 통합계약'
+            : cleanedNote || '-';
       }
       return copy;
     };
