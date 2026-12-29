@@ -1278,7 +1278,7 @@ export async function buildA27LandUsePlan(input: ArchetypeInput): Promise<Archet
             densitySpecs.farNow > densitySpecs.farMax + 0.5,
         );
         const densityBoxHeader = hasBlindDensity
-          ? '건축 밀도 · 용도지역 법정 상한'
+          ? '건축 밀도 (개략)'
           : !hasAnyStatutoryMax
             ? '건축 밀도 · 건축물대장 현황'
             : isExistingOverMaxFar

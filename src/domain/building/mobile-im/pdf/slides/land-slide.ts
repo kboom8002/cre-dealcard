@@ -100,7 +100,7 @@ export function renderLandSlide(
     ${
       typeof data.blindDensityLabel === 'string' && data.blindDensityLabel.trim()
         ? `<div class="land-density">
-            <div class="sec-sub-label">건축 밀도 · 용도지역 법정 상한</div>
+            <div class="sec-sub-label">건축 밀도 (개략)</div>
             <div class="density-bars"><div style="font-size:12px;font-weight:700;color:var(--ink2);">${esc(data.blindDensityLabel.trim())}</div></div>
           </div>`
         : bcrActual > 0 || farActual > 0

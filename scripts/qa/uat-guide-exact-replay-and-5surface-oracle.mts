@@ -1144,6 +1144,8 @@ async function main() {
         blindWebImZeroTenantSectorBleed: !/스튜디오|의원/.test(webImBlind.text.match(/임대차\s*현황[\s\S]{0,1200}/)?.[0] || ""),
         blindWebImKeepsMergedScope: /통합/.test(webImBlind.text),
         blindPdfPage6Has5Contracts: !blindPdfText.includes("6개 호실 · 4계약") && blindPdfText.includes("6개 호실 · 5계약"),
+        detailedLandAreaAll2Decimals: !pptxFullText.includes("137.2㎡") && !pdfFullText.includes("137.2㎡") && pptxOverviewSlide.includes("137.20㎡"),
+        blindLandDensityHeaderClean: blindPptxText.includes("건축 밀도 (개략) 건폐율 약") && !blindPptxText.includes("건축 밀도 · 용도지역 법정 상한") && !blindPdfText.includes("건축 밀도 · 용도지역 법정 상한"),
         blindDocNoSuffixB: /-B\b/.test(blindPptxText) && /-B\b/.test(blindPdfText),
         detailedPptxMediaCount,
         blindPptxMediaCount,
@@ -1223,6 +1225,8 @@ async function main() {
         crossOracle.blindWebImZeroTenantSectorBleed &&
         crossOracle.blindWebImKeepsMergedScope &&
         crossOracle.blindPdfPage6Has5Contracts &&
+        crossOracle.detailedLandAreaAll2Decimals &&
+        crossOracle.blindLandDensityHeaderClean &&
         crossOracle.blindDocNoSuffixB &&
         crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&

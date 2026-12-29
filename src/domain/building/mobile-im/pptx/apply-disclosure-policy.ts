@@ -1496,7 +1496,7 @@ function applyBlindAntiTriangulation(
     const bcrFinal = knownBcrApprox > 0 ? knownBcrApprox : (fallbackBcr > 0 ? roundToNearestFive(fallbackBcr) : 0);
     const farFinal = knownFarApprox > 0 ? knownFarApprox : (fallbackFar > 0 ? Math.round(fallbackFar / 10) * 10 : 0);
     land.blindDensityLabel = bcrFinal > 0 && farFinal > 0
-      ? `건축 밀도 (개략) 건폐율 약 ${bcrFinal}% / 용적률 약 ${farFinal}% (건축물대장 실측치 별도 확인)`
+      ? `건폐율 약 ${bcrFinal}% / 용적률 약 ${farFinal}% (건축물대장 실측치 별도 확인)`
       : '법정 상한 및 실측치는 비밀유지계약 후 안내';
     if (land.brokerRegulationText) {
       const curSrc = String(land.source || LIVE_LAND_SOURCE_LABEL).trim();

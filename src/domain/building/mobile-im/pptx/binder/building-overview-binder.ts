@@ -211,6 +211,13 @@ export function bindBuildingOverviewBasicSpecs(
           if (grp === '#건폐용적' && hasMixedZoningParcel && valStr && !valStr.includes('혼재 필지')) {
             return [r[0], `${valStr}  ※ 혼재 필지 (04면 참조)`];
           }
+          if (
+            (grp === '#대지면적' || grp === '#연면적' || /건축면적/.test(grp)) &&
+            valStr &&
+            !/~|미만|이상/.test(valStr)
+          ) {
+            return [r[0], valStr.replace(/(\d[\d,]*\.\d)(?=\s*㎡)/g, '$10')];
+          }
           return r;
         });
       // Rule 4: 제원 표에는 제원만 — LLM 이 '**자산 하이라이트**: • …' 같은 서술형 항목을 key-value 로 써서
