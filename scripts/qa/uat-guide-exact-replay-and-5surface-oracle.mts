@@ -965,7 +965,7 @@ async function main() {
         pdfBuf.length > 100 ? await extractPdfPagesText(pdfBuf) : { extractedPages: [] as string[], pageCount: 0 };
       const pdfPages = pdfExtracted.extractedPages.map((t, i) => ({
         pageNum: i + 1,
-        text: t.replace(/\s+/g, " ").trim(),
+        text: t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, " ").replace(/\s+/g, " ").trim(),
       }));
       const pdfFullText = pdfPages.map((p) => `[Page ${p.pageNum}] ${p.text}`).join("\n");
       const pdfSummaryPage = pdfPages.find((p) => p.pageNum === 2)?.text || "";
@@ -1034,7 +1034,7 @@ async function main() {
         ? extractPptxSlidesPlainText(blindPptxBuf).map((s) => s.text).join(" ")
         : "";
       const blindPdfText = blindPdfBuf.length > 100
-        ? (await extractPdfPagesText(blindPdfBuf)).extractedPages.join(" ")
+        ? (await extractPdfPagesText(blindPdfBuf)).extractedPages.join(" ").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, " ")
         : "";
       const blindPptxLeaks = blindTokensToBlock.filter((tok) => blindPptxText.toLowerCase().includes(tok.toLowerCase()));
       const blindPdfLeaks = blindTokensToBlock.filter((tok) => blindPdfText.toLowerCase().includes(tok.toLowerCase()));
@@ -1413,7 +1413,11 @@ async function main() {
       `## 부록 · 부동산뉴스 인라인 부제 수정 · 3연속 편집 무충돌(409=0) · %p 비교 기준 검증`,
       `- 허위 수치 불일치 배너: \`${nlSurf.hasFalseDivergenceBanner}\` | 부제 인라인 입력창 활성: \`${nlSurf.subtitleInlineInputOpened}\` | 409 발생 건수: \`${nlSurf.new409Count}\` | 새로고침 후 3항목 보존: \`${Boolean(nlSurf.afterReloadProbe?.persistedSubtitle && nlSurf.afterReloadProbe?.persistedTitle && nlSurf.afterReloadProbe?.persistedBody)}\``,
     ].join("\n");
-    fs.writeFileSync(path.join(PACK_DIR, "02-surface-extracts-5way.md"), mdReport, "utf8");
+    fs.writeFileSync(
+      path.join(PACK_DIR, "02-surface-extracts-5way.md"),
+      mdReport.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, ""),
+      "utf8"
+    );
 
     const llmPrompt = [
       `# [프론티어 LLM 심층 대조 감사 의뢰서] CREDEAL 5-Surface 실물 산출물 무결성·품격 적대적 검수`,

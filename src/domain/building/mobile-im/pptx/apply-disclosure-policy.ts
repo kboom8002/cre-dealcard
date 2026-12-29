@@ -719,10 +719,28 @@ export function applyImDisclosurePolicyToDeck(
   }
 
   // ── 7. Gallery ──
+  const maskedBldgLeftRows = Array.isArray(asRecord(asRecord(dataMap['building'])?.left)?.rows)
+    ? (asRecord(asRecord(dataMap['building'])?.left)!.rows as unknown[])
+    : null;
   for (const key of Object.keys(dataMap)) {
     if (key !== 'gallery' && !key.startsWith('gallery_')) continue;
     const gal = asRecord(dataMap[key]);
     if (!gal) continue;
+    if (typeof gal.content === 'string' && gal.content) {
+      gal.content = maskProse(gal.content);
+    }
+    if (Array.isArray(gal.specRows)) {
+      gal.specRows = maskedBldgLeftRows ? [...maskedBldgLeftRows] : maskKvRows(gal.specRows);
+    }
+    if (policy.hideTenantNames && Array.isArray(gal.rentRollRows)) {
+      const rrSec = asRecord(dataMap['rentRoll']);
+      const rrHeaders = Array.isArray(rrSec?.tableHead)
+        ? rrSec.tableHead.map((h) => String(h ?? ''))
+        : undefined;
+      gal.rentRollRows = gal.rentRollRows.map((r) =>
+        Array.isArray(r) ? maskRentRollRowArray(r, rrHeaders, policy, deny) : r,
+      );
+    }
     if (Array.isArray(gal.photos)) {
       gal.photos = gal.photos.map((p) => {
         const rec = asRecord(p);
@@ -918,6 +936,27 @@ export function applyImDisclosurePolicyToDeck(
       );
     }
     applyBlindAntiTriangulation(dataMap, docBody, building);
+    // Sync single-photo gallery slides (gallery / gallery_0..N) with post-anti-triangulation building.left.rows & rentRoll.tableRows
+    const finalBlindBldgRows = Array.isArray(bldgSec?.left?.rows) ? bldgSec.left.rows : null;
+    const finalBlindRentRows = Array.isArray(asRecord(dataMap['rentRoll'])?.tableRows)
+      ? (asRecord(dataMap['rentRoll'])!.tableRows as unknown[])
+      : null;
+    for (const key of Object.keys(dataMap)) {
+      if (key !== 'gallery' && !key.startsWith('gallery_')) continue;
+      const gal = asRecord(dataMap[key]);
+      if (!gal) continue;
+      gal.isBlind = true;
+      if (Array.isArray(gal.specRows)) {
+        gal.specRows = finalBlindBldgRows
+          ? [...finalBlindBldgRows]
+          : maskKvRows(gal.specRows).filter(
+              (r) => !(Array.isArray(r) && String(r[0] ?? '').replace(/\s+/g, '') === '건물명'),
+            );
+      }
+      if (Array.isArray(gal.rentRollRows) && finalBlindRentRows) {
+        gal.rentRollRows = [...finalBlindRentRows];
+      }
+    }
   }
 }
 

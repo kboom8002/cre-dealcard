@@ -112,7 +112,11 @@ export function applyDeckDisclosurePolicy(
         input.doc.body?.blind,
     );
     if (isBlindInput) {
-      if (dataMap['gallery']) (dataMap['gallery'] as any).isBlind = true;
+      for (const k of Object.keys(dataMap)) {
+        if ((k === 'gallery' || k.startsWith('gallery_')) && dataMap[k]) {
+          (dataMap[k] as any).isBlind = true;
+        }
+      }
       if (dataMap['yieldFormula']) (dataMap['yieldFormula'] as any).isBlind = true;
     }
     const effectivePolicy = isBlindInput

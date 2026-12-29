@@ -1175,11 +1175,29 @@ export function buildDeterministicImPointsFallback(
     );
     const jeonseFloorMatch = String(input.rentRollSummary ?? '').match(/([1-9]층)\s*[^/\n]*?전세/);
 
+    const trimAtWordBoundary = (s: string, maxLen: number): string => {
+      const clean = s.trim();
+      if (clean.length <= maxLen) return clean;
+      const cut = clean.slice(0, maxLen);
+      const lastSep = Math.max(cut.lastIndexOf(' · '), cut.lastIndexOf(' '));
+      return (lastSep >= 8 ? cut.slice(0, lastSep) : cut).replace(/[\s·,]+$/u, '').trim();
+    };
+    const point1Title = (() => {
+      if (!stationText) return trimAtWordBoundary(tenantHighlight, 26);
+      const full = `${stationText} · ${tenantHighlight}`;
+      if (full.length <= 26) return full;
+      const compactTail =
+        verifiedTenantNames.length > 0
+          ? `${verifiedTenantNames[0]} 등 임차`
+          : '다층 임대수익형';
+      const compact = `${stationText} · ${compactTail}`;
+      if (compact.length <= 26) return compact;
+      return trimAtWordBoundary(stationText, 26);
+    })();
+
     rawPoints = [
       {
-        title: stationText
-          ? `${stationText} · ${tenantHighlight}`.slice(0, 26)
-          : tenantHighlight.slice(0, 26),
+        title: point1Title,
         body: `${stationText ? `${stationText} 역세권의 ` : `${regionLabel}의 `}${
           gfaSqm > 0
             ? `연면적 ${(Math.round(gfaSqm * 0.3025 * 10) / 10).toLocaleString('ko-KR', { maximumFractionDigits: 1 })}평(${gfaSqm.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}㎡) `
@@ -1189,7 +1207,7 @@ export function buildDeterministicImPointsFallback(
         }빌딩으로${
           verifiedTenantNames.length > 0
             ? ` ${verifiedTenantNames.slice(0, 4).join('·')} 업종이 층별로 입점해 있는 임대 구성입니다.`
-            : ' 다층 임차 구성으로 운영 중인 빌딩입니다.'
+            : ' 층별 다업종 임차로 운영 중입니다.'
         }`,
       },
       {
@@ -1223,16 +1241,25 @@ export function buildDeterministicImPointsFallback(
     ];
   }
 
-  return rawPoints.map((pt) => ({
-    title: polishImCopyWithLexiconSync(pt.title, {
+  return rawPoints.map((pt) => {
+    const polishedTitle = polishImCopyWithLexiconSync(pt.title, {
       tenantPoolSource: tenantPoolObjects,
       isCompactHeadline: true,
-    })
-      .replace(/[.。]+$/u, '')
-      .slice(0, 28),
-    body: polishImCopyWithLexiconSync(pt.body, {
-      tenantPoolSource: tenantPoolObjects,
-      isCompactHeadline: false,
-    }).slice(0, 230),
-  }));
+    }).replace(/[.。]+$/u, '');
+    const safeTitle =
+      polishedTitle.length <= 28
+        ? polishedTitle
+        : (() => {
+            const cut = polishedTitle.slice(0, 28);
+            const sp = Math.max(cut.lastIndexOf(' · '), cut.lastIndexOf(' '));
+            return (sp >= 10 ? cut.slice(0, sp) : cut).replace(/[\s·,]+$/u, '').trim();
+          })();
+    return {
+      title: safeTitle,
+      body: polishImCopyWithLexiconSync(pt.body, {
+        tenantPoolSource: tenantPoolObjects,
+        isCompactHeadline: false,
+      }).slice(0, 230),
+    };
+  });
 }

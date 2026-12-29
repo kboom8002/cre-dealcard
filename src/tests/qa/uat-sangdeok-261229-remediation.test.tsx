@@ -24,6 +24,7 @@ import { AxiosGlassIssueCard } from "@/components/magazine/AxiosGlassIssueCard";
 import { synthesizeQuickRecordFromImItem } from "@/lib/im-lite/quick-generate-store";
 import { buildMappedFloorLeasesAndVacancy } from "@/lib/im-lite/quick-generate/floor-area-synthesizer";
 import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/disclosure-policy";
+import { applyImDisclosurePolicyToDeck } from "@/domain/building/mobile-im/pptx/apply-disclosure-policy";
 import { buildDisclosureDenyTokens, scanHtmlForLeaks } from "@/domain/building/mobile-im/export-leak-scanner";
 import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
 
@@ -575,5 +576,60 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
       }
     );
     expect(preserved[0]?.updatedAt).toBe("2026-12-29T06:19:21.858641+00:00");
+
+    // 8) Gallery Slide 8 (gallery_0.specRows) is scrubbed & bracketized under STRICT_BLIND_IM_DISCLOSURE_POLICY
+    const mockDataMap: Record<string, any> = {
+      building: {
+        left: {
+          rows: [
+            ["소재지", "서울특별시 마포구 동교동 189-6 (와우산로37길 9)"],
+            ["대지면적", "137.2㎡ (41.5평)"],
+            ["연면적", "426.11㎡ (128.9평)"],
+            ["건물명", "더파크빌딩"],
+          ],
+        },
+      },
+      gallery_0: {
+        photos: [{ url: "https://example.com/p1.jpg", caption: "건물 외관" }],
+        specRows: [
+          ["소재지", "서울특별시 마포구 동교동 189-6 (와우산로37길 9)"],
+          ["대지면적", "137.2㎡ (41.5평)"],
+          ["연면적", "426.11㎡ (128.9평)"],
+          ["건물명", "더파크빌딩"],
+        ],
+      },
+    };
+    applyImDisclosurePolicyToDeck(
+      mockDataMap,
+      { ...STRICT_BLIND_IM_DISCLOSURE_POLICY, isBlind: true } as never,
+      {
+        address: "서울특별시 마포구 동교동 189-6",
+        road_address: "서울특별시 마포구 와우산로37길 9",
+        building_name: "더파크빌딩",
+        ssot_summary: { land_area_sqm: 137.2, total_gross_area_sqm: 426.11 },
+      },
+      { address: "서울특별시 마포구 동교동 189-6", building_name: "더파크빌딩" }
+    );
+    const serializedGal = JSON.stringify(mockDataMap.gallery_0.specRows);
+    expect(serializedGal).not.toMatch(/189-6|와우산로37길|더파크빌딩|137\.2㎡|426\.11㎡/);
+
+    // 9) Slide 2 point 1 title never slices mid-word ('마포구 동교동' -> '마포구 동교')
+    const longStInput = {
+      posture: "income",
+      address: "서울특별시 마포구 동교동",
+      nearbyStationText: "홍대입구역 경의중앙선 도보 4분",
+      gfaSqm: 426.11,
+      landAreaSqm: 137.2,
+      askingPriceManwon: 770_000,
+      totalDepositManwon: 22_000,
+      totalRentManwon: 1_817,
+      calculatedYieldPct: 2.91,
+      rentFreeAdjustedYieldPct: 2.87,
+    };
+    const pts = buildDeterministicImPointsFallback(
+      longStInput as never,
+      buildAuthoritativeImFactSheet(longStInput as never)
+    );
+    expect(pts[0]?.title).not.toMatch(/동교$/);
   });
 });
