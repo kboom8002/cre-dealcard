@@ -1003,17 +1003,33 @@ export function buildVacancyCompact(floorLeases: any, unit: AreaInputUnit = 'sqm
   };
   const vacants = leases.filter(isVacant);
   if (vacants.length === 0) {
-    const kstTodayStr = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-    const expiredCnt = leases.filter((fl: any) => {
-      if (!fl || isNonLeasableLeaseRow(fl) || isOwnerUseLeaseRow(fl)) return false;
+    const nowKstMs = Date.now() + 9 * 3600_000;
+    const kstTodayStr = new Date(nowKstMs).toISOString().slice(0, 10);
+    const kstPlus30Str = new Date(nowKstMs + 30 * 86400_000).toISOString().slice(0, 10);
+    let expiredCnt = 0;
+    let imminent30dCnt = 0;
+    for (const fl of leases) {
+      if (!fl || isNonLeasableLeaseRow(fl) || isOwnerUseLeaseRow(fl)) continue;
       const st = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
       const joined = `${fl.tenant_name ?? fl.tenant ?? ''} ${fl.note ?? fl.remark ?? ''}`;
-      if (st === 'merged_contract' || st === '통합계약' || /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(joined)) return false;
+      if (st === 'merged_contract' || st === '통합계약' || /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(joined)) continue;
       const expRaw = String(fl.expiryDate ?? fl.expiry_date ?? fl.contract_end ?? fl.lease_end ?? '').trim();
       const m = expRaw.match(/^(\d{4})[./-](\d{2})[./-](\d{2})/);
-      return Boolean(m && `${m[1]}-${m[2]}-${m[3]}` < kstTodayStr);
-    }).length;
-    return expiredCnt > 0 ? `공실 없음 (명부 기준 · 만기 경과 ${expiredCnt}건)` : '공실 없음 (공실률 0%)';
+      if (!m) continue;
+      const expIso = `${m[1]}-${m[2]}-${m[3]}`;
+      if (expIso < kstTodayStr) expiredCnt += 1;
+      else if (expIso <= kstPlus30Str) imminent30dCnt += 1;
+    }
+    if (expiredCnt > 0 && imminent30dCnt > 0) {
+      return `공실 없음 (만기 경과 ${expiredCnt}건 · 단기 만기 ${imminent30dCnt}건)`;
+    }
+    if (expiredCnt > 0) {
+      return `공실 없음 (명부 기준 · 만기 경과 ${expiredCnt}건)`;
+    }
+    if (imminent30dCnt > 0) {
+      return `공실 없음 (명부 기준 · 단기 만기 ${imminent30dCnt}건)`;
+    }
+    return '공실 없음 (공실률 0%)';
   }
   const vacArea = vacants.reduce((s: number, fl: any) => s + areaSqm(fl), 0);
   // 분모 = 임대 가능 면적 (비임대 공용·설비, 자가사용 제외 — summarizeLeaseOccupancy 공실률 정의와 동일)

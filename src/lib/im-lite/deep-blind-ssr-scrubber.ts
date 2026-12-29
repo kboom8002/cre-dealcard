@@ -531,6 +531,12 @@ function scrubStringValue(
   // ChatGPT P03 Audit F-15: 동까지만 비공개 시 표지·개요·토지 전 섹션의 정밀 면적을 동일 구간 면적으로 통일한다.
   if (hideAddr) {
     next = bandExactAreaTokensInText(next);
+    next = next.replace(/도보\s*(\d{1,2})\s*분(?:\s*(?:이내|거리))?/g, (_m, minStr) => {
+      const m = Number(minStr);
+      if (!Number.isFinite(m) || m <= 0) return _m;
+      const bucket = Math.ceil(m / 5) * 5;
+      return `도보 ${bucket}분 이내`;
+    });
   }
 
   for (const tok of denyTokens) {

@@ -3252,7 +3252,14 @@ export function MobileIMViewer({
                   }
                   return `${rounded.toLocaleString("ko-KR")}만\u00A0원`;
                 };
+                const isMergedChildRow = (r: any): boolean => {
+                  if (!r) return false;
+                  const rawSt = String(r?.status || "").trim().toLowerCase();
+                  const jm = `${String(r.tenantName || r.tenant_name || "")} ${String(r.note || r.remarks || "")} ${String(r.contract_scope || r.contractScope || "")} ${String(r.use || "")}`;
+                  return rawSt === "merged_contract" || /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(jm);
+                };
                 const confirmedCount = rentRows.filter((r: any) => {
+                  if (isMergedChildRow(r)) return true;
                   const rawSt = String(r?.status || "").trim().toLowerCase();
                   if (rawSt === "unconfirmed") return false;
                   if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse" || rawSt === "occupied") {
@@ -3270,6 +3277,7 @@ export function MobileIMViewer({
                   (r: any) => String(r?.status || "").trim().toLowerCase() === "vacant",
                 ).length;
                 const hasUnconfirmedRows = rentRows.some((r: any) => {
+                  if (isMergedChildRow(r)) return false;
                   const rawSt = String(r?.status || "").trim().toLowerCase();
                   if (rawSt === "unconfirmed") return true;
                   if (rawSt === "vacant" || rawSt === "owner" || rawSt === "jeonse") return false;

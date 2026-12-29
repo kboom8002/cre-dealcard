@@ -14,7 +14,7 @@ import { KakaoBubblePreview } from "@/components/broker/deal-card/KakaoBubblePre
 import { buildAuthoritativeImFactSheet, buildDeterministicImPointsFallback } from "@/domain/building/mobile-im/workspace-ai-enhancer";
 import { detectStaleHighlightNumbers } from "@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
-import { buildSummaryFromOverview } from "@/domain/building/mobile-im/pptx/binder/archetype-builders";
+import { buildSummaryFromOverview, buildVacancyCompact } from "@/domain/building/mobile-im/pptx/binder/archetype-builders";
 import { bindYieldFormulaSection } from "@/domain/building/mobile-im/pptx/binder/yield-summary-binder";
 import { renderSummarySlide } from "@/domain/building/mobile-im/pdf/slides/summary-slide";
 import { renderYieldSlide } from "@/domain/building/mobile-im/pdf/slides/yield-slide";
@@ -27,7 +27,7 @@ import { STRICT_BLIND_IM_DISCLOSURE_POLICY } from "@/domain/building/mobile-im/d
 import { applyImDisclosurePolicyToDeck } from "@/domain/building/mobile-im/pptx/apply-disclosure-policy";
 import { buildDisclosureDenyTokens, scanHtmlForLeaks } from "@/domain/building/mobile-im/export-leak-scanner";
 import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
-import { mergeSubwayLinesFromSpots } from "@/domain/building/mobile-im/pptx/location-poi-selector";
+import { mergeSubwayLinesFromSpots, selectLocationPois } from "@/domain/building/mobile-im/pptx/location-poi-selector";
 import { computeLocationFourGrades } from "@/domain/building/mobile-im/pptx/location-facts-builder";
 import { renderBuildingOverviewSlide } from "@/domain/building/mobile-im/pdf/slides/building-overview-slide";
 import { renderLocationSlide } from "@/domain/building/mobile-im/pdf/slides/location-slide";
@@ -1004,5 +1004,44 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     expect(fb[2]!.title).toContain("만기 경과 2건");
     expect(fb[2]!.title).toContain("단기 만기 2건");
     expect(fb[2]!.body).toContain("87%");
+
+    // 6. Blind highlight prose rounds exact '도보 4분 거리' -> '도보 5분 이내' (Web IM + PPTX)
+    const blindWalkScrubbed = deepScrubBlindImPayloadForPublic(
+      {
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+        address: "서울특별시 마포구 동교동 189-6",
+        heroCard: {
+          highlights: [
+            { headline: "경의선 숲길 정면", brief: "홍대입구역 경의중앙선 도보 4분 거리에 위치합니다." },
+          ],
+        },
+      },
+      "bldg-walk-round",
+      STRICT_BLIND_IM_DISCLOSURE_POLICY
+    );
+    expect(blindWalkScrubbed.heroCard.highlights[0].brief).toContain("도보 5분 이내");
+    expect(blindWalkScrubbed.heroCard.highlights[0].brief).not.toContain("도보 4분");
+
+    // 7. Compact split station legend prevents PDF Page 4 ellipsis clipping
+    const compactPois = selectLocationPois([
+      { name: "홍대입구역 경의중앙선", lat: 37.557, lng: 126.925, distanceM: 327, category: "subway" },
+      { name: "홍대입구역 공항철도", lat: 37.5572, lng: 126.9252, distanceM: 340, category: "subway" },
+      { name: "홍대입구역 2호선", lat: 37.5578, lng: 126.924, distanceM: 587, category: "subway" },
+    ]);
+    expect(compactPois[0]?.label).toBe("홍대입구역(경의중앙·공항) 도보 4분 · 2호선 7분");
+
+    // 8. buildVacancyCompact reports both expired & imminent 30-day leases on Slide 2 KPI
+    const nowKst = new Date(Date.now() + 9 * 3600_000);
+    const fmtYmd = (offsetDays: number) =>
+      new Date(nowKst.getTime() + offsetDays * 86400_000).toISOString().slice(0, 10);
+    const kpiVacancy = buildVacancyCompact([
+      { floor: "1F", status: "occupied", expiry_date: fmtYmd(-100), area_sqm: 60 },
+      { floor: "4F", status: "occupied", expiry_date: fmtYmd(-20), area_sqm: 50 },
+      { floor: "2F", status: "occupied", expiry_date: fmtYmd(15), area_sqm: 70 },
+      { floor: "B1", status: "occupied", expiry_date: fmtYmd(20), area_sqm: 77 },
+      { floor: "B2", status: "merged_contract", expiry_date: fmtYmd(20), area_sqm: 88, note: "B1에 금액합산" },
+      { floor: "3F", status: "occupied", expiry_date: fmtYmd(280), area_sqm: 57 },
+    ]);
+    expect(kpiVacancy).toBe("공실 없음 (만기 경과 2건 · 단기 만기 2건)");
   });
 });

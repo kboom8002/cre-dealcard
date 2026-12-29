@@ -506,6 +506,7 @@ async function main() {
       const targetDcId = dealcardBuildingId || dealcardId;
       const handoffRes = await page.request.post(`${BASE}/api/broker/workspace/im/from-dealcard`, {
         data: { dealcardId: targetDcId },
+        timeout: 55000,
       });
       const handoffStatus = handoffRes.status();
       const handoffJson: any = await handoffRes.json().catch(() => ({}));

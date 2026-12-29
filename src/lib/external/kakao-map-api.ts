@@ -411,15 +411,20 @@ export async function fetchLocationPoi(lat: number, lng: number): Promise<Locati
         }),
       ]);
 
-      const uniqueCandidates = candidateSpots
+      const dedupedAll = candidateSpots
         .reduce((acc, spot) => {
           const exists = acc.find(s => s.name === spot.name
             || (Math.abs(s.lat - spot.lat) < 0.00005 && Math.abs(s.lng - spot.lng) < 0.00005 && s.category === spot.category));
           if (!exists) acc.push(spot);
           return acc;
         }, [] as PoiSpot[])
-        .sort((a, b) => (a.distanceM ?? Number.POSITIVE_INFINITY) - (b.distanceM ?? Number.POSITIVE_INFINITY))
-        .slice(0, 60);
+        .sort((a, b) => (a.distanceM ?? Number.POSITIVE_INFINITY) - (b.distanceM ?? Number.POSITIVE_INFINITY));
+      const dedupedSubways = dedupedAll.filter((s) => s.category === 'subway');
+      const nonSubwayCands = dedupedAll
+        .filter((s) => s.category !== 'subway')
+        .slice(0, Math.max(0, 60 - dedupedSubways.length));
+      const uniqueCandidates = [...dedupedSubways, ...nonSubwayCands]
+        .sort((a, b) => (a.distanceM ?? Number.POSITIVE_INFINITY) - (b.distanceM ?? Number.POSITIVE_INFINITY));
 
       const uniqueSpots = keySpots.reduce((acc, spot) => {
         const exists = acc.find(s => Math.abs(s.lat - spot.lat) < 0.0001 && Math.abs(s.lng - spot.lng) < 0.0001);

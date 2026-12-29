@@ -1056,83 +1056,7 @@ export async function fetchIMData(
         onDeny?: (reason: PublicImDenyReason) => void;
       }
 ): Promise<MobileIMDocument | null> {
-  const doc = await fetchIMDataImpl(buildingId, docId, viewer, tokenOrOptions);
-  if (!doc || (doc as any).isRevoked) return doc;
-  try {
-    const enrichObj = ((doc as any).enrichment || {}) as Record<string, any>;
-    const ssotObj = ((doc as any).ssotSummary || {}) as Record<string, any>;
-    const basicFacts = ((doc as any).basicImDocument?.facts || {}) as Record<string, any>;
-    const pnuForLookup = String(
-      (doc as any).pnu || ssotObj.pnu || enrichObj.pnu || basicFacts.land?.pnu || "",
-    ).trim();
-    const existingRoad =
-      ssotObj.road_condition ||
-      ssotObj.road_side ||
-      basicFacts.land?.roadConditions ||
-      enrichObj.landUsePlan?.roadAccess ||
-      enrichObj.landUsePlan?.roadSide ||
-      enrichObj.landCharacteristics?.roadSide ||
-      enrichObj.landUse?.roadAccess ||
-      enrichObj.landUse?.roadSide ||
-      undefined;
-    const needPlan = !existingRoad && /^\d{19}$/.test(pnuForLookup);
-    const needRegs = !(doc as any).landUseConfirm && /^\d{19}$/.test(pnuForLookup);
-    if (needPlan || needRegs) {
-      const { fetchLandUsePlan, fetchLandUseRegulations } = await import("@/lib/external/land-use-api");
-      const withTimeout = <T,>(p: Promise<T>, ms = 4000): Promise<T> =>
-        Promise.race([
-          p,
-          new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
-        ]);
-      const [planRes, regsRes] = await Promise.allSettled([
-        needPlan ? withTimeout(fetchLandUsePlan(pnuForLookup)) : Promise.resolve(null),
-        needRegs ? withTimeout(fetchLandUseRegulations(pnuForLookup)) : Promise.resolve(null),
-      ]);
-      let nextRoad = existingRoad ? String(existingRoad) : "";
-      let nextLandUsePlan = enrichObj.landUsePlan || null;
-      if (planRes.status === "fulfilled" && planRes.value && typeof planRes.value === "object") {
-        const pv = planRes.value as Record<string, any>;
-        if (pv.roadAccess) nextRoad = String(pv.roadAccess);
-        nextLandUsePlan = { ...(enrichObj.landUsePlan || {}), ...pv };
-        (doc as any).enrichment = { ...enrichObj, landUsePlan: nextLandUsePlan };
-      }
-      if (regsRes.status === "fulfilled" && regsRes.value && typeof regsRes.value === "object") {
-        (doc as any).landUseConfirm = regsRes.value;
-      }
-      if (nextRoad && nextRoad !== existingRoad) {
-        const externalPoiObj = enrichObj.locationPoi ?? enrichObj.externalPoi ?? enrichObj.poi ?? {};
-        const baseAddr = String(ssotObj.address || ssotObj.raw_address || (doc as any).address || "").trim();
-        const roadAddr = String((doc as any).roadAddress || ssotObj.road_address || basicFacts.roadAddress || "").trim();
-        const canonicalAddr =
-          roadAddr && baseAddr && !baseAddr.includes(roadAddr) ? `${baseAddr} (${roadAddr})` : baseAddr || roadAddr;
-        const builtLoc = buildBasicLocationRightData({
-          twoLineAddress: canonicalAddr || undefined,
-          ssot: { ...ssotObj, ...(canonicalAddr ? { address: canonicalAddr } : {}), road_condition: nextRoad },
-          building: { address: canonicalAddr || baseAddr, road_address: roadAddr || undefined, road_condition: nextRoad, pnu: pnuForLookup },
-          externalPoi: externalPoiObj,
-          landmarkPool: enrichObj.landmarkPool ?? null,
-          landUsePlan: nextLandUsePlan,
-          buildingRegister: enrichObj.buildingRegister ?? null,
-          locationFacts: enrichObj.locationFacts ?? null,
-          landPriceHistory: enrichObj.landPriceHistory ?? ssotObj.landPriceHistory ?? null,
-          apartmentHouseholds: enrichObj.apartmentHouseholds ?? null,
-          brokerExtras: (doc as any).broker_extras ?? null,
-        });
-        if (Array.isArray(builtLoc.locationGrades) && builtLoc.locationGrades.length === 4) {
-          const prevPptx = ((doc as any).pptx_sections || {}) as Record<string, any>;
-          const prevLoc = (prevPptx.location || {}) as Record<string, any>;
-          const prevRight = (prevLoc.right || {}) as Record<string, any>;
-          (doc as any).pptx_sections = {
-            ...prevPptx,
-            location: { ...prevLoc, right: { ...prevRight, locationGrades: builtLoc.locationGrades } },
-          };
-        }
-      }
-    }
-  } catch {
-    // Non-blocking fallback
-  }
-  return doc;
+  return fetchIMDataImpl(buildingId, docId, viewer, tokenOrOptions);
 }
 
 async function fetchIMDataImpl(
@@ -2672,6 +2596,83 @@ async function fetchIMDataImpl(
   if (enforceShareToken && !privileged && !isDemo && !explicitToken) {
     onDeny?.("token_required");
     return null;
+  }
+
+  if (!(resolvedDoc as any).isRevoked) {
+    try {
+      const enrichObj = ((resolvedDoc as any).enrichment || {}) as Record<string, any>;
+      const ssotObj = ((resolvedDoc as any).ssotSummary || {}) as Record<string, any>;
+      const basicFacts = ((resolvedDoc as any).basicImDocument?.facts || {}) as Record<string, any>;
+      const pnuForLookup = String(
+        (resolvedDoc as any).pnu || ssotObj.pnu || enrichObj.pnu || basicFacts.land?.pnu || "",
+      ).trim();
+      const existingRoad =
+        ssotObj.road_condition ||
+        ssotObj.road_side ||
+        basicFacts.land?.roadConditions ||
+        enrichObj.landUsePlan?.roadAccess ||
+        enrichObj.landUsePlan?.roadSide ||
+        enrichObj.landCharacteristics?.roadSide ||
+        enrichObj.landUse?.roadAccess ||
+        enrichObj.landUse?.roadSide ||
+        undefined;
+      const needPlan = !existingRoad && /^\d{19}$/.test(pnuForLookup);
+      const needRegs = !(resolvedDoc as any).landUseConfirm && /^\d{19}$/.test(pnuForLookup);
+      if (needPlan || needRegs) {
+        const { fetchLandUsePlan, fetchLandUseRegulations } = await import("@/lib/external/land-use-api");
+        const withTimeout = <T,>(p: Promise<T>, ms = 4000): Promise<T> =>
+          Promise.race([
+            p,
+            new Promise<T>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms)),
+          ]);
+        const [planRes, regsRes] = await Promise.allSettled([
+          needPlan ? withTimeout(fetchLandUsePlan(pnuForLookup)) : Promise.resolve(null),
+          needRegs ? withTimeout(fetchLandUseRegulations(pnuForLookup)) : Promise.resolve(null),
+        ]);
+        let nextRoad = existingRoad ? String(existingRoad) : "";
+        let nextLandUsePlan = enrichObj.landUsePlan || null;
+        if (planRes.status === "fulfilled" && planRes.value && typeof planRes.value === "object") {
+          const pv = planRes.value as Record<string, any>;
+          if (pv.roadAccess) nextRoad = String(pv.roadAccess);
+          nextLandUsePlan = { ...(enrichObj.landUsePlan || {}), ...pv };
+          (resolvedDoc as any).enrichment = { ...enrichObj, landUsePlan: nextLandUsePlan };
+        }
+        if (regsRes.status === "fulfilled" && regsRes.value && typeof regsRes.value === "object") {
+          (resolvedDoc as any).landUseConfirm = regsRes.value;
+        }
+        if (nextRoad && nextRoad !== existingRoad) {
+          const externalPoiObj = enrichObj.locationPoi ?? enrichObj.externalPoi ?? enrichObj.poi ?? {};
+          const baseAddr = String(ssotObj.address || ssotObj.raw_address || (resolvedDoc as any).address || "").trim();
+          const roadAddr = String((resolvedDoc as any).roadAddress || ssotObj.road_address || basicFacts.roadAddress || "").trim();
+          const canonicalAddr =
+            roadAddr && baseAddr && !baseAddr.includes(roadAddr) ? `${baseAddr} (${roadAddr})` : baseAddr || roadAddr;
+          const builtLoc = buildBasicLocationRightData({
+            twoLineAddress: canonicalAddr || undefined,
+            ssot: { ...ssotObj, ...(canonicalAddr ? { address: canonicalAddr } : {}), road_condition: nextRoad },
+            building: { address: canonicalAddr || baseAddr, road_address: roadAddr || undefined, road_condition: nextRoad, pnu: pnuForLookup },
+            externalPoi: externalPoiObj,
+            landmarkPool: enrichObj.landmarkPool ?? null,
+            landUsePlan: nextLandUsePlan,
+            buildingRegister: enrichObj.buildingRegister ?? null,
+            locationFacts: enrichObj.locationFacts ?? null,
+            landPriceHistory: enrichObj.landPriceHistory ?? ssotObj.landPriceHistory ?? null,
+            apartmentHouseholds: enrichObj.apartmentHouseholds ?? null,
+            brokerExtras: (resolvedDoc as any).broker_extras ?? null,
+          });
+          if (Array.isArray(builtLoc.locationGrades) && builtLoc.locationGrades.length === 4) {
+            const prevPptx = ((resolvedDoc as any).pptx_sections || {}) as Record<string, any>;
+            const prevLoc = (prevPptx.location || {}) as Record<string, any>;
+            const prevRight = (prevLoc.right || {}) as Record<string, any>;
+            (resolvedDoc as any).pptx_sections = {
+              ...prevPptx,
+              location: { ...prevLoc, right: { ...prevRight, locationGrades: builtLoc.locationGrades } },
+            };
+          }
+        }
+      }
+    } catch {
+      // Non-blocking fallback
+    }
   }
 
   // Option A-2: 항상 소유주 연락처·비공개 메모·테스트 카나리를 제거하고,

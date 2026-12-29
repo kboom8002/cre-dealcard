@@ -616,12 +616,16 @@ export function selectLocationPois(
         nearLines.push(l);
       }
     }
+    const compactLineName = (line: string): string =>
+      line.replace(/경의중앙선/g, '경의중앙').replace(/공항철도/g, '공항');
+    const compactLineGroup = (ls: string[]): string =>
+      formatLineGroup(ls.map(compactLineName));
     const lineLabel = s.lines.length === 0 ? '' : `(${formatLineGroup(s.lines)})`;
     const displayName = `${s.base}${lineLabel}`;
     const distanceLabel = formatDistanceLabel(s.c.distanceM);
     const label =
       farLines.length > 0 && nearLines.length > 0 && Number.isFinite(farMinDist)
-        ? `${s.base}(${formatLineGroup(nearLines)}) ${distanceLabel} · ${formatLineGroup(farLines)} ${formatDistanceLabel(farMinDist)}`
+        ? `${s.base}(${compactLineGroup(nearLines)}) ${distanceLabel} · ${compactLineGroup(farLines)} ${formatDistanceLabel(farMinDist).replace(/^도보\s*/, '')}`
         : `${displayName} ${distanceLabel}`;
     picked.push({
       kind: 'station',

@@ -1277,6 +1277,12 @@ function applyBlindAntiTriangulation(
           const dl = bracketYearDecadeLabel(Number(yStr));
           return dl ? `${dl} 사용승인` : _m;
         })
+        .replace(/도보\s*(\d{1,2})\s*분(?:\s*(?:이내|거리))?/g, (_m, minStr) => {
+          const m = Number(minStr);
+          if (!Number.isFinite(m) || m <= 0) return _m;
+          const bucket = Math.ceil(m / 5) * 5;
+          return `도보 ${bucket}분 이내`;
+        })
         .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
         .replace(/\s*·\s*약\s*\d+m/g, '')
         .replace(/\s*\(약\s*\d+m\)/g, '');
@@ -1412,7 +1418,13 @@ function applyBlindAntiTriangulation(
             if (/주요시설|랜드마크/.test(key)) {
               const cleanName =
                 val
-                  .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
+                  .replace(/도보\s*(\d{1,2})\s*분(?:\s*(?:이내|거리))?/g, (_m, minStr) => {
+          const m = Number(minStr);
+          if (!Number.isFinite(m) || m <= 0) return _m;
+          const bucket = Math.ceil(m / 5) * 5;
+          return `도보 ${bucket}분 이내`;
+        })
+        .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
                   .replace(/\s*도보\s*\d+분.*$/, '')
                   .replace(/^인근\s+/, '')
                   .trim() || '주요 시설';
@@ -1454,7 +1466,13 @@ function applyBlindAntiTriangulation(
             };
           }
           const basisClean = String(g.basis || '')
-            .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
+            .replace(/도보\s*(\d{1,2})\s*분(?:\s*(?:이내|거리))?/g, (_m, minStr) => {
+          const m = Number(minStr);
+          if (!Number.isFinite(m) || m <= 0) return _m;
+          const bucket = Math.ceil(m / 5) * 5;
+          return `도보 ${bucket}분 이내`;
+        })
+        .replace(/\s*\([^)]*NDA 후[^)]*\)/g, '')
             .replace(/도보\s*(\d+)분\s*내외/g, '도보 $1분 이내')
             .trim();
           let finalBasis = basisClean;

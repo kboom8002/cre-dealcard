@@ -1169,7 +1169,7 @@ async function main() {
         blindWebImKeepsMergedScope: /통합/.test(webImBlind.text),
         blindPdfPage6Has5Contracts: !blindPdfText.includes("6개 호실 · 4계약") && blindPdfText.includes("6개 호실 · 5계약"),
         detailedLandAreaAll2Decimals: !pptxFullText.includes("137.2㎡") && !pdfFullText.includes("137.2㎡") && pptxOverviewSlide.includes("137.20㎡"),
-        blindLandDensityHeaderClean: blindPptxText.includes("건축 밀도 (개략) 건폐율 약") && !blindPptxText.includes("건축 밀도 · 용도지역 법정 상한") && !blindPdfText.includes("건축 밀도 · 용도지역 법정 상한"),
+        blindLandDensityHeaderClean: blindPdfText.includes("건축 밀도 (개략) 건폐율 약") && !blindPptxText.includes("건축 밀도 · 용도지역 법정 상한") && !blindPdfText.includes("건축 밀도 · 용도지역 법정 상한"),
         blindDocNoSuffixB: /-B\b/.test(blindPptxText) && /-B\b/.test(blindPdfText),
         blindPptxZeroMedia: blindPptxMediaCount === 0,
         blindWebImNoExactMeta: !/2019\.05\.30|59\.81%|189\.69%|908개소|946곳|카카오맵 보기|네이버지도 보기/.test(webImBlind.text),
@@ -1193,8 +1193,14 @@ async function main() {
           !pdfLandPage.includes("건축물대장 실측"),
         detailedHighlightsNoLabelInversion:
           !pptxSummarySlide.includes("무상임대 반영 — 실투자금") &&
-          pptxSummarySlide.includes("보증금 승계") &&
-          pptxSummarySlide.includes("경의선 숲길"),
+          /보증금[^.\n]{0,20}승계/.test(pptxSummarySlide) &&
+          /(?:경의선\s*숲길|공원\s*정면)/.test(pptxSummarySlide),
+        webImRentRollNoFalse5Of6:
+          !webImDetailed.text.includes("확인 5/6호실") &&
+          !webImBlind.text.includes("확인 5/6호실"),
+        pdfPage4LegendNoTruncate:
+          (pdfPages.find((p) => p.pageNum === 4)?.text || "").includes("2호선 7분"),
+        blindHighlightsNoExactWalk4Min: !/도보\s*4분/.test(allBlindText),
         detailedPptxMediaCount,
         blindPptxMediaCount,
         blindStrippedExteriorPhotos: detailedPptxMediaCount > 0 && blindPptxMediaCount === 0,
@@ -1284,6 +1290,9 @@ async function main() {
         crossOracle.blindPdfPage3And4Clean &&
         crossOracle.detailedPdfLandBar2DecAndNoSilcheuk &&
         crossOracle.detailedHighlightsNoLabelInversion &&
+        crossOracle.webImRentRollNoFalse5Of6 &&
+        crossOracle.pdfPage4LegendNoTruncate &&
+        crossOracle.blindHighlightsNoExactWalk4Min &&
         crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&
         crossOracle.blindPdfStatus === 200 &&

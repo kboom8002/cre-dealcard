@@ -136,11 +136,12 @@ function buildImAiPointsSystemPrompt(params: {
     `   - "title": 공백 포함 10~24자 이내의 **사실·장점 직결 소제목** (마침표 '.'·말줄임표 '…'·줄표 '—' 금지; 두 항목을 나란히 둘 때는 가운뎃점 ' · ' 사용 — 예: '강남역 도보 6분 · 주차 12대', '계약 월세 합계 1,550만 원 · 무상임대 1개월', '3층 전세보증금 4억 원 구성', '잔금 시 전층 명도 조건', '지하 2층~지상 8층 · 980평 단독 사옥', '기존 지상 2층 건물(연면적 약 60평)'). '전 층'은 띄어 쓰지 않고 **'전층'**으로 통일합니다. **title에 쓴 핵심 수치를 body 첫머리에 똑같이 동어반복하지 마십시오!**`,
     `   - "body": **공백 포함 38~78자 이내(절대 95자 초과 금지), 모바일 2줄 안에 읽히는 단 1문장**의 완결 경어체('~구조입니다 / ~조건입니다 / ~구성입니다 / ~입지입니다'). 세 항목의 문장 끝맺음이 모두 '~할 수 있습니다' 하나로 똑같이 끝나지 않도록 명사+이다형과 동사형을 자연스럽게 변주하십시오.`,
     `   - [절대 환각·과장 금지 — 위반 시 즉시 반려]:`,
-    `     ① **팩트 시트에 무상임대(렌트프리) 조건이 1개월이라도 있으면 '잔금일부터 월세 X원 수령 / 전액 수령'이라고 절대 단정하지 마십시오!** 반드시 '계약 월세 합계 X원 · N층 무상임대 M개월'로 사실대로 적고 실투자 수익률과 '렌트프리 반영 시 Y%'를 함께 제시하십시오.`,
+    `     ① **팩트 시트에 렌트프리 조건이 1개월이라도 있으면 '잔금일부터 월세 X원 수령 / 전액 수령'이라고 절대 단정하지 마십시오!** 반드시 '계약 월세 합계 X원 · N층 연 M개월 렌트프리'로 표기와 용어('렌트프리'로 통일, '무상임대' 혼용 금지)를 일치시키고 실투자 수익률과 '렌트프리 반영 시 Y%'를 함께 제시하십시오.`,
     `     ② **신축부지(development)에서 철거 대상 기존 건물의 층수·연면적을 '지상 2층 약 60평 신축부지'처럼 부지 면적으로 오독되게 쓰지 마십시오!** 반드시 '기존 지상 2층 건물(연면적 약 60평)'으로 기존 건물임을 명시하고, 철거비 견적이 없으면 '철거 부담이 낮다/적다'고 단정하지 마십시오.`,
     `     ③ **용도지역의 법정 용적률 상한(예: 일반상업지역 800%)을 '확인된 용적률'이라고 과장하지 마십시오!** 반드시 '일반상업지역(법정 용적률 상한 800%)'으로 표기하고 실제 적용 용적률은 도로 폭·일조·지구단위계획을 대조해 산정한다고 서술하십시오.`,
-    `     ④ **팩트 시트에 층별 계약 만기일(YYYY.MM)이 명시되어 있지 않으면 '만기가 시차를 두고 분산돼', '장기 계약' 등 만기 구조를 절대 창작하지 마십시오!** 전세 층이 있으면 월세 전환 여지보다 **'만기 시 전세보증금 X원 반환 조건'**을 먼저 명시하십시오.`,
-    `     ⑤ **공시지가 비율로 '하방을 탄탄히 지지합니다'처럼 시세 보장을 단정하지 마십시오.**`,
+    `     ④ **팩트 시트에 층별 계약 만기일(YYYY.MM)이 명시되어 있지 않으면 '만기가 시차를 두고 분산돼', '장기 계약' 등 만기 구조를 절대 창작하지 마십시오!** 반대로 팩트 시트에 '만기 경과' 또는 '30일 내 만기 도래' 건수가 있으면 반드시 3번 포인트에 해당 건수와 월세 비중을 함께 고지하십시오. 전세 층이 있으면 월세 전환 여지보다 **'만기 시 전세보증금 X원 반환 조건'**을 먼저 명시하십시오.`,
+    `     ⑤ **중개 메모 핵심 특장점(예: 경의선 숲길, 공원 정면, 공원 레벨 진출입 등 고유 물리·입지 사실)이 제공되면 반드시 1번 포인트에 선별 반영하십시오.**`,
+    `     ⑥ **공시지가 비율로 '하방을 탄탄히 지지합니다'처럼 시세 보장을 단정하지 마십시오.**`,
     `   - 명사 토막 개조식('~확보 · ~검토'), 등기부 말투('포괄 승계', '양면 접도 기반', '두 면 도로 접면' → '양면 도로 코너' 사용), 숙제형 종결('~검토해야 합니다 / ~필요합니다')은 절대 쓰지 마십시오.`,
     `2. [매물 유형별 3대 장점 소구 포인트]:`,
     `   - 임대수익용(income): ① 역 도보 입지와 구체 임차 업종들이 층을 나눠 쓰는 임차 구성 ② 확정 보증금 승계 및 계약 월세 합계 구조(무상임대 조건이 있으면 반드시 병기, 실투자 수익률과 렌트프리 반영 시 수익률 제시) ③ 전세 층(있을 때)의 전세보증금 반환 조건 및 임차인 협의 시 월세 전환 검토 여지`,
@@ -222,8 +223,13 @@ export async function generateImPointsWithSsotFallback(
   try {
     let repairFeedback = "";
     let candidatePoints: GeneratedImPoint[] | null = null;
+    const deadline = options?.timeoutMs ? Date.now() + options.timeoutMs : 0;
 
     for (let attempt = 1; attempt <= 2; attempt++) {
+      const remainingMs = deadline ? Math.max(3000, deadline - Date.now()) : undefined;
+      if (attempt === 2 && deadline && deadline - Date.now() < 4500) {
+        break;
+      }
       const userPrompt = repairFeedback
         ? `${baseUserPrompt}\n\n${repairFeedback}`
         : baseUserPrompt;
@@ -237,7 +243,7 @@ export async function generateImPointsWithSsotFallback(
           maxTokens: 1800,
           responseFormat: "json_object",
         },
-        { allowMock: false, ...(options?.timeoutMs ? { timeoutMs: options.timeoutMs } : {}) },
+        { allowMock: false, ...(remainingMs ? { timeoutMs: remainingMs } : {}) },
       );
 
       if ((llmResult as { isMock?: boolean }).isMock) {
@@ -396,9 +402,30 @@ export async function generateImPointsWithSsotFallback(
       }),
     );
 
+    const normalizedFinalPoints = finalPoints.map((pt) =>
+      factSheet.rentFreeAnnualDeductionManwon > 0
+        ? {
+            title: pt.title.replace(/무상임대/g, "렌트프리"),
+            body: pt.body.replace(/무상임대/g, "렌트프리"),
+          }
+        : pt,
+    );
+    const hasExpiryRiskInFacts = /만기\s*경과|30일\s*내\s*만기/.test(factSheet.factSheetPromptBlock || "");
+    const combinedFinalText = normalizedFinalPoints.map((p) => `${p.title} ${p.body}`).join(" ");
+    const hasExpiryInOutput = /만기\s*경과|단기\s*만기|30일\s*내\s*만기/.test(combinedFinalText);
+    const fallbackPoint3 = deterministicFallback[2];
+    if (
+      hasExpiryRiskInFacts &&
+      !hasExpiryInOutput &&
+      fallbackPoint3 &&
+      /만기\s*경과|단기\s*만기|30일\s*내\s*만기/.test(`${fallbackPoint3.title} ${fallbackPoint3.body}`)
+    ) {
+      normalizedFinalPoints[2] = fallbackPoint3;
+    }
+
     return {
       source: "llm",
-      points: sanitizeGeneratedPointsForBlind(finalPoints),
+      points: sanitizeGeneratedPointsForBlind(normalizedFinalPoints),
       warnings,
     };
   } catch (error: unknown) {
