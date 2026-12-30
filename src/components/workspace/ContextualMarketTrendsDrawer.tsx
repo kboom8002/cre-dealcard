@@ -168,6 +168,8 @@ export function ContextualMarketTrendsDrawer({
   const [retryNonce, setRetryNonce] = useState(0);
   const [briefCopied, setBriefCopied] = useState(false);
   const [isExpandedWidth, setIsExpandedWidth] = useState(false);
+  const [insertedTopicKeys, setInsertedTopicKeys] = useState<Record<string, boolean>>({});
+  const lastInsertedKeyRef = useRef<string | null>(null);
 
   const wasOpenRef = useRef(false);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -261,6 +263,9 @@ export function ContextualMarketTrendsDrawer({
   const handleInsert = useCallback(
     (item: CompactRegionalFactItem, insertMode: "card" | "comment" = "card") => {
       if (!sheet || isFactItemUnavailable(item, Boolean(sheet.synthetic))) return;
+      const insertKey = `${selectedRegion}:${item.topicKey}`;
+      lastInsertedKeyRef.current = insertKey;
+      setInsertedTopicKeys((prev) => ({ ...prev, [insertKey]: true }));
       const { sourceCitation, formattedSnippet } = buildFactSnippet(item, sheet.asOf);
       const regionEntry = TREND_DRAWER_REGIONS.find((r) => r.key === selectedRegion);
       onInsertFact?.({
@@ -379,7 +384,18 @@ export function ContextualMarketTrendsDrawer({
               <button
                 type="button"
                 data-testid="trends-drawer-undo-btn"
-                onClick={onUndoLastInsert}
+                onClick={() => {
+                  const k = lastInsertedKeyRef.current;
+                  if (k) {
+                    setInsertedTopicKeys((prev) => {
+                      const next = { ...prev };
+                      delete next[k];
+                      return next;
+                    });
+                    lastInsertedKeyRef.current = null;
+                  }
+                  onUndoLastInsert();
+                }}
                 className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-emerald-400 bg-white px-3 text-sm font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
@@ -562,16 +578,19 @@ export function ContextualMarketTrendsDrawer({
                         <button
                           type="button"
                           data-testid={`trends-drawer-insert-${item.topicKey}`}
+                          data-inserted={insertedTopicKeys[`${selectedRegion}:${item.topicKey}`] ? "true" : "false"}
                           disabled={unavailable}
                           aria-disabled={unavailable}
                           onClick={() => handleInsert(item, "card")}
                           className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-bold transition-colors ${
                             unavailable
                               ? "sr-only pointer-events-none opacity-0"
-                              : "border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] cursor-pointer"
+                              : insertedTopicKeys[`${selectedRegion}:${item.topicKey}`]
+                                ? "border border-emerald-400 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                                : "border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] cursor-pointer"
                           }`}
                         >
-                          넣기
+                          {insertedTopicKeys[`${selectedRegion}:${item.topicKey}`] ? "넣음 ✓" : "넣기"}
                         </button>
                       </div>
                     </div>

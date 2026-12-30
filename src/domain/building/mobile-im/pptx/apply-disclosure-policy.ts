@@ -366,8 +366,20 @@ export function applyImDisclosurePolicyToDeck(
         return [undefined, undefined];
       }
       const [k, v] = entry;
-      if (/소재지|지번|주소|위치|도로/.test(String(k))) {
+      const kStr = String(k);
+      if (/소재지|지번|주소|위치|도로/.test(kStr)) {
         return [k, maskAddressTextInString(String(v ?? ''), policy, rawAddresses, deny)];
+      }
+      // F-09: 사용승인일은 일반 지번/문자 스크러빙 전에 연대 구간으로 안전 변환 (2019-05-30 -> -30 절단 방지)
+      if (/사용승인/.test(kStr) && policy.hideAddressDetail) {
+        const rawDate = String(v ?? '').trim();
+        if (rawDate.includes('년대')) {
+          return [k, rawDate.replace(/\s*\([^)]*NDA 후[^)]*\)/g, '').trim()];
+        }
+        const yrMatch = rawDate.match(/((?:19|20)\d{2})/);
+        const yr = yrMatch ? Number(yrMatch[1]) : Number(ssot.built_year ?? ssot.use_apr_year ?? 0);
+        const dl = bracketYearDecadeLabel(yr);
+        return [k, dl || (rawDate && !/^-\d{1,2}$/.test(rawDate) ? rawDate : '연대 정보 비공개')];
       }
       return [k, maskProse(String(v ?? ''))];
     });

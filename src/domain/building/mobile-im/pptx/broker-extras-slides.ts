@@ -305,10 +305,9 @@ export function subjectLandPricePerPyeongManwon(
   const sqm = posNum(s.land_area_sqm) ?? posNum((body as any)?.heroCard?.landAreaM2);
   const py = posNum(s.land_area_pyeong);
   const rawLandPy = (sqm !== undefined ? sqmToPyeong(sqm) : undefined) ?? py;
-  if (ask === undefined || rawLandPy === undefined) return undefined;
-  const canonicalLandPy = Math.round(rawLandPy * 100) / 100;
-  if (canonicalLandPy <= 0) return undefined;
-  const unitWon = Math.round((ask * 10_000) / canonicalLandPy);
+  if (ask === undefined || rawLandPy === undefined || rawLandPy <= 0) return undefined;
+  // F-24: Align denominator with im-core/facts/transaction.ts (exact sqm * 0.3025, unrounded pyeong)
+  const unitWon = Math.round((ask * 10_000) / rawLandPy);
   const unit = Math.round(unitWon / 10_000);
   return Number.isFinite(unit) && unit > 0 ? unit : undefined;
 }
@@ -579,6 +578,27 @@ export function buildBrokerCompsData(extras: BrokerExtras, opts: BrokerDataMapOp
     : COMPS_GAP_FORMULA;
   const gapWithDirection = `${gapFormula} · 사례 대비 차이(%) = (본건−사례)÷사례 (음수일수록 본건 단가 저렴)`;
 
+  // F-11: Preserve actual source provenance (`molit_tx` / `rtms`) instead of stamping '중개인 제공 · 미검증' on public comps
+  const isMolitSource = (src?: string) => src === 'molit_tx' || src === 'rtms';
+  const molitCount = comps.filter((c) => isMolitSource(c.source)).length;
+  const allMolit = molitCount === comps.length;
+  const mixedMolit = molitCount > 0 && molitCount < comps.length;
+  const resolvedSourceTag = allMolit
+    ? '● 국토교통부 실거래가'
+    : mixedMolit
+      ? '● 국토교통부 실거래가 · 중개인 입력 병기'
+      : BROKER_SOURCE_TAG;
+  const resolvedUnverifiedTag = allMolit
+    ? '국토교통부 실거래가 기준'
+    : mixedMolit
+      ? '공공 실거래 · 중개인 입력 병기'
+      : BROKER_UNVERIFIED_TAG;
+  const resolvedCompsFootnote = allMolit
+    ? '※ 국토교통부 상업·업무용 실거래가 기준 · 본건 환산 = 매매가 ÷ 대지평수'
+    : mixedMolit
+      ? '※ 국토교통부 실거래가 및 중개인 입력 사례 병기 · 본건 환산 = 매매가 ÷ 대지평수'
+      : COMPS_FOOTNOTE;
+
   return {
     title: '인근 시세 비교',
     kicker: 'MARKET COMPS',
@@ -590,9 +610,9 @@ export function buildBrokerCompsData(extras: BrokerExtras, opts: BrokerDataMapOp
     tableRows,
     stats,
     summaryCards,
-    footnotes: stats.gapPct !== undefined ? [COMPS_FOOTNOTE, gapWithDirection] : [COMPS_FOOTNOTE],
-    sourceTag: BROKER_SOURCE_TAG,
-    unverifiedTag: BROKER_UNVERIFIED_TAG,
+    footnotes: stats.gapPct !== undefined ? [resolvedCompsFootnote, gapWithDirection] : [resolvedCompsFootnote],
+    sourceTag: resolvedSourceTag,
+    unverifiedTag: resolvedUnverifiedTag,
   };
 }
 

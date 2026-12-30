@@ -533,11 +533,11 @@ export function NewsletterTitleStepPanel({
                 }
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate">이메일: {mobileGauge.previewText}</span>
+                  <span className="whitespace-normal break-keep">이메일: {mobileGauge.previewText}</span>
                   <span className="shrink-0 font-bold">{mobileGauge.length}/28자</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate">카톡: {kakaoGauge.previewText}</span>
+                  <span className="whitespace-normal break-keep">카톡: {kakaoGauge.previewText}</span>
                   <span className="shrink-0 font-bold">{kakaoGauge.length}/28자</span>
                 </div>
               </div>

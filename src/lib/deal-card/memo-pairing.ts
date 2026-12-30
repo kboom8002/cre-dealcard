@@ -62,6 +62,9 @@ export interface ExtractedMemoFacts {
   anchorCategory?: string;
   totalMonthlyRentManwon?: number;
   totalMonthlyRentBand?: string;
+  estimatedDepositManwon?: number;
+  depositSummaryLabel?: string;
+  estimatedMonthlyMgmtFeeManwon?: number;
   farPotential?: string;
   landUnitPriceHint?: string;
   memoSummary?: string;
@@ -320,6 +323,50 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   if (rentSum.totalMonthlyRentManwon > 0) {
     facts.totalMonthlyRentManwon = rentSum.totalMonthlyRentManwon;
     facts.totalMonthlyRentBand = formatBandedMonthlyRent(rentSum.totalMonthlyRentManwon);
+  }
+
+  // F-02: Standalone deposit approximation (e.g. "보증금 약 3억 / 잔금 시 전층 명도 예정")
+  const standaloneDepEokMatch = text.match(
+    /보증금\s*(?:총|합계|약|대략)?\s*(?:약\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d+)*)\s*만)?/,
+  );
+  const standaloneDepManMatch = !standaloneDepEokMatch
+    ? text.match(/보증금\s*(?:총|합계|약|대략)?\s*(?:약\s*)?(\d+(?:,\d+)*)\s*만\s*원?/)
+    : null;
+  if (standaloneDepEokMatch) {
+    const eok = parseFloat(standaloneDepEokMatch[1].replace(/,/g, ""));
+    const remMan = standaloneDepEokMatch[2]
+      ? parseFloat(standaloneDepEokMatch[2].replace(/,/g, ""))
+      : 0;
+    const totalDepMan = Math.round(eok * 10_000 + remMan);
+    if (Number.isFinite(totalDepMan) && totalDepMan > 0) {
+      facts.estimatedDepositManwon = totalDepMan;
+      const eokWhole = Math.floor(totalDepMan / 10_000);
+      const rem = totalDepMan % 10_000;
+      const amtKo =
+        eokWhole > 0
+          ? rem > 0
+            ? `${eokWhole.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+            : `${eokWhole.toLocaleString("ko-KR")}억 원`
+          : `${totalDepMan.toLocaleString("ko-KR")}만 원`;
+      facts.depositSummaryLabel = `현 보증금 약 ${amtKo}(확인 중)`;
+    }
+  } else if (standaloneDepManMatch) {
+    const depMan = Math.round(parseFloat(standaloneDepManMatch[1].replace(/,/g, "")));
+    if (Number.isFinite(depMan) && depMan >= 100) {
+      facts.estimatedDepositManwon = depMan;
+      facts.depositSummaryLabel = `현 보증금 약 ${depMan.toLocaleString("ko-KR")}만 원(확인 중)`;
+    }
+  }
+
+  // F-25: Summary monthly management fee from memo (e.g. "월 관리비 수입 124만원")
+  const mgmtFeeMatch = text.match(
+    /(?:월\s*)?관리비(?:\s*수입|\s*합계)?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*만\s*원?/,
+  );
+  if (mgmtFeeMatch) {
+    const mgmtVal = parseFloat(mgmtFeeMatch[1].replace(/,/g, ""));
+    if (Number.isFinite(mgmtVal) && mgmtVal > 0 && mgmtVal < 10_000) {
+      facts.estimatedMonthlyMgmtFeeManwon = Math.round(mgmtVal * 10) / 10;
+    }
   }
 
   if (cleanedSummary) {
@@ -900,12 +947,20 @@ export function parseMemoIntoCard4(
     /(?:리모델링|대수선|밸류애드|수익\s*개선|임대\s*재구성)/.test(textForPosture) &&
     /(?:공실|임대\s*맞추|추가\s*임대|수익\s*개선|밸류애드)/.test(textForPosture) &&
     !/사옥/.test(textForPosture);
-  if (
-    /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|리모델링\s*부지|합필\s*신축|나대지|철거\s*후|재건축\s*부지|부지\s*매각|명도\s*조건)/.test(
+  // F-05: Explicit standalone HQ / owner-occupied intent takes priority over generic "명도 조건"
+  const hasExplicitDevSite =
+    /(?:신축[·\s/]*(?:개발|리모델링)\s*부지|신축[·\s/]*개발|신축\s*(?:용\s*)?부지|개발\s*(?:용\s*)?부지|리모델링\s*부지|합필\s*신축|나대지|철거\s*후|재건축\s*부지|부지\s*매각)/.test(
       textForPosture
-    ) ||
-    hasValueAddRemodelWithVacancy
-  ) {
+    );
+  const hasExplicitOwnerOccupied =
+    /(?:단독\s*사옥|전\s*층\s*사옥|사옥\s*(?:용|형|매입|사용|추천|적합)|자가\s*사용|본사\s*사옥|직접\s*입주|통임대\s*사옥|잔금\s*시\s*전\s*층\s*(?:명도|인도))/.test(
+      textForPosture
+    );
+  if (hasExplicitDevSite && !hasExplicitOwnerOccupied) {
+    posture = "value_add";
+  } else if (hasExplicitOwnerOccupied) {
+    posture = "owner_occupied";
+  } else if (hasValueAddRemodelWithVacancy) {
     posture = "value_add";
   } else if (
     /(?:신축|개발|철거|부지|재건축|용적률\s*(?:여유|잔존|미달|상향|완화)|대수선|밸류애드)/.test(
@@ -1346,9 +1401,37 @@ export function parseMemoIntoCard4(
     }
   }
   // 2) 사옥·명도 시제 정직 보존: '잔금 시 전층 명도'를 절대 '전층 명도 완료'로 앞당기지 않음
+  // F-02: 보증금 근사액('보증금 약 3억')이 있으면 명도 조건과 함께 보존 (5억 미만 왜곡/누락 금지)
+  const standaloneDepMatchForPoint = text.match(
+    /보증금\s*(?:총|합계|약|대략)?\s*(?:약\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d+)*)\s*만)?/,
+  );
+  const standaloneDepPtKo = standaloneDepMatchForPoint
+    ? (() => {
+        const eok = parseFloat(standaloneDepMatchForPoint[1].replace(/,/g, ""));
+        const remMan = standaloneDepMatchForPoint[2]
+          ? parseFloat(standaloneDepMatchForPoint[2].replace(/,/g, ""))
+          : 0;
+        const tot = Math.round(eok * 10_000 + remMan);
+        if (!Number.isFinite(tot) || tot <= 0) return "";
+        const w = Math.floor(tot / 10_000);
+        const r = tot % 10_000;
+        return r > 0 ? `${w.toLocaleString("ko-KR")}억 ${r.toLocaleString("ko-KR")}만 원` : `${w.toLocaleString("ko-KR")}억 원`;
+      })()
+    : "";
   if (hasCompletionHandover) {
     candidatePoints.push(
-      repairDealCardLine("잔금 시 전층 명도, 바로 입주 가능", {
+      repairDealCardLine(
+        standaloneDepPtKo && !hasMultiFloorRent
+          ? `보증금 약 ${standaloneDepPtKo}·잔금 시 전층 명도`
+          : "잔금 시 전층 명도, 바로 입주 가능",
+        {
+          max: DEAL_CARD_ONE_LINE_POINT_MAX,
+        },
+      ),
+    );
+  } else if (standaloneDepPtKo && !hasMultiFloorRent) {
+    candidatePoints.push(
+      repairDealCardLine(`현 보증금 약 ${standaloneDepPtKo}(확인 중)`, {
         max: DEAL_CARD_ONE_LINE_POINT_MAX,
       }),
     );
@@ -1476,6 +1559,10 @@ export function parseMemoIntoCard4(
       !/^(?:사용승인일?\s*[:：]?\s*)?\d{4}[./-]\d{1,2}[./-]\d{1,2}$/.test(repaired) &&
       !/^승강기\s*(?:[:：]?\s*)?없음(?:\s*\(0대\))?$/.test(repaired) &&
       !/^(?:월\s*)?관리비(?:\s*수입)?\s*[:：]?\s*[\d,.]+\s*만(?:\s*원)?(?:대)?$/.test(repaired) &&
+      // F-23: 메모 소제목·섹션 헤더("임대 조건 특이사항", "특이사항", "입지 조건" 등)는 추천 포인트에서 제외
+      !/^(?:임대\s*조건\s*)?(?:특이\s*사항|특기\s*사항|매물\s*개요|건물\s*개요|입지\s*조건|임대\s*현황|기본\s*정보|비공개\s*메모|참고\s*사항|유의\s*사항|명도\s*조건|임대\s*조건)$/.test(
+        repaired.replace(/[[\]():：·\s]+$/g, "").replace(/^\[|\]$/g, "").trim()
+      ) &&
       !/^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?)(?:\s+[가-힣0-9]{2,8}(?:시|구|군|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?$/.test(repaired) &&
       !/^(?:[가-힣0-9]{1,8}(?:시|도|구|군|동(?:\d+가)?|읍|면|리|\d+가)\s*)+(?:인근|일대|소재|위치)$/.test(repaired) &&
       repaired !== region &&

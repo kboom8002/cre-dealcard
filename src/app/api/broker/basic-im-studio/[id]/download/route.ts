@@ -521,7 +521,12 @@ export async function GET(
       hasViolation: baseBody.hasViolation ?? baseBody.violationStatus === 'exists',
       hasJointCollateral: baseBody.hasJointCollateral ?? false,
       releaseTier: (baseBody.releaseTier as ReleaseTier) || 'decision_im',
-      docno: baseBody.docno ?? `IM-${(project.dealId || 'UNKNOWN').substring(0, 6).toUpperCase()}`,
+      docno: (() => {
+        const explicit = typeof baseBody.docno === 'string' ? baseBody.docno.trim() : '';
+        if (explicit && !/^IM-[A-F0-9]{6}(?:-B)?$/i.test(explicit)) return explicit;
+        const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+        return `CREDEAL IM · ${dateStamp}`;
+      })(),
       doc: {
         title: coverTitle,
         body: sanitizedBody,

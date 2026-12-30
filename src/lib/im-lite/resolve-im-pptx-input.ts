@@ -1042,7 +1042,14 @@ export async function resolveImLiteRenderRequest(
     hasJointCollateral,
     releaseTier: isBasicIM ? 'fact_om' : ((body.releaseTier as ReleaseTier) || 'decision_im'),
     disclosurePolicy,
-    docno: body.docno ?? `IM-${buildingId.substring(0, 6).toUpperCase()}`,
+    docno: (() => {
+      const explicit = typeof body.docno === 'string' ? body.docno.trim() : '';
+      if (explicit && !/^IM-[A-F0-9]{6}(?:-B)?$/i.test(explicit)) return explicit;
+      const dateStamp = String(body.approved_at || body.as_of_date || doc.updated_at || new Date().toISOString())
+        .slice(0, 10)
+        .replace(/-/g, '.');
+      return `CREDEAL IM · ${dateStamp}`;
+    })(),
     doc: {
       title: safeDocTitle,
       body: projectedRenderBody,

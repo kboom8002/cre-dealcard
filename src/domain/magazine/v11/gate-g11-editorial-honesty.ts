@@ -389,6 +389,21 @@ export function evaluateGateG11(
     });
   }
 
+  // 2b) F-17: Flag unsupported composite district aggregate wording ("N개 상권 집계/평균")
+  for (let i = 0; i < draft.cards.length; i += 1) {
+    const bodyText = draft.cards[i]?.zoneA?.text ?? "";
+    const aggHit = bodyText.match(/(\d+)\s*개\s*주요\s*상권[^\n.]{0,24}(?:집계|평균|감소|증가)/);
+    if (aggHit) {
+      findings.push({
+        gate: "G11",
+        severity: "REVIEW",
+        code: "G11_UNVERIFIED_COMPOSITE_DISTRICT_SCOPE",
+        message: `${i + 1}번 카드가 광역 수치를 "${aggHit[0]}"처럼 묶어 서술했습니다. 서울 전체와 개별 상권 수치를 원문 범위대로 분리하세요.`,
+        location: `draft.cards[${i}].zoneA.body`,
+      });
+    }
+  }
+
   // 2) Cover & briefing checks (percent denominator + lexical/spacing + Korean money format + 3/3 editorial standard)
   if (AI_ABSTRACT_HEADLINE_ENDING_RE.test(coverTitle)) {
     findings.push({

@@ -48,11 +48,13 @@ export async function renderPreparedDeckToVectorHtml(
 
   const slidePages: string[] = [];
   let bodyPageNum = 0;
-  const safeDocNo =
-    deck.docno ||
-    (deck.input?.buildingId
-      ? `IM-${String(deck.input.buildingId).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase()}`
-      : '');
+  const rawSafeDocNo =
+    deck.docno && !/^IM-[A-F0-9]{6}(?:-B)?$/i.test(deck.docno.trim()) ? deck.docno.trim() : '';
+  const docMeta = deck.input?.doc as { created_at?: string; body?: Record<string, any> } | undefined;
+  const fallbackDocDate = String(docMeta?.created_at || docMeta?.body?.as_of_date || new Date().toISOString())
+    .slice(0, 10)
+    .replace(/-/g, '.');
+  const safeDocNo = rawSafeDocNo || `CREDEAL IM · ${fallbackDocDate}`;
 
   for (const spec of deck.sequence) {
     const data = deck.dataMap[spec.dataKey] ?? {};

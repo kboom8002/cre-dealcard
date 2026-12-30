@@ -69,7 +69,8 @@ export function renderCoverSlide(
   const coverPhotoRoleTag = /내부|실내|호실|로비|홀|복도/.test(cleanCoverCap)
     ? 'PROPERTY INTERIOR'
     : 'PROPERTY EXTERIOR';
-  const blindCoverHighlights: Array<{ label: string; value: string }> = (() => {
+  const isBlindCover = Boolean(deck.input?.disclosurePolicy?.hideAddressDetail);
+  const coverHighlightItems: Array<{ label: string; value: string }> = (() => {
     const items: Array<{ label: string; value: string }> = [];
     const sumMetrics: Array<any> = Array.isArray(deck.dataMap?.['summary']?.metrics)
       ? deck.dataMap['summary'].metrics
@@ -86,10 +87,20 @@ export function renderCoverSlide(
     if (yieldMetric?.value) {
       items.push({ label: String(yieldMetric.label || '수익률').trim(), value: String(yieldMetric.value).trim() });
     }
-    items.push({ label: '공개 범위', value: '동 단위 비공개' });
-    items.push({ label: '열람 안내', value: 'NDA 체결 후 제공' });
+    if (isBlindCover) {
+      items.push({ label: '공개 범위', value: '동 단위 비공개' });
+      items.push({ label: '열람 안내', value: 'NDA 체결 후 제공' });
+    } else {
+      items.push({ label: '공개 범위', value: '상세 공개 (승인 고객용)' });
+      items.push({ label: '안내 기준', value: '공적장부·임대차 기준' });
+    }
     return items.slice(0, 4);
   })();
+  const coverPanelBadge = isBlindCover ? '비공개 매각 안내' : '상세 매각 제안서';
+  const coverPanelSubTag = isBlindCover ? 'CONFIDENTIAL' : 'APPROVED CLIENT COPY';
+  const coverPanelFootnote = isBlindCover
+    ? '※ 정확한 지번·외관 사진·임차인 명부 및 공적장부 원문은 비밀유지계약(NDA) 체결 후 담당 중개사가 안내합니다.'
+    : '※ 본 자료는 승인된 매수 검토 고객용 상세 매각 제안서이며, 외관·현장 사진은 등록 후 자동 반영됩니다.';
   const mediaPane = coverImg
     ? `<div class="cover-media">
         <img src="${esc(coverImg)}" alt="${esc(mainTitle)}" />
@@ -98,29 +109,33 @@ export function renderCoverSlide(
     : `<div class="cover-media cover-media-abstract" style="padding:36px 32px;justify-content:center;gap:16px;">
         <div style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);border-radius:14px;padding:26px 24px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="abstract-badge" style="font-size:14.5px;padding:6px 14px;letter-spacing:0.04em;">비공개 매각 안내</span>
-            <span style="font-size:11.5px;color:rgba(255,255,255,0.72);font-weight:700;">CONFIDENTIAL</span>
+            <span class="abstract-badge" style="font-size:14.5px;padding:6px 14px;letter-spacing:0.04em;">${coverPanelBadge}</span>
+            <span style="font-size:11.5px;color:rgba(255,255,255,0.72);font-weight:700;">${coverPanelSubTag}</span>
           </div>
           <div style="font-size:15.5px;font-weight:800;color:#F8FAFC;line-height:1.45;">핵심 거래 조건 요약</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.14);padding-top:12px;">
-            ${blindCoverHighlights
+            ${coverHighlightItems
               .map(
                 (it) =>
                   `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:9px 11px;"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:13.5px;font-weight:800;color:#FDE68A;margin-top:2px;">${esc(it.value)}</div></div>`,
               )
               .join('')}
           </div>
-          <div style="font-size:11px;color:rgba(255,255,255,0.68);line-height:1.45;">※ 정확한 지번·외관 사진·임차인 명부 및 공적장부 원문은 비밀유지계약(NDA) 체결 후 담당 중개사가 안내합니다.</div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.68);line-height:1.45;">${coverPanelFootnote}</div>
         </div>
       </div>`;
 
   const wmHtml = watermark ? `<div class="wm-overlay">${esc(watermark)}</div>` : '';
   const docSep = editionId === 'institutional_standard' ? ' &nbsp;|&nbsp; ' : ' &nbsp;·&nbsp; ';
-  const docNoHtml = deck.docno
-    ? `CRE DEAL${docSep}${esc(deck.docno)}`
-    : deck.input?.buildingId
-      ? `CRE DEAL${docSep}IM-${esc(String(deck.input.buildingId).replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase())}`
-      : 'CRE DEAL';
+  const rawDocnoClean =
+    deck.docno && !/^IM-[A-F0-9]{6}(?:-B)?$/i.test(deck.docno.trim()) ? deck.docno.trim() : '';
+  const docMeta = deck.input?.doc as { created_at?: string; body?: Record<string, any> } | undefined;
+  const docDateLabel = String(docMeta?.created_at || docMeta?.body?.as_of_date || new Date().toISOString())
+    .slice(0, 10)
+    .replace(/-/g, '.');
+  const docNoHtml = rawDocnoClean
+    ? `CRE DEAL${docSep}${esc(rawDocnoClean)}`
+    : `CRE DEAL IM${docSep}${esc(docDateLabel)}`;
 
   if (editionId === 'heritage_comfort') {
     const rightMediaHtml = coverImg

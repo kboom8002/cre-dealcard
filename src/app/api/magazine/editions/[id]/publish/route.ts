@@ -654,8 +654,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         tagline: broker.tagline,
       }) ?? (normalized.content as Record<string, unknown>);
 
+    const existingOutlinks =
+      edition.content && typeof edition.content === "object" && !Array.isArray(edition.content)
+        ? (edition.content as Record<string, unknown>).outlinkHeadlines
+        : undefined;
+    const contentOutlinks =
+      Array.isArray((contentWithStatutoryBroker as Record<string, unknown>).outlinkHeadlines) &&
+      ((contentWithStatutoryBroker as Record<string, unknown>).outlinkHeadlines as unknown[]).length > 0
+        ? (contentWithStatutoryBroker as Record<string, unknown>).outlinkHeadlines
+        : Array.isArray(existingOutlinks) && existingOutlinks.length > 0
+          ? existingOutlinks
+          : undefined;
+
     const content: Record<string, unknown> = {
       ...contentWithStatutoryBroker,
+      ...(contentOutlinks ? { outlinkHeadlines: contentOutlinks } : {}),
       id: edition.id,
       ...(edition.edition_type ? { edition_type: edition.edition_type } : {}),
       ...(edition.edition_label ? { edition_label: edition.edition_label } : {}),

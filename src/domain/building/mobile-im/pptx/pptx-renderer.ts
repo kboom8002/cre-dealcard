@@ -857,20 +857,34 @@ export class MobileImPptxRenderer {
         if (spec.suppress) continue;
 
         const slideData = dataMap[spec.dataKey];
-        const isStaticSlide = ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'devParcel', 'tradingValueAdd', 'hotelOps', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(spec.dataKey)
+        const isStaticSlide = ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'devParcel', 'tradingValueAdd', 'hotelOps', 'stackingPlan', 'agenda', 'land', 'location'].includes(spec.dataKey)
           || spec.dataKey.startsWith('gallery_')
-          || spec.dataKey.startsWith('rentRoll_')
           || spec.dataKey.includes('divider')
           || spec.archetype === 'A06'
           || spec.archetype === 'A14'
           || spec.archetype === 'A22'
           || spec.archetype === 'A23'
-          || spec.archetype === 'A24'
           || spec.archetype === 'A25'
           || spec.archetype === 'A27'
           || spec.archetype === 'A28'
           || spec.archetype === 'A29'
           || spec.archetype === 'A30';
+        // F-13: Suppress empty rentRoll slide for owner_occupied when 0/N placeholder rows have no confirmed values
+        const isRentRollSpec = spec.dataKey === 'rentRoll' || spec.dataKey.startsWith('rentRoll_') || spec.archetype === 'A24';
+        if (isRentRollSpec && slideData) {
+          const rrRows: unknown[] = Array.isArray(slideData.tableRows) ? slideData.tableRows : Array.isArray(slideData.rows) ? slideData.rows : [];
+          const hasConfirmedValues =
+            Boolean(slideData.hasConfirmedActiveLease) ||
+            slideData.isSummaryOnly === true ||
+            (rrRows.length > 0 && rrRows.some((r: any) => {
+              const txt = Array.isArray(r) ? r.map((c) => String(c ?? '')).join(' ') : JSON.stringify(r ?? {});
+              return /[1-9][\d,]*\s*(?:만|억)|공실|자가|전세|통합계약|무상/.test(txt) && !/^\s*(?:B?\d+F?)\s*[-—미확인\s]*$/.test(txt);
+            }));
+          if (Boolean(slideData.allUnconfirmedPlaceholder) || (slideData.posture === 'owner_occupied' && !hasConfirmedValues)) {
+            warnings.push('[F-13 Parity] ' + spec.title + ' 슬라이드 억제: 사옥형 미확인 자리표시자 행만 존재하여 미리보기(8면)와 동기화합니다.');
+            continue;
+          }
+        }
         const hasContent = slideData && (
           (slideData.content && slideData.content.trim().length > 0) ||
           (slideData.tables && slideData.tables.length > 0) ||
@@ -1286,15 +1300,65 @@ export async function resolveDeckVisualAssetsForPdf(deck: PreparedSlideDeck): Pr
     }
   }
 
-  // 4. Land & Cadastral map
+  // 4. Land & Cadastral map (F-08: align PDF resolution chain with PPTX a27-land-use-plan.ts)
   const land = deck.dataMap['land'];
-  if (land) {
-    const cadSrc = land.cadastralImage || land.zoningMapImage || land.mapImageUrl || null;
+  if (land && !land.isBlind) {
+    const cadSrc =
+      land.cadastralImage ||
+      land.zoningMapImage ||
+      deck.input.doc?.body?.cadastralImage ||
+      land.enrichment?.cadastralMapImage ||
+      land.mapImageUrl ||
+      null;
     if (typeof cadSrc === 'string' && cadSrc.trim()) {
       const markerMeta = readMapMarkerMeta(cadSrc);
       if (markerMeta) land.resolvedCadastralMarkerMeta = markerMeta;
       const resolvedCad = await toInlineDataUri(cadSrc);
       if (resolvedCad) land.resolvedCadastralDataUri = resolvedCad;
+    }
+    if (!land.resolvedCadastralDataUri) {
+      const fbCoords =
+        land.coordinates ||
+        land.body?.coordinates ||
+        land.ssot?.coordinates ||
+        (Number.isFinite(Number(deck.input.building?.lat ?? land.building?.lat)) &&
+        Number.isFinite(Number(deck.input.building?.lng ?? land.building?.lng)) &&
+        Number(deck.input.building?.lat ?? land.building?.lat) !== 0 &&
+        Number(deck.input.building?.lng ?? land.building?.lng) !== 0
+          ? {
+              lat: Number(deck.input.building?.lat ?? land.building?.lat),
+              lng: Number(deck.input.building?.lng ?? land.building?.lng),
+            }
+          : null);
+      if (fbCoords && Number.isFinite(Number(fbCoords.lat)) && Number.isFinite(Number(fbCoords.lng))) {
+        try {
+          const kakaoKey = (process.env.KAKAO_REST_API_KEY || '').trim();
+          if (kakaoKey) {
+            const kakaoUrl = `https://dapi.kakao.com/v2/maps/staticmap?center=${Number(fbCoords.lng)},${Number(fbCoords.lat)}&size=180x135&level=2`;
+            const kRes = await fetch(kakaoUrl, {
+              headers: { Authorization: `KakaoAK ${kakaoKey}` },
+              signal: AbortSignal.timeout(6000),
+            });
+            if (kRes.ok) {
+              const kBuf = Buffer.from(await kRes.arrayBuffer());
+              const sharpMod = (await import('sharp')).default;
+              const ringSvg = Buffer.from(
+                `<svg width="1120" height="840" viewBox="0 0 1120 840" xmlns="http://www.w3.org/2000/svg">` +
+                  `<rect x="462" y="340" width="196" height="160" rx="8" fill="#DC2626" fill-opacity="0.10" stroke="#DC2626" stroke-width="3.5" stroke-dasharray="10,6"/>` +
+                  `</svg>`,
+              );
+              const parcelBuf = await sharpMod(kBuf)
+                .resize(1120, 840, { fit: 'fill' })
+                .composite([{ input: ringSvg, left: 0, top: 0 }])
+                .png()
+                .toBuffer();
+              land.resolvedCadastralDataUri = `data:image/png;base64,${parcelBuf.toString('base64')}`;
+            }
+          }
+        } catch {
+          // graceful fallback to non-NDA missing-image copy in land-slide.ts
+        }
+      }
     }
   }
 }

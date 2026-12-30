@@ -319,8 +319,12 @@ export function composePbKakaoBrief(
               `${periodWithRange} 통건물 거래액은 ${amtVal}${cntParen}으로 계약은 ${cntDeltaMatch[1]!.slice(1)} 줄었으나 총액은 ${amtDeltaMatch[1]!.slice(1)} 늘어 중대형 거래가 중심이었습니다.`,
             );
           } else {
+            const cntText =
+              cntDeltaMatch[1] === "+0건" || cntDeltaMatch[1] === "0건"
+                ? "건수 변동 없음"
+                : `건수 ${cntDeltaMatch[1]}`;
             sentences.push(
-              `${periodWithRange} 통건물 거래액은 ${amtVal}(직전 대비 ${amtDeltaMatch[1]}, 건수 ${cntDeltaMatch[1]})입니다.`,
+              `${periodWithRange} 통건물 거래액은 ${amtVal}(직전 대비 ${amtDeltaMatch[1]}, ${cntText})입니다.`,
             );
           }
         } else {

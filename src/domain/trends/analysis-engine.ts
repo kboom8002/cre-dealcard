@@ -667,7 +667,7 @@ export function buildLiveTrendAnalyses(
           ? `${regionLabel} ${curLabel} 신고 집계 진행 중 (현재 ${c1.count}건 확인)`
           : excludeLargest
             ? `최고가 1건씩 빼면 ${diffExEok >= 0 ? `${diffExEok.toLocaleString("ko-KR")}억 원 증가` : `${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 적습니다`}`
-            : `거래액은 ${curEok >= prevEok ? `${(curEok - prevEok).toLocaleString("ko-KR")}억 원 늘고` : `${(prevEok - curEok).toLocaleString("ko-KR")}억 원 줄고`}, 건수는 ${c1.count - p1.count >= 0 ? `${c1.count - p1.count}건 늘었습니다` : `${Math.abs(c1.count - p1.count)}건 줄었습니다`}`,
+            : `거래액은 ${curEok > prevEok ? `${(curEok - prevEok).toLocaleString("ko-KR")}억 원 늘고` : curEok < prevEok ? `${(prevEok - curEok).toLocaleString("ko-KR")}억 원 줄고` : `전기와 같은 ${curEok.toLocaleString("ko-KR")}억 원이며`}, 건수는 ${c1.count === p1.count ? `전기와 같은 ${c1.count}건입니다` : c1.count > p1.count ? `${c1.count - p1.count}건 늘었습니다` : `${Math.abs(c1.count - p1.count)}건 줄었습니다`}`,
     subHeadline: isDelayed
       ? "국토교통부 실거래 연동 확인 뒤 다시 불러와 주세요."
       : isNoData
@@ -731,7 +731,9 @@ export function buildLiveTrendAnalyses(
           ? "확인 대기"
           : isProvisionalIncompleteWindow
             ? `${prevLabel} 확정 ${p1.count}건`
-            : `${periodCompareText}(${p1.count}건) 대비 ${c1.count - p1.count >= 0 ? `+${c1.count - p1.count}건` : `${c1.count - p1.count}건`}`,
+            : c1.count === p1.count
+              ? `${periodCompareText}(${p1.count}건)과 동일 (변동 없음)`
+              : `${periodCompareText}(${p1.count}건) 대비 ${c1.count > p1.count ? `+${c1.count - p1.count}건` : `${c1.count - p1.count}건`}`,
         tone: isDelayed || isProvisionalIncompleteWindow ? "warn" : c1.count >= p1.count ? "positive" : "negative",
       },
     ],
@@ -786,7 +788,10 @@ export function buildLiveTrendAnalyses(
         : []),
     ],
     explanationHeading: excludeLargest ? "최고가 1건 제외 기준 비교" : "최고가 거래를 빼면 어떨까요?",
-    explanationBody: `${prevLabel}(${prevEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(p1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${prevExEok.toLocaleString("ko-KR")}억 원)과 ${curLabel}(${curEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(c1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${curExEok.toLocaleString("ko-KR")}억 원)의 차이는 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원입니다.`,
+    explanationBody:
+      c1.count <= 1 || p1.count <= 1
+        ? `${prevLabel}(${prevEok.toLocaleString("ko-KR")}억 원, ${p1.count}건)과 ${curLabel}(${curEok.toLocaleString("ko-KR")}억 원, ${c1.count}건) 중 거래가 1건 이하인 기간이 있어 최고가 1건 제외 비교를 생략했습니다.`
+        : `${prevLabel}(${prevEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(p1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${prevExEok.toLocaleString("ko-KR")}억 원)과 ${curLabel}(${curEok.toLocaleString("ko-KR")}억 원, 최고가 ${Math.round(c1.largestKrw / 100_000_000).toLocaleString("ko-KR")}억 원 제외 시 ${curExEok.toLocaleString("ko-KR")}억 원)의 차이는 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원입니다.`,
     formulaNote: `산식: 제외 후 증감 = (${curLabel} 합계 − ${curLabel} 최고가) − (${prevLabel} 합계 − ${prevLabel} 최고가) = ${curExEok.toLocaleString("ko-KR")} − ${prevExEok.toLocaleString("ko-KR")} = ${diffExEok.toLocaleString("ko-KR")}억 원`,
     exclusionNote: `${ledger1.contract.caveat}${totalCancelledExcluded > 0 ? ` · ${cancelledExclusionNote}` : ""}`,
     previews: {

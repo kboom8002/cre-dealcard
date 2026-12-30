@@ -7,10 +7,14 @@ export interface UnitNumberDivergence {
 }
 
 const TRACKED_NUMBER_UNIT_RE =
-  /(\d[\d,.]*)\s*(건|%p|%|bp|억(?:\s*원)?|만(?:\s*원)?|원|명|개|회|개월|년|호|곳)/g;
+  /(\d[\d,.]*)\s*(건|%p|%|bp|억(?:\s*원)?|만(?:\s*원)?(?:\s*\/\s*(?:평|㎡|3\.3㎡))?|원|명|개|회|개월|년|호|곳)/g;
+
+const COMPOUND_EOK_MAN_RE =
+  /(\d[\d,]*)\s*억\s*(\d[\d,]*)\s*만(?:\s*원)?/g;
 
 function normalizeUnit(rawUnit: string): string {
   const u = rawUnit.replace(/\s+/g, '');
+  if (/^만(?:원)?\/(?:평|㎡|3\.3㎡)$/.test(u)) return '만/평';
   if (u === '억원') return '억';
   if (u === '만원') return '만';
   return u;
@@ -25,21 +29,36 @@ function normalizeNumberToken(rawNum: string): string {
 /**
  * 문장 내 (숫자, 단위) 쌍을 단위별로 추출한다.
  * 대지/연면적 등 서로 다른 대상 면적이 공존할 수 있는 '평', '㎡' 단위는 의도적으로 제외한다.
+ * F-16: '237억 5,000만 원' 같은 복합 금액은 단일 '억' 값(237.5억)으로 추출하고,
+ *       '5,377만 원/평' 같은 평당가는 '만/평' 단위로 분리해 총액과 오탐 비교하지 않는다.
  */
 export function extractTrackedUnitNumbers(text: string): Map<string, Set<string>> {
   const map = new Map<string, Set<string>>();
   if (!text) return map;
-  TRACKED_NUMBER_UNIT_RE.lastIndex = 0;
-  let match: RegExpExecArray | null;
-  while ((match = TRACKED_NUMBER_UNIT_RE.exec(text)) !== null) {
-    const numNorm = normalizeNumberToken(match[1]);
-    const unitNorm = normalizeUnit(match[2]);
-    let set = map.get(unitNorm);
+  const addNum = (unit: string, numStr: string) => {
+    let set = map.get(unit);
     if (!set) {
       set = new Set<string>();
-      map.set(unitNorm, set);
+      map.set(unit, set);
     }
-    set.add(numNorm);
+    set.add(numStr);
+  };
+  const maskedText = text.replace(COMPOUND_EOK_MAN_RE, (m, eokStr: string, manStr: string) => {
+    const eok = Number(eokStr.replace(/,/g, ''));
+    const man = Number(manStr.replace(/,/g, ''));
+    if (Number.isFinite(eok) && Number.isFinite(man)) {
+      const combined = Math.round((eok + man / 10_000) * 10_000) / 10_000;
+      addNum('억', String(combined));
+      return ' '.repeat(m.length);
+    }
+    return m;
+  });
+  TRACKED_NUMBER_UNIT_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = TRACKED_NUMBER_UNIT_RE.exec(maskedText)) !== null) {
+    const numNorm = normalizeNumberToken(match[1]);
+    const unitNorm = normalizeUnit(match[2]);
+    addNum(unitNorm, numNorm);
   }
   return map;
 }
@@ -186,8 +205,10 @@ export function reconcileManualIssueEdit(
       if (!subRaw) {
         nextV115 = { ...nextV115, kpiItems: [] };
       } else {
+        // F-15: Require whitespace around separator ' · ' or ' | ' so compound Korean region names
+        // like '잠실·송파' are never split into separate KPI items.
         const parts = subRaw
-          .split(/\s*(?:·|\|)\s*/)
+          .split(/\s+[·|]\s+/)
           .map((p) => p.trim())
           .filter(Boolean);
         nextV115 = {

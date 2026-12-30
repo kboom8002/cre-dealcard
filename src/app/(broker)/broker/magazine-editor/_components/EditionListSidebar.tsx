@@ -444,7 +444,7 @@ export function EditionListSidebar({
                     />
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-base font-bold text-[#0F172A] truncate">
+                        <span className="text-base font-bold text-[#0F172A] whitespace-normal break-keep leading-snug">
                           {editionDisplayTitle(ed)}
                         </span>
                         <span

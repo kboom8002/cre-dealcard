@@ -264,7 +264,7 @@ export async function GET(
       hasViolation: body.hasViolation ?? body.violationStatus === 'exists',
       hasJointCollateral: body.hasJointCollateral ?? false,
       releaseTier: (body.releaseTier as ReleaseTier) || 'decision_im',
-      docno: body.docno ?? `IM-${(project.dealId || 'UNKNOWN').substring(0, 6).toUpperCase()}`,
+      docno: body.docno ?? `CREDEAL IM · ${new Date().toISOString().slice(0, 10).replace(/-/g, '.')}`,
       doc: {
         title: coverTitle,
         body: fullBody,

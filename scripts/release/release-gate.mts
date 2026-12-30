@@ -52,6 +52,7 @@ const CORE_VITEST_FILES = [
   "src/tests/magazine/wave2a-skip-locked-idempotency-and-cron.test.ts",
   "src/tests/qa/cron-runtime-class-binding-smoke.test.ts",
   "src/tests/qa/im-6combo-posture-disclosure-matrix.test.ts",
+  "src/tests/qa/chatgpt-uat-v2-30findings.test.tsx",
 ];
 
 const TIERS: Record<Tier, Step[]> = {

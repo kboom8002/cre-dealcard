@@ -89,11 +89,16 @@ export async function GET(
       return NextResponse.json(buildExportLeakBlockedPayload(leakScan), { status: 422 });
     }
 
+    const disclosureTag = disclosurePolicy.hideAddressDetail ? '동까지만_비공개' : '상세_승인고객용';
+    const hhmm = new Date(startedAt + 9 * 3600 * 1000).toISOString().slice(11, 16).replace(':', '');
+    const ymd = new Date(startedAt + 9 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
     const safeName =
+      `${disclosureTag}_` +
       buildingName
         .replace(/[^a-zA-Z0-9\u3131-\u318E\u3200-\u321E\uAC00-\uD7A3]/g, '_')
         .replace(/_+/g, '_')
-        .replace(/^_|_$/g, '') + `_${effectiveTier === 'pro' ? 'Pro_IM' : 'Basic_IM'}.pptx`;
+        .replace(/^_|_$/g, '') +
+      `_${effectiveTier === 'pro' ? 'Pro_IM' : 'Basic_IM'}_${ymd}_${hhmm}.pptx`;
 
     if (!quickRec?.fullDocBody && searchParams.get('direct') !== '1') {
       const { createHash } = await import('crypto');

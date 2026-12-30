@@ -381,9 +381,16 @@ export function ImListSidebar({
           {filteredItems.map((item) => {
             const isSelected = item.id === selectedItemId;
             const isSample = isSampleSeedImItem(item);
+            const rawPostureKey = String(item.investmentPosture || "core_income")
+              .trim()
+              .toLowerCase();
             const itemPostureLabel =
-              IM_POSTURE_LABELS[item.investmentPosture || "core_income"] ||
-              "임대수익용";
+              IM_POSTURE_LABELS[rawPostureKey] ||
+              (/사옥|self_use|owner|hq/.test(rawPostureKey)
+                ? "사옥(직접 사용)"
+                : /dev|value_add|신축|개발/.test(rawPostureKey)
+                  ? "신축·개발"
+                  : "임대수익");
             const priceLabel =
               item.askingPriceManwon && item.askingPriceManwon > 0
                 ? item.askingPriceManwon >= 10000

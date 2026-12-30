@@ -4704,7 +4704,7 @@ export function ImEditorPanels({
                           <div className="font-bold text-[#1D4ED8] shrink-0 tabular-nums">
                             {cand.price_eok}억
                             {cand.land_price_per_pyeong_manwon
-                              ? ` (평당 ${cand.land_price_per_pyeong_manwon.toLocaleString()}만)`
+                              ? ` (토지 평당 ${cand.land_price_per_pyeong_manwon.toLocaleString()}만)`
                               : ""}
                           </div>
                         </label>

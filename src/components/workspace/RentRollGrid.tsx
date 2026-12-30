@@ -160,6 +160,7 @@ type RentRollUndoLedgerEntry =
       kind: "table_snapshot";
       eventId: string;
       docScopeKey: string;
+      label?: string;
       snapshotRows: RentRollRowItem[];
       consumed: boolean;
     };
@@ -607,12 +608,13 @@ export function RentRollGrid({
   }, []);
 
   const commitRowsWithUndo = useCallback(
-    (nextRows: RentRollRowItem[], recordHistory = true) => {
+    (nextRows: RentRollRowItem[], recordHistory = true, label?: string) => {
       if (recordHistory) {
         const snapshotEntry: RentRollUndoLedgerEntry = {
           kind: "table_snapshot",
           eventId: `snap-${++eventSeqRef.current}-${Date.now()}`,
           docScopeKey: docScopeKeyRef.current,
+          ...(label ? { label } : {}),
           snapshotRows: rowsRef.current.map((r) => ({ ...r })),
           consumed: false,
         };
@@ -852,6 +854,10 @@ export function RentRollGrid({
     if (!row) return;
     const rowKey = row.id || String(index);
     const isVacant = status === "vacant";
+    // F-03: Push a row-level undo snapshot so clicking 되돌리기 after changing 1 row
+    // restores ONLY that row instead of popping an earlier TSV paste snapshot.
+    const rowUnitLabel = `${row.floor || `${index + 1}층`}${row.unit ? ` ${row.unit}` : ""}`.trim();
+    const rowUndoLabel = `${rowUnitLabel} 상태 변경을 되돌릴 수 있어요`;
 
     if (isVacant) {
       if (row.status !== "vacant") {
@@ -860,11 +866,14 @@ export function RentRollGrid({
           tenantName: row.tenantName && row.tenantName !== "공실" ? row.tenantName : undefined,
         };
       }
-      handleUpdateRow(index, {
+      const next = [...rows];
+      next[index] = {
+        ...next[index],
         status,
         use: "공실",
         tenantName: undefined,
-      });
+      };
+      commitRowsWithUndo(next, true, rowUndoLabel);
     } else {
       const saved = prevNonVacantRef.current[rowKey];
       const isResetPlaceholderUse = row.use === "공실" || row.use === "미확인";
@@ -878,14 +887,17 @@ export function RentRollGrid({
         row.status === "vacant"
           ? saved?.tenantName ?? (row.tenantName === "공실" ? undefined : row.tenantName)
           : row.tenantName;
-      handleUpdateRow(index, {
+      const next = [...rows];
+      next[index] = {
+        ...next[index],
         status,
         use: restoredUse,
         tenantName: restoredTenant,
         ...(status === "jeonse"
           ? { monthlyRentManwon: 0, monthlyRentInputState: "entered" as const }
           : {}),
-      });
+      };
+      commitRowsWithUndo(next, true, rowUndoLabel);
     }
   };
 
@@ -2904,7 +2916,7 @@ export function RentRollGrid({
             data-testid="rentroll-general-undo-banner"
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400 bg-amber-50 px-3.5 py-2 text-sm font-bold text-amber-950"
           >
-            <span>방금 표를 변경했어요</span>
+            <span>{latestUnconsumedEntry.label || "방금 표를 변경했어요"}</span>
             <button
               type="button"
               data-testid="rentroll-general-undo-btn"

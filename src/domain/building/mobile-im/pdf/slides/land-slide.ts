@@ -196,7 +196,7 @@ export function renderLandSlide(
              ${nativeLotBadge && nativeLotBadge.length <= 24 ? `<div class="cad-lot-pill" style="left:${badgeLeftPct.toFixed(1)}%;top:${Math.min(88, badgeTopPct + 6.5).toFixed(1)}%;">${esc(nativeLotBadge)}</div>` : ''}
              ${!data.enrichment?.cadastralMapImage && !data.body?.cadastralImage ? '<div style="position:absolute;top:10px;left:10px;background:rgba(255,255,255,0.92);border:1px solid var(--line);border-radius:4px;padding:3px 8px;font-size:10.5px;font-weight:700;color:var(--ink2);">위치 모식도 · 공적 지적도 원문은 실사 단계에서 확인</div>' : ''}
              ${calloutHtml}`
-          : `<div class="photo-empty">지적도는 비밀유지계약 체결 후 제공합니다.</div>`
+          : `<div class="photo-empty">지적도 이미지를 불러오지 못했습니다. 토지이용계획확인서 원문은 실사 단계에서 확인합니다.</div>`
       }
     </div>
     ${

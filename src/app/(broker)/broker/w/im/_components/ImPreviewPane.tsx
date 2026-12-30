@@ -38,6 +38,7 @@ import {
   maskImAddressToDong,
   maskImTenantDisplay,
   resolveImDisclosurePolicy,
+  scrubExactAreasInProse,
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import { computeExpectedRentComparison } from "../_lib/im-math-and-copy-helpers";
@@ -533,8 +534,17 @@ export function ImPreviewPane({
                   {filledHighlights.map(({ hl, idx }) => {
                     const st = postitStyles[hl.tone] || postitStyles.amber;
                     const hlUnitId = `im-unit-highlight-${idx}`;
-                    const cleanHeadline = (hl.headline || "").trim();
-                    const cleanBrief = (hl.brief || "").trim();
+                    const rawHlHeadline = (hl.headline || "").trim();
+                    const rawHlBrief = (hl.brief || "").trim();
+                    const blindRewriteHighlight = (txt: string) =>
+                      resolvedDisclosure.hideAddressDetail
+                        ? scrubExactAreasInProse(stripNarrativeLot(txt)).replace(
+                            /경의선\s*숲길\s*공원에\s*정면\s*접해/g,
+                            "공원 인접",
+                          )
+                        : txt;
+                    const cleanHeadline = blindRewriteHighlight(rawHlHeadline);
+                    const cleanBrief = blindRewriteHighlight(rawHlBrief);
                     return (
                       <PreviewEditableUnit
                         key={idx}
@@ -655,9 +665,11 @@ export function ImPreviewPane({
                     {gfaSqm
                       ? resolvedDisclosure.hideAddressDetail
                         ? formatCanonicalBlindAreaBand(gfaSqm)
-                        : `${gfaSqm}㎡ (약 ${Math.round(
-                            m2ToPyeong(Number(String(gfaSqm || "").replace(/,/g, "")))
-                          )}평)`
+                        : (() => {
+                            const n = Number(String(gfaSqm || "").replace(/,/g, ""));
+                            if (!Number.isFinite(n) || n <= 0) return `${gfaSqm}㎡`;
+                            return `${n.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡ (${m2ToPyeong(n).toFixed(1)}평)`;
+                          })()
                       : "확인 중"}
                   </strong>
                 </div>
@@ -760,9 +772,11 @@ export function ImPreviewPane({
                     {landAreaSqm
                       ? resolvedDisclosure.hideAddressDetail
                         ? formatCanonicalBlindAreaBand(landAreaSqm)
-                        : `${landAreaSqm}㎡ (약 ${Math.round(
-                            m2ToPyeong(Number(String(landAreaSqm || "").replace(/,/g, "")))
-                          )}평)`
+                        : (() => {
+                            const n = Number(String(landAreaSqm || "").replace(/,/g, ""));
+                            if (!Number.isFinite(n) || n <= 0) return `${landAreaSqm}㎡`;
+                            return `${n.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡ (${m2ToPyeong(n).toFixed(1)}평)`;
+                          })()
                       : "—"}
                   </strong>
                 </div>
@@ -961,15 +975,24 @@ export function ImPreviewPane({
                 <div className="flex justify-between gap-2">
                   <span className="text-slate-700">현행 보증금 / 확인분 월합계</span>
                   <strong className="text-slate-900 tabular-nums text-right">
-                    {`${
-                      totalDepositManwon > 0
-                        ? formatKoreanCurrencyReadout(totalDepositManwon).replace(/^=\s*/, "")
-                        : "0원"
-                    } / ${
-                      totalRentManwon > 0
-                        ? formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "")
-                        : "0원"
-                    }`}
+                    {contractSummary.confirmedUnitCount === 0 && totalDepositManwon === 0 && totalRentManwon === 0
+                      ? (() => {
+                          const depHint = (currentItem as { memoDepositHint?: { label?: string } } | undefined)?.memoDepositHint?.label;
+                          return depHint ? `${depHint} / 미확인` : "미확인 / 미확인";
+                        })()
+                      : `${
+                          totalDepositManwon > 0
+                            ? formatKoreanCurrencyReadout(totalDepositManwon).replace(/^=\s*/, "")
+                            : contractSummary.unconfirmedUnitCount > 0
+                              ? `미확인 (${contractSummary.confirmedUnitCount}/${contractSummary.totalUnitCount} 확인)`
+                              : "0원"
+                        } / ${
+                          totalRentManwon > 0
+                            ? formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "")
+                            : contractSummary.unconfirmedUnitCount > 0
+                              ? "미확인"
+                              : "0원"
+                        }`}
                   </strong>
                 </div>
                 <div className="flex justify-between font-extrabold text-[#065F46] pt-1 border-t border-emerald-200/80">

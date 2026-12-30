@@ -44,7 +44,11 @@ export const IM_POSTURE_LABELS: Record<string, string> = {
   core_income: '임대수익',
   income: '임대수익',
   owner_occupied: '사옥(직접 사용)',
+  self_use: '사옥(직접 사용)',
+  hq: '사옥(직접 사용)',
+  hq_self_use: '사옥(직접 사용)',
   development: '신축·개발',
+  value_add: '신축·개발',
   operating: '직접 운영',
   trading: '단기 매매',
 };

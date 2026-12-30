@@ -22,7 +22,7 @@ export const MINIMAL_SPACE_GUIDES: readonly MinimalSpaceGuide[] = [
     name: "부동산뉴스",
     roleTag: "접점 유지",
     oneLiner:
-      "매수자·건물주에게 일간·주간·월간 시장 브리핑과 핵심 이슈 5선을 보내 안부를 잇습니다.",
+      "매수자·건물주에게 일간·주간·월간 시장 브리핑과 핵심 이슈 2~3건을 보내 안부를 잇습니다.",
     href: "/broker/w/newsletter",
     ctaLabel: "부동산뉴스 열기",
     accentHex: "#059669",
@@ -30,7 +30,7 @@ export const MINIMAL_SPACE_GUIDES: readonly MinimalSpaceGuide[] = [
     pillText: "#065F46",
     steps: [
       "왼쪽에서 발행 주기(일간·주간·월간)와 거래 온도(긍정·중립·보수)를 고릅니다.",
-      "가운데에서 [AI 초안 쓰기]로 3줄 개조식 브리핑 · 출처가 붙은 핵심 이슈 5선 · 추천 매물을 확인합니다.",
+      "가운데에서 [전체 초안 쓰기]로 3줄 개조식 브리핑 · 출처가 붙은 핵심 이슈 2~3건 · 추천 매물을 확인합니다. 권역 기사가 부족하면 검증된 서울 공통 기사로 보충됩니다.",
       "오른쪽 미리보기를 확인하고 [구독자에게 보내기] 또는 노란색 [카톡으로 공유]를 누릅니다.",
     ],
     keyTip:
@@ -139,7 +139,7 @@ export const MINIMAL_ESSENTIAL_GLOSSARY: readonly MinimalEssentialGlossaryItem[]
   {
     term: "부동산뉴스",
     easyMeaning:
-      "매수자·건물주에게 일간·주간·월간 시장 브리핑과 출처가 붙은 핵심 이슈 5선, 추천 매물을 묶어 보내며 자연스럽게 안부를 잇는 공간입니다.",
+      "매수자·건물주에게 일간·주간·월간 시장 브리핑과 출처가 붙은 핵심 이슈 2~3건, 추천 매물을 묶어 보내며 자연스럽게 안부를 잇는 공간입니다.",
     whereUsed: "상단 탭 [부동산뉴스]",
   },
   {

@@ -3244,14 +3244,26 @@ function ImWorkspaceInner() {
     const isLivePublished =
       currentItem?.status === "published" &&
       (!isPublishedDirty || exportEditionScope === "published");
-    const scopeLabel = isLivePublished ? "고객 공개본 기준" : "수정 초안 기준";
-    const fileTag = isLivePublished ? "고객공개본" : "수정초안";
+    const isBlindExport = Boolean(disclosurePolicy?.hideAddressDetail);
+    const scopeLabel = isPublishedDirty && exportEditionScope === "draft"
+      ? `수정 초안 · ${isBlindExport ? "동까지만" : "상세"}`
+      : isLivePublished
+        ? isBlindExport
+          ? "동까지만 · 비공개"
+          : "상세 · 승인 고객용"
+        : isBlindExport
+          ? "수정 초안 · 동까지만"
+          : "수정 초안 · 상세";
+    const fileTierTag = isBlindExport ? "동까지만_비공개" : "상세_승인고객용";
+    const fileTag = isLivePublished ? fileTierTag : `${fileTierTag}_초안`;
     const priceLabel =
       askingPriceManwon > 0
         ? formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "").replace(/\s+/g, "")
         : "가격미입력";
-    const stampDate = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    return { scopeLabel, fileTag, priceLabel, stampDate };
+    const kstNow = new Date(Date.now() + 9 * 3600 * 1000).toISOString();
+    const stampDate = kstNow.slice(0, 10).replace(/-/g, "");
+    const stampTime = kstNow.slice(11, 16).replace(":", "");
+    return { scopeLabel, fileTag, priceLabel, stampDate, stampTime };
   };
 
   const handleDownloadPptx = async (e?: React.MouseEvent<HTMLElement>) => {
@@ -3339,7 +3351,7 @@ function ImWorkspaceInner() {
         const safeName = (imTitle || currentItem?.title || "투자설명서")
           .replace(/[\\/:*?"<>|]/g, "_")
           .trim();
-        a.download = `${safeName || "IM"}_${stamp.fileTag}_${stamp.priceLabel}_${stamp.stampDate}_투자설명서.pptx`;
+        a.download = `${stamp.fileTag}_${safeName || "IM"}_${stamp.priceLabel}_${stamp.stampDate}_${stamp.stampTime}_투자설명서.pptx`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -3391,7 +3403,7 @@ function ImWorkspaceInner() {
       const res = await exportSlidesToLandscapePdf({
         buildingId: targetBuildingId,
         docId: targetDocId,
-        filename: `${imTitle || currentItem?.title || "투자설명서"}_${stamp.fileTag}_${stamp.priceLabel}_${stamp.stampDate}`,
+        filename: `${stamp.fileTag}_${imTitle || currentItem?.title || "투자설명서"}_${stamp.priceLabel}_${stamp.stampDate}_${stamp.stampTime}`,
         editorialEdition:
           editionExplicitlyChosen || selectedPptxEdition !== "institutional_standard"
             ? selectedPptxEdition
@@ -4255,6 +4267,7 @@ function ImWorkspaceInner() {
       ? expectedRentRoll.length
       : 0,
     compCount: (brokerExtrasForm.compRows || []).length,
+    compLocations: (brokerExtrasForm.compRows || []).map((c) => String(c.location || "")),
     gfaSqm,
     completionDate,
     rentRollLength: rentRoll.length,

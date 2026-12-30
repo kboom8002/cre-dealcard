@@ -253,20 +253,45 @@ export function AxiosGlassIssueCard({
                 testId={`nl-inline-card-title-${index}`}
                 onCommit={(nextVal, m) => onInlineEditIssue!("title", nextVal, m)}
               >
-                {chunks.map((chunk, cIdx) => (
-                  <React.Fragment key={cIdx}>
-                    <span className="inline-block">{chunk}</span>
-                    {cIdx < chunks.length - 1 ? " " : null}
-                  </React.Fragment>
-                ))}
+                {chunks.map((chunk, cIdx) => {
+                  const nextChunk = chunks[cIdx + 1];
+                  // F-29: Preserve exact spacing between headlineChunks (do not inject extra space after '…' when source title has none)
+                  const shouldInsertSpace = (() => {
+                    if (nextChunk === undefined) return false;
+                    const idx = title.indexOf(chunk);
+                    const nextIdx = idx >= 0 ? title.indexOf(nextChunk, idx + chunk.length) : -1;
+                    if (idx >= 0 && nextIdx >= 0) {
+                      return title.slice(idx + chunk.length, nextIdx).includes(" ");
+                    }
+                    return !/[…·]$/.test(chunk);
+                  })();
+                  return (
+                    <React.Fragment key={cIdx}>
+                      <span className="inline-block">{chunk}</span>
+                      {shouldInsertSpace ? " " : null}
+                    </React.Fragment>
+                  );
+                })}
               </PreviewInlineEditableText>
             ) : (
-              chunks.map((chunk, cIdx) => (
-                <React.Fragment key={cIdx}>
-                  <span className="inline-block">{chunk}</span>
-                  {cIdx < chunks.length - 1 ? " " : null}
-                </React.Fragment>
-              ))
+              chunks.map((chunk, cIdx) => {
+                const nextChunk = chunks[cIdx + 1];
+                const shouldInsertSpace = (() => {
+                  if (nextChunk === undefined) return false;
+                  const idx = title.indexOf(chunk);
+                  const nextIdx = idx >= 0 ? title.indexOf(nextChunk, idx + chunk.length) : -1;
+                  if (idx >= 0 && nextIdx >= 0) {
+                    return title.slice(idx + chunk.length, nextIdx).includes(" ");
+                  }
+                  return !/[…·]$/.test(chunk);
+                })();
+                return (
+                  <React.Fragment key={cIdx}>
+                    <span className="inline-block">{chunk}</span>
+                    {shouldInsertSpace ? " " : null}
+                  </React.Fragment>
+                );
+              })
             )}
           </TitleTag>
 

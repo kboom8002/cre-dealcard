@@ -86,6 +86,27 @@ export async function GET(
     }
 
     const slideCount = (vectorHtml.match(/<section class="im-slide-page/g) || []).length;
+    const coverHtmlMatch = vectorHtml.match(/<section class="im-slide-page cover[\s\S]*?<\/section>/i);
+    if (!disclosurePolicy.hideAddressDetail && coverHtmlMatch && /동 단위 비공개/.test(coverHtmlMatch[0])) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: 'DISCLOSURE_COVER_MISMATCH',
+          error: '상세 PDF 표지에 비공개 배지가 섞여 생성이 중단되었습니다.',
+        },
+        { status: 422 },
+      );
+    }
+    if (disclosurePolicy.hideAddressDetail && /<th>사용승인일?<\/th>\s*<td>-\d{1,2}<\/td>/.test(vectorHtml)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: 'BLIND_DATE_FRAGMENT_DETECTED',
+          error: '비공개 PDF의 사용승인일 표기가 손상되어 생성이 중단되었습니다.',
+        },
+        { status: 422 },
+      );
+    }
     const pdfBuffer = await renderHtmlToVectorPdf(vectorHtml);
 
     const pdfScan = await scanPdfBufferForLeaks(pdfBuffer, disclosureDenyTokens, disclosurePolicy);
@@ -104,11 +125,16 @@ export async function GET(
       return NextResponse.json(buildExportLeakBlockedPayload(pdfScan), { status: 422 });
     }
 
+    const disclosureTag = disclosurePolicy.hideAddressDetail ? '동까지만_비공개' : '상세_승인고객용';
+    const hhmm = new Date(startedAt + 9 * 3600 * 1000).toISOString().slice(11, 16).replace(':', '');
+    const ymd = new Date(startedAt + 9 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
     const safeName =
+      `${disclosureTag}_` +
       buildingName
         .replace(/[^a-zA-Z0-9\u3131-\u318E\u3200-\u321E\uAC00-\uD7A3]/g, '_')
         .replace(/_+/g, '_')
-        .replace(/^_|_$/g, '') + `_${effectiveTier === 'pro' ? 'Pro_IM' : 'Basic_IM'}_투자설명서.pdf`;
+        .replace(/^_|_$/g, '') +
+      `_${effectiveTier === 'pro' ? 'Pro_IM' : 'Basic_IM'}_${ymd}_${hhmm}_투자설명서.pdf`;
 
     recordFunnelEvent({
       funnel: 'deal_creation',

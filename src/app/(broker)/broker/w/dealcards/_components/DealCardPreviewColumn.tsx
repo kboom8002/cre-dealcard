@@ -196,8 +196,11 @@ export function DealCardPreviewColumn({
         <KakaoBubblePreview
           card4={displayedCard4}
           dealId={dealId}
-          brokerName={brokerProfile?.displayName}
-          brokerSpecialty={brokerProfile?.company}
+          brokerName={brokerProfile?.representativeName || brokerProfile?.displayName}
+          brokerOffice={brokerProfile?.officeName || brokerProfile?.company}
+          brokerRegNumber={brokerProfile?.officeRegNumber || brokerProfile?.registrationNo}
+          brokerOfficeAddress={brokerProfile?.officeAddress}
+          brokerSpecialty={brokerProfile?.company || "상업용 부동산 중개"}
           brokerPhone={sanitizeBrokerPhone(brokerProfile?.phone)}
           activeUnitId={activeDealCardUnitIdCompat(activeUnitId)}
           onActivateUnit={onActivateUnit}

@@ -72,6 +72,8 @@ export interface EditorForm {
   selectedNewsIds: string[];
   /** 선택된 뉴스/딜의 스냅샷(콘텐츠에 저장되는 값) */
   topNews: Array<Record<string, unknown>>;
+  /** 함께 볼 주요 언론 보도(외부 아웃링크 헤드라인 목록, F-18) */
+  outlinkHeadlines?: Array<Record<string, unknown>>;
   dealHighlights: Array<Record<string, unknown>>;
   /** AXIOS형 5대 단위 이슈 (와이드 포스트잇 메모 카드) */
   unitIssues?: AxiosUnitIssue[];
@@ -204,6 +206,10 @@ export function buildContentFromForm(
 
   if (form.topNews.length > 0) content.topNews = form.topNews;
   else delete content.topNews;
+  if (Array.isArray(form.outlinkHeadlines)) {
+    if (form.outlinkHeadlines.length > 0) content.outlinkHeadlines = form.outlinkHeadlines;
+    else delete content.outlinkHeadlines;
+  }
   if (form.dealHighlights.length > 0) content.dealHighlights = form.dealHighlights;
   else delete content.dealHighlights;
   if (Array.isArray(form.unitIssues)) {
@@ -334,6 +340,9 @@ export function formFromEdition(row: EditionRow): EditorForm {
     selectedDealIds: [...dealIds],
     selectedNewsIds: savedNewsIds,
     topNews,
+    ...(Array.isArray(content.outlinkHeadlines)
+      ? { outlinkHeadlines: recArr(content.outlinkHeadlines) }
+      : {}),
     dealHighlights: recArr(content.dealHighlights),
     ...(Array.isArray(content.unitIssues) ? { unitIssues: content.unitIssues as AxiosUnitIssue[] } : {}),
     ...(Array.isArray(content.monthlyCharts) ? { monthlyCharts: content.monthlyCharts as MonthlyRegionalChart[] } : {}),

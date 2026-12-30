@@ -107,13 +107,37 @@ export function isSlideRenderable(spec: any, slideData: any): boolean {
     }
   }
   const isStaticSlide =
-    ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'devParcel', 'tradingValueAdd', 'hotelOps', 'stackingPlan', 'agenda', 'rentRoll', 'land', 'location'].includes(
+    ['cover', 'closing', 'gallery', 'summary', 'yieldFormula', 'hqOccupancy', 'hqCostCompare', 'devParcel', 'tradingValueAdd', 'hotelOps', 'stackingPlan', 'agenda', 'land', 'location'].includes(
       spec.dataKey,
     ) ||
     String(spec.dataKey || '').startsWith('gallery_') ||
-    String(spec.dataKey || '').startsWith('rentRoll_') ||
     String(spec.dataKey || '').includes('divider') ||
-    ['A06', 'A14', 'A22', 'A23', 'A24', 'A25', 'A26', 'A27', 'A28', 'A29', 'A30'].includes(spec.archetype);
+    ['A06', 'A14', 'A22', 'A23', 'A25', 'A26', 'A27', 'A28', 'A29', 'A30'].includes(spec.archetype);
+  // F-13: Suppress empty rentRoll slide (e.g. owner_occupied 0/6 unconfirmed placeholder rows)
+  // consistently across Preview, PPTX, and PDF so slide counts match 1:1.
+  const isRentRollSlide =
+    spec.dataKey === 'rentRoll' ||
+    String(spec.dataKey || '').startsWith('rentRoll_') ||
+    spec.archetype === 'A24';
+  if (isRentRollSlide && slideData) {
+    const rrRows: unknown[] = Array.isArray(slideData.tableRows)
+      ? slideData.tableRows
+      : Array.isArray(slideData.rows)
+        ? slideData.rows
+        : [];
+    const hasConfirmedValues =
+      Boolean(slideData.hasConfirmedActiveLease) ||
+      slideData.isSummaryOnly === true ||
+      (rrRows.length > 0 &&
+        rrRows.some((r: any) => {
+          const txt = Array.isArray(r) ? r.map((c) => String(c ?? '')).join(' ') : JSON.stringify(r ?? {});
+          return /[1-9][\d,]*\s*(?:만|억)|공실|자가|전세|통합계약|무상/.test(txt) && !/^\s*(?:B?\d+F?)\s*[-—미확인\s]*$/.test(txt);
+        }));
+    const isAllUnconfirmedPlaceholder =
+      Boolean(slideData.allUnconfirmedPlaceholder) ||
+      (slideData.posture === 'owner_occupied' && !hasConfirmedValues);
+    if (isAllUnconfirmedPlaceholder) return false;
+  }
 
   const hasContent =
     slideData &&

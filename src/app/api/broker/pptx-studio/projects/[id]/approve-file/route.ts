@@ -228,7 +228,7 @@ export async function POST(
         releaseTier: docBodyForRender.releaseTier || 'fact_om',
         docno:
           docBodyForRender.docno ??
-          `IM-${String(dealId || 'UNKNOWN').substring(0, 6).toUpperCase()}`,
+          `CREDEAL IM · ${new Date().toISOString().slice(0, 10).replace(/-/g, '.')}`,
         doc: {
           title:
             project.title ||

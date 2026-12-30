@@ -152,7 +152,11 @@ export function formatImPublicTitle(
       /([가-힣0-9]+(?:동(?:\d+가)?|가|리|읍|면))\s+(?:산\s*)?\d{1,4}(?:-\d{1,4})?(?:\s*번지)?(?:\s*외\s*\d+\s*필지)?/g,
       '$1',
     );
-    masked = masked.replace(/\b(?:산\s*)?\d{1,4}-\d{1,4}(?:\s*번지)?\b/g, '');
+    // Do NOT strip ISO/calendar dates like "2019-05-30" (F-09)
+    masked = masked.replace(
+      /(?<![0-9-])(?:산\s*)?\d{1,4}-\d{1,4}(?![0-9-])(?:\s*번지)?/g,
+      '',
+    );
   }
 
   return masked.replace(/\s{2,}/g, ' ').replace(/\(\s*\)/g, '').trim() || trimmed;
@@ -643,9 +647,10 @@ export function stripLotNumberForPublicCopy(raw?: string | null): string {
       /([가-힣0-9]+(?:동|로)\s*\d+가|[가-힣]+(?:동|읍|면|리|대로|번길|로|길))\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?(?:\s*[,/·]\s*(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?)*(?:\s*외\s*\d*\s*필지)?/g,
       '$1',
     )
+    // Do NOT strip ISO/calendar dates like "2019-05-30" or "2019-05" fragments (F-09)
     .replace(
-      /(?<![가-힣0-9.,])(?:산\s*)?\d{1,5}-\d{1,5}(?:\s*번지)?(?!\s*(?:층|평|억|만|원|%|년|월|일|호|대|개월|m|㎡))/g,
-      '',
+      /(?<![가-힣0-9.,-])(?:산\s*)?\d{1,5}-\d{1,5}(?![0-9-])(?:\s*번지)?(?!\s*(?:층|평|억|만|원|%|년|월|일|호|대|개월|m|㎡))/g,
+      (match) => (/^(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])$/.test(match) ? match : ''),
     )
     .replace(/(?<![가-힣0-9])(?:산\s*)?\d{1,5}\s*번지/g, '')
     .replace(/\s{2,}/g, ' ')

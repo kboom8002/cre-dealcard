@@ -173,23 +173,30 @@ export async function POST(req: NextRequest) {
       );
 
     const isV115 = isV115MasterEnsemble(ensemble);
+    // F-14: Trigger supplementation whenever < 3 cards so quarantining a weak single-outlet card
+    // into outlinkHeadlines never strands a weekly/monthly edition at 1 card & 1 bullet.
     const isThinEdition =
-      isV115 && (ensemble.unitIssuesSnapshot?.length ?? 0) < 2;
+      isV115 && (ensemble.unitIssuesSnapshot?.length ?? 0) < 3;
     const supplementalRegionKeys: V10EnsembleRegionKey[] = [];
     if (isThinEdition) {
       const seenRegs = new Set<V10EnsembleRegionKey>([regionKey, "west_gyeonggi"]);
       if (cadence !== "daily") {
-        for (let i = 1; i < preferredRegions.length && supplementalRegionKeys.length < 2; i += 1) {
+        for (let i = 1; i < preferredRegions.length && supplementalRegionKeys.length < 3; i += 1) {
           const rk = normalizeV10EnsembleRegionKey([preferredRegions[i]]);
           if (rk && !seenRegs.has(rk) && rk !== secondaryRegionKey) {
             seenRegs.add(rk);
             supplementalRegionKeys.push(rk);
           }
         }
-      }
-      // Constitution §6: 일간 1기사 미만 권역은 타 자치구가 아닌 서울공통(seoul_all) 검증본으로만 정직 보충
-      const maxSupp = cadence === "daily" ? 1 : 2;
-      if (supplementalRegionKeys.length < maxSupp && !seenRegs.has("seoul_all")) {
+        for (const fallbackRk of ["seoul_all", "gbd", "mapo", "cbd"] as const) {
+          if (supplementalRegionKeys.length >= 3) break;
+          if (!seenRegs.has(fallbackRk) && fallbackRk !== secondaryRegionKey) {
+            seenRegs.add(fallbackRk);
+            supplementalRegionKeys.push(fallbackRk);
+          }
+        }
+      } else if (!seenRegs.has("seoul_all")) {
+        // Constitution §6: 일간 1기사 미만 권역은 타 자치구가 아닌 서울공통(seoul_all) 검증본으로만 정직 보충
         supplementalRegionKeys.push("seoul_all");
       }
     }

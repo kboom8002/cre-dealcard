@@ -201,6 +201,7 @@ export const editionContentV1Schema = z
       })
       .optional(),
     topNews: recordArray.optional(),
+    outlinkHeadlines: z.array(z.record(z.string(), z.unknown())).max(10).optional(),
     unitIssues: z.array(axiosUnitIssueSchema).max(10).optional(),
     monthlyCharts: z.array(monthlyRegionalChartSchema).max(4).optional(),
     monthlyRegion: z.string().max(60).optional(),
@@ -255,6 +256,7 @@ export const editionContentDraftSchema = z
     target_segment: targetSegmentSchema.optional(),
     selected_news_ids: z.array(z.string().max(200)).max(50).optional(),
     topNews: recordArray.max(30).optional(),
+    outlinkHeadlines: z.array(z.record(z.string(), z.unknown())).max(10).optional(),
     unitIssues: z.array(axiosUnitIssueSchema).max(10).optional(),
     monthlyCharts: z.array(monthlyRegionalChartSchema).max(4).optional(),
     monthlyRegion: z.string().max(60).optional(),

@@ -2390,7 +2390,7 @@ export function isSummaryRow(
   const summaryEnRegex = /^(?:Total|Subtotal|Sum)\b/i;
   return row.some(cell => {
     const raw = typeof cell === 'string' ? cell : (cell?.t ?? '');
-    const clean = raw.trim().replace(/\*\*/g, '');
+    const clean = raw.trim().replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1');
     return summaryKeywords.some(k => (
       clean === k ||
       clean.startsWith(k + ' ') ||
@@ -2462,7 +2462,7 @@ export function styledTable(
   if (headRow && headRow.length > 0) {
     tableRows.push(headRow.map((h, cIdx) => {
       const cWidth = colW[cIdx] ?? (w / Math.max(1, headRow.length));
-      const cleanHeader = String(h || '').replace(/\*\*/g, '');
+      const cleanHeader = String(h || '').replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1');
       const fitted = fitTableCell(cleanHeader, cWidth, rh, hfs);
       const align = opt.colAlign ? opt.colAlign[cIdx] : undefined;
       return {
@@ -2486,7 +2486,8 @@ export function styledTable(
     tableRows.push(row.map((cell, cIdx) => {
       const isStr = typeof cell === 'string';
       const rawText = isStr ? cell : cell.t;
-      const cleanText = String(rawText || '').replace(/\*\*/g, '');
+      // F-12: Strip paired markdown bold (**text**) while preserving MOLIT masked jibun (e.g. 내발산동 6**)
+      const cleanText = String(rawText || '').replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1');
       const isBold = isSummary || (isStr ? cIdx === 0 : (cell.b ?? cIdx === 0));
       const color = isStr
         ? (isSummary ? (isDark ? CD.body : C.ink) : (cIdx === 0 ? (isDark ? 'FFFFFF' : C.ink) : cellFg))

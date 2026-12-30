@@ -3836,6 +3836,17 @@ export function MobileIMViewer({
             {(() => {
               const rawSsotDep = (ssotData as Record<string, any> | undefined)?.total_deposit_manwon ??
                 (initialDoc as Record<string, any> | undefined)?.ssot_summary?.total_deposit_manwon;
+              const unconfirmedRowCount = rentRows.filter((r: any) => {
+                const st = String(r.status || "").toLowerCase();
+                if (st === "unconfirmed" || st === "unknown") return true;
+                if (st === "vacant" || st === "self_use" || st === "owner_occupied" || st === "free" || st === "merged_contract") return false;
+                const depRaw = r.depositManwon ?? r.deposit_manwon;
+                const rentRaw = r.monthlyRentManwon ?? r.monthly_rent_manwon;
+                return (depRaw === undefined || depRaw === null || depRaw === "") &&
+                  (rentRaw === undefined || rentRaw === null || rentRaw === "") &&
+                  st !== "jeonse";
+              }).length;
+              const confirmedRowCount = Math.max(0, rentRows.length - unconfirmedRowCount);
               const hasConfirmedTotalDep =
                 (rawSsotDep !== undefined && rawSsotDep !== null && rawSsotDep !== "" && Number.isFinite(Number(rawSsotDep))) ||
                 (rentRows.length > 0 &&
@@ -3848,15 +3859,24 @@ export function MobileIMViewer({
                 rawSsotDep !== undefined && rawSsotDep !== null && rawSsotDep !== ""
                   ? Number(rawSsotDep)
                   : Number(leasedRentRollSummary?.sums.depositManwon ?? basicDoc.facts.rent.depositTotalManwon ?? 0) || 0;
-              const totalDepLabel = !hasConfirmedTotalDep
-                ? "미확인"
-                : totalDepManwonVal === 0
-                ? "0\u00A0원"
-                : fmtSectionMan(totalDepManwonVal);
+              const memoDepHint =
+                ((initialDoc as Record<string, any> | undefined)?.body?.memo_deposit_hint?.label as string | undefined) ||
+                "";
+              // F-02 & F-04: Never show "0원" as building-wide total deposit when unconfirmed rows exist
+              const totalDepLabel =
+                unconfirmedRowCount > 0 && totalDepManwonVal === 0
+                  ? memoDepHint || `미확인 (확인 ${confirmedRowCount}/${rentRows.length}호실)`
+                  : !hasConfirmedTotalDep
+                    ? memoDepHint || "미확인"
+                    : unconfirmedRowCount > 0
+                      ? `${fmtSectionMan(totalDepManwonVal)} (${confirmedRowCount}/${rentRows.length}호실 확인 · 미확인 제외)`
+                      : totalDepManwonVal === 0
+                        ? "0\u00A0원"
+                        : fmtSectionMan(totalDepManwonVal);
               return (
-                <div className="flex justify-between text-base" data-testid="mobile-im-deposit-summary-row">
+                <div className="flex justify-between gap-2 text-base" data-testid="mobile-im-deposit-summary-row">
                   <span className="text-[#334155]">임대보증금 총액</span>
-                  <strong className="text-[#0F172A] tabular-nums whitespace-nowrap">{totalDepLabel}</strong>
+                  <strong className="text-[#0F172A] tabular-nums text-right break-keep">{totalDepLabel}</strong>
                 </div>
               );
             })()}

@@ -39,6 +39,8 @@ export function ContactGateModal({
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   const showConfirmationState = isSubmitted || Boolean(initialConfirmed);
   void onSuccess;
@@ -52,16 +54,23 @@ export function ContactGateModal({
 
     const raf = window.requestAnimationFrame(() => {
       if (!dialogRef.current) return;
-      const firstInput = dialogRef.current.querySelector<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]), [href], textarea:not([disabled])'
-      );
+      // F-19: Never steal focus if user already focused an element inside the dialog,
+      // and always prioritize text inputs over the top-right 닫기 button.
+      if (dialogRef.current.contains(document.activeElement)) return;
+      const firstInput =
+        dialogRef.current.querySelector<HTMLElement>(
+          'input:not([disabled]):not([type="hidden"]), textarea:not([disabled])'
+        ) ||
+        dialogRef.current.querySelector<HTMLElement>(
+          'button:not([disabled]), [href]'
+        );
       (firstInput || closeBtnRef.current)?.focus?.();
     });
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === "Tab" && dialogRef.current) {
@@ -88,7 +97,7 @@ export function ContactGateModal({
       window.removeEventListener("keydown", handleKeyDown);
       previousFocusRef.current?.focus?.();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

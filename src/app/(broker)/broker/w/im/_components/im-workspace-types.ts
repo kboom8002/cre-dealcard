@@ -1465,6 +1465,7 @@ export function buildBasicImSlides(params: {
   expectedYieldPct?: number;
   expectedRentRollLength?: number;
   compCount?: number;
+  compLocations?: string[];
   gfaSqm: string;
   completionDate: string;
   rentRollLength: number;
@@ -1493,6 +1494,7 @@ export function buildBasicImSlides(params: {
     expectedYieldPct = 0,
     expectedRentRollLength = 0,
     compCount = 0,
+    compLocations = [],
     gfaSqm,
     completionDate,
     rentRollLength,
@@ -1553,7 +1555,9 @@ export function buildBasicImSlides(params: {
   const formatSqmComma = (rawSqm: string): string => {
     const clean = String(rawSqm || "").replace(/,/g, "").trim();
     const num = Number(clean);
-    return Number.isFinite(num) && num > 0 ? `${num.toLocaleString("ko-KR")}㎡` : "";
+    return Number.isFinite(num) && num > 0
+      ? `${num.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
+      : "";
   };
   const formattedSlideGfa = formatSqmComma(gfaSqm);
   const formattedSlideLand = formatSqmComma(landAreaSqm);
@@ -1704,7 +1708,20 @@ export function buildBasicImSlides(params: {
             id: "08",
             unitId: "im-unit-comps",
             title: "인근 실거래 비교",
-            summary: `${address.split(" ").slice(1, 3).join(" ") || "인근"} 실거래 ${compCount}건 비교`,
+            summary: (() => {
+              const parts = address.split(" ").filter(Boolean);
+              const gu = parts.find((p) => /구$/.test(p)) || parts[1] || "";
+              const dong = parts.find((p) => /동\d*가?$/.test(p)) || parts[2] || "";
+              const validLocs = (compLocations || []).filter((l) => Boolean(l && l.trim()));
+              const hasOtherDong =
+                Boolean(dong) &&
+                validLocs.length > 0 &&
+                validLocs.some((l) => !l.includes(dong));
+              if (hasOtherDong && gu) {
+                return `${dong} 인근 ${gu} 실거래 ${compCount}건 비교`;
+              }
+              return `${[gu, dong].filter(Boolean).join(" ") || "인근"} 실거래 ${compCount}건 비교`;
+            })(),
             metric:
               askingPriceManwon > 0
                 ? `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`

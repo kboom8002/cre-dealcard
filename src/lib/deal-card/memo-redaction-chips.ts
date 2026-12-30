@@ -133,13 +133,17 @@ export function extractMemoRedactionChips(
     }
   }
 
-  // 5. Explicit owner/landlord contact person names adjacent to role keywords (e.g. "소유주 한원장 010-...")
-  const OWNER_NAME_RE = /(?:주인|소유주|건물주|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)\s*(?:01[016789]|02|0[3-6][1-5])/g;
+  // 5. Explicit owner/landlord contact person names adjacent to role keywords (e.g. "소유주 한원장 010-...", "소유주 김회장 / 02-555-0177")
+  const OWNER_NAME_RE =
+    /(?:주인|소유주|건물주|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:]|01[016789]|02|0[3-6][1-5]|$|\n))/g;
   while ((m = OWNER_NAME_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").replace(/님$/, "").trim();
-    if (nameTok.length >= 2) pushChip("phone", nameTok);
+    if (nameTok.length >= 2 && !/^(?:비공개|연락처|전화|번호|정보|메모|조건|사항)$/.test(nameTok)) {
+      pushChip("phone", nameTok);
+    }
   }
-  const OWNER_BEFORE_ROLE_RE = /([가-힣]{2,4}(?:원장|회장|대표|사장))\s*(?:01[016789]|02|0[3-6][1-5])/g;
+  const OWNER_BEFORE_ROLE_RE =
+    /([가-힣]{2,4}(?:원장|회장|대표|사장))\s*(?:[/·,(:]\s*)?(?:01[016789]|02|0[3-6][1-5])/g;
   while ((m = OWNER_BEFORE_ROLE_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").trim();
     if (nameTok.length >= 2) pushChip("phone", nameTok);

@@ -301,7 +301,7 @@ export function EditionAirtableList({
 
                 {/* Col 2: 한 줄 제목 + 구성 완성도 칩 */}
                 <div className="col-span-6 min-w-0 space-y-1">
-                  <p className="text-sm font-extrabold text-slate-900 truncate">
+                  <p className="text-sm font-extrabold text-slate-900 whitespace-normal break-keep leading-snug">
                     {ed.title?.trim() || `(${meta.shortLabel} 제목 미입력)`}
                   </p>
                   <div className="flex flex-wrap items-center gap-1">

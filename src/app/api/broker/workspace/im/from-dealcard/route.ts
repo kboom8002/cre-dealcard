@@ -20,7 +20,7 @@ import { deriveSecondaryParcelPnu } from "@/lib/external/vworld-pnu-centroid";
 import { resolveAddress } from "@/lib/external/address-resolver";
 import { fetchBuildingRegister } from "@/lib/external/building-register-api";
 import { fetchLandUsePlan } from "@/lib/external/land-use-api";
-import { extractMemoExactAddressAndPrice } from "@/lib/deal-card/memo-pairing";
+import { extractMemoExactAddressAndPrice, extractMemoStructuredFacts } from "@/lib/deal-card/memo-pairing";
 import { extractSellerContactFromMemo } from "@/lib/deal-card/seller-contact";
 import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
@@ -185,6 +185,7 @@ export async function POST(req: NextRequest) {
     .map((s) => String(s || "").trim())
     .find(Boolean) || "";
   const memoExtracted = memoText.trim() ? extractMemoExactAddressAndPrice(memoText) : {};
+  const memoStructuredFacts = memoText.trim() ? extractMemoStructuredFacts(memoText) : {};
   const memoLeases = parseFloorLeasesFromMemo(memoText);
   const [{ data: brokerProfileRow }, { data: userProfileRow }] = await Promise.all([
     supabase.from("broker_profiles").select("phone").eq("user_id", userId).maybeSingle(),
@@ -824,6 +825,17 @@ export async function POST(req: NextRequest) {
     axiosHighlights,
     photoNames: [],
     rentRoll: rentRollScaffold,
+    ...(memoStructuredFacts.estimatedDepositManwon && memoStructuredFacts.estimatedDepositManwon > 0
+      ? {
+          memoDepositHint: {
+            manwon: memoStructuredFacts.estimatedDepositManwon,
+            label: `${memoStructuredFacts.depositSummaryLabel || `현 보증금 약 ${Math.round(memoStructuredFacts.estimatedDepositManwon).toLocaleString("ko-KR")}만 원(확인 중)`} · 반환 및 정산 조건 확인 중`,
+          },
+        }
+      : {}),
+    ...(memoStructuredFacts.estimatedMonthlyMgmtFeeManwon && memoStructuredFacts.estimatedMonthlyMgmtFeeManwon > 0
+      ? { estimatedMonthlyMgmtFeeManwon: memoStructuredFacts.estimatedMonthlyMgmtFeeManwon }
+      : {}),
     sourceDealCardId: dealcardWs.id,
     isSample: false,
   };

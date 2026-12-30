@@ -1,0 +1,2044 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>크리딜 3인 통합 클릭스루 점검 가이드 v2 (이상은 · 이상덕 · 서교석)</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --soft: #f8fafc;
+      --warm-soft: #fbf7ee;
+      --warm-line: #e6d5b2;
+      --warm-ink: #6b480f;
+      --notice-bg: #fffbeb;
+      --notice-line: #f59e0b;
+      --notice-ink: #78350f;
+      --ink: #0f172a;
+      --ink-sub: #334155;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --line-soft: #e2e8f0;
+      --navy: #0f172a;
+      --accent: #1d4ed8;
+      --accent-dark: #1e40af;
+      --accent-soft: #eff6ff;
+      --ok: #047857;
+      --ok-soft: #ecfdf5;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --bad: #b91c1c;
+      --bad-soft: #fef2f2;
+      --radius: 16px;
+      --font-base: 16px;
+    }
+    body.large-font { --font-base: 19.5px; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    html, body { overflow-x: hidden; }
+    body {
+      margin: 0;
+      padding: 0 0 calc(88px + env(safe-area-inset-bottom, 0px));
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: var(--font-base);
+      line-height: 1.62;
+      word-break: keep-all;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Opaque sticky topbar (iOS safe-area & zero bleed) */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #ffffff;
+      border-bottom: 1px solid var(--line);
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+    }
+    .topbar-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 190px;
+      flex: 1;
+    }
+    .progress-track {
+      flex: 1;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+    .progress-text {
+      font-size: 0.86em;
+      font-weight: 800;
+      color: var(--ink);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .top-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .font-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.84em;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .font-btn[aria-pressed="true"] {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 18px 14px 36px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(140deg, #0f172a 0%, #172554 100%);
+      color: #ffffff;
+      border-radius: 20px;
+      padding: 26px 22px 22px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+    }
+    .eyebrow {
+      display: inline-block;
+      background: rgba(59, 130, 246, 0.24);
+      border: 1px solid rgba(147, 197, 253, 0.5);
+      color: #dbeafe;
+      font-size: 0.8em;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 1.46em;
+      line-height: 1.34;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: #e2e8f0;
+      font-size: 0.95em;
+    }
+    .hero-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .hero-pillar {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.84em;
+      line-height: 1.48;
+      color: #e2e8f0;
+    }
+    .hero-pillar strong {
+      display: block;
+      color: #fde68a;
+      font-size: 0.95em;
+      margin-bottom: 2px;
+    }
+    .safe-note {
+      margin-top: 12px;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(110, 231, 183, 0.45);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 0.86em;
+      font-weight: 600;
+      color: #d1fae5;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    /* Fresh-build 10-second notice */
+    .notice-card {
+      background: var(--notice-bg);
+      border: 1.5px solid var(--notice-line);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      color: var(--notice-ink);
+      box-shadow: 0 2px 8px rgba(180, 83, 9, 0.08);
+    }
+    .notice-card h2 {
+      margin: 0 0 8px;
+      font-size: 1.05em;
+      font-weight: 900;
+      color: var(--notice-ink);
+    }
+    .notice-card ul {
+      margin: 0;
+      padding-left: 19px;
+      font-size: 0.91em;
+      line-height: 1.58;
+    }
+    .notice-card li { margin-bottom: 4px; }
+    .notice-card li:last-child { margin-bottom: 0; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      scroll-margin-top: 74px;
+    }
+    .card h2 {
+      margin: 0 0 6px;
+      font-size: 1.18em;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+    .lead {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 0.92em;
+    }
+
+    /* Tester selector & role focus banner */
+    .tester-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .tester-btn {
+      min-height: 60px;
+      border-radius: 12px;
+      border: 1.5px solid var(--line);
+      background: var(--soft);
+      color: var(--ink);
+      padding: 10px 12px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .tester-btn strong { display: block; font-size: 0.98em; font-weight: 800; }
+    .tester-btn span { display: block; font-size: 0.8em; color: var(--muted); margin-top: 2px; }
+    .tester-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #1e3a8a;
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .tester-btn.active span { color: #1d4ed8; font-weight: 700; }
+
+    .role-brief {
+      display: none;
+      margin-top: 12px;
+      padding: 14px 15px;
+      border-radius: 13px;
+      background: var(--warm-soft);
+      border: 1px solid var(--warm-line);
+      color: var(--ink);
+    }
+    .role-brief.visible { display: block; }
+    .role-brief-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .role-brief-head strong {
+      font-size: 0.96em;
+      color: var(--warm-ink);
+    }
+    .role-brief ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88em;
+      color: var(--ink-sub);
+    }
+    .role-brief li { margin-bottom: 3px; }
+    .role-brief-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .filter-chip {
+      min-height: 44px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--warm-line);
+      background: #ffffff;
+      color: var(--warm-ink);
+      font-family: inherit;
+      font-size: 0.84em;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .filter-chip.active {
+      background: var(--warm-ink);
+      border-color: var(--warm-ink);
+      color: #ffffff;
+    }
+
+    .flow-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .flow-chip {
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--soft);
+      border: 1px solid var(--line);
+      color: var(--ink-sub);
+      font-size: 0.82em;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .flow-chip:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    /* 3-Posture Real-Listing Test Kit Tabs */
+    .kit-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .kit-tab {
+      min-height: 54px;
+      border-radius: 12px;
+      border: 1.5px solid var(--line);
+      background: var(--soft);
+      color: var(--ink);
+      padding: 8px 10px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+    .kit-tab strong { display: block; font-size: 0.9em; font-weight: 800; }
+    .kit-tab span { display: block; font-size: 0.78em; color: var(--muted); margin-top: 2px; }
+    .kit-tab[aria-selected="true"] {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+    .kit-tab[aria-selected="true"] span { color: #cbd5e1; }
+    .kit-panel { display: none; }
+    .kit-panel.active { display: block; }
+
+    .kit-box {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kit-meta {
+      font-size: 0.9em;
+      color: var(--ink-sub);
+      margin: 0 0 10px;
+      line-height: 1.58;
+    }
+    .kit-check-hint {
+      margin: 8px 0 0;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      font-size: 0.84em;
+      color: #1e3a8a;
+    }
+
+    /* Collapsible 2x Retina Visual Preview Showcase */
+    details.visual-tour {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    details.visual-tour > summary {
+      list-style: none;
+      cursor: pointer;
+      min-height: 56px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1em;
+    }
+    details.visual-tour > summary::-webkit-details-marker { display: none; }
+    .summary-hint {
+      font-size: 0.82em;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      padding: 5px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .tour-body {
+      padding: 0 18px 18px;
+      border-top: 1px solid var(--line-soft);
+    }
+    .space-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 14px 0 12px;
+    }
+    .space-tab {
+      min-height: 44px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 0.84em;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .space-tab[aria-selected="true"] {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+    .space-panel { display: none; }
+    .space-panel.active { display: block; }
+    .space-caption {
+      margin: 0 0 10px;
+      font-size: 0.9em;
+      color: var(--ink-sub);
+    }
+    .shot-btn {
+      position: relative;
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #e2e8f0;
+      cursor: zoom-in;
+      text-align: left;
+    }
+    .shot-btn img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .zoom-chip {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #ffffff;
+      font-size: 0.76em;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .dual-shot-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .mobile-shot-box {
+      max-width: 320px;
+      margin: 0 auto;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.9em;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .btn-dark {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #ffffff;
+    }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-light-hero {
+      background: #ffffff;
+      border-color: #ffffff;
+      color: var(--navy);
+      font-weight: 800;
+    }
+    .btn-ghost-hero {
+      background: transparent;
+      border-color: rgba(255, 255, 255, 0.36);
+      color: #ffffff;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line-soft);
+      margin-bottom: 14px;
+    }
+    .section-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      font-size: 0.8em;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+    .open-link {
+      min-height: 44px;
+      padding: 6px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      font-size: 0.85em;
+      font-weight: 800;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .check-item {
+      border: 1px solid var(--line-soft);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      background: #fcfdff;
+    }
+    .check-item:last-child { margin-bottom: 0; }
+    .check-item.is-priority {
+      border-color: #93c5fd;
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .check-item.status-pass { border-color: #6ee7b7; background: #f0fdf4; }
+    .check-item.status-warn { border-color: #fcd34d; background: #fffbeb; }
+    .check-item.status-fail { border-color: #fca5a5; background: #fef2f2; }
+    .check-title {
+      font-size: 0.98em;
+      font-weight: 800;
+      color: var(--ink);
+      margin: 0 0 6px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .check-code {
+      display: inline-block;
+      font-size: 0.78em;
+      font-weight: 800;
+      color: var(--accent-dark);
+      background: var(--accent-soft);
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    .priority-pill {
+      display: inline-block;
+      font-size: 0.74em;
+      font-weight: 800;
+      color: var(--warm-ink);
+      background: var(--warm-soft);
+      border: 1px solid var(--warm-line);
+      border-radius: 999px;
+      padding: 1px 8px;
+    }
+    .new-pill {
+      display: inline-block;
+      font-size: 0.74em;
+      font-weight: 800;
+      color: #065f46;
+      background: #d1fae5;
+      border-radius: 999px;
+      padding: 1px 8px;
+    }
+    .guide-lines {
+      margin: 0 0 10px;
+      padding: 0;
+      list-style: none;
+      font-size: 0.9em;
+      color: var(--ink-sub);
+    }
+    .guide-lines li { margin-bottom: 4px; }
+    .guide-lines b { color: var(--ink); }
+
+    .verdict-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .vbtn {
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 0.88em;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .vbtn.pass.active { background: var(--ok); border-color: var(--ok); color: #ffffff; }
+    .vbtn.warn.active { background: var(--warn); border-color: var(--warn); color: #ffffff; }
+    .vbtn.fail.active { background: var(--bad); border-color: var(--bad); color: #ffffff; }
+    .note-input {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 0.9em;
+    }
+    .note-input::placeholder { color: #64748b; }
+    .symptom-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .sym-chip {
+      min-height: 44px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-sub);
+      font-family: inherit;
+      font-size: 0.82em;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sym-chip.active {
+      background: #1e293b;
+      border-color: #1e293b;
+      color: #ffffff;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 8px 0 14px;
+    }
+    .choice-btn {
+      min-height: 48px;
+      border: 1.5px solid var(--line);
+      background: var(--soft);
+      border-radius: 12px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 0.88em;
+      font-weight: 800;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .choice-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .rating-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .rating-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--soft);
+      border: 1px solid var(--line-soft);
+      border-radius: 12px;
+    }
+    .rating-label { font-size: 0.92em; font-weight: 800; color: var(--ink); }
+    .stars { display: flex; gap: 4px; }
+    .star-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: #64748b;
+      font-size: 1em;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .star-btn.on {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #b45309;
+    }
+    .result-pre {
+      width: 100%;
+      min-height: 160px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--soft);
+      color: var(--ink);
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82em;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    /* Presentation Lightbox v2 (96vw + 1x/1.5x/2x + wheel/drag + ←/→ + Esc) */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.95);
+      padding: 12px 16px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox-bar {
+      max-width: 96vw;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      color: #f8fafc;
+    }
+    .lightbox-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .lb-counter {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.25);
+      border: 1px solid rgba(147, 197, 253, 0.55);
+      color: #dbeafe;
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .lightbox-title { font-weight: 800; font-size: 0.95rem; color: #f8fafc; }
+    .lb-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .lb-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.84rem;
+      padding: 0 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .lb-btn:hover { background: #334155; }
+    .lb-btn.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .lightbox-stage {
+      flex: 1;
+      max-width: 96vw;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.6);
+      touch-action: none;
+    }
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: calc(100vh - 140px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #ffffff;
+      transform-origin: center center;
+      transition: transform 0.14s ease-out;
+      user-select: none;
+      -webkit-user-drag: none;
+      cursor: zoom-in;
+    }
+    .lightbox-stage.is-zoomed img { cursor: grab; transition: none; }
+    .lightbox-stage.is-dragging img { cursor: grabbing; }
+    .lightbox-foot {
+      max-width: 96vw;
+      width: 100%;
+      margin: 0 auto;
+      text-align: center;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    .toast {
+      position: fixed;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.88em;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.25);
+      z-index: 130;
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { display: block; }
+    .footer-note {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82em;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 720px) {
+      .hero-pillars { grid-template-columns: 1fr; }
+      .tester-grid { grid-template-columns: 1fr; }
+      .kit-tabs { grid-template-columns: 1fr; }
+      .dual-shot-grid { grid-template-columns: 1fr; }
+      .choice-grid { grid-template-columns: 1fr; }
+      .hero { padding: 20px 16px; }
+      .card { padding: 18px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <div class="progress-wrap">
+        <span class="progress-text" id="progressText">진행 0 / 20</span>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+        <span class="progress-text" id="summaryText">좋음 0 · 다듬기 0 · 오류 0</span>
+      </div>
+      <div class="top-btn-row">
+        <button type="button" class="font-btn" id="fontToggle" aria-pressed="false">글자 크게</button>
+        <button type="button" class="font-btn" id="resetBtn">초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <header class="hero">
+      <span class="eyebrow">크리딜 3인 통합 클릭스루 점검서 v2.0 (12/30 전면 개선판) · 약 15분</span>
+      <h1>임대수익형 · 사옥형 · 신축부지까지 실제 매물 3종으로 한 번에 점검합니다</h1>
+      <p>지난 7일간 세 분이 찾아 주신 현장 의견을 반영해 <strong>금액·수익률 표기 원칙, 사옥형 미확인 층 정직 표시, 공개 범위 5면 일치, 부동산뉴스 기사 채움</strong>까지 모두 정비했습니다. 이 안내서를 옆(또는 휴대폰)에 두고 <strong>크리딜(credeal.net)</strong>을 순서대로 눌러 봐 주세요.</p>
+      <div class="hero-pillars">
+        <div class="hero-pillar">
+          <strong>3가지 매물 유형 완벽 검증</strong>
+          임대수익형(렌트프리·통합계약), 사옥형(전층 명도·미확인 임대차), 소형 신축부지(1억 미만 금액 표기)를 한 권에 담았습니다.
+        </div>
+        <div class="hero-pillar">
+          <strong>과장 없는 정직한 수치·문구</strong>
+          확인되지 않은 층을 만실로 적지 않고, 1억 미만 금액은 만 원 단위로, 수익률은 ‘실투자 수익률’ 단일 명칭으로 맞췄습니다.
+        </div>
+        <div class="hero-pillar">
+          <strong>공개 경계 5면 일치</strong>
+          딜카드·미리보기·고객용 웹 제안서·발표자료(PPTX·PDF)가 같은 기준을 써서 ‘동까지만 비공개’ 전환 시 지번·사진·지적도가 함께 닫힙니다.
+        </div>
+      </div>
+      <div class="safe-note">안심 안내: 점검 중 외부 고객에게 실제 이메일이나 카카오톡이 자동 발송되지 않습니다. 링크 열람 시험은 본인 카카오톡(‘나와의 채팅’) 또는 새 시크릿 창에서 안심하고 진행해 주세요.</div>
+      <div class="hero-actions">
+        <a class="btn btn-light-hero" href="https://www.credeal.net/broker" target="_blank" rel="noopener noreferrer">크리딜 바로 열기 ↗</a>
+        <a class="btn btn-ghost-hero" href="https://www.credeal.net/uat/credeal-uat10-intro-guide.html" target="_blank" rel="noopener noreferrer">전체 소개 안내서 보기 ↗</a>
+      </div>
+    </header>
+
+    <!-- 0. 12/30 개선본 올바르게 여는 법 (10초 확인) -->
+    <section class="notice-card" aria-label="시작 전 10초 확인">
+      <h2>시작 전 10초 확인 — 12월 30일 개선본 올바르게 여는 법</h2>
+      <ul>
+        <li><strong>기존 저장본 대신 새로 열어 주세요:</strong> 12월 30일 오후 이전에 만들어 둔 딜카드·제안서·뉴스 초안에는 예전 문구가 그대로 남아 있을 수 있습니다. 이번 점검에서는 <strong>[새 딜카드 만들기]</strong>, 제안서 <strong>[다시 만들기 / 다시 올리기]</strong>, 부동산뉴스 <strong>[전체 초안 쓰기]</strong>로 새로 확인해 주세요.</li>
+        <li><strong>로그인 계정은 평소 쓰시던 계정 그대로:</strong> 법정 사무소 필수 5항목이 이미 완료되어 있으니, 별도로 계정을 바꾸실 필요 없이 현재 로그인된 계정으로 바로 진행하시면 됩니다.</li>
+        <li><strong>기존 실매물 자료는 안전합니다:</strong> 점검용으로 새로 만든 임시 항목만 삭제해 주시고, 이전에 작성해 두신 실매물 카드·제안서는 그대로 두시면 됩니다.</li>
+      </ul>
+    </section>
+
+    <!-- 1. 테스터 선택 & 역할별 맞춤 포커스 -->
+    <section class="card">
+      <h2>1. 점검하는 분을 먼저 선택해 주세요</h2>
+      <p class="lead">성함을 누르면 지난 7일 작업에 맞춘 재확인 중점 항목이 자동 표시되고, 점검 기록은 이 브라우저에 안전하게 자동 저장됩니다.</p>
+      <div class="tester-grid" id="testerGrid">
+        <button type="button" class="tester-btn" data-tester="서교석">
+          <strong>서교석 테스터</strong>
+          <span>사옥형 · 실매물 발송성 · 주간뉴스 점검</span>
+        </button>
+        <button type="button" class="tester-btn" data-tester="이상덕">
+          <strong>이상덕 테스터</strong>
+          <span>임대형 정밀 검산 · 공개 경계 · UX 점검</span>
+        </button>
+        <button type="button" class="tester-btn" data-tester="이상은">
+          <strong>이상은 테스터</strong>
+          <span>총괄 · 3종 매물 마감 · 일관성 점검</span>
+        </button>
+      </div>
+
+      <div id="roleBriefBox" class="role-brief" aria-live="polite"></div>
+
+      <div class="flow-bar">
+        <a class="flow-chip" href="#sec-kits">키트 A·B·C</a>
+        <a class="flow-chip" href="#sec-ux">① 홈·큰 글씨</a>
+        <a class="flow-chip" href="#sec-dc">② 딜카드</a>
+        <a class="flow-chip" href="#sec-im">③ 제안서(IM)</a>
+        <a class="flow-chip" href="#sec-nl">④ 부동산뉴스</a>
+        <a class="flow-chip" href="#sec-inbox">⑤ 고객 소통</a>
+        <a class="flow-chip" href="#sec-trends">⑥ 시장동향</a>
+        <a class="flow-chip" href="#sec-submit">⑦ 총평·전달</a>
+      </div>
+    </section>
+
+    <!-- 1.5 접이식 2x Retina 실제 화면 미리보기 -->
+    <details class="visual-tour" id="visualTour">
+      <summary>
+        <span>시작 전 30초 화면 둘러보기 (실제 고해상도 화면 7장 · 눌러서 확대)</span>
+        <span class="summary-hint">화면 미리보기 열기 ▾</span>
+      </summary>
+      <div class="tour-body">
+        <div class="space-tabs" role="tablist" aria-label="크리딜 주요 화면 미리보기">
+          <button class="space-tab" type="button" role="tab" data-tab="home" aria-selected="true">홈 (4대 업무)</button>
+          <button class="space-tab" type="button" role="tab" data-tab="dealcards" aria-selected="false">딜카드</button>
+          <button class="space-tab" type="button" role="tab" data-tab="im" aria-selected="false">제안서(IM)</button>
+          <button class="space-tab" type="button" role="tab" data-tab="newsletter" aria-selected="false">부동산뉴스</button>
+          <button class="space-tab" type="button" role="tab" data-tab="inbox-trends" aria-selected="false">고객 소통·시장동향</button>
+          <button class="space-tab" type="button" role="tab" data-tab="mobile" aria-selected="false">모바일 화면</button>
+        </div>
+
+        <div class="space-panel active" data-panel="home">
+          <p class="space-caption">로그인 직후 <strong>부동산뉴스 · 딜카드 · 제안서(IM) · 고객 소통</strong> 4개 업무 카드와 하단 1줄 진행 바만 단정하게 표시됩니다.</p>
+          <button class="shot-btn" type="button" data-caption="크리딜 홈 화면 — 4대 업무 카드와 상단 글자 크기 조절(가- / 표준 / 가+)">
+            <img data-rel="/uat/assets/uat-10/01-home-desktop.webp?v=2x5" src="/uat/assets/uat-10/01-home-desktop.webp?v=2x5" alt="크리딜 홈 화면 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="dealcards">
+          <p class="space-caption">왼쪽에 거친 메모를 넣으면 연락처·지번·건물명이 <strong>자동 가림</strong>으로 분리되고, 오른쪽 미리보기가 실제 고객 화면과 똑같이 표시됩니다.</p>
+          <button class="shot-btn" type="button" data-caption="딜카드 작업실 — 원본 메모 자동 가림 칩과 우측 카톡·고객 화면 미리보기">
+            <img data-rel="/uat/assets/uat-10/02-dealcards-desktop.webp?v=2x5" src="/uat/assets/uat-10/02-dealcards-desktop.webp?v=2x5" alt="딜카드 작업실 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="im">
+          <p class="space-caption"><strong>주소 · 임대 · 장점 · 사진</strong> 4줄 접이식 편집과 <strong>공개: 상세 ▾</strong> 설정으로 모바일 웹 제안서와 발표자료(PPTX·PDF)를 함께 만듭니다.</p>
+          <button class="shot-btn" type="button" data-caption="제안서(IM) 작업실 — 4줄 접이식 편집, 공개 범위 설정, 실투자 수익률(렌트프리 반영 병기)">
+            <img data-rel="/uat/assets/uat-10/03-im-workspace-desktop.webp?v=2x5" src="/uat/assets/uat-10/03-im-workspace-desktop.webp?v=2x5" alt="제안서 작업실 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="newsletter">
+          <p class="space-caption">최상단 <strong>표지 제목</strong>과 <strong>전체 초안 쓰기</strong>로 권역 브리핑을 구성하고, 오른쪽 고객 화면 미리보기를 눌러 제목·한 줄 부제·본문을 바로 다듬습니다.</p>
+          <button class="shot-btn" type="button" data-caption="부동산뉴스 작업실 — 표지 제목, 전체 초안 쓰기, 우측 고객 화면 미리보기">
+            <img data-rel="/uat/assets/uat-10/04-newsletter-desktop.webp?v=2x5" src="/uat/assets/uat-10/04-newsletter-desktop.webp?v=2x5" alt="부동산뉴스 작업실 미리보기" />
+            <span class="zoom-chip">눌러서 크게 보기</span>
+          </button>
+        </div>
+
+        <div class="space-panel" data-panel="inbox-trends">
+          <p class="space-caption">상세자료 요청을 <strong>10초 취소 안전망</strong>과 함께 승인하고, 작업실 우측 <strong>[시장동향] 서랍</strong>에서 확정 30일 실거래 카드를 바로 넣습니다.</p>
+          <div class="dual-shot-grid">
+            <button class="shot-btn" type="button" data-caption="고객 소통 — 실명 열람 승인 버튼과 익명 열람 구분, 상담 메모">
+              <img data-rel="/uat/assets/uat-10/05-inbox-desktop.webp?v=2x5" src="/uat/assets/uat-10/05-inbox-desktop.webp?v=2x5" alt="고객 소통 화면 미리보기" />
+              <span class="zoom-chip">확대</span>
+            </button>
+            <button class="shot-btn" type="button" data-caption="우측 시장동향 서랍 — 확정 30일 실거래·임대·금리 수치와 원클릭 [넣기]">
+              <img data-rel="/uat/assets/uat-10/06-trends-desktop.webp?v=2x5" src="/uat/assets/uat-10/06-trends-desktop.webp?v=2x5" alt="시장동향 서랍 미리보기" />
+              <span class="zoom-chip">확대</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="space-panel" data-panel="mobile">
+          <p class="space-caption">스마트폰(폭 390px) 및 <strong>아주 크게</strong> 글자 모드에서도 가로 잘림 없이 위아래 한 방향으로 편하게 조작됩니다.</p>
+          <div class="mobile-shot-box">
+            <button class="shot-btn" type="button" data-caption="모바일 홈 화면 (390×844) — 큰 글씨 조절과 한 손 터치 동선">
+              <img data-rel="/uat/assets/uat-10/07-home-mobile.webp?v=2x5" src="/uat/assets/uat-10/07-home-mobile.webp?v=2x5" alt="모바일 홈 화면 미리보기" />
+              <span class="zoom-chip">크게 보기</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- 2. 3종 매물 검증 키트 (임대수익형 · 사옥형 · 신축부지) -->
+    <section class="card" id="sec-kits">
+      <h2>2. 검증용 실전 매물 키트 3종 (복사 버튼 한 번으로 붙여넣기)</h2>
+      <p class="lead">유형별 탭을 눌러 원하는 매물 메모를 복사하세요. 이상덕 테스터님은 <strong>키트 A</strong>, 서교석 테스터님은 <strong>키트 B</strong>를 먼저 확인해 주시면 지난 7일 개선 사항을 가장 정확히 체감하실 수 있습니다.</p>
+
+      <div class="kit-tabs" role="tablist" aria-label="매물 유형별 검증 키트">
+        <button type="button" class="kit-tab" role="tab" data-kit="A" aria-selected="true">
+          <strong>키트 A · 임대수익형</strong>
+          <span>동교동 더파크빌딩 (77억)</span>
+        </button>
+        <button type="button" class="kit-tab" role="tab" data-kit="B" aria-selected="false">
+          <strong>키트 B · 사옥형 전층 명도</strong>
+          <span>마곡동 하이테크타워 (120억)</span>
+        </button>
+        <button type="button" class="kit-tab" role="tab" data-kit="C" aria-selected="false">
+          <strong>키트 C · 소형 신축·개발부지</strong>
+          <span>송파구 방이구옥빌딩 (28억)</span>
+        </button>
+      </div>
+
+      <div class="kit-panel active" data-kit-panel="A">
+        <div class="kit-box">
+          <p class="kit-meta">
+            <strong>동교동 더파크빌딩</strong> · 서울시 마포구 동교동 189-6 · 매매 희망가 <strong>77억 원</strong><br />
+            대지 137.20㎡ (41.50평) / 연면적 426.11㎡ (128.90평) · 보증금 <strong>2억 2,000만 원</strong> · 월 임대료 합계 <strong>1,817만 원</strong> (6개 호실·5계약, B1·B2 통합계약, 2F 연 1개월 렌트프리)
+          </p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="copyMemoABtn">임대수익형 메모 복사</button>
+            <button type="button" class="btn" id="copyTsvBtn">층별 임대현황 표 복사</button>
+            <button type="button" class="btn" id="copyRfNoteBtn">렌트프리 비고 복사</button>
+          </div>
+          <p class="kit-check-hint"><strong>기대 검산 기준:</strong> 총수익률 2.83% · 실투자 수익률 2.91% · 렌트프리 반영 시 2.87% (월세 합계 1,817만 원 이중 합산 없음, B2F 통합계약 0원 보존)</p>
+        </div>
+      </div>
+
+      <div class="kit-panel" data-kit-panel="B">
+        <div class="kit-box">
+          <p class="kit-meta">
+            <strong>마곡동 하이테크타워 (사옥형)</strong> · 서울시 강서구 마곡동 798-3 · 매매 희망가 <strong>120억 원</strong><br />
+            대지 150평 / 연면적 520평 · R&amp;D단지 인접 · 자주식 주차 · 보증금 약 3억 · <strong>잔금 시 전층 명도 예정</strong> · 조건부 문구(‘만실시 기대수익률 6% 이상 가능’) 포함
+          </p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="copyMemoBBtn">사옥형 메모 복사</button>
+          </div>
+          <p class="kit-check-hint"><strong>핵심 확인 기준:</strong> ‘마곡동·R&amp;D단지·자주식’ 일반어는 막히지 않고 고유명사·지번·연락처만 가림 / ‘보증금 약 3억’이 ‘5억 미만’이 아닌 ‘보증금 3억대’로 유지 / 제안서에서 미확인 층을 ‘(만실)’로 적거나 어색한 ‘포괄 승계’·음수 수익률을 표시하지 않음</p>
+        </div>
+      </div>
+
+      <div class="kit-panel" data-kit-panel="C">
+        <div class="kit-box">
+          <p class="kit-meta">
+            <strong>송파구 방이구옥빌딩 (신축·개발부지)</strong> · 서울시 송파구 방이동 45-8 · 매매 희망가 <strong>28억 원</strong><br />
+            대지 55평 / 연면적 40평 · 1층 공실 · 신축부지 추천 (1억 미만 소액 공사비·이자 경계 확인용)
+          </p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary" id="copyMemoCBtn">신축부지 메모 복사</button>
+          </div>
+          <p class="kit-check-hint"><strong>핵심 확인 기준:</strong> 1억 원 미만 금액(공사비·이자·기타비용)이 소수점 억 표기 대신 ‘만 원’ 단위로 깔끔하게 표기되고, 기존 건물 면적과 대지 면적을 혼동하지 않음</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="sectionsRoot"></div>
+
+    <!-- 7. 영역별 만족도 & 제출 -->
+    <section class="card" id="sec-submit">
+      <div class="section-head">
+        <div>
+          <span class="section-badge">STEP 7 · 종합 평가 및 전달</span>
+          <h2 style="margin:0;">산출물 발송 준비도 · 만족도 · 한 줄 의견 보내기</h2>
+        </div>
+      </div>
+
+      <p style="font-weight:800;font-size:0.95em;margin:0 0 6px;">오늘 확인하신 산출물(딜카드 · 제안서 · 부동산뉴스)을 실제 매수 고객께 보내실 수 있겠습니까?</p>
+      <div class="choice-grid" id="sendIntentGrid">
+        <button type="button" class="choice-btn" data-intent="바로 고객께 보낼 수 있음">바로 고객께 보낼 수 있음</button>
+        <button type="button" class="choice-btn" data-intent="조금 다듬으면 보낼 수 있음">조금 다듬으면 보낼 수 있음</button>
+        <button type="button" class="choice-btn" data-intent="아직 더 손봐야 함">아직 더 손봐야 함</button>
+      </div>
+
+      <p class="lead">각 영역을 1점(쓰기 어렵다)부터 5점(고객에게 바로 보여줘도 좋다) 사이로 가볍게 눌러 주세요.</p>
+      <div class="rating-grid" id="ratingGrid"></div>
+
+      <div style="margin-top:14px;">
+        <label for="redpenCopy" style="display:block;font-weight:800;font-size:0.92em;margin-bottom:6px;">
+          어색했던 문장이나 표기 → 이렇게 고치면 더 자연스러움 (선택)
+        </label>
+        <textarea id="redpenCopy" class="note-input" rows="2" placeholder="예: 뉴스 제목의 ‘~한 축 차지’보다 숫자가 바로 보이게 쓰면 더 좋겠음"></textarea>
+      </div>
+
+      <div style="margin-top:12px;">
+        <label for="overallComment" style="display:block;font-weight:800;font-size:0.92em;margin-bottom:6px;">
+          가장 먼저 개선했으면 하는 점 또는 좋았던 점 1~2가지 (선택)
+        </label>
+        <textarea id="overallComment" class="note-input" rows="3" placeholder="예: 사옥형 제안서의 명도·수익률 정리가 훨씬 정직해졌음 / ○○ 화면에서 버튼이 헷갈렸음"></textarea>
+      </div>
+
+      <div class="btn-row" style="margin-top:14px;">
+        <button type="button" class="btn btn-primary" id="sendServerBtn">결과 요약 서버로 바로 보내기</button>
+        <button type="button" class="btn btn-dark" id="copyReportBtn">카톡·이메일 전달용 요약 복사</button>
+        <button type="button" class="btn" id="downloadMdBtn">결과 파일(.md) 저장</button>
+      </div>
+      <p id="sendStatus" style="font-size:0.88em;font-weight:700;color:var(--ok);margin:10px 0 0;"></p>
+
+      <div style="margin-top:14px;">
+        <label for="reportPreview" style="display:block;font-weight:800;font-size:0.85em;color:var(--muted);margin-bottom:6px;">자동 생성된 점검 결과 요약 (복사·전송 내용 미리보기)</label>
+        <textarea id="reportPreview" class="result-pre" readonly></textarea>
+      </div>
+    </section>
+
+    <p class="footer-note">크리딜(credeal.net) 3인 통합 클릭스루 점검 가이드 v2.0 · 실제 고객의 개인 연락처나 민감 계약 정보는 메모란에 적지 말아 주세요.</p>
+  </div>
+
+  <!-- Presentation Lightbox v2 -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="lightbox-bar">
+      <div class="lightbox-meta">
+        <span id="lbCounter" class="lb-counter">1 / 7</span>
+        <span id="lightboxTitle" class="lightbox-title">화면 확대 보기</span>
+      </div>
+      <div class="lb-controls">
+        <button id="lbPrev" class="lb-btn" type="button">← 이전</button>
+        <button id="lbNext" class="lb-btn" type="button">다음 →</button>
+        <button class="lb-btn lb-zoom is-active" type="button" data-zoom="1">맞춤</button>
+        <button class="lb-btn lb-zoom" type="button" data-zoom="1.5">150%</button>
+        <button class="lb-btn lb-zoom" type="button" data-zoom="2">200%</button>
+        <button id="lightboxClose" class="lb-btn" type="button">닫기 ✕</button>
+      </div>
+    </div>
+    <div id="lightboxStage" class="lightbox-stage">
+      <img id="lightboxImg" src="" alt="" />
+    </div>
+    <div class="lightbox-foot">이미지 클릭·마우스 휠로 확대/축소 · 확대 상태에서 드래그해 이동 · ←/→ 화면 넘김 · Esc 닫기</div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_PREFIX = "credeal-unified-uat-v2:";
+      const BASE_ORIGIN = "https://www.credeal.net";
+
+      if (location.protocol === "file:") {
+        document.querySelectorAll("img[data-rel]").forEach((img) => {
+          img.src = BASE_ORIGIN + img.getAttribute("data-rel");
+        });
+      }
+
+      const ROLE_CONFIG = {
+        "서교석": {
+          title: "서교석 대표님 맞춤 재확인 안내 (키트 B 사옥형 · 실매물 발송성 · 주간 뉴스)",
+          bullets: [
+            "계정 안내: 별도로 계정을 바꾸지 않으셔도 됩니다. <strong>현재 로그인된 평소 계정</strong>에 법정 사무소 필수 5항목이 모두 등록되어 있습니다.",
+            "기존 항목 주의: 12월 30일 오후 이전에 저장해 두신 마곡동·보정동 항목에는 예전 문구가 남아 있을 수 있으니, <strong>[새 딜카드 만들기] → [다시 만들기/다시 올리기] → 뉴스 [전체 초안 쓰기]</strong>로 확인해 주세요.",
+            "중점 재확인: ① 키트 B 사옥형 메모의 ‘보증금 3억대’·‘R&amp;D단지’ 정상 통과 및 조건부 수익률 차단, ② 제안서에서 ‘(만실)’·‘포괄 승계’·음수 수익률·실거래 주소 중복 해소, ③ 주간 뉴스 기사 2~3장 자동 채움."
+          ],
+          priorities: ["D1", "D2", "I2", "I3", "I4", "I5", "N1", "N3"],
+          defaultKit: "B",
+          extraLinkUrl: BASE_ORIGIN + "/uat/credeal-uat10-intro-guide.html",
+          extraLinkLabel: "전체 소개 안내서 보기 ↗"
+        },
+        "이상덕": {
+          title: "이상덕 테스터님 맞춤 재확인 안내 (키트 A 임대수익형 정밀 검산 · 공개 경계 · UX)",
+          bullets: [
+            "계정 안내: 기존 안내드린 계정 그대로 로그인하시면 법정 필수 5항목이 모두 준비되어 있습니다.",
+            "기존 항목 주의: 12월 28일 저장된 동교동 제안서 초안 대신, <strong>키트 A</strong>로 새로 만들거나 <strong>[다시 올리기]</strong>를 실행해 12월 30일 개선본을 확인해 주세요.",
+            "중점 재확인: ① 월세 이중 합산 방지(1,817만 원)·정밀 연면적(426.11㎡ / 128.9평)·6호실·5계약 배지, ② 총수익률 2.83% / 실투자 수익률 2.91% / 렌트프리 반영 시 2.87% 일치, ③ 상세 ↔ 동까지만 비공개 5면 차단, ④ 10초 승인 취소 안전망 &amp; 시장동향 되돌리기, ⑤ 모바일·아주 크게 무절단."
+          ],
+          priorities: ["U3", "D2", "I1", "I2", "I3", "I5", "I6", "N2", "B1", "T2"],
+          defaultKit: "A",
+          extraLinkUrl: BASE_ORIGIN + "/uat/credeal-uat10-intro-guide.html",
+          extraLinkLabel: "10인 파일럿 소개 안내서 함께 보기 ↗"
+        },
+        "이상은": {
+          title: "이상은 테스터님 맞춤 점검 안내 (총괄 · 3종 매물 마감 · 화면 일치)",
+          bullets: [
+            "중점 확인: 키트 A(임대형)·B(사옥형)·C(신축부지) 세 가지가 모두 헌법 기준(1억 미만 만 원 표기, 영문 약어 제거, 미확인 층 정직 표기, 공개 경계 5면 일치)을 지키는지 확인합니다."
+          ],
+          priorities: ["D1", "I2", "I3", "I4", "I5", "N1", "N3", "T1"],
+          defaultKit: "A",
+          extraLinkUrl: "",
+          extraLinkLabel: ""
+        }
+      };
+
+      const MEMO_A = [
+        "[매물명] THE.PARK Building (더파크빌딩)",
+        "[소재지] 서울시 마포구 동교동 189-6 (도로명: 서울시 마포구 와우산로37길 9)",
+        "[소유주 비공개 메모] 박회장 02-555-0198 (직거래 주의 · 고객 노출 금지)",
+        "[용도지역] 제2종 일반주거지역",
+        "[대지면적] 137.20㎡ (41.50평) / [연면적] 426.11㎡ (128.90평)",
+        "[규모/주용도] 지하 2층 ~ 지상 4층 (공원 기준 지하 1층 ~ 지상 5층) / 근린생활시설",
+        "[사용승인일] 2019.05.30 / [주차] 옥외 자주식 3대 / [승강기] 없음 (0대)",
+        "[매매금액] 77억원",
+        "[임대현황 요약] 전층 100% 만실. 총 보증금 2억 2,000만원 / 월 임대료 1,817만원 / 월 관리비 수입 124만원",
+        "임대 조건 특이사항 (예: 2층 월세 309만 원 적용 시 렌트프리 1개월 반영)",
+        "[핵심 투자포인트]",
+        "1. 홍대 경의선 숲길 공원을 정면으로 접한 전층 근린생활시설 빌딩",
+        "2. 공부상 지하1~2층이 공원 레벨에서는 지상 1층·지하 1층으로 직접 진출입",
+        "3. B1~1F 그랑핸드 등 우량 임차인 전층 만실 운영 중"
+      ].join("\n");
+
+      const MEMO_B = [
+        "[매물명] 하이테크타워 (단독 사옥 추천)",
+        "[소재지] 서울시 강서구 마곡동 798-3",
+        "[소유주 비공개 메모] 김회장 02-555-0177 (직거래 주의 · 고객 노출 금지)",
+        "[입지] 마곡동 R&D단지 인접",
+        "[규모] 대지 150평 / 연면적 520평 / 자주식 주차",
+        "[매매금액] 120억원",
+        "[임대/명도 조건] 보증금 약 3억 / 잔금 시 전층 명도 예정",
+        "[참고 메모] 만실시 기대수익률 6% 이상 가능"
+      ].join("\n");
+
+      const MEMO_C = [
+        "[매물명] 방이구옥빌딩 (신축부지 추천)",
+        "[소재지] 서울시 송파구 방이동 45-8",
+        "[소유주 비공개 메모] 이대표 02-555-0166 (직거래 주의 · 고객 노출 금지)",
+        "[규모] 대지 55평 / 연면적 40평 / 지상 2층 구옥",
+        "[매매금액] 28억원",
+        "[현황] 1층 공실, 철거 후 신축 개발 검토 추천"
+      ].join("\n");
+
+      const TSV_TEXT = [
+        "층\t호수\t용도\t임차인\t면적(㎡)\t면적(평)\t보증금(만원)\t월임대료(만원)\t월관리비(만원)\t만기일\t임대상태\t비고",
+        "4F\t401호\t2종근생\t돌디 스튜디오\t57.67\t17.45\t3000\t190\t17.5\t2026-12-01\t임대중\t공원기준 5F",
+        "3F\t301호\t2종근생\t연을담다 미용실\t57.67\t17.45\t2000\t231\t10\t2027-10-05\t임대중\t공원기준 4F",
+        "2F\t201호\t1종근생\t마음쉼표 의원\t78.96\t23.89\t3000\t309\t23\t2027-01-19\t임대중\t연 1개월 렌트프리",
+        "1F\t101호\t2종근생\t그랑핸드\t65.96\t19.95\t3000\t315\t23\t2026-08-08\t임대중\t공원기준 2F",
+        "B1F\tB101호\t1종근생\t그랑핸드 (B1~B2 통합)\t77.24\t23.36\t11000\t772\t50\t2027-01-19\t임대중\t공원기준 1F (합산)",
+        "B2F\tB201호\t1종근생\t그랑핸드 (B1 통합포함)\t88.61\t26.80\t0\t0\t0\t2027-01-19\t임대중\tB1에 금액합산"
+      ].join("\n");
+
+      const RF_NOTE = "연 1개월 렌트프리 (예: 2층 월세 309만 원 적용 시 렌트프리 반영 수익률 자동 병기)";
+
+      const SYMPTOMS = ["글자·버튼 잘림", "버튼 찾기 어려움", "화면 불일치", "수치·단위 이상", "문장 어색함", "속도·멈춤"];
+
+      const SECTIONS = [
+        {
+          id: "sec-ux",
+          badge: "STEP 1 · 공통 홈 · 큰 글씨",
+          title: "① 홈 4대 업무 공간 · 글자 크기 · 모바일 가독성",
+          desc: "처음 열었을 때 군더더기 없이 무엇을 누를지 3초 안에 들어오는지 확인합니다.",
+          linkLabel: "중개사 홈 열기 ↗",
+          linkUrl: BASE_ORIGIN + "/broker",
+          items: [
+            {
+              id: "U1",
+              title: "홈 4대 업무 카드 첫인상과 상단 글자 크기 조절",
+              action: "홈에서 4대 업무 카드(부동산뉴스 · 딜카드 · 제안서(IM) · 고객 소통)와 상단 [가- / 표준 / 가+] 글자 크기 버튼을 눌러 봅니다.",
+              expect: "불필요한 홍보 문구나 영어 내부 용어 없이 깔끔하게 열리고, [가+]로 ‘아주 크게’까지 키워도 글자가 겹치지 않습니다."
+            },
+            {
+              id: "U2",
+              title: "상단 [사용법] 안내 서랍과 내 프로필 5항목",
+              action: "오른쪽 위 [사용법]을 열어 안내를 확인하고, [설정]에서 사무소 법정 필수 5항목(상호·대표자·등록번호·소재지·연락처)을 훑어봅니다.",
+              expect: "글자 대비가 또렷하고, 서랍을 열었을 때 다른 패널과 겹치지 않고 한 번에 하나씩만 깔끔하게 열립니다."
+            },
+            {
+              id: "U3",
+              title: "모바일 · 작은 창(390px) 및 큰 글씨 화면 무절단",
+              action: "스마트폰(또는 좁은 창)에서 홈과 작업실을 열어 [아주 크게] 글자 크기로 바꿔 위아래로 스크롤해 봅니다.",
+              expect: "화면이 좌우로 밀리지 않고, 하단 주행동 파란 버튼이 잘리거나 가려지지 않습니다."
+            }
+          ]
+        },
+        {
+          id: "sec-dc",
+          badge: "STEP 2 · 블라인드 딜카드",
+          title: "② 딜카드 자동 가림 · 사옥형 일반어 · 고객 화면 일치",
+          desc: "새 딜카드 만들기 기준으로 비공개 보호, 일반어 오차단 해소, 미리보기 일치를 확인합니다.",
+          linkLabel: "딜카드 열기 ↗",
+          linkUrl: BASE_ORIGIN + "/broker/w/dealcards",
+          items: [
+            {
+              id: "D1",
+              isNew: true,
+              title: "키트 A·B 자동 가림 + 사옥형 일반어 통과 + 조건부 수익률 차단",
+              action: "[새 딜카드 만들기]에서 키트 A·B 메모를 각각 붙여 넣고 아래 [자동 가림] 칩과 생성된 장점 3줄을 확인합니다.",
+              expect: "지번·고유 건물명·연락처·상호는 가려지면서 ‘마곡동·R&D단지·자주식’ 같은 일반어는 오류 없이 통과합니다. 키트 B의 ‘보증금 약 3억’은 ‘보증금 3억대’로 유지되고, ‘만실시 6%’ 같은 조건부 수익률이나 ‘마곡동 인근’ 같은 빈 문장은 추천되지 않습니다."
+            },
+            {
+              id: "D2",
+              isNew: true,
+              title: "월세 이중 합산 방지 · 미리보기 클릭 수정 · 공개 링크(/dc/) 일치",
+              action: "키트 A에서 월세 합계가 예시 문구(309만 원)와 겹쳐 더해지지 않고 1,817만 원대로 유지되는지 보고, 미리보기 문구를 직접 눌러 고친 뒤 공개 링크(/dc/)와 비교합니다.",
+              expect: "가격이 정상 입력돼 있으면 거짓 ‘가격 미기재’ 주의 배지가 뜨지 않고, 미리보기와 실제 /dc/ 화면의 4칸 제원·버튼·법정 표시사항이 100% 일치합니다."
+            },
+            {
+              id: "D3",
+              title: "짙은 남색 전송 전 확인 창과 법정 표시사항 정렬",
+              action: "[카톡으로 보낼 카드 확인하기] 어두운 확인 창에서 제외 항목을 확인하고, 공개 화면 하단 법정 표시 5항목과 [제안서 요청] 버튼을 확인합니다.",
+              expect: "지번·정확한 매매가·소유주 번호 유출이 없고, 모바일 큰 글씨에서도 버튼과 등록번호가 깔끔하게 정렬됩니다."
+            },
+            {
+              id: "D4",
+              title: "임시 카드 삭제 후 자연스러운 목록 복귀",
+              action: "상단 [복제·삭제 ▾]에서 방금 시험용으로 만든 임시 카드 1건을 삭제해 봅니다. (기존 실매물은 삭제하지 마세요.)",
+              expect: "오류 페이지로 튕기지 않고 다음 카드 또는 목록으로 매끄럽게 이어집니다."
+            }
+          ]
+        },
+        {
+          id: "sec-im",
+          badge: "STEP 3 · 제안서(IM) · 발표자료",
+          title: "③ 제안서(IM) 3종 정직성 · 실거래 · 공개 범위 5면 대조",
+          desc: "키트 A(임대형)·B(사옥형)·C(신축부지)로 정밀 면적, 수익률 명칭, 공개 범위, 발표자료를 확인합니다.",
+          linkLabel: "제안서(IM) 열기 ↗",
+          linkUrl: BASE_ORIGIN + "/broker/w/im",
+          items: [
+            {
+              id: "I1",
+              title: "딜카드 → 제안서(IM) 무재입력 연결 및 정밀 면적 일치",
+              action: "키트 A 딜카드 우측 [이 매물로 제안서(IM) 만들기 →]를 눌러 이동하고, [주소 · 임대 · 장점 · 사진] 4줄 접이식 항목에 제원이 이어졌는지 확인합니다.",
+              expect: "주소·희망가·대지/연면적(137.20㎡ / 426.11㎡ = 128.9평)을 다시 입력하지 않아도 정확히 이어지고, 표지·개요·임대 현황 간 면적 반올림 어긋남이 없습니다."
+            },
+            {
+              id: "I2",
+              isNew: true,
+              title: "통합계약(6호실·5계약) & 사옥형 미확인 층 정직 표시",
+              action: "키트 A에서는 위 [층별 임대현황 표]를 넣어 B1·B2 통합계약과 [전세로 확정]/[미확인으로 전환] 버튼을 확인하고, 키트 B(사옥형)에서도 새 제안서를 만들어 층별 현황과 활용 계획을 확인합니다.",
+              expect: "키트 A는 6호실·5계약 배지와 B2 0원이 보존됩니다. 키트 B에서는 미확인 층을 ‘(만실)’이나 ‘전층 만실’로 적지 않고, 어색한 ‘기존 임대차계약 포괄 승계’나 근거 없는 ‘승강기 완비·간판 설치권 확보’ 단정 문구가 없습니다."
+            },
+            {
+              id: "I3",
+              isNew: true,
+              title: "수익률 단일 명칭 · 1억 미만 만 원 단위 · 사옥형 음수 차단",
+              action: "키트 A·B·C 제안서의 표지, 수익 분석, 대출·사업비 표를 훑어봅니다. (PDF·웹 내보내기 포함)",
+              expect: "대표 명칭이 영문 약어 대신 ‘실투자 수익률’·‘총수익률’·‘렌트프리 반영 시 X%’로 통일되고(키트 A: 2.91% / 2.83% / 2.87%), 키트 B 무임대 사옥은 음수 수익률 대신 ‘산출 대기’, 키트 C 1억 미만 금액은 소수점 억 대신 ‘만 원’ 단위로 표기됩니다."
+            },
+            {
+              id: "I4",
+              isNew: true,
+              title: "인근 실거래 주소 중복 제거 및 비교군 단가 분리",
+              action: "키트 B(120억) 제안서의 인근 실거래 비교 표를 확인합니다.",
+              expect: "‘강서구 마곡동 강서구 마곡동’ 같은 주소 중복이 없고, 10억 이상 매물에 초소형 거래가 섞이지 않으며 토지/건물 평당가 기준이 분명합니다."
+            },
+            {
+              id: "I5",
+              isNew: true,
+              title: "공개 범위([상세] ↔ [동까지만]) 5면 일치 및 소유주 연락처 보호",
+              action: "기본 [공개: 상세] 상태에서 [승인 고객용 링크 복사]로 새 시크릿 창을 열어 소유주 번호가 숨겨지는지 본 뒤, [공개: 동까지만]으로 바꾸고 [다시 올리기] 후 고객 링크·PPTX·PDF를 모두 확인합니다.",
+              expect: "‘동까지만’으로 다시 올리면 전달된 고객 링크와 발표자료에서 지번·건물명·외관 사진·지적도·임차 상호·정밀 단가가 즉시 가려지고, 글자나 표가 겹치지 않습니다."
+            },
+            {
+              id: "I6",
+              title: "미리보기 클릭 수정(화면 흔들림 없음) · PPTX·PDF 브리핑 품질",
+              action: "오른쪽 [모바일 IM] 미리보기 표지 제목을 눌러 바로 고쳐 보고, [발표자료] 탭과 [PPTX · PDF 발표자료 받기]로 내려받은 파일을 열어 봅니다.",
+              expect: "편집 시 바깥 화면이 위아래로 튀지 않고, 슬라이드 내 용도지역 등 핵심 정보가 말줄임표로 잘리지 않아 바로 대면 브리핑에 쓸 수 있습니다."
+            }
+          ]
+        },
+        {
+          id: "sec-nl",
+          badge: "STEP 4 · 부동산뉴스",
+          title: "④ 부동산뉴스 · 1기사 권역 자동 보충 · 미리보기 수정",
+          desc: "최신 [전체 초안 쓰기] 기준으로 카드 밀도, 부제 일치, 경제지 문체 완성도를 확인합니다.",
+          linkLabel: "부동산뉴스 열기 ↗",
+          linkUrl: BASE_ORIGIN + "/broker/w/newsletter?tab=list",
+          items: [
+            {
+              id: "N1",
+              isNew: true,
+              title: "[전체 초안 쓰기] 최신 생성 및 1기사 권역 자동 채움",
+              action: "예전 저장 초안 대신 상단 [바꾸기 ▾]에서 권역·주기를 골라 [전체 초안 쓰기]를 눌러 일간·주간·월간 초안을 새로 불러옵니다.",
+              expect: "해당 주기에 기사가 1건뿐인 권역이라도 서울 공통 또는 선호 권역의 검증된 기사가 더해져 카드 2~3장·핵심 브리핑 2~3줄이 충실하게 채워집니다."
+            },
+            {
+              id: "N2",
+              title: "한 줄 부제 일치 · 미리보기 클릭 즉시 수정 · [확인 권장] 배지",
+              action: "[내용] 단계에서 각 카드의 제목·한 줄 부제·상세 해설이 오른쪽 미리보기와 똑같은지 확인하고, 미리보기에서 한 줄을 직접 눌러 고쳐 봅니다.",
+              expect: "편집창과 미리보기가 빠짐없이 일치하고, 확인이 필요한 카드에는 노란 [확인 권장] 배지가 직관적으로 표시되며 클릭 즉시 고치고 되돌릴 수 있습니다."
+            },
+            {
+              id: "N3",
+              title: "경제지 1면 문체 · 단독 보도 원문 링크 분리 · 내부 기호 0건",
+              action: "표지 제목, 핵심 브리핑, 본문과 매체·날짜 출처(하단 원문 링크 포함)를 소리 내어 읽어 보고 공개 독자 화면도 열어 봅니다.",
+              expect: "내부 코드나 어색한 기계 번역투·면책문이 없고, 50~70대 건물주·매수인이 신뢰하고 읽을 수 있는 자연스러운 한국어 기사 문체입니다."
+            }
+          ]
+        },
+        {
+          id: "sec-inbox",
+          badge: "STEP 5 · 고객 소통",
+          title: "⑤ 고객 소통 · 열람 승인 · 10초 취소 안전망",
+          desc: "실명 자료 요청과 익명 열람이 명확히 구분되고, 실수로 승인해도 즉시 되돌릴 수 있는지 확인합니다.",
+          linkLabel: "고객 소통 열기 ↗",
+          linkUrl: BASE_ORIGIN + "/broker/w/inbox",
+          items: [
+            {
+              id: "B1",
+              title: "실명 [열람 승인] · 10초 승인 취소 안전망 바 · 본인 열람 제외",
+              action: "승인 대기 요청이 있으면 [고객명 님 열람 승인]을 눌러 상단 10초 취소 유예 바와 [승인 취소]를 확인하고, 공개 딜카드를 본인이 열어 익명 열람 수가 부풀려지지 않는지 봅니다.",
+              expect: "승인 직후 10초 동안 즉시 취소할 수 있어 안심되고, 중개인 본인 방문은 익명 열람 수에 섞이지 않습니다."
+            },
+            {
+              id: "B2",
+              title: "고객 목록 전환 · 빈 화면 안내 · 상담 메모 저장",
+              action: "왼쪽 [승인 대기 / 등록 고객 / 익명 열람] 구분을 눌러 보거나 상담 메모를 한 줄 저장해 봅니다.",
+              expect: "요청이 없을 때도 친절한 빈 화면 안내가 나오며, 멈춤이나 오류 없이 즉시 저장됩니다."
+            }
+          ]
+        },
+        {
+          id: "sec-trends",
+          badge: "STEP 6 · 시장동향 서랍",
+          title: "⑥ 우측 [시장동향] 서랍 · 확정 30일 실거래 · 원클릭 [넣기]",
+          desc: "확정 30일 기준 권역 수치가 정직하게 표시되고, 작업 중인 뉴스·제안서에 바로 들어가는지 확인합니다.",
+          linkLabel: "뉴스에서 [시장동향] 열기 ↗",
+          linkUrl: BASE_ORIGIN + "/broker/w/newsletter",
+          items: [
+            {
+              id: "T1",
+              title: "우측 [시장동향] 서랍 8대 권역 전환 · 확정 30일 숫자 정직성",
+              action: "작업실 우측 상단 [시장동향] 버튼을 눌러 서랍을 열고 강남·서초, 마포·홍대, 송파, 분당·판교 등 권역을 바꿔 봅니다.",
+              expect: "확정 30일 실거래 금액·평당가·금리·공실률의 쉼표와 출처가 명확하고, 거래가 없는 구간은 0원이 아니라 ‘거래 없음’으로 정직하게 표시됩니다."
+            },
+            {
+              id: "T2",
+              title: "단일 서랍 열림 · 원클릭 [넣기] 및 [되돌리기] 동시 복원",
+              action: "시장동향 카드 우측 [넣기]를 누른 뒤 바로 뜨는 [되돌리기]를 눌러 가운데 메모와 서랍 버튼 상태가 함께 복원되는지 확인하고, [카톡 3줄 시황 복사]도 눌러 봅니다.",
+              expect: "왼쪽 보관함과 겹치지 않고 서랍 하나만 깔끔하게 열리며, 넣기와 되돌리기·3줄 시황 복사가 한 번에 깔끔하게 동작합니다."
+            }
+          ]
+        }
+      ];
+
+      const RATINGS = [
+        { id: "uiux", label: "전체 화면 단순성 · 큰 글씨 가독성 · 속도" },
+        { id: "dc", label: "블라인드 딜카드 자동 가림 · 사옥형 일반어 통과" },
+        { id: "im", label: "제안서(IM) 3종 정직성 · 공개 범위 · PPTX 완성도" },
+        { id: "nl", label: "부동산뉴스 문장 품질 · 자동 채움 · 즉시 수정" },
+        { id: "inbox_trends", label: "고객 소통(10초 취소) · 시장동향 서랍 활용성" }
+      ];
+
+      const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
+
+      const PARAM_MAP = {
+        gyoseok: "서교석",
+        "서교석": "서교석",
+        sangdeok: "이상덕",
+        "이상덕": "이상덕",
+        sangeun: "이상은",
+        "이상은": "이상은"
+      };
+      const urlTesterRaw = new URLSearchParams(location.search).get("tester") || "";
+      const preselectedTester = PARAM_MAP[urlTesterRaw.trim().toLowerCase()] || PARAM_MAP[urlTesterRaw.trim()] || "";
+
+      let currentTester = preselectedTester || localStorage.getItem(STORAGE_PREFIX + "lastTester") || "";
+      let priorityOnly = false;
+      let state = currentTester ? loadState(currentTester) : defaultState();
+      if (preselectedTester) {
+        try { localStorage.setItem(STORAGE_PREFIX + "lastTester", preselectedTester); } catch {}
+      }
+
+      function defaultState() {
+        return {
+          verdicts: {},
+          notes: {},
+          symptoms: {},
+          ratings: {},
+          sendIntent: "",
+          redpenCopy: "",
+          overallComment: "",
+          largeFont: false
+        };
+      }
+
+      function loadState(name) {
+        try {
+          const raw = localStorage.getItem(STORAGE_PREFIX + name);
+          if (!raw) return defaultState();
+          return Object.assign(defaultState(), JSON.parse(raw));
+        } catch {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        if (!currentTester) {
+          updateSummary();
+          return;
+        }
+        try {
+          localStorage.setItem(STORAGE_PREFIX + currentTester, JSON.stringify(state));
+          localStorage.setItem(STORAGE_PREFIX + "lastTester", currentTester);
+        } catch {}
+        updateSummary();
+      }
+
+      function ensureTesterSelected() {
+        if (currentTester) return true;
+        showToast("먼저 1번에서 점검하시는 분 성함을 선택해 주세요.");
+        document.getElementById("testerGrid")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return false;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      async function copyToClipboard(text, okMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(okMsg);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          showToast(okMsg);
+        }
+      }
+
+      function escapeAttr(str) {
+        return String(str).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function getRolePriorities() {
+        return (ROLE_CONFIG[currentTester] && ROLE_CONFIG[currentTester].priorities) || [];
+      }
+
+      function selectKitTab(kitId) {
+        document.querySelectorAll(".kit-tab").forEach((t) => {
+          t.setAttribute("aria-selected", t.dataset.kit === kitId ? "true" : "false");
+        });
+        document.querySelectorAll(".kit-panel").forEach((p) => {
+          p.classList.toggle("active", p.dataset.kitPanel === kitId);
+        });
+      }
+
+      document.querySelectorAll(".kit-tab").forEach((tab) => {
+        tab.addEventListener("click", () => selectKitTab(tab.dataset.kit));
+      });
+
+      function renderRoleBrief() {
+        const box = document.getElementById("roleBriefBox");
+        const cfg = ROLE_CONFIG[currentTester];
+        if (!cfg) {
+          box.classList.remove("visible");
+          box.innerHTML = "";
+          return;
+        }
+        box.classList.add("visible");
+        box.innerHTML = `
+          <div class="role-brief-head">
+            <strong>${cfg.title}</strong>
+          </div>
+          <ul>
+            ${cfg.bullets.map((b) => `<li>${b}</li>`).join("")}
+          </ul>
+          <div class="role-brief-actions">
+            <button type="button" class="filter-chip ${priorityOnly ? "active" : ""}" id="togglePriorityFilterBtn">
+              ${priorityOnly ? `전체 ${ALL_ITEMS.length}개 항목 모두 보기` : `중점 확인 항목(${cfg.priorities.length}개)만 모아 보기`}
+            </button>
+            ${cfg.extraLinkUrl ? `<a class="open-link" href="${cfg.extraLinkUrl}" target="_blank" rel="noopener noreferrer">${cfg.extraLinkLabel}</a>` : ""}
+          </div>
+        `;
+        const filterBtn = document.getElementById("togglePriorityFilterBtn");
+        if (filterBtn) {
+          filterBtn.addEventListener("click", () => {
+            priorityOnly = !priorityOnly;
+            renderRoleBrief();
+            renderSections();
+          });
+        }
+        if (cfg.defaultKit) selectKitTab(cfg.defaultKit);
+      }
+
+      function renderSections() {
+        const root = document.getElementById("sectionsRoot");
+        root.innerHTML = "";
+        const priorities = new Set(getRolePriorities());
+
+        SECTIONS.forEach((sec) => {
+          const visibleItems = priorityOnly
+            ? sec.items.filter((it) => priorities.has(it.id))
+            : sec.items;
+          if (visibleItems.length === 0) return;
+
+          const card = document.createElement("section");
+          card.className = "card";
+          card.id = sec.id;
+          card.innerHTML = `
+            <div class="section-head">
+              <div>
+                <span class="section-badge">${sec.badge}</span>
+                <h2 style="margin:0;">${sec.title}</h2>
+                <p class="lead" style="margin:4px 0 0;">${sec.desc}</p>
+              </div>
+              <a class="open-link" href="${sec.linkUrl}" target="_blank" rel="noopener noreferrer">${sec.linkLabel}</a>
+            </div>
+          `;
+
+          visibleItems.forEach((it) => {
+            const v = state.verdicts[it.id] || "";
+            const n = state.notes[it.id] || "";
+            const syms = state.symptoms[it.id] || [];
+            const isPrio = priorities.has(it.id);
+            const div = document.createElement("div");
+            div.className =
+              "check-item" +
+              (isPrio ? " is-priority" : "") +
+              (v ? " status-" + v : "");
+            div.dataset.id = it.id;
+            div.innerHTML = `
+              <p class="check-title">
+                <span class="check-code">${it.id}</span>
+                <span>${it.title}</span>
+                ${isPrio ? `<span class="priority-pill">맞춤 중점</span>` : ""}
+                ${it.isNew ? `<span class="new-pill">12/30 개선</span>` : ""}
+              </p>
+              <ul class="guide-lines">
+                <li><b>이렇게 해 보세요:</b> ${it.action}</li>
+                <li><b>이러면 통과입니다:</b> ${it.expect}</li>
+              </ul>
+              <div class="verdict-row">
+                <button type="button" class="vbtn pass ${v === "pass" ? "active" : ""}" data-v="pass">좋음</button>
+                <button type="button" class="vbtn warn ${v === "warn" ? "active" : ""}" data-v="warn">다듬기</button>
+                <button type="button" class="vbtn fail ${v === "fail" ? "active" : ""}" data-v="fail">오류</button>
+              </div>
+              <input type="text" class="note-input" placeholder="불편하거나 좋았던 점을 한 줄로 적어 주세요 (선택)" value="${escapeAttr(n)}" />
+              <div class="symptom-row">
+                ${SYMPTOMS.map((s) => `<button type="button" class="sym-chip ${syms.includes(s) ? "active" : ""}" data-s="${s}">${s}</button>`).join("")}
+              </div>
+            `;
+            div.querySelectorAll(".vbtn").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                if (!ensureTesterSelected()) return;
+                const next = btn.dataset.v;
+                state.verdicts[it.id] = state.verdicts[it.id] === next ? "" : next;
+                saveState();
+                renderSections();
+              });
+            });
+            div.querySelector(".note-input").addEventListener("input", (e) => {
+              state.notes[it.id] = e.target.value;
+              saveState();
+            });
+            div.querySelectorAll(".sym-chip").forEach((chip) => {
+              chip.addEventListener("click", () => {
+                if (!ensureTesterSelected()) return;
+                const tag = chip.dataset.s;
+                const list = new Set(state.symptoms[it.id] || []);
+                if (list.has(tag)) list.delete(tag); else list.add(tag);
+                state.symptoms[it.id] = Array.from(list);
+                saveState();
+                chip.classList.toggle("active");
+              });
+            });
+            card.appendChild(div);
+          });
+          root.appendChild(card);
+        });
+      }
+
+      function renderIntentAndRatings() {
+        document.querySelectorAll("#sendIntentGrid .choice-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.intent === state.sendIntent);
+          btn.onclick = () => {
+            if (!ensureTesterSelected()) return;
+            state.sendIntent = state.sendIntent === btn.dataset.intent ? "" : btn.dataset.intent;
+            saveState();
+            renderIntentAndRatings();
+          };
+        });
+
+        const grid = document.getElementById("ratingGrid");
+        grid.innerHTML = "";
+        RATINGS.forEach((r) => {
+          const cur = Number(state.ratings[r.id] || 0);
+          const row = document.createElement("div");
+          row.className = "rating-row";
+          row.innerHTML = `
+            <span class="rating-label">${r.label}</span>
+            <div class="stars">
+              ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="star-btn ${n <= cur ? "on" : ""}" data-n="${n}">${n}</button>`).join("")}
+            </div>
+          `;
+          row.querySelectorAll(".star-btn").forEach((b) => {
+            b.addEventListener("click", () => {
+              if (!ensureTesterSelected()) return;
+              state.ratings[r.id] = Number(b.dataset.n);
+              saveState();
+              renderIntentAndRatings();
+            });
+          });
+          grid.appendChild(row);
+        });
+      }
+
+      function buildMarkdown() {
+        const done = ALL_ITEMS.filter((it) => state.verdicts[it.id]).length;
+        const pass = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "pass").length;
+        const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
+        const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
+        const lines = [
+          `# 크리딜 3인 통합 클릭스루 점검 결과 v2 (${currentTester || "테스터 미선택"})`,
+          `- 점검일: ${new Date().toISOString().slice(0, 10)}`,
+          `- 기준 매물 키트: A 임대수익형(동교동 77억) / B 사옥형(마곡동 120억) / C 신축부지(송파구 28억)`,
+          `- 진행 현황: ${done}/${ALL_ITEMS.length} (좋음 ${pass} · 다듬기 ${warn} · 오류 ${fail})`,
+          `- 실제 고객 발송 준비도: ${state.sendIntent || "미선택"}`,
+          "",
+          "## 영역별 만족도 (5점 만점)",
+          ...RATINGS.map((r) => `- ${r.label}: ${state.ratings[r.id] ? state.ratings[r.id] + "점" : "미입력"}`),
+          "",
+          "## 항목별 결과"
+        ];
+        ALL_ITEMS.forEach((it) => {
+          const v = state.verdicts[it.id] || "미점검";
+          const label = v === "pass" ? "좋음" : v === "warn" ? "다듬기" : v === "fail" ? "오류" : "미점검";
+          const syms = (state.symptoms[it.id] || []).join(", ");
+          const note = (state.notes[it.id] || "").trim();
+          lines.push(`- [${label}] ${it.id} ${it.title}${syms ? " (" + syms + ")" : ""}${note ? " — " + note : ""}`);
+        });
+        if ((state.redpenCopy || "").trim()) {
+          lines.push("", "## 문장·표기 다듬기 제안 (수정 전 → 수정 후)", state.redpenCopy.trim());
+        }
+        if ((state.overallComment || "").trim()) {
+          lines.push("", "## 우선 개선 또는 좋았던 의견", state.overallComment.trim());
+        }
+        return lines.join("\n");
+      }
+
+      function updateSummary() {
+        const done = ALL_ITEMS.filter((it) => state.verdicts[it.id]).length;
+        const pass = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "pass").length;
+        const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
+        const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
+        document.getElementById("progressText").textContent = `진행 ${done} / ${ALL_ITEMS.length}`;
+        document.getElementById("progressFill").style.width = Math.round((done / ALL_ITEMS.length) * 100) + "%";
+        document.getElementById("summaryText").textContent = `좋음 ${pass} · 다듬기 ${warn} · 오류 ${fail}`;
+        document.getElementById("reportPreview").value = buildMarkdown();
+      }
+
+      function renderTesterButtons() {
+        document.querySelectorAll(".tester-btn").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset.tester === currentTester);
+        });
+      }
+
+      function applyFont(large) {
+        document.body.classList.toggle("large-font", Boolean(large));
+        const btn = document.getElementById("fontToggle");
+        btn.setAttribute("aria-pressed", large ? "true" : "false");
+        btn.textContent = large ? "글자 보통" : "글자 크게";
+      }
+
+      document.querySelectorAll(".tester-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentTester = btn.dataset.tester;
+          priorityOnly = false;
+          state = loadState(currentTester);
+          document.getElementById("redpenCopy").value = state.redpenCopy || "";
+          document.getElementById("overallComment").value = state.overallComment || "";
+          applyFont(Boolean(state.largeFont));
+          renderTesterButtons();
+          renderRoleBrief();
+          renderSections();
+          renderIntentAndRatings();
+          updateSummary();
+          showToast(`${currentTester} 테스터 맞춤 점검 항목을 불러왔습니다.`);
+        });
+      });
+
+      document.getElementById("redpenCopy").addEventListener("input", (e) => {
+        state.redpenCopy = e.target.value;
+        saveState();
+      });
+      document.getElementById("overallComment").addEventListener("input", (e) => {
+        state.overallComment = e.target.value;
+        saveState();
+      });
+
+      document.getElementById("copyMemoABtn").addEventListener("click", () => copyToClipboard(MEMO_A, "키트 A (임대수익형) 메모를 복사했습니다."));
+      document.getElementById("copyMemoBBtn").addEventListener("click", () => copyToClipboard(MEMO_B, "키트 B (사옥형) 메모를 복사했습니다."));
+      document.getElementById("copyMemoCBtn").addEventListener("click", () => copyToClipboard(MEMO_C, "키트 C (신축부지) 메모를 복사했습니다."));
+      document.getElementById("copyTsvBtn").addEventListener("click", () => copyToClipboard(TSV_TEXT, "층별 임대현황 표를 복사했습니다."));
+      document.getElementById("copyRfNoteBtn").addEventListener("click", () => copyToClipboard(RF_NOTE, "렌트프리 예시 문구를 복사했습니다."));
+      document.getElementById("copyReportBtn").addEventListener("click", () => {
+        if (!ensureTesterSelected()) return;
+        copyToClipboard(buildMarkdown(), "결과 요약을 복사했습니다. 카톡이나 이메일로 붙여 넣어 주세요.");
+      });
+
+      document.getElementById("downloadMdBtn").addEventListener("click", () => {
+        if (!ensureTesterSelected()) return;
+        const blob = new Blob([buildMarkdown()], { type: "text/markdown;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `크리딜_3인통합점검_v2_${currentTester}_${new Date().toISOString().slice(0, 10)}.md`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.getElementById("sendServerBtn").addEventListener("click", async () => {
+        if (!ensureTesterSelected()) return;
+        const statusEl = document.getElementById("sendStatus");
+        if (location.protocol === "file:") {
+          statusEl.textContent = "파일로 직접 여신 경우 [카톡·이메일 전달용 요약 복사]를 이용해 주세요.";
+          return;
+        }
+        const pass = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "pass").length;
+        const warn = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "warn").length;
+        const fail = ALL_ITEMS.filter((it) => state.verdicts[it.id] === "fail").length;
+        const badTags = ALL_ITEMS
+          .filter((it) => state.verdicts[it.id] === "fail" || state.verdicts[it.id] === "warn")
+          .map((it) => `${it.id}:${(state.symptoms[it.id] || []).join("/") || state.verdicts[it.id]}`)
+          .join(", ");
+        statusEl.textContent = "서버로 보내는 중입니다...";
+        try {
+          const endpoint = "/" + "api/telemetry/client-event";
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "tester_symptom",
+              route: "/uat/unified-clickthrough-uat-v2.html",
+              viewport: `${window.innerWidth}x${window.innerHeight}`,
+              symptomTag: `unified_v3:${pass}/${warn}/${fail}`,
+              errorMessage: `${currentTester} | ${state.sendIntent || "미선택"} | ${badTags || "all_pass"} | ${(state.redpenCopy || state.overallComment || "").slice(0, 60)}`.slice(0, 200)
+            })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          statusEl.textContent = "서버에 정상 접수되었습니다. 카톡·이메일 요약 복사도 함께 보내 주시면 더욱 정확히 반영됩니다.";
+          showToast("결과가 서버에 접수되었습니다.");
+        } catch {
+          statusEl.textContent = "전송이 잠시 지연되었습니다. [카톡·이메일 전달용 요약 복사]를 이용해 주세요.";
+        }
+      });
+
+      document.getElementById("fontToggle").addEventListener("click", () => {
+        state.largeFont = !document.body.classList.contains("large-font");
+        applyFont(state.largeFont);
+        saveState();
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        if (!ensureTesterSelected()) return;
+        if (!confirm(`${currentTester} 테스터의 현재 체크 기록을 모두 지울까요?`)) return;
+        state = defaultState();
+        document.getElementById("redpenCopy").value = "";
+        document.getElementById("overallComment").value = "";
+        applyFont(false);
+        saveState();
+        renderSections();
+        renderIntentAndRatings();
+        showToast("초기화되었습니다.");
+      });
+
+      // Visual tour tabs
+      const tourTabs = Array.from(document.querySelectorAll(".space-tab"));
+      const tourPanels = Array.from(document.querySelectorAll(".space-panel"));
+      tourTabs.forEach((tab) => {
+        tab.addEventListener("click", () => {
+          const target = tab.dataset.tab;
+          tourTabs.forEach((t) => t.setAttribute("aria-selected", t === tab ? "true" : "false"));
+          tourPanels.forEach((p) => p.classList.toggle("active", p.dataset.panel === target));
+        });
+      });
+
+      // Presentation Lightbox v2
+      const lightbox = document.getElementById("lightbox");
+      const lbStage = document.getElementById("lightboxStage");
+      const lightboxTitle = document.getElementById("lightboxTitle");
+      const lbCounter = document.getElementById("lbCounter");
+      const lightboxImg = document.getElementById("lightboxImg");
+      const lightboxClose = document.getElementById("lightboxClose");
+      const lbZoomBtns = Array.from(document.querySelectorAll(".lb-zoom"));
+      const shotButtons = Array.from(document.querySelectorAll(".shot-btn"));
+      let lbIdx = 0;
+      let zoom = 1;
+      let panX = 0;
+      let panY = 0;
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+
+      function applyTransform() {
+        if (zoom <= 1) { panX = 0; panY = 0; }
+        lightboxImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+        lbStage.classList.toggle("is-zoomed", zoom > 1);
+        lbZoomBtns.forEach((b) => b.classList.toggle("is-active", Number(b.dataset.zoom) === zoom));
+      }
+      function setZoom(next) {
+        zoom = Math.max(1, Math.min(3, next));
+        if (zoom === 1) { panX = 0; panY = 0; }
+        applyTransform();
+      }
+      function showAt(i) {
+        lbIdx = (i + shotButtons.length) % shotButtons.length;
+        const btn = shotButtons[lbIdx];
+        const thumb = btn.querySelector("img");
+        lightboxTitle.textContent = btn.dataset.caption || "화면 확대 보기";
+        lbCounter.textContent = `${lbIdx + 1} / ${shotButtons.length}`;
+        lightboxImg.src = thumb ? (thumb.currentSrc || thumb.src) : "";
+        lightboxImg.alt = btn.dataset.caption || "확대 화면";
+        setZoom(1);
+      }
+      function closeLightbox() {
+        lightbox.classList.remove("open");
+        lightboxImg.removeAttribute("src");
+        lightboxImg.alt = "";
+        setZoom(1);
+      }
+      shotButtons.forEach((btn, i) => {
+        btn.addEventListener("click", () => {
+          showAt(i);
+          lightbox.classList.add("open");
+          lightboxClose.focus();
+        });
+      });
+      document.getElementById("lbPrev").addEventListener("click", () => showAt(lbIdx - 1));
+      document.getElementById("lbNext").addEventListener("click", () => showAt(lbIdx + 1));
+      lbZoomBtns.forEach((b) => b.addEventListener("click", () => setZoom(Number(b.dataset.zoom))));
+      lightboxClose.addEventListener("click", closeLightbox);
+      lbStage.addEventListener("click", (e) => { if (e.target === lbStage) closeLightbox(); });
+      lightboxImg.addEventListener("click", (e) => {
+        if (isDragging) return;
+        e.stopPropagation();
+        setZoom(zoom >= 1.5 ? 1 : 1.5);
+      });
+      lbStage.addEventListener("wheel", (e) => {
+        if (!lightbox.classList.contains("open")) return;
+        e.preventDefault();
+        setZoom(e.deltaY < 0 ? Math.min(2.5, Number((zoom + 0.25).toFixed(2))) : Math.max(1, Number((zoom - 0.25).toFixed(2))));
+      }, { passive: false });
+      lightboxImg.addEventListener("pointerdown", (e) => {
+        if (zoom <= 1) return;
+        isDragging = false;
+        startX = e.clientX - panX;
+        startY = e.clientY - panY;
+        lbStage.classList.add("is-dragging");
+        lightboxImg.setPointerCapture(e.pointerId);
+      });
+      lightboxImg.addEventListener("pointermove", (e) => {
+        if (!lbStage.classList.contains("is-dragging")) return;
+        isDragging = true;
+        panX = e.clientX - startX;
+        panY = e.clientY - startY;
+        applyTransform();
+      });
+      lightboxImg.addEventListener("pointerup", (e) => {
+        if (lbStage.classList.contains("is-dragging")) {
+          lbStage.classList.remove("is-dragging");
+          try { lightboxImg.releasePointerCapture(e.pointerId); } catch (_) {}
+          setTimeout(() => { isDragging = false; }, 20);
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (!lightbox.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        else if (e.key === "ArrowRight") { e.preventDefault(); showAt(lbIdx + 1); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); showAt(lbIdx - 1); }
+        else if (e.key === "+" || e.key === "=") { e.preventDefault(); setZoom(zoom < 1.5 ? 1.5 : 2); }
+        else if (e.key === "-" || e.key === "0") { e.preventDefault(); setZoom(1); }
+      });
+
+      document.getElementById("redpenCopy").value = state.redpenCopy || "";
+      document.getElementById("overallComment").value = state.overallComment || "";
+      applyFont(Boolean(state.largeFont));
+      renderTesterButtons();
+      renderRoleBrief();
+      renderSections();
+      renderIntentAndRatings();
+      updateSummary();
+    })();
+  </script>
+</body>
+</html>
