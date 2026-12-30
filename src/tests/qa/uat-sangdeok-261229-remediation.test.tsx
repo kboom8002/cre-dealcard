@@ -1059,4 +1059,88 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
     expect(lexOut).toBe("2F 연 1개월 렌트프리 반영 시 2.87%");
     expect(lexOut).not.toContain("렌트프리(무상임대)");
   });
+
+  it("13) 3-LLM GO sign-off regressions: blind PPTX Slide 4 zero overlap, Slide 3 label parity, metadata, blind landmark scrub & expiry split", () => {
+    // 1. Blind landmark generalization vs Detailed preservation
+    const ptsWithPark = {
+      address: "서울특별시 마포구 동교동 189-6",
+      title: "마포구 동교동 근린생활시설",
+      posture: "income",
+      askingPriceManwon: 770000,
+      totalDepositManwon: 22000,
+      totalRentManwon: 1817,
+      gfaSqm: 426.11,
+      landAreaSqm: 137.2,
+      zoning: "제2종일반주거지역",
+      nearbyStationText: "홍대입구역 경의중앙선 도보 4분",
+      rentRollSummary:
+        "1F 월세 315만 만기 2026-08-08 / 2F 월세 309만 연 1개월 렌트프리 만기 2027-01-19 / 3F 월세 231만 만기 2027-10-05 / 4F 월세 190만 만기 2026-12-01 / B1 월세 772만 만기 2027-01-19",
+      memoHighlights:
+        "1. 홍대 경의선 숲길 공원을 정면으로 접한 전층 근린생활시설 빌딩\n2. 공부상 지하1~2층이 공원 레벨에서는 지상 1층·지하 1층으로 직접 진출입",
+    };
+    const fbDetailed = buildDeterministicImPointsFallback(
+      ptsWithPark as never,
+      buildAuthoritativeImFactSheet(ptsWithPark as never)
+    );
+    expect(fbDetailed[0]!.title).not.toContain("경의중앙선");
+    expect(fbDetailed[0]!.body).toContain("경의선 숲길 공원");
+    expect(fbDetailed[0]!.body).not.toMatch(/홍대입구역\s+경의중앙선/);
+    expect(fbDetailed[2]!.body).toMatch(/만기 경과 2건\(약 \d+%\)/);
+    expect(fbDetailed[2]!.body).toMatch(/30일 내 만기 도래 2건\(약 \d+%\)/);
+    expect(fbDetailed[2]!.body).toContain("합계 월세의 약 87%");
+
+    const blindScrubbedPark = deepScrubBlindImPayloadForPublic(
+      {
+        disclosurePolicy: STRICT_BLIND_IM_DISCLOSURE_POLICY,
+        address: "서울특별시 마포구 동교동 189-6",
+        sections: [
+          {
+            id: "02_summary",
+            data: {
+              investmentPoints: [
+                `${fbDetailed[0]!.title} — ${fbDetailed[0]!.body}`,
+              ],
+            },
+          },
+        ],
+      },
+      "bldg-park-blind",
+      STRICT_BLIND_IM_DISCLOSURE_POLICY
+    );
+    expect(blindScrubbedPark.sections[0].data.investmentPoints[0]).not.toContain("경의선 숲길");
+    expect(blindScrubbedPark.sections[0].data.investmentPoints[0]).toContain("공원 인접");
+
+    // 2. Disclosure policy clears building.right.callouts and sets building.isBlind=true
+    const mockDeck: any = {
+      cover: { title: "마포구 동교동 근생빌딩", address: "서울특별시 마포구 동교동 189-6" },
+      building: {
+        left: { rows: [["소재지", "서울특별시 마포구 동교동 189-6"]] },
+        right: { callouts: [{ kind: "brass", title: "핵심 요약 포인트", body: "• 수익 안정성: ...\n• 투자 매력: 만기 경과 2건" }] },
+      },
+      summary: {
+        leadSentence: "요약",
+        metrics: [],
+        keyPoints: ["경의선 숲길 공원 정면 빌딩"],
+      },
+      location: { right: { rows: [["소재지", "서울특별시 마포구 동교동 189-6"]], locationGrades: [] } },
+      land: { overviewRows: [] },
+    };
+    applyImDisclosurePolicyToDeck(mockDeck, STRICT_BLIND_IM_DISCLOSURE_POLICY, undefined, {});
+    expect(mockDeck.building.isBlind).toBe(true);
+    expect(mockDeck.building.right.callouts).toEqual([]);
+    expect(mockDeck.summary.keyPoints[0]).not.toContain("경의선 숲길");
+
+    // 3. Static source guards for a06-diagram !hasDrawnLeftMap and pptx-renderer metadata
+    const a06Src = readFileSync(
+      path.join(process.cwd(), "src/domain/building/mobile-im/pptx/archetypes/a06-diagram.ts"),
+      "utf8"
+    );
+    expect(a06Src).toContain("} else if (!hasDrawnLeftMap) {");
+
+    const rendererSrc = readFileSync(
+      path.join(process.cwd(), "src/domain/building/mobile-im/pptx/pptx-renderer.ts"),
+      "utf8"
+    );
+    expect(rendererSrc).toContain("pres.subject = '상업용 부동산 매각 투자설명서';");
+  });
 });

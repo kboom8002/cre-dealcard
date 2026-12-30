@@ -968,6 +968,7 @@ export function applyImDisclosurePolicyToDeck(
         delete bldgSec.right.imageUrl;
         delete bldgSec.right.photoCaption;
         delete bldgSec.right.photos;
+        (bldgSec.right as Record<string, unknown>).callouts = [];
       }
     }
     applyBlindAntiTriangulation(dataMap, docBody, building);
@@ -1123,6 +1124,11 @@ function applyBlindAntiTriangulation(
   let knownBcrApprox = ssotBcr > 0 ? roundToNearestFive(ssotBcr) : 0;
   let knownFarApprox = ssotFar > 0 ? Math.round(ssotFar / 10) * 10 : 0;
   if (bldg && !antiTriangulatedSections.has(bldg)) {
+    bldg.isBlind = true;
+    const bldgRight = asRecord(bldg.right);
+    if (bldgRight) {
+      bldgRight.callouts = [];
+    }
     const left = asRecord(bldg.left);
     const rows = Array.isArray(left?.rows) ? (left.rows as KvRow[]) : [];
     if (left && rows.length > 0) {
@@ -1271,6 +1277,13 @@ function applyBlindAntiTriangulation(
     const scrubExactAreasInText = (txt: string): string => {
       let out = scrubExactAreasInProse(String(txt || ''));
       out = out
+        .replace(/경의선\s*숲길\s*공원에?\s*정면(?:으로)?\s*접[해하고][^\s,.]*/g, '인근 공원에 인접하고')
+        .replace(/경의선\s*숲길\s*(?:공원\s*)?정면/g, '공원 인접')
+        .replace(/경의선\s*숲길\s*공원/g, '인근 공원')
+        .replace(
+          /대지\s*단차로\s*공부상\s*지하\s*1층이\s*공원\s*(?:레벨|쪽에서는)\s*지상\s*1층(?:으로|처럼)\s*직접\s*출입되는/g,
+          '대지 단차를 활용해 지하층 일부가 지상에서 직접 출입되는',
+        )
         .replace(/(약\s*[\d,]+\s*~\s*[\d,]+\s*평)\s*\(\s*\1[^)]*\)/g, '$1')
         .replace(/(약\s*50평\s*미만)\s*\(\s*\1[^)]*\)/g, '$1')
         .replace(/(\d{4})년\s*준공/g, (_m, yStr) => {
@@ -1411,7 +1424,7 @@ function applyBlindAntiTriangulation(
               }
               const totBand = tot >= 10 ? Math.floor(tot / 10) * 10 : tot;
               if (totBand > 0) {
-                parts.push(`반경 500m 상가 약 ${totBand}곳 내외`);
+                parts.push(`반경 500m 상가 약 ${totBand}곳`);
               }
               return [key, parts.length > 0 ? parts.join(' · ') : '배후 상권 세부 현황은 비밀유지계약 후 안내'];
             }
@@ -1443,7 +1456,7 @@ function applyBlindAntiTriangulation(
             const parts: string[] = [];
             if (totMatch && Number(totMatch[1]) > 0) {
               const totBand = Math.max(10, Math.floor(Number(totMatch[1]) / 10) * 10);
-              parts.push(`주변 상가 약 ${totBand}곳 내외`);
+              parts.push(`주변 상가 약 ${totBand}곳`);
             }
             const hhVal = hhMatch ? Number(hhMatch[1]) : 0;
             if (hhVal >= 500) {

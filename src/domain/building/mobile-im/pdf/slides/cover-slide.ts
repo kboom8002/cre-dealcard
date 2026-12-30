@@ -69,6 +69,27 @@ export function renderCoverSlide(
   const coverPhotoRoleTag = /내부|실내|호실|로비|홀|복도/.test(cleanCoverCap)
     ? 'PROPERTY INTERIOR'
     : 'PROPERTY EXTERIOR';
+  const blindCoverHighlights: Array<{ label: string; value: string }> = (() => {
+    const items: Array<{ label: string; value: string }> = [];
+    const sumMetrics: Array<any> = Array.isArray(deck.dataMap?.['summary']?.metrics)
+      ? deck.dataMap['summary'].metrics
+      : [];
+    const askMetric = sumMetrics.find((m) => /매매|희망가/.test(String(m?.label || '')));
+    const yieldMetric =
+      sumMetrics.find((m) => /실투자\s*수익률/.test(String(m?.label || ''))) ||
+      sumMetrics.find((m) => /총수익률|수익률/.test(String(m?.label || '')));
+    if (askMetric?.value) {
+      items.push({ label: '매매 희망가', value: String(askMetric.value).trim() });
+    } else if (data.askingPrice) {
+      items.push({ label: '매매 희망가', value: String(data.askingPrice).trim() });
+    }
+    if (yieldMetric?.value) {
+      items.push({ label: String(yieldMetric.label || '수익률').trim(), value: String(yieldMetric.value).trim() });
+    }
+    items.push({ label: '공개 범위', value: '동 단위 비공개' });
+    items.push({ label: '열람 안내', value: 'NDA 체결 후 제공' });
+    return items.slice(0, 4);
+  })();
   const mediaPane = coverImg
     ? `<div class="cover-media">
         <img src="${esc(coverImg)}" alt="${esc(mainTitle)}" />
@@ -77,24 +98,19 @@ export function renderCoverSlide(
     : `<div class="cover-media cover-media-abstract" style="padding:36px 32px;justify-content:center;gap:16px;">
         <div style="border:1px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.06);border-radius:14px;padding:26px 24px;width:100%;max-width:420px;display:flex;flex-direction:column;gap:14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="abstract-badge" style="font-size:14.5px;padding:6px 14px;letter-spacing:0.04em;">매물 핵심 요약</span>
-            <span style="font-size:11.5px;color:rgba(255,255,255,0.72);font-weight:700;">실사진 비공개 매물</span>
+            <span class="abstract-badge" style="font-size:14.5px;padding:6px 14px;letter-spacing:0.04em;">비공개 매각 안내</span>
+            <span style="font-size:11.5px;color:rgba(255,255,255,0.72);font-weight:700;">CONFIDENTIAL</span>
           </div>
-          <div style="font-size:16px;font-weight:800;color:#F8FAFC;line-height:1.4;">${esc(data.address || mainTitle)}</div>
-          ${
-            summaryItems.length > 0
-              ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.14);padding-top:12px;">
-                  ${summaryItems
-                    .slice(0, 4)
-                    .map(
-                      (it) =>
-                        `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:8px 10px;"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:13.5px;font-weight:800;color:#FDE68A;margin-top:2px;">${esc(it.value)}</div></div>`,
-                    )
-                    .join('')}
-                </div>`
-              : `<div class="abstract-sub">${esc(data.subtitle || data.assetType || '상업용 부동산')}</div>`
-          }
-          <div style="font-size:11px;color:rgba(255,255,255,0.68);line-height:1.45;">※ 외관 사진과 도면은 비공개 자료이며, 비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다.</div>
+          <div style="font-size:15.5px;font-weight:800;color:#F8FAFC;line-height:1.45;">핵심 거래 조건 요약</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid rgba(255,255,255,0.14);padding-top:12px;">
+            ${blindCoverHighlights
+              .map(
+                (it) =>
+                  `<div style="background:rgba(15,23,42,0.48);border-radius:8px;padding:9px 11px;"><div style="font-size:10.5px;color:rgba(255,255,255,0.65);">${esc(it.label)}</div><div style="font-size:13.5px;font-weight:800;color:#FDE68A;margin-top:2px;">${esc(it.value)}</div></div>`,
+              )
+              .join('')}
+          </div>
+          <div style="font-size:11px;color:rgba(255,255,255,0.68);line-height:1.45;">※ 정확한 지번·외관 사진·임차인 명부 및 공적장부 원문은 비밀유지계약(NDA) 체결 후 담당 중개사가 안내합니다.</div>
         </div>
       </div>`;
 

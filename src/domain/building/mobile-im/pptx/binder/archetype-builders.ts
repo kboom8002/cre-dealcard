@@ -1604,9 +1604,9 @@ export function buildSummaryFromOverview(markdown: string, tables: ParsedTable[]
       if (vacFloors > 0 && Number.isFinite(capRate) && capRate > 0) {
         const vacPct = Number(ssotKP.vacancy_pct ?? 0);
         const stabilizedRate = (Number.isFinite(vacPct) && vacPct < 100 && vacPct >= 0) ? (capRate / (1 - (vacPct / 100))) : capRate;
-        incomeFb = `수익 안정성: 연 순수익률(Cap Rate) ${capRate.toFixed(2)}%, 공실 ${vacFloors}개 층 재임대 시 ${stabilizedRate.toFixed(2)}%로 상승 여력`;
+        incomeFb = `임대 수익: 연 순수익률(Cap Rate) ${capRate.toFixed(2)}%, 공실 ${vacFloors}개 층 재임대 시 ${stabilizedRate.toFixed(2)}%로 상승 여력`;
       } else if (Number.isFinite(capRate) && capRate > 0) {
-        incomeFb = `수익 안정성: 연 순수익률(Cap Rate) ${capRate.toFixed(2)}% 기반 안정적 임대수익 자산`;
+        incomeFb = `임대 수익: 연 순수익률(Cap Rate) ${capRate.toFixed(2)}% 기반 안정적 임대수익 자산`;
       } else {
         incomeFb = `안정적 현금흐름: 전 층 임차인 운영 기반의 안정적 월 임대수익 창출`;
       }

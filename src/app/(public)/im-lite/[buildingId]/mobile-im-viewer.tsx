@@ -2114,7 +2114,9 @@ export function MobileIMViewer({
                   }`}
                   data-testid={`chip-${chip.id}`}
                 >
-                  {chip.label}
+                  {chip.id === "09_photos" && disclosurePolicy.hideAddressDetail
+                    ? `${chip.no} 현장 실사 안내`
+                    : chip.label}
                 </button>
               );
             })}
@@ -2708,7 +2710,10 @@ export function MobileIMViewer({
                 return disclosurePolicy.hideAddressDetail
                   ? rawLocStr
                       .replace(/\s*\(\s*약\s*\d[\d,]*\s*m\s*\)/g, "")
+                      .replace(/약\s*\d[\d,]*\s*m\s*(?=\(?\s*도보)/g, "")
                       .replace(/약\s*\d[\d,]*\s*m/g, "도보권")
+                      .replace(/(도보\s*\d+분(?:\s*이내)?)\s+도보권/g, "$1")
+                      .replace(/도보권(?:\s+도보권)+/g, "도보권")
                       .replace(/\s{2,}/g, " ")
                       .trim()
                   : rawLocStr;
@@ -2735,20 +2740,23 @@ export function MobileIMViewer({
               const cleanedLocProse = disclosurePolicy.hideAddressDetail
                 ? cleanedLocProseBase
                     .replace(/\s*\(\s*약\s*\d[\d,]*\s*m\s*\)/g, "")
+                    .replace(/약\s*\d[\d,]*\s*m\s*(?=\(?\s*도보)/g, "")
                     .replace(/약\s*\d[\d,]*\s*m/g, "도보권")
                     .replace(/음식점·카페\s*([\d,]+)\s*(?:개소|곳)(?:가\s*밀집된\s*권역으로[^\n.]*)?/g, (_m, num) => {
                       const n = Number(String(num).replace(/,/g, ""));
                       const band = n > 0 ? Math.max(10, Math.round(n / 10) * 10) : 0;
                       return band > 0
-                        ? `주변에 음식점·카페 등 생활편의시설 약 ${band.toLocaleString("ko-KR")}곳 내외가 분포해 있습니다`
+                        ? `주변에 음식점·카페 등 생활편의시설 약 ${band.toLocaleString("ko-KR")}곳이 분포해 있습니다`
                         : "주변에 음식점과 카페 등 생활편의시설이 모여 있습니다";
                     })
                     .replace(/(\d[\d,]*)\s*(?:개소|곳)/g, (_m, num) => {
                       const n = Number(String(num).replace(/,/g, ""));
                       if (!Number.isFinite(n) || n <= 0) return _m;
-                      return `약 ${Math.max(10, Math.round(n / 10) * 10).toLocaleString("ko-KR")}곳 내외`;
+                      return `약 ${Math.max(10, Math.round(n / 10) * 10).toLocaleString("ko-KR")}곳`;
                     })
-                    .replace(/도보\s*(\d+)\s*분/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
+                    .replace(/도보\s*(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
+                    .replace(/(도보\s*\d+분(?:\s*이내)?)\s+도보권/g, "$1")
+                    .replace(/도보권(?:\s+도보권)+/g, "도보권")
                     .replace(/\s{2,}/g, " ")
                     .trim()
                 : cleanedLocProseBase;
@@ -2864,7 +2872,7 @@ export function MobileIMViewer({
                                 .replace(/주변\s*상가\s*([\d,]+)\s*곳/g, (_m, num) => {
                                   const n = Number(String(num).replace(/,/g, ""));
                                   const band = Math.max(10, Math.floor(n / 10) * 10);
-                                  return `주변 상가 약 ${band.toLocaleString("ko-KR")}곳 내외`;
+                                  return `주변 상가 약 ${band.toLocaleString("ko-KR")}곳`;
                                 })
                                 .replace(/도보\s*(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
                                 .replace(/[가-힣0-9]+(?:대로|로|길)\s*/g, (match) =>
@@ -3605,6 +3613,16 @@ export function MobileIMViewer({
               </div>
             );
           })()}
+
+          {rentRows.some((r: any) =>
+            /공원\s*기준/.test(
+              `${String(r?.note || "")} ${String(r?.remark || "")} ${String(r?.memo || "")} ${String(r?.lease_state || "")}`
+            )
+          ) && (
+            <p className="text-xs text-[#64748B]">
+              ※ 공원기준: 경사지 단차에 따른 공원 출입 레벨 기준 층수(공부상 층수와 상이)
+            </p>
+          )}
 
           {(rentrollSec?.data?.rentFreeSummary ||
             basicDoc.facts.rent.rentFreeSummary ||

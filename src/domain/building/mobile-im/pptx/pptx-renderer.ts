@@ -840,6 +840,10 @@ export class MobileImPptxRenderer {
 
     const pres = new PptxGenJS();
     pres.layout = 'LAYOUT_WIDE';
+    pres.title = String(dataMap?.cover?.title || input.doc.title || '투자설명서');
+    pres.subject = '상업용 부동산 매각 투자설명서';
+    pres.author = String(dataMap?.cover?.companyName || dataMap?.cover?.brokerName || 'CREDEAL');
+    pres.company = String(dataMap?.cover?.companyName || 'CREDEAL');
 
     return await withThemeIsolation(theme, async () => {
     try {

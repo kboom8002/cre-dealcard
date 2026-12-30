@@ -882,7 +882,7 @@ export function buildSsotSummaryAndPptxSections(params: {
                 showConsistentStraightDist
                   ? ` (직선 약 ${rawPoiDistM.toLocaleString()}m)`
                   : ''
-              } 도보권 역세권 입지입니다.`
+              } 역세권 입지입니다.`
             : liveLocationPoi?.nearestStation?.name
               ? `- **대중교통 접근성**: ${liveLocationPoi.nearestStation.name}${
                   liveLocationPoi.nearestStation.distanceM != null
@@ -892,7 +892,7 @@ export function buildSsotSummaryAndPptxSections(params: {
                   liveLocationPoi.nearestStation.walkMinutes
                     ? ` (도보 약 ${liveLocationPoi.nearestStation.walkMinutes}분)`
                     : ''
-                } 도보권 역세권 입지입니다.`
+                } 역세권 입지입니다.`
               : `- **대중교통 접근성**: 주요 간선도로 및 대중교통 노선 연계 입지입니다.`;
         const cleanRoadSuffix =
           resolvedRoadAddress && resolvedRoadAddress !== cleanAddress && !cleanAddress.includes(resolvedRoadAddress)
@@ -915,7 +915,7 @@ export function buildSsotSummaryAndPptxSections(params: {
             if (convCnt > 0) parts.push(`편의점 ${convCnt.toLocaleString('ko-KR')}곳`);
             const busCnt = Number(liveLocationPoi?.poiCounts?.busStop || 0);
             const busSuffix = busCnt > 0 ? `, 버스정류장 ${busCnt.toLocaleString('ko-KR')}개소` : '';
-            return `- **주변 환경**: 반경 500m 내 ${parts.join('·')}(총 ${totalCommercial.toLocaleString('ko-KR')}곳)${busSuffix}가 분포해 있습니다.`;
+            return `- **주변 환경**: 반경 500m 내 ${parts.join('·')} 등 총 ${totalCommercial.toLocaleString('ko-KR')}곳${busSuffix ? `${busSuffix}가` : '이'} 분포해 있습니다.`;
           }
           return `- **주변 환경**: 업무·상업 배후 여건이 결합된 권역으로 ${commercialTail}`;
         })();

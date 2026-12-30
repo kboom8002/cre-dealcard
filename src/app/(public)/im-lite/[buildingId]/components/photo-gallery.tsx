@@ -286,7 +286,8 @@ export function PhotoGallery({
                       unoptimized={isUnoptimizedPublicImPhoto(item.url)}
                       className="object-cover"
                       sizes="(max-width: 768px) 88vw, 78vw"
-                      loading="lazy"
+                      priority={i === 0}
+                      loading={i === 0 ? "eager" : "lazy"}
                     />
                   </div>
                 )}

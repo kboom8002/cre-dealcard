@@ -1222,6 +1222,8 @@ export function buildDeterministicImPointsFallback(
     const kstPlus30Ymd = `${kstPlus30.getUTCFullYear()}-${String(kstPlus30.getUTCMonth() + 1).padStart(2, '0')}-${String(kstPlus30.getUTCDate()).padStart(2, '0')}`;
     let expiredExpiryCount = 0;
     let expiringSoonCount = 0;
+    let expiredRentManwon = 0;
+    let expiringSoonRentManwon = 0;
     let riskRentManwon = 0;
     let parsedAnyRentInSeg = false;
     for (const seg of String(input.rentRollSummary ?? '').split(/\s*\/\s*|\n+/)) {
@@ -1234,12 +1236,22 @@ export function buildDeterministicImPointsFallback(
       if (segRent > 0) parsedAnyRentInSeg = true;
       if (ymd < kstTodayYmd) {
         expiredExpiryCount += 1;
+        expiredRentManwon += segRent;
         riskRentManwon += segRent;
       } else if (ymd <= kstPlus30Ymd) {
         expiringSoonCount += 1;
+        expiringSoonRentManwon += segRent;
         riskRentManwon += segRent;
       }
     }
+    const expiredSharePct =
+      parsedAnyRentInSeg && totalRentManwon > 0 && expiredRentManwon > 0
+        ? Math.min(100, Math.round((expiredRentManwon / totalRentManwon) * 100))
+        : 0;
+    const soonSharePct =
+      parsedAnyRentInSeg && totalRentManwon > 0 && expiringSoonRentManwon > 0
+        ? Math.min(100, Math.round((expiringSoonRentManwon / totalRentManwon) * 100))
+        : 0;
     const riskRentSharePct =
       parsedAnyRentInSeg && totalRentManwon > 0 && riskRentManwon > 0
         ? Math.min(100, Math.round((riskRentManwon / totalRentManwon) * 100))
@@ -1250,19 +1262,25 @@ export function buildDeterministicImPointsFallback(
         : gfaPyeong > 0
           ? `연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 `
           : '';
+    const compactStationWalk = stationText
+      .replace(/역\s*[가-힣0-9]+선(?=\s*도보)/, '역')
+      .replace(/\s+/g, ' ')
+      .trim();
     const effectivePoint1Title = hasParkFront
       ? trimAtWordBoundary(
-          stationText ? `경의선 숲길 정면 · ${stationText.replace(/\s*도보\s*\d+분.*$/, '')} 도보권` : '경의선 숲길 공원 정면 근생',
+          compactStationWalk ? `경의선 숲길 정면 · ${compactStationWalk}` : '경의선 숲길 공원 정면 근생',
           26,
         )
       : point1Title;
-    const point1Body = hasParkFront || hasParkLevelAccess
-      ? `${stationText ? `${stationText} 거리에 있는 ` : `${regionLabel}의 `}${parkHighlight}${gfaClause}근린생활시설 빌딩입니다.`
-      : `${stationText ? '역세권에 자리한 ' : `${regionLabel}의 `}${gfaClause}빌딩이며, ${
-          verifiedTenantNames.length > 0
-            ? `${verifiedTenantNames.slice(0, 4).join('·')} 업종이 임대차 명부에 기재돼 있습니다.`
-            : '임대차 명부상 층별 임차인이 기재돼 있습니다.'
-        }`;
+    const point1Body = hasParkFront
+      ? `${parkHighlight}${gfaClause}근린생활시설 빌딩입니다.`
+      : hasParkLevelAccess
+        ? `${stationText ? `${stationText} 거리의 ` : `${regionLabel}의 `}${parkHighlight}${gfaClause}근린생활시설 빌딩입니다.`
+        : `${stationText ? '역세권에 자리한 ' : `${regionLabel}의 `}${gfaClause}빌딩이며, ${
+            verifiedTenantNames.length > 0
+              ? `${verifiedTenantNames.slice(0, 4).join('·')} 업종이 임대차 명부에 기재돼 있습니다.`
+              : '임대차 명부상 층별 임차인이 기재돼 있습니다.'
+          }`;
     const rfClause =
       rentFreeAdjustedYieldPct > 0
         ? rfMonthsVal > 0
@@ -1300,7 +1318,7 @@ export function buildDeterministicImPointsFallback(
         body: /전세/.test(String(input.rentRollSummary ?? ''))
           ? `만기 시 전세보증금${jeonseDepMatch?.[1] ? `(${jeonseDepMatch[1].trim()} 원)`.replace(/원\)/, '원)') : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
           : expiredExpiryCount > 0 && expiringSoonCount > 0
-            ? `임대차 명부상 만기 경과 ${expiredExpiryCount}건과 30일 내 만기 도래 ${expiringSoonCount}건${riskRentSharePct > 0 ? `(월세의 약 ${riskRentSharePct}%)` : ''}이 포함되어 있어 잔금 전 갱신·재계약 조건을 확인해야 합니다.`
+            ? `임대차 명부상 만기 경과 ${expiredExpiryCount}건${expiredSharePct > 0 ? `(약 ${expiredSharePct}%)` : ''}과 30일 내 만기 도래 ${expiringSoonCount}건${soonSharePct > 0 ? `(약 ${soonSharePct}%)` : ''}이 있어${riskRentSharePct > 0 ? `, 합계 월세의 약 ${riskRentSharePct}%에 대해` : ''} 잔금 전 갱신·재계약 조건을 확인해야 합니다.`
             : expiredExpiryCount > 0
               ? `임대차 명부상 만기일이 지난 호실이 ${expiredExpiryCount}건 포함되어 있어 잔금 전 갱신·재계약 및 조건 변경 여부를 확인해야 합니다.`
               : expiringSoonCount > 0

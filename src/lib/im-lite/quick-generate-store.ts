@@ -748,6 +748,13 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     ),
   ].join('\n');
 
+  const classifyOverviewPointLabel = (text: string, idx: number): string => {
+    const s = String(text || '');
+    if (/만기|갱신|리스크|위험|공실|명도|철거|확인\s*필요/.test(s)) return '매수 전 확인 사항';
+    if (/수익률|월세|임대료|보증금|렌트프리|전세|현금흐름/.test(s)) return '임대 수익';
+    return idx === 0 ? '핵심 입지' : idx === 1 ? '임대 수익' : '자산 요약';
+  };
+
   const pptxSections = [
     {
       section_type: 'property_overview',
@@ -782,9 +789,9 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
             ]
           : []),
         ``,
-        `- **핵심 입지**: ${params.points[0]}`,
-        `- **수익 안정성**: ${params.points[1]}`,
-        `- **투자 매력**: ${params.points[2]}`,
+        `- **${classifyOverviewPointLabel(params.points[0], 0)}**: ${params.points[0]}`,
+        `- **${classifyOverviewPointLabel(params.points[1], 1)}**: ${params.points[1]}`,
+        `- **${classifyOverviewPointLabel(params.points[2], 2)}**: ${params.points[2]}`,
       ].join('\n'),
     },
     {

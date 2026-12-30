@@ -476,19 +476,70 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
         line: { color: C.brass, width: 0 },
       });
       slide.addText('AREA ACCESS OVERVIEW', {
-        x: mapX + 0.36, y: MAP_Y + 1.22, w: mapW - 0.72, h: 0.26,
-        fontFace: KR, fontSize: 10.5, bold: true, color: C.brassD || C.brass, charSpacing: 1.2, margin: 0,
+        x: mapX + 0.24, y: MAP_Y + 0.16, w: mapW - 0.48, h: 0.22,
+        fontFace: KR, fontSize: 10, bold: true, color: C.brassD || C.brass, charSpacing: 1.0, margin: 0,
       });
       const dongMatch = String(targetAddress || '').match(/([가-힣0-9]{1,8}(?:동\d*가?|읍|면|가))(?=\s|$)/);
       const guMatch = String(targetAddress || '').match(/([가-힣]{1,6}(?:구|군|시))(?=\s|$)/);
       const safeDongLabel = dongMatch?.[1] || guMatch?.[1] || '대상 권역';
       slide.addText(`${safeDongLabel} 일대 교통 · 접근성 안내`, {
-        x: mapX + 0.36, y: MAP_Y + 1.54, w: mapW - 0.72, h: 0.42,
-        fontFace: KR, fontSize: 17.5, bold: true, color: C.ink, shrinkText: true, margin: 0,
+        x: mapX + 0.24, y: MAP_Y + 0.40, w: mapW - 0.48, h: 0.34,
+        fontFace: KR, fontSize: 15.5, bold: true, color: C.ink, shrinkText: true, margin: 0,
       });
       slide.addText('정확한 위치와 필지 핀·상세 지도는 비밀유지계약 체결 후 별도 제공합니다.', {
-        x: mapX + 0.36, y: MAP_Y + 2.04, w: mapW - 0.72, h: 0.62,
-        fontFace: KR, fontSize: 12.2, color: C.body, valign: 'top', lineSpacingMultiple: 1.45, shrinkText: true, margin: 0,
+        x: mapX + 0.24, y: MAP_Y + 0.78, w: mapW - 0.48, h: 0.38,
+        fontFace: KR, fontSize: 10.5, color: C.body, valign: 'top', lineSpacingMultiple: 1.25, shrinkText: true, margin: 0,
+      });
+      const blindChecklist: Array<[string, string]> = [
+        ['01 · 역세권 실측 도보 동선', '최근접 지하철역 출구부터 주출입구까지 실제 보행 시간·횡단보도·경사도 확인'],
+        ['02 · 전면 접도 · 차량 진출입', '전면·측면 도로 폭원, 보차 분리 여부 및 주차장 입출차 회전 반경 점검'],
+        ['03 · 앵커 시설 · 상권 유동 수요', '주변 주요 업무·상업·의료시설 집객 동선과 평일·주말 시간대별 수요 대조'],
+        ['04 · 주변 개발 · 교통망 변화', '인근 역세권 정비사업, 가로 활성화 계획 및 광역 교통망 확충 일정 확인'],
+      ];
+      const gridTop = MAP_Y + 1.28;
+      const gridPadX = 0.24;
+      const gridGapX = 0.14;
+      const gridGapY = 0.14;
+      const cellW = Number(((mapW - gridPadX * 2 - gridGapX) / 2).toFixed(3));
+      const cellH = Number(((MAP_H - 1.28 - 0.16 - gridGapY) / 2).toFixed(3));
+      blindChecklist.forEach(([head, desc], idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const cx = Number((mapX + gridPadX + col * (cellW + gridGapX)).toFixed(3));
+        const cy = Number((gridTop + row * (cellH + gridGapY)).toFixed(3));
+        slide.addShape('roundRect', {
+          x: cx, y: cy, w: cellW, h: cellH,
+          rectRadius: 0.04,
+          fill: { color: C.bg || 'FFFFFF' },
+          line: { color: C.line, width: 0.65 },
+        });
+        slide.addShape('rect', {
+          x: cx, y: cy + 0.06, w: 0.045, h: Math.max(0.2, cellH - 0.12),
+          fill: { color: C.brass },
+          line: { color: C.brass, width: 0 },
+        });
+        slide.addText(
+          [
+            {
+              text: `${L.bindKoreanDisplayTokens(head)}\n`,
+              options: { fontFace: KR, fontSize: 10.0, bold: true, color: C.brassD || C.brass },
+            },
+            {
+              text: L.bindKoreanDisplayTokens(desc),
+              options: { fontFace: KR, fontSize: 9.6, bold: false, color: C.body },
+            },
+          ],
+          {
+            x: cx + 0.14,
+            y: cy + 0.06,
+            w: cellW - 0.22,
+            h: cellH - 0.12,
+            valign: 'middle',
+            lineSpacingMultiple: 1.25,
+            shrinkText: true,
+            margin: 0,
+          },
+        );
       });
       hasDrawnLeftMap = true;
     } else if (!mapImg && hasLocationSignal && L.THEME_META.presetId !== 'credeal_basic') {
@@ -573,7 +624,7 @@ export async function buildA06Diagram(input: ArchetypeInput): Promise<ArchetypeO
           fontSize: editionId === 'heritage_comfort' ? 9.6 : 9, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', fontFace: KR
         });
       }
-    } else {
+    } else if (!hasDrawnLeftMap) {
       useSingleColEditorialFallback = true;
       textX = mx;
       textW = Number(((cw - gap) * 0.52).toFixed(3));

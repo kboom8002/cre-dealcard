@@ -137,12 +137,12 @@ export function renderLocationSlide(
           })
           .join('')}`
       : mapUri
-        ? `<img src="${esc(mapUri)}" alt="입지 위치도" />
+        ? `<img class="fit-contain" src="${esc(mapUri)}" alt="입지 위치도" />
            <div class="loc-target-badge" style="left:${badgeX.toFixed(1)}%;top:${badgeY.toFixed(1)}%;">본건</div>`
         : `<div class="photo-empty">입지 지도 정보 없음</div>`;
 
   const leftHtml = `<div class="loc-left">
-    <div class="loc-map-box">
+    <div class="loc-map-box${!isBlindLoc && !brokerMapUri && !macroUri && mapUri ? ' has-static-map' : ''}">
       ${mapBoxContent}
     </div>
     ${
@@ -153,7 +153,7 @@ export function renderLocationSlide(
               .map((item) =>
                 item.kind === 'poi'
                   ? `<div class="ll-item"><span class="ll-num" style="background:${esc(item.fill || '#132A3A')}">${item.n}</span><span>${esc(item.text)}</span></div>`
-                  : `<div class="ll-item"><span class="ll-walk">╌</span><span>${esc(item.text)}</span></div>`,
+                  : `<div class="ll-item"><span class="ll-walk"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" style="display:block;margin:0 auto;"><circle cx="8" cy="8" r="6" fill="none" stroke="#B45309" stroke-width="1.8" stroke-dasharray="3 2"/></svg></span><span>${esc(item.text)}</span></div>`,
               )
               .join('')}
           </div>`

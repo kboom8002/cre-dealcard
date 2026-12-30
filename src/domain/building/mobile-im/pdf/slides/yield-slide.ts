@@ -366,7 +366,7 @@ export function renderYieldSlide(
               const loan60Req = Math.round(askingPrice * 0.4);
               const eqAfterDep = totalDeposit > 0 ? Math.max(0, loan60Req - totalDeposit) : 0;
               return [[
-                '대출 60% 가정 시 필요 자금',
+                '대출 60% 가정 시 필요 자금 (부대비용 별도)',
                 eqAfterDep > 0
                   ? `${fmtEok(loan60Req)} (보증금 승계 시 ${fmtEok(eqAfterDep)})`
                   : fmtEok(loan60Req),

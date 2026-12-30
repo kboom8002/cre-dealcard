@@ -531,6 +531,14 @@ function scrubStringValue(
   // ChatGPT P03 Audit F-15: 동까지만 비공개 시 표지·개요·토지 전 섹션의 정밀 면적을 동일 구간 면적으로 통일한다.
   if (hideAddr) {
     next = bandExactAreaTokensInText(next);
+    next = next
+      .replace(/경의선\s*숲길\s*공원에?\s*정면(?:으로)?\s*접[해하고][^\s,.]*/g, '인근 공원에 인접하고')
+      .replace(/경의선\s*숲길\s*(?:공원\s*)?정면/g, '공원 인접')
+      .replace(/경의선\s*숲길\s*공원/g, '인근 공원')
+      .replace(
+        /대지\s*단차로\s*공부상\s*지하\s*1층이\s*공원\s*(?:레벨|쪽에서는)\s*지상\s*1층(?:으로|처럼)\s*직접\s*출입되는/g,
+        '대지 단차를 활용해 지하층 일부가 지상에서 직접 출입되는',
+      );
     next = next.replace(/도보\s*(\d{1,2})\s*분(?:\s*(?:이내|거리))?/g, (_m, minStr) => {
       const m = Number(minStr);
       if (!Number.isFinite(m) || m <= 0) return _m;

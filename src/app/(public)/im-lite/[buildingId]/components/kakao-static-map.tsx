@@ -60,15 +60,15 @@ export function KakaoStaticMap({
   const effectiveMapUrl = mapUrl || (lat && lng ? `/api/public/map/static?lat=${lat}&lng=${lng}&w=768&h=384` : undefined);
 
   return (
-    <div className="relative w-full h-full bg-neutral-800 overflow-hidden group">
+    <div className="w-full h-full flex flex-col bg-neutral-800 overflow-hidden group">
       {/* 맵 배경 이미지 (서버에서 생성된 카카오 정적 지도) */}
-      <div className="absolute inset-0 pointer-events-none">
+      <div className="relative flex-1 min-h-0 overflow-hidden">
         {effectiveMapUrl ? (
           <img
             src={effectiveMapUrl}
             alt={`${name} 위치 지도`}
             className="w-full h-full object-cover opacity-90 transition-opacity duration-300 group-hover:opacity-100"
-            loading="lazy"
+            loading="eager"
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-neutral-800 text-neutral-500">
@@ -81,8 +81,8 @@ export function KakaoStaticMap({
         )}
       </div>
 
-      {/* 지도 바로가기 오버레이 (절제된 화이트 아웃라인 + 미니 브랜드 배지) */}
-      <div className="absolute bottom-0 inset-x-0 z-20 p-2 bg-gradient-to-t from-slate-950/70 via-slate-950/25 to-transparent flex flex-col min-[420px]:flex-row [[data-font-scale=xlarge]_&]:flex-col gap-1.5">
+      {/* 지도 바로가기 바 (지도 하단 분리 배치로 본건 핀 가림 방지) */}
+      <div className="shrink-0 p-2 bg-white border-t border-slate-200 flex flex-col min-[420px]:flex-row [[data-font-scale=xlarge]_&]:flex-col gap-1.5">
         <a
           href={kakaoMapLink}
           target="_blank"

@@ -514,7 +514,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         ['임대보증금 총액 (현행 → 기대)', `${fmtManwon(totalDeposit)} → ${fmtManwon(planSummary.newDepositKrw)}`, false],
         ['매매 희망가', askingPriceKpiValue, false],
         ...(loan60RequiredKrw > 0
-          ? ([['대출 60% 가정 시 필요 자금', loan60ValueStr, false]] as Array<[string, string, boolean]>)
+          ? ([['대출 60% 가정 시 필요 자금 (부대비용 별도)', loan60ValueStr, false]] as Array<[string, string, boolean]>)
           : []),
         ['실투자금 (매매가−보증금)', isAskingPriceMissing ? '매매가 확인 후 산출' : `${fmtManwon(netInvestment)} → ${fmtManwon(planSummary.newNetPurchaseKrw)}`, true],
       ]
@@ -524,7 +524,7 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
         ['승계 보증금', totalDeposit <= 0 && isNoIncomeNoDepositInit ? zeroStr : fmtManwon(totalDeposit)],
         ['매매 희망가', askingPriceKpiValue],
         ...(loan60RequiredKrw > 0 && !isNoIncomeNoDepositInit
-          ? ([['대출 60% 가정 시 필요 자금', loan60ValueStr, false]] as Array<[string, string, boolean]>)
+          ? ([['대출 60% 가정 시 필요 자금 (부대비용 별도)', loan60ValueStr, false]] as Array<[string, string, boolean]>)
           : []),
         [
           isNoIncomeNoDepositInit ? '임대 가능 규모' : netInvestRowLabel,
@@ -812,19 +812,22 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
   // ── 핵심 재무 지표 행 ──
   let rowY = yieldBgY + yieldBgH + afterYield;
   const labelX = mx + 0.24;
-  const valueX = mx + leftW - 2.68;
-  const rowFs = isComfort ? 11.8 : rowH < 0.27 ? 10.6 : 11.5;
+  const valueW = 2.74;
+  const valueX = mx + leftW - 0.22 - valueW;
+  const labelW = Math.max(2.0, valueX - labelX - 0.08);
+  const rowFs = isComfort ? 11.4 : rowH < 0.27 ? 10.2 : 11.0;
 
   for (let rowIdx = 0; rowIdx < kpiRows.length; rowIdx++) {
     const [lbl, value, highlight] = kpiRows[rowIdx];
     slide.addText(lbl, {
-      x: labelX, y: rowY, w: Math.max(2.2, leftW - 2.98), h: rowH,
-      color: C.mute, fontFace: KR, fontSize: rowFs, valign: 'middle', shrinkText: true, margin: 0,
+      x: labelX, y: rowY, w: labelW, h: rowH,
+      color: C.mute, fontFace: KR, fontSize: lbl.length >= 22 ? Math.max(9.0, rowFs - 1.0) : rowFs, valign: 'middle', shrinkText: true, margin: 0,
     });
     const hasKoreanGlyph = /[가-힣㎡]/.test(value);
+    const valFs = value.length >= 22 ? Math.max(9.2, rowFs - 0.6) : rowFs + 0.6;
     slide.addText(value, {
-      x: valueX, y: rowY, w: 2.44, h: rowH,
-      color: highlight ? C.brass : C.ink, fontFace: hasKoreanGlyph ? KR : NUM, fontSize: rowFs + 0.6, bold: highlight || true,
+      x: valueX, y: rowY, w: valueW, h: rowH,
+      color: highlight ? C.brass : C.ink, fontFace: hasKoreanGlyph ? KR : NUM, fontSize: valFs, bold: highlight || true,
       align: 'right', valign: 'middle', shrinkText: true, margin: 0,
     });
     if (rowIdx < kpiRows.length - 1) {

@@ -980,6 +980,29 @@ async function main() {
           hasRf287: /2\.87%/.test(text),
         };
       });
+      // Scroll-hydrate #09_photos before capturing full-page screenshot so lazy images are decoded
+      await incogImPage
+        .evaluate(async () => {
+          const sec = document.getElementById("09_photos");
+          if (!sec) return;
+          sec.scrollIntoView({ behavior: "instant" as ScrollBehavior, block: "center" });
+          const imgs = Array.from(sec.querySelectorAll("img"));
+          await Promise.all(
+            imgs.map(
+              (img) =>
+                img.complete && img.naturalWidth > 0
+                  ? Promise.resolve()
+                  : new Promise<void>((res) => {
+                      const timer = setTimeout(res, 4000);
+                      img.addEventListener("load", () => { clearTimeout(timer); res(); }, { once: true });
+                      img.addEventListener("error", () => { clearTimeout(timer); res(); }, { once: true });
+                    })
+            )
+          );
+          window.scrollTo(0, 0);
+        })
+        .catch(() => {});
+      await incogImPage.waitForTimeout(400);
       await safeScreenshot(incogImPage, path.join(PACK_DIR, "i5-web-im-detailed-390x844.png"), true);
 
       // Surface 4a: Detailed PPTX binary download & per-slide XML extraction
@@ -1099,6 +1122,71 @@ async function main() {
       };
       const detailedPptxMediaCount = countPptxImages(pptxBuf);
       const blindPptxMediaCount = countPptxImages(blindPptxBuf);
+
+      const checkPptxSlide4OverlapAndMeta = (buf: Buffer): {
+        slide4ZeroOverlap: boolean;
+        overlapPairs: string[];
+        noPptxGenJsMeta: boolean;
+      } => {
+        if (buf.length <= 100) return { slide4ZeroOverlap: false, overlapPairs: ["EMPTY_PPTX"], noPptxGenJsMeta: false };
+        const zip = new AdmZip(buf);
+        const coreXml = zip.readAsText("docProps/core.xml") || "";
+        const noPptxGenJsMeta = !/PptxGenJS/i.test(coreXml);
+        const s4Xml = zip.readAsText("ppt/slides/slide4.xml") || "";
+        if (!s4Xml) return { slide4ZeroOverlap: false, overlapPairs: ["MISSING_SLIDE4"], noPptxGenJsMeta };
+        const EMU = 914400;
+        const boxes: Array<{ kind: string; x: number; y: number; w: number; h: number; text: string }> = [];
+        const spRe = /<p:sp\b[\s\S]*?<\/p:sp>/g;
+        let m: RegExpExecArray | null;
+        while ((m = spRe.exec(s4Xml)) !== null) {
+          const blk = m[0];
+          const off = blk.match(/<a:off\s+x="(\d+)"\s+y="(\d+)"\/>/);
+          const ext = blk.match(/<a:ext\s+cx="(\d+)"\s+cy="(\d+)"\/>/);
+          if (!off || !ext) continue;
+          const x = Number(off[1]) / EMU;
+          const y = Number(off[2]) / EMU;
+          const w = Number(ext[1]) / EMU;
+          const h = Number(ext[2]) / EMU;
+          const text = Array.from(blk.matchAll(/<a:t>([\s\S]*?)<\/a:t>/g)).map((t) => t[1]).join(" ").trim();
+          if (text) boxes.push({ kind: "sp", x, y, w, h, text: text.slice(0, 28) });
+        }
+        const tblRe = /<p:graphicFrame\b[\s\S]*?<\/p:graphicFrame>/g;
+        while ((m = tblRe.exec(s4Xml)) !== null) {
+          const blk = m[0];
+          const off = blk.match(/<a:off\s+x="(\d+)"\s+y="(\d+)"\/>/);
+          const ext = blk.match(/<a:ext\s+cx="(\d+)"\s+cy="(\d+)"\/>/);
+          if (!off || !ext) continue;
+          boxes.push({
+            kind: "tbl",
+            x: Number(off[1]) / EMU,
+            y: Number(off[2]) / EMU,
+            w: Number(ext[1]) / EMU,
+            h: Number(ext[2]) / EMU,
+            text: "TABLE",
+          });
+        }
+        const overlapPairs: string[] = [];
+        const intersects = (a: (typeof boxes)[0], b: (typeof boxes)[0]) => {
+          const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+          const iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          return ix > 0.04 && iy > 0.04;
+        };
+        for (let i = 0; i < boxes.length; i += 1) {
+          for (let j = i + 1; j < boxes.length; j += 1) {
+            const a = boxes[i];
+            const b = boxes[j];
+            const crossTableSp = (a.kind === "tbl" && b.kind === "sp") || (a.kind === "sp" && b.kind === "tbl");
+            const bothFootnotes = a.y > 5.5 && b.y > 5.5 && a.y < 6.6 && b.y < 6.6;
+            if ((crossTableSp || bothFootnotes) && intersects(a, b)) {
+              overlapPairs.push(`${a.text}(${a.x.toFixed(2)},${a.y.toFixed(2)}) ↔ ${b.text}(${b.x.toFixed(2)},${b.y.toFixed(2)})`);
+            }
+          }
+        }
+        return { slide4ZeroOverlap: overlapPairs.length === 0, overlapPairs, noPptxGenJsMeta };
+      };
+      const blindS4Audit = checkPptxSlide4OverlapAndMeta(blindPptxBuf);
+      const blindPptxSlide3 = blindPptxSlides.find((s) => s.slideNum === 3)?.text || "";
+      const blindPptxSummarySlide = blindPptxSlides.find((s) => s.slideNum === 2)?.text || "";
       const pptxRentRollSlide = pptxSlides.find((s) => /임대차/.test(s.text) && s.slideNum >= 5)?.text || "";
       const pdfRentRollPage = pdfPages.find((p) => /임대차/.test(p.text) && p.pageNum >= 5)?.text || "";
       const pptxGallerySlide = pptxSlides.find((s) => s.slideNum === 8 || /현장 사진|외관·건물/.test(s.text))?.text || "";
@@ -1204,6 +1292,13 @@ async function main() {
           (pptxSlides.find((s) => s.slideNum === 4)?.text || "").includes("2호선 7분"),
         blindPptxNoRentFreeParenDup: !blindPptxText.includes("렌트프리(무상임대)"),
         blindHighlightsNoExactWalk4Min: !/도보\s*4분/.test(allBlindText),
+        blindPptxSlide4ZeroOverlap: blindS4Audit.slide4ZeroOverlap,
+        blindPptxSlide4OverlapPairs: blindS4Audit.overlapPairs,
+        blindPptxNoPptxGenJsMeta: blindS4Audit.noPptxGenJsMeta,
+        blindPptxSlide3NoLabelInversion: !/투자\s*매력:|수익\s*안정성:/.test(blindPptxSlide3),
+        blindWebImNoDobokwonDup: !/도보권\s+도보권/.test(webImBlind.text),
+        blindWebImTocSync: !/07\s*현장\s*사진/.test(webImBlind.text),
+        blindHighlightsNoForestParkPin: !/경의선\s*숲길/.test(blindPptxSummarySlide),
         detailedPptxMediaCount,
         blindPptxMediaCount,
         blindStrippedExteriorPhotos: detailedPptxMediaCount > 0 && blindPptxMediaCount === 0,
@@ -1298,6 +1393,12 @@ async function main() {
         crossOracle.pptxSlide4LegendNoTruncate &&
         crossOracle.blindPptxNoRentFreeParenDup &&
         crossOracle.blindHighlightsNoExactWalk4Min &&
+        crossOracle.blindPptxSlide4ZeroOverlap &&
+        crossOracle.blindPptxNoPptxGenJsMeta &&
+        crossOracle.blindPptxSlide3NoLabelInversion &&
+        crossOracle.blindWebImNoDobokwonDup &&
+        crossOracle.blindWebImTocSync &&
+        crossOracle.blindHighlightsNoForestParkPin &&
         crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&
         crossOracle.blindPdfStatus === 200 &&
