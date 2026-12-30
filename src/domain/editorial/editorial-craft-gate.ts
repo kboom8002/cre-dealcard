@@ -204,6 +204,10 @@ const BANNED_CLONED_EXAMPLE_STEMS = [
   "검토중인매물의월세표에서은행제시월이자를빼면얼마가남는지먼저대조해보십시오",
 ] as const;
 
+/** 타사 뉴스 기사의 비공개 계약서·자금수지표·양수대금 일정을 독자에게 요청하라고 지시하는 불가능 조언 차단 */
+export const CRAFT_THIRD_PARTY_DOC_REQUEST_RE =
+  /(?:(?:[가-힣A-Za-z0-9]{2,12}\s+)?(?:사옥|타워|부지|사업지)\s*(?:매매계약서|계약서|자금수지표|약정서)|공시상\s*(?:양도|양수)금액[^.!?\n]{0,20}(?:대조|요청|비교)|양수대금\s*(?:지급|조달)[^.!?\n]{0,24}(?:요청|대조|점검)|자금\s*집행\s*일정을?\s*요청|20\d{2}년\s*\d{1,2}월\s*\d{1,2}일\s*잔금\s*조건을?\s*요청)/u;
+
 /** 제안서(IM) 등기부·결재문서풍 하드코딩 상투어 차단 */
 export const IM_BUREAUCRATIC_JARGON_RE =
   /포괄\s*승계|양면\s*접도\s*기반|대지면적\s*기준으로\s*검토|소재\s*[—–-]|수립\s*시\s*기존\s*건물\s*철거\s*검토|계약\s*보유\s*[—–-]/u;
@@ -394,6 +398,16 @@ function checkNewsletterZeroSlopSlot(
       quote: hit,
       reason: "독자가 갖고 있지 않은 '실거래·호가 대조표에서' 확인하라고 지시해 바로 실행하기 어렵습니다.",
       suggestedPattern: "'중개인에게 인근 유사 규모 실거래 내역을 요청해 ~을 비교하십시오' 또는 실제 공적 서류(지구단위계획 결정도서·임대차계약서)를 지정",
+    });
+  }
+  if (slot.endsWith(".zoneB") && CRAFT_THIRD_PARTY_DOC_REQUEST_RE.test(s)) {
+    const hit = s.match(CRAFT_THIRD_PARTY_DOC_REQUEST_RE)?.[0] ?? s.slice(0, 36);
+    defects.push({
+      code: "CRAFT_THIRD_PARTY_DOC_REQUEST",
+      slot,
+      quote: hit,
+      reason: "뉴스 속 타사의 비공개 계약서·자금수지표·양수대금 일정을 독자에게 요청·대조하라고 지시해 실제로 실행할 수 없습니다.",
+      suggestedPattern: "검토 중인 매물이나 보유 자산의 임대차계약서·대출 제안서·건축물대장·등기부·자금계획표 등 독자가 직접 확보 가능한 서류로 교체",
     });
   }
   if (

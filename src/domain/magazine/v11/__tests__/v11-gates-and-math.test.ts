@@ -27,6 +27,7 @@ import {
   type FactPackV11,
   type FactV11,
 } from "../index";
+import { evaluateGateG11 } from "../gate-g11-editorial-honesty";
 
 const CUTOFF = "2026-12-19T00:00:00.000Z";
 
@@ -691,5 +692,25 @@ describe("TopicRanker & Reverse-Order Whole-Edition Writer", () => {
     expect(pack.sources.some((s) => s.publisher === "한국경제")).toBe(true);
     expect(pack.facts.some((f) => f.id === "fact-news-10" && f.region === "cbd")).toBe(true);
     expect(pack.facts.some((f) => f.id === "fact-news-11" && f.region === "gbd")).toBe(true);
+  });
+
+  it("evaluateGateG11 allows forward DART closing dates while blocking future statistical aggregates", () => {
+    const pack = makePack();
+    const okDraft = makeDraft(pack, [makeCard()], {
+      briefing: [
+        { text: "거래 기준일 2027년 3월 31일에 맞춰 잔금 일정과 전유부 사용 조건이 실사의 축으로 떠올랐습니다.", slots: [], claims: [] },
+        { text: "에이스성수타워1 취득 완료일은 2027년 3월 31일로, 자금 집행 시점을 선명하게 잡았습니다.", slots: [], claims: [] },
+      ],
+    });
+    const okReport = evaluateGateG11(okDraft, pack);
+    expect(okReport.findings.filter((f) => f.code === "G11_RULE93_TAX_AND_PERIOD_HONESTY")).toEqual([]);
+
+    const badDraft = makeDraft(pack, [makeCard()], {
+      briefing: [
+        { text: "강남권 2027년 3월 확정 집계 거래액은 5,000억 원으로 나타났습니다.", slots: [], claims: [] },
+      ],
+    });
+    const badReport = evaluateGateG11(badDraft, pack);
+    expect(badReport.findings.some((f) => f.code === "G11_RULE93_TAX_AND_PERIOD_HONESTY")).toBe(true);
   });
 });

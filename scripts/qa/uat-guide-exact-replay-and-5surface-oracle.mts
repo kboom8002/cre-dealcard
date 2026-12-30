@@ -1200,6 +1200,9 @@ async function main() {
           !webImBlind.text.includes("확인 5/6호실"),
         pdfPage4LegendNoTruncate:
           (pdfPages.find((p) => p.pageNum === 4)?.text || "").includes("2호선 7분"),
+        pptxSlide4LegendNoTruncate:
+          (pptxSlides.find((s) => s.slideNum === 4)?.text || "").includes("2호선 7분"),
+        blindPptxNoRentFreeParenDup: !blindPptxText.includes("렌트프리(무상임대)"),
         blindHighlightsNoExactWalk4Min: !/도보\s*4분/.test(allBlindText),
         detailedPptxMediaCount,
         blindPptxMediaCount,
@@ -1292,6 +1295,8 @@ async function main() {
         crossOracle.detailedHighlightsNoLabelInversion &&
         crossOracle.webImRentRollNoFalse5Of6 &&
         crossOracle.pdfPage4LegendNoTruncate &&
+        crossOracle.pptxSlide4LegendNoTruncate &&
+        crossOracle.blindPptxNoRentFreeParenDup &&
         crossOracle.blindHighlightsNoExactWalk4Min &&
         crossOracle.blindStrippedExteriorPhotos &&
         crossOracle.blindPptxStatus === 200 &&

@@ -551,9 +551,17 @@ export function evaluateGateG11(
       const y = Number(ymMatch[1]);
       const m = Number(ymMatch[2]);
       if (m >= 1 && m <= 12 && y * 100 + m > cutoffYmInt) {
-        // Allow explicit forward-looking budget/outlook phrases (e.g. "2027년 1월 시행 예정")
+        // Allow explicit forward-looking budgets/schedules (e.g. "2027년 1월 시행 예정", "거래 기준일 2027년 3월 31일")
+        // while always blocking fabricated future statistical aggregates ("2027년 3월 확정 집계").
+        const isFutureStatAggregate = /(?:실적|집계|확정|통계)$/.test(ymMatch[0]);
+        const head = periodCheckBlob.slice(Math.max(0, ymMatch.index - 22), ymMatch.index);
         const tail = periodCheckBlob.slice(ymMatch.index, Math.min(periodCheckBlob.length, ymMatch.index + 24));
-        if (!/(예정|시행|전망|계획|이후|부터|추계|마감|납부)/.test(tail)) {
+        const isForwardSchedule =
+          !isFutureStatAggregate &&
+          /(예정|시행|전망|계획|이후|부터|추계|마감|납부|완료|잔금|양수|양도|취득|기준일|준공|입주|인도|만기|결의|목표|지급)/.test(
+            head + tail,
+          );
+        if (!isForwardSchedule) {
           findings.push({
             gate: "G11",
             severity: "BLOCK",

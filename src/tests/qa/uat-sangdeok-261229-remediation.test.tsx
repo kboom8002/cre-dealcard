@@ -32,6 +32,8 @@ import { computeLocationFourGrades } from "@/domain/building/mobile-im/pptx/loca
 import { renderBuildingOverviewSlide } from "@/domain/building/mobile-im/pdf/slides/building-overview-slide";
 import { renderLocationSlide } from "@/domain/building/mobile-im/pdf/slides/location-slide";
 import { renderLandSlide } from "@/domain/building/mobile-im/pdf/slides/land-slide";
+import { formatPoiLegendLabel } from "@/domain/building/mobile-im/pptx/archetypes/a06-diagram";
+import { CRE_LEXICON_REPLACEMENTS } from "@/domain/building/mobile-im/pptx/binder/lexicon";
 
 // Mock Supabase service & server-viewer for B1/T-04 route tests
 const teaserInsertMock = vi.fn();
@@ -1043,5 +1045,18 @@ describe("이상덕 UAT 2026-12-29 13-Defect + B1 Regression Suite", () => {
       { floor: "3F", status: "occupied", expiry_date: fmtYmd(280), area_sqm: 57 },
     ]);
     expect(kpiVacancy).toBe("공실 없음 (만기 경과 2건 · 단기 만기 2건)");
+
+    // 9. PPTX Slide 4 formatPoiLegendLabel keeps '2호선 7분' intact without clipping to '· 2'
+    const fittedLegend = formatPoiLegendLabel("홍대입구역(경의중앙·공항) 도보 4분 · 2호선 7분", 2.5, 10.5, 9.8);
+    expect(fittedLegend.text).toContain("2호선 7분");
+    expect(fittedLegend.text).not.toMatch(/·\s*2$/);
+
+    // 10. CRE_LEXICON_REPLACEMENTS keeps single term '렌트프리' without '(무상임대)' duplication
+    let lexOut = "2F 연 1개월 렌트프리 반영 시 2.87%";
+    for (const [re, rep] of CRE_LEXICON_REPLACEMENTS) {
+      lexOut = lexOut.replace(re, rep);
+    }
+    expect(lexOut).toBe("2F 연 1개월 렌트프리 반영 시 2.87%");
+    expect(lexOut).not.toContain("렌트프리(무상임대)");
   });
 });

@@ -152,7 +152,7 @@ export function formatPoiLegendLabel(
   }
 
   const suffixMatch = cleaned.match(
-    /^(.*?)\s+((?:(?:동|서|남|북|북동|북서|남동|남서)\s+)?\d+(?:\.\d+)?\s*(?:km|m)|도보\s*\d+\s*분(?:\s*이내)?)$/,
+    /^(.*?)\s+(도보\s*\d+\s*분(?:\s*이내)?(?:\s*·\s*[^\s]+\s+(?:도보\s*)?\d+\s*분)?|(?:(?:동|서|남|북|북동|북서|남동|남서)\s+)?\d+(?:\.\d+)?\s*(?:km|m))$/,
   );
   if (suffixMatch) {
     const [, prefix, suffix] = suffixMatch;
@@ -160,6 +160,7 @@ export function formatPoiLegendLabel(
       .replace(/\(([^)]*)\)/g, (full, inner: string) => {
         let next = inner
           .replace(/경의중앙선/g, '경의')
+          .replace(/경의중앙/g, '경의')
           .replace(/공항철도/g, '공항')
           .replace(/신분당선/g, '신분당')
           .replace(/수인분당선/g, '수인분당')
@@ -182,7 +183,7 @@ export function formatPoiLegendLabel(
       return { text: noParenFit.text, fontSize: Math.max(minFs, noParenFit.fontSize) };
     }
 
-    const suffixW = Math.min(maxWIn * 0.48, ((suffix.length + 1) * minFs * 0.62) / 72);
+    const suffixW = Math.min(maxWIn * 0.68, ((suffix.length + 1) * minFs * 0.62) / 72);
     const prefixFit = fitSingleLine(noParenPrefix, Math.max(0.5, maxWIn - suffixW), minFs, minFs, false);
     const trimmedPrefix = prefixFit.text.replace(/[…·,.\-\s]+$/u, '').trim();
     return {

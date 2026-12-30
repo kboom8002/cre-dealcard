@@ -177,6 +177,10 @@
       "schedule": "16 22 * * *"
     },
     {
+      "path": "/api/cron/newsletter-ensemble-batch?cadence=daily&phase=ensembles&regions=gbd,seongsu,seoul_all,ybd,mapo,songpa,bundang,cbd",
+      "schedule": "26 22 * * *"
+    },
+    {
       "path": "/api/cron/newsletter-ensemble-batch?cadence=weekly&phase=all&regions=ybd,mapo",
       "schedule": "30 22 * * 0"
     },

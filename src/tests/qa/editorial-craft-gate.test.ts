@@ -343,4 +343,51 @@ describe("시장동향·딜카드·제안서(IM) 결정론 Craft 정합성", () 
     expect(parsed.teaser.bullets).toEqual(["b1", "b2", "b3"]);
     expect(parsed.deskPrompt).toBeUndefined();
   });
+
+  it("CRAFT_THIRD_PARTY_DOC_REQUEST는 타사 비공개 계약서·자금 일정 요청만 차단하고 본인 검토 매물 점검은 통과시킨다", () => {
+    const blocked = evaluateEditorialCraftHardBlocks({
+      kind: "newsletter",
+      coverTitle: "성수 업무시설 거래, 61억 9,000만 원 인수 추진",
+      briefing: ["법인 사옥 매각 계약이 성수·마곡 권역에서 연이어 체결됐습니다."],
+      cards: [
+        {
+          id: "c1",
+          headline: "제놀루션 마곡 사옥, 237억 5,000만 원 매각",
+          kpiItems: ["양도금액 237억 5,000만 원"],
+          zoneA: "제놀루션은 마곡 사옥을 237억 5,000만 원에 매각하는 계약을 체결했습니다.",
+          zoneB: "분당 후보 자산과 비교할 때 마곡 사옥 매매계약서의 양도금액과 3월 양도 일정을 대조하십시오.",
+        },
+        {
+          id: "c2",
+          headline: "갤러리아 부지 투자, 순차입금 1조 원 늘었다",
+          kpiItems: ["부동산 투자 4,502억 원"],
+          zoneA: "갤러리아는 두 부지에 4,502억 원을 투입했고 순차입금은 1조 원으로 늘었습니다.",
+          zoneB: "자금수지표와 내년부터 약 9,000억 원 자금 집행 일정을 요청하십시오.",
+        },
+      ],
+    });
+    expect(blocked.passed).toBe(false);
+    const hitSlots = blocked.defects
+      .filter((d) => d.code === "CRAFT_THIRD_PARTY_DOC_REQUEST")
+      .map((d) => d.slot);
+    expect(hitSlots).toEqual(["cards[0].zoneB", "cards[1].zoneB"]);
+
+    const allowed = evaluateEditorialCraftHardBlocks({
+      kind: "newsletter",
+      coverTitle: "성수 업무시설 거래, 61억 9,000만 원 인수 추진",
+      briefing: ["법인 사옥 매각 계약이 이어지며 현금흐름 점검이 중요해졌습니다."],
+      cards: [
+        {
+          id: "c1",
+          headline: "제놀루션 마곡 사옥, 237억 5,000만 원 매각",
+          kpiItems: ["양도금액 237억 5,000만 원"],
+          zoneA: "제놀루션은 마곡 사옥을 237억 5,000만 원에 매각하는 계약을 체결했습니다.",
+          zoneB: "검토 중인 매물의 임대차계약서와 대출 제안서로 월 이자 대비 순수입을 대조하십시오.",
+        },
+      ],
+    });
+    expect(
+      allowed.defects.filter((d) => d.code === "CRAFT_THIRD_PARTY_DOC_REQUEST"),
+    ).toEqual([]);
+  });
 });
