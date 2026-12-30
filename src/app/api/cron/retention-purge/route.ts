@@ -11,6 +11,7 @@
  * 두 방식 모두 CRON_SECRET(Bearer) 필수.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 import { createServiceClient } from '@/lib/supabase/service';
 import { acquireCronIdempotencySlot, verifyCronRequest } from '@/lib/security/cron-auth';
 import { toKstDate } from '@/lib/magazine/kst';
@@ -423,7 +424,8 @@ async function executeRetentionPurge(supabase: ReturnType<typeof createServiceCl
       magazine,
       purgedAt: new Date().toISOString(),
     });
-  } catch {
+  } catch (err) {
+    await reportCronError('retention-purge', err);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

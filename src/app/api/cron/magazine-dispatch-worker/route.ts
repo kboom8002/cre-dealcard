@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 import { createServiceClient } from '@/lib/supabase/service';
 import { verifyCronRequest } from '@/lib/security/cron-auth';
 import { isMagazineSendEnabled } from '@/lib/magazine/send-flags';
@@ -506,6 +507,7 @@ async function handleWorker(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.error('magazine dispatch worker failed', { error: message });
+    await reportCronError('magazine-dispatch-worker', err, req);
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

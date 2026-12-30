@@ -10,6 +10,7 @@
 
 import type { InvestmentPosture } from '@/domain/ontology';
 import { COMMERCIAL_MORTGAGE, DEVELOPMENT_PF } from '@/domain/ontology/market-defaults';
+import { formatManwonKoConstitution } from '@/domain/editorial/cre-editorial-lexicon-ssot';
 
 export interface LoanSimulationInput {
   /** 투자 포스처 */
@@ -166,7 +167,7 @@ function simulateMortgageScenarios(input: LoanSimulationInput): LoanSimulationOu
     '| LTV | 대출액 | 자기자본 | 월 상환액 | DSCR | CoC |',
     '|:---:|---:|---:|---:|:---:|:---:|',
     ...scenarios.map(s => 
-      `| ${s.ltvPct}% ${s.ltvPct === recommendedLtv ? '✅' : ''} | ${(s.loanAmountManwon / 10000).toFixed(1)}억 | ${(s.equityRequiredManwon / 10000).toFixed(1)}억 | ${s.monthlyPaymentManwon.toLocaleString()}만 | ${s.dscr}x | ${s.cashOnCashPct}% |`
+      `| ${s.ltvPct}% ${s.ltvPct === recommendedLtv ? '✅' : ''} | ${formatManwonKoConstitution(s.loanAmountManwon) || '0원'} | ${formatManwonKoConstitution(s.equityRequiredManwon) || '0원'} | ${s.monthlyPaymentManwon.toLocaleString('ko-KR')}만 원 | ${s.dscr}x | ${s.cashOnCashPct}% |`
     ),
   ].join('\n');
 
@@ -237,8 +238,8 @@ function simulateDevelopmentPF(input: LoanSimulationInput): LoanSimulationOutput
     '',
     '| 구분 | 목표 비율 | 대출 조달액 | 필요 자기자본 | 월 금융 비용 (이자) |',
     '|:---|:---:|---:|---:|---:|',
-    `| **1단계 브릿지론** | LTV ${bridgeLtv}% | ${(bridgeLoanManwon / 10000).toFixed(1)}억 원 | ${(bridgeEquityManwon / 10000).toFixed(1)}억 원 | 월 ${bridgeMonthlyInterest.toLocaleString()}만 원 |`,
-    `| **2단계 본 PF** | LTC ${mainPfLtc}% | ${(mainPfLoanManwon / 10000).toFixed(1)}억 원 | ${(mainPfEquityManwon / 10000).toFixed(1)}억 원 | 월 ${mainPfMonthlyInterest.toLocaleString()}만 원 |`,
+    `| **1단계 브릿지론** | LTV ${bridgeLtv}% | ${formatManwonKoConstitution(bridgeLoanManwon) || '0원'} | ${formatManwonKoConstitution(bridgeEquityManwon) || '0원'} | 월 ${bridgeMonthlyInterest.toLocaleString('ko-KR')}만 원 |`,
+    `| **2단계 본 PF** | LTC ${mainPfLtc}% | ${formatManwonKoConstitution(mainPfLoanManwon) || '0원'} | ${formatManwonKoConstitution(mainPfEquityManwon) || '0원'} | 월 ${mainPfMonthlyInterest.toLocaleString('ko-KR')}만 원 |`,
   ].join('\n');
 
   return {

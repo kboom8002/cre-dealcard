@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 
 import { createModuleLogger } from '@/lib/logger';
 import { acquireCronIdempotencySlot, verifyCronRequest } from '@/lib/security/cron-auth';
@@ -133,6 +134,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     log.error('[consistency-check] Unexpected error:', err);
+    await reportCronError('consistency-check', err);
     console.error('[consistency-check] Internal server error:', err);
     return NextResponse.json({ status: 'error', error: 'Internal server error' }, { status: 500 });
   }

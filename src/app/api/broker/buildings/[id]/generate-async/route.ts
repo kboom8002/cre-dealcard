@@ -5,6 +5,8 @@
  * Ensures requesting pro tier with D-grade rentroll returns status 422.
  */
 import { NextRequest, NextResponse } from "next/server";
+import { createModuleLogger } from "@/lib/logger";
+const log = createModuleLogger("buildings-generate-async");
 import { requireBroker } from "@/lib/auth-guard";
 import { POST as postGenerateAsync } from "@/app/api/broker/im-lite/generate-async/route";
 
@@ -45,6 +47,7 @@ export async function POST(
   const rentrollGrade = body.rentroll_grade || body.rentrollGrade || body.grade || body.direct_data?.qualityGrade;
 
   if (tier === "pro" && (rentrollGrade === "D" || rentrollGrade === "C")) {
+    log.warn({ code: "PRO_IM_GRADE_TOO_LOW", rentrollGrade }, "[buildings/generate-async] 422");
     return NextResponse.json(
       { error: "Pro IM은 B등급(완성도 60%) 이상의 데이터가 필요합니다." },
       { status: 422 }

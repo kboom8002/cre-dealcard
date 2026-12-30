@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('dealcards-publish');
 import { revalidatePath } from 'next/cache';
 import { requireBroker } from '@/lib/auth-guard';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -484,6 +486,7 @@ export async function POST(
 
     const gate = await assertPublishable({ supabase, userId: user!.id, kind: 'dealcard' });
     if (!gate.ok) {
+      log.warn({ code: gate.code, missingFields: gate.missingFields }, '[dealcards/publish] 422');
       return NextResponse.json(
         {
           ok: false,
@@ -506,6 +509,7 @@ export async function POST(
       existingTeaserBody as Record<string, unknown> | null,
     ]);
     if (failedPhotoReason) {
+      log.warn({ code: 'PHOTO_UPLOAD_FAILED' }, '[dealcards/publish] 422');
       return NextResponse.json(
         {
           ok: false,
@@ -535,6 +539,7 @@ export async function POST(
     );
     if (canarySet.size > 0) {
       const markers = Array.from(canarySet);
+      log.warn({ code: 'BLIND_VIOLATION', markerCount: markers.length }, '[dealcards/publish] 422');
       return NextResponse.json(
         {
           ok: false,

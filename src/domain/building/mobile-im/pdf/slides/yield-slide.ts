@@ -5,6 +5,7 @@ import { computeDisplayedLandPriceMetrics, fmtSignedPct } from '../../land-price
 import type { VacancySplitVm } from '../../viewmodel/posture-v25/vacancy-split-vm';
 import type { HqCostCompareVm } from '../../viewmodel/posture-v25/hq-cost-compare-vm';
 import { esc, renderSlideChrome } from './vector-shared';
+import { formatManwonKoConstitution } from '@/domain/editorial/cre-editorial-lexicon-ssot';
 
 export function renderRoneSvgChart(
   points: Array<{ year: number | string; ratePct?: number; changeRatePct?: number; value?: number }>,
@@ -469,7 +470,7 @@ export function renderYieldSlide(
             gfaPerPyMan > 0
               ? `<div class="yld-sub-box">
                   <span>연면적 평당 매매가</span>
-                  <b>${blindGfaDispHtml || (gfaPerPyMan >= 10000 ? `${(gfaPerPyMan / 10000).toFixed(2)}억/평 (${gfaPerPyMan.toLocaleString('ko-KR')}만 원)` : `${gfaPerPyMan.toLocaleString('ko-KR')}만 원/평`)}</b>
+                  <b>${blindGfaDispHtml || (gfaPerPyMan > 0 ? `${formatManwonKoConstitution(gfaPerPyMan)}/평` : '-')}</b>
                   <small>${esc(blindGfaSubHtml || `연면적 ${formatPyeong(gfaSqm, 1)}평 기준`)}</small>
                 </div>`
               : `<div class="yld-sub-box">

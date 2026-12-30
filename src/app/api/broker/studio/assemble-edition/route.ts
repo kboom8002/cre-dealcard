@@ -173,19 +173,23 @@ export async function POST(req: NextRequest) {
       );
 
     const isV115 = isV115MasterEnsemble(ensemble);
-    const needsSupplementalForThinWeekly =
-      isV115 && cadence !== "daily" && (ensemble.unitIssuesSnapshot?.length ?? 0) < 2;
+    const isThinEdition =
+      isV115 && (ensemble.unitIssuesSnapshot?.length ?? 0) < 2;
     const supplementalRegionKeys: V10EnsembleRegionKey[] = [];
-    if (needsSupplementalForThinWeekly) {
+    if (isThinEdition) {
       const seenRegs = new Set<V10EnsembleRegionKey>([regionKey, "west_gyeonggi"]);
-      for (let i = 1; i < preferredRegions.length && supplementalRegionKeys.length < 2; i += 1) {
-        const rk = normalizeV10EnsembleRegionKey([preferredRegions[i]]);
-        if (rk && !seenRegs.has(rk) && rk !== secondaryRegionKey) {
-          seenRegs.add(rk);
-          supplementalRegionKeys.push(rk);
+      if (cadence !== "daily") {
+        for (let i = 1; i < preferredRegions.length && supplementalRegionKeys.length < 2; i += 1) {
+          const rk = normalizeV10EnsembleRegionKey([preferredRegions[i]]);
+          if (rk && !seenRegs.has(rk) && rk !== secondaryRegionKey) {
+            seenRegs.add(rk);
+            supplementalRegionKeys.push(rk);
+          }
         }
       }
-      if (supplementalRegionKeys.length < 2 && !seenRegs.has("seoul_all")) {
+      // Constitution §6: 일간 1기사 미만 권역은 타 자치구가 아닌 서울공통(seoul_all) 검증본으로만 정직 보충
+      const maxSupp = cadence === "daily" ? 1 : 2;
+      if (supplementalRegionKeys.length < maxSupp && !seenRegs.has("seoul_all")) {
         supplementalRegionKeys.push("seoul_all");
       }
     }

@@ -132,7 +132,6 @@ export const HARDCODED_TERM_RULES: ReplacementRule[] = [
     category: '임대',
   },
   { id: 'hardcoded_monthly_rent', pattern: /달세/g, replacement: '월 임대료', category: '임대' },
-  { id: 'hardcoded_lease_handover', pattern: /임대차\s*승계/g, replacement: '기존 임대차계약 포괄 승계', category: '거래' },
   { id: 'hardcoded_credit_safe', pattern: /연체\s*(안\s*하는|적은|없는)/g, replacement: '신용 안정성이 높은', category: '신용' },
   { id: 'hardcoded_prime_tenant', pattern: /돈\s*잘\s*내는\s*임차인/g, replacement: '안정적 임차인(우수 신용도)', category: '신용' },
   { id: 'hardcoded_discount_deal', pattern: /급매/g, replacement: '시세 대비 할인 매각', category: '거래' },

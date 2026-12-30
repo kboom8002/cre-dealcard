@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 import { expireHeldSlots } from '@/domain/scheduling/hold-expiry-cron';
 import { expireGateRequests } from '@/domain/gate/gate-expiry-cron';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -56,6 +57,7 @@ export async function GET(request: Request) {
     });
   } catch (err: unknown) {
     log.error('[Hold Expiry Cron] Unexpected error:', err);
+    await reportCronError('hold-expiry', err);
     return NextResponse.json(
       { error: 'Cron 실행 중 서버 오류가 발생했습니다.' },
       { status: 500 },

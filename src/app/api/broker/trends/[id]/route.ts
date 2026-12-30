@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createModuleLogger } from "@/lib/logger";
+const log = createModuleLogger("broker-trends-id");
 import { requireBroker } from "@/lib/auth-guard";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
@@ -35,6 +37,7 @@ export async function GET(
   const requestedRegion = sp.get("region") ?? parts[1] ?? "gbd";
   const regionCheck = resolveSupportedTrendRegion(requestedRegion);
   if (!regionCheck.ok) {
+    log.warn({ code: "UNSUPPORTED_REGION_SCOPE", requested: regionCheck.requested }, "[broker/trends/:id] 422");
     return NextResponse.json(
       {
         ok: false,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reportCronError } from "@/lib/observability/cron-error-report";
 import { createServiceClient } from "@/lib/supabase/service";
 import { syncMolitTransactionsRolling } from "@/domain/external/molit-tx-etl";
 import { recordCollectorHealth } from "@/domain/external/cadence-rollup";
@@ -83,6 +84,7 @@ export async function GET(request: NextRequest) {
       durationMs: Date.now() - startedAt,
     });
     log.error({ err }, "[cron/molit-tx-sync] Failed");
+    await reportCronError("molit-tx-sync", err, request);
     return NextResponse.json({ ok: false, error: "MOLIT_TX_SYNC_FAILED" }, { status: 500 });
   }
 }

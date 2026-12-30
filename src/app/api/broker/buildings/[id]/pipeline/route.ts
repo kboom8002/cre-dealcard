@@ -3,6 +3,8 @@
  * Advances the deal pipeline stage for a building (Bridge SM transition)
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('buildings-pipeline');
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod/v4';
 import { requireBroker } from '@/lib/auth-guard';
@@ -61,6 +63,7 @@ export async function POST(
     // Check if transition is allowed
     const allowedNext = VALID_TRANSITIONS[fromStage] ?? [];
     if (!allowedNext.includes(toStage)) {
+      log.warn({ code: 'INVALID_STAGE_TRANSITION', fromStage, toStage }, '[buildings/pipeline] 422');
       return NextResponse.json({
         error: `'${STAGE_LABELS[fromStage]}' → '${STAGE_LABELS[toStage]}' 전환은 허용되지 않습니다`,
         allowedNext: allowedNext.map((s) => ({ stage: s, label: STAGE_LABELS[s] })),
@@ -72,6 +75,7 @@ export async function POST(
     const validation = validateBridgeTransition(fromStage, toStage, mergedMeta, current.entered_at);
   
     if (!validation.valid) {
+      log.warn({ code: 'MISSING_TRANSITION_FIELDS', missing: validation.missing }, '[buildings/pipeline] 422');
       return NextResponse.json({
         error: '필수 정보가 부족합니다',
         missing: validation.missing,

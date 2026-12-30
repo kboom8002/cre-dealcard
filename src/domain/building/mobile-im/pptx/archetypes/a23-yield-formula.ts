@@ -1252,7 +1252,9 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
                 : `${isV25Deck ? '보증금 승계 후 실투입액' : '승계 보증금 차감 매입가'} 기준 현행 임대수익 구조`)
             : isFullyVacant
               ? leftBandLabels.vacantCashSub
-              : '현 임대차 승계 및 실사 확인 후 운용 계획 검토';
+              : leasedUnits > 0
+                ? '현 임대차 승계 및 실사 확인 후 운용 계획 검토'
+                : '사옥 실사용·명도 조건 및 실사 확인 후 운용 계획 검토';
       slide.addText(cashHeadline, {
         x: mx + 0.20, y: bandY + 0.34, w: leftBoxW - 0.24, h: 0.28,
         fontFace: KR, fontSize: 13.0, bold: true, color: C.ink, valign: 'middle', shrinkText: true, margin: 0,

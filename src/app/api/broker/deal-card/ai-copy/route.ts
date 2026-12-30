@@ -121,7 +121,7 @@ async function requestCopy(
         maxTokens: 1200,
         responseFormat: 'json_object',
       },
-      { allowMock: false },
+      { allowMock: false, timeoutMs: 22_000 },
     );
     if ((llmResult as { isMock?: boolean }).isMock) return null;
     const content = typeof llmResult.content === 'string' ? llmResult.content.trim() : '';

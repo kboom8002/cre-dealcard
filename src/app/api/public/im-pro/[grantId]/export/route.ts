@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('public-im-pro-export');
 import { createServiceClient } from '@/lib/supabase/service';
 import { checkRateLimit } from '@/lib/rate-limiter';
 import { resolvePublishedImProDocument } from '@/app/api/public/im-pro/_lib/im-pro-doc-guard';
@@ -793,6 +795,7 @@ export async function GET(
 
   const htmlScan = scanHtmlForLeaks(html, disclosureDenyTokens, disclosurePolicy);
   if (!htmlScan.ok) {
+    log.warn({ code: 'EXPORT_HTML_LEAK_BLOCKED', leakCount: htmlScan.hits.length }, '[public/im-pro/export] 422');
     return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
   }
 

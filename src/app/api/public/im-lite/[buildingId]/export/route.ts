@@ -4,6 +4,8 @@
  * PDF generation is done client-side via window.print().
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('public-im-lite-export');
 import QRCode from 'qrcode';
 import { buildSlidesHtmlExport } from '@/lib/im-lite/slides-html-builder';
 import { createServiceClient } from '@/lib/supabase/service';
@@ -11,6 +13,7 @@ import { checkRateLimit } from '@/lib/rate-limiter';
 import { getServerViewer } from '@/lib/server-viewer';
 import { getCanonicalSiteUrl } from '@/lib/site-url';
 import { isOwnerOrAdmin } from '@/domain/public-projection/access';
+import { formatManwonKoConstitution } from '@/domain/editorial/cre-editorial-lexicon-ssot';
 import { isImDocStatusPublic, PUBLIC_IM_DOC_STATUSES, NON_PUBLIC_DOCUMENT_STATUSES } from '@/domain/public-projection/visibility';
 import { getInboxState, isUuid, resolveOrSynthesizeQuickImRecord } from '@/lib/im-lite/quick-generate-store';
 import {
@@ -267,24 +270,18 @@ function buildHtmlExport({
   const ssot = (content?.ssot_summary && typeof content.ssot_summary === 'object' ? content.ssot_summary : {}) as Record<string, any>;
   const askManwon = Number(ssot.asking_price_manwon ?? content?.asking_price_manwon ?? 0);
   const formattedSsotAsk =
-    Number.isFinite(askManwon) && askManwon > 0
-      ? askManwon >= 10_000
-        ? `${Number((askManwon / 10_000).toFixed(askManwon % 10_000 === 0 ? 0 : 1)).toLocaleString('ko-KR')}억 원`
-        : `${Math.round(askManwon).toLocaleString()}만 원`
-      : '';
+    Number.isFinite(askManwon) && askManwon > 0 ? formatManwonKoConstitution(askManwon) : '';
   const archetype = heroCard.assetType || ssot.main_purpose || ssot.main_usage || building?.asset_type || '상업용 빌딩';
   const region = maskAddr(String(heroCard.areaSignal || ssot.area_signal || building?.area_signal || '핵심 권역'));
   const askingPrice = heroCard.askingPriceDisplay || formattedSsotAsk || building?.price_band || '별도문의';
   const grossYieldVal = Number(ssot.gross_yield_pct ?? heroCard.grossYieldPct ?? 0);
   const capRateVal = Number(ssot.cap_rate_pct ?? heroCard.capRateBase ?? content?.financials?.capRate?.base ?? content?.financials?.capRate ?? 0);
   const capRate =
-    grossYieldVal > 0 && capRateVal > 0 && Math.abs(grossYieldVal - capRateVal) >= 0.02
-      ? `총임대 ${grossYieldVal.toFixed(1)}% / 순영업(NOI) ${capRateVal.toFixed(1)}%`
+    grossYieldVal > 0
+      ? `실투자 수익률 ${grossYieldVal.toFixed(2)}%`
       : capRateVal > 0
-      ? `${capRateVal.toFixed(1)}%`
-      : grossYieldVal > 0
-      ? `${grossYieldVal.toFixed(1)}%`
-      : '-';
+      ? `실투자 수익률 ${capRateVal.toFixed(2)}%`
+      : '산출 대기';
   const hasExplicitTotalDep =
     ssot.total_deposit_manwon !== undefined &&
     ssot.total_deposit_manwon !== null &&
@@ -294,9 +291,7 @@ function buildHtmlExport({
     ? '미확인'
     : Number(ssot.total_deposit_manwon) === 0
     ? '0원'
-    : Number(ssot.total_deposit_manwon) >= 10_000
-    ? `${Number((Number(ssot.total_deposit_manwon) / 10_000).toFixed(1))}억 원`
-    : `${Math.round(Number(ssot.total_deposit_manwon)).toLocaleString()}만 원`;
+    : formatManwonKoConstitution(Number(ssot.total_deposit_manwon));
   const area = heroCard.grossAreaPyeong ? `${heroCard.grossAreaPyeong}평` : (heroCard.areaPyeong ? `${heroCard.areaPyeong}평` : (ssot.total_gross_area_sqm ? `${ssot.total_gross_area_sqm}㎡` : '-'));
   const vacancy = heroCard.vacancy || ssot.vacancy_signal || (ssot.vacancy_pct != null ? `${ssot.vacancy_pct}%` : (content?.financials?.vacancyPct != null ? `${content.financials.vacancyPct}%` : '-'));
   const grade = heroCard.grade || content?.readiness_grade || 'A등급';
@@ -767,7 +762,7 @@ function buildHtmlExport({
     <div class="hero-badge">${escapeHtml(archetype)} · ${escapeHtml(region)}</div>
     <div class="hero-grid">
       <div class="metric"><span class="label">매매 희망가</span><span class="value">${escapeHtml(askingPrice)}</span></div>
-      <div class="metric"><span class="label">수익률 / 환원율</span><span class="value">${escapeHtml(capRate)}</span></div>
+      <div class="metric"><span class="label">실투자 수익률</span><span class="value">${escapeHtml(capRate)}</span></div>
       <div class="metric"><span class="label">임대보증금</span><span class="value">${escapeHtml(totalDepositDisplay)}</span></div>
       <div class="metric"><span class="label">연면적 · 공실</span><span class="value">${escapeHtml(`${area} · ${vacancy}`)}</span></div>
     </div>
@@ -1235,6 +1230,8 @@ export async function GET(
     /\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi,
   );
   if (exportRawCanaryHits && exportRawCanaryHits.length > 0) {
+    const markerCount = new Set(exportRawCanaryHits.map((m) => m.toUpperCase())).size;
+    log.warn({ code: 'EXPORT_CANARY_BLOCKED', phase: 'raw', markerCount }, '[public/im-lite/export] 422');
     return NextResponse.json(
       {
         ok: false,
@@ -1302,11 +1299,14 @@ export async function GET(
 
   const htmlScan = scanHtmlForLeaks(html, exportDenyTokens, exportPolicy);
   if (!htmlScan.ok) {
+    log.warn({ code: 'EXPORT_HTML_LEAK_BLOCKED', leakCount: htmlScan.hits.length }, '[public/im-lite/export] 422');
     return NextResponse.json(buildExportLeakBlockedPayload(htmlScan), { status: 422 });
   }
 
   const canaryMatches = html.match(/\b(?:TEST-PRIVATE|QA-PRIVATE|QA-SECRET|QA-HIDDEN|QA-EXIF)-[A-Z0-9-]+\b/gi);
   if (canaryMatches && canaryMatches.length > 0) {
+    const markerCount = new Set(canaryMatches.map((m) => m.toUpperCase())).size;
+    log.warn({ code: 'EXPORT_CANARY_BLOCKED', phase: 'html', markerCount }, '[public/im-lite/export] 422');
     return NextResponse.json(
       {
         ok: false,

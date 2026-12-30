@@ -3,8 +3,8 @@
  * @description Wave E4 Hyper-Essentialism Governance & Live 390px·21px Audit Gate.
  *
  * Usage:
- *   npm run qa:essentialism:audit       # Fast offline 6/6 static contract gate (zero network)
- *   npm run qa:essentialism:audit:live  # Static 6/6 + Live Playwright 1440x900 / 390x844@17px / 390x844@21px
+ *   npm run qa:essentialism:audit       # Fast offline 10/10 static contract gate (zero network)
+ *   npm run qa:essentialism:audit:live  # Static 10/10 + Live Playwright 1440x900 / 390x844@17px / 390x844@21px
  *                                       #   probe + 3 contact sheets + 3-LLM Round 2 pack (disposable account only)
  */
 
@@ -240,6 +240,101 @@ function runStaticChecks(): CheckResult[] {
     });
   } catch (err) {
     results.push({ name: "rule116_governance_rule_present", passed: false, detail: String(err) });
+  }
+
+  // 7. s07: No detached Supabase client methods (prevents `reading 'rest'` TypeError in prod crons/APIs)
+  try {
+    const detachedRe = /(?:const|let|var)\s+\w+\s*=\s*(?:supabase|sb|client|adminClient|serviceClient)\.(?:from|rpc|auth)\b(?!\s*\()/;
+    const hits: string[] = [];
+    const walkSrc = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name === "tests" || entry.name === "__tests__" || entry.name === "node_modules") continue;
+          walkSrc(full);
+        } else if (/\.(?:ts|tsx|mts)$/.test(entry.name) && !/\.test\./.test(entry.name)) {
+          const code = stripComments(fs.readFileSync(full, "utf8"));
+          const lines = code.split(/\r?\n/);
+          for (let i = 0; i < lines.length; i += 1) {
+            const line = lines[i];
+            if (detachedRe.test(line) && !line.includes(".bind(")) {
+              hits.push(`${path.relative(ROOT, full)}:${i + 1}`);
+            }
+          }
+        }
+      }
+    };
+    walkSrc(path.resolve(ROOT, "src"));
+    results.push({
+      name: "s07_no_detached_supabase_methods",
+      passed: hits.length === 0,
+      detail: hits.length === 0 ? "hits=[]" : `hits=[${hits.slice(0, 8).join(", ")}]`,
+    });
+  } catch (err) {
+    results.push({ name: "s07_no_detached_supabase_methods", passed: false, detail: String(err) });
+  }
+
+  // 8. s08: No unguarded `vacancy === 0 ? '전층 만실'` in IM/PPTX renderers
+  try {
+    const a22 = stripComments(readRel("src/domain/building/mobile-im/pptx/archetypes/a22-stacking-plan.ts"));
+    const hasGuard = a22.includes("allFloorsUnconfirmed");
+    const unguardedHit = /vacancyVal\s*===\s*0\s*\?\s*['"]전층\s*만실/.test(a22) && !a22.includes("allFloorsUnconfirmed\n    ?");
+    const ok = hasGuard && !unguardedHit;
+    results.push({
+      name: "s08_no_unguarded_zero_vacancy_mansil",
+      passed: ok,
+      detail: `hasAllFloorsUnconfirmedGuard=${hasGuard}, unguardedHit=${unguardedHit}`,
+    });
+  } catch (err) {
+    results.push({ name: "s08_no_unguarded_zero_vacancy_mansil", passed: false, detail: String(err) });
+  }
+
+  // 9. s09: No raw `(/ 10000).toFixed(...)억` currency division in active IM/PPTX/PDF/export renderers
+  try {
+    const targets = [
+      "src/domain/building/mobile-im/pptx/binder/posture-builders.ts",
+      "src/domain/building/mobile-im/loan-simulation.ts",
+      "src/app/api/public/im-lite/[buildingId]/export/route.ts",
+      "src/app/(public)/im-lite/[buildingId]/fetch-im-data.ts",
+      "src/domain/building/mobile-im/pdf/slides/yield-slide.ts",
+      "src/app/(broker)/broker/w/im/page.tsx",
+    ];
+    const rawDivRe = /\/\s*10_?000\s*\)\.toFixed\([^)]+\)[^\n]{0,16}억/;
+    const hits: string[] = [];
+    for (const rel of targets) {
+      const code = stripComments(readRel(rel));
+      const lines = code.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i += 1) {
+        if (rawDivRe.test(lines[i])) {
+          hits.push(`${path.basename(rel)}:${i + 1}`);
+        }
+      }
+    }
+    results.push({
+      name: "s09_no_sub_eok_raw_division",
+      passed: hits.length === 0,
+      detail: hits.length === 0 ? "hits=[]" : `hits=[${hits.join(", ")}]`,
+    });
+  } catch (err) {
+    results.push({ name: "s09_no_sub_eok_raw_division", passed: false, detail: String(err) });
+  }
+
+  // 10. s10: No public IM `Cap Rate (` / `총임대...순영업(NOI)` / forced `기존 임대차계약 포괄 승계`
+  try {
+    const hero = stripComments(readRel("src/app/(public)/im-lite/[buildingId]/hero-card.tsx"));
+    const exp = stripComments(readRel("src/app/api/public/im-lite/[buildingId]/export/route.ts"));
+    const norm = stripComments(readRel("src/domain/building/mobile-im/terminology-normalizer.ts"));
+    const hits: string[] = [];
+    if (/Cap Rate\s*\(/.test(hero)) hits.push("hero-card:CapRate");
+    if (/총임대.*순영업\(NOI\)/.test(exp)) hits.push("export:GrossAndNoi");
+    if (norm.includes("기존 임대차계약 포괄 승계")) hits.push("terminology-normalizer:hardcoded_lease_handover");
+    results.push({
+      name: "s10_no_public_im_cap_rate_label",
+      passed: hits.length === 0,
+      detail: hits.length === 0 ? "hits=[]" : `hits=[${hits.join(", ")}]`,
+    });
+  } catch (err) {
+    results.push({ name: "s10_no_public_im_cap_rate_label", passed: false, detail: String(err) });
   }
 
   return results;

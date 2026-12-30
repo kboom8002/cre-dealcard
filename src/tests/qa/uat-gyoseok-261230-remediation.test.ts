@@ -437,4 +437,93 @@ describe('UAT Seo Gyoseok 2026-12-30 Remediation Regression Suite', () => {
     const json = await res.json();
     expect(json.ok).toBe(true);
   });
+
+  // D-1: daily thin-edition (1 card) supplements ONLY seoul_all; >=2-card daily stays strictly single-region
+  it('D-1: daily edition with 1 card appends seoul_all supplemental to reach 2 cards + 2 bullets, while >=2-card daily does not append', () => {
+    const baseCard = {
+      id: 'evt-ybd-1',
+      eventClusterId: 'ev-ybd-1',
+      channel: '거래',
+      title: '여의도 오피스 리파이낸싱 수요 확대',
+      brief: '여의도 권역 오피스 담보대출 만기 도래 물량이 늘며 대주단 간 금리 조건 경쟁이 이어지고 있습니다.',
+      sources: ['한국경제'],
+      v115: {
+        zoneABody: '여의도 권역 오피스 담보대출 만기 도래 물량이 늘며 대주단 간 금리 조건 경쟁이 이어지고 있습니다.',
+        zoneBPoint: '만기 연장 시 금리 조건과 담보인정비율 변동을 확인해 보십시오.',
+        kpiItems: [],
+      },
+    };
+    const seoulSupp = {
+      id: 'evt-seoul-1',
+      eventClusterId: 'ev-seoul-1',
+      channel: '금리',
+      title: '시중은행 상업용 담보대출 금리 하락세 지속',
+      brief: '서울 핵심 권역 빌딩 담보대출 금리가 전월 대비 소폭 내려가며 매수 검토 문의가 늘고 있습니다.',
+      sources: ['머니투데이'],
+      v115: {
+        zoneABody: '서울 핵심 권역 빌딩 담보대출 금리가 전월 대비 소폭 내려가며 매수 검토 문의가 늘고 있습니다.',
+        zoneBPoint: '자기자본 대비 이자 부담을 재산정해 보십시오.',
+        kpiItems: [],
+      },
+    };
+    const secondYbdCard = {
+      id: 'evt-ybd-2',
+      eventClusterId: 'ev-ybd-2',
+      channel: '도시계획',
+      title: '여의도 금융중심지 지구단위계획 재정비 추진',
+      brief: '서울시가 여의도 금융중심지 일대 용적률 완화 기준을 포함한 지구단위계획 재정비를 검토하고 있습니다.',
+      sources: ['매일경제'],
+      v115: {
+        zoneABody: '서울시가 여의도 금융중심지 일대 용적률 완화 기준을 포함한 지구단위계획 재정비를 검토하고 있습니다.',
+        zoneBPoint: '필지별 허용 용적률 상한을 확인해 보십시오.',
+        kpiItems: [],
+      },
+    };
+
+    const thinDaily: V10MasterEnsembleRecord = {
+      id: 'ens-daily-ybd-thin',
+      cadence: 'daily',
+      periodKey: '2026-12-30',
+      regionKey: 'ybd',
+      audienceRole: 'buyer',
+      toneStance: 'neutral',
+      headline: '여의도 오피스 리파이낸싱 수요 확대',
+      alternativeHeadlines: [],
+      briefingBullets: ['여의도 오피스 담보대출 만기 도래 물량이 늘고 있습니다.'],
+      defaultAtomIds: [],
+      unitIssuesSnapshot: [baseCard as any],
+      monthlyCharts: null,
+      monthlyDashboard: null,
+      groundingContext: '{"engine":"v11.5"}',
+      qualityStatus: 'verified',
+      s0Violations: 0,
+      s1Violations: 0,
+      batchRunId: null,
+      verifiedAt: '2026-12-30T00:00:00.000Z',
+    };
+
+    const assembledThin = assembleBrokerEditionFromEnsemble({
+      ensemble: thinDaily,
+      atomPool: [],
+      preferredRegions: ['여의도·영등포'],
+      supplementalUnitIssuesSnapshots: [seoulSupp as any],
+    });
+    expect(assembledThin.unitIssues).toHaveLength(2);
+    expect(assembledThin.unitIssues.map((u) => u.id)).toEqual(['evt-ybd-1', 'evt-seoul-1']);
+    expect(assembledThin.briefingBody.split('\n').filter(Boolean).length).toBeGreaterThanOrEqual(2);
+
+    const normalDaily: V10MasterEnsembleRecord = {
+      ...thinDaily,
+      id: 'ens-daily-ybd-normal',
+      unitIssuesSnapshot: [baseCard as any, secondYbdCard as any],
+    };
+    const assembledNormal = assembleBrokerEditionFromEnsemble({
+      ensemble: normalDaily,
+      atomPool: [],
+      preferredRegions: ['여의도·영등포'],
+      supplementalUnitIssuesSnapshots: [seoulSupp as any],
+    });
+    expect(assembledNormal.unitIssues).toHaveLength(2);
+    expect(assembledNormal.unitIssues.map((u) => u.id)).toEqual(['evt-ybd-1', 'evt-ybd-2']);
+  });
 });

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 import type { NextRequest } from 'next/server';
 import { createModuleLogger } from '@/lib/logger';
 import { acquireCronIdempotencySlot, verifyCronRequest } from '@/lib/security/cron-auth';
@@ -185,6 +186,7 @@ export async function GET(req: Request | NextRequest) {
     );
   } catch (err: unknown) {
     log.error('[subscription-expiry] Unexpected error:', err);
+    await reportCronError('subscription-expiry', err, req);
     return NextResponse.json({ ok: false, error: 'Internal server error' }, { status: 500 });
   }
 }

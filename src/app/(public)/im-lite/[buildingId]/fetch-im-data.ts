@@ -38,6 +38,7 @@ import {
   type WorkspaceImGuardResult,
 } from "@/lib/im-lite/im-public-guard";
 import { isMissingRelationOrColumnError } from "@/lib/workspace/workspace-repository";
+import { formatManwonKoConstitution } from "@/domain/editorial/cre-editorial-lexicon-ssot";
 import { sanitizePhotoCaption } from "@/lib/im-lite/photo-caption-sanitize";
 import {
   DEFAULT_IM_DISCLOSURE_POLICY,
@@ -1883,7 +1884,7 @@ async function fetchIMDataImpl(
         heroCard: (() => {
           const s = ssotSummary;
           const existing = document.body.heroCard;
-          const askDisplay = existing?.askingPriceDisplay || s.price_band || (s.asking_price_manwon ? `${(s.asking_price_manwon / 10000).toFixed(1)}억 원` : '');
+          const askDisplay = existing?.askingPriceDisplay || s.price_band || (s.asking_price_manwon ? formatManwonKoConstitution(s.asking_price_manwon) : '');
           const rawBodyAxios =
             Array.isArray(document.body.axios_highlights) && document.body.axios_highlights.length > 0
               ? document.body.axios_highlights
@@ -1953,7 +1954,7 @@ async function fetchIMDataImpl(
           return {
             assetType: s.asset_type || '상업용 자산',
             areaSignal: s.area_signal || '',
-            askingPriceDisplay: s.price_band || (s.asking_price_manwon ? `${(s.asking_price_manwon / 10000).toFixed(1)}억 원` : ''),
+            askingPriceDisplay: s.price_band || (s.asking_price_manwon ? formatManwonKoConstitution(s.asking_price_manwon) : ''),
             capRateBase: null,
             noiBaseBil: null,
             keyPoints: keyPoints.length > 0 ? keyPoints : undefined,

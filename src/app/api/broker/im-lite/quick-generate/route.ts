@@ -7,6 +7,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('im-lite-quick-generate');
 import crypto from 'crypto';
 import { requireBroker } from '@/lib/auth-guard';
 import { isRealProductionRuntime } from '@/lib/env';
@@ -197,6 +199,7 @@ export async function POST(req: NextRequest) {
   const { resolvedRentRollMeta, resolvedExpectedRentRollMeta } = metaRes;
 
   if (!address || typeof address !== 'string' || address.trim().length === 0) {
+    log.warn({ code: 'MISSING_ADDRESS' }, '[im-lite/quick-generate] 422');
     return NextResponse.json({ error: '주소를 입력해주세요.' }, { status: 422 });
   }
 
@@ -206,6 +209,7 @@ export async function POST(req: NextRequest) {
     (body.priceNegotiable === true ||
       /협의|비공개/.test(String(body.priceBand || body.title || body.buildingName || '')));
   if (isNaN(priceNum) || priceNum < 0 || (priceNum === 0 && !isExplicitNegotiable)) {
+    log.warn({ code: 'INVALID_PRICE' }, '[im-lite/quick-generate] 422');
     return NextResponse.json(
       { error: '유효한 매각 희망가를 입력해주세요 (0보다 커야 합니다).' },
       { status: 422 },
@@ -969,6 +973,7 @@ export async function POST(req: NextRequest) {
   if (explicitPublishPreCheck) {
     const prePhotoFailReason = findQuickGeneratePhotoFailure(body as Record<string, unknown>);
     if (prePhotoFailReason) {
+      log.warn({ code: 'PHOTO_UPLOAD_FAILED', phase: 'precheck' }, '[im-lite/quick-generate] 422');
       return NextResponse.json(
         {
           ok: false,
@@ -996,6 +1001,7 @@ export async function POST(req: NextRequest) {
     );
     if (preCanarySet.size > 0) {
       const markers = Array.from(preCanarySet);
+      log.warn({ code: 'BLIND_VIOLATION', phase: 'precheck', markerCount: markers.length }, '[im-lite/quick-generate] 422');
       return NextResponse.json(
         {
           ok: false,
@@ -1049,6 +1055,13 @@ export async function POST(req: NextRequest) {
           },
         );
         if (preLinkedReconcile.blocked || preLinkedReconcile.verificationPending) {
+          log.warn(
+            {
+              code: preLinkedReconcile.verificationPending ? 'AREA_VERIFICATION_PENDING' : 'AREA_BAND_MISMATCH',
+              phase: 'precheck',
+            },
+            '[im-lite/quick-generate] 422',
+          );
           return NextResponse.json(
             {
               ok: false,
@@ -1152,6 +1165,7 @@ export async function POST(req: NextRequest) {
   if (effectiveStatus === 'published') {
     const photoFailReason = findQuickGeneratePhotoFailure(body as Record<string, unknown>);
     if (photoFailReason) {
+      log.warn({ code: 'PHOTO_UPLOAD_FAILED', phase: 'publish' }, '[im-lite/quick-generate] 422');
       return NextResponse.json(
         {
           ok: false,
@@ -1179,6 +1193,7 @@ export async function POST(req: NextRequest) {
     );
     if (canarySet.size > 0) {
       const markers = Array.from(canarySet);
+      log.warn({ code: 'BLIND_VIOLATION', phase: 'publish', markerCount: markers.length }, '[im-lite/quick-generate] 422');
       return NextResponse.json(
         {
           ok: false,
@@ -1207,6 +1222,13 @@ export async function POST(req: NextRequest) {
 
     if (preResolvedDealCardWs?.publishedAt) {
       if (companionAreaReconcile.blocked || companionAreaReconcile.verificationPending) {
+        log.warn(
+          {
+            code: companionAreaReconcile.verificationPending ? 'AREA_VERIFICATION_PENDING' : 'AREA_BAND_MISMATCH',
+            phase: 'publish',
+          },
+          '[im-lite/quick-generate] 422',
+        );
         return NextResponse.json(
           {
             ok: false,

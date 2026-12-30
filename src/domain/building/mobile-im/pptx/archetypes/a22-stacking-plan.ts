@@ -672,16 +672,28 @@ export function buildA22StackingPlan(input: ArchetypeInput): ArchetypeOutput {
   const kpiGap = 0.12;
   const kpiW = (rightW - 0.44 - kpiGap * 3) / 4; // ~1.39"
 
+  const allFloorsUnconfirmed =
+    normalizedFloors.length === 0 ||
+    normalizedFloors.every((f) => {
+      const t = String(f.tenant ?? '').trim();
+      const cat = String(f.category ?? f.tenantCategory ?? '').toLowerCase();
+      return !t || t === '-' || /미확인|확인\s*필요/.test(t) || cat === 'unconfirmed';
+    });
+  const isOwnerOccupiedPosture =
+    String(input.data.posture ?? input.data.investmentPosture ?? '').toLowerCase() === 'owner_occupied';
   const gfaValue = totalGfaPy ? `${Number(totalGfaPy).toLocaleString(undefined, { maximumFractionDigits: 1 })}평` : '—';
   const exclusiveValue = exclusiveRate != null ? `${exclusiveRate}%` : '—';
   const waleValue = waleVal != null ? `${waleVal}년` : '—';
-  const vacancyValue = vacancyVal != null ? `${vacancyVal}%` : '—';
+  const vacancyValue = allFloorsUnconfirmed ? '확인 필요' : (vacancyVal != null ? `${vacancyVal}%` : '—');
+  const vacancySub = allFloorsUnconfirmed
+    ? (isOwnerOccupiedPosture ? '전층 명도·사옥 검토' : '임대 현황 확인 필요')
+    : (vacancyVal === 0 ? '전층 만실 운용' : (vacancyVal != null ? '일부 공실' : '—'));
 
   const kpiData = [
     { label: '연면적', value: gfaValue, sub: '건축물대장' },
     { label: '전용률', value: exclusiveValue, sub: '계약면적 대비' },
     { label: 'WALE', value: waleValue, sub: '잔여 임대기간' },
-    { label: '공실률', value: vacancyValue, sub: (vacancyVal === 0 ? '전층 만실 운용' : (vacancyVal != null ? '일부 공실' : '—')) },
+    { label: '공실률', value: vacancyValue, sub: vacancySub },
   ];
 
   kpiData.forEach((kpi, idx) => {
@@ -785,9 +797,11 @@ export function buildA22StackingPlan(input: ArchetypeInput): ArchetypeOutput {
 
   // 2) 실제 공실 층수 및 텍스트 산출
   const vacantFloorsCount = normalizedFloors.filter(f => f.isVacant || f.category === 'vacant' || f.tenantCategory === 'vacant').length;
-  const dynamicVacancyText = vacantFloorsCount === 0
-    ? (vacancyVal > 0 ? `공실률 ${vacancyVal}%` : '전층 만실')
-    : `${vacantFloorsCount}개층 공실`;
+  const dynamicVacancyText = allFloorsUnconfirmed
+    ? (isOwnerOccupiedPosture ? '전층 명도·사옥 검토' : '임대 현황 확인 필요')
+    : vacantFloorsCount === 0
+      ? (vacancyVal > 0 ? `공실률 ${vacancyVal}%` : '전층 만실')
+      : `${vacantFloorsCount}개층 공실`;
 
   // 3) 실제 앵커 테넌트 사용 층수 산출
   const realAnchorFloorsCount = normalizedFloors.filter(f =>

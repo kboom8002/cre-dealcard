@@ -17,6 +17,7 @@ import {
 import type { RentRollRowItem } from "@/lib/rent-roll/tsv-parser";
 import { formatKoreanCurrencyReadout, normalizeFloorName } from "@/lib/rent-roll/tsv-parser";
 import { formatPriceRange } from "@/lib/deal-card/price-band";
+import { formatManwonKoConstitution } from "@/domain/editorial/cre-editorial-lexicon-ssot";
 import { UndoToastProvider, useUndoToast } from "@/components/workspace/UndoConfirmToast";
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
@@ -3753,7 +3754,9 @@ function ImWorkspaceInner() {
               buildingId: originItem.buildingId,
               imId: originItem.id,
             }),
-          }).catch(() => {});
+          }).catch((err) => {
+            console.warn("[im] 이전 임시 제안서 정리 실패:", err);
+          });
         }
         if (isCurrentTarget) {
           if (!cleanReqTitle) {
@@ -4302,7 +4305,7 @@ function ImWorkspaceInner() {
     const livePrice = base.askingPriceManwon ?? 0;
     if (livePrice !== askingPriceManwon) {
       const fmtP = (p: number) =>
-        p > 0 ? `${Number((p / 10000).toFixed(2)).toLocaleString()}억` : "미입력";
+        p > 0 ? formatManwonKoConstitution(p) : "미입력";
       diffs.push({
         label: "희망 매매가",
         liveValue: fmtP(livePrice),
@@ -4949,7 +4952,7 @@ function ImWorkspaceInner() {
               : "";
           const priceToken =
             askingPriceManwon > 0
-              ? `${Number((askingPriceManwon / 10000).toFixed(2)).toLocaleString()}억`
+              ? formatManwonKoConstitution(askingPriceManwon)
               : "";
           const versionToken =
             currentItem?.status === "published"

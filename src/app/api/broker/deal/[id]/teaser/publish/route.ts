@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('deal-teaser-publish');
 import { revalidatePath } from 'next/cache';
 import { simulateReidentification } from '@/domain/deal/teaser/photo-safety';
 import { dealService, Deal } from '@/domain/deal/deal-service';
@@ -348,6 +350,7 @@ export async function POST(
     if (requestedPriceBand && requestedPriceBand.trim().length > 0) {
       const bandCheck = validateBlindPriceBand(requestedPriceBand);
       if (!bandCheck.valid) {
+        log.warn({ code: 'BLIND_PRICE_BAND_INVALID' }, '[deal/teaser/publish] 422');
         return NextResponse.json(
           {
             ok: false,
@@ -394,6 +397,7 @@ export async function POST(
       teaserDocBody,
     ]);
     if (failedPhotoReason) {
+      log.warn({ code: 'PHOTO_UPLOAD_FAILED' }, '[deal/teaser/publish] 422');
       return NextResponse.json(
         {
           ok: false,
@@ -424,6 +428,7 @@ export async function POST(
     );
     if (canarySet.size > 0) {
       const markers = Array.from(canarySet);
+      log.warn({ code: 'BLIND_VIOLATION', markerCount: markers.length }, '[deal/teaser/publish] 422');
       return NextResponse.json(
         {
           ok: false,

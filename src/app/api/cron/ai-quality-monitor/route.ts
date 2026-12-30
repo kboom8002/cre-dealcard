@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 
 import { createModuleLogger } from '@/lib/logger';
 import { acquireCronIdempotencySlot, verifyCronRequest } from '@/lib/security/cron-auth';
@@ -111,6 +112,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, ...result }, { status: 200 });
   } catch (err) {
     log.error('[ai-quality-monitor] Unexpected error:', err);
+    await reportCronError('ai-quality-monitor', err);
     console.error('[ai-quality-monitor] Internal server error:', err);
     return NextResponse.json({ ok: false, error: 'Internal server error' }, { status: 500 });
   }

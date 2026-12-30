@@ -1827,7 +1827,9 @@ function DealCardsWorkspaceInner() {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "delete", buildingId: effectiveId }),
-        }).catch(() => {});
+        }).catch((err) => {
+          console.warn("[dealcards] 삭제 후처리 동기화 실패:", err);
+        });
         return { version: savedVersion ?? payloadCard4.card4_version ?? 1 };
       }
       if (savedVersion !== undefined) {
@@ -2517,7 +2519,10 @@ function DealCardsWorkspaceInner() {
       });
 
       if (effectiveTargetId !== resolvedActiveIdRef.current) {
-        void performServerSave({ id: effectiveTargetId, data: withMeta }).catch(() => {});
+        void performServerSave({ id: effectiveTargetId, data: withMeta }).catch((err) => {
+          console.warn("[dealcards] 백그라운드 항목 저장 실패:", err);
+          setSaveNavError("변경 사항을 서버에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        });
       }
       return withMeta;
     },
@@ -2855,7 +2860,13 @@ function DealCardsWorkspaceInner() {
                 }
               }
             })
-            .catch(() => {});
+            .catch((err) => {
+              console.warn("[dealcards] 메모 생성 딜카드 서버 저장 실패:", err);
+              showUndoToast({
+                message: "딜카드는 만들었지만 서버 저장에 실패했어요. [지금 저장]을 다시 눌러 주세요.",
+                variant: "warning",
+              });
+            });
 
           pendingRouteQueryIdRef.current = newId;
           router.replace(`/broker/w/dealcards?buildingId=${encodeURIComponent(newId)}&tab=editor`);
@@ -3922,7 +3933,10 @@ function DealCardsWorkspaceInner() {
       });
       const latestItem = itemsRef.current.find((it) => it.id === targetId);
       if (latestItem && !latestItem.awaitingMemoGeneration) {
-        void performServerSave({ id: targetId, data: currentCard4Ref.current }).catch(() => {});
+        void performServerSave({ id: targetId, data: currentCard4Ref.current }).catch((err) => {
+          console.warn("[dealcards] 주소·메타 저장 실패:", err);
+          setSaveNavError("수정 내용을 서버에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+        });
       }
     },
     [performServerSave, persistItems]
@@ -4249,7 +4263,13 @@ function DealCardsWorkspaceInner() {
             awaitingMemoGeneration: false,
           });
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn("[dealcards] 불러온 메모 AI 고도화 실패:", err);
+          showUndoToast({
+            message: "메모는 불러왔지만 자동 분석에 실패했어요. 직접 다듬거나 다시 눌러 주세요.",
+            variant: "warning",
+          });
+        });
       showUndoToast({
         message: "불러온 메모로 딜카드 항목을 채우고 원본 메모를 연결했어요",
         variant: "success",
@@ -4354,7 +4374,13 @@ function DealCardsWorkspaceInner() {
           markServerSynced(newId);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn("[dealcards] 복제 딜카드 서버 저장 실패:", err);
+        showUndoToast({
+          message: "복제본의 서버 저장에 실패했어요. 편집 화면에서 [지금 저장]을 눌러 주세요.",
+          variant: "warning",
+        });
+      });
     router.replace(`/broker/w/dealcards?buildingId=${encodeURIComponent(newId)}&tab=editor`);
     showUndoToast({
       message: `'${source.title}' 딜카드를 복제했어요`,
@@ -5875,7 +5901,13 @@ function DealCardsWorkspaceInner() {
                 representativeName: b.representative_name || prev?.representativeName,
               }));
             })
-            .catch(() => {});
+            .catch((err) => {
+              console.warn("[dealcards] 법정 표시정보 저장 실패:", err);
+              showUndoToast({
+                message: "법정 표시정보를 서버에 저장하지 못했어요. 다시 시도해 주세요.",
+                variant: "destructive",
+              });
+            });
           showUndoToast({
             message: "법정 표시정보를 저장했어요. 이제 바로 공개·보내기를 눌러 주세요.",
             variant: "success",
@@ -5911,7 +5943,13 @@ function DealCardsWorkspaceInner() {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ action: "delete_memo", memoId }),
-            }).catch(() => {});
+            }).catch((err) => {
+              console.warn("[dealcards] 메모 삭제 요청 실패:", err);
+              showUndoToast({
+                message: "메모 삭제 요청에 실패했어요. 새로고침 후 다시 확인해 주세요.",
+                variant: "warning",
+              });
+            });
             showUndoToast({ message: "메모함에서 메모를 삭제했어요" });
           }
         }}

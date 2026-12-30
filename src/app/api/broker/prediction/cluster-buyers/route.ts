@@ -3,6 +3,8 @@
  * Runs K-Means clustering on all buyer_intent_lite records
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('prediction-cluster-buyers');
 import { runBuyerClustering } from '@/domain/prediction/buyer-clustering';
 import { requireAdmin } from '@/lib/auth-guard';
 
@@ -25,7 +27,8 @@ export async function POST(req: NextRequest) {
     const clusters = result?.clusters;
 
     return NextResponse.json({ ok: true, result, clusters });
-  } catch {
+  } catch (err) {
+    log.warn({ code: 'CLUSTERING_FAILED', message: err instanceof Error ? err.message : String(err) }, '[prediction/cluster-buyers] 422');
     return NextResponse.json({ error: '클러스터링 실패' }, { status: 422 });
   }
 }

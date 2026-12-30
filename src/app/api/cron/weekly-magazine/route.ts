@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportCronError } from "@/lib/observability/cron-error-report";
 import type { NextRequest } from "next/server";
 import { randomUUID } from "crypto";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -195,6 +196,7 @@ export async function GET(request: NextRequest) {
         return done("skipped", "LLM_MOCK_REJECTED");
       }
       log.error(`[cron/weekly-magazine] 브로커 ${broker.slug} 실패`, message);
+      void reportCronError("weekly-magazine", err, request);
       done("failed", message.slice(0, 300));
     }
   }

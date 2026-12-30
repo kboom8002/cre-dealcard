@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reportCronError } from "@/lib/observability/cron-error-report";
 import { createServiceClient } from "@/lib/supabase/service";
 import { acquireCronIdempotencySlot, verifyCronRequest } from "@/lib/security/cron-auth";
 import { isV10EnsembleBatchEnabled, isV11NewsroomEnabled } from "@/lib/magazine/send-flags";
@@ -404,6 +405,7 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     log.error({ err }, "[cron/newsletter-ensemble-batch] Failed");
+    await reportCronError("newsletter-ensemble-batch", err, request);
     return NextResponse.json(
       { ok: false, error: "V10_ENSEMBLE_BATCH_FAILED", detail: message },
       { status: 500 },

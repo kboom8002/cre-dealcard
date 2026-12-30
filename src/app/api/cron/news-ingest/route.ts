@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reportCronError } from "@/lib/observability/cron-error-report";
 import { createServiceClient } from "@/lib/supabase/service";
 import { crawlCreNews, ingestGlobalReports } from "@/domain/external/market-crawlers";
 import { collectOnbidCreAuctionEvents } from "@/domain/external/onbid-collector";
@@ -139,6 +140,7 @@ export async function GET(request: NextRequest) {
       durationMs: Date.now() - startedAt,
     });
     log.error({ err }, "[cron/news-ingest] Failed");
+    await reportCronError("news-ingest", err, request);
     return NextResponse.json({ ok: false, error: "NEWS_INGEST_FAILED" }, { status: 500 });
   }
 }

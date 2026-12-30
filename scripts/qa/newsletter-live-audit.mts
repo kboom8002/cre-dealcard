@@ -433,6 +433,8 @@ async function main(): Promise<void> {
   console.log("=== Step 3: Audit Live Verified Ensembles in Supabase ===");
   const auditFailures: string[] = [];
   const auditRows: Array<Record<string, unknown>> = [];
+  const singleCardRows: string[] = [];
+  const singleBulletRows: string[] = [];
 
   for (const cadence of targetCadences) {
     const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
@@ -471,6 +473,11 @@ async function main(): Promise<void> {
       if (rowIssues.length > 0) {
         auditFailures.push(`${label}: ${rowIssues.join(", ")}`);
       }
+      const validBullets = (Array.isArray(r.briefing_bullets) ? r.briefing_bullets : []).filter(
+        (b) => String(b ?? "").trim().length >= 2,
+      );
+      if (cards.length < 2) singleCardRows.push(label);
+      if (validBullets.length < 2) singleBulletRows.push(label);
       auditRows.push({
         label,
         verifiedAt: r.verified_at,
@@ -478,6 +485,7 @@ async function main(): Promise<void> {
         newsCards,
         anchorCards,
         totalCards: cards.length,
+        bulletCount: validBullets.length,
         briefing: r.briefing_bullets,
         cards: cards.map((c) => ({
           ch: c.channel,
@@ -496,13 +504,26 @@ async function main(): Promise<void> {
   const reportDir = path.join(process.cwd(), ".data");
   if (!fs.existsSync(reportDir)) fs.mkdirSync(reportDir, { recursive: true });
   const reportPath = path.join(reportDir, "newsletter-v115-live-audit.json");
+  const densitySummary = {
+    singleCardCount: singleCardRows.length,
+    singleCardRows,
+    singleBulletCount: singleBulletRows.length,
+    singleBulletRows,
+  };
   fs.writeFileSync(
     reportPath,
-    JSON.stringify({ auditedAt: new Date().toISOString(), regenSummary, auditRows, auditFailures }, null, 2),
+    JSON.stringify({ auditedAt: new Date().toISOString(), regenSummary, densitySummary, auditRows, auditFailures }, null, 2),
     "utf8",
   );
 
   console.log(`Audited ${auditRows.length} live verified ensembles. Report -> ${reportPath}`);
+  if (singleCardRows.length > 0 || singleBulletRows.length > 0) {
+    console.warn(
+      `DENSITY_WARN: singleCardRows=${singleCardRows.length} [${singleCardRows.join(", ")}] singleBulletRows=${singleBulletRows.length} [${singleBulletRows.join(", ")}]`,
+    );
+  } else {
+    console.log("DENSITY_OK: singleCardRows=0 singleBulletRows=0");
+  }
   await new Promise((resolve) => setTimeout(resolve, 350));
   if (auditRows.length === 0) {
     console.error("LIVE_AUDIT_FAIL: 0 verified rows matched");

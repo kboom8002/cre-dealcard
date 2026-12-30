@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 
 import { isCreRelevantArticle } from '@/domain/magazine/news-channels';
 import { sweepStaleJobs } from '@/lib/jobs/engine';
@@ -146,6 +147,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ status: 'ok', sweptJobs, results });
   } catch (err) {
     log.error('[data-hygiene] Unexpected error:', err);
+    await reportCronError('data-hygiene', err);
     console.error('[data-hygiene] Internal server error:', err);
     return NextResponse.json({ status: 'error', error: 'Internal server error' }, { status: 500 });
   }

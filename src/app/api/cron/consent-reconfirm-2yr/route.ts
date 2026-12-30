@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 import { createServiceClient } from '@/lib/supabase/service';
 import { acquireCronIdempotencySlot, verifyCronRequest } from '@/lib/security/cron-auth';
 import {
@@ -723,6 +724,7 @@ async function handleConsentReconfirm2Yr(req: NextRequest) {
     log.error('consent-reconfirm-2yr failed', {
       error: err instanceof Error ? err.message : String(err),
     });
+    await reportCronError('consent-reconfirm-2yr', err, req);
     return NextResponse.json({ ok: false, error: 'Internal server error' }, { status: 500 });
   }
 }

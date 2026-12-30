@@ -794,14 +794,16 @@ function assembleV115CleanPassthrough(
           secPick.memoTone,
       };
     }
-  } else if (ensemble.cadence !== "daily" && baseIssues.length < 2) {
-    // 주간/월간 주 권역 검증본이 1기사 이하일 때만 타 선호권역·서울공통 검증본 카드를 추가(append)해 2~3장 밀도를 확보한다.
+  } else if (baseIssues.length < 2) {
+    // 주간/월간(타 선호권역·서울공통) 및 일간(서울공통 전용, secondaryUnitIssuesSnapshot 제외) 1기사 이하 검증본 보충으로 2~3장 밀도를 확보한다.
     const suppPool: AxiosUnitIssue[] = [
-      ...(Array.isArray(input.secondaryUnitIssuesSnapshot) ? input.secondaryUnitIssuesSnapshot : []),
+      ...(ensemble.cadence !== "daily" && Array.isArray(input.secondaryUnitIssuesSnapshot)
+        ? input.secondaryUnitIssuesSnapshot
+        : []),
       ...(Array.isArray(input.supplementalUnitIssuesSnapshots) ? input.supplementalUnitIssuesSnapshots : []),
     ];
     if (suppPool.length > 0) {
-      const targetCount = Math.min(3, Math.max(2, desiredCount));
+      const targetCount = ensemble.cadence === "daily" ? 2 : Math.min(3, Math.max(2, desiredCount));
       const existingEvents = new Set(baseIssues.map((u) => u.eventClusterId).filter(Boolean));
       const existingIds = new Set(baseIssues.map((u) => u.id));
       const existingChannels = new Set(baseIssues.map((u) => u.channel));

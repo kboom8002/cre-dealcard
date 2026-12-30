@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reportCronError } from "@/lib/observability/cron-error-report";
 import { createServiceClient } from "@/lib/supabase/service";
 import { syncMacroMarketSeries } from "@/domain/external/macro-stats-sync";
 import { recordCollectorHealth } from "@/domain/external/cadence-rollup";
@@ -52,6 +53,7 @@ export async function GET(request: NextRequest) {
       durationMs: Date.now() - startedAt,
     });
     log.error({ err }, "[cron/macro-stats-sync] Failed");
+    await reportCronError("macro-stats-sync", err, request);
     return NextResponse.json({ ok: false, error: "MACRO_STATS_SYNC_FAILED" }, { status: 500 });
   }
 }

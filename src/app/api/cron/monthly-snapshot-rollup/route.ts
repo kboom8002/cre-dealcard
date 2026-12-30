@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reportCronError } from "@/lib/observability/cron-error-report";
 import { createServiceClient } from "@/lib/supabase/service";
 import {
   buildMonthlyMarketSnapshot,
@@ -73,6 +74,7 @@ export async function GET(request: NextRequest) {
       durationMs: Date.now() - startedAt,
     });
     log.error({ err }, "[cron/monthly-snapshot-rollup] Failed");
+    await reportCronError("monthly-snapshot-rollup", err, request);
     return NextResponse.json({ ok: false, error: "MONTHLY_ROLLUP_FAILED" }, { status: 500 });
   }
 }

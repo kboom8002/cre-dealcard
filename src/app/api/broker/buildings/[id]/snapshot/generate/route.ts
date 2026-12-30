@@ -4,6 +4,8 @@
  */
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { createModuleLogger } from '@/lib/logger';
+const log = createModuleLogger('buildings-snapshot-generate');
 import { createClient } from '@supabase/supabase-js';
 import { runBuildingSnapshotAgent } from '@/ai/agents/BuildingSnapshotAgent';
 import { assertBuildingOwner } from '@/lib/authz/assert-owner';
@@ -96,6 +98,7 @@ export async function POST(
 
   // Check completeness score >= 60
   if (currentScore < 60) {
+    log.warn({ code: 'COMPLETENESS_INSUFFICIENT', currentScore }, '[buildings/snapshot/generate] 422');
     return NextResponse.json(
       {
         error: {

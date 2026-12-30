@@ -196,12 +196,12 @@ export function HeroCard({ data }: HeroCardProps) {
                   highlight={false}
                 />
                 <MetricCell
-                  label="Cap Rate (NOI÷매매가)"
+                  label="실투자 수익률"
                   value={fmt(data.capRateBase, "%")}
                   highlight={data.capRateBase !== null && data.capRateBase >= 3.5}
                 />
                 <MetricCell
-                  label={data.hasLoan ? "자기자본수익률 ((NOI−이자)÷순투자금)" : "자기자본수익률 (NOI÷순투자금)"}
+                  label={data.hasLoan ? "대출 반영 자기자본수익률" : "자기자본수익률"}
                   value={fmt(data.leveragedYieldPct, "%")}
                   highlight={data.leveragedYieldPct !== null && data.leveragedYieldPct >= 5}
                 />

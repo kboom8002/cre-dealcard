@@ -110,3 +110,33 @@ export function formatCrePyUnitPriceFromKrw(krwPerPyeong: number | null | undefi
   }
   return `${Math.round(krwPerPyeong / 10_000).toLocaleString("ko-KR")}만 원/평`;
 }
+
+/**
+ * 헌법 §3 만원 단위 한국어 화폐 단일 SSoT 포매터:
+ * - 1억 원 미만: `5,200만 원` (`0.52억` 영구 금지)
+ * - 1억~9,999억 9,999만 원: `12억 원` / `12억 3,500만 원` (소수점 억 금지, 천 단위 쉼표)
+ * - 1조 원 이상: `1조 원` / `1조 500억 원` (`10,500억` 금지)
+ */
+export function formatManwonKoConstitution(manwon: number | null | undefined): string {
+  if (manwon === null || manwon === undefined || !Number.isFinite(manwon) || manwon === 0) {
+    return "";
+  }
+  const sign = manwon < 0 ? "-" : "";
+  const abs = Math.round(Math.abs(manwon));
+  if (abs === 0) return "";
+  if (abs < 10_000) {
+    return `${sign}${abs.toLocaleString("ko-KR")}만 원`;
+  }
+  if (abs < 100_000_000) {
+    const eok = Math.floor(abs / 10_000);
+    const rest = abs % 10_000;
+    return rest === 0
+      ? `${sign}${eok.toLocaleString("ko-KR")}억 원`
+      : `${sign}${eok.toLocaleString("ko-KR")}억 ${rest.toLocaleString("ko-KR")}만 원`;
+  }
+  const jo = Math.floor(abs / 100_000_000);
+  const remEok = Math.round((abs % 100_000_000) / 10_000);
+  return remEok === 0
+    ? `${sign}${jo.toLocaleString("ko-KR")}조 원`
+    : `${sign}${jo.toLocaleString("ko-KR")}조 ${remEok.toLocaleString("ko-KR")}억 원`;
+}

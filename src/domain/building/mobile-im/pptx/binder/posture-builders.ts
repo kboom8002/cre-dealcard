@@ -15,6 +15,7 @@ import { sqmToPyeong, pyeongToSqm } from "@/lib/utils/area-conversion";
 import { resolveHotelOperating } from "./broker-memo-facts";
 import { sumLeasedRentRoll, resolveDevHoldMonthlyRentManwon } from "../../lease-vacancy";
 import { verifiedLegalLimits, verifiedLegalLimitsFromSsot } from "./legal-limits";
+import { formatManwonKoConstitution } from "@/domain/editorial/cre-editorial-lexicon-ssot";
 
 export function buildCapitalFromIncome(markdown: string, tables: ParsedTable[], body?: Record<string, any>, building?: Record<string, any>): Record<string, any> {
     return buildA16Props(markdown, tables, body, building);
@@ -217,14 +218,15 @@ export function buildLoanFromIncome(markdown: string, tables: ParsedTable[], bod
     const ls = body?.loan_scenario as { ltv_pct?: number; interest_pct?: number; term_years?: number; target_irr_pct?: number; monthly_interest_manwon?: number } | undefined;
     const ssot = body?.ssot_summary ?? {};
     const askingManwon = body?.asking_price_manwon ?? ssot.asking_price_manwon ?? 0;
-    const askingBil = askingManwon > 0 ? (askingManwon / 10000).toFixed(1) : null;
+    const askingDisplay = askingManwon > 0 ? formatManwonKoConstitution(askingManwon) : null;
     if (ls && (ls.ltv_pct != null || ls.interest_pct != null)) {
     const ltv = ls.ltv_pct ?? 50;
     const rate = ls.interest_pct ?? 4.5;
     const term = ls.term_years ?? 5;
     const loanManwon = askingManwon > 0 ? Math.round(askingManwon * ltv / 100) : 0;
-    const loanBil = (loanManwon / 10000).toFixed(1);
+    const loanDisplay = loanManwon > 0 ? formatManwonKoConstitution(loanManwon) : '0원';
     const equityManwon = askingManwon > 0 ? askingManwon - loanManwon : 0;
+    const equityDisplay = equityManwon !== 0 ? formatManwonKoConstitution(equityManwon) : '0원';
     const monthlyInterest = loanManwon > 0 ? Math.round(loanManwon * rate / 100 / 12) : 0;
     const annualInterest = monthlyInterest * 12;
     const monthlyRentManwon = body?.monthly_rent_manwon
@@ -249,15 +251,15 @@ export function buildLoanFromIncome(markdown: string, tables: ParsedTable[], bod
 
     const rows: string[][] = [
       ['항목', '값'],
-      ['매매가', askingBil ? `${askingBil}억 원` : '-'],
+      ['매매가', askingDisplay || '-'],
       ['담보 대출 비율 (LTV)', `${ltv}%`],
-      ['대출 금액', `${loanBil}억 원`],
-      ['자기 자본', `${(equityManwon / 10000).toFixed(1)}억 원`],
+      ['대출 금액', loanDisplay],
+      ['자기 자본', equityDisplay],
       ['대출 금리', `연 ${rate}%`],
       ['대출 기간', `${term}년`],
-      ['월 이자 부담', `${monthlyInterest.toLocaleString()}만원`],
-      ['연 이자 부담', `${(annualInterest / 10000).toFixed(2)}억 원`],
-      ['연 임대수익 (입력 기준)', annualRentManwon > 0 ? `${(annualRentManwon / 10000).toFixed(2)}억 원 (월 ${monthlyRentManwon.toLocaleString()}만원)` : '-'],
+      ['월 이자 부담', `${monthlyInterest.toLocaleString('ko-KR')}만 원`],
+      ['연 이자 부담', annualInterest > 0 ? formatManwonKoConstitution(annualInterest) : '0원'],
+      ['연 임대수익 (입력 기준)', annualRentManwon > 0 ? `${formatManwonKoConstitution(annualRentManwon)} (월 ${monthlyRentManwon.toLocaleString('ko-KR')}만 원)` : '-'],
       ['이자 커버리지 (연 임대수익/연 이자)', dscr],
       ['세전 자기자본수익률 (이자납부 기준)', `${equityYield}%`],
     ];
@@ -349,7 +351,7 @@ export function buildOwnerOccupiedPlanProps(body: Record<string, any> = {}, buil
     const subleaseRow: [string, string] = occ.subleaseDesc
             ? ['지하/잔여층 활용', occ.subleaseDesc]
             : occ.hasSublease
-              ? ['지하 1층 활용', `독립 스튜디오 임대 유지 (보증금 ${occ.subleaseDepositManwon ? (occ.subleaseDepositManwon / 10000).toFixed(1) + '억' : '0'} / 월 ${occ.subleaseRentManwon || 0}만 수익 창출)`]
+              ? ['지하 1층 활용', `독립 스튜디오 임대 유지 (보증금 ${occ.subleaseDepositManwon ? formatManwonKoConstitution(occ.subleaseDepositManwon) : '0원'} / 월 ${Number(occ.subleaseRentManwon || 0).toLocaleString('ko-KR')}만 원)`]
               : ['부속 공간 활용', '본사 회의실, 휴게실 및 공용 복합 공간으로 전용 활용'];
     const leftRows: [string, string][] = [
             ['본사 전용 층수', occ.floorsInUse || '지상 전층 독립 사옥 사용'],
@@ -357,14 +359,14 @@ export function buildOwnerOccupiedPlanProps(body: Record<string, any> = {}, buil
             ['적정 수용 인원', `${headcount}명 본사 임직원 쾌적한 상주 공간`],
             ['1인당 유효 면적', perPersonPy !== '-' ? `약 ${perPersonPy}평 (오피스 표준 면적 기준 충족)` : '부서별 공간 배분'],
             subleaseRow,
-            ['주차 및 이동', occ.parkingDesc || '자주식 주차 및 승강기 설비 완비'],
-            ['잔금 및 명도', occ.evictionPlan || '매도인과 명도 일정 및 조건 협의 확약'],
+            ['주차 및 이동', occ.parkingDesc || '주차·승강기 설비 현장 확인'],
+            ['잔금 및 명도', occ.evictionPlan || '명도 일정 및 조건 협의 필요'],
           ];
     const rightCallouts = [
             {
               kind: 'brass' as const,
-              title: '단독 사옥 브랜딩 및 보안 극대화',
-              body: `• 기업 단독 사옥 명칭 표기(간판 설치권) 확보로 ${areaSignal} 내 기업 인지도 극대화\n• 외부 입주사 간섭 없는 전층 단독 보안 통제 및 기업 문화 맞춤 인테리어 구현`,
+              title: '단독 사옥 활용성 및 보안',
+              body: `• 전층 단독 사용 시 사옥 외관·명칭 활용 가능 여부는 건물 관리·지자체 옥외광고물 기준 확인 필요\n• 외부 입주사 간섭 없는 전층 독립 보안 및 기업 문화 맞춤 공간 구성 검토`,
             },
             {
               kind: 'info' as const,
@@ -682,15 +684,15 @@ export function buildDevelopmentCostProps(body: Record<string, any> = {}, buildi
     const hero = body?.heroCard || {};
     const areaSignal = body?.assetIdentity?.area_signal || building?.area_signal || body?.area_signal || '해당 권역';
     const askPriceManwon = body?.asking_price_manwon || (body?.askingPrice ? body.askingPrice / 10000 : 0);
-    const askPriceBil = askPriceManwon > 0 ? (askPriceManwon / 10000).toFixed(1) : '-';
+    const askPriceDisplay = askPriceManwon > 0 ? formatManwonKoConstitution(askPriceManwon) : '-';
     const targetPyeong = devSpec.targetScalePyung || devSpec.targetScalePyeong || 0;
     const constCostPerPyeong = devSpec.constructionCostPerPyung || devSpec.constructionCostPerPyeong || 0;
     const estConstCostManwon = targetPyeong > 0 ? targetPyeong * constCostPerPyeong : 0;
-    const estConstCostBil = estConstCostManwon > 0 ? (estConstCostManwon / 10000).toFixed(1) : '-';
+    const estConstCostDisplay = estConstCostManwon > 0 ? formatManwonKoConstitution(estConstCostManwon) : '-';
     const totalCostManwon = devSpec.totalCostManwon || (askPriceManwon + estConstCostManwon * 1.05) || 0;
-    const totalCostBil = totalCostManwon > 0 ? (totalCostManwon / 10000).toFixed(1) : '-';
+    const totalCostDisplay = totalCostManwon > 0 ? formatManwonKoConstitution(totalCostManwon) : '-';
     const otherCostManwon = totalCostManwon - askPriceManwon - estConstCostManwon;
-    const otherCostBil = otherCostManwon > 0 ? (otherCostManwon / 10000).toFixed(1) : '-';
+    const otherCostDisplay = otherCostManwon > 0 ? formatManwonKoConstitution(otherCostManwon) : '-';
     const landRatioPct = totalCostManwon > 0 && askPriceManwon > 0
             ? Math.round((askPriceManwon / totalCostManwon) * 100)
             : 0;
@@ -701,22 +703,24 @@ export function buildDevelopmentCostProps(body: Record<string, any> = {}, buildi
             ? Math.max(0, 100 - landRatioPct - constRatioPct)
             : 0;
     const table1Rows: string[][] = [
-            ['비용 항목', '금액 (억원)', '비중', '비고'],
-            ['토지 매입비', askPriceBil !== '-' ? `${askPriceBil}억` : '-', totalCostManwon > 0 ? `${landRatioPct}%` : '-', '매매대금 기준'],
-            ['건축공사비', estConstCostBil !== '-' ? `${estConstCostBil}억` : '-', totalCostManwon > 0 ? `${constRatioPct}%` : '-', `평당 ${constCostPerPyeong.toLocaleString()}만원 × ${targetPyeong > 0 ? targetPyeong.toLocaleString() : '?'}평`],
-            ['기타비용(설계·인허가·금융)', otherCostBil !== '-' ? `${otherCostBil}억` : '-', totalCostManwon > 0 ? `${otherRatioPct}%` : '-', '취득세, PF이자, 설계비 등'],
-            ['총 사업비', totalCostBil !== '-' ? `${totalCostBil}억` : '-', totalCostManwon > 0 ? '100%' : '-', ''],
+            ['비용 항목', '추정 금액', '비중', '비고'],
+            ['토지 매입비', askPriceDisplay, totalCostManwon > 0 ? `${landRatioPct}%` : '-', '매매대금 기준'],
+            ['건축공사비', estConstCostDisplay, totalCostManwon > 0 ? `${constRatioPct}%` : '-', `평당 ${constCostPerPyeong.toLocaleString('ko-KR')}만 원 × ${targetPyeong > 0 ? targetPyeong.toLocaleString('ko-KR') : '?'}평`],
+            ['기타비용(설계·인허가·금융)', otherCostDisplay, totalCostManwon > 0 ? `${otherRatioPct}%` : '-', '취득세, PF이자, 설계비 등'],
+            ['총 사업비', totalCostDisplay, totalCostManwon > 0 ? '100%' : '-', ''],
           ];
+    const pfInterestAnnualManwon = totalCostManwon * 0.6 * 0.06;
+    const equityEstManwon = totalCostManwon * 0.3;
     const callouts = [
             {
               kind: 'warn' as const,
               title: '비용 변동 리스크 항목',
-              body: `• 건축공사비는 시장 상황에 따라 ±15% 변동 가능\n• 인허가 지연 시 PF 금융이자 추가 발생 (연 ${((totalCostManwon * 0.6 * 0.06) / 10000).toFixed(1)}억 수준)`,
+              body: `• 건축공사비는 시장 상황에 따라 ±15% 변동 가능\n• 인허가 지연 시 PF 금융이자 추가 발생 (${pfInterestAnnualManwon > 0 ? `연 ${formatManwonKoConstitution(pfInterestAnnualManwon)} 수준` : '공사비 확정 후 산출'})`,
             },
             {
               kind: 'info' as const,
               title: '자금 조달 구조 검토',
-              body: `• 토지 매입 시 브릿지론(LTV 60~70%) 활용 후 본PF 전환 예상\n• 총 사업비 ${totalCostBil !== '-' ? totalCostBil + '억' : '-'} 대비 자기자본 약 ${totalCostManwon > 0 ? ((totalCostManwon * 0.3) / 10000).toFixed(1) : '?'}억 소요 추정`,
+              body: `• 토지 매입 시 브릿지론(LTV 60~70%) 활용 후 본PF 전환 예상\n• 총 사업비 ${totalCostDisplay} 대비 자기자본 약 ${equityEstManwon > 0 ? formatManwonKoConstitution(equityEstManwon) : '미산출'} 소요 추정`,
             },
           ];
     return {
@@ -733,7 +737,7 @@ export function buildDevelopmentFeasibilityProps(body: Record<string, any> = {},
     const postBuildFloors: any[] = (Array.isArray(devSpec.stackingPlan) ? devSpec.stackingPlan : []).filter(Boolean);
     const areaSignal = body?.assetIdentity?.area_signal || building?.area_signal || body?.area_signal || '해당 권역';
     const totalCostManwon = devSpec.totalCostManwon || 0;
-    const totalCostBil = totalCostManwon > 0 ? (totalCostManwon / 10000).toFixed(1) : '-';
+    const totalCostDisplay = totalCostManwon > 0 ? formatManwonKoConstitution(totalCostManwon) : '-';
     const targetPyeong = devSpec.targetScalePyung || devSpec.targetScalePyeong || 0;
     const salePricePerPyeong = devSpec.expectedSalePricePerPyung || devSpec.expectedSalePricePerPyeong || 0;
     const monthlyRentTotal = resolveDevHoldMonthlyRentManwon(devSpec) ?? 0;
@@ -748,7 +752,7 @@ export function buildDevelopmentFeasibilityProps(body: Record<string, any> = {},
     const holdYieldPct = ((annualRentManwon / totalCostManwon) * 100).toFixed(2);
     profitLabel = '보유형 연 순수익률';
     profitValue = `${holdYieldPct}%`;
-    profitNote = `연 임대수익 ${(annualRentManwon / 10000).toFixed(1)}억 ÷ 총투입비 ${totalCostBil}억`;
+    profitNote = `연 임대수익 ${formatManwonKoConstitution(annualRentManwon)} ÷ 총투입비 ${totalCostDisplay}`;
 
     if (salePricePerPyeong > 0 && targetPyeong > 0) {
       // 분양 모드도 병행 표시
@@ -762,7 +766,7 @@ export function buildDevelopmentFeasibilityProps(body: Record<string, any> = {},
     const saleProfitPct = ((saleRevenueManwon - totalCostManwon) / totalCostManwon * 100).toFixed(1);
     profitLabel = '분양형 개발이익률';
     profitValue = `${saleProfitPct}%`;
-    profitNote = `분양수입 ${(saleRevenueManwon / 10000).toFixed(1)}억 - 총투입비 ${totalCostBil}억`;
+    profitNote = `분양수입 ${formatManwonKoConstitution(saleRevenueManwon)} - 총투입비 ${totalCostDisplay}`;
     } else {
     profitLabel = '개발이익률';
     profitValue = hero.devProfitMarginPct != null ? `${hero.devProfitMarginPct}%` : '-'; // Wave 9.3: '산출 중' 회피 문구 제거
@@ -770,12 +774,12 @@ export function buildDevelopmentFeasibilityProps(body: Record<string, any> = {},
     }
 
     const stats = [
-            { label: '총 사업비', value: totalCostBil !== '-' ? `약 ${totalCostBil}억원` : '-' },
+            { label: '총 사업비', value: totalCostDisplay !== '-' ? `약 ${totalCostDisplay}` : '-' },
             { label: profitLabel, value: profitValue },
           ];
     if (hasPostBuildLeases) {
-    stats.push({ label: '예상 월 총임대수익', value: `${monthlyRentTotal.toLocaleString()}만원/월` });
-    stats.push({ label: '예상 연 총임대수익', value: `약 ${(annualRentManwon / 10000).toFixed(1)}억원/년` });
+    stats.push({ label: '예상 월 총임대수익', value: `${monthlyRentTotal.toLocaleString('ko-KR')}만 원/월` });
+    stats.push({ label: '예상 연 총임대수익', value: `약 ${formatManwonKoConstitution(annualRentManwon)}/년` });
     }
 
     if (salePricePerPyeong > 0) {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { reportCronError } from '@/lib/observability/cron-error-report';
 import { createServiceClient } from '@/lib/supabase/service';
 import {
   crawlCreNews,
@@ -158,6 +159,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (err: unknown) {
     log.error({ err }, '[cron/morning-briefing] Error:');
+    await reportCronError('morning-briefing', err, request);
     return NextResponse.json({ error: '서버 오류' }, { status: 500 });
   }
 }
