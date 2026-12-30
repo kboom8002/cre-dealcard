@@ -123,7 +123,7 @@ export async function fetchBuildingFloors(
 
   const url = `https://apis.data.go.kr/1613000/BldRgstHubService/getBrFlrOulnInfo?ServiceKey=${encodeURIComponent(apiKey)}&sigunguCd=${sigunguCd}&bjdongCd=${bjdongCd}&platGbCd=${platGbCd || '0'}&bun=${bun}&ji=${ji}&numOfRows=100&pageNo=1&_type=json`;
   try {
-    const res = await fetchWithRetry(url, { timeoutMs: 4_000, maxRetries: 1 });
+    const res = await fetchWithRetry(url, { timeoutMs: 2_500, maxRetries: 0 });
     if (!res.ok) return [];
     const data = await res.json();
     const item = data?.response?.body?.items?.item;
@@ -319,9 +319,12 @@ export async function fetchBuildingRegister(
   bun: string,
   ji: string,
   hintBuildingUse?: string,
-  platGbCd?: string
+  platGbCd?: string,
+  options?: { skipFloors?: boolean; titleTimeoutMs?: number; floorTimeoutMs?: number }
 ): Promise<BuildingRegisterData | null> {
   const apiKey = getBuildingRegisterApiKey();
+  const titleTimeoutMs = options?.titleTimeoutMs ?? 15_000;
+  const titleMaxRetries = options?.titleTimeoutMs ? 0 : 1;
 
   if (apiKey && apiKey !== "") {
     const candidateSigunguCodes = SIGUNGU_CODE_ALIASES[sigunguCd] || [sigunguCd];
@@ -343,7 +346,7 @@ export async function fetchBuildingRegister(
 
     for (const { url, sgg: activeSigunguCd } of endpoints) {
       try {
-        const res = await fetchWithRetry(url, { timeoutMs: 15_000, maxRetries: 1 });
+        const res = await fetchWithRetry(url, { timeoutMs: titleTimeoutMs, maxRetries: titleMaxRetries });
         if (!res.ok) continue;
         const data = await res.json();
 
@@ -374,14 +377,21 @@ export async function fetchBuildingRegister(
         const newPlatPlc = targetItem.newPlatPlc ? String(targetItem.newPlatPlc).trim() : undefined;
         const targetPk = targetItem.mgmBldrgstPk ? String(targetItem.mgmBldrgstPk).trim() : undefined;
 
-        const floors = await fetchBuildingFloors(
-          activeSigunguCd,
-          bjdongCd,
-          bun,
-          ji,
-          platGbCd,
-          targetPk,
-        ).catch(() => []);
+        const floors: BuildingRegisterFloor[] = options?.skipFloors
+          ? []
+          : await Promise.race([
+              fetchBuildingFloors(
+                activeSigunguCd,
+                bjdongCd,
+                bun,
+                ji,
+                platGbCd,
+                targetPk,
+              ).catch(() => [] as BuildingRegisterFloor[]),
+              new Promise<BuildingRegisterFloor[]>((resolve) =>
+                setTimeout(() => resolve([]), options?.floorTimeoutMs ?? 2_500),
+              ),
+            ]);
 
         return {
           totalArea: parseFloat(String(targetItem.totArea || "0")),
