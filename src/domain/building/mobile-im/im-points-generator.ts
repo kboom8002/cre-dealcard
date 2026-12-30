@@ -26,6 +26,10 @@ import {
   type WorkspaceImFactInput,
 } from "@/domain/building/mobile-im/workspace-ai-enhancer";
 import { normalizeTerminology } from "@/domain/building/mobile-im/terminology-normalizer";
+import {
+  detectStaleHighlightNumbers,
+  type LiveImNumericFacts,
+} from "@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers";
 
 const log = createModuleLogger("im-points-generator");
 
@@ -183,6 +187,16 @@ export async function generateImPointsWithSsotFallback(
 ): Promise<GenerateImPointsResult> {
   const factInput: WorkspaceImFactInput = input;
   const factSheet = buildAuthoritativeImFactSheet(factInput);
+  const publishGateLiveFacts: LiveImNumericFacts = {
+    askingPriceManwon: factSheet.askingPriceManwon,
+    totalDepositManwon: factSheet.totalDepositManwon,
+    totalRentManwon: factSheet.totalRentManwon,
+    calculatedYield: factSheet.grossYieldPct,
+    rentFreeAnnualDeductionManwon: factSheet.rentFreeAnnualDeductionManwon,
+    rentFreeAdjustedYieldPct: factSheet.rentFreeAdjustedYieldPct,
+    capRatePct: factSheet.netYieldPct,
+    gfaSqm: factSheet.gfaSqm,
+  };
   const rawFallback = buildDeterministicImPointsFallback(factInput, factSheet);
   const seedHeadlines = (input.seedHeadlines ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3);
   const deterministicFallback =
@@ -308,6 +322,17 @@ export async function generateImPointsWithSsotFallback(
         allUngrounded.push(...titleVal.ungroundedNumbers, ...bodyVal.ungroundedNumbers);
         allFabricated.push(...titleVal.fabricatedBrands, ...bodyVal.fabricatedBrands);
         allForbidden.push(...titleVal.forbiddenHits, ...bodyVal.forbiddenHits);
+        const staleParity = detectStaleHighlightNumbers(
+          { headline: pt.title, brief: pt.body },
+          publishGateLiveFacts,
+        );
+        if (staleParity.unresolvedStale) {
+          for (const st of staleParity.items) {
+            allForbidden.push(
+              `수치·문맥 불일치(${st.targetLabel}: '${st.token}' → '${st.expectedDisplay}'로 정확히 표기하세요)`,
+            );
+          }
+        }
         if (titleVal.exceedsLength || bodyVal.exceedsLength) {
           lengthExceeded = true;
         }
@@ -395,9 +420,30 @@ export async function generateImPointsWithSsotFallback(
           return deterministicFallback[idx];
         }
 
+        const candidateTitle = polishedTitle || deterministicFallback[idx].title;
+        const candidateBody = polishedBody || deterministicFallback[idx].body;
+        const candidateTitleNorm =
+          factSheet.rentFreeAnnualDeductionManwon > 0
+            ? candidateTitle.replace(/무상임대/g, "렌트프리")
+            : candidateTitle;
+        const candidateBodyNorm =
+          factSheet.rentFreeAnnualDeductionManwon > 0
+            ? candidateBody.replace(/무상임대/g, "렌트프리")
+            : candidateBody;
+        const finalStaleParity = detectStaleHighlightNumbers(
+          { headline: candidateTitleNorm, brief: candidateBodyNorm },
+          publishGateLiveFacts,
+        );
+        if (finalStaleParity.unresolvedStale) {
+          warnings.push(
+            `발행 게이트 수치 정합성 검증 불일치(${finalStaleParity.staleTokens.join(", ")})가 감지되어 검증된 SSOT 문구로 자동 보정되었습니다.`,
+          );
+          return deterministicFallback[idx];
+        }
+
         return {
-          title: polishedTitle || deterministicFallback[idx].title,
-          body: polishedBody || deterministicFallback[idx].body,
+          title: candidateTitle,
+          body: candidateBody,
         };
       }),
     );

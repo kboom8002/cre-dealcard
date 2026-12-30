@@ -675,4 +675,15 @@ describe("Predictive Audit (PRED-01 ~ PRED-09) & 3-Axis Round-Trip State Transit
     expect(txtDet2).not.toContain("NDA 체결 후 제공");
     expect(txtDet2).toContain("189-6");
   });
+
+  it("Generation-to-Publish Gate Parity: from-dealcard forwards rentRoll totals/rentFree to im-points-generator and generator enforces detectStaleHighlightNumbers", () => {
+    const fromDcSrc = readRel("src/app/api/broker/workspace/im/from-dealcard/route.ts");
+    expect(fromDcSrc).toContain("totalDepositManwon: scaffoldSummary.totalDepositManwon");
+    expect(fromDcSrc).toContain("totalRentManwon: scaffoldSummary.totalMonthlyRentManwon");
+    expect(fromDcSrc).toContain("rentFreeAnnualDeductionManwon: scaffoldRentFreeAnnualManwon");
+
+    const genSrc = readRel("src/domain/building/mobile-im/im-points-generator.ts");
+    expect(genSrc).toContain("detectStaleHighlightNumbers");
+    expect(genSrc).toContain("finalStaleParity.unresolvedStale");
+  });
 });

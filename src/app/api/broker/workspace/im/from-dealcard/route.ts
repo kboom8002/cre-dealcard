@@ -26,6 +26,8 @@ import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-floor-reconciler";
 import { parseFloorLeasesFromMemo } from "@/lib/rent-roll/memo-rent-roll-parser";
+import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
+import { computeRentFreeAnnualDeductionFromRentRoll } from "@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
 import { stripLotNumberForPublicCopy } from "@/domain/building/mobile-im/workspace-ai-enhancer";
 import {
@@ -606,6 +608,42 @@ export async function POST(req: NextRequest) {
     stripLotNumberForPublicCopy(resolvedAddressOut || String(card4.region || "")) ||
     String(card4.region || "");
 
+  const scaffoldSummary = summarizeRentRollContracts(
+    rentRollScaffold as unknown as readonly Record<string, unknown>[],
+  );
+  const scaffoldRentFreeAnnualManwon =
+    computeRentFreeAnnualDeductionFromRentRoll(
+      rentRollScaffold as unknown as readonly Record<string, unknown>[],
+    );
+  const scaffoldTenantNames = Array.from(
+    new Set(
+      rentRollScaffold
+        .map((r: any) => String(r?.tenantName || r?.tenant || r?.use || "").trim())
+        .filter(
+          (t) =>
+            t.length >= 2 &&
+            !/^(?:공실|미확인|임대중|임대|자가사용|근린생활시설|전세)$/.test(t),
+        ),
+    ),
+  ).slice(0, 10);
+  const scaffoldRentRollSummary = rentRollScaffold
+    .slice(0, 8)
+    .map((r: any) => {
+      const fl = String(r?.floor || "").trim();
+      const useStr = String(r?.tenantName || r?.tenant || r?.use || r?.status || "").trim();
+      const dep = Number(r?.depositManwon || 0);
+      const rent = Number(r?.monthlyRentManwon || 0);
+      const rf = Number(r?.rentFreeMonths || 0);
+      const parts = [fl, useStr].filter(Boolean);
+      if (r?.status === "vacant") parts.push("공실");
+      else if (r?.status === "jeonse" && dep > 0) parts.push(`전세 ${dep.toLocaleString("ko-KR")}만`);
+      else if (dep > 0 || rent > 0) parts.push(`보 ${dep.toLocaleString("ko-KR")}만/월 ${rent.toLocaleString("ko-KR")}만`);
+      if (rf > 0) parts.push(`렌트프리 연 ${rf}개월`);
+      return parts.join(" ");
+    })
+    .filter(Boolean)
+    .join(" | ");
+
   const pointsRes = await generateImPointsWithSsotFallback(
     {
       address: blindRegionAddress,
@@ -622,6 +660,23 @@ export async function POST(req: NextRequest) {
       ...(farPctNum ? { farPct: farPctNum } : {}),
       ...(parkingTotalNum ? { parkingSpaces: parkingTotalNum } : {}),
       ...(elevatorCountNum ? { elevators: elevatorCountNum } : {}),
+      ...(scaffoldSummary.totalDepositManwon > 0
+        ? { totalDepositManwon: scaffoldSummary.totalDepositManwon }
+        : {}),
+      ...(scaffoldSummary.totalMonthlyRentManwon > 0
+        ? { totalRentManwon: scaffoldSummary.totalMonthlyRentManwon }
+        : {}),
+      ...(scaffoldRentFreeAnnualManwon > 0
+        ? { rentFreeAnnualDeductionManwon: scaffoldRentFreeAnnualManwon }
+        : {}),
+      ...(scaffoldSummary.vacantUnitCount > 0
+        ? { vacantCount: scaffoldSummary.vacantUnitCount }
+        : {}),
+      ...(scaffoldSummary.ownerUnitCount > 0
+        ? { ownerUseCount: scaffoldSummary.ownerUnitCount }
+        : {}),
+      ...(scaffoldTenantNames.length > 0 ? { tenantNames: scaffoldTenantNames } : {}),
+      ...(scaffoldRentRollSummary ? { rentRollSummary: scaffoldRentRollSummary } : {}),
       ...(memoText
         ? {
             memoHighlights: stripLotNumberForPublicCopy(
