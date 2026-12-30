@@ -1688,7 +1688,7 @@ export function InboxEditorColumn({
                         onClick={() => onApplyRecommendedDeal?.(deal)}
                         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-sm font-bold text-[#1D1D1F] transition hover:border-[#1D4ED8] hover:bg-blue-50/50 cursor-pointer text-left"
                       >
-                        <span className="truncate max-w-[200px]">{deal.title}</span>
+                        <span className="whitespace-normal break-keep leading-snug">{deal.title}</span>
                         {deal.priceBand && (
                           <span className="text-sm font-semibold text-[#1D4ED8] shrink-0">
                             · {deal.priceBand}

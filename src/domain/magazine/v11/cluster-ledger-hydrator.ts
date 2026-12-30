@@ -48,7 +48,7 @@ export interface HydrateClusterWithLedgersResult {
 }
 
 const DONG_HINT_RE =
-  /\b(역삼동|청담동|신사동|논현동|삼성동|대치동|압구정동|도곡동|수서동|서초동|반포동|잠원동|양재동|방배동|성수동\d가|성수동|구의동|자양동|화양동|왕십리동|옥수동|여의도동|당산동\d*가|당산동|문래동\d*가|문래동|양평동\d*가|양평동|영등포동|서교동|연남동|합정동|망원동|상수동|동교동|공덕동|상암동|대흥동|한남동|이태원동|을지로\d*가|명동\d*가|충무로\d*가|서소문동|회현동|관철동|종로\d*가|잠실동|문정동|방이동|가락동|석촌동|신천동|풍납동|천호동|길동|고덕동|정자동|서현동|수내동|삼평동|백현동|야탑동|궁내동)\b/;
+  /\b(역삼동|청담동|신사동|논현동|삼성동|대치동|압구정동|도곡동|수서동|서초동|반포동|잠원동|양재동|방배동|성수동\d가|성수동|구의동|자양동|화양동|왕십리동|옥수동|여의도동|당산동\d*가|당산동|문래동\d*가|문래동|양평동\d*가|양평동|영등포동|서교동|연남동|합정동|망원동|상수동|동교동|공덕동|상암동|대흥동|한남동|이태원동|을지로\d*가|명동\d*가|충무로\d*가|서소문동|회현동|관철동|종로\d*가|잠실동|문정동|방이동|가락동|석촌동|신천동|풍납동|천호동|길동|고덕동|정자동|서현동|수내동|삼평동|백현동|야탑동|궁내동|마곡동|가양동|발산동|등촌동|가산동|구로동|신도림동|독산동|봉천동|신림동|사당동|흑석동|노량진동|신촌동|창천동|성북동|돈암동|상계동|중계동|청량리동|제기동|송도동|청라동)\b/;
 
 const STATION_OR_AREA_TO_DONG: ReadonlyArray<{ re: RegExp; dong: string; district: string }> = [
   { re: /고속터미널역?|반포/, dong: "반포동", district: "서초구" },
@@ -72,7 +72,14 @@ const STATION_OR_AREA_TO_DONG: ReadonlyArray<{ re: RegExp; dong: string; distric
   { re: /판교|삼평/, dong: "삼평동", district: "분당구" },
   { re: /정자/, dong: "정자동", district: "분당구" },
   { re: /서현/, dong: "서현동", district: "분당구" },
+  { re: /마곡/, dong: "마곡동", district: "강서구" },
+  { re: /가산디지털|가산/, dong: "가산동", district: "금천구" },
+  { re: /구로디지털|구로/, dong: "구로동", district: "구로구" },
+  { re: /송도/, dong: "송도동", district: "연수구" },
 ];
+
+const EXTERNAL_CITY_HINT_RE =
+  /(?:인천|부산|대구|대전|광주광역시|울산|세종|제주|수원|용인|화성|평택|고양|일산|파주|김포|광명|안양|부천|과천|하남|남양주|의정부|청주|천안|창원)/;
 
 function toKstYmd(iso: string): string {
   const ms = Date.parse(iso);
@@ -150,7 +157,22 @@ export function hydrateClusterWithPrimaryLedgers(
 
   const { dong: targetDong, district: targetDistrict } = extractTargetDongAndDistrict(input.textHint);
 
-  // ── 1) 국토교통부 확정 실거래 원장 (법정동 우선 → 자치구/권역 폴백) ──
+  // PRED-06: 기사가 지목하는 실제 입지(예: 마곡·강서구)가 구독 권역(예: 분당·판교)과 다른 경우
+  // 타 권역 실거래·공실률 원장을 기사 문단에 교차 접합(cross-region splicing)하지 않는다(헌법 §5).
+  const articleRegionKey = targetDistrict
+    ? resolveDistrictRegionKey(targetDistrict, undefined, "other")
+    : null;
+  const hasExternalCityHint =
+    !targetDistrict &&
+    !targetDong &&
+    EXTERNAL_CITY_HINT_RE.test(input.textHint) &&
+    normRegion !== "all";
+  const isCrossRegionArticle =
+    normRegion !== "all" &&
+    (hasExternalCityHint ||
+      (articleRegionKey !== null && articleRegionKey !== normRegion));
+
+  // ── 1) 국토교통부 확정 실거래 원장 (법정동 우선 → 기사 자치구 → 동일 권역일 때만 구독 권역 폴백) ──
   const validSettledTx = input.txRows.filter((tx) => {
     if (tx.cdeal_type === "O" || tx.share_dealing_type === "지분") return false;
     if (tx.usage_type === "집합" || tx.building_type === "집합") return false;
@@ -170,14 +192,22 @@ export function hydrateClusterWithPrimaryLedgers(
       })
     : [];
 
+  const districtMatchedTx =
+    dongMatchedTx.length === 0 && targetDistrict
+      ? validSettledTx.filter((tx) => String(tx.district ?? "").includes(targetDistrict))
+      : [];
+
   const regionMatchedTx =
     dongMatchedTx.length > 0
       ? dongMatchedTx
-      : validSettledTx.filter((tx) => {
-          if (targetDistrict && String(tx.district ?? "").includes(targetDistrict)) return true;
-          const rk = resolveDistrictRegionKey(tx.district, tx.sigungu_code, "other");
-          return normRegion === "all" || rk === normRegion;
-        });
+      : districtMatchedTx.length > 0
+        ? districtMatchedTx
+        : isCrossRegionArticle
+          ? []
+          : validSettledTx.filter((tx) => {
+              const rk = resolveDistrictRegionKey(tx.district, tx.sigungu_code, "other");
+              return normRegion === "all" || rk === normRegion;
+            });
 
   if (regionMatchedTx.length > 0) {
     const scopeLabel =
@@ -264,39 +294,51 @@ export function hydrateClusterWithPrimaryLedgers(
     }
   }
 
-  // ── 2) 한국부동산원 R-ONE 상권·권역 공식 공실률 원장 ──
-  const canonLookup: CanonicalCreRegionKey =
-    normRegion === "all" || normRegion === "other"
+  // ── 2) 한국부동산원 R-ONE 상권·권역 공식 공실률 원장 (타 권역 기사에는 구독 권역 공실률 접합 금지) ──
+  const roneTargetRegion =
+    isCrossRegionArticle && articleRegionKey && articleRegionKey !== "other"
+      ? articleRegionKey
+      : isCrossRegionArticle
+        ? null
+        : normRegion;
+  const canonLookup: CanonicalCreRegionKey | null = !roneTargetRegion
+    ? null
+    : roneTargetRegion === "all" || roneTargetRegion === "other"
       ? "seoul_all"
-      : (normRegion as CanonicalCreRegionKey);
-  const allowedSubKeys = new Set<string>([
-    ...(RONE_SUBMARKET_KEYS_SSOT[canonLookup] ?? []),
-    normRegion,
-    normRegion === "gbd" ? "gangnam" : "",
-    normRegion === "cbd" ? "jongno" : "",
-    normRegion === "ybd" ? "yeouido" : "",
-    normRegion === "mapo" ? "hongdae" : "",
-    normRegion === "songpa" ? "jamsil" : "",
-    normRegion === "bundang" ? "bundang" : "",
-  ].filter(Boolean));
+      : (roneTargetRegion as CanonicalCreRegionKey);
+  const allowedSubKeys = canonLookup
+    ? new Set<string>([
+        ...(RONE_SUBMARKET_KEYS_SSOT[canonLookup] ?? []),
+        roneTargetRegion!,
+        roneTargetRegion === "gbd" ? "gangnam" : "",
+        roneTargetRegion === "cbd" ? "jongno" : "",
+        roneTargetRegion === "ybd" ? "yeouido" : "",
+        roneTargetRegion === "mapo" ? "hongdae" : "",
+        roneTargetRegion === "songpa" ? "jamsil" : "",
+        roneTargetRegion === "bundang" ? "bundang" : "",
+      ].filter(Boolean))
+    : new Set<string>();
 
-  const matchingVacancy = [...input.macroRows]
-    .filter((m) => {
-      if (String(m.provider ?? "") !== "reb_rone") return false;
-      const code = String(m.series_code ?? "");
-      if (
-        code !== "RONE_OFFICE_VACANCY" &&
-        code !== "RONE_RETAIL_VACANCY" &&
-        code !== "RONE_SMALL_RETAIL_VACANCY"
-      ) {
-        return false;
-      }
-      const val = Number(m.value);
-      if (!isValidPositiveRoneVacancy(code, val)) return false;
-      const rk = String(m.region_key ?? "");
-      return allowedSubKeys.has(rk) || normRegion === "all";
-    })
-    .sort((a, b) => String(b.period_label ?? "").localeCompare(String(a.period_label ?? "")))[0];
+  const matchingVacancy =
+    canonLookup === null
+      ? undefined
+      : [...input.macroRows]
+          .filter((m) => {
+            if (String(m.provider ?? "") !== "reb_rone") return false;
+            const code = String(m.series_code ?? "");
+            if (
+              code !== "RONE_OFFICE_VACANCY" &&
+              code !== "RONE_RETAIL_VACANCY" &&
+              code !== "RONE_SMALL_RETAIL_VACANCY"
+            ) {
+              return false;
+            }
+            const val = Number(m.value);
+            if (!isValidPositiveRoneVacancy(code, val)) return false;
+            const rk = String(m.region_key ?? "");
+            return allowedSubKeys.has(rk) || roneTargetRegion === "all";
+          })
+          .sort((a, b) => String(b.period_label ?? "").localeCompare(String(a.period_label ?? "")))[0];
 
   if (matchingVacancy) {
     const val = Number(matchingVacancy.value);

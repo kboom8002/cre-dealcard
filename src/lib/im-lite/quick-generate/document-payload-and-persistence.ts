@@ -466,6 +466,8 @@ export function assembleQuickGenerateFullDocBody(params: {
   resolvedParcels: any;
   closingLine: string;
   parsedExtras?: BrokerExtras;
+  memoDepositHint?: { manwon?: number; label?: string } | null;
+  estimatedMonthlyMgmtFeeManwon?: number | null;
   resolvedDisplayNameVal: string;
   brokerOfficeObj: {
     name: string;
@@ -510,6 +512,8 @@ export function assembleQuickGenerateFullDocBody(params: {
     resolvedParcels,
     closingLine,
     parsedExtras,
+    memoDepositHint,
+    estimatedMonthlyMgmtFeeManwon,
     resolvedDisplayNameVal,
     brokerOfficeObj,
     nowIso,
@@ -578,6 +582,17 @@ export function assembleQuickGenerateFullDocBody(params: {
     ...(resolvedParcels ? { parcels: resolvedParcels } : {}),
     ...(closingLine ? { closingLine, closing_line: closingLine } : {}),
     ...(parsedExtras ? { broker_extras: parsedExtras } : {}),
+    ...(memoDepositHint && typeof memoDepositHint === 'object' && memoDepositHint.label
+      ? { memo_deposit_hint: memoDepositHint, memoDepositHint }
+      : {}),
+    ...(typeof estimatedMonthlyMgmtFeeManwon === 'number' &&
+    Number.isFinite(estimatedMonthlyMgmtFeeManwon) &&
+    estimatedMonthlyMgmtFeeManwon > 0
+      ? {
+          estimated_monthly_mgmt_fee_manwon: estimatedMonthlyMgmtFeeManwon,
+          estimatedMonthlyMgmtFeeManwon,
+        }
+      : {}),
     broker_contact: {
       name: resolvedDisplayNameVal || brokerOfficeObj.representative,
       company: brokerOfficeObj.name,

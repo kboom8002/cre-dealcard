@@ -3316,13 +3316,18 @@ export function MobileIMViewer({
               return st === "merged_contract" || /통합\s*포함|금액\s*합산|에\s*합산|〃/.test(jm);
             }).length;
             const contractCount = Math.max(1, rentRows.length - mergedChildCount);
-            const totalMgmtManwon = rentRows.reduce((acc: number, r: any) => {
+            const rowMgmtManwon = rentRows.reduce((acc: number, r: any) => {
               const fee =
                 r?.maintenanceFeeKrw != null
                   ? Number(r.maintenanceFeeKrw) / 10000
-                  : Number(r?.managementFeeManwon ?? r?.mgmt_fee_manwon ?? 0);
+                  : Number(r?.maintenanceManwon ?? r?.managementFeeManwon ?? r?.mgmt_fee_manwon ?? 0);
               return acc + (Number.isFinite(fee) && fee > 0 ? fee : 0);
             }, 0);
+            const fallbackBodyMgmt = Number(
+              (initialDoc as Record<string, any> | undefined)?.body?.estimated_monthly_mgmt_fee_manwon ?? 0
+            );
+            const totalMgmtManwon =
+              rowMgmtManwon > 0 ? rowMgmtManwon : Number.isFinite(fallbackBodyMgmt) && fallbackBodyMgmt > 0 ? fallbackBodyMgmt : 0;
             return (
               <p className="text-sm font-semibold text-[#475569] tabular-nums -mt-2">
                 {mergedChildCount > 0
@@ -3864,8 +3869,8 @@ export function MobileIMViewer({
                 "";
               // F-02 & F-04: Never show "0원" as building-wide total deposit when unconfirmed rows exist
               const totalDepLabel =
-                unconfirmedRowCount > 0 && totalDepManwonVal === 0
-                  ? memoDepHint || `미확인 (확인 ${confirmedRowCount}/${rentRows.length}호실)`
+                (unconfirmedRowCount > 0 || rentRows.length === 0) && totalDepManwonVal === 0
+                  ? memoDepHint || (unconfirmedRowCount > 0 ? `미확인 (확인 ${confirmedRowCount}/${rentRows.length}호실)` : "미확인")
                   : !hasConfirmedTotalDep
                     ? memoDepHint || "미확인"
                     : unconfirmedRowCount > 0

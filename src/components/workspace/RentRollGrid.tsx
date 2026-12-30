@@ -537,6 +537,7 @@ export function RentRollGrid({
   const lastRowsPropRef = useRef<RentRollRowItem[]>(rows);
   const pendingRemovedIdsInTickRef = useRef<Set<string>>(new Set());
   const pendingDesktopRestoreRowIdRef = useRef<string | null>(null);
+  const lastCellUndoMetaRef = useRef<{ key: string; at: number } | null>(null);
 
   useLayoutEffect(() => {
     rowsRef.current = rows;
@@ -843,9 +844,26 @@ export function RentRollGrid({
 
   const handleUpdateRow = (index: number, patch: Partial<RentRollRowItem>) => {
     if (index < 0 || index >= rows.length) return;
+    const prevRow = rows[index];
     const next = [...rows];
-    next[index] = { ...next[index], ...patch };
-    onChange(next);
+    next[index] = { ...prevRow, ...patch };
+
+    // PRED-04: Push a coalesced row/cell undo snapshot so editing/clearing 1 cell
+    // after a TSV paste does NOT cause Undo to wipe out the entire pasted table.
+    const patchKeys = Object.keys(patch).sort().join(",");
+    const cellKey = `${prevRow?.id || index}:${patchKeys}`;
+    const nowMs = Date.now();
+    const lastMeta = lastCellUndoMetaRef.current;
+    const shouldPushSnapshot =
+      !lastMeta || lastMeta.key !== cellKey || nowMs - lastMeta.at > 1200;
+    lastCellUndoMetaRef.current = { key: cellKey, at: nowMs };
+
+    if (shouldPushSnapshot) {
+      const rowUnitLabel = `${prevRow?.floor || `${index + 1}층`}${prevRow?.unit ? ` ${prevRow.unit}` : ""}`.trim();
+      commitRowsWithUndo(next, true, `${rowUnitLabel} 입력 변경을 되돌릴 수 있어요`);
+    } else {
+      onChangeRef.current(next);
+    }
   };
 
   const handleStatusChange = (index: number, status: RentRollStatus) => {
@@ -938,8 +956,9 @@ export function RentRollGrid({
       leaseExpiry: "",
       status: "unconfirmed",
     };
-    onChange([newRow, ...rows]);
-  }, [rows, onChange]);
+    lastCellUndoMetaRef.current = null;
+    commitRowsWithUndo([newRow, ...rows], true, `${nextFloorName} 호실 추가를 되돌릴 수 있어요`);
+  }, [rows, commitRowsWithUndo]);
 
   const handleSplitUnitAt = useCallback(
     (index: number) => {
@@ -986,10 +1005,11 @@ export function RentRollGrid({
         status: "unconfirmed",
       };
       nextRows.splice(index + 1, 0, inserted);
-      onChange(nextRows);
+      lastCellUndoMetaRef.current = null;
+      commitRowsWithUndo(nextRows, true, `${nextUnit} 호실 분할을 되돌릴 수 있어요`);
       setActiveCell({ rowIdx: index + 1, colKey: "tenantName" });
     },
-    [rows, onChange]
+    [rows, commitRowsWithUndo]
   );
 
   const insertRowAt = useCallback(
@@ -1642,7 +1662,12 @@ export function RentRollGrid({
     const sorted = [...mappedRows].sort(
       (a, b) => rankFloorTopDown(b.floor) - rankFloorTopDown(a.floor)
     );
-    onChange(sorted);
+    lastCellUndoMetaRef.current = null;
+    commitRowsWithUndo(
+      sorted,
+      true,
+      source === "table" ? "붙여넣은 임대차 표 반영을 되돌릴 수 있어요" : "AI 임대차 구성 반영을 되돌릴 수 있어요",
+    );
     setPendingAiRows(null);
     setIsAiDrawerOpen(false);
     setAiRawText("");

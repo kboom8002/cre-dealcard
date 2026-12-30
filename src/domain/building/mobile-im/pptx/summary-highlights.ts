@@ -680,7 +680,7 @@ function filterBrokerInvestmentPoints(
   for (const raw of rawPoints) {
     let cleaned = String(raw || '')
       .replace(RULE77_FORBIDDEN_RE, '법정 상한')
-      .replace(/\*\*/g, '')
+      .replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1')
       .replace(/^(?:[-•·*]+\s*|\d+[.)]\s+)/, '')
       .trim();
     if (!cleaned || FORBIDDEN_GUARANTEE_RE.test(cleaned)) continue;
@@ -774,7 +774,7 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
     }
     for (const ai of aiPoints) {
       if (points.length >= 3) break;
-      const cleaned = String(ai || '').replace(/\*\*/g, '').replace(/^(?:[-•·*]+\s*|\d+[.)]\s+)/, '');
+      const cleaned = String(ai || '').replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1').replace(/^(?:[-•·*]+\s*|\d+[.)]\s+)/, '');
       pushUnique(cleaned, false, candidateLead);
     }
 
@@ -837,7 +837,7 @@ export function buildSummaryHighlights(facts: SummaryFacts, aiPoints: string[] =
   }
   for (const ai of aiPoints) {
     if (points.length >= 3) break;
-    pushUnique(String(ai || '').replace(/\*\*/g, '').replace(/^(?:[-•·*]+\s*|\d+[.)]\s+)/, ''), false, lead);
+    pushUnique(String(ai || '').replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1').replace(/^(?:[-•·*]+\s*|\d+[.)]\s+)/, ''), false, lead);
   }
 
   const TODO_HIGHLIGHT_RE = /확인\s*필요|확인\s*중|공적장부|검증\s*필요|추후\s*(?:확인|안내)/;

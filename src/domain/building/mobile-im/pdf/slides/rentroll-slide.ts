@@ -421,7 +421,7 @@ export function renderRentRollSlide(
             <table class="kv-clean compact">
               <tbody>
                 <tr><th style="width:185px;">층별 전용·공용 면적</th><td>건축물대장 층별 현황 대조 (실사 시 세부 면적표 제공)</td></tr>
-                <tr><th style="width:185px;">기준층 천장고 · 바닥하중</th><td>현장 실사 및 준공도면 열람 확인 (NDA 체결 후 제공)</td></tr>
+                <tr><th style="width:185px;">기준층 천장고 · 바닥하중</th><td>현장 실사 및 준공도면 열람 확인${data?.isBlind ? ' (NDA 체결 후 제공)' : ''}</td></tr>
                 <tr><th style="width:185px;">수전 용량 · 냉난방 방식</th><td>설비 점검 이력 및 EHP/중앙공조 운전 현황 실사 확인</td></tr>
                 <tr><th style="width:185px;">승강기 · 주차 입출고 동선</th><td>${esc(typeof data.ownerSpecSummary === 'string' && data.ownerSpecSummary.trim() ? data.ownerSpecSummary.trim() : '실사용 동선 및 기계식·자주식 주차 제원 현장 확인')}</td></tr>
               </tbody>

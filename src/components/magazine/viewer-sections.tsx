@@ -195,7 +195,7 @@ export function MarketDataSection({
                 <tbody>
                   {recentTxs.slice(0, 5).map((tx, i) => (
                     <tr key={i} className="border-b border-slate-100">
-                      <td className="max-w-[140px] truncate py-1.5 text-slate-900">{tx.dong || tx.address}</td>
+                      <td className="py-1.5 pr-2 whitespace-normal break-keep leading-snug text-slate-900">{tx.dong || tx.address}</td>
                       <td className="py-1.5 text-right font-bold text-emerald-800">{formatPriceKo(tx.transaction_price)}</td>
                       <td className="py-1.5 text-right text-slate-700">{tx.transaction_date}</td>
                     </tr>
@@ -569,7 +569,7 @@ export function ReportsSection({ reports }: { reports: AnyRec[] }) {
             <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="mb-0.5 text-sm font-bold text-indigo-800">{r.institution}</p>
-              <p className="line-clamp-1 text-sm font-bold text-slate-900">{r.title}</p>
+              <p className="whitespace-normal break-keep leading-snug text-sm font-bold text-slate-900">{r.title}</p>
               <p className="mt-0.5 line-clamp-2 text-sm leading-relaxed text-slate-700">{r.summary}</p>
             </div>
           </div>

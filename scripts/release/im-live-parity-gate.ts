@@ -22,7 +22,11 @@
 import { createClient } from "@supabase/supabase-js";
 import AdmZip from "adm-zip";
 import sharp from "sharp";
-import { MobileImPptxRenderer } from "@/domain/building/mobile-im/pptx/pptx-renderer";
+import {
+  MobileImPptxRenderer,
+  resolveDeckVisualAssetsForPdf,
+} from "@/domain/building/mobile-im/pptx/pptx-renderer";
+import { renderPreparedDeckToVectorHtml } from "@/domain/building/mobile-im/pdf/basic-im-vector-html";
 import { fetchIMData } from "@/app/(public)/im-lite/[buildingId]/fetch-im-data";
 import {
   mapDocumentRowToImSummary,
@@ -232,15 +236,15 @@ async function auditOneBuilding(params: {
     detail: `title="${webTitle}", coords=${webCoordsOk}, cad=${hasWebCad} (expect=${expectCadastral}), photos=${webPhotos.length}, badCaptions=${JSON.stringify(webBadCaptions)}`,
   });
 
-  // 4. Real PPTX Render + ZIP XML/Media 5-Element Completeness
+  // 4. Real PPTX Render + Vector PDF HTML Parity + ZIP XML/Media 5-Element Completeness
   const renderer = new MobileImPptxRenderer();
-  const rendered = await renderer.render({
+  const pptxRenderInput = {
     buildingId,
     docId: docRow.id,
-    preset: "credeal_basic",
+    preset: "credeal_basic" as const,
     posture: body.investment_posture || body.investmentPosture || "income",
-    grade: "A",
-    releaseTier: "fact_om",
+    grade: "A" as const,
+    releaseTier: "fact_om" as const,
     docno: body.docno || `IM-${buildingId.slice(0, 6).toUpperCase()}`,
     doc: {
       title: docRow.title || body.buildingName || "투자설명서",
@@ -266,7 +270,8 @@ async function auditOneBuilding(params: {
       office_address: brokerProfile.officeAddress,
     },
     provenance: body.provenance || {},
-  });
+  };
+  const rendered = await renderer.render(pptxRenderInput);
 
   const zip = new AdmZip(rendered.buffer);
   const slideEntries = zip
@@ -449,6 +454,57 @@ async function auditOneBuilding(params: {
     ok: signCorruptions.length === 0 && yieldChartSpanOk,
     detail: `kpi="${yieldLandKpiSummary}", signCorruptions=${JSON.stringify(signCorruptions)}`,
   });
+
+  // 5. Real Vector PDF HTML Render Parity (prevents PPTX-pass / PDF-regression split-brain: F-01, F-08, F-09, PRED-03)
+  try {
+    const preparedDeck = await renderer.prepareDeck(pptxRenderInput);
+    await resolveDeckVisualAssetsForPdf(preparedDeck);
+    const vectorHtml = await renderPreparedDeckToVectorHtml(preparedDeck, { embedFonts: false });
+    const pdfSlideCount = (vectorHtml.match(/<section class="im-slide-page\b/g) || []).length;
+    const visibleHtmlText = vectorHtml
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const pdfViolations: string[] = [];
+    if (pdfSlideCount !== rendered.slideCount) {
+      pdfViolations.push(`slideCountMismatch(pdf=${pdfSlideCount},pptx=${rendered.slideCount})`);
+    }
+    if (/\bNaN\b|\bundefined\b|Infinity|\+-\d/.test(visibleHtmlText)) {
+      pdfViolations.push("poisonTokenOrSignCorruption");
+    }
+    if (!docPolicy.hideAddressDetail) {
+      if (visibleHtmlText.includes("동 단위 비공개")) {
+        pdfViolations.push("detailedPdfContainsDongBlindBadge");
+      }
+      if (visibleHtmlText.includes("NDA 체결 후 제공")) {
+        pdfViolations.push("detailedPdfContainsNdaGateCopy");
+      }
+    } else {
+      if (/(?:19|20)\d{2}년\s*-\d{1,2}\b|(?:19|20)\d{2}\.\d{1,2}-\d{1,2}\b/.test(visibleHtmlText)) {
+        pdfViolations.push("blindPdfContainsTruncatedApprovalDateFragment");
+      }
+      const rawAddr = String(body.ssot_summary?.address || body.address || "");
+      const jibunMatch = rawAddr.match(/(?:동|가|리)\s+(\d{1,4}-\d{1,4})\b/);
+      if (jibunMatch?.[1] && visibleHtmlText.includes(jibunMatch[1])) {
+        pdfViolations.push(`blindPdfLeaksExactJibun(${jibunMatch[1]})`);
+      }
+    }
+
+    checks.push({
+      name: "Vector PDF HTML 파리티 (Detailed/Blind 누출·면수·일관성)",
+      ok: pdfViolations.length === 0,
+      detail: `pdfSlides=${pdfSlideCount}, pptxSlides=${rendered.slideCount}, blind=${docPolicy.hideAddressDetail}, violations=${JSON.stringify(pdfViolations)}`,
+    });
+  } catch (pdfErr) {
+    checks.push({
+      name: "Vector PDF HTML 파리티 (Detailed/Blind 누출·면수·일관성)",
+      ok: false,
+      detail: `Vector PDF render threw: ${pdfErr instanceof Error ? pdfErr.message : String(pdfErr)}`,
+    });
+  }
 
   return { label, buildingId, docId: docRow.id, checks };
 }

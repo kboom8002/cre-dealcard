@@ -376,7 +376,7 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
             || input.data.heroCard?.keyInvestmentPoint
             || input.data.keyPoint;
           if (keyPoint) {
-            const parts = String(keyPoint).split(/\s*[·•\n]\s*/).filter(Boolean);
+            const parts = String(keyPoint).split(/(?:\s+·\s+|\s*[•\n]\s*)/).filter(Boolean);
             calloutText = parts.map(p => `• ${p}`).join('\n');
           } else {
             // D42 RCA / 2026-10-05: 데이터 근거 없는 일반론 문구("핵심 입지 자산", "안정적 임대수익 기반 투자 매물" 등)는

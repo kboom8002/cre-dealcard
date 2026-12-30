@@ -66,19 +66,21 @@ export function StatutoryDisclosureRecoveryModal({
   const [statutory, setStatutory] = useState<BrokerHomeStatutoryStatus | null>(null);
   const missingLabelsRef = useRef<readonly string[]>(missingLabels);
   const seedInitialValuesRef = useRef(seedInitialValues);
+  const onCloseRef = useRef(onClose);
   missingLabelsRef.current = missingLabels;
   seedInitialValuesRef.current = seedInitialValues;
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;

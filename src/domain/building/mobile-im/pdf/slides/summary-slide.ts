@@ -138,7 +138,7 @@ export function renderSummarySlide(
             label: '대지면적 · 연면적',
             val: `${landM.val} / ${gfaM.val}`,
             unit: '',
-            sub: `대지 ${landM.sub.split('·')[0].trim()} · 연면적 ${gfaM.sub.split('·')[0].trim()}`,
+            sub: `대지 ${landM.sub.split(/\s+·\s+/)[0].trim()} · 연면적 ${gfaM.sub.split(/\s+·\s+/)[0].trim()}`,
           }
         : (landM || gfaM);
     const curated4 = [askM, eqM, yldM, areaCombined].filter(Boolean) as typeof prepared;

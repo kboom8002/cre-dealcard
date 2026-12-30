@@ -93,7 +93,7 @@ export function ImFullscreenModal({
       <div className="bg-[#F5F5F7] rounded-3xl border border-white/80 shadow-2xl w-full min-w-0 max-w-6xl h-[90dvh] flex flex-col overflow-hidden overflow-x-hidden">
         <div className="min-h-16 py-2 px-3 sm:px-6 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0 max-w-full">
-            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] truncate max-w-full">
+            <h3 className="text-base sm:text-lg font-extrabold text-[#0F172A] whitespace-normal break-keep leading-snug max-w-full">
               {title}
             </h3>
             <div className="inline-flex max-w-full rounded-xl bg-slate-100 p-0.5 border border-slate-200">

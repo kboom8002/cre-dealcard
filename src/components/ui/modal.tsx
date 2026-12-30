@@ -124,11 +124,21 @@ export function Modal({
         )
       : () => {};
 
-    // 첫 포커스 이동
+    // 첫 포커스 이동 (이미 모달 내부 입력칸 등에 포커스가 있으면 덮어쓰지 않음)
     const focusFirst = () => {
+      if (panelRef.current && document.activeElement && panelRef.current.contains(document.activeElement)) {
+        return;
+      }
       const explicit = initialFocusRef?.current;
       if (explicit) {
         explicit.focus();
+        return;
+      }
+      const firstInput = bodyRef.current?.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled])',
+      );
+      if (firstInput) {
+        firstInput.focus();
         return;
       }
       const inBody = bodyRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);

@@ -556,19 +556,23 @@ export function buildMappedFloorLeasesAndVacancy(params: {
             ...(legalBasisVal ? { legal_basis: legalBasisVal } : {}),
             ...(firstContractVal ? { first_contract_date: firstContractVal } : {}),
             ...(rfMonths > 0 ? { rent_free_months: rfMonths, rentFreeMonths: rfMonths } : {}),
-            deposit_manwon: depMan,
-            deposit_krw: depMan * 10000,
-            ...(r.depositInputState || r.deposit_input_state
-              ? { deposit_input_state: r.depositInputState ?? r.deposit_input_state }
-              : {}),
-            rent_manwon: rentMan,
-            rent_krw: rentMan * 10000,
-            ...(isJeonse
-              ? { monthly_rent_input_state: 'entered' }
-              : r.monthlyRentInputState || r.monthly_rent_input_state
-                ? { monthly_rent_input_state: r.monthlyRentInputState ?? r.monthly_rent_input_state }
+            deposit_manwon: isUnconfirmed ? null : depMan,
+            deposit_krw: isUnconfirmed ? null : depMan * 10000,
+            ...(isUnconfirmed
+              ? { deposit_input_state: 'missing' }
+              : r.depositInputState || r.deposit_input_state
+                ? { deposit_input_state: r.depositInputState ?? r.deposit_input_state }
                 : {}),
-            mgmt_fee_manwon: mgmtMan,
+            rent_manwon: isUnconfirmed ? null : rentMan,
+            rent_krw: isUnconfirmed ? null : rentMan * 10000,
+            ...(isUnconfirmed
+              ? { monthly_rent_input_state: 'missing' }
+              : isJeonse
+                ? { monthly_rent_input_state: 'entered' }
+                : r.monthlyRentInputState || r.monthly_rent_input_state
+                  ? { monthly_rent_input_state: r.monthlyRentInputState ?? r.monthly_rent_input_state }
+                  : {}),
+            mgmt_fee_manwon: isUnconfirmed ? null : mgmtMan,
             lease_state: leaseStateLabel,
             is_vacant: isVacant,
             lease_end:

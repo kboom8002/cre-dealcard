@@ -580,6 +580,7 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         0,
     );
     const isJeonseRow = !isVac && !isOwn && r.status === 'jeonse';
+    const isUnconfirmedRow = !isVac && !isOwn && !isJeonseRow && r.status === 'unconfirmed';
     return {
       floor: r.floor || `${idx + 1}F`,
       unit_label:
@@ -600,12 +601,16 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
       ...(Number.isFinite(rfMonths) && rfMonths > 0
         ? { rent_free_months: rfMonths, rentFreeMonths: rfMonths }
         : {}),
-      deposit_manwon: isVac ? 0 : Number(r.depositManwon || 0),
-      deposit_krw: isVac ? 0 : Number(r.depositManwon || 0) * 10000,
-      rent_manwon: isVac || isJeonseRow ? 0 : Number(r.monthlyRentManwon || 0),
-      rent_krw: isVac || isJeonseRow ? 0 : Number(r.monthlyRentManwon || 0) * 10000,
-      ...(isJeonseRow ? { monthly_rent_input_state: 'entered' } : {}),
-      mgmt_fee_manwon: isVac ? 0 : Number(r.maintenanceManwon || 0),
+      deposit_manwon: isUnconfirmedRow ? null : isVac ? 0 : Number(r.depositManwon || 0),
+      deposit_krw: isUnconfirmedRow ? null : isVac ? 0 : Number(r.depositManwon || 0) * 10000,
+      rent_manwon: isUnconfirmedRow ? null : isVac || isJeonseRow ? 0 : Number(r.monthlyRentManwon || 0),
+      rent_krw: isUnconfirmedRow ? null : isVac || isJeonseRow ? 0 : Number(r.monthlyRentManwon || 0) * 10000,
+      ...(isUnconfirmedRow
+        ? { deposit_input_state: 'missing', monthly_rent_input_state: 'missing' }
+        : isJeonseRow
+          ? { monthly_rent_input_state: 'entered' }
+          : {}),
+      mgmt_fee_manwon: isUnconfirmedRow ? null : isVac ? 0 : Number(r.maintenanceManwon || 0),
       lease_state: isVac
         ? '공실'
         : isOwn
@@ -760,7 +765,7 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     '|---|---|---|---|---|---|---|---|',
     ...mappedFloorLeases.map(
       (fl) =>
-        `| ${fl.floor} | ${fl.unit_label} | ${fl.tenant_name} | ${fl.area_pyeong}평 | ${fl.deposit_manwon.toLocaleString()} | ${fl.rent_manwon.toLocaleString()} | ${fl.lease_end} | ${fl.lease_state} |`
+        `| ${fl.floor} | ${fl.unit_label} | ${fl.tenant_name} | ${fl.area_pyeong}평 | ${fl.deposit_manwon == null ? '미확인' : fl.deposit_manwon.toLocaleString()} | ${fl.rent_manwon == null ? '미확인' : fl.rent_manwon.toLocaleString()} | ${fl.lease_end} | ${fl.lease_state} |`
     ),
   ].join('\n');
 

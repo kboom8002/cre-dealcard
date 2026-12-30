@@ -437,17 +437,43 @@ async function main(): Promise<void> {
   const singleBulletRows: string[] = [];
 
   for (const cadence of targetCadences) {
-    const periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
-    const { data, error } = await supabase
-      .from("newsletter_master_ensembles")
-      .select("cadence, period_key, region_key, audience_role, tone_stance, headline, briefing_bullets, unit_issues_snapshot, grounding_context, verified_at")
-      .eq("cadence", cadence)
-      .eq("period_key", periodKey)
-      .in("region_key", targetRegions)
-      .in("audience_role", targetAudiences)
-      .eq("tone_stance", "neutral")
-      .eq("quality_status", "verified")
-      .order("region_key", { ascending: true });
+    let periodKey = resolvePeriodKeyForCadence(cadence as V10EnsembleCadence);
+    const queryEnsembles = async (pk: string) =>
+      supabase
+        .from("newsletter_master_ensembles")
+        .select("cadence, period_key, region_key, audience_role, tone_stance, headline, briefing_bullets, unit_issues_snapshot, grounding_context, verified_at")
+        .eq("cadence", cadence)
+        .eq("period_key", pk)
+        .in("region_key", targetRegions)
+        .in("audience_role", targetAudiences)
+        .eq("tone_stance", "neutral")
+        .eq("quality_status", "verified")
+        .order("region_key", { ascending: true });
+
+    let { data, error } = await queryEnsembles(periodKey);
+
+    // 일간 크론(22:00 UTC = 07:00~07:35 KST) 및 주간 크론(일 22:30 UTC = 월 07:30~07:55 KST)
+    // 예정 실행 시각 이전(00:00~07:59 KST)에는 직전 예정 회차(어제/전주) 전량(16/16)을 엄격 감사한다.
+    if (!error && (data ?? []).length === 0 && !shouldRegen) {
+      const kstNow = new Date(Date.now() + 9 * 3_600_000);
+      const kstHour = kstNow.getUTCHours();
+      const kstDow = kstNow.getUTCDay(); // 0=Sun, 1=Mon
+      if (cadence === "daily" && kstHour < 8) {
+        const prevPeriodKey = resolvePeriodKeyForCadence("daily", new Date(Date.now() - 24 * 3_600_000));
+        console.log(
+          `[INFO] Pre-cron KST window (${String(kstHour).padStart(2, "0")}:xx KST < 08:00 KST daily batch): auditing latest scheduled cycle daily/${prevPeriodKey}`,
+        );
+        periodKey = prevPeriodKey;
+        ({ data, error } = await queryEnsembles(periodKey));
+      } else if (cadence === "weekly" && kstDow === 1 && kstHour < 8) {
+        const prevPeriodKey = resolvePeriodKeyForCadence("weekly", new Date(Date.now() - 7 * 24 * 3_600_000));
+        console.log(
+          `[INFO] Pre-cron KST window (Mon ${String(kstHour).padStart(2, "0")}:xx KST < 08:00 KST weekly batch): auditing latest scheduled cycle weekly/${prevPeriodKey}`,
+        );
+        periodKey = prevPeriodKey;
+        ({ data, error } = await queryEnsembles(periodKey));
+      }
+    }
 
     if (error) {
       auditFailures.push(`DB query error (${cadence}/${periodKey}): ${error.message}`);

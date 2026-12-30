@@ -2749,6 +2749,23 @@ function ImWorkspaceInner() {
       parcels: parcels ?? originItem?.parcels,
       closingLine: brokerExtrasForm.closingLine,
       mainPurpose: originItem?.mainPurpose,
+      ...((originItem as { memoDepositHint?: { manwon: number; label: string } } | undefined)
+        ?.memoDepositHint
+        ? {
+            memoDepositHint: (
+              originItem as { memoDepositHint?: { manwon: number; label: string } }
+            ).memoDepositHint,
+          }
+        : {}),
+      ...(typeof (originItem as { estimatedMonthlyMgmtFeeManwon?: number } | undefined)
+        ?.estimatedMonthlyMgmtFeeManwon === "number" &&
+      (originItem as { estimatedMonthlyMgmtFeeManwon?: number }).estimatedMonthlyMgmtFeeManwon! > 0
+        ? {
+            estimatedMonthlyMgmtFeeManwon: (
+              originItem as { estimatedMonthlyMgmtFeeManwon?: number }
+            ).estimatedMonthlyMgmtFeeManwon,
+          }
+        : {}),
       disclosurePolicy,
       brokerName,
       brokerageName,

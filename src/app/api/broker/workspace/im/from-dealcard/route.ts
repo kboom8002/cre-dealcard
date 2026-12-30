@@ -481,7 +481,19 @@ export async function POST(req: NextRequest) {
           const isWholeSummary =
             combinedMemoRows.length === 1 && combinedMemoRows[0].floor === "전층 합계";
           if (isWholeSummary) {
-            return [...combinedMemoRows];
+            const firstRow = combinedMemoRows[0];
+            const hasMgmt = Number(firstRow.maintenanceManwon ?? 0) > 0;
+            const memoMgmt =
+              memoStructuredFacts.estimatedMonthlyMgmtFeeManwon &&
+              memoStructuredFacts.estimatedMonthlyMgmtFeeManwon > 0
+                ? memoStructuredFacts.estimatedMonthlyMgmtFeeManwon
+                : undefined;
+            return [
+              {
+                ...firstRow,
+                ...(!hasMgmt && memoMgmt ? { maintenanceManwon: memoMgmt } : {}),
+              },
+            ];
           }
           const uncoveredLedgerRows = ledgerScaffold.filter((lr) => {
             const lf = lr.floor.toUpperCase();

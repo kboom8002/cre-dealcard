@@ -187,15 +187,18 @@ export function ContextualMarketTrendsDrawer({
   }, [open]);
 
   // Close when the user explicitly expands the list rail or presses Escape
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open || typeof window === "undefined") return;
     const handleRailExpanded = () => {
-      onClose();
+      onCloseRef.current();
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
     window.addEventListener(WORKSPACE_LEFT_RAIL_EXPANDED_EVENT, handleRailExpanded);
@@ -207,7 +210,7 @@ export function ContextualMarketTrendsDrawer({
       );
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // Fetch live DB compactFactSheet for the active region whenever open or region changes
   useEffect(() => {

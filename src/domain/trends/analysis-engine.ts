@@ -305,7 +305,7 @@ export function buildCompactRegionalFactSheet(
         const cleaned = String(d.subHeadline || "")
           .replace(/^한국부동산원(?:\s+R-ONE)?\s*/i, "")
           .replace(/^\d{4}(?:년|\.)\s*\d?\s*(?:분기|Q)\s*/i, "")
-          .split(/\s*·\s*/)[0]
+          .split(/\s+·\s+/)[0]
           .replace(/\s*(?:임대동향조사|기준)\s*$/g, "")
           .trim();
         if (cleaned) {
@@ -647,7 +647,7 @@ export function buildLiveTrendAnalyses(
       : isProvisionalIncompleteWindow
         ? `${regionLabel} ${curLabel}은 신고 기한(계약 후 30일) 내 잠정 집계 중(현재 확인 ${c1.count}건)이며, ${prevLabel} 확정 거래는 ${prevEok.toLocaleString("ko-KR")}억 원(${p1.count}건)입니다.`
         : excludeLargest
-          ? `${regionLabel} 두 기간 최고가 1건씩 제외 시 ${curLabel} 거래액은 ${curExEok.toLocaleString("ko-KR")}억 원으로 ${prevLabel}보다 ${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 ${diffExEok >= 0 ? "늘었습니다" : "적습니다"}.`
+          ? `${regionLabel} 두 기간 최고가 1건씩 제외 시 ${curLabel} 거래액은 ${curExEok.toLocaleString("ko-KR")}억 원으로 ${prevLabel}과 ${diffExEok === 0 ? "동일했습니다" : `비교해 ${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 ${diffExEok > 0 ? "늘었습니다" : "적습니다"}`}.`
           : `${regionLabel} ${curLabel} 거래액은 ${curEok.toLocaleString("ko-KR")}억 원(${c1.count}건)으로 ${prevLabel}(${prevEok.toLocaleString("ko-KR")}억 원·${p1.count}건) 대비 ${curEok === prevEok ? "변동이 없었습니다" : `${Math.abs(curEok - prevEok).toLocaleString("ko-KR")}억 원 ${curEok > prevEok ? "늘었습니다" : "줄었습니다"}`}.`;
 
   const txDetail: TrendAnalysisDetail = {
@@ -666,7 +666,7 @@ export function buildLiveTrendAnalyses(
         : isProvisionalIncompleteWindow
           ? `${regionLabel} ${curLabel} 신고 집계 진행 중 (현재 ${c1.count}건 확인)`
           : excludeLargest
-            ? `최고가 1건씩 빼면 ${diffExEok >= 0 ? `${diffExEok.toLocaleString("ko-KR")}억 원 증가` : `${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 적습니다`}`
+            ? `최고가 1건씩 빼면 ${diffExEok === 0 ? "전기와 동일합니다" : diffExEok > 0 ? `${diffExEok.toLocaleString("ko-KR")}억 원 증가` : `${Math.abs(diffExEok).toLocaleString("ko-KR")}억 원 적습니다`}`
             : `거래액은 ${curEok > prevEok ? `${(curEok - prevEok).toLocaleString("ko-KR")}억 원 늘고` : curEok < prevEok ? `${(prevEok - curEok).toLocaleString("ko-KR")}억 원 줄고` : `전기와 같은 ${curEok.toLocaleString("ko-KR")}억 원이며`}, 건수는 ${c1.count === p1.count ? `전기와 같은 ${c1.count}건입니다` : c1.count > p1.count ? `${c1.count - p1.count}건 늘었습니다` : `${Math.abs(c1.count - p1.count)}건 줄었습니다`}`,
     subHeadline: isDelayed
       ? "국토교통부 실거래 연동 확인 뒤 다시 불러와 주세요."
@@ -720,8 +720,12 @@ export function buildLiveTrendAnalyses(
             : isProvisionalIncompleteWindow
               ? `30일 신고 기한 내 잠정치 (${prevLabel} 확정 ${formatEokManwon(prevDisplayKrw)})`
               : excludeLargest
-                ? `${prevLabel} ${formatEokManwon(prevDisplayKrw)} 대비 ${diffExEok >= 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원`
-                : `${periodCompareText} 대비 ${totalPctStr} (${curEok - prevEok >= 0 ? "+" : ""}${(curEok - prevEok).toLocaleString("ko-KR")}억 원)`,
+                ? diffExEok === 0
+                  ? `${prevLabel} ${formatEokManwon(prevDisplayKrw)} 대비 변동 없음`
+                  : `${prevLabel} ${formatEokManwon(prevDisplayKrw)} 대비 ${diffExEok > 0 ? "+" : ""}${diffExEok.toLocaleString("ko-KR")}억 원`
+                : curEok === prevEok
+                  ? `${periodCompareText} 대비 보합 (변동 없음)`
+                  : `${periodCompareText} 대비 ${totalPctStr} (${curEok - prevEok > 0 ? "+" : ""}${(curEok - prevEok).toLocaleString("ko-KR")}억 원)`,
         tone: isDelayed || isNoData || isProvisionalIncompleteWindow ? "warn" : activeDeltaKrw >= 0 ? "positive" : "negative",
       },
       {
@@ -1376,12 +1380,12 @@ export function buildLiveTrendAnalyses(
       eligibleCadences: ["weekly", "monthly"],
       ...(hasLiveBokRates
         ? {
-            headline: `${latestLoanMonthNum}월 기업 신규 대출금리 연 ${loanOct.toFixed(2)}% (당월 기준금리 ${baseOct.toFixed(2)}% 대비 ${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p)`,
-            subHeadline: `${prevLoanMonthNum}월(연 ${loanSep.toFixed(2)}%) 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p · 100억 원 매입(대출 60%) 월 이자 약 ${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원${ktbNote}${corpBondNote}${rtiNote}${baseNoticeNote}`,
+            headline: `${latestLoanMonthNum}월 기업 신규 대출금리 연 ${loanOct.toFixed(2)}% (당월 기준금리 ${baseOct.toFixed(2)}% 대비 ${spreadBp === 0 ? "0.00%p" : `${spreadBp > 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`})`,
+            subHeadline: `${prevLoanMonthNum}월(연 ${loanSep.toFixed(2)}%) 대비 ${Math.abs(loanDeltaPp) < 0.005 ? "변동 없음(0.00%p)" : `${loanDeltaPp > 0 ? "+" : ""}${loanDeltaPp.toFixed(2)}%p`} · 100억 원 매입(대출 60%) 월 이자 약 ${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원${ktbNote}${corpBondNote}${rtiNote}${baseNoticeNote}`,
             shortTitle: "기업대출·기준금리 격차",
             periodLabel: `${latestLoanMonthNum}월`,
-            kpi1: { label: "기업 신규 대출금리", value: `연 ${loanOct.toFixed(2)}%`, deltaText: `전월 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p`, tone: "neutral" as const },
-            kpi2: { label: "100억 원 매입(대출 60%) 월 이자", value: `${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원`, deltaText: `${latestLoanMonthNum}월 기준금리(${baseOct.toFixed(2)}%) 차 ${spreadBp >= 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`, tone: "neutral" as const },
+            kpi1: { label: "기업 신규 대출금리", value: `연 ${loanOct.toFixed(2)}%`, deltaText: `전월 대비 ${Math.abs(loanDeltaPp) < 0.005 ? "보합(0.00%p)" : `${loanDeltaPp > 0 ? "+" : ""}${loanDeltaPp.toFixed(2)}%p`}`, tone: "neutral" as const },
+            kpi2: { label: "100억 원 매입(대출 60%) 월 이자", value: `${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원`, deltaText: `${latestLoanMonthNum}월 기준금리(${baseOct.toFixed(2)}%) 차 ${spreadBp === 0 ? "0.00%p" : `${spreadBp > 0 ? "+" : ""}${(spreadBp / 100).toFixed(2)}%p`}`, tone: "neutral" as const },
             unit: "%",
             bars: [
               { label: `${prevLoanMonthNum}월`, totalValue: loanSep, baseValue: loanSep, largestValue: 0, displayTotal: `연 ${loanSep.toFixed(2)}%` },
@@ -1389,12 +1393,14 @@ export function buildLiveTrendAnalyses(
             ],
             tableColumns: ["월", "기업 신규 대출금리", "동월 기준금리", "격차"],
             tableRows: [
-              { periodLabel: prevLoanYm, primaryText: `연 ${loanSep.toFixed(2)}%`, secondaryText: `연 ${(baseForPrevLoan ?? baseOct).toFixed(2)}%`, tertiaryText: `${loanSep - (baseForPrevLoan ?? baseOct) >= 0 ? "+" : ""}${(loanSep - (baseForPrevLoan ?? baseOct)).toFixed(2)}%p` },
-              { periodLabel: latestLoanYm, primaryText: `연 ${loanOct.toFixed(2)}%`, secondaryText: `연 ${baseOct.toFixed(2)}%`, tertiaryText: `${loanOct - baseOct >= 0 ? "+" : ""}${(loanOct - baseOct).toFixed(2)}%p` },
+              { periodLabel: prevLoanYm, primaryText: `연 ${loanSep.toFixed(2)}%`, secondaryText: `연 ${(baseForPrevLoan ?? baseOct).toFixed(2)}%`, tertiaryText: Math.abs(loanSep - (baseForPrevLoan ?? baseOct)) < 0.005 ? "0.00%p" : `${loanSep - (baseForPrevLoan ?? baseOct) > 0 ? "+" : ""}${(loanSep - (baseForPrevLoan ?? baseOct)).toFixed(2)}%p` },
+              { periodLabel: latestLoanYm, primaryText: `연 ${loanOct.toFixed(2)}%`, secondaryText: `연 ${baseOct.toFixed(2)}%`, tertiaryText: Math.abs(loanOct - baseOct) < 0.005 ? "0.00%p" : `${loanOct - baseOct > 0 ? "+" : ""}${(loanOct - baseOct).toFixed(2)}%p` },
             ],
             explanationBody: `전국 예금은행 신규 기업대출 가중평균 금리 기준이며, 100억 원 매입(LTV 60%·대출 60억 원) 시 월 이자는 단순 계산 약 ${monthlyInterestManwon60Eok.toLocaleString("ko-KR")}만 원입니다. 개별 빌딩 실제 견적은 차주 신용도와 담보 조건에 따라 달라집니다.`,
             formulaNote: "한국은행 ECOS 예금은행 신규 기업대출금리 − 동월 말 기준금리 (월 이자 = 60억 원 × 연 금리 ÷ 12)",
-            factLine: `한국은행 ${latestLoanMonthNum}월 전국 기업 신규 대출금리는 연 ${loanOct.toFixed(2)}%로 전월 대비 ${(loanDeltaPp >= 0 ? "+" : "")}${loanDeltaPp.toFixed(2)}%p 변동했습니다.`,
+            factLine: Math.abs(loanDeltaPp) < 0.005
+              ? `한국은행 ${latestLoanMonthNum}월 전국 기업 신규 대출금리는 연 ${loanOct.toFixed(2)}%로 전월과 동일했습니다.`
+              : `한국은행 ${latestLoanMonthNum}월 전국 기업 신규 대출금리는 연 ${loanOct.toFixed(2)}%로 전월 대비 ${loanDeltaPp > 0 ? "+" : ""}${loanDeltaPp.toFixed(2)}%p ${loanDeltaPp > 0 ? "올랐습니다" : "내렸습니다"}.`,
           }
         : {
             headline: "한국은행 금리 시계열 집계 대기 중",

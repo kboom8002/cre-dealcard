@@ -597,5 +597,12 @@ export function mapDocumentRowToImSummary(
     parcels: ssotSummary.parcels ?? d.parcels ?? d.body?.parcels ?? undefined,
     mainPurpose: ssotSummary.main_usage || ssotSummary.asset_type || bld?.asset_type || undefined,
     closingLine: ssotSummary.closing_line || brokerContact?.closingLine || d.body?.closingLine || undefined,
+    ...(d.body?.memo_deposit_hint
+      ? { memoDepositHint: d.body.memo_deposit_hint }
+      : {}),
+    ...(typeof d.body?.estimated_monthly_mgmt_fee_manwon === "number" &&
+    d.body.estimated_monthly_mgmt_fee_manwon > 0
+      ? { estimatedMonthlyMgmtFeeManwon: d.body.estimated_monthly_mgmt_fee_manwon }
+      : {}),
   } as ImSummaryItem;
 }

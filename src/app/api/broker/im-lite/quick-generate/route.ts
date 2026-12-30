@@ -919,6 +919,14 @@ export async function POST(req: NextRequest) {
     resolvedParcels,
     closingLine,
     parsedExtras,
+    memoDepositHint:
+      (body.memoDepositHint ?? body.memo_deposit_hint ?? (existingSsot as any)?.memo_deposit_hint ?? null) as
+        | { manwon?: number; label?: string }
+        | null,
+    estimatedMonthlyMgmtFeeManwon:
+      typeof (body.estimatedMonthlyMgmtFeeManwon ?? body.estimated_monthly_mgmt_fee_manwon) === 'number'
+        ? Number(body.estimatedMonthlyMgmtFeeManwon ?? body.estimated_monthly_mgmt_fee_manwon)
+        : null,
     resolvedDisplayNameVal,
     brokerOfficeObj,
     nowIso,

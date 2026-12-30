@@ -337,6 +337,56 @@ function runStaticChecks(): CheckResult[] {
     results.push({ name: "s10_no_public_im_cap_rate_label", passed: false, detail: String(err) });
   }
 
+  // 11. s11: No primary title/address single-line truncate/line-clamp-1 clip regressions (F-20 / PRED-08)
+  try {
+    const guardedRules: Array<{ rel: string; label: string; forbidden: RegExp }> = [
+      {
+        rel: "src/app/(broker)/broker/w/im/_components/ImFullscreenModal.tsx",
+        label: "ImFullscreenModal:h3_truncate",
+        forbidden: /<h3[^>]*\btruncate\b/,
+      },
+      {
+        rel: "src/app/(broker)/broker/w/inbox/_components/InboxEditorColumn.tsx",
+        label: "InboxEditorColumn:deal_title_truncate",
+        forbidden: /className="[^"]*\btruncate\b[^"]*">\{deal\.title\}/,
+      },
+      {
+        rel: "src/components/magazine/viewer-sections.tsx",
+        label: "viewer-sections:tx_dong_truncate",
+        forbidden: /max-w-\[140px\]\s+truncate[^>]*>\{tx\.dong/,
+      },
+      {
+        rel: "src/components/magazine/viewer-sections.tsx",
+        label: "viewer-sections:report_title_line_clamp_1",
+        forbidden: /line-clamp-1[^>]*>\{r\.title\}/,
+      },
+      {
+        rel: "src/app/(broker)/broker/magazine-editor/_components/EditionListSidebar.tsx",
+        label: "EditionListSidebar:headline_truncate",
+        forbidden: /className="[^"]*\b(?:truncate|line-clamp-1)\b[^"]*">\{[^}]*headline/,
+      },
+      {
+        rel: "src/components/magazine-editor/EditionAirtableList.tsx",
+        label: "EditionAirtableList:headline_truncate",
+        forbidden: /className="[^"]*\b(?:truncate|line-clamp-1)\b[^"]*">\{[^}]*headline/,
+      },
+    ];
+    const hits: string[] = [];
+    for (const rule of guardedRules) {
+      const code = stripComments(readRel(rule.rel));
+      if (rule.forbidden.test(code)) {
+        hits.push(rule.label);
+      }
+    }
+    results.push({
+      name: "s11_no_primary_title_truncate_clip",
+      passed: hits.length === 0,
+      detail: hits.length === 0 ? "hits=[]" : `hits=[${hits.join(", ")}]`,
+    });
+  } catch (err) {
+    results.push({ name: "s11_no_primary_title_truncate_clip", passed: false, detail: String(err) });
+  }
+
   return results;
 }
 

@@ -315,8 +315,8 @@ export function buildA02StatGrid(input: ArchetypeInput): ArchetypeOutput {
     const t = input.data.tables[0];
     for (const row of (t.rows || [])) {
       if (row.length >= 2 && metrics.length < 8) {
-        const label = String(row[0] || '').replace(/\*\*/g, '');
-        const value = String(row[1] || '').replace(/\*\*/g, '');
+        const label = String(row[0] || '').replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1');
+        const value = String(row[1] || '').replace(/\*\*([^\s*][^*]*?)\*\*/g, '$1');
         if (label && value) metrics.push({ label, value, unit: row[2] || '' });
       }
     }

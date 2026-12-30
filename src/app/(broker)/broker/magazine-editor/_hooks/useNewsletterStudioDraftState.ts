@@ -1243,12 +1243,25 @@ export function useNewsletterStudioDraftState() {
     setBrokerDeskComment(activeSavedEditionForDesk?.brokerDeskComment ?? "");
     setGeneratedMyMoneyImpact(null);
     const savedRec = activeSavedEditionForDesk as (Record<string, unknown> | null);
-    if (savedRec?.marketDataStrip && typeof savedRec.marketDataStrip === "object") {
-      setMarketDataStrip(savedRec.marketDataStrip as import("@/domain/magazine/v11/market-data-strip").MarketDataStripV12);
-    }
-    if (Array.isArray(savedRec?.outlinkHeadlines) && savedRec.outlinkHeadlines.length > 0) {
-      setOutlinkHeadlines(savedRec.outlinkHeadlines as import("@/domain/magazine/v11/types").OutlinkHeadlineV115[]);
-    }
+    const savedContent =
+      savedRec?.content && typeof savedRec.content === "object"
+        ? (savedRec.content as Record<string, unknown>)
+        : null;
+    const nextMarketStrip =
+      savedRec?.marketDataStrip && typeof savedRec.marketDataStrip === "object"
+        ? (savedRec.marketDataStrip as import("@/domain/magazine/v11/market-data-strip").MarketDataStripV12)
+        : savedContent?.marketDataStrip && typeof savedContent.marketDataStrip === "object"
+          ? (savedContent.marketDataStrip as import("@/domain/magazine/v11/market-data-strip").MarketDataStripV12)
+          : null;
+    setMarketDataStrip(nextMarketStrip);
+    const rawOutlinks = Array.isArray(savedRec?.outlinkHeadlines)
+      ? savedRec.outlinkHeadlines
+      : Array.isArray(savedContent?.outlinkHeadlines)
+        ? savedContent.outlinkHeadlines
+        : [];
+    setOutlinkHeadlines(
+      rawOutlinks as import("@/domain/magazine/v11/types").OutlinkHeadlineV115[],
+    );
   }, [editionId, activeSavedEditionForDesk?.brokerDeskComment, activeSavedEditionForDesk]);
 
   const autosave = useNewsletterServerDraftSync({
