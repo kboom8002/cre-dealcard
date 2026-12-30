@@ -296,6 +296,8 @@ export interface AssembleEditionInput {
   secondaryGroundingContext?: string;
   /** 2순위 선호 권역의 검증 완료 마스터 앙상블 스냅샷 카드(폴백 경로 혼합 편성용) */
   secondaryUnitIssuesSnapshot?: readonly AxiosUnitIssue[];
+  /** 주간/월간 1기사 이하 앙상블 보강용 타 권역·서울공통 검증 카드 스냅샷 */
+  supplementalUnitIssuesSnapshots?: readonly AxiosUnitIssue[];
   /** BYOD 브로커 개인 문체 메모리 (avoidPhrases / recentHeadlines 반영, LLM=0) */
   styleProfile?: BrokerStyleProfile | null;
   /** 직전 발행 호에서 이미 다룬 사건 클러스터 ID (비앵커 슬롯 중복 억제) */
@@ -764,6 +766,7 @@ function assembleV115CleanPassthrough(
   })();
 
   // Optionally blend at most 1 non-lead v11.5 card from secondary region without touching copy
+  const initialBaseCount = baseIssues.length;
   if (
     ensemble.cadence !== "daily" &&
     stdRegions.length >= 2 &&
@@ -791,12 +794,71 @@ function assembleV115CleanPassthrough(
           secPick.memoTone,
       };
     }
+  } else if (ensemble.cadence !== "daily" && baseIssues.length < 2) {
+    // 주간/월간 주 권역 검증본이 1기사 이하일 때만 타 선호권역·서울공통 검증본 카드를 추가(append)해 2~3장 밀도를 확보한다.
+    const suppPool: AxiosUnitIssue[] = [
+      ...(Array.isArray(input.secondaryUnitIssuesSnapshot) ? input.secondaryUnitIssuesSnapshot : []),
+      ...(Array.isArray(input.supplementalUnitIssuesSnapshots) ? input.supplementalUnitIssuesSnapshots : []),
+    ];
+    if (suppPool.length > 0) {
+      const targetCount = Math.min(3, Math.max(2, desiredCount));
+      const existingEvents = new Set(baseIssues.map((u) => u.eventClusterId).filter(Boolean));
+      const existingIds = new Set(baseIssues.map((u) => u.id));
+      const existingChannels = new Set(baseIssues.map((u) => u.channel));
+
+      const tryAppend = (requireDistinctChannel: boolean) => {
+        for (const cand of suppPool) {
+          if (baseIssues.length >= targetCount) break;
+          if (!cand?.v115) continue;
+          if (existingIds.has(cand.id)) continue;
+          if (cand.eventClusterId && existingEvents.has(cand.eventClusterId)) continue;
+          if (requireDistinctChannel && cand.channel && existingChannels.has(cand.channel)) continue;
+          baseIssues.push({
+            ...cand,
+            memoTone:
+              (cand.channel && CHANNEL_FIXED_TONE[cand.channel as SpecificNewsChannelId]) ||
+              cand.memoTone,
+          });
+          existingIds.add(cand.id);
+          if (cand.eventClusterId) existingEvents.add(cand.eventClusterId);
+          if (cand.channel) existingChannels.add(cand.channel);
+        }
+      };
+
+      tryAppend(true);
+      if (baseIssues.length < 2) tryAppend(false);
+    }
   }
 
-  const briefingBody = (ensemble.briefingBullets ?? [])
+  const rawBriefingBullets = (ensemble.briefingBullets ?? [])
     .slice(0, 3)
-    .map((b) => `• ${String(b).replace(/^[•\-\s]+/, "").trim()}`)
-    .filter((line) => line.length > 2)
+    .map((b) => String(b).replace(/^[•\-\s]+/, "").trim())
+    .filter((line) => line.length >= 2);
+  const briefingLines = [...rawBriefingBullets];
+  if (briefingLines.length < 2 && baseIssues.length > initialBaseCount) {
+    for (const addedIssue of baseIssues.slice(initialBaseCount)) {
+      if (briefingLines.length >= 3) break;
+      const cleanTitle = String(addedIssue.title ?? "")
+        .replace(/^[•\-\s]+/, "")
+        .replace(/[.…]+$/g, "")
+        .trim();
+      if (!cleanTitle) continue;
+      if (briefingLines.some((existing) => existing.includes(cleanTitle.slice(0, 10)))) continue;
+      let line = cleanTitle;
+      if (countNfcCodepoints(line) > 44) {
+        const sliced = Array.from(line.normalize("NFC")).slice(0, 42).join("").trim();
+        const lastSpace = sliced.lastIndexOf(" ");
+        line = lastSpace >= 14 ? sliced.slice(0, lastSpace).trim() : sliced;
+      }
+      line = applyKoreanOrphanNbspGuard(line);
+      if (line.length >= 4) {
+        briefingLines.push(line);
+      }
+    }
+  }
+  const briefingBody = briefingLines
+    .slice(0, 3)
+    .map((b) => `• ${b}`)
     .join("\n");
 
   const dealComments: Record<string, string> = {};

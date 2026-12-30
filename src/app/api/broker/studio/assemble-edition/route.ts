@@ -19,6 +19,7 @@ import {
   normalizeV10Cadence,
   normalizeV10EnsembleRegionKey,
   resolvePeriodKeyForCadence,
+  type V10EnsembleRegionKey,
 } from "@/domain/magazine/v10-ensemble-types";
 import { createModuleLogger } from "@/lib/logger";
 import { toApiError } from "@/lib/api-error";
@@ -172,7 +173,24 @@ export async function POST(req: NextRequest) {
       );
 
     const isV115 = isV115MasterEnsemble(ensemble);
-    const [atomPool, secondaryEnsemble, pendingDeals, styleProfile, recentEventClusterIds] = await Promise.all([
+    const needsSupplementalForThinWeekly =
+      isV115 && cadence !== "daily" && (ensemble.unitIssuesSnapshot?.length ?? 0) < 2;
+    const supplementalRegionKeys: V10EnsembleRegionKey[] = [];
+    if (needsSupplementalForThinWeekly) {
+      const seenRegs = new Set<V10EnsembleRegionKey>([regionKey, "west_gyeonggi"]);
+      for (let i = 1; i < preferredRegions.length && supplementalRegionKeys.length < 2; i += 1) {
+        const rk = normalizeV10EnsembleRegionKey([preferredRegions[i]]);
+        if (rk && !seenRegs.has(rk) && rk !== secondaryRegionKey) {
+          seenRegs.add(rk);
+          supplementalRegionKeys.push(rk);
+        }
+      }
+      if (supplementalRegionKeys.length < 2 && !seenRegs.has("seoul_all")) {
+        supplementalRegionKeys.push("seoul_all");
+      }
+    }
+
+    const [atomPool, secondaryEnsemble, supplementalEnsembles, pendingDeals, styleProfile, recentEventClusterIds] = await Promise.all([
       isV115
         ? Promise.resolve([])
         : loadVerifiedIssueAtoms(supabase, {
@@ -192,6 +210,21 @@ export async function POST(req: NextRequest) {
             strictRegion: true,
           }).catch(() => null)
         : Promise.resolve(null),
+      supplementalRegionKeys.length > 0
+        ? Promise.all(
+            supplementalRegionKeys.map((rk) =>
+              loadVerifiedMasterEnsemble(supabase, {
+                cadence,
+                regionKey: rk,
+                audienceRole: input.audienceRole,
+                toneStance: input.toneStance,
+                preferredPeriodKey: ensemble.periodKey,
+                strictPeriod: true,
+                strictRegion: true,
+              }).catch(() => null),
+            ),
+          )
+        : Promise.resolve([]),
       input.audienceRole !== "owner" && (!input.deals || input.deals.length === 0)
         ? loadPendingBridgeDealsForBroker(supabase, {
             userId: auth.user?.id ?? null,
@@ -206,6 +239,10 @@ export async function POST(req: NextRequest) {
         ? loadBrokerRecentEventClusterIds(supabase, [auth.user.id], 3).catch(() => [])
         : Promise.resolve([]),
     ]);
+
+    const supplementalUnitIssuesSnapshots = supplementalEnsembles
+      .flatMap((e) => (e && Array.isArray(e.unitIssuesSnapshot) ? e.unitIssuesSnapshot : []))
+      .filter((u) => Boolean(u?.v115));
 
     const effectiveDeals =
       input.audienceRole === "owner"
@@ -226,6 +263,9 @@ export async function POST(req: NextRequest) {
       isXlarge: input.isXlarge,
       secondaryGroundingContext: secondaryEnsemble?.groundingContext,
       secondaryUnitIssuesSnapshot: secondaryEnsemble?.unitIssuesSnapshot,
+      ...(supplementalUnitIssuesSnapshots.length > 0
+        ? { supplementalUnitIssuesSnapshots }
+        : {}),
       styleProfile,
       recentEventClusterIds,
     });

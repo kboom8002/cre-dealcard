@@ -1,7 +1,10 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 import { isRealProductionRuntime } from "@/lib/env";
+import { createModuleLogger } from "@/lib/logger";
 import { assertPublishable } from "@/lib/legal/publish-gate";
+
+const log = createModuleLogger("workspace-summary-upsert");
 import { validateBlindPoints } from "@/lib/deal-card/blind-guard";
 import { validateBlindPriceBand } from "@/lib/deal-card/price-band";
 import { evaluateDealCardPublishContent } from "@/lib/deal-card/publish-content-gate";
@@ -247,6 +250,12 @@ export async function handlePatchWorkspaceUpsert(
   if ((card4.priceBand && card4.priceBand.trim().length > 0) || isExplicitPublish) {
     const bandCheck = validateBlindPriceBand(card4.priceBand);
     if (!bandCheck.valid) {
+      log.warn("[workspace/summary] dealcard 422 rejected", {
+        code: "BLIND_PRICE_BAND_INVALID",
+        isExplicitPublish,
+        violationCount: 1,
+        violationKinds: ["price_band"],
+      });
       return NextResponse.json(
         {
           ok: false,
@@ -269,6 +278,12 @@ export async function handlePatchWorkspaceUpsert(
     { region: card4.region, assetType: card4.use }
   );
   if (!blindCheck.isValid) {
+    log.warn("[workspace/summary] dealcard 422 rejected", {
+      code: "BLIND_POINTS_INVALID",
+      isExplicitPublish,
+      violationCount: blindCheck.violations.length,
+      violationKinds: Array.from(new Set(blindCheck.violations.map((v) => v.severity || "error"))),
+    });
     return NextResponse.json(
       {
         ok: false,
@@ -316,6 +331,12 @@ export async function handlePatchWorkspaceUpsert(
   if (isExplicitPublish) {
     const contentGate = evaluateDealCardPublishContent(outCard4);
     if (!contentGate.ok) {
+      log.warn("[workspace/summary] dealcard 422 rejected", {
+        code: contentGate.code,
+        isExplicitPublish,
+        violationCount: contentGate.violations?.length ?? 1,
+        violationKinds: ["publish_content_gate"],
+      });
       return NextResponse.json(
         {
           ok: false,
@@ -333,6 +354,12 @@ export async function handlePatchWorkspaceUpsert(
       brokerMetaOverride: brokerProfileMeta,
     });
     if (!gate.ok) {
+      log.warn("[workspace/summary] dealcard 422 rejected", {
+        code: gate.code,
+        isExplicitPublish,
+        violationCount: gate.missingFields?.length ?? 1,
+        violationKinds: gate.missingFields ?? ["statutory_gate"],
+      });
       return NextResponse.json(
         {
           ok: false,

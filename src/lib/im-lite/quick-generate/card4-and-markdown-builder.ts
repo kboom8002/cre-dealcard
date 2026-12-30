@@ -58,6 +58,16 @@ export function computeCanonicalLandPricePerPyeongManwon(params: {
   return Math.round(pricePerPyeongLandWon / 10000);
 }
 
+function formatCompPriceKoConstitution(manwon: number): string {
+  const v = Math.round(manwon);
+  if (!Number.isFinite(v) || v <= 0) return '금액 미기재';
+  if (v < 10_000) return `${v.toLocaleString('ko-KR')}만 원`;
+  const eok = Math.floor(v / 10_000);
+  const rem = v % 10_000;
+  if (rem === 0) return `${eok.toLocaleString('ko-KR')}억 원`;
+  return `${eok.toLocaleString('ko-KR')}억 ${rem.toLocaleString('ko-KR')}만 원`;
+}
+
 function formatDepositManwonKoShort(manwon: number): string {
   const v = Math.round(manwon);
   if (!Number.isFinite(v) || v <= 0) return '';
@@ -531,7 +541,15 @@ export function buildInitialCard4AndSizeSignal(params: {
     ? `토지 ${effectiveLandSqm.toLocaleString()}㎡ (${roundedLandPyeong.toLocaleString('ko-KR')}평)`
     : `연면적 ${effectiveGfaSqm.toLocaleString()}㎡ (${roundedGfaPyeong.toLocaleString('ko-KR')}평)`;
 
-  const canonicalUse = canonicalSummary.use || '근린생활시설';
+  const isOwnerPostureForCard4 =
+    posture === 'owner_occupied' || posture === 'owner_occupier' || String(card4Posture) === 'owner_occupied';
+  const rawCanonicalFallback = isOwnerPostureForCard4 ? '사옥형 빌딩' : '근린생활시설';
+  const canonicalUse =
+    isOwnerPostureForCard4 &&
+    (!rawMainPurposeInput || isGenericAssetUse(rawMainPurposeInput)) &&
+    (!canonicalSummary.use || isGenericAssetUse(canonicalSummary.use))
+      ? '사옥형 빌딩'
+      : canonicalSummary.use || rawCanonicalFallback;
   const card4Area =
     canonicalSummary.areaLabel ||
     (useLandPrioritySizeSignal && roundedLandPyeong > 0
@@ -765,7 +783,23 @@ export function buildSsotSummaryAndPptxSections(params: {
     official_land_price_per_sqm: effectiveOfficialLandPriceWonSqm,
     ...(resolvedParcels ? { parcels: resolvedParcels } : {}),
     vacancy_pct: vacancyPct,
-    vacancy_signal: vacancyPct === 0 ? '만실' : `공실률 ${vacancyPct}%`,
+    vacancy_signal: (() => {
+      const confirmedLeaseRowCount = mappedFloorLeases.filter((fl: any) => {
+        const st = String(fl?.status ?? '').trim().toLowerCase();
+        const ls = String(fl?.lease_state ?? '').trim();
+        if (st === 'unconfirmed' || ls === '미확인') return false;
+        return st === 'occupied' || st === 'jeonse' || st === 'owner' || st === 'vacant' || /^(?:임대중|전세|자가|공실)/.test(ls);
+      }).length;
+      if (mappedFloorLeases.length === 0 || confirmedLeaseRowCount === 0) {
+        const isOwnerLocal =
+          legacyPosture === 'owner_occupier' || legacyPosture === 'owner_occupied';
+        if (isOwnerLocal && /명도/.test(String(handoverNote || ''))) {
+          return '전층 명도 예정 · 임대차 미확인';
+        }
+        return '임대 현황 확인 필요';
+      }
+      return vacancyPct === 0 ? '만실' : `공실률 ${vacancyPct}%`;
+    })(),
     cap_rate_pct: capRatePct,
     gross_yield_pct: grossYieldPct,
     handover_note: handoverNote || undefined,
@@ -963,7 +997,12 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 총 보증금 | ${effectiveDepositManwon.toLocaleString()}만원 | 인수 보증금 합계 |`,
         `| 실투자금 (보증금 차감) | ${Math.max(0, priceNum - effectiveDepositManwon).toLocaleString()}만원 | 레버리지 전 기준 |`,
         `| 월 임대수익 / 연 임대수익 | 월 ${effectiveMonthlyRentManwon.toLocaleString()}만원 / 연 ${(effectiveMonthlyRentManwon * 12).toLocaleString()}만원 | 관리비 별도 |`,
-        `| 실투자 수익률 / 총수익률 | ${grossYieldPct.toFixed(2)}% / ${(facts.valuation.grossYieldOnPricePct ?? (priceNum > 0 ? ((effectiveMonthlyRentManwon * 12) / priceNum) * 100 : 0)).toFixed(2)}% | 보증금 차감 실투자금 기준 · 매매 희망가 기준 |`,
+        `| 실투자 수익률 / 총수익률 | ${
+          (legacyPosture === 'owner_occupier' || legacyPosture === 'owner_occupied') &&
+          effectiveMonthlyRentManwon === 0
+            ? '산출 대기 (전층 명도 사옥) | 임대수익 미발생 · 실사용 사옥'
+            : `${grossYieldPct.toFixed(2)}% / ${(facts.valuation.grossYieldOnPricePct ?? (priceNum > 0 ? ((effectiveMonthlyRentManwon * 12) / priceNum) * 100 : 0)).toFixed(2)}% | 보증금 차감 실투자금 기준 · 매매 희망가 기준`
+        } |`,
         `| 대지 평당가 / 연면적 평당가 | 평당 ${Math.round(facts.transaction.pricePerPyeongLandWon / 10000).toLocaleString()}만원 / 평당 ${Math.round(facts.transaction.pricePerPyeongGfaWon / 10000).toLocaleString()}만원 | 대지 ${cleanLandPyDisplay}평 기준 |`,
       ].filter(Boolean).join('\n'),
     },
@@ -986,9 +1025,7 @@ export function buildSsotSummaryAndPptxSections(params: {
                 `|---|---|---|---|---|`,
                 ...liveDbComps.map(
                   (c) =>
-                    `| 국토부 실거래 | ${c.location} | ${c.dealDate} | ${c.buildingUse} | ${(
-                      Math.round((c.transactionPriceManwon / 10_000) * 100) / 100
-                    ).toLocaleString()}억${
+                    `| 국토부 실거래 | ${c.location} | ${c.dealDate} | ${c.buildingUse} | ${formatCompPriceKoConstitution(c.transactionPriceManwon)}${
                       c.landPerPyManwon && c.landPerPyManwon > 0
                         ? ` (토지 ${c.landPerPyManwon.toLocaleString()}만원/평)`
                         : c.gfaPerPyManwon > 0
@@ -1016,7 +1053,16 @@ export function buildSsotSummaryAndPptxSections(params: {
       section_type: 'risk_check',
       title: '거래 조건 및 실사 체크포인트',
       markdown: [
-        `- **명도 및 인도 조건**: ${handoverNote || '현 임대차 승계 또는 잔금 일정 협의 가능'}`,
+        `- **명도 및 인도 조건**: ${
+          handoverNote ||
+          ((legacyPosture === 'owner_occupier' || legacyPosture === 'owner_occupied') &&
+          !mappedFloorLeases.some((fl: any) => {
+            const st = String(fl?.status ?? '').trim().toLowerCase();
+            return st === 'occupied' || st === 'jeonse';
+          })
+            ? '전 층 명도 및 사옥 입주 일정 협의'
+            : '현 임대차 승계 또는 잔금 일정 협의 가능')
+        }`,
         `- **공적장부 정합성**: ${
           body.ledgerApplied === true && !body.ledgerConflictCandidate
             ? '건축물대장 및 토지이용계획확인원 기준 면적·용도지역 정합 확인 완료'

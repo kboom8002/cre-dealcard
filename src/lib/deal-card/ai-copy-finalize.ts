@@ -47,7 +47,7 @@ export interface FinalizeDealCardCopyLineResult {
 }
 
 const DISALLOWED_GENERIC_FILLER_RE =
-  /^(?:역세권\s*접근성?|역세권,?\s*역세권(?:\s*접근성?)?|빌딩\s*매입\s*기회|근생\s*꼬마빌딩|근린생활시설|근생빌딩|꼬마빌딩|사옥형\s*빌딩|소형\s*빌딩|매물\s*매입\s*협의|매입\s*조건\s*협의(?:\s*기회)?|근린생활시설\s*활용\s*가능|(?:근린생활시설|업무시설|근생빌딩|꼬마빌딩)\s*용도\s*활용\s*가능)$/;
+  /^(?:역세권\s*접근성?|역세권,?\s*역세권(?:\s*접근성?)?|빌딩\s*매입\s*기회|근생\s*꼬마빌딩|근린생활시설|근생빌딩|꼬마빌딩|사옥형\s*빌딩|소형\s*빌딩|매물\s*매입\s*협의|매입\s*조건\s*협의(?:\s*기회)?|근린생활시설\s*활용\s*가능|(?:근린생활시설|업무시설|근생빌딩|꼬마빌딩)\s*용도\s*활용\s*가능|(?:[가-힣0-9]{1,8}(?:시|도|구|군|동(?:\d+가)?|읍|면|리|\d+가)\s*)+(?:인근|일대|소재|위치))$/;
 
 /**
  * 결정적 후처리: 근거 숫자 검증 → 블라인드 → 연도/임차인/과장 정제 → 칩 중복 제거 → 글자수 교정 → 실격 필터.
@@ -415,6 +415,20 @@ export function finalizeDealCardCopyLine(
 
   if (!isCompleteDealCardLine(safe, lineBudget)) {
     return { line: '', strippedNumbers: stripped, wasRepaired };
+  }
+
+  // 조건부/기대 수익률만 원문에 있을 때 무수식어 "연 X%" 확정 주장 차단 (도메인 헌법 §2)
+  const hasConditionalYieldOnly =
+    /(?:만실\s*시[^\n]{0,12}수익률|기대\s*수익률|예상\s*수익률)/.test(opts.factContext) &&
+    !/(?<!기대\s*)(?<!예상\s*)(?<!만실\s*시\s*)(?:실투자\s*수익률|현행\s*수익률|확정\s*수익률)/.test(
+      opts.factContext,
+    );
+  if (
+    hasConditionalYieldOnly &&
+    /(?:연\s*)?\d+(?:\.\d+)?\s*%/.test(safe) &&
+    !/(?:만실\s*시|기대|예상)/.test(safe)
+  ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
   }
 
   if (

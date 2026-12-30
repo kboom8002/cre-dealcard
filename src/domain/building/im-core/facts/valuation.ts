@@ -98,7 +98,12 @@ export function extractValuationFacts(
   const overrideCoCPct = finiteValOrNull(ssotOverrides?.cashOnCashPct);
   let cashOnCashPct: number | undefined =
     overrideCoCPct != null ? Math.round(overrideCoCPct * 100) / 100 : undefined;
-  if (cashOnCashPct === undefined && expectedLoanKrw && expectedLoanKrw > 0) {
+  if (
+    cashOnCashPct === undefined &&
+    netAnnualOperatingIncomeKrw > 0 &&
+    expectedLoanKrw &&
+    expectedLoanKrw > 0
+  ) {
     const annualInterestKrw = Math.round(expectedLoanKrw * (loanInterestRatePct / 100));
     const cashFlowAfterDebt = netAnnualOperatingIncomeKrw - annualInterestKrw;
     const equityKrw = Math.max(0, netInvestmentKrw - expectedLoanKrw);

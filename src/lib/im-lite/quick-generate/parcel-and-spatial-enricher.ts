@@ -22,30 +22,61 @@ export interface LiveDbCompItem {
   landPerPyManwon?: number;
 }
 
+export interface CompUnitPriceResult {
+  distance: string;
+  dealDate: string;
+  buildingUse: string;
+  pricePerPyeongLandWon: number;
+  pricePerPyeongGfaWon?: number;
+  comparisonDiffPct: number;
+}
+
+/**
+ * 국토부 실거래 소재지 중복 제거 ("강서구 마곡동 강서구 마곡동 7**" -> "강서구 마곡동 7**").
+ */
+export function formatDeduplicatedCompLocation(
+  district?: string | null,
+  dong?: string | null,
+  address?: string | null,
+  fallback = '인근',
+): string {
+  const dist = String(district ?? '').trim();
+  const dn = String(dong ?? '').trim();
+  const addr = String(address ?? '').trim();
+  if (!addr) {
+    return [dist, dn].filter(Boolean).join(' ').trim() || fallback;
+  }
+  const parts: string[] = [];
+  if (dist && !addr.includes(dist)) parts.push(dist);
+  if (dn && !addr.includes(dn)) parts.push(dn);
+  parts.push(addr);
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export function isComparablePriceInBand(
+  txManwon: number,
+  subjectAskingManwon: number,
+): boolean {
+  if (!Number.isFinite(txManwon) || txManwon <= 0) return false;
+  if (!Number.isFinite(subjectAskingManwon) || subjectAskingManwon < 100_000) {
+    return true;
+  }
+  const minThreshold = Math.max(30_000, Math.round(subjectAskingManwon * 0.15));
+  return txManwon >= minThreshold;
+}
+
 export interface ParcelAndSpatialEnrichmentResult {
   resolvedAllPnus: string[];
   effectiveLandSqm: number;
   effectiveOfficialLandPriceWonSqm: number;
   resolvedLandCategory: string;
   resolvedParcels: any;
-  defaultComps: Array<{
-    distance: string;
-    dealDate: string;
-    buildingUse: string;
-    pricePerPyeongLandWon: number;
-    comparisonDiffPct: number;
-  }>;
+  defaultComps: CompUnitPriceResult[];
   liveLocationPoi: Record<string, any> | null;
   liveLandUsePlan: Record<string, any> | null;
   liveBuildingRegister: Record<string, any> | null;
   liveDbComps: LiveDbCompItem[];
-  effectiveCompsForDoc: Array<{
-    distance: string;
-    dealDate: string;
-    buildingUse: string;
-    pricePerPyeongLandWon: number;
-    comparisonDiffPct: number;
-  }>;
+  effectiveCompsForDoc: CompUnitPriceResult[];
 }
 
 export async function enrichParcelsAndSpatialContext(params: {
@@ -362,16 +393,23 @@ export async function enrichParcelsAndSpatialContext(params: {
                   const { data: compRows } = await q;
                   if (Array.isArray(compRows) && compRows.length > 0) {
                     liveDbComps = compRows
-                      .filter((r: any) => Number(r?.transaction_price) > 0)
+                      .filter((r: any) => {
+                        const txPrice = Number(r?.transaction_price);
+                        if (!Number.isFinite(txPrice) || txPrice <= 0) return false;
+                        return isComparablePriceInBand(Math.round(txPrice / 10_000), priceNum);
+                      })
                       .slice(0, 3)
                       .map((r: any) => {
                         const txManwon = Math.round(Number(r.transaction_price) / 10_000);
                         const bldPy =
                           Number(r.building_area) > 0 ? m2ToPyeong(Number(r.building_area)) : 0;
                         return {
-                          location:
-                            [r.district, r.dong, r.address].filter(Boolean).join(' ').trim() ||
+                          location: formatDeduplicatedCompLocation(
+                            r.district,
+                            r.dong,
+                            r.address,
                             `${derivedRegion} 인근`,
+                          ),
                           dealDate: String(r.transaction_date || '-').slice(0, 10),
                           buildingUse: String(r.usage_type || '근린생활·업무시설'),
                           transactionPriceManwon: txManwon,
@@ -388,14 +426,22 @@ export async function enrichParcelsAndSpatialContext(params: {
                 );
                 const rtmsItems = await fetchComparableTransactions(resolvedPnu.slice(0, 5));
                 if (Array.isArray(rtmsItems) && rtmsItems.length > 0) {
-                  const sorted = [...rtmsItems].sort((a, b) => {
+                  const eligibleRtms = rtmsItems.filter((item) =>
+                    isComparablePriceInBand(Math.round(item.dealAmount / 10_000), priceNum),
+                  );
+                  const sorted = [...eligibleRtms].sort((a, b) => {
                     const aSameDong = dongHint && a.address.includes(dongHint) ? 0 : 1;
                     const bSameDong = dongHint && b.address.includes(dongHint) ? 0 : 1;
                     if (aSameDong !== bSameDong) return aSameDong - bSameDong;
                     return b.dealYear * 100 + b.dealMonth - (a.dealYear * 100 + a.dealMonth);
                   });
                   liveDbComps = sorted.slice(0, 3).map((item) => ({
-                    location: item.address || `${derivedRegion} 인근`,
+                    location: formatDeduplicatedCompLocation(
+                      undefined,
+                      undefined,
+                      item.address,
+                      `${derivedRegion} 인근`,
+                    ),
                     dealDate: `${item.dealYear}.${String(item.dealMonth).padStart(2, '0')}`,
                     buildingUse: item.buildingUse || '근린생활·업무시설',
                     transactionPriceManwon: Math.round(item.dealAmount / 10_000),
@@ -420,18 +466,19 @@ export async function enrichParcelsAndSpatialContext(params: {
     defaultComps.length > 0
       ? defaultComps
       : liveDbComps.map((c) => {
-          const refUnitWon =
-            (c.landPerPyManwon && c.landPerPyManwon > 0 ? c.landPerPyManwon : c.gfaPerPyManwon) *
-            10_000;
+          const hasLandUnit = Boolean(c.landPerPyManwon && c.landPerPyManwon > 0);
+          const landUnitWon = hasLandUnit ? c.landPerPyManwon! * 10_000 : 0;
+          const gfaUnitWon = c.gfaPerPyManwon > 0 ? c.gfaPerPyManwon * 10_000 : 0;
           const diffPct =
-            refUnitWon > 0 && subjectLandPricePerPyeongWon > 0 && c.landPerPyManwon
-              ? Math.round(((subjectLandPricePerPyeongWon - refUnitWon) / refUnitWon) * 100)
+            hasLandUnit && subjectLandPricePerPyeongWon > 0
+              ? Math.round(((subjectLandPricePerPyeongWon - landUnitWon) / landUnitWon) * 100)
               : 0;
           return {
             distance: c.location,
             dealDate: c.dealDate,
             buildingUse: c.buildingUse,
-            pricePerPyeongLandWon: refUnitWon,
+            pricePerPyeongLandWon: landUnitWon,
+            ...(gfaUnitWon > 0 ? { pricePerPyeongGfaWon: gfaUnitWon } : {}),
             comparisonDiffPct: diffPct,
           };
         });

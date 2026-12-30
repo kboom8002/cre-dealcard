@@ -66,6 +66,7 @@ import {
   type UnconvertedMemoItem,
 } from "@/lib/deal-card/memo-pairing";
 import { cleanBlindPoints, validateBlindPoints } from "@/lib/deal-card/blind-guard";
+import { validateBlindPriceBand } from "@/lib/deal-card/price-band";
 const ConfirmDeleteModal = dynamic(
   () =>
     import("@/components/workspace/ConfirmDeleteModal").then(
@@ -1717,6 +1718,36 @@ function DealCardsWorkspaceInner() {
         !payloadCard4.priceBand?.trim()
       ) {
         return { version: payloadCard4.card4_version ?? 1 };
+      }
+
+      // 클라이언트 사전 검증: 단일 가격/식별자 위반 상태에서 백그라운드 자동 저장 422 폭주 방지
+      if (payloadCard4.priceBand?.trim()) {
+        const preBandCheck = validateBlindPriceBand(payloadCard4.priceBand);
+        if (!preBandCheck.valid) {
+          throw Object.assign(
+            new Error(preBandCheck.reason || "블라인드 가격 구간 형식을 확인해 주세요."),
+            { status: 422, code: "BLIND_PRICE_BAND_INVALID", skippedNetwork: true }
+          );
+        }
+      }
+      const preBlindCheck = validateBlindPoints(
+        [
+          ...(Array.isArray(payloadCard4.points) ? payloadCard4.points : []),
+          payloadCard4.region || "",
+          payloadCard4.use || "",
+          payloadCard4.headline || "",
+          payloadCard4.area || "",
+        ],
+        { region: payloadCard4.region, assetType: payloadCard4.use }
+      );
+      if (!preBlindCheck.isValid) {
+        throw Object.assign(
+          new Error(
+            preBlindCheck.violations[0]?.reason ||
+              "건물 위치가 드러날 수 있는 표현이 포함되어 있습니다."
+          ),
+          { status: 422, code: "BLIND_POINTS_INVALID", skippedNetwork: true }
+        );
       }
 
       const effectiveExpectedVersion =

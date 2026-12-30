@@ -195,7 +195,9 @@ async function querySubscribersPage(
         ? BASE_SELECT_COLUMNS
         : PRECUTOVER_SELECT_COLUMNS;
   const includeDeliveryColumn = tier === 'extended';
-  const fromFn = supabase.from as unknown as (table: string) => SubscribersQueryChain;
+  const fromFn = ((table: string) => supabase.from(table)) as unknown as (
+    table: string,
+  ) => SubscribersQueryChain;
   let query = fromFn('magazine_subscribers')
     .select(selectCols)
     .eq('status', 'active')
@@ -261,7 +263,9 @@ async function batchLoadBrokerIdentities(
   }
   if (uuids.size === 0 && slugs.size === 0) return map;
 
-  const fromFn = supabase.from as unknown as (table: string) => LookupQueryChain;
+  const fromFn = ((table: string) => supabase.from(table)) as unknown as (
+    table: string,
+  ) => LookupQueryChain;
   const bpRows: Array<Record<string, unknown>> = [];
 
   const fetchBpBy = async (col: 'user_id' | 'slug', vals: string[]) => {

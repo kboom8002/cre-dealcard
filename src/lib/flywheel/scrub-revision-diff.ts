@@ -274,7 +274,12 @@ export function extractWorkspaceItemSlots(
       : [];
     const evalRes = evaluateDealCardConfidence({
       headline,
-      price: typeof card4.price === "string" ? card4.price : String(draftPayload.priceBand ?? ""),
+      price:
+        typeof card4.priceBand === "string" && card4.priceBand.trim()
+          ? card4.priceBand
+          : typeof card4.price === "string" && card4.price.trim()
+            ? card4.price
+            : String(draftPayload.priceBand ?? ""),
       area: typeof card4.area === "string" ? card4.area : "",
       points,
     });

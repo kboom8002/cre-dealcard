@@ -134,10 +134,20 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   const facts: ExtractedMemoFacts = {};
 
   const yieldMatch = text.match(/(?:수익률|연\s*수익률|캡레이트|cap\s*rate)\s*[:：]?\s*(?:약\s*)?(\d+(?:\.\d+)?)\s*%/i);
-  if (yieldMatch) {
-    const val = parseFloat(yieldMatch[1]);
-    if (Number.isFinite(val) && val > 0 && val < 30) {
-      facts.yieldPct = Math.round(val * 10) / 10;
+  if (yieldMatch && yieldMatch.index !== undefined) {
+    const beforeWin = text.slice(Math.max(0, yieldMatch.index - 20), yieldMatch.index);
+    const afterWin = text.slice(
+      yieldMatch.index + yieldMatch[0].length,
+      yieldMatch.index + yieldMatch[0].length + 15
+    );
+    const isConditionalYield =
+      /(?:만실\s*시|기대|예상|추정|잠재|가정|목표)/.test(beforeWin) ||
+      /(?:이상\s*가능|가능|예정|전망|기대)/.test(afterWin);
+    if (!isConditionalYield) {
+      const val = parseFloat(yieldMatch[1]);
+      if (Number.isFinite(val) && val > 0 && val < 30) {
+        facts.yieldPct = Math.round(val * 10) / 10;
+      }
     }
   }
 
@@ -721,8 +731,8 @@ export function bandPublicSpecClauseForBlindCard(
       return `${normLabel}${particle ?? ""} ${eokStr}억원대`;
     },
   );
-  const depMatch = c.match(/(?:보증금|(?<![가-힣])보)\s*(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))(?!(?:\s*원)?\s*(?:대|이상|내외|수준|선))(?:\s*원)?/);
-  const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세|월)\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만))(?!(?:\s*[\d,]*\s*(?:천|만)|\s*(?:원)?\s*(?:원?대|이상|내외|수준|선)))(?:\s*원)?/);
+  const depMatch = c.match(/(?:보증금|(?<![가-힣])보)\s*(?:(?:약|총|합계)\s*)?(\d[\d,.\s]*(?:억(?:\s*[\d,.]+\s*(?:천만?|만))?|천만?|만))(?!(?:\s*원)?\s*(?:대|이상|내외|수준|선))(?:\s*원)?/);
+  const rentMatch = c.match(/(?:계약\s*월세|월\s*임대료|월세|월)\s*(?:(?:약|총|합계)\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만))(?!(?:\s*[\d,]*\s*(?:천|만)|\s*(?:원)?\s*(?:원?대|이상|내외|수준|선)))(?:\s*원)?/);
   if (depMatch && rentMatch) {
     if (opts?.isCaGatedPrimeAsset) {
       return "다수 승강기 완비·임대차 만기 확인";
@@ -1467,6 +1477,7 @@ export function parseMemoIntoCard4(
       !/^승강기\s*(?:[:：]?\s*)?없음(?:\s*\(0대\))?$/.test(repaired) &&
       !/^(?:월\s*)?관리비(?:\s*수입)?\s*[:：]?\s*[\d,.]+\s*만(?:\s*원)?(?:대)?$/.test(repaired) &&
       !/^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?)(?:\s+[가-힣0-9]{2,8}(?:시|구|군|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?$/.test(repaired) &&
+      !/^(?:[가-힣0-9]{1,8}(?:시|도|구|군|동(?:\d+가)?|읍|면|리|\d+가)\s*)+(?:인근|일대|소재|위치)$/.test(repaired) &&
       repaired !== region &&
       repaired !== use &&
       !candidatePoints.includes(repaired)

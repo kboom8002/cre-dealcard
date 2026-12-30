@@ -737,6 +737,10 @@ export async function POST(req: NextRequest) {
     updatedAt: nowIso,
     updatedAtIso: nowIso,
     investmentPosture: imPosture,
+    ...(imPosture === "owner_occupied" &&
+    !/근린생활시설|근생/.test(String(card4.use || ""))
+      ? { mainPurpose: "업무시설" }
+      : {}),
     gfaSqm: gfaSqmNum > 0 ? String(gfaSqmNum) : "",
     landAreaSqm: landAreaSqmNum > 0 ? String(landAreaSqmNum) : "",
     zoning: zoningStr,
@@ -790,6 +794,12 @@ export async function POST(req: NextRequest) {
       }
       if (/잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(memoText) && !hasLeasedOrJeonse) {
         return "잔금 시 전 층 명도";
+      }
+      if (/(?:전체|전\s*층)\s*(?:명도|인도)\s*예정/.test(memoText) && !hasLeasedOrJeonse) {
+        return "전 층 명도 예정";
+      }
+      if (/(?:전체|전\s*층)\s*(?:명도|인도)\s*(?:가능|조건|협의)/.test(memoText) && !hasLeasedOrJeonse) {
+        return "전 층 명도 협의 조건";
       }
       if (hasLeasedOrJeonse && ownerRows.length > 0) {
         const leasedFloors = rentRollScaffold

@@ -720,7 +720,23 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     ...(params.closingLine ? { closing_line: params.closingLine } : {}),
     vacancy_pct: vacancyRatePct,
     vacancy_rate_pct: vacancyRatePct,
-    vacancy_signal: vacancyRatePct === 0 ? '만실' : `공실률 ${vacancyRatePct}%`,
+    vacancy_signal: (() => {
+      const confirmedLeaseRowCount = mappedFloorLeases.filter((fl: any) => {
+        const st = String(fl?.status ?? '').trim().toLowerCase();
+        const ls = String(fl?.lease_state ?? '').trim();
+        if (st === 'unconfirmed' || ls === '미확인') return false;
+        return st === 'occupied' || st === 'jeonse' || st === 'owner' || st === 'vacant' || /^(?:임대중|전세|자가|공실)/.test(ls);
+      }).length;
+      if (mappedFloorLeases.length === 0 || confirmedLeaseRowCount === 0) {
+        const isOwnerLocal =
+          params.posture === 'owner_occupier' || params.posture === 'owner_occupied';
+        if (isOwnerLocal && /명도/.test(String(params.handoverNote || ''))) {
+          return '전층 명도 예정 · 임대차 미확인';
+        }
+        return '임대 현황 확인 필요';
+      }
+      return vacancyRatePct === 0 ? '만실' : `공실률 ${vacancyRatePct}%`;
+    })(),
     cap_rate_pct: basicImDoc.facts.valuation.capRatePct,
     gross_yield_pct: basicImDoc.facts.valuation.grossYieldPct,
     ...(explicitNoiKrw > 0
@@ -837,7 +853,12 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 총 보증금 | ${totalDepositManwon.toLocaleString()}만원 | 인수 보증금 합계 |`,
         `| 실투자금 (보증금 차감) | ${Math.max(0, params.askingPriceManwon - totalDepositManwon).toLocaleString()}만원 | 레버리지 전 기준 |`,
         `| 월 임대수익 / 연 임대수익 | 월 ${totalRentManwon.toLocaleString()}만원 / 연 ${(totalRentManwon * 12).toLocaleString()}만원 | 관리비 별도 |`,
-        `| 임대수익률 / 자본환원율(Cap Rate) | 연 ${basicImDoc.facts.valuation.grossYieldPct.toFixed(2)}% / Cap Rate ${basicImDoc.facts.valuation.capRatePct.toFixed(2)}% | 보증금 차감 총수익률 · NOI 기준 |`,
+        `| 실투자 수익률 / 총수익률 | ${
+          (params.posture === 'owner_occupier' || params.posture === 'owner_occupied') &&
+          totalRentManwon === 0
+            ? '산출 대기 (전층 명도 사옥) | 임대수익 미발생 · 실사용 사옥'
+            : `연 ${basicImDoc.facts.valuation.grossYieldPct.toFixed(2)}% / Cap Rate ${basicImDoc.facts.valuation.capRatePct.toFixed(2)}% | 보증금 차감 총수익률 · NOI 기준`
+        } |`,
       ].join('\n'),
     },
     {
@@ -862,7 +883,16 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
       section_type: 'risk_check',
       title: '거래 조건 및 실사 체크포인트',
       markdown: [
-        `- **명도 및 인도 조건**: ${params.handoverNote || '현 임대차 승계 또는 잔금 일정 협의 가능'}`,
+        `- **명도 및 인도 조건**: ${
+          params.handoverNote ||
+          ((params.posture === 'owner_occupier' || params.posture === 'owner_occupied') &&
+          !mappedFloorLeases.some((fl: any) => {
+            const st = String(fl?.status ?? '').trim().toLowerCase();
+            return st === 'occupied' || st === 'jeonse';
+          })
+            ? '전 층 명도 및 사옥 입주 일정 협의'
+            : '현 임대차 승계 또는 잔금 일정 협의 가능')
+        }`,
         `- **공적장부 정합성**: ${
           params.ledgerApplied === true
             ? '건축물대장 및 토지이용계획확인원 기준 면적·용도지역 정합 확인 완료'

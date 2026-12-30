@@ -418,6 +418,30 @@ const GENERIC_BUILDING_TERMS = new Set([
   '해당',
   '본건',
   '법인',
+  // 일반 업무·연구·권역 수식어 ("마곡 R&D단지 빌딩", "마곡 연구용 사옥" 오탐 방지)
+  '마곡',
+  '마곡동',
+  '가산',
+  '구로',
+  '상암',
+  'R&D',
+  'R&D단지',
+  '연구',
+  '연구용',
+  '연구시설',
+  '단지',
+  '산단',
+  '산업단지',
+  '예정',
+  '신규',
+  '자주식',
+  '기계식',
+  '자주식주차',
+  '기계식주차',
+  '옥외주차',
+  '옥내주차',
+  '연구사옥',
+  '연구빌딩',
   '본사',
   '기업',
   '자체',
@@ -994,6 +1018,11 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
     const hasSpace = Boolean(bMatch[3]);
     const suffix = bMatch[4];
     if (!isSafeBuildingPrefix(token2, hasSpace)) {
+      // "R&D단지 빌딩" splits at '&' into token2='D단지'; keep generic R&D complex allowed
+      const matchPrefix = text.slice(Math.max(0, bMatch.index - 4), bMatch.index + bMatch[0].length);
+      if (/R&D\s*단지\s*(?:빌딩|사옥|센터|타워)/i.test(matchPrefix)) {
+        continue;
+      }
       const fullWord =
         token1 && COMPOUND_FIRST_TOKEN_RE.test(token1)
           ? `${token1} ${token2}${bMatch[3]}${suffix}`
@@ -1122,7 +1151,7 @@ export function checkSensitivePoint(text: string, pointIndex: number): BlindViol
 }
 
 const LEASE_OR_NON_ASKING_PREFIX_RE =
-  /(?:보증금|(?<![가-힣])보|월세|(?<![가-힣])월|임대료|임대\s*수익|관리비|전세(?:금)?|융자|대출|평당|연\s*수익|수익률?|매출|감정(?:가)?|공시(?:지가)?|시세|약정|계약금|중도금|잔금)(?:은|는|이|가)?\s*[:：]?\s*$/;
+  /(?:보증금|(?<![가-힣])보|월세|(?<![가-힣])월|임대료|임대\s*수익|관리비|전세(?:금)?|융자|대출|평당|연\s*수익|수익률?|매출|감정(?:가)?|공시(?:지가)?|시세|약정|계약금|중도금|잔금)(?:은|는|이|가)?\s*[:：]?\s*(?:(?:약|총|합계|각|최소|최대)\s*)*$/;
 
 const LABELED_EXACT_ASKING_RE =
   /(?:매매\s*희망가|매각\s*희망가|총\s*매매가|매매가|매각가|매가|희망가|호가)\s*[:：]?\s*(?:약\s*)?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|억(?:\s*\d+(?:,\d{3})*\s*천|\s*\d+(?:,\d{3})*\s*만)?|천\s*만)(?:\s*원)?(?![~-]|(?:\s*(?:[~-]|대|이상|미만|부터|까지)))/g;
@@ -1414,8 +1443,10 @@ export function cleanBlindPoints(points: string[]): string[] {
     BUILDING_NAME_RE.lastIndex = 0;
     cleaned = cleaned.replace(
       BUILDING_NAME_RE,
-      (match, token1: string | undefined, token2: string, space: string, suffix: string) => {
+      (match, token1: string | undefined, token2: string, space: string, suffix: string, offset: number, source: string) => {
         if (isSafeBuildingPrefix(token2, Boolean(space))) return match;
+        const matchCtx = source.slice(Math.max(0, offset - 4), offset + match.length);
+        if (/R&D\s*단지\s*(?:빌딩|사옥|센터|타워)/i.test(matchCtx)) return match;
         if (token1 && COMPOUND_FIRST_TOKEN_RE.test(token1)) {
           return `OO${suffix}`;
         }

@@ -167,6 +167,27 @@ export function consolidateRegisterFloorsForRentRoll(
     }
 
     if (consolidated.length > 0) {
+      // 합필 의심 등으로 층별개요 API가 지하2층(B2) 이상을 주면서 지하1층(B1)을 누락한 경우 보완
+      const safeBelowCheck = Math.max(0, Math.min(10, Math.floor(floorsBelow || 0)));
+      if (safeBelowCheck >= 2) {
+        const presentKeys = new Set(consolidated.map((r) => r.floor.toUpperCase()));
+        for (let b = 1; b <= safeBelowCheck; b++) {
+          const bKey = `B${b}`;
+          if (!presentKeys.has(bKey)) {
+            consolidated.push({
+              id: `scaffold-${bKey.toLowerCase()}`,
+              floor: bKey,
+              unit: defaultUnitForFloor(bKey),
+              use: "업무시설",
+              depositManwon: 0,
+              monthlyRentManwon: 0,
+              maintenanceManwon: 0,
+              leaseExpiry: "",
+              status: "unconfirmed",
+            });
+          }
+        }
+      }
       return consolidated.sort((a, b) => rankFloorTopDown(b.floor) - rankFloorTopDown(a.floor));
     }
   }
