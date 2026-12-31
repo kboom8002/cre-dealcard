@@ -107,6 +107,7 @@ import {
   hydrateItem,
   isSampleDealCardItem,
   runHybridMemoGenerationApi,
+  runHybridMemoGenerationWithMeta,
   type BrokerProfileSummary,
   type BuildingListItem,
   hasCustomerVisibleCard4Diff,
@@ -2774,7 +2775,7 @@ function DealCardsWorkspaceInner() {
         if (!rawText) return;
         setIsGeneratingFromMemo(true);
         try {
-          const generatedCard4 = await runHybridMemoGenerationApi(rawText, EMPTY_CARD4);
+          const { card4: generatedCard4, source: genSource } = await runHybridMemoGenerationWithMeta(rawText, EMPTY_CARD4);
           const newId = `bld-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
           const cardWithMeta: Card4Data = {
             ...generatedCard4,
@@ -2876,11 +2877,19 @@ function DealCardsWorkspaceInner() {
               .querySelector('[data-testid="dealcard-card4-stage"]')
               ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
           }, 60);
-          showUndoToast({
-            message: "메모에서 딜카드를 생성했어요! 아래 항목을 확인하고 다듬어 보세요.",
-            variant: "success",
-            durationMs: 2500,
-          });
+          if (genSource === "fallback") {
+            showUndoToast({
+              message: "AI 추천이 지연되어 메모 요약으로 먼저 채웠어요. 아래 [AI로 6개 추천]으로 다시 다듬어 보세요.",
+              variant: "warning",
+              durationMs: 4000,
+            });
+          } else {
+            showUndoToast({
+              message: "메모에서 딜카드를 생성했어요! 아래 항목을 확인하고 다듬어 보세요.",
+              variant: "success",
+              durationMs: 2500,
+            });
+          }
         } finally {
           setIsGeneratingFromMemo(false);
         }
@@ -2903,7 +2912,7 @@ function DealCardsWorkspaceInner() {
       setIsGeneratingFromMemo(true);
       try {
         const baseForParse = EMPTY_CARD4;
-        const rawGenerated = await runHybridMemoGenerationApi(rawText, baseForParse);
+        const { card4: rawGenerated, source: genSource } = await runHybridMemoGenerationWithMeta(rawText, baseForParse);
         const hasManualPriceToKeep = Boolean(
           !wasAwaiting &&
             prevCard4Snapshot.priceBand?.trim() &&
@@ -3054,7 +3063,13 @@ function DealCardsWorkspaceInner() {
             ?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
         }, 60);
 
-        if (wasAwaiting) {
+        if (genSource === "fallback") {
+          showUndoToast({
+            message: "AI 추천이 지연되어 메모 요약으로 먼저 채웠어요. 아래 [AI로 6개 추천]으로 다시 다듬어 보세요.",
+            variant: "warning",
+            durationMs: 4000,
+          });
+        } else if (wasAwaiting) {
           showUndoToast({
             message: "메모에서 딜카드를 생성했어요! 아래 항목을 확인하고 다듬어 보세요.",
             variant: "success",

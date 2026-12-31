@@ -36,6 +36,8 @@ export const dealCardAiCopyRequestSchema = z.object({
   currentPoints: z.array(z.string().trim().max(120)).max(5).optional().default([]),
   avoidPoints: z.array(z.string().trim().max(100)).max(12).optional().default([]),
   candidateCount: z.number().int().min(3).max(8).optional().default(6),
+  /** 메모 최초 생성 여부: true면 파서 초안을 앵커링/회피 목록에 넣지 않음 */
+  isInitialGeneration: z.boolean().optional().default(false),
   /** 중개인 전용 비공개 지번/도로명 조회 문자열 — 공공데이터 보강에만 사용되며 고객 공개 카드에 저장되지 않음 */
   privateAddressQuery: z.string().trim().max(200).optional(),
   facts: z
@@ -62,9 +64,19 @@ export const dealCardAiCopyRequestSchema = z.object({
       anchorCategory: z.string().trim().max(300).optional(),
       totalMonthlyRentManwon: z.number().positive().optional(),
       totalMonthlyRentBand: z.string().trim().max(120).optional(),
+      estimatedDepositManwon: z.number().positive().optional(),
+      depositSummaryLabel: z.string().trim().max(160).optional(),
+      estimatedMonthlyMgmtFeeManwon: z.number().positive().optional(),
       farPotential: z.string().trim().max(300).optional(),
       landUnitPriceHint: z.string().trim().max(300).optional(),
-      memoSummary: z.string().trim().max(800).optional(),
+      conditionalYieldHint: z.string().trim().max(200).optional(),
+      multiStationHint: z.string().trim().max(200).optional(),
+      developmentCatalyst: z.string().trim().max(200).optional(),
+      priceCompetitiveness: z.string().trim().max(200).optional(),
+      buildingConditionHint: z.string().trim().max(200).optional(),
+      usageSuitabilityHint: z.string().trim().max(200).optional(),
+      catchmentDemandHint: z.string().trim().max(200).optional(),
+      memoSummary: z.string().trim().max(1600).optional(),
     })
     .optional(),
 });
@@ -93,6 +105,7 @@ export interface DealCardAiCopyResponse {
     headline?: string;
     points?: [string, string, string];
     pointCandidates?: DealCardPointCandidate[];
+    pointProvenance?: ['public' | 'broker' | 'ai', 'public' | 'broker' | 'ai', 'public' | 'broker' | 'ai'];
   };
   enrichedMeta?: {
     matched: boolean;

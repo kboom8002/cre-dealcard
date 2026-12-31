@@ -118,6 +118,14 @@ export function finalizeDealCardCopyLine(
     isCaGatedPrimeAsset: Boolean(opts.isCaGatedPrimeAsset),
     isDevSite,
   });
+  // 신축부지(value_add)에서는 구옥의 단기 임시 월세를 장점 3줄에 노출하지 않는다 (저수익 역산 방지)
+  if (
+    isDevSite &&
+    !opts.isHeadline &&
+    /(?:계약\s*월세|월\s*임대료|월세\s*합계|단기\s*(?:임시\s*)?임대|임시\s*임대)/.test(line)
+  ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
   // Policy 1-A + 3/3 한국 CRE 합의 표준:
   // - 구/권역 단위 블라인드(isGuOrZoneLevel/isLargeTrophyOffice)이거나 원문(factContext)에 없는 역명(예: 서교동에서 LLM이 임의 추론한 망원역)은 제거
   // - 동 단위 공개 카드이면서 원문 메모에 역명(예: '당산역 도보 4분', '강남역 도보 6분')이 명시된 경우에는 역명과 도보 분을 보존
@@ -460,6 +468,14 @@ export function isPointRedundantWithHeadline(headline: string, pointText: string
 
   const hCompact = h.replace(/\s+/g, '');
   const pCompact = p.replace(/\s+/g, '');
+  // 제목과 장점이 동일한 월세 밴드(예: '800만원대')를 중복 노출하고 다른 핵심 정보가 없으면 후순위화
+  const hRentBand = h.match(/([\d,]+(?:만원대|억원대))/)?.[1]?.replace(/,/g, '');
+  const pRentBand = p.match(/([\d,]+(?:만원대|억원대))/)?.[1]?.replace(/,/g, '');
+  const addsNonRentSubstance =
+    /(?:공실|메디컬|은행|명도|입주|코너|역세권|도보|주차|리모델링)/.test(p);
+  if (hRentBand && pRentBand && hRentBand === pRentBand && !addsNonRentSubstance) {
+    return true;
+  }
   // 제목에 이미 '전층 명도'나 '<역명> 도보 <N>분'이 있을 때 동일 구절로 시작하는 중복 포인트 차단
   if (hCompact.includes('전층명도') && pCompact.includes('전층명도')) {
     return true;
@@ -535,12 +551,18 @@ export function selectNonRedundantDealCardPoints<
   const scorePointSignal = (s: string): number => {
     let score = 0;
     if (/(?:월\s*[\d,]+(?:만원대|억원대)|임대료\s*[\d,]+(?:만원대|억원대)|용적률\s*\d+%)/.test(s)) {
-      score += 5;
+      score += 4;
+    }
+    if (/(?:플랫폼시티|GTX|도시개발|재개발|재건축|수혜|합리적\s*매입|가격\s*경쟁력|저평가)/.test(s)) {
+      score += 4;
+    }
+    if (/(?:주거지\s*인접|배후\s*수요|항아리\s*상권|근생\s*수요|기대수익률|전층\s*단독|더블역세권|지하철\s*[2-9]개역)/.test(s)) {
+      score += 4;
     }
     if (/(?:정방형|준공업|상업지역|준주거|공실|자주식\s*주차)/.test(s)) {
       score += 3;
     }
-    if (/(?:리모델링|외관\s*개선|로비\s*개선|주차\s*\d+대|기계식|메디컬|시중은행|은행|명도|코너|단독\s*사옥|수익\s*개선|임대\s*여력|역\s*도보\s*\d+분)/.test(s)) {
+    if (/(?:리모델링|외관\s*개선|로비\s*개선|주차\s*\d+대|기계식|메디컬|시중은행|은행|명도|코너|단독\s*사옥|수익\s*개선|임대\s*여력|역\s*도보\s*\d+분|관리\s*상태\s*양호|컨디션)/.test(s)) {
       score += 2;
     }
     if (/(?:대중교통|지하철|업무권|출퇴근|방문객)\s*접근\s*편리/.test(s)) {
@@ -551,19 +573,23 @@ export function selectNonRedundantDealCardPoints<
     }
     return score;
   };
+  // Pass 1은 LLM이 지정한 preferredRec 순서를 그대로 존중하고, Pass 2(예비/폴백)만 균형 점수로 정렬한다.
+  const preferredIndices = candidatePool
+    .map((c, idx) => ({ c, idx }))
+    .filter(({ c }) => c.preferredRec)
+    .map(({ idx }) => idx);
   const orderedIndices = candidatePool
     .map((c, idx) => ({ c, idx }))
     .sort((a, b) => scorePointSignal(b.c.text) - scorePointSignal(a.c.text))
     .map((x) => x.idx);
 
-  // Pass 1: recommended + 축 비중복 + 제목 비중복 + 앞머리 입지 앵커·동일 월세 밴드·동일 구절·이중 '~편리' 비중복
-  for (const idx of orderedIndices) {
+  // Pass 1: recommended(LLM 원본 순서 유지) + 축 비중복 + 제목 비중복 + 앞머리 입지 앵커·동일 월세 밴드·동일 구절·이중 '~편리' 비중복
+  for (const idx of preferredIndices) {
     if (pickedIndices.length >= 3) break;
     const c = candidatePool[idx];
     const anchor = getOpeningAnchor(c.text);
     const rentKey = getRentBandKey(c.text);
     if (
-      c.preferredRec &&
       !pickedAxes.has(c.axis) &&
       (!anchor || !pickedAnchors.has(anchor)) &&
       (!rentKey || !pickedRentBands.has(rentKey)) &&

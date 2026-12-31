@@ -538,17 +538,24 @@ export function computeDealCardListTier(
   return it.status === "sent" ? 1 : 0;
 }
 
-export async function runHybridMemoGenerationApi(
+export interface HybridMemoGenerationResult {
+  card4: Card4Data;
+  source: "llm" | "fallback";
+  fallbackReason?: "timeout" | "http_error" | "network_error" | "llm_fallback";
+  warnings?: string[];
+}
+
+export async function runHybridMemoGenerationWithMeta(
   rawMemoText: string,
   baseCard4: Card4Data
-): Promise<Card4Data> {
+): Promise<HybridMemoGenerationResult> {
   const slotMapped = parseMemoIntoCard4(rawMemoText, baseCard4);
   const structuredFacts = extractMemoStructuredFacts(rawMemoText);
   const detectedAddressQuery = extractAddressQueryFromMemo(rawMemoText);
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 28_000);
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 14000);
     const res = await fetch("/api/broker/deal-card/ai-copy", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -560,8 +567,9 @@ export async function runHybridMemoGenerationApi(
         use: slotMapped.use,
         area: slotMapped.area || "",
         priceBand: slotMapped.priceBand,
-        currentHeadline: slotMapped.headline || "",
-        currentPoints: slotMapped.points,
+        isInitialGeneration: true,
+        currentHeadline: "",
+        currentPoints: [],
         ...(detectedAddressQuery ? { privateAddressQuery: detectedAddressQuery } : {}),
         facts: {
           ...structuredFacts,
@@ -570,117 +578,137 @@ export async function runHybridMemoGenerationApi(
         },
       }),
     });
-    clearTimeout(timeoutId);
 
-    if (res.ok) {
-      const aiJson = await res.json().catch(() => null);
-      if (aiJson?.ok && aiJson?.result) {
-        const enrichedMeta = aiJson.enrichedMeta as
-          | {
-              matched?: boolean;
-              regionDongLabel?: string;
-              mainUseLabel?: string;
-              landPyeong?: number;
-              gfaPyeong?: number;
-            }
-          | undefined;
+    if (!res.ok) {
+      return { card4: slotMapped, source: "fallback", fallbackReason: "http_error" };
+    }
 
-        const resolvedRegion =
-          slotMapped.region && slotMapped.region !== "서울 핵심 권역"
-            ? slotMapped.region
-            : enrichedMeta?.regionDongLabel || slotMapped.region;
-        const neutralPostureUse =
-          slotMapped.posture === "owner_occupied"
-            ? "사옥형 빌딩"
-            : slotMapped.posture === "value_add"
-              ? "상업용 빌딩"
-              : "임대형 빌딩";
-        const resolvedUse = slotMapped.use || neutralPostureUse;
-        const memoDefersAreaToLedger =
-          /(?:면적|대지|연면적)[^\n.]{0,12}(?:대장\s*확인|확인\s*요|미정|별도\s*문의)/.test(rawMemoText);
-        const resolvedGfaPyung = slotMapped.gfaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.gfaPyeong);
-        const resolvedLandPyung = slotMapped.landAreaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.landPyeong);
-        const resolvedArea =
-          slotMapped.area ||
-          (memoDefersAreaToLedger
-            ? ""
-            : slotMapped.posture === "value_add" && resolvedLandPyung
-              ? `토지면적 ${Math.round(resolvedLandPyung)}평`
-              : resolvedGfaPyung
-                ? `연면적 ${Math.round(resolvedGfaPyung)}평`
-                : resolvedLandPyung
-                  ? `토지면적 ${Math.round(resolvedLandPyung)}평`
-                  : slotMapped.area);
+    const aiJson = await res.json().catch(() => null);
+    if (aiJson?.ok && aiJson?.result) {
+      const enrichedMeta = aiJson.enrichedMeta as
+        | {
+            matched?: boolean;
+            regionDongLabel?: string;
+            mainUseLabel?: string;
+            landPyeong?: number;
+            gfaPyeong?: number;
+          }
+        | undefined;
 
-        const factContext = [
-          resolvedRegion,
-          resolvedUse,
-          resolvedArea,
-          slotMapped.priceBand,
-          structuredFacts.yieldPct ? `수익률 ${structuredFacts.yieldPct}%` : "",
-          structuredFacts.memoSummary,
-          cleanBlindPoints([rawMemoText])[0],
-          ...slotMapped.points,
-        ]
-          .filter(Boolean)
-          .join(" ");
+      const resolvedRegion =
+        slotMapped.region && slotMapped.region !== "서울 핵심 권역"
+          ? slotMapped.region
+          : enrichedMeta?.regionDongLabel || slotMapped.region;
+      const neutralPostureUse =
+        slotMapped.posture === "owner_occupied"
+          ? "사옥형 빌딩"
+          : slotMapped.posture === "value_add"
+            ? "상업용 빌딩"
+            : "임대형 빌딩";
+      const resolvedUse = slotMapped.use || neutralPostureUse;
+      const memoDefersAreaToLedger =
+        /(?:면적|대지|연면적)[^\n.]{0,12}(?:대장\s*확인|확인\s*요|미정|별도\s*문의)/.test(rawMemoText);
+      const resolvedGfaPyung = slotMapped.gfaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.gfaPyeong);
+      const resolvedLandPyung = slotMapped.landAreaPyung ?? (memoDefersAreaToLedger ? undefined : enrichedMeta?.landPyeong);
+      const resolvedArea =
+        slotMapped.area ||
+        (memoDefersAreaToLedger
+          ? ""
+          : slotMapped.posture === "value_add" && resolvedLandPyung
+            ? `토지면적 ${Math.round(resolvedLandPyung)}평`
+            : resolvedGfaPyung
+              ? `연면적 ${Math.round(resolvedGfaPyung)}평`
+              : resolvedLandPyung
+                ? `토지면적 ${Math.round(resolvedLandPyung)}평`
+                : slotMapped.area);
 
-        let nextPoints = slotMapped.points;
-        if (Array.isArray(aiJson.result.points) && aiJson.result.points.length >= 3) {
-          const serverPts = aiJson.result.points
-            .slice(0, 3)
-            .map((pt: string) => String(pt || "").trim());
-          if (serverPts.every((p: string) => p.length > 0 && isCompleteDealCardLine(p))) {
-            nextPoints = [serverPts[0], serverPts[1], serverPts[2]];
-          } else {
-            const sanitizedAiPts = serverPts.map((pt: string) => {
-              const grounded = stripUngroundedNumbers(pt, factContext).cleaned;
-              const masked = cleanBlindPoints([grounded])[0] || "";
-              return repairDealCardLine(masked);
-            });
-            nextPoints = repairDealCardPoints(sanitizedAiPts, {
-              fillEmpty: true,
-              fallbacks: slotMapped.points,
-            });
+      const factContext = [
+        resolvedRegion,
+        resolvedUse,
+        resolvedArea,
+        slotMapped.priceBand,
+        structuredFacts.yieldPct ? `수익률 ${structuredFacts.yieldPct}%` : "",
+        structuredFacts.memoSummary,
+        cleanBlindPoints([rawMemoText])[0],
+        ...slotMapped.points,
+      ]
+        .filter(Boolean)
+        .join(" ");
+
+      let nextPoints = slotMapped.points;
+      if (Array.isArray(aiJson.result.points) && aiJson.result.points.length >= 3) {
+        const serverPts = aiJson.result.points
+          .slice(0, 3)
+          .map((pt: string) => String(pt || "").trim());
+        if (serverPts.every((p: string) => p.length > 0 && isCompleteDealCardLine(p))) {
+          nextPoints = [serverPts[0], serverPts[1], serverPts[2]];
+        } else {
+          const sanitizedAiPts = serverPts.map((pt: string) => {
+            const grounded = stripUngroundedNumbers(pt, factContext).cleaned;
+            const masked = cleanBlindPoints([grounded])[0] || "";
+            return repairDealCardLine(masked);
+          });
+          nextPoints = repairDealCardPoints(sanitizedAiPts, {
+            fillEmpty: true,
+            fallbacks: slotMapped.points,
+          });
+        }
+      }
+
+      const nextPointCandidates = Array.isArray(aiJson.result.pointCandidates)
+        ? aiJson.result.pointCandidates
+            .filter(
+              (c: unknown): c is { text: string; axis?: string; recommended?: boolean } =>
+                Boolean(c && typeof c === "object" && typeof (c as { text?: unknown }).text === "string"),
+            )
+            .map((c: { text: string; axis?: string }) => ({
+              text: c.text.trim(),
+              ...(c.axis ? { axis: c.axis as NonNullable<Card4Data["pointCandidates"]>[number]["axis"] } : {}),
+            }))
+            .slice(0, 8)
+        : undefined;
+
+      let nextHeadline = slotMapped.headline;
+      if (typeof aiJson.result.headline === "string" && aiJson.result.headline.trim()) {
+        const rawHeadline = aiJson.result.headline.trim();
+        if (isCompleteDealCardLine(rawHeadline)) {
+          nextHeadline = rawHeadline;
+        } else {
+          const groundedH = stripUngroundedNumbers(
+            rawHeadline,
+            factContext
+          ).cleaned;
+          const maskedH = cleanBlindPoints([groundedH])[0] || "";
+          const noChipH = stripChipRepetition(maskedH, {
+            region: resolvedRegion,
+            use: resolvedUse,
+          });
+          const repairedH = repairDealCardLine(noChipH);
+          if (isCompleteDealCardLine(repairedH)) {
+            nextHeadline = repairedH;
           }
         }
+      }
 
-        const nextPointCandidates = Array.isArray(aiJson.result.pointCandidates)
-          ? aiJson.result.pointCandidates
-              .filter(
-                (c: unknown): c is { text: string; axis?: string; recommended?: boolean } =>
-                  Boolean(c && typeof c === "object" && typeof (c as { text?: unknown }).text === "string"),
-              )
-              .map((c: { text: string; axis?: string }) => ({
-                text: c.text.trim(),
-                ...(c.axis ? { axis: c.axis as NonNullable<Card4Data["pointCandidates"]>[number]["axis"] } : {}),
-              }))
-              .slice(0, 8)
-          : undefined;
+      const validProvSources = new Set(["public", "broker", "ai"]);
+      const nextPointProvenance: ["public" | "broker" | "ai", "public" | "broker" | "ai", "public" | "broker" | "ai"] =
+        Array.isArray(aiJson.result.pointProvenance) &&
+        aiJson.result.pointProvenance.length === 3 &&
+        aiJson.result.pointProvenance.every((p: unknown) => typeof p === "string" && validProvSources.has(p))
+          ? [
+              aiJson.result.pointProvenance[0] as "public" | "broker" | "ai",
+              aiJson.result.pointProvenance[1] as "public" | "broker" | "ai",
+              aiJson.result.pointProvenance[2] as "public" | "broker" | "ai",
+            ]
+          : ["ai", "ai", "ai"];
 
-        let nextHeadline = slotMapped.headline;
-        if (typeof aiJson.result.headline === "string" && aiJson.result.headline.trim()) {
-          const rawHeadline = aiJson.result.headline.trim();
-          if (isCompleteDealCardLine(rawHeadline)) {
-            nextHeadline = rawHeadline;
-          } else {
-            const groundedH = stripUngroundedNumbers(
-              rawHeadline,
-              factContext
-            ).cleaned;
-            const maskedH = cleanBlindPoints([groundedH])[0] || "";
-            const noChipH = stripChipRepetition(maskedH, {
-              region: resolvedRegion,
-              use: resolvedUse,
-            });
-            const repairedH = repairDealCardLine(noChipH);
-            if (isCompleteDealCardLine(repairedH)) {
-              nextHeadline = repairedH;
-            }
-          }
-        }
+      const apiSource: "llm" | "fallback" = aiJson.source === "fallback" ? "fallback" : "llm";
+      const warnings = Array.isArray(aiJson.warnings)
+        ? aiJson.warnings.map((w: unknown) => String(w)).filter(Boolean)
+        : undefined;
 
-        return {
+      return {
+        card4: {
           ...slotMapped,
           region: resolvedRegion,
           use: resolvedUse,
@@ -699,14 +727,32 @@ export async function runHybridMemoGenerationApi(
             : {}),
           generationSource: "ai_memo",
           provenance: {
-            points: ["ai", "ai", "ai"],
+            points: nextPointProvenance,
           },
-        };
-      }
+        },
+        source: apiSource,
+        ...(apiSource === "fallback" ? { fallbackReason: "llm_fallback" as const } : {}),
+        ...(warnings && warnings.length > 0 ? { warnings } : {}),
+      };
     }
-  } catch {
-    // 네트워크/모킹 환경에서는 결정론 슬롯 매퍼 결과를 무중단 그대로 사용
-  }
 
-  return slotMapped;
+    return { card4: slotMapped, source: "fallback", fallbackReason: "http_error" };
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === "AbortError";
+    return {
+      card4: slotMapped,
+      source: "fallback",
+      fallbackReason: isAbort ? "timeout" : "network_error",
+    };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+export async function runHybridMemoGenerationApi(
+  rawMemoText: string,
+  baseCard4: Card4Data
+): Promise<Card4Data> {
+  const { card4 } = await runHybridMemoGenerationWithMeta(rawMemoText, baseCard4);
+  return card4;
 }

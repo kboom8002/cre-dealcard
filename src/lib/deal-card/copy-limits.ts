@@ -771,9 +771,25 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   const yieldMatch = joined.match(
     /(?:수익률|순수익률|임대수익률|연(?:\s*수익률)?)\s*(?:약\s*)?(\d+(?:\.\d+)?)\s*%(대)?/,
   );
+  const isConditionalHeadlineYield = (() => {
+    if (!yieldMatch || yieldMatch.index === undefined) return false;
+    const beforeWin = joined.slice(Math.max(0, yieldMatch.index - 20), yieldMatch.index);
+    const afterWin = joined.slice(
+      yieldMatch.index + yieldMatch[0].length,
+      yieldMatch.index + yieldMatch[0].length + 20,
+    );
+    return (
+      /(?:만실\s*시|기대|예상|추정|목표|가정|잠재)/.test(beforeWin) ||
+      /(?:이상\s*가능|가능|예정|전망|기대|조건부)/.test(afterWin)
+    );
+  })();
   const yieldNum = yieldMatch ? parseFloat(yieldMatch[1]) : NaN;
   const yieldStr =
-    yieldMatch && Number.isFinite(yieldNum) && yieldNum >= 3.5 && yieldNum <= 20
+    yieldMatch &&
+    !isConditionalHeadlineYield &&
+    Number.isFinite(yieldNum) &&
+    yieldNum >= 3.5 &&
+    yieldNum <= 20
       ? `${yieldMatch[1]}%${yieldMatch[2] ?? ''}`
       : null;
 

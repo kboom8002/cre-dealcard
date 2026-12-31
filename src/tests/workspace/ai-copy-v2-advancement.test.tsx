@@ -99,13 +99,22 @@ describe("1. gpt-6.1-terra 모델 티어 전환 검증", () => {
       "src/app/api/broker/studio/ai-draft/route.ts",
       "src/app/api/broker/studio/ai-comment/route.ts",
       "src/app/api/broker/studio/ai-news-cluster/route.ts",
-      "src/app/api/broker/deal-card/ai-copy/route.ts",
     ];
     for (const rel of routes) {
       const src = fs.readFileSync(path.resolve(process.cwd(), rel), "utf8");
       expect(src).toMatch(/getModel\(["']terra["']\)/);
       expect(src).not.toMatch(/getModel\(["']luna["']\)/);
     }
+
+    // 2026-12-31 실매물 10건 벤치마크(안 B): deal-card/ai-copy 는 sol(reasoningEffort: 'low')가
+    // 평균 4.45s / p90 4.69s / <8s 10/10 으로 terra(8.61s / 9.88s / <8s 3/10) 대비 약 2배 빠르고 품질 동등 이상.
+    const dealCardCopySrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/api/broker/deal-card/ai-copy/route.ts"),
+      "utf8",
+    );
+    expect(dealCardCopySrc).toMatch(/getModel\(["']sol["']\)/);
+    expect(dealCardCopySrc).toMatch(/reasoningEffort:\s*["']low["']/);
+    expect(dealCardCopySrc).not.toMatch(/getModel\(["']luna["']\)/);
   });
 });
 
@@ -435,7 +444,8 @@ describe("3. 딜카드 8대 팩트 추출 · 6+ 후보 생성 API · 양방향 �
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.ok).toBe(true);
-    expect(llmCapture.lastParams?.model).toBe("gpt-6.1-terra");
+    expect(llmCapture.lastParams?.model).toBe(getModel("sol"));
+    expect(llmCapture.lastParams?.reasoningEffort).toBe("low");
     expect(json.result.points).toHaveLength(3);
     expect(json.result.pointCandidates.length).toBeGreaterThanOrEqual(6);
     for (const c of json.result.pointCandidates) {

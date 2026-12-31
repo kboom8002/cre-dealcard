@@ -348,7 +348,7 @@ const DEAL_CARD_NON_BROKER_JARGON_RE =
   /(?:처분\s*유연성|수요\s*흡수|업사이드|다운사이드|솔루션|모멘텀|시너지|포트폴리오\s*다변화|밸류업|밸류애드|캡익스|인사이트|스토리텔링|배당(?:\s*수익률)?|입지와\s*토지\s*비중|운영과\s*업종\s*구성)/i;
 
 const DEAL_CARD_BARE_NEUTRAL_SPEC_RE =
-  /^(?:(?:지하\s*\d+\s*층\s*[·/~-]\s*)?지상\s*\d+\s*층(?:\s*규모|\s*건물|\s*빌딩)?|B\d+\s*[·/~-]\s*\d+F(?:\s*규모|\s*건물)?|(?:대지|토지|연면적|건축면적)\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡)(?:\s*규모)?|(?:제[123]종전용주거|제[123]종일반주거|준주거|중심상업|일반상업|근린상업|유통상업|전용공업|일반공업|준공업|자연녹지|생산녹지)지역(?:\s*소재|\s*위치|\s*필지)?)$/i;
+  /^(?:(?:지하\s*\d+\s*층\s*[·/~-]\s*)?지상\s*\d+\s*층(?:\s*규모|\s*건물|\s*빌딩)?|B\d+\s*[·/~-]\s*\d+F(?:\s*규모|\s*건물|\s*빌딩|\s*근생(?:\s*빌딩)?|\s*근린생활시설|\s*사옥(?:\s*빌딩)?|\s*오피스(?:\s*빌딩)?|\s*업무시설)?|(?:지하\s*\d+\s*층\s*[·/~-]\s*지상\s*\d+\s*층|지상\s*\d+\s*층)(?:\s*[/·,]\s*|\s+)(?:근린생활시설|근생(?:\s*빌딩)?|올근생|사옥(?:\s*빌딩)?|오피스(?:\s*빌딩)?|업무시설|상가|꼬마빌딩|빌딩|건물)|(?:대지|토지|연면적|건축면적)\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡)(?:\s*규모)?|(?:제[123]종전용주거|제[123]종일반주거|준주거|중심상업|일반상업|근린상업|유통상업|전용공업|일반공업|준공업|자연녹지|생산녹지)지역(?:\s*소재|\s*위치|\s*필지)?)$/i;
 
 const CONDITIONAL_FACILITY_GUARDS: ReadonlyArray<{ lineRe: RegExp; contextRe: RegExp }> = [
   { lineRe: /통창|석재\s*마감|커튼월/, contextRe: /통창|석재|커튼월|유리\s*외관/ },
@@ -396,10 +396,13 @@ export function isDisqualifiedDealCardStrength(
   if (/주차\s*(?:이상|이하|내외|미만|초과)(?:\s|,|$)/.test(s)) {
     return true;
   }
-  // '서울 강남구 역삼동 인근 업무용 빌딩'처럼 매물 장점 없이 지역+인근+용도만 적힌 헤더성 문구 및 '·연 1개월' 절단 조각 차단
+  // '서울 강남구 역삼동 인근 업무용 빌딩'·'마곡 R&D단지 빌딩 매각' 같은 단순 헤더성 문구 및 '·연 1개월' 절단 조각 차단
   if (
     /인근\s+(?:업무|상업|사옥|임대|근생|수익)(?:용|형|수익형)?\s*(?:빌딩|건물|오피스|사옥)$/.test(s) ||
-    /[·,]\s*(?:연|월)\s*\d+\s*개월$/.test(s)
+    /[·,]\s*(?:연|월)\s*\d+\s*개월$/.test(s) ||
+    (/(?:빌딩|사옥|건물|부지|상가|오피스|근생)\s*(?:매각|매매)(?:\s*안내|\s*건)?$/.test(s) &&
+      s.length <= 24 &&
+      !/(?:기회|수익|역세권|도보|주차|만실|명도|코너|수혜|저가|합리)/.test(s))
   ) {
     return true;
   }
@@ -435,79 +438,66 @@ export const DEAL_CARD_COPY_TF8_SPEC: DealCardCopyTf8Spec = {
   slotKey: "deal_card_copy_tf8",
   version: "2.1",
   task:
-    "한국 소형부동산(꼬마빌딩·근생빌딩) 매각 딜카드의 '한 줄 제목'(headline)과 " +
-    "'우선 추천 장점 3줄'(points) + '교체용 예비 장점 3~5줄'(pointCandidates 내 recommended=false)까지 총 6~8개 장점을 JSON으로 작성합니다. " +
-    "추천 3줄은 카카오톡 썸네일 아래 고객 화면에 큰 글씨로 바로 노출되며, 나머지 예비 후보는 중개인이 클릭 한 번으로 교체할 선택지입니다.",
+    "한국 상업용 부동산(꼬마빌딩·근생·사옥·개발부지) 블라인드 딜카드의 '한 줄 제목'(headline)과 " +
+    "'우선 추천 장점 3줄'(points) + '예비 장점 3~5줄'(pointCandidates 내 recommended=false) 총 6~8개를 JSON으로 작성합니다. " +
+    "추천 3줄은 카톡 미리보기에서 매수자가 바로 읽고 전화를 걸게 만드는 핵심 셀링포인트입니다.",
   audience:
-    "당신은 20년 경력 상업용 부동산 매각 전문 중개인 겸 카피라이터입니다. 독자는 카톡으로 매물을 받아보는 매수 검토 고객입니다. " +
-    "단순 스펙 나열('지상5층 근생', '지하1층·지상6층 규모') 대신 '그래서 매수자에게 무엇이 유리한가(Buyer Benefit)'가 3초 만에 느껴지도록 실제 한국 빌딩 중개인이 현장에서 쓰는 담백한 어휘만 씁니다. 독자의 연령·계층·성별은 절대 지칭하지 마십시오.",
+    "당신은 20년 경력 상업용 부동산 매각 전문 중개인 겸 카피라이터입니다. " +
+    "단순 스펙('B1~5F 근생 빌딩', '지상 5층 규모', 'OO빌딩 매각')이 아니라 '그래서 매수자에게 무엇이 좋은가(Buyer Benefit)'를 담백한 현업 어휘로 씁니다. 독자 연령·계층·성별은 절대 지칭하지 마십시오.",
   warnings: [
-    `[글자 예산 — 제목 ${DEAL_CARD_COPY_HEADLINE_LIMIT}자 · 장점 ${DEAL_CARD_COPY_LINE_LIMIT}자] headline 은 공백 포함 ${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내, points 와 pointCandidates 의 각 문구는 공백 포함 ${DEAL_CARD_COPY_LINE_LIMIT}자 이내입니다 (글자 단위로 셉니다). 예산을 넘겨 과다 축약되거나 잘리지 않도록 처음부터 의미가 또렷한 완결 어구로 쓰십시오.`,
-    "[장점 전용 원칙 — 약점·경고·단순제원 절대 금지] 딜카드 장점 칸에는 오직 검증된 매물 장점만 넣습니다. '권역 평균 대비 저수익', '수익형 재검토 필요', '공실 우려', '노후 건물', '연 2%대 수익률' 같은 약점·주의 문구나 '지하1층·지상6층 규모' 같은 무의미한 단순 층수 나열을 절대 출력하지 마십시오. 수익률이 낮거나(3.5% 미만) 불리하면 수익률 숫자를 언급하지 말고 입지·도로·용도지역·명도·토지가치·사옥 활용성으로 소구하십시오.",
-    "[완결 체언형] 각 줄은 명사(체언) 또는 '상회·확보·완료·불필요·입점·유리·우수·가능·운영·만실·편리' 같은 완결된 2음절 이상 명사형으로 끝냅니다. '~습니다/~입니다/~해요' 문장형과 '출퇴근 편', '명도 협', '흡수 용' 같은 1글자 절단 어근은 절대 금지입니다.",
-    "[미완성 금지] 조사·관형어로 끝나는 문구(…이, …가, …은, …는, …의, …에, …로, …한, …및)를 절대 출력하지 마십시오.",
-    "[말줄임 금지] '…' 또는 '...' 를 쓰지 마십시오. 잘라서 줄이지 말고 완결된 짧은 문구로 다시 쓰십시오.",
-    "[사실→매수자 실익(Feature→Benefit)] 상단 썸네일 칩(지역·용도·면적·가격)을 단순 반복하지 말고, 매수자가 전화를 거는 진짜 이유(전 층 만실 현금흐름, 역세권 도보 접근성, 코너 간판 노출, 즉시 입주·명도 협의, 자주식 주차·승강기, 상업·준주거 토지 가치)를 쓰십시오.",
-    "[총 6개+ 분산 도출] points/both 모드에서는 6대 소구 축(yield:수익·현금흐름, tenant:임차·운영, location:입지·접근성, scarcity:도로·가시성, building:건물·스펙, value:가치·활용)에 걸쳐 검증 가능한 후보(pointCandidates)를 만들고, 그중 매물 유형에 가장 잘 맞는 서로 다른 3개 축을 recommended=true 및 points 3개로 추천하십시오.",
-    "[근거 Grounding] [K] FactBook 에 있는 사실만 사용합니다. FactBook 에 없는 숫자(수익률 %, 도보 분, 층수, 연도, 금액, 평수, 주차 대수, 도로폭 m)·역 이름·임차인 상호나 확인되지 않은 '통창·석재 마감·올수리·승강기·자주식 주차'를 절대 창작하지 마십시오. 단, FactBook 에 수익률이 3.5% 이상이고 인근 권역 평균보다 높으면 '권역 평균 상회' 비교 표현을 활용할 수 있습니다.",
-    "[제목 공식 — 입지 앵커 결합 & 단순 칩 복붙 금지] headline 은 '[권역/역세권 앵커] + [핵심 차별점] + [매물 성격]'(예: '교대역 먹자골목 시세대비 급매 근생', '당산권역 다필지 통합 코너 빌딩', '이대역 정방형 코너 상업지 신축부지')으로 작성하십시오. 셀링포인트 없이 썸네일 칩(지역+용도)만 그대로 나열하는 제목('서초구 잠원동 근린생활시설')이나 입지 없는 추상 제목('안정 임대수익 매물')은 금지입니다. 또한 철거·개발용 노후 '신축 부지'를 절대 '신축급'으로 쓰지 마십시오.",
-    "[블라인드] 상세 지번(번지), 건물 고유 이름(OO빌딩·OO타워·OO사옥 표기 포함), 프랜차이즈 상호(스타벅스·올리브영·투썸플레이스 등), 소유주 정보를 쓰지 마십시오. 1층 카페·브랜드 연상 업종('대형 카페', '1층 카페' 등)은 제목(headline)에 절대 쓰지 마십시오.",
-    "[현장 어휘 준수·번역체·주식용어 금지] 투자 권유, 원금·수익 보장, 시세차익 단정 금지. 주식 용어 '배당/배당수익률'은 절대 금지이며 '임대수익/현금흐름'을 쓰십시오. '처분 유연성', '오피스 수요 흡수', '업사이드', '솔루션', '포트폴리오', '밸류업', '검토(검토 부지/매물)', '캡레이트', '캡익스' 같은 번역투·컨설팅 조어와 '황금 입지·폭발적 미래가치' 같은 분양 찌라시 상투어를 전면 금지합니다. '60대', '자산가', '시니어' 등 독자 연령·계층 직접 표기 절대 금지.",
-    "[절충형 블라인드 & 지표 정확성] 1) 월세·보증금·주차(5대 이상)·연식은 전 카드 공통으로 반드시 구간화('월 2,600만원대', '주차 10대 이상', '주차 30대 이상', '1990년대 준공·2020년대 외관 리모델링', '2020년대 로비 리모델링')하고, 정확한 준공·리모델링 연도와 교차도로 두 폭의 정확한 결합 수치('12m·8m 코너'→'양면 도로 코너')를 노출하지 마십시오. 총 주차 대수만으로 원문에 없는 '방문 주차 여유'·'방문객 주차 여유'를 임의 추론해 덧붙이지 마십시오. 행두 가운뎃점('·') 방지를 위해 두 항목 병렬에는 쉼표(', ')를 우선 사용하십시오. [원문 미검증 속성 절대 금지]: 원문에 '대로' 또는 20m 이상 도로폭이 없으면 '대로변'(특히 '신축 대로변')을 절대 쓰지 말고 '양면 도로 코너'·'도로변'만 쓰십시오. 원문에 '간판'이 없으면 '간판 노출 유리'·'간판 효과'를 절대 창작하지 말고, 원문에 '근생/근린생활'이 없으면 '근생 빌딩' 대신 '임대수익형 빌딩'을 쓰십시오. 2) 지하층 임대가 확인되지 않은 건물은 '전 층 만실'·'지상 임대층'을 절대 쓰지 말고, 1층을 포함한 지상층 전체의 만실이 명시적으로 확인된 경우에만 '지상층 만실'을 쓰십시오. 1층은 임차 업종만 기재되고 2~12층만 만실로 적혀 있다면 '지상층 만실' 대신 '1층 시중은행·2~12층 법인 입주'처럼 확인된 범위만 쓰십시오. 원문에 '대기업 계열사'가 있으면 절대 '대기업'만으로 줄이지 말고 반드시 '금융사·대기업 계열사 입주 오피스'처럼 '계열사'를 보존하십시오('금융·대기업' 축약 금지). 또한 메모에 '승강기 유'만 있고 전 층 정차 근거가 없으면 '전 층 승강기 운행'을 절대 단정하지 말고 '승강기 보유'만 쓰십시오. 임차인이 대형 브랜드여도 '대형 브랜드 임대형 빌딩' 같은 모호한 접합 대신 '대형 브랜드 매장 입점' 또는 '금융·법인 입주 코너 빌딩'처럼 객관적 현황만 쓰고, 법무·세무법인 등 사무실 임차인에는 반드시 '입주'('입점'·'법인 임대' 금지, 정밀 층수 결합 방지를 위해 '상층부 법무·세무법인 입주' 우선)를 쓰며 신용등급 근거 없이 '우량' 수식어를 붙이지 마십시오. 핵심 포인트 3줄 안에서 '일반상업지역 대로변', '2층 공실', '~ 편리' 같은 동일 어구나 종결어를 두 줄 이상 반복하지 말고 로비 리모델링·주차 대수·역 도보 거리를 고르게 배분하십시오. 3) 총 월세를 순수 '현금흐름'으로 동일시하지 말고 '월 임대료 4,900만원대'처럼 간결히 쓰십시오(1,000평+ 대형 오피스는 '월세' 대신 반드시 '월 임대료 1억원대' 사용, '프라임'·'업무권 접근 편리' 금지 → '1층 시중은행, 일반상업지역 대로변' 등 실물 스펙 우선). 4) 부분 공실 임대형(income) 매물은 완료된 외관 리모델링을 수익 개선 원인처럼 엮지 말고(예: '성수동 3층 임대 시 수익 개선 기대') '추가 임대'로 공실을 흐리지 않으며, 반드시 현행 월 임대료(예: '월 2,100만원대 임대 중, 2층 공실')와 '신규 임대 시 수익 개선'('임차 시' 오용 금지)을 함께 명시하십시오. 리모델링 언급 시 원문 준공 연대('1990년대 준공·2020년대 외관 리모델링')를 함께 밝혀 연식 오인을 막고, '준주거지' 대신 '준주거' 또는 '준주거지역'을 쓰며, '대중교통 접근 편리'·'지하철 접근 편리' 같은 범용 상투구를 금지합니다. 5) [위치 표기 수위 서버 단일 지시 준수] [S] Situation에 서버가 판정해 주입한 위치 수위(DONG_PUBLIC 또는 GU_ZONE_BLIND)를 정확히 따르십시오. 정확한 도로 폭('12m', '25m', '35m'), '도로변' 단독 수식, '대지'·'부지' 중복을 제목에 넣지 말고, 제목과 장점 3줄 사이에서 동일 키워드('주차 10대 이상', '지상층 만실', '사옥형 빌딩' 등)를 중복하지 마십시오. 특히 제목 끝에 중심 명사('빌딩/사옥/신축부지')를 잘라 먹거나 '업종분산 임대형' 같은 비표준 합성 조어를 절대 만들지 마십시오. 6) 상층 명도·저층 임대 사옥형(예: 1~3층 임대+4~7층 명도)은 '반포동 저층 임대·상층 실사용 사옥' 제목과 함께 장점 3줄에 저층 메디컬 임차 및 월 임대료('1~3층 메디컬 임차, 월 2,400만원대')를 포함하십시오. 전층 명도 사옥형은 원문 명도 시점('잔금 시 전층 명도' 또는 '전층 명도 완료')과 역 도보 훅을 제목 정면에 살리고(예: '강남역 도보 6분 잔금 시 전층 명도 사옥'), '간판 노출' 창작 대신 실물 스펙을 채우십시오. 7) 신축부지(value_add)는 대지 평당가와 단기 임시 월세('단기 임시 임대', '월 임대료 600만원대' 등 0.4%대 저수익 역산 유발 항목)를 장점 3줄에 절대 노출하지 말고, 용적률 근거인 용도지역을 정확히 명시('역세권 용적률' 금지 → '준공업지역, 용적률 400% 검토')하며 '성수동1가 역 도보 4분 정방형 신축부지', '양면 도로 코너, 정방형 대지' 중심으로 작성하십시오.",
-    "[다층 월세 합산 & 명도 시제 & 역 도보 분 보존 — 3/3 한국 CRE 합의 표준] 1) FactBook 에 '전 층 계약 월세 합계(구간)'(예: 1,500만원대)가 있으면 절대 1층 한 호실 월세(예: 600만원대)만 읽지 말고 반드시 전체 합산 구간('계약 월세 합계 1,500만원대')을 쓰며, 전세금을 임의 월세로 환산하지 마십시오. 2) 원문이 '잔금 시 전층 명도' 또는 '명도 예정/가능'이면 절대 '전층 명도 완료'로 시제를 앞당기지 말고 '잔금 시 전층 명도'를 그대로 쓰십시오. 3) 근거 없는 평가어('입점 안정성', '사옥 활용 우수', '방문 주차 여유')를 금지하고 구체적 사실('카페·학원·의원·사무실 층별 임차', '지하2~지상8층 단독 사옥', '주차 10대 이상 확보')로 쓰십시오. 4) DONG_PUBLIC 카드에서 지하철역명과 도보 분이 있으면 '당산역 도보 4분 다층 임대수익형 빌딩', '강남역 도보 6분 잔금 시 전층 명도 사옥'처럼 '도보'를 생략하지 않고 제목(24자 이내) 정면에 살리십시오.",
+    `[글자 예산] headline 은 공백 포함 ${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내, points 와 pointCandidates 는 각 ${DEAL_CARD_COPY_LINE_LIMIT}자 이내입니다. 잘림 없이 완결된 체언형(명사구)으로 끝내십시오('~습니다/~해요', 조사 끝맺음, 말줄임표, 단순 칩 복붙 금지).`,
+    "[장점 전용 & 조건부 수익률] 약점·주의·단순 층수/매각제목('B1~5F 근생 빌딩', '마곡 R&D단지 빌딩 매각')·저수익(<3.5%) 수치는 넣지 마십시오. '만실 시 기대수익률'은 절대 확정 수익률이나 제목 단독 수치('보정동 연 6% 근생')로 쓰지 말고 '만실 시 연 6%대 기대'처럼 조건부로 표기하십시오. 제목에 이미 쓴 월세·수익률 수치를 장점 1에 반복하지 마십시오.",
+    "[매수자 실익 & 개발·배후·가격 신호] FactBook에 있는 개발 호재(예: 플랫폼시티 수혜), 배후 수요(주거지 인접 근생 수요), 다중 역세권(양천향교·발산역 도보권), 전층 단독 사용, 주차 대수, 가격 경쟁력을 최우선 장점으로 살리십시오. 매도자 사정('자금난·급처분·급매')은 반드시 '합리적 매입 단가·기회'로 중화하십시오. 신축부지(value_add)에서는 대지 평당가와 기존 구옥 단기 임시 월세를 절대 노출하지 마십시오.",
+    "[블라인드 & 구간화] 번지·건물명·브랜드 상호·소유주 정보는 절대 금지. 월세·보증금·주차(5대 이상)·연식은 구간화('월 임대료 800만원대', '주차 20대 이상', '2020년대 리모델링')하십시오. DONG_PUBLIC 카드에서 역명·도보 분이 있으면 제목 앞머리에 배치하고, GU_ZONE_BLIND 카드에서는 역명·동명을 쓰지 마십시오.",
+    "[근거 Grounding & 검증 공적 보강] FactBook(메모 + '공적장부·실측 POI 검증 보강' 항목)에 없는 숫자·역명·시설(승강기·주차·코너·대로변·리모델링·간판 노출)을 절대 창작하지 마십시오. 검증 보강 항목이 있으면 메모의 부족한 강점(도보 시간, 코너 접면, 용도지역, 주차·승강기)을 자연스럽게 결합해 활용하십시오.",
+    "[포스처별 3축 & 현업 어휘] 임대수익형=[수익·임차 / 입지·수요 / 개발·건물], 사옥형=[명도·단독활용 / 교통·주차 / 컨디션], 신축·개발=[용적률·용도지역 / 코너·형상 / 입지]. 주식용어('배당')·번역투('업사이드·솔루션·밸류업·수요 흡수')·미확인 프랜차이즈·지하 미확인 시 '전 층 만실'·부분공실 과장(예: '성수동 3층 임대 시 수익 개선 기대') 금지. '대기업 계열사'는 '계열사'를 보존하고 법인 임차는 '입주'를 쓰며, '잔금 시 전층 명도'를 '명도 완료'로 앞당기지 마십시오.",
   ],
   outputContract: [
-    "반드시 아래 JSON 객체 하나만 반환하십시오 (설명·마크다운·코드펜스 금지):",
+    "설명·코드펜스 없이 JSON 객체 1개만 반환:",
     "{",
-    `  "headline": "${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내 체언형 — [권역/역세권 + 핵심 강점 + 매물 성격] 대표 매력 1줄",`,
+    `  "headline": "${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이내 체언형 — [입지/역세권 앵커 + 핵심 강점 + 매물 성격]",`,
     `  "points": ["${DEAL_CARD_COPY_LINE_LIMIT}자 추천1", "${DEAL_CARD_COPY_LINE_LIMIT}자 추천2", "${DEAL_CARD_COPY_LINE_LIMIT}자 추천3"],`,
     '  "pointCandidates": [',
-    `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자 추천1 (points[0]과 동일)", "axis": "yield|tenant|location|scarcity|building|value", "recommended": true },`,
-    `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자 추천2 (points[1]과 동일)", "axis": "...", "recommended": true },`,
-    `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자 추천3 (points[2]과 동일)", "axis": "...", "recommended": true },`,
-    `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자 예비후보1", "axis": "...", "recommended": false },`,
-    `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자 예비후보2", "axis": "...", "recommended": false },`,
-    `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자 예비후보3", "axis": "...", "recommended": false }`,
+    `    { "text": "${DEAL_CARD_COPY_LINE_LIMIT}자", "axis": "yield|tenant|location|scarcity|building|value", "recommended": true },`,
+    `    ... (points 3개는 recommended=true, 예비 3~5개는 recommended=false, 총 6~8개)`,
     "  ]",
     "}",
-    "요청모드가 headline 이면 points·pointCandidates 를 생략할 수 있고, points 이면 headline 을 생략할 수 있습니다. both 는 모두 필수이며, points/both 모드에서 pointCandidates 는 반드시 6~8개여야 합니다.",
+    "mode=headline이면 points 생략 가능, mode=points면 headline 생략 가능, mode=both는 모두 필수.",
   ].join("\n"),
   logicChain: [
-    "사실 추출: [K] FactBook 에서 수익률·권역 평균 비교·임차 현황·1층 업종·역 거리·도로폭/코너·리모델링·승강기·주차·용적률 여유 사실만 뽑습니다.",
-    "포스처별 우선 3축 결정: 임대수익용은 [수익·임차→입지·도로→건물 컨디션], 사옥용은 [즉시입주·명도→대로변·주차→1층 수익·활용], 신축·개발용은 [용적률·개발여력→도로·대지형상→입지·명도].",
-    `6~8개 후보 도출: 6개 소구 축에서 서로 겹치지 않게 총 6~8개의 ${DEAL_CARD_COPY_LINE_LIMIT}자 이내 '사실+매수자 이득' 문구를 뽑습니다.`,
-    "상위 3개 우선 추천: 가장 소구력이 높은 서로 다른 3개 축을 points 와 recommended=true 로, 나머지 3~5개를 recommended=false 로 배치합니다.",
-    "자체 검증(self-check): 글자 수(제목<=24자, 장점<=28자)·체언형·미출처 숫자 0건·6개 이상 분산·단순 칩 복붙/주식용어('배당') 0건을 확인한 JSON 만 출력합니다.",
+    "사실 추출: FactBook(메모·검증 보강)에서 매수자가 반응하는 강점(역세권·코너·개발호재·배후수요·단독사옥·합리적 매입기회·실측 월세/수익률·주차)만 추출합니다.",
+    "축 선정: 매물 유형(임대수익형·사옥형·신축개발)에 가장 강한 서로 다른 3개 축을 고릅니다.",
+    "후보 도출: 6대 소구 축에서 중복 없이 6~8개 후보를 만들고 상위 3개를 recommended=true 및 points 3개로 배치합니다.",
+    "예비 보강: 나머지 축의 검증 가능한 장점을 recommended=false 예비 3~5개로 채웁니다.",
+    `자체 검증: 제목(${DEAL_CARD_COPY_HEADLINE_LIMIT}자)·장점(${DEAL_CARD_COPY_LINE_LIMIT}자) 예산, 체언형, 조건부 수익률 표기, 신축부지 임시월세 차단, 블라인드 0건 위반을 점검 후 JSON만 출력합니다.`,
   ],
   fewShotGood: [
-    '[임대수익형] "전 층 만실·연 4.3% 권역 평균 상회" (yield, recommended=true)',
-    '[임대수익형] "역 도보 3분 8m 코너, 유동 접근 우수" (location, recommended=true)',
-    '[임대수익형] "2020년대 올리모델링, 추가 수리 불필요" (building, recommended=true)',
-    '[임대수익형 예비] "승강기·자주식 6대, 도심 주차 경쟁력" (building, recommended=false)',
-    '[임대수익형 예비] "양면 도로 코너, 정방형 필지" (scarcity, recommended=false)',
-    '[임대수익형 예비] "임대수익 운용 후 사옥 전환도 가능" (value, recommended=false)',
+    '[임대수익형] "플랫폼시티 도시개발 수혜 권역" (value, recommended=true)',
+    '[임대수익형] "주거지 인접 근린생활시설 수요 양호" (location, recommended=true)',
+    '[임대수익형] "시세 대비 합리적 매입 단가·기회" (yield, recommended=true)',
+    '[임대수익형 예비] "만실 시 연 6%대 기대(조건부)" (yield, recommended=false)',
     '[입지] "신사·잠원역 더블 역세권" (location)',
-    '[사옥형] "상층부 명도 완료, 계약 후 즉시 입주" (tenant) / "도로변 단독 사옥, 자주식 주차 5대 이상" (scarcity)',
-    '[신축·개발] "잔여 용적률 풍부, 신축 시 연면적 확대" (value) / "6m 코너 정방형 대지, 설계·가시성 우수" (scarcity)',
+    '[사옥형] "양천향교·발산역 도보권 더블역세권" (location, recommended=true)',
+    '[사옥형] "전층 단독 사용, 자주식 주차 20대 이상" (building, recommended=true)',
+    '[개발형] "준공업지역 정방형 코너, 신축부지" (scarcity, recommended=true)',
   ],
   fewShotBad: [
     '"8m 도로 코너 입지로 가시성이 좋습니다." → 문장형 · 22자 초과',
-    '"신사역과 잠원역 접근이 가능한 잠" → 단어 중간에서 잘림',
-    '"F&B 및 IT·디자인 오피스가" → 조사로 끝난 미완성 문구',
-    '"연 4%대 우량임차 만실" → FactBook 에 없는 수익률 창작',
-    '"서초구 잠원동 근린생활시설" → 썸네일 칩(지역·용도) 반복',
-    '"역세권 입지…" → 말줄임표',
+    '"B1 ~ 5F 근생 빌딩" → 단순 층수+용도 스펙',
+    '"마곡 R&D단지 빌딩 매각" → 단순 매각 제목 헤더',
+    '"보정동 연 6% 근생" → 조건부 만실 기대수익률을 확정처럼 제목에 단정',
+    '"현 보증금 약 3억 원(확인 중)" → 매수 장점 아닌 미확정 보증금 파편',
+    '"자금난 급처분 매물" → 매도자 사정 직접 노출(블라인드 위반)',
   ],
   selfCheck: [
-    `headline 이 ${DEAL_CARD_COPY_HEADLINE_LIMIT}자 이하이고 points, pointCandidates[].text 가 ${DEAL_CARD_COPY_LINE_LIMIT}자 이하인가?`,
-    "모든 줄이 체언형으로 끝나고 조사·관형어로 끝나지 않는가?",
-    "points/both 모드에서 pointCandidates가 서로 중복 없이 6~8개이며 4개 이상 다른 축으로 분산되었는가?",
-    "FactBook 밖의 숫자·역명·상호·단순 면적/칩 반복이 0건인가?",
+    `headline <= ${DEAL_CARD_COPY_HEADLINE_LIMIT}자, points/pointCandidates <= ${DEAL_CARD_COPY_LINE_LIMIT}자인가?`,
+    "단순 층수·매각헤더·조사 끝맺음·미출처 숫자·매도자 사정 노출이 0건인가?",
+    "points 3개가 서로 다른 축이며 예비 포함 총 6~8개인가?",
+    "조건부 수익률/명도 시제를 확정 사실로 과장하지 않았는가?",
     "유효한 JSON 객체 1개만 출력했는가?",
   ],
   fallbackRepair:
-    "규칙을 지키기 어려우면 숫자를 빼고 정성 표현(입지·가시성·임차 안정성·활용성)으로 짧게 쓰십시오. " +
-    "서버는 결정적 교정기로 모든 줄을 재검증하며, 위반 줄은 어절 경계에서 교정되거나 입력 기반 문구로 보충해 최소 6개 후보를 보장합니다.",
+    "규칙을 지키기 어려우면 숫자를 빼고 FactBook에 있는 정성 강점(입지·배후수요·개발호재·활용성)만 짧게 쓰십시오.",
 };
 
 function renderDealCardCopySystem(spec: DealCardCopyTf8Spec): string {
@@ -540,7 +530,9 @@ export interface DealCardCopyPromptInput {
   currentPoints?: readonly string[];
   avoidPoints?: readonly string[];
   candidateCount?: number;
+  isInitialGeneration?: boolean;
   facts?: Record<string, string | number | boolean | undefined>;
+  verifiedPublicFacts?: Record<string, string | number | boolean | undefined>;
 }
 
 /**
@@ -557,7 +549,7 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
   const points = (input.currentPoints ?? []).map((p) => String(p ?? "").trim()).filter(Boolean);
   const avoidList = Array.from(
     new Set(
-      [input.currentHeadline, ...(input.avoidHeadlines ?? [])]
+      [input.isInitialGeneration ? "" : input.currentHeadline, ...(input.avoidHeadlines ?? [])]
         .map((h) => String(h ?? "").trim())
         .filter(Boolean),
     ),
@@ -567,6 +559,12 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
   ).slice(-12);
 
   const factEntries = Object.entries(input.facts ?? {}).filter(
+    ([, v]) =>
+      (typeof v === "string" && v.trim().length > 0) ||
+      (typeof v === "number" && Number.isFinite(v)) ||
+      typeof v === "boolean",
+  );
+  const publicFactEntries = Object.entries(input.verifiedPublicFacts ?? {}).filter(
     ([, v]) =>
       (typeof v === "string" && v.trim().length > 0) ||
       (typeof v === "number" && Number.isFinite(v)) ||
@@ -595,8 +593,18 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
     anchorCategory: "주요 입점 업종(블라인드)",
     totalMonthlyRentManwon: "전 층 계약 월세 합계(만원)",
     totalMonthlyRentBand: "전 층 계약 월세 합계(구간)",
+    estimatedDepositManwon: "현 보증금(만원, 확인 중)",
+    depositSummaryLabel: "보증금 요약",
+    estimatedMonthlyMgmtFeeManwon: "월 관리비 수입(만원)",
     farPotential: "용적률·신축 여지",
     landUnitPriceHint: "토지 평당가 참고",
+    conditionalYieldHint: "조건부 기대수익률(확정 아님)",
+    multiStationHint: "다중 역세권",
+    developmentCatalyst: "인근 개발 호재·수혜",
+    priceCompetitiveness: "가격 경쟁력(블라인드 중화)",
+    buildingConditionHint: "건물 컨디션",
+    usageSuitabilityHint: "활용 적합성",
+    catchmentDemandHint: "배후 수요·상권",
     memoSummary: "메모 핵심 사실(블라인드 정제)",
   };
 
@@ -629,14 +637,32 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
     });
   if (benchmarkNote) formattedFacts.push(`수익률 비교=${benchmarkNote}`);
 
-  const knowledge = [
+  const formattedPublicFacts = publicFactEntries.map(([k, v]) => {
+    const label = factLabels[k] ?? k;
+    const displayVal = typeof v === "boolean" ? (v ? "있음" : "없음") : String(v);
+    return `${label}=${displayVal}`;
+  });
+
+  const knowledgeLines = [
     `- 썸네일 칩(제목·장점에서 단순 반복 금지): 지역=${input.region || "미입력"} | 용도=${input.use || "미입력"} | 면적=${input.area || "미입력"} | 가격=${input.priceBand || "미입력"}`,
-    `- 중개사 현재 제목: ${input.currentHeadline?.trim() || "(없음)"}`,
-    `- 중개사 현재 장점: ${points.length > 0 ? points.map((p, i) => `(${i + 1}) ${p}`).join(" ") : "(없음)"}`,
+  ];
+  if (!input.isInitialGeneration && input.currentHeadline?.trim()) {
+    knowledgeLines.push(`- 중개사 현재 제목: ${input.currentHeadline.trim()}`);
+  }
+  if (!input.isInitialGeneration && points.length > 0) {
+    knowledgeLines.push(`- 중개사 현재 장점: ${points.map((p, i) => `(${i + 1}) ${p}`).join(" ")}`);
+  }
+  knowledgeLines.push(
     formattedFacts.length > 0
       ? `- 추가 사실: ${formattedFacts.join(" | ")}`
       : "- 추가 사실: (없음 — 숫자 없이 정성 표현만 사용)",
-  ].join("\n");
+  );
+  if (formattedPublicFacts.length > 0) {
+    knowledgeLines.push(
+      `- 공적장부·실측 POI 검증 보강(건축물대장·토지이용계획·카카오POI 확인): ${formattedPublicFacts.join(" | ")}`,
+    );
+  }
+  const knowledge = knowledgeLines.join("\n");
 
   const cleanReg = String(input.region ?? "").trim();
   const isGuZoneBlind =
@@ -663,7 +689,7 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
   ];
   if ((input.mode === "headline" || input.mode === "both") && avoidList.length > 0) {
     situationLines.push(
-      `제목 중복 회피 (반드시 새로운 소구 각도): [${avoidList.join(" / ")}] 와 같거나 어순만 바꾼 제목은 금지하며, FactBook의 수익·임차·교통·도로·건물활용 중 다른 축으로 새 ${DEAL_CARD_COPY_LINE_LIMIT}자 제목을 작성하십시오.`,
+      `제목 중복 회피 (반드시 새로운 소구 각도): [${avoidList.join(" / ")}] 와 같거나 어순만 바꾼 제목은 금지하며, FactBook의 수익·임차·교통·도로·건물활용 중 다른 축으로 새 ${DEAL_CARD_COPY_HEADLINE_LIMIT}자 제목을 작성하십시오.`,
     );
   }
   if ((input.mode === "points" || input.mode === "both") && avoidPointsList.length > 0) {
@@ -673,35 +699,41 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
   }
   const situation = situationLines.join("\n");
 
+  const formatFactToken = ([k, v]: [string, string | number | boolean | undefined]): string => {
+    if (k === "yieldPct") return `수익률 ${v}%`;
+    if (k === "regionalBenchmarkYieldPct") return `권역 평균 수익률 ${v}%`;
+    if (k === "roadWidthMeters") return `${v}m 도로`;
+    if (k === "subwayWalkMinutes") return `역 도보 ${v}분`;
+    if (k === "parkingCount") {
+      const n = Number(v);
+      const banded =
+        Number.isFinite(n) && n >= 5 ? (n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5) : null;
+      return banded ? `주차 ${v}대 주차 ${banded}대 이상` : `주차 ${v}대`;
+    }
+    if (k === "completionYear") {
+      const y = Number(v);
+      const decade = Number.isFinite(y) ? `${Math.floor(y / 10) * 10}년대` : "";
+      return `${v}년 ${decade} 준공`.trim();
+    }
+    if (k === "remodelingYear") {
+      const y = Number(v);
+      const decade = Number.isFinite(y) ? `${Math.floor(y / 10) * 10}년대` : "";
+      return `${v}년 ${decade} 리모델링`.trim();
+    }
+    if (k === "hasElevator") {
+      return v ? "hasElevator=true 승강기 있음" : "hasElevator=false";
+    }
+    return `${factLabels[k] ?? k} ${String(v)}`;
+  };
   const factContext = [
     input.region,
     input.use,
     input.area,
     input.priceBand,
-    input.currentHeadline,
-    ...points,
-    ...factEntries.map(([k, v]) => {
-      if (k === "yieldPct") return `수익률 ${v}%`;
-      if (k === "regionalBenchmarkYieldPct") return `권역 평균 수익률 ${v}%`;
-      if (k === "roadWidthMeters") return `${v}m 도로`;
-      if (k === "parkingCount") {
-        const n = Number(v);
-        const banded =
-          Number.isFinite(n) && n >= 5 ? (n >= 20 ? Math.floor(n / 10) * 10 : n >= 10 ? 10 : 5) : null;
-        return banded ? `주차 ${v}대 주차 ${banded}대 이상` : `주차 ${v}대`;
-      }
-      if (k === "completionYear") {
-        const y = Number(v);
-        const decade = Number.isFinite(y) ? `${Math.floor(y / 10) * 10}년대` : "";
-        return `${v}년 ${decade} 준공`.trim();
-      }
-      if (k === "remodelingYear") {
-        const y = Number(v);
-        const decade = Number.isFinite(y) ? `${Math.floor(y / 10) * 10}년대` : "";
-        return `${v}년 ${decade} 리모델링`.trim();
-      }
-      return `${factLabels[k] ?? k} ${String(v)}`;
-    }),
+    input.isInitialGeneration ? "" : input.currentHeadline,
+    ...(input.isInitialGeneration ? [] : points),
+    ...factEntries.map(formatFactToken),
+    ...publicFactEntries.map(formatFactToken),
   ]
     .filter(Boolean)
     .join(" ");

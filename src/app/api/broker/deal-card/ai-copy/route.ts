@@ -112,16 +112,19 @@ async function requestCopy(
   const temperature = isDeterministicLLMMode() ? 0 : mode === 'headline' ? 0.55 : 0.4;
   let prompt = userPrompt;
   for (let attempt = 0; attempt < 2; attempt++) {
+    // 2026-12-31 실매물 10건 벤치마크(안 B): sol(low) 평균 4.45s / p90 4.69s / <8s 10/10
+    // (terra: 평균 8.61s / p90 9.88s / <8s 3/10 대비 약 2배 빠름, 품질 동등 이상)
     const llmResult = await callLLM(
       {
         systemPrompt,
         userPrompt: prompt,
         model: getModel('sol'),
+        reasoningEffort: 'low',
         temperature,
-        maxTokens: 1200,
+        maxTokens: 900,
         responseFormat: 'json_object',
       },
-      { allowMock: false, timeoutMs: 22_000 },
+      { allowMock: false, timeoutMs: attempt === 0 ? 15_000 : 9_000 },
     );
     if ((llmResult as { isMock?: boolean }).isMock) return null;
     const content = typeof llmResult.content === 'string' ? llmResult.content.trim() : '';
@@ -168,12 +171,14 @@ export async function POST(req: NextRequest) {
   if (quotaErr) return quotaErr;
 
   try {
+    const startedAt = Date.now();
     const input = parsed.data;
     const defaults = await getMarketDefaults().catch(() => null);
 
-    // 지번·도로명이 비공개 조회 문자열로 전달된 경우 공공데이터(건축물대장·토지·공시지가·역세권) 실시간 보강
-    // 단, 메모에 없는 시설·입지·용도는 FactBook/headline/Top-3 points에 절대 자동 승격하지 않고
-    // 검증된 대장 조건(ledgerTrusted=true)에 한해 하단 예비 교체 칩(recommended=false)으로만 제공한다.
+    // 지번·도로명이 비공개 조회 문자열로 전달된 경우 공공데이터(건축물대장·토지·공시지가·역세권) 실시간 보강.
+    // 단일 필지·비도로명 단독·면적 정합성 검증(ledgerTrusted=true) 통과 시에만
+    // 메모에 없는 객관적 사실(provenance: 'public')을 FactBook과 Top-3 생성에 함께 활용한다.
+    // ledgerTrusted=false 인 경우 D2 정직성 원칙에 따라 공공데이터 속성을 FactBook/Top-3에서 100% 격리한다.
     const inferredAskKrw = input.priceBand ? parseKoreanPriceKrw(input.priceBand) ?? undefined : undefined;
     const isMultiParcel = /외\s*\d+\s*필지|다필지|\d+\s*필지/.test(
       `${input.privateAddressQuery ?? ''} ${input.facts?.memoSummary ?? ''}`,
@@ -186,7 +191,7 @@ export async function POST(req: NextRequest) {
           addressQuery: input.privateAddressQuery,
           askingPriceKrw: inferredAskKrw,
           hintUse: input.use,
-          timeoutMs: 4500,
+          timeoutMs: 3000,
           memoLandPyeong: input.facts?.landPyeong,
           memoGfaPyeong: input.facts?.gfaPyeong,
           isMultiParcel,
@@ -204,8 +209,46 @@ export async function POST(req: NextRequest) {
         ? Object.entries(defaults.capRateBenchmarks).find(([k]) => regionText.includes(k))?.[1]
         : getCapRateBenchmark(regionText);
 
-    // D2 정직성 불변식: 중개인 메모(input.facts)에 없는 공공데이터 속성을 FactBook/LLM에 절대 자동 주입하지 않는다.
     const mergedRawFacts = { ...(input.facts ?? {}) };
+    const verifiedPublicFacts: Record<string, string | number | boolean | undefined> = {};
+    if (publicEnrichment?.matched && publicEnrichment.ledgerTrusted === true) {
+      const pf = publicEnrichment.facts;
+      if (pf.subwayWalkMinutes !== undefined && mergedRawFacts.subwayWalkMinutes === undefined) {
+        verifiedPublicFacts.subwayWalkMinutes = pf.subwayWalkMinutes;
+      }
+      if (pf.stationCountNearby !== undefined && mergedRawFacts.stationCountNearby === undefined) {
+        verifiedPublicFacts.stationCountNearby = pf.stationCountNearby;
+      }
+      if (pf.roadContact && !mergedRawFacts.roadContact) {
+        verifiedPublicFacts.roadContact = pf.roadContact;
+      }
+      if (pf.zoning && !mergedRawFacts.zoning) {
+        verifiedPublicFacts.zoning = pf.zoning;
+      }
+      if (pf.landShape && !mergedRawFacts.landShape) {
+        verifiedPublicFacts.landShape = pf.landShape;
+      }
+      if (pf.hasElevator === true && mergedRawFacts.hasElevator === undefined) {
+        verifiedPublicFacts.hasElevator = true;
+      }
+      if (pf.parkingCount !== undefined && mergedRawFacts.parkingCount === undefined) {
+        verifiedPublicFacts.parkingCount = pf.parkingCount;
+      }
+      if (pf.parkingType && !mergedRawFacts.parkingType) {
+        verifiedPublicFacts.parkingType = pf.parkingType;
+      }
+      if (pf.completionYear !== undefined && mergedRawFacts.completionYear === undefined) {
+        verifiedPublicFacts.completionYear = pf.completionYear;
+      }
+      if (
+        pf.officialLandCoveragePct !== undefined &&
+        pf.officialLandCoveragePct >= 55 &&
+        mergedRawFacts.officialLandCoveragePct === undefined
+      ) {
+        verifiedPublicFacts.officialLandCoveragePct = pf.officialLandCoveragePct;
+      }
+    }
+    const hasVerifiedPublicFacts = Object.keys(verifiedPublicFacts).length > 0;
 
     const hasCompetitiveYield =
       typeof mergedRawFacts.yieldPct === 'number' &&
@@ -230,9 +273,11 @@ export async function POST(req: NextRequest) {
           }
         : undefined;
     const postureInfo = POSTURE_LABELS[input.posture];
+    const effectiveCurrentHeadline = input.isInitialGeneration ? '' : input.currentHeadline;
+    const effectiveCurrentPoints = input.isInitialGeneration ? [] : input.currentPoints;
     const avoidList = Array.from(
       new Set(
-        [input.currentHeadline, ...(input.avoidHeadlines || [])]
+        [effectiveCurrentHeadline, ...(input.avoidHeadlines || [])]
           .map((s) => String(s ?? '').trim())
           .filter(Boolean),
       ),
@@ -240,7 +285,7 @@ export async function POST(req: NextRequest) {
     const avoidPointsList = Array.from(
       new Set((input.avoidPoints || []).map((s) => String(s ?? '').trim()).filter(Boolean)),
     );
-    const prompt = buildDealCardCopyPrompt({
+    const promptBase = {
       mode: input.mode,
       postureTitle: postureInfo.title,
       postureSubtitle: postureInfo.subtitle,
@@ -248,12 +293,20 @@ export async function POST(req: NextRequest) {
       use: effectiveUse,
       area: input.area,
       priceBand: input.priceBand,
-      currentHeadline: input.currentHeadline,
+      currentHeadline: effectiveCurrentHeadline,
       avoidHeadlines: avoidList,
-      currentPoints: input.currentPoints,
+      currentPoints: effectiveCurrentPoints,
       avoidPoints: avoidPointsList,
       candidateCount: input.candidateCount,
+      isInitialGeneration: input.isInitialGeneration,
       facts: sanitizedFacts,
+    };
+    const memoOnlyFactContext = hasVerifiedPublicFacts
+      ? buildDealCardCopyPrompt(promptBase).factContext
+      : '';
+    const prompt = buildDealCardCopyPrompt({
+      ...promptBase,
+      ...(hasVerifiedPublicFacts ? { verifiedPublicFacts } : {}),
     });
 
     const warnings = new Set<string>();
@@ -441,6 +494,17 @@ export async function POST(req: NextRequest) {
         String(input.facts?.memoSummary || ''),
         [pts[0], pts[1], pts[2]],
       );
+      if (hasVerifiedPublicFacts && result.points) {
+        result.pointProvenance = result.points.map((pt) => {
+          const groundedInFull = !isDisqualifiedDealCardStrength(pt, prompt.factContext);
+          const strippedInMemoOnly =
+            stripUngroundedNumbers(pt, memoOnlyFactContext).stripped.length > 0;
+          const disqualifiedInMemoOnly = isDisqualifiedDealCardStrength(pt, memoOnlyFactContext);
+          return groundedInFull && (strippedInMemoOnly || disqualifiedInMemoOnly) ? 'public' : 'ai';
+        }) as ['public' | 'broker' | 'ai', 'public' | 'broker' | 'ai', 'public' | 'broker' | 'ai'];
+      } else {
+        result.pointProvenance = ['ai', 'ai', 'ai'];
+      }
 
       // 검증된 공공데이터 참고 후보는 Top-3 밖의 중개인 선택형 예비 칩(recommended: false)으로만 추가
       const finalReserveCandidates: DealCardPointCandidate[] = reserveList.map((c) => ({
@@ -524,6 +588,22 @@ export async function POST(req: NextRequest) {
                 use: effectiveUse,
               });
       }
+    }
+
+    const latencyMs = Date.now() - startedAt;
+    const metaPayload = {
+      source,
+      model: getModel('sol'),
+      reasoningEffort: 'low',
+      latencyMs,
+      ledgerTrusted: Boolean(publicEnrichment?.ledgerTrusted),
+      candidateCount: result.pointCandidates?.length ?? 0,
+      isInitialGeneration: Boolean(input.isInitialGeneration),
+    };
+    if (source === 'fallback') {
+      log.warn('[deal-card/ai-copy] fallback 사용', metaPayload);
+    } else {
+      log.info('[deal-card/ai-copy] 생성 완료', metaPayload);
     }
 
     const body: DealCardAiCopyResponse = {

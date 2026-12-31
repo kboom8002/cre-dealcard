@@ -49,6 +49,7 @@ const CORE_VITEST_FILES = [
   "src/tests/r22/r22-trends-ui-u01-u12.test.tsx",
   "src/tests/qa/uat-sangdeok-261229-remediation.test.tsx",
   "src/tests/qa/uat-gyoseok-261230-remediation.test.ts",
+  "src/tests/qa/dealcard-gyoseok-copy-quality.test.ts",
   "src/tests/magazine/wave2a-skip-locked-idempotency-and-cron.test.ts",
   "src/tests/qa/cron-runtime-class-binding-smoke.test.ts",
   "src/tests/qa/im-6combo-posture-disclosure-matrix.test.ts",

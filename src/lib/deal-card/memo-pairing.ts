@@ -67,6 +67,13 @@ export interface ExtractedMemoFacts {
   estimatedMonthlyMgmtFeeManwon?: number;
   farPotential?: string;
   landUnitPriceHint?: string;
+  conditionalYieldHint?: string;
+  multiStationHint?: string;
+  developmentCatalyst?: string;
+  priceCompetitiveness?: string;
+  buildingConditionHint?: string;
+  usageSuitabilityHint?: string;
+  catchmentDemandHint?: string;
   memoSummary?: string;
 }
 
@@ -141,16 +148,24 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     const beforeWin = text.slice(Math.max(0, yieldMatch.index - 20), yieldMatch.index);
     const afterWin = text.slice(
       yieldMatch.index + yieldMatch[0].length,
-      yieldMatch.index + yieldMatch[0].length + 15
+      yieldMatch.index + yieldMatch[0].length + 18
     );
     const isConditionalYield =
       /(?:만실\s*시|기대|예상|추정|잠재|가정|목표)/.test(beforeWin) ||
       /(?:이상\s*가능|가능|예정|전망|기대)/.test(afterWin);
-    if (!isConditionalYield) {
-      const val = parseFloat(yieldMatch[1]);
+    const val = parseFloat(yieldMatch[1]);
+    if (isConditionalYield) {
       if (Number.isFinite(val) && val > 0 && val < 30) {
-        facts.yieldPct = Math.round(val * 10) / 10;
+        const rounded = Math.round(val * 10) / 10;
+        if (rounded >= 3.5) {
+          const isFullOcc = /만실\s*시/.test(beforeWin);
+          facts.conditionalYieldHint = isFullOcc
+            ? `만실 시 기대수익률 연 ${Math.floor(rounded)}%대(조건부)`
+            : `기대수익률 연 ${Math.floor(rounded)}%대(조건부)`;
+        }
       }
+    } else if (Number.isFinite(val) && val > 0 && val < 30) {
+      facts.yieldPct = Math.round(val * 10) / 10;
     }
   }
 
@@ -241,6 +256,9 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   const lowFloorClinicMatch = text.match(/([1-9]~[1-9]층\s*(?:병의원|의원|약국|병원)[^\n,.]*?(?:월\s*[\d,]+만(?:\s*원)?))/);
   const upperHandoverMatch = text.match(/([1-9]~[1-9]층[^\n,.]*?잔금\s*시\s*명도)/);
 
+  const textWithoutConditionalOcc = text
+    .replace(/만실\s*(?:시|기준|가정|예상|기대|전망|달성\s*시)/g, " ")
+    .replace(/공실\s*없(?:을|는)\s*(?:경우|시)/g, " ");
   if (floorVacancyMatch && hasPartialRental) {
     const vacPart = floorVacancyMatch[1].replace(/\s+/g, " ").trim();
     facts.occupancyStatus = `${vacPart}·지상 일부 층 임대 중(추가 임대 시 수익 개선 여력)`;
@@ -248,7 +266,7 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.occupancyStatus = "상층(3~6층) 잔금 시 인도·저층(1~2층) 병의원 임대(월 1,900만원대)";
   } else if (/명도\s*협의\s*완료/.test(text)) {
     facts.occupancyStatus = "기존 건물 명도 협의 완료";
-  } else if (/전\s*층\s*만실|올\s*만실/.test(text)) {
+  } else if (/전\s*층\s*만실|올\s*만실/.test(textWithoutConditionalOcc)) {
     facts.occupancyStatus = /(?:지하\s*\d+|B\d)/i.test(text) && !/지하\s*.*임대/.test(text)
       ? "지상 임대층 만실"
       : "전 층 만실";
@@ -264,7 +282,7 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.occupancyStatus = "명도 조건 협의";
   } else if (/즉시\s*입주/.test(text)) {
     facts.occupancyStatus = "즉시 입주 가능";
-  } else if (/만실|공실\s*없/.test(text)) {
+  } else if (/만실|공실\s*없/.test(textWithoutConditionalOcc)) {
     facts.occupancyStatus = /(?:지하\s*\d+|B\d)/i.test(text) && !/지하\s*.*임대/.test(text)
       ? "지상 임대층 현재 만실 운영 중"
       : "현재 만실 운영 중";
@@ -366,6 +384,85 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     const mgmtVal = parseFloat(mgmtFeeMatch[1].replace(/,/g, ""));
     if (Number.isFinite(mgmtVal) && mgmtVal > 0 && mgmtVal < 10_000) {
       facts.estimatedMonthlyMgmtFeeManwon = Math.round(mgmtVal * 10) / 10;
+    }
+  }
+
+  // 다중 역세권(더블/트리플 역세권) 힌트 추출
+  const multiStationRaw = text.match(/([가-힣0-9]{2,6})\s*[·,/]\s*([가-힣0-9]{2,6}역)/);
+  const multiStationCountMatch = text.match(/도보권\s*(?:지하철\s*|전철\s*)?(\d+)\s*개(?:\s*역|\s*노선)?/);
+  const stationTokens = Array.from(text.matchAll(/([가-힣0-9]{2,6}역)/g))
+    .map((m) => m[1])
+    .filter((s) => !/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(s));
+  const uniqueStations = [...new Set(stationTokens)];
+  if (multiStationRaw && !/(?:지역|권역|구역|영역|광역|전역|내역)$/.test(multiStationRaw[2])) {
+    const s1 = multiStationRaw[1].endsWith("역") ? multiStationRaw[1].slice(0, -1) : multiStationRaw[1];
+    facts.multiStationHint = `${s1}·${multiStationRaw[2]} 더블역세권`;
+  } else if (uniqueStations.length >= 2) {
+    facts.multiStationHint = `${uniqueStations.slice(0, 2).map((s) => s.replace(/역$/, "")).join("·")}역 더블역세권`;
+  } else if (multiStationCountMatch) {
+    const cnt = parseInt(multiStationCountMatch[1], 10);
+    if (Number.isFinite(cnt) && cnt >= 2 && cnt <= 5) {
+      facts.multiStationHint = `도보권 지하철 ${cnt}개역 이용 가능`;
+    }
+  }
+
+  // 개발 호재·수혜 권역 힌트 추출 (흔한 오탈자 '플렛폼시티' -> '플랫폼시티' 정규화)
+  const devNormalizedText = text.replace(/플렛폼시티/g, "플랫폼시티");
+  const platformCityMatch = devNormalizedText.match(/([가-힣A-Za-z0-9]{2,12}(?:플랫폼시티|신도시|지구|개발\s*사업|R&D\s*단지|업무\s*지구|테크노밸리)[^\n,.]{0,20})/);
+  if (/플랫폼시티/.test(devNormalizedText)) {
+    facts.developmentCatalyst = "플랫폼시티 도시개발 수혜 권역";
+  } else if (/GTX[-\s]?[A-F]/i.test(devNormalizedText)) {
+    const gtxHit = devNormalizedText.match(/GTX[-\s]?[A-F]/i)?.[0]?.toUpperCase().replace(/\s+/g, "-");
+    facts.developmentCatalyst = `${gtxHit} 교통·개발 호재 수혜 권역`;
+  } else if (/(?:도시\s*개발|재개발|재건축|신설역|복합\s*개발|신도시급)/.test(devNormalizedText)) {
+    facts.developmentCatalyst = "인근 도시개발·신규 수요 수혜 권역";
+  } else if (platformCityMatch && /(?:수혜|인접|호재|예정|확장|R&D|테크노밸리)/.test(devNormalizedText)) {
+    facts.developmentCatalyst = `${platformCityMatch[1].replace(/\s+/g, " ").trim().slice(0, 22)}`;
+  }
+
+  // 매도자 사정(자금난/급처분/급매 등)은 블라인드 중화해 가격 경쟁력 신호로만 변환
+  if (/(?:자금난|급처분|급매|초급매|저가\s*매입|시세\s*대비\s*(?:저렴|낮|할인)|합리적\s*(?:가격|매입|매가)|가격\s*경쟁력|저평가)/.test(text)) {
+    facts.priceCompetitiveness = /저가\s*매입|시세\s*대비\s*(?:저렴|낮|할인)/.test(text)
+      ? "시세 대비 합리적 매입 단가·기회"
+      : "합리적 매입 단가·가격 경쟁력";
+  }
+
+  // 건물 상태·컨디션 힌트
+  if (/(?:관리\s*상태\s*양호|양호한\s*관리\s*상태|컨디션\s*양호|양호한\s*컨디션|내외관\s*(?:깔끔|양호)|신축급|준신축|올\s*리모델링|전면\s*리모델링)/.test(text)) {
+    if (/올\s*리모델링|전면\s*리모델링/.test(text)) {
+      facts.buildingConditionHint = "전면 리모델링 완료, 깔끔한 컨디션";
+    } else if (/신축급|준신축/.test(text)) {
+      facts.buildingConditionHint = "신축급 외관·관리 상태 양호";
+    } else {
+      facts.buildingConditionHint = "건물 내·외관 관리 상태 양호";
+    }
+  }
+
+  // 활용 적합성 힌트
+  if (/(?:전\s*층\s*단독|단독\s*사용|한\s*회사(?:가)?\s*전\s*층|통임대|사옥\s*적합|사옥\s*용|사옥[^\n,.]{0,16}적합|연구용\s*(?:건물|사옥)|신규\s*사옥|사옥\s*(?:및|·)\s*연구|R&D\s*사옥|쇼룸\s*적합|병의원\s*적합)/.test(text)) {
+    if (/(?:전\s*층\s*단독|단독\s*사용|한\s*회사(?:가)?\s*전\s*층)/.test(text)) {
+      facts.usageSuitabilityHint = "기업 전층 단독 사옥 활용 적합";
+    } else if (/연구용|R&D/.test(text)) {
+      facts.usageSuitabilityHint = "신규 사옥·연구용 건물 활용 적합";
+    } else if (/통임대/.test(text)) {
+      facts.usageSuitabilityHint = "통임대·사옥 전환 활용 용이";
+    } else {
+      facts.usageSuitabilityHint = "자체 사옥 및 임대 병행 적합";
+    }
+  }
+
+  // 배후 수요·상권 힌트
+  if (/(?:주거지\s*인접|배후\s*수요\s*(?:양호|탄탄|풍부)|근린\s*생활\s*시설\s*수요|항아리\s*상권|직장인\s*수요|유동\s*인구\s*(?:풍부|양호)|오피스\s*배후|학군\s*수요)/.test(text)) {
+    if (/주거지\s*인접/.test(text)) {
+      facts.catchmentDemandHint = "주거지 인접 탄탄한 근생 수요";
+    } else if (/항아리\s*상권/.test(text)) {
+      facts.catchmentDemandHint = "고정 수요 탄탄한 항아리 상권";
+    } else if (/직장인\s*수요|오피스\s*배후/.test(text)) {
+      facts.catchmentDemandHint = "직장인·업무권 배후 수요 풍부";
+    } else if (/유동\s*인구/.test(text)) {
+      facts.catchmentDemandHint = "역세권 유동인구·상권 수요 양호";
+    } else {
+      facts.catchmentDemandHint = "배후 임차 수요 양호·안정적";
     }
   }
 
@@ -616,9 +713,9 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
       if (/(?:예\s*[:：]|예시|적용\s*시|가정\s*시|렌트프리|무상\s*임대)/.test(line)) {
         continue;
       }
-      const hasDepositPair = /(?:보증금|(?<![가-힣])보)\s*[\d,.]+\s*(?:억|천|만)/.test(line);
+      const hasDepositPair = /(?:보증금|(?<![가-힣])보)\s*(?:약\s*|대략\s*)?[\d,.]+\s*(?:억|천|만)/.test(line);
       const lineRent = line.match(
-        /(?:월\s*임대료|계약\s*월세|월세)\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
+        /(?:월\s*임대료|계약\s*월세|월세)\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?:\s*원)?/,
       );
       if (hasDepositPair && lineRent) {
         return lineRent;
@@ -681,7 +778,7 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     // 패턴 A: '보 3,000 / 월 650' 또는 '보증금 1억 월세 650만' 또는 '월세 480만'
     const rentMatches = Array.from(
       seg.matchAll(
-        /(?:계약\s*월세|월\s*임대료|월세|(?<=보[\d,.\s억천만]+\/\s*)월|(?<=\s|^)월(?=\s*\d[\d,.]*\s*(?:억|천|만)))\s*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+        /(?:계약\s*월세|월\s*임대료|월세|(?<=보[\d,.\s억천만약]+\/\s*)월|(?<=\s|^)월(?=\s*(?:약\s*|대략\s*)?\d[\d,.]*\s*(?:억|천|만)))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
       ),
     );
     for (const rm of rentMatches) {
@@ -1506,6 +1603,29 @@ export function parseMemoIntoCard4(
     }
   }
 
+  // 4) 추출된 구조화 강점 힌트(개발 호재, 배후 수요, 가격 경쟁력, 다중 역세권, 조건부 기대수익률, 활용성, 컨디션)를 후보 풀에 반영
+  const structuredFacts = extractMemoStructuredFacts(text);
+  const structuredSellingHints: string[] = [];
+  if (structuredFacts.developmentCatalyst) structuredSellingHints.push(structuredFacts.developmentCatalyst);
+  if (structuredFacts.multiStationHint && !stationWalkInMemo) {
+    structuredSellingHints.push(structuredFacts.multiStationHint);
+  }
+  if (structuredFacts.catchmentDemandHint) structuredSellingHints.push(structuredFacts.catchmentDemandHint);
+  if (structuredFacts.priceCompetitiveness) structuredSellingHints.push(structuredFacts.priceCompetitiveness);
+  if (structuredFacts.conditionalYieldHint) structuredSellingHints.push(structuredFacts.conditionalYieldHint);
+  if (structuredFacts.usageSuitabilityHint) structuredSellingHints.push(structuredFacts.usageSuitabilityHint);
+  if (structuredFacts.buildingConditionHint) structuredSellingHints.push(structuredFacts.buildingConditionHint);
+  for (const hint of structuredSellingHints) {
+    const repairedHint = repairDealCardLine(hint, { max: DEAL_CARD_ONE_LINE_POINT_MAX });
+    if (
+      repairedHint &&
+      !isDisqualifiedDealCardStrength(repairedHint, sanitizedForClauses) &&
+      !candidatePoints.includes(repairedHint)
+    ) {
+      candidatePoints.push(repairedHint);
+    }
+  }
+
   for (const rawClause of rawClauses) {
     if (/(?:입점|임차|계약)\s*(?:협의\s*중|추진\s*중|타진\s*중)/.test(rawClause)) {
       continue;
@@ -1518,7 +1638,31 @@ export function parseMemoIntoCard4(
     ) {
       continue;
     }
+    // 단독 요약 월세/보증금 줄이 이미 구조화된 경우 원시 보증금/월세 파편이 장점을 덮지 않도록 스킵
+    if (
+      hasSummaryRent &&
+      /^(?:현\s*)?보증금\s*(?:약\s*)?[\d,.]+\s*(?:억|만)/.test(rawClause.trim()) &&
+      !/(?:명도|인도|만실|수익률|역세권|도보|코너)/.test(rawClause)
+    ) {
+      continue;
+    }
+    // 잔금 시 전층 명도 줄이 이미 candidatePoints에 반영된 경우 동일 의미의 원시 절 중복 방지 (R-25)
+    if (hasCompletionHandover && /잔금\s*시\s*전\s*층\s*(?:명도|인도)/.test(rawClause)) {
+      continue;
+    }
     const clause = compactRentClause(rawClause);
+    // 단순 층수+용도 스펙 줄("B1 ~ 5F 근생 빌딩", "지하 2층 ~ 지상 4층 / 근린생활시설") 및 단순 매각 제목 헤더("마곡 R&D단지 빌딩 매각") 차단
+    const isBareFloorUseSpec =
+      /^(?:B\d+\s*[~/·-]\s*\d+F|지하\s*\d+\s*층\s*[~/·-]\s*지상\s*\d+\s*층|지상\s*\d+\s*층)(?:\s*[/·,]\s*|\s+)(?:근린생활시설|근생\s*빌딩|근생|올근생|사옥\s*빌딩|사옥|오피스\s*빌딩|오피스|업무시설|상가|꼬마빌딩|빌딩|건물)?\s*$/i.test(
+        rawClause.trim(),
+      );
+    const isBareSaleHeader =
+      /(?:빌딩|사옥|건물|부지|상가|오피스|근생)\s*(?:매각|매매)(?:\s*안내|\s*건)?\s*$/.test(rawClause.trim()) &&
+      rawClause.trim().length <= 24 &&
+      !/(?:기회|수익|역세권|도보|주차|만실|명도|코너|수혜|저가|합리)/.test(rawClause);
+    if (isBareFloorUseSpec || isBareSaleHeader) {
+      continue;
+    }
     if (
       /^\[?(?:매물명|주소|소재지|도로명(?:\s*주소)?|지번(?:\s*주소)?|개별필지|필지\s*내역|필지별(?:\s*면적)?|토지면적|건축규모|위치|입지여건|용도지역|대지면적|연면적|건축면적|건폐율|용적률|규모\/구조(?:\/주용도)?|준공연도|주차\/승강기|공시지가|위반건축물|매매금액|매매가|매각가|희망가|매가|임대현황\s*요약|핵심\s*투자포인트|연락처|전화|소유주|건물주)\]?\s*(?:[:：]|$)/.test(
         clause
@@ -1544,6 +1688,7 @@ export function parseMemoIntoCard4(
     // 주소+건물명+희망가 헤더 절(마스킹 후 ●●●/OO-OO/OO번지 잔존 또는 시·구·동 인근 + 건물유형 헤더 표기)은 장점 문구로 부적합하므로 제외
     const rawCleaned = rewriteDealCardBlindPlaceholders(cleanBlindPoints([clause])[0]?.trim() || "");
     const cleaned = rawCleaned
+      .replace(/플렛폼시티/g, "플랫폼시티")
       .replace(/(?:대형\s*프랜차이즈|유명\s*브랜드|우량\s*임차인|프랜차이즈)\s*등\s+/g, "")
       .replace(/^1층\s+(?=[가-힣]+·[가-힣]+·[가-힣]+)/, "")
       .replace(/\s+/g, " ")
@@ -1588,8 +1733,32 @@ export function parseMemoIntoCard4(
     ) {
       candidatePoints.push(repaired);
     }
-    if (candidatePoints.length >= 6) break;
   }
+
+  // 매수자 실익 기준 점수 정렬 (다층 합산 월세·잔금 명도·역세권·개발 호재·가격 경쟁력·배후 수요·전층 단독 사옥 우선)
+  const scoreFallbackCandidate = (pt: string, idx: number): number => {
+    let score = 0;
+    if (/계약\s*월세\s*합계|잔금\s*시\s*전층\s*(?:명도|인도)/.test(pt)) score += 12;
+    if (/더블역세권|트리플역세권|지하철\s*[2-9]개역|도보\s*\d+\s*분/.test(pt)) score += 9;
+    if (/플랫폼시티|GTX|도시개발|재개발|재건축|수혜/.test(pt)) score += 9;
+    if (/합리적\s*매입|가격\s*경쟁력|저평가/.test(pt)) score += 8;
+    if (/기대수익률|수익률\s*연/.test(pt)) score += 8;
+    if (/주거지\s*인접|배후\s*수요|항아리\s*상권|직장인|근생\s*수요|임차\s*수요/.test(pt)) score += 7;
+    if (/전층\s*단독|통임대|사옥\s*활용|사옥\s*적합/.test(pt)) score += 7;
+    if (/코너|대로변|가시성|양면\s*도로/.test(pt)) score += 6;
+    if (/자주식\s*주차|주차\s*\d+대/.test(pt)) score += 6;
+    if (/리모델링|신축급|관리\s*상태\s*양호|컨디션/.test(pt)) score += 5;
+    if (/업종\s*분산|층별\s*임차|병의원|카페|은행|프랜차이즈/.test(pt)) score += 5;
+    if (/^보증금\s*(?:약\s*)?[\d,.]+\s*억|현\s*보증금/.test(pt) && !/명도|인도/.test(pt)) score -= 4;
+    if (/^(?:월세|보증금)\s*(?:약\s*)?[\d,.]+/.test(pt) && !/합계|명도|인도|수익/.test(pt)) score -= 3;
+    if (/(?:부속|확인\s*중|인근)$/.test(pt) && score < 5) score -= 3;
+    return score * 100 - idx;
+  };
+  candidatePoints.sort((a, b) => {
+    const ia = candidatePoints.indexOf(a);
+    const ib = candidatePoints.indexOf(b);
+    return scoreFallbackCandidate(b, ib) - scoreFallbackCandidate(a, ia);
+  });
 
   const pendingAreaMode = area === "면적 확인 중";
   const priceFallbackLine = "현장 여건 및 매입 조건 안내";

@@ -836,10 +836,18 @@ export function Card4ConfirmCard({
     ).slice(-12);
     setAiPointsBusy(true);
     setAiFeedback(null);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 28_000);
     try {
+      const mergedReclusterFacts = {
+        ...memoFacts,
+        ...(prevSnapshot.landAreaPyung ? { landPyeong: prevSnapshot.landAreaPyung } : {}),
+        ...(prevSnapshot.gfaPyung ? { gfaPyeong: prevSnapshot.gfaPyung } : {}),
+      };
       const res = await fetch('/api/broker/deal-card/ai-copy', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           mode: currentHeadline.trim() ? 'points' : 'both',
           posture: currentPosture,
@@ -852,9 +860,10 @@ export function Card4ConfirmCard({
           ...(avoidPoints.length > 0 ? { avoidPoints } : {}),
           candidateCount: 6,
           ...(effectivePrivateAddress ? { privateAddressQuery: effectivePrivateAddress } : {}),
-          ...(Object.keys(memoFacts).length > 0 ? { facts: memoFacts } : {}),
+          ...(Object.keys(mergedReclusterFacts).length > 0 ? { facts: mergedReclusterFacts } : {}),
         }),
       });
+      clearTimeout(timeoutId);
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ok && Array.isArray(data.result?.points) && data.result.points.length === 3) {
         const nextPts: [string, string, string] = [
@@ -862,6 +871,17 @@ export function Card4ConfirmCard({
           repairDealCardLine(String(data.result.points[1] || '')),
           repairDealCardLine(String(data.result.points[2] || '')),
         ];
+        const validProvSet = new Set(['public', 'broker', 'ai']);
+        const nextProv: [ProvenanceSource, ProvenanceSource, ProvenanceSource] =
+          Array.isArray(data.result?.pointProvenance) &&
+          data.result.pointProvenance.length === 3 &&
+          data.result.pointProvenance.every((p: unknown) => typeof p === 'string' && validProvSet.has(p))
+            ? [
+                data.result.pointProvenance[0] as ProvenanceSource,
+                data.result.pointProvenance[1] as ProvenanceSource,
+                data.result.pointProvenance[2] as ProvenanceSource,
+              ]
+            : ['ai', 'ai', 'ai'];
         const rawCandidates: Card4PointCandidate[] = Array.isArray(data.result?.pointCandidates)
           ? data.result.pointCandidates
               .filter(
@@ -889,7 +909,11 @@ export function Card4ConfirmCard({
           setPublicSourceBadges(enrichedMeta.sourceBadges);
         }
         const latest = card4Ref.current;
-        const hasExistingPoints = latest.points.some((p) => Boolean((p || '').trim()));
+        // 중개사가 직접 수정한 장점('broker')이 있으면 보존하고 후보함만 채운다 (DEAL-09 준수).
+        // 아직 AI/폴백 상태인 미편집 3줄은 새 추천 Top-3으로 즉시 교체해 품질 복구를 한 번에 끝낸다.
+        const hasBrokerEditedPoints = latest.points.some(
+          (p, i) => Boolean((p || '').trim()) && (latest.provenance?.points?.[i] ?? 'broker') === 'broker',
+        );
         const resolvedAreaFromPublic =
           !(latest.area ?? '').trim()
             ? currentPosture === 'value_add' && enrichedMeta?.landPyeong
@@ -899,8 +923,8 @@ export function Card4ConfirmCard({
                 : latest.area
             : latest.area;
 
-        if (hasExistingPoints) {
-          // DEAL-09: preserve existing points; load all 6+ candidates into pointCandidates tray
+        if (hasBrokerEditedPoints) {
+          // DEAL-09: preserve broker-edited points; load all 6+ candidates into pointCandidates tray
           const combinedCandidates = mergeDedupCandidates([
             ...nextPts.map((text) => ({ text })),
             ...rawCandidates,
@@ -942,15 +966,14 @@ export function Card4ConfirmCard({
               ? { region: enrichedMeta.regionDongLabel }
               : {}),
             ...(!(latest.use ?? '').trim() && enrichedMeta?.mainUseLabel
-              ? { use: enrichedMeta.mainUseLabel }
-              : {}),
+              ? { use: enrichedMeta.mainUseLabel } : {}),
             ...(resolvedAreaFromPublic !== undefined ? { area: resolvedAreaFromPublic } : {}),
             ...(typeof data.result.headline === 'string' && !(latest.headline ?? '').trim()
               ? { headline: repairDealCardLine(data.result.headline) }
               : {}),
             points: nextPts,
             ...(nextCandidates.length > 0 ? { pointCandidates: nextCandidates } : {}),
-            provenance: { points: ['ai', 'ai', 'ai'] },
+            provenance: { points: nextProv },
           });
           if (isMountedRef.current) {
             if (Array.isArray(data.warnings) && data.warnings.length > 0) {
@@ -1026,6 +1049,7 @@ export function Card4ConfirmCard({
         }
       }
     } finally {
+      clearTimeout(timeoutId);
       aiPointsInFlightRef.current = false;
       if (isMountedRef.current) {
         setAiPointsBusy(false);
