@@ -6,6 +6,7 @@
 import { createServiceClient } from "@/lib/supabase/service";
 import type { MobileIMSection, MobileIMSectionType } from "./types";
 import { sanitizePersona, stripMarkdown } from './pptx/data-binder';
+import { auditImCopyLexicon } from './im-copy-lexicon-ssot';
 
 import { createModuleLogger } from '@/lib/logger';
 import { isDeterministicLLMMode } from '@/ai/llm-determinism';
@@ -89,6 +90,17 @@ export async function markAsGoldenIM(
     const editedVersion = brokerEdits?.find(e => e.sectionType === section.section_type);
     const finalMarkdown = editedVersion?.editedMarkdown || section.markdown;
     const sanitizedMarkdown = sanitizeForGolden(finalMarkdown);
+
+    // Model Collapse & 헌법 §2·§3 오염 방지 하드게이트: 금지 렉시콘·수익보장·비표준 화폐/수익률 포함 시 자동 골든 승격 차단
+    const lexCheck = auditImCopyLexicon(sanitizedMarkdown);
+    const hasConstitutionViolation =
+      /\b0\.\d+\s*억|\b[1-9]\d+\.\d+\s*억|(?:명목|실수령|표면)\s*수익률/u.test(sanitizedMarkdown);
+    if (!lexCheck.ok || hasConstitutionViolation) {
+      log.info(
+        `[golden-im] Skipped golden promotion for ${section.section_type} due to lexicon/constitution guard`,
+      );
+      continue;
+    }
 
     try {
       await supabase.from('im_golden_sets').upsert({

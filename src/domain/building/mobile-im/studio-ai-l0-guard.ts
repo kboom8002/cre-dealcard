@@ -16,6 +16,7 @@ export interface StudioAiL0GuardContext {
   tone?: 'conservative' | 'balanced' | 'aggressive';
   isBlind?: boolean;
   isAllVacant?: boolean;
+  hasRetainedLease?: boolean;
   rawBuildingName?: string;
 }
 
@@ -50,21 +51,43 @@ export interface StudioAiL0EnforceResult {
 const ENGINE_TOKEN_RE = /\b(?:undefined|null|NaN|Infinity)\b/;
 const ENGINE_LOG_TONE_RE =
   /(?:미입력\s*상태|생성하지\s*않습니다|임의\s*합산하지\s*않습니다|임의\s*산정하지\s*않습니다|비표시|연식\s*확인)/;
-const SPACED_HANGUL_RE = /(?:[가-힣]\s){3,}[가-힣]/;
+const ISOLATED_SPACED_HANGUL_RUN_RE =
+  /(?<![가-힣A-Za-z0-9])(?:[가-힣]\s+){3,}[가-힣](?![가-힣A-Za-z0-9])/g;
+const VALID_SINGLE_SYLLABLE_KO_RE =
+  /^(?:수|층|동|호|곳|평|년|월|일|중|더|잘|못|안|다|한|두|세|네|전|후|내|외|위|밑|옆|앞|뒤|간|별|당|시|및|등|약|총|연|만|억|원|건|대|분|초|배|점|줄|장|번|차|폭|길|비|겸|쓴|쓸|될|된|할|볼|본|산|새|큰|빈)$/;
+
+function hasCorruptedSpacedHangul(text: string): boolean {
+  for (const m of text.matchAll(ISOLATED_SPACED_HANGUL_RUN_RE)) {
+    const syllables = m[0].trim().split(/\s+/);
+    let nonFunctionRun = 0;
+    for (const syl of syllables) {
+      if (VALID_SINGLE_SYLLABLE_KO_RE.test(syl)) {
+        nonFunctionRun = 0;
+      } else {
+        nonFunctionRun += 1;
+        if (nonFunctionRun >= 4) return true;
+      }
+    }
+    if (syllables.length >= 6 && syllables.filter((x) => !VALID_SINGLE_SYLLABLE_KO_RE.test(x)).length >= 4) {
+      return true;
+    }
+  }
+  return false;
+}
 
 const YIELD_WITH_PCT_RE =
-  /(?:(?:임대|현행|기대|목표|안정화|연)\s*수익률|Cap\s*Rate|자본환원율)\s*(?:\([^)]{0,28}\)\s*)?(?:은|는|:|약)?\s*\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%\s*(?:수익률|Cap\s*Rate|자본환원율)/i;
+  /(?:(?:실투자|총|임대|현행|기대|목표|안정화|연)\s*수익률|Cap\s*Rate|자본환원율)\s*(?:\([^)]{0,28}\)\s*)?(?:은|는|:|약)?\s*\d+(?:\.\d+)?\s*%|\d+(?:\.\d+)?\s*%\s*(?:수익률|Cap\s*Rate|자본환원율)/i;
 const OPEX_QUALIFIER_RE =
   /(?:운영비\s*차감\s*전|비용\s*차감\s*전|제세공과금|NOI|순영업소득)/;
 
 const RULE77_UNVERIFIED_NUM_RE =
-  /환산보증금[^.\n]{0,24}(?:9억|6\.9억|5\.4억|3\.7억)|5%\s*(?:증액)?\s*상한\s*(?:무조건|일괄)\s*적용/;
+  /환산보증금[^.\n]{0,24}(?<![\d.])(?:9억|6\.9억|5\.4억|3\.7억)|5%\s*(?:증액)?\s*상한\s*(?:무조건|일괄|자동)\s*적용/;
 const RENT_INCREASE_RE = /(?:5%\s*증액|상가\s*임대차|상가임대차|차임\s*증액)/;
 const RENT_INCREASE_CAVEAT_RE =
   /(?:환산보증금|법률\s*검토|임대차보호법\s*확인|적용\s*여부)/;
 
 const DEV_CONFIRMED_LIMIT_RE =
-  /(?:가중평균|용적률|인허가|합필)\s*(?:적용\s*)?(?:확정|보장)/;
+  /(?:(?:가중평균|용적률|인허가|합필)(?:\s*\d+(?:\.\d+)?\s*%)?\s*(?:적용\s*)?(?:확정|보장)(?!\s*(?:은|는|이|가)?\s*(?:인허가\s*단계|미정|아닙|아니|불가|없|전|여부))|용적률\s*\d{3,4}(?:\.\d+)?\s*%\s*(?:로|까지)?\s*(?:신축|증축)\s*(?:확정|보장))/;
 const DEV_WEIGHTED_MENTION_RE = /(?:가중평균|검토\s*용적률)/;
 const DEV_REVIEW_CAVEAT_RE =
   /(?:조례\s*확인|인허가\s*확인|적용\s*검토|미확정|가정|확인\s*필요|대지\s*범위)/;
@@ -73,14 +96,18 @@ const OPERATING_PROFIT_RE = /(?<!추정\s*)영업이익(?:률)?/;
 const OPERATING_GOP_QUAL_RE =
   /(?:영업총이익|수수료|적립금|실사\s*확인|미검증)/;
 
-const OWNER_OCCUPIED_RENTAL_RE =
-  /(?:현행\s*임대수익률|월\s*임대료\s*합계|안정적\s*임대\s*현금흐름)/;
+const OWNER_OCCUPIED_FAKE_YIELD_RE =
+  /(?:현행\s*임대수익률|안정적\s*임대\s*현금흐름)/;
+const OWNER_OCCUPIED_RENT_SUM_RE = /월\s*임대료\s*합계/;
+const HYBRID_RETAINED_LEASE_CONTEXT_RE =
+  /(?:(?:\d+(?:~\d+)?\s*(?:층|F)|저층|일부\s*층)[^.\n]{0,36}(?:임대(?:차)?\s*승계|임차\s*유지|이어받)|(?:임대(?:차)?\s*승계|임차\s*유지)[^.\n]{0,36}(?:\d+(?:~\d+)?\s*(?:층|F)|저층|일부\s*층))/i;
 const ALL_VACANT_CASHFLOW_RE =
-  /(?:현행\s*임대수익률|안정적인?\s*(?:월\s*)?현금흐름을?\s*(?:창출|확보)|현행\s*계약\s*기준\s*연\s*수익률)/;
+  /(?:현행\s*임대수익률|실투자\s*수익률\s*(?:은|는|:)?\s*[1-9]\d*(?:\.\d+)?\s*%|안정적인?\s*(?:월\s*)?현금흐름을?\s*(?:창출|확보)|현행\s*계약\s*기준\s*연\s*수익률)/;
 
 const MOBILE_PHONE_RE = /(?<!\d)01[016789][-\s]?\d{3,4}[-\s]?\d{4}(?!\d)/;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
-const BLIND_JIBUN_RE = /(?:[가-힣]+[동리가]\s+|\b)\d+-\d+\s*(?:번지\b)?/;
+const BLIND_JIBUN_RE =
+  /(?:[가-힣0-9]+(?:동(?:\d+가)?|리|가)\s+(?:산\s*)?(?!(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])\b)\d{1,5}(?:-\d{1,5})?(?:\s*번지)?|(?<![0-9-])(?!(?:19|20)\d{2}-(?:0?[1-9]|1[0-2])\b)(?:산\s*)?\d{1,4}-\d{1,4}(?![0-9-])(?:\s*번지)?)/;
 const BLIND_SHARE_LEAK_RE =
   /(?:상위\s*1개\s*임차\s*비중\s*\d|\d+(?:\.\d+)?%\s*\(1건\))/;
 
@@ -128,11 +155,11 @@ export function auditStudioAiCopyL0(
       repairHint: 'undefined/null/미입력 상태/생성하지 않습니다 같은 내부 상태 문구를 제거하세요.',
     });
   }
-  if (SPACED_HANGUL_RE.test(s)) {
+  if (hasCorruptedSpacedHangul(s)) {
     violations.push({
       code: 'L0-AI-01',
       severity: 'P0',
-      message: '한글 자간 띄어쓰기 파괴(3자 이상 분절) 검출',
+      message: '한글 자간 띄어쓰기 파괴(4자 이상 비정상 분절) 검출',
       repairHint: '한글 단어를 음절 단위로 띄어 쓰지 말고 정상 어절로 작성하세요.',
     });
   }
@@ -192,7 +219,13 @@ export function auditStudioAiCopyL0(
       });
     }
   }
-  if (posture === 'owner_occupied' && OWNER_OCCUPIED_RENTAL_RE.test(s)) {
+  if (
+    posture === 'owner_occupied' &&
+    (OWNER_OCCUPIED_FAKE_YIELD_RE.test(s) ||
+      (OWNER_OCCUPIED_RENT_SUM_RE.test(s) &&
+        !ctx.hasRetainedLease &&
+        !HYBRID_RETAINED_LEASE_CONTEXT_RE.test(s)))
+  ) {
     violations.push({
       code: 'L0-AI-04',
       severity: 'P0',

@@ -15,6 +15,10 @@ import { findNumbersNotInContext } from '@/lib/magazine/ai-comment-schema';
 import { createServiceClient } from '@/lib/supabase/service';
 import { getPosturePromptOverlay } from './posture-prompts';
 import { buildIMFewShotBlock } from './golden-im-manager';
+import {
+  formatStaticImGoldenFewShotBlock,
+  type ImFactEdgeHints,
+} from './im-golden-reference-selector';
 import { searchSimilarIMs } from './cre-rag-service';
 import {
   normalizeTerminology,
@@ -224,9 +228,6 @@ function formatManwonAsEok(manwon: number): string {
   if (remManwon === 0) {
     return `${wholeEok.toLocaleString('ko-KR')}억 원`;
   }
-  if (remManwon % 1_000 === 0) {
-    return `${(wholeEok + remManwon / 10_000).toFixed(1)}억 원`;
-  }
   return `${wholeEok.toLocaleString('ko-KR')}억 ${remManwon.toLocaleString('ko-KR')}만 원`;
 }
 
@@ -295,12 +296,20 @@ export function buildAuthoritativeImFactSheet(
     const explicit = parsePositiveNum(input.rentFreeAnnualDeductionManwon);
     if (explicit > 0) return explicit;
     const summary = String(input.rentRollSummary ?? '');
-    if (!/렌트프리|무상\s*임대|임대료\s*면제/.test(summary)) return 0;
+    if (!/렌트\s*프리|무상\s*임대|임대료\s*면제/.test(summary)) return 0;
+    const floorOrLineSegments = summary
+      .split(/[\n;|]+/)
+      .flatMap((line) =>
+        line.split(
+          /\s*\/\s*(?=(?:지하\s*\d+\s*층|B\d+(?:F|층)?|\d+\s*(?:층|F)(?:\s*~\s*\d+\s*(?:층|F))?|옥탑|루프탑|전층\s*합계|전체\s*합계)(?=\s|[:·,/(\-]|$))/i,
+        ),
+      );
     let sum = 0;
-    for (const clause of summary.split(/[\/|\n;]+/)) {
+    for (const clause of floorOrLineSegments) {
       if (!/렌트\s*프리|무상\s*임대|임대료\s*면제/.test(clause)) continue;
       if (DEFERRED_OR_UNALLOCATED_RENT_FREE_RE.test(clause)) continue;
-      const wholePrefixMatch = /^\s*(전층\s*합계|전체\s*합계|합계|전체|전층|건물\s*전체|총계)\b/.exec(clause);
+      const wholePrefixMatch =
+        /^\s*(전층\s*합계|전체\s*합계|합계|전체|전층|건물\s*전체|총계)(?=\s|[:·,/(\-]|$)/.exec(clause);
       const rm = clause.match(/월(?:세|임대료)?\s*([\d,]+)\s*만/);
       const rentVal = rm ? Number(rm[1]!.replace(/,/g, '')) : 0;
       const monthsVal = extractApplicableNoteRentFreeMonths(clause, wholePrefixMatch?.[1]);
@@ -447,7 +456,13 @@ export function buildAuthoritativeImFactSheet(
     );
   }
   if (canonicalPosture === 'owner_occupied' || (netYieldPct === 0 && grossYieldPct === 0)) {
-    lines.push('- 수익률(헌법 §2): 산출 대기 (전 층 사옥 실사용 또는 임대 수익 미적용 조건)');
+    if (canonicalPosture === 'owner_occupied' && totalRentManwon > 0) {
+      lines.push(
+        `- 수익률(헌법 §2): 산출 대기 (상층 사옥 실사용 포함 복합 운용 — 승계 임대층 월 ${totalRentManwon.toLocaleString()}만원만 건물 전체 실투자금으로 단순 환산 시 ${netYieldPct.toFixed(2)}%이나 자가사용 층 가치 미반영이므로 건물 전체 대표 수익률은 산출 대기로 표기)`,
+      );
+    } else {
+      lines.push('- 수익률(헌법 §2): 산출 대기 (전층 사옥 실사용 또는 임대 수익 미적용 조건)');
+    }
   } else {
     const parts: string[] = [];
     if (netYieldPct > 0) {
@@ -473,8 +488,12 @@ export function buildAuthoritativeImFactSheet(
     );
   }
   if (officialLandPriceWonSqm > 0) {
+    const officialManwonSqmText =
+      officialLandPriceWonSqm >= 10_000
+        ? ` (${formatManwonAsEok(officialLandPriceWonSqm / 10_000)}/㎡)`
+        : '';
     lines.push(
-      `- 개별공시지가: ㎡당 ${officialLandPriceWonSqm.toLocaleString()}원${
+      `- 개별공시지가: ㎡당 ${officialLandPriceWonSqm.toLocaleString()}원${officialManwonSqmText}${
         officialLandCoveragePct > 0
           ? ` (공시지가 합산액 매매가 대비 약 ${officialLandCoveragePct}%)`
           : ''
@@ -549,6 +568,9 @@ export function buildAuthoritativeImFactSheet(
     Math.round((landPricePerPyeongManwon / 10_000) * 100) / 100,
     gfaPricePerPyeongManwon,
     officialLandPriceWonSqm,
+    Math.round((officialLandPriceWonSqm / 10_000) * 100) / 100,
+    Math.floor(officialLandPriceWonSqm / 10_000),
+    officialLandPriceWonSqm % 10_000,
     officialLandCoveragePct,
     Math.round(officialLandCoveragePct),
     Number(input.floorsAbove ?? 0),
@@ -617,6 +639,10 @@ export async function fetchDynamicImReferenceBlock(params: {
   sectionType: MobileIMSectionType;
   address?: string;
   buildingName?: string;
+  hasDealCardSeeds?: boolean;
+  isStrictBlind?: boolean;
+  factHints?: ImFactEdgeHints;
+  includeStaticSsotInTest?: boolean;
   timeoutMs?: number;
 }): Promise<{
   postureOverlay: string;
@@ -629,10 +655,19 @@ export async function fetchDynamicImReferenceBlock(params: {
     getPosturePromptOverlay(params.posture, 'investment_thesis') ??
     '';
 
+  const staticSsot = formatStaticImGoldenFewShotBlock({
+    posture: params.posture,
+    goldenPriceBand: params.priceBand,
+    sectionType: params.sectionType,
+    address: params.address,
+    hasDealCardSeeds: params.hasDealCardSeeds,
+    isStrictBlind: params.isStrictBlind,
+    factHints: params.factHints,
+  });
+
   if (
     isDeterministicLLMMode() ||
-    process.env.NODE_ENV === 'test' ||
-    Boolean(process.env.VITEST)
+    ((process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST)) && !params.includeStaticSsotInTest)
   ) {
     return {
       postureOverlay,
@@ -642,8 +677,21 @@ export async function fetchDynamicImReferenceBlock(params: {
     };
   }
 
+  if (params.includeStaticSsotInTest && (process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST))) {
+    return {
+      postureOverlay,
+      fewShotBlock: staticSsot.formatted,
+      ragStyleSnippet: '',
+      usedGoldenIds: staticSsot.usedRefIds,
+    };
+  }
+
   const timeoutMs = params.timeoutMs ?? 1600;
-  const fallback = { fewShotBlock: '', ragStyleSnippet: '', usedGoldenIds: [] as string[] };
+  const fallback = {
+    fewShotBlock: staticSsot.formatted,
+    ragStyleSnippet: '',
+    usedGoldenIds: staticSsot.usedRefIds,
+  };
 
   const fetched = await Promise.race([
     (async () => {
@@ -693,10 +741,14 @@ export async function fetchDynamicImReferenceBlock(params: {
             ].join('\n')
           : '';
 
+      const combinedFewShot = [staticSsot.formatted, goldenRes.formatted]
+        .filter(Boolean)
+        .join('\n\n');
+
       return {
-        fewShotBlock: goldenRes.formatted || '',
+        fewShotBlock: combinedFewShot,
         ragStyleSnippet,
-        usedGoldenIds: goldenRes.usedIds || [],
+        usedGoldenIds: [...staticSsot.usedRefIds, ...(goldenRes.usedIds || [])],
       };
     })(),
     new Promise<typeof fallback>((resolve) => setTimeout(() => resolve(fallback), timeoutMs)),
@@ -799,10 +851,56 @@ function scrubResidualForbiddenPhrases(text: string): string {
     .replace(/은퇴\s*(?:부부|세대)(?:\s*를\s*위한|\s*용|\s*맞춤)?/g, '안정 임대수익 선호 매수자')
     .replace(/법인\s*대표\s*맞춤/g, '법인 실수요자 검토')
     .replace(/병원장\s*맞춤/g, '메디컬 개원 수요 검토')
-    .replace(/원금\s*보장/g, '하방 안정성')
-    .replace(/확실한\s*수익|수익\s*보장/g, '예상 현금흐름')
+    .replace(/원금\s*(?:보장|안전판)(?!\s*(?:하(?:지|진)\s*않|(?:은|는|이|가)?\s*(?:없|아닙|아니|불가)|여부))/g, '토지·건물 실물 자산 기반')
+    .replace(/확실한\s*수익|수익\s*보장(?!\s*(?:하(?:지|진)\s*않|(?:은|는|이|가)?\s*(?:없|아닙|아니|불가)|여부))/g, '예상 현금흐름')
     .replace(/무조건\s*상승|반드시\s*오르[는며]/g, '가치 상승 여력')
     .replace(/수익률\s*극대화|수익\s*극대화/g, '수익성 제고');
+}
+
+/**
+ * IM 소제목(<=28자)을 단어·구분자 경계에서 안전하게 자르고,
+ * 열린 채 잘린 괄호 `(` 나 끝단 조사·접속어 파편(`·`, `및`, `와`, `법정 용적률` 등)을 정리한다.
+ */
+export function trimImHeadlineSafely(raw: string, maxLen = 28): string {
+  let clean = String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/[.。]+$/u, '')
+    .trim();
+  if (!clean) return '';
+
+  const chars = Array.from(clean);
+  if (chars.length > maxLen) {
+    const cut = chars.slice(0, maxLen).join('');
+    const openIdx = cut.lastIndexOf('(');
+    const closeIdx = cut.lastIndexOf(')');
+    if (openIdx > closeIdx && openIdx >= 6) {
+      clean = cut.slice(0, openIdx).trim();
+    } else {
+      const lastMidDot = cut.lastIndexOf(' · ');
+      const lastSpace = cut.lastIndexOf(' ');
+      const sp = lastMidDot >= 8 ? lastMidDot : lastSpace;
+      clean = (sp >= 10 ? cut.slice(0, sp) : cut).trim();
+    }
+  }
+
+  // Balance any remaining unmatched '(' or ')'
+  const openCount = (clean.match(/\(/g) ?? []).length;
+  const closeCount = (clean.match(/\)/g) ?? []).length;
+  if (openCount > closeCount) {
+    const lastOpen = clean.lastIndexOf('(');
+    if (lastOpen >= 6) {
+      clean = clean.slice(0, lastOpen).trim();
+    } else {
+      clean = clean.replace(/\(/g, '').trim();
+    }
+  } else if (closeCount > openCount) {
+    clean = clean.replace(/\)+$/u, '').trim();
+  }
+
+  return clean
+    .replace(/(?:[·,~—–\-]+|\s+(?:및|와|과|의|법정\s*용적률|임대차|잔금\s*시|도보|보증금))\s*$/u, '')
+    .replace(/[·,~—–\-\s]+$/u, '')
+    .trim();
 }
 
 function protectCompactPyeongForHeadline(text: string): string {
@@ -1079,8 +1177,11 @@ export function buildDeterministicImPointsFallback(
     const handoverClean = String(input.handoverNote ?? '')
       .replace(/전\s+층/g, '전층')
       .trim();
-    // P07 G-03 · G-05: 1층 임대 승계·타 층 임대 운영이 섞인 혼합 사옥에는 '전층 단독 사옥'·'전층 명도' 문구를 금지한다.
-    const isHybridHandover = /(?:승계|임대차|자가\s*사용|일부|부분|명도\s*협의)/.test(handoverClean);
+    // P07 G-03 · G-05: 1층 임대 승계·타 층 임대 운영이 섞인 혼합 사옥에만 복합 문구를 쓰고,
+    // 임대료가 0원인 순수 사옥('전체 명도 협의 가능' 등)에는 허위 임대 현금흐름 문구를 절대 생성하지 않는다.
+    const isHybridHandover =
+      /(?:승계|임대차|(?:일부|부분)\s*(?:층|명도|임대))/.test(handoverClean) ||
+      (totalRentManwon > 0 && !/^전층\s*명도/.test(handoverClean));
     rawPoints = [
       {
         title: handoverClean ? `${handoverClean}` : `${regionLabel} 사옥 입주 여건`,
@@ -1129,47 +1230,84 @@ export function buildDeterministicImPointsFallback(
   } else if (canonicalPosture === 'development') {
     const zoningClean =
       input.zoning && !/확인/.test(input.zoning) && input.zoning !== '-' ? input.zoning.trim() : '';
-    const farCeilingNote =
-      zoningClean && Number(input.farPct ?? 0) > 0
+    const isMixedZoning = /혼재/.test(zoningClean);
+    const farCeilingNote = isMixedZoning
+      ? `${zoningClean.replace(/지역/g, '')}${
+          input.parcelsCount && input.parcelsCount >= 2 ? ` ${input.parcelsCount}필지` : ''
+        }`
+      : zoningClean && Number(input.farPct ?? 0) > 0
         ? `${zoningClean}(법정 용적률 상한 ${Number(input.farPct)}%)`
         : zoningClean;
-    rawPoints = [
-      {
-        title: input.hasCornerRoad
-          ? `${stationText || regionLabel} 양면 코너 신축부지`
-          : `${stationText || regionLabel} 신축부지 입지`,
-        body: input.hasCornerRoad
-          ? `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 양면 도로 코너 신축부지로 출입구와 저층 전면 동선을 분리해 배치할 입지입니다.`
-          : `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 신축부지로 접면 도로 여건에 맞춰 건축 계획을 세울 입지입니다.`,
-      },
-      {
-        title:
-          farCeilingNote
-            ? farCeilingNote
-            : landAreaPyeong > 0 && landPricePerPyeongManwon > 0
-              ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 평당 ${formatManwonAsEok(landPricePerPyeongManwon)}`
-              : `${regionLabel} 토지 개발 제원`,
-        body: `${
-          landAreaPyeong > 0
-            ? `대지 약 ${Math.round(landAreaPyeong).toLocaleString()}평${multiParcelBadge}`
-            : '대상 토지'
-        }${
-          landPricePerPyeongManwon > 0
-            ? `(대지 평당가 ${formatManwonAsEok(landPricePerPyeongManwon)}/평)`
-            : ''
-        } 필지로, 전면 도로 폭과 지구단위계획 제한을 대조해 실제 신축 규모를 산정합니다.`,
-      },
-      {
-        title:
-          gfaSqm > 0
-            ? `기존 ${Number(input.floorsAbove ?? 0) > 0 ? `지상 ${input.floorsAbove}층 ` : ''}건물(연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평)`
-            : `기존 건물 현황 및 착공 일정`,
-        body:
-          gfaSqm > 0
-            ? `대지 위 기존 건물은 ${Number(input.floorsAbove ?? 0) > 0 ? `지상 ${input.floorsAbove}층·` : ''}연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 규모이며, 철거 견적과 명도 일정을 확인해 신축 계획을 수립합니다.`
-            : `현장 기존 시설물 현황과 인허가 일정을 확인한 뒤 신축 착공 일정을 수립하는 부지입니다.`,
-      },
-    ];
+    const devContextStr = `${input.handoverNote ?? ''} ${input.rentRollSummary ?? ''} ${input.memoHighlights ?? ''} ${input.title ?? ''}`;
+    const isAllHandoverDone = /전\s*층\s*명도\s*완료/.test(devContextStr);
+    const isRemodelReadyBuilding =
+      isAllHandoverDone &&
+      /리모델링|대수선|통사옥/.test(devContextStr) &&
+      !/신축\s*부지|나대지|철거\s*후\s*신축/.test(String(input.title ?? ''));
+
+    rawPoints = isRemodelReadyBuilding
+      ? [
+          {
+            title: '전층 명도 완료 · 잔금 즉시 인도',
+            body: '기존 점유자 퇴거가 완료되어 명도 지연 없이 잔금 직후 리모델링 착공이나 직접 입주를 진행하는 조건입니다.',
+          },
+          {
+            title: input.hasCornerRoad
+              ? `${stationText || regionLabel} 양면 도로 코너`
+              : `${stationText || regionLabel} 상업·업무 입지`,
+            body: `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel}${
+              input.hasCornerRoad ? ' 양면 도로 코너 건물로 ' : ' 건물로 '
+            }출입 동선과 외관 가시성을 살린 리모델링·사옥 활용에 알맞은 입지입니다.`,
+          },
+          {
+            title:
+              gfaPyeong > 0 && landPricePerPyeongManwon > 0
+                ? `연면적 ${Math.round(gfaPyeong).toLocaleString()}평 · 대수선·신축 비교`
+                : `${regionLabel} 기존 건물 활용 검토`,
+            body: `대지 약 ${Math.round(landAreaPyeong).toLocaleString()}평${
+              landPricePerPyeongManwon > 0
+                ? `(대지 평당가 ${formatManwonAsEok(landPricePerPyeongManwon)}/평)`
+                : ''
+            }과 기존 연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평을 기준으로 리모델링 비용과 신축 대안을 비교합니다.`,
+          },
+        ]
+      : [
+          {
+            title: input.hasCornerRoad
+              ? `${stationText || regionLabel} 양면 코너 신축부지`
+              : `${stationText || regionLabel} 신축부지 입지`,
+            body: input.hasCornerRoad
+              ? `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 양면 도로 코너 신축부지로 출입구와 저층 전면 동선을 분리해 배치할 입지입니다.`
+              : `${stationText ? `${stationText} 거리의 ` : ''}${regionLabel} 신축부지로 접면 도로 여건에 맞춰 건축 계획을 세울 입지입니다.`,
+          },
+          {
+            title:
+              farCeilingNote
+                ? farCeilingNote
+                : landAreaPyeong > 0 && landPricePerPyeongManwon > 0
+                  ? `대지 ${Math.round(landAreaPyeong).toLocaleString()}평 · 평당 ${formatManwonAsEok(landPricePerPyeongManwon)}`
+                  : `${regionLabel} 토지 개발 제원`,
+            body: `${
+              landAreaPyeong > 0
+                ? `대지 약 ${Math.round(landAreaPyeong).toLocaleString()}평${multiParcelBadge}`
+                : '대상 토지'
+            }${
+              landPricePerPyeongManwon > 0
+                ? `(대지 평당가 ${formatManwonAsEok(landPricePerPyeongManwon)}/평)`
+                : ''
+            } 필지로, 전면 도로 폭과 지구단위계획 제한을 대조해 실제 신축 규모를 산정합니다.`,
+          },
+          {
+            title:
+              gfaSqm > 0
+                ? `기존 ${Number(input.floorsAbove ?? 0) > 0 ? `지상 ${input.floorsAbove}층 ` : ''}건물(연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평)`
+                : `기존 건물 현황 및 착공 일정`,
+            body:
+              gfaSqm > 0
+                ? `대지 위 기존 건물은 ${Number(input.floorsAbove ?? 0) > 0 ? `지상 ${input.floorsAbove}층·` : ''}연면적 약 ${Math.round(gfaPyeong).toLocaleString()}평 규모이며, 철거 견적과 명도 일정을 확인해 신축 계획을 수립합니다.`
+                : `현장 기존 시설물 현황과 인허가 일정을 확인한 뒤 신축 착공 일정을 수립하는 부지입니다.`,
+          },
+        ];
   } else {
     const tenantHighlight =
       verifiedTenantNames.length > 0
@@ -1307,7 +1445,7 @@ export function buildDeterministicImPointsFallback(
             : `기존 임대차 계약을 승계하며 호실별 정산 기준은 임대차계약서로 확인하는 구조입니다.`,
       },
       {
-        title: /전세/.test(String(input.rentRollSummary ?? ''))
+        title: /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
           ? `${jeonseFloorMatch?.[1] ? `${jeonseFloorMatch[1]} ` : ''}전세${jeonseDepMatch?.[1] ? ` ${jeonseDepMatch[1].trim()} 원`.replace(/원\s*원/, '원') : ' 계약'} 구성`
           : expiredExpiryCount > 0 && expiringSoonCount > 0
             ? `만기 경과 ${expiredExpiryCount}건 · 단기 만기 ${expiringSoonCount}건 확인`
@@ -1318,7 +1456,7 @@ export function buildDeterministicImPointsFallback(
                 : /만기\s*20\d{2}/.test(String(input.rentRollSummary ?? ''))
                   ? `층별 만기 일정과 재계약 검토`
                   : `층별 임대 조건 재계약 검토`,
-        body: /전세/.test(String(input.rentRollSummary ?? ''))
+        body: /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
           ? `만기 시 전세보증금${jeonseDepMatch?.[1] ? `(${jeonseDepMatch[1].trim()} 원)`.replace(/원\)/, '원)') : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
           : expiredExpiryCount > 0 && expiringSoonCount > 0
             ? `임대차 명부상 만기 경과 ${expiredExpiryCount}건${expiredSharePct > 0 ? `(약 ${expiredSharePct}%)` : ''}과 30일 내 만기 도래 ${expiringSoonCount}건${soonSharePct > 0 ? `(약 ${soonSharePct}%)` : ''}이 있어${riskRentSharePct > 0 ? `, 합계 월세의 약 ${riskRentSharePct}%에 대해` : ''} 잔금 전 갱신·재계약 조건을 확인해야 합니다.`
@@ -1338,14 +1476,7 @@ export function buildDeterministicImPointsFallback(
       tenantPoolSource: tenantPoolObjects,
       isCompactHeadline: true,
     }).replace(/[.。]+$/u, '');
-    const safeTitle =
-      polishedTitle.length <= 28
-        ? polishedTitle
-        : (() => {
-            const cut = polishedTitle.slice(0, 28);
-            const sp = Math.max(cut.lastIndexOf(' · '), cut.lastIndexOf(' '));
-            return (sp >= 10 ? cut.slice(0, sp) : cut).replace(/[\s·,]+$/u, '').trim();
-          })();
+    const safeTitle = trimImHeadlineSafely(polishedTitle, 28);
     return {
       title: safeTitle,
       body: polishImCopyWithLexiconSync(pt.body, {

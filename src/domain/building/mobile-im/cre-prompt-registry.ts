@@ -51,30 +51,31 @@ export class CrePromptRegistry implements PromptRegistryPort {
 - 마크다운 표(|...|)는 시스템이 자동 첨부하므로 본문에서는 절대 표를 생성하지 마세요.`
     });
 
-    // A/B 테스트용 작가 프롬프트 (v2 — 한국어 자산 가치·입지 스토리텔링 오버레이)
+    // A/B 테스트용 작가 프롬프트 (v2 — 한국어 자산 가치·입지 스토리텔링 오버레이, 헌법 §2·§3 정합)
     this.register("writer_system", {
       id: "writer_system_v2",
-      version: "2.0",
-      description: "Korean CRE value-proposition & location narrative writer overlay",
+      version: "2.1",
+      description: "Korean CRE value-proposition & location narrative writer overlay aligned with Constitution S2/S3",
       isActive: true,
       isABTesting: true,
-      systemPrompt: `[작성자 페르소나 오버레이 — 가치제안 강조형(v2.0)]
+      systemPrompt: `[작성자 페르소나 오버레이 — 가치제안 강조형(v2.1)]
 - 한국 상업용 부동산(CRE) 투자자문 디렉터 문체로 매수자가 직관적으로 체감할 입지·토지·활용 가치를 첫 문장에 제시하세요.
 - 이모지 및 근거 없는 과장어를 금지하며, 마크다운 표(|...|) 생성 없이 2~4문장의 밀도 높은 한국어 줄글로 작성하세요.
-- 수익률이 연 3.0% 미만인 도심 핵심지 자산은 수익률 숫자 대신 토지 평당가·공시지가 하방 지지력·사옥/리모델링 가치를 중심으로 서술하세요.`
+- 실투자 수익률이 3.5% 미만인 도심 핵심지 자산은 고수익형처럼 포장하거나 공시지가로 시세 하방을 단정하지 말고, 대지 평당가·입지 동선·사옥 활용 또는 중장기 개발 여력을 중심으로 객관적으로 서술하세요.`
     });
 
-    // 섹션별 전용 프롬프트: 재무 분석 (B-6 한국어 정합화 — 마크다운 표 중복 생성 금지)
+    // 섹션별 전용 프롬프트: 재무 분석 (B-6 한국어 정합화 & 헌법 §2·§3 정렬 — 마크다운 표 중복 생성 금지)
     this.register("section_income_analysis", {
       id: "section_income_analysis_v1",
-      version: "2.0",
-      description: "Korean CRE income & valuation narrative overlay (no duplicate markdown table)",
+      version: "2.1",
+      description: "Korean CRE income & valuation narrative overlay aligned with Constitution S2/S3",
       isActive: true,
       isABTesting: false,
       systemPrompt: `[섹션 특화 지침 — 재무·수익 분석]
-- 사전 계산된 실투자금, 월 순수입, 연 순수익률(Cap Rate), 토지 평가액 비중만을 근거로 2~4문장의 한국어 줄글로 해석하세요.
+- 사전 계산된 실투자금, 월 임대수익, 실투자 수익률(운영비·제세공과금 차감 전) 및 렌트프리 반영 수익률(해당 시), 대지 평당가·연면적 평당가만을 근거로 2~3문장의 한국어 줄글로 해석하세요.
+- 허용되지 않은 수익률 명칭('명목 수익률', '실수령 수익률', '표면 수익률')과 '0.xx억' 또는 10억 원 이상의 소수점 억 표기(예: '91.9억 원')를 금지하며, 대지 평당가와 연면적 평당가는 반드시 이름을 붙여 구분하세요.
 - 마크다운 표(|...|)는 하단에 자동 결합되므로 본문에서 표를 중복 생성하지 마세요.
-- 연 순수익률이 3.0% 미만인 경우 '고수익형'으로 오인되게 서술하지 말고, 도심 입지 희소성·토지 가치 비중·임대료 현실화(Value-Add) 여력을 중심으로 객관적으로 서술하세요.`
+- 실투자 수익률이 3.5% 미만인 도심 핵심지 자산은 '고수익형'으로 오인되게 서술하지 말고, 입지 경쟁력·토지 가치·임대차 재구성 여력을 중심으로 객관적으로 서술하세요.`
     });
 
     // 섹션별 전용 프롬프트: 리스크 진단 (B-6 한국어 정합화)

@@ -86,6 +86,40 @@ describe('Studio AI Inline L0 Guard (Track 4)', () => {
     });
     expect(blindLeakP0.violations.some((v) => v.code === 'L0-AI-05' && v.severity === 'P0')).toBe(true);
 
+    // Regression guards for whitebox false-positives fixed from Frontier IM Council audit
+    expect(
+      auditStudioAiCopyL0('한 회사가 모두 쓸 수 있습니다. 두 층 중 한 층 더 쓸 수 있습니다.', {
+        posture: 'owner_occupied',
+      }).ok,
+    ).toBe(true);
+    expect(
+      auditStudioAiCopyL0('강 남 역 빌 딩 매 매 검 토 중입니다.', { posture: 'income' }).violations.some(
+        (v) => v.code === 'L0-AI-01' && v.severity === 'P0',
+      ),
+    ).toBe(true);
+    expect(
+      auditStudioAiCopyL0('동교동 일대 건물로 2027-01-31 계약 만기가 도래합니다.', {
+        isBlind: true,
+        rawBuildingName: '청람프라자',
+      }).ok,
+    ).toBe(true);
+    expect(
+      auditStudioAiCopyL0('환산보증금 19억 원 초과 상가 계약으로 별도 법률 검토 대상입니다.', {
+        posture: 'income',
+      }).ok,
+    ).toBe(true);
+    expect(
+      auditStudioAiCopyL0('용적률 확정은 인허가 단계에서 이뤄지며 관할 조례 확인 필요합니다.', {
+        posture: 'development',
+      }).ok,
+    ).toBe(true);
+    expect(
+      auditStudioAiCopyL0('4~12층은 본사가 입주하고 1~3층 임대차 승계분의 월 임대료 합계는 8,200만 원입니다.', {
+        posture: 'owner_occupied',
+        hasRetainedLease: true,
+      }).ok,
+    ).toBe(true);
+
     const promptGuard = buildStudioAiL0PromptGuard({ posture: 'development', isBlind: true, isAllVacant: true });
     expect(promptGuard).toContain('가중평균');
     expect(promptGuard).toContain('블라인드');

@@ -107,7 +107,7 @@ const TONE_GUIDELINES: Record<ToneOption, string> = {
   balanced:
     '균형·표준 브리핑(자문사 IM 표준 톤): 객관적 건물 제원 및 현행 임대 현금흐름 안정성과 중장기 입지·자산가치를 균형 있게 서술하세요.',
   aggressive:
-    '적극·가치개선 강조(Value-add 제안 톤): 입지 희소성, 임대차 재구조화(Re-tenanting), 리모델링·용도 고도화 업사이드를 설득력 있게 부각하되, 수익 보장·원금 보장 같은 단정적 금칙어는 절대 쓰지 마세요.',
+    '적극·가치개선 강조(Value-add 제안 톤): 입지 대체 불가능성·물리 제원 우위, 임대차 재구조화(Re-tenanting), 리모델링·용도 고도화 여력을 설득력 있게 부각하되, 수익 보장·원금 보장 같은 단정적 금칙어는 절대 쓰지 마세요.',
 };
 
 function pickStr(v: unknown, fallback = ''): string {
@@ -123,6 +123,16 @@ type StudioAiL0ResponseMeta = {
   autoRepaired: string[];
 };
 
+function parseStrictFlag(v: unknown): boolean {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v === 1;
+  if (typeof v === 'string') {
+    const s = v.trim().toLowerCase();
+    return s === 'true' || s === '1' || s === 'yes';
+  }
+  return false;
+}
+
 function resolveStudioGuardContext(
   posture: string,
   dataKey: string,
@@ -135,10 +145,14 @@ function resolveStudioGuardContext(
   const occStr = pickStr(overrides.occupancyRate);
   const vacSigStr = pickStr(overrides.vacancySignal);
   const isAllVacant =
-    Boolean(overrides.isAllVacant || buildingContext.isAllVacant) ||
+    parseStrictFlag(overrides.isAllVacant) ||
+    parseStrictFlag(buildingContext.isAllVacant) ||
     /전\s*층\s*공실|공실\s*100%|공실률\s*100%|임대율\s*0%/i.test(`${vacSigStr} ${occStr}`) ||
     /^0(?:\.0+)?%?$/.test(occStr);
-  const isBlind = Boolean(overrides.isBlind || buildingContext.isBlind);
+  const isBlind = parseStrictFlag(overrides.isBlind) || parseStrictFlag(buildingContext.isBlind);
+  const hasRetainedLease = Boolean(
+    pickStr(overrides.monthlyRentTotal) && !/^0(?:\.0+)?(?:원|만\s*원)?$/.test(pickStr(overrides.monthlyRentTotal)),
+  );
   return {
     posture,
     dataKey,
@@ -146,6 +160,7 @@ function resolveStudioGuardContext(
     tone,
     isBlind,
     isAllVacant,
+    hasRetainedLease,
     rawBuildingName: buildingName,
   };
 }
@@ -165,8 +180,9 @@ function buildDeterministicRefinement(
   const ask = pickStr(overrides.askingPrice);
   const yieldBase = pickStr(overrides.grossYield) || pickStr(overrides.capRateBase);
   const yieldStab = pickStr(overrides.stabilizedYield) || pickStr(overrides.capRateStabilized);
-  const transit = pickStr(overrides.transitInfo, '역세권 주요 교통망 인접');
-  const zoning = pickStr(overrides.zoning) || pickStr(overrides.zoningInfo, '상업·업무 용도지역');
+  const rawTransit = pickStr(overrides.transitInfo);
+  const transit = rawTransit || `${addr} 인접 교통 동선`;
+  const zoning = pickStr(overrides.zoning) || pickStr(overrides.zoningInfo, '해당 용도지역');
   const landArea = pickStr(overrides.landArea);
   const grossArea = pickStr(overrides.grossArea);
 
@@ -229,16 +245,16 @@ function buildDeterministicRefinement(
     const vacancySignal = pickStr(overrides.vacancySignal);
     if (tone === 'conservative') {
       return finalize(
-        `${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `현행 임대수익률 ${yieldBaseQual}` : '현행 임대차 계약 구조'}를 유지하고 있으며, ${vacancySignal ? `임대 현황(${vacancySignal}) 및 ` : ''}만기 도래 호실의 재계약 조건에 따라 안정적인 현금흐름 관리가 가능합니다.`,
+        `${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}` : '현행 임대차 계약 구조'}를 유지하고 있으며, ${vacancySignal ? `임대 현황(${vacancySignal}) 및 ` : ''}만기 도래 호실의 재계약 조건에 따라 안정적인 현금흐름 관리가 가능합니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${yieldBaseQual ? `현행 수익률 ${yieldBaseQual}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·저평가 호실 재구조화(Re-tenanting) 실행 시 ${yieldStab ? `안정화 수익률 ${yieldStab}까지 개선 여력이 확보되며, ` : '임대수익 개선 여력이 확보되며, '}${ask ? `매매가(${ask}) 대비 ` : ''}단계적인 자산가치 제고가 기대됩니다.`,
+        `${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}에서 ` : ''}${vacancySignal ? `임대차 재편(${vacancySignal}) 및 ` : ''}공실 해소·저평가 호실 임대차 재구조화 실행 시 ${yieldStab ? `${yieldStab}(운영비 차감 전) 수준까지 수익 개선 여력이 검토되며, ` : '임대수익 개선 여력이 검토되며, '}${ask ? `매매가(${ask}) 대비 ` : ''}단계적인 자산가치 제고가 기대됩니다.`,
       );
     }
     return finalize(
-      `${ask ? `매매 희망가 ${ask} 대비 ` : ''}${yieldBaseQual ? `현행 ${yieldBaseQual}의 안정적 임대수익` : '안정적 임대수익 기반'}을 확보하고 있으며, ${vacancySignal ? `${vacancySignal} 관리 및 ` : ''}임대차 최적화를 통해 ${yieldStab ? `목표 수익률 ${yieldStab} 달성이` : '추가 수익성 제고가'} 기대됩니다.`,
+      `${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}의 임대수익` : '안정적 임대수익 기반'}을 확보하고 있으며, ${vacancySignal ? `${vacancySignal} 관리 및 ` : ''}임대차 재구성을 통해 ${yieldStab ? `${yieldStab}(운영비 차감 전) 수준으로의` : '추가'} 수익성 제고가 기대됩니다.`,
     );
   }
 
@@ -255,16 +271,16 @@ function buildDeterministicRefinement(
     }
     if (tone === 'conservative') {
       return finalize(
-        `${addr} 소재 근린생활·업무시설 자산으로, 공적장부 기준 ${zoning}${landArea ? ` · 대지 ${landArea}` : ''}${grossArea ? ` · 연면적 ${grossArea}` : ''} 제원을 갖추고 있습니다.${yieldBaseQual ? ` 현행 임대차 계약 기준 연 수익률은 ${yieldBaseQual}입니다.` : ''}`,
+        `${addr} 소재 근린생활·업무시설 자산으로, 공적장부 기준 ${zoning}${landArea ? ` · 대지 ${landArea}` : ''}${grossArea ? ` · 연면적 ${grossArea}` : ''} 제원을 갖추고 있습니다.${yieldBaseQual ? ` 현행 계약 기준 실투자 수익률은 ${yieldBaseQual}입니다.` : ''}`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${transit} 역세권 입지와 ${zoning}의 핵심 입지 요건을 갖춘 수익형 빌딩입니다.${yieldBaseQual ? ` 현행 ${yieldBaseQual}의 안정적 현금흐름에 더해` : ''}${yieldStab ? ` 리테넌팅 및 임대차 재구조화 시 ${yieldStab}까지 수익률 개선이 예상됩니다.` : ' 안정적 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
+        `${transit} 입지와 ${zoning}의 핵심 입지 요건을 갖춘 수익형 빌딩입니다.${yieldBaseQual ? ` 실투자 수익률 ${yieldBaseQual}의 현금흐름에 더해` : ''}${yieldStab ? ` 임대차 재구조화 시 ${yieldStab}(운영비 차감 전)까지 수익률 개선이 예상됩니다.` : ' 임차 재편을 통한 중장기 자산가치 제고가 기대됩니다.'}`,
       );
     }
     return finalize(
-      `${addr} (${transit}) 입지의 핵심 수익형 자산으로, ${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `현행 수익률 ${yieldBaseQual}` : '안정적인 임대수익 구조'}${yieldStab ? ` 및 안정화 목표 수익률 ${yieldStab}` : ''}를 동시에 확보할 수 있는 물건입니다.`,
+      `${addr} (${transit}) 입지의 핵심 수익형 자산으로, ${ask ? `매매 희망가 ${ask} 기준 ` : ''}${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}` : '안정적인 임대수익 구조'}${yieldStab ? ` 및 재계약 후 ${yieldStab}(운영비 차감 전) 검토 여지` : ''}를 갖춘 물건입니다.`,
     );
   }
 
@@ -357,20 +373,20 @@ function buildDeterministicRefinement(
     const annRent = pickStr(overrides.annualRent);
     const pricePerPy = pickStr(overrides.pricePerPyeong);
     const yieldComparePhrase = yieldBaseQual
-      ? `자본환원율(Cap Rate) ${yieldBaseQual}`
-      : '실투자금 대비 수익률(운영비 차감 전)';
+      ? `실투자 수익률 ${yieldBaseQual}`
+      : '실투자 수익률(운영비 차감 전)';
     if (tone === 'conservative') {
       return finalize(
-        `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? `, 총 보증금 ${totalDep}` : ''}${annRent ? `, 연 임대수입 ${annRent}` : ''} 기준 ${yieldComparePhrase}${pricePerPy ? ` (평당 ${pricePerPy})` : ''}로 산정되었으며, 최근 개별공시지가 추이 및 공적장부 제원을 바탕으로 보수적 하방 안정성을 검토하였습니다.`,
+        `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? `, 총 보증금 ${totalDep}` : ''}${annRent ? `, 연 임대수입 ${annRent}` : ''} 기준 ${yieldComparePhrase}${pricePerPy ? ` (평당 ${pricePerPy})` : ''}로 산정되었으며, 최근 개별공시지가 추이 및 공적장부 제원을 함께 대조해 검토하였습니다.`,
       );
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${pricePerPy ? `토지 평당가 ${pricePerPy} 수준의 가격 경쟁력과 ` : ''}${ask ? `매매가 ${ask} 대비 ` : ''}공시지가의 우상향 추이가 하방 경직성을 지지하며, 공실 해소 및 주변 시세 수준 재계약 시 ${yieldBaseQual ? `현행 ${yieldBaseQual}에서 ` : ''}${yieldStab ? `안정화 수익률 ${yieldStab}(운영비 차감 전)` : '목표 수익률'}까지 수익률 개선 여력이 기대됩니다.`,
+        `${pricePerPy ? `토지 평당가 ${pricePerPy} 수준의 단가 구성과 ` : ''}${ask ? `매매가 ${ask} 대비 ` : ''}개별공시지가 추이를 함께 검토할 수 있으며, 공실 해소 및 주변 시세 수준 재계약 시 ${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}에서 ` : ''}${yieldStab ? `${yieldStab}(운영비 차감 전)` : '추가 개선 구간'}까지 수익성 개선 여력이 기대됩니다.`,
       );
     }
     return finalize(
-      `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? ` (보증금 ${totalDep} 차감 실투자금 기준)` : ''}${annRent ? ` · 연 임대수입 ${annRent}` : ''} 대비 ${yieldBaseQual ? `현행 수익률 ${yieldBaseQual}` : '안정적 현금흐름'}${yieldStab ? ` 및 안정화 기대수익률 ${yieldStab}` : ''}를 확보할 수 있으며, 공시지가 추세를 감안할 때 임대수익과 중장기 지가 보존을 동시에 기대할 수 있습니다.`,
+      `${ask ? `매매 희망가 ${ask}` : '매매가'}${totalDep ? ` (보증금 ${totalDep} 차감 실투자금 기준)` : ''}${annRent ? ` · 연 임대수입 ${annRent}` : ''} 기준 ${yieldBaseQual ? `실투자 수익률 ${yieldBaseQual}` : '임대 현금흐름'}${yieldStab ? ` 및 재계약 후 ${yieldStab}(운영비 차감 전) 개선 여지` : ''}를 검토할 수 있으며, 개별공시지가 추이와 함께 중장기 자산 가치를 대조합니다.`,
     );
   }
 
@@ -383,7 +399,7 @@ function buildDeterministicRefinement(
     }
     if (tone === 'aggressive') {
       return finalize(
-        `${addr} 핵심 권역 내 동일 ${zoning} 인근 비교 사례(실사 대조 필요) 대비${targetPy ? ` 본건 토지 평당가(${targetPy})는` : ''} 합리적인 가격 메리트를 보유하고 있어, 매입 시 하방 안전마진 확보 여력이 기대됩니다.`,
+        `${addr} 핵심 권역 내 동일 ${zoning} 인근 비교 사례(실사 대조 필요) 대비${targetPy ? ` 본건 토지 평당가(${targetPy})의` : ''} 단가 수준을 객관적으로 대조할 수 있으며, 도로 접면과 용적률 조건에 따른 토지 활용 여력이 기대됩니다.`,
       );
     }
     return finalize(

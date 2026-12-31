@@ -22,6 +22,7 @@ import {
   polishImCopyWithLexicon,
   polishImCopyWithLexiconSync,
   stripLotNumberForPublicCopy,
+  trimImHeadlineSafely,
   validateImGeneratedCopy,
   type WorkspaceImFactInput,
 } from "@/domain/building/mobile-im/workspace-ai-enhancer";
@@ -29,7 +30,7 @@ import { normalizeTerminology } from "@/domain/building/mobile-im/terminology-no
 import {
   detectStaleHighlightNumbers,
   type LiveImNumericFacts,
-} from "@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers";
+} from "@/domain/building/mobile-im/highlight-number-parity";
 
 const log = createModuleLogger("im-points-generator");
 
@@ -64,6 +65,8 @@ export const imAiPointsRequestSchema = z.object({
   hasCornerRoad: z.boolean().optional(),
   memoHighlights: z.string().trim().max(900).optional(),
   seedHeadlines: z.array(z.string().trim().max(80)).max(3).optional(),
+  disclosureMode: z.enum(["detailed_a2", "strict_blind"]).optional(),
+  isBlind: z.boolean().optional(),
 });
 
 export type ImAiPointsInput = z.infer<typeof imAiPointsRequestSchema>;
@@ -91,14 +94,61 @@ export function stripAiPromptArtifacts(text: string): string {
     .trim();
 }
 
-function sanitizeGeneratedPointsForBlind(points: GeneratedImPoint[]): GeneratedImPoint[] {
-  const scrubJargon = (t: string) =>
-    stripAiPromptArtifacts(stripLotNumberForPublicCopy(t))
+const DEALCARD_VAGUE_TEASER_BAND_RE =
+  /\d[\d,.]*\s*(?:만\s*원?|억\s*원?|평)\s*대(?!비|출|지|금|상|표|응|로변)|\d[\d,]*\s*대\s*이상|(?:19|20)\d0년대/u;
+const GENERIC_BLIND_STATION_RE = /^(?:도심\s*)?(?:환승|지하철|전철|인근)\s*역$/;
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function maskSpecificStationNamesForStrictBlind(raw: string): string {
+  return String(raw ?? "").replace(
+    /([가-힣0-9]{2,10}역)(?:[·,/]\s*[가-힣0-9]{2,10}역)*/gu,
+    (matched, firstStation: string) => {
+      if (
+        GENERIC_BLIND_STATION_RE.test(firstStation) ||
+        /(?:역세권|더블역세권|트리플역세권|역할|역량|역사|역산)/.test(matched)
+      ) {
+        return matched;
+      }
+      return matched.includes("·") || matched.includes(",") || matched.includes("/")
+        ? "인근 환승역"
+        : "인근 지하철역";
+    },
+  );
+}
+
+function sanitizeGeneratedPointsForBlind(
+  points: GeneratedImPoint[],
+  strictBlindCtx?: {
+    isStrictBlind: boolean;
+    rawBuildingTitle?: string;
+    rawTenantNames?: readonly string[];
+  },
+): GeneratedImPoint[] {
+  const scrubJargon = (t: string) => {
+    let out = stripAiPromptArtifacts(stripLotNumberForPublicCopy(t))
       .replace(/(?:인컴형|수익형)\s*투자\s*포스처(?:\s*부합)?/g, "안정적인 임대수익형 매물")
       .replace(/투자\s*포스처/g, "투자 유형")
       .replace(/포스처/g, "유형");
+    if (strictBlindCtx?.isStrictBlind) {
+      const rawTitle = String(strictBlindCtx.rawBuildingTitle ?? "").trim();
+      if (rawTitle.length >= 2 && !/^(?:본건\s*빌딩|대상\s*자산|대상\s*건물|비공개)$/.test(rawTitle)) {
+        out = out.replace(new RegExp(escapeRegExp(rawTitle), "g"), "대상 빌딩");
+      }
+      for (const tn of strictBlindCtx.rawTenantNames ?? []) {
+        const cleanTn = String(tn ?? "").trim();
+        if (cleanTn.length >= 2) {
+          out = out.replace(new RegExp(escapeRegExp(cleanTn), "g"), "임차 업종");
+        }
+      }
+      out = maskSpecificStationNamesForStrictBlind(out);
+    }
+    return out.replace(/\s{2,}/g, " ").trim();
+  };
   return points.map((pt) => ({
-    title: scrubJargon(pt.title),
+    title: trimImHeadlineSafely(scrubJargon(pt.title), 28),
     body: scrubJargon(pt.body),
   }));
 }
@@ -107,16 +157,21 @@ function applySeedHeadlinesToFallback(
   fallback: GeneratedImPoint[],
   seedHeadlines: string[],
   tenantPoolObjects: Array<{ tenant_name: string }>,
+  isStrictBlind = false,
 ): GeneratedImPoint[] {
   return fallback.map((pt, idx) => {
     const rawSeed = (seedHeadlines[idx] || "").trim();
     if (!rawSeed) return pt;
-    const polishedSeed = polishImCopyWithLexiconSync(rawSeed, {
-      tenantPoolSource: tenantPoolObjects,
-      isCompactHeadline: true,
-    })
-      .replace(/[.。]+$/u, "")
-      .slice(0, 28);
+    if (!isStrictBlind && DEALCARD_VAGUE_TEASER_BAND_RE.test(rawSeed)) {
+      return pt;
+    }
+    const polishedSeed = trimImHeadlineSafely(
+      polishImCopyWithLexiconSync(rawSeed, {
+        tenantPoolSource: tenantPoolObjects,
+        isCompactHeadline: true,
+      }),
+      28,
+    );
     return {
       title: polishedSeed || pt.title,
       body: pt.body,
@@ -129,6 +184,7 @@ function buildImAiPointsSystemPrompt(params: {
   fewShotBlock: string;
   ragStyleSnippet: string;
   seedHeadlines?: string[];
+  isStrictBlind?: boolean;
 }): string {
   const seeds = (params.seedHeadlines ?? []).map((s) => s.trim()).filter(Boolean);
   return [
@@ -137,8 +193,8 @@ function buildImAiPointsSystemPrompt(params: {
     ``,
     `[핵심 작성 규율 — 단문 장점화(Benefit-First) 편집 표준]`,
     `1. 응답은 정확히 3개 항목의 JSON 배열 "points"로 반환합니다:`,
-    `   - "title": 공백 포함 10~24자 이내의 **사실·장점 직결 소제목** (마침표 '.'·말줄임표 '…'·줄표 '—' 금지; 두 항목을 나란히 둘 때는 가운뎃점 ' · ' 사용 — 예: '강남역 도보 6분 · 주차 12대', '계약 월세 합계 1,550만 원 · 무상임대 1개월', '3층 전세보증금 4억 원 구성', '잔금 시 전층 명도 조건', '지하 2층~지상 8층 · 980평 단독 사옥', '기존 지상 2층 건물(연면적 약 60평)'). '전 층'은 띄어 쓰지 않고 **'전층'**으로 통일합니다. **title에 쓴 핵심 수치를 body 첫머리에 똑같이 동어반복하지 마십시오!**`,
-    `   - "body": **공백 포함 38~78자 이내(절대 95자 초과 금지), 모바일 2줄 안에 읽히는 단 1문장**의 완결 경어체('~구조입니다 / ~조건입니다 / ~구성입니다 / ~입지입니다'). 세 항목의 문장 끝맺음이 모두 '~할 수 있습니다' 하나로 똑같이 끝나지 않도록 명사+이다형과 동사형을 자연스럽게 변주하십시오.`,
+    `   - "title": 공백 포함 10~26자 이내의 **사실·장점 직결 소제목** (마침표 '.'·말줄임표 '…'·줄표 '—' 금지; 두 항목을 나란히 둘 때는 가운뎃점 ' · ' 사용 — 예: '강남역 도보 6분 · 주차 12대', '계약 월세 합계 1,550만 원 · 렌트프리 1개월', '3층 전세보증금 4억 원 구성', '잔금 시 전층 명도 조건', '지하 2층~지상 8층 · 980평 단독 사옥', '기존 지상 2층 건물(연면적 약 60평)'). '전 층'은 띄어 쓰지 않고 **'전층'**으로 통일합니다. **title에 쓴 핵심 수치를 body 첫머리에 똑같이 동어반복하지 마십시오!**`,
+    `   - "body": **공백 포함 42~95자 이내(절대 110자 초과 금지), 모바일 2~3줄 안에 읽히는 1~2문장**의 완결 경어체('~구조입니다 / ~조건입니다 / ~구성입니다 / ~입지입니다'). 세 항목의 문장 끝맺음이 모두 '~할 수 있습니다' 하나로 똑같이 끝나지 않도록 명사+이다형과 동사형을 자연스럽게 변주하십시오.`,
     `   - [절대 환각·과장 금지 — 위반 시 즉시 반려]:`,
     `     ① **팩트 시트에 렌트프리 조건이 1개월이라도 있으면 '잔금일부터 월세 X원 수령 / 전액 수령'이라고 절대 단정하지 마십시오!** 반드시 '계약 월세 합계 X원 · N층 연 M개월 렌트프리'로 표기와 용어('렌트프리'로 통일, '무상임대' 혼용 금지)를 일치시키고 실투자 수익률과 '렌트프리 반영 시 Y%'를 함께 제시하십시오.`,
     `     ② **신축부지(development)에서 철거 대상 기존 건물의 층수·연면적을 '지상 2층 약 60평 신축부지'처럼 부지 면적으로 오독되게 쓰지 마십시오!** 반드시 '기존 지상 2층 건물(연면적 약 60평)'으로 기존 건물임을 명시하고, 철거비 견적이 없으면 '철거 부담이 낮다/적다'고 단정하지 마십시오.`,
@@ -159,6 +215,9 @@ function buildImAiPointsSystemPrompt(params: {
     `4. [서술문 지번 미반복(헌법 §1) & 상호 정직성]:`,
     `   - 상세 지번은 표지와 물건 개요 표에 이미 기재되므로, 핵심 장점 제목·본문 서술문 안에서는 지번 숫자(예: 72-1, 832-7, 12-41)를 반복하지 말고 구·동 이름과 역 이름까지만 자연스럽게 쓰십시오.`,
     `   - 실제 렌트롤에 적힌 업종·상호만 쓰고 없는 유명 브랜드를 창작하지 마십시오. '60대 자산가', '법인 대표 맞춤' 같은 노골적 독자 호명도 금지합니다.`,
+    params.isStrictBlind
+      ? `5. [동까지만 비공개(STRICT_BLIND) 모드 필수 준칙]:\n   - 중개인이 비공개 모드를 설정한 매물이므로 고유 건물명, 구체적 지하철역명(예: '○○역' 대신 '인근 지하철역/도심 환승역'으로만 표기), 임차 상호명, 상세 지번을 제목과 본문에 절대 노출하지 마십시오.`
+      : "",
     seeds.length > 0
       ? `\n[중개인이 딜카드에서 선택한 참고 주제 — 주제의 핵심 의도는 살리되 딜카드용 구간화 표현 대신 제안서 정밀 수치와 완결 문장으로 새로 집필할 것]\n${seeds.map((s, i) => `${i + 1}. ${s}`).join("\n")}`
       : "",
@@ -185,7 +244,38 @@ export async function generateImPointsWithSsotFallback(
   input: ImAiPointsInput,
   options?: { timeoutMs?: number },
 ): Promise<GenerateImPointsResult> {
-  const factInput: WorkspaceImFactInput = input;
+  const isStrictBlind = input.disclosureMode === "strict_blind" || input.isBlind === true;
+  const strictBlindCtx = {
+    isStrictBlind,
+    rawBuildingTitle: input.title,
+    rawTenantNames: input.tenantNames,
+  };
+  const scrubForBlindPrompt = (s?: string): string | undefined => {
+    if (!s) return s;
+    let out = stripLotNumberForPublicCopy(s);
+    if (!isStrictBlind) return out;
+    const rawTitle = String(input.title ?? "").trim();
+    if (rawTitle.length >= 2) {
+      out = out.replace(new RegExp(escapeRegExp(rawTitle), "g"), "대상 빌딩");
+    }
+    for (const tn of input.tenantNames ?? []) {
+      const cleanTn = String(tn ?? "").trim();
+      if (cleanTn.length >= 2) {
+        out = out.replace(new RegExp(escapeRegExp(cleanTn), "g"), "임차 업종");
+      }
+    }
+    return maskSpecificStationNamesForStrictBlind(out);
+  };
+  const factInput: WorkspaceImFactInput = isStrictBlind
+    ? {
+        ...input,
+        title: "대상 빌딩",
+        tenantNames: [],
+        nearbyStationText: scrubForBlindPrompt(input.nearbyStationText),
+        rentRollSummary: scrubForBlindPrompt(input.rentRollSummary),
+        memoHighlights: scrubForBlindPrompt(input.memoHighlights),
+      }
+    : input;
   const factSheet = buildAuthoritativeImFactSheet(factInput);
   const publishGateLiveFacts: LiveImNumericFacts = {
     askingPriceManwon: factSheet.askingPriceManwon,
@@ -198,10 +288,13 @@ export async function generateImPointsWithSsotFallback(
     gfaSqm: factSheet.gfaSqm,
   };
   const rawFallback = buildDeterministicImPointsFallback(factInput, factSheet);
-  const seedHeadlines = (input.seedHeadlines ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 3);
+  const seedHeadlines = (input.seedHeadlines ?? [])
+    .map((s) => (isStrictBlind ? scrubForBlindPrompt(s) || "" : s).trim())
+    .filter(Boolean)
+    .slice(0, 3);
   const deterministicFallback =
     seedHeadlines.length > 0
-      ? applySeedHeadlinesToFallback(rawFallback, seedHeadlines, factSheet.tenantPoolObjects)
+      ? applySeedHeadlinesToFallback(rawFallback, seedHeadlines, factSheet.tenantPoolObjects, isStrictBlind)
       : rawFallback;
 
   const refBlock = await fetchDynamicImReferenceBlock({
@@ -210,18 +303,29 @@ export async function generateImPointsWithSsotFallback(
     posture: factSheet.canonicalPosture,
     sectionType: "investment_thesis",
     address: input.address,
-    buildingName: input.title,
+    buildingName: factInput.title,
+    hasDealCardSeeds: seedHeadlines.length > 0,
+    isStrictBlind,
+    factHints: {
+      hasRentFree: factSheet.rentFreeAnnualDeductionManwon > 0,
+      hasJeonse: /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? "")),
+      hasPartialVacancy: Number(input.vacantCount ?? 0) > 0,
+      isLowYield: factSheet.netYieldPct > 0 && factSheet.netYieldPct < 3.5,
+      isMultiParcel: Number(input.parcelsCount ?? 0) >= 2,
+      hasCornerRoad: Boolean(input.hasCornerRoad),
+    },
   });
 
   const systemPrompt = buildImAiPointsSystemPrompt({
     ...refBlock,
     seedHeadlines,
+    isStrictBlind,
   });
   const baseUserPrompt = [
     `[본건 사전 연산 SSOT 팩트 시트]`,
     factSheet.factSheetPromptBlock || `- 소재지: ${stripLotNumberForPublicCopy(input.address) || "미상"}`,
-    input.memoHighlights
-      ? `\n[중개 메모 핵심 특장점 (지번·연락처 제거 원문 — 입지/단차/공원 정면 등 고유 사실만 선별 반영)]\n${stripLotNumberForPublicCopy(input.memoHighlights).slice(0, 700)}`
+    factInput.memoHighlights
+      ? `\n[중개 메모 핵심 특장점 (지번·연락처 제거 원문 — 입지/단차/공원 정면 등 고유 사실만 선별 반영)]\n${stripLotNumberForPublicCopy(factInput.memoHighlights).slice(0, 700)}`
       : "",
     seedHeadlines.length > 0
       ? `\n[딜카드 참고 주제 힌트 (문구는 정밀 제안서용으로 새로 작성)]\n${seedHeadlines.map((s, i) => `${i + 1}) ${s}`).join("\n")}`
@@ -263,7 +367,7 @@ export async function generateImPointsWithSsotFallback(
       if ((llmResult as { isMock?: boolean }).isMock) {
         return {
           source: "deterministic_fallback",
-          points: sanitizeGeneratedPointsForBlind(deterministicFallback),
+          points: sanitizeGeneratedPointsForBlind(deterministicFallback, strictBlindCtx),
           warnings: [],
         };
       }
@@ -364,7 +468,7 @@ export async function generateImPointsWithSsotFallback(
         fabricatedBrands: Array.from(new Set(allFabricated)),
         forbiddenHits: Array.from(new Set(allForbidden)),
         lengthNote: lengthExceeded
-          ? "title은 25자 이내 소제목으로, body는 80~185자 이내 '~입니다/~습니다' 완결 문장 2~3문장으로 작성하세요."
+          ? "title은 10~26자(최대 28자) 이내 소제목으로, body는 42~95자(최대 110자) 이내 '~입니다/~습니다' 완결 경어체 1~2문장으로 작성하세요."
           : undefined,
       });
     }
@@ -372,7 +476,7 @@ export async function generateImPointsWithSsotFallback(
     if (!candidatePoints || candidatePoints.length < 3) {
       return {
         source: "deterministic_fallback",
-        points: sanitizeGeneratedPointsForBlind(deterministicFallback),
+        points: sanitizeGeneratedPointsForBlind(deterministicFallback, strictBlindCtx),
         warnings: [],
       };
     }
@@ -402,7 +506,7 @@ export async function generateImPointsWithSsotFallback(
         const polishedBody = await polishImCopyWithLexicon(pt.body, {
           tenantPoolSource: factSheet.tenantPoolObjects,
           isCompactHeadline: false,
-          maxChars: 225,
+          maxChars: 120,
         });
 
         const strippedSqmConversions = `${polishedTitle} ${polishedBody}`.replace(
@@ -471,7 +575,7 @@ export async function generateImPointsWithSsotFallback(
 
     return {
       source: "llm",
-      points: sanitizeGeneratedPointsForBlind(normalizedFinalPoints),
+      points: sanitizeGeneratedPointsForBlind(normalizedFinalPoints, strictBlindCtx),
       warnings,
     };
   } catch (error: unknown) {
@@ -479,14 +583,14 @@ export async function generateImPointsWithSsotFallback(
       log.warn("[im/ai-points] Mock 응답 거부 — 결정론적 SSOT 폴백 전환:", error.message);
       return {
         source: "deterministic_fallback",
-        points: sanitizeGeneratedPointsForBlind(deterministicFallback),
+        points: sanitizeGeneratedPointsForBlind(deterministicFallback, strictBlindCtx),
         warnings: [],
       };
     }
     log.error("[im/ai-points] LLM 오류 — 결정론적 SSOT 폴백 전환:", error);
     return {
       source: "deterministic_fallback",
-      points: sanitizeGeneratedPointsForBlind(deterministicFallback),
+      points: sanitizeGeneratedPointsForBlind(deterministicFallback, strictBlindCtx),
       warnings: [],
     };
   }

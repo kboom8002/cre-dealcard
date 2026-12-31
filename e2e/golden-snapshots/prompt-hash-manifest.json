@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-31T07:56:35.543Z",
+  "updatedAt": "2026-12-31T10:05:17.143Z",
   "aggregateSha256": "bcde6807269d05b99934d35588b994dce60b1e0a98becbc24f5953fb608edc05",
   "files": {
     "src/ai/model-selector.ts": "708f3142c39ea6555df31fb836e194055154b835614892e51e8484568f973e20",

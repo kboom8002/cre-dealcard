@@ -212,13 +212,46 @@ export const CRAFT_THIRD_PARTY_DOC_REQUEST_RE =
 export const IM_BUREAUCRATIC_JARGON_RE =
   /포괄\s*승계|양면\s*접도\s*기반|대지면적\s*기준으로\s*검토|소재\s*[—–-]|수립\s*시\s*기존\s*건물\s*철거\s*검토|계약\s*보유\s*[—–-]/u;
 
-/** 제안서(IM) 본문 완결 경어체 서술어 검사 */
+/** 제안서(IM) 본문 완결 경어체(합쇼체 -ㅂ니다/-습니다) 서술어 검사 */
 export const IM_POLITE_PREDICATE_ENDING_RE =
   /(?:합니다|입니다|습니다|됩니다|바랍니다|보입니다)\s*[.)]?\s*$/u;
 
+export function hasImPolitePredicateEnding(raw: string): boolean {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return false;
+  if (IM_POLITE_PREDICATE_ENDING_RE.test(trimmed)) return true;
+  const m = trimmed.match(/([가-힣])니다\s*[.)!]?\s*$/u);
+  if (!m?.[1]) return false;
+  const code = m[1].charCodeAt(0);
+  if (code < 0xac00 || code > 0xd7a3) return false;
+  // 한글 유니코드 종성 인덱스 17 = 'ㅂ' 받침 (-ㅂ니다 / -습니다 전체 포괄)
+  return (code - 0xac00) % 28 === 17;
+}
+
 /** 헌법 §2 위반 수익률 명칭 차단 */
+/** 헌법 §2 위반 수익률 명칭 차단 (Claude+ChatGPT 2/2 합의 확장) */
 export const FORBIDDEN_IM_YIELD_LABEL_RE =
-  /(?:명목|실수령)\s*수익률|연\s*임대수익률|보증금\s*차감\s*총수익률/u;
+  /(?:명목|실수령|표면|연\s*순)\s*수익률|연\s*임대수익률|보증금\s*차감\s*총수익률|캡\s*레이트|배당(?:률|\s*수익)/iu;
+
+/** 제안서(IM) 내부 파이프라인 토큰·작업 지시어 유출 차단 */
+export const IM_INTERNAL_TOKEN_LEAK_RE =
+  /\b(?:settled_30d|provisional_30d|no_data|strict_blind|detailed_a2)\b|헌법\s*§\d|(?:기간·부호\s*정합\s*)?표기\s*필수/iu;
+
+/** 제안서(IM) 법정 상한 용적률을 건축 가능 규모로 단정 차단 (기축 대장 '현황 용적률 X%가 적용되어 있습니다 / 건축되어' 사실 서술은 허용) */
+export const IM_FAR_LIMIT_OVERCLAIM_RE =
+  /확인된\s*용적률|가중\s*평균\s*용적률\s*(?:약\s*)?\d{2,4}(?:\.\d+)?\s*%\s*(?:가|이|를|로)?\s*적용(?:\s*확정|되어|됩니다)|(?<!현황\s*)용적률\s*(?:상한\s*)?(?:약\s*)?\d{3,4}(?:\.\d+)?\s*%\s*(?:까지|로|를|을|의|가|이)?\s*(?:(?!상한|산정|확인|대조|검토)[^.\n]){0,14}(?:(?:신축|증축|개발|지을|올릴)[^.\n]{0,8}(?:가능|할\s*수\s*있|수\s*있|됩니다|되어|확정)|(?:건축|적용)\s*확정)/u;
+
+/** 제안서(IM) 표본 5건 미만 중앙값·평균 대표값 단정 차단 (헌법 §3, Claude+ChatGPT 2/2 합의) */
+export const IM_SMALL_SAMPLE_MEDIAN_RE =
+  /(?<!\d)[1-4]\s*건(?!\s*(?:이상|미만))[^.\n]{0,34}(?:중앙값|중위값|평균)(?!\s*(?:대신|없이|이\s*아닌|이\s*아니라|을\s*내지|을\s*쓰지|을\s*제시하지))|(?:중앙값|중위값|평균(?:가|값)?)[^.\n]{0,24}(?:표본|거래|실거래)\s*(?<!\d)[1-4]\s*건/u;
+
+/** 제안서(IM) 전세보증금 임의 전월세전환율 환산·합산 조작 차단 (Rule 106 & 헌법 §5, Claude+Gemini 합의) */
+export const IM_JEONSE_CONVERSION_OVERCLAIM_RE =
+  /전세[^.\n]{0,28}월세(?:로|를)?\s*(?:전환|환산|바꾸)[^.\n]{0,24}(?:\d[\d,]*\s*만\s*원|\d+(?:\.\d+)?\s*%)|전월세\s*전환율[^.\n]{0,45}(?:환산|합산|적용)/u;
+
+/** 제안서(IM) 잘린 소제목·짝 없는 괄호 차단 */
+export const IM_TRUNCATED_HEADLINE_RE =
+  /^[^()]*\([^()]*$|^[^()]*\)[^()]*$|(?:[·,~]|\s및|\s와|\s과)\s*$/u;
 
 /** 딜카드 로봇 합성조어·중심 명사 절단 차단 */
 export const DEALCARD_SYNTHETIC_COMPOUND_RE =
@@ -306,6 +339,7 @@ export interface ImCraftCheckInput {
     title: string;
     body: string;
   }>;
+  slideNarratives?: ReadonlyArray<string | { slot?: string; text: string }>;
 }
 
 export type DeliverableCraftCheckInput =
@@ -937,7 +971,7 @@ export function evaluateEditorialCraftHardBlocks(
           suggestedPattern: "전담 수석 중개팀장이 고객 앞에서 설명하는 완결된 경어체 문장('~이어받습니다', '~두 면이 도로에 접해 있습니다')으로 서술",
         });
       }
-      if (body.length > 0 && !IM_POLITE_PREDICATE_ENDING_RE.test(body)) {
+      if (body.length > 0 && !hasImPolitePredicateEnding(body)) {
         defects.push({
           code: "CRAFT_IM_INCOMPLETE_SENTENCE",
           slot: `highlights[${idx}].body`,
@@ -946,13 +980,56 @@ export function evaluateEditorialCraftHardBlocks(
           suggestedPattern: "'~입니다/~습니다'로 완결되는 2~3문장 전문가 경어체 해설로 작성",
         });
       }
-      if (/하방을?\s*(?:탄탄히\s*)?지지|바닥을?\s*보장/u.test(`${title} ${body}`)) {
+      if (IM_TRUNCATED_HEADLINE_RE.test(title)) {
+        defects.push({
+          code: "CRAFT_IM_TRUNCATED_HEADLINE",
+          slot: `highlights[${idx}].title`,
+          quote: title,
+          reason: "소제목이 괄호가 닫히지 않은 채 잘렸거나 연결어('·', '및', '와')로 끊겼습니다.",
+          suggestedPattern: "공백 포함 10~26자 이내의 완결된 구절로 소제목을 닫아 작성",
+        });
+      }
+      if (IM_INTERNAL_TOKEN_LEAK_RE.test(`${title} ${body}`)) {
+        const hit = `${title} ${body}`.match(IM_INTERNAL_TOKEN_LEAK_RE)?.[0] ?? "내부 토큰";
+        defects.push({
+          code: "CRAFT_IM_INTERNAL_TOKEN_LEAK",
+          slot: `highlights[${idx}].body`,
+          quote: hit,
+          reason: "시스템 내부 식별자('settled_30d', '표기 필수', '헌법 §')가 고객용 제안서 문장에 노출되었습니다.",
+          suggestedPattern: "'확정 30일 기준' 등 고객 눈높이의 자연어 한국어로만 서술",
+        });
+      }
+      if (
+        /하방을?\s*(?:탄탄히\s*|든든하게\s*)?(?:지지|받쳐|방어)|바닥을?\s*보장|하방\s*경직성|(?:원금|시세)\s*안전판|안전\s*마진|자본\s*보존/u.test(
+          `${title} ${body}`,
+        )
+      ) {
         defects.push({
           code: "CRAFT_IM_DOWNSIDE_OVERCLAIM",
           slot: `highlights[${idx}].body`,
           quote: body,
-          reason: "공시지가 비율 등을 근거로 시세 하방을 지지·보장한다고 과장 단정했습니다.",
+          reason: "공시지가 비율 등을 근거로 시세 하방·원금 안전판을 지지·보장한다고 과장 단정했습니다.",
           suggestedPattern: "용도지역·법정 용적률·대지 평당가 등 객관적 토지 개발 제원으로 담백하게 서술",
+        });
+      }
+      if (IM_SMALL_SAMPLE_MEDIAN_RE.test(`${title} ${body}`)) {
+        const hit = `${title} ${body}`.match(IM_SMALL_SAMPLE_MEDIAN_RE)?.[0] ?? "표본 5건 미만 대표값";
+        defects.push({
+          code: "CRAFT_IM_SMALL_SAMPLE_MEDIAN",
+          slot: `highlights[${idx}].body`,
+          quote: hit,
+          reason: "표본 5건 미만 실거래 통계에서 중앙값·평균을 대표값으로 단정했습니다(헌법 §3).",
+          suggestedPattern: "표본 건수와 단가 범위(최소~최대)만 병기",
+        });
+      }
+      if (IM_JEONSE_CONVERSION_OVERCLAIM_RE.test(`${title} ${body}`)) {
+        const hit = `${title} ${body}`.match(IM_JEONSE_CONVERSION_OVERCLAIM_RE)?.[0] ?? "전세 임의 월세 환산";
+        defects.push({
+          code: "CRAFT_IM_JEONSE_CONVERSION_OVERCLAIM",
+          slot: `highlights[${idx}].body`,
+          quote: hit,
+          reason: "전세보증금을 임의 전환율로 월세·수익률에 환산해 반환 의무를 가렸습니다(Rule 106 · 헌법 §5).",
+          suggestedPattern: "만기 시 전세보증금 반환 조건을 먼저 명시하고 월세 전환은 별도 협의 여지로만 서술",
         });
       }
       if (FORBIDDEN_IM_YIELD_LABEL_RE.test(`${title} ${body}`)) {
@@ -992,12 +1069,13 @@ export function evaluateEditorialCraftHardBlocks(
           suggestedPattern: "'기존 지상 2층 건물(연면적 약 60평)'처럼 철거 대상 기존 건물 현황임을 명확히 표기",
         });
       }
-      if (/확인된\s*용적률/u.test(`${title} ${body}`)) {
+      if (IM_FAR_LIMIT_OVERCLAIM_RE.test(`${title} ${body}`)) {
+        const hit = `${title} ${body}`.match(IM_FAR_LIMIT_OVERCLAIM_RE)?.[0] ?? "확인된 용적률";
         defects.push({
           code: "CRAFT_IM_FAR_OVERCLAIM",
           slot: `highlights[${idx}].body`,
-          quote: "확인된 용적률",
-          reason: "용도지역의 법정 용적률 상한을 필지별 도로·일조·지구단위계획 검증 없이 '확인된 용적률'로 단정했습니다.",
+          quote: hit,
+          reason: "용도지역의 법정 용적률 상한을 필지별 도로·일조·지구단위계획 검증 없이 건축 확정 규모로 단정했습니다.",
           suggestedPattern: "'일반상업지역(법정 용적률 상한 800%)'으로 표기하고 전면 도로 폭·지구단위계획 제한 대조 안내",
         });
       }
@@ -1015,17 +1093,103 @@ export function evaluateEditorialCraftHardBlocks(
       }
       if (
         input.hasRentFree &&
-        /잔금일(?:부터|과\s*동시에)[^.]{0,32}(?:수령|수취|입금)/u.test(`${title} ${body}`)
+        /(?:잔금(?:일)?|소유권\s*이전)(?:부터|즉시|직후|과\s*동시에)[^.]{0,32}(?:월세|임대료)[^.]{0,24}(?:수령|수취|입금|들어옵)|(?:월세|임대료)[^.]{0,18}전액(?:을)?\s*(?:수령|수취|입금)(?!하(?:지|기)|어렵|않)/u.test(
+          `${title} ${body}`,
+        )
       ) {
         const hit =
-          `${title} ${body}`.match(/잔금일(?:부터|과\s*동시에)[^.]{0,32}(?:수령|수취|입금)/u)?.[0] ??
-          title;
+          `${title} ${body}`.match(
+            /(?:잔금(?:일)?|소유권\s*이전)(?:부터|즉시|직후|과\s*동시에)[^.]{0,32}(?:수령|수취|입금|들어옵)|(?:월세|임대료)[^.]{0,18}전액(?:을)?\s*(?:수령|수취|입금)/u,
+          )?.[0] ?? title;
         defects.push({
           code: "CRAFT_IM_RENTFREE_RECEIPT_OVERCLAIM",
           slot: `highlights[${idx}].title`,
           quote: hit,
           reason: "무상임대(렌트프리) 조건이 포함된 매물인데 잔금일부터 계약 월세 전액을 수령한다고 단정했습니다.",
-          suggestedPattern: "'계약 월세 합계 X원 · 무상임대 N개월'로 표기하고 실투자 수익률과 렌트프리 반영 시 수익률을 함께 안내",
+          suggestedPattern: "'계약 월세 합계 X원 · 렌트프리 N개월'로 표기하고 실투자 수익률과 렌트프리 반영 시 수익률을 함께 안내",
+        });
+      }
+    });
+
+    (input.slideNarratives ?? []).forEach((entry, sIdx) => {
+      const slotName =
+        typeof entry === "string"
+          ? `slideNarratives[${sIdx}]`
+          : `slideNarratives.${entry.slot || sIdx}`;
+      const narrative = String(typeof entry === "string" ? entry : entry.text ?? "").trim();
+      if (!narrative) return;
+      checkCommonEditorialHygiene(narrative, slotName, defects);
+      if (IM_BUREAUCRATIC_JARGON_RE.test(narrative)) {
+        const hit = narrative.match(IM_BUREAUCRATIC_JARGON_RE)?.[0] ?? narrative.slice(0, 32);
+        defects.push({
+          code: "CRAFT_IM_BUREAUCRATIC_JARGON",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에 등기부·결재문서풍 상투어가 남았습니다.",
+          suggestedPattern: "완결된 수석팀장 경어체 문장으로 서술",
+        });
+      }
+      if (IM_INTERNAL_TOKEN_LEAK_RE.test(narrative)) {
+        const hit = narrative.match(IM_INTERNAL_TOKEN_LEAK_RE)?.[0] ?? "내부 토큰";
+        defects.push({
+          code: "CRAFT_IM_INTERNAL_TOKEN_LEAK",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에 시스템 내부 식별자('settled_30d', '표기 필수', '헌법 §')가 노출되었습니다.",
+          suggestedPattern: "자연어 한국어('확정 30일 기준')로만 표기",
+        });
+      }
+      if (
+        /하방을?\s*(?:탄탄히\s*|든든하게\s*)?(?:지지|받쳐|방어)|바닥을?\s*보장|하방\s*경직성|(?:원금|시세)\s*안전판|안전\s*마진|자본\s*보존/u.test(
+          narrative,
+        )
+      ) {
+        defects.push({
+          code: "CRAFT_IM_DOWNSIDE_OVERCLAIM",
+          slot: slotName,
+          quote: narrative.slice(0, 60),
+          reason: "슬라이드 해설에서 공시지가 등을 근거로 시세 하방·안전마진을 지지·보장한다고 단정했습니다.",
+          suggestedPattern: "객관적 공시지가 추이와 토지 제원만 서술",
+        });
+      }
+      if (IM_FAR_LIMIT_OVERCLAIM_RE.test(narrative)) {
+        const hit = narrative.match(IM_FAR_LIMIT_OVERCLAIM_RE)?.[0] ?? narrative.slice(0, 48);
+        defects.push({
+          code: "CRAFT_IM_FAR_OVERCLAIM",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에서 법정 용적률 상한을 인허가·건축 확정 규모로 단정했습니다.",
+          suggestedPattern: "법정 상한임을 밝히고 도로 폭·지구단위계획·조례 대조 조건으로 서술",
+        });
+      }
+      if (IM_SMALL_SAMPLE_MEDIAN_RE.test(narrative)) {
+        const hit = narrative.match(IM_SMALL_SAMPLE_MEDIAN_RE)?.[0] ?? "표본 5건 미만 대표값";
+        defects.push({
+          code: "CRAFT_IM_SMALL_SAMPLE_MEDIAN",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에서 표본 5건 미만 실거래의 중앙값·평균을 단정했습니다(헌법 §3).",
+          suggestedPattern: "표본 건수와 단가 범위만 제시",
+        });
+      }
+      if (IM_JEONSE_CONVERSION_OVERCLAIM_RE.test(narrative)) {
+        const hit = narrative.match(IM_JEONSE_CONVERSION_OVERCLAIM_RE)?.[0] ?? "전세 임의 월세 환산";
+        defects.push({
+          code: "CRAFT_IM_JEONSE_CONVERSION_OVERCLAIM",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에서 전세보증금을 임의 전환율로 월세·수익률에 환산했습니다(Rule 106 · 헌법 §5).",
+          suggestedPattern: "전세보증금 반환 일정을 먼저 밝히고 임의 월세 환산 수치를 제거",
+        });
+      }
+      if (FORBIDDEN_IM_YIELD_LABEL_RE.test(narrative)) {
+        const hit = narrative.match(FORBIDDEN_IM_YIELD_LABEL_RE)?.[0] ?? "수익률 명칭";
+        defects.push({
+          code: "CRAFT_IM_FORBIDDEN_YIELD_LABEL",
+          slot: slotName,
+          quote: hit,
+          reason: "슬라이드 해설에 헌법 §2 금지 수익률 명칭이 노출되었습니다.",
+          suggestedPattern: "'실투자 수익률', '렌트프리 반영 시 X%', '산출 대기'만 사용",
         });
       }
     });

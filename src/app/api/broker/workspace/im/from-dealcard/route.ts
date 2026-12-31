@@ -27,7 +27,7 @@ import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-floor-reconciler";
 import { parseFloorLeasesFromMemo } from "@/lib/rent-roll/memo-rent-roll-parser";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
-import { computeRentFreeAnnualDeductionFromRentRoll } from "@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers";
+import { computeRentFreeAnnualDeductionFromRentRoll } from "@/domain/building/mobile-im/highlight-number-parity";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
 import { stripLotNumberForPublicCopy } from "@/domain/building/mobile-im/workspace-ai-enhancer";
 import {
@@ -593,6 +593,18 @@ export async function POST(req: NextRequest) {
         `$1 ${formatExactManwonKo(memoLeases.totalMonthlyRentManwon)}`,
       );
     }
+    if (parkingTotalNum && parkingTotalNum > 0) {
+      s = s.replace(/주차\s*\d+\s*대\s*이상/g, `주차 ${parkingTotalNum}대`);
+    }
+    if (completionDateStr && /^(?:19|20)\d{2}/.test(completionDateStr)) {
+      s = s.replace(/(?:19|20)\d0년대\s*준공/g, `${completionDateStr.slice(0, 4)}년 준공`);
+    }
+    if (landAreaSqmNum > 0) {
+      const exactLandPy = Math.round(landAreaSqmNum / 3.305785);
+      if (exactLandPy > 0) {
+        s = s.replace(/대지\s*(?:약\s*)?\d[\d,]*\s*평대/g, `대지 약 ${exactLandPy.toLocaleString("ko-KR")}평`);
+      }
+    }
     return s;
   };
 
@@ -695,7 +707,7 @@ export async function POST(req: NextRequest) {
   const axiosHighlights = resolveCanonicalAxiosHighlights(
     pointsRes.points.slice(0, 3).map((pt, idx) => ({
       id: `hl-${idx + 1}`,
-      headline: stripLotNumberForPublicCopy(seedHeadlines[idx] || pt.title),
+      headline: stripLotNumberForPublicCopy(pt.title || seedHeadlines[idx] || ""),
       brief: stripLotNumberForPublicCopy(pt.body),
       tone: tones[idx] ?? "amber",
       bullets: [],
