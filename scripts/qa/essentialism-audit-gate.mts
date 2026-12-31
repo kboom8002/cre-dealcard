@@ -3,8 +3,8 @@
  * @description Wave E4 Hyper-Essentialism Governance & Live 390px·21px Audit Gate.
  *
  * Usage:
- *   npm run qa:essentialism:audit       # Fast offline 10/10 static contract gate (zero network)
- *   npm run qa:essentialism:audit:live  # Static 10/10 + Live Playwright 1440x900 / 390x844@17px / 390x844@21px
+ *   npm run qa:essentialism:audit       # Fast offline 14/14 static contract gate (zero network)
+ *   npm run qa:essentialism:audit:live  # Static 14/14 + Live Playwright 1440x900 / 390x844@17px / 390x844@21px
  *                                       #   probe + 3 contact sheets + 3-LLM Round 2 pack (disposable account only)
  */
 
@@ -419,6 +419,94 @@ function runStaticChecks(): CheckResult[] {
     });
   } catch (err) {
     results.push({ name: "s12_public_bottom_nav_hides_short_links", passed: false, detail: String(err) });
+  }
+
+  // 13. s13: No untyped `any[]` pockets in core IM/PPTX/PDF floor-lease & rent-roll paths (IMP-008)
+  try {
+    const imp008Targets = [
+      "src/lib/im-lite/quick-generate/floor-area-synthesizer.ts",
+      "src/lib/im-lite/quick-generate/document-payload-and-persistence.ts",
+      "src/lib/im-lite/quick-generate/existing-building-resolver.ts",
+      "src/lib/im-lite/quick-generate/photo-storage-offload.ts",
+      "src/domain/building/mobile-im/pptx/binder/land-rentroll-binder.ts",
+      "src/domain/building/mobile-im/pptx/binder/rent-roll-table-builder.ts",
+      "src/domain/building/mobile-im/pptx/binder/premium-binders.ts",
+      "src/domain/building/mobile-im/pptx/binder/yield-summary-binder.ts",
+      "src/domain/building/mobile-im/broker-extras.ts",
+      "src/domain/building/mobile-im/im-section-generator.ts",
+      "src/domain/building/mobile-im/pdf/slides/rentroll-slide.ts",
+    ];
+    const anyArrayRe = /\bany\s*\[\s*\]/;
+    const hits: string[] = [];
+    for (const rel of imp008Targets) {
+      const code = stripComments(readRel(rel));
+      const lines = code.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i += 1) {
+        if (anyArrayRe.test(lines[i])) {
+          hits.push(`${path.basename(rel)}:${i + 1}`);
+        }
+      }
+    }
+    results.push({
+      name: "s13_no_untyped_floor_lease_any",
+      passed: hits.length === 0,
+      detail: hits.length === 0 ? "hits=[]" : `hits=[${hits.slice(0, 12).join(", ")}]`,
+    });
+  } catch (err) {
+    results.push({ name: "s13_no_untyped_floor_lease_any", passed: false, detail: String(err) });
+  }
+
+  // 14. s14: No raw UTC `.slice(0, 10)` in deliverable/cover/publish-date paths (PRED3-01 / IMP-006)
+  try {
+    const collectFiles = (relDir: string, exts: RegExp): string[] => {
+      const fullDir = path.resolve(ROOT, relDir);
+      if (!fs.existsSync(fullDir)) return [];
+      const out: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            if (entry.name === "tests" || entry.name === "__tests__" || entry.name === "_archive") continue;
+            walk(full);
+          } else if (exts.test(entry.name) && !/\.test\./.test(entry.name)) {
+            out.push(path.relative(ROOT, full).replace(/\\/g, "/"));
+          }
+        }
+      };
+      walk(fullDir);
+      return out;
+    };
+    const deliverableFiles = Array.from(
+      new Set([
+        "src/domain/building/mobile-im/pdf/basic-im-vector-html.ts",
+        "src/app/(broker)/broker/w/im/page.tsx",
+        "src/components/magazine-editor/analytics/EditionComparisonTable.tsx",
+        "src/components/dashboard/MorningIntelligence.tsx",
+        ...collectFiles("src/domain/building/mobile-im/pdf/slides", /\.ts$/),
+        ...collectFiles("src/domain/building/mobile-im/pptx/binder", /\.ts$/),
+        ...collectFiles("src/app/(public)/im-lite", /\.(?:ts|tsx)$/),
+        ...collectFiles("src/app/(public)/dc", /\.(?:ts|tsx)$/),
+      ]),
+    );
+    const rawUtcSliceRe =
+      /(?:new Date\(\s*\)\.toISOString\(\)|new Date\((?!.*(?:\+\s*9\s*\*|kst|KST|Date\.UTC))[^)]*\)\.toISOString\(\)|(?:created_at|published_at|issued_at|updated_at)\??)\.slice\(\s*0\s*,\s*10\s*\)/;
+    const hits: string[] = [];
+    for (const rel of deliverableFiles) {
+      const code = stripComments(readRel(rel));
+      const lines = code.split(/\r?\n/);
+      for (let i = 0; i < lines.length; i += 1) {
+        if (rawUtcSliceRe.test(lines[i])) {
+          hits.push(`${path.basename(rel)}:${i + 1}`);
+        }
+      }
+    }
+    results.push({
+      name: "s14_no_raw_utc_slice_in_deliverables",
+      passed: hits.length === 0,
+      detail: hits.length === 0 ? "hits=[]" : `hits=[${hits.slice(0, 12).join(", ")}]`,
+    });
+  } catch (err) {
+    results.push({ name: "s14_no_raw_utc_slice_in_deliverables", passed: false, detail: String(err) });
   }
 
   return results;

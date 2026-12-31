@@ -17,6 +17,7 @@ import { useMagazineDraft } from "@/hooks/useMagazineDraft";
 import { MagazineInsightCard } from "@/components/dashboard/MagazineInsightCard";
 import { toast } from "sonner";
 import { sanitizeHtmlAllowlist } from "@/lib/security/sanitize-html-isomorphic";
+import { formatDateYmdKst } from "@/domain/building/mobile-im/disclosure-policy";
 
 // ── 타입 정의 ──────────────────────────────────────────────────────────────────
 interface Transaction { title: string; desc: string; date: string; tag: string; isMyArea?: boolean; }
@@ -270,7 +271,7 @@ export default function MorningIntelligence() {
     try { await navigator.clipboard.writeText(text); setCopiedScript(type); setTimeout(() => setCopiedScript(null), 2500); } catch { }
   };
   const handleShareLink = async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = formatDateYmdKst(new Date(), "-");
     const magazineUrl = `${window.location.origin}/magazine/${brokerProfileSlug}/${today}`;
     if (navigator.share) {
       try {
@@ -291,7 +292,7 @@ export default function MorningIntelligence() {
       return;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = formatDateYmdKst(new Date(), "-");
     const magazineUrl = `${window.location.origin}/magazine/${brokerProfileSlug}/${today}`;
     const origin = window.location.origin;
     const ogImageUrl = `${origin}/api/og/magazine?brokerId=${brokerProfileSlug}&date=${today}`;
@@ -487,7 +488,7 @@ export default function MorningIntelligence() {
                   </span>
                 )}
               </button>
-              <Link href={`/magazine/${brokerProfileSlug}/${new Date().toISOString().slice(0, 10)}`} target="_blank"
+              <Link href={`/magazine/${brokerProfileSlug}/${formatDateYmdKst(new Date(), "-")}`} target="_blank"
                 className="flex items-center gap-1.5 text-[11px] font-bold px-3.5 py-2 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 transition-all duration-300 whitespace-nowrap shrink-0">
                 <Eye className="w-3.5 h-3.5" /><span>미리보기</span>
               </Link>

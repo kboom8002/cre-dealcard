@@ -22,6 +22,7 @@ import { UndoToastProvider, useUndoToast } from "@/components/workspace/UndoConf
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import {
+  formatDateYmdKst,
   formatImDisclosureScopeLabel,
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
@@ -1960,7 +1961,7 @@ function ImWorkspaceInner() {
           SAMPLE_SEED_IDS.has(originItem?.buildingId || "");
         const isDifferentFromSample =
           !reqAddress.includes("서교동") && !reqAddress.includes("양평동");
-        const todayDot = new Date().toISOString().slice(0, 10).replace(/-/g, ".");
+        const todayDot = formatDateYmdKst(new Date(), ".");
         const baseSources: ImFieldSourceMap = {
           ...(originItem?.fieldSources || {}),
           ...(nextGfa ? { gfaSqm: { kind: "ledger", fetchedAt: todayDot } } : {}),

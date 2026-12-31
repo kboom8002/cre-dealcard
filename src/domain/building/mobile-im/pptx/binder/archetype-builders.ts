@@ -22,6 +22,7 @@ import { resolveAreaInputUnit, PYEONG_TO_SQM_V15, type AreaInputUnit } from "../
 import { buildYieldSetFromBody, computeRentFreeEffectiveYield, YIELD_LABELS, summaryCapRateSub } from "../../yield-set";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
 import { splitFloorAndUnit } from "../../floor-unit-resolver";
+import { formatDateYmdKst } from "../../disclosure-policy";
 import {
   computeCompsStats,
   formatGapPct,
@@ -1003,9 +1004,8 @@ export function buildVacancyCompact(floorLeases: any, unit: AreaInputUnit = 'sqm
   };
   const vacants = leases.filter(isVacant);
   if (vacants.length === 0) {
-    const nowKstMs = Date.now() + 9 * 3600_000;
-    const kstTodayStr = new Date(nowKstMs).toISOString().slice(0, 10);
-    const kstPlus30Str = new Date(nowKstMs + 30 * 86400_000).toISOString().slice(0, 10);
+    const kstTodayStr = formatDateYmdKst(new Date(), '-');
+    const kstPlus30Str = formatDateYmdKst(new Date(Date.now() + 30 * 86_400_000), '-');
     let expiredCnt = 0;
     let imminent30dCnt = 0;
     for (const fl of leases) {

@@ -3,6 +3,7 @@
 import React from 'react';
 import { ArrowUpRight, Compass } from 'lucide-react';
 import { EmptyState } from '@/components/ui/empty-state';
+import { formatDateYmdKst } from '@/domain/building/mobile-im/disclosure-policy';
 
 export interface EditionComparisonItem {
   id: string;
@@ -51,7 +52,8 @@ export function EditionComparisonTable({ editions }: EditionComparisonTableProps
       ) : (
         <div className="space-y-2 max-h-[320px] overflow-y-auto scrollbar-none">
           {editions.map((ed) => {
-            const dateStr = (ed.published_at || ed.created_at)?.slice(0, 10);
+            const rawDate = ed.published_at || ed.created_at;
+            const dateStr = rawDate ? formatDateYmdKst(rawDate, '-') : '';
             const koLabel = formatEditionLabelKo(ed.edition_label);
             return (
               <div
