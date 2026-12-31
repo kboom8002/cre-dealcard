@@ -787,7 +787,7 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 대지면적 | ${params.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평) |`,
         `| 연면적 | ${params.gfaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평) |`,
         `| 용도지역 | ${params.zoning} |`,
-        `| 건축규모 | ${floorsBelow > 0 ? `지하 ${floorsBelow}층 / 지상 ${floorsAbove}층` : `지상 ${floorsAbove}층`} |`,
+        `| 건축규모 | ${floorsAbove <= 0 && floorsBelow <= 0 ? '확인 중' : floorsBelow > 0 ? `지하 ${floorsBelow}층 / 지상 ${floorsAbove}층` : `지상 ${floorsAbove}층`} |`,
         ...(bcrPct > 0 || farPct > 0
           ? [`| 건폐율 / 용적률 | ${bcrPct > 0 ? `${bcrPct}%` : '-'} / ${farPct > 0 ? `${farPct}%` : '-'} |`]
           : []),

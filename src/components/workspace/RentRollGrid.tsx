@@ -95,6 +95,8 @@ export interface RentRollGridProps {
   floorsBelow?: number;
   buildingFloors?: BuildingRegisterFloorItem[];
   askingPriceManwon?: number;
+  /** 메모 등에서 파싱된 건물 월 추정 관리비(만원) — 호실별 관리비 합계가 0원일 때 정직하게 대체 표시 */
+  estimatedMonthlyMgmtFeeManwon?: number;
   extraToolbarAction?: React.ReactNode;
   disableAutoScaffold?: boolean;
   className?: string;
@@ -357,7 +359,7 @@ export function generateFloorScaffolding(
         // 면적 없는 순수 옥탑/부속행 제외
         if (/옥탑/.test(floor) && (!area || area <= 0)) return null;
         const purpose = String(f.mainPurpose || "").trim();
-        const defaultUse = purpose || (floor === "1F" ? "근린생활시설" : "업무시설");
+        const defaultUse = purpose || "";
         const { unitNo } = toUnitPrefixAndBase(floor);
         return {
           id: `scaffold-${floor.toLowerCase()}-${idx}`,
@@ -387,7 +389,7 @@ export function generateFloorScaffolding(
       id: `scaffold-${f}f`,
       floor: `${f}F`,
       unit: `${f}01호`,
-      use: f === 1 ? "근린생활시설" : "업무시설",
+      use: "",
       depositManwon: 0,
       monthlyRentManwon: 0,
       maintenanceManwon: 0,
@@ -422,6 +424,7 @@ export function RentRollGrid({
   floorsBelow = 1,
   buildingFloors,
   askingPriceManwon,
+  estimatedMonthlyMgmtFeeManwon,
   extraToolbarAction,
   disableAutoScaffold = false,
   className = "",
@@ -4285,15 +4288,17 @@ export function RentRollGrid({
                 data-deposit-manwon={totals.totalDeposit}
                 className="text-sm sm:text-base font-extrabold text-[#1D4ED8] tabular-nums"
               >
-                {totals.activeLeaseContractCount > 0 && totals.confirmedDepositContractCount === 0
-                  ? "보증금 미입력 · 계산 대기"
-                  : totals.hasAnyMissingDeposit
-                    ? `보증금 ${
-                        formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
-                        "0원"
-                      } · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedDepositContractCount}건 확인`
-                    : formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
-                      `${totals.totalDeposit.toLocaleString()}만 원`}
+                {totals.confirmedUnitCount === 0 && totals.unconfirmedUnitCount > 0
+                  ? "미확인"
+                  : totals.activeLeaseContractCount > 0 && totals.confirmedDepositContractCount === 0
+                    ? "보증금 미입력 · 계산 대기"
+                    : totals.hasAnyMissingDeposit
+                      ? `보증금 ${
+                          formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
+                          "0원"
+                        } · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedDepositContractCount}건 확인`
+                      : formatKoreanCurrencyReadout(totals.totalDeposit).replace(/^=\s*/, "") ||
+                        `${totals.totalDeposit.toLocaleString()}만 원`}
               </div>
             </div>
             <div className="flex items-baseline justify-between sm:block">
@@ -4307,22 +4312,36 @@ export function RentRollGrid({
                 data-monthly-rent-manwon={totals.totalRent}
                 className="text-sm sm:text-base font-extrabold text-[#1D4ED8] tabular-nums"
               >
-                {totals.activeLeaseContractCount > 0 && totals.confirmedRentContractCount === 0
-                  ? "월세 미입력 · 수익률 계산 대기"
-                  : totals.hasAnyMissingRent
-                    ? `월세 ${
-                        formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
-                        "0원"
-                      } · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedRentContractCount}건 확인`
-                    : formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
-                      `${totals.totalRent.toLocaleString()}만 원`}
+                {totals.confirmedUnitCount === 0 && totals.unconfirmedUnitCount > 0
+                  ? "미확인"
+                  : totals.activeLeaseContractCount > 0 && totals.confirmedRentContractCount === 0
+                    ? "월세 미입력 · 수익률 계산 대기"
+                    : totals.hasAnyMissingRent
+                      ? `월세 ${
+                          formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
+                          "0원"
+                        } · ${totals.activeLeaseContractCount}건 중 ${totals.confirmedRentContractCount}건 확인`
+                      : formatKoreanCurrencyReadout(totals.totalRent).replace(/^=\s*/, "") ||
+                        `${totals.totalRent.toLocaleString()}만 원`}
               </div>
             </div>
             <div className="flex items-baseline justify-between sm:block">
-              <div className="text-sm font-semibold text-[#64748B]">월 관리비 합계</div>
+              <div className="text-sm font-semibold text-[#64748B]">
+                {totals.totalMaintenance === 0 &&
+                typeof estimatedMonthlyMgmtFeeManwon === "number" &&
+                estimatedMonthlyMgmtFeeManwon > 0
+                  ? "월 추정 관리비"
+                  : "월 관리비 합계"}
+              </div>
               <div className="text-sm sm:text-base font-extrabold text-[#334155] tabular-nums">
-                {formatKoreanCurrencyReadout(totals.totalMaintenance).replace(/^=\s*/, "") ||
-                  `${totals.totalMaintenance.toLocaleString()}만 원`}
+                {totals.totalMaintenance === 0 &&
+                typeof estimatedMonthlyMgmtFeeManwon === "number" &&
+                estimatedMonthlyMgmtFeeManwon > 0
+                  ? `약 ${Math.round(estimatedMonthlyMgmtFeeManwon).toLocaleString("ko-KR")}만 원`
+                  : totals.confirmedUnitCount === 0 && totals.unconfirmedUnitCount > 0
+                    ? "미확인"
+                    : formatKoreanCurrencyReadout(totals.totalMaintenance).replace(/^=\s*/, "") ||
+                      `${totals.totalMaintenance.toLocaleString()}만 원`}
               </div>
             </div>
           </div>

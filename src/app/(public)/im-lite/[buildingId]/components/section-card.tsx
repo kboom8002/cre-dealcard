@@ -351,7 +351,7 @@ export function SectionCard({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-lg">{section.icon}</span>
             <span
-              className={`text-base font-bold truncate ${
+              className={`text-base font-bold whitespace-normal break-keep leading-snug ${
                 section.locked ? "text-slate-500" : "text-slate-900"
               }`}
             >

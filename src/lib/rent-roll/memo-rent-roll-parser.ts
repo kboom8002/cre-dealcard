@@ -315,8 +315,19 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
 
     if (depMan > 0 || rentMan > 0) {
       const rfMonths = extractRentFreeMonths(text);
+      const isFloorScopedOrExampleRentFree =
+        rfMonths != null &&
+        /(?:예\s*[:：]?\s*[^\n.;]{0,30}(?:렌트\s*프리|무상\s*임대)|(?:B?\d+(?:\s*[~,-]\s*B?\d+)?\s*(?:F|층)|일부\s*(?:층|호실))[^\n.;]{0,40}(?:렌트\s*프리|무상\s*임대)|(?:렌트\s*프리|무상\s*임대)[^\n.;]{0,25}(?:B?\d+\s*(?:F|층)|일부\s*(?:층|호실)))/.test(
+          text,
+        ) &&
+        !/전\s*층\s*(?:렌트\s*프리|무상\s*임대)/.test(text);
+      const applyWholeBuildingRf = rfMonths != null && !isFloorScopedOrExampleRentFree;
       const noteParts = ['메모 합계 기준 · 층별 세분화 가능'];
-      if (rfMonths) noteParts.push(`연 ${rfMonths}개월 렌트프리`);
+      if (applyWholeBuildingRf) {
+        noteParts.push(`연 ${rfMonths}개월 렌트프리`);
+      } else if (isFloorScopedOrExampleRentFree) {
+        noteParts.push('일부 층 렌트프리 조건 있음(층별 입력 시 반영)');
+      }
       rows.push({
         id: 'memo-lease-summary-1',
         floor: '전층 합계',
@@ -328,7 +339,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
         depositInputState: depMan > 0 ? 'entered' : 'missing',
         monthlyRentInputState: rentMan > 0 ? 'entered' : 'missing',
         leaseExpiry: '',
-        ...(rfMonths ? { rentFreeMonths: rfMonths } : {}),
+        ...(applyWholeBuildingRf ? { rentFreeMonths: rfMonths } : {}),
         status: rentMan > 0 ? 'occupied' : 'jeonse',
         note: noteParts.join(' · '),
       });

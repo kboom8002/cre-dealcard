@@ -29,6 +29,25 @@ import type { WorkspaceItemRecord } from '@/lib/workspace/workspace-repository';
 import type { Card4Posture } from './posture-normalizer';
 import type { LiveDbCompItem } from './parcel-and-spatial-enricher';
 
+export interface MappedFloorLeaseRow {
+  floor: string;
+  unit_label?: string;
+  tenant_name?: string;
+  tenant_type?: string;
+  area_pyeong?: number | null;
+  area_sqm?: number | null;
+  deposit_manwon: number | null;
+  rent_manwon: number | null;
+  mgmt_fee_manwon?: number | null;
+  lease_end?: string;
+  lease_state?: string;
+  status?: string;
+  is_vacant?: boolean;
+  rent_free_months?: number;
+  note?: string;
+  [key: string]: unknown;
+}
+
 const DEFAULT_SAMPLE_HEADLINES = new Set([
   '역세권 도보 3분 코너 · 전 층 우량 임차인 만실 운영',
   '순투자금 대비 연 4.2% 안정 수익 · 공실 위험 낮음',
@@ -643,7 +662,7 @@ export function buildSsotSummaryAndPptxSections(params: {
   existingSsot?: Record<string, any>;
   existingEnrichment?: Record<string, any>;
   facts: any;
-  mappedFloorLeases: any[];
+  mappedFloorLeases: MappedFloorLeaseRow[];
   defaultPoints: [string, string, string];
   liveLocationPoi: Record<string, any> | null;
   memoStationName?: string;
@@ -757,7 +776,7 @@ export function buildSsotSummaryAndPptxSections(params: {
     elevator_count: elevators,
     main_usage:
       rawMainPurposeInput ||
-      (canonicalUse === '신축부지'
+      (canonicalUse === '신축부지' || legacyPosture === 'development'
         ? effectiveGfaSqm > 0
           ? '기존 건물 (신축 검토 대상)'
           : ''
@@ -822,7 +841,7 @@ export function buildSsotSummaryAndPptxSections(params: {
     '|---|---|---|---|---|---|---|---|',
     ...mappedFloorLeases.map(
       (fl) =>
-        `| ${fl.floor} | ${fl.unit_label} | ${fl.tenant_name} | ${fl.area_pyeong}평 | ${fl.deposit_manwon.toLocaleString()} | ${fl.rent_manwon.toLocaleString()} | ${fl.lease_end} | ${fl.lease_state} |`,
+        `| ${fl.floor} | ${fl.unit_label ?? '-'} | ${fl.tenant_name ?? '-'} | ${fl.area_pyeong ?? '-'}평 | ${fl.deposit_manwon == null || !Number.isFinite(Number(fl.deposit_manwon)) ? '미확인' : Number(fl.deposit_manwon).toLocaleString()} | ${fl.rent_manwon == null || !Number.isFinite(Number(fl.rent_manwon)) ? '미확인' : Number(fl.rent_manwon).toLocaleString()} | ${fl.lease_end ?? '-'} | ${fl.lease_state ?? '-'} |`,
     ),
   ].join('\n');
 
@@ -837,13 +856,17 @@ export function buildSsotSummaryAndPptxSections(params: {
   const cleanLandPyDisplay = fmtCleanPyeong(facts.land.landAreaPyeong);
   const cleanGfaPyDisplay = fmtCleanPyeong(facts.building.totalGrossAreaPyeong);
   const buildingScaleOverviewDisplay =
-    effectiveFloorsBelow > 0
-      ? `지하 ${effectiveFloorsBelow}층 / 지상 ${effectiveFloorsAbove}층`
-      : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
+    effectiveFloorsAbove <= 0 && effectiveFloorsBelow <= 0
+      ? '확인 중'
+      : effectiveFloorsBelow > 0
+        ? `지하 ${effectiveFloorsBelow}층 / 지상 ${effectiveFloorsAbove}층`
+        : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
   const buildingScaleCompsDisplay =
-    effectiveFloorsBelow > 0
-      ? `지상 ${effectiveFloorsAbove}층 / 지하 ${effectiveFloorsBelow}층`
-      : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
+    effectiveFloorsAbove <= 0 && effectiveFloorsBelow <= 0
+      ? '확인 중'
+      : effectiveFloorsBelow > 0
+        ? `지상 ${effectiveFloorsAbove}층 / 지하 ${effectiveFloorsBelow}층`
+        : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
 
   const pptxSections: Array<{ section_type: string; title: string; markdown: string }> = [
     {
@@ -1207,7 +1230,7 @@ export function createBlindIdentifierStripper(params: {
   derivedRegion: string;
   buildingNameCandidates: unknown[];
   safeRentRoll: any[];
-  mappedFloorLeases: any[];
+  mappedFloorLeases: MappedFloorLeaseRow[];
 }): (raw: string, buildingReplacement?: string, tenantReplacement?: string) => string {
   const { derivedRegion, buildingNameCandidates, safeRentRoll, mappedFloorLeases } = params;
   const genericBuildingLabels = new Set([

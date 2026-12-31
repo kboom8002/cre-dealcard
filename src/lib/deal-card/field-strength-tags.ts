@@ -49,12 +49,17 @@ const POSTURE_FIELD_TAGS: Readonly<
 export function getFieldStrengthTagsForPosture(
   posture: DealCardPosture = 'income',
   memoText?: string | null,
+  opts?: { elevatorCount?: number | null },
 ): readonly FieldStrengthTag[] {
   const base = POSTURE_FIELD_TAGS[posture] ?? POSTURE_FIELD_TAGS.income;
   const text = String(memoText ?? '').trim();
-  if (!text) return base;
+  const explicitNoElevator = opts?.elevatorCount === 0;
+  if (!text && !explicitNoElevator) return base;
   const noElevator =
-    /(?:승강기|엘리베이터|E\/V)\s*[:：]?\s*(?:0\s*대|없음|없다|미설치|×|X)/i.test(text);
+    explicitNoElevator ||
+    /(?:승강기|엘리베이터|E\/V|EV)\s*(?:[:：]|\s|\()*?(?:0\s*대|없음|없다|미설치|무(?=\s|$|[,.)/·])|×|X)/i.test(
+      text,
+    );
   const noParking = /(?:주차|자주식)\s*[:：]?\s*(?:0\s*대|불가|없음|없다|미확보)/i.test(text);
   const hasVacancy = /공실/.test(text) && !/공실\s*(?:없|0|제로)/.test(text);
   const hasExteriorDesign = /통창|석재|커튼월|유리\s*외관/.test(text);

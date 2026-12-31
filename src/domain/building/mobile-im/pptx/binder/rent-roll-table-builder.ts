@@ -58,6 +58,7 @@ export function resolveTenantAndUse(
     business_type?: unknown;
     is_vacant?: unknown;
     // 점유 상태 SSOT(lease-vacancy) 판정용 — 있으면 사용
+    status?: unknown;
     lease_state?: unknown;
     note?: unknown;
     lease_start?: unknown;
@@ -123,6 +124,9 @@ export function resolveTenantAndUse(
   const use = useCandidate && !VACANT_MARK.test(useCandidate) ? useCandidate : '-';
   if (name) return { tenant: name, use, isVacant: false, isMasked: false };
   // 자가사용 호실은 임차인이 없으므로 '자가사용' 표기 (용도 칸 중복 방지로 '-')
+  if (l.status === 'unconfirmed' || l.lease_state === '미확인') {
+    return { tenant: '미확인', use: use && use !== '-' ? use : '-', isVacant: false, isMasked: false };
+  }
   if (/^자가\s*사용?$/.test(useCandidate) || resolveLeaseOccupancy(l as Record<string, any>) === '자가사용') {
     const ownerUse = /^자가\s*사용?$/.test(useCandidate) ? '-' : use;
     return { tenant: '자가사용', use: ownerUse, isVacant: false, isMasked: false };
@@ -364,13 +368,14 @@ export function bindRentRollTable(
       };
       const isDepMissing = l.depositInputState === 'missing' || !isFinitePos(rawDep);
       const isRentMissing = l.monthlyRentInputState === 'missing' || !isFinitePos(rawRent);
+      const isMgmtMissing = !isFinitePos(rawMgmt);
       const deposit = isUnconfirmedRow && isDepMissing ? '미확인' : amountCell(rawDep);
       const rent = isJeonseRow
         ? '0 (전세)'
         : isUnconfirmedRow && isRentMissing
           ? '미확인'
           : amountCell(rawRent);
-      const mgmt = amountCell(rawMgmt);
+      const mgmt = isUnconfirmedRow && isMgmtMissing ? '미확인' : amountCell(rawMgmt);
       const rentN = toAmountNum(rawRent) || 0;
       const mgmtN = toAmountNum(rawMgmt) || 0;
       const totalMonthRaw = isJeonseRow

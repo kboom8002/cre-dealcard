@@ -133,12 +133,20 @@ export function extractMemoRedactionChips(
     }
   }
 
-  // 5. Explicit owner/landlord contact person names adjacent to role keywords (e.g. "소유주 한원장 010-...", "소유주 김회장 / 02-555-0177")
+  // 5. Explicit owner/landlord contact person names adjacent to role keywords (e.g. "소유주 한원장 010-...", "소유주 김회장 / 02-555-0177", "[소유주 비공개 메모] 김회장 / 010-...")
   const OWNER_NAME_RE =
-    /(?:주인|소유주|건물주|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:]|01[016789]|02|0[3-6][1-5]|$|\n))/g;
+    /(?:주인|소유주|건물주|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
   while ((m = OWNER_NAME_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").replace(/님$/, "").trim();
-    if (nameTok.length >= 2 && !/^(?:비공개|연락처|전화|번호|정보|메모|조건|사항)$/.test(nameTok)) {
+    if (nameTok.length >= 2 && !/^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의)$/.test(nameTok)) {
+      pushChip("phone", nameTok);
+    }
+  }
+  const OWNER_BRACKET_NAME_RE =
+    /\[(?:주인|소유주|건물주|매도인)[^\n\]]{0,20}\]\s*[:：-]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
+  while ((m = OWNER_BRACKET_NAME_RE.exec(source)) !== null) {
+    const nameTok = (m[1] || "").replace(/님$/, "").trim();
+    if (nameTok.length >= 2 && !/^(?:비공개|연락처|전화|번호|정보|메모|조건|사항|직접|협의|동의)$/.test(nameTok)) {
       pushChip("phone", nameTok);
     }
   }
@@ -147,6 +155,22 @@ export function extractMemoRedactionChips(
   while ((m = OWNER_BEFORE_ROLE_RE.exec(source)) !== null) {
     const nameTok = (m[1] || "").trim();
     if (nameTok.length >= 2) pushChip("phone", nameTok);
+  }
+
+  // 6. Contextual non-dictionary tenant brands in broker memos (e.g. "B1~1F 그랑핸드 등 우량 임차인", "1층 블루보틀 입점")
+  const GENERIC_TENANT_CTX_RE =
+    /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|일부|상위|하위|각층|본건)$/;
+  const TENANT_CTX_RE =
+    /(?:^|[\s,(·/]|(?:B?\d+(?:\s*[~,-]\s*B?\d+)?\s*(?:F|층)\s*))([가-힣A-Za-z][가-힣A-Za-z0-9&]{1,15})\s*(?:등\s*)?(?:우량\s*|유명\s*|대형\s*|핵심\s*)?(?:임차인|입점|임차\s*중|입주\s*중|단독\s*임차)/g;
+  while ((m = TENANT_CTX_RE.exec(source)) !== null) {
+    const cand = (m[1] || "").trim();
+    if (
+      cand.length >= 2 &&
+      !GENERIC_TENANT_CTX_RE.test(cand) &&
+      !/^B?\d+(?:F|층)?$/i.test(cand)
+    ) {
+      pushChip("tenant", cand);
+    }
   }
 
   // Deduplicate same-kind substring overlaps (e.g. "395-12" inside "서교동 395-12 외 1필지")

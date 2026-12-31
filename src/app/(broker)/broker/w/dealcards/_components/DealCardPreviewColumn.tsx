@@ -200,7 +200,11 @@ export function DealCardPreviewColumn({
           brokerOffice={brokerProfile?.officeName || brokerProfile?.company}
           brokerRegNumber={brokerProfile?.officeRegNumber || brokerProfile?.registrationNo}
           brokerOfficeAddress={brokerProfile?.officeAddress}
-          brokerSpecialty={brokerProfile?.company || "상업용 부동산 중개"}
+          brokerSpecialty={(() => {
+            const office = (brokerProfile?.officeName || brokerProfile?.company || "").trim();
+            const rawComp = (brokerProfile?.company || "").trim();
+            return rawComp && rawComp !== office ? rawComp : "상업용 부동산 중개";
+          })()}
           brokerPhone={sanitizeBrokerPhone(brokerProfile?.phone)}
           activeUnitId={activeDealCardUnitIdCompat(activeUnitId)}
           onActivateUnit={onActivateUnit}

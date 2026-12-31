@@ -20,7 +20,9 @@ import {
 import {
   formatCanonicalBlindAreaBand,
   maskImTenantDisplay,
+  replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
+  scrubExactAreasInProse,
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import {
@@ -711,7 +713,7 @@ export function ImSlideVisualCard({
         <div className="bg-[#F8FAFC] border-b border-slate-200 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <span aria-hidden="true" className="inline-block h-3.5 w-1 rounded-full bg-[#0F172A] shrink-0" />
-            <span className="text-sm font-extrabold text-[#0F172A] truncate">
+            <span className="text-sm font-extrabold text-[#0F172A] whitespace-normal break-keep leading-snug min-w-0">
               {slide.title}
             </span>
           </div>
@@ -786,22 +788,41 @@ export function ImSlideVisualCard({
             >
               {slide.summary}
             </p>
-            <div className="grid grid-cols-3 gap-1 pb-0.5 tabular-nums">
-              <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 truncate text-sm font-extrabold text-[#0F172A]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 pb-0.5 tabular-nums">
+              <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 whitespace-normal break-keep leading-snug min-w-0 text-sm font-extrabold text-[#0F172A]">
                 {slide.metric || postureKoreanLabel}
               </div>
-              <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 truncate text-sm font-bold text-slate-700">
+              <div className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 whitespace-normal break-keep leading-snug min-w-0 text-sm font-bold text-slate-700">
                 {numericGfaSqm > 0
                   ? resolvedDisclosure.hideAddressDetail
                     ? formatCanonicalBlindAreaBand(numericGfaSqm)
                     : `연 ${Math.round(numericGfaSqm * 0.3025).toLocaleString("ko-KR")}평`
                   : postureKoreanLabel}
               </div>
-              <div className="rounded border border-emerald-200 bg-emerald-50/70 px-1.5 py-0.5 truncate text-sm font-extrabold text-[#065F46]">
+              <div className="rounded border border-emerald-200 bg-emerald-50/70 px-1.5 py-0.5 whitespace-normal break-keep leading-snug min-w-0 text-sm font-extrabold text-[#065F46]">
                 {totalRentManwon > 0 ? `월 ${formatManwonTotalWithEokHint(totalRentManwon)}` : "수익 요약"}
               </div>
             </div>
             {(() => {
+              const maskSlide2Text = (txt: string): string => {
+                let out = txt;
+                if (resolvedDisclosure.hideAddressDetail) {
+                  out = scrubExactAreasInProse(out);
+                }
+                if (resolvedDisclosure.hideTenantNames && Array.isArray(rentRoll)) {
+                  const names = Array.from(
+                    new Set(
+                      rentRoll
+                        .map((r) => String(r.tenantName || "").trim())
+                        .filter((n) => n.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호 비공개|임차업종|-)$/.test(n)),
+                    ),
+                  ).sort((a, b) => b.length - a.length);
+                  for (const tName of names) {
+                    out = replaceTenantBrandInKoreanProse(out, tName, "임차업종");
+                  }
+                }
+                return out;
+              };
               const filled = axiosHighlights
                 .slice(0, 3)
                 .map((hl, idx) => ({ hl, idx }))
@@ -812,9 +833,9 @@ export function ImSlideVisualCard({
                 return (
                   <div className="space-y-1 tabular-nums">
                     <p className="text-sm font-extrabold text-[#0F172A] leading-snug break-keep">
-                      {slide.summary}
+                      {maskSlide2Text(slide.summary)}
                     </p>
-                    <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 truncate max-w-full">
+                    <span className="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-sm font-semibold text-slate-700 whitespace-normal break-keep leading-snug max-w-full">
                       {[
                         gfaSqm
                           ? resolvedDisclosure.hideAddressDetail
@@ -832,15 +853,17 @@ export function ImSlideVisualCard({
               return filled.map(({ hl, idx }) => (
                 <div
                   key={idx}
-                  className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-50 border-l-4 border-[#007AFF] text-sm font-semibold text-slate-800 truncate"
+                  className="flex items-start gap-1.5 px-2 py-1 rounded bg-slate-50 border-l-4 border-[#007AFF] text-sm font-semibold text-slate-800 whitespace-normal break-keep leading-snug min-w-0"
                 >
-                  <span className="text-[#0040DD] font-extrabold">
+                  <span className="text-[#0040DD] font-extrabold shrink-0">
                     0{idx + 1}
                   </span>
-                  <span className="truncate">
-                    {(hl.headline || "").trim() ||
-                      (hl.brief || "").trim() ||
-                      `핵심 장점 ${idx + 1}`}
+                  <span className="min-w-0 whitespace-normal break-keep leading-snug">
+                    {maskSlide2Text(
+                      (hl.headline || "").trim() ||
+                        (hl.brief || "").trim() ||
+                        `핵심 장점 ${idx + 1}`,
+                    )}
                   </span>
                 </div>
               ));
@@ -866,9 +889,9 @@ export function ImSlideVisualCard({
                   <div
                     key={r.id || idx}
                     data-testid={`im-slide6-preview-row-${idx}`}
-                    className="flex items-center justify-between gap-2 truncate"
+                    className="flex items-baseline justify-between gap-2 min-w-0"
                   >
-                    <span className="font-bold text-slate-800 truncate">
+                    <span className="font-bold text-slate-800 whitespace-normal break-keep leading-snug min-w-0">
                       {r.floor} ·{" "}
                       {formatSlide6PreviewTenantLabel(r, resolvedDisclosure)}
                     </span>

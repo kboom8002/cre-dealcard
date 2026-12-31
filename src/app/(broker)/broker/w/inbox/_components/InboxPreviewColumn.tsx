@@ -204,7 +204,7 @@ export function InboxPreviewColumn({
                     className="flex items-center justify-between gap-2"
                   >
                     <dt className="font-semibold text-[#515154]">소속·회사</dt>
-                    <dd className="truncate font-bold text-[#1D1D1F]">
+                    <dd className="min-w-0 text-right font-bold text-[#1D1D1F] whitespace-normal break-keep">
                       {activeThread.clientCompany}
                     </dd>
                   </div>
@@ -265,7 +265,7 @@ export function InboxPreviewColumn({
                 {!isAnon && (
                   <div className="flex items-center justify-between gap-2">
                     <dt className="font-semibold text-[#515154]">관심 매물</dt>
-                    <dd className="truncate font-bold text-[#1D1D1F]">
+                    <dd className="min-w-0 text-right font-bold text-[#1D1D1F] whitespace-normal break-keep">
                       {activeThread.buildingTitle}
                     </dd>
                   </div>
@@ -273,7 +273,7 @@ export function InboxPreviewColumn({
                 {activeThread.budget && (
                   <div className="flex items-center justify-between gap-2">
                     <dt className="font-semibold text-[#515154]">희망 예산</dt>
-                    <dd className="truncate font-bold text-[#1D1D1F]">
+                    <dd className="min-w-0 text-right font-bold text-[#1D1D1F] whitespace-normal break-keep">
                       {activeThread.budget}
                     </dd>
                   </div>
@@ -283,7 +283,7 @@ export function InboxPreviewColumn({
                     activeThread.preferredRegions.length > 0)) && (
                   <div className="flex items-center justify-between gap-2">
                     <dt className="font-semibold text-[#515154]">선호 권역</dt>
-                    <dd className="truncate font-bold text-[#1D1D1F]">
+                    <dd className="min-w-0 text-right font-bold text-[#1D1D1F] whitespace-normal break-keep">
                       {activeThread.preferredRegion ||
                         (activeThread.preferredRegions || []).join(", ")}
                     </dd>

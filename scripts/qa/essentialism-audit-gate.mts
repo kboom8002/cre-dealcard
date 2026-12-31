@@ -370,6 +370,26 @@ function runStaticChecks(): CheckResult[] {
         label: "EditionAirtableList:headline_truncate",
         forbidden: /className="[^"]*\b(?:truncate|line-clamp-1)\b[^"]*">\{[^}]*headline/,
       },
+      {
+        rel: "src/app/(broker)/broker/w/im/_components/ImListSidebar.tsx",
+        label: "ImListSidebar:title_truncate",
+        forbidden: /className="[^"]*\btruncate\b[^"]*"\s*>\s*\{sanitizeImListTitle\(item\.title\)\}/,
+      },
+      {
+        rel: "src/app/(public)/im-lite/[buildingId]/mobile-im-viewer.tsx",
+        label: "mobile-im-viewer:header_title_truncate",
+        forbidden: /className="text-\[14\.5px\][^"]*\btruncate\b[^"]*">\s*\{String\(headerDisplayTitle/,
+      },
+      {
+        rel: "src/app/(broker)/broker/w/inbox/_components/InboxEditorColumn.tsx",
+        label: "InboxEditorColumn:pending_gate_target_truncate",
+        forbidden: /data-testid="inbox-pending-gate-target"\s+className="[^"]*\btruncate\b/,
+      },
+      {
+        rel: "src/app/(broker)/broker/magazine-editor/_components/EditionListSidebar.tsx",
+        label: "EditionListSidebar:current_issue_label_truncate",
+        forbidden: /data-testid="current-issue-label"\s+className="[^"]*\btruncate\b/,
+      },
     ];
     const hits: string[] = [];
     for (const rule of guardedRules) {
@@ -385,6 +405,20 @@ function runStaticChecks(): CheckResult[] {
     });
   } catch (err) {
     results.push({ name: "s11_no_primary_title_truncate_clip", passed: false, detail: String(err) });
+  }
+
+  // 12. s12: PublicBottomNav must hide on recipient & short-link routes (R-18 / PRED2-05)
+  try {
+    const navCode = stripComments(readRel("src/components/layout/PublicBottomNav.tsx"));
+    const requiredPrefixes = ["/dc/", "/im-lite/", "/s/", "/m/", "/im/", "/magazine/"];
+    const missing = requiredPrefixes.filter((p) => !navCode.includes(`pathname.startsWith("${p}")`));
+    results.push({
+      name: "s12_public_bottom_nav_hides_short_links",
+      passed: missing.length === 0,
+      detail: missing.length === 0 ? "missing=[]" : `missing=[${missing.join(", ")}]`,
+    });
+  } catch (err) {
+    results.push({ name: "s12_public_bottom_nav_hides_short_links", passed: false, detail: String(err) });
   }
 
   return results;

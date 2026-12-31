@@ -634,7 +634,7 @@ export function MagazineQuickDraftCard({
                     className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] px-3 py-1.5 text-sm font-extrabold text-[#312E81] disabled:opacity-60 transition cursor-pointer"
                   >
                     <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
-                    <span>{isReclustering ? "이슈 재구성 중…" : "이 온도로 이슈 5선 맞추기"}</span>
+                    <span>{isReclustering ? "이슈 재구성 중…" : "이 온도로 핵심 이슈 맞추기"}</span>
                   </button>
                 )}
               </div>

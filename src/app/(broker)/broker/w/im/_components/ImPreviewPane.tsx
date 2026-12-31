@@ -32,11 +32,13 @@ import {
   type LocationGradeValue,
 } from "@/domain/building/mobile-im/broker-extras";
 import {
+  bracketYearDecadeLabel,
   formatCanonicalBlindAreaBand,
   formatCanonicalBlindUnitPriceRangePerPy,
   formatImPublicTitle,
   maskImAddressToDong,
   maskImTenantDisplay,
+  replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
   scrubExactAreasInProse,
   type ImDisclosurePolicy,
@@ -276,9 +278,14 @@ export function ImPreviewPane({
     .join(" · ");
   const hasExpectedRentRoll = hasExistingRentRollData(expectedRentRoll);
   const [failedCadastralUrl, setFailedCadastralUrl] = React.useState<string | null>(null);
+  const [cadastralRetryNonce, setCadastralRetryNonce] = React.useState(0);
   const effectiveCadastralUrl = resolvedDisclosure.hideAddressDetail
     ? undefined
-    : cadastralImageUrl;
+    : cadastralImageUrl
+      ? cadastralRetryNonce > 0
+        ? `${cadastralImageUrl}${cadastralImageUrl.includes("?") ? "&" : "?"}retry=${cadastralRetryNonce}`
+        : cadastralImageUrl
+      : undefined;
   const hasVisibleCadastralImage = Boolean(
     effectiveCadastralUrl && failedCadastralUrl !== effectiveCadastralUrl
   );
@@ -536,13 +543,28 @@ export function ImPreviewPane({
                     const hlUnitId = `im-unit-highlight-${idx}`;
                     const rawHlHeadline = (hl.headline || "").trim();
                     const rawHlBrief = (hl.brief || "").trim();
-                    const blindRewriteHighlight = (txt: string) =>
-                      resolvedDisclosure.hideAddressDetail
-                        ? scrubExactAreasInProse(stripNarrativeLot(txt)).replace(
-                            /경의선\s*숲길\s*공원에\s*정면\s*접해/g,
-                            "공원 인접",
-                          )
-                        : txt;
+                    const blindRewriteHighlight = (txt: string) => {
+                      let out = txt;
+                      if (resolvedDisclosure.hideAddressDetail) {
+                        out = scrubExactAreasInProse(stripNarrativeLot(out)).replace(
+                          /경의선\s*숲길\s*공원에\s*정면\s*접해/g,
+                          "공원 인접",
+                        );
+                      }
+                      if (resolvedDisclosure.hideTenantNames && Array.isArray(rentRoll)) {
+                        const names = Array.from(
+                          new Set(
+                            rentRoll
+                              .map((r) => String(r.tenantName || "").trim())
+                              .filter((n) => n.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호 비공개|임차업종|-)$/.test(n)),
+                          ),
+                        ).sort((a, b) => b.length - a.length);
+                        for (const tName of names) {
+                          out = replaceTenantBrandInKoreanProse(out, tName, "임차업종");
+                        }
+                      }
+                      return out;
+                    };
                     const cleanHeadline = blindRewriteHighlight(rawHlHeadline);
                     const cleanBrief = blindRewriteHighlight(rawHlBrief);
                     return (
@@ -675,7 +697,13 @@ export function ImPreviewPane({
                 </div>
                 <div className="p-2.5 bg-[#F8FAFC] rounded-md border border-[#CBD5E1]">
                   <span className="text-sm text-[#515154] block">사용승인일</span>
-                  <strong className="text-[#1D1D1F]">{completionDate || "확인 중"}</strong>
+                  <strong className="text-[#1D1D1F]">
+                    {completionDate
+                      ? resolvedDisclosure.hideAddressDetail
+                        ? bracketYearDecadeLabel(completionDate) || "확인 중"
+                        : completionDate
+                      : "확인 중"}
+                  </strong>
                 </div>
               </div>
             </PreviewEditableUnit>
@@ -792,11 +820,24 @@ export function ImPreviewPane({
                   </strong>
                 </div>
               </div>
-              {effectiveCadastralUrl && (
+              {effectiveCadastralUrl ? (
                 <div className="pt-1">
                   {failedCadastralUrl === effectiveCadastralUrl ? (
-                    <div className="w-full rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#515154]">
-                      지적도 미리보기를 불러올 수 없습니다.
+                    <div
+                      data-testid="im-preview-cadastral-error"
+                      className="w-full rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#515154] space-y-2"
+                    >
+                      <p>지적도 타일을 일시적으로 불러오지 못했습니다.</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFailedCadastralUrl(null);
+                          setCadastralRetryNonce((n) => n + 1);
+                        }}
+                        className="min-h-[44px] px-3 rounded-md border border-[#CBD5E1] bg-white text-sm font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] cursor-pointer"
+                      >
+                        다시 불러오기
+                      </button>
                     </div>
                   ) : (
                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -808,7 +849,13 @@ export function ImPreviewPane({
                     />
                   )}
                 </div>
-              )}
+              ) : !resolvedDisclosure.hideAddressDetail && !currentItem?.pnu ? (
+                <div className="pt-1">
+                  <div className="w-full rounded-md border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3 text-center text-sm text-[#64748B]">
+                    필지 지번 확인 후 지적도가 표시됩니다.
+                  </div>
+                </div>
+              ) : null}
             </PreviewEditableUnit>
 
             {/* Section: Rent Roll preview */}

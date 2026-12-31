@@ -1247,103 +1247,143 @@ const REAL_ESTATE_ASSET_RE =
   /데이터센터|캡레이트|cap\s*rate|순운영수익|연\s*순수익|물류센터|상업용\s*부동산|오피스\s*(?:빌딩|공실|임대|거래|투자)|지식산업센터|통건물|꼬마빌딩|근린생활/i;
 
 /**
+ * Boundary-safe domain matcher (R-15 / PRED2-03).
+ * Prevents `seoul.co.kr` from matching `metroseoul.co.kr` or `chosun.com` from shadowing subdomains.
+ */
+export function hostMatchesDomain(host: string, domain: string): boolean {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  const d = domain.toLowerCase().replace(/\.$/, "");
+  return h === d || h.endsWith(`.${d}`);
+}
+
+const ORDERED_PUBLISHER_DOMAINS: ReadonlyArray<readonly [string, string]> = [
+  // More-specific subdomains and colliding suffixes MUST come first
+  ["metroseoul.co.kr", "메트로신문"],
+  ["investchosun.com", "인베스트조선"],
+  ["realty.chosun.com", "땅집고"],
+  ["biz.chosun.com", "조선비즈"],
+  ["biz.sbs.co.kr", "SBS Biz"],
+  ["mbn.co.kr", "매일경제TV"],
+  ["mbn.mk.co.kr", "매일경제TV"],
+  ["joongangenews.com", "중앙이코노미뉴스"],
+  ["dealsitetv.com", "딜사이트경제TV"],
+  ["hankyung.com", "한국경제"],
+  ["mk.co.kr", "매일경제"],
+  ["sedaily.com", "서울경제"],
+  ["chosun.com", "조선비즈"],
+  ["joongang.co.kr", "중앙일보"],
+  ["donga.com", "동아일보"],
+  ["yna.co.kr", "연합뉴스"],
+  ["yonhapnews.co.kr", "연합뉴스"],
+  ["yonhapnewstv.co.kr", "연합뉴스TV"],
+  ["heraldcorp.com", "헤럴드경제"],
+  ["heraldk.com", "헤럴드경제"],
+  ["mt.co.kr", "머니투데이"],
+  ["edaily.co.kr", "이데일리"],
+  ["fnnews.com", "파이낸셜뉴스"],
+  ["asiae.co.kr", "아시아경제"],
+  ["asiatoday.co.kr", "아시아투데이"],
+  ["newdaily.co.kr", "뉴데일리"],
+  ["thedailyeconomy.kr", "더데일리이코노미"],
+  ["bizwatch.co.kr", "비즈워치"],
+  ["newspim.com", "뉴스핌"],
+  ["dt.co.kr", "디지털타임스"],
+  ["newsway.co.kr", "뉴스웨이"],
+  ["m-i.kr", "매일일보"],
+  ["finomy.com", "현대경제신문"],
+  ["todayeconomic.com", "투데이이코노믹"],
+  ["raonnews.com", "라온뉴스"],
+  ["newsis.com", "뉴시스"],
+  ["news1.kr", "뉴스1"],
+  ["joseilbo.com", "조세일보"],
+  ["sejungilbo.com", "세정일보"],
+  ["moneys.co.kr", "머니S"],
+  ["etoday.co.kr", "이투데이"],
+  ["ajunews.com", "아주경제"],
+  ["viva100.com", "브릿지경제"],
+  ["hankookilbo.com", "한국일보"],
+  ["hani.co.kr", "한겨레"],
+  ["khan.co.kr", "경향신문"],
+  ["kmib.co.kr", "국민일보"],
+  ["segye.com", "세계일보"],
+  ["munhwa.com", "문화일보"],
+  ["seoul.co.kr", "서울신문"],
+  ["einfomax.co.kr", "연합인포맥스"],
+  ["dnews.co.kr", "대한경제"],
+  ["cnews.co.kr", "대한경제"],
+  ["dealsite.co.kr", "딜사이트"],
+  ["thebell.co.kr", "더벨"],
+  ["dailian.co.kr", "데일리안"],
+  ["ebn.co.kr", "EBN"],
+  ["hansbiz.co.kr", "한스경제"],
+  ["businesskorea.co.kr", "비즈니스코리아"],
+  ["kukinews.com", "쿠키뉴스"],
+  ["nocutnews.co.kr", "노컷뉴스"],
+  ["financialpost.co.kr", "파이낸셜포스트"],
+  ["straightnews.co.kr", "스트레이트뉴스"],
+  ["dailypop.kr", "데일리팝"],
+  ["pinpointnews.co.kr", "핀포인트뉴스"],
+  ["polinews.co.kr", "폴리뉴스"],
+  ["cbci.co.kr", "CBC뉴스"],
+  ["pointdaily.co.kr", "포인트데일리"],
+  ["pointe.co.kr", "포인트경제"],
+  ["sateconomy.co.kr", "토요경제"],
+  ["industrynews.co.kr", "인더스트리뉴스"],
+  ["etnews.com", "전자신문"],
+  ["bloter.net", "블로터"],
+  ["ceoscoredaily.com", "CEO스코어데일리"],
+  ["ziksir.com", "직썰"],
+  ["daejonilbo.com", "대전일보"],
+  ["busan.com", "부산일보"],
+  ["kwangju.co.kr", "광주일보"],
+  ["breaknews.com", "브레이크뉴스"],
+  ["shinailbo.co.kr", "신아일보"],
+  ["economist.co.kr", "이코노미스트"],
+  ["the-biz.co.kr", "더비즈"],
+  ["newstopkorea.com", "뉴스톱"],
+  ["cstimes.com", "컨슈머타임스"],
+  ["wikileaks-kr.org", "위키리크스한국"],
+  ["mhnse.com", "MHN"],
+  ["newscenterkorea.com", "뉴스센터코리아"],
+  ["lkp.news", "LKP뉴스"],
+  ["sbs.co.kr", "SBS Biz"],
+  ["kbs.co.kr", "KBS"],
+  ["mbc.co.kr", "MBC"],
+  ["ytn.co.kr", "YTN"],
+  ["cbre.com", "CBRE 코리아"],
+  ["cbre.co.kr", "CBRE 코리아"],
+  ["cushmanwakefield.com", "Cushman & Wakefield"],
+  ["jll.co.kr", "JLL 코리아"],
+  ["jll.com", "JLL 코리아"],
+  ["savills.co.kr", "세빌스코리아"],
+  ["savills.com", "세빌스코리아"],
+  ["rsquare.co.kr", "알스퀘어"],
+  ["bdsplanet.com", "부동산플래닛"],
+  ["korea.kr", "대한민국 정책브리핑"],
+  ["seoul.go.kr", "서울시"],
+  ["molit.go.kr", "국토교통부"],
+  ["moef.go.kr", "기획재정부"],
+  ["fsc.go.kr", "금융위원회"],
+  ["bok.or.kr", "한국은행"],
+  ["nts.go.kr", "국세청"],
+  ["reb.or.kr", "한국부동산원"],
+  ["nabo.go.kr", "국회예산정책처"],
+  ["scourt.go.kr", "대법원"],
+];
+
+/**
  * 원문 URL 호스트명으로부터 실제 언론사·발행기관명을 복원한다.
  */
 export function inferPublisherFromUrl(rawUrl?: string | null): string {
   if (!rawUrl || typeof rawUrl !== "string") return "";
   try {
     const host = new URL(rawUrl.trim()).hostname.toLowerCase();
-    if (host.includes("hankyung.com")) return "한국경제";
-    if (host.includes("mk.co.kr") && host.includes("mbn")) return "매일경제TV";
-    if (host.includes("mk.co.kr")) return "매일경제";
-    if (host.includes("mbn.co.kr")) return "매일경제TV";
-    if (host.includes("sedaily.com")) return "서울경제";
-    if (host.includes("chosun.com")) return "조선비즈";
-    if (host.includes("joongang.co.kr")) return "중앙일보";
-    if (host.includes("joongangenews.com")) return "중앙이코노미뉴스";
-    if (host.includes("donga.com")) return "동아일보";
-    if (host.includes("yna.co.kr") || host.includes("yonhapnews")) return "연합뉴스";
-    if (host.includes("heraldcorp.com")) return "헤럴드경제";
-    if (host.includes("mt.co.kr")) return "머니투데이";
-    if (host.includes("edaily.co.kr")) return "이데일리";
-    if (host.includes("fnnews.com")) return "파이낸셜뉴스";
-    if (host.includes("asiae.co.kr")) return "아시아경제";
-    if (host.includes("asiatoday.co.kr")) return "아시아투데이";
-    if (host.includes("newdaily.co.kr")) return "뉴데일리";
-    if (host.includes("thedailyeconomy.kr")) return "더데일리이코노미";
-    if (host.includes("bizwatch.co.kr")) return "비즈워치";
-    if (host.includes("newspim.com")) return "뉴스핌";
-    if (host.includes("dt.co.kr")) return "디지털타임스";
-    if (host.includes("newsway.co.kr")) return "뉴스웨이";
-    if (host.includes("m-i.kr")) return "매일일보";
-    if (host.includes("finomy.com")) return "현대경제신문";
-    if (host.includes("todayeconomic.com")) return "투데이이코노믹";
-    if (host.includes("raonnews.com")) return "라온뉴스";
-    if (host.includes("newsis.com")) return "뉴시스";
-    if (host.includes("news1.kr")) return "뉴스1";
-    if (host.includes("joseilbo.com")) return "조세일보";
-    if (host.includes("sejungilbo.com")) return "세정일보";
-    if (host.includes("moneys.co.kr")) return "머니S";
-    if (host.includes("etoday.co.kr")) return "이투데이";
-    if (host.includes("ajunews.com")) return "아주경제";
-    if (host.includes("viva100.com")) return "브릿지경제";
-    if (host.includes("hankookilbo.com")) return "한국일보";
-    if (host.includes("hani.co.kr")) return "한겨레";
-    if (host.includes("khan.co.kr")) return "경향신문";
-    if (host.includes("kmib.co.kr")) return "국민일보";
-    if (host.includes("segye.com")) return "세계일보";
-    if (host.includes("munhwa.com")) return "문화일보";
-    if (host.includes("seoul.co.kr")) return "서울신문";
-    if (host.includes("einfomax.co.kr")) return "연합인포맥스";
-    if (host.includes("dnews.co.kr") || host.includes("cnews.co.kr")) return "대한경제";
-    if (host.includes("dealsite.co.kr")) return "딜사이트";
-    if (host.includes("dealsitetv.com")) return "딜사이트경제TV";
-    if (host.includes("thebell.co.kr")) return "더벨";
-    if (host.includes("investchosun.com")) return "인베스트조선";
-    if (host.includes("dailian.co.kr")) return "데일리안";
-    if (host.includes("ebn.co.kr")) return "EBN";
-    if (host.includes("hansbiz.co.kr")) return "한스경제";
-    if (host.includes("businesskorea.co.kr")) return "비즈니스코리아";
-    if (host.includes("kukinews.com")) return "쿠키뉴스";
-    if (host.includes("nocutnews.co.kr")) return "노컷뉴스";
-    if (host.includes("financialpost.co.kr")) return "파이낸셜포스트";
-    if (host.includes("straightnews.co.kr")) return "스트레이트뉴스";
-    if (host.includes("dailypop.kr")) return "데일리팝";
-    if (host.includes("pinpointnews.co.kr")) return "핀포인트뉴스";
-    if (host.includes("polinews.co.kr")) return "폴리뉴스";
-    if (host.includes("cbci.co.kr")) return "CBC뉴스";
-    if (host.includes("pointdaily.co.kr")) return "포인트데일리";
-    if (host.includes("pointe.co.kr")) return "포인트경제";
-    if (host.includes("sateconomy.co.kr")) return "토요경제";
-    if (host.includes("industrynews.co.kr")) return "인더스트리뉴스";
-    if (host.includes("etnews.com")) return "전자신문";
-    if (host.includes("bloter.net")) return "블로터";
-    if (host.includes("ceoscoredaily.com")) return "CEO스코어데일리";
-    if (host.includes("ziksir.com")) return "직썰";
-    if (host.includes("daejonilbo.com")) return "대전일보";
-    if (host.includes("busan.com")) return "부산일보";
-    if (host.includes("kwangju.co.kr")) return "광주일보";
-    if (host.includes("sbs.co.kr")) return "SBS Biz";
-    if (host.includes("kbs.co.kr")) return "KBS";
-    if (host.includes("mbc.co.kr")) return "MBC";
-    if (host.includes("ytn.co.kr")) return "YTN";
-    if (host.includes("cbre.com") || host.includes("cbre.co.kr")) return "CBRE 코리아";
-    if (host.includes("cushmanwakefield.com")) return "Cushman & Wakefield";
-    if (host.includes("jll.co.kr") || host.includes("jll.com")) return "JLL 코리아";
-    if (host.includes("savills.co.kr") || host.includes("savills.com")) return "세빌스코리아";
-    if (host.includes("rsquare.co.kr")) return "알스퀘어";
-    if (host.includes("bdsplanet.com")) return "부동산플래닛";
-    if (host.includes("korea.kr")) return "대한민국 정책브리핑";
-    if (host.includes("seoul.go.kr")) return "서울시";
-    if (host.includes("molit.go.kr")) return "국토교통부";
-    if (host.includes("moef.go.kr")) return "기획재정부";
-    if (host.includes("fsc.go.kr")) return "금융위원회";
-    if (host.includes("bok.or.kr")) return "한국은행";
-    if (host.includes("nts.go.kr")) return "국세청";
-    if (host.includes("reb.or.kr")) return "한국부동산원";
-    if (host.includes("nabo.go.kr")) return "국회예산정책처";
-    if (host.includes("scourt.go.kr")) return "대법원";
-    if (host.includes("naver.com")) {
+    for (const [domain, label] of ORDERED_PUBLISHER_DOMAINS) {
+      if (hostMatchesDomain(host, domain)) {
+        return label;
+      }
+    }
+    if (hostMatchesDomain(host, "naver.com")) {
       const oidMatch = rawUrl.match(/\/(?:mnews\/)?article\/(\d{3})\//);
       if (oidMatch) {
         const oidMap: Record<string, string> = {

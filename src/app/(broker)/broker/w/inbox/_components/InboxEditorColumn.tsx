@@ -836,7 +836,7 @@ export function InboxEditorColumn({
                       <span aria-hidden="true" className="text-amber-700 font-bold shrink-0">·</span>
                       <span
                         data-testid="inbox-pending-gate-target"
-                        className="text-sm font-extrabold text-[#0F172A] truncate sm:whitespace-normal sm:break-keep"
+                        className="text-sm font-extrabold text-[#0F172A] whitespace-normal break-keep leading-snug"
                       >
                         {cleanPendingBuildingTitle || "매물 미연결"}
                       </span>
@@ -1686,7 +1686,7 @@ export function InboxEditorColumn({
                         type="button"
                         data-testid={`inbox-recommend-deal-chip-${deal.buildingId}`}
                         onClick={() => onApplyRecommendedDeal?.(deal)}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-sm font-bold text-[#1D1D1F] transition hover:border-[#1D4ED8] hover:bg-blue-50/50 cursor-pointer text-left"
+                        className="inline-flex min-h-[44px] max-w-full flex-wrap items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1.5 text-sm font-bold text-[#1D1D1F] transition hover:border-[#1D4ED8] hover:bg-blue-50/50 cursor-pointer text-left"
                       >
                         <span className="whitespace-normal break-keep leading-snug">{deal.title}</span>
                         {deal.priceBand && (

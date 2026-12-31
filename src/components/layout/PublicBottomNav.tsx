@@ -57,7 +57,11 @@ export function PublicBottomNav() {
     pathname.startsWith("/dc/") ||
     pathname.startsWith("/d/") ||
     pathname.startsWith("/deal/") ||
-    pathname.startsWith("/im-lite/");
+    pathname.startsWith("/im-lite/") ||
+    pathname.startsWith("/im/") ||
+    pathname.startsWith("/s/") ||
+    pathname.startsWith("/m/") ||
+    pathname.startsWith("/magazine/");
   const isLegalOrAuthPage =
     pathname === "/terms" ||
     pathname.startsWith("/terms/") ||

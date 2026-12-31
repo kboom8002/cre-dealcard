@@ -487,8 +487,17 @@ function buildBrokerPlanCaption(
       : '공실·자가사용 임대 전환';
   const unitDetails = units
     .map((u) => {
-      const depStr = u.deposit_manwon > 0 ? `보증 ${u.deposit_manwon.toLocaleString()}만/` : '';
-      return `${u.floor} ${depStr}월 ${u.rent_manwon.toLocaleString()}만`;
+      const depVal =
+        typeof u.deposit_manwon === 'number' && Number.isFinite(u.deposit_manwon)
+          ? u.deposit_manwon
+          : null;
+      const rentVal =
+        typeof u.rent_manwon === 'number' && Number.isFinite(u.rent_manwon)
+          ? u.rent_manwon
+          : null;
+      const depStr = depVal != null && depVal > 0 ? `보증 ${depVal.toLocaleString()}만/` : '';
+      const rentStr = rentVal != null ? `월 ${rentVal.toLocaleString()}만` : '임대료 미확인';
+      return `${u.floor} ${depStr}${rentStr}`;
     })
     .join(', ');
   const depTotalMan = Math.round(addedDepositKrw / 10_000);

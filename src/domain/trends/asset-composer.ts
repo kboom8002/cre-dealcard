@@ -219,9 +219,10 @@ export function composePbKakaoBrief(
 
   const humanizePpDelta = (rawDelta: string): string =>
     rawDelta
+      .replace(/대비\s*동일\s*\(\s*0(?:\.0+)?%p\s*\)/g, "와 같으며")
+      .replace(/대비\s*[+-]?0(?:\.0+)?%p/g, "와 같으며")
       .replace(/대비\s*\+(\d+(?:\.\d+)?%p)/g, "보다 $1 높으며")
-      .replace(/대비\s*-(\d+(?:\.\d+)?%p)/g, "보다 $1 낮으며")
-      .replace(/대비\s*0(?:\.0+)?%p/g, "와 같으며");
+      .replace(/대비\s*-(\d+(?:\.\d+)?%p)/g, "보다 $1 낮으며");
 
   const formatVacancyBody = (v: TrendAnalysisDetail): string => {
     const kpi1 = v.kpis[0];

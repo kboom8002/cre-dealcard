@@ -8,6 +8,7 @@
  */
 
 import { resolveCanonicalStatPeriodMeta } from "@/domain/editorial";
+import { inferPublisherFromUrl } from "@/domain/magazine/news-channels";
 import {
   matchCanonicalRegionsInText,
   stripNewsWireDateline,
@@ -370,58 +371,16 @@ export function normalizeKoreanPublisherDisplay(rawSource: string | null | undef
   const rawHost = /^https?:\/\//i.test(s) ? hostFrom(s) : "";
   const urlHost = hostFrom(url);
   const host = rawHost && rawHost !== "news.google.com" ? rawHost : urlHost !== "news.google.com" ? urlHost : "";
-
-  if (host.includes("breaknews")) return "브레이크뉴스";
-  if (host.includes("chosun")) return host.includes("realty") ? "땅집고" : "조선비즈";
-  if (host.includes("sedaily")) return "서울경제";
-  if (host.includes("edaily")) return "이데일리";
-  if (host.includes("thebell")) return "더벨";
-  if (host.includes("mt.co.kr")) return "머니투데이";
-  if (host.includes("dealsite")) return "딜사이트";
-  if (host.includes("bizwatch")) return "비즈워치";
-  if (host.includes("heraldk")) return "헤럴드경제";
-  if (host.includes("newsis")) return "뉴시스";
-  if (host.includes("sbs.co.kr")) return "SBS Biz";
-  if (host.includes("seoul.go.kr")) return "서울특별시";
-  if (host.includes("molit.go.kr")) return "국토교통부";
-  if (host.includes("asiae")) return "아시아경제";
-  if (host.includes("mk.co.kr")) return "매일경제";
-  if (host.includes("fnnews")) return "파이낸셜뉴스";
-  if (host.includes("segye")) return "세계일보";
-  if (host.includes("sejungilbo")) return "세정일보";
-  if (host.includes("pinpointnews")) return "핀포인트뉴스";
-  if (host.includes("joongangenews")) return "중앙이코노미뉴스";
-  if (host.includes("yna.co.kr")) return "연합뉴스";
-  if (host.includes("einfomax")) return "연합인포맥스";
-  if (host.includes("etoday")) return "이투데이";
-  if (host.includes("news1")) return "뉴스1";
-  if (host.includes("korea.kr")) return "대한민국 정책브리핑";
-  if (host.includes("bok.or.kr")) return "한국은행";
-  if (host.includes("reb.or.kr")) return "한국부동산원";
-  if (host.includes("nts.go.kr")) return "국세청";
-  if (host.includes("newscenterkorea")) return "뉴스센터코리아";
-  if (host.includes("lkp.news")) return "LKP뉴스";
-  if (host.includes("dailian")) return "데일리안";
-  if (host.includes("newspim")) return "뉴스핌";
-  if (host.includes("hansbiz")) return "한스경제";
-  if (host.includes("shinailbo")) return "신아일보";
-  if (host.includes("straightnews")) return "스트레이트뉴스";
-  if (host.includes("m-i.kr")) return "매일일보";
-  if (host.includes("ajunews")) return "아주경제";
-  if (host.includes("kukinews")) return "쿠키뉴스";
-  if (host.includes("hankyung")) return "한국경제";
-  if (host.includes("economist")) return "이코노미스트";
-  if (host.includes("donga")) return "동아일보";
-  if (host.includes("the-biz")) return "더비즈";
-  if (host.includes("newstopkorea")) return "뉴스톱";
-  if (host.includes("cstimes")) return "컨슈머타임스";
-  if (host.includes("kmib")) return "국민일보";
-  if (host.includes("khan")) return "경향신문";
-  if (host.includes("hani")) return "한겨레";
-  if (host.includes("dt.co.kr")) return "디지털타임스";
-  if (host.includes("wikileaks-kr")) return "위키리크스한국";
-  if (host.includes("mhnse")) return "MHN";
-  if (host.includes("joongang") && !host.includes("joongangenews")) return "중앙일보";
+  const canonicalCandidateUrl =
+    /^https?:\/\//i.test(s) && rawHost !== "news.google.com"
+      ? s
+      : /^https?:\/\//i.test(url) && urlHost !== "news.google.com"
+        ? url
+        : "";
+  if (canonicalCandidateUrl) {
+    const inferred = inferPublisherFromUrl(canonicalCandidateUrl);
+    if (inferred) return inferred;
+  }
   const label = host ? host.split(".")[0] ?? "" : "";
   if (label) {
     const mapped = ENGLISH_PUBLISHER_ALIAS_MAP[label.toUpperCase().replace(/[^A-Z0-9]/g, "")];

@@ -295,6 +295,7 @@ function basicNormalize(raw: string): string {
   s = s
     .replace(ELLIPSIS_RE, ' ')
     .replace(/["“”'‘’「」『』]/g, '')
+    .replace(/^\s*\[(?:입지|현황|임대\s*[/·]\s*명도\s*조건|임대\s*조건|명도\s*조건|개발\s*여건|수익|특징|규모|가격|접근성)\]\s*/g, '')
     .replace(/^\s*(?:[-•·*▶▷✔✓]\s*|\d{1,2}(?:\.(?!\d)\s*|\)\s*))/, '')
     .replace(/(?<![0-9]),(?=[가-힣A-Za-z0-9])/g, ', ')
     .replace(/전\s+층(?=\s*(?:명도|단독|사용|사옥|임대|공실|인도))/g, '전층')

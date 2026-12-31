@@ -2737,6 +2737,12 @@ export function ImEditorPanels({
                   floorsBelow={currentItem?.floorsBelow}
                   buildingFloors={buildingFloors}
                   askingPriceManwon={askingPriceManwon}
+                  estimatedMonthlyMgmtFeeManwon={
+                    typeof (currentItem as { estimatedMonthlyMgmtFeeManwon?: number } | null | undefined)
+                      ?.estimatedMonthlyMgmtFeeManwon === "number"
+                      ? (currentItem as { estimatedMonthlyMgmtFeeManwon?: number }).estimatedMonthlyMgmtFeeManwon
+                      : undefined
+                  }
                   activeRowId={activeRentRollRowId}
                   onActiveRowChange={onActiveRentRollRowChange}
                   jumpToRowRequest={rentRollJumpRequest}

@@ -137,8 +137,13 @@ export function buildBasicImDocument(
     }
     return `${v.toLocaleString('ko-KR')}만 원`;
   };
-  const formatFloorsKo = (above: number, below: number): string =>
-    below > 0 ? `지상 ${above}층 / 지하 ${below}층` : `지상 ${above}층 (지하 없음)`;
+  const formatFloorsKo = (above: number, below: number): string => {
+    if ((!Number.isFinite(above) || above <= 0) && (!Number.isFinite(below) || below <= 0)) {
+      return '확인 중';
+    }
+    if (above <= 0 && below > 0) return `지하 ${below}층`;
+    return below > 0 ? `지상 ${above}층 / 지하 ${below}층` : `지상 ${above}층 (지하 없음)`;
+  };
 
   const hasRentIncome = facts.rent.monthlyRentTotalManwon > 0 && facts.valuation.grossYieldPct > 0;
   const grossOnPriceYieldPct =

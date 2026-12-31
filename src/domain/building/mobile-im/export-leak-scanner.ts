@@ -3,8 +3,10 @@ import {
 } from './broker-extras';
 import {
   DEFAULT_IM_DISCLOSURE_POLICY,
+  hasSafeTenantMatchBoundary,
   maskImAddressInProse,
   maskImAddressToDong,
+  replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
 } from './disclosure-policy';
@@ -834,15 +836,7 @@ export function sanitizeTextWithDisclosurePolicy(
   if (policy.hideTenantNames && deny?.tenantNameTokens?.length) {
     for (const tName of deny.tenantNameTokens) {
       if (tName.length < 2) continue;
-      const re = new RegExp(escapeRegExp(tName), 'gi');
-      out = out.replace(re, (match, offset: number, full: string) => {
-        const prevChar = offset > 0 ? (full[offset - 1] ?? '') : '';
-        const nextChar = full[offset + match.length] ?? '';
-        if (/[가-힣A-Za-z0-9]/.test(prevChar) || /[가-힣A-Za-z0-9]/.test(nextChar)) {
-          return match;
-        }
-        return '임차업종';
-      });
+      out = replaceTenantBrandInKoreanProse(out, tName, '임차업종');
     }
   }
 
@@ -970,13 +964,12 @@ function checkTokenHitInText(
 
   if (policy.hideTenantNames) {
     for (const tok of deny.tenantNameTokens) {
-      const re = new RegExp(escapeRegExp(tok), 'i');
-      const match = re.exec(text);
-      if (match) {
-        const prevChar = match.index > 0 ? (text[match.index - 1] ?? '') : '';
-        const nextChar = text[match.index + match[0].length] ?? '';
-        if (!/[가-힣A-Za-z0-9]/.test(prevChar) && !/[가-힣A-Za-z0-9]/.test(nextChar)) {
-          pushHit('tenantName', tok, text, match.index);
+      if (!tok || tok.length < 2) continue;
+      const re = new RegExp(escapeRegExp(tok), 'gi');
+      for (const match of text.matchAll(re)) {
+        const matchIdx = match.index ?? 0;
+        if (hasSafeTenantMatchBoundary(text, matchIdx, match[0].length, tok)) {
+          pushHit('tenantName', tok, text, matchIdx);
         }
       }
     }

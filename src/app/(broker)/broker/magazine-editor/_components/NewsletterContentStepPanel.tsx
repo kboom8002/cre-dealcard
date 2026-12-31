@@ -347,6 +347,14 @@ export function NewsletterContentStepPanel({
             ? `핵심 이슈 ${unitIssues.length}건 · 추천 매물 ${selectedDealIds.length}건`
             : "아직 담긴 이슈가 없습니다"}
         </span>
+        {unitIssues.length === 1 && (
+          <span
+            data-testid="newsletter-single-issue-notice"
+            className="text-sm font-medium text-[#B45309] break-keep"
+          >
+            · 이번 호 기사가 1건입니다 (기사 추가 또는 단신 호로 발행 가능)
+          </span>
+        )}
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {candidateIssues.length > 0 && (
             <button
@@ -428,7 +436,7 @@ export function NewsletterContentStepPanel({
                 >
                   <div className="min-w-0 flex-1 space-y-1">
                     {current && (
-                      <p className="text-sm text-slate-500 line-through truncate">
+                      <p className="text-sm text-slate-500 line-through whitespace-normal break-keep leading-snug">
                         현재: {current.title}
                       </p>
                     )}
@@ -477,8 +485,8 @@ export function NewsletterContentStepPanel({
                 className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-slate-900 truncate">{cand.title}</p>
-                  <p className="text-sm text-slate-600 truncate">{cand.brief}</p>
+                  <p className="text-sm font-bold text-slate-900 whitespace-normal break-keep leading-snug">{cand.title}</p>
+                  <p className="text-sm text-slate-600 whitespace-normal break-keep leading-snug">{cand.brief}</p>
                 </div>
                 {onApplyCandidateIssue && (
                   <button

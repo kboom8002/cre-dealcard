@@ -142,6 +142,7 @@ import {
   computeRentFreeAnnualDeductionFromRentRoll,
   detectStaleHighlightNumbers,
   readImResumeState,
+  refineHighlightTextWithLiveFacts,
   writeImResumeState,
   type ImFieldSourceKey,
   type ImFieldSourceMap,
@@ -273,6 +274,7 @@ function ImWorkspaceInner() {
   const initialHydrationDoneRef = useRef<boolean>(false);
   const storageQuotaNotifiedRef = useRef<boolean>(false);
   const photosClearedIdsRef = useRef<Set<string>>(new Set());
+  const userEditedHighlightsByIdRef = useRef<Set<string>>(new Set());
 
   const [previewTab, setPreviewTab] = useState<"mobile" | "pptx">(() =>
     tabParam === "rentroll-deck" || previewParam === "pptx" ? "pptx" : "mobile",
@@ -5654,8 +5656,63 @@ function ImWorkspaceInner() {
                 );
               latestRentRollRef.current = nextRows;
               setRentRoll(nextRows);
+
+              let autoSyncedHighlights: ImAxiosHighlight[] | undefined;
+              const curId = selectedIdRef.current;
+              if (
+                !isPreInteractionScaffold &&
+                askingPriceManwon > 0 &&
+                nextRows.length > 0 &&
+                axiosHighlights.length > 0 &&
+                (!curId || !userEditedHighlightsByIdRef.current.has(curId))
+              ) {
+                const nextSummary = summarizeRentRollContracts(nextRows);
+                if (nextSummary.isYieldComputable && nextSummary.totalMonthlyRentManwon > 0) {
+                  const netPrice = askingPriceManwon - nextSummary.totalDepositManwon;
+                  const liveCalcYield =
+                    netPrice > 0 ? ((nextSummary.totalMonthlyRentManwon * 12) / netPrice) * 100 : 0;
+                  const rfDed = computeRentFreeAnnualDeductionFromRentRoll(
+                    nextRows as unknown as ReadonlyArray<Record<string, unknown>>,
+                  );
+                  const rfYield =
+                    netPrice > 0 && rfDed > 0
+                      ? ((nextSummary.totalMonthlyRentManwon * 12 - rfDed) / netPrice) * 100
+                      : liveCalcYield;
+                  const liveFacts: LiveImNumericFacts = {
+                    askingPriceManwon,
+                    totalDepositManwon: nextSummary.totalDepositManwon,
+                    totalRentManwon: nextSummary.totalMonthlyRentManwon,
+                    calculatedYield: liveCalcYield,
+                    rentFreeAnnualDeductionManwon: rfDed,
+                    rentFreeAdjustedYieldPct: rfYield,
+                    unconfirmedUnitCount: nextSummary.unconfirmedUnitCount,
+                    unitFacts: nextRows.map((r) => ({
+                      floor: r.floor || "",
+                      unit: r.unit || "",
+                      monthlyRentManwon: Number(r.monthlyRentManwon || 0),
+                      depositManwon: Number(r.depositManwon || 0),
+                    })),
+                  };
+                  const synced = axiosHighlights.map((hl) =>
+                    hl.staleAcknowledgement ? hl : refineHighlightTextWithLiveFacts(hl, liveFacts),
+                  );
+                  const changed = synced.some(
+                    (hl, i) =>
+                      hl.headline !== axiosHighlights[i]?.headline ||
+                      hl.brief !== axiosHighlights[i]?.brief,
+                  );
+                  if (changed) {
+                    autoSyncedHighlights = synced;
+                    setAxiosHighlights(synced);
+                  }
+                }
+              }
+
               syncCurrentItemPatch(
-                { rentRoll: nextRows },
+                {
+                  rentRoll: nextRows,
+                  ...(autoSyncedHighlights ? { axiosHighlights: autoSyncedHighlights } : {}),
+                },
                 undefined,
                 { markDirty: !isPreInteractionScaffold }
               );
@@ -5696,7 +5753,11 @@ function ImWorkspaceInner() {
             onChangeCompRows={(nextCompRows) => {
               const nextForm = { ...brokerExtrasForm, compRows: nextCompRows };
               setBrokerExtrasForm(nextForm);
-              syncCurrentItemPatch({ brokerExtrasForm: nextForm });
+              const parsed = parseBrokerExtras(brokerExtrasFormToInput(nextForm));
+              syncCurrentItemPatch({
+                brokerExtrasForm: nextForm,
+                ...(parsed.ok && parsed.value ? { brokerExtras: parsed.value } : {}),
+              });
             }}
             locationGrades={brokerExtrasForm.locationGrades}
             onChangeLocationGrades={(nextLocationGrades) => {
@@ -5705,10 +5766,17 @@ function ImWorkspaceInner() {
                 locationGrades: nextLocationGrades,
               };
               setBrokerExtrasForm(nextForm);
-              syncCurrentItemPatch({ brokerExtrasForm: nextForm });
+              const parsed = parseBrokerExtras(brokerExtrasFormToInput(nextForm));
+              syncCurrentItemPatch({
+                brokerExtrasForm: nextForm,
+                ...(parsed.ok && parsed.value ? { brokerExtras: parsed.value } : {}),
+              });
             }}
             axiosHighlights={axiosHighlights}
             onChangeAxiosHighlights={(next) => {
+              if (selectedIdRef.current) {
+                userEditedHighlightsByIdRef.current.add(selectedIdRef.current);
+              }
               setAxiosHighlights(next);
               syncCurrentItemPatch({ axiosHighlights: next });
             }}

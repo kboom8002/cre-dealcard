@@ -2007,7 +2007,7 @@ export function MobileIMViewer({
                 제안서
               </span>
             )}
-            <span className="text-[14.5px] sm:text-[15.5px] font-extrabold text-[#0F172A] truncate tracking-tight min-w-0 flex-1">
+            <span className="text-[14.5px] sm:text-[15.5px] font-extrabold text-[#0F172A] whitespace-normal break-keep leading-snug line-clamp-2 tracking-tight min-w-0 flex-1">
               {String(headerDisplayTitle || "")
                 .replace(/^서울특별시\s*/, "")
                 .replace(/\s*\([^()]*억[^()]*\)\s*$/, "")

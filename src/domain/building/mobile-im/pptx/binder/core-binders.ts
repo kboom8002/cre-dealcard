@@ -99,9 +99,11 @@ export function bindFromIMCore(core: IMCore, templateId?: string, body?: Record<
           ['연면적(총)', core.physical.totalGrossAreaSqm ? `${core.physical.totalGrossAreaSqm}㎡ (${fmtFixed(sqmToPyeong(core.physical.totalGrossAreaSqm), 1)}평)` : '-'], // D30 BL-5
           [
             '층수',
-            (core.physical.floorsBelow ?? 0) > 0
-              ? `지하 ${core.physical.floorsBelow}층 / 지상 ${core.physical.floorsAbove ?? 0}층`
-              : `지상 ${core.physical.floorsAbove ?? 0}층`,
+            (core.physical.floorsAbove ?? 0) <= 0 && (core.physical.floorsBelow ?? 0) <= 0
+              ? '확인 중'
+              : (core.physical.floorsBelow ?? 0) > 0
+                ? `지하 ${core.physical.floorsBelow}층 / 지상 ${core.physical.floorsAbove ?? 0}층`
+                : `지상 ${core.physical.floorsAbove ?? 0}층`,
           ],
           ['준공연도', core.physical.completionYear ? `${core.physical.completionYear}년` : '-'],
         ];

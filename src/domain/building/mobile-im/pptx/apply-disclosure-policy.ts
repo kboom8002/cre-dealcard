@@ -6,6 +6,7 @@ import {
   maskImAddressToDong,
   maskImTenantCellPair,
   maskImTenantDisplay,
+  replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
   scrubExactAreasInProse,
   type ImDisclosurePolicy,
@@ -140,15 +141,7 @@ function maskKnownTenantNamesInText(
     }
     const replacement =
       trimmedUse && trimmedUse !== '-' && trimmedUse !== trimmed ? trimmedUse : '임차업종';
-    const re = new RegExp(escapeRegExp(trimmed), 'gi');
-    out = out.replace(re, (match, offset: number, full: string) => {
-      const prevChar = offset > 0 ? (full[offset - 1] ?? '') : '';
-      const nextChar = full[offset + match.length] ?? '';
-      if (/[가-힣A-Za-z0-9]/.test(prevChar) || /[가-힣A-Za-z0-9]/.test(nextChar)) {
-        return match;
-      }
-      return replacement;
-    });
+    out = replaceTenantBrandInKoreanProse(out, trimmed, replacement);
   }
   return out;
 }

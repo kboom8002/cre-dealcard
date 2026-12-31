@@ -657,3 +657,96 @@ export function stripLotNumberForPublicCopy(raw?: string | null): string {
     .trim();
 }
 
+const KOREAN_PARTICLE_TAIL_RE =
+  /^(?:에서|으로|부터|까지|이나|처럼|보다|마저|조차|밖에|와|과|은|는|이|가|을|를|의|에|도|로|만|등|및|외|나)(?=$|[^가-힣A-Za-z0-9])/;
+
+function hasHangulBatchim(ch: string): boolean | null {
+  if (!ch) return null;
+  const code = ch.charCodeAt(0);
+  if (code < 0xac00 || code > 0xd7a3) return null;
+  return (code - 0xac00) % 28 !== 0;
+}
+
+/**
+ * Shared boundary guard for matching tenant brand tokens in Korean prose (R-01 / PRED2-01).
+ * - Blocks matching inside the middle of a longer word (`한그랑핸드`).
+ * - Allows Hangul particles (`그랑핸드가`, `그랑핸드의`, `스타벅스는`, `올리브영에서`) immediately after Hangul/mixed brands.
+ */
+export function hasSafeTenantMatchBoundary(
+  full: string,
+  offset: number,
+  matchLen: number,
+  token: string,
+): boolean {
+  const prevChar = offset > 0 ? (full[offset - 1] ?? '') : '';
+  if (/[가-힣A-Za-z0-9]/.test(prevChar)) return false;
+  const nextSlice = full.slice(offset + matchLen);
+  const nextChar = nextSlice[0] ?? '';
+  if (!nextChar || !/[가-힣A-Za-z0-9]/.test(nextChar)) return true;
+  if (/[가-힣]/.test(token) && KOREAN_PARTICLE_TAIL_RE.test(nextSlice)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Masks an exact completion year or ISO date (`2019-05-30` -> `2010년대 후반`) for blind disclosure.
+ */
+export function bracketYearDecadeLabel(input: number | string | null | undefined): string {
+  const yr =
+    typeof input === 'number'
+      ? input
+      : (() => {
+          const m = String(input ?? '').match(/(19\d{2}|20\d{2})/);
+          return m ? Number(m[1]) : NaN;
+        })();
+  if (!Number.isFinite(yr) || yr < 1900) return '';
+  const decade = Math.floor(yr / 10) * 10;
+  const half = yr % 10 >= 5 ? '후반' : '초반';
+  return `${decade}년대 ${half}`;
+}
+
+/**
+ * Index-safe tenant replacement that adjusts batchim-sensitive Korean particles
+ * (e.g. `그랑핸드가` -> `임차업종이`, `스타벅스는` -> `임차업종은`).
+ */
+export function replaceTenantBrandInKoreanProse(
+  raw: string,
+  token: string,
+  replacement: string,
+): string {
+  const trimmed = token.trim();
+  if (!raw || trimmed.length < 2) return raw;
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(escaped, 'gi');
+  const repHasBatchim = hasHangulBatchim(replacement.trim().slice(-1));
+  let result = '';
+  let lastIdx = 0;
+  for (const m of raw.matchAll(re)) {
+    const idx = m.index ?? 0;
+    const matchText = m[0];
+    if (idx < lastIdx) continue;
+    if (!hasSafeTenantMatchBoundary(raw, idx, matchText.length, trimmed)) continue;
+    result += raw.slice(lastIdx, idx) + replacement;
+    let endIdx = idx + matchText.length;
+    const nextSlice = raw.slice(endIdx);
+    const pMatch = nextSlice.match(KOREAN_PARTICLE_TAIL_RE);
+    if (pMatch && repHasBatchim !== null) {
+      const p = pMatch[0];
+      let adjusted = p;
+      if (p === '가' || p === '이') adjusted = repHasBatchim ? '이' : '가';
+      else if (p === '는' || p === '은') adjusted = repHasBatchim ? '은' : '는';
+      else if (p === '를' || p === '을') adjusted = repHasBatchim ? '을' : '를';
+      else if (p === '와' || p === '과') adjusted = repHasBatchim ? '과' : '와';
+      else if (p === '로' || p === '으로') adjusted = repHasBatchim ? '으로' : '로';
+      else if (p === '나' || p === '이나') adjusted = repHasBatchim ? '이나' : '나';
+      result += adjusted;
+      endIdx += p.length;
+    }
+    lastIdx = endIdx;
+  }
+  result += raw.slice(lastIdx);
+  return result;
+}
+
+

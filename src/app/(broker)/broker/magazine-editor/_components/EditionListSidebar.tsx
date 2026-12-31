@@ -240,7 +240,7 @@ export function EditionListSidebar({
 
             <h2
               data-testid="current-issue-label"
-              className="truncate px-0.5 text-sm font-semibold text-[#475569]"
+              className="whitespace-normal break-keep leading-snug px-0.5 text-sm font-semibold text-[#475569]"
             >
               {yearMonthLabel} 부동산뉴스
             </h2>
@@ -458,7 +458,7 @@ export function EditionListSidebar({
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0]">
-                        <p className="text-sm font-medium text-[#475569] truncate">
+                        <p className="text-sm font-medium text-[#475569] whitespace-normal break-keep leading-snug min-w-0">
                           <span
                             data-testid={`edition-cadence-badge-${ed.id}`}
                             className="mr-1.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-1.5 py-0.5 text-sm font-bold text-[#334155]"

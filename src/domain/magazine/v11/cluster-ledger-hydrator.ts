@@ -167,9 +167,18 @@ export function hydrateClusterWithPrimaryLedgers(
     !targetDong &&
     EXTERNAL_CITY_HINT_RE.test(input.textHint) &&
     normRegion !== "all";
+  const BUNDANG_SELF_HINT_RE =
+    /(?:분당|판교|성남|정자동|서현동|수내동|삼평동|백현동|야탑동|궁내동|미금|모란|야탑)/;
+  const SEOUL_WIDE_OR_SUBMARKET_HINT_RE =
+    /(?:서울시?|강남|서초|잠실|여의도|홍대|광화문|명동|성수|마포|용산|종로|을지로|영등포|송파|강동|마곡|가산|구로)/;
+  const hasSeoulMismatchForBundang =
+    normRegion === "bundang" &&
+    !BUNDANG_SELF_HINT_RE.test(input.textHint) &&
+    SEOUL_WIDE_OR_SUBMARKET_HINT_RE.test(input.textHint);
   const isCrossRegionArticle =
     normRegion !== "all" &&
     (hasExternalCityHint ||
+      hasSeoulMismatchForBundang ||
       (articleRegionKey !== null && articleRegionKey !== normRegion));
 
   // ── 1) 국토교통부 확정 실거래 원장 (법정동 우선 → 기사 자치구 → 동일 권역일 때만 구독 권역 폴백) ──

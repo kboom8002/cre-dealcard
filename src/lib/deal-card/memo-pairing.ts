@@ -1372,6 +1372,7 @@ export function parseMemoIntoCard4(
   };
 
   const rentSumInfo = sumMemoMonthlyRentManwon(text);
+  const hasSummaryRent = rentSumInfo.totalMonthlyRentManwon > 0;
   const hasMultiFloorRent =
     rentSumInfo.clauseCount >= 2 && rentSumInfo.totalMonthlyRentManwon > 0;
   const stationWalkInMemo = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
@@ -1405,35 +1406,51 @@ export function parseMemoIntoCard4(
   const standaloneDepMatchForPoint = text.match(
     /보증금\s*(?:총|합계|약|대략)?\s*(?:약\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d+)*)\s*만)?/,
   );
-  const standaloneDepPtKo = standaloneDepMatchForPoint
+  const standaloneDepTotMan = standaloneDepMatchForPoint
     ? (() => {
         const eok = parseFloat(standaloneDepMatchForPoint[1].replace(/,/g, ""));
         const remMan = standaloneDepMatchForPoint[2]
           ? parseFloat(standaloneDepMatchForPoint[2].replace(/,/g, ""))
           : 0;
         const tot = Math.round(eok * 10_000 + remMan);
-        if (!Number.isFinite(tot) || tot <= 0) return "";
-        const w = Math.floor(tot / 10_000);
-        const r = tot % 10_000;
-        return r > 0 ? `${w.toLocaleString("ko-KR")}억 ${r.toLocaleString("ko-KR")}만 원` : `${w.toLocaleString("ko-KR")}억 원`;
+        return Number.isFinite(tot) && tot > 0 ? tot : 0;
       })()
-    : "";
+    : 0;
+  const standaloneDepPtKo =
+    standaloneDepTotMan > 0
+      ? (() => {
+          const w = Math.floor(standaloneDepTotMan / 10_000);
+          const r = standaloneDepTotMan % 10_000;
+          if (hasSummaryRent || (w >= 1 && r > 0)) {
+            return w >= 1 ? `${w.toLocaleString("ko-KR")}억대` : "1억 미만";
+          }
+          return `${w.toLocaleString("ko-KR")}억 원`;
+        })()
+      : "";
+  const isBandedDepPt = standaloneDepPtKo.endsWith("억대") || standaloneDepPtKo === "1억 미만";
   if (hasCompletionHandover) {
     candidatePoints.push(
       repairDealCardLine(
         standaloneDepPtKo && !hasMultiFloorRent
-          ? `보증금 약 ${standaloneDepPtKo}·잔금 시 전층 명도`
+          ? isBandedDepPt
+            ? `보증금 ${standaloneDepPtKo}·잔금 시 전층 명도`
+            : `보증금 약 ${standaloneDepPtKo}·잔금 시 전층 명도`
           : "잔금 시 전층 명도, 바로 입주 가능",
         {
           max: DEAL_CARD_ONE_LINE_POINT_MAX,
         },
       ),
     );
-  } else if (standaloneDepPtKo && !hasMultiFloorRent) {
+  } else if (standaloneDepPtKo && !hasMultiFloorRent && !hasSummaryRent) {
     candidatePoints.push(
-      repairDealCardLine(`현 보증금 약 ${standaloneDepPtKo}(확인 중)`, {
-        max: DEAL_CARD_ONE_LINE_POINT_MAX,
-      }),
+      repairDealCardLine(
+        isBandedDepPt
+          ? `현 보증금 ${standaloneDepPtKo}(확인 중)`
+          : `현 보증금 약 ${standaloneDepPtKo}(확인 중)`,
+        {
+          max: DEAL_CARD_ONE_LINE_POINT_MAX,
+        },
+      ),
     );
   }
   // 3) 지하철역 도보 시간(분) 및 주차 대수가 뒤쪽 절(break 이후)에 있어도 누락되지 않도록 우선 보존
@@ -1479,7 +1496,7 @@ export function parseMemoIntoCard4(
         candidatePoints.push(scaleAdvantage);
       }
     }
-    if (hasCompletionHandover) {
+    if (hasCompletionHandover && !candidatePoints.some((p) => /잔금\s*시\s*전층\s*(?:명도|인도)/.test(p))) {
       const immediateUseLine = repairDealCardLine("잔금 시 전층 인도 조건", {
         max: DEAL_CARD_ONE_LINE_POINT_MAX,
       });

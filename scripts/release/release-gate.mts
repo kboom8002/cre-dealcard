@@ -54,6 +54,7 @@ const CORE_VITEST_FILES = [
   "src/tests/qa/im-6combo-posture-disclosure-matrix.test.ts",
   "src/tests/qa/chatgpt-uat-v2-30findings.test.tsx",
   "src/tests/qa/predictive-audit-pred01-pred09-and-roundtrip.test.tsx",
+  "src/tests/qa/chatgpt-reaudit-r01-r30-closure.test.tsx",
 ];
 
 const TIERS: Record<Tier, Step[]> = {

@@ -450,7 +450,7 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         {
           label: '대지 규모',
           val: landPyR > 0 ? `약 ${landPyR.toLocaleString('ko-KR')}평` : '공부 확인',
-          sub: landM2R > 0 ? `${Number(landM2R.toFixed(1)).toLocaleString('ko-KR')}㎡` : '토지대장 기준',
+          sub: landM2R > 0 ? `${landM2R.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡` : '토지대장 기준',
         },
         {
           label: '용도지역',
@@ -462,7 +462,7 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
           val: flAboveR > 0 ? (flBelowR > 0 ? `B${flBelowR}F / ${flAboveR}F` : `지상 ${flAboveR}층`) : '현황 확인',
           sub:
             gfaM2R > 0
-              ? `연면적 ${Number(gfaM2R.toFixed(1)).toLocaleString('ko-KR')}㎡`
+              ? `연면적 ${gfaM2R.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
               : isDevPostureR
                 ? '철거·리모델링 검토'
                 : '건축물대장 연면적 확인',
@@ -525,14 +525,28 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
           fill: { color: C.brass },
           line: { color: C.brass, width: 0 },
         });
-        slide.addText('현장 접도 · 신축 여건 실사 체크리스트', {
-          x: rx + 0.18, y: remainY + 0.12, w: rw - 0.30, h: 0.26,
-          fontFace: KR, fontSize: 11.6, bold: true, color: C.ink, valign: 'middle', margin: 0,
-        });
-        const checkText =
-          '• 전면·측면 도로 접면 폭원, 가각전제 및 차량 진출입 동선 현장 대조\n' +
-          '• 인접 필지 고저차·정북 일조사선 및 대지 경계 현황측량 필요 여부 점검\n' +
-          '• 기존 건축물 명도·철거 범위와 지구단위계획·건축심의 대상 여부 확인';
+        slide.addText(
+          isDevPostureR
+            ? '현장 접도 · 신축 여건 실사 체크리스트'
+            : isOwnerPostureR
+              ? '사옥 입주 실사 확인 항목'
+              : '현장 실사 확인 항목',
+          {
+            x: rx + 0.18, y: remainY + 0.12, w: rw - 0.30, h: 0.26,
+            fontFace: KR, fontSize: 11.6, bold: true, color: C.ink, valign: 'middle', margin: 0,
+          },
+        );
+        const checkText = isDevPostureR
+          ? '• 전면·측면 도로 접면 폭원, 가각전제 및 차량 진출입 동선 현장 대조\n' +
+            '• 인접 필지 고저차·정북 일조사선 및 대지 경계 현황측량 필요 여부 점검\n' +
+            '• 기존 건축물 명도·철거 범위와 지구단위계획·건축심의 대상 여부 확인'
+          : isOwnerPostureR
+            ? '• 잔금·인도 일정 및 기존 임차인 보증금 정산 조건 사전 확인\n' +
+              '• 층별 전용면적·천장고·레이아웃 및 냉난방·승강기·주차 실측 대조\n' +
+              '• 건축물대장·등기부등본 권리관계 및 위반건축물 여부 점검'
+            : '• 외관·옥상·기계실 등 주요 설비 상태 및 장기수선 소요 점검\n' +
+              '• 호실별 임대차계약서 원본, 보증금·월세·관리비 정산 내역 대조\n' +
+              '• 주차 대수·승강기·도로 접근성 및 주변 공실·임대료 시세 확인';
         slide.addText(checkText, {
           x: rx + 0.18, y: remainY + 0.44, w: rw - 0.30, h: Math.max(0.50, remainH - 0.54),
           fontFace: KR, fontSize: 10.8, color: C.body, valign: 'top', lineSpacingMultiple: 1.32, shrinkText: true, margin: 0,

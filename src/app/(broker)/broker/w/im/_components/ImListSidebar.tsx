@@ -340,7 +340,7 @@ export function ImListSidebar({
                       {primary && (
                         <span
                           data-testid={`im-simple-meta-${item.id}`}
-                          className="text-sm font-medium text-[#64748B] truncate"
+                          className="text-sm font-medium text-[#64748B] whitespace-normal break-keep leading-snug"
                         >
                           {primary}
                         </span>
@@ -450,7 +450,7 @@ export function ImListSidebar({
                         <span
                           data-single-line-title="true"
                           title={sanitizeImListTitle(item.title)}
-                          className="font-bold text-base text-[#0F172A] break-keep truncate"
+                          className="font-bold text-base text-[#0F172A] whitespace-normal break-keep leading-snug line-clamp-2"
                         >
                           {sanitizeImListTitle(item.title)}
                         </span>

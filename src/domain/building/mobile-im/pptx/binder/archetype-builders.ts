@@ -312,7 +312,7 @@ export function buildA22Props(markdown: string, tables: ParsedTable[], lines: st
 
           floors.push({
             floor: rawFloor,
-            use: use || '업무시설',
+            use: use || (tenant === '미확인' ? '미확인' : '-'),
             tenant: tenant || '-',
             exclusiveAreaPy,
             exclusiveAreaM2: exclusiveAreaM2 || undefined,
@@ -337,7 +337,7 @@ export function buildA22Props(markdown: string, tables: ParsedTable[], lines: st
         const parts = rest.split(/[/|,]/);
         floors.push({
           floor,
-          use: parts[0]?.trim() || '업무시설',
+          use: parts[0]?.trim() || '-',
           tenant: parts[1]?.trim() || parts[0]?.trim() || '-',
         });
       }

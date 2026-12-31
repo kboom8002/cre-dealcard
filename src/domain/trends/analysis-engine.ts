@@ -1300,8 +1300,15 @@ export function buildLiveTrendAnalyses(
               : "";
   const vacancyMetricNoun = vacancyAssetClassLabel ? `${vacancyAssetClassLabel} 공실률` : "공실률";
   const hasVacancyData = vacRegion !== null;
-  const hasSeoulCompare = vacRegion !== null && vacSeoulRaw !== null;
+  const hasSeoulCompare =
+    regionKey !== "seoul_all" && vacRegion !== null && vacSeoulRaw !== null;
   const vacDiffPp = hasSeoulCompare ? vacRegion - vacSeoulRaw : null;
+  const vacDiffFormatted =
+    vacDiffPp == null
+      ? ""
+      : Math.abs(vacDiffPp) < 0.005
+        ? "동일(0.00%p)"
+        : `${vacDiffPp > 0 ? "+" : ""}${vacDiffPp.toFixed(2)}%p`;
   const benchmarkRegionPrefix = regionKey === "bundang" ? "경기" : "서울";
   const benchmarkLabel = vacancyAssetClassLabel
     ? `${benchmarkRegionPrefix} ${vacancyAssetClassLabel} 평균`
@@ -1432,7 +1439,7 @@ export function buildLiveTrendAnalyses(
       ...(hasVacancyData
         ? {
             headline: hasSeoulCompare
-              ? `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%, ${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+              ? `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%, ${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${vacDiffFormatted}`
               : `${regionLabel} ${rentalQuarterLabel} ${vacancyMetricNoun} ${vacRegion!.toFixed(2)}%`,
             subHeadline: `한국부동산원 ${rentalQuarterLabel} ${latestRentalRow?.submarket_label ? `${latestRentalRow.submarket_label} 기준` : `${vacancyAssetClassLabel || "상업용부동산"} 임대동향조사`}${liveRentIndex !== null ? ` · 임대가격지수 ${liveRentIndex.toFixed(2)}` : ""}${submarketContrastNote}`,
             shortTitle: "상권 공실률·임대지수",
@@ -1441,7 +1448,7 @@ export function buildLiveTrendAnalyses(
               label: `${regionKey === "songpa" && latestRentalRow?.submarket_label ? latestRentalRow.submarket_label : regionLabel} ${vacancyMetricNoun}`,
               value: `${vacRegion!.toFixed(2)}%`,
               deltaText: hasSeoulCompare
-                ? `${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`
+                ? `${benchmarkLabel} ${vacSeoulRaw!.toFixed(2)}% 대비 ${vacDiffFormatted}`
                 : `${rentalQuarterLabel} 실측`,
               tone: hasSeoulCompare ? (vacDiffPp! <= 0 ? ("positive" as const) : ("negative" as const)) : ("neutral" as const),
             },
@@ -1469,7 +1476,7 @@ export function buildLiveTrendAnalyses(
                     periodLabel: regionLabel,
                     primaryText: `${vacRegion!.toFixed(2)}%`,
                     secondaryText: `${vacSeoulRaw!.toFixed(2)}%`,
-                    tertiaryText: `${(vacDiffPp! >= 0 ? "+" : "")}${vacDiffPp!.toFixed(2)}%p`,
+                    tertiaryText: vacDiffFormatted,
                   },
                 ]
               : [

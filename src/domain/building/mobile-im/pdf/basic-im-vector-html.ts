@@ -51,7 +51,8 @@ export async function renderPreparedDeckToVectorHtml(
   const rawSafeDocNo =
     deck.docno && !/^IM-[A-F0-9]{6}(?:-B)?$/i.test(deck.docno.trim()) ? deck.docno.trim() : '';
   const docMeta = deck.input?.doc as { created_at?: string; body?: Record<string, any> } | undefined;
-  const fallbackDocDate = String(docMeta?.created_at || docMeta?.body?.as_of_date || new Date().toISOString())
+  const kstNowIso = new Date(Date.now() + 9 * 3_600_000).toISOString();
+  const fallbackDocDate = String(docMeta?.created_at || docMeta?.body?.as_of_date || kstNowIso)
     .slice(0, 10)
     .replace(/-/g, '.');
   const safeDocNo = rawSafeDocNo || `CREDEAL IM · ${fallbackDocDate}`;
