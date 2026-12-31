@@ -6,6 +6,7 @@ import { WORKBENCH_V4 } from "./tokens";
 
 export interface EditorSectionCardProps {
   title?: React.ReactNode;
+  stepNumber?: number;
   meta?: React.ReactNode;
   headerAction?: React.ReactNode;
   testId?: string;
@@ -20,6 +21,7 @@ export interface EditorSectionCardProps {
 
 export function EditorSectionCard({
   title,
+  stepNumber,
   meta,
   headerAction,
   testId,
@@ -43,7 +45,17 @@ export function EditorSectionCard({
         <div className={WORKBENCH_V4.sectionHeader}>
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             {title && (
-              <h3 className={WORKBENCH_V4.sectionTitle}>{title}</h3>
+              <h3 className={`${WORKBENCH_V4.sectionTitle} flex items-center gap-2`}>
+                {stepNumber !== undefined && (
+                  <span
+                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-sm font-extrabold tabular-nums"
+                    aria-hidden="true"
+                  >
+                    {stepNumber}
+                  </span>
+                )}
+                <span>{title}</span>
+              </h3>
             )}
             {meta && <span className={WORKBENCH_V4.fieldHint}>{meta}</span>}
           </div>
@@ -153,7 +165,7 @@ export function GenerativeActionButton({
   const toneClass = isUnavailable
     ? "border border-slate-300 bg-slate-200 text-slate-800 font-bold"
     : isSecondary
-    ? "border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] text-[#312E81] font-extrabold"
+    ? "border-[1.5px] border-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4338CA] text-[#312E81] font-extrabold"
     : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold";
   const resolvedIcon =
     icon !== undefined ? (
@@ -234,10 +246,10 @@ export function WorkspaceStepBar({
             aria-controls={tab.controlsId}
             data-testid={tab.testId}
             onClick={() => onSelect(tab.key)}
-            className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+            className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
               active
-                ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
-                : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+                ? "bg-white text-[#1E40AF] font-extrabold shadow-xs border-2 border-[#1D4ED8]/80"
+                : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
             }`}
           >
             <span className="break-keep" aria-hidden={Boolean(tab.srLabel) || undefined}>{tab.label}</span>

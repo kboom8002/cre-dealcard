@@ -158,30 +158,30 @@ export function enforceMinCaptionSize(sizePx: number): number {
 export const WORKBENCH_V4 = {
   canvasBg: "bg-[#F1F5F9]",
   sectionCard:
-    "rounded-[10px] border border-[#CBD5E1] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] overflow-hidden",
+    "rounded-[12px] border border-[#94A3B8]/70 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.06)] overflow-hidden",
   sectionHeader:
     "bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2",
-  sectionTitle: "text-base font-bold text-[#0F172A] tracking-tight",
+  sectionTitle: "text-[17px] font-extrabold text-[#0F172A] tracking-tight",
   fieldGroup:
-    "rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2.5",
-  fieldLabel: "block text-sm font-semibold text-[#334155]",
+    "rounded-lg border border-[#E2E8F0]/90 bg-[#F8FAFC] p-3.5 space-y-2.5",
+  fieldLabel: "block text-[15px] font-bold text-[#1E293B]",
   fieldHint: "text-sm font-normal text-[#475569]",
   inputWell:
-    "w-full min-h-[44px] rounded-md border border-[#64748B] bg-white px-3.5 py-2 text-[17px] font-bold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#64748B] hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors",
+    "w-full min-h-[44px] rounded-md border-[1.5px] border-[#64748B] bg-white px-3.5 py-2 text-[17px] font-bold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#64748B] hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/25 focus:outline-none transition-colors",
   textareaWell:
-    "w-full rounded-md border border-[#64748B] bg-white px-3.5 py-2.5 text-[16px] font-semibold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#64748B] leading-relaxed hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors resize-y",
+    "w-full rounded-md border-[1.5px] border-[#64748B] bg-white px-3.5 py-2.5 text-[16px] font-semibold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#64748B] leading-relaxed hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/25 focus:outline-none transition-colors resize-y",
   tier1Send:
     "w-full min-h-[56px] rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-base shadow-xs transition-colors cursor-pointer disabled:opacity-50",
   tier2Action:
     "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-white px-3.5 py-2 text-sm font-bold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
   aiAction:
-    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#6366F1] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4F46E5] disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-[#312E81] px-3.5 py-2 text-sm font-extrabold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
+    "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border-[1.5px] border-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4338CA] disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-[#312E81] px-3.5 py-2 text-sm font-extrabold shadow-2xs transition-colors cursor-pointer whitespace-nowrap",
   tier3Utility:
     "inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white hover:bg-slate-100 disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 disabled:cursor-not-allowed text-[#334155] px-3 py-1.5 text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap",
   choiceIdle:
-    "border border-[#CBD5E1] bg-white text-[#334155] hover:border-[#64748B] hover:bg-slate-50 rounded-md",
+    "border border-[#CBD5E1] bg-[#F8FAFC] text-[#334155] hover:border-[#64748B] hover:bg-white rounded-md",
   choiceActive:
-    "border-2 border-[#1D4ED8] bg-white text-[#0F172A] ring-2 ring-[#1D4ED8]/20 rounded-md",
+    "border-2 border-[#1D4ED8] bg-[#EFF6FF] text-[#1E40AF] font-extrabold ring-2 ring-[#1D4ED8]/15 shadow-2xs rounded-md",
   badgeNeutral:
     "inline-flex items-center rounded border border-[#CBD5E1] bg-slate-100 px-2 py-0.5 text-sm font-semibold text-[#334155]",
   badgeReady:
