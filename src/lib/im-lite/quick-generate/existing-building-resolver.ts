@@ -11,6 +11,10 @@ import {
   listWorkspaceItemsForOwner,
   type WorkspaceItemRecord,
 } from '@/lib/workspace/workspace-repository';
+import type {
+  QuickGeneratePhotoRecord,
+  QuickGenerateRentRollRow,
+} from './card4-and-markdown-builder';
 import {
   UUID_REGEX,
   isValidCoordsForAddress,
@@ -31,8 +35,8 @@ export interface HydratedExistingBuildingState {
   existingJibunAddress?: string;
   existingEnrichment?: Record<string, any>;
   existingSsot?: Record<string, any>;
-  existingRealPhotos: any[];
-  existingFloorLeases: any[];
+  existingRealPhotos: QuickGeneratePhotoRecord[];
+  existingFloorLeases: QuickGenerateRentRollRow[];
 }
 
 export async function verifyAndResolveExistingBuildingContext(params: {
@@ -75,8 +79,8 @@ export async function verifyAndResolveExistingBuildingContext(params: {
   let existingJibunAddress: string | undefined;
   let existingEnrichment: Record<string, any> | undefined;
   let existingSsot: Record<string, any> | undefined;
-  let existingRealPhotos: any[] = [];
-  let existingFloorLeases: any[] = [];
+  let existingRealPhotos: QuickGeneratePhotoRecord[] = [];
+  let existingFloorLeases: QuickGenerateRentRollRow[] = [];
 
   // (a) Cross-tenant IDOR guard: when requestedBuildingId is supplied, verify ownership BEFORE any mutation
   if (requestedBuildingId) {

@@ -8,10 +8,13 @@ import {
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
 } from '@/lib/rent-roll/summarize-contracts';
-import type { MappedFloorLeaseRow } from './card4-and-markdown-builder';
+import type {
+  MappedFloorLeaseRow,
+  QuickGenerateRentRollRow,
+} from './card4-and-markdown-builder';
 
 export interface RentRollSummaryMetrics {
-  safeRentRoll: any[];
+  safeRentRoll: QuickGenerateRentRollRow[];
   totalDepositManwon: number;
   totalMonthlyRentManwon: number;
   totalMaintManwon: number;
@@ -28,7 +31,9 @@ export function summarizeRentRollTotalsAndFloors(rentRoll: unknown): RentRollSum
   let maxFloorBelow = 0;
   let vacantUnitsCount = 0;
 
-  const safeRentRoll = Array.isArray(rentRoll) ? rentRoll : [];
+  const safeRentRoll: QuickGenerateRentRollRow[] = Array.isArray(rentRoll)
+    ? (rentRoll as QuickGenerateRentRollRow[])
+    : [];
   for (const r of safeRentRoll) {
     if (!r) continue;
     const rawFloor = String(r.floor || '').trim();
@@ -273,13 +278,13 @@ export function normalizeRentFloorKey(rawStr: string): string {
 }
 
 export function synthesizeRentRollFloorAreas(params: {
-  safeRentRoll: any[];
-  existingFloorLeases: any[];
+  safeRentRoll: ReadonlyArray<QuickGenerateRentRollRow>;
+  existingFloorLeases: ReadonlyArray<QuickGenerateRentRollRow>;
   effectiveFloorsAbove: number;
   totalFloorsCount: number;
   effectiveGfaSqm: number;
   perFloorAreaSqm: number;
-}): any[] {
+}): QuickGenerateRentRollRow[] {
   const {
     safeRentRoll,
     existingFloorLeases,
@@ -367,8 +372,8 @@ export function synthesizeRentRollFloorAreas(params: {
 }
 
 export function buildMappedFloorLeasesAndVacancy(params: {
-  safeRentRollWithAreas: any[];
-  existingFloorLeases: any[];
+  safeRentRollWithAreas: ReadonlyArray<QuickGenerateRentRollRow>;
+  existingFloorLeases: ReadonlyArray<QuickGenerateRentRollRow>;
 }): {
   mappedFloorLeases: MappedFloorLeaseRow[];
   vacancyPct: number;
@@ -609,8 +614,8 @@ export function buildMappedFloorLeasesAndVacancy(params: {
 export function normalizeExpectedRentRollRows(params: {
   rawExpectedRentRoll: unknown;
   rawExpectedRentRollSnake: unknown;
-  safeRentRollWithAreas: any[];
-}): any[] {
+  safeRentRollWithAreas: ReadonlyArray<QuickGenerateRentRollRow>;
+}): QuickGenerateRentRollRow[] {
   const { rawExpectedRentRoll, rawExpectedRentRollSnake, safeRentRollWithAreas } = params;
   const expSrc =
     Array.isArray(rawExpectedRentRoll) && rawExpectedRentRoll.length > 0

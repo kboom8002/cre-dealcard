@@ -25,6 +25,8 @@ import {
 import {
   mergeExistingCompanionCard4,
   type MappedFloorLeaseRow,
+  type QuickGeneratePhotoRecord,
+  type QuickGenerateRentRollRow,
 } from './card4-and-markdown-builder';
 import { resolveCanonicalCoords } from '@/lib/im-lite/canonical-im-fields';
 import type { DbBrokerProfileSnapshot } from './existing-building-resolver';
@@ -445,11 +447,11 @@ export function assembleQuickGenerateFullDocBody(params: {
   legacyPosture: string;
   basicImDoc: any;
   card4: Card4Data;
-  safeRentRollWithAreas: any[];
+  safeRentRollWithAreas: ReadonlyArray<QuickGenerateRentRollRow>;
   mappedFloorLeases: MappedFloorLeaseRow[];
   resolvedRentRollMeta?: RentRollMeta;
   resolvedExpectedRentRollMeta?: RentRollMeta;
-  normalizedExpectedRentRoll: any[];
+  normalizedExpectedRentRoll: ReadonlyArray<QuickGenerateRentRollRow>;
   ssotSummary: Record<string, any>;
   mergedEnrichment?: Record<string, any>;
   normalizedAxiosHighlights?: Array<{ headline: string; brief: string; tone: string }>;
@@ -464,7 +466,7 @@ export function assembleQuickGenerateFullDocBody(params: {
   parkingSpaces: number;
   elevators: number;
   defaultPoints: [string, string, string];
-  defaultPhotos: any[];
+  defaultPhotos: ReadonlyArray<QuickGeneratePhotoRecord>;
   pptxSections: Array<{ section_type: string; title: string; markdown: string }>;
   resolvedParcels: any;
   closingLine: string;
@@ -633,7 +635,7 @@ export function buildQuickImRecordPayload(params: {
   effectiveFloorsBelow: number;
   card4ForPublic: Card4Data;
   basicImDoc: any;
-  safeRentRollWithAreas: any[];
+  safeRentRollWithAreas: ReadonlyArray<QuickGenerateRentRollRow>;
   resolvedRentRollMeta?: RentRollMeta;
   resolvedExpectedRentRollMeta?: RentRollMeta;
   effectiveGfaSqm: number;
@@ -781,16 +783,16 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
   bcrPct: number;
   farPct: number;
   basicImDoc: any;
-  safeRentRollWithAreas: any[];
+  safeRentRollWithAreas: ReadonlyArray<QuickGenerateRentRollRow>;
   mappedFloorLeases: MappedFloorLeaseRow[];
   resolvedRentRollMeta?: RentRollMeta;
   resolvedExpectedRentRollMeta?: RentRollMeta;
-  normalizedExpectedRentRoll: any[];
+  normalizedExpectedRentRoll: ReadonlyArray<QuickGenerateRentRollRow>;
   parsedExtras?: BrokerExtras;
   brokerExtrasFormInput: unknown;
   pptxSections: Array<{ section_type: string; title: string; markdown: string }>;
   ssotSummary: Record<string, any>;
-  defaultPhotos: any[];
+  defaultPhotos: ReadonlyArray<QuickGeneratePhotoRecord>;
   fullDocBody: any;
   card4: Card4Data;
   card4ForPublic: Card4Data;

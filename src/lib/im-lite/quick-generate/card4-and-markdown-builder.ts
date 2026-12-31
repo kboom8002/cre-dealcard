@@ -48,6 +48,66 @@ export interface MappedFloorLeaseRow {
   [key: string]: unknown;
 }
 
+/** Strict union-compatible rent-roll row covering both camelCase editor rows and snake_case DB/PPTX rows. */
+export interface QuickGenerateRentRollRow {
+  floor?: string | null;
+  unit?: string | null;
+  unit_label?: string | null;
+  use?: string | null;
+  tenant?: string | null;
+  tenantName?: string | null;
+  tenant_name?: string | null;
+  tenant_type?: string | null;
+  area_m2?: number | string | null;
+  area_sqm?: number | string | null;
+  areaSqm?: number | string | null;
+  exclusive_area_sqm?: number | string | null;
+  exclusiveAreaSqm?: number | string | null;
+  area_pyeong?: number | string | null;
+  areaPyeong?: number | string | null;
+  area_sqm_is_proxy?: boolean;
+  areaSqmIsProxy?: boolean;
+  depositManwon?: number | string | null;
+  deposit_manwon?: number | string | null;
+  monthlyRentManwon?: number | string | null;
+  monthly_rent_manwon?: number | string | null;
+  rent_manwon?: number | string | null;
+  monthlyRent?: number | string | null;
+  mgmt_fee_manwon?: number | string | null;
+  maintenanceManwon?: number | string | null;
+  status?: string | null;
+  lease_state?: string | null;
+  lease_end?: string | null;
+  expiryDate?: string | null;
+  expiry_date?: string | null;
+  contract_end?: string | null;
+  is_vacant?: boolean;
+  rent_free_months?: number | null;
+  rentFreeMonths?: number | null;
+  contract_group?: string | null;
+  contractGroup?: string | null;
+  parentContractId?: string | null;
+  parent_contract_id?: string | null;
+  legal_basis?: unknown;
+  legalBasis?: unknown;
+  first_contract_date?: string | null;
+  firstContractDate?: string | null;
+  note?: string | null;
+  remark?: string | null;
+  notes?: string | null;
+  [key: string]: unknown;
+}
+
+/** Strict photo metadata record used across quick-generate resolver, payload assembly, and persistence. */
+export interface QuickGeneratePhotoRecord {
+  url?: string;
+  dataUrl?: string;
+  caption?: string;
+  category?: string;
+  label?: string;
+  [key: string]: unknown;
+}
+
 const DEFAULT_SAMPLE_HEADLINES = new Set([
   '역세권 도보 3분 코너 · 전 층 우량 임차인 만실 운영',
   '순투자금 대비 연 4.2% 안정 수익 · 공실 위험 낮음',
@@ -103,7 +163,7 @@ export function resolveBrokerCopyAndDefaultPoints(params: {
   linkedMemoText?: string;
   brokerExtras: unknown;
   existingSsot?: Record<string, any>;
-  safeRentRoll: any[];
+  safeRentRoll: ReadonlyArray<QuickGenerateRentRollRow>;
   derivedRegion: string;
   totalMonthlyRentManwon: number;
   effectiveMonthlyRentManwon: number;
@@ -1229,7 +1289,7 @@ const escapeRegexLiteral = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&
 export function createBlindIdentifierStripper(params: {
   derivedRegion: string;
   buildingNameCandidates: unknown[];
-  safeRentRoll: any[];
+  safeRentRoll: ReadonlyArray<QuickGenerateRentRollRow>;
   mappedFloorLeases: MappedFloorLeaseRow[];
 }): (raw: string, buildingReplacement?: string, tenantReplacement?: string) => string {
   const { derivedRegion, buildingNameCandidates, safeRentRoll, mappedFloorLeases } = params;

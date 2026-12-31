@@ -100,23 +100,25 @@ export function normalizeUserSubmittedPhotos(
     .filter((p): p is NormalizedQuickPhoto => Boolean(p && p.url));
 }
 
+import type { QuickGeneratePhotoRecord } from './card4-and-markdown-builder';
+
 export async function offloadLargeInlinePhotosToStorage(params: {
-  photos: any[];
+  photos: ReadonlyArray<QuickGeneratePhotoRecord>;
   userId: string;
   buildingId: string;
   isTestEnv: boolean;
-}): Promise<any[]> {
+}): Promise<QuickGeneratePhotoRecord[]> {
   const { photos, userId, buildingId, isTestEnv } = params;
   if (
     isTestEnv ||
     !photos.some(
-      (p: any) =>
+      (p) =>
         typeof p?.url === 'string' &&
         p.url.startsWith('data:image/') &&
         p.url.length > LARGE_INLINE_PHOTO_THRESHOLD_CHARS,
     )
   ) {
-    return photos;
+    return [...photos];
   }
 
   try {
@@ -158,7 +160,7 @@ export async function offloadLargeInlinePhotosToStorage(params: {
 
       const uploaded = await Promise.race([
         Promise.all(
-          photos.map(async (photo: any) => {
+          photos.map(async (photo: QuickGeneratePhotoRecord) => {
             if (
               typeof photo?.url !== 'string' ||
               !photo.url.startsWith('data:image/') ||
@@ -213,7 +215,7 @@ export async function offloadLargeInlinePhotosToStorage(params: {
             return photo;
           }),
         ),
-        new Promise<any[]>((resolve) => setTimeout(() => resolve(photos), 15000)),
+        new Promise<QuickGeneratePhotoRecord[]>((resolve) => setTimeout(() => resolve([...photos]), 15000)),
       ]);
       if (Array.isArray(uploaded) && uploaded.length === photos.length) {
         return uploaded;
@@ -222,13 +224,15 @@ export async function offloadLargeInlinePhotosToStorage(params: {
   } catch {
     // Graceful fallback: keep in-memory Data URI if Storage bucket is unavailable in test/dev
   }
-  return photos;
+  return [...photos];
 }
 
-export function filterPersistedPhotosForDb(defaultPhotos: any[]): any[] {
+export function filterPersistedPhotosForDb(
+  defaultPhotos: ReadonlyArray<QuickGeneratePhotoRecord>,
+): QuickGeneratePhotoRecord[] {
   const urlPhotos = Array.isArray(defaultPhotos)
     ? defaultPhotos.filter(
-        (p: any) =>
+        (p) =>
           p &&
           typeof p.url === 'string' &&
           (p.url.startsWith('http://') ||
@@ -239,7 +243,7 @@ export function filterPersistedPhotosForDb(defaultPhotos: any[]): any[] {
   const dataUriPhotos = Array.isArray(defaultPhotos)
     ? defaultPhotos
         .filter(
-          (p: any) =>
+          (p) =>
             p &&
             typeof p.url === 'string' &&
             p.url.startsWith('data:') &&
