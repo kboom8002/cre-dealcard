@@ -18,6 +18,7 @@ import { generateImPointsWithSsotFallback } from '@/domain/building/mobile-im/im
 import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication/banding-engine';
 import { type Card4Data } from '@/lib/deal-card/card4-schema';
 import { extractSellerContactFromMemo, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
+import { extractApplicableNoteRentFreeMonths } from '@/lib/rent-roll/rent-free-guard';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
 import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import {
@@ -691,11 +692,11 @@ export async function POST(req: NextRequest) {
         const rent = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
         const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
         if (rent > 0 && rfM > 0 && rfM < 12) return acc + rent * rfM;
-        const note = String(r?.note ?? '');
-        const m =
-          note.match(/(?:렌트프리|무상\s*임대)\s*(?:연\s*)?(\d{1,2})\s*개월/) ??
-          note.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대)/);
-        if (rent > 0 && m) return acc + rent * Number(m[1]);
+        const noteMonths = extractApplicableNoteRentFreeMonths(
+          String(r?.note ?? ''),
+          String(r?.floor ?? ''),
+        );
+        if (rent > 0 && noteMonths > 0 && noteMonths < 12) return acc + rent * noteMonths;
         return acc;
       }, 0);
 

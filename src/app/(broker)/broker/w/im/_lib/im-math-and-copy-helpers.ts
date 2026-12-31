@@ -8,6 +8,7 @@ import {
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
 } from "@/lib/rent-roll/summarize-contracts";
+import { extractApplicableNoteRentFreeMonths } from "@/lib/rent-roll/rent-free-guard";
 import type { ImAxiosHighlight } from "../_components/im-workspace-types";
 
 export interface ImFieldSourceInfo {
@@ -191,11 +192,8 @@ export function computeRentFreeAnnualDeductionFromRentRoll(
         0,
     );
     let rfMonths = Number.isFinite(explicitMonths) && explicitMonths > 0 ? explicitMonths : 0;
-    if (rfMonths <= 0 && /렌트프리|무상\s*임대|임대료\s*면제/i.test(note)) {
-      const mm =
-        note.match(/(?:렌트프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d{1,2})\s*개월/) ??
-        note.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대|임대료\s*면제)/);
-      rfMonths = mm ? Number(mm[1]) : 1;
+    if (rfMonths <= 0) {
+      rfMonths = extractApplicableNoteRentFreeMonths(note, String((r as any).floor ?? ""));
     }
     if (rfMonths > 0 && rfMonths < 12) {
       const rowRent = getRentRollRowMonthlyRentManwon(r as any);

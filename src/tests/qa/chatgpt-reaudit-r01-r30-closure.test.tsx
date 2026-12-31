@@ -27,12 +27,17 @@ import { hydrateClusterWithPrimaryLedgers } from "@/domain/magazine/v11/cluster-
 import {
   hostMatchesDomain,
   inferPublisherFromUrl,
+  resolveCanonicalPublisherDisplay,
 } from "@/domain/magazine/news-channels";
 import { normalizeKoreanPublisherDisplay } from "@/domain/magazine/v11/fact-pack-builder";
 import { composePbKakaoBrief } from "@/domain/trends/asset-composer";
 import { buildLiveTrendAnalyses } from "@/domain/trends/analysis-engine";
 import { getFieldStrengthTagsForPosture } from "@/lib/deal-card/field-strength-tags";
 import { renderPreparedDeckToVectorHtml } from "@/domain/building/mobile-im/pdf/basic-im-vector-html";
+import { buildGalleryFallbackViewModel } from "@/domain/building/mobile-im/viewmodel";
+import { renderGallerySlide } from "@/domain/building/mobile-im/pdf/slides/closing-and-extras-slides";
+import { computeRentFreeAnnualDeductionFromRentRoll } from "@/app/(broker)/broker/w/im/_lib/im-math-and-copy-helpers";
+import { computeRentFreeEffectiveYield } from "@/domain/building/mobile-im/yield-set";
 
 const ROOT = process.cwd();
 
@@ -442,5 +447,84 @@ describe("ChatGPT UAT v2 Re-Audit (R-01..R-30) & Predictive Twins (PRED2-01..05)
     );
     expect(src).toContain("사옥 입주 실사 확인 항목");
     expect(src).toContain("isOwnerPostureR");
+  });
+
+  it("G02: owner-occupied empty-photo slide 8 renders 사옥 입주 실사 확인 항목 across VM, PDF, and PPTX binder/archetype", () => {
+    const vm = buildGalleryFallbackViewModel({ posture: "owner_occupied", isBlind: false });
+    expect(vm.slideTitle).toBe("사옥 입주 실사 확인 항목");
+    expect(vm.cards).toHaveLength(4);
+    const pdfHtml = renderGallerySlide(
+      8,
+      "GALLERY",
+      "현장 사진",
+      { posture: "owner_occupied", photos: [] },
+      "DOC-G02",
+    );
+    expect(pdfHtml).toContain("사옥 입주 실사 확인 항목");
+    expect(pdfHtml).not.toContain("현장 실사 안내");
+
+    const a14Src = fs.readFileSync(
+      path.join(ROOT, "src/domain/building/mobile-im/pptx/archetypes/a14-gallery.ts"),
+      "utf8",
+    );
+    expect(a14Src).toContain("fbVm.slideTitle");
+    expect(a14Src).not.toContain("L.head(slide, input.slideNum, 'SITE INSPECTION', '현장 실사 안내')");
+
+    const binderSrc = fs.readFileSync(
+      path.join(ROOT, "src/domain/building/mobile-im/pptx/binder/closing-gallery-binder.ts"),
+      "utf8",
+    );
+    expect(binderSrc).toContain("buildGalleryFallbackViewModel({ posture }).slideTitle");
+  });
+
+  it("G03: whole-building summary with partial/deferred rent-free note never deducts 1 month rent", () => {
+    const parsed = parseFloorLeasesFromMemo(
+      "전층 임대 중 보증금 2억 2,000만 / 월세 1,817만 (예: 2층 월세 309만 원 적용 시 렌트프리 1개월 반영)",
+    );
+    expect(parsed.rows).toHaveLength(1);
+    expect(
+      computeRentFreeAnnualDeductionFromRentRoll(
+        parsed.rows as unknown as readonly Record<string, unknown>[],
+      ),
+    ).toBe(0);
+    const yRes = computeRentFreeEffectiveYield({
+      floorLeases: parsed.rows,
+      askingPriceKrw: 77_0000_0000,
+      depositKrw: 2_2000_0000,
+    });
+    expect(yRes.hasRentFree).toBe(false);
+    expect(yRes.effectiveYieldNetOfDeposit).toBeNull();
+
+    // Explicit floor-level rent-free MUST still compute accurately (2.87%)
+    const explicitRows = [
+      { floor: "B1~B2", monthlyRentManwon: 772 },
+      { floor: "1F", monthlyRentManwon: 245 },
+      { floor: "2F", monthlyRentManwon: 309, rentFreeMonths: 1 },
+      { floor: "3F", monthlyRentManwon: 231 },
+      { floor: "4F", monthlyRentManwon: 260 },
+    ];
+    expect(computeRentFreeAnnualDeductionFromRentRoll(explicitRows)).toBe(309);
+    const yExplicit = computeRentFreeEffectiveYield({
+      floorLeases: explicitRows,
+      askingPriceKrw: 77_0000_0000,
+      depositKrw: 2_2000_0000,
+    });
+    expect(yExplicit.hasRentFree).toBe(true);
+    expect(yExplicit.effectiveYieldNetOfDeposit).toBe(2.87);
+  });
+
+  it("G05: URL-authoritative publisher overrides stale wrong Korean source while preserving Google News redirect", () => {
+    expect(
+      normalizeKoreanPublisherDisplay("서울신문", "https://www.metroseoul.co.kr/article/20261230500945"),
+    ).toBe("메트로신문");
+    expect(
+      resolveCanonicalPublisherDisplay("서울신문", "https://www.metroseoul.co.kr/article/20261230500945"),
+    ).toBe("메트로신문");
+    expect(
+      resolveCanonicalPublisherDisplay(
+        "서울신문",
+        "https://news.google.com/rss/articles/CBMiTest?oc=5",
+      ),
+    ).toBe("서울신문");
   });
 });

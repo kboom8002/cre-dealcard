@@ -23,6 +23,7 @@
  * 금융 문구 원칙: 근거 없는 시장 비교·평가 문구는 만들지 않는다 (시장 벤치마크 표 없음).
  */
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
+import { extractApplicableNoteRentFreeMonths } from '@/lib/rent-roll/rent-free-guard';
 import { resolveLeaseOccupancy, isNonLeasableLeaseRow } from './lease-vacancy';
 import { PYEONG_TO_SQM_V15, type RentRollMarketRent } from './rentroll-meta';
 import { parseLegacyPostAcquisitionPlanUnits, type AcquisitionPlanUnit } from './broker-extras';
@@ -766,10 +767,7 @@ export function computeRentFreeEffectiveYield(params: {
       const noteBlob = [r.note, r.memo, r.remark, r.remarks, r.specialTerms, r.special_terms, r.lease_note]
         .filter((v) => typeof v === 'string')
         .join(' ');
-      const m =
-        noteBlob.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대|임대료\s*면제)/i) ||
-        noteBlob.match(/(?:렌트프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d{1,2})\s*개월/i);
-      if (m) rfMonths = Number(m[1]) || 0;
+      rfMonths = extractApplicableNoteRentFreeMonths(noteBlob, String(r.floor ?? ''));
     }
     const clampedRf = Math.max(0, Math.min(11, Math.round(rfMonths)));
     if (clampedRf > 0) {

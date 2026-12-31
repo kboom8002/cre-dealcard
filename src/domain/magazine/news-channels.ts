@@ -1429,6 +1429,42 @@ export function inferPublisherFromUrl(rawUrl?: string | null): string {
 }
 
 /**
+ * URL 호스트명이 신뢰 가능한 언론사 도메인(news.google.com 제외)으로 판별되면
+ * 저장된 구버전 오표기(예: metroseoul.co.kr + '서울신문')보다 URL 기반 정본 언론사명을 우선한다.
+ * 클라이언트·서버 공용 순수 함수.
+ */
+export function resolveCanonicalPublisherDisplay(
+  rawSource: string | null | undefined,
+  url = "",
+): string {
+  const cleanUrl = String(url ?? "").trim();
+  if (/^https?:\/\//i.test(cleanUrl)) {
+    try {
+      const urlHost = new URL(cleanUrl).hostname.toLowerCase();
+      if (!hostMatchesDomain(urlHost, "news.google.com")) {
+        const fromUrl = inferPublisherFromUrl(cleanUrl);
+        if (fromUrl) return fromUrl;
+      }
+    } catch {
+      // ignore malformed URL
+    }
+  }
+  const s = String(rawSource ?? "").trim();
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const rawHost = new URL(s).hostname.toLowerCase();
+      if (!hostMatchesDomain(rawHost, "news.google.com")) {
+        const fromRawUrl = inferPublisherFromUrl(s);
+        if (fromRawUrl) return fromRawUrl;
+      }
+    } catch {
+      // ignore malformed URL
+    }
+  }
+  return s;
+}
+
+/**
  * URL 호스트 추론이 실패한 경우 본문/요약의 바이라인·자료 표기에서 실제 출처를 복원한다.
  */
 export function inferPublisherFromTextByline(text?: string | null): string {

@@ -12,6 +12,7 @@
 
 import { isNonLeasableLeaseRow, resolveLeaseOccupancy } from '../../lease-vacancy';
 import { getRentRollRowMonthlyRentManwon } from '@/lib/rent-roll/summarize-contracts';
+import { DEFERRED_OR_UNALLOCATED_RENT_FREE_RE } from '@/lib/rent-roll/rent-free-guard';
 import { truncateSingleLineLabel } from './layout-spec';
 
 export interface IncomeRentrollBarItem {
@@ -129,7 +130,8 @@ export function buildIncomeRentrollPanelVm(params: {
     const firstMoveInYear = extractYear(row.first_move_in_date ?? row.firstMoveInDate ?? row.move_in_date ?? row.lease_start ?? row.leaseStart ?? row.contract_start);
     const leaseStartYear = extractYear(row.lease_start ?? row.leaseStart ?? row.contract_start);
     const rentFreeMonths = Number(row.rent_free_months ?? row.rentFreeMonths ?? 0) || 0;
-    const hasRentFree = rentFreeMonths > 0 || RENT_FREE_RE.test(note);
+    const hasRentFree =
+      rentFreeMonths > 0 || (RENT_FREE_RE.test(note) && !DEFERRED_OR_UNALLOCATED_RENT_FREE_RE.test(note));
     const hasRecentRenewal =
       row.is_recent_renewal === true ||
       row.isRecentRenewal === true ||

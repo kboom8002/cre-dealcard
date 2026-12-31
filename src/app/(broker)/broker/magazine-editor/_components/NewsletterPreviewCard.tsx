@@ -17,6 +17,7 @@ import { MarketDataStripBox } from "@/components/magazine/MarketDataStripBox";
 import { MonthlyGlassStatCard } from "@/components/magazine/MonthlyGlassStatCard";
 import type { MarketDataStripV12 } from "@/domain/magazine/v11/market-data-strip";
 import type { OutlinkHeadlineV115 } from "@/domain/magazine/v11/types";
+import { resolveCanonicalPublisherDisplay } from "@/domain/magazine/news-channels";
 import {
   MONTHLY_REGION_PRESETS,
   type MonthlyRegionKey,
@@ -690,7 +691,9 @@ export function NewsletterPreviewCard({
                     className="flex min-h-[44px] items-center justify-between gap-2 py-1.5 text-slate-800 hover:text-sky-900"
                   >
                     <span className="min-w-0 flex-1 font-medium leading-snug break-keep">
-                      <span className="mr-1.5 font-extrabold text-slate-900">[{item.publisher}]</span>
+                      <span className="mr-1.5 font-extrabold text-slate-900">
+                        [{resolveCanonicalPublisherDisplay(item.publisher, item.url) || item.publisher}]
+                      </span>
                       {item.title}
                     </span>
                     <span aria-hidden="true" className="shrink-0 text-sm font-bold text-sky-800">

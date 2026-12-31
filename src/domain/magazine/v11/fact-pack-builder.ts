@@ -8,7 +8,10 @@
  */
 
 import { resolveCanonicalStatPeriodMeta } from "@/domain/editorial";
-import { inferPublisherFromUrl } from "@/domain/magazine/news-channels";
+import {
+  inferPublisherFromUrl,
+  resolveCanonicalPublisherDisplay,
+} from "@/domain/magazine/news-channels";
 import {
   matchCanonicalRegionsInText,
   stripNewsWireDateline,
@@ -351,6 +354,8 @@ const ENGLISH_PUBLISHER_ALIAS_MAP: Readonly<Record<string, string>> = {
 };
 
 export function normalizeKoreanPublisherDisplay(rawSource: string | null | undefined, url = ""): string {
+  const urlAuthoritative = resolveCanonicalPublisherDisplay("", url);
+  if (urlAuthoritative) return urlAuthoritative;
   const s = String(rawSource ?? "").trim();
   if (s && !/^https?:\/\//i.test(s) && s !== "경제·업계 보도" && s !== "news" && s !== "뉴스") {
     const aliasKey = s.toUpperCase().replace(/[^A-Z0-9가-힣]/g, "");

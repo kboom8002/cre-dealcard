@@ -6,7 +6,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AxiosUnitIssue, MonthlyRegionalChart, PostItTone } from "./types";
-import type { SpecificNewsChannelId } from "./news-channels";
+import {
+  resolveCanonicalPublisherDisplay,
+  type SpecificNewsChannelId,
+} from "./news-channels";
 import type {
   V10ActionVariantMap,
   V10AudienceRole,
@@ -98,19 +101,61 @@ function extractOutlinkHeadlinesFromGrounding(raw: unknown): V10MasterEnsembleRe
   try {
     const parsed = JSON.parse(raw) as { outlinkHeadlines?: unknown };
     if (!Array.isArray(parsed.outlinkHeadlines)) return [];
-    return parsed.outlinkHeadlines.filter(
-      (item): item is NonNullable<V10MasterEnsembleRecord["outlinkHeadlines"]>[number] =>
-        Boolean(
-          item &&
-            typeof item === "object" &&
-            typeof (item as Record<string, unknown>).title === "string" &&
-            typeof (item as Record<string, unknown>).publisher === "string" &&
-            /^https?:\/\//i.test(String((item as Record<string, unknown>).url ?? "")),
-        ),
-    );
+    return parsed.outlinkHeadlines
+      .filter(
+        (item): item is NonNullable<V10MasterEnsembleRecord["outlinkHeadlines"]>[number] =>
+          Boolean(
+            item &&
+              typeof item === "object" &&
+              typeof (item as Record<string, unknown>).title === "string" &&
+              typeof (item as Record<string, unknown>).publisher === "string" &&
+              /^https?:\/\//i.test(String((item as Record<string, unknown>).url ?? "")),
+          ),
+      )
+      .map((item) => ({
+        ...item,
+        publisher: resolveCanonicalPublisherDisplay(item.publisher, item.url) || item.publisher,
+      }));
   } catch {
     return [];
   }
+}
+
+function healUnitIssuePublishers(raw: unknown): AxiosUnitIssue[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item) => {
+    if (!item || typeof item !== "object") return item as AxiosUnitIssue;
+    const rec = item as Record<string, unknown>;
+    let next: Record<string, unknown> = rec;
+    const urlStr = typeof rec.url === "string" ? rec.url : "";
+    const srcStr = typeof rec.source === "string" ? rec.source : "";
+    if (urlStr && srcStr) {
+      const healed = resolveCanonicalPublisherDisplay(srcStr, urlStr);
+      if (healed && healed !== srcStr) {
+        next = { ...next, source: healed };
+      }
+    }
+    const v115 = rec.v115 && typeof rec.v115 === "object" ? (rec.v115 as Record<string, unknown>) : null;
+    if (v115 && Array.isArray(v115.sources)) {
+      let changed = false;
+      const healedSources = v115.sources.map((s) => {
+        if (!s || typeof s !== "object") return s;
+        const sr = s as Record<string, unknown>;
+        const sUrl = typeof sr.url === "string" ? sr.url : "";
+        const sPub = typeof sr.publisher === "string" ? sr.publisher : "";
+        const healedPub = resolveCanonicalPublisherDisplay(sPub, sUrl);
+        if (healedPub && healedPub !== sPub) {
+          changed = true;
+          return { ...sr, publisher: healedPub };
+        }
+        return s;
+      });
+      if (changed) {
+        next = { ...next, v115: { ...v115, sources: healedSources } };
+      }
+    }
+    return next as unknown as AxiosUnitIssue;
+  });
 }
 
 function mapEnsembleRow(row: Record<string, unknown>): V10MasterEnsembleRecord {
@@ -130,9 +175,7 @@ function mapEnsembleRow(row: Record<string, unknown>): V10MasterEnsembleRecord {
       ? row.briefing_bullets.map(String)
       : [],
     defaultAtomIds: Array.isArray(row.default_atom_ids) ? row.default_atom_ids.map(String) : [],
-    unitIssuesSnapshot: Array.isArray(row.unit_issues_snapshot)
-      ? (row.unit_issues_snapshot as AxiosUnitIssue[])
-      : [],
+    unitIssuesSnapshot: healUnitIssuePublishers(row.unit_issues_snapshot),
     monthlyCharts: Array.isArray(row.monthly_charts)
       ? (row.monthly_charts as MonthlyRegionalChart[])
       : null,

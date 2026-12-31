@@ -34,6 +34,15 @@ export function renderGallerySlide(
             ? 'gal-2x2'
             : 'gal-3x2';
 
+  const fbVm =
+    visible.length === 0
+      ? buildGalleryFallbackViewModel({
+          isBlind: Boolean(data.isBlind),
+          elevatorCount: typeof data.elevatorCount === 'number' ? data.elevatorCount : undefined,
+          posture: typeof data.posture === 'string' ? data.posture : undefined,
+        })
+      : null;
+
   const bodyHtml =
     visible.length > 0
       ? `<div class="gal-grid ${colsClass}">
@@ -46,19 +55,14 @@ export function renderGallerySlide(
             )
             .join('')}
         </div>`
-      : (() => {
-          const fbVm = buildGalleryFallbackViewModel({
-            isBlind: Boolean(data.isBlind),
-            elevatorCount: typeof data.elevatorCount === 'number' ? data.elevatorCount : undefined,
-          });
-          return `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--surface);border:1px solid var(--line);border-top:3.5px solid var(--brass);border-radius:6px;padding:22px 26px;">
+      : `<div style="flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background:var(--surface);border:1px solid var(--line);border-top:3.5px solid var(--brass);border-radius:6px;padding:22px 26px;">
           <div>
-            <div style="font-size:12px;font-weight:800;color:var(--brassInk);letter-spacing:0.08em;margin-bottom:6px;">${esc(fbVm.eyebrow)}</div>
-            <div style="font-size:18px;font-weight:900;color:var(--ink);">${esc(fbVm.headline)}</div>
-            <div style="font-size:12.5px;color:var(--body);margin-top:4px;">${esc(fbVm.subtitle)}</div>
+            <div style="font-size:12px;font-weight:800;color:var(--brassInk);letter-spacing:0.08em;margin-bottom:6px;">${esc(fbVm!.eyebrow)}</div>
+            <div style="font-size:18px;font-weight:900;color:var(--ink);">${esc(fbVm!.headline)}</div>
+            <div style="font-size:12.5px;color:var(--body);margin-top:4px;">${esc(fbVm!.subtitle)}</div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;">
-            ${fbVm.cards
+            ${fbVm!.cards
               .map(
                 (c) => `<div style="background:var(--tint);border:1px solid var(--line);border-left:4px solid var(--${c.accentKind});border-radius:6px;padding:15px 17px;display:flex;flex-direction:column;justify-content:center;gap:6px;">
               <div style="font-family:var(--font-num);font-size:12px;font-weight:900;color:var(--${c.accentKind === 'brass' ? 'brassInk' : 'ink'});">${esc(c.no)}</div>
@@ -69,10 +73,9 @@ export function renderGallerySlide(
               .join('')}
           </div>
         </div>`;
-        })();
 
   const effKicker = visible.length > 0 ? (kicker || 'PROPERTY GALLERY') : 'SITE INSPECTION';
-  const effTitle = visible.length > 0 ? (title || '현장 사진') : '현장 실사 안내';
+  const effTitle = visible.length > 0 ? (title || '현장 사진') : (fbVm?.slideTitle || '현장 실사 안내');
   return renderSlideChrome(slideNum, effKicker, effTitle, docno, bodyHtml, {
     watermarkText: wm,
   });

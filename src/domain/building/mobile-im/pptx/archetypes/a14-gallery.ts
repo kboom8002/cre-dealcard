@@ -112,13 +112,14 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
     const fbMx = L.getMarginX();
     const fbCw = L.getContentW();
     const slide = L.light(input.pres);
-    L.head(slide, input.slideNum, 'SITE INSPECTION', '현장 실사 안내');
     const headerY = 1.46;
     const isBlindFb = Boolean(input.data?.isBlind);
     const fbVm = buildGalleryFallbackViewModel({
       isBlind: isBlindFb,
       elevatorCount: typeof input.data?.elevatorCount === 'number' ? input.data.elevatorCount : undefined,
+      posture: typeof input.data?.posture === 'string' ? input.data.posture : undefined,
     });
+    L.head(slide, input.slideNum, 'SITE INSPECTION', fbVm.slideTitle);
     slide.addShape('rect', {
       x: fbMx, y: headerY, w: 0.92, h: 0.045,
       fill: { color: C.brass }, line: { color: C.brass, width: 0 },

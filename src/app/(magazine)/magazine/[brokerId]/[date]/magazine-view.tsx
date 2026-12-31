@@ -23,6 +23,7 @@ import { ActionCardView } from "@/components/im/action-card-view";
 import { PoweredByBadge } from "@/components/ui/PoweredByBadge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InitialAvatar } from "@/components/magazine/InitialAvatar";
+import { resolveCanonicalPublisherDisplay } from "@/domain/magazine/news-channels";
 import { TrackingNotice } from "@/components/magazine/TrackingNotice";
 import { DealInquirySheet } from "@/components/magazine/DealInquirySheet";
 import { ReaderFontScaleToggle } from "@/components/magazine/ReaderFontScaleToggle";
@@ -1009,7 +1010,9 @@ export function MagazineView({
                         className="flex min-h-[44px] items-center justify-between gap-2 py-1.5 text-slate-800 hover:text-sky-900"
                       >
                         <span className="min-w-0 flex-1 font-medium leading-snug break-keep">
-                          <span className="mr-1.5 font-extrabold text-slate-900">[{item.publisher}]</span>
+                          <span className="mr-1.5 font-extrabold text-slate-900">
+                            [{resolveCanonicalPublisherDisplay(item.publisher, item.url) || item.publisher}]
+                          </span>
                           {item.title}
                         </span>
                         <span aria-hidden="true" className="shrink-0 text-sm font-bold text-sky-800">

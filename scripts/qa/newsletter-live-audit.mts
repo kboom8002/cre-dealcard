@@ -25,6 +25,7 @@ import {
 } from "../../src/domain/editorial/cre-editorial-lexicon-ssot";
 import { evaluateEditorialCraftHardBlocks } from "../../src/domain/editorial/editorial-craft-gate";
 import { PUBLISHED_COPY_OFF_TOPIC_LEAK_RE } from "../../src/domain/editorial/cre-news-relevance-ssot";
+import { resolveCanonicalPublisherDisplay } from "../../src/domain/magazine/news-channels";
 import {
   prepareSharedV12CycleContext,
   runV11LiveEditionGeneration,
@@ -85,8 +86,11 @@ interface LiveEnsembleAuditRow {
   audience_role: string;
   headline: string;
   briefing_bullets: string[];
+  grounding_context?: string | null;
   unit_issues_snapshot: Array<{
     title?: string;
+    url?: string;
+    source?: string;
     eventClusterId?: string;
     channel?: string;
     brief?: string;
@@ -96,6 +100,7 @@ interface LiveEnsembleAuditRow {
       kpiItems?: Array<{ text?: string }>;
       zoneABody?: string;
       zoneBPoint?: string;
+      sources?: Array<{ url?: string; publisher?: string }>;
     };
   }>;
   verified_at?: string;
@@ -182,6 +187,38 @@ function evaluateAuditRowIssues(r: LiveEnsembleAuditRow): {
   });
   for (const defect of craftRes.defects) {
     rowIssues.push(`${defect.code}(${defect.slot})`);
+  }
+
+  // G05: Verify URL-authoritative publisher matches stored label across outlinkHeadlines & cards
+  if (typeof r.grounding_context === "string" && r.grounding_context.trim().startsWith("{")) {
+    try {
+      const g = JSON.parse(r.grounding_context) as {
+        outlinkHeadlines?: Array<{ url?: string; publisher?: string }>;
+      };
+      for (const item of Array.isArray(g.outlinkHeadlines) ? g.outlinkHeadlines : []) {
+        const expected = resolveCanonicalPublisherDisplay("", String(item?.url ?? ""));
+        const actual = String(item?.publisher ?? "").trim();
+        if (expected && actual && actual !== expected) {
+          rowIssues.push(`PUBLISHER_URL_MISMATCH(outlink:${actual}!=${expected})`);
+        }
+      }
+    } catch {
+      // ignore non-JSON grounding
+    }
+  }
+  for (const [idx, c] of cards.entries()) {
+    const cExpected = resolveCanonicalPublisherDisplay("", String(c.url ?? ""));
+    const cActual = String(c.source ?? "").trim();
+    if (cExpected && cActual && cActual !== cExpected) {
+      rowIssues.push(`PUBLISHER_URL_MISMATCH(c${idx + 1}:${cActual}!=${cExpected})`);
+    }
+    for (const s of Array.isArray(c.v115?.sources) ? c.v115!.sources! : []) {
+      const sExpected = resolveCanonicalPublisherDisplay("", String(s?.url ?? ""));
+      const sActual = String(s?.publisher ?? "").trim();
+      if (sExpected && sActual && sActual !== sExpected) {
+        rowIssues.push(`PUBLISHER_URL_MISMATCH(c${idx + 1}.src:${sActual}!=${sExpected})`);
+      }
+    }
   }
 
   return { rowIssues, newsCards, anchorCards, cards };

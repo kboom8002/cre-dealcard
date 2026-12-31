@@ -24,6 +24,10 @@ import {
 } from './terminology-normalizer';
 import { maskFabricatedBrands } from './tenant-name-policy';
 import { humanizeSeniorBrokerTone } from './broker-sales-tone-lexicon';
+import {
+  DEFERRED_OR_UNALLOCATED_RENT_FREE_RE,
+  extractApplicableNoteRentFreeMonths,
+} from '@/lib/rent-roll/rent-free-guard';
 
 const PYEONG_FACTOR = 3.305785;
 
@@ -294,13 +298,12 @@ export function buildAuthoritativeImFactSheet(
     if (!/렌트프리|무상\s*임대|임대료\s*면제/.test(summary)) return 0;
     let sum = 0;
     for (const clause of summary.split(/[\/|\n;]+/)) {
-      if (!/렌트프리|무상\s*임대|임대료\s*면제/.test(clause)) continue;
+      if (!/렌트\s*프리|무상\s*임대|임대료\s*면제/.test(clause)) continue;
+      if (DEFERRED_OR_UNALLOCATED_RENT_FREE_RE.test(clause)) continue;
+      const wholePrefixMatch = /^\s*(전층\s*합계|전체\s*합계|합계|전체|전층|건물\s*전체|총계)\b/.exec(clause);
       const rm = clause.match(/월(?:세|임대료)?\s*([\d,]+)\s*만/);
-      const mm =
-        clause.match(/(?:렌트프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d{1,2})\s*개월/) ??
-        clause.match(/(?:연\s*)?(\d{1,2})\s*개월\s*(?:렌트프리|무상\s*임대|임대료\s*면제)/);
       const rentVal = rm ? Number(rm[1]!.replace(/,/g, '')) : 0;
-      const monthsVal = mm ? Number(mm[1]) : 1;
+      const monthsVal = extractApplicableNoteRentFreeMonths(clause, wholePrefixMatch?.[1]);
       if (rentVal > 0 && monthsVal > 0 && monthsVal < 12) {
         sum += rentVal * monthsVal;
       }

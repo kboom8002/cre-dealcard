@@ -6,6 +6,7 @@ export interface GalleryChecklistCardVm {
 }
 
 export interface GalleryFallbackVm {
+  slideTitle: string;
   eyebrow: string;
   headline: string;
   subtitle: string;
@@ -18,10 +19,58 @@ export interface GalleryFallbackVm {
 export function buildGalleryFallbackViewModel(opts: {
   isBlind?: boolean;
   elevatorCount?: number;
+  posture?: string;
 }): GalleryFallbackVm {
   const isBlind = Boolean(opts.isBlind);
   const noElevator = opts.elevatorCount === 0;
+  const isOwnerPosture = /^(?:owner_occupied|owner_use|self_use|owner|hq|사옥|사옥형)$/i.test(
+    String(opts.posture ?? '').trim(),
+  );
+  if (isOwnerPosture) {
+    return {
+      slideTitle: '사옥 입주 실사 확인 항목',
+      eyebrow: 'OWNER-OCCUPIED INSPECTION · 사옥 입주 4대 실사 항목',
+      headline: isBlind
+        ? '현장 외관 사진은 비밀유지계약 체결 후 별도 제공하며, 사옥 입주 핵심 실사 항목을 안내합니다'
+        : '현장 사진은 실사 단계에서 확인하며, 사옥 입주 전 아래 4대 핵심 항목을 우선 점검합니다',
+      subtitle: '사옥 입주 가능 여부, 층별 공간 사양 및 주요 설비 상태는 현장 방문 실사를 통해 직접 확인하시기 바랍니다.',
+      cards: [
+        {
+          no: '01 · 잔금 · 명도 조건',
+          head: '명도 일정 및 기존 계약 정산 확인',
+          body: '잔금·인도 일정, 기존 임차인 보증금 정산 및 명도 완료 시점 사전 확인',
+          accentKind: 'brass',
+        },
+        noElevator
+          ? {
+              no: '02 · 기계·전기 설비',
+              head: '사옥 운영 설비 및 냉난방 사양 점검',
+              body: '수배전반·냉난방·급배수 설비 유지관리 이력 및 전력 용량 확인 (승강기 미설치)',
+              accentKind: 'ink',
+            }
+          : {
+              no: '02 · 승강기 · 기계설비',
+              head: '사옥 운영 설비 및 냉난방 사양 점검',
+              body: '승강기·주차설비·냉난방·수배전반 유지관리 이력 및 사옥 운영 전력 용량 확인',
+              accentKind: 'ink',
+            },
+        {
+          no: '03 · 층별 공간 · 층고',
+          head: '전용면적·천장고 및 오피스 레이아웃',
+          body: '층별 실사용 면적, 유효 층고, 기둥 간격 및 코어·화장실·공용부 마감 상태 확인',
+          accentKind: 'ink',
+        },
+        {
+          no: '04 · 공부 · 권리관계',
+          head: '건축물대장·등기부 및 위반건축물 점검',
+          body: '건축물대장 용도·법정 주차대수, 등기부 권리관계 및 위반건축물 등재 여부 대조',
+          accentKind: 'brass',
+        },
+      ],
+    };
+  }
   return {
+    slideTitle: '현장 실사 안내',
     eyebrow: 'SITE INSPECTION CHECKLIST · 4대 실사 점검 항목',
     headline: isBlind
       ? '현장 외관 사진은 비밀유지계약 체결 후 별도 제공합니다'

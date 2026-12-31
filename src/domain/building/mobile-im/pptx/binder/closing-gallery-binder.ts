@@ -8,6 +8,7 @@ import { extractImDisclosurePolicyFromBody } from '../../disclosure-policy';
 import { readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
 import { GALLERY_EXCLUDE_CATEGORIES } from '../gallery-planner';
 import type { GallerySlideSpec } from '../gallery-planner';
+import { buildGalleryFallbackViewModel } from '../../viewmodel';
 import type { DeckBuildContext } from './deck-build-context';
 
 /** B11 클로징 슬라이드 데이터 */
@@ -151,7 +152,10 @@ export function bindGallerySections(
   const galUrls = (gallerySpecs[0]?.photos.map(p => p.url) || (rawPhotos.length > 0 ? photos.map((p: any) => p.url) : photoUrls)).filter((u: string) => !u?.toLowerCase().endsWith('.wdp'));
   const galPhotos = (gallerySpecs[0]?.photos || photos).filter((p: any) => !p?.url?.toLowerCase().endsWith('.wdp'));
   dataMap['gallery'] = {
-    title: (galPhotos.length === 0 && galUrls.length === 0) ? '현장 실사 안내' : (gallerySpecs[0]?.title || '현장 사진'),
+    title:
+      galPhotos.length === 0 && galUrls.length === 0
+        ? buildGalleryFallbackViewModel({ posture }).slideTitle
+        : (gallerySpecs[0]?.title || '현장 사진'),
     kicker: (galPhotos.length === 0 && galUrls.length === 0) ? 'SITE INSPECTION' : (gallerySpecs[0]?.kicker || 'GALLERY'),
     content: '',
     tables: [],
@@ -160,6 +164,7 @@ export function bindGallerySections(
     photos: galPhotos,
     layout: gallerySpecs[0]?.layout,
     posture,
+    ...(galleryElevatorCount !== undefined ? { elevatorCount: galleryElevatorCount } : {}),
     specRows: specRowsForSinglePhoto,
     rentRollRows: rentSummaryRowsForSinglePhoto,
   };
