@@ -24,7 +24,7 @@ describe("dealcard-list-and-snapshot-helpers (pure extraction)", () => {
         canonicalId: "dc-1",
         buildingId: "b-2",
         legacyId: "l-3",
-      } as BuildingListItem),
+      } as unknown as BuildingListItem),
     ).toEqual(["dc-1", "b-2", "l-3"]);
 
     expect(isPublishedDirtyItem({ status: "sent", hasUnpublishedEdits: true } as unknown as BuildingListItem)).toBe(true);
