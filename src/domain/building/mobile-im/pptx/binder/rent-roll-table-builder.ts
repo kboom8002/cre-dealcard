@@ -1,4 +1,5 @@
 import type { SectionData } from './binder-types';
+import type { QuickGenerateRentRollRow } from '@/lib/im-lite/quick-generate/card4-and-markdown-builder';
 import { isVacantLeaseRow, parseFlexibleLeaseAmountManwon, resolveLeaseOccupancy } from '../../lease-vacancy';
 import { resolveAreaInputUnit, type AreaInputUnit } from '../../rentroll-meta';
 import { splitFloorAndUnit } from '../../floor-unit-resolver';
@@ -278,7 +279,7 @@ export function bindRentRollTable(
   result: Record<string, SectionData>,
 ): void {
   // ─── A24 rentRoll: floor_leases 기반 층별 상세 테이블 직접 빌드 (ssot_summary 합성보다 우선) ───
-  const floorLeases: any[] = (doc.body?.floor_leases ?? []).filter(Boolean);
+  const floorLeases: QuickGenerateRentRollRow[] = (doc.body?.floor_leases ?? []).filter(Boolean);
   if (floorLeases.length > 0 && result['rentRoll']) {
     const isBasicPreset =
       doc.body?.preset === 'credeal_basic' ||

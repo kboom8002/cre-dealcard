@@ -13,6 +13,7 @@ import { createModuleLogger } from "@/lib/logger";
 import { SectionData, ParsedTable, DATA_KEY_ARCHETYPE, normalizeStationName, findLeadSentence, extractStatMetrics, extractCallouts, extractBulletItems, extractBoldKeyValues, extractBoldValue, sanitizePersona, stripMarkdown, truncate, parseMarkdownTable, extractMetrics, buildCapitalFromIncome, buildFarUpsideProps, buildDcfFromIncome, buildSensitivityFromDcf, buildLoanFromIncome, buildTaxFromIncome, buildOwnerOccupiedPlanProps, buildOwnerOccupiedVsLeaseProps, buildOwnerOccupiedCommuteProps, buildOwnerOccupiedValueProps, buildDevelopmentLandDetailProps, buildDevelopmentScaleProps, buildDevelopmentEvictionProps, buildDevelopmentCostProps, buildDevelopmentFeasibilityProps, bindFromIMCore, bindFromExternalData, bindFromClaimRegistry, transformForArchetype, buildA13Props, buildA15Props, buildA17Props, buildA22Props, buildA11Props, buildA12Props, buildA18Props, buildA02Props, buildA03Props, mergeRentRollTables, buildA04Props, buildA05Props, buildA06Props, buildA07Props, buildA08Props, buildA09Props, buildGenericProps, buildSummaryFromOverview, buildLandFromOverview, buildA16Props, CRE_LEXICON_REPLACEMENTS } from "../data-binder";
 import { sqmToPyeong, pyeongToSqm } from "@/lib/utils/area-conversion";
 import { areaUnitLabel, resolveAreaInputUnit } from "../../rentroll-meta";
+import type { QuickGenerateRentRollRow } from "@/lib/im-lite/quick-generate/card4-and-markdown-builder";
 import { formatLeaseAreaCell } from "../../lease-area-cell";
 import { resolveLeaseOccupancy, isNonLeasableLeaseRow, sumLeasedRentRoll } from "../../lease-vacancy";
 import { formatDateYmdKst } from "../../disclosure-policy";
@@ -54,7 +55,8 @@ export function bindInstitutionalTemplateData(doc: any, dataMap: Record<string, 
       ? body.floor_leases.map(normalizeFloorLeaseRow)
       : null;
     // 비어 있지 않은 첫 소스 사용 — 빈 레거시 배열(leases: [])이 floor_leases 를 가리지 않게 한다
-    const nonEmpty = (v: unknown): any[] | null => (Array.isArray(v) && v.length > 0 ? v : null);
+    const nonEmpty = (v: unknown): QuickGenerateRentRollRow[] | null =>
+      Array.isArray(v) && v.length > 0 ? (v as QuickGenerateRentRollRow[]) : null;
     const rawLeases = nonEmpty(body.leases) ?? nonEmpty(body.rentRoll?.leases) ?? floorLeaseRows ?? nonEmpty(body.rentRoll) ?? [];
     const asOfDate = formatDateYmdKst(body.asOfDate ?? body.analysisDate ?? null, '-');
     const leaseUnits: LeaseUnit[] = [];
@@ -326,7 +328,7 @@ export function bindCorporateTemplateData(doc: any, dataMap: Record<string, Sect
  */
 export function bindCommercialTemplateData(doc: any, dataMap: Record<string, SectionData> = {}): Record<string, SectionData> {
     const body = doc?.body ?? {};
-    const floorLeases: any[] = (body.floor_leases ?? []).filter(Boolean);
+    const floorLeases: QuickGenerateRentRollRow[] = (body.floor_leases ?? []).filter(Boolean);
     // v1.5 §9.1: 값은 floor_leases.area_sqm(= 임대면적)이므로 머리글을 '임대면적(단위)' 로 바로잡는다 (X6). 단일 단위, 소수 2자리.
     const areaUnit = resolveAreaInputUnit(body.rent_roll_meta);
     const areaUnitText = areaUnitLabel(areaUnit);

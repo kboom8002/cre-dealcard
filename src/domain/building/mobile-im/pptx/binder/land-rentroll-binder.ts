@@ -8,6 +8,8 @@ import { buildYieldSetFromBody } from '../../yield-set';
 import { resolveAreaInputUnit } from '../../rentroll-meta';
 import { buildRentrollFactsNote } from './rentroll-check-facts';
 import { summarizeLeaseOccupancy, isNonLeasableLeaseRow, resolveLeaseOccupancy } from '../../lease-vacancy';
+import type { QuickGenerateRentRollRow } from '@/lib/im-lite/quick-generate/card4-and-markdown-builder';
+type RentRollTableRow = ReadonlyArray<string | number | boolean | null | undefined>;
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
 import { normalizeAreaRowsPrecision } from './area-precision';
 import { resolveDisplayAreas, isRegisterTrustworthy } from './display-areas';
@@ -189,7 +191,7 @@ export function bindBrokerExtrasLandAndRentRoll(
     }
     // 합계 행 'N개 호실' — 비임대 공용·설비 행(기계실·주차장 등)은 호실 수에서 제외 (점유 SSOT 와 동일 모집단)
     if (dataMap['rentRoll'] && Array.isArray(input.doc.body?.floor_leases)) {
-      const nonLeasable = (input.doc.body.floor_leases as any[]).filter(r => r && isNonLeasableLeaseRow(r)).length;
+      const nonLeasable = (input.doc.body.floor_leases as QuickGenerateRentRollRow[]).filter(r => r && isNonLeasableLeaseRow(r)).length;
       if (nonLeasable > 0) (dataMap['rentRoll'] as any).nonLeasableRowCount = nonLeasable;
     }
     // v1.5 §9.1 — 면적 표기 단위(G9)와 계산된 사실 각주(V06·V07~V09). 값이 없으면 키 자체를 달지 않는다
@@ -218,7 +220,7 @@ export function bindBrokerExtrasLandAndRentRoll(
         let mergedChildCnt = 0;
         let totalActiveLeasableCnt = 0;
         let hasParkLevelRemark = false;
-        for (const fl of input.doc.body.floor_leases as any[]) {
+        for (const fl of input.doc.body.floor_leases as QuickGenerateRentRollRow[]) {
           if (!fl || fl.is_vacant || isNonLeasableLeaseRow(fl)) continue;
           totalActiveLeasableCnt += 1;
           const stRaw = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
@@ -274,7 +276,7 @@ export function bindBrokerExtrasLandAndRentRoll(
         }
       }
       if (isV25Rr && !rrData.summaryUnitCountLabel && Array.isArray(input.doc.body?.floor_leases)) {
-        const leasableRowsForLabel = (input.doc.body.floor_leases as any[]).filter(
+        const leasableRowsForLabel = (input.doc.body.floor_leases as QuickGenerateRentRollRow[]).filter(
           (r) => r && !isNonLeasableLeaseRow(r),
         );
         const leasedCountLabel = leasableRowsForLabel.filter(
@@ -302,7 +304,7 @@ export function bindBrokerExtrasLandAndRentRoll(
       }
       if (Array.isArray(input.doc.body?.floor_leases) && input.doc.body.floor_leases.length > 0) {
         const leaseHighlights: Array<{ title: string; body: string }> = [];
-        const rfItems = (input.doc.body.floor_leases as any[]).filter(
+        const rfItems = (input.doc.body.floor_leases as QuickGenerateRentRollRow[]).filter(
           (fl) => fl && Number(fl.rent_free_months ?? fl.rentFreeMonths ?? 0) > 0,
         );
         if (rfItems.length > 0) {
@@ -322,7 +324,7 @@ export function bindBrokerExtrasLandAndRentRoll(
             body: `${rfSummary} — 실수령 현금흐름 산정 시 약정 기간을 함께 대조합니다.`,
           });
         }
-        const jeonseItems = (input.doc.body.floor_leases as any[]).filter(
+        const jeonseItems = (input.doc.body.floor_leases as QuickGenerateRentRollRow[]).filter(
           (fl) => fl && (fl.status === 'jeonse' || fl.lease_state === '전세'),
         );
         if (jeonseItems.length > 0) {
@@ -350,7 +352,7 @@ export function bindBrokerExtrasLandAndRentRoll(
         }
       }
       if (posture === 'owner_occupied' && Array.isArray(input.doc.body?.floor_leases)) {
-        const ownerOcc = summarizeLeaseOccupancy((input.doc.body.floor_leases as any[]).filter(Boolean));
+        const ownerOcc = summarizeLeaseOccupancy((input.doc.body.floor_leases as QuickGenerateRentRollRow[]).filter(Boolean));
         if (ownerOcc.leased === 0 && ownerOcc.vacant === 0) {
           rrData.kicker = 'OCCUPANCY & HANDOVER';
           rrData.title = '층별 점유 및 인도 현황';
@@ -370,7 +372,7 @@ export function bindBrokerExtrasLandAndRentRoll(
 
     // 기대수익률 임대차 현황 별도 슬라이드(6-2p) 바인딩 (단일 면적 단위 변환 준수, Rule 74)
     if (sequenceInput.hasExpectedRentRoll && Array.isArray(input.doc.body?.expected_rent_roll)) {
-      const expRaw = input.doc.body.expected_rent_roll as any[];
+      const expRaw = input.doc.body.expected_rent_roll as QuickGenerateRentRollRow[];
       const rawExpMeta = (input.doc.body?.expected_rent_roll_meta ?? input.doc.body?.rent_roll_meta) as any;
       const expAreaUnit: 'sqm' | 'pyeong' =
         (dataMap['rentRoll'] as any)?.areaInputUnit === 'pyeong' ||
@@ -379,9 +381,9 @@ export function bindBrokerExtrasLandAndRentRoll(
           ? 'pyeong'
           : 'sqm';
       const baselineRows = Array.isArray((dataMap['rentRoll'] as any)?.fullTableRowsForStacking)
-        ? ((dataMap['rentRoll'] as any).fullTableRowsForStacking as any[][])
+        ? ((dataMap['rentRoll'] as any).fullTableRowsForStacking as RentRollTableRow[])
         : Array.isArray((dataMap['rentRoll'] as any)?.tableRows)
-          ? ((dataMap['rentRoll'] as any).tableRows as any[][])
+          ? ((dataMap['rentRoll'] as any).tableRows as RentRollTableRow[])
           : [];
       const hasPositiveArea = (v: unknown) => {
         const n = Number(String(v ?? '').replace(/,/g, ''));

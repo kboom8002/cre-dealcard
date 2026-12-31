@@ -49,6 +49,7 @@ import { getModel } from "@/ai/model-selector";
 import { sqmToPyeong } from "@/lib/utils/area-conversion";
 import { resolveLandAreaWithSource, readSsotLayerAreas, readVworldLandAreaSqm } from "./resolve-total-area";
 
+import type { ComparableItem } from './section-renderers/comparables-renderer';
 import { createModuleLogger } from '@/lib/logger';
 const log = createModuleLogger('im-section-generator');
 
@@ -321,7 +322,7 @@ export async function generateSingleSection(
 
   if (sectionType === 'comparables') {
     const { renderComparables } = await import('./section-renderers/comparables-renderer');
-    const compsData = ((externalData as any)?.comparableTransactions || (supplemental as any).manual_comps || []) as any[];
+    const compsData = ((externalData as any)?.comparableTransactions || (supplemental as any).manual_comps || []) as ComparableItem[];
     const pyeong = ctx.totalAreaSqm ? sqmToPyeong(ctx.totalAreaSqm) : 0;
     const subjectPricePerPyeong = pyeong > 0 ? Math.round(ctx.purchasePriceKrw / pyeong) : 0;
     
@@ -803,7 +804,10 @@ export async function generateSingleSection(
   // 대신 날조 검증: 유명 브랜드가 본문에 있는데 렌트롤(floor_leases)에는 없으면 LLM 이 만든 상호 → 그 브랜드만 치환.
   // 입지(location_access) 섹션의 주변 상권 언급은 건물 임차인 주장이 아니므로 검증 대상에서 제외한다.
   if (sectionType !== "location_access") {
-    const brandCheck = maskFabricatedBrands(markdown, supplemental.floor_leases as any[] | undefined);
+    const brandCheck = maskFabricatedBrands(
+      markdown,
+      supplemental.floor_leases as ReadonlyArray<Record<string, unknown>> | undefined,
+    );
     if (brandCheck.flagged.length > 0) {
       log.warn({ flagged: brandCheck.flagged }, `[im-section-generator] ${sectionType} 렌트롤에 없는 유명 브랜드 날조 의심 — 치환`);
       markdown = brandCheck.text;

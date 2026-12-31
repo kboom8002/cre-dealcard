@@ -13,6 +13,7 @@ import { buildSummaryComplementaryLedgerRows } from '../builders/summary-ledger-
 import { buildSummaryAutoMetrics } from '../builders/summary-metrics-builder';
 import { summarizeRentRollContracts } from '@/lib/rent-roll/summarize-contracts';
 import type { DeckBuildContext } from './deck-build-context';
+import type { QuickGenerateRentRollRow } from '@/lib/im-lite/quick-generate/card4-and-markdown-builder';
 
 /** B13 수익률 산식 슬라이드 데이터 (Basic 전용) */
 export function bindYieldFormulaSection(
@@ -43,7 +44,7 @@ export function bindYieldFormulaSection(
         : (hasSsotYield && fin?.annualRentBil)
           ? fin.annualRentBil * 1_0000_0000
           : rawMonthlyRentKrw * 12;
-    const leasesForYield = ((input.doc.body?.floor_leases || []) as Record<string, any>[]).filter(Boolean);
+    const leasesForYield = ((input.doc.body?.floor_leases || []) as QuickGenerateRentRollRow[]).filter(Boolean);
     const rentSummaryForYield = leasesForYield.length > 0 ? summarizeRentRollContracts(leasesForYield) : null;
     const hasUnconfirmedRent = Boolean(rentSummaryForYield && rentSummaryForYield.missingRentContractCount > 0);
     const missingRentCount = rentSummaryForYield?.missingRentContractCount ?? 0;

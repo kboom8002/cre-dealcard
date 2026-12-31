@@ -608,7 +608,7 @@ function parsePostAcquisitionUnits(v: unknown): AcquisitionPlanUnit[] | undefine
  */
 export function parseLegacyPostAcquisitionPlanUnits(
   planLines?: readonly string[] | null,
-  floorLeases?: readonly any[] | null,
+  floorLeases?: readonly Record<string, unknown>[] | null,
 ): AcquisitionPlanUnit[] {
   if (!Array.isArray(planLines) || planLines.length === 0) return [];
   const leases = Array.isArray(floorLeases) ? floorLeases.filter((l) => l && typeof l === 'object') : [];

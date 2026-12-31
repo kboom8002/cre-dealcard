@@ -25,6 +25,9 @@ export function isNonLeasableRentRollRowHtml(row: unknown[]): boolean {
   return numericTrail.slice(1).every((x) => x === '' || x === '0' || /^0(?:\.0+)?$/.test(x));
 }
 
+type RentRollCell = unknown;
+type RentRollRow = RentRollCell[];
+
 export function renderRentRollSlide(
   slideNum: number,
   kicker: string,
@@ -38,7 +41,7 @@ export function renderRentRollSlide(
     : Array.isArray(data.tables?.[0]?.headers)
       ? data.tables[0].headers
       : [];
-  const rawRows: any[][] = Array.isArray(data.tableRows)
+  const rawRows: RentRollRow[] = Array.isArray(data.tableRows)
     ? data.tableRows
     : Array.isArray(data.tables?.[0]?.rows)
       ? data.tables[0].rows
@@ -46,13 +49,13 @@ export function renderRentRollSlide(
   const dataRows = sortRentRollTopDown(
     rawRows.filter((r) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim())),
   );
-  const baselineRows: any[][] = Array.isArray(data.baselineRows) ? data.baselineRows : [];
+  const baselineRows: RentRollRow[] = Array.isArray(data.baselineRows) ? data.baselineRows : [];
   const isExpected = /expected/i.test(String(kicker || '')) || /기대수익률|예상/.test(String(title || ''));
-  const summarySourceRows: any[][] = Array.isArray(data.fullTableRowsForSummary)
-    ? data.fullTableRowsForSummary.filter((r: any) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()))
+  const summarySourceRows: RentRollRow[] = Array.isArray(data.fullTableRowsForSummary)
+    ? (data.fullTableRowsForSummary as RentRollRow[]).filter((r) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()))
     : dataRows;
-  const colCheckRows: any[][] = Array.isArray(data.fullTableRowsForColumns)
-    ? data.fullTableRowsForColumns.filter((r: any) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()))
+  const colCheckRows: RentRollRow[] = Array.isArray(data.fullTableRowsForColumns)
+    ? (data.fullTableRowsForColumns as RentRollRow[]).filter((r) => !/합계|총계|소계|Total/i.test(String(r?.[0] ?? '').trim()))
     : dataRows;
 
   const areaUnitInput: 'sqm' | 'pyeong' = data.areaInputUnit === 'pyeong' ? 'pyeong' : 'sqm';
@@ -215,7 +218,7 @@ export function renderRentRollSlide(
     areaUnit: data.areaInputUnit === 'sqm' ? 'sqm' : 'pyeong',
   });
 
-  const matchBaseline = (row: any[], idx: number): any[] | undefined => {
+  const matchBaseline = (row: RentRollRow, idx: number): RentRollRow | undefined => {
     if (!baselineRows.length) return undefined;
     const fl = String(row[0] ?? '').trim();
     const flHead = fl.split(/\s+/)[0] || fl;
@@ -252,7 +255,7 @@ export function renderRentRollSlide(
   })();
   const nonLeasableBreakdown = (() => {
     if (isOwnerOccupiedOnly && summarySourceRows.length > 0 && leaseColOrig >= 0) {
-      const isBmtHtml = (r: any[]) => /지하|^\s*B\d/i.test(String(r?.[0] ?? ''));
+      const isBmtHtml = (r: RentRollRow) => /지하|^\s*B\d/i.test(String(r?.[0] ?? ''));
       const gA = summarySourceRows.filter((r) => !isBmtHtml(r)).reduce((a, r) => a + parseNum(r?.[leaseColOrig]), 0);
       const bA = summarySourceRows.filter((r) => isBmtHtml(r)).reduce((a, r) => a + parseNum(r?.[leaseColOrig]), 0);
       if (gA > 0 && bA > 0) {
