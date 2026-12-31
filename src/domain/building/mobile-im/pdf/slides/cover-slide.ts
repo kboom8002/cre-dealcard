@@ -1,5 +1,6 @@
 import type { PreparedSlideDeck } from '../../pptx/pptx-renderer';
 import { getEditorialEditionSpec } from '../../pptx/pptx-theme';
+import { formatDateYmdKst } from '../../disclosure-policy';
 import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 import { esc } from './vector-shared';
 
@@ -130,10 +131,7 @@ export function renderCoverSlide(
   const rawDocnoClean =
     deck.docno && !/^IM-[A-F0-9]{6}(?:-B)?$/i.test(deck.docno.trim()) ? deck.docno.trim() : '';
   const docMeta = deck.input?.doc as { created_at?: string; body?: Record<string, any> } | undefined;
-  const kstNowIso = new Date(Date.now() + 9 * 3_600_000).toISOString();
-  const docDateLabel = String(docMeta?.created_at || docMeta?.body?.as_of_date || kstNowIso)
-    .slice(0, 10)
-    .replace(/-/g, '.');
+  const docDateLabel = formatDateYmdKst(docMeta?.created_at || docMeta?.body?.as_of_date || null, '.');
   const docNoHtml = rawDocnoClean
     ? `CRE DEAL${docSep}${esc(rawDocnoClean)}`
     : `CRE DEAL IM${docSep}${esc(docDateLabel)}`;

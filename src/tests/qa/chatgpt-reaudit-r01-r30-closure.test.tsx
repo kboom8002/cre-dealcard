@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  formatDateYmdKst,
   hasSafeTenantMatchBoundary,
   replaceTenantBrandInKoreanProse,
 } from "@/domain/building/mobile-im/disclosure-policy";
@@ -401,6 +402,32 @@ describe("ChatGPT UAT v2 Re-Audit (R-01..R-30) & Predictive Twins (PRED2-01..05)
         },
         isBasicPreset: true,
         input: { doc: { body: {} } } as any,
+      } as any,
+      { embedFonts: false },
+    );
+    expect(html).not.toContain("2026.12.30");
+    expect(html).toContain("2026.12.31");
+  });
+
+  it("PRED3-01: converts UTC created_at timestamp (00:00~08:59 KST) to KST date while preserving calendar YYYY-MM-DD", async () => {
+    expect(formatDateYmdKst("2026-12-30T23:20:00.000Z")).toBe("2026.12.31");
+    expect(formatDateYmdKst("2026-12-15")).toBe("2026.12.15");
+    expect(formatDateYmdKst("2026-12-30T23:20:00.000Z", "-")).toBe("2026-12-31");
+    const html = await renderPreparedDeckToVectorHtml(
+      {
+        editorialEdition: "institutional_standard",
+        theme: {
+          titleFont: "Pretendard",
+          bodyFont: "Pretendard",
+          numFont: "Inter",
+          primary: "#0F172A",
+          accent: "#1D4ED8",
+        } as any,
+        docno: "",
+        sequence: [{ dataKey: "cover", archetype: "A01", title: "테스트 표지" }],
+        dataMap: { cover: { title: "테스트 표지", subtitle: "부제" } },
+        isBasicPreset: true,
+        input: { doc: { created_at: "2026-12-30T23:20:00.000Z", body: {} } } as any,
       } as any,
       { embedFonts: false },
     );

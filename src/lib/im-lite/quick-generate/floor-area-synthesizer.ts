@@ -8,6 +8,7 @@ import {
   resolveEffectiveRentRollStatus,
   summarizeRentRollContracts,
 } from '@/lib/rent-roll/summarize-contracts';
+import type { MappedFloorLeaseRow } from './card4-and-markdown-builder';
 
 export interface RentRollSummaryMetrics {
   safeRentRoll: any[];
@@ -369,7 +370,7 @@ export function buildMappedFloorLeasesAndVacancy(params: {
   safeRentRollWithAreas: any[];
   existingFloorLeases: any[];
 }): {
-  mappedFloorLeases: any[];
+  mappedFloorLeases: MappedFloorLeaseRow[];
   vacancyPct: number;
   unconfirmedUnitsCount: number;
   isFullOccupancyEligible: boolean;

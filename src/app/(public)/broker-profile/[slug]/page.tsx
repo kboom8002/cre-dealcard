@@ -355,7 +355,7 @@ export default async function BrokerProfilePage({ params }: PageProps) {
                     <span className="text-sm bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded font-semibold shrink-0">
                       {d.asset_type || "빌딩"}
                     </span>
-                    <span className="text-sm font-semibold text-slate-900 truncate">
+                    <span className="text-sm font-semibold text-slate-900 whitespace-normal break-keep leading-snug">
                       {d.area_signal} {d.asset_type}
                     </span>
                   </div>

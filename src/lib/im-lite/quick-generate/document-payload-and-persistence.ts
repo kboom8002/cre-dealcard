@@ -22,7 +22,10 @@ import {
   WorkspaceRepositoryError,
   type WorkspaceItemRecord,
 } from '@/lib/workspace/workspace-repository';
-import { mergeExistingCompanionCard4 } from './card4-and-markdown-builder';
+import {
+  mergeExistingCompanionCard4,
+  type MappedFloorLeaseRow,
+} from './card4-and-markdown-builder';
 import { resolveCanonicalCoords } from '@/lib/im-lite/canonical-im-fields';
 import type { DbBrokerProfileSnapshot } from './existing-building-resolver';
 import { filterPersistedPhotosForDb } from './photo-storage-offload';
@@ -443,7 +446,7 @@ export function assembleQuickGenerateFullDocBody(params: {
   basicImDoc: any;
   card4: Card4Data;
   safeRentRollWithAreas: any[];
-  mappedFloorLeases: any[];
+  mappedFloorLeases: MappedFloorLeaseRow[];
   resolvedRentRollMeta?: RentRollMeta;
   resolvedExpectedRentRollMeta?: RentRollMeta;
   normalizedExpectedRentRoll: any[];
@@ -779,7 +782,7 @@ export async function persistDocumentWorkspaceAndCompanionDealCard(params: {
   farPct: number;
   basicImDoc: any;
   safeRentRollWithAreas: any[];
-  mappedFloorLeases: any[];
+  mappedFloorLeases: MappedFloorLeaseRow[];
   resolvedRentRollMeta?: RentRollMeta;
   resolvedExpectedRentRollMeta?: RentRollMeta;
   normalizedExpectedRentRoll: any[];

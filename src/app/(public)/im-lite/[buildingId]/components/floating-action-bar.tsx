@@ -798,11 +798,11 @@ export function FloatingActionBar({
             {/* Primary CTA: 슬라이드 미리보기 · 편집 후 다운로드 */}
             <Link
               href={`/broker/basic-im-studio/${buildingId}?preset=${encodeURIComponent(selectedPreset)}`}
-              className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 px-3 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-sm font-black rounded-xl transition-all shadow-xs active:scale-95 truncate"
+              className="flex-1 min-h-[44px] flex items-center justify-center gap-1.5 py-2.5 px-3 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 text-sm font-black rounded-xl transition-all shadow-xs active:scale-95 whitespace-normal break-keep leading-snug text-center"
               title="10면 슬라이드 실시간 미리보기 · 편집 후 PPTX 다운로드"
             >
               <span>📐</span>
-              <span className="truncate">슬라이드 미리보기·편집</span>
+              <span className="whitespace-normal break-keep leading-snug">슬라이드 미리보기·편집</span>
             </Link>
 
             {/* Secondary CTA: PPTX 바로 다운로드 & 프리셋 드롭다운 */}
@@ -811,7 +811,7 @@ export function FloatingActionBar({
                 <button
                   type="button"
                   onClick={() => handlePptxDownload()}
-                  className="min-h-[44px] py-2.5 px-2.5 bg-white hover:bg-slate-50 text-[#0F172A] text-sm font-extrabold transition-colors flex items-center justify-center gap-1 truncate cursor-pointer"
+                  className="min-h-[44px] py-2.5 px-2.5 bg-white hover:bg-slate-50 text-[#0F172A] text-sm font-extrabold transition-colors flex items-center justify-center gap-1 whitespace-normal break-keep leading-snug text-center cursor-pointer"
                   title="선택된 프리셋으로 PPTX 바로 다운로드"
                   disabled={pptxLoading}
                 >
@@ -819,7 +819,7 @@ export function FloatingActionBar({
                     className="w-2.5 h-2.5 rounded-full shrink-0 border border-slate-300"
                     style={{ background: currentPresetInfo.accent }}
                   />
-                  <span className="truncate">
+                  <span className="whitespace-normal break-keep leading-snug">
                     {pptxLoading ? "⏳" : `⚡ 바로 받기`}
                   </span>
                 </button>

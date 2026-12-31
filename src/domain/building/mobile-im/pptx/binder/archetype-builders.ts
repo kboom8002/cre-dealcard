@@ -394,7 +394,7 @@ export function buildA22Props(markdown: string, tables: ParsedTable[], lines: st
       }
     }
     const anchorName = body?.anchorTenant?.name
-            || ((body?.floor_leases ?? []).filter(Boolean) as any[]).find((l: any) => l.tenant_name && l.rent_manwon > 0)?.tenant_name
+            || ((body?.floor_leases ?? []).filter(Boolean) as Array<{ tenant_name?: string; rent_manwon?: number | null }>).find((l) => Boolean(l.tenant_name) && typeof l.rent_manwon === 'number' && l.rent_manwon > 0)?.tenant_name
             || '대표 임차인';
     let stdPy = 0;
     floors.forEach(f => {

@@ -690,6 +690,28 @@ export function hasSafeTenantMatchBoundary(
 }
 
 /**
+ * Formats an ISO timestamp, Date, or YYYY-MM-DD calendar string as KST `YYYY.MM.DD` (or custom sep).
+ * Prevents UTC timestamps in `00:00~08:59 KST` from rendering as the previous day (PRED3-01).
+ */
+export function formatDateYmdKst(raw?: string | Date | null, sep = '.'): string {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (/^\d{4}[-./]\d{2}[-./]\d{2}$/.test(trimmed)) {
+      return trimmed.replace(/[-./]/g, sep);
+    }
+    if (trimmed) {
+      const ms = Date.parse(trimmed);
+      if (Number.isFinite(ms)) {
+        return new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10).replace(/-/g, sep);
+      }
+    }
+  } else if (raw instanceof Date && Number.isFinite(raw.getTime())) {
+    return new Date(raw.getTime() + 9 * 3_600_000).toISOString().slice(0, 10).replace(/-/g, sep);
+  }
+  return new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10).replace(/-/g, sep);
+}
+
+/**
  * Masks an exact completion year or ISO date (`2019-05-30` -> `2010년대 후반`) for blind disclosure.
  */
 export function bracketYearDecadeLabel(input: number | string | null | undefined): string {

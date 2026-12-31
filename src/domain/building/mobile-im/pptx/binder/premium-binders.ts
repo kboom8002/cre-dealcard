@@ -15,6 +15,7 @@ import { sqmToPyeong, pyeongToSqm } from "@/lib/utils/area-conversion";
 import { areaUnitLabel, resolveAreaInputUnit } from "../../rentroll-meta";
 import { formatLeaseAreaCell } from "../../lease-area-cell";
 import { resolveLeaseOccupancy, isNonLeasableLeaseRow, sumLeasedRentRoll } from "../../lease-vacancy";
+import { formatDateYmdKst } from "../../disclosure-policy";
 
 /** 운영 데이터 floor_leases(snake_case · 만원) → 프리미엄 바인더가 읽는 camelCase(원) 형태. 값 변환만 수행하며 없는 값은 만들지 않는다. */
 function normalizeFloorLeaseRow(l: any): Record<string, any> {
@@ -55,7 +56,7 @@ export function bindInstitutionalTemplateData(doc: any, dataMap: Record<string, 
     // 비어 있지 않은 첫 소스 사용 — 빈 레거시 배열(leases: [])이 floor_leases 를 가리지 않게 한다
     const nonEmpty = (v: unknown): any[] | null => (Array.isArray(v) && v.length > 0 ? v : null);
     const rawLeases = nonEmpty(body.leases) ?? nonEmpty(body.rentRoll?.leases) ?? floorLeaseRows ?? nonEmpty(body.rentRoll) ?? [];
-    const asOfDate = body.asOfDate ?? body.analysisDate ?? new Date().toISOString().slice(0, 10);
+    const asOfDate = formatDateYmdKst(body.asOfDate ?? body.analysisDate ?? null, '-');
     const leaseUnits: LeaseUnit[] = [];
     if (Array.isArray(rawLeases) && rawLeases.length > 0) {
     for (const l of rawLeases) {
