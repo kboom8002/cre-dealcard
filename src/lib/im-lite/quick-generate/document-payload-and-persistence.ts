@@ -29,6 +29,7 @@ import {
   type QuickGenerateRentRollRow,
 } from './card4-and-markdown-builder';
 import { resolveCanonicalCoords } from '@/lib/im-lite/canonical-im-fields';
+import type { QuickImRentRollRow } from '@/lib/im-lite/quick-generate-store';
 import type { DbBrokerProfileSnapshot } from './existing-building-resolver';
 import { filterPersistedPhotosForDb } from './photo-storage-offload';
 import { formatCanonicalHighlightKeyPoints } from '@/lib/im-lite/axios-highlights-normalizer';
@@ -715,7 +716,16 @@ export function buildQuickImRecordPayload(params: {
     floorsBelow: effectiveFloorsBelow,
     card4: card4ForPublic,
     basicImDoc,
-    rentRoll: safeRentRollWithAreas,
+    rentRoll: safeRentRollWithAreas.map(
+      (r): QuickImRentRollRow => ({
+        ...(r as unknown as QuickImRentRollRow),
+        floor: String(r.floor ?? ''),
+        use: String(r.use ?? ''),
+        depositManwon: Number(r.depositManwon ?? r.deposit_manwon ?? 0) || 0,
+        monthlyRentManwon: Number(r.monthlyRentManwon ?? r.monthly_rent_manwon ?? r.rent_manwon ?? 0) || 0,
+        status: (r.status ?? 'unconfirmed') as QuickImRentRollRow['status'],
+      }),
+    ),
     ...(resolvedRentRollMeta ? { rentRollMeta: resolvedRentRollMeta } : {}),
     ...(resolvedExpectedRentRollMeta ? { expectedRentRollMeta: resolvedExpectedRentRollMeta } : {}),
     specs: {

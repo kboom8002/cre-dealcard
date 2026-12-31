@@ -19,6 +19,7 @@ export interface NormalizedQuickPhoto {
   category: string;
   type: string;
   isHero: boolean;
+  [key: string]: unknown;
 }
 
 export function normalizeUserSubmittedPhotos(
