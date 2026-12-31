@@ -83,12 +83,12 @@ function normalizePointAxis(raw: unknown, fallbackIdx: number): DealCardPointAxi
 }
 
 function inferAxisFromText(text: string, fallbackIdx: number): DealCardPointAxis {
-  if (/수익률|월세|임대수익|평균\s*상회|수지/.test(text)) return 'yield';
-  if (/만실|임차|입주|명도|카페|은행|병원|의원|약국|프랜차이즈|세입자/.test(text)) return 'tenant';
-  if (/역\s*도보|역세권|상권|배후|접근성|유동/.test(text)) return 'location';
-  if (/코너|각지|대로변|접면|가시성|간판|m\s|양면/.test(text)) return 'scarcity';
-  if (/신축|준공|리모델링|올수리|승강기|주차|층고|테라스|자주식/.test(text)) return 'building';
-  if (/사옥|용적률|증축|토지|평당|개발|전환|활용/.test(text)) return 'value';
+  if (/수익률|월세|임대수익|평균\s*상회|수지|매입\s*단가|가격\s*경쟁력/.test(text)) return 'yield';
+  if (/만실|임차|입주|명도|카페|은행|병원|의원|약국|프랜차이즈|세입자|전세|무상임대/.test(text)) return 'tenant';
+  if (/(?<![지권영광전내이무검방면번통])역|역\s*도보|역세권|상권|배후|접근성|유동|출퇴근/.test(text)) return 'location';
+  if (/코너|각지|대로변|접면|가시성|간판|m\s|양면|정방형|공원/.test(text)) return 'scarcity';
+  if (/신축(?!\s*검토|\s*부지)|준공|리모델링|올수리|승강기|주차|층고|테라스|자주식/.test(text)) return 'building';
+  if (/사옥|용적률|증축|토지|평당|개발|전환|활용|신축/.test(text)) return 'value';
   return DEAL_CARD_POINT_AXES[fallbackIdx % DEAL_CARD_POINT_AXES.length];
 }
 

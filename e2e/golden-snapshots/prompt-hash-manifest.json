@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-31T02:48:38.933Z",
-  "aggregateSha256": "cb84d5055db1548bb04b61028b781526638b6499658a866b588331d893b9bf74",
+  "updatedAt": "2026-12-31T07:56:35.543Z",
+  "aggregateSha256": "bcde6807269d05b99934d35588b994dce60b1e0a98becbc24f5953fb608edc05",
   "files": {
     "src/ai/model-selector.ts": "708f3142c39ea6555df31fb836e194055154b835614892e51e8484568f973e20",
-    "src/ai/prompts/broker-deal-card.ts": "c5ff061fb1ca49a73c909ed6124abb96c730f25d18c7f744f70e08d3d95b9a4b",
+    "src/ai/prompts/broker-deal-card.ts": "7de03832748305dc106e0cd0511008f9f25a7339e98ac26c20e5e1ae2d497a83",
     "src/ai/prompts/buyer-intent.ts": "72bd976d53267104c83a3a1eb808fc310f6a3d1f5bf8914b20a4640f76bb1fcd",
     "src/ai/prompts/campaign-copy.ts": "475936df3255b23b3984d527db5ff7e4b12053f794b203403b62faab08246f8e",
     "src/ai/prompts/deal-curiosity-report.ts": "b4c3d3faf637bed5c09fcacf54442854a04e8f3eb62e6dc2ec9dd7d740160249",

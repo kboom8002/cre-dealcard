@@ -8,6 +8,7 @@
  * Source: docs/10-prompt-contracts.md sections 5-8
  */
 import { DEAL_CARD_HEADLINE_MAX, DEAL_CARD_LINE_MAX } from "@/lib/deal-card/copy-limits";
+import { formatDealCardGoldenFewShotSection } from "@/lib/deal-card/golden-reference-selector";
 
 // ---- Global system base ----
 
@@ -342,17 +343,33 @@ export interface DealCardCopyTf8Spec {
  * 딜카드 장점 슬롯 진입이 금지되는 비장점(약점·경고·저수익·중립 단순제원·번역투·미검증 스펙) 판정기.
  */
 const DEAL_CARD_NON_STRENGTH_WARNING_RE =
-  /(?:저수익|수익률\s*(?:낮|미달|하회|열위|부진)|평균\s*(?:대비\s*)?(?:미달|하회|이하)|재검토|검토\s*필요|주의|유의|리스크|위험|우려|단점|약점|한계|노후화?|협소|부족|불리|공실\s*(?:부담\s*있|다수|과다)|명도\s*난항|위반\s*건축)/i;
+  /(?:저수익|수익률\s*(?:낮|미달|하회|열위|부진)|평균\s*(?:대비\s*)?(?:미달|하회|이하)|재검토|검토\s*필요|주의|유의|리스크(?!\s*(?:없|해소|제로|완화))|위험|우려|단점|약점|한계|노후화?|협소|부족|불리|공실\s*(?:부담\s*있|다수|과다)|명도\s*난항|위반\s*건축(?!물?\s*없))/i;
 
 const DEAL_CARD_NON_BROKER_JARGON_RE =
-  /(?:처분\s*유연성|수요\s*흡수|업사이드|다운사이드|솔루션|모멘텀|시너지|포트폴리오\s*다변화|밸류업|밸류애드|캡익스|인사이트|스토리텔링|배당(?:\s*수익률)?|입지와\s*토지\s*비중|운영과\s*업종\s*구성)/i;
+  /(?:처분\s*유연성|수요\s*흡수|업사이드|다운사이드|솔루션|모멘텀|시너지|포트폴리오\s*다변화|밸류업|밸류애드|캡익스|인사이트|스토리텔링|배당(?:\s*수익률)?|연?\s*순수익률|표면\s*수익률|명목\s*수익률|실수령\s*수익률|캡레이트|cap\s*rate|황금\s*입지|명품\s*입지|놓칠\s*수\s*없는\s*기회|최고의?\s*투자\s*기회|문의\s*(?:쇄도|폭주)|입지와\s*토지\s*비중|운영과\s*업종\s*구성)/i;
 
 const DEAL_CARD_BARE_NEUTRAL_SPEC_RE =
-  /^(?:(?:지하\s*\d+\s*층\s*[·/~-]\s*)?지상\s*\d+\s*층(?:\s*규모|\s*건물|\s*빌딩)?|B\d+\s*[·/~-]\s*\d+F(?:\s*규모|\s*건물|\s*빌딩|\s*근생(?:\s*빌딩)?|\s*근린생활시설|\s*사옥(?:\s*빌딩)?|\s*오피스(?:\s*빌딩)?|\s*업무시설)?|(?:지하\s*\d+\s*층\s*[·/~-]\s*지상\s*\d+\s*층|지상\s*\d+\s*층)(?:\s*[/·,]\s*|\s+)(?:근린생활시설|근생(?:\s*빌딩)?|올근생|사옥(?:\s*빌딩)?|오피스(?:\s*빌딩)?|업무시설|상가|꼬마빌딩|빌딩|건물)|(?:대지|토지|연면적|건축면적)\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡)(?:\s*규모)?|(?:제[123]종전용주거|제[123]종일반주거|준주거|중심상업|일반상업|근린상업|유통상업|전용공업|일반공업|준공업|자연녹지|생산녹지)지역(?:\s*소재|\s*위치|\s*필지)?)$/i;
+  /^(?:(?:19|20)\d0년대\s*(?:사용\s*승인|준공|신축|건물|빌딩|완공)(?:\s*(?:건물|빌딩))?|(?:지하\s*\d+\s*층\s*[·/~-]\s*)?지상\s*\d+\s*층(?:\s*규모|\s*건물|\s*빌딩)?|B\d+\s*[·/~-]\s*\d+F(?:\s*규모|\s*건물|\s*빌딩|\s*근생(?:\s*빌딩)?|\s*근린생활시설|\s*사옥(?:\s*빌딩)?|\s*오피스(?:\s*빌딩)?|\s*업무시설)?|(?:지하\s*\d+\s*층\s*[·/~-]\s*지상\s*\d+\s*층|지상\s*\d+\s*층)(?:\s*[/·,]\s*|\s+)(?:근린생활시설|근생(?:\s*빌딩)?|올근생|사옥(?:\s*빌딩)?|오피스(?:\s*빌딩)?|업무시설|상가|꼬마빌딩|빌딩|건물)|(?:대지|토지|연면적|건축면적)\s*(?:약\s*)?[\d,.]+\s*(?:평|㎡)(?:\s*규모)?|(?:제[123]종전용주거|제[123]종일반주거|준주거|중심상업|일반상업|근린상업|유통상업|전용공업|일반공업|준공업|자연녹지|생산녹지)지역(?:\s*소재|\s*위치|\s*필지)?)$/i;
+
+/** 3대 프론티어 위원회(Claude·ChatGPT·Gemini) 2/3+ 합의 신규 하드게이트 정규식 */
+const DEAL_CARD_CONSENSUS_INTERNAL_CHECK_RE =
+  /(?:만기[·\s]*승계(?:\s*조건)?\s*확인|승계\s*확인\s*필요|설비\s*상태.*(?:살펴|확인)|누수\s*흔적|\(\s*확인\s*중\s*\)|^(?:자세한\s*(?:사항|내용)\s*문의|상세\s*내역\s*(?:문의|별도\s*문의)|문의\s*바람|세부\s*조건\s*확인|자료\s*참조|추후\s*안내|현장\s*답사\s*추천)[.!]?$)/u;
+
+const DEAL_CARD_CONSENSUS_ADJACENT_DUP_RE =
+  /([가-힣]{2,5})[\s·,]+\1|(신축|사옥|근생|빌딩|역세권|코너|대로변)(?:[·,/\s]+(?:증축|리모델링|개발))?\s+\2/u;
+
+const DEAL_CARD_CONSENSUS_UNCONFIRMED_RUMOR_RE =
+  /입점\s*(?:예정|타진|추진|협의|유력)|임차\s*타진|(?:유명|대형)\s*(?:커피|프랜차이즈|브랜드)[^,]{0,12}(?:입점|유치)/u;
+
+const DEAL_CARD_CONSENSUS_UNBANDED_PARKING_5PLUS_RE =
+  /주차\s*(?:총\s*|약\s*)?(?:[5-9]|[1-9]\d{1,2})\s*대(?!\s*이상)/u;
+
+const DEAL_CARD_CONSENSUS_ADMIN_REGION_PREFIX_RE =
+  /^(?:(?:서울시?|[가-힣]{1,5}시)\s+)?(?:[가-힣]{1,6}구\s+)?[가-힣0-9]{1,8}(?:동(?:\d+가)?|[1-9]가|읍|면)\s*(?:인근|일대|소재|위치)[.!]?$|^(?:[가-힣]{2,4}시\s+)?[가-힣]{1,4}구\s+[가-힣0-9]{1,8}(?:동(?:\d+가)?|[1-9]가|읍|면|(?<!역세|도보|생활|통근|직주)권|권역)(?:\s*(?:일대|인근|소재))?(?:\s+(?:[가-힣0-9]{2,6}역\s*도보\s*\d+분|\d+(?:\.\d+)?m\s*대로변|대로변|코너))*\s*(?:근린생활시설|근생\s*빌딩|근생|사옥(?:형|용)?\s*빌딩|업무시설(?:\s*빌딩)?|상업\s*빌딩|빌딩|건물)?$/u;
 
 const CONDITIONAL_FACILITY_GUARDS: ReadonlyArray<{ lineRe: RegExp; contextRe: RegExp }> = [
-  { lineRe: /통창|석재\s*마감|커튼월/, contextRe: /통창|석재|커튼월|유리\s*외관/ },
-  { lineRe: /승강기|엘리베이터|E\/V/i, contextRe: /승강기\s*(?:있음|[1-9]|\d+\s*대|운행|보유)|엘리베이터|hasElevator=true/i },
+  { lineRe: /통창|석재\s*마감|커튼월/, contextRe: /통창|석재|커튼월|유리\s*외관|통유리/ },
+  { lineRe: /승강기|엘리베이터|E\/V/i, contextRe: /승강기\s*(?:있음|[1-9]|\d+\s*대|운행|보유|교체|리모델링|신설|완비)|로비·승강기|화물(?:용)?\s*승강기|엘리베이터|hasElevator=true/i },
   { lineRe: /자주식\s*주차/, contextRe: /자주식/ },
   { lineRe: /주차\s*(?:공간\s*)?확보|주차\s*\d+\s*대/, contextRe: /주차\s*[1-9]|parkingCount=[1-9]/ },
   { lineRe: /리모델링|올수리|대수선/, contextRe: /리모델링|올수리|대수선|remodelingYear/ },
@@ -387,6 +404,11 @@ export function isDisqualifiedDealCardStrength(
   if (DEAL_CARD_NON_STRENGTH_WARNING_RE.test(s)) return true;
   if (DEAL_CARD_NON_BROKER_JARGON_RE.test(s)) return true;
   if (DEAL_CARD_BARE_NEUTRAL_SPEC_RE.test(s)) return true;
+  if (DEAL_CARD_CONSENSUS_INTERNAL_CHECK_RE.test(s)) return true;
+  if (DEAL_CARD_CONSENSUS_ADJACENT_DUP_RE.test(s)) return true;
+  if (DEAL_CARD_CONSENSUS_UNCONFIRMED_RUMOR_RE.test(s)) return true;
+  if (DEAL_CARD_CONSENSUS_UNBANDED_PARKING_5PLUS_RE.test(s)) return true;
+  if (DEAL_CARD_CONSENSUS_ADMIN_REGION_PREFIX_RE.test(s)) return true;
   if (/OO(?:사옥|빌딩|타워|스퀘어|프라자|플라자|빌라|오피스텔)|●●●|\[연락처 비공개\]/.test(s)) {
     return true;
   }
@@ -478,7 +500,7 @@ export const DEAL_CARD_COPY_TF8_SPEC: DealCardCopyTf8Spec = {
     '[임대수익형 예비] "만실 시 연 6%대 기대(조건부)" (yield, recommended=false)',
     '[입지] "신사·잠원역 더블 역세권" (location)',
     '[사옥형] "양천향교·발산역 도보권 더블역세권" (location, recommended=true)',
-    '[사옥형] "전층 단독 사용, 자주식 주차 20대 이상" (building, recommended=true)',
+    '[사옥형] "잔금 시 전 층 명도, 자주식 주차 20대 이상" (building, recommended=true)',
     '[개발형] "준공업지역 정방형 코너, 신축부지" (scarcity, recommended=true)',
   ],
   fewShotBad: [
@@ -738,10 +760,29 @@ export function buildDealCardCopyPrompt(input: DealCardCopyPromptInput): {
     .filter(Boolean)
     .join(" ");
 
+  const dynamicFewShotSection = formatDealCardGoldenFewShotSection({
+    postureTitle: input.postureTitle,
+    region: input.region,
+    use: input.use,
+    priceBand: input.priceBand,
+    facts: input.facts,
+    verifiedPublicFacts: input.verifiedPublicFacts,
+  });
+
+  const userPromptSections = [
+    `[S] Situation:\n${situation}`,
+    `[K] Knowledge (FactBook — ONLY Grounded Source):\n${knowledge}`,
+  ];
+  if (dynamicFewShotSection) {
+    userPromptSections.push(
+      `[R] 동종 포스처·가격대 검증 모범 딜카드 2선 (어감·실익 구조만 참고, 타 매물 고유 역명·수치 복사 절대 금지):\n${dynamicFewShotSection}`,
+    );
+  }
+
   return {
     promptId: DEAL_CARD_COPY_PROMPT_ID,
     systemPrompt: DEAL_CARD_COPY_SYSTEM,
-    userPrompt: `[S] Situation:\n${situation}\n\n[K] Knowledge (FactBook — ONLY Grounded Source):\n${knowledge}`,
+    userPrompt: userPromptSections.join("\n\n"),
     factContext,
   };
 }

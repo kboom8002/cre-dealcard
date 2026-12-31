@@ -177,7 +177,9 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     }
   }
 
-  const remodelMatch = text.match(/(19\d{2}|20\d{2})\s*년\s*(?:올\s*)?(?:리모델링|대수선|올수리)/);
+  const remodelMatch = text.match(
+    /(19\d{2}|20\d{2})\s*년\s*(?:(?:외관|로비(?:[·,/]\s*승강기)?|내외관|내·외관|전면|올)\s*){0,2}(?:리모델링|대수선|올수리)(?!\s*(?:착공|가능|예정|적지|검토|추천|유리|필요|계획|부지))/,
+  );
   if (remodelMatch) {
     const yr = parseInt(remodelMatch[1], 10);
     if (yr >= 1980 && yr <= 2035) {
@@ -187,7 +189,7 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
 
   const stationWalkMatch = text.match(/([가-힣0-9]{2,6}역)\s*(?:초?역세권\s*)?도보\s*(\d{1,2})\s*분/);
   const walkMatch = text.match(/도보\s*(\d{1,2})\s*분/);
-  if (stationWalkMatch && !/(?:지역|권역|구역|영역|광역|전역|내역)$/.test(stationWalkMatch[1])) {
+  if (stationWalkMatch && !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(stationWalkMatch[1])) {
     facts.stationName = stationWalkMatch[1];
   }
   if (walkMatch) {
@@ -254,7 +256,7 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   const floorVacancyMatch = text.match(/([1-9]층(?:\([^)]+\))?\s*공실|일부\s*층?\s*공실)/);
   const hasPartialRental = /(?:임대\s*중|임대중|보증금|월세)/.test(text);
   const lowFloorClinicMatch = text.match(/([1-9]~[1-9]층\s*(?:병의원|의원|약국|병원)[^\n,.]*?(?:월\s*[\d,]+만(?:\s*원)?))/);
-  const upperHandoverMatch = text.match(/([1-9]~[1-9]층[^\n,.]*?잔금\s*시\s*명도)/);
+  const upperHandoverMatch = text.match(/([1-9]\d*\s*~\s*[1-9]\d*층[^\n,.]*?잔금\s*시\s*명도)/);
 
   const textWithoutConditionalOcc = text
     .replace(/만실\s*(?:시|기준|가정|예상|기대|전망|달성\s*시)/g, " ")
@@ -292,8 +294,12 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   const withoutPhones = text
     .replace(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/g, "")
     .replace(/\d{2,3}-\d{3,4}-\d{4}/g, "")
-    // 미확정 브랜드 입점·임차 타진 루머 행("1층 스타벅스 입점 협의 중" 등)은 블라인드 대체어로 둔갑해 실제 강점을 밀어내지 않도록 선행 제거
-    .replace(/^.*(?:입점|임차)\s*(?:협의\s*중|추진\s*중|타진\s*중).*$/gm, "");
+    // 미확정 브랜드 입점·임차 타진 루머 절만 절 단위로 제거(단일 줄 메모 전체 삭제 방지)
+    .replace(
+      /(?:^|[,;\n]|\s+\/\s+)\s*[^,;\n/]*(?:입점|임차)(?:[·/]\s*(?:입점|임차))?\s*(?:협의\s*중|추진\s*중|타진\s*중)(?:\([^)]*\))?[^,;\n]*/g,
+      "",
+    )
+    .replace(/^[\s,;/]+/, "");
   const cleanedSummary = cleanBlindPoints([withoutPhones])[0]
     ?.replace(/\s+/g, " ")
     .trim()
@@ -392,9 +398,9 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
   const multiStationCountMatch = text.match(/도보권\s*(?:지하철\s*|전철\s*)?(\d+)\s*개(?:\s*역|\s*노선)?/);
   const stationTokens = Array.from(text.matchAll(/([가-힣0-9]{2,6}역)/g))
     .map((m) => m[1])
-    .filter((s) => !/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(s));
+    .filter((s) => !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(s));
   const uniqueStations = [...new Set(stationTokens)];
-  if (multiStationRaw && !/(?:지역|권역|구역|영역|광역|전역|내역)$/.test(multiStationRaw[2])) {
+  if (multiStationRaw && !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(multiStationRaw[2])) {
     const s1 = multiStationRaw[1].endsWith("역") ? multiStationRaw[1].slice(0, -1) : multiStationRaw[1];
     facts.multiStationHint = `${s1}·${multiStationRaw[2]} 더블역세권`;
   } else if (uniqueStations.length >= 2) {
@@ -427,11 +433,35 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
       : "합리적 매입 단가·가격 경쟁력";
   }
 
-  // 건물 상태·컨디션 힌트
-  if (/(?:관리\s*상태\s*양호|양호한\s*관리\s*상태|컨디션\s*양호|양호한\s*컨디션|내외관\s*(?:깔끔|양호)|신축급|준신축|올\s*리모델링|전면\s*리모델링)/.test(text)) {
-    if (/올\s*리모델링|전면\s*리모델링/.test(text)) {
-      facts.buildingConditionHint = "전면 리모델링 완료, 깔끔한 컨디션";
-    } else if (/신축급|준신축/.test(text)) {
+  // 건물 상태·컨디션 힌트 ("매수 즉시 전면 리모델링 착공/가능/적지" 등 미래 계획 문맥은 완료로 오독하지 않도록 선행 제거, 외관/로비 부분 공사는 범위 보존)
+  const textWithoutPlannedRemodel = text.replace(
+    /(?:올\s*|전면\s*|외관\s*|로비(?:·승강기)?\s*|대수선\s*)?리모델링\s*(?:착공|가능|예정|적지|검토|추천|유리|필요|계획|부지)/g,
+    " ",
+  );
+  const remodelDecadePrefix = facts.remodelingYear
+    ? `${Math.floor(facts.remodelingYear / 10) * 10}년대 `
+    : "";
+  if (
+    /(?:관리\s*상태\s*양호|양호한\s*관리\s*상태|컨디션\s*양호|양호한\s*컨디션|내외관\s*(?:깔끔|양호|컨디션\s*우수)|신축급|준신축|외관\s*(?:전면\s*)?리모델링|로비(?:[·,/]\s*승강기)?\s*(?:전면\s*)?리모델링|올\s*리모델링|전면\s*리모델링)/.test(
+      textWithoutPlannedRemodel,
+    )
+  ) {
+    if (
+      /외관\s*(?:전면\s*)?리모델링/.test(textWithoutPlannedRemodel) &&
+      !/내·?외관\s*(?:전면\s*)?리모델링/.test(textWithoutPlannedRemodel)
+    ) {
+      facts.buildingConditionHint = remodelDecadePrefix
+        ? `${remodelDecadePrefix}외관 리모델링 완료`
+        : "외관 리모델링 완료, 깔끔한 외관";
+    } else if (/로비(?:[·,/]\s*승강기)?\s*(?:전면\s*)?리모델링/.test(textWithoutPlannedRemodel)) {
+      facts.buildingConditionHint = remodelDecadePrefix
+        ? `${remodelDecadePrefix}로비·승강기 리모델링`
+        : "로비·승강기 리모델링 완료";
+    } else if (/올\s*리모델링|전면\s*리모델링|내·?외관\s*리모델링/.test(textWithoutPlannedRemodel)) {
+      facts.buildingConditionHint = remodelDecadePrefix
+        ? `${remodelDecadePrefix}전면 리모델링 완료`
+        : "전면 리모델링 완료, 깔끔한 컨디션";
+    } else if (/신축급|준신축/.test(textWithoutPlannedRemodel)) {
       facts.buildingConditionHint = "신축급 외관·관리 상태 양호";
     } else {
       facts.buildingConditionHint = "건물 내·외관 관리 상태 양호";
@@ -778,7 +808,7 @@ export function sumMemoMonthlyRentManwon(memoText: string): {
     // 패턴 A: '보 3,000 / 월 650' 또는 '보증금 1억 월세 650만' 또는 '월세 480만'
     const rentMatches = Array.from(
       seg.matchAll(
-        /(?:계약\s*월세|월\s*임대료|월세|(?<=보[\d,.\s억천만약]+\/\s*)월|(?<=\s|^)월(?=\s*(?:약\s*|대략\s*)?\d[\d,.]*\s*(?:억|천|만)))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
+        /(?:계약\s*월세|월\s*임대료|월세|(?<=보[\d,.\s억천만약]+\/\s*)월|(?<=[\s([·,/]|^)월(?=\s*(?:약\s*|대략\s*)?\d[\d,.]*\s*(?:억|천|만)))\s*[:：]?\s*(?:약\s*|대략\s*)?(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만)?)(?!\s*(?:평|㎡|층|호|대|%))(?:\s*원)?/g,
       ),
     );
     for (const rm of rentMatches) {
@@ -1389,8 +1419,12 @@ export function parseMemoIntoCard4(
     )
     .replace(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/g, "")
     .replace(/\d{2,3}-\d{3,4}-\d{4}/g, "")
-    // 미확정 브랜드 입점·임차 타진 루머 행("1층 스타벅스 입점 협의 중" 등)은 블라인드 대체어로 둔갑해 실제 강점을 밀어내지 않도록 선행 제거
-    .replace(/^.*(?:입점|임차)\s*(?:협의\s*중|추진\s*중|타진\s*중).*$/gm, "");
+    // 미확정 브랜드 입점·임차 타진 루머 절만 절 단위로 선행 제거(단일 줄 메모 전체 삭제 방지)
+    .replace(
+      /(?:^|[,;\n]|\s+\/\s+)\s*[^,;\n/]*(?:입점|임차)(?:[·/]\s*(?:입점|임차))?\s*(?:협의\s*중|추진\s*중|타진\s*중)(?:\([^)]*\))?[^,;\n]*/g,
+      "",
+    )
+    .replace(/^[\s,;/]+/, "");
 
   // 다필지 지번 쉼표 및 건물명을 선행 마스킹한 뒤 괄호 깊이 0에서만 절 분할
   const pairedDepositRentForSplit = sanitizedForClauses.replace(
@@ -1551,7 +1585,7 @@ export function parseMemoIntoCard4(
     );
   }
   // 3) 지하철역 도보 시간(분) 및 주차 대수가 뒤쪽 절(break 이후)에 있어도 누락되지 않도록 우선 보존
-  if (stationWalkInMemo && !/(?:지역|권역|구역|영역|광역|전역|내역)$/.test(stationWalkInMemo[1])) {
+  if (stationWalkInMemo && !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역)$/.test(stationWalkInMemo[1])) {
     const walkLine =
       parkingInMemo && posture === "owner_occupied"
         ? bandPublicSpecClauseForBlindCard(
@@ -1581,10 +1615,20 @@ export function parseMemoIntoCard4(
       candidatePoints.push(repairedPark);
     }
   }
-  // 3b) 사옥형(owner_occupied) 전층 규모 이점: 단순 주소 헤더 대신 '지하 N층~지상 M층 전층 단독 사용' 실익을 핵심 장점으로 보존
+  // 3b) 사옥형(owner_occupied) 전층 규모 이점: 저층 임대+상층 명도 같은 부분 명도 건물은 '전층 단독 사용'으로 과잉 일반화하지 않음
   if (posture === "owner_occupied") {
+    const partialHandoverMatch = text.match(/([2-9]\s*~\s*\d+층)\s*잔금\s*시\s*(?:명도|인도)/);
+    const hasLowFloorTenant = /[1-9]\s*~\s*[1-9]층[^\n,]*(?:시중은행|은행|메디컬|병의원|의원|임차|임대)/.test(text);
     const fullScaleMatch = text.match(/지하\s*(\d+)\s*층\s*[~/·-]\s*지상\s*(\d+)\s*층/);
-    if (fullScaleMatch) {
+    if (partialHandoverMatch && hasLowFloorTenant) {
+      const hybridLine = repairDealCardLine(
+        `${partialHandoverMatch[1].replace(/\s+/g, "")} 잔금 시 명도, 사옥·임대 병행`,
+        { max: DEAL_CARD_ONE_LINE_POINT_MAX },
+      );
+      if (hybridLine && !candidatePoints.includes(hybridLine)) {
+        candidatePoints.push(hybridLine);
+      }
+    } else if (fullScaleMatch && !hasLowFloorTenant) {
       const scaleAdvantage = repairDealCardLine(
         `지하 ${fullScaleMatch[1]}층~지상 ${fullScaleMatch[2]}층 전층 단독 사용`,
         { max: DEAL_CARD_ONE_LINE_POINT_MAX },
@@ -1690,6 +1734,11 @@ export function parseMemoIntoCard4(
     const cleaned = rawCleaned
       .replace(/플렛폼시티/g, "플랫폼시티")
       .replace(/(?:대형\s*프랜차이즈|유명\s*브랜드|우량\s*임차인|프랜차이즈)\s*등\s+/g, "")
+      // 이미 칩에 노출된 선행 행정구역 헤더('마포구 서교동 일대 ', '영등포구 당산권역 ')를 박리해 알맹이 강점만 남김
+      .replace(
+        /^(?:서울(?:특별시|시)?\s+|경기(?:도)?\s+|[가-힣]{2,5}시\s+)?[가-힣]{1,5}구\s+[가-힣0-9]{1,8}(?:동(?:\d+가)?|\d+가|읍|면|권역?)\s*(?:일대|인근|소재)?\s+/,
+        "",
+      )
       .replace(/^1층\s+(?=[가-힣]+·[가-힣]+·[가-힣]+)/, "")
       .replace(/\s+/g, " ")
       .trim();
@@ -1702,7 +1751,7 @@ export function parseMemoIntoCard4(
       /^(?:서울|경기|인천|부산|대구|광주|대전|울산|세종|[가-힣]{2,6}(?:시|도|구|군|동|읍|면)).*(?:매각|매매가|매매\s*희망가|매각\s*희망가|희망가|매가)\s*[\d,.]+\s*(?:억|조)/.test(
         cleaned
       ) ||
-      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가))+(?:\s*인근)?(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|도심|중심|프라임|대형|중소형|수익\s*개선형|임대\s*재구성|리모델링|밸류애드|신축부지|개발부지|근린생활시설|근생빌딩|근생|(?:업무|상업|사옥|임대|근생|수익)(?:용|형|수익형)?\s*(?:빌딩|건물)|업무시설|오피스빌딩|오피스|사옥|빌딩|건물|매각|매매|\([^)]*\)))*$/.test(
+      /^(?:서울(?:특별시|시)?|경기(?:도)?|인천(?:광역시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|[가-힣]{2,6}(?:시|도|구|군))(?:\s+[가-힣0-9]{2,8}(?:구|군|시|동(?:\d+가)?|읍|면|리|\d+가|권역?))+(?:\s*(?:인근|일대|소재))?(?:\s*(?:외\s*\d*\s*필지|다필지|\d+필지|[가-힣0-9]{2,8}역|코너|역세권|도보권|도심|중심|프라임|대형|중소형|수익\s*개선형|임대\s*재구성|리모델링|밸류애드|신축부지|개발부지|근린생활시설|근생빌딩|근생|(?:업무|상업|사옥|임대|근생|수익)(?:용|형|수익형)?\s*(?:빌딩|건물)|업무시설|오피스빌딩|오피스|사옥|빌딩|건물|매각|매매|\([^)]*\)))*$/.test(
         cleaned
       )
     ) {
@@ -1716,7 +1765,7 @@ export function parseMemoIntoCard4(
       !repaired.includes("OO-OO") &&
       !repaired.includes("OO번지") &&
       !isDisqualifiedDealCardStrength(repaired, sanitizedForClauses) &&
-      !/^(?:근생\s*꼬마빌딩|근린생활시설|근생빌딩|꼬마빌딩|사옥형\s*빌딩|(?:상업용|업무용|사옥형|임대형|수익형|근생)\s*빌딩(?:\s*\([^)]*빌딩\))?)$/.test(repaired) &&
+      !/^(?:근생\s*꼬마빌딩|근린생활시설|근생\s*빌딩|상업\s*빌딩|업무시설(?:\s*빌딩)?|꼬마빌딩|사옥(?:형|용)?\s*빌딩|(?:상업용|업무용|사옥형|사옥용|임대형|수익형|근생)\s*빌딩(?:\s*\([^)]*빌딩\))?)$/.test(repaired) &&
       !/^(?:약\s*)?[\d,.]+\s*(?:㎡|m2|평)(?:\s*\([^)]*\))?$/i.test(repaired) &&
       !/^(?:사용승인일?\s*[:：]?\s*)?\d{4}[./-]\d{1,2}[./-]\d{1,2}$/.test(repaired) &&
       !/^승강기\s*(?:[:：]?\s*)?없음(?:\s*\(0대\))?$/.test(repaired) &&
@@ -1760,6 +1809,25 @@ export function parseMemoIntoCard4(
     return scoreFallbackCandidate(b, ib) - scoreFallbackCandidate(a, ia);
   });
 
+  // 의미 클러스터 중복 제거('더블역세권' vs '지하철 2개역', '도시개발 수혜' 이중 노출 방지)
+  const seenSemanticClusters = new Set<string>();
+  const dedupedCandidatePoints: string[] = [];
+  for (const pt of candidatePoints) {
+    if (/^(?:19|20)\d0년대\s*(?:준공|신축|건물|빌딩|완공|사용승인)$/.test(pt.trim())) {
+      continue;
+    }
+    const clusters: string[] = [];
+    if (/더블\s*역세권|지하철\s*[2-9]개/.test(pt)) clusters.push("double_station");
+    if (/(?:도시\s*개발|플랫폼시티|신도시급?|GTX)[^\n]*수혜|수혜\s*(?:지역|권역)/.test(pt)) clusters.push("dev_catalyst");
+    const walkSt = pt.match(/^([가-힣0-9]{2,6}역)\s*도보\s*(\d{1,2})분\s*(?:역세권|(?:근생|상업|사옥용?|업무용?|오피스)?\s*(?:빌딩|건물|신축부지))?$/);
+    if (walkSt) clusters.push(`station_walk_only:${walkSt[1]}`);
+    if (clusters.some((c) => seenSemanticClusters.has(c))) continue;
+    for (const c of clusters) seenSemanticClusters.add(c);
+    dedupedCandidatePoints.push(pt);
+  }
+  candidatePoints.length = 0;
+  candidatePoints.push(...dedupedCandidatePoints);
+
   const pendingAreaMode = area === "면적 확인 중";
   const priceFallbackLine = "현장 여건 및 매입 조건 안내";
   const fallbackByPosture: Record<DealCardPosture, [string, string, string]> = pendingAreaMode
@@ -1769,8 +1837,8 @@ export function parseMemoIntoCard4(
         value_add: [priceFallbackLine, "면적·용적률 확인 후 안내", "건축물대장·명도 조건 확인 후 제공"],
       }
     : {
-        income: ["역세권 상권 임차 수요 확보", "업종별 임대차 승계 조건 확인", "호실별 임대차 만기·승계 확인"],
-        owner_occupied: ["사옥 활용 가능한 대로변 입지", "임대차·명도 조건 확인 후 안내", "잔금 일정 맞춰 인도 협의"],
+        income: ["역세권 상권 임차 수요 확보", "층별 업종 분산 임차 운영", "기존 임대차 계약 승계 협의"],
+        owner_occupied: ["사옥 활용 가능한 대로변 입지", "단독·부분 사용 범위 조율 가능", "잔금 일정 맞춰 인도 협의"],
         value_add: ["상업·역세권 전면 접도 개발 부지", "리모델링·신축 평면 구성 유리", "기존 건물 명도 일정 협의"],
       };
 

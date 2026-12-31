@@ -135,7 +135,7 @@ export function finalizeDealCardCopyLine(
     line = line.replace(
       /([가-힣0-9]{2,8}역)(?:\s*(?:인근|일대|초?역세권|(도보\s*\d+분)(?:\s*거리)?))?/g,
       (full, stationToken: string, walkToken?: string) => {
-        if (/(?:지역|권역|구역|영역|광역|전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(stationToken)) {
+        if (/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역|이역|무역|검역|방역|면역|번역|통역)$/.test(stationToken)) {
           return full;
         }
         const isStationGroundedInMemo = opts.factContext.includes(stationToken);
@@ -534,6 +534,8 @@ export function selectNonRedundantDealCardPoints<
     const out: string[] = [];
     if (/일반상업지역\s*대로변/.test(s)) out.push('일반상업지역대로변');
     if (/2층\s*(?:공실|신규\s*임대)/.test(s)) out.push('2층공실임대');
+    if (/더블\s*역세권|지하철\s*[2-9]개/.test(s)) out.push('더블역세권클러스터');
+    if (/(?:도시\s*개발|플랫폼시티|신도시급?|GTX)[^\n]*수혜|수혜\s*(?:지역|권역)/.test(s)) out.push('개발호재수혜클러스터');
     return out;
   };
   const endsWithConvenient = (s: string) => /편리\.?$/.test(s.trim());

@@ -35,7 +35,7 @@ const NOUN_ENDING_WHITELIST: readonly string[] = [
   '효과', '결과', '성과', '학과', '외과', '치과',
   '내과', '안과', '피부과', '소아과', '이비인후과', '정신과', '산부인과', '가정의학과', '재활의학과',
   '회의', '합의', '협의', '논의', '주의', '문의', '편의', '심의', '건의',
-  '높이', '길이', '차이', '깊이', '넓이',
+  '높이', '길이', '차이', '깊이', '넓이', '용이', '추이', '전이',
   '최소한', '최대한', '무제한', '유한', '기한', '상한', '하한', '권한',
   '창고', '광고', '최고', '재고', '층고', '신고', '보고',
   '동의', '정의',
@@ -93,6 +93,12 @@ export function endsWithDanglingParticle(text: string | null | undefined): boole
   if (DROP_TAIL_TOKENS.has(last)) return true;
   const chars = Array.from(last);
   if (chars.length === 1) {
+    if (chars[0] === '편') {
+      const prevTok = tokens.length >= 2 ? tokens[tokens.length - 2]! : '';
+      if (/[가-힣](?:은|는|운)$|^(?:큰|긴|먼|싼)$/.test(prevTok)) {
+        return false; // 의존명사 '편' (예: "작은 편", "적은 편", "좋은 편")
+      }
+    }
     return DANGLING_MONO_STEMS.has(chars[0]);
   }
   if (isWhitelistedNoun(last)) return false;
@@ -664,7 +670,7 @@ function extractHeadlineLocationAnchor(region?: string | null, contextText?: str
   if (
     stationMatch &&
     !/^(?:지하철역|전철역)$/.test(stationMatch[1]) &&
-    !/(?:지역|권역|구역|영역|광역|전역|내역|무역|검역|방역|면역|번역|통역)$/.test(stationMatch[1])
+    !/(?:지역|권역|(?<!입)구역|영역|광역|(?<!대)전역|내역|무역|검역|방역|면역|번역|통역)$/.test(stationMatch[1])
   ) {
     const st = stationMatch[1];
     if (cleanReg && /^(?:용인|부천|성남|수원)(?!구)/.test(cleanReg)) {
@@ -889,7 +895,7 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   );
   const filteredFeatures = nonStationFeatures.filter(
     (f) =>
-      !(assetNoun === '신축부지' && f === '신축부지') &&
+      !(assetNoun === '신축부지' && (f === '신축부지' || f === '증축·신축')) &&
       !(assetNoun === '사옥' && (f === '사옥 적합' || f === '사옥')),
   );
   // 역세권 앵커("~역", 단 "~권역" 제외)가 있을 때 '더블역세권'·'도보권'을 역 바로 뒤에 배치하여 어순 꼬임 방지

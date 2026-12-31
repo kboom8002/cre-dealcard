@@ -1,0 +1,4846 @@
+{
+  "schemaVersion": "cre-dealcard-ref-council/1.0",
+  "synthesizedAt": "2026-12-31T07:56:30.694Z",
+  "participatingProviders": [
+    "claude",
+    "chatgpt",
+    "gemini"
+  ],
+  "stats": {
+    "totalReferenceEntries": 49,
+    "seedReferenceCount": 12,
+    "publicWebReferenceCount": 37,
+    "acceptedCandidateLines": 512,
+    "rejectedByHardGateCount": 0,
+    "featureToBenefitPatternCount": 58,
+    "consensusHardRuleCount": 6,
+    "advisoryRuleBacklogCount": 16
+  },
+  "references": [
+    {
+      "refId": "REF-SEED-01",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-01",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "마포구 동교동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 100평 이상 200평 미만",
+      "priceBand": "70억대",
+      "edgeTags": [
+        "park_front_corner",
+        "full_occupancy",
+        "brand_blind_masking"
+      ],
+      "sterileSourceSummary": "마포구 동교동 일대 경의선숲길 공원 전면 코너 근린생활시설, 매매가 77억, 대지 약 41평 연면적 약 129평(지하1층~지상4층), 2019년 준공, 유명 향수 쇼룸·의원·스튜디오 등 전 층 만실 운영 중, 보증금 합계 2억 2,000만원 / 월 임대료 합계 1,817만원(공원 산책로와 지하1층 직결 출입)",
+      "goldHeadline": "경의선숲길 전면 코너 올근생 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "공원 산책로와 지하 1층 직결 출입 구조",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "지하층을 1층급 리테일 매장으로 임대할 수 있어 평당 임대료 단가와 임차 선호도를 동시에 끌어올리는 핵심 희소성입니다."
+        },
+        {
+          "text": "향수 쇼룸·의원·스튜디오 전 층 만실",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "브랜드 상호 노출 없이도 공실 없는 검증된 상권력과 우량 객단가 업종 구성을 즉시 입증합니다."
+        },
+        {
+          "text": "전 층 계약 월세 합계 1,800만원대",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "3% 미만 저수익률(%) 노출을 피하면서도 매월 유입되는 확정 현금흐름 규모를 매수자에게 명확히 제시합니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "2010년대 준공된 공원 직면 코너 필지",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "보증금 합계 2억대 임대차 계약 승계",
+          "axis": "value",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "동교동 숲길 메인 동선 전면 가시성",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "공원 산책로와 지하 1층 출입구 직결",
+          "axis": "building",
+          "provenance": "memo",
+          "benefitNote": "지하 임차 공간에 길에서 바로 드나드는 동선이 있다."
+        },
+        {
+          "text": "쇼룸·의원·스튜디오 등 전 층 만실",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "임차 업종의 구성과 공실 여부를 함께 판단할 수 있다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "현행 실투자 수익률 연 2.9% 운영 중",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "핵심 상권 코너 매물에 3.5% 미만 저수익 숫자를 적시하면 자본이득형 매수자까지 첫 화면에서 이탈합니다."
+        },
+        {
+          "badText": "2010년대 준공",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "실익 연결 없는 8자짜리 단순 연식 조각은 카톡 딜카드 귀중한 3줄 슬롯 낭비입니다."
+        },
+        {
+          "badText": "유명 니치향수 브랜드 플래그십 입점 성업",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "경의선숲길 코너와 특정 업종 단서가 결합되면 로드뷰로 즉시 특정 건물이 역추적되어 중개 사고로 이어집니다."
+        },
+        {
+          "badText": "총수익률 2.83%",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "수익률 기준 미달이며 총수익률은 산식 표에 한정한다."
+        },
+        {
+          "badText": "유명 향수 브랜드 쇼룸이 입점한 빌딩",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "업종만 써도 충분합니다. \"유명 향수\"까지 쓰면 검색 한 번으로 건물이 특정됩니다."
+        },
+        {
+          "badText": "월세 1,817만원, 연 2.9% 수익",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "정밀 월세 노출이면서 3.5% 미만 수치입니다. 이 매물은 수익률이 아니라 자리로 파는 물건입니다."
+        }
+      ],
+      "expertRationale": "[gemini] 연 2.9%대 저수익 수치는 철저히 숨기고, 경의선숲길 매수자가 프리미엄을 지불하는 진짜 이유인 '산책로-지하 1층 직결 동선(1층화 효과)'과 '쇼룸·의원 만실 업종력'을 전면에 배치했습니다. / [chatgpt] 공원 전면이라는 입지가 지하 출입 동선에 어떤 차이를 만드는지가 핵심이다. 임차 상호를 업종으로 낮추고 만실과 월세 규모를 분리했다. / [claude] 계산되는 수익률이 3.5% 미만이라 월세 구간도 장점에 넣지 않았습니다. 공원 앞 코너라는 희소성을 제목에 두고, 지하 직결 출입을 1번 장점으로 올려 \"왜 이 가격인가\"에 자리로 답합니다.",
+      "contributedBy": [
+        "gemini",
+        "chatgpt",
+        "claude"
+      ],
+      "rubricScore100": 96
+    },
+    {
+      "refId": "REF-SEED-02",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-02",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "마포구 서교동",
+      "use": "근린생활시설",
+      "areaBand": "토지 50평 이상 100평 미만",
+      "priceBand": "60억대",
+      "edgeTags": [
+        "partial_vacancy",
+        "lease_up_or_self_use"
+      ],
+      "sterileSourceSummary": "마포구 서교동 일대 합정역 도보 5분 근생빌딩, 매매가 68억, 대지 약 65평 연면적 약 175평(지상 1~3층), 2015년 준공, 1층 베이커리 카페(월세 750만원)·3층 디자인사무소(월세 320만원) 임대 중, 2층 현재 공실로 즉시 자가 입주 또는 신규 임대 재구성 가능",
+      "goldHeadline": "합정역 도보 5분 자가사용 겸용 근생",
+      "goldTop3Points": [
+        {
+          "text": "2층 공실, 즉시 사옥 입주·임대 가능",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "공실을 약점이 아닌 '명도 대기 없는 즉시 자가 입주 또는 신규 임대료 세팅 기회'로 전환해 실수요와 밸류애드 수요를 동시에 잡습니다."
+        },
+        {
+          "text": "1·3층 현행 계약 월세 1,000만원대",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "1개 층이 비어 있음에도 이미 월 1,000만원대 하방 현금흐름이 대출 이자를 방어해 준다는 안정감을 줍니다."
+        },
+        {
+          "text": "1층 베이커리 카페·3층 사무소 성업",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "건물 첫인상을 좌우하는 1층 식음료 매장과 상층부 오피스가 이미 자리 잡아 추가 임차인 유치에 유리함을 보여줍니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "2010년대 준공된 지상 1~3층 근생 구조",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "2층 신규 임대 시 추가 월세 창출 여력",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "서교동 합정역세권 상권 배후 임차 수요",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "빈 2층은 직접 쓰거나 새로 임대",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "공실을 숨기지 않고 매수자가 고를 수 있는 선택지로 바꿉니다."
+        },
+        {
+          "text": "1·3층 월 임대료 1,000만원대 승계",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "어느 층에서 나오는 임대료인지 밝혀 전 층 만실로 오해할 여지를 없앱니다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "마포구 서교동 일대 합정역 도보 5분 근생빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "제목과 썸네일 칩(서교동·근생)에 이미 있는 정보를 문장 첫 줄 그대로 복붙한 전형적인 파서 실패 패턴입니다."
+        },
+        {
+          "badText": "2층 공실 해소로 밸류업 업사이드 기대",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "'밸류업·업사이드' 같은 컨설팅 번역투 조어는 한국 빌딩 중개 현장에서 AI 생성 티가 나 즉시 삭제됩니다."
+        },
+        {
+          "badText": "전 층 만실 운영 중인 근생빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "2층이 비어 있습니다. 현장에서 바로 들통나고 중개인 신뢰가 무너집니다."
+        },
+        {
+          "badText": "밸류업 업사이드를 확보한 투자처",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "현업 중개인이 카톡에서 쓰지 않는 말이고, 무엇이 좋은지 남지 않습니다."
+        },
+        {
+          "badText": "전 층 임대 중인 만실 근생",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "비어 있는 2층을 현재 임대에 포함했다."
+        },
+        {
+          "badText": "신규 임차인 계약 완료",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "신규 임대가 가능한 상태에 그친다."
+        }
+      ],
+      "expertRationale": "[gemini] 베이스라인 제목의 '일부 공실 근생'이라는 부정적 어감을 '자가사용 겸용 근생'으로 리프레이밍하고, 1·3층 기확보 월세(1,000만원대)와 2층 즉시 활용성을 명확히 분리해 제시했습니다. / [claude] 부분 공실은 약점이 아니라 \"한 층은 내가 쓰고 나머지는 임대료를 받는\" 구조로 읽혀야 팔립니다. 제목에서 실입주 겸 임대라는 성격을 먼저 정하고, 장점 1·2가 빈 층과 임대 층을 나눠 설명합니다. / [chatgpt] 2층을 직접 쓰면서 다른 두 층에서 월세를 받는 구조다. 계약 합산 근거가 연결되면 월세 문구를 1·3층 월세 합계 1,000만원대로 교체한다. 개발형 분류만으로 일반 임대료를 숨기지 않는다.",
+      "contributedBy": [
+        "gemini",
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 83
+    },
+    {
+      "refId": "REF-SEED-03",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-03",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "원미구 심곡동",
+      "use": "근린생활시설",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "50억대",
+      "edgeTags": [
+        "full_vacant_handover",
+        "zero_rent_remodel"
+      ],
+      "sterileSourceSummary": "부천시 원미구 심곡동 일대 심곡역 도보 4분 일반상업지역 상업빌딩, 매매가 52억, 대지 약 115평 연면적 약 339평(지상 1~3층), 2002년 준공, 현재 전 층 명도 완료 상태(보증금 0원·월세 0원), 매수 즉시 전면 리모델링 착공 또는 메디컬·통사옥 직접 입주 가능",
+      "goldHeadline": "심곡역 도보 4분 전층 명도 완료 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "잔금 후 바로 리모델링 착공 가능",
+          "axis": "building",
+          "provenance": "memo",
+          "benefitNote": "명도 협상에 걸리는 몇 달을 아낀다는 뜻입니다. 매수자가 가장 크게 반응하는 시간 이득입니다."
+        },
+        {
+          "text": "메디컬 또는 단독 사옥으로 직접 입주",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "병원 개원과 사옥 이전, 두 부류의 매수자가 각자 자기 이야기로 읽습니다."
+        },
+        {
+          "text": "업종 선택 폭 넓은 일반상업지역",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "용도지역 이름을 \"들일 수 있는 업종이 많다\"는 쓸모로 풀었습니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "임차인 명도 협상 없이 인수하는 건물",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "리모델링 뒤 임대 조건 새로 정하는 건물",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "기존 임대차 없이 층 구성 새로 계획",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "전 층 명도 완료, 매수 즉시 착공 가능",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "상업용 빌딩 리모델링·사옥 매수자의 최대 골칫거리인 임차인 명도 비용과 시간 지연을 0으로 만든 결정적 트리거입니다."
+        },
+        {
+          "text": "메디컬 개원·법인 통사옥 직접 입주",
+          "axis": "building",
+          "provenance": "memo",
+          "benefitNote": "50억대 예산으로 개원 부지를 찾는 의사나 단독 사옥을 찾는 법인 대표에게 구체적 활용 그림을 즉시 각인시킵니다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "전면 리모델링 완료, 깔끔한 컨디션",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "현행 베이스라인이 실제로 낸 문구입니다. 원문은 \"매수 후 착공 가능\"이므로 하지 않은 공사를 했다고 쓴 허위입니다."
+        },
+        {
+          "badText": "현재 월세 0원, 수익률 산출 대기",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "비워 둔 것이 강점인 매물을 스스로 깎아내립니다."
+        },
+        {
+          "badText": "지상 3층 규모 상업빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "층수만 있고 매수자가 할 수 있는 일이 없습니다."
+        },
+        {
+          "badText": "현재 보증금 0원·월세 0원 공실 상태",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "명도 완료의 전략적 가치를 '월세 0원'이라는 무수익 경고문처럼 표현하면 매수 문의가 끊깁니다."
+        },
+        {
+          "badText": "전면 리모델링 완료",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "완료된 것은 명도이며 공사는 착공 가능한 단계다."
+        },
+        {
+          "badText": "총수익률 0%",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "인도 후 실사용이 핵심인 빈 건물이다."
+        }
+      ],
+      "expertRationale": "[claude] 이 매물이 파는 것은 시간입니다. 명도 완료를 제목에, 착공·입주 가능을 장점 1·2에 두어 \"사면 바로 시작할 수 있다\"를 완성합니다. / [gemini] 현행 베이스라인이 '리모델링 착공 가능'을 '전면 리모델링 완료'로 잘못 추출해 상호 모순된 두 줄을 내보낸 시제 왜곡을 바로잡고, 일반상업지역 전 층 명도 완료의 즉시 착공·개원 실익에 집중했습니다. / [chatgpt] 명도 완료와 공사 가능을 서로 다른 사건으로 검증한다. 심곡역은 익명 시드의 입력 명칭으로만 보존하며 실제 역이나 의료 인허가로 검증하지 않았다.",
+      "contributedBy": [
+        "claude",
+        "gemini",
+        "chatgpt"
+      ],
+      "rubricScore100": 88
+    },
+    {
+      "refId": "REF-SEED-04",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-04",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "서초구 서초동",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 500평 이상 600평 미만",
+      "priceBand": "200억대",
+      "edgeTags": [
+        "closing_handover_tense",
+        "self_parking_hq"
+      ],
+      "sterileSourceSummary": "서초구 서초동 일대 양재역 도보 6분 사옥용 빌딩, 매매가 230억, 대지 약 155평 연면적 약 560평(지하1층~지상4층), 2018년 준공, 기존 소유법인 이전 확정으로 잔금 시 전 층 명도 예정, 자주식 주차 14대, 승강기 운행, 내외관 컨디션 우수",
+      "goldHeadline": "양재역 도보 6분, 서초동 단독 사옥",
+      "goldTop3Points": [
+        {
+          "text": "잔금 시 전 층 명도 예정",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "본사 이전 시점을 계약 조건에 맞춰 잡을 수 있다."
+        },
+        {
+          "text": "사옥 내 자주식 주차 10대 이상",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "임직원과 방문 차량의 주차 방식을 판단할 수 있다."
+        },
+        {
+          "text": "연면적 500평대 전 층 통합 사용 검토",
+          "axis": "value",
+          "provenance": "derived_band",
+          "benefitNote": "여러 부서를 한 건물에 배치할 규모인지 가늠할 수 있다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "층간 이동을 위한 승강기 운행",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "잔금에 맞춰 건물 전체 인도 예정",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "내외관 상태 양호, 자주식 주차 가능",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "소유법인 이전 확정, 잔금 시 전 층 명도",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "강남·서초권에서 가장 귀한 '전 층 일괄 인도'가 확정되어 사옥 이전 일정을 오차 없이 맞출 수 있음을 보장합니다."
+        },
+        {
+          "text": "자주식 주차 10대 이상·승강기 운행",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "200억대 서초권 사옥 매수 법인이 현장 답사 전 1순위로 묻는 자주식 주차 대수와 승강기 유무를 한 줄에 해결합니다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "전 층 명도 완료, 즉시 입주",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "소유 법인의 이전 확정이 인도 완료를 의미하지 않는다."
+        },
+        {
+          "badText": "자주식 주차 14대",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "규모를 하한 구간으로 바꿔야 한다."
+        },
+        {
+          "badText": "전 층 명도 완료되어 즉시 입주 가능",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "원문은 '잔금 시 전 층 명도 예정'이므로 현재 완료된 것처럼 앞당겨 쓰면 계약 조건 분쟁이 발생합니다."
+        },
+        {
+          "badText": "자주식 주차 정확히 14대 확보",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "5대 이상 정밀 주차대수(14대)와 준공연도가 노출되면 건축물대장 대조로 지번이 즉시 특정됩니다."
+        },
+        {
+          "badText": "자주식 주차 14대 완비",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "5대 이상은 구간으로 써야 합니다. 정확한 대수는 건축물대장 역추적의 단서가 됩니다."
+        },
+        {
+          "badText": "사옥 활용 우수, 접근성 편리",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "어느 건물에나 붙는 말이라 읽고 나서 남는 정보가 없습니다."
+        }
+      ],
+      "expertRationale": "[chatgpt] 사옥 이전의 첫 질문은 언제 건물을 비워 주느냐다. 명도 예정과 시설 현황을 구별하고 연면적을 전용면적으로 바꾸지 않는다. / [gemini] 제목에는 '양재역 도보 6분 + 자주식 주차'를 걸어 장점 줄과의 '전층 명도' 동어반복을 피하고, 장점 1번에서 '소유법인 이전 확정, 잔금 시 전 층 명도'로 시제 정확성과 신뢰도를 확보했습니다. / [claude] 사옥 매수자는 언제 들어가는지, 차를 댈 수 있는지, 공사비가 얼마나 드는지를 순서대로 묻습니다. 장점 3줄을 그 질문 순서에 맞췄습니다.",
+      "contributedBy": [
+        "chatgpt",
+        "gemini",
+        "claude"
+      ],
+      "rubricScore100": 88
+    },
+    {
+      "refId": "REF-SEED-05",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-05",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "마포구 대흥동",
+      "use": "신축부지",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "70억대",
+      "edgeTags": [
+        "dev_site_no_temp_rent",
+        "commercial_zoning_corner"
+      ],
+      "sterileSourceSummary": "마포구 대흥동 일대 이대역 도보 4분 일반상업지역 신축부지 매각, 매매가 78억, 대지 약 110평(구옥 연면적 약 124평, 1991년 준공), 정방형 양면 도로 코너, 용적률 600% 이하 신축 검토 유리, 기존 구옥 단기 상가 월세 합계 440만원(6개월 내 전원 명도 특약 협의), 대지 평당 약 7,090만원 선",
+      "goldHeadline": "이대역 도보 4분, 일반상업지 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "용적률 600% 이하로 신축 검토",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "제시된 계획의 상한과 검토 단계를 함께 보존한다."
+        },
+        {
+          "text": "양면 도로에 접한 정방형 코너",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "건물 배치와 출입 동선을 검토할 근거가 된다."
+        },
+        {
+          "text": "6개월 내 전원 명도 특약 협의 중",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "사업 착수에 영향을 주는 조건이 아직 협의 중임을 알린다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "두 도로가 만나는 정방형 필지",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "정방형 대지에 신축 배치 검토",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "기존 상가 명도 기한은 특약으로 협의",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "용적률 600% 이하 신축, 연면적 확대 여지",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "구옥이 대지에 비해 작게 지어진 상태라, 새로 지으면 면적이 크게 는다는 점이 핵심입니다."
+        },
+        {
+          "text": "설계 손실 적은 정방형 양면 코너",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "땅 모양을 \"버리는 면적이 적다\"는 사업성 언어로 바꿨습니다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "구옥 월세 400만원대",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "명도 협의 중인 단기 월세는 신축사업의 지속 수입이 아니다."
+        },
+        {
+          "badText": "용적률 600% 신축 허가 완료",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "검토 수치가 인허가 결과로 바뀌었다."
+        },
+        {
+          "badText": "기존 상가 월세 400만원대 임대 중",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "철거할 건물의 임시 월세입니다. 매수자가 매매가로 나눠 보고 0%대 수익 물건으로 오해합니다."
+        },
+        {
+          "badText": "대지 평당 7천만원대 상업지",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 카드에서는 평당가 노출이 금지입니다. 가격 협상 카드를 먼저 내놓는 셈이기도 합니다."
+        },
+        {
+          "badText": "이대역 도보 4분 코너 증축·신축 신축부지",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "현행 제목입니다. 증축·신축·신축부지가 겹쳐 사람이 쓴 문장으로 보이지 않습니다."
+        },
+        {
+          "badText": "구옥 상가 월세 400만원대·평당 7천만원대",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지에서 철거 전 단기 임시 월세(400만원대)나 대지 평당가를 노출하면 연 0.6% 저수익 건물로 오인시키고 헌법·TF8 원칙을 위반합니다."
+        }
+      ],
+      "expertRationale": "[chatgpt] 토지 모양과 계획 범위를 먼저 묶고 명도 특약을 별도 줄에 남긴다. 기존 월세와 대지 평당가는 후보에서 전부 제외한다. / [claude] 신축부지 매수자는 얼마나 지을 수 있는지, 땅 모양이 어떤지, 언제 비는지를 봅니다. 제목은 입지와 용도지역만 맡고 코너는 장점 2로 내려 중복을 없앴습니다. / [gemini] 신축부지 금기 사항인 임시 월세(440만원)와 대지 평당가를 완벽히 차단하고, 디벨로퍼가 즉시 건축 개요를 그려볼 수 있는 '일반상업 용적률 600% + 정방형 양면 코너 + 6개월 명도 특약' 3박자로 구성했습니다.",
+      "contributedBy": [
+        "chatgpt",
+        "claude",
+        "gemini"
+      ],
+      "rubricScore100": 100
+    },
+    {
+      "refId": "REF-SEED-06",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-06",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "영등포구",
+      "use": "근린생활시설",
+      "areaBand": "연면적 400평 이상 500평 미만",
+      "priceBand": "110억대",
+      "edgeTags": [
+        "multi_lot_gu_blind",
+        "rumor_tenant_scrub"
+      ],
+      "sterileSourceSummary": "영등포구 당산권역 다필지 통합 코너 근생·업무 빌딩, 매매가 115억, 대지 약 125평 연면적 약 499평(지하1층~지상5층), 준공업지역, 2019년 준공, 1층 대형 카페(월세 1,500만원)·2층 의원(월세 900만원)·3~5층 오피스(월세 750만원) 임대 중, 유명 커피브랜드 추가 입점 타진 중(미확정)",
+      "goldHeadline": "영등포구 준공업 코너 다필지 수익형 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "전 층 계약 월세 합계 3,100만원대",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "110억대 매매가 대비 월 3,100만원대의 탄탄한 현금흐름(연 3% 중반 이상)이 나오는 핵심 수익형 알파 지표입니다."
+        },
+        {
+          "text": "1층 대형 카페·2층 의원·오피스 성업",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "집객력 높은 1층 대형 F&B, 장기 임차 성향의 2층 의원, 상층부 오피스까지 이상적인 업종 포트폴리오를 증명합니다."
+        },
+        {
+          "text": "2010년대 준공, 다필지 통합 코너 입지",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "신축급 연식이라 수선비 부담이 적고 다필지 통합 코너로 가시성과 향후 토지 활용 가치가 뛰어납니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "준공업지역 코너 접면으로 토지 활용 우수",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "식음료·메디컬·업무 층별 임차 분산 완료",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "영등포 핵심 업무권역 배후 임차 수요",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "상가와 3~5층 사무실의 월세 수입",
+          "axis": "yield",
+          "provenance": "memo",
+          "benefitNote": "한 업종에만 의존하지 않는 임대료 구성을 보여 준다."
+        },
+        {
+          "text": "1층 대형 카페와 2층 의원 영업 중",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "이미 입점한 업종을 구체적으로 제시해 추가 입점 소문과 구분한다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "당산권역 코너 유명 커피브랜드 입점 추진",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "구 단위 블라인드(영등포구) 카드에서 '당산' 권역명을 노출하고 미확정 프랜차이즈 타진 루머를 사실처럼 적으면 블라인드·정직성 이중 위반입니다."
+        },
+        {
+          "badText": "호실별 임대차 만기·승계 확인",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "현행 베이스라인 3번 줄처럼 중개사 내부 체크리스트 문구가 매수자용 장점에 노출되면 즉시 이탈합니다."
+        },
+        {
+          "badText": "당산동 역세권 복합빌딩",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "구 단위 공개에서 동명을 노출하고 미제시 역세권을 붙였다."
+        },
+        {
+          "badText": "유명 커피 전문점 추가 입점 확정",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "입점 타진은 계약이 아니다."
+        },
+        {
+          "badText": "유명 커피브랜드 추가 입점 예정",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "원문이 미확정이라고 밝힌 소문입니다. 확정처럼 쓰면 설명 의무 문제가 생깁니다."
+        },
+        {
+          "badText": "당산역 역세권 코너 근생",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "구 단위까지만 공개하는 카드입니다. 역명이 들어가면 다필지 코너 건물은 바로 특정됩니다."
+        }
+      ],
+      "expertRationale": "[gemini] GU_ZONE_BLIND 정책에 맞춰 '당산' 지명을 완벽히 소거하고 미확정 커피브랜드 루머를 배제한 뒤, 합산 월세 3,100만원대·카페+의원+오피스 구성·2010년대 다필지 준공업 코너를 입체 배치했습니다. / [chatgpt] 구 단위만 공개한다. 임대료는 카페·의원·사무실을 각 한 번만 더해 월 3,100만원대다. 합계 증빙을 읽는 버전에서 첫 줄을 금액형으로 교체한다. / [claude] 구 단위 블라인드라 역명 대신 용도지역과 코너로 제목을 세웠습니다. 지하층 임대 여부는 원문에 없으므로 \"전 층\"이 아니라 \"지상 전 층\"으로 범위를 좁혔습니다.",
+      "contributedBy": [
+        "gemini",
+        "chatgpt",
+        "claude"
+      ],
+      "rubricScore100": 91
+    },
+    {
+      "refId": "REF-SEED-07",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-07",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "기흥구 언남동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "55억대",
+      "edgeTags": [
+        "conditional_yield",
+        "seller_distress_scrub",
+        "trusted_public_enrichment"
+      ],
+      "sterileSourceSummary": "용인시 기흥구 언남동 일대 근생 빌딩, 대지 약 145평 연면적 약 385평, 지하1층~지상5층 근린생활시설, 매매가 56억(건물분 부가세 별도), 현 보증금 약 4억 / 월세 약 1,750만원, 공실 해소해 만실시 기대수익률 6% 이상 가능, 대단지 주거지 인접 근린생활시설 수요 양호, 인근 대규모 신도시급 도시개발사업 수혜 권역, 소유주 자금 사정으로 시세 대비 저가 매입 기회",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 7,
+        "roadContact": "중로 코너 입지",
+        "zoning": "제2종일반주거지역",
+        "hasElevator": true
+      },
+      "goldHeadline": "언남동 대단지 인접 코너 근생빌딩",
+      "goldTop3Points": [
+        {
+          "text": "월 임대료 1,700만원대, 만실 시 추가 여력",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "지금 들어오는 돈과 채웠을 때의 여력을 구분해, 6%를 확정처럼 보이게 하지 않습니다."
+        },
+        {
+          "text": "신도시급 도시개발 인근 수혜 권역",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "지금 사야 하는 이유를 줍니다. 개발 문구는 한 줄로 끝내 중복을 없앴습니다."
+        },
+        {
+          "text": "역 도보 7분, 승강기 갖춘 건물",
+          "axis": "location",
+          "provenance": "public",
+          "benefitNote": "메모에 없던 장점을 공적장부에서 보강했습니다. 상층 임대에 직접 도움이 되는 정보입니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "시세 대비 합리적인 매입 단가",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "만실 시 연 6%대 기대(조건부)",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "주거 단지 배후로 생활 업종 수요 양호",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "인근 대규모 신도시급 도시개발 수혜 권역",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "50억대 수도권 근생 매수자에게 현재 임대수익뿐 아니라 향후 배후 인구 유입에 따른 지가 상승 명분을 제공합니다."
+        },
+        {
+          "text": "현 월세 1,700만원대, 만실 시 연 6%대 기대",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "현재 수취 중인 월세(1,700만원대)를 먼저 밝혀 신뢰를 주고, 공실 해소 시 연 6%대 기대수익률을 조건부로 정직하게 병기합니다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "언남동 연 6% 수익형 근생",
+          "defectCategory": "conditional_yield_spin",
+          "whyBrokersReject": "만실일 때의 기대치를 현재 수익률처럼 썼습니다. 이 매물에는 공실이 있습니다."
+        },
+        {
+          "badText": "관계자 자금 사정으로 급매",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "매도자 사정을 드러내면 매수자가 가격부터 깎고, 매도자와의 신뢰도 깨집니다."
+        },
+        {
+          "badText": "지하1층~지상5층 근생 빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "실사용 테스트에서 지적받은 대표 유형입니다. 층수는 장점이 아닙니다."
+        },
+        {
+          "badText": "언남동 연 6% 고수익 근생 빌딩",
+          "defectCategory": "conditional_yield_spin",
+          "whyBrokersReject": "공실 해소를 전제한 조건부 기대수익률(만실 시 6%)을 확정 수익률 제목으로 단정하는 것은 헌법 §2 중대 위반입니다."
+        },
+        {
+          "badText": "관계자 자금난 급처분 시세 이하 급매",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "매도자의 자금 사정을 카톡 딜카드에 노출하면 매도인 항의 및 중개 신의칙 위반으로 직결됩니다."
+        },
+        {
+          "badText": "언남동 연 6% 근생",
+          "defectCategory": "conditional_yield_spin",
+          "whyBrokersReject": "만실 전제이며 계산 기준도 없다."
+        }
+      ],
+      "expertRationale": "[claude] 현행 결과는 장점 두 줄이 같은 개발 이야기였고 공적장부 정보는 쓰지 않았습니다. 현재 임대료, 개발 권역, 역 거리·승강기로 축을 나눴고, 6% 기대치는 조건부 표기를 붙여 예비로 내렸습니다. / [gemini] 공적장부 검증 보강(역 도보 7분·중로 코너·승강기)을 제목과 입지 축에 자연스럽게 녹이고, 현행 월세 1,700만원대와 조건부 만실 기대수익률 연 6%대를 과장 없이 분리 전달했습니다. / [chatgpt] 역명은 제공되지 않아 분만 쓴다. 현재 공실과 현 임대료를 한 줄에 묶고 호재는 권역 수준으로 한정했다. 가격 비교 근거가 없어 저가라는 평가도 뺐다.",
+      "contributedBy": [
+        "claude",
+        "gemini",
+        "chatgpt"
+      ],
+      "rubricScore100": 99
+    },
+    {
+      "refId": "REF-SEED-08",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-08",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "강서구 마곡동",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 1,000평 이상 2,000평 미만",
+      "priceBand": "200억대",
+      "edgeTags": [
+        "double_station_rnd_hq",
+        "sale_header_drop"
+      ],
+      "sterileSourceSummary": "마곡 R&D단지 연구 사옥 빌딩 매각, 강서구 마곡동 일대, 매각가 200억, 대지면적 약 281평 연면적 약 1,440평(지하2층~지상7층), 자주식 주차 24대, 도보권 지하철 2개역(양천향교역·발산역), 반듯한 건물 외관 및 양호한 관리상태, 전체 명도 예정, 신규 사옥 및 연구용 건물로 적합(연구시설 의무 비율 적용 권역)",
+      "goldHeadline": "양천향교·발산역 도보권 R&D 단독 사옥",
+      "goldTop3Points": [
+        {
+          "text": "전체 명도 예정, 한 회사가 전 층 사용",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "본사와 연구 조직을 합치려는 회사가 찾는 조건입니다. \"예정\"으로 시제를 지켰습니다."
+        },
+        {
+          "text": "직원 차량 대는 자주식 주차 20대 이상",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "대수가 아니라 직원 주차가 해결된다는 결과로 읽힙니다."
+        },
+        {
+          "text": "연구소 겸용 사옥, 연구시설 비율 적용",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "의무 비율을 숨기지 않으면서, 연구소가 필요한 회사에 맞는 건물이라는 뜻으로 전합니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "외관 반듯하고 관리 상태 양호한 건물",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "두 개 역 이용으로 출퇴근 노선 분산",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "신규 본사와 연구 조직을 한 건물에 배치",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "양천향교역과 발산역 모두 도보권",
+          "axis": "location",
+          "provenance": "memo",
+          "benefitNote": "두 역을 이용할 수 있다는 통근 단서를 보존한다."
+        },
+        {
+          "text": "건물 내 자주식 주차 20대 이상",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "법인 차량의 주차 방식을 대수 구간과 함께 비교할 수 있다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "마곡 R&D단지 연구 사옥 빌딩 매각",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "메모 첫 줄의 매각 제목을 옮긴 것뿐입니다. 장점이 아니라 파일 이름입니다."
+        },
+        {
+          "badText": "지하 2층~지상 7층 전층 단독 사용",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "현행 문구입니다. 아직 명도 전인데 지금 전 층을 쓸 수 있는 것처럼 읽힙니다."
+        },
+        {
+          "badText": "자주식 주차 24대 완비",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "정밀 주차 대수는 구간으로 써야 합니다."
+        },
+        {
+          "badText": "전 층 비어 있어 즉시 입주",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "명도 예정일은 제시되지 않았다."
+        },
+        {
+          "badText": "양천향교·발산역 더블역세권 / 도보권 지하철 2개역",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "현행 베이스라인처럼 1번 줄과 2번 줄에 완전히 똑같은 역세권 팩트를 표현만 바꿔 중복 배치하면 자주식 주차·명도 조건이 누락됩니다."
+        }
+      ],
+      "expertRationale": "[claude] 제목이 두 역과 용도를 모두 맡으므로 장점에서는 역 이야기를 뺐습니다. 연구시설 의무 비율은 맞지 않는 매수자를 미리 걸러 주는 정보라 추천 3줄 안에 정직하게 넣었습니다. / [chatgpt] 두 역의 도보권은 유지하되 시간을 만들지 않는다. 전체 인도는 예정이며 연구시설 비율 적용을 일반 사무실 자유 사용으로 바꾸지 않는다. / [gemini] 제목에서 더블역세권 앵커를 선점한 뒤, 장점 3줄에서는 역세권 동어반복을 완전히 배제하고 '전체 명도 예정 단독 연구사옥 + 자주식 주차 20대 이상 + 외관·관리 컨디션'으로 사옥 의사결정 3요소를 완결했습니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt",
+        "gemini"
+      ],
+      "rubricScore100": 88
+    },
+    {
+      "refId": "REF-SEED-09",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-09",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "서초구 서초동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "130억대",
+      "edgeTags": [
+        "low_yield_core_pivot",
+        "boulevard_commercial_zoning"
+      ],
+      "sterileSourceSummary": "서초구 서초동 일대 교대역 도보 3분 20m 대로변 코너 근린생활시설, 매매가 135억, 대지 약 92평 연면적 약 310평(지하1층~지상5층), 보증금 4억 / 월세 3,400만원(현행 연 수익률 3.0%), 일반상업지역으로 향후 신축 시 용적률 여유 풍부, 1층 시중은행 장기 입점",
+      "goldHeadline": "교대역 도보 3분 일반상업지역 근생빌딩",
+      "goldTop3Points": [
+        {
+          "text": "20m 대로변 코너라 눈에 잘 띄는 자리",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "도로 폭이라는 숫자를 가시성이라는 쓸모로 이었습니다."
+        },
+        {
+          "text": "1층 시중은행 장기 입주, 대표 임차인 확보",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "은행명 없이도 1층 임차 신뢰도를 전달합니다."
+        },
+        {
+          "text": "임대 받으며 신축 시기 고르는 용적률 여유",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "낮은 현재 수익률 대신 땅의 쓰임으로 가격을 설명하는 줄입니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "역 3분·대로변·코너 세 조건 모두 갖춤",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "은행 임대 유지하며 신축 계획 준비",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "일반상업지역, 신축 시 용적률 여유",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "폭 20m 대로에 접한 코너",
+          "axis": "scarcity",
+          "provenance": "memo",
+          "benefitNote": "대로와의 관계와 도로 폭을 확인할 수 있다."
+        },
+        {
+          "text": "1층에 시중은행 장기 입주 중",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "은행이 차지하는 층과 입주 이력을 알려 준다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "현행 연 3.0% 안정적 임대수익",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "3.5% 미만 수치는 장점이 될 수 없습니다. 읽는 순간 다른 매물로 넘어갑니다."
+        },
+        {
+          "badText": "법조타운 배후 수요 탄탄",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "교대역이라고 하면 AI가 상식으로 덧붙이는 말입니다. 메모에도 공적장부에도 없습니다."
+        },
+        {
+          "badText": "서초구 서초동 교대역 도보 3분 20m 대로변",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "현행 1번 장점입니다. 지역 칩, 제목, 장점이 같은 말을 세 번 합니다."
+        },
+        {
+          "badText": "현행 수익률 3.0%",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "기준 미달이며 수익률의 분모도 특정하지 않았다."
+        },
+        {
+          "badText": "시중은행 장기 재계약 확정",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "장기 입주 이력만 있고 갱신 조건은 없다."
+        },
+        {
+          "badText": "현행 연 수익률 3.0% 안정적 배당 수익",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "3.5% 미만 저수익 수치 노출과 금지된 주식 용어('배당')가 동시에 쓰인 즉시 실격 문구입니다."
+        }
+      ],
+      "expertRationale": "[claude] 수익률로는 설명되지 않는 가격이라 땅으로 피벗했습니다. 제목은 역과 용도지역, 장점은 대로변 코너, 은행, 용적률 여유로 나눠 역할이 겹치지 않습니다. / [chatgpt] 장기 입주를 남은 임대차 기간으로 바꾸지 않는다. 매수자는 대로 접면과 신축 시 용적률 여유를 별도 검토할 수 있다. / [gemini] 강남·서초 핵심지 코어 자산의 정석 브리핑 방식대로 3.0% 수익률 숫자는 비노출 처리하고, '시중은행 앵커 + 월 3,400만원대 현금흐름 + 일반상업지역 용적률 여력 + 20m 대로변 코너'로 프라임 가치를 부각했습니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt",
+        "gemini"
+      ],
+      "rubricScore100": 95
+    },
+    {
+      "refId": "REF-SEED-10",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-10",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "영등포구 당산동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 200평 이상 300평 미만",
+      "priceBand": "65억대",
+      "edgeTags": [
+        "multi_floor_rent_sum",
+        "jeonse_mixed_honesty"
+      ],
+      "sterileSourceSummary": "영등포구 당산동 일대 당산역 도보 4분 근린생활시설, 매매가 68억, 대지 약 85평 연면적 약 290평(지하1층~지상5층), 1층 카페 보증금 1억 월세 650만원, 2층 학원 보증금 5,000만원 월세 420만원, 3층 의원 전세 4억, 4~5층 사무실 묶음 계약 보증금 6,000만원 월세 480만원, 자주식 주차 5대, 승강기 보유",
+      "goldHeadline": "당산역 도보 4분, 층별 임대 근생",
+      "goldTop3Points": [
+        {
+          "text": "카페·학원·사무실에서 받는 월세",
+          "axis": "yield",
+          "provenance": "memo",
+          "benefitNote": "실제 월세를 내는 업종만 구분한다."
+        },
+        {
+          "text": "3층 의원은 전세, 4~5층은 통합 계약",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "전세와 두 층짜리 단일 계약을 동시에 확인할 수 있다."
+        },
+        {
+          "text": "자주식 주차와 승강기 이용 가능",
+          "axis": "building",
+          "provenance": "memo",
+          "benefitNote": "방문객이 이용할 시설을 근거 안에서 제시한다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "사무실은 4~5층을 한 계약으로 임차",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "3층 의원 전세를 제외한 월세 수입",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "건물 내 자주식 주차 가능",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "현행 계약 월세 합계 1,500만원대 수취",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "4~5층 묶음 월세(480만원) 중복 합산이나 전세 임의 환산 없이 확정 월세 합계(1,550만원→1,500만원대)만 정확히 산출해 신뢰를 줍니다."
+        },
+        {
+          "text": "3층 의원 전세 포함, 재계약 시 전환 여지",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "전세 4억 층을 숨기지 않고 향후 재계약 시 월세 전환을 통해 현금흐름을 크게 높일 수 있는 실질적 수익 개선 포인트로 제시합니다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "사무실 두 층에서 월세 각각 발생",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "두 층을 묶은 한 계약이므로 중복 합산이다."
+        },
+        {
+          "badText": "의원 전세의 월세 전환 확정",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "전환 조건과 동의가 없다."
+        },
+        {
+          "badText": "전세 월세 환산 시 월 1,800만원대 수익",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "3층 의원 전세 4억 원을 임의 전월세전환율로 환산해 확정 월세에 합산하는 행위는 한국 CRE 3/3 표준 파서 불변식 위반입니다."
+        },
+        {
+          "badText": "1층 월세 600만원대 근린생활시설",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "첫 번째 임대 행만 읽고 건물 전체 월세를 600만원대로 축소 표기하면 매물의 수익 가치가 왜곡됩니다."
+        },
+        {
+          "badText": "월세 600만원대 카페 근생",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "1층만 읽은 결과입니다. 실제 임대료의 절반도 안 되는 물건으로 둔갑합니다."
+        },
+        {
+          "badText": "월 임대료 2,000만원대 근생빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "4~5층 묶음 월세를 두 번 더하면 나오는 숫자입니다. 임대차 내역을 받는 순간 신뢰를 잃습니다."
+        }
+      ],
+      "expertRationale": "[chatgpt] 월세 합계는 1,500만원대이며 전세 보증금을 수입에 더하지 않는다. 합산 근거를 읽는 버전의 금액형과 교체할 수 있다. 월세 전환은 차기 계약 협의 주제다. / [gemini] 복합 임대차 구조(묶음 계약 + 전세 혼합)의 모범 답안으로, 확정 월세 합계 1,500만원대와 3층 의원 전세의 추후 월세 전환 여지, 그리고 자주식 주차·승강기 실익을 정교하게 분리했습니다. / [claude] 제목에 월세를 넣으면 장점 1과 겹치므로 제목은 역과 임대 상태만 맡겼습니다. 전세 층은 재계약 때 바꿀 수 있는 여지로 써서 정직함과 매력을 함께 살렸습니다.",
+      "contributedBy": [
+        "chatgpt",
+        "gemini",
+        "claude"
+      ],
+      "rubricScore100": 87
+    },
+    {
+      "refId": "REF-SEED-11",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-11",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "마포구 동교동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "140억대",
+      "edgeTags": [
+        "remodel_decade_band",
+        "rent_free_partial_vacancy"
+      ],
+      "sterileSourceSummary": "마포구 동교동 일대 홍대입구역 도보 4분 8m 도로 코너 근린생활시설, 매매가 145억, 대지 약 102평 연면적 약 385평(지하1층~지상6층), 1998년 준공 후 2021년 외관 전면 리모델링 및 승강기 교체, 자주식 주차 6대, 지하1층 식당(월 350만)·1층 대형 카페(월 950만)·3층 디자인사무실(월 420만)·4~5층 IT법인(월 780만)·6층 스튜디오(월 280만) 운영 중, 2층 공실(신규 임차 시 렌트프리 2개월 조건 협의 중)",
+      "goldHeadline": "홍대입구역 도보 4분 코너 근생빌딩",
+      "goldTop3Points": [
+        {
+          "text": "2층 공실 빼고 월 임대료 2,700만원대",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "공실을 먼저 밝히고 나머지 층의 임대료를 말하니 숫자를 믿게 됩니다."
+        },
+        {
+          "text": "1990년대 준공, 2020년대 외관 리모델링",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "준공과 개선 시점을 함께 적어 신축으로 오해할 여지를 없애면서 관리된 건물임을 보여 줍니다."
+        },
+        {
+          "text": "식당·카페·IT법인 등 임차인 다섯 곳",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "임차인이 여럿이라 한 곳이 나가도 버틸 수 있다는 판단을 돕습니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "2층 새 임차 시 렌트프리 2개월 협의 중",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "2층 채우면 임대료 더해질 여력",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "자주식 주차 5대 이상 갖춘 코너 건물",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "8m 도로 코너에 자리한 역세권 건물",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "현 월세 2,700만원대, 2층 추가 임대 여력",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "5개 임대 구간 합산 현행 월세(2,780만원→2,700만원대)와 2층 공실 해소에 따른 추가 현금흐름 여력을 한눈에 전달합니다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "2020년대 신축급 근생빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "1990년대 준공 건물입니다. 외관과 승강기만 바꿨는데 신축급이라고 하면 현장에서 깨집니다."
+        },
+        {
+          "badText": "전면 리모델링 완료, 깔끔한 컨디션",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "현행 문구입니다. 원문은 외관 리모델링과 승강기 교체까지만 말합니다."
+        },
+        {
+          "badText": "전 층 만실, 안정적 현금흐름",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "2층이 비어 있고 렌트프리 조건을 협의 중입니다."
+        },
+        {
+          "badText": "2020년대 신축급 올리모델링 만실 근생",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "1998년 준공 및 2층 공실·렌트프리 협의 사실을 숨기고 신축급 만실로 포장하면 IM 열람 즉시 신뢰가 무너집니다."
+        },
+        {
+          "badText": "홍대입구역 도보 4분 대로변 코너 빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "원문은 '8m 도로 코너'인데 20m 이상에 쓰는 '대로변'으로 과장하면 시설 근거 가드에 걸려 실격됩니다."
+        },
+        {
+          "badText": "신축 후 전 층 임대 완료",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "외관 개선을 신축으로 바꾸고 2층 공실을 지웠다."
+        }
+      ],
+      "expertRationale": "[claude] 현행 파서는 \"홍대입구역\"을 역명으로 인식하지 못해 이 매물의 가장 큰 무기를 제목에서 놓쳤습니다. 역명을 살리고, 합산 월세와 2층 공실을 한 줄에 묶어 정직하게 전합니다. / [gemini] 연식 구간화(1990년대 준공·2020년대 개선), 도로폭 정합(8m 도로 코너, 대로변 과장 배제), 현행 월세 2,700만원대 및 2층 렌트프리 협의 조건까지 모든 제약사항을 품격 있는 검토 포인트로 승화했습니다. / [chatgpt] 현 계약 월세는 2,700만원대다. 협의 중인 무상임대를 기존 계약에서 빼지 않는다. 리모델링 대상은 외관이고 승강기는 교체 이력만 확인된다.",
+      "contributedBy": [
+        "claude",
+        "gemini",
+        "chatgpt"
+      ],
+      "rubricScore100": 94
+    },
+    {
+      "refId": "REF-SEED-12",
+      "origin": "seed_rewrite",
+      "seedId": "SEED-12",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "영등포구 여의도권",
+      "use": "업무시설",
+      "areaBand": "연면적 1,000평 이상 2,000평 미만",
+      "priceBand": "350억대",
+      "edgeTags": [
+        "upper_hq_lower_bank_hybrid",
+        "350eok_core_office"
+      ],
+      "sterileSourceSummary": "영등포구 여의도권역 대로변 업무시설 빌딩, 매매가 380억, 대지 약 210평 연면적 약 1,680평(지하3층~지상12층), 일반상업지역, 2022년 로비·승강기 전면 리모델링, 1~3층 시중은행 및 메디컬 임차 중(보증금 18억 / 월 임대료 8,200만원), 4~12층 잔금 시 명도 가능하여 중견법인 본사 사옥 실사용과 저층 안정 임대수입 병행 가능, 주차 32대(자주식·기계식 병행)",
+      "goldHeadline": "여의도권 대로변 사옥 겸 임대 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "4~12층 잔금 시 명도 가능, 본사 입주",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "실제로 쓸 수 있는 층을 정확히 짚어 전 층 사용으로 오해하지 않게 합니다."
+        },
+        {
+          "text": "1~3층 월 임대료 8,200만원대 승계",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "본사로 쓰면서도 임대료가 들어온다는, 이 매물에서 가장 강한 한 줄입니다."
+        },
+        {
+          "text": "2020년대 로비 새로 단장한 본사 건물",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "방문객이 처음 보는 공간이 새것이라는 뜻입니다. 건물 전체 공사로 오해하지 않게 범위를 로비로 한정했습니다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "저층에 시중은행·메디컬 입주",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "주차 30대 이상, 자주식·기계식 병행",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "임대료로 보유 비용 덜어 주는 본사 사옥",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "4~12층 잔금 시 명도 가능",
+          "axis": "value",
+          "provenance": "memo",
+          "benefitNote": "법인이 사용할 수 있는 층과 인도 조건을 함께 보존한다."
+        },
+        {
+          "text": "1~3층은 은행과 의료기관 임차 중",
+          "axis": "tenant",
+          "provenance": "memo",
+          "benefitNote": "저층은 인도 범위에 포함되지 않는다는 점을 분명히 한다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "지하 3층~지상 12층 전층 단독 사용",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "현행 1번 장점입니다. 1~3층에 은행과 메디컬이 있으므로 사실이 아닙니다."
+        },
+        {
+          "badText": "전 층 명도 완료된 여의도 사옥",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "상층부만, 그것도 잔금 때 가능한 조건입니다."
+        },
+        {
+          "badText": "영등포구 여의도권역 대로변 업무시설 빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "제목을 풀어 쓴 줄입니다. 수백억 원대 본사 매입을 결정할 이유가 없습니다."
+        },
+        {
+          "badText": "잔금 시 전 층 단독 입주 확정",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "4~12층에 한정된 가능 조건을 건물 전체로 늘렸다."
+        },
+        {
+          "badText": "자주식만 30대 이상",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "혼합 주차 총량을 한 방식의 대수로 바꿨다."
+        },
+        {
+          "badText": "중견법인 본사 입점 및 은행 임대 병행",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "법인 오피스에는 '입점'이 아니라 '입주'를 써야 한국 상업용 오피스 중개 어법에 부합합니다."
+        }
+      ],
+      "expertRationale": "[claude] 위는 본사, 아래는 임대라는 구조 자체가 상품입니다. 제목에서 구조를 말하고 장점 1·2가 층 범위를 나눠 증명합니다. 현행 결과는 월 임대료를 빠뜨리고 전 층 단독 사용이라는 틀린 문구를 1번에 올렸습니다. / [chatgpt] 상층은 직접 쓰고 저층은 임대하는 논리를 층 범위, 기존 업종, 월세 순서로 답한다. 하한액이 원금과 같은 구간이므로 반드시 대를 붙인다. / [gemini] 현행 베이스라인이 범한 '전층 단독 사용' 오독을 바로잡고, 300~400억대 사옥 매수 법인이 가장 선호하는 '상층(4~12층) 본사 입주 + 저층(1~3층) 은행·메디컬 월 8,200만원대 이자 방어 + 로비 리모델링' 구조를 완성했습니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt",
+        "gemini"
+      ],
+      "rubricScore100": 91
+    },
+    {
+      "refId": "REF-PUB-01",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "동대문구 신설동",
+      "use": "신축부지",
+      "areaBand": "토지 50평 이상 100평 미만",
+      "priceBand": "60억대",
+      "edgeTags": [
+        "boulevard_corner",
+        "far_headroom",
+        "semi_residential"
+      ],
+      "sterileSourceSummary": "동대문구 신설동, 신설동역 100m 대로변 코너 근린생활시설. 매매가 60억대, 대지 69.47평(230㎡), 연면적 186.46평(616㎡), 지하 1층~지상 4층, 1989년 준공, 준주거지역, 현재 용적률 208.02%·법정 상한 400%, 주차 3대, 승강기 없음, 명도 협의 가능. 기존 건물은 층별로 나눠 쓰기 좋고 신축 시 상한까지 넓혀 지을 수 있다고 안내. 보증금·월세·도로 폭은 미기재.",
+      "verifiedPublicFacts": {
+        "zoning": "준주거지역",
+        "roadContact": "대로변 코너",
+        "completionYear": 1989,
+        "currentFarPct": 208.02,
+        "legalFarPct": 400,
+        "parkingCount": 3,
+        "hasElevator": false
+      },
+      "goldHeadline": "신설동역 100m 대로변 코너 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "준주거지역, 용적률 400%까지 신축 검토",
+          "axis": "value",
+          "provenance": "public"
+        },
+        {
+          "text": "명도 협의 가능, 착공 일정 조율 여지",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "신축 전까지 층별로 나눠 쓰기 좋은 건물",
+          "axis": "building",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "현재 용적률의 두 배 가까이 키울 여지",
+          "axis": "value",
+          "provenance": "public"
+        },
+        {
+          "text": "역과 대로변을 함께 낀 눈에 띄는 코너",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "준주거라 상가와 사무실 함께 짓는 땅",
+          "axis": "scarcity",
+          "provenance": "public"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "대지 평당 8,600만원대 부지",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 카드에서 평당가를 먼저 내놓으면 입지를 보기 전에 가격 흥정부터 시작됩니다."
+        },
+        {
+          "badText": "용적률 400% 확정 신축부지",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "400%는 법정 상한입니다. 도로 사선, 주차, 심의에 따라 실제 용적률은 달라집니다."
+        },
+        {
+          "badText": "지하 1층~지상 4층 근린생활시설",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "철거 대상 건물의 층수는 신축 매수자의 관심사가 아닙니다."
+        }
+      ],
+      "expertRationale": "용적률을 절반 정도만 쓴 준주거 코너라는 구조가 뚜렷해 신축부지형 표본으로 골랐습니다. 월세가 공개되지 않아 수익 축은 쓰지 않았고, 주차 3대와 승강기 없음은 장점에서 빼고 상세 IM에서 안내할 항목으로 남깁니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 96
+    },
+    {
+      "refId": "REF-PUB-02",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.teamtiger.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "강남구 논현동",
+      "use": "신축부지",
+      "areaBand": "토지 50평 이상 100평 미만",
+      "priceBand": "90억대",
+      "edgeTags": [
+        "permit_obtained",
+        "corner",
+        "seller_handover_duty",
+        "seller_distress_scrub"
+      ],
+      "sterileSourceSummary": "강남구 논현동, 학동역 도보 3분 코너 근린생활시설. 매매가 90억대, 대지 65.9평, 연면적 191.2평, 지하 1층~지상 5층, 1991년 준공, 현재 용적률 218.94%, 용적률 280% 신축 허가 완료로 안내, 매도인 책임 명도, 코너 가시성과 대로변 접근성 우수, 자주식 주차 4대, 승강기 없음, 남향, 즉시 입주 가능 표기. 용도지역·보증금·월세는 미기재. 원문에 급매 표현이 있어 중화 대상.",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 3,
+        "roadContact": "코너",
+        "completionYear": 1991,
+        "currentFarPct": 218.94,
+        "parkingCount": 4,
+        "hasElevator": false
+      },
+      "goldHeadline": "학동역 도보 3분, 신축 허가 완료 부지",
+      "goldTop3Points": [
+        {
+          "text": "용적률 280% 허가로 인허가 기간 단축",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "매도인 책임 명도로 착공 준비 수월",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "대로변에서 눈에 들어오는 코너 자리",
+          "axis": "scarcity",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "남향 코너에 들어서는 신축 자리",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "허가 도면 기준으로 사업비 산정 가능",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "강남 역세권에서 사옥 신축 검토",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "급매, 세부조건 협의 가능",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "매도자가 급하다는 신호입니다. 좋은 조건을 스스로 깎고 시작하게 됩니다."
+        },
+        {
+          "badText": "학동역 신축급 사옥 빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "1991년 준공 건물입니다. 허가를 받은 것이지 새로 지은 것이 아닙니다."
+        },
+        {
+          "badText": "용적률 218% 지상 5층 근생",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "헐고 지을 건물의 현재 수치라 매수자가 얻는 것이 없습니다."
+        }
+      ],
+      "expertRationale": "허가 완료는 신축 매수자의 시간을 줄여 주는 드문 조건이라 제목에 올렸습니다. 다만 허가의 유효 기간과 승계 여부, 용도지역은 원문에 없으므로 IM 단계에서 서류로 확인해야 합니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 100
+    },
+    {
+      "refId": "REF-PUB-03",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.xn--o01b76oo6b.com",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "중구",
+      "use": "근린생활시설",
+      "areaBand": "연면적 200평 이상 300평 미만",
+      "priceBand": "80억대",
+      "edgeTags": [
+        "gu_blind",
+        "conditional_yield",
+        "full_vacant",
+        "recent_major_repair",
+        "redevelopment_catalyst"
+      ],
+      "sterileSourceSummary": "중구 일반상업지역 대로변 코너 올근생 빌딩. 지하철역 두 곳 도보 2분, 30m×8m 도로 코너, 매매가 80억대, 대지 209㎡(약 63평), 연면적 720㎡(약 218평), 2023년(2020년대) 증축·대수선, 12인승 승강기 설치 완료(승강기 있음), 주차 6대(최대 기준, 5대 이상 구간), 맞은편 재개발 진행 중(약 1,400세대), 통임대 시 수익률 4% 이상 가능으로 안내, 사옥 매수 문의로 임대 진행 보류 중(현재 비어 있음).",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 2,
+        "stationCountNearby": 2,
+        "zoning": "일반상업지역",
+        "roadContact": "30m·8m 대로변 코너",
+        "remodelingYear": 2023,
+        "hasElevator": true,
+        "parkingCount": 6
+      },
+      "goldHeadline": "중구 상업지역 대로변 코너 올근생 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "2020년대 증축·대수선에 승강기 설치",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "통째로 비어 사옥·통임대 모두 선택",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "맞은편 재개발로 배후 세대 증가 기대",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "통임대 시 연 4%대 기대(조건부)",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "지하철 두 개 역 도보 2분 거리",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "승강기에 주차 5대 이상 갖춘 근생",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "연 4.1% 수익형 올근생 빌딩",
+          "defectCategory": "conditional_yield_spin",
+          "whyBrokersReject": "통임대가 됐을 때의 가정입니다. 지금은 비어 있어 들어오는 임대료가 없습니다."
+        },
+        {
+          "badText": "○○재개발구역 맞은편 코너 빌딩",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "구역명과 코너를 함께 쓰면 지도에서 한 번에 찾습니다. 구역명은 빼야 합니다."
+        },
+        {
+          "badText": "사옥 매수 문의 폭주",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "근거를 댈 수 없는 재촉 문구라 오히려 의심을 삽니다."
+        }
+      ],
+      "expertRationale": "조건부 수익률, 전체 공실, 구 단위 블라인드가 한 건에 겹쳐 시험용 표본으로 가치가 큽니다. 공실은 선택권으로, 4%대는 조건부로만 썼습니다. 원문 페이지는 자동 열람이 막혀 검색 결과에 수록된 매물 설명을 근거로 했습니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 81
+    },
+    {
+      "refId": "REF-PUB-04",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "remadeasset.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "서대문구 충정로3가",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 800평 이상 900평 미만",
+      "priceBand": "180억대",
+      "edgeTags": [
+        "far_grandfathered",
+        "low_yield_core_pivot",
+        "mgmt_fee_in_yield"
+      ],
+      "sterileSourceSummary": "서대문구 충정로3가 지하철 도보 2분 사옥용 빌딩. 매매가 180억대, 대지 784㎡(237평), 연면적 2,947㎡(891평), 지하 1층~지상 7층, 1990년 준공, 제2종일반주거지역, 용적률 317%, 건폐율 53%, 주차 25대(20대 이상 구간), 승강기 1대, 보증금 3억 9,200만원, 임대료 2,480만원, 관리비 1,669만원, 표기 수익률 2.83%, 입주일 협의. 표기 수익률은 관리비를 임대료에 더해 계산한 값과 일치하며, 임대료만으로 계산한 실투자 수익률은 약 1.69%.",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 2,
+        "zoning": "제2종일반주거지역",
+        "completionYear": 1990,
+        "currentFarPct": 317,
+        "parkingCount": 25,
+        "hasElevator": true
+      },
+      "goldHeadline": "충정로3가 지하철 도보 2분 사옥 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "지금 새로 지으면 나오기 힘든 연면적",
+          "axis": "scarcity",
+          "provenance": "public"
+        },
+        {
+          "text": "주차 20대 이상에 승강기 갖춘 사옥",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "일부 임대 유지하며 입주 시기 협의",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "사옥으로 쓰고 남는 층은 임대 가능",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "지상 7개 층, 부서별로 층 나누기 좋은 규모",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "역에서 2분이라 직원 출퇴근 편한 자리",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "연 2.83% 수익형 사옥",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "3.5% 미만인 데다 관리비까지 수입으로 더한 숫자입니다. 이름과 분모가 다른 수익률이라 헌법 §2에도 어긋납니다."
+        },
+        {
+          "badText": "지상 7층 규모 사옥 빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "층수만으로는 옆 건물과 구분되지 않습니다."
+        },
+        {
+          "badText": "현대적 업무공간을 위한 최적의 솔루션",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "번역 광고 문구입니다. 중개인이 자기 이름으로 보내지 못합니다."
+        }
+      ],
+      "expertRationale": "제2종일반주거지역에 용적률 317%로 지어진 건물이라, 지금 기준으로는 같은 면적을 다시 짓기 어렵다는 점이 핵심입니다. 공개 매물의 수익률이 관리비를 포함해 부풀려지는 실제 사례여서 수익률 검산용 표본으로도 씁니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 87
+    },
+    {
+      "refId": "REF-PUB-05",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "value_add",
+      "region": "광진구 군자동",
+      "use": "신축부지",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "130억대",
+      "edgeTags": [
+        "commercial_zoning",
+        "far_headroom",
+        "station_front"
+      ],
+      "sterileSourceSummary": "광진구 군자동 일반상업지역 신축부지. 군자역 출구 도보 1분, 매매가 130억대, 대지 113.29평(375㎡, 100평 이상 200평 미만 구간), 연면적 204.70평(677㎡), 지하 1층~지상 3층 제1종 근린생활시설, 1978년 준공, 현재 용적률 153.68%(150%대)·상한 800%, 건폐율 54.99%, 주차 0대, 승강기 없음. 임대·명도 현황과 도로 접면은 미기재.",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 1,
+        "zoning": "일반상업지역",
+        "completionYear": 1978,
+        "currentFarPct": 153.68,
+        "legalFarPct": 800,
+        "parkingCount": 0,
+        "hasElevator": false
+      },
+      "goldHeadline": "군자역 도보 1분 일반상업지역 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "현재 용적률 150%대, 상한은 800%",
+          "axis": "value",
+          "provenance": "public"
+        },
+        {
+          "text": "대지 100평 이상을 한 번에 확보",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "3층 저층 건물이라 철거 범위 작은 편",
+          "axis": "building",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "업종 제한 적은 상업지역 역세권 땅",
+          "axis": "value",
+          "provenance": "public"
+        },
+        {
+          "text": "지하철 출구에서 1분, 찾기 쉬운 자리",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "신축 전까지 근생으로 쓸 수 있는 건물",
+          "axis": "building",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "명도 완료, 즉시 착공 가능",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "원문에 명도 현황이 없습니다. 신축부지면 으레 비었을 것이라고 AI가 채워 넣는 전형적인 오류입니다."
+        },
+        {
+          "badText": "용적률 800% 고층 개발 확정",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "800%는 상한입니다. 실제 규모는 설계와 심의를 거쳐야 정해집니다."
+        },
+        {
+          "badText": "대지 평당 1억 2,000만원",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 카드의 평당가 노출 금지에 걸립니다."
+        }
+      ],
+      "expertRationale": "신축부지형의 기본형입니다. 현재와 상한 용적률을 나란히 적으면 형용사 없이도 여지가 보입니다. 명도 정보가 없으므로 명도 관련 장점은 만들지 않았습니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 87
+    },
+    {
+      "refId": "REF-PUB-06",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.teamtiger.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "강남구 논현동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 300평 이상 400평 미만",
+      "priceBand": "130억대",
+      "edgeTags": [
+        "single_tenant",
+        "completion_year_conflict",
+        "occupancy_conflict"
+      ],
+      "sterileSourceSummary": "강남구 논현동 근린생활시설. 강남구청역 도보 10분, 매매가 130억대, 대지 125.1평(100평 이상 200평 미만 구간), 연면적 372.0평, 지하 1층~지상 5층, 용적률 220.39%, 주차 6대(5대 이상 구간), 승강기 있음, 통임대 임차 중, 내외관이 고급스럽다는 설명, 수익형·사옥 겸용으로 소개. 매물 정보의 사용승인은 2021년, 건축물대장은 1983년으로 서로 다름. 즉시 입주 표기와 통임대 중 설명도 함께 있어 확인 필요. 보증금·월세는 미기재.",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 10,
+        "hasElevator": true,
+        "parkingCount": 6,
+        "currentFarPct": 220.39
+      },
+      "goldHeadline": "강남구청역 도보 10분, 통임대 근생빌딩",
+      "goldTop3Points": [
+        {
+          "text": "임차인 한 곳이라 임대 관리 단순",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "5층 규모에 승강기와 주차 5대 이상",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "향후 사옥 전환까지 고려되는 건물",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "임대료 창구가 하나인 통임대 구조",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "내외관 마감이 고급스러운 건물",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "강남에서 대지 100평 이상 갖춘 건물",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "2021년 신축 사옥 빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "건축물대장의 사용승인은 1983년입니다. 새로 고친 건물을 신축이라고 쓰면 허위 표시가 됩니다."
+        },
+        {
+          "badText": "즉시 입주 가능한 통임대 빌딩",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "임차인이 있는데 바로 들어갈 수 있다는 말은 앞뒤가 맞지 않습니다."
+        },
+        {
+          "badText": "통임대로 안정적 현금흐름 실현",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "임차인의 신용이나 잔여 기간이 없는데 안정적이라고 단정했습니다."
+        }
+      ],
+      "expertRationale": "같은 페이지 안에서 준공 연도와 입주 상태가 서로 어긋나는 실제 사례입니다. 어긋난 항목은 장점에서 빼고, 확인된 사실인 통임대·승강기·주차만으로 구성했습니다. 임차인이 하나면 공실 위험도 한 번에 온다는 점은 상담 때 함께 설명해야 합니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 82
+    },
+    {
+      "refId": "REF-PUB-07",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "remadeasset.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "강남구 논현동",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 400평 이상 500평 미만",
+      "priceBand": "230억대",
+      "edgeTags": [
+        "entertainment_hq",
+        "deep_basement",
+        "low_yield_core_pivot"
+      ],
+      "sterileSourceSummary": "강남구 논현동 지하철 역세권 엔터 사옥 및 수익용 빌딩. 매매가 230억대, 대지 447㎡(135평, 100평 이상 200평 미만 구간), 연면적 1,451㎡(439평), 지하 3층~지상 4층, 2015년(2010년대) 준공, 제1종일반주거지역, 용적률 147%, 주차 10대(10대 이상 구간), 승강기 있음, 보증금 10억, 임대료 6,000만원, 표기 수익률 3.27%, 입주일 협의. 역명과 도보 시간은 미기재.",
+      "verifiedPublicFacts": {
+        "zoning": "제1종일반주거지역",
+        "completionYear": 2015,
+        "currentFarPct": 147,
+        "parkingCount": 10,
+        "hasElevator": true
+      },
+      "goldHeadline": "논현동 역세권 엔터 사옥용 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "지하 3개 층이라 스튜디오 배치 수월",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "입주 전까지 임대수입 이어지는 사옥",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "사옥으로 쓰다 임대 전환도 되는 건물",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "대지 100평 이상을 단독으로 쓰는 사옥",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "보증금 10억대 승계로 초기 자금 경감",
+          "axis": "yield",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "강남역 역세권 사옥 빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "원문은 \"강남 지하철 역세권\"입니다. 특정 역 이름으로 바꾸면 위치를 속이는 것이 됩니다."
+        },
+        {
+          "badText": "연 3.27% 수익형 빌딩",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "3.5% 미만 수치입니다. 사옥 매수자에게는 필요도 없는 숫자입니다."
+        },
+        {
+          "badText": "지하 3층~지상 4층 건물",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "지하가 깊다는 특징을 적고도 어디에 쓰는지 말하지 않았습니다."
+        }
+      ],
+      "expertRationale": "지하 3개 층은 일반 사옥에는 약점이지만 녹음실과 연습실이 필요한 회사에는 찾던 조건입니다. 매수자를 좁혀서 매력을 키우는 방식의 예시입니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 78
+    },
+    {
+      "refId": "REF-PUB-08",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "remadeasset.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "영등포구 영등포동",
+      "use": "업무시설",
+      "areaBand": "연면적 1,000평 이상 2,000평 미만",
+      "priceBand": "430억대",
+      "edgeTags": [
+        "full_handover_possible",
+        "large_hq",
+        "remodeled_old_stock"
+      ],
+      "sterileSourceSummary": "영등포구 영등포동 역세권 사옥 빌딩. 매매가 430억대, 대지 935㎡(283평), 연면적 6,060㎡(1,833평, 1,000평 이상 2,000평 미만 구간), 지하 2층~지상 11층, 1985년 준공 후 리모델링으로 상태를 유지한다는 설명, 일반상업지역, 용적률 526%, 주차 41대(40대 이상 구간), 승강기 2대, 전체 명도 가능, 입주 즉시 협의. 보증금·임대료·역명·도보 시간은 미기재.",
+      "verifiedPublicFacts": {
+        "zoning": "일반상업지역",
+        "completionYear": 1985,
+        "currentFarPct": 526,
+        "parkingCount": 41,
+        "hasElevator": true
+      },
+      "goldHeadline": "영등포동 역세권, 전체 명도 가능 사옥",
+      "goldTop3Points": [
+        {
+          "text": "주차 40대 이상에 승강기 2대 운영",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "본사 이전 일정에 맞춰 입주 협의",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "일반상업지역이라 업종 제한 적은 건물",
+          "axis": "value",
+          "provenance": "public"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "연면적 1,000평 이상을 한 회사가 사용",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "리모델링으로 관리된 지상 11층 건물",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "역이 가까워 전 직원 출퇴근 편한 위치",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "전 층 명도 완료된 본사 사옥",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "명도 \"가능\"과 \"완료\"는 계약 조건이 다릅니다. 이 가격대에서는 단어 하나가 분쟁이 됩니다."
+        },
+        {
+          "badText": "신축급 프리미엄 오피스",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "1985년 준공 건물입니다. 리모델링 사실만 적으면 됩니다."
+        },
+        {
+          "badText": "지하 2층~지상 11층 업무시설 빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "규모를 말하려면 몇 명이 쓰는지, 한 회사가 다 쓰는지가 나와야 합니다."
+        }
+      ],
+      "expertRationale": "400억대 사옥은 흩어진 조직을 한 건물로 모으려는 회사가 삽니다. 주차, 승강기 대수, 이전 일정처럼 총무 담당자가 확인하는 항목을 앞에 놓았습니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 79
+    },
+    {
+      "refId": "REF-PUB-09",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "value_add",
+      "region": "동대문구 장안동",
+      "use": "신축부지",
+      "areaBand": "토지 200평 이상 300평 미만",
+      "priceBand": "310억대",
+      "edgeTags": [
+        "boulevard_corner",
+        "commercial_zoning",
+        "large_lot",
+        "full_handover_possible",
+        "commercial_corner",
+        "possible_handover",
+        "former_lodging"
+      ],
+      "sterileSourceSummary": "동대문구 장안동 대로변 코너 신축부지. 장한평역 출구 도보 1분, 매매가 310억대, 대지 203.40평(672㎡, 200평 이상 300평 미만 구간), 연면적 652.05평(2,156㎡), 지하 1층~지상 5층, 현재 숙박시설, 1983년 준공, 일반상업지역, 현재 용적률 246.89%·법정 상한 800%, 전 층 명도 가능, 신축 부지로 적합하다는 설명. 도로 폭·보증금·월세는 미기재. / 매매 호가 310억대. 일반상업지역 신축부지. 장한평역 인근 대로변 코너. 같은 광고의 목록에는 장한평역 2번 출구 도보 1분, 폭 25m 이상 대로로 표기. 대지 203.40평(672㎡), 연면적 652.05평(2,156㎡), 지하 1층~지상 5층 숙박시설, 1983년 11월 5일 사용승인. 현 용적률 246.89%, 광고 기재 상한 800%. 전 층 명도 가능, 기한·임대료 미제시. 주차 0대, 승강기 없음.",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 1,
+        "zoning": "일반상업지역",
+        "roadContact": "25m 이상 대로 코너",
+        "completionYear": 1983,
+        "currentFarPct": 246.89,
+        "legalFarPct": 800,
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "hasElevator": false,
+        "parkingCount": 0,
+        "accessSource": "GBD 동일 매물 목록, 2번 출구 기준"
+      },
+      "goldHeadline": "장한평역 도보 1분, 코너 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "폭 25m 이상 대로에 접한 코너",
+          "axis": "scarcity",
+          "provenance": "public",
+          "benefitNote": "폭의 하한을 실제 도로 폭과 구별한다."
+        },
+        {
+          "text": "일반상업지역 대지 200평대 신축 검토",
+          "axis": "value",
+          "provenance": "derived_band",
+          "benefitNote": "부지 크기를 기준으로 설계를 검토하도록 돕는다."
+        },
+        {
+          "text": "기존 숙박시설 전 층 명도 가능",
+          "axis": "tenant",
+          "provenance": "public",
+          "benefitNote": "건물 용도와 명도 범위를 함께 밝힌다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "업무·판매·숙박 용도 함께 검토되는 땅",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "지하철 출구 앞 대로변 자리",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "신축 전까지 기존 건물 활용 가능",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "폭 25m 이상 대로에 접한 코너",
+          "axis": "scarcity",
+          "provenance": "public",
+          "benefitNote": "폭의 하한을 실제 도로 폭과 구별한다."
+        },
+        {
+          "text": "일반상업지역 대지 200평대 신축 검토",
+          "axis": "value",
+          "provenance": "derived_band",
+          "benefitNote": "부지 크기를 기준으로 설계를 검토하도록 돕는다."
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "숙박시설 매각, 지상 5층 규모",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "기존 용도를 앞세우면 신축 매수자는 자기 물건이 아니라고 넘깁니다."
+        },
+        {
+          "badText": "명도 완료, 즉시 착공 부지",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "원문은 명도 \"가능\"입니다. 영업 중인 숙박시설이면 명도 일정이 가장 큰 변수입니다."
+        },
+        {
+          "badText": "대지 평당 1억 5,000만원대",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 카드의 평당가 노출 금지에 걸립니다."
+        },
+        {
+          "badText": "잔금일 전 층 명도 확약",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "가능만 명시했고 잔금일 약정은 없다."
+        },
+        {
+          "badText": "용적률 800% 허가 부지",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "광고상 상한은 개별 허가가 아니다."
+        }
+      ],
+      "expertRationale": "300억대 신축부지는 디벨로퍼와 시행 법인이 봅니다. 면적, 용적률 상한, 명도 가능 여부 세 가지만 정확하면 전화가 옵니다.",
+      "contributedBy": [
+        "claude",
+        "chatgpt"
+      ],
+      "rubricScore100": 100
+    },
+    {
+      "refId": "REF-PUB-10",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "remadeasset.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "income",
+      "region": "마포구 합정동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 500평 이상 600평 미만",
+      "priceBand": "250억대",
+      "edgeTags": [
+        "yield_rent_mismatch",
+        "new_building",
+        "hq_or_lease"
+      ],
+      "sterileSourceSummary": "마포구 합정동 역세권 사옥 및 근생 빌딩. 매매가 250억대, 대지 496㎡(150평, 100평 이상 200평 미만 구간), 연면적 1,802㎡(545평), 지하 3층~지상 5층, 2022년(2020년대) 준공, 제2종일반주거지역, 용적률 199%, 주차 17대(10대 이상 구간), 승강기 1대, 보증금 9억, 입주 즉시 협의. 표기 임대료 800만원과 표기 수익률 4.38%가 서로 맞지 않음(4.38%라면 월 임대료 약 8,800만원이어야 함). 역명과 도보 시간은 미기재.",
+      "verifiedPublicFacts": {
+        "zoning": "제2종일반주거지역",
+        "completionYear": 2022,
+        "currentFarPct": 199,
+        "parkingCount": 17,
+        "hasElevator": true
+      },
+      "goldHeadline": "합정동 역세권 2020년대 준공 근생빌딩",
+      "goldTop3Points": [
+        {
+          "text": "승강기 있고 주차 10대 이상 확보",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "사옥 입주와 임대 운영 모두 가능",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "연식 짧아 수선비 부담 적은 건물",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "지하 3개 층까지 활용하는 넉넉한 면적",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "대지 100평 이상, 마포 역세권 단독 건물",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "입주 시기 즉시 협의 가능한 건물",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "연 4.38% 수익형 빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "함께 적힌 임대료로 계산하면 0.4%가 나옵니다. 어느 한쪽이 오타이므로 확인 전에는 쓸 수 없습니다."
+        },
+        {
+          "badText": "월 임대료 800만원대 근생",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "자릿수 오타로 보이는 숫자를 그대로 옮기면 물건 전체가 망가집니다."
+        },
+        {
+          "badText": "B3~5F 근생 빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "층수 표기만으로는 전화할 이유가 없습니다."
+        }
+      ],
+      "expertRationale": "표기 수익률과 임대료가 충돌하는 실제 공개 매물입니다. 정답은 어느 숫자를 고를지가 아니라 둘 다 쓰지 않는 것입니다. 수익 축을 비우고 건물 상태와 활용 선택권으로 구성했습니다.",
+      "contributedBy": [
+        "claude"
+      ],
+      "rubricScore100": 74
+    },
+    {
+      "refId": "REF-PUB-11",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "buildingforest.kr",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "강남구 역삼동",
+      "use": "업무시설",
+      "areaBand": "연면적 500평 이상 600평 미만",
+      "priceBand": "200억대",
+      "edgeTags": [
+        "mixed_use",
+        "partial_vacancy",
+        "mechanical_parking"
+      ],
+      "sterileSourceSummary": "매매 호가 200억대. 업무시설·근린생활시설 복합. 대지 464.8㎡(141평), 건축 277.79㎡, 연면적 1,912.23㎡(578평). 지하 2층~지상 7층, 2004년 8월 5일 사용승인. 제2종일반주거지역. 2호선 역삼역 역세권, 폭 20m 대로변, 도보 분 미제시. 임대 보증금 총 4억 5,000만 원, 현 월세 4,900만 원. 3층 공실로 즉시 입주 또는 추가 임대 가능. 주차 25대(자주식 1대와 기계식 24대 합산), 승강기 1대.",
+      "verifiedPublicFacts": {
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "zoning": "제2종일반주거지역",
+        "roadContact": "20m 대로변",
+        "hasElevator": true,
+        "parkingCount": 25,
+        "parkingType": "자주식·기계식",
+        "vacantFloor": "3층"
+      },
+      "goldHeadline": "역삼역 대로변, 임대 겸용 업무빌딩",
+      "goldTop3Points": [
+        {
+          "text": "공실인 3층에 즉시 입주 가능",
+          "axis": "value",
+          "provenance": "public",
+          "benefitNote": "직접 사용할 수 있는 공간을 한 층으로 한정한다."
+        },
+        {
+          "text": "기존 임대분 월세 합계 4,900만원대",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "추가 임대 가정 없이 현재 수입을 판단할 수 있다."
+        },
+        {
+          "text": "기계식 주차 20대 이상, 승강기 보유",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "주차 방식과 수용 규모를 미리 비교할 수 있다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "3층은 직접 사용 또는 신규 임대 가능",
+          "axis": "value",
+          "provenance": "public"
+        },
+        {
+          "text": "자주식과 기계식을 함께 갖춘 주차장",
+          "axis": "building",
+          "provenance": "public"
+        },
+        {
+          "text": "폭 20m 도로에 접한 업무·근생 복합건물",
+          "axis": "scarcity",
+          "provenance": "public"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "전 층 즉시 입주 가능",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "즉시 쓸 수 있는 층은 3층이다."
+        },
+        {
+          "badText": "자주식 주차 20대 이상",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "대부분 기계식이다."
+        }
+      ],
+      "expertRationale": "일부 직접 사용과 임대 병행이 가능한 사례다. 역세권이라는 표현에서 도보 시간을 역산하지 않았다.",
+      "contributedBy": [
+        "chatgpt"
+      ],
+      "rubricScore100": 86
+    },
+    {
+      "refId": "REF-PUB-12",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "buildingforest.kr",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "강남구 신사동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 100평 이상 200평 미만",
+      "priceBand": "120억대",
+      "edgeTags": [
+        "one_station_two_lines",
+        "full_occupancy",
+        "lease_succession"
+      ],
+      "sterileSourceSummary": "2026년 12월 매매 호가 120억대. 신사역 도보 5분, 3호선과 신분당선 이용. 대지 164.6㎡(49.79평), 연면적 434.45㎡(131.42평), 건축 98.42㎡. 지하 2층~지상 4층. 제2종 근린생활시설, 용도지역과 접도 폭 미기재. 2022년 4월 22일 사용승인. 전 층 만실로 임대차 승계 가능. 보증금·월세 미공개. 승강기 1대, 옥외 자주식 주차 3대, 층별 남녀 분리 화장실 2개.",
+      "verifiedPublicFacts": {
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "subwayWalkMinutes": 5,
+        "hasElevator": true,
+        "parkingType": "자주식",
+        "parkingCount": 3,
+        "occupancy": "전 층 만실",
+        "subwayLines": "3호선·신분당선"
+      },
+      "goldHeadline": "신사역 도보 5분, 만실 근생 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "기존 임차인과의 임대차 승계 가능",
+          "axis": "tenant",
+          "provenance": "public",
+          "benefitNote": "매입 후 기존 계약을 이어 갈 수 있는지 알린다."
+        },
+        {
+          "text": "3호선과 신분당선 모두 이용 가능",
+          "axis": "location",
+          "provenance": "public",
+          "benefitNote": "한 역에서 두 노선을 이용한다는 사실을 구분한다."
+        },
+        {
+          "text": "2020년대 사용승인, 승강기 보유",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "연식과 층간 이동 수단을 함께 비교할 수 있다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "각 층에 남녀 화장실 분리 설치",
+          "axis": "building",
+          "provenance": "public"
+        },
+        {
+          "text": "옥외 자주식 주차와 승강기 이용 가능",
+          "axis": "building",
+          "provenance": "public"
+        },
+        {
+          "text": "전 층 임대 중인 상태로 승계 가능",
+          "axis": "tenant",
+          "provenance": "public"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "서로 다른 두 역까지 도보 5분",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "역 한 곳의 노선 수를 역 개수로 바꿨다."
+        },
+        {
+          "badText": "장기계약으로 월세 수입 보장",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "기간과 임대료 내역이 공개되지 않았다."
+        }
+      ],
+      "expertRationale": "만실과 임대차 승계 가능성이 핵심이다. 제2종 근린생활시설은 용도지역이 아니므로 주거지역으로 추정하지 않았다.",
+      "contributedBy": [
+        "chatgpt"
+      ],
+      "rubricScore100": 85
+    },
+    {
+      "refId": "REF-PUB-13",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "nedia.dbritz.kr",
+      "priceTier": "250_500_eok",
+      "posture": "income",
+      "region": "용산구 원효로3가",
+      "use": "업무시설",
+      "areaBand": "연면적 900평 이상 1,000평 미만",
+      "priceBand": "320억대",
+      "edgeTags": [
+        "retail_office",
+        "mixed_zoning",
+        "mechanical_parking",
+        "low_yield"
+      ],
+      "sterileSourceSummary": "매매 희망가 320억대. 대지 400.6㎡(약 121.18평), 연면적 3,217.14㎡(약 973.18평). 지하 2층~지상 14층 업무시설, 2021년 12월 준공. 대로변, 도로 폭·역 도보 분 미제시. 1층 일부 소매점, 2~14층은 주로 사무실. 기사상 만실, 보증금 3억 7,000만 원, 월 임대료 7,900만 원, 관리비 수입 미제시. 승강기 1대, 주차 15대 중 기계식 14대. 일반상업지역과 제3종일반주거지역에 걸침. 기사상 현 지상 용적률 698.3%, 제시 상한 700%.",
+      "verifiedPublicFacts": {
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "zoning": "일반상업지역·제3종일반주거지역 혼재",
+        "roadContact": "대로변",
+        "parkingCount": 15,
+        "hasElevator": true,
+        "completionYear": 2021
+      },
+      "goldHeadline": "용산 대로변, 만실 업무용 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "월 임대료 합계 7,900만원대",
+          "axis": "yield",
+          "provenance": "derived_band",
+          "benefitNote": "기사에 제시된 월 임대료만 구간화한다."
+        },
+        {
+          "text": "1층 일부 소매점, 상층은 사무실 중심",
+          "axis": "tenant",
+          "provenance": "public",
+          "benefitNote": "점포와 사무실이 배치된 범위를 과장 없이 보여 준다."
+        },
+        {
+          "text": "2020년대 준공, 승강기 보유",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "건물 연식과 층간 이동 조건을 확인할 수 있다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "기계식 위주 주차 10대 이상",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "2~14층은 사무실 위주로 구성",
+          "axis": "tenant",
+          "provenance": "public"
+        },
+        {
+          "text": "대로와 맞닿은 건물 1층에 소매점",
+          "axis": "scarcity",
+          "provenance": "public"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "일반상업지역 단일 필지로 대폭 증축 가능",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "혼재 지역이며 제시 상한과 현황 차이도 작다."
+        },
+        {
+          "badText": "총수익률 3.03%",
+          "defectCategory": "low_yield_exposure",
+          "whyBrokersReject": "해당 수치와 매매가 기준 산식이 다르고 기준에도 미달한다."
+        }
+      ],
+      "expertRationale": "기사에서 비교되는 여러 수익률은 노출하지 않는다. 일반상업지역 한 단어로 개발 여력을 과대평가하지 않는 대조 사례다.",
+      "contributedBy": [
+        "chatgpt"
+      ],
+      "rubricScore100": 87
+    },
+    {
+      "refId": "REF-PUB-14",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.rsquare.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "강동구 둔촌동",
+      "use": "업무시설",
+      "areaBand": "연면적 500평 이상 600평 미만",
+      "priceBand": "180억대",
+      "edgeTags": [
+        "negotiated_entry",
+        "seller_handover",
+        "self_parking",
+        "area_rounding"
+      ],
+      "sterileSourceSummary": "매매 호가 180억대, 업무시설. 둔촌동역 도보 2분, 대로변으로 폭 미기재. 대지 527.2㎡(159.48평), 연면적 1,956.39㎡(591.807평), 전용 1,369.47㎡(414.26평). 지하 1층~지상 7층, 제2종일반주거지역. 2003년 2월 21일 사용승인. 주출입구 남향. 자주식 주차 16대. 매도자 측 전체 명도 가능, 즉시 입주는 협의 필요. 임대료 미제시.",
+      "verifiedPublicFacts": {
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "zoning": "제2종일반주거지역",
+        "subwayWalkMinutes": 2,
+        "roadContact": "대로변",
+        "parkingType": "자주식",
+        "parkingCount": 16,
+        "exclusiveAreaBand": "전용 400평대"
+      },
+      "goldHeadline": "둔촌동역 도보 2분, 대로변 사옥",
+      "goldTop3Points": [
+        {
+          "text": "전 층 명도 가능, 입주일 협의",
+          "axis": "tenant",
+          "provenance": "public",
+          "benefitNote": "인도 가능과 확정 일정을 구별한다."
+        },
+        {
+          "text": "건물 내 자주식 주차 10대 이상",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "총량 외에 차량을 직접 주차하는 방식까지 알린다."
+        },
+        {
+          "text": "전용 400평대 본사 이전 검토",
+          "axis": "value",
+          "provenance": "derived_band",
+          "benefitNote": "공용 면적을 빼고 조직 배치 규모를 가늠할 수 있다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "남향 주출입구와 자주식 주차장",
+          "axis": "building",
+          "provenance": "public"
+        },
+        {
+          "text": "매도인 측에서 건물 전체 명도 가능",
+          "axis": "tenant",
+          "provenance": "public"
+        },
+        {
+          "text": "연면적 500평대 사옥 통합 검토",
+          "axis": "value",
+          "provenance": "derived_band"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "명도 완료로 즉시 입주 확정",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "광고도 입주 협의가 필요하다고 명시한다."
+        },
+        {
+          "badText": "연면적 600평 이상",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "제목 반올림을 실제 하한에 사용했다."
+        }
+      ],
+      "expertRationale": "매물명에서 반올림한 면적 대신 상세 수치를 사용한다. 전용과 연면적 구간을 각각 계산한다.",
+      "contributedBy": [
+        "chatgpt"
+      ],
+      "rubricScore100": 91
+    },
+    {
+      "refId": "REF-PUB-15",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.rsquare.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "강남구 청담동",
+      "use": "업무시설",
+      "areaBand": "연면적 1,300평 이상 1,400평 미만",
+      "priceBand": "450억 이상 500억 이하",
+      "edgeTags": [
+        "upper_boundary",
+        "remodeled",
+        "negotiated_entry",
+        "parking_type_unknown"
+      ],
+      "sterileSourceSummary": "매매 호가 500억대. 청담역 도보 3분. 업무시설, 준주거지역. 대지 803.8㎡(243.15평), 연면적 4,307.51㎡(1,303.02평), 전용 2,728.12㎡(825.25평). 지하 2층~지상 8층. 2003년 1월 30일 사용승인, 2019년 리모델링 완료, 내외관 상태 우수. 총 주차 40대, 방식 미표기. 전 층 사용 가능, 즉시 입주는 협의 필요. 명도 완료 여부·도로 폭·임대료 미제시.",
+      "verifiedPublicFacts": {
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "zoning": "준주거지역",
+        "subwayWalkMinutes": 3,
+        "parkingCount": 40,
+        "remodelingYear": 2019,
+        "exclusiveAreaBand": "전용 800평대"
+      },
+      "goldHeadline": "청담역 도보 3분, 본사 사옥 후보",
+      "goldTop3Points": [
+        {
+          "text": "전용 800평대 본사 통합 검토",
+          "axis": "value",
+          "provenance": "derived_band",
+          "benefitNote": "전용 기준으로 조직을 한곳에 모을 규모인지 알 수 있다."
+        },
+        {
+          "text": "전 층 사용 가능, 즉시 입주는 협의",
+          "axis": "tenant",
+          "provenance": "public",
+          "benefitNote": "사용 가능 범위와 시점 확정을 구별한다."
+        },
+        {
+          "text": "2010년대 리모델링, 주차 40대 이상",
+          "axis": "building",
+          "provenance": "derived_band",
+          "benefitNote": "연식 개선 이력과 주차 하한을 함께 제시한다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "리모델링 완료, 내외관 상태 양호",
+          "axis": "building",
+          "provenance": "public"
+        },
+        {
+          "text": "사옥 주차 공간 총 40대 이상",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "준주거지역 내 업무시설 전 층 활용 가능",
+          "axis": "value",
+          "provenance": "public"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "호텔 전환 허가 완료",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "추천 용도에는 허가 근거가 없다."
+        },
+        {
+          "badText": "자주식 주차 40대 이상",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "총량만 공개됐다."
+        }
+      ],
+      "expertRationale": "상한 500억 원을 포함하는 구간을 사용했다. 전 층 사용 가능과 즉시 인도 확약을 구별한다.",
+      "contributedBy": [
+        "chatgpt"
+      ],
+      "rubricScore100": 87
+    },
+    {
+      "refId": "REF-PUB-16",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "buildingforest.kr",
+      "priceTier": "50_100_eok",
+      "posture": "owner_occupied",
+      "region": "성동구 성수동1가",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 50평 이상 100평 미만",
+      "priceBand": "60억대",
+      "edgeTags": [
+        "asking_rent_not_contract",
+        "first_occupancy",
+        "duplex",
+        "no_elevator"
+      ],
+      "sterileSourceSummary": "2026년 12월 매매 호가 60억대. 근린생활시설, 대지 93㎡(28.13평), 연면적 289.37㎡(87.53평), 지하 1층~지상 5층, 1993년 12월 30일 사용승인. 서울숲역·뚝섬역 도보 10분 이내, 성수역 도보 13분. 16m 대로변 통창, 리모델링 후 첫 입주로 즉시 입주 가능. 4·5층 복층, 5층 루프탑, 주차 2대, 승강기 없음. 통임대 병행 모집 조건은 보증금 2억 원, 월 1,100만 원으로 현 계약 수입 미확인. 용도지역 미기재.",
+      "verifiedPublicFacts": {
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "roadContact": "16m 대로변",
+        "parkingCount": 2,
+        "hasElevator": false,
+        "walkBounds": "서울숲역·뚝섬역 각 10분 이내, 성수역 13분",
+        "rentStatus": "모집 조건"
+      },
+      "goldHeadline": "서울숲역·뚝섬역 도보 10분 이내 복층",
+      "goldTop3Points": [
+        {
+          "text": "리모델링 후 첫 입주, 즉시 사용 가능",
+          "axis": "tenant",
+          "provenance": "public",
+          "benefitNote": "공사 후 처음 쓸 수 있는 상태와 시점을 전달한다."
+        },
+        {
+          "text": "폭 16m 대로변에 설치한 통창",
+          "axis": "scarcity",
+          "provenance": "public",
+          "benefitNote": "길에서 보이는 전면 형태를 확인할 수 있다."
+        },
+        {
+          "text": "4·5층 복층과 옥상 공간 활용",
+          "axis": "building",
+          "provenance": "public",
+          "benefitNote": "상층부를 어떤 구조로 쓸 수 있는지 판단하게 한다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "성수역에서도 걸어서 13분 거리",
+          "axis": "location",
+          "provenance": "public"
+        },
+        {
+          "text": "대로변 통창을 살린 쇼룸 활용 검토",
+          "axis": "value",
+          "provenance": "public"
+        },
+        {
+          "text": "사옥 상층부에 복층과 옥상 공간",
+          "axis": "building",
+          "provenance": "public"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "통임대 월세 1,100만원대 수입 중",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "광고한 모집 조건을 현 임대차로 바꿨다."
+        },
+        {
+          "badText": "승강기로 복층까지 이동",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "승강기가 없다고 명시됐다."
+        }
+      ],
+      "expertRationale": "매매와 통임대 모집을 구분하고 두 역의 시간 상한을 유지한다. 기존 사용승인 시기와 리모델링 첫 입주를 구별한다.",
+      "contributedBy": [
+        "chatgpt"
+      ],
+      "rubricScore100": 90
+    },
+    {
+      "refId": "REF-PUB-17",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "성동구 성수동1가",
+      "use": "신축부지",
+      "areaBand": "대지 50평 이상 100평 미만",
+      "priceBand": "90억대",
+      "edgeTags": [
+        "two_roads",
+        "seller_handover",
+        "industrial_zone"
+      ],
+      "sterileSourceSummary": "호가 90억대. 서울숲역 인근, 도보 시간 미제시. 준공업지역, 폭 8m와 6m 도로 코너. 대지 58.68평(194㎡), 연면적 145.63평(481㎡), 지하 1층~지상 3층 제1종 근린생활시설. 사용승인 2003년 11월 27일. 주차 3대, 승강기 없음. 현 용적률 174.30%, 건폐율 58.68%. 광고상 상한은 각각 400%, 60%. 신축부지로 매도인 명도 조건, 시기·완료 여부 및 임대료 미제시.",
+      "verifiedPublicFacts": {
+        "sourceType": "listing_or_article",
+        "ledgerTrusted": false,
+        "zoning": "준공업지역",
+        "roadContact": "8m·6m 도로 코너",
+        "hasElevator": false,
+        "parkingCount": 3
+      },
+      "goldHeadline": "서울숲역 인근 준공업지역 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "폭 8m와 6m 도로가 만나는 코너",
+          "axis": "scarcity",
+          "provenance": "public",
+          "benefitNote": "출입구와 건물 배치 검토에 필요한 두 도로의 폭을 보존한다."
+        },
+        {
+          "text": "매도인이 기존 건물 명도를 맡는 조건",
+          "axis": "tenant",
+          "provenance": "public",
+          "benefitNote": "누가 인도를 준비할지 밝히되 완료로 표현하지 않는다."
+        },
+        {
+          "text": "신축 시 연면적 확대 검토 가능",
+          "axis": "value",
+          "provenance": "public",
+          "benefitNote": "새 건물의 규모를 확정하지 않고 비교할 쟁점만 제시한다."
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "두 방향 도로에 접한 모퉁이 부지",
+          "axis": "scarcity",
+          "provenance": "public"
+        },
+        {
+          "text": "기존 근생 건물은 매도인 명도 조건",
+          "axis": "tenant",
+          "provenance": "public"
+        },
+        {
+          "text": "준공업지역 내 신축 규모 확대 검토",
+          "axis": "value",
+          "provenance": "public"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "전 층 명도 완료로 바로 착공",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "명도 주체만 정해져 있다."
+        },
+        {
+          "badText": "용적률 400% 신축 확정",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "광고상 상한을 실현 가능한 값으로 단정했다."
+        }
+      ],
+      "expertRationale": "주변 역까지 시간이 없는 매물이다. 도로 폭 두 개와 명도 책임은 살리고 상한과 현재 용적률의 차이를 확정 개발량으로 사용하지 않는다.",
+      "contributedBy": [
+        "chatgpt"
+      ],
+      "rubricScore100": 96
+    },
+    {
+      "refId": "REF-PUB-18",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.starbuilding.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "강남구 역삼동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 500평 이상 600평 미만",
+      "priceBand": "70억대",
+      "edgeTags": [
+        "corner",
+        "high_far_vested",
+        "yield_above_4pct"
+      ],
+      "sterileSourceSummary": "서울 강남구 역삼동 역삼역권 8m×6m 도로 코너 수익형 빌딩, 매매가 70억대, 대지 약 132평(436㎡) 연면적 약 572평(1,891㎡), 지하 2층~지상 6층, 제2종일반주거지역 내 기득권 용적률 290% 확보, 2001년 준공, 승강기 보유, 기계식 주차 15대, 현 보증금 5억 원 / 월 임대료 2,300만 원 / 월 관리비 700만 원(실투자 수익률 연 4.1%, 관리비 포함 연 5.3% 수준)",
+      "verifiedPublicFacts": {
+        "zoning": "제2종일반주거지역",
+        "roadContact": "8m·6m 도로 코너",
+        "hasElevator": true,
+        "parkingCount": 15,
+        "parkingType": "기계식"
+      },
+      "goldHeadline": "역삼역권 코너 실투자 수익률 4%대 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "보증금 5억·월 임대료 2,300만원대 수취",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "2종일반주거 내 기득권 용적률 290% 확보",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "8m·6m 도로 코너 접면 및 주차 10대 이상",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "월 관리비 수입 700만 원 별도 발생 구조",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "2000년대 준공, 승강기 완비 다층 구조",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "역삼역권 풍부한 오피스·근생 유동 상권",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "강남구 역삼동 연 순수익률 5.3% OO빌딩",
+          "defectCategory": "conditional_yield_spin",
+          "whyBrokersReject": "관리비를 합산한 수치를 금지 명칭인 '연 순수익률·배당'으로 표기하면 헌법 §2 수익률 산식·명칭 원칙에 위배됩니다."
+        },
+        {
+          "badText": "지하 2층~지상 6층 기계식 주차 15대 건물",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "단순 층수 나열과 정밀 주차대수(15대) 직접 노출로 블라인드 구간화 규칙을 위반합니다."
+        }
+      ],
+      "expertRationale": "강남구 70억대에서 보기 드문 연면적 570평대(기득권 용적률 290%)와 실투자 수익률 4.1%(월 임대료 2,300만원대)를 갖춘 실전 고수익 코너 매물입니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 95
+    },
+    {
+      "refId": "REF-PUB-19",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "buildingforest.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "강남구 역삼동",
+      "use": "신축부지",
+      "areaBand": "토지 50평 이상 100평 미만",
+      "priceBand": "60억대",
+      "edgeTags": [
+        "corner",
+        "seller_handover",
+        "gangnam_dev_site"
+      ],
+      "sterileSourceSummary": "서울 강남구 역삼동 역삼역 도보 7분 신축·디벨롭 부지, 매매가 60억대, 대지 약 73.8평(244.1㎡) 기존 연면적 약 159.8평(528.3㎡), 지하 1층~지상 3층 단독주택, 제2종일반주거지역(건폐율 59.69%, 용적률 179.07%), 1997년 준공, 4m×4m 도로 코너 접면, 옥내 자주식 주차 4대, 적법 건축물, 매도자 책임 명도 가능 조건",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 7,
+        "zoning": "제2종일반주거지역",
+        "roadContact": "4m·4m 도로 코너",
+        "parkingCount": 4,
+        "parkingType": "자주식"
+      },
+      "goldHeadline": "역삼역 도보 7분 책임 명도 코너 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "매도자 책임 명도 가능, 신속한 신축 준비",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "4m·4m 양면 코너 필지로 채광·설계 유리",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "제2종일반주거, 소형 사옥·상가 신축 적지",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "역삼역 도보권 주거·업무 혼재 배후 상권",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "옥내 자주식 주차 4대·정방형 코너 필지",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "1990년대 준공 철근콘크리트조 코너 필지",
+          "axis": "value",
+          "provenance": "derived_band"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "역삼동 대지 평당 8,670만 원 단독주택 매각",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 딜카드에서 대지 평당가를 노출하면 지번 역산 단서가 되고 TF8 신축부지 평당가 비노출 원칙을 어깁니다."
+        },
+        {
+          "badText": "전 층 명도 완료되어 즉시 철거 착공",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "'매도자 책임 명도 가능' 조건을 이미 명도가 완료된 상태로 시제를 왜곡했습니다."
+        }
+      ],
+      "expertRationale": "강남 역삼역 도보 7분권에서 60억대 진입이 가능한 코너 디벨롭 매물로, 대지 평당가를 숨기고 '매도자 책임 명도 + 코너 설계 효율 + 상가·사옥 전환 가치'로 소구했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 97
+    },
+    {
+      "refId": "REF-PUB-20",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "owner_occupied",
+      "region": "마포구 연남동",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 100평 이상 200평 미만",
+      "priceBand": "85억대",
+      "edgeTags": [
+        "corner",
+        "recent_build",
+        "hongdae_walkable"
+      ],
+      "sterileSourceSummary": "서울 마포구 연남동 홍대입구역 도보 9분 중로 각지(12m 이상 도로 코너) 사옥형 근린생활시설 빌딩, 매매가 80억대, 대지 68.88평(228㎡) 연면적 174.69평(578㎡), 지하 1층~지상 5층, 제2종일반주거지역(건폐율 54.48%, 용적률 195.17%), 2019년 1월 준공, 주차 4대, 승강기 1대 운행",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 9,
+        "zoning": "제2종일반주거지역",
+        "roadContact": "12m 이상 중로 코너",
+        "hasElevator": true,
+        "parkingCount": 4
+      },
+      "goldHeadline": "홍대입구역 도보 9분 중로 코너 신축급 사옥",
+      "goldTop3Points": [
+        {
+          "text": "12m 이상 중로 코너 접면으로 가시성 우수",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "2010년대 후반 준공, 승강기·주차 4대 완비",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "층별 부서 분리 수월한 올근생 사옥 구조",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "홍대입구역 도보권으로 임직원 출퇴근 편리",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "제2종일반주거지역 용적률 상한 근접 활용",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "연남동 상권 인접해 사옥·임대 병행 유리",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "2019년 1월 준공 대지 68.88평 사옥 빌딩",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "정밀 사용승인 연월과 소수점 대지면적을 그대로 적으면 건축물대장 조회 한 번으로 주소가 노출됩니다."
+        },
+        {
+          "badText": "용적률 여유가 거의 없어 증축 한계 유의",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "딜카드 핵심 장점란에 '증축 한계 유의' 같은 경고성 문구를 넣으면 비장점 실격 필터 대상입니다."
+        }
+      ],
+      "expertRationale": "마포·연남 권역 크리에이티브·미디어 기업 사옥 수요를 겨냥해 12m 중로 각지 가시성과 2010년대 후반 준공·승강기 완비 실익을 전면 배치했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 91
+    },
+    {
+      "refId": "REF-PUB-21",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "m.daaragroup.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "owner_occupied",
+      "region": "성동구 성수동1가",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 100평 미만",
+      "priceBand": "65억대",
+      "edgeTags": [
+        "double_station",
+        "boulevard_front",
+        "remodel_2020s"
+      ],
+      "sterileSourceSummary": "서울 성동구 성수동1가 서울숲역 도보 9분·뚝섬역 도보 10분 더블역세권 성수일로 대로변 올근생 빌딩, 매매가 60억대, 대지 28.13평(93㎡) 연면적 87.10평(287.94㎡), 지하 1층~지상 5층, 준공업지역(건폐율 59.66%, 용적률 247.25%), 1993년 준공 후 2026년 5월 증축 및 대수선 완료, 전면 통유리 외관 및 4~5층 내부 복층·테라스 구조, 즉시 입주 협의 가능",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 9,
+        "zoning": "준공업지역",
+        "roadContact": "성수일로 대로변"
+      },
+      "goldHeadline": "서울숲·뚝섬역 대로변 대수선 브랜드 사옥",
+      "goldTop3Points": [
+        {
+          "text": "2020년대 증축·대수선 완료, 통유리 외관",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "즉시 입주 협의 가능, 쇼룸·사옥 겸용 적합",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "성수일로 대로변 접면, 서울숲·연무장길 연결",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "서울숲역·뚝섬역 도보권 더블역세권 입지",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "4~5층 내부계단 복층 및 테라스 특화 공간",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "준공업지역 전 층 근린생활시설 용도 완료",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "지하1층~지상5층 주차 불가 꼬마빌딩 매매",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "단순 층수 스펙에 '주차 불가' 약점을 장점 슬롯에 노출해 매물 매력을 스스로 깎아내립니다."
+        },
+        {
+          "badText": "승강기 완비된 성수동 대로변 신축 빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "원천 팩트에 승강기가 없고 1993년 준공 대수선 건물인데 승강기 보유 신축으로 허위 창작했습니다."
+        }
+      ],
+      "expertRationale": "60억대 예산으로 성수동 대로변 플래그십 겸 브랜드 사옥을 찾는 매수자에게 '2020년대 증축·대수선 완료 통유리 외관 + 즉시 입주 협의 + 서울숲·연무장길 연결 대로변'을 직결했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 86
+    },
+    {
+      "refId": "REF-PUB-22",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.starbuilding.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "영등포구",
+      "use": "업무시설",
+      "areaBand": "연면적 800평 이상 900평 미만",
+      "priceBand": "90억대",
+      "edgeTags": [
+        "high_yield_cashflow",
+        "commercial_zoning",
+        "gu_blind"
+      ],
+      "sterileSourceSummary": "서울 영등포구 일반상업지역 대로변 수익·사옥 겸용 빌딩, 매매가 90억대, 대지 약 150평(496㎡) 연면적 약 825평(2,727㎡), 지하 2층~지상 10층(용적률 512%, 건폐율 60.12%), 1993년 준공, 승강기 보유, 주차 20대, 현 보증금 7억 원 / 월 임대료 5,000만 원(실투자 수익률 연 7.1% 수준), 임대 운영 또는 자가 사옥 활용 적합",
+      "verifiedPublicFacts": {
+        "zoning": "일반상업지역",
+        "roadContact": "대로변 입지",
+        "hasElevator": true,
+        "parkingCount": 20
+      },
+      "goldHeadline": "영등포 대로변 월 5,000만원대 오피스",
+      "goldTop3Points": [
+        {
+          "text": "보증금 7억·실투자 수익률 연 7%대 현금흐름",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "일반상업지역 대로변, 용적률 512% 고밀도",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "승강기 운행 및 주차 20대 이상 공간 확보",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "임대수익 운영과 자가 사옥 전환 병행 적합",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "영등포 핵심 상업축 대로변 가시성 확보",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "1990년대 준공된 10층 규모 중형 업무빌딩",
+          "axis": "tenant",
+          "provenance": "derived_band"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "영등포역 초역세권 당산동 대로변 고수익 빌딩",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "구 단위 블라인드(영등포구) 원문에 없는 특정 역명·동명을 LLM이 임의 추론해 창작하면 즉시 실격입니다."
+        },
+        {
+          "badText": "월 임대료 5,000만원대 수취",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "제목에 이미 '월 5,000만원대'를 썼는데 장점 1번에서 같은 월세 밴드만 복창하면 A4 비중복 기준에서 감점됩니다."
+        }
+      ],
+      "expertRationale": "구 단위 블라인드 규칙을 엄수해 동·역명 추론을 차단하고, 제목에는 '월 5,000만원대', 장점 1번에는 '실투자 수익률 연 7%대'로 수치를 분산해 90억대 현금흐름 끝판왕 매력을 부각했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 90
+    },
+    {
+      "refId": "REF-PUB-23",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "value_add",
+      "region": "종로구 종로5가",
+      "use": "신축부지",
+      "areaBand": "토지 30평 이상 50평 미만",
+      "priceBand": "60억대",
+      "edgeTags": [
+        "cbd_commercial_zoning",
+        "ultra_station_2min",
+        "far_gap"
+      ],
+      "sterileSourceSummary": "서울 종로구 종로5가 종로5가역 도보 2분 양면도로 접면 일반상업지역 신축부지, 매매가 60억대, 대지 40.90평(135㎡) 기존 연면적 75.47평(249㎡), 지상 2층 제2종근린생활시설, 1960년 준공 기존 건물, 현재 용적률 184.53%(일반상업지역 법정 용적률 상한 800% 대비 신축 연면적 확장 여력 풍부)",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 2,
+        "zoning": "일반상업지역",
+        "roadContact": "양면도로 접면"
+      },
+      "goldHeadline": "종로5가역 도보 2분 일반상업 코너 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "일반상업지역, 현 용적률 184%로 신축 여력",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "양면도로 접면 필지로 차량·보행 동선 유리",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "도심 초역세권 소형 사옥·메디컬 신축 적지",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "법정 상한 800% 상업지역 고밀도 개발 검토",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "60억대 도심 상업지역 진입 가능한 희소 필지",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "종로5가 상권 배후 리테일·병의원 수요 탄탄",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "만실 기준 수익률 2.48% 소액 근생 빌딩",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "1960년식 철거 예정 신축부지에서 기존 2층 구옥 기준 2.48% 저수익률을 노출하면 개발 가치가 완전히 가려집니다."
+        },
+        {
+          "badText": "1960년 준공 노후화 심해 설비 점검 필요",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "신축부지 매수자에게 기존 철거 대상 구옥의 노후·설비 경고를 장점에 적는 것은 번지수를 잘못 찾은 문구입니다."
+        }
+      ],
+      "expertRationale": "CBD 도심 60억대 일반상업지역 초역세권(도보 2분) 부지로, 원천 페이지의 구옥 기준 수익률(2.48%)은 철저히 배제하고 '현 용적률 184% vs 상업지 상한 800%의 개발 레버리지'에 집중했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 88
+    },
+    {
+      "refId": "REF-PUB-24",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.starbuilding.co.kr",
+      "priceTier": "50_100_eok",
+      "posture": "income",
+      "region": "성남시 분당구 백현동",
+      "use": "근린생활시설",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "60억대",
+      "edgeTags": [
+        "bundang_pangyo_cafe_street",
+        "semi_residential",
+        "steady_income"
+      ],
+      "sterileSourceSummary": "경기 성남시 분당구 백현동 카페거리 중심부 준주거지역 근린생활시설 빌딩, 매매가 60억대, 대지 약 100평(331㎡), 지상 5층 규모, 노출 콘크리트 외관 마감, 승강기 보유, 일반 근생 및 스포츠센터 성업 임대 중, 보증금 2억 8,000만 원 / 월 임대료 1,750만 원(1,700만원대) / 월 관리비 300만 원(실투자 수익률 연 3.6%대, 관리비 포함 4.3%)",
+      "verifiedPublicFacts": {
+        "zoning": "준주거지역",
+        "hasElevator": true
+      },
+      "goldHeadline": "백현동 카페거리 중심 준주거 수익형 근생",
+      "goldTop3Points": [
+        {
+          "text": "월 임대료 1,700만원대·실투자 연 3.6%대",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "근생·스포츠센터 임차 성업, 승강기 보유",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "준주거지역 필지·노출 콘크리트 세련된 외관",
+          "axis": "building",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "판교·분당 핵심 카페거리 메인 상권 집객력",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "보증금 2억대 및 월 관리비 300만 원 별도",
+          "axis": "value",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "백현동 중심 상권 내 희소한 대지 100평 규모",
+          "axis": "scarcity",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "연면적 0평 지상 5층 OO빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "공개 매물 표의 미입력값('연면적 0평')을 정제 없이 노출하면 데이터 오류 카드로 인식되어 신뢰를 잃습니다."
+        },
+        {
+          "badText": "향후 지가 상승 확정되는 황금 입지",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "분양 전단지풍 과장어('황금 입지', '상승 확정')는 50억 이상 자산가 브리핑에서 금기시됩니다."
+        }
+      ],
+      "expertRationale": "분당·판교권 60억대 안정형 은퇴·법인 자산가가 선호하는 백현동 카페거리 매물로, 관리비를 제외한 순수 실투자 수익률(연 3.6%대)과 월세 1,700만원대, 준주거지역 외관 가치를 정직하게 결합했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 87
+    },
+    {
+      "refId": "REF-PUB-25",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "buildingforest.kr",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "강남구 신사동",
+      "use": "근린생활시설",
+      "areaBand": "연면적 100평 이상 200평 미만",
+      "priceBand": "120억대",
+      "edgeTags": [
+        "double_station",
+        "recent_2020s_build",
+        "full_occupancy"
+      ],
+      "sterileSourceSummary": "서울 강남구 신사동 3호선·신분당선 신사역 도보 5분 더블역세권 신축급 근린생활시설 빌딩, 매매가 120억대, 대지 49.79평(164.6㎡) 연면적 131.42평(434.45㎡), 지하 2층~지상 4층 제2종근린생활시설, 2022년 4월 준공, 승강기 1대, 옥외 자주식 주차 3대, 층별 남녀 분리 화장실, 적법 건축물, 전 층 만실 임대차 승계 가능",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 5,
+        "hasElevator": true,
+        "parkingCount": 3,
+        "parkingType": "자주식"
+      },
+      "goldHeadline": "신사역 도보 5분 더블역세권 만실 근생",
+      "goldTop3Points": [
+        {
+          "text": "3호선·신분당선 환승 가로수길 상권 입지",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "전 층 만실 운영 중, 안정적 임대차 승계",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "승강기·자주식 주차 3대·남녀 분리 화장실",
+          "axis": "building",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "2020년대 신축급으로 초기 수선비 부담 없음",
+          "axis": "value",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "건물 컨디션 깔끔한 제2종근린생활시설",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "신사동 핵심 상권 소형 프라임 자산 보유 가치",
+          "axis": "yield",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "대지 평당 2억 4,100만 원 2022년 4월 22일 준공",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "정밀 사용승인 일자와 평당가를 그대로 적으면 공개 블라인드 원칙(§1)을 정면 위반합니다."
+        },
+        {
+          "badText": "월 예상 임대료 3,500만원대 고수익",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "원천 요약에 임대료가 '유선 문의'로 비공개인데 임의 월세를 추정해 적는 것은 헌법 §5 합성 추정 금지 위반입니다."
+        }
+      ],
+      "expertRationale": "임대료 비공개(유선 확인) 프라임 매물에서 숫자를 무리하게 추정하지 않고, '신사역 도보 5분 더블역세권 + 2020년대 준공 + 전 층 만실 + 자주식 주차·남녀 분리 화장실'이라는 검증된 하드웨어 강점으로 승부했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 92
+    },
+    {
+      "refId": "REF-PUB-26",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "서초구 양재동",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 500평 이상 600평 미만",
+      "priceBand": "120억대",
+      "edgeTags": [
+        "wide_corner_signage",
+        "parking_10_plus",
+        "seocho_value_hq"
+      ],
+      "sterileSourceSummary": "서울 서초구 양재동 양재역 인근 넓은 전면 코너형 사옥용 빌딩, 매매가 120억대, 대지 140.72평(465㎡) 연면적 507.98평(1,679㎡), 지하 2층~지상 5층 제2종근린생활시설, 제2종일반주거지역(용적률 200.95%, 건폐율 49.85%), 1993년 준공, 전면이 넓은 코너형으로 간판 노출에 유리, 총 주차 10대 확보",
+      "verifiedPublicFacts": {
+        "zoning": "제2종일반주거지역",
+        "roadContact": "넓은 전면 코너",
+        "parkingCount": 10
+      },
+      "goldHeadline": "양재역권 넓은 코너 연면적 500평대 사옥",
+      "goldTop3Points": [
+        {
+          "text": "넓은 전면 코너 접면으로 사옥 간판 노출 유리",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "주차 10대 이상 확보, 임직원·방문객 수용",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "서초권 120억대 넓은 업무 공간 실속 단가",
+          "axis": "value",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "양재역 인근으로 강남권 출퇴근·비즈니스 용이",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "전 층 제2종근린생활시설로 업종 활용 폭넓음",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "1990년대 준공, 부서별 층 분리 사옥 적합",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "지상 5층에 승강기가 없으니 계단 동선 주의",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "실사 안내에서 다룰 약점('승강기 없음 주의')을 1차 카톡 딜카드 장점 슬롯에 넣으면 문의 전환율이 0이 됩니다."
+        },
+        {
+          "badText": "승강기 1대 운행 및 주차 10대 이상",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "승강기가 0대인 건물에 승강기를 허위 기재하면 표시광고법 위반 및 즉시 실격입니다."
+        }
+      ],
+      "expertRationale": "승강기 미보유라는 제약은 과장·허위 기재 없이 IM 상세 검토 영역으로 넘기고, 서초권 120억대에서 연면적 500평대·주차 10대 이상·넓은 코너 간판 노출이라는 압도적 가성비를 부각했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 83
+    },
+    {
+      "refId": "REF-PUB-27",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "마포구 성산동",
+      "use": "업무시설",
+      "areaBand": "연면적 600평 이상 700평 미만",
+      "priceBand": "100억대",
+      "edgeTags": [
+        "20m_boulevard_corner",
+        "self_parking_16",
+        "vested_far_286"
+      ],
+      "sterileSourceSummary": "서울 마포구 성산동 홍대입구역권 20m 대로변 코너 업무시설 빌딩, 매매가 100억대, 대지 149.19평(493㎡) 연면적 630.44평(2,084㎡), 지하 2층~지상 5층, 제2종일반주거지역 내 기득권 용적률 286.41% 확보, 1997년 준공, 자주식 주차 16대, 승강기 1대 운행, 인근 호가 대비 합리적 매입 단가 조건",
+      "verifiedPublicFacts": {
+        "zoning": "제2종일반주거지역",
+        "roadContact": "20m 대로변 코너",
+        "roadWidthMeters": 20,
+        "parkingCount": 16,
+        "parkingType": "자주식",
+        "hasElevator": true
+      },
+      "goldHeadline": "성산동 20m 대로변 코너 자주식 주차 사옥",
+      "goldTop3Points": [
+        {
+          "text": "자주식 주차 10대 이상·승강기 보유 업무빌딩",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "2종일반주거 내 기득권 용적률 286% 확보",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "20m 대로변 코너 입지, 합리적 매입 단가",
+          "axis": "scarcity",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "홍대입구역권 미디어·IT 법인 사옥 수요 적합",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "100억대 연면적 600평 이상 넓은 업무 면적",
+          "axis": "value",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "1990년대 후반 준공, 층별 오피스 임대 유리",
+          "axis": "tenant",
+          "provenance": "derived_band"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "성산동 100억대 파격 급매 처분 오피스",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "'급매 처분' 직접 표기는 매도인 사정 노출 금지(헌법 §1)에 해당하므로 '합리적 매입 단가'로 중화해야 합니다."
+        },
+        {
+          "badText": "성산동 20m 대로변 코너 사옥",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "제목에서는 TF8 후처리 규칙상 도로폭 숫자(20m)가 제거될 수 있으므로 장점 줄에 구체 도로폭을 담는 편이 안전합니다."
+        }
+      ],
+      "expertRationale": "마포권 100억 예산으로 연면적 630평·20m 대로변 코너·자주식 주차 16대(10대 이상 구간화)·기득권 용적률 286%를 모두 확보할 수 있는 최상위 실사용 사옥 매물입니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 92
+    },
+    {
+      "refId": "REF-PUB-28",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "value_add",
+      "region": "성동구 성수동1가",
+      "use": "신축부지",
+      "areaBand": "토지 100평 이상 200평 미만",
+      "priceBand": "140억대",
+      "edgeTags": [
+        "seongsu_semi_industrial",
+        "far_expansion",
+        "vacant_handover"
+      ],
+      "sterileSourceSummary": "서울 성동구 성수동1가 뚝섬역 인근 북성수 준공업지역 명도 가능 신축·증축 부지, 매매가 140억대, 대지 118.49평(392㎡) 기존 연면적 340.99평(1,127㎡), 지하 1층~지상 4층, 준공업지역(현 용적률 215.88%, 법정 용적률 상한 400%), 2016년 준공, 주차 5대, 명도 OO사옥 신축 또는 대수선 용도변경 검토 유리",
+      "verifiedPublicFacts": {
+        "zoning": "준공업지역",
+        "parkingCount": 5
+      },
+      "goldHeadline": "성수동1가 뚝섬역권 준공업 명도 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "준공업지역 현 용적률 215%, 상한 400% 여력",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "명도 가능 조건으로 사옥 신축·용도변경 용이",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "2010년대 준공 골조 활용해 증축·대수선 병행",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "뚝섬역 인근 북성수 기업 사옥 선호 권역",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "주차 5대 이상 확보된 북성수 준공업 필지",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "성수권 IT·패션 본사 사옥 디벨롭 수요 탄탄",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "대지 평당 1억 2,237만 원 공장 건물 매매",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 평당가 노출 금지 위반이자, '공장 건물 매매'라는 건조한 공부상 용도 표기로 성수동 사옥 개발 매력을 죽입니다."
+        },
+        {
+          "badText": "건폐율 59.7%로 1층 바닥 확장 불가 한계",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "부정적 제약사항을 장점 슬롯에 배치해 비장점 경고 필터에 직격 차단됩니다."
+        }
+      ],
+      "expertRationale": "성수동 준공업지역 대지 118평이면서 2016년식 골조(용적률 215%→400% 여유)를 갖춰 '철거 신축'과 '골조 살린 증축·대수선' 두 가지 출구전략이 모두 가능한 밸류애드 핵심 매물입니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 82
+    },
+    {
+      "refId": "REF-PUB-29",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "value_add",
+      "region": "영등포구 신길동",
+      "use": "신축부지",
+      "areaBand": "토지 300평 이상 400평 미만",
+      "priceBand": "200억대",
+      "edgeTags": [
+        "boulevard_corner",
+        "seller_handover",
+        "large_land_parcel"
+      ],
+      "sterileSourceSummary": "서울 영등포구 신길동 영등포역 인근 대로변 코너 대형 신축부지, 매매가 200억대, 대지 372.98평(1,233㎡) 기존 연면적 896.93평(2,965㎡), 지하 1층~지상 4층 기존 의료시설, 제2종일반주거지역(현 건폐율 22.44%, 법정 상한 60%), 1978년 준공, 승강기 1대, 매도자 명도 조건으로 메디컬센터·사옥 대형 개발 유리",
+      "verifiedPublicFacts": {
+        "zoning": "제2종일반주거지역",
+        "roadContact": "대로변 코너",
+        "hasElevator": true
+      },
+      "goldHeadline": "신길동 대로변 코너 매도자 명도 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "대로변 코너 접면 대형 단일 개발 필지",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "매도자 명도 조건으로 인허가·착공 일정 명확",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "현 건폐율 22%, 신축 시 바닥면적 확대 유리",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "영등포역·여의도 생활권 인접 광역 접근성",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "기존 의료시설 부지로 대형 메디컬 신축 적합",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "제2종일반주거지역 법정 건폐율 60% 활용",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "1978년 준공 노후 병원으로 전면 철거 필요",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "'노후' 키워드는 비장점 실격 필터 대상이며 매수자 실익이 아닌 비용 부담만 강조합니다."
+        },
+        {
+          "badText": "대지 평당 5,362만 원 초저가 토지",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 정밀 토지 평당가 노출 금지 원칙을 위반합니다."
+        }
+      ],
+      "expertRationale": "서울 서남권 대로변 코너에서 찾기 힘든 대형 단일 부지에 '매도자 명도 조건 + 건폐율 22%→60% 확장성'을 결합해 메디컬·법인 시행 수요를 정조준했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 95
+    },
+    {
+      "refId": "REF-PUB-30",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "owner_occupied",
+      "region": "중구 을지로5가",
+      "use": "업무시설",
+      "areaBand": "연면적 200평 이상 300평 미만",
+      "priceBand": "140억대",
+      "edgeTags": [
+        "cbd_boulevard_hq",
+        "commercial_zoning_far_800",
+        "price_competitiveness"
+      ],
+      "sterileSourceSummary": "서울 중구 을지로5가 을지로4가역 인근 동호로 대로변 자가사용 사옥용 업무시설 빌딩, 매매가 140억대, 대지 92.03평(304㎡) 연면적 274.23평(907㎡), 지하 1층~지상 6층, 일반상업지역(현 용적률 231.59%, 법정 상한 800%), 1990년 준공, 주차 1대, 자가사용 중으로 사옥 실사용 및 향후 상업지 고밀도 증축·신축 유리, 시세 대비 합리적 매입 단가 조건",
+      "verifiedPublicFacts": {
+        "zoning": "일반상업지역",
+        "roadContact": "동호로 대로변",
+        "parkingCount": 1
+      },
+      "goldHeadline": "을지로5가 대로변 일반상업 자가사용 사옥",
+      "goldTop3Points": [
+        {
+          "text": "동호로 대로변 접면, 자가사용 사옥 인도 용이",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "일반상업지역 현 용적률 231%, 신축 여력 풍부",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "을지로4가역 인근 도심 업무권역 통근 편리",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "시세 대비 합리적 매입 단가로 도심 진입 기회",
+          "axis": "yield",
+          "provenance": "memo"
+        },
+        {
+          "text": "부서별 층 분리가 수월한 지상 6층 업무시설",
+          "axis": "building",
+          "provenance": "memo"
+        },
+        {
+          "text": "사옥 실사용 후 향후 상업지 재개발 출구전략",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "주차 총 1대로 방문객 주차 공간 협소 유의",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "'협소·유의'는 결정론 경고 필터 차단어이며 도심 소형 사옥의 일반적 특성을 약점으로 부각합니다."
+        },
+        {
+          "badText": "승강기 보유 및 자주식 주차 완비 도심 사옥",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "원문에 승강기 정보가 없고 주차 1대인데 무근거 시설을 창작했습니다."
+        }
+      ],
+      "expertRationale": "CBD 도심 대로변 자가사용 사옥이라는 즉시 활용성에 더해, 현재 231%만 쓴 일반상업지역(상한 800%) 토지 잠재력을 결합해 중장기 자산가치까지 소구했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 89
+    },
+    {
+      "refId": "REF-PUB-31",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.starbuilding.co.kr",
+      "priceTier": "100_250_eok",
+      "posture": "income",
+      "region": "성남시 분당구 이매동",
+      "use": "메디컬빌딩",
+      "areaBand": "연면적 800평 이상 900평 미만",
+      "priceBand": "100억대",
+      "edgeTags": [
+        "medical_academy_anchor",
+        "20m_boulevard",
+        "yield_4pct_plus"
+      ],
+      "sterileSourceSummary": "경기 성남시 분당구 이매동 전면 20m 대로변·후면 6m 양면 도로 접면 수익형 메디컬·학원 근생빌딩, 매매가 100억대, 대지 약 200평(661㎡) 연면적 약 800평(2,645㎡), 근린상업지역, 2000년 준공, 승강기 보유, 주차 20대, 대규모 아파트 단지 배후로 병의원 및 학원 안정 임대 성업 중, 보증금 8억 5,000만 원 / 월 임대료 3,650만 원(3,600만원대) / 월 관리비 500만 원(실투자 수익률 연 4.7%대, 표기 연 4.5%)",
+      "verifiedPublicFacts": {
+        "zoning": "근린상업지역",
+        "roadContact": "20m 대로·6m 도로 양면",
+        "roadWidthMeters": 20,
+        "hasElevator": true,
+        "parkingCount": 20
+      },
+      "goldHeadline": "분당 이매동 대로변 병의원·학원 수익형 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "월 임대료 3,600만원대·실투자 연 4.7%대",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "대단지 아파트 배후 병의원·학원 장기 성업",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "20m 대로변 양면 접도·주차 20대 이상 완비",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "근린상업지역 대지 200평 규모 탄탄한 토지가",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "보증금 8억대 승계 및 월 관리비 500만 원 별도",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "분당 핵심 주거벨트 항아리형 교육·의료 상권",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "지상 -1층 지하 6층 규모 OO빌딩",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "원천 웹사이트 표의 지상·지하 오타('지상 -1층 / 지하 6층')를 검증 없이 그대로 출력하면 중개 신뢰도가 추락합니다."
+        },
+        {
+          "badText": "연 배당 수익률 4.5% 꼬마빌딩",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "주식 용어('배당') 사용 금지 위반이자 연면적 800평 건물을 '꼬마빌딩'으로 오칭했습니다."
+        }
+      ],
+      "expertRationale": "분당 100억대 수익형 매수자의 워너비 조건인 '대단지 배후 병의원·학원 임차 + 20m 대로변 + 주차 20대 이상 + 월 3,600만원대(실투자 4.7%대)'를 오타 제원 배제 원칙과 함께 정교화했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 91
+    },
+    {
+      "refId": "REF-PUB-32",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.starbuilding.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "income",
+      "region": "강남구 삼성동",
+      "use": "업무시설",
+      "areaBand": "연면적 1,000평 이상 2,000평 미만",
+      "priceBand": "400억대",
+      "edgeTags": [
+        "teheran_prime_office",
+        "curtain_wall_2010s",
+        "monthly_rent_1eok_plus"
+      ],
+      "sterileSourceSummary": "서울 강남구 삼성동 선릉역 도보 4분 일반상업지역 대형 오피스 빌딩, 매매가 400억대, 대지 약 167평(552㎡) 연면적 약 1,950평(6,446㎡), 지하 5층~지상 15층(용적률 800%, 건폐율 59%), 2015년 준공 통유리 외관, 승강기 운행, 주차 23대, 테헤란로 대기업 협력사·IT기업 임차 수요 풍부, 현 보증금 20억 원 / 월 임대료 1억 2,000만 원 / 월 관리비 4,000만 원(월 임대료 1억원대, 실투자 수익률 연 3.7%대, 관리비 포함 연 5.0% 표기)",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 4,
+        "zoning": "일반상업지역",
+        "hasElevator": true,
+        "parkingCount": 23
+      },
+      "goldHeadline": "선릉역 도보 4분 상업지 통유리 오피스",
+      "goldTop3Points": [
+        {
+          "text": "보증금 20억·월 임대료 1억원대 확정 수익",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "2010년대 준공 통유리 외관·주차 20대 이상",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "테헤란로 대기업 협력사·IT 임차 수요 탄탄",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "일반상업지역 용적률 800% 고밀도 프라임 빌딩",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "실투자 수익률 연 3.7%대 강남 코어 오피스",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "선릉역 환승 초역세권 GBD 핵심 업무 벨트",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "선능역세권 수익율 5%대 OO빌딩",
+          "defectCategory": "conditional_yield_spin",
+          "whyBrokersReject": "원천 제목의 오탈자('선능·수익율')와 관리비를 임대료에 섞은 5% 수치를 검증 없이 복붙하면 패밀리오피스·법인 고객에게 즉시 외면받습니다."
+        },
+        {
+          "badText": "지하 5층~지상 15층 연면적 1,950평 빌딩",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "선릉역 도보 4분에 정확한 층수(B5~15F)와 정밀 연면적을 노출하면 단일 건물이 100% 특정됩니다."
+        }
+      ],
+      "expertRationale": "GBD 400억대 코어 오피스 매수 법인의 눈높이에 맞춰 관리비 혼입 수익률을 순수 실투자 기준(월 임대료 1억원대·실투자 3.7%대)으로 정화하고, 일반상업 800% 용적률과 2010년대 통유리 외관을 강조했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 91
+    },
+    {
+      "refId": "REF-PUB-33",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "강남구 역삼동",
+      "use": "업무시설",
+      "areaBand": "연면적 600평 이상 700평 미만",
+      "priceBand": "280억대",
+      "edgeTags": [
+        "station_1min",
+        "nonhyeonro_boulevard",
+        "parking_18"
+      ],
+      "sterileSourceSummary": "서울 강남구 역삼동 언주역 도보 1분 논현로 대로변 접면 사옥·업무용 빌딩, 매매가 280억대, 대지 146.95평(486㎡) 연면적 601.92평(1,990㎡), 지하 2층~지상 6층 업무시설, 제3종일반주거지역(용적률 293.06%, 건폐율 58.36%), 2004년 12월 준공, 총 주차 18대, 승강기 1대 운행, 인근 시세 대비 합리적 매입 조건",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 1,
+        "zoning": "제3종일반주거지역",
+        "roadContact": "논현로 대로변",
+        "parkingCount": 18,
+        "hasElevator": true
+      },
+      "goldHeadline": "언주역 도보 1분 논현로 대로변 업무용 사옥",
+      "goldTop3Points": [
+        {
+          "text": "출구 바로 앞 초역세권·대로변 본사 가시성",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "주차 10대 이상·승강기 완비 중형 오피스",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "제3종일반주거 용적률 293%, 합리적 매입 조건",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "역삼동 중심 업무축 임차인 선호도 높은 입지",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "2000년대 준공된 반듯한 6층 규모 업무시설",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "사옥 실사용과 오피스 임대 병행 수월한 구조",
+          "axis": "yield",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "2004년식이라 설비 상태와 누수 흔적 확인 필요",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "공개 사이트의 일반 안내문('누수 흔적 확인')을 딜카드 장점으로 요약하면 치명적인 역효과를 냅니다."
+        },
+        {
+          "badText": "역삼동 중간값보다 토지 평당가 22% 높음",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "이면도로 평균과 대로변 초역세권 단가를 단순 비교한 불리한 통계 문구를 장점에 넣는 것은 중개 상식 위반입니다."
+        }
+      ],
+      "expertRationale": "강남 논현로 대로변이면서 언주역 도보 1분이라는 압도적 가시성·통근성에 주차 10대 이상(18대)과 용적률 293% 기득권 볼륨을 결합해 200억 후반 본사 사옥 수요를 공략했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 96
+    },
+    {
+      "refId": "REF-PUB-34",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "마포구 망원동",
+      "use": "사옥형 빌딩",
+      "areaBand": "토지 600평 이상 700평 미만",
+      "priceBand": "450억대",
+      "edgeTags": [
+        "parking_40_plus",
+        "20m_boulevard_corner",
+        "rare_600py_land"
+      ],
+      "sterileSourceSummary": "서울 마포구 망원동 망원역 도보 7분 20m 대로변 양면도로 코너 대형 사옥용 빌딩, 매매가 450억대, 대지 639.30평(2,113㎡) 연면적 560.70평(1,854㎡), 지하 1층~지상 3층 제2종근린생활시설, 제2종일반주거지역(현 용적률 83.06%, 법정 상한 200%), 2016년 3월 준공, 총 주차 41대, 승강기 2대 운행",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 7,
+        "zoning": "제2종일반주거지역",
+        "roadContact": "20m 대로변 양면 코너",
+        "roadWidthMeters": 20,
+        "parkingCount": 41,
+        "hasElevator": true
+      },
+      "goldHeadline": "망원역 도보 7분 대로변 코너 대형 사옥",
+      "goldTop3Points": [
+        {
+          "text": "주차 40대 이상·승강기 2대 완비한 대형 사옥",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "20m 대로변 양면 코너, 대형 대지 희소성",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "현 용적률 83%, 상한 200% 증축 여력",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "2010년대 중반 준공된 쾌적한 올근생 캠퍼스",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "망원역 도보권 엔터·미디어·브랜드 본사 적합",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "대형 쇼룸·스튜디오·사옥 복합 공간 활용 유리",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "대지 639.30평 주차 41대 승강기 2대 사옥",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "서울 시내 대지 600평 이상 빌딩은 극소수여서 소수점 면적과 정밀 주차 41대를 쓰면 즉시 주소가 노출됩니다."
+        },
+        {
+          "badText": "연면적 평당가 8,000만 원대 고가 근생",
+          "defectCategory": "bare_spec",
+          "whyBrokersReject": "대지가 연면적보다 큰 저밀도 토지형 사옥을 연면적 평당가로 평가하면 가치가 완전히 왜곡됩니다."
+        }
+      ],
+      "expertRationale": "마포권 엔터·게임·브랜드 본사가 열광하는 '캠퍼스형 대형 대지 사옥 + 주차 40대 이상 + 20m 대로변 코너 + 잔여 용적률(83%→200%)'이라는 독보적 희소성을 정교하게 구간화해 담았습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 99
+    },
+    {
+      "refId": "REF-PUB-35",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "m.daaragroup.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "owner_occupied",
+      "region": "성동구 성수동1가",
+      "use": "사옥형 빌딩",
+      "areaBand": "연면적 500평 이상 600평 미만",
+      "priceBand": "400억대",
+      "edgeTags": [
+        "seongsu_corner_200py",
+        "vacant_handover",
+        "semi_industrial_hq"
+      ],
+      "sterileSourceSummary": "서울 성동구 성수동1가 뚝섬역 도보 5분 준공업지역 코너 명도 가능 사옥·리모델링 빌딩, 매매가 400억대, 대지 205.39평(679㎡) 연면적 546.37평(1,806.2㎡), 지하 1층~지상 4층, 준공업지역 코너 입지, 자주식 주차 7대, 화물용 승강기 1대 보유 및 루프탑 데크 휴게공간 구성, 강북강변로·강남 진출입 용이, 즉시 입주(명도 가능) 협의 조건",
+      "verifiedPublicFacts": {
+        "subwayWalkMinutes": 5,
+        "zoning": "준공업지역",
+        "roadContact": "코너 입지",
+        "parkingCount": 7,
+        "parkingType": "자주식"
+      },
+      "goldHeadline": "뚝섬역 도보 5분 준공업 코너 단독 사옥",
+      "goldTop3Points": [
+        {
+          "text": "명도 가능 조건, 본사 사옥·플래그십 리모델링",
+          "axis": "scarcity",
+          "provenance": "memo"
+        },
+        {
+          "text": "준공업지역 대형 코너 필지, 향후 신축 유리",
+          "axis": "value",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "자주식 주차 5대 이상·화물 승강기·루프탑 데크",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "뚝섬역 초역세권 및 강변북로·강남 직결 교통",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "물류·전시·오피스 복합 운영 수월한 층별 면적",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "성수권 대형 브랜드 타운하우스형 사옥 적지",
+          "axis": "value",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "1987년식 인승용 엘리베이터 없는 노후 공장",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "성수동 대수선 사옥 시장의 핵심 자산인 준공업 코너 원형을 '인승용 없는 노후 공장'으로 폄하해 가치를 훼손합니다."
+        },
+        {
+          "badText": "전 층 명도 완료되어 즉시 입주",
+          "defectCategory": "tense_distortion",
+          "whyBrokersReject": "'명도 가능(협의)' 조건을 '명도 완료'로 시제를 단정하면 안 됩니다."
+        }
+      ],
+      "expertRationale": "성수동 400억대 대형 플래그십·사옥 매수 법인이 찾는 '뚝섬역 도보 5분 + 준공업 대형 코너 + 명도 가능' 핵심 3요소에 루프탑·화물 승강기 공간 특성을 결합했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 98
+    },
+    {
+      "refId": "REF-PUB-36",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.gbd-building.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "value_add",
+      "region": "영등포구 신길동",
+      "use": "신축부지",
+      "areaBand": "토지 500평 이상 600평 미만",
+      "priceBand": "350억대",
+      "edgeTags": [
+        "yeouido_adjacent_saetgang",
+        "two_road_corner",
+        "500py_dev_site"
+      ],
+      "sterileSourceSummary": "서울 영등포구 신길동 샛강역 인근 양면도로 코너 대형 신축·재건축 부지, 매매가 360억대, 대지 511.46평(1,691㎡) 기존 연면적 1,187.02평(3,924㎡), 지하 1층~지상 5층 교육연구시설, 제2종일반주거지역(현 용적률 201.19%, 건폐율 51.15%), 1983년 준공, 주차 15대, 여의도 업무권역 인접해 사옥·교육연구·메디컬 대형 개발 검토 유리",
+      "verifiedPublicFacts": {
+        "zoning": "제2종일반주거지역",
+        "roadContact": "양면도로 코너",
+        "parkingCount": 15
+      },
+      "goldHeadline": "샛강역권 양면도로 코너 대형 신축부지",
+      "goldTop3Points": [
+        {
+          "text": "양면도로 코너 접면, 대형 단일 개발 필지",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "여의도 업무권역 인접한 광역 접근 경쟁력",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "기존 주차 10대 이상, 사옥·연구시설 개발 적합",
+          "axis": "building",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "차량 진출입 분리 설계가 수월한 코너 대지",
+          "axis": "value",
+          "provenance": "memo"
+        },
+        {
+          "text": "기존 교육연구시설 부지로 연수원·사옥 전환 유리",
+          "axis": "tenant",
+          "provenance": "memo"
+        },
+        {
+          "text": "영등포·여의도 배후 중대형 단독 캠퍼스 적지",
+          "axis": "location",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "대지 평당 7,039만 원 1983년 노후 건물",
+          "defectCategory": "dev_site_temp_rent",
+          "whyBrokersReject": "신축부지 평당가 노출 금지 위반 및 '노후' 경고어 사용으로 결정론 게이트에서 즉시 탈락합니다."
+        },
+        {
+          "badText": "여의도동 역세권 상업지역 신축부지",
+          "defectCategory": "ungrounded_claim",
+          "whyBrokersReject": "샛강역 인접 신길동 제2종일반주거지역을 여의도동 상업지역으로 허위 상향 표기하면 중대 과장광고입니다."
+        }
+      ],
+      "expertRationale": "여의도 바로 건너편 샛강역 생활권에서 대형 양면 코너 필지를 300억 중반대에 확보할 수 있는 사옥·연수원 개발 부지의 본질 가치를 정확히 짚었습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 90
+    },
+    {
+      "refId": "REF-PUB-37",
+      "origin": "public_web_listing",
+      "sourceUrlHost": "www.starbuilding.co.kr",
+      "priceTier": "250_500_eok",
+      "posture": "income",
+      "region": "중구",
+      "use": "업무시설",
+      "areaBand": "연면적 2,000평 이상",
+      "priceBand": "300억대",
+      "edgeTags": [
+        "cbd_5pct_yield",
+        "parking_50_plus",
+        "double_station_gu_blind"
+      ],
+      "sterileSourceSummary": "서울 중구 도심 더블역세권 대형 수익·사옥 겸용 빌딩, 매매가 300억대, 대지 약 472평(1,560㎡) 연면적 약 2,098평(6,936㎡), 지하 3층~지상 6층, 제2종일반주거지역, 승강기 운행, 주차 50대 확보, 현 보증금 11억 5,750만 원(11억대) / 월 임대료 1억 2,140만 원(월 임대료 1억원대, 실투자 수익률 연 5%대)",
+      "verifiedPublicFacts": {
+        "zoning": "제2종일반주거지역",
+        "hasElevator": true,
+        "parkingCount": 50
+      },
+      "goldHeadline": "중구 더블역세권 실투자 연 5%대 대형 빌딩",
+      "goldTop3Points": [
+        {
+          "text": "보증금 11억대·월 임대료 1억원대 확정 수익",
+          "axis": "yield",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "주차 50대 이상·승강기 완비 대형 업무시설",
+          "axis": "building",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "도심 내 희소한 대형 필지, 사옥 겸용 적합",
+          "axis": "scarcity",
+          "provenance": "derived_band"
+        }
+      ],
+      "reservePoints": [
+        {
+          "text": "서울 중심권 더블역세권으로 임차 선호도 확보",
+          "axis": "location",
+          "provenance": "memo"
+        },
+        {
+          "text": "보증금 승계 통한 실투자 자금 효율 확보",
+          "axis": "value",
+          "provenance": "derived_band"
+        },
+        {
+          "text": "안정적 오피스 임차 기반 대형 현금흐름 자산",
+          "axis": "tenant",
+          "provenance": "memo"
+        }
+      ],
+      "hardNegativePoints": [
+        {
+          "badText": "을지로·충무로 더블역세권 월세 1억 2,140만 원",
+          "defectCategory": "blind_leak",
+          "whyBrokersReject": "구 단위 블라인드(중구)에서 임의 역명을 추정 노출하고 정밀 월세(1억 2,140만 원)를 그대로 적어 블라인드 원칙을 위반합니다."
+        },
+        {
+          "badText": "교통이 매우 OO사옥으로 매우 적합함",
+          "defectCategory": "ai_jargon_or_cliche",
+          "whyBrokersReject": "구체 수치 없는 공허한 부사('매우') 반복과 '~함' 어미는 베테랑 중개인 브리핑 품질에 미달합니다."
+        }
+      ],
+      "expertRationale": "서울 도심(중구) 300억대에서 극히 보기 힘든 '실투자 수익률 연 5%대(월 임대료 1억원대) + 도심 대형 대지 + 주차 50대 이상'이라는 기관·법인급 투자 지표를 GU_ZONE_BLIND 규칙 아래 완벽히 구현했습니다.",
+      "contributedBy": [
+        "gemini"
+      ],
+      "rubricScore100": 84
+    }
+  ],
+  "featureToBenefitPatterns": [
+    {
+      "id": "F2B-01",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "지하2층~지상7층, 전체 명도 예정",
+      "badCopyExample": "지하 2층~지상 7층 전층 단독 사용",
+      "goodBenefitCopy": "전체 명도 예정, 한 회사가 전 층 사용",
+      "rationale": "층수는 규모일 뿐입니다. 누가 어떻게 쓰는지로 바꾸고, 명도 전이면 \"예정\"을 반드시 남깁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-02",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "잔금 시 전 층 명도 예정",
+      "badCopyExample": "전 층 명도 완료, 즉시 입주",
+      "goodBenefitCopy": "잔금과 동시에 전 층 인도 예정",
+      "rationale": "매수자가 얻는 것은 이전 날짜입니다. 시점(잔금)과 상태(예정)를 한 줄에 묶어 시제를 지킵니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-03",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "자주식 주차 14대",
+      "badCopyExample": "자주식 주차 14대 완비",
+      "goodBenefitCopy": "기계식 대기 없는 자주식 주차 10대 이상",
+      "rationale": "자주식의 장점은 기다리지 않는 것입니다. 대수는 구간으로 낮추고 불편이 없다는 결과를 앞에 둡니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-04",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "자주식 주차 24대, 사옥 용도",
+      "badCopyExample": "주차 20대 이상",
+      "goodBenefitCopy": "직원 차량 대는 자주식 주차 20대 이상",
+      "rationale": "같은 주차라도 누가 쓰는지를 넣으면 스펙이 쓸모로 바뀝니다. 원문에 없는 방문객·발레는 붙이지 않습니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-05",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "내외관 컨디션 우수, 2018년 준공",
+      "badCopyExample": "깔끔한 컨디션, 접근성 우수",
+      "goodBenefitCopy": "내외관 상태 좋아 입주 공사비 절약",
+      "rationale": "상태가 좋다는 말은 돈이 덜 든다는 말로 끝내야 매수자가 계산을 시작합니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-06",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "연구시설 의무 비율 적용 권역, R&OO사옥",
+      "badCopyExample": "마곡 R&D단지 연구 사옥 빌딩 매각",
+      "goodBenefitCopy": "연구소 겸용 사옥, 연구시설 비율 적용",
+      "rationale": "제약을 숨기면 헛걸음이 생깁니다. 그 제약이 오히려 맞는 회사를 앞에 세우고 조건은 그대로 적습니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-07",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "1~3층 임차 중 월 8,200만원, 4~12층 잔금 시 명도 가능",
+      "badCopyExample": "지하 3층~지상 12층 전층 단독 사용",
+      "goodBenefitCopy": "1~3층 월 임대료 8,200만원대 승계",
+      "rationale": "사옥과 임대가 섞이면 층 범위를 먼저 적습니다. 범위 없는 \"전 층\"은 거짓이 됩니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-08",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "제2종일반주거지역, 현재 용적률 317%, 지상 7층",
+      "badCopyExample": "용적률 317% 7층 빌딩",
+      "goodBenefitCopy": "지금 새로 지으면 나오기 힘든 연면적",
+      "rationale": "현행 한도보다 크게 지어진 건물은 그 면적 자체가 희소합니다. 용도지역과 현재 용적률이 둘 다 확인될 때만 씁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-09",
+      "posture": "income",
+      "rawFeatureExample": "1층 650만, 2층 420만, 4~5층 묶음 480만, 3층 전세",
+      "badCopyExample": "월세 600만원대 카페 근생",
+      "goodBenefitCopy": "매월 들어오는 임대료 1,500만원대",
+      "rationale": "묶음 계약은 한 번만, 전세는 빼고 더합니다. 합계는 매달 들어오는 돈으로 읽히게 씁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-10",
+      "posture": "income",
+      "rawFeatureExample": "3층 의원 전세 4억",
+      "badCopyExample": "일부 전세·무상임대 조건 포함",
+      "goodBenefitCopy": "3층 의원 전세, 재계약 때 월세 전환 여지",
+      "rationale": "전세를 월세로 환산하지 않습니다. 앞으로 바꿀 수 있는 시점을 알려 주면 정직하면서도 매력이 됩니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-11",
+      "posture": "income",
+      "rawFeatureExample": "2층 공실, 나머지 층 월세 합계 2,780만원",
+      "badCopyExample": "전 층 만실, 안정적 임대수익",
+      "goodBenefitCopy": "2층 공실 빼고 월 임대료 2,700만원대",
+      "rationale": "빈 층을 먼저 말하면 뒤에 오는 숫자를 믿습니다. 공실이라는 단어를 숨기지 않습니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-12",
+      "posture": "income",
+      "rawFeatureExample": "공실 해소해 만실시 기대수익률 6% 이상 가능",
+      "badCopyExample": "연 6% 수익형 근생",
+      "goodBenefitCopy": "만실 시 연 6%대 기대(조건부)",
+      "rationale": "조건을 숫자 앞에, 조건부 표시를 숫자 뒤에 둡니다. 제목에는 쓰지 않고 예비 장점에 둡니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-13",
+      "posture": "income",
+      "rawFeatureExample": "20m 대로변 코너, 일반상업지역, 현행 연 3.0%",
+      "badCopyExample": "현행 연 3.0% 안정 수익",
+      "goodBenefitCopy": "임대 받으며 신축 시기 고르는 용적률 여유",
+      "rationale": "3.5% 미만이면 수익률 대신 땅의 쓰임으로 가격을 설명합니다. 용적률 여유가 원문에 있을 때만 씁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-14",
+      "posture": "income",
+      "rawFeatureExample": "임차인 1개사 통임대 중",
+      "badCopyExample": "안정적 현금흐름의 통임대 빌딩",
+      "goodBenefitCopy": "임차인 한 곳이라 임대 관리 단순",
+      "rationale": "신용이나 잔여 기간 근거가 없으면 안정적이라고 쓰지 않습니다. 확실한 이점은 관리가 쉽다는 것입니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-15",
+      "posture": "income",
+      "rawFeatureExample": "관계자 자금 사정으로 시세 대비 저가",
+      "badCopyExample": "자금난 급처분 매물",
+      "goodBenefitCopy": "시세 대비 합리적인 매입 단가",
+      "rationale": "파는 사람의 사정을 지우고 사는 사람의 조건만 남깁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-16",
+      "posture": "income",
+      "rawFeatureExample": "대단지 주거지 인접, 근생 수요 양호",
+      "badCopyExample": "언남동 인근 근생빌딩",
+      "goodBenefitCopy": "주거 단지 배후로 생활 업종 수요 양호",
+      "rationale": "동네 이름 대신 누가 손님인지를 적습니다. 세대수는 원문에 있을 때만 씁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-17",
+      "posture": "value_add",
+      "rawFeatureExample": "전 층 명도 완료, 보증금 0원·월세 0원",
+      "badCopyExample": "현재 월세 0원, 수익률 산출 대기",
+      "goodBenefitCopy": "잔금 후 바로 리모델링 착공 가능",
+      "rationale": "비어 있음을 수익 없음이 아니라 시간 절약으로 읽히게 합니다. 하지 않은 공사를 완료로 쓰지 않습니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-18",
+      "posture": "value_add",
+      "rawFeatureExample": "2층 공실, 자가 입주 또는 신규 임대 가능",
+      "badCopyExample": "일부 공실 근생",
+      "goodBenefitCopy": "빈 2층은 직접 쓰거나 새로 임대",
+      "rationale": "공실을 매수자의 선택권으로 바꿉니다. 두 가지 쓰임을 동사로 적으면 바로 그려집니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-19",
+      "posture": "value_add",
+      "rawFeatureExample": "정방형 양면 도로 코너",
+      "badCopyExample": "정방형 양면 도로 코너",
+      "goodBenefitCopy": "설계 손실 적은 정방형 양면 코너",
+      "rationale": "땅 모양은 버리는 면적이 적다는 사업성으로 이어 줘야 합니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-20",
+      "posture": "value_add",
+      "rawFeatureExample": "일반상업지역, 현재 용적률 153%, 상한 800%",
+      "badCopyExample": "용적률 800% 고층 개발 확정",
+      "goodBenefitCopy": "현재 용적률 150%대, 상한은 800%",
+      "rationale": "지금과 상한을 나란히 놓으면 형용사가 필요 없습니다. 상한을 확정치처럼 쓰지 않습니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-21",
+      "posture": "value_add",
+      "rawFeatureExample": "구옥 단기 월세 440만원, 6개월 내 전원 명도 특약 협의",
+      "badCopyExample": "기존 상가 월세 400만원대 임대 중",
+      "goodBenefitCopy": "6개월 내 전원 명도 조건 특약 협의",
+      "rationale": "철거할 건물의 월세는 버리고 착공 시점을 알 수 있는 정보만 남깁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-22",
+      "posture": "value_add",
+      "rawFeatureExample": "용적률 280% 신축 허가 완료, 매도인 책임 명도",
+      "badCopyExample": "신축급 사옥 추천",
+      "goodBenefitCopy": "용적률 280% 허가로 인허가 기간 단축",
+      "rationale": "허가의 가치는 아낀 시간입니다. 허가 승계 여부는 IM 단계에서 서류로 확인합니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-23",
+      "posture": "all",
+      "rawFeatureExample": "20m 대로변 코너",
+      "badCopyExample": "서초구 서초동 20m 대로변",
+      "goodBenefitCopy": "20m 대로변 코너라 눈에 잘 띄는 자리",
+      "rationale": "도로 폭을 가시성으로 잇습니다. 간판·유동인구는 원문에 있을 때만 씁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-24",
+      "posture": "all",
+      "rawFeatureExample": "1998년 준공, 2021년 외관 리모델링·승강기 교체",
+      "badCopyExample": "전면 리모델링 완료, 깔끔한 컨디션",
+      "goodBenefitCopy": "1990년대 준공, 2020년대 외관 리모델링",
+      "rationale": "준공과 개선 시점을 함께 적고 공사 범위를 좁혀 씁니다. \"전면\"은 원문이 건물 전체를 말할 때만 씁니다.",
+      "contributedBy": [
+        "claude"
+      ]
+    },
+    {
+      "id": "F2B-25",
+      "posture": "value_add",
+      "rawFeatureExample": "1층 월 750만 원, 3층 월 320만 원, 2층 공실",
+      "badCopyExample": "전 층 만실 기준 월세",
+      "goodBenefitCopy": "1·3층 월세 합계 1,000만원대",
+      "rationale": "SEED-02. 두 계약 합산 후 구간화한다. 2층 공실과 즉시 사용 가능 문구를 유지한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-26",
+      "posture": "income",
+      "rawFeatureExample": "카페 월 1,500만 원, 의원 월 900만 원, 사무실 묶음 월 750만 원",
+      "badCopyExample": "1층 카페 월세 1,500만원대",
+      "goodBenefitCopy": "상가·사무실 월세 합계 3,100만원대",
+      "rationale": "SEED-06. 세 계약의 합계만 쓰며 입점 타진은 제외한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-27",
+      "posture": "income",
+      "rawFeatureExample": "월 650만 원과 420만 원, 의원 전세, 두 층 묶음 월 480만 원",
+      "badCopyExample": "의원까지 전 층 월세",
+      "goodBenefitCopy": "전세 제외 월세 합계 1,500만원대",
+      "rationale": "SEED-10. 전세는 보증금으로만 처리하고 사무실 계약을 한 번 더한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-28",
+      "posture": "income",
+      "rawFeatureExample": "월세 350·950·420·780·280만 원, 공실층 무상임대 협의",
+      "badCopyExample": "무상임대 두 달 차감 확정",
+      "goodBenefitCopy": "기존 임차층 월세 합계 2,700만원대",
+      "rationale": "SEED-11. 기존 계약 합산액이며 공실층 렌트프리 협의 문구를 함께 둔다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-29",
+      "posture": "income",
+      "rawFeatureExample": "공원 전면, 산책로에서 지하 1층 직접 출입",
+      "badCopyExample": "지하 1층부터 지상 4층 규모",
+      "goodBenefitCopy": "공원 산책로와 지하 1층 출입구 직결",
+      "rationale": "지하 공간을 실제로 드나드는 길을 보여 준다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-30",
+      "posture": "value_add",
+      "rawFeatureExample": "2층 공실, 직접 사용 가능",
+      "badCopyExample": "공실 해소 시 수익 개선 기대",
+      "goodBenefitCopy": "2층 공실, 매수 즉시 입주 가능",
+      "rationale": "공간의 범위와 사용 시점을 특정한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-31",
+      "posture": "value_add",
+      "rawFeatureExample": "명도 완료, 매수 즉시 리모델링 착공 가능",
+      "badCopyExample": "전면 리모델링 완료",
+      "goodBenefitCopy": "매수 즉시 전면 리모델링 착공 가능",
+      "rationale": "완료된 사건과 다음 행동을 분리한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-32",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "소유 법인 이전 확정, 잔금 시 건물 전체 명도 예정",
+      "badCopyExample": "전 층 공실 인도 완료",
+      "goodBenefitCopy": "잔금 시 전 층 명도 예정",
+      "rationale": "이전 결정과 인도 완료의 시제를 구별한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-33",
+      "posture": "value_add",
+      "rawFeatureExample": "일반상업지역, 신축 검토 기준은 용적률 600% 이하",
+      "badCopyExample": "신축 용적률 600% 확보",
+      "goodBenefitCopy": "용적률 600% 이하로 신축 검토",
+      "rationale": "상한과 검토 상태를 같은 줄에 쓴다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-34",
+      "posture": "value_add",
+      "rawFeatureExample": "6개월 내 명도 특약 논의, 구옥 월세 존재",
+      "badCopyExample": "구옥 월세 수익과 즉시 철거",
+      "goodBenefitCopy": "6개월 내 전원 명도 특약 협의 중",
+      "rationale": "인도 특약이 협의 중인 사실만 제시한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-35",
+      "posture": "income",
+      "rawFeatureExample": "카페와 의원 임차 중, 다른 브랜드는 접촉 단계",
+      "badCopyExample": "유명 커피점 추가 입점 확정",
+      "goodBenefitCopy": "1층 대형 카페와 2층 의원 영업 중",
+      "rationale": "현재 영업하는 업종만 남긴다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-36",
+      "posture": "income",
+      "rawFeatureExample": "보강 자료상 역 도보 7분, 중로 코너, 역명 미제공",
+      "badCopyExample": "미확인 역명과 도보 시간 조합",
+      "goodBenefitCopy": "역 도보 7분, 중로에 접한 코너",
+      "rationale": "이름이 없어도 확인된 시간은 보존한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-37",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "두 역 도보권, 소요 시간 미제시",
+      "badCopyExample": "역세권 프리미엄",
+      "goodBenefitCopy": "양천향교역과 발산역 모두 도보권",
+      "rationale": "두 역을 명시하고 분을 만들지 않는다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-38",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "자주식 주차 24대",
+      "badCopyExample": "차량 접근성 우수",
+      "goodBenefitCopy": "건물 내 자주식 주차 20대 이상",
+      "rationale": "방식과 수용 규모 하한만 전달한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-39",
+      "posture": "income",
+      "rawFeatureExample": "1층 시중은행 장기 임차",
+      "badCopyExample": "은행 장기계약 갱신 보장",
+      "goodBenefitCopy": "1층에 시중은행 장기 입주 중",
+      "rationale": "은행은 입주로 쓰고 재계약을 추론하지 않는다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-40",
+      "posture": "income",
+      "rawFeatureExample": "3층 전세, 4층과 5층은 사무실 통합 계약",
+      "badCopyExample": "전 층 개별 월세 임대",
+      "goodBenefitCopy": "3층 의원은 전세, 4~5층은 통합 계약",
+      "rationale": "거래 단위를 보여 준다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-41",
+      "posture": "income",
+      "rawFeatureExample": "2층 공실, 신규 계약에 한해 렌트프리 일대개월 협의",
+      "badCopyExample": "2층 무료 임대 확정",
+      "goodBenefitCopy": "2층 공실, 렌트프리 2개월 협의 중",
+      "rationale": "기간과 협의 상태를 분리하지 않는다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-42",
+      "posture": "income",
+      "rawFeatureExample": "1998년 준공 후 2021년 외관 리모델링",
+      "badCopyExample": "2020년대 신축",
+      "goodBenefitCopy": "1990년대 준공, 2020년대 외관 개선",
+      "rationale": "준공과 개선 시점의 주어를 구분한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-43",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "저층 은행 임대, 상층은 잔금 시 명도 가능",
+      "badCopyExample": "건물 전체 잔금일 인도",
+      "goodBenefitCopy": "4~12층 잔금 시 명도 가능",
+      "rationale": "저층을 명도 범위에서 제외한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-44",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "자주식과 기계식 합산 32대",
+      "badCopyExample": "자주식 주차 30대 이상",
+      "goodBenefitCopy": "자주식과 기계식을 병행하는 주차장",
+      "rationale": "방식별 대수를 알 수 없으면 혼합 방식만 쓴다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-45",
+      "posture": "all",
+      "rawFeatureExample": "매도 사정, 실측 접근 정보만 확인",
+      "badCopyExample": "시세보다 저렴한 매입 기회",
+      "goodBenefitCopy": "역 도보 7분, 중로 코너 입지",
+      "rationale": "가격 우위의 비교 근거도 없으면 매도 배경을 빼고 입증된 입지로 전환한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-46",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "주차 총 32대, 자주식과 기계식 병행",
+      "badCopyExample": "자주식 주차 30대 보장",
+      "goodBenefitCopy": "자주식·기계식 합산 주차 30대 이상",
+      "rationale": "전체 수량의 구간값과 혼합 방식을 한 문장에 결합한다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-47",
+      "posture": "income",
+      "rawFeatureExample": "3호선과 신분당선이 같은 역에서 환승",
+      "badCopyExample": "서로 다른 두 역 도보권",
+      "goodBenefitCopy": "3호선과 신분당선 모두 이용 가능",
+      "rationale": "철도 노선과 역을 각각 센다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-48",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "통임대 모집 병행, 공사 후 즉시 입주 가능",
+      "badCopyExample": "확정된 통임대 수입",
+      "goodBenefitCopy": "리모델링 후 첫 입주, 즉시 사용 가능",
+      "rationale": "모집 임대료가 실수입으로 보이지 않도록 실사용 근거만 남긴다.",
+      "contributedBy": [
+        "chatgpt"
+      ]
+    },
+    {
+      "id": "F2B-49",
+      "posture": "income",
+      "rawFeatureExample": "현행 보증금 4억 / 월세 3,400만원(연 수익률 3.0%), 1층 시중은행 장기 입점, 일반상업지역",
+      "badCopyExample": "현행 연 수익률 3.0% 지하1층~지상5층 근생 빌딩",
+      "goodBenefitCopy": "1층 시중은행 장기 입점, 월 3,400만원대",
+      "rationale": "3.5% 미만 저수익률(%) 노출로 인한 초기 이탈을 막고, 시중은행 앵커의 신용도와 월 확정 현금흐름 총액(만원대) 및 상업지 용적률 가치로 매수 프레임을 전환합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-50",
+      "posture": "income",
+      "rawFeatureExample": "1층 카페 월 650만, 2층 학원 월 420만, 3층 의원 전세 4억, 4~5층 사무실 묶음 월 480만",
+      "badCopyExample": "전세 환산 시 월 1,800만원대 / 일부 전세 조건 포함",
+      "goodBenefitCopy": "현 월세 1,500만원대, 3층 전세 전환 여지",
+      "rationale": "묶음 계약 1회 합산 원칙으로 확정 월세(1,550만→1,500만원대)를 정직하게 제시하고, 전세 층은 임의 환산 대신 '재계약 시 월세 전환을 통한 수익 상승 레버리지'로 번역합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-51",
+      "posture": "income",
+      "rawFeatureExample": "현 월세 약 1,750만원, 공실 해소해 만실시 기대수익률 6% 이상 가능, 관계자 자금 사정 저가",
+      "badCopyExample": "연 6% 고수익 근생 / 관계자 자금난 급처분 매물",
+      "goodBenefitCopy": "현 월세 1,700만원대, 만실 시 연 6%대 기대",
+      "rationale": "확정 현금흐름과 조건부 기대수익률을 한 줄 안에서 시제·조건으로 명확히 분리해 헌법 §2를 준수하고, 매도자 사정은 '시세 대비 합리적 매입 단가'로 품격 있게 중화합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-52",
+      "posture": "income",
+      "rawFeatureExample": "공원 산책로와 지하1층 직결 출입, 유명 향수 쇼룸·의원·스튜디오 전 층 만실",
+      "badCopyExample": "B1~4F 근린생활시설, 유명 브랜드 입점 운영",
+      "goodBenefitCopy": "공원 산책로와 지하 1층 직결 출입 구조",
+      "rationale": "단순 층수(B1~4F) 대신 지하층이 지상 1층처럼 기능해 임대료 단가를 높이는 공간 구조의 경제적 실익을 짚고, 상호는 업종 카테고리로 블라인드 처리합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-53",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "기존 소유법인 이전 확정으로 잔금 시 전 층 명도 예정, 자주식 주차 14대, 승강기 운행",
+      "badCopyExample": "B1~4F 사옥용 빌딩 / 전층 명도 완료 / 주차 14대",
+      "goodBenefitCopy": "소유법인 이전 확정, 잔금 시 전 층 명도",
+      "rationale": "시제 왜곡('명도 완료')과 정밀 대수 노출('14대')을 피하면서도, 사옥 매수 법인이 가장 두려워하는 명도 불확실성이 해소되었음을 '이전 확정 + 잔금 시 명도'로 확신시킵니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-54",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "1~3층 시중은행·메디컬(월 8,200만원), 4~12층 잔금 시 명도 가능, 2022년 로비·승강기 리모델링",
+      "badCopyExample": "지하3층~지상12층 전층 단독 사용 업무시설 빌딩",
+      "goodBenefitCopy": "4~12층 잔금 시 명도, 저층 월 8,200만원대",
+      "rationale": "부분 명도 하이브리드 사옥을 '전층 단독 사용'으로 오독하는 파서 오류를 막고, '상층 본사 입주 + 저층 우량 임차로 대출이자 방어'라는 CFO 맞춤형 재무 실익으로 전환합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-55",
+      "posture": "owner_occupied",
+      "rawFeatureExample": "마곡 R&D단지 연구 사옥 빌딩 매각, 도보권 지하철 2개역(양천향교·발산), 자주식 주차 24대",
+      "badCopyExample": "마곡 R&D단지 연구 사옥 빌딩 매각 / 마곡동 일대",
+      "goodBenefitCopy": "자주식 주차 20대 이상·더블역세권 연구 사옥",
+      "rationale": "의미 없는 첫 줄 매각 헤더를 버리고, 연구 인력 채용과 법인 차량 운영에 직결되는 '더블역세권 통근성 + 자주식 주차 20대 이상'을 전면 배치합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-56",
+      "posture": "value_add",
+      "rawFeatureExample": "일반상업지역 신축부지, 구옥 1991년 준공, 단기 월세 440만(6개월 내 명도 특약), 평당 7,090만",
+      "badCopyExample": "월세 400만원대 수익 / 대지 평당 7천만원대 구옥",
+      "goodBenefitCopy": "일반상업 용적률 600% 이하·6개월 명도 특약",
+      "rationale": "신축부지에서 저수익 착시를 부르는 철거 전 임시 월세와 지번 역산 위험이 있는 평당가를 완전히 삭제하고, 개발 볼륨(용적률)과 착공 일정(명도 특약)만 남깁니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-57",
+      "posture": "value_add",
+      "rawFeatureExample": "2002년 준공, 현재 전 층 명도 완료(보증금 0원·월세 0원), 즉시 리모델링 착공 가능",
+      "badCopyExample": "전면 리모델링 완료 / 현재 임대수입 0원 공실",
+      "goodBenefitCopy": "전 층 명도 완료, 매수 즉시 리모델링 착공",
+      "rationale": "'착공 가능'을 '리모델링 완료'로 오독하거나 '월세 0원' 약점처럼 쓰는 실수를 차단하고, 명도 협상 비용과 공기가 절약되는 즉시 실행 가치로 번역합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    },
+    {
+      "id": "F2B-58",
+      "posture": "all",
+      "rawFeatureExample": "1998년 준공 후 2021년 외관 전면 리모델링 및 승강기 교체, 2층 공실(렌트프리 일대개월 협의)",
+      "badCopyExample": "2021년 신축급 빌딩 / 2층 공실 우려 및 무상임대",
+      "goodBenefitCopy": "1990년대 준공·2020년대 외관·승강기 개선",
+      "rationale": "준공연도와 리모델링 연도를 10년 단위로 투명하게 병기해 신축 오인을 막으면서도 대수선 비용 절감 효과를 부각하고, 공실 층은 추가 임대 여력으로 정직하게 프레이밍합니다.",
+      "contributedBy": [
+        "gemini"
+      ]
+    }
+  ]
+}
