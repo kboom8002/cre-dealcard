@@ -387,10 +387,10 @@ export function NewsletterTitleStepPanel({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onChangeMarketTemp(isSelected ? null : temp)}
-                    className={`min-h-[44px] rounded-md border px-2 py-1.5 text-sm font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                    className={`min-h-[44px] px-2 py-1.5 text-sm font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       isSelected
-                        ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
-                        : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                        ? "border-2 border-[#1D4ED8] bg-[#EFF6FF] text-[#1E40AF] font-extrabold ring-2 ring-[#1D4ED8]/15 rounded-md"
+                        : "border border-[#CBD5E1] bg-[#F8FAFC] text-[#334155] hover:border-[#64748B] hover:bg-white rounded-md"
                     }`}
                   >
                     <span aria-hidden="true">{cfg.emoji}</span>
@@ -422,7 +422,7 @@ export function NewsletterTitleStepPanel({
         </div>
       </div>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
         {/* 1. AI 초안 쓰기 — 빈 초안(0→1)에서는 최상단, 이미 채워진 초안에서는 제목 입력 아래(order-2)로 이동 */}
         <div
           className={headline.trim().length > 0 ? "order-2" : "order-1"}

@@ -262,7 +262,7 @@ export function DealCardEditorColumn({
   );
 
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
+    <div className="flex flex-col gap-3 sm:gap-5">
       {pendingTrendApply && (
         <TrendIncomingBanner
           payload={pendingTrendApply}
@@ -373,7 +373,7 @@ export function DealCardEditorColumn({
               ) : (
                 <>
                   <details className="sm:hidden w-full group">
-                    <summary className="flex min-h-[38px] items-center justify-between gap-2 text-sm font-bold cursor-pointer list-none select-none">
+                    <summary className="flex min-h-[44px] items-center justify-between gap-2 text-sm font-bold cursor-pointer list-none select-none">
                       <span
                         data-testid="dealcard-inline-published-clean-label"
                         className="inline-flex items-center gap-1.5 whitespace-nowrap"

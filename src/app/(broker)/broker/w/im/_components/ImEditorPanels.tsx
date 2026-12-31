@@ -1062,26 +1062,26 @@ export function ImEditorPanels({
                       onClearActionAlert();
                       onChangeEditorTab(step.key, "direct");
                     }}
-                    className={`w-full min-h-[44px] flex items-center justify-between gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors cursor-pointer ${
+                    className={`w-full min-h-[44px] flex items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-left transition-colors cursor-pointer ${
                       isActive
-                        ? "border-[#1D4ED8] bg-[#EFF6FF]/70 text-[#0F172A]"
-                        : "border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                        ? "border-2 border-[#1D4ED8] bg-[#EFF6FF] text-[#0F172A] shadow-2xs"
+                        : "border border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8FAFC]"
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+                        className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
                           step.done
                             ? "bg-emerald-100 text-emerald-800"
                             : isActive
-                              ? "bg-[#0F172A] text-white"
+                              ? "bg-[#1D4ED8] text-white"
                               : "bg-[#F1F5F9] text-[#475569]"
                         }`}
                         aria-hidden="true"
                       >
                         {step.done ? "✓" : step.num}
                       </span>
-                      <span className="text-sm font-extrabold truncate">{step.label}</span>
+                      <span className={`text-sm font-extrabold truncate ${isActive ? "text-[#1E40AF]" : ""}`}>{step.label}</span>
                       <span className="sr-only">{step.srLabel}</span>
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
@@ -1120,7 +1120,7 @@ export function ImEditorPanels({
       {/* ── TAB 1 PANEL: ① 기본정보 (주소 조회 → 공부 제원 → 희망 매매가 → 매물 유형·표지) ── */}
       <div
         data-testid="im-tab-panel-specs"
-        className={activeEditorTab === "specs" ? "space-y-4 block" : "hidden"}
+        className={activeEditorTab === "specs" ? "space-y-5 block" : "hidden"}
       >
         {(activeEditorTab === "specs" && selectedItemActionsNode) || showSampleBanner ? (
           <div className="space-y-2.5">
@@ -1514,6 +1514,7 @@ export function ImEditorPanels({
 
         {/* 카드 2: 매물 유형 */}
         <EditorSectionCard
+          stepNumber={2}
           title={TERMS.postureSectionTitle}
           meta={mainPurpose ? `· ${mainPurpose}` : zoning ? `· ${zoning}` : undefined}
           bodyClassName="p-3.5"
@@ -1554,11 +1555,14 @@ export function ImEditorPanels({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChangePosture(opt.id)}
-                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer flex items-center ${
+                      className={`min-h-[48px] px-3 py-2 text-left transition cursor-pointer flex items-center gap-1.5 ${
                         active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                       }`}
                     >
-                      <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
+                      {active && (
+                        <span className="text-[#1D4ED8] font-extrabold shrink-0" aria-hidden="true">✓</span>
+                      )}
+                      <div className="text-[15px] font-bold break-keep">
                         {opt.title}
                       </div>
                     </button>
@@ -1591,11 +1595,14 @@ export function ImEditorPanels({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onChangePosture(opt.id)}
-                      className={`min-h-[48px] px-3 py-2 rounded-md border text-left transition cursor-pointer flex items-center ${
+                      className={`min-h-[48px] px-3 py-2 text-left transition cursor-pointer flex items-center gap-1.5 ${
                         active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                       }`}
                     >
-                      <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
+                      {active && (
+                        <span className="text-[#1D4ED8] font-extrabold shrink-0" aria-hidden="true">✓</span>
+                      )}
+                      <div className="text-[15px] font-bold break-keep">
                         {opt.title}
                       </div>
                     </button>
@@ -1655,6 +1662,7 @@ export function ImEditorPanels({
         {/* 카드 3: 희망 매매가 — 첫 화면 상단에서 즉시 확인·수정 */}
         <EditorSectionCard
           data-testid="im-price-section"
+          stepNumber={3}
           title={
             <>
               희망 매매가
@@ -1897,7 +1905,7 @@ export function ImEditorPanels({
         </EditorSectionCard>
 
         {/* 카드 4: 건축물대장 면적 · 층수 (주소 조회 시 자동 채움) */}
-        <EditorSectionCard title="건축물대장 면적 · 층수" bodyClassName="p-4">
+        <EditorSectionCard stepNumber={4} title="건축물대장 면적 · 층수" bodyClassName="p-4">
           <div data-testid="im-building-specs-section" className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div onFocusCapture={() => onNotifyEditorFocus("im-unit-building")}>
@@ -2040,7 +2048,7 @@ export function ImEditorPanels({
         </EditorSectionCard>
 
         {/* 카드 4: 표지 제목 */}
-        <EditorSectionCard title="표지 제목" bodyClassName="p-4">
+        <EditorSectionCard stepNumber={5} title="표지 제목" bodyClassName="p-4">
           <div
             data-testid="im-cover-title-section"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-cover")}

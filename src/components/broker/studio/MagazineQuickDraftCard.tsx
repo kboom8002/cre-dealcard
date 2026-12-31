@@ -497,16 +497,16 @@ export function MagazineQuickDraftCard({
               onClick={handleAiFullEdition}
               disabled={isBusy}
               aria-busy={fullEditionLoading}
-              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-4 py-2 text-sm font-extrabold text-[#0F172A] disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4338CA] px-4 py-2 text-sm font-extrabold text-[#312E81] disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
             >
               {fullEditionLoading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-[#475569]" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" aria-hidden="true" />
                   <span>전체 초안 쓰는 중…</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                  <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
                   <span>전체 초안 쓰기</span>
                 </>
               )}
@@ -519,9 +519,9 @@ export function MagazineQuickDraftCard({
             onClick={handleAiDraft}
             disabled={isBusy}
             aria-busy={loading}
-            className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-extrabold disabled:opacity-50 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+            className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-extrabold disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
               isStaleDraft || onApplyFullEdition
-                ? "border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#0F172A]"
+                ? "border-[1.5px] border-[#4F46E5]/80 bg-[#EEF2FF]/80 hover:bg-[#E0E7FF] text-[#312E81]"
                 : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
             }`}
           >
@@ -532,7 +532,7 @@ export function MagazineQuickDraftCard({
               </>
             ) : onApplyFullEdition ? (
               <>
-                <Sparkles className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+                <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
                 <span>제목·브리핑만 다시 쓰기</span>
               </>
             ) : (

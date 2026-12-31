@@ -1192,10 +1192,11 @@ export function InboxEditorColumn({
                       {hasValidBuildingLink || showNewsletterLink ? (
                         <details
                           data-testid="inbox-related-assets-disclosure"
-                          className="mt-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1"
+                          className="mt-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5"
                         >
-                          <summary className="cursor-pointer list-none text-sm font-bold text-[#334155] py-1">
-                            매물 자료 열기 ▾
+                          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-sm font-bold text-[#334155]">
+                            <span>매물 자료 열기</span>
+                            <span aria-hidden="true">▾</span>
                           </summary>
                           <div className="pt-1.5 pb-1 flex flex-wrap items-center gap-1.5">
                             {hasValidBuildingLink && (
@@ -1237,7 +1238,7 @@ export function InboxEditorColumn({
                 })()}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-3">
                 {!isAnon && onOpenEditCustomClient && (
                   <button
                     type="button"
@@ -1582,9 +1583,9 @@ export function InboxEditorColumn({
                       disabled={disabledNoBuilding}
                       data-testid={`inbox-asset-tab-${opt.key}`}
                       onClick={() => selectAssetKind(opt.key)}
-                      className={`min-h-[46px] rounded-md border px-3 py-2 text-sm font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      className={`min-h-[46px] px-3 py-2 text-sm font-bold transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                         isSelected
-                          ? "border-2 border-[#1D4ED8] bg-white text-[#1E40AF]"
+                          ? WORKBENCH_V4.choiceActive
                           : WORKBENCH_V4.choiceIdle
                       }`}
                     >

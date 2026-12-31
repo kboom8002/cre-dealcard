@@ -1241,6 +1241,7 @@ export function Card4ConfirmCard({
        * ══════════════════════════════════════════════════════════════════ */}
       <EditorSectionCard
         data-testid="card4-section-posture"
+        stepNumber={1}
         title={TERMS.postureSectionTitle}
         headerAction={headerActionsSlot}
       >
@@ -1260,13 +1261,14 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[54px] px-3.5 py-2.5 rounded-[8px] text-left transition cursor-pointer ${
-                    active
-                      ? 'border-2 border-[#1D4ED8] bg-white text-[#0F172A]'
-                      : 'border border-[#64748B] bg-white text-[#475569] hover:border-[#334155]'
+                  className={`min-h-[54px] px-3.5 py-2.5 text-left transition cursor-pointer flex items-center gap-1.5 ${
+                    active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                   }`}
                 >
-                  <div className="text-[15px] font-bold text-[#1D1D1F] break-keep">
+                  {active && (
+                    <span className="text-[#1D4ED8] font-extrabold shrink-0" aria-hidden="true">✓</span>
+                  )}
+                  <div className="text-[15px] font-bold break-keep">
                     {opt.title}
                   </div>
                 </button>
@@ -1313,6 +1315,7 @@ export function Card4ConfirmCard({
        * ══════════════════════════════════════════════════════════════════ */}
       <EditorSectionCard
         testId="card4-section-og-editor"
+        stepNumber={2}
         title={TERMS.thumbnailSectionTitle}
         bodyClassName="space-y-4"
       >
@@ -1703,6 +1706,7 @@ export function Card4ConfirmCard({
        * ══════════════════════════════════════════════════════════════════ */}
       <EditorSectionCard
         testId="card4-section-detail-points"
+        stepNumber={3}
         title={`${TERMS.pointsSectionTitle} (각 ${DEAL_CARD_LINE_MAX}자 이내)`}
         headerAction={
           <GenerativeActionButton

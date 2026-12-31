@@ -218,13 +218,13 @@ export function PairedMemoTopCard({
           )}
         </>
       }
-      bodyClassName={isCaptureMode ? "p-4 space-y-3" : "p-3.5 space-y-2.5"}
+      bodyClassName={isCaptureMode ? "p-4 space-y-3" : "px-3.5 py-2 sm:py-2.5 space-y-2"}
     >
       {/* Collapsed 1-line summary + persistent redaction chips */}
       {!isCaptureMode && isCollapsed ? (
         <div
           data-testid="paired-memo-collapsed-summary"
-          className="space-y-1.5 pt-0.5"
+          className="space-y-1"
         >
           <div className="flex items-start sm:items-center justify-between gap-2">
             <p className="min-h-[36px] flex-1 min-w-0 text-left text-sm font-medium text-[#334155] line-clamp-2 sm:truncate sm:flex sm:items-center break-keep">
