@@ -22,6 +22,11 @@ import { UndoToastProvider, useUndoToast } from "@/components/workspace/UndoConf
 import type { RentRollImportPayload } from "@/components/broker/rent-roll-importer";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import {
+  buildImQuickGenerateRequestPayload,
+  resolveProvisionBuildingIds as resolveProvisionBuildingIdsPure,
+  serializeRentRollRowsForRequest,
+} from "./_lib/im-request-payload-builders";
+import {
   formatDateYmdKst,
   formatImDisclosureScopeLabel,
   resolveImDisclosurePolicy,
@@ -2688,93 +2693,41 @@ function ImWorkspaceInner() {
         : photoEntries
     );
 
-  const resolveProvisionBuildingIds = (originItem?: ImListItem) => {
-    const originBid = originItem?.buildingId || "";
-    const buildingId = UUID_REGEX.test(originBid) ? originBid : undefined;
-    const legacyBuildingId =
-      originBid && !UUID_REGEX.test(originBid) && !SAMPLE_SEED_IDS.has(originBid)
-        ? originBid
-        : !originBid &&
-            buildingIdParam &&
-            !UUID_REGEX.test(buildingIdParam) &&
-            !SAMPLE_SEED_IDS.has(buildingIdParam)
-          ? buildingIdParam
-          : undefined;
-    return { buildingId, legacyBuildingId };
-  };
+  const resolveProvisionBuildingIds = (originItem?: ImListItem) =>
+    resolveProvisionBuildingIdsPure(originItem, {
+      buildingIdParam,
+      sampleSeedIds: SAMPLE_SEED_IDS,
+    });
 
-  const serializeRentRollRowsForRequest = (rows: RentRollRowItem[]) =>
-    rows.map((r) => ({
-      ...r,
-      ...(r.contractGroup ? { contract_group: r.contractGroup } : {}),
-      ...(r.parentContractId ? { parent_contract_id: r.parentContractId } : {}),
-      ...(r.areaSqmIsProxy ? { area_sqm_is_proxy: r.areaSqmIsProxy } : {}),
-      ...(r.legalBasis ? { legal_basis: r.legalBasis } : {}),
-      ...(r.firstContractDate ? { first_contract_date: r.firstContractDate } : {}),
-    }));
-
-  const buildCurrentRequestPayload = (originItem?: ImListItem, cleanTitle?: string) => {
-    const hasExpectedData = hasExistingRentRollData(expectedRentRoll);
-    return {
-      address: address.trim(),
+  const buildCurrentRequestPayload = (originItem?: ImListItem, cleanTitle?: string) =>
+    buildImQuickGenerateRequestPayload({
+      address,
       askingPriceManwon,
-      title: cleanTitle || undefined,
-      investmentPoints: axiosHighlights.map((h) => h.headline).filter(Boolean),
+      cleanTitle,
       axiosHighlights,
-      rentRoll: serializeRentRollRowsForRequest(rentRoll),
-      ...(rentRollMeta ? { rent_roll_meta: rentRollMeta, rentRollMeta } : {}),
-      ...(hasExpectedData
-        ? { expectedRentRoll: serializeRentRollRowsForRequest(expectedRentRoll) }
-        : {}),
-      ...(hasExpectedData && expectedRentRollMeta
-        ? {
-            expected_rent_roll_meta: expectedRentRollMeta,
-            expectedRentRollMeta,
-          }
-        : {}),
-      posture: investmentPosture,
-      gfaSqm: Number(String(gfaSqm || "").replace(/,/g, "")) || undefined,
-      completionDate: completionDate || undefined,
-      landAreaSqm: Number(String(landAreaSqm || "").replace(/,/g, "")) || undefined,
-      zoning: zoning || undefined,
-      handoverNote: handoverNote || undefined,
-      pnu: originItem?.pnu,
-      lat: originItem?.lat,
-      lng: originItem?.lng,
-      floorsAbove: originItem?.floorsAbove,
-      floorsBelow: originItem?.floorsBelow,
-      bcrPct: bcrPct ?? originItem?.bcrPct,
-      farPct: farPct ?? originItem?.farPct,
-      parkingSpaces: parkingTotal ?? originItem?.parkingTotal,
-      elevators: elevatorCount ?? originItem?.elevatorCount,
-      officialLandPricePerSqm:
-        officialLandPricePerSqm ?? originItem?.officialLandPricePerSqm,
-      parcels: parcels ?? originItem?.parcels,
+      rentRoll,
+      rentRollMeta,
+      expectedRentRoll,
+      expectedRentRollMeta,
+      investmentPosture,
+      gfaSqm,
+      completionDate,
+      landAreaSqm,
+      zoning,
+      handoverNote,
+      originItem,
+      bcrPct,
+      farPct,
+      parkingTotal,
+      elevatorCount,
+      officialLandPricePerSqm,
+      parcels,
       closingLine: brokerExtrasForm.closingLine,
-      mainPurpose: originItem?.mainPurpose,
-      ...((originItem as { memoDepositHint?: { manwon: number; label: string } } | undefined)
-        ?.memoDepositHint
-        ? {
-            memoDepositHint: (
-              originItem as { memoDepositHint?: { manwon: number; label: string } }
-            ).memoDepositHint,
-          }
-        : {}),
-      ...(typeof (originItem as { estimatedMonthlyMgmtFeeManwon?: number } | undefined)
-        ?.estimatedMonthlyMgmtFeeManwon === "number" &&
-      (originItem as { estimatedMonthlyMgmtFeeManwon?: number }).estimatedMonthlyMgmtFeeManwon! > 0
-        ? {
-            estimatedMonthlyMgmtFeeManwon: (
-              originItem as { estimatedMonthlyMgmtFeeManwon?: number }
-            ).estimatedMonthlyMgmtFeeManwon,
-          }
-        : {}),
       disclosurePolicy,
       brokerName,
       brokerageName,
       brokerPhone,
-    };
-  };
+    });
 
   const handleOpenBottomSheet = async () => {
     const targetId = currentItem?.id || selectedIdRef.current;
