@@ -39,6 +39,12 @@ import {
 } from "./inbox-types";
 import type { BrokerActionQueueItem } from "@/domain/inbox/action-queue";
 import { InboxDispatchTimeline } from "./InboxDispatchTimeline";
+import {
+  cancelApprovalGrace,
+  startApprovalGrace,
+  tickApprovalGrace,
+  type ApprovalGraceState,
+} from "../_lib/inbox-state-and-filter-helpers";
 
 // UX-11: 기존 "전체 고객 보기" 버튼을 "고객·열람 전체 보기"(filter=all)로 통일하고 단위 분리 요약 추가
 const EMAIL_VALID_RE = /^[^\s@<>()[\]\\,;:\s]+@[^\s@<>()[\]\\,;:\s]+\.[^\s@<>()[\]\\,;:\s]{2,}$/;
@@ -414,15 +420,13 @@ export function InboxEditorColumn({
   const trendBridge = useTrendIncomingApply("inbox");
   const [prevKakaoBrief, setPrevKakaoBrief] = React.useState<string | null>(null);
   const [trendAppliedDone, setTrendAppliedDone] = React.useState(false);
-  const [pendingApproveGrace, setPendingApproveGrace] = React.useState<{
-    threadId: string;
-    secondsLeft: number;
-  } | null>(null);
+  const [pendingApproveGrace, setPendingApproveGrace] =
+    React.useState<ApprovalGraceState | null>(null);
   const [rejectCooldownActive, setRejectCooldownActive] = React.useState(false);
   const pendingApproveThreadRef = React.useRef<InboxThreadItem | null>(null);
 
   React.useEffect(() => {
-    setPendingApproveGrace(null);
+    setPendingApproveGrace(cancelApprovalGrace());
     pendingApproveThreadRef.current = null;
   }, [activeThread?.id]);
 
@@ -431,7 +435,7 @@ export function InboxEditorColumn({
     if (pendingApproveGrace.secondsLeft <= 0) {
       const target = pendingApproveThreadRef.current;
       pendingApproveThreadRef.current = null;
-      setPendingApproveGrace(null);
+      setPendingApproveGrace(cancelApprovalGrace());
       if (target && target.id === pendingApproveGrace.threadId) {
         onApproveAndSendIm(target);
       }
@@ -439,9 +443,7 @@ export function InboxEditorColumn({
     }
     const timer = window.setTimeout(() => {
       setPendingApproveGrace((prev) =>
-        prev && prev.threadId === pendingApproveGrace.threadId
-          ? { ...prev, secondsLeft: prev.secondsLeft - 1 }
-          : prev,
+        tickApprovalGrace(prev, pendingApproveGrace.threadId),
       );
     }, 1000);
     return () => window.clearTimeout(timer);
@@ -897,7 +899,7 @@ export function InboxEditorColumn({
                         data-testid="approve-grace-undo-btn"
                         onClick={() => {
                           pendingApproveThreadRef.current = null;
-                          setPendingApproveGrace(null);
+                          setPendingApproveGrace(cancelApprovalGrace());
                           setRejectCooldownActive(true);
                           window.setTimeout(() => setRejectCooldownActive(false), 600);
                         }}
@@ -916,7 +918,7 @@ export function InboxEditorColumn({
                         onClick={() => {
                           if (!pendingGateEligibility.canApprove) return;
                           pendingApproveThreadRef.current = activeThread;
-                          setPendingApproveGrace({ threadId: activeThread.id, secondsLeft: 10 });
+                          setPendingApproveGrace(startApprovalGrace(activeThread.id));
                         }}
                         className="inline-flex min-h-[56px] flex-1 min-w-0 items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2.5 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
