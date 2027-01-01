@@ -194,7 +194,7 @@ describe("ChatGPT UAT v2 Re-Audit (R-01..R-30) & Predictive Twins (PRED2-01..05)
       "B1~1F 그랑핸드 등 우량 임차인 입점\n[소유주 비공개 메모] 김회장 / 010-0000-0177",
     );
     expect(chips.some((c) => c.kind === "tenant" && c.token === "그랑핸드")).toBe(true);
-    expect(chips.some((c) => c.kind === "phone" && c.token === "김회장")).toBe(true);
+    expect(chips.some((c) => c.kind === "owner" && c.kindLabel === "소유주" && c.token === "김회장")).toBe(true);
   });
 
   it("R-06 & R-25: strips [입지] bracket tags and bands sub-eok deposit bullets on DealCard", () => {

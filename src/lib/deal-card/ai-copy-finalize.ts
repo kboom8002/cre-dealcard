@@ -84,6 +84,9 @@ export function finalizeDealCardCopyLine(
     if (totalMan >= 10000) {
       derivedBandedTokens.push(`${Math.floor(totalMan / 10000)}억원대`);
     } else {
+      if (totalMan >= 2000) {
+        derivedBandedTokens.push(`${Math.floor(totalMan / 1000)}천만원대`);
+      }
       const b = Math.max(100, Math.floor(totalMan / 100) * 100);
       derivedBandedTokens.push(`${b.toLocaleString('ko-KR')}만원대`);
     }

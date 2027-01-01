@@ -305,7 +305,7 @@ ${JSON.stringify({
     const facts6 = extractMemoStructuredFacts(seed6.sterileBrokerMemo);
     expect(facts6.memoSummary?.length ?? 0).toBeGreaterThan(120);
     expect(facts6.memoSummary).not.toContain('입점 타진');
-    expect(facts6.totalMonthlyRentBand).toBe('3,100만원대');
+    expect(facts6.totalMonthlyRentBand).toBe('3천만원대');
 
     // 2) SEED-11 '홍대입구역' 역명 정상 인식 + 2021년 외관 리모델링 범위·연대 보존
     const seed11 = STERILE_DEALCARD_SEEDS_12.find((s) => s.seedId === 'SEED-11')!;

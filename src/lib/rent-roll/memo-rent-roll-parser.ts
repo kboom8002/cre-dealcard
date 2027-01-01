@@ -418,7 +418,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
       if (!/(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i.test(rawLine)) continue;
       // Split within the rent-free line preserving floor + months tokens
       const rfPairRe =
-        /(지하\s*\d+(?:층|F)?|B\d+(?:층|F)?|\d+(?:\s*~\s*\d+)?(?:층|F))\s*[^,;\n]{0,28}?(?:(?:연\s*)?(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:연\s*)?|(?:연\s*))(\d+(?:\.\d+)?)\s*개월(?:\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b))?/gi;
+        /(지하\s*\d+(?:층|F)?|B\d+(?:층|F)?|\d+(?:\s*~\s*\d+)?(?:층|F))\s*(?:(?:연\s*)?(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:연\s*)?|월\s*[\d,.]+\s*(?:만|천|억)원?\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*|(?:연\s*))?(\d+(?:\.\d+)?)\s*개월(?:\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b))?/gi;
       let rfm: RegExpExecArray | null;
       while ((rfm = rfPairRe.exec(rawLine)) !== null) {
         const targetFloor = normalizeMemoFloorLabel(rfm[1]);

@@ -51,7 +51,7 @@ describe('Cycle 1 Wave 1-B — T1 P0 deposit/rent totals & sqm band co-display',
         '2층 렌트프리 3개월 / 3층 전세 6억 / 4층 공실',
       ].join('\n'),
     );
-    expect(card.points.some((p) => p.includes('3,700만원대'))).toBe(true);
+    expect(card.points.some((p) => p.includes('3천만원대'))).toBe(true);
     expect(card.points.some((p) => p.includes('무상임대'))).toBe(false);
   });
 
