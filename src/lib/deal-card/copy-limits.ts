@@ -291,7 +291,8 @@ function basicNormalize(raw: string): string {
     .replace(/잔금\s*후\s*6\s*개월\s*(?:내\s*)?매도인\s*(?:책임\s*)?명도\s*협의/g, '잔금 후 6개월 내 매도인 명도 조건')
     .replace(
       /잔금\s*시(?!\s*(?:(?:전\s*층|일부\s*층|상층|저층|[1-9](?:\s*~\s*[1-9])?\s*층|전체)\s*)?(?:명도|인도|입주|이전|지급|정산|협의|가능|공실))/g,
-      '잔금시 명도',
+      (match, offset: number, source: string) =>
+        /명도|인도/.test(source.slice(offset)) ? match : '잔금시 명도',
     )
     .replace(/(?:단독\s*사옥\s*사용\s*또는\s*층별\s*임대\s*가능|층별\s*임대·용도\s*확인\s*후\s*사옥\s*활용)/g, '사옥 직접 사용·통임대 모두 검토 가능')
     .replace(/확보한\s*업무공간/g, '확보')
@@ -519,7 +520,7 @@ function collectGroundedNumberSets(context: string): { known: Set<string>; known
       knownPct.add(num);
     }
   }
-  for (const m of ctxStr.matchAll(/(?:yieldPct|수익률|공실률|용적률|건폐율)[^0-9]{0,15}(\d+(?:[.,]\d+)*)/gi)) {
+  for (const m of ctxStr.matchAll(/(?:yieldPct|수익률|공실률|용적(?:률)?|건폐(?:율)?)[^0-9]{0,15}(\d+(?:[.,]\d+)*)/gi)) {
     const num = normalizeNum(m[1]);
     known.add(num);
     knownPct.add(num);

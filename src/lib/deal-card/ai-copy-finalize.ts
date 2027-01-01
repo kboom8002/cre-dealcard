@@ -181,6 +181,16 @@ export function finalizeDealCardCopyLine(
       .replace(/전\s*층\s*명도\s*완료/g, '잔금 시 전층 명도')
       .replace(/명도\s*완료/g, '잔금 시 명도');
   }
+  // ChatGPT T1-01: Do not assert "신축 가능" when memo explicitly flags build/permit feasibility as unconfirmed.
+  if (
+    /(?:신축|건축|인허가|증축)\s*(?:가능\s*)?여부\s*(?:미확인|미정|불확실)|신축\s*(?:미확인|불확실|불가)|인허가\s*(?:미확정|미정|미확인)/.test(
+      opts.factContext,
+    )
+  ) {
+    line = line
+      .replace(/신축\s*가능한/g, '신축 검토')
+      .replace(/신축\s*가능/g, '신축 검토');
+  }
   // 근거 없는 평가어('입점 안정성', '사옥 활용 우수') 정화
   line = line
     .replace(/입점\s*안정성(?:\s*확보|\s*우수)?/g, '층별 업종 분산 운영')
@@ -436,6 +446,19 @@ export function finalizeDealCardCopyLine(
     /(?:연\s*)?\d+(?:\.\d+)?\s*%/.test(safe) &&
     !/(?:만실\s*시|기대|예상)/.test(safe)
   ) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
+
+  // Claude T1-08: Reject dangling numberless "용적률 이하" / "건폐율 이하" fragments left after stripping ungrounded numbers
+  if (/(?:용적률|건폐율)\s*(?:이하|이상|미만|초과)(?!\s*\d)/.test(safe)) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
+  // Claude T1-10: Reject abstract filler "임차 구성"/"임차 기반" when concrete tenant sectors exist in memo
+  const hasConcreteTenantSectors =
+    /(?:카페|치과|의원|병원|사무실|세무|회계|필라테스|드럭스토어|편의점|약국|음식점|식당|학원)/.test(
+      opts.factContext,
+    );
+  if (!opts.isHeadline && hasConcreteTenantSectors && /임차\s*(?:구성|기반)/.test(safe)) {
     return { line: '', strippedNumbers: stripped, wasRepaired: true };
   }
 

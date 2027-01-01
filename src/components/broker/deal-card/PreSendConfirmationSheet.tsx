@@ -21,7 +21,10 @@ import {
   projectPublicDealCardDisplay,
   splitSemanticAreaRangeLabel,
 } from '@/lib/deal-card/readiness';
-import { projectDealCardSurface } from '@/lib/deal-card/surface-projector';
+import {
+  DEALCARD_SURFACE_LABELS,
+  projectDealCardSurface,
+} from '@/lib/deal-card/surface-projector';
 import type { BlindViolation } from '@/lib/deal-card/blind-guard';
 import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import type { Card4ImReconciliationResult } from '@/lib/deal-card/memo-pairing';
@@ -893,7 +896,7 @@ export function PreSendConfirmationSheet({
                 </div>
                 {effectivePublishedSummary.hasUnpublishedEdits && !hasAreaBlock && (
                   <p className="text-sm font-semibold text-amber-200 break-keep">
-                    수정 내용은 작업실 [변경사항 공개본에 반영]을 누르면 고객 링크(/dc)에 즉시 반영됩니다.
+                    수정 내용은 아래 전달·복사 버튼 또는 작업실 [수정한 내용 고객 화면에 반영하기]를 누르면 고객 링크(/dc)에 반영됩니다.
                   </p>
                 )}
               </div>
@@ -1445,7 +1448,7 @@ export function PreSendConfirmationSheet({
                     ) : null}
                   </div>
                   <div className="min-w-0 p-3.5 text-center">
-                    <p className="text-sm font-bold text-slate-300">{TERMS.priceLabel}</p>
+                    <p className="text-sm font-bold text-slate-300">{DEALCARD_SURFACE_LABELS.price}</p>
                     <p className="text-lg font-extrabold text-[#F3D28B] mt-0.5 tabular-nums break-keep whitespace-nowrap">
                       {resolvedPriceBand || '—'}
                     </p>
@@ -1609,7 +1612,7 @@ export function PreSendConfirmationSheet({
                 <span data-testid="presend-bottom-version-badge">
                   현재 공개본
                   {effectivePublishedSummary.hasUnpublishedEdits
-                    ? " · 아래 버튼은 수정 중인 초안이 아닌 현재 고객이 보는 공개본을 공유·복사합니다"
+                    ? " · 아래 버튼을 누르면 수정 내용이 고객 화면에 반영된 뒤 공유·복사됩니다"
                     : " · 최신 공개본 기준 공유·복사"}
                 </span>
               </div>

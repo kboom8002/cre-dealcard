@@ -769,9 +769,11 @@ export function KakaoBubblePreview({
                       </span>
                     )}
                   </div>
-                  <p className="text-sm text-slate-600 mt-1 break-keep">
-                    {brokerOffice ? `${brokerOffice} · ${brokerSpecialty}` : brokerSpecialty}
-                  </p>
+                  {([brokerOffice, brokerSpecialty].filter(Boolean).join(' · ')) && (
+                    <p className="text-sm text-slate-600 mt-1 break-keep">
+                      {[brokerOffice, brokerSpecialty].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   {(brokerRegNumber || brokerOfficeAddress || brokerPhone) && (
                     <div className="text-sm text-slate-600 mt-0.5 space-y-0.5 break-keep" data-testid="preview-broker-statutory-lines">
                       {brokerRegNumber && <p>{brokerRegNumber}</p>}

@@ -37,6 +37,7 @@ import {
 } from '@/lib/deal-card/ai-copy-finalize';
 import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
 import { ensureMemoLeaseConstraintsInPoints } from '@/lib/deal-card/memo-pairing';
+import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
 import {
   extractPrivateEntitiesWithLlm,
   hasAnyExtractedPrivateEntity,
@@ -572,8 +573,9 @@ export async function POST(req: NextRequest) {
         pts.push(GENERIC_POINT_FALLBACKS[pts.length] ?? '입지·상권 여건 확인 가능');
       }
       result.points = ensureMemoLeaseConstraintsInPoints(
-        String(input.facts?.memoSummary || ''),
+        rawAuditMemo || String(input.facts?.memoSummary || ''),
         [pts[0], pts[1], pts[2]],
+        { posture: input.posture },
       );
       if (hasVerifiedPublicFacts && result.points) {
         result.pointProvenance = result.points.map((pt) => {
@@ -642,6 +644,62 @@ export async function POST(req: NextRequest) {
               avoidList,
             );
       result.headline = headline;
+    }
+
+    // Claude T1-04 & T1-05: Self-publish-gate pass so unedited AI drafts & reserve chips
+    // never ship narrow area leaks, sub-street alleys, dangling ratios, or extracted private entities.
+    const selfGateOpts = {
+      memoText: rawAuditMemo || String(input.facts?.memoSummary || ''),
+      extractedPrivateEntities: mergedExtractedEntities,
+    };
+    const isSingleLinePublishSafe = (text: string, isHeadlineLine: boolean): boolean => {
+      const candidate = String(text || '').trim();
+      if (!candidate) return false;
+      const g = evaluateDealCardPublishContent(
+        {
+          region: effectiveRegion,
+          use: effectiveUse,
+          area: input.area,
+          priceBand: input.priceBand,
+          headline: isHeadlineLine ? candidate : '',
+          points: isHeadlineLine ? [] : [candidate],
+        },
+        selfGateOpts,
+      );
+      return g.ok || g.code === 'BLIND_PRICE_BAND_INVALID' || g.code === 'DEALCARD_PLACEHOLDER_COPY';
+    };
+    if (Array.isArray(result.pointCandidates)) {
+      result.pointCandidates = result.pointCandidates.filter((c) =>
+        isSingleLinePublishSafe(c.text, false),
+      );
+    }
+    if (result.points) {
+      const safeFallbackPts = (result.pointCandidates || [])
+        .map((c) => c.text)
+        .filter((t) => isSingleLinePublishSafe(t, false));
+      const cleanPts: [string, string, string] = [result.points[0], result.points[1], result.points[2]];
+      for (let i = 0; i < 3; i++) {
+        if (isSingleLinePublishSafe(cleanPts[i], false)) continue;
+        const replacement = safeFallbackPts.find(
+          (cand) => !cleanPts.some((existing, j) => j !== i && existing === cand),
+        );
+        cleanPts[i] = replacement ?? GENERIC_POINT_FALLBACKS[i] ?? '입지·상권 여건 확인 가능';
+        warnings.add(WARN_REPAIRED);
+      }
+      result.points = cleanPts;
+    }
+    if (result.headline && !isSingleLinePublishSafe(result.headline, true)) {
+      result.headline = pickFreshDealCardHeadline(
+        {
+          posture: input.posture,
+          points: result.points ?? currentRepaired,
+          headline: '',
+          region: effectiveRegion,
+          use: effectiveUse,
+        },
+        avoidList,
+      );
+      warnings.add(WARN_REPAIRED);
     }
 
     // 최종 계약 검증 (방어적) — 통과 못 하면 결정적 문구로 교체

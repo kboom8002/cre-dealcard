@@ -3831,7 +3831,7 @@ function DealCardsWorkspaceInner() {
           memoTextareaRef.current.value.trim()) ||
         "";
       const imAbortController = new AbortController();
-      const imTimeoutId = window.setTimeout(() => imAbortController.abort(), 25_000);
+      const imTimeoutId = window.setTimeout(() => imAbortController.abort(), 40_000);
       let res: Response;
       try {
         res = await fetch("/api/broker/workspace/im/from-dealcard", {
@@ -3860,6 +3860,33 @@ function DealCardsWorkspaceInner() {
       }
       router.push(String(data.redirectHref));
     } catch {
+      // ChatGPT T2-05: On timeout/abort, reconcile against workspace summary before showing a false error.
+      try {
+        const checkRes = await fetch("/api/broker/workspace/summary", {
+          method: "GET",
+          credentials: "same-origin",
+        });
+        if (checkRes.ok) {
+          const checkJson = (await checkRes.json().catch(() => null)) as {
+            imItems?: Array<{ id?: string; buildingId?: string; canonicalId?: string; linkedDealcardId?: string }>;
+          } | null;
+          const targetId = resolvedActiveIdRef.current || cardId;
+          const found = (checkJson?.imItems || []).find(
+            (it) =>
+              it.id === targetId ||
+              it.buildingId === targetId ||
+              it.canonicalId === targetId ||
+              it.linkedDealcardId === targetId
+          );
+          const foundId = found?.buildingId || found?.canonicalId || found?.id;
+          if (foundId) {
+            router.push(`/broker/w/im?buildingId=${encodeURIComponent(foundId)}`);
+            return;
+          }
+        }
+      } catch {
+        // fall through to standard retry error
+      }
       setImCreateError("네트워크 오류로 IM을 생성하지 못했습니다. 다시 시도해 주세요.");
     } finally {
       setIsCreatingLinkedIm(false);
@@ -3967,7 +3994,7 @@ function DealCardsWorkspaceInner() {
       memoTextareaRef.current?.focus();
     }, 30);
     showUndoToast({
-      message: "새 딜카드 메모창을 열었어요. 메모를 적고 [메모로 딜카드 생성하기]를 눌러 보세요.",
+      message: "새 딜카드 메모창을 열었어요. 메모를 적고 [메모로 딜카드 초안 만들기]를 눌러 보세요.",
       variant: "success",
     });
   }, [persistItems, router, showUndoToast]);
