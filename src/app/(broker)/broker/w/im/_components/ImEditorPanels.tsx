@@ -968,9 +968,9 @@ export function ImEditorPanels({
             rentParts.push(`${rrSummary.totalUnitCount}호실`);
             rentParts.push(`${rrSummary.confirmedContractCount}계약`);
           } else if (rrSummary.totalUnitCount > activeOrMergedUnits) {
-            rentParts.push(`${rrSummary.totalUnitCount}호실(임대 ${activeOrMergedUnits})`);
+            rentParts.push(`${rrSummary.totalUnitCount}호실(${activeOrMergedUnits}실 임대)`);
           } else {
-            rentParts.push(`${activeOrMergedUnits}호실`);
+            rentParts.push(`${activeOrMergedUnits}실`);
           }
         }
         if (rrSummary.totalMonthlyRentManwon > 0) {

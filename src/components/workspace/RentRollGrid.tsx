@@ -3518,8 +3518,22 @@ export function RentRollGrid({
                           depCanonState === "value" || depCanonState === "explicitZero"
                             ? getRentRollRowDepositManwon(row).toLocaleString("ko-KR")
                             : depRaw;
+                        const depFocused = cellDraft?.key === `${rowKey}:depositManwon`;
+                        const depShowCommaOverlay =
+                          !depDisabled &&
+                          !depFocused &&
+                          (depCanonState === "value" || depCanonState === "explicitZero") &&
+                          getRentRollRowDepositManwon(row) >= 1000;
                         return (
-                          <div>
+                          <div className="relative">
+                            {depShowCommaOverlay && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 flex items-center justify-end px-1.5 text-sm font-extrabold tabular-nums text-[#0F172A]"
+                              >
+                                {depDisplay}
+                              </span>
+                            )}
                             <input
                               type="text"
                               inputMode="decimal"
@@ -3540,9 +3554,9 @@ export function RentRollGrid({
                               value={
                                 depDisabled
                                   ? ""
-                                  : cellDraft?.key === `${rowKey}:depositManwon`
+                                  : depFocused
                                   ? cellDraft.value
-                                  : depDisplay
+                                  : depRaw
                               }
                               placeholder={
                                 isJeonse
@@ -3579,6 +3593,8 @@ export function RentRollGrid({
                                   ? "border-transparent bg-transparent text-[#94A3B8] cursor-not-allowed"
                                   : depCanonState === "invalid"
                                   ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
+                                  : depShowCommaOverlay
+                                  ? "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-transparent focus:text-[#0F172A]"
                                   : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#0F172A]"
                               }`}
                             />
@@ -3610,8 +3626,22 @@ export function RentRollGrid({
                           rentCanonState === "value" || rentCanonState === "explicitZero"
                             ? getRentRollRowMonthlyRentManwon(row).toLocaleString("ko-KR")
                             : rentRaw;
+                        const rentFocused = cellDraft?.key === `${rowKey}:monthlyRentManwon`;
+                        const rentShowCommaOverlay =
+                          !rentDisabled &&
+                          !rentFocused &&
+                          (rentCanonState === "value" || rentCanonState === "explicitZero") &&
+                          getRentRollRowMonthlyRentManwon(row) >= 1000;
                         return (
-                          <div>
+                          <div className="relative">
+                            {rentShowCommaOverlay && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 flex items-center justify-end px-1.5 text-sm font-extrabold tabular-nums text-[#1D4ED8]"
+                              >
+                                {rentDisplay}
+                              </span>
+                            )}
                             <input
                               type="text"
                               inputMode="decimal"
@@ -3632,9 +3662,9 @@ export function RentRollGrid({
                               value={
                                 rentDisabled
                                   ? ""
-                                  : cellDraft?.key === `${rowKey}:monthlyRentManwon`
+                                  : rentFocused
                                   ? cellDraft.value
-                                  : rentDisplay
+                                  : rentRaw
                               }
                               placeholder={
                                 isJeonse
@@ -3671,6 +3701,8 @@ export function RentRollGrid({
                                   ? "border-transparent bg-transparent text-[#94A3B8]"
                                   : rentCanonState === "invalid"
                                   ? "border-red-500 bg-red-50/50 text-red-900 focus:border-red-600"
+                                  : rentShowCommaOverlay
+                                  ? "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-transparent focus:text-[#1D4ED8]"
                                   : "border-transparent hover:border-slate-300 focus:border-[#1D4ED8] focus:bg-white bg-transparent text-[#1D4ED8]"
                               }`}
                             />
