@@ -343,12 +343,23 @@ export class MobileImPptxRenderer {
       const isMultiParcelDeck =
         (Array.isArray(multiPnus) && multiPnus.filter(Boolean).length > 1) ||
         /,|\s외\s*\d*\s*필지/.test(candidateAddrForParcel);
+      const isBlindDeckForEnrich = Boolean(
+        input.disclosurePolicy?.hideAddressDetail
+        ?? extractExplicitImDisclosurePolicyFromBody(input.doc.body as Record<string, unknown> | undefined)?.hideAddressDetail,
+      );
+      const shouldFetchMissingRegister =
+        !enrichment.buildingRegister &&
+        !isBlindDeckForEnrich &&
+        !input.doc.body?.ledgerConflictCandidate &&
+        input.doc.body?.ledgerApplied !== false &&
+        posture !== 'development';
       if (
         coords?.lat &&
         coords?.lng &&
         (!enrichment.cadastralMapImage ||
           !enrichment.landPriceHistory ||
           !enrichment.landUseRegulations ||
+          shouldFetchMissingRegister ||
           (isMultiParcelDeck && !enrichment.landUseByParcel?.length))
       ) {
         try {
@@ -360,10 +371,6 @@ export class MobileImPptxRenderer {
           const pnus = input.internalEnrichmentPnus
             ?? input.doc.body?.ssot_summary?.pnus
             ?? input.doc.body?.pnus;
-          const isBlindDeckForEnrich = Boolean(
-            input.disclosurePolicy?.hideAddressDetail
-            ?? extractExplicitImDisclosurePolicyFromBody(input.doc.body as Record<string, unknown> | undefined)?.hideAddressDetail,
-          );
           const autoEnrichment = await enrichForBasicIm(coords, {
             pnu,
             pnus,
@@ -373,10 +380,22 @@ export class MobileImPptxRenderer {
             assetType: input.building?.asset_type ?? input.doc.body?.ssot_summary?.asset_type,
             landmarkPoolFixture: input.landmarkPoolFixture ?? null,
             isBlind: isBlindDeckForEnrich,
+            fetchBuildingRegisterIfMissing: shouldFetchMissingRegister,
+            expectedGfaSqm: Number(
+              input.doc.body?.ssot_summary?.total_gross_area_sqm ??
+                input.building?.total_area_sqm ??
+                0,
+            ) || undefined,
+            expectedFloorsAbove: Number(
+              input.doc.body?.ssot_summary?.floors_above ??
+                input.building?.floors_above ??
+                0,
+            ) || undefined,
           });
           enrichment = {
             ...enrichment,
             ...autoEnrichment,
+            buildingRegister: enrichment.buildingRegister ?? autoEnrichment.buildingRegister,
             cadastralMapImage: isMultiParcelDeck
               ? (autoEnrichment.cadastralMapImage || enrichment.cadastralMapImage)
               : (enrichment.cadastralMapImage || autoEnrichment.cadastralMapImage),

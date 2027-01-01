@@ -320,11 +320,11 @@ export async function fetchBuildingRegister(
   ji: string,
   hintBuildingUse?: string,
   platGbCd?: string,
-  options?: { skipFloors?: boolean; titleTimeoutMs?: number; floorTimeoutMs?: number }
+  options?: { skipFloors?: boolean; titleTimeoutMs?: number; titleMaxRetries?: number; floorTimeoutMs?: number }
 ): Promise<BuildingRegisterData | null> {
   const apiKey = getBuildingRegisterApiKey();
   const titleTimeoutMs = options?.titleTimeoutMs ?? 15_000;
-  const titleMaxRetries = options?.titleTimeoutMs ? 0 : 1;
+  const titleMaxRetries = options?.titleMaxRetries ?? (options?.titleTimeoutMs ? 0 : 1);
 
   if (apiKey && apiKey !== "") {
     const candidateSigunguCodes = SIGUNGU_CODE_ALIASES[sigunguCd] || [sigunguCd];

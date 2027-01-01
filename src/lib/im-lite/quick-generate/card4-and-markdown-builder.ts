@@ -839,6 +839,7 @@ export function buildSsotSummaryAndPptxSections(params: {
     land_category: resolvedLandCategory,
     jimok: resolvedLandCategory,
     completion_date: effectiveCompletionDate,
+    ...(effectiveCompletionDate ? { use_apr_day: effectiveCompletionDate } : {}),
     floors_above: effectiveFloorsAbove,
     floors_below: effectiveFloorsBelow,
     bcr_pct: bcrPct,

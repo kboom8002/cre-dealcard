@@ -196,7 +196,7 @@ export function resolveOverviewSpecs(
 
   // ── 사용승인일 ──
   const memo = fallback.memo ?? {};
-  const aprFromSources = [nbr.useAprDay, s.use_apr_day, s.completion_year, h.completionYear, bldg.built_year, phys.completionYear]
+  const aprFromSources = [nbr.useAprDay, s.use_apr_day, s.completion_date, s.completion_year, h.completionYear, bldg.built_year, phys.completionYear]
     .map(parseUseAprDay)
     .find(Boolean);
   const aprFromMemo = aprFromSources ? undefined : parseUseAprDay(memo.completionYear);

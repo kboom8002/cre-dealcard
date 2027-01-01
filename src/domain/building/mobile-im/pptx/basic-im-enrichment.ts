@@ -43,6 +43,8 @@ export interface EnrichmentResult {
    * 2필지 이상일 때만 채워진다 — 필지마다 용도지역이 다를 수 있어 대표 필지 값만 쓰면 오표기 위험.
    */
   landUseByParcel?: Array<{ pnu: string; zoningDistrict: string }> | null;
+  /** 건축물대장 표제부 (상세 모드에서 누락 시 안전 보강용) */
+  buildingRegister?: Record<string, unknown> | null;
 }
 
 export type BasicImEnrichment = EnrichmentResult;
@@ -78,6 +80,12 @@ export async function enrichForBasicIm(
     landmarkPoolFixture?: LandmarkPool | null;
     /** 동까지만 비공개 모드: true 이면 PNU 미전달 시 동 이름만으로 임의 대표 필지를 역조회하지 않음 (P01 F-10) */
     isBlind?: boolean;
+    /** 상세 모드에서 buildingRegister 가 비어 있을 때 1회 안전 재조회 */
+    fetchBuildingRegisterIfMissing?: boolean;
+    /** 건축물대장 충돌 검증용 예상 연면적(㎡) */
+    expectedGfaSqm?: number;
+    /** 건축물대장 충돌 검증용 예상 지상층수 */
+    expectedFloorsAbove?: number;
   },
 ): Promise<EnrichmentResult> {
   const result: EnrichmentResult = {
@@ -299,6 +307,47 @@ export async function enrichForBasicIm(
           }
         } catch (err) {
           log.warn('[enrichForBasicIm] 공시지가 추이 조회 실패 (graceful skip):', err);
+        }
+      })(),
+      (async () => {
+        if (
+          !options?.fetchBuildingRegisterIfMissing ||
+          options?.isBlind ||
+          !/^\d{19}$/.test(pnu) ||
+          process.env.NODE_ENV === 'test' ||
+          Boolean(process.env.VITEST)
+        ) {
+          return;
+        }
+        try {
+          const { fetchBuildingRegister } = await import('@/lib/external/building-register-api');
+          const bldReg = await fetchBuildingRegister(
+            pnu.slice(0, 5),
+            pnu.slice(5, 10),
+            pnu.slice(11, 15),
+            pnu.slice(15, 19),
+            undefined,
+            pnu[10] === '2' ? '1' : '0',
+            { skipFloors: true, titleTimeoutMs: 5_000, titleMaxRetries: 1 },
+          );
+          if (!bldReg) return;
+          const expectedGfa = Number(options.expectedGfaSqm ?? 0);
+          const regTotalArea = Number(bldReg.totalArea ?? 0);
+          const hasGfaConflict =
+            expectedGfa > 0 &&
+            regTotalArea > 0 &&
+            Math.abs(regTotalArea - expectedGfa) / Math.max(1, expectedGfa) >= 0.3;
+          const expectedFloors = Number(options.expectedFloorsAbove ?? 0);
+          const regFloorsAbove = Number(bldReg.floorsAbove ?? 0);
+          const hasFloorConflict =
+            expectedFloors > 0 &&
+            regFloorsAbove > 0 &&
+            Math.abs(regFloorsAbove - expectedFloors) >= 2;
+          if (!hasGfaConflict && !hasFloorConflict) {
+            result.buildingRegister = bldReg as unknown as Record<string, unknown>;
+          }
+        } catch (err) {
+          log.warn('[enrichForBasicIm] 건축물대장 보강 조회 실패 (graceful skip):', err);
         }
       })(),
       (async () => {

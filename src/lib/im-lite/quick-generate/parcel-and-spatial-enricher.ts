@@ -341,7 +341,7 @@ export async function enrichParcelsAndSpatialContext(params: {
                 ji,
                 undefined,
                 platGbCd,
-                { skipFloors: true, titleTimeoutMs: 4_500 },
+                { skipFloors: true, titleTimeoutMs: 5_000, titleMaxRetries: 1 },
               );
               if (bldReg) {
                 liveBuildingRegister = bldReg as unknown as Record<string, any>;
@@ -455,7 +455,7 @@ export async function enrichParcelsAndSpatialContext(params: {
             }
           })().catch(() => {}),
         ]),
-        new Promise((resolve) => setTimeout(resolve, 6500)),
+        new Promise((resolve) => setTimeout(resolve, 9500)),
       ]);
     } catch {
       // Non-blocking spatial/comparable micro-enrichment fallback

@@ -553,6 +553,7 @@ export async function POST(req: NextRequest) {
   }
   const hasExplicitInputBcrFar = rawBcrPct > 0 || rawFarPct > 0;
   let hasRegisterBcrFar = false;
+  let trustedLiveBuildingRegister: Record<string, any> | null = null;
   if (liveBuildingRegister && !String(posture || '').toLowerCase().includes('development')) {
     const regTotalArea = Number(liveBuildingRegister.totalArea ?? 0);
     const regFloorsAbove = Number(liveBuildingRegister.floorsAbove ?? 0);
@@ -565,6 +566,7 @@ export async function POST(req: NextRequest) {
       regFloorsAbove > 0 &&
       Math.abs(regFloorsAbove - effectiveFloorsAbove) >= 2;
     if (!hasGfaConflict && !hasFloorConflict) {
+      trustedLiveBuildingRegister = liveBuildingRegister;
       if (!effectiveCompletionDate && typeof liveBuildingRegister.useAprDay === 'string') {
         const d = liveBuildingRegister.useAprDay.replace(/[^0-9]/g, '');
         if (d.length >= 8) {
@@ -877,8 +879,13 @@ export async function POST(req: NextRequest) {
 
   const nowIso = new Date().toISOString();
   const mergedEnrichment =
-    existingEnrichment || liveLocationPoi
-      ? { ...(existingEnrichment || {}), ...(liveLocationPoi ? { locationPoi: liveLocationPoi } : {}) }
+    existingEnrichment || liveLocationPoi || liveLandUsePlan || trustedLiveBuildingRegister
+      ? {
+          ...(existingEnrichment || {}),
+          ...(liveLocationPoi ? { locationPoi: liveLocationPoi } : {}),
+          ...(liveLandUsePlan ? { landUsePlan: liveLandUsePlan } : {}),
+          ...(trustedLiveBuildingRegister ? { buildingRegister: trustedLiveBuildingRegister } : {}),
+        }
       : undefined;
 
   const normalizedExpectedRentRoll = normalizeExpectedRentRollRows({

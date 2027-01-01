@@ -737,6 +737,15 @@ function hydrateQuickRecordToMobileIM(
   (doc as any).rentRoll = quickRec.rentRoll;
   (doc as any).floor_leases = quickRec.fullDocBody?.floor_leases || quickRec.rentRoll;
   (doc as any).ssotSummary = quickRec.fullDocBody?.ssot_summary;
+  if (quickRec.fullDocBody?.broker_physical_inputs) {
+    (doc as any).broker_physical_inputs = quickRec.fullDocBody.broker_physical_inputs;
+  }
+  if (typeof quickRec.fullDocBody?.ledgerApplied === "boolean") {
+    (doc as any).ledgerApplied = quickRec.fullDocBody.ledgerApplied;
+  }
+  if (quickRec.fullDocBody?.ledgerConflictCandidate) {
+    (doc as any).ledgerConflictCandidate = quickRec.fullDocBody.ledgerConflictCandidate;
+  }
   (doc as any).disclosurePolicy = extractImDisclosurePolicyFromBody(
     (quickRec.fullDocBody as Record<string, unknown> | null) ?? (quickRec as unknown as Record<string, unknown>),
   );
@@ -788,6 +797,8 @@ function hydrateQuickRecordToMobileIM(
       cadastralMapImage: quickCadastralMapImage,
     };
     (doc as any).cadastralMapImage = quickCadastralMapImage;
+  } else if (quickRec.fullDocBody?.enrichment && !(doc as any).enrichment) {
+    (doc as any).enrichment = quickRec.fullDocBody.enrichment;
   }
   return attachInboxGovernanceOverlay(doc, targetBuildingId, quickRec, dbGovernance, isOwner);
 }
@@ -2091,6 +2102,15 @@ async function fetchIMDataImpl(
       } as any;
     }
     (mappedResult as any).ssotSummary = ssotSummary;
+    if (document.body?.broker_physical_inputs) {
+      (mappedResult as any).broker_physical_inputs = document.body.broker_physical_inputs;
+    }
+    if (typeof document.body?.ledgerApplied === "boolean") {
+      (mappedResult as any).ledgerApplied = document.body.ledgerApplied;
+    }
+    if (document.body?.ledgerConflictCandidate) {
+      (mappedResult as any).ledgerConflictCandidate = document.body.ledgerConflictCandidate;
+    }
     const baseEnrichment = document.body.enrichment || enriched || null;
     (mappedResult as any).enrichment = resolvedCadastralMapImage
       ? { ...(baseEnrichment || {}), cadastralMapImage: resolvedCadastralMapImage }

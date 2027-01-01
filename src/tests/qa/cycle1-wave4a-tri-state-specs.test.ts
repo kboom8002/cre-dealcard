@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { resolveOverviewSpecs } from '@/domain/building/mobile-im/pptx/spec-resolver';
 import {
   classifyLeaseRowTriState,
   formatParkingElevatorSpecRow,
@@ -148,5 +151,41 @@ describe('Cycle 1 Wave 4A — Tri-state domain types SSOT', () => {
     ];
     expect(selectLeasableRentRollRows(tableRows)).toHaveLength(2);
     expect(selectVacantRentRollRows(tableRows)).toHaveLength(1);
+  });
+
+  it('preserves ssot.completion_date, hydrated broker_physical_inputs, and mergedEnrichment buildingRegister (IMP-031)', () => {
+    const overview = resolveOverviewSpecs(
+      {},
+      { completion_date: '2019.05.30', land_area_sqm: 137.2, total_gross_area_sqm: 426.11 },
+      {},
+      undefined,
+      { nowYear: 2027 },
+    );
+    expect(overview.useAprDay).toBe('2019.05.30');
+
+    const elevFromHydratedBroker = resolveElevatorSpec({
+      buildingRegister: null,
+      brokerPhysicalInputs: { elevator_count: 0 },
+      ssotSummary: { parking_count: 3, elevator_count: 0 },
+      floorsAbove: 4,
+    });
+    expect(elevFromHydratedBroker).toEqual({ status: 'confirmed', count: 0, source: 'broker' });
+    expect(
+      formatParkingElevatorSpecRow({ parkingCount: 3, elevator: elevFromHydratedBroker, isBlind: false }),
+    ).toEqual(['주차 / 승강기', '3대 / 승강기 없음']);
+
+    const qgSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/app/api/broker/im-lite/quick-generate/route.ts'),
+      'utf8',
+    );
+    expect(qgSrc).toContain('buildingRegister: trustedLiveBuildingRegister');
+    expect(qgSrc).toContain('landUsePlan: liveLandUsePlan');
+
+    const fetchImSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/app/(public)/im-lite/[buildingId]/fetch-im-data.ts'),
+      'utf8',
+    );
+    expect(fetchImSrc).toContain('(doc as any).broker_physical_inputs = quickRec.fullDocBody.broker_physical_inputs');
+    expect(fetchImSrc).toContain('(mappedResult as any).broker_physical_inputs = document.body.broker_physical_inputs');
   });
 });
