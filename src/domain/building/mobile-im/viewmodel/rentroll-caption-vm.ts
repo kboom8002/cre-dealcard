@@ -12,17 +12,24 @@
 type Row = ReadonlyArray<unknown>;
 
 const NON_LEASABLE_RE = /자가사용|비임대|기계실|설비실/;
+const UNCONFIRMED_ROW_RE = /미확인|임대\s*여부\s*미확인|확인\s*중|확인\s*필요/;
 const GROUPED_FLOOR_RE = /\d+\s*~\s*\d+\s*층/;
 const AREA_HEADER_RE = /임대면적|계약면적|면적/;
 
-/** 임대가능 호실(자가사용·비임대 공용/설비 제외)만 남긴다. */
+/** 임대가능 호실(자가사용·비임대 공용/설비·미확인 제외)만 남긴다. */
 export function selectLeasableRentRollRows<T extends Row>(rows: readonly T[]): T[] {
-  return rows.filter((r) => !NON_LEASABLE_RE.test(r.map((c) => String(c || '')).join(' ')));
+  return rows.filter((r) => {
+    const joined = r.map((c) => String(c || '')).join(' ');
+    return !NON_LEASABLE_RE.test(joined) && !UNCONFIRMED_ROW_RE.test(r.slice(0, 3).map((c) => String(c || '')).join(' '));
+  });
 }
 
-/** 앞 3열 안에 '공실'이 있는 행만 남긴다. */
+/** 앞 3열 안에 '공실'이 있고 미확인이 아닌 행만 남긴다. */
 export function selectVacantRentRollRows<T extends Row>(rows: readonly T[]): T[] {
-  return rows.filter((r) => r.slice(0, 3).some((c) => String(c || '').includes('공실')));
+  return rows.filter((r) => {
+    const head3 = r.slice(0, 3).map((c) => String(c || ''));
+    return !head3.some((c) => UNCONFIRMED_ROW_RE.test(c)) && head3.some((c) => c.includes('공실'));
+  });
 }
 
 /**

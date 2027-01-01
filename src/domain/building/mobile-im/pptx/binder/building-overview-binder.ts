@@ -70,8 +70,11 @@ export function bindBuildingOverviewBasicSpecs(
         br.bldNm ||
         '',
     ).trim();
+    const docTitleTrimmed = String(input.doc.title || '').trim();
     const isGenericBldgName =
       !rawExplicitBldgName ||
+      rawExplicitBldgName === docTitleTrimmed ||
+      /(?:제안서|투자설명서|매각\s*제안서|요약서|브리핑|\bIM)$/i.test(rawExplicitBldgName) ||
       /^(?:빌딩|근린생활시설|업무시설|단독주택|다가구주택|신축부지|나대지|미상|미확인|건물명 비공개|-)$/.test(
         rawExplicitBldgName,
       );
@@ -95,10 +98,12 @@ export function bindBuildingOverviewBasicSpecs(
         const explicitElevRaw =
           ssot.elevator_count ?? ssot.elevators ?? heroCard.elevatorCount ?? bldg.elevator_count ?? bldg.elevators ?? brokerSpecs?.elevator_count;
         const hasExplicitZeroElev =
-          explicitElevRaw !== undefined &&
-          explicitElevRaw !== null &&
-          explicitElevRaw !== '' &&
-          Number(explicitElevRaw) === 0;
+          (br.elevatorCount === 0 || brokerSpecs?.elevator_count === 0) ||
+          (Boolean(input.doc.body?.ledgerApplied) &&
+            explicitElevRaw !== undefined &&
+            explicitElevRaw !== null &&
+            explicitElevRaw !== '' &&
+            Number(explicitElevRaw) === 0);
         const resolvedSpecs = resolvePhysicalSpecs({
           register: {
             parkingCount: br.parkingCount || ssot.parking_count || ssot.parking_spaces || ssot.parking_total || heroCard.parkingCount || bldg.parking_count || bldg.parking_spaces || br.parkingCnt,

@@ -231,7 +231,9 @@ export async function POST(req: NextRequest) {
       ? Math.round(pyeongToM2(card4.landAreaPyung) * 100) / 100
       : 0);
   let zoningStr = memoExtracted.zoning || "";
-  let completionDateStr = memoExtracted.completionYear ? `${memoExtracted.completionYear}` : "";
+  let completionDateStr =
+    memoExtracted.completionDate ||
+    (memoExtracted.completionYear ? `${memoExtracted.completionYear}` : "");
   const parsedMemoFloorsBelow =
     memoExtracted.floorsBelow ??
     (() => {
@@ -249,7 +251,7 @@ export async function POST(req: NextRequest) {
   let bcrPctNum: number | undefined;
   let farPctNum: number | undefined;
   let parkingTotalNum = memoExtracted.parkingCount;
-  let elevatorCountNum: number | undefined;
+  let elevatorCountNum: number | undefined = memoExtracted.elevatorCount;
   let registerBldName = memoExtracted.buildingName || "";
   let registerFloorsRaw: Array<Record<string, any>> | undefined;
   let registerPlatAreaSqm = 0;
@@ -756,6 +758,18 @@ export async function POST(req: NextRequest) {
             ...(derivedSubPnu ? { pnu: derivedSubPnu } : {}),
             landCategory: em[2] || "대",
             ...(subAreaM2 > 0 ? { areaM2: subAreaM2, areaSqm: subAreaM2 } : {}),
+            source: "memo_extracted",
+          });
+        }
+      } else if (Array.isArray(memoExtracted.extraParcelLots) && memoExtracted.extraParcelLots.length > 1) {
+        for (const lot of memoExtracted.extraParcelLots) {
+          if (lot === primaryLot) continue;
+          const subJibun = `${dongPart} ${lot}`;
+          const derivedSubPnu = deriveSecondaryParcelPnu(resolvedPnuOut, subJibun);
+          extraParcels.push({
+            jibun: subJibun,
+            ...(derivedSubPnu ? { pnu: derivedSubPnu } : {}),
+            landCategory: "대",
             source: "memo_extracted",
           });
         }

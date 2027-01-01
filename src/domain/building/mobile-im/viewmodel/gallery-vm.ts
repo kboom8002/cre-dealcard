@@ -18,10 +18,12 @@ export interface GalleryFallbackVm {
  */
 export function buildGalleryFallbackViewModel(opts: {
   isBlind?: boolean;
+  hasUploadedPhotos?: boolean;
   elevatorCount?: number;
   posture?: string;
 }): GalleryFallbackVm {
   const isBlind = Boolean(opts.isBlind);
+  const hasUploadedPhotos = opts.hasUploadedPhotos !== false;
   const noElevator = opts.elevatorCount === 0;
   const isOwnerPosture = /^(?:owner_occupied|owner_use|self_use|owner|hq|사옥|사옥형)$/i.test(
     String(opts.posture ?? '').trim(),
@@ -30,9 +32,12 @@ export function buildGalleryFallbackViewModel(opts: {
     return {
       slideTitle: '사옥 입주 실사 확인 항목',
       eyebrow: 'OWNER-OCCUPIED INSPECTION · 사옥 입주 4대 실사 항목',
-      headline: isBlind
-        ? '현장 외관 사진은 비밀유지계약 체결 후 별도 제공하며, 사옥 입주 핵심 실사 항목을 안내합니다'
-        : '현장 사진은 실사 단계에서 확인하며, 사옥 입주 전 아래 4대 핵심 항목을 우선 점검합니다',
+      headline:
+        isBlind && hasUploadedPhotos
+          ? '현장 외관 사진은 비밀유지계약 체결 후 별도 제공하며, 사옥 입주 핵심 실사 항목을 안내합니다'
+          : !hasUploadedPhotos
+            ? '현장 사진이 등록되지 않았으며, 사옥 입주 전 아래 4대 핵심 항목을 우선 점검합니다'
+            : '현장 사진은 실사 단계에서 확인하며, 사옥 입주 전 아래 4대 핵심 항목을 우선 점검합니다',
       subtitle: '사옥 입주 가능 여부, 층별 공간 사양 및 주요 설비 상태는 현장 방문 실사를 통해 직접 확인하시기 바랍니다.',
       cards: [
         {
@@ -72,9 +77,12 @@ export function buildGalleryFallbackViewModel(opts: {
   return {
     slideTitle: '현장 실사 안내',
     eyebrow: 'SITE INSPECTION CHECKLIST · 4대 실사 점검 항목',
-    headline: isBlind
-      ? '현장 외관 사진은 비밀유지계약 체결 후 별도 제공합니다'
-      : '현장 사진은 실사 단계에서 확인하며, 아래 4대 핵심 항목을 우선 점검합니다',
+    headline:
+      isBlind && hasUploadedPhotos
+        ? '현장 외관 사진은 비밀유지계약 체결 후 별도 제공합니다'
+        : !hasUploadedPhotos
+          ? '현장 사진이 등록되지 않았으며, 현장 실사 시 아래 4대 핵심 항목을 우선 확인합니다'
+          : '현장 사진은 실사 단계에서 확인하며, 아래 4대 핵심 항목을 우선 점검합니다',
     subtitle: '내·외관 마감 및 주요 설비 사양은 현장 방문 실사를 통해 직접 확인하시기 바랍니다.',
     cards: [
       {

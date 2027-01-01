@@ -116,6 +116,10 @@ export async function buildA14Gallery(input: ArchetypeInput): Promise<ArchetypeO
     const isBlindFb = Boolean(input.data?.isBlind);
     const fbVm = buildGalleryFallbackViewModel({
       isBlind: isBlindFb,
+      hasUploadedPhotos:
+        typeof input.data?.hasUploadedPhotos === 'boolean'
+          ? input.data.hasUploadedPhotos
+          : Array.isArray(input.data?.photos) && input.data.photos.length > 0,
       elevatorCount: typeof input.data?.elevatorCount === 'number' ? input.data.elevatorCount : undefined,
       posture: typeof input.data?.posture === 'string' ? input.data.posture : undefined,
     });

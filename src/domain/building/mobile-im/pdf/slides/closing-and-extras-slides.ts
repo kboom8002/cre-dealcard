@@ -38,6 +38,10 @@ export function renderGallerySlide(
     visible.length === 0
       ? buildGalleryFallbackViewModel({
           isBlind: Boolean(data.isBlind),
+          hasUploadedPhotos:
+            typeof data.hasUploadedPhotos === 'boolean'
+              ? data.hasUploadedPhotos
+              : photos.length > 0,
           elevatorCount: typeof data.elevatorCount === 'number' ? data.elevatorCount : undefined,
           posture: typeof data.posture === 'string' ? data.posture : undefined,
         })

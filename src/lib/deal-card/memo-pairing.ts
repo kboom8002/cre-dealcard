@@ -563,12 +563,15 @@ export interface ExtractedMemoExactDetails {
   buildingName?: string;
   askingPriceManwon?: number;
   completionYear?: number;
+  completionDate?: string;
   floorsAbove?: number;
   floorsBelow?: number;
   landAreaSqm?: number;
   gfaSqm?: number;
   zoning?: string;
   parkingCount?: number;
+  elevatorCount?: number;
+  extraParcelLots?: string[];
 }
 
 const PYEONG_TO_SQM = 3.305785;
@@ -594,6 +597,15 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
   const resolvedAddrMatch = addrMatch || roadAddrMatch;
   if (resolvedAddrMatch) {
     details.exactAddress = resolvedAddrMatch[1].replace(/\s+/g, " ").trim();
+    const multiLotMatch = details.exactAddress.match(
+      /([가-힣0-9]+(?:동(?:\d+가)?|읍|면|리|\d+가))\s+((?:산\s*)?\d{1,5}(?:-\d{1,5})?(?:\s*,\s*(?:산\s*)?\d{1,5}(?:-\d{1,5})?)+)/,
+    );
+    if (multiLotMatch) {
+      details.extraParcelLots = multiLotMatch[2]
+        .split(/\s*,\s*/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
     const tail = text.slice((resolvedAddrMatch.index ?? 0) + resolvedAddrMatch[0].length);
     const bldgMatch = tail.match(
       /^\s+([가-힣A-Za-z0-9]{2,15})(빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션)(?=\s|,|$)/
@@ -644,11 +656,24 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
     }
   }
 
-  const yearMatch = text.match(/(19\d{2}|20\d{2})\s*년\s*(?:준공|신축급|신축|리모델링|사용승인)/);
-  if (yearMatch) {
-    const yr = parseInt(yearMatch[1], 10);
-    if (yr >= 1960 && yr <= 2035) {
+  const fullDateMatch = text.match(
+    /(?:사용승인일?|준공일?)\s*[:：]?\s*(19\d{2}|20\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})\s*일?/,
+  );
+  if (fullDateMatch) {
+    const yr = parseInt(fullDateMatch[1], 10);
+    const mo = parseInt(fullDateMatch[2], 10);
+    const dy = parseInt(fullDateMatch[3], 10);
+    if (yr >= 1960 && yr <= 2035 && mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
       details.completionYear = yr;
+      details.completionDate = `${yr}-${String(mo).padStart(2, "0")}-${String(dy).padStart(2, "0")}`;
+    }
+  } else {
+    const yearMatch = text.match(/(19\d{2}|20\d{2})\s*년\s*(?:준공|신축급|신축|리모델링|사용승인)/);
+    if (yearMatch) {
+      const yr = parseInt(yearMatch[1], 10);
+      if (yr >= 1960 && yr <= 2035) {
+        details.completionYear = yr;
+      }
     }
   }
 
@@ -667,10 +692,19 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
     if (!Number.isFinite(n) || n <= 0) return undefined;
     return /㎡|m2/i.test(unit) ? Math.round(n * 100) / 100 : Math.round(n * PYEONG_TO_SQM * 100) / 100;
   };
-  const landM = text.match(
-    /(?:대지면적|토지면적|대지|토지)\]?\s*(?:\d+\s*필지\s*)?(?:합산|합계|총합?|통합)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+  const landSumM = text.match(
+    /(?:대지면적|토지면적|대지|토지)?\s*[:：]?\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:㎡|m2)?\s*\+\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*(평|㎡|m2)/i,
   );
-  if (landM) details.landAreaSqm = toSqm(landM[1], landM[2]);
+  if (landSumM) {
+    const s1 = toSqm(landSumM[1], landSumM[3]);
+    const s2 = toSqm(landSumM[2], landSumM[3]);
+    if (s1 && s2) details.landAreaSqm = Math.round((s1 + s2) * 100) / 100;
+  } else {
+    const landM = text.match(
+      /(?:대지면적|토지면적|대지|토지)\]?\s*(?:\d+\s*필지\s*)?(?:합산|합계|총합?|통합)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
+    );
+    if (landM) details.landAreaSqm = toSqm(landM[1], landM[2]);
+  }
   const gfaM = text.match(
     /(?:연면적|건평)\]?\s*(?:\d+\s*개?동\s*)?(?:합산|합계|총합?|통합)?\s*[:：]?\s*(?:약\s*)?([\d,.]+)\s*(평|㎡|m2)/i
   );
@@ -681,6 +715,13 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
 
   const parkingM = text.match(/주차\s*(?:[:：]?\s*)?(\d+)\s*대/);
   if (parkingM) details.parkingCount = parseInt(parkingM[1], 10);
+
+  const elevCountM = text.match(/(?:엘리베이터|승강기|E\/V)\s*[:：]?\s*(\d{1,2})\s*대/i);
+  if (elevCountM) {
+    details.elevatorCount = parseInt(elevCountM[1], 10);
+  } else if (/(?:엘리베이터|승강기)\s*(?:없음|미설치|0\s*대)/.test(text)) {
+    details.elevatorCount = 0;
+  }
 
   return details;
 }
