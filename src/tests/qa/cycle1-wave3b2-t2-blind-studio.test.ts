@@ -33,7 +33,7 @@ describe('Cycle 1 Wave 3-B2 — T2 blind polish, cover scope, editor preview & s
     };
     applyImDisclosurePolicyToDeck(
       dataMap,
-      { preset: 'dong_only', hideAddressDetail: true, hideExactArea: true, hideTenantNames: true },
+      { preset: 'dong_only', hideAddressDetail: true, hideTenantNames: true },
       { ssot_summary: { address: '서울 강남구 역삼동 998-1' } },
     );
     const cover = dataMap.cover as Record<string, unknown>;
@@ -89,7 +89,6 @@ describe('Cycle 1 Wave 3-B2 — T2 blind polish, cover scope, editor preview & s
         hideBuildingName: true,
         hideTenantNames: true,
         hideOwnerContact: true,
-        hideExactArea: true,
       },
     });
     const joined = JSON.stringify(slides);

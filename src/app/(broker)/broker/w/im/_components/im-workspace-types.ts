@@ -1561,7 +1561,7 @@ export function buildBasicImSlides(params: {
       : "";
   };
   const isBlindSlidePreview = Boolean(
-    resolvedSlidePolicy.hideExactArea || resolvedSlidePolicy.hideAddressDetail,
+    resolvedSlidePolicy.hideAddressDetail || resolvedSlidePolicy.hideBuildingName,
   );
   const rawSlideGfaNum = Number(String(gfaSqm || "").replace(/,/g, ""));
   const rawSlideLandNum = Number(String(landAreaSqm || "").replace(/,/g, ""));

@@ -982,7 +982,7 @@ export function deriveDealCardHeadlineCandidates(src: DealCardHeadlineSource): s
   }
 
   if (anchor) {
-    const evidenceText = [src.headline, ...(src.points || []), ...(src.features || [])]
+    const evidenceText = [src.headline, ...(src.points || [])]
       .filter(Boolean)
       .join(' ');
     const hasStationEvidence = /(?:[가-힣0-9]{2,6}(?<![지권구영광전내])역(?=\s|$|세권|도보|인근|인접|사거리|출구)|도보\s*\d+\s*분|역세권)/.test(evidenceText);

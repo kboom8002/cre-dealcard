@@ -950,7 +950,6 @@ export function applyImDisclosurePolicyToDeck(
     (rawPolicy as Record<string, unknown> | null | undefined)?.isBlind ||
       policy.hideBuildingName ||
       policy.hideAddressDetail ||
-      policy.hideExactArea ||
       docBody?.is_blind ||
       docBody?.blind,
   );
