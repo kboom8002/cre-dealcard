@@ -792,7 +792,18 @@ async function persistStandaloneWorkspaceCard4(params: {
     }
     // WP-7.3C P1-5/P2: same content gate as summary mark_sent, applied to the exact
     // card4 that becomes the published snapshot (blocks placeholder fallback copy).
-    const contentGate = evaluateDealCardPublishContent(nextCard4);
+    const publishMemoText = [
+      (updateData as Record<string, unknown>)?.memoText,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.memoText,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.memo,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.rawMemo,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.pairedMemoText,
+    ]
+      .map((v) => (typeof v === 'string' ? v.trim() : ''))
+      .find(Boolean) || '';
+    const contentGate = evaluateDealCardPublishContent(nextCard4, {
+      memoText: publishMemoText,
+    });
     if (!contentGate.ok) {
       return NextResponse.json(
         {
@@ -1314,7 +1325,18 @@ export async function PATCH(
       // gate it before any write. The legacy-field path is gated below once the
       // synced card4 is known (before the document/workspace writes).
       if (updateData.card4) {
-        const contentGate = evaluateDealCardPublishContent(updateData.card4);
+        const card4MemoText = [
+          (updateData as Record<string, unknown>)?.memoText,
+          (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.memoText,
+          (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.memo,
+          (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.rawMemo,
+          (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.pairedMemoText,
+        ]
+          .map((v) => (typeof v === 'string' ? v.trim() : ''))
+          .find(Boolean) || '';
+        const contentGate = evaluateDealCardPublishContent(updateData.card4, {
+          memoText: card4MemoText,
+        });
         if (!contentGate.ok) {
           return NextResponse.json(
             {
@@ -1731,7 +1753,18 @@ export async function PATCH(
           { status: 422 }
         );
       }
-      const contentGate = evaluateDealCardPublishContent(syncedCard4Candidate);
+      const syncedMemoText = [
+        (updateData as Record<string, unknown>)?.memoText,
+        (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.memoText,
+        (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.memo,
+        (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.rawMemo,
+        (existingWsItem?.draftPayload as Record<string, unknown> | undefined)?.pairedMemoText,
+      ]
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .find(Boolean) || '';
+      const contentGate = evaluateDealCardPublishContent(syncedCard4Candidate, {
+        memoText: syncedMemoText,
+      });
       if (!contentGate.ok) {
         return NextResponse.json(
           {

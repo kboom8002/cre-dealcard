@@ -12,9 +12,16 @@
  *      written to the published snapshot (and any client-requested band)
  *   3. placeholder copy (server fallback card4) must never become public
  */
-import { validateBlindPoints, type BlindViolation } from './blind-guard';
+import {
+  findExactLeaseAmountLeakages,
+  findNarrowOrExactAreaLeakages,
+  validateBlindPoints,
+  type BlindViolation,
+} from './blind-guard';
+import { extractMemoTenantNames } from './memo-redaction-chips';
 import { validateBlindPriceBand } from './price-band';
-import { detectDealCardPriceConflicts } from './readiness';
+import { detectDealCardPriceConflicts, resolvePublicDealCardArea } from './readiness';
+import type { Card4Data } from './card4-schema';
 
 /** Server-side fallback copy used when a card has no real card4 yet. */
 export const DEALCARD_PLACEHOLDER_REGION = '서울시 핵심권역';
@@ -28,6 +35,9 @@ export interface DealCardPublishContentInput {
   priceBand?: string | null;
   points?: readonly (string | null | undefined)[] | null;
   pointBriefs?: readonly (string | null | undefined)[] | null;
+  disclosurePolicy?: Card4Data['disclosurePolicy'];
+  landAreaPyung?: number | null;
+  gfaPyung?: number | null;
 }
 
 export type DealCardPublishContentCode =
@@ -69,7 +79,11 @@ export function hasDealCardPlaceholderCopy(card4: DealCardPublishContentInput | 
  */
 export function evaluateDealCardPublishContent(
   card4: DealCardPublishContentInput | null | undefined,
-  opts?: { extraPriceBands?: readonly (string | null | undefined)[] },
+  opts?: {
+    extraPriceBands?: readonly (string | null | undefined)[];
+    memoText?: string | null;
+    extraBlockedTenants?: readonly string[];
+  },
 ): DealCardPublishContentResult {
   const headline = cleanStr(card4?.headline);
   const nonEmptyPoints = Array.isArray(card4?.points)
@@ -125,10 +139,32 @@ export function evaluateDealCardPublishContent(
   const area = cleanStr(card4.area);
   if (area) texts.push(area);
 
+  const freeCopyEntries: Array<{ text: string; pointIndex: number }> = [];
+  const rawPts = Array.isArray(card4.points) ? card4.points : [];
+  rawPts.forEach((p, idx) => {
+    const s = cleanStr(p);
+    if (s) freeCopyEntries.push({ text: s, pointIndex: idx });
+  });
+  if (headline) freeCopyEntries.push({ text: headline, pointIndex: rawPts.length });
+  const rawBriefs = Array.isArray(card4.pointBriefs) ? card4.pointBriefs : [];
+  rawBriefs.forEach((b, idx) => {
+    const s = cleanStr(b);
+    if (s) freeCopyEntries.push({ text: s, pointIndex: rawPts.length + (headline ? 1 : 0) + idx });
+  });
+
+  const blockedTenants = Array.from(
+    new Set([
+      ...(opts?.extraBlockedTenants ?? []).map((t) => cleanStr(t)).filter((t) => t.length >= 2),
+      ...extractMemoTenantNames(cleanStr(opts?.memoText)),
+      ...freeCopyEntries.flatMap((entry) => extractMemoTenantNames(entry.text)),
+    ]),
+  );
+
   if (texts.some((t) => t.length > 0)) {
     const blindCheck = validateBlindPoints(texts, {
       region: region || undefined,
       assetType: use || undefined,
+      extraBlockedTenants: blockedTenants,
     });
     if (!blindCheck.isValid) {
       return {
@@ -141,6 +177,52 @@ export function evaluateDealCardPublishContent(
         violations: blindCheck.violations,
       };
     }
+  }
+
+  // Exact lease amounts & narrow/exact area leaks in free-text copy (points, headline, pointBriefs)
+  const areaMode = card4.disclosurePolicy?.areaMode;
+  const projectedArea =
+    areaMode !== 'exact'
+      ? resolvePublicDealCardArea(card4 as Partial<Card4Data>) || area
+      : area;
+  const extraViolations: BlindViolation[] = [];
+  for (const entry of freeCopyEntries) {
+    const leaseHits = findExactLeaseAmountLeakages(entry.text);
+    for (const hit of leaseHits) {
+      extraViolations.push({
+        pointIndex: entry.pointIndex,
+        pointText: entry.text,
+        keyword: hit,
+        reason: `정확한 임대 금액(${hit})은 구간 형태로 적어야 합니다(예: 월 200만원대, 전세 1억 미만).`,
+        severity: 'error',
+      });
+    }
+    if (areaMode !== 'exact') {
+      const areaHits = findNarrowOrExactAreaLeakages(entry.text, {
+        area: projectedArea,
+        areaMode,
+        landAreaPyung: card4.landAreaPyung ?? null,
+        gfaPyung: card4.gfaPyung ?? null,
+      });
+      for (const hit of areaHits) {
+        extraViolations.push({
+          pointIndex: entry.pointIndex,
+          pointText: entry.text,
+          keyword: hit,
+          reason: `공개 면적 구간보다 좁거나 정확한 면적(${hit})은 문구에 적을 수 없습니다.`,
+          severity: 'error',
+        });
+      }
+    }
+  }
+  if (extraViolations.length > 0) {
+    return {
+      ok: false,
+      status: 422,
+      code: 'BLIND_GUARD_VIOLATION',
+      error: extraViolations[0].reason,
+      violations: extraViolations,
+    };
   }
 
   const effectivePriceBand = cleanStr(card4.priceBand) || bands[0] || undefined;

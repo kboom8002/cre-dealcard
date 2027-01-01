@@ -1053,7 +1053,18 @@ export async function handlePatchWorkspaceLifecycle(
         gateCard4 = existingCard4 as Partial<Card4Data>;
       }
     }
-    const contentGate = evaluateDealCardPublishContent(gateCard4);
+    const lifecycleMemoText = [
+      body?.memoText,
+      (existingForGate?.draftPayload as Record<string, unknown> | null)?.memoText,
+      (existingForGate?.draftPayload as Record<string, unknown> | null)?.memo,
+      (existingForGate?.draftPayload as Record<string, unknown> | null)?.rawMemo,
+      (existingForGate?.draftPayload as Record<string, unknown> | null)?.pairedMemoText,
+    ]
+      .map((v) => (typeof v === "string" ? v.trim() : ""))
+      .find(Boolean) || "";
+    const contentGate = evaluateDealCardPublishContent(gateCard4, {
+      memoText: lifecycleMemoText,
+    });
     if (!contentGate.ok) {
       return NextResponse.json(
         {

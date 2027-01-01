@@ -556,9 +556,18 @@ export async function POST(
     // WP-7.3C P1-5: same content gate as summary mark_sent — blind points (+ headline,
     // pointBriefs), placeholder copy, and the price band that is actually written to
     // the snapshot (stored card4) as well as any client-requested band.
+    const publishMemoText = [
+      reqBody?.memoText,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.memoText,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.memo,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.rawMemo,
+      (wsItem?.draftPayload as Record<string, unknown> | undefined)?.pairedMemoText,
+    ]
+      .map((v) => (typeof v === 'string' ? v.trim() : ''))
+      .find(Boolean) || '';
     const contentGate = evaluateDealCardPublishContent(
       wsExistingCard4 as Parameters<typeof evaluateDealCardPublishContent>[0],
-      { extraPriceBands: [requestedPriceBand] }
+      { extraPriceBands: [requestedPriceBand], memoText: publishMemoText }
     );
     if (!contentGate.ok) {
       return NextResponse.json(

@@ -329,7 +329,9 @@ export async function handlePatchWorkspaceUpsert(
   };
 
   if (isExplicitPublish) {
-    const contentGate = evaluateDealCardPublishContent(outCard4);
+    const contentGate = evaluateDealCardPublishContent(outCard4, {
+      memoText: incomingPrivateMemo,
+    });
     if (!contentGate.ok) {
       log.warn("[workspace/summary] dealcard 422 rejected", {
         code: contentGate.code,

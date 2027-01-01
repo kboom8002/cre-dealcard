@@ -31,6 +31,7 @@ export interface BlindGuardOptions {
   floorCount?: number;
   areaPyung?: number;
   areaBand?: string;
+  extraBlockedTenants?: readonly string[];
 }
 
 export interface BlindValidationResult {
@@ -1304,6 +1305,125 @@ export function checkAreaKAnonymity(
   };
 }
 
+function escapeBlindRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const EXACT_LEASE_AMOUNT_RE =
+  /(?:현재\s*)?(?:총\s*)?(?:전세보증금|임대보증금|보증금|전세금|전세|계약\s*월세|월\s*임대료|월세|(?<![가-힣])월|(?<![가-힣])보)\s*(?:(?:총액|합계|총합|합산|합|총|약|각)\s*)*[:：]?\s*(\d[\d,.]*(?:\s*억(?:\s*[\d,.]+\s*(?:천\s*만?|만))?|\s*천\s*만?|\s*만))(?:\s*원)?/g;
+
+/**
+ * Detects exact (non-banded) lease/deposit/rent/jeonse amounts in public DealCard copy.
+ * Kept separate from default `validateBlindPoints` so legacy whitelist tests and raw-memo
+ * redaction chip extraction stay intact.
+ */
+export function findExactLeaseAmountLeakages(text: string): string[] {
+  if (!text || typeof text !== 'string') return [];
+  const hits: string[] = [];
+  const seenSpans: Array<[number, number]> = [];
+  EXACT_LEASE_AMOUNT_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = EXACT_LEASE_AMOUNT_RE.exec(text)) !== null) {
+    const start = m.index;
+    const end = start + m[0].length;
+    const before = text.slice(Math.max(0, start - 6), start);
+    const tail = text.slice(end);
+    if (/[~-]\s*$/.test(before)) continue;
+    if (/^\s*(?:[~-]|대|이상|미만|이하|초과|내외)/.test(tail)) continue;
+    if (seenSpans.some(([s, e]) => start < e && end > s)) continue;
+    seenSpans.push([start, end]);
+    hits.push(m[0].trim());
+  }
+  return hits;
+}
+
+export interface DealCardAreaLeakageContext {
+  area?: string | null;
+  areaMode?: 'exact' | 'band' | 'hidden';
+  landAreaPyung?: number | null;
+  gfaPyung?: number | null;
+}
+
+function resolveCardAreaBandSpanPy(ctx?: DealCardAreaLeakageContext): number | null {
+  if (!ctx) return null;
+  const area = String(ctx.area || '').trim();
+  const rangeM = area.match(/(\d[\d,]*)\s*(?:~|-|평\s*이상\s*)(\d[\d,]*)\s*평(?:\s*미만)?/);
+  if (rangeM) {
+    const lo = parseFloat(rangeM[1].replace(/,/g, ''));
+    const hi = parseFloat(rangeM[2].replace(/,/g, ''));
+    if (Number.isFinite(lo) && Number.isFinite(hi) && hi > lo) {
+      return hi - lo;
+    }
+  }
+  const py = ctx.landAreaPyung ?? ctx.gfaPyung ?? null;
+  if (typeof py === 'number' && Number.isFinite(py) && py > 0 && ctx.areaMode === 'band') {
+    if (py < 100) return 50;
+    if (py < 1000) return 100;
+    return 1000;
+  }
+  return null;
+}
+
+/**
+ * Detects exact sqm/pyeong or area bands narrower than the card's public band inside
+ * free-text DealCard copy (points, headline, pointBriefs). Never run on `card4.area`.
+ */
+export function findNarrowOrExactAreaLeakages(
+  text: string,
+  cardAreaContext?: DealCardAreaLeakageContext,
+): string[] {
+  if (!text || typeof text !== 'string') return [];
+  if (cardAreaContext?.areaMode === 'exact') return [];
+  const hits: string[] = [];
+  const addHit = (val: string) => {
+    const clean = val.trim();
+    if (clean && !hits.includes(clean)) hits.push(clean);
+  };
+
+  // 1. Exact unbanded sqm (e.g. "대지 182.73㎡", "132.56㎡")
+  const exactSqmRe =
+    /(?:대지|토지|연면적|전용(?:면적)?|면적)?\s*(?:약\s*)?\d+(?:,\d{3})*(?:\.\d+)?\s*㎡(?![\s~-]*\d|\s*(?:미만|이상|대))/g;
+  let m: RegExpExecArray | null;
+  while ((m = exactSqmRe.exec(text)) !== null) {
+    const before = text.slice(Math.max(0, m.index - 10), m.index);
+    if (/[~-]\s*$/.test(before)) continue;
+    addHit(m[0]);
+  }
+
+  // 2. Exact unbanded pyeong with area label (e.g. "대지 55.3평", "연면적 40.1평")
+  const exactPyRe =
+    /(?:대지|토지|연면적|전용(?:면적)?)\s*(?:약\s*)?\d+(?:,\d{3})*(?:\.\d+)?\s*평(?!\s*(?:[~-]|대|이상|미만))/g;
+  while ((m = exactPyRe.exec(text)) !== null) {
+    const before = text.slice(Math.max(0, m.index - 6), m.index);
+    if (/[~-]\s*$/.test(before)) continue;
+    addHit(m[0]);
+  }
+
+  // 3. Narrow "N0평대" or narrow "A~B평" vs card public band / hidden policy
+  const isHidden =
+    cardAreaContext?.areaMode === 'hidden' ||
+    /별도\s*문의/.test(String(cardAreaContext?.area || ''));
+  const cardSpan = resolveCardAreaBandSpanPy(cardAreaContext);
+
+  if (isHidden || (cardSpan !== null && cardSpan >= 50)) {
+    const pyDaeRe = /(?:대지|토지|연면적|전용(?:면적)?)?\s*(?:약\s*)?\d+(?:,\d{3})*\s*평대/g;
+    while ((m = pyDaeRe.exec(text)) !== null) {
+      addHit(m[0]);
+    }
+    const narrowRangeRe =
+      /(?:대지|토지|연면적|전용(?:면적)?)?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?)\s*[~-]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*평/g;
+    while ((m = narrowRangeRe.exec(text)) !== null) {
+      const a = parseFloat(m[1].replace(/,/g, ''));
+      const b = parseFloat(m[2].replace(/,/g, ''));
+      if (isHidden || (cardSpan !== null && Number.isFinite(a) && Number.isFinite(b) && Math.abs(b - a) < cardSpan)) {
+        addHit(m[0]);
+      }
+    }
+  }
+
+  return hits;
+}
+
 /**
  * Validates a list of 3 deal points against strict blind-guard rules.
  */
@@ -1314,9 +1434,33 @@ export function validateBlindPoints(
   const violations: BlindViolation[] = [];
   const trimmedPoints = points.map((pt) => (pt || '').trim());
 
+  const extraTenants = Array.from(
+    new Set(
+      (options?.extraBlockedTenants ?? [])
+        .map((t) => String(t || '').trim())
+        .filter((t) => t.length >= 2),
+    ),
+  );
+
   trimmedPoints.forEach((ptClean, idx) => {
     const pointViolations = checkSensitivePoint(ptClean, idx);
     violations.push(...pointViolations);
+
+    for (const tenant of extraTenants) {
+      const tenantRe = new RegExp(
+        `(?<![가-힣A-Za-z0-9])${escapeBlindRegExp(tenant)}(?:에서는|에서|과는|와는|이랑|하고|[은는이가을를의에와과랑도만])?(?![가-힣A-Za-z0-9])`,
+      );
+      const tm = ptClean.match(tenantRe);
+      if (tm && !violations.some((v) => v.pointIndex === idx && v.keyword === tm[0])) {
+        violations.push({
+          pointIndex: idx,
+          pointText: ptClean,
+          reason: `임차인 상호(${tenant})는 위치가 드러날 수 있어 일반 업종으로 적어 주세요.`,
+          keyword: tm[0],
+          severity: 'error',
+        });
+      }
+    }
   });
 
   const joinedText = trimmedPoints.join(' ');
