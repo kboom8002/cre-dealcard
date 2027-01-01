@@ -462,7 +462,7 @@ export function NewsletterPrimaryActionButton({
         </>
       ) : isPublished && previewLifecycle === "published_clean" && activeStep !== "send" ? (
         <>
-          <span>공유 준비</span>
+          <span>발송 화면 열기 →</span>
         </>
       ) : activeStep !== "send" ? (
         <>

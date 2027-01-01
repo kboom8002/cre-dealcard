@@ -1921,7 +1921,11 @@ export function WorkspaceShell({
                     data-save-state={saveState}
                     role="status"
                     aria-live="polite"
-                    className={`min-h-[32px] px-[6px] py-[4px] rounded-[6px] border text-[14px] font-bold whitespace-nowrap shrink-0 flex items-center ${saveTone}`}
+                    className={
+                      saveState === "error" || saveState === "conflict"
+                        ? `min-h-[32px] px-[6px] py-[4px] rounded-[6px] border text-sm font-bold whitespace-nowrap shrink-0 flex items-center ${saveTone}`
+                        : "min-h-[32px] px-1 py-1 text-sm font-semibold text-[#475569] whitespace-nowrap shrink-0 flex items-center"
+                    }
                   >
                     <span>{compactSaveText}</span>
                   </div>

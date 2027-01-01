@@ -457,6 +457,23 @@ export function InboxListColumn({
       )}
 
       {/* 1열 기본 3분할 탭: 등록 고객 · 익명 열람 · 전체 (INBOX-04) */}
+      {activeFilter === "todo" && (
+        <div
+          data-testid="inbox-todo-active-indicator"
+          className="rounded-[10px] border border-amber-200 bg-amber-50/80 px-3 py-1.5 flex items-center justify-between gap-2 text-sm"
+        >
+          <span className="font-bold text-amber-950 whitespace-nowrap">
+            승인 대기만 보는 중
+          </span>
+          <button
+            type="button"
+            onClick={() => onFilterChange("registered")}
+            className="min-h-[44px] px-2 text-sm font-bold text-[#1D4ED8] hover:underline cursor-pointer whitespace-nowrap"
+          >
+            전체 보기
+          </button>
+        </div>
+      )}
       <div
         role="tablist"
         aria-label="고객 소통 분류"
@@ -519,7 +536,7 @@ export function InboxListColumn({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="이름·매물 검색"
+            placeholder="이름·매물"
             className="min-h-[44px] w-full rounded-md border border-[#CBD5E1] hover:border-[#334155] bg-white pl-8 pr-2.5 py-1 text-sm font-medium text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/20 focus:outline-none transition-colors"
           />
         </div>
@@ -954,7 +971,7 @@ export function InboxListColumn({
               const metaNode =
                 queueItem || cleanCompany || trailingParts.length > 0 ? (
                   <>
-                    {queueItem && (
+                    {queueItem && queueItem.reasonBadge.trim() !== statusBadge.text.trim() && (
                       <span
                         data-testid={`inbox-action-reason-${item.id}`}
                         className={`inline-flex items-center rounded-[6px] px-1.5 py-0.5 text-sm font-bold mr-1 ${

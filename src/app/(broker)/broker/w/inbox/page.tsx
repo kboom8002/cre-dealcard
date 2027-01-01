@@ -3784,7 +3784,7 @@ function InboxWorkspaceInner({ initialThreads = [] }: InboxWorkspacePageProps) {
       ) : (
         <EditorHeaderActionButton
           testId="inbox-header-archive-btn"
-          label="목록에서 보관"
+          label="보관"
           title={`${activeThread.clientName} 목록에서 보관`}
           icon={<Archive className="h-4 w-4" aria-hidden="true" />}
           disabled={Boolean(busyAction)}

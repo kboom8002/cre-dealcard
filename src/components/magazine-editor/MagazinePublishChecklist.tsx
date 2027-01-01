@@ -86,7 +86,7 @@ export function MagazinePublishChecklist(props: PublishReadinessInput) {
     <div
       data-testid="magazine-publish-checklist"
       role="status"
-      className="rounded-xl border border-[#CBD5E1] bg-white px-4 py-3.5 text-[#0F172A] shadow-2xs flex flex-col items-stretch gap-3"
+      className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[#0F172A] shadow-2xs flex flex-col items-stretch gap-2.5"
     >
       <div className="flex items-start gap-2.5 min-w-0 w-full">
         <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />

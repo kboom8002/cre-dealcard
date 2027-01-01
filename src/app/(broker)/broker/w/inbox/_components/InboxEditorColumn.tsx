@@ -855,7 +855,7 @@ export function InboxEditorColumn({
 
                   {/* 2행: 요청 고객 + 매물명 (truncate 금지: s11) */}
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 min-w-0">
-                    <span className="text-[17px] sm:text-[18px] font-extrabold text-[#0F172A] whitespace-nowrap shrink-0">
+                    <span className="text-lg font-extrabold text-[#0F172A] whitespace-nowrap shrink-0">
                       {rawShortName} 님
                     </span>
                     {activeThread.clientCompany && (
@@ -868,7 +868,7 @@ export function InboxEditorColumn({
                     )}
                     <span
                       data-testid="inbox-pending-gate-target"
-                      className="text-[15px] sm:text-base font-bold text-[#334155] whitespace-normal break-keep leading-snug"
+                      className="text-base font-bold text-[#334155] whitespace-normal break-keep leading-snug"
                     >
                       {cleanPendingBuildingTitle || "매물 미연결"}
                     </span>
@@ -876,7 +876,7 @@ export function InboxEditorColumn({
 
                   {/* 3행: 고객 요청 원문 */}
                   <div className="rounded-[10px] bg-[#F8FAFC] border border-slate-200/80 px-3.5 py-2.5">
-                    <p className="text-sm sm:text-[15px] font-medium text-[#1E293B] leading-relaxed break-keep">
+                    <p className="text-[0.9375rem] font-medium text-[#1E293B] leading-relaxed break-keep">
                       {reqMsg}
                     </p>
                   </div>
@@ -1101,7 +1101,7 @@ export function InboxEditorColumn({
                   {/* 상단: 고객명·배지 + 정보 수정 */}
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      <h2 className="text-[19px] font-extrabold text-[#0F172A] tracking-[-0.015em] whitespace-nowrap shrink-0">
+                      <h2 className="text-lg font-extrabold text-[#0F172A] tracking-[-0.015em] whitespace-nowrap shrink-0">
                         {displayTitle}
                       </h2>
                       {activeThread.clientRole && !activeThread.id.startsWith("view_") && (
@@ -1156,7 +1156,7 @@ export function InboxEditorColumn({
                   {/* 중단: 관심 매물 및 이메일 */}
                   <div className="space-y-2">
                     {!isAnon && (
-                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[15px]">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-base">
                         <span className="text-sm font-semibold text-[#64748B] shrink-0">
                           {isNewsletterThread ? "열람 자료" : "관심 매물"}
                         </span>
@@ -2103,7 +2103,7 @@ export function InboxEditorColumn({
                     className="rounded-[14px] border border-slate-300/75 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.04)] px-4 sm:px-5 py-1.5"
                   >
                     <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 list-none select-none">
-                      <span className="text-[16px] font-extrabold text-[#0F172A]">보내기</span>
+                      <span className="text-base font-extrabold text-[#0F172A]">보내기</span>
                       <span className="text-sm font-semibold text-[#64748B]" aria-hidden="true">딜카드 · 제안서 · 뉴스 ▾</span>
                     </summary>
                     <div className="pt-3 pb-2">{outboundSectionCard}</div>
