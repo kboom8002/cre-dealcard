@@ -19,6 +19,11 @@ import { healCorruptedRegionLabel } from '@/domain/building/dealcard-publication
 import { type Card4Data } from '@/lib/deal-card/card4-schema';
 import { extractSellerContactFromMemo, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
 import { extractApplicableNoteRentFreeMonths } from '@/lib/rent-roll/rent-free-guard';
+import {
+  computeRentFreeAdjustedYieldPct,
+  hasStaleFinancialHighlight,
+  refreshStaleFinancialHighlights,
+} from '@/domain/building/mobile-im/highlight-number-parity';
 import { evaluateDealCardPublishContent } from '@/lib/deal-card/publish-content-gate';
 import { reconcileAreaAgainstLinkedIm } from '@/lib/deal-card/area-band-reconcile';
 import {
@@ -631,15 +636,71 @@ export async function POST(req: NextRequest) {
     : Array.isArray(body.axios_highlights)
       ? body.axios_highlights
       : null;
+  const rfDeductionSumForParity = safeRentRollWithAreas.reduce((acc: number, r: any) => {
+    const rent = Number(r?.monthlyRentManwon ?? r?.rent_manwon ?? 0);
+    const rfM = Number(r?.rentFreeMonthsPerYear ?? r?.rentFreeMonths ?? r?.rent_free_months ?? 0);
+    if (rent > 0 && rfM > 0 && rfM < 12) return acc + rent * rfM;
+    const noteMonths = extractApplicableNoteRentFreeMonths(
+      String(r?.note ?? ''),
+      String(r?.floor ?? ''),
+    );
+    if (rent > 0 && noteMonths > 0 && noteMonths < 12) return acc + rent * noteMonths;
+    return acc;
+  }, 0);
+  const liveFactsForHighlightParity = {
+    askingPriceManwon: priceNum > 0 ? priceNum : 0,
+    totalDepositManwon: effectiveDepositManwon > 0 ? effectiveDepositManwon : 0,
+    totalRentManwon: effectiveMonthlyRentManwon > 0 ? effectiveMonthlyRentManwon : 0,
+    calculatedYield:
+      priceNum > effectiveDepositManwon && effectiveMonthlyRentManwon > 0
+        ? ((effectiveMonthlyRentManwon * 12) / (priceNum - effectiveDepositManwon)) * 100
+        : 0,
+    gfaSqm: effectiveGfaSqm > 0 ? effectiveGfaSqm : undefined,
+    landAreaSqm: effectiveLandSqm > 0 ? effectiveLandSqm : undefined,
+    rentFreeAnnualDeductionManwon: rfDeductionSumForParity > 0 ? rfDeductionSumForParity : undefined,
+    rentFreeAdjustedYieldPct: computeRentFreeAdjustedYieldPct({
+      askingPriceManwon: priceNum,
+      totalDepositManwon: effectiveDepositManwon,
+      totalRentManwon: effectiveMonthlyRentManwon,
+      rentFreeAnnualDeductionManwon: rfDeductionSumForParity,
+    }),
+  };
+  const submittedAxiosObjects = Array.isArray(rawSubmittedAxios)
+    ? rawSubmittedAxios
+        .filter((h: any) => h && typeof h === 'object')
+        .map((h: any) => ({
+          headline: String(h.headline ?? ''),
+          brief: String(h.brief ?? ''),
+          ...(h.tone ? { tone: h.tone } : {}),
+        }))
+    : [];
+  const hasStaleSubmittedFinancial =
+    submittedAxiosObjects.length > 0 &&
+    hasStaleFinancialHighlight(submittedAxiosObjects, liveFactsForHighlightParity);
+
   const hasManualRichAxios =
+    !hasStaleSubmittedFinancial &&
     Array.isArray(rawSubmittedAxios) &&
     rawSubmittedAxios.some(
       (h: any) => h && typeof h === 'object' && typeof h.brief === 'string' && h.brief.trim().length >= 25,
     );
   const hasManualCustomInvestmentPoints =
-    (Array.isArray(body.investmentPoints) &&
+    !hasStaleSubmittedFinancial &&
+    ((Array.isArray(body.investmentPoints) &&
       body.investmentPoints.some((p: unknown) => typeof p === 'string' && /\s+—\s+/.test(p))) ||
-    (Array.isArray(parsedExtras?.investment_points) && parsedExtras.investment_points.length > 0);
+    (Array.isArray(parsedExtras?.investment_points) && parsedExtras.investment_points.length > 0));
+
+  if (hasStaleSubmittedFinancial && submittedAxiosObjects.length > 0) {
+    const refreshed = refreshStaleFinancialHighlights(
+      submittedAxiosObjects,
+      liveFactsForHighlightParity,
+    );
+    body.axiosHighlights = refreshed;
+    delete body.axios_highlights;
+    activeDefaultPoints = refreshed.slice(0, 3).map((pt) =>
+      pt.brief ? `${pt.headline} — ${pt.brief}` : pt.headline,
+    ) as [string, string, string];
+  }
 
   if (!isTestEnv && !hasManualRichAxios && !hasManualCustomInvestmentPoints) {
     try {

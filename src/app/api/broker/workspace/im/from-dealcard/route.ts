@@ -31,6 +31,10 @@ import { isUuid } from "@/lib/im-lite/quick-generate-store";
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import { consolidateRegisterFloorsForRentRoll } from "@/lib/rent-roll/ledger-floor-reconciler";
 import { parseFloorLeasesFromMemo } from "@/lib/rent-roll/memo-rent-roll-parser";
+import {
+  extractImMemoStructuredWithLlm,
+  reconcileImMemoLlmWithRegex,
+} from "@/lib/im-lite/llm-im-memo-extractor";
 import { summarizeRentRollContracts } from "@/lib/rent-roll/summarize-contracts";
 import { computeRentFreeAnnualDeductionFromRentRoll } from "@/domain/building/mobile-im/highlight-number-parity";
 import { generateImPointsWithSsotFallback } from "@/domain/building/mobile-im/im-points-generator";
@@ -191,13 +195,37 @@ export async function POST(req: NextRequest) {
   ]
     .map((s) => String(s || "").trim())
     .find(Boolean) || "";
-  const memoExtracted = memoText.trim() ? extractMemoExactAddressAndPrice(memoText) : {};
+  const regexMemoExtracted = memoText.trim() ? extractMemoExactAddressAndPrice(memoText) : {};
   const memoStructuredFacts = memoText.trim() ? extractMemoStructuredFacts(memoText) : {};
-  const memoLeases = parseFloorLeasesFromMemo(memoText);
-  const [{ data: brokerProfileRow }, { data: userProfileRow }] = await Promise.all([
+  const regexMemoLeases = parseFloorLeasesFromMemo(memoText);
+  const llmImMemoPromise =
+    memoText.trim().length >= 15
+      ? extractImMemoStructuredWithLlm(memoText)
+      : Promise.resolve(null);
+  const [{ data: brokerProfileRow }, { data: userProfileRow }, llmImMemo] = await Promise.all([
     supabase.from("broker_profiles").select("phone").eq("user_id", userId).maybeSingle(),
     supabase.from("profiles").select("phone").eq("id", userId).maybeSingle(),
+    llmImMemoPromise,
   ]);
+  const reconciledMemo = reconcileImMemoLlmWithRegex({
+    llm: llmImMemo,
+    regexExtracted: regexMemoExtracted,
+    regexLeases: regexMemoLeases,
+  });
+  const memoExtracted = {
+    ...regexMemoExtracted,
+    ...(reconciledMemo.totalLandAreaSqm ? { landAreaSqm: reconciledMemo.totalLandAreaSqm } : {}),
+    ...(reconciledMemo.gfaSqm ? { gfaSqm: reconciledMemo.gfaSqm } : {}),
+    ...(reconciledMemo.askingPriceManwon ? { askingPriceManwon: reconciledMemo.askingPriceManwon } : {}),
+    ...(reconciledMemo.floorsAbove ? { floorsAbove: reconciledMemo.floorsAbove } : {}),
+    ...(reconciledMemo.floorsBelow !== undefined ? { floorsBelow: reconciledMemo.floorsBelow } : {}),
+    ...(reconciledMemo.parkingCount ? { parkingCount: reconciledMemo.parkingCount } : {}),
+    ...(reconciledMemo.elevatorCount !== undefined ? { elevatorCount: reconciledMemo.elevatorCount } : {}),
+    ...(reconciledMemo.completionYear ? { completionYear: reconciledMemo.completionYear } : {}),
+    ...(reconciledMemo.zoning ? { zoning: reconciledMemo.zoning } : {}),
+    ...(reconciledMemo.buildingName ? { buildingName: reconciledMemo.buildingName } : {}),
+  };
+  const memoLeases = reconciledMemo.leases;
   const brokerPhones = [
     typeof brokerProfileRow?.phone === "string" ? brokerProfileRow.phone : null,
     typeof userProfileRow?.phone === "string" ? userProfileRow.phone : null,
@@ -741,7 +769,21 @@ export async function POST(req: NextRequest) {
   );
 
   const extraParcels: Array<Record<string, any>> = [];
-  if (resolvedAddressOut) {
+  if (reconciledMemo.parcels.length >= 2) {
+    for (const lp of reconciledMemo.parcels) {
+      const derivedSubPnu = resolvedPnuOut ? deriveSecondaryParcelPnu(resolvedPnuOut, lp.jibun) : "";
+      extraParcels.push({
+        jibun: lp.jibun,
+        ...(derivedSubPnu ? { pnu: derivedSubPnu } : {}),
+        landCategory: lp.landCategory || "대",
+        ...(lp.areaM2 && lp.areaM2 > 0 ? { areaM2: lp.areaM2, areaSqm: lp.areaM2 } : {}),
+        ...(lp.officialPricePerM2 && lp.officialPricePerM2 > 0
+          ? { officialPricePerM2: lp.officialPricePerM2 }
+          : {}),
+        source: "memo_llm_extracted",
+      });
+    }
+  } else if (resolvedAddressOut) {
     const primaryLotMatch = resolvedAddressOut.match(/([가-힣0-9]+(?:동(?:\d+가)?|읍|면|리|\d+가))\s+(산?\d+(?:-\d+)?)/);
     if (primaryLotMatch) {
       const dongPart = primaryLotMatch[1];

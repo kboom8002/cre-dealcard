@@ -74,7 +74,8 @@ export const RENT_ROLL_TEXT_SYSTEM_PROMPT = `당신은 상업용 부동산 렌�
 ## 공실 · 전세 · 무상임대 판별 (중요)
 - 입력에 "공실", "비어있음", "vacant" 이 **명시된** 호실만 is_vacant: true, lease_state: "공실"
 - "전세"(예: "4층 디자인스튜디오 전세 4.5억")는 **반드시** lease_state: "전세", is_vacant: false, deposit_manwon: 45000, rent_manwon: 0 으로 분류 (임대중으로 두지 말 것!)
-- "연 N개월 렌트프리" / "무상임대 N개월" 표기가 있으면 **반드시** rent_free_months: N (정수), note: "연 N개월 무상임대" 로 보존
+- "임대 여부 미확인", "임대 현황 미확인", "공실 여부 미확인", "입주 여부 미확인" 처럼 점유 상태 자체가 미확인인 호실은 **반드시** lease_state: "미확인", is_vacant: false, deposit_manwon: 0, rent_manwon: 0 으로 분류 (절대 "임대중"이나 "공실"로 덮어쓰지 말 것!)
+- "연 N개월 렌트프리" / "무상임대 N개월" / "첫해 N개월 렌트프리" / "2월 말까지 렌트프리" 표기가 있으면 **반드시** rent_free_months: N (정수)을 채우고, 반복 주기·종료일·일회성 여부를 note 에 원문 그대로 보존할 것 (예: "첫해 2개월 무상임대(2월 말까지)", "매년 1개월 무상임대")
 - 월세 0원/금액 미기재만으로 공실로 판단하지 말 것. 아래는 공실이 **아니다**:
   - 자가사용: "자가", "사옥", "직영", "본사", "오너" 표기 호실 → lease_state: "자가사용", is_vacant: false
   - 통합계약: "○○(통합계약)" 처럼 같은 임차인이 여러 호실/층을 하나의 계약으로 쓰고 금액은 대표 행에만 적힌 후행 호실 → is_vacant: false, lease_state: "임대중", 임차인 상호는 대표 행과 동일하게 tenant_name 에 기재, 통합계약 그룹명이 있으면 contract_group 에 기재
@@ -98,7 +99,7 @@ export const RENT_ROLL_TEXT_SYSTEM_PROMPT = `당신은 상업용 부동산 렌�
       "rent_manwon": 월세(만원),
       "mgmt_fee_manwon": 관리비(만원, 미기재 시 생략),
       "is_vacant": true/false,
-      "lease_state": "임대중" | "전세" | "공실" | "자가사용",
+      "lease_state": "임대중" | "전세" | "공실" | "자가사용" | "미확인",
       "area_sqm": 임대면적(㎡, 미기재 시 생략),
       "exclusive_area_sqm": 전용면적(㎡, 미기재 시 생략),
       "contract_group": "통합계약 그룹명 (미기재 시 생략)",
@@ -247,8 +248,8 @@ export async function parseRentRollTextWithServerPipeline(params: {
 
     const parsed = JSON.parse(jsonStr);
     const validated = ParseResultSchema.parse(parsed);
-    // ChatGPT P03 Audit F-04/F-05: LLM이 전세나 렌트프리 개월 수를 누락한 경우 원문 줄 대조로 결정론 보정
-    const rawClauses = trimmedText.split(/[\n/;]+/).map((c) => c.trim()).filter(Boolean);
+    // ChatGPT P03 Audit F-04/F-05 + Case B T2-04: 전세·미확인·렌트프리(반복/종료일 포함) 결정론 보정
+    const rawClauses = trimmedText.split(/[\n/;]+|(?<!\d)\.(?!\d)/).map((c) => c.trim()).filter(Boolean);
     const hydratedLeases = validated.floorLeases.map((row) => {
       const flNorm = String(row.floor || '').replace(/\s+/g, '').replace(/F$/i, '').toUpperCase();
       const matchedClause = rawClauses.find((c) => {
@@ -257,6 +258,13 @@ export async function parseRentRollTextWithServerPipeline(params: {
       });
       if (!matchedClause) return row;
       const next = { ...row };
+      if (/(?:임대\s*(?:현황|여부)\s*미확인|공실\s*여부\s*미확인|입주\s*여부\s*미확인)/.test(matchedClause)) {
+        next.lease_state = '미확인';
+        next.is_vacant = false;
+        next.deposit_manwon = next.deposit_manwon ?? 0;
+        next.rent_manwon = 0;
+        return next;
+      }
       if (/전세/.test(matchedClause) && (!next.rent_manwon || next.rent_manwon === 0)) {
         next.lease_state = '전세';
         next.is_vacant = false;
@@ -264,14 +272,18 @@ export async function parseRentRollTextWithServerPipeline(params: {
       }
       if (!next.rent_free_months) {
         const rfM = matchedClause.match(
-          /(?:렌트\s*프리|무상\s*임대)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월|(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/i,
+          /(?:(매년|연|첫해|입주\s*첫해)\s*)?(?:렌트\s*프리|무상\s*임대)\s*(?:(매년|연|첫해|입주\s*첫해)\s*)?(\d+(?:\.\d+)?)\s*개월|(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/i,
         );
         if (rfM) {
-          const rfVal = parseFloat(rfM[1] || rfM[2] || '0');
+          const rfVal = parseFloat(rfM[3] || rfM[4] || '0');
+          const recTok = (rfM[1] || rfM[2] || '').trim();
+          const recLabel = /첫해/.test(recTok) ? '첫해' : /매년|연/.test(recTok) ? '매년' : '';
+          const endDateM = matchedClause.match(/(\d{1,2}\s*월(?:\s*말|\s*\d{1,2}\s*일)?\s*까지)/);
           if (Number.isFinite(rfVal) && rfVal > 0 && rfVal <= 24) {
             next.rent_free_months = rfVal;
             if (!next.note || !/렌트\s*프리|무상\s*임대/.test(next.note)) {
-              next.note = [next.note, `연 ${rfVal}개월 무상임대(렌트프리)`].filter(Boolean).join(' · ');
+              const rfPhrase = `${recLabel ? `${recLabel} ` : ''}${rfVal}개월 무상임대(렌트프리)${endDateM ? ` (${endDateM[1]})` : ''}`;
+              next.note = [next.note, rfPhrase].filter(Boolean).join(' · ');
             }
           }
         }

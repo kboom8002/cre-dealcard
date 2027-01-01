@@ -825,3 +825,103 @@ export function refineHighlightTextWithLiveFacts<T extends ImHighlightTextShape>
     brief: applyFieldItems(highlight.brief || "", "brief"),
   };
 }
+
+const STALE_PENDING_RENT_RE =
+  /월\s*임대료\s*0\s*원|임대료\s*0\s*원|산출\s*대기|임대\s*수익\s*미적용/;
+
+function formatManwonKoBrief(manwon: number): string {
+  const m = Math.round(manwon);
+  if (m <= 0) return "0원";
+  if (m >= 10_000) {
+    const eok = Math.floor(m / 10_000);
+    const rem = m % 10_000;
+    return rem > 0
+      ? `${eok.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+      : `${eok.toLocaleString("ko-KR")}억 원`;
+  }
+  return `${m.toLocaleString("ko-KR")}만 원`;
+}
+
+/**
+ * True when live rent-roll facts have positive monthly rent, yet a highlight still claims
+ * `월 임대료 0원` / `산출 대기` / `임대 수익 미적용` OR carries stale financial numbers (ChatGPT T2-01).
+ */
+export function hasStaleFinancialHighlight(
+  highlights: ReadonlyArray<ImHighlightTextShape> | null | undefined,
+  facts: LiveImNumericFacts,
+): boolean {
+  if (!Array.isArray(highlights) || highlights.length === 0) return false;
+  if (!(facts.totalRentManwon > 0)) return false;
+  for (const h of highlights) {
+    const joined = `${h.headline || ""} ${h.brief || ""}`;
+    if (STALE_PENDING_RENT_RE.test(joined)) return true;
+    const scan = detectStaleHighlightNumbers(h, facts);
+    if (
+      scan.unresolvedStale &&
+      scan.items.some(
+        (it) =>
+          it.kind === "total_rent" ||
+          it.kind === "current_yield" ||
+          it.kind === "rent_free_yield" ||
+          it.kind === "gross_yield",
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Deterministically refreshes stale financial highlights (`월 임대료 0원`, `산출 대기`,
+ * outdated rent/yield numbers) using live ledger facts (ChatGPT T2-01).
+ */
+export function refreshStaleFinancialHighlights<T extends ImHighlightTextShape>(
+  highlights: readonly T[],
+  facts: LiveImNumericFacts,
+): T[] {
+  if (!Array.isArray(highlights) || highlights.length === 0 || !(facts.totalRentManwon > 0)) {
+    return [...highlights];
+  }
+  const depTxt = formatManwonKoBrief(facts.totalDepositManwon || 0);
+  const rentTxt = formatManwonKoBrief(facts.totalRentManwon);
+  const netInvMan = Math.max(0, (facts.askingPriceManwon || 0) - (facts.totalDepositManwon || 0));
+  const netInvTxt = netInvMan > 0 ? formatManwonKoBrief(netInvMan) : "";
+  const yieldVal =
+    facts.calculatedYield > 0
+      ? facts.calculatedYield
+      : netInvMan > 0
+        ? ((facts.totalRentManwon * 12) / netInvMan) * 100
+        : 0;
+  const rfDed = Number(facts.rentFreeAnnualDeductionManwon ?? 0);
+  const rfYield =
+    facts.rentFreeAdjustedYieldPct && facts.rentFreeAdjustedYieldPct > 0
+      ? facts.rentFreeAdjustedYieldPct
+      : computeRentFreeAdjustedYieldPct(facts);
+
+  return highlights.map((h) => {
+    const joined = `${h.headline || ""} ${h.brief || ""}`;
+    if (STALE_PENDING_RENT_RE.test(joined)) {
+      const nextHeadline = `보증금 ${depTxt} · 월 임대료 ${rentTxt}`;
+      const rfClause =
+        rfDed > 0 && rfYield > 0
+          ? `, 연간 렌트프리 ${formatManwonKoBrief(rfDed)} 반영 시 ${rfYield.toFixed(2)}%`
+          : "";
+      const nextBrief =
+        netInvTxt && yieldVal > 0
+          ? `보증금 차감 매입가 ${netInvTxt} 기준 실투자 수익률 ${yieldVal.toFixed(2)}%${rfClause}입니다.`
+          : `임대차 명부 기준 계약 월세 합계 ${rentTxt} 조건입니다.`;
+      return {
+        ...h,
+        staleAcknowledgement: undefined,
+        headline: nextHeadline,
+        brief: nextBrief,
+      };
+    }
+    const scan = detectStaleHighlightNumbers(h, facts);
+    if (scan.unresolvedStale) {
+      return refineHighlightTextWithLiveFacts(h, facts);
+    }
+    return h;
+  });
+}

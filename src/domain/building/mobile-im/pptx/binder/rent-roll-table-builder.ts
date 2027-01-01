@@ -354,7 +354,11 @@ export function bindRentRollTable(
         l.managementFeeManwon ??
         l.maintenanceManwon;
       const isJeonseRow = l.status === 'jeonse' || l.lease_state === '전세';
-      const isUnconfirmedRow = l.status === 'unconfirmed' || l.lease_state === '미확인';
+      const isUnconfirmedRow =
+        l.status === 'unconfirmed' ||
+        /미확인/.test(String(l.lease_state ?? '')) ||
+        /미확인/.test(String(l.tenant_name ?? l.tenantName ?? l.tenant ?? '')) ||
+        /임대\s*(?:여부|현황)\s*미확인/.test(String(l.note ?? l.memo ?? ''));
       // 공실·자가사용 행의 0원, 또는 임대중이나 보증금·월임대료·관리비가 전부 0(미기재 기본값)인 행은 확정 0원 계약이 아니므로 '-' (0 날조 표기 방지)
       const hasAnyPositiveAmount =
         isFinitePos(rawDep) || isFinitePos(rawRent) || isFinitePos(rawMgmt);
@@ -423,8 +427,10 @@ export function bindRentRollTable(
       return isBasicPreset
         ? [
             floor,
-            basicParty.tenant,
-            (!basicParty.isVacant && basicParty.use === '-' && rawGroupStr(l) && USE_CATEGORY_GROUP_RE.test(rawGroupStr(l).replace(/\s+/g, '')) && !/^\(통합계약|단독|개별|없음|해당없음|-/.test(rawGroupStr(l))) ? rawGroupStr(l) : basicParty.use,
+            isUnconfirmedRow ? '미확인' : basicParty.tenant,
+            isUnconfirmedRow
+              ? '-'
+              : (!basicParty.isVacant && basicParty.use === '-' && rawGroupStr(l) && USE_CATEGORY_GROUP_RE.test(rawGroupStr(l).replace(/\s+/g, '')) && !/^\(통합계약|단독|개별|없음|해당없음|-/.test(rawGroupStr(l))) ? rawGroupStr(l) : basicParty.use,
             areaSqmStr,
             excSqmStr,
             depositCell,
@@ -432,9 +438,9 @@ export function bindRentRollTable(
             mgmtCell,
             totalMonth,
             expiry,
-            ...(hasNoteCol ? [leaseNotes[rowIdx] || '-'] : []),
+            ...(hasNoteCol ? [isUnconfirmedRow ? '임대 현황 미확인' : (leaseNotes[rowIdx] || '-')] : []),
             ]
-            : [floor, tenant, areaPyeong, depositCell, rentCell, mgmtCell, expiry];
+            : [floor, isUnconfirmedRow ? '미확인' : tenant, areaPyeong, depositCell, rentCell, mgmtCell, expiry];
     });
     result['rentRoll'].tableHead = rrHeaders;
     result['rentRoll'].tableRows = rrRows;

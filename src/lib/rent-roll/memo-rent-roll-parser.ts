@@ -176,6 +176,15 @@ function inferMemoTenantAndUse(rawMiddle?: string | null): {
   if (/^(?:전세|월세|보증금|무상\s*임대|렌트\s*프리|임대|임대중|입주|공실|자가사용|미확인)$/.test(cleaned.replace(/\s+/g, ''))) {
     return { use: /전세/.test(cleaned) ? '전세' : '임대 중', ...areaFields };
   }
+  // Claude T2-02: Never allow sentence-leaking building specs or asking prices inside tenantName
+  if (/(?:준공|매매가|매각가|주차\s*\d|지상\s*\d+\s*층|지하\s*\d+\s*층|\d+\s*억\s*\d*천?)/.test(cleaned)) {
+    const tailBrand = cleaned.split(/[.\n]+/).pop()?.trim() || '';
+    const strippedTail = tailBrand.replace(/^(?:지하\s*\d+층?|B\d+F?|\d+층|\d+F)\s+/i, '').trim();
+    if (!strippedTail || /(?:준공|매매가|주차\s*\d|지상\s*\d+\s*층|\d+\s*억)/.test(strippedTail)) {
+      return { use: '임대 중', ...areaFields };
+    }
+    return inferMemoTenantAndUse(strippedTail);
+  }
   const tenantName = cleaned.slice(0, 40);
   if (/(?:스타벅스|투썸|이디야|메가커피|컴포즈|카페|커피|베이커리)/.test(cleaned)) {
     return { tenantName, use: '카페', ...areaFields };
@@ -244,6 +253,16 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
       const ch = line[i];
       if (ch === '(') depth++;
       if (ch === ')' && depth > 0) depth--;
+      if (depth === 0 && ch === '.') {
+        const prev = i > 0 ? line[i - 1] : '';
+        const next = i + 1 < line.length ? line[i + 1] : '';
+        const isDecimal = /\d/.test(prev) && /\d/.test(next);
+        if (!isDecimal) {
+          if (buf.trim()) clauses.push(buf.trim());
+          buf = '';
+          continue;
+        }
+      }
       if (depth === 0 && ch === ';') {
         if (buf.trim()) clauses.push(buf.trim());
         buf = '';
@@ -279,22 +298,22 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
   let rowSeq = 1;
 
   const FLOOR_TOKEN =
-    '(?:지하\\s*\\d+(?:\\s*~\\s*\\d+)?(?:층|F)?|지하(?:층)?(?:은|는|에)?|B\\d+(?:\\s*~\\s*B?\\d+)?(?:층|F)?|\\d+(?:\\s*~\\s*\\d+)?(?:층|F))';
+    '(?<!지상\\s*|총\\s*)(?:지하\\s*\\d+(?:\\s*~\\s*\\d+)?(?:층|F)?|지하(?:층)?(?:은|는|에)?|B\\d+(?:\\s*~\\s*B?\\d+)?(?:층|F)?|\\d+(?:\\s*~\\s*\\d+)?(?:층|F))';
   // Pattern 1: Floor-scoped monthly lease (with optional tenant/use between floor and 보증금/월세)
   // e.g. "1층 투썸플레이스 보증금 2억 월세 750만", "B1 보증금 5천/월 380"
   const floorMonthlyRe = new RegExp(
-    `(${FLOOR_TOKEN})\\s+(?:([^/;,:\\n]{1,36}?)\\s+)?(?:보증금|임대보증금|보)\\s*(${AMOUNT_TOKEN})\\s*(?:[,/·\\s]+)(?:월\\s*임대료|월세|월)\\s*(${RENT_AMOUNT_TOKEN})`,
+    `(${FLOOR_TOKEN})\\s+(?:([^/;,.\\:\\n]{1,28}?)\\s+)?(?:보증금|임대보증금|보)\\s*(${AMOUNT_TOKEN})\\s*(?:[,/·\\s]+)(?:월\\s*임대료|월세|월)\\s*(${RENT_AMOUNT_TOKEN})`,
     'i',
   );
   // Pattern 1b: Floor-scoped monthly rent without inline deposit (e.g. "1층 월 800만원 RF 1개월")
   const floorRentOnlyRe = new RegExp(
-    `(${FLOOR_TOKEN})\\s+(?:([^/;,:\\n]{1,36}?)\\s+)?(?:월\\s*임대료|월세|월)\\s*(${AMOUNT_TOKEN})`,
+    `(${FLOOR_TOKEN})\\s+(?:([^/;,.\\:\\n]{1,28}?)\\s+)?(?:월\\s*임대료|월세|월)\\s*(${AMOUNT_TOKEN})`,
     'i',
   );
   // Pattern 2: Floor-scoped jeonse (with optional tenant/use)
   // e.g. "4~5층 전세 7억", "지하는 소리울합주실에서 전세 8천만원"
   const floorJeonseRe = new RegExp(
-    `(${FLOOR_TOKEN})\\s+(?:([^/;,:\\n]{1,36}?)\\s+)?전세(?:보증금|금)?\\s*(${AMOUNT_TOKEN})`,
+    `(${FLOOR_TOKEN})\\s+(?:([^/;,.\\:\\n]{1,28}?)\\s+)?전세(?:보증금|금)?\\s*(${AMOUNT_TOKEN})`,
     'i',
   );
   // Pattern 3: Floor-scoped explicit vacancy (e.g. "1층(38평) 공실", "5층 공실(입점 협의 중)", "B1 공실")
@@ -306,8 +325,12 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
     /((?:지하\s*|B)\d+(?:\s*~\s*(?:지하\s*|B)?\d+)?층?|\d+(?:\s*~\s*\d+)?(?:층|F))(?=[\s(/,;·:]|$)[^/;\n]{0,60}?(?:자가\s*사용|건물주\s*(?:직영|사용|사옥)|직영\s*(?:사무실|매장|사옥|운영|사용)|사옥\s*(?:사용|직영|입주)|즉시\s*입주|잔금\s*시\s*(?:명도|인도)(?:\s*(?:협의|완료|가능))?|명도\s*(?:협의\s*)?(?:완료|가능|협의)|공실\s*인도)/i;
 
   for (const clause of clauses) {
+    // Reject building-scale clauses with no floor-level lease prefix ("지상5층 2009년 준공 주차 12대")
+    if (/^(?:지하\s*\d+\s*~\s*)?지상\s*\d+\s*층/.test(clause) && !/(?:보증금|월세|전세|공실|미확인)/.test(clause)) {
+      continue;
+    }
     const fm = clause.match(floorMonthlyRe);
-    if (fm) {
+    if (fm && !/(?:준공|매매가|매각가|주차\s*\d|지상\s*\d+\s*층)/.test(String(fm[2] || ''))) {
       const floor = normalizeMemoFloorLabel(fm[1]);
       const { tenantName, use, areaPyeong, areaSqm } = inferMemoTenantAndUse(fm[2]);
       const depMan = parseKoreanAmountToManwon(fm[3]);

@@ -1046,8 +1046,11 @@ export function buildA23YieldFormula(input: ArchetypeInput): ArchetypeOutput {
       landAreaSqm > 0
         ? landAreaSqm
         : Number(
-            d.ssot?.land_area_sqm ??
+            d.land_area_sqm ??
+              d.overviewLandAreaSqm ??
+              d.ssot?.land_area_sqm ??
               d.ssot?.plat_area_sqm ??
+              d.body?.ssot_summary?.land_area_sqm ??
               d.building?.land_area_sqm ??
               d.building?.plat_area_sqm ??
               0,

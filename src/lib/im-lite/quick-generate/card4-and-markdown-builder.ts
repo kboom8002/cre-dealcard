@@ -948,13 +948,13 @@ export function buildSsotSummaryAndPptxSections(params: {
       ? '확인 중'
       : effectiveFloorsBelow > 0
         ? `지하 ${effectiveFloorsBelow}층 / 지상 ${effectiveFloorsAbove}층`
-        : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
+        : `지상 ${effectiveFloorsAbove}층`;
   const buildingScaleCompsDisplay =
     effectiveFloorsAbove <= 0 && effectiveFloorsBelow <= 0
       ? '확인 중'
       : effectiveFloorsBelow > 0
         ? `지상 ${effectiveFloorsAbove}층 / 지하 ${effectiveFloorsBelow}층`
-        : `지상 ${effectiveFloorsAbove}층 (지하 없음)`;
+        : `지상 ${effectiveFloorsAbove}층`;
 
   const pptxSections: Array<{ section_type: string; title: string; markdown: string }> = [
     {

@@ -142,7 +142,7 @@ export function buildBasicImDocument(
       return '확인 중';
     }
     if (above <= 0 && below > 0) return `지하 ${below}층`;
-    return below > 0 ? `지상 ${above}층 / 지하 ${below}층` : `지상 ${above}층 (지하 없음)`;
+    return below > 0 ? `지상 ${above}층 / 지하 ${below}층` : `지상 ${above}층`;
   };
 
   const hasRentIncome = facts.rent.monthlyRentTotalManwon > 0 && facts.valuation.grossYieldPct > 0;

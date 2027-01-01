@@ -246,6 +246,13 @@ export function resolveDevHoldMonthlyRentManwon(devSpec: Record<string, any> | n
  */
 export function normalizeLeaseOccupancyFields<T extends Record<string, any>>(lease: T): T {
   if (!lease || typeof lease !== 'object') return lease;
+  if (isUnconfirmedLeaseRow(lease)) {
+    return {
+      ...lease,
+      lease_state: '미확인',
+      is_vacant: false,
+    } as T;
+  }
   const occupancy = resolveLeaseOccupancy(lease);
   const out: Record<string, any> = { ...lease };
   if (occupancy === '공실') out.is_vacant = true;

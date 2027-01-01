@@ -1,0 +1,404 @@
+/**
+ * @file llm-im-memo-extractor.ts
+ * @description Case B Axis ①-B (T2) — Strict JSON LLM Primary Extractor for `from-dealcard`.
+ *
+ * Parses multi-parcel land areas, physical specs (preserving `null` when unconfirmed),
+ * and full floor-by-floor leases (including `미확인`, `전세`, `공실`, `자가사용`, rent-free
+ * recurrence & end dates) in a single isolated `callLLM` call, while keeping regex extractors
+ * strictly as deterministic verifier / fallback.
+ */
+import { z } from 'zod';
+import { callLLM } from '@/ai/llm-client';
+import { getModel } from '@/ai/model-selector';
+import type { ParsedMemoLeaseSummary } from '@/lib/rent-roll/memo-rent-roll-parser';
+import type { RentRollRowItem, RentRollStatus } from '@/lib/rent-roll/tsv-parser';
+import type { extractMemoExactAddressAndPrice } from '@/lib/deal-card/memo-pairing';
+
+export const LlmImParcelSchema = z.object({
+  jibun: z.string().trim().min(1).max(60),
+  areaSqm: z
+    .number()
+    .positive()
+    .nullish()
+    .transform((v) => (v && v > 0 ? Math.round(v * 100) / 100 : null)),
+  landCategory: z
+    .string()
+    .trim()
+    .max(20)
+    .nullish()
+    .transform((v) => v?.trim() || null),
+  officialPricePerM2: z
+    .number()
+    .positive()
+    .nullish()
+    .transform((v) => (v && v > 0 ? Math.round(v) : null)),
+});
+
+export const LlmImFloorLeaseSchema = z.object({
+  floor: z.string().trim().min(1).max(20),
+  tenant_name: z
+    .string()
+    .trim()
+    .max(60)
+    .nullish()
+    .transform((v) => v?.trim() || undefined),
+  tenant_type: z
+    .string()
+    .trim()
+    .max(40)
+    .nullish()
+    .transform((v) => v?.trim() || undefined),
+  area_sqm: z
+    .number()
+    .positive()
+    .nullish()
+    .transform((v) => (v && v > 0 ? Math.round(v * 100) / 100 : undefined)),
+  deposit_manwon: z
+    .number()
+    .min(0)
+    .nullish()
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)),
+  rent_manwon: z
+    .number()
+    .min(0)
+    .nullish()
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0)),
+  lease_state: z.enum(['임대중', '전세', '공실', '자가사용', '미확인']),
+  is_vacant: z
+    .boolean()
+    .nullish()
+    .transform((v) => Boolean(v)),
+  rent_free_months: z
+    .number()
+    .min(0)
+    .max(24)
+    .nullish()
+    .transform((v) => (typeof v === 'number' && v > 0 ? v : undefined)),
+  rent_free_recurrence: z.enum(['annual', 'first_year', 'one_time', 'unspecified']).nullish(),
+  rent_free_end_date: z
+    .string()
+    .trim()
+    .max(40)
+    .nullish()
+    .transform((v) => v?.trim() || undefined),
+  expiry: z
+    .string()
+    .trim()
+    .max(40)
+    .nullish()
+    .transform((v) => v?.trim() || undefined),
+  note: z
+    .string()
+    .trim()
+    .max(120)
+    .nullish()
+    .transform((v) => v?.trim() || undefined),
+});
+
+export const LlmImMemoExtractionSchema = z.object({
+  parcels: z.array(LlmImParcelSchema).max(12).default([]),
+  totalLandAreaSqm: z
+    .number()
+    .positive()
+    .nullish()
+    .transform((v) => (v && v > 0 ? Math.round(v * 100) / 100 : null)),
+  totalGfaSqm: z
+    .number()
+    .positive()
+    .nullish()
+    .transform((v) => (v && v > 0 ? Math.round(v * 100) / 100 : null)),
+  askingPriceManwon: z
+    .number()
+    .positive()
+    .nullish()
+    .transform((v) => (v && v > 0 ? Math.round(v) : null)),
+  floorsAbove: z
+    .number()
+    .int()
+    .positive()
+    .max(120)
+    .nullish()
+    .transform((v) => (v && v > 0 ? v : null)),
+  floorsBelow: z
+    .number()
+    .int()
+    .min(0)
+    .max(20)
+    .nullish()
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)),
+  parkingCount: z
+    .number()
+    .int()
+    .positive()
+    .max(500)
+    .nullish()
+    .transform((v) => (v && v > 0 ? v : null)),
+  elevatorCount: z
+    .number()
+    .int()
+    .min(0)
+    .max(30)
+    .nullish()
+    .transform((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)),
+  completionYear: z
+    .number()
+    .int()
+    .min(1950)
+    .max(2035)
+    .nullish()
+    .transform((v) => (v && v >= 1950 ? v : null)),
+  zoning: z
+    .string()
+    .trim()
+    .max(40)
+    .nullish()
+    .transform((v) => v?.trim() || null),
+  buildingName: z
+    .string()
+    .trim()
+    .max(60)
+    .nullish()
+    .transform((v) => v?.trim() || null),
+  floorLeases: z.array(LlmImFloorLeaseSchema).max(40).default([]),
+});
+
+export type LlmImMemoExtraction = z.infer<typeof LlmImMemoExtractionSchema>;
+
+const IM_MEMO_SYSTEM_PROMPT = [
+  '당신은 한국 상업용 부동산 중개 메모를 제안서(IM) 원장 JSON으로 구조화하는 전문 파서입니다.',
+  '반드시 순수 JSON 객체 하나만 출력하십시오. 설명·마크다운 금지.',
+  '스키마:',
+  '{"parcels":[{"jibun":"동교동 987-81","areaSqm":150.31,"landCategory":"대","officialPricePerM2":null}],"totalLandAreaSqm":null,"totalGfaSqm":null,"askingPriceManwon":null,"floorsAbove":null,"floorsBelow":null,"parkingCount":null,"elevatorCount":null,"completionYear":null,"zoning":null,"buildingName":null,"floorLeases":[{"floor":"1F","tenant_name":"카페모모","tenant_type":"카페","area_sqm":64.2,"deposit_manwon":10000,"rent_manwon":800,"lease_state":"임대중","is_vacant":false,"rent_free_months":null,"rent_free_recurrence":null,"rent_free_end_date":null,"expiry":null,"note":null}]}',
+  '규칙:',
+  '1) 다필지: 각 필지의 개별 areaSqm을 절대 합계로 덮어쓰지 말고 필지별로 분리 보존할 것. 합계는 totalLandAreaSqm에 별도 기재.',
+  '2) 미확인 값 보호: 지상 총 층수·지하층 유무·주차·승강기·준공연도 등이 미확인이거나 미기재면 반드시 null로 둘 것 (0으로 채우지 말 것!).',
+  '3) 임대차 행: floor는 "B1", "1F", "2F", "2F~3F" 형식. tenant_name에서 평수("81평")와 한국어 조사("이/가/은/는/에게/에서/과는")를 반드시 제거할 것.',
+  '4) 점유 상태(lease_state):',
+  '   - "임대중": 월세 계약 중',
+  '   - "전세": 전세 보증금 계약 (rent_manwon: 0, is_vacant: false)',
+  '   - "공실": 명시적 공실만 (is_vacant: true)',
+  '   - "자가사용": 자가/사옥/직영',
+  '   - "미확인": "임대 여부 미확인", "임대 현황 미확인", "공실 여부 미확인"인 경우 반드시 "미확인" (is_vacant: false, deposit_manwon: 0, rent_manwon: 0)',
+  '5) 금액 단위는 만원(1억=10000). 면적이 평이면 ×3.305785로 ㎡ 환산해 소수 둘째 자리까지 기재.',
+  '6) 렌트프리: rent_free_months(개월), rent_free_recurrence("annual"|"first_year"|"one_time"|"unspecified"), rent_free_end_date("2월 말까지" 등 원문).',
+  '7) "2009년 준공", "주차 3대", "매매가 80억" 같은 건물 전체 정보는 절대 임대차 행 tenant_name/floor에 섞지 말 것.',
+].join('\n');
+
+export async function extractImMemoStructuredWithLlm(
+  memoText: string,
+): Promise<LlmImMemoExtraction | null> {
+  const source = String(memoText || '').trim();
+  if (source.length < 15) return null;
+  if (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true') return null;
+
+  try {
+    const llmRes = await callLLM(
+      {
+        systemPrompt: IM_MEMO_SYSTEM_PROMPT,
+        userPrompt: source.slice(0, 3500),
+        model: getModel('sol'),
+        reasoningEffort: 'low',
+        temperature: 0,
+        maxTokens: 1800,
+        responseFormat: 'json_object',
+      },
+      { allowMock: false, timeoutMs: 12_000 },
+    );
+    if ((llmRes as { isMock?: boolean }).isMock) return null;
+    const rawContent = typeof llmRes.content === 'string' ? llmRes.content.trim() : '';
+    if (!rawContent) return null;
+    const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    const parsedJson = JSON.parse(jsonMatch[0]) as unknown;
+    const parsed = LlmImMemoExtractionSchema.safeParse(parsedJson);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface ReconciledImMemoExtraction {
+  parcels: Array<{
+    jibun: string;
+    areaM2?: number;
+    landCategory?: string;
+    officialPricePerM2?: number;
+  }>;
+  totalLandAreaSqm?: number;
+  gfaSqm?: number;
+  askingPriceManwon?: number;
+  floorsAbove?: number;
+  floorsBelow?: number;
+  parkingCount?: number;
+  elevatorCount?: number;
+  completionYear?: number;
+  zoning?: string;
+  buildingName?: string;
+  leases: ParsedMemoLeaseSummary;
+}
+
+function mapLeaseStateToStatus(
+  state: z.infer<typeof LlmImFloorLeaseSchema>['lease_state'],
+): RentRollStatus {
+  if (state === '공실') return 'vacant';
+  if (state === '전세') return 'jeonse';
+  if (state === '자가사용') return 'owner';
+  if (state === '미확인') return 'unconfirmed';
+  return 'occupied';
+}
+
+function normalizeFloorKey(fl: string): string {
+  return String(fl || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '')
+    .replace(/^지하(\d+)층?$/, 'B$1')
+    .replace(/층$/, 'F');
+}
+
+/**
+ * Pure deterministic reconciler for `from-dealcard`:
+ * LLM Strict JSON is primary when present; regex parser verifies missing floors & serves as fallback.
+ */
+export function reconcileImMemoLlmWithRegex(params: {
+  llm: LlmImMemoExtraction | null;
+  regexExtracted: ReturnType<typeof extractMemoExactAddressAndPrice>;
+  regexLeases: ParsedMemoLeaseSummary;
+}): ReconciledImMemoExtraction {
+  const { llm, regexExtracted, regexLeases } = params;
+
+  if (!llm) {
+    return {
+      parcels: [],
+      totalLandAreaSqm: regexExtracted.landAreaSqm,
+      gfaSqm: regexExtracted.gfaSqm,
+      askingPriceManwon: regexExtracted.askingPriceManwon,
+      zoning: regexExtracted.zoning,
+      buildingName: regexExtracted.buildingName,
+      leases: regexLeases,
+    };
+  }
+
+  // 1) Parcels — keep individual areaM2 strictly separate from totalLandAreaSqm
+  const parcels = llm.parcels
+    .filter((p) => p.jibun.trim().length > 0)
+    .map((p) => ({
+      jibun: p.jibun.trim(),
+      ...(p.areaSqm && p.areaSqm > 0 ? { areaM2: p.areaSqm } : {}),
+      ...(p.landCategory ? { landCategory: p.landCategory } : {}),
+      ...(p.officialPricePerM2 && p.officialPricePerM2 > 0
+        ? { officialPricePerM2: p.officialPricePerM2 }
+        : {}),
+    }));
+
+  const parcelAreaSum =
+    parcels.length >= 2 && parcels.every((p) => typeof p.areaM2 === 'number' && p.areaM2 > 0)
+      ? Math.round(parcels.reduce((acc, p) => acc + (p.areaM2 || 0), 0) * 100) / 100
+      : undefined;
+
+  const totalLandAreaSqm =
+    llm.totalLandAreaSqm && llm.totalLandAreaSqm > 0
+      ? llm.totalLandAreaSqm
+      : parcelAreaSum ?? regexExtracted.landAreaSqm;
+
+  // 2) Floor leases — LLM primary + append any explicit regex-caught floor missed by LLM
+  const convertedLlmRows: RentRollRowItem[] = llm.floorLeases.map((r, idx) => {
+    const status = mapLeaseStateToStatus(r.lease_state);
+    const rfNote =
+      r.rent_free_months && r.rent_free_months > 0
+        ? `${
+            r.rent_free_recurrence === 'first_year'
+              ? '첫해 '
+              : r.rent_free_recurrence === 'annual'
+                ? '매년 '
+                : ''
+          }렌트프리 ${r.rent_free_months}개월${r.rent_free_end_date ? ` (${r.rent_free_end_date})` : ''}`
+        : undefined;
+    const combinedNote =
+      [r.note, rfNote && !r.note?.includes('렌트프리') ? rfNote : undefined]
+        .filter(Boolean)
+        .join(' · ') || undefined;
+    const cleanUse =
+      status === 'unconfirmed'
+        ? ''
+        : status === 'vacant'
+          ? '공실'
+          : (r.tenant_type || r.tenant_name || (status === 'jeonse' ? '전세' : '임대 중')).trim();
+    const cleanTenant =
+      status === 'unconfirmed'
+        ? undefined
+        : status === 'vacant'
+          ? undefined
+          : r.tenant_name?.trim() || undefined;
+    return {
+      id: `llm-memo-lease-${idx + 1}`,
+      floor: normalizeFloorKey(r.floor),
+      unit: '',
+      use: cleanUse,
+      ...(cleanTenant ? { tenantName: cleanTenant } : {}),
+      ...(r.area_sqm && r.area_sqm > 0 ? { areaSqm: r.area_sqm } : {}),
+      depositManwon: status === 'unconfirmed' ? 0 : r.deposit_manwon,
+      monthlyRentManwon:
+        status === 'unconfirmed' || status === 'jeonse' || status === 'vacant' ? 0 : r.rent_manwon,
+      maintenanceManwon: 0,
+      leaseExpiry: r.expiry || '',
+      status,
+      ...(r.rent_free_months && r.rent_free_months > 0 ? { rentFreeMonths: r.rent_free_months } : {}),
+      ...(combinedNote ? { note: combinedNote } : {}),
+    };
+  });
+
+  let mergedRows: RentRollRowItem[] = convertedLlmRows;
+  if (convertedLlmRows.length === 0) {
+    mergedRows = regexLeases.rows;
+  } else {
+    const seenFloors = new Set(convertedLlmRows.map((r) => normalizeFloorKey(r.floor)));
+    for (const rxRow of regexLeases.rows) {
+      const key = normalizeFloorKey(rxRow.floor);
+      if (key && !seenFloors.has(key)) {
+        seenFloors.add(key);
+        mergedRows.push(rxRow);
+      }
+    }
+  }
+
+  let totalDepositManwon = 0;
+  let totalMonthlyRentManwon = 0;
+  let hasJeonse = false;
+  let maxRfMonths = 0;
+  for (const r of mergedRows) {
+    if (r.status === 'unconfirmed' || r.status === 'vacant') continue;
+    if (r.status === 'jeonse') {
+      hasJeonse = true;
+      totalDepositManwon += Number(r.depositManwon) || 0;
+      continue;
+    }
+    totalDepositManwon += Number(r.depositManwon) || 0;
+    totalMonthlyRentManwon += Number(r.monthlyRentManwon) || 0;
+    if (typeof r.rentFreeMonths === 'number' && r.rentFreeMonths > maxRfMonths) {
+      maxRfMonths = r.rentFreeMonths;
+    }
+  }
+
+  return {
+    parcels,
+    totalLandAreaSqm,
+    gfaSqm: llm.totalGfaSqm ?? regexExtracted.gfaSqm,
+    askingPriceManwon: llm.askingPriceManwon ?? regexExtracted.askingPriceManwon,
+    floorsAbove: llm.floorsAbove ?? undefined,
+    floorsBelow: llm.floorsBelow ?? undefined,
+    parkingCount: llm.parkingCount ?? undefined,
+    elevatorCount: llm.elevatorCount ?? undefined,
+    completionYear: llm.completionYear ?? undefined,
+    zoning: llm.zoning ?? regexExtracted.zoning,
+    buildingName: llm.buildingName ?? regexExtracted.buildingName,
+    leases: {
+      rows: mergedRows,
+      totalDepositManwon,
+      totalMonthlyRentManwon,
+      hasJeonse,
+      hasRentFree: maxRfMonths > 0 || regexLeases.hasRentFree,
+      ...(maxRfMonths > 0 ? { rentFreeMonths: maxRfMonths } : {}),
+    },
+  };
+}

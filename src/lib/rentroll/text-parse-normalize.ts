@@ -7,7 +7,12 @@
  * 점유 상태는 lease-vacancy SSOT 로 재판정하고, 합계/공실률은 행에서 재계산한다
  * (parse-rentroll-sheet 와 동일 기준: 공실·자가사용 행 금액은 합계 제외, 자가사용은 공실률 분모 제외).
  */
-import { normalizeLeaseOccupancyFields, resolveLeaseOccupancy, summarizeLeaseOccupancy } from '@/domain/building/mobile-im/lease-vacancy';
+import {
+  isUnconfirmedLeaseRow,
+  normalizeLeaseOccupancyFields,
+  resolveLeaseOccupancy,
+  summarizeLeaseOccupancy,
+} from '@/domain/building/mobile-im/lease-vacancy';
 import { isExampleRentRollRow } from '@/lib/rentroll/example-row';
 
 export interface TextParsedFloorLease {
@@ -43,7 +48,7 @@ export interface TextParsedRentRoll {
   vacancyPct: number;
 }
 
-const LEASE_STATES = ['임대중', '전세', '공실', '자가사용'];
+const LEASE_STATES = ['임대중', '전세', '공실', '자가사용', '미확인'];
 
 export function normalizeTextParsedRentRoll(parsed: TextParsedRentRoll): TextParsedRentRoll {
   const rows = parsed.floorLeases
@@ -66,6 +71,7 @@ export function normalizeTextParsedRentRoll(parsed: TextParsedRentRoll): TextPar
   let totalDeposit = 0;
   let mgmtFeeTotal = 0;
   for (const r of rows) {
+    if (isUnconfirmedLeaseRow(r)) continue;
     if (resolveLeaseOccupancy(r) !== '임대중') continue;
     monthlyRent += Number(r.rent_manwon) || 0;
     totalDeposit += Number(r.deposit_manwon) || 0;
