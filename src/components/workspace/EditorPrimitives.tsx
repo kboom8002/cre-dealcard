@@ -30,7 +30,7 @@ export function EditorSectionCard({
   ariaLabel,
   memoMode,
   className = "",
-  bodyClassName = "p-4 space-y-3.5",
+  bodyClassName = "p-4 sm:p-5 space-y-4",
   children,
 }: EditorSectionCardProps) {
   return (
@@ -165,7 +165,7 @@ export function GenerativeActionButton({
   const toneClass = isUnavailable
     ? "border border-slate-300 bg-slate-200 text-slate-800 font-bold"
     : isSecondary
-    ? "border-[1.5px] border-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4338CA] text-[#312E81] font-extrabold"
+    ? "border border-[#1E293B] bg-[#1E293B] hover:bg-[#0F172A] text-white font-extrabold shadow-xs"
     : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold";
   const resolvedIcon =
     icon !== undefined ? (
@@ -173,7 +173,7 @@ export function GenerativeActionButton({
     ) : (
       <Sparkles
         className={`h-4 w-4 shrink-0 ${
-          isUnavailable ? "text-slate-700" : isSecondary ? "text-[#4F46E5]" : "text-indigo-300"
+          isUnavailable ? "text-slate-700" : isSecondary ? "text-sky-300" : "text-indigo-300"
         }`}
         aria-hidden="true"
       />
@@ -190,7 +190,7 @@ export function GenerativeActionButton({
       disabled={isUnavailable}
       onMouseDown={onMouseDown}
       onClick={onClick}
-      className={`inline-flex max-w-full items-center justify-center gap-1.5 rounded-md ${toneClass} disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer break-keep text-center leading-snug ${sizeClass} ${className}`}
+      className={`inline-flex max-w-full items-center justify-center gap-1.5 rounded-[10px] ${toneClass} disabled:cursor-not-allowed shadow-2xs transition-colors cursor-pointer break-keep text-center leading-snug ${sizeClass} ${className}`}
     >
       {resolvedIcon}
       <span>{busy && busyLabel ? busyLabel : children}</span>
@@ -232,7 +232,7 @@ export function WorkspaceStepBar({
       role="tablist"
       aria-label={ariaLabel}
       data-testid={dataTestId ?? testId}
-      className={`grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1 ${className}`}
+      className={`grid w-full grid-cols-2 sm:grid-cols-4 gap-1 rounded-[12px] border border-slate-300/70 bg-[#E2E8F0]/75 p-1 ${className}`}
     >
       {tabs.map((tab) => {
         const active = tab.key === activeKey;
@@ -246,16 +246,16 @@ export function WorkspaceStepBar({
             aria-controls={tab.controlsId}
             data-testid={tab.testId}
             onClick={() => onSelect(tab.key)}
-            className={`min-h-[44px] rounded-md px-2 py-1.5 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+            className={`min-h-[44px] rounded-[9px] px-2 py-1.5 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
               active
-                ? "bg-white text-[#1E40AF] font-extrabold shadow-xs border-2 border-[#1D4ED8]/80"
-                : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+                ? "bg-[#0F172A] text-white font-extrabold shadow-xs border border-[#0F172A]"
+                : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70 border border-transparent"
             }`}
           >
             <span className="break-keep" aria-hidden={Boolean(tab.srLabel) || undefined}>{tab.label}</span>
             {tab.srLabel ? <span className="sr-only">{tab.srLabel}</span> : null}
             {tab.done && (
-              <span className="text-[#047857] shrink-0" aria-label="완료">
+              <span className={`${active ? "text-emerald-300" : "text-[#047857]"} shrink-0`} aria-label="완료">
                 ✓
               </span>
             )}
