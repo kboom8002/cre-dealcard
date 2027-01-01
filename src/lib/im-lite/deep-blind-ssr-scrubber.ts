@@ -65,21 +65,31 @@ const EXACT_SPEC_BLIND_KEYS_TO_DELETE = new Set([
   'archArea',
   'landAreaSqm',
   'totalGrossAreaSqm',
+  'landAreaM2',
+  'totalGrossAreaM2',
   'land_area_sqm',
+  'land_area_m2',
   'total_gross_area_sqm',
+  'total_gross_area_m2',
   'gross_floor_area_sqm',
   'landAreaPyeong',
   'totalGrossAreaPyeong',
   'areaM2',
   'areaSqm',
   'area_sqm',
+  'areaPy',
+  'areaPyeong',
+  'leasedAreaPy',
   'leasedAreaSqm',
+  'leased_area_sqm',
   'exclusiveAreaSqm',
   'parkingCount',
+  'parkingSpaces',
   'parking_count',
   'parking_total',
   'useAprDay',
   'approvalDate',
+  'completionDate',
   'completion_date',
   'completion_year',
   'built_year',
@@ -842,7 +852,19 @@ export function deepScrubBlindImPayloadForPublic<T>(
     normalizedPolicy.hideAddressDetail && doc && typeof doc === 'object' && !Array.isArray(doc)
       ? (() => {
           try {
-            const snap = projectImDisplaySnapshot(doc as Record<string, unknown>, 'blind');
+            const docRec = doc as Record<string, any>;
+            const snap = projectImDisplaySnapshot(docRec, 'blind');
+            const pnuCandidates = [
+              docRec?.pnu,
+              docRec?.ssotSummary?.pnu,
+              docRec?.ssot_summary?.pnu,
+              docRec?.enrichment?.pnu,
+              docRec?.basicImDocument?.facts?.land?.pnu,
+            ];
+            const hasValidPnu = pnuCandidates.some(
+              (v) => typeof v === 'string' && /^\d{19}$/.test(v.trim()),
+            );
+            const lv = snap.ledgerVerification;
             return {
               addressDisplay: snap.addressDisplay,
               landDisplay: snap.landArea.display,
@@ -853,6 +875,10 @@ export function deepScrubBlindImPayloadForPublic<T>(
               parkingElevatorRow: snap.parkingElevatorRow,
               officialLandPriceLabel: snap.officialLandPriceLabel,
               disclosureScopeLabel: snap.disclosureScopeLabel,
+              hasBuildingRegister: lv.status === 'verified' ? lv.hasBuildingRegister : false,
+              hasLandUsePlan: lv.status === 'verified' ? lv.hasLandUsePlan : false,
+              hasValidPnu,
+              ledgerVerified: lv.status === 'verified',
             };
           } catch {
             return null;

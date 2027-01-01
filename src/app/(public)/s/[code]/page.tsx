@@ -190,10 +190,9 @@ export default async function ShortShareRedirectOrViewerPage({ params }: Props) 
         heroCard: undefined,
       } as any)
     : (() => {
-        if (isBroker) return data;
         const dp = extractImDisclosurePolicyFromBody(data as unknown as Record<string, unknown>);
         return dp.hideAddressDetail || dp.hideTenantNames || dp.hideBuildingName || dp.hideOwnerContact
-          ? deepScrubBlindImPayloadForPublic(data, resolved.buildingId, dp)
+          ? deepScrubBlindImPayloadForPublic(structuredClone(data), resolved.buildingId, dp)
           : data;
       })();
 

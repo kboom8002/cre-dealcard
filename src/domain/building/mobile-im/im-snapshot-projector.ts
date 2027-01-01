@@ -131,7 +131,19 @@ export function projectImDisplaySnapshot(
   modeOverride?: 'detailed' | 'blind',
 ): ImDisplaySnapshot {
   const body = asObj(docBody);
-  const ssot = asObj(body.ssot_summary);
+  const ssotCamel = asObj(body.ssotSummary);
+  const ssotSnake = asObj(body.ssot_summary);
+  const ssot: Record<string, unknown> = { ...ssotCamel, ...ssotSnake };
+  for (const [k, v] of Object.entries(ssotCamel)) {
+    const cur = ssot[k];
+    if (cur === undefined || cur === null || cur === '' || cur === 0) {
+      ssot[k] = v;
+    }
+  }
+  const basicFacts = asObj(asObj(body.basicImDocument).facts);
+  const factsLand = asObj(basicFacts.land);
+  const factsBldg = asObj(basicFacts.building);
+  const factsTx = asObj(basicFacts.transaction);
   const enrichment = asObj(body.enrichment);
   const br = asObj(enrichment.buildingRegister);
   const hero = asObj(body.heroCard);
@@ -149,10 +161,7 @@ export function projectImDisplaySnapshot(
 
   const askManwon =
     num(ssot.asking_price_manwon ?? body.asking_price_manwon ?? body.askingPriceManwon) ||
-    Math.round(
-      num(asObj(asObj(asObj(body.basicImDocument).facts).transaction).askingPriceKrw ?? ssot.asking_price_krw) /
-        10_000,
-    );
+    Math.round(num(factsTx.askingPriceKrw ?? ssot.asking_price_krw ?? body.askingPriceKrw) / 10_000);
   const depositManwon = num(ssot.total_deposit_manwon);
 
   const isMultiParcel =
@@ -162,13 +171,33 @@ export function projectImDisplaySnapshot(
     (Array.isArray(ssot.pnus) && ssot.pnus.length > 1);
 
   const rawLandSqm = isMultiParcel
-    ? Math.max(num(ssot.land_area_sqm), num(br.platArea)) || num(hero.landAreaM2)
-    : num(br.platArea || ssot.land_area_sqm || hero.landAreaM2);
+    ? Math.max(
+        num(ssot.land_area_sqm ?? ssot.land_area_m2),
+        num(br.platArea),
+        num(factsLand.landAreaSqm),
+      ) || num(hero.landAreaM2 ?? hero.landArea)
+    : num(
+        br.platArea ||
+          ssot.land_area_sqm ||
+          ssot.land_area_m2 ||
+          hero.landAreaM2 ||
+          hero.landArea ||
+          factsLand.landAreaSqm,
+      );
   const landSqm = rawLandSqm > 0 ? Math.round(rawLandSqm * 100) / 100 : 0;
   const landPyExact2 = landSqm > 0 ? Math.round(sqmToPyeong(landSqm) * 100) / 100 : 0;
   const landPyDisplay1 = landSqm > 0 ? Number(sqmToPyeong(landSqm).toFixed(1)) : 0;
 
-  const rawGrossSqm = num(br.totalArea || br.totArea || ssot.total_gross_area_sqm || hero.totalGrossAreaSqm);
+  const rawGrossSqm = num(
+    br.totalArea ||
+      br.totArea ||
+      ssot.total_gross_area_sqm ||
+      ssot.total_gross_area_m2 ||
+      hero.totalGrossAreaSqm ||
+      hero.totalGrossAreaM2 ||
+      hero.totalArea ||
+      factsBldg.totalGrossAreaSqm,
+  );
   const grossSqm = rawGrossSqm > 0 ? Math.round(rawGrossSqm * 100) / 100 : 0;
   const grossPyExact2 = grossSqm > 0 ? Math.round(sqmToPyeong(grossSqm) * 100) / 100 : 0;
   const grossPyDisplay1 = grossSqm > 0 ? Number(sqmToPyeong(grossSqm).toFixed(1)) : 0;
@@ -220,11 +249,17 @@ export function projectImDisplaySnapshot(
       })
     : rawAddress || rawJibun;
 
-  const rawApproval = br.useAprDay ?? br.approvalDate ?? ssot.completion_date ?? body.completion_date;
+  const rawApproval =
+    br.useAprDay ??
+    br.approvalDate ??
+    ssot.completion_date ??
+    factsBldg.completionDate ??
+    body.completion_date ??
+    body.completionDate;
   const approvalDateDisplay = formatApprovalDate(rawApproval, isBlind);
 
   const floorsAbove =
-    num(br.floorsAbove ?? br.grndFlrCnt ?? ssot.floors_above ?? ssot.total_floors) || 0;
+    num(br.floorsAbove ?? br.grndFlrCnt ?? ssot.floors_above ?? ssot.total_floors ?? factsBldg.floorsAbove) || 0;
   const elevator = resolveElevatorSpec({
     buildingRegister: br,
     brokerPhysicalInputs: brokerPhys,
@@ -239,6 +274,7 @@ export function projectImDisplaySnapshot(
         brokerPhys.parking_count ||
         ssot.parking_total ||
         ssot.parking_count ||
+        factsBldg.parkingSpaces ||
         br.parkingCnt,
     ) || 0;
   const parkingElevatorRow = formatParkingElevatorSpecRow({
@@ -267,9 +303,16 @@ export function projectImDisplaySnapshot(
     ledgerApplied: typeof body.ledgerApplied === 'boolean' ? body.ledgerApplied : undefined,
     hasUnresolvedConflict: Boolean(body.ledgerConflictCandidate),
     hasOnlyUnconfirmedRentRows: leaseList.length > 0 && occupancy.confirmedCount === 0,
-    zoning: String(ssot.zoning || lup.zoningDistrict || lup.zoning || br.zoning || ''),
+    zoning: String(ssot.zoning || lup.zoningDistrict || lup.zoning || br.zoning || factsLand.zoning || ''),
     hasLandUsePlan: Object.keys(lup).length > 0,
-    hasOfficialLandPrice: num(ssot.official_land_price_per_sqm ?? body.official_land_price_per_sqm) > 0,
+    hasOfficialLandPrice:
+      num(
+        ssot.official_land_price_per_sqm ??
+          body.official_land_price_per_sqm ??
+          factsLand.officialLandPriceWonSqm ??
+          asObj(enrichment.officialLandPrice).pricePerSqm ??
+          asObj(enrichment.landPriceHistory).latestPricePerSqm,
+      ) > 0,
     buildingRegister: br,
   });
 

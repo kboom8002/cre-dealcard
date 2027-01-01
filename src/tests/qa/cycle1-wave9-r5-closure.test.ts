@@ -181,6 +181,56 @@ describe('Cycle 1 Wave 9 (IMP-049..052) — R5 P0/P1 Closure', () => {
     expect(scrubbed.blindSnapshot).toBeTruthy();
     expect(scrubbed.blindSnapshot.approvalDateDisplay).toBe('2010년대 중반');
     expect(scrubbed.blindSnapshot.parkingElevatorRow?.[1]).toContain('10대 이상');
+
+    // PublicImDocument camelCase shape (ssotSummary + basicImDocument.facts + enrichment.buildingRegister)
+    const publicDocShape = {
+      pnu: '1144012000103710008',
+      ssotSummary: {
+        address: '서울특별시 마포구 서교동 371-8',
+        asking_price_manwon: 1_420_000,
+        land_area_m2: 512.37,
+        total_gross_area_m2: 1684.92,
+      },
+      basicImDocument: {
+        facts: {
+          land: { landAreaSqm: 512.37, zoning: '제2종일반주거지역' },
+          building: { totalGrossAreaSqm: 1684.92, parkingSpaces: 12, completionDate: '2014-05-10' },
+          transaction: { askingPriceKrw: 14_200_000_000 },
+        },
+      },
+      enrichment: {
+        buildingRegister: { platArea: 512.37, totalArea: 1684.92, useAprDay: '20140510', parkingCount: 12 },
+        landUsePlan: { zoningDistrict: '제2종일반주거지역' },
+      },
+    };
+    const scrubbedPublic = deepScrubBlindImPayloadForPublic(publicDocShape, 'bld-test-2', {
+      hideAddressDetail: true,
+      hideTenantNames: true,
+      hideBuildingName: true,
+      hideOwnerContact: true,
+    }) as Record<string, any>;
+    const pubJson = JSON.stringify(scrubbedPublic);
+    for (const forbiddenKey of [
+      '"parkingSpaces"',
+      '"completionDate"',
+      '"landAreaSqm"',
+      '"totalGrossAreaSqm"',
+      '"land_area_m2"',
+      '"total_gross_area_m2"',
+      '"buildingRegister"',
+      '"landUsePlan"',
+    ]) {
+      expect(pubJson).not.toContain(forbiddenKey);
+    }
+    expect(pubJson).not.toContain('1144012000103710008');
+    expect(scrubbedPublic.blindSnapshot.landDisplay).not.toBe('-');
+    expect(scrubbedPublic.blindSnapshot.grossDisplay).not.toBe('-');
+    expect(scrubbedPublic.blindSnapshot.landUnitDisplay).not.toBe('-');
+    expect(scrubbedPublic.blindSnapshot.gfaUnitDisplay).not.toBe('-');
+    expect(scrubbedPublic.blindSnapshot.approvalDateDisplay).toBe('2010년대 중반');
+    expect(scrubbedPublic.blindSnapshot.parkingElevatorRow?.[1]).toContain('10대 이상');
+    expect(scrubbedPublic.blindSnapshot.hasBuildingRegister).toBe(true);
+    expect(scrubbedPublic.blindSnapshot.hasValidPnu).toBe(true);
   });
 
   it('IMP-052: unifies decade labels, excludes unconfirmed from vacancy%, collapses blind tenants, guards currency widths', () => {
