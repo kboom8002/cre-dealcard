@@ -139,10 +139,20 @@ export function PairedMemoTopCard({
       memoMode={isCaptureMode ? "capture" : "paired"}
       ariaLabel="원본 매물 메모 및 딜카드 생성"
       title={isCaptureMode ? "매물 메모로 30초 만에 만들기" : "원본 매물 메모"}
+      className={
+        isCaptureMode
+          ? ""
+          : "!bg-[#F4F7FB] !border-slate-300/90 !shadow-none"
+      }
       meta={
         <>
+          {!isCaptureMode && (
+            <span className="hidden sm:inline-flex items-center rounded-full bg-slate-200/80 px-2.5 py-0.5 text-sm font-bold text-[#475569] whitespace-nowrap">
+              나만 보기
+            </span>
+          )}
           {!isCaptureMode && isCollapsed && redactionChips.length > 0 && (
-            <span className="sm:hidden inline-flex items-center rounded-full bg-[#0F172A] px-2 py-0.5 text-sm font-bold text-white whitespace-nowrap">
+            <span className="sm:hidden inline-flex items-center rounded-full bg-slate-200/90 px-2 py-0.5 text-sm font-bold text-[#0F172A] whitespace-nowrap">
               {`🔒 ${redactionChips.length}`}
             </span>
           )}
@@ -218,7 +228,7 @@ export function PairedMemoTopCard({
           )}
         </>
       }
-      bodyClassName={isCaptureMode ? "p-4 space-y-3" : "px-3.5 py-2 sm:py-2.5 space-y-2"}
+      bodyClassName={isCaptureMode ? "p-4 sm:p-5 space-y-3" : "px-4 sm:px-5 py-3 space-y-2.5"}
     >
       {/* Collapsed 1-line summary + persistent redaction chips */}
       {!isCaptureMode && isCollapsed ? (
@@ -266,7 +276,7 @@ export function PairedMemoTopCard({
                   onClick={() => toggleRedactionChip(chip.key)}
                   className={`inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 py-1 text-sm font-bold transition-colors cursor-pointer ${
                     chip.active
-                      ? "bg-[#0F172A] text-white hover:bg-[#1E293B]"
+                      ? "border border-slate-300 bg-white text-[#1E293B] hover:bg-slate-100 shadow-2xs"
                       : "border border-slate-300 bg-white text-slate-600 line-through hover:bg-slate-100"
                   }`}
                 >

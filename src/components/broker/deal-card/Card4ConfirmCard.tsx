@@ -1244,6 +1244,7 @@ export function Card4ConfirmCard({
         stepNumber={1}
         title={TERMS.postureSectionTitle}
         headerAction={headerActionsSlot}
+        bodyClassName="p-4 sm:p-5"
       >
         <div data-testid="card4-posture-chips">
           <div
@@ -1261,12 +1262,12 @@ export function Card4ConfirmCard({
                   aria-pressed={active}
                   data-testid={`card4-posture-chip-${id}`}
                   onClick={() => handlePostureChange(id)}
-                  className={`min-h-[54px] px-3.5 py-2.5 text-left transition cursor-pointer flex items-center gap-1.5 ${
+                  className={`min-h-[54px] px-3.5 py-2.5 justify-center sm:justify-start text-center sm:text-left transition cursor-pointer flex items-center gap-1.5 ${
                     active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
                   }`}
                 >
                   {active && (
-                    <span className="text-[#1D4ED8] font-extrabold shrink-0" aria-hidden="true">✓</span>
+                    <span className="text-sky-300 font-extrabold shrink-0" aria-hidden="true">✓</span>
                   )}
                   <div className="text-[15px] font-bold break-keep">
                     {opt.title}
@@ -1317,7 +1318,7 @@ export function Card4ConfirmCard({
         testId="card4-section-og-editor"
         stepNumber={2}
         title={TERMS.thumbnailSectionTitle}
-        bodyClassName="space-y-4"
+        bodyClassName="p-4 sm:p-5 space-y-5"
       >
         {/* Dong -> Gu Fallback Notice */}
         {validation.requiresDongToGuFallback && (
@@ -1537,11 +1538,11 @@ export function Card4ConfirmCard({
           {/* 공개 범위 설정 (DEAL-18) — 기본 접힘으로 초에센셜리즘 편집 밀도 유지 */}
           <details
             data-testid="card4-disclosure-policy-disclosure"
-            className="mt-3 pt-2 border-t border-[#E2E8F0] text-sm"
+            className="mt-3 rounded-[10px] bg-[#F4F7FB] border border-slate-200/80 px-3.5 py-0.5 text-sm"
           >
-            <summary className="min-h-[44px] flex items-center justify-between gap-2 font-semibold text-[#475569] cursor-pointer list-none">
+            <summary className="min-h-[44px] flex items-center justify-between gap-2 font-bold text-[#334155] cursor-pointer list-none">
               <span>공개 범위 조정</span>
-              <span className="text-sm font-medium text-[#64748B]">
+              <span className="text-sm font-semibold text-[#475569]">
                 {(card4.disclosurePolicy?.areaMode || 'exact') === 'exact'
                   ? '입력대로'
                   : card4.disclosurePolicy?.areaMode === 'band'
@@ -1552,7 +1553,7 @@ export function Card4ConfirmCard({
             </summary>
             <div
               data-testid="card4-disclosure-policy"
-              className="pt-2 flex flex-wrap items-center justify-between gap-2 text-sm"
+              className="pt-2 pb-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 text-sm"
             >
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-bold text-[#334155]">공개 면적:</span>
@@ -1579,9 +1580,9 @@ export function Card4ConfirmCard({
                           },
                         })
                       }
-                      className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
+                      className={`min-h-[44px] px-3 py-1 rounded-[8px] border font-bold cursor-pointer transition ${
                         active
-                          ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                          ? 'border-[#0F172A] bg-[#0F172A] text-white'
                           : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
                       }`}
                     >
@@ -1614,9 +1615,9 @@ export function Card4ConfirmCard({
                           },
                         })
                       }
-                      className={`min-h-[44px] px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ${
+                      className={`min-h-[44px] px-3 py-1 rounded-[8px] border font-bold cursor-pointer transition ${
                         active
-                          ? 'border-[#1D4ED8] bg-blue-50 text-[#1D4ED8]'
+                          ? 'border-[#0F172A] bg-[#0F172A] text-white'
                           : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-slate-50'
                       }`}
                     >
@@ -1633,6 +1634,7 @@ export function Card4ConfirmCard({
         <FieldGroupWell
           label={TERMS.headlineLabel}
           htmlFor="card4-headline-input"
+          className="pt-4 border-t border-slate-100"
           headerAction={
             <GenerativeActionButton
               testId="card4-ai-headline-btn"
@@ -1721,7 +1723,7 @@ export function Card4ConfirmCard({
             {backupPointCandidates.length > 0 ? 'AI 장점 다시 추천' : 'AI로 6개 추천'}
           </GenerativeActionButton>
         }
-        bodyClassName="space-y-3.5"
+        bodyClassName="p-4 sm:p-5 space-y-4"
       >
         <FieldGroupWell
           label="정확한 지번 (고객 비공개 · IM·공공자료 자동 연동)"

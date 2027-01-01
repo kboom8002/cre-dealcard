@@ -610,11 +610,7 @@ export function DealCardEditorColumn({
           className={
             isAwaitingMemoGeneration
               ? "hidden"
-              : `order-2 space-y-4 rounded-[14px] transition-all duration-300 ${
-                  showRefilledHighlight
-                    ? "ring-2 ring-[#059669]/60 bg-white p-2 -m-2"
-                    : ""
-                }`
+              : "order-2 space-y-5"
           }
         >
         {showRefilledHighlight && !isAwaitingMemoGeneration && (
