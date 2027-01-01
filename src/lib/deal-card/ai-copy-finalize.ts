@@ -456,12 +456,12 @@ export function finalizeDealCardCopyLine(
   if (/(?:용적률|건폐율)\s*(?:이하|이상|미만|초과)(?!\s*\d)/.test(safe)) {
     return { line: '', strippedNumbers: stripped, wasRepaired: true };
   }
-  // Claude T1-10: Reject abstract filler "임차 구성"/"임차 기반" when concrete tenant sectors exist in memo
-  const hasConcreteTenantSectors =
-    /(?:카페|치과|의원|병원|사무실|세무|회계|필라테스|드럭스토어|편의점|약국|음식점|식당|학원)/.test(
-      opts.factContext,
-    );
-  if (!opts.isHeadline && hasConcreteTenantSectors && /임차\s*(?:구성|기반)/.test(safe)) {
+  // Claude T1-06: Reject empty currency band artifacts (e.g. "렌트프리 종료 후 월 임대료 원대")
+  if (/(?:월\s*임대료|월세|보증금|매매가)\s*(?:원대|만원대|억원대|억대)(?!\d)/.test(safe)) {
+    return { line: '', strippedNumbers: stripped, wasRepaired: true };
+  }
+  // Claude T1-10 & ChatGPT T1-03: Reject abstract filler "임차 구성"/"임차 기반" in non-headline points
+  if (!opts.isHeadline && /임차\s*(?:구성|기반)/.test(safe)) {
     return { line: '', strippedNumbers: stripped, wasRepaired: true };
   }
 
