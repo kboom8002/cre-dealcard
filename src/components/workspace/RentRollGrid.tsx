@@ -3508,12 +3508,16 @@ export function RentRollGrid({
                       {(() => {
                         const depCanonState = resolveCanonicalRentRollAmountState(row, "deposit");
                         const depDisabled = depCanonState === "inactive";
-                        const depDisplay =
+                        const depRaw =
                           depCanonState === "value" || depCanonState === "explicitZero"
                             ? String(getRentRollRowDepositManwon(row))
                             : depCanonState === "invalid"
                             ? row.depositRawInput ?? ""
                             : "";
+                        const depDisplay =
+                          depCanonState === "value" || depCanonState === "explicitZero"
+                            ? getRentRollRowDepositManwon(row).toLocaleString("ko-KR")
+                            : depRaw;
                         return (
                           <div>
                             <input
@@ -3557,7 +3561,7 @@ export function RentRollGrid({
                                 setActiveCell({ rowIdx: idx, colKey: "depositManwon" });
                                 setCellDraft({
                                   key: `${rowKey}:depositManwon`,
-                                  value: depDisplay,
+                                  value: depRaw,
                                 });
                               }}
                               onChange={(e) => {
@@ -3596,12 +3600,16 @@ export function RentRollGrid({
                       {(() => {
                         const rentCanonState = resolveCanonicalRentRollAmountState(row, "monthlyRent");
                         const rentDisabled = rentCanonState === "inactive";
-                        const rentDisplay =
+                        const rentRaw =
                           rentCanonState === "value" || rentCanonState === "explicitZero"
                             ? String(getRentRollRowMonthlyRentManwon(row))
                             : rentCanonState === "invalid"
                             ? row.monthlyRentRawInput ?? ""
                             : "";
+                        const rentDisplay =
+                          rentCanonState === "value" || rentCanonState === "explicitZero"
+                            ? getRentRollRowMonthlyRentManwon(row).toLocaleString("ko-KR")
+                            : rentRaw;
                         return (
                           <div>
                             <input
@@ -3645,7 +3653,7 @@ export function RentRollGrid({
                                 setActiveCell({ rowIdx: idx, colKey: "monthlyRentManwon" });
                                 setCellDraft({
                                   key: `${rowKey}:monthlyRentManwon`,
-                                  value: rentDisplay,
+                                  value: rentRaw,
                                 });
                               }}
                               onChange={(e) => {

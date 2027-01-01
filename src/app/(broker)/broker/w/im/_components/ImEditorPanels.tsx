@@ -967,8 +967,10 @@ export function ImEditorPanels({
           if (rrSummary.mergedContractUnitCount > 0 && rrSummary.confirmedContractCount > 0) {
             rentParts.push(`${rrSummary.totalUnitCount}호실`);
             rentParts.push(`${rrSummary.confirmedContractCount}계약`);
+          } else if (rrSummary.totalUnitCount > activeOrMergedUnits) {
+            rentParts.push(`${rrSummary.totalUnitCount}호실(임대 ${activeOrMergedUnits})`);
           } else {
-            rentParts.push(`${activeOrMergedUnits}실`);
+            rentParts.push(`${activeOrMergedUnits}호실`);
           }
         }
         if (rrSummary.totalMonthlyRentManwon > 0) {
@@ -1172,9 +1174,9 @@ export function ImEditorPanels({
           <div data-testid="im-address-section" className="space-y-2">
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-                <input
+                <textarea
                   id="im-address-input"
-                  type="text"
+                  rows={2}
                   aria-label="건물 주소"
                   data-testid="im-address-input"
                   data-v4-input="true"
@@ -1182,13 +1184,13 @@ export function ImEditorPanels({
                   title={address || undefined}
                   onChange={(e) => onChangeAddress(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
                       onLookupAddress();
                     }
                   }}
                   placeholder="예: 서초구 잠원동 26-14"
-                  className={`w-full sm:min-w-[200px] sm:flex-1 ${WORKBENCH_V4.inputWell}`}
+                  className={`w-full sm:min-w-[200px] sm:flex-1 resize-none leading-snug min-h-[68px] sm:min-h-[46px] sm:h-[46px] ${WORKBENCH_V4.inputWell}`}
                 />
                 <div className="grid grid-cols-[1fr_auto] gap-2 sm:contents">
                   <GenerativeActionButton
@@ -1579,7 +1581,7 @@ export function ImEditorPanels({
                         <Check className="h-3.5 w-3.5 stroke-[3]" />
                       </span>
                     )}
-                    <div className="text-[15px] font-bold break-keep whitespace-nowrap">
+                    <div className="text-[0.9375rem] font-bold break-keep whitespace-nowrap">
                       {opt.title}
                     </div>
                   </button>
@@ -2517,7 +2519,7 @@ export function ImEditorPanels({
               onClearActionAlert();
               onChangeEditorTab("rentroll", "next");
             }}
-            className="min-h-[48px] px-5 py-2.5 rounded-md bg-[#1E293B] hover:bg-[#1D1D1F] text-white text-base font-bold transition cursor-pointer"
+            className="min-h-[48px] px-5 py-2.5 rounded-[10px] border-[1.5px] border-[#60A5FA] bg-[#EBF3FF] hover:bg-[#DBEAFE] hover:border-[#3B82F6] text-[#1D4ED8] text-base font-extrabold shadow-[0_1px_3px_rgba(29,78,216,0.10)] transition cursor-pointer"
           >
             다음 단계 (2단계 임대현황) →
           </button>
@@ -2562,7 +2564,7 @@ export function ImEditorPanels({
                     : "text-[#475569] font-semibold hover:text-[#0F172A] hover:bg-white/60"
                 }`}
               >
-                현재 임대 현황 (계약 · {rentRoll.length}개 호실)
+                현재 임대 현황 (총 {rentRoll.length}개 호실)
               </button>
               <button
                 type="button"

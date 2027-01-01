@@ -1289,7 +1289,7 @@ export function Card4ConfirmCard({
                       aria-hidden="true"
                     />
                   )}
-                  <div className="text-[15px] font-bold break-keep">
+                  <div className="text-base font-bold break-keep">
                     {opt.title}
                   </div>
                 </button>

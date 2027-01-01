@@ -161,15 +161,15 @@ export const WORKBENCH_V4 = {
     "rounded-[16px] border border-[#CBD5E1] bg-white shadow-[0_3px_12px_rgba(15,23,42,0.06),0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden",
   sectionHeader:
     "bg-white border-b border-slate-100 px-4 sm:px-5 py-3 sm:py-3.5 flex flex-wrap items-center justify-between gap-2",
-  sectionTitle: "text-[17px] font-extrabold text-[#0F172A] tracking-[-0.015em]",
+  sectionTitle: "text-[1.0625rem] font-extrabold text-[#0F172A] tracking-[-0.015em]",
   fieldGroup:
     "space-y-2.5",
-  fieldLabel: "block text-[15px] font-bold text-[#1E293B]",
+  fieldLabel: "block text-[0.9375rem] font-bold text-[#1E293B]",
   fieldHint: "text-sm font-normal text-[#475569]",
   inputWell:
-    "w-full min-h-[46px] rounded-[10px] border border-[#64748B] bg-white px-3.5 py-2 text-[17px] font-bold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors",
+    "w-full min-h-[46px] rounded-[10px] border border-[#64748B] bg-white px-3.5 py-2 text-base font-bold text-[#0F172A] placeholder:text-[0.9375rem] placeholder:font-normal placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors",
   textareaWell:
-    "w-full rounded-[10px] border border-[#64748B] bg-white px-3.5 py-2.5 text-[16px] font-semibold text-[#0F172A] placeholder:text-[15px] placeholder:font-normal placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] leading-relaxed hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors resize-y",
+    "w-full rounded-[10px] border border-[#64748B] bg-white px-3.5 py-2.5 text-[0.95rem] font-semibold text-[#0F172A] placeholder:text-[0.9375rem] placeholder:font-normal placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] leading-relaxed hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors resize-y",
   tier1Send:
     "w-full min-h-[56px] rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-base shadow-xs transition-colors cursor-pointer disabled:opacity-50",
   tier2Action:

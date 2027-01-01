@@ -152,8 +152,8 @@ export function PairedMemoTopCard({
             </span>
           )}
           {!isCaptureMode && isCollapsed && redactionChips.length > 0 && (
-            <span className="sm:hidden inline-flex items-center rounded-full bg-slate-200/90 px-2 py-0.5 text-sm font-bold text-[#0F172A] whitespace-nowrap">
-              {`🔒 ${redactionChips.length}`}
+            <span className="sm:hidden inline-flex items-center rounded-full bg-slate-200/90 px-2.5 py-0.5 text-sm font-bold text-[#0F172A] whitespace-nowrap">
+              {`🔒 자동 가림 ${redactionChips.length}`}
             </span>
           )}
           {!isCaptureMode && generationSource === "manual" && (
@@ -237,7 +237,7 @@ export function PairedMemoTopCard({
           className="space-y-1"
         >
           <div className="flex items-start sm:items-center justify-between gap-2">
-            <p className="min-h-[36px] flex-1 min-w-0 text-left text-sm font-medium text-[#334155] line-clamp-2 sm:truncate sm:flex sm:items-center break-keep">
+            <p className="min-h-[36px] flex-1 min-w-0 text-left text-sm font-medium text-[#334155] line-clamp-2 sm:line-clamp-1 sm:block sm:truncate sm:leading-9 break-keep">
               {hasMemo
                 ? stripInternalQaMemoTag(memoText).replace(/\s+/g, " ").trim()
                 : "번지·소유주·특약 메모"}
