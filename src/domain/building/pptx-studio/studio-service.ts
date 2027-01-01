@@ -24,6 +24,7 @@ import {
   maskImAddressToDong,
 } from '../mobile-im/disclosure-policy';
 import { buildYieldSetFromBody } from '../mobile-im/yield-set';
+import { projectImDisplaySnapshot } from '../mobile-im/im-snapshot-projector';
 import {
   computeRentFreeEffectiveYieldSummary,
 } from '@/lib/rent-roll/summarize-contracts';
@@ -178,26 +179,24 @@ export function buildBasicImSlideDefaults(
         ? String(hero.askingPriceBil)
         : (ssot.price_band || ''));
 
-  const isMultiParcel =
-    Number(ssot.parcel_count ?? 0) > 1 ||
-    (Array.isArray(docBody.parcels) && docBody.parcels.length > 1) ||
-    (Array.isArray(docBody.pnus) && docBody.pnus.length > 1) ||
-    (Array.isArray(ssot.pnus) && ssot.pnus.length > 1);
-  const rawLandSqm = isMultiParcel
-    ? Math.max(Number(ssot.land_area_sqm || 0), Number(br.platArea || 0)) || Number(hero.landAreaM2 || 0)
-    : Number(br.platArea || ssot.land_area_sqm || hero.landAreaM2 || 0);
-  const landSqm = Math.round(rawLandSqm * 100) / 100;
-  const landPyExact2 = landSqm > 0 ? Math.round(sqmToPyeong(landSqm) * 100) / 100 : 0;
-  const landPy = landSqm > 0 ? Number(sqmToPyeong(landSqm).toFixed(1)) : 0;
-  const grossSqm = Math.round(Number(br.totalArea || br.totArea || ssot.total_gross_area_sqm || hero.totalGrossAreaSqm || 0) * 100) / 100;
-  const grossPy = grossSqm > 0 ? Number(sqmToPyeong(grossSqm).toFixed(1)) : 0;
+  const dp = extractImDisclosurePolicyFromBody(docBody);
+  const imSnapshot = projectImDisplaySnapshot(
+    docBody,
+    dp.hideAddressDetail || dp.hideBuildingName ? 'blind' : 'detailed',
+  );
+  const landSqm = imSnapshot.landArea.sqm;
+  const landPyExact2 = imSnapshot.landArea.pyeongExact2;
+  const landPy = imSnapshot.landArea.pyeongDisplay1;
+  const grossSqm = imSnapshot.grossArea.sqm;
+  const grossPy = imSnapshot.grossArea.pyeongDisplay1;
   const archSqm = Math.round(Number(br.archArea || ssot.arch_area_sqm || 0) * 100) / 100;
   const archPy = archSqm > 0 ? Number(sqmToPyeong(archSqm).toFixed(1)) : 0;
 
-  // SSOT parity with im-core/facts/land.ts:68 (2-decimal rounded pyeong, never 1-decimal display pyeong)
-  const unitPriceManwon = (askManwon > 0 && landPyExact2 > 0)
-    ? Math.round(askManwon / landPyExact2)
-    : Number(ssot.price_per_pyeong || 0);
+  // SSOT parity with im-snapshot-projector.ts / im-core/facts/land.ts:68 (2-decimal rounded pyeong)
+  const unitPriceManwon =
+    imSnapshot.unitPrice.landPerPyeongManwon > 0
+      ? imSnapshot.unitPrice.landPerPyeongManwon
+      : Number(ssot.price_per_pyeong || 0);
 
   const depositManwon = Number(ssot.total_deposit_manwon ?? 0);
   const monthlyRentKrw = Number(ssot.monthly_rent_total_krw ?? 0);
@@ -243,7 +242,9 @@ export function buildBasicImSlideDefaults(
 
   const capRateStabilized = fin.stabilizedYield
     ? `${Number(fin.stabilizedYield).toFixed(2)}%`
-    : (ssot.cap_rate_stabilized || '');
+    : imSnapshot.stabilizedYieldPct !== null
+      ? `${imSnapshot.stabilizedYieldPct.toFixed(2)}%`
+      : (ssot.cap_rate_stabilized || '');
 
   const above = br.floorsAbove ?? br.grndFlrCnt ?? ssot.floors_above ?? ssot.total_floors ?? '';
   const below = br.floorsBelow ?? br.ugrndFlrCnt ?? ssot.floors_below ?? '';
@@ -255,11 +256,7 @@ export function buildBasicImSlideDefaults(
   const far = ssot.far_pct ?? br.vlRat;
   const bcrFarStr = (bcr && far) ? `${Number(Number(bcr).toFixed(2))}% / ${Number(Number(far).toFixed(2))}%` : '';
 
-  const park = (Number(br.parkingCount) > 0 ? br.parkingCount : null) ?? docBody.broker_physical_inputs?.parking_count ?? ssot.parking_count ?? br.parkingCount ?? br.parkingCnt;
-  const elev = (Number(br.elevatorCount) > 0 ? br.elevatorCount : null) ?? docBody.broker_physical_inputs?.elevator_count ?? ssot.elevator_count ?? br.elevatorCount ?? br.rideUseLiftCnt;
-  const parkElevStr = (park != null || elev != null)
-    ? `${park ?? 0}대 / ${elev ?? 0}대`
-    : '';
+  const parkElevStr = imSnapshot.parkingElevatorRow ? imSnapshot.parkingElevatorRow[1] : '';
 
   const nearestStation = poi.nearestStation;
   const transitStr = nearestStation?.name
@@ -270,9 +267,8 @@ export function buildBasicImSlideDefaults(
 
   const rawAddressStr = ssot.road_address || ssot.address || docBody.resolved_address || docBody.address || '';
   const rawJibunStr = ssot.jibun_address || enrichment.landUsePlan?.jibunAddress || '';
-  const dp = extractImDisclosurePolicyFromBody(docBody);
   const addressStr = dp.hideAddressDetail
-    ? maskImAddressToDong(rawAddressStr || rawJibunStr, dp)
+    ? imSnapshot.addressDisplay || maskImAddressToDong(rawAddressStr || rawJibunStr, dp)
     : rawAddressStr;
   const jibunStr = dp.hideAddressDetail ? '' : rawJibunStr;
   const publicBuildingName = dp.hideBuildingName

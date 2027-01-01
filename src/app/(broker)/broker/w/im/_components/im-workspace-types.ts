@@ -15,12 +15,12 @@ import {
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-extras";
 import {
-  formatCanonicalBlindAreaBand,
   formatImPublicTitle,
   maskImAddressToDong,
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
+import { projectImDisplaySnapshot } from "@/domain/building/mobile-im/im-snapshot-projector";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import type { EditorUnitTarget } from "@/components/workspace/preview-sync";
 import type { ImFieldSourceMap, ImPublishedBaseline } from "../_lib/im-math-and-copy-helpers";
@@ -1565,22 +1565,37 @@ export function buildBasicImSlides(params: {
   );
   const rawSlideGfaNum = Number(String(gfaSqm || "").replace(/,/g, ""));
   const rawSlideLandNum = Number(String(landAreaSqm || "").replace(/,/g, ""));
-  const formattedSlideGfa = isBlindSlidePreview
-    ? Number.isFinite(rawSlideGfaNum) && rawSlideGfaNum > 0
-      ? formatCanonicalBlindAreaBand(rawSlideGfaNum)
-      : ""
-    : formatSqmComma(gfaSqm);
-  const formattedSlideLand = isBlindSlidePreview
-    ? Number.isFinite(rawSlideLandNum) && rawSlideLandNum > 0
-      ? formatCanonicalBlindAreaBand(rawSlideLandNum)
-      : ""
-    : formatSqmComma(landAreaSqm);
-  const blindCompletionDecade = (() => {
-    const ym = String(completionDate || "").match(/((?:19|20)\d{2})/);
-    if (!ym) return "";
-    return `${Math.floor(Number(ym[1]) / 10) * 10}년대`;
-  })();
-  const displaySlideCompletion = isBlindSlidePreview ? blindCompletionDecade : completionDate;
+  const slideSnapshot = projectImDisplaySnapshot(
+    {
+      address,
+      disclosurePolicy: resolvedSlidePolicy,
+      ssot_summary: {
+        address,
+        asking_price_manwon: askingPriceManwon,
+        land_area_sqm: Number.isFinite(rawSlideLandNum) && rawSlideLandNum > 0 ? rawSlideLandNum : 0,
+        total_gross_area_sqm: Number.isFinite(rawSlideGfaNum) && rawSlideGfaNum > 0 ? rawSlideGfaNum : 0,
+        completion_date: completionDate,
+      },
+    },
+    isBlindSlidePreview ? "blind" : "detailed",
+  );
+  const formattedSlideGfa =
+    slideSnapshot.grossArea.sqm > 0
+      ? isBlindSlidePreview
+        ? slideSnapshot.grossArea.display
+        : formatSqmComma(gfaSqm)
+      : "";
+  const formattedSlideLand =
+    slideSnapshot.landArea.sqm > 0
+      ? isBlindSlidePreview
+        ? slideSnapshot.landArea.display
+        : formatSqmComma(landAreaSqm)
+      : "";
+  const displaySlideCompletion = isBlindSlidePreview
+    ? slideSnapshot.approvalDateDisplay === "-"
+      ? ""
+      : slideSnapshot.approvalDateDisplay
+    : completionDate;
   const cleanLandPyNum = isBlindSlidePreview
     ? 0
     : (() => {

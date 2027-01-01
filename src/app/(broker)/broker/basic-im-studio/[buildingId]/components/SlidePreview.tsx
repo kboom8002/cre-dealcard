@@ -747,7 +747,7 @@ export function SlidePreview({
       { key: 'askingPrice', label: '매매 희망가', value: ov.askingPrice || '상담 요망', highlight: true },
       { key: 'grossYield', label: '실투자 수익률', value: ov.grossYield || '-', highlight: true },
       { key: 'stabilizedYield', label: '안정화 기대수익률', value: ov.stabilizedYield || '산정 불가(공실 임대료 미입력)', highlight: false },
-      { key: 'vacancySignal', label: '임대 가동 현황', value: ov.vacancySignal || '안정 운영', highlight: false },
+      { key: 'vacancySignal', label: '임대 가동 현황', value: ov.vacancySignal || '임대 현황 확인 중', highlight: false },
     ];
 
     const points = [
