@@ -852,8 +852,8 @@ function BasicImStudioInner({
         </div>
         <SlidePreview
           slide={currentSlide}
-          totalSlides={slides.length}
-          visibleSlideNumber={selectedIndex + 1}
+          totalSlides={Math.max(1, slides.filter(s => !s.hidden).length)}
+          visibleSlideNumber={slides.slice(0, selectedIndex + 1).filter(s => !s.hidden).length || 1}
           buildingContext={project.buildingContext}
           disclosurePolicy={resolvedDisclosure}
           onPrevSlide={
@@ -1196,8 +1196,8 @@ function BasicImStudioInner({
         >
           <SlidePreview
             slide={currentSlide}
-            totalSlides={slides.length}
-            visibleSlideNumber={selectedIndex + 1}
+            totalSlides={Math.max(1, slides.filter(s => !s.hidden).length)}
+            visibleSlideNumber={slides.slice(0, selectedIndex + 1).filter(s => !s.hidden).length || 1}
             buildingContext={project.buildingContext}
             disclosurePolicy={resolvedDisclosure}
             onInlineChange={handleFieldChange}
@@ -1295,8 +1295,8 @@ function BasicImStudioInner({
         <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-8">
           <SlidePreview
             slide={currentSlide}
-            totalSlides={slides.length}
-            visibleSlideNumber={selectedIndex + 1}
+            totalSlides={Math.max(1, slides.filter(s => !s.hidden).length)}
+            visibleSlideNumber={slides.slice(0, selectedIndex + 1).filter(s => !s.hidden).length || 1}
             buildingContext={project.buildingContext}
             disclosurePolicy={resolvedDisclosure}
             onInlineChange={handleFieldChange}

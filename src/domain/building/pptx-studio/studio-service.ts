@@ -187,14 +187,16 @@ export function buildBasicImSlideDefaults(
     ? Math.max(Number(ssot.land_area_sqm || 0), Number(br.platArea || 0)) || Number(hero.landAreaM2 || 0)
     : Number(br.platArea || ssot.land_area_sqm || hero.landAreaM2 || 0);
   const landSqm = Math.round(rawLandSqm * 100) / 100;
+  const landPyExact2 = landSqm > 0 ? Math.round(sqmToPyeong(landSqm) * 100) / 100 : 0;
   const landPy = landSqm > 0 ? Number(sqmToPyeong(landSqm).toFixed(1)) : 0;
   const grossSqm = Math.round(Number(br.totalArea || br.totArea || ssot.total_gross_area_sqm || hero.totalGrossAreaSqm || 0) * 100) / 100;
   const grossPy = grossSqm > 0 ? Number(sqmToPyeong(grossSqm).toFixed(1)) : 0;
   const archSqm = Math.round(Number(br.archArea || ssot.arch_area_sqm || 0) * 100) / 100;
   const archPy = archSqm > 0 ? Number(sqmToPyeong(archSqm).toFixed(1)) : 0;
 
-  const unitPriceManwon = (askManwon > 0 && landPy > 0)
-    ? Math.round(askManwon / landPy)
+  // SSOT parity with im-core/facts/land.ts:68 (2-decimal rounded pyeong, never 1-decimal display pyeong)
+  const unitPriceManwon = (askManwon > 0 && landPyExact2 > 0)
+    ? Math.round(askManwon / landPyExact2)
     : Number(ssot.price_per_pyeong || 0);
 
   const depositManwon = Number(ssot.total_deposit_manwon ?? 0);
@@ -402,23 +404,25 @@ export function buildBasicImSlideDefaults(
     ? ''
     : (enrichment.cadastralMapUrl || buildCadastralMapUrl(docBody));
 
+  const fmtSqm2 = (v: number) =>
+    v.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const displayLandArea =
     landSqm > 0
       ? dp.hideAddressDetail
         ? formatBlindAreaBand(landSqm)
-        : `${landSqm.toLocaleString()}㎡ (${landPy}평)`
+        : `${fmtSqm2(landSqm)}㎡ (${landPyExact2.toFixed(2)}평)`
       : '';
   const displayGrossArea =
     grossSqm > 0
       ? dp.hideAddressDetail
         ? formatBlindAreaBand(grossSqm)
-        : `${grossSqm.toLocaleString()}㎡ (${grossPy}평)`
+        : `${fmtSqm2(grossSqm)}㎡ (${grossPy}평)`
       : '';
   const displayArchArea =
     archSqm > 0
       ? dp.hideAddressDetail
         ? formatBlindAreaBand(archSqm)
-        : `${archSqm.toLocaleString()}㎡ (${archPy}평)`
+        : `${fmtSqm2(archSqm)}㎡ (${archPy}평)`
       : '';
   const displayOfficialPrice =
     latestOfficialSqm > 0
@@ -436,6 +440,8 @@ export function buildBasicImSlideDefaults(
       subtitle: docBody.subtitle || ssot.main_use || ssot.asset_type || '상업용 빌딩 매각 투자설명서',
       askingPrice: askEokStr,
       address: addressStr,
+      landArea: displayLandArea,
+      grossArea: displayGrossArea,
       date: new Date().toISOString().slice(0, 10),
       brokerCompany,
       representativeName,

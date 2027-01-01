@@ -184,14 +184,38 @@ export function SlidePreview({
           typeof val === 'string' && val.trim()
             ? formatImPublicTitle(val, resolvedDiscPolicy)
             : val;
+        const maskedArea = (val: unknown) =>
+          typeof val === 'string' && val.trim()
+            ? val.replace(/\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡)/g, '비공개')
+            : val;
+        const maskedYear = (val: unknown) => {
+          if (typeof val !== 'string' || !val.trim()) return val;
+          const m = val.match(/((?:19|20)\d{2})/);
+          return m ? `${Math.floor(Number(m[1]) / 10) * 10}년대` : val;
+        };
+        const maskedParking = (val: unknown) => {
+          if (typeof val !== 'string' || !val.trim()) return val;
+          return val.replace(/(\d{1,3})\s*대(?=\s*(?:\/|$))/, (_m, c: string) => {
+            const n = Number(c);
+            return n <= 5 ? '5대 미만' : `약 ${Math.ceil(n / 5) * 5}대 내외`;
+          });
+        };
         return {
           ...rawOv,
           ...(rawOv.address !== undefined ? { address: maskedAddr(rawOv.address) } : {}),
           ...(rawOv.title !== undefined ? { title: maskedTitle(rawOv.title) } : {}),
           ...(rawOv.buildingName !== undefined ? { buildingName: maskedTitle(rawOv.buildingName) } : {}),
           ...(rawOv.leadSentence !== undefined ? { leadSentence: maskedTitle(rawOv.leadSentence) } : {}),
+          ...(rawOv.keyInvestmentPoint !== undefined ? { keyInvestmentPoint: maskedTitle(rawOv.keyInvestmentPoint) } : {}),
+          ...(rawOv.investmentPoint2 !== undefined ? { investmentPoint2: maskedTitle(rawOv.investmentPoint2) } : {}),
+          ...(rawOv.investmentPoint3 !== undefined ? { investmentPoint3: maskedTitle(rawOv.investmentPoint3) } : {}),
           ...(rawOv.rightCallout !== undefined ? { rightCallout: maskedTitle(rawOv.rightCallout) } : {}),
           ...(rawOv.closingLine !== undefined ? { closingLine: maskedTitle(rawOv.closingLine) } : {}),
+          ...(rawOv.landArea !== undefined && !String(rawOv.landArea).includes('~') ? { landArea: maskedArea(rawOv.landArea) } : {}),
+          ...(rawOv.grossArea !== undefined && !String(rawOv.grossArea).includes('~') ? { grossArea: maskedArea(rawOv.grossArea) } : {}),
+          ...(rawOv.archArea !== undefined && !String(rawOv.archArea).includes('~') ? { archArea: maskedArea(rawOv.archArea) } : {}),
+          ...(rawOv.completionYear !== undefined ? { completionYear: maskedYear(rawOv.completionYear) } : {}),
+          ...(rawOv.parkingElevator !== undefined ? { parkingElevator: maskedParking(rawOv.parkingElevator) } : {}),
           cadastralMapImage: '',
           cadastralMapUrl: '',
         };
@@ -722,7 +746,7 @@ export function SlidePreview({
     const kpis = [
       { key: 'askingPrice', label: '매매 희망가', value: ov.askingPrice || '상담 요망', highlight: true },
       { key: 'grossYield', label: '실투자 수익률', value: ov.grossYield || '-', highlight: true },
-      { key: 'stabilizedYield', label: '안정화 기대수익률', value: ov.stabilizedYield || ov.grossYield || '-', highlight: false },
+      { key: 'stabilizedYield', label: '안정화 기대수익률', value: ov.stabilizedYield || '산정 불가(공실 임대료 미입력)', highlight: false },
       { key: 'vacancySignal', label: '임대 가동 현황', value: ov.vacancySignal || '안정 운영', highlight: false },
     ];
 
@@ -1169,7 +1193,7 @@ export function SlidePreview({
           <div className="rounded-xl border overflow-hidden" style={{ borderColor: `#${tokens.line}` }}>
             <div
               className="px-3 py-1.5 text-sm font-extrabold text-white flex items-center justify-between"
-              style={{ backgroundColor: `#${tokens.ink}` }}
+              style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >
               <span>건축물대장 · 토지이용계획확인서 제원</span>
               <span className="text-sm opacity-80">✓ 공부확인</span>
@@ -1333,7 +1357,7 @@ export function SlidePreview({
         <div className="rounded-xl border overflow-hidden" style={{ borderColor: `#${tokens.line}` }}>
           <div
             className="px-3 py-1.5 text-sm font-extrabold text-white"
-            style={{ backgroundColor: `#${tokens.ink}` }}
+            style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
           >
             교통 · 도로 · 상권 여건 요약
           </div>
@@ -1464,7 +1488,7 @@ export function SlidePreview({
           <div className="rounded-xl border overflow-hidden" style={{ borderColor: `#${tokens.line}` }}>
             <div
               className="px-3 py-1.5 text-sm font-extrabold text-white flex justify-between"
-              style={{ backgroundColor: `#${tokens.ink}` }}
+              style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >
               <span>토지이용계획확인원 핵심 제원</span>
               <span>✓ 공부확인</span>
@@ -1537,7 +1561,9 @@ export function SlidePreview({
         : null;
       const tenant = isVac
         ? '공실'
-        : String(r?.tenant_name || r?.tenant || r?.tenant_type || r?.use || '임차 운영 중').trim();
+        : isBlindPreview
+          ? String(r?.tenant_type || r?.use || '상호 비공개').trim()
+          : String(r?.tenant_name || r?.tenant || r?.tenant_type || r?.use || '임차 운영 중').trim();
       return {
         ...r,
         floorKey: split.floorKey,
@@ -1635,7 +1661,7 @@ export function SlidePreview({
             >
               <div
                 className="px-2.5 py-1.5 text-sm font-extrabold text-white flex items-center justify-between"
-                style={{ backgroundColor: `#${tokens.ink}` }}
+                style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
               >
                 <span>층별 임대 구성</span>
                 <span className="opacity-80">{floorGroupMap.size}개 층</span>
@@ -1683,7 +1709,7 @@ export function SlidePreview({
           >
             <div
               className="grid grid-cols-12 px-3 py-1.5 text-sm font-extrabold text-white items-center"
-              style={{ backgroundColor: `#${tokens.ink}` }}
+              style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >
               <span className={hasUnitColumn ? 'col-span-1' : 'col-span-2'}>층</span>
               {hasUnitColumn && <span className="col-span-2">호수</span>}
@@ -1776,7 +1802,7 @@ export function SlidePreview({
   const renderYieldSlide = () => {
     const isDualYield = slide.layoutType === 'A23_DUAL_YIELD';
     const rawBaseNum = parseFloat(String(ov.capRateBase || '').replace(/[^0-9.-]/g, ''));
-    const rawStabNum = parseFloat(String(ov.capRateStabilized || ov.capRateBase || '').replace(/[^0-9.-]/g, ''));
+    const rawStabNum = parseFloat(String(ov.capRateStabilized || '').replace(/[^0-9.-]/g, ''));
     const yieldSpread =
       Number.isFinite(rawStabNum) && Number.isFinite(rawBaseNum) ? rawStabNum - rawBaseNum : 0;
 
@@ -1867,11 +1893,11 @@ export function SlidePreview({
               <div className="text-2xl font-black mt-1" style={{ color: `#${tokens.ink}` }}>
                 <InlineEditableText
                   fieldKey="capRateStabilized"
-                  value={String(ov.capRateStabilized || ov.capRateBase || '-')}
+                  value={String(ov.capRateStabilized || '산정 불가(공실 임대료 미입력)')}
                   onCommit={handleFieldCommit}
                 />
               </div>
-              <div className="text-sm font-bold text-[#334155] mt-1 truncate">
+              <div className="text-sm font-bold text-[#334155] mt-1 whitespace-normal break-keep leading-snug">
                 <InlineEditableText fieldKey="stabilizedAssumption" value={String(ov.stabilizedAssumption || '')} onCommit={handleFieldCommit} />
               </div>
             </div>
@@ -1986,7 +2012,7 @@ export function SlidePreview({
         <div className="rounded-xl border overflow-hidden flex-1" style={{ borderColor: `#${tokens.line}` }}>
           <div
             className="grid grid-cols-12 px-3 py-1.5 text-sm font-extrabold text-white"
-            style={{ backgroundColor: `#${tokens.ink}` }}
+            style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
           >
             <span className="col-span-4">비교사례 소재지 · 건물명</span>
             <span className="col-span-2 text-center">거래시점</span>

@@ -15,6 +15,7 @@ import {
 import { pyeongToM2 } from "@/domain/building/im-core/facts/area";
 import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-extras";
 import {
+  formatCanonicalBlindAreaBand,
   formatImPublicTitle,
   maskImAddressToDong,
   resolveImDisclosurePolicy,
@@ -1559,14 +1560,35 @@ export function buildBasicImSlides(params: {
       ? `${num.toLocaleString("ko-KR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
       : "";
   };
-  const formattedSlideGfa = formatSqmComma(gfaSqm);
-  const formattedSlideLand = formatSqmComma(landAreaSqm);
-  const cleanLandPyNum = (() => {
-    const num = Number(String(landAreaSqm || "").replace(/,/g, ""));
-    if (!Number.isFinite(num) || num <= 0) return 0;
-    const rawPy = num * 0.3025;
-    return Math.abs(rawPy - Math.round(rawPy)) < 0.05 ? Math.round(rawPy) : Math.round(rawPy * 10) / 10;
+  const isBlindSlidePreview = Boolean(
+    resolvedSlidePolicy.hideExactArea || resolvedSlidePolicy.hideAddressDetail,
+  );
+  const rawSlideGfaNum = Number(String(gfaSqm || "").replace(/,/g, ""));
+  const rawSlideLandNum = Number(String(landAreaSqm || "").replace(/,/g, ""));
+  const formattedSlideGfa = isBlindSlidePreview
+    ? Number.isFinite(rawSlideGfaNum) && rawSlideGfaNum > 0
+      ? formatCanonicalBlindAreaBand(rawSlideGfaNum)
+      : ""
+    : formatSqmComma(gfaSqm);
+  const formattedSlideLand = isBlindSlidePreview
+    ? Number.isFinite(rawSlideLandNum) && rawSlideLandNum > 0
+      ? formatCanonicalBlindAreaBand(rawSlideLandNum)
+      : ""
+    : formatSqmComma(landAreaSqm);
+  const blindCompletionDecade = (() => {
+    const ym = String(completionDate || "").match(/((?:19|20)\d{2})/);
+    if (!ym) return "";
+    return `${Math.floor(Number(ym[1]) / 10) * 10}년대`;
   })();
+  const displaySlideCompletion = isBlindSlidePreview ? blindCompletionDecade : completionDate;
+  const cleanLandPyNum = isBlindSlidePreview
+    ? 0
+    : (() => {
+        const num = Number(String(landAreaSqm || "").replace(/,/g, ""));
+        if (!Number.isFinite(num) || num <= 0) return 0;
+        const rawPy = num * 0.3025;
+        return Math.abs(rawPy - Math.round(rawPy)) < 0.05 ? Math.round(rawPy) : Math.round(rawPy * 10) / 10;
+      })();
 
   const yieldMetricText = !effectiveYieldComputable
     ? isOwnerOccupiedDeck
@@ -1622,7 +1644,7 @@ export function buildBasicImSlides(params: {
       title: "물건 개요",
       summary: [
         formattedSlideGfa ? `연면적 ${formattedSlideGfa}` : "연면적 확인 중",
-        completionDate ? `사용승인일 ${completionDate}` : "",
+        displaySlideCompletion ? `사용승인일 ${displaySlideCompletion}` : "",
       ]
         .filter(Boolean)
         .join(" · "),

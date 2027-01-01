@@ -948,7 +948,9 @@ export function applyImDisclosurePolicyToDeck(
   // ── 11. Blind Mode Anti-Triangulation Bracketization ──
   const isBlindMode = Boolean(
     (rawPolicy as Record<string, unknown> | null | undefined)?.isBlind ||
-      (rawPolicy as Record<string, unknown> | null | undefined)?.hideBuildingName ||
+      policy.hideBuildingName ||
+      policy.hideAddressDetail ||
+      policy.hideExactArea ||
       docBody?.is_blind ||
       docBody?.blind,
   );
