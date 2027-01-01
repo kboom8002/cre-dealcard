@@ -56,8 +56,8 @@ export function bindBuildingOverviewBasicSpecs(
       .filter(([k]) => k !== '주용도' && k !== '주구조')
       .map(([k, v]) => {
         const nextVal =
-          hasMixedZoningParcel && /^건폐율\s*\/\s*용적률/.test(k) && !/혼재|04면/.test(v)
-            ? `${v}  ※ 혼재 필지 (04면 참조)`
+          hasMixedZoningParcel && /^건폐율\s*\/\s*용적률/.test(k) && !/혼재|05면/.test(v)
+            ? `${v}  ※ 혼재 필지 (05면 참조)`
             : v;
         return posture === 'development' && /^건폐율\s*\/\s*용적률/.test(k)
           ? ([`기존 건물 ${k}`, nextVal] as [string, string])

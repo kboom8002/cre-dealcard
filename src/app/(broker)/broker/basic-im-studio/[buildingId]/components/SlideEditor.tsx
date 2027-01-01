@@ -566,6 +566,12 @@ export function SlideEditor({
             </div>
 
             {/* Interactive Rent Roll Row Manager for 'rentroll' slide */}
+            {(dataKey === 'yield' || dataKey === 'yieldFormula') && (
+              <div className="px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] text-sm font-medium text-[#475569]">
+                ※ 권역 R-ONE 지가변동률 통계는 PPTX/PDF 다운로드 시 자동 연동됩니다.
+              </div>
+            )}
+
             {(dataKey === 'rentroll' || dataKey === 'rentRoll') && (
               <div className="pt-3 border-t border-[#E2E8F0] space-y-3">
                 <div className="flex items-center justify-between gap-2">
@@ -588,14 +594,19 @@ export function SlideEditor({
                   <div className="space-y-1.5">
                     {rawTenantList.map((r: any, idx: number) => {
                       const unitStr = r.unit_label || r.unit_number || r.unit || '';
+                      const rawSt = String(r?.status || '').trim().toLowerCase();
+                      const rawLs = String(r?.lease_state ?? r?.leaseState ?? '').trim();
+                      const isUnconfirmed = rawSt === 'unconfirmed' || rawLs === '미확인';
                       const occState = resolveLeaseOccupancy(normalizeRowForLeaseSsot(r || {}));
-                      const isVac = occState === '공실';
-                      const isOwnerUse = occState === '자가사용';
-                      const tenantStr = isVac
+                      const isVac = !isUnconfirmed && occState === '공실';
+                      const isOwnerUse = !isUnconfirmed && occState === '자가사용';
+                      const tenantStr = isUnconfirmed
+                        ? '미확인'
+                        : isVac
                         ? '공실'
                         : isOwnerUse
                         ? r.tenant_name || r.tenant || '자가사용'
-                        : r.tenant_name || r.tenant || r.use || '임차중';
+                        : r.tenant_name || r.tenant || r.use || '임대중';
                       const areaStr = r.area_pyeong
                         ? `${r.area_pyeong}평`
                         : r.area_sqm
@@ -628,14 +639,16 @@ export function SlideEditor({
                               type="button"
                               onClick={() => handleToggleTenantVacant(idx)}
                               className={`min-h-[44px] px-2.5 py-1 rounded-lg text-sm font-extrabold border cursor-pointer ${
-                                isVac
+                                isUnconfirmed
+                                  ? 'bg-[#F1F5F9] border-[#CBD5E1] text-[#475569]'
+                                  : isVac
                                   ? 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
                                   : isOwnerUse
                                   ? 'bg-[#FEF3C7] border-[#FDE68A] text-[#92400E]'
                                   : 'bg-[#D1FAE5] border-[#A7F3D0] text-[#065F46]'
                               }`}
                             >
-                              {isVac ? '공실' : isOwnerUse ? '자가사용' : '임차중'}
+                              {isUnconfirmed ? '미확인' : isVac ? '공실' : isOwnerUse ? '자가사용' : '임대중'}
                             </button>
                             <button
                               type="button"

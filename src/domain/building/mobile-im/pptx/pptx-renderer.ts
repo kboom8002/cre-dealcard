@@ -948,7 +948,7 @@ export class MobileImPptxRenderer {
         }
 
         const isCoverSlide = spec.dataKey === 'cover' || effectiveArchetype === 'A01';
-        const currentSlideNum = isCoverSlide ? 0 : bodyPageNum + 1;
+        const currentSlideNum = isCoverSlide ? 0 : bodyPageNum + 2;
 
         const archetypeInput: ArchetypeInput = {
           pres,

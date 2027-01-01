@@ -48,7 +48,7 @@ export async function renderPreparedDeckToVectorHtml(
   const pagePadX = Math.round((edSpec.marginX || 0.62) * 74);
 
   const slidePages: string[] = [];
-  let bodyPageNum = 0;
+  let pageNumCounter = 0;
   const rawSafeDocNo =
     deck.docno && !/^IM-[A-F0-9]{6}(?:-B)?$/i.test(deck.docno.trim()) ? deck.docno.trim() : '';
   const docMeta = deck.input?.doc as { created_at?: string; body?: Record<string, any> } | undefined;
@@ -59,8 +59,10 @@ export async function renderPreparedDeckToVectorHtml(
     const data = deck.dataMap[spec.dataKey] ?? {};
     if (!isSlideRenderable(spec, data)) continue;
     const isCover = spec.dataKey === 'cover' || spec.archetype === 'A01';
-    const currentSlideNum = isCover ? 0 : bodyPageNum + 1;
-    if (!isCover) bodyPageNum += 1;
+    pageNumCounter += 1;
+    // T2-14: Count cover as page 01 so Summary=02, Overview=03, Location=04, Land=05, RentRoll=06, Yield=07
+    // matching Editor & Basic IM Studio 1:1.
+    const currentSlideNum = isCover ? 0 : pageNumCounter;
 
     const effArchetype =
       deck.isBasicPreset && spec.dataKey === 'land' ? 'A27' : spec.archetype;

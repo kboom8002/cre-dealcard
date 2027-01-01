@@ -20,9 +20,15 @@ import {
   extractImDisclosurePolicyFromBody,
   formatBlindAreaBand,
   formatBlindOfficialLandPriceBand,
+  formatCanonicalBlindAreaBand,
   formatImPublicTitle,
   maskImAddressToDong,
+  replaceTenantBrandInKoreanProse,
+  scrubExactAreasInProse,
 } from '../mobile-im/disclosure-policy';
+import { collapseRepeatedBlindTenantPlaceholders } from '../mobile-im/pptx/apply-disclosure-policy';
+import { stripTrailingKoreanParticle } from '@/lib/deal-card/memo-redaction-chips';
+import { formatManwonKoConstitution } from '@/domain/editorial/cre-editorial-lexicon-ssot';
 import { buildYieldSetFromBody } from '../mobile-im/yield-set';
 import { projectImDisplaySnapshot } from '../mobile-im/im-snapshot-projector';
 import {
@@ -236,9 +242,11 @@ export function buildBasicImSlideDefaults(
     studioRfSummary.effectiveYieldPct !== null &&
     studioRfSummary.nominalYieldPct !== null &&
     Math.abs(studioRfSummary.effectiveYieldPct - studioRfSummary.nominalYieldPct) >= 0.01;
-  const capRateBase = hasStudioEffectiveRf
+  // T2-02: Keep 실투자 수익률 (capRateBase) strictly nominal; surface RF-adjusted yield separately.
+  const capRateBase = nominalCapRateBase;
+  const rentFreeEffectiveYield = hasStudioEffectiveRf
     ? `${studioRfSummary.effectiveYieldPct!.toFixed(2)}%`
-    : nominalCapRateBase;
+    : '';
 
   const capRateStabilized = fin.stabilizedYield
     ? `${Number(fin.stabilizedYield).toFixed(2)}%`
@@ -303,6 +311,32 @@ export function buildBasicImSlideDefaults(
     : [];
 
   const rawLeases = docBody.floor_leases ?? docBody.rentRoll ?? docBody.rent_roll ?? ssot.floor_leases ?? [];
+  const maskStudioProse = (raw: string): string => {
+    let out = formatImPublicTitle(String(raw || ''), dp);
+    if (dp.hideTenantNames && Array.isArray(rawLeases)) {
+      const tokens: string[] = [];
+      for (const r of rawLeases) {
+        if (!r || typeof r !== 'object') continue;
+        const rn = String((r as any).tenant_name ?? (r as any).tenantName ?? (r as any).tenant ?? '').trim();
+        const stripped = rn.replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, '').trim();
+        const core = stripTrailingKoreanParticle(stripped);
+        for (const t of [rn, stripped, core]) {
+          if (t.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호\s*비공개|임차업종|임대\s*중|전세|-)$/.test(t)) {
+            tokens.push(t);
+          }
+        }
+      }
+      tokens.sort((a, b) => b.length - a.length);
+      for (const tok of tokens) {
+        out = replaceTenantBrandInKoreanProse(out, tok, '임차업종');
+      }
+      out = collapseRepeatedBlindTenantPlaceholders(out);
+    }
+    if (dp.hideAddressDetail) {
+      out = scrubExactAreasInProse(out);
+    }
+    return out;
+  };
   const rawComps = docBody.manual_comps ?? brokerExtras.market_comps ?? enrichment.comparableTransactions ?? [];
   const rawPhotos = docBody.photos_v2 ?? docBody.photos ?? docBody.buildingPhotos ?? [];
 
@@ -405,19 +439,19 @@ export function buildBasicImSlideDefaults(
   const displayLandArea =
     landSqm > 0
       ? dp.hideAddressDetail
-        ? formatBlindAreaBand(landSqm)
+        ? formatCanonicalBlindAreaBand(landSqm)
         : `${fmtSqm2(landSqm)}㎡ (${landPyExact2.toFixed(2)}평)`
       : '';
   const displayGrossArea =
     grossSqm > 0
       ? dp.hideAddressDetail
-        ? formatBlindAreaBand(grossSqm)
+        ? formatCanonicalBlindAreaBand(grossSqm)
         : `${fmtSqm2(grossSqm)}㎡ (${grossPy}평)`
       : '';
   const displayArchArea =
     archSqm > 0
       ? dp.hideAddressDetail
-        ? formatBlindAreaBand(archSqm)
+        ? formatCanonicalBlindAreaBand(archSqm)
         : `${fmtSqm2(archSqm)}㎡ (${archPy}평)`
       : '';
   const displayOfficialPrice =
@@ -447,16 +481,16 @@ export function buildBasicImSlideDefaults(
       officeAddress,
     },
     highlights: {
-      leadSentence: formatImPublicTitle(
+      leadSentence: maskStudioProse(
         hero.hookText || invPoints[0] || handoverNoteStr || `${addressStr || publicBuildingName} 핵심 수익형 빌딩 매각 요약`,
-        dp,
       ),
-      keyInvestmentPoint: invPoints[0] || hero.keyInvestmentPoint || `${transitStr} 입지 및 임대수익 구조`,
-      investmentPoint2: invPoints[1] || (zoningStr ? `${zoningStr} · 대지 ${landPy ? `${landPy}평` : '-'} / 연면적 ${grossPy ? `${grossPy}평` : '-'}` : ''),
-      investmentPoint3: invPoints[2] || handoverNoteStr || (capRateBase ? `연 수익률 ${capRateBase} (보증금 제외)${capRateStabilized ? ` → 기대 ${capRateStabilized}` : ''}` : ''),
+      keyInvestmentPoint: maskStudioProse(invPoints[0] || hero.keyInvestmentPoint || `${transitStr} 입지 및 임대수익 구조`),
+      investmentPoint2: maskStudioProse(invPoints[1] || (zoningStr ? `${zoningStr} · 대지 ${landPy ? `${landPy}평` : '-'} / 연면적 ${grossPy ? `${grossPy}평` : '-'}` : '')),
+      investmentPoint3: maskStudioProse(invPoints[2] || handoverNoteStr || (capRateBase ? `연 수익률 ${capRateBase} (보증금 제외)${capRateStabilized ? ` → 기대 ${capRateStabilized}` : ''}` : '')),
       askingPrice: askEokStr,
       grossYield: capRateBase,
       capRateBase,
+      ...(rentFreeEffectiveYield ? { rentFreeEffectiveYield } : {}),
       stabilizedYield: capRateStabilized,
       vacancySignal: hero.vacancySignal || ssot.vacancy_signal || (ssot.vacancy_pct != null ? `공실률 ${Number(Number(ssot.vacancy_pct).toFixed(1))}%` : '임대 현황 확인 중'),
       landArea: displayLandArea,
@@ -538,11 +572,15 @@ export function buildBasicImSlideDefaults(
     yield: {
       askingPrice: askEokStr,
       totalDeposit: depositManwon > 0 ? `${(depositManwon / 10000).toFixed(2)}억 원 (${depositManwon.toLocaleString()}만 원)` : '',
-      annualRent: annualRentManwon > 0 ? `${(annualRentManwon / 10000).toFixed(2)}억 원/년 (월 ${monthlyRentManwon.toLocaleString()}만 원)` : '',
+      annualRent:
+        annualRentManwon > 0
+          ? `${formatManwonKoConstitution(annualRentManwon)}/년 (월 ${monthlyRentManwon.toLocaleString('ko-KR')}만 원)`
+          : '',
       capRateBase,
+      ...(rentFreeEffectiveYield ? { rentFreeEffectiveYield } : {}),
       capRateStabilized,
       pricePerPyeong: unitPriceManwon > 0 ? `${unitPriceManwon.toLocaleString()}만 원/평` : '',
-      stabilizedAssumption: fin.stabilizedCaption || '공실 해소 및 주변 시세 재계약 가정 시 기대 수익률',
+      stabilizedAssumption: fin.stabilizedCaption || '',
       yieldNotes: '연 수익률 (보증금 제외) = 연 임대료 ÷ (매매 희망가 − 총 보증금)',
     },
     comps: {

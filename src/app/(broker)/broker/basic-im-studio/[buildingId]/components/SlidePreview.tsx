@@ -9,10 +9,16 @@ import { splitFloorAndUnit } from '@/domain/building/mobile-im/floor-unit-resolv
 import { sanitizeCoverPhotoBadgeCaption } from '@/lib/im-lite/photo-caption-sanitize';
 import { sqmToPyeong } from '@/lib/utils/area-conversion';
 import {
+  formatCanonicalBlindAreaBand,
   formatImPublicTitle,
   maskImAddressToDong,
+  maskImTenantDisplay,
+  replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
+  scrubExactAreasInProse,
 } from '@/domain/building/mobile-im/disclosure-policy';
+import { collapseRepeatedBlindTenantPlaceholders } from '@/domain/building/mobile-im/pptx/apply-disclosure-policy';
+import { stripTrailingKoreanParticle } from '@/lib/deal-card/memo-redaction-chips';
 
 interface SlidePreviewProps {
   slide: PptxSlide;
@@ -174,20 +180,61 @@ export function SlidePreview({
   const rawOv = (slide.slideOverrides || {}) as Record<string, any>;
   const ssot = buildingContext?.ssot_summary ?? {};
   const enrichment = buildingContext?.enrichment ?? {};
+  const hasVerifiedLedger = Boolean(
+    buildingContext?.ledgerApplied === true ||
+      ssot?.building_register_source === 'api' ||
+      Number(enrichment?.buildingRegister?.totArea || enrichment?.buildingRegister?.totalArea || 0) > 0 ||
+      Number(enrichment?.buildingRegister?.platArea || 0) > 0
+  );
   const ov: Record<string, any> = isBlindPreview
     ? (() => {
+        const blindLeaseRows: any[] = Array.isArray(buildingContext?.floor_leases)
+          ? buildingContext.floor_leases
+          : Array.isArray(rawOv.tenantData)
+            ? rawOv.tenantData
+            : [];
+        const blindTenantTokens = Array.from(
+          new Set(
+            blindLeaseRows
+              .flatMap((r: any) => {
+                if (!r || typeof r !== 'object') return [];
+                const rn = String(r.tenant_name ?? r.tenantName ?? r.tenant ?? '').trim();
+                const stripped = rn.replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, '').trim();
+                const core = stripTrailingKoreanParticle(stripped);
+                return [rn, stripped, core];
+              })
+              .filter((t: string) => t.length >= 2 && !/^(?:공실|자가사용|자가|미확인|상호\s*비공개|임차업종|임대\s*중|전세|-)$/.test(t)),
+          ),
+        ).sort((a, b) => b.length - a.length);
         const maskedAddr = (val: unknown) =>
           typeof val === 'string' && val.trim()
             ? maskImAddressToDong(val, resolvedDiscPolicy)
             : val;
-        const maskedTitle = (val: unknown) =>
-          typeof val === 'string' && val.trim()
-            ? formatImPublicTitle(val, resolvedDiscPolicy)
-            : val;
-        const maskedArea = (val: unknown) =>
-          typeof val === 'string' && val.trim()
-            ? val.replace(/\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡)/g, '비공개')
-            : val;
+        const maskedTitle = (val: unknown) => {
+          if (typeof val !== 'string' || !val.trim()) return val;
+          let out = formatImPublicTitle(val, resolvedDiscPolicy);
+          for (const tok of blindTenantTokens) {
+            out = replaceTenantBrandInKoreanProse(out, tok, '임차업종');
+          }
+          out = collapseRepeatedBlindTenantPlaceholders(out);
+          return scrubExactAreasInProse(out);
+        };
+        const maskedArea = (val: unknown) => {
+          if (typeof val !== 'string' || !val.trim()) return val;
+          // T2-08: Never double-mask an already-banded area string (prevents "약 비공개대 (약 비공개대)").
+          if (/(?:~|평대|㎡대|미만|이상|비공개)/.test(val)) return val;
+          const sqmM = val.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*(?:㎡|m2|m²)/i);
+          if (sqmM) {
+            const sqmVal = parseFloat(sqmM[1].replace(/,/g, ''));
+            if (Number.isFinite(sqmVal) && sqmVal > 0) return formatCanonicalBlindAreaBand(sqmVal);
+          }
+          const pyM = val.match(/(\d+(?:,\d{3})*(?:\.\d+)?)\s*평/);
+          if (pyM) {
+            const pyVal = parseFloat(pyM[1].replace(/,/g, ''));
+            if (Number.isFinite(pyVal) && pyVal > 0) return formatCanonicalBlindAreaBand(pyVal * 3.305785);
+          }
+          return val;
+        };
         const maskedYear = (val: unknown) => {
           if (typeof val !== 'string' || !val.trim()) return val;
           const m = val.match(/((?:19|20)\d{2})/);
@@ -211,9 +258,9 @@ export function SlidePreview({
           ...(rawOv.investmentPoint3 !== undefined ? { investmentPoint3: maskedTitle(rawOv.investmentPoint3) } : {}),
           ...(rawOv.rightCallout !== undefined ? { rightCallout: maskedTitle(rawOv.rightCallout) } : {}),
           ...(rawOv.closingLine !== undefined ? { closingLine: maskedTitle(rawOv.closingLine) } : {}),
-          ...(rawOv.landArea !== undefined && !String(rawOv.landArea).includes('~') ? { landArea: maskedArea(rawOv.landArea) } : {}),
-          ...(rawOv.grossArea !== undefined && !String(rawOv.grossArea).includes('~') ? { grossArea: maskedArea(rawOv.grossArea) } : {}),
-          ...(rawOv.archArea !== undefined && !String(rawOv.archArea).includes('~') ? { archArea: maskedArea(rawOv.archArea) } : {}),
+          ...(rawOv.landArea !== undefined ? { landArea: maskedArea(rawOv.landArea) } : {}),
+          ...(rawOv.grossArea !== undefined ? { grossArea: maskedArea(rawOv.grossArea) } : {}),
+          ...(rawOv.archArea !== undefined ? { archArea: maskedArea(rawOv.archArea) } : {}),
           ...(rawOv.completionYear !== undefined ? { completionYear: maskedYear(rawOv.completionYear) } : {}),
           ...(rawOv.parkingElevator !== undefined ? { parkingElevator: maskedParking(rawOv.parkingElevator) } : {}),
           cadastralMapImage: '',
@@ -1098,7 +1145,7 @@ export function SlidePreview({
               style={{ backgroundColor: `#${tokens.ink}` }}
             >
               <span>건축물대장 · 토지이용계획확인서 상세 제원 (와이드 비교형)</span>
-              <span className="text-sm opacity-80">✓ 공부확인</span>
+              <span className="text-sm opacity-90">{hasVerifiedLedger ? '✓ 공부확인' : '공적장부 확인 전'}</span>
             </div>
             <div className="grid grid-cols-2 gap-x-4 bg-white">
               {specRows.map((r, i) => (
@@ -1196,7 +1243,7 @@ export function SlidePreview({
               style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >
               <span>건축물대장 · 토지이용계획확인서 제원</span>
-              <span className="text-sm opacity-80">✓ 공부확인</span>
+              <span className="text-sm opacity-90">{hasVerifiedLedger ? '✓ 공부확인' : '공적장부 확인 전'}</span>
             </div>
             <div className="divide-y" style={{ borderColor: `#${tokens.line2}` }}>
               {specRows.map((r, i) => (
@@ -1471,7 +1518,11 @@ export function SlidePreview({
                 <line x1="5" y1="88" x2="115" y2="78" stroke={`#${tokens.ink}`} strokeWidth="3" />
               </svg>
               <div className="text-sm font-extrabold text-[#0F172A]">
-                {isBlindPreview ? '동 단위 비식별 위치 안내 (필지선 비공개)' : 'V-World 연속지적도 · 필지 경계'}
+                {isBlindPreview
+                  ? '동 단위 비식별 위치 안내 (필지선 비공개)'
+                  : hasCadastralImg || hasVerifiedLedger
+                    ? 'V-World 연속지적도 · 필지 경계'
+                    : '공적장부 조회 전 · 중개사 제공 정보 기준'}
               </div>
               <div className="text-sm font-medium text-[#475569] mt-0.5">
                 {ov.landArea || '단일/다필지 대지 제원'}
@@ -1479,7 +1530,9 @@ export function SlidePreview({
             </div>
           )}
           <div className="text-sm font-bold text-[#475569] text-right">
-            출처: 토지이음 · 국토교통부 V-World
+            {!isBlindPreview && (hasCadastralImg || hasVerifiedLedger)
+              ? '출처: 토지이음 · 국토교통부 V-World'
+              : '중개사 제공 · 공적장부 확인 전'}
           </div>
         </div>
 
@@ -1490,8 +1543,8 @@ export function SlidePreview({
               className="px-3 py-1.5 text-sm font-extrabold text-white flex justify-between"
               style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >
-              <span>토지이용계획확인원 핵심 제원</span>
-              <span>✓ 공부확인</span>
+              <span className="text-white">토지이용계획확인원 핵심 제원</span>
+              <span className="text-white">{hasVerifiedLedger ? '✓ 공부확인' : '공적장부 확인 전'}</span>
             </div>
             <div className="divide-y" style={{ borderColor: `#${tokens.line2}` }}>
               {landRows.map((r, i) => (
@@ -1551,28 +1604,65 @@ export function SlidePreview({
 
     const parsedLeases = rawLeases.map((r: any, idx: number) => {
       const split = splitFloorAndUnit(String(r?.floor ?? `${idx + 1}F`), r?.unit_label ?? r?.unit_number ?? r?.unit);
-      const isVac = Boolean(r?.is_vacant || String(r?.status || '').includes('공실') || String(r?.tenant_name || r?.tenant || '').includes('공실'));
-      const rawPy = Number(String(r?.area_pyeong ?? r?.areaPy ?? '').replace(/,/g, ''));
-      const rawSqm = Number(String(r?.area_sqm ?? r?.areaSqm ?? r?.area ?? '').replace(/,/g, ''));
+      const rawStatusLower = String(r?.status || '').trim().toLowerCase();
+      const rawLeaseState = String(r?.lease_state ?? r?.leaseState ?? '').trim();
+      const isUnconfirmed = rawStatusLower === 'unconfirmed' || rawLeaseState === '미확인';
+      const isVac =
+        !isUnconfirmed &&
+        Boolean(
+          r?.is_vacant ||
+            rawStatusLower === 'vacant' ||
+            rawLeaseState === '공실' ||
+            String(r?.tenant_name || r?.tenant || '').trim() === '공실',
+        );
+      const isJeonse = !isUnconfirmed && !isVac && (rawStatusLower === 'jeonse' || rawLeaseState === '전세');
+      const isOwner = !isUnconfirmed && !isVac && (rawStatusLower === 'owner' || rawLeaseState === '자가사용');
+      const rawPy = Number(String(r?.area_pyeong ?? r?.areaPy ?? r?.areaPyeong ?? '').replace(/,/g, ''));
+      const rawSqm = Number(String(r?.area_sqm ?? r?.areaSqm ?? r?.leasable_area_sqm ?? r?.area ?? '').replace(/,/g, ''));
       const areaPy = Number.isFinite(rawPy) && rawPy > 0
         ? rawPy
         : Number.isFinite(rawSqm) && rawSqm > 0
         ? sqmToPyeong(rawSqm)
         : null;
-      const tenant = isVac
-        ? '공실'
-        : isBlindPreview
-          ? String(r?.tenant_type || r?.use || '상호 비공개').trim()
-          : String(r?.tenant_name || r?.tenant || r?.tenant_type || r?.use || '임차 운영 중').trim();
+      const tenant = isUnconfirmed
+        ? '미확인'
+        : isVac
+          ? '공실'
+          : isOwner
+            ? '자가사용'
+            : isBlindPreview
+              ? maskImTenantDisplay(r, resolvedDiscPolicy, '임대중')
+              : String(r?.tenant_name || r?.tenant || r?.tenant_type || r?.use || '임대중').trim();
+      const depVal = Number(r?.deposit_manwon ?? r?.depositManwon ?? r?.deposit ?? NaN);
+      const rentVal = Number(r?.rent_manwon ?? r?.monthly_rent_manwon ?? r?.monthlyRentManwon ?? r?.monthlyRent ?? NaN);
       return {
         ...r,
         floorKey: split.floorKey,
         floorLabel: split.floorLabel,
         floorOrder: split.order,
         unitLabel: split.unitLabel,
+        isUnconfirmed,
         isVac,
+        isJeonse,
+        isOwner,
         areaPy,
         tenant,
+        depDisplay: isUnconfirmed && !(Number.isFinite(depVal) && depVal > 0)
+          ? '미확인'
+          : isVac || isOwner
+            ? '-'
+            : Number.isFinite(depVal) && depVal > 0
+              ? `${depVal.toLocaleString()}만`
+              : '-',
+        rentDisplay: isUnconfirmed
+          ? '미확인'
+          : isJeonse
+            ? '전세'
+            : isVac || isOwner
+              ? '-'
+              : Number.isFinite(rentVal) && rentVal > 0
+                ? `${rentVal.toLocaleString()}만`
+                : '-',
       };
     });
 
@@ -1711,12 +1801,14 @@ export function SlidePreview({
               className="grid grid-cols-12 px-3 py-1.5 text-sm font-extrabold text-white items-center"
               style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
             >
-              <span className={hasUnitColumn ? 'col-span-1' : 'col-span-2'}>층</span>
-              {hasUnitColumn && <span className="col-span-2">호수</span>}
-              <span className={hasUnitColumn ? 'col-span-3' : 'col-span-4'}>임차인 · 업종</span>
-              <span className="col-span-2 text-right">면적(평)</span>
-              <span className="col-span-2 text-right">보증금</span>
-              <span className="col-span-2 text-right">월임대료</span>
+              <span className={`${hasUnitColumn ? 'col-span-1' : 'col-span-2'} text-white`}>층</span>
+              {hasUnitColumn && <span className="col-span-2 text-white">호수</span>}
+              <span className={`${hasUnitColumn ? 'col-span-3' : 'col-span-4'} text-white`}>
+                {isBlindPreview ? '업종 (상호 비공개)' : '임차인 · 업종'}
+              </span>
+              <span className="col-span-2 text-right text-white">면적</span>
+              <span className="col-span-2 text-right text-white">보증금</span>
+              <span className="col-span-2 text-right text-white">월임대료</span>
             </div>
             {displayLeases.length > 0 ? (
               <div className="divide-y flex-1" style={{ borderColor: `#${tokens.line2}` }}>
@@ -1738,18 +1830,22 @@ export function SlidePreview({
                     )}
                     <span
                       className={`${hasUnitColumn ? 'col-span-3' : 'col-span-4'} font-bold truncate`}
-                      style={{ color: r.isVac ? `#${tokens.red}` : '#0F172A' }}
+                      style={{ color: r.isVac ? `#${tokens.red}` : r.isUnconfirmed ? '#64748B' : '#0F172A' }}
                     >
-                      {r.isVac ? '공실 (즉시 입주)' : r.tenant}
+                      {r.isUnconfirmed ? '미확인' : r.isVac ? '공실' : r.tenant}
                     </span>
                     <span className="col-span-2 text-right font-mono text-[#334155]">
-                      {r.areaPy != null ? `${r.areaPy.toFixed(1)}평` : '-'}
+                      {r.areaPy != null
+                        ? isBlindPreview
+                          ? formatCanonicalBlindAreaBand(r.areaPy * 3.305785)
+                          : `${r.areaPy.toFixed(1)}평`
+                        : '-'}
                     </span>
                     <span className="col-span-2 text-right font-mono font-bold text-[#0F172A]">
-                      {r.deposit_manwon != null ? `${Number(r.deposit_manwon).toLocaleString()}만` : '-'}
+                      {r.depDisplay}
                     </span>
                     <span className="col-span-2 text-right font-mono font-extrabold text-[#0F172A]">
-                      {r.rent_manwon != null ? `${Number(r.rent_manwon).toLocaleString()}만` : '-'}
+                      {r.rentDisplay}
                     </span>
                   </div>
                 ))}
@@ -1880,6 +1976,11 @@ export function SlidePreview({
               <div className="text-2xl font-black mt-1" style={{ color: '#FFFFFF' }}>
                 <InlineEditableText fieldKey="capRateBase" value={String(ov.capRateBase || '-')} onCommit={handleFieldCommit} />
               </div>
+              {ov.rentFreeEffectiveYield ? (
+                <div className="text-sm font-bold mt-1" style={{ color: '#FDE68A' }}>
+                  렌트프리 반영 시 {String(ov.rentFreeEffectiveYield)}
+                </div>
+              ) : null}
               <div className="text-sm mt-1" style={{ color: '#E2E8F0' }}>연 임대료 ÷ (매매가 − 보증금)</div>
             </div>
 
@@ -1972,7 +2073,7 @@ export function SlidePreview({
           ) : (
             <div className="h-32 my-2 rounded-lg border border-dashed border-[#CBD5E1] bg-white/80 px-3 flex items-center justify-center text-center">
               <span className="text-sm font-bold text-[#475569] leading-snug">
-                한국부동산원 최근 5개년 지가변동률 미연동 (PPTX 다운로드 시 권역 R-ONE 통계 반영)
+                권역 지가변동률 자료 준비 중
               </span>
             </div>
           )}
@@ -2010,16 +2111,16 @@ export function SlidePreview({
         </div>
 
         <div className="rounded-xl border overflow-hidden flex-1" style={{ borderColor: `#${tokens.line}` }}>
-          <div
-            className="grid grid-cols-12 px-3 py-1.5 text-sm font-extrabold text-white"
-            style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
-          >
-            <span className="col-span-4">비교사례 소재지 · 건물명</span>
-            <span className="col-span-2 text-center">거래시점</span>
-            <span className="col-span-2 text-right">거래금액</span>
-            <span className="col-span-2 text-right">대지(평)</span>
-            <span className="col-span-2 text-right">토지평당가</span>
-          </div>
+            <div
+              className="grid grid-cols-12 px-3 py-1.5 text-sm font-extrabold text-white"
+              style={{ backgroundColor: `#${tokens.ink}`, color: '#FFFFFF' }}
+            >
+              <span className="col-span-4 text-white">비교사례 소재지 · 건물명</span>
+              <span className="col-span-2 text-center text-white">거래시점</span>
+              <span className="col-span-2 text-right text-white">거래금액</span>
+              <span className="col-span-2 text-right text-white">대지(평)</span>
+              <span className="col-span-2 text-right text-white">토지평당가</span>
+            </div>
           {rawComps.length > 0 ? (
             <div className="divide-y" style={{ borderColor: `#${tokens.line2}` }}>
               {rawComps.slice(0, 5).map((c: any, idx: number) => {
