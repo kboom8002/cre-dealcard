@@ -12,6 +12,7 @@ import {
 import { DEAL_CARD_LINE_MAX } from './copy-limits';
 import { DEAL_CARD_COPY_SYSTEM } from '@/ai/prompts/broker-deal-card';
 import type { ExtractedPrivateEntities } from './private-entity-extractor';
+import type { LlmMemoStructuredFacts } from './llm-memo-facts-extractor';
 
 export { DEAL_CARD_POINT_AXES, DealCardPointAxisSchema, type DealCardPointAxis };
 
@@ -123,6 +124,8 @@ export interface DealCardAiCopyResponse {
   source?: 'llm' | 'fallback';
   /** 병렬 추출된 비공개 식별 엔티티(임차인/건물명/지번/연락처/정밀금액) — draft 차단 게이트 전용 */
   extractedPrivateEntities?: ExtractedPrivateEntities;
+  /** Case B Axis ①-A: 엄격 JSON LLM 메모 사실 추출 결과 (정규식 검증/폴백용) */
+  extractedMemoFacts?: LlmMemoStructuredFacts;
 }
 
 /**

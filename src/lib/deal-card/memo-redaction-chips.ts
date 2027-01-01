@@ -33,14 +33,14 @@ const PROTECTED_TENANT_NOUN_SUFFIX_RE =
 const PROTECTED_MEDICAL_STEM_RE =
   /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아)$/;
 
-const GENERIC_TENANT_CTX_RE =
-  /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|현행|일부|상위|하위|각층|본건|브랜드사옥|스포츠센터|피트니스센터|전세|월세|보증금|관리비|렌트프리|무상임대|합계|총액|매수자|건물주|매도인|상호|업종|비공개|미확인|확인중|전체|예정|협의|완료|영업|운영|계약|약정|만기|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|전용면적|토지|구성|장기|교체|유치|모집|승계|정보|수요|분산|선호|대상|확인|보호|다수|개인|목록|명부|현황|변동|세입자|임차인|입점사|입점업체|임차업체|사용처|있음|없음|보통|가능|불가|제외|포함|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|좌측|우측|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|유지|기대|개선|여지|필요|적합|유리|양호|풍부|탄탄|검증|기준|별도|적용|반영|수준|규모|내역|조건|사항|내용|구조|업태|테넌트|업무|상업|주거|교육|의료|문화|유통|물류|제조|숙박|판매|근린|시설|외관|인테리어|리모델링|올수리|준공|승인|노후|개발|가치|투자|수익|매매|매각|매입|임대차|보유|운영중|영업중|중소형|꼬마|독립)$/;
+  const GENERIC_TENANT_CTX_RE =
+    /^(?:카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|오피스|근생|근린생활|상가|리테일|매장|점포|학원|전층|지하|지상|호실|우량|유명|대형|핵심|신규|기존|주요|복합|다업종|임대|명도|공실|자가|직영|프랜차이즈|앵커|소매점|브랜드|기업|법인|업체|임차|입점|입주|단독|현재|현행|일부|절반|나머지|일부분|반층|전부|모두|상위|하위|각층|본건|브랜드사옥|스포츠센터|피트니스센터|전세|월세|보증금|관리비|렌트프리|무상임대|합계|총액|매수자|건물주|매도인|상호|업종|비공개|미확인|확인중|전체|예정|협의|완료|영업|운영|계약|약정|만기|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|전용면적|토지|구성|장기|교체|유치|모집|승계|정보|수요|분산|선호|대상|확인|보호|다수|개인|목록|명부|현황|변동|세입자|임차인|입점사|입점업체|임차업체|사용처|있음|없음|보통|가능|불가|제외|포함|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|좌측|우측|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|유지|기대|개선|여지|필요|적합|유리|양호|풍부|탄탄|검증|기준|별도|적용|반영|수준|규모|내역|조건|사항|내용|구조|업태|테넌트|업무|상업|주거|교육|의료|문화|유통|물류|제조|숙박|판매|근린|시설|외관|인테리어|리모델링|올수리|준공|승인|노후|개발|가치|투자|수익|매매|매각|매입|임대차|보유|운영중|영업중|중소형|꼬마|독립)$/;
 
 const GENERIC_TENANT_DESC_SUFFIX_RE =
   /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|공간|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
 
 const ADMIN_REGION_OR_STATION_RE =
-  /^[가-힣0-9]+(?:특별시|광역시|시|구|군|동(?:\d+가)?|읍|면|리|역)$/;
+  /^[가-힣0-9]+(?:특별시|광역시|시|구|군|동(?:\d+가)?|읍|면|(?<!(?:베이커|갤러|팩토|로스터|브루어|라이브러|스토리|주얼|악세서|액세서|파티세|인테|패밀|델|크|모|소|두|주|보))리|역)$/;
 
 export function stripTrailingKoreanParticle(raw: string): string {
   const token = String(raw || "").trim();
@@ -74,13 +74,15 @@ export function extractMemoTenantNames(source: string): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   const addCandidate = (raw: string) => {
-    const stripped = stripTrailingKoreanParticle(raw.trim().replace(/[.,;:()[\]·/]+$/g, ""));
+    const corpStripped = raw.trim().replace(/^(?:㈜|\(주\)|주식회사\s*)+/, "");
+    const stripped = stripTrailingKoreanParticle(corpStripped.replace(/[.,;:()[\]·/]+$/g, ""));
     const compactStripped = stripped.replace(/\s+/g, "");
     if (
       stripped.length < 2 ||
       GENERIC_TENANT_CTX_RE.test(compactStripped) ||
       GENERIC_TENANT_DESC_SUFFIX_RE.test(compactStripped) ||
       ADMIN_REGION_OR_STATION_RE.test(compactStripped) ||
+      /(?:사옥|빌딩|타워|스퀘어|프라자|여관|모텔|호텔)$/.test(compactStripped) ||
       /^B?\d+(?:\s*[~,-]\s*B?\d+)?(?:F|층)?$/i.test(stripped) ||
       /^\d+(?:[,.\d]*)?(?:평|㎡|억|천|만|원|개월|년|대|분|m)?$/i.test(stripped) ||
       /^(?:보증금|임대료|월세|전세|관리비)/.test(stripped)
@@ -95,24 +97,38 @@ export function extractMemoTenantNames(source: string): string[] {
 
   let m: RegExpExecArray | null;
 
-  // Pattern A: "<floor|boundary> <brand> (등 )?(우량|유명|대형|핵심 )?(임차인|입점|임차 중|입주 중|단독 임차)"
+  // Pattern A: "<floor|boundary> (㈜)<brand> (등 )?(우량|유명|대형|핵심 )?(임차인|입점|임차 중|입주 중|단독 임차)"
   const TENANT_CTX_RE =
-    /(?:^|[\s,(·/]|(?:B?\d+(?:\s*[~,-]\s*B?\d+)?\s*(?:F|층)\s*))([가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})\s*(?:등\s*)?(?:우량\s*|유명\s*|대형\s*|핵심\s*)?(?:임차인|입점|임차\s*중|입주\s*중|단독\s*임차)/g;
+    /(?:^|[\s,(·/]|(?:B?\d+(?:\s*[~,-]\s*B?\d+)?\s*(?:F|층)(?:은|는|에)?\s*))((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})\s*(?:등\s*)?(?:우량\s*|유명\s*|대형\s*|핵심\s*)?(?:임차인|입점|임차\s*중|입주\s*중|단독\s*임차)/g;
   while ((m = TENANT_CTX_RE.exec(text)) !== null) {
     addCandidate(m[1] || "");
   }
 
-  // Pattern B: role-prefixed tenant ("임차인 달솜키친이 영업 중", "임차인 별잎공방과는 ...")
+  // Pattern B: role-prefixed tenant ("임차인 달솜키친이 영업 중", "임차인 ㈜누리온텍과는 ...")
   const ROLE_TENANT_RE =
-    /(?:임차인|세입자|입점사|입점업체|임차업체|사용처)\s*[:：]?\s*([가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})/g;
+    /(?:임차인|세입자|입점사|입점업체|임차업체|사용처)\s*[:：]?\s*((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})/g;
   while ((m = ROLE_TENANT_RE.exec(text)) !== null) {
     addCandidate(m[1] || "");
   }
 
-  // Pattern C: floor + brand + optional particle + lease/operation context
+  // Pattern C: floor + optional particle + (㈜)brand + optional particle/short clause + lease/operation context
   const FLOOR_TENANT_RE =
-    /(?:^|[\n,/·;(\s])(?:지하(?:\s*\d+)?(?:층)?(?:은|는|에)?|B\d+(?:F|층)?(?:은|는|에)?|\d+(?:\s*[~-]\s*\d+)?(?:층|F)(?:은|는|에)?)\s+([가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})(?=\s*(?:보증금|임대보증금|보\s*\d|월세|월\s*\d|전세|관리비|영업|운영|사용|입점|임차|직영|계약|렌트프리|무상\s*임대|첫해|매년|명도|만기))/g;
+    /(?:^|[\n,/·;(\s])(?:지하(?:\s*\d+)?(?:층)?(?:은|는|에는|에)?|B\d+(?:F|층)?(?:은|는|에는|에)?|\d+(?:\s*[~-]\s*\d+)?(?:층|F)(?:은|는|에는|에)?)\s+((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})(?=\s*(?:(?:에서|에게|이랑|측이|측은|이|가|은|는)?[^\n,;/]{0,24})?(?:보증금|임대보증금|보\s*\d|월세|월\s*\d|전세|관리비|영업|운영|사용|쓰고|입점|임차|직영|계약|렌트프리|무상\s*임대|첫해|매년|명도|만기))/g;
   while ((m = FLOOR_TENANT_RE.exec(text)) !== null) {
+    addCandidate(m[1] || "");
+  }
+
+  // Pattern D: standalone (㈜)brand + particle + operation verb (catches "1층 모루베이커리에서 운영, 누리온텍이 사용")
+  const VERB_TENANT_RE =
+    /(?:^|[\n,/·;(\s])((?:㈜|\(주\)|주식회사\s*)?[가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})(?:에서|에게|이랑|이|가|은|는)\s*(?:운영|영업|사용|쓰고|입점|입주|임차|직영)/g;
+  while ((m = VERB_TENANT_RE.exec(text)) !== null) {
+    addCandidate(m[1] || "");
+  }
+
+  // Pattern E: explicit corporate mark "(㈜|(주)|주식회사) <name>"
+  const CORP_TENANT_RE =
+    /(?:㈜|\(주\)|주식회사\s*)([가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})/g;
+  while ((m = CORP_TENANT_RE.exec(text)) !== null) {
     addCandidate(m[1] || "");
   }
 
@@ -230,10 +246,26 @@ export function extractMemoRedactionChips(
     if (!rawKw || rawKw === "조합 단서") continue;
     const kw = expandCompoundToken(rawKw);
     const reasonText = v.reason || "";
+    const isOwnerLike =
+      /(?:소유주|소유자|건물주|토지주|매도인|임대인|대표자|성명|개인정보)/.test(
+        `${rawKw} ${reasonText}`,
+      );
+    const isBuildingSuffixLike =
+      /(?:사옥|빌딩|타워|스퀘어|프라자|플라자|여관|모텔|호텔)$/.test(
+        kw.replace(/\s+/g, ""),
+      );
     if (/전화|연락처|핸드폰|휴대폰/.test(reasonText)) {
       pushChip("phone", rawKw);
+    } else if (isOwnerLike) {
+      const strippedOwner = rawKw
+        .replace(/^(?:주인|소유주|소유자|건물주|토지주|지주|임대인|매도인)\s*[:：]?\s*/, "")
+        .replace(/\s*(?:님|여사|선생|씨)$/, "")
+        .trim();
+      pushChip("owner", strippedOwner || rawKw);
     } else if (/지번|번지|도로명|주소/.test(reasonText)) {
       pushChip("jibun", rawKw);
+    } else if (isBuildingSuffixLike) {
+      pushChip("building", kw);
     } else if (/임차|브랜드|상호|프랜차이즈|테넌트|입점/.test(reasonText)) {
       pushChip("tenant", kw);
     } else if (/건물|빌딩|타워|고유명|명칭/.test(reasonText)) {
@@ -285,13 +317,28 @@ export function extractMemoRedactionChips(
 
   // 5b. Existing building name before "건물 있음/철거" or "철거 후" (e.g. "금화장여관 건물 있음")
   const GENERIC_EXISTING_BLDG_RE =
-    /^(?:기존|노후|구옥|단독|근생|상가|본|해당|현재|신축|철거|건물|다세대|다가구|주택|빌딩|상업)$/;
+    /^(?:기존|노후|구옥|단독|근생|상가|본|해당|현재|신축|철거|건물|다세대|다가구|주택|빌딩|상업|브랜드|스포츠|피트니스|메디컬|비즈니스)$/;
   const EXISTING_BLDG_RE =
     /(?:^|[\s,(·/])([가-힣A-Za-z0-9]{2,15})\s*(?:건물\s*(?:있음|존재|소재|철거)|철거\s*후)/g;
   while ((m = EXISTING_BLDG_RE.exec(source)) !== null) {
     const bTok = stripTrailingKoreanParticle((m[1] || "").trim());
     if (bTok.length >= 2 && !GENERIC_EXISTING_BLDG_RE.test(bTok) && !GENERIC_TENANT_CTX_RE.test(bTok)) {
       pushChip("building", bTok);
+    }
+  }
+  // 5c. Spaced proper building/facility name (e.g. "별하온 스포츠센터", "올림프 스포츠센터")
+  const SPACED_FACILITY_BLDG_RE =
+    /(?:^|[\s,(·/:：])([가-힣A-Za-z0-9]{2,12})\s+(스포츠센터|피트니스센터|메디컬센터|브랜드사옥|비즈니스센터)(?=[\s,(·/.]|$)/g;
+  while ((m = SPACED_FACILITY_BLDG_RE.exec(source)) !== null) {
+    const prefix = stripTrailingKoreanParticle((m[1] || "").trim());
+    const facility = (m[2] || "").trim();
+    if (
+      prefix.length >= 2 &&
+      !GENERIC_EXISTING_BLDG_RE.test(prefix) &&
+      !GENERIC_TENANT_CTX_RE.test(prefix) &&
+      !ADMIN_REGION_OR_STATION_RE.test(prefix)
+    ) {
+      pushChip("building", `${prefix} ${facility}`);
     }
   }
 
@@ -313,4 +360,87 @@ export function extractMemoRedactionChips(
           norm(other.token).includes(norm(chip.token)),
       ),
   );
+}
+
+export interface RedactionEntitiesInput {
+  tenants?: ReadonlyArray<string>;
+  buildingNames?: ReadonlyArray<string>;
+  addresses?: ReadonlyArray<string>;
+  ownerContacts?: ReadonlyArray<string>;
+  owners?: ReadonlyArray<string>;
+  roadNames?: ReadonlyArray<string>;
+}
+
+/**
+ * Client-safe SSOT for editor redaction chips, pre-send confirmation sheet, and server publish gate:
+ * starts from deterministic `extractMemoRedactionChips` and appends deduplicated tokens
+ * from `extraEntities` (LLM Strict JSON union) with zero server-only `@/ai/*` imports.
+ */
+export function buildRedactionChipsWithEntities(
+  memoText: string,
+  extraEntities?: RedactionEntitiesInput | null,
+  releasedKeys?: ReadonlySet<string>,
+): MemoRedactionChip[] {
+  const base = extractMemoRedactionChips(memoText, releasedKeys);
+  if (!extraEntities) return base;
+
+  const out: MemoRedactionChip[] = [...base];
+  const seenKeys = new Set(base.map((c) => c.key));
+  const normalizeKey = (s: string) =>
+    stripTrailingKoreanParticle(String(s || "").trim()).toLowerCase().replace(/\s+/g, "");
+  const seenNormByKind = new Set(
+    base.map((c) => `${c.kind}:${c.kind === "phone" ? c.token.replace(/\D/g, "") : normalizeKey(c.token)}`),
+  );
+
+  const appendList = (list: ReadonlyArray<string> | undefined, kind: MemoRedactionKind) => {
+    if (!Array.isArray(list)) return;
+    for (const raw of list) {
+      if (out.length >= 24) break;
+      if (typeof raw !== "string") continue;
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      const cleaned =
+        kind === "tenant" || kind === "building" || kind === "owner"
+          ? stripTrailingKoreanParticle(trimmed)
+          : trimmed;
+      const compact = cleaned.replace(/\s+/g, "");
+      if (kind === "phone") {
+        if (cleaned.replace(/\D/g, "").length < 7) continue;
+      } else {
+        if (cleaned.length < 2) continue;
+        if (kind === "tenant" && (GENERIC_TENANT_CTX_RE.test(compact) || GENERIC_TENANT_DESC_SUFFIX_RE.test(compact) || ADMIN_REGION_OR_STATION_RE.test(compact))) {
+          continue;
+        }
+        if (kind === "building" && (GENERIC_TENANT_CTX_RE.test(compact) || ADMIN_REGION_OR_STATION_RE.test(compact))) {
+          continue;
+        }
+        if (kind === "owner" && GENERIC_TENANT_CTX_RE.test(compact)) {
+          continue;
+        }
+      }
+      const normTok = kind === "phone" ? cleaned.replace(/\D/g, "") : normalizeKey(cleaned);
+      if (!normTok) continue;
+      const dedupeKey = `${kind}:${normTok}`;
+      const chipKey = `${kind}:${cleaned}`;
+      if (seenKeys.has(chipKey) || seenNormByKind.has(dedupeKey)) continue;
+      seenKeys.add(chipKey);
+      seenNormByKind.add(dedupeKey);
+      out.push({
+        key: chipKey,
+        kind,
+        kindLabel: KIND_LABELS[kind],
+        token: cleaned,
+        active: !releasedKeys?.has(chipKey),
+      });
+    }
+  };
+
+  appendList(extraEntities.addresses, "jibun");
+  appendList(extraEntities.roadNames, "jibun");
+  appendList(extraEntities.ownerContacts, "phone");
+  appendList(extraEntities.owners, "owner");
+  appendList(extraEntities.buildingNames, "building");
+  appendList(extraEntities.tenants, "tenant");
+
+  return out;
 }

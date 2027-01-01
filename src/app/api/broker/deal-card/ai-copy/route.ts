@@ -44,6 +44,11 @@ import {
   mergePrivateEntities,
   type ExtractedPrivateEntities,
 } from '@/lib/deal-card/private-entity-extractor';
+import {
+  extractDealCardMemoAuditWithLlm,
+  type DealCardMemoAuditLlm,
+  type LlmMemoStructuredFacts,
+} from '@/lib/deal-card/llm-memo-facts-extractor';
 import { enrichDealCardPublicFacts } from '@/lib/deal-card/public-fact-enricher';
 import { getMarketDefaults } from '@/domain/ontology/market-data-provider';
 import { getCapRateBenchmark } from '@/domain/ontology/market-defaults';
@@ -193,22 +198,46 @@ export async function POST(req: NextRequest) {
     const isRoadOnly =
       /(?:로|길)\s*\d+(?:-\d+)?/.test(input.privateAddressQuery ?? '') &&
       !/[가-힣0-9]동(?:\d+가)?\s*\d+/.test(input.privateAddressQuery ?? '');
-    const publicEnrichment = input.privateAddressQuery
-      ? await enrichDealCardPublicFacts({
-          addressQuery: input.privateAddressQuery,
-          askingPriceKrw: inferredAskKrw,
-          hintUse: input.use,
-          timeoutMs: 3000,
-          memoLandPyeong: input.facts?.landPyeong,
-          memoGfaPyeong: input.facts?.gfaPyeong,
-          isMultiParcel,
-          isRoadOnly,
-        }).catch(() => null)
-      : null;
+    const rawAuditMemo = (input.privateMemoForEntityAudit || '').trim();
+    let preAudit: DealCardMemoAuditLlm | null = null;
+    const isInitialMemoAudit = Boolean(input.isInitialGeneration && rawAuditMemo.length >= 12);
+    const [publicEnrichment, initialAuditRes] = await Promise.all([
+      input.privateAddressQuery
+        ? enrichDealCardPublicFacts({
+            addressQuery: input.privateAddressQuery,
+            askingPriceKrw: inferredAskKrw,
+            hintUse: input.use,
+            timeoutMs: 3000,
+            memoLandPyeong: input.facts?.landPyeong,
+            memoGfaPyeong: input.facts?.gfaPyeong,
+            isMultiParcel,
+            isRoadOnly,
+          }).catch(() => null)
+        : Promise.resolve(null),
+      isInitialMemoAudit ? extractDealCardMemoAuditWithLlm(rawAuditMemo) : Promise.resolve(null),
+    ]);
+    preAudit = initialAuditRes;
+    const llmFacts: LlmMemoStructuredFacts | null = preAudit?.facts ?? null;
 
     const effectiveRegion =
       input.region?.trim() || publicEnrichment?.facts.regionDongLabel || '';
-    const effectiveUse = input.use?.trim() || '';
+    let effectiveUse = input.use?.trim() || '';
+    let effectivePosture = input.posture;
+    if (
+      llmFacts?.posture === 'value_add' &&
+      (llmFacts.constraints.demolitionPlanned ||
+        llmFacts.constraints.demolitionUnconfirmed ||
+        /(?:신축|철거|재건축|개발\s*(?:용|부지)|나대지)/.test(rawAuditMemo))
+    ) {
+      effectivePosture = 'value_add';
+      effectiveUse = '신축·개발 부지';
+    } else if (
+      llmFacts?.use &&
+      llmFacts.use.trim().length >= 2 &&
+      !(llmFacts.use.includes('메디컬') && !/메디컬\s*빌딩|의원.*과반/.test(rawAuditMemo))
+    ) {
+      effectiveUse = llmFacts.use.trim();
+    }
 
     const regionText = String(effectiveRegion || '');
     const sigunguBench =
@@ -217,6 +246,42 @@ export async function POST(req: NextRequest) {
         : getCapRateBenchmark(regionText);
 
     const mergedRawFacts = { ...(input.facts ?? {}) };
+    if (llmFacts) {
+      if (llmFacts.landAreaPyeong && llmFacts.landAreaPyeong > 0 && !mergedRawFacts.landPyeong) {
+        mergedRawFacts.landPyeong = Math.round(llmFacts.landAreaPyeong * 10) / 10;
+      }
+      if (llmFacts.gfaPyeong && llmFacts.gfaPyeong > 0 && !mergedRawFacts.gfaPyeong) {
+        mergedRawFacts.gfaPyeong = Math.round(llmFacts.gfaPyeong * 10) / 10;
+      }
+      if (
+        llmFacts.explicitTotalMonthlyRentManwon &&
+        llmFacts.explicitTotalMonthlyRentManwon > 0 &&
+        !mergedRawFacts.totalMonthlyRentManwon
+      ) {
+        mergedRawFacts.totalMonthlyRentManwon = llmFacts.explicitTotalMonthlyRentManwon;
+      }
+      if (
+        llmFacts.explicitTotalDepositManwon &&
+        llmFacts.explicitTotalDepositManwon > 0 &&
+        /(?:총|합계|합)\s*[:：]?\s*(?:보증금|전세)?|보증금\s*(?:총|합계|합)/.test(rawAuditMemo)
+      ) {
+        mergedRawFacts.estimatedDepositManwon = llmFacts.explicitTotalDepositManwon;
+      }
+      const constraintNotes: string[] = [];
+      if (llmFacts.constraints.evictionUnagreed) constraintNotes.push('전층 명도 미합의');
+      if (llmFacts.constraints.demolitionPlanned) constraintNotes.push('기존 건물 철거 예정');
+      if (llmFacts.constraints.demolitionUnconfirmed) constraintNotes.push('명도·철거 일정 미확정');
+      if (llmFacts.constraints.buyerEvictionBurden) constraintNotes.push('명도 매수인 부담');
+      if (llmFacts.constraints.tenantSuccessionNote) {
+        constraintNotes.push(llmFacts.constraints.tenantSuccessionNote);
+      }
+      if (constraintNotes.length > 0 && !mergedRawFacts.memoSummary?.includes(constraintNotes[0])) {
+        mergedRawFacts.memoSummary = [mergedRawFacts.memoSummary, constraintNotes.join(' · ')]
+          .filter(Boolean)
+          .join(' / ')
+          .slice(0, 1550);
+      }
+    }
     const verifiedPublicFacts: Record<string, string | number | boolean | undefined> = {};
     if (publicEnrichment?.matched && publicEnrichment.ledgerTrusted === true) {
       const pf = publicEnrichment.facts;
@@ -279,7 +344,7 @@ export async function POST(req: NextRequest) {
               : {}),
           }
         : undefined;
-    const postureInfo = POSTURE_LABELS[input.posture];
+    const postureInfo = POSTURE_LABELS[effectivePosture];
     const effectiveCurrentHeadline = input.isInitialGeneration ? '' : input.currentHeadline;
     const effectiveCurrentPoints = input.isInitialGeneration ? [] : input.currentPoints;
     const avoidList = Array.from(
@@ -320,17 +385,18 @@ export async function POST(req: NextRequest) {
     let source: 'llm' | 'fallback' = 'llm';
 
     let llmOut: DealCardCopyLLMOutput | null = null;
-    let llmExtractedEntities: Partial<ExtractedPrivateEntities> | null = null;
-    const rawAuditMemo = (input.privateMemoForEntityAudit || '').trim();
+    let llmExtractedEntities: Partial<ExtractedPrivateEntities> | null = preAudit?.entities ?? null;
     try {
       const [copyRes, entityRes] = await Promise.all([
         requestCopy(prompt.systemPrompt, prompt.userPrompt, input.mode, prompt.factContext),
-        rawAuditMemo.length >= 12
+        !isInitialMemoAudit && rawAuditMemo.length >= 12
           ? extractPrivateEntitiesWithLlm(rawAuditMemo)
           : Promise.resolve(null),
       ]);
       llmOut = copyRes;
-      llmExtractedEntities = entityRes;
+      if (!llmExtractedEntities && entityRes) {
+        llmExtractedEntities = entityRes;
+      }
     } catch (error: unknown) {
       if (error instanceof LLMMockNotAllowedError || isLLMMockNotAllowedError(error)) {
         log.warn('[deal-card/ai-copy] Mock 응답 거부:', error instanceof Error ? error.message : error);
@@ -779,6 +845,7 @@ export async function POST(req: NextRequest) {
       ...(mergedExtractedEntities && hasAnyExtractedPrivateEntity(mergedExtractedEntities)
         ? { extractedPrivateEntities: mergedExtractedEntities }
         : {}),
+      ...(llmFacts ? { extractedMemoFacts: llmFacts } : {}),
     };
     return NextResponse.json(body);
   } catch (outerErr: unknown) {

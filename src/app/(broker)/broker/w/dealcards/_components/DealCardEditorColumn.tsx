@@ -254,6 +254,7 @@ export function DealCardEditorColumn({
       generationSource={activeGenerationSource}
       textareaRef={memoTextareaRef}
       selectiveApplyPrompt={selectiveApplyPrompt}
+      extractedPrivateEntities={activeItem?.extractedPrivateEntities ?? null}
     />
   );
 

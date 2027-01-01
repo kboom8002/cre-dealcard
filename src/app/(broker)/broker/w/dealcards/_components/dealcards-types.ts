@@ -27,6 +27,10 @@ import {
 } from "@/lib/deal-card/copy-limits";
 import { TERMS } from "@/lib/ux/lexicon";
 import type { ExtractedPrivateEntities } from "@/lib/deal-card/private-entity-extractor";
+import {
+  applyLlmMemoFactsToDealCard,
+  type LlmMemoStructuredFacts,
+} from "@/lib/deal-card/llm-memo-facts-reconciler";
 
 export interface BuildingListItem {
   id: string;
@@ -553,7 +557,8 @@ export async function runHybridMemoGenerationWithMeta(
   rawMemoText: string,
   baseCard4: Card4Data
 ): Promise<HybridMemoGenerationResult> {
-  const slotMapped = parseMemoIntoCard4(rawMemoText, baseCard4);
+  const slotMappedBase = parseMemoIntoCard4(rawMemoText, baseCard4);
+  const slotMapped = slotMappedBase;
   const structuredFacts = extractMemoStructuredFacts(rawMemoText);
   const detectedAddressQuery = extractAddressQueryFromMemo(rawMemoText);
 
@@ -608,7 +613,9 @@ export async function runHybridMemoGenerationWithMeta(
         slotMapped.posture === "owner_occupied"
           ? "사옥형 빌딩"
           : slotMapped.posture === "value_add"
-            ? "상업용 빌딩"
+            ? /(?:신축|철거|개발|재건축|나대지)/.test(rawMemoText)
+              ? "신축·개발 부지"
+              : "상업용 빌딩"
             : "임대형 빌딩";
       const resolvedUse = slotMapped.use || neutralPostureUse;
       const memoDefersAreaToLedger =
@@ -715,30 +722,43 @@ export async function runHybridMemoGenerationWithMeta(
         aiJson.extractedPrivateEntities && typeof aiJson.extractedPrivateEntities === "object"
           ? (aiJson.extractedPrivateEntities as ExtractedPrivateEntities)
           : undefined;
+      const extractedMemoFacts =
+        aiJson.extractedMemoFacts && typeof aiJson.extractedMemoFacts === "object"
+          ? (aiJson.extractedMemoFacts as LlmMemoStructuredFacts)
+          : undefined;
+
+      const assembledCard4: Card4Data = {
+        ...slotMapped,
+        region: resolvedRegion,
+        use: resolvedUse,
+        ...(resolvedArea !== undefined ? { area: resolvedArea } : {}),
+        ...(resolvedGfaPyung !== undefined ? { gfaPyung: resolvedGfaPyung } : {}),
+        ...(resolvedLandPyung !== undefined ? { landAreaPyung: resolvedLandPyung } : {}),
+        headline:
+          nextHeadline ||
+          deriveDealCardHeadline({
+            posture: slotMapped.posture || "income",
+            points: nextPoints,
+          }),
+        points: nextPoints,
+        ...(nextPointCandidates && nextPointCandidates.length > 0
+          ? { pointCandidates: nextPointCandidates }
+          : {}),
+        generationSource: "ai_memo",
+        provenance: {
+          points: nextPointProvenance,
+        },
+      };
+      const reconciledCard4 = extractedMemoFacts
+        ? applyLlmMemoFactsToDealCard({
+            slotMapped: assembledCard4,
+            llmFacts: extractedMemoFacts,
+            rawMemoText,
+          })
+        : assembledCard4;
 
       return {
-        card4: {
-          ...slotMapped,
-          region: resolvedRegion,
-          use: resolvedUse,
-          ...(resolvedArea !== undefined ? { area: resolvedArea } : {}),
-          ...(resolvedGfaPyung !== undefined ? { gfaPyung: resolvedGfaPyung } : {}),
-          ...(resolvedLandPyung !== undefined ? { landAreaPyung: resolvedLandPyung } : {}),
-          headline:
-            nextHeadline ||
-            deriveDealCardHeadline({
-              posture: slotMapped.posture || "income",
-              points: nextPoints,
-            }),
-          points: nextPoints,
-          ...(nextPointCandidates && nextPointCandidates.length > 0
-            ? { pointCandidates: nextPointCandidates }
-            : {}),
-          generationSource: "ai_memo",
-          provenance: {
-            points: nextPointProvenance,
-          },
-        },
+        card4: reconciledCard4,
         source: apiSource,
         ...(apiSource === "fallback" ? { fallbackReason: "llm_fallback" as const } : {}),
         ...(warnings && warnings.length > 0 ? { warnings } : {}),

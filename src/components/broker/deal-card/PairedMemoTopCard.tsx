@@ -5,7 +5,10 @@ import { RotateCw, Sparkles } from "lucide-react";
 import type { DealCardGenerationSource } from "@/lib/deal-card/card4-schema";
 import { stripInternalQaMemoTag } from "@/lib/deal-card/memo-pairing";
 import { TERMS } from "@/lib/ux/lexicon";
-import { extractMemoRedactionChips } from "@/lib/deal-card/memo-redaction-chips";
+import {
+  buildRedactionChipsWithEntities,
+  type RedactionEntitiesInput,
+} from "@/lib/deal-card/memo-redaction-chips";
 import {
   EditorSectionCard,
   FieldGroupWell,
@@ -60,6 +63,7 @@ export interface PairedMemoTopCardProps {
   generationSource?: DealCardGenerationSource;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   selectiveApplyPrompt?: SelectiveMemoApplyPrompt | null;
+  extractedPrivateEntities?: RedactionEntitiesInput | null;
 }
 
 export function PairedMemoTopCard({
@@ -79,6 +83,7 @@ export function PairedMemoTopCard({
   generationSource = "ai_memo",
   textareaRef,
   selectiveApplyPrompt = null,
+  extractedPrivateEntities = null,
 }: PairedMemoTopCardProps) {
   const [isCollapsed, setIsCollapsed] = useState<boolean>(() =>
     mode === "paired" &&
@@ -111,7 +116,11 @@ export function PairedMemoTopCard({
     }
   }, [memoText]);
 
-  const redactionChips = extractMemoRedactionChips(memoText, releasedRedactionKeys);
+  const redactionChips = buildRedactionChipsWithEntities(
+    memoText,
+    extractedPrivateEntities,
+    releasedRedactionKeys,
+  );
   const toggleRedactionChip = (key: string) => {
     setReleasedRedactionKeys((prev) => {
       const next = new Set(prev);

@@ -21,7 +21,7 @@ import {
   type Card4Data,
   type DealCardGenerationSource,
 } from "@/lib/deal-card/card4-schema";
-import { extractMemoRedactionChips } from "@/lib/deal-card/memo-redaction-chips";
+import { buildRedactionChipsWithEntities } from "@/lib/deal-card/memo-redaction-chips";
 import {
   computeDealCardFieldDiffs,
   evaluateDealCardReadiness,
@@ -5426,7 +5426,10 @@ function DealCardsWorkspaceInner() {
             </p>
           )}
           {(() => {
-            const hiddenCount = extractMemoRedactionChips(activeMemoText).length;
+            const hiddenCount = buildRedactionChipsWithEntities(
+              activeMemoText,
+              activeItem?.extractedPrivateEntities ?? null,
+            ).length;
             return (
               <p
                 data-testid="dealcard-presend-blind-reassurance"
@@ -5723,7 +5726,10 @@ function DealCardsWorkspaceInner() {
         card4={effectiveCard4}
         dealId={liveCanonicalId || ""}
         isPublished={activeItem?.status === "sent"}
-        redactedMemoTokens={extractMemoRedactionChips(activeMemoText)
+        redactedMemoTokens={buildRedactionChipsWithEntities(
+          activeMemoText,
+          activeItem?.extractedPrivateEntities ?? null,
+        )
           .filter((c) => c.active)
           .map((c) => c.token)}
         managementName={activeItem?.managementName}

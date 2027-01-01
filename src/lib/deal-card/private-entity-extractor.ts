@@ -10,7 +10,12 @@
 import { z } from 'zod';
 import { callLLM } from '@/ai/llm-client';
 import { getModel } from '@/ai/model-selector';
-import { extractMemoRedactionChips, extractMemoTenantNames } from './memo-redaction-chips';
+import {
+  buildRedactionChipsWithEntities,
+  extractMemoRedactionChips,
+  extractMemoTenantNames,
+} from './memo-redaction-chips';
+export { buildRedactionChipsWithEntities };
 import { findExactLeaseAmountLeakages, type BlindViolation } from './blind-guard';
 
 export const ExtractedPrivateEntitiesSchema = z.object({
@@ -32,13 +37,13 @@ const PROTECTED_NOUN_SUFFIX_RE =
   /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|상가|식당가|빌라)$/;
 
 const GENERIC_CRE_ENTITY_RE =
-  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|세입자|소유주|건물주|매도인|매수인|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
+  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|세입자|소유주|건물주|매도인|매수인|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|일부|절반|나머지|일부분|반층|전부|모두|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
 
 const GENERIC_TENANT_DESC_SUFFIX_RE =
   /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|공간|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
 
 const ADMIN_REGION_OR_STATION_RE =
-  /^[가-힣0-9]+(?:특별시|광역시|시|구|군|동(?:\d+가)?|읍|면|리|역)$/;
+  /^[가-힣0-9]+(?:특별시|광역시|시|구|군|동(?:\d+가)?|읍|면|(?<!(?:베이커|갤러|팩토|로스터|브루어|라이브러|스토리|주얼|악세서|액세서|파티세|인테|패밀|델|크|모|소|두|주|보))리|역)$/;
 
 const SPECIFIC_ADDRESS_NUMBER_RE =
   /(?:(?:산\s*)?\d{1,4}-\d{1,4}(?:번지)?|\d{1,4}\s*번지|(?:[가-힣0-9]+(?:로|길))\s*\d{1,4}(?:-\d{1,3})?)/;
@@ -217,12 +222,34 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
     }
   }
 
+  // Spaced proper building/facility phrases (e.g. "별하온 스포츠센터")
+  const spacedFacilityRe =
+    /(?:^|[\s,(·/:：])([가-힣A-Za-z0-9]{2,12})\s+(스포츠센터|피트니스센터|메디컬센터|브랜드사옥|비즈니스센터)(?=[\s,(·/.]|$)/g;
+  while ((m = spacedFacilityRe.exec(source)) !== null) {
+    const prefix = stripKoreanParticlesExtended((m[1] || '').trim());
+    const facility = (m[2] || '').trim();
+    if (
+      prefix.length >= 2 &&
+      !GENERIC_CRE_ENTITY_RE.test(prefix) &&
+      !ADMIN_REGION_OR_STATION_RE.test(prefix)
+    ) {
+      buildingNames.push(`${prefix} ${facility}`);
+      if (prefix.length >= 3) buildingNames.push(prefix);
+    }
+  }
+
   // Derive unique stems from proper building names and corporate owner names (e.g. 세르빈홀딩스 -> 세르빈)
   for (const bName of [...buildingNames, ...owners]) {
     const stem = extractUniqueBuildingStem(bName);
     if (stem && stem.length >= 3) {
       buildingNames.push(stem);
     }
+  }
+
+  // Explicit corporate prefix entities anywhere in memo (e.g. "㈜누리온텍이", "(주)누리온텍")
+  const corpPrefixTenantRe = /(?:㈜|\(주\)|주식회사\s*)([가-힣A-Za-z][가-힣A-Za-z0-9&]{1,18})/g;
+  while ((m = corpPrefixTenantRe.exec(source)) !== null) {
+    if (m[1]) tenants.push(stripKoreanParticlesExtended(m[1]));
   }
 
   // Derive bare road names from specific road-address tokens (e.g. 연무장길 913 -> 연무장길, 테헤란로25길 37 -> 테헤란로25길)
@@ -276,22 +303,24 @@ export async function extractPrivateEntitiesWithLlm(
         systemPrompt: [
           '당신은 한국 상업용 부동산 비정형 메모에서 비공개 식별 엔티티만 추출하는 보안 분류기입니다.',
           '반드시 순수 JSON 객체만 반환하십시오.',
-          '스키마: {"tenants":[],"buildingNames":[],"addresses":[],"ownerContacts":[],"exactAmounts":[]}',
+          '스키마: {"tenants":[],"buildingNames":[],"addresses":[],"roadNames":[],"owners":[],"ownerContacts":[],"exactAmounts":[]}',
           '규칙:',
-          '- tenants: 특정 상호/브랜드/임차인명(조사 제거, 일반 업종명 "카페/치과/사무실/브랜드사옥/스포츠센터" 제외)',
-          '- buildingNames: 고유 건물명(일반어 "근생빌딩/사옥/신축부지" 제외)',
-          '- addresses: 지번·도로명 건물번호("도로 4m" 같은 도로 폭 제외)',
-          '- ownerContacts: 소유주/담당자 전화번호',
+          '- tenants: 특정 상호/브랜드/임차인명(조사 및 ㈜/(주)/주식회사 접두어 제거, 일반 업종명 "카페/치과/사무실/브랜드사옥/스포츠센터/절반/전면/후면" 제외)',
+          '- buildingNames: 고유 건물명(공백 포함 고유 시설명 예: "별하온 스포츠센터", 숙박/사옥 예: "금화장여관"/"한결브랜드사옥" 포함, 일반어 "근생빌딩/사옥/신축부지" 제외)',
+          '- addresses: 지번·도로명 건물번호("도로 4m" 같은 도로 폭, "월 880만으로 2028" 같은 금액 제외)',
+          '- roadNames: 번호를 뗀 고유 도로명/골목명(예: "테헤란로25길", "연무장길", 일반어 "도로/대로변" 제외)',
+          '- owners: 건물주/토지주 성명 및 법인명(예: "박정호", "최다온", "이영숙", "세르빈홀딩스")',
+          '- ownerContacts: 소유주/담당자 전화번호(숫자 7자리 이상)',
           '- exactAmounts: 층별 정밀 보증금/월세/전세 금액 원문(예: "월 210만원", "전세 8천만원")',
         ].join('\n'),
         userPrompt: source.slice(0, 2000),
         model: getModel('sol'),
         reasoningEffort: 'low',
         temperature: 0,
-        maxTokens: 350,
+        maxTokens: 900,
         responseFormat: 'json_object',
       },
-      { allowMock: false, timeoutMs: 4_000 },
+      { allowMock: false, timeoutMs: 12_000 },
     );
     if ((llmRes as { isMock?: boolean }).isMock) return null;
     const rawContent = typeof llmRes.content === 'string' ? llmRes.content.trim() : '';
