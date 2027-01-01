@@ -102,7 +102,6 @@ export function buildImQuickGenerateRequestPayload(
     officialLandPricePerSqm,
     parcels,
     closingLine,
-    disclosurePolicy,
     brokerName,
     brokerageName,
     brokerPhone,
@@ -173,7 +172,13 @@ export function buildImQuickGenerateRequestPayload(
           ).estimatedMonthlyMgmtFeeManwon,
         }
       : {}),
-    disclosurePolicy,
+    // 헌법 §1 (v1.2): IM은 항상 지번 전체·상세 공개 단일 모드(소유주 직통 연락처만 비공개)
+    disclosurePolicy: {
+      hideAddressDetail: false,
+      hideTenantNames: false,
+      hideBuildingName: false,
+      hideOwnerContact: true,
+    } satisfies ImDisclosurePolicy,
     brokerName,
     brokerageName,
     brokerPhone,

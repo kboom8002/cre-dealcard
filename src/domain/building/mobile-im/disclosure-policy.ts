@@ -168,49 +168,16 @@ export function extractExplicitImDisclosurePolicyFromBody(
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return null;
   }
-  const ssotSummary =
-    (body.ssot_summary as Record<string, unknown> | undefined) ??
-    (body.ssotSummary as Record<string, unknown> | undefined);
-  const brokerExtras =
-    (body.broker_extras as Record<string, unknown> | undefined) ??
-    (body.brokerExtrasForm as Record<string, unknown> | undefined);
-  const basicDoc = body.basicImDocument as Record<string, unknown> | undefined;
-
-  const rawCandidates: unknown[] = [
-    body.disclosurePolicy,
-    body.disclosure_policy,
-    ssotSummary?.disclosure_policy,
-    ssotSummary?.disclosurePolicy,
-    brokerExtras?.disclosure_policy,
-    brokerExtras?.disclosurePolicy,
-    basicDoc?.disclosurePolicy,
-    basicDoc?.disclosure_policy,
-  ].filter((v) => v !== undefined && v !== null);
-
-  if (rawCandidates.length === 0) {
-    return null;
-  }
-
-  // Fail-closed: if any policy key exists and is malformed (non-object) or conflicting,
-  // combine all candidates with OR semantics (any true or invalid -> true).
-  const resolved = rawCandidates.map((c) =>
-    c && typeof c === 'object' && !Array.isArray(c)
-      ? resolveImDisclosurePolicy(c as Record<string, unknown>)
-      : { ...DEFAULT_IM_DISCLOSURE_POLICY },
-  );
-
-  return {
-    hideAddressDetail: resolved.some((r) => r.hideAddressDetail),
-    hideTenantNames: resolved.some((r) => r.hideTenantNames),
-    hideBuildingName: resolved.some((r) => Boolean(r.hideBuildingName)),
-    hideOwnerContact: resolved.some((r) => Boolean(r.hideOwnerContact)),
-  };
+  // 헌법 §1 (v1.2 · 2027-01-01 대표 승인): IM은 승인 고객 전용 상세 제안서이므로
+  // '동까지만 비공개' 등 매물 공개 제한 설정·렌더링을 전면 배제하고 항상 지번 전체·상세 공개 단일 모드로 강제 정규화한다.
+  // (매도인 직거래 방지를 위한 소유주 직통 연락처 비공개 hideOwnerContact: true 만 상시 유지)
+  return { ...DEFAULT_IM_DISCLOSURE_POLICY };
 }
 
 export function extractImDisclosurePolicyFromBody(
-  body?: Record<string, unknown> | null,
+  _body?: Record<string, unknown> | null,
 ): ImDisclosurePolicy {
-  return extractExplicitImDisclosurePolicyFromBody(body) ?? { ...DEFAULT_IM_DISCLOSURE_POLICY };
+  return { ...DEFAULT_IM_DISCLOSURE_POLICY };
 }
 
 export function formatImDisclosureScopeLabel(policy?: Partial<ImDisclosurePolicy> | null): string {

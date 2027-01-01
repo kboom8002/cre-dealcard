@@ -748,7 +748,7 @@ function ImWorkspaceInner() {
         : BLANK_IM_HIGHLIGHTS.map((h) => ({ ...h, bullets: [...(h.bullets || [])] })))
   );
   const [disclosurePolicy, setDisclosurePolicy] = useState<ImDisclosurePolicy>(() =>
-    resolveImDisclosurePolicy(currentItem?.disclosurePolicy)
+    resolveImDisclosurePolicy(undefined)
   );
   const [fieldSources, setFieldSources] = useState<ImFieldSourceMap>(
     () => currentItem?.fieldSources || {}
@@ -859,7 +859,7 @@ function ImWorkspaceInner() {
           ? DEFAULT_IM_AXIOS_HIGHLIGHTS
           : BLANK_IM_HIGHLIGHTS.map((h) => ({ ...h, bullets: [...(h.bullets || [])] })))
     );
-    setDisclosurePolicy(resolveImDisclosurePolicy(item.disclosurePolicy));
+    setDisclosurePolicy(resolveImDisclosurePolicy(undefined));
     setFieldSources(item.fieldSources || {});
     setPostureMismatchWarning(false);
     setHighlightRevertMap({});
@@ -3217,7 +3217,7 @@ function ImWorkspaceInner() {
     const isLivePublished =
       currentItem?.status === "published" &&
       (!isPublishedDirty || exportEditionScope === "published");
-    const isBlindExport = Boolean(disclosurePolicy?.hideAddressDetail);
+    const isBlindExport = false;
     const scopeLabel = isPublishedDirty && exportEditionScope === "draft"
       ? `수정 초안 · ${isBlindExport ? "동까지만" : "상세"}`
       : isLivePublished
@@ -4325,22 +4325,6 @@ function ImWorkspaceInner() {
         liveValue: `${base.photoCount}장`,
         draftValue: `${photoEntries.length}장`,
       });
-    }
-    if (base.disclosurePolicy) {
-      const bp = resolveImDisclosurePolicy(base.disclosurePolicy);
-      const dp = resolveImDisclosurePolicy(disclosurePolicy);
-      if (
-        bp.hideAddressDetail !== dp.hideAddressDetail ||
-        bp.hideBuildingName !== dp.hideBuildingName ||
-        bp.hideTenantNames !== dp.hideTenantNames ||
-        bp.hideOwnerContact !== dp.hideOwnerContact
-      ) {
-        diffs.push({
-          label: "공개 범위",
-          liveValue: formatImDisclosureScopeLabel(bp),
-          draftValue: formatImDisclosureScopeLabel(dp),
-        });
-      }
     }
     return diffs;
   }, [
@@ -5794,10 +5778,6 @@ function ImWorkspaceInner() {
             onCopyShareLink={handleCopyImShareLink}
             mainPurpose={currentItem?.mainPurpose}
             disclosurePolicy={disclosurePolicy}
-            onChangeDisclosurePolicy={(nextPolicy) => {
-              setDisclosurePolicy(nextPolicy);
-              syncCurrentItemPatch({ disclosurePolicy: nextPolicy });
-            }}
             fieldSources={fieldSources}
             rentRollSubTab={rentRollSubTab}
             onChangeRentRollSubTab={setRentRollSubTab}

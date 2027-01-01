@@ -91,9 +91,8 @@ export async function evaluateQuickGeneratePublishGate(params: {
       ? 'draft'
       : 'published';
   if (fullDocBody && typeof fullDocBody === 'object') {
-    const resolvedDisclosure = resolveImDisclosurePolicy(
-      body.disclosurePolicy ?? body.disclosure_policy ?? (fullDocBody as any).disclosurePolicy,
-    );
+    // 헌법 §1 (v1.2): IM은 항상 지번 전체·상세 공개 단일 모드(소유주 연락처만 비공개)로 저장한다.
+    const resolvedDisclosure = resolveImDisclosurePolicy(undefined);
     (fullDocBody as any).disclosurePolicy = resolvedDisclosure;
     (fullDocBody as any).disclosure_policy = resolvedDisclosure;
     if (preservePublished) {

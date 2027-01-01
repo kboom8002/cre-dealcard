@@ -1152,7 +1152,7 @@ export function ImEditorPanels({
           </div>
         ) : null}
 
-        {/* 카드 1: 주소 · 공개 범위 */}
+        {/* 카드 1: 주소 */}
         <EditorSectionCard
           stepNumber={1}
           title={
@@ -1162,7 +1162,7 @@ export function ImEditorPanels({
               data-testid="im-step-heading-specs"
               className="focus:outline-none"
             >
-              주소 · 공개 범위
+              주소
             </span>
           }
           headerAction={renderFieldSourceBadge("address") || undefined}
@@ -1350,171 +1350,6 @@ export function ImEditorPanels({
 
             </div>
           </div>
-          {onChangeDisclosurePolicy && (
-            <div
-              data-testid="im-disclosure-policy-controls"
-              className="pt-2.5 border-t border-slate-100 space-y-2 text-sm"
-            >
-              <button
-                type="button"
-                data-testid="im-disclosure-policy-toggle"
-                aria-expanded={isDisclosureOpen}
-                onClick={() => setIsDisclosureOpen((prev) => !prev)}
-                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[10px] border border-slate-200/80 bg-[#F8FAFC] hover:bg-slate-100 px-3.5 py-1.5 text-left cursor-pointer transition-colors"
-              >
-                <span className="font-bold text-[#334155]">
-                  공개 범위: {formatImDisclosureScopeLabel(resolvedDisclosure)}
-                </span>
-                <span className="text-sm font-semibold text-[#475569] shrink-0" aria-hidden="true">
-                  {isDisclosureOpen ? "▴" : "▾"}
-                </span>
-              </button>
-              <div className={isDisclosureOpen ? "space-y-2 pt-1" : "hidden"}>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="im-disclosure-preset-full"
-                    aria-pressed={
-                      !resolvedDisclosure.hideAddressDetail &&
-                      !resolvedDisclosure.hideBuildingName &&
-                      !resolvedDisclosure.hideTenantNames
-                    }
-                    onClick={() =>
-                      onChangeDisclosurePolicy({
-                        hideAddressDetail: false,
-                        hideTenantNames: false,
-                        hideBuildingName: false,
-                        hideOwnerContact: true,
-                      })
-                    }
-                    className={`min-h-[44px] px-2.5 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
-                      !resolvedDisclosure.hideAddressDetail &&
-                      !resolvedDisclosure.hideBuildingName &&
-                      !resolvedDisclosure.hideTenantNames
-                        ? "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
-                        : "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
-                    }`}
-                  >
-                    상세 공개 (기본)
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="im-disclosure-preset-dong-only"
-                    aria-pressed={
-                      Boolean(
-                        resolvedDisclosure.hideAddressDetail &&
-                          resolvedDisclosure.hideBuildingName &&
-                          resolvedDisclosure.hideTenantNames &&
-                          resolvedDisclosure.hideOwnerContact,
-                      )
-                    }
-                    onClick={() =>
-                      onChangeDisclosurePolicy({
-                        hideAddressDetail: true,
-                        hideTenantNames: true,
-                        hideBuildingName: true,
-                        hideOwnerContact: true,
-                      })
-                    }
-                    className={`min-h-[44px] px-2.5 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
-                      resolvedDisclosure.hideAddressDetail &&
-                      resolvedDisclosure.hideBuildingName &&
-                      resolvedDisclosure.hideTenantNames &&
-                      resolvedDisclosure.hideOwnerContact
-                        ? "bg-slate-900 border-slate-900 text-white"
-                        : "bg-white border-[#CBD5E1] text-[#334155] hover:bg-slate-50"
-                    }`}
-                  >
-                    동까지만 비공개
-                  </button>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="im-disclosure-addr-toggle"
-                    aria-pressed={!resolvedDisclosure.hideAddressDetail}
-                    onClick={() => {
-                      const nextHideAddr = !resolvedDisclosure.hideAddressDetail;
-                      onChangeDisclosurePolicy(
-                        nextHideAddr
-                          ? {
-                              hideAddressDetail: true,
-                              hideTenantNames: true,
-                              hideBuildingName: true,
-                              hideOwnerContact: true,
-                            }
-                          : {
-                              ...resolvedDisclosure,
-                              hideAddressDetail: false,
-                            },
-                      );
-                    }}
-                    className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
-                      resolvedDisclosure.hideAddressDetail
-                        ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
-                        : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
-                    }`}
-                  >
-                    {resolvedDisclosure.hideAddressDetail ? "주소: 동까지만" : "주소: 상세 번지"}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="im-disclosure-tenant-toggle"
-                    aria-pressed={!resolvedDisclosure.hideTenantNames}
-                    onClick={() =>
-                      onChangeDisclosurePolicy({
-                        ...resolvedDisclosure,
-                        hideTenantNames: !resolvedDisclosure.hideTenantNames,
-                      })
-                    }
-                    className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
-                      resolvedDisclosure.hideTenantNames
-                        ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
-                        : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
-                    }`}
-                  >
-                    {resolvedDisclosure.hideTenantNames ? "임차상호: 비공개" : "임차상호: 공개"}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="im-disclosure-building-name-toggle"
-                    aria-pressed={!resolvedDisclosure.hideBuildingName}
-                    onClick={() =>
-                      onChangeDisclosurePolicy({
-                        ...resolvedDisclosure,
-                        hideBuildingName: !resolvedDisclosure.hideBuildingName,
-                      })
-                    }
-                    className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
-                      resolvedDisclosure.hideBuildingName
-                        ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
-                        : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
-                    }`}
-                  >
-                    {resolvedDisclosure.hideBuildingName ? "건물명: 비공개" : "건물명: 공개"}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="im-disclosure-owner-contact-toggle"
-                    aria-pressed={!resolvedDisclosure.hideOwnerContact}
-                    onClick={() =>
-                      onChangeDisclosurePolicy({
-                        ...resolvedDisclosure,
-                        hideOwnerContact: !resolvedDisclosure.hideOwnerContact,
-                      })
-                    }
-                    className={`min-h-[44px] px-2.5 py-1 rounded-[8px] border text-sm font-bold cursor-pointer transition ${
-                      resolvedDisclosure.hideOwnerContact
-                        ? "bg-white border-[#64748B] text-[#334155] hover:bg-slate-50"
-                        : "bg-blue-50 border-[#1D4ED8] text-[#1D4ED8]"
-                    }`}
-                  >
-                    {resolvedDisclosure.hideOwnerContact ? "소유주 연락처: 비공개" : "소유주 연락처: 공개"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </EditorSectionCard>
 
         {/* 카드 2: 매물 유형 */}

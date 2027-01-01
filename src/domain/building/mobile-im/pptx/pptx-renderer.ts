@@ -527,9 +527,7 @@ export class MobileImPptxRenderer {
           );
       const isBlindDeckForDocno = Boolean(
         deckDisclosurePolicy?.hideAddressDetail ||
-          deckDisclosurePolicy?.hideBuildingName ||
-          input.doc.body?.is_blind ||
-          input.doc.body?.blind,
+          deckDisclosurePolicy?.hideBuildingName,
       );
       const docno =
         rawDocno && isBlindDeckForDocno && !rawDocno.endsWith('-B')
