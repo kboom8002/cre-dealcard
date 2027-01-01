@@ -15,6 +15,8 @@ import type { PublicImDenyReason } from "@/lib/im-lite/im-public-guard";
 import { getServerViewer } from "@/lib/server-viewer";
 import { isOwnerOrAdmin } from "@/domain/public-projection/access";
 import { getCanonicalSiteUrl } from "@/lib/site-url";
+import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
+import { extractImDisclosurePolicyFromBody } from "@/domain/building/mobile-im/disclosure-policy";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +49,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { resolved, data } = await loadShortShareData(code);
   const siteUrl = getCanonicalSiteUrl();
 
+  const commitSha =
+    process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || "local";
+
   if (resolved?.kind === "dealcard") {
     const ogImageUrl = `${siteUrl}/api/og/deal/${resolved.buildingId}/kakao-v2?v=sz2`;
     return {
       title: { absolute: "비공개 매물 요약 딜카드 | 크리딜" },
       description: "담당 공인중개사가 전달한 비공개 상업용 부동산 매물 요약 브리핑입니다.",
+      robots: { index: false, follow: false },
+      other: { "credeal-commit": commitSha },
       openGraph: {
         title: "비공개 매물 요약 딜카드",
         description: "담당 공인중개사가 전달한 비공개 상업용 부동산 매물 요약 브리핑입니다.",
@@ -76,6 +83,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return {
       title: { absolute: `${ogTitle} | 크리딜` },
       description: ogDesc,
+      robots: { index: false, follow: false },
+      other: { "credeal-commit": commitSha },
       openGraph: {
         title: ogTitle,
         description: ogDesc,
@@ -101,6 +110,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: { absolute: fallbackTitle },
     description: fallbackDesc,
+    robots: { index: false, follow: false },
+    other: { "credeal-commit": commitSha },
     openGraph: {
       title: fallbackTitle,
       description: fallbackDesc,
@@ -178,7 +189,13 @@ export default async function ShortShareRedirectOrViewerPage({ params }: Props) 
         ssotSummary: undefined,
         heroCard: undefined,
       } as any)
-    : data;
+    : (() => {
+        if (isBroker) return data;
+        const dp = extractImDisclosurePolicyFromBody(data as unknown as Record<string, unknown>);
+        return dp.hideAddressDetail || dp.hideTenantNames || dp.hideBuildingName || dp.hideOwnerContact
+          ? deepScrubBlindImPayloadForPublic(data, resolved.buildingId, dp)
+          : data;
+      })();
 
   return (
     <MobileIMViewer

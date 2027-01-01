@@ -7,7 +7,10 @@
  * `pptx_sections`, `parcels`, `basicImDocument`, etc.) when blind mode is active.
  */
 import {
+  bracketYearDecadeLabel,
   formatImPublicTitle,
+  formatNonInflatingBlindParking,
+  maskBlindHighlightSpecProse,
   maskImAddressToDong,
   maskImTenantDisplay,
   resolveImDisclosurePolicy,
@@ -15,6 +18,7 @@ import {
   stripLotNumberForPublicCopy,
   type ImDisclosurePolicy,
 } from '@/domain/building/mobile-im/disclosure-policy';
+import { projectImDisplaySnapshot } from '@/domain/building/mobile-im/im-snapshot-projector';
 
 const PERMANENT_SECRET_KEYS_TO_DELETE = new Set([
   'private_memo',
@@ -48,6 +52,40 @@ const ADDRESS_BLIND_KEYS_TO_DELETE = new Set([
   'cadastral_map_image',
   'cadastralImage',
   'cadastralImageUrl',
+]);
+
+// Claude T2-02 P0: Strip exact triangulation specs from SSR Flight JSON when blind mode is active
+const EXACT_SPEC_BLIND_KEYS_TO_DELETE = new Set([
+  'buildingRegister',
+  'landUsePlan',
+  'landArea',
+  'totalArea',
+  'totArea',
+  'platArea',
+  'archArea',
+  'landAreaSqm',
+  'totalGrossAreaSqm',
+  'land_area_sqm',
+  'total_gross_area_sqm',
+  'gross_floor_area_sqm',
+  'landAreaPyeong',
+  'totalGrossAreaPyeong',
+  'areaM2',
+  'areaSqm',
+  'area_sqm',
+  'leasedAreaSqm',
+  'exclusiveAreaSqm',
+  'parkingCount',
+  'parking_count',
+  'parking_total',
+  'useAprDay',
+  'approvalDate',
+  'completion_date',
+  'completion_year',
+  'built_year',
+  'raw_text',
+  'raw_input',
+  'raw',
 ]);
 
 const BUILDING_NAME_BLIND_KEYS_TO_DELETE = new Set([
@@ -232,6 +270,7 @@ function shouldDeleteKeyForPolicy(key: string, dp: ImDisclosurePolicy): boolean 
   if (PERMANENT_SECRET_KEYS_TO_DELETE.has(key)) return true;
   if (dp.hideOwnerContact && key === 'sellerContact') return true;
   if (dp.hideAddressDetail && ADDRESS_BLIND_KEYS_TO_DELETE.has(key)) return true;
+  if (dp.hideAddressDetail && EXACT_SPEC_BLIND_KEYS_TO_DELETE.has(key)) return true;
   if ((Boolean(dp.hideBuildingName) || dp.hideAddressDetail) && BUILDING_NAME_BLIND_KEYS_TO_DELETE.has(key)) {
     return true;
   }
@@ -532,6 +571,16 @@ function scrubStringValue(
   if (hideAddr) {
     next = bandExactAreaTokensInText(next);
     next = next
+      .replace(/(\|\s*사용승인일\s*\|\s*)(\d{4}[^|\n]*)(\|)/g, (_m, p1: string, yrCell: string, p3: string) => {
+        const lbl = bracketYearDecadeLabel(yrCell);
+        return lbl ? `${p1}${lbl} ${p3}` : `${p1}비공개 ${p3}`;
+      })
+      .replace(/(\|\s*주차[^|\n]*\|\s*)(?:총\s*)?(\d+)\s*대([^|\n]*\|)/g, (_m, p1: string, cntStr: string, p3: string) => {
+        const lbl = formatNonInflatingBlindParking(Number(cntStr));
+        return lbl ? `${p1}${lbl} ${p3}` : `${p1}비공개 ${p3}`;
+      });
+    next = maskBlindHighlightSpecProse(next);
+    next = next
       .replace(/경의선\s*숲길\s*공원에?\s*정면(?:으로)?\s*접[해하고][^\s,.]*/g, '인근 공원에 인접하고')
       .replace(/경의선\s*숲길\s*(?:공원\s*)?정면/g, '공원 인접')
       .replace(/경의선\s*숲길\s*공원/g, '인근 공원')
@@ -788,6 +837,28 @@ export function deepScrubBlindImPayloadForPublic<T>(
     return doc;
   }
   const normalizedPolicy = resolveImDisclosurePolicy(dp);
+  // Compute band-only snapshot BEFORE deleting raw exact triangulation keys so blind UI cards keep full parity
+  const preComputedBlindSnapshot =
+    normalizedPolicy.hideAddressDetail && doc && typeof doc === 'object' && !Array.isArray(doc)
+      ? (() => {
+          try {
+            const snap = projectImDisplaySnapshot(doc as Record<string, unknown>, 'blind');
+            return {
+              addressDisplay: snap.addressDisplay,
+              landDisplay: snap.landArea.display,
+              grossDisplay: snap.grossArea.display,
+              landUnitDisplay: snap.unitPrice.landDisplay,
+              gfaUnitDisplay: snap.unitPrice.gfaDisplay,
+              approvalDateDisplay: snap.approvalDateDisplay,
+              parkingElevatorRow: snap.parkingElevatorRow,
+              officialLandPriceLabel: snap.officialLandPriceLabel,
+              disclosureScopeLabel: snap.disclosureScopeLabel,
+            };
+          } catch {
+            return null;
+          }
+        })()
+      : null;
   const safeSet = new Set<string>();
   collectBrokerSafeTokens(doc, safeSet, new WeakSet<object>());
   // 헌법 §1 (v1.1): IM에서 hideOwnerContact가 꺼져 있으면 sellerContact.phone을 허용한다.
@@ -836,6 +907,9 @@ export function deepScrubBlindImPayloadForPublic<T>(
 
   if (scrubbed && typeof scrubbed === 'object' && !Array.isArray(scrubbed)) {
     const rec = scrubbed as Record<string, any>;
+    if (preComputedBlindSnapshot) {
+      rec.blindSnapshot = preComputedBlindSnapshot;
+    }
     const currentBlindName = typeof rec.blindName === 'string' ? rec.blindName.trim() : '';
     if (
       (normalizedPolicy.hideBuildingName || normalizedPolicy.hideAddressDetail) &&

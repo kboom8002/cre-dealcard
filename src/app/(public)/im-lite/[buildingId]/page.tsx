@@ -115,9 +115,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     );
     const ogImageUrl = `${siteUrl}/api/og/deal/${buildingId}?type=im`;
 
+    const commitSha =
+      process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXT_PUBLIC_COMMIT_SHA || 'local';
     return {
       title: { absolute: `${ogTitle} | 크리딜` },
       description: ogDesc,
+      robots: { index: false, follow: false },
+      other: { 'credeal-commit': commitSha },
       openGraph: {
         title: ogTitle,
         description: ogDesc,
