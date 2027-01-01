@@ -127,7 +127,7 @@ export function InboxDispatchTimeline({
 
   return (
     <div
-      className="space-y-4 rounded-[10px] border border-[#CBD5E1] bg-white p-4 shadow-2xs"
+      className="space-y-4 rounded-[16px] border border-slate-300/75 bg-white p-4 sm:p-5 shadow-[0_2px_10px_rgba(15,23,42,0.055),0_1px_2px_rgba(15,23,42,0.04)]"
       data-testid="inbox-tab-panel-history"
     >
       {(isBounced || isComplained) && (
@@ -206,7 +206,7 @@ export function InboxDispatchTimeline({
       <div>
         <label
           htmlFor="inbox-call-note-input"
-          className="mb-1.5 block text-sm font-bold text-[#334155]"
+          className="mb-1.5 block text-[15px] font-extrabold text-[#0F172A]"
         >
           {isAnon ? "내부 메모" : "상담 메모"}
         </label>
@@ -237,14 +237,14 @@ export function InboxDispatchTimeline({
                 ? "예: 열람 흐름 내부 참고 메모"
                 : "예: 금주 금요일 오후 현장 답사 희망"
             }
-            className="min-h-[48px] flex-1 min-w-0 rounded-md border border-[#64748B] hover:border-[#334155] bg-white px-3.5 py-2 text-base font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:ring-2 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
+            className="min-h-[48px] flex-1 min-w-0 rounded-[10px] border-[1.5px] border-[#64748B] hover:border-[#334155] bg-white px-3.5 py-2 text-base font-medium text-[#0F172A] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
           />
           <button
             type="button"
             data-testid="save-call-note-btn"
             disabled={Boolean(busyAction)}
             onClick={onSaveCallNote}
-            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-md border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] px-4 py-2 text-sm font-bold text-[#0F172A] shadow-2xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-[10px] bg-[#1E293B] hover:bg-[#0F172A] px-5 py-2 text-sm font-extrabold text-white shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap transition-colors"
           >
             저장
           </button>
@@ -269,13 +269,13 @@ export function InboxDispatchTimeline({
         )}
 
         {!isAnon && (
-          <div className="mt-2.5 grid grid-cols-1 gap-2">
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label
                 htmlFor="inbox-callback-at-input"
-                className="mb-1 block text-sm font-semibold text-[#475569]"
+                className="mb-1 block text-sm font-bold text-[#475569]"
               >
-                다음 연락 약속(확정 · 선택)
+                다음 연락 약속 (선택)
               </label>
               <input
                 id="inbox-callback-at-input"
@@ -283,13 +283,13 @@ export function InboxDispatchTimeline({
                 type="datetime-local"
                 value={callbackAt}
                 onChange={(e) => onCallbackAtChange?.(e.target.value)}
-                className="min-h-[44px] w-full rounded-md border border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none transition-colors"
+                className="min-h-[46px] w-full rounded-[10px] border-[1.5px] border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
               />
             </div>
             <div>
               <label
                 htmlFor="inbox-callback-action-select"
-                className="mb-1 block text-sm font-semibold text-[#475569]"
+                className="mb-1 block text-sm font-bold text-[#475569]"
               >
                 약속 유형 (선택)
               </label>
@@ -302,7 +302,7 @@ export function InboxDispatchTimeline({
                     e.target.value as "call" | "tour" | "send_material" | ""
                   )
                 }
-                className="min-h-[44px] w-full rounded-md border border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#1D1D1F] focus:border-[#1D4ED8] focus:outline-none transition-colors"
+                className="min-h-[46px] w-full rounded-[10px] border-[1.5px] border-[#64748B] hover:border-[#334155] bg-white px-3 py-1.5 text-sm font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors"
               >
                 <option value="">선택 안 함 (일반 메모)</option>
                 <option value="call">전화 연락</option>

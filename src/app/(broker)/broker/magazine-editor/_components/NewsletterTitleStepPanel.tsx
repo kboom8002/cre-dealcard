@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Calendar, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, SlidersHorizontal } from "lucide-react";
+import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 import {
   IssueMetadataForm,
   type AutoIssueMetadata,
@@ -188,58 +189,57 @@ export function NewsletterTitleStepPanel({
       {/* 0. 최상단 1줄 요약 바 + 접이식 주기·날짜·지역 설정 */}
       <div
         data-testid="newsletter-settings-summary-bar"
-        className="rounded-xl border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-[#1D1D1F]"
+        className="rounded-[14px] border border-slate-300/75 bg-[#F8FAFC] px-4 py-2.5 text-[#1D1D1F]"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-start sm:items-center gap-2 min-w-0">
-            <Calendar className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm font-bold text-[#1D1D1F] min-w-0 break-keep">
-              <span className="whitespace-nowrap">
-                <span className="text-[#1D4ED8]">
-                  {NEWSLETTER_CADENCE_META[cadence].label}
-                </span>{" "}
-                ·{" "}
-                <span className="text-[#334155]">
-                  {cadence === "monthly" ? yearMonthLabel : cadenceMeta.rangeLabel}
-                </span>
-              </span>
-              {preferredRegions.length > 0 && (
-                <span className="text-[#515154] font-medium break-keep">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 text-sm break-keep">
+            <span className="inline-flex items-center rounded-md bg-[#0F172A] px-2.5 py-0.5 text-sm font-bold text-white whitespace-nowrap">
+              {NEWSLETTER_CADENCE_META[cadence].label}
+            </span>
+            <span className="font-extrabold text-[#0F172A] tabular-nums whitespace-nowrap">
+              {cadence === "monthly" ? yearMonthLabel : cadenceMeta.rangeLabel}
+            </span>
+            {preferredRegions.length > 0 && (
+              <>
+                <span aria-hidden="true" className="text-[#CBD5E1]">·</span>
+                <span className="text-[#475569] font-semibold break-keep">
                   {preferredRegions.slice(0, 2).join(" · ")}
                 </span>
-              )}
-              {isPublished && (
-                publicReaderUrl ? (
-                  <a
-                    href={publicReaderUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-testid="newsletter-top-published-chip"
-                    className="inline-flex min-h-[44px] items-center rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-sm font-bold text-[#047857] hover:bg-emerald-100 whitespace-nowrap"
-                  >
-                    공개됨 ↗
-                  </a>
-                ) : (
-                  <span
-                    data-testid="newsletter-top-published-chip"
-                    className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-sm font-bold text-[#047857] whitespace-nowrap"
-                  >
-                    공개됨
-                  </span>
-                )
-              )}
-            </div>
+              </>
+            )}
           </div>
-          <button
-            type="button"
-            data-testid="newsletter-settings-toggle-btn"
-            aria-expanded={isSettingsOpen}
-            onClick={() => setIsSettingsOpen((prev) => !prev)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-[#F1F5F9] px-3 py-1.5 text-sm font-bold text-[#334155] transition cursor-pointer shrink-0 whitespace-nowrap"
-          >
-            <SlidersHorizontal className="h-4 w-4 text-[#475569]" aria-hidden="true" />
-            <span>{isSettingsOpen ? "접기 ▴" : "바꾸기 ▾"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isPublished && (
+              publicReaderUrl ? (
+                <a
+                  href={publicReaderUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="newsletter-top-published-chip"
+                  className="inline-flex min-h-[44px] items-center rounded-[10px] border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-bold text-[#047857] hover:bg-emerald-100 whitespace-nowrap transition-colors"
+                >
+                  공개됨 ↗
+                </a>
+              ) : (
+                <span
+                  data-testid="newsletter-top-published-chip"
+                  className="inline-flex items-center rounded-[10px] border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-sm font-bold text-[#047857] whitespace-nowrap"
+                >
+                  공개됨
+                </span>
+              )
+            )}
+            <button
+              type="button"
+              data-testid="newsletter-settings-toggle-btn"
+              aria-expanded={isSettingsOpen}
+              onClick={() => setIsSettingsOpen((prev) => !prev)}
+              className={WORKBENCH_V4.tier3Utility}
+            >
+              <SlidersHorizontal className="h-4 w-4 text-[#475569]" aria-hidden="true" />
+              <span>{isSettingsOpen ? "접기 ▴" : "바꾸기 ▾"}</span>
+            </button>
+          </div>
         </div>
 
         <div
@@ -258,10 +258,10 @@ export function NewsletterTitleStepPanel({
                     type="button"
                     data-testid={`newsletter-inline-cadence-${cKey}`}
                     onClick={() => onChangeCadence(cKey)}
-                    className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
+                    className={`min-h-[44px] px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
                       active
-                        ? "border-[#1D4ED8] bg-blue-50 text-[#1E3A8A]"
-                        : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                        ? WORKBENCH_V4.choiceActive
+                        : WORKBENCH_V4.choiceIdle
                     }`}
                   >
                     {NEWSLETTER_CADENCE_META[cKey].label}
@@ -389,8 +389,8 @@ export function NewsletterTitleStepPanel({
                     onClick={() => onChangeMarketTemp(isSelected ? null : temp)}
                     className={`min-h-[44px] px-2 py-1.5 text-sm font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                       isSelected
-                        ? "border-2 border-[#1D4ED8] bg-[#EFF6FF] text-[#1E40AF] font-extrabold ring-2 ring-[#1D4ED8]/15 rounded-md"
-                        : "border border-[#CBD5E1] bg-[#F8FAFC] text-[#334155] hover:border-[#64748B] hover:bg-white rounded-md"
+                        ? WORKBENCH_V4.choiceActive
+                        : WORKBENCH_V4.choiceIdle
                     }`}
                   >
                     <span aria-hidden="true">{cfg.emoji}</span>
@@ -429,6 +429,7 @@ export function NewsletterTitleStepPanel({
           onFocusCapture={() => onNotifyEditorFocus("nl-unit-ai-draft")}
         >
           <MagazineQuickDraftCard
+            stepNumber={headline.trim().length > 0 ? 2 : 1}
             monthLabel={yearMonthLabel}
             cadence={cadence}
             regionFocus={regionFocus}
@@ -475,6 +476,7 @@ export function NewsletterTitleStepPanel({
         }}
       >
         <IssueMetadataForm
+          stepNumber={headline.trim().length > 0 ? 1 : 2}
           year={issueYear}
           month={issueMonth}
           cadence={cadence}
@@ -552,7 +554,7 @@ export function NewsletterTitleStepPanel({
           type="button"
           data-testid="next-to-content-btn"
           onClick={onNextToContent}
-          className="inline-flex w-full sm:w-auto min-h-[56px] items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-3 text-base font-extrabold text-white shadow-xs transition cursor-pointer"
+          className="inline-flex w-full sm:w-auto min-h-[56px] items-center justify-center gap-2 rounded-[12px] bg-[#1D4ED8] hover:bg-[#1E40AF] px-6 py-3 text-base font-extrabold text-white shadow-sm transition cursor-pointer"
         >
           <span>다음: 내용 다듬기</span>
           <ArrowRight className="h-5 w-5" aria-hidden="true" />

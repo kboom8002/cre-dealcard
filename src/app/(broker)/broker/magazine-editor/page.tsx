@@ -499,7 +499,7 @@ function MagazineEditorWorkspace() {
                   role="tablist"
                   aria-label="뉴스레터 작성 단계"
                   data-testid="newsletter-step-bar"
-                  className="grid w-full grid-cols-4 gap-1 rounded-lg border border-[#CBD5E1] bg-slate-200/75 p-1"
+                  className="grid w-full grid-cols-4 gap-1 rounded-[12px] border border-slate-300/70 bg-[#E2E8F0]/75 p-1"
                 >
                   {PRIMARY_STEP_TABS.map((tab) => {
                     const selected = s.activeStep === tab.key;
@@ -529,10 +529,10 @@ function MagazineEditorWorkspace() {
                           sync.cancelPendingFocus();
                           s.handleSelectStep(tab.key);
                         }}
-                        className={`min-h-[44px] rounded-md px-1.5 sm:px-2 py-1 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-0.5 sm:gap-1 cursor-pointer ${
+                        className={`min-h-[44px] rounded-[9px] px-1.5 sm:px-2 py-1 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-0.5 sm:gap-1 cursor-pointer ${
                           selected
-                            ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
-                            : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+                            ? "bg-[#0F172A] text-white font-extrabold shadow-xs border border-[#0F172A]"
+                            : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70 border border-transparent"
                         }`}
                       >
                         <span className="whitespace-nowrap">{tab.label}</span>
@@ -542,7 +542,7 @@ function MagazineEditorWorkspace() {
                             className="inline-block h-2 w-2 rounded-full bg-amber-500 shrink-0"
                           />
                         ) : isDone ? (
-                          <span className="text-[#047857] shrink-0" aria-label="완료">
+                          <span className={`${selected ? "text-emerald-300" : "text-[#047857]"} shrink-0`} aria-label="완료">
                             ✓<span className="sr-only">완료</span>
                           </span>
                         ) : null}
@@ -560,10 +560,10 @@ function MagazineEditorWorkspace() {
                       sync.cancelPendingFocus();
                       s.handleSelectStep(HISTORY_STEP_TAB.key);
                     }}
-                    className={`min-h-[44px] rounded-md px-1.5 sm:px-2 py-1 text-sm font-bold leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
+                    className={`min-h-[44px] rounded-[9px] px-1.5 sm:px-2 py-1 text-sm leading-snug break-keep text-center transition-colors flex items-center justify-center gap-1 cursor-pointer ${
                       s.activeStep === "history"
-                        ? "bg-white text-[#0F172A] shadow-2xs border border-[#CBD5E1]"
-                        : "text-[#475569] hover:text-[#0F172A] hover:bg-white/60 border border-transparent"
+                        ? "bg-[#0F172A] text-white font-extrabold shadow-xs border border-[#0F172A]"
+                        : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70 border border-transparent"
                     }`}
                   >
                     <span className="sm:hidden whitespace-nowrap">기록</span>

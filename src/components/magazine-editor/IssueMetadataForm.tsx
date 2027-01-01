@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Calendar, FileText } from "lucide-react";
+import { Calendar } from "lucide-react";
+import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 import type { NewsletterToneStance } from "@/domain/magazine/news-channels";
 import type { MarketTemperature } from "@/domain/magazine/types";
 import { MARKET_TEMP_CONFIG } from "@/domain/magazine/types";
@@ -75,6 +76,7 @@ export function parseYearMonthFromSlug(
 }
 
 export interface IssueMetadataFormProps {
+  stepNumber?: number;
   year?: number;
   month?: number;
   onChangeYearMonth?: (meta: AutoIssueMetadata) => void;
@@ -120,6 +122,7 @@ const MARKET_TEMP_LIST: readonly MarketTemperature[] = [
 ] as const;
 
 export function IssueMetadataForm({
+  stepNumber,
   year,
   month,
   onChangeYearMonth,
@@ -203,14 +206,21 @@ export function IssueMetadataForm({
     <section
       data-testid="issue-metadata-form"
       aria-label="뉴스레터 표지 기본 정보"
-      className="rounded-[10px] border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
+      className={`${WORKBENCH_V4.sectionCard} text-[#1D1D1F]`}
     >
-      <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div className={WORKBENCH_V4.sectionHeader}>
         <label
           htmlFor="newsletter-headline-input"
-          className="flex items-center gap-2 text-base font-bold text-[#1D1D1F]"
+          className={`flex items-center gap-2 ${WORKBENCH_V4.sectionTitle}`}
         >
-          <FileText className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+          {stepNumber !== undefined && (
+            <span
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-sm font-extrabold tabular-nums"
+              aria-hidden="true"
+            >
+              {stepNumber}
+            </span>
+          )}
           <span>표지 제목</span>
         </label>
         {!hideScheduleCard && (
@@ -225,7 +235,7 @@ export function IssueMetadataForm({
         )}
       </div>
 
-      <div className="p-4 space-y-3">
+      <div className="p-4 sm:p-5 space-y-3.5">
         {/* 1. 표지 제목 (4중 테두리 제거 -> 단일 입력창) */}
         <div className="space-y-2.5">
           <div className="relative">
@@ -242,7 +252,7 @@ export function IssueMetadataForm({
                 }
               }}
               placeholder="예: 금리 인하 기대감 속 강남 중소형 빌딩 매수 흐름"
-              className="w-full min-h-[48px] whitespace-nowrap overflow-hidden text-ellipsis rounded-md border border-[#94A3B8] bg-white pl-3.5 pr-12 py-2.5 text-[17px] font-bold text-[#1D1D1F] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+              className={`${WORKBENCH_V4.inputWell} min-h-[48px] whitespace-nowrap overflow-hidden text-ellipsis pl-3.5 pr-12 py-2.5`}
             />
             {headline.length > 0 && (
               <button

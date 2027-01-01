@@ -825,46 +825,60 @@ export function InboxEditorColumn({
                 return (
                 <div
                   data-testid="inbox-pending-gate-card"
-                  className="rounded-xl border border-amber-300 bg-amber-50/90 p-[8px] sm:p-3.5 space-y-[6px] sm:space-y-2"
+                  className="rounded-[16px] border border-amber-300/90 border-l-4 border-l-amber-500 bg-white shadow-[0_3px_12px_rgba(217,119,6,0.08)] p-3.5 sm:p-5 space-y-3"
                 >
-                  <div className="flex flex-nowrap sm:flex-wrap items-center justify-between gap-1.5 min-w-0">
-                    <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 min-w-0 overflow-hidden">
-                      <span className="inline-flex items-center rounded bg-amber-200 px-2 py-0.5 text-sm font-extrabold text-amber-950 whitespace-nowrap shrink-0">
+                  {/* 1행: 상태 배지 + 요청 자료 칩 + 시간 */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-sm font-extrabold text-amber-950 whitespace-nowrap shrink-0">
                         {isGraceActive ? "승인 유예" : "승인 대기"}
                       </span>
-                      <span className="text-sm font-extrabold text-[#0F172A] whitespace-nowrap shrink-0">
-                        {rawShortName}
-                      </span>
-                      <span aria-hidden="true" className="text-amber-700 font-bold shrink-0">·</span>
-                      <span
-                        data-testid="inbox-pending-gate-target"
-                        className="text-sm font-extrabold text-[#0F172A] whitespace-normal break-keep leading-snug"
+                      <div
+                        data-testid="inbox-requested-material-chips"
+                        className="flex flex-wrap items-center gap-1"
                       >
-                        {cleanPendingBuildingTitle || "매물 미연결"}
+                        {requestedChips.map((chip) => (
+                          <span
+                            key={chip}
+                            data-testid={`inbox-material-chip-${chip === "임대 현황" ? "rentroll" : "im"}`}
+                            className="inline-flex items-center rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap"
+                          >
+                            {chip}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold text-[#64748B] tabular-nums shrink-0">
+                      {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
+                    </span>
+                  </div>
+
+                  {/* 2행: 요청 고객 + 매물명 (truncate 금지: s11) */}
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 min-w-0">
+                    <span className="text-[17px] sm:text-[18px] font-extrabold text-[#0F172A] whitespace-nowrap shrink-0">
+                      {rawShortName} 님
+                    </span>
+                    {activeThread.clientCompany && (
+                      <span
+                        data-testid="inbox-pending-gate-company-badge"
+                        className="inline-flex items-center rounded border border-[#CBD5E1] bg-slate-50 px-2 py-0.5 text-sm font-bold text-[#334155]"
+                      >
+                        {activeThread.clientCompany}
                       </span>
-                      {activeThread.clientCompany && (
-                        <span
-                          data-testid="inbox-pending-gate-company-badge"
-                          className="hidden sm:inline-flex items-center rounded border border-[#CBD5E1] bg-white px-2 py-0.5 text-sm font-bold text-[#334155]"
-                        >
-                          {activeThread.clientCompany}
-                        </span>
-                      )}
-                    </div>
-                    <div
-                      data-testid="inbox-requested-material-chips"
-                      className="hidden sm:flex flex-wrap items-center gap-1 shrink-0"
+                    )}
+                    <span
+                      data-testid="inbox-pending-gate-target"
+                      className="text-[15px] sm:text-base font-bold text-[#334155] whitespace-normal break-keep leading-snug"
                     >
-                      {requestedChips.map((chip) => (
-                        <span
-                          key={chip}
-                          data-testid={`inbox-material-chip-${chip === "임대 현황" ? "rentroll" : "im"}`}
-                          className="inline-flex items-center rounded-md bg-white border border-amber-300 px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap"
-                        >
-                          {chip}
-                        </span>
-                      ))}
-                    </div>
+                      {cleanPendingBuildingTitle || "매물 미연결"}
+                    </span>
+                  </div>
+
+                  {/* 3행: 고객 요청 원문 */}
+                  <div className="rounded-[10px] bg-[#F8FAFC] border border-slate-200/80 px-3.5 py-2.5">
+                    <p className="text-sm sm:text-[15px] font-medium text-[#1E293B] leading-relaxed break-keep">
+                      {reqMsg}
+                    </p>
                   </div>
 
                   {!pendingGateEligibility.hasVerifiedBuilding ? (
@@ -883,6 +897,7 @@ export function InboxEditorColumn({
                     </p>
                   ) : null}
 
+                  {/* 4행: 승인 / 거절 결정 */}
                   {isGraceActive ? (
                     <div
                       data-testid="approve-grace-bar"
@@ -909,7 +924,7 @@ export function InboxEditorColumn({
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 pt-0.5">
                       <button
                         type="button"
                         data-testid="approve-gate-primary-btn"
@@ -920,7 +935,7 @@ export function InboxEditorColumn({
                           pendingApproveThreadRef.current = activeThread;
                           setPendingApproveGrace(startApprovalGrace(activeThread.id));
                         }}
-                        className="inline-flex min-h-[56px] flex-1 min-w-0 items-center justify-center rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2.5 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                        className="inline-flex min-h-[56px] flex-1 min-w-0 items-center justify-center rounded-[10px] bg-[#1D4ED8] hover:bg-[#1E40AF] px-4 py-2.5 text-base font-bold text-white shadow-xs transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         {busyAction === `approve:${activeThread.id}`
                           ? "승인 처리 중…"
@@ -934,7 +949,7 @@ export function InboxEditorColumn({
                           if (rejectCooldownActive) return;
                           onRejectRequest(activeThread);
                         }}
-                        className="inline-flex min-h-[56px] shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 text-sm font-bold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                        className="inline-flex min-h-[56px] shrink-0 items-center justify-center rounded-[10px] border border-[#CBD5E1] bg-white px-4 py-2.5 text-sm font-bold text-[#475569] transition hover:border-rose-300 hover:bg-rose-50 hover:text-[#991B1B] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         거절
                       </button>
@@ -943,29 +958,6 @@ export function InboxEditorColumn({
                       </span>
                     </div>
                   )}
-
-                  <div className="space-y-1.5 rounded-md border border-amber-200 bg-white px-3 py-1.5">
-                    {requestedChips.length > 0 && (
-                      <div className="flex sm:hidden flex-wrap items-center gap-1">
-                        {requestedChips.map((chip) => (
-                          <span
-                            key={`m-${chip}`}
-                            className="inline-flex items-center rounded bg-amber-50 border border-amber-300 px-2 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap"
-                          >
-                            {chip}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm font-medium text-[#1D1D1F] break-keep">
-                        {reqMsg}
-                      </p>
-                      <span className="text-sm font-semibold text-amber-900 shrink-0">
-                        {formatHumanListTime(activeThread.lastActivityAt || activeThread.updatedAt)}
-                      </span>
-                    </div>
-                  </div>
                 </div>
                 );
               })() : activeThread.status === "revoked" ? (
@@ -1079,222 +1071,225 @@ export function InboxEditorColumn({
           <EditorSectionCard
             data-testid="inbox-editor-client-header"
             aria-label={disambiguator ? `${displayTitle} (${disambiguator})` : displayTitle}
-            bodyClassName="p-4 space-y-3"
+            bodyClassName="p-4 sm:p-5 space-y-3"
           >
-            <div className="flex flex-col gap-3">
-              <div className="w-full min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-[#1D1D1F] whitespace-nowrap shrink-0">
-                    {displayTitle}
-                  </h2>
-                  {disambiguator && (
-                    <span
-                      data-testid="inbox-editor-disambiguator"
-                      className="inline-flex items-center rounded border border-[#CBD5E1] bg-slate-50 px-2 py-0.5 text-sm font-semibold text-[#475569] whitespace-nowrap shrink-0"
-                    >
-                      {disambiguator}
-                    </span>
-                  )}
-                  {statusBadge && activeThread.status !== "pending_gate" && (
-                    <span
-                      data-testid="inbox-editor-status-badge"
-                      className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold whitespace-nowrap shrink-0 ${statusBadge.cls}`}
-                    >
-                      {statusBadge.text}
-                    </span>
-                  )}
-                  {(activeThread.isVip === true || activeThread.clientGrade === "VIP") && (
-                    <span className="inline-flex items-center rounded border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-sm font-bold text-[#1D1D1F]">
-                      VIP
-                    </span>
-                  )}
-                  {activeThread.clientRole && !activeThread.id.startsWith("view_") && (
-                    <span className="text-sm font-semibold text-[#515154]">
-                      · {formatClientRoleLabel(activeThread.clientRole)}
-                    </span>
-                  )}
-                  {!isAnon && activeThread.clientCompany && (
-                    <span
-                      data-testid="inbox-editor-client-company-badge"
-                      className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 text-sm font-bold text-[#334155] shrink-0"
-                    >
-                      <span aria-hidden="true">🏢</span>
-                      <span>{activeThread.clientCompany}</span>
-                    </span>
-                  )}
-                </div>
+            {(() => {
+              const UUID_LIKE_RE =
+                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+              const rawTitle = stripInternalTestPrefix((activeThread.buildingTitle || "").trim());
+              const isRawUuidTitle = UUID_LIKE_RE.test(rawTitle);
+              const isNewsletterThread =
+                activeThread.latestEvent?.includes("뉴스레터") ||
+                rawTitle.startsWith("부동산뉴스");
+              const hasValidBuildingLink =
+                activeThread.buildingId.trim().length > 0 &&
+                !isRawUuidTitle &&
+                !isNewsletterThread &&
+                !rawTitle.includes("삭제된 매물");
+              const showNewsletterLink =
+                activeThread.newsletterSubscribed ||
+                activeThread.id.startsWith("sub_") ||
+                isNewsletterThread;
+              const buildingDisplay = isRawUuidTitle
+                ? isNewsletterThread
+                  ? "부동산뉴스"
+                  : ""
+                : rawTitle;
 
-                {(() => {
-                  const UUID_LIKE_RE =
-                    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-                  const rawTitle = stripInternalTestPrefix((activeThread.buildingTitle || "").trim());
-                  const isRawUuidTitle = UUID_LIKE_RE.test(rawTitle);
-                  const isNewsletterThread =
-                    activeThread.latestEvent?.includes("뉴스레터") ||
-                    rawTitle.startsWith("부동산뉴스");
-                  const hasValidBuildingLink =
-                    activeThread.buildingId.trim().length > 0 &&
-                    !isRawUuidTitle &&
-                    !isNewsletterThread &&
-                    !rawTitle.includes("삭제된 매물");
-                  const showNewsletterLink =
-                    activeThread.newsletterSubscribed ||
-                    activeThread.id.startsWith("sub_") ||
-                    isNewsletterThread;
-                  const buildingDisplay = isRawUuidTitle
-                    ? isNewsletterThread
-                      ? "부동산뉴스"
-                      : ""
-                    : rawTitle;
+              return (
+                <div className="flex flex-col gap-3">
+                  {/* 상단: 고객명·배지 + 우측 정보 수정 */}
+                  <div className="flex items-start justify-between gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
+                      <h2 className="text-[19px] font-extrabold text-[#0F172A] tracking-[-0.015em] whitespace-nowrap shrink-0">
+                        {displayTitle}
+                      </h2>
+                      {activeThread.clientRole && !activeThread.id.startsWith("view_") && (
+                        <span className="inline-flex items-center rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-sm font-bold text-[#334155] whitespace-nowrap shrink-0">
+                          {formatClientRoleLabel(activeThread.clientRole)}
+                        </span>
+                      )}
+                      {disambiguator && (
+                        <span
+                          data-testid="inbox-editor-disambiguator"
+                          className="inline-flex items-center rounded border border-[#CBD5E1] bg-slate-50 px-2 py-0.5 text-sm font-semibold text-[#475569] whitespace-nowrap shrink-0"
+                        >
+                          {disambiguator}
+                        </span>
+                      )}
+                      {statusBadge && activeThread.status !== "pending_gate" && (
+                        <span
+                          data-testid="inbox-editor-status-badge"
+                          className={`inline-flex items-center rounded px-2 py-0.5 text-sm font-bold whitespace-nowrap shrink-0 ${statusBadge.cls}`}
+                        >
+                          {statusBadge.text}
+                        </span>
+                      )}
+                      {(activeThread.isVip === true || activeThread.clientGrade === "VIP") && (
+                        <span className="inline-flex items-center rounded border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-sm font-bold text-[#1D1D1F]">
+                          VIP
+                        </span>
+                      )}
+                      {!isAnon && activeThread.clientCompany && (
+                        <span
+                          data-testid="inbox-editor-client-company-badge"
+                          className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 text-sm font-bold text-[#334155] shrink-0"
+                        >
+                          <span aria-hidden="true">🏢</span>
+                          <span>{activeThread.clientCompany}</span>
+                        </span>
+                      )}
+                    </div>
+                    {!isAnon && onOpenEditCustomClient && (
+                      <button
+                        type="button"
+                        data-testid="inbox-header-edit-client-btn"
+                        disabled={Boolean(busyAction)}
+                        onClick={onOpenEditCustomClient}
+                        className={WORKBENCH_V4.tier3Utility}
+                      >
+                        정보 수정
+                      </button>
+                    )}
+                  </div>
 
-                  return (
-                    <>
-                      {!isAnon && (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#1D1D1F]">
-                          <span className="text-sm font-semibold text-[#515154]">
-                            {isNewsletterThread ? "열람 자료:" : "관심 매물:"}
+                  {/* 중단: 관심 매물 및 이메일 */}
+                  <div className="space-y-2">
+                    {!isAnon && (
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[15px]">
+                        <span className="text-sm font-semibold text-[#64748B] shrink-0">
+                          {isNewsletterThread ? "열람 자료" : "관심 매물"}
+                        </span>
+                        {!buildingDisplay || buildingDisplay === "관심 매물 미지정" ? (
+                          <span className="text-sm font-semibold text-[#64748B]">
+                            미지정
                           </span>
-                          {!buildingDisplay || buildingDisplay === "관심 매물 미지정" ? (
-                            <span className="text-sm font-semibold text-[#515154]">
-                              미지정
-                            </span>
-                          ) : (
-                            <span>{buildingDisplay}</span>
-                          )}
-                        </div>
-                      )}
+                        ) : (
+                          <span className="font-bold text-[#0F172A] break-keep">{buildingDisplay}</span>
+                        )}
+                      </div>
+                    )}
 
-                      {cleanEmail && (
-                        <div
-                          data-testid="inbox-editor-email-chip"
-                          className="mt-2 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-1 text-sm font-semibold text-[#1D1D1F]"
+                    {cleanEmail && (
+                      <div
+                        data-testid="inbox-editor-email-chip"
+                        className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-[10px] border border-slate-200 bg-[#F8FAFC] px-3 py-1 text-sm font-semibold text-[#1D1D1F]"
+                      >
+                        <span className="font-semibold text-[#64748B]">이메일</span>
+                        <a
+                          href={`mailto:${cleanEmail}`}
+                          data-testid="inbox-editor-email-mailto"
+                          className="inline-flex min-h-[44px] items-center break-all font-bold text-[#1D4ED8] underline underline-offset-2"
                         >
-                          <span className="font-semibold text-[#515154]">이메일:</span>
-                          <a
-                            href={`mailto:${cleanEmail}`}
-                            data-testid="inbox-editor-email-mailto"
-                            className="inline-flex min-h-[44px] items-center break-all font-bold text-[#1D4ED8] underline underline-offset-2"
-                          >
-                            {cleanEmail}
-                          </a>
-                          <button
-                            type="button"
-                            data-testid="inbox-editor-copy-email-btn"
-                            onClick={() => {
-                              if (onCopyClientEmail) onCopyClientEmail(cleanEmail);
-                              else void copyText(cleanEmail);
-                            }}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#334155] transition hover:bg-[#F1F5F9] cursor-pointer"
-                          >
-                            복사
-                          </button>
-                        </div>
-                      )}
+                          {cleanEmail}
+                        </a>
+                        <button
+                          type="button"
+                          data-testid="inbox-editor-copy-email-btn"
+                          onClick={() => {
+                            if (onCopyClientEmail) onCopyClientEmail(cleanEmail);
+                            else void copyText(cleanEmail);
+                          }}
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1 text-sm font-bold text-[#334155] transition hover:bg-[#F1F5F9] cursor-pointer"
+                        >
+                          복사
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
-                      {hasValidBuildingLink || showNewsletterLink ? (
-                        <details
-                          data-testid="inbox-related-assets-disclosure"
-                          className="mt-2 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5"
-                        >
-                          <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-sm font-bold text-[#334155]">
-                            <span>매물 자료 열기</span>
-                            <span aria-hidden="true">▾</span>
-                          </summary>
-                          <div className="pt-1.5 pb-1 flex flex-wrap items-center gap-1.5">
-                            {hasValidBuildingLink && (
-                              <>
-                                <Link
-                                  href={`/broker/w/dealcards?buildingId=${encodeURIComponent(
-                                    activeThread.buildingId.trim()
-                                  )}`}
-                                  data-testid="inbox-open-dealcard-link"
-                                  className={WORKBENCH_V4.tier3Utility}
-                                >
-                                  딜카드 편집 →
-                                </Link>
-                                <Link
-                                  href={`/broker/w/im?buildingId=${encodeURIComponent(
-                                    activeThread.buildingId.trim()
-                                  )}`}
-                                  data-testid="inbox-open-im-link"
-                                  className={WORKBENCH_V4.tier3Utility}
-                                >
-                                  {activeThread.hasIm === false ? "제안서(IM) 만들기 →" : "제안서(IM) 편집 →"}
-                                </Link>
-                              </>
-                            )}
-                            {showNewsletterLink && (
+                  {/* 하단 액션 바: 전화 걸기 (고대비) + 컴팩트 매물 자료 열기 */}
+                  <div className="flex flex-wrap items-start gap-2 border-t border-slate-100 pt-3">
+                    <button
+                      type="button"
+                      data-testid="inbox-editor-call-note-shortcut"
+                      onClick={() => {
+                        if (typeof window !== "undefined") {
+                          window.dispatchEvent(
+                            new CustomEvent("workspace:open-preview", {
+                              detail: {
+                                includeMobile: true,
+                                focusSelector: "#inbox-call-note-input",
+                              },
+                            })
+                          );
+                        }
+                        if (typeof document !== "undefined") {
+                          const el = document.querySelector<HTMLElement>("#inbox-call-note-input");
+                          el?.focus?.();
+                        }
+                      }}
+                      className="sr-only"
+                    >
+                      통화 메모
+                    </button>
+                    {validCallPhone ? (
+                      <a
+                        href={`tel:${activeThread.clientPhone.trim()}`}
+                        data-testid="editor-call-link"
+                        className={`${WORKBENCH_V4.tier2Action} min-h-[46px]`}
+                      >
+                        전화 걸기 ({formatPhoneKo(activeThread.clientPhone)})
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        data-testid="preview-call-disabled"
+                        className="inline-flex min-h-[46px] cursor-not-allowed items-center justify-center rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-1.5 text-sm font-semibold text-slate-400"
+                      >
+                        전화번호 없음
+                      </button>
+                    )}
+
+                    {(hasValidBuildingLink || showNewsletterLink) && (
+                      <details
+                        data-testid="inbox-related-assets-disclosure"
+                        className="group"
+                      >
+                        <summary className={`${WORKBENCH_V4.tier3Utility} min-h-[46px] list-none select-none`}>
+                          <span>매물 자료 열기</span>
+                          <span aria-hidden="true" className="text-[#64748B]">▾</span>
+                        </summary>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {hasValidBuildingLink && (
+                            <>
                               <Link
-                                href="/broker/w/newsletter"
-                                data-testid="inbox-open-magazine-link"
+                                href={`/broker/w/dealcards?buildingId=${encodeURIComponent(
+                                  activeThread.buildingId.trim()
+                                )}`}
+                                data-testid="inbox-open-dealcard-link"
                                 className={WORKBENCH_V4.tier3Utility}
                               >
-                                부동산뉴스 →
+                                딜카드 편집 →
                               </Link>
-                            )}
-                          </div>
-                        </details>
-                      ) : null}
-                    </>
-                  );
-                })()}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-3">
-                {!isAnon && onOpenEditCustomClient && (
-                  <button
-                    type="button"
-                    data-testid="inbox-header-edit-client-btn"
-                    disabled={Boolean(busyAction)}
-                    onClick={onOpenEditCustomClient}
-                    className={WORKBENCH_V4.tier3Utility}
-                  >
-                    정보 수정
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-testid="inbox-editor-call-note-shortcut"
-                  onClick={() => {
-                    if (typeof window !== "undefined") {
-                      window.dispatchEvent(
-                        new CustomEvent("workspace:open-preview", {
-                          detail: {
-                            includeMobile: true,
-                            focusSelector: "#inbox-call-note-input",
-                          },
-                        })
-                      );
-                    }
-                    if (typeof document !== "undefined") {
-                      const el = document.querySelector<HTMLElement>("#inbox-call-note-input");
-                      el?.focus?.();
-                    }
-                  }}
-                  className="sr-only"
-                >
-                  통화 메모
-                </button>
-                {validCallPhone ? (
-                  <a
-                    href={`tel:${activeThread.clientPhone.trim()}`}
-                    data-testid="editor-call-link"
-                    className={WORKBENCH_V4.tier3Utility}
-                  >
-                    전화 걸기 ({formatPhoneKo(activeThread.clientPhone)})
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    data-testid="preview-call-disabled"
-                    className="inline-flex min-h-[44px] cursor-not-allowed items-center justify-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-sm font-semibold text-slate-400"
-                  >
-                    전화번호 없음
-                  </button>
-                )}
-              </div>
-            </div>
+                              <Link
+                                href={`/broker/w/im?buildingId=${encodeURIComponent(
+                                  activeThread.buildingId.trim()
+                                )}`}
+                                data-testid="inbox-open-im-link"
+                                className={WORKBENCH_V4.tier3Utility}
+                              >
+                                {activeThread.hasIm === false ? "제안서(IM) 만들기 →" : "제안서(IM) 편집 →"}
+                              </Link>
+                            </>
+                          )}
+                          {showNewsletterLink && (
+                            <Link
+                              href="/broker/w/newsletter"
+                              data-testid="inbox-open-magazine-link"
+                              className={WORKBENCH_V4.tier3Utility}
+                            >
+                              부동산뉴스 →
+                            </Link>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {hasInquiryContext && (
               <FieldGroupWell label="문의 · 열람 요약" testId="inbox-editor-inquiry-context">
@@ -2104,11 +2099,11 @@ export function InboxEditorColumn({
                 return (
                   <details
                     data-testid="inbox-pending-outbound-drawer"
-                    className="rounded-[12px] border border-[#CBD5E1] bg-white px-4 py-2"
+                    className="rounded-[14px] border border-slate-300/75 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.04)] px-4 sm:px-5 py-1.5"
                   >
-                    <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-sm font-bold text-[#334155] list-none select-none">
-                      <span>보내기</span>
-                      <span aria-hidden="true">▾</span>
+                    <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 list-none select-none">
+                      <span className="text-[16px] font-extrabold text-[#0F172A]">보내기</span>
+                      <span className="text-sm font-semibold text-[#64748B]" aria-hidden="true">딜카드 · 제안서 · 뉴스 ▾</span>
                     </summary>
                     <div className="pt-3 pb-2">{outboundSectionCard}</div>
                   </details>

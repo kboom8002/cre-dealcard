@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
+import { WORKBENCH_V4 } from "@/components/workspace/tokens";
 import { useUndoToast, type UndoToastInput } from "@/components/workspace/UndoConfirmToast";
 import { editorToast } from "@/components/magazine-editor/editor-toaster";
 import type { AiDraftResult } from "@/app/api/broker/studio/ai-draft/route";
@@ -66,6 +67,7 @@ const TONE_STANCE_OPTIONS: ReadonlyArray<{
 ];
 
 export interface MagazineQuickDraftCardProps {
+  stepNumber?: number;
   monthLabel: string;
   /** 발행 주기 (일간·주간·월간) — AI 초안 프롬프트의 기간 표현·분량 기준 */
   cadence?: "daily" | "weekly" | "monthly";
@@ -104,6 +106,7 @@ export interface MagazineQuickDraftCardProps {
 }
 
 export function MagazineQuickDraftCard({
+  stepNumber,
   monthLabel,
   cadence,
   regionFocus = "",
@@ -436,31 +439,36 @@ export function MagazineQuickDraftCard({
     <section
       data-testid="magazine-quick-draft-card"
       aria-label="AI로 뉴스레터 초안 쓰기"
-      className="rounded-xl border border-[#CBD5E1] bg-white overflow-hidden text-[#1D1D1F]"
+      className={`${WORKBENCH_V4.sectionCard} text-[#1D1D1F]`}
     >
-      <div className={isMobileCollapsed ? "px-3.5 py-2" : "p-4 space-y-3"}>
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-            <h3 className="text-base font-bold text-[#1D1D1F] break-keep">
-              {headingLabel}
-            </h3>
-          </div>
-          {hasPopulatedDraft && (
-            <button
-              type="button"
-              data-testid="toggle-quick-draft-collapse-btn"
-              aria-expanded={!isMobileCollapsed}
-              onClick={() => setIsMobileCollapsed((prev) => !prev)}
-              className="inline-flex min-h-[44px] items-center rounded-md border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1 text-sm font-bold text-[#334155] cursor-pointer shrink-0 whitespace-nowrap"
+      <div className={WORKBENCH_V4.sectionHeader}>
+        <div className="flex items-center gap-2 min-w-0">
+          {stepNumber !== undefined && (
+            <span
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0F172A] text-white text-sm font-extrabold tabular-nums"
+              aria-hidden="true"
             >
-              {isMobileCollapsed ? "다시 쓰기 ▾" : "접기 ▴"}
-            </button>
+              {stepNumber}
+            </span>
           )}
+          <h3 className={`${WORKBENCH_V4.sectionTitle} break-keep`}>
+            {headingLabel}
+          </h3>
         </div>
+        {hasPopulatedDraft && (
+          <button
+            type="button"
+            data-testid="toggle-quick-draft-collapse-btn"
+            aria-expanded={!isMobileCollapsed}
+            onClick={() => setIsMobileCollapsed((prev) => !prev)}
+            className={WORKBENCH_V4.tier3Utility}
+          >
+            {isMobileCollapsed ? "다시 쓰기 ▾" : "접기 ▴"}
+          </button>
+        )}
+      </div>
 
-        <div className={isMobileCollapsed ? "hidden" : "space-y-3"}>
-
+      <div className={isMobileCollapsed ? "hidden" : "p-4 sm:p-5 space-y-3"}>
         {!suppressStaleNotice &&
           (isStaleDraft ||
             (Boolean(onApplyFullEdition) &&
@@ -497,16 +505,16 @@ export function MagazineQuickDraftCard({
               onClick={handleAiFullEdition}
               disabled={isBusy}
               aria-busy={fullEditionLoading}
-              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] hover:border-[#4338CA] px-4 py-2 text-sm font-extrabold text-[#312E81] disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[10px] bg-[#1E293B] hover:bg-[#0F172A] px-4 py-2 text-sm font-extrabold text-white shadow-xs disabled:bg-slate-200 disabled:text-slate-700 disabled:border disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
             >
               {fullEditionLoading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4 animate-spin text-sky-300" aria-hidden="true" />
                   <span>전체 초안 쓰는 중…</span>
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
+                  <Sparkles className="h-4 w-4 text-sky-300" aria-hidden="true" />
                   <span>전체 초안 쓰기</span>
                 </>
               )}
@@ -519,10 +527,10 @@ export function MagazineQuickDraftCard({
             onClick={handleAiDraft}
             disabled={isBusy}
             aria-busy={loading}
-            className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-extrabold disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+            className={`w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-[10px] px-4 py-2 text-sm font-bold disabled:bg-slate-100 disabled:text-slate-600 disabled:border-slate-300 disabled:opacity-100 cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
               isStaleDraft || onApplyFullEdition
-                ? "border-[1.5px] border-[#4F46E5]/80 bg-[#EEF2FF]/80 hover:bg-[#E0E7FF] text-[#312E81]"
-                : "bg-[#1E293B] hover:bg-[#1D1D1F] text-white"
+                ? "border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] hover:border-[#94A3B8] text-[#1E293B] shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                : "bg-[#1E293B] hover:bg-[#0F172A] text-white shadow-xs"
             }`}
           >
             {loading ? (
@@ -532,7 +540,7 @@ export function MagazineQuickDraftCard({
               </>
             ) : onApplyFullEdition ? (
               <>
-                <Sparkles className="h-4 w-4 text-[#4F46E5]" aria-hidden="true" />
+                <Sparkles className="h-4 w-4 text-[#475569]" aria-hidden="true" />
                 <span>제목·브리핑만 다시 쓰기</span>
               </>
             ) : (
@@ -543,10 +551,9 @@ export function MagazineQuickDraftCard({
             )}
           </button>
         </div>
-        </div>
       </div>
 
-      <div className={isMobileCollapsed ? "hidden" : "border-t border-[#E2E8F0] bg-[#F8FAFC]/70 px-4 py-2 space-y-2.5"}>
+      <div className={isMobileCollapsed ? "hidden" : "border-t border-slate-100 bg-[#F8FAFC]/80 px-4 sm:px-5 py-2 space-y-2.5"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -610,9 +617,9 @@ export function MagazineQuickDraftCard({
                         data-testid={`ai-draft-tone-${opt.id}`}
                         aria-pressed={active}
                         onClick={() => handleToneStanceChange(opt.id)}
-                        className={`min-h-[44px] rounded-md border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
+                        className={`min-h-[44px] rounded-[8px] border px-3 py-1.5 text-sm font-bold transition cursor-pointer ${
                           active
-                            ? "border-[#1D4ED8] bg-blue-50/90 text-[#1E3A8A] ring-1 ring-[#1D4ED8]/20"
+                            ? "border-[#0F172A] bg-[#0F172A] text-white"
                             : "border-[#CBD5E1] bg-white text-[#334155] hover:bg-[#F1F5F9]"
                         }`}
                       >

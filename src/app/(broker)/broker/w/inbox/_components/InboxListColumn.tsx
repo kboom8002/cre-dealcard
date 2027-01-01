@@ -461,7 +461,7 @@ export function InboxListColumn({
         role="tablist"
         aria-label="고객 소통 분류"
         data-testid="inbox-filter-tabs"
-        className="ios-segmented-track flex flex-wrap items-stretch gap-1 rounded-md border border-[#CBD5E1] bg-slate-100 p-1"
+        className="grid grid-cols-[minmax(0,1.18fr)_minmax(0,1.18fr)_minmax(0,0.84fr)] items-stretch gap-1 rounded-[10px] border border-slate-300/75 bg-[#E2E8F0]/75 p-1"
       >
         {(
           [
@@ -484,10 +484,10 @@ export function InboxListColumn({
               aria-selected={isSelected}
               data-testid={`inbox-filter-chip-${flt.key}`}
               onClick={() => onFilterChange(flt.key)}
-              className={`flex-1 min-h-[44px] rounded px-1.5 py-1 text-sm font-bold leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
+              className={`min-h-[44px] rounded-[7px] px-1 py-1 text-sm leading-snug whitespace-nowrap text-center transition-colors cursor-pointer ${
                 isSelected
-                  ? "ios-segmented-pill bg-white text-[#0F172A]"
-                  : "bg-transparent text-[#475569] hover:text-[#0F172A]"
+                  ? "bg-[#0F172A] text-white font-extrabold shadow-xs"
+                  : "bg-transparent text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/60"
               }`}
             >
               {flt.label}
@@ -527,7 +527,7 @@ export function InboxListColumn({
           type="button"
           onClick={onOpenNewClientModal}
           data-testid="open-new-client-modal-btn"
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-sm font-bold text-[#334155] transition-colors hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-[10px] border border-[#CBD5E1] bg-white px-3.5 py-1.5 text-sm font-bold text-[#1E293B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:bg-[#F8FAFC] hover:border-[#94A3B8] cursor-pointer whitespace-nowrap"
         >
           + 고객 등록
         </button>
