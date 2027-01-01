@@ -464,6 +464,25 @@ export async function POST(req: NextRequest) {
   for (const vm of memoText.matchAll(/(?:지하\s*(\d+)\s*층|B(\d+)|(\d+)\s*층|(\d+)\s*F)(?=[\s(/,;·]|$)[^/;\n]{0,40}?공실/gi)) {
     const label = vm[1] ? `B${vm[1]}` : vm[2] ? `B${vm[2]}` : `${vm[3] || vm[4]}F`;
     if (/공실\s*(?:없|0|율)/.test(vm[0])) continue;
+    // ChatGPT T2-04: Do not turn "5층 임대 현황 미확인, 공실 여부 미확인" into a vacant row.
+    const matchEnd = (vm.index ?? 0) + vm[0].length;
+    const lookahead = memoText.slice(vm.index ?? 0, matchEnd + 16);
+    if (/(?:공실\s*여부\s*미확인|임대\s*(?:현황|여부)\s*미확인|입주\s*여부\s*미확인|미확인)/.test(lookahead)) {
+      if (!memoVacantFloors.some((r) => r.floor === label)) {
+        memoVacantFloors.push({
+          floor: label,
+          tenant: "",
+          usage: "",
+          status: "unconfirmed",
+          is_vacant: false,
+          depositManwon: 0,
+          monthlyRentManwon: 0,
+          expiry: "-",
+          note: "임대 현황 미확인",
+        });
+      }
+      continue;
+    }
     if (!memoVacantFloors.some((r) => r.floor === label)) {
       memoVacantFloors.push({
         floor: label,
@@ -774,7 +793,46 @@ export async function POST(req: NextRequest) {
           });
         }
       }
+      // ChatGPT T2-02: Parse inline per-lot areas directly from memo text
+      // e.g. "동교동 987-81번지 150.31㎡와 987-82번지 97.62㎡ 합계 247.93㎡"
+      const inlineLotAreaMap = new Map<string, number>();
+      const inlineLotAreaRe =
+        /(산?\d{1,4}-\d{1,4})\s*(?:번지)?\s*(?:([대답전임도구잡])\s*)?([\d,.]+)\s*(㎡|m2|m²|평)/gi;
+      let ilm: RegExpExecArray | null;
+      while ((ilm = inlineLotAreaRe.exec(memoText)) !== null) {
+        const lotKey = ilm[1].replace(/\s+/g, "");
+        const val = parseFloat(ilm[3].replace(/,/g, ""));
+        if (!Number.isFinite(val) || val <= 0) continue;
+        const m2 = ilm[4] === "평" ? Math.round(pyeongToM2(val) * 100) / 100 : Math.round(val * 100) / 100;
+        if (!inlineLotAreaMap.has(lotKey)) inlineLotAreaMap.set(lotKey, m2);
+      }
+      if (extraParcels.length === 0 && inlineLotAreaMap.size >= 2) {
+        for (const lotKey of inlineLotAreaMap.keys()) {
+          if (lotKey === primaryLot) continue;
+          const m2 = inlineLotAreaMap.get(lotKey) ?? 0;
+          const subJibun = `${dongPart} ${lotKey}`;
+          const derivedSubPnu = deriveSecondaryParcelPnu(resolvedPnuOut, subJibun);
+          extraParcels.push({
+            jibun: subJibun,
+            ...(derivedSubPnu ? { pnu: derivedSubPnu } : {}),
+            landCategory: "대",
+            ...(m2 > 0 ? { areaM2: m2, areaSqm: m2 } : {}),
+            source: "memo_extracted",
+          });
+        }
+      }
       if (extraParcels.length > 0) {
+        // Fill any missing secondary parcel area from inline map
+        for (const ep of extraParcels) {
+          if (!ep.areaM2) {
+            const epLot = String(ep.jibun || "").match(/(산?\d+-\d+)/)?.[1];
+            const foundM2 = epLot ? inlineLotAreaMap.get(epLot) : undefined;
+            if (foundM2 && foundM2 > 0) {
+              ep.areaM2 = foundM2;
+              ep.areaSqm = foundM2;
+            }
+          }
+        }
         const subSumM2 =
           Math.round(
             extraParcels.reduce((acc, p) => acc + (Number(p.areaM2) || 0), 0) * 100
@@ -783,19 +841,26 @@ export async function POST(req: NextRequest) {
           /(?:대지|토지)\s*(?:\d+\s*필지\s*)?(?:합계|합산|총)|합계\s*[\d,.]+\s*(?:평|㎡|m2)|\d+\s*필지\s*합계/i.test(
             memoText
           );
+        const inlinePrimaryM2 = inlineLotAreaMap.get(primaryLot);
         let primaryM2: number | undefined;
-        if (
+        if (inlinePrimaryM2 && inlinePrimaryM2 > 0) {
+          primaryM2 = inlinePrimaryM2;
+          if (subSumM2 > 0 && (!landAreaSqmNum || Math.abs(landAreaSqmNum - (primaryM2 + subSumM2)) > 0.5)) {
+            landAreaSqmNum = Math.round((primaryM2 + subSumM2) * 100) / 100;
+          }
+        } else if (
           memoStatesCombinedLand &&
           memoExtracted.landAreaSqm &&
           memoExtracted.landAreaSqm > 0 &&
           (!registerPlatAreaSqm || Math.abs(registerPlatAreaSqm - memoExtracted.landAreaSqm) > 5)
         ) {
           // Case A: 메모가 합계 대지(예: 158평)를 명시한 경우 주필지 = 합계 - 부필지 (226평 이중합산 차단)
+          // 부필지 면적이 전혀 모르면 합계를 대표 필지 단일 면적으로 덮어쓰지 않고 비워 둔다.
           landAreaSqmNum = Math.round(memoExtracted.landAreaSqm * 100) / 100;
           primaryM2 =
             subSumM2 > 0 && landAreaSqmNum > subSumM2
               ? Math.round((landAreaSqmNum - subSumM2) * 100) / 100
-              : landAreaSqmNum;
+              : undefined;
         } else if (registerPlatAreaSqm > 0 && !memoStatesCombinedLand) {
           // Case B: 대장이 주필지 단일 면적(예: 250평)만 돌려준 경우 합계 = 주필지 + 부필지 (초기 로드 불일치 차단)
           primaryM2 = registerPlatAreaSqm;
@@ -805,7 +870,8 @@ export async function POST(req: NextRequest) {
         } else if (!registerPlatAreaSqm && subSumM2 > 0 && landAreaSqmNum > subSumM2) {
           primaryM2 = Math.round((landAreaSqmNum - subSumM2) * 100) / 100;
         } else {
-          primaryM2 = landAreaSqmNum > 0 ? landAreaSqmNum : undefined;
+          // Do not attribute combined multi-parcel total exclusively to parcel 1 when parcel 2 has no individual area.
+          primaryM2 = undefined;
         }
         extraParcels.unshift({
           jibun: `${dongPart} ${primaryLot}`,

@@ -737,6 +737,10 @@ export function RentRollGrid({
         status,
         use: restoredUse,
         tenantName: restoredTenant,
+        ...(next[index].note === "메모 기재 공실" ? { note: "" } : {}),
+        ...(typeof (next[index] as { is_vacant?: boolean }).is_vacant === "boolean"
+          ? { is_vacant: false }
+          : {}),
         ...(status === "jeonse"
           ? { monthlyRentManwon: 0, monthlyRentInputState: "entered" as const }
           : {}),

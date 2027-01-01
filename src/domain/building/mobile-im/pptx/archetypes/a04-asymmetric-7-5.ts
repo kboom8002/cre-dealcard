@@ -768,8 +768,19 @@ export async function buildA04Asymmetric75(input: ArchetypeInput): Promise<Arche
         L.callout(slide, rx, 4.35, rw, 2.35, 'info', '권리관계 및 공적장부',
           '\u2022 등기부등본 갑구 소유권 확인\n\u2022 건축물대장 기재 사항 실물 대조\n\u2022 개별공시지가 및 실거래가 비교');
       } else if (Boolean(input.data.isBlind)) {
-        L.callout(slide, rx, 1.80, rw, 2.3, 'info', '외관 사진 · 세부 도면 비공개',
-          '• 외관 사진과 도면은 비공개 자료이며, 비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다.\n• 건축물 주요 제원은 좌측 개략 범위를 참고하시기 바랍니다.');
+        const noUploadedPhotos = input.data.hasUploadedPhotos === false;
+        L.callout(
+          slide,
+          rx,
+          1.80,
+          rw,
+          2.3,
+          'info',
+          noUploadedPhotos ? '현장 실사 안내' : '외관 사진 · 세부 도면 비공개',
+          noUploadedPhotos
+            ? '• 등록된 현장 사진이 없습니다.\n• 현장 실사를 통해 외관 및 공용부 상태를 확인해 주세요.\n• 건축물 주요 제원은 좌측 개략 범위를 참고하시기 바랍니다.'
+            : '• 외관 사진과 도면은 비공개 자료이며, 비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다.\n• 건축물 주요 제원은 좌측 개략 범위를 참고하시기 바랍니다.',
+        );
         L.callout(slide, rx, 4.35, rw, 2.35, 'info', '비밀유지계약 체결 후 제공 자료',
           '• 건축물대장·등기부등본·토지이용계획확인서 원문\n• 호실별 임대차 계약서 및 관리비 정산 내역\n• 시설물·주차 설비 유지관리 이력');
       } else {

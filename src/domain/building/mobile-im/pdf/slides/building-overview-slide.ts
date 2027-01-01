@@ -66,12 +66,18 @@ export function renderBuildingOverviewSlide(
   </div>`;
 
   const isBlindOverview = Boolean(data.isBlind);
+  const blindNoUploadedPhotos = isBlindOverview && data.hasUploadedPhotos === false;
   const rightHtml = isBlindOverview
     ? `<div class="bldg-right">
         <div class="bldg-photo-wrap" style="display:flex;align-items:center;justify-content:center;padding:24px;background:var(--tint);border:1px solid var(--line);border-radius:6px;">
           <div style="text-align:center;color:var(--body);font-size:13px;line-height:1.65;">
-            <strong style="display:block;color:var(--ink);font-size:15px;margin-bottom:8px;">외관 사진 · 도면 비공개</strong>
-            외관 사진과 도면은 비공개 자료이며,<br/>비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다.
+            ${
+              blindNoUploadedPhotos
+                ? `<strong style="display:block;color:var(--ink);font-size:15px;margin-bottom:8px;">현장 사진 미등록</strong>
+            등록된 현장 사진이 없습니다.<br/>현장 실사를 통해 외관 및 공용부 상태를 확인해 주세요.`
+                : `<strong style="display:block;color:var(--ink);font-size:15px;margin-bottom:8px;">외관 사진 · 도면 비공개</strong>
+            외관 사진과 도면은 비공개 자료이며,<br/>비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다.`
+            }
           </div>
         </div>
       </div>`

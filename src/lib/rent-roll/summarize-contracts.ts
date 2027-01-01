@@ -265,11 +265,16 @@ export function resolveEffectiveRentRollStatus(
   ).trim();
   const rawNote = typeof row.note === 'string' ? row.note.trim() : '';
 
-  if (row.is_vacant === true || rawStatus === 'vacant' || rawLeaseState === '공실' || rawUse === '공실') {
+  // ChatGPT T2-04: Explicit saved status (e.g. broker switched 'vacant' -> 'unconfirmed') ALWAYS
+  // takes precedence over stale legacy fields like `is_vacant: true` or `use: '공실'`.
+  if (rawStatus && VALID_EXPLICIT_STATUSES.has(rawStatus as RentRollStatus)) {
+    return rawStatus as RentRollStatus;
+  }
+
+  if (row.is_vacant === true || rawLeaseState === '공실' || rawUse === '공실') {
     return 'vacant';
   }
   if (
-    rawStatus === 'owner' ||
     rawLeaseState === '자가사용' ||
     rawLeaseState === '자가' ||
     rawUse === '자가사용' ||
@@ -277,11 +282,10 @@ export function resolveEffectiveRentRollStatus(
   ) {
     return 'owner';
   }
-  if (rawStatus === 'free' || rawLeaseState === '무상임대' || rawLeaseState === '무상') {
+  if (rawLeaseState === '무상임대' || rawLeaseState === '무상') {
     return 'free';
   }
   if (
-    rawStatus === 'merged_contract' ||
     rawLeaseState === '통합계약' ||
     rawLeaseState === '다른 호실 통합계약' ||
     (getRentRollRowDepositManwon(row) === 0 &&
@@ -291,17 +295,13 @@ export function resolveEffectiveRentRollStatus(
     return 'merged_contract';
   }
   if (
-    rawStatus === 'unconfirmed' ||
     rawLeaseState === '미확인' ||
     rawLeaseState === '임대 여부 미확인'
   ) {
     return 'unconfirmed';
   }
-  if (rawStatus === 'jeonse' || rawLeaseState === '전세') {
+  if (rawLeaseState === '전세') {
     return 'jeonse';
-  }
-  if (rawStatus && VALID_EXPLICIT_STATUSES.has(rawStatus as RentRollStatus)) {
-    return rawStatus as RentRollStatus;
   }
   if (rawLeaseState === '임대중' || rawLeaseState === '임차중') {
     return 'occupied';
@@ -871,7 +871,7 @@ export interface RentFreeEffectiveYieldSummary {
 }
 
 const RENT_FREE_MONTHS_NOTE_RE =
-  /(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제)|(?:렌트\s*프리|무상\s*임대|임대료\s*면제)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월/i;
+  /(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)|(?:렌트\s*프리|무상\s*임대|임대료\s*면제|rent[\s-]*free|\bR\/?F\b)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월/i;
 
 function extractRowRentFreeMonthsPerYear(
   row: RentRollContractRowLike & {

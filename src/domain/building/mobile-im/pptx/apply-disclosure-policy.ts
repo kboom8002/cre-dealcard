@@ -136,6 +136,21 @@ function maskAddressTextInString(
   return sanitizeTextWithDisclosurePolicy(out, 'address', policy, deny);
 }
 
+export function collapseRepeatedBlindTenantPlaceholders(text: string): string {
+  if (!text) return text;
+  let out = String(text);
+  // Collapse repeated blind placeholders (e.g. "임차업종·임차업종·임차업종·임차업종 업종이" -> "복수 임차 업종이")
+  out = out.replace(
+    /(?:임차업종|임차인\(상호\s*비공개\)|비공개\s*임차인)(?:\s*[·,/]\s*(?:임차업종|임차인\(상호\s*비공개\)|비공개\s*임차인))+/g,
+    '복수 임차인',
+  );
+  out = out.replace(/복수\s*임차인\s*업종이/g, '복수 임차 업종이');
+  out = out.replace(/복수\s*임차인\s*업종/g, '복수 임차 업종');
+  // Deduplicate consecutive identical sector tokens separated by middle dot
+  out = out.replace(/([가-힣A-Za-z0-9]{2,10})(?:·\1)+/g, '$1');
+  return out;
+}
+
 function maskKnownTenantNamesInText(
   raw: string,
   tenantNames: readonly TenantCandidate[],
@@ -158,7 +173,7 @@ function maskKnownTenantNamesInText(
       trimmedUse && trimmedUse !== '-' && trimmedUse !== trimmed ? trimmedUse : '임차업종';
     out = replaceTenantBrandInKoreanProse(out, trimmed, replacement);
   }
-  return out;
+  return collapseRepeatedBlindTenantPlaceholders(out);
 }
 
 function maskIntegratedContractNoteInBlind(
@@ -979,8 +994,27 @@ export function applyImDisclosurePolicyToDeck(
       delete covForPhoto.coverPhotoCaption;
       delete covForPhoto.primaryPhotoUrl;
     }
+    const isRealPhotoUrlLike = (u: unknown): boolean =>
+      typeof u === 'string' &&
+      u.trim().length > 0 &&
+      !/\/api\/public\/map\//i.test(u) &&
+      /^(?:https?:\/\/|data:image\/)/i.test(u.trim());
+    const hasUploadedPhotos = Boolean(
+      isRealPhotoUrlLike(bldgSec?.photoUrl) ||
+        isRealPhotoUrlLike(bldgSec?.resolvedPhotoUri) ||
+        (Array.isArray(bldgSec?.photos) && bldgSec.photos.some((p) => isRealPhotoUrlLike(typeof p === 'string' ? p : asRecord(p)?.url))) ||
+        (Array.isArray(docBody?.photos_v2) && docBody.photos_v2.some((p) => isRealPhotoUrlLike(typeof p === 'string' ? p : asRecord(p)?.url))) ||
+        (Array.isArray(docBody?.photos) && docBody.photos.some((p) => isRealPhotoUrlLike(typeof p === 'string' ? p : asRecord(p)?.url))) ||
+        (Array.isArray(building?.photos) && building.photos.some((p) => isRealPhotoUrlLike(typeof p === 'string' ? p : asRecord(p)?.url))) ||
+        Object.keys(dataMap).some((k) => {
+          if (k !== 'gallery' && !k.startsWith('gallery_')) return false;
+          const g = asRecord(dataMap[k]);
+          return Array.isArray(g?.photos) && g.photos.some((p) => isRealPhotoUrlLike(typeof p === 'string' ? p : asRecord(p)?.url));
+        }),
+    );
     if (bldgSec) {
       bldgSec.isBlind = true;
+      (bldgSec as Record<string, unknown>).hasUploadedPhotos = hasUploadedPhotos;
       delete bldgSec.photoUrl;
       delete bldgSec.candidatePhotoUrls;
       delete bldgSec.allowMapFallbackPhoto;
@@ -1721,7 +1755,9 @@ function applyBlindAntiTriangulation(
     }
     const blindAreaNote = maskIndividualUnitsDeeply
       ? '※ 호실별 층·업종·면적은 비공개이며, 보증금·월세 합계만 표시했습니다. 상세 내역은 비밀유지계약 체결 후 안내합니다.'
-      : '※ 면적은 범위로 표기했으며, 정확한 면적은 비밀유지계약 체결 후 안내합니다.';
+      : rowLeasedAreaSum > 0
+        ? '※ 면적은 범위로 표기했으며, 정확한 면적은 비밀유지계약 체결 후 안내합니다.'
+        : '※ 상세 임대차 계약 조건은 비밀유지계약 체결 후 안내합니다.';
     sec.rentrollFactsNote = blindAreaNote;
     antiTriangulatedSections.add(sec);
   }

@@ -4239,9 +4239,14 @@ export function MobileIMViewer({
               data-testid="mobile-im-photos-empty"
               className="rounded-md border border-dashed border-[#CBD5E1] bg-[#FAF9F5] px-4 py-5 text-center text-sm font-medium text-[#64748B]"
             >
-              {disclosurePolicy.hideAddressDetail
+              {disclosurePolicy.hideAddressDetail &&
+              Boolean(
+                (basicDoc.metadata as { hasPhotos?: boolean } | undefined)?.hasPhotos ||
+                  (photosSec?.data as { hasPhotos?: boolean } | undefined)?.hasPhotos ||
+                  (initialDoc as { hasPhotos?: boolean } | undefined)?.hasPhotos,
+              )
                 ? "외관 사진과 도면은 비공개 자료이며, 비밀유지계약 체결 후 담당 중개사가 제공 범위를 안내합니다."
-                : "등록된 현장 사진이 없습니다 (실사 시 별도 제공)."}
+                : "등록된 현장 사진이 없습니다 (현장 실사를 통해 외관 및 공용부 상태를 확인해 주세요)."}
             </p>
           )}
         </section>

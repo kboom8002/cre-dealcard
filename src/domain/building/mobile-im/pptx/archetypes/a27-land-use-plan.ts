@@ -435,7 +435,7 @@ export function buildBasicLandSlideData(params: {
           jimok: p.landCategory || '-',
           areaText:
             typeof p.areaM2 === 'number' && p.areaM2 > 0
-              ? `${fmtNum(p.areaM2, 1)}㎡`
+              ? `${p.areaM2.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡`
               : '-',
           priceText:
             typeof p.officialPricePerM2 === 'number' && p.officialPricePerM2 > 0

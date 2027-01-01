@@ -221,7 +221,9 @@ export function bindBrokerExtrasLandAndRentRoll(
         let totalActiveLeasableCnt = 0;
         let hasParkLevelRemark = false;
         for (const fl of input.doc.body.floor_leases as QuickGenerateRentRollRow[]) {
-          if (!fl || fl.is_vacant || isNonLeasableLeaseRow(fl)) continue;
+          if (!fl) continue;
+          const stExplicit = String(fl.status ?? '').trim().toLowerCase();
+          if (stExplicit === 'unconfirmed' || stExplicit === 'vacant' || (!stExplicit && fl.is_vacant) || isNonLeasableLeaseRow(fl)) continue;
           totalActiveLeasableCnt += 1;
           const stRaw = String(fl.status ?? fl.lease_state ?? '').trim().toLowerCase();
           const joinedMeta = `${fl.tenant_name ?? fl.tenant ?? ''} ${fl.lease_state ?? ''} ${fl.note ?? fl.remark ?? ''}`;

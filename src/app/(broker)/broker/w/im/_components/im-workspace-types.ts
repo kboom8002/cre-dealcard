@@ -17,9 +17,11 @@ import type { BrokerExtrasFormState } from "@/domain/building/mobile-im/broker-e
 import {
   formatImPublicTitle,
   maskImAddressToDong,
+  replaceTenantBrandInKoreanProse,
   resolveImDisclosurePolicy,
   type ImDisclosurePolicy,
 } from "@/domain/building/mobile-im/disclosure-policy";
+import { collapseRepeatedBlindTenantPlaceholders } from "@/domain/building/mobile-im/pptx/apply-disclosure-policy";
 import { projectImDisplaySnapshot } from "@/domain/building/mobile-im/im-snapshot-projector";
 import type { RentRollMeta } from "@/domain/building/mobile-im/rentroll-meta";
 import type { EditorUnitTarget } from "@/components/workspace/preview-sync";
@@ -1641,16 +1643,32 @@ export function buildBasicImSlides(params: {
             formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") || "0원"
           }`;
 
+  const sanitizeSlide2Summary = (rawSummary: string): string => {
+    if (!rawSummary) return rawSummary;
+    if (!isBlindSlidePreview && !resolvedSlidePolicy.hideTenantNames) return rawSummary;
+    let out = rawSummary;
+    for (const row of rentRoll || []) {
+      const name = String(row.tenantName || "").trim();
+      if (!name || name.length < 2 || /^(?:공실|자가사용|미확인|-)$/.test(name)) continue;
+      const useLabel = String(row.use || "").trim();
+      const repl = useLabel && useLabel !== "-" && useLabel !== name ? useLabel : "임차업종";
+      out = replaceTenantBrandInKoreanProse(out, name, repl);
+    }
+    out = out.replace(/임차인\s+[가-힣A-Za-z0-9]{2,20}/g, "임차업종");
+    return collapseRepeatedBlindTenantPlaceholders(out);
+  };
+
   const rawBodySlides: Array<Omit<BasicImSlideSummary, "no">> = [
     {
       id: "02",
       unitId: "im-unit-highlights",
       title: "요약",
-      summary:
+      summary: sanitizeSlide2Summary(
         axiosHighlights[0]?.headline ||
-        (askingPriceManwon > 0
-          ? `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`
-          : "희망 매매가 미입력"),
+          (askingPriceManwon > 0
+            ? `희망 매매가 ${formatKoreanCurrencyReadout(askingPriceManwon).replace(/^=\s*/, "")}`
+            : "희망 매매가 미입력"),
+      ),
       metric: yieldMetricText,
     },
     {

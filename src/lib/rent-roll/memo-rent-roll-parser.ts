@@ -81,7 +81,7 @@ function normalizeMemoFloorLabel(raw: string): string {
 
 function extractRentFreeMonths(clause: string): number | undefined {
   const m = clause.match(
-    /(?:렌트\s*프리|무상\s*임대)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월|(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대)/i,
+    /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:연\s*)?(\d+(?:\.\d+)?)\s*개월|(?:연\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i,
   );
   if (!m) return undefined;
   const val = parseFloat(m[1] || m[2] || '0');
@@ -142,7 +142,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
   }
 
   const hasJeonse = /전세/.test(text);
-  const hasRentFree = /렌트\s*프리|rent[\s-]*free/i.test(text);
+  const hasRentFree = /렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b/i.test(text);
 
   // Split into meaningful clauses while preserving parentheses (e.g. "(연 1개월 렌트프리)")
   const normalized = text
@@ -197,6 +197,11 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
   // e.g. "1층 투썸플레이스 보증금 2억 월세 750만", "B1 보증금 5천/월 380"
   const floorMonthlyRe = new RegExp(
     `(${FLOOR_TOKEN})\\s+(?:([^/;,:\\n]{1,36}?)\\s+)?(?:보증금|임대보증금|보)\\s*(${AMOUNT_TOKEN})\\s*(?:[,/·\\s]+)(?:월\\s*임대료|월세|월)\\s*(${RENT_AMOUNT_TOKEN})`,
+    'i',
+  );
+  // Pattern 1b: Floor-scoped monthly rent without inline deposit (e.g. "1층 월 800만원 RF 1개월")
+  const floorRentOnlyRe = new RegExp(
+    `(${FLOOR_TOKEN})\\s+(?:([^/;,:\\n]{1,36}?)\\s+)?(?:월\\s*임대료|월세|월)\\s*(${AMOUNT_TOKEN})`,
     'i',
   );
   // Pattern 2: Floor-scoped jeonse (with optional tenant/use)
@@ -269,26 +274,102 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
       }
     }
 
-    const fv = clause.match(floorVacantRe);
-    if (fv && !/공실\s*(?:없|0|율)/.test(clause)) {
-      const floor = normalizeMemoFloorLabel(fv[1]);
-      const vacNote = (fv[2] || '').trim();
+    // ChatGPT T2-04: Explicit floor-level unconfirmed clause (e.g. "5층 임대 현황 미확인")
+    const fu = clause.match(
+      /((?:지하\s*|B)\d+(?:\s*~\s*\d+)?층?|\d+(?:\s*~\s*\d+)?층)(?=[\s(/,;·]|$)[^/;\n]{0,40}?(?:임대\s*(?:현황|여부)\s*미확인|공실\s*여부\s*미확인|입주\s*여부\s*미확인|현황\s*미확인)/i,
+    );
+    if (fu) {
+      const floor = normalizeMemoFloorLabel(fu[1]);
       if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
         rows.push({
-          id: `memo-vacant-${rowSeq++}`,
+          id: `memo-unconfirmed-${rowSeq++}`,
           floor,
           unit: '',
-          use: '공실',
+          use: '',
           depositManwon: 0,
           monthlyRentManwon: 0,
           maintenanceManwon: 0,
-          depositInputState: 'entered',
-          monthlyRentInputState: 'entered',
+          depositInputState: 'missing',
+          monthlyRentInputState: 'missing',
           leaseExpiry: '',
-          status: 'vacant',
-          note: vacNote || '공실',
+          status: 'unconfirmed',
+          note: '임대 현황 미확인',
         });
         continue;
+      }
+    }
+
+    const fv = clause.match(floorVacantRe);
+    if (fv && !/공실\s*(?:없|0|율)/.test(clause)) {
+      const floor = normalizeMemoFloorLabel(fv[1]);
+      // ChatGPT T2-04: "5층 임대 현황 미확인, 공실 여부 미확인" must become status: 'unconfirmed', never 'vacant'.
+      if (/(?:공실\s*여부\s*미확인|임대\s*(?:현황|여부)\s*미확인|입주\s*여부\s*미확인|미확인)/.test(clause)) {
+        if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
+          rows.push({
+            id: `memo-unconfirmed-${rowSeq++}`,
+            floor,
+            unit: '',
+            use: '',
+            depositManwon: 0,
+            monthlyRentManwon: 0,
+            maintenanceManwon: 0,
+            depositInputState: 'missing',
+            monthlyRentInputState: 'missing',
+            leaseExpiry: '',
+            status: 'unconfirmed',
+            note: '임대 현황 미확인',
+          });
+          continue;
+        }
+      } else {
+        const vacNote = (fv[2] || '').trim();
+        if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
+          rows.push({
+            id: `memo-vacant-${rowSeq++}`,
+            floor,
+            unit: '',
+            use: '공실',
+            depositManwon: 0,
+            monthlyRentManwon: 0,
+            maintenanceManwon: 0,
+            depositInputState: 'entered',
+            monthlyRentInputState: 'entered',
+            leaseExpiry: '',
+            status: 'vacant',
+            note: vacNote || '공실',
+          });
+          continue;
+        }
+      }
+    }
+
+    // ChatGPT T2-01: Floor-scoped monthly rent without inline deposit (e.g. "1층 월 800만원 RF 1개월")
+    const frOnly = clause.match(floorRentOnlyRe);
+    if (frOnly && !/보증금|임대보증금|\b보\s*\d/.test(clause)) {
+      const floor = normalizeMemoFloorLabel(frOnly[1]);
+      if (!rows.some((r) => r.floor.toUpperCase() === floor.toUpperCase())) {
+        const { tenantName, use } = inferMemoTenantAndUse(frOnly[2]);
+        const rentMan = parseKoreanAmountToManwon(frOnly[3], true);
+        if (rentMan > 0) {
+          const rfMonths = extractRentFreeMonths(clause);
+          rows.push({
+            id: `memo-lease-${rowSeq++}`,
+            floor,
+            unit: '',
+            use,
+            ...(tenantName ? { tenantName } : {}),
+            depositManwon: 0,
+            monthlyRentManwon: rentMan,
+            maintenanceManwon: 0,
+            depositInputState: 'missing',
+            monthlyRentInputState: 'entered',
+            leaseExpiry: '',
+            ...(rfMonths ? { rentFreeMonths: rfMonths, rentFreeMonthsPerYear: rfMonths } : {}),
+            status: 'occupied',
+            note: rfMonths ? `연 ${rfMonths}개월 무상임대(렌트프리)` : '메모 입력 기준',
+          });
+          continue;
+        }
       }
     }
 
@@ -331,13 +412,13 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
   }
 
   // Second pass: attach standalone / comma-chained per-floor rent-free notes
-  // e.g. "2F 렌트프리 3개월, 5F 1개월" or "1층 렌트프리 연 2개월 / 2층 렌트프리 연 1개월"
+  // e.g. "2F 렌트프리 3개월, 5F 1개월" or "1층 월 800만원 RF 1개월, 2층 월 600만원 RF 2개월"
   if (hasRentFree && rows.length > 0) {
     for (const rawLine of normalized.split(/\n+/)) {
-      if (!/(?:렌트\s*프리|무상\s*임대)/i.test(rawLine)) continue;
+      if (!/(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i.test(rawLine)) continue;
       // Split within the rent-free line preserving floor + months tokens
       const rfPairRe =
-        /(지하\s*\d+(?:층|F)?|B\d+(?:층|F)?|\d+(?:\s*~\s*\d+)?(?:층|F))\s*(?:(?:연\s*)?(?:렌트\s*프리|무상\s*임대)\s*(?:연\s*)?|(?:연\s*))?(\d+(?:\.\d+)?)\s*개월(?:\s*(?:렌트\s*프리|무상\s*임대))?/gi;
+        /(지하\s*\d+(?:층|F)?|B\d+(?:층|F)?|\d+(?:\s*~\s*\d+)?(?:층|F))\s*[^,;\n]{0,28}?(?:(?:연\s*)?(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:연\s*)?|(?:연\s*))(\d+(?:\.\d+)?)\s*개월(?:\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b))?/gi;
       let rfm: RegExpExecArray | null;
       while ((rfm = rfPairRe.exec(rawLine)) !== null) {
         const targetFloor = normalizeMemoFloorLabel(rfm[1]);
@@ -348,6 +429,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
         );
         if (!targetRow || (targetRow.rentFreeMonths ?? 0) > 0) continue;
         targetRow.rentFreeMonths = months;
+        targetRow.rentFreeMonthsPerYear = months;
         const rfNote = `연 ${months}개월 무상임대(렌트프리)`;
         const existingNote = (targetRow.note || '').trim();
         targetRow.note =
