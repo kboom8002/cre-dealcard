@@ -2392,7 +2392,7 @@ export function WorkspaceShell({
           >
             <div
               className={`${
-                isStreamlinedImMobile ? "p-[10px] pb-6 space-y-2.5" : "px-3 pt-[4px] pb-6 sm:p-5 sm:pb-8 space-y-2 sm:space-y-3"
+                isStreamlinedImMobile ? "p-[10px] pb-12 space-y-2.5" : "px-3 pt-[4px] pb-6 sm:p-5 sm:pb-8 space-y-2 sm:space-y-3"
               } ${isEditorFocusExpanded ? "max-w-none" : "max-w-4xl"} w-full mx-auto`}
             >
               {(isCompactEditorLayout || isStreamlinedImMobile) &&

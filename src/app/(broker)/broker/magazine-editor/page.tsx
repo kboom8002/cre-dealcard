@@ -52,6 +52,7 @@ import { NewsletterTitleStepPanel } from "./_components/NewsletterTitleStepPanel
 import { NewsletterContentStepPanel } from "./_components/NewsletterContentStepPanel";
 import { NewsletterSendStepPanel } from "./_components/NewsletterSendStepPanel";
 import { NewsletterHistoryStepPanel } from "./_components/NewsletterHistoryStepPanel";
+import { MagazinePublishChecklist } from "@/components/magazine-editor/MagazinePublishChecklist";
 import {
   MagazineStatusBanner,
   NewsletterPreviewBody,
@@ -1252,7 +1253,19 @@ function MagazineEditorWorkspace() {
   );
 
   const primaryActionSlot = (
-    <div>
+    <div className="space-y-2">
+      {s.activeStep !== "send" && s.activeStep !== "history" && previewLifecycle !== "pre_generation" && (
+        <MagazinePublishChecklist
+          headline={s.headline}
+          briefingBody={s.briefingBody}
+          dealCount={s.selectedDealIds.length}
+          newsCount={isSectionEnabled("news_curation") ? s.unitIssues.length : 0}
+          briefingEnabled={isSectionEnabled("field_note")}
+          dealsEnabled={isSectionEnabled("featured_deals")}
+          newsEnabled={isSectionEnabled("news_curation")}
+          onJumpToStep={(step) => s.handleSelectStep(step)}
+        />
+      )}
       <NewsletterPrimaryActionButton
         isPublished={s.isPublished}
         originState={dispatch.originState}

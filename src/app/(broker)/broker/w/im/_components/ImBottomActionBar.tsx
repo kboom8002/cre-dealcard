@@ -8,6 +8,7 @@ import {
   type EditorialEditionId,
 } from "@/domain/building/mobile-im/pptx/pptx-theme";
 
+import type { ImDisclosurePolicy } from "@/domain/building/mobile-im/disclosure-policy";
 import type { ImEditorTabKey } from "./im-workspace-types";
 
 export interface ImBottomActionBarProps {
@@ -22,6 +23,7 @@ export interface ImBottomActionBarProps {
   previewLifecycle: PreviewLifecycleState;
   generateButtonLabel: string;
   fieldDiffs?: ReadonlyArray<{ label: string; liveValue: string; draftValue: string }>;
+  disclosurePolicy?: ImDisclosurePolicy;
   selectedEdition?: EditorialEditionId;
   onChangeEdition?: (edition: EditorialEditionId) => void;
   onQuickGenerate: () => void;
@@ -51,6 +53,7 @@ export function ImBottomActionBar({
   previewLifecycle,
   generateButtonLabel,
   fieldDiffs = [],
+  disclosurePolicy,
   selectedEdition = "institutional_standard",
   onChangeEdition,
   onQuickGenerate,
@@ -143,7 +146,11 @@ export function ImBottomActionBar({
                 data-testid="im-approved-link-scope-caption"
                 className="text-center text-sm font-semibold text-[#475569] break-keep"
               >
-                공개 설정 기준 · 승인 고객 열람 링크
+                {disclosurePolicy
+                  ? disclosurePolicy.hideAddressDetail
+                    ? "승인 고객 전용 · 동 단위 비공개 링크"
+                    : "승인 고객 전용 · 주소·임대 상세 공개 링크"
+                  : "공개 설정 기준 · 승인 고객 열람 링크"}
               </p>
             )}
             <button

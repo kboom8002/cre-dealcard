@@ -1190,7 +1190,7 @@ export function ImEditorPanels({
                     }
                   }}
                   placeholder="예: 서초구 잠원동 26-14"
-                  className={`w-full sm:min-w-[200px] sm:flex-1 resize-none leading-snug min-h-[68px] sm:min-h-[46px] sm:h-[46px] ${WORKBENCH_V4.inputWell}`}
+                  className="w-full sm:min-w-[200px] sm:flex-1 resize-none leading-snug min-h-[64px] sm:min-h-[46px] sm:h-[46px] rounded-[10px] border border-[#64748B] bg-white px-2.5 sm:px-3.5 py-2 text-[0.875rem] sm:text-base tracking-[-0.015em] font-bold text-[#0F172A] placeholder:text-[0.9375rem] placeholder:font-normal placeholder:text-[#64748B] shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#334155] focus:border-[#1D4ED8] focus:ring-4 focus:ring-[#1D4ED8]/15 focus:outline-none transition-colors break-keep"
                 />
                 <div className="grid grid-cols-[1fr_auto] gap-2 sm:contents">
                   <GenerativeActionButton
@@ -2586,63 +2586,93 @@ export function ImEditorPanels({
               data-testid="im-rentroll-summary-badges"
               className="grid grid-cols-1 sm:grid-cols-3 gap-3"
             >
-              {rentRollSubTab === "expected" ? (
-                <>
-                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
-                    <span className="block text-sm font-semibold text-[#64748B]">보증금</span>
-                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
-                      {formatKoreanCurrencyReadout(computedExpectedDeposit).replace(
-                        /^=\s*/,
-                        ""
-                      ) || "0원"}
-                    </span>
-                  </div>
-                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
-                    <span className="block text-sm font-semibold text-[#64748B]">월세</span>
-                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
-                      {formatKoreanCurrencyReadout(computedExpectedRent).replace(/^=\s*/, "") ||
-                        "0원"}
-                    </span>
-                  </div>
-                  <div className="rounded-[12px] border border-emerald-200 bg-emerald-50/75 p-3.5 space-y-1">
-                    <span className="block text-sm font-semibold text-[#065F46]">기대수익률</span>
-                    <span className="block text-[17px] font-extrabold text-[#047857] tabular-nums">
-                      {computedExpectedYield.toFixed(2)}%
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
-                    <span className="block text-sm font-semibold text-[#64748B]">보증금</span>
-                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
-                      {formatKoreanCurrencyReadout(totalDepositManwon).replace(
-                        /^=\s*/,
-                        ""
-                      ) || "0원"}
-                    </span>
-                  </div>
-                  <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
-                    <span className="block text-sm font-semibold text-[#64748B]">월세</span>
-                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
-                      {formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") ||
-                        "0원"}
-                    </span>
-                  </div>
-                  <div className="rounded-[12px] border border-emerald-200 bg-emerald-50/75 p-3.5 space-y-1">
-                    <span className="block text-sm font-semibold text-[#065F46]">실투자 수익률</span>
-                    {isActualYieldComputable ? (
+              {(() => {
+                const actualJeonseManwon = summarizeRentRollContracts(rentRoll).jeonseDepositManwon;
+                const expectedJeonseManwon = summarizeRentRollContracts(
+                  expectedRentRoll ?? []
+                ).jeonseDepositManwon;
+                return rentRollSubTab === "expected" ? (
+                  <>
+                    <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
+                      <span className="block text-sm font-semibold text-[#64748B]">
+                        {expectedJeonseManwon > 0 ? "총 보증금 (전세 포함)" : "보증금"}
+                      </span>
+                      <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                        {formatKoreanCurrencyReadout(computedExpectedDeposit).replace(
+                          /^=\s*/,
+                          ""
+                        ) || "0원"}
+                      </span>
+                      {expectedJeonseManwon > 0 && (
+                        <span className="block text-sm font-semibold text-[#64748B] tabular-nums">
+                          전세{" "}
+                          {formatKoreanCurrencyReadout(expectedJeonseManwon).replace(
+                            /^=\s*/,
+                            ""
+                          )}{" "}
+                          포함
+                        </span>
+                      )}
+                    </div>
+                    <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
+                      <span className="block text-sm font-semibold text-[#64748B]">월세</span>
+                      <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                        {formatKoreanCurrencyReadout(computedExpectedRent).replace(/^=\s*/, "") ||
+                          "0원"}
+                      </span>
+                    </div>
+                    <div className="rounded-[12px] border border-emerald-200 bg-emerald-50/75 p-3.5 space-y-1">
+                      <span className="block text-sm font-semibold text-[#065F46]">기대수익률</span>
                       <span className="block text-[17px] font-extrabold text-[#047857] tabular-nums">
-                        {calculatedYield.toFixed(2)}%
+                        {computedExpectedYield.toFixed(2)}%
                       </span>
-                    ) : (
-                      <span className="block text-sm font-bold text-[#065F46] break-keep">
-                        {actualYieldPendingReason || "계산 대기 (임대료 미입력)"}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
+                      <span className="block text-sm font-semibold text-[#64748B]">
+                        {actualJeonseManwon > 0 ? "총 보증금 (전세 포함)" : "보증금"}
                       </span>
-                    )}
-                  </div>
-                </>
-              )}
+                      <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                        {formatKoreanCurrencyReadout(totalDepositManwon).replace(
+                          /^=\s*/,
+                          ""
+                        ) || "0원"}
+                      </span>
+                      {actualJeonseManwon > 0 && (
+                        <span className="block text-sm font-semibold text-[#64748B] tabular-nums">
+                          전세{" "}
+                          {formatKoreanCurrencyReadout(actualJeonseManwon).replace(
+                            /^=\s*/,
+                            ""
+                          )}{" "}
+                          포함
+                        </span>
+                      )}
+                    </div>
+                    <div className="rounded-[12px] border border-slate-200 bg-[#F8FAFC] p-3.5 space-y-1">
+                      <span className="block text-sm font-semibold text-[#64748B]">월세</span>
+                      <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                        {formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") ||
+                          "0원"}
+                      </span>
+                    </div>
+                    <div className="rounded-[12px] border border-emerald-200 bg-emerald-50/75 p-3.5 space-y-1">
+                      <span className="block text-sm font-semibold text-[#065F46]">실투자 수익률</span>
+                      {isActualYieldComputable ? (
+                        <span className="block text-[17px] font-extrabold text-[#047857] tabular-nums">
+                          {calculatedYield.toFixed(2)}%
+                        </span>
+                      ) : (
+                        <span className="block text-sm font-bold text-[#065F46] break-keep">
+                          {actualYieldPendingReason || "계산 대기 (임대료 미입력)"}
+                        </span>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
 

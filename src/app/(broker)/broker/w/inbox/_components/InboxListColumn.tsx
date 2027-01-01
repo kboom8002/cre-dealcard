@@ -460,25 +460,33 @@ export function InboxListColumn({
       {activeFilter === "todo" && (
         <div
           data-testid="inbox-todo-active-indicator"
-          className="rounded-[10px] border border-amber-200 bg-amber-50/80 px-3 py-1.5 flex items-center justify-between gap-2 text-sm"
+          className="rounded-[10px] border border-amber-200 bg-amber-50/80 px-3 py-2 space-y-0.5 text-sm"
         >
-          <span className="font-bold text-amber-950 whitespace-nowrap">
-            승인 대기만 보는 중
-          </span>
-          <button
-            type="button"
-            onClick={() => onFilterChange("registered")}
-            className="min-h-[44px] px-2 text-sm font-bold text-[#1D4ED8] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            전체 보기
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-amber-950 whitespace-nowrap">
+              승인 대기만 보는 중
+            </span>
+            <button
+              type="button"
+              onClick={() => onFilterChange("all")}
+              className="min-h-[44px] px-2 text-sm font-bold text-[#1D4ED8] hover:underline cursor-pointer whitespace-nowrap"
+            >
+              전체 보기
+            </button>
+          </div>
+          <p className="text-sm font-medium text-amber-900/90 leading-snug break-keep">
+            아래 분류 탭은 잠시 꺼져 있어요 · 분류를 누르면 전환됩니다
+          </p>
         </div>
       )}
       <div
         role="tablist"
         aria-label="고객 소통 분류"
         data-testid="inbox-filter-tabs"
-        className="grid grid-cols-[minmax(0,1.18fr)_minmax(0,1.18fr)_minmax(0,0.84fr)] items-stretch gap-1 rounded-[10px] bg-[#E2E8F0] p-1"
+        data-paused-by-todo={activeFilter === "todo" ? "true" : "false"}
+        className={`grid grid-cols-[minmax(0,1.18fr)_minmax(0,1.18fr)_minmax(0,0.84fr)] items-stretch gap-1 rounded-[10px] bg-[#E2E8F0] p-1 transition-opacity ${
+          activeFilter === "todo" ? "opacity-65 hover:opacity-100" : ""
+        }`}
       >
         {(
           [

@@ -13,7 +13,6 @@ import {
   Send,
 } from "lucide-react";
 import type { AssignableDealItem } from "@/components/magazine-editor/DealSlotAssigner";
-import { MagazinePublishChecklist } from "@/components/magazine-editor/MagazinePublishChecklist";
 import {
   PreviewPregenerationCard,
   type PreviewLifecycleState,
@@ -166,19 +165,6 @@ export function NewsletterPreviewBody({
         onInlineChangeBriefing={onInlineChangeBriefing}
         onInlineUpdateIssue={onInlineUpdateIssue}
       />
-
-      {activeStep !== "send" && activeStep !== "history" && previewLifecycle !== "pre_generation" && (
-        <MagazinePublishChecklist
-          headline={headline}
-          briefingBody={briefingBody}
-          dealCount={selectedDealCount}
-          newsCount={isSectionEnabled("news_curation") ? unitIssues.length : 0}
-          briefingEnabled={isSectionEnabled("field_note")}
-          dealsEnabled={isSectionEnabled("featured_deals")}
-          newsEnabled={isSectionEnabled("news_curation")}
-          onJumpToStep={onJumpToStep}
-        />
-      )}
 
       {previewLifecycle === "pre_generation" && (
         <PreviewPregenerationCard

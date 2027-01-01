@@ -218,14 +218,14 @@ export function NewsletterTitleStepPanel({
                   data-testid="newsletter-top-published-chip"
                   className="inline-flex min-h-[44px] items-center rounded-[10px] border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-bold text-[#047857] hover:bg-emerald-100 whitespace-nowrap transition-colors"
                 >
-                  공개됨 ↗
+                  웹 공개 중 ↗
                 </a>
               ) : (
                 <span
                   data-testid="newsletter-top-published-chip"
                   className="inline-flex items-center rounded-[10px] border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-sm font-bold text-[#047857] whitespace-nowrap"
                 >
-                  공개됨
+                  웹 공개 중
                 </span>
               )
             )}

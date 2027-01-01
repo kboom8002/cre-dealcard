@@ -5943,6 +5943,7 @@ function ImWorkspaceInner() {
               previewLifecycle={previewLifecycle}
               generateButtonLabel={generateButtonLabel}
               fieldDiffs={publishedFieldDiffs}
+              disclosurePolicy={disclosurePolicy}
               selectedEdition={selectedPptxEdition}
               onChangeEdition={(ed) => {
                 setEditionExplicitlyChosen(true);
