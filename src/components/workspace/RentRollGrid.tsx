@@ -2895,9 +2895,9 @@ export function RentRollGrid({
       )}
 
       {/* Unified Toolbar (모든 핵심 입력 도구를 전면에 배치) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] px-3 py-2 text-[#475569] text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[12px] bg-[#F4F7FB] border border-slate-200/80 px-3.5 py-2.5 text-[#475569] text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-[#334155]">층별 임대차 표</span>
+          <span className="font-extrabold text-[#1E293B]">층별 임대차 표</span>
           {isExpectedMode && (
             <span
               data-testid="rent-roll-expected-badge"
@@ -2911,17 +2911,17 @@ export function RentRollGrid({
             role="group"
             aria-label="면적 표시·입력 단위 선택"
             data-testid="rent-roll-area-unit-toggle"
-            className="inline-flex items-center rounded-md border border-[#CBD5E1] bg-white p-0.5"
+            className="inline-flex items-center rounded-[9px] border border-slate-300/80 bg-[#E2E8F0]/75 p-0.5"
           >
             <button
               type="button"
               data-testid="rent-roll-area-unit-sqm"
               aria-pressed={effectiveAreaUnit === "sqm"}
               onClick={() => handleSetAreaUnit("sqm")}
-              className={`min-h-[44px] px-3 py-1 rounded text-sm font-bold cursor-pointer transition ${
+              className={`min-h-[44px] px-3 py-1 rounded-[7px] text-sm font-bold cursor-pointer transition ${
                 effectiveAreaUnit === "sqm"
-                  ? "bg-[#1D4ED8] text-white"
-                  : "text-[#475569] hover:bg-slate-100"
+                  ? "bg-[#0F172A] text-white shadow-2xs"
+                  : "text-[#475569] hover:text-[#0F172A] hover:bg-white/70"
               }`}
             >
               ㎡
@@ -2931,10 +2931,10 @@ export function RentRollGrid({
               data-testid="rent-roll-area-unit-pyeong"
               aria-pressed={effectiveAreaUnit === "pyeong"}
               onClick={() => handleSetAreaUnit("pyeong")}
-              className={`min-h-[44px] px-3 py-1 rounded text-sm font-bold cursor-pointer transition ${
+              className={`min-h-[44px] px-3 py-1 rounded-[7px] text-sm font-bold cursor-pointer transition ${
                 effectiveAreaUnit === "pyeong"
-                  ? "bg-[#1D4ED8] text-white"
-                  : "text-[#475569] hover:bg-slate-100"
+                  ? "bg-[#0F172A] text-white shadow-2xs"
+                  : "text-[#475569] hover:text-[#0F172A] hover:bg-white/70"
               }`}
             >
               평
@@ -2949,10 +2949,10 @@ export function RentRollGrid({
               data-testid="rent-roll-intake-tools-toggle"
               aria-expanded={isIntakeToolbarOpen}
               onClick={() => setIsIntakeToolbarOpen((prev) => !prev)}
-              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition whitespace-nowrap ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
                 isIntakeToolbarOpen
-                  ? "bg-[#1E293B] text-white border-[#1E293B]"
-                  : "bg-white hover:bg-[#F1F5F9] text-[#334155] border-[#64748B]"
+                  ? "bg-[#0F172A] text-white border-[#0F172A]"
+                  : "bg-white hover:bg-[#F8FAFC] text-[#1E293B] border-[#CBD5E1]"
               }`}
             >
               {isIntakeToolbarOpen ? "붙여넣기 · 글 정리 접기 ▴" : "붙여넣기 · 글 정리 ▾"}
@@ -2971,10 +2971,10 @@ export function RentRollGrid({
               data-testid="rent-roll-ai-parse-btn"
               aria-expanded={isAiDrawerOpen}
               onClick={() => setIsAiDrawerOpen((p) => !p)}
-              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition whitespace-nowrap ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer transition whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
                 isAiDrawerOpen
-                  ? "bg-[#1E293B] text-white border-[#1E293B]"
-                  : "bg-white hover:bg-[#F1F5F9] text-[#1D1D1F] border-[#64748B]"
+                  ? "bg-[#0F172A] text-white border-[#0F172A]"
+                  : "bg-white hover:bg-[#F8FAFC] text-[#1E293B] border-[#CBD5E1]"
               }`}
             >
               AI 글 정리
@@ -2983,7 +2983,7 @@ export function RentRollGrid({
               type="button"
               data-testid="rent-roll-paste-btn"
               onClick={handleClickPasteFromClipboard}
-              className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F1F5F9] border border-[#64748B] text-[#1D1D1F] text-sm font-bold cursor-pointer transition whitespace-nowrap"
+              className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#1E293B] text-sm font-bold shadow-[0_1px_2px_rgba(15,23,42,0.04)] cursor-pointer transition whitespace-nowrap"
             >
               📋 표 붙여넣기
             </button>
@@ -2992,10 +2992,10 @@ export function RentRollGrid({
               data-testid="rent-roll-exclusive-toggle"
               aria-pressed={showExclusiveCol}
               onClick={() => setShowExclusiveArea((prev) => !prev)}
-              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap ${
+              className={`min-h-[44px] px-3 py-1.5 rounded-[8px] border text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${
                 showExclusiveCol
-                  ? "bg-[#1E293B] text-white border-[#1E293B]"
-                  : "bg-white hover:bg-[#F1F5F9] border-[#64748B] text-[#334155]"
+                  ? "bg-[#0F172A] text-white border-[#0F172A]"
+                  : "bg-white hover:bg-[#F8FAFC] border-[#CBD5E1] text-[#1E293B]"
               }`}
             >
               {effectiveAreaUnit === "pyeong" ? "전용면적(평)" : "전용면적(㎡)"}
@@ -3018,7 +3018,7 @@ export function RentRollGrid({
             data-testid="rent-roll-columns-toggle"
             aria-pressed={!showAllColumns}
             onClick={() => setShowAllColumns((prev) => !prev)}
-            className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F1F5F9] border border-[#64748B] text-[#334155] text-sm font-bold cursor-pointer shrink-0 transition whitespace-nowrap"
+            className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#1E293B] text-sm font-bold shadow-[0_1px_2px_rgba(15,23,42,0.04)] cursor-pointer shrink-0 transition whitespace-nowrap"
           >
             {showAllColumns ? "간편 6열 보기" : "전체 열 보기"}
           </button>
@@ -3027,7 +3027,7 @@ export function RentRollGrid({
             type="button"
             data-testid="rent-roll-add-floor-btn"
             onClick={handleAddRow}
-            className="min-h-[44px] px-3 py-1.5 rounded-[8px] bg-white hover:bg-[#F1F5F9] border border-[#64748B] text-[#1D4ED8] text-sm font-bold cursor-pointer shrink-0 transition"
+            className="min-h-[44px] px-3.5 py-1.5 rounded-[8px] bg-[#1E293B] hover:bg-[#0F172A] text-white text-sm font-extrabold shadow-2xs cursor-pointer shrink-0 transition whitespace-nowrap"
           >
             + 층 추가
           </button>
@@ -3131,38 +3131,38 @@ export function RentRollGrid({
         ref={gridRef}
         role="grid"
         aria-label="층별 임대차 현황 입력표"
-        className="relative z-10 isolate overflow-visible rounded-lg border border-[#CBD5E1] bg-white"
+        className="relative z-10 isolate overflow-visible rounded-[12px] border border-slate-300/80 bg-white shadow-[0_1px_4px_rgba(15,23,42,0.04)]"
       >
-        <div data-testid="rent-roll-scroll-container" className="overflow-x-auto">
+        <div data-testid="rent-roll-scroll-container" className="overflow-x-auto rounded-[11px]">
           <table className={`w-full ${showAllColumns ? "min-w-[1080px]" : "min-w-[680px]"} border-collapse text-sm`}>
             <thead>
               <tr className="bg-[#1E293B] text-white text-sm font-bold">
-                <th className="sticky left-0 z-20 bg-[#1E293B] py-2.5 px-1.5 text-center w-[64px] min-w-[64px] border-r border-slate-700">층</th>
+                <th className="sticky left-0 z-20 rounded-tl-[11px] bg-[#1E293B] py-2.5 px-1.5 text-center w-[64px] min-w-[64px] border-r border-slate-700/70">층</th>
                 {showAllColumns && (
-                  <th className="sticky left-[64px] z-20 bg-[#1E293B] py-2.5 px-1.5 text-center w-[88px] min-w-[88px] border-r border-slate-700">호실</th>
+                  <th className="sticky left-[64px] z-20 bg-[#1E293B] py-2.5 px-1.5 text-center w-[88px] min-w-[88px] border-r border-slate-700/70">호실</th>
                 )}
-                <th className="py-2.5 px-2 text-left min-w-[130px] border-r border-slate-700">임차인</th>
-                <th className="py-2.5 px-2 text-left min-w-[120px] border-r border-slate-700">업종/용도</th>
+                <th className="py-2.5 px-2 text-left min-w-[130px] border-r border-slate-700/70">임차인</th>
+                <th className="py-2.5 px-2 text-left min-w-[120px] border-r border-slate-700/70">업종/용도</th>
                 {showAllColumns && (
-                  <th className="py-2.5 px-1.5 text-right min-w-[84px] border-r border-slate-700">
+                  <th className="py-2.5 px-1.5 text-right min-w-[84px] border-r border-slate-700/70">
                     {effectiveAreaUnit === "pyeong" ? "면적(평)" : "면적(㎡)"}
                   </th>
                 )}
                 {showAllColumns && showExclusiveCol && (
-                  <th className="py-2.5 px-1.5 text-right min-w-[84px] border-r border-slate-700">
+                  <th className="py-2.5 px-1.5 text-right min-w-[84px] border-r border-slate-700/70">
                     {effectiveAreaUnit === "pyeong" ? "전용(평)" : "전용(㎡)"}
                   </th>
                 )}
-                <th className="py-2.5 px-1.5 text-right min-w-[104px] border-r border-slate-700">보증금(만)</th>
-                <th className="py-2.5 px-1.5 text-right min-w-[88px] border-r border-slate-700">월세(만)</th>
+                <th className="py-2.5 px-1.5 text-right min-w-[104px] border-r border-slate-700/70">보증금(만)</th>
+                <th className="py-2.5 px-1.5 text-right min-w-[88px] border-r border-slate-700/70">월세(만)</th>
                 {showAllColumns && (
-                  <th className="py-2.5 px-1.5 text-right min-w-[82px] border-r border-slate-700">관리비(만)</th>
+                  <th className="py-2.5 px-1.5 text-right min-w-[82px] border-r border-slate-700/70">관리비(만)</th>
                 )}
                 {showAllColumns && (
-                  <th className="py-2.5 px-1.5 text-center min-w-[108px] border-r border-slate-700">만기일</th>
+                  <th className="py-2.5 px-1.5 text-center min-w-[108px] border-r border-slate-700/70">만기일</th>
                 )}
-                <th className="py-2.5 px-1.5 text-center min-w-[144px] border-r border-slate-700">상태</th>
-                <th className="py-2.5 px-1.5 text-center min-w-[92px]">호실·관리</th>
+                <th className="py-2.5 px-1.5 text-center min-w-[160px] border-r border-slate-700/70">상태</th>
+                <th className="rounded-tr-[11px] py-2.5 px-1.5 text-center min-w-[92px]">호실·관리</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">

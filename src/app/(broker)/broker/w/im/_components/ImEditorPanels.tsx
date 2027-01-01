@@ -1045,7 +1045,7 @@ export function ImEditorPanels({
             aria-label="IM 작성 단계"
             className={`${
               useStreamlinedMobileChrome ? "hidden lg:block" : ""
-            } sticky top-0 z-30 rounded-xl border border-[#CBD5E1] bg-white/95 backdrop-blur-sm p-1.5 shadow-sm`}
+            } sticky top-0 z-30 rounded-[16px] border border-slate-300/75 bg-white/95 backdrop-blur-sm p-1.5 shadow-[0_2px_10px_rgba(15,23,42,0.06)]`}
           >
             <div data-testid="im-4line-accordion" className="grid grid-cols-1 gap-1">
               {accordionSteps.map((step) => {
@@ -1062,33 +1062,35 @@ export function ImEditorPanels({
                       onClearActionAlert();
                       onChangeEditorTab(step.key, "direct");
                     }}
-                    className={`w-full min-h-[44px] flex items-center justify-between gap-3 rounded-lg px-3 py-1.5 text-left transition-colors cursor-pointer ${
+                    className={`w-full min-h-[44px] flex items-center justify-between gap-3 rounded-[11px] px-3 py-1.5 text-left transition-colors cursor-pointer ${
                       isActive
-                        ? "border-2 border-[#1D4ED8] bg-[#EFF6FF] text-[#0F172A] shadow-2xs"
-                        : "border border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8FAFC]"
+                        ? "border border-[#0F172A] bg-[#0F172A] text-white shadow-xs"
+                        : "border border-transparent bg-transparent text-[#334155] hover:bg-[#F1F5F9]"
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span
                         className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-sm font-extrabold ${
                           step.done
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? isActive
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-emerald-50 text-[#047857]"
                             : isActive
-                              ? "bg-[#1D4ED8] text-white"
+                              ? "bg-white/15 text-white"
                               : "bg-[#F1F5F9] text-[#475569]"
                         }`}
                         aria-hidden="true"
                       >
                         {step.done ? "✓" : step.num}
                       </span>
-                      <span className={`text-sm font-extrabold truncate ${isActive ? "text-[#1E40AF]" : ""}`}>{step.label}</span>
+                      <span className={`text-sm font-extrabold truncate ${isActive ? "text-white" : ""}`}>{step.label}</span>
                       <span className="sr-only">{step.srLabel}</span>
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
                       <span
                         data-testid={`im-accordion-summary-${step.key}`}
                         className={`text-sm font-semibold tabular-nums ${
-                          isActive ? "text-[#1D4ED8]" : "text-[#475569]"
+                          isActive ? "text-sky-200" : "text-[#475569]"
                         }`}
                       >
                         {step.key === "axios_brief" && filledHighlightsCount > 0 ? (
@@ -1105,7 +1107,7 @@ export function ImEditorPanels({
                           step.summary
                         )}
                       </span>
-                      <span className="text-sm font-bold text-[#64748B]" aria-hidden="true">
+                      <span className={`text-sm font-bold ${isActive ? "text-slate-300" : "text-[#64748B]"}`} aria-hidden="true">
                         {isActive ? "▴" : "▾"}
                       </span>
                     </span>
@@ -1148,24 +1150,25 @@ export function ImEditorPanels({
           </div>
         ) : null}
 
-        {/* 카드 1: 주소 (상단 1 주소 아코디언과 머리글 중복 제거, 접근성 라벨 유지) */}
+        {/* 카드 1: 주소 · 공개 범위 */}
         <EditorSectionCard
-          bodyClassName="p-3.5 space-y-2"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="im-address-input"
+          stepNumber={1}
+          title={
+            <span
               tabIndex={-1}
               data-editor-step-heading="true"
               data-testid="im-step-heading-specs"
-              className="sr-only"
+              className="focus:outline-none"
             >
-              주소
-            </label>
-            {renderFieldSourceBadge("address") ? (
-              <div className="ml-auto">{renderFieldSourceBadge("address")}</div>
-            ) : null}
-          </div>
+              주소 · 공개 범위
+            </span>
+          }
+          headerAction={renderFieldSourceBadge("address") || undefined}
+          bodyClassName="p-4 sm:p-5 space-y-3"
+        >
+          <label htmlFor="im-address-input" className="sr-only">
+            건물 주소
+          </label>
           <div data-testid="im-address-section" className="space-y-2">
             <div onFocusCapture={() => onNotifyEditorFocus("im-unit-location")} className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
@@ -1348,14 +1351,14 @@ export function ImEditorPanels({
           {onChangeDisclosurePolicy && (
             <div
               data-testid="im-disclosure-policy-controls"
-              className="pt-2 border-t border-[#E2E8F0] space-y-2 text-sm"
+              className="pt-2.5 border-t border-slate-100 space-y-2 text-sm"
             >
               <button
                 type="button"
                 data-testid="im-disclosure-policy-toggle"
                 aria-expanded={isDisclosureOpen}
                 onClick={() => setIsDisclosureOpen((prev) => !prev)}
-                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[8px] border border-[#CBD5E1] bg-[#F8FAFC] hover:bg-slate-100 px-3 py-1.5 text-left cursor-pointer"
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[10px] border border-slate-200/80 bg-[#F8FAFC] hover:bg-slate-100 px-3.5 py-1.5 text-left cursor-pointer transition-colors"
               >
                 <span className="font-bold text-[#334155]">
                   공개 범위: {formatImDisclosureScopeLabel(resolvedDisclosure)}
@@ -1517,105 +1520,73 @@ export function ImEditorPanels({
           stepNumber={2}
           title={TERMS.postureSectionTitle}
           meta={mainPurpose ? `· ${mainPurpose}` : zoning ? `· ${zoning}` : undefined}
-          bodyClassName="p-3.5"
+          bodyClassName="p-4 sm:p-5 space-y-3"
         >
           <div
             data-testid="im-posture-selector-section"
             onFocusCapture={() => onNotifyEditorFocus("im-unit-cover")}
           >
-            <FieldGroupWell>
-              <div
-                className="grid grid-cols-1 sm:grid-cols-3 gap-2"
-                role="group"
-                aria-label={TERMS.postureSectionTitle}
-              >
-                {(
-                  [
-                    {
-                      id: "core_income",
-                      norm: "income",
-                      title: "임대수익용",
-                    },
-                    {
-                      id: "owner_occupier",
-                      norm: "owner_occupied",
-                      title: "사옥용",
-                    },
-                    {
-                      id: "development",
-                      norm: "development",
-                      title: "신축·개발용",
-                    },
-                  ] as const
-                ).map((opt) => {
-                  const active = normalizedPosture === opt.norm;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onChangePosture(opt.id)}
-                      className={`min-h-[48px] px-3 py-2 text-left transition cursor-pointer flex items-center gap-1.5 ${
-                        active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
-                      }`}
-                    >
-                      {active && (
-                        <span className="text-[#1D4ED8] font-extrabold shrink-0" aria-hidden="true">✓</span>
-                      )}
-                      <div className="text-[15px] font-bold break-keep">
-                        {opt.title}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <div
-                className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2"
-                role="group"
-                aria-label="특수 목적 매물 유형"
-              >
-                {(
-                  [
-                    {
-                      id: "trading",
-                      norm: "trading",
-                      title: "고쳐서 되팔기",
-                    },
-                    {
-                      id: "operating",
-                      norm: "operating",
-                      title: "운영형 · 숙박",
-                    },
-                  ] as const
-                ).map((opt) => {
-                  const active = normalizedPosture === opt.norm;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onChangePosture(opt.id)}
-                      className={`min-h-[48px] px-3 py-2 text-left transition cursor-pointer flex items-center gap-1.5 ${
-                        active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
-                      }`}
-                    >
-                      {active && (
-                        <span className="text-[#1D4ED8] font-extrabold shrink-0" aria-hidden="true">✓</span>
-                      )}
-                      <div className="text-[15px] font-bold break-keep">
-                        {opt.title}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </FieldGroupWell>
+            <div
+              className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+              role="group"
+              aria-label={TERMS.postureSectionTitle}
+            >
+              {(
+                [
+                  {
+                    id: "core_income",
+                    norm: "income",
+                    title: "임대수익용",
+                  },
+                  {
+                    id: "owner_occupier",
+                    norm: "owner_occupied",
+                    title: "사옥용",
+                  },
+                  {
+                    id: "development",
+                    norm: "development",
+                    title: "신축·개발용",
+                  },
+                  {
+                    id: "trading",
+                    norm: "trading",
+                    title: "리모델링·매각",
+                  },
+                  {
+                    id: "operating",
+                    norm: "operating",
+                    title: "운영형·숙박",
+                  },
+                ] as const
+              ).map((opt) => {
+                const active = normalizedPosture === opt.norm;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangePosture(opt.id)}
+                    className={`min-h-[48px] px-2.5 py-2 justify-center text-center transition cursor-pointer flex items-center gap-1.5 last:col-span-2 sm:last:col-span-1 ${
+                      active ? WORKBENCH_V4.choiceActive : WORKBENCH_V4.choiceIdle
+                    }`}
+                  >
+                    {active && (
+                      <span className="text-sky-300 font-extrabold shrink-0" aria-hidden="true">✓</span>
+                    )}
+                    <div className="text-[15px] font-bold break-keep whitespace-nowrap">
+                      {opt.title}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {onChangeLayoutProfile && (
             <details
               data-testid="im-layout-profile-toggle"
-              className="mt-2.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1"
+              className="mt-1 rounded-[10px] border border-slate-200/80 bg-[#F8FAFC] px-3.5 py-1"
             >
               <summary className="flex min-h-[44px] cursor-pointer items-center justify-between gap-2 text-sm font-bold text-[#334155] list-none select-none">
                 <span>
@@ -2565,94 +2536,108 @@ export function ImEditorPanels({
             </span>
           }
           headerAction={activeEditorTab === "rentroll" ? selectedItemActionsNode : undefined}
-          bodyClassName="p-4 space-y-3.5"
+          bodyClassName="p-4 sm:p-5 space-y-4"
         >
-          {/* Compact summary + sub-tab segmented strip */}
-          <FieldGroupWell>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div
-                role="tablist"
-                aria-label="임대차 현황 구분"
-                className="inline-flex flex-wrap items-center gap-1 rounded-md bg-slate-200/75 p-1 border border-[#CBD5E1]"
+          {/* Compact sub-tab segmented strip + 3-column KPI strip */}
+          <div className="space-y-3">
+            <div
+              role="tablist"
+              aria-label="임대차 현황 구분"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-1 rounded-[10px] bg-[#E2E8F0]/75 p-1 border border-slate-300/60"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rentRollSubTab === "actual"}
+                data-testid="im-rentroll-subtab-actual"
+                onClick={() => setRentRollSubTab("actual")}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[8px] text-sm transition-all cursor-pointer ${
+                  rentRollSubTab === "actual"
+                    ? "bg-[#0F172A] text-white font-extrabold shadow-xs"
+                    : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70"
+                }`}
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rentRollSubTab === "actual"}
-                  data-testid="im-rentroll-subtab-actual"
-                  onClick={() => setRentRollSubTab("actual")}
-                  className={`min-h-[44px] px-3.5 py-1.5 rounded text-sm font-bold border transition-all cursor-pointer ${
-                    rentRollSubTab === "actual"
-                      ? "bg-white text-[#1D1D1F] border-[#CBD5E1] shadow-2xs"
-                      : "text-[#515154] hover:text-[#1D1D1F] border-transparent"
-                  }`}
-                >
-                  현재 임대 현황 (계약 · {rentRoll.length}개 호실)
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={rentRollSubTab === "expected"}
-                  data-testid="im-rentroll-subtab-expected"
-                  onClick={() => setRentRollSubTab("expected")}
-                  className={`min-h-[44px] px-3.5 py-1.5 rounded text-sm font-bold border transition-all cursor-pointer ${
-                    rentRollSubTab === "expected"
-                      ? "bg-white text-[#1D1D1F] border-[#CBD5E1] shadow-2xs"
-                      : "text-[#515154] hover:text-[#1D1D1F] border-transparent"
-                  }`}
-                >
-                  갱신·정상화 가정 (예상{hasExpectedData ? ` · ${expectedRentRoll.length}개 호실` : " · 선택"})
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <div
-                  data-testid="im-rentroll-summary-badges"
-                  className="flex flex-wrap items-center gap-1.5 text-sm font-bold"
-                >
-                  {rentRollSubTab === "expected" ? (
-                    <>
-                      <span className="px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#1D1D1F]">
-                        보증금{" "}
-                        {formatKoreanCurrencyReadout(computedExpectedDeposit).replace(
-                          /^=\s*/,
-                          ""
-                        ) || "0원"}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#1D1D1F]">
-                        월세{" "}
-                        {formatKoreanCurrencyReadout(computedExpectedRent).replace(/^=\s*/, "") ||
-                          "0원"}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-white border border-emerald-200 text-[#047857]">
-                        기대수익률 {computedExpectedYield.toFixed(2)}%
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#1D1D1F]">
-                        보증금{" "}
-                        {formatKoreanCurrencyReadout(totalDepositManwon).replace(
-                          /^=\s*/,
-                          ""
-                        ) || "0원"}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#1D1D1F]">
-                        월세{" "}
-                        {formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") ||
-                          "0원"}
-                      </span>
-                      <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[#047857]">
-                        {isActualYieldComputable
-                          ? `실투자 수익률 ${calculatedYield.toFixed(2)}%`
-                          : actualYieldPendingReason || "수익률 계산 대기 (임대료 미입력)"}
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
+                현재 임대 현황 (계약 · {rentRoll.length}개 호실)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={rentRollSubTab === "expected"}
+                data-testid="im-rentroll-subtab-expected"
+                onClick={() => setRentRollSubTab("expected")}
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-[8px] text-sm transition-all cursor-pointer ${
+                  rentRollSubTab === "expected"
+                    ? "bg-[#0F172A] text-white font-extrabold shadow-xs"
+                    : "text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/70"
+                }`}
+              >
+                갱신·정상화 가정 (예상{hasExpectedData ? ` · ${expectedRentRoll.length}개 호실` : " · 선택"})
+              </button>
             </div>
-          </FieldGroupWell>
+
+            <div
+              data-testid="im-rentroll-summary-badges"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            >
+              {rentRollSubTab === "expected" ? (
+                <>
+                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                    <span className="block text-sm font-semibold text-[#64748B]">보증금</span>
+                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                      {formatKoreanCurrencyReadout(computedExpectedDeposit).replace(
+                        /^=\s*/,
+                        ""
+                      ) || "0원"}
+                    </span>
+                  </div>
+                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                    <span className="block text-sm font-semibold text-[#64748B]">월세</span>
+                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                      {formatKoreanCurrencyReadout(computedExpectedRent).replace(/^=\s*/, "") ||
+                        "0원"}
+                    </span>
+                  </div>
+                  <div className="rounded-[12px] border border-emerald-200/90 bg-emerald-50/75 px-3.5 py-2.5">
+                    <span className="block text-sm font-semibold text-[#065F46]">기대수익률</span>
+                    <span className="block text-[17px] font-extrabold text-[#047857] tabular-nums">
+                      {computedExpectedYield.toFixed(2)}%
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                    <span className="block text-sm font-semibold text-[#64748B]">보증금</span>
+                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                      {formatKoreanCurrencyReadout(totalDepositManwon).replace(
+                        /^=\s*/,
+                        ""
+                      ) || "0원"}
+                    </span>
+                  </div>
+                  <div className="rounded-[12px] border border-slate-200/90 bg-[#F8FAFC] px-3.5 py-2.5">
+                    <span className="block text-sm font-semibold text-[#64748B]">월세</span>
+                    <span className="block text-[17px] font-extrabold text-[#0F172A] tabular-nums">
+                      {formatKoreanCurrencyReadout(totalRentManwon).replace(/^=\s*/, "") ||
+                        "0원"}
+                    </span>
+                  </div>
+                  <div className="rounded-[12px] border border-emerald-200/90 bg-emerald-50/75 px-3.5 py-2.5">
+                    <span className="block text-sm font-semibold text-[#065F46]">실투자 수익률</span>
+                    {isActualYieldComputable ? (
+                      <span className="block text-[17px] font-extrabold text-[#047857] tabular-nums">
+                        {calculatedYield.toFixed(2)}%
+                      </span>
+                    ) : (
+                      <span className="block text-sm font-bold text-[#065F46] break-keep">
+                        {actualYieldPendingReason || "계산 대기 (임대료 미입력)"}
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
 
           {rentRollSubTab === "actual" ? (
             <>
