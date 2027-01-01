@@ -1,0 +1,317 @@
+/**
+ * @file private-entity-extractor.ts
+ * @description Cycle 1 Structural Eradication (Lever ④) — Strict JSON Entity Extraction +
+ * Deterministic Fail-Closed Enforcement.
+ *
+ * Separates entity extraction (union of deterministic regex extractors + optional isolated
+ * JSON-only LLM extraction) from blocking (100% deterministic token/stem matching over
+ * every free-text field before public DealCard publish).
+ */
+import { z } from 'zod';
+import { callLLM } from '@/ai/llm-client';
+import { getModel } from '@/ai/model-selector';
+import { extractMemoRedactionChips, extractMemoTenantNames } from './memo-redaction-chips';
+import type { BlindViolation } from './blind-guard';
+
+export const ExtractedPrivateEntitiesSchema = z.object({
+  tenants: z.array(z.string().trim().min(1).max(60)).max(40).default([]),
+  buildingNames: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+  addresses: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
+  ownerContacts: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  exactAmounts: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
+});
+
+export type ExtractedPrivateEntities = z.infer<typeof ExtractedPrivateEntitiesSchema>;
+
+const PROTECTED_MEDICAL_STEM_RE =
+  /(?:치|내|외|안|피부|정형외|산부인|비뇨기|이비인후|소아)$/;
+
+const PROTECTED_NOUN_SUFFIX_RE =
+  /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|상가|식당가|빌라)$/;
+
+const GENERIC_CRE_ENTITY_RE =
+  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|세입자|소유주|건물주|매도인|매수인|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
+
+const ROAD_WIDTH_RE = /^(?:도로|전면도로|인접도로|진입도로|이면도로|소로|중로|대로)\s*\d+(?:\.\d+)?\s*(?:m|미터)?$/i;
+
+/**
+ * Strips 20+ Korean particles & role suffixes (`으로부터`, `측에서`, `과는`, `이랑`, etc.)
+ * while preserving medical/retail noun suffixes (`서연치과는` → `서연치과`, `별잎공방과는` → `별잎공방`).
+ */
+export function stripKoreanParticlesExtended(raw: string): string {
+  const token = String(raw || '').trim().replace(/[.,;:()[\]·/"'“”‘’]+$/g, '');
+  if (!token) return '';
+
+  // 3–4 char particles / compound postpositions
+  const longStripped = token.replace(
+    /(?:으로부터|로부터|에서는|측에서|측으로|측과는|측과는|에게는|한테는)$/,
+    '',
+  );
+  if (longStripped !== token && longStripped.length >= 2) {
+    return longStripped;
+  }
+
+  // 2-char particles with medical suffix guard (`과는` / `와는`)
+  if (/(?:과는|와는)$/.test(token)) {
+    const stem = token.slice(0, -2);
+    if (token.endsWith('과는') && PROTECTED_MEDICAL_STEM_RE.test(stem)) {
+      return `${stem}과`;
+    }
+    if (stem.length >= 2) return stem;
+  }
+
+  const twoChar = token.replace(
+    /(?:에서|으로|부터|까지|이랑|하고|측이|측은|측는|측과|측와|에게|한테|에는|에도|과는|와는)$/,
+    '',
+  );
+  if (twoChar !== token && twoChar.length >= 2) {
+    return twoChar;
+  }
+
+  if (PROTECTED_NOUN_SUFFIX_RE.test(token)) {
+    return token;
+  }
+
+  const oneChar = token.replace(/(?:은|는|이|가|을|를|와|과|랑)$/, '');
+  if (oneChar !== token && oneChar.length >= 2) {
+    return oneChar;
+  }
+
+  return token;
+}
+
+function normalizeEntityKey(s: string): string {
+  return stripKoreanParticlesExtended(s).toLowerCase().replace(/\s+/g, '');
+}
+
+function sanitizeEntityList(
+  items: ReadonlyArray<unknown>,
+  kind: keyof ExtractedPrivateEntities,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of items) {
+    if (typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const cleaned =
+      kind === 'tenants' || kind === 'buildingNames'
+        ? stripKoreanParticlesExtended(trimmed)
+        : trimmed;
+    if (kind === 'tenants' || kind === 'buildingNames') {
+      if (cleaned.length < 2) continue;
+      if (GENERIC_CRE_ENTITY_RE.test(cleaned.replace(/\s+/g, ''))) continue;
+      if (ROAD_WIDTH_RE.test(cleaned)) continue;
+      if (/^B?\d+(?:F|층)?$/i.test(cleaned)) continue;
+      if (/^\d+(?:[.,]\d+)?(?:평|㎡|억|천|만|원|개월|년|대|분|m)?$/i.test(cleaned)) continue;
+    }
+    if (kind === 'addresses' && ROAD_WIDTH_RE.test(cleaned)) continue;
+    if (kind === 'ownerContacts' && cleaned.replace(/\D/g, '').length < 7) continue;
+    const key = cleaned.toLowerCase().replace(/\s+/g, '');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
+export function extractPrivateEntitiesDeterministic(memoText: string): ExtractedPrivateEntities {
+  const source = String(memoText || '').trim();
+  if (!source) {
+    return {
+      tenants: [],
+      buildingNames: [],
+      addresses: [],
+      ownerContacts: [],
+      exactAmounts: [],
+    };
+  }
+
+  const chips = extractMemoRedactionChips(source);
+  const tenants: string[] = [...extractMemoTenantNames(source)];
+  const buildingNames: string[] = [];
+  const addresses: string[] = [];
+  const ownerContacts: string[] = [];
+
+  for (const chip of chips) {
+    if (chip.kind === 'tenant') tenants.push(chip.token);
+    else if (chip.kind === 'building') buildingNames.push(chip.token);
+    else if (chip.kind === 'jibun') addresses.push(chip.token);
+    else if (chip.kind === 'phone') ownerContacts.push(chip.token);
+  }
+
+  // Catch owner/building label prefixes
+  const bldgLabelRe = /(?:매물명|건물명|빌딩명)\s*[:：]\s*([가-힣A-Za-z0-9.\s&_-]{2,30})/g;
+  let m: RegExpExecArray | null;
+  while ((m = bldgLabelRe.exec(source)) !== null) {
+    const val = (m[1] || '').split(/[\n(/·]/)[0]?.trim() || '';
+    if (val) buildingNames.push(val);
+  }
+
+  // Catch standalone brand tokens followed by extended particles + lease/sales context
+  const extendedTenantRe =
+    /(?:^|[\s,(·/])([가-힣A-Za-z][가-힣A-Za-z0-9&]{2,20})(?:으로부터|로부터|측에서|측이|측은|측과|에서는|에서|이랑|과는|와는)\s*(?:임차|입점|영업|운영|사용|전세|월세|보증금|렌트프리|명도|계약|약정|만기)/g;
+  while ((m = extendedTenantRe.exec(source)) !== null) {
+    if (m[1]) tenants.push(m[1]);
+  }
+
+  return {
+    tenants: sanitizeEntityList(tenants, 'tenants'),
+    buildingNames: sanitizeEntityList(buildingNames, 'buildingNames'),
+    addresses: sanitizeEntityList(addresses, 'addresses'),
+    ownerContacts: sanitizeEntityList(ownerContacts, 'ownerContacts'),
+    exactAmounts: [],
+  };
+}
+
+/**
+ * Optional isolated JSON-only LLM entity extractor.
+ * Never throws or blocks callers; returns `null` on timeout/error/test/mock.
+ */
+export async function extractPrivateEntitiesWithLlm(
+  memoText: string,
+): Promise<Partial<ExtractedPrivateEntities> | null> {
+  const source = String(memoText || '').trim();
+  if (source.length < 12) return null;
+  if (process.env.NODE_ENV === 'test' || process.env.VITEST === 'true') return null;
+
+  try {
+    const llmRes = await callLLM(
+      {
+        systemPrompt: [
+          '당신은 한국 상업용 부동산 비정형 메모에서 비공개 식별 엔티티만 추출하는 보안 분류기입니다.',
+          '반드시 순수 JSON 객체만 반환하십시오.',
+          '스키마: {"tenants":[],"buildingNames":[],"addresses":[],"ownerContacts":[],"exactAmounts":[]}',
+          '규칙:',
+          '- tenants: 특정 상호/브랜드/임차인명(조사 제거, 일반 업종명 "카페/치과/사무실/브랜드사옥/스포츠센터" 제외)',
+          '- buildingNames: 고유 건물명(일반어 "근생빌딩/사옥/신축부지" 제외)',
+          '- addresses: 지번·도로명 건물번호("도로 4m" 같은 도로 폭 제외)',
+          '- ownerContacts: 소유주/담당자 전화번호',
+          '- exactAmounts: 층별 정밀 보증금/월세/전세 금액 원문(예: "월 210만원", "전세 8천만원")',
+        ].join('\n'),
+        userPrompt: source.slice(0, 2000),
+        model: getModel('sol'),
+        reasoningEffort: 'low',
+        temperature: 0,
+        maxTokens: 350,
+        responseFormat: 'json_object',
+      },
+      { allowMock: false, timeoutMs: 4_000 },
+    );
+    if ((llmRes as { isMock?: boolean }).isMock) return null;
+    const rawContent = typeof llmRes.content === 'string' ? llmRes.content.trim() : '';
+    if (!rawContent) return null;
+    const parsedJson = JSON.parse(rawContent) as unknown;
+    const parsed = ExtractedPrivateEntitiesSchema.safeParse(parsedJson);
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readExtractedPrivateEntitiesFromRecord(
+  raw: unknown,
+): Partial<ExtractedPrivateEntities> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const parsed = ExtractedPrivateEntitiesSchema.partial().safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+export function mergePrivateEntities(
+  memoText: string,
+  extra?: Partial<ExtractedPrivateEntities> | null,
+): ExtractedPrivateEntities {
+  const det = extractPrivateEntitiesDeterministic(memoText);
+  return {
+    tenants: sanitizeEntityList([...det.tenants, ...(extra?.tenants ?? [])], 'tenants'),
+    buildingNames: sanitizeEntityList(
+      [...det.buildingNames, ...(extra?.buildingNames ?? [])],
+      'buildingNames',
+    ),
+    addresses: sanitizeEntityList([...det.addresses, ...(extra?.addresses ?? [])], 'addresses'),
+    ownerContacts: sanitizeEntityList(
+      [...det.ownerContacts, ...(extra?.ownerContacts ?? [])],
+      'ownerContacts',
+    ),
+    exactAmounts: sanitizeEntityList(
+      [...det.exactAmounts, ...(extra?.exactAmounts ?? [])],
+      'exactAmounts',
+    ),
+  };
+}
+
+export function hasAnyExtractedPrivateEntity(entities: ExtractedPrivateEntities): boolean {
+  return (
+    entities.tenants.length > 0 ||
+    entities.buildingNames.length > 0 ||
+    entities.addresses.length > 0 ||
+    entities.ownerContacts.length > 0 ||
+    entities.exactAmounts.length > 0
+  );
+}
+
+/**
+ * Deterministic fail-closed leakage scanner over free-text public copy entries.
+ */
+export function findExtractedEntityLeakages(
+  entries: ReadonlyArray<{ text: string; pointIndex: number }>,
+  entities: ExtractedPrivateEntities,
+): BlindViolation[] {
+  const violations: BlindViolation[] = [];
+  const checkEntityList = (
+    list: ReadonlyArray<string>,
+    label: string,
+    mode: 'stem' | 'exact_digits' | 'substring',
+  ) => {
+    for (const rawEntity of list) {
+      const cleanEntity = rawEntity.trim();
+      if (!cleanEntity) continue;
+      const entityNorm =
+        mode === 'exact_digits'
+          ? cleanEntity.replace(/\D/g, '')
+          : mode === 'stem'
+            ? normalizeEntityKey(cleanEntity)
+            : cleanEntity.toLowerCase().replace(/\s+/g, '');
+      if (entityNorm.length < (mode === 'exact_digits' ? 7 : 2)) continue;
+
+      for (const entry of entries) {
+        const txt = String(entry.text || '').trim();
+        if (!txt) continue;
+
+        let matched = false;
+        if (mode === 'exact_digits') {
+          matched = txt.replace(/\D/g, '').includes(entityNorm);
+        } else if (mode === 'stem') {
+          const compactTxt = txt.toLowerCase().replace(/\s+/g, '');
+          if (compactTxt.includes(entityNorm)) {
+            matched = true;
+          } else {
+            const tokens = txt.split(/[\s,·/|()[\]:;]+/);
+            matched = tokens.some((tok) => normalizeEntityKey(tok) === entityNorm);
+          }
+        } else {
+          matched = txt.toLowerCase().replace(/\s+/g, '').includes(entityNorm);
+        }
+
+        if (matched) {
+          violations.push({
+            pointIndex: entry.pointIndex,
+            pointText: txt,
+            keyword: cleanEntity,
+            reason: `${label}(${cleanEntity})가 공개 문구에 포함되어 발행할 수 없습니다.`,
+            severity: 'error',
+          });
+          break;
+        }
+      }
+    }
+  };
+
+  checkEntityList(entities.tenants, '비공개 임차인 상호', 'stem');
+  checkEntityList(entities.buildingNames, '비공개 건물명', 'stem');
+  checkEntityList(entities.addresses, '비공개 지번/주소', 'substring');
+  checkEntityList(entities.ownerContacts, '비공개 연락처', 'exact_digits');
+  checkEntityList(entities.exactAmounts, '비공개 정밀 임대금액', 'substring');
+
+  return violations;
+}

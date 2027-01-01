@@ -11,6 +11,7 @@ import {
 } from './card4-schema';
 import { DEAL_CARD_LINE_MAX } from './copy-limits';
 import { DEAL_CARD_COPY_SYSTEM } from '@/ai/prompts/broker-deal-card';
+import type { ExtractedPrivateEntities } from './private-entity-extractor';
 
 export { DEAL_CARD_POINT_AXES, DealCardPointAxisSchema, type DealCardPointAxis };
 
@@ -40,6 +41,8 @@ export const dealCardAiCopyRequestSchema = z.object({
   isInitialGeneration: z.boolean().optional().default(false),
   /** 중개인 전용 비공개 지번/도로명 조회 문자열 — 공공데이터 보강에만 사용되며 고객 공개 카드에 저장되지 않음 */
   privateAddressQuery: z.string().trim().max(200).optional(),
+  /** 중개인 전용 비공개 메모 원문 — 병렬 JSON 엔티티 추출(공개 차단 목록)에만 사용되며 카피 프롬프트로 전달되지 않음 */
+  privateMemoForEntityAudit: z.string().trim().max(2500).optional(),
   facts: z
     .object({
       yieldPct: z.number().positive().optional(),
@@ -118,6 +121,8 @@ export interface DealCardAiCopyResponse {
   warnings?: string[];
   /** 'llm' = AI 생성 + 결정적 교정, 'fallback' = AI 실패 시 입력 기반 결정적 문구 */
   source?: 'llm' | 'fallback';
+  /** 병렬 추출된 비공개 식별 엔티티(임차인/건물명/지번/연락처/정밀금액) — draft 차단 게이트 전용 */
+  extractedPrivateEntities?: ExtractedPrivateEntities;
 }
 
 /**

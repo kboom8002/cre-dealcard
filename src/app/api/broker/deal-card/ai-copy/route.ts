@@ -37,6 +37,12 @@ import {
 } from '@/lib/deal-card/ai-copy-finalize';
 import { parseKoreanPriceKrw } from '@/lib/deal-card/price-band';
 import { ensureMemoLeaseConstraintsInPoints } from '@/lib/deal-card/memo-pairing';
+import {
+  extractPrivateEntitiesWithLlm,
+  hasAnyExtractedPrivateEntity,
+  mergePrivateEntities,
+  type ExtractedPrivateEntities,
+} from '@/lib/deal-card/private-entity-extractor';
 import { enrichDealCardPublicFacts } from '@/lib/deal-card/public-fact-enricher';
 import { getMarketDefaults } from '@/domain/ontology/market-data-provider';
 import { getCapRateBenchmark } from '@/domain/ontology/market-defaults';
@@ -313,8 +319,17 @@ export async function POST(req: NextRequest) {
     let source: 'llm' | 'fallback' = 'llm';
 
     let llmOut: DealCardCopyLLMOutput | null = null;
+    let llmExtractedEntities: Partial<ExtractedPrivateEntities> | null = null;
+    const rawAuditMemo = (input.privateMemoForEntityAudit || '').trim();
     try {
-      llmOut = await requestCopy(prompt.systemPrompt, prompt.userPrompt, input.mode, prompt.factContext);
+      const [copyRes, entityRes] = await Promise.all([
+        requestCopy(prompt.systemPrompt, prompt.userPrompt, input.mode, prompt.factContext),
+        rawAuditMemo.length >= 12
+          ? extractPrivateEntitiesWithLlm(rawAuditMemo)
+          : Promise.resolve(null),
+      ]);
+      llmOut = copyRes;
+      llmExtractedEntities = entityRes;
     } catch (error: unknown) {
       if (error instanceof LLMMockNotAllowedError || isLLMMockNotAllowedError(error)) {
         log.warn('[deal-card/ai-copy] Mock 응답 거부:', error instanceof Error ? error.message : error);
@@ -323,6 +338,9 @@ export async function POST(req: NextRequest) {
       }
       llmOut = null;
     }
+    const mergedExtractedEntities = rawAuditMemo
+      ? mergePrivateEntities(rawAuditMemo, llmExtractedEntities)
+      : null;
     if (!llmOut) {
       source = 'fallback';
       warnings.add(WARN_FALLBACK);
@@ -694,6 +712,9 @@ export async function POST(req: NextRequest) {
           }
         : {}),
       ...(warnings.size > 0 ? { warnings: [...warnings] } : {}),
+      ...(mergedExtractedEntities && hasAnyExtractedPrivateEntity(mergedExtractedEntities)
+        ? { extractedPrivateEntities: mergedExtractedEntities }
+        : {}),
     };
     return NextResponse.json(body);
   } catch (outerErr: unknown) {

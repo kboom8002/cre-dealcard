@@ -19,6 +19,11 @@ import {
   type BlindViolation,
 } from './blind-guard';
 import { extractMemoTenantNames } from './memo-redaction-chips';
+import {
+  findExtractedEntityLeakages,
+  mergePrivateEntities,
+  type ExtractedPrivateEntities,
+} from './private-entity-extractor';
 import { validateBlindPriceBand } from './price-band';
 import { detectDealCardPriceConflicts, resolvePublicDealCardArea } from './readiness';
 import type { Card4Data } from './card4-schema';
@@ -83,6 +88,7 @@ export function evaluateDealCardPublishContent(
     extraPriceBands?: readonly (string | null | undefined)[];
     memoText?: string | null;
     extraBlockedTenants?: readonly string[];
+    extractedPrivateEntities?: Partial<ExtractedPrivateEntities> | null;
   },
 ): DealCardPublishContentResult {
   const headline = cleanStr(card4?.headline);
@@ -152,14 +158,20 @@ export function evaluateDealCardPublishContent(
     if (s) freeCopyEntries.push({ text: s, pointIndex: rawPts.length + (headline ? 1 : 0) + idx });
   });
 
+  const mergedEntities = mergePrivateEntities(
+    cleanStr(opts?.memoText),
+    opts?.extractedPrivateEntities,
+  );
   const blockedTenants = Array.from(
     new Set([
       ...(opts?.extraBlockedTenants ?? []).map((t) => cleanStr(t)).filter((t) => t.length >= 2),
       ...extractMemoTenantNames(cleanStr(opts?.memoText)),
+      ...mergedEntities.tenants,
       ...freeCopyEntries.flatMap((entry) => extractMemoTenantNames(entry.text)),
     ]),
   );
 
+  const allBlindViolations: BlindViolation[] = [];
   if (texts.some((t) => t.length > 0)) {
     const blindCheck = validateBlindPoints(texts, {
       region: region || undefined,
@@ -167,15 +179,7 @@ export function evaluateDealCardPublishContent(
       extraBlockedTenants: blockedTenants,
     });
     if (!blindCheck.isValid) {
-      return {
-        ok: false,
-        status: 422,
-        code: 'BLIND_GUARD_VIOLATION',
-        error:
-          blindCheck.violations[0]?.reason ||
-          '건물 위치가 드러날 수 있는 표현이 포함되어 있습니다.',
-        violations: blindCheck.violations,
-      };
+      allBlindViolations.push(...blindCheck.violations);
     }
   }
 
@@ -185,11 +189,19 @@ export function evaluateDealCardPublishContent(
     areaMode !== 'exact'
       ? resolvePublicDealCardArea(card4 as Partial<Card4Data>) || area
       : area;
-  const extraViolations: BlindViolation[] = [];
+  if (
+    mergedEntities.tenants.length > 0 ||
+    mergedEntities.buildingNames.length > 0 ||
+    mergedEntities.addresses.length > 0 ||
+    mergedEntities.ownerContacts.length > 0 ||
+    mergedEntities.exactAmounts.length > 0
+  ) {
+    allBlindViolations.push(...findExtractedEntityLeakages(freeCopyEntries, mergedEntities));
+  }
   for (const entry of freeCopyEntries) {
     const leaseHits = findExactLeaseAmountLeakages(entry.text);
     for (const hit of leaseHits) {
-      extraViolations.push({
+      allBlindViolations.push({
         pointIndex: entry.pointIndex,
         pointText: entry.text,
         keyword: hit,
@@ -205,7 +217,7 @@ export function evaluateDealCardPublishContent(
         gfaPyung: card4.gfaPyung ?? null,
       });
       for (const hit of areaHits) {
-        extraViolations.push({
+        allBlindViolations.push({
           pointIndex: entry.pointIndex,
           pointText: entry.text,
           keyword: hit,
@@ -215,13 +227,21 @@ export function evaluateDealCardPublishContent(
       }
     }
   }
-  if (extraViolations.length > 0) {
+  if (allBlindViolations.length > 0) {
+    const deduped: BlindViolation[] = [];
+    const seenV = new Set<string>();
+    for (const v of allBlindViolations) {
+      const key = `${v.pointIndex}:${v.keyword ?? v.reason}`;
+      if (seenV.has(key)) continue;
+      seenV.add(key);
+      deduped.push(v);
+    }
     return {
       ok: false,
       status: 422,
       code: 'BLIND_GUARD_VIOLATION',
-      error: extraViolations[0].reason,
-      violations: extraViolations,
+      error: deduped[0].reason,
+      violations: deduped,
     };
   }
 
