@@ -146,7 +146,9 @@ export function formatParkingElevatorSpecRow(opts: {
     park > 0
       ? park < 5
         ? '5대 미만'
-        : `약 ${Math.ceil(park / 5) * 5}대 내외`
+        : park < 10
+          ? '5대 이상'
+          : `${Math.floor(park / 5) * 5}대 이상`
       : '';
 
   if (park > 0 && elev.status === 'confirmed' && elev.count > 0) {

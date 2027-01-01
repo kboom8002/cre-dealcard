@@ -51,6 +51,11 @@ export interface ImDisplaySnapshot {
   disclosurePolicy: ImDisclosurePolicy;
   disclosureScopeLabel: '동 단위 비공개' | null;
   addressDisplay: string;
+  askingPriceManwon: number;
+  officialLandPriceLabel:
+    | '개별공시지가 (가중평균)'
+    | '개별공시지가 (대표 필지)'
+    | '개별공시지가';
   landArea: ImAreaSnapshot;
   grossArea: ImAreaSnapshot;
   unitPrice: ImUnitPriceSnapshot;
@@ -277,11 +282,31 @@ export function projectImDisplaySnapshot(
       ? yieldSet.stabilized.value
       : null;
 
+  const rawParcels = Array.isArray(body.parcels)
+    ? body.parcels
+    : Array.isArray(ssot.parcels)
+      ? ssot.parcels
+      : [];
+  const allParcelsHaveAreaAndPrice =
+    rawParcels.length >= 2 &&
+    rawParcels.every((p) => {
+      const rec = asObj(p);
+      return num(rec.areaM2 ?? rec.areaSqm ?? rec.area_sqm) > 0 && num(rec.officialPricePerM2) > 0;
+    });
+  const officialLandPriceLabel: ImDisplaySnapshot['officialLandPriceLabel'] =
+    rawParcels.length >= 2
+      ? allParcelsHaveAreaAndPrice
+        ? '개별공시지가 (가중평균)'
+        : '개별공시지가 (대표 필지)'
+      : '개별공시지가';
+
   return {
     mode,
     disclosurePolicy: rawPolicy,
     disclosureScopeLabel: isBlind ? '동 단위 비공개' : null,
     addressDisplay,
+    askingPriceManwon: askManwon,
+    officialLandPriceLabel,
     landArea: {
       sqm: landSqm,
       pyeongExact2: landPyExact2,

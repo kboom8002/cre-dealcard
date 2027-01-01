@@ -1,7 +1,9 @@
 import {
   formatCanonicalBlindAreaBand,
   formatBlindOfficialLandPriceBand,
+  formatNonInflatingBlindParking,
   getCanonicalBlindAreaBoundsPy,
+  maskBlindHighlightSpecProse,
   maskImAddressInProse,
   maskImAddressToDong,
   maskImTenantCellPair,
@@ -11,6 +13,7 @@ import {
   scrubExactAreasInProse,
   type ImDisclosurePolicy,
 } from '../disclosure-policy';
+import { projectImDisplaySnapshot } from '../im-snapshot-projector';
 import {
   buildDisclosureDenyTokens,
   sanitizeTextWithDisclosurePolicy,
@@ -1189,6 +1192,7 @@ function applyBlindAntiTriangulation(
   };
   const ssotMeta = asRecord(docBody?.ssot_summary) ?? {};
   const bldgMeta = asRecord(building) ?? {};
+  const blindSnap = projectImDisplaySnapshot(docBody ?? null, 'blind');
   const ssotLandSqm = Number(ssotMeta.land_area_sqm ?? ssotMeta.plat_area_sqm ?? bldgMeta.land_area_sqm ?? 0) || 0;
   const ssotGfaSqm = Number(ssotMeta.total_gross_area_sqm ?? bldgMeta.total_area_sqm ?? 0) || 0;
   const ssotBcr = Number(ssotMeta.bcr_pct ?? bldgMeta.bcr_pct ?? 0) || 0;
@@ -1292,7 +1296,7 @@ function applyBlindAntiTriangulation(
           const hasNoElev = /승강기\s*없음|승강기\s*0대|^없음$/.test(val);
           const pMatch = val.match(/(\d+)\s*대/);
           const park = pMatch ? Number(pMatch[1]) : 0;
-          const approxLabel = park > 0 ? (park < 5 ? '주차 5대 미만' : `주차 약 ${Math.ceil(park / 5) * 5}대 내외`) : '';
+          const approxLabel = park > 0 ? `주차 ${formatNonInflatingBlindParking(park)}` : '';
           if (hasNoElev && approxLabel) return [key, `${approxLabel} / 승강기 없음`];
           if (hasNoElev) return [key, '승강기 없음'];
           if (approxLabel) return [key, approxLabel];
@@ -1303,13 +1307,22 @@ function applyBlindAntiTriangulation(
     }
     const p2 = asRecord(bldg.priceTable2);
     const p1 = asRecord(bldg.priceTable);
-    const askMan = p1 ? extractFirstNumber(String(p1.value || '')) * 10_000 : 0;
+    const askMan =
+      blindSnap.askingPriceManwon ||
+      Number(ssotMeta.asking_price_manwon ?? docBody?.asking_price_manwon ?? 0) ||
+      (p1 ? extractFirstNumber(String(p1.value || '')) * 10_000 : 0);
     if (p2 && askMan > 0 && knownLandSqm > 0) {
       const landB = bracketPyeongBounds(knownLandSqm);
-      const landUnitDisp = formatOutwardUnitRangePerPy(askMan, landB.minPy, landB.maxPy);
+      const landUnitDisp =
+        blindSnap.unitPrice.landDisplay !== '-'
+          ? blindSnap.unitPrice.landDisplay
+          : formatOutwardUnitRangePerPy(askMan, landB.minPy, landB.maxPy);
       if (knownGfaSqm > 0) {
         const gfaB = bracketPyeongBounds(knownGfaSqm);
-        const gfaUnitDisp = formatOutwardUnitRangePerPy(askMan, gfaB.minPy, gfaB.maxPy);
+        const gfaUnitDisp =
+          blindSnap.unitPrice.gfaDisplay !== '-'
+            ? blindSnap.unitPrice.gfaDisplay
+            : formatOutwardUnitRangePerPy(askMan, gfaB.minPy, gfaB.maxPy);
         p2.value = `토지 ${landUnitDisp} · 연면적 ${gfaUnitDisp} (개략)`;
       } else {
         p2.value = `${landUnitDisp} (개략)`;
@@ -1371,10 +1384,17 @@ function applyBlindAntiTriangulation(
           const askM = Array.isArray(sum.metrics)
             ? (sum.metrics as UnknownRecord[]).find((x) => /매매|희망가/.test(String(x?.label || '')))
             : null;
-          const askMan = askM ? extractFirstNumber(String(askM.value || '')) * 10_000 : 0;
+          const askMan =
+            blindSnap.askingPriceManwon ||
+            Number(ssotMeta.asking_price_manwon ?? docBody?.asking_price_manwon ?? 0) ||
+            (askM ? extractFirstNumber(String(askM.value || '')) * 10_000 : 0);
           if (askMan > 0 && knownLandSqm > 0) {
             const landB = bracketPyeongBounds(knownLandSqm);
-            return { ...rec, value: formatOutwardUnitRangePerPy(askMan, landB.minPy, landB.maxPy), sub: '개략 단가 구간' };
+            const landDisp =
+              blindSnap.unitPrice.landDisplay !== '-'
+                ? blindSnap.unitPrice.landDisplay
+                : formatOutwardUnitRangePerPy(askMan, landB.minPy, landB.maxPy);
+            return { ...rec, value: landDisp, sub: '개략 단가 구간' };
           }
         }
         return rec;
@@ -1434,15 +1454,14 @@ function applyBlindAntiTriangulation(
         return '역세권 · 수요 기반 — 대중교통 도보 접근성과 배후 주거·상업 수요를 기반으로 안정적 임차 운용이 가능합니다.';
       })();
       const bandExactParkingInBlindProse = (raw: string): string =>
-        raw.replace(
-          /(자주식\s*|기계식\s*)?주차\s*(?:총\s*)?(\d{1,3})\s*대(?:\s*확보)?/g,
-          (_m, kindPrefix: string | undefined, cntStr: string) => {
+        maskBlindHighlightSpecProse(raw).replace(
+          /(자주식\s*|기계식\s*)?(주차|차량)\s*(?:총\s*)?(\d{1,3})\s*대(?!\s*(?:미만|이상|내외|대))(?:\s*확보)?/g,
+          (_m, kindPrefix: string | undefined, noun: string, cntStr: string) => {
             const park = Number(cntStr);
             const prefix = kindPrefix ? kindPrefix : '';
-            if (!Number.isFinite(park) || park <= 0) return _m;
-            return park <= 5
-              ? `${prefix}주차 5대 미만`
-              : `${prefix}주차 약 ${Math.ceil(park / 5) * 5}대 내외`;
+            const label = formatNonInflatingBlindParking(park);
+            if (!label) return _m;
+            return `${prefix}${noun} ${label}`;
           },
         );
       if (typeof sum.lead === 'string') {

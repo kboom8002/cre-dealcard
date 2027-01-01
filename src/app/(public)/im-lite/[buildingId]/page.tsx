@@ -24,6 +24,8 @@ import {
   maskImAddressToDong,
 } from "@/domain/building/mobile-im/disclosure-policy";
 import { deepScrubBlindImPayloadForPublic } from "@/lib/im-lite/deep-blind-ssr-scrubber";
+import { createServiceClient } from "@/lib/supabase/service";
+import { PUBLIC_WORKSPACE_ITEM_STATUSES } from "@/domain/public-projection/visibility";
 
 interface Props {
   params: Promise<{ buildingId: string }>;
@@ -222,6 +224,21 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
       const isAuthenticatedViewer = Boolean(
         viewer?.userId || (viewer as { id?: string | null } | null)?.id
       );
+      let hasPublishedDealCard = false;
+      try {
+        const supabase = createServiceClient();
+        const { data: dcRow } = await supabase
+          .from("workspace_items")
+          .select("id, status")
+          .eq("building_id", buildingId)
+          .eq("kind", "dealcard")
+          .in("status", [...PUBLIC_WORKSPACE_ITEM_STATUSES])
+          .limit(1)
+          .maybeSingle();
+        hasPublishedDealCard = Boolean(dcRow?.id);
+      } catch {
+        hasPublishedDealCard = false;
+      }
       return (
         <main
           className="min-h-screen bg-[#FAF9F6] text-stone-900 flex items-center justify-center px-4 py-12"
@@ -246,12 +263,18 @@ export default async function MobileIMLitePage({ params, searchParams }: Props) 
               </p>
             )}
             <div className="pt-1">
-              <a
-                href={`/dc/${buildingId}`}
-                className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl bg-stone-900 px-5 py-3 text-base font-bold text-white hover:bg-stone-800 transition-colors cursor-pointer"
-              >
-                ← 매물 요약에서 열람 요청하기
-              </a>
+              {hasPublishedDealCard ? (
+                <a
+                  href={`/dc/${buildingId}`}
+                  className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl bg-stone-900 px-5 py-3 text-base font-bold text-white hover:bg-stone-800 transition-colors cursor-pointer"
+                >
+                  ← 매물 요약에서 열람 요청하기
+                </a>
+              ) : (
+                <p className="inline-flex min-h-[48px] w-full sm:w-auto items-center justify-center rounded-xl bg-stone-100 px-5 py-3 text-sm font-semibold text-stone-700 break-keep">
+                  담당 공인중개사에게 전용 열람 링크를 요청해 주세요.
+                </p>
+              )}
             </div>
           </div>
         </main>

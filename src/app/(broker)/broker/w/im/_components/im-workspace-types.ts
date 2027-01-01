@@ -1860,8 +1860,8 @@ export function buildBasicImSlides(params: {
                 ? `첨부 사진 ${photoEntries.length}장 (${allCaptions.join(", ")})`
                 : `첨부 사진 ${photoEntries.length}장`
               : resolvedSlidePolicy.hideAddressDetail
-                ? "위치도 자동 배치"
-                : "외관 사진 및 지적도",
+                ? "현장 실사 체크리스트 (사진 미등록) · 위치도 자동 배치"
+                : "현장 실사 체크리스트 (사진 미등록) · 외관 사진 및 지적도",
           metric:
             photoEntries.length > 0
               ? `사진 ${photoEntries.length}장`

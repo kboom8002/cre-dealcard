@@ -45,7 +45,7 @@ describe('Cycle 1 Wave 4A — Tri-state domain types SSOT', () => {
     ).toEqual(['주차', '총 7대']);
     expect(
       formatParkingElevatorSpecRow({ parkingCount: 7, elevator: unverified, isBlind: true }),
-    ).toEqual(['주차', '약 10대 내외']);
+    ).toEqual(['주차', '5대 이상']);
 
     // 3) Explicit broker 0
     const broker0 = resolveElevatorSpec({

@@ -784,8 +784,21 @@ export function replaceTenantBrandInKoreanProse(
 }
 
 /**
- * Masks exact parking counts, exact approval years, and exact areas inside blind IM highlight prose
- * (ChatGPT T2-06, Claude T2-03/T2-04). Already-banded ranges (e.g. `50~100평`, `약 10대 내외`) are preserved.
+ * Non-inflating lower-bound blind parking label (never rounds UP e.g. 7 -> 10 or 12 -> 15).
+ * `< 5 -> '5대 미만'`, `5..9 -> '5대 이상'`, `>= 10 -> '${Math.floor(n/5)*5}대 이상'`.
+ */
+export function formatNonInflatingBlindParking(count: number): string {
+  const cnt = Math.round(Number(count) || 0);
+  if (!Number.isFinite(cnt) || cnt <= 0) return '';
+  if (cnt < 5) return '5대 미만';
+  if (cnt < 10) return '5대 이상';
+  return `${Math.floor(cnt / 5) * 5}대 이상`;
+}
+
+/**
+ * Masks exact parking counts (including `차량 N대 수용`), exact approval years, and exact areas
+ * inside blind IM highlight prose (ChatGPT T2-06, Claude T2-03/T2-04).
+ * Already-banded ranges (e.g. `50~100평`, `5대 미만`, `10대 이상`) are preserved.
  */
 export function maskBlindHighlightSpecProse(raw?: string | null): string {
   const input = String(raw ?? '');
@@ -802,14 +815,14 @@ export function maskBlindHighlightSpecProse(raw?: string | null): string {
         return `${decade}년대 ${half} ${tail === '신축' ? '준공' : '사용승인'}`;
       },
     )
-    // Exact parking counts (skip already-banded "5대 미만" / "약 N대 내외" / "N대 이상")
+    // Exact parking / vehicle counts (skip already-banded "5대 미만" / "N대 이상" / "약 N대 내외")
     .replace(
-      /(주차\s*(?:가능\s*|총\s*)?)(\d+)\s*대(?!\s*(?:미만|이상|내외|대))/g,
+      /((?:주차|차량)\s*(?:가능\s*|총\s*)?)(\d+)\s*대(?!\s*(?:미만|이상|내외|대))/g,
       (_m, prefix: string, cntStr: string) => {
         const cnt = parseInt(cntStr, 10);
-        if (!Number.isFinite(cnt) || cnt <= 0) return _m;
-        if (cnt < 5) return `${prefix}5대 미만`;
-        return `${prefix}약 ${Math.ceil(cnt / 5) * 5}대 내외`;
+        const label = formatNonInflatingBlindParking(cnt);
+        if (!label) return _m;
+        return `${prefix}${label}`;
       },
     )
     // Exact parenthesized or standalone sqm values inside prose (skip ranges with ~)

@@ -40,9 +40,9 @@ describe('Cycle 1 Wave 3-B2 — T2 blind polish, cover scope, editor preview & s
     const summary = dataMap.summary as { lead: string; keyPoints: string[] };
     expect(cover.isBlind).toBe(true);
     expect(cover.disclosureScopeLabel).toBe('동 단위 비공개');
-    expect(summary.lead).toContain('주차 약 15대 내외');
-    expect(summary.keyPoints[0]).toContain('주차 약 15대 내외');
-    expect(summary.keyPoints[1]).toContain('주차 약 10대 내외');
+    expect(summary.lead).toContain('주차 10대 이상');
+    expect(summary.keyPoints[0]).toContain('주차 10대 이상');
+    expect(summary.keyPoints[1]).toContain('주차 5대 이상');
   });
 
   it('formats jeonse deposit >= 10,000 만원 in 억 원 instead of "60,000만 원"', () => {

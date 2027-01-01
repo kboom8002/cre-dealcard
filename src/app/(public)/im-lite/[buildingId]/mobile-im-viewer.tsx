@@ -2694,7 +2694,7 @@ export function MobileIMViewer({
                 <span className="font-bold text-[#0F172A] tabular-nums">
                   {basicDoc.facts.building.floorsBelow > 0
                     ? `지상 ${basicDoc.facts.building.floorsAbove}층 / 지하 ${basicDoc.facts.building.floorsBelow}층`
-                    : `지상 ${basicDoc.facts.building.floorsAbove}층 (지하 없음)`}
+                    : `지상 ${basicDoc.facts.building.floorsAbove}층`}
                 </span>
               </div>
             )}
@@ -2836,7 +2836,7 @@ export function MobileIMViewer({
                       if (!Number.isFinite(n) || n <= 0) return _m;
                       return `약 ${Math.max(10, Math.floor(n / 10) * 10).toLocaleString("ko-KR")}곳`;
                     })
-                    .replace(/도보\s*(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
+                    .replace(/도보\s*(?:약\s*)?(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
                     .replace(/(도보\s*\d+분(?:\s*이내)?)\s+도보권/g, "$1")
                     .replace(/도보권(?:\s+도보권)+/g, "도보권")
                     .replace(/\s{2,}/g, " ")
@@ -2956,7 +2956,7 @@ export function MobileIMViewer({
                                   const band = Math.max(10, Math.floor(n / 10) * 10);
                                   return `주변 상가 약 ${band.toLocaleString("ko-KR")}곳`;
                                 })
-                                .replace(/도보\s*(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
+                                .replace(/도보\s*(?:약\s*)?(\d+)\s*분(?:\s*이내)?/g, (_m, mins) => `도보 ${Math.ceil(Number(mins) / 5) * 5}분 이내`)
                                 .replace(/[가-힣0-9]+(?:대로|로|길)\s*/g, (match) =>
                                   /^(?:도보|세로|소로|광역|간선)/.test(match) ? match : ""
                                 )
@@ -3081,7 +3081,15 @@ export function MobileIMViewer({
             {officialLandPriceWonSqm > 0 && (
               <div className="p-3 bg-[#FAF9F5] rounded-lg">
                 <span className="text-sm font-semibold text-[#64748B] block">
-                  {multiParcels.length >= 2 ? "개별공시지가 (가중평균)" : "개별공시지가"}
+                  {multiParcels.length >= 2
+                    ? multiParcels.every(
+                        (p: any) =>
+                          Number(p?.areaM2 ?? p?.areaSqm ?? p?.area_sqm ?? 0) > 0 &&
+                          Number(p?.officialPricePerM2 ?? 0) > 0,
+                      )
+                      ? "개별공시지가 (가중평균)"
+                      : "개별공시지가 (대표 필지)"
+                    : "개별공시지가"}
                 </span>
                 <strong className="text-base text-[#0F172A] tabular-nums flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                   {disclosurePolicy.hideAddressDetail ? (

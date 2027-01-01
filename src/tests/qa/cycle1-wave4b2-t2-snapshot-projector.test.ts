@@ -69,6 +69,6 @@ describe('Cycle 1 Wave 4B-2 — Single IM display snapshot projector SSOT', () =
     expect(blindSnap.grossArea.display).not.toContain('2,146.58');
     expect(blindSnap.approvalDateDisplay).toBe('2010년대 후반');
     expect(blindSnap.addressDisplay).not.toMatch(/998-31|998-32|,\s*외|\(\s*,/);
-    expect(blindSnap.parkingElevatorRow).toEqual(['주차 / 승강기', '약 15대 내외 / 1대']);
+    expect(blindSnap.parkingElevatorRow).toEqual(['주차 / 승강기', '10대 이상 / 1대']);
   });
 });

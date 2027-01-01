@@ -82,13 +82,16 @@ export function renderLandSlide(
               ${parcelRows
                 .slice(0, 6)
                 .map((p, idx) => {
-                  const pArea = Number(p.areaSqm ?? (p as any).area_sqm ?? 0);
+                  const preformattedArea = String((p as any).areaText || '').trim();
+                  const pArea = Number(p.areaSqm ?? (p as any).area_sqm ?? (p as any).areaM2 ?? 0);
                   const pJibun = String(p.jibun ?? (p as any).address ?? `필지 ${idx + 1}`).trim();
-                  const pCat = String(p.landCategory ?? (p as any).land_category ?? '대').trim();
+                  const pCat = String(p.landCategory ?? (p as any).jimok ?? (p as any).land_category ?? '대').trim();
                   const areaTxt =
-                    pArea > 0
-                      ? `${pArea.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡ (${formatPyeong(pArea, 1)}평)`
-                      : '확인 중';
+                    preformattedArea && preformattedArea !== '-'
+                      ? preformattedArea
+                      : pArea > 0
+                        ? `${pArea.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}㎡ (${formatPyeong(pArea, 1)}평)`
+                        : '확인 중';
                   return `<tr><th>${esc(pJibun)} (${esc(pCat)})</th><td>${esc(areaTxt)}</td></tr>`;
                 })
                 .join('')}

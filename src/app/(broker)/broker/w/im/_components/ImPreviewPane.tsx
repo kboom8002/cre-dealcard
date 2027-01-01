@@ -36,6 +36,7 @@ import {
   formatCanonicalBlindAreaBand,
   formatCanonicalBlindUnitPriceRangePerPy,
   formatImPublicTitle,
+  maskBlindHighlightSpecProse,
   maskImAddressToDong,
   maskImTenantDisplay,
   replaceTenantBrandInKoreanProse,
@@ -546,9 +547,11 @@ export function ImPreviewPane({
                     const blindRewriteHighlight = (txt: string) => {
                       let out = txt;
                       if (resolvedDisclosure.hideAddressDetail) {
-                        out = scrubExactAreasInProse(stripNarrativeLot(out)).replace(
-                          /경의선\s*숲길\s*공원에\s*정면\s*접해/g,
-                          "공원 인접",
+                        out = maskBlindHighlightSpecProse(
+                          scrubExactAreasInProse(stripNarrativeLot(out)).replace(
+                            /경의선\s*숲길\s*공원에\s*정면\s*접해/g,
+                            "공원 인접",
+                          ),
                         );
                       }
                       if (resolvedDisclosure.hideTenantNames && Array.isArray(rentRoll)) {
