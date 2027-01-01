@@ -18,36 +18,65 @@
 import type { RentRollRowItem } from '@/lib/rent-roll/tsv-parser';
 import { stripTrailingKoreanParticle } from '@/lib/deal-card/memo-redaction-chips';
 
-function parseKoreanAmountToManwon(raw: string, allowBareManwon = false): number {
+export function parseKoreanAmountToManwon(raw: string, allowBareManwon = false): number {
   const s = String(raw || '').replace(/,/g, '').replace(/\s+/g, '').trim();
-  if (!s) return 0;
+  if (!s || /^-\d/.test(s)) return 0;
+
+  // Reject pure sub-manwon won tokens like "3천원", "500원" (never inflate 3,000원 -> 3,000만원!)
+  if (/^\d+(?:\.\d+)?(?:천|백|십)?원$/.test(s) && !/[억만]/.test(s)) {
+    if (/^(?:(\d+(?:\.\d+)?)천|(\d+(?:\.\d+)?)백|(\d+(?:\.\d+)?)십)원$/.test(s)) {
+      return 0;
+    }
+    const pureWon = parseFloat(s.replace(/원$/, ''));
+    return Number.isFinite(pureWon) && pureWon >= 10_000 ? Math.round(pureWon / 10_000) : 0;
+  }
 
   let total = 0;
   let matched = false;
 
-  const eokM = s.match(/(\d+(?:\.\d+)?)억/);
+  const eokM = s.match(/^(\d+(?:\.\d+)?)억/);
   if (eokM) {
     total += parseFloat(eokM[1]) * 10_000;
     matched = true;
   }
 
-  const afterEok = eokM ? s.slice((eokM.index ?? 0) + eokM[0].length) : s;
-  const cheonM = afterEok.match(/(\d+(?:\.\d+)?)천(?:만)?/);
+  let rest = eokM ? s.slice(eokM[0].length) : s;
+  const cheonM = rest.match(/^(\d+(?:\.\d+)?)천(?:만)?/);
   if (cheonM) {
     total += parseFloat(cheonM[1]) * 1_000;
+    rest = rest.slice(cheonM[0].length);
     matched = true;
   }
 
-  const manM = afterEok.match(/(\d+(?:\.\d+)?)만/);
-  if (manM && !cheonM) {
+  const baekM = rest.match(/^(\d+(?:\.\d+)?)백(?:만)?/);
+  if (baekM) {
+    total += parseFloat(baekM[1]) * 100;
+    rest = rest.slice(baekM[0].length);
+    matched = true;
+  }
+
+  const sipM = rest.match(/^(\d+(?:\.\d+)?)십(?:만)?/);
+  if (sipM) {
+    total += parseFloat(sipM[1]) * 10;
+    rest = rest.slice(sipM[0].length);
+    matched = true;
+  }
+
+  const manM = rest.match(/^(\d+(?:\.\d+)?)만/);
+  if (manM) {
     total += parseFloat(manM[1]);
+    rest = rest.slice(manM[0].length);
     matched = true;
-  }
-
-  // Handle "3억 5000" (bare integer remainder after 억 means 만원)
-  if (!cheonM && !manM && eokM) {
-    const bareRem = afterEok.match(/^(\d{2,4})(?!\d)/);
-    if (bareRem) {
+  } else if ((cheonM || baekM || sipM) && /^(\d+(?:\.\d+)?)(?:원)?$/.test(rest)) {
+    // e.g. "3천500" or "2천500원"(colloquial manwon tail after 천)
+    total += parseFloat(rest);
+  } else if (!cheonM && !baekM && !sipM && eokM) {
+    // Handle "3억5" (= 3억 5,000만) and "3억 5000" (= 3억 5,000만)
+    const singleCheon = rest.match(/^([1-9])(?:원)?$/);
+    const bareRem = rest.match(/^(\d{2,4})(?!\d)/);
+    if (singleCheon) {
+      total += parseInt(singleCheon[1], 10) * 1_000;
+    } else if (bareRem) {
       total += parseFloat(bareRem[1]);
     }
   }
@@ -60,17 +89,28 @@ function parseKoreanAmountToManwon(raw: string, allowBareManwon = false): number
     }
   }
 
-  return matched && Number.isFinite(total) && total > 0 ? Math.round(total) : 0;
+  return matched && Number.isFinite(total) && total > 0 ? Math.round((total + Number.EPSILON) * 10) / 10 : 0;
 }
 
-function normalizeMemoFloorLabel(raw: string): string {
+export function normalizeMemoFloorLabel(raw: string): string {
   const s = String(raw || '').replace(/\s+/g, '').trim();
   if (/^지하(?:층)?(?:은|는|에)?$/i.test(s)) return 'B1';
-  const rangeM = s.match(/^([B지하]?\d+)\s*[~-]\s*(\d+)층?$/i);
-  if (rangeM) {
-    const startRaw = rangeM[1].replace(/^지하/i, 'B');
-    const start = /^B/i.test(startRaw) ? startRaw.toUpperCase() : `${startRaw}F`;
-    return `${start}~${rangeM[2]}F`;
+  const parseEnd = (tok: string, inheritBasement = false): string | null => {
+    const m = tok.match(/^(지하|지상|B)?(\d+)(?:층|F)?$/i);
+    if (!m) return null;
+    const prefix = (m[1] || '').toUpperCase();
+    const isBasement = prefix === 'B' || prefix === '지하' || (!prefix && inheritBasement && !/(?:F)$/i.test(tok));
+    return isBasement ? `B${m[2]}` : `${m[2]}F`;
+  };
+  const rangeParts = s.split(/[~–-]/);
+  if (rangeParts.length === 2) {
+    const left = parseEnd(rangeParts[0]);
+    const leftIsB = Boolean(left?.startsWith('B'));
+    const rightHasExplicitAbove = /^(?:지상|\d+F$)/i.test(rangeParts[1]);
+    const right = parseEnd(rangeParts[1], leftIsB && !rightHasExplicitAbove && Number(rangeParts[1].replace(/\D/g, '')) < Number(rangeParts[0].replace(/\D/g, '')));
+    if (left && right) {
+      return `${left}~${right}`;
+    }
   }
   const singleB = s.match(/^(?:B|지하)(\d+)(?:층|F)?$/i);
   if (singleB) return `B${singleB[1]}`;
@@ -79,39 +119,90 @@ function normalizeMemoFloorLabel(raw: string): string {
   return s;
 }
 
-function extractRentFreeDetail(clause: string, memoHasRentFree = false): {
+export type RentFreeRecurrence = 'annual' | 'first_year' | 'one_time' | 'unspecified';
+export type RentFreeStage = 'contracted' | 'proposed';
+
+export function extractRentFreeDetail(clause: string, memoHasRentFree = false): {
   months?: number;
   endDateLabel?: string;
   isOneTime?: boolean;
+  recurrence?: RentFreeRecurrence;
+  stage?: RentFreeStage;
 } {
+  if (/(?:렌트\s*프리|무상\s*임대)\s*(?:없|제외|아님|불가|미적용)/.test(clause)) {
+    return {};
+  }
+  const isProposed =
+    /(?:신규\s*임차|입점\s*시|임차인\s*모집|공실[^.\n]{0,20}협의|조건\s*협의\s*중|제시\s*중)/.test(clause);
+  const stage: RentFreeStage = isProposed ? 'proposed' : 'contracted';
+  const endDateM = clause.match(
+    /(?:\(\s*)?(?:올해\s*)?(\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)(?:\s*\))?/,
+  );
+
   let m = clause.match(
-    /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:첫해|매년|연)?\s*(\d+(?:\.\d+)?)\s*개월|(?:(?:첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i,
+    /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)\s*(?:첫해|입주\s*첫해|매년|연)?\s*(\d+(?:\.\d+)?)\s*개월|(?:(?:첫해|입주\s*첫해|매년|연)\s*)?(\d+(?:\.\d+)?)\s*개월\s*(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i,
   );
   if (!m && memoHasRentFree) {
-    m = clause.match(/(?:첫해|매년|연)\s*(\d+(?:\.\d+)?)\s*개월/);
+    m = clause.match(/(?:첫해|입주\s*첫해|매년|연)\s*(\d+(?:\.\d+)?)\s*개월/);
   }
-  if (!m) return {};
+  const hasRfKeyword = /(?:렌트\s*프리|무상\s*임대|rent[\s-]*free|\bR\/?F\b)/i.test(clause);
+  if (!m) {
+    if (hasRfKeyword && endDateM?.[1]) {
+      return {
+        endDateLabel: endDateM[1].replace(/\s+/g, ' ').trim(),
+        isOneTime: true,
+        recurrence: 'one_time',
+        stage,
+      };
+    }
+    return {};
+  }
   const val = parseFloat(m[1] || m[2] || '0');
-  if (!Number.isFinite(val) || val <= 0 || val > 24) return {};
-  const endDateM = clause.match(
-    /\(\s*(?:올해\s*)?(\d{1,2}월\s*(?:말|초|중순|\d{1,2}일)?\s*까지)\s*\)/,
-  );
-  const hasOneTimeHint = Boolean(endDateM) || /첫해|일회성|1회성|입주\s*초기|초기\s*무상/.test(clause);
+  if (!Number.isFinite(val) || val <= 0 || val > 36) return {};
+  const isAnnual = /매년|(?:^|[\s(·,/])연\s*\d/.test(clause);
+  const isFirstYear = /첫해|입주\s*첫해|입주\s*초기|초기\s*무상/.test(clause);
+  const isExplicitOneTime = /일회성|1회성/.test(clause) || Boolean(endDateM);
+  const recurrence: RentFreeRecurrence = isAnnual
+    ? 'annual'
+    : isFirstYear
+      ? 'first_year'
+      : isExplicitOneTime
+        ? 'one_time'
+        : 'unspecified';
+  const hasOneTimeHint = recurrence === 'first_year' || recurrence === 'one_time';
   return {
     months: val,
     ...(endDateM?.[1] ? { endDateLabel: endDateM[1].replace(/\s+/g, ' ').trim() } : {}),
     ...(hasOneTimeHint ? { isOneTime: true } : {}),
+    recurrence,
+    stage,
   };
 }
 
-function formatRentFreeNote(months: number, endDateLabel?: string, isOneTime?: boolean): string {
+function formatRentFreeNote(
+  months: number | undefined,
+  endDateLabel?: string,
+  isOneTime?: boolean,
+  recurrence?: RentFreeRecurrence,
+  stage?: RentFreeStage,
+): string {
+  if (stage === 'proposed') {
+    return months ? `신규 임차 시 렌트프리 ${months}개월 협의 중` : '신규 임차 시 렌트프리 협의 중';
+  }
+  if (!months && endDateLabel) {
+    return `렌트프리(${endDateLabel} · 기간 확인 필요)`;
+  }
+  if (!months) return '렌트프리 조건 확인';
   if (endDateLabel) {
-    return `${months}개월 렌트프리(${endDateLabel} · 첫해 일회성)`;
+    return `렌트프리 ${months}개월(${endDateLabel} · 첫해 일회성)`;
   }
-  if (isOneTime) {
-    return `${months}개월 렌트프리(첫해 일회성)`;
+  if (recurrence === 'annual') {
+    return `매년 ${months}개월 렌트프리`;
   }
-  return `연 ${months}개월 무상임대(렌트프리)`;
+  if (recurrence === 'first_year' || isOneTime) {
+    return `첫해 ${months}개월 렌트프리`;
+  }
+  return `렌트프리 ${months}개월`;
 }
 
 function extractRentFreeMonths(clause: string): number | undefined {
@@ -219,7 +310,9 @@ export interface ParsedMemoLeaseSummary {
   rentFreeMonths?: number;
 }
 
-const AMOUNT_TOKEN = '(?:\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*억(?:\\s*[\\d,.]+\\s*(?:천\\s*만?|만)?)?|\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*(?:천\\s*만?|만))(?:\\s*원)?';
+const SUB_EOK_COMPOUND =
+  '(?:\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*천(?:\\s*\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*백)?(?:\\s*\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*십)?(?:\\s*\\d+(?:,\\d{3})*)?\\s*만?|\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*백(?:\\s*\\d+(?:,\\d{3})*)?\\s*만|\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*만)';
+const AMOUNT_TOKEN = `(?:\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*억(?:\\s*${SUB_EOK_COMPOUND}|\\s*\\d{1,4}(?!\\s*(?:층|F|호|평|㎡|%|개월|년|대)))?|${SUB_EOK_COMPOUND})(?:\\s*원)?`;
 const RENT_AMOUNT_TOKEN = `(?:${AMOUNT_TOKEN}|\\d+(?:,\\d{3})*(?!\\s*(?:층|F|호|평|㎡|%|개월|년|대)))`;
 
 /**
@@ -340,7 +433,17 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
         const mgmtMatch = clause.match(/관리비\s*(?:월\s*)?(?:\([^)]*\))?\s*(\d[\d,.]*(?:\s*(?:억|천만?|만)\s*(?:\d[\d,]*(?:\s*만)?)?)?)/i);
         const mgmtMan = mgmtMatch ? parseKoreanAmountToManwon(mgmtMatch[1], true) : 0;
         const noteParts: string[] = [];
-        if (rfDetail.months) noteParts.push(formatRentFreeNote(rfDetail.months, rfDetail.endDateLabel, rfDetail.isOneTime));
+        if (rfDetail.months || rfDetail.endDateLabel) {
+          noteParts.push(
+            formatRentFreeNote(
+              rfDetail.months,
+              rfDetail.endDateLabel,
+              rfDetail.isOneTime,
+              rfDetail.recurrence,
+              rfDetail.stage,
+            ),
+          );
+        }
         if (mgmtMan > 0) noteParts.push(`관리비 월 ${mgmtMan.toLocaleString('ko-KR')}만원 별도`);
         rows.push({
           id: `memo-lease-${rowSeq++}`,
@@ -356,7 +459,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
           depositInputState: depMan > 0 ? 'entered' : 'missing',
           monthlyRentInputState: rentMan > 0 ? 'entered' : 'missing',
           leaseExpiry: '',
-          ...(rfDetail.months ? { rentFreeMonths: rfDetail.months } : {}),
+          ...(rfDetail.months && rfDetail.stage !== 'proposed' ? { rentFreeMonths: rfDetail.months } : {}),
           status: 'occupied',
           note: noteParts.join(' · ') || '메모 입력 기준',
         });

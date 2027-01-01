@@ -20,8 +20,7 @@ export function bandPriceDisplay(
   const eok = askingPriceManwon / 10_000;
   let stepEok: number;
   if (eok < 30) stepEok = 5;
-  else if (eok < 100) stepEok = 10;
-  else if (eok < 300) stepEok = 20;
+  else if (eok < 200) stepEok = 10;
   else if (eok < 1000) stepEok = 50;
   else if (eok < 2000) stepEok = 100;
   else if (eok < 4000) stepEok = 200;

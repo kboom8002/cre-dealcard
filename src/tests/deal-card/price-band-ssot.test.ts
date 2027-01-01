@@ -3,6 +3,7 @@ import {
   formatPriceRange,
   formatPriceRangeTooltip,
   formatKrw,
+  parseKoreanPriceKrw,
   parseLegacyBand,
 } from '@/lib/deal-card/price-band';
 
@@ -31,19 +32,27 @@ describe('WP-P1-01: Price Band & Currency SSOT', () => {
       expect(formatPriceRange(7 * 1_0000_0000)).toBe('5~10억');
     });
 
-    it('handles 100~300억 with 10억 "OO억대" format (Tier-C policy)', () => {
-      // 150억 -> 150억대, 110억 -> 110억대, 118억 -> 110억대, 132억 -> 130억대, 260억 -> 260억대
+    it('handles 30~200억 미만 with 10억 "OO억대" and 200~1,000억 미만 with 50억 "OO억대" (Representative Decision #2)', () => {
+      // <200억: 10억 단위
+      expect(formatPriceRange(68 * 1_0000_0000)).toBe('60억대');
       expect(formatPriceRange(150 * 1_0000_0000)).toBe('150억대');
       expect(formatPriceRange(110 * 1_0000_0000)).toBe('110억대');
       expect(formatPriceRange(118 * 1_0000_0000)).toBe('110억대');
       expect(formatPriceRange(132 * 1_0000_0000)).toBe('130억대');
-      expect(formatPriceRange(260 * 1_0000_0000)).toBe('260억대');
+      // 200~1,000억 미만: 50억 단위 (prevents 230억 -> 230억대 exact leak)
+      expect(formatPriceRange(230 * 1_0000_0000)).toBe('200억대');
+      expect(formatPriceRange(260 * 1_0000_0000)).toBe('250억대');
+      expect(formatPriceRange(380 * 1_0000_0000)).toBe('350억대');
     });
 
-    it('handles 300억+ with "OO억대" format', () => {
-      // 320억 -> 320억대, 1,200억 -> 1,200억대
-      expect(formatPriceRange(320 * 1_0000_0000)).toBe('320억대');
+    it('handles 300억+ and exact_single regulatory switch cleanly', () => {
+      expect(formatPriceRange(320 * 1_0000_0000)).toBe('300억대');
       expect(formatPriceRange(1200 * 1_0000_0000)).toBe('1,200억대');
+      expect(formatPriceRange(230 * 1_0000_0000, { displayMode: 'exact_single' })).toBe('230억 원');
+      expect(parseKoreanPriceKrw('3천500만')).toBe(35_000_000);
+      expect(parseKoreanPriceKrw('2천5백만')).toBe(25_000_000);
+      expect(parseKoreanPriceKrw('8억 3천5백만')).toBe(835_000_000);
+      expect(parseKoreanPriceKrw('3억5')).toBe(350_000_000);
     });
 
     it('handles coarse bandwidth when requested', () => {

@@ -37,13 +37,26 @@ const PROTECTED_NOUN_SUFFIX_RE =
   /(?:치과|내과|외과|안과|피부과|정형외과|산부인과|비뇨기과|이비인후과|소아과|제과|상가|식당가|빌라)$/;
 
 const GENERIC_CRE_ENTITY_RE =
-  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|세입자|소유주|건물주|매도인|매수인|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|일부|절반|나머지|일부분|반층|전부|모두|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
+  /^(?:브랜드사옥|스포츠센터|피트니스센터|근생빌딩|근린생활시설|근린생활|근생|업무시설|상업용빌딩|오피스빌딩|임대빌딩|사옥빌딩|꼬마빌딩|중소형빌딩|오피스|빌딩|사옥|신축부지|나대지|단독주택|다가구주택|카페|커피|음식점|식당|병원|의원|치과|약국|은행|편의점|사무실|학원|미용실|세탁소|꽃집|상가|점포|매장|소매점|임차인|세입자|소유주|건물주|매도인|매수인|비공개|미확인|확인중|공실|임대|전세|월세|보증금|관리비|렌트프리|무상임대|명도|철거|신축|주차|승강기|엘리베이터|도로|대지|연면적|토지|업무공간|상업공간|사무공간|공용공간|전용공간|주차공간|임대공간|유휴공간|생활공간|휴게공간|수납공간|여유공간|독립공간|복합공간|내부공간|외부공간|중심|위주|기반|주력|특화|밀집|집객|상권|배후|유동|안정|우수|전반|대표|고급|프리미엄|인기|트렌디|생활|밀착|지역|권역|구역|일대|인근|주변|정면|전면|후면|측면|코너|각지|대로변|이면|역세권|초역세권|도보권|접근|가시성|희소성|공원|숲길|경의선|경의선숲길|홍대|한강|탄천|가로수길|연트럴파크|단차|레벨|공부상|출입|진출입|동선|복층|고층|저층|기준층|상층부|하층부|지상층|지하층|전층만실|만실|옥외|자주식|기계식|개별|통합|일괄|잔금|즉시|미정|미합의|미완료|진행|검토|활용|확보|형성|일부|절반|나머지|일부분|반층|전부|모두|제\d+종일반주거지역|준주거지역|일반상업지역|중심상업지역|근린상업지역|전용주거지역)$/;
 
 const GENERIC_TENANT_DESC_SUFFIX_RE =
-  /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|공간|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
+  /(?:중심|위주|기반|주력|특화|상권|배후|권역|일대|인근|주변|역세권|도보권|숲길|공원|업종|시설|임대|임차|수익|운영|구성|현황|조건|수요|입지|동선|규모|만실|공실|명도|승계|협의|확인|검토|활용|확보|형성)$/;
+
+const KNOWN_KR_GU_RE =
+  /^(?:강남|서초|송파|마포|성동|용산|영등포|강서|강동|강북|광진|동작|관악|은평|노원|도봉|중랑|양천|구로|금천|동대문|서대문|성북|종로|중|동|서|남|북|분당|수정|중원|기흥|수지|처인|원미|소사|오정|덕양|일산동|일산서|장안|권선|팔달|영통|만안|동안|상록|단원|연수|남동|부평|계양|미추홀|해운대|수영|부산진|동래|연제|사하|금정|사상|수성|달서|달성|유성|대덕|청원|상당|서원|흥덕|덕진|완산|동남|서북|성산|의창|마산합포|마산회원|진해|포항남|포항북)구$/;
+
+const NON_ADMIN_FOOD_OR_BRAND_SUFFIX_RE =
+  /(?:스시|사시|택시|전시|입시|낚시|문시|접시|아저씨|냉면|라면|쫄면|소면|당면|밀면|국수면|우동면|짜장면|짬뽕면|비빔면|온면|제면|식면|우동|규동|텐동|카츠동|사케동|호르몬동|문구|가구|공구|완구|침구|청구|식구)$/;
 
 const ADMIN_REGION_OR_STATION_RE =
-  /^[가-힣0-9]+(?:특별시|광역시|시|구|군|동(?:\d+가)?|읍|면|(?<!(?:베이커|갤러|팩토|로스터|브루어|라이브러|스토리|주얼|악세서|액세서|파티세|인테|패밀|델|크|모|소|두|주|보))리|역)$/;
+  /^[가-힣0-9]+(?:특별시|광역시|시|군|동(?:\d+가)?|읍|면|(?<!(?:베이커|갤러|팩토|로스터|브루어|라이브러|스토리|주얼|악세서|액세서|파티세|인테|패밀|델|크|모|소|두|주|보))리|역)$/;
+
+function isAdminRegionOrStationToken(compact: string): boolean {
+  if (!compact) return false;
+  if (NON_ADMIN_FOOD_OR_BRAND_SUFFIX_RE.test(compact)) return false;
+  if (KNOWN_KR_GU_RE.test(compact)) return true;
+  return ADMIN_REGION_OR_STATION_RE.test(compact);
+}
 
 const SPECIFIC_ADDRESS_NUMBER_RE =
   /(?:(?:산\s*)?\d{1,4}-\d{1,4}(?:번지)?|\d{1,4}\s*번지|(?:[가-힣0-9]+(?:로|길))\s*\d{1,4}(?:-\d{1,3})?)/;
@@ -60,9 +73,9 @@ export function stripKoreanParticlesExtended(raw: string): string {
   const token = String(raw || '').trim().replace(/[.,;:()[\]·/"'“”‘’]+$/g, '');
   if (!token) return '';
 
-  // 3–4 char particles / compound postpositions
+  // 3–5 char particles / compound postpositions (e.g. "한빛제과에서는요", "누리온텍으로부터는")
   const longStripped = token.replace(
-    /(?:으로부터|로부터|에서는|측에서|측으로|측과는|측과는|에게는|한테는)$/,
+    /(?:으로부터는|로부터는|에서는요|에게는요|한테서는|으로부터|로부터|에서는|에게서|한테서|측에서|측으로|측과는|에게는|한테는|과는요|와는요)$/,
     '',
   );
   if (longStripped !== token && longStripped.length >= 2) {
@@ -116,7 +129,7 @@ function extractUniqueBuildingStem(name: string): string | null {
   const stem = compact.replace(BUILDING_STEM_SUFFIX_RE, '').trim();
   if (stem.length < 2) return null;
   if (GENERIC_CRE_ENTITY_RE.test(stem)) return null;
-  if (ADMIN_REGION_OR_STATION_RE.test(stem)) return null;
+  if (isAdminRegionOrStationToken(stem)) return null;
   if (SAFE_STEM_DENY_RE.test(stem)) return null;
   if (/^\d+$/.test(stem)) return null;
   return stem;
@@ -147,7 +160,7 @@ function sanitizeEntityList(
       ) {
         continue;
       }
-      if (ADMIN_REGION_OR_STATION_RE.test(compact)) continue;
+      if (isAdminRegionOrStationToken(compact)) continue;
       if (kind === 'tenants' && GENERIC_TENANT_DESC_SUFFIX_RE.test(compact)) continue;
       if (kind === 'owners' && /^(?:책임|부담|협의|소유|보유|법인|개인|임대|매도|매수|진행|완료|예정|가능|불가|직접|동의)$/.test(compact)) continue;
       if (ROAD_WIDTH_RE.test(cleaned)) continue;
@@ -238,7 +251,7 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
     if (
       prefix.length >= 2 &&
       !GENERIC_CRE_ENTITY_RE.test(prefix) &&
-      !ADMIN_REGION_OR_STATION_RE.test(prefix)
+      !isAdminRegionOrStationToken(prefix)
     ) {
       buildingNames.push(`${prefix} ${facility}`);
       if (prefix.length >= 3) buildingNames.push(prefix);
@@ -261,7 +274,7 @@ export function extractPrivateEntitiesDeterministic(memoText: string): Extracted
     if (
       val.length >= 2 &&
       !GENERIC_CRE_ENTITY_RE.test(val) &&
-      !ADMIN_REGION_OR_STATION_RE.test(val)
+      !isAdminRegionOrStationToken(val)
     ) {
       buildingNames.push(val);
     }

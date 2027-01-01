@@ -349,37 +349,20 @@ export function extractMemoStructuredFacts(memoText: string): ExtractedMemoFacts
     facts.totalMonthlyRentBand = formatBandedMonthlyRent(rentSum.totalMonthlyRentManwon);
   }
 
-  // F-02: Standalone deposit approximation (e.g. "보증금 약 3억 / 잔금 시 전층 명도 예정")
-  const standaloneDepEokMatch = text.match(
-    /보증금\s*(?:총|합계|약|대략)?\s*(?:약\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*억(?:\s*(\d+(?:,\d+)*)\s*만)?/,
-  );
-  const standaloneDepManMatch = !standaloneDepEokMatch
-    ? text.match(/보증금\s*(?:총|합계|약|대략)?\s*(?:약\s*)?(\d+(?:,\d+)*)\s*만\s*원?/)
-    : null;
-  if (standaloneDepEokMatch) {
-    const eok = parseFloat(standaloneDepEokMatch[1].replace(/,/g, ""));
-    const remMan = standaloneDepEokMatch[2]
-      ? parseFloat(standaloneDepEokMatch[2].replace(/,/g, ""))
-      : 0;
-    const totalDepMan = Math.round(eok * 10_000 + remMan);
-    if (Number.isFinite(totalDepMan) && totalDepMan > 0) {
-      facts.estimatedDepositManwon = totalDepMan;
-      const eokWhole = Math.floor(totalDepMan / 10_000);
-      const rem = totalDepMan % 10_000;
-      const amtKo =
-        eokWhole > 0
-          ? rem > 0
-            ? `${eokWhole.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
-            : `${eokWhole.toLocaleString("ko-KR")}억 원`
-          : `${totalDepMan.toLocaleString("ko-KR")}만 원`;
-      facts.depositSummaryLabel = `현 보증금 약 ${amtKo}(확인 중)`;
-    }
-  } else if (standaloneDepManMatch) {
-    const depMan = Math.round(parseFloat(standaloneDepManMatch[1].replace(/,/g, "")));
-    if (Number.isFinite(depMan) && depMan >= 100) {
-      facts.estimatedDepositManwon = depMan;
-      facts.depositSummaryLabel = `현 보증금 약 ${depMan.toLocaleString("ko-KR")}만 원(확인 중)`;
-    }
+  // F-02 + C1 Advisory (SEED-10 P0 Fix): Always use canonical total/sum deposit resolver
+  // instead of grabbing only the first per-floor deposit ("1층 보증금 1억" -> 10,000 when total is 61,000).
+  const canonicalDepMan = sumMemoDepositAndJeonseManwon(text);
+  if (canonicalDepMan >= 100) {
+    facts.estimatedDepositManwon = canonicalDepMan;
+    const eokWhole = Math.floor(canonicalDepMan / 10_000);
+    const rem = canonicalDepMan % 10_000;
+    const amtKo =
+      eokWhole > 0
+        ? rem > 0
+          ? `${eokWhole.toLocaleString("ko-KR")}억 ${rem.toLocaleString("ko-KR")}만 원`
+          : `${eokWhole.toLocaleString("ko-KR")}억 원`
+        : `${canonicalDepMan.toLocaleString("ko-KR")}만 원`;
+    facts.depositSummaryLabel = `현 보증금 약 ${amtKo}(확인 중)`;
   }
 
   // F-25: Summary monthly management fee from memo (e.g. "월 관리비 수입 124만원")
@@ -1060,30 +1043,48 @@ export function sumMemoDepositAndJeonseManwon(memoText: string): number {
 }
 
 function parseLooseKoreanAmountManwon(rawAmt: string): number | null {
-  const s = rawAmt.replace(/,/g, "").trim();
+  const s = rawAmt.replace(/,/g, "").replace(/\s+/g, "").trim();
+  if (!s || /^-\d/.test(s)) return null;
+  if (/^\d+(?:\.\d+)?(?:천|백|십)원$/.test(s) && !/[억만]/.test(s)) return null;
+
   let total = 0;
   let hit = false;
-  const eokM = s.match(/(\d+(?:\.\d+)?)\s*억/);
+  const eokM = s.match(/^(\d+(?:\.\d+)?)억/);
   if (eokM) {
     total += parseFloat(eokM[1]) * 10000;
     hit = true;
   }
-  const afterEok = eokM ? s.slice((eokM.index ?? 0) + eokM[0].length) : s;
-  const cheonM = afterEok.match(/(\d+(?:\.\d+)?)\s*천\s*만?/);
+  let rest = eokM ? s.slice(eokM[0].length) : s;
+  const cheonM = rest.match(/^(\d+(?:\.\d+)?)천(?:만)?/);
   if (cheonM) {
     total += parseFloat(cheonM[1]) * 1000;
+    rest = rest.slice(cheonM[0].length);
     hit = true;
   }
-  const manM = afterEok.match(/(\d+(?:\.\d+)?)\s*만/);
-  if (manM && !cheonM) {
+  const baekM = rest.match(/^(\d+(?:\.\d+)?)백(?:만)?/);
+  if (baekM) {
+    total += parseFloat(baekM[1]) * 100;
+    rest = rest.slice(baekM[0].length);
+    hit = true;
+  }
+  const sipM = rest.match(/^(\d+(?:\.\d+)?)십(?:만)?/);
+  if (sipM) {
+    total += parseFloat(sipM[1]) * 10;
+    rest = rest.slice(sipM[0].length);
+    hit = true;
+  }
+  const manM = rest.match(/^(\d+(?:\.\d+)?)만/);
+  if (manM) {
     total += parseFloat(manM[1]);
+    rest = rest.slice(manM[0].length);
     hit = true;
-  }
-  if (eokM && !cheonM && !manM) {
-    const bareRem = afterEok.trim().match(/^(\d{2,4})(?!\d)/);
-    if (bareRem) {
-      total += parseFloat(bareRem[1]);
-    }
+  } else if ((cheonM || baekM || sipM) && /^\d+(?:\.\d+)?(?:원)?$/.test(rest)) {
+    total += parseFloat(rest);
+  } else if (eokM && !cheonM && !baekM && !sipM) {
+    const singleCheon = rest.match(/^([1-9])(?:원)?$/);
+    const bareRem = rest.match(/^(\d{2,4})(?!\d)/);
+    if (singleCheon) total += parseInt(singleCheon[1], 10) * 1000;
+    else if (bareRem) total += parseFloat(bareRem[1]);
   }
   return hit && total > 0 ? Math.round(total) : null;
 }
@@ -2959,7 +2960,7 @@ function extractCompactRentFreePhrase(text: string): string {
   return "일부 렌트프리";
 }
 
-function extractCompactVacancyPhrase(text: string, posture?: string): string | null {
+export function extractCompactVacancyPhrase(text: string, posture?: string): string | null {
   const src = String(text || "");
   if (/(?:공실\s*없|만실|공실\s*0|공실\s*여부\s*미확인|공실\s*미확인)/.test(src)) {
     return null;
@@ -2967,7 +2968,10 @@ function extractCompactVacancyPhrase(text: string, posture?: string): string | n
   const hasStopOp = /여관\s*영업\s*중단|영업\s*중단/.test(src);
   const isDevDemo = posture === "value_add" && /철거\s*예정|철거\s*후\s*신축|철거\s*미확정/.test(src);
   if (isDevDemo) {
-    const agreedM = src.match(/(\d{1,2}월)\s*명도\s*합의/);
+    if (/철거\s*미확정|명도\s*및\s*철거\s*미확정/.test(src)) {
+      return "명도·철거 일정 미확정";
+    }
+    const agreedM = src.match(/(\d{1,2}월)\s*명도\s*합의(?!\s*전)/);
     return agreedM
       ? `기존 건물 철거 예정·${agreedM[1]} 명도 합의`
       : "기존 건물 철거 예정·명도 확인";
@@ -2978,27 +2982,27 @@ function extractCompactVacancyPhrase(text: string, posture?: string): string | n
       : posture === "value_add"
         ? "현황 확인 필요"
         : "신규 임대 여력";
-  const rangeVac = src.match(/(\d+\s*[~-]\s*\d+\s*층)\s*(일부|절반|부분|후면|전면)?\s*공실/);
+  const rangeVac = src.match(/((?:지하\s*)?\d+\s*[~-]\s*\d+\s*층)\s*(일부|절반|부분|후면|전면)?\s*공실(?!\s*(?:없|아님|0|미확인))/);
   if (rangeVac) {
     const qual = rangeVac[2] ? " 일부" : "";
     return `${rangeVac[1].replace(/\s+/g, "")}${qual} 공실`;
   }
-  const multiFloorVac = src.match(/(\d+\s*층\s*[·,/]\s*(?:지하\s*\d?\s*층|\d+\s*층))\s*(일부|절반|부분)?\s*공실/);
+  const multiFloorVac = src.match(/((?:지하\s*\d?\s*층|\d+\s*층)\s*[·,/]\s*(?:지하\s*\d?\s*층|\d+\s*층))\s*(일부|절반|부분)?\s*공실(?!\s*(?:없|아님|0|미확인))/);
   if (multiFloorVac) {
     const qual = multiFloorVac[2] ? " 일부" : "";
     return `${multiFloorVac[1].replace(/\s+/g, "")}${qual} 공실`;
   }
   // ChatGPT T1-02 (R5): Only emit "N층 일부 공실" when the partial qualifier directly precedes 공실
-  // (e.g. "4층 일부 공실", "2층 절반 공실"), NEVER when "4층 공실로 부분 공실" describes building-level partial vacancy.
   const partialFloorVac = src.match(
-    /(지하\s*\d?\s*층|\d+\s*층)\s*(?:일부|절반|부분|후면|전면|측면|반\s*층|\d+\s*호)\s*(?:공실|비어)/,
+    /(?<!지상\s*|총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)\s*(?:은|는|이|가|현재)?\s*(?:일부|절반|부분|후면|전면|측면|반\s*층|\d+\s*호)\s*(?:공실|비어)(?!\s*(?:없|아님|않))/,
   );
   if (partialFloorVac) {
     const fl = partialFloorVac[1].replace(/\s+/g, "");
     return hasStopOp ? `${fl} 일부 공실·영업 중단` : `${fl} 일부 공실, ${suffix}`;
   }
+  // Claude §1.1 Fix: Match the CLOSEST floor token directly bound to 공실 (never jump across '·', ',', '건물', or another floor!)
   const floorVac = src.match(
-    /(지하\s*\d?\s*층|\d+\s*층)(?:[^\n,.]{0,12})?\s*공실/,
+    /(?<!지상\s*|총\s*)(지하\s*\d?\s*층|B\d+F?|\d+\s*층)(?!\s*(?:건물|빌딩|규모))(?:(?![·,/\n]|(?:\d+\s*층|지하\s*\d?\s*층)|건물|빌딩).){0,12}?\s*공실(?!\s*(?:없|아님|0|율|여부\s*미확인|미확인))/,
   );
   if (floorVac) {
     const fl = floorVac[1].replace(/\s+/g, "");
@@ -3011,7 +3015,7 @@ function extractCompactVacancyPhrase(text: string, posture?: string): string | n
         ? "일부 공실·명도 확인"
         : "일부 공실·임대 여력";
   }
-  if (/공실/.test(src)) {
+  if (/공실(?!\s*(?:없|아님|0|율|미확인))/.test(src)) {
     return hasStopOp ? "일부 공실·영업 중단" : `공실 포함, ${suffix}`;
   }
   if (hasStopOp) return "기존 영업 중단·명도 확인";
@@ -3031,7 +3035,7 @@ export function ensureMemoLeaseConstraintsInPoints(
   ];
 
   const hasProtectedToken = (p: string): boolean =>
-    /전세|명도\s*(?:미합의|합의\s*전|협의|미정|매수인|합의)|철거\s*(?:예정|미확정)|제소전화해|임차\s*승계|입주\s*불가|공실|영업\s*중단|월\s*임대료|월세\s*합계/.test(p);
+    /전세|렌트\s*프리|명도\s*(?:미합의|합의\s*전|협의|미정|매수인|합의)|철거\s*(?:예정|미확정)|제소전화해|임차\s*승계|입주\s*불가|공실|영업\s*중단|월\s*임대료|월세\s*합계/.test(p);
 
   const pickReplaceIndex = (): number => {
     const bareScaleIdx = nextPts.findIndex((p) => /^지하\d+~지상\d+층$/.test(p.trim()));
@@ -3152,6 +3156,11 @@ export function ensureMemoLeaseConstraintsInPoints(
     nextPts[pickReplaceIndex()] = handoverLine;
   }
 
+  const isProposedRfOnly =
+    /렌트\s*프리|무상\s*임대/.test(text) &&
+    /신규\s*임차\s*시[^\n,.]{0,24}(?:렌트\s*프리|무상\s*임대)[^\n,.]{0,16}협의/.test(text) &&
+    !/계약[^\n,.]{0,16}(?:렌트\s*프리|무상\s*임대)|(?:매년|첫해|연)\s*\d*\s*개월?\s*(?:렌트\s*프리|무상\s*임대)/.test(text);
+
   // 2c) Income posture: prioritize banded monthly rent over abstract filler (ChatGPT T1-03 & Claude T1-05)
   if (opts?.posture === "income") {
     const rentSum = sumMemoMonthlyRentManwon(text);
@@ -3160,9 +3169,9 @@ export function ensureMemoLeaseConstraintsInPoints(
       !nextPts.some((p) => /월세|월\s*임대료/.test(p))
     ) {
       const rentBand = formatBandedMonthlyRent(rentSum.totalMonthlyRentManwon);
-      const hasRf = /렌트\s*프리|무상\s*임대/.test(text);
-      const rentLine = hasRf
-        ? `계약 월세 합계 ${rentBand}, 일부 무상임대`
+      const hasContractRf = /렌트\s*프리|무상\s*임대/.test(text) && !isProposedRfOnly;
+      const rentLine = hasContractRf
+        ? `계약 월세 합계 ${rentBand}, 일부 렌트프리`
         : `계약 월세 합계 ${rentBand}`;
       nextPts[pickReplaceIndex()] = rentLine;
     }

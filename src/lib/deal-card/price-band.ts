@@ -10,6 +10,20 @@
  */
 
 export type PriceBandType = 'standard' | 'coarse';
+export type DealCardPriceDisplayMode = 'banded' | 'exact_single';
+
+/**
+ * Representative Decision #1 (2027-01-01):
+ * Central single-switch policy for DealCard public price formatting.
+ * Defaults to Domain Constitution §1 'banded'; can be toggled or overridden via options
+ * to 'exact_single' in one place if legal review requires single-price display.
+ */
+export const DEFAULT_DEALCARD_PRICE_DISPLAY_MODE: DealCardPriceDisplayMode = 'banded';
+
+export interface FormatPriceRangeOptions {
+  bandType?: PriceBandType;
+  displayMode?: DealCardPriceDisplayMode;
+}
 
 export interface ParsedPriceBand {
   minKrw: number;
@@ -37,10 +51,11 @@ export function getBandWidth(priceKrw: number, bandType: PriceBandType = 'standa
   }
 
   // Standard band widths (guaranteed >= 5% width of asking price):
+  // Representative Decision #2 (2027-01-01): <200억 10억 단위, 200~1,000억 50억 단위
   if (priceKrw < 1 * EOK) return 1000 * MAN;     // 1,000만
   if (priceKrw < 30 * EOK) return 5 * EOK;       // 5억 (>= 16.7%)
-  if (priceKrw < 100 * EOK) return 10 * EOK;     // 10억 (>= 10.0%)
-  if (priceKrw < 1000 * EOK) return 10 * EOK;    // 10억 단위 'OO억대' (Tier-C 확정)
+  if (priceKrw < 200 * EOK) return 10 * EOK;     // 10억 단위 'OO억대' (30~200억 미만)
+  if (priceKrw < 1000 * EOK) return 50 * EOK;    // 50억 단위 'OO억대' (200~1,000억 미만, 230억->200억대)
   if (priceKrw < 2000 * EOK) return 100 * EOK;   // 100억 단위 'O,OOO억대'
   if (priceKrw < 4000 * EOK) return 200 * EOK;   // 200억 (>= 5.0%)
   if (priceKrw < 1 * JO) return 500 * EOK;       // 500억 (>= 5.0%)
@@ -92,7 +107,42 @@ function formatAmountWithoutWon(val: number): string {
 export function parseKoreanPriceKrw(raw?: string | null): number | null {
   if (!raw || typeof raw !== 'string') return null;
   const text = raw.replace(/,/g, '').trim();
-  if (!text) return null;
+  if (!text || /^-\s*\d/.test(text)) return null;
+
+  const parseSubEokManwon = (sub: string): number => {
+    const clean = sub.replace(/\s+/g, '');
+    if (!clean) return 0;
+    // Reject pure sub-manwon won tokens like "3천원"
+    if (/^\d+(?:\.\d+)?(?:천|백|십)원$/.test(clean) && !clean.includes('만')) {
+      const wonFactor = clean.includes('천') ? 1000 : clean.includes('백') ? 100 : 10;
+      return (parseFloat(clean) * wonFactor) / MAN;
+    }
+    let manTotal = 0;
+    let rest = clean;
+    const cheonM = rest.match(/^(\d+(?:\.\d+)?)천(?:만)?/);
+    if (cheonM) {
+      manTotal += parseFloat(cheonM[1]) * 1000;
+      rest = rest.slice(cheonM[0].length);
+    }
+    const baekM = rest.match(/^(\d+(?:\.\d+)?)백(?:만)?/);
+    if (baekM) {
+      manTotal += parseFloat(baekM[1]) * 100;
+      rest = rest.slice(baekM[0].length);
+    }
+    const sipM = rest.match(/^(\d+(?:\.\d+)?)십(?:만)?/);
+    if (sipM) {
+      manTotal += parseFloat(sipM[1]) * 10;
+      rest = rest.slice(sipM[0].length);
+    }
+    const manM = rest.match(/^(\d+(?:\.\d+)?)만/);
+    if (manM) {
+      manTotal += parseFloat(manM[1]);
+      rest = rest.slice(manM[0].length);
+    } else if ((cheonM || baekM || sipM) && /^\d+(?:\.\d+)?(?:원)?$/.test(rest)) {
+      manTotal += parseFloat(rest);
+    }
+    return manTotal;
+  };
 
   let total = 0;
   let matched = false;
@@ -103,17 +153,37 @@ export function parseKoreanPriceKrw(raw?: string | null): number | null {
     total += parseFloat(joMatch[1]) * JO;
     if (joMatch[2]) total += parseFloat(joMatch[2]) * EOK;
   } else {
-    const eokMatch = text.match(/(\d+(?:\.\d+)?)\s*억(?:\s*(\d+(?:\.\d+)?)\s*천)?(?:\s*(\d+(?:\.\d+)?)\s*만)?/);
+    const eokMatch = text.match(/(\d+(?:\.\d+)?)\s*억([^\n,/·;()]*)/);
     if (eokMatch) {
       matched = true;
       total += parseFloat(eokMatch[1]) * EOK;
-      if (eokMatch[2]) total += parseFloat(eokMatch[2]) * 1000 * MAN;
-      if (eokMatch[3]) total += parseFloat(eokMatch[3]) * MAN;
+      const tail = (eokMatch[2] || '').trim();
+      const subMan = parseSubEokManwon(tail);
+      if (subMan > 0) {
+        total += subMan * MAN;
+      } else {
+        // Colloquial "3억5" (= 3억 5,000만) or "3억 5000" (= 3억 5,000만)
+        const singleCheon = tail.match(/^([1-9])(?:\s*원)?$/);
+        const bareMan = tail.match(/^(\d{2,4})(?!\d)/);
+        if (singleCheon) total += parseInt(singleCheon[1], 10) * 1000 * MAN;
+        else if (bareMan) total += parseFloat(bareMan[1]) * MAN;
+      }
     } else {
-      const manMatch = text.match(/(\d+(?:\.\d+)?)\s*만/);
-      if (manMatch) {
-        matched = true;
-        total += parseFloat(manMatch[1]) * MAN;
+      const subClauseMatch = text.match(
+        /(\d+(?:\.\d+)?\s*천(?:\s*\d+(?:\.\d+)?\s*백)?(?:\s*\d+(?:\.\d+)?\s*십)?(?:\s*\d+(?:\.\d+)?)?\s*만?\s*원?|\d+(?:\.\d+)?\s*백(?:\s*\d+(?:\.\d+)?)?\s*만\s*원?|\d+(?:\.\d+)?\s*만\s*원?)/,
+      );
+      if (subClauseMatch) {
+        const subMan = parseSubEokManwon(subClauseMatch[1]);
+        if (subMan > 0) {
+          matched = true;
+          total += subMan * MAN;
+        }
+      } else {
+        const rawWonMatch = text.match(/^(\d{5,})(?:\s*원)$/);
+        if (rawWonMatch) {
+          matched = true;
+          total += parseFloat(rawWonMatch[1]);
+        }
       }
     }
   }
@@ -126,9 +196,24 @@ export function parseKoreanPriceKrw(raw?: string | null): number | null {
  * Strict ban on decimal eok (never "1.5억" -> "1억 5,000만").
  * E.g., 95억 KRW -> "90~100억", 2,000억 -> "2,000~2,200억", 1조 2,000억 -> "1조 2,000억~1조 3,000억".
  */
-export function formatPriceRange(priceKrw: number, bandType: PriceBandType = 'standard'): string {
+export function formatPriceRange(
+  priceKrw: number,
+  bandTypeOrOpts: PriceBandType | FormatPriceRangeOptions = 'standard',
+): string {
   if (!priceKrw || typeof priceKrw !== 'number' || !Number.isFinite(priceKrw) || priceKrw <= 0) {
     return '가격 협의';
+  }
+
+  const bandType: PriceBandType =
+    typeof bandTypeOrOpts === 'string' ? bandTypeOrOpts : bandTypeOrOpts.bandType ?? 'standard';
+  const displayMode: DealCardPriceDisplayMode =
+    typeof bandTypeOrOpts === 'object' && bandTypeOrOpts?.displayMode
+      ? bandTypeOrOpts.displayMode
+      : DEFAULT_DEALCARD_PRICE_DISPLAY_MODE;
+
+  if (displayMode === 'exact_single') {
+    const exact = formatKrw(Math.round(priceKrw));
+    return exact.endsWith('원') ? exact : `${exact} 원`;
   }
 
   const width = getBandWidth(priceKrw, bandType);
@@ -143,9 +228,12 @@ export function formatPriceRange(priceKrw: number, bandType: PriceBandType = 'st
   const lowerEok = Math.floor(lower / EOK);
   const upperEok = Math.floor(upper / EOK);
 
-  // Tier-C 2-A 확정(30억 이상): 'OO억대' 표기로 일원화 (예: 64억→60억대, 79억→70억대, 92억→90억대, 118억→110억대, 2,000억→2,000억대)
+  // Representative Decision #2 (2027-01-01):
+  // 30~200억 미만: 10억 단위('60억대', '140억대')
+  // 200~1,000억 미만: 50억 단위('200억대', '250억대', '350억대' — prevents 230억->230억대 exact leak)
+  // 1,000억 이상: 100억 단위('1,200억대', '2,000억대')
   if (bandType === 'standard' && priceKrw >= 30 * EOK) {
-    const unitEok = priceKrw >= 1000 * EOK ? 100 : 10;
+    const unitEok = priceKrw >= 1000 * EOK ? 100 : priceKrw >= 200 * EOK ? 50 : 10;
     const flooredEok = Math.floor(Math.floor(priceKrw / EOK) / unitEok) * unitEok;
     return `${flooredEok.toLocaleString('ko-KR')}억대`;
   }
