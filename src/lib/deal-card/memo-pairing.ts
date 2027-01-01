@@ -1843,7 +1843,9 @@ export function parseMemoIntoCard4(
         candidatePoints.unshift(evictLine);
       }
     }
-    const immVacantMatch = text.match(/(\d+\s*층)\s*공실\s*(?:즉시\s*입주)?/);
+    const immVacantMatch = text.match(
+      /(?<!지상\s*|총\s*)(\d+\s*층)\s*공실(?!\s*(?:없|아님|아닙|0|율|미확인))\s*(?:즉시\s*입주)?/,
+    );
     if (immVacantMatch && (hasLowFloorTenant || partialHandoverMatch || hasUnagreedEviction)) {
       const vacLine = repairDealCardLine(`${immVacantMatch[1].replace(/\s+/g, "")} 공실·즉시 입주 협의`, {
         max: DEAL_CARD_ONE_LINE_POINT_MAX,
@@ -1894,7 +1896,9 @@ export function parseMemoIntoCard4(
     if (/인허가\s*(?:미확정|미정|확인\s*필요)/.test(text)) {
       devPriority.push("신축 인허가 조건 확인 필요");
     }
-    const devVac = text.match(/(\d+\s*층)\s*공실/);
+    const devVac = text.match(
+      /(?<!지상\s*|총\s*)(\d+\s*층)(?!\s*(?:건물|빌딩))\s*공실(?!\s*(?:없|아님|아닙|0|율|미확인))/,
+    );
     if (devVac) devPriority.push(`${devVac[1].replace(/\s+/g, "")} 공실·명도 일정 확인`);
     if (/철거비\s*매수자\s*부담/.test(text)) {
       devPriority.push("철거비 매수자 부담 조건");
@@ -1933,7 +1937,7 @@ export function parseMemoIntoCard4(
   }
 
   for (const rawClause of rawClauses) {
-    if (/(?:입점|임차|계약)\s*(?:협의\s*중|추진\s*중|타진\s*중)/.test(rawClause)) {
+    if (/(?:입점|임차|계약)\s*(?:협의\s*중|추진\s*중|타진\s*중)|공실\s*(?:아님|아닙니다)/.test(rawClause)) {
       continue;
     }
     // 다층 월세가 이미 합산 반영된 경우 개별 층('1층 카페 보증금 1억 월세 650만' 등) 부분 월세 조각은 건너뜀

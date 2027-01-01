@@ -280,10 +280,13 @@ export function extractMemoRedactionChips(
     if (/전화|연락처|핸드폰|휴대폰/.test(reasonText)) {
       pushChip("phone", rawKw);
     } else if (isOwnerLike) {
-      const strippedOwner = rawKw
+      const strippedPrefix = rawKw
         .replace(/^(?:주인|소유주|소유자|건물주|토지주|지주|임대인|매도인)\s*[:：]?\s*/, "")
-        .replace(/\s*(?:님|여사|선생|씨)$/, "")
         .trim();
+      const withoutHonorific = strippedPrefix
+        .replace(/\s*(?:원장|회장|대표|사장|여사|선생|씨|님)$/, "")
+        .trim();
+      const strippedOwner = withoutHonorific.length >= 2 ? withoutHonorific : strippedPrefix;
       pushChip("owner", strippedOwner || rawKw);
     } else if (/지번|번지|도로명|주소/.test(reasonText)) {
       pushChip("jibun", rawKw);
@@ -304,9 +307,11 @@ export function extractMemoRedactionChips(
   const OWNER_NAME_RE =
     /(?:주인|소유주|건물주|토지주|지주|임대인|매도인|원장|대표|회장|사장)\s*[:：]?\s*([가-힣A-Za-z0-9]{2,15}(?:\s*(?:홀딩스|파트너스|자산운용|인베스트먼트|에셋|개발|건설|산업|기업|그룹|원장|회장|대표|사장|여사|선생|씨|님))?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|소유|보유|명의|측|은|는|이|가|와|과|의|$|\n))/g;
   while ((m = OWNER_NAME_RE.exec(source)) !== null) {
-    const rawTok = (m[1] || "")
-      .replace(/\s*(?:님|여사|선생|씨)$/, "")
+    const rawTrim = (m[1] || "").trim();
+    const withoutHonorific = rawTrim
+      .replace(/\s*(?:원장|회장|대표|사장|여사|선생|씨|님)$/, "")
       .trim();
+    const rawTok = withoutHonorific.length >= 2 ? withoutHonorific : rawTrim;
     const isCorp = new RegExp(`${OWNER_CORP_SUFFIX_SRC}$`).test(rawTok);
     const maxLen = isCorp ? 15 : 6;
     if (rawTok.length >= 2 && rawTok.length <= maxLen && !OWNER_STOP_RE.test(rawTok)) {
@@ -326,7 +331,9 @@ export function extractMemoRedactionChips(
   const OWNER_BRACKET_NAME_RE =
     /\[(?:주인|소유주|건물주|토지주|매도인)[^\n\]]{0,20}\]\s*[:：-]?\s*([가-힣]{2,4}(?:원장|회장|대표|사장|여사|선생|씨|님)?)(?=\s*(?:[/·,(:\-]|01[016789]|02|0[3-6][1-5]|연락처|전화|핸드폰|휴대폰|$|\n))/g;
   while ((m = OWNER_BRACKET_NAME_RE.exec(source)) !== null) {
-    const nameTok = (m[1] || "").replace(/(?:님|여사|선생|씨)$/, "").trim();
+    const rawName = (m[1] || "").trim();
+    const stripped = rawName.replace(/(?:원장|회장|대표|사장|여사|선생|씨|님)$/, "").trim();
+    const nameTok = stripped.length >= 2 ? stripped : rawName;
     if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) {
       pushChip("owner", nameTok);
     }
@@ -334,7 +341,9 @@ export function extractMemoRedactionChips(
   const OWNER_BEFORE_ROLE_RE =
     /([가-힣]{2,4}(?:원장|회장|대표|사장|여사|선생))\s*(?:[/·,(:]\s*)?(?:01[016789]|02|0[3-6][1-5])/g;
   while ((m = OWNER_BEFORE_ROLE_RE.exec(source)) !== null) {
-    const nameTok = (m[1] || "").replace(/(?:여사|선생)$/, "").trim();
+    const rawName = (m[1] || "").trim();
+    const stripped = rawName.replace(/(?:원장|회장|대표|사장|여사|선생)$/, "").trim();
+    const nameTok = stripped.length >= 2 ? stripped : rawName;
     if (nameTok.length >= 2 && !OWNER_STOP_RE.test(nameTok)) pushChip("owner", nameTok);
   }
 
