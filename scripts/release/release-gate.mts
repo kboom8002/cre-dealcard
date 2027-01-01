@@ -65,6 +65,11 @@ const CORE_VITEST_FILES = [
   "src/tests/qa/cycle1-wave3a-t1-p1-craft-parity.test.ts",
   "src/tests/qa/cycle1-wave3b1-t2-p1-handoff.test.ts",
   "src/tests/qa/cycle1-wave3b2-t2-blind-studio.test.ts",
+  "src/tests/qa/cycle1-wave4a-tri-state-specs.test.ts",
+  "src/tests/qa/cycle1-wave4b1-t1-surface-projector.test.ts",
+  "src/tests/qa/cycle1-wave4b2-t2-snapshot-projector.test.ts",
+  "src/tests/qa/cycle1-wave4c-entity-extraction-gate.test.ts",
+  "src/tests/qa/cycle1-adversarial-matrix.test.ts",
 ];
 
 const TIERS: Record<Tier, Step[]> = {
