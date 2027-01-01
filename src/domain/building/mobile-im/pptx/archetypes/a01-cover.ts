@@ -270,6 +270,19 @@ function renderCommonCoverContent(
   if (isBasicCover) {
     const basicTitleW = centerAlign ? CW : 7.42;
     const basicKickerY = 2.32;
+    const isBlindCover = Boolean(d.isBlind) || d.disclosureScopeLabel === '동 단위 비공개';
+    if (isBlindCover) {
+      slide.addShape('roundRect', {
+        x, y: basicKickerY - 0.42, w: 1.55, h: 0.28, rectRadius: 0.06,
+        fill: { color: C.brass, transparency: 82 },
+        line: { color: C.brass, width: 0.8 },
+      });
+      slide.addText('동 단위 비공개', {
+        x, y: basicKickerY - 0.42, w: 1.55, h: 0.28,
+        fontSize: 9.5, bold: true, color: C.brass,
+        fontFace: KR, margin: 0, align: 'center', valign: 'middle',
+      });
+    }
     slide.addText(displayKicker, {
       x, y: basicKickerY, w: basicTitleW, h: 0.28,
       fontSize: kickerIsKorean ? 10.0 : 9.5, bold: true, color: C.brass,

@@ -295,7 +295,11 @@ export function maskImAddressToDong(
 
   cleaned = cleaned
     .replace(/\s+(?:산\s*)?\d+(?:-\d+)?(?:\s*번지)?$/, '')
+    .replace(/\s*\(\s*[가-힣0-9]+(?:동(?:\d+가)?|읍|면|리)\s*,?\s*\)/g, '')
+    .replace(/\s*,\s*(?=외\s*\d+\s*필지|\)|$)/g, ' ')
     .replace(/\s+외\s+\d+\s*필지\s*$/g, '')
+    .replace(/[,·\s]+$/g, '')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 
   if (!cleaned) {

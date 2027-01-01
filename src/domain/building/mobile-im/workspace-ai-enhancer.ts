@@ -1446,6 +1446,21 @@ export function buildDeterministicImPointsFallback(
             : ` 렌트프리 반영 시 ${rentFreeAdjustedYieldPct.toFixed(2)}%입니다.`
         : ' 현행 임대차 계약을 승계하는 현금흐름 구조입니다.';
 
+    const formatJeonseDepKo = (raw: string | undefined): string => {
+      const cleaned = String(raw || '').trim();
+      if (!cleaned) return '';
+      if (/억/.test(cleaned)) return cleaned.endsWith('원') ? cleaned : `${cleaned} 원`;
+      const manMatch = cleaned.replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*만/);
+      if (manMatch) {
+        const manVal = Number(manMatch[1]);
+        if (Number.isFinite(manVal) && manVal >= 10_000) {
+          return formatManwonAsEok(manVal);
+        }
+      }
+      return `${cleaned} 원`.replace(/원\s*원/, '원');
+    };
+    const jeonseDepLabel = formatJeonseDepKo(jeonseDepMatch?.[1]);
+
     rawPoints = [
       {
         title: effectivePoint1Title,
@@ -1463,7 +1478,7 @@ export function buildDeterministicImPointsFallback(
       },
       {
         title: /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
-          ? `${jeonseFloorMatch?.[1] ? `${jeonseFloorMatch[1]} ` : ''}전세${jeonseDepMatch?.[1] ? ` ${jeonseDepMatch[1].trim()} 원`.replace(/원\s*원/, '원') : ' 계약'} 구성`
+          ? `${jeonseFloorMatch?.[1] ? `${jeonseFloorMatch[1]} ` : ''}전세${jeonseDepLabel ? ` ${jeonseDepLabel}` : ' 계약'} 구성`
           : expiredExpiryCount > 0 && expiringSoonCount > 0
             ? `만기 경과 ${expiredExpiryCount}건 · 단기 만기 ${expiringSoonCount}건 확인`
             : expiredExpiryCount > 0
@@ -1474,7 +1489,7 @@ export function buildDeterministicImPointsFallback(
                   ? `층별 만기 일정과 재계약 검토`
                   : `층별 임대 조건 재계약 검토`,
         body: /전세(?!\s*(?:없|0|제외|미포함|아님))/.test(String(input.rentRollSummary ?? ''))
-          ? `만기 시 전세보증금${jeonseDepMatch?.[1] ? `(${jeonseDepMatch[1].trim()} 원)`.replace(/원\)/, '원)') : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
+          ? `만기 시 전세보증금${jeonseDepLabel ? `(${jeonseDepLabel})` : ''} 반환 조건을 확인한 뒤 임차인과 협의해 월세 전환을 검토할 수 있습니다.`
           : expiredExpiryCount > 0 && expiringSoonCount > 0
             ? `임대차 명부상 만기 경과 ${expiredExpiryCount}건${expiredSharePct > 0 ? `(약 ${expiredSharePct}%)` : ''}과 30일 내 만기 도래 ${expiringSoonCount}건${soonSharePct > 0 ? `(약 ${soonSharePct}%)` : ''}이 있어${riskRentSharePct > 0 ? `, 합계 월세의 약 ${riskRentSharePct}%에 대해` : ''} 잔금 전 갱신·재계약 조건을 확인해야 합니다.`
             : expiredExpiryCount > 0

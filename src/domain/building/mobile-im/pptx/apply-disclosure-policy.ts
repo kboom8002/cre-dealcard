@@ -395,6 +395,10 @@ export function applyImDisclosurePolicyToDeck(
   // ── 1. Cover ──
   const cover = asRecord(dataMap['cover']);
   if (cover) {
+    if (policy.hideAddressDetail) {
+      cover.isBlind = true;
+      cover.disclosureScopeLabel = '동 단위 비공개';
+    }
     if (cover.address) {
       cover.address = maskAddressTextInString(String(cover.address), policy, rawAddresses, deny);
     }
@@ -1347,12 +1351,32 @@ function applyBlindAntiTriangulation(
         }
         return '역세권 · 수요 기반 — 대중교통 도보 접근성과 배후 주거·상업 수요를 기반으로 안정적 임차 운용이 가능합니다.';
       })();
+      const bandExactParkingInBlindProse = (raw: string): string =>
+        raw.replace(
+          /(자주식\s*|기계식\s*)?주차\s*(?:총\s*)?(\d{1,3})\s*대(?:\s*확보)?/g,
+          (_m, kindPrefix: string | undefined, cntStr: string) => {
+            const park = Number(cntStr);
+            const prefix = kindPrefix ? kindPrefix : '';
+            if (!Number.isFinite(park) || park <= 0) return _m;
+            return park <= 5
+              ? `${prefix}주차 5대 미만`
+              : `${prefix}주차 약 ${Math.ceil(park / 5) * 5}대 내외`;
+          },
+        );
+      if (typeof sum.lead === 'string') {
+        sum.lead = bandExactParkingInBlindProse(sum.lead);
+      }
+      if (Array.isArray(sum.points)) {
+        sum.points = sum.points.map((pt) =>
+          typeof pt === 'string' ? bandExactParkingInBlindProse(scrubExactAreasInText(pt)) : pt,
+        );
+      }
       sum.keyPoints = sum.keyPoints.map((pt) => {
         const s = String(pt ?? '');
         if (/^건축\s*규모\s*[—·:-]/.test(s)) {
           return blindCatchmentPt;
         }
-        return scrubExactAreasInText(s);
+        return bandExactParkingInBlindProse(scrubExactAreasInText(s));
       });
       sum.hasBrokerInput = true;
       sum.brokerProvenanceNote =

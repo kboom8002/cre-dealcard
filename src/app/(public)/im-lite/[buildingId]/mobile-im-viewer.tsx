@@ -1575,22 +1575,29 @@ export function MobileIMViewer({
     ).trim();
     const hasUnconfirmedZoning =
       !rawZoning || rawZoning === "공적장부 확인 필요" || rawZoning === "미확인" || rawZoning === "-";
+    const ledgerExplicitlyUnapplied =
+      (initialDoc as any)?.ledgerApplied === false ||
+      (initialDoc as any)?.body?.ledgerApplied === false ||
+      (ssotData as any)?.ledgerApplied === false;
     const hasLandUsePlan =
       !hasUnconfirmedZoning &&
       Boolean(
         (initialDoc as any)?.enrichment?.landUsePlan ||
-          (ssotData as any)?.enrichment?.landUsePlan ||
-          hasValidPnu,
+          (ssotData as any)?.enrichment?.landUsePlan,
       );
     const hasUnresolvedLedgerConflict = Boolean(
       (initialDoc as any)?.ledgerConflictCandidate ||
         (initialDoc as any)?.body?.ledgerConflictCandidate ||
         (ssotData as any)?.ledgerConflictCandidate,
     );
+    const hasRealLedgerSource = Boolean(
+      hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps || hasLandUsePlan,
+    );
     const verified =
       !hasUnresolvedLedgerConflict &&
       !hasOnlyUnconfirmedRentRows &&
-      Boolean(hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps || hasLandUsePlan) &&
+      hasRealLedgerSource &&
+      (!ledgerExplicitlyUnapplied || hasBuildingRegister || hasOfficialLandPrice || hasVerifiedComps) &&
       !(!hasBuildingRegister && hasUnconfirmedZoning);
     if (!verified) {
       return { verified: false, hasBuildingRegister, summary: "" };
