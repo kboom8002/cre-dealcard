@@ -52,6 +52,7 @@
     "qa:dealcard:ref-ingest": "npx tsx --tsconfig tsconfig.json scripts/qa/ingest-dealcard-ref-council.mts",
     "qa:im:ref-kit": "npx tsx --tsconfig tsconfig.json scripts/qa/export-im-ref-council-kit.mts",
     "qa:im:ref-ingest": "npx tsx --tsconfig tsconfig.json scripts/qa/ingest-im-ref-council.mts",
+    "qa:c1:whitebox-advisory-kit": "npx tsx --tsconfig tsconfig.json scripts/qa/export-c1-whitebox-and-copy-advisory-kit.mts",
     "qa:newsletter:turing": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx --env-file=.env.local scripts/qa/blind-newsroom-turing-gate.mts",
     "qa:essentialism:audit": "npx tsx scripts/qa/essentialism-audit-gate.mts",
     "qa:essentialism:audit:live": "node scripts/with-env.mjs NODE_OPTIONS=--use-system-ca -- npx tsx scripts/qa/essentialism-audit-gate.mts --live",
