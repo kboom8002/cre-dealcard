@@ -811,6 +811,17 @@ export function buildSsotSummaryAndPptxSections(params: {
     parsedExtras,
   } = params;
 
+  const rawExplicitProperName = String(
+    body.properBuildingName ||
+      body.proper_building_name ||
+      body.internalBuildingName ||
+      existingSsot?.proper_building_name ||
+      '',
+  ).trim();
+  const isTitleAutoProposal =
+    /(?:제안서|투자설명서|매각\s*제안서|요약서|브리핑|\bIM)$/i.test(resolvedTitle);
+  const ssotBuildingName = rawExplicitProperName || (isTitleAutoProposal ? '' : resolvedTitle);
+
   const ssotSummary = {
     address: cleanAddress,
     raw_address: cleanAddress,
@@ -821,7 +832,8 @@ export function buildSsotSummaryAndPptxSections(params: {
       ? { pnus: resolvedAllPnus, parcel_count: resolvedAllPnus.length }
       : {}),
     coordinates: resolvedCoords,
-    building_name: resolvedTitle,
+    building_name: ssotBuildingName,
+    ...(rawExplicitProperName ? { proper_building_name: rawExplicitProperName } : {}),
     asset_type: canonicalUse,
     area_signal: derivedRegion,
     asking_price_manwon: priceNum,
@@ -952,8 +964,8 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 항목 | 내용 |`,
         `|---|---|`,
         `| 소재지 | ${cleanAddress} |`,
-        `| 대지면적 | ${effectiveLandSqm.toLocaleString()}㎡ (${cleanLandPyDisplay}평) |`,
-        `| 연면적 | ${effectiveGfaSqm.toLocaleString()}㎡ (${cleanGfaPyDisplay}평) |`,
+        `| 대지면적 | ${effectiveLandSqm > 0 ? `${effectiveLandSqm.toLocaleString()}㎡ (${cleanLandPyDisplay}평)` : '확인 중'} |`,
+        `| 연면적 | ${effectiveGfaSqm > 0 ? `${effectiveGfaSqm.toLocaleString()}㎡ (${cleanGfaPyDisplay}평)` : '확인 중'} |`,
         `| 용도지역 | ${effectiveZoning} |`,
         `| 건축규모 | ${buildingScaleOverviewDisplay} |`,
         ...(bcrPct > 0 || farPct > 0
@@ -1070,7 +1082,7 @@ export function buildSsotSummaryAndPptxSections(params: {
         `| 항목 | 내용 |`,
         `|---|---|`,
         `| 지번주소 | ${resolvedJibunAddress} |`,
-        `| 지목 / 대지면적 | ${resolvedLandCategory} / ${effectiveLandSqm.toLocaleString()}㎡ (${cleanLandPyDisplay}평) |`,
+        `| 지목 / 대지면적 | ${resolvedLandCategory} / ${effectiveLandSqm > 0 ? `${effectiveLandSqm.toLocaleString()}㎡ (${cleanLandPyDisplay}평)` : '확인 중'} |`,
         `| 용도지역 | ${effectiveZoning} |`,
         `| 개별공시지가 | ${effectiveOfficialLandPriceWonSqm > 0 ? `㎡당 ${effectiveOfficialLandPriceWonSqm.toLocaleString()}원` : '국토교통부 개별공시지가 고시 기준'} |`,
       ].filter(Boolean).join('\n'),

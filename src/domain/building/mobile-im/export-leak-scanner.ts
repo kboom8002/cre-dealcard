@@ -11,6 +11,7 @@ import {
   type ImDisclosurePolicy,
 } from './disclosure-policy';
 import { normalizePhoneDigitsForCompare, readSellerContactFromBody } from '@/lib/deal-card/seller-contact';
+import { stripTrailingKoreanParticle } from '@/lib/deal-card/memo-redaction-chips';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -134,7 +135,7 @@ export function isGenericAssetOrRegionBuildingLabel(raw: string): boolean {
   ) {
     return true;
   }
-  return /^(?:제?[12·,ㆍ\s종]+)?(?:근린생활|근생|꼬마|상업용|수익형|사옥용?|오피스|업무|상가|신축|임대|복합|매각용?)[\s·]*(?:빌딩|건물|시설|주택|타워|매물|부지)(?:\s*매각)?$/i.test(
+  return /^(?:(?:제?[12·,ㆍ\s종]+)?(?:근린생활|근생|꼬마|상업용?|수익형?|임대형?|사옥용?|오피스|업무용?|상가|신축|개발형?|복합|매각용?)[\s·]*)*(?:빌딩|건물|시설|주택|타워|매물|부지)(?:\s*(?:매각|매매))?(?:\s*(?:제안서|투자설명서|요약서|브리핑|IM))?$/i.test(
     withoutRegion,
   );
 }
@@ -629,18 +630,36 @@ export function buildDisclosureDenyTokens(params: {
       if (!rec) continue;
       const rawName = String(rec.tenant_name ?? rec.tenantName ?? rec.tenant ?? '').trim();
       const rawUse = String(rec.use ?? rec.tenant_type ?? rec.sector ?? '').trim();
+      const addTenantVariant = (candRaw: string) => {
+        const trimmed = candRaw.trim();
+        if (!trimmed || trimmed.length < 2) return;
+        const strippedArea = trimmed
+          .replace(/^\d+(?:,\d{3})*(?:\.\d+)?\s*(?:평|㎡|m2|m²)\s*/i, '')
+          .trim();
+        const coreParticle = stripTrailingKoreanParticle(strippedArea);
+        for (const variant of [trimmed, strippedArea, coreParticle]) {
+          if (
+            variant.length >= 2 &&
+            !isGenericTenantOrFloorToken(variant) &&
+            !GENERIC_TENANT_NAMES.has(variant) &&
+            !(rawUse && variant === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
+          ) {
+            tenantNameSet.add(variant);
+          }
+        }
+      };
       if (
         rawName.length >= 2 &&
         !GENERIC_TENANT_NAMES.has(rawName) &&
         !(rawUse && rawName === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
       ) {
-        tenantNameSet.add(rawName);
+        addTenantVariant(rawName);
         const coreName = rawName.replace(/\s*\([^)]*\)\s*/g, '').trim();
         if (
           !isGenericTenantOrFloorToken(coreName) &&
           !(rawUse && coreName === rawUse && GENERIC_TENANT_NAMES.has(rawUse))
         ) {
-          tenantNameSet.add(coreName);
+          addTenantVariant(coreName);
         }
       }
 
@@ -1562,9 +1581,26 @@ function formatLeakLocationKo(location: string): string {
 }
 
 export function buildExportLeakBlockedPayload(scan: ExportLeakScanResult) {
+  // T2-05: Diversify reported hit categories so buildingName hits never crowd out tenantName hits.
+  const diversifiedHits: ExportLeakHit[] = [];
+  const pickedIndices = new Set<number>();
+  const seenCats = new Set<string>();
+  for (let i = 0; i < scan.hits.length && diversifiedHits.length < 10; i++) {
+    const h = scan.hits[i];
+    if (!seenCats.has(h.category)) {
+      seenCats.add(h.category);
+      diversifiedHits.push(h);
+      pickedIndices.add(i);
+    }
+  }
+  for (let i = 0; i < scan.hits.length && diversifiedHits.length < 10; i++) {
+    if (!pickedIndices.has(i)) {
+      diversifiedHits.push(scan.hits[i]);
+    }
+  }
   const uniqueDetails = Array.from(
     new Set(
-      scan.hits.slice(0, 6).map(
+      diversifiedHits.slice(0, 6).map(
         (h) => `${formatLeakLocationKo(h.location)} ${formatLeakCategoryKo(h.category)}`,
       ),
     ),
@@ -1581,7 +1617,7 @@ export function buildExportLeakBlockedPayload(scan: ExportLeakScanResult) {
     suggestion: '공개 설정 확인하기 후 다시 받을 수 있어요.',
     format: scan.format,
     violationCount: scan.hits.length,
-    locations: scan.hits.slice(0, 10).map((h) => ({
+    locations: diversifiedHits.map((h) => ({
       category: h.category,
       location: h.location,
     })),

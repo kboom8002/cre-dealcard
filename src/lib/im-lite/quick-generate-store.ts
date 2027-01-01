@@ -415,7 +415,9 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
   const rawFacts = {
     id: params.buildingId,
     address: params.address,
-    building_name: params.buildingName,
+    building_name: /(?:제안서|투자설명서|매각\s*제안서|요약서|브리핑|\bIM)$/i.test(String(params.buildingName || '').trim())
+      ? ''
+      : params.buildingName,
     pnu: params.pnu,
     coordinates: resolvedCoords,
     sale_price_manwon: params.askingPriceManwon,
@@ -690,7 +692,9 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
     coordinates: resolvedCoords,
     lat: resolvedCoords?.lat ?? params.lat,
     lng: resolvedCoords?.lng ?? params.lng,
-    building_name: params.buildingName,
+    building_name: /(?:제안서|투자설명서|매각\s*제안서|요약서|브리핑|\bIM)$/i.test(String(params.buildingName || '').trim())
+      ? ''
+      : params.buildingName,
     asset_type: params.use || '근린생활시설',
     area_signal: params.region,
     asking_price_manwon: params.askingPriceManwon,
@@ -784,8 +788,8 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 항목 | 내용 |`,
         `|---|---|`,
         `| 소재지 | ${params.address} |`,
-        `| 대지면적 | ${params.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평) |`,
-        `| 연면적 | ${params.gfaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평) |`,
+        `| 대지면적 | ${params.landAreaSqm > 0 ? `${params.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평)` : '확인 중'} |`,
+        `| 연면적 | ${params.gfaSqm > 0 ? `${params.gfaSqm.toLocaleString()}㎡ (${facts.building.totalGrossAreaPyeong}평)` : '확인 중'} |`,
         `| 용도지역 | ${params.zoning} |`,
         `| 건축규모 | ${floorsAbove <= 0 && floorsBelow <= 0 ? '확인 중' : floorsBelow > 0 ? `지하 ${floorsBelow}층 / 지상 ${floorsAbove}층` : `지상 ${floorsAbove}층`} |`,
         ...(bcrPct > 0 || farPct > 0
@@ -832,7 +836,7 @@ function buildSeedRecord(params: SeedSpec): StoredQuickImRecord {
         `| 항목 | 내용 |`,
         `|---|---|`,
         `| 지번주소 | ${params.address} |`,
-        `| 지목 / 대지면적 | ${resolvedLandCategory} / ${params.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평) |`,
+        `| 지목 / 대지면적 | ${resolvedLandCategory} / ${params.landAreaSqm > 0 ? `${params.landAreaSqm.toLocaleString()}㎡ (${facts.land.landAreaPyeong}평)` : '확인 중'} |`,
         `| 용도지역 | ${params.zoning} |`,
         `| 개별공시지가 | ${officialLandPriceWonSqm > 0 ? `㎡당 ${officialLandPriceWonSqm.toLocaleString()}원` : '국토교통부 개별공시지가 고시 기준'} |`,
       ].join('\n'),

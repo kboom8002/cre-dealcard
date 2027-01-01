@@ -630,6 +630,47 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
     }
   }
 
+  // T2-06: Parenthesized multi-lot specs e.g. "강남구 논현동 두 필지(271-43, 271-44)" or "합필(271-43, 271-44)"
+  const parenMultiLotMatch = text.match(
+    /(?:(?:\d+|두|세|네|다섯|다)\s*필지|합필)\s*\(([^)]+)\)/,
+  );
+  if (parenMultiLotMatch?.[1]) {
+    const parenLots = Array.from(
+      parenMultiLotMatch[1].matchAll(/(?:산\s*)?\d{1,5}-\d{1,5}/g),
+    ).map((m) => m[0].replace(/\s+/g, ""));
+    if (parenLots.length > 0) {
+      const mergedLots = Array.from(
+        new Set([...(details.extraParcelLots || []), ...parenLots]),
+      );
+      details.extraParcelLots = mergedLots;
+      if (!details.exactAddress) {
+        const dongM = text.match(
+          /((?:(?:서울(?:특별시|시)?|부산(?:광역시|시)?|대구(?:광역시|시)?|인천(?:광역시|시)?|광주(?:광역시|시)?|대전(?:광역시|시)?|울산(?:광역시|시)?|세종(?:특별자치시|시)?|경기(?:도)?)\s+)?(?:[가-힣]{1,6}(?:구|군|시)\s+)?[가-힣0-9]{1,8}(?:동(?:\d+가)?|읍|면|리|\d+가)(?![로길역]))/,
+        );
+        if (dongM) {
+          details.exactAddress = `${dongM[1].replace(/\s+/g, " ").trim()} ${mergedLots[0]}`;
+        }
+      }
+    }
+  }
+
+  // T2-12: Fallback proper building name anywhere in memo (e.g. "세림스퀘어빌딩")
+  if (!details.buildingName) {
+    const genericModPrefixRe = /^(?:임대형|수익형|사옥용|상업용|근생|꼬마|업무용|신축|개발형|복합|매각용)$/;
+    const properBldgScanRe =
+      /(?<![가-힣A-Za-z0-9])([가-힣A-Za-z0-9]{2,14})(스퀘어빌딩|메디컬빌딩|오피스빌딩|빌딩|타워|스퀘어|펠리스|팰리스|프라자|플라자|센터|캐슬|하우스|맨션)(?=\s|[,./()]|$)/g;
+    let bm: RegExpExecArray | null;
+    while ((bm = properBldgScanRe.exec(text)) !== null) {
+      const stem = bm[1].trim();
+      const fullCand = bm[0].trim();
+      if (GENERIC_BLDG_NAMES.has(stem) || genericModPrefixRe.test(stem)) continue;
+      if (/(?:스포츠|피트니스|주민|커뮤니티|비즈니스|물류|데이터|아트|문화)센터$/.test(fullCand)) continue;
+      if (/(?:제안서|투자설명서|매각)/.test(stem)) continue;
+      details.buildingName = fullCand;
+      break;
+    }
+  }
+
   const askMatch = text.match(
     /(?:매매\s*금액|매각\s*금액|매매가|매각가|매매\s*희망가|매각\s*희망가|희망가|매가|호가|급매가?|매매(?!\s*사례)|매각(?!\s*사례))\]?\s*[:：]?\s*(?:약\s*)?(\d+(?:,\d{3})*(?:\.\d+)?\s*조(?:\s*\d+(?:,\d{3})*(?:\.\d+)?\s*억)?|\d+(?:,\d{3})*(?:\.\d+)?\s*억(?:\s*[\d,]+\s*만(?:\s*원)?|\s*\d+\s*천)?)/
   );
@@ -714,8 +755,15 @@ export function extractMemoExactAddressAndPrice(memoText: string): ExtractedMemo
   );
   if (gfaM) details.gfaSqm = toSqm(gfaM[1], gfaM[2]);
 
-  const zoningM = text.match(/(?:제[123]종\s*)?(?:일반|전용|준)?(?:주거|상업|공업)지역/);
-  if (zoningM) details.zoning = zoningM[0];
+  const zoningM = text.match(
+    /(?:제\s*)?[123]종\s*(?:일반|전용)\s*주거(?:지역)?|(?:준주거|중심상업|일반상업|근린상업|유통상업|전용공업|일반공업|준공업|자연녹지|생산녹지|보전녹지)(?:지역)?/,
+  );
+  if (zoningM) {
+    let normZoning = zoningM[0].replace(/\s+/g, "");
+    if (/^[123]종/.test(normZoning)) normZoning = `제${normZoning}`;
+    if (!normZoning.endsWith("지역")) normZoning = `${normZoning}지역`;
+    details.zoning = normZoning;
+  }
 
   const parkingM = text.match(/주차\s*(?:[:：]?\s*)?(\d+)\s*대/);
   if (parkingM) details.parkingCount = parseInt(parkingM[1], 10);

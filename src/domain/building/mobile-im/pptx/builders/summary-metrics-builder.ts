@@ -293,7 +293,21 @@ export function buildSummaryAutoMetrics(params: SummaryMetricsBuilderParams): Su
     const vacVal = Number(ssot.vacancy_pct ?? 0);
     autoStats.push({ label: '점유 현황', value: vacVal === 0 ? '매도인 자가사용' : `${vacVal}%` });
   } else if (posture !== 'operating' && posture !== 'development') {
-    if (ssot.vacancy_signal) {
+    const floorLeasesForVac = Array.isArray(body?.floor_leases) ? body.floor_leases.filter(Boolean) : [];
+    const liveOccSummary = floorLeasesForVac.length > 0 ? summarizeLeaseOccupancy(floorLeasesForVac) : null;
+    if (liveOccSummary && liveOccSummary.vacancyPct !== null) {
+      const vacVal = liveOccSummary.vacancyPct;
+      const confirmedLeasable = liveOccSummary.total - liveOccSummary.ownerUse;
+      const basisSub =
+        liveOccSummary.unconfirmed > 0
+          ? `확인된 ${confirmedLeasable}개 호실 기준 (미확인 ${liveOccSummary.unconfirmed}호실 제외)`
+          : undefined;
+      if (vacVal >= 100 && !autoStats.some((s) => s.label === '현행 임대수입')) {
+        autoStats.push({ label: '공실 현황', value: '100% 공실', ...(basisSub ? { sub: basisSub } : {}) });
+      } else if (vacVal < 100) {
+        autoStats.push({ label: '공실 현황', value: `${vacVal}%`, ...(basisSub ? { sub: basisSub } : {}) });
+      }
+    } else if (ssot.vacancy_signal) {
       autoStats.push({ label: '공실 현황', value: ssot.vacancy_signal });
     } else if (ssot.vacancy_pct != null) {
       const vacVal = Number(Number(ssot.vacancy_pct).toFixed(1));

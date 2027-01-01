@@ -34,6 +34,7 @@ import {
   selectLeasableRentRollRows,
   selectVacantRentRollRows,
 } from '../../viewmodel/rentroll-caption-vm';
+import { classifyLeaseRowTriState } from '../../../tri-state-specs';
 
 export interface ArchetypeInput {
   pres: PptxGenJS;
@@ -549,11 +550,20 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         ? v.toLocaleString('en-US', { minimumFractionDigits: areaDec, maximumFractionDigits: 2 })
         : formatLeaseAreaValue(v, { decimals: areaDec });
 
-      const totalLeasableCnt = Math.max(0, summaryRowsSource.length - effectiveNonLeasable);
-      const occupiedSummaryRows = summaryRowsSource.filter(
+      const unitScopeSummaryRows = summaryRowsSource.filter(
         (r: unknown[]) =>
           !isNonLeasableTableRow(r) &&
-          !/공실|자가사용|비임대|기계실|설비실/.test(r.map((x: unknown) => String(x || '')).join(' ')),
+          !/자가사용|비임대|기계실|설비실/.test(r.map((x: unknown) => String(x || '')).join(' ')),
+      );
+      const totalLeasableCnt = Math.max(0, summaryRowsSource.length - effectiveNonLeasable);
+      const unconfirmedSummaryCnt = unitScopeSummaryRows.filter(
+        (r: unknown[]) => classifyLeaseRowTriState(r) === 'unconfirmed',
+      ).length;
+      const confirmedStatusCnt = Math.max(0, unitScopeSummaryRows.length - unconfirmedSummaryCnt);
+      const occupiedSummaryRows = unitScopeSummaryRows.filter(
+        (r: unknown[]) =>
+          classifyLeaseRowTriState(r) !== 'unconfirmed' &&
+          !/공실/.test(r.map((x: unknown) => String(x || '')).join(' ')),
       );
       const confirmedSummaryRentCnt = occupiedSummaryRows.filter((r: unknown[]) => {
         if (!isNaN(num(r[6]))) return true;
@@ -561,9 +571,11 @@ export function buildA24RentrollStacking(input: ArchetypeInput): ArchetypeOutput
         return /〃|전세|통합\s*포함|금액\s*합산|합산\s*반영|통합\s*계약|일괄\s*계약|무상\s*임대/.test(rowJoined);
       }).length;
       const computedUnitCountLabel =
-        occupiedSummaryRows.length > 0 && confirmedSummaryRentCnt < occupiedSummaryRows.length
-          ? `${totalLeasableCnt}개 호실 (${confirmedSummaryRentCnt}/${occupiedSummaryRows.length} 확인)`
-          : `${totalLeasableCnt}개 호실`;
+        unconfirmedSummaryCnt > 0
+          ? `확인 ${confirmedStatusCnt}/${unitScopeSummaryRows.length}호실 (미확인 ${unconfirmedSummaryCnt}호실 제외)`
+          : occupiedSummaryRows.length > 0 && confirmedSummaryRentCnt < occupiedSummaryRows.length
+            ? `${totalLeasableCnt}개 호실 (${confirmedSummaryRentCnt}/${occupiedSummaryRows.length} 확인)`
+            : `${totalLeasableCnt}개 호실`;
 
       const hasExtraNoteCol = rawRows.some((r: any) => Array.isArray(r) && r.length >= 11);
       rawRows.push([

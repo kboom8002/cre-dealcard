@@ -17,6 +17,7 @@ import {
   selectLeasableRentRollRows,
   selectVacantRentRollRows,
 } from '../../viewmodel/rentroll-caption-vm';
+import { classifyLeaseRowTriState } from '../../../tri-state-specs';
 
 export function isNonLeasableRentRollRowHtml(row: unknown[]): boolean {
   const joined = row.slice(0, 3).map((x) => String(x || '')).join(' ');
@@ -136,12 +137,19 @@ export function renderRentRollSlide(
           if (String(data.summaryUnitCountLabel || '').trim()) {
             return String(data.summaryUnitCountLabel).trim();
           }
-          const leasableRowsForCnt = leasedSumRows.filter(
+          const unitScopeRows = leasedSumRows.filter(
             (r) => !/자가사용|비임대|기계실|설비실/.test(r.map((x) => String(x || '')).join(' ')),
           );
-          const leasableCnt = leasableRowsForCnt.length;
+          const totalUnits = unitScopeRows.length;
+          const unconfirmedCnt = unitScopeRows.filter(
+            (r) => classifyLeaseRowTriState(r) === 'unconfirmed',
+          ).length;
+          const confirmedStatusCnt = Math.max(0, totalUnits - unconfirmedCnt);
+          if (unconfirmedCnt > 0) {
+            return `확인 ${confirmedStatusCnt}/${totalUnits}호실 (미확인 ${unconfirmedCnt}호실 제외)`;
+          }
           const rentColOrig = rawHeaders.findIndex((hdr) => /월임대료|월세|임대료/.test(String(hdr || '')));
-          const occupiedRowsForCnt = leasableRowsForCnt.filter(
+          const occupiedRowsForCnt = unitScopeRows.filter(
             (r) => !/공실/.test(r.map((x) => String(x || '')).join(' ')),
           );
           const confirmedRentCnt = rentColOrig >= 0
@@ -155,7 +163,7 @@ export function renderRentRollSlide(
                 return Number.isFinite(Number(s.replace(/,/g, '')));
               }).length
             : occupiedRowsForCnt.length;
-          const baseUnitLabel = `${leasableCnt || leasedSumRows.length}개 호실`;
+          const baseUnitLabel = `${totalUnits || leasedSumRows.length}개 호실`;
           return rentColOrig >= 0 && occupiedRowsForCnt.length > 0 && confirmedRentCnt < occupiedRowsForCnt.length
             ? `${baseUnitLabel} (${confirmedRentCnt}/${occupiedRowsForCnt.length} 확인)`
             : baseUnitLabel;

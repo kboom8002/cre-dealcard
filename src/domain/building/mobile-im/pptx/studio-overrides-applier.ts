@@ -138,27 +138,47 @@ export function applyStudioThemeOverrides(
   return out;
 }
 
-function parseKoreanCurrencyToKrw(raw: unknown): number | null {
+function parseKoreanCurrencyToKrw(
+  raw: unknown,
+  opts?: { isAnnualField?: boolean }
+): number | null {
   if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return raw;
   if (typeof raw !== 'string') return null;
   const s = raw.trim();
   if (!s) return null;
-  const parenManMatch = s.match(/\((?:[^)]*?)\b([\d,]+(?:\.\d+)?)\s*만/);
-  if (parenManMatch) {
-    const n = parseFloat(parenManMatch[1].replace(/,/g, ''));
+  // T2-01: Parse leading combined "억 + 만" BEFORE inspecting parenthetical notes so "(월 3,140만 원)" is never mistaken for an annual total.
+  const withoutParens = s.replace(/\([^)]*\)/g, ' ').trim();
+  const eokManMatch = withoutParens.match(
+    /([\d,]+(?:\.\d+)?)\s*억(?:\s*([\d,]+(?:\.\d+)?)\s*만)?/
+  );
+  if (eokManMatch) {
+    const eokVal = parseFloat(eokManMatch[1].replace(/,/g, ''));
+    const manRem = eokManMatch[2] ? parseFloat(eokManMatch[2].replace(/,/g, '')) : 0;
+    const total =
+      (Number.isFinite(eokVal) ? eokVal * 100_000_000 : 0) +
+      (Number.isFinite(manRem) ? manRem * 10_000 : 0);
+    if (total > 0) return Math.round(total);
+  }
+  const topManMatch = withoutParens.match(/([\d,]+(?:\.\d+)?)\s*만/);
+  if (topManMatch) {
+    const n = parseFloat(topManMatch[1].replace(/,/g, ''));
     if (Number.isFinite(n) && n > 0) return Math.round(n * 10_000);
   }
-  const eokMatch = s.match(/([\d,]+(?:\.\d+)?)\s*억/);
-  if (eokMatch) {
-    const n = parseFloat(eokMatch[1].replace(/,/g, ''));
-    if (Number.isFinite(n) && n > 0) return Math.round(n * 100_000_000);
+  const parenContent = s.match(/\(([^)]*)\)/)?.[1] ?? '';
+  if (parenContent) {
+    const isMonthlyParen = /(?:^|\s)월\b/.test(parenContent);
+    const parenManMatch = parenContent.match(/([\d,]+(?:\.\d+)?)\s*만/);
+    if (parenManMatch) {
+      const n = parseFloat(parenManMatch[1].replace(/,/g, ''));
+      if (Number.isFinite(n) && n > 0) {
+        if (isMonthlyParen) {
+          return opts?.isAnnualField ? Math.round(n * 10_000 * 12) : null;
+        }
+        return Math.round(n * 10_000);
+      }
+    }
   }
-  const manMatch = s.match(/([\d,]+(?:\.\d+)?)\s*만/);
-  if (manMatch) {
-    const n = parseFloat(manMatch[1].replace(/,/g, ''));
-    if (Number.isFinite(n) && n > 0) return Math.round(n * 10_000);
-  }
-  const plain = parseFloat(s.replace(/[^0-9.-]/g, ''));
+  const plain = parseFloat(withoutParens.replace(/[^0-9.-]/g, ''));
   return Number.isFinite(plain) && plain > 0 ? plain : null;
 }
 
@@ -693,8 +713,16 @@ export function applyStudioSlideOverrides(
         yf.totalDeposit = depKrw;
         yf.depositTotalKrw = depKrw;
       }
-      const annRentKrw = parseKoreanCurrencyToKrw(yieldOv.annualRent);
-      if (annRentKrw != null && (!yf.annualRent || Math.abs(annRentKrw - yf.annualRent) / yf.annualRent > 0.01)) {
+      const annRentKrw = parseKoreanCurrencyToKrw(yieldOv.annualRent, { isAnnualField: true });
+      const looksLikeMonthlyMismatch =
+        annRentKrw != null &&
+        yf.annualRent > 0 &&
+        Math.abs(annRentKrw - yf.annualRent / 12) / (yf.annualRent / 12) <= 0.05;
+      if (
+        annRentKrw != null &&
+        !looksLikeMonthlyMismatch &&
+        (!yf.annualRent || Math.abs(annRentKrw - yf.annualRent) / yf.annualRent > 0.01)
+      ) {
         yf.annualRent = annRentKrw;
         yf.annualRentKrw = annRentKrw;
         yf.monthlyRentTotalKrw = Math.round(annRentKrw / 12);
@@ -712,10 +740,13 @@ export function applyStudioSlideOverrides(
       }
       const DEFAULT_STAB_NOTES = new Set([
         '공실 해소 및 주변 시세 수준 재계약 가정 시 기대 수익률',
+        '공실 해소 및 주변 시세 재계약 가정 시 기대 수익률',
+        '산정 불가(공실 임대료 미입력)',
       ]);
       const DEFAULT_YIELD_NOTES = new Set([
         '관리비 수입 및 공실 해소 시 추가 수익 상승 여력 보유',
         '실투자금 = 매매 희망가 − 총 보증금 기준 (취득세·중개보수 및 대출 레버리지 별도)',
+        '연 수익률 (보증금 제외) = 연 임대료 ÷ (매매 희망가 − 총 보증금)',
       ]);
       const stabNote = yieldOv.stabilizedAssumption ? String(yieldOv.stabilizedAssumption).trim() : '';
       const extraYieldNote = yieldOv.yieldNotes ? String(yieldOv.yieldNotes).trim() : '';

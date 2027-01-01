@@ -99,16 +99,40 @@ export function isNonLeasableLeaseRow(lease: LeaseLike): boolean {
 }
 
 export interface LeaseOccupancySummary {
-  /** 임대 대상 호실 수 (비임대 공용·설비 행 제외) */
+  /** 임대 대상 호실 수 (비임대 공용·설비·미확인 행 제외) */
   total: number;
   leased: number;
   vacant: number;
   ownerUse: number;
+  /** 상태 미확인 호실 수 — 공실률 분모 및 공실 집계에서 제외 */
+  unconfirmed: number;
   /** 비임대(공용·설비) 행 수 — total 에 포함하지 않는다 */
   nonLeasable: number;
-  /** 공실률 % (소수 1자리) — 분모는 자가사용 제외 임대 가능 호실. 임대 가능 호실이 0이면 null */
+  /** 공실률 % (소수 1자리) — 분모는 자가사용·미확인 제외 임대 가능 호실. 임대 가능 호실이 0이면 null */
   vacancyPct: number | null;
   vacantFloors: string[];
+}
+
+/**
+ * T2-11: 명시적 미확인 행 판정 — 공실률 분모와 임대중 집계에서 분리한다.
+ */
+export function isUnconfirmedLeaseRow(lease: LeaseLike): boolean {
+  if (!lease) return false;
+  const l = lease as Record<string, any>;
+  const state = str(l.lease_state ?? l.leaseState);
+  const status = str(l.status).toLowerCase();
+  if (status === 'unconfirmed' || state === '미확인') return true;
+  if (state === '공실' || state === '자가사용' || state === '전세' || state === '임대중') return false;
+  if (status === 'vacant' || status === 'owner' || status === 'jeonse' || status === 'occupied' || status === 'merged_contract' || status === 'free') {
+    return false;
+  }
+  const metaText = [l.tenant_name, l.tenantName, l.note, l.notes].map(str).join(' ');
+  const dep = parseFlexibleLeaseAmountManwon(l.deposit_manwon ?? l.depositManwon ?? l.deposit);
+  const rent = parseFlexibleLeaseAmountManwon(l.rent_manwon ?? l.monthly_rent_manwon ?? l.monthlyRentManwon ?? l.rent);
+  if (dep <= 0 && rent <= 0 && /(?:임대\s*(?:현황|여부)\s*미확인|공실\s*여부\s*미확인|입주\s*여부\s*미확인)/.test(metaText)) {
+    return true;
+  }
+  return false;
 }
 
 export function summarizeLeaseOccupancy(leases: ReadonlyArray<LeaseLike> | null | undefined): LeaseOccupancySummary {
@@ -116,8 +140,13 @@ export function summarizeLeaseOccupancy(leases: ReadonlyArray<LeaseLike> | null 
   const rows = all.filter(r => !isNonLeasableLeaseRow(r));
   let vacant = 0;
   let ownerUse = 0;
+  let unconfirmed = 0;
   const vacantFloors: string[] = [];
   for (const r of rows) {
+    if (isUnconfirmedLeaseRow(r)) {
+      unconfirmed++;
+      continue;
+    }
     const o = resolveLeaseOccupancy(r);
     if (o === '공실') {
       vacant++;
@@ -125,12 +154,14 @@ export function summarizeLeaseOccupancy(leases: ReadonlyArray<LeaseLike> | null 
       if (fl && !vacantFloors.includes(fl)) vacantFloors.push(fl);
     } else if (o === '자가사용') ownerUse++;
   }
-  const leasable = rows.length - ownerUse;
+  const confirmedRows = rows.length - unconfirmed;
+  const leasable = confirmedRows - ownerUse;
   return {
-    total: rows.length,
-    leased: leasable - vacant,
+    total: confirmedRows,
+    leased: Math.max(0, leasable - vacant),
     vacant,
     ownerUse,
+    unconfirmed,
     nonLeasable: all.length - rows.length,
     vacancyPct: leasable > 0 ? Math.round((vacant / leasable) * 1000) / 10 : null,
     vacantFloors,
@@ -162,7 +193,7 @@ export function parseFlexibleLeaseAmountManwon(v: unknown): number {
 
 export function sumLeasedRentRoll(leases: ReadonlyArray<LeaseLike> | null | undefined): { rentManwon: number; monthlyRentManwon: number; depositManwon: number; count: number } {
   const rows = (Array.isArray(leases) ? leases : []).filter(Boolean) as Record<string, any>[];
-  const income = rows.filter(r => !isNonLeasableLeaseRow(r) && resolveLeaseOccupancy(r) === '임대중');
+  const income = rows.filter(r => !isNonLeasableLeaseRow(r) && !isUnconfirmedLeaseRow(r) && resolveLeaseOccupancy(r) === '임대중');
   const rentManwon = income.reduce((a, r) => a + parseFlexibleLeaseAmountManwon(r.rent_manwon ?? r.monthly_rent_manwon ?? r.monthlyRentManwon ?? r.rent), 0);
   const depositManwon = income.reduce((a, r) => a + parseFlexibleLeaseAmountManwon(r.deposit_manwon ?? r.depositManwon ?? r.deposit), 0);
   return {
