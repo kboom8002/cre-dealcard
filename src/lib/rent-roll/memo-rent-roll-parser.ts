@@ -241,7 +241,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
           depositInputState: depMan > 0 ? 'entered' : 'missing',
           monthlyRentInputState: rentMan > 0 ? 'entered' : 'missing',
           leaseExpiry: '',
-          ...(rfMonths ? { rentFreeMonths: rfMonths, rentFreeMonthsPerYear: rfMonths } : {}),
+          ...(rfMonths ? { rentFreeMonths: rfMonths } : {}),
           status: 'occupied',
           note: noteParts.join(' · ') || '메모 입력 기준',
         });
@@ -364,7 +364,7 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
             depositInputState: 'missing',
             monthlyRentInputState: 'entered',
             leaseExpiry: '',
-            ...(rfMonths ? { rentFreeMonths: rfMonths, rentFreeMonthsPerYear: rfMonths } : {}),
+            ...(rfMonths ? { rentFreeMonths: rfMonths } : {}),
             status: 'occupied',
             note: rfMonths ? `연 ${rfMonths}개월 무상임대(렌트프리)` : '메모 입력 기준',
           });
@@ -429,13 +429,55 @@ export function parseFloorLeasesFromMemo(memoText?: string | null): ParsedMemoLe
         );
         if (!targetRow || (targetRow.rentFreeMonths ?? 0) > 0) continue;
         targetRow.rentFreeMonths = months;
-        targetRow.rentFreeMonthsPerYear = months;
         const rfNote = `연 ${months}개월 무상임대(렌트프리)`;
         const existingNote = (targetRow.note || '').trim();
         targetRow.note =
           existingNote && existingNote !== '메모 입력 기준'
             ? `${existingNote} · ${rfNote}`
             : rfNote;
+      }
+    }
+  }
+
+  // T2-01 Whole-summary reconciliation when floor-level rent-only clauses lack deposits or residual rent
+  if (rows.length > 0 && rows.every((r) => (r.depositManwon || 0) === 0)) {
+    const floorPrefixRe = new RegExp(`(?:지하\\s*\\d*|B\\d+|\\d+\\s*층|\\d+\\s*F)`, 'i');
+    const sumDepRe = new RegExp(`(?:총\\s*)?(?:임대\\s*)?보증금\\s*(${AMOUNT_TOKEN})`, 'i');
+    const sumRentRe = new RegExp(`(?:총\\s*)?(?:월\\s*임대료|월세)\\s*(${AMOUNT_TOKEN})`, 'i');
+    let summaryDepMan = 0;
+    let summaryRentMan = 0;
+    for (const c of clauses) {
+      if (floorPrefixRe.test(c)) continue;
+      if (summaryDepMan === 0) {
+        const dm = c.match(sumDepRe);
+        if (dm) summaryDepMan = parseKoreanAmountToManwon(dm[1]);
+      }
+      if (summaryRentMan === 0) {
+        const rm = c.match(sumRentRe);
+        if (rm) summaryRentMan = parseKoreanAmountToManwon(rm[1]);
+      }
+    }
+    const parsedRentSum = rows.reduce((s, r) => s + (r.monthlyRentManwon || 0), 0);
+    if (summaryRentMan > parsedRentSum) {
+      rows.push({
+        id: 'memo-lease-residual-1',
+        floor: '기타 층',
+        unit: '잔여 임차',
+        use: '기타 임대',
+        depositManwon: summaryDepMan,
+        monthlyRentManwon: summaryRentMan - parsedRentSum,
+        maintenanceManwon: 0,
+        depositInputState: summaryDepMan > 0 ? 'entered' : 'missing',
+        monthlyRentInputState: 'entered',
+        leaseExpiry: '',
+        status: 'occupied',
+        note: '메모 합계 기준 잔여 임대분',
+      });
+    } else if (summaryDepMan > 0) {
+      const firstOccupied = rows.find((r) => r.status === 'occupied');
+      if (firstOccupied) {
+        firstOccupied.depositManwon = summaryDepMan;
+        firstOccupied.depositInputState = 'entered';
       }
     }
   }

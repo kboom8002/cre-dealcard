@@ -27,21 +27,13 @@ describe('Cycle 1 Wave 5C — T2 Round-2 P0/P1/P2 Closure', () => {
 
     expect(extractApplicableNoteRentFreeMonths('1층 RF 1개월 조건', '1F')).toBe(1);
 
-    const rowsWithRemaining = [
-      ...parsed.rows,
-      {
-        id: 'rest',
-        floor: '3F',
-        unit: '',
-        use: '사무실',
-        depositManwon: 30000,
-        monthlyRentManwon: 400,
-        maintenanceManwon: 0,
-        leaseExpiry: '',
-        status: 'occupied' as const,
-      },
-    ];
-    const rfSummary = computeRentFreeEffectiveYieldSummary(rowsWithRemaining, 800_000, 30_000);
+    expect(parsed.totalDepositManwon).toBe(30000);
+    expect(parsed.totalMonthlyRentManwon).toBe(1800);
+    const rfSummary = computeRentFreeEffectiveYieldSummary(
+      parsed.rows,
+      800_000,
+      parsed.totalDepositManwon,
+    );
     expect(rfSummary.hasRentFree).toBe(true);
     expect(rfSummary.nominalAnnualRentManwon - rfSummary.effectiveAnnualRentManwon).toBe(2000);
     expect(rfSummary.effectiveAnnualRentManwon).toBe(19600);
