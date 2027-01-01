@@ -125,6 +125,26 @@ describe('Cycle 1 Wave 5C — T2 Round-2 P0/P1/P2 Closure', () => {
     const sum = summarizeRentRollContracts([staleRow]);
     expect(sum.vacantUnitCount).toBe(0);
     expect(sum.unconfirmedUnitCount).toBe(1);
+
+    // Exact-replay regression guard: merged-contract child row with status='occupied' + 0/0 + '통합 포함'
+    const mergedChildRow = {
+      floor: 'B2',
+      status: 'occupied' as const,
+      depositManwon: 0,
+      monthlyRentManwon: 0,
+      note: 'B1 통합 포함',
+    };
+    expect(resolveEffectiveRentRollStatus(mergedChildRow)).toBe('merged_contract');
+    const mergedSum = summarizeRentRollContracts([
+      {
+        floor: 'B1',
+        status: 'occupied' as const,
+        depositManwon: 5000,
+        monthlyRentManwon: 772,
+      },
+      mergedChildRow,
+    ]);
+    expect(mergedSum.hasAnyMissingRent).toBe(false);
   });
 
   it('ChatGPT T2-07, T2-08 & T2-09: honest photo-0 blind state, collapses repeated placeholders, suppresses zero-area footnote', () => {

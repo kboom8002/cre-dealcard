@@ -265,8 +265,23 @@ export function resolveEffectiveRentRollStatus(
   ).trim();
   const rawNote = typeof row.note === 'string' ? row.note.trim() : '';
 
-  // ChatGPT T2-04: Explicit saved status (e.g. broker switched 'vacant' -> 'unconfirmed') ALWAYS
-  // takes precedence over stale legacy fields like `is_vacant: true` or `use: '공실'`.
+  // ChatGPT T2-04: Explicit saved `unconfirmed` status ALWAYS takes precedence over stale
+  // legacy fields like `is_vacant: true` or `use: '공실'`.
+  if (rawStatus === 'unconfirmed') {
+    return 'unconfirmed';
+  }
+  // Exact-replay invariant: integrated child rows (e.g. B2 with 0/0 + '통합 포함') MUST
+  // evaluate as 'merged_contract' even if serialized with `status: 'occupied'`.
+  if (
+    rawStatus === 'merged_contract' ||
+    rawLeaseState === '통합계약' ||
+    rawLeaseState === '다른 호실 통합계약' ||
+    (getRentRollRowDepositManwon(row) === 0 &&
+      getRentRollRowMonthlyRentManwon(row) === 0 &&
+      /(?:통합\s*포함|금액\s*합산|합산\s*반영됨)/.test(`${rawTenant} ${rawNote}`))
+  ) {
+    return 'merged_contract';
+  }
   if (rawStatus && VALID_EXPLICIT_STATUSES.has(rawStatus as RentRollStatus)) {
     return rawStatus as RentRollStatus;
   }
@@ -284,15 +299,6 @@ export function resolveEffectiveRentRollStatus(
   }
   if (rawLeaseState === '무상임대' || rawLeaseState === '무상') {
     return 'free';
-  }
-  if (
-    rawLeaseState === '통합계약' ||
-    rawLeaseState === '다른 호실 통합계약' ||
-    (getRentRollRowDepositManwon(row) === 0 &&
-      getRentRollRowMonthlyRentManwon(row) === 0 &&
-      /(?:통합\s*포함|금액\s*합산|합산\s*반영됨)/.test(`${rawTenant} ${rawNote}`))
-  ) {
-    return 'merged_contract';
   }
   if (
     rawLeaseState === '미확인' ||
